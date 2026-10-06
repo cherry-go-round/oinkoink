@@ -51,28 +51,6 @@ feat: [KEY-23] OAuth 로그인 구현
 
 ## MR 템플릿
 
-[`.gitlab/merge_request_templates/Default.md`](../../.gitlab/merge_request_templates/Default.md)에 등록되어 있어 GitLab에서 MR 생성 시 자동으로 채워진다.
+[mr-template.md](mr-template.md) 참고. GitLab에서 MR 생성 시 본문에 자동으로 채워진다.
 
-```markdown
-## 관련 이슈
-- KEY-
-
-## 작업 내용
-<!-- 무엇을, 왜 바꿨는지 2~3줄 -->
-
-## 주요 변경 사항
-<!-- API, DB, 화면, 설정 중 무엇이 달라졌는지 -->
--
-
-## 테스트
-- [ ] 단위 테스트 통과
-- [ ] 빌드 통과
-- [ ] 로컬 검사(lint, 타입 체크) 1회 통과
-- [ ] 수동 테스트 완료
-
-## 머지 전 확인
-- [ ] 최신 develop을 반영했다
-- [ ] diff를 직접 한 번 훑었다 (AI가 짠 코드 포함)
-- [ ] 커밋 메시지가 컨벤션을 따른다
-- [ ] DB·공용 코드·CI를 바꿨다면 담당자 승인을 받았다
-```
+> GitLab은 `.gitlab/merge_request_templates/` 경로만 인식하므로 [`Default.md`](../../.gitlab/merge_request_templates/Default.md)에 같은 내용이 있다. 템플릿을 고치면 두 파일을 같이 수정할 것.
