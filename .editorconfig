@@ -1,0 +1,27 @@
+# https://editorconfig.org
+root = true
+
+# 기본값: UTF-8, LF, 스페이스 2칸
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Java·Kotlin·Python은 관례상 4칸
+[*.{java,kt,kts,py}]
+indent_size = 4
+
+# Markdown은 줄 끝 공백 2칸이 줄바꿈 의미라 유지
+[*.md]
+trim_trailing_whitespace = false
+
+# Makefile은 탭 필수
+[Makefile]
+indent_style = tab
+
+# Windows 전용 스크립트
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
