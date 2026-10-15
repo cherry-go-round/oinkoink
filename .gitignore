@@ -1,0 +1,62 @@
+# ===== 비밀 정보 (절대 커밋 금지) =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# FCM 서버 키(Firebase 서비스 계정 JSON)
+*firebase-adminsdk*.json
+serviceAccountKey*.json
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== IDE =====
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# ===== Frontend (React·TypeScript·Vite) =====
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+# vite-plugin-pwa 개발 모드 산출물
+dev-dist/
+coverage/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ===== Backend (Java·Spring·Gradle) =====
+# JaCoCo·Checkstyle 리포트도 build/ 아래에 생성됨
+build/
+.gradle/
+out/
+bin/
+!gradle/wrapper/gradle-wrapper.jar
+HELP.md
+
+# ===== AI (Python·FastAPI) =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ===== 로그 =====
+logs/
+*.log
+
+# ===== 개인 로컬 설정 =====
+.claude/settings.local.json
