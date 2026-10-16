@@ -28,3 +28,4 @@
 - `<KEY>`: `S15P31A303-45`처럼 숫자를 포함한 전체 티켓 키.
 - `<설명>`: 브랜치의 영문 소문자·숫자·하이픈 설명과 동일하게 작성.
 - [S15P31A303-45 계획](plan/infra/S15P31A303-45-agent-guidelines.md), [결과](result/infra/S15P31A303-45-agent-guidelines.md).
+- [S15P31A303-41 계획](plan/frontend/S15P31A303-41-frontend-setup.md), [결과](result/frontend/S15P31A303-41-frontend-setup.md).
