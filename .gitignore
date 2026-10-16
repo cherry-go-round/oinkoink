@@ -7,6 +7,11 @@
 # FCM 서버 키(Firebase 서비스 계정 JSON)
 *firebase-adminsdk*.json
 serviceAccountKey*.json
+# FCM 앱 설정(Expo 앱, EAS 시크릿으로 관리)
+google-services.json
+# Android 서명 키
+*.jks
+*.keystore
 
 # ===== OS =====
 .DS_Store
@@ -20,18 +25,26 @@ desktop.ini
 !.vscode/extensions.json
 *.swp
 
-# ===== Frontend (React·TypeScript·Vite) =====
+# ===== Frontend (Expo·React Native·TypeScript) =====
 node_modules/
 dist/
-dist-ssr/
-.vite/
 *.tsbuildinfo
-# vite-plugin-pwa 개발 모드 산출물
-dev-dist/
 coverage/
 npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+# Expo 캐시·생성 파일
+.expo/
+expo-env.d.ts
+.metro-health-check*
+# prebuild로 생성되는 네이티브 폴더 (Continuous Native Generation)
+frontend/android/
+frontend/ios/
+.kotlin/
+# 빌드 산출물
+*.apk
+*.aab
+*.ipa
 
 # ===== Backend (Java·Spring·Gradle) =====
 # JaCoCo·Checkstyle 리포트도 build/ 아래에 생성됨

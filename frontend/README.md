@@ -1,0 +1,84 @@
+# 어디살까 — Frontend
+
+Expo(React Native) 기반 Android 앱이다. 서버에 배포하지 않고 `https://oinkoink.kr/api`로 백엔드를 호출한다.
+
+## 요구 버전
+
+| 항목                 | 버전                                  | 확인                       |
+| -------------------- | ------------------------------------- | -------------------------- |
+| Node                 | 24 LTS (`.nvmrc`, `engines`)          | `node --version` → `v24.x` |
+| npm                  | 11 (Node 24에 포함, `packageManager`) | `npm --version`            |
+| Expo SDK             | 57                                    | `package.json`의 `expo`    |
+| React Native / React | 0.86 / 19.2                           | 템플릿 고정값              |
+| TypeScript           | 6.0                                   | 템플릿 고정값              |
+
+스택 선정 이유는 Notion의 "[FE] 프론트엔드 기술 스택·버전 결정 (S15P31A303-38)" 문서에 있다.
+
+## 로컬 실행
+
+```bash
+cd frontend
+npm install
+cp .env.example .env      # Windows: copy .env.example .env
+npx expo start
+```
+
+Metro가 뜨면 QR 코드를 Android 기기의 **Expo Go** 앱으로 찍는다. 같은 Wi-Fi가 아니면 `npx expo start --tunnel`을 쓴다.
+
+에뮬레이터로 보려면 Android Studio에서 AVD를 하나 만들고 `ANDROID_HOME`을 설정한 뒤 Metro 화면에서 `a`를 누른다.
+
+### Expo Go와 development build
+
+| 방법              | 쓸 수 있을 때                               | 명령                                  |
+| ----------------- | ------------------------------------------- | ------------------------------------- |
+| Expo Go           | 네이티브 모듈을 추가하지 않은 동안 (현재)   | `npx expo start`                      |
+| development build | 푸시 알림(FCM) 등 네이티브 설정이 들어간 뒤 | `npx expo run:android` 또는 EAS Build |
+
+Android Expo Go는 SDK 53부터 원격 푸시 알림을 지원하지 않는다. 알림 기능부터는 development build를 쓴다.
+
+## 스크립트
+
+| 명령                                      | 역할                                         |
+| ----------------------------------------- | -------------------------------------------- |
+| `npm start`                               | Metro 개발 서버                              |
+| `npm run android`                         | Metro 실행 후 Android 기기·에뮬레이터에 열기 |
+| `npm run lint`                            | ESLint (`expo lint`)                         |
+| `npm run format` / `npm run format:check` | Prettier 적용 / 검사                         |
+| `npm run typecheck`                       | `tsc --noEmit`                               |
+
+커밋 전에 `npm run lint`, `npm run typecheck`, `npm run format:check`를 한 번 돌린다.
+
+## 패키지 추가
+
+Expo 패키지와 네이티브 모듈은 반드시 `npx expo install <패키지>`로 설치한다. SDK 57에 맞는 버전을 골라 준다. `npm install <패키지>`는 순수 JS 라이브러리에만 쓴다.
+
+## 폴더 구조
+
+```text
+frontend/
+├── app.json            # 앱 이름·패키지명·플러그인
+├── src/
+│   ├── app/            # Expo Router 라우트 (화면·레이아웃만)
+│   ├── components/     # 도메인 무관 공통 UI
+│   ├── features/       # 도메인별 화면·훅·타입
+│   ├── api/            # HTTP 클라이언트·OpenAPI 타입
+│   ├── stores/         # zustand 전역 상태
+│   ├── hooks/          # 도메인 무관 공통 훅
+│   ├── theme/          # 색·글꼴·간격 상수
+│   └── utils/          # 순수 함수
+└── assets/             # 아이콘·스플래시
+```
+
+각 폴더의 README에 "여기에 무엇을 두는가"와 "두지 말 것"이 적혀 있다. `@/`는 `src/`를 가리키는 경로 별칭이다.
+
+## 코드 규칙
+
+- 함수·컴포넌트·훅 이름: [TypeScript/React 함수 네이밍](../docs/conventions/frontend/function-naming.md). ESLint는 케이스(camelCase·PascalCase)만 검사하고, 동사·대상 어휘는 리뷰에서 본다.
+- 포맷: Prettier(작은따옴표, 100칸). `.editorconfig`와 같이 2칸 들여쓰기·LF.
+- 환경변수: `EXPO_PUBLIC_` 접두사가 붙은 값만 앱에 들어간다. 비밀값은 앱 번들에 넣을 수 없으므로 서버에 둔다.
+
+## 관련 문서
+
+- [공통 작업 지침](../AGENTS.md), [프런트엔드 지침](AGENTS.md)
+- [Git 컨벤션](../docs/conventions/git-convention.md), [Jira 컨벤션](../docs/conventions/jira-convention.md)
+- [Expo SDK 57 문서](https://docs.expo.dev/versions/v57.0.0/)
