@@ -1,13 +1,16 @@
-# GitLab CI — MR마다 FE·BE·AI의 lint → build → test를 자동으로 실행한다.
-# Runner: 개발 서버(EC2)의 프로젝트 전용 Runner (docker executor, 동시 실행 1개)
-#         설치 방법은 infra/scripts/install-gitlab-runner.sh 참고
+# GitLab CI/CD — MR마다 FE·BE·AI의 lint → build → test를 실행하고, develop에 머지되면 개발 서버에 배포한다.
+# Runner: 개발 서버(EC2)의 프로젝트 전용 Runner 2개
+#   - 검사용: docker executor, 태그 없음 (infra/scripts/install-gitlab-runner.sh)
+#   - 배포용: shell executor, 태그 deploy, Protected (infra/scripts/register-deploy-runner.sh)
 
 # ===== 단계 순서 =====
-# 빠르고 싼 검사부터 실행해서, 실패하면 뒤의 무거운 단계는 돌리지 않는다
+# 빠르고 싼 검사부터 실행해서, 실패하면 뒤의 무거운 단계는 돌리지 않는다.
+# 배포는 앞 단계가 모두 통과해야 실행된다
 stages:
   - lint
   - build
   - test
+  - deploy
 
 # ===== 파이프라인 생성 조건 =====
 # 위에서부터 확인해서 처음 맞는 규칙을 따른다
@@ -222,3 +225,25 @@ ai-test:
   timeout: 15m
   script:
     - pytest
+
+# ===== 배포 (develop 머지 → 개발 서버) =====
+# 흐름·실패 시 확인 방법은 infra/deploy/README.md
+deploy-backend:
+  stage: deploy
+  # 서버의 실제 컨테이너를 바꾸는 job이라 배포 전용 Runner(shell, Protected)에서만 실행한다
+  tags: [deploy]
+  rules:
+    # develop에 머지(push)됐을 때만. MR·작업 브랜치에서는 배포하지 않는다
+    - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
+      exists: [backend/Dockerfile]
+      changes: [backend/**/*, infra/deploy/**/*, .gitlab-ci.yml]
+  # 배포 도중 새 커밋 때문에 취소되면 컨테이너가 반쯤 바뀐 상태로 남을 수 있다
+  interruptible: false
+  # 머지가 연달아 일어나도 배포는 한 번에 하나씩, 순서대로 한다
+  resource_group: dev-server
+  timeout: 15m
+  script:
+    - bash infra/deploy/deploy-backend.sh
+  environment:
+    name: dev
+    url: https://oinkoink.kr
