@@ -1,0 +1,49 @@
+plugins {
+  id 'java'
+  id 'checkstyle'
+  id 'org.springframework.boot' version '4.1.2'
+  id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.oinkoink'
+version = '0.0.1-SNAPSHOT'
+
+java {
+  toolchain {
+    // 개발 PC·CI·컨테이너의 Java를 Eclipse Temurin 25로 고정한다 (CI 이미지 eclipse-temurin:25-jdk와 같은 배포판)
+    // vendor를 지정하지 않으면 PC마다 다른 회사의 JDK 25가 자동으로 받아질 수 있다
+    languageVersion = JavaLanguageVersion.of(25)
+    vendor = JvmVendorSpec.ADOPTIUM
+  }
+}
+
+repositories {
+  mavenCentral()
+}
+
+dependencies {
+  // 앱은 DB 없이 뜨는 최소 구성으로 시작한다.
+  // JPA·Flyway·Security·Batch 등은 넣는 순간 자동 설정이 켜져 DB·인증 설정 없이는 서버가 뜨지 않으므로
+  // 해당 기능 티켓에서 추가한다
+  implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+  implementation 'org.springframework.boot:spring-boot-starter-actuator'
+  implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+  testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+  testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
+  testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+checkstyle {
+  toolVersion = '14.3.0'
+  configFile = file('config/checkstyle/naver-checkstyle-rules.xml')
+  configProperties = [suppressionFile: file('config/checkstyle/naver-checkstyle-suppressions.xml').path]
+  // 네이버 규칙은 모든 위반을 warning으로 보고하는데, Gradle 기본값은 warning이 있어도 통과시킨다.
+  // 그러면 CI의 be-lint가 위반을 잡지 못하므로 warning을 0개로 제한한다
+  maxWarnings = 0
+}
+
+tasks.named('test') {
+  useJUnitPlatform()
+}
