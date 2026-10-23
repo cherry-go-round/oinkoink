@@ -40,6 +40,21 @@ curl http://localhost:8080/actuator/health
 
 커밋 전에 `./gradlew build`를 한 번 돌린다.
 
+## Docker 이미지
+
+저장소 루트에서 실행한다. Docker Desktop이 켜져 있어야 한다.
+
+```bash
+docker build -t oinkoink-backend:local backend
+docker run -d --name oinkoink-backend-test -p 8080:8080 oinkoink-backend:local
+curl http://localhost:8080/actuator/health
+docker rm -f oinkoink-backend-test
+```
+
+- 빌드 단계(JDK 25 + Gradle)에서 jar를 만들고, 실행 단계(JRE 25)에는 jar 하나만 담는다.
+- 테스트는 CI에서 실행하므로 이미지 빌드에서는 생략한다.
+- 전용 사용자 `app`으로 실행하고, JVM 힙은 컨테이너 메모리의 75%까지 쓴다(`JAVA_TOOL_OPTIONS`로 바꿀 수 있음).
+
 ## IntelliJ 설정
 
 Checkstyle과 같은 규칙으로 자동 정렬되도록 한 번만 설정한다.
