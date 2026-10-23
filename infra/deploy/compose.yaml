@@ -1,0 +1,21 @@
+# 개발 서버의 앱 컨테이너. deploy-backend.sh가 BACKEND_IMAGE(커밋 번호 태그)를 넘겨서 실행한다.
+# DB·AI는 S15P31A303-55·77 이후 이 파일에 서비스를 추가한다.
+name: oinkoink-app
+
+services:
+  backend:
+    image: ${BACKEND_IMAGE:?deploy-backend.sh로 실행하거나 BACKEND_IMAGE를 지정하세요}
+    container_name: oinkoink-backend
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+    # 서버 하나에 BE·AI·DB·CI Runner·Nginx가 같이 돈다. JVM 힙은 이 제한의 75%(Dockerfile의 JAVA_TOOL_OPTIONS)
+    mem_limit: 1g
+    # 포트를 열지 않는다. Nginx와 같은 oinkoink 네트워크에서 backend:8080으로만 접근된다
+    networks:
+      - oinkoink
+
+networks:
+  # infra/nginx/compose.yaml이 만든 네트워크에 붙는다
+  oinkoink:
+    external: true
