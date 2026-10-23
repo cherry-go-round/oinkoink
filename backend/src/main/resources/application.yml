@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: backend
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # 상태 확인(/actuator/health)만 외부에 노출한다. 다른 엔드포인트는 내부 정보가 담겨 있어 필요할 때 따로 연다
+        include: health
