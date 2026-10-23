@@ -1,0 +1,49 @@
+# 개발 서버 전용: Nginx(외부 입구, HTTPS) + Certbot(인증서 자동 갱신)
+# 처음 설치는 README.md 순서대로 init-cert.sh를 먼저 실행한다.
+# 팀원 PC 개발 환경(BE·AI·DB)은 S15P31A303-77의 compose에서 띄우며 Nginx는 포함하지 않는다.
+name: oinkoink-edge
+
+services:
+  nginx:
+    # 안정판(짝수 minor) 버전으로 고정
+    image: nginx:1.30.6-alpine
+    container_name: oinkoink-nginx
+    restart: unless-stopped
+    ports:
+      # 서버 Docker의 기본 바인딩이 127.0.0.1이라, 외부에 열 포트는 0.0.0.0을 명시해야 한다.
+      # 외부에 공개하는 컨테이너는 Nginx 하나뿐이다
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      - ./conf.d:/etc/nginx/conf.d:ro
+      - certs:/etc/letsencrypt:ro
+      - acme:/var/www/certbot:ro
+    environment:
+      TZ: Asia/Seoul
+    # 인증서가 갱신돼도 Nginx는 시작할 때 읽은 인증서를 계속 쓴다 → 6시간마다 설정을 다시 읽는다
+    command: ["/bin/sh", "-c", "while :; do sleep 6h & wait $${!}; nginx -s reload; done & exec nginx -g 'daemon off;'"]
+    networks:
+      - oinkoink
+
+  certbot:
+    image: certbot/certbot:v5.8.0
+    container_name: oinkoink-certbot
+    restart: unless-stopped
+    volumes:
+      - certs:/etc/letsencrypt
+      - acme:/var/www/certbot
+    environment:
+      TZ: Asia/Seoul
+    # 12시간마다 갱신을 시도한다. 실제 갱신은 만료 30일 전부터만 일어난다
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]
+
+volumes:
+  # 인증서와 발급 확인용 파일. 컨테이너를 지워도 남는다
+  certs:
+  acme:
+
+networks:
+  # 이름을 고정해서, 백엔드 컨테이너(S15P31A303-77·78)가 같은 네트워크에 붙으면
+  # Nginx가 backend:8080으로 찾을 수 있게 한다
+  oinkoink:
+    name: oinkoink
