@@ -76,18 +76,17 @@ backend/
 | `./gradlew clean build` | 통과. 테스트 `OinkoinkApplicationTests` 1개 통과 |
 | `./gradlew bootRun` 후 `curl localhost:8080/actuator/health` | `{"status":"UP"}`, Java 25.0.4.1·Tomcat 8080. `/actuator/env`는 404 |
 | `git status -s -uall` | `build/`·`.gradle/` 미포함, 의도한 파일만 표시. `gradlew` 실행 권한 있음, CRLF는 `gradlew.bat`만 |
+| push 후 GitLab 브랜치 파이프라인 (Runner 기록) | `ci-check` 5초, `be-lint` 75초, `be-build` 27초, `be-test` 63초 모두 성공. `frontend/`를 바꾸지 않아 FE job은 생성되지 않음 |
 
-- 생략·실행 불가 항목과 이유:
-  - CI `be-lint`·`be-build`·`be-test` 실제 실행: push 전.
+- 생략·실행 불가 항목과 이유: 없음.
 - 최신 기준 브랜치 반영 여부: `git fetch origin` 후 `origin/develop`과 차이 없음.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준: 없음. 5개 모두 로컬에서 확인했다.
 - 남은 작업·위험:
-  - push 후 CI에서 BE job 3개(`be-lint`·`be-build`·`be-test`)가 생성·통과하는지 확인해야 한다.
   - Testcontainers 실행 확인은 S15P31A303-52에서 된다. 52 담당(조은진)에게 CI dind가 준비되어 있고 이미지를 `postgres:18.6`으로 맞춰 달라고 공유한다.
   - S15P31A303-53(공통 응답·health API)과 health 주소(`/actuator/health` 사용 여부)를 맞춰야 한다. Dockerfile·Nginx·모니터링이 이 주소를 쓴다.
   - 네이버 규칙 원본 저장소에 명시적 라이선스가 없다. 팀 내부 사용에는 문제가 적지만 외부 공개 시 확인이 필요하다.
   - JaCoCo·Testcontainers(52), JPA·Flyway·PostgreSQL 드라이버(55)는 해당 티켓에서, Security·Batch·S3·springdoc은 아직 티켓이 없어 기능 티켓에서 추가한다.
-- 전달 상태: 미커밋·미push·MR 없음.
+- 전달 상태: 커밋·push 완료(`chore/S15P31A303-42-backend-setup`), MR 없음, 미머지.
