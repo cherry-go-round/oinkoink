@@ -1,0 +1,103 @@
+# 모니터링 (Prometheus · Grafana)
+
+개발 서버와 컨테이너의 CPU·메모리·디스크·네트워크를 15초마다 수집해 15일 동안 보관하고 그래프로 본다.
+
+```
+📊 Grafana (127.0.0.1:3000)        ← SSH 터널로 접속
+   ↑
+🗄 Prometheus (127.0.0.1:9090)     ← 15초마다 수집, 15일·5GB까지 보관
+   ↑
+   ├─ node-exporter (127.0.0.1:9100)  서버 전체
+   └─ cAdvisor (127.0.0.1:8081)       컨테이너별
+```
+
+**전부 서버 안(`127.0.0.1`)에서만 열려 있다.** 인터넷에서는 접속할 수 없고 SSH 터널로만 본다.
+
+## 구성
+
+| 파일 | 역할 |
+| --- | --- |
+| `compose.yaml` | 컨테이너 4개. host 네트워크·`127.0.0.1` 바인딩, 메모리 제한 |
+| `prometheus/prometheus.yml` | 수집 대상 3개 |
+| `grafana/provisioning/` | Prometheus 데이터 소스·대시보드 폴더 자동 등록 |
+| `init.sh` | 처음 설치 (비밀번호 생성, 대시보드 내려받기, 실행) |
+
+| 대시보드 | grafana.com ID | 볼 수 있는 것 |
+| --- | --- | --- |
+| Node Exporter Full | 1860 | 서버 전체 CPU·메모리·디스크·네트워크 |
+| Cadvisor exporter | 14282 | 컨테이너(compose 서비스)별 CPU·메모리·네트워크 |
+
+공개 대시보드 JSON은 저장소에 넣지 않고 `init.sh`가 설치할 때 내려받는다.
+
+## 처음 설치 (서버)
+
+```bash
+cd /opt/oinkoink/monitoring
+bash init.sh
+```
+
+- Grafana 관리자 비밀번호를 무작위로 만들어 `.env`(권한 600)에 저장한다. 화면에는 출력하지 않는다.
+- 여러 번 실행해도 된다. 비밀번호는 바뀌지 않는다.
+
+## 접속 (내 PC)
+
+### 1. 비밀번호 확인 (서버, 처음 한 번)
+
+```bash
+cat /opt/oinkoink/monitoring/.env
+```
+
+`GRAFANA_ADMIN_PASSWORD=` 뒤가 비밀번호다. 아이디는 `admin`. 비밀번호를 채팅·Notion·Git에 올리지 않는다.
+
+### 2. SSH 터널 열기
+
+**PowerShell** (창을 열어 둔 동안만 터널이 유지된다)
+
+```powershell
+ssh -i "pem파일경로" -N -L 3000:127.0.0.1:3000 ubuntu@k15a303.p.ssafy.io
+```
+
+**MobaXterm**: 상단 `Tunneling` → `New SSH tunnel`
+- Local port forwarding, `My computer` 포트 `3000`
+- `SSH server` `k15a303.p.ssafy.io`, 사용자 `ubuntu`, 포트 `22`, 열쇠 아이콘에서 pem 선택
+- `Remote server` `127.0.0.1`, 포트 `3000`
+- 저장 후 ▶ 시작
+
+### 3. 브라우저
+
+`http://localhost:3000` → `admin` / 비밀번호 → 왼쪽 메뉴 `Dashboards` → `개발 서버` 폴더
+
+## 무엇을 보나
+
+| 지표 | 대시보드 위치 | 의미 |
+| --- | --- | --- |
+| CPU 사용률 | Node Exporter Full → Quick CPU / Mem / Disk | 서버 전체 CPU. 부하 시험 때 가장 먼저 본다 |
+| **CPU steal** | Node Exporter Full → CPU Basic의 `Steal` | t3(버스트형) 서버의 CPU 크레딧이 바닥나면 올라간다. 크레딧 잔량은 AWS 콘솔에서만 보이므로 이걸로 간접 확인한다 |
+| 메모리 | Quick CPU / Mem / Disk → RAM Used | 서버에 스왑이 없어 꽉 차면 프로세스가 강제 종료된다 |
+| 디스크 | Root FS Used | 이미지·로그가 쌓이는지 |
+| 네트워크 | Network Traffic → `ens5` | 서버의 실제 네트워크 장치. `docker0`·`veth*`는 컨테이너 내부 통신 |
+| 컨테이너별 CPU·메모리 | Cadvisor exporter | backend·nginx·grafana 등 어느 컨테이너가 자원을 쓰는지 |
+
+## 운영 명령 (서버)
+
+```bash
+cd /opt/oinkoink/monitoring
+docker compose ps                                          # 상태
+docker compose logs --tail 50 grafana                      # 로그
+curl -s 127.0.0.1:9090/api/v1/targets | grep -o '"health":"[a-z]*"'   # 수집 대상 상태 (모두 up)
+docker compose restart prometheus                          # prometheus.yml을 바꾼 뒤
+```
+
+## 문제 해결
+
+| 증상 | 원인·확인 |
+| --- | --- |
+| `localhost:3000`이 안 열림 | SSH 터널이 열려 있는지. PowerShell 창을 닫으면 터널도 끊긴다 |
+| 대시보드가 비어 있음 | `curl 127.0.0.1:9090/api/v1/targets`에서 대상이 `up`인지. 시간 범위를 `Last 15 minutes`로 |
+| 대시보드 폴더가 없음 | `docker compose logs grafana`에 `Failed to provision dashboard`가 있으면 `grafana/dashboards` 권한 확인 후 `bash init.sh` 다시 실행 |
+| Grafana가 재시작을 반복 | 메모리 제한(512MB) 확인: `docker stats --no-stream oinkoink-grafana` |
+
+## 다음 단계
+
+- 서비스 지표(API 응답 시간·에러율·초당 요청): 백엔드에 `micrometer-registry-prometheus`를 넣고 `/actuator/prometheus`를 수집한다. 백엔드는 `oinkoink` 네트워크 안에 있어 수집 방법을 함께 정한다.
+- 알림: 필요하면 Grafana 알림으로 추가.

@@ -1,0 +1,2 @@
+# init.sh가 grafana.com에서 내려받는 공개 대시보드 (외부에서 만든 JSON이라 저장소에 넣지 않는다)
+grafana/dashboards/

@@ -1,0 +1,11 @@
+# init.sh가 내려받은 대시보드(grafana/dashboards/*.json)를 Grafana가 자동으로 읽는다
+apiVersion: 1
+
+providers:
+  - name: oinkoink
+    folder: 개발 서버
+    type: file
+    # UI에서 고쳐도 파일이 기준이다. 고치려면 JSON을 바꾸거나 UI에서 "다른 이름으로 저장"한다
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
