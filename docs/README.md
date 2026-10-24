@@ -7,6 +7,7 @@
 | [공통 AGENTS.md](../AGENTS.md) | 전체 저장소의 작업 원칙·확인 지점 |
 | [백엔드 AGENTS.md](../backend/AGENTS.md) | 백엔드 적용 범위·메서드 네이밍 문서 연결 |
 | [프런트엔드 AGENTS.md](../frontend/AGENTS.md) | 프런트엔드 적용 범위·함수 네이밍 문서 연결 |
+| [AI AGENTS.md](../ai/AGENTS.md) | AI 적용 범위·함수 네이밍 문서 연결 |
 | [에이전트 지침 안내](agents-guide.md) | 배치 근거·도구별 로딩·출처·유지 관리 |
 | [티켓 작업 절차](workflows/ticket-workflow.md) | 크기 판단·계획·구현·검증·결과·승인 |
 
@@ -19,6 +20,7 @@
 | [Jira 컨벤션](conventions/jira-convention.md) | 이슈 생성·SP·상태·스프린트·릴리스 |
 | [백엔드 메서드 네이밍](conventions/backend/function-naming.md) | Java/Spring 상세 규칙·예시·참고 자료 |
 | [프런트엔드 함수 네이밍](conventions/frontend/function-naming.md) | TypeScript/React 상세 규칙·예시·참고 자료 |
+| [AI 함수 네이밍](conventions/ai/function-naming.md) | Python/FastAPI 상세 규칙·예시·참고 자료 |
 
 ## 계획서·결과 문서
 
@@ -29,3 +31,4 @@
 - `<설명>`: 브랜치의 영문 소문자·숫자·하이픈 설명과 동일하게 작성.
 - [S15P31A303-45 계획](plan/infra/S15P31A303-45-agent-guidelines.md), [결과](result/infra/S15P31A303-45-agent-guidelines.md).
 - [S15P31A303-41 계획](plan/frontend/S15P31A303-41-frontend-setup.md), [결과](result/frontend/S15P31A303-41-frontend-setup.md).
+- [S15P31A303-43 계획](plan/ai/S15P31A303-43-ai-setup.md), [결과](result/ai/S15P31A303-43-ai-setup.md).
