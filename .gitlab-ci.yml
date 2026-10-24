@@ -78,13 +78,13 @@ ci-check:
 .ai-rules:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      exists: [ai/requirements.txt, ai/pyproject.toml]
+      exists: [ai/pyproject.toml]
       changes: [ai/**/*, .gitlab-ci.yml]
     - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"
-      exists: [ai/requirements.txt, ai/pyproject.toml]
+      exists: [ai/pyproject.toml]
       changes: [ai/**/*, .gitlab-ci.yml]
     - if: $CI_COMMIT_BRANCH
-      exists: [ai/requirements.txt, ai/pyproject.toml]
+      exists: [ai/pyproject.toml]
       changes:
         paths: [ai/**/*, .gitlab-ci.yml]
         compare_to: refs/heads/develop
@@ -190,26 +190,36 @@ be-test:
 # ===== AI (FastAPI · Python) =====
 .ai:
   extends: .ai-rules
-  # AI 프로젝트의 Python 버전과 맞출 것
+  # ai/.python-version과 같은 버전. uv는 이 이미지의 Python을 그대로 쓴다
   image: python:3.12-slim
   variables:
-    # pip 다운로드 파일을 프로젝트 폴더 안에 둬야 cache로 재사용된다
+    # ai/pyproject.toml의 [tool.uv] required-version과 같은 값. 다르면 uv가 실행을 멈춘다
+    UV_VERSION: "0.13.5"
+    # 이미지의 Python만 쓰고 다른 Python을 내려받지 않는다
+    UV_PYTHON_DOWNLOADS: never
+    # 다운로드 파일을 프로젝트 폴더 안에 둬야 cache로 다음 검사 때 재사용된다
+    UV_CACHE_DIR: $CI_PROJECT_DIR/.uv-cache
     PIP_CACHE_DIR: $CI_PROJECT_DIR/.pip-cache
   cache:
     key:
-      files: [ai/requirements.txt]
-    paths: [.pip-cache/]
+      files: [ai/uv.lock]
+    paths: [.uv-cache/, .pip-cache/]
   before_script:
+    - pip install "uv==$UV_VERSION"
     - cd ai
-    - if [ -f requirements.txt ]; then pip install -r requirements.txt; else pip install .; fi
+    # uv.lock 그대로 설치한다. pyproject.toml과 어긋나면 고치지 않고 실패한다 (dev 의존성 포함)
+    - uv sync --frozen
+  after_script:
+    # cache에 다시 받기 쉬운 파일은 빼고 직접 빌드한 것만 남겨 용량을 줄인다
+    - uv cache prune --ci
 
 ai-lint:
   extends: .ai
   stage: lint
   timeout: 10m
   script:
-    - pip install ruff
-    - ruff check .
+    - uv run ruff check .
+    - uv run ruff format --check .
 
 ai-build:
   extends: .ai
@@ -217,14 +227,14 @@ ai-build:
   timeout: 10m
   script:
     # 의존성 설치(before_script)와 문법 오류 확인으로 "실행 가능한 상태"인지 본다
-    - python -m compileall -q .
+    - uv run python -m compileall -q src
 
 ai-test:
   extends: .ai
   stage: test
   timeout: 15m
   script:
-    - pytest
+    - uv run pytest
 
 # ===== 배포 (develop 머지 → 개발 서버) =====
 # 흐름·실패 시 확인 방법은 infra/deploy/README.md
