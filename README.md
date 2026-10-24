@@ -22,7 +22,7 @@ S15P31A303
 ├── CLAUDE.md               # @AGENTS.md 가져오기
 ├── frontend/               # 프런트엔드 · 파트별 AGENTS.md/CLAUDE.md
 ├── backend/                # 백엔드 · 파트별 AGENTS.md/CLAUDE.md
-├── ai/                     # AI
+├── ai/                     # AI · 파트별 AGENTS.md/CLAUDE.md
 ├── infra/                  # 인프라·배포
 ├── docs/
 │   ├── README.md           # 문서 색인
@@ -39,7 +39,7 @@ S15P31A303
 
 협업 규칙의 원본은 [Git 컨벤션](docs/conventions/git-convention.md)과 [Jira 컨벤션](docs/conventions/jira-convention.md)이다. 브랜치·커밋·MR 형식이나 상태 규칙을 이 README에 중복해서 관리하지 않는다.
 
-AI 작업은 [공통 AGENTS.md](AGENTS.md)에서 시작한다. 백엔드·프런트엔드 변경 시 해당 폴더의 지침도 함께 적용하며, 계획서·커밋·push/MR의 사용자 확인 지점은 [티켓 작업 절차](docs/workflows/ticket-workflow.md)를 따른다.
+AI 작업은 [공통 AGENTS.md](AGENTS.md)에서 시작한다. 백엔드·프런트엔드·AI 변경 시 해당 폴더의 지침도 함께 적용하며, 계획서·커밋·push/MR의 사용자 확인 지점은 [티켓 작업 절차](docs/workflows/ticket-workflow.md)를 따른다.
 
 ## 📚 문서
 
