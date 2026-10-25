@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: [S15P31A303-50](https://ssafy.atlassian.net/browse/S15P31A303-50)
-- 브랜치: `chore/S15P31A303-50-ai-dockerfile` (지금은 S15P31A303-43 브랜치 위)
+- 브랜치: `chore/S15P31A303-50-ai-dockerfile` (`origin/develop` 위. 43 머지 후 rebase)
 - 계획서: [S15P31A303-50-ai-dockerfile.md](../../plan/ai/S15P31A303-50-ai-dockerfile.md)
 - 한 줄 요약: uv 0.13.5로 가상환경을 만들고 실행 단계에는 가상환경만 담는 멀티 스테이지 이미지(`oinkoink-ai`, 186MB)를 만들었다. 컨테이너에서 `/health`가 `UP`이고, 전용 사용자로 실행되며 dev 의존성·소스·uv는 이미지에 없다.
 
@@ -66,15 +66,15 @@ ai/
 - 새 파일을 `git diff --check`에 넣으려고 `ai/Dockerfile`·`ai/.dockerignore`를 `git add -N`했다가 바로 `git reset`으로 되돌렸다.
 - 이미지는 이 PC(Apple Silicon, arm64)에서 빌드했다. 개발 서버(x86_64로 예상)에서의 빌드는 배포(78) 때 확인한다.
 - 생략·실행 불가 항목: 없음.
-- 최신 기준 브랜치 반영 여부: 이 브랜치는 S15P31A303-43 브랜치 위에 있다(`origin/develop`보다 5커밋 앞, 뒤처짐 0). 43이 develop에 머지되면 `origin/develop`으로 rebase하고 위 검증을 다시 한다.
+- 최신 기준 브랜치 반영 여부: 43(MR !15)이 develop에 머지된 뒤(`8d9b8fd`) `origin/develop`으로 rebase했다. 충돌 없음, 뒤처짐 0. rebase 후 10/25에 다시 확인했다: `uv run ruff check .`·`uv run ruff format --check .`·`uv run pytest`(1 passed) 통과, `docker build` 성공, 컨테이너 `/health` → `{"status":"UP"}`, `id` → `uid=999(app)`, 이미지 186MB.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준: 없음. 두 항목 모두 로컬에서 확인했다.
 - 남은 작업·위험
-  - **MR 전 rebase 필요**: 43(MR !15) 머지 후 `origin/develop`으로 rebase하고 다시 검증한다. 원격의 이 브랜치(`b59c22c`, develop 기준)와 이력이 달라지므로 push는 `--force-with-lease`로 한다(별도 허락).
+  - **push 방법**: rebase로 원격의 이 브랜치(`b59c22c`, 계획서 커밋 1개)와 이력이 달라졌다. 계획서 내용은 rebase된 첫 커밋과 같으므로 `--force-with-lease`로 push한다(별도 허락).
   - 코드가 바뀌면 실행 단계의 `/opt/venv` 레이어(의존성 포함)가 통째로 다시 만들어진다. 지금 크기로는 문제가 없고, 배포가 잦아져 전송이 느려지면 의존성과 프로젝트를 다른 레이어로 나누는 방법을 검토한다.
   - compose(77)의 `ai` 서비스 주석 해제, ai-api/ai-worker 네트워크 분리, `mem_limit`, `HEALTHCHECK`: 77.
   - 이미지 레지스트리·자동 배포(`deploy-ai`): 78.
   - CI의 `python:3.12-slim`은 움직이는 태그라, 나중에 다른 Debian·Python patch를 가리키면 CI와 이미지의 환경이 달라진다. 그때 Dockerfile 태그를 함께 올린다.
-- 전달 상태: 커밋·push·MR 하지 않음. Jira 상태 변경 안 함.
+- 전달 상태: 로컬 커밋까지. push·MR 하지 않음. Jira 상태 변경 안 함.
