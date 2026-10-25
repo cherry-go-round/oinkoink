@@ -51,6 +51,22 @@ curl http://localhost:8000/health
 
 CI는 `uv sync --frozen`으로 설치한다. `uv.lock`이 `pyproject.toml`과 어긋나면 CI가 실패하므로, 의존성을 바꾸면 `uv lock`을 다시 실행한다.
 
+## Docker 이미지
+
+저장소 루트에서 실행한다. Docker Desktop이 켜져 있어야 한다.
+
+```bash
+docker build -t oinkoink-ai:local ai
+docker run -d --name oinkoink-ai-test -p 8000:8000 oinkoink-ai:local
+curl http://localhost:8000/health
+docker rm -f oinkoink-ai-test
+```
+
+- 빌드 단계(uv 0.13.5)에서 `/opt/venv`에 가상환경을 만들고, 실행 단계(`python:3.12.15-slim-trixie`)에는 그 가상환경만 담는다. 소스·테스트·uv·dev 의존성은 이미지에 없다.
+- 전용 사용자 `app`으로 실행한다.
+- 기본 명령은 ai-api(`uvicorn oinkoink_ai.main:app`, 포트 8000, worker 2개)다. ai-worker는 같은 이미지에서 compose의 `command`로 바꿔 띄운다.
+- `-p 8000:8000`은 확인용이다. 개발 서버에서는 포트를 열지 않고 내부망으로만 접근한다.
+
 ## 폴더 구조
 
 ```
