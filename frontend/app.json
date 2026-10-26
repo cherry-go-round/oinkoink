@@ -2,6 +2,7 @@
   "expo": {
     "name": "어디살까",
     "slug": "eodisalka",
+    "owner": "a303",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -31,6 +32,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "REDACTED"
+      }
     }
   }
 }
