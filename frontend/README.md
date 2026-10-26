@@ -36,6 +36,25 @@ Metro가 뜨면 QR 코드를 Android 기기의 **Expo Go** 앱으로 찍는다. 
 
 Android Expo Go는 SDK 53부터 원격 푸시 알림을 지원하지 않는다. 알림 기능부터는 development build를 쓴다.
 
+## 앱 빌드(EAS)
+
+휴대폰에 설치할 APK는 Expo의 빌드 서비스(EAS)에서 만든다. 프로젝트는 Expo 팀 조직 `a303` 아래 [`eodisalka`](https://expo.dev/accounts/a303/projects/eodisalka)로 연결돼 있다. 빌드하려면 이 조직에 초대받은 Expo 계정이 필요하다. APK를 설치만 하는 사람은 계정이 없어도 된다.
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview
+```
+
+| 프로필        | 용도                                              | 결과물 |
+| ------------- | ------------------------------------------------- | ------ |
+| `preview`     | 팀원·유저 테스트용 설치 파일                      | APK    |
+| `production`  | 스토어 제출용 (버전 코드 자동 증가)               | AAB    |
+| `development` | development build. `expo-dev-client` 설치 후 사용 | APK    |
+
+- `.env`는 빌드 서버로 올라가지 않는다. 빌드한 앱이 부를 서버 주소(`EXPO_PUBLIC_API_URL`)는 `eas.json`의 각 프로필 `env`에 적는다.
+- 앱 서명 키는 EAS가 만들고 보관한다. 키 파일을 저장소에 두지 않는다.
+- 버전 코드는 EAS가 관리한다(`appVersionSource: remote`). `app.json`에 `versionCode`를 직접 쓰지 않는다.
+
 ## 스크립트
 
 | 명령                                      | 역할                                         |
