@@ -40,6 +40,21 @@ curl http://localhost:8080/actuator/health
 
 커밋 전에 `./gradlew build`를 한 번 돌린다.
 
+## 테스트
+
+**테스트를 돌리려면 Docker(로컬은 Docker Desktop)가 켜져 있어야 한다.** DB를 쓰는 테스트가 Testcontainers로 PostgreSQL을 직접 띄운다. Docker가 꺼져 있으면 `./gradlew test`·`build`가 실패한다(CI에서 실수로 건너뛰지 않도록 일부러 건너뛰지 않게 했다).
+
+| 파일 | 역할 |
+| --- | --- |
+| `src/test/resources/application-test.yml` | 테스트 전용 설정. 모든 테스트가 쓴다(`build.gradle`이 `test` 프로필을 켬). 비밀값은 전부 가짜 값 |
+| `src/test/java/.../support/TestcontainersConfiguration.java` | 테스트용 PostgreSQL 18.6을 띄우고 Spring에 연결. DB를 쓰는 테스트는 `@Import(TestcontainersConfiguration.class)` |
+| `src/test/java/.../support/DatabaseConnectionTest.java` | 샘플 통합 테스트. 실제로 테스트 DB에 붙는지 확인 |
+
+- 테스트 DB는 테스트마다 새로 뜨고 끝나면 지워진다. 내 PC에 PostgreSQL을 설치하거나 `docker compose up`을 하지 않아도 된다.
+- 같은 설정을 쓰는 테스트끼리는 DB 컨테이너를 재사용해 한 번만 뜬다. 처음 실행은 이미지를 받느라 1~2분 걸린다.
+- DB 부품(JDBC·드라이버·Testcontainers)은 **테스트 범위에만** 있다. 앱 jar에는 들어가지 않아 지금처럼 DB 없이 서버가 뜬다.
+- 외부 서비스 키가 생기면 `application-test.yml`에 `test-only-...` 가짜 값을 넣는다.
+
 ## Docker 이미지
 
 저장소 루트에서 실행한다. Docker Desktop이 켜져 있어야 한다.
