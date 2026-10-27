@@ -8,6 +8,7 @@ requires-python = ">=3.12,<3.13"
 # 빈 서버가 뜨는 최소 구성. httpx·tenacity·pydantic-settings·S3·DB 드라이버는 쓰는 티켓에서 추가한다
 dependencies = [
     "fastapi>=0.162.0",
+    "pydantic>=2.14",
     "uvicorn[standard]>=0.54.0",
 ]
 
