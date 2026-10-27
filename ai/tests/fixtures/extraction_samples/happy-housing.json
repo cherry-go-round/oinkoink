@@ -1,0 +1,2672 @@
+{
+  "notice_version": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "notice_id": "N-SH428",
+      "version_no": 1,
+      "is_current": true,
+      "agency": "SH",
+      "source_notice_ids": [
+        "309337"
+      ],
+      "source_post_key": "SH:309337",
+      "post_status": "active",
+      "grouping_basis": "none",
+      "title": "2026년 2차 행복주택 입주자 모집공고 (2026. 8. 28. 공고)",
+      "supply_frame": "construction",
+      "house_fixing": "at_notice",
+      "legal_type": "happy",
+      "product_key": "SH|happy|행복주택",
+      "notice_date": "2026-08-28",
+      "notice_date_certainty": "confirmed",
+      "collect_status": "complete",
+      "processing_status": "complete",
+      "is_revision": false,
+      "schema_version": "1.1",
+      "rule_revision": 0
+    }
+  ],
+  "document": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "document_id": "DOC-c8036b71c670131f",
+      "document_kind": "notice",
+      "file_format": "pdf",
+      "source_label": "2026년 2차 행복주택 공고문(2026_08_28_ 공고).pdf",
+      "source_category_label": "첨부파일",
+      "source_url": "https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=309337",
+      "s3_key": "sample/SH/309337/notice.pdf",
+      "content_hash": "c8036b71c670131fc13c0ed6e41cc4efdd8cb6318cddce0a420de041553c4b43",
+      "page_count": 64,
+      "parse_result_s3_key": "sample/SH/309337/notice.upstage.json",
+      "collected_at": "2026-10-26T10:55:00+09:00"
+    }
+  ],
+  "clause": [
+    {
+      "clause_id": "C-c8036b71-0082",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 11,
+      "printed_page": "12",
+      "bbox": [
+        0.0697,
+        0.1567,
+        0.928,
+        0.9001
+      ],
+      "text": "| 자치구 | 단지명 | 공급 유형 (㎡) | 공급 구분 |  | 합계 (A+B) | 금회 공급할 공가 입주자 (A) | 금회 공급할 공가 입주자 (A) | 금회 공급할 예비 입주자 (B) | 임대보증금(천원) | 임대보증금(천원) | 임대보증금(천원) | 월임대료 (원) | 세대별 계약면적(㎡) | 세대별 계약면적(㎡) | 세대별 계약면적(㎡) | 세대별 계약면적(㎡) |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 자치구 | 단지명 | 공급 유형 (㎡) | 공급 구분 |  | 합계 (A+B) | 우선 | 일반 | 금회 공급할 예비 입주자 (B) | 계 | 계약금 | 잔금 | 월임대료 (원) | 주거 전용 | 주거 공용 | 기타 공용 | 합계 |\n| 자치구 | 단지명 | 공급 유형 (㎡) | 공급 구분 |  | 합계 (A+B) | 우선 | 일반 | 금회 공급할 예비 입주자 (B) | 계 | 20% | 80% | 월임대료 (원) | 주거 전용 | 주거 공용 | 기타 공용 | 합계 |\n|  |  |  |  |  | 1,330 | 174 | 217 | 939 |  |  |  |  |  |  |  |  |\n| 강남구 | 디에이치 아너힐즈 | 49 | 신혼부부 | 신혼부부 | 23 | 2 | 3 | 18 | 181,600 | 36,320 | 145,280 | 726,000 | 49.40 | 18.14 | 41.92 | 109.46 |\n| 강동구 | 강동리엔파크 11단지 | 29 | 청 | 소득있음 | 6 | 0 | 0 | 6 | 84,960 | 16,992 | 67,968 | 340,000 321,000 | 29.99 | 22.29 | 31.93 | 84.21 |\n| 강동구 | 강동리엔파크 11단지 | 29 | 청 | 년 소득없음 | 6 | 0 | 0 |  | 80,240 | 16,048 | 64,192 | 340,000 321,000 | 29.99 | 22.29 | 31.93 | 84.21 |\n| 강동구 | 강동리엔파크 11단지 | 29S | 고령자 | 고령자 | 27 | 4 | 5 | 18 | 89,680 | 17,936 | 71,744 | 359,000 | 29.98 | 21.85 | 31.92 | 83.75 |\n| 강동구 | 강동리엔파크 14단지 | 36 | 청 | 소득있음 | 12 | 1 | 2 | 9 | 104,400 | 20,880 | 83,520 | 418,000 | 36.87 | 16.90 | 31.76 | 85.53 |\n| 강동구 | 강동리엔파크 14단지 | 36 | 청 | 년 소득없음 | 12 | 1 | 2 |  | 98,600 | 19,720 | 78,880 394,000 | 418,000 | 36.87 | 16.90 | 31.76 | 85.53 |\n| 강동구 | 강동리엔파크 14단지 |  | 29S 고령자 | 29S 고령자 | 26 | 4 | 5 | 17 | 88,920 | 17,784 | 71,136 | 356,000 | 29.84 | 13.96 | 25.71 | 69.51 |\n| 강동구 | 고덕 그라시움 | 59 | 신혼부부 | 신혼부부 | 7 | 0 | 0 | 7 | 162,400 | 32,480 | 129,920 | 648,000 | 59.79 | 22.76 | 50.05 | 132.60 |\n| 강동구 | 롯데캐슬베네루체 | 59 | 신혼부부 | 신혼부부 | 4 | 0 | 0 | 4 | 156,800 | 31,360 | 125,440 | 626,000 | 59.98 | 24.66 | 50.86 | 135.50 |\n| 강동구 | 고덕온빛채 | 36 | 년 | 청 소득있음 | 21 | 3 | 4 | 14 | 105,840 | 21,168 | 84,672 | 423,000 400,000 | 36.62 | 17.50 | 33.26 | 87.38 |\n| 강동구 | 고덕온빛채 | 36 | 년 | 소득없음 | 21 | 3 | 4 |  | 99,960 | 19,992 | 79,968 | 423,000 400,000 | 36.62 | 17.50 | 33.26 | 87.38 |\n| 강동구 | 푸르내(서울리츠1호) | 28S | 고령자 | 고령자 | 5 | 1 | 1 | 3 | 84,460 | 16,892 | 67,568 | 274,000 | 28.01 | 16.09 | 15.81 | 59.91 |\n| 강북구 | 꿈의숲 효성해링턴 플레이스 | 46 | 신혼부부 | 신혼부부 | 5 | 0 | 0 | 5 | 96,000 | 19,200 | 76,800 | 406,000 | 46.68 | 15.69 | 35.95 | 98.32 |\n| 강북구 | 꿈의숲 롯데캐슬 (미아4)_서울리츠2호 | 39 | 신혼부부 | 신혼부부 | 6 | 0 | 0 | 6 | 128,330 | 25,666 | 102,664 | 502,000 | 39.74 | 17.10 | 28.75 | 85.59 |\n| 강서구 | 가양동 1457-1 모듈러 행복주택 | 16 | 청 | 소득있음 | 13 | 2 | 3 | 8 | 37,440 | 7,488 | 29,952 | 162,000 153,000 | 16.05 | 16.16 | 1.30 | 33.51 |\n| 강서구 | 가양동 1457-1 모듈러 행복주택 | 16 | 청 | 년 소득없음 | 13 | 2 | 3 |  | 35,360 | 7,072 | 28,288 | 162,000 153,000 | 16.05 | 16.16 | 1.30 | 33.51 |\n| 강서구 | e편한세상 염창 | 51 | 신혼부부 | 신혼부부 | 18 | 4 | 4 | 10 | 141,600 | 28,320 | 113,280 | 518,000 | 51.75 | 19.27 | 34.29 | 105.31 |\n| 강서구 | 방화스카이포레 | 29 |  | 청 소득있음 | 12 | 2 | 2 | 8 | 72,720 | 14,544 | 58,176 | 266,000 | 29.09 | 20.39 | 7.63 | 57.11 |\n| 강서구 | 방화스카이포레 | 29 |  | 년 소득없음 | 12 | 2 | 2 |  | 68,680 | 13,736 | 54,944 252,000 | 266,000 | 29.09 | 20.39 | 7.63 | 57.11 |\n| 관악구 광진구 | e편한세상서울대 입구(봉천12-2)_ 서울리츠2호 | 44 | 신혼부부 | 신혼부부 | 28 | 2 | 3 | 23 | 122,400 | 24,480 | 97,920 | 449,000 | 44.03 | 24.47 | 11.55 | 80.05 |\n| 관악구 광진구 | e편한세상 | 30 | 대학생 | 대학생 | 8 | 0 | 1 | 7 | 102,680 | 20,536 | 82,144 | 372,000 | 30.11 | 13.41 | 24.51 | 68.04 |\n| 관악구 광진구 | 서울대 입구2차(봉천12-1)_ 서울리츠2호 | 39 | 신혼부부 | 신혼부부 | 10 | 1 | 2 | 7 | 154,800 | 30,960 | 123,840 | 574,000 | 39.79 | 19.00 | 28.74 | 87.53 |\n| 관악구 광진구 | 건대프라하임3차 (화양동 94-9) | 22 | 대학생 | 대학생 | 5 | 0 | 0 | 5 | 63,920 | 12,784 | 51,136 | 233,000 | 22.72 | 7.14 | 0.98 | 30.84 |\n| 관악구 광진구 | 어울채(서울리츠1호) | 39 | 신혼부부 | 신혼부부 | 12 | 1 | 1 | 10 | 136,400 | 27,280 | 109,120 | 500,000 | 39.02 | 20.94 | 33.37 | 93.33 |\n",
+      "section_path": [
+        "임대 대상 및 금액 [재공급] : 1,330호"
+      ],
+      "clause_kind": "data",
+      "topic": "임대 대상 및 금액",
+      "text_hash": "f6e2957d00c70e35"
+    },
+    {
+      "clause_id": "C-c8036b71-0168",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 22,
+      "printed_page": "23",
+      "bbox": [
+        0.0894,
+        0.2744,
+        0.823,
+        0.3306
+      ],
+      "text": "* 모든 학기 수료를 완료하였으나 아직 졸업을 하지 않은 경우 재학생으로 간주\n② 혼인 중이 아닐 것\n③ 신청자 본인 및 부모의 월평균소득 합계가 전년도 도시근로자 가구원수별 가구당 월평균소득의 100퍼센트 이하일 것",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "91eea3e40f9eddf2"
+    },
+    {
+      "clause_id": "C-c8036b71-0170",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 22,
+      "printed_page": "23",
+      "bbox": [
+        0.0891,
+        0.3541,
+        0.816,
+        0.3908
+      ],
+      "text": "* 이혼 등의 사유로 가족관계가 단절된 상태인 경우 실질적인 부양의무를 이행하고 있는 부 또는 모의 소득을 조회\n④ 신청자 본인의 총 자산가액 합산기준이 10,800만원 이하이고 자동차가액 산출대상 자동차를 소유하고 있지 않을 것",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "b3f3ce937873e1ba"
+    },
+    {
+      "clause_id": "C-c8036b71-0141",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 20,
+      "printed_page": "21",
+      "bbox": [
+        0.0705,
+        0.1169,
+        0.9291,
+        0.4038
+      ],
+      "text": "| 구분 | 소득기준 |\n| --- | --- |\n|  | ＊대학생 계층은 본인 및 부모의 소득만 해당됩니다. (이혼한 부모의 경우 부양 의무를 이행하고 있는 부 또는 모의 소득만 산정) ＊ 청년 계층은 해당 세대의 월평균 소득이 가구원수별 가구당 월평균소득의 100퍼센트 기준에 충족해야합니다. (해당 세대란, 신청자가 세대주인 경우 무주택세대구성원 전원이며 신청자가 세대원인 경우 본인만을 말합니다.) * 신혼부부 계층(예비신혼부부, 한부모 포함)은 해당 세대의 월평균 소득이 가구원수별 가구당 월평균소득의 100퍼센트 기준에 충족해야 하며, 배우자(예비신혼부부의 경우 예비배우자)가 소득이 있는 경우에는 120퍼센트 이하를 충족하여야 합니다. ※ 맞벌이 신혼부부의 경우 본인 및 배우자가 사회보장정보시스템에서 제공하는 소득자료 중 근로소득 및 사업소득이 있는 경우에 인정 ※ 소득가산은 2023.3.28. 이후 출생 자녀가 있거나 맞벌이 신혼부부인 경우만 해당하며, 이 해당사항이 없는 대학생, 청년, 고령자, 신혼부부(예비, 한부모 포함)는 가구원수별 가구당 월평균소득의 100%를 기준으로 합니다. ※ 2023년 3월 28일 이후 출생 자녀에는 태아도 포함되며, 2023년 3월 27일 이전 출생 자녀는 미성년자만 해당 ★ 소득기준 금액 산출 시 ‘통계청에서 발표한 전년도 도시근로자 가구원수별 가구당 월평균 소득 금액’을 기준으로 한다는 의미이며, 신청자의 월평균소득은 사회보장정보시스템에 등록된 국가 또는 공공기관이 보유한 공적자료를 회신받아 판단합니다. 공고문 <소득ㆍ자산 산정방법> 및 국토교통부 홈페이지(www.molit.go.kr) 내 <주택청약 FAQ>를 참고하시기 바랍니다. ★ |\n",
+      "section_path": [
+        "신청 자격",
+        "4-1 공통 신청자격",
+        "▶ 소득기준"
+      ],
+      "clause_kind": "data",
+      "topic": "소득기준표",
+      "text_hash": "7a3579dc4b187218"
+    },
+    {
+      "clause_id": "C-c8036b71-0198",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 24,
+      "printed_page": "25",
+      "bbox": [
+        0.0875,
+        0.586,
+        0.9151,
+        0.6375
+      ],
+      "text": "② 혼인 중이 아닐 것\n③ 해당 세대의 월평균소득(신청자가 세대원인 경우 신청자의 월평균소득)이 전년도 도시근로자 가구원수별 가구당 월평균소득의\n100퍼센트 이하일 것",
+      "section_path": [
+        "신청 자격",
+        "4-3 청년 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "2b4709257e2a3e97"
+    },
+    {
+      "clause_id": "C-c8036b71-0126",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 17,
+      "printed_page": "18",
+      "bbox": [
+        0.071,
+        0.7407,
+        0.9284,
+        0.8957
+      ],
+      "text": "| 무주택세대구성원 | 비고 |\n| --- | --- |\n| • 신청자 |  |\n| • 신청자의 배우자 | 신청자와 주민등록표상 세대 분리되어 있는 배우자(이하 ‘분리배우자’) 포함 |\n| • 신청자의 직계존속 • 신청자의 배우자의 직계존속 | 신청자와 또는 신청자의 배우자와 세대별 주민등록표상에 함께 등재된 사람에 한함 |\n| • 신청자의 직계비속 • 신청자의 직계비속의 배우자 | 신청자와 또는 신청자의 배우자와 세대별 주민등록표상에 함께 등재된 사람에 한함 |\n| • 신청자의 배우자의 직계비속 | 신청자와 세대별 주민등록표상에 함께 등재되어 있는 사람에 한함 |\n",
+      "section_path": [
+        "신청 자격",
+        "4-1 공통 신청자격",
+        "▶ 주택 소유 기준"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "3997a26ff497f6b5"
+    },
+    {
+      "clause_id": "C-c8036b71-0138",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 19,
+      "printed_page": "20",
+      "bbox": [
+        0.0715,
+        0.3097,
+        0.9281,
+        0.9309
+      ],
+      "text": "| 구분 | 소득기준 |\n| --- | --- |\n| 소 득 | <table><thead><tr><td colspan=\"2\">구분</td><td>1인 가구 (+20%p)</td><td>2인 가구 (+10%p)</td><td>3인 가구</td><td>4인 가구</td><td>5인 가구</td></tr></thead><tbody><tr><td>가구원수별 가구당 월평균소득의 100퍼센트</td><td>공통 (청년계층은 세대원인 경우 본인만 해당)</td><td>4,576,036</td><td>6,452,897</td><td>8,168,429</td><td>8,802,202</td><td>9,326,985</td></tr><tr><td>가구원수별 가구당 월평균소득의 110퍼센트</td><td>공통 (2023년 3월 28일 이후 출생 자녀 1명)</td><td>-</td><td>7,039,524</td><td>8,985,272</td><td>9,682,422</td><td>10,259,684</td></tr><tr><td rowspan=\"2\">가구원수별 가구당 월평균소득의 120퍼센트</td><td>공통 1. 2023년 3월 28일 이후 출생 자녀 1명, 2023년 3월 27일 이전 출생 자녀 1명 이상 2. 2023년 3월 28일 이후 출생 자녀 2명 이상</td><td rowspan=\"2\">-</td><td rowspan=\"2\">7,626,151</td><td rowspan=\"2\">9,802,115</td><td rowspan=\"2\">10,562,642</td><td rowspan=\"2\">11,192,382</td></tr><tr><td>신혼부부 계층 (예비 포함, 맞벌이인 경우)</td></tr><tr><td>가구원수별 가구당 월평균소득의 130퍼센트</td><td>신혼부부 계층 (맞벌이인 동시에 2023년 3월 28일 이후 출생 자녀 1명)</td><td>-</td><td>-</td><td>10,618,958</td><td>11,442,863</td><td>12,125,081</td></tr><tr><td>가구원수별 가구당 월평균소득의 140퍼센트</td><td>신혼부부 계층 1. 맞벌이인 동시에 2023년 3월 28일 이후 출생 자녀 2명 이상 2. 맞벌이인 동시에 2023년 3월 28일 이후 출생 자녀 1명, 2023년 3월 27일 이전 출생 자녀 1명 이상</td><td>-</td><td>-</td><td>-</td><td>12,323,083</td><td>13,057,779</td></tr></tbody></table> ＊ 위 표의 월평균 소득기준은 전년도 도시근로자 가구원수별 가구당 월평균소득 금액으로, 1인 가구는 기준금액에 20%p 가산, 2인은 10%p 가산한 금액이 표에 직접 기입되어 있습니다. * 6인 이상 가구는 통계청이 발표한 5인 가구 기준소득에 가구원수별 가구당 월평균소득의 100퍼센트는 1인당 평균금액* (579,278원), 가구원수별 가구당 월평균소득의 110퍼센트는 1인당 평균금액*(637,205원), 가구원수별 가구당 월평균소득의 120퍼센트는 1인당 평균금액*(695,133원), 가구원수별 가구당 월평균소득의 130퍼센트는 1인당 평균금액*(753,061원), 가구원수별 가구당 월평균소득의 140퍼센트는 1인당 평균금액*(810,989원)을 합산하여 산정합니다. ＊가구원수는 무주택세대구성원 전원을 포함하여 산정합니다. (태아도 가구원수에 포함) |\n",
+      "section_path": [
+        "신청 자격",
+        "4-1 공통 신청자격",
+        "▶ 소득기준"
+      ],
+      "clause_kind": "data",
+      "topic": "소득기준표",
+      "text_hash": "3e848a86fd91769b"
+    },
+    {
+      "clause_id": "C-c8036b71-0166",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 22,
+      "printed_page": "23",
+      "bbox": [
+        0.0685,
+        0.1858,
+        0.9302,
+        0.2217
+      ],
+      "text": "입주자모집공고일(2026. 8. 28.) 현재 무주택자로서 아래의 요건 (대학생은 ①-㉮와 ②~④, 취업준비생은 ①-㉯와 ②~④)을\n모두 갖춘 자",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "25f1d75e8ddc9776"
+    },
+    {
+      "clause_id": "C-c8036b71-0187",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 23,
+      "printed_page": "24",
+      "bbox": [
+        0.0685,
+        0.6107,
+        0.9338,
+        0.9344
+      ],
+      "text": "※ ‘무주택자’란 주택을 소유하고 있지 않은 자를 말합니다. (세대 내 다른 구성원이 주택을 소유해도 신청 가능)\n※ 대학생은 거주지 또는 대학소재지 기준요건을, 취업준비생은 거주지 기준 요건을 갖추어야 합니다.\n※ 대학은 「고등교육법」 제2조제1호부터 제4호까지, 제6호 및 제7호에 따른 학교, 「평생교육법」 제31조제4항에 따라\n교육부장관의 인가를 받은 고등기술학교 및 「국민 평생 직업능력 개발법」 제2조제5호에 따른 기능대학을 말합니다.\n(방송대학・통신대학・방송통신대학 및 사이버대학 등의 원격대학과 사내대학, 대학원, 대학원대학, 학점은행제 대학은 제외)\n※ 고등학교는 「초 ・ 중등교육법」 제2조제3호에 따른 고등(기술)학교를 말합니다. 같은 법 제51조의 방송통신고등학교, 제55조의\n특수학교, 제60조의3의 대안학교 및 고졸검정고시 등 「초 ・ 중등교육법」 제2조제3호에 따른 고등(기술)학교와 동등 학력\n인정자를 포함하며 인정학력 취득시점을 졸업시점으로 간주합니다.\n※ 대학생 계층의 월평균 소득기준 적용을 위한 가구원 수는 ① 신청자 본인 ② 신청자 직계존속으로 신청자와 동일한 세대별\n주민등록표에 등재되어 있는 자 ③ 신청자의 직계비속 및 직계비속의 배우자로 신청자와 동일한 세대별 주민등록표에\n등재되어 있는 자를 말합니다. 단, 신청자 본인의 부모는 신청자와 동일한 세대별 주민등록표상에 등재되어 있지 않은\n경우에도 모두 포함됩니다.\n※ ‘이혼 등의 사유로 가족관계가 단절된 상태인 경우 실질적인 부양의무를 이행하고 있는 부 또는 모’는 본인과 동일\n주민등록표상 등재된 부 또는 모를 의미하며, 본인 등본에 부모 모두 미등재시 세대 분리 전 같이 거주하던 부 또는 모(부\n또는 모가 같이 있을 경우 부 또는 모 중 1인 선택)를 의미합니다.\n※ ‘재학 중인 대학소재지’란 실제 본인이 재학 중이거나 다음 학기에 입・복학 예정인 캠퍼스 소재지를 말하며,\n‘다음 학기’란 입주지정기간만료일 직후 도래하는 학기까지를 말합니다. (대학 공시정보를 확인할 수 있는 ‘대학",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 우선공급",
+        "▶ 경쟁 시 입주자 선정기준"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "54c067e1c8f19fd5"
+    },
+    {
+      "clause_id": "C-c8036b71-0167",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 22,
+      "printed_page": "23",
+      "bbox": [
+        0.0876,
+        0.2346,
+        0.5677,
+        0.2706
+      ],
+      "text": "①-㉮ (대학생) 대학에 재학중이거나 다음 학기에 입학 또는 복학 예정일 것\n①-㉯ (취업준비생) 대학 또는 고등학교를 졸업 또는 중퇴한 지 2년 이내일 것",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "101212a07071ad97"
+    },
+    {
+      "clause_id": "C-c8036b71-0169",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 22,
+      "printed_page": "23",
+      "bbox": [
+        0.0837,
+        0.3351,
+        0.6022,
+        0.3501
+      ],
+      "text": "※ 단, 가구원수가 1인인 경우에는 120퍼센트, 2인인 경우에는 110퍼센트 이하일 것",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "8f5d76ddff11d871"
+    },
+    {
+      "clause_id": "C-c8036b71-0146",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 20,
+      "printed_page": "21",
+      "bbox": [
+        0.0737,
+        0.6349,
+        0.3946,
+        0.6507
+      ],
+      "text": "- 대학생 계층은 총자산 기준 10,800만원 이하",
+      "section_path": [
+        "신청 자격",
+        "4-1 공통 신청자격",
+        "▶ 자산기준"
+      ],
+      "clause_kind": "condition",
+      "topic": "자산기준",
+      "text_hash": "4312316bd430fb2b"
+    },
+    {
+      "clause_id": "C-c8036b71-0157",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 21,
+      "printed_page": "22",
+      "bbox": [
+        0.0834,
+        0.3039,
+        0.9126,
+        0.408
+      ],
+      "text": "- 대학생 계층(본인)은 자동차 가액 산출대상 자동차를 소유하고 있지 않아야 합니다.\n- 청년 계층(세대주가 아닌 경우 본인만) · 신혼부부 계층 · 고령자는 현재가치 기준 자동차가액은 4,542만원 이하여야 합니다.\n・ 2023년 3월 28일 이후 출생한 자녀(태아 포함)가 1명인 경우: 4,996만원 이하\n[단, 2023년 3월 27일 이전 출생한 자녀(미성년자)가 추가로 있는 경우: 5,451만원 이하]\n・ 2023년 3월 28일 이후 출생한 자녀(태아 포함)가 2명 이상인 경우: 5,451만원 이하",
+      "section_path": [
+        "신청 자격",
+        "4-1 공통 신청자격",
+        "▶ 자동차기준"
+      ],
+      "clause_kind": "condition",
+      "topic": "자동차기준",
+      "text_hash": "422ec9a7ae68eeef"
+    },
+    {
+      "clause_id": "C-c8036b71-0173",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 22,
+      "printed_page": "23",
+      "bbox": [
+        0.0692,
+        0.4606,
+        0.8106,
+        0.4773
+      ],
+      "text": "입주자모집공고일(2026. 8. 28.) 현재 일반공급대상자의 요건을 모두 갖추고 아래 1·2·3순위의 요건을 갖춘 자",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 일반공급",
+        "▷ 일반공급 순위"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "814dff17b00ab13f"
+    },
+    {
+      "clause_id": "C-c8036b71-0174",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 22,
+      "printed_page": "23",
+      "bbox": [
+        0.0708,
+        0.4848,
+        0.928,
+        0.6127
+      ],
+      "text": "| 1순위 | 해당 주택건설지역(서울특별시) 또는 연접지역(의정부시 ・ 남양주시 ・ 구리시 ・ 하남시 ・ 성남시 ・ 과천시 ・ 안양시 ・ 광명시 ・ 부천시 ・ 인천광역시 ・ 김포시 ・ 고양시 ・ 양주시)이 거주지나 대학 소재지인 자 |\n| --- | --- |\n| 2순위 | 해당 주택건설지역이 속한 주택공급에 관한 규칙 제4조 3항 각호의 지역으로서 1순위에 해당하지 않는 지역(수원시 ・ 평택시 ・ 동두천시 ・ 안산시 ・ 오산시 ・ 시흥시 ・ 군포시 ・ 의왕시 ・ 용인시 ・ 파주시 ・ 이천시 ・ 안성시 ・ 화성시 ・ 광주시 ・ 포천시 ・ 여주시 ・ 연천군 ・ 가평군 ・ 양평군)이 거주지나 대학 소재지인 자 |\n| 3순위 | 1순위 및 2순위에 해당하지 않는 자 |\n",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 일반공급",
+        "▷ 일반공급 순위"
+      ],
+      "clause_kind": "condition",
+      "topic": "순위",
+      "text_hash": "2318c64cf57942f2"
+    },
+    {
+      "clause_id": "C-c8036b71-0193",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 24,
+      "printed_page": "25",
+      "bbox": [
+        0.0686,
+        0.4202,
+        0.9305,
+        0.4558
+      ],
+      "text": "입주자모집공고일(2026. 8. 28.) 현재 무주택자로서 아래의 요건(청년은 ①-㉮와 ②~⑤를, 사회초년생은 ①-㉯와 ②~⑤)을\n모두 갖춘 자",
+      "section_path": [
+        "신청 자격",
+        "4-3 청년 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "e7c29f1aeaef8e9f"
+    },
+    {
+      "clause_id": "C-c8036b71-0194",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 24,
+      "printed_page": "25",
+      "bbox": [
+        0.0871,
+        0.469,
+        0.5994,
+        0.4847
+      ],
+      "text": "①-㉮ (청년) 만 19세 이상 만 39세 이하인 자 (출생일 1986. 8. 29.~2007. 8. 28.)",
+      "section_path": [
+        "신청 자격",
+        "4-3 청년 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "b10f8da654c47790"
+    },
+    {
+      "clause_id": "C-c8036b71-0196",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 24,
+      "printed_page": "25",
+      "bbox": [
+        0.0833,
+        0.4893,
+        0.916,
+        0.521
+      ],
+      "text": "①-㉯ (사회초년생) 나이에 관계없이 아래 1), 2), 3) 중 하나에 해당하는 자로서 소득이 있는 업무에 종사한 기간이 총 5년(1,825일)\n이내인 자",
+      "section_path": [
+        "신청 자격",
+        "4-3 청년 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "c3c878cb111bb1b6"
+    },
+    {
+      "clause_id": "C-c8036b71-0197",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 24,
+      "printed_page": "25",
+      "bbox": [
+        0.1116,
+        0.5254,
+        0.78,
+        0.5814
+      ],
+      "text": "1) 소득이 있는 업무에 종사중인 자\n2) (재취업준비생)퇴직한 후 1년 이내의 자 중 「고용보험법」 제43조에 따라 구직급여 수급자격을 인정받은 자\n3) (예술인) 「예술인 복지법」제2조제2호에 따른 예술인",
+      "section_path": [
+        "신청 자격",
+        "4-3 청년 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "e723bb6ae4e14aca"
+    },
+    {
+      "clause_id": "C-c8036b71-0161",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 21,
+      "printed_page": "22",
+      "bbox": [
+        0.0828,
+        0.7556,
+        0.9179,
+        0.9026
+      ],
+      "text": "◯ 본 공고문에 표시된 연령(나이)은 모두 만 연령(나이)으로 모집공고일을 기준으로 합니다. 단, 청년계층의 사회초년생 일반자격 중\n‘소득이 있는 업무에 종사한 기간이 총 5년 이내인 자’와 신혼부부 계층의 일반자격 중 ‘주택공급신청자의 전체 혼인합산 기간이 7년\n이내인 자’는 연령이 아니라 기간으로 산정합니다. (산정시점은 공고일 기준)\n◯ 이번 공고의 예비자가 되실 경우 기존 행복주택 입주자 모집공고의 예비자 자격을 상실하게 됩니다.\n◯ 예비입주자가 공공임대주택(영구임대, 국민임대, 행복주택, 통합공공임대)에 입주하실 경우 모든 예비입주자 자격은 상실되며 예비자\n공급 시 제외처리 됩니다.\n◯ 모든 자격요건(순위 및 가점사항 등 포함)은 모집공고일부터 입주 시까지 유지하여야 하며, 계약 전 신청 자격 변동 여부를 조회하여\n변동 사항이 발생할 경우 계약이 불가능할 수 있습니다.\n◯ 입주자격 조사결과에 따른 ‘부적격사유’에 대한 소명의무는 전적으로 공급신청자에게 있습니다.",
+      "section_path": [
+        "신청 자격",
+        "4-1 공통 신청자격",
+        "▶ 기타 사항"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "cdbccaf2cea6362e"
+    },
+    {
+      "clause_id": "C-c8036b71-0199",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 24,
+      "printed_page": "25",
+      "bbox": [
+        0.0838,
+        0.6421,
+        0.6022,
+        0.6577
+      ],
+      "text": "※ 단, 가구원수가 1인인 경우에는 120퍼센트, 2인인 경우에는 110퍼센트 이하일 것",
+      "section_path": [
+        "신청 자격",
+        "4-3 청년 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "8f5d76ddff11d871"
+    },
+    {
+      "clause_id": "C-c8036b71-0200",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 24,
+      "printed_page": "25",
+      "bbox": [
+        0.0869,
+        0.6619,
+        0.7757,
+        0.6989
+      ],
+      "text": "④ 해당 세대가 보유하고 있는 총 자산가액 합산기준 25,100만 원 이하이고 자동차가액이 4,542만 원 이하일 것\n⑤ 본인 입주 전까지 주택청약종합저축(청약저축 포함) 가입사실을 증명할 수 있을 것",
+      "section_path": [
+        "신청 자격",
+        "4-3 청년 계층",
+        "○ 일반공급"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "d772105a9ea2b9c2"
+    },
+    {
+      "clause_id": "C-c8036b71-0148",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 20,
+      "printed_page": "21",
+      "bbox": [
+        0.0792,
+        0.7207,
+        0.5754,
+        0.737
+      ],
+      "text": "- 청년 계층(세대주가 아닌 경우 본인만)은 총자산 기준 25,100만원 이하",
+      "section_path": [
+        "신청 자격",
+        "4-1 공통 신청자격",
+        "▶ 자산기준"
+      ],
+      "clause_kind": "condition",
+      "topic": "자산기준",
+      "text_hash": "3dd27900b511c748"
+    },
+    {
+      "clause_id": "C-c8036b71-0203",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 24,
+      "printed_page": "25",
+      "bbox": [
+        0.0691,
+        0.7682,
+        0.8317,
+        0.7846
+      ],
+      "text": "입주자모집공고일(2026. 8. 28.) 현재 일반공급대상자의 요건을 모두 갖추고 아래 1 · 2 · 3순위의 요건을 갖춘 자",
+      "section_path": [
+        "신청 자격",
+        "4-3 청년 계층",
+        "○ 일반공급",
+        "▷ 일반공급 순위"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "814dff17b00ab13f"
+    },
+    {
+      "clause_id": "C-c8036b71-0204",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 24,
+      "printed_page": "25",
+      "bbox": [
+        0.0707,
+        0.7924,
+        0.9284,
+        0.9
+      ],
+      "text": "| 1순위 | 해당 주택건설지역(서울특별시) 또는 연접지역(의정부시 ・ 남양주시 ・ 구리시 ・ 하남시 ・ 성남시 ・ 과천시 ・ 안양시 ・ 광명시 ・ 부천시 ・ 인천광역시 ・ 김포시 ・ 고양시 ・ 양주시)이 거주지나 소득근거지인 자 |\n| --- | --- |\n| 2순위 | 해당 주택건설지역이 속한 주택공급에 관한 규칙 제4조 3항 각호의 지역으로서 1순위에 해당하지 않는 지역(수원시 ・ 평택시 ・ 동두천시 ・ 안산시 ・ 오산시 ・ 시흥시 ・ 군포시 ・ 의왕시 ・ 용인시 ・ 파주시 ・ 이천시 ・ 안성시 ・ 화성시 ・ 광주시 ・ 포천시 ・ 여주시 ・ 연천군 ・ 가평군 ・ 양평군)이 거주지나 소득근거지인 자 |\n| 3순위 | 1순위 및 2순위에 해당하지 않는 자 |\n",
+      "section_path": [
+        "신청 자격",
+        "4-3 청년 계층",
+        "○ 일반공급",
+        "▷ 일반공급 순위"
+      ],
+      "clause_kind": "condition",
+      "topic": "순위",
+      "text_hash": "020caa3a7382518e"
+    },
+    {
+      "clause_id": "C-c8036b71-0185",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 23,
+      "printed_page": "24",
+      "bbox": [
+        0.0701,
+        0.4235,
+        0.9283,
+        0.5022
+      ],
+      "text": "| 구분 | 입주자 선정 순서 |\n| --- | --- |\n| 우선공급 | 2세 미만의 자녀가 있는 자 → 순위 → 배점(1순위만 적용) → 추첨 |\n| 일반공급 | 순위 → 추첨 |\n",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 우선공급",
+        "▶ 경쟁 시 입주자 선정기준"
+      ],
+      "clause_kind": "guide",
+      "topic": "경합 시 선정",
+      "text_hash": "f5a40c6df0925932"
+    },
+    {
+      "clause_id": "C-c8036b71-0186",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 23,
+      "printed_page": "24",
+      "bbox": [
+        0.0682,
+        0.5158,
+        0.9298,
+        0.591
+      ],
+      "text": "※ 2세 미만의 자녀가 있는 우선공급 신청자의 수가 서류심사 대상자 및 당첨자 수를 초과할 경우, 무작위 추첨으로 대상자를\n선정합니다.\n※ 금회 공급할 공가가 없는 예비입주자 모집의 경우 일반 공급 입주자 선정 순서에 따라 예비입주자가 결정됩니다.\n※ 동일 단지, 동일 공급유형(㎡)의 공급대상(계층)이 2개 이상인 경우 추첨을 통하여 통합된 예비 순번을 부여받게 됩니다.",
+      "section_path": [
+        "신청 자격",
+        "4-2 대학생 계층",
+        "○ 우선공급",
+        "▶ 경쟁 시 입주자 선정기준"
+      ],
+      "clause_kind": "condition",
+      "topic": "자격",
+      "text_hash": "3dff69537d364261"
+    },
+    {
+      "clause_id": "C-c8036b71-0007",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 0,
+      "bbox": [
+        0.0797,
+        0.6595,
+        0.9183,
+        0.8587
+      ],
+      "text": "| 입주자 모집공고 | 신청 접수 | 서류심사 대상자발표 | 서류심사 대상자 서류제출 (우편접수) | 당첨자발표 계약체결 |\n| --- | --- | --- | --- | --- |\n| ‘26. 8. 28.(금) | <table><thead></thead><tbody><tr><td>인터넷 ‘26. 9. 9.(수) ~ ‘26. 9. 11.(금) 방문 ‘26. 9. 10.(목) ~ ‘26. 9. 11.(금)</td></tr></tbody></table> | <table><thead><tr><td>‘26. 9. 21.(월)</td></tr></thead><tbody></tbody></table> <table><thead></thead><tbody><tr><td>‘26. 9. 28.(월) ~ ‘26. 9. 30.(수)</td></tr></tbody></table> | <table><thead><tr><td>‘27. 1. 29.(금)</td></tr></thead><tbody></tbody></table> | ‘27. 2. 10.(수) ~ ‘27. 2. 16.(화) |\n",
+      "section_path": [],
+      "clause_kind": "data",
+      "topic": "일정",
+      "text_hash": "cd2a6bea4e331043"
+    },
+    {
+      "clause_id": "C-c8036b71-0060",
+      "document_id": "DOC-c8036b71c670131f",
+      "locator_kind": "pdf_block",
+      "page_index": 8,
+      "printed_page": "9",
+      "bbox": [
+        0.0693,
+        0.44,
+        0.5189,
+        0.4804
+      ],
+      "text": "○ 인터넷 청약기간: 2026. 9. 9.(수) 10:00 ~ 9. 11.(금) 17:00\n○ 방문 청약기간: 2026. 9. 10.(목) ~ 9. 11.(금) 10:00 ~ 17:00",
+      "section_path": [
+        "공급절차 및 일정"
+      ],
+      "clause_kind": "data",
+      "topic": "일정",
+      "text_hash": "342c830dc715a5b0"
+    }
+  ],
+  "application_route": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-university-general",
+      "applicant_type": "university",
+      "supply_category": "general",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "대학생 계층 일반공급",
+      "natural_key": "university|general|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-university-priority",
+      "applicant_type": "university",
+      "supply_category": "priority",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "대학생 계층 우선공급",
+      "natural_key": "university|priority|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-youth-general",
+      "applicant_type": "youth",
+      "supply_category": "general",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "청년 계층 일반공급",
+      "natural_key": "youth|general|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-youth-priority",
+      "applicant_type": "youth",
+      "supply_category": "priority",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "청년 계층 우선공급",
+      "natural_key": "youth|priority|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-newlywed-general",
+      "applicant_type": "newlywed",
+      "supply_category": "general",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "(예비)신혼부부·한부모가족 계층 일반공급",
+      "natural_key": "newlywed|general|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-newlywed-priority",
+      "applicant_type": "newlywed",
+      "supply_category": "priority",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "(예비)신혼부부·한부모가족 계층 우선공급",
+      "natural_key": "newlywed|priority|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-elderly-general",
+      "applicant_type": "elderly",
+      "supply_category": "general",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "고령자 일반공급",
+      "natural_key": "elderly|general|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-elderly-priority",
+      "applicant_type": "elderly",
+      "supply_category": "priority",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "고령자 우선공급",
+      "natural_key": "elderly|priority|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-housing-benefit-general",
+      "applicant_type": "housing_benefit",
+      "supply_category": "general",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "주거급여수급자 일반공급",
+      "natural_key": "housing_benefit|general|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "application_route_id": "AR-SH428-housing-benefit-priority",
+      "applicant_type": "housing_benefit",
+      "supply_category": "priority",
+      "criteria_group": "default",
+      "apply_unit": "housing_type",
+      "source_label": "주거급여수급자 우선공급",
+      "natural_key": "housing_benefit|priority|default",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    }
+  ],
+  "recruitment_unit": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "recruitment_unit_id": "RU-SH428-dh-honorhills",
+      "unit_kind": "complex",
+      "name": "디에이치 아너힐즈",
+      "sido": "서울특별시",
+      "sigungu": "강남구",
+      "gu": "강남구",
+      "criteria_group": "default",
+      "natural_key": "디에이치 아너힐즈|강남구",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "recruitment_unit_id": "RU-SH428-gangdong-11",
+      "unit_kind": "complex",
+      "name": "강동리엔파크 11단지",
+      "sido": "서울특별시",
+      "sigungu": "강동구",
+      "gu": "강동구",
+      "criteria_group": "default",
+      "natural_key": "강동리엔파크 11단지|강동구",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ]
+    }
+  ],
+  "supply_quota": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "supply_quota_id": "SQ-SH428-01",
+      "recruitment_unit_id": "RU-SH428-dh-honorhills",
+      "housing_type": "49",
+      "application_route_id": "AR-SH428-newlywed-priority",
+      "units": 2,
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ],
+      "natural_key": "디에이치 아너힐즈|강남구|49|newlywed|priority|default"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "supply_quota_id": "SQ-SH428-02",
+      "recruitment_unit_id": "RU-SH428-dh-honorhills",
+      "housing_type": "49",
+      "application_route_id": "AR-SH428-newlywed-general",
+      "units": 3,
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ],
+      "natural_key": "디에이치 아너힐즈|강남구|49|newlywed|general|default"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "supply_quota_id": "SQ-SH428-03",
+      "recruitment_unit_id": "RU-SH428-gangdong-11",
+      "housing_type": "29S",
+      "application_route_id": "AR-SH428-elderly-priority",
+      "units": 4,
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ],
+      "natural_key": "강동리엔파크 11단지|강동구|29S|elderly|priority|default"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "supply_quota_id": "SQ-SH428-04",
+      "recruitment_unit_id": "RU-SH428-gangdong-11",
+      "housing_type": "29S",
+      "application_route_id": "AR-SH428-elderly-general",
+      "units": 5,
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ],
+      "natural_key": "강동리엔파크 11단지|강동구|29S|elderly|general|default"
+    }
+  ],
+  "rule": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-01",
+      "application_route_id": "AR-SH428-university-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0166",
+        "C-c8036b71-0187"
+      ],
+      "stage": "apply",
+      "subject_label": "대학생·취업준비생",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "owns_house_self"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "public_record",
+      "validation_status": "passed",
+      "source_label": "공고일 현재 무주택자(세대 내 다른 구성원이 주택을 소유해도 신청 가능)",
+      "natural_key": "university|general|default|-|apply|housing"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-02",
+      "application_route_id": "AR-SH428-university-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0166",
+        "C-c8036b71-0167",
+        "C-c8036b71-0168"
+      ],
+      "stage": "apply",
+      "subject_label": "대학생·취업준비생",
+      "condition": {
+        "any": [
+          {
+            "cmp": "==",
+            "left": {
+              "user": "study_work_status"
+            },
+            "right": {
+              "const": "university"
+            }
+          },
+          {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "study_work_status"
+                },
+                "right": {
+                  "const": "job_seeker"
+                }
+              },
+              {
+                "cmp": "<=",
+                "left": {
+                  "date_diff": {
+                    "from": {
+                      "user": "graduation_or_dropout_date"
+                    },
+                    "to": {
+                      "notice": "notice_date"
+                    },
+                    "unit": "years"
+                  }
+                },
+                "right": {
+                  "const": 2,
+                  "unit": "years"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "①-㉮ 대학 재학(입·복학 예정, 수료 미졸업 포함) 또는 ①-㉯ 대학·고교 졸업·중퇴 2년 이내",
+      "natural_key": "university|general|default|-|apply|student"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-03-u",
+      "application_route_id": "AR-SH428-university-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0166",
+        "C-c8036b71-0168"
+      ],
+      "stage": "apply",
+      "subject_label": "대학생·취업준비생",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "is_married"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "② 혼인 중이 아닐 것",
+      "natural_key": "university|general|default|-|apply|marital"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-04",
+      "application_route_id": "AR-SH428-university-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0166",
+        "C-c8036b71-0168",
+        "C-c8036b71-0169",
+        "C-c8036b71-0170",
+        "C-c8036b71-0138",
+        "C-c8036b71-0141"
+      ],
+      "stage": "apply",
+      "subject_label": "대학생·취업준비생",
+      "household_scope_id": "HS-SH428-university-self-parents",
+      "condition": {
+        "cmp": "<=",
+        "left": {
+          "agg": "sum",
+          "member": "monthly_income",
+          "scope": "HS-SH428-university-self-parents"
+        },
+        "right": {
+          "lookup": "LT-SH428-income100",
+          "key": {
+            "household_size": {
+              "derived": "household_size",
+              "scope": "HS-SH428-university-self-parents"
+            }
+          }
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "public_record",
+      "validation_status": "passed",
+      "source_label": "③ 본인 및 부모의 월평균소득 합계 100% 이하(1인 120%, 2인 110%)",
+      "natural_key": "university|general|default|-|apply|income"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-05",
+      "application_route_id": "AR-SH428-university-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0166",
+        "C-c8036b71-0170",
+        "C-c8036b71-0146"
+      ],
+      "stage": "apply",
+      "subject_label": "대학생·취업준비생",
+      "condition": {
+        "cmp": "<=",
+        "left": {
+          "user": "total_asset"
+        },
+        "right": {
+          "const": 108000000,
+          "unit": "KRW"
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "public_record",
+      "validation_status": "passed",
+      "source_label": "④ 본인 총자산 10,800만원 이하",
+      "natural_key": "university|general|default|-|apply|asset"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-06",
+      "application_route_id": "AR-SH428-university-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0166",
+        "C-c8036b71-0170",
+        "C-c8036b71-0157"
+      ],
+      "stage": "apply",
+      "subject_label": "대학생·취업준비생",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "car_value"
+        },
+        "right": {
+          "const": 0,
+          "unit": "KRW"
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "public_record",
+      "validation_status": "passed",
+      "source_label": "④ 자동차가액 산출대상 자동차를 소유하지 않을 것",
+      "natural_key": "university|general|default|-|apply|car"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-07",
+      "application_route_id": "AR-SH428-university-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0173",
+        "C-c8036b71-0174",
+        "C-c8036b71-0187"
+      ],
+      "stage": "apply",
+      "scope_unit": {
+        "kind": "rank",
+        "value": 1
+      },
+      "subject_label": "일반공급 1순위",
+      "condition": {
+        "any": [
+          {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "study_work_status"
+                },
+                "right": {
+                  "const": "university"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "any": [
+                      {
+                        "in": {
+                          "user": "residence_sido"
+                        },
+                        "set": [
+                          "서울특별시",
+                          "인천광역시"
+                        ]
+                      },
+                      {
+                        "in": {
+                          "user": "residence_sigungu"
+                        },
+                        "set": [
+                          "경기도 의정부시",
+                          "경기도 남양주시",
+                          "경기도 구리시",
+                          "경기도 하남시",
+                          "경기도 성남시",
+                          "경기도 과천시",
+                          "경기도 안양시",
+                          "경기도 광명시",
+                          "경기도 부천시",
+                          "경기도 김포시",
+                          "경기도 고양시",
+                          "경기도 양주시"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "any": [
+                      {
+                        "in": {
+                          "user": "school_sido"
+                        },
+                        "set": [
+                          "서울특별시",
+                          "인천광역시"
+                        ]
+                      },
+                      {
+                        "in": {
+                          "user": "school_sigungu"
+                        },
+                        "set": [
+                          "경기도 의정부시",
+                          "경기도 남양주시",
+                          "경기도 구리시",
+                          "경기도 하남시",
+                          "경기도 성남시",
+                          "경기도 과천시",
+                          "경기도 안양시",
+                          "경기도 광명시",
+                          "경기도 부천시",
+                          "경기도 김포시",
+                          "경기도 고양시",
+                          "경기도 양주시"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "study_work_status"
+                },
+                "right": {
+                  "const": "job_seeker"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "in": {
+                      "user": "residence_sido"
+                    },
+                    "set": [
+                      "서울특별시",
+                      "인천광역시"
+                    ]
+                  },
+                  {
+                    "in": {
+                      "user": "residence_sigungu"
+                    },
+                    "set": [
+                      "경기도 의정부시",
+                      "경기도 남양주시",
+                      "경기도 구리시",
+                      "경기도 하남시",
+                      "경기도 성남시",
+                      "경기도 과천시",
+                      "경기도 안양시",
+                      "경기도 광명시",
+                      "경기도 부천시",
+                      "경기도 김포시",
+                      "경기도 고양시",
+                      "경기도 양주시"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "assign_rank",
+        "value": 1
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "1순위: 서울 또는 연접지역가 거주지나 대학 소재지(취업준비생은 거주지만)",
+      "natural_key": "university|general|default|rank=1|apply|residence"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-08",
+      "application_route_id": "AR-SH428-university-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0173",
+        "C-c8036b71-0174",
+        "C-c8036b71-0187"
+      ],
+      "stage": "apply",
+      "scope_unit": {
+        "kind": "rank",
+        "value": 2
+      },
+      "subject_label": "일반공급 2순위",
+      "condition": {
+        "any": [
+          {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "study_work_status"
+                },
+                "right": {
+                  "const": "university"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "in": {
+                      "user": "residence_sigungu"
+                    },
+                    "set": [
+                      "경기도 수원시",
+                      "경기도 평택시",
+                      "경기도 동두천시",
+                      "경기도 안산시",
+                      "경기도 오산시",
+                      "경기도 시흥시",
+                      "경기도 군포시",
+                      "경기도 의왕시",
+                      "경기도 용인시",
+                      "경기도 파주시",
+                      "경기도 이천시",
+                      "경기도 안성시",
+                      "경기도 화성시",
+                      "경기도 광주시",
+                      "경기도 포천시",
+                      "경기도 여주시",
+                      "경기도 연천군",
+                      "경기도 가평군",
+                      "경기도 양평군"
+                    ]
+                  },
+                  {
+                    "in": {
+                      "user": "school_sigungu"
+                    },
+                    "set": [
+                      "경기도 수원시",
+                      "경기도 평택시",
+                      "경기도 동두천시",
+                      "경기도 안산시",
+                      "경기도 오산시",
+                      "경기도 시흥시",
+                      "경기도 군포시",
+                      "경기도 의왕시",
+                      "경기도 용인시",
+                      "경기도 파주시",
+                      "경기도 이천시",
+                      "경기도 안성시",
+                      "경기도 화성시",
+                      "경기도 광주시",
+                      "경기도 포천시",
+                      "경기도 여주시",
+                      "경기도 연천군",
+                      "경기도 가평군",
+                      "경기도 양평군"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "study_work_status"
+                },
+                "right": {
+                  "const": "job_seeker"
+                }
+              },
+              {
+                "in": {
+                  "user": "residence_sigungu"
+                },
+                "set": [
+                  "경기도 수원시",
+                  "경기도 평택시",
+                  "경기도 동두천시",
+                  "경기도 안산시",
+                  "경기도 오산시",
+                  "경기도 시흥시",
+                  "경기도 군포시",
+                  "경기도 의왕시",
+                  "경기도 용인시",
+                  "경기도 파주시",
+                  "경기도 이천시",
+                  "경기도 안성시",
+                  "경기도 화성시",
+                  "경기도 광주시",
+                  "경기도 포천시",
+                  "경기도 여주시",
+                  "경기도 연천군",
+                  "경기도 가평군",
+                  "경기도 양평군"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "assign_rank",
+        "value": 2
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "2순위: 1순위 외 경기 지역가 거주지나 대학 소재지(취업준비생은 거주지만)",
+      "natural_key": "university|general|default|rank=2|apply|residence"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-09",
+      "application_route_id": "AR-SH428-university-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0173",
+        "C-c8036b71-0174"
+      ],
+      "stage": "apply",
+      "scope_unit": {
+        "kind": "rank",
+        "value": 3
+      },
+      "subject_label": "일반공급 3순위",
+      "condition": {
+        "not": {
+          "any": [
+            {
+              "any": [
+                {
+                  "all": [
+                    {
+                      "cmp": "==",
+                      "left": {
+                        "user": "study_work_status"
+                      },
+                      "right": {
+                        "const": "university"
+                      }
+                    },
+                    {
+                      "any": [
+                        {
+                          "any": [
+                            {
+                              "in": {
+                                "user": "residence_sido"
+                              },
+                              "set": [
+                                "서울특별시",
+                                "인천광역시"
+                              ]
+                            },
+                            {
+                              "in": {
+                                "user": "residence_sigungu"
+                              },
+                              "set": [
+                                "경기도 의정부시",
+                                "경기도 남양주시",
+                                "경기도 구리시",
+                                "경기도 하남시",
+                                "경기도 성남시",
+                                "경기도 과천시",
+                                "경기도 안양시",
+                                "경기도 광명시",
+                                "경기도 부천시",
+                                "경기도 김포시",
+                                "경기도 고양시",
+                                "경기도 양주시"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "any": [
+                            {
+                              "in": {
+                                "user": "school_sido"
+                              },
+                              "set": [
+                                "서울특별시",
+                                "인천광역시"
+                              ]
+                            },
+                            {
+                              "in": {
+                                "user": "school_sigungu"
+                              },
+                              "set": [
+                                "경기도 의정부시",
+                                "경기도 남양주시",
+                                "경기도 구리시",
+                                "경기도 하남시",
+                                "경기도 성남시",
+                                "경기도 과천시",
+                                "경기도 안양시",
+                                "경기도 광명시",
+                                "경기도 부천시",
+                                "경기도 김포시",
+                                "경기도 고양시",
+                                "경기도 양주시"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "all": [
+                    {
+                      "cmp": "==",
+                      "left": {
+                        "user": "study_work_status"
+                      },
+                      "right": {
+                        "const": "job_seeker"
+                      }
+                    },
+                    {
+                      "any": [
+                        {
+                          "in": {
+                            "user": "residence_sido"
+                          },
+                          "set": [
+                            "서울특별시",
+                            "인천광역시"
+                          ]
+                        },
+                        {
+                          "in": {
+                            "user": "residence_sigungu"
+                          },
+                          "set": [
+                            "경기도 의정부시",
+                            "경기도 남양주시",
+                            "경기도 구리시",
+                            "경기도 하남시",
+                            "경기도 성남시",
+                            "경기도 과천시",
+                            "경기도 안양시",
+                            "경기도 광명시",
+                            "경기도 부천시",
+                            "경기도 김포시",
+                            "경기도 고양시",
+                            "경기도 양주시"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "any": [
+                {
+                  "all": [
+                    {
+                      "cmp": "==",
+                      "left": {
+                        "user": "study_work_status"
+                      },
+                      "right": {
+                        "const": "university"
+                      }
+                    },
+                    {
+                      "any": [
+                        {
+                          "in": {
+                            "user": "residence_sigungu"
+                          },
+                          "set": [
+                            "경기도 수원시",
+                            "경기도 평택시",
+                            "경기도 동두천시",
+                            "경기도 안산시",
+                            "경기도 오산시",
+                            "경기도 시흥시",
+                            "경기도 군포시",
+                            "경기도 의왕시",
+                            "경기도 용인시",
+                            "경기도 파주시",
+                            "경기도 이천시",
+                            "경기도 안성시",
+                            "경기도 화성시",
+                            "경기도 광주시",
+                            "경기도 포천시",
+                            "경기도 여주시",
+                            "경기도 연천군",
+                            "경기도 가평군",
+                            "경기도 양평군"
+                          ]
+                        },
+                        {
+                          "in": {
+                            "user": "school_sigungu"
+                          },
+                          "set": [
+                            "경기도 수원시",
+                            "경기도 평택시",
+                            "경기도 동두천시",
+                            "경기도 안산시",
+                            "경기도 오산시",
+                            "경기도 시흥시",
+                            "경기도 군포시",
+                            "경기도 의왕시",
+                            "경기도 용인시",
+                            "경기도 파주시",
+                            "경기도 이천시",
+                            "경기도 안성시",
+                            "경기도 화성시",
+                            "경기도 광주시",
+                            "경기도 포천시",
+                            "경기도 여주시",
+                            "경기도 연천군",
+                            "경기도 가평군",
+                            "경기도 양평군"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "all": [
+                    {
+                      "cmp": "==",
+                      "left": {
+                        "user": "study_work_status"
+                      },
+                      "right": {
+                        "const": "job_seeker"
+                      }
+                    },
+                    {
+                      "in": {
+                        "user": "residence_sigungu"
+                      },
+                      "set": [
+                        "경기도 수원시",
+                        "경기도 평택시",
+                        "경기도 동두천시",
+                        "경기도 안산시",
+                        "경기도 오산시",
+                        "경기도 시흥시",
+                        "경기도 군포시",
+                        "경기도 의왕시",
+                        "경기도 용인시",
+                        "경기도 파주시",
+                        "경기도 이천시",
+                        "경기도 안성시",
+                        "경기도 화성시",
+                        "경기도 광주시",
+                        "경기도 포천시",
+                        "경기도 여주시",
+                        "경기도 연천군",
+                        "경기도 가평군",
+                        "경기도 양평군"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "assign_rank",
+        "value": 3
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "3순위: 1순위 및 2순위에 해당하지 않는 자",
+      "natural_key": "university|general|default|rank=3|apply|residence"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-10",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0193",
+        "C-c8036b71-0187"
+      ],
+      "stage": "apply",
+      "subject_label": "청년 계층",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "owns_house_self"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "public_record",
+      "validation_status": "passed",
+      "source_label": "공고일 현재 무주택자",
+      "natural_key": "youth|general|default|-|apply|housing"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-11",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0193",
+        "C-c8036b71-0194",
+        "C-c8036b71-0196",
+        "C-c8036b71-0197",
+        "C-c8036b71-0161"
+      ],
+      "stage": "apply",
+      "subject_label": "청년 계층",
+      "condition": {
+        "between": {
+          "user": "birth_date"
+        },
+        "min": {
+          "const": "1986-08-29"
+        },
+        "max": {
+          "const": "2007-08-28"
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "①-㉮ 만 19세 이상 만 39세 이하(출생일 1986.8.29.~2007.8.28.)",
+      "natural_key": "youth|general|default|-|apply|age"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-12",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0193",
+        "C-c8036b71-0196",
+        "C-c8036b71-0197",
+        "C-c8036b71-0161"
+      ],
+      "stage": "apply",
+      "subject_label": "사회초년생",
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "self_check",
+      "self_check_question": "소득이 있는 업무에 종사 중이거나, 퇴직 후 1년 이내 구직급여 수급자격을 인정받았거나, 예술인이며, 소득이 있는 업무에 종사한 기간이 모두 합쳐 5년(1,825일) 이내입니까?",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "①-㉯ 사회초년생: 종사 중·재취업준비생·예술인 중 하나이고 종사 기간 총 5년 이내(①-㉮ 대신)",
+      "natural_key": "youth|general|default|-|apply|career"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-13",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0193",
+        "C-c8036b71-0198"
+      ],
+      "stage": "apply",
+      "subject_label": "청년 계층",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "is_married"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "② 혼인 중이 아닐 것",
+      "natural_key": "youth|general|default|-|apply|marital"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-03",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0198",
+        "C-c8036b71-0199",
+        "C-c8036b71-0138",
+        "C-c8036b71-0141"
+      ],
+      "stage": "apply",
+      "subject_label": "청년 계층",
+      "household_scope_id": "HS-SH428-youth-household",
+      "condition": {
+        "cmp": "<=",
+        "left": {
+          "agg": "sum",
+          "member": "monthly_income",
+          "scope": "HS-SH428-youth-household"
+        },
+        "right": {
+          "lookup": "LT-SH428-income100",
+          "key": {
+            "household_size": {
+              "derived": "household_size",
+              "scope": "HS-SH428-youth-household"
+            }
+          }
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "public_record",
+      "validation_status": "passed",
+      "source_label": "해당 세대(세대원이면 본인)의 월평균소득 100% 이하(1인 120%, 2인 110%)",
+      "natural_key": "youth|general|default|-|apply|income"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-14",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0193",
+        "C-c8036b71-0200",
+        "C-c8036b71-0148"
+      ],
+      "stage": "apply",
+      "subject_label": "청년 계층",
+      "household_scope_id": "HS-SH428-youth-household",
+      "condition": {
+        "cmp": "<=",
+        "left": {
+          "agg": "sum",
+          "member": "total_asset",
+          "scope": "HS-SH428-youth-household"
+        },
+        "right": {
+          "const": 251000000,
+          "unit": "KRW"
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "public_record",
+      "validation_status": "passed",
+      "source_label": "④ 해당 세대 총자산 25,100만원 이하",
+      "natural_key": "youth|general|default|-|apply|asset"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-15",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0193",
+        "C-c8036b71-0200",
+        "C-c8036b71-0157"
+      ],
+      "stage": "apply",
+      "subject_label": "청년 계층",
+      "household_scope_id": "HS-SH428-youth-household",
+      "condition": {
+        "cmp": "<=",
+        "left": {
+          "agg": "max",
+          "member": "car_value",
+          "scope": "HS-SH428-youth-household"
+        },
+        "right": {
+          "const": 45420000,
+          "unit": "KRW"
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "public_record",
+      "validation_status": "passed",
+      "source_label": "④ 자동차가액 4,542만원 이하",
+      "natural_key": "youth|general|default|-|apply|car"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-16",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0193",
+        "C-c8036b71-0200"
+      ],
+      "stage": "move_in",
+      "subject_label": "청년 계층",
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "eligible"
+      },
+      "grade": "required",
+      "method": "self_check",
+      "self_check_question": "입주 전까지 주택청약종합저축(청약저축 포함) 가입 사실을 증명할 수 있습니까?",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "⑤ 입주 전까지 주택청약종합저축 가입사실 증명",
+      "natural_key": "youth|general|default|-|move_in|subscription"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-17",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0203",
+        "C-c8036b71-0204"
+      ],
+      "stage": "apply",
+      "scope_unit": {
+        "kind": "rank",
+        "value": 1
+      },
+      "subject_label": "일반공급 1순위",
+      "condition": {
+        "any": [
+          {
+            "any": [
+              {
+                "in": {
+                  "user": "residence_sido"
+                },
+                "set": [
+                  "서울특별시",
+                  "인천광역시"
+                ]
+              },
+              {
+                "in": {
+                  "user": "residence_sigungu"
+                },
+                "set": [
+                  "경기도 의정부시",
+                  "경기도 남양주시",
+                  "경기도 구리시",
+                  "경기도 하남시",
+                  "경기도 성남시",
+                  "경기도 과천시",
+                  "경기도 안양시",
+                  "경기도 광명시",
+                  "경기도 부천시",
+                  "경기도 김포시",
+                  "경기도 고양시",
+                  "경기도 양주시"
+                ]
+              }
+            ]
+          },
+          {
+            "any": [
+              {
+                "in": {
+                  "user": "income_base_sido"
+                },
+                "set": [
+                  "서울특별시",
+                  "인천광역시"
+                ]
+              },
+              {
+                "in": {
+                  "user": "income_base_sigungu"
+                },
+                "set": [
+                  "경기도 의정부시",
+                  "경기도 남양주시",
+                  "경기도 구리시",
+                  "경기도 하남시",
+                  "경기도 성남시",
+                  "경기도 과천시",
+                  "경기도 안양시",
+                  "경기도 광명시",
+                  "경기도 부천시",
+                  "경기도 김포시",
+                  "경기도 고양시",
+                  "경기도 양주시"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "assign_rank",
+        "value": 1
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "1순위: 서울 또는 연접지역가 거주지나 소득근거지",
+      "natural_key": "youth|general|default|rank=1|apply|residence"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-18",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0203",
+        "C-c8036b71-0204"
+      ],
+      "stage": "apply",
+      "scope_unit": {
+        "kind": "rank",
+        "value": 2
+      },
+      "subject_label": "일반공급 2순위",
+      "condition": {
+        "any": [
+          {
+            "in": {
+              "user": "residence_sigungu"
+            },
+            "set": [
+              "경기도 수원시",
+              "경기도 평택시",
+              "경기도 동두천시",
+              "경기도 안산시",
+              "경기도 오산시",
+              "경기도 시흥시",
+              "경기도 군포시",
+              "경기도 의왕시",
+              "경기도 용인시",
+              "경기도 파주시",
+              "경기도 이천시",
+              "경기도 안성시",
+              "경기도 화성시",
+              "경기도 광주시",
+              "경기도 포천시",
+              "경기도 여주시",
+              "경기도 연천군",
+              "경기도 가평군",
+              "경기도 양평군"
+            ]
+          },
+          {
+            "in": {
+              "user": "income_base_sigungu"
+            },
+            "set": [
+              "경기도 수원시",
+              "경기도 평택시",
+              "경기도 동두천시",
+              "경기도 안산시",
+              "경기도 오산시",
+              "경기도 시흥시",
+              "경기도 군포시",
+              "경기도 의왕시",
+              "경기도 용인시",
+              "경기도 파주시",
+              "경기도 이천시",
+              "경기도 안성시",
+              "경기도 화성시",
+              "경기도 광주시",
+              "경기도 포천시",
+              "경기도 여주시",
+              "경기도 연천군",
+              "경기도 가평군",
+              "경기도 양평군"
+            ]
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "assign_rank",
+        "value": 2
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "2순위: 1순위 외 경기 지역가 거주지나 소득근거지",
+      "natural_key": "youth|general|default|rank=2|apply|residence"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rule_id": "R-SH428-19",
+      "application_route_id": "AR-SH428-youth-general",
+      "evidence_clause_ids": [
+        "C-c8036b71-0203",
+        "C-c8036b71-0204"
+      ],
+      "stage": "apply",
+      "scope_unit": {
+        "kind": "rank",
+        "value": 3
+      },
+      "subject_label": "일반공급 3순위",
+      "condition": {
+        "not": {
+          "any": [
+            {
+              "any": [
+                {
+                  "any": [
+                    {
+                      "in": {
+                        "user": "residence_sido"
+                      },
+                      "set": [
+                        "서울특별시",
+                        "인천광역시"
+                      ]
+                    },
+                    {
+                      "in": {
+                        "user": "residence_sigungu"
+                      },
+                      "set": [
+                        "경기도 의정부시",
+                        "경기도 남양주시",
+                        "경기도 구리시",
+                        "경기도 하남시",
+                        "경기도 성남시",
+                        "경기도 과천시",
+                        "경기도 안양시",
+                        "경기도 광명시",
+                        "경기도 부천시",
+                        "경기도 김포시",
+                        "경기도 고양시",
+                        "경기도 양주시"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "any": [
+                    {
+                      "in": {
+                        "user": "income_base_sido"
+                      },
+                      "set": [
+                        "서울특별시",
+                        "인천광역시"
+                      ]
+                    },
+                    {
+                      "in": {
+                        "user": "income_base_sigungu"
+                      },
+                      "set": [
+                        "경기도 의정부시",
+                        "경기도 남양주시",
+                        "경기도 구리시",
+                        "경기도 하남시",
+                        "경기도 성남시",
+                        "경기도 과천시",
+                        "경기도 안양시",
+                        "경기도 광명시",
+                        "경기도 부천시",
+                        "경기도 김포시",
+                        "경기도 고양시",
+                        "경기도 양주시"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "any": [
+                {
+                  "in": {
+                    "user": "residence_sigungu"
+                  },
+                  "set": [
+                    "경기도 수원시",
+                    "경기도 평택시",
+                    "경기도 동두천시",
+                    "경기도 안산시",
+                    "경기도 오산시",
+                    "경기도 시흥시",
+                    "경기도 군포시",
+                    "경기도 의왕시",
+                    "경기도 용인시",
+                    "경기도 파주시",
+                    "경기도 이천시",
+                    "경기도 안성시",
+                    "경기도 화성시",
+                    "경기도 광주시",
+                    "경기도 포천시",
+                    "경기도 여주시",
+                    "경기도 연천군",
+                    "경기도 가평군",
+                    "경기도 양평군"
+                  ]
+                },
+                {
+                  "in": {
+                    "user": "income_base_sigungu"
+                  },
+                  "set": [
+                    "경기도 수원시",
+                    "경기도 평택시",
+                    "경기도 동두천시",
+                    "경기도 안산시",
+                    "경기도 오산시",
+                    "경기도 시흥시",
+                    "경기도 군포시",
+                    "경기도 의왕시",
+                    "경기도 용인시",
+                    "경기도 파주시",
+                    "경기도 이천시",
+                    "경기도 안성시",
+                    "경기도 화성시",
+                    "경기도 광주시",
+                    "경기도 포천시",
+                    "경기도 여주시",
+                    "경기도 연천군",
+                    "경기도 가평군",
+                    "경기도 양평군"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "assign_rank",
+        "value": 3
+      },
+      "grade": "required",
+      "method": "engine",
+      "certainty": "confirmed",
+      "fact_source": "user_input",
+      "validation_status": "passed",
+      "source_label": "3순위: 1순위 및 2순위에 해당하지 않는 자",
+      "natural_key": "youth|general|default|rank=3|apply|residence"
+    }
+  ],
+  "selection_method": [
+    {
+      "selection_method_id": "SM-SH428-university-general",
+      "application_route_id": "AR-SH428-university-general",
+      "steps": [
+        "rank",
+        "lottery"
+      ],
+      "rank_mode": "fact",
+      "tie_breaker": "순위 → 추첨",
+      "evidence_clause_ids": [
+        "C-c8036b71-0185",
+        "C-c8036b71-0186"
+      ]
+    },
+    {
+      "selection_method_id": "SM-SH428-youth-general",
+      "application_route_id": "AR-SH428-youth-general",
+      "steps": [
+        "rank",
+        "lottery"
+      ],
+      "rank_mode": "fact",
+      "tie_breaker": "순위 → 추첨",
+      "evidence_clause_ids": [
+        "C-c8036b71-0185",
+        "C-c8036b71-0186"
+      ]
+    }
+  ],
+  "household_scope": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "household_scope_id": "HS-SH428-university-self-parents",
+      "application_route_id": "AR-SH428-university-general",
+      "item": "income",
+      "members": [
+        {
+          "relation": "self",
+          "condition": null
+        },
+        {
+          "relation": "parent",
+          "condition": null
+        }
+      ],
+      "exceptions": [
+        {
+          "source_label": "이혼 등으로 가족관계가 단절되면 실질적인 부양의무를 이행하는 부 또는 모만"
+        }
+      ],
+      "source_label": "대학생 계층: 본인 및 부모의 소득",
+      "evidence_clause_ids": [
+        "C-c8036b71-0168",
+        "C-c8036b71-0170",
+        "C-c8036b71-0141"
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "household_scope_id": "HS-SH428-youth-household",
+      "application_route_id": "AR-SH428-youth-general",
+      "item": "common",
+      "applies_when": {
+        "cmp": "==",
+        "left": {
+          "user": "is_householder"
+        },
+        "right": {
+          "const": true
+        }
+      },
+      "members": [
+        {
+          "relation": "self",
+          "condition": null
+        },
+        {
+          "relation": "household_member",
+          "condition": {
+            "cmp": "==",
+            "left": {
+              "member": "same_registry"
+            },
+            "right": {
+              "const": true
+            }
+          }
+        }
+      ],
+      "exceptions": [
+        {
+          "source_label": "신청자가 세대원이면 본인만"
+        }
+      ],
+      "source_label": "청년 계층: 해당 세대(세대주면 무주택세대구성원 전원, 세대원이면 본인만)",
+      "evidence_clause_ids": [
+        "C-c8036b71-0141",
+        "C-c8036b71-0198",
+        "C-c8036b71-0126"
+      ]
+    }
+  ],
+  "lookup_table": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "lookup_table_id": "LT-SH428-income100",
+      "table_kind": "income_threshold",
+      "source_clause_id": "C-c8036b71-0138",
+      "axes": [
+        {
+          "name": "household_size",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        }
+      ],
+      "cells": {
+        "1": 4576036,
+        "2": 6452897,
+        "3": 8168429,
+        "4": 8802202,
+        "5": 9326985
+      },
+      "unit": "KRW/month",
+      "origin": "in_notice",
+      "source_label": "가구원수별 가구당 월평균소득의 100퍼센트(1인 +20%p, 2인 +10%p 가산 금액)",
+      "natural_key": "income_threshold|common|100pct",
+      "evidence_clause_ids": [
+        "C-c8036b71-0138"
+      ]
+    }
+  ],
+  "rent_condition": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rent_condition_id": "RC-SH428-01",
+      "attach_kind": "housing_type",
+      "recruitment_unit_id": "RU-SH428-dh-honorhills",
+      "housing_type": "49",
+      "application_route_id": "AR-SH428-newlywed-general",
+      "applies_if_key": "all",
+      "rent_structure": "deposit_monthly",
+      "deposit": 181600000,
+      "monthly_rent": 726000,
+      "deposit_breakdown": {
+        "down_payment": 36320000,
+        "balance": 145280000
+      },
+      "value_status": "present",
+      "amount_basis_date": "2026-08-28",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ],
+      "natural_key": "디에이치 아너힐즈|강남구|49|all"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rent_condition_id": "RC-SH428-02",
+      "attach_kind": "housing_type",
+      "recruitment_unit_id": "RU-SH428-gangdong-11",
+      "housing_type": "29",
+      "application_route_id": "AR-SH428-youth-general",
+      "applies_if_key": "income=present",
+      "rent_structure": "deposit_monthly",
+      "deposit": 84960000,
+      "monthly_rent": 340000,
+      "deposit_breakdown": {
+        "down_payment": 16992000,
+        "balance": 67968000
+      },
+      "value_status": "present",
+      "amount_basis_date": "2026-08-28",
+      "amount_basis_note": "청년 소득있음",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ],
+      "natural_key": "강동리엔파크 11단지|강동구|29|income=present"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rent_condition_id": "RC-SH428-03",
+      "attach_kind": "housing_type",
+      "recruitment_unit_id": "RU-SH428-gangdong-11",
+      "housing_type": "29",
+      "application_route_id": "AR-SH428-youth-general",
+      "applies_if_key": "income=none",
+      "rent_structure": "deposit_monthly",
+      "deposit": 80240000,
+      "monthly_rent": 321000,
+      "deposit_breakdown": {
+        "down_payment": 16048000,
+        "balance": 64192000
+      },
+      "value_status": "present",
+      "amount_basis_date": "2026-08-28",
+      "amount_basis_note": "청년 소득없음",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ],
+      "natural_key": "강동리엔파크 11단지|강동구|29|income=none"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "rent_condition_id": "RC-SH428-04",
+      "attach_kind": "housing_type",
+      "recruitment_unit_id": "RU-SH428-gangdong-11",
+      "housing_type": "29S",
+      "application_route_id": "AR-SH428-elderly-general",
+      "applies_if_key": "all",
+      "rent_structure": "deposit_monthly",
+      "deposit": 89680000,
+      "monthly_rent": 359000,
+      "deposit_breakdown": {
+        "down_payment": 17936000,
+        "balance": 71744000
+      },
+      "value_status": "present",
+      "amount_basis_date": "2026-08-28",
+      "evidence_clause_ids": [
+        "C-c8036b71-0082"
+      ],
+      "natural_key": "강동리엔파크 11단지|강동구|29S|all"
+    }
+  ],
+  "schedule_item": [
+    {
+      "notice_version_id": "NV-SH428-1",
+      "schedule_item_id": "SI-SH428-notice",
+      "event": "notice",
+      "applies_if_key": "all",
+      "date_status": "fixed",
+      "starts_at": "2026-08-28",
+      "source_label": "입주자 모집공고 '26.8.28.(금)",
+      "evidence_clause_ids": [
+        "C-c8036b71-0007"
+      ],
+      "natural_key": "notice|all"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "schedule_item_id": "SI-SH428-apply-online",
+      "event": "apply",
+      "applies_if_key": "channel=online",
+      "date_status": "fixed",
+      "starts_at": "2026-09-09T10:00:00+09:00",
+      "ends_at": "2026-09-11T17:00:00+09:00",
+      "source_label": "인터넷 청약 2026.9.9.(수) 10:00 ~ 9.11.(금) 17:00",
+      "evidence_clause_ids": [
+        "C-c8036b71-0007",
+        "C-c8036b71-0060"
+      ],
+      "natural_key": "apply|channel=online"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "schedule_item_id": "SI-SH428-doc-target",
+      "event": "doc_target_announce",
+      "applies_if_key": "all",
+      "date_status": "fixed",
+      "starts_at": "2026-09-21",
+      "source_label": "서류심사 대상자 발표 '26.9.21.(월)",
+      "evidence_clause_ids": [
+        "C-c8036b71-0007"
+      ],
+      "natural_key": "doc_target_announce|all"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "schedule_item_id": "SI-SH428-doc-submit",
+      "event": "doc_submit",
+      "applies_if_key": "all",
+      "date_status": "fixed",
+      "starts_at": "2026-09-28",
+      "ends_at": "2026-09-30",
+      "source_label": "서류제출(우편접수) '26.9.28.(월) ~ 9.30.(수)",
+      "evidence_clause_ids": [
+        "C-c8036b71-0007"
+      ],
+      "natural_key": "doc_submit|all"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "schedule_item_id": "SI-SH428-winner",
+      "event": "winner_announce",
+      "applies_if_key": "all",
+      "date_status": "fixed",
+      "starts_at": "2027-01-29",
+      "source_label": "당첨자 발표 '27.1.29.(금)",
+      "evidence_clause_ids": [
+        "C-c8036b71-0007"
+      ],
+      "natural_key": "winner_announce|all"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "schedule_item_id": "SI-SH428-contract",
+      "event": "contract",
+      "applies_if_key": "all",
+      "date_status": "fixed",
+      "starts_at": "2027-02-10",
+      "ends_at": "2027-02-16",
+      "source_label": "계약체결 '27.2.10.(수) ~ 2.16.(화)",
+      "evidence_clause_ids": [
+        "C-c8036b71-0007"
+      ],
+      "natural_key": "contract|all"
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "schedule_item_id": "SI-SH428-apply-visit",
+      "event": "apply",
+      "applies_if_key": "channel=visit",
+      "date_status": "fixed",
+      "starts_at": "2026-09-10T10:00:00+09:00",
+      "ends_at": "2026-09-11T17:00:00+09:00",
+      "source_label": "방문 청약 2026.9.10.(목) ~ 9.11.(금) 10:00 ~ 17:00",
+      "evidence_clause_ids": [
+        "C-c8036b71-0007",
+        "C-c8036b71-0060"
+      ],
+      "natural_key": "apply|channel=visit"
+    }
+  ]
+}
