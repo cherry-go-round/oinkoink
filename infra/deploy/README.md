@@ -1,6 +1,6 @@
 # 개발 서버 자동 배포 (CD)
 
-develop에 머지되면 CI 검사 통과 후 백엔드가 개발 서버에 자동으로 새 버전으로 바뀐다.
+develop에 머지되면 CI 검사 통과 후 백엔드가 개발 서버에 자동으로 새 버전으로 바뀐다. FE 웹 빌드도 같은 방식으로 올라간다([FE 웹 배포](#fe-웹-배포)).
 
 ## 흐름
 
@@ -20,7 +20,7 @@ deploy-backend job                      배포용 Runner (shell executor, 서버
 https://oinkoink.kr/api 에 새 버전 반영
 ```
 
-- 배포 job은 **develop에 push됐고** `backend/`·`infra/deploy/`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다. MR·작업 브랜치에서는 생기지 않는다.
+- 배포 job은 **develop에 push됐고** `backend/`·`infra/deploy/deploy-backend.sh`·`infra/deploy/compose.yaml`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다. MR·작업 브랜치에서는 생기지 않는다.
 - 배포는 한 번에 하나씩 순서대로 실행된다(`resource_group: dev-server`). 배포 도중에는 취소되지 않는다.
 - GitLab **Operate → Environments → dev**에 배포 기록이 남는다.
 
@@ -30,6 +30,7 @@ https://oinkoink.kr/api 에 새 버전 반영
 | --- | --- |
 | `compose.yaml` | 서버의 `backend` 컨테이너. 포트를 열지 않고 `oinkoink` 네트워크에서 Nginx만 접근. 메모리 1GB |
 | `deploy-backend.sh` | 위 흐름 1~5단계 |
+| `deploy-frontend-web.sh` | FE 웹 빌드 배포 ([FE 웹 배포](#fe-웹-배포)) |
 | `../scripts/register-deploy-runner.sh` | 배포 Runner 등록 |
 
 ### 배포 Runner
@@ -69,6 +70,62 @@ https://oinkoink.kr/api 에 새 버전 반영
 ```bash
 bash infra/deploy/deploy-backend.sh                  # 지금 커밋으로 배포
 BACKEND_IMAGE=oinkoink-backend:<이전 태그> docker compose -f infra/deploy/compose.yaml up -d   # 특정 버전으로 되돌리기
+```
+
+## FE 웹 배포
+
+develop에 머지되면 앱 화면을 웹으로 만들어 `https://oinkoink.kr`에 올린다. **팀 내부 확인용**이다. 유저 테스트·시연은 APK로 한다. 접근 제한 없이 공개되어 있다(데이터는 API 인증으로 보호).
+
+```
+develop에 머지 (push, frontend/ 등이 바뀌었을 때)
+  ↓
+fe-web-export job                        검사용 Runner (Node 24 컨테이너)
+  npx expo export --platform web → frontend/dist (artifact, 1일 보관)
+  ↓ 앞 단계가 모두 통과하면
+deploy-frontend-web job                  배포용 Runner (resource_group: dev-server)
+  1. 받은 파일에 index.html이 있는지 확인
+  2. /opt/oinkoink/web/releases/<커밋 번호>/ 에 복사
+  3. current 링크를 새 버전으로 전환 (Nginx가 current를 보여 줌)
+  4. https://oinkoink.kr/ 이 새 버전을 주는지 최대 20초 확인
+       실패 → 이전 버전으로 링크를 되돌리고 job 실패
+  5. 최근 3개를 제외한 옛 버전 삭제
+```
+
+- job은 **develop에 push됐고** `frontend/`·`infra/deploy/deploy-frontend-web.sh`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다.
+- 앱이 부를 주소(`EXPO_PUBLIC_API_URL=https://oinkoink.kr/api`)는 `fe-web-export` job 변수로 넣는다.
+- GitLab **Operate → Environments → dev-web**에 배포 기록이 남는다.
+
+### 서버 준비 (처음 한 번)
+
+```bash
+# 1. 웹 파일 폴더를 만들고 배포 Runner(gitlab-runner)가 쓸 수 있게 한다
+sudo mkdir -p /opt/oinkoink/web/releases
+sudo chown -R gitlab-runner:gitlab-runner /opt/oinkoink/web
+
+# 2. Nginx 설정 반영 (infra/nginx/README.md "서버 반영")
+```
+
+1·2번을 끝낸 뒤 머지해야 첫 배포의 4단계 확인이 통과한다. 2번만 먼저 하면 첫 배포 전까지 `https://oinkoink.kr`은 404다.
+
+### 웹에서 안 되는 것
+
+웹 화면은 레이아웃·흐름 확인용이다. 다음은 웹에서 안 되거나 다르게 동작하므로 APK로 확인한다.
+
+- 지도(WebView·카카오맵 등 네이티브 지도)
+- 위치 권한·카메라·파일 선택 같은 기기 기능
+- 푸시 알림
+- 화면 크기·글꼴·스크롤 동작 차이 (PC 브라우저는 휴대폰보다 넓다. 개발자 도구의 모바일 보기로 확인)
+
+### 실패했을 때·되돌리기 (서버)
+
+- `deploy-frontend-web`이 1단계에서 실패 → `fe-web-export` job 로그를 본다.
+- 2단계에서 "쓸 수 없습니다" → 위 서버 준비 1번이 안 된 것이다.
+- 4단계에서 실패 → Nginx에 웹 설정이 반영됐는지(`/usr/share/nginx/web` 마운트) 확인한다. 서비스는 이전 버전으로 되돌아가 있다.
+
+```bash
+ls -l /opt/oinkoink/web                                    # current가 가리키는 버전
+ls -1t /opt/oinkoink/web/releases                          # 남아 있는 버전들 (최근 순)
+cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특정 버전으로 되돌리기
 ```
 
 ## 앞으로
