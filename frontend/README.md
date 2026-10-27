@@ -55,6 +55,23 @@ npx eas-cli@latest build -p android --profile preview
 - 앱 서명 키는 EAS가 만들고 보관한다. 키 파일을 저장소에 두지 않는다.
 - 버전 코드는 EAS가 관리한다(`appVersionSource: remote`). `app.json`에 `versionCode`를 직접 쓰지 않는다.
 
+## 앱 업데이트(OTA)
+
+이미 설치한 preview APK는 앱을 다시 설치하지 않아도 바뀐 화면 코드를 받아 온다(EAS Update). **master에 머지(릴리스)되면** CI의 `fe-ota-update` job이 `preview` 채널에 업데이트를 올린다. 빌드 횟수를 쓰지 않는다. 테스터의 휴대폰 앱은 릴리스된 버전만 받고, develop에 머지된 변경은 웹(`https://oinkoink.kr`)으로 먼저 확인한다.
+
+- 휴대폰에서는 **앱을 완전히 껐다가 두 번 열면** 반영된다. 첫 실행에 내려받고, 다음 실행에 적용한다.
+- 업데이트는 같은 `runtimeVersion`을 가진 APK에만 간다. 정책은 `fingerprint`라 네이티브 쪽이 바뀌면 값이 자동으로 바뀌고, 맞지 않는 옛 APK는 업데이트를 받지 않는다(앱이 꺼지는 것을 막음).
+
+| 바뀐 것                                                                                                                                   | 반영 방법                |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 화면·로직(TS/TSX), 스타일, 이미지                                                                                                         | master 머지 → 자동 OTA   |
+| 네이티브 패키지 추가·업그레이드(`npx expo install`로 넣는 네이티브 모듈), `app.json`의 권한·플러그인·아이콘·스플래시, Expo SDK 업그레이드 | 새 APK 빌드 후 다시 설치 |
+
+- `expo-updates`가 들어가기 전에 만든 APK는 OTA를 받지 못한다. 이후 만든 preview APK부터 받는다.
+- 수동으로 올릴 때(이 폴더에서, Expo 로그인 필요): `npx eas-cli@latest update --channel preview --environment preview --platform android --message "<설명>"`. `.env`가 아니라 셸의 `EXPO_PUBLIC_API_URL`을 쓰므로 PowerShell은 `$env:EXPO_PUBLIC_API_URL="https://oinkoink.kr/api"`를 먼저 실행한다.
+- CI는 GitLab CI/CD 변수 `EXPO_TOKEN`(Masked·Protected, Expo 조직 `a303`의 액세스 토큰)으로 로그인한다.
+- 올라간 업데이트 목록: [Expo 프로젝트 → Updates](https://expo.dev/accounts/a303/projects/eodisalka/updates)
+
 ## 스크립트
 
 | 명령                                      | 역할                                         |

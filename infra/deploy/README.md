@@ -94,6 +94,7 @@ deploy-frontend-web job                  배포용 Runner (resource_group: dev-s
 - job은 **develop에 push됐고** `frontend/`·`infra/deploy/deploy-frontend-web.sh`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다.
 - 앱이 부를 주소(`EXPO_PUBLIC_API_URL=https://oinkoink.kr/api`)는 `fe-web-export` job 변수로 넣는다.
 - GitLab **Operate → Environments → dev-web**에 배포 기록이 남는다.
+- 설치된 preview APK용 업데이트(OTA)는 develop이 아니라 **master 머지 때** `fe-ota-update` job이 올린다. 서버와 무관하게 Expo에 올리는 job이라 검사용 Runner에서 돈다(`frontend/README.md` "앱 업데이트(OTA)").
 
 ### 서버 준비 (처음 한 번)
 

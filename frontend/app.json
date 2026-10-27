@@ -18,6 +18,9 @@
       },
       "predictiveBackGestureEnabled": false
     },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
     "plugins": [
       "expo-router",
       [
@@ -38,6 +41,9 @@
       "eas": {
         "projectId": "REDACTED"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/REDACTED"
     }
   }
 }
