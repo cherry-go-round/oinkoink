@@ -129,6 +129,29 @@ ls -1t /opt/oinkoink/web/releases                          # 남아 있는 버�
 cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특정 버전으로 되돌리기
 ```
 
+## FE 앱 빌드(APK)
+
+휴대폰에 설치할 preview APK는 필요할 때 GitLab 버튼으로 만든다. Expo 무료 플랜은 빌드 횟수가 적어서 자동으로 만들지 않는다. 화면만 바뀐 경우는 웹(`https://oinkoink.kr`)과 OTA(master 머지 때)로 충분하다.
+
+**언제 누르나**
+
+- 네이티브가 바뀌었을 때: 네이티브 패키지 추가·업그레이드, `app.json`의 권한·플러그인·아이콘·스플래시, Expo SDK 업그레이드 (`frontend/README.md` "앱 업데이트(OTA)" 표). 이때는 옛 APK가 OTA를 받지 못한다.
+- 새 테스터에게 줄 설치 파일이 필요하거나, 유저 테스트 전에 최신 APK를 다시 배포할 때.
+
+**누르는 법**
+
+1. GitLab **Build → Pipelines**에서 develop(또는 master) 브랜치의 최신 파이프라인을 연다.
+   - 마침 파이프라인이 없으면 **Run pipeline** → 브랜치 `develop` → **Run pipeline**으로 새로 만든다.
+2. 앞 단계 검사가 끝나면 deploy 단계의 `fe-apk-build` 옆 **▶(Run)** 을 누른다.
+3. job은 1~2분 안에 끝난다. Expo에 빌드를 요청만 하고(`--no-wait`) 실제 빌드는 Expo 서버에서 15~20분 걸린다.
+
+**결과 보는 법**
+
+- job 로그 마지막의 `See logs: https://expo.dev/.../builds/<빌드 ID>` 링크를 연다.
+- 또는 [Expo 빌드 목록](https://expo.dev/accounts/a303/projects/eodisalka/builds)에서 맨 위 빌드. 상태가 Finished가 되면 **Install** 버튼·APK 링크가 생긴다.
+- 무료 빌드 횟수를 1회 쓴다. 남은 횟수는 Expo 조직 `a303` → Settings → Billing(Usage)에서 본다.
+- MR 파이프라인에는 버튼이 없다. `EXPO_TOKEN`이 Protected라 develop·master에서만 받기 때문이다.
+
 ## 앞으로
 
 - DB·AI 컨테이너는 S15P31A303-55·77 이후 `compose.yaml`에 추가하고, 상태 확인 대상도 늘린다.
