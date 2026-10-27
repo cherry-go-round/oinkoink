@@ -40,14 +40,45 @@ bash init-cert.sh <이메일> --force     # 2. 실서버 인증서로 교체
 
 ## 서버 반영 (설정을 바꿨을 때)
 
-Nginx는 CI가 아니라 서버에 직접 반영한다. 머지된 `compose.yaml`·`conf.d/`를 `/opt/oinkoink/nginx`에 복사한 뒤:
+Nginx는 CI가 아니라 서버에 직접 반영한다. **머지된 파일은 배포 Runner가 서버에 받아 둔 저장소에서 복사한다.** PC에서 MobaXterm으로 끌어다 놓는 방식은 쓰지 않는다(10/27 -136 배포 때 덮어쓰기가 되지 않았는데 오류가 없어 몰랐고, Nginx가 예전 설정으로 돌아 첫 웹 배포가 실패했다).
+
+순서: 저장소 위치 찾기 → 머지된 커밋인지 확인 → 백업 → 복사 → 새 파일인지 확인 → 반영 → 반영 확인.
+
+```bash
+# 1. 배포 Runner가 받아 둔 저장소 찾기 (예: /home/gitlab-runner/builds/YaDY88bkc/0/s15-final/S15P31A303)
+REPO=$(sudo find /home/gitlab-runner/builds -type d -path "*/s15-final/S15P31A303" -prune 2>/dev/null | head -n 1)
+echo "$REPO"
+
+# 2. 머지된 커밋인지 확인 — develop의 최신 머지 커밋과 같아야 한다.
+#    다르면 develop 파이프라인의 배포 job(deploy-backend 또는 deploy-frontend-web)이 아직 안 돈 것이다
+sudo -u gitlab-runner git -C "$REPO" log -1 --oneline
+
+# 3. 백업 후 복사
+cd /opt/oinkoink/nginx
+cp compose.yaml compose.yaml.bak && cp conf.d/oinkoink.conf conf.d/oinkoink.conf.bak
+sudo cp "$REPO/infra/nginx/compose.yaml" compose.yaml
+sudo cp "$REPO/infra/nginx/conf.d/oinkoink.conf" conf.d/oinkoink.conf
+
+# 4. 새 파일인지 확인 — 차이가 없어야 한다 (아무것도 안 나오면 정상)
+diff "$REPO/infra/nginx/compose.yaml" compose.yaml
+diff "$REPO/infra/nginx/conf.d/oinkoink.conf" conf.d/oinkoink.conf
+
+# 5. 반영
+docker compose config -q                       # compose 문법 확인
+docker compose up -d --force-recreate nginx    # 컨테이너를 새로 만든다 (몇 초 끊김). conf.d만 바뀌었으면 아래 reload만 해도 된다
+docker compose exec nginx nginx -t             # 설정 문법 확인
+docker compose exec nginx nginx -s reload      # conf.d만 바뀌었을 때
+
+# 6. 반영 확인 — 실행 중인 Nginx가 읽은 설정에 이번에 바꾼 줄이 있어야 한다
+docker exec oinkoink-nginx nginx -T 2>/dev/null | grep -n "<이번에 바꾼 설정의 일부>"
+```
+
+되돌리기:
 
 ```bash
 cd /opt/oinkoink/nginx
-docker compose config -q                 # compose 문법 확인
-docker compose up -d                     # 볼륨·포트가 바뀌었으면 컨테이너를 새로 만든다 (몇 초 끊김)
-docker compose exec nginx nginx -t       # 설정 문법 확인
-docker compose exec nginx nginx -s reload   # conf.d만 바뀌었으면 이것만 해도 된다
+cp compose.yaml.bak compose.yaml && cp conf.d/oinkoink.conf.bak conf.d/oinkoink.conf
+docker compose up -d --force-recreate nginx
 ```
 
 FE 웹 볼륨(`/opt/oinkoink/web`)을 처음 추가할 때는 그 폴더를 먼저 만든다(`infra/deploy/README.md` "FE 웹 배포 → 서버 준비"). 없으면 Docker가 root 소유로 빈 폴더를 만들어 배포 job이 쓰지 못한다.
@@ -88,6 +119,7 @@ docker compose exec certbot certbot renew --dry-run # 갱신 시험
 | --- | --- |
 | `/api/...`가 502 | 백엔드 컨테이너가 없거나 `oinkoink` 네트워크에 `backend` 이름으로 붙지 않음 |
 | 429 | 요청 제한 초과. 잠시 후 다시 시도 |
+| 설정을 바꾸고 재시작했는데 동작이 그대로 | 서버 파일이 예전 버전. `grep`으로 바꾼 줄이 `/opt/oinkoink/nginx`의 파일에 있는지, `nginx -T`에 있는지 확인. 없으면 "서버 반영" 순서대로 Runner 저장소에서 다시 복사 |
 | `https://oinkoink.kr`이 404 | 웹이 아직 한 번도 배포되지 않아 `/opt/oinkoink/web/current`가 없음. develop의 `deploy-frontend-web` job 확인 |
 | 웹이 403 | `current`가 가리키는 폴더를 nginx가 읽지 못함. `ls -l /opt/oinkoink/web/releases/<버전>` 권한 확인 |
 | 인증서 발급 실패 | 도메인 A 레코드가 서버 IP(`3.34.42.74`)를 가리키는지, 80번이 열려 있는지 확인. 실패 후 Nginx를 재시작하면 인증서 파일이 없어 뜨지 않으므로 `init-cert.sh`를 다시 실행 |
