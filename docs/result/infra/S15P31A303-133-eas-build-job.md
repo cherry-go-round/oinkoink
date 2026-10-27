@@ -39,4 +39,4 @@
 
 - 미충족 완료 기준: "eas build job 추가"는 job을 만들었지만 CI에서 실제로 눌러 본 결과는 머지 후에 확인한다. 버튼 → Expo 빌드 FINISHED·APK 링크를 확인한 뒤 Jira 완료.
 - 위험: 누구나(Developer 이상) 버튼을 누를 수 있어 무료 빌드 횟수를 소모할 수 있다. README에 "언제 누르나"를 적었다.
-- 전달 상태: 미커밋·미push·MR 없음. 커밋과 push·MR은 각각 승인이 필요하다.
+- 전달 상태: 사용자 승인 후 커밋함(CI·README 1개, 계획서·결과 문서 1개, 이 전달 상태 수정 1개). push·MR은 별도 승인 후 진행하고, 머지는 사람이 한다. 머지 후 사용자가 develop 파이프라인에서 `fe-apk-build`를 눌러 Expo 빌드 FINISHED를 확인한 뒤 Jira 완료 처리.
