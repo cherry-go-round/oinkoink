@@ -10,19 +10,21 @@
         "2015122300020842"
       ],
       "source_post_key": "LH:2015122300020842",
-      "post_status": "active",
-      "grouping_basis": "none",
+      "post_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020842",
+      "post_status": "ACTIVE",
+      "grouping_basis": "NONE",
       "title": "[제주지역본부-제주시] 청년 매입임대주택 예비입주자 모집 공고",
-      "supply_frame": "per_unit",
-      "house_fixing": "after_rank",
-      "legal_type": "purchase",
-      "product_key": "LH|purchase|청년매입임대",
+      "supply_frame": "UNIT",
+      "house_fixing": "AFTER_RANK",
+      "legal_type": "PURCHASE",
+      "product_key": "LH|PURCHASE|청년매입임대",
+      "doc_table_status": "PRESENT",
       "notice_date": "2026-10-02",
-      "notice_date_certainty": "confirmed",
-      "collect_status": "complete",
-      "processing_status": "complete",
+      "notice_date_certainty": "CONFIRMED",
+      "collect_status": "COMPLETE",
+      "processing_status": "COMPLETE",
       "is_revision": false,
-      "schema_version": "1.1",
+      "schema_version": "1.2",
       "rule_revision": 0
     }
   ],
@@ -30,8 +32,8 @@
     {
       "notice_version_id": "NV-M08-1",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "document_kind": "notice",
-      "file_format": "pdf",
+      "document_kind": "NOTICE",
+      "file_format": "PDF",
       "source_label": "20260930(제주지역본부-제주시)청년매입임대주택예비입주자모집공고문_MyMy서비스_260918(제주시-23호).pdf",
       "source_category_label": "공고문(PDF)",
       "source_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020842",
@@ -44,8 +46,8 @@
     {
       "notice_version_id": "NV-M08-1",
       "document_id": "DOC-52279bd57fac9b00",
-      "document_kind": "qna",
-      "file_format": "hwpx",
+      "document_kind": "QNA",
+      "file_format": "HWPX",
       "source_label": "20260930청년매입임대주택QnA260918(제주시-23호).hwpx",
       "source_category_label": "기타 첨부파일",
       "source_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020842",
@@ -59,7 +61,7 @@
     {
       "clause_id": "C-b40127b8-0025",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 2,
       "bbox": [
         0.0726,
@@ -72,14 +74,15 @@
         "2 입주자격 및 입주자 선정기준",
         "■ 입주자격"
       ],
-      "clause_kind": "condition",
+      "clause_kind": "CONDITION",
       "topic": "자격",
-      "text_hash": "228e18562f42368b"
+      "text_hash": "228e18562f42368b",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0026",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 2,
       "bbox": [
         0.0831,
@@ -92,14 +95,15 @@
         "2 입주자격 및 입주자 선정기준",
         "■ 입주자격"
       ],
-      "clause_kind": "condition",
+      "clause_kind": "CONDITION",
       "topic": "자격",
-      "text_hash": "fc2539ba13353772"
+      "text_hash": "fc2539ba13353772",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0008",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 0,
       "bbox": [
         0.0749,
@@ -109,14 +113,15 @@
       ],
       "text": "• (모집단위) 신청은 시·군·구 내 주택군을 모집단위로 하고, 여러 개의 모집단위가 있는 경우 그중\n한 개의 모집단위를 선택하여 신청합니다.\n• (모집인원) 예비입주자 모집인원은 공급대상 주택의 5배수입니다.(지역, 주택군에 따라 조정 가능)\n• (공급방법) 모집단위별 예비입주자 순번(주택을 지정할 수 있는 순번) 발표 후 해당 모집단위 내 공급\n가능한 주택을 개방하고 순번에 따라 희망하는 주택을 지정하여 계약 체결하는 방식으로 공급합니다.\n• (예비입주자 자격) 예비입주자 자격은 모집단위별 예비입주자 순번 발표일로부터 60일간 유지되며,\n60일이 경과한 다음 날 예비입주자 지위가 소멸됩니다.\n• (입주지정기간) 계약체결 후 60일 이내에 입주를 완료하여야 합니다. 단, 일부 주택(100세대 이상\n공동주택)의 경우 입주지정기간이 계약체결일로부터 1개월 후로 부여될 수 있습니다.\n• (가전제품 등 비치) 냉장고, 전자레인지, 책걸상 등이 비치되어 있습니다. (주택별 여건에 따라 비치되는\n품목은 변경될 수 있습니다.)\n• (신청유의) 신청 내용이 사실과 다를 경우 부적격 처리, 당첨 취소 등 불이익이 있을 수 있으며,\n이로 인한 책임은 신청자 본인에게 있음을 유의하시어 공고문을 반드시 숙지하신 후 정확하게\n신청하여 주시기 바랍니다.",
       "section_path": [],
-      "clause_kind": "guide",
+      "clause_kind": "GUIDE",
       "topic": "모집단위",
-      "text_hash": "bc90a83835918ef5"
+      "text_hash": "bc90a83835918ef5",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0016",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 1,
       "bbox": [
         0.0552,
@@ -129,14 +134,15 @@
         "1 공급개요",
         "■ 공급대상 주택 : 총 23호(제주시)"
       ],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "공급호수",
-      "text_hash": "6fd14847d8a637d1"
+      "text_hash": "6fd14847d8a637d1",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0029",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 2,
       "bbox": [
         0.0579,
@@ -149,14 +155,15 @@
         "2 입주자격 및 입주자 선정기준",
         "■ 입주순위"
       ],
-      "clause_kind": "condition",
+      "clause_kind": "CONDITION",
       "topic": "자격",
-      "text_hash": "6d0e8997a79a307f"
+      "text_hash": "6d0e8997a79a307f",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0032",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 2,
       "bbox": [
         0.0615,
@@ -169,14 +176,15 @@
         "2 입주자격 및 입주자 선정기준",
         "■ 소득 · 자산 기준"
       ],
-      "clause_kind": "condition",
+      "clause_kind": "CONDITION",
       "topic": "자격",
-      "text_hash": "4d4c513fa74b64b7"
+      "text_hash": "4d4c513fa74b64b7",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-52279bd5-0005",
       "document_id": "DOC-52279bd57fac9b00",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 0,
       "bbox": [
         0.1065,
@@ -188,14 +196,15 @@
       "section_path": [
         "1 청년 매입임대주택 신청 관련 부모 범위는?"
       ],
-      "clause_kind": "condition",
+      "clause_kind": "CONDITION",
       "topic": "부모 범위(Q&A Ⅰ-1)",
-      "text_hash": "246929bca841ccbc"
+      "text_hash": "246929bca841ccbc",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0031",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 2,
       "bbox": [
         0.058,
@@ -208,14 +217,15 @@
         "2 입주자격 및 입주자 선정기준",
         "■ 소득 · 자산 기준"
       ],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "소득·자산 기준표",
-      "text_hash": "2c9b7c9a8801d97f"
+      "text_hash": "2c9b7c9a8801d97f",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0040",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 3,
       "bbox": [
         0.0576,
@@ -228,14 +238,15 @@
         "2 입주자격 및 입주자 선정기준",
         "■ 동일 순위 내 경합 시 우선순위 결정방법"
       ],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "배점",
-      "text_hash": "94a73e4f149246a6"
+      "text_hash": "94a73e4f149246a6",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0001",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 0,
       "bbox": [
         0.0757,
@@ -245,14 +256,15 @@
       ],
       "text": "• (기준일) 모집공고일은 2026.10.02(금)이며, 이는 입주자격 판단 기준일이 됩니다.\n• (중복신청 불가) 1인 1주택 신청하여야 하며, 중복 신청하는 경우 전부 무효처리됩니다.\n본 공고에 따라 신청하여 서류제출까지 완료한 경우, 예비입주자 순번 발표 시까지 동일 유형\n타 매입임대주택(청년, 신혼.신생아가구Ⅰ, Ⅱ, 든든전세) 공고의 신청이 불가합니다.\n(선정자는 계약체결 또는 예비자 지위 종료 후 / 미 선정자는 발표 후 신청 가능합니다.)",
       "section_path": [],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "기준일·중복신청",
-      "text_hash": "948eb1747b0e2e22"
+      "text_hash": "948eb1747b0e2e22",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0027",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 2,
       "bbox": [
         0.0721,
@@ -265,14 +277,15 @@
         "2 입주자격 및 입주자 선정기준",
         "■ 입주자격"
       ],
-      "clause_kind": "condition",
+      "clause_kind": "CONDITION",
       "topic": "자격",
-      "text_hash": "81811b5bc883c219"
+      "text_hash": "81811b5bc883c219",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0044",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 4,
       "bbox": [
         0.0578,
@@ -284,14 +297,15 @@
       "section_path": [
         "3 공급일정 및 신청방법 등"
       ],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "일정",
-      "text_hash": "d9410c0b5b99f945"
+      "text_hash": "d9410c0b5b99f945",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-52279bd5-0007",
       "document_id": "DOC-52279bd57fac9b00",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 0,
       "bbox": [
         0.1065,
@@ -303,14 +317,15 @@
       "section_path": [
         "1 청년 매입임대주택 신청 관련 부모 범위는?"
       ],
-      "clause_kind": "condition",
+      "clause_kind": "CONDITION",
       "topic": "자격",
-      "text_hash": "fa9ea2a664b5ee30"
+      "text_hash": "fa9ea2a664b5ee30",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-52279bd5-0012",
       "document_id": "DOC-52279bd57fac9b00",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 1,
       "bbox": [
         0.1055,
@@ -322,14 +337,15 @@
       "section_path": [
         "1 청년 매입임대주택 신청 관련 부모 범위는?"
       ],
-      "clause_kind": "condition",
+      "clause_kind": "CONDITION",
       "topic": "자격",
-      "text_hash": "07d0bcc4a8b35a03"
+      "text_hash": "07d0bcc4a8b35a03",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0036",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 3,
       "bbox": [
         0.058,
@@ -342,14 +358,15 @@
         "2 입주자격 및 입주자 선정기준",
         "■ 소득 · 자산 산정방법"
       ],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "소득·자산 산정방법",
-      "text_hash": "1483989065c8fdbb"
+      "text_hash": "1483989065c8fdbb",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0039",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 3,
       "bbox": [
         0.0694,
@@ -362,14 +379,15 @@
         "2 입주자격 및 입주자 선정기준",
         "■ 동일 순위 내 경합 시 우선순위 결정방법"
       ],
-      "clause_kind": "guide",
+      "clause_kind": "GUIDE",
       "topic": "경합 시 선정",
-      "text_hash": "ec0c77c4c6acbda6"
+      "text_hash": "ec0c77c4c6acbda6",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0061",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 7,
       "bbox": [
         0.0577,
@@ -382,14 +400,15 @@
         "4 서류제출 대상자 접수서류 안내",
         "■ 기타 제출서류 (아래 표에 해당하는 자만 제출)"
       ],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "서류",
-      "text_hash": "8be2075d69adcede"
+      "text_hash": "8be2075d69adcede",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0020",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 1,
       "bbox": [
         0.0585,
@@ -402,14 +421,15 @@
         "1 공급개요",
         "■ 임대기간 및 임대조건"
       ],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "임대조건",
-      "text_hash": "60496a5e576fcb56"
+      "text_hash": "60496a5e576fcb56",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0054",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 6,
       "bbox": [
         0.0578,
@@ -422,14 +442,15 @@
         "4 서류제출 대상자 접수서류 안내",
         "■ 공통 제출서류"
       ],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "서류",
-      "text_hash": "92abb4a8c604963b"
+      "text_hash": "92abb4a8c604963b",
+      "rule_revision": 0
     },
     {
       "clause_id": "C-b40127b8-0048",
       "document_id": "DOC-b40127b8ea0f0d07",
-      "locator_kind": "pdf_block",
+      "locator_kind": "PDF_BLOCK",
       "page_index": 5,
       "bbox": [
         0.0731,
@@ -441,69 +462,87 @@
       "section_path": [
         "4 서류제출 대상자 접수서류 안내"
       ],
-      "clause_kind": "data",
+      "clause_kind": "DATA",
       "topic": "서류 발급 기준일",
-      "text_hash": "5fc45cd49bdfccea"
+      "text_hash": "5fc45cd49bdfccea",
+      "rule_revision": 0
     }
   ],
-  "application_route": [
+  "apply_track": [
     {
       "notice_version_id": "NV-M08-1",
-      "application_route_id": "AR-M08-youth-general",
-      "applicant_type": "youth",
-      "supply_category": "general",
-      "criteria_group": "default",
-      "apply_unit": "recruitment_unit",
+      "apply_track_id": "AT-M08-youth-general",
+      "applicant_type": "YOUTH",
+      "supply_class": "GENERAL",
+      "criteria_group": "DEFAULT",
+      "apply_unit": "RECRUIT_UNIT",
       "source_label": "청년(19~39세)·대학생·취업준비생",
-      "natural_key": "youth|general|default",
+      "natural_key": "YOUTH|GENERAL|DEFAULT",
       "evidence_clause_ids": [
         "C-b40127b8-0025",
         "C-b40127b8-0026"
-      ]
+      ],
+      "rule_revision": 0
     }
   ],
-  "recruitment_unit": [
+  "recruit_group": [
     {
       "notice_version_id": "NV-M08-1",
-      "recruitment_unit_id": "RU-M08-jeju-si",
-      "unit_kind": "house_group",
+      "recruit_group_id": "RG-M08-1",
+      "name": "전체",
+      "display_order": 1,
+      "evidence_clause_ids": [
+        "C-b40127b8-0016"
+      ],
+      "natural_key": "전체",
+      "rule_revision": 0
+    }
+  ],
+  "recruit_unit": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "recruit_group_id": "RG-M08-1",
+      "recruit_unit_id": "RU-M08-jeju-si",
+      "unit_kind": "HOUSE_GROUP",
       "name": "제주시",
       "sido": "제주특별자치도",
       "sigungu": "제주시",
-      "criteria_group": "default",
+      "criteria_group": "DEFAULT",
       "natural_key": "제주시|제주시",
       "evidence_clause_ids": [
         "C-b40127b8-0008",
         "C-b40127b8-0016"
-      ]
+      ],
+      "rule_revision": 0
     }
   ],
-  "supply_quota": [
+  "supply_allocation": [
     {
       "notice_version_id": "NV-M08-1",
-      "supply_quota_id": "SQ-M08-jeju-si",
-      "recruitment_unit_id": "RU-M08-jeju-si",
-      "housing_type": "전체(주택내역 참조)",
-      "application_route_id": "AR-M08-youth-general",
+      "supply_allocation_id": "SA-M08-jeju-si",
+      "recruit_unit_id": "RU-M08-jeju-si",
+      "house_type": "전체(주택내역 참조)",
+      "apply_track_id": "AT-M08-youth-general",
       "units": 23,
       "evidence_clause_ids": [
         "C-b40127b8-0016"
       ],
-      "natural_key": "제주시|제주시|전체|youth|general|default"
+      "natural_key": "제주시|제주시|전체|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
     }
   ],
   "rule": [
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-01",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0001",
         "C-b40127b8-0025",
         "C-b40127b8-0027",
         "C-b40127b8-0044"
       ],
-      "stage": "apply",
+      "stage": "APPLY",
       "subject_label": "신청자",
       "condition": {
         "cmp": "==",
@@ -518,25 +557,27 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "eligible"
+        "kind": "ELIGIBLE"
       },
-      "grade": "required",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
       "source_label": "공고일 현재 무주택자(부모가 주택을 소유해도 신청 가능)",
-      "natural_key": "youth|general|default|-|apply|housing"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|HOUSING",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-02",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0001",
         "C-b40127b8-0025"
       ],
-      "stage": "apply",
+      "stage": "APPLY",
       "subject_label": "신청자",
       "condition": {
         "cmp": "==",
@@ -551,25 +592,27 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "eligible"
+        "kind": "ELIGIBLE"
       },
-      "grade": "required",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "user_input",
-      "validation_status": "passed",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 2,
       "source_label": "미혼",
-      "natural_key": "youth|general|default|-|apply|marital"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|MARITAL",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-03",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0026",
         "C-b40127b8-0027"
       ],
-      "stage": "apply",
+      "stage": "APPLY",
       "subject_label": "신청자",
       "condition": {
         "any": [
@@ -590,7 +633,7 @@
               "user": "study_work_status"
             },
             "right": {
-              "const": "university"
+              "const": "UNIVERSITY"
             }
           },
           {
@@ -601,7 +644,7 @@
                   "user": "study_work_status"
                 },
                 "right": {
-                  "const": "job_seeker"
+                  "const": "JOB_SEEKER"
                 }
               },
               {
@@ -630,51 +673,55 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "eligible"
+        "kind": "ELIGIBLE"
       },
-      "grade": "required",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "user_input",
-      "validation_status": "passed",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 3,
       "source_label": "① 19~39세(1986.10.03.~2007.10.02. 출생) 또는 ② 대학생(입·복학 예정 포함) 또는 ③ 졸업·중퇴 2년 이내 미취업 취업준비생",
-      "natural_key": "youth|general|default|-|apply|age"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|AGE",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-04",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0027"
       ],
-      "stage": "apply",
+      "stage": "APPLY",
       "subject_label": "신청자",
       "base_date": {
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "eligible"
+        "kind": "ELIGIBLE"
       },
-      "grade": "required",
-      "method": "self_check",
+      "grade": "REQUIRED",
+      "method": "SELF_CHECK",
       "self_check_question": "외국인이 아니거나, 재외국민 주민등록신고자입니까?",
-      "certainty": "confirmed",
-      "fact_source": "user_input",
-      "validation_status": "passed",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 4,
       "source_label": "외국인은 신청 불가(재외국민 주민등록신고자는 가능)",
-      "natural_key": "youth|general|default|-|apply|other"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|OTHER",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-05",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0029",
         "C-52279bd5-0007"
       ],
-      "stage": "apply",
+      "stage": "APPLY",
       "scope_unit": {
-        "kind": "rank",
+        "kind": "RANK",
         "value": 1
       },
       "subject_label": "1순위 수급자 가구",
@@ -744,28 +791,30 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "assign_rank",
+        "kind": "ASSIGN_RANK",
         "value": 1
       },
-      "grade": "required",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
       "source_label": "생계·의료·주거급여 수급자 가구(본인이 아니면 수급자 부모와 동일 등본, 30세 미만은 분리 거주도 가능)",
-      "natural_key": "youth|general|default|rank=1|apply|welfare_basic"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|APPLY|WELFARE_BASIC",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-06",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0029",
         "C-52279bd5-0012"
       ],
-      "stage": "apply",
+      "stage": "APPLY",
       "scope_unit": {
-        "kind": "rank",
+        "kind": "RANK",
         "value": 1
       },
       "subject_label": "1순위 지원대상 한부모가족",
@@ -782,27 +831,29 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "assign_rank",
+        "kind": "ASSIGN_RANK",
         "value": 1
       },
-      "grade": "required",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 2,
       "source_label": "본인이 한부모가족 지원대상자(본인 이름으로 증명서 발급 가능)",
-      "natural_key": "youth|general|default|rank=1|apply|welfare_single_parent"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|APPLY|WELFARE_SINGLE_PARENT",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-07",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0029"
       ],
-      "stage": "apply",
+      "stage": "APPLY",
       "scope_unit": {
-        "kind": "rank",
+        "kind": "RANK",
         "value": 1
       },
       "subject_label": "1순위 차상위계층 가구",
@@ -872,30 +923,32 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "assign_rank",
+        "kind": "ASSIGN_RANK",
         "value": 1
       },
-      "grade": "required",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 3,
       "source_label": "차상위계층 가구(본인이 아니면 차상위 부모와 동일 등본, 30세 미만은 분리 거주도 가능)",
-      "natural_key": "youth|general|default|rank=1|apply|welfare_near_poverty"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|APPLY|WELFARE_NEAR_POVERTY",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-09",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0029",
         "C-b40127b8-0031",
         "C-b40127b8-0036",
         "C-52279bd5-0005"
       ],
-      "stage": "apply",
+      "stage": "APPLY",
       "scope_unit": {
-        "kind": "rank",
+        "kind": "RANK",
         "value": 2
       },
       "subject_label": "2순위 신청자",
@@ -949,29 +1002,31 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "assign_rank",
+        "kind": "ASSIGN_RANK",
         "value": 2
       },
-      "grade": "required",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
       "source_label": "본인과 부모의 월평균소득 100% 이하, 자산 국민임대 기준(총자산 34,500만원·자동차 4,542만원 이하)",
-      "natural_key": "youth|general|default|rank=2|apply|income_asset"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=2|APPLY|INCOME_ASSET",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-10",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0029",
         "C-b40127b8-0031",
         "C-b40127b8-0036"
       ],
-      "stage": "apply",
+      "stage": "APPLY",
       "scope_unit": {
-        "kind": "rank",
+        "kind": "RANK",
         "value": 3
       },
       "subject_label": "3순위 신청자",
@@ -1017,28 +1072,30 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "assign_rank",
+        "kind": "ASSIGN_RANK",
         "value": 3
       },
-      "grade": "required",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
       "source_label": "본인 월평균소득 1인 가구 100% 이하, 행복주택(청년) 자산(총자산 25,100만원·자동차 4,542만원 이하)",
-      "natural_key": "youth|general|default|rank=3|apply|income_asset"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=3|APPLY|INCOME_ASSET",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-11",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0039",
         "C-b40127b8-0040"
       ],
-      "stage": "select",
+      "stage": "SELECT",
       "scope_unit": {
-        "kind": "rank",
+        "kind": "RANK",
         "value": 1
       },
       "subject_label": "1순위 경합 신청자",
@@ -1068,27 +1125,29 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "add_points",
+        "kind": "ADD_POINTS",
         "value": 3
       },
-      "grade": "auxiliary",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 4,
       "source_label": "① 수급자·지원대상 한부모가족 3점(1순위 경합 시에만)",
-      "natural_key": "youth|general|default|rank=1|select|points_welfare"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|SELECT|POINTS_WELFARE",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-12",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0039",
         "C-b40127b8-0040",
         "C-52279bd5-0005"
       ],
-      "stage": "select",
+      "stage": "SELECT",
       "subject_label": "경합 신청자",
       "household_scope_id": "HS-M08-parents",
       "condition": {
@@ -1108,26 +1167,28 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "add_points",
+        "kind": "ADD_POINTS",
         "value": 2
       },
-      "grade": "auxiliary",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 5,
       "source_label": "② 부모 무주택 2점",
-      "natural_key": "youth|general|default|-|select|points_parent_house"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_PARENT_HOUSE",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-13",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0039",
         "C-b40127b8-0040"
       ],
-      "stage": "select",
+      "stage": "SELECT",
       "subject_label": "경합 신청자",
       "condition": {
         "cmp": "==",
@@ -1142,26 +1203,28 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "add_points",
+        "kind": "ADD_POINTS",
         "value": 2
       },
-      "grade": "auxiliary",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 6,
       "source_label": "③-가 본인 장애인 2점",
-      "natural_key": "youth|general|default|-|select|points_disabled_self"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_DISABLED_SELF",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-14",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0039",
         "C-b40127b8-0040"
       ],
-      "stage": "select",
+      "stage": "SELECT",
       "subject_label": "경합 신청자",
       "household_scope_id": "HS-M08-parents",
       "condition": {
@@ -1181,28 +1244,30 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "add_points",
+        "kind": "ADD_POINTS",
         "value": 1
       },
-      "grade": "auxiliary",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 7,
       "source_label": "③-나 부모 장애인 1점",
-      "natural_key": "youth|general|default|-|select|points_disabled_parent"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_DISABLED_PARENT",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-15",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0039",
         "C-b40127b8-0040"
       ],
-      "stage": "select",
+      "stage": "SELECT",
       "scope_unit": {
-        "kind": "rank",
+        "kind": "RANK",
         "value": 2
       },
       "subject_label": "2순위 경합 신청자",
@@ -1228,28 +1293,30 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "add_points",
+        "kind": "ADD_POINTS",
         "value": 3
       },
-      "grade": "auxiliary",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 2,
       "source_label": "④ 본인과 부모 소득 합산이 2순위 소득기준 50% 이하 3점",
-      "natural_key": "youth|general|default|rank=2|select|points_income"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=2|SELECT|POINTS_INCOME",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-16",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0039",
         "C-b40127b8-0040"
       ],
-      "stage": "select",
+      "stage": "SELECT",
       "scope_unit": {
-        "kind": "rank",
+        "kind": "RANK",
         "value": 3
       },
       "subject_label": "3순위 경합 신청자",
@@ -1271,27 +1338,29 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "add_points",
+        "kind": "ADD_POINTS",
         "value": 3
       },
-      "grade": "auxiliary",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "public_record",
-      "validation_status": "passed",
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 2,
       "source_label": "④ 본인 소득이 3순위 소득기준 50% 이하 3점",
-      "natural_key": "youth|general|default|rank=3|select|points_income"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=3|SELECT|POINTS_INCOME",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-17",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0039",
         "C-b40127b8-0040",
         "C-b40127b8-0061"
       ],
-      "stage": "select",
+      "stage": "SELECT",
       "subject_label": "경합 신청자",
       "condition": {
         "cmp": ">=",
@@ -1306,27 +1375,29 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "add_points",
+        "kind": "ADD_POINTS",
         "value": 3
       },
-      "grade": "auxiliary",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "user_input",
-      "validation_status": "passed",
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 8,
       "source_label": "⑤ 청약저축·주택청약종합저축 납입 24회 이상 3점",
-      "natural_key": "youth|general|default|-|select|points_subscription_3"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_SUBSCRIPTION_3",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-18",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0039",
         "C-b40127b8-0040",
         "C-b40127b8-0061"
       ],
-      "stage": "select",
+      "stage": "SELECT",
       "subject_label": "경합 신청자",
       "condition": {
         "all": [
@@ -1354,27 +1425,29 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "add_points",
+        "kind": "ADD_POINTS",
         "value": 2
       },
-      "grade": "auxiliary",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "user_input",
-      "validation_status": "passed",
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 9,
       "source_label": "⑤ 청약저축·주택청약종합저축 납입 12회 이상 24회 미만 2점",
-      "natural_key": "youth|general|default|-|select|points_subscription_2"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_SUBSCRIPTION_2",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rule_id": "R-M08-19",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "evidence_clause_ids": [
         "C-b40127b8-0039",
         "C-b40127b8-0040",
         "C-b40127b8-0061"
       ],
-      "stage": "select",
+      "stage": "SELECT",
       "subject_label": "경합 신청자",
       "condition": {
         "all": [
@@ -1402,50 +1475,53 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "add_points",
+        "kind": "ADD_POINTS",
         "value": 1
       },
-      "grade": "auxiliary",
-      "method": "engine",
-      "certainty": "confirmed",
-      "fact_source": "user_input",
-      "validation_status": "passed",
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 10,
       "source_label": "⑤ 청약저축·주택청약종합저축 납입 6회 이상 12회 미만 1점",
-      "natural_key": "youth|general|default|-|select|points_subscription_1"
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_SUBSCRIPTION_1",
+      "rule_revision": 0
     }
   ],
   "selection_method": [
     {
       "selection_method_id": "SM-M08-youth",
-      "application_route_id": "AR-M08-youth-general",
+      "apply_track_id": "AT-M08-youth-general",
       "steps": [
-        "rank",
-        "points",
-        "lottery"
+        "RANK",
+        "POINTS",
+        "LOTTERY"
       ],
-      "rank_mode": "applicant_choice",
+      "rank_mode": "APPLICANT_CHOICE",
       "rank_changeable": false,
       "tie_breaker": "동일 점수면 배점 ①~⑤ 순서로 점수가 높은 순, 그래도 같으면 추첨",
       "evidence_clause_ids": [
         "C-b40127b8-0032",
         "C-b40127b8-0039",
         "C-b40127b8-0040"
-      ]
+      ],
+      "rule_revision": 0
     }
   ],
   "household_scope": [
     {
       "notice_version_id": "NV-M08-1",
       "household_scope_id": "HS-M08-self-parents",
-      "application_route_id": "AR-M08-youth-general",
-      "item": "common",
+      "apply_track_id": "AT-M08-youth-general",
+      "item": "COMMON",
       "members": [
         {
-          "relation": "self",
+          "relation": "SELF",
           "condition": null
         },
         {
-          "relation": "parent",
+          "relation": "PARENT",
           "condition": {
             "all": [
               {
@@ -1492,7 +1568,7 @@
           }
         },
         {
-          "relation": "step_parent",
+          "relation": "STEP_PARENT",
           "condition": {
             "cmp": "==",
             "left": {
@@ -1514,16 +1590,17 @@
         "C-b40127b8-0029",
         "C-b40127b8-0032",
         "C-52279bd5-0005"
-      ]
+      ],
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "household_scope_id": "HS-M08-parents",
-      "application_route_id": "AR-M08-youth-general",
-      "item": "common",
+      "apply_track_id": "AT-M08-youth-general",
+      "item": "COMMON",
       "members": [
         {
-          "relation": "parent",
+          "relation": "PARENT",
           "condition": {
             "all": [
               {
@@ -1570,7 +1647,7 @@
           }
         },
         {
-          "relation": "step_parent",
+          "relation": "STEP_PARENT",
           "condition": {
             "cmp": "==",
             "left": {
@@ -1586,14 +1663,15 @@
       "evidence_clause_ids": [
         "C-b40127b8-0032",
         "C-52279bd5-0005"
-      ]
+      ],
+      "rule_revision": 0
     }
   ],
   "lookup_table": [
     {
       "notice_version_id": "NV-M08-1",
       "lookup_table_id": "LT-M08-income100",
-      "table_kind": "income_threshold",
+      "table_kind": "INCOME_THRESHOLD",
       "source_clause_id": "C-b40127b8-0031",
       "axes": [
         {
@@ -1611,18 +1689,19 @@
         "3": 8168429
       },
       "unit": "KRW/month",
-      "origin": "in_notice",
+      "origin": "IN_NOTICE",
       "source_label": "2순위: 전년도 도시근로자 가구원수별 가구당 월평균소득의 100%(1인 +20%p, 2인 +10%p)",
-      "natural_key": "income_threshold|youth|general|default|100pct",
+      "natural_key": "INCOME_THRESHOLD|YOUTH|GENERAL|DEFAULT|100PCT",
       "evidence_clause_ids": [
         "C-b40127b8-0031",
         "C-b40127b8-0032"
-      ]
+      ],
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "lookup_table_id": "LT-M08-income50",
-      "table_kind": "income_threshold",
+      "table_kind": "INCOME_THRESHOLD",
       "source_clause_id": "C-b40127b8-0040",
       "axes": [
         {
@@ -1640,46 +1719,49 @@
         "3": 4084215
       },
       "unit": "KRW/month",
-      "origin": "in_notice",
+      "origin": "IN_NOTICE",
       "source_label": "배점 ④ 소득수준이 해당순위 소득기준 50% 이하",
-      "natural_key": "income_threshold|youth|general|default|50pct",
+      "natural_key": "INCOME_THRESHOLD|YOUTH|GENERAL|DEFAULT|50PCT",
       "evidence_clause_ids": [
         "C-b40127b8-0040"
-      ]
+      ],
+      "rule_revision": 0
     }
   ],
   "rent_condition": [
     {
       "notice_version_id": "NV-M08-1",
       "rent_condition_id": "RC-M08-rank1",
-      "attach_kind": "notice",
-      "application_route_id": "AR-M08-youth-general",
-      "applies_if_key": "rank=1",
-      "rent_structure": "deposit_monthly",
+      "attach_kind": "NOTICE",
+      "apply_track_id": "AT-M08-youth-general",
+      "applies_if_key": "RANK=1",
+      "rent_structure": "DEPOSIT_MONTHLY",
       "deposit": 1000000,
-      "value_status": "present",
+      "value_status": "PRESENT",
       "amount_basis_date": "2026-10-02",
       "amount_basis_note": "1순위: 시중 시세의 40%, 임대보증금 100만원. 주택별 월임대료는 첨부 주택내역 참조",
       "evidence_clause_ids": [
         "C-b40127b8-0020"
       ],
-      "natural_key": "common|-|rank=1"
+      "natural_key": "COMMON|-|RANK=1",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "rent_condition_id": "RC-M08-rank23",
-      "attach_kind": "notice",
-      "application_route_id": "AR-M08-youth-general",
-      "applies_if_key": "rank=2,3",
-      "rent_structure": "deposit_monthly",
+      "attach_kind": "NOTICE",
+      "apply_track_id": "AT-M08-youth-general",
+      "applies_if_key": "RANK=2,3",
+      "rent_structure": "DEPOSIT_MONTHLY",
       "deposit": 2000000,
-      "value_status": "present",
+      "value_status": "PRESENT",
       "amount_basis_date": "2026-10-02",
       "amount_basis_note": "2·3순위: 시중 시세의 50%, 임대보증금 200만원. 주택별 월임대료는 첨부 주택내역 참조",
       "evidence_clause_ids": [
         "C-b40127b8-0020"
       ],
-      "natural_key": "common|-|rank=2,3"
+      "natural_key": "COMMON|-|RANK=2,3",
+      "rule_revision": 0
     }
   ],
   "conversion_rule": [
@@ -1687,138 +1769,147 @@
       "notice_version_id": "NV-M08-1",
       "conversion_rule_id": "CV-M08-deposit-up",
       "applies_to": {
-        "kind": "notice",
+        "kind": "NOTICE",
         "ref": "NV-M08-1"
       },
-      "applies_if_key": "all",
-      "direction": "deposit_increase",
+      "applies_if_key": "ALL",
+      "direction": "DEPOSIT_INCREASE",
       "annual_rate": 0.06,
       "step_amount": 100000,
       "limit": {
-        "kind": "ratio_of_rent",
+        "kind": "RATIO_OF_RENT",
         "value": 0.6
       },
       "formula_text": "임대보증금 증액분 × 6% ÷ 12개월 = 월임대료 감소분(월임대료는 주택별 하한기준액 이하로 낮아질 수 없음)",
-      "rounding": "floor_won",
+      "rounding": "FLOOR_WON",
       "evidence_clause_ids": [
         "C-b40127b8-0020"
       ],
-      "natural_key": "notice|deposit_increase"
+      "natural_key": "NOTICE|DEPOSIT_INCREASE",
+      "rule_revision": 0
     }
   ],
-  "document_requirement": [
+  "doc_requirement": [
     {
       "notice_version_id": "NV-M08-1",
-      "document_requirement_id": "DR-M08-01",
-      "application_route_id": "AR-M08-youth-general",
+      "doc_requirement_id": "DR-M08-01",
+      "apply_track_id": "AT-M08-youth-general",
       "name": "resident_registration_copy",
       "source_label": "주민등록표등본",
-      "requirement_group": "common",
-      "doc_stage": "review",
-      "issue_anchor": "notice_date",
+      "requirement_group": "COMMON",
+      "doc_stage": "REVIEW",
+      "issue_anchor": "NOTICE_DATE",
       "issue_window": {
-        "kind": "after"
+        "kind": "AFTER"
       },
       "acquire_types": [
-        "external_issue",
-        "mymy"
+        "EXTERNAL_ISSUE",
+        "MYMY"
       ],
-      "method": "engine",
+      "method": "ENGINE",
+      "validation_status": "PASSED",
       "evidence_clause_ids": [
         "C-b40127b8-0054",
         "C-b40127b8-0048"
       ],
-      "natural_key": "resident_registration_copy|review|youth|general|default"
+      "natural_key": "resident_registration_copy|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
-      "document_requirement_id": "DR-M08-02",
-      "application_route_id": "AR-M08-youth-general",
+      "doc_requirement_id": "DR-M08-02",
+      "apply_track_id": "AT-M08-youth-general",
       "name": "family_relation_certificate",
       "source_label": "가족관계증명서(상세)",
-      "requirement_group": "common",
-      "doc_stage": "review",
-      "issue_anchor": "notice_date",
+      "requirement_group": "COMMON",
+      "doc_stage": "REVIEW",
+      "issue_anchor": "NOTICE_DATE",
       "issue_window": {
-        "kind": "after"
+        "kind": "AFTER"
       },
       "acquire_types": [
-        "external_issue",
-        "mymy"
+        "EXTERNAL_ISSUE",
+        "MYMY"
       ],
-      "method": "engine",
+      "method": "ENGINE",
+      "validation_status": "PASSED",
       "evidence_clause_ids": [
         "C-b40127b8-0054",
         "C-b40127b8-0048"
       ],
-      "natural_key": "family_relation_certificate|review|youth|general|default"
+      "natural_key": "family_relation_certificate|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
-      "document_requirement_id": "DR-M08-03",
-      "application_route_id": "AR-M08-youth-general",
+      "doc_requirement_id": "DR-M08-03",
+      "apply_track_id": "AT-M08-youth-general",
       "name": "privacy_consent_form",
       "source_label": "개인정보 수집·이용 및 제3자 제공 동의서",
-      "requirement_group": "common",
-      "doc_stage": "review",
-      "issue_anchor": "notice_date",
+      "requirement_group": "COMMON",
+      "doc_stage": "REVIEW",
+      "issue_anchor": "NOTICE_DATE",
       "issue_window": {
-        "kind": "after"
+        "kind": "AFTER"
       },
       "acquire_types": [
-        "post_form",
-        "online_sign"
+        "POST_FORM",
+        "ONLINE_SIGN"
       ],
-      "method": "engine",
+      "method": "ENGINE",
+      "validation_status": "PASSED",
       "evidence_clause_ids": [
         "C-b40127b8-0054",
         "C-b40127b8-0048"
       ],
-      "natural_key": "privacy_consent_form|review|youth|general|default"
+      "natural_key": "privacy_consent_form|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
-      "document_requirement_id": "DR-M08-04",
-      "application_route_id": "AR-M08-youth-general",
+      "doc_requirement_id": "DR-M08-04",
+      "apply_track_id": "AT-M08-youth-general",
       "name": "subscription_account_rank_certificate",
       "source_label": "청약통장 순위(가입) 확인서",
-      "requirement_group": "extra",
+      "requirement_group": "EXTRA",
       "condition": {
         "cmp": "==",
         "left": {
-          "points_selected": "subscription_payment_count"
+          "points_selected": "SUBSCRIPTION_PAYMENT_COUNT"
         },
         "right": {
           "const": true
         }
       },
-      "doc_stage": "review",
+      "doc_stage": "REVIEW",
       "supports_rule_ids": [
         "R-M08-17",
         "R-M08-18",
         "R-M08-19"
       ],
-      "issue_anchor": "notice_date",
+      "issue_anchor": "NOTICE_DATE",
       "issue_window": {
-        "kind": "after"
+        "kind": "AFTER"
       },
       "acquire_types": [
-        "external_issue"
+        "EXTERNAL_ISSUE"
       ],
-      "method": "engine",
+      "method": "ENGINE",
+      "validation_status": "PASSED",
       "evidence_clause_ids": [
         "C-b40127b8-0061",
         "C-b40127b8-0048"
       ],
-      "natural_key": "subscription_account_rank_certificate|review|youth|general|default"
+      "natural_key": "subscription_account_rank_certificate|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
-      "document_requirement_id": "DR-M08-05",
-      "application_route_id": "AR-M08-youth-general",
+      "doc_requirement_id": "DR-M08-05",
+      "apply_track_id": "AT-M08-youth-general",
       "name": "disability_certificate",
       "source_label": "장애인증명서 또는 장애인등록증 사본",
-      "requirement_group": "extra",
+      "requirement_group": "EXTRA",
       "condition": {
         "cmp": "==",
         "left": {
@@ -1828,103 +1919,117 @@
           "const": true
         }
       },
-      "doc_stage": "review",
-      "issue_anchor": "notice_date",
+      "doc_stage": "REVIEW",
+      "issue_anchor": "NOTICE_DATE",
       "issue_window": {
-        "kind": "after"
+        "kind": "AFTER"
       },
       "acquire_types": [
-        "external_issue",
-        "mymy"
+        "EXTERNAL_ISSUE",
+        "MYMY"
       ],
-      "method": "engine",
+      "method": "ENGINE",
+      "validation_status": "PASSED",
       "evidence_clause_ids": [
         "C-b40127b8-0061",
         "C-b40127b8-0048"
       ],
-      "natural_key": "disability_certificate|review|youth|general|default"
+      "natural_key": "disability_certificate|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
     }
   ],
   "schedule_item": [
     {
       "notice_version_id": "NV-M08-1",
       "schedule_item_id": "SI-M08-notice",
-      "event": "notice",
-      "applies_if_key": "all",
-      "date_status": "fixed",
+      "event": "NOTICE",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
       "starts_at": "2026-10-02",
+      "source_order": 1,
       "source_label": "모집공고 10.02(금)",
       "evidence_clause_ids": [
         "C-b40127b8-0044",
         "C-b40127b8-0001"
       ],
-      "natural_key": "notice|all"
+      "natural_key": "NOTICE|ALL",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "schedule_item_id": "SI-M08-apply",
-      "event": "apply",
-      "applies_if_key": "all",
-      "date_status": "fixed",
+      "event": "APPLY",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
       "starts_at": "2026-10-14T10:00:00+09:00",
       "ends_at": "2026-10-15T16:00:00+09:00",
+      "source_order": 2,
       "source_label": "청약신청 10.14(수) ~ 10.15(목) 10:00~16:00",
       "evidence_clause_ids": [
         "C-b40127b8-0044"
       ],
-      "natural_key": "apply|all"
+      "natural_key": "APPLY|ALL",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "schedule_item_id": "SI-M08-doc-target",
-      "event": "doc_target_announce",
-      "applies_if_key": "all",
-      "date_status": "fixed",
+      "event": "DOC_TARGET_ANNOUNCE",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
       "starts_at": "2026-10-19T16:00:00+09:00",
+      "source_order": 3,
       "source_label": "서류제출 대상자 발표 10.19(월) 16:00 이후",
       "evidence_clause_ids": [
         "C-b40127b8-0044"
       ],
-      "natural_key": "doc_target_announce|all"
+      "natural_key": "DOC_TARGET_ANNOUNCE|ALL",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "schedule_item_id": "SI-M08-doc-submit",
-      "event": "doc_submit",
-      "applies_if_key": "all",
-      "date_status": "fixed",
+      "event": "DOC_SUBMIT",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
       "starts_at": "2026-10-27T10:00:00+09:00",
       "ends_at": "2026-10-28T16:00:00+09:00",
+      "source_order": 4,
       "source_label": "대상자 서류제출 10.27(화) ~ 10.28(수) 10:00~16:00",
       "evidence_clause_ids": [
         "C-b40127b8-0044"
       ],
-      "natural_key": "doc_submit|all"
+      "natural_key": "DOC_SUBMIT|ALL",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "schedule_item_id": "SI-M08-winner",
-      "event": "winner_announce",
-      "applies_if_key": "all",
-      "date_status": "fixed",
+      "event": "WINNER_ANNOUNCE",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
       "starts_at": "2026-12-14T16:00:00+09:00",
+      "source_order": 5,
       "source_label": "예비자 순번 발표 12.14(월) 16:00 이후",
       "evidence_clause_ids": [
         "C-b40127b8-0044"
       ],
-      "natural_key": "winner_announce|all"
+      "natural_key": "WINNER_ANNOUNCE|ALL",
+      "rule_revision": 0
     },
     {
       "notice_version_id": "NV-M08-1",
       "schedule_item_id": "SI-M08-contract",
-      "event": "contract",
-      "applies_if_key": "all",
-      "date_status": "individual_notice",
+      "event": "CONTRACT",
+      "applies_if_key": "ALL",
+      "date_status": "INDIVIDUAL_NOTICE",
+      "source_order": 6,
       "source_label": "계약체결 개별 안내",
       "evidence_clause_ids": [
         "C-b40127b8-0044"
       ],
-      "natural_key": "contract|all"
+      "natural_key": "CONTRACT|ALL",
+      "rule_revision": 0
     }
   ]
 }

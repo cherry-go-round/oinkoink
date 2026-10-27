@@ -1,0 +1,42 @@
+{
+  "rule_id": "R-M08-09",
+  "notice_version_id": "NV-M08-1",
+  "apply_track_id": "AT-M08-youth-general",
+  "evidence_clause_ids": ["C-M08-031", "C-M08-035", "C-M08-037", "C-M08Q-I1"],
+  "stage": "APPLY",
+  "scope_unit": {"kind": "RANK", "value": 2},
+  "subject_label": "2순위 신청자",
+  "household_scope_id": "HS-M08-self-parents",
+  "condition": {
+    "all": [
+      {
+        "cmp": "<=",
+        "left": {"agg": "sum", "member": "monthly_income", "scope": "HS-M08-self-parents"},
+        "right": {
+          "lookup": "LT-M08-income100",
+          "key": {"household_size": {"derived": "household_size", "scope": "HS-M08-self-parents"}}
+        }
+      },
+      {
+        "cmp": "<=",
+        "left": {"agg": "sum", "member": "total_asset", "scope": "HS-M08-self-parents"},
+        "right": {"const": 345000000, "unit": "KRW"}
+      },
+      {
+        "cmp": "<=",
+        "left": {"agg": "max", "member": "car_value", "scope": "HS-M08-self-parents"},
+        "right": {"const": 45420000, "unit": "KRW"}
+      }
+    ]
+  },
+  "base_date": {"notice": "notice_date"},
+  "effect": {"kind": "ASSIGN_RANK", "value": 2},
+  "grade": "REQUIRED",
+  "method": "ENGINE",
+  "certainty": "CONFIRMED",
+  "fact_source": "PUBLIC_RECORD",
+  "validation_status": "PASSED",
+  "source_order": 5,
+  "source_label": "본인과 부모의 월평균소득 100% 이하, 자산 국민임대 기준 충족",
+  "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=2|APPLY|INCOME_ASSET"
+}

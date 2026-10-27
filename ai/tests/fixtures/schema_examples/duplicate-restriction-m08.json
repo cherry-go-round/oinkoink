@@ -1,0 +1,15 @@
+{
+  "duplicate_restriction_id": "DX-M08-01",
+  "notice_version_id": "NV-M08-1",
+  "restriction_codes": ["DOC_SUBMITTED", "RESERVE_HOLD"],
+  "same_type_source_text": "동일 유형 타 매입임대주택(청년, 신혼.신생아가구Ⅰ, Ⅱ, 든든전세)",
+  "same_type_product_keys": ["LH|PURCHASE|청년매입임대", "LH|PURCHASE|신혼신생아매입임대Ⅰ", "LH|PURCHASE|신혼신생아매입임대Ⅱ", "LH|PURCHASE|든든전세"],
+  "compare_basis": "SAME_PRODUCT",
+  "release_event": "WINNER_ANNOUNCE",
+  "waitlist_selection_method_id": "SM-M08-youth",
+  "target": "SELF",
+  "source_conflict": false,
+  "validation_status": "PASSED",
+  "evidence_clause_ids": ["C-M08-001"],
+  "natural_key": "DOC_SUBMITTED+RESERVE_HOLD|SAME_PRODUCT"
+}

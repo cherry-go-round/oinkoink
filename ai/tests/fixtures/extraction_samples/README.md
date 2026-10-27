@@ -1,16 +1,16 @@
 # 샘플 추출 JSON (S15P31A303-222)
 
-추출 코드(226~230)가 나오기 전에 BE 엔진과 FE 화면 개발이 쓰는 **가짜 입력**이다. 사람이 공고 원문을 읽고 「공고 규칙 추출 결과 데이터 스키마 (ver1.1)」 형식으로 썼다. 평가셋 정답(232)이나 U4 정답 JSON(231)이 아니므로 합격 판정에 쓰지 않는다.
+추출 코드(226~230)가 나오기 전에 BE 엔진과 FE 화면 개발이 쓰는 **가짜 입력**이다. 사람이 공고 원문을 읽고 「공고 규칙 추출 결과 데이터 스키마 (ver1.1)」 형식으로 썼고, ver1.2에 맞춰 이름·코드를 바꿨다(S15P31A303-152). 평가셋 정답(232)이나 U4 정답 JSON(231)이 아니므로 합격 판정에 쓰지 않는다.
 
 ## 파일
 
 | 파일 | 공고 | 틀 | 원문 |
 | --- | --- | --- | --- |
-| `jeju-youth-purchase.json` | LH [제주지역본부-제주시] 청년 매입임대주택 예비입주자 모집 공고 (2026.10.02, `2015122300020842`) | 호별형 `per_unit` | 공고문 PDF 29쪽 + Q&A HWPX |
-| `happy-housing.json` | SH 2026년 2차 행복주택 입주자 모집공고 (2026.08.28, SH `309337`) | 단지형 `construction` | 공고문 PDF 64쪽 |
-| `youth-jeonse.json` | LH 2026년 청년 전세임대 1순위 입주자 수시모집 (2026.02.24, `2015122300019376`) | 물색형 `search` | 공고문 PDF 11쪽 + Q&A HWP |
+| `jeju-youth-purchase.json` | LH [제주지역본부-제주시] 청년 매입임대주택 예비입주자 모집 공고 (2026.10.02, `2015122300020842`) | 호별형 `UNIT` | 공고문 PDF 29쪽 + Q&A HWPX |
+| `happy-housing.json` | SH 2026년 2차 행복주택 입주자 모집공고 (2026.08.28, SH `309337`) | 단지형 `COMPLEX` | 공고문 PDF 64쪽 |
+| `youth-jeonse.json` | LH 2026년 청년 전세임대 1순위 입주자 수시모집 (2026.02.24, `2015122300019376`) | 물색형 `SEARCH` | 공고문 PDF 11쪽 + Q&A HWP |
 
-한 파일에 공고 버전 1개가 들어 있다. 최상위 키는 스키마 4.3의 객체 이름이고, 값은 그 객체 행의 배열이다. `schema_version`은 `"1.1"`이다.
+한 파일에 공고 버전 1개가 들어 있다. 최상위 키는 스키마 4.3의 객체 이름이고, 값은 그 객체 행의 배열이다. `schema_version`은 `"1.2"`이다.
 
 ## 담은 범위
 
@@ -27,14 +27,25 @@
 153(스키마 명세 수정)에서 정해지면 샘플을 고친다.
 
 - **조건식 컬럼**: U1 컬럼 목록이 확정되지 않아 임시 이름을 썼다.
-  - 사용자: `application_date`, `birth_date`, `car_value`, `graduation_or_dropout_date`, `income_base_sido`, `income_base_sigungu`, `is_basic_livelihood`, `is_disabled`, `is_householder`, `is_married`, `is_near_poverty`, `monthly_income`, `owns_house_self`, `residence_sido`, `residence_sigungu`, `school_sido`, `school_sigungu`, `single_parent_certified`, `study_work_status`, `subscription_payment_count`, `total_asset`
+  - 사용자: `birth_date`, `car_value`, `graduation_or_dropout_date`, `income_base_sido`, `income_base_sigungu`, `is_basic_livelihood`, `is_disabled`, `is_householder`, `is_married`, `is_near_poverty`, `monthly_income`, `owns_house_self`, `residence_sido`, `residence_sigungu`, `school_sido`, `school_sigungu`, `single_parent_certified`, `study_work_status`, `subscription_payment_count`, `total_asset`
   - 세대원: `alive`, `car_value`, `is_basic_livelihood`, `is_disabled`, `is_near_poverty`, `lived_with_before_split`, `monthly_income`, `owns_house`, `parents_divorced`, `same_registry`, `single_parent_certified`, `total_asset`
 - **지역 값**: 시·군·구는 `"경기도 의정부시"`처럼 시·도를 앞에 붙인 문자열로 썼다. 같은 이름의 구(서울·부산 강서구)를 가르기 위해서다. U1에서 행정구역 코드로 바꿀 수 있다.
-- **신청일 기준일**: 청년 전세임대는 자격 기준일이 "신청일 현재"다. 4.4에 신청일 피연산자가 없어 `base_date: {"user": "application_date"}`로 썼다.
-- **값참조표**: 셀 단위를 `unit`(`KRW`, `KRW/month`, `percent`)으로 붙였다. 축이 둘이면 셀 키를 `"capital|1"`처럼 `|`로 이었다.
-- **세대범위 구성원**: 계부·계모를 `relation: "step_parent"`로 썼다.
 - **Q&A 조항**: HWP·HWPX Q&A도 Upstage가 쪽으로 나눠 파싱한다. 그 쪽 번호를 `page_index`로 썼다.
 - **기타**: `post_snapshot_*`(LH 필수)는 비웠다. `s3_key`·`parse_result_s3_key`는 `sample/…` 자리표시다.
+
+## ver1.2로 바꾼 것 (S15P31A303-152)
+
+값은 그대로 두고 형식만 바꿨다.
+
+| 바꾼 것 | 내용 |
+| --- | --- |
+| 객체 이름 | `application_route` → `apply_track`, `recruitment_unit` → `recruit_unit`, `supply_quota` → `supply_allocation`, `document_requirement` → `doc_requirement` |
+| 필드 이름 | 위 객체의 `*_id`, `supply_category` → `supply_class`, `housing_type` → `house_type` |
+| id 접두사 | `AR-` → `AT-`, `SQ-` → `SA-` |
+| 코드값 | 대문자 SNAKE_CASE. `natural_key`·`applies_if_key`·`product_key`·셀 키 안의 코드도 대문자. 서류명(`name`)과 U1 컬럼 이름은 소문자 그대로 |
+| 1.2에서 이름이 바뀐 코드 | `supply_frame` `per_unit`·`construction`·`search` → `UNIT`·`COMPLEX`·`SEARCH`, `apply_unit`·`attach_kind` `housing_type`·`recruitment_unit` → `HOUSE_TYPE`·`RECRUIT_UNIT`, 신청자 유형 `university` → `STUDENT`, `housing_benefit`(주거급여수급자) → `OTHER`(원문은 `source_label`) |
+| 신청일 기준일 | `{"user": "application_date"}` → `{"context": "apply_date"}`(결정 60) |
+| 새 필수 칸 | `notice_version.post_url`(게시글 주소), `doc_table_status` = `PRESENT`, 공고 전체 `recruit_group` 1행(`RG-…-1`, 이름 "전체", 근거는 공급 표 조항) + `recruit_unit.recruit_group_id`, `rule.source_order`(같은 경로·적용단위 안 배열 순서), `schedule_item.source_order`(배열 순서), `doc_requirement.validation_status` = `PASSED`, 추출 객체·조항의 `rule_revision` = 0 |
 
 ## 검사
 
@@ -44,11 +55,10 @@ uv run pytest tests/test_extraction_samples.py
 ```
 
 `tests/test_extraction_samples.py`가 검사하는 것:
-- 필수 필드와 값 목록(4.2)
-- 조건식 문법(4.4)
-- 객체 간 참조(규칙 → 경로·세대범위·값참조표, 근거 → 조항, 조항 → 문서)
+- 스키마 모델(`ExtractionResult`) 통과: 필수 필드, 값 목록(4.2), 조건식 문법(4.4)
+- 객체 간 참조(규칙 → 경로·세대범위·값참조표, 조건식 → 세대범위·값참조표·서류요건, 근거 → 조항, 조항 → 문서)
 - `natural_key` 중복
 - 규칙·값참조표의 숫자가 근거 조항 원문에 있는지
 - 제주 샘플의 티켓 완료 기준(청년 경로, 1·2·3순위, 소득·자산 규칙, 모든 규칙의 기준일)
 
-정식 Pydantic 모델(152)이 나오면 이 검사를 모델 검사로 바꾼다.
+모델 밖의 검사(참조·중복·숫자)는 검증 모듈(227)로 옮긴다.

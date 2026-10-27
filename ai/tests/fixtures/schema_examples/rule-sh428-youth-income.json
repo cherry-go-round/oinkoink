@@ -1,0 +1,27 @@
+{
+  "rule_id": "R-SH428-03",
+  "notice_version_id": "NV-SH428-1",
+  "apply_track_id": "AT-SH428-youth-general",
+  "evidence_clause_ids": ["C-0256", "C-0257", "C-2003", "C-2105"],
+  "stage": "APPLY",
+  "subject_label": "청년 계층",
+  "household_scope_id": "HS-SH428-youth-household",
+  "condition": {
+    "cmp": "<=",
+    "left": {"agg": "sum", "member": "monthly_income", "scope": "HS-SH428-youth-household"},
+    "right": {
+      "lookup": "LT-SH428-income100",
+      "key": {"household_size": {"derived": "household_size", "scope": "HS-SH428-youth-household"}}
+    }
+  },
+  "base_date": {"notice": "notice_date"},
+  "effect": {"kind": "ELIGIBLE"},
+  "grade": "REQUIRED",
+  "method": "ENGINE",
+  "certainty": "CONFIRMED",
+  "fact_source": "PUBLIC_RECORD",
+  "validation_status": "PASSED",
+  "source_order": 4,
+  "source_label": "해당 세대(세대원이면 본인)의 월평균소득 100% 이하(1인 120%, 2인 110%)",
+  "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|INCOME"
+}
