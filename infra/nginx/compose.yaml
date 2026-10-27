@@ -18,6 +18,8 @@ services:
       - ./conf.d:/etc/nginx/conf.d:ro
       - certs:/etc/letsencrypt:ro
       - acme:/var/www/certbot:ro
+      # FE 웹 빌드. 배포 job이 서버 폴더에 버전을 쌓고 current 링크를 바꾼다 (infra/deploy/deploy-frontend-web.sh)
+      - /opt/oinkoink/web:/usr/share/nginx/web:ro
     environment:
       TZ: Asia/Seoul
     # 인증서가 갱신돼도 Nginx는 시작할 때 읽은 인증서를 계속 쓴다 → 6시간마다 설정을 다시 읽는다

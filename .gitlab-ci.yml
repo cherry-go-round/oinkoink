@@ -127,6 +127,27 @@ fe-build:
 
 # FE test job은 두지 않는다: package.json에 test 스크립트가 없다. 생기면 test 단계 job을 추가한다
 
+# 개발 서버에 올릴 웹 파일을 만든다. 서버(배포 Runner)에는 Node가 없어도 되도록 빌드는 여기서 하고 결과만 넘긴다
+# 흐름·실패 시 확인 방법은 infra/deploy/README.md "FE 웹 배포"
+fe-web-export:
+  extends: .fe
+  stage: build
+  timeout: 15m
+  # .fe의 MR 규칙 대신 배포 job과 같은 조건(develop 머지)에서만 만든다. MR마다 만들면 Runner만 오래 붙잡는다
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
+      exists: [frontend/package.json]
+      changes: [frontend/**/*, infra/deploy/deploy-frontend-web.sh, .gitlab-ci.yml]
+  variables:
+    # .env는 저장소에 없으므로 앱이 부를 주소를 여기서 넣는다 (공개 주소, frontend/.env.example과 같은 값)
+    EXPO_PUBLIC_API_URL: https://oinkoink.kr/api
+  script:
+    - npx expo export --platform web
+  artifacts:
+    paths: [frontend/dist/]
+    # 바로 다음 배포 job만 쓰므로 오래 둘 필요가 없다
+    expire_in: 1 day
+
 # ===== BE (Spring · Gradle) =====
 .be:
   extends: .be-rules
@@ -246,7 +267,8 @@ deploy-backend:
     # develop에 머지(push)됐을 때만. MR·작업 브랜치에서는 배포하지 않는다
     - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
       exists: [backend/Dockerfile]
-      changes: [backend/**/*, infra/deploy/**/*, .gitlab-ci.yml]
+      # FE 웹 배포 스크립트만 바뀐 머지에서 백엔드를 다시 배포하지 않도록 백엔드 배포 파일만 지정한다
+      changes: [backend/**/*, infra/deploy/deploy-backend.sh, infra/deploy/compose.yaml, .gitlab-ci.yml]
   # 배포 도중 새 커밋 때문에 취소되면 컨테이너가 반쯤 바뀐 상태로 남을 수 있다
   interruptible: false
   # 머지가 연달아 일어나도 배포는 한 번에 하나씩, 순서대로 한다
@@ -256,4 +278,25 @@ deploy-backend:
     - bash infra/deploy/deploy-backend.sh
   environment:
     name: dev
+    url: https://oinkoink.kr
+
+deploy-frontend-web:
+  stage: deploy
+  # 서버 폴더(/opt/oinkoink/web)를 바꾸는 job이라 배포 전용 Runner에서만 실행한다
+  tags: [deploy]
+  rules:
+    # fe-web-export와 같은 조건. 웹 파일이 만들어진 파이프라인에서만 배포한다
+    - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
+      exists: [frontend/package.json]
+      changes: [frontend/**/*, infra/deploy/deploy-frontend-web.sh, .gitlab-ci.yml]
+  # 앞 단계(검사 포함)가 모두 통과한 뒤 실행되고, 웹 파일 artifact만 받는다
+  dependencies: [fe-web-export]
+  interruptible: false
+  # 백엔드 배포와 같은 서버를 바꾸므로 같은 줄에 서서 하나씩 실행한다
+  resource_group: dev-server
+  timeout: 10m
+  script:
+    - bash infra/deploy/deploy-frontend-web.sh frontend/dist
+  environment:
+    name: dev-web
     url: https://oinkoink.kr
