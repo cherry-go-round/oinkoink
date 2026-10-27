@@ -9,6 +9,11 @@ services:
     restart: unless-stopped
     environment:
       TZ: Asia/Seoul
+    # 비밀값(S3 접근 키 등)은 저장소가 아니라 서버 파일에서만 넣는다 (infra/s3/README.md "접근 키 보관").
+    # 파일이 아직 없어도 backend는 지금처럼 뜬다
+    env_file:
+      - path: /opt/oinkoink/env/backend.env
+        required: false
     # 서버 하나에 BE·AI·DB·CI Runner·Nginx가 같이 돈다. JVM 힙은 이 제한의 75%(Dockerfile의 JAVA_TOOL_OPTIONS)
     mem_limit: 1g
     # 포트를 열지 않는다. Nginx와 같은 oinkoink 네트워크에서 backend:8080으로만 접근된다

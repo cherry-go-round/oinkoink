@@ -1,0 +1,16 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadFilesShownToUsers",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::oinkoink-dev-notice-files/raw/*",
+        "arn:aws:s3:::oinkoink-dev-notice-files/converted/*",
+        "arn:aws:s3:::oinkoink-dev-notice-files/snapshot/*",
+        "arn:aws:s3:::oinkoink-dev-notice-files/test/*"
+      ]
+    }
+  ]
+}
