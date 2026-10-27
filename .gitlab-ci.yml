@@ -280,6 +280,28 @@ deploy-backend:
     name: dev
     url: https://oinkoink.kr
 
+# 이미 설치된 preview APK에 바뀐 JS·이미지를 내려보낸다(EAS Update, OTA). 앱을 다시 열면 반영되고 빌드 횟수를 쓰지 않는다.
+# 네이티브가 바뀌면 runtimeVersion(fingerprint)이 달라져 옛 APK에는 가지 않는다 → 새 APK 빌드 필요 (frontend/README.md "앱 업데이트(OTA)")
+fe-ota-update:
+  extends: .fe
+  stage: deploy
+  # 서버를 바꾸지 않고 Expo에 올리기만 하므로 배포 Runner가 아닌 검사용 Runner에서 실행한다
+  rules:
+    # 휴대폰 앱(테스터)은 릴리스된 버전만 받도록 master 머지 때만 올린다. develop의 변경은 웹(deploy-frontend-web)으로 확인한다
+    - if: $CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"
+      exists: [frontend/package.json]
+      changes: [frontend/**/*, .gitlab-ci.yml]
+  interruptible: false
+  timeout: 15m
+  variables:
+    # eas update는 eas.json 빌드 프로필의 env를 쓰지 않는다. 여기서 넣지 않으면 앱이 서버 주소를 잃는다
+    EXPO_PUBLIC_API_URL: https://oinkoink.kr/api
+  script:
+    # EXPO_TOKEN: Settings → CI/CD → Variables (Masked, Protected). 없으면 로그인 창을 기다리지 않고 바로 실패시킨다
+    - '[ -n "$EXPO_TOKEN" ] || { echo "EXPO_TOKEN CI/CD 변수가 없습니다 (frontend/README.md \"앱 업데이트(OTA)\")"; exit 1; }'
+    # --non-interactive에서는 --environment가 필수다(EAS 서버에 둔 환경 변수 묶음 이름. 지금은 비어 있고 주소는 위 variables로 넣는다)
+    - npx --yes eas-cli@latest update --channel preview --environment preview --platform android --message "$CI_COMMIT_TITLE" --non-interactive
+
 deploy-frontend-web:
   stage: deploy
   # 서버 폴더(/opt/oinkoink/web)를 바꾸는 job이라 배포 전용 Runner에서만 실행한다
