@@ -302,6 +302,31 @@ fe-ota-update:
     # --non-interactive에서는 --environment가 필수다(EAS 서버에 둔 환경 변수 묶음 이름. 지금은 비어 있고 주소는 위 variables로 넣는다)
     - npx --yes eas-cli@latest update --channel preview --environment preview --platform android --message "$CI_COMMIT_TITLE" --non-interactive
 
+# 필요할 때만 누르는 preview APK 빌드 버튼. 무료 플랜 빌드 횟수가 적어 자동으로 돌리지 않는다
+# 언제 누르나·결과 보는 법은 infra/deploy/README.md "FE 앱 빌드(APK)"
+fe-apk-build:
+  extends: .fe
+  stage: deploy
+  # Expo에 빌드를 요청만 하므로 배포 Runner가 아닌 검사용 Runner에서 실행한다
+  rules:
+    # develop·master 파이프라인(머지 또는 GitLab 화면의 Run pipeline)에 버튼만 만든다.
+    # FE가 안 바뀐 파이프라인에서도 누를 수 있게 changes 조건은 두지 않는다.
+    # MR 파이프라인에는 만들지 않는다(Protected 변수 EXPO_TOKEN을 받지 못함)
+    - if: ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master") && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web")
+      exists: [frontend/package.json]
+      when: manual
+      # 누르지 않아도 파이프라인이 "멈춤(blocked)"이 아니라 성공으로 끝나게 한다
+      allow_failure: true
+  # 앞 단계 artifact(웹 파일 등)는 필요 없다
+  dependencies: []
+  interruptible: false
+  timeout: 10m
+  script:
+    - '[ -n "$EXPO_TOKEN" ] || { echo "EXPO_TOKEN CI/CD 변수가 없습니다 (frontend/README.md \"앱 업데이트(OTA)\")"; exit 1; }'
+    # --no-wait: 요청만 하고 바로 끝낸다. 빌드(15~20분)는 Expo 서버에서 돌고, 검사용 Runner(동시 1개)를 붙잡지 않는다.
+    # 앱 서버 주소는 eas.json preview 프로필의 env가 빌드 서버에서 쓰인다
+    - npx --yes eas-cli@latest build -p android --profile preview --non-interactive --no-wait --message "$CI_COMMIT_TITLE"
+
 deploy-frontend-web:
   stage: deploy
   # 서버 폴더(/opt/oinkoink/web)를 바꾸는 job이라 배포 전용 Runner에서만 실행한다
