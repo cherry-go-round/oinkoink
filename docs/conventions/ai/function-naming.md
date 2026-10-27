@@ -14,7 +14,7 @@
 
 ### 용어 (초안)
 
-규칙 스키마(S15P31A303-59)가 확정되면 함께 맞춘다.
+스키마 ver1.2(S15P31A303-153) 이름을 따른다. 모델 클래스는 `oinkoink_ai.schema`에 있다.
 
 | 개념 | 이름 | 비고 |
 | --- | --- | --- |
@@ -22,8 +22,8 @@
 | 문서(파일 1개) | `document` | 공고문·별표·Q&A |
 | 조항 | `clause` | Upstage 블록 하나 |
 | 규칙 | `rule` | 조건 1개 → 효과 1개 |
-| 신청 경로 | `application_route` | 신청자 유형 × 공급구분 × 기준그룹 |
-| 모집단위 | `recruitment_unit` | 단지·주택군·지역 |
+| 신청 경로 | `apply_track` | 신청자 유형 × 공급구분 × 기준그룹 |
+| 모집단위 | `recruit_unit` | 단지·주택군·지역 |
 | 선정방식 | `selection_method` | |
 | 세대범위정의 | `household_scope` | |
 | 값참조표 | `lookup_table` | 소득표·배점표·한도표 |
