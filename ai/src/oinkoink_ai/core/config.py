@@ -1,0 +1,86 @@
+"""환경 변수 설정. 프로세스 환경 변수만 읽고, 파일은 읽지 않는다.
+
+파일 → 환경 변수 변환은 앱 밖에서 한다. 서버는 compose `env_file`(인프라가 둔 서버 파일),
+로컬은 `uv run --env-file .env …`. 그래서 코드는 `.env` 경로를 모른다.
+
+키가 비어 있어도 서버는 뜬다(`/health`·CI 테스트). 키가 필요한 클라이언트를 만들 때
+`require_secret`이 비어 있는 변수 이름만 담아 `ConfigError`를 낸다. 변수 이름과 출처는
+`ai/.env.example`에 있다.
+"""
+
+from functools import lru_cache
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from oinkoink_ai.core.errors import ConfigError
+
+
+class Settings(BaseSettings):
+    """ai-api·ai-worker 공통 설정. 비밀값은 `SecretStr`이라 repr·로그에 값이 나오지 않는다."""
+
+    model_config = SettingsConfigDict(
+        # env 파일의 빈 칸(KEY=)은 빈 문자열로 들어온다. 기본값을 쓰게 한다(숫자 칸 오류 방지)
+        env_ignore_empty=True,
+        extra="ignore",
+    )
+
+    # GMS. 제공사 공통 주소이고, 제공사 경로(/api.anthropic.com 등)는 llm.py가 붙인다
+    gms_api_key: SecretStr | None = None
+    gms_base_url: str = "https://gms.ssafy.io/gmsapi"
+    gms_extract_model: str = "claude-sonnet-5-5"
+    gms_filter_model: str = "claude-haiku-5-5"
+    gms_timeout_seconds: float = 300.0
+    gms_max_retries: int = 2
+
+    # Upstage Document Parse
+    upstage_api_key: SecretStr | None = None
+    upstage_base_url: str = "https://api.upstage.ai/v1/document-digitization"
+    upstage_timeout_seconds: float = 180.0
+    upstage_max_attempts: int = 3
+
+    # PostgreSQL. 드라이버·연결은 228
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_db: str = "oinkoink"
+    postgres_user: str = "oinkoink"
+    postgres_password: SecretStr | None = None
+
+    # S3(infra/s3, S15P31A303-157). 업로드는 228
+    aws_region: str = "ap-northeast-2"
+    aws_access_key_id: SecretStr | None = None
+    aws_secret_access_key: SecretStr | None = None
+    s3_bucket: str | None = None
+
+    log_level: str = "INFO"
+
+    def list_secret_values(self) -> list[str]:
+        """채워진 비밀값 목록. 로그 가림 필터가 쓴다."""
+        secrets = (
+            self.gms_api_key,
+            self.upstage_api_key,
+            self.postgres_password,
+            self.aws_access_key_id,
+            self.aws_secret_access_key,
+        )
+        return [s.get_secret_value() for s in secrets if s and s.get_secret_value()]
+
+
+def require_secret(value: SecretStr | None, env_name: str) -> str:
+    """비밀값을 꺼낸다. 비어 있으면 변수 이름만 담아 `ConfigError`를 낸다."""
+    if value is None or not value.get_secret_value().strip():
+        raise ConfigError(f"환경 변수 {env_name}가 비어 있습니다 (ai/.env.example 참고)")
+    return value.get_secret_value().strip()
+
+
+def require_value(value: str | None, env_name: str) -> str:
+    """비밀이 아닌 필수 값을 꺼낸다. 비어 있으면 `ConfigError`."""
+    if value is None or not value.strip():
+        raise ConfigError(f"환경 변수 {env_name}가 비어 있습니다 (ai/.env.example 참고)")
+    return value.strip()
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """프로세스에서 한 번 읽은 설정. FastAPI 의존성으로도 쓴다. 테스트는 `cache_clear()`."""
+    return Settings()

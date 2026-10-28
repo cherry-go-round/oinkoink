@@ -58,10 +58,10 @@ U4-12(세대원 주택 소유)는 222 샘플 세 건에 "세대원 전원 무주
 
 ```sh
 cd ai
-uv run pytest tests/test_judgment_cases.py
+uv run pytest tests/judgment/test_cases.py
 ```
 
-`tests/test_judgment_cases.py`가 검사하는 것:
+`tests/judgment/test_cases.py`가 검사하는 것:
 
 - `base` + `patch`가 스키마 모델(`ExtractionResult`)을 통과하고, `request`·`expected`가 계약 모델을 통과한다
 - 참조: 응답의 규칙·조항·경로·모집단위·세대원 id가 입력에 있고, `judged`가 요청·공고 버전과 같다

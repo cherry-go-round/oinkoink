@@ -1,9 +1,24 @@
 """ai-api 진입점. 사용자 요청은 받지 않고, backend가 내부망에서만 호출한다."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 import uvicorn
 from fastapi import FastAPI
 
-app = FastAPI(title="oinkoink-ai")
+from oinkoink_ai.core.config import get_settings
+from oinkoink_ai.core.logging import configure_logging
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """시작할 때 로깅을 한 번 설정한다. 키가 비어 있어도 서버는 뜬다."""
+    settings = get_settings()
+    configure_logging(settings.log_level, settings.list_secret_values())
+    yield
+
+
+app = FastAPI(title="oinkoink-ai", lifespan=lifespan)
 
 
 @app.get("/health")

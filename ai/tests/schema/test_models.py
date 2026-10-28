@@ -11,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.models import DocRequirement, DuplicateRestriction, NoticeVersion, Rule
 
-EXAMPLE_DIR = Path(__file__).parent / "fixtures" / "schema_examples"
+EXAMPLE_DIR = Path(__file__).parents[1] / "fixtures" / "schema_examples"
 # 4.5 예시 → 모델. 공고 행동·공급 배정 예시는 JSON이 없어 222 샘플 검사가 대신한다
 EXAMPLES: dict[str, type[BaseModel]] = {
     "rule-m08-rank2.json": Rule,

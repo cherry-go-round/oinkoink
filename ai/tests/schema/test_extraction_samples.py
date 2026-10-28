@@ -12,7 +12,7 @@ import pytest
 
 from oinkoink_ai.schema import ExtractionResult
 
-SAMPLE_DIR = Path(__file__).parent / "fixtures" / "extraction_samples"
+SAMPLE_DIR = Path(__file__).parents[1] / "fixtures" / "extraction_samples"
 SAMPLE_PATHS = sorted(SAMPLE_DIR.glob("*.json"))
 # 조건식 안에서 다른 객체를 가리키는 키 → 그 객체
 EXPR_REF_KINDS = {
