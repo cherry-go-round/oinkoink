@@ -20,7 +20,7 @@ LLM 추출 결과의 형식을 Pydantic 모델로 정의한다. 관련 기능: S
 
 ## JSON Schema
 
-BE 엔진 정답 JSON(182·231)과 다른 파트가 Python 없이 읽는 계약 파일이다. 모델을 고치면 다시 만들어 함께 커밋한다. `tests/test_schema_export.py`가 파일과 모델이 다르면 실패한다.
+BE 엔진 정답 JSON(182·231)과 다른 파트가 Python 없이 읽는 계약 파일이다. 모델을 고치면 다시 만들어 함께 커밋한다. `tests/schema/test_export.py`가 파일과 모델이 다르면 실패한다.
 
 ```sh
 cd ai

@@ -56,10 +56,10 @@
 
 ```sh
 cd ai
-uv run pytest tests/test_extraction_samples.py
+uv run pytest tests/schema/test_extraction_samples.py
 ```
 
-`tests/test_extraction_samples.py`가 검사하는 것:
+`tests/schema/test_extraction_samples.py`가 검사하는 것:
 - 스키마 모델(`ExtractionResult`) 통과: 필수 필드, 값 목록(4.2), 조건식 문법(4.4)
 - 객체 간 참조(규칙 → 경로·세대범위·값참조표, 조건식 → 세대범위·값참조표·서류요건, 근거 → 조항, 조항 → 문서)
 - `natural_key` 중복

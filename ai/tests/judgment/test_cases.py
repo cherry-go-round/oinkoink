@@ -15,7 +15,7 @@ from oinkoink_ai.judgment import DetailRequest, DetailResponse
 from oinkoink_ai.judgment.contract import REASON_SIDE
 from oinkoink_ai.schema import ExtractionResult
 
-TESTS_DIR = Path(__file__).parent
+TESTS_DIR = Path(__file__).parents[1]
 CASE_DIR = TESTS_DIR / "fixtures" / "judgment_cases"
 SAMPLE_DIR = TESTS_DIR / "fixtures" / "extraction_samples"
 CASE_PATHS = sorted(CASE_DIR.glob("*.json"))
