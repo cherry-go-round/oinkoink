@@ -1,0 +1,420 @@
+{
+  "case_id": "U4-08",
+  "title": "청년매입: 3순위 충족, 2순위 부모 소득 미입력(민수 예)",
+  "u4_ref": "ELG-03 U4 테스트 8",
+  "note": "183 예시 01과 같은 판정. 결과를 낸 묶음은 RANK 3, 2순위 묶음 NEEDS_INPUT이 함께 실린다",
+  "base": "jeju-youth-purchase",
+  "patch": {},
+  "request": {
+    "request_id": "case-U4-08",
+    "judge_date": "2026-10-20",
+    "person": {
+      "profile_version": 1,
+      "facts": {
+        "birth_date": "1998-05-10",
+        "owns_house_self": false,
+        "is_married": false,
+        "study_work_status": "EMPLOYED",
+        "monthly_income": 2800000,
+        "total_asset": 100000000,
+        "car_value": 20000000,
+        "is_basic_livelihood": false,
+        "single_parent_certified": false,
+        "is_near_poverty": false
+      },
+      "members": [
+        {
+          "member_id": "M1",
+          "relation": "PARENT",
+          "facts": {
+            "alive": true,
+            "parents_divorced": false,
+            "same_registry": false,
+            "lived_with_before_split": false,
+            "is_basic_livelihood": false,
+            "is_near_poverty": false,
+            "total_asset": 150000000,
+            "car_value": 10000000
+          }
+        },
+        {
+          "member_id": "M2",
+          "relation": "PARENT",
+          "facts": {
+            "alive": true,
+            "parents_divorced": false,
+            "same_registry": false,
+            "lived_with_before_split": false,
+            "is_basic_livelihood": false,
+            "is_near_poverty": false,
+            "total_asset": 50000000,
+            "car_value": 0
+          }
+        }
+      ],
+      "history": {
+        "state": "NONE"
+      }
+    },
+    "notice_version_id": "NV-M08-1",
+    "self_check_answers": {
+      "R-M08-04": "YES"
+    }
+  },
+  "expected": {
+    "status": "JUDGED",
+    "judged": {
+      "notice_version_id": "NV-M08-1",
+      "rule_revision": 0,
+      "schema_version": "1.2",
+      "engine_version": "case-0",
+      "judge_date": "2026-10-20",
+      "profile_version": 1,
+      "uses_apply_date": false,
+      "base_dates": [
+        {
+          "kind": "NOTICE_DATE",
+          "date": "2026-10-02"
+        }
+      ]
+    },
+    "notice": {
+      "result": "ELIGIBLE",
+      "eligible_count": 1,
+      "total_count": 1,
+      "best_apply_track_id": "AT-M08-youth-general"
+    },
+    "tracks": [
+      {
+        "apply_track_id": "AT-M08-youth-general",
+        "identification": {
+          "id_status": "MATCH",
+          "evidence_clause_ids": [
+            "C-b40127b8-0025",
+            "C-b40127b8-0026"
+          ]
+        },
+        "result": "ELIGIBLE",
+        "best_scope_unit": {
+          "kind": "RANK",
+          "value": 3
+        },
+        "main_reason": null,
+        "decisive_rule_ids": [
+          "R-M08-10"
+        ],
+        "scope_units": [
+          {
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 1
+            },
+            "result": "INELIGIBLE",
+            "main_reason": null
+          },
+          {
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            },
+            "result": "NEEDS_INPUT",
+            "main_reason": "FIELD_MISSING"
+          },
+          {
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 3
+            },
+            "result": "ELIGIBLE",
+            "main_reason": null
+          }
+        ],
+        "units": [
+          {
+            "recruit_unit_id": "RU-M08-jeju-si",
+            "result": "ELIGIBLE"
+          }
+        ],
+        "conditions": [
+          {
+            "rule_id": "R-M08-01",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-b40127b8-0001",
+              "C-b40127b8-0025",
+              "C-b40127b8-0027",
+              "C-b40127b8-0044"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "신청자",
+              "source_label": "공고일 현재 무주택자(부모가 주택을 소유해도 신청 가능)",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-M08-02",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-b40127b8-0001",
+              "C-b40127b8-0025"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "신청자",
+              "source_label": "미혼",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-M08-03",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-b40127b8-0026",
+              "C-b40127b8-0027"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "신청자",
+              "source_label": "① 19~39세(1986.10.03.~2007.10.02. 출생) 또는 ② 대학생(입·복학 예정 포함) 또는 ③ 졸업·중퇴 2년 이내 미취업 취업준비생",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-M08-04",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "SELF_ANSWER"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-b40127b8-0027"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "신청자",
+              "source_label": "외국인은 신청 불가(재외국민 주민등록신고자는 가능)",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-M08-05",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 1
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NOT_MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-b40127b8-0029",
+              "C-52279bd5-0007"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "1순위 수급자 가구",
+              "source_label": "생계·의료·주거급여 수급자 가구(본인이 아니면 수급자 부모와 동일 등본, 30세 미만은 분리 거주도 가능)",
+              "target": "PARENTS"
+            }
+          },
+          {
+            "rule_id": "R-M08-06",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 1
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NOT_MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-b40127b8-0029",
+              "C-52279bd5-0012"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "1순위 지원대상 한부모가족",
+              "source_label": "본인이 한부모가족 지원대상자(본인 이름으로 증명서 발급 가능)",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-M08-07",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 1
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NOT_MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-b40127b8-0029"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "1순위 차상위계층 가구",
+              "source_label": "차상위계층 가구(본인이 아니면 차상위 부모와 동일 등본, 30세 미만은 분리 거주도 가능)",
+              "target": "PARENTS"
+            }
+          },
+          {
+            "rule_id": "R-M08-09",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NEEDS_INPUT",
+            "reasons": [
+              "FIELD_MISSING"
+            ],
+            "main_reason": "FIELD_MISSING",
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-b40127b8-0029",
+              "C-b40127b8-0031",
+              "C-b40127b8-0036",
+              "C-52279bd5-0005"
+            ],
+            "missing_fields": [
+              "M1.monthly_income",
+              "M2.monthly_income"
+            ],
+            "display": {
+              "subject_label": "2순위 신청자",
+              "source_label": "본인과 부모의 월평균소득 100% 이하, 자산 국민임대 기준(총자산 34,500만원·자동차 4,542만원 이하)",
+              "target": "HOUSEHOLD"
+            }
+          },
+          {
+            "rule_id": "R-M08-10",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 3
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-b40127b8-0029",
+              "C-b40127b8-0031",
+              "C-b40127b8-0036"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "3순위 신청자",
+              "source_label": "본인 월평균소득 1인 가구 100% 이하, 행복주택(청년) 자산(총자산 25,100만원·자동차 4,542만원 이하)",
+              "target": "SELF"
+            }
+          }
+        ],
+        "fields_to_ask": [
+          {
+            "order": 1,
+            "kind": "MEMBER_FIELD",
+            "field": "monthly_income",
+            "member_id": "M1",
+            "for_rule_ids": [
+              "R-M08-09"
+            ],
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            }
+          },
+          {
+            "order": 2,
+            "kind": "MEMBER_FIELD",
+            "field": "monthly_income",
+            "member_id": "M2",
+            "for_rule_ids": [
+              "R-M08-09"
+            ],
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            }
+          }
+        ],
+        "rank": {
+          "state": "RANKED",
+          "value": 3,
+          "basis_rule_ids": [
+            "R-M08-10"
+          ],
+          "evidence_clause_ids": [
+            "C-b40127b8-0029",
+            "C-b40127b8-0031",
+            "C-b40127b8-0036"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,337 @@
+"""판정 API 요청·응답 계약 초안 (Pydantic). Java → Python 판정 API(결정 82).
+
+출처: S15P31A303-183 PoC(임지영)의 contract.py를 그대로 들였다(S15P31A303-182, 10/28). 칸 설명은
+183 결과 보고서의 「판정 API 응답 필드」 표에 있다. 이름은 스키마 ver1.2·「0 용어·ID」를 따르고,
+코드가 아직 없는 것(표기 태그·신청 상태)은 임시다. 182 정답 JSON(tests/fixtures/judgment_cases)이
+요청·기대 응답을 이 모델로 검사한다. R1~R8 확인 전 초안이라 바뀌면 정답 JSON도 함께 고친다.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# ---- 코드 목록 ------------------------------------------------------------
+
+ConditionResult = Literal["MET", "NOT_MET", "NEEDS_INPUT", "NEEDS_REVIEW", "NOT_APPLICABLE"]
+OverallResult = Literal["ELIGIBLE", "INELIGIBLE", "NEEDS_INPUT", "NEEDS_REVIEW"]
+ReasonCode = Literal[
+    "FIELD_MISSING",
+    "ANSWER_MISSING",
+    "HISTORY_NOT_SET",
+    "USER_UNKNOWN",
+    "CLAUSE_CONFLICT",
+    "REF_UNRESOLVED",
+    "NO_EVIDENCE",
+    "BASE_DATE_UNKNOWN",
+    "SCHEMA_INVALID",
+    "UNSUPPORTED",
+    "EXTERNAL_DEPENDENCY",
+]
+# 대표 사유 우선순위: 사용자 쪽 > 공고 원문 쪽 > 시스템 쪽 (EVD-01)
+REASON_SIDE = {
+    "FIELD_MISSING": 0,
+    "ANSWER_MISSING": 0,
+    "HISTORY_NOT_SET": 0,
+    "USER_UNKNOWN": 0,
+    "CLAUSE_CONFLICT": 1,
+    "REF_UNRESOLVED": 1,
+    "NO_EVIDENCE": 1,
+    "BASE_DATE_UNKNOWN": 1,
+    "SCHEMA_INVALID": 2,
+    "UNSUPPORTED": 2,
+    "EXTERNAL_DEPENDENCY": 2,
+}
+# 임시 코드 (「0 용어·ID」에 코드가 생기면 바꾼다)
+Tag = Literal["INPUT_BASED", "ALL_CASES_SAME", "CONFLICT_SAME_RESULT", "SELF_ANSWER", "TODAY_APPLY"]
+MemberRelation = Literal[
+    "SELF", "SPOUSE", "PARENT", "STEP_PARENT", "CHILD", "HOUSEHOLD_MEMBER", "OTHER"
+]
+NoticeStatus = Literal["JUDGED", "NOT_SUPPORTED", "NOT_READY", "ERROR"]
+IdStatus = Literal["MATCH", "NO_MATCH", "NEED_USER_INFO", "NEED_NOTICE_CHECK"]
+DocStage = Literal["APPLY", "REVIEW", "CONTRACT", "AFTER_HOUSING"]
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ScopeUnit(Model):
+    kind: Literal["RANK", "TIER", "OTHER"]
+    value: int | str
+
+
+# ---- 요청 ----------------------------------------------------------------
+
+
+class Member(Model):
+    member_id: str
+    relation: MemberRelation
+    facts: dict[str, Any]
+    unknown_fields: list[str] = []
+
+
+class History(Model):
+    state: Literal["NONE", "NOT_SET", "UNKNOWN", "HAS"]
+    records: list[dict[str, Any]] = []
+
+
+class Person(Model):
+    profile_version: int
+    facts: dict[str, Any]
+    unknown_fields: list[str] = []
+    members: list[Member] = []
+    history: History
+
+
+class NoticeContext(Model):
+    """공고별 칸. 상세 요청은 맨 위에, 묶음 요청은 items[] 안에 둔다."""
+
+    notice_version_id: str = Field(pattern=r"^NV-\S+$")
+    my_apply_track_id: str | None = None
+    application_status: str | None = None  # U2 신청 상태(임시 코드)
+    submitted_doc_stages: list[DocStage] = []
+    points_selected: list[str] = []
+    selected: dict[str, str] = {}
+    self_check_answers: dict[str, str] = {}
+
+
+class DetailRequest(NoticeContext):
+    request_id: str
+    judge_date: date
+    person: Person
+    want_trace: bool = False
+
+
+class BatchRequest(Model):
+    request_id: str
+    judge_date: date
+    person: Person
+    items: list[NoticeContext] = Field(min_length=1)
+
+
+# ---- 응답 ----------------------------------------------------------------
+
+
+class BaseDate(Model):
+    kind: Literal["NOTICE_DATE", "FIXED", "APPLY_DATE"]
+    date: date
+
+
+class Judged(Model):
+    notice_version_id: str
+    rule_revision: int
+    schema_version: str
+    engine_version: str
+    judge_date: date
+    profile_version: int
+    uses_apply_date: bool
+    base_dates: list[BaseDate]
+
+
+class NoticeResult(Model):
+    result: OverallResult
+    eligible_count: int
+    total_count: int
+    best_apply_track_id: str | None = None
+
+
+class Identification(Model):
+    id_status: IdStatus
+    used_fields: list[str] = []
+    missing_fields: list[str] = []
+    evidence_clause_ids: list[str]
+
+
+class ScopeUnitResult(Model):
+    scope_unit: ScopeUnit
+    result: OverallResult
+    main_reason: ReasonCode | None = None
+
+
+class UnitResult(Model):
+    recruit_unit_id: str
+    result: OverallResult
+
+
+class Threshold(Model):
+    op: str
+    value: Any
+    unit: str | None = None
+
+
+class DisplayPart(Model):
+    field: str
+    agg: Literal["sum", "max", "min"] | None = None
+    user_value: Any = None
+    threshold: Threshold
+    result: ConditionResult
+
+
+class Display(Model):
+    subject_label: str
+    source_label: str
+    target: Literal["SELF", "HOUSEHOLD", "PARENTS", "MEMBER"]
+    user_value: Any = None
+    threshold: Threshold | None = None
+    base_date: date | None = None
+    member_ids: list[str] = []
+    parts: list[DisplayPart] = []
+
+
+class Condition(Model):
+    rule_id: str
+    scope_unit: ScopeUnit | None = None
+    recruit_unit_id: str | None = None
+    stage: str
+    grade: Literal["REQUIRED", "AUXILIARY"]
+    counted: bool
+    result: ConditionResult
+    reasons: list[ReasonCode]
+    main_reason: ReasonCode | None = None
+    tags: list[Tag]
+    conflict_group: str | None = None
+    evidence_clause_ids: list[str] = Field(min_length=1)
+    missing_fields: list[str] = []
+    display: Display
+
+    @model_validator(mode="after")
+    def _check_reason(self) -> Condition:
+        if self.result in ("NEEDS_INPUT", "NEEDS_REVIEW"):
+            if not self.reasons or self.main_reason is None:
+                raise ValueError(
+                    f"{self.rule_id}: {self.result}이면 사유와 대표 사유가 있어야 한다"
+                )
+        if self.main_reason is not None:
+            if self.main_reason not in self.reasons:
+                raise ValueError(f"{self.rule_id}: 대표 사유가 사유 목록에 없다")
+            best = min(REASON_SIDE[r] for r in self.reasons)
+            if REASON_SIDE[self.main_reason] != best:
+                raise ValueError(
+                    f"{self.rule_id}: 대표 사유가 "
+                    "사용자 쪽 > 공고 원문 쪽 > 시스템 쪽 순서가 아니다"
+                )
+        return self
+
+
+class AskField(Model):
+    order: int
+    kind: Literal["FIELD", "MEMBER_FIELD", "SELF_CHECK", "SELECTED", "HISTORY"]
+    field: str | None = None
+    member_id: str | None = None
+    rule_id: str | None = None
+    question: str | None = None
+    answer_type: Literal["YES_NO", "CHOICE"] | None = None
+    options: list[str] | None = None
+    for_rule_ids: list[str] = Field(min_length=1)
+    scope_unit: ScopeUnit | None = None
+
+
+class Rank(Model):
+    state: Literal["RANKED", "UNDETERMINED", "NONE", "LOTTERY", "NO_RANK_STEP"]
+    value: int | None = None
+    basis_rule_ids: list[str] = []
+    evidence_clause_ids: list[str] = []
+
+
+class PointItem(Model):
+    rule_id: str
+    label: str
+    points: int
+    state: Literal["SCORED", "NOT_MET", "UNDETERMINED"]
+    evidence_clause_ids: list[str]
+    proof_doc_requirement_ids: list[str] = []
+
+
+class Points(Model):
+    applicable: bool
+    items: list[PointItem] = []
+    total_known: int | None = None
+    max: int | None = None
+    undetermined: bool | None = None
+
+
+class DocItem(Model):
+    doc_requirement_id: str
+    member_id: str | None = None
+    decision: Literal["REQUIRED", "NOT_REQUIRED", "CHECK_NEEDED"]
+    reason: (
+        Literal["INFO_MISSING", "POINTS_NOT_SELECTED", "EXPR_ERROR", "REGIONAL_GUIDE"] | None
+    ) = None
+    missing_fields: list[str] = []
+    preview: bool = False
+
+
+class Documents(Model):
+    stage: DocStage
+    next_stage: DocStage | None = None
+    items: list[DocItem]
+
+
+class Track(Model):
+    apply_track_id: str
+    identification: Identification
+    result: OverallResult
+    best_scope_unit: ScopeUnit | None = None
+    main_reason: ReasonCode | None = None
+    decisive_rule_ids: list[str] = []
+    scope_units: list[ScopeUnitResult] = []
+    units: list[UnitResult] = []
+    conditions: list[Condition]
+    fields_to_ask: list[AskField]
+    rank: Rank | None = None
+    points: Points | None = None
+    documents: Documents | None = None
+
+
+class Applies(Model):
+    object: Literal["RENT_CONDITION", "SCHEDULE_ITEM"]
+    id: str
+    applies: Literal["TRUE", "FALSE", "UNKNOWN"]
+    missing_fields: list[str] = []
+
+
+class DetailResponse(Model):
+    status: NoticeStatus
+    judged: Judged | None = None
+    notice: NoticeResult | None = None
+    tracks: list[Track] = []
+    applies: list[Applies] = []
+    trace: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _check_status(self) -> DetailResponse:
+        if self.status == "JUDGED" and (
+            self.judged is None or self.notice is None or not self.tracks
+        ):
+            raise ValueError("JUDGED면 judged·notice·tracks가 있어야 한다")
+        if self.status != "JUDGED" and (self.notice is not None or self.tracks):
+            raise ValueError(f"{self.status}이면 결과 칸을 싣지 않는다")
+        return self
+
+
+class TrackSummary(Model):
+    apply_track_id: str
+    result: OverallResult
+    best_scope_unit: ScopeUnit | None = None
+
+
+class BatchItem(Model):
+    notice_version_id: str
+    status: NoticeStatus
+    judged: Judged | None = None
+    notice: NoticeResult | None = None
+    tracks_summary: list[TrackSummary] = []
+
+    @model_validator(mode="after")
+    def _check_status(self) -> BatchItem:
+        if (self.status == "JUDGED") != (self.notice is not None):
+            raise ValueError("JUDGED일 때만 notice를 싣는다")
+        return self
+
+
+class BatchResponse(Model):
+    request_id: str
+    results: list[BatchItem]
