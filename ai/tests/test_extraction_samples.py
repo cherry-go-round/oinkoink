@@ -73,6 +73,7 @@ def test_samples_exist() -> None:
     assert {p.name for p in SAMPLE_PATHS} == {
         "jeju-youth-purchase.json",
         "happy-housing.json",
+        "guri-namyangju-happy-housing.json",
         "youth-jeonse.json",
     }
 
