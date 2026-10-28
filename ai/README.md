@@ -98,6 +98,8 @@ ai/
 └── tests/           # src 패키지 구조를 따른다 (pytest --import-mode=importlib)
     ├── test_health.py
     ├── core/        # 설정·재시도·로그 가림
+    ├── parse/       # 파싱 후처리 단계별·제주 청년매입 공고 전체
+    ├── store/       # S3 저장 (botocore Stubber, 실제 S3 호출 없음)
     ├── schema/      # 스키마 모델·JSON Schema·추출 샘플
     ├── judgment/    # 판정 정답 케이스
     └── fixtures/    # 테스트·FE·BE·평가가 함께 쓰는 데이터 (폴더마다 README)

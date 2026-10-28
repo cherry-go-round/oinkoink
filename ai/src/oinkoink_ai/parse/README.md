@@ -1,17 +1,43 @@
 # parse
 
-공고 PDF를 Upstage Document Parse로 읽어 조항으로 바꾼다. 관련 기능: SYS-04.
+공고 PDF를 Upstage Document Parse로 읽어 조항으로 바꾼다. 관련 기능: SYS-04. 파이프라인 ver1.3의 P0(②③)·P1·P2(S15P31A303-225).
 
-## 여기에 두는 것
+## 진입점
 
-- Upstage 호출과 응답 변환. 문단·표·각주 블록 하나 = 조항 1건(문서 · 쪽 · 좌표 · 원문 · 섹션경로).
-- 제목 계층 보존. 섹션경로(예: `4. 신청자격 > 4-3 청년 계층 > 일반공급`)는 추출 단위의 기준이 된다.
-- 화면에 보여 줄 PDF와 같은 파일을 파싱한다(해시 동일). 그래야 형광펜 좌표가 맞는다.
-- 한 쪽에 인쇄면 두 개가 있는 PDF는 나누지 않고 PDF 쪽 번호를 그대로 쓴다.
-- HWP만 있는 공고의 PDF 변환(예외 경로. 세 기관 모두 대부분 PDF를 함께 준다).
-- 파싱 결과 원본은 S3에 남긴다(`store/`를 통해). 프롬프트를 고쳐 다시 추출할 때 Upstage를 다시 부르지 않기 위해서다.
+```python
+from oinkoink_ai.parse import parse_document
+
+result = parse_document(document, content, upstage=upstage_client, store=object_store)
+# result.clauses: 스키마 Clause 목록 / result.extras: clause_id → 처리용 칸(저장하지 않음)
+```
+
+- `upstage`: `core.upstage.UpstageClient`(또는 같은 모양의 가짜). `store`: `store.object_store.S3ObjectStore`·`MemoryObjectStore`.
+- 같은 파일(content_hash)·같은 옵션의 응답이 S3 `parsed/{content_hash}/{옵션 해시}.json`에 있으면 Upstage를 부르지 않는다. 다른 공고의 같은 파일도 재사용된다.
+- 실패: 열람 암호 → `DocumentParseError(ENCRYPTED_PDF)`(Upstage 호출 없음), 깨진 파일·후처리 예외 → `DocumentParseError(PARSE_FAILED)`. Upstage 오류(`ExternalServiceError`)는 그대로 올린다. 401·402·403이면 배치의 Upstage 호출을 멈출지 worker가 정한다.
+
+## 파일
+
+| 파일 | 하는 일 | 파이프라인 |
+| --- | --- | --- |
+| `document.py` | `parse_document`: 해시 재사용 → Upstage(100쪽 넘으면 나눠 보내고 쪽을 되돌림) → 응답·호출 기록 S3 저장 → `build_clauses` | P0 ②, P1 |
+| `pdf.py` | 쪽 수·열람 암호 확인(권한 제한 PDF는 빈 암호로 열고 진행), 쪽 나누기 | P0 ③, P1 |
+| `blocks.py` | 응답 요소 → 블록(쪽 0부터, 좌표 `[x0, y0, x1, y1]` 0~1), 인쇄 쪽(header·footer, 2-up은 반쪽별) | P2 ①② |
+| `sections.py` | 제목 기호(`4-2` > ○·■ > ▷·▶)로 section_path. Upstage heading 분류는 쓰지 않는다 | P2 ③ |
+| `items.py` | 번호 항목 재분할(①②·㉮㉯, `*`·※는 앞 항목에) | P2 ④ |
+| `tables.py` | 표 html → 칸 격자(rowspan·colspan), 쪽 넘는 표 잇기, 행 조항 글 | P2 ⑤ |
+| `text_hash.py` | 공백·"- 12 -" 꼴 쪽 번호만 지운 원문 해시 | P2 ⑦ |
+| `clause_kind.py` | 제목 경로 낱말로 임시 조항 종류. 226이 묶음 분류로 덮어쓴다 | P3 ① |
+
+조항 id: 블록 `C-{content_hash 앞 8자}-{순번 4자리}`, 항목 `{블록 id}-i{nn}`, 표 행 `{표 첫 블록 id}-r{nnn}`.
+
+## 아직 하지 않는 것
+
+- 표 행·항목 좌표를 words 단어 좌표와 PDF 괘선으로 맞추기(P2 ⑥), 쪽 경계에서 갈라진 문단 잇기 → S15P31A303-269. 지금 행·항목 좌표는 원래 표·요소 상자이고 `extras[...].row_coord_source = "table"`이다. Upstage에는 words를 이미 요청한다.
+- HWP·HWPX를 표시 PDF로 바꾸기(P0 ④). 변환 도구가 정해지지 않았다.
+- 파싱 대상 고르기(P0 ①), 주택목록 xlsx(P2b), 공고일·경로(P2c) → 229·226.
 
 ## 두지 않는 것
 
 - 조항의 뜻 해석·규칙 만들기 → `extract/`.
-- 파싱에 실패한 공고를 "지원 불가"로 처리하는 코드. 실패는 처리상태 "실패"로 남기고 이전 버전을 유지한다.
+- DB 저장, `document.parse_result_s3_key` 기록 → `store/`(228).
+- 파싱에 실패한 공고를 "지원 불가"로 처리하는 코드. 실패는 처리상태 "실패"로 남기고 이전 버전을 유지한다(worker).
