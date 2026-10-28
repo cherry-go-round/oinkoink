@@ -2,6 +2,14 @@
 
 파일·조항·규칙을 저장하고 버전을 관리한다. 관련 기능: SYS-07, SYS-10 일부.
 
+## 파일
+
+| 파일 | 내용 |
+| --- | --- |
+| `object_store.py` | `ObjectStore` 프로토콜(`has_object`·`get_object`·`save_object`), boto3 `S3ObjectStore`, 메모리 `MemoryObjectStore`, S3 키 만들기(`build_parse_result_key` 등). 키 규칙은 `infra/s3/README.md` "경로 규칙"(157). 지우기 동작은 없다(파일은 지우지 않는다) |
+
+DB 저장(조항·규칙·`parse_result_s3_key` 기록 등)은 S15P31A303-228에서 이 폴더에 더한다.
+
 ## 여기에 두는 것
 
 - 문서(파일 1개 = 1행)와 S3 저장: S3 키 · 파일 해시 · 파일 종류 · 원본 URL · 파싱 결과 S3 키.
