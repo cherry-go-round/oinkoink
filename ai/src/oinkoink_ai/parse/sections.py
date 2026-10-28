@@ -34,6 +34,14 @@ def find_heading_level(block: Block) -> int | None:
     return None
 
 
+def find_title_level(title: str) -> int:
+    """section_path에 든 제목 글의 단계. 기호가 없으면 0(기호 없는 heading1으로 들어온 제목)."""
+    for pattern, level, _ in _HEADING_LEVELS:
+        if pattern.match(title):
+            return level
+    return 0
+
+
 def fill_section_paths(blocks: list[Block]) -> None:
     """읽기 순서대로 제목 단계를 쌓아 section_path를 채운다. 제목 블록은 자기 제목까지 담는다."""
     stack: dict[int, str] = {}

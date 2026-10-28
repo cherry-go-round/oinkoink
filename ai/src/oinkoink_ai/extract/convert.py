@@ -1,0 +1,379 @@
+"""LLM 출력(`llm_models`) → 스키마 객체(Rule·LookupTable·HouseholdScope).
+
+여기서 하는 검사는 변환에 필요한 것뿐이다(SYS-06 ①②의 일부):
+- SCHEMA_INVALID: 조건식 JSON·문법, 없는 세대범위·값참조표 키, 목록에 없는 컬럼,
+  스키마 모델 불통과
+- NO_EVIDENCE: 근거 id가 이 묶음 입력에 없음
+숫자 원문 대조·빠뜨림·계층 섞임은 검증(227)이 같은 자리(`validate` 콜백)에 꽂는다.
+모델을 만들 수 없는 객체(조건식이 깨졌거나 근거가 하나도 맞지 않음)는 결과에서 빠지고
+실패 목록에만 남는다.
+"""
+
+import json
+import re
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from pydantic import TypeAdapter, ValidationError
+
+from oinkoink_ai.extract.bundles import Bundle
+from oinkoink_ai.extract.columns import DERIVED_VALUES, MEMBER_COLUMNS, USER_COLUMNS
+from oinkoink_ai.extract.llm_models import (
+    LLMExtraction,
+    LLMHouseholdScope,
+    LLMLookupTable,
+    LLMRule,
+)
+from oinkoink_ai.schema.codes import (
+    FailureReason,
+    JudgmentMethod,
+    ScopeUnitKind,
+    SelfCheckAnswerType,
+    ValidationStatus,
+)
+from oinkoink_ai.schema.expr import Expr, Operand
+from oinkoink_ai.schema.models import HouseholdScope, LookupTable, Rule, ScopeUnit
+
+BUNDLE_TARGET = "(묶음)"  # 묶음 전체 실패(출력 없음 등)의 대상 표기
+_EXPR = TypeAdapter(Expr)
+_OPERAND = TypeAdapter(Operand)
+_DEFAULT_BASE_DATE = {"notice": "notice_date"}
+_CHILD_SUFFIX = re.compile(r"-(?:i\d+|r\d+)$")
+
+
+@dataclass(frozen=True)
+class ObjectFailure:
+    target_key: str  # LLM 임시 키(R1·LT1·HS1) 또는 BUNDLE_TARGET
+    reason: FailureReason
+    detail: str
+
+    def describe(self) -> str:
+        return f"{self.target_key} {self.reason.value}: {self.detail}"
+
+
+@dataclass
+class ConvertedBundle:
+    rules: list[Rule] = field(default_factory=list)
+    lookup_tables: list[LookupTable] = field(default_factory=list)
+    household_scopes: list[HouseholdScope] = field(default_factory=list)
+    unextracted: list[str] = field(default_factory=list)
+    failures: list[ObjectFailure] = field(default_factory=list)
+    # 스키마 id → LLM 임시 키. 실패 이유를 객체에 다시 붙일 때 쓴다
+    keys: dict[str, str] = field(default_factory=dict)
+
+
+def convert_extraction(
+    extraction: LLMExtraction, bundle: Bundle, *, notice_version_id: str
+) -> ConvertedBundle:
+    """LLM 출력을 스키마 객체로 바꾼다. id는 `R-{해시 8자}-{묶음 id}-{nn}` 꼴의 임시 id다."""
+    prefix = f"{_find_hash_prefix(bundle)}-{bundle.bundle_id}"
+    result = ConvertedBundle(unextracted=list(extraction.unextracted))
+    hs_ids = _assign_ids(result, extraction.household_scopes, f"HS-{prefix}")
+    lt_ids = _assign_ids(result, extraction.lookup_tables, f"LT-{prefix}")
+    rule_ids = _assign_ids(result, extraction.rules, f"R-{prefix}")
+    converter = _Converter(bundle, result, hs_ids, lt_ids)
+    for scope in extraction.household_scopes:
+        converter.add_household_scope(scope, hs_ids[scope.key], notice_version_id)
+    for table in extraction.lookup_tables:
+        converter.add_lookup_table(table, lt_ids[table.key], notice_version_id)
+    for order, rule in enumerate(extraction.rules, 1):
+        converter.add_rule(rule, rule_ids[rule.key], notice_version_id, order)
+    return result
+
+
+def apply_validation_statuses(
+    converted: ConvertedBundle, failures: list[ObjectFailure], bundle: Bundle
+) -> ConvertedBundle:
+    """규칙마다 validation_status·failure_reasons를 단다(스키마 4.6, 결정 62).
+
+    실패가 걸린 규칙과, 미해결 참조가 나온 조항을 근거(또는 그 규칙이 쓰는 세대범위의 근거)로 쓴
+    규칙은 UNRESOLVED다. 다른 객체는 그대로 둔다.
+    """
+    reasons_by_key: dict[str, set[FailureReason]] = {}
+    for failure in failures:
+        reasons_by_key.setdefault(failure.target_key, set()).add(failure.reason)
+    unresolved_sources = {ref.from_clause_id for ref in bundle.unresolved_refs}
+    scope_evidence = {
+        s.household_scope_id: s.evidence_clause_ids for s in converted.household_scopes
+    }
+    rules = []
+    for rule in converted.rules:
+        reasons = set(reasons_by_key.get(converted.keys.get(rule.rule_id, ""), set()))
+        evidence = [*rule.evidence_clause_ids, *scope_evidence.get(rule.household_scope_id, [])]
+        if {_CHILD_SUFFIX.sub("", cid) for cid in evidence} & unresolved_sources:
+            reasons.add(FailureReason.REF_UNRESOLVED)
+        if reasons:
+            rule = rule.model_copy(
+                update={
+                    "validation_status": ValidationStatus.UNRESOLVED,
+                    "failure_reasons": sorted(reasons),
+                }
+            )
+        rules.append(rule)
+    return replace(converted, rules=rules)
+
+
+def _find_hash_prefix(bundle: Bundle) -> str:
+    """조항 id `C-{content_hash 8자}-…`에서 해시 앞부분을 꺼낸다."""
+    return bundle.clause_ids[0].split("-")[1] if bundle.clause_ids else "x"
+
+
+def _assign_ids(
+    result: ConvertedBundle,
+    objects: list[LLMRule] | list[LLMLookupTable] | list[LLMHouseholdScope],
+    prefix: str,
+) -> dict[str, str]:
+    ids: dict[str, str] = {}
+    for n, obj in enumerate(objects, 1):
+        if obj.key in ids:
+            result.failures.append(
+                ObjectFailure(obj.key, FailureReason.SCHEMA_INVALID, "같은 임시 키가 두 번 나옴")
+            )
+            continue
+        ids[obj.key] = f"{prefix}-{n:02d}"
+        result.keys[ids[obj.key]] = obj.key
+    return ids
+
+
+class _Converter:
+    def __init__(
+        self,
+        bundle: Bundle,
+        result: ConvertedBundle,
+        hs_ids: dict[str, str],
+        lt_ids: dict[str, str],
+    ):
+        self.bundle = bundle
+        self.result = result
+        self.hs_ids = hs_ids
+        self.lt_ids = lt_ids
+
+    def fail(self, key: str, reason: FailureReason, detail: str) -> None:
+        self.result.failures.append(ObjectFailure(key, reason, detail))
+
+    def add_rule(self, rule: LLMRule, rule_id: str, notice_version_id: str, order: int) -> None:
+        evidence = self.filter_evidence(rule.key, rule.evidence_clause_ids)
+        is_self_check = rule.method == JudgmentMethod.SELF_CHECK
+        condition = None if is_self_check else self.parse_expr(rule.key, rule.condition_json)
+        base_date = self.parse_base_date(rule.key, rule.base_date_json)
+        scope_id = None
+        if rule.household_scope_key:
+            scope_id = self.hs_ids.get(rule.household_scope_key)
+            if scope_id is None:
+                self.fail(rule.key, FailureReason.SCHEMA_INVALID, "없는 세대범위 키")
+        try:
+            scope_unit = _build_scope_unit(rule.scope_unit_kind, rule.scope_unit_value)
+        except ValueError:
+            detail = f"scope_unit_kind 값 {rule.scope_unit_kind}"
+            self.fail(rule.key, FailureReason.SCHEMA_INVALID, detail)
+            return
+        values: dict[str, Any] = {
+            "rule_id": rule_id,
+            "notice_version_id": notice_version_id,
+            "evidence_clause_ids": evidence,
+            "stage": rule.stage,
+            "scope_unit": scope_unit,
+            "subject_label": rule.subject_label,
+            "household_scope_id": scope_id,
+            "condition": condition,
+            "base_date": base_date,
+            "effect": {"kind": rule.effect_kind, "value": _parse_scalar(rule.effect_value)},
+            "grade": rule.grade,
+            "method": rule.method,
+            "self_check_question": rule.self_check_question or None,
+            "self_check_answer_type": SelfCheckAnswerType.YES_NO if is_self_check else None,
+            "certainty": rule.certainty,
+            "conflict_group": rule.conflict_group or None,
+            "fact_source": rule.fact_source,
+            "validation_status": ValidationStatus.PASSED,
+            "source_order": order,
+            "source_label": rule.source_label,
+            "natural_key": _build_rule_natural_key(rule, scope_unit),
+        }
+        self.build(rule.key, Rule, values, self.result.rules)
+
+    def add_lookup_table(
+        self, table: LLMLookupTable, table_id: str, notice_version_id: str
+    ) -> None:
+        source_id = _CHILD_SUFFIX.sub("", table.source_clause_id)
+        if source_id not in self.bundle.evidence_ids:
+            self.fail(table.key, FailureReason.NO_EVIDENCE, f"없는 원본 표 id {source_id}")
+        evidence = self.filter_evidence(table.key, [source_id, *table.evidence_clause_ids])
+        cells = {"|".join(cell.key): _to_number(cell.value) for cell in table.cells}
+        values = {
+            "lookup_table_id": table_id,
+            "notice_version_id": notice_version_id,
+            "table_kind": table.table_kind,
+            "source_clause_id": source_id,
+            "axes": [
+                {"name": a.name, "values": [_parse_axis_value(v) for v in a.values]}
+                for a in table.axes
+            ],
+            "cells": cells,
+            "unit": table.unit,
+            "origin": table.origin,
+            "source_label": table.source_label,
+            "evidence_clause_ids": evidence,
+            "natural_key": "|".join(
+                [
+                    table.table_kind,
+                    _normalize_track(table.apply_track_label),
+                    table.variant_code,
+                ]
+            ).upper(),
+        }
+        self.build(table.key, LookupTable, values, self.result.lookup_tables)
+
+    def add_household_scope(
+        self, scope: LLMHouseholdScope, scope_id: str, notice_version_id: str
+    ) -> None:
+        members = []
+        for member in scope.members:
+            condition = (
+                self.parse_expr(scope.key, member.condition_json) if member.condition_json else None
+            )
+            members.append({"relation": member.relation, "condition": condition})
+        values = {
+            "household_scope_id": scope_id,
+            "notice_version_id": notice_version_id,
+            "item": scope.item,
+            "applies_when": (
+                self.parse_expr(scope.key, scope.applies_when_json)
+                if scope.applies_when_json
+                else None
+            ),
+            "members": members,
+            "exceptions": [{"source_label": text} for text in scope.exceptions] or None,
+            "source_label": scope.source_label,
+            "evidence_clause_ids": self.filter_evidence(scope.key, scope.evidence_clause_ids),
+        }
+        self.build(scope.key, HouseholdScope, values, self.result.household_scopes)
+
+    def build(self, key: str, model: type, values: dict[str, Any], into: list) -> None:
+        try:
+            into.append(model(**values))
+        except ValidationError as error:
+            self.fail(key, FailureReason.SCHEMA_INVALID, _summarize_error(error))
+
+    def filter_evidence(self, key: str, clause_ids: list[str]) -> list[str]:
+        """입력에 있는 근거 id만 남긴다. 없는 id는 NO_EVIDENCE."""
+        kept = list(dict.fromkeys(i for i in clause_ids if i in self.bundle.evidence_ids))
+        missing = [i for i in clause_ids if i not in self.bundle.evidence_ids]
+        if missing or not kept:
+            self.fail(key, FailureReason.NO_EVIDENCE, f"없는 근거 id {missing or '(비어 있음)'}")
+        return kept
+
+    def parse_expr(self, key: str, text: str) -> Any:
+        """조건식 JSON 문자열 → 스키마 Expr. 문제가 있으면 실패를 남기고 None."""
+        tree = self.load_json(key, text, "조건식")
+        if tree is None:
+            return None
+        problems = self.rewrite_refs(tree)
+        if problems:
+            for problem in problems:
+                self.fail(key, FailureReason.SCHEMA_INVALID, problem)
+            return None
+        try:
+            return _EXPR.validate_python(tree)
+        except ValidationError as error:
+            self.fail(key, FailureReason.SCHEMA_INVALID, f"조건식 문법: {_summarize_error(error)}")
+            return None
+
+    def parse_base_date(self, key: str, text: str) -> Any:
+        tree = self.load_json(key, text, "기준일") if text else _DEFAULT_BASE_DATE
+        try:
+            return _OPERAND.validate_python(tree if tree is not None else _DEFAULT_BASE_DATE)
+        except ValidationError as error:
+            self.fail(key, FailureReason.SCHEMA_INVALID, f"기준일: {_summarize_error(error)}")
+            return _OPERAND.validate_python(_DEFAULT_BASE_DATE)
+
+    def load_json(self, key: str, text: str, what: str) -> Any:
+        if not text.strip():
+            self.fail(key, FailureReason.SCHEMA_INVALID, f"{what}이 비어 있음")
+            return None
+        try:
+            return json.loads(text)
+        except ValueError:
+            self.fail(key, FailureReason.SCHEMA_INVALID, f"{what}이 JSON이 아님")
+            return None
+
+    def rewrite_refs(self, node: Any) -> list[str]:
+        """임시 키를 id로 바꾸고, 컬럼 목록에 없는 컬럼을 찾는다(제자리에서 고친다)."""
+        problems: list[str] = []
+        if isinstance(node, list):
+            for child in node:
+                problems += self.rewrite_refs(child)
+            return problems
+        if not isinstance(node, dict):
+            return problems
+        if "scope" in node and ("quantify" in node or "agg" in node or "derived" in node):
+            scope_id = self.hs_ids.get(node["scope"])
+            if scope_id is None:
+                problems.append(f"없는 세대범위 키 {node['scope']}")
+            else:
+                node["scope"] = scope_id
+        if "lookup" in node:
+            table_id = self.lt_ids.get(node["lookup"])
+            if table_id is None:
+                problems.append(f"없는 값참조표 키 {node['lookup']}")
+            else:
+                node["lookup"] = table_id
+        if isinstance(node.get("user"), str) and node["user"] not in USER_COLUMNS:
+            problems.append(f"목록에 없는 사용자 컬럼 {node['user']} (SELF_CHECK로)")
+        if isinstance(node.get("member"), str) and node["member"] not in MEMBER_COLUMNS:
+            problems.append(f"목록에 없는 세대원 컬럼 {node['member']} (SELF_CHECK로)")
+        if isinstance(node.get("derived"), str) and node["derived"] not in DERIVED_VALUES:
+            problems.append(f"목록에 없는 파생값 {node['derived']}")
+        for value in node.values():
+            problems += self.rewrite_refs(value)
+        return problems
+
+
+def _build_scope_unit(kind: str, value: str) -> ScopeUnit | None:
+    if kind == "NONE":
+        return None
+    return ScopeUnit(kind=ScopeUnitKind(kind), value=_parse_scalar(value) or "")
+
+
+def _build_rule_natural_key(rule: LLMRule, scope_unit: ScopeUnit | None) -> str:
+    """임시 natural_key: 경로 원문 표기|적용단위|stage|topic_code.
+
+    스키마 4.3은 apply_track.natural_key 기준이라 경로 id(P2c)가 생기면 P6b에서 다시 만든다.
+    """
+    scope = f"{scope_unit.kind.value}={scope_unit.value}" if scope_unit else "-"
+    return "|".join(
+        [_normalize_track(rule.apply_track_label), scope, rule.stage, rule.topic_code]
+    ).upper()
+
+
+def _normalize_track(label: str) -> str:
+    return re.sub(r"\s+", "", label) or "COMMON"
+
+
+def _parse_scalar(text: str) -> int | float | str | None:
+    text = text.strip()
+    if not text:
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+def _parse_axis_value(text: str) -> int | float | str:
+    value = _parse_scalar(text)
+    return text if value is None else value
+
+
+def _to_number(value: float) -> int | float:
+    return int(value) if float(value).is_integer() else value
+
+
+def _summarize_error(error: ValidationError) -> str:
+    first = error.errors()[0]
+    where = ".".join(str(p) for p in first["loc"])
+    return f"{where}: {first['msg']}"[:200]

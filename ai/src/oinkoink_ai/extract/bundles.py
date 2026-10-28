@@ -1,0 +1,444 @@
+"""묶음 분류(P3 ①②)와 추출 단위 묶기(P4). 파이프라인 ver1.3, PoC 154 `poc_bundle.py`를 옮겼다.
+
+입력은 225가 만든 조항(공고문 + 같은 공고 버전의 Q&A·별표 문서)이고, LLM을 부르지 않는다.
+- 단위: 기호 2단계(SH ○, LH ■)까지를 경계로 한 제목 아래 글. 5쪽을 넘으면 쪼개고, 300자 미만
+  조각은 바로 뒤 형제 묶음에 합친다.
+- 분류: 제목 경로 낱말(P3 ①). 안내로 나뉜 묶음에 금지 문형이 있으면 조건으로 올린다(P3 ②).
+  저가 모델 걸러 올리기는 아직 하지 않는다.
+- 참조(조건 묶음만): 공통 기준 절, 용어 정의, 같은 쪽 각주, 명시 참조(별표·붙임·Q&A·○쪽·
+  "공고문(절 이름) 참고"). 데이터·안내 묶음에는 명시 참조만 붙인다. 못 찾은 명시 참조는
+  `unresolved_refs`로 남기고, 그 말이 나온 조항을 근거로 쓴 규칙이 REF_UNRESOLVED가 된다.
+- 공통 기준 절은 따로 추출하지 않고 다른 조건 묶음의 참조로만 넣는다(154, 10/28 결정).
+"""
+
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+
+from oinkoink_ai.parse.clause_kind import classify_clause_kind
+from oinkoink_ai.parse.document import ClauseExtra
+from oinkoink_ai.parse.sections import find_title_level
+from oinkoink_ai.schema.codes import ClauseKind, DocumentKind, LocatorKind
+from oinkoink_ai.schema.models import Clause
+
+MAX_PAGES = 5
+MIN_CHARS = 300  # 이보다 짧은 묶음은 바로 뒤 형제 묶음에 합친다
+_BOUNDARY_LEVEL = 2  # ○·■ 단계까지를 묶음 경계로 쓴다
+_FOOTNOTE_TOP = 0.8  # 쪽 아래 이 높이 밑에서 시작하는 *·※ 블록을 그 쪽의 각주로 본다
+
+# 안내 묶음을 조건으로 올리는 금지 문형(P3 ②)
+_PROHIBITION = re.compile(r"신청할\s*수\s*없|불가|부적격|당첨\s*취소|제외|중복")
+# 공통 기준 절: (묶음 글에 이 말이 나오면, 제목이 이 꼴인 절을 붙인다). 제목은 기호를 지우고 본다
+_CRITERIA_LINKS = [
+    (re.compile(r"월평균\s*소득|소득\s*기준"), re.compile(r"소득(?:자산)?기준")),
+    (re.compile(r"총\s*자산|자산\s*가액|자동차\s*가액|자산\s*기준"), re.compile(r"자산기준")),
+    (re.compile(r"배점|가점"), re.compile(r"배점")),
+]
+_DEFINITION = re.compile(r"[‘'\"“]?([가-힣A-Za-z]{2,12})[’'\"”]?\s*(?:이)?란\s")
+_DEFINITION_IS = re.compile(
+    r"[*＊※·\s]*([가-힣]{2,8}(?:\s?수)?)는\s.{0,40}?(?:포함하여\s*산정|말합니다|을\s*말한다)"
+)
+_ROMAN = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ"
+_REF_PATTERNS = [
+    (re.compile(r"별표\s*(\d+)"), "별표"),
+    (re.compile(r"붙임\s*(\d+)"), "붙임"),
+    (re.compile(rf"(?:Q\s*&\s*A|질의\s*응답)(?:\s*([{_ROMAN}]+\s*-\s*\d+))?"), "Q&A"),
+    (re.compile(r"(\d{1,3})\s*쪽"), "쪽"),
+    (re.compile(r"공고문\s*\(([^)]{2,40})\)\s*(?:을|를)?\s*참고"), "절 이름"),
+]
+_QNA_QUESTION = re.compile(r"^\s*(\d{1,2})\s+\S")  # Q&A 질문 머리 "1 청년 매입임대주택 …"
+_NOTE_MARK = re.compile(r"^\s*[*＊※]")
+_TITLE_NOISE = re.compile(r"^[\s○◯■□▷▶•ㆍ·\-\d.)]+|[\s·ㆍ:]")
+
+
+@dataclass(frozen=True)
+class SourceDocument:
+    """파싱된 문서 1개(225 `ParseResult`의 조항과 처리용 칸)."""
+
+    document_kind: DocumentKind
+    clauses: list[Clause]
+    extras: dict[str, ClauseExtra]
+
+
+@dataclass(frozen=True)
+class Attachment:
+    clause_id: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class UnresolvedRef:
+    kind: str  # 별표·붙임·Q&A·쪽·절 이름
+    target: str
+    reason: str
+    from_clause_id: str  # 그 말이 나온 조항. 이 조항을 근거로 쓴 규칙이 REF_UNRESOLVED가 된다
+
+
+@dataclass
+class Bundle:
+    """LLM에 넣는 추출 단위 1개."""
+
+    bundle_id: str
+    clause_kind: ClauseKind
+    kind_basis: str  # TITLE_WORDS(제목 낱말) · PROHIBITION(금지 문형으로 올림)
+    section_path: list[str]
+    page_indexes: list[int]
+    clause_ids: list[str]  # 본문 블록(하위 항목·표 행은 evidence_ids에)
+    attachments: list[Attachment] = field(default_factory=list)
+    unresolved_refs: list[UnresolvedRef] = field(default_factory=list)
+    text: str = ""  # LLM에 넣는 렌더링 본문
+    evidence_ids: frozenset[str] = frozenset()  # 근거로 쓸 수 있는 조항 id
+    skip_reason: str | None = None  # 226이 조건 추출을 하지 않는 이유. None이면 추출 대상
+
+    @property
+    def is_extract_target(self) -> bool:
+        return self.skip_reason is None
+
+    @property
+    def chars(self) -> int:
+        return len(self.text)
+
+
+class _Index:
+    """여러 문서의 조항을 id·부모·제목으로 찾는다."""
+
+    def __init__(self, documents: Sequence[SourceDocument]):
+        self.clauses: dict[str, Clause] = {}
+        self.extras: dict[str, ClauseExtra] = {}
+        self.children: dict[str, list[str]] = {}
+        self.blocks: dict[DocumentKind, list[list[Clause]]] = {}
+        for document in documents:
+            top: list[Clause] = []
+            for clause in document.clauses:
+                self.clauses[clause.clause_id] = clause
+                self.extras[clause.clause_id] = document.extras.get(clause.clause_id, ClauseExtra())
+                if clause.parent_clause_id:
+                    self.children.setdefault(clause.parent_clause_id, []).append(clause.clause_id)
+                elif not self.extras[clause.clause_id].is_page_furniture:
+                    top.append(clause)
+            self.blocks.setdefault(document.document_kind, []).append(top)
+
+    def list_blocks(self, kind: DocumentKind) -> list[Clause]:
+        return [c for blocks in self.blocks.get(kind, []) for c in blocks]
+
+    def list_descendant_ids(self, clause_id: str) -> list[str]:
+        return [clause_id, *self.children.get(clause_id, [])]
+
+
+@dataclass
+class _Unit:
+    key: tuple[str, ...]
+    clauses: list[Clause]
+
+    @property
+    def chars(self) -> int:
+        return sum(len(c.text) for c in self.clauses)
+
+
+def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()) -> list[Bundle]:
+    """공고문을 묶음으로 나누고 참조를 붙인다. related는 같은 공고 버전의 Q&A·별표 문서다."""
+    index = _Index([notice, *related])
+    units = _merge_short_units(_list_units(index.list_blocks(notice.document_kind)))
+    titles = _index_titles(index, notice.document_kind)
+    definitions = _list_definitions(index, notice.document_kind)
+    bundles = []
+    for n, unit in enumerate(units, 1):
+        own_text = "\n".join(c.text for c in unit.clauses)
+        kind, basis = _classify(list(unit.key), own_text)
+        bundle = Bundle(
+            bundle_id=f"B{n:02d}",
+            clause_kind=kind,
+            kind_basis=basis,
+            section_path=list(unit.key),
+            page_indexes=sorted({c.page_index for c in unit.clauses if c.page_index is not None}),
+            clause_ids=[c.clause_id for c in unit.clauses],
+        )
+        _attach_references(bundle, index, titles, definitions, own_text, notice.document_kind)
+        bundles.append(bundle)
+    _mark_skips(bundles, titles)
+    for bundle in bundles:
+        bundle.text = _render_bundle(bundle, index)
+        bundle.evidence_ids = frozenset(
+            cid
+            for top in [*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)]
+            for cid in index.list_descendant_ids(top)
+        )
+    return bundles
+
+
+def relabel_clause_kinds(clauses: Iterable[Clause], bundles: Sequence[Bundle]) -> list[Clause]:
+    """묶음 분류로 본문 조항(하위 항목·표 행 포함)의 clause_kind를 덮어쓴다(P3)."""
+    kind_of: dict[str, ClauseKind] = {}
+    for bundle in bundles:
+        for cid in bundle.clause_ids:
+            kind_of[cid] = bundle.clause_kind
+    result = []
+    for clause in clauses:
+        kind = kind_of.get(clause.parent_clause_id or clause.clause_id)
+        result.append(clause.model_copy(update={"clause_kind": kind}) if kind else clause)
+    return result
+
+
+# 묶음 단위
+
+
+def _boundary_key(section_path: list[str]) -> tuple[str, ...]:
+    for i, title in enumerate(section_path):
+        if find_title_level(title) == _BOUNDARY_LEVEL:
+            return tuple(section_path[: i + 1])
+    return tuple(section_path)
+
+
+def _list_units(blocks: list[Clause]) -> list[_Unit]:
+    units: list[_Unit] = []
+    for clause in blocks:
+        key = _boundary_key(clause.section_path)
+        current = units[-1] if units else None
+        first_page = current.clauses[0].page_index if current else None
+        too_long = (
+            first_page is not None
+            and clause.page_index is not None
+            and clause.page_index - first_page + 1 > MAX_PAGES
+        )
+        if current is None or current.key != key or too_long:
+            units.append(_Unit(key=key, clauses=[]))
+        units[-1].clauses.append(clause)
+    return units
+
+
+def _merge_short_units(units: list[_Unit]) -> list[_Unit]:
+    """300자 미만 조각을 바로 뒤 형제(같은 상위 제목 아래) 묶음 앞에 붙인다."""
+    merged: list[_Unit] = []
+    pending: list[Clause] = []
+    for i, unit in enumerate(units):
+        unit.clauses = pending + unit.clauses
+        pending = []
+        following = units[i + 1] if i + 1 < len(units) else None
+        parent = unit.key[:-1]
+        if unit.chars < MIN_CHARS and following and following.key[: len(parent)] == parent:
+            pending = unit.clauses
+            continue
+        merged.append(unit)
+    return merged
+
+
+def _classify(section_path: list[str], own_text: str) -> tuple[ClauseKind, str]:
+    kind = classify_clause_kind(section_path)
+    if kind == ClauseKind.GUIDE and _PROHIBITION.search(own_text):
+        return ClauseKind.CONDITION, "PROHIBITION"
+    return kind, "TITLE_WORDS"
+
+
+# 참조
+
+
+def _normalize_title(title: str) -> str:
+    return _TITLE_NOISE.sub("", title)
+
+
+def _index_titles(index: _Index, notice_kind: DocumentKind) -> dict[str, list[str]]:
+    """제목 글 → 그 제목 아래 공고문 블록 id(읽기 순서)."""
+    titles: dict[str, list[str]] = {}
+    for clause in index.list_blocks(notice_kind):
+        for title in clause.section_path:
+            titles.setdefault(title, []).append(clause.clause_id)
+    return titles
+
+
+def _list_definitions(index: _Index, notice_kind: DocumentKind) -> list[tuple[str, str]]:
+    """정의 문장: (용어, 출처 조항 id). 재분할 항목에 있으면 항목 id."""
+    sources = []
+    for clause in index.list_blocks(notice_kind):
+        items = [i for i in index.children.get(clause.clause_id, []) if "-i" in i]
+        sources += [(i, index.clauses[i].text) for i in items] or [(clause.clause_id, clause.text)]
+    definitions = []
+    for source_id, text in sources:
+        for line in re.split(r"\n|(?=※)|(?=＊)", text):
+            for pattern in (_DEFINITION, _DEFINITION_IS):
+                match = pattern.search(line)
+                if match:
+                    definitions.append((match.group(1).replace(" ", ""), source_id))
+    return definitions
+
+
+def _attach_references(
+    bundle: Bundle,
+    index: _Index,
+    titles: dict[str, list[str]],
+    definitions: list[tuple[str, str]],
+    own_text: str,
+    notice_kind: DocumentKind,
+) -> None:
+    own = set(bundle.clause_ids)
+
+    def add(clause_id: str, reason: str) -> None:
+        top = index.clauses[clause_id].parent_clause_id or clause_id
+        if top in own or any(a.clause_id == clause_id for a in bundle.attachments):
+            return
+        bundle.attachments.append(Attachment(clause_id, reason))
+
+    if bundle.clause_kind == ClauseKind.CONDITION:
+        for trigger, heading in _CRITERIA_LINKS:
+            if not trigger.search(own_text):
+                continue
+            for title, ids in titles.items():
+                if heading.search(_normalize_title(title)) and not own & set(ids):
+                    for cid in ids:
+                        add(cid, f"공통 기준 절「{title}」")
+        flat = re.sub(r"\s+", "", own_text)
+        for term, source_id in definitions:
+            if term in flat:
+                add(source_id, f"정의「{term}」")
+        pages = set(bundle.page_indexes)
+        for clause in index.list_blocks(notice_kind):
+            bbox = clause.bbox
+            if (
+                clause.page_index in pages
+                and _NOTE_MARK.match(clause.text)
+                and bbox is not None
+                and bbox[1] >= _FOOTNOTE_TOP
+            ):
+                add(clause.clause_id, "같은 쪽 각주")
+    # 명시 참조는 본문과, 위에서 붙인 조항(한 단계)에서 찾는다
+    for source_id in [*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)]:
+        for kind, target in _find_explicit_refs(index.clauses[source_id].text):
+            found, why = _resolve_ref(kind, target, index, titles, notice_kind)
+            for cid in found:
+                add(cid, f"명시 참조 {kind} {target}")
+            if not found:
+                bundle.unresolved_refs.append(UnresolvedRef(kind, target, why, source_id))
+
+
+def _find_explicit_refs(text: str) -> list[tuple[str, str]]:
+    refs = []
+    for pattern, kind in _REF_PATTERNS:
+        for match in pattern.finditer(text):
+            target = re.sub(r"\s+", "", match.group(1)) if match.group(1) else ""
+            if (kind, target) not in refs:
+                refs.append((kind, target))
+    return refs
+
+
+def _resolve_ref(
+    kind: str, target: str, index: _Index, titles: dict[str, list[str]], notice_kind: DocumentKind
+) -> tuple[list[str], str]:
+    """참조 → 붙일 조항 id. 못 찾으면 ([], 이유)."""
+    if kind in ("별표", "붙임"):
+        return _resolve_appendix(kind, target, index, titles)
+    if kind == "Q&A":
+        qna = index.list_blocks(DocumentKind.QNA)
+        if not qna:
+            return [], "Q&A 문서 없음"
+        if not target:
+            return [], "Q&A 번호가 없음"
+        found = _resolve_qna(qna, target)
+        return found, "" if found else "Q&A에서 그 번호를 못 찾음"
+    if kind == "쪽":
+        found = [
+            c.clause_id
+            for c in index.list_blocks(notice_kind)
+            if c.printed_page == target and not index.extras[c.clause_id].is_heading
+        ]
+        return found, "" if found else "그 쪽 번호를 못 찾음"
+    name = _normalize_title(target)[:6]
+    for title, ids in titles.items():
+        if name and name in _normalize_title(title):
+            return ids, ""
+    return [], "같은 이름의 제목을 못 찾음"
+
+
+def _resolve_appendix(
+    kind: str, target: str, index: _Index, titles: dict[str, list[str]]
+) -> tuple[list[str], str]:
+    """별표 n·붙임 n: 같은 문서의 "별표 n" 제목 → 첨부 APPENDIX 문서 순서로 찾는다."""
+    mark = re.compile(rf"{kind}\s*{target}(?!\d)")
+    for title, ids in titles.items():
+        if mark.search(title):
+            return ids, ""
+    for blocks in index.blocks.get(DocumentKind.APPENDIX, []):
+        if any(mark.search(c.text) for c in blocks[:3]):
+            return [c.clause_id for c in blocks], ""
+    return [], f"{kind} {target}을(를) 공고문 제목·첨부 문서에서 못 찾음"
+
+
+def _resolve_qna(qna: list[Clause], target: str) -> list[str]:
+    """ "Ⅰ-1" → Q&A의 Ⅰ장 1번 질문부터 다음 질문(또는 다음 장) 앞까지의 조항 id."""
+    match = re.match(rf"([{_ROMAN}]+)-(\d+)", target)
+    if not match:
+        return []
+    chapter, number = match.groups()
+    start = next((i for i, c in enumerate(qna) if c.text.strip().startswith(chapter)), None)
+    if start is None:
+        return []
+    found: list[str] = []
+    inside = False
+    for clause in qna[start + 1 :]:
+        text = clause.text.strip()
+        if text[:1] in _ROMAN:
+            break  # 다음 장
+        question = _QNA_QUESTION.match(text)
+        if question:
+            if inside:
+                break  # 다음 질문
+            inside = question.group(1) == number
+        if inside:
+            found.append(clause.clause_id)
+    return found
+
+
+def _mark_skips(bundles: list[Bundle], titles: dict[str, list[str]]) -> None:
+    """226이 조건 추출을 하지 않는 묶음에 이유를 단다."""
+    for bundle in bundles:
+        if bundle.clause_kind == ClauseKind.DATA:
+            bundle.skip_reason = "데이터 묶음(230에서 추출)"
+        elif bundle.clause_kind == ClauseKind.GUIDE:
+            bundle.skip_reason = "안내 묶음"
+    for bundle in bundles:
+        title = _normalize_title(bundle.section_path[-1]) if bundle.section_path else ""
+        if bundle.skip_reason or not any(h.search(title) for _, h in _CRITERIA_LINKS):
+            continue
+        own = set(bundle.clause_ids)
+        users = [
+            other.bundle_id
+            for other in bundles
+            if other is not bundle
+            and other.clause_kind == ClauseKind.CONDITION
+            and own & {a.clause_id for a in other.attachments}
+        ]
+        if users:
+            bundle.skip_reason = f"공통 기준 절: {', '.join(users)}의 참조로만 넣음"
+
+
+# 렌더링
+
+
+def _render_bundle(bundle: Bundle, index: _Index) -> str:
+    pages = ", ".join(str(p + 1) for p in bundle.page_indexes)
+    lines = [f"## {bundle.bundle_id} {' > '.join(bundle.section_path)} (쪽 {pages})"]
+    for cid in bundle.clause_ids:
+        lines += _render_clause(cid, index, indent="")
+    if bundle.attachments:
+        lines.append("### 같이 넣는 참조")
+        for attachment in bundle.attachments:
+            lines.append(f"- ({attachment.reason})")
+            lines += _render_clause(attachment.clause_id, index, indent="  ")
+    for ref in bundle.unresolved_refs:
+        lines.append(
+            f"- 참조 미해결: {ref.kind} {ref.target} ({ref.reason}) — {ref.from_clause_id}"
+        )
+    return "\n".join(lines)
+
+
+def _render_clause(clause_id: str, index: _Index, *, indent: str) -> list[str]:
+    """조항 1개. 표는 행마다, 재분할 항목은 블록 아래에 항목 id를 붙여 적는다."""
+    clause = index.clauses[clause_id]
+    page = f"{clause.page_index + 1}쪽" if clause.page_index is not None else "쪽 없음"
+    children = index.children.get(clause_id, [])
+    rows = [i for i in children if index.clauses[i].locator_kind == LocatorKind.PDF_TABLE_ROW]
+    if rows:
+        lines = [f"{indent}[{clause_id} · {page} · 표]"]
+        lines += [f"{indent}  [{r}] {index.clauses[r].text}" for r in rows]
+        return lines
+    lines = [f"{indent}[{clause_id} · {page}] {clause.text.strip()}"]
+    lines += [f"{indent}  [{i}] {index.clauses[i].text}" for i in children]
+    return lines
