@@ -1,0 +1,167 @@
+"""extract_rules: 가짜 LLM으로 재추출 횟수, 실패 이유 전달, 거절·외부 오류를 본다."""
+
+import json
+from types import SimpleNamespace
+
+import anthropic
+import httpx2
+import pytest
+
+from oinkoink_ai.core.config import Settings
+from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.extract import build_bundles, create_extract_client, extract_rules
+from oinkoink_ai.extract.convert import ObjectFailure
+from oinkoink_ai.extract.llm_models import LLMExtraction, LLMRule
+from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
+
+NV = "NV-TEST-1"
+MODEL = "claude-sonnet-5-5"
+
+
+@pytest.fixture
+def bundle(make_clause, make_document):
+    path = ["■ 입주자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 입주자격", path),
+        make_clause("C-aaaaaaaa-0002", "공고일 현재 무주택자. " + "가" * 300, path),
+    ]
+    return build_bundles(make_document(clauses))[0]
+
+
+def _output(*evidence: str) -> LLMExtraction:
+    rule = LLMRule(
+        key="R1",
+        apply_track_label="",
+        evidence_clause_ids=list(evidence or ["C-aaaaaaaa-0002"]),
+        stage="APPLY",
+        scope_unit_kind="NONE",
+        scope_unit_value="",
+        subject_label="신청자",
+        topic_code="HOUSING",
+        household_scope_key="",
+        condition_json=json.dumps(
+            {"cmp": "==", "left": {"user": "owns_house_self"}, "right": {"const": False}}
+        ),
+        base_date_json='{"notice": "notice_date"}',
+        effect_kind="ELIGIBLE",
+        effect_value="",
+        grade="REQUIRED",
+        method="ENGINE",
+        self_check_question="",
+        certainty="CONFIRMED",
+        conflict_group="",
+        fact_source="PUBLIC_RECORD",
+        source_label="무주택",
+    )
+    return LLMExtraction(rules=[rule], lookup_tables=[], household_scopes=[], unextracted=[])
+
+
+class FakeLLM:
+    """messages.parse만 흉내 낸다. 응답 목록을 차례로 돌려주고 받은 입력을 남긴다."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.contents: list[str] = []
+        self.messages = self
+
+    def parse(self, **kwargs):
+        self.contents.append(kwargs["messages"][0]["content"])
+        assert kwargs["output_format"] is LLMExtraction
+        assert kwargs["output_config"] == {"effort": "medium"}
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+def _reply(output: LLMExtraction | None, stop_reason: str = "end_turn"):
+    usage = SimpleNamespace(input_tokens=10000, output_tokens=5000)
+    return SimpleNamespace(
+        parsed_output=output, stop_reason=stop_reason, usage=usage, _request_id="req_1"
+    )
+
+
+def test_passes_on_first_attempt(bundle) -> None:
+    llm = FakeLLM(_reply(_output()))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+
+    assert len(llm.contents) == 1 and llm.contents[0] == bundle.text
+    assert [r.validation_status for r in result.rules] == [ValidationStatus.PASSED]
+    assert result.calls[0].est_credits == 600  # (10k + 5k) 토큰 × 40크레딧/1k
+    assert result.calls[0].request_id == "req_1"
+
+
+def test_retries_once_with_failure_reasons(bundle) -> None:
+    llm = FakeLLM(_reply(_output("C-zzzzzzzz-0001")), _reply(_output()))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+
+    assert len(llm.contents) == 2
+    assert "앞 추출의 검증 실패" in llm.contents[1]
+    assert "R1 NO_EVIDENCE: 없는 근거 id ['C-zzzzzzzz-0001']" in llm.contents[1]
+    assert [r.validation_status for r in result.rules] == [ValidationStatus.PASSED]
+    assert not result.failures and [c.attempt for c in result.calls] == [1, 2]
+
+
+def test_second_failure_is_kept_as_unresolved_without_third_call(bundle) -> None:
+    def always_fail(converted, bundle):
+        return [ObjectFailure("R1", FailureReason.NO_EVIDENCE, "숫자가 원문에 없음")]
+
+    llm = FakeLLM(_reply(_output()), _reply(_output()))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, validate=always_fail)
+
+    assert len(llm.contents) == 2  # 1회만 다시 뽑는다
+    assert "R1 NO_EVIDENCE: 숫자가 원문에 없음" in llm.contents[1]
+    assert result.rules[0].validation_status == ValidationStatus.UNRESOLVED
+    assert result.rules[0].failure_reasons == [FailureReason.NO_EVIDENCE]
+
+
+@pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
+def test_refusal_or_cut_output_is_retried_then_missing(bundle, stop_reason) -> None:
+    llm = FakeLLM(_reply(None, stop_reason), _reply(None, stop_reason))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+
+    assert len(llm.contents) == 2
+    assert result.is_output_missing and not result.rules
+    assert result.failures[0].reason == FailureReason.SCHEMA_INVALID
+    assert stop_reason in result.failures[0].detail
+
+
+def test_first_output_is_kept_when_retry_has_no_output(bundle) -> None:
+    llm = FakeLLM(_reply(_output("C-aaaaaaaa-0002", "C-zzzzzzzz-0001")), _reply(None, "refusal"))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+
+    assert not result.is_output_missing and len(result.calls) == 2
+    assert result.rules[0].failure_reasons == [FailureReason.NO_EVIDENCE]
+
+
+@pytest.mark.parametrize(("status", "retryable"), [(429, True), (529, True), (400, False)])
+def test_api_status_error_becomes_external_service_error(bundle, status, retryable) -> None:
+    response = httpx2.Response(
+        status, request=httpx2.Request("POST", "https://gms.test/v1/messages")
+    )
+    llm = FakeLLM(anthropic.APIStatusError("요청 실패", response=response, body=None))
+
+    with pytest.raises(ExternalServiceError) as caught:
+        extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+    assert (caught.value.status_code, caught.value.retryable) == (status, retryable)
+    assert len(llm.contents) == 1  # SDK·묶음 재시도 없이 바로 올린다
+
+
+def test_timeout_is_retryable(bundle) -> None:
+    llm = FakeLLM(anthropic.APITimeoutError(request=httpx2.Request("POST", "https://gms.test")))
+
+    with pytest.raises(ExternalServiceError) as caught:
+        extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+    assert caught.value.retryable and caught.value.status_code is None
+
+
+def test_extract_client_turns_off_sdk_retries() -> None:
+    settings = Settings(
+        gms_api_key="test-key-123456",
+        gms_base_url="https://gms.ssafy.io/gmsapi",
+        gms_max_retries=2,
+    )
+    client = create_extract_client(settings)
+
+    assert client.max_retries == 0
+    assert str(client.base_url).rstrip("/") == "https://gms.ssafy.io/gmsapi/api.anthropic.com"

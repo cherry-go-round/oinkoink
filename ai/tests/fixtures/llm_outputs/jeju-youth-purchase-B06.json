@@ -1,0 +1,407 @@
+{
+ "bundle_id": "B06",
+ "section_path": [
+  "2 입주자격 및 입주자 선정기준",
+  "■ 소득 · 자산 산정방법"
+ ],
+ "model": "claude-sonnet-5-5",
+ "prompt_version": "226-v1",
+ "attempts": [
+  {
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 10946,
+    "output_tokens": 7222
+   },
+   "request_id": "req_011CgUGqT6RkjJpS2AjQYKQr",
+   "output": {
+    "rules": [
+     {
+      "key": "rank1_welfare",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0030",
+       "C-b40127b8-0031",
+       "C-b40127b8-0031-r001",
+       "C-b40127b8-0041"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "1",
+      "subject_label": "1순위 수급자 등 자격",
+      "topic_code": "WELFARE_BASIC",
+      "household_scope_key": "",
+      "condition_json": "{\"any\":[{\"cmp\":\"==\",\"left\":{\"user\":\"is_basic_livelihood\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"user\":\"is_near_poverty\"},\"right\":{\"const\":true}}]}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "1",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "소득·자산 기준 1순위 (수급자 등 자격 확인)"
+     },
+     {
+      "key": "rank2_income",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0030",
+       "C-b40127b8-0031",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-b40127b8-0041",
+       "C-b40127b8-0035",
+       "C-b40127b8-0036",
+       "C-b40127b8-0036-r001",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "2",
+      "subject_label": "2순위 본인과 부모 월평균소득",
+      "topic_code": "INCOME_RANK2",
+      "household_scope_key": "rank2_income",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"agg\":\"sum\",\"member\":\"monthly_income\",\"scope\":\"rank2_income\"},\"right\":{\"lookup\":\"income_rank2\",\"key\":{\"household_size\":{\"derived\":\"household_size\",\"scope\":\"rank2_income\"}}}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "2순위 소득기준"
+     },
+     {
+      "key": "rank2_asset_total",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0030",
+       "C-b40127b8-0031",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-b40127b8-0041",
+       "C-b40127b8-0035",
+       "C-b40127b8-0036",
+       "C-b40127b8-0036-r002",
+       "C-b40127b8-0036-r003",
+       "C-b40127b8-0036-r004",
+       "C-b40127b8-0036-r005",
+       "C-b40127b8-0036-r006",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "2",
+      "subject_label": "2순위 총자산 기준",
+      "topic_code": "ASSET_RANK2",
+      "household_scope_key": "rank2_asset",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"agg\":\"sum\",\"member\":\"total_asset\",\"scope\":\"rank2_asset\"},\"right\":{\"const\":345000000,\"unit\":\"KRW\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "2순위 자산기준(국민임대 총자산)"
+     },
+     {
+      "key": "rank2_car",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0030",
+       "C-b40127b8-0031",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-b40127b8-0041",
+       "C-b40127b8-0035",
+       "C-b40127b8-0036",
+       "C-b40127b8-0036-r007",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "2",
+      "subject_label": "2순위 자동차가액 기준",
+      "topic_code": "CAR_RANK2",
+      "household_scope_key": "rank2_asset",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"agg\":\"max\",\"member\":\"car_value\",\"scope\":\"rank2_asset\"},\"right\":{\"const\":45420000,\"unit\":\"KRW\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "2순위 자산기준(자동차)"
+     },
+     {
+      "key": "rank3_income",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0030",
+       "C-b40127b8-0031",
+       "C-b40127b8-0031-r003",
+       "C-b40127b8-0032",
+       "C-b40127b8-0041",
+       "C-b40127b8-0035",
+       "C-b40127b8-0036",
+       "C-b40127b8-0036-r001"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "3",
+      "subject_label": "3순위 본인 월평균소득",
+      "topic_code": "INCOME_RANK3",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"user\":\"monthly_income\"},\"right\":{\"const\":4576036,\"unit\":\"KRW/month\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "3순위 소득기준"
+     },
+     {
+      "key": "rank3_asset_total",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0030",
+       "C-b40127b8-0031",
+       "C-b40127b8-0031-r003",
+       "C-b40127b8-0041",
+       "C-b40127b8-0035",
+       "C-b40127b8-0036",
+       "C-b40127b8-0036-r002",
+       "C-b40127b8-0036-r003",
+       "C-b40127b8-0036-r004",
+       "C-b40127b8-0036-r005",
+       "C-b40127b8-0036-r006"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "3",
+      "subject_label": "3순위 총자산 기준",
+      "topic_code": "ASSET_RANK3",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"user\":\"total_asset\"},\"right\":{\"const\":251000000,\"unit\":\"KRW\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "3순위 자산기준(행복주택 청년 총자산)"
+     },
+     {
+      "key": "rank3_car",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0030",
+       "C-b40127b8-0031",
+       "C-b40127b8-0031-r003",
+       "C-b40127b8-0041",
+       "C-b40127b8-0035",
+       "C-b40127b8-0036",
+       "C-b40127b8-0036-r007"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "3",
+      "subject_label": "3순위 자동차가액 기준",
+      "topic_code": "CAR_RANK3",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"user\":\"car_value\"},\"right\":{\"const\":45420000,\"unit\":\"KRW\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "3순위 자산기준(자동차)"
+     }
+    ],
+    "lookup_tables": [
+     {
+      "key": "income_rank2",
+      "table_kind": "INCOME_THRESHOLD",
+      "variant_code": "RANK2",
+      "apply_track_label": "",
+      "source_clause_id": "C-b40127b8-0031",
+      "axes": [
+       {
+        "name": "household_size",
+        "values": [
+         "1",
+         "2",
+         "3"
+        ]
+       }
+      ],
+      "cells": [
+       {
+        "key": [
+         "1"
+        ],
+        "value": 4576036.0
+       },
+       {
+        "key": [
+         "2"
+        ],
+        "value": 6452897.0
+       },
+       {
+        "key": [
+         "3"
+        ],
+        "value": 8168429.0
+       }
+      ],
+      "unit": "KRW/month",
+      "origin": "IN_NOTICE",
+      "source_label": "2순위 도시근로자 가구원수별 월평균소득 100% (1인 20%p, 2인 10%p 가산)",
+      "evidence_clause_ids": [
+       "C-b40127b8-0031",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032"
+      ]
+     }
+    ],
+    "household_scopes": [
+     {
+      "key": "rank2_income",
+      "apply_track_label": "",
+      "item": "INCOME",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "SELF",
+        "condition_json": ""
+       },
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}]}"
+       }
+      ],
+      "exceptions": [],
+      "source_label": "2순위 본인과 부모 (소득)",
+      "evidence_clause_ids": [
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     },
+     {
+      "key": "rank2_asset",
+      "apply_track_label": "",
+      "item": "ASSET",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "SELF",
+        "condition_json": ""
+       },
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}]}"
+       }
+      ],
+      "exceptions": [],
+      "source_label": "2순위 본인과 부모 (자산)",
+      "evidence_clause_ids": [
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     }
+    ],
+    "unextracted": [
+     "[C-b40127b8-0034] ■ 소득 · 자산 산정방법 제목 — 데이터(230)",
+     "[C-b40127b8-0037] 소득·자산 산정방법 상세는 첨부물 참조 — 데이터(230)",
+     "[C-b40127b8-0032] 신청 후 순위 변경 불가, 2순위 신청 시 부모 인적사항 필수 기입 — 절차 데이터(230)",
+     "[C-52279bd5-0005-r004] 부모 사망 시 검증대상 없음·부모 무주택 — 부모 이혼·비혼·재혼 시 범위(같은 등본 등재, 세대분리 직전 동거 부모 선택, 주민등록초본 판단)는 세대원 컬럼으로 완전히 표현할 수 없어 2순위 규칙은 NEEDS_REVIEW",
+     "[C-52279bd5-0005-r005] 부모 이혼 시 등본 등재 부모 또는 세대 분리 직전 동거 부모 선정 — 세대범위 구성원 조건으로 표현 불가",
+     "[C-52279bd5-0005-r006] 이혼 후 사망 시 부모 없음 간주 — 컬럼 표현 한계",
+     "[C-52279bd5-0005-r008] 부모 비혼 시 이혼 기준 적용 (혼인관계증명서 확인) — 컬럼 표현 한계"
+    ]
+   }
+  }
+ ]
+}
