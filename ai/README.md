@@ -99,6 +99,7 @@ ai/
     ├── test_health.py
     ├── core/        # 설정·재시도·로그 가림
     ├── parse/       # 파싱 후처리 단계별·제주 청년매입 공고 전체
+    ├── extract/     # 묶기·LLM 출력 변환·재추출(가짜 LLM), 제주 실제 GMS 출력 다시 돌리기
     ├── store/       # S3 저장 (botocore Stubber, 실제 S3 호출 없음)
     ├── schema/      # 스키마 모델·JSON Schema·추출 샘플
     ├── judgment/    # 판정 정답 케이스
