@@ -5,13 +5,15 @@ description = "어디살까 AI 서버: 공고 수집·파싱·규칙 추출·자
 readme = "README.md"
 # CI 이미지(python:3.12-slim)와 Dockerfile(S15P31A303-50)의 Python과 같은 minor로 고정한다
 requires-python = ">=3.12,<3.13"
-# 설정·외부 호출 기반(S15P31A303-224)까지. S3·DB 드라이버는 쓰는 티켓(228)에서 추가한다
+# 설정·외부 호출(224), S3·PDF(225)까지. DB 드라이버는 쓰는 티켓(228)에서 추가한다
 dependencies = [
     "anthropic>=2.3.0",
+    "boto3>=1.43.120",  # S3 (parsed/ 등, 157 경로 규칙)
     "fastapi>=0.162.0",
     "httpx2>=2.16.0",  # Upstage 호출. anthropic SDK·FastAPI TestClient도 이것을 쓴다
     "pydantic>=2.14",
     "pydantic-settings>=2.16.1",
+    "pypdf>=6.21.3",  # 쪽 수·열람 암호 확인, 100쪽 넘는 PDF 나누기
     "tenacity>=9.2.1",
     "uvicorn[standard]>=0.54.0",
 ]
