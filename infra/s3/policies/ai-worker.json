@@ -1,0 +1,29 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListOwnPrefixes",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::oinkoink-dev-notice-files",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": ["raw/*", "converted/*", "parsed/*", "snapshot/*", "runs/*", "test/*"]
+        }
+      }
+    },
+    {
+      "Sid": "ReadWriteObjectsNoDelete",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": [
+        "arn:aws:s3:::oinkoink-dev-notice-files/raw/*",
+        "arn:aws:s3:::oinkoink-dev-notice-files/converted/*",
+        "arn:aws:s3:::oinkoink-dev-notice-files/parsed/*",
+        "arn:aws:s3:::oinkoink-dev-notice-files/snapshot/*",
+        "arn:aws:s3:::oinkoink-dev-notice-files/runs/*",
+        "arn:aws:s3:::oinkoink-dev-notice-files/test/*"
+      ]
+    }
+  ]
+}
