@@ -65,7 +65,7 @@ S3_BUCKET=oinkoink-dev-notice-files
 ```
 
 - 이름은 AWS SDK 기본값이라 Java·Python 모두 코드에 키를 적지 않고 그대로 읽는다.
-- 권한: `sudo chmod 600`, 소유자 `ubuntu`. 다른 사용자는 읽지 못하게 한다.
+- 권한: 소유자 `ubuntu`, 그룹 `gitlab-runner`, `640`. 자동 배포(`deploy-backend`)는 `gitlab-runner` 사용자로 `docker compose`를 실행하고, compose는 env 파일을 실행한 사용자 권한으로 읽는다. 그룹 읽기가 없으면 배포가 `permission denied`로 실패한다(`required: false`는 파일이 없을 때만 넘어간다). 그 밖의 사용자는 읽지 못한다.
 - backend 컨테이너에는 다음 배포(또는 `docker compose up -d`) 때 들어간다.
 
 ## 처음 만들기 (AWS 콘솔, 사람이 한다)
@@ -81,7 +81,7 @@ S3_BUCKET=oinkoink-dev-notice-files
    sudo mkdir -p /opt/oinkoink/env
    sudo nano /opt/oinkoink/env/ai-worker.env   # 위 형식, oinkoink-ai-worker 키
    sudo nano /opt/oinkoink/env/backend.env     # 위 형식, oinkoink-backend 키
-   sudo chown ubuntu:ubuntu /opt/oinkoink/env/*.env && sudo chmod 600 /opt/oinkoink/env/*.env
+   sudo chown ubuntu:gitlab-runner /opt/oinkoink/env/*.env && sudo chmod 640 /opt/oinkoink/env/*.env
    ```
 
    값에 `<` `>`·따옴표·띄어쓰기를 넣지 않는다. 키 값을 화면에 띄우지 않고 길이만 확인한다(액세스 키 20, 비밀 키 40이면 정상).
