@@ -1,23 +1,3 @@
-import { StyleSheet, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { HomeScreen } from '@/features/home/screens/HomeScreen';
 
-export default function HomeScreen() {
-  return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>어디살까</Text>
-    </SafeAreaView>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ffffff',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '600',
-  },
-});
+export default HomeScreen;

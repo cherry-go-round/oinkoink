@@ -1,0 +1,62 @@
+// 'YYYY-MM-DD' 날짜 문자열 계산. 시간대 영향을 받지 않도록 UTC 자정 기준으로만 다룬다.
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const;
+
+export type DateKey = string;
+
+function parseDateKey(dateKey: DateKey): Date {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function formatDateKey(date: Date): DateKey {
+  return date.toISOString().slice(0, 10);
+}
+
+/** 날짜를 days일만큼 앞뒤로 옮긴다. 음수면 과거. */
+export function shiftDate(dateKey: DateKey, days: number): DateKey {
+  return formatDateKey(new Date(parseDateKey(dateKey).getTime() + days * DAY_MS));
+}
+
+/** 그 날짜가 속한 주의 일요일. */
+export function getWeekStart(dateKey: DateKey): DateKey {
+  return shiftDate(dateKey, -parseDateKey(dateKey).getUTCDay());
+}
+
+/** 일요일부터 토요일까지 7일. */
+export function listWeekDates(weekStart: DateKey): DateKey[] {
+  return Array.from({ length: 7 }, (_, index) => shiftDate(weekStart, index));
+}
+
+export function getDayOfMonth(dateKey: DateKey): number {
+  return parseDateKey(dateKey).getUTCDate();
+}
+
+/** `to`가 `from`보다 며칠 뒤인지. 지난 날짜면 음수. */
+export function getDayDiff(from: DateKey, to: DateKey): number {
+  return Math.round((parseDateKey(to).getTime() - parseDateKey(from).getTime()) / DAY_MS);
+}
+
+/** 예: '10월 30일 금요일' */
+export function formatMonthDayWeekday(dateKey: DateKey): string {
+  const date = parseDateKey(dateKey);
+  return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 ${WEEKDAY_LABELS[date.getUTCDay()]}요일`;
+}
+
+/** MM.DD. 예: '10.30', '09.05' */
+export function formatMonthDotDay(dateKey: DateKey): string {
+  return dateKey.slice(5).replace('-', '.');
+}
+
+/** 예: '10월 25일 – 31일', 달이 바뀌면 '10월 29일 – 11월 4일' */
+export function formatWeekRange(weekStart: DateKey): string {
+  const start = parseDateKey(weekStart);
+  const end = parseDateKey(shiftDate(weekStart, 6));
+  const startLabel = `${start.getUTCMonth() + 1}월 ${start.getUTCDate()}일`;
+  const endLabel =
+    start.getUTCMonth() === end.getUTCMonth()
+      ? `${end.getUTCDate()}일`
+      : `${end.getUTCMonth() + 1}월 ${end.getUTCDate()}일`;
+  return `${startLabel} – ${endLabel}`;
+}
