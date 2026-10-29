@@ -1,0 +1,309 @@
+"""판정 엔진 조건식 해석(S15P31A303-271)을 U4 정답 10건과 단위 케이스로 검사한다.
+
+U4 정답(182)의 조건마다 결과·사유·대표 사유·근거 조항·counted·순위 묶음이 엔진 결과와 같아야 한다.
+빠진 칸은 집합으로, 표기 태그는 INPUT_BASED를 빼고 비교한다. 182 정답은 USER_INPUT 규칙에도
+INPUT_BASED를 붙였고 고치는 일은 -272다(-270 Q3).
+"""
+
+import copy
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import TypeAdapter
+
+from oinkoink_ai.judgment import (
+    DetailRequest,
+    JudgmentContext,
+    evaluate_expr,
+    evaluate_rule,
+    evaluate_track_rules,
+    list_used_fields,
+)
+from oinkoink_ai.schema import ExtractionResult
+from oinkoink_ai.schema.expr import Expr
+from oinkoink_ai.schema.models import Rule
+
+TESTS_DIR = Path(__file__).parents[1]
+CASE_DIR = TESTS_DIR / "fixtures" / "judgment_cases"
+SAMPLE_DIR = TESTS_DIR / "fixtures" / "extraction_samples"
+CASE_PATHS = sorted(CASE_DIR.glob("*.json"))
+EXPR = TypeAdapter(Expr)
+
+
+def load_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def build_case_input(case: dict) -> dict:
+    """바탕 샘플에 patch를 입힌 판정 입력. test_cases.py(182)와 같은 규칙이다.
+    테스트 파일끼리 import하지 않는 구성(--import-mode=importlib)이라 여기에도 둔다."""
+    sample = copy.deepcopy(load_json(SAMPLE_DIR / f"{case['base']}.json"))
+    for kind, ops in case["patch"].items():
+        key = f"{kind}_id"
+        rows = [r for r in sample.get(kind, []) if r[key] not in ops.get("remove", [])]
+        for new in ops.get("replace", []):
+            rows[[r[key] for r in rows].index(new[key])] = new
+        sample[kind] = rows + ops.get("add", [])
+    return sample
+
+
+def build_context(case: dict) -> JudgmentContext:
+    extraction = ExtractionResult.model_validate(build_case_input(case))
+    return JudgmentContext.create(extraction, DetailRequest.model_validate(case["request"]))
+
+
+# ---- U4 정답 --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("path", CASE_PATHS, ids=[p.stem for p in CASE_PATHS])
+def test_conditions_match_u4_answers(path: Path) -> None:
+    case = load_json(path)
+    ctx = build_context(case)
+    for track in case["expected"]["tracks"]:
+        evaluations = evaluate_track_rules(ctx, track["apply_track_id"])
+        expected = {c["rule_id"]: c for c in track["conditions"]}
+        assert [e.rule_id for e in evaluations] == list(expected)
+        for e in evaluations:
+            c = expected[e.rule_id]
+            scope_unit = e.rule.scope_unit.model_dump() if e.rule.scope_unit else None
+            actual = {
+                "result": e.result,
+                "reasons": list(e.reasons),
+                "main_reason": e.main_reason,
+                "evidence_clause_ids": e.evidence_clause_ids,
+                "counted": e.counted,
+                "scope_unit": scope_unit,
+                "missing_fields": set(e.missing_fields),
+                "tags": set(e.tags) - {"INPUT_BASED"},
+            }
+            answer = {key: c[key] for key in actual} | {
+                "missing_fields": set(c["missing_fields"]),
+                "tags": set(c["tags"]) - {"INPUT_BASED"},
+            }
+            assert actual == answer, e.rule_id
+
+
+# ---- 단위 케이스 ----------------------------------------------------------
+# 제주 청년매입(U4-01 요청)을 바탕으로 사람 정보·조건식만 바꿔 본다
+
+BASE_CASE = load_json(CASE_DIR / "U4-01.json")
+
+
+def make_context(
+    facts: dict[str, Any] | None = None,
+    members: list[dict] | None = None,
+    extra: dict[str, Any] | None = None,
+    sample: dict | None = None,
+) -> JudgmentContext:
+    request = copy.deepcopy(BASE_CASE["request"])
+    if facts is not None:
+        request["person"]["facts"] = facts
+    if members is not None:
+        request["person"]["members"] = members
+    request.update(extra or {})
+    extraction = ExtractionResult.model_validate(sample or build_case_input(BASE_CASE))
+    return JudgmentContext.create(extraction, DetailRequest.model_validate(request))
+
+
+def run(expr: dict, ctx: JudgmentContext | None = None) -> tuple[str, tuple, tuple]:
+    outcome = evaluate_expr(EXPR.validate_python(expr), ctx or make_context())
+    return outcome.result, outcome.reasons, outcome.missing_fields
+
+
+def cmp(left: dict, op: str, right: dict) -> dict:
+    return {"cmp": op, "left": left, "right": right}
+
+
+def user(name: str) -> dict:
+    return {"user": name}
+
+
+def const(value: Any, unit: str | None = None) -> dict:
+    return {"const": value} | ({"unit": unit} if unit else {})
+
+
+def parent(member_id: str, **facts: Any) -> dict:
+    base = {
+        "alive": True,
+        "parents_divorced": False,
+        "same_registry": False,
+        "lived_with_before_split": False,
+    }
+    return {"member_id": member_id, "relation": "PARENT", "facts": base | facts}
+
+
+TRUE = cmp(const(1), "==", const(1))
+FALSE = cmp(const(1), "==", const(2))
+MISSING = cmp(user("no_such_field"), "==", const(1))
+
+
+def test_all_any_not_follow_d1() -> None:
+    assert run({"all": [TRUE, MISSING, FALSE]})[0] == "NOT_MET"
+    assert run({"all": [TRUE, MISSING]}) == ("NEEDS_INPUT", ("FIELD_MISSING",), ("no_such_field",))
+    assert run({"any": [FALSE, MISSING, TRUE]})[0] == "MET"
+    assert run({"any": [FALSE, MISSING]})[0] == "NEEDS_INPUT"
+    assert run({"not": TRUE})[0] == "NOT_MET"
+    assert run({"not": MISSING})[0] == "NEEDS_INPUT"
+
+
+def test_missing_wins_over_unknown_in_one_comparison() -> None:
+    """빠짐 → NEEDS_INPUT, 모름 → NEEDS_REVIEW, 둘 다면 빠짐(D2). 0은 값이다."""
+    base = make_context(facts={"n": 0})
+    request = base.request.model_copy(deep=True)
+    request.person.unknown_fields = ["owns_house_self"]
+    ctx = JudgmentContext.create(base.extraction, request)
+    assert run(cmp(user("owns_house_self"), "==", user("no_such_field")), ctx)[0] == "NEEDS_INPUT"
+    assert run(cmp(user("owns_house_self"), "==", const(False)), ctx) == (
+        "NEEDS_REVIEW",
+        ("USER_UNKNOWN",),
+        (),
+    )
+    assert run(cmp(user("n"), "==", const(0)), ctx)[0] == "MET"
+
+
+def test_between_in_context_selected_points_selected() -> None:
+    ctx = make_context(
+        facts={"n": 5, "kind": "A"},
+        extra={"selected": {"house_type": "59A"}, "points_selected": ["POINTS_X"]},
+    )
+    assert run({"between": user("n"), "min": const(5), "max": const(7)}, ctx)[0] == "MET"
+    assert run({"in": user("kind"), "set": ["B", "C"]}, ctx)[0] == "NOT_MET"
+    assert run(cmp({"context": "apply_date"}, "==", const("2026-10-20")), ctx)[0] == "MET"
+    assert run(cmp({"selected": "house_type"}, "==", const("59A")), ctx)[0] == "MET"
+    assert run(cmp({"selected": "recruit_unit"}, "==", const("X")), ctx)[1:] == (
+        ("FIELD_MISSING",),
+        ("recruit_unit",),
+    )
+    assert run(cmp({"points_selected": "POINTS_X"}, "==", const(True)), ctx)[0] == "MET"
+
+
+def test_age_counts_birthday() -> None:
+    """만 나이는 생일이 지났는지까지 본다(D6). 공고일은 제주 샘플 2026-10-02다."""
+    age = {
+        "date_diff": {"from": user("birth_date"), "to": {"notice": "notice_date"}, "unit": "years"}
+    }
+    before = make_context(facts={"birth_date": "1996-10-03"})
+    on = make_context(facts={"birth_date": "1996-10-02"})
+    assert make_context().notice_version.notice_date == date(2026, 10, 2)
+    assert run(cmp(age, "<", const(30, "years")), before)[0] == "MET"
+    assert run(cmp(age, "<", const(30, "years")), on)[0] == "NOT_MET"
+
+
+def test_sum_lists_every_missing_member() -> None:
+    """합계에 빠진 세대원이 있으면 빠진 칸을 모두 적는다(D3 1차)."""
+    ctx = make_context(
+        facts={"monthly_income": 1},
+        members=[parent("M1"), parent("M2", monthly_income=1)],
+    )
+    expr = cmp(
+        {"agg": "sum", "member": "monthly_income", "scope": "HS-M08-self-parents"},
+        "<=",
+        const(10),
+    )
+    assert run(expr, ctx) == ("NEEDS_INPUT", ("FIELD_MISSING",), ("M1.monthly_income",))
+
+
+def test_member_condition_missing_makes_member_uncertain() -> None:
+    """구성원 조건 칸이 빠지면 포함 여부 모름 → 그 칸을 묻는다(D4). 결과를 못 바꾸면 묻지 않는다."""
+    m1 = parent("M1", owns_house=True)
+    del m1["facts"]["alive"]
+    ctx = make_context(members=[m1])
+    owns = {
+        "quantify": "all",
+        "scope": "HS-M08-parents",
+        "where": cmp({"member": "owns_house"}, "==", const(False)),
+    }
+    assert run(owns, ctx) == ("NEEDS_INPUT", ("FIELD_MISSING",), ("M1.alive",))
+    m1["facts"]["owns_house"] = False
+    assert run(owns, make_context(members=[m1]))[0] == "MET"
+
+
+def test_empty_scope_and_not_applicable() -> None:
+    """세대원 0명: all → MET, any → NOT_MET. 세대범위만 읽는 규칙은 해당 없음(D5)."""
+    ctx = make_context(members=[])
+    where = cmp({"member": "owns_house"}, "==", const(False))
+    assert run({"quantify": "all", "scope": "HS-M08-parents", "where": where}, ctx)[0] == "MET"
+    assert run({"quantify": "any", "scope": "HS-M08-parents", "where": where}, ctx)[0] == "NOT_MET"
+    rule = next(r for r in ctx.extraction.rule if r.rule_id == "R-M08-12")
+    assert evaluate_rule(rule, ctx).result == "NOT_APPLICABLE"
+    # 본인 값도 읽는 규칙은 해당 없음이 아니다
+    rule = next(r for r in ctx.extraction.rule if r.rule_id == "R-M08-05")
+    assert evaluate_rule(rule, ctx).result == "NOT_MET"
+
+
+def test_lookup_out_of_table_and_unit_mismatch_are_unsupported() -> None:
+    lookup = {"lookup": "LT-M08-income100", "key": {"household_size": const(9)}}
+    assert run(cmp(const(1), "<=", lookup)) == ("NEEDS_REVIEW", ("UNSUPPORTED",), ())
+    lookup["key"]["household_size"] = const(3)
+    assert run(cmp(const(8168429), "<=", lookup))[0] == "MET"
+    assert run(cmp(const(1, "KRW"), "<=", lookup))[1] == ("UNSUPPORTED",)
+    lookup["key"]["household_size"] = user("no_such_field")
+    assert run(cmp(const(1), "<=", lookup))[0] == "NEEDS_INPUT"
+
+
+def test_unit_attr_and_doc_state_are_unsupported() -> None:
+    assert run(cmp({"unit_attr": "gu"}, "==", const("x")))[1] == ("UNSUPPORTED",)
+    assert run(cmp({"doc_state": "DR-1"}, "==", const("x")))[1] == ("UNSUPPORTED",)
+
+
+def _jeju_rule(rule_id: str, **changes: Any) -> dict:
+    rule = next(r for r in build_case_input(BASE_CASE)["rule"] if r["rule_id"] == rule_id)
+    return copy.deepcopy(rule) | changes
+
+
+def test_certainty_needs_review_blocks_met() -> None:
+    """확정도 NEEDS_REVIEW 규칙은 MET을 내지 않는다(D12, 사유는 -270 Q2 임시)."""
+    rule = Rule.model_validate(_jeju_rule("R-M08-03", certainty="NEEDS_REVIEW"))
+    e = evaluate_rule(rule, make_context())
+    assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("NO_EVIDENCE",))
+
+
+def test_self_check_answers() -> None:
+    rule = Rule.model_validate(_jeju_rule("R-M08-04"))
+    assert evaluate_rule(rule, make_context()).tags == ("SELF_ANSWER",)
+    e = evaluate_rule(rule, make_context(extra={"self_check_answers": {}}))
+    assert (e.result, e.reasons) == ("NEEDS_INPUT", ("ANSWER_MISSING",))
+    e = evaluate_rule(rule, make_context(extra={"self_check_answers": {"R-M08-04": "NO"}}))
+    assert e.result == "NOT_MET"
+
+
+def test_apply_date_base_date_tags_today_apply() -> None:
+    rule = Rule.model_validate(_jeju_rule("R-M08-03", base_date={"context": "apply_date"}))
+    assert "TODAY_APPLY" in evaluate_rule(rule, make_context()).tags
+
+
+def test_conflict_with_different_results_needs_review() -> None:
+    """같은 충돌 묶음의 확정 결과가 다르면 모두 NEEDS_REVIEW(D11).
+    기준일 후보끼리면 BASE_DATE_UNKNOWN(D7)."""
+    sample = build_case_input(BASE_CASE)
+    age = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-03")
+    age["conflict_group"] = "CG-1"
+    other = copy.deepcopy(age) | {"rule_id": "R-M08-90", "source_order": 90}
+    other["condition"] = FALSE
+    sample["rule"].append(other)
+    evaluations = evaluate_track_rules(make_context(sample=sample), age["apply_track_id"])
+    pair = [e for e in evaluations if e.rule.conflict_group == "CG-1"]
+    assert [(e.result, e.reasons) for e in pair] == [("NEEDS_REVIEW", ("CLAUSE_CONFLICT",))] * 2
+
+    other["base_date"] = {"const": "2000-01-01"}
+    evaluations = evaluate_track_rules(make_context(sample=sample), age["apply_track_id"])
+    pair = [e for e in evaluations if e.rule.conflict_group == "CG-1"]
+    assert [e.reasons for e in pair] == [("BASE_DATE_UNKNOWN",)] * 2
+
+    # 결과가 같으면 CONFLICT_SAME_RESULT
+    other["condition"] = copy.deepcopy(age["condition"])
+    evaluations = evaluate_track_rules(make_context(sample=sample), age["apply_track_id"])
+    pair = [e for e in evaluations if e.rule.conflict_group == "CG-1"]
+    assert [(e.result, "CONFLICT_SAME_RESULT" in e.tags) for e in pair] == [("MET", True)] * 2
+
+
+def test_list_used_fields() -> None:
+    rule = next(r for r in make_context().extraction.rule if r.rule_id == "R-M08-05")
+    assert list_used_fields(rule.condition) == [
+        "is_basic_livelihood",
+        "same_registry",
+        "birth_date",
+    ]
