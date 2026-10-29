@@ -2,7 +2,7 @@
 
 LLM 추출 결과의 형식을 Pydantic 모델로 정의한다. 관련 기능: SYS-05~06.
 
-기준 명세: 「공고 규칙 추출 결과 데이터 스키마 (ver1.2)」(S15P31A303-153). 명세가 바뀌면 모델과 JSON Schema 파일을 함께 고친다.
+기준 명세: 「공고 규칙 추출 결과 데이터 스키마 (ver1.5)」(S15P31A303-153, 3.2 칸 변경은 278). 명세가 바뀌면 모델과 JSON Schema 파일을 함께 고친다.
 
 ## 파일
 
@@ -10,7 +10,7 @@ LLM 추출 결과의 형식을 Pydantic 모델로 정의한다. 관련 기능: S
 | --- | --- | --- |
 | `codes.py` | 코드값 목록(`StrEnum`, 대문자 SNAKE_CASE) | 4.2, 4.3 표 안의 작은 목록 |
 | `expr.py` | 조건식 문법(노드 7종·피연산자 13종)과 공통 바탕 `SchemaModel` | 4.4 |
-| `models.py` | 주 객체 18개, 식별자 접두사, `SCHEMA_VERSION` | 4.1, 4.3 |
+| `models.py` | 주 객체 18개 + 정정 요약(change_summary), 식별자 접두사, `SCHEMA_VERSION` | 4.1, 4.3 |
 | `result.py` | `ExtractionResult`: 공고 버전 1개의 추출 결과 전체 | — |
 | `export.py` | JSON Schema 내보내기 | — |
 
@@ -24,7 +24,7 @@ LLM 추출 결과의 형식을 Pydantic 모델로 정의한다. 관련 기능: S
 
 ```sh
 cd ai
-uv run python -m oinkoink_ai.schema.export   # → ai/schema/extraction-result-1.2.schema.json
+uv run python -m oinkoink_ai.schema.export   # → ai/schema/extraction-result-1.5.schema.json
 ```
 
 ## 두지 않는 것
