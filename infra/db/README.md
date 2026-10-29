@@ -12,6 +12,7 @@
 | 접속 주소 (같은 네트워크) | `postgres:5432` |
 | DB 이름·계정 | `oinkoink` / `oinkoink` |
 | 비밀번호 | 서버 `/opt/oinkoink/env/postgres.env`에만 있다 |
+| 서버 폴더 | `/opt/oinkoink/db` (compose 파일 사본) |
 | 데이터 | Docker 볼륨 `oinkoink-db_pgdata` |
 | 메모리 제한 | 512MB |
 
@@ -41,11 +42,23 @@
 
    - 이 파일은 사람이 `docker compose`를 실행할 때만 읽는다. 자동 배포(`gitlab-runner`)는 읽지 않으므로 `600`이면 된다.
 
-2. 저장소 루트에서 띄운다.
+2. compose 파일을 서버 폴더 `/opt/oinkoink/db`로 가져온다. 머지된 파일은 배포 Runner가 서버에 받아 둔 저장소에서 복사한다(`infra/nginx/README.md` "서버 반영"과 같은 방식).
 
    ```bash
-   docker compose -f infra/db/compose.yaml up -d
+   # 배포 Runner가 받아 둔 저장소 찾기
+   REPO=$(sudo find /home/gitlab-runner/builds -type d -path "*/s15-final/S15P31A303" -prune 2>/dev/null | head -n 1); echo "$REPO"
+   # develop의 최신 머지 커밋과 같아야 한다. 다르면 develop의 배포 job이 아직 안 돈 것이다
+   sudo -u gitlab-runner git -C "$REPO" log -1 --oneline
+   sudo mkdir -p /opt/oinkoink/db && sudo cp "$REPO/infra/db/compose.yaml" /opt/oinkoink/db/compose.yaml && sudo chown -R ubuntu:ubuntu /opt/oinkoink/db
    ```
+
+3. 띄운다. 이후 명령은 모두 이 폴더에서 실행한다.
+
+   ```bash
+   cd /opt/oinkoink/db && docker compose config -q && docker compose up -d
+   ```
+
+`compose.yaml`이 바뀌어 머지되면 2번처럼 다시 복사하고 `docker compose up -d`를 실행한다. 설정이 바뀐 경우에만 컨테이너가 다시 만들어지고, 데이터는 볼륨에 남는다.
 
 > **주의**: `POSTGRES_*` 값은 **볼륨이 비어 있을 때 처음 한 번만** 쓰인다. 처음 띄운 뒤 env 파일의 비밀번호를 바꿔도 DB 비밀번호는 바뀌지 않는다. 바꾸려면 아래 "비밀번호 바꾸기"를 따른다.
 
@@ -82,9 +95,10 @@ SPRING_DATASOURCE_PASSWORD=비밀번호
 ## 끄기·다시 켜기
 
 ```bash
-docker compose -f infra/db/compose.yaml stop       # 끄기 (데이터 유지)
-docker compose -f infra/db/compose.yaml up -d      # 다시 켜기
-docker compose -f infra/db/compose.yaml down       # 컨테이너 삭제 (데이터는 볼륨에 유지)
+cd /opt/oinkoink/db
+docker compose stop       # 끄기 (데이터 유지)
+docker compose up -d      # 다시 켜기
+docker compose down       # 컨테이너 삭제 (데이터는 볼륨에 유지)
 ```
 
 ## 초기화 (데이터 전부 삭제)
@@ -92,8 +106,9 @@ docker compose -f infra/db/compose.yaml down       # 컨테이너 삭제 (데이
 ERD가 크게 바뀌어 처음부터 다시 만들 때만 쓴다. **되돌릴 수 없다.** 팀에 먼저 알린다.
 
 ```bash
-docker compose -f infra/db/compose.yaml down -v    # 컨테이너와 볼륨(데이터)을 함께 삭제
-docker compose -f infra/db/compose.yaml up -d      # 빈 DB로 다시 만든다
+cd /opt/oinkoink/db
+docker compose down -v    # 컨테이너와 볼륨(데이터)을 함께 삭제
+docker compose up -d      # 빈 DB로 다시 만든다
 ```
 
 다시 만든 뒤 백엔드를 재시작하면 Flyway가 테이블을 처음부터 만든다.
