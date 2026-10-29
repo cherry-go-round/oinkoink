@@ -10,6 +10,7 @@ from pydantic import Field
 from oinkoink_ai.schema.expr import SchemaModel
 from oinkoink_ai.schema.models import (
     ApplyTrack,
+    ChangeSummary,
     Clause,
     ConversionRule,
     DocRequirement,
@@ -51,3 +52,5 @@ class ExtractionResult(SchemaModel):
     schedule_item: list[ScheduleItem] = []
     notice_action: list[NoticeAction] = []
     duplicate_restriction: list[DuplicateRestriction] = []
+    # 이 버전이 정정이면 직전 버전과의 정정 요약(3.2 P20). 최초 버전은 비운다
+    change_summary: list[ChangeSummary] = []

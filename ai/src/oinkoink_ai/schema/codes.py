@@ -1,4 +1,4 @@
-"""코드값 목록. 스키마 ver1.2 4.2 값 목록과 4.3 표 안의 작은 목록이다.
+"""코드값 목록. 스키마 ver1.5 4.2 값 목록과 4.3 표 안의 작은 목록이다(3.2 P20·P26·P28 포함).
 
 코드값은 대문자 SNAKE_CASE다(SYS 확인 #61). 화면 표기는 명세 4.2를 본다.
 """
@@ -119,6 +119,13 @@ class LocatorKind(StrEnum):
     PDF_BLOCK = "PDF_BLOCK"
     PDF_TABLE_ROW = "PDF_TABLE_ROW"
     SHEET_ROW = "SHEET_ROW"
+
+
+class RowCoordSource(StrEnum):
+    """표 행 조항의 좌표 출처(3.2 P26). WORDS = 단어 좌표로 맞춘 행, TABLE = 표 상자 + 행 번호."""
+
+    WORDS = "WORDS"
+    TABLE = "TABLE"
 
 
 class ClauseKind(StrEnum):
@@ -348,6 +355,7 @@ class RestrictionReleaseEvent(StrEnum):
     WINNER_ANNOUNCE = "WINNER_ANNOUNCE"
     DOC_SUBMIT_END = "DOC_SUBMIT_END"
     CONTRACT = "CONTRACT"
+    WAITLIST_END = "WAITLIST_END"  # 예비 지위 종료(3.2 P28 제주 RESERVE_HOLD)
 
 
 class RestrictionTarget(StrEnum):
@@ -446,3 +454,27 @@ class DependencyTargetKind(StrEnum):
     HOUSEHOLD_SCOPE = "HOUSEHOLD_SCOPE"
     RECRUIT_UNIT_ATTR = "RECRUIT_UNIT_ATTR"
     SELECTED = "SELECTED"
+
+
+class ChangeSummaryStatus(StrEnum):
+    """정정 요약(change_summary) 상태(3.2 P20)."""
+
+    NOT_COMPUTED = "NOT_COMPUTED"
+    COMPUTED = "COMPUTED"
+    NO_DIFF = "NO_DIFF"
+    FAILED = "FAILED"
+
+
+class ChangeItemKind(StrEnum):
+    SCHEDULE = "SCHEDULE"
+    RENT = "RENT"
+    SUPPLY = "SUPPLY"
+    CONVERSION = "CONVERSION"
+    ELIGIBILITY = "ELIGIBILITY"
+    DOC = "DOC"
+
+
+class ChangeKind(StrEnum):
+    ADDED = "ADDED"
+    REMOVED = "REMOVED"
+    CHANGED = "CHANGED"

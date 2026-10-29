@@ -10,8 +10,10 @@
 실패 목록에만 남는다.
 """
 
+import hashlib
 import json
 import re
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -87,6 +89,7 @@ def convert_extraction(
     converter = _Converter(bundle, result, hs_ids, lt_ids)
     for scope in extraction.household_scopes:
         converter.add_household_scope(scope, hs_ids[scope.key], notice_version_id)
+    result.household_scopes = _separate_scope_keys(result.household_scopes)
     for table in extraction.lookup_tables:
         converter.add_lookup_table(table, lt_ids[table.key], notice_version_id)
     for order, rule in enumerate(extraction.rules, 1):
@@ -125,6 +128,19 @@ def apply_validation_statuses(
             )
         rules.append(rule)
     return replace(converted, rules=rules)
+
+
+def _separate_scope_keys(scopes: list[HouseholdScope]) -> list[HouseholdScope]:
+    """같은 경로·항목·구성원인데 적용 조건만 다른 세대범위는 키 끝에 조건식 해시 8자를 붙인다."""
+    counts = Counter(s.natural_key for s in scopes)
+    separated = []
+    for scope in scopes:
+        if counts[scope.natural_key] > 1:
+            when = scope.model_dump(mode="json", by_alias=True)["applies_when"]
+            digest = hashlib.sha256(json.dumps(when, sort_keys=True).encode()).hexdigest()[:8]
+            scope = scope.model_copy(update={"natural_key": f"{scope.natural_key}|{digest}"})
+        separated.append(scope)
+    return separated
 
 
 def _find_hash_prefix(bundle: Bundle) -> str:
@@ -226,7 +242,8 @@ class _Converter:
             "lookup_table_id": table_id,
             "notice_version_id": notice_version_id,
             "table_kind": table.table_kind,
-            "source_clause_id": source_id,
+            # LLM은 대표 표 조항 1개를 낸다. 여러 조항에 걸친 표는 P6b에서 합칠 때 늘린다(3.2 P27)
+            "source_clause_ids": [source_id],
             "axes": [
                 {"name": a.name, "values": [_parse_axis_value(v) for v in a.values]}
                 for a in table.axes
@@ -268,6 +285,13 @@ class _Converter:
             "exceptions": [{"source_label": text} for text in scope.exceptions] or None,
             "source_label": scope.source_label,
             "evidence_clause_ids": self.filter_evidence(scope.key, scope.evidence_clause_ids),
+            "natural_key": "|".join(
+                [
+                    _normalize_track(scope.apply_track_label),
+                    scope.item,
+                    ",".join(sorted({m.relation for m in scope.members})),
+                ]
+            ).upper(),
         }
         self.build(scope.key, HouseholdScope, values, self.result.household_scopes)
 

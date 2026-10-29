@@ -20,7 +20,7 @@ from oinkoink_ai.parse.pdf import EncryptedPdfError, PdfOpenError, split_pdf
 from oinkoink_ai.parse.sections import fill_section_paths
 from oinkoink_ai.parse.tables import build_table_rows, group_tables
 from oinkoink_ai.parse.text_hash import build_text_hash
-from oinkoink_ai.schema.codes import LocatorKind, ProcessingFailureDetail
+from oinkoink_ai.schema.codes import LocatorKind, ProcessingFailureDetail, RowCoordSource
 from oinkoink_ai.schema.models import Clause, Document
 from oinkoink_ai.store.object_store import (
     ObjectStore,
@@ -75,7 +75,7 @@ class ClauseExtra:
     html: str | None = None  # 표 블록의 원문 html
     item_marker: str | None = None  # 재분할 항목의 기호(①, ①-㉮ …)
     row_cells: list[str] | None = None  # 표 행의 칸 글자
-    row_coord_source: str | None = None  # 표 행 좌표 출처. 지금은 "table"(그 쪽 표 상자) 또는 None
+    # 표 행 좌표 출처는 스키마 칸 Clause.row_coord_source로 옮겼다(3.2 P26)
 
 
 @dataclass
@@ -221,17 +221,14 @@ def build_clauses(
                 table_index=row.group.table_index,
                 parent_clause_id=block_ids[block.seq],
                 row_index=row.row_index,
+                row_coord_source=RowCoordSource.TABLE if block.bbox else None,
                 text=row.text,
                 section_path=list(block.section_path),
                 clause_kind=classify_clause_kind(block.section_path),
                 topic=_topic(block.section_path),
                 text_hash=build_text_hash(" ".join(row.cells)),
             ),
-            ClauseExtra(
-                category="table_row",
-                row_cells=row.cells,
-                row_coord_source="table" if block.bbox else None,
-            ),
+            ClauseExtra(category="table_row", row_cells=row.cells),
         )
     return clauses, extras
 

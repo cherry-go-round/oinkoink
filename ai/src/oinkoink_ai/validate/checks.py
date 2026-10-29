@@ -173,7 +173,7 @@ def list_used_clause_ids(
     for scope in scopes:
         used.update(scope.evidence_clause_ids)
     for table in tables:
-        used.add(table.source_clause_id)
+        used.update(table.source_clause_ids)
         used.update(table.evidence_clause_ids)
     return used
 
@@ -203,7 +203,7 @@ def _check_rule_values(key: str, rule: Rule, clauses: list[Clause]) -> list[Obje
 
 def _check_table_cells(key: str, table: LookupTable, index: ClauseIndex) -> list[ObjectFailure]:
     clauses = index.list_clauses(
-        [table.source_clause_id, *table.evidence_clause_ids], with_children=True
+        [*table.source_clause_ids, *table.evidence_clause_ids], with_children=True
     )
     numbers = list_source_numbers(clauses)
     missing = [

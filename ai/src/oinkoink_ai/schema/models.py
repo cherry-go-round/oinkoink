@@ -1,5 +1,6 @@
-"""추출 결과 객체 모델. 스키마 ver1.2 4.3의 주 객체 18개다.
+"""추출 결과 객체 모델. 스키마 ver1.5 4.3의 주 객체 18개 + 정정 요약(3.2 P20)이다.
 
+3.2에서 채택한 칸 변경(P20~P34)을 넣었다(278). P32(기준일 후보)는 칸을 더하지 않는다.
 ● 필수 칸은 기본값 없이, ○ 선택 칸은 None 기본값으로 둔다.
 4.3에 "~이면 필수"라고 적힌 조건은 각 모델의 model_validator가 검사한다.
 객체 사이 참조(규칙 → 경로 등)와 숫자 원문 대조는 검증 단계(227)가 한다.
@@ -19,6 +20,9 @@ from oinkoink_ai.schema.codes import (
     ApplicantType,
     ApplyUnit,
     Certainty,
+    ChangeItemKind,
+    ChangeKind,
+    ChangeSummaryStatus,
     ClauseKind,
     CollectStatus,
     ConversionDirection,
@@ -59,6 +63,7 @@ from oinkoink_ai.schema.codes import (
     RestrictionCompareBasis,
     RestrictionReleaseEvent,
     RestrictionTarget,
+    RowCoordSource,
     RuleStage,
     ScheduleEvent,
     SchedulePattern,
@@ -73,7 +78,7 @@ from oinkoink_ai.schema.expr import Expr, Operand, SchemaModel
 
 # 공고 버전 schema_version 값. 판정 엔진은 모르는 버전을 계산하지 않고 NEEDS_REVIEW로 낸다
 # (judgment/gate.py)
-SCHEMA_VERSION = "1.2"
+SCHEMA_VERSION = "1.5"
 
 # 식별자. 4.1 접두사로 종류를 표시한다
 NoticeVersionId = Annotated[str, Field(pattern=r"^NV-\S+$")]
@@ -94,8 +99,11 @@ DocRequirementId = Annotated[str, Field(pattern=r"^DR-\S+$")]
 ScheduleItemId = Annotated[str, Field(pattern=r"^SI-\S+$")]
 NoticeActionId = Annotated[str, Field(pattern=r"^NA-\S+$")]
 DuplicateRestrictionId = Annotated[str, Field(pattern=r"^DX-\S+$")]
+ChangeSummaryId = Annotated[str, Field(pattern=r"^CS-\S+$")]
 
 EvidenceClauseIds = Annotated[list[ClauseId], Field(min_length=1)]
+# 적용 조건 키. 여러 값은 쉼표(RANK=2,3). |는 natural_key 칸 구분자라 쓰지 않는다(3.2 P30)
+AppliesIfKey = Annotated[str, Field(pattern=r"^[^|]*$")]
 RuleRevision = Annotated[int, Field(ge=0)]
 
 
@@ -112,6 +120,12 @@ DateOrDateTime = Annotated[date | datetime, BeforeValidator(_parse_date_or_datet
 def _require(is_required: bool, value: Any, message: str) -> None:
     if is_required and (value is None or value == []):
         raise ValueError(message)
+
+
+def _require_reasons(status: ValidationStatus, reasons: list[FailureReason] | None) -> None:
+    _require(
+        status == ValidationStatus.UNRESOLVED, reasons, "UNRESOLVED면 failure_reasons 1개 이상"
+    )
 
 
 class ExtractedModel(SchemaModel):
@@ -196,8 +210,11 @@ class ConversionLimit(SchemaModel):
 
 
 class IssueWindow(SchemaModel):
+    """발급 기준. base_date = 정정공고 등이 밝힌 발급 기준 날짜(3.2 P23)."""
+
     kind: IssueWindowKind
     days: int | None = None
+    base_date: date | None = None
 
     @model_validator(mode="after")
     def _check_days(self) -> IssueWindow:
@@ -256,7 +273,7 @@ class NoticeVersion(SchemaModel):
     processing_failure_detail: ProcessingFailureDetail | None = None
     is_revision: bool
     waitlist_inherited_from: str | None = None
-    schema_version: Literal["1.2"]
+    schema_version: Literal["1.5"]
     rule_revision: RuleRevision = 0
 
     @model_validator(mode="after")
@@ -304,6 +321,7 @@ class Clause(SchemaModel):
     parent_clause_id: ClauseId | None = None
     sheet_name: str | None = None
     row_index: int | None = Field(default=None, ge=1)
+    row_coord_source: RowCoordSource | None = None  # PDF_TABLE_ROW만(3.2 P26)
     text: str
     section_path: list[str]
     clause_kind: ClauseKind
@@ -315,6 +333,8 @@ class Clause(SchemaModel):
     def _check_locator_fields(self) -> Clause:
         is_pdf = self.locator_kind in (LocatorKind.PDF_BLOCK, LocatorKind.PDF_TABLE_ROW)
         _require(is_pdf, self.page_index, "PDF_BLOCK·PDF_TABLE_ROW면 page_index 필수")
+        if self.row_coord_source is not None and self.locator_kind != LocatorKind.PDF_TABLE_ROW:
+            raise ValueError("row_coord_source는 PDF_TABLE_ROW에만 쓴다")
         _require(
             self.locator_kind == LocatorKind.PDF_TABLE_ROW,
             self.table_index,
@@ -384,8 +404,16 @@ class House(ExtractedModel):
     dong: str | None = None
     ho: str | None = None
     exclusive_area_m2: float | None = None
+    # 일부 칸을 못 읽어도 행을 남기고 이 칸으로 표시한다(3.2 P31, 결정 59)
+    validation_status: ValidationStatus
+    failure_reasons: list[FailureReason] | None = None
     evidence_clause_ids: EvidenceClauseIds
     natural_key: str
+
+    @model_validator(mode="after")
+    def _check_conditional_fields(self) -> House:
+        _require_reasons(self.validation_status, self.failure_reasons)
+        return self
 
 
 class SupplyAllocation(ExtractedModel):
@@ -398,6 +426,8 @@ class SupplyAllocation(ExtractedModel):
     apply_track_id: ApplyTrackId
     units: int = Field(ge=1)
     waitlist_units: int | None = None
+    # 여러 경로가 같은 물량을 나눠 쓰면 같은 묶음 id. units에는 나눠 쓰는 총수를 적는다(3.2 P33)
+    allocation_group_id: str | None = None
     evidence_clause_ids: EvidenceClauseIds
     natural_key: str
 
@@ -426,6 +456,10 @@ class Rule(ExtractedModel):
     fact_source: FactSource
     validation_status: ValidationStatus
     failure_reasons: list[FailureReason] | None = None
+    # 배점 항목 코드·원문 이름(3.2 P34). 같은 항목 안에서는 하나만 친다. 요청 points_selected와
+    # 같은 코드다. "ADD_POINTS·SUBTRACT_POINTS면 필수" 검사는 추출이 채우게 되는 229에서 켠다
+    points_item: str | None = None
+    points_item_label: str | None = None
     source_order: int
     source_label: str
     natural_key: str
@@ -442,11 +476,7 @@ class Rule(ExtractedModel):
             self.self_check_options,
             "CHOICE면 self_check_options 필수",
         )
-        _require(
-            self.validation_status == ValidationStatus.UNRESOLVED,
-            self.failure_reasons,
-            "UNRESOLVED면 failure_reasons 1개 이상",
-        )
+        _require_reasons(self.validation_status, self.failure_reasons)
         return self
 
 
@@ -491,6 +521,9 @@ class HouseholdScope(ExtractedModel):
     exceptions: list[dict[str, Any]] | None = None
     source_label: str
     evidence_clause_ids: EvidenceClauseIds
+    # 버전 사이에 같은 범위를 찾는 키(3.2 P22): {경로 표기}|{item}|{구성원 관계(정렬)}.
+    # 같은 경로·항목인데 적용 조건만 다른 범위가 있으면 끝에 조건식 해시 8자를 붙인다
+    natural_key: str
 
 
 class LookupTable(ExtractedModel):
@@ -499,7 +532,8 @@ class LookupTable(ExtractedModel):
     lookup_table_id: LookupTableId
     notice_version_id: NoticeVersionId
     table_kind: LookupTableKind
-    source_clause_id: ClauseId
+    # 원본 표 조항. 표가 여러 조항(쪽)에 걸치면 모두 적는다(3.2 P27). 첫 번째가 대표 조항이다
+    source_clause_ids: EvidenceClauseIds
     axes: list[LookupAxis]
     cells: dict[str, int | float | str]
     unit: str
@@ -520,7 +554,7 @@ class RentCondition(ExtractedModel):
     house_id: HouseId | None = None
     apply_track_id: ApplyTrackId | None = None
     applies_if: Expr | None = None
-    applies_if_key: str
+    applies_if_key: AppliesIfKey
     rent_structure: RentStructure
     exclusive_area_m2: float | None = None
     deposit: int | None = None
@@ -554,7 +588,7 @@ class ConversionRule(ExtractedModel):
     notice_version_id: NoticeVersionId
     applies_to: ConversionTarget
     applies_if: Expr | None = None
-    applies_if_key: str
+    applies_if_key: AppliesIfKey
     direction: ConversionDirection
     annual_rate: float | None = None
     step_amount: int | None = None
@@ -596,11 +630,12 @@ class DocRequirement(ExtractedModel):
     lead_time_note: str | None = None
     lead_time_days: int | None = None
     issue_notes: str | None = None
-    mymy_available: bool | None = None
+    # MyMy 대체 가능은 acquire_types의 MYMY 하나로만 표시한다(3.2 P24, mymy_available 칸 삭제)
     method: JudgmentMethod
     self_check_question: str | None = None
     validation_status: ValidationStatus
     evidence_clause_ids: EvidenceClauseIds
+    # 대상자(SELF·세대원 관계)를 키에 넣는다. 정정 뒤 같은 서류를 찾아 체크를 유지한다(3.2 P21)
     natural_key: str
 
     @model_validator(mode="after")
@@ -622,7 +657,7 @@ class ScheduleItem(ExtractedModel):
     event: ScheduleEvent
     apply_track_id: ApplyTrackId | None = None
     applies_if: Expr | None = None
-    applies_if_key: str
+    applies_if_key: AppliesIfKey
     date_status: DateStatus
     starts_at: DateOrDateTime | None = None
     ends_at: DateOrDateTime | None = None
@@ -646,8 +681,23 @@ class NoticeAction(ExtractedModel):
     doc_requirement_ids: list[DocRequirementId] | None = None
     source_label: str
     source_order: int
+    # 기한·방법 칸을 못 읽어도 행을 남기고 이 칸으로 표시한다(3.2 P31, 결정 59)
+    validation_status: ValidationStatus
+    failure_reasons: list[FailureReason] | None = None
     evidence_clause_ids: EvidenceClauseIds
     natural_key: str
+
+    @model_validator(mode="after")
+    def _check_conditional_fields(self) -> NoticeAction:
+        _require_reasons(self.validation_status, self.failure_reasons)
+        return self
+
+
+class ReleaseEvent(SchemaModel):
+    """중복 제한 코드 1개의 해제 사건(3.2 P28). 해제 사건이 둘이면(계약 또는 예비 지위 종료) 2행."""
+
+    restriction_code: RestrictionCode
+    event: RestrictionReleaseEvent
 
 
 class DuplicateRestriction(ExtractedModel):
@@ -657,9 +707,11 @@ class DuplicateRestriction(ExtractedModel):
     notice_version_id: NoticeVersionId
     restriction_codes: list[RestrictionCode] = Field(min_length=1)
     same_type_source_text: str | None = None
+    # 원문에 상품 열거가 있으면 same_type_product_keys가 실제 비교 범위다.
+    # compare_basis보다 앞선다(3.2 P29)
     same_type_product_keys: list[str] | None = None
     compare_basis: RestrictionCompareBasis
-    release_event: RestrictionReleaseEvent | None = None
+    release_events: list[ReleaseEvent] | None = None
     waitlist_selection_method_id: SelectionMethodId | None = None
     region_scope: str | None = None
     target: RestrictionTarget
@@ -671,9 +723,72 @@ class DuplicateRestriction(ExtractedModel):
 
     @model_validator(mode="after")
     def _check_conditional_fields(self) -> DuplicateRestriction:
-        _require(
-            self.validation_status == ValidationStatus.UNRESOLVED,
-            self.failure_reasons,
-            "UNRESOLVED면 failure_reasons 1개 이상",
-        )
+        _require_reasons(self.validation_status, self.failure_reasons)
+        released = {e.restriction_code for e in self.release_events or []}
+        if not released <= set(self.restriction_codes):
+            raise ValueError(
+                "release_events의 restriction_code는 restriction_codes 안에 있어야 한다"
+            )
+        return self
+
+
+# 정정 요약(3.2 P20). Python이 정정 버전 처리 끝에 만들고 Java는 읽기만 한다. 만드는 코드는 4.8
+
+
+class ChangeSummaryCounts(SchemaModel):
+    eligibility_changed: int = 0
+    doc_added: int = 0
+    doc_removed: int = 0
+    doc_changed: int = 0
+
+
+class ChangeEvidence(SchemaModel):
+    """근거. 삭제 항목은 직전 버전 조항이라 버전 id를 같이 둔다."""
+
+    version_id: NoticeVersionId
+    clause_ids: list[ClauseId]
+
+
+class ChangeItem(SchemaModel):
+    item_kind: ChangeItemKind
+    object_kind: str  # 4.3 객체 이름(schedule_item·rent_condition …)
+    natural_key: str
+    from_object_id: str | None = None
+    to_object_id: str | None = None
+    change: ChangeKind
+    label: str
+    value_shown: bool
+    before: Any = None
+    after: Any = None
+    changed_fields: list[str] | None = None
+    recheck: bool = False
+    affected_rule_ids: list[RuleId] | None = None
+    evidence: ChangeEvidence
+
+    @model_validator(mode="after")
+    def _check_object_ids(self) -> ChangeItem:
+        _require(self.change != ChangeKind.ADDED, self.from_object_id, "ADDED가 아니면 from 필수")
+        _require(self.change != ChangeKind.REMOVED, self.to_object_id, "REMOVED가 아니면 to 필수")
+        return self
+
+
+class ChangeSummary(SchemaModel):
+    """정정 요약 1행 = 버전 쌍(직전 → 현재)."""
+
+    change_summary_id: ChangeSummaryId
+    notice_id: str
+    from_version_id: NoticeVersionId
+    to_version_id: NoticeVersionId
+    from_rule_revision: RuleRevision
+    to_rule_revision: RuleRevision
+    status: ChangeSummaryStatus
+    changed_clause_count: int | None = None
+    counts: ChangeSummaryCounts | None = None
+    items: list[ChangeItem] = []
+    excluded_noise: list[dict[str, Any]] = []
+
+    @model_validator(mode="after")
+    def _check_status(self) -> ChangeSummary:
+        if self.status != ChangeSummaryStatus.COMPUTED and self.items:
+            raise ValueError("items는 status = COMPUTED일 때만 쓴다")
         return self
