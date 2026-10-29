@@ -220,6 +220,288 @@
       "title": "Certainty",
       "type": "string"
     },
+    "ChangeEvidence": {
+      "additionalProperties": false,
+      "description": "근거. 삭제 항목은 직전 버전 조항이라 버전 id를 같이 둔다.",
+      "properties": {
+        "version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Version Id",
+          "type": "string"
+        },
+        "clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "title": "Clause Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version_id",
+        "clause_ids"
+      ],
+      "title": "ChangeEvidence",
+      "type": "object"
+    },
+    "ChangeItem": {
+      "additionalProperties": false,
+      "properties": {
+        "item_kind": {
+          "$ref": "#/$defs/ChangeItemKind"
+        },
+        "object_kind": {
+          "title": "Object Kind",
+          "type": "string"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        },
+        "from_object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Object Id"
+        },
+        "to_object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Object Id"
+        },
+        "change": {
+          "$ref": "#/$defs/ChangeKind"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value_shown": {
+          "title": "Value Shown",
+          "type": "boolean"
+        },
+        "before": {
+          "default": null,
+          "title": "Before"
+        },
+        "after": {
+          "default": null,
+          "title": "After"
+        },
+        "changed_fields": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Changed Fields"
+        },
+        "recheck": {
+          "default": false,
+          "title": "Recheck",
+          "type": "boolean"
+        },
+        "affected_rule_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^R-\\S+$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Affected Rule Ids"
+        },
+        "evidence": {
+          "$ref": "#/$defs/ChangeEvidence"
+        }
+      },
+      "required": [
+        "item_kind",
+        "object_kind",
+        "natural_key",
+        "change",
+        "label",
+        "value_shown",
+        "evidence"
+      ],
+      "title": "ChangeItem",
+      "type": "object"
+    },
+    "ChangeItemKind": {
+      "enum": [
+        "SCHEDULE",
+        "RENT",
+        "SUPPLY",
+        "CONVERSION",
+        "ELIGIBILITY",
+        "DOC"
+      ],
+      "title": "ChangeItemKind",
+      "type": "string"
+    },
+    "ChangeKind": {
+      "enum": [
+        "ADDED",
+        "REMOVED",
+        "CHANGED"
+      ],
+      "title": "ChangeKind",
+      "type": "string"
+    },
+    "ChangeSummary": {
+      "additionalProperties": false,
+      "description": "정정 요약 1행 = 버전 쌍(직전 → 현재).",
+      "properties": {
+        "change_summary_id": {
+          "pattern": "^CS-\\S+$",
+          "title": "Change Summary Id",
+          "type": "string"
+        },
+        "notice_id": {
+          "title": "Notice Id",
+          "type": "string"
+        },
+        "from_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "From Version Id",
+          "type": "string"
+        },
+        "to_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "To Version Id",
+          "type": "string"
+        },
+        "from_rule_revision": {
+          "minimum": 0,
+          "title": "From Rule Revision",
+          "type": "integer"
+        },
+        "to_rule_revision": {
+          "minimum": 0,
+          "title": "To Rule Revision",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/ChangeSummaryStatus"
+        },
+        "changed_clause_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Changed Clause Count"
+        },
+        "counts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeSummaryCounts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "items": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ChangeItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "excluded_noise": {
+          "default": [],
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Excluded Noise",
+          "type": "array"
+        }
+      },
+      "required": [
+        "change_summary_id",
+        "notice_id",
+        "from_version_id",
+        "to_version_id",
+        "from_rule_revision",
+        "to_rule_revision",
+        "status"
+      ],
+      "title": "ChangeSummary",
+      "type": "object"
+    },
+    "ChangeSummaryCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "eligibility_changed": {
+          "default": 0,
+          "title": "Eligibility Changed",
+          "type": "integer"
+        },
+        "doc_added": {
+          "default": 0,
+          "title": "Doc Added",
+          "type": "integer"
+        },
+        "doc_removed": {
+          "default": 0,
+          "title": "Doc Removed",
+          "type": "integer"
+        },
+        "doc_changed": {
+          "default": 0,
+          "title": "Doc Changed",
+          "type": "integer"
+        }
+      },
+      "title": "ChangeSummaryCounts",
+      "type": "object"
+    },
+    "ChangeSummaryStatus": {
+      "description": "정정 요약(change_summary) 상태(3.2 P20).",
+      "enum": [
+        "NOT_COMPUTED",
+        "COMPUTED",
+        "NO_DIFF",
+        "FAILED"
+      ],
+      "title": "ChangeSummaryStatus",
+      "type": "string"
+    },
     "Clause": {
       "additionalProperties": false,
       "description": "조항. Upstage 블록·재분할 항목·PDF 표 행·첨부 표의 행이 각각 1행이다.",
@@ -330,6 +612,17 @@
           ],
           "default": null,
           "title": "Row Index"
+        },
+        "row_coord_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowCoordSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "text": {
           "title": "Text",
@@ -570,6 +863,7 @@
           "default": null
         },
         "applies_if_key": {
+          "pattern": "^[^|]*$",
           "title": "Applies If Key",
           "type": "string"
         },
@@ -1074,18 +1368,6 @@
           "default": null,
           "title": "Issue Notes"
         },
-        "mymy_available": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Mymy Available"
-        },
         "method": {
           "$ref": "#/$defs/JudgmentMethod"
         },
@@ -1343,16 +1625,20 @@
         "compare_basis": {
           "$ref": "#/$defs/RestrictionCompareBasis"
         },
-        "release_event": {
+        "release_events": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RestrictionReleaseEvent"
+              "items": {
+                "$ref": "#/$defs/ReleaseEvent"
+              },
+              "type": "array"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Release Events"
         },
         "waitlist_selection_method_id": {
           "anyOf": [
@@ -1683,6 +1969,24 @@
           "default": null,
           "title": "Exclusive Area M2"
         },
+        "validation_status": {
+          "$ref": "#/$defs/ValidationStatus"
+        },
+        "failure_reasons": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FailureReason"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Reasons"
+        },
         "evidence_clause_ids": {
           "items": {
             "pattern": "^C-\\S+$",
@@ -1702,6 +2006,7 @@
         "notice_version_id",
         "recruit_unit_id",
         "address",
+        "validation_status",
         "evidence_clause_ids",
         "natural_key"
       ],
@@ -1835,6 +2140,10 @@
           "minItems": 1,
           "title": "Evidence Clause Ids",
           "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
         }
       },
       "required": [
@@ -1843,7 +2152,8 @@
         "item",
         "members",
         "source_label",
-        "evidence_clause_ids"
+        "evidence_clause_ids",
+        "natural_key"
       ],
       "title": "HouseholdScope",
       "type": "object"
@@ -1882,6 +2192,7 @@
     },
     "IssueWindow": {
       "additionalProperties": false,
+      "description": "발급 기준. base_date = 정정공고 등이 밝힌 발급 기준 날짜(3.2 P23).",
       "properties": {
         "kind": {
           "$ref": "#/$defs/IssueWindowKind"
@@ -1897,6 +2208,19 @@
           ],
           "default": null,
           "title": "Days"
+        },
+        "base_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Date"
         }
       },
       "required": [
@@ -2085,10 +2409,14 @@
         "table_kind": {
           "$ref": "#/$defs/LookupTableKind"
         },
-        "source_clause_id": {
-          "pattern": "^C-\\S+$",
-          "title": "Source Clause Id",
-          "type": "string"
+        "source_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Clause Ids",
+          "type": "array"
         },
         "axes": {
           "items": {
@@ -2143,7 +2471,7 @@
         "lookup_table_id",
         "notice_version_id",
         "table_kind",
-        "source_clause_id",
+        "source_clause_ids",
         "axes",
         "cells",
         "unit",
@@ -2334,6 +2662,24 @@
           "title": "Source Order",
           "type": "integer"
         },
+        "validation_status": {
+          "$ref": "#/$defs/ValidationStatus"
+        },
+        "failure_reasons": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FailureReason"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Reasons"
+        },
         "evidence_clause_ids": {
           "items": {
             "pattern": "^C-\\S+$",
@@ -2355,6 +2701,7 @@
         "apply_status",
         "source_label",
         "source_order",
+        "validation_status",
         "evidence_clause_ids",
         "natural_key"
       ],
@@ -2574,7 +2921,7 @@
           "title": "Waitlist Inherited From"
         },
         "schema_version": {
-          "const": "1.2",
+          "const": "1.5",
           "title": "Schema Version",
           "type": "string"
         },
@@ -2987,6 +3334,24 @@
       "title": "RelativePeriod",
       "type": "object"
     },
+    "ReleaseEvent": {
+      "additionalProperties": false,
+      "description": "중복 제한 코드 1개의 해제 사건(3.2 P28). 해제 사건이 둘이면(계약 또는 예비 지위 종료) 2행.",
+      "properties": {
+        "restriction_code": {
+          "$ref": "#/$defs/RestrictionCode"
+        },
+        "event": {
+          "$ref": "#/$defs/RestrictionReleaseEvent"
+        }
+      },
+      "required": [
+        "restriction_code",
+        "event"
+      ],
+      "title": "ReleaseEvent",
+      "type": "object"
+    },
     "RentAttachKind": {
       "enum": [
         "HOUSE_TYPE",
@@ -3083,6 +3448,7 @@
           "default": null
         },
         "applies_if_key": {
+          "pattern": "^[^|]*$",
           "title": "Applies If Key",
           "type": "string"
         },
@@ -3286,7 +3652,8 @@
       "enum": [
         "WINNER_ANNOUNCE",
         "DOC_SUBMIT_END",
-        "CONTRACT"
+        "CONTRACT",
+        "WAITLIST_END"
       ],
       "title": "RestrictionReleaseEvent",
       "type": "string"
@@ -3296,6 +3663,15 @@
         "SELF"
       ],
       "title": "RestrictionTarget",
+      "type": "string"
+    },
+    "RowCoordSource": {
+      "description": "표 행 조항의 좌표 출처(3.2 P26). WORDS = 단어 좌표로 맞춘 행, TABLE = 표 상자 + 행 번호.",
+      "enum": [
+        "WORDS",
+        "TABLE"
+      ],
+      "title": "RowCoordSource",
       "type": "string"
     },
     "Rule": {
@@ -3468,6 +3844,30 @@
           "default": null,
           "title": "Failure Reasons"
         },
+        "points_item": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points Item"
+        },
+        "points_item_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points Item Label"
+        },
         "source_order": {
           "title": "Source Order",
           "type": "integer"
@@ -3593,6 +3993,7 @@
           "default": null
         },
         "applies_if_key": {
+          "pattern": "^[^|]*$",
           "title": "Applies If Key",
           "type": "string"
         },
@@ -3987,6 +4388,18 @@
           "default": null,
           "title": "Waitlist Units"
         },
+        "allocation_group_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Allocation Group Id"
+        },
         "evidence_clause_ids": {
           "items": {
             "pattern": "^C-\\S+$",
@@ -4252,6 +4665,14 @@
         "$ref": "#/$defs/DuplicateRestriction"
       },
       "title": "Duplicate Restriction",
+      "type": "array"
+    },
+    "change_summary": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ChangeSummary"
+      },
+      "title": "Change Summary",
       "type": "array"
     }
   },

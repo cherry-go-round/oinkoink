@@ -24,7 +24,7 @@
       "collect_status": "COMPLETE",
       "processing_status": "COMPLETE",
       "is_revision": false,
-      "schema_version": "1.2",
+      "schema_version": "1.5",
       "rule_revision": 0
     }
   ],
@@ -2502,6 +2502,7 @@
         "C-c8036b71-0170",
         "C-c8036b71-0141"
       ],
+      "natural_key": "STUDENT|GENERAL|DEFAULT|INCOME|PARENT,SELF",
       "rule_revision": 0
     },
     {
@@ -2547,6 +2548,7 @@
         "C-c8036b71-0198",
         "C-c8036b71-0126"
       ],
+      "natural_key": "YOUTH|GENERAL|DEFAULT|COMMON|HOUSEHOLD_MEMBER,SELF",
       "rule_revision": 0
     }
   ],
@@ -2555,7 +2557,9 @@
       "notice_version_id": "NV-SH428-1",
       "lookup_table_id": "LT-SH428-income100",
       "table_kind": "INCOME_THRESHOLD",
-      "source_clause_id": "C-c8036b71-0138",
+      "source_clause_ids": [
+        "C-c8036b71-0138"
+      ],
       "axes": [
         {
           "name": "household_size",

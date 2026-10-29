@@ -68,7 +68,7 @@
     "judged": {
       "notice_version_id": "NV-M08-1",
       "rule_revision": 0,
-      "schema_version": "1.2",
+      "schema_version": "1.5",
       "engine_version": "case-0",
       "judge_date": "2026-10-20",
       "profile_version": 1,

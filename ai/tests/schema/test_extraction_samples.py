@@ -1,4 +1,4 @@
-"""샘플 추출 JSON(S15P31A303-222)이 공고 규칙 추출 결과 데이터 스키마 ver1.2를 따르는지 검사한다.
+"""샘플 추출 JSON(S15P31A303-222)이 공고 규칙 추출 결과 데이터 스키마 ver1.5를 따르는지 검사한다.
 
 필수 필드·값 목록(4.2)·조건식 문법(4.4)은 스키마 모델(ExtractionResult, S15P31A303-152)이 검사한다.
 여기 남은 객체 간 참조·natural_key 중복·숫자 원문 대조(4.6)는 검증 모듈(S15P31A303-227)로 옮긴다.
@@ -134,7 +134,7 @@ def test_sample_references_resolve(sample: dict) -> None:
             for rid in row.get("supports_rule_ids", []):
                 assert rid in ids["rule"], (kind, rid)
     for t in sample.get("lookup_table", []):
-        assert t["source_clause_id"] in ids["clause"], t["lookup_table_id"]
+        assert set(t["source_clause_ids"]) <= ids["clause"], t["lookup_table_id"]
 
 
 def test_sample_natural_keys_are_unique(sample: dict) -> None:
@@ -156,7 +156,7 @@ def test_sample_numbers_appear_in_evidence(sample: dict) -> None:
             if value not in numbers and value not in (0, 1, 2, 3):  # 0~3 은 순위·플래그로 흔해 뺀다
                 missing.append((r["rule_id"], value))
     for t in sample.get("lookup_table", []):
-        numbers = list_numbers_in_text(texts[t["source_clause_id"]])
+        numbers = set().union(*(list_numbers_in_text(texts[c]) for c in t["source_clause_ids"]))
         missing += [(t["lookup_table_id"], v) for v in t["cells"].values() if v not in numbers]
     assert not missing, missing
 

@@ -24,7 +24,7 @@
       "collect_status": "COMPLETE",
       "processing_status": "COMPLETE",
       "is_revision": false,
-      "schema_version": "1.2",
+      "schema_version": "1.5",
       "rule_revision": 0
     }
   ],
@@ -1591,6 +1591,7 @@
         "C-b40127b8-0032",
         "C-52279bd5-0005"
       ],
+      "natural_key": "YOUTH|GENERAL|DEFAULT|COMMON|PARENT,SELF,STEP_PARENT",
       "rule_revision": 0
     },
     {
@@ -1664,6 +1665,7 @@
         "C-b40127b8-0032",
         "C-52279bd5-0005"
       ],
+      "natural_key": "YOUTH|GENERAL|DEFAULT|COMMON|PARENT,STEP_PARENT",
       "rule_revision": 0
     }
   ],
@@ -1672,7 +1674,9 @@
       "notice_version_id": "NV-M08-1",
       "lookup_table_id": "LT-M08-income100",
       "table_kind": "INCOME_THRESHOLD",
-      "source_clause_id": "C-b40127b8-0031",
+      "source_clause_ids": [
+        "C-b40127b8-0031"
+      ],
       "axes": [
         {
           "name": "household_size",
@@ -1702,7 +1706,9 @@
       "notice_version_id": "NV-M08-1",
       "lookup_table_id": "LT-M08-income50",
       "table_kind": "INCOME_THRESHOLD",
-      "source_clause_id": "C-b40127b8-0040",
+      "source_clause_ids": [
+        "C-b40127b8-0040"
+      ],
       "axes": [
         {
           "name": "household_size",

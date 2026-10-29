@@ -1,6 +1,6 @@
 # 샘플 추출 JSON (S15P31A303-222)
 
-추출 코드(226~230)가 나오기 전에 판정 엔진(`judgment/`)과 FE 화면 개발이 쓰는 **가짜 입력**이다. 사람이 공고 원문을 읽고 「공고 규칙 추출 결과 데이터 스키마 (ver1.1)」 형식으로 썼고, ver1.2에 맞춰 이름·코드를 바꿨다(S15P31A303-152). 평가셋 정답(232)이나 U4 정답 JSON(231)이 아니므로 합격 판정에 쓰지 않는다.
+추출 코드(226~230)가 나오기 전에 판정 엔진(`judgment/`)과 FE 화면 개발이 쓰는 **가짜 입력**이다. 사람이 공고 원문을 읽고 「공고 규칙 추출 결과 데이터 스키마 (ver1.1)」 형식으로 썼고, ver1.2에 맞춰 이름·코드를 바꿨고(S15P31A303-152), ver1.5 칸 변경을 넣었다(S15P31A303-278). 평가셋 정답(232)이나 U4 정답 JSON(231)이 아니므로 합격 판정에 쓰지 않는다.
 
 ## 파일
 
@@ -13,7 +13,7 @@
 
 `guri-namyangju-happy-housing.json`은 **판정 테스트용 작은 샘플**이다(S15P31A303-182). U4 테스트 21(조항 충돌, 결과 동일)을 쓰려고 넣었고, 공고 전체를 담지 않는다.
 
-한 파일에 공고 버전 1개가 들어 있다. 최상위 키는 스키마 4.3의 객체 이름이고, 값은 그 객체 행의 배열이다. `schema_version`은 `"1.2"`이다.
+한 파일에 공고 버전 1개가 들어 있다. 최상위 키는 스키마 4.3의 객체 이름이고, 값은 그 객체 행의 배열이다. `schema_version`은 `"1.5"`이다.
 
 ## 담은 범위
 
@@ -51,6 +51,18 @@
 | 1.2에서 이름이 바뀐 코드 | `supply_frame` `per_unit`·`construction`·`search` → `UNIT`·`COMPLEX`·`SEARCH`, `apply_unit`·`attach_kind` `housing_type`·`recruitment_unit` → `HOUSE_TYPE`·`RECRUIT_UNIT`, 신청자 유형 `university` → `STUDENT`, `housing_benefit`(주거급여수급자) → `OTHER`(원문은 `source_label`) |
 | 신청일 기준일 | `{"user": "application_date"}` → `{"context": "apply_date"}`(결정 60) |
 | 새 필수 칸 | `notice_version.post_url`(게시글 주소), `doc_table_status` = `PRESENT`, 공고 전체 `recruit_group` 1행(`RG-…-1`, 이름 "전체", 근거는 공급 표 조항) + `recruit_unit.recruit_group_id`, `rule.source_order`(같은 경로·적용단위 안 배열 순서), `schedule_item.source_order`(배열 순서), `doc_requirement.validation_status` = `PASSED`, 추출 객체·조항의 `rule_revision` = 0 |
+
+## ver1.5로 바꾼 것 (S15P31A303-278)
+
+스키마 ver1.5 3.2(P20~P34) 가운데 샘플에 있는 객체만 바꿨다. 값은 그대로다.
+
+| 바꾼 것 | 내용 |
+| --- | --- |
+| `schema_version` | `"1.2"` → `"1.5"`(판정 정답 케이스 `judgment_cases/`의 `judged.schema_version`도 같이) |
+| 값참조표 근거 | `source_clause_id`(1개) → `source_clause_ids`(목록, P27) |
+| 세대범위 키 | `household_scope.natural_key` 새 필수 칸(P22). `{경로 natural_key}\|{item}\|{구성원 관계 정렬}` |
+| 중복 제한 해제 | `release_event` → `release_events: [{restriction_code, event}]`(P28, `schema_examples/duplicate-restriction-m08.json`) |
+| 그 밖 | 공고 행동·주택의 `validation_status`(P31)는 샘플에 그 객체가 없어 넣지 않았다. `mymy_available`(P24)도 샘플에 없었다 |
 
 ## 검사
 

@@ -247,7 +247,7 @@ def _mark_merged_cells(
             merged_tables.add(table_id)
     if not merged_rows:
         return rules
-    lookup_from = {t.lookup_table_id for t in tables if t.source_clause_id in merged_tables}
+    lookup_from = {t.lookup_table_id for t in tables if set(t.source_clause_ids) & merged_tables}
     marked = []
     for rule in rules:
         hits = set(rule.evidence_clause_ids) & merged_rows

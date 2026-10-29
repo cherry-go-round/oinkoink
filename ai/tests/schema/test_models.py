@@ -1,4 +1,4 @@
-"""스키마 ver1.2 모델이 4.5 예시를 받고, 문법·값 목록에 어긋난 입력을 거절하는지 검사한다."""
+"""스키마 ver1.5 모델이 4.5 예시를 받고, 문법·값 목록에 어긋난 입력을 거절하는지 검사한다."""
 
 import copy
 import json
@@ -9,7 +9,18 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from oinkoink_ai.schema import ExtractionResult
-from oinkoink_ai.schema.models import DocRequirement, DuplicateRestriction, NoticeVersion, Rule
+from oinkoink_ai.schema.codes import RowCoordSource
+from oinkoink_ai.schema.models import (
+    ChangeSummary,
+    Clause,
+    DocRequirement,
+    DuplicateRestriction,
+    House,
+    NoticeAction,
+    NoticeVersion,
+    RentCondition,
+    Rule,
+)
 
 EXAMPLE_DIR = Path(__file__).parents[1] / "fixtures" / "schema_examples"
 # 4.5 예시 → 모델. 공고 행동·공급 배정 예시는 JSON이 없어 222 샘플 검사가 대신한다
@@ -41,7 +52,7 @@ NOTICE_VERSION = {
     "collect_status": "COMPLETE",
     "processing_status": "COMPLETE",
     "is_revision": False,
-    "schema_version": "1.2",
+    "schema_version": "1.5",
     "rule_revision": 0,
 }
 
@@ -120,7 +131,7 @@ def test_rule_self_check_needs_question() -> None:
     [
         ("processing_status", "FAILED", "processing_failure_detail"),
         ("is_revision", True, "revision_reason"),
-        ("schema_version", "1.1", "schema_version"),
+        ("schema_version", "1.2", "schema_version"),
     ],
 )
 def test_notice_version_rejects_missing_conditional_field(
@@ -156,3 +167,133 @@ def test_extraction_result_rejects_unknown_object() -> None:
         ExtractionResult.model_validate(
             {"notice_version": [NOTICE_VERSION], "application_route": []}
         )
+
+
+# 3.2 P20~P34 (278)
+
+NOTICE_ACTION = {
+    "notice_action_id": "NA-T-01",
+    "notice_version_id": "NV-T-1",
+    "action_kind": "DOC_SUBMIT",
+    "apply_status": "서류제출 대상자",
+    "source_label": "서류 제출",
+    "source_order": 1,
+    "validation_status": "PASSED",
+    "evidence_clause_ids": ["C-T-001"],
+    "natural_key": "DOC_SUBMIT|서류제출 대상자|COMMON",
+}
+HOUSE = {
+    "house_id": "HO-T-01",
+    "notice_version_id": "NV-T-1",
+    "recruit_unit_id": "RU-T-01",
+    "address": "제주시 1번지",
+    "validation_status": "PASSED",
+    "evidence_clause_ids": ["C-T-001"],
+    "natural_key": "제주시 1번지",
+}
+CHANGE_SUMMARY = {
+    "change_summary_id": "CS-T-1-2",
+    "notice_id": "N-T",
+    "from_version_id": "NV-T-1",
+    "to_version_id": "NV-T-2",
+    "from_rule_revision": 0,
+    "to_rule_revision": 0,
+    "status": "COMPUTED",
+    "changed_clause_count": 1,
+    "counts": {"eligibility_changed": 0, "doc_added": 0, "doc_removed": 0, "doc_changed": 0},
+    "items": [
+        {
+            "item_kind": "SCHEDULE",
+            "object_kind": "schedule_item",
+            "natural_key": "DOC_SUBMIT|ALL|COMMON",
+            "from_object_id": "SI-T-1-03",
+            "to_object_id": "SI-T-2-03",
+            "change": "CHANGED",
+            "label": "서류 제출 마감",
+            "value_shown": True,
+            "before": "2026-10-20",
+            "after": "2026-10-24",
+            "changed_fields": ["ends_at"],
+            "evidence": {"version_id": "NV-T-2", "clause_ids": ["C-T-010"]},
+        }
+    ],
+}
+
+
+@pytest.mark.parametrize(("model", "data"), [(NoticeAction, NOTICE_ACTION), (House, HOUSE)])
+def test_unresolved_notice_action_and_house_need_reasons(model, data) -> None:
+    assert model.model_validate(data)
+    with pytest.raises(ValidationError, match="failure_reasons"):
+        model.model_validate({**data, "validation_status": "UNRESOLVED"})
+    assert model.model_validate(
+        {**data, "validation_status": "UNRESOLVED", "failure_reasons": ["SCHEMA_INVALID"]}
+    )
+
+
+def test_applies_if_key_rejects_vertical_bar() -> None:
+    data = load_example("rule-m08-rank2.json")
+    rent = {
+        "rent_condition_id": "RC-T-01",
+        "notice_version_id": "NV-T-1",
+        "attach_kind": "NOTICE",
+        "applies_if_key": "RANK=2,3",
+        "rent_structure": "DEPOSIT_MONTHLY",
+        "value_status": "PRESENT",
+        "amount_basis_date": "2026-10-02",
+        "evidence_clause_ids": data["evidence_clause_ids"],
+        "natural_key": "NOTICE|RANK=2,3",
+    }
+    assert RentCondition.model_validate(rent)
+    with pytest.raises(ValidationError, match="applies_if_key"):
+        RentCondition.model_validate({**rent, "applies_if_key": "RANK=2|3"})
+
+
+def test_release_events_must_use_own_restriction_codes() -> None:
+    data = load_example("duplicate-restriction-m08.json")
+    data["release_events"].append({"restriction_code": "MOVE_IN_CLEAR", "event": "CONTRACT"})
+
+    with pytest.raises(ValidationError, match="release_events"):
+        DuplicateRestriction.model_validate(data)
+
+
+def test_row_coord_source_only_on_table_rows() -> None:
+    row = {
+        "clause_id": "C-T-001-r001",
+        "document_id": "DOC-T",
+        "locator_kind": "PDF_TABLE_ROW",
+        "page_index": 0,
+        "table_index": 1,
+        "row_index": 1,
+        "row_coord_source": "TABLE",
+        "text": "구분: 1인",
+        "section_path": ["■ 자격"],
+        "clause_kind": "CONDITION",
+        "topic": "",
+        "text_hash": "h",
+    }
+    assert Clause.model_validate(row).row_coord_source == RowCoordSource.TABLE
+    with pytest.raises(ValidationError, match="row_coord_source"):
+        Clause.model_validate({**row, "locator_kind": "PDF_BLOCK"})
+
+
+def test_change_summary_passes_and_checks_status() -> None:
+    result = ExtractionResult.model_validate(
+        {"notice_version": [NOTICE_VERSION], "change_summary": [CHANGE_SUMMARY]}
+    )
+    assert result.change_summary[0].items[0].change == "CHANGED"
+    with pytest.raises(ValidationError, match="COMPUTED"):
+        ChangeSummary.model_validate({**CHANGE_SUMMARY, "status": "NO_DIFF"})
+    added = {**CHANGE_SUMMARY["items"][0], "change": "ADDED", "from_object_id": None}
+    assert ChangeSummary.model_validate({**CHANGE_SUMMARY, "items": [added]})
+    with pytest.raises(ValidationError, match="to"):
+        ChangeSummary.model_validate({**CHANGE_SUMMARY, "items": [{**added, "to_object_id": None}]})
+
+
+def test_rule_points_item_is_optional_until_extraction_fills_it() -> None:
+    """P34: 칸은 있지만 'ADD_POINTS면 필수' 검사는 229에서 켠다."""
+    data = load_example("rule-m08-rank2.json")
+    assert Rule.model_validate(data).points_item is None
+    rule = Rule.model_validate(
+        {**data, "points_item": "SUBSCRIPTION", "points_item_label": "⑤ 납입횟수"}
+    )
+    assert rule.points_item == "SUBSCRIPTION"
