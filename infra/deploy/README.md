@@ -154,5 +154,6 @@ cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특�
 
 ## 앞으로
 
-- DB·AI 컨테이너는 S15P31A303-55·77 이후 `compose.yaml`에 추가하고, 상태 확인 대상도 늘린다.
+- DB는 배포와 분리해 `infra/db`에서 사람이 직접 띄운다(S15P31A303-277, `infra/db/README.md`). 자동 배포는 DB를 건드리지 않는다.
+- AI 컨테이너는 추후 `compose.yaml`에 추가하고, 상태 확인 대상도 늘린다.
 - Nginx(`infra/nginx`)는 서버에 수동으로 반영되어 있다. 설정이 자주 바뀌면 배포 대상에 넣는다.
