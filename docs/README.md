@@ -32,3 +32,4 @@
 - [S15P31A303-45 계획](plan/infra/S15P31A303-45-agent-guidelines.md), [결과](result/infra/S15P31A303-45-agent-guidelines.md).
 - [S15P31A303-41 계획](plan/frontend/S15P31A303-41-frontend-setup.md), [결과](result/frontend/S15P31A303-41-frontend-setup.md).
 - [S15P31A303-43 계획](plan/ai/S15P31A303-43-ai-setup.md), [결과](result/ai/S15P31A303-43-ai-setup.md).
+- [S15P31A303-195 계획](plan/frontend/S15P31A303-195-home-screen.md), [결과](result/frontend/S15P31A303-195-home-screen.md).
