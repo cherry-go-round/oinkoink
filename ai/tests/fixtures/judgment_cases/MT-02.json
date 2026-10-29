@@ -93,6 +93,7 @@
             "C-c8036b71-0198",
             "C-c8036b71-0126"
           ],
+          "natural_key": "YOUTH|GENERAL|DEFAULT|COMMON|HOUSEHOLD_MEMBER,SELF",
           "rule_revision": 0
         }
       ]
@@ -170,7 +171,7 @@
     "judged": {
       "notice_version_id": "NV-SH428-1",
       "rule_revision": 0,
-      "schema_version": "1.2",
+      "schema_version": "1.5",
       "engine_version": "case-0",
       "judge_date": "2026-09-01",
       "profile_version": 1,

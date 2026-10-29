@@ -136,10 +136,28 @@ def test_converts_keys_to_ids(bundle) -> None:
     assert rule.base_date.model_dump() == {"notice": "notice_date"}  # 기준일이 없으면 공고일
     assert rule.natural_key == "COMMON|RANK=2|APPLY|INCOME"
     assert (rule.scope_unit.kind, rule.scope_unit.value) == ("RANK", 2)
-    assert table.source_clause_id == "C-aaaaaaaa-0003"
+    assert table.source_clause_ids == ["C-aaaaaaaa-0003"]
     assert table.cells == {"1": 3000000} and table.axes[0].values == [1]
     assert table.natural_key == "INCOME_THRESHOLD|COMMON|100PCT"
+    assert scope.natural_key == "COMMON|INCOME|PARENT,SELF"
     assert converted.keys[rule.rule_id] == "R1"
+
+
+def test_household_scopes_with_same_key_get_condition_hash(bundle) -> None:
+    """같은 경로·항목·구성원인데 적용 조건만 다르면 키 끝에 조건식 해시를 붙인다(P22)."""
+    extraction = _extraction()
+    first = extraction.household_scopes[0]
+    when = {"cmp": "==", "left": {"user": "is_married"}, "right": {"const": True}}
+    second = first.model_copy(update={"key": "HS2", "applies_when_json": json.dumps(when)})
+    extraction = extraction.model_copy(update={"household_scopes": [first, second]})
+
+    converted = convert_extraction(extraction, bundle, notice_version_id=NV)
+    keys = [s.natural_key for s in converted.household_scopes]
+
+    assert len(set(keys)) == 2
+    for key in keys:
+        assert key.startswith("COMMON|INCOME|PARENT,SELF|")
+        assert len(key.rsplit("|", 1)[1]) == 8
 
 
 def test_broken_condition_drops_rule_with_schema_invalid(bundle) -> None:

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from oinkoink_ai.parse import build_clauses
-from oinkoink_ai.schema.codes import LocatorKind
+from oinkoink_ai.schema.codes import LocatorKind, RowCoordSource
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 CONTENT_HASH = "b40127b8ea0f0d07bff154ad8c1ea41b3496fa59c449278bafe0e471aceae740"
@@ -72,7 +72,7 @@ def test_items_and_table_rows(parsed) -> None:
 
     assert items and all(c.parent_clause_id for c in items)
     assert rows and all(c.table_index and c.row_index for c in rows)
-    assert all(extras[c.clause_id].row_coord_source == "table" for c in rows)
+    assert all(c.row_coord_source == RowCoordSource.TABLE for c in rows)
     # 자격 절의 "① 19세 이상 39세 이하" 항목
     age = [c for c in items if "19세 이상 39세 이하" in c.text]
     assert age and age[0].section_path == ["2 입주자격 및 입주자 선정기준", "■ 입주자격"]

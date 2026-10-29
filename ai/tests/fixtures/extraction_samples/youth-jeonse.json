@@ -24,7 +24,7 @@
       "collect_status": "COMPLETE",
       "processing_status": "COMPLETE",
       "is_revision": false,
-      "schema_version": "1.2",
+      "schema_version": "1.5",
       "rule_revision": 0
     }
   ],
@@ -902,6 +902,7 @@
       "evidence_clause_ids": [
         "C-dddfd576-0031"
       ],
+      "natural_key": "YOUTH|GENERAL|DEFAULT|COMMON|PARENT,SELF",
       "rule_revision": 0
     }
   ],
@@ -910,7 +911,9 @@
       "notice_version_id": "NV-YJ26-1",
       "lookup_table_id": "LT-YJ26-support-limit",
       "table_kind": "SUPPORT_LIMIT",
-      "source_clause_id": "C-dddfd576-0057",
+      "source_clause_ids": [
+        "C-dddfd576-0057"
+      ],
       "axes": [
         {
           "name": "region",
@@ -953,7 +956,9 @@
       "notice_version_id": "NV-YJ26-1",
       "lookup_table_id": "LT-YJ26-interest",
       "table_kind": "LEASE_INTEREST_RATE",
-      "source_clause_id": "C-dddfd576-0083",
+      "source_clause_ids": [
+        "C-dddfd576-0083"
+      ],
       "axes": [
         {
           "name": "support_amount",
