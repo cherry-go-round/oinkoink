@@ -45,6 +45,10 @@ line-length = 100
 # E·F 기본 오류, I import 정렬, N PEP 8 대소문자, UP 최신 문법, B 흔한 버그 패턴
 select = ["E", "F", "I", "N", "UP", "B"]
 
+[tool.ruff.lint.per-file-ignores]
+# LLM 지시문은 한 줄이 지시 하나라 줄을 꺾지 않는다
+"src/oinkoink_ai/extract/prompts.py" = ["E501"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # tests/는 src 패키지 구조를 따라 나눈다. 폴더가 달라도 같은 파일 이름(test_models.py 등)을 쓸 수 있게 한다

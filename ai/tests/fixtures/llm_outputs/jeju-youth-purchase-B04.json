@@ -1,0 +1,631 @@
+{
+ "bundle_id": "B04",
+ "section_path": [
+  "2 입주자격 및 입주자 선정기준",
+  "■ 입주순위"
+ ],
+ "model": "claude-sonnet-5-5",
+ "prompt_version": "226-v1",
+ "attempts": [
+  {
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 11573,
+    "output_tokens": 12794
+   },
+   "request_id": "req_011CgUGkSjwtfVjMBRFGoM1Q",
+   "output": {
+    "rules": [
+     {
+      "key": "r_nohouse",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0025",
+       "C-b40127b8-0027"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "공고일 현재 무주택자(본인 기준, 부모 주택 소유는 무관)",
+      "topic_code": "HOUSING",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"==\",\"left\":{\"user\":\"owns_house_self\"},\"right\":{\"const\":false}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ELIGIBLE",
+      "effect_value": "",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "입주자격 무주택자"
+     },
+     {
+      "key": "r_unmarried",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0025"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "미혼 청년",
+      "topic_code": "MARITAL",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"==\",\"left\":{\"user\":\"is_married\"},\"right\":{\"const\":false}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ELIGIBLE",
+      "effect_value": "",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "입주자격 미혼"
+     },
+     {
+      "key": "r_track1",
+      "apply_track_label": "① 19세 이상 39세 이하인 사람",
+      "evidence_clause_ids": [
+       "C-b40127b8-0026",
+       "C-b40127b8-0026-i01"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "19세 이상 39세 이하(1986.10.03.~2007.10.02. 출생)",
+      "topic_code": "AGE",
+      "household_scope_key": "",
+      "condition_json": "{\"between\":{\"user\":\"birth_date\"},\"min\":{\"const\":\"1986-10-03\"},\"max\":{\"const\":\"2007-10-02\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ELIGIBLE",
+      "effect_value": "",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "입주자격 ①"
+     },
+     {
+      "key": "r_track2",
+      "apply_track_label": "② 대학교 재학생",
+      "evidence_clause_ids": [
+       "C-b40127b8-0026",
+       "C-b40127b8-0026-i02",
+       "C-b40127b8-0027"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "대학교 재학생(입학·복학 예정자 포함), ①에 해당하지 않는 사람",
+      "topic_code": "UNIVERSITY",
+      "household_scope_key": "",
+      "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"user\":\"study_work_status\"},\"right\":{\"const\":\"UNIVERSITY\"}},{\"not\":{\"between\":{\"user\":\"birth_date\"},\"min\":{\"const\":\"1986-10-03\"},\"max\":{\"const\":\"2007-10-02\"}}}]}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ELIGIBLE",
+      "effect_value": "",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "USER_INPUT",
+      "source_label": "입주자격 ②"
+     },
+     {
+      "key": "r_track3",
+      "apply_track_label": "③ 취업준비생",
+      "evidence_clause_ids": [
+       "C-b40127b8-0026",
+       "C-b40127b8-0026-i03",
+       "C-b40127b8-0027"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "졸업·중퇴 후 2년 이내 미취업자, ①에 해당하지 않는 사람",
+      "topic_code": "JOB_SEEKER",
+      "household_scope_key": "",
+      "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"user\":\"study_work_status\"},\"right\":{\"const\":\"JOB_SEEKER\"}},{\"cmp\":\"<=\",\"left\":{\"date_diff\":{\"from\":{\"user\":\"graduation_or_dropout_date\"},\"to\":{\"notice\":\"notice_date\"},\"unit\":\"years\"}},\"right\":{\"const\":2,\"unit\":\"years\"}},{\"not\":{\"between\":{\"user\":\"birth_date\"},\"min\":{\"const\":\"1986-10-03\"},\"max\":{\"const\":\"2007-10-02\"}}}]}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ELIGIBLE",
+      "effect_value": "",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "USER_INPUT",
+      "source_label": "입주자격 ③"
+     },
+     {
+      "key": "r_nonforeign",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0027"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "외국인 신청 불가(재외국민 주민등록신고자만 가능)",
+      "topic_code": "FOREIGNER",
+      "household_scope_key": "",
+      "condition_json": "",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ELIGIBLE",
+      "effect_value": "",
+      "grade": "REQUIRED",
+      "method": "SELF_CHECK",
+      "self_check_question": "외국인이 아니거나, 외국인이라면 재외국민 주민등록신고자입니까?",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "USER_INPUT",
+      "source_label": "외국인 제한"
+     },
+     {
+      "key": "r1_welfare",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r001",
+       "C-b40127b8-0031-r001",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "1",
+      "subject_label": "수급자 가구",
+      "topic_code": "RANK1_WELFARE",
+      "household_scope_key": "hs_parent_welfare",
+      "condition_json": "{\"any\":[{\"cmp\":\"==\",\"left\":{\"user\":\"is_basic_livelihood\"},\"right\":{\"const\":true}},{\"quantify\":\"any\",\"scope\":\"hs_parent_welfare\",\"where\":{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"relation\"},\"right\":{\"const\":\"PARENT\"}},{\"cmp\":\"==\",\"left\":{\"member\":\"is_basic_livelihood\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"<\",\"left\":{\"date_diff\":{\"from\":{\"user\":\"birth_date\"},\"to\":{\"notice\":\"notice_date\"},\"unit\":\"years\"}},\"right\":{\"const\":30,\"unit\":\"years\"}}]}]}}]}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "1",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "1순위 수급자 가구"
+     },
+     {
+      "key": "r1_single",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r002",
+       "C-b40127b8-0031-r001"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "1",
+      "subject_label": "지원대상 한부모가족",
+      "topic_code": "RANK1_SINGLE_PARENT",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"==\",\"left\":{\"user\":\"single_parent_certified\"},\"right\":{\"const\":true}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "1",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "1순위 한부모가족"
+     },
+     {
+      "key": "r1_near",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r003",
+       "C-b40127b8-0031-r001",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "1",
+      "subject_label": "차상위계층 가구",
+      "topic_code": "RANK1_NEAR_POVERTY",
+      "household_scope_key": "hs_parent_welfare",
+      "condition_json": "{\"any\":[{\"cmp\":\"==\",\"left\":{\"user\":\"is_near_poverty\"},\"right\":{\"const\":true}},{\"quantify\":\"any\",\"scope\":\"hs_parent_welfare\",\"where\":{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"relation\"},\"right\":{\"const\":\"PARENT\"}},{\"cmp\":\"==\",\"left\":{\"member\":\"is_near_poverty\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"<\",\"left\":{\"date_diff\":{\"from\":{\"user\":\"birth_date\"},\"to\":{\"notice\":\"notice_date\"},\"unit\":\"years\"}},\"right\":{\"const\":30,\"unit\":\"years\"}}]}]}}]}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "1",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "1순위 차상위계층 가구"
+     },
+     {
+      "key": "r2_income",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r004",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "2",
+      "subject_label": "본인과 부모 월평균소득 100% 이하",
+      "topic_code": "INCOME_R2",
+      "household_scope_key": "hs_self_parent_income",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"agg\":\"sum\",\"member\":\"monthly_income\",\"scope\":\"hs_self_parent_income\"},\"right\":{\"lookup\":\"income_rank2\",\"key\":{\"household_size\":{\"derived\":\"household_size\",\"scope\":\"hs_self_parent_income\"}}}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "2순위 소득"
+     },
+     {
+      "key": "r2_asset",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r004",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "2",
+      "subject_label": "본인과 부모 총자산 3억4,500만원 이하(국민임대 자산기준)",
+      "topic_code": "ASSET_R2",
+      "household_scope_key": "hs_self_parent_asset",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"agg\":\"sum\",\"member\":\"total_asset\",\"scope\":\"hs_self_parent_asset\"},\"right\":{\"const\":345000000,\"unit\":\"KRW\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "2순위 총자산"
+     },
+     {
+      "key": "r2_car",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r004",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "2",
+      "subject_label": "본인과 부모 자동차가액 4,542만원 이하",
+      "topic_code": "CAR_R2",
+      "household_scope_key": "hs_self_parent_asset",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"agg\":\"max\",\"member\":\"car_value\",\"scope\":\"hs_self_parent_asset\"},\"right\":{\"const\":45420000,\"unit\":\"KRW\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "2순위 자동차"
+     },
+     {
+      "key": "r3_income",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r005",
+       "C-b40127b8-0031-r003",
+       "C-b40127b8-0032"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "3",
+      "subject_label": "본인 월평균소득 1인 가구 100% 이하",
+      "topic_code": "INCOME_R3",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"user\":\"monthly_income\"},\"right\":{\"const\":4576036,\"unit\":\"KRW/month\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "3순위 소득"
+     },
+     {
+      "key": "r3_asset",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r005",
+       "C-b40127b8-0031-r003"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "3",
+      "subject_label": "본인 총자산 2억5,100만원 이하(행복주택 청년 자산기준)",
+      "topic_code": "ASSET_R3",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"user\":\"total_asset\"},\"right\":{\"const\":251000000,\"unit\":\"KRW\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "3순위 총자산"
+     },
+     {
+      "key": "r3_car",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r005",
+       "C-b40127b8-0031-r003"
+      ],
+      "stage": "APPLY",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "3",
+      "subject_label": "본인 자동차가액 4,542만원 이하",
+      "topic_code": "CAR_R3",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"user\":\"car_value\"},\"right\":{\"const\":45420000,\"unit\":\"KRW\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ASSIGN_RANK",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "3순위 자동차"
+     }
+    ],
+    "lookup_tables": [
+     {
+      "key": "income_rank2",
+      "table_kind": "INCOME_THRESHOLD",
+      "variant_code": "",
+      "apply_track_label": "",
+      "source_clause_id": "C-b40127b8-0031",
+      "axes": [
+       {
+        "name": "household_size",
+        "values": [
+         "1",
+         "2",
+         "3"
+        ]
+       }
+      ],
+      "cells": [
+       {
+        "key": [
+         "1"
+        ],
+        "value": 4576036.0
+       },
+       {
+        "key": [
+         "2"
+        ],
+        "value": 6452897.0
+       },
+       {
+        "key": [
+         "3"
+        ],
+        "value": 8168429.0
+       }
+      ],
+      "unit": "KRW/month",
+      "origin": "IN_NOTICE",
+      "source_label": "2순위 도시근로자 가구원수별 월평균소득 100%",
+      "evidence_clause_ids": [
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032"
+      ]
+     }
+    ],
+    "household_scopes": [
+     {
+      "key": "hs_self_parent_income",
+      "apply_track_label": "",
+      "item": "INCOME",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "SELF",
+        "condition_json": ""
+       },
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"parents_divorced\"},\"right\":{\"const\":false}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"lived_with_before_split\"},\"right\":{\"const\":true}}]}]}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}"
+       }
+      ],
+      "exceptions": [],
+      "source_label": "2순위 본인과 부모(소득)",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r004",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     },
+     {
+      "key": "hs_self_parent_asset",
+      "apply_track_label": "",
+      "item": "ASSET",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "SELF",
+        "condition_json": ""
+       },
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"parents_divorced\"},\"right\":{\"const\":false}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"lived_with_before_split\"},\"right\":{\"const\":true}}]}]}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}"
+       }
+      ],
+      "exceptions": [],
+      "source_label": "2순위 본인과 부모(자산·자동차)",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r004",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     },
+     {
+      "key": "hs_parent_welfare",
+      "apply_track_label": "",
+      "item": "COMMON",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "SELF",
+        "condition_json": ""
+       },
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"parents_divorced\"},\"right\":{\"const\":false}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"lived_with_before_split\"},\"right\":{\"const\":true}}]}]}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}"
+       }
+      ],
+      "exceptions": [],
+      "source_label": "1순위 수급자·차상위 부모",
+      "evidence_clause_ids": [
+       "C-b40127b8-0029-r001",
+       "C-b40127b8-0029-r003",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     }
+    ],
+    "unextracted": [
+     "[C-b40127b8-0023] 2 입주자격 및 입주자 선정기준 제목 — 데이터(230)",
+     "[C-b40127b8-0024] ■ 입주자격 제목 — 데이터(230)",
+     "[C-b40127b8-0028] ■ 입주순위 제목 — 데이터(230)",
+     "[C-b40127b8-0030] ■ 소득·자산 기준 제목 — 데이터(230)",
+     "[C-b40127b8-0029-r001] 보장시설 수급자도 신청 가능 — 별도 컬럼 없음, 수급자 여부 조건에 포함",
+     "[C-b40127b8-0032] 신청 후 순위 변경 불가, 2순위 신청 시 부모 인적사항 필수 기입 — 절차(230)",
+     "[C-b40127b8-0032] 1인 20%p·2인 10%p 가산 적용 안내 — 소득 기준 금액에 이미 반영된 설명(230)",
+     "[C-52279bd5-0005-r005] 부모 이혼 시 부모 모두 분리된 경우에만 세대 분리 직전 함께 거주한 부모로 한정, 주민등록초본으로 판단 — 세대원 컬럼으로 정확히 표현 불가, 세대범위 규칙 검토 필요",
+     "[C-52279bd5-0005-r008] 부모 비혼 시 혼인관계증명서·제적등본에 혼인·이혼 내역이 없는 경우 이혼 기준 적용 — 해당 사실 컬럼 없음, 세대범위 규칙 검토 필요",
+     "[C-52279bd5-0005-r004] 부모 모두 사망 시 부모 범위 없음 — 세대원 alive 조건으로 처리"
+    ]
+   }
+  }
+ ]
+}

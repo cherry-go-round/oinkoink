@@ -1,0 +1,226 @@
+"""LLM 출력 → 스키마 객체: 키를 id로 바꾸기, 조건식 검사, 근거 id 검사, 상태 달기."""
+
+import json
+
+import pytest
+
+from oinkoink_ai.extract import build_bundles
+from oinkoink_ai.extract.convert import apply_validation_statuses, convert_extraction
+from oinkoink_ai.extract.llm_models import (
+    LLMExtraction,
+    LLMHouseholdMember,
+    LLMHouseholdScope,
+    LLMLookupAxis,
+    LLMLookupCell,
+    LLMLookupTable,
+    LLMRule,
+)
+from oinkoink_ai.extract.prompts import build_system_prompt
+from oinkoink_ai.schema.codes import FailureReason, JudgmentMethod, ValidationStatus
+
+NV = "NV-TEST-1"
+
+
+@pytest.fixture
+def bundle(make_clause, make_document):
+    path = ["■ 입주자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 입주자격", path),
+        make_clause(
+            "C-aaaaaaaa-0002", "무주택 청년. 부모 범위는 Q&A Ⅰ-1 참조. " + "가" * 300, path
+        ),
+        make_clause("C-aaaaaaaa-0003", "| 가구원수 | 소득 |", path),
+        make_clause(
+            "C-aaaaaaaa-0003-r001",
+            "가구원수: 1인 | 소득: 3,000,000원",
+            path,
+            parent_clause_id="C-aaaaaaaa-0003",
+        ),
+    ]
+    return build_bundles(make_document(clauses))[0]
+
+
+def _rule(**changes) -> LLMRule:
+    values = {
+        "key": "R1",
+        "apply_track_label": "",
+        "evidence_clause_ids": ["C-aaaaaaaa-0003-r001"],
+        "stage": "APPLY",
+        "scope_unit_kind": "RANK",
+        "scope_unit_value": "2",
+        "subject_label": "2순위 신청자",
+        "topic_code": "income",
+        "household_scope_key": "HS1",
+        "condition_json": json.dumps(
+            {
+                "cmp": "<=",
+                "left": {"agg": "sum", "member": "monthly_income", "scope": "HS1"},
+                "right": {
+                    "lookup": "LT1",
+                    "key": {"household_size": {"derived": "household_size", "scope": "HS1"}},
+                },
+            }
+        ),
+        "base_date_json": "",
+        "effect_kind": "ELIGIBLE",
+        "effect_value": "",
+        "grade": "REQUIRED",
+        "method": "ENGINE",
+        "self_check_question": "",
+        "certainty": "CONFIRMED",
+        "conflict_group": "",
+        "fact_source": "PUBLIC_RECORD",
+        "source_label": "본인과 부모 소득 합산 100% 이하",
+    }
+    return LLMRule(**(values | changes))
+
+
+def _extraction(*rules: LLMRule, scope_evidence=("C-aaaaaaaa-0002",)) -> LLMExtraction:
+    table = LLMLookupTable(
+        key="LT1",
+        table_kind="INCOME_THRESHOLD",
+        variant_code="100PCT",
+        apply_track_label="",
+        source_clause_id="C-aaaaaaaa-0003-r001",  # 행 id를 줘도 표 id로 고친다
+        axes=[LLMLookupAxis(name="household_size", values=["1"])],
+        cells=[LLMLookupCell(key=["1"], value=3000000.0)],
+        unit="KRW/month",
+        origin="IN_NOTICE",
+        source_label="소득 기준표",
+        evidence_clause_ids=["C-aaaaaaaa-0003"],
+    )
+    scope = LLMHouseholdScope(
+        key="HS1",
+        apply_track_label="",
+        item="INCOME",
+        applies_when_json="",
+        members=[
+            LLMHouseholdMember(relation="SELF", condition_json=""),
+            LLMHouseholdMember(
+                relation="PARENT",
+                condition_json=json.dumps(
+                    {"cmp": "==", "left": {"member": "alive"}, "right": {"const": True}}
+                ),
+            ),
+        ],
+        exceptions=[],
+        source_label="본인과 부모",
+        evidence_clause_ids=list(scope_evidence),
+    )
+    return LLMExtraction(
+        rules=list(rules) or [_rule()],
+        lookup_tables=[table],
+        household_scopes=[scope],
+        unextracted=["[C-aaaaaaaa-0001] 제목 — 조건 아님"],
+    )
+
+
+def test_converts_keys_to_ids(bundle) -> None:
+    converted = convert_extraction(_extraction(), bundle, notice_version_id=NV)
+    rule, table, scope = (
+        converted.rules[0],
+        converted.lookup_tables[0],
+        converted.household_scopes[0],
+    )
+
+    assert not converted.failures
+    assert rule.rule_id == "R-aaaaaaaa-B01-01"
+    assert rule.household_scope_id == scope.household_scope_id == "HS-aaaaaaaa-B01-01"
+    condition = rule.model_dump(mode="json")["condition"]
+    assert condition["left"]["scope"] == "HS-aaaaaaaa-B01-01"
+    assert condition["right"]["lookup"] == table.lookup_table_id == "LT-aaaaaaaa-B01-01"
+    assert rule.base_date.model_dump() == {"notice": "notice_date"}  # 기준일이 없으면 공고일
+    assert rule.natural_key == "COMMON|RANK=2|APPLY|INCOME"
+    assert (rule.scope_unit.kind, rule.scope_unit.value) == ("RANK", 2)
+    assert table.source_clause_id == "C-aaaaaaaa-0003"
+    assert table.cells == {"1": 3000000} and table.axes[0].values == [1]
+    assert table.natural_key == "INCOME_THRESHOLD|COMMON|100PCT"
+    assert converted.keys[rule.rule_id] == "R1"
+
+
+def test_broken_condition_drops_rule_with_schema_invalid(bundle) -> None:
+    broken = _rule(key="R2", condition_json='{"cmp": "<=", "left": {"user": "x"}')
+    wrong_grammar = _rule(key="R3", condition_json='{"gt": [1, 2]}')
+    converted = convert_extraction(
+        _extraction(_rule(), broken, wrong_grammar), bundle, notice_version_id=NV
+    )
+
+    assert [r.rule_id for r in converted.rules] == ["R-aaaaaaaa-B01-01"]
+    failed = {(f.target_key, f.reason) for f in converted.failures}
+    assert failed == {("R2", FailureReason.SCHEMA_INVALID), ("R3", FailureReason.SCHEMA_INVALID)}
+
+
+def test_unknown_column_and_key_are_schema_invalid(bundle) -> None:
+    unknown = _rule(
+        condition_json=json.dumps(
+            {"cmp": "==", "left": {"user": "is_youth"}, "right": {"const": True}}
+        ),
+        household_scope_key="HS9",
+    )
+    converted = convert_extraction(_extraction(unknown), bundle, notice_version_id=NV)
+    details = [f.detail for f in converted.failures if f.target_key == "R1"]
+
+    assert any("is_youth" in d for d in details)
+    assert "없는 세대범위 키" in details
+    assert not converted.rules
+
+
+def test_unknown_evidence_is_no_evidence_and_rule_is_unresolved(bundle) -> None:
+    rule = _rule(evidence_clause_ids=["C-aaaaaaaa-0003-r001", "C-zzzzzzzz-0001"])
+    extraction = _extraction(rule, scope_evidence=("C-aaaaaaaa-0003",))
+    converted = convert_extraction(extraction, bundle, notice_version_id=NV)
+    final = apply_validation_statuses(converted, converted.failures, bundle).rules[0]
+
+    assert final.evidence_clause_ids == ["C-aaaaaaaa-0003-r001"]  # 없는 id는 뺀다
+    assert final.validation_status == ValidationStatus.UNRESOLVED
+    assert final.failure_reasons == [FailureReason.NO_EVIDENCE]
+
+
+def test_household_scope_with_unresolved_reference_marks_rules(bundle) -> None:
+    # 0002의 "Q&A Ⅰ-1"이 풀리지 않았다. 규칙 근거에 없어도 세대범위 근거에 있으면
+    # REF_UNRESOLVED(161)
+    assert [r.from_clause_id for r in bundle.unresolved_refs] == ["C-aaaaaaaa-0002"]
+    converted = convert_extraction(_extraction(), bundle, notice_version_id=NV)
+    final = apply_validation_statuses(converted, [], bundle).rules[0]
+
+    assert final.validation_status == ValidationStatus.UNRESOLVED
+    assert final.failure_reasons == [FailureReason.REF_UNRESOLVED]
+
+
+def test_self_check_rule_has_no_condition(bundle) -> None:
+    rule = _rule(
+        method="SELF_CHECK",
+        condition_json="",
+        household_scope_key="",
+        self_check_question="외국인이 아니거나 재외국민 주민등록신고자입니까?",
+        scope_unit_kind="NONE",
+        scope_unit_value="",
+        base_date_json='{"context": "apply_date"}',
+    )
+    converted = convert_extraction(_extraction(rule), bundle, notice_version_id=NV)
+    built = converted.rules[0]
+
+    assert not converted.failures
+    assert built.method == JudgmentMethod.SELF_CHECK and built.condition is None
+    assert built.self_check_answer_type == "YES_NO"
+    assert built.scope_unit is None and built.base_date.model_dump() == {"context": "apply_date"}
+
+
+def test_wrong_code_value_is_schema_invalid(bundle) -> None:
+    # 코드값은 구조화 출력에서 문자열로 받는다(grammar 크기 제한). 틀린 값은 변환에서 걸린다
+    lower = _rule(key="R2", stage="apply")
+    bad_scope = _rule(key="R3", scope_unit_kind="LEVEL")
+    converted = convert_extraction(
+        _extraction(_rule(), lower, bad_scope), bundle, notice_version_id=NV
+    )
+
+    assert [converted.keys[r.rule_id] for r in converted.rules] == ["R1"]
+    assert {f.target_key for f in converted.failures} == {"R2", "R3"}
+    assert all(f.reason == FailureReason.SCHEMA_INVALID for f in converted.failures)
+
+
+def test_system_prompt_lists_code_values() -> None:
+    prompt = build_system_prompt()
+
+    assert "- rules.stage: APPLY · VERIFY" in prompt
+    assert "owns_house_self" in prompt and "{code_values}" not in prompt

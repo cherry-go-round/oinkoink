@@ -1,17 +1,46 @@
 # extract
 
-조항을 LLM으로 읽어 판정에 쓸 구조화 데이터로 바꾼다. 관련 기능: SYS-05, NTC-05, PRE-02~04.
+조항을 LLM으로 읽어 판정에 쓸 구조화 데이터로 바꾼다. 관련 기능: SYS-05, NTC-05, PRE-02~04. 파이프라인 ver1.3의 P3(①②)·P4·P5(S15P31A303-226).
 
-## 여기에 두는 것
+## 진입점
 
-- 조건 조항에서: 규칙 · 선정방식 · 세대범위정의.
-- 데이터 조항(표)에서: 값참조표(소득표·배점표·한도표), 임대조건, 서류 목록, 일정.
-- 프롬프트와 LLM 호출. 출력 형식은 `schema/`의 모델로 강제한다.
-- 섹션 단위 입력에 같은 쪽 각주와 본문이 가리키는 별표를 함께 묶는다. 못 푼 참조는 "참조미해결"로 남긴다.
-- 검증에서 스키마·근거없음으로 실패하면 실패 이유를 넣어 그 섹션만 한 번 다시 추출한다.
-- 조항끼리 충돌하면 두 해석을 모두 남긴다. 한쪽을 고르지 않는다.
+```python
+from oinkoink_ai.extract import SourceDocument, build_bundles, create_extract_client, extract_rules
 
-추출 단위와 참조 묶는 방법은 임시안이다(10/27 결정 예정). 조항 종류(조건/데이터/안내)를 어느 단계에서 나눌지도 그때 함께 정한다.
+bundles = build_bundles(notice, [qna, appendix])  # 225 parse 결과(조항 + 처리용 칸)
+llm = create_extract_client(settings)  # SDK 재시도 0회
+for bundle in (b for b in bundles if b.is_extract_target):
+    result = extract_rules(
+        bundle, llm=llm, model=settings.gms_extract_model, notice_version_id=notice_version_id
+    )
+    # result.rules · lookup_tables · household_scopes: 스키마 객체 / unextracted / failures / calls
+```
+
+- `validate`: `(ConvertedBundle, Bundle) -> list[ObjectFailure]`. 실패가 있으면 이유를 붙여 그 묶음만 1회 다시 뽑는다. 226은 변환 검사(SCHEMA_INVALID·NO_EVIDENCE)만 하고, 검증(227)이 여기에 전체 검사를 꽂는다.
+- 외부 오류: 429·5xx·타임아웃은 `ExternalServiceError(retryable=True)`로 올린다. 다시 부를지는 배치(229)가 정한다. SDK 재시도를 끈 이유는 GMS가 늦게 답할 때 앞 요청까지 과금됐기 때문이다(PoC 154).
+- 거절·`max_tokens`·출력 형식 불통과는 묶음 전체 SCHEMA_INVALID로 보고 재추출한다. 재추출까지 출력이 없으면 `is_output_missing`(처리는 미결, 파이프라인 9절).
+
+## 파일
+
+| 파일 | 하는 일 | 파이프라인 |
+| --- | --- | --- |
+| `bundles.py` | 묶음 단위(기호 2단계 경계·5쪽·300자 합치기), 분류(제목 낱말, 안내 묶음의 금지 문형 → 조건), 참조(공통 기준 절·정의·같은 쪽 각주·별표·붙임·Q&A·○쪽·절 이름), 렌더링(조항·표 행·항목 id를 앞에 붙인 줄), `relabel_clause_kinds` | P3 ①②, P4 |
+| `llm_models.py` | 구조화 출력 모델. 조건식은 JSON 문자열, 빈 칸은 "", 임시 키 R1·LT1·HS1 | P5 |
+| `prompts.py` | 지시문(`PROMPT_VERSION`). 바꾸면 추출 평가를 다시 돌린다 | P5 |
+| `columns.py` | 조건식에 쓸 사용자·세대원 컬럼 후보(임시, U1 확정 전). 사실값만 둔다 | P5 |
+| `convert.py` | LLM 출력 → `Rule`·`LookupTable`·`HouseholdScope`, 변환 실패, `validation_status`(REF_UNRESOLVED 포함) | P5, P6 일부 |
+| `rules.py` | `extract_rules`: 호출 → 변환 → 검사 → 1회 재추출, 호출 기록(토큰·시간·추정 크레딧·request_id) | P5 |
+
+- 임시 id: `R-{content_hash 8자}-{묶음 id}-{nn}`(LT·HS도 같다). 공고 단위 id와 참조 고치기는 저장(228).
+- 경로: 원문 표기만 받고 `apply_track_id`는 비운다. 경로 목록(P2c)·경로 맞추기(P6b)가 생기면 채운다. `natural_key`도 그때 다시 만든다(지금은 `경로 표기|적용단위|stage|topic_code`).
+- 공통 기준 절(소득·자산·배점)은 다른 조건 묶음의 참조로 들어가면 따로 뽑지 않는다(`skip_reason`).
+
+## 아직 하지 않는 것
+
+- 선정방식·데이터 객체(임대조건·일정·서류)·공고 행동·중복 제한 → 230. 지시문은 이것들을 unextracted에 "(230)"으로 남기게 한다.
+- 저가 모델(Haiku) 걸러 올리기, 묶기 정확도 측정. 지금은 금지 문형만으로 올려서 개인정보 동의 같은 안내 절도 조건으로 올라간다.
+- 형제 모두에 걸리는 3단계 절 붙이기, 공통 절에서 다른 계층 줄 빼기.
+- 숫자 원문 대조·빠뜨림·계층 섞임 검사 → `validate/`(227).
 
 ## 두지 않는 것
 
