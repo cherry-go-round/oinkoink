@@ -171,9 +171,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0001",
@@ -195,9 +193,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0026",
@@ -378,6 +374,7 @@
         "fields_to_ask": [
           {
             "order": 1,
+            "purpose": "RANK",
             "kind": "FIELD",
             "field": "monthly_income",
             "for_rule_ids": [
@@ -393,6 +390,25 @@
         "rank": {
           "state": "UNDETERMINED"
         }
+      }
+    ],
+    "fields_to_ask": [
+      {
+        "order": 1,
+        "purpose": "RANK",
+        "kind": "FIELD",
+        "field": "monthly_income",
+        "for_rule_ids": [
+          "R-M08-09",
+          "R-M08-10"
+        ],
+        "scope_unit": {
+          "kind": "RANK",
+          "value": 2
+        },
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
       }
     ]
   }

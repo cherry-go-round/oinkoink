@@ -1,0 +1,305 @@
+"""판정 엔진 `judge()`(S15P31A303-272)를 182 정답 12건(U4 10건 + 여러 경로 2건)과 단위 케이스로
+검사한다.
+
+정답으로 보는 칸은 judgment_cases README 「정답으로 보는 칸과 빼는 칸」이다. 여러 경로 정답(MT)은
+경로 식별(`identification`)도 정답이다. `display`(사유 문구 재료)는 정답 칸이 아니라 단위 케이스로
+본다.
+"""
+
+import copy
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from oinkoink_ai.judgment import (
+    ENGINE_VERSION,
+    DetailRequest,
+    DetailResponse,
+    NoticeBundle,
+    judge,
+)
+from oinkoink_ai.judgment.contract import Condition, Track
+from oinkoink_ai.schema import ExtractionResult
+
+TESTS_DIR = Path(__file__).parents[1]
+CASE_DIR = TESTS_DIR / "fixtures" / "judgment_cases"
+SAMPLE_DIR = TESTS_DIR / "fixtures" / "extraction_samples"
+CASE_PATHS = sorted(CASE_DIR.glob("*.json"))
+TRACK_KEYS = ("result", "best_scope_unit", "main_reason", "scope_units", "fields_to_ask", "rank")
+CONDITION_KEYS = (
+    "result",
+    "reasons",
+    "main_reason",
+    "tags",
+    "evidence_clause_ids",
+    "counted",
+    "scope_unit",
+)
+
+
+def load_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def build_case_input(case: dict) -> dict:
+    """바탕 샘플에 patch를 입힌 판정 입력. test_cases.py(182)와 같은 규칙이다.
+    테스트 파일끼리 import하지 않는 구성(--import-mode=importlib)이라 여기에도 둔다."""
+    sample = copy.deepcopy(load_json(SAMPLE_DIR / f"{case['base']}.json"))
+    for kind, ops in case["patch"].items():
+        key = f"{kind}_id"
+        rows = [r for r in sample.get(kind, []) if r[key] not in ops.get("remove", [])]
+        for new in ops.get("replace", []):
+            rows[[r[key] for r in rows].index(new[key])] = new
+        sample[kind] = rows + ops.get("add", [])
+    return sample
+
+
+def run_case(case: dict, sample: dict | None = None, **request_update: Any) -> DetailResponse:
+    extraction = ExtractionResult.model_validate(sample or build_case_input(case))
+    request = DetailRequest.model_validate(case["request"] | request_update)
+    return judge(NoticeBundle(extraction), request)
+
+
+def pick_condition_keys(condition: Condition) -> dict:
+    return condition.model_dump(include=set(CONDITION_KEYS))
+
+
+def pick_track_keys(track: Track, with_identification: bool) -> dict:
+    keys = set(TRACK_KEYS) | ({"identification"} if with_identification else set())
+    return track.model_dump(include=keys) | {
+        "conditions": [pick_condition_keys(c) for c in track.conditions]
+    }
+
+
+# ---- 182 정답 --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("path", CASE_PATHS, ids=[p.stem for p in CASE_PATHS])
+def test_judge_matches_answers(path: Path) -> None:
+    case = load_json(path)
+    response = run_case(case)
+    expected = DetailResponse.model_validate(case["expected"])
+    multi_track = case["case_id"].startswith("MT-")
+
+    assert response.notice == expected.notice
+    assert response.fields_to_ask == expected.fields_to_ask
+    assert [t.apply_track_id for t in response.tracks] == [
+        t.apply_track_id for t in expected.tracks
+    ]
+    for actual, answer in zip(response.tracks, expected.tracks, strict=True):
+        assert pick_track_keys(actual, multi_track) == pick_track_keys(answer, multi_track), (
+            actual.apply_track_id
+        )
+    assert response.judged is not None and expected.judged is not None
+    assert response.judged.engine_version == ENGINE_VERSION
+    assert response.judged.model_dump(exclude={"engine_version"}) == expected.judged.model_dump(
+        exclude={"engine_version"}
+    )
+
+
+# ---- 단위 케이스 ----------------------------------------------------------
+# 제주 청년매입(U4-01, 경로 1개)과 행복주택(MT-02, 경로 10개)을 바탕으로 입력만 바꿔 본다
+
+U4_01 = load_json(CASE_DIR / "U4-01.json")
+U4_08 = load_json(CASE_DIR / "U4-08.json")
+MT_02 = load_json(CASE_DIR / "MT-02.json")
+JEJU_TRACK = "AT-M08-youth-general"
+YOUTH, UNIVERSITY = "AT-SH428-youth-general", "AT-SH428-university-general"
+
+
+def jeju_sample(**changes: Any) -> dict:
+    sample = build_case_input(U4_01)
+    sample.update(changes)
+    return sample
+
+
+def find_track(response: DetailResponse, track_id: str) -> Track:
+    return next(t for t in response.tracks if t.apply_track_id == track_id)
+
+
+def find_condition(track: Track, rule_id: str) -> Condition:
+    return next(c for c in track.conditions if c.rule_id == rule_id)
+
+
+def test_rank_without_rank_rules_follows_selection_steps() -> None:
+    """순위 부여 규칙이 없는 경로(D21 ③~⑥)."""
+    sample = jeju_sample()
+    sample["rule"] = [r for r in sample["rule"] if r["effect"]["kind"] != "ASSIGN_RANK"]
+    method = sample["selection_method"][0]
+
+    def rank_of(steps: list[str] | None) -> str | None:
+        changed = copy.deepcopy(sample)
+        changed["selection_method"] = [] if steps is None else [method | {"steps": steps}]
+        rank = find_track(run_case(U4_01, changed), JEJU_TRACK).rank
+        return None if rank is None else rank.state
+
+    assert rank_of(["RANK", "POINTS", "LOTTERY"]) == "UNDETERMINED"
+    assert rank_of(["LOTTERY"]) == "LOTTERY"
+    assert rank_of(["FIRST_COME"]) == "NO_RANK_STEP"
+    assert rank_of(None) is None
+
+
+def test_ineligible_track_rank_is_none() -> None:
+    response = run_case(load_json(CASE_DIR / "U4-03.json"))
+    assert find_track(response, JEJU_TRACK).rank.model_dump(include={"state"}) == {"state": "NONE"}
+
+
+@pytest.mark.parametrize(
+    ("type_condition", "id_status", "missing"),
+    [
+        ({"cmp": "==", "left": {"user": "is_married"}, "right": {"const": False}}, "MATCH", []),
+        ({"cmp": "==", "left": {"user": "is_married"}, "right": {"const": True}}, "NO_MATCH", []),
+        (
+            {"cmp": "==", "left": {"user": "no_such"}, "right": {"const": 1}},
+            "NEED_USER_INFO",
+            ["no_such"],
+        ),
+        (
+            {"cmp": "==", "left": {"unit_attr": "region_code"}, "right": {"const": 1}},
+            "NEED_NOTICE_CHECK",
+            [],
+        ),
+    ],
+)
+def test_identification_does_not_narrow_judgment(
+    type_condition: dict, id_status: str, missing: list[str]
+) -> None:
+    """식별 결과 4종(D22). 식별이 어떻든 경로 판정은 같고, 정보 부족이면 식별 칸을 먼저 묻는다."""
+    sample = jeju_sample()
+    sample["apply_track"][0]["type_condition"] = type_condition
+    response = run_case(U4_01, sample)
+    track = find_track(response, JEJU_TRACK)
+
+    assert track.identification.id_status == id_status
+    assert track.identification.missing_fields == missing
+    # 유형 구분 조건이 읽은 사람 칸. 모집단위 속성(unit_attr)은 사람 칸이 아니다
+    left = type_condition["left"]
+    assert track.identification.used_fields == ([left["user"]] if "user" in left else [])
+    assert track.result == "ELIGIBLE"
+    if missing:
+        first = track.fields_to_ask[0]
+        assert (first.order, first.purpose, first.field, first.for_rule_ids) == (
+            1,
+            "TRACK_ID",
+            "no_such",
+            [],
+        )
+        assert response.fields_to_ask[0].apply_track_ids == [JEJU_TRACK]
+    else:
+        assert track.fields_to_ask == []
+
+
+def test_my_apply_track_narrows_notice_asks_only() -> None:
+    """내 신청 경로는 판정 범위를 줄이지 않고 공고 단위 물을 칸만 그 경로로 좁힌다(D24·D30)."""
+    response = run_case(MT_02, my_apply_track_id=YOUTH)
+
+    assert len(response.tracks) == 10
+    assert [(a.field, a.apply_track_ids) for a in response.fields_to_ask] == [
+        ("monthly_income", [YOUTH]),
+        ("residence_sigungu", [YOUTH]),
+        ("income_base_sigungu", [YOUTH]),
+    ]
+    assert response.notice.model_dump(include={"total_count", "best_apply_track_id"}) == {
+        "total_count": 2,
+        "best_apply_track_id": YOUTH,
+    }
+
+
+def test_unknown_my_apply_track_is_ignored() -> None:
+    assert run_case(MT_02, my_apply_track_id="AT-unknown") == run_case(MT_02)
+
+
+def test_my_apply_track_wins_tie() -> None:
+    """결과가 같으면 내 신청 경로가 대표(D23). 공고 순서·MATCH보다 앞선다."""
+    response = run_case(MT_02, my_apply_track_id=UNIVERSITY)
+    assert response.notice.best_apply_track_id == UNIVERSITY
+
+
+def test_self_check_without_answer_is_asked() -> None:
+    response = run_case(MT_02, self_check_answers={})
+    asks = [a for a in find_track(response, YOUTH).fields_to_ask if a.kind == "SELF_CHECK"]
+
+    assert [(a.rule_id, a.purpose, a.field, a.for_rule_ids) for a in asks] == [
+        ("R-SH428-12", "ELIGIBILITY", None, ["R-SH428-12"]),
+        ("R-SH428-16", "ELIGIBILITY", None, ["R-SH428-16"]),
+    ]
+    assert all(a.question for a in asks)
+
+
+def test_eligible_track_does_not_ask_lower_ranks() -> None:
+    """지원 가능한 묶음보다 낮은 순위 묶음의 칸은 묻지 않는다(D15). MT-01 청년은 1순위 지원 가능이고
+    2순위 규칙에 빠진 칸이 있다."""
+    track = find_track(run_case(load_json(CASE_DIR / "MT-01.json")), YOUTH)
+    assert find_condition(track, "R-SH428-18").result == "NEEDS_INPUT"
+    assert track.fields_to_ask == []
+
+
+# ---- display (D18) --------------------------------------------------------
+
+
+def test_display_single_comparison() -> None:
+    track = find_track(run_case(U4_08), JEJU_TRACK)
+    display = find_condition(track, "R-M08-01").display
+
+    assert display.target == "SELF"
+    assert display.user_value is False
+    assert display.threshold.model_dump() == {"op": "==", "value": False, "unit": None}
+    assert display.base_date == date(2026, 10, 2)
+    assert display.parts == [] and display.member_ids == []
+
+
+def test_display_parts_and_members() -> None:
+    """합계 비교 여럿: 부분마다 사용자 값·기준값·결과, 빠진 합계는 사용자 값을 비운다."""
+    track = find_track(run_case(U4_08), JEJU_TRACK)
+    display = find_condition(track, "R-M08-09").display
+
+    assert display.target == "HOUSEHOLD"
+    assert display.member_ids == ["M1", "M2"]
+    assert display.user_value is None and display.threshold is None
+    assert [(p.field, p.agg, p.user_value, p.threshold.value, p.result) for p in display.parts] == [
+        ("monthly_income", "sum", None, 8168429, "NEEDS_INPUT"),
+        ("total_asset", "sum", 300000000, 345000000, "MET"),
+        ("car_value", "max", 20000000, 45420000, "MET"),
+    ]
+    assert display.parts[0].threshold.unit == "KRW/month"
+
+
+def test_display_computed_age_and_flipped_operator() -> None:
+    """사용자 값은 비교에 쓴 계산값(만 나이)이다. 기준값이 왼쪽이면 오른쪽으로 옮기고 부호를
+    뒤집는다."""
+    sample = jeju_sample()
+    rule = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-01")
+    age = {
+        "date_diff": {
+            "from": {"user": "birth_date"},
+            "to": {"notice": "notice_date"},
+            "unit": "years",
+        }
+    }
+    rule["condition"] = {"cmp": ">=", "left": {"const": 39, "unit": "years"}, "right": age}
+    track = find_track(run_case(U4_01, sample), JEJU_TRACK)
+    display = find_condition(track, "R-M08-01").display
+
+    assert display.user_value == 28  # 1998-05-10생, 공고일 2026-10-02
+    assert display.threshold.model_dump() == {"op": "<=", "value": 39, "unit": "years"}
+
+
+# ---- judged ---------------------------------------------------------------
+
+
+def test_judged_collects_base_dates() -> None:
+    sample = jeju_sample()
+    rules = {r["rule_id"]: r for r in sample["rule"]}
+    rules["R-M08-01"]["base_date"] = {"context": "apply_date"}
+    rules["R-M08-02"]["base_date"] = {"const": "2026-09-01"}
+    judged = run_case(U4_01, sample).judged
+
+    assert judged.uses_apply_date is True
+    assert [(b.kind, b.date) for b in judged.base_dates] == [
+        ("APPLY_DATE", date(2026, 10, 20)),
+        ("FIXED", date(2026, 9, 1)),
+        ("NOTICE_DATE", date(2026, 10, 2)),
+    ]
