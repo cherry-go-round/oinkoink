@@ -1,16 +1,37 @@
 # validate
 
-추출 결과를 코드로 검사한다. 사람 검수는 없다. 관련 기능: SYS-06.
+추출 결과를 코드로 검사한다. 사람 검수는 없다. 관련 기능: SYS-06. 파이프라인 ver1.3 P6 표의 ①~⑩.
+
+## 쓰는 법
+
+```python
+from oinkoink_ai.extract import build_bundles, extract_rules
+from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
+
+documents = [notice, *related]  # 묶기에 넣은 문서와 같다
+validate = create_bundle_validator(documents)  # ③⑦⑧ + 날짜 형식. 재추출 대상
+result = extract_rules(bundle, llm=llm, model=model, notice_version_id=nv, validate=validate)
+report = validate_bundle_extraction(result, bundle, ClauseIndex(documents), notice_version_id=nv)
+report.rules  # validation_status·failure_reasons·certainty가 붙은 규칙(저장 대상)
+```
 
 ## 여기에 두는 것
 
-- 실패 사유 6개: 스키마(형식·단위·날짜 포함) · 근거없음 · 조항충돌 · 참조미해결 · 미지원 · 외부의존.
-- 규칙 단위 격리: 실패한 규칙만 판정불가로 두고 나머지 규칙은 쓴다.
-- 근거 확인: 가리키는 조항이 있는지, 규칙 속 숫자가 원문에 실제로 있는지.
-- "컬럼없음"(조건식이 사용자 정보에 없는 항목을 가리킴)은 판정불가가 아니다. 그 규칙의 판정방식을 본인확인으로 바꾸고 원문을 안내하게 한다.
+| 파일 | 하는 일 |
+| --- | --- |
+| `numbers.py` | ③ 근거 원문 숫자·날짜 펼치기. 숫자 바로 뒤 단위(천원·만원·억·%), "3억 4,500만원", 표 머리글 단위((천원)이면 바꾸지 않은 값은 허용 안 함), 날짜 4가지 표기 |
+| `checks.py` | 재추출 대상 검사. ③ 숫자·날짜가 원문에 없음 → NO_EVIDENCE, 날짜 const가 ISO가 아님 → SCHEMA_INVALID, ⑦ 빠뜨림 → NOT_COVERED, ⑧ 다른 계층 규칙 → OUT_OF_SCOPE |
+| `finalize.py` | 재추출 뒤 처리. ⑧ 남은 규칙 버리기, 값참조표·세대범위 실패를 그것을 쓰는 규칙에 옮기기, ⑥ method = UNSUPPORTED → UNRESOLVED, ④ 같은 natural_key 합치기·충돌 표시, ⑨ 뭉친 칸·⑩ 급감 → NEEDS_REVIEW, ⑦·출력 없음 → UNSUPPORTED 규칙. `BundleValidation` 보고 |
+
+- 실패 사유 코드는 5개다: SCHEMA_INVALID · NO_EVIDENCE · REF_UNRESOLVED · UNSUPPORTED · EXTERNAL_DEPENDENCY. 조항 충돌(CLAUSE_CONFLICT)은 판정 결과 사유라 검증 실패가 아니다(결정 63). NOT_COVERED·OUT_OF_SCOPE·UNKNOWN_COLUMN은 재추출 지시에만 쓰고 객체에는 남기지 않는다.
+- 규칙 단위 격리: 실패한 규칙만 UNRESOLVED, 나머지는 PASSED.
+- "컬럼없음"은 판정불가가 아니다. 변환(extract)이 본인확인으로 바꾼다.
+- UNSUPPORTED 규칙(빠뜨림·출력 없음): condition = 항상 참(`{"cmp": "==", "left": {"const": true}, "right": {"const": true}}`), effect OTHER, UNRESOLVED(UNSUPPORTED), NEEDS_REVIEW, natural_key `UNSUPPORTED|{조항 id}`. 엔진은 이 조건을 NEEDS_REVIEW로 내려 '지원 가능'을 막는다. LLM이 unextracted에 이유를 적은 조항은 만들지 않는다.
 
 ## 두지 않는 것
 
 - LLM의 자기 평가 점수로 통과시키는 코드.
-- 사용자 값을 넣어 보는 판정. 검증은 "규칙이 멀쩡한가"만 본다. 판정은 backend 엔진이 한다.
+- 사용자 값을 넣어 보는 판정. 검증은 "규칙이 멀쩡한가"만 본다. 판정은 `judgment/`(판정 엔진)가 한다.
 - 재추출 실행 → `extract/`. 여기서는 실패 이유를 돌려준다.
+- 묶음 사이의 일(P6b: 경로 맞추기, 묶음끼리 충돌, 값참조표·선정방식 합치기, natural_key 최종 중복) → 229.
+- 데이터 객체(임대조건·일정·선정방식·공고 행동·중복 제한)의 검증 → 230.
