@@ -1,0 +1,115 @@
+# 개발 서버 DB (PostgreSQL)
+
+개발 서버에서 PostgreSQL 18.6을 컨테이너 하나로 띄운다. **빈 DB**로 띄우고, 테이블은 백엔드가 시작할 때 Flyway가 만든다(S15P31A303-55).
+
+- 앱 배포(`infra/deploy`)와 compose 파일을 나눴다. 백엔드 자동 배포는 DB를 건드리지 않는다. DB는 사람이 서버에서 직접 켜고 끈다.
+- 포트를 열지 않는다. 같은 `oinkoink` 네트워크의 컨테이너만 `postgres:5432`로 접속한다.
+- 팀원 PC의 로컬 DB는 저장소 루트 `compose.yaml`(S15P31A303-77)에서 따로 띄운다.
+
+| 항목 | 값 |
+| --- | --- |
+| 컨테이너 | `oinkoink-postgres` |
+| 접속 주소 (같은 네트워크) | `postgres:5432` |
+| DB 이름·계정 | `oinkoink` / `oinkoink` |
+| 비밀번호 | 서버 `/opt/oinkoink/env/postgres.env`에만 있다 |
+| 데이터 | Docker 볼륨 `oinkoink-db_pgdata` |
+| 메모리 제한 | 512MB |
+
+## 처음 띄우기 (서버, 사람이 한다)
+
+`oinkoink` 네트워크는 Nginx(`infra/nginx`)가 만든다. Nginx가 떠 있어야 한다.
+
+1. 비밀값 파일을 만든다.
+
+   ```bash
+   sudo mkdir -p /opt/oinkoink/env
+   sudo nano /opt/oinkoink/env/postgres.env
+   ```
+
+   ```bash
+   POSTGRES_DB=oinkoink
+   POSTGRES_USER=oinkoink
+   POSTGRES_PASSWORD=비밀번호
+   ```
+
+   - 비밀번호는 `openssl rand -hex 24`처럼 만든 값을 쓴다. 따옴표·띄어쓰기·`<` `>`를 넣지 않는다.
+   - 비밀번호는 저장소·Jira·MR에 남기지 않는다.
+
+   ```bash
+   sudo chown ubuntu:ubuntu /opt/oinkoink/env/postgres.env && sudo chmod 600 /opt/oinkoink/env/postgres.env
+   ```
+
+   - 이 파일은 사람이 `docker compose`를 실행할 때만 읽는다. 자동 배포(`gitlab-runner`)는 읽지 않으므로 `600`이면 된다.
+
+2. 저장소 루트에서 띄운다.
+
+   ```bash
+   docker compose -f infra/db/compose.yaml up -d
+   ```
+
+> **주의**: `POSTGRES_*` 값은 **볼륨이 비어 있을 때 처음 한 번만** 쓰인다. 처음 띄운 뒤 env 파일의 비밀번호를 바꿔도 DB 비밀번호는 바뀌지 않는다. 바꾸려면 아래 "비밀번호 바꾸기"를 따른다.
+
+## 접속 확인
+
+```bash
+docker ps --filter name=oinkoink-postgres                                   # STATUS에 (healthy)
+docker exec oinkoink-postgres psql -U oinkoink -d oinkoink -c '\dt'         # 빈 DB면 "Did not find any tables."
+docker run --rm --network oinkoink postgres:18.6 pg_isready -h postgres     # 다른 컨테이너에서 접속: "accepting connections"
+docker port oinkoink-postgres                                               # 아무것도 안 나오면 포트 미노출
+sudo ss -tlnp | grep 5432                                                   # 아무것도 안 나오면 서버 밖에서 접속 불가
+docker stats --no-stream oinkoink-postgres                                  # 메모리 사용량
+```
+
+직접 SQL을 쳐 보려면:
+
+```bash
+docker exec -it oinkoink-postgres psql -U oinkoink -d oinkoink
+```
+
+## 백엔드가 연결할 때 (S15P31A303-55)
+
+백엔드에 JPA·Flyway가 들어오면 `/opt/oinkoink/env/backend.env`(S15P31A303-157)에 다음을 추가한다. 비밀번호는 `postgres.env`와 같은 값이다.
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/oinkoink
+SPRING_DATASOURCE_USERNAME=oinkoink
+SPRING_DATASOURCE_PASSWORD=비밀번호
+```
+
+- `backend.env`는 자동 배포가 읽으므로 권한이 `ubuntu:gitlab-runner 640`이다(`infra/s3/README.md`).
+- compose 파일이 달라 "DB가 뜬 다음 backend"를 지정할 수 없다. 서버 재부팅 직후 backend가 DB보다 먼저 뜨면 몇 번 실패했다가 `restart: unless-stopped`로 다시 켜진다.
+
+## 끄기·다시 켜기
+
+```bash
+docker compose -f infra/db/compose.yaml stop       # 끄기 (데이터 유지)
+docker compose -f infra/db/compose.yaml up -d      # 다시 켜기
+docker compose -f infra/db/compose.yaml down       # 컨테이너 삭제 (데이터는 볼륨에 유지)
+```
+
+## 초기화 (데이터 전부 삭제)
+
+ERD가 크게 바뀌어 처음부터 다시 만들 때만 쓴다. **되돌릴 수 없다.** 팀에 먼저 알린다.
+
+```bash
+docker compose -f infra/db/compose.yaml down -v    # 컨테이너와 볼륨(데이터)을 함께 삭제
+docker compose -f infra/db/compose.yaml up -d      # 빈 DB로 다시 만든다
+```
+
+다시 만든 뒤 백엔드를 재시작하면 Flyway가 테이블을 처음부터 만든다.
+
+## 비밀번호 바꾸기
+
+```bash
+docker exec -it oinkoink-postgres psql -U oinkoink -d oinkoink -c "ALTER USER oinkoink PASSWORD '새 비밀번호';"
+```
+
+그다음 `postgres.env`와 `backend.env`의 비밀번호를 같은 값으로 고치고 백엔드를 재시작한다.
+
+## 백업
+
+지금은 자동 백업이 없다. 개발 서버 DB에 지킬 데이터가 생기기 전에 백업 방법을 별도 티켓으로 정한다. 그 전에 필요하면 수동으로 받는다.
+
+```bash
+docker exec oinkoink-postgres pg_dump -U oinkoink -d oinkoink > oinkoink-$(date +%Y%m%d).sql
+```
