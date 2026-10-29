@@ -71,7 +71,8 @@ from oinkoink_ai.schema.codes import (
 )
 from oinkoink_ai.schema.expr import Expr, Operand, SchemaModel
 
-# 공고 버전 schema_version 값. backend 엔진은 모르는 버전을 판정하지 않는다
+# 공고 버전 schema_version 값. 판정 엔진은 모르는 버전을 계산하지 않고 NEEDS_REVIEW로 낸다
+# (judgment/gate.py)
 SCHEMA_VERSION = "1.2"
 
 # 식별자. 4.1 접두사로 종류를 표시한다

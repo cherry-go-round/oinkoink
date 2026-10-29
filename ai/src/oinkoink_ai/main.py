@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI
 
+from oinkoink_ai.api.judgments import router as judgments_router
 from oinkoink_ai.core.config import get_settings
 from oinkoink_ai.core.logging import configure_logging
 
@@ -19,6 +20,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="oinkoink-ai", lifespan=lifespan)
+app.include_router(judgments_router)
 
 
 @app.get("/health")

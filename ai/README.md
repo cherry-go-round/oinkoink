@@ -3,7 +3,7 @@
 공고를 미리 처리해 판정 규칙을 만들고, 그 규칙으로 판정하는 서버다. 공고 수집 → 파싱 → 규칙·데이터 추출 → 자동 검증 → 저장까지 맡고, 판정 API도 여기 둔다(결정 82).
 
 - 사용자의 판정 요청은 앱 → backend(Java) → ai-api 판정 API(내부망)로 온다. 앱은 ai-api에 직접 닿지 않는다.
-- 같은 이미지를 두 가지로 띄운다. **ai-api**(FastAPI, 내부망 전용, backend만 호출)와 **ai-worker**(배치, 외부 LLM·Upstage 호출). 지금은 ai-api의 `/health`만 있다.
+- 같은 이미지를 두 가지로 띄운다. **ai-api**(FastAPI, 내부망 전용, backend만 호출)와 **ai-worker**(배치, 외부 LLM·Upstage 호출). ai-api에는 `/health`와 판정 API(`/internal/judgments`, -273)가 있다. 판정 API는 DB 로더(-276) 전까지 샘플 추출 JSON으로 계산한다.
 - 외부 LLM·파서에는 공개 공고문만 보낸다. 사용자 개인정보를 넣지 않는다.
 
 ## 요구 버전

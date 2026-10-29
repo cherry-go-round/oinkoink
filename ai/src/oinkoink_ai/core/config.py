@@ -52,6 +52,13 @@ class Settings(BaseSettings):
     aws_secret_access_key: SecretStr | None = None
     s3_bucket: str | None = None
 
+    # 판정 API(-273). 시간 상한은 Java timeout과 같은 값(-249 D1). 샘플 폴더는 DB 로더(-276)
+    # 전까지만 쓴다
+    judgment_sample_dir: str | None = None
+    judgment_detail_timeout_seconds: float = 1.5
+    judgment_batch_timeout_seconds: float = 3.0
+    judgment_max_concurrency: int = 4
+
     log_level: str = "INFO"
 
     def list_secret_values(self) -> list[str]:
