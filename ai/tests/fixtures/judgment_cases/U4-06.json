@@ -173,9 +173,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0001",
@@ -197,9 +195,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0026",
@@ -388,6 +384,7 @@
           ]
         }
       }
-    ]
+    ],
+    "fields_to_ask": []
   }
 }

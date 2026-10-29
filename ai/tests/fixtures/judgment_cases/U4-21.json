@@ -112,7 +112,6 @@
             "reasons": [],
             "main_reason": null,
             "tags": [
-              "INPUT_BASED",
               "CONFLICT_SAME_RESULT"
             ],
             "conflict_group": "CG-GN519-youth-age",
@@ -137,7 +136,6 @@
             "reasons": [],
             "main_reason": null,
             "tags": [
-              "INPUT_BASED",
               "CONFLICT_SAME_RESULT"
             ],
             "conflict_group": "CG-GN519-youth-age",
@@ -162,9 +160,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-447f24b0-0024"
@@ -179,6 +175,7 @@
         ],
         "fields_to_ask": []
       }
-    ]
+    ],
+    "fields_to_ask": []
   }
 }

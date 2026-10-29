@@ -171,9 +171,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0001",
@@ -195,9 +193,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0026",
@@ -377,6 +373,7 @@
         "fields_to_ask": [
           {
             "order": 1,
+            "purpose": "RANK",
             "kind": "MEMBER_FIELD",
             "field": "is_basic_livelihood",
             "member_id": "M1",
@@ -390,6 +387,7 @@
           },
           {
             "order": 2,
+            "purpose": "RANK",
             "kind": "MEMBER_FIELD",
             "field": "is_basic_livelihood",
             "member_id": "M2",
@@ -415,6 +413,42 @@
             "C-52279bd5-0005"
           ]
         }
+      }
+    ],
+    "fields_to_ask": [
+      {
+        "order": 1,
+        "purpose": "RANK",
+        "kind": "MEMBER_FIELD",
+        "field": "is_basic_livelihood",
+        "member_id": "M1",
+        "for_rule_ids": [
+          "R-M08-05"
+        ],
+        "scope_unit": {
+          "kind": "RANK",
+          "value": 1
+        },
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
+      },
+      {
+        "order": 2,
+        "purpose": "RANK",
+        "kind": "MEMBER_FIELD",
+        "field": "is_basic_livelihood",
+        "member_id": "M2",
+        "for_rule_ids": [
+          "R-M08-05"
+        ],
+        "scope_unit": {
+          "kind": "RANK",
+          "value": 1
+        },
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
       }
     ]
   }

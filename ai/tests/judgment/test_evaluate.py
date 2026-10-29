@@ -1,8 +1,7 @@
 """판정 엔진 조건식 해석(S15P31A303-271)을 U4 정답 10건과 단위 케이스로 검사한다.
 
 U4 정답(182)의 조건마다 결과·사유·대표 사유·근거 조항·counted·순위 묶음이 엔진 결과와 같아야 한다.
-빠진 칸은 집합으로, 표기 태그는 INPUT_BASED를 빼고 비교한다. 182 정답은 USER_INPUT 규칙에도
-INPUT_BASED를 붙였고 고치는 일은 -272다(-270 Q3).
+빠진 칸·표기 태그는 집합으로 비교한다.
 """
 
 import copy
@@ -77,11 +76,11 @@ def test_conditions_match_u4_answers(path: Path) -> None:
                 "counted": e.counted,
                 "scope_unit": scope_unit,
                 "missing_fields": set(e.missing_fields),
-                "tags": set(e.tags) - {"INPUT_BASED"},
+                "tags": set(e.tags),
             }
             answer = {key: c[key] for key in actual} | {
                 "missing_fields": set(c["missing_fields"]),
-                "tags": set(c["tags"]) - {"INPUT_BASED"},
+                "tags": set(c["tags"]),
             }
             assert actual == answer, e.rule_id
 

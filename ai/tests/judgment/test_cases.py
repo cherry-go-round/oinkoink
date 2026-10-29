@@ -102,9 +102,9 @@ def case(request: pytest.FixtureRequest) -> dict:
 
 
 def test_cases_exist() -> None:
-    assert [p.stem for p in CASE_PATHS] == sorted(
-        ["U4-01", "U4-02", "U4-03", "U4-06", "U4-06R", "U4-07", "U4-08", "U4-21", "U4-23", "U4-24"]
-    )
+    u4 = ["U4-01", "U4-02", "U4-03", "U4-06", "U4-06R", "U4-07", "U4-08", "U4-21", "U4-23", "U4-24"]
+    # MT: 여러 경로 정답(-272, 행복주택 샘플)
+    assert [p.stem for p in CASE_PATHS] == sorted([*u4, "MT-01", "MT-02"])
 
 
 def test_case_file_name_matches_id(case: dict) -> None:
@@ -179,8 +179,15 @@ def test_case_conditions_match_rules(case: dict) -> None:
                 assert set(rule["failure_reasons"]) <= set(c["reasons"]), c["rule_id"]
             if c["result"] in DECIDED:
                 assert not c["reasons"] and not c["missing_fields"], c["rule_id"]
-                tag = "SELF_ANSWER" if rule["method"] == "SELF_CHECK" else "INPUT_BASED"
-                assert tag in c["tags"], c["rule_id"]
+                if rule["method"] == "SELF_CHECK":
+                    assert "SELF_ANSWER" in c["tags"], c["rule_id"]
+            # 입력 기준 태그는 공적 자료로 확인할 사실을 사용자 입력으로 판정했을 때만(-270 Q3)
+            input_based = (
+                c["result"] in DECIDED
+                and rule["method"] == "ENGINE"
+                and rule["fact_source"] == "PUBLIC_RECORD"
+            )
+            assert ("INPUT_BASED" in c["tags"]) == input_based, c["rule_id"]
             if c["result"] == "NEEDS_INPUT":
                 assert c["missing_fields"], c["rule_id"]
             # 빠진 칸은 요청에 정말 없다
@@ -208,7 +215,15 @@ def test_case_combination_is_consistent(case: dict) -> None:
     track_results = []
     for t in expected["tracks"]:
         ranks = list_ranks(t)
-        if ranks:
+        if not any(c["counted"] for c in t["conditions"]):
+            # 규칙이 추출되지 않은 경로는 검증된 규칙이 없어 확인 필요(-272 열린 질문 4)
+            assert (t["result"], t["main_reason"], t["scope_units"]) == (
+                "NEEDS_REVIEW",
+                "NO_EVIDENCE",
+                [],
+            )
+            result, best_unit, main = "NEEDS_REVIEW", None, "NO_EVIDENCE"
+        elif ranks:
             groups = [
                 (n, *build_group_result(list_group_items(t["conditions"], rules, n))) for n in ranks
             ]
@@ -226,32 +241,43 @@ def test_case_combination_is_consistent(case: dict) -> None:
         assert (t["result"], t["best_scope_unit"], t["main_reason"]) == (result, best_unit, main)
         # 이 샘플들에는 모집단위별 규칙이 없어 모집단위 결과 = 경로 결과
         assert all(u["result"] == t["result"] for u in t["units"])
-        track_results.append((t["result"], t["apply_track_id"]))
+        track_results.append((t["result"], t))
 
-    result, best_track = pick_best(track_results)
-    all_units = {u["recruit_unit_id"] for t in expected["tracks"] for u in t["units"]}
-    eligible_units = {
-        u["recruit_unit_id"]
-        for t in expected["tracks"]
-        for u in t["units"]
-        if u["result"] == "ELIGIBLE"
-    }
+    # 공고 대표: 결과가 같으면 내 신청 경로 → 식별 MATCH 경로 → 공고 순서(-270 D23)
+    my_track = case["request"].get("my_apply_track_id")
+    ordered = sorted(
+        track_results,
+        key=lambda x: (
+            x[1]["apply_track_id"] != my_track,
+            x[1]["identification"]["id_status"] != "MATCH",
+        ),
+    )
+    result, best_track = pick_best(ordered)
+    # n/m은 내 신청 경로, 없으면 대표 경로의 모집단위 기준(-270 D20)
+    counted_track = next(
+        (t for _, t in track_results if t["apply_track_id"] == my_track), best_track
+    )
     assert expected["notice"] == {
         "result": result,
-        "eligible_count": len(eligible_units),
-        "total_count": len(all_units),
-        "best_apply_track_id": best_track,
+        "eligible_count": sum(u["result"] == "ELIGIBLE" for u in counted_track["units"]),
+        "total_count": len(counted_track["units"]),
+        "best_apply_track_id": best_track["apply_track_id"],
     }
 
 
 def test_case_fields_to_ask_are_consistent(case: dict) -> None:
     """확정 미충족 묶음과 NEEDS_REVIEW 조건의 칸은 묻지 않고, 나머지 NEEDS_INPUT 조건의 빠진 칸은
-    모두 묻는다. OR 묶음에 MET이 있으면 나머지 순위 부여 규칙도 묻지 않는다(R1)."""
+    모두 묻는다. OR 묶음에 MET이 있으면 나머지 순위 부여 규칙도 묻지 않는다(R1). 경로가 지원
+    가능이면 그보다 낮은 순위 묶음도 묻지 않는다(-270 D15). 경로 식별 칸은 규칙이 없을 수 있어
+    근거 규칙이 있는 칸만 본다."""
     rules = {r["rule_id"]: r for r in build_case_input(case)["rule"]}
     for t in case["expected"]["tracks"]:
         conds = {c["rule_id"]: c for c in t["conditions"]}
         required: set[str] = set()
-        for n in list_ranks(t) or [None]:
+        ranks = list_ranks(t)
+        if t["result"] == "ELIGIBLE" and t["best_scope_unit"]:
+            ranks = [n for n in ranks if n <= t["best_scope_unit"]["value"]]
+        for n in ranks or [None]:
             items = list_group_items(t["conditions"], rules, n)
             if build_group_result(items)[0] != "INELIGIBLE":
                 required |= {c["rule_id"] for v, cs in items if v == "NEEDS_INPUT" for c in cs}
@@ -262,10 +288,16 @@ def test_case_fields_to_ask_are_consistent(case: dict) -> None:
         ask_ranks = [a["scope_unit"]["value"] if a["scope_unit"] else 0 for a in asks]
         assert ask_ranks == sorted(ask_ranks), "높은 순위 묶음부터 묻는다"
         for a in asks:
+            if a["purpose"] == "TRACK_ID":
+                assert a["field"] in t["identification"]["missing_fields"], a
+                if not a["for_rule_ids"]:
+                    continue
             key = f"{a['member_id']}.{a['field']}" if a["kind"] == "MEMBER_FIELD" else a["field"]
             missing = {f for rid in a["for_rule_ids"] for f in conds[rid]["missing_fields"]}
             assert key in missing, a
             scopes = [conds[rid]["scope_unit"] for rid in a["for_rule_ids"]]
+            if a["purpose"] == "TRACK_ID":
+                scopes.append(None)
             top = None if None in scopes else min(s["value"] for s in scopes)
             assert (a["scope_unit"] or {}).get("value") == top, a
         asked = {

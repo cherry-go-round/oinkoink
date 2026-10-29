@@ -4,6 +4,8 @@
 183 결과 보고서의 「판정 API 응답 필드」 표에 있다. 이름은 스키마 ver1.2·「0 용어·ID」를 따르고,
 코드가 아직 없는 것(표기 태그·신청 상태)은 임시다. 182 정답 JSON(tests/fixtures/judgment_cases)이
 요청·기대 응답을 이 모델로 검사한다. R1~R8 확인 전 초안이라 바뀌면 정답 JSON도 함께 고친다.
+-272에서 판정 엔진 설계(-270) 6절의 C1(물을 칸 목적)·C2(공고 단위 물을 칸)·C4(신청 순위 키)를
+반영했다.
 """
 
 from __future__ import annotations
@@ -50,6 +52,8 @@ MemberRelation = Literal[
     "SELF", "SPOUSE", "PARENT", "STEP_PARENT", "CHILD", "HOUSEHOLD_MEMBER", "OTHER"
 ]
 NoticeStatus = Literal["JUDGED", "NOT_SUPPORTED", "NOT_READY", "ERROR"]
+# 물을 칸을 묻는 까닭: 경로 식별 / 자격 / 순위 / 가점 (-270 C1)
+AskPurpose = Literal["TRACK_ID", "ELIGIBILITY", "RANK", "POINTS"]
 IdStatus = Literal["MATCH", "NO_MATCH", "NEED_USER_INFO", "NEED_NOTICE_CHECK"]
 DocStage = Literal["APPLY", "REVIEW", "CONTRACT", "AFTER_HOUSING"]
 
@@ -94,6 +98,7 @@ class NoticeContext(Model):
     application_status: str | None = None  # U2 신청 상태(임시 코드)
     submitted_doc_stages: list[DocStage] = []
     points_selected: list[str] = []
+    # 신청 선택값(주택형·모집단위·공급유형 등). 신청 순위는 키 "rank"로 보낸다(-270 C4)
     selected: dict[str, str] = {}
     self_check_answers: dict[str, str] = {}
 
@@ -218,6 +223,7 @@ class Condition(Model):
 
 class AskField(Model):
     order: int
+    purpose: AskPurpose
     kind: Literal["FIELD", "MEMBER_FIELD", "SELF_CHECK", "SELECTED", "HISTORY"]
     field: str | None = None
     member_id: str | None = None
@@ -225,8 +231,21 @@ class AskField(Model):
     question: str | None = None
     answer_type: Literal["YES_NO", "CHOICE"] | None = None
     options: list[str] | None = None
-    for_rule_ids: list[str] = Field(min_length=1)
+    for_rule_ids: list[str] = []
     scope_unit: ScopeUnit | None = None
+
+    @model_validator(mode="after")
+    def _check_rules(self) -> AskField:
+        # 경로 식별 칸은 규칙이 아니라 경로의 유형 구분 조건에서 나온다
+        if self.purpose != "TRACK_ID" and not self.for_rule_ids:
+            raise ValueError(f"{self.purpose} 칸은 근거 규칙(for_rule_ids)이 있어야 한다")
+        return self
+
+
+class NoticeAskField(AskField):
+    """공고 단위로 합친 물을 칸(-270 C2). 같은 칸을 쓰는 경로를 모두 단다."""
+
+    apply_track_ids: list[str] = Field(min_length=1)
 
 
 class Rank(Model):
@@ -298,6 +317,8 @@ class DetailResponse(Model):
     judged: Judged | None = None
     notice: NoticeResult | None = None
     tracks: list[Track] = []
+    # 공고 단위 합친 물을 칸(-270 C2·D24). 경로별 목록은 tracks[].fields_to_ask
+    fields_to_ask: list[NoticeAskField] = []
     applies: list[Applies] = []
     trace: dict[str, Any] | None = None
 
