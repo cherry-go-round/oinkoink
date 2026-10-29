@@ -114,7 +114,8 @@ class BatchRequest(Model):
     request_id: str
     judge_date: date
     person: Person
-    items: list[NoticeContext] = Field(min_length=1)
+    # 한 번에 100건까지, 넘으면 Java가 나눠 보낸다(183 R7)
+    items: list[NoticeContext] = Field(min_length=1, max_length=100)
 
 
 # ---- 응답 ----------------------------------------------------------------

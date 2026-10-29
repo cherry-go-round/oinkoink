@@ -5,7 +5,10 @@ ai-api의 HTTP 라우터를 둔다. ai-api는 내부망 전용이고 backend(Jav
 ## 여기에 두는 것
 
 - 상태 확인(`/health`). 지금은 `main.py`에 있고, 라우터가 늘면 여기로 옮긴다.
-- **판정 API**: Java가 사용자 스냅샷 + 공고 버전 id + 판정 날짜를 보내면 DB 규칙으로 계산해 돌려준다(결정 82). 요청·응답 모델은 `judgment/contract.py`(183). 라우트 담당은 미정.
+- **판정 API** (`judgments.py`, -273): Java가 사용자 스냅샷 + 공고 버전 id + 판정 날짜를 보내면 공고 규칙으로 계산해 돌려준다(결정 82). 요청·응답 모델은 `judgment/contract.py`(183).
+  - `POST /internal/judgments`(상세), `POST /internal/judgments/batch`(묶음, 최대 100건, 넘으면 422). 상태는 공고마다 JUDGED·NOT_SUPPORTED·NOT_READY·ERROR. 걸러내기는 엔진 안 `judgment/gate.py`가 한다.
+  - 실패 처리(-249): 동시 계산 상한(`JUDGMENT_MAX_CONCURRENCY`)이면 503, 시간 상한(상세 1.5초·묶음 3초)을 넘으면 504. 예상하지 못한 예외는 그 공고만 ERROR.
+  - 공고 번들은 `bundles.py`의 `get_bundle_finder` 의존성으로 찾는다. DB 로더(-276) 전까지는 `JUDGMENT_SAMPLE_DIR`의 샘플 JSON이고, 못 찾으면 NOT_READY.
 - 중복신청 대조: 판정 API 응답 칸으로 함께 내고, 판정을 부르지 않는 화면용 대조 전용 엔드포인트를 둘 수 있다(10/28 논의, 칸 모양은 미확정).
 - 배치 실행·재처리 트리거: Java가 불러 배치를 시작한다. 라우터는 작업을 맡기고 바로 응답한다(202).
 - 평가용 엔드포인트(정답 규칙으로 엔진 시험).

@@ -60,7 +60,7 @@ def build_case_input(case: dict) -> dict:
 def run_case(case: dict, sample: dict | None = None, **request_update: Any) -> DetailResponse:
     extraction = ExtractionResult.model_validate(sample or build_case_input(case))
     request = DetailRequest.model_validate(case["request"] | request_update)
-    return judge(NoticeBundle(extraction), request)
+    return judge(NoticeBundle.create(extraction), request)
 
 
 def pick_condition_keys(condition: Condition) -> dict:

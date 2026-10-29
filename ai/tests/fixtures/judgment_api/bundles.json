@@ -1,0 +1,17 @@
+{
+  "NV-M08-1": {
+    "file": "../extraction_samples/jeju-youth-purchase.json",
+    "judgment_enabled": true,
+    "has_published_revision": true
+  },
+  "NV-SH428-1": {
+    "file": "../extraction_samples/happy-housing.json",
+    "judgment_enabled": true,
+    "has_published_revision": false
+  },
+  "NV-YJ26-1": {
+    "file": "../extraction_samples/youth-jeonse.json",
+    "judgment_enabled": false,
+    "has_published_revision": true
+  }
+}

@@ -2,7 +2,11 @@
 
 공고의 모든 신청 경로마다 1 경로 식별 → 2 조건 계산 → 3·4 순위 묶음·경로 결과·예상 순위 →
 6 물을 칸을 돌고, 7 공고 대표를 한 번 고른다. 내 신청 경로는 판정 범위를 줄이지 않는다(D22·D30).
-0단계 걸러내기(-273)와 5단계 가점(-275)은 아직 없다. 엔진은 DB·네트워크·시계에 닿지 않는다.
+그 앞에서 0단계 걸러내기(`gate.py`, -273)를 거친다. 5단계 가점(-275)은 아직 없다. 엔진은
+DB·네트워크·시계에 닿지 않는다.
+
+묶음 요청은 API 층이 공고마다 `create_detail_request` → `judge` → `build_batch_item`으로 돌린다.
+공고 하나의 예외를 그 공고만 ERROR로 바꾸고 시간 상한에서 멈추는 일이 API 층 몫이라서다.
 """
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from oinkoink_ai.judgment.ask import TrackAsks, list_notice_fields_to_ask, list_track_asks
+from oinkoink_ai.judgment.bundle import NoticeBundle
 from oinkoink_ai.judgment.combine import (
     TrackResult,
     evaluate_track_result,
@@ -20,40 +25,31 @@ from oinkoink_ai.judgment.combine import (
 from oinkoink_ai.judgment.context import JudgmentContext
 from oinkoink_ai.judgment.contract import (
     BaseDate,
+    BatchItem,
+    BatchRequest,
     DetailRequest,
     DetailResponse,
     Judged,
+    NoticeContext,
     NoticeResult,
     ScopeUnit,
     ScopeUnitResult,
     Track,
+    TrackSummary,
     UnitResult,
 )
 from oinkoink_ai.judgment.display import build_condition
 from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_track_rules
+from oinkoink_ai.judgment.gate import find_gate_response
 from oinkoink_ai.judgment.identify import identify_track
 from oinkoink_ai.judgment.operands import to_date
 from oinkoink_ai.judgment.rank import build_rank
-from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.expr import ConstOperand, ContextOperand, NoticeOperand
 from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
 ENGINE_VERSION = "0.1.0"
-
-
-@dataclass(frozen=True)
-class NoticeBundle:
-    """판정에 쓰는 공고 한 버전. 지금은 테스트가 샘플 JSON으로, 나중에 DB 로더(-276)가 만든다.
-
-    `judgment_enabled`(매핑표)와 `has_published_revision`(공개된 규칙 차수)은 0단계 걸러내기
-    (-273)가 읽는다. 이 엔진은 담아 두기만 한다.
-    """
-
-    extraction: ExtractionResult
-    judgment_enabled: bool = True
-    has_published_revision: bool = True
 
 
 @dataclass(frozen=True)
@@ -65,7 +61,12 @@ class _TrackJudgment:
 
 
 def judge(bundle: NoticeBundle, request: DetailRequest) -> DetailResponse:
+    gated = find_gate_response(bundle, request, ENGINE_VERSION)
+    if gated is not None:
+        return gated
     extraction = bundle.extraction
+    if extraction is None:
+        raise ValueError(f"{bundle.head.notice_version_id}: 아는 스키마 버전인데 추출 결과가 없다")
     ctx = JudgmentContext.create(extraction, request)
     track_ids = [t.apply_track_id for t in extraction.apply_track]
     # 이 공고 버전에 없는 경로 id면 지정 없음으로 계산한다(D30)
@@ -95,6 +96,34 @@ def judge(bundle: NoticeBundle, request: DetailRequest) -> DetailResponse:
         notice=notice,
         tracks=[j.track for j in judgments],
         fields_to_ask=list_notice_fields_to_ask([j.asks for j in judgments], my_track_id),
+    )
+
+
+def create_detail_request(request: BatchRequest, item: NoticeContext) -> DetailRequest:
+    """묶음 요청의 공고 하나를 상세 요청으로 바꾼다. 사람 정보는 묶음에 한 번만 실려 온다."""
+    return DetailRequest(
+        **item.model_dump(),
+        request_id=request.request_id,
+        judge_date=request.judge_date,
+        person=request.person,
+    )
+
+
+def build_batch_item(notice_version_id: str, response: DetailResponse) -> BatchItem:
+    """상세 응답을 목록·홈용 요약으로 줄인다(183: 공고 대표 결과·n/m·경로별 결과만)."""
+    return BatchItem(
+        notice_version_id=notice_version_id,
+        status=response.status,
+        judged=response.judged,
+        notice=response.notice,
+        tracks_summary=[
+            TrackSummary(
+                apply_track_id=t.apply_track_id,
+                result=t.result,
+                best_scope_unit=t.best_scope_unit,
+            )
+            for t in response.tracks
+        ],
     )
 
 
