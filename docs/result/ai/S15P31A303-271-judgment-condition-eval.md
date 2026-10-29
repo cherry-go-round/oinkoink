@@ -98,10 +98,11 @@ list_used_fields(expr) -> list[str]                                # 식별의 u
 | `cd ai && uv run pytest` | 258 passed |
 | `cd ai && uv run ruff check .` | All checks passed |
 | `cd ai && uv run ruff format --check .` | 75 files already formatted |
+| `cd ai && uv run python -m compileall -q src` | 성공(CI `ai-build`와 같은 명령, rebase 뒤 실행) |
 
 - 단위 케이스: D1 섞임, D2 빠짐·모름·0, `between`·`in`·`context`·`selected`·`points_selected`, D6 생일 전후, D3 합계 일부 빠짐, D4 구성원 조건 빠짐, D5 세대원 0명·해당 없음, D8 표 밖·축 값 빠짐, D9 단위 다름, `unit_attr`·`doc_state`, D12, SELF_CHECK 답 셋, TODAY_APPLY, D11·D7 충돌, `list_used_fields`
-- 생략·실행 불가 항목: 없음. CI의 `ai-build`(`uv run python -m compileall -q src`)는 로컬에서 따로 돌리지 않았다. pytest가 같은 모듈을 import해 통과했다
-- 최신 기준 브랜치 반영: 작업 시작 때 develop(0c372fd)에서 브랜치를 땄다. 그 뒤 origin/develop에 -270 머지(f2fece1)가 들어왔다. 미커밋 상태라 rebase하지 않았다. 커밋 뒤 `git rebase origin/develop`과 검사를 다시 한다
+- 생략·실행 불가 항목: 없음
+- 최신 기준 브랜치 반영: 작업 시작 때 develop(0c372fd)에서 브랜치를 땄고, 커밋 뒤 -270 머지가 들어온 `origin/develop`(f2fece1) 위로 rebase했다(충돌 없음). 표의 검사는 rebase 뒤 다시 실행한 결과다. 10/29 그 뒤 `git fetch`는 GitLab 502로 실패해 f2fece1 이후 변경은 확인하지 못했다. push 직전에 다시 확인한다
 
 ## 5. 남은 것·위험
 
@@ -122,4 +123,4 @@ list_used_fields(expr) -> list[str]                                # 식별의 u
 - 위험
   - 세대원 0명을 "없음 확인"으로 본다(열린 질문 2). Java가 세대원 입력 전 상태에서 빈 `members`를 보내면 부모 규칙이 해당 없음·MET으로 나올 수 있다. 계약에 입력 완료 칸이 생기면 고친다
   - 단위 검사는 상수·표 단위끼리만 본다. 사용자 칸 단위는 필드 사전(M1)이 생긴 뒤 비교할 수 있다
-- 전달 상태: 미커밋·미push·MR 없음
+- 전달 상태: 커밋 완료(구현 1개, 문서 2개). push·MR은 이 문서 커밋 뒤 진행, 머지는 사람이 한다
