@@ -1,0 +1,427 @@
+"""조건식 해석: 노드 → 조건 결과 5종 + 사유 + 빠진 칸, 규칙 1개 → 규칙 평가(설계 4절 evaluate.py).
+
+판정 엔진 2단계(조건 계산)다. 결합·물을 칸·예상 순위·계약 `Condition`으로 옮기기는 -272가 한다.
+D 번호는 S15P31A303-270 판정 엔진 내부 설계의 결정 번호다.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from typing import Any
+
+from oinkoink_ai.judgment.context import JudgmentContext
+from oinkoink_ai.judgment.contract import REASON_SIDE, ConditionResult, ReasonCode, Tag
+from oinkoink_ai.judgment.household import list_scope_members
+from oinkoink_ai.judgment.operands import resolve_operand, to_date
+from oinkoink_ai.judgment.values import (
+    MET,
+    NOT_MET,
+    Known,
+    Outcome,
+    Unjudgeable,
+    Value,
+    build_value_outcome,
+    dedupe,
+    merge_values,
+    pick_main_reason,
+)
+from oinkoink_ai.schema.codes import (
+    Certainty,
+    EffectKind,
+    FactSource,
+    Grade,
+    JudgmentMethod,
+    RuleStage,
+    ValidationStatus,
+)
+from oinkoink_ai.schema.expr import (
+    AggOperand,
+    AllNode,
+    AnyNode,
+    BetweenNode,
+    CmpNode,
+    ConstOperand,
+    ContextOperand,
+    DateDiffOperand,
+    DerivedOperand,
+    Expr,
+    InNode,
+    LookupOperand,
+    MemberOperand,
+    NoticeOperand,
+    NotNode,
+    Operand,
+    QuantifyNode,
+    UserOperand,
+)
+from oinkoink_ai.schema.models import Rule
+
+UNSUPPORTED = Outcome("NEEDS_REVIEW", ("UNSUPPORTED",))
+DECIDED = ("MET", "NOT_MET")
+# 결과 합치기 순서(D1). 앞에 있는 결과가 하나라도 있으면 그것이 묶음 결과다
+_ALL_ORDER: tuple[ConditionResult, ...] = ("NOT_MET", "NEEDS_INPUT", "NEEDS_REVIEW", "MET")
+_ANY_ORDER: tuple[ConditionResult, ...] = ("MET", "NEEDS_INPUT", "NEEDS_REVIEW", "NOT_MET")
+_POINTS_EFFECTS = (EffectKind.ADD_POINTS, EffectKind.SUBTRACT_POINTS)
+
+
+@dataclass(frozen=True)
+class RuleEvaluation:
+    """규칙 1개의 평가. -272가 계약 `Condition`으로 옮긴다."""
+
+    rule: Rule
+    result: ConditionResult
+    reasons: tuple[ReasonCode, ...]
+    main_reason: ReasonCode | None
+    missing_fields: tuple[str, ...]
+    tags: tuple[Tag, ...]
+    counted: bool
+
+    @property
+    def rule_id(self) -> str:
+        return self.rule.rule_id
+
+    @property
+    def evidence_clause_ids(self) -> list[str]:
+        return self.rule.evidence_clause_ids
+
+
+# ---- 조건식 ---------------------------------------------------------------
+
+
+def evaluate_expr(expr: Expr, ctx: JudgmentContext) -> Outcome:
+    """조건식 하나를 계산한다. 경로 식별(D22)의 `type_condition`도 이것으로 계산한다."""
+    match expr:
+        case AllNode(all=children):
+            return _combine([evaluate_expr(c, ctx) for c in children], _ALL_ORDER)
+        case AnyNode(any=children):
+            return _combine([evaluate_expr(c, ctx) for c in children], _ANY_ORDER)
+        case NotNode(not_=child):
+            outcome = evaluate_expr(child, ctx)
+            swapped = {"MET": NOT_MET, "NOT_MET": MET}
+            return swapped.get(outcome.result, outcome)
+        case CmpNode(cmp=op, left=left, right=right):
+            values = [resolve_operand(left, ctx), resolve_operand(right, ctx)]
+            return _check_values(values, lambda a, b: _compare(op, a, b))
+        case BetweenNode(between=target, min=low, max=high):
+            values = [resolve_operand(o, ctx) for o in (target, low, high)]
+            return _check_values(values, lambda x, lo, hi: lo <= x <= hi)
+        case InNode(in_=target, set=choices):
+            return _check_values(
+                [resolve_operand(target, ctx)],
+                lambda x: any(_is_same_kind(x, c) and x == c for c in choices),
+            )
+        case QuantifyNode():
+            return _evaluate_quantify(expr, ctx)
+    return UNSUPPORTED
+
+
+def _combine(outcomes: list[Outcome], order: tuple[ConditionResult, ...]) -> Outcome:
+    """all·any 합치기(D1). 사유·빠진 칸은 그 결과를 낸 쪽 것만 모은다. 해당 없음은 빼고 본다."""
+    outcomes = [o for o in outcomes if o.result != "NOT_APPLICABLE"]
+    if not outcomes:
+        return Outcome("NOT_APPLICABLE")
+    for result in order:
+        picked = [o for o in outcomes if o.result == result]
+        if picked:
+            return Outcome(
+                result,
+                dedupe([r for o in picked for r in o.reasons]),
+                dedupe([f for o in picked for f in o.missing_fields]),
+            )
+    raise AssertionError("결과 5종 밖의 값")
+
+
+def _evaluate_quantify(node: QuantifyNode, ctx: JudgmentContext) -> Outcome:
+    """세대원 전원(all)·하나라도(any). 0명이면 all → MET, any → NOT_MET(D5).
+
+    포함 여부를 모르는 사람(D4)은 조건 결과가 묶음 결과를 바꾸지 못할 때(all의 MET, any의
+    NOT_MET)만 그대로 두고, 아니면 포함 여부의 빠진 칸으로 결과를 낸다.
+    """
+    members = list_scope_members(ctx, node.scope)
+    if isinstance(members, Unjudgeable):
+        return build_value_outcome(members)
+    order = _ALL_ORDER if node.quantify == "all" else _ANY_ORDER
+    neutral = "MET" if node.quantify == "all" else "NOT_MET"
+    outcomes = [evaluate_expr(node.where, ctx.with_member(s)) for s in members.included]
+    for subject, uncertainty in members.uncertain:
+        outcome = evaluate_expr(node.where, ctx.with_member(subject))
+        outcomes.append(outcome if outcome.result == neutral else build_value_outcome(uncertainty))
+    if not outcomes:
+        return MET if node.quantify == "all" else NOT_MET
+    return _combine(outcomes, order)
+
+
+def _check_values(values: list[Value], check: Any) -> Outcome:
+    """값이 모두 있으면 check로 비교한다. 빠짐 → NEEDS_INPUT, 모름 → NEEDS_REVIEW(D2).
+    단위가 둘 이상 붙었는데 다르면 변환하지 않고 판정 불가(D9)."""
+    blocked = merge_values(values)
+    if blocked is not None:
+        return build_value_outcome(blocked)
+    known = [v for v in values if isinstance(v, Known)]
+    if len({v.unit for v in known if v.unit is not None}) > 1:
+        return UNSUPPORTED
+    raw = _align_kinds([v.value for v in known])
+    if raw is None:
+        return UNSUPPORTED
+    try:
+        return MET if check(*raw) else NOT_MET
+    except TypeError:
+        return UNSUPPORTED
+
+
+def _compare(op: str, a: Any, b: Any) -> bool:
+    match op:
+        case "==":
+            return a == b
+        case "!=":
+            return a != b
+        case "<":
+            return a < b
+        case "<=":
+            return a <= b
+        case ">":
+            return a > b
+        case ">=":
+            return a >= b
+    raise ValueError(op)
+
+
+def _align_kinds(raw: list[Any]) -> list[Any] | None:
+    """비교할 값의 종류(참거짓·숫자·날짜·문자)를 맞춘다. 하나라도 날짜면 모두 날짜로 읽는다."""
+    if any(_kind_of(v) == "date" for v in raw):
+        dates = [to_date(v) for v in raw]
+        return None if None in dates else dates
+    if len({_kind_of(v) for v in raw}) > 1:
+        return None
+    return raw
+
+
+def _kind_of(value: Any) -> str:
+    if isinstance(value, bool):
+        return "bool"
+    if isinstance(value, int | float):
+        return "number"
+    if to_date(value) is not None and not isinstance(value, str):
+        return "date"
+    return type(value).__name__
+
+
+def _is_same_kind(a: Any, b: Any) -> bool:
+    return _kind_of(a) == _kind_of(b)
+
+
+# ---- 규칙 -----------------------------------------------------------------
+
+
+def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
+    """규칙 1개. 조건식 계산 → 해당 없음(D5) → 규칙 상태 덮기(D10)·기준일(D7) → 확정도(D12)."""
+    outcome = _evaluate_condition(rule, ctx)
+    if _is_not_applicable(rule, ctx):
+        outcome = Outcome("NOT_APPLICABLE")
+
+    base_date_reason, uses_apply_date = _check_base_date(rule, ctx)
+    overlays: list[ReasonCode] = []
+    if rule.method == JudgmentMethod.UNSUPPORTED:
+        overlays.append("UNSUPPORTED")
+    if rule.validation_status == ValidationStatus.UNRESOLVED:
+        overlays.extend(r.value for r in rule.failure_reasons or [])
+    if base_date_reason is not None:
+        overlays.append(base_date_reason)
+    if overlays:
+        # 덮더라도 사용자 쪽 사유(모름·빠짐)는 함께 보여 준다(D10, U4-24)
+        user_side = [r for r in outcome.reasons if REASON_SIDE[r] == 0]
+        outcome = Outcome(
+            "NEEDS_REVIEW",
+            dedupe(user_side + overlays),
+            outcome.missing_fields if user_side else (),
+        )
+    elif (
+        rule.certainty == Certainty.NEEDS_REVIEW
+        and rule.conflict_group is None
+        and outcome.result == "MET"
+    ):
+        # 확정도 NEEDS_REVIEW 규칙으로는 지원 가능을 내지 않는다(D12). 사유 코드는 -270 Q2 임시
+        outcome = Outcome("NEEDS_REVIEW", ("NO_EVIDENCE",))
+
+    tags: list[Tag] = []
+    if outcome.result in DECIDED:
+        if rule.method == JudgmentMethod.SELF_CHECK:
+            tags.append("SELF_ANSWER")
+        elif rule.fact_source == FactSource.PUBLIC_RECORD:
+            tags.append("INPUT_BASED")
+    if uses_apply_date:
+        tags.append("TODAY_APPLY")
+
+    return RuleEvaluation(
+        rule=rule,
+        result=outcome.result,
+        reasons=outcome.reasons,
+        main_reason=pick_main_reason(outcome.reasons),
+        missing_fields=outcome.missing_fields,
+        tags=tuple(tags),
+        counted=rule.grade == Grade.REQUIRED and rule.stage != RuleStage.CONTRACT,
+    )
+
+
+def _evaluate_condition(rule: Rule, ctx: JudgmentContext) -> Outcome:
+    if rule.method == JudgmentMethod.SELF_CHECK:
+        return _evaluate_self_check(rule, ctx)
+    if rule.condition is None:
+        return UNSUPPORTED
+    return evaluate_expr(rule.condition, ctx)
+
+
+def _evaluate_self_check(rule: Rule, ctx: JudgmentContext) -> Outcome:
+    """본인확인 질문의 답. 1차는 예/아니오 답만 판정하고 선택형(CHOICE)은 판정 불가다."""
+    answer = ctx.request.self_check_answers.get(rule.rule_id)
+    if answer is None:
+        return Outcome("NEEDS_INPUT", ("ANSWER_MISSING",))
+    if rule.self_check_answer_type not in (None, "YES_NO"):
+        return UNSUPPORTED
+    by_answer = {"YES": MET, "NO": NOT_MET, "UNKNOWN": Outcome("NEEDS_REVIEW", ("USER_UNKNOWN",))}
+    return by_answer.get(answer, UNSUPPORTED)
+
+
+def _check_base_date(rule: Rule, ctx: JudgmentContext) -> tuple[ReasonCode | None, bool]:
+    """(기준일 때문에 덮을 사유, 기준일이 신청일인지)(D7)."""
+    match rule.base_date:
+        case NoticeOperand():
+            return (None if ctx.is_notice_date_confirmed else "BASE_DATE_UNKNOWN"), False
+        case ContextOperand():
+            return None, True
+        case ConstOperand(const=value) if to_date(value) is not None:
+            return None, False
+    return "UNSUPPORTED", False
+
+
+def _is_not_applicable(rule: Rule, ctx: JudgmentContext) -> bool:
+    """규칙이 세대범위만 읽는데 그 세대범위가 0명이면 해당 없음(D5).
+
+    세대원 목록은 Java가 확정해서 보낸다고 본다(-271 열린 질문 2).
+    """
+    scope_id = rule.household_scope_id
+    if scope_id is None or rule.condition is None:
+        return False
+    if _list_condition_subjects(rule.condition) != {scope_id}:
+        return False
+    members = list_scope_members(ctx, scope_id)
+    if isinstance(members, Unjudgeable):
+        return False
+    return not members.included and not members.uncertain
+
+
+def _list_condition_subjects(expr: Expr) -> set[str]:
+    """조건식이 값을 읽는 대상. 세대범위는 그 id, 본인 값은 "user"."""
+    subjects: set[str] = set()
+    for item, scope in _iter_operands(expr, None):
+        match item:
+            case QuantifyNode(scope=s) | AggOperand(scope=s) | DerivedOperand(scope=s):
+                subjects.add(s)
+            case UserOperand():
+                subjects.add("user")
+            case MemberOperand():
+                subjects.add(scope or "user")
+            case ConstOperand() | NoticeOperand() | ContextOperand():
+                pass
+            case LookupOperand() | DateDiffOperand():
+                pass
+            case _:
+                subjects.add("other")
+    return subjects
+
+
+def _iter_operands(
+    expr: Expr | Operand, scope: str | None
+) -> Iterator[tuple[QuantifyNode | Operand, str | None]]:
+    """조건식 안의 한정자·피연산자(안쪽까지)와 그것을 감싼 한정자의 세대범위."""
+    match expr:
+        case AllNode(all=children) | AnyNode(any=children):
+            for c in children:
+                yield from _iter_operands(c, scope)
+        case NotNode(not_=child):
+            yield from _iter_operands(child, scope)
+        case QuantifyNode():
+            yield expr, scope
+            yield from _iter_operands(expr.where, expr.scope)
+        case CmpNode(left=left, right=right):
+            yield from _iter_operands(left, scope)
+            yield from _iter_operands(right, scope)
+        case BetweenNode(between=target, min=low, max=high):
+            for o in (target, low, high):
+                yield from _iter_operands(o, scope)
+        case InNode(in_=target):
+            yield from _iter_operands(target, scope)
+        case LookupOperand(key=key):
+            yield expr, scope
+            for o in key.values():
+                yield from _iter_operands(o, scope)
+        case DateDiffOperand(date_diff=diff):
+            yield expr, scope
+            yield from _iter_operands(diff.from_, scope)
+            yield from _iter_operands(diff.to, scope)
+        case _:
+            yield expr, scope
+
+
+def list_used_fields(expr: Expr) -> list[str]:
+    """조건식이 읽는 사람 칸 이름(본인·세대원). 경로 식별의 `used_fields`(D22)에 쓴다."""
+    names = [name for item, _ in _iter_operands(expr, None) for name in _read_field_names(item)]
+    return list(dedupe(names))
+
+
+def _read_field_names(item: QuantifyNode | Operand) -> list[str]:
+    match item:
+        case UserOperand(user=name) | MemberOperand(member=name) | AggOperand(member=name):
+            return [name]
+    return []
+
+
+# ---- 경로 -----------------------------------------------------------------
+
+
+def list_track_rules(ctx: JudgmentContext, apply_track_id: str) -> list[Rule]:
+    """경로에 적용되는 규칙: 그 경로 규칙 + 공고 공통 규칙(D29). 가점·감점 규칙은 뺀다(D13)."""
+    return [
+        r
+        for r in ctx.extraction.rule
+        if r.apply_track_id in (None, apply_track_id) and r.effect.kind not in _POINTS_EFFECTS
+    ]
+
+
+def evaluate_track_rules(ctx: JudgmentContext, apply_track_id: str) -> list[RuleEvaluation]:
+    """경로의 규칙을 모두 평가하고 같은 충돌 묶음(conflict_group)끼리 맞춘다(D7·D11)."""
+    evaluations = [evaluate_rule(r, ctx) for r in list_track_rules(ctx, apply_track_id)]
+    groups: dict[str, list[int]] = {}
+    for i, e in enumerate(evaluations):
+        if e.rule.conflict_group is not None:
+            groups.setdefault(e.rule.conflict_group, []).append(i)
+    for indexes in groups.values():
+        members = [evaluations[i] for i in indexes]
+        for i, e in zip(indexes, _resolve_conflict(members), strict=True):
+            evaluations[i] = e
+    return evaluations
+
+
+def _resolve_conflict(members: list[RuleEvaluation]) -> list[RuleEvaluation]:
+    """결과가 모두 같으면 CONFLICT_SAME_RESULT를 단다. 확정된 결과끼리 다르면 모두 NEEDS_REVIEW
+    (기준일 후보 충돌이면 BASE_DATE_UNKNOWN, 아니면 CLAUSE_CONFLICT). 그 밖(입력 필요 등이 섞임)은
+    물어서 풀릴 수 있으니 그대로 둔다(-271 열린 질문 3)."""
+    results = {e.result for e in members}
+    if len(results) == 1:
+        return [replace(e, tags=(*e.tags, "CONFLICT_SAME_RESULT")) for e in members]
+    if not set(DECIDED) <= results:
+        return members
+    base_dates = {e.rule.base_date.model_dump_json() for e in members}
+    reason: ReasonCode = "BASE_DATE_UNKNOWN" if len(base_dates) > 1 else "CLAUSE_CONFLICT"
+    return [
+        replace(
+            e,
+            result="NEEDS_REVIEW",
+            reasons=(reason,),
+            main_reason=reason,
+            missing_fields=(),
+            tags=tuple(t for t in e.tags if t == "TODAY_APPLY"),
+        )
+        for e in members
+    ]

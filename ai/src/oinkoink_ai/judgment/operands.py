@@ -1,0 +1,158 @@
+"""피연산자 13종 → 값(설계 4절 operands.py, 스키마 4.4).
+
+`unit_attr`(모집단위별 판정)·`doc_state`(서류 선별 결과)는 -275에서 다루므로 지금은 판정
+불가(UNSUPPORTED)다(D19). 단위는 변환하지 않고 값에 붙여 두기만 한다(D9).
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from oinkoink_ai.judgment.context import JudgmentContext
+from oinkoink_ai.judgment.household import list_scope_members
+from oinkoink_ai.judgment.values import Known, Missing, Unjudgeable, Value, merge_values
+from oinkoink_ai.schema.expr import (
+    AggOperand,
+    ConstOperand,
+    ContextOperand,
+    DateDiffOperand,
+    DerivedOperand,
+    LookupOperand,
+    MemberOperand,
+    NoticeOperand,
+    Operand,
+    PointsSelectedOperand,
+    SelectedOperand,
+    UserOperand,
+)
+
+UNSUPPORTED = Unjudgeable("UNSUPPORTED")
+
+
+def resolve_operand(operand: Operand, ctx: JudgmentContext) -> Value:
+    match operand:
+        case UserOperand(user=name):
+            return ctx.self_subject.get_fact(name)
+        case MemberOperand(member=name):
+            # 세대원 값은 한정자·세대범위 구성원 조건 안에서만 읽는다
+            if ctx.current_member is None:
+                return UNSUPPORTED
+            return ctx.current_member.get_fact(name)
+        case AggOperand():
+            return _resolve_agg(operand, ctx)
+        case DerivedOperand():
+            return _resolve_derived(operand, ctx)
+        case LookupOperand():
+            return _resolve_lookup(operand, ctx)
+        case ConstOperand(const=value, unit=unit):
+            return Known(value, unit)
+        case NoticeOperand():
+            if not ctx.is_notice_date_confirmed:
+                return Unjudgeable("BASE_DATE_UNKNOWN")
+            return Known(ctx.notice_version.notice_date)
+        case ContextOperand():
+            return Known(ctx.judge_date)
+        case DateDiffOperand():
+            return _resolve_date_diff(operand, ctx)
+        case PointsSelectedOperand(points_selected=code):
+            return Known(code in ctx.request.points_selected)
+        case SelectedOperand(selected=key):
+            value = ctx.request.selected.get(key)
+            return Missing((key,)) if value is None else Known(value)
+        case _:
+            # unit_attr·doc_state(D19)
+            return UNSUPPORTED
+
+
+def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
+    """세대원 값 집계. 한 사람이라도 값이 빠지면 빠진 칸을 모두 적고 빠짐이다(D3 1차)."""
+    members = list_scope_members(ctx, operand.scope)
+    if isinstance(members, Unjudgeable):
+        return members
+    values = [s.get_fact(operand.member) for s in members.included]
+    blocked = merge_values(values + [u for _, u in members.uncertain])
+    if blocked is not None:
+        return blocked
+    numbers = [v.value for v in values if isinstance(v, Known)]
+    if not all(_is_number(n) for n in numbers):
+        return UNSUPPORTED
+    if operand.agg == "sum":
+        return Known(sum(numbers))
+    if not numbers:
+        return UNSUPPORTED
+    return Known(max(numbers) if operand.agg == "max" else min(numbers))
+
+
+def _resolve_derived(operand: DerivedOperand, ctx: JudgmentContext) -> Value:
+    if operand.derived != "household_size":
+        return UNSUPPORTED
+    members = list_scope_members(ctx, operand.scope)
+    if isinstance(members, Unjudgeable):
+        return members
+    blocked = merge_values([u for _, u in members.uncertain])
+    if blocked is not None:
+        return blocked
+    return Known(len(members.included))
+
+
+def _resolve_lookup(operand: LookupOperand, ctx: JudgmentContext) -> Value:
+    """축 값으로 칸을 찾는다. 축 값 빠짐 → 빠짐, 표 밖 → 판정 불가(D8)."""
+    table = ctx.find_table(operand.lookup)
+    if table is None:
+        return Unjudgeable("REF_UNRESOLVED")
+    if {a.name for a in table.axes} != set(operand.key):
+        return UNSUPPORTED
+    keys = [resolve_operand(operand.key[a.name], ctx) for a in table.axes]
+    blocked = merge_values(keys)
+    if blocked is not None:
+        return blocked
+    cell_key = "|".join(_format_cell_key(k.value) for k in keys if isinstance(k, Known))
+    cell = table.cells.get(cell_key)
+    if cell is None:
+        return UNSUPPORTED
+    return Known(cell, table.unit)
+
+
+def _resolve_date_diff(operand: DateDiffOperand, ctx: JudgmentContext) -> Value:
+    """날짜 차. years·months는 일까지 본 내림(만 나이), days는 날 수(D6)."""
+    diff = operand.date_diff
+    ends = [resolve_operand(diff.from_, ctx), resolve_operand(diff.to, ctx)]
+    blocked = merge_values(ends)
+    if blocked is not None:
+        return blocked
+    start, end = (to_date(e.value) for e in ends if isinstance(e, Known))
+    if start is None or end is None:
+        return UNSUPPORTED
+    if diff.unit == "days":
+        return Known((end - start).days, "days")
+    months = (end.year - start.year) * 12 + end.month - start.month
+    if end.day < start.day:
+        months -= 1
+    if diff.unit == "months":
+        return Known(months, "months")
+    return Known(months // 12, "years")
+
+
+def to_date(value: Any) -> date | None:
+    """날짜 값이면 date, 아니면 None. 사용자 칸은 ISO 문자열("1998-05-10")로 온다."""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _format_cell_key(value: Any) -> str:
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
