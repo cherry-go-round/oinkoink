@@ -1,0 +1,81 @@
+// 4/8 그리드 간격. 키가 곧 px 값이라 `spacing[16]`처럼 쓴다.
+export const spacing = {
+  4: 4,
+  8: 8,
+  12: 12,
+  16: 16,
+  20: 20,
+  24: 24,
+  32: 32,
+  40: 40,
+} as const;
+
+// Figma 컴포넌트 안쪽의 세부 간격. 그리드 밖 값이라 따로 둔다.
+export const fineSpacing = {
+  2: 2,
+  3: 3,
+  5: 5,
+  6: 6,
+  10: 10,
+  14: 14,
+} as const;
+
+// 모서리. Foundations 기준은 8·12·16·20·full이고, 나머지는 Figma 화면의 실제 값이다.
+export const radius = {
+  2: 2,
+  6: 6,
+  8: 8,
+  10: 10,
+  12: 12,
+  14: 14,
+  16: 16,
+  20: 20,
+  24: 24,
+  full: 999,
+} as const;
+
+// 컴포넌트 크기. Figma 프레임의 고정 크기를 이름으로 모은다.
+export const sizes = {
+  topAppBarHeight: 56,
+  iconButton: 36,
+  iconLarge: 22,
+  tabIcon: 21,
+  iconMedium: 16,
+  iconSmall: 14,
+  bottomNavigationHeight: 78,
+  bottomNavigationItemWidth: 72,
+  bottomNavigationItemHeight: 56,
+  buttonLarge: 56,
+  buttonMedium: 44,
+  chipHeight: 36,
+  heroHeight: 160,
+  heroGradientHeight: 240,
+  heroCopyWidth: 180,
+  heroMascotLeft: 216,
+  heroMascotTop: 39,
+  heroMascotImage: 128,
+  surfaceMinHeight: 518,
+  interestRegionWidth: 135,
+  announcementStatHeight: 88,
+  calendarRowHeight: 28,
+  calendarDayHeight: 44,
+  calendarDayCircle: 30,
+  scheduleDot: 4,
+  selectedDateMinHeight: 58,
+  agencyLogoWidth: 32,
+  agencyLogoHeight: 22,
+  correctionBadgeHeight: 28,
+  progressBarHeight: 4,
+  celebrateMascot: 78,
+  buttonSheet: 52,
+  sheetTopOffset: 120,
+  searchIcon: 18,
+  searchBoxHeight: 48,
+  choiceDot: 20,
+  choiceRowHeight: 46,
+  choiceRowCompactHeight: 42,
+  regionChipHeight: 36,
+  provinceListWidth: 100,
+  closeButton: 28,
+  popoverWidth: 216,
+} as const;
