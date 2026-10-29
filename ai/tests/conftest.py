@@ -1,3 +1,5 @@
+"""extract/·validate/ 테스트가 함께 쓰는 조항·묶음 fixture(제주 청년매입 공고문 + Q&A)."""
+
 import json
 from pathlib import Path
 
@@ -9,7 +11,7 @@ from oinkoink_ai.parse.document import ClauseExtra
 from oinkoink_ai.schema.codes import ClauseKind, DocumentKind, LocatorKind
 from oinkoink_ai.schema.models import Clause
 
-FIXTURES = Path(__file__).parents[1] / "fixtures"
+FIXTURES = Path(__file__).parent / "fixtures"
 NOTICE_HASH = "b40127b8ea0f0d07bff154ad8c1ea41b3496fa59c449278bafe0e471aceae740"
 QNA_HASH = "52279bd57fac9b009ec67774aabccc643d4ddd7b5f7859a32fd79f5aaaf8ccf3"
 NOTICE_VERSION_ID = "NV-M08-1"
@@ -39,6 +41,11 @@ def jeju_qna() -> SourceDocument:
 @pytest.fixture(scope="session")
 def jeju_bundles(jeju_notice, jeju_qna):
     return build_bundles(jeju_notice, [jeju_qna])
+
+
+@pytest.fixture(scope="session")
+def jeju_documents(jeju_notice, jeju_qna) -> list[SourceDocument]:
+    return [jeju_notice, jeju_qna]
 
 
 def _find_bundle(bundles, last_title: str):
@@ -71,8 +78,15 @@ def _make_clause(
     )
 
 
-def _make_document(clauses: list[Clause], kind: DocumentKind = DocumentKind.NOTICE):
-    return SourceDocument(kind, clauses, {c.clause_id: ClauseExtra() for c in clauses})
+def _make_document(
+    clauses: list[Clause],
+    kind: DocumentKind = DocumentKind.NOTICE,
+    extras: dict[str, ClauseExtra] | None = None,
+):
+    given = extras or {}
+    return SourceDocument(
+        kind, clauses, {c.clause_id: given.get(c.clause_id, ClauseExtra()) for c in clauses}
+    )
 
 
 @pytest.fixture

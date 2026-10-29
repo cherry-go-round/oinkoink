@@ -7,14 +7,15 @@
   여기서 다시 부르는 것은 검증 실패 때의 재추출 1회뿐이다.
 - 거절(refusal)·출력 길이 초과(max_tokens)·출력 형식 불통과는 묶음 전체의 SCHEMA_INVALID로
   보고 재추출한다.
-- `validate`: 변환된 결과를 받아 실패 목록을 돌려주는 함수. 검증(227)이 여기에 전체 검사를 꽂는다.
+- `validate`: 변환된 결과를 받아 실패 목록을 돌려주는 함수. 검증(227
+  `validate.create_bundle_validator`)을 worker가 넘긴다. extract/는 validate/를 import하지 않는다.
 """
 
 import json
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import anthropic
@@ -60,6 +61,7 @@ class LLMCallRecord:
     seconds: float
     est_credits: int
     request_id: str | None
+    rule_count: int | None = None  # 변환된 규칙 수(출력이 없으면 None). 재추출 뒤 급감 검사(P6 ⑩)
 
 
 @dataclass
@@ -71,7 +73,9 @@ class BundleExtraction:
     unextracted: list[str] = field(default_factory=list)
     failures: list[ObjectFailure] = field(default_factory=list)  # 마지막으로 쓴 시도에 남은 실패
     calls: list[LLMCallRecord] = field(default_factory=list)
-    is_output_missing: bool = False  # 재추출까지 출력을 얻지 못함(처리는 미결, 파이프라인 9절)
+    is_output_missing: bool = False  # 재추출까지 출력을 얻지 못함. 검증(227)이 UNSUPPORTED 규칙으로
+    keys: dict[str, str] = field(default_factory=dict)  # 스키마 id → LLM 임시 키(마지막 시도)
+    track_labels: dict[str, str] = field(default_factory=dict)  # 규칙 id → 경로 표기
 
     @property
     def est_credits(self) -> int:
@@ -119,6 +123,8 @@ def extract_rules(
         result.lookup_tables = converted.lookup_tables
         result.household_scopes = converted.household_scopes
         result.unextracted = converted.unextracted
+        result.keys = converted.keys
+        result.track_labels = converted.track_labels
     logger.info(
         "extract %s: 규칙 %d 값참조표 %d 세대범위 %d 실패 %d 호출 %d 추정 %d크레딧",
         bundle.bundle_id,
@@ -177,6 +183,7 @@ def _run_attempt(
         failure = ObjectFailure(BUNDLE_TARGET, FailureReason.SCHEMA_INVALID, why)
         return _Attempt(call, None, [failure])
     converted = convert_extraction(output, bundle, notice_version_id=notice_version_id)
+    call = replace(call, rule_count=len(converted.rules))
     failures = list(converted.failures)
     if validate is not None:
         failures += validate(converted, bundle)

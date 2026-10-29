@@ -96,10 +96,12 @@ ai/
 │   ├── judgment/    # 판정 API 요청·응답 계약 (183)
 │   └── core/        # 설정, 외부 호출 클라이언트(Upstage·GMS), 로깅, 공통 예외
 └── tests/           # src 패키지 구조를 따른다 (pytest --import-mode=importlib)
+    ├── conftest.py  # extract/·validate/가 함께 쓰는 조항·묶음 fixture(제주 공고문 + Q&A)
     ├── test_health.py
     ├── core/        # 설정·재시도·로그 가림
     ├── parse/       # 파싱 후처리 단계별·제주 청년매입 공고 전체
     ├── extract/     # 묶기·LLM 출력 변환·재추출(가짜 LLM), 제주 실제 GMS 출력 다시 돌리기
+    ├── validate/    # 숫자·날짜 대조, 재추출 대상 검사, 최종 처리, 제주 실제 출력에 검증 켜고 다시 돌리기
     ├── store/       # S3 저장 (botocore Stubber, 실제 S3 호출 없음)
     ├── schema/      # 스키마 모델·JSON Schema·추출 샘플
     ├── judgment/    # 판정 정답 케이스

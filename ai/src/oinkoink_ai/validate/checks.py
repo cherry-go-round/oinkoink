@@ -1,0 +1,221 @@
+"""재추출 대상 검사(P6 ①날짜 형식·③⑦⑧). PoC 154 `check`·`coverage`·`out_of_scope`를 옮겼다.
+
+`create_bundle_validator(documents)`가 돌려주는 함수를 worker(229)·테스트가
+226 `extract_rules(validate=...)`에 넘긴다. 실패가 있으면 그 묶음만 1회 재추출한다.
+- ③ 숫자·날짜가 근거 원문에 없음 → NO_EVIDENCE. 날짜 const가 ISO 형식이 아님 → SCHEMA_INVALID
+- ⑦ 본문 조항·항목을 근거로 쓴 객체도 unextracted 기록도 없음 → NOT_COVERED(사유 코드 아님)
+- ⑧ 계층 묶음인데 규칙의 신청 경로 표기가 다른 계층 → OUT_OF_SCOPE(사유 코드 아님)
+재추출 뒤에도 남은 것의 처리는 `finalize.validate_bundle_extraction`이 한다.
+"""
+
+from collections.abc import Iterable, Sequence
+
+from oinkoink_ai.extract.bundles import Bundle, SourceDocument
+from oinkoink_ai.extract.convert import ConvertedBundle, ObjectFailure
+from oinkoink_ai.extract.rules import Validator
+from oinkoink_ai.parse.document import ClauseExtra
+from oinkoink_ai.schema.codes import FailureReason, LocatorKind
+from oinkoink_ai.schema.models import Clause, LookupTable, Rule
+from oinkoink_ai.validate.numbers import (
+    SKIP_NUMBERS,
+    is_date_like,
+    is_iso_date,
+    list_const_numbers,
+    list_const_strings,
+    list_source_dates,
+    list_source_numbers,
+)
+
+NOT_COVERED = "NOT_COVERED"
+OUT_OF_SCOPE = "OUT_OF_SCOPE"
+MIN_COVER_CHARS = 20  # 이보다 짧은 본문 조항("○ 일반공급" 같은 제목성 줄)은 빠뜨림 검사에서 뺀다
+# 계층 이름 → 그 계층 안의 신청 경로 이름. 묶음 경로에 계층이 하나 있으면 다른 계층 이름만 단 규칙을
+# 섞인 것으로 본다(PoC 154, SH B33 신혼부부 묶음의 대학생 배점 규칙)
+TIERS = {
+    "대학생": ("대학생", "취업준비생"),
+    "청년": ("청년", "사회초년생"),
+    "신혼부부": ("신혼부부", "한부모", "예비신혼"),
+    "고령자": ("고령자",),
+    "주거급여": ("주거급여",),
+}
+
+
+class ClauseIndex:
+    """여러 문서의 조항을 id로 찾는다(검증용)."""
+
+    def __init__(self, documents: Sequence[SourceDocument]):
+        self.clauses: dict[str, Clause] = {}
+        self.extras: dict[str, ClauseExtra] = {}
+        self.children: dict[str, list[str]] = {}
+        for document in documents:
+            for clause in document.clauses:
+                self.clauses[clause.clause_id] = clause
+                self.extras[clause.clause_id] = document.extras.get(clause.clause_id, ClauseExtra())
+                if clause.parent_clause_id:
+                    self.children.setdefault(clause.parent_clause_id, []).append(clause.clause_id)
+
+    def list_clauses(
+        self, clause_ids: Iterable[str], *, with_children: bool = False
+    ) -> list[Clause]:
+        found: list[Clause] = []
+        for clause_id in dict.fromkeys(clause_ids):
+            ids = [clause_id, *self.children.get(clause_id, [])] if with_children else [clause_id]
+            found += [self.clauses[i] for i in ids if i in self.clauses]
+        return found
+
+    def list_rows(self, clause_id: str) -> list[str]:
+        return [
+            i
+            for i in self.children.get(clause_id, [])
+            if self.clauses[i].locator_kind == LocatorKind.PDF_TABLE_ROW
+        ]
+
+    def list_cover_targets(self, bundle: Bundle) -> list[tuple[str, list[str]]]:
+        """빠뜨림 검사 대상: (대상 id, 덮였다고 볼 id들).
+
+        재분할된 블록은 항목마다, 표는 블록 1개(블록이나 행 중 하나가 쓰이면 덮임)다.
+        """
+        targets: list[tuple[str, list[str]]] = []
+        for clause_id in bundle.clause_ids:
+            extra = self.extras.get(clause_id, ClauseExtra())
+            if extra.is_heading or extra.is_page_furniture:
+                continue
+            rows = self.list_rows(clause_id)
+            items = [i for i in self.children.get(clause_id, []) if i not in rows]
+            if items:
+                targets += [(item, [item]) for item in items]
+            elif len(self.clauses[clause_id].text.strip()) >= MIN_COVER_CHARS:
+                targets.append((clause_id, [clause_id, *rows]))
+        return targets
+
+
+def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
+    """묶음 검사 함수. 문서는 묶기(`build_bundles`)에 넣은 것과 같다(공고문 + Q&A·별표)."""
+    index = ClauseIndex(documents)
+
+    def validate(converted: ConvertedBundle, bundle: Bundle) -> list[ObjectFailure]:
+        return [
+            *validate_numbers(converted, index),
+            *validate_coverage(converted, bundle, index),
+            *validate_tiers(converted, bundle),
+        ]
+
+    return validate
+
+
+def validate_numbers(converted: ConvertedBundle, index: ClauseIndex) -> list[ObjectFailure]:
+    """③ 규칙 조건식·기준일의 숫자·날짜, 값참조표 칸 값이 근거 원문에 있는지."""
+    scope_evidence = {
+        s.household_scope_id: s.evidence_clause_ids for s in converted.household_scopes
+    }
+    failures: list[ObjectFailure] = []
+    for rule in converted.rules:
+        key = converted.keys.get(rule.rule_id, rule.rule_id)
+        evidence = [*rule.evidence_clause_ids, *scope_evidence.get(rule.household_scope_id, [])]
+        clauses = index.list_clauses(evidence)
+        failures += _check_rule_values(key, rule, clauses)
+    for table in converted.lookup_tables:
+        key = converted.keys.get(table.lookup_table_id, table.lookup_table_id)
+        failures += _check_table_cells(key, table, index)
+    return failures
+
+
+def validate_coverage(
+    converted: ConvertedBundle, bundle: Bundle, index: ClauseIndex
+) -> list[ObjectFailure]:
+    """⑦ 본문 조항·항목마다 근거로 쓴 객체나 unextracted 기록이 있어야 한다.
+
+    규칙을 빠뜨리면 그 조건 없이 '지원 가능'이 날 수 있어서 따로 본다.
+    """
+    used = list_used_clause_ids(
+        converted.rules, converted.lookup_tables, converted.household_scopes
+    )
+    mentioned = "\n".join(converted.unextracted)
+    failures = []
+    for target, cover_ids in index.list_cover_targets(bundle):
+        if any(i in used or i in mentioned for i in cover_ids):
+            continue
+        text = index.clauses[target].text.strip()[:60]
+        failures.append(
+            ObjectFailure(
+                target,
+                NOT_COVERED,
+                f"이 조항을 근거로 쓴 규칙·세대범위·값참조표도 unextracted 기록도 없음: {text}",
+            )
+        )
+    return failures
+
+
+def validate_tiers(converted: ConvertedBundle, bundle: Bundle) -> list[ObjectFailure]:
+    """⑧ 계층 묶음에 다른 계층 규칙이 섞였는지. 공통 절(계층 없는 묶음)은 보지 않는다."""
+    path = " ".join(bundle.section_path)
+    mine = [tier for tier in TIERS if tier in path]
+    if len(mine) != 1:
+        return []
+    own = TIERS[mine[0]]
+    others = [name for tier, names in TIERS.items() if tier != mine[0] for name in names]
+    failures = []
+    for rule in converted.rules:
+        label = converted.track_labels.get(rule.rule_id, "")
+        if any(n in label for n in others) and not any(n in label for n in own):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            detail = f"묶음은 {mine[0]} 계층인데 신청 경로가 '{label}'. 이 묶음 계층 규칙만 뽑는다"
+            failures.append(ObjectFailure(key, OUT_OF_SCOPE, detail))
+    return failures
+
+
+def list_used_clause_ids(
+    rules: Iterable[Rule], tables: Iterable[LookupTable], scopes: Iterable
+) -> set[str]:
+    used: set[str] = set()
+    for rule in rules:
+        used.update(rule.evidence_clause_ids)
+    for scope in scopes:
+        used.update(scope.evidence_clause_ids)
+    for table in tables:
+        used.add(table.source_clause_id)
+        used.update(table.evidence_clause_ids)
+    return used
+
+
+def _check_rule_values(key: str, rule: Rule, clauses: list[Clause]) -> list[ObjectFailure]:
+    dumped = rule.model_dump(mode="json", by_alias=True)
+    trees = [dumped["condition"], dumped["base_date"]]  # 본인확인 규칙은 condition이 None
+    numbers = list_source_numbers(clauses)
+    dates = list_source_dates(clauses)
+    failures = []
+    for tree in trees:
+        for value in list_const_numbers(tree):
+            if value in SKIP_NUMBERS or round(value, 4) in numbers:
+                continue
+            detail = f"숫자 {value:,} 이(가) 근거 원문에 없음(단위 환산 포함)"
+            failures.append(ObjectFailure(key, FailureReason.NO_EVIDENCE, detail))
+        for text in list_const_strings(tree):
+            if is_iso_date(text):
+                if text not in dates:
+                    detail = f"날짜 {text} 이(가) 근거 원문에 없음"
+                    failures.append(ObjectFailure(key, FailureReason.NO_EVIDENCE, detail))
+            elif is_date_like(text):
+                detail = f"날짜 {text} 은(는) YYYY-MM-DD로 쓴다"
+                failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def _check_table_cells(key: str, table: LookupTable, index: ClauseIndex) -> list[ObjectFailure]:
+    clauses = index.list_clauses(
+        [table.source_clause_id, *table.evidence_clause_ids], with_children=True
+    )
+    numbers = list_source_numbers(clauses)
+    missing = [
+        value
+        for value in table.cells.values()
+        if isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and value not in SKIP_NUMBERS
+        and round(value, 4) not in numbers
+    ]
+    if not missing:
+        return []
+    examples = ", ".join(f"{v:,}" for v in missing[:3])
+    detail = f"원문에 없는 칸 값 {len(missing)}개(예: {examples})"
+    return [ObjectFailure(key, FailureReason.NO_EVIDENCE, detail)]

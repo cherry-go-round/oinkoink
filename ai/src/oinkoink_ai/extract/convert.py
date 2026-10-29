@@ -1,10 +1,11 @@
 """LLM 출력(`llm_models`) → 스키마 객체(Rule·LookupTable·HouseholdScope).
 
 여기서 하는 검사는 변환에 필요한 것뿐이다(SYS-06 ①②의 일부):
-- SCHEMA_INVALID: 조건식 JSON·문법, 없는 세대범위·값참조표 키, 목록에 없는 컬럼,
-  스키마 모델 불통과
+- SCHEMA_INVALID: 조건식 JSON·문법, 없는 세대범위·값참조표 키, 스키마 모델 불통과
 - NO_EVIDENCE: 근거 id가 이 묶음 입력에 없음
-숫자 원문 대조·빠뜨림·계층 섞임은 검증(227)이 같은 자리(`validate` 콜백)에 꽂는다.
+- UNKNOWN_COLUMN(사유 코드 아님): 규칙 조건식이 컬럼 목록에 없는 항목만 가리킴. 규칙을
+  본인확인(SELF_CHECK)으로 바꿔 두고, 재추출 지시에는 실패로 넣어 LLM이 질문을 쓰게 한다
+숫자 원문 대조·빠뜨림·계층 섞임은 검증(227 `validate/`)이 같은 자리(`validate` 콜백)에 꽂는다.
 모델을 만들 수 없는 객체(조건식이 깨졌거나 근거가 하나도 맞지 않음)는 결과에서 빠지고
 실패 목록에만 남는다.
 """
@@ -39,16 +40,26 @@ _EXPR = TypeAdapter(Expr)
 _OPERAND = TypeAdapter(Operand)
 _DEFAULT_BASE_DATE = {"notice": "notice_date"}
 _CHILD_SUFFIX = re.compile(r"-(?:i\d+|r\d+)$")
+UNKNOWN_COLUMN = "UNKNOWN_COLUMN"
+_SELF_CHECK = object()  # 조건식이 목록에 없는 컬럼만 가리킴 → 본인확인으로 바꾼다
+_COLUMN_HINT = "(SELF_CHECK로)"
 
 
 @dataclass(frozen=True)
 class ObjectFailure:
-    target_key: str  # LLM 임시 키(R1·LT1·HS1) 또는 BUNDLE_TARGET
-    reason: FailureReason
+    """검사 실패 1건. reason이 FailureReason이 아니면(UNKNOWN_COLUMN·NOT_COVERED·OUT_OF_SCOPE)
+    재추출 지시에만 쓰고 객체의 failure_reasons에는 넣지 않는다."""
+
+    target_key: str  # LLM 임시 키(R1·LT1·HS1), 조항 id(빠뜨림) 또는 BUNDLE_TARGET
+    reason: FailureReason | str
     detail: str
 
+    @property
+    def is_code(self) -> bool:
+        return isinstance(self.reason, FailureReason)
+
     def describe(self) -> str:
-        return f"{self.target_key} {self.reason.value}: {self.detail}"
+        return f"{self.target_key} {self.reason}: {self.detail}"
 
 
 @dataclass
@@ -60,6 +71,8 @@ class ConvertedBundle:
     failures: list[ObjectFailure] = field(default_factory=list)
     # 스키마 id → LLM 임시 키. 실패 이유를 객체에 다시 붙일 때 쓴다
     keys: dict[str, str] = field(default_factory=dict)
+    # 규칙 id → LLM이 적은 신청 경로 표기(계층 섞임 검사용. 경로 id는 P6b에서 붙는다)
+    track_labels: dict[str, str] = field(default_factory=dict)
 
 
 def convert_extraction(
@@ -91,7 +104,8 @@ def apply_validation_statuses(
     """
     reasons_by_key: dict[str, set[FailureReason]] = {}
     for failure in failures:
-        reasons_by_key.setdefault(failure.target_key, set()).add(failure.reason)
+        if failure.is_code:
+            reasons_by_key.setdefault(failure.target_key, set()).add(failure.reason)
     unresolved_sources = {ref.from_clause_id for ref in bundle.unresolved_refs}
     scope_evidence = {
         s.household_scope_id: s.evidence_clause_ids for s in converted.household_scopes
@@ -153,8 +167,15 @@ class _Converter:
 
     def add_rule(self, rule: LLMRule, rule_id: str, notice_version_id: str, order: int) -> None:
         evidence = self.filter_evidence(rule.key, rule.evidence_clause_ids)
-        is_self_check = rule.method == JudgmentMethod.SELF_CHECK
-        condition = None if is_self_check else self.parse_expr(rule.key, rule.condition_json)
+        method: str = rule.method  # 값 검사는 Rule 모델이 한다
+        is_self_check = method == JudgmentMethod.SELF_CHECK
+        condition = None
+        if not is_self_check:
+            condition = self.parse_expr(rule.key, rule.condition_json, allow_self_check=True)
+        question = rule.self_check_question or None
+        if condition is _SELF_CHECK:
+            condition, method, is_self_check = None, JudgmentMethod.SELF_CHECK, True
+            question = question or f"{rule.source_label}에 해당하나요?"
         base_date = self.parse_base_date(rule.key, rule.base_date_json)
         scope_id = None
         if rule.household_scope_key:
@@ -179,8 +200,8 @@ class _Converter:
             "base_date": base_date,
             "effect": {"kind": rule.effect_kind, "value": _parse_scalar(rule.effect_value)},
             "grade": rule.grade,
-            "method": rule.method,
-            "self_check_question": rule.self_check_question or None,
+            "method": method,
+            "self_check_question": question,
             "self_check_answer_type": SelfCheckAnswerType.YES_NO if is_self_check else None,
             "certainty": rule.certainty,
             "conflict_group": rule.conflict_group or None,
@@ -191,6 +212,7 @@ class _Converter:
             "natural_key": _build_rule_natural_key(rule, scope_unit),
         }
         self.build(rule.key, Rule, values, self.result.rules)
+        self.result.track_labels[rule_id] = rule.apply_track_label
 
     def add_lookup_table(
         self, table: LLMLookupTable, table_id: str, notice_version_id: str
@@ -263,12 +285,19 @@ class _Converter:
             self.fail(key, FailureReason.NO_EVIDENCE, f"없는 근거 id {missing or '(비어 있음)'}")
         return kept
 
-    def parse_expr(self, key: str, text: str) -> Any:
-        """조건식 JSON 문자열 → 스키마 Expr. 문제가 있으면 실패를 남기고 None."""
+    def parse_expr(self, key: str, text: str, *, allow_self_check: bool = False) -> Any:
+        """조건식 JSON 문자열 → 스키마 Expr. 문제가 있으면 실패를 남기고 None.
+
+        allow_self_check면 문제가 "목록에 없는 컬럼"뿐일 때 `_SELF_CHECK`를 돌려준다(규칙만).
+        """
         tree = self.load_json(key, text, "조건식")
         if tree is None:
             return None
         problems = self.rewrite_refs(tree)
+        if problems and allow_self_check and all(_COLUMN_HINT in p for p in problems):
+            for problem in problems:
+                self.fail(key, UNKNOWN_COLUMN, f"{problem}. 본인확인 질문을 self_check_question에")
+            return _SELF_CHECK
         if problems:
             for problem in problems:
                 self.fail(key, FailureReason.SCHEMA_INVALID, problem)
@@ -319,9 +348,9 @@ class _Converter:
             else:
                 node["lookup"] = table_id
         if isinstance(node.get("user"), str) and node["user"] not in USER_COLUMNS:
-            problems.append(f"목록에 없는 사용자 컬럼 {node['user']} (SELF_CHECK로)")
+            problems.append(f"목록에 없는 사용자 컬럼 {node['user']} {_COLUMN_HINT}")
         if isinstance(node.get("member"), str) and node["member"] not in MEMBER_COLUMNS:
-            problems.append(f"목록에 없는 세대원 컬럼 {node['member']} (SELF_CHECK로)")
+            problems.append(f"목록에 없는 세대원 컬럼 {node['member']} {_COLUMN_HINT}")
         if isinstance(node.get("derived"), str) and node["derived"] not in DERIVED_VALUES:
             problems.append(f"목록에 없는 파생값 {node['derived']}")
         for value in node.values():

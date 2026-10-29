@@ -16,7 +16,9 @@ for bundle in (b for b in bundles if b.is_extract_target):
     # result.rules · lookup_tables · household_scopes: 스키마 객체 / unextracted / failures / calls
 ```
 
-- `validate`: `(ConvertedBundle, Bundle) -> list[ObjectFailure]`. 실패가 있으면 이유를 붙여 그 묶음만 1회 다시 뽑는다. 226은 변환 검사(SCHEMA_INVALID·NO_EVIDENCE)만 하고, 검증(227)이 여기에 전체 검사를 꽂는다.
+- `validate`: `(ConvertedBundle, Bundle) -> list[ObjectFailure]`. 실패가 있으면 이유를 붙여 그 묶음만 1회 다시 뽑는다. 변환은 SCHEMA_INVALID·NO_EVIDENCE·UNKNOWN_COLUMN만 보고, 나머지 검사는 `validate.create_bundle_validator(documents)`를 worker가 넘긴다(extract/는 validate/를 import하지 않는다).
+- 목록에 없는 컬럼만 가리키는 규칙은 버리지 않고 본인확인(SELF_CHECK)으로 바꾼다. 질문은 LLM의 `self_check_question`, 없으면 "{source_label}에 해당하나요?". 재추출 지시에는 UNKNOWN_COLUMN으로 넣는다(사유 코드 아님).
+- `BundleExtraction.keys`·`track_labels`·`LLMCallRecord.rule_count`는 검증(227)의 최종 처리가 쓴다.
 - 외부 오류: 429·5xx·타임아웃은 `ExternalServiceError(retryable=True)`로 올린다. 다시 부를지는 배치(229)가 정한다. SDK 재시도를 끈 이유는 GMS가 늦게 답할 때 앞 요청까지 과금됐기 때문이다(PoC 154).
 - 거절·`max_tokens`·출력 형식 불통과는 묶음 전체 SCHEMA_INVALID로 보고 재추출한다. 재추출까지 출력이 없으면 `is_output_missing`(처리는 미결, 파이프라인 9절).
 

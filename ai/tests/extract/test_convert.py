@@ -5,7 +5,11 @@ import json
 import pytest
 
 from oinkoink_ai.extract import build_bundles
-from oinkoink_ai.extract.convert import apply_validation_statuses, convert_extraction
+from oinkoink_ai.extract.convert import (
+    UNKNOWN_COLUMN,
+    apply_validation_statuses,
+    convert_extraction,
+)
 from oinkoink_ai.extract.llm_models import (
     LLMExtraction,
     LLMHouseholdMember,
@@ -150,19 +154,32 @@ def test_broken_condition_drops_rule_with_schema_invalid(bundle) -> None:
     assert failed == {("R2", FailureReason.SCHEMA_INVALID), ("R3", FailureReason.SCHEMA_INVALID)}
 
 
-def test_unknown_column_and_key_are_schema_invalid(bundle) -> None:
+def test_unknown_key_is_schema_invalid(bundle) -> None:
+    unknown = _rule(household_scope_key="HS9")
+    converted = convert_extraction(_extraction(unknown), bundle, notice_version_id=NV)
+    failed = {(f.reason, f.detail) for f in converted.failures if f.target_key == "R1"}
+
+    assert (FailureReason.SCHEMA_INVALID, "없는 세대범위 키") in failed
+
+
+def test_unknown_column_becomes_self_check(bundle) -> None:
+    """목록에 없는 컬럼만 가리키면 실패가 아니라 본인확인(실패 정책 P6 표 마지막 행)."""
     unknown = _rule(
         condition_json=json.dumps(
             {"cmp": "==", "left": {"user": "is_youth"}, "right": {"const": True}}
         ),
-        household_scope_key="HS9",
+        household_scope_key="",  # 세대범위 근거의 참조 미해결(REF_UNRESOLVED)을 피한다
     )
     converted = convert_extraction(_extraction(unknown), bundle, notice_version_id=NV)
-    details = [f.detail for f in converted.failures if f.target_key == "R1"]
+    failures = [f for f in converted.failures if f.target_key == "R1"]
+    (built,) = converted.rules
 
-    assert any("is_youth" in d for d in details)
-    assert "없는 세대범위 키" in details
-    assert not converted.rules
+    assert [f.reason for f in failures] == [UNKNOWN_COLUMN]
+    assert "is_youth" in failures[0].detail and not failures[0].is_code
+    assert built.method == JudgmentMethod.SELF_CHECK and built.condition is None
+    assert built.self_check_question == "본인과 부모 소득 합산 100% 이하에 해당하나요?"
+    status = apply_validation_statuses(converted, converted.failures, bundle)
+    assert status.rules[0].validation_status == ValidationStatus.PASSED
 
 
 def test_unknown_evidence_is_no_evidence_and_rule_is_unresolved(bundle) -> None:
