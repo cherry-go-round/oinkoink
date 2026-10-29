@@ -1,0 +1,36 @@
+// Figma '01 Foundations'의 색 변수. 화면 코드는 색상 코드 대신 이 이름을 쓴다.
+// 연노랑은 쓰지 않는다. 연초록·연빨강(status*Bg)은 판정 결과에만 쓴다.
+export const colors = {
+  textAccent: '#19244D', // color/text/accent · 행동·강조 남색
+  actionPressed: '#101936', // 남색 버튼 눌림
+  actionDisabled: '#F2F4F6', // color/action/disabled · 비활성 버튼 바탕
+  textPrimary: '#303844',
+  textSecondary: '#5E6774',
+  textDisabled: '#626B78', // color/text/disabled · 비활성 버튼 글자
+  textMuted: '#98A0AA', // 하단 탭 비활성 글자
+  textInverse: '#FFFFFF',
+  bgInfo: '#EEF2F8', // color/bg/info · 하늘색(Mist). 사용자가 할 일이 있는 안내
+  bgSubtle: '#F7F8FA', // color/bg/subtle · 연회색. 읽기 전용 정보
+  surfaceSelected: '#EEF2F8', // color/surface/selected · 선택한 항목
+  blush: '#F4E5E8',
+  border: '#E1E5EC',
+  divider: '#E8EBF0',
+  surface: '#FFFFFF',
+  overlay: 'rgba(0, 0, 0, 0.32)', // 시트 뒤 어두운 막
+  statusSuccess: '#227552',
+  statusSuccessBg: '#EAF5EF',
+  statusError: '#BB3449',
+  statusErrorBg: '#FFF0F2',
+} as const;
+
+// Brand / Blush to Mist · 홈 상단 240px에만 쓰는 그라데이션(166°, 8%→88%).
+// start·end는 375×240 영역에서 CSS 각도를 expo-linear-gradient 좌표로 옮긴 값이다.
+export const heroGradient = {
+  colors: [colors.blush, colors.bgInfo],
+  locations: [0.08, 0.88],
+  start: { x: 0.4, y: -0.15 },
+  end: { x: 0.6, y: 1.15 },
+} as const;
+
+// 진행 단계 수정 팝오버의 그림자(Figma 0 6 22 rgba(26,33,61,0.12)).
+export const popoverShadow = '0px 6px 22px 0px rgba(26, 33, 61, 0.12)';
