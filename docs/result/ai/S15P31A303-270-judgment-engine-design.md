@@ -59,7 +59,7 @@
 | D1·D10·D15·D16·D20을 U4 정답(02·07·21·24)으로 손으로 따라가기 | 10/28 설계 작성 때 확인 |
 
 - 생략·실행 불가 항목과 이유: 문서만 바뀌어 `ruff`·`pytest`는 생략했다
-- 최신 기준 브랜치 반영 여부: 10/28 `origin/develop`(bb81cff)에서 브랜치를 땄고, MR 직전 10/29에 `origin/develop`(94f3c91)으로 rebase했다. 그사이 develop에 들어온 변경(infra S3·PostgreSQL)은 이 문서들과 겹치지 않는다
+- 최신 기준 브랜치 반영 여부: 10/28 `origin/develop`(bb81cff)에서 브랜치를 땄고, MR 직전 10/29에 `origin/develop`(94f3c91)으로 rebase했다. MR을 올린 뒤 develop에 -226 규칙 추출이 머지되어 `origin/develop`(0c372fd)으로 다시 rebase했다. 그사이 develop에 들어온 변경(infra S3·PostgreSQL, ai 규칙 추출)은 이 문서들과 겹치지 않는다
 
 ## 5. 남은 것·위험
 
