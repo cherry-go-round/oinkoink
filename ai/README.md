@@ -36,6 +36,8 @@ uv run --env-file .env oinkoink-ai-api    # .env가 없으면 uv가 멈춘다. �
 
 개발 서버에서는 인프라가 서버 env 파일을 compose `env_file`로 넣는다. 변수 목록과 컨테이너별 구분은 `.env.example` 머리말에 있다.
 
+DB·BE와 함께 컨테이너로 띄울 때는 저장소 루트의 `compose.yaml`을 쓴다(루트 `.env`, 루트 README "로컬 개발 환경"). 이때 `ai/.env`는 읽지 않는다.
+
 코드를 고치면서 띄울 때는 자동 재시작을 켠다.
 
 ```bash
