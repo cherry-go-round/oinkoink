@@ -17,7 +17,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * DB 계정 권한 검사(S15P31A303-158): 마이그레이션이 만든 계정이 housing의 모든 테이블에 정해진 권한만 갖는지 확인한다.
  *
- * <p>권한 표는 V202610301100__create_db_roles.sql 머리 주석과 같다. housing에 새 테이블이 생겼는데
+ * <p>권한 표는 V202610301100__create_db_roles.sql 머리 주석에 V202610301254__grant_ai_api_notice_select.sql(-276)의
+ * ai_api SELECT를 더한 것이다. housing에 새 테이블이 생겼는데
  * 아래 분류에 없으면 실패해서, 새 테이블의 권한을 정하지 않은 채 머지되지 않게 한다.
  */
 @SpringBootTest
@@ -98,7 +99,8 @@ class DbRolePermissionTest {
             if (AI_WORKER_UPDATABLE.contains(table)) {
                 aiWorker.add("UPDATE");
             }
-            expected.put(table, Map.of("backend", Set.of("SELECT"), "ai_worker", aiWorker));
+            expected.put(table, Map.of("backend", Set.of("SELECT"), "ai_worker", aiWorker,
+                "ai_api", Set.of("SELECT")));
         });
         expected.put("batch_job", Map.of(
             "backend", Set.of("SELECT"),
@@ -106,7 +108,8 @@ class DbRolePermissionTest {
             "ai_worker", Set.of("SELECT", "UPDATE")));
         expected.put("supply_type_mapping", Map.of(
             "backend", Set.of("SELECT"),
-            "ai_worker", Set.of("SELECT")));
+            "ai_worker", Set.of("SELECT"),
+            "ai_api", Set.of("SELECT")));
         return expected;
     }
 

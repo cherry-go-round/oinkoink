@@ -22,14 +22,14 @@ V<yyyyMMddHHmm>__<설명>.sql
 
 ## 계정과 권한 (S15P31A303-158)
 
-마이그레이션은 소유자 계정(개발 서버 `oinkoink`)으로 돌고, 앱은 권한이 좁은 계정으로 붙는다. 권한은 `V202610301100__create_db_roles.sql`에 있다.
+마이그레이션은 소유자 계정(개발 서버 `oinkoink`)으로 돌고, 앱은 권한이 좁은 계정으로 붙는다. 권한은 `V202610301100__create_db_roles.sql`에 있고, `ai_api`의 공고 테이블·매핑표 SELECT는 `V202610301254__grant_ai_api_notice_select.sql`(-276 판정 DB 로더)이 더했다.
 
 | 계정 | 쓰는 곳 | 회원 테이블 7개 | 공고 테이블 17개 | `batch_job` | `supply_type_mapping` |
 | --- | --- | --- | --- | --- | --- |
 | `oinkoink` | Flyway, 사람의 관리 작업 | 소유자 | 소유자 | 소유자 | 소유자 |
 | `backend` | backend 앱 | SELECT·INSERT·UPDATE·DELETE | SELECT | SELECT | SELECT |
 | `ai_worker` | ai-worker | 없음 | SELECT·INSERT, 5개만 UPDATE | SELECT·UPDATE | SELECT |
-| `ai_api` | ai-api | 없음 | 없음(-276에서 SELECT) | SELECT·INSERT | 없음 |
+| `ai_api` | ai-api | 없음 | SELECT | SELECT·INSERT | SELECT |
 
 - AI 계정에는 DELETE가 없다. 옛 공고 버전·판정 근거를 지우지 않는다.
 - **새 테이블을 만드는 마이그레이션은 같은 파일에 GRANT를 함께 쓴다.** 소유자만 쓸 수 있는 테이블이 생기면 앱이 그 테이블을 못 읽는다. `DbRolePermissionTest`가 housing의 모든 테이블이 권한 표에 있는지 확인하므로, 새 테이블을 테스트의 분류에도 추가한다.
