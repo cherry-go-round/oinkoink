@@ -46,6 +46,8 @@ com/oinkoink/
 
 ## 4. 검증 결과
 
+사용자의 후속 요청으로 [ADR 0001](../../../backend/docs/adr/0001-python-judgment-client.md)에 Python 판정 API를 구체 Client로 직접 호출하는 결정·대안·결합 비용·재검토 조건을 기록했다. ADR 목록에 작성 형식과 Michael Nygard·AWS 참고 자료를 두고, 백엔드 AGENTS에 작성·참조·상태·대체 이력 규칙을 추가했다. 백엔드 README와 전체 문서 색인에서 연결했다. 이 추가 작업은 문서만 변경하므로 Gradle 빌드는 다시 실행하지 않고 링크·공백을 확인한다.
+
 | 명령·확인 방법 | 결과 |
 | --- | --- |
 | `backend/`에서 `.\gradlew.bat build` | 성공, 1분 48초. Checkstyle main/test, assemble, 기존 테스트 포함 |
@@ -230,6 +232,24 @@ backend/src/test/java/com/oinkoink/domain/judgment/service/NoticeJudgmentRecordT
 backend/src/test/java/com/oinkoink/domain/judgment/service/NoticeJudgmentServiceTest.java
 backend/src/test/java/com/oinkoink/domain/judgment/service/ReuseKeyCalculatorTest.java
 backend/src/test/java/com/oinkoink/domain/judgment/service/TrackJudgmentAssemblerTest.java
+docs/plan/backend/S15P31A303-156-domain-model.md
+docs/result/backend/S15P31A303-156-domain-model.md
+```
+
+### ADR 도입 커밋
+
+- 메시지: `docs: [S15P31A303-156] 판정 Client ADR과 운영 규칙 추가`
+- ADR·작성 형식·참조 규칙, 문서 색인과 계획·결과의 ADR 항목만 포함한다.
+- AGENTS·백엔드 README·계획·결과는 첫 커밋 이후 ADR 관련 부분만 추가한다.
+
+### 개별 add 파일 목록 (7개 경로)
+
+```text
+backend/AGENTS.md
+backend/README.md
+backend/docs/adr/0001-python-judgment-client.md
+backend/docs/adr/README.md
+docs/README.md
 docs/plan/backend/S15P31A303-156-domain-model.md
 docs/result/backend/S15P31A303-156-domain-model.md
 ```

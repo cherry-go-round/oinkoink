@@ -45,6 +45,8 @@ com/oinkoink/
 
 ## 할 일 — 파일 단위
 
+사용자의 후속 요청에 따라 Python 판정 Client를 직접 사용하는 결정을 ADR로 남긴다. `backend/docs/adr/`에 결정과 목록·작성 형식을 추가하고, `backend/AGENTS.md`에 작성·참조 규칙을 둔다. 백엔드 README와 문서 색인에서 연결하며 코드 동작은 추가 변경하지 않는다. ADR 관례는 Michael Nygard의 원문과 AWS 공식 가이드를 확인한다.
+
 | 현재 위치·대상 | 변경 |
 | --- | --- |
 | `backend/AGENTS.md` | 위 배치·의존 규칙, 전용 코드와 공통 코드 구분, 공개 API·외부 계약 보존 기준 추가 |
