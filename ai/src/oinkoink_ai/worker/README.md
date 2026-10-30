@@ -36,6 +36,7 @@ uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --st
 - **실제 Upstage·GMS를 부른다(크레딧).** 파싱 응답·원본·처리 기록은 `--store-dir` 폴더에 둔다. 같은 파일을 다시 돌리면 Upstage를 다시 부르지 않는다.
 - GMS 응답은 `--store-dir/llm-cache/`에 남는다(230). 지시나 묶음 본문을 고치고 다시 돌리면 바뀐 묶음만 과금된다.
 - `--s3`: 원본·파싱 응답·처리 기록을 실제 S3(`S3_BUCKET`)에 쓴다. 개발 서버 DB에 넣을 때 BE가 원문 파일(A9)을 열 수 있게 하려는 것이다. 실제 버킷에 쓰므로 실행 전에 확인을 받는다.
+- `--replay DIR`: GMS 대신 앞 실행의 처리 기록(`runs/…/llm/`)을 묶음 id로 재생한다(0크레딧). P2c·검증·P6b를 고친 뒤 결과만 다시 만들 때 쓴다. `--live SELECTION`처럼 지정한 묶음만 실제 GMS를 부른다(230: SH 선정방식만 새로). 기록이 없는 다른 묶음은 멈춘다.
 - `--credit-limit`: 이번 실행의 공고당 크레딧 상한. 주지 않으면 `GMS_NOTICE_CREDIT_BASE + GMS_NOTICE_CREDIT_PER_PAGE × 쪽수`(기본 2,000 + 500 × 쪽수)다.
 - `--out`에 `extraction-result.json`·`report.json`을 쓴다. `--save-db`면 `POSTGRES_*` DB에 저장한다.
 - 두 폴더는 Git에 올라가지 않는다(루트 `.gitignore`).
