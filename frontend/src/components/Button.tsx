@@ -14,11 +14,21 @@ interface ButtonProps {
   label: string;
   onPress?: () => void;
   size?: keyof typeof BUTTON_HEIGHTS;
+  /** dark: 남색 바탕·흰 글자, light: 연회색 바탕·남색 글자 */
+  variant?: 'dark' | 'light';
   isDisabled?: boolean;
 }
 
-/** Figma Button(`4:14`)의 Dark 스타일. 눌리면 더 짙은 남색, 비활성이면 회색이다. */
-export function Button({ label, onPress, size = 'large', isDisabled = false }: ButtonProps) {
+/** Figma Button(`4:14`)의 Dark·Light 스타일. Dark는 눌리면 더 짙은 남색, 비활성이면 회색이다. */
+export function Button({
+  label,
+  onPress,
+  size = 'large',
+  variant = 'dark',
+  isDisabled = false,
+}: ButtonProps) {
+  const isLight = variant === 'light';
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -28,11 +38,16 @@ export function Button({ label, onPress, size = 'large', isDisabled = false }: B
       style={({ pressed }) => [
         styles.container,
         { height: BUTTON_HEIGHTS[size] },
-        pressed && styles.pressed,
+        isLight && styles.light,
+        pressed && !isLight && styles.pressed,
         isDisabled && styles.disabled,
       ]}
     >
-      <Text style={[styles.label, isDisabled && styles.disabledLabel]}>{label}</Text>
+      <Text
+        style={[styles.label, isLight && styles.lightLabel, isDisabled && styles.disabledLabel]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -46,6 +61,9 @@ const styles = StyleSheet.create({
     borderRadius: radius[16],
     backgroundColor: colors.textAccent,
   },
+  light: {
+    backgroundColor: colors.bgSubtle,
+  },
   pressed: {
     backgroundColor: colors.actionPressed,
   },
@@ -55,6 +73,9 @@ const styles = StyleSheet.create({
   label: {
     ...textStyles.button16Bold,
     color: colors.textInverse,
+  },
+  lightLabel: {
+    color: colors.textAccent,
   },
   disabledLabel: {
     color: colors.textDisabled,

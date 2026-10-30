@@ -15,12 +15,25 @@ const TABS: { key: BottomNavigationTab; label: string }[] = [
   { key: 'profile', label: '내 정보' },
 ];
 
-// Figma는 활성 상태 아이콘을 홈 탭만 그려 두었다. 다른 탭의 활성 아이콘은 그 화면 티켓에서 추가한다.
+// 활성·비활성 아이콘. 아직 Figma에서 받지 않은 활성 아이콘은 비활성 아이콘을 쓴다.
+// 신청 관리·내 정보의 활성 아이콘은 그 화면 티켓에서 추가한다.
 const TAB_ICONS = {
-  home: require('@/assets/icons/tab-home-active.svg'),
-  announcement: require('@/assets/icons/tab-announcement.svg'),
-  application: require('@/assets/icons/tab-application.svg'),
-  profile: require('@/assets/icons/tab-profile.svg'),
+  home: {
+    active: require('@/assets/icons/tab-home-active.svg'),
+    inactive: require('@/assets/icons/tab-home.svg'),
+  },
+  announcement: {
+    active: require('@/assets/icons/tab-announcement-active.svg'),
+    inactive: require('@/assets/icons/tab-announcement.svg'),
+  },
+  application: {
+    active: require('@/assets/icons/tab-application.svg'),
+    inactive: require('@/assets/icons/tab-application.svg'),
+  },
+  profile: {
+    active: require('@/assets/icons/tab-profile.svg'),
+    inactive: require('@/assets/icons/tab-profile.svg'),
+  },
 };
 
 interface BottomNavigationProps {
@@ -40,7 +53,10 @@ export function BottomNavigation({ activeTab }: BottomNavigationProps) {
         const isActive = tab.key === activeTab;
         return (
           <View key={tab.key} style={styles.item}>
-            <Image source={TAB_ICONS[tab.key]} style={styles.icon} />
+            <Image
+              source={TAB_ICONS[tab.key][isActive ? 'active' : 'inactive']}
+              style={styles.icon}
+            />
             <Text style={isActive ? styles.activeLabel : styles.label}>{tab.label}</Text>
           </View>
         );

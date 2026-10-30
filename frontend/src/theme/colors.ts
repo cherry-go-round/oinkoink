@@ -15,6 +15,7 @@ export const colors = {
   blush: '#F4E5E8',
   border: '#E1E5EC',
   divider: '#E8EBF0',
+  tabTrack: '#E0E5ED', // 공고 목록 상태 탭의 비활성 밑줄(Figma `354:255`)
   surface: '#FFFFFF',
   overlay: 'rgba(0, 0, 0, 0.32)', // 시트 뒤 어두운 막
   statusSuccess: '#227552',
