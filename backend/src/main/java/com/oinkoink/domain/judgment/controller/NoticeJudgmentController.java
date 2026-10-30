@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Pattern;
  * 공고 판정 결과 조회 API(-176). 02 상단 경로 칩·내 자격 카드가 부른다.
  *
  * <p>판정 상태와 상관없이 200으로 응답하고, 화면은 {@code judgmentStatus}로 분기한다.
+ * DB에 없는 공고 버전 id만 404다({@link com.oinkoink.domain.judgment.service.NoticeVersionNotFoundException}, -236).
  * 사용자는 인증이 생기기 전까지 임시로 {@code X-User-Id} 헤더로 받는다.
  */
 @RestController

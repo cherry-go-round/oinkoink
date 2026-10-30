@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import com.oinkoink.domain.judgment.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.dto.response.NoticeJudgmentResponse;
 import com.oinkoink.domain.judgment.dto.response.TrackJudgment;
 import com.oinkoink.domain.judgment.service.NoticeJudgmentService;
+import com.oinkoink.domain.judgment.service.NoticeVersionNotFoundException;
 
 /**
  * 주소·헤더·입력 검사와 응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
@@ -44,7 +46,8 @@ class NoticeJudgmentControllerTest {
             new ScopeUnit("RANK", 3), null, new Rank("RANKED", 3, List.of("R-M08-10"), List.of()), List.of());
         when(noticeJudgmentService.getNoticeJudgment("minsu", "NV-M08-1")).thenReturn(
             new NoticeJudgmentResponse("NV-M08-1", JudgmentStatus.JUDGED, null,
-                new NoticeResult("ELIGIBLE", 1, 1, "AT-M08-youth-general"), List.of(track), List.of()));
+                new NoticeResult("ELIGIBLE", 1, 1, "AT-M08-youth-general"), List.of(track), List.of(), false,
+                OffsetDateTime.parse("2026-10-26T12:00:00+09:00"), false));
 
         mockMvc.perform(get(URL, "NV-M08-1").header("X-User-Id", "minsu"))
             .andExpect(status().isOk())
@@ -53,7 +56,10 @@ class NoticeJudgmentControllerTest {
             .andExpect(jsonPath("$.notice.eligibleCount").value(1))
             .andExpect(jsonPath("$.notice.bestApplyTrackId").value("AT-M08-youth-general"))
             .andExpect(jsonPath("$.tracks[0].idStatus").value("MATCH"))
-            .andExpect(jsonPath("$.tracks[0].rank.value").value(3));
+            .andExpect(jsonPath("$.tracks[0].rank.value").value(3))
+            .andExpect(jsonPath("$.previousResult").value(false))
+            .andExpect(jsonPath("$.judgedAt").value("2026-10-26T12:00:00+09:00"))
+            .andExpect(jsonPath("$.usesApplyDate").value(false));
     }
 
     @Test
@@ -68,6 +74,15 @@ class NoticeJudgmentControllerTest {
             .andExpect(jsonPath("$.notice").doesNotExist())
             .andExpect(jsonPath("$.tracks").doesNotExist());
         verify(noticeJudgmentService).getNoticeJudgment("minsu", "NV-M08-1");
+    }
+
+    @Test
+    void unknownNoticeVersionIsNotFound() throws Exception {
+        when(noticeJudgmentService.getNoticeJudgment("minsu", "NV-NONE-1"))
+            .thenThrow(new NoticeVersionNotFoundException("NV-NONE-1"));
+
+        mockMvc.perform(get(URL, "NV-NONE-1").header("X-User-Id", "minsu"))
+            .andExpect(status().isNotFound());
     }
 
     @Test

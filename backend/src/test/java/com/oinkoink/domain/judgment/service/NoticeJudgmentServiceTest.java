@@ -1,7 +1,10 @@
 package com.oinkoink.domain.judgment.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -14,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -34,12 +38,17 @@ import com.oinkoink.domain.judgment.dto.response.JudgmentFailureReason;
 import com.oinkoink.domain.judgment.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.dto.response.NoticeJudgmentResponse;
 import com.oinkoink.domain.judgment.dto.response.TrackJudgment;
+import com.oinkoink.domain.judgment.repository.AssessmentRecordRepository;
+import com.oinkoink.domain.judgment.repository.JudgmentTargetReader;
+import com.oinkoink.domain.judgment.repository.JudgmentTargetReader.JudgmentMember;
+import com.oinkoink.domain.judgment.repository.JudgmentTargetReader.JudgmentNoticeVersion;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 판정 API 결과 유형 5종과 프로필 없음이 화면 판정 상태로 나뉘는지 본다(-176, -249).
- * 판정 API는 Mockito로 바꾸고, 프로필은 개발용 민수 파일(dev/profiles/minsu.json)을 읽는다.
+ * 판정 API 결과 유형 5종과 프로필·회원 없음·판정 미지원이 화면 판정 상태로 나뉘는지 본다(-176, -236, -249).
+ * 판정 API·DB 조회는 Mockito로 바꾸고(기록 없음), 프로필은 개발용 민수 파일(dev/profiles/minsu.json)을 읽는다.
+ * 기록 저장·재사용은 DB를 쓰는 {@link NoticeJudgmentRecordTest}에서 본다.
  */
 class NoticeJudgmentServiceTest {
 
@@ -48,12 +57,23 @@ class NoticeJudgmentServiceTest {
 
     private final JsonMapper mapper = JudgmentJsonMapper.create();
     private JudgmentClient judgmentClient;
+    private JudgmentTargetReader targetReader;
     private NoticeJudgmentService service;
 
     @BeforeEach
     void setUp() {
         judgmentClient = mock(JudgmentClient.class);
-        service = new NoticeJudgmentService(new DevProfileStore(), new JudgmentRequestFactory(CLOCK), judgmentClient);
+        targetReader = mock(JudgmentTargetReader.class);
+        AssessmentRecordRepository recordRepository = mock(AssessmentRecordRepository.class);
+        when(targetReader.findMember("minsu")).thenReturn(Optional.of(new JudgmentMember(1, 7)));
+        when(targetReader.findNoticeVersion(anyString())).thenAnswer(invocation -> Optional.of(
+            new JudgmentNoticeVersion(10, 20, invocation.getArgument(0), 0, "1.5", true, null)));
+        when(recordRepository.findFirstByReuseKeyOrderByAssessedAtDescAssessmentRecordIdDesc(anyString()))
+            .thenReturn(Optional.empty());
+        when(recordRepository.findFirstByMemberIdAndNoticeIdOrderByAssessedAtDescAssessmentRecordIdDesc(anyLong(),
+            anyLong())).thenReturn(Optional.empty());
+        service = new NoticeJudgmentService(new DevProfileStore(), new JudgmentRequestFactory(CLOCK), judgmentClient,
+            targetReader, recordRepository, new AssessmentRecordMapper(), new ReuseKeyCalculator(), CLOCK, "0.1.0");
     }
 
     @Test
@@ -121,6 +141,37 @@ class NoticeJudgmentServiceTest {
         verify(judgmentClient, never()).judgeDetail(any());
     }
 
+    @Test
+    void userWithoutMemberIsNotEvaluatedWithoutCallingJudgmentApi() {
+        when(targetReader.findMember("minsu")).thenReturn(Optional.empty());
+
+        NoticeJudgmentResponse response = service.getNoticeJudgment("minsu", NOTICE);
+
+        assertThat(response.judgmentStatus()).isEqualTo(JudgmentStatus.NOT_EVALUATED);
+        verify(judgmentClient, never()).judgeDetail(any());
+    }
+
+    @Test
+    void closedProductIsNotSupportedWithoutCallingJudgmentApi() {
+        when(targetReader.findNoticeVersion(NOTICE)).thenReturn(Optional.of(
+            new JudgmentNoticeVersion(10, 20, NOTICE, 0, "1.5", false, null)));
+
+        NoticeJudgmentResponse response = service.getNoticeJudgment("minsu", NOTICE);
+
+        assertThat(response.judgmentStatus()).isEqualTo(JudgmentStatus.NOT_SUPPORTED);
+        assertNoResult(response);
+        verify(judgmentClient, never()).judgeDetail(any());
+    }
+
+    @Test
+    void unknownNoticeVersionThrowsNotFound() {
+        when(targetReader.findNoticeVersion(NOTICE)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getNoticeJudgment("minsu", NOTICE))
+            .isInstanceOf(NoticeVersionNotFoundException.class);
+        verify(judgmentClient, never()).judgeDetail(any());
+    }
+
     @ParameterizedTest
     @MethodSource("resultsWithoutJudgment")
     void nonJudgedResultsCarryNoResult(JudgmentResult<JudgmentDetailResponse> result, JudgmentStatus status,
@@ -153,6 +204,8 @@ class NoticeJudgmentServiceTest {
     /** 실패·미지원·분석 중에는 결과 칸이 없어 "지원 불가"가 나올 수 없다 */
     private static void assertNoResult(NoticeJudgmentResponse response) {
         assertThat(response.noticeVersionId()).isEqualTo(NOTICE);
+        assertThat(response.previousResult()).isFalse();
+        assertThat(response.judgedAt()).isNull();
         assertThat(response.notice()).isNull();
         assertThat(response.tracks()).isNull();
         assertThat(response.fieldsToAsk()).isNull();
