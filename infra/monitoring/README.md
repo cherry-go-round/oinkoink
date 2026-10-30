@@ -112,12 +112,26 @@ curl -s 127.0.0.1:8090/actuator/prometheus | head          # 백엔드 지표가
 
 ```bash
 sudo ss -ltnp | grep ':8090 '                  # 머지 전: 비어 있어야 함 (다른 프로그램이 8090을 쓰지 않음)
-# 저장소의 infra/monitoring/prometheus/prometheus.yml, grafana/backend/backend.json, init.sh를 /opt/oinkoink/monitoring에 복사한 뒤
-cd /opt/oinkoink/monitoring
-bash init.sh                                    # 백엔드 대시보드 복사 (비밀번호는 그대로)
-docker compose restart prometheus
-curl -s 127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="backend"}'   # 끝의 값이 "1"이면 수집 성공 ("0"이면 실패)
 ```
+
+1. 내 PC(PowerShell, 저장소 루트)에서 바뀐 파일을 서버 `/tmp`로 보낸다. pem 권한 오류가 나면 아래 "문제 해결" 참고
+
+   ```powershell
+   scp -i "pem파일경로" infra/monitoring/prometheus/prometheus.yml infra/monitoring/grafana/backend/backend.json infra/monitoring/init.sh ubuntu@k15a303.p.ssafy.io:/tmp/
+   ```
+
+2. 서버에서 제자리로 옮기고 반영한다. **`sudo` 없이** 한다. 이 폴더는 `ubuntu` 소유라 sudo가 필요 없고, sudo로 만들면 root 소유가 되어 `init.sh`의 권한 설정(`chmod`)이 실패한다
+
+   ```bash
+   cd /opt/oinkoink/monitoring
+   mkdir -p grafana/backend
+   cp /tmp/prometheus.yml prometheus/prometheus.yml
+   cp /tmp/backend.json grafana/backend/backend.json
+   cp /tmp/init.sh init.sh
+   bash init.sh                                    # 백엔드 대시보드 복사 (비밀번호는 그대로). 끝에 "완료!"가 나와야 한다
+   docker compose restart prometheus
+   curl -s 127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="backend"}'   # 끝의 값이 "1"이면 수집 성공 ("0"이면 실패)
+   ```
 
 외부 차단 확인 (내 PC): `https://oinkoink.kr/actuator/prometheus`, `https://oinkoink.kr/api/actuator/prometheus` 모두 지표가 나오지 않아야 한다.
 
@@ -129,6 +143,8 @@ curl -s 127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="backend"}'  
 | 대시보드가 비어 있음 | `curl 127.0.0.1:9090/api/v1/targets`에서 대상이 `up`인지. 시간 범위를 `Last 15 minutes`로 |
 | 대시보드 폴더가 없음 | `docker compose logs grafana`에 `Failed to provision dashboard`가 있으면 `grafana/dashboards` 권한 확인 후 `bash init.sh` 다시 실행 |
 | Grafana가 재시작을 반복 | 메모리 제한(512MB) 확인: `docker stats --no-stream oinkoink-grafana` |
+| `init.sh`가 `chmod: ... Operation not permitted`로 멈춤 | sudo로 복사해 파일이 root 소유가 됐다. `sudo chown -R $(stat -c '%U:%G' grafana) grafana` 후 `bash init.sh` 다시 실행 |
+| `scp`·`ssh`가 `UNPROTECTED PRIVATE KEY FILE` | Windows에서 pem을 다른 사용자도 읽을 수 있다. `icacls "pem파일경로" /inheritance:r` → `icacls "pem파일경로" /grant:r "$($env:USERNAME):(R)"` |
 | backend 대상이 `down` | `curl 127.0.0.1:8090/actuator/health`가 응답하는지. 안 되면 `docker port oinkoink-backend`에 `8090/tcp -> 127.0.0.1:8090`이 있는지(백엔드가 이 변경 이후 버전으로 배포됐는지) |
 | 백엔드 대시보드에 응답 시간만 비어 있음 | 요청이 5분 넘게 없으면 p95를 계산할 수 없다. API를 몇 번 호출한 뒤 다시 본다 |
 
