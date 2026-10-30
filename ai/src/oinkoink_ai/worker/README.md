@@ -14,6 +14,7 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 | --- | --- |
 | `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST]` |
 | `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(수집기 279가 만든다) |
+| `llm_cache.py` | `run-local` 전용 GMS 응답 기록(230). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다 |
 
 ### `serve` (기본, 컨테이너 명령)
 
@@ -28,11 +29,14 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 ### `run-local` (개발·제주 실행)
 
 ```bash
-uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --store-dir .local-store --out .local-runs [--save-db]
+uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --store-dir .local-store --out .local-runs [--save-db] [--s3] [--credit-limit 25000]
 ```
 
 - 목록 파일(JSON)에 공고 메타(`NoticeSource` 칸)와 파일 목록(`path`·`document_kind`·`file_format`·`source_label`·`source_url`)을 적는다. 형식은 `load_manifest`와 `tests/worker/test_main.py`에 있다.
-- **실제 Upstage·GMS를 부른다(크레딧).** 파싱 응답·원본·처리 기록은 `--store-dir` 폴더에 두고 실제 S3에는 쓰지 않는다. 같은 파일을 다시 돌리면 Upstage를 다시 부르지 않는다.
+- **실제 Upstage·GMS를 부른다(크레딧).** 파싱 응답·원본·처리 기록은 `--store-dir` 폴더에 둔다. 같은 파일을 다시 돌리면 Upstage를 다시 부르지 않는다.
+- GMS 응답은 `--store-dir/llm-cache/`에 남는다(230). 지시나 묶음 본문을 고치고 다시 돌리면 바뀐 묶음만 과금된다.
+- `--s3`: 원본·파싱 응답·처리 기록을 실제 S3(`S3_BUCKET`)에 쓴다. 개발 서버 DB에 넣을 때 BE가 원문 파일(A9)을 열 수 있게 하려는 것이다. 실제 버킷에 쓰므로 실행 전에 확인을 받는다.
+- `--credit-limit`: 이번 실행의 공고당 크레딧 상한. 주지 않으면 `GMS_NOTICE_CREDIT_BASE + GMS_NOTICE_CREDIT_PER_PAGE × 쪽수`(기본 2,000 + 500 × 쪽수)다.
 - `--out`에 `extraction-result.json`·`report.json`을 쓴다. `--save-db`면 `POSTGRES_*` DB에 저장한다.
 - 두 폴더는 Git에 올라가지 않는다(루트 `.gitignore`).
 
@@ -41,8 +45,11 @@ uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --st
 1. 원본 파일 → S3 `raw/{content_hash}.{확장자}`, 문서 행
 2. 파싱(`parse/`): PDF는 쪽 상한으로 나누고, HWP·HWPX는 원본을 그대로 Upstage에 보낸다. 같은 파일·옵션의 응답이 S3에 있으면 다시 부르지 않는다.
 3. P2c 공고 단위 준비(`extract/notice_prep.py`): 공고일, 신청 경로·모집 구분·모집단위
-4. 묶기(`extract/bundles.py`), 추출 대상 묶음마다 추출(`extract_rules`, 경로 목록을 입력에 붙임) → 묶음 검증(`validate_bundle_extraction`)
-5. P6b 공고 단위 마무리(`validate/notice_finish.py`)
+4. 묶기(`extract/bundles.py`), 추출 대상 묶음마다 추출(경로 목록을 입력에 붙임)
+   - 조건 묶음: `extract_rules` → 묶음 검증(`validate_bundle_extraction`)
+   - 데이터 묶음(일정·임대조건·공급): `extract_data_objects`(공고일을 입력에 붙임, 230)
+   - 선정방식 묶음(공고당 1개): `extract_selection_methods`(230)
+5. P6b 공고 단위 마무리: 규칙·세대범위·값참조표(`validate/notice_finish.py`), 데이터 객체·선정방식(`validate/notice_data.py`)
 6. `ExtractionResult` 조립 → 저장(`store/notice_store.save_notice_revision`) → 처리 기록 S3 `runs/{notice_version_id}/{rule_revision}/report.json`
 
 ## 실패 처리
@@ -52,7 +59,7 @@ uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --st
 | 공고문 파싱 실패(열람 암호·후처리 오류·형식) | 문서만 든 FAILED 차수를 저장한다(`processing_failure_detail`). 공개하지 않아 이전 차수·버전은 그대로다 |
 | 공고문이 아닌 문서 파싱 실패 | 그 문서만 빼고 계속한다. 그 문서를 가리키는 참조는 REF_UNRESOLVED |
 | Upstage·GMS 일시 오류(재시도 뒤에도) | 저장하지 않고 DEFERRED. 다음 배치가 처음부터 다시 한다 |
-| 공고당 크레딧 상한(`GMS_NOTICE_CREDIT_LIMIT`, 기본 2만) 초과 | 다음 묶음을 부르기 전에 멈추고 DEFERRED |
+| 공고당 크레딧 상한(기본 2,000 + 500 × 쪽수, `GMS_NOTICE_CREDIT_BASE`·`GMS_NOTICE_CREDIT_PER_PAGE`) 초과 | 다음 묶음을 부르기 전에 멈추고 DEFERRED. 이미 쓴 추정 크레딧은 결과에 남는다 |
 | 다시 보내도 같은 외부 오류(400·401 등) | 그대로 올린다. 배치를 멈출지는 배치 흐름이 정한다 |
 | DB 오류 | 저장 트랜잭션 전체가 되돌아간다(228) |
 
