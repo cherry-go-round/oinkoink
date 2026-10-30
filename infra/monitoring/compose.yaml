@@ -1,8 +1,9 @@
-# 개발 서버 모니터링 (1단계: 서버·컨테이너 지표). 처음 설치는 README.md 순서대로 init.sh를 먼저 실행한다.
+# 개발 서버 모니터링 (서버·컨테이너 지표 + 백엔드 서비스 지표). 처음 설치는 README.md 순서대로 init.sh를 먼저 실행한다.
 #
 # 모두 host 네트워크 + 127.0.0.1에만 열어 외부 공개 포트가 늘지 않는다 (UFW·Docker 설정 변경 없음).
 # Grafana는 SSH 터널로만 접속한다.
 #   node-exporter 127.0.0.1:9100 / cAdvisor 127.0.0.1:8081 / Prometheus 127.0.0.1:9090 / Grafana 127.0.0.1:3000
+#   백엔드 지표는 백엔드 컨테이너가 연 127.0.0.1:8090/actuator/prometheus에서 수집한다 (infra/deploy/compose.yaml)
 name: oinkoink-monitoring
 
 services:
