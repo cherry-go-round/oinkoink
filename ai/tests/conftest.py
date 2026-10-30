@@ -1,7 +1,7 @@
 """여러 폴더 테스트가 함께 쓰는 fixture.
 
-- extract/·validate/: 조항·묶음(제주 청년매입 공고문 + Q&A)
-- store/·api/의 `-m db` 테스트: 테스트 PostgreSQL(`database_url`·`conn`). 실행 방법은
+- extract/·validate/·worker/: 조항·묶음(제주 청년매입 공고문 + Q&A)
+- store/·api/·worker/의 `-m db` 테스트: 테스트 PostgreSQL(`database_url`·`conn`). 실행 방법은
   `store/test_notice_store_db.py` 머리말
 """
 

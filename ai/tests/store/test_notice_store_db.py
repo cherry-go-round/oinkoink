@@ -252,3 +252,33 @@ def test_collect_attempt(conn: psycopg.Connection) -> None:
                 notice_version_id="NV-NONE-1",
             ),
         )
+
+
+def test_ai_worker_role_can_do_everything_the_worker_needs(conn: psycopg.Connection) -> None:
+    """158 계정 권한(ai_worker)으로 저장·공개·되읽기·배치·수집시도가 된다.
+
+    소유자 계정으로만 돌리면 권한이 빠진 곳을 못 잡는다.
+    """
+    job = create_batch_job(conn, BatchJobKind.DAILY, "DAILY:2026-10-31")  # ai-api가 넣는 행
+    result = _load(JEJU)
+    conn.execute("SET ROLE ai_worker")
+
+    saved = save_notice_revision(conn, result)
+    assert saved.published
+    second = save_notice_revision(conn, _with_revision(result, 1))
+    assert second.published
+    restored = get_extraction_result(conn, result.notice_version[0].notice_version_id)
+    assert restored.notice_version[0].rule_revision == 1
+    started = start_next_batch_job(conn)
+    assert started is not None and started.batch_job_id == job.batch_job_id
+    finish_batch_job(conn, started.batch_job_id, {"processed": 1})
+    append_collect_attempt(
+        conn, CollectAttempt(Agency.LH, CollectTarget.LIST, CollectAttemptResult.SUCCESS)
+    )
+
+    # ai_worker에 없는 권한: 배치 작업 넣기(ai-api 몫), 회원 테이블 읽기
+    with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+        create_batch_job(conn, BatchJobKind.DAILY, "DAILY:2026-11-01")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+        conn.execute("SELECT count(*) FROM member")
+    conn.execute("RESET ROLE")

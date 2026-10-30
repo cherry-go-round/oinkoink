@@ -1,0 +1,98 @@
+"""공고 단위 준비(P2c): 공고일과 신청 경로·모집 구분·모집단위."""
+
+from datetime import date
+
+from oinkoink_ai.extract.notice_prep import NoticeMeta, build_notice_prep, find_notice_date
+from oinkoink_ai.schema.codes import (
+    ApplicantType,
+    ApplyUnit,
+    NoticeDateCertainty,
+    RecruitUnitKind,
+    SupplyClass,
+    SupplyFrame,
+)
+
+POSTED = date(2026, 9, 30)
+
+
+def _meta(title: str = "청년 매입임대주택 예비입주자 모집 공고") -> NoticeMeta:
+    return NoticeMeta("NV-T1-1", title, POSTED, SupplyFrame.UNIT)
+
+
+def test_jeju_notice(jeju_notice) -> None:
+    prep = build_notice_prep(jeju_notice, _meta())
+
+    assert (prep.notice_date, prep.notice_date_certainty) == (
+        date(2026, 10, 2),
+        NoticeDateCertainty.CONFIRMED,
+    )
+    assert prep.notice_date_clause_ids[0] == "C-b40127b8-0001"  # "모집공고일은 2026.10.02(금)"
+    [track] = prep.apply_tracks
+    assert (track.applicant_type, track.supply_class, track.natural_key) == (
+        ApplicantType.YOUTH,
+        SupplyClass.GENERAL,
+        "YOUTH|GENERAL|DEFAULT",
+    )
+    assert track.apply_unit == ApplyUnit.RECRUIT_UNIT  # "주택군을 모집단위로"
+    # 근거는 입주자격 제목 줄이 아니라 그 아래 본문
+    assert track.evidence_clause_ids == ["C-b40127b8-0025", "C-b40127b8-0026"]
+    assert [g.name for g in prep.recruit_groups] == ["전체"]
+    assert prep.recruit_units[0].unit_kind == RecruitUnitKind.HOUSE_GROUP
+
+
+def test_notice_date_patterns(make_clause) -> None:
+    def find(*texts: str, page_index: int = 1):
+        clauses = [
+            make_clause(f"C-aaaaaaaa-{i:04d}", text, [], page_index=page_index)
+            for i, text in enumerate(texts, 1)
+        ]
+        return find_notice_date(clauses, POSTED)
+
+    assert find("입주자 모집공고: ‘26. 8. 28.(금)")[:2] == (
+        date(2026, 8, 28),
+        NoticeDateCertainty.CONFIRMED,
+    )
+    # 정정·수정이 붙은 날짜는 공고일이 아니다
+    assert find("공고일 2022.01.14.수정")[1] == NoticeDateCertainty.NEEDS_REVIEW
+    # 서로 다른 공고일이 둘이면 앞의 것 + 확인 필요
+    assert find("공고일: 2026.10.02", "모집공고일은 2026.10.05")[:2] == (
+        date(2026, 10, 2),
+        NoticeDateCertainty.NEEDS_REVIEW,
+    )
+    # 문형이 없으면 첫 쪽의 날짜만 있는 줄(표지)
+    assert find("2025. 12. 31.", page_index=0)[:2] == (
+        date(2025, 12, 31),
+        NoticeDateCertainty.CONFIRMED,
+    )
+    # 아무것도 없으면 게시일 + 확인 필요
+    assert find("공고일 현재 무주택자")[:2] == (POSTED, NoticeDateCertainty.NEEDS_REVIEW)
+
+
+def test_tier_headings_make_tracks(make_clause, make_document) -> None:
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "모집공고일은 2026.10.02", []),
+        make_clause("C-aaaaaaaa-0002", "대학생 일반", ["4-2 대학생 계층", "○ 일반공급"]),
+        make_clause("C-aaaaaaaa-0003", "대학생 우선", ["4-2 대학생 계층", "○ 우선공급"]),
+        make_clause("C-aaaaaaaa-0004", "청년 일반", ["4-3 청년 계층", "○ 일반공급"]),
+        make_clause("C-aaaaaaaa-0005", "주거급여", ["4-4 주거급여수급자 계층"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
+
+    assert [t.natural_key for t in prep.apply_tracks] == [
+        "STUDENT|GENERAL|DEFAULT",
+        "STUDENT|PRIORITY|DEFAULT",
+        "YOUTH|GENERAL|DEFAULT",
+        "OTHER|GENERAL|DEFAULT|주거급여수급자",  # 사전에 없는 계층은 원문 표기로 구분
+    ]
+    assert len({t.apply_track_id for t in prep.apply_tracks}) == 4
+    assert prep.apply_tracks[1].evidence_clause_ids == ["C-aaaaaaaa-0003"]
+    assert prep.apply_tracks[0].apply_unit == ApplyUnit.HOUSE_TYPE  # "모집단위" 낱말 없음
+
+
+def test_title_without_target_word_is_other(make_clause, make_document) -> None:
+    clauses = [make_clause("C-aaaaaaaa-0001", "모집공고일은 2026.10.02", [])]
+    prep = build_notice_prep(make_document(clauses), _meta("2026년 2차 매입임대 모집"))
+
+    [track] = prep.apply_tracks
+    assert track.applicant_type == ApplicantType.OTHER
+    assert track.natural_key.startswith("OTHER|GENERAL|DEFAULT|")

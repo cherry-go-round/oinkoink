@@ -1,0 +1,281 @@
+"""공고 1건 처리(run_notice): 226 제주 기록(Upstage 응답 + GMS 출력)으로 끝까지 돈다. 크레딧 0.
+
+GMS 기록이 있는 묶음(B04·B06·B07)은 기록을 돌려주고, 나머지 추출 대상 묶음은 빈 출력을 돌려준다
+(빠뜨린 조항은 검증이 UNSUPPORTED 규칙으로 만든다). 파싱은 기록된 Upstage 응답으로 조항을 만든다.
+DB 저장은 `-m db`(TEST_DATABASE_URL)일 때만 실제로 한다.
+"""
+
+import hashlib
+import json
+from datetime import date, datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.extract import SourceDocument, build_bundles
+from oinkoink_ai.extract.llm_models import LLMExtraction
+from oinkoink_ai.parse import build_clauses
+from oinkoink_ai.parse.document import DocumentParseError, ParseResult
+from oinkoink_ai.schema.codes import (
+    Agency,
+    DocumentKind,
+    FileFormat,
+    LegalType,
+    ProcessingFailureDetail,
+    ProcessingStatus,
+    SupplyFrame,
+)
+from oinkoink_ai.store.object_store import MemoryObjectStore
+from oinkoink_ai.worker.pipeline import (
+    NoticeSource,
+    PipelineDeps,
+    RunStatus,
+    SourceFile,
+    run_notice,
+)
+
+FIXTURES = Path(__file__).parents[1] / "fixtures"
+NOTICE_HASH = "b40127b8ea0f0d07bff154ad8c1ea41b3496fa59c449278bafe0e471aceae740"
+QNA_HASH = "52279bd57fac9b009ec67774aabccc643d4ddd7b5f7859a32fd79f5aaaf8ccf3"
+RESPONSES = {
+    b"notice-pdf": ("jeju-youth-purchase-notice.json", NOTICE_HASH),
+    b"qna-hwpx": ("jeju-youth-purchase-qna.json", QNA_HASH),
+}
+NV = "NV-M08-1"
+
+
+def _source(**changes) -> NoticeSource:
+    values = dict(
+        notice_id="N-M08",
+        notice_version_id=NV,
+        agency=Agency.LH,
+        source_notice_ids=["2015122300020842"],
+        source_post_key="LH:2015122300020842",
+        post_url="https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020842",
+        title="[제주지역본부-제주시] 청년 매입임대주택 예비입주자 모집 공고",
+        posted_on=date(2026, 9, 30),
+        collected_at=datetime.fromisoformat("2026-10-30T19:00:00+09:00"),
+        supply_frame=SupplyFrame.UNIT,
+        legal_type=LegalType.PURCHASE,
+        product_key="LH|PURCHASE|청년매입임대",
+        files=[
+            SourceFile(
+                DocumentKind.NOTICE, FileFormat.PDF, "공고문.pdf", "https://x/1", b"notice-pdf"
+            ),
+            SourceFile(DocumentKind.QNA, FileFormat.HWPX, "QnA.hwpx", "https://x/2", b"qna-hwpx"),
+        ],
+    )
+    values.update(changes)
+    return NoticeSource(**values)
+
+
+def _parse(document, content: bytes) -> ParseResult:
+    """기록된 Upstage 응답으로 조항을 만든다. 조항 id가 GMS 기록과 같도록 원본 해시를 쓴다."""
+    name, content_hash = RESPONSES[content]
+    response = json.loads((FIXTURES / "upstage_responses" / name).read_text("utf-8"))
+    clauses, extras = build_clauses(response, document.document_id, content_hash)
+    return ParseResult(
+        document_id=document.document_id,
+        page_count=29 if content == b"notice-pdf" else 9,
+        parse_result_key=f"parsed/{content_hash}/test.json",
+        reused=True,
+        clauses=clauses,
+        extras=extras,
+    )
+
+
+class _ReplayByBundle:
+    """묶음 본문으로 기록을 찾아 돌려준다. 기록이 없는 묶음은 빈 출력."""
+
+    def __init__(self, error: Exception | None = None):
+        notice = self._document(b"notice-pdf", DocumentKind.NOTICE)
+        qna = self._document(b"qna-hwpx", DocumentKind.QNA)
+        texts = {b.bundle_id: b.text for b in build_bundles(notice, [qna])}
+        self.records = {}
+        for path in sorted((FIXTURES / "llm_outputs").glob("jeju-youth-purchase-B*.json")):
+            record = json.loads(path.read_text("utf-8"))
+            self.records[texts[record["bundle_id"]]] = list(record["attempts"])
+        self.error = error
+        self.calls = 0
+        self.messages = self
+
+    @staticmethod
+    def _document(content: bytes, kind: DocumentKind) -> SourceDocument:
+        name, content_hash = RESPONSES[content]
+        response = json.loads((FIXTURES / "upstage_responses" / name).read_text("utf-8"))
+        clauses, extras = build_clauses(response, f"DOC-{content_hash[:16]}", content_hash)
+        return SourceDocument(kind, clauses, extras)
+
+    def parse(self, **kwargs):
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        content = kwargs["messages"][0]["content"]
+        for text, attempts in self.records.items():
+            if content.startswith(text) and attempts:
+                attempt = attempts.pop(0)
+                output = attempt["output"]
+                return SimpleNamespace(
+                    parsed_output=LLMExtraction.model_validate(output) if output else None,
+                    stop_reason=attempt["stop_reason"],
+                    usage=SimpleNamespace(**attempt["usage"]),
+                    _request_id=attempt["request_id"],
+                )
+        empty = LLMExtraction(rules=[], lookup_tables=[], household_scopes=[], unextracted=[])
+        usage = SimpleNamespace(input_tokens=1000, output_tokens=10)
+        return SimpleNamespace(
+            parsed_output=empty, stop_reason="end_turn", usage=usage, _request_id="req_empty"
+        )
+
+
+def _deps(**changes) -> PipelineDeps:
+    values = dict(
+        store=MemoryObjectStore(),
+        llm=_ReplayByBundle(),
+        model="claude-sonnet-5-5",
+        parse=_parse,
+        credit_limit=1_000_000,
+        max_attempts=1,
+    )
+    values.update(changes)
+    return PipelineDeps(**values)
+
+
+@pytest.fixture(scope="module")
+def jeju_run():
+    deps = _deps()
+    return run_notice(_source(), deps), deps
+
+
+def test_runs_to_extraction_result(jeju_run) -> None:
+    run, deps = jeju_run
+    result = run.result
+    version = result.notice_version[0]
+
+    assert run.status == RunStatus.SAVED and run.saved is None  # 저장 함수를 안 넘김
+    assert version.notice_date == date(2026, 10, 2)  # 본문 "모집공고일은 2026.10.02"
+    # B07 가점 규칙 2개가 숫자 근거 없음으로 UNRESOLVED(227 결과와 같다)
+    assert version.processing_status == ProcessingStatus.PARTIALLY_UNRESOLVED
+    assert [t.natural_key for t in result.apply_track] == ["YOUTH|GENERAL|DEFAULT"]
+    assert all(r.apply_track_id == result.apply_track[0].apply_track_id for r in result.rule)
+    assert all(r.natural_key.startswith("YOUTH|GENERAL|DEFAULT|") for r in result.rule)
+    assert {d.document_kind for d in result.document} == {DocumentKind.NOTICE, DocumentKind.QNA}
+    assert all(d.parse_result_s3_key for d in result.document)
+    assert len(result.clause) == len({c.clause_id for c in result.clause})
+
+
+def test_points_rules_have_points_item(jeju_run) -> None:
+    rules = jeju_run[0].result.rule
+    points = [r for r in rules if r.effect.kind in ("ADD_POINTS", "SUBTRACT_POINTS")]
+    assert points and all(r.points_item for r in points)
+
+
+def test_raw_files_and_report_go_to_object_store(jeju_run) -> None:
+    run, deps = jeju_run
+    keys = set(deps.store.objects)
+    for content in RESPONSES:
+        assert f"raw/{hashlib.sha256(content).hexdigest()}." in "\n".join(keys)
+    report = json.loads(deps.store.objects[f"runs/{NV}/0/report.json"])
+    assert report["processing_status"] == "PARTIALLY_UNRESOLVED"
+    assert {b["bundle_id"] for b in report["bundles"]} >= {"B04", "B06", "B07"}
+    assert report["est_credits"] == run.est_credits > 0
+
+
+def test_guide_bundles_are_not_extracted(jeju_run) -> None:
+    """개인정보 동의서·서류 접수 유의사항은 조건으로 올리지 않는다(229 금지 문형 좁히기)."""
+    bundle_ids = {b["bundle_id"] for b in jeju_run[0].report["bundles"]}
+    assert not bundle_ids & {"B09", "B13", "B14", "B21", "B22", "B23"}
+    # 서류 제출·통보 절차 문장으로만 올라오던 주택 범위·자산 산정 상세도 뺀다
+    assert not bundle_ids & {"B18", "B19"}
+    assert bundle_ids == {"B01", "B04", "B06", "B07", "B15"}
+
+
+def test_notice_parse_failure_saves_failed_revision() -> None:
+    def failing_parse(document, content):
+        if document.document_kind == DocumentKind.NOTICE:
+            raise DocumentParseError(ProcessingFailureDetail.ENCRYPTED_PDF, "열람 암호")
+        return _parse(document, content)
+
+    saved = []
+    run = run_notice(_source(), _deps(parse=failing_parse, save=saved.append))
+    version = run.result.notice_version[0]
+
+    assert run.status == RunStatus.SAVED and run.reason == "ENCRYPTED_PDF"
+    assert version.processing_status == ProcessingStatus.FAILED
+    assert version.processing_failure_detail == ProcessingFailureDetail.ENCRYPTED_PDF
+    assert saved == [run.result] and run.result.rule == []
+
+
+def test_other_document_parse_failure_drops_only_that_document() -> None:
+    def failing_parse(document, content):
+        if document.document_kind == DocumentKind.QNA:
+            raise DocumentParseError(ProcessingFailureDetail.PARSE_FAILED, "형식")
+        return _parse(document, content)
+
+    run = run_notice(_source(), _deps(parse=failing_parse))
+    result = run.result
+    assert run.status == RunStatus.SAVED
+    assert result.notice_version[0].processing_status != ProcessingStatus.FAILED
+    qna = next(d for d in result.document if d.document_kind == DocumentKind.QNA)
+    assert qna.parse_result_s3_key is None
+    assert not any(c.clause_id.startswith("C-52279bd5") for c in result.clause)
+
+
+def test_temporary_gms_error_defers_without_saving() -> None:
+    error = ExternalServiceError("GMS", "HTTP 529", status_code=529, retryable=True)
+    saved = []
+    run = run_notice(_source(), _deps(llm=_ReplayByBundle(error), save=saved.append))
+
+    assert run.status == RunStatus.DEFERRED and "529" in run.reason
+    assert saved == []
+
+
+def test_credit_limit_defers_before_next_bundle() -> None:
+    saved = []
+    llm = _ReplayByBundle()
+    run = run_notice(_source(), _deps(llm=llm, credit_limit=1, save=saved.append))
+
+    assert run.status == RunStatus.DEFERRED and "1" in run.reason
+    assert llm.calls <= 2  # 첫 묶음(1차 + 재추출)만 부르고 멈춘다
+    assert saved == []
+
+
+@pytest.mark.db
+def test_saves_to_db_and_failed_reprocess_keeps_previous_revision(conn) -> None:
+    from oinkoink_ai.store.notice_store import get_extraction_result, save_notice_revision
+
+    def save(result):
+        return save_notice_revision(conn, result)
+
+    first = run_notice(_source(), _deps(save=save))
+    assert first.saved is not None and first.saved.published
+    counts = {
+        table: conn.execute(f"SELECT count(*) AS n FROM {table}").fetchone()["n"]
+        for table in ("source_evidence", "assessment_rule", "evidence_link")
+    }
+    assert counts["source_evidence"] == len(first.result.clause)
+    assert counts["assessment_rule"] == len(first.result.rule)
+    assert counts["evidence_link"] > 0
+
+    def failing_parse(document, content):
+        raise DocumentParseError(ProcessingFailureDetail.PARSE_FAILED, "후처리 실패")
+
+    second = run_notice(_source(rule_revision=1), _deps(parse=failing_parse, save=save))
+    assert second.saved is not None and not second.saved.published
+    current = get_extraction_result(conn, NV)
+    assert current.notice_version[0].rule_revision == 0  # 실패한 재처리는 이전 차수를 그대로 둔다
+    assert len(current.rule) == len(first.result.rule)
+
+
+def test_llm_outputs_are_recorded_like_fixtures(jeju_run) -> None:
+    """처리 기록에 묶음별 GMS 출력 원본이 fixture(llm_outputs/)와 같은 모양으로 남는다."""
+    _, deps = jeju_run
+    record = json.loads(deps.store.objects[f"runs/{NV}/0/llm/B04.json"])
+    fixture = json.loads(
+        (FIXTURES / "llm_outputs" / "jeju-youth-purchase-B04.json").read_text("utf-8")
+    )
+
+    assert set(record) == set(fixture)
+    assert record["attempts"][0]["output"] == fixture["attempts"][0]["output"]
