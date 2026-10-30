@@ -52,7 +52,7 @@ AI 담당과 맞춘 규칙(10/27). 키 이름은 AI 저장 코드(`ai/src/oinkoi
 
 | 파일 | 쓰는 컨테이너 | 연결 |
 | --- | --- | --- |
-| `/opt/oinkoink/env/backend.env` | backend | `infra/deploy/compose.yaml`의 `env_file` (없어도 backend는 뜬다) |
+| `/opt/oinkoink/env/backend.env` | backend | `infra/deploy/compose.yaml`의 `env_file` (DB 정보도 함께 있어 없으면 배포가 실패한다) |
 | `/opt/oinkoink/env/ai-worker.env` | ai-worker | S15P31A303-177에서 같은 방식으로 연결 |
 
 파일 내용(값만 각 사용자 것으로):
@@ -65,7 +65,7 @@ S3_BUCKET=oinkoink-dev-notice-files
 ```
 
 - 이름은 AWS SDK 기본값이라 Java·Python 모두 코드에 키를 적지 않고 그대로 읽는다.
-- 권한: 소유자 `ubuntu`, 그룹 `gitlab-runner`, `640`. 자동 배포(`deploy-backend`)는 `gitlab-runner` 사용자로 `docker compose`를 실행하고, compose는 env 파일을 실행한 사용자 권한으로 읽는다. 그룹 읽기가 없으면 배포가 `permission denied`로 실패한다(`required: false`는 파일이 없을 때만 넘어간다). 그 밖의 사용자는 읽지 못한다.
+- 권한: 소유자 `ubuntu`, 그룹 `gitlab-runner`, `640`. 자동 배포(`deploy-backend`)는 `gitlab-runner` 사용자로 `docker compose`를 실행하고, compose는 env 파일을 실행한 사용자 권한으로 읽는다. 그룹 읽기가 없으면 배포가 `permission denied`로 실패한다. 그 밖의 사용자는 읽지 못한다.
 - backend 컨테이너에는 다음 배포(또는 `docker compose up -d`) 때 들어간다.
 
 ## 처음 만들기 (AWS 콘솔, 사람이 한다)
