@@ -280,6 +280,25 @@ deploy-backend:
     name: dev
     url: https://oinkoink.kr
 
+# AI(ai-api·ai-worker)를 개발 서버에 배포한다. 내부망 전용이라 외부 주소는 없다 (infra/deploy/README.md "AI 배포")
+deploy-ai:
+  stage: deploy
+  tags: [deploy]
+  rules:
+    # AI 검사 job과 같은 조건에서 배포 파일만 더한다. 백엔드·FE만 바뀐 머지에서는 AI를 재시작하지 않는다
+    - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
+      exists: [ai/Dockerfile]
+      changes: [ai/**/*, infra/deploy/deploy-ai.sh, infra/deploy/ai-compose.yaml, .gitlab-ci.yml]
+  # 이미지는 저장소의 ai/에서 직접 빌드하므로 앞 job의 artifact가 필요 없다
+  dependencies: []
+  interruptible: false
+  resource_group: dev-server
+  timeout: 15m
+  script:
+    - bash infra/deploy/deploy-ai.sh
+  environment:
+    name: dev-ai
+
 # 이미 설치된 preview APK에 바뀐 JS·이미지를 내려보낸다(EAS Update, OTA). 앱을 다시 열면 반영되고 빌드 횟수를 쓰지 않는다.
 # 네이티브가 바뀌면 runtimeVersion(fingerprint)이 달라져 옛 APK에는 가지 않는다 → 새 APK 빌드 필요 (frontend/README.md "앱 업데이트(OTA)")
 fe-ota-update:

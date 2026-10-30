@@ -1,6 +1,6 @@
 # 개발 서버 자동 배포 (CD)
 
-develop에 머지되면 CI 검사 통과 후 백엔드가 개발 서버에 자동으로 새 버전으로 바뀐다. FE 웹 빌드도 같은 방식으로 올라간다([FE 웹 배포](#fe-웹-배포)).
+develop에 머지되면 CI 검사 통과 후 백엔드가 개발 서버에 자동으로 새 버전으로 바뀐다. AI([AI 배포](#ai-배포))와 FE 웹 빌드([FE 웹 배포](#fe-웹-배포))도 같은 방식으로 올라간다.
 
 ## 흐름
 
@@ -30,6 +30,8 @@ https://oinkoink.kr/api 에 새 버전 반영
 | --- | --- |
 | `compose.yaml` | 서버의 `backend` 컨테이너. 포트를 열지 않고 `oinkoink` 네트워크에서 Nginx만 접근. 메모리 1GB |
 | `deploy-backend.sh` | 위 흐름 1~5단계 |
+| `ai-compose.yaml` | 서버의 `ai-api`·`ai-worker` 컨테이너 ([AI 배포](#ai-배포)) |
+| `deploy-ai.sh` | AI 배포 |
 | `deploy-frontend-web.sh` | FE 웹 빌드 배포 ([FE 웹 배포](#fe-웹-배포)) |
 | `../scripts/register-deploy-runner.sh` | 배포 Runner 등록 |
 
@@ -71,6 +73,68 @@ https://oinkoink.kr/api 에 새 버전 반영
 bash infra/deploy/deploy-backend.sh                  # 지금 커밋으로 배포
 BACKEND_IMAGE=oinkoink-backend:<이전 태그> docker compose -f infra/deploy/compose.yaml up -d   # 특정 버전으로 되돌리기
 ```
+
+## AI 배포
+
+AI 이미지 하나(`ai/Dockerfile`)로 컨테이너 두 개를 띄운다. 둘 다 포트를 열지 않는다.
+
+| 컨테이너 | 하는 일 | 접근 | 메모리 | 비밀값 파일 |
+| --- | --- | --- | --- | --- |
+| `oinkoink-ai-api` | 판정 API, 배치 트리거 받기 | 내부망 `http://ai-api:8000` (backend가 부름) | 512MB | `/opt/oinkoink/env/ai-api.env` (없어도 뜬다) |
+| `oinkoink-ai-worker` | 계속 떠 있으면서 DB 작업 테이블을 보고 배치(수집→파싱→추출→저장)를 돌림. 1개만 | 없음 | 1GB | `/opt/oinkoink/env/ai-worker.env` (필수) |
+
+**배치 시각은 서버가 아니라 backend(Spring 스케줄러)가 정한다.** 정해진 시각에 backend가 ai-api에 트리거를 보내면 ai-api가 작업 행을 남기고, ai-worker가 그 작업을 가져가 처리한다. 서버에 cron은 없다.
+
+```
+develop에 머지 (push, ai/ 등이 바뀌었을 때)
+  ↓
+CI: ai-lint → ai-build → ai-test        검사용 Runner
+  ↓ 모두 통과하면
+deploy-ai job                           배포용 Runner (resource_group: dev-server)
+  1. 지금 돌고 있는 이미지 기억 (되돌리기용)
+  2. 이미지 빌드: oinkoink-ai:<커밋 번호>
+  3. 두 컨테이너 교체 (infra/deploy/ai-compose.yaml)
+  4. 상태 확인: ai-api /health 가 UP인지 최대 60초 + ai-worker가 15초 동안 재시작 없이 실행 중인지
+       실패 → 둘 다 이전 이미지로 되돌리고 job 실패
+  5. 최근 3개를 제외한 옛 이미지 삭제
+```
+
+- job은 **develop에 push됐고** `ai/`·`infra/deploy/deploy-ai.sh`·`infra/deploy/ai-compose.yaml`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다.
+- GitLab **Operate → Environments → dev-ai**에 배포 기록이 남는다.
+- **ai-worker 진입점이 아직 없다**(`python -m oinkoink_ai.worker`, S15P31A303-229에서 생김). 그 전에는 "진입점이 아직 없어 대기합니다" 로그 한 줄을 남기고 대기 상태로 떠 있다. -229가 머지되면 다시 배포되면서 진입점이 실행된다. 이때 `ai-worker.env`에 값이 빠져 있으면 worker가 시작하자마자 꺼져 4단계에서 실패하고 대기 버전으로 되돌아간다.
+
+### 서버 준비 (처음 한 번, 사람이 한다)
+
+```bash
+# ai-worker.env는 S15P31A303-157에서 만들었다(S3 키). -229 전까지 아래 값을 더 넣는다. 값은 저장소·채팅에 남기지 않는다
+sudo nano /opt/oinkoink/env/ai-worker.env
+#   GMS_API_KEY, UPSTAGE_API_KEY, DATA_GO_KR_KEY(이름은 수집기 때 확정)
+#   POSTGRES_HOST=postgres, POSTGRES_PORT=5432, POSTGRES_DB=oinkoink, POSTGRES_USER=ai_worker, POSTGRES_PASSWORD
+#   LOG_LEVEL (선택, 기본 INFO)
+
+# ai-api.env는 지금 없어도 된다. DB 값이 필요해지면(-229·-276) 같은 방법으로 만든다 (POSTGRES_USER=ai_api)
+# 만든 파일은 배포 Runner가 읽을 수 있게 한다 (infra/s3/README.md "접근 키 보관")
+sudo chown ubuntu:gitlab-runner /opt/oinkoink/env/*.env && sudo chmod 640 /opt/oinkoink/env/*.env
+```
+
+DB 계정 `ai_worker`·`ai_api`와 권한은 S15P31A303-158에서 만든다.
+
+### 확인·실패했을 때 (서버)
+
+```bash
+docker ps --filter name=oinkoink-ai                          # 두 컨테이너가 Up인지
+docker run --rm --network oinkoink curlimages/curl:8.23.0 -s http://ai-api:8000/health   # {"status":"UP"}
+docker port oinkoink-ai-api; docker port oinkoink-ai-worker   # 빈 출력 = 외부 포트 없음
+docker logs --tail 100 oinkoink-ai-worker                     # 배치 로그 (지금은 대기 로그)
+docker images oinkoink-ai                                     # 남아 있는 버전들
+```
+
+- `deploy-ai`가 4단계에서 실패하면 job 로그에 두 컨테이너의 최근 로그 30줄씩이 찍힌다. ai-worker가 `KeyError`·DB 연결 오류로 꺼졌다면 `ai-worker.env` 값을 먼저 본다.
+- 특정 버전으로 되돌리기 (저장소 루트에서):
+
+  ```bash
+  AI_IMAGE=oinkoink-ai:<이전 태그> docker compose -f infra/deploy/ai-compose.yaml up -d
+  ```
 
 ## FE 웹 배포
 
@@ -155,5 +219,5 @@ cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특�
 ## 앞으로
 
 - DB는 배포와 분리해 `infra/db`에서 사람이 직접 띄운다(S15P31A303-277, `infra/db/README.md`). 자동 배포는 DB를 건드리지 않는다.
-- AI 컨테이너는 추후 `compose.yaml`에 추가하고, 상태 확인 대상도 늘린다.
+- AI 컨테이너는 `ai-compose.yaml`로 따로 배포한다(S15P31A303-177). ai-worker의 진입점 확인 장치는 -229가 안정되면 진입점 한 줄로 줄인다.
 - Nginx(`infra/nginx`)는 서버에 수동으로 반영되어 있다. 설정이 자주 바뀌면 배포 대상에 넣는다.
