@@ -1,0 +1,169 @@
+package com.oinkoink.domain.judgment.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
+
+import com.oinkoink.domain.judgment.client.JudgmentClient;
+import com.oinkoink.domain.judgment.client.JudgmentJsonMapper;
+import com.oinkoink.domain.judgment.client.JudgmentRequestFactory;
+import com.oinkoink.domain.judgment.client.JudgmentResult;
+import com.oinkoink.domain.judgment.client.RequestFailureReason;
+import com.oinkoink.domain.judgment.dto.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.dto.response.JudgmentFailureReason;
+import com.oinkoink.domain.judgment.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.dto.response.NoticeJudgmentResponse;
+import com.oinkoink.domain.judgment.dto.response.TrackJudgment;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 판정 API 결과 유형 5종과 프로필 없음이 화면 판정 상태로 나뉘는지 본다(-176, -249).
+ * 판정 API는 Mockito로 바꾸고, 프로필은 개발용 민수 파일(dev/profiles/minsu.json)을 읽는다.
+ */
+class NoticeJudgmentServiceTest {
+
+    private static final String NOTICE = "NV-M08-1";
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-30T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+
+    private final JsonMapper mapper = JudgmentJsonMapper.create();
+    private JudgmentClient judgmentClient;
+    private NoticeJudgmentService service;
+
+    @BeforeEach
+    void setUp() {
+        judgmentClient = mock(JudgmentClient.class);
+        service = new NoticeJudgmentService(new DevProfileStore(), new JudgmentRequestFactory(CLOCK), judgmentClient);
+    }
+
+    @Test
+    void judgedResponseCarriesNoticeAndTrackResults() throws IOException {
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.Success<>(readU4Expected()));
+
+        NoticeJudgmentResponse response = service.getNoticeJudgment("minsu", NOTICE);
+
+        assertThat(response.judgmentStatus()).isEqualTo(JudgmentStatus.JUDGED);
+        assertThat(response.failureReason()).isNull();
+        assertThat(response.notice().result()).isEqualTo("ELIGIBLE");
+        assertThat(response.notice().eligibleCount()).isEqualTo(1);
+        assertThat(response.notice().totalCount()).isEqualTo(1);
+        assertThat(response.notice().bestApplyTrackId()).isEqualTo("AT-M08-youth-general");
+        TrackJudgment track = response.tracks().getFirst();
+        assertThat(track.applyTrackId()).isEqualTo("AT-M08-youth-general");
+        assertThat(track.result()).isEqualTo("ELIGIBLE");
+        assertThat(track.idStatus()).isEqualTo("MATCH");
+        assertThat(track.rank().state()).isEqualTo("RANKED");
+        assertThat(track.rank().value()).isEqualTo(3);
+        assertThat(response.fieldsToAsk()).isNotNull();
+    }
+
+    @Test
+    void requestUsesProfileAndThisNoticeAnswers() {
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.NotReady<>());
+
+        service.getNoticeJudgment("minsu", NOTICE);
+
+        ArgumentCaptor<JudgmentDetailRequest> captor = ArgumentCaptor.forClass(JudgmentDetailRequest.class);
+        verify(judgmentClient).judgeDetail(captor.capture());
+        JudgmentDetailRequest request = captor.getValue();
+        assertThat(request.noticeVersionId()).isEqualTo(NOTICE);
+        assertThat(request.judgeDate()).isEqualTo(LocalDate.of(2026, 10, 30));
+        assertThat(request.myApplyTrackId()).isEqualTo("AT-M08-youth-general");
+        assertThat(request.selfCheckAnswers()).isEqualTo(Map.of("R-M08-04", "YES"));
+        assertThat(request.person().profileVersion()).isEqualTo(7);
+        assertThat(request.person().facts()).containsEntry("monthly_income", 2800000);
+        assertThat(request.person().members()).hasSize(2);
+        assertThat(request.requestId()).isNotBlank();
+    }
+
+    @Test
+    void noticeWithoutAnswersSendsEmptySelections() {
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.NotReady<>());
+
+        service.getNoticeJudgment("minsu", "NV-SH428-1");
+
+        ArgumentCaptor<JudgmentDetailRequest> captor = ArgumentCaptor.forClass(JudgmentDetailRequest.class);
+        verify(judgmentClient).judgeDetail(captor.capture());
+        JudgmentDetailRequest request = captor.getValue();
+        assertThat(request.myApplyTrackId()).isNull();
+        assertThat(request.selected()).isEmpty();
+        assertThat(request.selfCheckAnswers()).isEmpty();
+        assertThat(request.submittedDocStages()).isEmpty();
+        assertThat(request.pointsSelected()).isEmpty();
+    }
+
+    @Test
+    void userWithoutProfileIsNotEvaluatedWithoutCallingJudgmentApi() {
+        NoticeJudgmentResponse response = service.getNoticeJudgment("nobody", NOTICE);
+
+        assertThat(response.judgmentStatus()).isEqualTo(JudgmentStatus.NOT_EVALUATED);
+        assertNoResult(response);
+        verify(judgmentClient, never()).judgeDetail(any());
+    }
+
+    @ParameterizedTest
+    @MethodSource("resultsWithoutJudgment")
+    void nonJudgedResultsCarryNoResult(JudgmentResult<JudgmentDetailResponse> result, JudgmentStatus status,
+        JudgmentFailureReason reason) {
+        when(judgmentClient.judgeDetail(any())).thenReturn(result);
+
+        NoticeJudgmentResponse response = service.getNoticeJudgment("minsu", NOTICE);
+
+        assertThat(response.judgmentStatus()).isEqualTo(status);
+        assertThat(response.failureReason()).isEqualTo(reason);
+        assertNoResult(response);
+    }
+
+    static Stream<Arguments> resultsWithoutJudgment() {
+        return Stream.of(
+            Arguments.of(new JudgmentResult.NotReady<>(), JudgmentStatus.UPDATING, null),
+            Arguments.of(new JudgmentResult.NotSupported<>(), JudgmentStatus.NOT_SUPPORTED, null),
+            Arguments.of(new JudgmentResult.JudgmentError<>(), JudgmentStatus.FAILED,
+                JudgmentFailureReason.JUDGMENT_ERROR),
+            Arguments.of(new JudgmentResult.RequestFailure<>(RequestFailureReason.CONNECTION), JudgmentStatus.FAILED,
+                JudgmentFailureReason.CONNECTION),
+            Arguments.of(new JudgmentResult.RequestFailure<>(RequestFailureReason.OVERLOADED), JudgmentStatus.FAILED,
+                JudgmentFailureReason.OVERLOADED),
+            Arguments.of(new JudgmentResult.RequestFailure<>(RequestFailureReason.TIMEOUT), JudgmentStatus.FAILED,
+                JudgmentFailureReason.TIMEOUT),
+            Arguments.of(new JudgmentResult.RequestFailure<>(RequestFailureReason.BAD_RESPONSE), JudgmentStatus.FAILED,
+                JudgmentFailureReason.BAD_RESPONSE));
+    }
+
+    /** 실패·미지원·분석 중에는 결과 칸이 없어 "지원 불가"가 나올 수 없다 */
+    private static void assertNoResult(NoticeJudgmentResponse response) {
+        assertThat(response.noticeVersionId()).isEqualTo(NOTICE);
+        assertThat(response.notice()).isNull();
+        assertThat(response.tracks()).isNull();
+        assertThat(response.fieldsToAsk()).isNull();
+    }
+
+    /** 182 정답 U4-08(= -183 예시 01과 같은 판정)의 기대 응답 */
+    private JudgmentDetailResponse readU4Expected() throws IOException {
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream("judgment/cases/U4-08.json")) {
+            assertThat(input).isNotNull();
+            return mapper.treeToValue(mapper.readTree(input).get("expected"), JudgmentDetailResponse.class);
+        }
+    }
+
+}

@@ -8,6 +8,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | --- | --- |
 | `dto/` | 판정 API 요청·응답 record. 칸은 `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case |
 | `client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`(결과 유형), `JudgmentRequestFactory`(요청 스냅샷 조립), `JudgmentJsonMapper`(판정 API 전용 JSON 변환기) |
+| `controller/`, `service/`, `dto/response/` | 화면용 판정 결과 조회 API(-176). 아래 「판정 결과 조회 API」 |
 
 설정은 `global/config/JudgmentClientProperties`(`oinkoink.judgment.*`)와 `JudgmentClientConfig`에 있다.
 
@@ -37,3 +38,20 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - 세대원은 사람별 `members`. 신청자 유형 값은 보내지 않는다
 - 묶음은 사람 스냅샷이 하나라 공고마다 답한 사실값을 넣지 않는다
 - `judge_date`는 서울 날짜
+
+## 판정 결과 조회 API (-176)
+
+`GET /api/notices/{noticeVersionId}/judgment`, 헤더 `X-User-Id`. 02 상단 경로 칩·내 자격 카드가 부른다. 지금은 저장 없이 매번 판정 API에 묻는다(재사용은 -236).
+
+- 판정 상태와 상관없이 200이다. 화면은 `judgmentStatus`로 분기한다
+- 결과 칸(`notice`·`tracks`·`fieldsToAsk`)은 `JUDGED`일 때만 채운다. 실패·미지원에 "지원 불가"가 나오지 않게 한다
+
+| `judgmentStatus` | 언제 |
+| --- | --- |
+| `JUDGED` | 판정 API JUDGED |
+| `NOT_EVALUATED` | 프로필 없음. 판정 API를 부르지 않는다 |
+| `UPDATING` | NOT_READY(공개된 규칙 없음) |
+| `NOT_SUPPORTED` | NOT_SUPPORTED |
+| `FAILED` | ERROR(`failureReason` = `JUDGMENT_ERROR`) 또는 요청 실패(`CONNECTION`·`OVERLOADED`·`TIMEOUT`·`BAD_RESPONSE`) |
+
+사용자·프로필 테이블이 없어 `DevProfileStore`(임시)가 `src/main/resources/dev/profiles/<userId>.json`에서 판정 요청 모양의 `person`과 공고 버전 id별 답(`notices`)을 읽는다. 민수(-183 예시 01과 같은 값)가 `minsu`다.
