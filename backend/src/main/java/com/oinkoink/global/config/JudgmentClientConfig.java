@@ -25,9 +25,17 @@ public class JudgmentClientConfig {
         return new JudgmentClient(properties);
     }
 
+    /**
+     * 판정일과 판정 기록의 판정 시각·당일 재사용 확인(-236)이 같은 시계를 쓴다.
+     */
     @Bean
-    JudgmentRequestFactory judgmentRequestFactory() {
-        return new JudgmentRequestFactory(Clock.system(JUDGE_ZONE));
+    Clock judgmentClock() {
+        return Clock.system(JUDGE_ZONE);
+    }
+
+    @Bean
+    JudgmentRequestFactory judgmentRequestFactory(Clock judgmentClock) {
+        return new JudgmentRequestFactory(judgmentClock);
     }
 
 }
