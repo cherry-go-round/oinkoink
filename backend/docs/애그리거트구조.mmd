@@ -1,0 +1,73 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+flowchart TB
+    subgraph memberAggregate ["회원 애그리거트"]
+        direction TB
+        member["회원 · 애그리거트 루트"]
+        profile["프로필 · VO"]
+        member --- profile
+    end
+
+    subgraph assessmentAggregate ["판정 기록 애그리거트"]
+        direction TB
+        assessment["판정 기록 · 애그리거트 루트 (자격·예상 순위·예상 가점 결과 보관)"]
+        conditionResult["조건 판정 결과 · VO"]
+        requiredDocuments["필요 서류 · VO"]
+        assessment --- conditionResult
+        assessment --- requiredDocuments
+    end
+
+    subgraph applicationAggregate ["신청 기록 애그리거트"]
+        direction TB
+        application["신청 기록 · 애그리거트 루트 (실제 신청 구분·대상·상태 관리)"]
+        submissionMaterials["제출자료 · 엔티티 (각 항목의 준비 여부 체크)"]
+        nextAction["다음 행동 · VO (안내 정보 · 완료 체크 없음)"]
+        application --- submissionMaterials
+        application --- nextAction
+    end
+
+    subgraph noticeAggregate ["공고 애그리거트"]
+        direction TB
+        notice["공고 · 애그리거트 루트"]
+        version["공고 버전 · 엔티티"]
+        unit["모집단위 · 엔티티"]
+        category["신청 구분 · 엔티티"]
+        allocation["공급 배정 · VO"]
+        rule["판정 규칙 · VO"]
+        requirement["서류 요건 · VO"]
+        schedule["공고 일정 · VO"]
+        rental["임대조건 · VO"]
+        guidance["절차 안내 · VO"]
+        restriction["중복신청 제한 · VO"]
+        evidence["원문 근거 · VO"]
+        notice --- version
+        version --- unit
+        version --- category
+        version --- allocation
+        version --- rule
+        version --- requirement
+        version --- schedule
+        version --- rental
+        version --- guidance
+        version --- restriction
+        version --- evidence
+    end
+
+    assessment -->|"판정 대상 회원 ID"| member
+    application -->|"기록 소유 회원 ID"| member
+    assessment -->|"기준 공고 ID · 버전 · 규칙 재생성 차수"| notice
+    application -->|"신청 공고 ID (연결 시)"| notice
+    application -->|"판정 결과 참조"| assessment
+
+    classDef aggregateRoot fill:#DBEAFE,stroke:#1D4ED8,stroke-width:2.4px
+    class member,assessment,application,notice aggregateRoot
+    classDef entity fill:#FFF1D6,stroke:#A16207,stroke-width:1.8px
+    class submissionMaterials,version,unit,category entity
+    classDef valueObject fill:#EAF6EE,stroke:#2F6B45,stroke-width:1.5px
+    class profile,conditionResult,requiredDocuments,nextAction,allocation,rule,requirement,schedule,rental,guidance,restriction,evidence valueObject
+
+    style memberAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    style assessmentAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    style applicationAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    style noticeAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    linkStyle default stroke:#94A3B8,stroke-width:1px
+    linkStyle 16,17,18,19,20 stroke:#2456A6,stroke-width:2px

@@ -2,6 +2,13 @@
 
 Spring Boot 기반 REST API 서버다. 앱(Expo)이 `https://oinkoink.kr/api`로 호출한다.
 
+## 설계 문서
+
+- [아키텍처 결정 기록(ADR)](docs/adr/README.md): 설계 선택의 배경·대안·결과와 현재 결정 상태.
+
+- [용어사전](../docs/용어사전.md): 공공임대와 서비스에서 사용하는 한글·영문 명칭, 의미와 사용 범위.
+- [애그리거트 구조](docs/애그리거트구조.mmd): 회원·판정 기록·신청 기록·공고의 애그리거트 경계와 Entity·VO 구성, ID 참조 관계를 나타낸 Mermaid 도식.
+
 ## 요구 버전
 
 | 항목 | 버전 | 비고 |
@@ -100,11 +107,19 @@ Checkstyle과 같은 규칙으로 자동 정렬되도록 한 번만 설정한다
 ```
 src/main/java/com/oinkoink/
 ├── OinkoinkApplication.java
-├── global/        # 도메인과 무관한 공통 코드 (설정·공통 예외·공통 응답)
-└── domain/        # 업무 단위 코드 (domain/<업무>/controller·service·repository·entity·dto)
+├── global/        # 업무에 종속되지 않는 실제 공통 기술 코드
+└── domain/
+    ├── member/
+    ├── notice/
+    ├── judgment/
+    └── housingapplication/
+        ├── presentation/
+        ├── application/
+        ├── domain/
+        └── infrastructure/
 ```
 
-각 폴더의 README에 "여기에 두는 것 / 두지 않는 것"이 있다. 도메인 폴더(member, announcement 등)는 해당 기능 티켓에서 만든다.
+각 업무 모듈 안에 위 네 계층을 둔다. 현재 `judgment`는 기존 코드가 있고 나머지 모듈은 빈 패키지다. 배치·의존 규칙은 [백엔드 AGENTS](AGENTS.md), 책임·주요 클래스와 구현 상태는 [도메인 README](src/main/java/com/oinkoink/domain/README.md)를 참고한다.
 
 ## 컨벤션
 

@@ -1,24 +1,39 @@
-# domain
+# domain — 업무 모듈
 
-업무 단위(도메인)별 코드를 둔다. 도메인 폴더는 해당 기능 티켓에서 만든다.
+업무별로 관련 코드를 모으고 모듈 안에 계층을 둔다. 배치·의존 규칙의 원본은 [백엔드 AGENTS](../../../../../../AGENTS.md)다. 업무 용어와 모델은 [용어사전](../../../../../../../docs/용어사전.md), [애그리거트 구조](../../../../../../docs/애그리거트구조.mmd)를 따른다.
 
-## 여기에 두는 것
-
-- 업무 하나에 속하는 코드 전부. 예: `domain/member/`, `domain/announcement/`
-- 도메인 폴더 안은 계층별로 나눈다.
-
-```
-domain/<업무>/
-├── controller/   # HTTP 요청·응답. 비즈니스 로직을 두지 않는다
-├── service/      # 업무 규칙·트랜잭션
-├── repository/   # DB 접근 (Spring Data)
-├── entity/       # DB 테이블과 매핑되는 객체
-└── dto/          # 요청·응답 데이터 (예: ~Request, ~Response)
+```text
+domain/
+├── member/              # 회원·프로필·입력 버전, 인증·계정 관리의 업무 측면
+├── notice/              # 공고·버전·분석 결과의 읽기 전용 조회
+├── judgment/            # 판정 API 연동·판정 기록·재사용
+└── housingapplication/  # 실제 신청 정보·제출자료 준비 체크·다음 행동
 ```
 
-- 메서드 이름은 [Java/Spring 메서드 네이밍](../../../../../../../docs/conventions/backend/function-naming.md)을 따른다.
+각 모듈의 기본 구성은 `presentation/`, `application/`, `domain/`, `infrastructure/`다. `housingapplication`은 사용 사례 계층인 `application`과 이름을 구분한다.
 
-## 두지 않는 것
+## 책임과 구현 상태
 
-- 여러 도메인이 함께 쓰는 설정·공통 예외·공통 응답 형식 → `global/`
-- 다른 도메인의 repository를 직접 호출하는 코드 → 해당 도메인의 service를 거친다
+| 모듈 | 담당 책임 | 주요 클래스 | 상태 |
+| --- | --- | --- | --- |
+| `member` | 회원·프로필·세대원 사실과 입력 버전, 회원 업무로서의 인증·계정 삭제 | `Member`, `Profile`을 중심으로 후속 기능에서 구체화 | 계층 디렉터리만 있음. 기능·클래스 미구현 |
+| `notice` | 공고 버전·모집단위·신청 구분·규칙·서류 요건·일정·절차 안내 조회 | `Notice`, `NoticeVersion`을 중심으로 후속 기능에서 구체화 | 계층 디렉터리만 있음. AI 스키마 조회 계층 미구현 |
+| `judgment` | Python 엔진 호출, 결과 조회·기록·재사용, 화면용 판정 결과 조립 | `NoticeJudgmentController`, `NoticeJudgmentService`, `AssessmentRecord`, `JudgmentClient` | 기존 기능 구현 있음. [상세 목록](judgment/README.md) |
+| `housingapplication` | 실제 신청 구분·대상·상태, 판정 기록 참조, 제출자료 준비 체크와 다음 행동 안내 | `HousingApplicationRecord`, `SubmissionMaterials`, `NextAction`을 중심으로 후속 기능에서 구체화 | 계층 디렉터리만 있음. 기능·클래스 미구현 |
+
+미구현 행의 클래스 이름은 후속 구현의 후보이며 현재 존재하는 타입으로 import하지 않는다. README의 클래스 목록 때문에 빈 Java 클래스를 만들지 않는다.
+
+## 계층별 위치
+
+- Controller·HTTP 입력 검증은 `presentation`에 둔다.
+- 업무 실행 순서와 공개 사용 사례는 `application`에 둔다. 현재 판정 모듈의 결과 DTO는 `application/dto/response`, 화면용 조립 코드는 application 협력 클래스로 제공한다.
+- 애그리거트·Entity·VO는 내부 `domain` 계층에 둔다. JPA 매핑 유지 등 적용 예외는 AGENTS를 따른다.
+- DB 접근·외부 API 계약 DTO·클라이언트·전용 설정은 `infrastructure`에 둔다. 외부 판정 계약의 `Member` record는 `infrastructure/client/dto`의 타입이며 회원 업무의 Entity가 아니다.
+
+## 후속 구현의 담당 위치
+
+- AI 스키마의 읽기 전용 조회는 `notice/infrastructure`에서 구현하고 `notice/application` 계약으로 제공한다. 판정 모듈의 임시 `JudgmentTargetReader`를 공용 조회 계층으로 확대하지 않는다.
+- 판정 호출은 `judgment/application`에서 조율하고 Python API 호출·계약은 `judgment/infrastructure/client`가 담당한다. 계산 엔진을 Java에 새로 만들지 않는다.
+- 회원 입력 버전의 업무 소유자는 `member`다. 다른 업무의 변경과 버전 갱신을 연결하는 실제 트랜잭션·동시성 정책은 후속 기능에서 정한다. 이번 재배치는 현재 저장·재사용 정책을 바꾸지 않는다.
+- 제출자료는 준비 여부 체크, 다음 행동은 완료 체크 없는 안내다. 신청 기록은 판정이 없어도 존재할 수 있으며 관련 판정이 있으면 결과를 참조한다.
+- 일정·서류·중복신청·정정 반영이라는 기능명이 있다는 이유로 별도 애그리거트나 독립 모듈을 자동 생성하지 않는다. 공고의 기준 정보는 notice, 개인 신청의 상태·준비 정보는 housingapplication, 판정 결과는 judgment의 책임을 기준으로 배치한다.
