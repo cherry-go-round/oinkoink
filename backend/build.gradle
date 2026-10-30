@@ -22,24 +22,29 @@ repositories {
 }
 
 dependencies {
-  // 앱은 DB 없이 뜨는 최소 구성으로 시작한다.
-  // JPA·Flyway·Security·Batch 등은 넣는 순간 자동 설정이 켜져 DB·인증 설정 없이는 서버가 뜨지 않으므로
-  // 해당 기능 티켓에서 추가한다
+  // Security·Batch 등은 넣는 순간 자동 설정이 켜져 해당 설정 없이는 서버가 뜨지 않으므로 해당 기능 티켓에서 추가한다
   implementation 'org.springframework.boot:spring-boot-starter-webmvc'
   implementation 'org.springframework.boot:spring-boot-starter-actuator'
   implementation 'org.springframework.boot:spring-boot-starter-validation'
 
+  // DB(S15P31A303-55). 이제 앱은 PostgreSQL 없이는 뜨지 않는다.
+  // 개발 서버는 backend.env의 SPRING_DATASOURCE_*로, 테스트·로컬 실행(bootTestRun)은 Testcontainers로 DB에 붙는다
+  implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+  // 앱이 시작할 때 src/main/resources/db/migration의 SQL을 순서대로 적용한다
+  implementation 'org.springframework.boot:spring-boot-starter-flyway'
+  // Flyway 10부터 PostgreSQL 지원이 별도 모듈로 나뉘어, 없으면 "Unsupported Database"로 시작에 실패한다
+  implementation 'org.flywaydb:flyway-database-postgresql'
+  runtimeOnly 'org.postgresql:postgresql'
+
   testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
   testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
   testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
+  testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+  testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
 
-  // 테스트용 PostgreSQL(Testcontainers)에 붙는 데 필요한 부품. 테스트 범위에만 둔다.
-  // 앱(implementation)에 넣으면 DB가 없는 개발 서버에서 백엔드가 뜨지 않아 자동 배포가 실패한다.
-  // 앱용 DB 의존성(JPA·Flyway·드라이버)은 S15P31A303-55에서 추가한다
-  testImplementation 'org.springframework.boot:spring-boot-starter-jdbc'
+  // 테스트용 PostgreSQL(Testcontainers). 테스트와 로컬 실행(bootTestRun)에서만 쓴다
   testImplementation 'org.springframework.boot:spring-boot-testcontainers'
   testImplementation 'org.testcontainers:testcontainers-postgresql'
-  testRuntimeOnly 'org.postgresql:postgresql'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

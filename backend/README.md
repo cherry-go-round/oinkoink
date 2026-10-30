@@ -17,8 +17,13 @@ Gradle을 실행할 JDK(17 이상)만 PC에 있으면 된다. 빌드·실행은 
 
 ```bash
 cd backend
-./gradlew bootRun          # Windows PowerShell: .\gradlew.bat bootRun
+./gradlew bootTestRun      # Windows PowerShell: .\gradlew.bat bootTestRun
 ```
+
+앱은 PostgreSQL 없이는 뜨지 않는다. `bootTestRun`은 테스트용 PostgreSQL(Testcontainers)을 띄워 붙인 뒤 앱을 실행한다(`src/test/java/.../TestOinkoinkApplication.java`). **Docker Desktop이 켜져 있어야 하고**, 앱을 끄면 DB 데이터도 사라진다. 내 PC에 PostgreSQL을 설치하지 않아도 된다.
+
+- `test` 프로필로 뜨므로 판정 API 주소가 테스트용 가짜 주소다. 로컬 판정 API에 붙이려면 `./gradlew bootTestRun --args='--oinkoink.judgment.base-url=http://localhost:8000'`
+- `bootRun`은 DB 접속 정보(`SPRING_DATASOURCE_URL`·`_USERNAME`·`_PASSWORD`)를 직접 넣을 때만 쓴다.
 
 처음 실행하면 JDK 25와 의존성을 내려받느라 몇 분 걸린다. 서버가 뜨면 상태를 확인한다.
 
@@ -27,7 +32,15 @@ curl http://localhost:8080/actuator/health
 # {"status":"UP", ...}
 ```
 
-현재는 DB 없이 뜨는 최소 구성(web·actuator·validation)이다. DB·인증·배치 등은 해당 기능 티켓에서 추가한다.
+구성: web·actuator·validation + DB(JPA·Flyway·PostgreSQL 드라이버). 인증·배치 등은 해당 기능 티켓에서 추가한다.
+
+## DB 마이그레이션
+
+테이블은 Flyway 마이그레이션으로만 만든다. 앱이 시작할 때 `src/main/resources/db/migration`의 SQL 중 아직 적용하지 않은 것을 적용하고, Hibernate(`ddl-auto: validate`)가 엔티티와 테이블이 맞는지 검사한다. 어긋나면 앱이 시작되지 않는다.
+
+- 파일 이름 `V<yyyyMMddHHmm>__<설명>.sql`, 머지된 파일은 고치지 않는다. 자세한 규칙은 [db/migration/README.md](src/main/resources/db/migration/README.md)
+- 엔티티를 추가·변경하면 대응하는 마이그레이션을 같은 MR에 넣는다. `./gradlew test`(`FlywayMigrationTest` 등)가 테스트 DB에 적용하고 검사한다
+- 개발 서버 DB 접속 정보는 서버의 `backend.env`에만 있다([infra/db/README.md](../infra/db/README.md) "백엔드가 연결할 때")
 
 ## 검사 명령
 
@@ -49,10 +62,11 @@ curl http://localhost:8080/actuator/health
 | `src/test/resources/application-test.yml` | 테스트 전용 설정. 모든 테스트가 쓴다(`build.gradle`이 `test` 프로필을 켬). 비밀값은 전부 가짜 값 |
 | `src/test/java/.../support/TestcontainersConfiguration.java` | 테스트용 PostgreSQL 18.6을 띄우고 Spring에 연결. DB를 쓰는 테스트는 `@Import(TestcontainersConfiguration.class)` |
 | `src/test/java/.../support/DatabaseConnectionTest.java` | 샘플 통합 테스트. 실제로 테스트 DB에 붙는지 확인 |
+| `src/test/java/.../support/FlywayMigrationTest.java` | 마이그레이션이 모두 적용되고 기록과 파일이 일치하는지 확인. 엔티티·테이블 불일치는 컨텍스트 시작에서 실패 |
+| `src/test/java/.../TestOinkoinkApplication.java` | 로컬 실행(`bootTestRun`) 진입점. 테스트용 PostgreSQL을 붙여 앱 실행 |
 
 - 테스트 DB는 테스트마다 새로 뜨고 끝나면 지워진다. 내 PC에 PostgreSQL을 설치하거나 `docker compose up`을 하지 않아도 된다.
 - 같은 설정을 쓰는 테스트끼리는 DB 컨테이너를 재사용해 한 번만 뜬다. 처음 실행은 이미지를 받느라 1~2분 걸린다.
-- DB 부품(JDBC·드라이버·Testcontainers)은 **테스트 범위에만** 있다. 앱 jar에는 들어가지 않아 지금처럼 DB 없이 서버가 뜬다.
 - 외부 서비스 키가 생기면 `application-test.yml`에 `test-only-...` 가짜 값을 넣는다.
 
 ## Docker 이미지
@@ -61,10 +75,9 @@ curl http://localhost:8080/actuator/health
 
 ```bash
 docker build -t oinkoink-backend:local backend
-docker run -d --name oinkoink-backend-test -p 8080:8080 oinkoink-backend:local
-curl http://localhost:8080/actuator/health
-docker rm -f oinkoink-backend-test
 ```
+
+- 이미지만 `docker run`하면 DB 접속 정보가 없어 시작에 실패한다. 실행 확인은 `bootTestRun`으로 하고, 이미지 실행은 `SPRING_DATASOURCE_*`를 넣어 DB에 붙일 수 있을 때 한다.
 
 - 빌드 단계(JDK 25 + Gradle)에서 jar를 만들고, 실행 단계(JRE 25)에는 jar 하나만 담는다.
 - 테스트는 CI에서 실행하므로 이미지 빌드에서는 생략한다.

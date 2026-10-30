@@ -81,7 +81,7 @@ docker exec -it oinkoink-postgres psql -U oinkoink -d oinkoink
 
 ## 백엔드가 연결할 때 (S15P31A303-55)
 
-백엔드에 JPA·Flyway가 들어오면 `/opt/oinkoink/env/backend.env`(S15P31A303-157)에 다음을 추가한다. 비밀번호는 `postgres.env`와 같은 값이다.
+55부터 백엔드는 DB에 붙지 못하면 시작하지 않는다. **55 MR을 develop에 머지하기 전에** 이 DB가 `healthy`인지 확인하고 `/opt/oinkoink/env/backend.env`(S15P31A303-157)에 다음을 추가한다. 빠뜨리면 자동 배포의 상태 확인이 실패해 이전 버전으로 되돌아가고 job이 실패한다. 비밀번호는 `postgres.env`와 같은 값이다.
 
 ```bash
 SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/oinkoink
