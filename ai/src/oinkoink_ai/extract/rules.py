@@ -77,10 +77,14 @@ logger = logging.getLogger(__name__)
 
 MAX_TOKENS = 16000
 EFFORT = "medium"
-# GMS 크레딧(1k 토큰당, 입력·출력 같음). PoC에서 Sonnet 1회 17.6k 토큰에 749크레딧으로 역산(10/26).
-# 230 실측: Sonnet 약 36(추정 4.34만 → 실제 3.94만), Haiku 약 3.75(제주 19.8만 토큰에 743).
-# 실제 청구와 다를 수 있어 기록용 추정치로만 쓴다
-_CREDITS_PER_KTOK = {"claude-sonnet-5-5": 40, "claude-haiku-5-5": 4}
+# GMS 크레딧(1k 토큰당 입력, 출력). 10/30 GMS 호출별 크레딧과 토큰으로 맞췄다: Sonnet·GPT 6.1 sol은
+# 20/100, Opus 5.5는 40/200(호출 9~11회가 소수점까지 맞음). 출력이 입력의 5배다.
+# Haiku는 호출별 값이 없어 공고 합계(743)로 맞춘 대략값이다. 실제 청구와 다를 수 있어 기록용이다
+_CREDITS_PER_KTOK = {
+    "claude-sonnet-5-5": (20, 100),
+    "claude-opus-5-5": (40, 200),
+    "claude-haiku-5-5": (1.3, 6.6),
+}
 
 type Validator = Callable[[ConvertedBundle, Bundle], list[ObjectFailure]]
 type DataValidator = Callable[[ConvertedData, Bundle], list[ObjectFailure]]
@@ -472,7 +476,8 @@ def _record_call(attempt: int, model: str, response: Any, seconds: float) -> LLM
     usage = getattr(response, "usage", None)
     input_tokens = getattr(usage, "input_tokens", 0) or 0
     output_tokens = getattr(usage, "output_tokens", 0) or 0
-    credits = round((input_tokens + output_tokens) / 1000 * _CREDITS_PER_KTOK.get(model, 0))
+    per_input, per_output = _CREDITS_PER_KTOK.get(model, (0, 0))
+    credits = round((input_tokens * per_input + output_tokens * per_output) / 1000)
     return LLMCallRecord(
         attempt=attempt,
         model=model,

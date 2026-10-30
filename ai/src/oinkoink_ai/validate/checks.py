@@ -8,10 +8,11 @@
 재추출 뒤에도 남은 것의 처리는 `finalize.validate_bundle_extraction`이 한다.
 """
 
+import re
 from collections.abc import Iterable, Sequence
 
 from oinkoink_ai.extract.bundles import Bundle, SourceDocument
-from oinkoink_ai.extract.convert import ConvertedBundle, ObjectFailure
+from oinkoink_ai.extract.convert import BUNDLE_TARGET, ConvertedBundle, ObjectFailure
 from oinkoink_ai.extract.convert_data import ConvertedData
 from oinkoink_ai.extract.rules import DataValidator, Validator
 from oinkoink_ai.parse.document import ClauseExtra
@@ -30,6 +31,9 @@ from oinkoink_ai.validate.numbers import (
 
 NOT_COVERED = "NOT_COVERED"
 OUT_OF_SCOPE = "OUT_OF_SCOPE"
+MISSING_SUPPLY = "MISSING_SUPPLY"
+# 공급 호수 문장. "101동 1203호" 같은 주소는 앞에 총·공급·모집 낱말이 없어 걸리지 않는다
+_SUPPLY_COUNT = re.compile(r"(?:총|공급|모집)[^\n\d]{0,15}\d[\d,]*\s*(?:호|세대)")
 MIN_COVER_CHARS = 20  # 이보다 짧은 본문 조항("○ 일반공급" 같은 제목성 줄)은 빠뜨림 검사에서 뺀다
 # 계층 이름 → 그 계층 안의 신청 경로 이름. 묶음 경로에 계층이 하나 있으면 다른 계층 이름만 단 규칙을
 # 섞인 것으로 본다(PoC 154, SH B33 신혼부부 묶음의 대학생 배점 규칙)
@@ -110,9 +114,32 @@ def create_data_validator(documents: Sequence[SourceDocument]) -> DataValidator:
     index = ClauseIndex(documents)
 
     def validate(converted: ConvertedData, bundle: Bundle) -> list[ObjectFailure]:
-        return validate_data_values(converted, index)
+        return [
+            *validate_data_values(converted, index),
+            *validate_supply_coverage(converted, bundle, index),
+        ]
 
     return validate
+
+
+def validate_supply_coverage(
+    converted: ConvertedData, bundle: Bundle, index: ClauseIndex
+) -> list[ObjectFailure]:
+    """⑦ 묶음 본문에 공급 호수 문장("총 23호", "공급호수 1,484호")이 있는데 공급 배정이 하나도 없음.
+
+    230 제주: 지시가 "표에 나온 것만"이라 GPT·Haiku가 문장 속 호수를 뽑지 않았다. 재추출 지시에만
+    쓴다(MISSING_SUPPLY, 사유 코드 아님).
+    """
+    # 길어서 나눈 조각(B08-1)은 제목의 합계("임대 대상 : 1,330호")가 다른 조각 표의 합이라 안 본다.
+    # 230 SH: B08-1(제목 한 줄)에 재추출을 시켜 없는 모집단위를 지어냈다
+    if converted.supply_allocations or "-" in bundle.bundle_id:
+        return []
+    for clause in index.list_clauses(bundle.clause_ids, with_children=True):
+        match = _SUPPLY_COUNT.search(clause.text)
+        if match:
+            detail = f"[{clause.clause_id}] '{match.group(0)}'가 있는데 공급 배정이 없음"
+            return [ObjectFailure(BUNDLE_TARGET, MISSING_SUPPLY, detail)]
+    return []
 
 
 def validate_data_values(converted: ConvertedData, index: ClauseIndex) -> list[ObjectFailure]:
