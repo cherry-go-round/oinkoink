@@ -37,13 +37,20 @@ RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app 
 | `curl localhost:8000/health` | `{"status":"UP"}` |
 | `docker compose -p uid-check exec -T backend id`, `... ai-api id` | 둘 다 `uid=10001(app) gid=10001(app)` |
 
-- 생략·실행 불가 항목과 이유: ai-worker는 로컬 compose에 없어 실행하지 않았다. ai-api와 같은 이미지라 사용자 번호는 같다. 실제 동작은 머지 후 서버 배포에서 확인한다. 애플리케이션 코드 변경이 없어 BE·AI 테스트·lint는 실행하지 않았다.
+머지(MR !52, `3e732b0`) 후 개발 서버에서 확인했다(이가은 실행).
+
+| 명령·확인 방법 | 결과 |
+| --- | --- |
+| `docker ps --format '{{.Names}}  {{.Image}}  {{.Status}}'` | backend·ai-api·ai-worker 모두 `:3e732b02` 이미지로 교체, 18~19분째 `Up`(재시작 없음). 배포 job의 health 확인 통과 |
+| `docker exec <oinkoink-backend·oinkoink-ai-api·oinkoink-ai-worker> id` | 셋 다 `uid=10001(app) gid=10001(app) groups=10001(app)` |
+
+- 생략·실행 불가 항목과 이유: ai-worker는 로컬 compose에 없어 로컬에서는 실행하지 않았고, 서버에서 확인했다. 애플리케이션 코드 변경이 없어 BE·AI 테스트·lint는 실행하지 않았다.
 - 최신 기준 브랜치 반영 여부: origin/develop `c70ce15`에서 브랜치를 만들었다. 이후 원격 develop 변경은 MR 직전에 다시 확인한다.
 
 ## 5. 남은 것·위험
 
-- 미충족 완료 기준: "develop 머지 후 개발 서버에서 backend·ai-api·ai-worker 정상 실행"은 머지 후 `deploy-backend`·`deploy-ai` 성공과 서버의 `docker exec <컨테이너> id`로 확인한다.
+- 미충족 완료 기준: 없음. 두 기준 모두 로컬·서버에서 확인했다.
 - 남은 작업·위험
   - 검증 정리 중 로컬 `oinkoink-backend:local`·`oinkoink-ai:local` 이미지도 지웠다. 다음 `docker compose up -d --build`에서 다시 빌드된다.
   - 이 MR은 `backend/`·`ai/`를 바꿔 머지 때 두 배포 job이 모두 돈다(의도).
-- 전달 상태: 미커밋·미push·MR 없음. 커밋·push·MR은 각각 승인 후 진행하고, 머지는 사람이 한다.
+- 전달 상태: 사용자 승인 후 커밋함(Dockerfile 1개, 계획서·결과 문서 1개, 이 전달 상태 수정 1개). 별도 승인 후 push하고 `develop` 대상 MR !52를 만들었고, 사람이 머지했다(`3e732b0`). 서버 확인 후 Jira 완료.
