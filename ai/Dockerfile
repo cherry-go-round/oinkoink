@@ -38,7 +38,8 @@ RUN uv sync --frozen --no-dev --no-editable
 FROM python:3.12.15-slim-trixie
 
 # root로 실행하면 컨테이너가 뚫렸을 때 피해가 커지므로 전용 사용자로 실행한다
-RUN groupadd --system app && useradd --system --gid app --no-create-home app
+# uid·gid는 서버에 없는 10001로 고정한다. 자동 배정(999)은 서버의 gitlab-runner와 겹쳐 탈출 시 같은 사용자로 취급된다
+RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
 COPY --from=build --chown=app:app /opt/venv /opt/venv
 
 # PYTHONUNBUFFERED: 로그를 버퍼 없이 바로 내보내 docker logs에 즉시 보이게 한다
