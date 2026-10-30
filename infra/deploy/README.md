@@ -80,7 +80,7 @@ AI 이미지 하나(`ai/Dockerfile`)로 컨테이너 두 개를 띄운다. 둘 �
 
 | 컨테이너 | 하는 일 | 접근 | 메모리 | 비밀값 파일 |
 | --- | --- | --- | --- | --- |
-| `oinkoink-ai-api` | 판정 API, 배치 트리거 받기 | 내부망 `http://ai-api:8000` (backend가 부름) | 512MB | `/opt/oinkoink/env/ai-api.env` (없어도 뜬다) |
+| `oinkoink-ai-api` | 판정 API, 배치 트리거 받기 | 내부망 `http://ai-api:8000` (backend가 부름) | 512MB | `/opt/oinkoink/env/ai-api.env` (`POSTGRES_*`, 지금은 없어도 뜬다) |
 | `oinkoink-ai-worker` | 계속 떠 있으면서 DB 작업 테이블을 보고 배치(수집→파싱→추출→저장)를 돌림. 1개만 | 없음 | 1GB | `/opt/oinkoink/env/ai-worker.env` (필수) |
 
 **배치 시각은 서버가 아니라 backend(Spring 스케줄러)가 정한다.** 정해진 시각에 backend가 ai-api에 트리거를 보내면 ai-api가 작업 행을 남기고, ai-worker가 그 작업을 가져가 처리한다. 서버에 cron은 없다.
@@ -106,18 +106,20 @@ deploy-ai job                           배포용 Runner (resource_group: dev-se
 ### 서버 준비 (처음 한 번, 사람이 한다)
 
 ```bash
-# ai-worker.env는 S15P31A303-157에서 만들었다(S3 키). -229 전까지 아래 값을 더 넣는다. 값은 저장소·채팅에 남기지 않는다
+# ai-worker.env: S3 키(-157)와 POSTGRES_*(-158, infra/db/README.md "계정")는 이미 들어 있다.
+# -229 전까지 아래를 더 넣는다. 하나라도 비면 -229의 worker가 바로 꺼진다. 값은 저장소·채팅에 남기지 않는다
 sudo nano /opt/oinkoink/env/ai-worker.env
-#   GMS_API_KEY, UPSTAGE_API_KEY, DATA_GO_KR_KEY(이름은 수집기 때 확정)
-#   POSTGRES_HOST=postgres, POSTGRES_PORT=5432, POSTGRES_DB=oinkoink, POSTGRES_USER=ai_worker, POSTGRES_PASSWORD
-#   LOG_LEVEL (선택, 기본 INFO)
+#   GMS_API_KEY, UPSTAGE_API_KEY
+#   DATA_GO_KR_KEY (LH 목록 API, 이름은 수집기 -279에서 확정)
+#   LOG_LEVEL (선택, 기본 INFO), AWS_REGION (기본 ap-northeast-2)
 
-# ai-api.env는 지금 없어도 된다. DB 값이 필요해지면(-229·-276) 같은 방법으로 만든다 (POSTGRES_USER=ai_api)
-# 만든 파일은 배포 Runner가 읽을 수 있게 한다 (infra/s3/README.md "접근 키 보관")
-sudo chown ubuntu:gitlab-runner /opt/oinkoink/env/*.env && sudo chmod 640 /opt/oinkoink/env/*.env
+# ai-api.env: POSTGRES_*(ai_api 계정)만. -158 서버 작업에서 만든다. 배치 트리거(-229)부터 쓴다
+
+# 배포 Runner가 읽을 수 있게 한다 (infra/s3/README.md "접근 키 보관"). postgres.env는 600 그대로 둔다
+sudo chown ubuntu:gitlab-runner /opt/oinkoink/env/ai-worker.env && sudo chmod 640 /opt/oinkoink/env/ai-worker.env
 ```
 
-DB 계정 `ai_worker`·`ai_api`와 권한은 S15P31A303-158에서 만든다.
+변수 목록은 `ai/.env.example`과 같다. DB 계정 `ai_worker`·`ai_api`와 권한은 S15P31A303-158에서 만든다.
 
 ### 확인·실패했을 때 (서버)
 
