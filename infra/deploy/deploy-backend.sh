@@ -18,10 +18,14 @@ CURL_IMAGE=curlimages/curl:8.23.0
 # 되돌릴 수 있게 최근 이미지 몇 개는 남긴다. 이미지 하나가 약 475MB라 계속 쌓이면 디스크를 채운다
 KEEP_IMAGES=3
 
-# health가 UP이 될 때까지 최대 60초 기다린다
+# health가 UP이 될 때까지 최대 60초 기다린다.
+# actuator는 관리 포트 8090에 있다(S15P31A303-289). 그 전 이미지는 8080에 있어서,
+# 이전 버전으로 되돌릴 때도 맞게 확인하도록 8090이 응답하지 않으면 8080을 본다
 health_ok() {
   for _ in $(seq 1 30); do
-    if docker run --rm --network oinkoink "$CURL_IMAGE" -sf -m 3 http://backend:8080/actuator/health 2>/dev/null \
+    if docker run --rm --network oinkoink "$CURL_IMAGE" -sf -m 3 http://backend:8090/actuator/health 2>/dev/null \
+      | grep -q '"status":"UP"' \
+      || docker run --rm --network oinkoink "$CURL_IMAGE" -sf -m 3 http://backend:8080/actuator/health 2>/dev/null \
       | grep -q '"status":"UP"'; then
       return 0
     fi
@@ -41,7 +45,7 @@ docker build -t "$NEW_IMAGE" backend
 echo "==> [3/5] 컨테이너 교체"
 BACKEND_IMAGE="$NEW_IMAGE" "${COMPOSE[@]}" up -d
 
-echo "==> [4/5] 상태 확인 (/actuator/health)"
+echo "==> [4/5] 상태 확인 (:8090/actuator/health)"
 if ! health_ok; then
   echo "❌ 새 버전이 정상적으로 뜨지 않았습니다. 최근 로그:" >&2
   docker logs --tail 50 oinkoink-backend >&2 || true
