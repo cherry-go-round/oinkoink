@@ -1,0 +1,224 @@
+"""ai-worker 진입점. `python -m oinkoink_ai.worker [serve | run-local …]`.
+
+- `serve`(기본): 계속 떠 있으면서 몇십 초마다 대기 배치(batch_job)를 하나씩 가져간다(10/29 B안).
+  수집기(S15P31A303-279)가 생기기 전이라 가져간 배치는 "처리할 공고 없음"으로 바로 끝낸다.
+  실제 배치 흐름(수집 → 공고별 run_notice, 스레드 2~4개)은 별도 티켓이다.
+  시작할 때 필요한 환경 변수가 비었거나 DB에 붙지 못하면 0이 아닌 코드로 끝난다(배포가 실패로
+  보고 이전 버전으로 되돌린다). 실행 중의 DB 오류는 기록만 하고 다음 차례에 다시 해 본다.
+  종료 신호(SIGTERM·Ctrl+C)를 받으면 지금 하던 배치를 마치고 나간다.
+- `run-local MANIFEST`: 로컬 파일로 공고 1건을 처리한다(229 제주 실행·개발 확인용).
+  실제 Upstage·GMS를 부른다(크레딧). 파싱 응답·원본·처리 기록은 `--store-dir` 폴더에 두고 실제
+  S3에는 쓰지 않는다. `--save-db`면 `POSTGRES_*` DB에 저장한다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import signal
+import sys
+import threading
+from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+
+import psycopg
+
+from oinkoink_ai.core.config import Settings, get_settings
+from oinkoink_ai.core.logging import configure_logging
+from oinkoink_ai.core.upstage import UpstageClient
+from oinkoink_ai.extract import create_extract_client
+from oinkoink_ai.schema.codes import (
+    Agency,
+    DocumentKind,
+    FileFormat,
+    GroupingBasis,
+    HouseFixing,
+    LegalType,
+    SupplyFrame,
+)
+from oinkoink_ai.store.db import open_connection
+from oinkoink_ai.store.jobs import finish_batch_job, start_next_batch_job
+from oinkoink_ai.store.notice_store import save_notice_revision
+from oinkoink_ai.store.object_store import FileObjectStore
+from oinkoink_ai.worker.pipeline import (
+    NoticeSource,
+    PipelineDeps,
+    SourceFile,
+    build_upstage_parse,
+    run_notice,
+)
+
+logger = logging.getLogger("oinkoink_ai.worker")
+
+EXIT_CONFIG = 2
+EXIT_DB = 1
+_NO_COLLECTOR = "수집기(S15P31A303-279) 전이라 처리할 공고가 없다"
+
+type Connect = Callable[[Settings], AbstractContextManager[psycopg.Connection]]
+
+
+def list_missing_settings(settings: Settings) -> list[str]:
+    """ai-worker에 꼭 있어야 하는 환경 변수 중 빈 것의 이름(값은 보지 않는다)."""
+    secrets = {
+        "GMS_API_KEY": settings.gms_api_key,
+        "UPSTAGE_API_KEY": settings.upstage_api_key,
+        "POSTGRES_PASSWORD": settings.postgres_password,
+        "AWS_ACCESS_KEY_ID": settings.aws_access_key_id,
+        "AWS_SECRET_ACCESS_KEY": settings.aws_secret_access_key,
+    }
+    missing = [name for name, value in secrets.items() if not value or not value.get_secret_value()]
+    if not settings.s3_bucket:
+        missing.append("S3_BUCKET")
+    return missing
+
+
+def serve(
+    settings: Settings,
+    *,
+    stop: threading.Event,
+    connect: Connect = open_connection,
+    max_ticks: int | None = None,
+) -> int:
+    """대기 배치를 가져가는 반복. 종료 코드를 돌려준다."""
+    missing = list_missing_settings(settings)
+    if missing:
+        logger.error("환경 변수가 비어 있어 시작하지 않는다: %s", ", ".join(missing))
+        return EXIT_CONFIG
+    try:
+        with connect(settings) as conn:
+            conn.execute("SELECT 1")
+    except Exception as error:  # 접속 정보는 남기지 않는다
+        logger.error("DB에 붙지 못해 시작하지 않는다 (%s)", type(error).__name__)
+        return EXIT_DB
+    logger.info("ai-worker 시작: %s초마다 대기 배치를 본다", settings.worker_poll_seconds)
+
+    ticks = 0
+    while not stop.is_set() and (max_ticks is None or ticks < max_ticks):
+        ticks += 1
+        try:
+            _run_next_job(settings, connect)
+        except Exception:
+            logger.exception("배치 확인 중 오류, 다음 차례에 다시 본다")
+        stop.wait(settings.worker_poll_seconds)
+    logger.info("ai-worker 종료")
+    return 0
+
+
+def _run_next_job(settings: Settings, connect: Connect) -> None:
+    with connect(settings) as conn:
+        job = start_next_batch_job(conn)
+    if job is None:
+        return
+    logger.info("배치 %d(%s) 시작", job.batch_job_id, job.kind)
+    with connect(settings) as conn:
+        finish_batch_job(conn, job.batch_job_id, {"processed": 0, "note": _NO_COLLECTOR})
+    logger.info("배치 %d 끝: %s", job.batch_job_id, _NO_COLLECTOR)
+
+
+def run_local(
+    manifest_path: Path, *, settings: Settings, store_dir: Path, out_dir: Path, save_db: bool
+) -> int:
+    """목록 파일의 공고 1건을 실제 Upstage·GMS로 처리하고 결과를 `out_dir`에 쓴다."""
+    source = load_manifest(manifest_path)
+    store = FileObjectStore(store_dir)
+    with UpstageClient(settings) as upstage:
+        deps = PipelineDeps(
+            store=store,
+            llm=create_extract_client(settings),
+            model=settings.gms_extract_model,
+            parse=build_upstage_parse(upstage, store),
+            credit_limit=settings.gms_notice_credit_limit,
+            max_attempts=settings.gms_retry_attempts,
+        )
+        if save_db:
+            with open_connection(settings) as conn:
+                deps.save = lambda result: save_notice_revision(conn, result)
+                run = run_notice(source, deps)
+        else:
+            run = run_notice(source, deps)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "report.json").write_text(
+        json.dumps(run.report, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
+    )
+    if run.result is not None:
+        (out_dir / "extraction-result.json").write_text(
+            run.result.model_dump_json(indent=2, by_alias=True), encoding="utf-8"
+        )
+    logger.info(
+        "run-local %s: %s 추정 %d크레딧 저장=%s",
+        source.notice_version_id,
+        run.status,
+        run.est_credits,
+        run.saved,
+    )
+    return 0 if run.status == "SAVED" else 3
+
+
+def load_manifest(path: Path) -> NoticeSource:
+    """`run-local` 목록 파일(JSON) → NoticeSource. 파일 경로는 목록 파일 기준 상대 경로다."""
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    files = [
+        SourceFile(
+            document_kind=DocumentKind(item["document_kind"]),
+            file_format=FileFormat(item["file_format"]),
+            source_label=item["source_label"],
+            source_url=item["source_url"],
+            content=(path.parent / item["path"]).read_bytes(),
+            source_category_label=item.get("source_category_label"),
+        )
+        for item in data["files"]
+    ]
+    return NoticeSource(
+        notice_id=data["notice_id"],
+        notice_version_id=data["notice_version_id"],
+        agency=Agency(data["agency"]),
+        source_notice_ids=data["source_notice_ids"],
+        source_post_key=data["source_post_key"],
+        post_url=data["post_url"],
+        title=data["title"],
+        posted_on=date.fromisoformat(data["posted_on"]),
+        collected_at=datetime.fromisoformat(data["collected_at"]),
+        supply_frame=SupplyFrame(data["supply_frame"]),
+        legal_type=LegalType(data["legal_type"]),
+        product_key=data["product_key"],
+        files=files,
+        grouping_basis=GroupingBasis(data.get("grouping_basis", GroupingBasis.NONE)),
+        house_fixing=HouseFixing(data["house_fixing"]) if data.get("house_fixing") else None,
+        rule_revision=data.get("rule_revision", 0),
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m oinkoink_ai.worker")
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("serve", help="대기 배치를 가져가며 계속 돈다(기본)")
+    local = commands.add_parser("run-local", help="로컬 파일로 공고 1건 처리(실제 Upstage·GMS)")
+    local.add_argument("manifest", type=Path)
+    local.add_argument("--store-dir", type=Path, default=Path(".local-store"))
+    local.add_argument("--out", type=Path, default=Path(".local-runs"))
+    local.add_argument("--save-db", action="store_true")
+    args = parser.parse_args(argv)
+
+    settings = get_settings()
+    configure_logging(settings.log_level, settings.list_secret_values())
+    if args.command == "run-local":
+        return run_local(
+            args.manifest,
+            settings=settings,
+            store_dir=args.store_dir,
+            out_dir=args.out,
+            save_db=args.save_db,
+        )
+    stop = threading.Event()
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda *_: stop.set())
+    return serve(settings, stop=stop)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

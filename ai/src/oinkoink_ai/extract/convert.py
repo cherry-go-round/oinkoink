@@ -45,6 +45,8 @@ _CHILD_SUFFIX = re.compile(r"-(?:i\d+|r\d+)$")
 UNKNOWN_COLUMN = "UNKNOWN_COLUMN"
 _SELF_CHECK = object()  # 조건식이 목록에 없는 컬럼만 가리킴 → 본인확인으로 바꾼다
 _COLUMN_HINT = "(SELF_CHECK로)"
+_POINTS_EFFECTS = {"ADD_POINTS", "SUBTRACT_POINTS"}
+_POINTS_STEP = re.compile(r"_\d+$")
 
 
 @dataclass(frozen=True)
@@ -226,6 +228,7 @@ class _Converter:
             "source_order": order,
             "source_label": rule.source_label,
             "natural_key": _build_rule_natural_key(rule, scope_unit),
+            **_build_points_item(rule),
         }
         self.build(rule.key, Rule, values, self.result.rules)
         self.result.track_labels[rule_id] = rule.apply_track_label
@@ -397,6 +400,17 @@ def _build_rule_natural_key(rule: LLMRule, scope_unit: ScopeUnit | None) -> str:
     return "|".join(
         [_normalize_track(rule.apply_track_label), scope, rule.stage, rule.topic_code]
     ).upper()
+
+
+def _build_points_item(rule: LLMRule) -> dict[str, str]:
+    """가점·감점 규칙의 배점 항목(3.2 P34): topic_code에서 점수 단계(_1·_2·_3)를 뗀 코드.
+
+    같은 항목 안에서는 하나만 친다(엔진). 이름은 원문 조건 요약을 쓴다.
+    """
+    if rule.effect_kind not in _POINTS_EFFECTS:
+        return {}
+    item = _POINTS_STEP.sub("", rule.topic_code.strip().upper()) or "POINTS_OTHER"
+    return {"points_item": item, "points_item_label": rule.source_label}
 
 
 def _normalize_track(label: str) -> str:

@@ -66,6 +66,9 @@ venv/
 .ruff_cache/
 .coverage
 htmlcov/
+# worker run-local 저장소·결과(원본 파일·파싱 응답·추출 결과, S15P31A303-229)
+.local-store/
+.local-runs/
 
 # ===== 로그 =====
 logs/

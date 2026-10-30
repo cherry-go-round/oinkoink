@@ -1,0 +1,260 @@
+"""공고 단위 마무리(파이프라인 P6b). 모든 묶음의 검증(P6) 결과를 공고 하나로 정리한다.
+
+모두 코드이고 LLM을 다시 부르지 않는다.
+- ① 경로 맞추기: 규칙·세대범위의 경로 원문 표기를 P2c 경로 id로 바꾸고 natural_key를 경로
+  natural_key로 다시 만든다. 경로가 1개면 모두 그 경로다. 여럿인데 못 맞추면 UNRESOLVED
+  (SCHEMA_INVALID). 공통 표기("COMMON")는 공고 공통(경로 없음)이다.
+- ② 공고 단위 같은 규칙: natural_key가 같은 규칙은 뜻이 같으면 합치고 다르면 충돌 표시
+  (`finalize.merge_same_rules`, 묶음 안 ④와 같은 규칙). 이어서 topic_code만 다른 같은 규칙
+  (경로·적용단위·단계·뜻이 같음)도 합친다(파이프라인 9절: INCOME_R2 / INCOME_RANK2).
+- ⑤ natural_key 중복: 세대범위·값참조표가 묶음끼리 같은 키를 내면 뒤의 것에 내용 해시를
+  붙여 나눈다(convert와 같은 방식). 규칙은 ②에서 합치거나 충돌로 묶여 남지 않는다.
+- 값참조표·선정방식 합치기(③④), 양식 연결(⑥), 공고 행동·중복 제한(⑦)은 그 객체를 뽑는
+  230에서 한다.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+
+from oinkoink_ai.extract.notice_prep import NoticePrep
+from oinkoink_ai.schema.codes import FailureReason, JudgmentMethod, ValidationStatus
+from oinkoink_ai.schema.models import ApplyTrack, HouseholdScope, LookupTable, Rule
+from oinkoink_ai.validate.finalize import (
+    BundleValidation,
+    describe_rule_meaning,
+    merge_rule,
+    merge_same_rules,
+)
+
+COMMON = "COMMON"
+_COMMON_LABELS = {"", COMMON, "공통", "전체", "ANY", "ALL"}
+
+
+@dataclass
+class NoticeValidation:
+    """공고 1건의 최종 객체와 공고 단위 보고(처리 기록에 남긴다)."""
+
+    rules: list[Rule] = field(default_factory=list)
+    lookup_tables: list[LookupTable] = field(default_factory=list)
+    household_scopes: list[HouseholdScope] = field(default_factory=list)
+    unmatched_track_rule_ids: list[str] = field(default_factory=list)  # ① 못 맞춘 규칙
+    dropped_rule_ids: list[str] = field(default_factory=list)  # ② 합쳐 없어진 규칙
+    marks: list[str] = field(default_factory=list)
+
+
+def validate_notice_extraction(
+    validations: Sequence[BundleValidation],
+    track_labels: Mapping[str, str],
+    prep: NoticePrep,
+) -> NoticeValidation:
+    """묶음 검증 결과들 → 공고 1건의 규칙·세대범위·값참조표.
+
+    `track_labels`: 규칙 id → LLM이 적은 경로 표기(추출 결과 `BundleExtraction.track_labels`).
+    """
+    report = NoticeValidation()
+    rules = [rule for v in validations for rule in v.rules]
+    scopes = [scope for v in validations for scope in v.household_scopes]
+    tables = [table for v in validations for table in v.lookup_tables]
+
+    rules = [_match_rule_track(rule, track_labels, prep, report) for rule in rules]
+    scopes = [_match_scope_track(scope, prep) for scope in scopes]
+
+    rules = merge_same_rules(
+        rules,
+        group_prefix="CG-N",
+        marks=report.marks,
+        dropped_rule_ids=report.dropped_rule_ids,
+        mark_label="P6b②",
+    )
+    rules = _merge_topic_variants(rules, report)
+
+    scopes, rules = _merge_same_objects(
+        scopes, rules, report, id_field="household_scope_id", label="세대범위"
+    )
+    tables, rules = _merge_same_objects(
+        tables, rules, report, id_field="lookup_table_id", label="값참조표"
+    )
+
+    report.rules = rules
+    report.household_scopes = _separate_duplicate_keys(scopes, report)
+    report.lookup_tables = _separate_duplicate_keys(tables, report)
+    return report
+
+
+def match_track(label: str, prep: NoticePrep) -> ApplyTrack | None | str:
+    """경로 표기 → 경로. 공고 공통이면 None, 못 맞추면 원문 표기(str)를 그대로 돌려준다."""
+    tracks = prep.apply_tracks
+    if len(tracks) == 1:
+        return tracks[0]
+    compact = label.replace(" ", "").upper()
+    if compact in _COMMON_LABELS:
+        return None
+    # 지시는 P2c 경로 목록의 경로 키(natural_key)를 쓰게 한다(229-v1)
+    by_key = [t for t in tracks if t.natural_key.replace(" ", "").upper() == compact]
+    if len(by_key) == 1:
+        return by_key[0]
+    hits = [t for t in tracks if _label_matches(compact, prep.track_words[t.apply_track_id])]
+    if len(hits) > 1:
+        # 신청자 유형은 같고 공급구분만 다르면 표기에 공급구분 낱말이 있는 쪽
+        hits = [t for t in hits if prep.track_words[t.apply_track_id][1] in compact] or hits
+    return hits[0] if len(hits) == 1 else label
+
+
+def _label_matches(compact: str, words: tuple[str, ...]) -> bool:
+    label_word = words[0].replace(" ", "").upper()
+    return bool(label_word) and label_word in compact
+
+
+def _match_rule_track(
+    rule: Rule, track_labels: Mapping[str, str], prep: NoticePrep, report: NoticeValidation
+) -> Rule:
+    label = track_labels.get(rule.rule_id, COMMON)
+    track = match_track(label, prep)
+    _, rest = _split_track_head(rule.natural_key)
+    if isinstance(track, str):
+        report.unmatched_track_rule_ids.append(rule.rule_id)
+        report.marks.append(f"P6b① {rule.rule_id}: 경로 '{track}'를 못 맞춤")
+        reasons = sorted({*(rule.failure_reasons or []), FailureReason.SCHEMA_INVALID})
+        return rule.model_copy(
+            update={"validation_status": ValidationStatus.UNRESOLVED, "failure_reasons": reasons}
+        )
+    track_key = track.natural_key if track else COMMON
+    return rule.model_copy(
+        update={
+            "apply_track_id": track.apply_track_id if track else None,
+            # 임시 키 모양이 아니면(UNSUPPORTED|조항 id 등) 앞에 경로 키만 붙인다
+            "natural_key": f"{track_key}|{rest}" if rest else f"{track_key}|{rule.natural_key}",
+        }
+    )
+
+
+def _match_scope_track(scope: HouseholdScope, prep: NoticePrep) -> HouseholdScope:
+    """세대범위는 경로 표기를 따로 들고 있지 않다. 경로가 1개일 때만 그 경로로 맞춘다."""
+    if len(prep.apply_tracks) != 1:
+        return scope
+    track = prep.apply_tracks[0]
+    natural_key = scope.natural_key
+    if not natural_key.startswith(f"{track.natural_key}|"):
+        # 임시 키 "경로 표기|항목|구성원": 앞 칸(원문 표기)을 경로 키로 바꾼다
+        natural_key = "|".join([track.natural_key, *natural_key.split("|")[1:]])
+    return scope.model_copy(
+        update={"apply_track_id": track.apply_track_id, "natural_key": natural_key}
+    )
+
+
+def _split_track_head(natural_key: str) -> tuple[str, str]:
+    """임시 natural_key "경로 표기|적용단위|stage|topic_code" → (경로 표기, 나머지)."""
+    parts = natural_key.rsplit("|", 3)
+    if len(parts) < 4:
+        return natural_key, ""
+    return parts[0], "|".join(parts[1:])
+
+
+def _merge_topic_variants(rules: list[Rule], report: NoticeValidation) -> list[Rule]:
+    """topic_code만 다르고 경로·적용단위·단계·뜻이 같은 규칙을 하나로(앞 규칙의 키를 남긴다)."""
+    first_by_meaning: dict[tuple[str, str], int] = {}
+    merged: dict[int, Rule] = {}
+    removed: set[int] = set()
+    for i, rule in enumerate(rules):
+        # 충돌로 묶인 해석과, 조항마다 따로 둔 UNSUPPORTED 규칙(뜻이 모두 같다)은 그대로 둔다
+        if rule.conflict_group or rule.method == JudgmentMethod.UNSUPPORTED:
+            continue
+        without_topic = rule.natural_key.rsplit("|", 1)[0]
+        key = (without_topic, describe_rule_meaning(rule))
+        if key not in first_by_meaning:
+            first_by_meaning[key] = i
+            continue
+        keep = first_by_meaning[key]
+        merged[keep] = merge_rule(merged.get(keep, rules[keep]), rule)
+        removed.add(i)
+        report.dropped_rule_ids.append(rule.rule_id)
+        report.marks.append(
+            f"P6b② {rule.natural_key} → {rules[keep].natural_key}: topic만 다른 같은 규칙"
+        )
+    return [merged.get(i, rule) for i, rule in enumerate(rules) if i not in removed]
+
+
+# 내용 비교에서 빼는 칸(식별·근거·원문 표기). 근거 칸은 합칠 때 합친다
+_IDENTITY = {
+    "natural_key",
+    "evidence_clause_ids",
+    "source_clause_ids",
+    "rule_revision",
+    "source_label",
+}
+_EVIDENCE_LISTS = ("evidence_clause_ids", "source_clause_ids")
+
+
+def _merge_same_objects[T: (HouseholdScope, LookupTable)](
+    objects: list[T], rules: list[Rule], report: NoticeValidation, *, id_field: str, label: str
+) -> tuple[list[T], list[Rule]]:
+    """묶음마다 따로 낸 같은 세대범위·값참조표(내용이 같음)를 하나로 합친다.
+
+    앞의 것을 남기고 근거를 합친다. 규칙이 가리키는 id(household_scope_id, 조건식의 scope·lookup)도
+    고친다. 내용이 다르면 그대로 두고 ⑤에서 키만 나눈다(P6b ③의 "축이 다르면 각자 둔다").
+    """
+    first_by_body: dict[str, int] = {}
+    kept: list[T] = []
+    renamed: dict[str, str] = {}
+    for obj in objects:
+        body = json.dumps(
+            obj.model_dump(mode="json", exclude={id_field, *_IDENTITY}),
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        if body not in first_by_body:
+            first_by_body[body] = len(kept)
+            kept.append(obj)
+            continue
+        i = first_by_body[body]
+        update = {
+            name: list(dict.fromkeys([*getattr(kept[i], name), *getattr(obj, name)]))
+            for name in _EVIDENCE_LISTS
+            if hasattr(obj, name)
+        }
+        kept[i] = kept[i].model_copy(update=update)
+        old_id, new_id = getattr(obj, id_field), getattr(kept[i], id_field)
+        renamed[old_id] = new_id
+        report.marks.append(f"P6b② {old_id} → {new_id}: 같은 {label}")
+    if not renamed:
+        return objects, rules
+    return kept, [_rename_refs(rule, renamed) for rule in rules]
+
+
+def _rename_refs(rule: Rule, renamed: Mapping[str, str]) -> Rule:
+    data = rule.model_dump(mode="json", by_alias=True)
+    changed = _replace_values(data, renamed)
+    return Rule.model_validate(changed) if changed != data else rule
+
+
+def _replace_values(value, renamed: Mapping[str, str]):
+    if isinstance(value, dict):
+        return {k: _replace_values(v, renamed) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_replace_values(v, renamed) for v in value]
+    return renamed.get(value, value) if isinstance(value, str) else value
+
+
+def _separate_duplicate_keys[T: (HouseholdScope, LookupTable)](
+    objects: list[T], report: NoticeValidation
+) -> list[T]:
+    """⑤ 묶음끼리 같은 natural_key를 낸 세대범위·값참조표: 두 번째부터 내용 해시를 붙인다."""
+    counts = Counter(obj.natural_key for obj in objects)
+    seen: set[str] = set()
+    result = []
+    for obj in objects:
+        key = obj.natural_key
+        if counts[key] > 1 and key in seen:
+            body = obj.model_dump(mode="json", exclude={"natural_key", "evidence_clause_ids"})
+            content = json.dumps(body, sort_keys=True, ensure_ascii=False)
+            digest = hashlib.sha256(content.encode()).hexdigest()[:8]
+            obj = obj.model_copy(update={"natural_key": f"{key}|{digest}"})
+            report.marks.append(f"P6b⑤ {key}: 같은 키가 여럿이라 {digest}를 붙임")
+        seen.add(key)
+        result.append(obj)
+    return result

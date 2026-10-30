@@ -1136,7 +1136,9 @@
       "source_order": 4,
       "source_label": "① 수급자·지원대상 한부모가족 3점(1순위 경합 시에만)",
       "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|SELECT|POINTS_WELFARE",
-      "rule_revision": 0
+      "rule_revision": 0,
+      "points_item": "POINTS_WELFARE",
+      "points_item_label": "① 수급자·지원대상 한부모가족 3점(1순위 경합 시에만)"
     },
     {
       "notice_version_id": "NV-M08-1",
@@ -1178,7 +1180,9 @@
       "source_order": 5,
       "source_label": "② 부모 무주택 2점",
       "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_PARENT_HOUSE",
-      "rule_revision": 0
+      "rule_revision": 0,
+      "points_item": "POINTS_PARENT_HOUSE",
+      "points_item_label": "② 부모 무주택 2점"
     },
     {
       "notice_version_id": "NV-M08-1",
@@ -1214,7 +1218,9 @@
       "source_order": 6,
       "source_label": "③-가 본인 장애인 2점",
       "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_DISABLED_SELF",
-      "rule_revision": 0
+      "rule_revision": 0,
+      "points_item": "POINTS_DISABLED_SELF",
+      "points_item_label": "③-가 본인 장애인 2점"
     },
     {
       "notice_version_id": "NV-M08-1",
@@ -1255,7 +1261,9 @@
       "source_order": 7,
       "source_label": "③-나 부모 장애인 1점",
       "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_DISABLED_PARENT",
-      "rule_revision": 0
+      "rule_revision": 0,
+      "points_item": "POINTS_DISABLED_PARENT",
+      "points_item_label": "③-나 부모 장애인 1점"
     },
     {
       "notice_version_id": "NV-M08-1",
@@ -1304,7 +1312,9 @@
       "source_order": 2,
       "source_label": "④ 본인과 부모 소득 합산이 2순위 소득기준 50% 이하 3점",
       "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=2|SELECT|POINTS_INCOME",
-      "rule_revision": 0
+      "rule_revision": 0,
+      "points_item": "POINTS_INCOME",
+      "points_item_label": "④ 본인과 부모 소득 합산이 2순위 소득기준 50% 이하 3점"
     },
     {
       "notice_version_id": "NV-M08-1",
@@ -1349,7 +1359,9 @@
       "source_order": 2,
       "source_label": "④ 본인 소득이 3순위 소득기준 50% 이하 3점",
       "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=3|SELECT|POINTS_INCOME",
-      "rule_revision": 0
+      "rule_revision": 0,
+      "points_item": "POINTS_INCOME",
+      "points_item_label": "④ 본인 소득이 3순위 소득기준 50% 이하 3점"
     },
     {
       "notice_version_id": "NV-M08-1",
@@ -1386,7 +1398,9 @@
       "source_order": 8,
       "source_label": "⑤ 청약저축·주택청약종합저축 납입 24회 이상 3점",
       "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_SUBSCRIPTION_3",
-      "rule_revision": 0
+      "rule_revision": 0,
+      "points_item": "POINTS_SUBSCRIPTION",
+      "points_item_label": "⑤ 청약저축·주택청약종합저축 납입 24회 이상 3점"
     },
     {
       "notice_version_id": "NV-M08-1",
@@ -1436,7 +1450,9 @@
       "source_order": 9,
       "source_label": "⑤ 청약저축·주택청약종합저축 납입 12회 이상 24회 미만 2점",
       "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_SUBSCRIPTION_2",
-      "rule_revision": 0
+      "rule_revision": 0,
+      "points_item": "POINTS_SUBSCRIPTION",
+      "points_item_label": "⑤ 청약저축·주택청약종합저축 납입 12회 이상 24회 미만 2점"
     },
     {
       "notice_version_id": "NV-M08-1",
@@ -1486,7 +1502,9 @@
       "source_order": 10,
       "source_label": "⑤ 청약저축·주택청약종합저축 납입 6회 이상 12회 미만 1점",
       "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_SUBSCRIPTION_1",
-      "rule_revision": 0
+      "rule_revision": 0,
+      "points_item": "POINTS_SUBSCRIPTION",
+      "points_item_label": "⑤ 청약저축·주택청약종합저축 납입 6회 이상 12회 미만 1점"
     }
   ],
   "selection_method": [

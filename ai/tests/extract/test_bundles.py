@@ -123,3 +123,16 @@ def test_appendix_document_resolves_reference(make_clause, make_document) -> Non
 
     assert [a.clause_id for a in bundle.attachments] == ["C-bbbbbbbb-0001"]
     assert not bundle.unresolved_refs
+
+
+def test_procedural_sentence_does_not_lift_guide_bundle(make_clause, make_document) -> None:
+    """서류 제출·통보 절차 문장은 금지 문형이 있어도 조건으로 올리지 않는다(229 제주 B18·B19)."""
+    path = ["• 상세"]
+    procedural = [
+        "• 금융정보 제공 동의서를 반드시 제출하여야 하며, 제출하지 아니할 경우 신청이 불가합니다.",
+        "③ 분양 완료하였거나 사업주체로부터 부적격자로\n통보받은 날부터 3개월 이내에 처분한 경우",
+    ]
+    for i, text in enumerate(procedural, 1):
+        clause = make_clause(f"C-aaaaaaaa-000{i}", text + " 가" * 200, path)
+        bundles = build_bundles(make_document([clause]))
+        assert bundles[0].kind_basis == "TITLE_WORDS", text

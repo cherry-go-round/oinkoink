@@ -21,6 +21,7 @@ report.rules  # validation_status·failure_reasons·certainty가 붙은 규칙(�
 | --- | --- |
 | `numbers.py` | ③ 근거 원문 숫자·날짜 펼치기. 숫자 바로 뒤 단위(천원·만원·억·%), "3억 4,500만원", 표 머리글 단위((천원)이면 바꾸지 않은 값은 허용 안 함), 날짜 4가지 표기 |
 | `checks.py` | 재추출 대상 검사. ③ 숫자·날짜가 원문에 없음 → NO_EVIDENCE, 날짜 const가 ISO가 아님 → SCHEMA_INVALID, ⑦ 빠뜨림 → NOT_COVERED, ⑧ 다른 계층 규칙 → OUT_OF_SCOPE |
+| `notice_finish.py` | P6b 공고 단위 마무리(229). ① 경로 맞추기(경로 키·원문 표기 → P2c 경로 id, natural_key를 경로 키로 다시 만듦, 못 맞추면 UNRESOLVED·SCHEMA_INVALID) ② 묶음끼리 같은 natural_key 합치기·충돌(`CG-N-…`), topic_code만 다른 같은 규칙 합치기, 같은 세대범위 합치기(규칙의 참조도 고침) ⑤ 세대범위·값참조표 natural_key 중복에 내용 해시. `NoticeValidation` 보고 |
 | `finalize.py` | 재추출 뒤 처리. ⑧ 남은 규칙 버리기, 값참조표·세대범위 실패를 그것을 쓰는 규칙에 옮기기, ⑥ method = UNSUPPORTED → UNRESOLVED, ④ 같은 natural_key 합치기·충돌 표시, ⑨ 뭉친 칸·⑩ 급감 → NEEDS_REVIEW, ⑦·출력 없음 → UNSUPPORTED 규칙. `BundleValidation` 보고 |
 
 - 실패 사유 코드는 5개다: SCHEMA_INVALID · NO_EVIDENCE · REF_UNRESOLVED · UNSUPPORTED · EXTERNAL_DEPENDENCY. 조항 충돌(CLAUSE_CONFLICT)은 판정 결과 사유라 검증 실패가 아니다(결정 63). NOT_COVERED·OUT_OF_SCOPE·UNKNOWN_COLUMN은 재추출 지시에만 쓰고 객체에는 남기지 않는다.
@@ -33,5 +34,5 @@ report.rules  # validation_status·failure_reasons·certainty가 붙은 규칙(�
 - LLM의 자기 평가 점수로 통과시키는 코드.
 - 사용자 값을 넣어 보는 판정. 검증은 "규칙이 멀쩡한가"만 본다. 판정은 `judgment/`(판정 엔진)가 한다.
 - 재추출 실행 → `extract/`. 여기서는 실패 이유를 돌려준다.
-- 묶음 사이의 일(P6b: 경로 맞추기, 묶음끼리 충돌, 값참조표·선정방식 합치기, natural_key 최종 중복) → 229.
+- P6b의 값참조표·선정방식 합치기(③④), 양식 연결(⑥), 공고 행동·중복 제한(⑦) → 그 객체를 뽑는 230.
 - 데이터 객체(임대조건·일정·선정방식·공고 행동·중복 제한)의 검증 → 230.

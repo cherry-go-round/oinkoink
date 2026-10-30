@@ -134,25 +134,56 @@ def test_first_output_is_kept_when_retry_has_no_output(bundle) -> None:
     assert result.rules[0].failure_reasons == [FailureReason.NO_EVIDENCE]
 
 
-@pytest.mark.parametrize(("status", "retryable"), [(429, True), (529, True), (400, False)])
-def test_api_status_error_becomes_external_service_error(bundle, status, retryable) -> None:
+def _status_error(status: int) -> anthropic.APIStatusError:
     response = httpx2.Response(
         status, request=httpx2.Request("POST", "https://gms.test/v1/messages")
     )
-    llm = FakeLLM(anthropic.APIStatusError("요청 실패", response=response, body=None))
+    return anthropic.APIStatusError("요청 실패", response=response, body=None)
+
+
+def _timeout() -> anthropic.APITimeoutError:
+    return anthropic.APITimeoutError(request=httpx2.Request("POST", "https://gms.test"))
+
+
+@pytest.mark.parametrize(
+    ("status", "retryable", "calls"), [(429, True, 3), (529, True, 3), (400, False, 1)]
+)
+def test_api_status_error_becomes_external_service_error(bundle, status, retryable, calls) -> None:
+    llm = FakeLLM(*[_status_error(status)] * 3)
 
     with pytest.raises(ExternalServiceError) as caught:
-        extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+        extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, wait_multiplier=0)
     assert (caught.value.status_code, caught.value.retryable) == (status, retryable)
-    assert len(llm.contents) == 1  # SDK·묶음 재시도 없이 바로 올린다
+    # 429·5xx는 max_attempts(3)번까지 다시 보내고, 400은 바로 올린다
+    assert len(llm.contents) == calls
 
 
-def test_timeout_is_retryable(bundle) -> None:
-    llm = FakeLLM(anthropic.APITimeoutError(request=httpx2.Request("POST", "https://gms.test")))
+def test_temporary_error_then_success(bundle) -> None:
+    llm = FakeLLM(_status_error(503), _reply(_output()))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, wait_multiplier=0)
+
+    assert len(llm.contents) == 2 and len(result.rules) == 1
+    assert len(result.calls) == 1  # 호출 기록은 묶음 시도 1번(1차 추출)
+
+
+def test_timeout_is_not_resent(bundle) -> None:
+    """타임아웃은 GMS가 처리 중일 수 있어 같은 요청을 다시 보내지 않는다(중복 과금 방지)."""
+    llm = FakeLLM(_timeout(), _reply(_output()))
 
     with pytest.raises(ExternalServiceError) as caught:
-        extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+        extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, wait_multiplier=0)
     assert caught.value.retryable and caught.value.status_code is None
+    assert len(llm.contents) == 1
+
+
+def test_first_result_is_kept_when_retry_call_fails(bundle) -> None:
+    """재추출 호출이 오류로 끝나도 이미 과금된 1차 결과를 버리지 않는다."""
+    llm = FakeLLM(_reply(_output("C-aaaaaaaa-0002", "C-zzzzzzzz-0001")), _timeout())
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, wait_multiplier=0)
+
+    assert len(result.rules) == 1 and len(result.calls) == 1
+    assert result.rules[0].failure_reasons == [FailureReason.NO_EVIDENCE]
+    assert result.retry_error is not None and "APITimeoutError" in result.retry_error
 
 
 def test_extract_client_turns_off_sdk_retries() -> None:

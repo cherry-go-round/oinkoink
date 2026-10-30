@@ -457,7 +457,7 @@ class Rule(ExtractedModel):
     validation_status: ValidationStatus
     failure_reasons: list[FailureReason] | None = None
     # 배점 항목 코드·원문 이름(3.2 P34). 같은 항목 안에서는 하나만 친다. 요청 points_selected와
-    # 같은 코드다. "ADD_POINTS·SUBTRACT_POINTS면 필수" 검사는 추출이 채우게 되는 229에서 켠다
+    # 같은 코드다. ADD_POINTS·SUBTRACT_POINTS면 필수(229에서 켬, 추출은 topic_code로 채운다)
     points_item: str | None = None
     points_item_label: str | None = None
     source_order: int
@@ -475,6 +475,11 @@ class Rule(ExtractedModel):
             self.self_check_answer_type == SelfCheckAnswerType.CHOICE,
             self.self_check_options,
             "CHOICE면 self_check_options 필수",
+        )
+        _require(
+            self.effect.kind in (EffectKind.ADD_POINTS, EffectKind.SUBTRACT_POINTS),
+            self.points_item,
+            "ADD_POINTS·SUBTRACT_POINTS면 points_item 필수(3.2 P34)",
         )
         _require_reasons(self.validation_status, self.failure_reasons)
         return self

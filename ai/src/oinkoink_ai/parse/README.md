@@ -1,6 +1,6 @@
 # parse
 
-공고 PDF를 Upstage Document Parse로 읽어 조항으로 바꾼다. 관련 기능: SYS-04. 파이프라인 ver1.3의 P0(②③)·P1·P2(S15P31A303-225).
+공고 PDF(와 HWP·HWPX)를 Upstage Document Parse로 읽어 조항으로 바꾼다. 관련 기능: SYS-04. 파이프라인 ver1.3의 P0(②③)·P1·P2(S15P31A303-225).
 
 ## 진입점
 
@@ -19,7 +19,7 @@ result = parse_document(document, content, upstage=upstage_client, store=object_
 
 | 파일 | 하는 일 | 파이프라인 |
 | --- | --- | --- |
-| `document.py` | `parse_document`: 해시 재사용 → Upstage(100쪽 넘으면 나눠 보내고 쪽을 되돌림) → 응답·호출 기록 S3 저장 → `build_clauses` | P0 ②, P1 |
+| `document.py` | `parse_document`: 해시 재사용 → Upstage(PDF는 100쪽 넘으면 나눠 보내고 쪽을 되돌림, HWP·HWPX는 원본 그대로 1번, 229) → 응답·호출 기록 S3 저장 → `build_clauses`. 그 밖의 형식은 PARSE_FAILED | P0 ②, P1 |
 | `pdf.py` | 쪽 수·열람 암호 확인(권한 제한 PDF는 빈 암호로 열고 진행), 쪽 나누기 | P0 ③, P1 |
 | `blocks.py` | 응답 요소 → 블록(쪽 0부터, 좌표 `[x0, y0, x1, y1]` 0~1), 인쇄 쪽(header·footer, 2-up은 반쪽별) | P2 ①② |
 | `sections.py` | 제목 기호(`4-2` > ○·■ > ▷·▶)로 section_path. Upstage heading 분류는 쓰지 않는다 | P2 ③ |
@@ -33,7 +33,7 @@ result = parse_document(document, content, upstage=upstage_client, store=object_
 ## 아직 하지 않는 것
 
 - 표 행·항목 좌표를 words 단어 좌표와 PDF 괘선으로 맞추기(P2 ⑥), 쪽 경계에서 갈라진 문단 잇기 → S15P31A303-269. 지금 행·항목 좌표는 원래 표·요소 상자이고 `extras[...].row_coord_source = "table"`이다. Upstage에는 words를 이미 요청한다.
-- HWP·HWPX를 표시 PDF로 바꾸기(P0 ④). 변환 도구가 정해지지 않았다.
+- HWP·HWPX를 표시 PDF로 바꾸기(P0 ④). 변환 도구가 정해지지 않았다. 그 전까지 HWP·HWPX는 원본을 직접 파싱한다(파이프라인 9절 대안). 근거 쪽은 Upstage가 그린 쪽이라 표시 PDF가 생기면 쪽이 다를 수 있다.
 - 파싱 대상 고르기(P0 ①), 주택목록 xlsx(P2b), 공고일·경로(P2c) → 229·226.
 
 ## 두지 않는 것

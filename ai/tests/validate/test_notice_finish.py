@@ -1,0 +1,234 @@
+"""공고 단위 마무리(P6b): 경로 맞추기, 같은 규칙·세대범위 합치기, natural_key 중복."""
+
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from oinkoink_ai.extract.notice_prep import NoticePrep
+from oinkoink_ai.schema.codes import (
+    ApplicantType,
+    ApplyUnit,
+    Certainty,
+    FailureReason,
+    JudgmentMethod,
+    NoticeDateCertainty,
+    SupplyClass,
+    ValidationStatus,
+)
+from oinkoink_ai.schema.models import ApplyTrack, HouseholdScope, Rule
+from oinkoink_ai.schema.result import ExtractionResult
+from oinkoink_ai.validate.finalize import BundleValidation
+from oinkoink_ai.validate.notice_finish import match_track, validate_notice_extraction
+
+SAMPLE = Path(__file__).parents[1] / "fixtures" / "extraction_samples" / "jeju-youth-purchase.json"
+
+
+@pytest.fixture(scope="module")
+def sample() -> ExtractionResult:
+    return ExtractionResult.model_validate(json.loads(SAMPLE.read_text("utf-8")))
+
+
+def _track(applicant: ApplicantType, supply: SupplyClass, label: str, n: int) -> ApplyTrack:
+    return ApplyTrack(
+        apply_track_id=f"AT-T1-{n}",
+        notice_version_id="NV-M08-1",
+        applicant_type=applicant,
+        supply_class=supply,
+        criteria_group="DEFAULT",
+        apply_unit=ApplyUnit.HOUSE_TYPE,
+        source_label=label,
+        evidence_clause_ids=["C-b40127b8-0025"],
+        natural_key=f"{applicant.value}|{supply.value}|DEFAULT",
+    )
+
+
+def _prep(*tracks: ApplyTrack) -> NoticePrep:
+    words = {t.apply_track_id: (t.source_label, "일반" if t.supply_class == "GENERAL" else "우선")
+             for t in tracks}  # fmt: skip
+    return NoticePrep(
+        notice_date=date(2026, 10, 2),
+        notice_date_certainty=NoticeDateCertainty.CONFIRMED,
+        notice_date_clause_ids=[],
+        apply_tracks=list(tracks),
+        recruit_groups=[],
+        recruit_units=[],
+        track_words=words,
+    )
+
+
+TWO_TRACKS = (
+    _track(ApplicantType.STUDENT, SupplyClass.GENERAL, "대학생", 1),
+    _track(ApplicantType.YOUTH, SupplyClass.GENERAL, "청년", 2),
+)
+
+
+def _rule(sample: ExtractionResult, i: int, natural_key: str, **changes) -> Rule:
+    """샘플 규칙을 P6 출력 모양(임시 natural_key, 경로 없음)으로."""
+    return sample.rule[i].model_copy(
+        update={"rule_id": f"R-t-B0{i}-01", "natural_key": natural_key, "apply_track_id": None}
+        | changes
+    )
+
+
+def test_match_track_by_label_key_and_common() -> None:
+    prep = _prep(*TWO_TRACKS)
+    assert match_track("4-2 대학생 계층", prep).apply_track_id == "AT-T1-1"
+    assert match_track("YOUTH|GENERAL|DEFAULT", prep).apply_track_id == "AT-T1-2"  # 경로 키
+    assert match_track("", prep) is None  # 공고 공통
+    assert match_track("신혼부부", prep) == "신혼부부"  # 못 맞춤
+    assert match_track("아무 표기", _prep(TWO_TRACKS[0])).apply_track_id == "AT-T1-1"  # 경로 1개
+
+
+def test_tracks_and_natural_keys_are_rebuilt(sample) -> None:
+    rules = [
+        _rule(sample, 0, "대학생|-|APPLY|HOUSING"),
+        _rule(sample, 1, "신혼부부|-|APPLY|MARITAL"),
+        _rule(sample, 2, "COMMON|-|APPLY|AGE"),
+    ]
+    labels = {rules[0].rule_id: "대학생", rules[1].rule_id: "신혼부부", rules[2].rule_id: ""}
+    report = validate_notice_extraction(
+        [BundleValidation("B01", rules=rules)], labels, _prep(*TWO_TRACKS)
+    )
+    by_id = {r.rule_id: r for r in report.rules}
+
+    assert by_id[rules[0].rule_id].apply_track_id == "AT-T1-1"
+    assert by_id[rules[0].rule_id].natural_key == "STUDENT|GENERAL|DEFAULT|-|APPLY|HOUSING"
+    assert by_id[rules[2].rule_id].apply_track_id is None
+    assert by_id[rules[2].rule_id].natural_key == "COMMON|-|APPLY|AGE"
+    unmatched = by_id[rules[1].rule_id]
+    assert unmatched.validation_status == ValidationStatus.UNRESOLVED
+    assert FailureReason.SCHEMA_INVALID in unmatched.failure_reasons
+    assert report.unmatched_track_rule_ids == [rules[1].rule_id]
+
+
+def test_same_rule_from_two_bundles_is_merged(sample) -> None:
+    """B04 INCOME_R2 / B06 INCOME_RANK2처럼 topic만 다른 같은 규칙(파이프라인 9절)."""
+    first = _rule(sample, 7, "청년|RANK=2|APPLY|INCOME_R2")
+    second = _rule(sample, 7, "청년|RANK=2|APPLY|INCOME_RANK2", rule_id="R-t-B06-01")
+    second = second.model_copy(update={"evidence_clause_ids": ["C-b40127b8-0040"]})
+    report = validate_notice_extraction(
+        [BundleValidation("B04", rules=[first]), BundleValidation("B06", rules=[second])],
+        {},
+        _prep(TWO_TRACKS[1]),
+    )
+
+    [rule] = report.rules
+    assert rule.rule_id == first.rule_id and report.dropped_rule_ids == ["R-t-B06-01"]
+    assert "C-b40127b8-0040" in rule.evidence_clause_ids
+
+
+def test_different_meaning_with_same_key_is_a_conflict(sample) -> None:
+    first = _rule(sample, 4, "청년|RANK=1|SELECT|WELFARE_BASIC")
+    second = _rule(sample, 5, "청년|RANK=1|SELECT|WELFARE_BASIC", rule_id="R-t-B07-01")
+    report = validate_notice_extraction(
+        [BundleValidation("B06", rules=[first]), BundleValidation("B07", rules=[second])],
+        {},
+        _prep(TWO_TRACKS[1]),
+    )
+
+    assert len(report.rules) == 2
+    assert {r.conflict_group for r in report.rules} == {"CG-N-01"}
+    assert all(r.certainty == Certainty.NEEDS_REVIEW for r in report.rules)
+
+
+def test_unsupported_rules_are_kept_apart(sample) -> None:
+    unsupported = [
+        _rule(sample, 0, f"UNSUPPORTED|C-b40127b8-00{n}", rule_id=f"R-t-B01-U0{n}",
+              method=JudgmentMethod.UNSUPPORTED)
+        for n in (10, 11)
+    ]  # fmt: skip
+    report = validate_notice_extraction(
+        [BundleValidation("B01", rules=unsupported)], {}, _prep(TWO_TRACKS[1])
+    )
+
+    assert [r.natural_key for r in report.rules] == [
+        "YOUTH|GENERAL|DEFAULT|UNSUPPORTED|C-b40127b8-0010",
+        "YOUTH|GENERAL|DEFAULT|UNSUPPORTED|C-b40127b8-0011",
+    ]
+
+
+def test_same_household_scope_is_merged_and_refs_renamed(sample) -> None:
+    scope = sample.household_scope[0]
+    copy = scope.model_copy(
+        update={"household_scope_id": "HS-t-B06-01", "evidence_clause_ids": ["C-b40127b8-0040"]}
+    )
+    rule = _rule(sample, 7, "청년|RANK=2|APPLY|INCOME", household_scope_id="HS-t-B06-01")
+    rule = Rule.model_validate(
+        json.loads(
+            rule.model_dump_json(by_alias=True).replace(scope.household_scope_id, "HS-t-B06-01")
+        )
+    )
+    report = validate_notice_extraction(
+        [
+            BundleValidation("B04", household_scopes=[scope]),
+            BundleValidation("B06", rules=[rule], household_scopes=[copy]),
+        ],
+        {},
+        _prep(TWO_TRACKS[1]),
+    )
+
+    [merged] = report.household_scopes
+    assert isinstance(merged, HouseholdScope)
+    assert merged.household_scope_id == scope.household_scope_id
+    assert "C-b40127b8-0040" in merged.evidence_clause_ids
+    assert "HS-t-B06-01" not in report.rules[0].model_dump_json()
+
+
+def test_same_lookup_table_is_merged_and_refs_renamed(sample) -> None:
+    table = sample.lookup_table[0]
+    copy = table.model_copy(
+        update={"lookup_table_id": "LT-t-B18-01", "natural_key": f"{table.natural_key}|RANK2"}
+    )
+    rule = next(r for r in sample.rule if table.lookup_table_id in r.model_dump_json())
+    rule = Rule.model_validate(
+        json.loads(
+            rule.model_dump_json(by_alias=True).replace(table.lookup_table_id, "LT-t-B18-01")
+        )
+        | {"natural_key": "청년|RANK=2|APPLY|INCOME"}
+    )
+    report = validate_notice_extraction(
+        [
+            BundleValidation("B04", lookup_tables=[table]),
+            BundleValidation("B18", rules=[rule], lookup_tables=[copy]),
+        ],
+        {},
+        _prep(TWO_TRACKS[1]),
+    )
+
+    [merged] = report.lookup_tables
+    assert merged.lookup_table_id == table.lookup_table_id
+    assert "LT-t-B18-01" not in report.rules[0].model_dump_json()
+
+
+def test_scope_key_already_in_track_shape_is_kept(sample) -> None:
+    """지시가 경로 키를 쓰면 세대범위 키가 이미 경로 키로 시작한다(경로를 두 번 붙이지 않는다)."""
+    scope = sample.household_scope[0].model_copy(
+        update={"natural_key": "YOUTH|GENERAL|DEFAULT|INCOME|PARENT,SELF"}
+    )
+    report = validate_notice_extraction(
+        [BundleValidation("B04", household_scopes=[scope])], {}, _prep(TWO_TRACKS[1])
+    )
+    assert report.household_scopes[0].natural_key == "YOUTH|GENERAL|DEFAULT|INCOME|PARENT,SELF"
+
+
+def test_self_check_rules_with_different_questions_stay_apart(sample) -> None:
+    base = dict(method=JudgmentMethod.SELF_CHECK, condition=None)
+    first = _rule(
+        sample, 0, "청년|-|APPLY|CONTRACT_HISTORY", self_check_question="계약 중인가요?", **base
+    )
+    second = _rule(
+        sample,
+        0,
+        "청년|-|APPLY|OTHER_REGISTRY",
+        rule_id="R-t-B15-01",
+        self_check_question="불법 전대로 적발된 적이 있나요?",
+        **base,
+    )
+    report = validate_notice_extraction(
+        [BundleValidation("B01", rules=[first]), BundleValidation("B15", rules=[second])],
+        {},
+        _prep(TWO_TRACKS[1]),
+    )
+    assert len(report.rules) == 2

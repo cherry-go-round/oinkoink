@@ -16,11 +16,16 @@ from typing import Any, Protocol
 from oinkoink_ai.parse.blocks import Block, build_blocks, fill_printed_pages
 from oinkoink_ai.parse.clause_kind import classify_clause_kind
 from oinkoink_ai.parse.items import build_item_bbox, split_items
-from oinkoink_ai.parse.pdf import EncryptedPdfError, PdfOpenError, split_pdf
+from oinkoink_ai.parse.pdf import EncryptedPdfError, PdfChunk, PdfOpenError, split_pdf
 from oinkoink_ai.parse.sections import fill_section_paths
 from oinkoink_ai.parse.tables import build_table_rows, group_tables
 from oinkoink_ai.parse.text_hash import build_text_hash
-from oinkoink_ai.schema.codes import LocatorKind, ProcessingFailureDetail, RowCoordSource
+from oinkoink_ai.schema.codes import (
+    FileFormat,
+    LocatorKind,
+    ProcessingFailureDetail,
+    RowCoordSource,
+)
 from oinkoink_ai.schema.models import Clause, Document
 from oinkoink_ai.store.object_store import (
     ObjectStore,
@@ -91,20 +96,17 @@ class ParseResult:
 def parse_document(
     document: Document, content: bytes, *, upstage: UpstageParser, store: ObjectStore
 ) -> ParseResult:
-    """PDF 문서 1개를 조항으로 만든다.
+    """문서 1개(PDF, HWP·HWPX)를 조항으로 만든다.
 
-    같은 파일·같은 옵션의 응답이 S3에 있으면 Upstage를 부르지 않는다.
+    같은 파일·같은 옵션의 응답이 S3에 있으면 Upstage를 부르지 않는다. HWP·HWPX는 나누지 않고
+    원본을 그대로 보낸다(229. 표시 PDF 변환이 생기기 전의 대안 — 파이프라인 9절 "HWP 직접
+    파싱", 근거 쪽은 Upstage가 그린 쪽이다). 그 밖의 형식(XLSX 등)은 PARSE_FAILED다.
     """
     content_hash = hashlib.sha256(content).hexdigest()
     if content_hash != document.content_hash:
         raise ValueError(f"{document.document_id}: 파일 해시가 document.content_hash와 다르다")
 
-    try:
-        chunks = split_pdf(content)
-    except EncryptedPdfError as e:
-        raise DocumentParseError(ProcessingFailureDetail.ENCRYPTED_PDF, str(e)) from e
-    except PdfOpenError as e:
-        raise DocumentParseError(ProcessingFailureDetail.PARSE_FAILED, str(e)) from e
+    chunks, suffix = _split_document(document, content)
     page_count = sum(c.page_count for c in chunks)
 
     key = build_parse_result_key(content_hash, OPTIONS_HASH)
@@ -114,7 +116,7 @@ def parse_document(
         logger.info("parse reuse %s pages=%d", document.document_id, page_count)
     else:
         started = time.monotonic()
-        response = _fetch_chunks(content_hash, chunks, upstage)
+        response = _fetch_chunks(content_hash, chunks, upstage, suffix)
         elapsed = round(time.monotonic() - started, 2)
         store.save_object(key, _dump(response), "application/json")
         meta = {
@@ -135,6 +137,8 @@ def parse_document(
             "parse upstage %s pages=%d seconds=%.1f", document.document_id, page_count, elapsed
         )
 
+    if not page_count:  # HWP·HWPX는 Upstage가 센 쪽 수
+        page_count = (response.get("usage") or {}).get("pages") or 0
     try:
         clauses, extras = build_clauses(response, document.document_id, content_hash)
     except Exception as e:  # 후처리 코드 예외는 그 문서 PARSE_FAILED(파이프라인 P2 실패)
@@ -251,12 +255,34 @@ def _make_clause(
     )
 
 
-def _fetch_chunks(content_hash: str, chunks: list, upstage: UpstageParser) -> dict[str, Any]:
+_DIRECT_FORMATS = {FileFormat.HWP: "hwp", FileFormat.HWPX: "hwpx"}
+
+
+def _split_document(document: Document, content: bytes) -> tuple[list[PdfChunk], str]:
+    """Upstage에 보낼 조각과 파일 확장자. PDF는 쪽 상한으로 나눈다."""
+    if document.file_format in _DIRECT_FORMATS:
+        # 쪽 수는 응답에서 센다(0으로 두고 parse_document가 채운다)
+        return [PdfChunk(0, 0, content)], _DIRECT_FORMATS[document.file_format]
+    if document.file_format != FileFormat.PDF:
+        raise DocumentParseError(
+            ProcessingFailureDetail.PARSE_FAILED, f"파싱하지 않는 형식 {document.file_format}"
+        )
+    try:
+        return split_pdf(content), "pdf"
+    except EncryptedPdfError as e:
+        raise DocumentParseError(ProcessingFailureDetail.ENCRYPTED_PDF, str(e)) from e
+    except PdfOpenError as e:
+        raise DocumentParseError(ProcessingFailureDetail.PARSE_FAILED, str(e)) from e
+
+
+def _fetch_chunks(
+    content_hash: str, chunks: list[PdfChunk], upstage: UpstageParser, suffix: str
+) -> dict[str, Any]:
     """조각마다 Upstage를 부르고, 응답 요소의 page를 원본 쪽으로 되돌려 하나로 합친다."""
     merged: dict[str, Any] = {"elements": [], "usage": {"pages": 0}, "chunks": []}
     for chunk in chunks:
         response = upstage.fetch_parse_result(
-            f"{content_hash[:16]}.pdf", chunk.content, UPSTAGE_FORM
+            f"{content_hash[:16]}.{suffix}", chunk.content, UPSTAGE_FORM
         )
         for element in response.get("elements") or []:
             if isinstance(element.get("page"), int):

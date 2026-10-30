@@ -177,6 +177,28 @@ def _mark_unsupported(rule: Rule) -> Rule:
 
 def _merge_same_keys(rules: list[Rule], bundle: Bundle, report: BundleValidation) -> list[Rule]:
     """④ 묶음 안에서 natural_key가 같은 규칙."""
+    return merge_same_rules(
+        rules,
+        group_prefix=f"CG-{bundle.bundle_id}",
+        marks=report.marks,
+        dropped_rule_ids=report.dropped_rule_ids,
+        mark_label="④",
+    )
+
+
+def merge_same_rules(
+    rules: list[Rule],
+    *,
+    group_prefix: str,
+    marks: list[str],
+    dropped_rule_ids: list[str],
+    mark_label: str,
+) -> list[Rule]:
+    """natural_key가 같은 규칙: 뜻(조건·기준일·효과 …)이 같으면 하나로 합치고 근거를 합친다.
+
+    뜻이 다르면 두 해석을 모두 남기고 같은 conflict_group, certainty = NEEDS_REVIEW로 둔다(결정 63).
+    묶음 안(④)과 공고 단위(P6b ②)가 같이 쓴다.
+    """
     groups: dict[str, list[int]] = {}
     for i, rule in enumerate(rules):
         groups.setdefault(rule.natural_key, []).append(i)
@@ -188,39 +210,49 @@ def _merge_same_keys(rules: list[Rule], bundle: Bundle, report: BundleValidation
             continue
         by_meaning: dict[str, list[int]] = {}
         for i in members:
-            by_meaning.setdefault(_describe_meaning(rules[i]), []).append(i)
+            by_meaning.setdefault(describe_rule_meaning(rules[i]), []).append(i)
         kept = []
         for same in by_meaning.values():
             first = rules[same[0]]
             for i in same[1:]:
-                first = _merge_rule(first, rules[i])
+                first = merge_rule(first, rules[i])
                 removed.add(i)
-                report.dropped_rule_ids.append(rules[i].rule_id)
+                dropped_rule_ids.append(rules[i].rule_id)
             merged[same[0]] = first
             kept.append(same[0])
         if len(by_meaning) == 1:
-            report.marks.append(f"④ {natural_key}: 같은 규칙 {len(members)}개를 하나로 합침")
+            marks.append(f"{mark_label} {natural_key}: 같은 규칙 {len(members)}개를 하나로 합침")
             continue
         conflict_no += 1
         group = next(
             (merged[i].conflict_group for i in kept if merged[i].conflict_group),
-            f"CG-{bundle.bundle_id}-{conflict_no:02d}",
+            f"{group_prefix}-{conflict_no:02d}",
         )
         for i in kept:
             merged[i] = merged[i].model_copy(
                 update={"conflict_group": group, "certainty": Certainty.NEEDS_REVIEW}
             )
-        report.marks.append(f"④ {natural_key}: 해석 {len(by_meaning)}개 → {group}")
+        marks.append(f"{mark_label} {natural_key}: 해석 {len(by_meaning)}개 → {group}")
     return [merged.get(i, rule) for i, rule in enumerate(rules) if i not in removed]
 
 
-def _describe_meaning(rule: Rule) -> str:
+def describe_rule_meaning(rule: Rule) -> str:
+    """규칙의 뜻(조건·기준일·효과·세대범위·방식·단계)을 비교용 문자열로."""
     dumped = rule.model_dump(mode="json", by_alias=True)
-    keys = ("condition", "base_date", "effect", "household_scope_id", "method", "stage")
+    keys = (
+        "condition",
+        "base_date",
+        "effect",
+        "household_scope_id",
+        "method",
+        "stage",
+        "self_check_question",  # 조건식이 없는 본인확인 규칙은 질문이 뜻이다(229)
+    )
     return json.dumps({k: dumped[k] for k in keys}, sort_keys=True, ensure_ascii=False)
 
 
-def _merge_rule(first: Rule, other: Rule) -> Rule:
+def merge_rule(first: Rule, other: Rule) -> Rule:
+    """같은 뜻의 규칙 둘을 하나로: 앞 규칙을 남기고 근거·실패 사유를 합친다."""
     evidence = list(dict.fromkeys([*first.evidence_clause_ids, *other.evidence_clause_ids]))
     merged = first.model_copy(update={"evidence_clause_ids": evidence})
     reasons = set(first.failure_reasons or []) | set(other.failure_reasons or [])
