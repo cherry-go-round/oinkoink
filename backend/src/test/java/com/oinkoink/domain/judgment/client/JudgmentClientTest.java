@@ -88,6 +88,7 @@ class JudgmentClientTest {
             assertThat(request.path()).isEqualTo(JudgmentClient.DETAIL_PATH);
             assertThat(request.body().get("notice_version_id").asString()).isEqualTo("NV-M08-1");
             assertThat(request.body().get("judge_date").asString()).isEqualTo("2026-10-27");
+            assertThat(request.upgrade()).isNull();
         });
     }
 
@@ -289,7 +290,7 @@ class JudgmentClientTest {
         try (exchange) {
             JsonNode body = mapper.readTree(exchange.getRequestBody());
             String path = exchange.getRequestURI().getPath();
-            received.add(new Received(path, body));
+            received.add(new Received(path, body, exchange.getRequestHeaders().getFirst("Upgrade")));
             Reply reply = responder.reply(path, body, received.size());
             if (!reply.delay().isZero()) {
                 Thread.sleep(reply.delay());
@@ -327,7 +328,10 @@ class JudgmentClientTest {
 
     }
 
-    private record Received(String path, JsonNode body) {
+    /**
+     * @param upgrade Upgrade 헤더. 판정 API(uvicorn)는 h2c 업그레이드 요청을 받지 않아 비어 있어야 한다
+     */
+    private record Received(String path, JsonNode body, String upgrade) {
     }
 
 }
