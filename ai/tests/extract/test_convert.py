@@ -6,9 +6,11 @@ import pytest
 
 from oinkoink_ai.extract import build_bundles
 from oinkoink_ai.extract.convert import (
+    PENDING_TRACK_ID,
     UNKNOWN_COLUMN,
     apply_validation_statuses,
     convert_extraction,
+    convert_selection_extraction,
 )
 from oinkoink_ai.extract.llm_models import (
     LLMExtraction,
@@ -18,8 +20,14 @@ from oinkoink_ai.extract.llm_models import (
     LLMLookupCell,
     LLMLookupTable,
     LLMRule,
+    LLMSelectionExtraction,
+    LLMSelectionMethod,
 )
-from oinkoink_ai.extract.prompts import build_system_prompt
+from oinkoink_ai.extract.prompts import (
+    build_data_system_prompt,
+    build_selection_system_prompt,
+    build_system_prompt,
+)
 from oinkoink_ai.schema.codes import FailureReason, JudgmentMethod, ValidationStatus
 
 NV = "NV-TEST-1"
@@ -259,3 +267,91 @@ def test_system_prompt_lists_code_values() -> None:
 
     assert "- rules.stage: APPLY · VERIFY" in prompt
     assert "owns_house_self" in prompt and "{code_values}" not in prompt
+
+
+def test_data_prompt_lists_data_codes_only() -> None:
+    prompt = build_data_system_prompt()
+
+    assert "- rent_conditions.rent_structure: DEPOSIT_MONTHLY · JEONSE" in prompt
+    assert "rules.stage" not in prompt and "{code_values}" not in prompt
+
+
+def _selection(**changes) -> LLMSelectionMethod:
+    detail = {
+        "tie_breaker": "동일 순위 경합 시 배점 다득점 순, 동점이면 추첨",
+        "rank_mode": "APPLICANT_CHOICE",
+        "rank_changeable": False,
+        "waitlist_validity": {"value": 60, "unit": "DAYS", "start_event": "WINNER_ANNOUNCE"},
+    }
+    values = dict(
+        apply_track_label="",
+        steps=["RANK", "POINTS", "LOTTERY"],
+        detail_json=json.dumps(detail, ensure_ascii=False),
+        evidence_clause_ids=["C-aaaaaaaa-0002"],
+    )
+    return LLMSelectionMethod(**(values | changes))
+
+
+def _convert_selection(bundle, *methods: LLMSelectionMethod):
+    return convert_selection_extraction(
+        LLMSelectionExtraction(selection_methods=list(methods)), bundle
+    )
+
+
+def test_selection_detail_with_unknown_field_is_schema_invalid(bundle) -> None:
+    converted = _convert_selection(bundle, _selection(detail_json='{"interview": true}'))
+
+    assert converted.selection_methods[0].steps == ["RANK", "POINTS", "LOTTERY"]
+    assert "detail_json 칸 ['interview']" in converted.failures[0].detail
+
+
+def test_selection_method_waits_for_track(bundle) -> None:
+    converted = _convert_selection(bundle, _selection(apply_track_label="YOUTH|GENERAL|DEFAULT"))
+
+    [method] = converted.selection_methods
+    assert not converted.failures
+    assert method.selection_method_id == "SM-aaaaaaaa-B01-01"
+    assert method.apply_track_id == PENDING_TRACK_ID  # 경로 id는 P6b가 붙인다
+    assert converted.track_labels[method.selection_method_id] == "YOUTH|GENERAL|DEFAULT"
+    assert method.rank_changeable is False
+    assert method.waitlist_validity.model_dump(mode="json") == {
+        "value": 60,
+        "unit": "DAYS",
+        "start_event": "WINNER_ANNOUNCE",
+    }
+
+
+def test_unknown_selection_step_becomes_other(bundle) -> None:
+    converted = _convert_selection(bundle, _selection(steps=["RANK", "INTERVIEW"]))
+
+    assert converted.selection_methods[0].steps == ["RANK", "OTHER"]
+    assert converted.failures[0].reason == FailureReason.SCHEMA_INVALID  # 재추출에 이유를 넣는다
+
+
+@pytest.mark.parametrize(
+    ("source_label", "expected"),
+    [
+        ("⑤ 납입횟수 가", "⑤ 납입횟수"),  # 단계 글자를 뗀다
+        ("④ 소득수준 50% 이하 (2순위)", "④ 소득수준 50% 이하"),
+        ("② 부모 무주택 여부", "② 부모 무주택 여부"),
+    ],
+)
+def test_points_item_label(bundle, source_label: str, expected: str) -> None:
+    points = _rule(
+        effect_kind="ADD_POINTS",
+        effect_value="3",
+        topic_code="POINTS_SUBSCRIPTION_1",
+        stage="SELECT",
+        source_label=source_label,
+    )
+    converted = convert_extraction(_extraction(points), bundle, notice_version_id=NV)
+
+    [rule] = converted.rules
+    assert (rule.points_item, rule.points_item_label) == ("POINTS_SUBSCRIPTION", expected)
+
+
+def test_selection_prompt_lists_steps_and_detail_fields() -> None:
+    prompt = build_selection_system_prompt()
+
+    assert "- selection_methods.steps: ELIGIBILITY · PRIORITY · RANK" in prompt
+    assert "waitlist_validity" in prompt and "{selection_fields}" not in prompt

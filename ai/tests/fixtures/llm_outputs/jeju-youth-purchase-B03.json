@@ -1,0 +1,110 @@
+{
+  "bundle_id": "B03",
+  "section_path": [
+    "1 공급개요",
+    "■ 임대기간 및 임대조건"
+  ],
+  "model": "claude-sonnet-5-5",
+  "prompt_version": "230-v1",
+  "attempts": [
+    {
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 6557,
+        "output_tokens": 1080
+      },
+      "request_id": "req_011CgXvKhyEFMPmihzREJoZs",
+      "output": {
+        "recruit_units": [
+          {
+            "key": "JEJU",
+            "name": "제주시",
+            "unit_kind": "REGION",
+            "sido": "제주특별자치도",
+            "sigungu": "제주시",
+            "evidence_clause_ids": [
+              "C-b40127b8-0016"
+            ]
+          }
+        ],
+        "supply_allocations": [
+          {
+            "key": "SA1",
+            "recruit_unit_key": "JEJU",
+            "house_type": "",
+            "apply_track_label": "",
+            "units": "23",
+            "waitlist_units": "",
+            "evidence_clause_ids": [
+              "C-b40127b8-0016"
+            ]
+          }
+        ],
+        "rent_conditions": [
+          {
+            "key": "RC1",
+            "attach_kind": "RECRUIT_UNIT",
+            "recruit_unit_key": "JEJU",
+            "house_type": "",
+            "apply_track_label": "",
+            "applies_if_key": "RANK=1",
+            "rent_structure": "DEPOSIT_MONTHLY",
+            "deposit": "1000000",
+            "monthly_rent": "",
+            "down_payment": "",
+            "balance": "",
+            "max_conversion_deposit": "",
+            "max_conversion_rent": "",
+            "market_rate_min": "40",
+            "market_rate_max": "40",
+            "market_rate_text": "시중 시세의 40%",
+            "lease_initial_years": "2",
+            "lease_renewals": "4",
+            "lease_max_years": "10",
+            "lease_note": "입주 후 혼인한 경우 재계약 5회 추가연장 가능(최장 20년 거주)",
+            "value_status": "PRESENT",
+            "amount_basis_note": "월임대료는 첨부 주택내역 참조. 보증금을 10만원 단위로 증액 전환 가능, 전환한도 기본 월임대료의 최대 60%, 전환이율 연 6%",
+            "evidence_clause_ids": [
+              "C-b40127b8-0020-r001",
+              "C-b40127b8-0020-r002",
+              "C-b40127b8-0020-r003"
+            ]
+          },
+          {
+            "key": "RC2",
+            "attach_kind": "RECRUIT_UNIT",
+            "recruit_unit_key": "JEJU",
+            "house_type": "",
+            "apply_track_label": "",
+            "applies_if_key": "RANK=2,3",
+            "rent_structure": "DEPOSIT_MONTHLY",
+            "deposit": "2000000",
+            "monthly_rent": "",
+            "down_payment": "",
+            "balance": "",
+            "max_conversion_deposit": "",
+            "max_conversion_rent": "",
+            "market_rate_min": "50",
+            "market_rate_max": "50",
+            "market_rate_text": "시중 시세의 50%",
+            "lease_initial_years": "2",
+            "lease_renewals": "4",
+            "lease_max_years": "10",
+            "lease_note": "입주 후 혼인한 경우 재계약 5회 추가연장 가능(최장 20년 거주)",
+            "value_status": "PRESENT",
+            "amount_basis_note": "월임대료는 첨부 주택내역 참조. 보증금을 10만원 단위로 증액 전환 가능, 전환한도 기본 월임대료의 최대 60%, 전환이율 연 6%",
+            "evidence_clause_ids": [
+              "C-b40127b8-0020-r001",
+              "C-b40127b8-0020-r002",
+              "C-b40127b8-0020-r003"
+            ]
+          }
+        ],
+        "schedule_items": [],
+        "unextracted": [
+          "[C-b40127b8-0017] 주택군·소재지·면적·임대조건 세부내역은 첨부 주택내역 참조 — 첨부가 입력에 없음"
+        ]
+      }
+    }
+  ]
+}

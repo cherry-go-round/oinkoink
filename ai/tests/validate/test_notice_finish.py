@@ -232,3 +232,19 @@ def test_self_check_rules_with_different_questions_stay_apart(sample) -> None:
         _prep(TWO_TRACKS[1]),
     )
     assert len(report.rules) == 2
+
+
+def test_bundle_title_resolves_tier_only_label(sample) -> None:
+    """230 SH: 경로 키가 아닌 계층 이름만 적은 규칙은 묶음 제목의 공급구분으로 맞춘다."""
+    general = _track(ApplicantType.ELDERLY, SupplyClass.GENERAL, "고령자", 1)
+    priority = _track(ApplicantType.ELDERLY, SupplyClass.PRIORITY, "고령자", 2)
+    rule = sample.rule[0].model_copy(update={"rule_id": "R-T1-B27-01"})
+    validation = BundleValidation(bundle_id="B27", rules=[rule])
+    labels = {rule.rule_id: "고령자"}
+
+    without = validate_notice_extraction([validation], labels, _prep(general, priority))
+    hints = {rule.rule_id: "신청 자격 > 4-5 고령자 > ○ 우선공급"}
+    finished = validate_notice_extraction([validation], labels, _prep(general, priority), hints)
+
+    assert without.unmatched_track_rule_ids == [rule.rule_id]
+    assert finished.rules[0].apply_track_id == priority.apply_track_id

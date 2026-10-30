@@ -1,6 +1,7 @@
-"""공고 1건 처리(run_notice): 226 제주 기록(Upstage 응답 + GMS 출력)으로 끝까지 돈다. 크레딧 0.
+"""공고 1건 처리(run_notice): 제주 기록(Upstage 응답 + GMS 출력)으로 끝까지 돈다. 크레딧 0.
 
-GMS 기록이 있는 묶음(B04·B06·B07)은 기록을 돌려주고, 나머지 추출 대상 묶음은 빈 출력을 돌려준다
+GMS 기록이 있는 묶음(조건 B04·B06·B07은 226-v1, 데이터 B02·B03·B08과 선정방식은 230-v1)은 기록을
+돌려주고, 나머지 추출 대상 묶음은 빈 출력을 돌려준다
 (빠뜨린 조항은 검증이 UNSUPPORTED 규칙으로 만든다). 파싱은 기록된 Upstage 응답으로 조항을 만든다.
 DB 저장은 `-m db`(TEST_DATABASE_URL)일 때만 실제로 한다.
 """
@@ -94,7 +95,7 @@ class _ReplayByBundle:
         qna = self._document(b"qna-hwpx", DocumentKind.QNA)
         texts = {b.bundle_id: b.text for b in build_bundles(notice, [qna])}
         self.records = {}
-        for path in sorted((FIXTURES / "llm_outputs").glob("jeju-youth-purchase-B*.json")):
+        for path in sorted((FIXTURES / "llm_outputs").glob("jeju-youth-purchase-*.json")):
             record = json.loads(path.read_text("utf-8"))
             self.records[texts[record["bundle_id"]]] = list(record["attempts"])
         self.error = error
@@ -113,17 +114,18 @@ class _ReplayByBundle:
         if self.error is not None:
             raise self.error
         content = kwargs["messages"][0]["content"]
+        output_format = kwargs["output_format"]  # 조건 LLMExtraction · 데이터 LLMDataExtraction
         for text, attempts in self.records.items():
             if content.startswith(text) and attempts:
                 attempt = attempts.pop(0)
                 output = attempt["output"]
                 return SimpleNamespace(
-                    parsed_output=LLMExtraction.model_validate(output) if output else None,
+                    parsed_output=output_format.model_validate(output) if output else None,
                     stop_reason=attempt["stop_reason"],
                     usage=SimpleNamespace(**attempt["usage"]),
                     _request_id=attempt["request_id"],
                 )
-        empty = LLMExtraction(rules=[], lookup_tables=[], household_scopes=[], unextracted=[])
+        empty = output_format.model_validate({name: [] for name in output_format.model_fields})
         usage = SimpleNamespace(input_tokens=1000, output_tokens=10)
         return SimpleNamespace(
             parsed_output=empty, stop_reason="end_turn", usage=usage, _request_id="req_empty"
@@ -172,6 +174,29 @@ def test_points_rules_have_points_item(jeju_run) -> None:
     assert points and all(r.points_item for r in points)
 
 
+def test_data_objects_and_selection_method(jeju_run) -> None:
+    """230 기록: 임대조건 2(순위별 보증금), 공급 23호, 일정은 표 쪽만 남고, 선정방식은 경로 1개."""
+    result = jeju_run[0].result
+    track = result.apply_track[0].apply_track_id
+
+    [unit] = result.recruit_unit
+    assert (unit.name, unit.unit_kind, unit.recruit_group_id) == (
+        "제주시",
+        "HOUSE_GROUP",
+        result.recruit_group[0].recruit_group_id,
+    )
+    [allocation] = result.supply_allocation
+    assert (allocation.units, allocation.apply_track_id) == (23, track)
+    assert sorted(r.deposit for r in result.rent_condition) == [1_000_000, 2_000_000]
+    assert {r.market_rate_ratio.min for r in result.rent_condition} == {0.4, 0.5}
+    winner = next(s for s in result.schedule_item if s.event == "WINNER_ANNOUNCE")
+    assert winner.starts_at.isoformat() == "2026-12-14T16:00:00+09:00"  # 일정 그림의 11.02가 아니다
+    assert len({s.natural_key for s in result.schedule_item}) == len(result.schedule_item)
+    [method] = result.selection_method
+    assert method.apply_track_id == track and method.steps == ["RANK", "POINTS", "LOTTERY"]
+    assert method.waitlist_validity.value == 60
+
+
 def test_raw_files_and_report_go_to_object_store(jeju_run) -> None:
     run, deps = jeju_run
     keys = set(deps.store.objects)
@@ -189,7 +214,8 @@ def test_guide_bundles_are_not_extracted(jeju_run) -> None:
     assert not bundle_ids & {"B09", "B13", "B14", "B21", "B22", "B23"}
     # 서류 제출·통보 절차 문장으로만 올라오던 주택 범위·자산 산정 상세도 뺀다
     assert not bundle_ids & {"B18", "B19"}
-    assert bundle_ids == {"B01", "B04", "B06", "B07", "B15"}
+    # 조건 5개 + 데이터 3개(모집일정·임대조건·공급일정) + 선정방식 1개. 서류 묶음(B10·B11)은 286
+    assert bundle_ids == {"B01", "B04", "B06", "B07", "B15", "B02", "B03", "B08", "SELECTION"}
 
 
 def test_notice_parse_failure_saves_failed_revision() -> None:
@@ -240,6 +266,16 @@ def test_credit_limit_defers_before_next_bundle() -> None:
     assert run.status == RunStatus.DEFERRED and "1" in run.reason
     assert llm.calls <= 2  # 첫 묶음(1차 + 재추출)만 부르고 멈춘다
     assert saved == []
+    assert run.est_credits > 0  # 미뤄도 이미 쓴 크레딧을 남긴다
+
+
+def test_credit_limit_grows_with_pages() -> None:
+    deps = _deps(credit_limit=None, credit_base=2000, credit_per_page=500)
+    run = run_notice(_source(), deps)
+
+    # 공고문 29쪽 + Q&A 9쪽
+    assert run.report["credit_limit"] == 2000 + 500 * 38
+    assert _deps(credit_limit=7).find_credit_limit(64) == 7  # 직접 준 상한이 먼저다
 
 
 @pytest.mark.db
@@ -253,11 +289,23 @@ def test_saves_to_db_and_failed_reprocess_keeps_previous_revision(conn) -> None:
     assert first.saved is not None and first.saved.published
     counts = {
         table: conn.execute(f"SELECT count(*) AS n FROM {table}").fetchone()["n"]
-        for table in ("source_evidence", "assessment_rule", "evidence_link")
+        for table in (
+            "source_evidence",
+            "assessment_rule",
+            "evidence_link",
+            "rental_terms",
+            "notice_schedule",
+            "supply_allocation",
+        )
     }
     assert counts["source_evidence"] == len(first.result.clause)
     assert counts["assessment_rule"] == len(first.result.rule)
     assert counts["evidence_link"] > 0
+    assert counts["rental_terms"] == len(first.result.rent_condition) == 2
+    assert counts["notice_schedule"] == len(first.result.schedule_item) > 0
+    assert counts["supply_allocation"] == len(first.result.supply_allocation) == 1
+    saved = get_extraction_result(conn, NV)
+    assert saved.selection_method == first.result.selection_method  # 보조 객체(JSON)로 되읽힌다
 
     def failing_parse(document, content):
         raise DocumentParseError(ProcessingFailureDetail.PARSE_FAILED, "후처리 실패")
@@ -278,4 +326,6 @@ def test_llm_outputs_are_recorded_like_fixtures(jeju_run) -> None:
     )
 
     assert set(record) == set(fixture)
-    assert record["attempts"][0]["output"] == fixture["attempts"][0]["output"]
+    # 229 이전 fixture에는 뒤에 생긴 칸(선정방식 등)이 없어 모델로 기본값을 채워 비교한다
+    expected = LLMExtraction.model_validate(fixture["attempts"][0]["output"])
+    assert record["attempts"][0]["output"] == expected.model_dump(mode="json")

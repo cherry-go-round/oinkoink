@@ -8,6 +8,7 @@ from oinkoink_ai.validate.numbers import (
     list_const_numbers,
     list_const_strings,
     list_source_dates,
+    list_source_month_days,
     list_source_numbers,
 )
 
@@ -77,3 +78,14 @@ def test_date_format_helpers() -> None:
     assert not is_iso_date("2007-02-30")
     assert is_date_like("2007.10.02") and not is_iso_date("2007.10.02")
     assert not is_date_like("UNIVERSITY")
+
+
+def test_month_days_read_dates_without_year(make_clause) -> None:
+    clause = make_clause(
+        "C-aaaaaaaa-0001",
+        "청약신청 10.14(수) ~ 10.15(목), 발표 ‘26. 12. 14. 이후, 9월 21일",
+        ["■ 일정"],
+    )
+
+    found = list_source_month_days([clause])
+    assert {(10, 14), (10, 15), (12, 14), (9, 21)} <= found

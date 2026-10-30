@@ -89,6 +89,27 @@ def test_tier_headings_make_tracks(make_clause, make_document) -> None:
     assert prep.apply_tracks[0].apply_unit == ApplyUnit.HOUSE_TYPE  # "모집단위" 낱말 없음
 
 
+def test_sh_tier_headings_without_tier_word(make_clause, make_document) -> None:
+    """230 SH 행복주택: 계층 이름이 여러 낱말이거나 "계층"이 없는 번호 제목도 계층이다."""
+    path = ["신청 자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "공통", [*path, "4-1 공통 신청자격", "▶ 소득기준"]),
+        make_clause(
+            "C-aaaaaaaa-0002", "신혼", [*path, "4-4 (예비)신혼부부 · 한부모가족 계층", "○ 일반공급"]
+        ),
+        make_clause("C-aaaaaaaa-0003", "고령자", [*path, "4-5 고령자", "○ 우선공급"]),
+        make_clause("C-aaaaaaaa-0004", "주거급여", [*path, "4-6 주거급여수급자", "○ 일반공급"]),
+        make_clause("C-aaaaaaaa-0005", "서류", ["계층별 제출 서류", "▶ 대학생"]),  # 번호 없음
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
+
+    assert [(t.natural_key, t.source_label) for t in prep.apply_tracks] == [
+        ("NEWLYWED|GENERAL|DEFAULT", "(예비)신혼부부 · 한부모가족"),
+        ("ELDERLY|PRIORITY|DEFAULT", "고령자"),
+        ("OTHER|GENERAL|DEFAULT|주거급여수급자", "주거급여수급자"),
+    ]
+
+
 def test_title_without_target_word_is_other(make_clause, make_document) -> None:
     clauses = [make_clause("C-aaaaaaaa-0001", "모집공고일은 2026.10.02", [])]
     prep = build_notice_prep(make_document(clauses), _meta("2026년 2차 매입임대 모집"))

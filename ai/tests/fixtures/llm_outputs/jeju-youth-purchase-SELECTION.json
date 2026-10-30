@@ -1,0 +1,38 @@
+{
+  "bundle_id": "SELECTION",
+  "section_path": [
+    "선정방식"
+  ],
+  "model": "claude-sonnet-5-5",
+  "prompt_version": "230-v1",
+  "attempts": [
+    {
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8178,
+        "output_tokens": 332
+      },
+      "request_id": "req_011CgXud8opmDAjWWovPaK9i",
+      "output": {
+        "selection_methods": [
+          {
+            "apply_track_label": "YOUTH|GENERAL|DEFAULT",
+            "steps": [
+              "RANK",
+              "POINTS",
+              "LOTTERY"
+            ],
+            "detail_json": "{\"tie_breaker\":\"배점 합산 총점이 높은 순으로 선정하되, 동일 점수인 경우 각 호의 순서에 따라 점수가 높은 순으로 선정하고 경합 발생 시 추첨으로 우선순위 결정\",\"rank_mode\":\"APPLICANT_CHOICE\",\"rank_changeable\":false,\"waitlist_validity\":{\"value\":60,\"unit\":\"DAYS\",\"start_event\":\"WINNER_ANNOUNCE\"}}",
+            "evidence_clause_ids": [
+              "C-b40127b8-0008",
+              "C-b40127b8-0029",
+              "C-b40127b8-0032",
+              "C-b40127b8-0039",
+              "C-b40127b8-0040"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
