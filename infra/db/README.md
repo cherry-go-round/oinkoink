@@ -42,7 +42,7 @@
 
    - 이 파일은 사람이 `docker compose`를 실행할 때만 읽는다. 자동 배포(`gitlab-runner`)는 읽지 않으므로 `600`이면 된다.
 
-2. compose 파일을 서버 폴더 `/opt/oinkoink/db`로 가져온다. 머지된 파일은 배포 Runner가 서버에 받아 둔 저장소에서 복사한다(`infra/nginx/README.md` "서버 반영"과 같은 방식).
+2. compose 파일을 서버 폴더 `/opt/oinkoink/db`로 가져온다. 머지된 파일은 배포 Runner가 서버에 받아 둔 저장소에서 복사한다.
 
    ```bash
    # 배포 Runner가 받아 둔 저장소 찾기
