@@ -5,6 +5,7 @@
 그래서 지우기 동작이 없다.
 """
 
+from pathlib import Path
 from typing import Any, Protocol
 
 import boto3
@@ -101,6 +102,36 @@ class MemoryObjectStore:
 
     def save_object(self, key: str, body: bytes, content_type: str) -> None:
         self.objects[key] = body
+
+
+class FileObjectStore:
+    """로컬 폴더 저장소(키 = 하위 경로). `run-local`이 같은 파일의 Upstage 응답을 다시 쓰게 한다.
+
+    실제 S3에 쓰지 않고 로컬에서 실행해 볼 때만 쓴다.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self._root = root
+
+    def _path(self, key: str) -> Path:
+        path = (self._root / key).resolve()
+        if not path.is_relative_to(self._root.resolve()):
+            raise ValueError(f"저장소 밖을 가리키는 키: {key}")
+        return path
+
+    def has_object(self, key: str) -> bool:
+        return self._path(key).is_file()
+
+    def get_object(self, key: str) -> bytes:
+        try:
+            return self._path(key).read_bytes()
+        except FileNotFoundError:
+            raise ObjectNotFoundError(key) from None
+
+    def save_object(self, key: str, body: bytes, content_type: str) -> None:
+        path = self._path(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
 
 
 def _to_service_error(error: Exception, operation: str) -> ExternalServiceError:

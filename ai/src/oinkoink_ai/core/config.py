@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     gms_filter_model: str = "claude-haiku-5-5"
     gms_timeout_seconds: float = 300.0
     gms_max_retries: int = 2
+    # 추출 호출의 일시 오류(429·5xx·연결) 재시도 횟수. 추출은 SDK 재시도를 끄고 여기서 센다(229)
+    gms_retry_attempts: int = 3
+    # 공고 1건 추출 크레딧 상한(추정치). 넘으면 남은 묶음을 부르지 않고 다음 배치로 미룬다(229)
+    gms_notice_credit_limit: int = 20000
 
     # Upstage Document Parse
     upstage_api_key: SecretStr | None = None
@@ -58,6 +62,9 @@ class Settings(BaseSettings):
     judgment_detail_timeout_seconds: float = 1.5
     judgment_batch_timeout_seconds: float = 3.0
     judgment_max_concurrency: int = 4
+
+    # ai-worker가 대기 배치를 보는 간격(초)
+    worker_poll_seconds: float = 30.0
 
     log_level: str = "INFO"
 

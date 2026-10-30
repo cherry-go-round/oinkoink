@@ -26,8 +26,24 @@ MIN_CHARS = 300  # 이보다 짧은 묶음은 바로 뒤 형제 묶음에 합친
 _BOUNDARY_LEVEL = 2  # ○·■ 단계까지를 묶음 경계로 쓴다
 _FOOTNOTE_TOP = 0.8  # 쪽 아래 이 높이 밑에서 시작하는 *·※ 블록을 그 쪽의 각주로 본다
 
-# 안내 묶음을 조건으로 올리는 금지 문형(P3 ②)
-_PROHIBITION = re.compile(r"신청할\s*수\s*없|불가|부적격|당첨\s*취소|제외|중복")
+# 안내 묶음을 조건으로 올리는 금지 문형(P3 ②). 신청·자격에 걸리는 문형만 본다(229).
+# "불가"·"제외"·"중복" 낱말 하나만으로 올리면 서류 접수 방법("접수 불가")·산정 예외("가액에서
+# 제외함")·동의서("중복입주 확인")까지 올라왔다(226 제주: 대상 12묶음 중 6개)
+_PROHIBITION = re.compile(
+    r"신청(?:이|은|을|이\s*모두)?\s*(?:할\s*수\s*없|불가(?!능))"
+    r"|중복\s*신청|당첨\s*(?:취소|무효)|부적격|무효\s*처리"
+    r"|(?:대상|범위|자격)에서\s*제외"
+)
+# 동의서·서식 절은 금지 문형이 있어도 올리지 않는다(동의 거부 시 불이익 안내는 판정 규칙이 아니다)
+_FORM_TITLE = re.compile(r"개인정보|민감정보|제\s*3\s*자\s*제공|동의서|동의\s*여부|서식|각서")
+# 금지 문형이 있어도 서류 제출·통보·동의 절차를 말하는 문장이면 판정 규칙이 아니다
+# (서류요건·안내, 230). 229 제주 실측: "부적격자로 통보받은 날부터…"(주택 범위), "동의서를
+# 제출하지 않으면 신청이 불가"(자산 산정 상세) 두 문장 때문에 규칙 0개 묶음 2개가 올라와
+# 공고 크레딧의 35%를 썼다
+_PROCEDURAL = re.compile(r"제출|통보|서류|동의|첨부|발급")
+# 문장 경계: "~다.", 글머리표, 조항 경계([C-… 줄).
+# 조항 안의 줄바꿈은 문장 중간일 수 있어 끊지 않는다
+_SENTENCE_END = re.compile(r"(?<=다\.)\s*|•|\n(?=\[C-)")
 # 공통 기준 절: (묶음 글에 이 말이 나오면, 제목이 이 꼴인 절을 붙인다). 제목은 기호를 지우고 본다
 _CRITERIA_LINKS = [
     (re.compile(r"월평균\s*소득|소득\s*기준"), re.compile(r"소득(?:자산)?기준")),
@@ -224,9 +240,18 @@ def _merge_short_units(units: list[_Unit]) -> list[_Unit]:
 
 def _classify(section_path: list[str], own_text: str) -> tuple[ClauseKind, str]:
     kind = classify_clause_kind(section_path)
-    if kind == ClauseKind.GUIDE and _PROHIBITION.search(own_text):
+    is_form = any(_FORM_TITLE.search(title) for title in section_path)
+    if kind == ClauseKind.GUIDE and not is_form and _has_prohibition(own_text):
         return ClauseKind.CONDITION, "PROHIBITION"
     return kind, "TITLE_WORDS"
+
+
+def _has_prohibition(text: str) -> bool:
+    """신청·자격을 막는 문장이 하나라도 있는지. 절차(제출·통보·동의) 문장은 세지 않는다."""
+    return any(
+        _PROHIBITION.search(sentence) and not _PROCEDURAL.search(sentence)
+        for sentence in _SENTENCE_END.split(text)
+    )
 
 
 # 참조

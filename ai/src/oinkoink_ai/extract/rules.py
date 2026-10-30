@@ -2,9 +2,12 @@
 
 - 호출: GMS Claude(`gms_extract_model`, effort medium), `messages.parse` + `LLMExtraction`.
 - 추출 호출은 SDK 재시도를 끈다(`create_extract_client`). GMS가 늦게 답할 때 SDK가 다시
-  보내면 앞 요청도 과금됐다(PoC 154, 10/26). 타임아웃·429·5xx는
-  `ExternalServiceError(retryable=True)`로 올리고, 다시 부를지는 배치(229)가 정한다.
-  여기서 다시 부르는 것은 검증 실패 때의 재추출 1회뿐이다.
+  보내면 앞 요청도 과금됐다(PoC 154, 10/26). 그래서 일시 오류 재시도는 여기서 한다(229):
+  429·5xx·연결 오류만 `max_attempts`번까지(지수 대기). 타임아웃은 GMS가 이미 처리 중일 수 있어
+  다시 보내지 않는다. 남은 오류는 `ExternalServiceError(retryable=True)`로 올리고, 그 공고를
+  다음 배치로 미룰지는 worker가 정한다.
+- 검증 실패 때의 재추출은 1회다. 재추출 호출이 오류로 끝나면 이미 과금된 1차 결과를 버리지 않고
+  그것으로 마친다(`retry_error`에 이유).
 - 거절(refusal)·출력 길이 초과(max_tokens)·출력 형식 불통과는 묶음 전체의 SCHEMA_INVALID로
   보고 재추출한다.
 - `validate`: 변환된 결과를 받아 실패 목록을 돌려주는 함수. 검증(227
@@ -14,12 +17,19 @@
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 import anthropic
 from pydantic import ValidationError
+from tenacity import (
+    RetryCallState,
+    Retrying,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from oinkoink_ai.core.config import Settings
 from oinkoink_ai.core.errors import ExternalServiceError
@@ -33,7 +43,12 @@ from oinkoink_ai.extract.convert import (
     convert_extraction,
 )
 from oinkoink_ai.extract.llm_models import LLMExtraction
-from oinkoink_ai.extract.prompts import PROMPT_VERSION, build_retry_message, build_system_prompt
+from oinkoink_ai.extract.prompts import (
+    PROMPT_VERSION,
+    build_bundle_message,
+    build_retry_message,
+    build_system_prompt,
+)
 from oinkoink_ai.schema.codes import FailureReason
 from oinkoink_ai.schema.models import HouseholdScope, LookupTable, Rule
 
@@ -62,6 +77,8 @@ class LLMCallRecord:
     est_credits: int
     request_id: str | None
     rule_count: int | None = None  # 변환된 규칙 수(출력이 없으면 None). 재추출 뒤 급감 검사(P6 ⑩)
+    # 구조화 출력 원본(LLMExtraction JSON). 처리 기록 runs/와 fixture(llm_outputs/)에 남긴다(229)
+    output: dict[str, Any] | None = None
 
 
 @dataclass
@@ -76,6 +93,7 @@ class BundleExtraction:
     is_output_missing: bool = False  # 재추출까지 출력을 얻지 못함. 검증(227)이 UNSUPPORTED 규칙으로
     keys: dict[str, str] = field(default_factory=dict)  # 스키마 id → LLM 임시 키(마지막 시도)
     track_labels: dict[str, str] = field(default_factory=dict)  # 규칙 id → 경로 표기
+    retry_error: str | None = None  # 재추출 호출이 오류로 끝나 1차 결과를 썼으면 그 이유
 
     @property
     def est_credits(self) -> int:
@@ -94,26 +112,42 @@ def extract_rules(
     model: str,
     notice_version_id: str,
     validate: Validator | None = None,
+    track_lines: Sequence[str] = (),
+    max_attempts: int = 3,
+    wait_multiplier: float = 5.0,
 ) -> BundleExtraction:
-    """조건 묶음 1개에서 규칙·값참조표·세대범위를 뽑는다. 실패하면 이유를 붙여 1회만 다시 뽑는다."""
+    """조건 묶음 1개에서 규칙·값참조표·세대범위를 뽑는다. 실패하면 이유를 붙여 1회만 다시 뽑는다.
+
+    `track_lines`: P2c 경로 목록("경로 키: 원문 표기"). 입력 끝에 붙여 경로 키로 쓰게 한다.
+    1차 호출이 재시도 뒤에도 오류면 `ExternalServiceError`를 올린다(그 묶음은 결과가 없다).
+    """
     system = build_system_prompt()
-    first = _run_attempt(1, bundle.text, bundle, llm, model, system, notice_version_id, validate)
+    call_llm = _Caller(llm, model, system, max_attempts, wait_multiplier)
+    content = build_bundle_message(bundle.text, track_lines)
+    first = _run_attempt(1, content, bundle, call_llm, notice_version_id, validate)
     attempts = [first]
     final = first
+    retry_error = None
     if first.failures:
         lines = [failure.describe() for failure in first.failures]
-        retry_text = build_retry_message(bundle.text, lines)
-        second = _run_attempt(
-            2, retry_text, bundle, llm, model, system, notice_version_id, validate
-        )
-        attempts.append(second)
-        # 재추출이 출력을 못 내면 1차 결과를 쓴다
-        if second.converted is not None or first.converted is None:
-            final = second
+        retry_text = build_retry_message(content, lines)
+        try:
+            second = _run_attempt(2, retry_text, bundle, call_llm, notice_version_id, validate)
+        except ExternalServiceError as error:
+            if first.converted is None:
+                raise
+            retry_error = str(error)
+            logger.warning("extract %s 재추출 실패, 1차 결과를 쓴다: %s", bundle.bundle_id, error)
+        else:
+            attempts.append(second)
+            # 재추출이 출력을 못 내면 1차 결과를 쓴다
+            if second.converted is not None or first.converted is None:
+                final = second
     result = BundleExtraction(
         bundle_id=bundle.bundle_id,
         failures=final.failures,
         calls=[attempt.call for attempt in attempts],
+        retry_error=retry_error,
     )
     if final.converted is None:
         result.is_output_missing = True
@@ -145,37 +179,85 @@ class _Attempt:
     failures: list[ObjectFailure]
 
 
+class _GMSError(ExternalServiceError):
+    """`resend`: 같은 요청을 바로 다시 보내도 되는지(타임아웃은 GMS가 처리 중일 수 있어 아니다)."""
+
+    def __init__(
+        self, message: str, status_code: int | None, *, retryable: bool, resend: bool = True
+    ):
+        super().__init__("GMS", message, status_code=status_code, retryable=retryable)
+        self.resend = retryable and resend
+
+
+class _Caller:
+    """GMS 호출 1회(일시 오류 재시도 포함). 출력 형식 불통과는 응답 없음(None)으로 돌려준다."""
+
+    def __init__(
+        self,
+        llm: anthropic.Anthropic,
+        model: str,
+        system: str,
+        max_attempts: int,
+        wait_multiplier: float,
+    ):
+        self.model = model
+        self._llm = llm
+        self._system = system
+        self._retrying = Retrying(
+            stop=stop_after_attempt(max_attempts),
+            wait=wait_exponential(multiplier=wait_multiplier, max=60),
+            retry=retry_if_exception(_is_resendable),
+            before_sleep=_log_retry,
+            reraise=True,
+        )
+
+    def __call__(self, content: str) -> Any:
+        return self._retrying(self._call_once, content)
+
+    def _call_once(self, content: str) -> Any:
+        try:
+            return self._llm.messages.parse(
+                model=self.model,
+                max_tokens=MAX_TOKENS,
+                system=self._system,
+                messages=[{"role": "user", "content": content}],
+                output_config={"effort": EFFORT},
+                output_format=LLMExtraction,
+            )
+        except anthropic.APIStatusError as error:
+            status = error.status_code
+            raise _GMSError(
+                f"HTTP {status}", status, retryable=status == 429 or status >= 500
+            ) from None
+        except anthropic.APITimeoutError:
+            raise _GMSError("APITimeoutError", None, retryable=True, resend=False) from None
+        except anthropic.APIConnectionError as error:
+            raise _GMSError(type(error).__name__, None, retryable=True) from None
+        except (ValidationError, json.JSONDecodeError):
+            return None  # 출력이 형식에 맞지 않음(잘린 JSON 등)
+
+
+def _is_resendable(error: BaseException) -> bool:
+    return isinstance(error, _GMSError) and error.resend
+
+
+def _log_retry(state: RetryCallState) -> None:
+    error = state.outcome.exception() if state.outcome else None
+    status = getattr(error, "status_code", None)
+    logger.warning("GMS 재시도 %d회째 (status=%s)", state.attempt_number, status)
+
+
 def _run_attempt(
     attempt: int,
     content: str,
     bundle: Bundle,
-    llm: anthropic.Anthropic,
-    model: str,
-    system: str,
+    call_llm: _Caller,
     notice_version_id: str,
     validate: Validator | None,
 ) -> _Attempt:
     started = time.monotonic()
-    try:
-        response = llm.messages.parse(
-            model=model,
-            max_tokens=MAX_TOKENS,
-            system=system,
-            messages=[{"role": "user", "content": content}],
-            output_config={"effort": EFFORT},
-            output_format=LLMExtraction,
-        )
-    except anthropic.APIStatusError as error:
-        status = error.status_code
-        raise ExternalServiceError(
-            "GMS", f"HTTP {status}", status_code=status, retryable=status == 429 or status >= 500
-        ) from None
-    except anthropic.APIConnectionError as error:  # 타임아웃 포함
-        raise ExternalServiceError(
-            "GMS", type(error).__name__, status_code=None, retryable=True
-        ) from None
-    except (ValidationError, json.JSONDecodeError):
-        response = None  # 출력이 형식에 맞지 않음(잘린 JSON 등)
+    response = call_llm(content)
+    model = call_llm.model
     call = _record_call(attempt, model, response, time.monotonic() - started)
     output = _find_output(response)
     if output is None:
@@ -183,7 +265,7 @@ def _run_attempt(
         failure = ObjectFailure(BUNDLE_TARGET, FailureReason.SCHEMA_INVALID, why)
         return _Attempt(call, None, [failure])
     converted = convert_extraction(output, bundle, notice_version_id=notice_version_id)
-    call = replace(call, rule_count=len(converted.rules))
+    call = replace(call, rule_count=len(converted.rules), output=output.model_dump(mode="json"))
     failures = list(converted.failures)
     if validate is not None:
         failures += validate(converted, bundle)
