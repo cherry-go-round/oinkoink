@@ -13,7 +13,7 @@
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from oinkoink_ai.parse.clause_kind import classify_clause_kind
 from oinkoink_ai.parse.document import ClauseExtra
@@ -62,6 +62,31 @@ _REF_PATTERNS = [
     (re.compile(r"(\d{1,3})\s*쪽"), "쪽"),
     (re.compile(r"공고문\s*\(([^)]{2,40})\)\s*(?:을|를)?\s*참고"), "절 이름"),
 ]
+# 데이터 묶음 중 뽑는 절(230): 일정·임대조건·공급. 서류 절은 S15P31A303-286이 뽑는다
+_DATA_TARGET_TITLE = re.compile(
+    r"일정|임대\s*조건|임대료|보증금|임대\s*대상|공급\s*(?:개요|현황|대상|호수)|모집\s*지역|지원\s*한도"
+)
+_DOC_TITLE = re.compile(r"서류|별표")
+# 안내 절 안의 일정 줄: "■ 신청기간 : …", "○ 서류심사대상자 발표 : …", "입주대상자 선정안내 : …"
+_SCHEDULE_LINE = re.compile(
+    r"^[\s■□○◯▶▷•\-]*(?:신청|접수|청약|모집)\s*(?:기간|일정|일시)\s*[:：]"
+    r"|(?:발표|선정\s*안내)\s*[:：]",
+    re.MULTILINE,
+)
+# 데이터 묶음은 행마다 객체가 나와 출력이 길다(SH 임대 대상 표 5쪽·2만 자). 이보다 길면 조항
+# 경계에서 나눈다. 조항 1개가 이보다 길면 그대로 둔다
+DATA_MAX_CHARS = 8000
+# 선정방식 묶음(공고당 1개, 230): 조건 묶음에서 선정 문형이 있는 본문 조항만 모은다. 조건·데이터
+# 출력 형식이 GMS grammar 크기 제한에 닿아 선정방식을 따로 부른다(llm_models.LLMSelectionMethod)
+SELECTION_BUNDLE_ID = "SELECTION"
+SELECTION_MAX_CHARS = 12000
+_SELECTION = re.compile(
+    r"추첨|경합|다득점|동일\s*순위|입주자\s*선정|선정\s*(?:방법|순서|기준|방식)|순위\s*(?:변경|선택)"
+    r"|예비\s*입주자.{0,30}(?:순번|자격|유지|소멸)|우선\s*공급.{0,20}\d+\s*%|미달.{0,10}(?:전환|공급)"
+)
+# 절 제목(마지막 단계)이 이 꼴이면 그 절 조항을 모두 넣는다
+# (순위표 행은 "1순위"뿐이라 문형으로 못 찾는다)
+_SELECTION_TITLE = re.compile(r"순위|선정\s*(?:기준|방법|방식)|입주자\s*선정|경합|추첨")
 _QNA_QUESTION = re.compile(r"^\s*(\d{1,2})\s+\S")  # Q&A 질문 머리 "1 청년 매입임대주택 …"
 _NOTE_MARK = re.compile(r"^\s*[*＊※]")
 _TITLE_NOISE = re.compile(r"^[\s○◯■□▷▶•ㆍ·\-\d.)]+|[\s·ㆍ:]")
@@ -172,6 +197,9 @@ def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()
         _attach_references(bundle, index, titles, definitions, own_text, notice.document_kind)
         bundles.append(bundle)
     _mark_skips(bundles, titles)
+    _promote_schedule_guides(bundles, index)
+    bundles = _split_long_data(bundles, index)
+    selection = _build_selection_bundle(bundles, index)
     for bundle in bundles:
         bundle.text = _render_bundle(bundle, index)
         bundle.evidence_ids = frozenset(
@@ -179,7 +207,55 @@ def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()
             for top in [*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)]
             for cid in index.list_descendant_ids(top)
         )
+    if selection is not None:
+        selection.text = _render_selection(selection, index)
+        bundles.append(selection)
     return bundles
+
+
+def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | None:
+    """조건 묶음에서 선정 문형이 있는 본문 조항만 모은 선정방식 묶음(230). 없으면 None."""
+    picked: list[str] = []
+    total = 0
+    for bundle in bundles:
+        if bundle.clause_kind != ClauseKind.CONDITION:
+            continue
+        for clause_id in bundle.clause_ids:
+            ids = index.list_descendant_ids(clause_id)
+            text = "\n".join(index.clauses[i].text for i in ids)
+            path = index.clauses[clause_id].section_path
+            titled = bool(path) and bool(_SELECTION_TITLE.search(path[-1]))
+            if clause_id in picked or not (titled or _SELECTION.search(text)):
+                continue
+            if total + len(text) > SELECTION_MAX_CHARS:
+                break
+            picked.append(clause_id)
+            total += len(text)
+    if not picked:
+        return None
+    pages = {index.clauses[i].page_index for i in picked}
+    return Bundle(
+        bundle_id=SELECTION_BUNDLE_ID,
+        clause_kind=ClauseKind.CONDITION,
+        kind_basis=SELECTION_BUNDLE_ID,
+        section_path=["선정방식"],
+        page_indexes=sorted(p for p in pages if p is not None),
+        clause_ids=picked,
+        evidence_ids=frozenset(i for cid in picked for i in index.list_descendant_ids(cid)),
+    )
+
+
+def _render_selection(bundle: Bundle, index: _Index) -> str:
+    """조항마다 원래 절 제목을 붙인다(계층·공급구분을 알아야 경로를 고른다)."""
+    lines = [f"## {bundle.bundle_id} 선정에 관한 조항"]
+    section: list[str] | None = None
+    for clause_id in bundle.clause_ids:
+        path = index.clauses[clause_id].section_path
+        if path != section:
+            lines.append(f"### {' > '.join(path) or '(제목 없음)'}")
+            section = path
+        lines += _render_clause(clause_id, index, indent="")
+    return "\n".join(lines)
 
 
 def relabel_clause_kinds(clauses: Iterable[Clause], bundles: Sequence[Bundle]) -> list[Clause]:
@@ -411,11 +487,67 @@ def _resolve_qna(qna: list[Clause], target: str) -> list[str]:
     return found
 
 
+def _promote_schedule_guides(bundles: list[Bundle], index: _Index) -> None:
+    """일정 줄("■ 신청기간 : 2026. 02. 24. …")이 있는 안내 묶음을 데이터 추출 대상으로 올린다.
+
+    일정표 절이 없는 공고도 일정을 뽑는다(230 청년 전세임대: 신청기간이 "신청절차" 안내 절에 있음).
+    """
+    for bundle in bundles:
+        if bundle.clause_kind != ClauseKind.GUIDE:
+            continue
+        texts = (
+            index.clauses[i].text for c in bundle.clause_ids for i in index.list_descendant_ids(c)
+        )
+        if any(_SCHEDULE_LINE.search(text) for text in texts):
+            bundle.clause_kind = ClauseKind.DATA
+            bundle.kind_basis = "SCHEDULE_LINE"
+            bundle.skip_reason = None
+
+
+def _split_long_data(bundles: list[Bundle], index: _Index) -> list[Bundle]:
+    """추출할 데이터 묶음이 DATA_MAX_CHARS를 넘으면 조항 경계에서 나눈다(B12 → B12-1, B12-2)."""
+    result: list[Bundle] = []
+    for bundle in bundles:
+        if bundle.clause_kind != ClauseKind.DATA or not bundle.is_extract_target:
+            result.append(bundle)
+            continue
+        sizes = [
+            sum(len(index.clauses[i].text) for i in index.list_descendant_ids(cid))
+            for cid in bundle.clause_ids
+        ]
+        chunks: list[list[str]] = [[]]
+        total = 0
+        for clause_id, size in zip(bundle.clause_ids, sizes, strict=True):
+            if chunks[-1] and total + size > DATA_MAX_CHARS:
+                chunks.append([])
+                total = 0
+            chunks[-1].append(clause_id)
+            total += size
+        if len(chunks) == 1:
+            result.append(bundle)
+            continue
+        for n, chunk in enumerate(chunks, 1):
+            pages = {index.clauses[i].page_index for i in chunk}
+            result.append(
+                replace(
+                    bundle,
+                    bundle_id=f"{bundle.bundle_id}-{n}",
+                    clause_ids=chunk,
+                    page_indexes=sorted(p for p in pages if p is not None),
+                )
+            )
+    return result
+
+
 def _mark_skips(bundles: list[Bundle], titles: dict[str, list[str]]) -> None:
-    """226이 조건 추출을 하지 않는 묶음에 이유를 단다."""
+    """추출하지 않는 묶음에 이유를 단다. 데이터 묶음은 일정·임대조건·공급 절만 뽑는다(230)."""
     for bundle in bundles:
         if bundle.clause_kind == ClauseKind.DATA:
-            bundle.skip_reason = "데이터 묶음(230에서 추출)"
+            title = " ".join(bundle.section_path)
+            if _DOC_TITLE.search(title):
+                bundle.skip_reason = "서류 묶음(S15P31A303-286)"
+            elif not _DATA_TARGET_TITLE.search(title):
+                bundle.skip_reason = "데이터 묶음(일정·임대조건·공급 절이 아님)"
         elif bundle.clause_kind == ClauseKind.GUIDE:
             bundle.skip_reason = "안내 묶음"
     for bundle in bundles:

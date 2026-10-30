@@ -34,8 +34,10 @@ class Settings(BaseSettings):
     gms_max_retries: int = 2
     # 추출 호출의 일시 오류(429·5xx·연결) 재시도 횟수. 추출은 SDK 재시도를 끄고 여기서 센다(229)
     gms_retry_attempts: int = 3
-    # 공고 1건 추출 크레딧 상한(추정치). 넘으면 남은 묶음을 부르지 않고 다음 배치로 미룬다(229)
-    gms_notice_credit_limit: int = 20000
+    # 공고 1건 추출 크레딧 상한(추정치) = 기본 + 쪽당 × 문서 쪽수. 넘으면 남은 묶음을 부르지 않고
+    # 다음 배치로 미룬다(229). 쪽수에 비례하게 둔다(230 실측: 쪽당 약 200~520, SH 64쪽 약 3.3만)
+    gms_notice_credit_base: int = 2000
+    gms_notice_credit_per_page: int = 500
 
     # Upstage Document Parse
     upstage_api_key: SecretStr | None = None

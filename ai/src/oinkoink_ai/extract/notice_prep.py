@@ -54,7 +54,11 @@ _APPLICANT_WORDS: tuple[tuple[str, ApplicantType], ...] = (
     ("어르신", ApplicantType.ELDERLY),
     ("일반", ApplicantType.GENERAL),
 )
-_TIER = re.compile(r"(\S+?)\s*계층")
+# "4-2 대학생 계층", "4-4 (예비)신혼부부 · 한부모가족 계층" → 계층 앞 제목 전체(번호 제외)
+_TIER = re.compile(r"(.+?)\s*계층")
+# 번호 붙은 계층 제목에 "계층"이 없는 꼴: "4-5 고령자", "4-6 주거급여수급자"(230 SH 행복주택)
+_NUMBERED_TIER = re.compile(r"^\s*\d+\s*-\s*\d+\s+(.+?)\s*$")
+_TIER_NUMBER = re.compile(r"^\s*[\d\-.)]+\s*")
 _SUPPLY_WORDS: tuple[tuple[str, SupplyClass], ...] = (
     ("우선공급", SupplyClass.PRIORITY),
     ("일반공급", SupplyClass.GENERAL),
@@ -214,10 +218,9 @@ def _list_tier_tracks(
     """제목 계층의 "○○ 계층" × 공급구분. 계층이 없으면 빈 목록."""
     found: dict[tuple[str, SupplyClass], list[str]] = {}
     for clause in clauses:
-        tier = next((m for title in clause.section_path if (m := _TIER.search(title))), None)
-        if tier is None:
+        label = next((t for title in clause.section_path if (t := _find_tier(title))), None)
+        if label is None:
             continue
-        label = tier.group(1).strip("0123456789-.) ")
         supply = SupplyClass.GENERAL
         for title in clause.section_path:
             for word, code in _SUPPLY_WORDS:
@@ -229,6 +232,24 @@ def _list_tier_tracks(
         _, applicant = _find_applicant(label)
         result.append((label, applicant, supply, clause_ids[:2]))
     return result
+
+
+def _find_tier(title: str) -> str | None:
+    """계층 제목이면 계층 이름(번호 제외), 아니면 None.
+
+    "○○ 계층" 꼴, 또는 번호 붙은 제목("4-5 고령자")에 대상 낱말·"수급자"가 있고 "자격"·"공급"이
+    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다).
+    """
+    if match := _TIER.search(title):
+        return _TIER_NUMBER.sub("", match.group(1)).strip() or None
+    match = _NUMBERED_TIER.match(title)
+    if match is None:
+        return None
+    label = match.group(1)
+    if "자격" in label or "공급" in label:
+        return None
+    _, applicant = _find_applicant(label)
+    return label if applicant != ApplicantType.OTHER or "수급자" in label else None
 
 
 def _find_applicant(text: str) -> tuple[str | None, ApplicantType]:
