@@ -75,6 +75,13 @@ public class AssessmentRecordMapper {
             context.fieldsToAsk(), context.applies(), null);
     }
 
+    /**
+     * 기록을 만든 판정 요청. 세대원 관계로 물을 칸 이름을 붙일 때 쓴다(-280).
+     */
+    public JudgmentDetailRequest readRequest(AssessmentRecord record) {
+        return mapper.readValue(record.getAssessmentInputJson(), JudgmentDetailRequest.class);
+    }
+
     public Judged readJudged(AssessmentRecord record) {
         return mapper.readValue(record.getAssessmentContextJson(), StoredContext.class).judged();
     }

@@ -8,7 +8,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | --- | --- |
 | `dto/` | 판정 API 요청·응답 record. 칸은 `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case |
 | `client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`(결과 유형), `JudgmentRequestFactory`(요청 스냅샷 조립), `JudgmentJsonMapper`(판정 API 전용 JSON 변환기) |
-| `controller/`, `service/`, `dto/response/` | 화면용 판정 결과 조회 API(-176). 아래 「판정 결과 조회 API」 |
+| `controller/`, `service/`, `dto/response/` | 화면용 판정 결과 조회 API(-176)와 경로 화면 값·다건 조회(-280). 아래 「판정 결과 조회 API」 |
 | `entity/`, `repository/` | 판정 기록(`housing.assessment_record`)과 재사용 판단에 쓰는 회원·공고 버전 조회(-236). 아래 「판정 기록·재사용」 |
 
 설정은 `global/config/JudgmentClientProperties`(`oinkoink.judgment.*`)와 `JudgmentClientConfig`에 있다.
@@ -48,6 +48,8 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - DB에 없는 공고 버전 id는 404다
 - 결과 칸(`notice`·`tracks`·`fieldsToAsk`)은 `JUDGED`일 때, 또는 `UPDATING`·`FAILED`인데 이전 기록이 있을 때(`previousResult: true`)만 채운다. 실패·미지원에 "지원 불가"가 나오지 않게 한다
 - `judgedAt`(결과를 계산한 시각)·`usesApplyDate`(신청일 기준 = "오늘 신청 기준")는 결과 칸이 있을 때만 채운다
+- `unitCountLabel`: "지원 가능 n / 전체 m". 모집단위가 하나면 null(-280)
+- `previousBasisLabel`: 이전 기준 결과의 "MM.DD 공고 기준"(그 기록 공고 버전의 `notice_date`). 공고일을 모르면 null(-280)
 
 | `judgmentStatus` | 언제 |
 | --- | --- |
@@ -60,6 +62,29 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 사용자·프로필 테이블이 없어 `DevProfileStore`(임시)가 `src/main/resources/dev/profiles/<userId>.json`에서 판정 요청 모양의 `person`과 공고 버전 id별 답(`notices`)을 읽는다. 민수(-183 예시 01과 같은 값)가 `minsu`다.
 
 회원의 프로필 버전은 `member.input_version`으로 덮어 보낸다.
+
+### 경로 화면 값 (-280)
+
+`tracks[].view`는 02 경로 결과 변형 하나에 필요한 값이다. `TrackJudgmentAssembler`가 판정 응답에서 만들고, 문장은 `JudgmentPhrases`의 정해진 틀로만 만든다(LLM 없음, -270 D18).
+
+| `result` | 채우는 칸 | 예 |
+| --- | --- | --- |
+| `ELIGIBLE` | `rankCardOpen: true`, `otherRankHint` | "지원 가능 (3순위) · 부모 소득을 입력하면 2순위 가능 여부 확인" |
+| `NEEDS_INPUT` | `metConditions`(종합 반영 충족 조건), `askCount` | "추가 확인이 필요해요 (3)" |
+| `NEEDS_REVIEW` | `reviewReason`(사유 코드 → U4 3절 문구) | "공고문에서 이 기준을 찾지 못했어요" |
+| `INELIGIBLE` | `unmetCondition`(결과를 낸 NOT_MET 조건 하나) | "충족하지 못한 조건: …" |
+
+- `headline` = `summary` + " · " + `otherRankHint`(있을 때)
+- 다른 순위 안내: 예상 순위보다 높은 순위 묶음이 NEEDS_INPUT이면 그중 가장 높은 순위의 물을 칸으로 만든다. NEEDS_REVIEW 묶음은 안내하지 않는다
+- 칸 이름(`AskFieldLabeler`): ai 임시 칸 목록(`extract/columns.py`)을 줄인 이름. 세대원 칸은 요청 `members[].relation`으로 대상을 붙인다(PARENT → "부모 소득"). 없으면 질문 문구 → 칸 키
+
+### 다건 조회 (-280)
+
+`NoticeJudgmentService.findNoticeJudgmentSummaries(userId, noticeVersionIds)`. 01 목록(-170)·Home(-247)이 부를 내부 메서드이고 API는 아직 없다.
+
+- 받은 순서대로 `NoticeJudgmentSummary`(상태·대표 결과·`unitCountLabel`·경로 요약)를 돌려준다. DB에 없는 공고 버전은 뺀다
+- 판정을 연 공고만 묶음 요청 한 번으로 보낸다. 실패한 공고만 결과 칸 없이 `FAILED`다
+- 기록 재사용·저장·이전 결과는 하지 않는다(-249: 목록·Home은 이전 결과를 보이지 않음)
 
 ## 판정 기록·재사용 (-236)
 
