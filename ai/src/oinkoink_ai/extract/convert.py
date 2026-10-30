@@ -22,10 +22,14 @@ from pydantic import TypeAdapter, ValidationError
 from oinkoink_ai.extract.bundles import Bundle
 from oinkoink_ai.extract.columns import DERIVED_VALUES, MEMBER_COLUMNS, USER_COLUMNS
 from oinkoink_ai.extract.llm_models import (
+    SELECTION_DETAIL_FIELDS,
+    SELECTION_STEPS,
     LLMExtraction,
     LLMHouseholdScope,
     LLMLookupTable,
     LLMRule,
+    LLMSelectionExtraction,
+    LLMSelectionMethod,
 )
 from oinkoink_ai.schema.codes import (
     FailureReason,
@@ -35,9 +39,11 @@ from oinkoink_ai.schema.codes import (
     ValidationStatus,
 )
 from oinkoink_ai.schema.expr import Expr, Operand
-from oinkoink_ai.schema.models import HouseholdScope, LookupTable, Rule, ScopeUnit
+from oinkoink_ai.schema.models import HouseholdScope, LookupTable, Rule, ScopeUnit, SelectionMethod
 
 BUNDLE_TARGET = "(묶음)"  # 묶음 전체 실패(출력 없음 등)의 대상 표기
+# 경로 id는 P6b가 붙인다. 그 전까지 경로가 필수인 객체(선정방식·공급 배정)에 넣는 자리표시(230)
+PENDING_TRACK_ID = "AT-PENDING"
 _EXPR = TypeAdapter(Expr)
 _OPERAND = TypeAdapter(Operand)
 _DEFAULT_BASE_DATE = {"notice": "notice_date"}
@@ -47,6 +53,8 @@ _SELF_CHECK = object()  # 조건식이 목록에 없는 컬럼만 가리킴 → 
 _COLUMN_HINT = "(SELF_CHECK로)"
 _POINTS_EFFECTS = {"ADD_POINTS", "SUBTRACT_POINTS"}
 _POINTS_STEP = re.compile(r"_\d+$")
+# 원문 조건 요약 끝의 배점 단계 글자·순위 괄호("⑤ 납입횟수 가", "④ 소득수준 (2순위)")
+_POINTS_LABEL_TAIL = re.compile(r"(?:\s+[가나다라마바사]|\s*\([^)]*\))+\s*$")
 
 
 @dataclass(frozen=True)
@@ -77,6 +85,8 @@ class ConvertedBundle:
     keys: dict[str, str] = field(default_factory=dict)
     # 규칙 id → LLM이 적은 신청 경로 표기(계층 섞임 검사용. 경로 id는 P6b에서 붙는다)
     track_labels: dict[str, str] = field(default_factory=dict)
+    # 선정방식(경로 id는 PENDING_TRACK_ID). 경로 표기는 track_labels에 선정방식 id로 있다(230)
+    selection_methods: list[SelectionMethod] = field(default_factory=list)
 
 
 def convert_extraction(
@@ -96,6 +106,18 @@ def convert_extraction(
         converter.add_lookup_table(table, lt_ids[table.key], notice_version_id)
     for order, rule in enumerate(extraction.rules, 1):
         converter.add_rule(rule, rule_ids[rule.key], notice_version_id, order)
+    return result
+
+
+def convert_selection_extraction(
+    extraction: LLMSelectionExtraction, bundle: Bundle
+) -> ConvertedBundle:
+    """선정방식 출력(공고당 1회, 230). 결과는 `selection_methods`·`track_labels`에만 있다."""
+    prefix = f"{_find_hash_prefix(bundle)}-{bundle.bundle_id}"
+    result = ConvertedBundle()
+    converter = _Converter(bundle, result, {}, {})
+    for n, method in enumerate(extraction.selection_methods, 1):
+        converter.add_selection_method(method, f"SM-{prefix}-{n:02d}")
     return result
 
 
@@ -298,6 +320,35 @@ class _Converter:
         }
         self.build(scope.key, HouseholdScope, values, self.result.household_scopes)
 
+    def add_selection_method(self, method: LLMSelectionMethod, method_id: str) -> None:
+        """선정방식. 경로는 P6b가 맞추고, 같은 경로의 것은 P6b ④가 합친다."""
+        key = method_id
+        steps = [step.strip().upper() for step in method.steps if step.strip()]
+        unknown = [step for step in steps if step not in SELECTION_STEPS]
+        if unknown:
+            self.fail(key, FailureReason.SCHEMA_INVALID, f"선정 단계 코드 {unknown}")
+            steps = [step if step in SELECTION_STEPS else "OTHER" for step in steps]
+        detail = self.load_json(key, method.detail_json or "{}", "detail_json")
+        if not isinstance(detail, dict):
+            if detail is not None:
+                self.fail(key, FailureReason.SCHEMA_INVALID, "detail_json이 JSON 객체가 아님")
+            detail = {}
+        unknown_fields = sorted(set(detail) - set(SELECTION_DETAIL_FIELDS))
+        if unknown_fields:
+            self.fail(key, FailureReason.SCHEMA_INVALID, f"detail_json 칸 {unknown_fields}")
+        values = {
+            "selection_method_id": method_id,
+            "apply_track_id": PENDING_TRACK_ID,
+            "steps": steps,
+            **{n: detail[n] for n in SELECTION_DETAIL_FIELDS if detail.get(n) not in (None, "")},
+            "evidence_clause_ids": self.filter_evidence(key, method.evidence_clause_ids),
+        }
+        before = len(self.result.selection_methods)
+        self.build(key, SelectionMethod, values, self.result.selection_methods)
+        if len(self.result.selection_methods) > before:
+            self.result.keys[method_id] = key
+            self.result.track_labels[method_id] = method.apply_track_label
+
     def build(self, key: str, model: type, values: dict[str, Any], into: list) -> None:
         try:
             into.append(model(**values))
@@ -405,12 +456,15 @@ def _build_rule_natural_key(rule: LLMRule, scope_unit: ScopeUnit | None) -> str:
 def _build_points_item(rule: LLMRule) -> dict[str, str]:
     """가점·감점 규칙의 배점 항목(3.2 P34): topic_code에서 점수 단계(_1·_2·_3)를 뗀 코드.
 
-    같은 항목 안에서는 하나만 친다(엔진). 이름은 원문 조건 요약을 쓴다.
+    같은 항목 안에서는 하나만 친다(엔진). 이름은 원문 조건 요약에서 단계 글자·순위 괄호를 뗀 것이다
+    ("⑤ 납입횟수 가" → "⑤ 납입횟수", 230). 이름을 따로 받는 칸은 출력 형식 grammar 크기 제한으로
+    더하지 못했다(llm_models.LLMSelectionMethod).
     """
     if rule.effect_kind not in _POINTS_EFFECTS:
         return {}
     item = _POINTS_STEP.sub("", rule.topic_code.strip().upper()) or "POINTS_OTHER"
-    return {"points_item": item, "points_item_label": rule.source_label}
+    label = _POINTS_LABEL_TAIL.sub("", rule.source_label).strip()
+    return {"points_item": item, "points_item_label": label or rule.source_label}
 
 
 def _normalize_track(label: str) -> str:

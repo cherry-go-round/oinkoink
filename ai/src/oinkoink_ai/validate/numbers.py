@@ -16,13 +16,25 @@ from typing import Any
 from oinkoink_ai.schema.codes import LocatorKind
 from oinkoink_ai.schema.models import Clause
 
-_NUMBER = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(억|만\s*원|만원|천원|만|퍼센트|%)?")
+_NUMBER = re.compile(
+    r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(억|백만\s*원|백만|만\s*원|만원|천원|만|퍼센트|%)?"
+)
 _EOK_MAN = re.compile(r"(\d+(?:\.\d+)?)\s*억\s*(\d{1,3}(?:,\d{3})+|\d+)\s*만")
-_UNIT_MULT = {"천원": 1000, "만원": 10000, "만": 10000, "억": 100_000_000}
-_LABEL_MULT = {"천원": 1000, "만원": 10000}
+# 백만원: 전세임대 지원한도 표 "120백만원/호"(230). 머리글은 "백만원"을 "만원"보다 먼저 본다
+_UNIT_MULT = {
+    "천원": 1000,
+    "만원": 10000,
+    "만": 10000,
+    "백만원": 1_000_000,
+    "백만": 1_000_000,
+    "억": 100_000_000,
+}
+_LABEL_MULT = {"천원": 1000, "백만원": 1_000_000, "만원": 10000}
 _LOOSE = re.compile(r"천\s*원|만\s*원")
 _DATE = re.compile(r"(\d{4})\s*(?:[.\-/]|년)\s*(\d{1,2})\s*(?:[.\-/]|월)\s*(\d{1,2})")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# 겹쳐 찾는다(앞을 보기만 함): "‘26. 12. 14."에서 (26, 12)를 버리고 (12, 14)도 본다
+_MONTH_DAY = re.compile(r"(?<!\d)(?=(\d{1,2})\s*(?:[.\-/]|월)\s*(\d{1,2})(?!\d))")
 _DATE_LIKE = re.compile(r"^\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}\s*일?\.?$")
 # 순위·플래그·가구원수로 흔한 값은 대조하지 않는다(PoC 154)
 SKIP_NUMBERS = frozenset({0, 1, 2, 3})
@@ -45,6 +57,20 @@ def list_source_dates(clauses: Iterable[Clause]) -> set[str]:
             parsed = _to_iso_date(*match.groups())
             if parsed:
                 found.add(parsed)
+    return found
+
+
+def list_source_month_days(clauses: Iterable[Clause]) -> set[tuple[int, int]]:
+    """근거 조항에 나오는 (월, 일). 연도 없는 일정 표기("10.14(수)", "9월 21일")도 읽는다(230).
+
+    "1.2%"처럼 날짜가 아닌 숫자도 걸리지만, 허용 값을 넓힐 뿐이라 대조에는 해가 없다.
+    """
+    found: set[tuple[int, int]] = set()
+    for clause in clauses:
+        for match in _MONTH_DAY.finditer(clause.text):
+            month, day = int(match.group(1)), int(match.group(2))
+            if 1 <= month <= 12 and 1 <= day <= 31:
+                found.add((month, day))
     return found
 
 

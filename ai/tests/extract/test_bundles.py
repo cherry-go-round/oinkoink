@@ -1,6 +1,7 @@
 """묶기(P3 ①②·P4): 제주 청년매입 공고문 + Q&A 응답 원본과 작은 가짜 조항으로 본다."""
 
 from oinkoink_ai.extract import build_bundles, relabel_clause_kinds
+from oinkoink_ai.extract.bundles import SELECTION_BUNDLE_ID
 from oinkoink_ai.schema.codes import ClauseKind, DocumentKind
 
 RANK_TITLE = "■ 입주순위"
@@ -53,13 +54,38 @@ def test_qna_reference_is_unresolved_without_qna_document(jeju_notice, find_bund
     assert rank.unresolved_refs[0].reason == "Q&A 문서 없음"
 
 
-def test_data_and_guide_bundles_are_not_extracted(jeju_bundles) -> None:
+def test_data_bundles_extract_only_schedule_rent_supply(jeju_bundles) -> None:
     schedule = next(b for b in jeju_bundles if b.section_path[-1:] == ["■ 모집일정"])
+    rent = next(b for b in jeju_bundles if b.section_path[-1:] == ["■ 임대기간 및 임대조건"])
+    docs = next(b for b in jeju_bundles if b.section_path[-1:] == ["■ 공통 제출서류"])
     online = next(b for b in jeju_bundles if "온라인" in " ".join(b.section_path))
 
-    assert schedule.clause_kind == ClauseKind.DATA and not schedule.is_extract_target
+    assert schedule.clause_kind == ClauseKind.DATA and schedule.is_extract_target
+    assert rent.clause_kind == ClauseKind.DATA and rent.is_extract_target
+    assert docs.clause_kind == ClauseKind.DATA and docs.skip_reason == "서류 묶음(S15P31A303-286)"
     assert online.clause_kind == ClauseKind.GUIDE and not online.is_extract_target
     assert not schedule.attachments  # 데이터·안내 묶음에는 명시 참조만 붙인다
+
+
+def test_selection_bundle_collects_selection_clauses(jeju_bundles) -> None:
+    selection = jeju_bundles[-1]
+    texts = selection.text
+
+    assert selection.bundle_id == SELECTION_BUNDLE_ID and selection.is_extract_target
+    assert "C-b40127b8-0008" in selection.clause_ids  # 예비입주자 자격 60일
+    assert "동일 순위" in texts or "경합" in texts
+    assert "### 2 입주자격 및 입주자 선정기준 > ■ 입주순위" in texts  # 조항마다 원래 절 제목
+    assert set(selection.clause_ids) <= selection.evidence_ids
+
+
+def test_long_data_bundle_splits_at_clause_boundaries(make_clause, make_document) -> None:
+    path = ["■ 임대조건"]
+    rows = [make_clause(f"C-aaaaaaaa-{n:04d}", "가" * 3000, path) for n in range(1, 5)]
+    bundles = build_bundles(make_document(rows))
+
+    assert [b.bundle_id for b in bundles] == ["B01-1", "B01-2"]
+    assert [len(b.clause_ids) for b in bundles] == [2, 2]  # 8,000자를 넘기 전에 나눈다
+    assert all(b.is_extract_target and b.clause_kind == ClauseKind.DATA for b in bundles)
 
 
 def test_relabel_overwrites_clause_kind(jeju_notice, jeju_bundles, find_bundle) -> None:

@@ -43,7 +43,7 @@ def reports(jeju_bundles, jeju_documents):
     validate = create_bundle_validator(jeju_documents)
     index = ClauseIndex(jeju_documents)
     out = {}
-    for path in sorted(OUTPUTS.glob("jeju-youth-purchase-B*.json")):
+    for path in [OUTPUTS / f"jeju-youth-purchase-{b}.json" for b in ("B04", "B06", "B07")]:
         record = json.loads(path.read_text("utf-8"))
         bundle = by_id[record["bundle_id"]]
         llm = ReplayLLM(record["attempts"])

@@ -1,0 +1,309 @@
+"""공고 단위 마무리의 데이터 객체(230): 모집단위 합치기, 경로 맞추기, 같은 키, 선정방식 ④."""
+
+from datetime import date, datetime
+
+from oinkoink_ai.extract.convert import PENDING_TRACK_ID
+from oinkoink_ai.extract.notice_prep import NoticePrep
+from oinkoink_ai.extract.rules import DataExtraction
+from oinkoink_ai.schema.codes import (
+    ApplicantType,
+    ApplyUnit,
+    NoticeDateCertainty,
+    RecruitUnitKind,
+    SupplyClass,
+    ValueStatus,
+)
+from oinkoink_ai.schema.models import (
+    ApplyTrack,
+    LeaseTerm,
+    RecruitGroup,
+    RecruitUnit,
+    RentCondition,
+    ScheduleItem,
+    SelectionMethod,
+    SupplyAllocation,
+)
+from oinkoink_ai.validate.notice_data import finish_notice_data
+
+NV = "NV-SH1-1"
+EVIDENCE = ["C-aaaaaaaa-0001"]
+
+
+def _track(applicant: ApplicantType, supply: SupplyClass, label: str) -> ApplyTrack:
+    return ApplyTrack(
+        apply_track_id=f"AT-SH1-{applicant.value.lower()}-{supply.value.lower()}",
+        notice_version_id=NV,
+        applicant_type=applicant,
+        supply_class=supply,
+        criteria_group="DEFAULT",
+        apply_unit=ApplyUnit.HOUSE_TYPE,
+        source_label=label,
+        evidence_clause_ids=EVIDENCE,
+        natural_key=f"{applicant.value}|{supply.value}|DEFAULT",
+    )
+
+
+YOUTH = _track(ApplicantType.YOUTH, SupplyClass.GENERAL, "청년")
+ELDERLY = _track(ApplicantType.ELDERLY, SupplyClass.GENERAL, "고령자")
+
+
+def _prep(*tracks: ApplyTrack) -> NoticePrep:
+    group = RecruitGroup(
+        recruit_group_id="RG-SH1-1",
+        notice_version_id=NV,
+        name="전체",
+        display_order=1,
+        evidence_clause_ids=EVIDENCE,
+        natural_key="전체",
+    )
+    whole = RecruitUnit(
+        recruit_unit_id="RU-SH1-1",
+        notice_version_id=NV,
+        recruit_group_id=group.recruit_group_id,
+        unit_kind=RecruitUnitKind.COMPLEX,
+        name="전체",
+        criteria_group="DEFAULT",
+        evidence_clause_ids=EVIDENCE,
+        natural_key="전체",
+    )
+    return NoticePrep(
+        notice_date=date(2026, 8, 28),
+        notice_date_certainty=NoticeDateCertainty.CONFIRMED,
+        notice_date_clause_ids=[],
+        apply_tracks=list(tracks),
+        recruit_groups=[group],
+        recruit_units=[whole],
+        track_words={t.apply_track_id: (t.source_label, "일반") for t in tracks},
+    )
+
+
+def _unit(unit_id: str, name: str = "강동리엔파크 11단지", evidence=EVIDENCE) -> RecruitUnit:
+    return RecruitUnit(
+        recruit_unit_id=unit_id,
+        notice_version_id=NV,
+        recruit_group_id="RG-PENDING",
+        unit_kind=RecruitUnitKind.COMPLEX,
+        name=name,
+        sigungu="강동구",
+        criteria_group="DEFAULT",
+        evidence_clause_ids=list(evidence),
+        natural_key=f"{name}|강동구",
+    )
+
+
+def _allocation(allocation_id: str, unit_id: str, units: int = 4) -> SupplyAllocation:
+    return SupplyAllocation(
+        supply_allocation_id=allocation_id,
+        notice_version_id=NV,
+        recruit_unit_id=unit_id,
+        house_type="29S",
+        apply_track_id=PENDING_TRACK_ID,
+        units=units,
+        evidence_clause_ids=EVIDENCE,
+        natural_key="임시",
+    )
+
+
+def _rent(rent_id: str, unit_id: str, deposit: int = 84_960_000) -> RentCondition:
+    return RentCondition(
+        rent_condition_id=rent_id,
+        notice_version_id=NV,
+        attach_kind="HOUSE_TYPE",
+        recruit_unit_id=unit_id,
+        house_type="29",
+        applies_if_key="INCOME=PRESENT",
+        rent_structure="DEPOSIT_MONTHLY",
+        deposit=deposit,
+        value_status="PRESENT",
+        amount_basis_date=date(2026, 8, 28),
+        evidence_clause_ids=EVIDENCE,
+        natural_key="임시",
+    )
+
+
+def _schedule(item_id: str, event: str = "APPLY", order: int = 1) -> ScheduleItem:
+    return ScheduleItem(
+        schedule_item_id=item_id,
+        notice_version_id=NV,
+        event=event,
+        applies_if_key="ALL",
+        date_status="FIXED",
+        starts_at="2026-09-09",
+        source_order=order,
+        source_label="인터넷 청약",
+        evidence_clause_ids=EVIDENCE,
+        natural_key="임시",
+    )
+
+
+def _selection(method_id: str, steps: list[str], **changes) -> SelectionMethod:
+    values = dict(
+        selection_method_id=method_id,
+        apply_track_id=PENDING_TRACK_ID,
+        steps=steps,
+        evidence_clause_ids=EVIDENCE,
+    )
+    return SelectionMethod(**(values | changes))
+
+
+def test_units_from_bundles_are_merged_and_refs_renamed() -> None:
+    first = DataExtraction(
+        bundle_id="B11",
+        recruit_units=[_unit("RU-a-B11-01")],
+        supply_allocations=[_allocation("SA-a-B11-01", "RU-a-B11-01")],
+        track_labels={"SA-a-B11-01": "ELDERLY|GENERAL|DEFAULT"},
+    )
+    second = DataExtraction(
+        bundle_id="B12-1",
+        recruit_units=[_unit("RU-a-B12-1-01", evidence=["C-aaaaaaaa-0002"])],
+        rent_conditions=[_rent("RC-a-B12-1-01", "RU-a-B12-1-01")],
+        track_labels={"RC-a-B12-1-01": "YOUTH|GENERAL|DEFAULT"},
+    )
+    data = finish_notice_data([first, second], [], _prep(YOUTH, ELDERLY))
+
+    [unit] = data.recruit_units
+    assert unit.recruit_unit_id == "RU-a-B11-01" and unit.recruit_group_id == "RG-SH1-1"
+    assert unit.evidence_clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0002"]
+    [allocation] = data.supply_allocations
+    assert allocation.apply_track_id == ELDERLY.apply_track_id
+    assert allocation.natural_key == "강동리엔파크 11단지|강동구|29S|ELDERLY|GENERAL|DEFAULT"
+    [rent] = data.rent_conditions
+    assert rent.recruit_unit_id == "RU-a-B11-01"  # 다른 묶음의 같은 모집단위로 바뀐다
+    assert rent.apply_track_id == YOUTH.apply_track_id
+    assert rent.natural_key == "강동리엔파크 11단지|강동구|29|INCOME=PRESENT|YOUTH|GENERAL|DEFAULT"
+
+
+def test_no_units_keeps_whole_notice_unit() -> None:
+    data = finish_notice_data([DataExtraction(bundle_id="B02")], [], _prep(YOUTH))
+
+    assert [u.recruit_unit_id for u in data.recruit_units] == ["RU-SH1-1"]
+
+
+def test_common_allocation_is_split_per_track_in_one_group() -> None:
+    extraction = DataExtraction(
+        bundle_id="B11",
+        recruit_units=[_unit("RU-a-B11-01")],
+        supply_allocations=[_allocation("SA-a-B11-01", "RU-a-B11-01", units=10)],
+        track_labels={"SA-a-B11-01": ""},
+    )
+    data = finish_notice_data([extraction], [], _prep(YOUTH, ELDERLY))
+
+    tracks = [(a.supply_allocation_id, a.apply_track_id) for a in data.supply_allocations]
+    assert tracks == [
+        ("SA-a-B11-01", YOUTH.apply_track_id),
+        ("SA-a-B11-01-2", ELDERLY.apply_track_id),
+    ]
+    assert {a.allocation_group_id for a in data.supply_allocations} == {"SA-a-B11-01"}
+    assert {a.units for a in data.supply_allocations} == {10}  # 나눠 쓰는 총수(3.2 P33)
+
+
+def test_unmatched_allocation_is_dropped_and_rent_becomes_common() -> None:
+    extraction = DataExtraction(
+        bundle_id="B11",
+        recruit_units=[_unit("RU-a-B11-01")],
+        supply_allocations=[_allocation("SA-a-B11-01", "RU-a-B11-01")],
+        rent_conditions=[_rent("RC-a-B11-01", "RU-a-B11-01")],
+        track_labels={"SA-a-B11-01": "주거급여수급자", "RC-a-B11-01": "주거급여수급자"},
+    )
+    data = finish_notice_data([extraction], [], _prep(YOUTH, ELDERLY))
+
+    assert data.supply_allocations == []
+    assert data.rent_conditions[0].apply_track_id is None
+    assert any("못 맞춰 버림" in m for m in data.marks)
+    assert any("못 맞춰 공통으로 둠" in m for m in data.marks)
+
+
+def test_same_key_merges_or_gets_hash() -> None:
+    extraction = DataExtraction(
+        bundle_id="B12-1",
+        recruit_units=[_unit("RU-a-B12-1-01")],
+        rent_conditions=[
+            _rent("RC-a-B12-1-01", "RU-a-B12-1-01"),
+            _rent("RC-a-B12-1-02", "RU-a-B12-1-01"),  # 같은 내용 → 합침
+            _rent("RC-a-B12-1-03", "RU-a-B12-1-01", deposit=80_240_000),  # 다른 내용 → 해시
+        ],
+        schedule_items=[_schedule("SI-a-B12-1-01"), _schedule("SI-a-B12-1-02", "NOTICE", 7)],
+    )
+    data = finish_notice_data([extraction], [], _prep(YOUTH))
+
+    keys = [r.natural_key for r in data.rent_conditions]
+    assert len(keys) == 2 and keys[1].startswith(f"{keys[0]}|")
+    assert [s.source_order for s in data.schedule_items] == [1, 2]
+    assert [s.natural_key for s in data.schedule_items] == ["APPLY|ALL", "NOTICE|ALL"]
+
+
+def test_selection_methods_merge_per_track() -> None:
+    rank = _selection("SM-a-B04-01", ["RANK"], rank_mode="APPLICANT_CHOICE", rank_changeable=False)
+    points = _selection(
+        "SM-a-B07-01", ["RANK", "POINTS", "LOTTERY"], tie_breaker="배점 다득점 순", rank_mode="FACT"
+    )
+    data = finish_notice_data([], [(rank, ""), (points, "YOUTH|GENERAL|DEFAULT")], _prep(YOUTH))
+
+    [method] = data.selection_methods
+    assert method.selection_method_id == "SM-SH1-youth-general"
+    assert method.apply_track_id == YOUTH.apply_track_id
+    assert method.steps == ["RANK", "POINTS", "LOTTERY"]
+    assert (method.tie_breaker, method.rank_mode) == ("배점 다득점 순", "APPLICANT_CHOICE")
+    assert any("rank_mode: 묶음끼리 값이 다름" in m for m in data.marks)
+
+
+def test_common_selection_goes_to_every_track() -> None:
+    method = _selection("SM-a-B30-01", ["RANK", "LOTTERY"])
+    data = finish_notice_data([], [(method, "")], _prep(YOUTH, ELDERLY))
+
+    assert [m.apply_track_id for m in data.selection_methods] == [
+        YOUTH.apply_track_id,
+        ELDERLY.apply_track_id,
+    ]
+
+
+def test_same_schedule_from_table_row_wins_over_overview() -> None:
+    overview = _schedule("SI-a-B02-05", "WINNER_ANNOUNCE").model_copy(
+        update={"starts_at": date(2026, 11, 2)}  # 일정 그림을 잘못 읽은 날짜
+    )
+    table = _schedule("SI-a-B08-04", "WINNER_ANNOUNCE").model_copy(
+        update={
+            "starts_at": datetime(2026, 12, 14, 16, 0),
+            "evidence_clause_ids": ["C-aaaaaaaa-0044-r005"],
+        }
+    )
+    extraction = DataExtraction(bundle_id="B02", schedule_items=[overview, table])
+    data = finish_notice_data([extraction], [], _prep(YOUTH))
+
+    [item] = data.schedule_items
+    assert item.schedule_item_id == "SI-a-B08-04" and item.natural_key == "WINNER_ANNOUNCE|ALL"
+    assert any("SI-a-B02-05 대신 SI-a-B08-04를 씀" in m for m in data.marks)
+
+
+def test_unit_kind_follows_supply_frame() -> None:
+    region = _unit("RU-a-B03-01").model_copy(update={"unit_kind": RecruitUnitKind.REGION})
+    extraction = DataExtraction(bundle_id="B03", recruit_units=[region])
+    data = finish_notice_data([extraction], [], _prep(YOUTH))
+
+    assert data.recruit_units[0].unit_kind == RecruitUnitKind.COMPLEX  # P2c의 "전체"와 같은 종류
+
+
+def test_rent_split_over_sections_is_filled_into_one() -> None:
+    money = _rent("RC-a-B12-01", "RU-a-B12-01").model_copy(
+        update={"amount_basis_note": "금리 연 1.2~2.2%"}
+    )
+    term = _rent("RC-a-B14-01", "RU-a-B12-01").model_copy(
+        update={
+            "deposit": None,
+            "value_status": ValueStatus.NOT_STATED,
+            "lease_term": LeaseTerm(initial_years=2, renewals=4),
+            "amount_basis_note": "재계약 4회",
+        }
+    )
+    extraction = DataExtraction(
+        bundle_id="B12", recruit_units=[_unit("RU-a-B12-01")], rent_conditions=[money, term]
+    )
+    data = finish_notice_data([extraction], [], _prep(YOUTH))
+
+    [rent] = data.rent_conditions
+    assert (rent.deposit, rent.value_status, rent.lease_term.initial_years) == (
+        84_960_000,
+        "PRESENT",
+        2,
+    )
+    assert rent.amount_basis_note == "금리 연 1.2~2.2% / 재계약 4회"

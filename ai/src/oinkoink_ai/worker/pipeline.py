@@ -1,6 +1,8 @@
 """공고 1건 처리(파이프라인 P0~P7): 문서 → 파싱 → P2c → 묶기 → 추출 → 검증 → P6b → 저장.
 
 단계 코드는 각 폴더에 있고 여기는 순서와 실패 처리만 맡는다(worker/README.md).
+- 추출은 조건 묶음(규칙·세대범위·값참조표), 데이터 묶음(모집단위·공급 배정·임대조건·일정, 230),
+  선정방식 묶음(공고당 1개, 230) 순서대로 부른다. 크레딧 상한은 모두 합쳐 본다.
 - 공고문 파싱 실패 → FAILED 차수로 저장한다(processing_failure_detail). 이전 차수·버전은 그대로다.
   공고문이 아닌 문서(Q&A·별표)의 파싱 실패는 그 문서만 빼고 계속한다(그 문서를 가리키는 참조는
   REF_UNRESOLVED가 된다).
@@ -26,14 +28,21 @@ from typing import Any
 import anthropic
 
 from oinkoink_ai.core.errors import ExternalServiceError
-from oinkoink_ai.extract import SourceDocument, build_bundles, extract_rules
-from oinkoink_ai.extract.bundles import relabel_clause_kinds
+from oinkoink_ai.extract import (
+    SourceDocument,
+    build_bundles,
+    extract_data_objects,
+    extract_rules,
+    extract_selection_methods,
+)
+from oinkoink_ai.extract.bundles import SELECTION_BUNDLE_ID, relabel_clause_kinds
 from oinkoink_ai.extract.notice_prep import NoticeMeta, NoticePrep, build_notice_prep
-from oinkoink_ai.extract.rules import BundleExtraction
+from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction
 from oinkoink_ai.parse.document import DocumentParseError, ParseResult, UpstageParser
 from oinkoink_ai.parse.document import parse_document as parse_document_with_upstage
 from oinkoink_ai.schema.codes import (
     Agency,
+    ClauseKind,
     CollectStatus,
     DocTableStatus,
     DocumentKind,
@@ -48,12 +57,20 @@ from oinkoink_ai.schema.codes import (
     SupplyFrame,
     ValidationStatus,
 )
-from oinkoink_ai.schema.models import SCHEMA_VERSION, Clause, Document, NoticeVersion
+from oinkoink_ai.schema.models import (
+    SCHEMA_VERSION,
+    Clause,
+    Document,
+    NoticeVersion,
+    SelectionMethod,
+)
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.notice_store import SavedRevision
 from oinkoink_ai.store.object_store import ObjectStore
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
+from oinkoink_ai.validate.checks import create_data_validator
 from oinkoink_ai.validate.finalize import BundleValidation
+from oinkoink_ai.validate.notice_data import NoticeData, finish_notice_data
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
 
 logger = logging.getLogger(__name__)
@@ -126,7 +143,11 @@ class NoticeRunResult:
 
 
 class CreditLimitExceededError(RuntimeError):
-    """공고당 크레딧 상한을 넘었다. 남은 묶음을 부르지 않는다."""
+    """공고당 크레딧 상한을 넘었다. 남은 묶음을 부르지 않는다. `spent`는 이미 쓴 추정 크레딧."""
+
+    def __init__(self, message: str, spent: int):
+        super().__init__(message)
+        self.spent = spent
 
 
 type ParseFn = Callable[[Document, bytes], ParseResult]
@@ -142,8 +163,17 @@ class PipelineDeps:
     model: str
     parse: ParseFn
     save: SaveFn | None = None  # None이면 저장하지 않고 결과만 돌려준다(run-local 확인용)
-    credit_limit: int = 20000
+    # 공고당 크레딧 상한 = credit_base + credit_per_page × 파싱한 문서 쪽수(230).
+    # credit_limit을 주면 쪽수와 상관없이 그 값을 쓴다(run-local --credit-limit·테스트)
+    credit_base: int = 2000
+    credit_per_page: int = 500
+    credit_limit: int | None = None
     max_attempts: int = 3
+
+    def find_credit_limit(self, pages: int) -> int:
+        if self.credit_limit is not None:
+            return self.credit_limit
+        return self.credit_base + self.credit_per_page * pages
 
 
 def build_upstage_parse(upstage: UpstageParser, store: ObjectStore) -> ParseFn:
@@ -164,7 +194,7 @@ def run_notice(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         return _run(source, deps)
     except CreditLimitExceededError as error:
         logger.warning("%s 크레딧 상한으로 미룸: %s", source.notice_version_id, error)
-        return NoticeRunResult(RunStatus.DEFERRED, reason=str(error))
+        return NoticeRunResult(RunStatus.DEFERRED, est_credits=error.spent, reason=str(error))
     except ExternalServiceError as error:
         if not error.retryable:
             raise
@@ -213,19 +243,57 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     prep = build_notice_prep(notice, meta)
     bundles = build_bundles(notice, related)
     validate = create_bundle_validator(sources)
+    validate_data = create_data_validator(sources)
     index = ClauseIndex(sources)
     track_lines = [f"{t.natural_key}: {t.source_label}" for t in prep.apply_tracks]
+    credit_limit = deps.find_credit_limit(sum(r.page_count or 0 for _, r in parsed))
+    report["credit_limit"] = credit_limit
 
     validations: list[BundleValidation] = []
+    data_results: list[DataExtraction] = []
+    selections: list[tuple[SelectionMethod, str]] = []
     track_labels: dict[str, str] = {}
+    track_hints: dict[str, str] = {}  # 규칙 id → 묶음 제목 경로(P6b 경로 맞추기 보조)
     spent = 0
     for bundle in bundles:
         if not bundle.is_extract_target:
             continue
-        if spent >= deps.credit_limit:
+        if spent >= credit_limit:
             raise CreditLimitExceededError(
-                f"{spent}/{deps.credit_limit} (다음 묶음 {bundle.bundle_id})"
+                f"{spent}/{credit_limit} (다음 묶음 {bundle.bundle_id})", spent
             )
+        if bundle.bundle_id == SELECTION_BUNDLE_ID:
+            chosen = extract_selection_methods(
+                bundle,
+                llm=deps.llm,
+                model=deps.model,
+                track_lines=track_lines,
+                max_attempts=deps.max_attempts,
+            )
+            spent += chosen.est_credits
+            selections += [
+                (method, chosen.track_labels.get(method.selection_method_id, ""))
+                for method in chosen.selection_methods
+            ]
+            report["bundles"].append(_describe_selection_bundle(chosen))
+            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, chosen)
+            continue
+        if bundle.clause_kind == ClauseKind.DATA:
+            data = extract_data_objects(
+                bundle,
+                llm=deps.llm,
+                model=deps.model,
+                notice_version_id=version_id,
+                notice_date=prep.notice_date,
+                validate=validate_data,
+                track_lines=track_lines,
+                max_attempts=deps.max_attempts,
+            )
+            spent += data.est_credits
+            data_results.append(data)
+            report["bundles"].append(_describe_data_bundle(data))
+            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, data)
+            continue
         extraction = extract_rules(
             bundle,
             llm=deps.llm,
@@ -237,6 +305,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         )
         spent += extraction.est_credits
         track_labels.update(extraction.track_labels)
+        track_hints.update(dict.fromkeys(extraction.track_labels, " > ".join(bundle.section_path)))
         validation = validate_bundle_extraction(
             extraction, bundle, index, notice_version_id=version_id
         )
@@ -244,15 +313,26 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         report["bundles"].append(_describe_bundle(bundle.bundle_id, extraction, validation))
         _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, extraction)
 
-    finished = validate_notice_extraction(validations, track_labels, prep)
+    finished = validate_notice_extraction(validations, track_labels, prep, track_hints)
+    notice_data = finish_notice_data(data_results, selections, prep)
     all_clauses = [clause for _, r in parsed for clause in r.clauses]
     clauses = relabel_clause_kinds(all_clauses, bundles)
-    result = _build_result(source, documents, clauses, prep, finished)
+    result = _build_result(source, documents, clauses, prep, finished, notice_data)
     report.update(
         est_credits=spent,
         processing_status=str(result.notice_version[0].processing_status),
         rule_count=len(result.rule),
-        notice_marks=finished.marks,
+        object_counts={
+            name: len(getattr(result, name))
+            for name in (
+                "recruit_unit",
+                "supply_allocation",
+                "selection_method",
+                "rent_condition",
+                "schedule_item",
+            )
+        },
+        notice_marks=[*finished.marks, *notice_data.marks],
         unmatched_track_rule_ids=finished.unmatched_track_rule_ids,
     )
     return _finish(result, report, spent, deps)
@@ -295,6 +375,7 @@ def _build_result(
     clauses: list[Clause],
     prep: NoticePrep,
     finished: NoticeValidation,
+    data: NoticeData,
 ) -> ExtractionResult:
     unresolved = any(r.validation_status == ValidationStatus.UNRESOLVED for r in finished.rules)
     status = ProcessingStatus.PARTIALLY_UNRESOLVED if unresolved else ProcessingStatus.COMPLETE
@@ -315,10 +396,14 @@ def _build_result(
         clause=_with_revision(clauses, source.rule_revision),
         apply_track=prep.apply_tracks,
         recruit_group=prep.recruit_groups,
-        recruit_unit=prep.recruit_units,
+        recruit_unit=data.recruit_units,
+        supply_allocation=data.supply_allocations,
         rule=finished.rules,
+        selection_method=data.selection_methods,
         household_scope=finished.household_scopes,
         lookup_table=finished.lookup_tables,
+        rent_condition=data.rent_conditions,
+        schedule_item=data.schedule_items,
     )
 
 
@@ -422,7 +507,7 @@ def _save_llm_record(
     source: NoticeSource,
     bundle_id: str,
     section_path: list[str],
-    extraction: BundleExtraction,
+    extraction: BundleExtraction | DataExtraction,
 ) -> None:
     """묶음의 GMS 출력 원본을 처리 기록에 남긴다. 모양은 tests/fixtures/llm_outputs/와 같다.
 
@@ -460,16 +545,51 @@ def _describe_bundle(
         "failures": [f.describe() for f in validation.failures],
         "marks": validation.marks,
         "retry_error": extraction.retry_error,
-        "calls": [
-            {
-                "attempt": c.attempt,
-                "input_tokens": c.input_tokens,
-                "output_tokens": c.output_tokens,
-                "est_credits": c.est_credits,
-                "seconds": c.seconds,
-                "request_id": c.request_id,
-                "prompt_version": c.prompt_version,
-            }
-            for c in extraction.calls
-        ],
+        "calls": _describe_calls(extraction),
     }
+
+
+def _describe_selection_bundle(chosen: BundleExtraction) -> dict[str, Any]:
+    return {
+        "bundle_id": chosen.bundle_id,
+        "kind": "SELECTION",
+        "selection_methods": len(chosen.selection_methods),
+        "attempts": len(chosen.calls),
+        "output_missing": chosen.is_output_missing,
+        "failures": [f.describe() for f in chosen.failures],
+        "retry_error": chosen.retry_error,
+        "calls": _describe_calls(chosen),
+    }
+
+
+def _describe_data_bundle(data: DataExtraction) -> dict[str, Any]:
+    return {
+        "bundle_id": data.bundle_id,
+        "kind": "DATA",
+        "recruit_units": len(data.recruit_units),
+        "supply_allocations": len(data.supply_allocations),
+        "rent_conditions": len(data.rent_conditions),
+        "schedule_items": len(data.schedule_items),
+        "attempts": len(data.calls),
+        "output_missing": data.is_output_missing,
+        # 남은 실패가 걸린 객체는 버렸다(validation_status 칸이 없다)
+        "failures": [f.describe() for f in data.failures],
+        "unextracted": data.unextracted,
+        "retry_error": data.retry_error,
+        "calls": _describe_calls(data),
+    }
+
+
+def _describe_calls(extraction: BundleExtraction | DataExtraction) -> list[dict[str, Any]]:
+    return [
+        {
+            "attempt": c.attempt,
+            "input_tokens": c.input_tokens,
+            "output_tokens": c.output_tokens,
+            "est_credits": c.est_credits,
+            "seconds": c.seconds,
+            "request_id": c.request_id,
+            "prompt_version": c.prompt_version,
+        }
+        for c in extraction.calls
+    ]

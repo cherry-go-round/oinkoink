@@ -18,7 +18,8 @@ from oinkoink_ai.schema.result import ExtractionResult
 
 OUTPUTS = Path(__file__).parents[1] / "fixtures" / "llm_outputs"
 SAMPLE = Path(__file__).parents[1] / "fixtures" / "extraction_samples" / "jeju-youth-purchase.json"
-BUNDLE_FILES = sorted(OUTPUTS.glob("jeju-youth-purchase-B*.json"))
+# 조건 묶음 기록(226-v1, 재추출 포함). 데이터·선정방식 기록(230-v1)은 test_pipeline이 쓴다
+BUNDLE_FILES = [OUTPUTS / f"jeju-youth-purchase-{b}.json" for b in ("B04", "B06", "B07")]
 NV = "NV-M08-1"
 
 

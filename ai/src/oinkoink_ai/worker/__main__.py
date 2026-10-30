@@ -7,8 +7,10 @@
   보고 이전 버전으로 되돌린다). 실행 중의 DB 오류는 기록만 하고 다음 차례에 다시 해 본다.
   종료 신호(SIGTERM·Ctrl+C)를 받으면 지금 하던 배치를 마치고 나간다.
 - `run-local MANIFEST`: 로컬 파일로 공고 1건을 처리한다(229 제주 실행·개발 확인용).
-  실제 Upstage·GMS를 부른다(크레딧). 파싱 응답·원본·처리 기록은 `--store-dir` 폴더에 두고 실제
-  S3에는 쓰지 않는다. `--save-db`면 `POSTGRES_*` DB에 저장한다.
+  실제 Upstage·GMS를 부른다(크레딧). 파싱 응답·원본·처리 기록은 `--store-dir` 폴더에 둔다.
+  `--s3`면 실제 S3(`S3_BUCKET`)에 쓴다(개발 서버 DB에 넣을 때, 230). `--save-db`면
+  `POSTGRES_*` DB에 저장한다. GMS 응답은 `--store-dir/llm-cache/`에 두고 같은 요청이면 다시
+  쓴다(`llm_cache.py`). 공고당 크레딧 상한은 `--credit-limit`로 이번 실행만 바꿀 수 있다.
 """
 
 from __future__ import annotations
@@ -43,7 +45,8 @@ from oinkoink_ai.schema.codes import (
 from oinkoink_ai.store.db import open_connection
 from oinkoink_ai.store.jobs import finish_batch_job, start_next_batch_job
 from oinkoink_ai.store.notice_store import save_notice_revision
-from oinkoink_ai.store.object_store import FileObjectStore
+from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
+from oinkoink_ai.worker.llm_cache import CachedLLM, RecordedLLM
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
     PipelineDeps,
@@ -120,18 +123,37 @@ def _run_next_job(settings: Settings, connect: Connect) -> None:
 
 
 def run_local(
-    manifest_path: Path, *, settings: Settings, store_dir: Path, out_dir: Path, save_db: bool
+    manifest_path: Path,
+    *,
+    settings: Settings,
+    store_dir: Path,
+    out_dir: Path,
+    save_db: bool,
+    use_s3: bool = False,
+    credit_limit: int | None = None,
+    replay_dir: Path | None = None,
+    live_bundles: frozenset[str] = frozenset(),
 ) -> int:
-    """목록 파일의 공고 1건을 실제 Upstage·GMS로 처리하고 결과를 `out_dir`에 쓴다."""
+    """목록 파일의 공고 1건을 실제 Upstage·GMS로 처리하고 결과를 `out_dir`에 쓴다.
+
+    `replay_dir`를 주면 GMS 대신 그 폴더의 처리 기록을 재생한다(`llm_cache.RecordedLLM`).
+    `live_bundles`의 묶음만 실제 GMS를 부른다.
+    """
     source = load_manifest(manifest_path)
-    store = FileObjectStore(store_dir)
+    store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
+    cached = CachedLLM(create_extract_client(settings), store_dir / "llm-cache")
+    llm: CachedLLM | RecordedLLM = cached
+    if replay_dir is not None:
+        llm = RecordedLLM(replay_dir, live=live_bundles, fallback=cached)
     with UpstageClient(settings) as upstage:
         deps = PipelineDeps(
             store=store,
-            llm=create_extract_client(settings),
+            llm=llm,  # messages.parse만 감싼 클라이언트(추출은 그것만 쓴다)
             model=settings.gms_extract_model,
             parse=build_upstage_parse(upstage, store),
-            credit_limit=settings.gms_notice_credit_limit,
+            credit_base=settings.gms_notice_credit_base,
+            credit_per_page=settings.gms_notice_credit_per_page,
+            credit_limit=credit_limit,
             max_attempts=settings.gms_retry_attempts,
         )
         if save_db:
@@ -150,10 +172,11 @@ def run_local(
             run.result.model_dump_json(indent=2, by_alias=True), encoding="utf-8"
         )
     logger.info(
-        "run-local %s: %s 추정 %d크레딧 저장=%s",
+        "run-local %s: %s 추정 %d크레딧(기록 재사용 %d회) 저장=%s",
         source.notice_version_id,
         run.status,
         run.est_credits,
+        llm.reused,
         run.saved,
     )
     return 0 if run.status == "SAVED" else 3
@@ -202,7 +225,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     local.add_argument("--store-dir", type=Path, default=Path(".local-store"))
     local.add_argument("--out", type=Path, default=Path(".local-runs"))
     local.add_argument("--save-db", action="store_true")
+    local.add_argument("--s3", action="store_true", help="원본·파싱·처리 기록을 실제 S3에 쓴다")
+    local.add_argument("--credit-limit", type=int, help="이번 실행의 공고당 크레딧 상한")
+    local.add_argument(
+        "--replay", type=Path, help="GMS 대신 이 폴더의 처리 기록(runs/…/llm/)을 재생한다"
+    )
+    local.add_argument(
+        "--live",
+        default="",
+        help="--replay와 함께: 실제 GMS로 부를 묶음 id(쉼표로 구분). 예: SELECTION",
+    )
     args = parser.parse_args(argv)
+    if args.command == "run-local" and args.live and args.replay is None:
+        parser.error("--live는 --replay와 함께 쓴다")
 
     settings = get_settings()
     configure_logging(settings.log_level, settings.list_secret_values())
@@ -213,6 +248,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             store_dir=args.store_dir,
             out_dir=args.out,
             save_db=args.save_db,
+            use_s3=args.s3,
+            credit_limit=args.credit_limit,
+            replay_dir=args.replay,
+            live_bundles=frozenset(filter(None, args.live.split(","))),
         )
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):

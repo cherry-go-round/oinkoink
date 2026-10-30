@@ -12,7 +12,8 @@ from collections.abc import Iterable, Sequence
 
 from oinkoink_ai.extract.bundles import Bundle, SourceDocument
 from oinkoink_ai.extract.convert import ConvertedBundle, ObjectFailure
-from oinkoink_ai.extract.rules import Validator
+from oinkoink_ai.extract.convert_data import ConvertedData
+from oinkoink_ai.extract.rules import DataValidator, Validator
 from oinkoink_ai.parse.document import ClauseExtra
 from oinkoink_ai.schema.codes import FailureReason, LocatorKind
 from oinkoink_ai.schema.models import Clause, LookupTable, Rule
@@ -23,6 +24,7 @@ from oinkoink_ai.validate.numbers import (
     list_const_numbers,
     list_const_strings,
     list_source_dates,
+    list_source_month_days,
     list_source_numbers,
 )
 
@@ -101,6 +103,62 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
         ]
 
     return validate
+
+
+def create_data_validator(documents: Sequence[SourceDocument]) -> DataValidator:
+    """데이터 묶음 검사 함수(230). 숫자·날짜 원문 대조만 한다(빠뜨림 검사는 하지 않는다)."""
+    index = ClauseIndex(documents)
+
+    def validate(converted: ConvertedData, bundle: Bundle) -> list[ObjectFailure]:
+        return validate_data_values(converted, index)
+
+    return validate
+
+
+def validate_data_values(converted: ConvertedData, index: ClauseIndex) -> list[ObjectFailure]:
+    """③ 임대조건 금액·공급 호수가 근거 원문의 숫자에 있는지, 일정의 월·일이 원문에 있는지.
+
+    연도는 원문에 없는 일이 많아(일정표 "10.14(수)") 보지 않는다.
+    """
+    failures: list[ObjectFailure] = []
+    for rent in converted.rent_conditions:
+        breakdown = rent.deposit_breakdown
+        amounts = {
+            "deposit": rent.deposit,
+            "monthly_rent": rent.monthly_rent,
+            "down_payment": breakdown.down_payment if breakdown else None,
+            "balance": breakdown.balance if breakdown else None,
+            "max_conversion_deposit": rent.max_conversion_deposit,
+            "max_conversion_rent": rent.max_conversion_rent,
+        }
+        key = converted.keys.get(rent.rent_condition_id, rent.rent_condition_id)
+        failures += _check_amounts(key, amounts, rent.evidence_clause_ids, index)
+    for allocation in converted.supply_allocations:
+        amounts = {"units": allocation.units, "waitlist_units": allocation.waitlist_units}
+        key = converted.keys.get(allocation.supply_allocation_id, allocation.supply_allocation_id)
+        failures += _check_amounts(key, amounts, allocation.evidence_clause_ids, index)
+    for item in converted.schedule_items:
+        allowed = list_source_month_days(
+            index.list_clauses(item.evidence_clause_ids, with_children=True)
+        )
+        key = converted.keys.get(item.schedule_item_id, item.schedule_item_id)
+        for name in ("starts_at", "ends_at"):
+            value = getattr(item, name)
+            if value is not None and (value.month, value.day) not in allowed:
+                detail = f"{name} {value.isoformat()}의 월·일이 근거 원문에 없음"
+                failures.append(ObjectFailure(key, FailureReason.NO_EVIDENCE, detail))
+    return failures
+
+
+def _check_amounts(
+    key: str, amounts: dict[str, int | None], evidence: list[str], index: ClauseIndex
+) -> list[ObjectFailure]:
+    allowed = list_source_numbers(index.list_clauses(evidence, with_children=True))
+    return [
+        ObjectFailure(key, FailureReason.NO_EVIDENCE, f"{name} {value}이 근거 원문에 없음")
+        for name, value in amounts.items()
+        if value is not None and value not in SKIP_NUMBERS and float(value) not in allowed
+    ]
 
 
 def validate_numbers(converted: ConvertedBundle, index: ClauseIndex) -> list[ObjectFailure]:

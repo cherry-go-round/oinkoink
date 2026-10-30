@@ -51,17 +51,21 @@ def validate_notice_extraction(
     validations: Sequence[BundleValidation],
     track_labels: Mapping[str, str],
     prep: NoticePrep,
+    track_hints: Mapping[str, str] | None = None,
 ) -> NoticeValidation:
     """묶음 검증 결과들 → 공고 1건의 규칙·세대범위·값참조표.
 
     `track_labels`: 규칙 id → LLM이 적은 경로 표기(추출 결과 `BundleExtraction.track_labels`).
+    `track_hints`: 규칙 id → 그 규칙이 나온 묶음의 제목 경로. 표기만으로 경로를 못 맞추면
+    표기와 제목을 함께 보고 다시 맞춘다(230: "고령자"만 적은 규칙 + "4-5 고령자 > ○ 우선공급").
     """
     report = NoticeValidation()
     rules = [rule for v in validations for rule in v.rules]
     scopes = [scope for v in validations for scope in v.household_scopes]
     tables = [table for v in validations for table in v.lookup_tables]
 
-    rules = [_match_rule_track(rule, track_labels, prep, report) for rule in rules]
+    hints = track_hints or {}
+    rules = [_match_rule_track(rule, track_labels, prep, report, hints) for rule in rules]
     scopes = [_match_scope_track(scope, prep) for scope in scopes]
 
     rules = merge_same_rules(
@@ -111,10 +115,20 @@ def _label_matches(compact: str, words: tuple[str, ...]) -> bool:
 
 
 def _match_rule_track(
-    rule: Rule, track_labels: Mapping[str, str], prep: NoticePrep, report: NoticeValidation
+    rule: Rule,
+    track_labels: Mapping[str, str],
+    prep: NoticePrep,
+    report: NoticeValidation,
+    hints: Mapping[str, str],
 ) -> Rule:
     label = track_labels.get(rule.rule_id, COMMON)
     track = match_track(label, prep)
+    hint = hints.get(rule.rule_id)
+    if isinstance(track, str) and hint:
+        with_hint = match_track(f"{label} {hint}", prep)
+        if not isinstance(with_hint, str):
+            track = with_hint
+            report.marks.append(f"P6b① {rule.rule_id}: 경로 '{label}'를 묶음 제목으로 맞춤")
     _, rest = _split_track_head(rule.natural_key)
     if isinstance(track, str):
         report.unmatched_track_rule_ids.append(rule.rule_id)

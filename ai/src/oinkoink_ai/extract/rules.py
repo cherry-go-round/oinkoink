@@ -1,6 +1,8 @@
 """묶음 1개 → Sonnet 구조화 출력 → 스키마 객체 → (실패 시) 그 묶음만 1회 재추출(P5, P6 재추출 경로).
 
-- 호출: GMS Claude(`gms_extract_model`, effort medium), `messages.parse` + `LLMExtraction`.
+- 호출: GMS Claude(`gms_extract_model`, effort medium), `messages.parse`.
+  조건 묶음은 `extract_rules`(`LLMExtraction`), 데이터 묶음은
+  `extract_data_objects`(`LLMDataExtraction`, 230)다. 재시도·재추출·기록은 둘이 같다.
 - 추출 호출은 SDK 재시도를 끈다(`create_extract_client`). GMS가 늦게 답할 때 SDK가 다시
   보내면 앞 요청도 과금됐다(PoC 154, 10/26). 그래서 일시 오류 재시도는 여기서 한다(229):
   429·5xx·연결 오류만 `max_attempts`번까지(지수 대기). 타임아웃은 GMS가 이미 처리 중일 수 있어
@@ -19,6 +21,7 @@ import logging
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from datetime import date
 from typing import Any
 
 import anthropic
@@ -41,26 +44,46 @@ from oinkoink_ai.extract.convert import (
     ObjectFailure,
     apply_validation_statuses,
     convert_extraction,
+    convert_selection_extraction,
 )
-from oinkoink_ai.extract.llm_models import LLMExtraction
+from oinkoink_ai.extract.convert_data import ConvertedData, convert_data_extraction
+from oinkoink_ai.extract.llm_models import (
+    LLMDataExtraction,
+    LLMExtraction,
+    LLMSelectionExtraction,
+)
 from oinkoink_ai.extract.prompts import (
     PROMPT_VERSION,
     build_bundle_message,
+    build_data_message,
+    build_data_system_prompt,
     build_retry_message,
+    build_selection_system_prompt,
     build_system_prompt,
 )
 from oinkoink_ai.schema.codes import FailureReason
-from oinkoink_ai.schema.models import HouseholdScope, LookupTable, Rule
+from oinkoink_ai.schema.models import (
+    HouseholdScope,
+    LookupTable,
+    RecruitUnit,
+    RentCondition,
+    Rule,
+    ScheduleItem,
+    SelectionMethod,
+    SupplyAllocation,
+)
 
 logger = logging.getLogger(__name__)
 
 MAX_TOKENS = 16000
 EFFORT = "medium"
 # GMS 크레딧(1k 토큰당, 입력·출력 같음). PoC에서 Sonnet 1회 17.6k 토큰에 749크레딧으로 역산(10/26).
+# 230 실측: Sonnet 약 36(추정 4.34만 → 실제 3.94만), Haiku 약 3.75(제주 19.8만 토큰에 743).
 # 실제 청구와 다를 수 있어 기록용 추정치로만 쓴다
-_CREDITS_PER_KTOK = {"claude-sonnet-5-5": 40, "claude-haiku-5-5": 1}
+_CREDITS_PER_KTOK = {"claude-sonnet-5-5": 40, "claude-haiku-5-5": 4}
 
 type Validator = Callable[[ConvertedBundle, Bundle], list[ObjectFailure]]
+type DataValidator = Callable[[ConvertedData, Bundle], list[ObjectFailure]]
 
 
 @dataclass(frozen=True)
@@ -76,8 +99,9 @@ class LLMCallRecord:
     seconds: float
     est_credits: int
     request_id: str | None
-    rule_count: int | None = None  # 변환된 규칙 수(출력이 없으면 None). 재추출 뒤 급감 검사(P6 ⑩)
-    # 구조화 출력 원본(LLMExtraction JSON). 처리 기록 runs/와 fixture(llm_outputs/)에 남긴다(229)
+    # 변환된 규칙 수(데이터 묶음은 객체 수, 출력이 없으면 None). 재추출 뒤 급감 검사(P6 ⑩)
+    rule_count: int | None = None
+    # 구조화 출력 원본(LLM 출력 JSON). 처리 기록 runs/와 fixture(llm_outputs/)에 남긴다(229)
     output: dict[str, Any] | None = None
 
 
@@ -92,8 +116,32 @@ class BundleExtraction:
     calls: list[LLMCallRecord] = field(default_factory=list)
     is_output_missing: bool = False  # 재추출까지 출력을 얻지 못함. 검증(227)이 UNSUPPORTED 규칙으로
     keys: dict[str, str] = field(default_factory=dict)  # 스키마 id → LLM 임시 키(마지막 시도)
-    track_labels: dict[str, str] = field(default_factory=dict)  # 규칙 id → 경로 표기
+    track_labels: dict[str, str] = field(default_factory=dict)  # 규칙·선정방식 id → 경로 표기
     retry_error: str | None = None  # 재추출 호출이 오류로 끝나 1차 결과를 썼으면 그 이유
+    # 경로 id는 PENDING_TRACK_ID. P6b가 경로를 맞추고 경로마다 합친다(230)
+    selection_methods: list[SelectionMethod] = field(default_factory=list)
+
+    @property
+    def est_credits(self) -> int:
+        return sum(call.est_credits for call in self.calls)
+
+
+@dataclass
+class DataExtraction:
+    """데이터 묶음 1개의 추출 결과(230). 경로·모집단위 id는 P6b가 확정한다."""
+
+    bundle_id: str
+    recruit_units: list[RecruitUnit] = field(default_factory=list)
+    supply_allocations: list[SupplyAllocation] = field(default_factory=list)
+    rent_conditions: list[RentCondition] = field(default_factory=list)
+    schedule_items: list[ScheduleItem] = field(default_factory=list)
+    unextracted: list[str] = field(default_factory=list)
+    failures: list[ObjectFailure] = field(default_factory=list)  # 마지막으로 쓴 시도에 남은 실패
+    calls: list[LLMCallRecord] = field(default_factory=list)
+    is_output_missing: bool = False
+    keys: dict[str, str] = field(default_factory=dict)
+    track_labels: dict[str, str] = field(default_factory=dict)  # 객체 id → 경로 표기
+    retry_error: str | None = None
 
     @property
     def est_credits(self) -> int:
@@ -121,28 +169,19 @@ def extract_rules(
     `track_lines`: P2c 경로 목록("경로 키: 원문 표기"). 입력 끝에 붙여 경로 키로 쓰게 한다.
     1차 호출이 재시도 뒤에도 오류면 `ExternalServiceError`를 올린다(그 묶음은 결과가 없다).
     """
-    system = build_system_prompt()
-    call_llm = _Caller(llm, model, system, max_attempts, wait_multiplier)
+    call_llm = _Caller(
+        llm, model, build_system_prompt(), max_attempts, wait_multiplier, LLMExtraction
+    )
+
+    def convert(output: LLMExtraction) -> tuple[ConvertedBundle, list[ObjectFailure], int]:
+        converted = convert_extraction(output, bundle, notice_version_id=notice_version_id)
+        failures = list(converted.failures)
+        if validate is not None:
+            failures += validate(converted, bundle)
+        return converted, failures, len(converted.rules)
+
     content = build_bundle_message(bundle.text, track_lines)
-    first = _run_attempt(1, content, bundle, call_llm, notice_version_id, validate)
-    attempts = [first]
-    final = first
-    retry_error = None
-    if first.failures:
-        lines = [failure.describe() for failure in first.failures]
-        retry_text = build_retry_message(content, lines)
-        try:
-            second = _run_attempt(2, retry_text, bundle, call_llm, notice_version_id, validate)
-        except ExternalServiceError as error:
-            if first.converted is None:
-                raise
-            retry_error = str(error)
-            logger.warning("extract %s 재추출 실패, 1차 결과를 쓴다: %s", bundle.bundle_id, error)
-        else:
-            attempts.append(second)
-            # 재추출이 출력을 못 내면 1차 결과를 쓴다
-            if second.converted is not None or first.converted is None:
-                final = second
+    attempts, final, retry_error = _extract_with_retry(bundle, content, call_llm, convert)
     result = BundleExtraction(
         bundle_id=bundle.bundle_id,
         failures=final.failures,
@@ -172,11 +211,170 @@ def extract_rules(
     return result
 
 
+def extract_data_objects(
+    bundle: Bundle,
+    *,
+    llm: anthropic.Anthropic,
+    model: str,
+    notice_version_id: str,
+    notice_date: date,
+    validate: DataValidator | None = None,
+    track_lines: Sequence[str] = (),
+    max_attempts: int = 3,
+    wait_multiplier: float = 5.0,
+) -> DataExtraction:
+    """데이터 묶음 1개에서 모집단위·공급 배정·임대조건·일정을 뽑는다(230). 재추출은 1회다.
+
+    검증 뒤에도 실패가 남은 객체는 버린다(이 객체들에는 validation_status 칸이 없다).
+    버린 이유는 `failures`로 처리 기록에 남는다. 버린 모집단위를 가리키는 공급 배정·임대조건도
+    버린다.
+    """
+    call_llm = _Caller(
+        llm, model, build_data_system_prompt(), max_attempts, wait_multiplier, LLMDataExtraction
+    )
+
+    def convert(output: LLMDataExtraction) -> tuple[ConvertedData, list[ObjectFailure], int]:
+        converted = convert_data_extraction(
+            output, bundle, notice_version_id=notice_version_id, notice_date=notice_date
+        )
+        failures = list(converted.failures)
+        if validate is not None:
+            failures += validate(converted, bundle)
+        return converted, failures, converted.object_count
+
+    content = build_data_message(bundle.text, track_lines, notice_date)
+    attempts, final, retry_error = _extract_with_retry(bundle, content, call_llm, convert)
+    result = DataExtraction(
+        bundle_id=bundle.bundle_id,
+        failures=final.failures,
+        calls=[attempt.call for attempt in attempts],
+        retry_error=retry_error,
+    )
+    if final.converted is None:
+        result.is_output_missing = True
+    else:
+        _keep_passed_data(result, final.converted, final.failures)
+    logger.info(
+        "extract data %s: 모집단위 %d 공급 %d 임대조건 %d 일정 %d 실패 %d 호출 %d 추정 %d크레딧",
+        bundle.bundle_id,
+        len(result.recruit_units),
+        len(result.supply_allocations),
+        len(result.rent_conditions),
+        len(result.schedule_items),
+        len(result.failures),
+        len(result.calls),
+        result.est_credits,
+    )
+    return result
+
+
+def extract_selection_methods(
+    bundle: Bundle,
+    *,
+    llm: anthropic.Anthropic,
+    model: str,
+    track_lines: Sequence[str] = (),
+    max_attempts: int = 3,
+    wait_multiplier: float = 5.0,
+) -> BundleExtraction:
+    """선정방식 묶음(`bundles.SELECTION_BUNDLE_ID`, 공고당 1개)에서 경로별 선정방식을 뽑는다(230).
+
+    결과는 `selection_methods`(경로 id는 PENDING_TRACK_ID)와 `track_labels`뿐이다. 코드값·칸 이름이
+    틀리면 1회 재추출한다.
+    """
+    call_llm = _Caller(
+        llm,
+        model,
+        build_selection_system_prompt(),
+        max_attempts,
+        wait_multiplier,
+        LLMSelectionExtraction,
+    )
+
+    def convert(output: LLMSelectionExtraction) -> tuple[ConvertedBundle, list[ObjectFailure], int]:
+        converted = convert_selection_extraction(output, bundle)
+        return converted, list(converted.failures), len(converted.selection_methods)
+
+    content = build_bundle_message(bundle.text, track_lines)
+    attempts, final, retry_error = _extract_with_retry(bundle, content, call_llm, convert)
+    result = BundleExtraction(
+        bundle_id=bundle.bundle_id,
+        failures=final.failures,
+        calls=[attempt.call for attempt in attempts],
+        retry_error=retry_error,
+        is_output_missing=final.converted is None,
+    )
+    if final.converted is not None:
+        result.selection_methods = final.converted.selection_methods
+        result.track_labels = final.converted.track_labels
+    logger.info(
+        "extract selection %s: 선정방식 %d 실패 %d 호출 %d 추정 %d크레딧",
+        bundle.bundle_id,
+        len(result.selection_methods),
+        len(result.failures),
+        len(result.calls),
+        result.est_credits,
+    )
+    return result
+
+
+def _keep_passed_data(
+    result: DataExtraction, converted: ConvertedData, failures: list[ObjectFailure]
+) -> None:
+    failed_keys = {failure.target_key for failure in failures}
+    kept = {object_id for object_id, key in converted.keys.items() if key not in failed_keys}
+    result.recruit_units = [u for u in converted.recruit_units if u.recruit_unit_id in kept]
+    units = {None, *(u.recruit_unit_id for u in result.recruit_units)}
+    result.supply_allocations = [
+        a
+        for a in converted.supply_allocations
+        if a.supply_allocation_id in kept and a.recruit_unit_id in units
+    ]
+    result.rent_conditions = [
+        r
+        for r in converted.rent_conditions
+        if r.rent_condition_id in kept and r.recruit_unit_id in units
+    ]
+    result.schedule_items = [s for s in converted.schedule_items if s.schedule_item_id in kept]
+    result.unextracted = converted.unextracted
+    result.keys = converted.keys
+    result.track_labels = converted.track_labels
+
+
 @dataclass
 class _Attempt:
     call: LLMCallRecord
-    converted: ConvertedBundle | None
+    converted: Any  # ConvertedBundle · ConvertedData. 출력이 없으면 None
     failures: list[ObjectFailure]
+
+
+type _Convert = Callable[[Any], tuple[Any, list[ObjectFailure], int]]
+
+
+def _extract_with_retry(
+    bundle: Bundle, content: str, call_llm: "_Caller", convert: _Convert
+) -> tuple[list[_Attempt], _Attempt, str | None]:
+    """1차 호출, 실패가 있으면 이유를 붙여 1회 재추출. (시도들, 쓸 시도, 재추출 오류)."""
+    first = _run_attempt(1, content, call_llm, convert)
+    attempts = [first]
+    final = first
+    retry_error = None
+    if first.failures:
+        lines = [failure.describe() for failure in first.failures]
+        retry_text = build_retry_message(content, lines)
+        try:
+            second = _run_attempt(2, retry_text, call_llm, convert)
+        except ExternalServiceError as error:
+            if first.converted is None:
+                raise
+            retry_error = str(error)
+            logger.warning("extract %s 재추출 실패, 1차 결과를 쓴다: %s", bundle.bundle_id, error)
+        else:
+            attempts.append(second)
+            # 재추출이 출력을 못 내면 1차 결과를 쓴다
+            if second.converted is not None or first.converted is None:
+                final = second
+    return attempts, final, retry_error
 
 
 class _GMSError(ExternalServiceError):
@@ -199,10 +397,12 @@ class _Caller:
         system: str,
         max_attempts: int,
         wait_multiplier: float,
+        output_format: type = LLMExtraction,
     ):
         self.model = model
         self._llm = llm
         self._system = system
+        self._output_format = output_format
         self._retrying = Retrying(
             stop=stop_after_attempt(max_attempts),
             wait=wait_exponential(multiplier=wait_multiplier, max=60),
@@ -222,7 +422,7 @@ class _Caller:
                 system=self._system,
                 messages=[{"role": "user", "content": content}],
                 output_config={"effort": EFFORT},
-                output_format=LLMExtraction,
+                output_format=self._output_format,
             )
         except anthropic.APIStatusError as error:
             status = error.status_code
@@ -247,14 +447,7 @@ def _log_retry(state: RetryCallState) -> None:
     logger.warning("GMS 재시도 %d회째 (status=%s)", state.attempt_number, status)
 
 
-def _run_attempt(
-    attempt: int,
-    content: str,
-    bundle: Bundle,
-    call_llm: _Caller,
-    notice_version_id: str,
-    validate: Validator | None,
-) -> _Attempt:
+def _run_attempt(attempt: int, content: str, call_llm: _Caller, convert: _Convert) -> _Attempt:
     started = time.monotonic()
     response = call_llm(content)
     model = call_llm.model
@@ -264,15 +457,12 @@ def _run_attempt(
         why = f"출력 없음(stop_reason={call.stop_reason})"
         failure = ObjectFailure(BUNDLE_TARGET, FailureReason.SCHEMA_INVALID, why)
         return _Attempt(call, None, [failure])
-    converted = convert_extraction(output, bundle, notice_version_id=notice_version_id)
-    call = replace(call, rule_count=len(converted.rules), output=output.model_dump(mode="json"))
-    failures = list(converted.failures)
-    if validate is not None:
-        failures += validate(converted, bundle)
+    converted, failures, count = convert(output)
+    call = replace(call, rule_count=count, output=output.model_dump(mode="json"))
     return _Attempt(call, converted, failures)
 
 
-def _find_output(response: Any) -> LLMExtraction | None:
+def _find_output(response: Any) -> Any:
     if response is None or response.stop_reason in ("refusal", "max_tokens"):
         return None
     return response.parsed_output

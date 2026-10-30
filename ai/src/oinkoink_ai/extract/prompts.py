@@ -7,12 +7,19 @@
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from datetime import date
 
 from oinkoink_ai.extract.columns import DERIVED_VALUES, MEMBER_COLUMNS, USER_COLUMNS
-from oinkoink_ai.extract.llm_models import CODE_FIELDS, list_code_values
+from oinkoink_ai.extract.llm_models import (
+    CODE_FIELDS,
+    DATA_CODE_FIELDS,
+    SELECTION_CODE_FIELDS,
+    SELECTION_DETAIL_FIELDS,
+    list_code_values,
+)
 
-PROMPT_VERSION = "229-v1"
+PROMPT_VERSION = "230-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -77,7 +84,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 다른 신청·선정·계약 상태와 대조하는 중복신청 제한(예: "서류제출 완료 시 동일 유형 타 공고 신청 불가", "예비자 지위 유지 중 신청 불가")은
   규칙으로 뽑지 않고 unextracted 에 "[조항 id] … — 중복 제한(230)" 으로 적습니다. 괄호 속 "선정자는 계약 후 / 예비자 지위 종료 후"도 별도 제한입니다.
   다만 과거 계약·당첨 사실 자체가 신청 자격이면(예: "공공임대 계약 중인 자 신청 불가") 규칙입니다.
-- 신청 방법·일정·서류·임대조건·선정 순서(순위 → 가점 → 추첨) 같은 데이터·절차는 규칙이 아닙니다. unextracted 에 "… — 데이터(230)" 로 적습니다.
+- 신청 방법·일정·서류·임대조건·선정 순서(순위 → 가점 → 추첨)·예비자 유지기간 같은 데이터·절차는 규칙이 아닙니다.
+  unextracted 에 "… — 데이터" 로 적습니다(선정방식·데이터는 따로 뽑습니다).
 - topic_code 는 조건이 보는 사실이고 아래 값 중 하나입니다: {topic_codes}
   순위는 scope_unit, 단계는 stage 에 이미 있으므로 topic_code 에 순위·단계를 붙이지 않습니다(INCOME_R2 ✗ → INCOME).
   가점·감점은 POINTS_ + 배점 항목(예: POINTS_SUBSCRIPTION)이고, 한 배점 항목 안의 점수 단계는 끝에 _1·_2·_3 을 붙입니다(POINTS_SUBSCRIPTION_3).
@@ -113,18 +121,79 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 """
 
 
+_DATA_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 공급·임대조건·일정 데이터를 뽑는 추출기입니다.
+입력은 공고문의 한 절(묶음)과 그 절이 가리키는 참조 조항입니다. 각 줄 앞의 [C-…] 가 조항 id 이고, 표는 행마다 id(…-r001)가 있습니다.
+
+할 일
+- recruit_units: 신청자가 고르는 모집단위(단지·주택군·지역)입니다. 공급 표·모집 지역 표에 나온 것만 냅니다.
+  단지형은 unit_kind="COMPLEX", 주택군은 "HOUSE_GROUP", 지역은 "REGION" 입니다. sido·sigungu 는 원문에 있을 때만 씁니다(예: "서울특별시", "강남구").
+- supply_allocations: 모집단위·주택형·신청 경로마다 공급 호수입니다. 여러 경로가 나눠 쓰는 호수는 apply_track_label="" 입니다.
+- rent_conditions: 임대보증금·월임대료 등 임대조건 한 줄입니다. 모집단위·주택형마다 다르면 그만큼 냅니다.
+  attach_kind 는 붙는 곳입니다. 주택형마다면 "HOUSE_TYPE"(recruit_unit_key·house_type 필수), 모집단위마다면 "RECRUIT_UNIT", 공고 전체면 "NOTICE" 입니다.
+  순위·소득 유무처럼 조건마다 금액이 다르면 applies_if_key 로 가릅니다(예: "RANK=1", "RANK=2,3", "INCOME=PRESENT"). 늘 적용이면 "ALL" 입니다.
+  rent_structure: 보증금+월세 "DEPOSIT_MONTHLY", 전세 "JEONSE", 분납 "INSTALLMENT", 전세 지원(전세임대) "SUPPORT_LIMIT".
+  SUPPORT_LIMIT 이면 deposit 은 입주자가 내는 임대보증금(본인부담금)입니다. 지원한도액·금리는 deposit·monthly_rent 에 넣지 않고 amount_basis_note 에 원문 요약으로 적습니다.
+  금액이 주택별 첨부("주택내역" 등)에만 있으면 그 칸은 "" 로 두고 amount_basis_note 에 그렇게 적습니다. value_status 는 금액이 이 입력에 있으면 "PRESENT",
+  개별 통지면 "INDIVIDUAL_NOTICE", 원문에 없으면 "NOT_STATED" 입니다. 시세 대비 비율은 market_rate_* 로, 임대기간·재계약은 lease_* 로 씁니다.
+- schedule_items: 공고·신청·서류 대상자 발표·서류 제출·당첨자(예비자 순번) 발표·계약·입주 등 일정 한 줄입니다. event 는 아래 값 목록에서 고릅니다.
+  날짜가 정해져 있으면 date_status="FIXED", 미정이면 "TBD", 개별 안내면 "INDIVIDUAL_NOTICE" 입니다.
+  날짜는 "YYYY-MM-DD", 시각이 있으면 "YYYY-MM-DDTHH:MM" 입니다. 연도가 없는 날짜는 입력 끝의 공고일 연도로 씁니다(공고일보다 앞서면 다음 해).
+  기간이면 starts_at·ends_at 을 다 씁니다. "계약일부터 60일 이내"처럼 다른 일정에 기대면 relative_* 로 씁니다.
+  같은 일정이 온라인·방문처럼 경로마다 다르면 applies_if_key 로 가릅니다(예: "CHANNEL=ONLINE"). 늘 같으면 "ALL" 입니다.
+- 금액은 원 단위 정수로 바꿉니다(100만원 → 1000000, 표 머리에 (천원)이면 ×1000). 호수는 정수입니다.
+- 원문에 없는 숫자·날짜를 만들지 않습니다. 이 묶음에 없는 객체는 빈 목록입니다. 뽑지 못한 데이터는 unextracted 에 "[조항 id] 원문 요약 — 이유" 로 적습니다.
+- 서류·신청 방법·유의사항은 뽑지 않습니다.
+- apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다. 모든 경로에 같으면 "" 입니다.
+- recruit_unit_key 는 같은 출력 안의 recruit_units 키만 씁니다. evidence_clause_ids 에는 값이 나온 조항(표면 행) id 를 입력에 나온 그대로 넣습니다.
+- 값이 없는 칸은 빈 문자열 "" 입니다.
+
+코드값 칸은 아래 값 중 하나만 씁니다.
+{code_values}
+"""
+
+
 def build_system_prompt() -> str:
     return (
         _SYSTEM_TEMPLATE.replace("{user_columns}", json.dumps(USER_COLUMNS, ensure_ascii=False))
         .replace("{member_columns}", json.dumps(MEMBER_COLUMNS, ensure_ascii=False))
         .replace("{derived_values}", json.dumps(DERIVED_VALUES, ensure_ascii=False))
-        .replace("{code_values}", _build_code_lines())
+        .replace("{code_values}", _build_code_lines(CODE_FIELDS))
         .replace("{topic_codes}", " · ".join(TOPIC_CODES))
     )
 
 
-def _build_code_lines() -> str:
-    return "\n".join(f"- {field}: {' · '.join(list_code_values(field))}" for field in CODE_FIELDS)
+_SELECTION_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 입주자 선정방식을 뽑는 추출기입니다.
+입력은 공고문 여러 절에서 선정에 관한 말이 나온 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
+
+- 신청 경로마다 선정방식 하나를 냅니다. 모든 경로에 같으면 apply_track_label="" 로 하나만 냅니다.
+  apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다.
+- steps 는 선정 순서를 아래 값 목록에서 원문 순서대로 고릅니다.
+  예: 순위 → 동일 순위 경합 시 배점 → 추첨이면 ["RANK", "POINTS", "LOTTERY"]. 자격만 보고 신청 순으로 공급하면 ["ELIGIBILITY", "APPLY_ORDER"].
+- 나머지는 detail_json 에 원문에 있는 칸만 담은 JSON 객체 문자열로 씁니다. 원문에 없는 칸은 넣지 않습니다(아무것도 없으면 "{}").
+  칸: {selection_fields}
+  rank_mode 는 순위를 사실로 정하면 "FACT", 신청자가 순위를 골라 신청하면 "APPLICANT_CHOICE" 입니다.
+  예비자 유지기간("순번 발표일로부터 60일")은 {"waitlist_validity": {"value": 60, "unit": "DAYS", "start_event": "WINNER_ANNOUNCE"}} 입니다.
+- 원문에 없는 숫자·순서를 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
+
+코드값 칸은 아래 값 중 하나만 씁니다.
+{code_values}
+"""
+
+
+def build_selection_system_prompt() -> str:
+    """선정방식 추출 지시(공고당 1회, 230)."""
+    return _SELECTION_TEMPLATE.replace(
+        "{selection_fields}", json.dumps(SELECTION_DETAIL_FIELDS, ensure_ascii=False)
+    ).replace("{code_values}", _build_code_lines(SELECTION_CODE_FIELDS))
+
+
+def build_data_system_prompt() -> str:
+    """데이터 묶음(일정·임대조건·공급) 추출 지시(230)."""
+    return _DATA_TEMPLATE.replace("{code_values}", _build_code_lines(DATA_CODE_FIELDS))
+
+
+def _build_code_lines(fields: Iterable[str]) -> str:
+    return "\n".join(f"- {field}: {' · '.join(list_code_values(field))}" for field in fields)
 
 
 def build_bundle_message(bundle_text: str, track_lines: Sequence[str]) -> str:
@@ -133,6 +202,12 @@ def build_bundle_message(bundle_text: str, track_lines: Sequence[str]) -> str:
         return bundle_text
     tracks = "\n".join(f"- {line}" for line in track_lines)
     return f"{bundle_text}\n\n### 이 공고의 신청 경로 (경로 키: 원문 표기)\n{tracks}"
+
+
+def build_data_message(bundle_text: str, track_lines: Sequence[str], notice_date: date) -> str:
+    """데이터 추출 입력: 묶음 본문 + 경로 목록 + 공고일(연도 없는 날짜의 기준)."""
+    message = build_bundle_message(bundle_text, track_lines)
+    return f"{message}\n\n### 이 공고의 공고일\n{notice_date.isoformat()}"
 
 
 def build_retry_message(bundle_text: str, failure_lines: list[str]) -> str:
