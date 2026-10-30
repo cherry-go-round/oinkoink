@@ -125,14 +125,17 @@ _DATA_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고�
 입력은 공고문의 한 절(묶음)과 그 절이 가리키는 참조 조항입니다. 각 줄 앞의 [C-…] 가 조항 id 이고, 표는 행마다 id(…-r001)가 있습니다.
 
 할 일
-- recruit_units: 신청자가 고르는 모집단위(단지·주택군·지역)입니다. 공급 표·모집 지역 표에 나온 것만 냅니다.
+- recruit_units: 신청자가 고르는 모집단위(단지·주택군·지역)입니다. 표가 아니라 문장으로만 나와도 냅니다(예: "공급대상 주택 : 총 23호(제주시)" → 제주시).
+  신청자가 지역을 골라 신청하는 공고(전세임대 등)는 지원한도·임대조건 표의 지역 구분(예: 수도권·광역시·기타 도 지역)이 모집단위입니다.
   단지형은 unit_kind="COMPLEX", 주택군은 "HOUSE_GROUP", 지역은 "REGION" 입니다. sido·sigungu 는 원문에 있을 때만 씁니다(예: "서울특별시", "강남구").
 - supply_allocations: 모집단위·주택형·신청 경로마다 공급 호수입니다. 여러 경로가 나눠 쓰는 호수는 apply_track_label="" 입니다.
+  공급 호수가 문장으로만 나와도 냅니다(예: "총 23호" → units "23"). 주택형을 나누지 않으면 house_type="" 입니다.
 - rent_conditions: 임대보증금·월임대료 등 임대조건 한 줄입니다. 모집단위·주택형마다 다르면 그만큼 냅니다.
   attach_kind 는 붙는 곳입니다. 주택형마다면 "HOUSE_TYPE"(recruit_unit_key·house_type 필수), 모집단위마다면 "RECRUIT_UNIT", 공고 전체면 "NOTICE" 입니다.
   순위·소득 유무처럼 조건마다 금액이 다르면 applies_if_key 로 가릅니다(예: "RANK=1", "RANK=2,3", "INCOME=PRESENT"). 늘 적용이면 "ALL" 입니다.
   rent_structure: 보증금+월세 "DEPOSIT_MONTHLY", 전세 "JEONSE", 분납 "INSTALLMENT", 전세 지원(전세임대) "SUPPORT_LIMIT".
   SUPPORT_LIMIT 이면 deposit 은 입주자가 내는 임대보증금(본인부담금)입니다. 지원한도액·금리는 deposit·monthly_rent 에 넣지 않고 amount_basis_note 에 원문 요약으로 적습니다.
+  지역마다 지원한도액이 다르면 지역 모집단위마다 임대조건을 하나씩 두고(attach_kind="RECRUIT_UNIT") 그 지역의 지원한도액을 amount_basis_note 에 적습니다.
   금액이 주택별 첨부("주택내역" 등)에만 있으면 그 칸은 "" 로 두고 amount_basis_note 에 그렇게 적습니다. value_status 는 금액이 이 입력에 있으면 "PRESENT",
   개별 통지면 "INDIVIDUAL_NOTICE", 원문에 없으면 "NOT_STATED" 입니다. 시세 대비 비율은 market_rate_* 로, 임대기간·재계약은 lease_* 로 씁니다.
 - schedule_items: 공고·신청·서류 대상자 발표·서류 제출·당첨자(예비자 순번) 발표·계약·입주 등 일정 한 줄입니다. event 는 아래 값 목록에서 고릅니다.

@@ -87,7 +87,7 @@ def test_passes_on_first_attempt(bundle) -> None:
 
     assert len(llm.contents) == 1 and llm.contents[0] == bundle.text
     assert [r.validation_status for r in result.rules] == [ValidationStatus.PASSED]
-    assert result.calls[0].est_credits == 600  # (10k + 5k) 토큰 × 40크레딧/1k
+    assert result.calls[0].est_credits == 700  # 10k × 20 + 5k × 100 (1k당)
     assert result.calls[0].request_id == "req_1"
 
 
