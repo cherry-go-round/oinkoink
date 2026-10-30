@@ -1,17 +1,66 @@
 # worker
 
-ai-worker 배치의 진입점을 둔다. 외부 LLM·Upstage 호출은 worker에서만 일어난다.
+ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM·Upstage 호출은 worker에서만 일어난다.
 
-## 여기에 두는 것
+## 실행 위치·시각 (10/29 B안)
 
-- 배치 한 번의 순서: 수집(`collect/`) → 파싱(`parse/`) → 추출(`extract/`) → 검증(`validate/`) → 저장(`store/`).
-- 시작: Java가 ai-api의 배치 실행 트리거를 불러 시작한다(결정 82). 시각은 미정(초안 매일 05:00, 접수 시작 3일 이내 공고는 하루 2번). 정정 감지도 같은 배치에서 한다.
-- 재시도: 수집상태가 "완료"가 아닌 공고(상세 실패·첨부 누락)를 다음 배치에서 다시 시도한다. 외부 API 한 번 호출 안의 재시도는 `core/`가 한다.
-- 단계 하나가 실패해도 그 공고의 이전 버전을 유지하고 다음 공고로 넘어간다.
-- 진입점에서 `core.logging.configure_logging()`을 한 번 부른다.
+- backend(Spring) 스케줄러가 정한 시각에 ai-api 배치 트리거를 부른다. ai-api는 `batch_job` 행만 남기고 바로 답한다.
+- 시각: 매일 19:00 KST, 접수 시작 D-3 이내 공고가 있는 날 07:00 KST 한 번 더(임시안).
+- 계속 떠 있는 ai-worker 컨테이너가 대기 배치를 `FOR UPDATE SKIP LOCKED`로 하나씩 가져간다. 수집 전용 컨테이너는 없다.
+
+## 파일
+
+| 파일 | 내용 |
+| --- | --- |
+| `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST]` |
+| `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(수집기 279가 만든다) |
+
+### `serve` (기본, 컨테이너 명령)
+
+- 시작 검사:
+  - `GMS_API_KEY`·`UPSTAGE_API_KEY`·`POSTGRES_PASSWORD`·`AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY`·`S3_BUCKET` 중 빈 것이 있으면 코드 2로 끝난다.
+  - DB에 붙지 못하면 코드 1로 끝난다.
+  - 배포는 이 종료를 실패로 보고 이전 버전으로 되돌린다.
+- `WORKER_POLL_SECONDS`(기본 30)마다 대기 배치를 본다. 실행 중의 DB 오류는 기록만 하고 다음 차례에 다시 본다.
+- SIGTERM·Ctrl+C를 받으면 지금 배치를 마치고 나간다.
+- **수집기(S15P31A303-279) 전**이라, 가져간 배치는 "처리할 공고 없음" summary로 바로 DONE이 된다. 실제 배치 흐름(수집 → 공고별 `run_notice`, 스레드 2~4개, 같은 공고 그룹 순서)은 별도 티켓이다.
+
+### `run-local` (개발·제주 실행)
+
+```bash
+uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --store-dir .local-store --out .local-runs [--save-db]
+```
+
+- 목록 파일(JSON)에 공고 메타(`NoticeSource` 칸)와 파일 목록(`path`·`document_kind`·`file_format`·`source_label`·`source_url`)을 적는다. 형식은 `load_manifest`와 `tests/worker/test_main.py`에 있다.
+- **실제 Upstage·GMS를 부른다(크레딧).** 파싱 응답·원본·처리 기록은 `--store-dir` 폴더에 두고 실제 S3에는 쓰지 않는다. 같은 파일을 다시 돌리면 Upstage를 다시 부르지 않는다.
+- `--out`에 `extraction-result.json`·`report.json`을 쓴다. `--save-db`면 `POSTGRES_*` DB에 저장한다.
+- 두 폴더는 Git에 올라가지 않는다(루트 `.gitignore`).
+
+## 공고 1건 순서 (`run_notice`)
+
+1. 원본 파일 → S3 `raw/{content_hash}.{확장자}`, 문서 행
+2. 파싱(`parse/`): PDF는 쪽 상한으로 나누고, HWP·HWPX는 원본을 그대로 Upstage에 보낸다. 같은 파일·옵션의 응답이 S3에 있으면 다시 부르지 않는다.
+3. P2c 공고 단위 준비(`extract/notice_prep.py`): 공고일, 신청 경로·모집 구분·모집단위
+4. 묶기(`extract/bundles.py`), 추출 대상 묶음마다 추출(`extract_rules`, 경로 목록을 입력에 붙임) → 묶음 검증(`validate_bundle_extraction`)
+5. P6b 공고 단위 마무리(`validate/notice_finish.py`)
+6. `ExtractionResult` 조립 → 저장(`store/notice_store.save_notice_revision`) → 처리 기록 S3 `runs/{notice_version_id}/{rule_revision}/report.json`
+
+## 실패 처리
+
+| 경우 | 처리 |
+| --- | --- |
+| 공고문 파싱 실패(열람 암호·후처리 오류·형식) | 문서만 든 FAILED 차수를 저장한다(`processing_failure_detail`). 공개하지 않아 이전 차수·버전은 그대로다 |
+| 공고문이 아닌 문서 파싱 실패 | 그 문서만 빼고 계속한다. 그 문서를 가리키는 참조는 REF_UNRESOLVED |
+| Upstage·GMS 일시 오류(재시도 뒤에도) | 저장하지 않고 DEFERRED. 다음 배치가 처음부터 다시 한다 |
+| 공고당 크레딧 상한(`GMS_NOTICE_CREDIT_LIMIT`, 기본 2만) 초과 | 다음 묶음을 부르기 전에 멈추고 DEFERRED |
+| 다시 보내도 같은 외부 오류(400·401 등) | 그대로 올린다. 배치를 멈출지는 배치 흐름이 정한다 |
+| DB 오류 | 저장 트랜잭션 전체가 되돌아간다(228) |
+
+- GMS 재시도: 429·5xx·연결 오류만 `GMS_RETRY_ATTEMPTS`(기본 3)번까지 다시 보낸다. 타임아웃은 GMS가 처리 중일 수 있어 다시 보내지 않는다(중복 과금, PoC 154).
+- 재추출 호출이 오류로 끝나면 이미 과금된 1차 결과를 쓴다(`BundleExtraction.retry_error`).
 
 ## 두지 않는 것
 
 - 단계별 실제 처리 코드 → 각 단계 폴더. worker는 순서와 실패 처리만 맡는다.
-- HTTP 라우터 → `api/`.
-- 트리거를 받은 뒤 작업을 어디서 돌릴지(ai-api 안의 백그라운드 / 별도 worker 컨테이너)는 아직 정하지 않았다. 정해지는 티켓에서 이 README를 고친다.
+- HTTP 라우터 → `api/`(배치 트리거 `POST /internal/batches`는 별도 티켓).
+- 수집(목록·상세·첨부 받기, 정정 감지) → `collect/`(279).
