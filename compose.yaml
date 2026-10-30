@@ -1,0 +1,54 @@
+# 로컬 개발 환경 — 저장소 루트에서 `docker compose up -d --build` 한 줄로 DB·BE(이후 AI)를 띄운다.
+# 처음에는 .env.example을 .env로 복사하고 비밀번호를 채운다 (README.md "로컬 개발 환경").
+# 내 PC 전용이다. 개발 서버 설정은 infra/deploy·infra/db·infra/nginx에 따로 있다.
+name: oinkoink-local
+
+services:
+  postgres:
+    # 개발 서버(infra/db)·테스트(Testcontainers)와 같은 버전
+    image: postgres:18.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-oinkoink}
+      POSTGRES_USER: ${POSTGRES_USER:-oinkoink}
+      # 비밀번호 없는 DB가 뜨지 않도록, .env에 비밀번호가 없으면 실행을 멈춘다
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 채워 주세요 (README.md 참고)}
+      TZ: Asia/Seoul
+      PGTZ: Asia/Seoul
+    ports:
+      # 127.0.0.1을 명시해 내 PC에서만 접속되게 한다 (Docker Desktop 기본값은 같은 네트워크의 다른 PC에도 열림)
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # 컨테이너를 지워도 데이터가 남는다. 초기화하려면 docker compose down -v
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    image: oinkoink-backend:local
+    restart: unless-stopped
+    # DB가 접속을 받을 준비가 된 뒤에 시작한다. backend는 DB에 붙지 못하면 시작하지 않는다(S15P31A303-55)
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Seoul
+      # 로컬은 계정 하나(소유자)로 앱·Flyway를 모두 돌린다. 개발 서버는 앱 계정을 따로 쓴다(infra/db/README.md "계정")
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-oinkoink}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-oinkoink}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      # 판정 API(ai-api) 주소 JUDGMENT_API_BASE_URL은 AI 서비스와 함께 S15P31A303-268에서 넣는다.
+      # 그 전에는 기본값(localhost:8000)이라 컨테이너 안에서는 판정 API에 닿지 않는다
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    # 개발 서버와 같은 제한. JVM 힙은 이 제한의 75%
+    mem_limit: 1g
+
+  # AI(ai-api 등)는 S15P31A303-268에서 이 파일에 추가한다 (이미지: ai/Dockerfile, 배포 설정 참고: infra/deploy/ai-compose.yaml)
+
+volumes:
+  pgdata:
