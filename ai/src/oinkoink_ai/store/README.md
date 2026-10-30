@@ -7,18 +7,51 @@
 | 파일 | 내용 |
 | --- | --- |
 | `object_store.py` | `ObjectStore` 프로토콜(`has_object`·`get_object`·`save_object`), boto3 `S3ObjectStore`, 메모리 `MemoryObjectStore`, S3 키 만들기(`build_parse_result_key` 등). 키 규칙은 `infra/s3/README.md` "경로 규칙"(157). 지우기 동작은 없다(파일은 지우지 않는다) |
+| `db.py` | PostgreSQL 연결(`open_connection`, psycopg). `POSTGRES_*` 설정을 읽고 `search_path`를 `housing`으로 둔다 |
+| `rows.py` | `ExtractionResult` ↔ 테이블 행 변환. DB 없이 도는 순수 함수(`build_result_rows`, `build_extraction_result`). 객체 ↔ 테이블 칸 대응표(`OBJECT_SPECS`)가 여기 있다 |
+| `notice_store.py` | 공고 버전 1개 × 차수 1개 저장(`save_notice_revision`)과 되읽기(`get_extraction_result`) |
+| `jobs.py` | 배치 작업 넣기·가져가기·끝내기(`create_batch_job`, `start_next_batch_job`, `finish_batch_job`). 실행 흐름은 229 |
+| `collect_store.py` | 수집시도 한 건 더하기(`append_collect_attempt`). 수집 흐름은 `collect/`(279) |
 
-DB 저장(조항·규칙·`parse_result_s3_key` 기록 등)은 S15P31A303-228에서 이 폴더에 더한다.
+## DB 테이블
+
+테이블은 backend Flyway 마이그레이션 `backend/src/main/resources/db/migration/V202610301025__create_housing_schema.sql`이 만든다. 이 파일은 ERD v0.1(석호)에 AI 적재·수집·배치 칸을 더한 것이고, 추가분은 `-- [AI]` 주석으로 표시돼 있다. 여기서는 DDL을 만들지 않는다.
+
+| 계약 객체 | 테이블 | 비고 |
+| --- | --- | --- |
+| notice_version | `notice` + `notice_version` | 공고 식별값 `N-…`은 `notice.service_notice_id`, 게시글 키는 `notice_version.source_notice_id` |
+| (차수) | `notice_revision` | 처리 결과·실패 단계·보조 객체 JSON |
+| document | `notice_document` | 처리 상태는 파싱 결과 키가 있으면 `PARSED`, 없으면 `COLLECTED` |
+| clause | `source_evidence` | 위치 칸은 `locator_json`. 처음 생긴 차수에만 넣는다 |
+| apply_track · recruit_unit(+house) · supply_allocation · rule · doc_requirement · schedule_item · rent_condition · notice_action · duplicate_restriction | `rows.OBJECT_SPECS` 표 | 주택은 `recruitment_unit.houses_json`. 일정 시작·끝은 날짜·시각 컬럼(한국 시간) |
+| recruit_group · selection_method · household_scope · lookup_table · conversion_rule | `notice_revision.supporting_objects_json` | 객체 그대로(근거 id 포함) |
+| 근거(`evidence_clause_ids`) | `evidence_link` | 표 객체만. 역할은 `REFERENCE`. 순서는 넣은 순서 |
+| change_summary | `change_summary` | 정정 요약 |
+
+## 저장 규칙
+
+- 공고 버전 1개 × 차수 1개 = 트랜잭션 1개. 중간에 실패하면 아무 행도 남지 않는다.
+- 일반 컬럼으로 뺀 칸은 `payload_json`에 다시 넣지 않는다. DB의 `payload_remainder` CHECK가 같은 규칙으로 막는다.
+- 공개(`activate_notice_revision`)한 차수의 행은 DB 트리거가 추가·수정·삭제를 막는다. 다시 추출하면 새 차수로 저장하고 이전 차수·이전 버전은 남는다.
+- 같은 판본을 다시 저장하면 수집·게시 상태와 `payload_json`만 최신 값으로 바꾼다. 소속·순서가 다르거나, 같은 조항 id에 다른 원문, 같은 문서 id에 다른 파일 해시가 오면 `NoticeStoreError`다.
+- FAILED 차수는 저장만 하고 공개하지 않는다.
+- 공급 유형 매핑(`supply_type_mapping`)은 운영 설정이라 만들지 않는다. 같은 `product_key` 행이 있으면 공고에 연결만 한다.
 
 ## 여기에 두는 것
 
 - 문서(파일 1개 = 1행)와 S3 저장: S3 키 · 파일 해시 · 파일 종류 · 원본 URL · 파싱 결과 S3 키.
 - 조항·규칙·선정방식·세대범위정의·값참조표와 근거 연결(규칙 ↔ 조항) 저장.
-- 의존 역인덱스: 규칙 → 사용자 정보 항목 · 값참조표 · 세대범위정의. 저장할 때 자동으로 만든다.
-- 버전: 공고 단위. 정정이면 새 버전에서 규칙을 전부 다시 만든다. 이전 버전과 조항 원문 해시를 비교해 "바뀐 조항 목록"을 만든다(변경 알림용). 이전 버전은 지우지 않는다.
+- 버전: 공고 단위. 정정이면 새 버전에서 규칙을 전부 다시 만든다. 이전 버전은 지우지 않는다.
+- 정정 요약 저장. 계산 코드는 정정 처리 구현 때 더한다.
 
 ## 두지 않는 것
 
 - 재판정 실행. 공고·사용자 정보·신청 상태가 바뀌었을 때 결과를 다시 계산하는 일은 Java가 재사용 조건을 보고 판정 API(`judgment/`, 결정 82)를 다시 부르는 것이다.
-- DB 테이블 정의·마이그레이션 → 담당을 S15P31A303-59·55에서 정한다.
+- DB 테이블 정의·마이그레이션 → backend `db/migration`(Flyway).
+- 의존 역인덱스(`dependency_index`) 만들기 → 아직 없다. 판정 엔진 DB 로더(276)에서 필요하면 더한다.
 - 접속 정보·키 하드코딩. 설정은 `core/`에서 환경 변수로 읽는다.
+
+## 테스트
+
+- `tests/store/test_rows.py`: DB 없이 샘플 4개를 행으로 바꿨다가 되돌려 원본과 같은지 본다. payload에 컬럼 칸이 섞이지 않는지도 본다.
+- `tests/store/test_notice_store_db.py`(`-m db`): 실제 PostgreSQL에 마이그레이션을 올리고 저장·되읽기·재추출·정정·실패 롤백·배치·수집시도를 본다. `TEST_DATABASE_URL`이 없으면 건너뛴다. 실행 방법은 파일 머리말에 있다.
