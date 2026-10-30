@@ -10,6 +10,7 @@
 | `db.py` | PostgreSQL 연결(`open_connection`, psycopg). `POSTGRES_*` 설정을 읽고 `search_path`를 `housing`으로 둔다 |
 | `rows.py` | `ExtractionResult` ↔ 테이블 행 변환. DB 없이 도는 순수 함수(`build_result_rows`, `build_extraction_result`). 객체 ↔ 테이블 칸 대응표(`OBJECT_SPECS`)가 여기 있다 |
 | `notice_store.py` | 공고 버전 1개 × 차수 1개 저장(`save_notice_revision`)과 되읽기(`get_extraction_result`) |
+| `bundle_store.py` | 판정 API용 공고 한 버전 번들 읽기(`find_notice_bundle`, 276). 공개된 현재 차수 + 매핑표 `judgment_enabled`. 읽기만 한다 |
 | `jobs.py` | 배치 작업 넣기·가져가기·끝내기(`create_batch_job`, `start_next_batch_job`, `finish_batch_job`). 실행 흐름은 229 |
 | `collect_store.py` | 수집시도 한 건 더하기(`append_collect_attempt`). 수집 흐름은 `collect/`(279) |
 
@@ -48,10 +49,11 @@
 
 - 재판정 실행. 공고·사용자 정보·신청 상태가 바뀌었을 때 결과를 다시 계산하는 일은 Java가 재사용 조건을 보고 판정 API(`judgment/`, 결정 82)를 다시 부르는 것이다.
 - DB 테이블 정의·마이그레이션 → backend `db/migration`(Flyway).
-- 의존 역인덱스(`dependency_index`) 만들기 → 아직 없다. 판정 엔진 DB 로더(276)에서 필요하면 더한다.
+- 의존 역인덱스(`dependency_index`) 만들기 → 아직 없다. 판정 엔진 DB 로더(276)에는 필요 없었다.
 - 접속 정보·키 하드코딩. 설정은 `core/`에서 환경 변수로 읽는다.
 
 ## 테스트
 
 - `tests/store/test_rows.py`: DB 없이 샘플 4개를 행으로 바꿨다가 되돌려 원본과 같은지 본다. payload에 컬럼 칸이 섞이지 않는지도 본다.
 - `tests/store/test_notice_store_db.py`(`-m db`): 실제 PostgreSQL에 마이그레이션을 올리고 저장·되읽기·재추출·정정·실패 롤백·배치·수집시도를 본다. `TEST_DATABASE_URL`이 없으면 건너뛴다. 실행 방법은 파일 머리말에 있다.
+- `tests/store/test_bundle_store_db.py`(`-m db`): 판정 DB 로더. 없는 버전·매핑 없음·판정 미개방·미공개·현재 공개 차수·모르는 스키마 버전을 본다. DB 픽스처(`database_url`·`conn`)는 `tests/conftest.py`에 있다.

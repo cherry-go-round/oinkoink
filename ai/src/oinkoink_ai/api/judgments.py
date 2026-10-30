@@ -17,19 +17,21 @@ import logging
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
 
-from oinkoink_ai.api.bundles import BundleFinder, get_bundle_finder
+from oinkoink_ai.api.bundles import BundleFinder, BundleSource, get_bundle_source
 from oinkoink_ai.core.config import Settings, get_settings
 from oinkoink_ai.judgment import (
     BatchRequest,
     BatchResponse,
     DetailRequest,
     DetailResponse,
+    NoticeBundle,
     build_batch_item,
     create_detail_request,
     judge,
@@ -67,11 +69,12 @@ class _StoppedError(Exception):
 async def judge_detail(
     request: DetailRequest,
     settings: Annotated[Settings, Depends(get_settings)],
-    find_bundle: Annotated[BundleFinder, Depends(get_bundle_finder)],
+    open_source: Annotated[BundleSource, Depends(get_bundle_source)],
     limiter: Annotated[JudgmentLimiter, Depends(get_judgment_limiter)],
 ) -> DetailResponse | Response:
     def compute(_: threading.Event) -> DetailResponse:
-        return _judge_notice(find_bundle, request)
+        with _open_finder(open_source, request.request_id) as find_bundle:
+            return _judge_notice(find_bundle, request)
 
     started = time.perf_counter()
     response = await _run_limited(
@@ -91,16 +94,17 @@ async def judge_detail(
 async def judge_batch(
     request: BatchRequest,
     settings: Annotated[Settings, Depends(get_settings)],
-    find_bundle: Annotated[BundleFinder, Depends(get_bundle_finder)],
+    open_source: Annotated[BundleSource, Depends(get_bundle_source)],
     limiter: Annotated[JudgmentLimiter, Depends(get_judgment_limiter)],
 ) -> BatchResponse | Response:
     def compute(stop: threading.Event) -> BatchResponse:
         results = []
-        for item in request.items:
-            if stop.is_set():
-                raise _StoppedError
-            detail = _judge_notice(find_bundle, create_detail_request(request, item))
-            results.append(build_batch_item(item.notice_version_id, detail))
+        with _open_finder(open_source, request.request_id) as find_bundle:
+            for item in request.items:
+                if stop.is_set():
+                    raise _StoppedError
+                detail = _judge_notice(find_bundle, create_detail_request(request, item))
+                results.append(build_batch_item(item.notice_version_id, detail))
         return BatchResponse(request_id=request.request_id, results=results)
 
     started = time.perf_counter()
@@ -117,6 +121,30 @@ async def judge_batch(
             _elapsed_ms(started),
         )
     return response
+
+
+@contextmanager
+def _open_finder(open_source: BundleSource, request_id: str) -> Iterator[BundleFinder]:
+    """요청 하나 동안 쓸 찾기 함수. 계산 스레드 안에서 열고 닫는다. 여는 데 실패하면(DB 접속 실패
+    등) 요청의 공고마다 ERROR가 되도록 늘 실패하는 함수를 준다(-249)."""
+    with ExitStack() as stack:
+        try:
+            find_bundle = stack.enter_context(open_source())
+        except Exception as exc:
+            logger.error(
+                "judgment bundle source failed request_id=%s error=%s",
+                request_id,
+                type(exc).__name__,
+            )
+            find_bundle = _create_failing_finder(exc)
+        yield find_bundle
+
+
+def _create_failing_finder(error: Exception) -> BundleFinder:
+    def find(_: str) -> NoticeBundle | None:
+        raise error
+
+    return find
 
 
 def _judge_notice(find_bundle: BundleFinder, request: DetailRequest) -> DetailResponse:
