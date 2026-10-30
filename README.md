@@ -23,7 +23,9 @@ S15P31A303
 ├── frontend/               # 프런트엔드 · 파트별 AGENTS.md/CLAUDE.md
 ├── backend/                # 백엔드 · 파트별 AGENTS.md/CLAUDE.md
 ├── ai/                     # AI · 파트별 AGENTS.md/CLAUDE.md
-├── infra/                  # 인프라·배포
+├── infra/                  # 인프라·배포 (개발 서버용 Nginx·DB·배포 설정)
+├── compose.yaml            # 로컬 개발 환경 (DB·BE)
+├── .env.example            # 로컬 개발 환경 설정 예시
 ├── docs/
 │   ├── README.md           # 문서 색인
 │   ├── agents-guide.md     # 지침 구성·도구별 로딩·출처
@@ -34,6 +36,41 @@ S15P31A303
 │   └── result/             # 티켓별 결과
 └── .gitlab/merge_request_templates/Default.md
 ```
+
+## 🐳 로컬 개발 환경
+
+저장소 루트의 `compose.yaml`로 내 PC에 PostgreSQL과 백엔드를 띄운다. 개발 서버와 같은 PostgreSQL 18.6이고, 백엔드가 시작할 때 Flyway가 테이블을 만든다. 앱(FE)은 `frontend/README.md`를 따른다.
+
+**준비**: Docker Desktop 실행 (작업 표시줄에 고래 아이콘)
+
+**처음 한 번**: `.env` 만들기
+
+```bash
+cp .env.example .env          # PowerShell: copy .env.example .env
+```
+
+`.env`의 `POSTGRES_PASSWORD`에 무작위 비밀번호를 넣는다. 만드는 명령은 `.env.example`에 있다. `.env`는 Git에 올라가지 않는다.
+
+**실행·중지**
+
+```bash
+docker compose up -d --build   # DB + 백엔드 실행 (처음엔 이미지 빌드로 몇 분 걸림)
+docker compose up -d postgres  # DB만 실행 (백엔드는 IDE에서 띄울 때)
+docker compose ps              # 상태 (postgres가 healthy인지)
+docker compose logs -f backend # 백엔드 로그
+docker compose down            # 중지 (DB 데이터는 남음)
+docker compose down -v         # 중지 + DB 데이터까지 초기화
+```
+
+| 서비스 | 주소 | 비고 |
+| --- | --- | --- |
+| 백엔드 | `http://localhost:8080/actuator/health` | 코드를 바꾸면 `up -d --build`로 다시 빌드 |
+| PostgreSQL | `localhost:5432`, DB·계정 `oinkoink` | DBeaver 등으로 접속. 비밀번호는 내 `.env` |
+| AI | (준비 중) | S15P31A303-268에서 추가 |
+
+- **누가 어떻게 쓰나**: FE·AI 담당은 `up -d --build`로 전부 띄운다. BE 담당은 DB만 띄우고 백엔드는 IDE·`bootRun`으로 실행한다(`backend/README.md` "로컬 실행").
+- 포트는 내 PC(`127.0.0.1`)에서만 열린다. 다른 프로그램과 겹치면 `.env`의 `POSTGRES_PORT`·`BACKEND_PORT`를 바꾼다.
+- 로컬은 계정 하나(`oinkoink`)로 앱·마이그레이션을 모두 돌린다. 개발 서버는 앱 계정을 따로 써서 권한 밖 쿼리가 거부된다(`backend/src/main/resources/db/migration/README.md` "계정과 권한"). 로컬에서 되던 쿼리가 서버에서 `permission denied`면 권한 표를 확인한다.
 
 ## 🤝 협업과 AI 작업
 

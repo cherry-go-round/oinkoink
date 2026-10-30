@@ -24,6 +24,7 @@ cd backend
 
 - `test` 프로필로 뜨므로 판정 API 주소가 테스트용 가짜 주소다. 로컬 판정 API에 붙이려면 `./gradlew bootTestRun --args='--oinkoink.judgment.base-url=http://localhost:8000'`
 - `bootRun`은 DB 접속 정보(`SPRING_DATASOURCE_URL`·`_USERNAME`·`_PASSWORD`)를 직접 넣을 때만 쓴다.
+- **DB 데이터를 남기며 개발하려면** 루트 `compose.yaml`로 DB만 띄우고(`docker compose up -d postgres`, 루트 README "로컬 개발 환경") `bootRun`에 `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/oinkoink`, `SPRING_DATASOURCE_USERNAME=oinkoink`, `SPRING_DATASOURCE_PASSWORD=<내 .env 값>`을 넣는다(IntelliJ 실행 설정의 Environment variables).
 
 처음 실행하면 JDK 25와 의존성을 내려받느라 몇 분 걸린다. 서버가 뜨면 상태를 확인한다.
 
