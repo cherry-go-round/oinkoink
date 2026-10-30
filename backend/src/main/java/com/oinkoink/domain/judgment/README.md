@@ -6,12 +6,17 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 | 패키지 | 내용 |
 | --- | --- |
-| `dto/` | 판정 API 요청·응답 record. 칸은 `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case |
-| `client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`(결과 유형), `JudgmentRequestFactory`(요청 스냅샷 조립), `JudgmentJsonMapper`(판정 API 전용 JSON 변환기) |
-| `controller/`, `service/`, `dto/response/` | 화면용 판정 결과 조회 API(-176)와 경로 화면 값·다건 조회(-280). 아래 「판정 결과 조회 API」 |
-| `entity/`, `repository/` | 판정 기록(`housing.assessment_record`)과 재사용 판단에 쓰는 회원·공고 버전 조회(-236). 아래 「판정 기록·재사용」 |
+| `presentation/` | `NoticeJudgmentController`: HTTP 요청 검증과 application 호출 |
+| `application/` | `NoticeJudgmentService`: 판정·조회·재사용 흐름. `NoticeVersionNotFoundException`: 기존 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 화면용 결과 조립 |
+| `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: application 결과와 상태 |
+| `domain/entity/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
+| `infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
+| `infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
+| `infrastructure/persistence/` | `AssessmentRecordRepository`, `JudgmentTargetReader`: 저장·조회. `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
+| `infrastructure/profile/` | `DevProfileStore`: 개발용 임시 파일 조회 |
+| `infrastructure/config/` | `JudgmentClientProperties`, `JudgmentClientConfig`: 판정 전용 설정과 Bean 등록 |
 
-설정은 `global/config/JudgmentClientProperties`(`oinkoink.judgment.*`)와 `JudgmentClientConfig`에 있다.
+설정은 이 모듈의 `infrastructure/config`에 있다. `oinkoink.judgment.*` prefix, Bean 이름과 서울 기준 시계는 유지한다. 공통 패키지로 옮길 필요가 없는 판정 전용 설정이다.
 
 ## 결과 유형
 
