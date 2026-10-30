@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,11 +32,13 @@ import com.oinkoink.domain.judgment.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.client.JudgmentResult;
 import com.oinkoink.domain.judgment.client.RequestFailureReason;
+import com.oinkoink.domain.judgment.dto.BatchItem;
 import com.oinkoink.domain.judgment.dto.Judged;
 import com.oinkoink.domain.judgment.dto.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.dto.response.JudgmentFailureReason;
 import com.oinkoink.domain.judgment.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.dto.response.NoticeJudgmentResponse;
+import com.oinkoink.domain.judgment.dto.response.NoticeJudgmentSummary;
 import com.oinkoink.domain.judgment.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.repository.AssessmentRecordRepository;
 import com.oinkoink.domain.judgment.repository.JudgmentTargetReader;
@@ -46,6 +49,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 판정 기록 저장·재사용·판정 개방 여부·이전 기준 결과를 실제 DB(-228 DDL)로 본다(-236 해야 할 일 7, 민수).
+ * U4 테스트 27~30의 화면 값과 다건 조회의 DB 조회(-280)도 여기서 본다.
  *
  * <p>판정 API는 가짜(Mockito)이고 182 정답 U4-08 응답을 돌려준다. 시계는 테스트마다 고정해 서비스를 직접 만든다.
  * 픽스처(judgment/record-fixture.sql)와 기록은 테스트 트랜잭션 안에서 넣고 테스트가 끝나면 되돌린다.
@@ -277,6 +281,114 @@ class NoticeJudgmentRecordTest {
         assertThat(response.judgmentStatus()).isEqualTo(JudgmentStatus.FAILED);
         assertThat(response.previousResult()).isFalse();
         assertThat(response.notice()).isNull();
+        assertThat(countRecords()).isZero();
+    }
+
+    // U4 테스트 27~30(판정 상태와 접수 상태): 화면이 쓰는 값까지 본다(-280)
+
+    @Test
+    void u4Case27AnalysisFailureHasNoResult() {
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.JudgmentError<>());
+
+        NoticeJudgmentResponse response = serviceAt(OCT_26).getNoticeJudgment(USER, V1);
+
+        assertThat(response.judgmentStatus()).isEqualTo(JudgmentStatus.FAILED);
+        assertThat(response.failureReason()).isEqualTo(JudgmentFailureReason.JUDGMENT_ERROR);
+        assertThat(response.notice()).isNull();
+        assertThat(response.unitCountLabel()).isNull();
+        assertThat(response.tracks()).isNull();
+        assertThat(response.previousBasisLabel()).isNull();
+    }
+
+    @Test
+    void u4Case28FirstAnalysisIsUpdatingWithoutResult() {
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.NotReady<>());
+
+        NoticeJudgmentResponse response = serviceAt(OCT_26).getNoticeJudgment(USER, V1);
+
+        assertThat(response.judgmentStatus()).isEqualTo(JudgmentStatus.UPDATING);
+        assertThat(response.previousResult()).isFalse();
+        assertThat(response.notice()).isNull();
+        assertThat(response.tracks()).isNull();
+        assertThat(response.previousBasisLabel()).isNull();
+    }
+
+    @Test
+    void u4Case29CorrectionShowsPreviousEligibleWithNoticeDate() throws IOException {
+        jdbcClient.sql("""
+                update housing.notice_version
+                set notice_date = date '2026-10-20'
+                where source_notice_version_id = :sourceId
+                """)
+            .param("sourceId", V1)
+            .update();
+        answerJudged(V1, 0, false);
+        serviceAt(OCT_26).getNoticeJudgment(USER, V1);
+
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.NotReady<>());
+        NoticeJudgmentResponse response = serviceAt(OCT_27).getNoticeJudgment(USER, V2);
+
+        assertThat(response.judgmentStatus()).isEqualTo(JudgmentStatus.UPDATING);
+        assertThat(response.previousResult()).isTrue();
+        assertThat(response.previousBasisLabel()).isEqualTo("10.20 공고 기준");
+        assertThat(response.notice().result()).isEqualTo("ELIGIBLE");
+        assertThat(response.unitCountLabel()).isNull();
+        assertThat(response.tracks().getFirst().view().summary()).isEqualTo("지원 가능 (3순위)");
+        assertThat(response.tracks().getFirst().view().rankCardOpen()).isTrue();
+    }
+
+    @Test
+    void previousResultWithoutNoticeDateHasNoBasisLabel() throws IOException {
+        answerJudged(V1, 0, false);
+        serviceAt(OCT_26).getNoticeJudgment(USER, V1);
+
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.NotReady<>());
+        NoticeJudgmentResponse response = serviceAt(OCT_27).getNoticeJudgment(USER, V2);
+
+        assertThat(response.previousResult()).isTrue();
+        assertThat(response.previousBasisLabel()).isNull();
+    }
+
+    @Test
+    void u4Case30WithoutProfileIsNotEvaluated() {
+        NoticeJudgmentResponse response = serviceAt(OCT_26).getNoticeJudgment("nobody", V1);
+
+        assertThat(response.judgmentStatus()).isEqualTo(JudgmentStatus.NOT_EVALUATED);
+        assertThat(response.notice()).isNull();
+        assertThat(response.tracks()).isNull();
+        verify(judgmentClient, times(0)).judgeDetail(any());
+    }
+
+    @Test
+    void reusedRecordKeepsScreenValues() throws IOException {
+        answerJudged(V1, 0, false);
+        NoticeJudgmentService service = serviceAt(OCT_26);
+
+        NoticeJudgmentResponse first = service.getNoticeJudgment(USER, V1);
+        NoticeJudgmentResponse reused = service.getNoticeJudgment(USER, V1);
+
+        assertThat(first.tracks().getFirst().view().summary()).isEqualTo("지원 가능 (3순위)");
+        assertThat(reused.tracks()).isEqualTo(first.tracks());
+        verify(judgmentClient, times(1)).judgeDetail(any());
+    }
+
+    @Test
+    void summariesSkipUnknownVersionsAndClosedProducts() throws IOException {
+        JudgmentDetailResponse expected = readU4Expected();
+        BatchItem item = new BatchItem(V1, expected.status(), expected.judged(), expected.notice(), List.of());
+        when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.Success<>(item)));
+
+        List<NoticeJudgmentSummary> summaries = serviceAt(OCT_26)
+            .findNoticeJudgmentSummaries(USER, List.of("NV-NONE-1", V1));
+        setJudgmentEnabled(false, OCT_26_EVENING);
+        List<NoticeJudgmentSummary> closed = serviceAt(OCT_26_EVENING)
+            .findNoticeJudgmentSummaries(USER, List.of(V1, V2));
+
+        assertThat(summaries).extracting(NoticeJudgmentSummary::noticeVersionId).containsExactly(V1);
+        assertThat(summaries.getFirst().judgmentStatus()).isEqualTo(JudgmentStatus.JUDGED);
+        assertThat(closed).extracting(NoticeJudgmentSummary::judgmentStatus)
+            .containsExactly(JudgmentStatus.NOT_SUPPORTED, JudgmentStatus.NOT_SUPPORTED);
+        verify(judgmentClient, times(1)).judgeBatch(any());
         assertThat(countRecords()).isZero();
     }
 
