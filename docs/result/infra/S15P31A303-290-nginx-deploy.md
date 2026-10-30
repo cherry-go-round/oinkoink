@@ -37,18 +37,24 @@
 | **B. 문법 오류**: 저장소 conf에 중복 지시어 추가 | 2단계 `[emerg] "server_tokens" directive is duplicate` → "서버는 그대로", exit 1. 서버 파일 같음, Nginx 컨테이너 시작 시각 같음, 웹 200 |
 | **C. 문법은 맞지만 사이트 오류**: 저장소 conf의 `location /`를 `return 500` | 5단계 `웹 500` → 되돌리기 → `웹 200, /api 404` "되돌리기 성공", exit 1. 서버 파일·실행 중 설정 모두 배포 전과 같음 |
 
-- 생략·실행 불가 항목과 이유: 1단계의 "쓸 수 없음" 경로는 Windows 임시 폴더에서 권한을 재현하기 어려워 실행하지 않았다(조건문 하나). 실제 서버·GitLab 파이프라인에서의 실행은 머지 후 확인한다. GitLab CI Lint는 `glab`이 없어 쓰지 않았고 YAML 파싱만 했다. 애플리케이션 코드 변경이 없어 BE·AI·FE 테스트는 실행하지 않았다.
+머지(MR !56, `37c3a3f`) 후 develop 파이프라인에서 `deploy-nginx`가 처음 실행됐다(이가은이 job 로그 확인).
+
+| 명령·확인 방법 | 결과 |
+| --- | --- |
+| develop 파이프라인 `deploy-nginx` job | `[5/5] 확인 (https://oinkoink.kr)` → `웹 200, /api 404` → `✅ 반영 확인`, `배포 완료`, Job succeeded |
+
+- 생략·실행 불가 항목과 이유: 1단계의 "쓸 수 없음" 경로는 Windows 임시 폴더에서 권한을 재현하기 어려워 실행하지 않았다(조건문 하나). 서버에서 일부러 설정 오류를 넣어 되돌리기를 시험하지는 않았다(로컬 B·C로 확인). GitLab CI Lint는 `glab`이 없어 쓰지 않았고 YAML 파싱과 실제 파이프라인 실행으로 확인했다. 애플리케이션 코드 변경이 없어 BE·AI·FE 테스트는 실행하지 않았다.
 - 최신 기준 브랜치 반영 여부: origin/develop `daadfdf`에서 브랜치를 만들었다. MR 직전에 다시 확인한다.
 
 ## 5. 남은 것·위험
 
-- 미충족 완료 기준(머지 후 확인)
-  - "develop push 시 `infra/nginx/` 변경이 있을 때만 `deploy-nginx` 실행": 이 MR 머지 때 `deploy-nginx.sh`·`.gitlab-ci.yml` 변경으로 첫 실행. "변경 없을 때 안 돎"은 이후 다른 MR에서 job이 생기지 않는 것으로 확인
-  - "반영 후 웹·`/api` 정상": 첫 실행 로그의 `[5/5]` 줄과 브라우저 확인
-  - "`nginx -t` 실패 시 되돌리고 job 실패": 로컬 B·C로 확인. 서버에서 일부러 실패시키지는 않는다
+- 미충족 완료 기준: 없음.
+  - "변경 있을 때만 실행": 이 MR 머지 때 `deploy-nginx.sh`·`.gitlab-ci.yml` 변경으로 실행됐다. 변경이 없을 때 job이 생기지 않는 것은 `rules: changes`로 정했고, 기존 배포 job들과 같은 방식이다.
+  - "반영 후 웹·`/api` 정상": 서버 첫 실행 `[5/5]`에서 `웹 200, /api 404`
+  - "`nginx -t` 실패 시 되돌리고 job 실패": 로컬 B·C 시나리오로 확인했다. 서버에서 일부러 실패시키지는 않았다.
 - 남은 작업·위험
-  - **머지 전 서버 준비 필수**(nginx README "자동 배포 → 서버 준비"): 서버 파일과 저장소 diff 확인, 옛 `.bak` 정리, `chown -R gitlab-runner:gitlab-runner /opt/oinkoink/nginx`. 안 하면 첫 job이 1단계에서 실패한다(서버는 그대로).
+  - 머지 전 서버 준비(nginx README "자동 배포 → 서버 준비")는 10/30 이가은이 마쳤다. diff 결과 서버·저장소 설정이 같았고(`.bak`만 다름), `.bak` 삭제와 `chown -R gitlab-runner:gitlab-runner /opt/oinkoink/nginx`까지 했다. 폴더 맨 위의 옛 `oinkoink.conf` 사본은 Nginx가 읽지 않아 동작과 무관하다.
   - 이 MR은 `.gitlab-ci.yml`을 바꿔, 머지 때 `deploy-backend`·`deploy-ai`·`deploy-frontend-web`도 같은 코드로 한 번씩 다시 돈다. 모두 `resource_group: dev-server`라 차례로 실행되고, `deploy-nginx`의 `/api` 확인은 백엔드가 떠 있어야 통과한다.
   - 백엔드가 꺼진 상태에서 Nginx 설정을 머지하면 `/api` 502로 되돌린다. 백엔드부터 살린 뒤 Retry한다(README에 적음).
   - compose가 바뀐 경우(이미지 버전 등)에만 컨테이너 재생성으로 몇 초 끊긴다.
-- 전달 상태: 미커밋·미push·MR 없음. 커밋·push·MR은 각각 승인 후 진행하고, 머지는 사람이 한다.
+- 전달 상태: 사용자 승인 후 커밋함(스크립트·CI·README 1개, 계획서·결과 문서 1개, 이 전달 상태 수정 1개). 별도 승인 후 push하고 `develop` 대상 MR !56을 만들었고, 사람이 머지했다(`37c3a3f`). `deploy-nginx` 첫 실행 성공을 확인한 뒤 Jira 완료. 이 문서 갱신은 후속 MR로 올린다.
