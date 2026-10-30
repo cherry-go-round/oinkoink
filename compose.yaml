@@ -45,6 +45,8 @@ services:
       JUDGMENT_API_BASE_URL: http://ai-api:8000
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+      # 관리 포트: /actuator/health·/actuator/prometheus (S15P31A303-289)
+      - "127.0.0.1:${BACKEND_MANAGEMENT_PORT:-8090}:8090"
     # 개발 서버와 같은 제한. JVM 힙은 이 제한의 75%
     mem_limit: 1g
 
