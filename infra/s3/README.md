@@ -126,3 +126,62 @@ curl -s -o /dev/null -w "%{http_code}\n" https://$B.s3.ap-northeast-2.amazonaws.
 2. 서버 env 파일의 값을 새 키로 바꾸고 해당 컨테이너를 다시 띄운다(`docker compose up -d`).
 3. 옛 키를 **비활성화** → 문제없으면 삭제.
 4. 저장소에 실수로 커밋했다면 키 교체가 먼저다. 커밋 기록에서 지워도 이미 복제됐을 수 있다.
+
+## DB 백업 버킷 (S15P31A303-288)
+
+개발 서버 DB 백업(`infra/db/backup.sh`)을 서버 밖에 한 벌 더 둔다. 서버가 통째로 망가져도 복원할 수 있게 하기 위해서다. 백업 방법·복원은 `infra/db/README.md` "백업"을 본다.
+
+```
+서버 cron(매일 04:00) ──(올리기만, 키: oinkoink-db-backup)──► S3 버킷 oinkoink-dev-db-backup/daily/
+                                                                 └─ 30일 지나면 수명 주기 규칙이 삭제
+```
+
+공고 파일 버킷에 섞지 않는다. 덤프에는 회원 정보가 들어가고, 공고 버킷은 "지우지 않는다" 규칙이라 30일 삭제와 맞지 않으며, backend·ai-worker 키가 백업에 닿지 않게 하기 위해서다.
+
+| 항목 | 값 | 이유 |
+| --- | --- | --- |
+| 버킷 | `oinkoink-dev-db-backup` | 공고 파일 버킷과 분리 |
+| 퍼블릭 액세스·객체 소유권·암호화 | 공고 버킷과 같음(차단 4개, ACL 비활성화, SSE-S3) | |
+| 버전 관리 | 끔 | 파일 이름에 날짜·시각이 들어가 덮어쓰지 않는다 |
+| 수명 주기 규칙 | `daily/` 접두사, 현재 버전 객체 만료 30일 | 오래된 백업을 사람 손 없이 지운다 |
+| IAM 사용자 | `oinkoink-db-backup`, 정책 [`policies/db-backup.json`](policies/db-backup.json) | `daily/`에 **올리기만**. 읽기·목록·삭제 없음 |
+| 키 파일 | 서버 `/opt/oinkoink/env/db-backup.env` | 형식은 위 "접근 키 보관"과 같다(`S3_BUCKET` 줄은 없어도 된다) |
+| 키 파일 권한 | 소유자 `ubuntu`, `600` | cron은 `ubuntu`로 돈다. 자동 배포(`gitlab-runner`)는 읽을 필요가 없다 |
+
+서버가 털려도 이 키로는 백업을 읽거나 지울 수 없다. 백업을 내려받는 일(복원)은 콘솔에서 관리자가 한다.
+
+### 처음 만들기 (AWS 콘솔, 사람이 한다)
+
+1. **버킷**: 위 "처음 만들기" 1번과 같은 방법으로 이름만 `oinkoink-dev-db-backup`.
+2. **수명 주기 규칙**: 버킷 → 관리 → 수명 주기 규칙 생성 → 이름 `expire-daily-30d`, 범위 "필터 사용" → 접두사 `daily/` → 작업 "객체의 현재 버전 만료" 체크 → 객체 생성 후 일수 `30` → 생성.
+3. **정책**: IAM → 정책 → 정책 생성 → JSON 탭에 `policies/db-backup.json` 내용 → 이름 `oinkoink-dev-s3-db-backup`.
+4. **사용자**: IAM → 사용자 생성 → `oinkoink-db-backup`(콘솔 접근 끔) → 정책 직접 연결 → `oinkoink-dev-s3-db-backup`.
+5. **액세스 키**: 위 "처음 만들기" 4번과 같다.
+6. **서버 env 파일**:
+
+   ```bash
+   sudo nano /opt/oinkoink/env/db-backup.env   # AWS_REGION·AWS_ACCESS_KEY_ID·AWS_SECRET_ACCESS_KEY 세 줄
+   sudo chown ubuntu:ubuntu /opt/oinkoink/env/db-backup.env && sudo chmod 600 /opt/oinkoink/env/db-backup.env
+   sudo awk -F= '{ printf "%s 길이=%d\n", $1, length($2) }' /opt/oinkoink/env/db-backup.env
+   ```
+
+### 확인 (개발 서버에서)
+
+위 "확인"의 `awscli` 함수를 그대로 쓴다.
+
+```bash
+mkdir -p /tmp/s3check && echo "oinkoink backup check" > /tmp/s3check/hello.txt
+
+# 1. 올리기 → 아무것도 안 나오거나 "upload: ..." 면 성공
+awscli db-backup s3 cp /data/hello.txt s3://oinkoink-dev-db-backup/daily/hello.txt
+
+# 2. 목록·내려받기·삭제 → 모두 AccessDenied 가 나와야 정상
+awscli db-backup s3 ls s3://oinkoink-dev-db-backup/daily/
+awscli db-backup s3 cp s3://oinkoink-dev-db-backup/daily/hello.txt /data/back.txt
+awscli db-backup s3 rm s3://oinkoink-dev-db-backup/daily/hello.txt
+
+# 3. 공고 버킷에 올리기 → AccessDenied 가 나와야 정상
+awscli db-backup s3 cp /data/hello.txt s3://oinkoink-dev-notice-files/test/hello3.txt
+```
+
+`daily/hello.txt`는 30일 뒤 수명 주기 규칙이 지운다.
