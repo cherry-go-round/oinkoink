@@ -52,4 +52,4 @@
   - -268: AI 서비스(`ai-api`)와 backend의 `JUDGMENT_API_BASE_URL` 추가.
   - 로컬은 소유자 계정이라 권한 문제는 개발 서버에서야 드러난다(CI의 `DbRolePermissionTest`가 권한 표 자체는 지킴).
   - -77 브랜치(`chore/S15P31A303-77-docker-compose`)는 이 작업으로 대체된다. 머지 후 사람이 정리한다.
-- 전달 상태: 커밋 전. 커밋·push·MR은 각각 승인 후 진행하고, 머지는 사람이 한다.
+- 전달 상태: 사용자 승인 후 커밋함(compose·README 1개, 계획서·결과 문서 1개, 이 전달 상태 수정 1개). 별도 승인 후 push하고 `develop` 대상 MR을 만들었다. 머지는 사람이 한다. 머지 후 -268 담당에게 알리고 Jira 완료.
