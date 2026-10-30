@@ -1,0 +1,94 @@
+package com.oinkoink.domain.judgment.controller;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.oinkoink.domain.judgment.dto.NoticeResult;
+import com.oinkoink.domain.judgment.dto.Rank;
+import com.oinkoink.domain.judgment.dto.ScopeUnit;
+import com.oinkoink.domain.judgment.dto.response.JudgmentFailureReason;
+import com.oinkoink.domain.judgment.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.dto.response.NoticeJudgmentResponse;
+import com.oinkoink.domain.judgment.dto.response.TrackJudgment;
+import com.oinkoink.domain.judgment.service.NoticeJudgmentService;
+
+/**
+ * 주소·헤더·입력 검사와 응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
+ */
+@WebMvcTest(NoticeJudgmentController.class)
+class NoticeJudgmentControllerTest {
+
+    private static final String URL = "/api/notices/{noticeVersionId}/judgment";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private NoticeJudgmentService noticeJudgmentService;
+
+    @Test
+    void judgedResponseIsCamelCaseJson() throws Exception {
+        TrackJudgment track = new TrackJudgment("AT-M08-youth-general", "MATCH", "ELIGIBLE",
+            new ScopeUnit("RANK", 3), null, new Rank("RANKED", 3, List.of("R-M08-10"), List.of()), List.of());
+        when(noticeJudgmentService.getNoticeJudgment("minsu", "NV-M08-1")).thenReturn(
+            new NoticeJudgmentResponse("NV-M08-1", JudgmentStatus.JUDGED, null,
+                new NoticeResult("ELIGIBLE", 1, 1, "AT-M08-youth-general"), List.of(track), List.of()));
+
+        mockMvc.perform(get(URL, "NV-M08-1").header("X-User-Id", "minsu"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.noticeVersionId").value("NV-M08-1"))
+            .andExpect(jsonPath("$.judgmentStatus").value("JUDGED"))
+            .andExpect(jsonPath("$.notice.eligibleCount").value(1))
+            .andExpect(jsonPath("$.notice.bestApplyTrackId").value("AT-M08-youth-general"))
+            .andExpect(jsonPath("$.tracks[0].idStatus").value("MATCH"))
+            .andExpect(jsonPath("$.tracks[0].rank.value").value(3));
+    }
+
+    @Test
+    void failedJudgmentIsStillOk() throws Exception {
+        when(noticeJudgmentService.getNoticeJudgment("minsu", "NV-M08-1")).thenReturn(
+            NoticeJudgmentResponse.failed("NV-M08-1", JudgmentFailureReason.TIMEOUT));
+
+        mockMvc.perform(get(URL, "NV-M08-1").header("X-User-Id", "minsu"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.judgmentStatus").value("FAILED"))
+            .andExpect(jsonPath("$.failureReason").value("TIMEOUT"))
+            .andExpect(jsonPath("$.notice").doesNotExist())
+            .andExpect(jsonPath("$.tracks").doesNotExist());
+        verify(noticeJudgmentService).getNoticeJudgment("minsu", "NV-M08-1");
+    }
+
+    @Test
+    void missingUserHeaderIsBadRequest() throws Exception {
+        mockMvc.perform(get(URL, "NV-M08-1"))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(noticeJudgmentService);
+    }
+
+    @Test
+    void userIdWithPathCharactersIsBadRequest() throws Exception {
+        mockMvc.perform(get(URL, "NV-M08-1").header("X-User-Id", "../minsu"))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(noticeJudgmentService);
+    }
+
+    @Test
+    void malformedNoticeVersionIdIsBadRequest() throws Exception {
+        mockMvc.perform(get(URL, "NV M08").header("X-User-Id", "minsu"))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(noticeJudgmentService);
+    }
+
+}

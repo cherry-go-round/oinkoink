@@ -49,7 +49,9 @@ public class JudgmentClient {
     private final RestClient batchClient;
 
     public JudgmentClient(JudgmentClientProperties properties) {
+        // JDK 기본값(HTTP/2)은 평문 연결에서 h2c 업그레이드를 시도하는데, 판정 API(uvicorn)는 업그레이드 요청을 받지 않는다
         HttpClient httpClient = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(properties.connectTimeout())
             .build();
         JacksonJsonHttpMessageConverter converter = new JacksonJsonHttpMessageConverter(JudgmentJsonMapper.create());
