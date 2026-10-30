@@ -27,7 +27,7 @@ CI(`.gitlab-ci.yml`)는 바꾸지 않았다. `be-test`가 이미 dind + Testcont
 - **`ddl-auto: validate`를 main 설정에**: 테스트뿐 아니라 개발 서버도 엔티티와 테이블이 어긋나면 시작하지 않는다. 배포 스크립트가 health 실패 시 이전 버전으로 되돌리므로 서비스가 깨진 채 남지 않는다.
 - **`validate-migration-naming: true`**: 계획서에는 없었다. Flyway 기본값은 `V..._bad.sql`처럼 이름이 틀린 파일을 말없이 건너뛰어, 테이블이 안 만들어진 채로 테스트를 통과할 수 있다(엔티티가 없는 경우). 임시 파일로 확인하고 켰다. 같은 폴더의 `README.md`는 `.sql`이 아니라 무시된다.
 - **`FlywayMigrationTest`는 pending만 확인**: 처음에는 `validateWithResult()`(체크섬)도 확인했으나, 테스트 DB는 매번 비어 있어 머지된 파일을 고쳐도 테스트에서는 잡히지 않는다. 오해를 줄 수 있어 뺐고, 이 한계를 테스트 Javadoc과 migration README에 적었다. SQL 오류·이름 오류·엔티티 불일치는 컨텍스트 시작 단계에서 실패하므로 이 테스트와 `OinkoinkApplicationTests`가 함께 실패한다.
-- **파일 이름 `V<yyyyMMddHHmm>__<설명>.sql`** (열린 질문 2 결정): -228·-236·사용자 티켓이 동시에 파일을 추가해도 순번 충돌이 없다. develop에 더 늦은 버전이 먼저 머지되면 rebase 후 내 파일 버전을 올리라고 README에 적었다(`outOfOrder` 꺼짐).
+- **파일 이름 `V<yyyyMMddHHmm>__<설명>.sql`** (열린 질문 2 결정): -228·-236·회원·세대구성원 티켓이 동시에 파일을 추가해도 순번 충돌이 없다. develop에 더 늦은 버전이 먼저 머지되면 rebase 후 내 파일 버전을 올리라고 README에 적었다(`outOfOrder` 꺼짐).
 - **`bootTestRun`** (열린 질문 4 결정): DB 컨테이너 설정이 `application-test.yml`에 있어 `test` 프로필을 켠다. 그래서 판정 API 주소가 테스트용 가짜 주소가 되며, 실제로 붙이려면 `--args='--oinkoink.judgment.base-url=...'`을 쓰도록 README·Javadoc에 적었다.
 - **V1 마이그레이션 없음** (열린 질문 1 결정): Flyway는 빈 위치에서 `No migrations found` 경고만 내고 `flyway_schema_history` 테이블을 만든 뒤 정상 시작한다.
 
@@ -56,7 +56,7 @@ CI(`.gitlab-ci.yml`)는 바꾸지 않았다. `be-test`가 이미 dind + Testcont
 
 - 미충족 완료 기준:
   - [ ] Flyway 설정, ERD 기반 첫 마이그레이션 작성 — Flyway 설정만 완료. 첫 마이그레이션은 -228 등 테이블 티켓이 추가한다.
-  - [ ] 첫 마이그레이션에 DDL 범위 포함 — 미충족(-228 ai 스키마, -236 판정 기록, 사용자·세대원).
+  - [ ] 첫 마이그레이션에 DDL 범위 포함 — 미충족(-228 ai 스키마, -236 판정 기록, 회원·세대구성원).
   - [x] 테스트에서 `ddl-auto=validate`로 엔티티·스키마 불일치 검출 — 임시 엔티티로 확인.
   - [ ] CI에서 마이그레이션 적용·검증 실행 — `be-test`가 실행하도록 구성됨. 실제 CI 통과는 MR 파이프라인에서 확인 필요.
   - 그래서 이 MR 머지 후에도 55는 테이블 티켓이 머지될 때까지 `진행 중`으로 둔다.
