@@ -2,7 +2,7 @@
 
 `TEST_DATABASE_URL`이 없으면 건너뛴다(CI에는 DB가 없다). 이름이 `_test`로 끝나는 DB에만 붙고,
 처음에 housing 스키마를 지운 뒤 backend 마이그레이션을 다시 적용한다. 각 테스트는 트랜잭션 안에서
-돌고 끝에 지연 FK까지 확인한 뒤 되돌린다.
+돌고 끝에 지연 FK까지 확인한 뒤 되돌린다(`database_url`·`conn` 픽스처는 `tests/conftest.py`).
 
     docker run -d --name pg-test -p 15432:5432 -e POSTGRES_PASSWORD=test-only-password \\
         -e POSTGRES_DB=oinkoink_test postgres:18.6
@@ -11,14 +11,10 @@
 """
 
 import json
-import os
-from collections.abc import Iterator
 from pathlib import Path
 
 import psycopg
 import pytest
-from psycopg.conninfo import conninfo_to_dict
-from psycopg.rows import dict_row
 
 from oinkoink_ai.schema.codes import Agency, CollectAttemptResult, CollectTarget
 from oinkoink_ai.schema.result import ExtractionResult
@@ -40,37 +36,8 @@ from oinkoink_ai.store.rows import OBJECT_SPECS
 
 pytestmark = pytest.mark.db
 
-ROOT = Path(__file__).parents[3]
-MIGRATIONS = sorted((ROOT / "backend/src/main/resources/db/migration").glob("V*.sql"))
 SAMPLES = sorted((Path(__file__).parents[1] / "fixtures" / "extraction_samples").glob("*.json"))
 JEJU = next(p for p in SAMPLES if p.stem == "jeju-youth-purchase")
-
-
-@pytest.fixture(scope="session")
-def database_url() -> str:
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("TEST_DATABASE_URL이 없다(로컬 Docker PostgreSQL에서만 돈다)")
-    if not conninfo_to_dict(url).get("dbname", "").endswith("_test"):
-        pytest.fail("테스트 DB 이름은 _test로 끝나야 한다(housing 스키마를 지우고 다시 만든다)")
-    with psycopg.connect(url, autocommit=True) as conn:
-        conn.execute("DROP SCHEMA IF EXISTS housing CASCADE")
-        for migration in MIGRATIONS:
-            conn.execute(migration.read_text(encoding="utf-8"))
-    return url
-
-
-@pytest.fixture
-def conn(database_url: str) -> Iterator[psycopg.Connection]:
-    with psycopg.connect(
-        database_url, row_factory=dict_row, options="-c search_path=housing,public"
-    ) as connection:
-        # 바깥 트랜잭션을 먼저 연다. 그래야 저장 함수의 transaction()이 커밋 대신 savepoint가 된다
-        connection.execute("SELECT 1")
-        yield connection
-        # 커밋하지 않으므로 지연 FK(현재 판본·현재 차수)를 여기서 확인한다
-        connection.execute("SET CONSTRAINTS ALL IMMEDIATE")
-        connection.rollback()
 
 
 def _load(path: Path) -> ExtractionResult:

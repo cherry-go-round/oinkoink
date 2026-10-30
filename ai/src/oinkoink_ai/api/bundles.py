@@ -1,16 +1,20 @@
-"""판정 API가 공고 버전 id로 `NoticeBundle`을 찾는 곳. DB 로더(-276) 전까지는 샘플 추출 JSON을
-읽는다.
+"""판정 API가 공고 버전 id로 `NoticeBundle`을 찾는 곳.
 
-샘플 폴더(`JUDGMENT_SAMPLE_DIR`)의 `bundles.json`이 공고 버전 id → 샘플 파일(폴더 기준 상대 경로)·
-`judgment_enabled`·`has_published_revision`을 적는다. 라우트는 `get_bundle_finder` 의존성으로 받으니
--276은 이 의존성만 바꾼다.
+기본은 housing DB(`store/bundle_store.py`, -276)다. 요청 하나에 연결 1개를 열어 상세 1건·묶음
+최대 100건을 그 연결로 읽고 닫는다. 연결은 라우트의 계산 스레드 안에서 열고 닫아서, 시간 상한으로
+응답을 먼저 보내도 아직 읽는 중인 연결을 다른 쪽이 닫지 않는다.
+
+`JUDGMENT_SAMPLE_DIR`를 정하면 DB 대신 샘플 추출 JSON을 읽는다(로컬 확인·테스트용). 폴더의
+`bundles.json`이 공고 버전 id → 샘플 파일(폴더 기준 상대 경로)·`judgment_enabled`·
+`has_published_revision`을 적는다.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
-from functools import lru_cache
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager, nullcontext
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -19,11 +23,15 @@ from fastapi import Depends
 from oinkoink_ai.core.config import Settings, get_settings
 from oinkoink_ai.judgment import NoticeBundle, NoticeHead
 from oinkoink_ai.schema import SCHEMA_VERSION, ExtractionResult
+from oinkoink_ai.store.bundle_store import find_notice_bundle
+from oinkoink_ai.store.db import open_connection
 
 INDEX_FILE = "bundles.json"
 
 # 공고 버전 id → 번들. 찾지 못하면 None(판정 API는 NOT_READY로 낸다)
 BundleFinder = Callable[[str], NoticeBundle | None]
+# 요청 하나 동안 쓸 찾기 함수를 연다. 블록이 끝나면 연결 등을 닫는다
+BundleSource = Callable[[], AbstractContextManager[BundleFinder]]
 
 
 class SampleBundleStore:
@@ -70,12 +78,15 @@ def get_sample_bundle_store(sample_dir: str) -> SampleBundleStore:
     return SampleBundleStore(Path(sample_dir))
 
 
-def find_no_bundle(_: str) -> NoticeBundle | None:
-    """샘플 폴더를 정하지 않았을 때. 모든 공고가 NOT_READY다."""
-    return None
+@contextmanager
+def open_db_bundle_finder(settings: Settings) -> Iterator[BundleFinder]:
+    """연결 1개를 열고 그 연결로 찾는 함수를 준다. 읽기만 하니 블록이 끝나면 그냥 닫힌다."""
+    with open_connection(settings) as conn:
+        yield partial(find_notice_bundle, conn)
 
 
-def get_bundle_finder(settings: Annotated[Settings, Depends(get_settings)]) -> BundleFinder:
-    if settings.judgment_sample_dir is None:
-        return find_no_bundle
-    return get_sample_bundle_store(settings.judgment_sample_dir).find_bundle
+def get_bundle_source(settings: Annotated[Settings, Depends(get_settings)]) -> BundleSource:
+    if settings.judgment_sample_dir is not None:
+        find = get_sample_bundle_store(settings.judgment_sample_dir).find_bundle
+        return lambda: nullcontext(find)
+    return partial(open_db_bundle_finder, settings)
