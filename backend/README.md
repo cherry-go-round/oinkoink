@@ -5,6 +5,7 @@ Spring Boot 기반 REST API 서버다. 앱(Expo)이 `https://oinkoink.kr/api`로
 ## 설계 문서
 
 - [용어사전](../docs/용어사전.md): 공공임대와 서비스에서 사용하는 한글·영문 명칭, 의미와 사용 범위.
+- [애그리거트 구조](docs/애그리거트구조.mmd): 회원·판정 기록·신청 기록·공고의 애그리거트 경계와 Entity·VO 구성, ID 참조 관계를 나타낸 Mermaid 도식.
 
 ## 요구 버전
 
