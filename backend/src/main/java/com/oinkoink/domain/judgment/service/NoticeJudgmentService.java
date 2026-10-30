@@ -3,6 +3,9 @@ package com.oinkoink.domain.judgment.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,12 +19,17 @@ import com.oinkoink.domain.judgment.client.JudgmentClient;
 import com.oinkoink.domain.judgment.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.client.JudgmentResult;
 import com.oinkoink.domain.judgment.client.ProfileSnapshot;
+import com.oinkoink.domain.judgment.dto.BatchItem;
 import com.oinkoink.domain.judgment.dto.Judged;
+import com.oinkoink.domain.judgment.dto.JudgmentBatchRequest;
 import com.oinkoink.domain.judgment.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.dto.NoticeContext;
 import com.oinkoink.domain.judgment.dto.response.JudgmentFailureReason;
 import com.oinkoink.domain.judgment.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.dto.response.NoticeJudgmentResponse;
+import com.oinkoink.domain.judgment.dto.response.NoticeJudgmentSummary;
+import com.oinkoink.domain.judgment.dto.response.TrackJudgment;
 import com.oinkoink.domain.judgment.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.repository.AssessmentRecordRepository;
 import com.oinkoink.domain.judgment.repository.JudgmentTargetReader;
@@ -41,6 +49,7 @@ import com.oinkoink.domain.judgment.service.ReuseKeyCalculator.ReuseKeySource;
  *     <li>아니면 판정 API를 부르고, JUDGED만 새 기록으로 남긴다. ERROR·요청 실패는 남기지 않는다(-249)</li>
  *     <li>NOT_READY(→ UPDATING)·실패(→ FAILED)면 같은 공고의 가장 최근 기록을 "이전 기준 결과"로 함께 내린다</li>
  * </ol>
+ * 경로 칸은 02 화면 값을 붙여 내린다(-280, {@link TrackJudgmentAssembler}). 01 목록·Home용 다건 조회도 여기 있다.
  * 판정 API 호출 동안 DB 트랜잭션을 잡지 않는다. 조회·저장은 저장소 메서드마다 따로 끝난다.
  */
 @Service
@@ -96,8 +105,9 @@ public class NoticeJudgmentService {
         JudgmentDetailRequest request = createRequest(profile.get(), member.get(), noticeVersionId);
         Optional<AssessmentRecord> reusable = findReusableRecord(member.get(), notice, request);
         if (reusable.isPresent()) {
-            return NoticeJudgmentResponse.judged(noticeVersionId, recordMapper.toResponse(reusable.get()),
-                reusable.get().getAssessedAt());
+            JudgmentDetailResponse reused = recordMapper.toResponse(reusable.get());
+            return NoticeJudgmentResponse.judged(noticeVersionId, reused,
+                TrackJudgmentAssembler.createTrackJudgments(reused, request), reusable.get().getAssessedAt());
         }
 
         JudgmentResult<JudgmentDetailResponse> result = judgmentClient.judgeDetail(request);
@@ -123,19 +133,22 @@ public class NoticeJudgmentService {
      * 프로필 값은 개발용 프로필에서, 프로필 버전은 회원의 입력 버전에서 가져온다.
      */
     private JudgmentDetailRequest createRequest(DevProfile profile, JudgmentMember member, String noticeVersionId) {
+        DevNoticeAnswers answers = profile.findNoticeAnswers(noticeVersionId);
+        return requestFactory.createDetailRequest(
+            UUID.randomUUID().toString(),
+            createProfileSnapshot(profile, member),
+            answers.toNoticeContext(noticeVersionId),
+            answers.toNoticeAnswers());
+    }
+
+    private static ProfileSnapshot createProfileSnapshot(DevProfile profile, JudgmentMember member) {
         ProfileSnapshot snapshot = profile.toProfileSnapshot();
-        ProfileSnapshot versioned = new ProfileSnapshot(
+        return new ProfileSnapshot(
             Math.toIntExact(member.inputVersion()),
             snapshot.facts(),
             snapshot.unknownFields(),
             snapshot.members(),
             snapshot.history());
-        DevNoticeAnswers answers = profile.findNoticeAnswers(noticeVersionId);
-        return requestFactory.createDetailRequest(
-            UUID.randomUUID().toString(),
-            versioned,
-            answers.toNoticeContext(noticeVersionId),
-            answers.toNoticeAnswers());
     }
 
     /**
@@ -167,10 +180,11 @@ public class NoticeJudgmentService {
     private NoticeJudgmentResponse saveJudged(RecordTarget target, String noticeVersionId,
         JudgmentDetailRequest request, JudgmentDetailResponse response) {
         OffsetDateTime assessedAt = OffsetDateTime.now(clock);
+        List<TrackJudgment> tracks = TrackJudgmentAssembler.createTrackJudgments(response, request);
         Judged judged = response.judged();
         if (judged == null || response.notice() == null) {
             log.warn("판정 기록을 남기지 않음: judged 또는 공고 대표 결과가 없다. noticeVersionId={}", noticeVersionId);
-            return NoticeJudgmentResponse.judged(noticeVersionId, response, assessedAt);
+            return NoticeJudgmentResponse.judged(noticeVersionId, response, tracks, assessedAt);
         }
         // 저장 키는 판정 API가 실제로 쓴 값으로 만든다. 조회 전 값과 다르면 다음 조회에서 다시 판정한다
         String reuseKey = reuseKeyCalculator.calculate(new ReuseKeySource(target.memberId(), target.inputVersion(),
@@ -182,19 +196,84 @@ public class NoticeJudgmentService {
             log.warn("판정 기록 저장 실패. noticeVersionId={}, ruleRevision={}", noticeVersionId,
                 judged.ruleRevision(), exception);
         }
-        return NoticeJudgmentResponse.judged(noticeVersionId, response, assessedAt);
+        return NoticeJudgmentResponse.judged(noticeVersionId, response, tracks, assessedAt);
     }
 
+    /**
+     * 이전 기록의 공고 버전 공고일로 "MM.DD 공고 기준"을 붙인다. 경로 칸 이름은 그 기록을 만든 요청의 세대원으로 붙인다.
+     */
     private NoticeJudgmentResponse withPreviousResult(RecordTarget target, String noticeVersionId,
         JudgmentStatus status, JudgmentFailureReason reason) {
         return recordRepository
             .findFirstByMemberIdAndNoticeIdOrderByAssessedAtDescAssessmentRecordIdDesc(target.memberId(),
                 target.noticeId())
-            .map(record -> NoticeJudgmentResponse.previous(noticeVersionId, status, reason,
-                recordMapper.toResponse(record), record.getAssessedAt()))
+            .map(record -> {
+                JudgmentDetailResponse previous = recordMapper.toResponse(record);
+                String basisLabel = targetReader.findNoticeDate(record.getNoticeVersionId())
+                    .map(JudgmentPhrases::previousBasis)
+                    .orElse(null);
+                return NoticeJudgmentResponse.previous(noticeVersionId, status, reason, previous,
+                    TrackJudgmentAssembler.createTrackJudgments(previous, recordMapper.readRequest(record)),
+                    basisLabel, record.getAssessedAt());
+            })
             .orElseGet(() -> reason == null
                 ? NoticeJudgmentResponse.withoutResult(noticeVersionId, status)
                 : NoticeJudgmentResponse.failed(noticeVersionId, reason));
+    }
+
+    /**
+     * 01 목록·Home용 공고 여러 건의 대표 결과(-280). 받은 id 순서대로 돌려주고, DB에 없는 공고 버전은 뺀다.
+     *
+     * <p>판정을 연 공고만 판정 API 묶음 요청 한 번으로 보낸다(100건 나눔·시간 초과·재시도는 {@link JudgmentClient}).
+     * 실패한 공고만 결과 칸 없이 {@link JudgmentStatus#FAILED}다. 목록·Home은 이전 기준 결과를 보이지 않으므로(-249)
+     * 판정 기록을 재사용하거나 남기지 않는다.
+     */
+    public List<NoticeJudgmentSummary> findNoticeJudgmentSummaries(String userId, List<String> noticeVersionIds) {
+        List<JudgmentNoticeVersion> notices = targetReader.findNoticeVersions(noticeVersionIds);
+        Optional<DevProfile> profile = profileStore.findProfile(userId);
+        Optional<JudgmentMember> member = targetReader.findMember(userId);
+        if (profile.isEmpty() || member.isEmpty()) {
+            return notices.stream()
+                .map(notice -> NoticeJudgmentSummary.withoutResult(notice.sourceNoticeVersionId(),
+                    JudgmentStatus.NOT_EVALUATED))
+                .toList();
+        }
+
+        List<JudgmentNoticeVersion> enabled = notices.stream().filter(JudgmentNoticeVersion::judgmentEnabled).toList();
+        Map<String, NoticeJudgmentSummary> judged = new HashMap<>();
+        if (!enabled.isEmpty()) {
+            List<NoticeContext> items = enabled.stream()
+                .map(notice -> profile.get().findNoticeAnswers(notice.sourceNoticeVersionId())
+                    .toNoticeContext(notice.sourceNoticeVersionId()))
+                .toList();
+            JudgmentBatchRequest request = requestFactory.createBatchRequest(UUID.randomUUID().toString(),
+                createProfileSnapshot(profile.get(), member.get()), items);
+            List<JudgmentResult<BatchItem>> results = judgmentClient.judgeBatch(request);
+            for (int i = 0; i < enabled.size(); i++) {
+                String id = enabled.get(i).sourceNoticeVersionId();
+                judged.put(id, toSummary(id, results.get(i)));
+            }
+        }
+        return notices.stream()
+            .map(notice -> judged.getOrDefault(notice.sourceNoticeVersionId(),
+                NoticeJudgmentSummary.withoutResult(notice.sourceNoticeVersionId(), JudgmentStatus.NOT_SUPPORTED)))
+            .toList();
+    }
+
+    private static NoticeJudgmentSummary toSummary(String noticeVersionId, JudgmentResult<BatchItem> result) {
+        return switch (result) {
+            case JudgmentResult.Success<BatchItem> success ->
+                NoticeJudgmentSummary.judged(noticeVersionId, success.response().notice(),
+                    success.response().tracksSummary());
+            case JudgmentResult.NotReady<BatchItem> notReady ->
+                NoticeJudgmentSummary.withoutResult(noticeVersionId, JudgmentStatus.UPDATING);
+            case JudgmentResult.NotSupported<BatchItem> notSupported ->
+                NoticeJudgmentSummary.withoutResult(noticeVersionId, JudgmentStatus.NOT_SUPPORTED);
+            case JudgmentResult.JudgmentError<BatchItem> error ->
+                NoticeJudgmentSummary.failed(noticeVersionId, JudgmentFailureReason.JUDGMENT_ERROR);
+            case JudgmentResult.RequestFailure<BatchItem> failure ->
+                NoticeJudgmentSummary.failed(noticeVersionId, JudgmentFailureReason.from(failure.reason()));
+        };
     }
 
 }

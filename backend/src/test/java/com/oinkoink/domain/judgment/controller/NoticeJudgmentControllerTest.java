@@ -23,6 +23,7 @@ import com.oinkoink.domain.judgment.dto.response.JudgmentFailureReason;
 import com.oinkoink.domain.judgment.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.dto.response.NoticeJudgmentResponse;
 import com.oinkoink.domain.judgment.dto.response.TrackJudgment;
+import com.oinkoink.domain.judgment.dto.response.TrackView;
 import com.oinkoink.domain.judgment.service.NoticeJudgmentService;
 import com.oinkoink.domain.judgment.service.NoticeVersionNotFoundException;
 
@@ -42,12 +43,14 @@ class NoticeJudgmentControllerTest {
 
     @Test
     void judgedResponseIsCamelCaseJson() throws Exception {
+        TrackView view = new TrackView("지원 가능 (3순위) · 부모 소득을 입력하면 2순위 가능 여부 확인", "지원 가능 (3순위)",
+            true, null, null, null, null, "부모 소득을 입력하면 2순위 가능 여부 확인");
         TrackJudgment track = new TrackJudgment("AT-M08-youth-general", "MATCH", "ELIGIBLE",
-            new ScopeUnit("RANK", 3), null, new Rank("RANKED", 3, List.of("R-M08-10"), List.of()), List.of());
+            new ScopeUnit("RANK", 3), null, new Rank("RANKED", 3, List.of("R-M08-10"), List.of()), List.of(), view);
         when(noticeJudgmentService.getNoticeJudgment("minsu", "NV-M08-1")).thenReturn(
             new NoticeJudgmentResponse("NV-M08-1", JudgmentStatus.JUDGED, null,
-                new NoticeResult("ELIGIBLE", 1, 1, "AT-M08-youth-general"), List.of(track), List.of(), false,
-                OffsetDateTime.parse("2026-10-26T12:00:00+09:00"), false));
+                new NoticeResult("ELIGIBLE", 1, 2, "AT-M08-youth-general"), "지원 가능 1 / 전체 2", List.of(track),
+                List.of(), false, null, OffsetDateTime.parse("2026-10-26T12:00:00+09:00"), false));
 
         mockMvc.perform(get(URL, "NV-M08-1").header("X-User-Id", "minsu"))
             .andExpect(status().isOk())
@@ -57,6 +60,10 @@ class NoticeJudgmentControllerTest {
             .andExpect(jsonPath("$.notice.bestApplyTrackId").value("AT-M08-youth-general"))
             .andExpect(jsonPath("$.tracks[0].idStatus").value("MATCH"))
             .andExpect(jsonPath("$.tracks[0].rank.value").value(3))
+            .andExpect(jsonPath("$.unitCountLabel").value("지원 가능 1 / 전체 2"))
+            .andExpect(jsonPath("$.tracks[0].view.headline")
+                .value("지원 가능 (3순위) · 부모 소득을 입력하면 2순위 가능 여부 확인"))
+            .andExpect(jsonPath("$.tracks[0].view.rankCardOpen").value(true))
             .andExpect(jsonPath("$.previousResult").value(false))
             .andExpect(jsonPath("$.judgedAt").value("2026-10-26T12:00:00+09:00"))
             .andExpect(jsonPath("$.usesApplyDate").value(false));

@@ -1,7 +1,15 @@
 package com.oinkoink.domain.judgment.repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -14,6 +22,14 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class JudgmentTargetReader {
+
+    private static final String NOTICE_VERSION_SELECT = """
+        select nv.notice_version_id, nv.notice_id, nv.source_notice_version_id, nv.rule_revision, nv.schema_version,
+               coalesce(stm.judgment_enabled, false) as judgment_enabled, stm.judgment_enabled_at
+        from housing.notice_version nv
+        join housing.notice n on n.notice_id = nv.notice_id
+        left join housing.supply_type_mapping stm on stm.supply_type_mapping_id = n.supply_type_mapping_id
+        """;
 
     private final JdbcClient jdbcClient;
 
@@ -39,24 +55,53 @@ public class JudgmentTargetReader {
      * 판정 개방 여부는 공고의 공급 유형 매핑 값이다. 매핑이 없는 공고는 열리지 않은 것으로 본다(DDL 기본값 false와 같다).
      */
     public Optional<JudgmentNoticeVersion> findNoticeVersion(String sourceNoticeVersionId) {
-        return jdbcClient.sql("""
-                select nv.notice_version_id, nv.notice_id, nv.rule_revision, nv.schema_version,
-                       coalesce(stm.judgment_enabled, false) as judgment_enabled, stm.judgment_enabled_at
-                from housing.notice_version nv
-                join housing.notice n on n.notice_id = nv.notice_id
-                left join housing.supply_type_mapping stm on stm.supply_type_mapping_id = n.supply_type_mapping_id
-                where nv.source_notice_version_id = :sourceId
-                """)
+        return jdbcClient.sql(NOTICE_VERSION_SELECT + "where nv.source_notice_version_id = :sourceId")
             .param("sourceId", sourceNoticeVersionId)
-            .query((rs, rowNum) -> new JudgmentNoticeVersion(
-                rs.getLong("notice_version_id"),
-                rs.getLong("notice_id"),
-                sourceNoticeVersionId,
-                rs.getObject("rule_revision", Integer.class),
-                rs.getString("schema_version"),
-                rs.getBoolean("judgment_enabled"),
-                rs.getObject("judgment_enabled_at", OffsetDateTime.class)))
+            .query((rs, rowNum) -> toNoticeVersion(rs))
             .optional();
+    }
+
+    /**
+     * 여러 공고 버전을 한 번에 읽는다(-280 다건 조회). 받은 id 순서대로 돌려주고, DB에 없는 id는 뺀다.
+     */
+    public List<JudgmentNoticeVersion> findNoticeVersions(List<String> sourceNoticeVersionIds) {
+        if (sourceNoticeVersionIds.isEmpty()) {
+            return List.of();
+        }
+        Map<String, JudgmentNoticeVersion> found = jdbcClient
+            .sql(NOTICE_VERSION_SELECT + "where nv.source_notice_version_id in (:sourceIds)")
+            .param("sourceIds", sourceNoticeVersionIds)
+            .query((rs, rowNum) -> toNoticeVersion(rs))
+            .list()
+            .stream()
+            .collect(Collectors.toMap(JudgmentNoticeVersion::sourceNoticeVersionId, Function.identity()));
+        return sourceNoticeVersionIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
+    }
+
+    /**
+     * 공고 버전의 공고일. 원문에서 확인하지 못했으면(NULL) 비어 있다.
+     */
+    public Optional<LocalDate> findNoticeDate(long noticeVersionId) {
+        return jdbcClient.sql("""
+                select notice_date
+                from housing.notice_version
+                where notice_version_id = :noticeVersionId
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .query((rs, rowNum) -> Optional.ofNullable(rs.getObject("notice_date", LocalDate.class)))
+            .optional()
+            .flatMap(Function.identity());
+    }
+
+    private static JudgmentNoticeVersion toNoticeVersion(ResultSet rs) throws SQLException {
+        return new JudgmentNoticeVersion(
+            rs.getLong("notice_version_id"),
+            rs.getLong("notice_id"),
+            rs.getString("source_notice_version_id"),
+            rs.getObject("rule_revision", Integer.class),
+            rs.getString("schema_version"),
+            rs.getBoolean("judgment_enabled"),
+            rs.getObject("judgment_enabled_at", OffsetDateTime.class));
     }
 
     public record JudgmentMember(long memberId, long inputVersion) {
