@@ -9,12 +9,13 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from oinkoink_ai.api.bundles import get_bundle_finder
+from oinkoink_ai.api.bundles import get_bundle_source, get_sample_bundle_store
 from oinkoink_ai.api.judgments import JudgmentLimiter, get_judgment_limiter
 from oinkoink_ai.core.config import Settings, get_settings
 from oinkoink_ai.judgment import BatchResponse, DetailResponse, NoticeBundle
@@ -66,7 +67,7 @@ def client(use_settings: Callable[..., None]) -> Iterator[TestClient]:
 
 
 def use_finder(find: Callable[[str], NoticeBundle | None]) -> None:
-    app.dependency_overrides[get_bundle_finder] = lambda: find
+    app.dependency_overrides[get_bundle_source] = lambda: lambda: nullcontext(find)
 
 
 def wait_until_idle(limiter: JudgmentLimiter) -> None:
@@ -142,11 +143,20 @@ def test_unknown_notice_version_is_not_ready(client: TestClient) -> None:
     assert response.json()["status"] == "NOT_READY"
 
 
-def test_no_sample_dir_is_not_ready(client: TestClient, use_settings: Callable[..., None]) -> None:
-    use_settings(judgment_sample_dir=None)
-    request, _ = load_example("01-minsu-detail")
+def test_db_source_failure_is_error_for_every_notice(
+    client: TestClient, use_settings: Callable[..., None]
+) -> None:
+    # 샘플 폴더가 없으면 DB를 읽는다. 비밀번호가 없어 연결을 열지 못한다(ConfigError)
+    use_settings(judgment_sample_dir=None, postgres_password=None)
+    detail_request, _ = load_example("01-minsu-detail")
+    batch_request, _ = load_example("04-list-batch")
 
-    assert client.post(DETAIL, json=request).json()["status"] == "NOT_READY"
+    detail = client.post(DETAIL, json=detail_request)
+    batch = client.post(BATCH, json=batch_request)
+
+    assert (detail.status_code, detail.json()["status"]) == (200, "ERROR")
+    assert batch.status_code == 200
+    assert [r["status"] for r in batch.json()["results"]] == ["ERROR"] * 3
 
 
 def test_unexpected_error_is_error_for_that_notice_only(client: TestClient) -> None:
@@ -167,7 +177,7 @@ def test_unexpected_error_is_error_for_that_notice_only(client: TestClient) -> N
 
 
 def test_batch_keeps_going_after_one_error(client: TestClient) -> None:
-    real = get_bundle_finder(Settings(judgment_sample_dir=str(API_DIR)))
+    real = get_sample_bundle_store(str(API_DIR)).find_bundle
 
     def find(notice_version_id: str) -> NoticeBundle | None:
         if notice_version_id == "NV-SH428-1":

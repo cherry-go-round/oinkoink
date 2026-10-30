@@ -1,9 +1,19 @@
-"""extract/·validate/ 테스트가 함께 쓰는 조항·묶음 fixture(제주 청년매입 공고문 + Q&A)."""
+"""여러 폴더 테스트가 함께 쓰는 fixture.
+
+- extract/·validate/: 조항·묶음(제주 청년매입 공고문 + Q&A)
+- store/·api/의 `-m db` 테스트: 테스트 PostgreSQL(`database_url`·`conn`). 실행 방법은
+  `store/test_notice_store_db.py` 머리말
+"""
 
 import json
+import os
+from collections.abc import Iterator
 from pathlib import Path
 
+import psycopg
 import pytest
+from psycopg.conninfo import conninfo_to_dict
+from psycopg.rows import dict_row
 
 from oinkoink_ai.extract import SourceDocument, build_bundles
 from oinkoink_ai.parse import build_clauses
@@ -12,6 +22,38 @@ from oinkoink_ai.schema.codes import ClauseKind, DocumentKind, LocatorKind
 from oinkoink_ai.schema.models import Clause
 
 FIXTURES = Path(__file__).parent / "fixtures"
+MIGRATIONS = sorted(
+    (Path(__file__).parents[2] / "backend/src/main/resources/db/migration").glob("V*.sql")
+)
+
+
+@pytest.fixture(scope="session")
+def database_url() -> str:
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL이 없다(로컬 Docker PostgreSQL에서만 돈다)")
+    if not conninfo_to_dict(url).get("dbname", "").endswith("_test"):
+        pytest.fail("테스트 DB 이름은 _test로 끝나야 한다(housing 스키마를 지우고 다시 만든다)")
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("DROP SCHEMA IF EXISTS housing CASCADE")
+        for migration in MIGRATIONS:
+            conn.execute(migration.read_text(encoding="utf-8"))
+    return url
+
+
+@pytest.fixture
+def conn(database_url: str) -> Iterator[psycopg.Connection]:
+    with psycopg.connect(
+        database_url, row_factory=dict_row, options="-c search_path=housing,public"
+    ) as connection:
+        # 바깥 트랜잭션을 먼저 연다. 그래야 저장 함수의 transaction()이 커밋 대신 savepoint가 된다
+        connection.execute("SELECT 1")
+        yield connection
+        # 커밋하지 않으므로 지연 FK(현재 판본·현재 차수)를 여기서 확인한다
+        connection.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        connection.rollback()
+
+
 NOTICE_HASH = "b40127b8ea0f0d07bff154ad8c1ea41b3496fa59c449278bafe0e471aceae740"
 QNA_HASH = "52279bd57fac9b009ec67774aabccc643d4ddd7b5f7859a32fd79f5aaaf8ccf3"
 NOTICE_VERSION_ID = "NV-M08-1"
