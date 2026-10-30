@@ -29,9 +29,11 @@ cd backend
 처음 실행하면 JDK 25와 의존성을 내려받느라 몇 분 걸린다. 서버가 뜨면 상태를 확인한다.
 
 ```bash
-curl http://localhost:8080/actuator/health
+curl http://localhost:8090/actuator/health
 # {"status":"UP", ...}
 ```
+
+actuator(상태·지표)는 API 포트 8080이 아니라 관리 포트 8090에만 열린다. 열린 엔드포인트는 `health`, `prometheus`(Prometheus 수집용 지표) 두 개다([infra/monitoring/README.md](../infra/monitoring/README.md)).
 
 구성: web·actuator·validation + DB(JPA·Flyway·PostgreSQL 드라이버). 인증·배치 등은 해당 기능 티켓에서 추가한다.
 

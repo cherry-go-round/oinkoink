@@ -13,7 +13,7 @@ deploy-backend job                      배포용 Runner (shell executor, 서버
   1. 지금 돌고 있는 이미지 기억 (되돌리기용)
   2. 이미지 빌드: oinkoink-backend:<커밋 번호>
   3. 컨테이너 교체 (infra/deploy/compose.yaml)
-  4. 상태 확인: http://backend:8080/actuator/health 가 UP인지 최대 60초
+  4. 상태 확인: http://backend:8090/actuator/health 가 UP인지 최대 60초 (actuator는 관리 포트 8090. 응답이 없으면 이전 이미지처럼 8080도 확인)
        실패 → 이전 이미지로 되돌리고 job 실패 (파이프라인 빨간불, 서비스는 이전 버전으로 계속 동작)
   5. 최근 3개를 제외한 옛 이미지 삭제
   ↓
@@ -28,7 +28,7 @@ https://oinkoink.kr/api 에 새 버전 반영
 
 | 파일 | 역할 |
 | --- | --- |
-| `compose.yaml` | 서버의 `backend` 컨테이너. 포트를 열지 않고 `oinkoink` 네트워크에서 Nginx만 접근. 메모리 1GB |
+| `compose.yaml` | 서버의 `backend` 컨테이너. API(8080)는 포트를 열지 않고 `oinkoink` 네트워크에서 Nginx만 접근. 관리 포트(8090, 상태·지표)만 `127.0.0.1`에 열어 Prometheus가 수집. 메모리 1GB |
 | `deploy-backend.sh` | 위 흐름 1~5단계 |
 | `ai-compose.yaml` | 서버의 `ai-api`·`ai-worker` 컨테이너 ([AI 배포](#ai-배포)) |
 | `deploy-ai.sh` | AI 배포 |

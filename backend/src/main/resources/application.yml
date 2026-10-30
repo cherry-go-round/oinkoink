@@ -16,11 +16,29 @@ spring:
     validate-migration-naming: true
 
 management:
+  server:
+    # actuator는 앱 포트(8080)가 아니라 관리 포트(8090)에서만 열린다(S15P31A303-289).
+    # Nginx는 8080만 넘기므로 Nginx 설정을 바꿔도 지표가 외부에 나가지 않는다.
+    # 개발 서버는 8090을 서버 안(127.0.0.1)에만 공개하고 Prometheus가 수집한다(infra/monitoring/README.md)
+    port: 8090
   endpoints:
     web:
       exposure:
-        # 상태 확인(/actuator/health)만 외부에 노출한다. 다른 엔드포인트는 내부 정보가 담겨 있어 필요할 때 따로 연다
-        include: health
+        # 상태 확인과 Prometheus 지표만 연다. 다른 엔드포인트는 내부 정보가 담겨 있어 필요할 때 따로 연다
+        include: health,prometheus
+  metrics:
+    tags:
+      # Grafana에서 다른 서비스 지표와 구분하는 이름
+      application: backend
+    distribution:
+      # 응답 시간을 구간별로 세어 Grafana에서 p95·p99를 계산한다
+      percentiles-histogram:
+        http.server.requests: true
+      # 구간 수를 줄이려고 관심 범위(5ms~10s)만 센다
+      minimum-expected-value:
+        http.server.requests: 5ms
+      maximum-expected-value:
+        http.server.requests: 10s
 
 oinkoink:
   judgment:

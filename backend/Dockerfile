@@ -33,5 +33,6 @@ USER app
 # 서버 하나에 BE·AI·DB·CI Runner가 같이 돌아서 compose에서 컨테이너별 메모리를 제한한다
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0"
 
-EXPOSE 8080
+# 8080: API(Nginx가 넘김) / 8090: actuator 관리 포트(상태 확인·Prometheus 지표, S15P31A303-289)
+EXPOSE 8080 8090
 ENTRYPOINT ["java", "-jar", "app.jar"]

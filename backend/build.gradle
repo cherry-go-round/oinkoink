@@ -26,6 +26,8 @@ dependencies {
   implementation 'org.springframework.boot:spring-boot-starter-webmvc'
   implementation 'org.springframework.boot:spring-boot-starter-actuator'
   implementation 'org.springframework.boot:spring-boot-starter-validation'
+  // 요청 수·응답 시간·JVM 지표를 Prometheus 형식(/actuator/prometheus)으로 내보낸다(S15P31A303-289)
+  runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 
   // DB(S15P31A303-55). 이제 앱은 PostgreSQL 없이는 뜨지 않는다.
   // 개발 서버는 backend.env의 SPRING_DATASOURCE_*로, 테스트·로컬 실행(bootTestRun)은 Testcontainers로 DB에 붙는다

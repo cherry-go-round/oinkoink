@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 모니터링을 처음 설치한다 (개발 서버, 이 폴더에서 실행). 여러 번 실행해도 안전하다.
 #   1. Grafana 관리자 비밀번호를 무작위로 만들어 .env에 저장 (이미 있으면 그대로)
-#   2. 공개 대시보드를 grafana.com에서 내려받아 데이터 소스를 연결
+#   2. 공개 대시보드를 grafana.com에서 내려받아 데이터 소스를 연결 + 저장소의 백엔드 대시보드 복사
 #   3. 컨테이너 실행
 # 사용법: bash init.sh
 set -euo pipefail
@@ -36,6 +36,9 @@ for item in "${DASHBOARDS[@]}"; do
   sed -i -E 's/\$\{DS_[A-Z0-9_]+\}/prometheus/g' "grafana/dashboards/$name.json"
   echo "    $name ($id)"
 done
+# 직접 만든 대시보드(저장소에 있음, S15P31A303-289)도 Grafana가 읽는 폴더로 복사한다
+cp grafana/backend/backend.json grafana/dashboards/backend.json
+echo "    backend (저장소)"
 # Grafana 컨테이너는 다른 사용자(uid 472)로 실행되므로 누구나 읽을 수 있게 둔다 (비밀 정보 없음)
 chmod -R a+rX grafana
 
