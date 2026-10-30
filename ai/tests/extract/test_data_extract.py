@@ -168,7 +168,11 @@ def test_rent_bundle_gives_unit_allocation_and_rent(run) -> None:
 
 
 def test_amount_not_in_source_is_retried_then_dropped(run) -> None:
-    wrong = _output(rent_conditions=[_rent(deposit="1500000")])
+    wrong = _output(
+        recruit_units=[_unit()],
+        supply_allocations=[_allocation()],
+        rent_conditions=[_rent(deposit="1500000")],
+    )
     result, llm = run(RENT_TITLE, wrong, wrong)
 
     assert len(result.calls) == 2  # 재추출 1회
@@ -237,3 +241,36 @@ def test_schedule_time_without_offset_is_kst(jeju_bundles, find_bundle) -> None:
     [schedule] = converted.schedule_items
     assert schedule.starts_at.isoformat() == "2026-10-14T10:00:00+09:00"
     assert schedule.ends_at.isoformat() == "2026-10-15T16:00:00+09:00"
+
+
+def test_supply_sentence_without_allocation_is_retried(run) -> None:
+    """230: 공급 호수가 문장("총 23호(제주시)")으로만 있어도 공급 배정이 없으면 재추출한다."""
+    without = _output(rent_conditions=[_rent()])
+    with_supply = _output(
+        recruit_units=[_unit()], supply_allocations=[_allocation()], rent_conditions=[_rent()]
+    )
+    result, llm = run(RENT_TITLE, without, with_supply)
+
+    assert len(result.calls) == 2
+    assert "MISSING_SUPPLY" in llm.contents[1] and "총 23호" in llm.contents[1]
+    assert [a.units for a in result.supply_allocations] == [23]
+
+
+def test_schedule_bundle_has_no_supply_sentence(run) -> None:
+    result, _ = run(SCHEDULE_TITLE, _output(schedule_items=[_schedule()]))
+
+    assert len(result.calls) == 1 and result.failures == []
+
+
+def test_split_chunk_title_total_is_not_checked(jeju_bundles, jeju_documents, find_bundle) -> None:
+    """나눈 조각(B08-1)의 제목 합계("…: 1,330호")는 공급 배정을 요구하지 않는다(230 SH)."""
+    from dataclasses import replace
+
+    from oinkoink_ai.validate.checks import ClauseIndex, validate_supply_coverage
+
+    bundle = replace(find_bundle(jeju_bundles, RENT_TITLE), bundle_id="B03-1")
+    converted = convert_data_extraction(
+        _output(rent_conditions=[_rent()]), bundle, notice_version_id=NV, notice_date=NOTICE_DATE
+    )
+
+    assert validate_supply_coverage(converted, bundle, ClauseIndex(jeju_documents)) == []
