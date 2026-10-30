@@ -78,4 +78,11 @@ export const sizes = {
   provinceListWidth: 100,
   closeButton: 28,
   popoverWidth: 216,
+  statusTabHeight: 48,
+  statusTabIndicator: 2,
+  sheetChipHeight: 32,
+  emptyActionWidth: 180,
+  emptyStateTopInset: 96,
+  sheetResetButtonWidth: 104,
+  filterIconBarHeight: 1.6,
 } as const;
