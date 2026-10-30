@@ -183,10 +183,106 @@ docker exec -it oinkoink-postgres psql -U oinkoink -d oinkoink -c "ALTER USER oi
 
 그다음 `postgres.env`와 `backend.env`의 비밀번호를 같은 값으로 고치고 백엔드를 재시작한다.
 
-## 백업
+## 백업 (S15P31A303-288)
 
-지금은 자동 백업이 없다. 개발 서버 DB에 지킬 데이터가 생기기 전에 백업 방법을 별도 티켓으로 정한다. 그 전에 필요하면 수동으로 받는다.
+매일 새벽 DB 전체를 파일 하나로 떠서 서버 디스크와 S3에 둔다. 실수로 지운 데이터·잘못된 마이그레이션은 서버의 백업으로, 서버가 통째로 망가지면 S3의 백업으로 되살린다.
+
+| 항목 | 값 |
+| --- | --- |
+| 스크립트 | 저장소 `infra/db/backup.sh` → 서버 `/opt/oinkoink/db/backup.sh` |
+| 실행 | 서버 `ubuntu` 사용자의 cron, 매일 04:00(KST) |
+| 형식 | `pg_dump -Fc`(압축된 사용자 지정 형식). 파일 이름 `oinkoink-YYYYMMDD-HHMM.dump` |
+| 서버 보관 | `/opt/oinkoink/backup/db`, 7일 지나면 스크립트가 삭제 |
+| S3 보관 | `s3://oinkoink-dev-db-backup/daily/`, 30일 지나면 수명 주기 규칙이 삭제(`infra/s3/README.md` "DB 백업 버킷") |
+| 로그 | `/opt/oinkoink/backup/db/backup.log`(하루 대여섯 줄) |
+
+- 스크립트에는 비밀번호가 없다. 컨테이너 안에서 접속하면 비밀번호 없이 된다.
+- 백업에는 회원 정보가 들어 있다. 폴더는 `ubuntu`만 읽게 하고(`700`), 파일을 PC로 옮기거나 채팅에 올리지 않는다.
+- 어느 단계든 실패하면 로그에 `실패`가 남고 쓰다 만 파일은 지운다. 알림은 없으니 가끔 로그를 본다.
+
+### 처음 설치 (서버, 사람이 한다)
+
+1. S3 버킷·키·`/opt/oinkoink/env/db-backup.env`를 만든다(`infra/s3/README.md` "DB 백업 버킷").
+2. 스크립트를 가져오고 백업 폴더를 만든다. `compose.yaml`과 같은 방법이다(위 "처음 띄우기" 2번).
+
+   ```bash
+   REPO=$(sudo find /home/gitlab-runner/builds -type d -path "*/s15-final/S15P31A303" -prune 2>/dev/null | head -n 1); echo "$REPO"
+   sudo -u gitlab-runner git -C "$REPO" log -1 --oneline   # develop의 최신 머지 커밋과 같아야 한다
+   sudo cp "$REPO/infra/db/backup.sh" /opt/oinkoink/db/backup.sh && sudo chown ubuntu:ubuntu /opt/oinkoink/db/backup.sh
+   sudo mkdir -p /opt/oinkoink/backup/db && sudo chown ubuntu:ubuntu /opt/oinkoink/backup/db && chmod 700 /opt/oinkoink/backup/db
+   ```
+
+3. 손으로 한 번 돌려 본다. 마지막 줄이 `끝`이면 성공이다.
+
+   ```bash
+   bash /opt/oinkoink/db/backup.sh
+   ls -lh /opt/oinkoink/backup/db
+   ```
+
+4. cron에 등록한다. 먼저 서버 시간대를 본다.
+
+   ```bash
+   timedatectl | grep "Time zone"
+   crontab -e
+   ```
+
+   시간대가 `Asia/Seoul`이면 아래 줄을 넣는다. `UTC`이면 `0 4` 대신 `0 19`(UTC 19시 = KST 04시)를 쓴다.
+
+   ```
+   0 4 * * * /bin/bash /opt/oinkoink/db/backup.sh >> /opt/oinkoink/backup/db/backup.log 2>&1
+   ```
+
+5. 다음 날 확인한다.
+
+   ```bash
+   tail -n 6 /opt/oinkoink/backup/db/backup.log   # 오늘 날짜의 "시작" ~ "끝"
+   ls -lh /opt/oinkoink/backup/db
+   ```
+
+`backup.sh`가 바뀌어 머지되면 2번의 `cp` 줄만 다시 실행한다.
+
+### 백업이 제대로 됐는지 확인 (서버 DB는 건드리지 않음)
+
+빈 임시 DB에 복원해서 테이블별 행 수를 서버 DB와 비교한다. 처음 설치했을 때와 가끔 한 번씩 한다.
 
 ```bash
-docker exec oinkoink-postgres pg_dump -U oinkoink -d oinkoink > oinkoink-$(date +%Y%m%d).sql
+F=$(ls -t /opt/oinkoink/backup/db/oinkoink-*.dump | head -n 1); echo "$F"
+
+# 1. 빈 임시 DB를 띄운다(포트를 열지 않는다). "accepting connections"가 나올 때까지 기다린다
+docker run -d --name oinkoink-restore-check -e POSTGRES_PASSWORD=check postgres:18.6
+until docker exec oinkoink-restore-check pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done
+
+# 2. 복원한다. 계정(backend 등)이 없는 DB라 소유자·권한은 빼고 넣는다
+docker exec -i oinkoink-restore-check pg_restore -U postgres -d postgres --no-owner --no-privileges < "$F"
+
+# 3. 테이블별 행 수를 양쪽에서 뽑아 비교한다. 아무것도 안 나오면 같다
+#    (백업 뒤 서버에 새로 들어온 행이 있으면 그만큼 차이가 난다)
+Q="SELECT schemaname||'.'||relname, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', schemaname, relname), false, true, '')))[1]::text FROM pg_stat_user_tables ORDER BY 1"
+diff <(docker exec oinkoink-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -AtF" " -c "$0"' "$Q") \
+     <(docker exec oinkoink-restore-check psql -U postgres -d postgres -AtF" " -c "$Q")
+
+# 4. 임시 DB를 지운다
+docker rm -f oinkoink-restore-check
 ```
+
+### 서버 DB에 복원 (되돌리기)
+
+백업 시각 이후에 들어온 데이터는 **모두 사라진다.** 팀에 먼저 알린다.
+
+```bash
+F=/opt/oinkoink/backup/db/oinkoink-YYYYMMDD-HHMM.dump   # 되돌릴 시점의 파일
+
+# 1. 지금 상태도 혹시 몰라 한 벌 떠 둔다
+bash /opt/oinkoink/db/backup.sh
+
+# 2. DB를 쓰는 컨테이너를 멈춘다
+docker stop oinkoink-backend oinkoink-ai-api oinkoink-ai-worker
+
+# 3. 기존 테이블을 지우고 백업 내용으로 다시 만든다. 계정(backend 등)은 서버에 이미 있어 권한도 그대로 돌아온다
+docker exec -i oinkoink-postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < "$F"
+
+# 4. 다시 켠다. develop에 백업보다 새 마이그레이션이 있으면 백엔드가 시작하며 Flyway로 적용한다
+docker start oinkoink-backend oinkoink-ai-api oinkoink-ai-worker
+```
+
+서버를 잃어 서버 디스크에 백업이 없으면, 관리자가 AWS 콘솔(S3 → `oinkoink-dev-db-backup` → `daily/`)에서 파일을 내려받아 새 서버의 `/opt/oinkoink/backup/db`에 올린 뒤 위 순서를 따른다. 서버의 업로드 키로는 백업을 내려받을 수 없다(쓰기 전용).
