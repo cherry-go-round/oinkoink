@@ -11,6 +11,7 @@
 - 공통 기준 절은 따로 추출하지 않고 다른 조건 묶음의 참조로만 넣는다(154, 10/28 결정).
 """
 
+import logging
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
@@ -20,6 +21,8 @@ from oinkoink_ai.parse.document import ClauseExtra
 from oinkoink_ai.parse.sections import find_title_level
 from oinkoink_ai.schema.codes import ClauseKind, DocumentKind, LocatorKind
 from oinkoink_ai.schema.models import Clause
+
+logger = logging.getLogger(__name__)
 
 MAX_PAGES = 5
 MIN_CHARS = 300  # 이보다 짧은 묶음은 바로 뒤 형제 묶음에 합친다
@@ -79,7 +82,8 @@ DATA_MAX_CHARS = 8000
 # 선정방식 묶음(공고당 1개, 230): 조건 묶음에서 선정 문형이 있는 본문 조항만 모은다. 조건·데이터
 # 출력 형식이 GMS grammar 크기 제한에 닿아 선정방식을 따로 부른다(llm_models.LLMSelectionMethod)
 SELECTION_BUNDLE_ID = "SELECTION"
-SELECTION_MAX_CHARS = 12000
+# SH 행복주택(계층 5개)은 선정 조항이 약 2만 자다. 1.2만 자로 두면 뒤 계층(고령자·주거급여)이 잘렸다
+SELECTION_MAX_CHARS = 30000
 _SELECTION = re.compile(
     r"추첨|경합|다득점|동일\s*순위|입주자\s*선정|선정\s*(?:방법|순서|기준|방식)|순위\s*(?:변경|선택)"
     r"|예비\s*입주자.{0,30}(?:순번|자격|유지|소멸)|우선\s*공급.{0,20}\d+\s*%|미달.{0,10}(?:전환|공급)"
@@ -228,7 +232,8 @@ def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | No
             if clause_id in picked or not (titled or _SELECTION.search(text)):
                 continue
             if total + len(text) > SELECTION_MAX_CHARS:
-                break
+                logger.warning("선정방식 묶음이 상한을 넘어 %s를 넣지 않음", clause_id)
+                continue
             picked.append(clause_id)
             total += len(text)
     if not picked:

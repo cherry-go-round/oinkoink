@@ -63,22 +63,29 @@ class RecordedLLM:
 
     GMS를 부르지 않는다(0크레딧). P2c·검증·P6b처럼 GMS 뒤의 코드를 고친 뒤 결과만 다시 만들 때
     쓴다. 지시나 입력(경로 목록 등)이 바뀌어도 기록을 그대로 쓰므로, LLM 출력은 그때 것이다.
-    기록이 없는 묶음은 오류로 멈춘다(모르게 GMS를 부르지 않는다). 재추출이 기록보다 많으면
+    `live`로 지정한 묶음만 `fallback`(실제 GMS)을 부른다(230: SH 선정방식 묶음만 새로). 기록이
+    없는 다른 묶음은 오류로 멈춘다(모르게 GMS를 부르지 않는다). 재추출이 기록보다 많으면
     마지막 시도를 다시 쓴다.
     """
 
-    def __init__(self, records_dir: Path):
+    def __init__(
+        self, records_dir: Path, *, live: frozenset[str] = frozenset(), fallback: Any = None
+    ):
         self._records = {
             path.stem: json.loads(path.read_text(encoding="utf-8"))["attempts"]
             for path in records_dir.glob("*.json")
         }
         self._used: dict[str, int] = {}
+        self._live = live
+        self._fallback = fallback
         self.messages = self
         self.reused = 0
 
     def parse(self, **kwargs: Any) -> Any:
         content: str = kwargs["messages"][0]["content"]
         bundle_id = content.split(maxsplit=2)[1] if content.startswith("## ") else ""
+        if bundle_id in self._live and self._fallback is not None:
+            return self._fallback.messages.parse(**kwargs)
         attempts = self._records.get(bundle_id)
         if not attempts:
             raise KeyError(f"처리 기록에 묶음 {bundle_id!r}의 GMS 출력이 없다")

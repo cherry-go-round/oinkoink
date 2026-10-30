@@ -132,18 +132,19 @@ def run_local(
     use_s3: bool = False,
     credit_limit: int | None = None,
     replay_dir: Path | None = None,
+    live_bundles: frozenset[str] = frozenset(),
 ) -> int:
     """목록 파일의 공고 1건을 실제 Upstage·GMS로 처리하고 결과를 `out_dir`에 쓴다.
 
     `replay_dir`를 주면 GMS 대신 그 폴더의 처리 기록을 재생한다(`llm_cache.RecordedLLM`).
+    `live_bundles`의 묶음만 실제 GMS를 부른다.
     """
     source = load_manifest(manifest_path)
     store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
-    llm: CachedLLM | RecordedLLM
+    cached = CachedLLM(create_extract_client(settings), store_dir / "llm-cache")
+    llm: CachedLLM | RecordedLLM = cached
     if replay_dir is not None:
-        llm = RecordedLLM(replay_dir)
-    else:
-        llm = CachedLLM(create_extract_client(settings), store_dir / "llm-cache")
+        llm = RecordedLLM(replay_dir, live=live_bundles, fallback=cached)
     with UpstageClient(settings) as upstage:
         deps = PipelineDeps(
             store=store,
@@ -229,7 +230,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     local.add_argument(
         "--replay", type=Path, help="GMS 대신 이 폴더의 처리 기록(runs/…/llm/)을 재생한다"
     )
+    local.add_argument(
+        "--live",
+        default="",
+        help="--replay와 함께: 실제 GMS로 부를 묶음 id(쉼표로 구분). 예: SELECTION",
+    )
     args = parser.parse_args(argv)
+    if args.command == "run-local" and args.live and args.replay is None:
+        parser.error("--live는 --replay와 함께 쓴다")
 
     settings = get_settings()
     configure_logging(settings.log_level, settings.list_secret_values())
@@ -243,6 +251,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             use_s3=args.s3,
             credit_limit=args.credit_limit,
             replay_dir=args.replay,
+            live_bundles=frozenset(filter(None, args.live.split(","))),
         )
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):
