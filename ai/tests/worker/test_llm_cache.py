@@ -91,3 +91,16 @@ def test_recorded_llm_replays_by_bundle_id(tmp_path) -> None:
     assert again._request_id == "replay:req_1"  # 기록보다 많이 부르면 마지막 시도를 다시 쓴다
     with pytest.raises(KeyError):
         llm.messages.parse(**_request(content="## B09 없는 묶음"))
+
+
+def test_live_bundle_calls_fallback_only(tmp_path) -> None:
+    record = {"attempts": [{"stop_reason": "end_turn", "request_id": "req_1", "output": None}]}
+    record["attempts"][0]["output"] = EMPTY.model_dump(mode="json")
+    (tmp_path / "B08-2.json").write_text(json.dumps(record), encoding="utf-8")
+    gms = _GMS()
+    llm = RecordedLLM(tmp_path, live=frozenset({"SELECTION"}), fallback=gms)
+
+    llm.messages.parse(**_request(content="## B08-2 임대 대상\n본문"))
+    live = llm.messages.parse(**_request(content="## SELECTION 선정에 관한 조항\n본문"))
+
+    assert gms.calls == 1 and live._request_id == "req_gms"  # 지정한 묶음만 실제 호출
