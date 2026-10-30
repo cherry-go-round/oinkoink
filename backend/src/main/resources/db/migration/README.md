@@ -20,6 +20,22 @@ V<yyyyMMddHHmm>__<설명>.sql
 - 테이블은 마이그레이션으로만 만든다. Hibernate는 `ddl-auto: validate`라 엔티티와 테이블이 어긋나면 앱 시작에 실패한다. 엔티티를 추가·변경하는 MR에는 대응하는 마이그레이션을 함께 넣는다.
 - `public`이 아닌 스키마(예: ai)를 쓰는 티켓은 해당 마이그레이션에서 `create schema`와 권한을 직접 다룬다.
 
+## 계정과 권한 (S15P31A303-158)
+
+마이그레이션은 소유자 계정(개발 서버 `oinkoink`)으로 돌고, 앱은 권한이 좁은 계정으로 붙는다. 권한은 `V202610301100__create_db_roles.sql`에 있다.
+
+| 계정 | 쓰는 곳 | 회원 테이블 7개 | 공고 테이블 17개 | `batch_job` | `supply_type_mapping` |
+| --- | --- | --- | --- | --- | --- |
+| `oinkoink` | Flyway, 사람의 관리 작업 | 소유자 | 소유자 | 소유자 | 소유자 |
+| `backend` | backend 앱 | SELECT·INSERT·UPDATE·DELETE | SELECT | SELECT | SELECT |
+| `ai_worker` | ai-worker | 없음 | SELECT·INSERT, 5개만 UPDATE | SELECT·UPDATE | SELECT |
+| `ai_api` | ai-api | 없음 | 없음(-276에서 SELECT) | SELECT·INSERT | 없음 |
+
+- AI 계정에는 DELETE가 없다. 옛 공고 버전·판정 근거를 지우지 않는다.
+- **새 테이블을 만드는 마이그레이션은 같은 파일에 GRANT를 함께 쓴다.** 소유자만 쓸 수 있는 테이블이 생기면 앱이 그 테이블을 못 읽는다. `DbRolePermissionTest`가 housing의 모든 테이블이 권한 표에 있는지 확인하므로, 새 테이블을 테스트의 분류에도 추가한다.
+- 권한을 바꿀 때도 새 파일로 GRANT·REVOKE를 추가한다. 머지된 파일은 고치지 않는다.
+- 테스트는 계정 하나(`oinkoink_test`)로 돌지만, 같은 계정과 권한이 만들어지고 `DbRolePermissionTest`가 계정별 권한을 확인한다.
+
 ## 확인
 
 `./gradlew test`가 빈 테스트용 PostgreSQL에 모든 마이그레이션을 적용하고 엔티티와 비교한다(`FlywayMigrationTest`, CI `be-test`). 머지된 파일을 고친 경우(체크섬 불일치)는 테스트 DB가 매번 새로 만들어져 테스트에서는 잡히지 않고 개발 서버 배포에서 실패한다.
