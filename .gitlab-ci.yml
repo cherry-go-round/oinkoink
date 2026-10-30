@@ -299,6 +299,24 @@ deploy-ai:
   environment:
     name: dev-ai
 
+# Nginx 설정을 개발 서버(/opt/oinkoink/nginx)에 반영한다. 새 설정을 먼저 검사하고, 반영 후 확인에 실패하면 이전 설정으로 되돌린다 (infra/nginx/README.md "자동 배포")
+deploy-nginx:
+  stage: deploy
+  tags: [deploy]
+  rules:
+    # init-cert.sh·README만 바뀐 머지에서는 돌지 않는다
+    - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
+      changes: [infra/nginx/compose.yaml, infra/nginx/conf.d/**/*, infra/deploy/deploy-nginx.sh, .gitlab-ci.yml]
+  dependencies: []
+  interruptible: false
+  resource_group: dev-server
+  timeout: 10m
+  script:
+    - bash infra/deploy/deploy-nginx.sh
+  environment:
+    name: dev-nginx
+    url: https://oinkoink.kr
+
 # 이미 설치된 preview APK에 바뀐 JS·이미지를 내려보낸다(EAS Update, OTA). 앱을 다시 열면 반영되고 빌드 횟수를 쓰지 않는다.
 # 네이티브가 바뀌면 runtimeVersion(fingerprint)이 달라져 옛 APK에는 가지 않는다 → 새 APK 빌드 필요 (frontend/README.md "앱 업데이트(OTA)")
 fe-ota-update:

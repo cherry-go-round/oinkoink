@@ -1,6 +1,6 @@
 # 개발 서버 자동 배포 (CD)
 
-develop에 머지되면 CI 검사 통과 후 백엔드가 개발 서버에 자동으로 새 버전으로 바뀐다. AI([AI 배포](#ai-배포))와 FE 웹 빌드([FE 웹 배포](#fe-웹-배포))도 같은 방식으로 올라간다.
+develop에 머지되면 CI 검사 통과 후 백엔드가 개발 서버에 자동으로 새 버전으로 바뀐다. AI([AI 배포](#ai-배포)), FE 웹 빌드([FE 웹 배포](#fe-웹-배포)), Nginx 설정([Nginx 배포](#nginx-배포))도 같은 방식으로 올라간다.
 
 ## 흐름
 
@@ -33,6 +33,7 @@ https://oinkoink.kr/api 에 새 버전 반영
 | `ai-compose.yaml` | 서버의 `ai-api`·`ai-worker` 컨테이너 ([AI 배포](#ai-배포)) |
 | `deploy-ai.sh` | AI 배포 |
 | `deploy-frontend-web.sh` | FE 웹 빌드 배포 ([FE 웹 배포](#fe-웹-배포)) |
+| `deploy-nginx.sh` | Nginx 설정 배포 ([Nginx 배포](#nginx-배포)) |
 | `../scripts/register-deploy-runner.sh` | 배포 Runner 등록 |
 
 ### 배포 Runner
@@ -169,7 +170,7 @@ deploy-frontend-web job                  배포용 Runner (resource_group: dev-s
 sudo mkdir -p /opt/oinkoink/web/releases
 sudo chown -R gitlab-runner:gitlab-runner /opt/oinkoink/web
 
-# 2. Nginx 설정 반영 (infra/nginx/README.md "서버 반영")
+# 2. Nginx 설정 반영 (infra/nginx/README.md "자동 배포")
 ```
 
 1·2번을 끝낸 뒤 머지해야 첫 배포의 4단계 확인이 통과한다. 2번만 먼저 하면 첫 배포 전까지 `https://oinkoink.kr`은 404다.
@@ -218,8 +219,14 @@ cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특�
 - 무료 빌드 횟수를 1회 쓴다. 남은 횟수는 Expo 조직 `a303` → Settings → Billing(Usage)에서 본다.
 - MR 파이프라인에는 버튼이 없다. `EXPO_TOKEN`이 Protected라 develop·master에서만 받기 때문이다.
 
+## Nginx 배포
+
+`infra/nginx/compose.yaml`·`conf.d/`가 바뀌어 develop에 머지되면 `deploy-nginx` job이 서버의 `/opt/oinkoink/nginx`에 복사하고 reload한다(S15P31A303-290). 새 설정을 먼저 임시 컨테이너로 검사하고, 반영 후 웹·`/api` 확인에 실패하면 이전 설정으로 되돌린다. 흐름·서버 준비·실패했을 때는 `infra/nginx/README.md` "자동 배포"를 본다.
+
+- GitLab **Operate → Environments → dev-nginx**에 배포 기록이 남는다.
+- 인증서 발급(`init-cert.sh`)은 자동 배포 대상이 아니다. 처음 한 번 사람이 한다.
+
 ## 앞으로
 
 - DB는 배포와 분리해 `infra/db`에서 사람이 직접 띄운다(S15P31A303-277, `infra/db/README.md`). 자동 배포는 DB를 건드리지 않는다.
 - AI 컨테이너는 `ai-compose.yaml`로 따로 배포한다(S15P31A303-177). ai-worker의 진입점 확인 장치는 -229가 안정되면 진입점 한 줄로 줄인다.
-- Nginx(`infra/nginx`)는 서버에 수동으로 반영되어 있다. 설정이 자주 바뀌면 배포 대상에 넣는다.
