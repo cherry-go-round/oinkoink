@@ -63,6 +63,85 @@ actuator(상태·지표)는 API 포트 8080이 아니라 관리 포트 8090에�
 
 커밋 전에 `./gradlew build`를 한 번 돌린다.
 
+## 공통 API 응답·예외 처리
+
+공개 API는 성공 응답을 `ApiResponse.success(result)`로 명시적으로 감싼다. 성공에는 `data`, 실패에는 `error`만 포함한다. 성공 데이터가 없는 경우 `data`도 생략된다. HTTP 상태 코드는 본문과 별도로 유지한다.
+
+```json
+{
+  "success": true,
+  "data": {
+    "noticeVersionId": "NV-M08-1",
+    "judgmentStatus": "JUDGED"
+  }
+}
+```
+
+위 예시는 판정 결과의 일부 필드만 나타낸다. 기존 판정 응답의 필드·업무 상태는 그대로이며 최상위 위치가 `data` 아래로 이동했다. FE는 `response.data.judgmentStatus` 등으로 읽는다(여기서 `response`는 JSON 본문). `FAILED`·`UPDATING` 등 판정 처리 상태도 정상적으로 전달한 업무 결과이므로 `success: true`, HTTP 200이다. Python 연동 DTO·내부 application 결과 DTO에는 래퍼를 적용하지 않는다.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "NOTICE_VERSION_NOT_FOUND",
+    "message": "공고 버전이 없습니다."
+  }
+}
+```
+
+클라이언트는 `error.code`로 분기한다. `message`는 설명이며 분기 기준으로 쓰지 않는다. 입력 검증 실패에는 `error.errors` 배열로 `field`·`message`를 제공한다. 오류 항목이 없으면 `errors`를 생략한다. 거절된 값과 원래 검증 메시지는 응답에 넣지 않고, 검증 종류별로 정해진 설명을 사용한다.
+
+오류 식별자는 문자열 code 하나로 유지하고 별도 숫자 식별자는 추가하지 않는다([ADR 0003](docs/adr/0003-string-error-identifiers.md)). code는 공개 계약이므로 의미를 바꾸거나 다른 오류에 재사용하지 않는다. 현재 기술 오류는 enum.name()을 사용하므로 enum 상수 이름 변경도 계약 변경으로 취급한다.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "입력값을 확인해 주세요.",
+    "errors": [
+      { "field": "userId", "message": "입력 형식이 올바르지 않습니다." }
+    ]
+  }
+}
+```
+
+| HTTP | code | 의미 |
+| --- | --- | --- |
+| 400 | `VALIDATION_FAILED` | 요청 본문·메서드 인자의 검증 제약 위반 |
+| 400 | `MALFORMED_REQUEST` | JSON 구문·본문 자료형 오류 또는 필수 본문 누락 |
+| 400 | `MISSING_REQUIRED_HEADER` | 필수 헤더 누락 |
+| 400 | `MISSING_REQUIRED_PARAMETER` | 필수 쿼리 파라미터 누락 |
+| 400 | `TYPE_MISMATCH` | 경로·쿼리 등의 자료형 변환 실패 |
+| 400 | `BAD_REQUEST` | 그 밖의 Spring MVC 잘못된 요청 |
+| 404 | `NOTICE_VERSION_NOT_FOUND` | 판정 조회 대상 공고 버전 없음(업무 전용) |
+| 404 | `RESOURCE_NOT_FOUND` | 매핑된 경로·리소스 없음 |
+| 405 | `METHOD_NOT_ALLOWED` | 지원하지 않는 HTTP 메서드. `Allow` 헤더 유지 |
+| 406 | `NOT_ACCEPTABLE` | 지원하지 않는 응답 형식을 요청 |
+| 413 | `PAYLOAD_TOO_LARGE` | 업로드 요청 크기 초과 |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | 지원하지 않는 요청 콘텐츠 형식 |
+| 그 밖의 4xx | `REQUEST_REJECTED` | Spring이 지정한 상태 유지, 내부 사유 미노출 |
+| 503 | `SERVICE_UNAVAILABLE` | Spring MVC의 비동기 요청 시간 초과 등 |
+| 그 밖의 5xx | `INTERNAL_SERVER_ERROR` | 예상하지 못한 오류·응답 생성 또는 반환값 검증 실패 |
+
+`GlobalExceptionHandler`는 Spring MVC의 상태 코드와 표준 헤더를 보존하고 오류 본문을 JSON으로 제공한다. 406 오류도 오류 본문 자체는 `application/json`이다. 응답 전송이 이미 시작되었거나 연결이 끊긴 경우에는 공통 본문을 보장할 수 없다. 이 처리는 MVC 예외 대상이며 향후 인증 필터 등에서 발생하는 오류는 해당 경계에서 별도 연동해야 한다.
+
+업무 전용 예외 매핑은 해당 모듈의 `presentation` advice에 두고 전역 처리기보다 먼저 적용한다. 현재 `JudgmentExceptionHandler`가 `NoticeVersionNotFoundException`을 404로 변환한다. `global`은 업무 예외를 import하지 않는다. 새 업무 예외도 HTTP 상태·공개 코드·안전한 설명을 명시하고 처리기에서 한 번 기록한다.
+
+성공 응답을 자동으로 감싸는 `ResponseBodyAdvice`는 사용하지 않는다. Actuator의 `/actuator/health`·`/actuator/prometheus`와 Python 요청·응답 계약은 그대로 유지한다. 명시적 래핑을 선택한 이유와 비용은 [ADR 0002](docs/adr/0002-common-api-response-and-errors.md)를 참고한다.
+
+### 예외 로깅 정책
+
+- 기존 SLF4J와 Spring Boot 기본 콘솔 출력을 사용한다. Docker 환경에서는 `docker compose logs backend` 등으로 확인한다. 로그 파일·수집 인프라·JSON 출력·추적 ID는 추가하지 않는다.
+- HTTP 예외는 최종 처리기에서 `ApiErrorLogger`를 통해 한 번 기록한다. 서비스에서 같은 예외를 로그에 남기고 다시 던지지 않는다. 예외로 전파하지 않고 복구하는 기존 WARN은 유지한다.
+- 예상된 4xx는 INFO, 스택 트레이스 없음. 일반 입력 오류로 WARN이 쌓여 운영 이상 징후를 가리지 않도록 한다. 5xx는 ERROR, 스택 트레이스 포함. 서버 오류 응답에는 내부 예외 메시지·클래스·스택을 넣지 않는다.
+- 공통 메시지 키는 `code`, `status`, `method`, `path`다. `path`에는 실제 URI 대신 매칭된 라우트 패턴을 사용하고, 패턴이 없으면 `<unmatched>`로 기록한다. 개행·탭 문자는 치환한다.
+- 요청 본문·쿼리 문자열·인증 헤더·사용자 프로필·거절된 입력값·4xx 예외 메시지를 기록하지 않는다. 5xx의 스택에는 원래 예외 메시지가 포함되므로 하위 코드에서도 비밀값을 예외 메시지에 넣지 않는다. 모든 예외 메시지의 민감값을 자동 제거하는 기능은 없다.
+
+```text
+code=NOTICE_VERSION_NOT_FOUND status=404 method=GET path=/api/notices/{noticeVersionId}/judgment
+```
+
 ## 테스트
 
 **테스트를 돌리려면 Docker(로컬은 Docker Desktop)가 켜져 있어야 한다.** DB를 쓰는 테스트가 Testcontainers로 PostgreSQL을 직접 띄운다. Docker가 꺼져 있으면 `./gradlew test`·`build`가 실패한다(CI에서 실수로 건너뛰지 않도록 일부러 건너뛰지 않게 했다).

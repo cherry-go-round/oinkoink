@@ -6,7 +6,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 | 패키지 | 내용 |
 | --- | --- |
-| `presentation/` | `NoticeJudgmentController`: HTTP 요청 검증과 application 호출 |
+| `presentation/` | `NoticeJudgmentController`: HTTP 요청 검증과 application 호출, 성공 응답 래핑. `JudgmentExceptionHandler`: 공고 버전 부재의 공통 404 응답·최종 로그 |
 | `application/` | `NoticeJudgmentService`: 판정·조회·재사용 흐름. `NoticeVersionNotFoundException`: 기존 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 화면용 결과 조립 |
 | `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: application 결과와 상태 |
 | `domain/entity/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
@@ -48,6 +48,9 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 ## 판정 결과 조회 API (-176)
 
 `GET /api/notices/{noticeVersionId}/judgment`, 헤더 `X-User-Id`. 02 상단 경로 칩·내 자격 카드가 부른다. 판정 기록을 먼저 보고, 재사용할 수 없을 때만 판정 API에 묻는다(-236).
+
+- HTTP 성공 응답은 `{ "success": true, "data": <기존 NoticeJudgmentResponse> }`다(-53). 아래 설명의 필드는 `data` 안에 있다. application 결과 DTO·Python 계약에는 래퍼를 적용하지 않는다.
+- 입력 오류·공고 버전 부재·서버 예외는 `{ "success": false, "error": { "code": ..., "message": ... } }`다. 공고 버전 부재는 `NOTICE_VERSION_NOT_FOUND`·404이며, `@ResponseStatus`는 기존 호환성을 위해 유지한다. 기술 오류와 로깅 정책은 [백엔드 README](../../../../../../../README.md#공통-api-응답예외-처리)를 참고한다.
 
 - 판정 상태와 상관없이 200이다. 화면은 `judgmentStatus`로 분기한다
 - DB에 없는 공고 버전 id는 404다
