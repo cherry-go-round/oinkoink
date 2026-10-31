@@ -54,19 +54,21 @@ class NoticeJudgmentControllerTest {
 
         mockMvc.perform(get(URL, "NV-M08-1").header("X-User-Id", "minsu"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.noticeVersionId").value("NV-M08-1"))
-            .andExpect(jsonPath("$.judgmentStatus").value("JUDGED"))
-            .andExpect(jsonPath("$.notice.eligibleCount").value(1))
-            .andExpect(jsonPath("$.notice.bestApplyTrackId").value("AT-M08-youth-general"))
-            .andExpect(jsonPath("$.tracks[0].idStatus").value("MATCH"))
-            .andExpect(jsonPath("$.tracks[0].rank.value").value(3))
-            .andExpect(jsonPath("$.unitCountLabel").value("지원 가능 1 / 전체 2"))
-            .andExpect(jsonPath("$.tracks[0].view.headline")
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.error").doesNotExist())
+            .andExpect(jsonPath("$.data.noticeVersionId").value("NV-M08-1"))
+            .andExpect(jsonPath("$.data.judgmentStatus").value("JUDGED"))
+            .andExpect(jsonPath("$.data.notice.eligibleCount").value(1))
+            .andExpect(jsonPath("$.data.notice.bestApplyTrackId").value("AT-M08-youth-general"))
+            .andExpect(jsonPath("$.data.tracks[0].idStatus").value("MATCH"))
+            .andExpect(jsonPath("$.data.tracks[0].rank.value").value(3))
+            .andExpect(jsonPath("$.data.unitCountLabel").value("지원 가능 1 / 전체 2"))
+            .andExpect(jsonPath("$.data.tracks[0].view.headline")
                 .value("지원 가능 (3순위) · 부모 소득을 입력하면 2순위 가능 여부 확인"))
-            .andExpect(jsonPath("$.tracks[0].view.rankCardOpen").value(true))
-            .andExpect(jsonPath("$.previousResult").value(false))
-            .andExpect(jsonPath("$.judgedAt").value("2026-10-26T12:00:00+09:00"))
-            .andExpect(jsonPath("$.usesApplyDate").value(false));
+            .andExpect(jsonPath("$.data.tracks[0].view.rankCardOpen").value(true))
+            .andExpect(jsonPath("$.data.previousResult").value(false))
+            .andExpect(jsonPath("$.data.judgedAt").value("2026-10-26T12:00:00+09:00"))
+            .andExpect(jsonPath("$.data.usesApplyDate").value(false));
     }
 
     @Test
@@ -76,10 +78,10 @@ class NoticeJudgmentControllerTest {
 
         mockMvc.perform(get(URL, "NV-M08-1").header("X-User-Id", "minsu"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.judgmentStatus").value("FAILED"))
-            .andExpect(jsonPath("$.failureReason").value("TIMEOUT"))
-            .andExpect(jsonPath("$.notice").doesNotExist())
-            .andExpect(jsonPath("$.tracks").doesNotExist());
+            .andExpect(jsonPath("$.data.judgmentStatus").value("FAILED"))
+            .andExpect(jsonPath("$.data.failureReason").value("TIMEOUT"))
+            .andExpect(jsonPath("$.data.notice").doesNotExist())
+            .andExpect(jsonPath("$.data.tracks").doesNotExist());
         verify(noticeJudgmentService).getNoticeJudgment("minsu", "NV-M08-1");
     }
 
@@ -89,27 +91,36 @@ class NoticeJudgmentControllerTest {
             .thenThrow(new NoticeVersionNotFoundException("NV-NONE-1"));
 
         mockMvc.perform(get(URL, "NV-NONE-1").header("X-User-Id", "minsu"))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("NOTICE_VERSION_NOT_FOUND"))
+            .andExpect(jsonPath("$.error.message").value("공고 버전이 없습니다."))
+            .andExpect(jsonPath("$.data").doesNotExist());
     }
 
     @Test
     void missingUserHeaderIsBadRequest() throws Exception {
         mockMvc.perform(get(URL, "NV-M08-1"))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("MISSING_REQUIRED_HEADER"));
         verifyNoInteractions(noticeJudgmentService);
     }
 
     @Test
     void userIdWithPathCharactersIsBadRequest() throws Exception {
         mockMvc.perform(get(URL, "NV-M08-1").header("X-User-Id", "../minsu"))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.error.errors[0].field").value("userId"))
+            .andExpect(jsonPath("$.error.errors[0].message").value("입력 형식이 올바르지 않습니다."));
         verifyNoInteractions(noticeJudgmentService);
     }
 
     @Test
     void malformedNoticeVersionIdIsBadRequest() throws Exception {
         mockMvc.perform(get(URL, "NV M08").header("X-User-Id", "minsu"))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
         verifyNoInteractions(noticeJudgmentService);
     }
 

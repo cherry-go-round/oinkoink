@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.judgment.application.NoticeJudgmentService;
 import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentResponse;
+import com.oinkoink.global.response.ApiResponse;
 
 import jakarta.validation.constraints.Pattern;
 
@@ -30,10 +31,10 @@ public class NoticeJudgmentController {
     }
 
     @GetMapping("/api/notices/{noticeVersionId}/judgment")
-    public NoticeJudgmentResponse getNoticeJudgment(
+    public ApiResponse<NoticeJudgmentResponse> getNoticeJudgment(
         @RequestHeader("X-User-Id") @Pattern(regexp = ID_PATTERN) String userId,
         @PathVariable @Pattern(regexp = ID_PATTERN) String noticeVersionId) {
-        return noticeJudgmentService.getNoticeJudgment(userId, noticeVersionId);
+        return ApiResponse.success(noticeJudgmentService.getNoticeJudgment(userId, noticeVersionId));
     }
 
 }
