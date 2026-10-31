@@ -6,7 +6,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 | 패키지 | 내용 |
 | --- | --- |
-| `presentation/` | `NoticeJudgmentController`: HTTP 요청 검증과 application 호출, 성공 응답 래핑. `JudgmentExceptionHandler`: 공고 버전 부재의 공통 404 응답·최종 로그 |
+| `presentation/` | `NoticeJudgmentApi`: HTTP 계약·입력 검증·Swagger 문서. `NoticeJudgmentExamples`: 문서 JSON 예시. `NoticeJudgmentController`: application 호출·성공 응답 래핑. `JudgmentExceptionHandler`: 공고 버전 부재의 공통 404 응답·최종 로그 |
 | `application/` | `NoticeJudgmentService`: 판정·조회·재사용 흐름. `NoticeVersionNotFoundException`: 기존 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 화면용 결과 조립 |
 | `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: application 결과와 상태 |
 | `domain/entity/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |

@@ -76,12 +76,36 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
   OpenAPI와 Swagger UI를 모두 끈다. 개발 서버는 환경 파일 변경 후 컨테이너를 재생성한다.
 - 현재 개발 서버의 문서는 인증 없이 접근한다. Swagger UI는 같은 서버의 API를 호출한다.
 - `/api/**`의 공개 업무 API만 문서에 포함한다. Actuator는 문서 대상이 아니며 기존 관리 포트를 유지한다.
-- 새 API는 Controller의 `@Operation`·`@Parameter`·응답 예시로 HTTP 계약을 설명한다.
-  DTO·Bean Validation에서 추론 가능한 타입·제약을 불필요하게 중복하지 않는다.
+- 문서 애너테이션이 요청 처리 코드를 가리는 API는 `presentation`의 `<대상>Api` 인터페이스로
+  HTTP 계약을 분리한다. Controller는 그 인터페이스를 구현하고 서비스 호출·응답 생성을 담당한다.
+  판정 조회는 `NoticeJudgmentApi`와 `NoticeJudgmentController`를 참고한다.
+- API 인터페이스에 매핑(`@GetMapping` 등)·바인딩(`@RequestHeader`, `@PathVariable` 등)·입력 제약
+  (`@Pattern`, `@Valid` 등)·반환 타입과 Swagger 설명을 함께 둔다. 구현체에는 중복하지 않는다.
+  경로 변수·헤더 이름은 명시한다. DTO 자체의 Bean Validation은 DTO에 유지한다.
+- 긴 JSON 예시는 해당 `presentation` 패키지의 `<대상>Examples` 클래스에서 컴파일타임 문자열
+  상수로 관리하고 `@ExampleObject(value = ...)`에서 참조한다. 예시는 선언부에서 분리하되 내용은 유지한다.
+  예시만을 위해 런타임 파일 로더나 API별 커스텀 애너테이션을 추가하지 않는다.
+- API마다 다른 응답·예시는 해당 업무 모듈에 둔다. 실제 반복되는 공통 응답이 생기면
+  OpenAPI `components.responses`·`components.examples`와 `$ref`로 재사용한다.
+  모든 API에 같은 상태 코드를 일괄 추가하지 않는다.
+- DTO·Bean Validation에서 추론 가능한 타입·제약을 불필요하게 중복하지 않는다.
 - 성공 스키마는 실제 `ApiResponse<T>` 반환 타입을 사용한다. 오류는 `ApiFailure` 스키마와 공개 오류 코드를
   사용하고, 업무 실패 상태와 HTTP 오류를 구분한다. 예시에 실제 개인정보·비밀값을 넣지 않는다.
 - 스키마·헤더·UI 설정은 `OpenApiDocumentationTest`, 비활성화는 `OpenApiDisabledTest`에서 검증한다.
   문서 생성은 동작 검증을 대체하지 않으며 기존 API 회귀 테스트도 유지한다.
+
+### 인터페이스 분리의 근거와 검증
+
+springdoc은 [인터페이스 애너테이션을 지원](https://springdoc.org/#does-this-library-supports-annotations-from-interfaces)한다.
+Spring은 [Controller 인터페이스에 매핑을 일관되게 선언](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/bind/annotation/RequestMapping.html)하도록 안내한다.
+Jakarta Validation은 [구현 메서드의 파라미터 제약 추가·재선언을 금지](https://jakarta.ee/specifications/bean-validation/3.1/jakarta-validation-spec-3.1.html#constraintdeclarationvalidationprocess-methodlevelconstraints-inheritance)하므로
+문서만 옮기고 구현체에 검증 제약을 남기지 않는다.
+응답·예시 재사용은 [OpenAPI Components](https://spec.openapis.org/oas/v3.1.0.html#components-object)와
+[Swagger ExampleObject.ref](https://docs.swagger.io/swagger-core/v2.2.39/apidocs/io/swagger/v3/oas/annotations/media/ExampleObject.html)를 따른다.
+
+이 배치는 업무 계층·의존성 구조를 추가하는 목적이 아니라 HTTP 계약과 실행을 나누기 위한 선택이다.
+분리할 때 기존 Controller 테스트로 헤더 누락·잘못된 입력의 HTTP 상태와 오류 코드를 확인하고,
+생성 OpenAPI의 필수 파라미터·제약·성공 스키마·오류·예시가 유지되는지 함께 검사한다.
 
 ## DB 마이그레이션
 

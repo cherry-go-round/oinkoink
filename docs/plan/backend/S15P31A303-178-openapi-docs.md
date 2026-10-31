@@ -55,3 +55,14 @@ FE·BE가 구현된 API의 요청·응답 구조를 확인하고 직접 호출�
 - [springdoc 공식 문서](https://springdoc.org/)
 - [공통 응답 ADR 0002](../../../backend/docs/adr/0002-common-api-response-and-errors.md)
 - [티켓 작업 절차](../../workflows/ticket-workflow.md)
+
+## 후속 변경 — API 계약과 문서 분리 (사용자 승인)
+
+- 승인: 2026-10-31 사용자가 공식 자료 조사 결과의 API 인터페이스·JSON 예시 상수 분리를 적용하도록 요청했다.
+- `NoticeJudgmentApi.java`: 기존 URL·헤더·경로 변수·Pattern 검증·반환 타입·Swagger 설명을 한 곳에 선언한다. 구현체에는 매핑·파라미터 제약을 중복하지 않는다.
+- `NoticeJudgmentExamples.java`: 기존 JSON 예시 5개를 그대로 옮긴 컴파일타임 상수. 별도 로더·범용 Customizer·API별 커스텀 애너테이션은 추가하지 않는다.
+- `NoticeJudgmentController.java`: API 인터페이스 구현, 서비스 호출·응답 생성만 유지한다.
+- 검증은 기존 OpenApiDocumentationTest·Controller 회귀 테스트와 변경 전·후 OpenAPI 전체 비교를 사용한다. 사용자 확인에 따라 후속으로 보강했던 필수 파라미터·Pattern·예시 검사 9줄은 제거하고 테스트 파일은 기존 커밋 그대로 유지한다.
+- `backend/README.md`: 계약·구현·예시의 위치, 검증 제약의 상속 규칙과 공식 근거를 기록한다. 판정 README의 클래스 목록도 반영한다.
+- 검증: 변경 전·후 실제 생성 OpenAPI 명세 비교, 기존 로컬 agent 우회로 전체 build, 필요한 UI 표시 확인. Nginx·외부 계약·새 의존성 변경은 없다.
+- 작업 크기와 설계는 위 사용자 요청으로 확인받았다. 커밋·push·MR 갱신 승인은 후속 변경 범위에 대해 별도로 받는다.

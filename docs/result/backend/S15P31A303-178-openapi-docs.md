@@ -58,10 +58,10 @@
 - 미충족 완료 기준: 로컬 구현·문서·검증은 완료. 실제 개발 서버에서 제공되는지 확인하려면 백엔드·Nginx 배포와 접속 확인이 남아 있다.
 - 개발 서버 문서는 사용자 승인대로 인증 없이 제공한다. Try it out은 개발 API를 실제 실행하므로 테스트용 사용자·공고를 사용한다.
 - 일반 로컬 build의 Mockito agent 경로 문제는 기존 환경 제약이며 이번 범위에서 수정하지 않았다.
-- 전달 상태: Jira 진행 중. 사용자 브라우저 확인·커밋 승인 완료. 아래 두 단위의 로컬 커밋으로 전달한다. 미push·MR 미생성·미배포·미머지. AI는 머지하지 않는다.
+- 전달 상태: 초기 도입은 8f0852c·1c33f53으로 커밋·push했고 [MR !65](https://lab.ssafy.com/s15-final/S15P31A303/-/merge_requests/65)를 생성했다. 후속 API 계약 분리는 아래 6절과 같으며 미커밋·미push 상태다. 실제 서버 배포·머지는 이번 후속 작업에서 확인하지 않았다. AI는 머지하지 않는다.
 - Nginx·공통 설정 변경이므로 머지 시 저장소 규칙에 따른 담당자 승인이 필요하다.
 
-### 커밋 계획
+### 초기 도입 커밋 기록
 
 사용자의 원자적 커밋 요청에 따라 두 단위로 나눈다.
 
@@ -84,3 +84,45 @@
 12. `docs/result/backend/S15P31A303-178-openapi-docs.md`
 
 stage 후 git status·git diff --cached로 승인 범위를 확인한다. 커밋 승인과 push·MR 승인은 별도다.
+## 6. 후속 변경 — HTTP 계약·문서·예시 분리
+
+사용자가 2026-10-31 공식 자료 조사 결과의 적용을 승인했다. 생성 문서의 내용을 줄이지 않고 요청 처리 구현과 계약을 분리했다.
+
+### 구조·코드
+
+- `NoticeJudgmentController`는 25줄이며 API 인터페이스 구현·생성자·서비스 호출·응답 생성만 남긴다.
+- `NoticeJudgmentApi`에 기존 매핑·헤더·경로 변수·Pattern 검증·반환 타입·Swagger 애너테이션을 모았다. 경로 변수 이름을 명시하고 구현체에 입력 제약을 중복하지 않는다.
+- 같은 presentation 패키지의 package-private `NoticeJudgmentExamples`에 JSON 예시 5개를 컴파일타임 상수로 옮겼다. 내용·응답 스키마는 유지한다.
+- 새 패키지·의존성·범용 Customizer·커스텀 애너테이션은 추가하지 않았다. 현재 한 API의 배치 정리로 한정하고 반복이 확인되지 않은 공통 응답 추상화는 도입하지 않았다.
+- 사용자 확인에 따라 후속으로 보강했던 필수 파라미터·Pattern·예시 검사 9줄을 제거했다. OpenApiDocumentationTest는 기존 커밋과 동일하며, 기존 문서·Controller 테스트와 전체 OpenAPI 비교로 검증한다.
+- `backend/README.md`에 계약/구현/예시 배치, 검증 제약 상속과 생성 명세·HTTP 검증 기준 및 공식 출처를 기록했다. API 경로·사용법과 함께 읽는 기존 문서를 원본으로 유지한다.
+- 판정 README의 presentation 클래스 목록과 계획서를 반영했다. 공개 계약·계층 의존 정책을 바꾸지 않아 별도 ADR을 신설하지 않고 README에 배치 기준과 근거를 남겼다.
+
+### 검증
+
+| 명령·확인 방법 | 결과 |
+| --- | --- |
+| `.\gradlew.bat --init-script build/verification/mockito-agent.init.gradle build` | 성공(36초). Checkstyle main/test·NullAway·전체 118개 테스트, 실패·오류·생략 0. 기존 한글 경로 agent 우회 조건은 4절과 동일 |
+| 변경 전·후 `/v3/api-docs` 전체 JSON의 객체 키 정규화 후 비교 | 구조적으로 동일. paths·parameters·required·pattern·responses·examples·schemas·tags·servers 전체 보존 |
+| 새 구성 `bootTestRun --args='--server.port=18081 --management.server.port=18091'` | 시작 성공. `/swagger-ui.html`이 UI로 이동 후 HTTP 200·Swagger HTML 확인 |
+| 기존 Controller 회귀 테스트 | 인터페이스로 이동한 ID Pattern 검증·헤더 바인딩·오류 매핑을 포함해 통과 |
+| 추가 검사 9줄 제거 후 `test --tests '*OpenApiDocumentationTest' --tests '*NoticeJudgmentControllerTest' checkstyleTest` (동일 로컬 agent init script) | 성공. 기존 테스트 9개 통과, 실패·오류·생략 0, Checkstyle 통과. 테스트 파일의 HEAD 대비 diff 없음 |
+| `git diff --check` | 성공 |
+
+변경 전·후 명세 파일은 Git 제외된 `backend/build/verification/openapi-before-interface.json`, `openapi-after-interface.json`에만 보관한다. Nginx 설정·경로는 변경하지 않아 이전 프록시 검증을 반복하지 않았다. 이번 후속 변경의 원격 CI·개발 서버 배포는 아직 실행하지 않았다.
+
+### 후속 커밋·push — 사용자 승인
+
+메시지: `refactor: [S15P31A303-178] API 계약과 Swagger 예시 분리`
+
+2026-10-31 사용자가 승인한 다음 7개 파일만 개별 stage한다.
+
+1. `backend/src/main/java/com/oinkoink/domain/judgment/presentation/NoticeJudgmentController.java`
+2. `backend/src/main/java/com/oinkoink/domain/judgment/presentation/NoticeJudgmentApi.java`
+3. `backend/src/main/java/com/oinkoink/domain/judgment/presentation/NoticeJudgmentExamples.java`
+4. `backend/README.md`
+5. `backend/src/main/java/com/oinkoink/domain/judgment/README.md`
+6. `docs/plan/backend/S15P31A303-178-openapi-docs.md`
+7. `docs/result/backend/S15P31A303-178-openapi-docs.md`
+
+2026-10-31 사용자가 후속 변경의 커밋·push를 승인했다. 전달 대상은 `origin/chore/S15P31A303-178-openapi-docs`와 기존 MR !65다. 머지·개발 서버 배포는 사람이 확인한다.
