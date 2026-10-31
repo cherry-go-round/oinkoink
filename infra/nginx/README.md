@@ -154,3 +154,15 @@ docker compose exec certbot certbot renew --dry-run # 갱신 시험
 | 웹이 403 | `current`가 가리키는 폴더를 nginx가 읽지 못함. `ls -l /opt/oinkoink/web/releases/<버전>` 권한 확인 |
 | 인증서 발급 실패 | 도메인 A 레코드가 서버 IP(`3.34.42.74`)를 가리키는지, 80번이 열려 있는지 확인. 실패 후 Nginx를 재시작하면 인증서 파일이 없어 뜨지 않으므로 `init-cert.sh`를 다시 실행 |
 | 브라우저에 "안전하지 않음" | 시험(staging) 인증서 상태. `--force`로 실서버 인증서를 받는다 |
+
+## API 문서 (S15P31A303-178)
+
+개발 서버의 API 문서는 `https://oinkoink.kr/swagger-ui.html`, OpenAPI JSON은 `https://oinkoink.kr/v3/api-docs`다.
+Nginx는 `/swagger-ui.html`, `/swagger-ui/` 하위 UI 리소스, `/v3/api-docs`와 하위 설정 경로를 백엔드로 전달한다. 문서 요청을 FE의 `index.html`로 보내지 않는다. 기존 `/api/` 라우팅과 같은 요청 제한을 적용한다.
+
+백엔드의 `API_DOCS_ENABLED`는 기본 `true`다. `/opt/oinkoink/env/backend.env`에서 `API_DOCS_ENABLED=false`로 지정하고 백엔드 컨테이너를 재생성하면 UI와 명세 모두 비활성화된다. 백엔드 배포 환경 파일의 실제 위치는 `infra/deploy/README.md`를 따른다.
+
+이 경로는 개발 서버에서 인증 없이 접근할 수 있다. Swagger UI의 Try it out은 실제 개발 API를 호출하므로 판정 조회 과정에서 판정 기록이 생성될 수 있다. 테스트용 사용자와 공고를 사용한다.
+문서 비활성화 시 Nginx가 문서 경로 요청을 계속 백엔드로 전달하더라도 문서는 제공되지 않는다.
+
+설정 변경은 기존 Nginx 배포 job으로 반영한다. 반영 후 UI 페이지뿐 아니라 명세·CSS·JS 로딩과 대표 API 호출도 확인한다.
