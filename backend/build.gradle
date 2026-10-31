@@ -31,6 +31,8 @@ dependencies {
   implementation 'org.springframework.boot:spring-boot-starter-webmvc'
   implementation 'org.springframework.boot:spring-boot-starter-actuator'
   implementation 'org.springframework.boot:spring-boot-starter-validation'
+  // Spring Boot 4.1.x 대응 OpenAPI 명세·Swagger UI(S15P31A303-178)
+  implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'
   // 요청 수·응답 시간·JVM 지표를 Prometheus 형식(/actuator/prometheus)으로 내보낸다(S15P31A303-289)
   runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 

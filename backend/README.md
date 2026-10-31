@@ -44,6 +44,45 @@ actuator(상태·지표)는 API 포트 8080이 아니라 관리 포트 8090에�
 
 구성: web·actuator·validation + DB(JPA·Flyway·PostgreSQL 드라이버). 인증·배치 등은 해당 기능 티켓에서 추가한다.
 
+## API 문서 (OpenAPI · Swagger UI)
+
+현재 구현된 공개 API를 springdoc-openapi로 문서화한다. 업무 규칙·목표 계약·미결정 사항은
+[공고 상세 API 명세](../docs/api/notice-analysis-api.md)를 기준으로 관리한다.
+
+| 환경 | Swagger UI | OpenAPI JSON |
+| --- | --- | --- |
+| 로컬 | `http://localhost:8080/swagger-ui.html` | `http://localhost:8080/v3/api-docs` |
+| 개발 서버 | `https://oinkoink.kr/swagger-ui.html` | `https://oinkoink.kr/v3/api-docs` |
+
+개발 서버 주소는 이 변경을 백엔드·Nginx에 배포한 뒤 사용할 수 있다. UI는 `/swagger-ui/index.html`로
+이동하며 `/swagger-ui/` 하위 리소스와 `/v3/api-docs/swagger-config`도 백엔드가 제공한다.
+Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178)를 따른다.
+
+### 사용 방법
+
+1. 로컬은 Docker Desktop을 켜고 `.\gradlew.bat bootTestRun`으로 실행한다.
+2. Swagger UI에서 판정 API를 펼치고 **Try it out**을 누른다.
+3. `X-User-Id`(예: `minsu`)와 실제 적재된 `noticeVersionId`를 넣고 **Execute**를 누른다.
+4. HTTP 상태와 `success`, `data.judgmentStatus`를 확인한다. 판정 실패(`FAILED`)도 HTTP 200이다.
+
+`bootTestRun`의 기본 테스트 설정은 실제 Python API에 연결되지 않으며, 빈 로컬 DB에는 공고·회원이 없다.
+정상 판정까지 확인하려면 테스트용 데이터와 Python 판정 API가 필요하다. 없는 공고 ID를 임의로 넣어
+`JUDGED`가 나올 것으로 기대하지 않는다. 회원·프로필이 없으면 `NOT_EVALUATED`가 먼저 반환된다.
+현재 판정 GET은 새 판정과 기록 저장을 실행할 수 있으므로 개발용 사용자·공고로 호출한다.
+
+### 활성화와 문서 작성 기준
+
+- 로컬·개발 서버는 기본 활성화다. 환경변수 `API_DOCS_ENABLED=false`를 지정하고 앱을 재시작하면
+  OpenAPI와 Swagger UI를 모두 끈다. 개발 서버는 환경 파일 변경 후 컨테이너를 재생성한다.
+- 현재 개발 서버의 문서는 인증 없이 접근한다. Swagger UI는 같은 서버의 API를 호출한다.
+- `/api/**`의 공개 업무 API만 문서에 포함한다. Actuator는 문서 대상이 아니며 기존 관리 포트를 유지한다.
+- 새 API는 Controller의 `@Operation`·`@Parameter`·응답 예시로 HTTP 계약을 설명한다.
+  DTO·Bean Validation에서 추론 가능한 타입·제약을 불필요하게 중복하지 않는다.
+- 성공 스키마는 실제 `ApiResponse<T>` 반환 타입을 사용한다. 오류는 `ApiFailure` 스키마와 공개 오류 코드를
+  사용하고, 업무 실패 상태와 HTTP 오류를 구분한다. 예시에 실제 개인정보·비밀값을 넣지 않는다.
+- 스키마·헤더·UI 설정은 `OpenApiDocumentationTest`, 비활성화는 `OpenApiDisabledTest`에서 검증한다.
+  문서 생성은 동작 검증을 대체하지 않으며 기존 API 회귀 테스트도 유지한다.
+
 ## DB 마이그레이션
 
 테이블은 Flyway 마이그레이션으로만 만든다. 앱이 시작할 때 `src/main/resources/db/migration`의 SQL 중 아직 적용하지 않은 것을 적용하고, Hibernate(`ddl-auto: validate`)가 엔티티와 테이블이 맞는지 검사한다. 어긋나면 앱이 시작되지 않는다.

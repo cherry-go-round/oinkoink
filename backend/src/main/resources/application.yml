@@ -40,6 +40,18 @@ management:
       maximum-expected-value:
         http.server.requests: 10s
 
+springdoc:
+  # 문서는 현재 구현된 공개 업무 API만 포함한다. Actuator·문서 자체는 제외한다.
+  paths-to-match: /api/**
+  # Controller의 실제 반환 타입 스키마와 JSON 예시가 같은 미디어 타입에 표시되게 한다.
+  default-produces-media-type: application/json
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+    # 예제 API 주소 대신 이 서버의 API만 표시한다.
+    disable-swagger-default-url: true
+
 oinkoink:
   judgment:
     # Python 판정 API 주소(S15P31A303-274). 배포 환경은 JUDGMENT_API_BASE_URL로 넘긴다
