@@ -69,6 +69,14 @@ com/oinkoink/
 
 메서드를 추가하거나 변경할 때 [Java/Spring 메서드 네이밍](../docs/conventions/backend/function-naming.md)을 읽고 따른다. 이름·반환 계약·계층별 예외는 해당 문서에서 관리한다.
 
+## Null 계약
+
+- 새 내부 Java 패키지는 `package-info.java`에 JSpecify의 `@NullMarked`를 선언하고, 실제 null을 허용하는 타입 사용 위치에 `org.jspecify.annotations.Nullable`을 사용한다. 하위 패키지마다 별도 선언이 필요하며 `@NonNull`을 반복하지 않는다.
+- 기존 적용 패키지를 변경할 때는 생성자·팩터리·호출자와 Spring 재정의 메서드의 null 계약을 함께 유지한다. 미적용 패키지로 확장할 때는 해당 패키지 전체의 null 사용과 분석 영향을 먼저 확인한다.
+- JPA Entity·외부 API 계약 DTO는 생성·복원·역직렬화 계약을 확인한 별도 범위로 적용한다. 일괄 표시하거나 null을 임의 기본값으로 바꾸지 않는다. Bean Validation의 실행 시점 입력 검증도 유지한다.
+- 검증은 NullAway가 연결된 Gradle 컴파일과 관련 회귀 테스트로 수행한다. 일반 javac의 성공만으로 null 계약 검증을 완료했다고 기록하지 않는다.
+- 현재 적용 범위·배열/제네릭 사용법·검사 명령과 한계는 [README](README.md#null-계약과-정적-검사), 도입 결정은 [ADR 0004](docs/adr/0004-jspecify-nullness-checking.md)를 따른다.
+
 ## 구조 참고 자료
 
 이 저장소의 패키지 이름은 팀의 적용 규칙이다. 아래 자료는 업무 모듈과 계층 책임을 구분하는 근거로 사용하며, Spring Modulith 의존성 도입을 뜻하지 않는다.
