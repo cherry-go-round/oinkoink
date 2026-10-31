@@ -2,6 +2,8 @@ package com.oinkoink.domain.judgment.application.dto.response;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * 02 경로 결과 변형 하나에 필요한 화면 값(-280). 경로 결과에 따라 해당 칸만 채우고 나머지는 null이다.
  *
@@ -23,12 +25,12 @@ import java.util.List;
  * @param otherRankHint 더 높은 순위가 정보 입력 필요일 때 안내 한 줄
  */
 public record TrackView(
-    String headline,
-    String summary,
+    @Nullable String headline,
+    @Nullable String summary,
     boolean rankCardOpen,
-    List<ConditionLine> metConditions,
-    Integer askCount,
-    String reviewReason,
-    ConditionLine unmetCondition,
-    String otherRankHint) {
+    @Nullable List<ConditionLine> metConditions,
+    @Nullable Integer askCount,
+    @Nullable String reviewReason,
+    @Nullable ConditionLine unmetCondition,
+    @Nullable String otherRankHint) {
 }

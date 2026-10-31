@@ -18,6 +18,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.oinkoink.global.response.ApiResponse;
@@ -193,6 +196,27 @@ class GlobalExceptionHandlerTest {
         assertThat(appender.list).isEmpty();
     }
 
+    @Test
+    void successWithoutDataPreservesOmittedFields() throws Exception {
+        mockMvc.perform(get("/test/empty"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data").doesNotExist())
+            .andExpect(jsonPath("$.error").doesNotExist());
+    }
+
+    @Test
+    void committedResponseIsNotReplacedOrLogged() {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.setCommitted(true);
+        ServletWebRequest request = new ServletWebRequest(new MockHttpServletRequest(), response);
+
+        assertThat(new GlobalExceptionHandler().handleUnexpectedException(
+            new IllegalStateException("already-sent"), request)).isNull();
+        assertThat(response.getContentAsByteArray()).isEmpty();
+        assertThat(appender.list).isEmpty();
+    }
+
     private void assertSingleLog(Level level, String code, String path, boolean hasStack) {
         assertThat(appender.list).hasSize(1);
         ILoggingEvent event = appender.list.getFirst();
@@ -222,6 +246,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping(value = "/test/json", produces = MediaType.APPLICATION_JSON_VALUE)
         ApiResponse<String> getJson() {
             return ApiResponse.success("ok");
+        }
+
+        @GetMapping("/test/empty")
+        ApiResponse<Void> getEmpty() {
+            return ApiResponse.success(null);
         }
 
         @GetMapping("/test/raw")

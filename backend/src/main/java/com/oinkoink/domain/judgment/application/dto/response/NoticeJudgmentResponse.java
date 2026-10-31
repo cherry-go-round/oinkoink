@@ -3,6 +3,8 @@ package com.oinkoink.domain.judgment.application.dto.response;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAskField;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
@@ -27,15 +29,15 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
 public record NoticeJudgmentResponse(
     String noticeVersionId,
     JudgmentStatus judgmentStatus,
-    JudgmentFailureReason failureReason,
-    NoticeResult notice,
-    String unitCountLabel,
-    List<TrackJudgment> tracks,
-    List<NoticeAskField> fieldsToAsk,
+    @Nullable JudgmentFailureReason failureReason,
+    @Nullable NoticeResult notice,
+    @Nullable String unitCountLabel,
+    @Nullable List<TrackJudgment> tracks,
+    @Nullable List<NoticeAskField> fieldsToAsk,
     boolean previousResult,
-    String previousBasisLabel,
-    OffsetDateTime judgedAt,
-    Boolean usesApplyDate) {
+    @Nullable String previousBasisLabel,
+    @Nullable OffsetDateTime judgedAt,
+    @Nullable Boolean usesApplyDate) {
 
     /**
      * @param tracks {@code response}의 경로 칸을 화면 값으로 바꾼 것
@@ -49,8 +51,8 @@ public record NoticeJudgmentResponse(
      * 지금 판정하지 못해(UPDATING·FAILED) 이전 판정 기록을 함께 내린다.
      */
     public static NoticeJudgmentResponse previous(String noticeVersionId, JudgmentStatus status,
-        JudgmentFailureReason reason, JudgmentDetailResponse previous, List<TrackJudgment> tracks,
-        String previousBasisLabel, OffsetDateTime judgedAt) {
+        @Nullable JudgmentFailureReason reason, JudgmentDetailResponse previous, List<TrackJudgment> tracks,
+        @Nullable String previousBasisLabel, OffsetDateTime judgedAt) {
         return withResult(noticeVersionId, status, reason, previous, tracks, previousBasisLabel, judgedAt);
     }
 
@@ -66,8 +68,8 @@ public record NoticeJudgmentResponse(
     }
 
     private static NoticeJudgmentResponse withResult(String noticeVersionId, JudgmentStatus status,
-        JudgmentFailureReason reason, JudgmentDetailResponse response, List<TrackJudgment> tracks,
-        String previousBasisLabel, OffsetDateTime judgedAt) {
+        @Nullable JudgmentFailureReason reason, JudgmentDetailResponse response, List<TrackJudgment> tracks,
+        @Nullable String previousBasisLabel, OffsetDateTime judgedAt) {
         List<NoticeAskField> fieldsToAsk = response.fieldsToAsk() == null ? List.of() : response.fieldsToAsk();
         Boolean usesApplyDate = response.judged() == null ? null : response.judged().usesApplyDate();
         boolean previousResult = status != JudgmentStatus.JUDGED;
@@ -77,7 +79,7 @@ public record NoticeJudgmentResponse(
     }
 
     /** "지원 가능 n / 전체 m". m이 1 이하면 null */
-    public static String unitCountLabel(NoticeResult notice) {
+    public static @Nullable String unitCountLabel(@Nullable NoticeResult notice) {
         if (notice == null || notice.totalCount() <= 1) {
             return null;
         }

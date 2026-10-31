@@ -3,6 +3,7 @@ package com.oinkoink.global.error;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -28,6 +29,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 import com.oinkoink.global.response.ApiResponse;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 /**
  * Spring MVC 상태·헤더를 보존하며 기술 예외를 공통 응답으로 바꾼다. 업무 전용 advice를 먼저 적용한다.
  */
@@ -36,7 +39,7 @@ import com.oinkoink.global.response.ApiResponse;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Override
-    protected ResponseEntity<Object> handleHttpRequestMethodNotSupported(
+    protected @Nullable ResponseEntity<Object> handleHttpRequestMethodNotSupported(
         HttpRequestMethodNotSupportedException exception, HttpHeaders headers, HttpStatusCode status,
         WebRequest request) {
         // 상위 구현의 PageNotFound WARN 대신 공통 처리기에서 INFO 한 건만 기록한다.
@@ -44,13 +47,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @Override
-    protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body, HttpHeaders headers,
-        HttpStatusCode status, WebRequest request) {
+    protected @Nullable ResponseEntity<Object> handleExceptionInternal(Exception exception, @Nullable Object body,
+        HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         ErrorCode code = findErrorCode(exception, status);
         List<InputError> errors = status.is4xxClientError() ? findInputErrors(exception) : List.of();
         ApiError error = new ApiError(code.name(), code.getMessage(), errors);
         ServletWebRequest servletRequest = (ServletWebRequest)request;
-        if (servletRequest.getResponse() != null && servletRequest.getResponse().isCommitted()) {
+        HttpServletResponse response = servletRequest.getResponse();
+        if (response != null && response.isCommitted()) {
             return null;
         }
         ApiErrorLogger.logError(error, status.value(), servletRequest.getRequest(), exception);
@@ -62,7 +66,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Object> handleUnexpectedException(Exception exception, ServletWebRequest request) {
+    public @Nullable ResponseEntity<Object> handleUnexpectedException(Exception exception, ServletWebRequest request) {
         return handleExceptionInternal(exception, null, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
     }
 

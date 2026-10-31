@@ -2,6 +2,8 @@ package com.oinkoink.domain.judgment.application.dto.response;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
 
@@ -18,13 +20,13 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
 public record NoticeJudgmentSummary(
     String noticeVersionId,
     JudgmentStatus judgmentStatus,
-    JudgmentFailureReason failureReason,
-    NoticeResult notice,
-    String unitCountLabel,
-    List<TrackSummary> tracksSummary) {
+    @Nullable JudgmentFailureReason failureReason,
+    @Nullable NoticeResult notice,
+    @Nullable String unitCountLabel,
+    @Nullable List<TrackSummary> tracksSummary) {
 
     public static NoticeJudgmentSummary judged(String noticeVersionId, NoticeResult notice,
-        List<TrackSummary> tracksSummary) {
+        @Nullable List<TrackSummary> tracksSummary) {
         return new NoticeJudgmentSummary(noticeVersionId, JudgmentStatus.JUDGED, null, notice,
             NoticeJudgmentResponse.unitCountLabel(notice), tracksSummary == null ? List.of() : tracksSummary);
     }

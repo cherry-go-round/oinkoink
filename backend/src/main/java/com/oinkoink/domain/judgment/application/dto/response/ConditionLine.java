@@ -2,6 +2,8 @@ package com.oinkoink.domain.judgment.application.dto.response;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Condition;
 
 /**
@@ -13,8 +15,8 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Condition;
  */
 public record ConditionLine(
     String ruleId,
-    String subjectLabel,
-    String sourceLabel,
+    @Nullable String subjectLabel,
+    @Nullable String sourceLabel,
     List<String> evidenceClauseIds) {
 
     public static ConditionLine from(Condition condition) {
