@@ -1,6 +1,7 @@
 plugins {
   id 'java'
   id 'checkstyle'
+  id 'net.ltgt.errorprone' version '5.1.1'
   id 'org.springframework.boot' version '4.1.2'
   id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -22,6 +23,10 @@ repositories {
 }
 
 dependencies {
+  // 직접 사용하는 null 계약 애너테이션. 버전은 Spring Boot BOM이 관리한다.
+  implementation 'org.jspecify:jspecify'
+  errorprone 'com.google.errorprone:error_prone_core:2.51.0'
+  errorprone 'com.uber.nullaway:nullaway:0.14.3'
   // Security·Batch 등은 넣는 순간 자동 설정이 켜져 해당 설정 없이는 서버가 뜨지 않으므로 해당 기능 티켓에서 추가한다
   implementation 'org.springframework.boot:spring-boot-starter-webmvc'
   implementation 'org.springframework.boot:spring-boot-starter-actuator'
@@ -48,6 +53,20 @@ dependencies {
   testImplementation 'org.springframework.boot:spring-boot-testcontainers'
   testImplementation 'org.testcontainers:testcontainers-postgresql'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('compileJava', JavaCompile) {
+  options.errorprone {
+    disableAllChecks = true
+    error('NullAway')
+    option('NullAway:OnlyNullMarked', 'true')
+    option('NullAway:CustomContractAnnotations', 'org.springframework.lang.Contract')
+    option('NullAway:JSpecifyMode', 'true')
+  }
+}
+
+tasks.named('compileTestJava', JavaCompile) {
+  options.errorprone.enabled = false
 }
 
 checkstyle {
