@@ -63,6 +63,40 @@ actuator(상태·지표)는 API 포트 8080이 아니라 관리 포트 8090에�
 
 커밋 전에 `./gradlew build`를 한 번 돌린다.
 
+## Null 계약과 정적 검사
+
+JSpecify의 `@NullMarked`를 아래 패키지의 `package-info.java`에 선언한다. 기본값은 non-null이고, 실제로 비어 있을 수 있는 타입 사용 위치에만 `org.jspecify.annotations.Nullable`을 쓴다. `@NonNull`을 반복해서 붙이지 않는다.
+
+| 적용 패키지 | 선택 값의 예 |
+| --- | --- |
+| `com.oinkoink.global.response` | 성공·실패에 따라 없는 `ApiResponse.data`와 `error` |
+| `com.oinkoink.global.error` | 검증 코드 배열, Spring 예외 처리의 body와 이미 전송된 응답의 반환값 |
+| `com.oinkoink.domain.judgment.application.dto.response` | 판정 상태별 결과·실패 사유·이전 기준·순위·조건 화면 값 |
+
+`@NullMarked`는 하위 패키지에 전파되지 않는다. 적용 범위에 새 패키지를 추가할 때 해당 패키지에도 `package-info.java`를 만들고 생성자·팩터리·호출자의 실제 null 사용을 함께 확인한다. 객체 필드가 JSON에서 생략된다는 이유만으로 nullable로 만들지 않는다. 예를 들어 `ApiError.errors`는 non-null 빈 목록으로도 생략된다.
+
+- `@Nullable List<String>`: 목록 자체는 null일 수 있지만 원소는 non-null이다.
+- `List<@Nullable String>`: 목록은 non-null이고 원소는 null일 수 있다.
+- `String @Nullable []`: 배열 자체만 null일 수 있다. `@Nullable String[]`은 원소의 null 허용을 뜻한다.
+- `<T extends @Nullable Object>`: nullable 타입 인자도 허용한다. `ApiResponse`의 `@Nullable T data`는 타입 인자와 관계없이 데이터 부재를 허용하므로 `ApiResponse<Void>`와 `success(null)`도 지원한다.
+
+Spring 메서드를 재정의할 때는 해당 Spring 버전의 인자·반환값·제네릭 null 계약을 유지한다. JSpecify는 정적 계약이며 Bean Validation의 `@NotNull`·`@NotBlank`와 실행 시점 입력 검증을 대체하지 않는다. JSON 포함 정책이나 런타임 null 처리를 자동 변경하지 않는다.
+
+### 검사 실행과 보장 범위
+
+`./gradlew compileJava`가 Error Prone의 NullAway를 실행한다. 전체 검사는 기존대로 `./gradlew build`를 쓴다(Windows는 `.\gradlew.bat`). 기존 CI의 assemble/test도 main 컴파일을 통해 같은 검사를 실행한다. 일반 javac나 애너테이션만으로 null 오류가 차단되는 것은 아니다.
+
+검사 조합은 Gradle Error Prone 플러그인 `5.1.1`, Error Prone `2.51.0`, NullAway `0.14.3`으로 고정했다. JSpecify는 직접 의존성을 선언하되 Boot BOM이 관리하는 버전(현재 `1.0.1`)을 사용한다. 버전 변경 때는 Java 25·Gradle Wrapper와 함께 다시 검증한다.
+
+- `OnlyNullMarked=true`: 표시한 패키지의 main 코드 본문을 분석한다. 패키지 범위를 넓힐 때만 검사 범위도 넓어진다.
+- `CustomContractAnnotations=org.springframework.lang.Contract`: Spring의 보조 계약을 인식한다.
+- `JSpecifyMode=true`: nullable 타입 인자·배열 등도 검사한다. `JSpecifyExperimental`은 활성화하지 않는다.
+- 다른 Error Prone 검사는 비활성화한다. 테스트 컴파일에서도 Error Prone을 비활성화하므로 테스트의 의도적인 null 입력은 허용된다.
+
+초기 범위에서 JPA Entity, Python 외부 계약 DTO, application 서비스·조립 코드와 나머지 패키지는 일괄 표시하지 않는다. 미표시 코드 본문과 외부 데이터의 실제 내용은 이 분석만으로 보장하지 않는다. 외부 DTO의 null 허용 선언이 없는 값은 분석기가 non-null로 가정할 수 있으므로 기존 경계 검증과 회귀 테스트가 필요하다. 후속 확장은 생성·복원·역직렬화 계약과 호출자까지 조사해 패키지 단위로 진행한다.
+
+JSpecifyMode도 제네릭 추론·제네릭 클래스 구현 검사 등에 미지원 영역이 있다. 분석 통과가 모든 NPE의 부재를 의미하지 않는다. 억제를 추가하기 전에 실제 선택 값인지, 지역 변수로 안전하게 확인할 수 있는지 검토하고, 불가피한 억제에는 구체적인 사유를 남긴다. 도입 대안과 비용은 [ADR 0004](docs/adr/0004-jspecify-nullness-checking.md)에 기록했다.
+
 ## 공통 API 응답·예외 처리
 
 공개 API는 성공 응답을 `ApiResponse.success(result)`로 명시적으로 감싼다. 성공에는 `data`, 실패에는 `error`만 포함한다. 성공 데이터가 없는 경우 `data`도 생략된다. HTTP 상태 코드는 본문과 별도로 유지한다.

@@ -1,11 +1,13 @@
 package com.oinkoink.global.error;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * 입력 위치와 검증 사유. 사용자 입력이 보간될 수 있는 원래 검증 메시지 대신 정해진 문구를 쓴다.
  */
 public record InputError(String field, String message) {
 
-    public static InputError from(String field, String[] codes) {
+    public static InputError from(String field, String @Nullable [] codes) {
         String code = codes == null || codes.length == 0 ? "" : codes[codes.length - 1];
         String message = switch (code) {
             case "NotNull", "NotBlank", "NotEmpty" -> "필수 입력값입니다.";

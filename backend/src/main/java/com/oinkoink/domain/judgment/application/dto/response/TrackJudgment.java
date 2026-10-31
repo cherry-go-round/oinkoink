@@ -2,6 +2,8 @@ package com.oinkoink.domain.judgment.application.dto.response;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.oinkoink.domain.judgment.infrastructure.client.dto.AskField;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Rank;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
@@ -17,11 +19,11 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
  */
 public record TrackJudgment(
     String applyTrackId,
-    String idStatus,
-    String result,
-    ScopeUnit bestScopeUnit,
-    String mainReason,
-    Rank rank,
+    @Nullable String idStatus,
+    @Nullable String result,
+    @Nullable ScopeUnit bestScopeUnit,
+    @Nullable String mainReason,
+    @Nullable Rank rank,
     List<AskField> fieldsToAsk,
     TrackView view) {
 }
