@@ -5,6 +5,8 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | 번호 | 결정 | 상태 | 날짜 |
 | --- | --- | --- | --- |
 | [0001](0001-python-judgment-client.md) | Python 판정 API에 구체 Client 직접 사용 | Accepted | 2026-10-30 |
+| [0002](0002-common-api-response-and-errors.md) | 공개 API 성공 응답을 Controller에서 명시적으로 래핑 | Accepted | 2026-10-31 |
+| [0003](0003-string-error-identifiers.md) | 오류 식별자는 문자열로 유지하고 별도 숫자 코드를 추가하지 않음 | Accepted | 2026-10-31 |
 
 ## 작성 형식
 
