@@ -7,13 +7,15 @@
 | 위치 | 책임 |
 | --- | --- |
 | 루트 `AGENTS.md` | 공통 원칙·필수 참조·세 확인 지점·절대 규칙 |
-| `backend/AGENTS.md` | 백엔드 적용 범위·메서드 네이밍 문서 연결 |
+| `backend/AGENTS.md` | 백엔드 구조·의존·null 계약과 관련 문서·검사 진입점 |
 | `frontend/AGENTS.md` | 프런트엔드 적용 범위·함수 네이밍 문서 연결 |
 | `ai/AGENTS.md` | AI 적용 범위·함수 네이밍 문서 연결 |
 | 위 네 위치의 `CLAUDE.md` | 각각 `@AGENTS.md` 한 줄로 같은 위치의 원본 가져오기 |
 | `docs/workflows/` | 티켓 처리의 상세 순서·예외·체크리스트 |
 | `docs/conventions/` | Git·Jira와 파트별 네이밍의 상세 원본 |
 | `docs/templates/` | 계획서·결과 문서의 골격 |
+| `backend/docs/adr/` | 백엔드 설계 결정·ADR 운영 규칙 |
+| `backend/src/main/java/com/oinkoink/domain/judgment/README.md` | 판정 모듈 책임·기존 계약의 호환성 |
 | `docs/plan/`, `docs/result/` | 티켓별 결정·결과 기록 |
 
 `AGENTS.md`에 모든 상세 표와 예시를 넣지 않는다. 해당 작업을 시작할 때 읽을 문서를 명시적으로 연결한다. 여러 파트를 수정하면 해당하는 모든 파트의 지침을 읽는다. `infra/`에는 아직 별도 언어 규칙을 만들 근거가 없어 공통 규칙만 적용한다.
@@ -65,5 +67,5 @@
 - Git·Jira 변경은 각각의 컨벤션 원본에서 관리한다. 진입점에 형식·표를 복제하지 않는다.
 - MR 템플릿을 바꾸면 `docs/conventions/mr-template.md`와 `.gitlab/merge_request_templates/Default.md`를 함께 갱신한다.
 - 언어별 네이밍은 상세 문서에서 관리한다. 파트별 `AGENTS.md`에는 상세 규칙을 중복 요약하지 않고 적용 조건과 링크를 둔다.
-- 새 스택이 들어오면 실제 manifest·wrapper·lockfile·CI에서 검증 명령을 확인하여 해당 파트 지침에 추가한다. 현재 Java/Spring·TypeScript/React는 제공된 네이밍의 적용 대상이며 설치 버전·빌드 도구가 확정된 상태는 아니다.
+- 새 스택이 들어오면 실제 manifest·wrapper·lockfile·CI에서 검증 명령을 확인하여 해당 파트 지침에 적용 조건과 문서 링크를 추가한다. 현재 백엔드의 요구 버전·Gradle Wrapper 검사 명령·테스트 실행 조건은 [backend/README.md](../backend/README.md)에서 관리하며, 실제 설정은 backend/build.gradle·backend/gradle/wrapper/gradle-wrapper.properties와 CI를 확인한다. 다른 파트도 각 manifest·lockfile·CI를 기준으로 확인하고 미확정이라고 일괄 가정하지 않는다.
 - 향후 Claude skill 등으로 재가공하더라도 별도 사본이 규칙의 새 원본이 되지 않도록 이 문서들을 참조한다. 이번 작업에는 skill 생성이 포함되지 않는다.

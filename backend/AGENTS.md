@@ -39,7 +39,7 @@ com/oinkoink/
 - 업무 규칙은 domain에 두고 application은 흐름을 조율한다. JSON 변환·재시도·DB 매핑은 infrastructure에 둔다.
 - 공개 API의 URL·상태 코드·JSON 필드, 외부 API 계약 DTO의 이름·필드·반환 계약을 패키지 정리 때문에 바꾸지 않는다. 외부 계약 DTO를 공용 업무 Entity로 사용하지 않는다.
 - 현재 JPA Entity의 매핑 애너테이션은 허용한다. 순수 모델과 영속 모델의 분리는 별도 범위로 다루며 계층을 채우기 위한 모델·인터페이스를 만들지 않는다.
-- 기존 판정 조회는 application 결과 DTO를 API 응답으로 사용하며 그 안의 외부 판정 계약 타입도 유지한다. 기존 404 예외의 `@ResponseStatus`도 호환성을 위해 application에 남긴다. 새 HTTP 전용 표현을 application에 추가하는 근거로 삼지 않는다.
+- 판정 모듈을 변경할 때는 [모듈 README의 호환성 규칙](src/main/java/com/oinkoink/domain/judgment/README.md#기존-계약의-호환성)을 읽고 따른다.
 
 ## 설정·공통 코드
 
@@ -59,15 +59,15 @@ com/oinkoink/
 ## ADR 작성과 참조
 
 - 구조·계층 의존·외부 계약·저장 방식 등 설계 선택이 필요한 작업은 먼저 [ADR 목록](docs/adr/README.md)에서 관련 기록을 찾아 읽는다. 현재 적용할 결정은 `Accepted` 상태인지, 후속 ADR로 대체되었는지 확인한다. `Proposed`를 확정 규칙으로 적용하지 않는다.
-- 대안을 비교해 중요한 설계 선택을 하거나 기존 결정을 바꾸면 `docs/adr/NNNN-영문-설명.md`에 한 결정씩 기록하고 목록을 갱신한다. 단순 파일 이동·클래스 목록·진행 상황은 README나 계획·결과 문서에 둔다.
-- ADR에는 상태·날짜·관련 티켓, 배경·결정·대안과 이유·결과·재검토 조건을 적는다. 단점과 수용한 비용도 기록한다. 형식과 참고 자료는 ADR 목록 문서를 따른다.
-- 미확정 결정은 `Proposed`, 사용자에게 확인받은 결정은 `Accepted`로 기록한다. 거절은 `Rejected`, 후속 결정으로 대체되면 `Superseded`, 대안 없이 폐기되면 `Deprecated`로 표시한다. 문서 작성 자체를 결정 승인으로 간주하지 않는다.
-- 확정된 결정의 의미를 바꿀 때는 새 ADR을 작성한다. 이전 기록은 보존하고 상태·대체 링크를 갱신한다. 오탈자·깨진 링크 수정은 같은 문서에서 할 수 있다.
-- AGENTS에는 적용·참조 규칙을, ADR에는 선택의 배경과 근거를 둔다. 현재 Python 판정 연동의 의존 방식은 [ADR 0001](docs/adr/0001-python-judgment-client.md)을 따른다.
+- 중요한 설계 선택이나 기존 결정 변경은 ADR로 기록하고 목록을 갱신한다. 작성·상태·이력 관리의 상세 규칙은 [ADR 운영 규칙](docs/adr/README.md#운영-규칙)을 따른다.
 
 ## 메서드 네이밍
 
 메서드를 추가하거나 변경할 때 [Java/Spring 메서드 네이밍](../docs/conventions/backend/function-naming.md)을 읽고 따른다. 이름·반환 계약·계층별 예외는 해당 문서에서 관리한다.
+
+## 빌드·검사
+
+Java 코드나 빌드 설정을 변경하기 전에 [README의 검사 명령](README.md#검사-명령)과 [테스트 실행 조건](README.md#테스트)을 읽고 따른다. 실제 명령과 환경 요건은 해당 문서와 Gradle·CI 설정에서 확인한다.
 
 ## Null 계약
 

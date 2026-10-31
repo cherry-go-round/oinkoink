@@ -18,6 +18,12 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 설정은 이 모듈의 `infrastructure/config`에 있다. `oinkoink.judgment.*` prefix, Bean 이름과 서울 기준 시계는 유지한다. 공통 패키지로 옮길 필요가 없는 판정 전용 설정이다.
 
+## 기존 계약의 호환성
+
+- 현재 Python 판정 연동의 의존 방식은 [ADR 0001](../../../../../../../docs/adr/0001-python-judgment-client.md)을 따른다.
+- 기존 판정 조회는 application 결과 DTO를 API 응답의 data로 사용하며 그 안의 외부 판정 계약 타입도 유지한다.
+- 기존 404 예외인 `NoticeVersionNotFoundException`의 `@ResponseStatus`는 호환성을 위해 application에 남긴다. 새 HTTP 전용 표현을 application에 추가하는 근거로 삼지 않는다.
+
 ## 결과 유형
 
 `JudgmentResult`를 switch로 나눈다. 상세는 결과 하나, 묶음은 공고마다 하나씩 요청 순서대로 돌려준다.

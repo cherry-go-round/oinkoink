@@ -93,3 +93,36 @@ allprojects {
 - `backend/docs/adr/README.md`
 - `docs/plan/backend/S15P31A303-169-jspecify-null-contracts.md`
 - `docs/result/backend/S15P31A303-169-jspecify-null-contracts.md`
+
+## 후속 문서 정리 — 2026-10-31
+
+### 구조·변경
+
+사용자가 공식 가이드 비교에서 제안한 네 가지 정리를 승인했다. backend/AGENTS.md에는 ADR 조회·작성 조건과 상세 문서 참조를 남겼다. ADR 상태·작성 항목·이력 보존 규칙은 backend/docs/adr/README.md의 운영 규칙으로 이동했다. 판정 application DTO와 외부 계약 타입, 기존 404 예외의 호환성 규칙은 판정 모듈 README로 이동하고 모듈 변경 시 읽도록 연결했다.
+
+Java 코드·빌드 설정을 변경하기 전 README의 검사 명령과 테스트 조건을 읽도록 진입점을 추가했다. docs/agents-guide.md의 역할 표와 빌드 도구 미확정 설명을 현재 문서·설정 참조로 정정했다. 루트 승인 절차, JSpecify 적용 기준과 기존 결정의 의미는 유지했다. 새 AGENTS나 설계 결정은 추가하지 않았다.
+
+### 문서 검증
+
+- 변경한 여섯 문서의 로컬 Markdown 링크 대상과 헤딩을 검사하는 PowerShell 스크립트 실행: 24개 모두 성공.
+- `git diff --check`: 성공. 이동 전후 diff에서 ADR의 상태·이력 규칙과 판정 호환성 규칙 보존 확인.
+- backend/AGENTS.md: 86줄 유지, 8,173바이트에서 7,339바이트로 834바이트(약 10.2%) 감소. 검사 참조 섹션을 추가해 줄 수는 같지만 상시 상세 지침은 줄였다.
+- 애플리케이션 검사 생략: 문서만 변경했으며 이전 코드·빌드 설정·테스트를 변경하지 않았다. 이번 문서 수정에 대해 새 빌드 성공을 주장하지 않는다.
+- 새 세션의 Codex/Claude 자동 로딩 실험은 수행하지 않았다. 파일 계층·참조·규칙 보존만 검증했다.
+
+### 전달·커밋 확인
+
+선행 작업은 3222c89(빌드 검사), 2844f66(null 계약·회귀), 4b73bd8(사용 지침·설계·결과)로 커밋되어 있다. 이번 후속 문서 여섯 개는 미stage·미커밋이며, push/MR/머지는 수행하지 않았다. 미충족 후속 문서 기준은 없다.
+
+커밋 제안: `docs: [S15P31A303-169] 에이전트 지침의 상세 규칙과 참조 정리`
+
+개별 add 대상(저장소 루트 기준):
+
+- `backend/AGENTS.md`
+- `backend/docs/adr/README.md`
+- `backend/src/main/java/com/oinkoink/domain/judgment/README.md`
+- `docs/agents-guide.md`
+- `docs/plan/backend/S15P31A303-169-jspecify-null-contracts.md`
+- `docs/result/backend/S15P31A303-169-jspecify-null-contracts.md`
+
+사용자가 이번 변경의 커밋을 확인하면 위 파일만 개별 stage하고 status/cached diff를 검토한다. 이전 단위별 커밋 승인을 이 후속 범위의 자동 승인으로 확대하지 않는다.
