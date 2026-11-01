@@ -47,3 +47,4 @@
 - [S15P31A303-41 계획](plan/frontend/S15P31A303-41-frontend-setup.md), [결과](result/frontend/S15P31A303-41-frontend-setup.md).
 - [S15P31A303-43 계획](plan/ai/S15P31A303-43-ai-setup.md), [결과](result/ai/S15P31A303-43-ai-setup.md).
 - [S15P31A303-195 계획](plan/frontend/S15P31A303-195-home-screen.md), [결과](result/frontend/S15P31A303-195-home-screen.md).
+- [S15P31A303-194 계획](plan/frontend/S15P31A303-194-evidence-viewer.md), [결과](result/frontend/S15P31A303-194-evidence-viewer.md).

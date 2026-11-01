@@ -1,5 +1,5 @@
 // Figma '01 Foundations'의 색 변수. 화면 코드는 색상 코드 대신 이 이름을 쓴다.
-// 연노랑은 쓰지 않는다. 연초록·연빨강(status*Bg)은 판정 결과에만 쓴다.
+// 연노랑은 원문 형광펜(highlight*)에만 쓴다. 연초록·연빨강(status*Bg)은 판정 결과에만 쓴다.
 export const colors = {
   textAccent: '#19244D', // color/text/accent · 행동·강조 남색
   actionPressed: '#101936', // 남색 버튼 눌림
@@ -22,6 +22,10 @@ export const colors = {
   statusSuccessBg: '#EAF5EF',
   statusError: '#BB3449',
   statusErrorBg: '#FFF0F2',
+  // 원문 뷰어 형광펜 3색. color/bg/highlight(노랑)이 기본이고, 형광펜 색 선택 팝오버(`700:909`)에서 바꾼다.
+  highlightYellow: '#FFE97A',
+  highlightOrange: '#FFB35C',
+  highlightGreen: '#9EEB7A',
 } as const;
 
 // Brand / Blush to Mist · 홈 상단 240px에만 쓰는 그라데이션(166°, 8%→88%).
@@ -35,3 +39,9 @@ export const heroGradient = {
 
 // 진행 단계 수정 팝오버의 그림자(Figma 0 6 22 rgba(26,33,61,0.12)).
 export const popoverShadow = '0px 6px 22px 0px rgba(26, 33, 61, 0.12)';
+
+// 형광펜 색 선택 팝오버의 그림자(Figma 0 4 16 rgba(15,23,41,0.12)).
+export const menuShadow = '0px 4px 16px 0px rgba(15, 23, 41, 0.12)';
+
+// 원문 뷰어 아래 근거 시트의 그림자(Figma 0 -4 16 rgba(0,0,0,0.12)).
+export const sheetShadow = '0px -4px 16px 0px rgba(0, 0, 0, 0.12)';
