@@ -1,6 +1,6 @@
 # 상품 평가셋 (S15P31A303-232)
 
-상품마다 "이 공고·이 사람이면 판정 정답은 이것"을 모은 평가 데이터다. 결정 14·58에 따라 상품별 평가셋을 통과한 상품만 판정을 연다(`supply_type_mapping.judgment_enabled`). 판정 개방과 정식 평가 실행기는 지영님 담당이고, 여기에는 정답과 임시 기준선 스크립트만 둔다.
+상품마다 "이 공고·이 사람이면 판정 정답은 이것"을 모은 평가 데이터다. 결정 14·58에 따라 상품별 평가셋을 통과한 상품만 판정을 연다(`supply_type_mapping.judgment_enabled`). 여기에는 정답·자가 확인 답과 판정 개방 기준·절차·기록을 둔다. 평가 실행기는 `oinkoink_ai.evaluation`(171)이다.
 
 - 정답은 **공고 원문(공고문·Q&A)만 보고** 썼다. 파이프라인 추출 결과·222 샘플·U4 정답을 보거나 베끼지 않았다(AI 평가 계획 "정답" 절).
 - 초안은 Claude가 원문을 읽고 썼고 재현이 원문과 대조해 확정한다. 상태는 아래 케이스 표에 적는다.
@@ -66,19 +66,21 @@ LH 3건의 경로는 `applicant_type`으로 가리킨다. 전북은 공고 제�
 - 가점 질문은 판정에 쓰지 않아 넣지 않는다.
 - 지금 파일은 개발 DB 공개 차수(11/01) 규칙 id다. 재추출하면 규칙 id가 바뀌므로 파일을 다시 만든다. 파일에 없는 질문은 답하지 않아 엔진이 물을 칸으로 내고, 채점 차이로 드러난다.
 
-## 기준선 스크립트 (임시)
+## 평가 실행기 (171)
 
-**임시(232): 정식 평가 실행기가 생기면 `score_baseline.py`를 지우거나 실행기로 옮긴다.** 실행기를 만들 때 아래 채점 칸·지표를 그대로 가져가면 된다.
+232의 임시 채점 스크립트를 `oinkoink_ai.evaluation`으로 옮겼다(채점 칸·지표는 그대로).
 
 ```bash
 cd ai
-uv run python eval/score_baseline.py --extraction-dir <run-local --out 폴더들의 부모> --out <결과.json>
+uv run python -m oinkoink_ai.evaluation --extraction-dir <추출 결과 폴더> --out <보고서.json>
+# 상품 하나만: --product "LH|PURCHASE|청년매입임대"
 ```
 
 - `--extraction-dir` 아래 `extraction-result.json`을 모두 찾아 공고 버전 id로 맞추고, 케이스마다 판정 엔진 `judge()`를 부른다. 엔진 코드는 import만 한다. 자가 확인 답은 `self_checks/`에서 읽는다.
 - 같은 유형의 경로가 여럿이면 가장 좋은 결과의 경로로 비교한다.
-- 지표(상품별): 처리 실패, 공고 대표 일치, 경로 일치(`result` + `best_rank`), 순위 묶음 일치, 물을 칸 일치, 예상 순위 일치, 대표 사유 일치, 잘못된 "지원 가능"(공고·경로·순위 묶음 단위).
-- 임시 합격선(평가 계획): 처리 실패 0 + 잘못된 "지원 가능" 0 + 경로 일치 100%.
+- 지표(상품별): 처리 실패, 공고 대표 일치, 경로 일치(`result` + `best_rank`), 순위 묶음 일치, 물을 칸 일치, 예상 순위 일치, 대표 사유 일치, 잘못된 "지원 가능"(공고·경로·순위 묶음 단위), 케이스 구성(지원 가능 정답·함정 수).
+- 보고서: 실행 id(`eval-<UTC 시각>`), git 커밋, 판정 엔진 버전, 공고 버전별 규칙 수·`rule_revision`, 상품별 지표·합격 여부·떨어진 이유, 케이스별 채점. 불합격은 정상 결과라 종료 코드는 0이다.
+- 추출 결과가 저장소에 없어 CI에서는 돌리지 않는다. 판정 엔진 단위 정답(U4)은 `tests/judgment`가 CI에서 돈다.
 
 ### 추출 결과 받기
 
@@ -89,6 +91,74 @@ uv run python eval/score_baseline.py --extraction-dir <run-local --out 폴더들
 - 282 LH 3건(170): 개발 서버 `~/282-check/<공고>/out/extraction-result.json`(-282 run-local 결과)을 내려받아 쓴다. 개발 DB 공개 차수와 규칙 id·내용이 같은 것을 확인했다(전북 10·든든 10·김제 15 규칙). 다시 추출하지 않는다. 지금 develop은 -298·-302로 추출 지시가 바뀌어 같은 규칙이 나오지 않는다.
 
 `--extraction-dir` 아래 하위 폴더 이름은 상관없다. 공고 버전 id로 맞춘다.
+
+개발 DB 공개 차수 받기(개발 서버에서, 읽기만). `ai_api` 계정 설정으로 붙고 공고 버전마다 `<공고 버전 id>/extraction-result.json`을 쓴다.
+
+```bash
+mkdir -p ~/eval-ext && cd ~/eval-ext
+docker run --rm -i --user "$(id -u):$(id -g)" --network oinkoink \
+  --env-file /opt/oinkoink/env/ai-api.env -v "$PWD:/work" oinkoink-ai:<배포 태그> \
+  python - NV-M08-1 NV-SH428-1 <<'EOF'
+import sys
+from pathlib import Path
+from oinkoink_ai.core.config import Settings
+from oinkoink_ai.store.db import open_connection
+from oinkoink_ai.store.notice_store import get_extraction_result
+with open_connection(Settings()) as conn:
+    for nv in sys.argv[1:]:
+        out = Path("/work") / nv
+        out.mkdir(exist_ok=True)
+        result = get_extraction_result(conn, nv)
+        (out / "extraction-result.json").write_text(result.model_dump_json(by_alias=True), encoding="utf-8")
+EOF
+```
+
+## 판정 개방 (171)
+
+결정 14·58, AI 평가 계획 v1.3: 상품별 평가셋을 통과한 상품만 판정을 열고(`supply_type_mapping.judgment_enabled`), 회귀에서 떨어지면 닫는다. 평가 실행기와 `judgment_enabled` 갱신은 지영 담당이고, 값을 읽어 "분석 미지원"을 표시하는 것은 BE다.
+
+### 합격 기준 (상품별, 모두 만족)
+
+1. 처리 실패 0(추출 결과 없음 포함)
+2. 잘못된 "지원 가능" 0. 공고 대표·경로·순위 묶음 단위 모두
+3. 경로 일치 100%(`result` + `best_rank`, 맞는 경로 없음 0)
+4. 케이스 8건 이상, 그중 지원 가능 정답 1건 이상·함정(`trap`) 1건 이상
+5. 평가는 판정을 열 공고 버전의 지금 추출 결과(개발 DB·운영 DB 공개 차수)로 한다
+
+- 1차(11/5 배포)는 상품당 공고 1건으로 판단한다. 평가 계획의 "상품당 공고 3건 이상·정정 쌍 1건"은 2차에 4번에 더한다.
+- 전체 칸 일치·물을 칸·예상 순위·대표 사유는 보고만 하고 합격 조건에 넣지 않는다(평가 계획 v1.3).
+- 상품을 열면 그 상품의 모든 공고에 판정이 열린다. 평가셋 공고가 아닌 공고도 열리므로, 공고가 늘면 4번에 공고 수를 더한다.
+
+### 여는 방법
+
+- 운영(배포 DB): 새 Flyway 마이그레이션(-297 결정). 마이그레이션 주석에 실행 id와 합격 지표를 적고, MR에 보고서를 붙인다. 이미 열린 행은 건드리지 않는다.
+
+  ```sql
+  -- 판정 열기: <product_key>, 평가 <실행 id>(경로 n/n, 잘못된 "지원 가능" 0, 처리 실패 0)
+  UPDATE housing.supply_type_mapping
+  SET judgment_enabled = true, judgment_enabled_at = now()
+  WHERE supply_type_key = '<product_key>' AND NOT judgment_enabled;
+  ```
+
+- 개발 서버 확인용: 소유자 계정으로 같은 `UPDATE`를 실행하고 아래 기록 표에 남긴다. 마이그레이션 파일이 아니라 값만 바뀐 것이라, 저장소에는 이 표가 유일한 기록이다.
+
+### 닫는 방법
+
+같은 방법으로 `judgment_enabled = false, judgment_enabled_at = now()`(`WHERE … AND judgment_enabled`). `judgment_enabled_at`은 DDL 주석대로 "현재 설정이 적용된 시각"이다. BE는 다시 연 뒤 그 시각 전의 판정 기록을 재사용하지 않는다(`NoticeJudgmentService`).
+
+### 다시 평가할 때
+
+판정 엔진·추출 지시·추출 코드·스키마가 바뀔 때, 재추출로 `rule_revision`이 오를 때(결정 58). 열린 상품부터 돌리고, 떨어지면 닫는다. 재추출하면 `self_checks/`의 규칙 id도 다시 맞춘다.
+
+### 판정 개방 기록
+
+운영 이력은 마이그레이션 파일과 Flyway 이력에 남는다. 개발 서버에서 손으로 바꾼 것은 여기에 적는다(DB에 평가 id 칸을 두지 않는다).
+
+| 날짜 | 환경 | 상품 | 바꾼 것 | 근거 |
+| --- | --- | --- | --- | --- |
+| 11/01 19:49 | 개발 서버 | 제주 청년매입·전북 일반매입·든든주택·김제 국민임대 | 열기(`true`, 개방 시각 기록) | -283 판정 결과 확인용. 평가 합격 아님 |
+| 11/01(-233 머지 직후) | 개발 서버 | 위 4개 | 닫기(`false`, 개방 시각 비움 = 처음 상태) | -233 배포 전. 엔진 수정으로 제주에 잘못된 "지원 가능"이 보일 수 있음. 판정 API 4건 `NOT_SUPPORTED` 확인 |
+| 11/01 | 개발 서버 | 6개 상품(평가셋 전부) | 그대로 닫음 | -171 평가 `eval-20261101T132153Z`: 모두 불합격(결과 문서) |
 
 ## 케이스
 
