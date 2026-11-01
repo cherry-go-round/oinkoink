@@ -297,8 +297,9 @@ class Document(SchemaModel):
     source_label: str
     source_category_label: str | None = None
     source_url: str
-    s3_key: str
-    content_hash: str
+    # 받지 않은 첨부(카탈로그 등, 원본 URL만 남김)는 비어 있다(294). 파싱하는 문서는 늘 채운다
+    s3_key: str | None = None
+    content_hash: str | None = None
     page_count: int | None = None
     parse_result_s3_key: str | None = None
     collected_at: datetime
