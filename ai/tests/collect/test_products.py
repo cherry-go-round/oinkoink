@@ -62,5 +62,32 @@ def test_unclassified_when_title_names_none_or_code_unknown() -> None:
     assert classify_product(_notice("국민임대 모집", "06", "07", Agency.SH), MAPPINGS) is None
 
 
-def test_normalize_name_drops_spaces_dots_and_brackets() -> None:
-    assert normalize_name("행복주택(신혼희망) · 청년") == "행복주택신혼희망청년"
+def test_normalize_name_drops_spaces_dots_brackets_and_housing_word() -> None:
+    assert normalize_name("행복주택(신혼희망) · 청년") == "행복신혼희망청년"
+    assert normalize_name("신혼·신생아 매입임대주택Ⅰ") == normalize_name("신혼·신생아 매입임대Ⅰ")
+
+
+SH_MAPPINGS = [
+    SupplyTypeMapping("SH|HAPPY|행복주택", LegalType.HAPPY, "행복주택", SupplyFrame.COMPLEX,
+                      [{"splyTy": "07"}]),
+    SupplyTypeMapping("SH|PURCHASE|청년매입임대", LegalType.PURCHASE, "청년 매입임대",
+                      SupplyFrame.UNIT, [{"splyTy": "04"}]),
+    SupplyTypeMapping("SH|PURCHASE|신혼신생아매입임대Ⅰ", LegalType.PURCHASE,
+                      "신혼·신생아 매입임대Ⅰ", SupplyFrame.UNIT, [{"splyTy": "04"}]),
+]  # fmt: skip
+
+
+def _sh_notice(title: str, supply_type: str) -> CollectedNotice:
+    notice = _notice(title, "", "", Agency.SH)
+    return CollectedNotice(**{**notice.__dict__, "listing": {"splyTy": supply_type}})
+
+
+def test_sh_board_filter_code_and_title() -> None:
+    """SH는 게시판 필터 코드(splyTy). 04는 상품이 여럿이라 제목으로 가른다(295)."""
+    happy = classify_product(_sh_notice("2026년 2차 행복주택 입주자 모집공고", "07"), SH_MAPPINGS)
+    assert happy is not None and happy.supply_type_key == "SH|HAPPY|행복주택"
+    title = "2026년 하반기 신혼·신생아 매입임대주택Ⅰ 입주자 모집공고(2026.09.30.)"
+    newlywed = classify_product(_sh_notice(title, "04"), SH_MAPPINGS)
+    assert newlywed is not None and newlywed.supply_type_key == "SH|PURCHASE|신혼신생아매입임대Ⅰ"
+    assert classify_product(_sh_notice("구로구 도전숙 잔여세대 모집", "04"), SH_MAPPINGS) is None
+    assert classify_product(_sh_notice("재개발임대주택 일반모집", "23"), SH_MAPPINGS) is None
