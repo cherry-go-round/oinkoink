@@ -1,0 +1,122 @@
+{
+  "case_id": "SHH-09",
+  "product_key": "SH|HAPPY|행복주택",
+  "notice_version_id": "NV-SH428-1",
+  "judge_date": "2026-09-09",
+  "self_check_default": "YES",
+  "title": "대학생 부모 소득 미입력",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "is_married": false,
+      "family_type": "SINGLE",
+      "has_children": false,
+      "owns_house_self": false,
+      "study_work_status": "UNIVERSITY",
+      "is_basic_livelihood": false,
+      "is_near_poverty": false,
+      "single_parent_certified": false,
+      "is_disabled": false,
+      "is_householder": false,
+      "subscription_payment_count": 12,
+      "birth_date": "2005-03-03",
+      "monthly_income": 0,
+      "total_asset": 5000000,
+      "car_value": 0,
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 수원시",
+      "school_sido": "서울특별시",
+      "school_sigungu": "서울특별시 동대문구"
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "alive": true,
+          "same_registry": false,
+          "parents_divorced": false,
+          "lived_with_before_split": false,
+          "owns_house": false,
+          "is_householder": true,
+          "is_basic_livelihood": false,
+          "is_near_poverty": false,
+          "single_parent_certified": false,
+          "is_disabled": false,
+          "total_asset": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "alive": true,
+          "same_registry": false,
+          "parents_divorced": false,
+          "lived_with_before_split": false,
+          "owns_house": false,
+          "is_householder": true,
+          "is_basic_livelihood": false,
+          "is_near_poverty": false,
+          "single_parent_certified": false,
+          "is_disabled": false,
+          "total_asset": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "NEEDS_INPUT",
+        "best_rank": 1,
+        "ranks": {
+          "1": "NEEDS_INPUT",
+          "2": "NEEDS_INPUT",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": null,
+        "main_reason": "FIELD_MISSING",
+        "fields_to_ask": [
+          "PARENT.monthly_income"
+        ]
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 2,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "ELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 2,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "대학생 소득은 본인+부모 합산이라 부모 소득 없이는 정할 수 없다(부모는 같은 세대가 아니어도 포함)",
+      "pages": [
+        "공고문 p.24~25 4-2 대학생 계층"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

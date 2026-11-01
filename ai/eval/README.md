@@ -1,0 +1,118 @@
+# 상품 평가셋 (S15P31A303-232)
+
+상품마다 "이 공고·이 사람이면 판정 정답은 이것"을 모은 평가 데이터다. 결정 14·58에 따라 상품별 평가셋을 통과한 상품만 판정을 연다(`supply_type_mapping.judgment_enabled`). 판정 개방과 정식 평가 실행기는 지영님 담당이고, 여기에는 정답과 임시 기준선 스크립트만 둔다.
+
+- 정답은 **공고 원문(공고문·Q&A)만 보고** 썼다. 파이프라인 추출 결과·222 샘플·U4 정답을 보거나 베끼지 않았다(AI 평가 계획 "정답" 절).
+- 초안은 Claude가 원문을 읽고 썼고 재현이 원문과 대조해 확정한다. 상태는 아래 케이스 표에 적는다.
+- 엔진 단위 정답(`tests/fixtures/judgment_cases`, U4)과 다르다. 그쪽은 규칙 id로 조건별 결과까지 맞추고, 여기는 추출이 무엇을 내든 **원문 기준으로 맞아야 하는 결과**만 본다.
+- `ai/.dockerignore`가 `eval/`을 이미지에서 뺀다.
+
+## 대상
+
+| 폴더 | 상품(`product_key`) | 공고 | 판정일 | 범위 |
+| --- | --- | --- | --- | --- |
+| `cases/lh-youth-purchase/` | `LH\|PURCHASE\|청년매입임대` | LH 제주 청년 매입임대 `NV-M08-1`(공고일 2026.10.02, 29쪽 + Q&A) | 2026-10-14(청약 기간) | 청년 경로, 1~3순위 |
+| `cases/sh-happy/` | `SH\|HAPPY\|행복주택` | SH 2026년 2차 행복주택 `NV-SH428-1`(공고일 2026.08.28, 64쪽) | 2026-09-09(인터넷 청약 첫날) | 대학생·청년 계층 **일반공급**만. 우선공급(배점, 가점 엔진 275 뒤)과 신혼부부·한부모·고령자·주거급여 계층은 2차 |
+| `cases/lh-youth-jeonse/` | `LH\|JEONSE_LEASE\|청년전세임대` | LH 2026 청년 전세임대 1순위 수시 `NV-YJ26-1`(11쪽 + Q&A) | 2026-11-02(신청일 = 기준일) | 1순위 유형(수급자·한부모·차상위) |
+
+원문 파일은 `shim/2026-10-30/230-handoff/*/files/`(저장소 밖)에 있다. 230에서 추출한 공고와 같다.
+
+## 케이스 파일
+
+케이스 1개 = 파일 1개(`<case_id>.json`).
+
+| 칸 | 뜻 |
+| --- | --- |
+| `case_id`, `title` | 케이스 id(`LYP-`·`SHH-`·`LYJ-`), 한 줄 설명 |
+| `product_key`, `notice_version_id` | 상품, 공고 버전 |
+| `judge_date` | 판정일(판정 API `judge_date`) |
+| `self_check_default` | 본인확인 질문(외국인 아님 등) 답. 규칙 id에 묶여 추출마다 바뀌므로, 실행기가 그 공고의 `method = SELF_CHECK` 규칙 모두에 이 값을 넣는다 |
+| `person` | 판정 계약 `Person` 그대로(`profile_version`·`facts`·`unknown_fields`·`members`·`history`) |
+| `expected.notice.result` | 공고 대표 결과 |
+| `expected.tracks[]` | 경로별 정답. 경로는 id 대신 `applicant_type` + `supply_class`(null이면 아무 공급구분)로 가리킨다 |
+| `notes[]` | 결과를 가른 조건과 근거 쪽. 채점하지 않는다(원문 대조·원인 찾기용) |
+| `trap` | 함정 종류. `WRONG_ELIGIBLE`(잘못된 "지원 가능"을 내기 쉬운 경우), `SUM_ASSET`(합산 자산 경계) |
+
+`expected.tracks[]`의 칸(null이면 채점하지 않는다):
+
+| 칸 | 뜻 |
+| --- | --- |
+| `result` | 경로 결과(`ELIGIBLE`·`INELIGIBLE`·`NEEDS_INPUT`·`NEEDS_REVIEW`) |
+| `best_rank` | 경로 결과를 낸 순위 묶음 번호. 경로가 INELIGIBLE이면 null |
+| `ranks` | 순위 묶음별 결과 `{"1": …, "2": …}` |
+| `expected_rank` | 예상 순위(`rank.value`, ELIGIBLE일 때) |
+| `main_reason` | 대표 사유 코드 |
+| `fields_to_ask` | 물을 칸. 본인 칸은 이름, 세대원 칸은 `PARENT.monthly_income`처럼 관계 + 칸 이름(부모 2명이어도 한 번) |
+
+결합 규칙은 U4를 따른다: 순위 묶음 중 가장 좋은 결과(ELIGIBLE > NEEDS_INPUT > NEEDS_REVIEW > INELIGIBLE, 같으면 높은 순위)가 경로 결과이고, 경로 중 가장 좋은 결과가 공고 대표 결과다. 형식 검사(`tests/eval/test_eval_cases.py`)가 이 계산을 다시 해 본다.
+
+사람 정보 칸 이름은 222 샘플·추출 지시와 같은 임시 컬럼(`extract/columns.py`)이다. U1 컬럼이 확정되면 함께 고친다. 판정에 쓰일 만한 칸은 케이스마다 모두 채워, 빠진 칸 때문에 결과가 갈리지 않게 했다(정보 부족 케이스만 일부러 뺐다).
+
+## 기준선 스크립트 (임시)
+
+**임시(232): 정식 평가 실행기가 생기면 `score_baseline.py`를 지우거나 실행기로 옮긴다.** 실행기를 만들 때 아래 채점 칸·지표를 그대로 가져가면 된다.
+
+```bash
+cd ai
+uv run python eval/score_baseline.py --extraction-dir <run-local --out 폴더들의 부모> --out <결과.json>
+```
+
+- `--extraction-dir` 아래 `extraction-result.json`을 모두 찾아 공고 버전 id로 맞추고, 케이스마다 판정 엔진 `judge()`를 부른다. 엔진 코드는 import만 한다.
+- 같은 유형의 경로가 여럿이면 가장 좋은 결과의 경로로 비교한다.
+- 지표(상품별): 처리 실패, 공고 대표 일치, 경로 일치(`result` + `best_rank`), 순위 묶음 일치, 물을 칸 일치, 예상 순위 일치, 대표 사유 일치, 잘못된 "지원 가능"(공고·경로·순위 묶음 단위).
+- 임시 합격선(평가 계획): 처리 실패 0 + 잘못된 "지원 가능" 0 + 경로 일치 100%.
+
+## 케이스
+
+상태: 초안(Claude 작성) — 재현 원문 대조 전.
+
+### 제주 청년매입 `NV-M08-1`
+
+| 케이스 | 상황 | 기대 결과 | 근거 |
+| --- | --- | --- | --- |
+| LYP-01 | 3순위만 충족: 부모 합산 자산이 국민임대 기준 초과 (함정) | 공고 ELIGIBLE<br>YOUTH ELIGIBLE 3순위 | Q&A Ⅰ-1 부모 범위 · 공고문 p.3 소득·자산 기준 |
+| LYP-02 | 2순위 충족(본인+부모 3인 소득·자산 기준 안) | 공고 ELIGIBLE<br>YOUTH ELIGIBLE 2순위 | 공고문 p.3 소득·자산 기준 |
+| LYP-03 | 부모 소득 미입력, 3순위 충족 → 2순위는 물어야 함 (함정) | 공고 ELIGIBLE<br>YOUTH ELIGIBLE 3순위 · 물을 칸 `PARENT.monthly_income` | Q&A Ⅰ-1 부모 범위 · 공고문 p.3 소득·자산 기준 |
+| LYP-04 | 1순위: 30세 미만, 부모가 수급자(세대 분리) | 공고 ELIGIBLE<br>YOUTH ELIGIBLE 1순위 | Q&A Ⅰ-2 수급자 부모 · 공고문 p.3 입주순위 |
+| LYP-05 | 부모 수급자지만 30세 이상·세대 분리 → 1순위 아님, 2순위 충족 (함정) | 공고 ELIGIBLE<br>YOUTH ELIGIBLE 2순위 | Q&A Ⅰ-2 수급자 부모 · 공고문 p.3 소득·자산 기준 · 공고문 p.3 입주순위 |
+| LYP-06 | 나이 경계: 1986.10.02 출생(공고일 기준 만 40세) (함정) | 공고 INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.3 입주자격 |
+| LYP-07 | 나이 경계: 1986.10.03 출생(만 39세), 3순위 충족 | 공고 ELIGIBLE<br>YOUTH ELIGIBLE 3순위 | 공고문 p.3 소득·자산 기준 · 공고문 p.3 입주자격 |
+| LYP-08 | 3순위 소득 경계: 본인 소득 = 4,576,036원 | 공고 ELIGIBLE<br>YOUTH ELIGIBLE 3순위 | 공고문 p.3 소득·자산 기준 |
+| LYP-09 | 3순위 소득 경계: 본인 소득 = 4,576,037원(1원 초과), 2순위도 초과 (함정) | 공고 INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.3 소득·자산 기준 |
+| LYP-10 | 본인 주택 소유 → 지원 불가 (함정) | 공고 INELIGIBLE<br>YOUTH INELIGIBLE | Q&A Ⅰ-4 · 공고문 p.3 입주자격 |
+| LYP-11 | 혼인 중 → 지원 불가 (함정) | 공고 INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.3 입주자격 |
+| LYP-12 | 본인 총자산 '모름', 2순위는 부모 소득으로 미충족 (함정) | 공고 NEEDS_REVIEW<br>YOUTH NEEDS_REVIEW 3순위 · USER_UNKNOWN | 공고문 p.3 소득·자산 기준 |
+| LYP-13 | 자동차가액 4,600만원(기준 4,542만원 초과) (함정) | 공고 INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.3 소득·자산 기준 · 공고문 p.4 소득·자산 산정방법 |
+
+### SH 행복주택 `NV-SH428-1`
+
+| 케이스 | 상황 | 기대 결과 | 근거 |
+| --- | --- | --- | --- |
+| SHH-01 | 청년 일반 1순위(서울 거주, 세대원) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위 | 공고문 p.21~22 소득기준 · 공고문 p.22~23 자산·자동차기준 · 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 |
+| SHH-02 | 청년 일반 2순위(수원 거주·근무) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 2순위 | 공고문 p.26~28 4-3 청년 계층 |
+| SHH-03 | 청년 일반 3순위(대전 거주·근무) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 3순위 | 공고문 p.26~28 4-3 청년 계층 |
+| SHH-04 | 청년 일반 1순위(수원 거주, 소득근거지 서울) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위 | 공고문 p.26~28 4-3 청년 계층 |
+| SHH-05 | 청년 소득 경계: 세대원 본인 소득 4,576,037원 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.21~22 소득기준 · 공고문 p.26~28 4-3 청년 계층 |
+| SHH-06 | 청년 세대주: 부모와 같은 세대, 세대 소득 합이 3인 기준 초과 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.21~22 소득기준 · 공고문 p.26~28 4-3 청년 계층 |
+| SHH-07 | 청년 자동차가액 4,600만원 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.22~23 자산·자동차기준 |
+| SHH-08 | 대학생 1순위(서울 소재 대학), 청년으로도 2순위 | 공고 ELIGIBLE<br>STUDENT ELIGIBLE 1순위<br>YOUTH ELIGIBLE 2순위 | 공고문 p.21~22 소득기준 · 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 |
+| SHH-09 | 대학생 부모 소득 미입력 (함정) | 공고 ELIGIBLE<br>STUDENT NEEDS_INPUT 1순위 · 물을 칸 `PARENT.monthly_income` · FIELD_MISSING<br>YOUTH ELIGIBLE 2순위 | 공고문 p.24~25 4-2 대학생 계층 |
+| SHH-10 | 대학생 본인 자동차 보유 → 대학생 불가, 청년 1순위 (함정) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위 | 공고문 p.22~23 자산·자동차기준 · 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 |
+| SHH-11 | 취업준비생(졸업 2년 이내) 1순위, 청년으로도 1순위 | 공고 ELIGIBLE<br>STUDENT ELIGIBLE 1순위<br>YOUTH ELIGIBLE 1순위 | 공고문 p.21~22 소득기준 · 공고문 p.24~25 4-2 대학생 계층 |
+| SHH-12 | 혼인 중 → 두 계층 모두 불가 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 · 공고문 p.7 계층 결격 예시 |
+
+### 청년 전세임대 `NV-YJ26-1`
+
+| 케이스 | 상황 | 기대 결과 | 근거 |
+| --- | --- | --- | --- |
+| LYJ-01 | 본인 수급자(만 25세) | 공고 ELIGIBLE<br>YOUTH ELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-02 | 부모 수급자, 같은 주민등록표(만 33세) | 공고 ELIGIBLE<br>YOUTH ELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-03 | 부모 차상위, 세대 분리(만 26세) | 공고 ELIGIBLE<br>YOUTH ELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-04 | 본인 한부모가족 증명 발급 가능 | 공고 ELIGIBLE<br>YOUTH ELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-05 | 1순위 유형에 해당 없음 (함정) | 공고 INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-06 | 본인 주택 소유(수급자여도 불가) (함정) | 공고 INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-07 | 혼인 중(수급자여도 불가) (함정) | 공고 INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-08 | 나이 경계: 신청일 2026.11.02에 만 40세(1986.11.02 출생), 취업 중 (함정) | 공고 INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-09 | 나이 경계: 1986.11.03 출생(신청일에 만 39세), 수급자 | 공고 ELIGIBLE<br>YOUTH ELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-10 | 본인 수급 여부 '모름', 한부모·차상위 아님 (함정) | 공고 NEEDS_REVIEW<br>YOUTH NEEDS_REVIEW · USER_UNKNOWN | 공고문 p.2 4. 신청자격 및 순위 |
+| LYJ-11 | 만 41세 대학생, 수급자(대학생 유형) | 공고 ELIGIBLE | 공고문 p.2 4. 신청자격 및 순위 |
