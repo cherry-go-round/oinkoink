@@ -57,10 +57,60 @@ export interface RankSummary {
   value: number | null; // RANKED일 때만 순위
 }
 
-/**
- * `tracks[]` 중 공고 상세 컨테이너가 쓰는 칸.
- * TODO(S15P31A303-199): allocation·eligibleUnitCount·trackResult 등 나머지 칸을 더한다.
- */
+/** 공급 배정(`allocation`). */
+export interface TrackAllocation {
+  targetKind: string; // 'HOUSE' 등
+  targetCount: number | null;
+  units: number | null;
+}
+
+/** 비교 방식(명세 3.2). */
+export type ThresholdOp = '==' | '!=' | '<' | '<=' | '>' | '>=' | 'between' | 'in';
+
+/** 값 단위(명세 3.3). 숫자가 아닌 값은 null */
+export type ThresholdUnit = 'KRW' | 'KRW/month' | 'percent' | 'years' | 'months' | 'days';
+
+export type ComparisonValue = string | number | boolean | (string | number)[];
+
+/** 화면 문장을 만드는 비교 재료(명세 3.1). */
+export interface Comparison {
+  field: string;
+  aggregate: 'sum' | 'max' | 'min' | null;
+  threshold: {
+    op: ThresholdOp;
+    value: ComparisonValue;
+    unit: ThresholdUnit | null;
+    ref: { lookupTableId: string; axes: Record<string, unknown>; sourceLabel: string } | null;
+  };
+  userValue: ComparisonValue | null;
+  baseDate: { kind: 'NOTICE_DATE' | 'FIXED' | 'APPLY_DATE'; date: string } | null;
+}
+
+/** 해당 아님(NO_MATCH)을 만든 조건(`blockingConditions[]`). */
+export interface BlockingCondition {
+  conditionId: string;
+  itemCode: string;
+  subjectLabel: string;
+  sourceLabel: string;
+  target: string; // SELF · SPOUSE · PARENT …
+  comparison: Comparison | null;
+}
+
+/** 다음 행동(INPUT = 추가 질문 시트, VIEW_EVIDENCE = 근거 보기). */
+export interface NextAction {
+  type: 'INPUT' | 'VIEW_EVIDENCE' | 'NONE';
+  questionIds: string[];
+}
+
+export interface TrackResultDetail {
+  applyUnit: 'HOUSE_TYPE' | 'RECRUIT_UNIT' | 'HOUSE' | 'NONE';
+  /** 이 경로에서 떨어지면 함께 신청되는 경로 */
+  autoTransferTrackId: string | null;
+  blockingConditions: BlockingCondition[];
+  nextAction: NextAction | null;
+}
+
+/** `tracks[]` 한 줄. */
 export interface AnalysisTrack {
   trackId: string;
   applicantType: ApplicantType;
@@ -68,8 +118,22 @@ export interface AnalysisTrack {
   idStatus: IdStatus;
   result: TrackResult;
   rank: RankSummary;
+  allocation: TrackAllocation | null;
+  eligibleUnitCount: number;
+  totalUnitCount: number;
   isMyTrack: boolean;
   evaluationId: string;
+  trackResult: TrackResultDetail;
+}
+
+/** A6 `PUT /me/notices/{noticeId}/my-track` 요청·응답. */
+export interface MyTrackRequest {
+  trackId: string;
+}
+
+export interface MyTrackResponse {
+  trackId: string;
+  isMyTrack: boolean;
 }
 
 /** A1·A2 응답. */
@@ -81,3 +145,6 @@ export interface AnalysisResponse {
   defaultTrack: DefaultTrack | null;
   tracks: AnalysisTrack[];
 }
+
+/** 신청 유형 시트 모드. first: 처음 1회 팝업, change: 유형 바꾸기, repick: 정정으로 내 유형이 없어져 다시 고르기 */
+export type TrackSelectSheetMode = 'first' | 'change' | 'repick';

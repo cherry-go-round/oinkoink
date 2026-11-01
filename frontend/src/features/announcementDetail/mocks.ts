@@ -2,7 +2,12 @@
 // 오늘을 2026-10-28로 두고 마감 문구를 미리 계산했다(공고 목록 목 데이터와 같은 날).
 // TODO(S15P31A303-171·179): 공고 상세·판정 API를 연결하면 이 파일 대신 응답을 쓴다.
 
-import type { AnalysisResponse, AnalysisTrack, AnnouncementSummary } from './types';
+import type {
+  AnalysisResponse,
+  AnalysisTrack,
+  AnnouncementSummary,
+  TrackResultDetail,
+} from './types';
 
 const JEJU_SUMMARY: Omit<AnnouncementSummary, 'id'> = {
   title: '제주 청년 매입임대주택 입주자 모집 공고',
@@ -22,6 +27,13 @@ export function findMockSummary(noticeId: string): AnnouncementSummary {
   return { id: noticeId, ...JEJU_SUMMARY };
 }
 
+const NO_BLOCKING: TrackResultDetail = {
+  applyUnit: 'HOUSE',
+  autoTransferTrackId: null,
+  blockingConditions: [],
+  nextAction: null,
+};
+
 const READY_TRACKS: AnalysisTrack[] = [
   {
     trackId: 'track-priority-youth',
@@ -30,8 +42,13 @@ const READY_TRACKS: AnalysisTrack[] = [
     idStatus: 'MATCH',
     result: 'ELIGIBLE',
     rank: { state: 'RANKED', value: 1 },
+    allocation: { targetKind: 'HOUSE', targetCount: 12, units: 23 },
+    eligibleUnitCount: 1,
+    totalUnitCount: 1,
     isMyTrack: false,
     evaluationId: 'eval-priority-youth',
+    // 우선공급에서 떨어지면 일반공급으로 함께 신청된다(공고문 '낙첨자 일반공급 전환').
+    trackResult: { ...NO_BLOCKING, autoTransferTrackId: 'track-general-youth' },
   },
   {
     trackId: 'track-general-youth',
@@ -40,8 +57,12 @@ const READY_TRACKS: AnalysisTrack[] = [
     idStatus: 'MATCH',
     result: 'ELIGIBLE',
     rank: { state: 'RANKED', value: 2 },
+    allocation: { targetKind: 'HOUSE', targetCount: 11, units: 23 },
+    eligibleUnitCount: 1,
+    totalUnitCount: 1,
     isMyTrack: false,
     evaluationId: 'eval-general-youth',
+    trackResult: NO_BLOCKING,
   },
   {
     trackId: 'track-other',
@@ -50,18 +71,29 @@ const READY_TRACKS: AnalysisTrack[] = [
     idStatus: 'NEED_NOTICE_CHECK',
     result: 'NEEDS_REVIEW',
     rank: { state: 'UNDETERMINED', value: null },
+    allocation: null,
+    eligibleUnitCount: 0,
+    totalUnitCount: 1,
     isMyTrack: false,
     evaluationId: 'eval-other',
+    trackResult: { ...NO_BLOCKING, nextAction: { type: 'VIEW_EVIDENCE', questionIds: [] } },
   },
   {
-    trackId: 'track-priority-engaged',
+    trackId: 'track-priority-newlywed',
     applicantType: 'NEWLYWED',
     supplyClass: 'PRIORITY',
     idStatus: 'NEED_USER_INFO',
     result: 'NEEDS_INPUT',
     rank: { state: 'UNDETERMINED', value: null },
+    allocation: null,
+    eligibleUnitCount: 0,
+    totalUnitCount: 1,
     isMyTrack: false,
-    evaluationId: 'eval-priority-engaged',
+    evaluationId: 'eval-priority-newlywed',
+    trackResult: {
+      ...NO_BLOCKING,
+      nextAction: { type: 'INPUT', questionIds: ['Q-marriage-plan'] },
+    },
   },
   {
     trackId: 'track-priority-student',
@@ -70,8 +102,35 @@ const READY_TRACKS: AnalysisTrack[] = [
     idStatus: 'NO_MATCH',
     result: 'INELIGIBLE',
     rank: { state: 'NONE', value: null },
+    allocation: null,
+    eligibleUnitCount: 0,
+    totalUnitCount: 1,
     isMyTrack: false,
     evaluationId: 'eval-priority-student',
+    trackResult: {
+      ...NO_BLOCKING,
+      blockingConditions: [
+        {
+          conditionId: 'R-student-status',
+          itemCode: 'STUDENT',
+          subjectLabel: '대학생 신청자',
+          sourceLabel: '대학에 재학 중이거나 휴학 중인 사람',
+          target: 'SELF',
+          comparison: {
+            field: 'study_work_status',
+            aggregate: null,
+            threshold: {
+              op: 'in',
+              value: ['UNIVERSITY', 'UNIVERSITY_LEAVE'],
+              unit: null,
+              ref: null,
+            },
+            userValue: 'EMPLOYED',
+            baseDate: { kind: 'NOTICE_DATE', date: '2026-10-02' },
+          },
+        },
+      ],
+    },
   },
 ];
 
@@ -85,7 +144,27 @@ const READY_ANALYSIS: AnalysisResponse = {
 
 /** 개발 중 판정 상태를 바꿔 보는 시나리오. API를 연결하면 지운다. */
 export const mockAnalysisScenarios = {
-  ready: { label: '판정 완료', analysis: READY_ANALYSIS },
+  ready: { label: '처음 방문', analysis: READY_ANALYSIS },
+  myTrack: {
+    label: '내 유형 지정됨',
+    analysis: {
+      ...READY_ANALYSIS,
+      defaultTrack: { trackId: 'track-priority-youth', source: 'MY_TRACK' },
+      tracks: READY_TRACKS.map((track) => ({
+        ...track,
+        isMyTrack: track.trackId === 'track-priority-youth',
+      })),
+    },
+  },
+  trackRemoved: {
+    // 정정 공고에서 내가 고른 '우선공급 · 청년'이 빠졌다. 내 유형 지정이 풀려 기본 경로로 온다.
+    label: '내 유형 없어짐',
+    analysis: {
+      ...READY_ANALYSIS,
+      defaultTrack: { trackId: 'track-general-youth', source: 'FIRST_MATCH' },
+      tracks: READY_TRACKS.filter((track) => track.trackId !== 'track-priority-youth'),
+    },
+  },
   analyzing: {
     label: '분석 중',
     analysis: {
@@ -127,3 +206,11 @@ export const mockAnalysisScenarios = {
 } satisfies Record<string, { label: string; analysis: AnalysisResponse }>;
 
 export type MockAnalysisScenarioKey = keyof typeof mockAnalysisScenarios;
+
+/**
+ * 정정으로 없어진 내 유형의 이름. A1에 이 칸이 없어 목 데이터로만 둔다.
+ * TODO(백엔드 질문): 없어진 내 경로를 알려 주는 칸이 생기면 그 값으로 바꾼다.
+ */
+export const mockRemovedMyTrackNames: Partial<Record<MockAnalysisScenarioKey, string>> = {
+  trackRemoved: '우선공급 · 청년',
+};

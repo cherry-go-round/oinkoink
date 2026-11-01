@@ -100,4 +100,5 @@ export const sizes = {
   analysisHeroMinHeight: 128,
   analysisHeroMascot: 96,
   detailTabHeight: 48,
+  comparisonLabelWidth: 56,
 } as const;
