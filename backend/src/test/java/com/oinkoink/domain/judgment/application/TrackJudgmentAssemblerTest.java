@@ -83,6 +83,17 @@ class TrackJudgmentAssemblerTest {
     }
 
     @Test
+    void uncertainClauseHasOwnReasonLine() {
+        // 확정도 확인 필요 규칙으로 덮인 경로(-180 CLAUSE_UNCERTAIN)는 "근거를 못 찾음"과 다른 문구를 쓴다
+        Track track = track("NEEDS_REVIEW", null, List.of(), List.of(), List.of(), "CLAUSE_UNCERTAIN", List.of());
+
+        TrackView view = TrackJudgmentAssembler.createTrackJudgment(track, Map.of()).view();
+
+        assertThat(view.reviewReason()).isEqualTo("공고문 해석이 확실하지 않아 원문 확인이 필요해요");
+        assertThat(view.summary()).isEqualTo(view.reviewReason());
+    }
+
+    @Test
     void ineligibleShowsDecisiveUnmetCondition() {
         Condition rankOne = condition("R-05", new ScopeUnit("RANK", 1), "NOT_MET", "1순위 수급자 가구", "수급자 가구");
         Condition age = condition("R-03", null, "NOT_MET", "신청자", "19~39세");
