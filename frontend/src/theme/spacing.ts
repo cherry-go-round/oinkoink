@@ -105,4 +105,5 @@ export const sizes = {
   stepDotIcon: 12,
   stepLine: 2,
   rowExpandIcon: 16,
+  gaugeHeight: 8,
 } as const;

@@ -217,3 +217,71 @@ export interface ConditionsResponse {
   conditions: EligibilityCondition[];
   postApplyConditions: PostApplyCondition[];
 }
+
+/** A4 `points.items[]` 한 줄. 감점 항목은 points가 음수, maxPoints가 0이다. */
+export interface PointsItem {
+  itemId: string;
+  itemCode: string;
+  title: string;
+  state: 'SCORED' | 'NOT_MET' | 'UNDETERMINED';
+  points: number | null;
+  maxPoints: number;
+  reasonCode: string | null;
+  missingFields: MissingField[];
+  proofDocumentNames: string[];
+  nextAction: NextAction | null;
+  evidenceCount: number;
+}
+
+/** A4 `GET /me/evaluations/{evaluationId}/ranking` 응답. 가점제가 없으면 points가 null */
+export interface RankingResponse {
+  evaluationId: string;
+  rank: {
+    state: RankState;
+    value: number | null;
+    basisConditions: { conditionId: string; itemCode: string; sourceLabel: string }[];
+    /** 정보가 부족해 아직 확인하지 못한 더 높은 순위 */
+    pendingHigherRanks: { rank: number; missingFields: MissingField[] }[];
+    evidenceCount: number;
+  };
+  points: {
+    knownTotal: number;
+    /** 공고에 총점이 있을 때만 */
+    maxTotal: number | null;
+    undeterminedCount: number;
+    items: PointsItem[];
+  } | null;
+}
+
+/** 선정 단계 코드(추출 임시 목록, 명세 7장). 목록에 없으면 OTHER */
+export type SelectionStepCode =
+  | 'ELIGIBILITY'
+  | 'PRIORITY'
+  | 'RANK'
+  | 'POINTS'
+  | 'LOTTERY'
+  | 'APPLY_ORDER'
+  | 'UNTIL_QUOTA'
+  | 'OTHER';
+
+export interface SelectionMethodTrack {
+  trackId: string;
+  stepCodes: SelectionStepCode[];
+  rankLevels: { rank: number; labels: string[] }[];
+  tieBreakerSourceText: string | null;
+  priorityRatio: number | null;
+  shortfallTransferTrackId: string | null;
+  waitlistValidity: {
+    value: number;
+    unit: 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
+    startEvent: string;
+  } | null;
+  evidenceCount: number;
+}
+
+/** A5 `GET /notices/{noticeId}/selection-methods` 응답. 로그인 없이 받을 수 있다 */
+export interface SelectionMethodsResponse {
+  noticeId: string;
+  noticeDate: string;
+  tracks: SelectionMethodTrack[];
+}

@@ -9,7 +9,9 @@ import type {
   ConditionResult,
   EligibilityCondition,
   MissingField,
-  RankGroup,
+  RankingResponse,
+  SelectionMethodTrack,
+  SelectionStepCode,
   SupplyClass,
   TrackResult,
 } from './types';
@@ -96,6 +98,7 @@ const FIELD_LABELS: Record<string, string> = {
   birth_date: '나이',
   age: '나이',
   residence_move_in_date: '현재 거주지 전입일',
+  subscription_payment_count: '청약통장 납입 횟수',
   residence_sido: '거주 지역',
 };
 
@@ -209,6 +212,13 @@ export function getMissingFieldsPhrase(missingFields: MissingField[]): string {
   return `${unique.join('·')}${hasFinalConsonant(last) ? '을' : '를'} 입력하면`;
 }
 
+// 받침이 있으면 '으로', 없거나 ㄹ 받침이면 '로'
+function getDirectionalParticle(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  const isHangul = code >= 0 && code <= 11171;
+  return isHangul && code % 28 !== 0 && code % 28 !== 8 ? '으로' : '로';
+}
+
 // 받침이 있으면 '을', 없으면 '를'
 function hasFinalConsonant(word: string): boolean {
   const code = word.charCodeAt(word.length - 1) - 0xac00;
@@ -257,19 +267,27 @@ const TODO_RESULTS: ConditionResult[] = ['NEEDS_REVIEW', 'NEEDS_INPUT'];
 
 /**
  * 1단계 신청 자격의 점·결과·설명. 경로 결과는 엔진이 정한 값을 그대로 쓰고 다시 계산하지 않는다.
- * 대표보다 높은 순위가 정보 부족이면 '부모 소득을 입력하면 2순위 가능 여부를 알 수 있어요'를 붙인다.
+ * 더 높은 순위 안내는 2단계 순위(`getRankStepCopy`)가 보여 준다.
  */
 export function getEligibilityStepCopy(
   trackResult: TrackResult,
   conditions: EligibilityCondition[],
-  rankGroups: RankGroup[],
-  rankConditions: EligibilityCondition[],
 ): EligibilityStepCopy {
   const todoCount = conditions.filter((condition) =>
     TODO_RESULTS.includes(condition.result),
   ).length;
-  const higherRankHint = getHigherRankHint(rankGroups, rankConditions);
+  const hasNotMet = conditions.some((condition) => condition.result === 'NOT_MET');
 
+  // 순위 조건에서만 막힌 경우(순위 없음)는 1단계를 통과로 보여 주고 2단계에서 빨강으로 알린다.
+  if (trackResult === 'INELIGIBLE' && !hasNotMet) {
+    return {
+      state: todoCount > 0 ? 'need' : 'done',
+      result: '신청 자격은 충족해요',
+      isResultError: false,
+      description:
+        todoCount > 0 ? `확인할 조건이 ${todoCount}개 있어요` : '모든 공통 조건을 충족했어요',
+    };
+  }
   if (trackResult === 'INELIGIBLE') {
     return {
       state: 'fail',
@@ -289,25 +307,8 @@ export function getEligibilityStepCopy(
     state: todoCount > 0 || trackResult !== 'ELIGIBLE' ? 'need' : 'done',
     result,
     isResultError: false,
-    description: higherRankHint ? `${todoText}\n${higherRankHint}` : todoText,
+    description: todoText,
   };
-}
-
-function getHigherRankHint(
-  rankGroups: RankGroup[],
-  rankConditions: EligibilityCondition[],
-): string | null {
-  const best = rankGroups.find((group) => group.isBest);
-  const higher = rankGroups
-    .filter((group) => group.result === 'NEEDS_INPUT' && (!best || group.rank < best.rank))
-    .sort((a, b) => a.rank - b.rank)[0];
-  if (!higher) {
-    return null;
-  }
-  const missingFields = rankConditions
-    .filter((condition) => condition.scope.rank === higher.rank)
-    .flatMap((condition) => condition.missingFields);
-  return `${getMissingFieldsPhrase(missingFields)} ${higher.rank}순위 가능 여부를 알 수 있어요`;
 }
 
 const OP_SUFFIX: Partial<Record<Comparison['threshold']['op'], string>> = {
@@ -451,4 +452,186 @@ function getResultHeroCopy(tracks: AnalysisTrack[]): HeroCopy {
  */
 export function hasPreviousResult(analysis: AnalysisResponse): boolean {
   return analysis.tracks.length > 0;
+}
+
+/** 2단계 이후 단계 이름. 사용자 판정과 무관한 단계의 결과 줄도 여기서 만든다. */
+export const STEP_NAMES: Record<SelectionStepCode, string> = {
+  ELIGIBILITY: '신청 자격',
+  PRIORITY: '우선공급',
+  RANK: '순위',
+  POINTS: '가점',
+  LOTTERY: '추첨',
+  APPLY_ORDER: '신청 순서',
+  UNTIL_QUOTA: '모집 인원',
+  OTHER: '기타 단계',
+};
+
+const WAITLIST_UNITS: Record<
+  NonNullable<SelectionMethodTrack['waitlistValidity']>['unit'],
+  string
+> = {
+  DAYS: '일',
+  WEEKS: '주',
+  MONTHS: '개월',
+  YEARS: '년',
+};
+
+export interface PlainStepCopy {
+  result: string;
+  description: string | null;
+}
+
+/**
+ * 우선공급·추첨·신청 순서·모집 인원·기타 단계의 결과와 설명(명세 7장 FE 문장 예).
+ * 내 정보로 바뀌지 않는 단계라 공고 내용만으로 문장을 만든다.
+ */
+export function getPlainStepCopy(
+  code: SelectionStepCode,
+  method: SelectionMethodTrack,
+): PlainStepCopy {
+  switch (code) {
+    case 'PRIORITY':
+      return {
+        result:
+          method.priorityRatio !== null
+            ? `우선공급으로 ${method.priorityRatio}%를 먼저 뽑아요`
+            : '우선공급 대상을 먼저 뽑아요',
+        description: '남은 인원은 일반공급으로 뽑아요.',
+      };
+    case 'LOTTERY': {
+      const hasEarlierSelection = method.stepCodes.some(
+        (step) => step === 'RANK' || step === 'POINTS',
+      );
+      return {
+        result: hasEarlierSelection
+          ? '가점까지 같으면 추첨해요'
+          : '자격을 갖춘 신청자 중에서 추첨해요',
+        description: getWaitlistText(method),
+      };
+    }
+    case 'APPLY_ORDER':
+      return { result: '신청한 순서대로 뽑아요', description: getWaitlistText(method) };
+    case 'UNTIL_QUOTA':
+      return { result: '모집 인원이 찰 때까지 뽑아요', description: null };
+    default:
+      return { result: '공고문에서 확인해 주세요', description: null };
+  }
+}
+
+function getWaitlistText(method: SelectionMethodTrack): string | null {
+  const validity = method.waitlistValidity;
+  return validity
+    ? `뽑히지 않으면 예비 순번을 받아요. (${validity.value}${WAITLIST_UNITS[validity.unit]} 유효)`
+    : null;
+}
+
+export type RankLadderCellState = 'mine' | 'mineEstimated' | 'pending' | 'empty';
+
+export interface RankStepCopy {
+  state: StepState;
+  result: string;
+  isResultError: boolean;
+  description: string | null;
+  /** 1~n순위 막대 칸 상태. 순위 단계가 없으면 빈 배열 */
+  ladder: RankLadderCellState[];
+}
+
+/**
+ * 2단계 순위의 점·결과·설명·막대(Figma `760:1116`·`792:1195` B·G·H).
+ * 순위 조건 입력이 남았으면 연파랑, 없으면 남색 ✓. 더 높은 순위를 확인 중이면 그 칸을 연파랑으로.
+ */
+export function getRankStepCopy(
+  rank: RankingResponse['rank'],
+  rankConditions: EligibilityCondition[],
+  levelCount: number,
+): RankStepCopy {
+  const hasRankTodo = rankConditions.some((condition) => TODO_RESULTS.includes(condition.result));
+  const levels = Array.from({ length: levelCount }, (_, index) => index + 1);
+
+  if (rank.state === 'RANKED' && rank.value !== null) {
+    const pendingRanks = rank.pendingHigherRanks.map((pending) => pending.rank);
+    const firstPending = rank.pendingHigherRanks.slice().sort((a, b) => a.rank - b.rank)[0];
+    const basis = rank.basisConditions[0]?.sourceLabel;
+    return {
+      state: hasRankTodo || firstPending ? 'need' : 'done',
+      result: `예상 ${rank.value}순위`,
+      isResultError: false,
+      description: firstPending
+        ? `${getMissingFieldsPhrase(firstPending.missingFields)} ${firstPending.rank}순위가 될 수도 있어요.`
+        : basis
+          ? `${basis}${getDirectionalParticle(basis)} ${rank.value}순위예요.`
+          : null,
+      ladder: levels.map((level) =>
+        level === rank.value
+          ? hasRankTodo || firstPending
+            ? 'mineEstimated'
+            : 'mine'
+          : pendingRanks.includes(level)
+            ? 'pending'
+            : 'empty',
+      ),
+    };
+  }
+  if (rank.state === 'NONE') {
+    return {
+      state: 'fail',
+      result: '해당하는 순위가 없어요',
+      isResultError: true,
+      description: '순위 조건을 하나도 충족하지 않아요.',
+      ladder: [],
+    };
+  }
+  // UNDETERMINED. LOTTERY·NO_RANK_STEP은 순위 단계를 만들지 않아 여기 오지 않는다.
+  const missingFields = rankConditions.flatMap((condition) => condition.missingFields);
+  return {
+    state: 'need',
+    result: '순위를 아직 몰라요',
+    isResultError: false,
+    description:
+      missingFields.length > 0
+        ? `${getMissingFieldsPhrase(missingFields)} 순위를 알 수 있어요.`
+        : '공고문에서 순위 조건을 확인해 주세요.',
+    ladder: levels.map(() => 'empty'),
+  };
+}
+
+export interface PointsCopy {
+  state: StepState;
+  /** '예상 5~8점' */
+  result: string;
+  /** ' / 최대 9점'. 총점을 모르면 null */
+  maxText: string | null;
+  /** 막대: 아는 점수·미확정 최대점·총점. 총점을 모르면 null */
+  gauge: { known: number; pending: number; max: number } | null;
+}
+
+/** 3단계 가점의 결과 줄과 막대. 점수는 엔진 값을 그대로 쓰고 범위만 보여 준다. */
+export function getPointsCopy(points: NonNullable<RankingResponse['points']>): PointsCopy {
+  const pending = points.items
+    .filter((item) => item.state === 'UNDETERMINED')
+    .reduce((sum, item) => sum + item.maxPoints, 0);
+  const hasPending = points.undeterminedCount > 0;
+  const result =
+    hasPending && points.maxTotal === null
+      ? `예상 ${points.knownTotal}점 이상`
+      : hasPending
+        ? `예상 ${points.knownTotal}~${points.knownTotal + pending}점`
+        : `예상 ${points.knownTotal}점`;
+  return {
+    state: hasPending ? 'need' : 'done',
+    result,
+    maxText: points.maxTotal !== null ? `  / 최대 ${points.maxTotal}점` : null,
+    gauge:
+      points.maxTotal !== null
+        ? { known: Math.max(points.knownTotal, 0), pending, max: points.maxTotal }
+        : null,
+  };
+}
+
+/** 가점 항목 오른쪽 값. 감점은 '−1점 감점' */
+export function getPointsItemValue(
+  item: NonNullable<RankingResponse['points']>['items'][number],
+): string {
+  const points = item.points ?? 0;
+  return points < 0 ? `−${Math.abs(points)}점 감점` : `${points}점`;
 }

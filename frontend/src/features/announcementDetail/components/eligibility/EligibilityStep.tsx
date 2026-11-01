@@ -43,15 +43,7 @@ export function EligibilityStep({
   const commonConditions = conditions.conditions.filter(
     (condition) => condition.scope.kind === 'COMMON',
   );
-  const rankConditions = conditions.conditions.filter(
-    (condition) => condition.scope.kind === 'RANK',
-  );
-  const copy = getEligibilityStepCopy(
-    trackResult,
-    commonConditions,
-    conditions.rankGroups,
-    rankConditions,
-  );
+  const copy = getEligibilityStepCopy(trackResult, commonConditions);
   const listedConditions = ROW_ORDER.flatMap((result) =>
     commonConditions.filter((condition) => condition.result === result),
   );

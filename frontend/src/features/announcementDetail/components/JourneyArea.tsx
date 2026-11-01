@@ -1,0 +1,203 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { colors } from '@/theme/colors';
+import { fineSpacing, spacing } from '@/theme/spacing';
+import { textStyles } from '@/theme/typography';
+
+import { getPlainStepCopy, STEP_NAMES } from '../labels';
+import type {
+  AnalysisTrack,
+  ConditionsResponse,
+  EligibilityCondition,
+  PointsItem,
+  RankingResponse,
+  SelectionMethodTrack,
+} from '../types';
+import { EligibilityStep } from './eligibility/EligibilityStep';
+import { PostApplyConditions } from './eligibility/PostApplyConditions';
+import { JourneyStep } from './journey/JourneyStep';
+import { PointsStep } from './ranking/PointsStep';
+import { RankStep } from './ranking/RankStep';
+
+interface JourneyAreaProps {
+  track: AnalysisTrack;
+  /** 보는 경로의 A3·A4와 공고의 A5(이 경로). 불러오는 중이면 null */
+  conditions: ConditionsResponse | null;
+  ranking: RankingResponse | null;
+  method: SelectionMethodTrack | null;
+  /** 해당 여부가 MATCH가 아닌 유형이면 신청 자격 자리에 대신 보여 줄 내용(-199) */
+  identificationContent?: ReactNode;
+  onConditionInputPress: (condition: EligibilityCondition) => void;
+  onPointsInputPress: (item: PointsItem) => void;
+  onNoticeOpenPress: () => void;
+}
+
+interface StepEntry {
+  key: string;
+  render: (number: number, isLast: boolean) => ReactNode;
+}
+
+/**
+ * 선정 과정(Figma `760:1116` 판정 여정). 1단계 신청 자격 뒤에 공고의 선정 단계(A5 `stepCodes`)를 순서대로 붙인다.
+ * 공고에 없는 단계는 만들지 않고, 앞 단계에서 막히면 뒤 단계는 이름만 흐리게 보여 준다.
+ */
+export function JourneyArea({
+  track,
+  conditions,
+  ranking,
+  method,
+  identificationContent,
+  onConditionInputPress,
+  onPointsInputPress,
+  onNoticeOpenPress,
+}: JourneyAreaProps) {
+  const commonConditions =
+    conditions?.conditions.filter((condition) => condition.scope.kind === 'COMMON') ?? [];
+  const rankConditions =
+    conditions?.conditions.filter((condition) => condition.scope.kind === 'RANK') ?? [];
+  // 1단계에서 막혔는지: 해당 유형이 아니거나, 공통 조건 미충족으로 신청 불가
+  let isBlocked =
+    track.idStatus !== 'MATCH' ||
+    (track.result === 'INELIGIBLE' &&
+      commonConditions.some((condition) => condition.result === 'NOT_MET'));
+
+  const entries: StepEntry[] = [
+    {
+      key: 'eligibility',
+      render: (number, isLast) =>
+        identificationContent ? (
+          <JourneyStep
+            number={number}
+            state={track.idStatus === 'NO_MATCH' ? 'fail' : 'need'}
+            label="신청 자격"
+            isLast={isLast}
+          >
+            {identificationContent}
+          </JourneyStep>
+        ) : conditions ? (
+          <EligibilityStep
+            trackResult={track.result}
+            conditions={conditions}
+            isLast={isLast}
+            onInputPress={onConditionInputPress}
+            onNoticeOpenPress={onNoticeOpenPress}
+          />
+        ) : null,
+    },
+  ];
+
+  const steps = method?.stepCodes.filter((code) => code !== 'ELIGIBILITY') ?? [];
+  const hasRankStep = steps.includes('RANK');
+  steps.forEach((code, index) => {
+    const key = `${code}-${index}`;
+    const blockedHere = isBlocked;
+    if (blockedHere) {
+      entries.push({
+        key,
+        render: (number, isLast) => (
+          <JourneyStep number={number} state="off" label={STEP_NAMES[code]} isLast={isLast} />
+        ),
+      });
+      return;
+    }
+    if (code === 'RANK') {
+      // 추첨제·순위 단계 없음이면 순위 카드를 만들지 않는다.
+      if (!ranking || ranking.rank.state === 'LOTTERY' || ranking.rank.state === 'NO_RANK_STEP') {
+        return;
+      }
+      if (ranking.rank.state === 'NONE') {
+        isBlocked = true;
+      }
+      entries.push({
+        key,
+        render: (number, isLast) => (
+          <RankStep
+            number={number}
+            rank={ranking.rank}
+            rankConditions={rankConditions}
+            levelCount={method?.rankLevels.length ?? 0}
+            isLast={isLast}
+            onInputPress={onConditionInputPress}
+            onNoticeOpenPress={onNoticeOpenPress}
+          />
+        ),
+      });
+      return;
+    }
+    if (code === 'POINTS') {
+      // 가점제가 없으면(points null) 가점 카드를 만들지 않는다.
+      const points = ranking?.points;
+      if (!points) {
+        return;
+      }
+      entries.push({
+        key,
+        render: (number, isLast) => (
+          <PointsStep
+            number={number}
+            points={points}
+            hasRankStep={hasRankStep}
+            isLast={isLast}
+            onInputPress={onPointsInputPress}
+            onNoticeOpenPress={onNoticeOpenPress}
+          />
+        ),
+      });
+      return;
+    }
+    const plain = method ? getPlainStepCopy(code, method) : null;
+    entries.push({
+      key,
+      render: (number, isLast) => (
+        <JourneyStep
+          number={number}
+          state="off"
+          label={STEP_NAMES[code]}
+          result={plain?.result}
+          description={plain?.description ?? undefined}
+          isLast={isLast}
+        />
+      ),
+    });
+  });
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.journey}>
+        <View style={styles.heading}>
+          <Text style={styles.sectionTitle}>선정 과정</Text>
+          <Text style={styles.sectionDescription}>
+            신청자를 뽑는 순서대로 내 결과를 보여 드려요.
+          </Text>
+        </View>
+        <View>
+          {entries.map((entry, index) => (
+            <View key={entry.key}>{entry.render(index + 1, index === entries.length - 1)}</View>
+          ))}
+        </View>
+      </View>
+      {conditions ? <PostApplyConditions conditions={conditions.postApplyConditions} /> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: spacing[40],
+  },
+  journey: {
+    gap: spacing[16],
+  },
+  heading: {
+    gap: fineSpacing[2],
+  },
+  sectionTitle: {
+    ...textStyles.title18Bold,
+    color: colors.textPrimary,
+  },
+  sectionDescription: {
+    ...textStyles.caption12Regular,
+    color: colors.textSecondary,
+  },
+});
