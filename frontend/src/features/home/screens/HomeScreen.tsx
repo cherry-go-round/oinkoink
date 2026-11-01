@@ -152,6 +152,12 @@ export function HomeScreen() {
           )}
 
           <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={handleScenarioChange} />
+          {/* 개발용 임시 진입점(S15P31A303-194). 공고 상세(S15P31A303-197)가 생기면 지운다. */}
+          {__DEV__ && (
+            <Pressable accessibilityRole="link" onPress={() => router.push('/dev/evidence')}>
+              <Text style={styles.devLink}>개발용 · 근거 화면 확인 ›</Text>
+            </Pressable>
+          )}
         </View>
       </ScrollView>
       <BottomNavigation activeTab="home" />
@@ -221,6 +227,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[4],
   },
   viewAllLabel: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
+  },
+  devLink: {
     ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
