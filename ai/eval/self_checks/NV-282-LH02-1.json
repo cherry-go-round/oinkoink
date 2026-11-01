@@ -1,0 +1,16 @@
+{
+  "notice_version_id": "NV-282-LH02-1",
+  "rule_count": 10,
+  "answers": {
+    "R-2f135202-B15-01": {
+      "question": "본인이 외국인이거나, 배우자가 국내에 거주하지 않는 재외국민 또는 외국인 등록을 하지 않은 외국인입니까?",
+      "effect": "CANNOT_APPLY",
+      "answer": "NO"
+    },
+    "R-2f135202-B15-02": {
+      "question": "LH 공공임대주택을 지원받았으나 거주 중 무단이탈, 장기 체납, 불법전대 등의 사유로 LH로부터 계약이 해제·해지된 적이 있습니까?",
+      "effect": "CANNOT_APPLY",
+      "answer": "NO"
+    }
+  }
+}

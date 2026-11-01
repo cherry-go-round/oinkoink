@@ -1,0 +1,26 @@
+{
+  "notice_version_id": "NV-M08-1",
+  "rule_count": 26,
+  "answers": {
+    "R-b40127b8-B01-01": {
+      "question": "청년 매입임대주택을 이미 계약한 사실이 있으며, 같은 시·군·구 모집에 신청하려 하십니까?",
+      "effect": "CANNOT_APPLY",
+      "answer": "NO"
+    },
+    "R-b40127b8-B04-04": {
+      "question": "외국인이 아니거나, 외국인이라면 재외국민 거주자(재외국민 주민등록신고자)입니까?",
+      "effect": "ELIGIBLE",
+      "answer": "YES"
+    },
+    "R-b40127b8-B15-01": {
+      "question": "신청자 본인은 외국인입니까?",
+      "effect": "CANNOT_APPLY",
+      "answer": "NO"
+    },
+    "R-b40127b8-B15-02": {
+      "question": "신청자 본인의 주민등록이 거주불명 또는 말소 상태입니까?",
+      "effect": "CANNOT_APPLY",
+      "answer": "NO"
+    }
+  }
+}
