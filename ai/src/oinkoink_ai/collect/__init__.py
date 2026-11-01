@@ -12,6 +12,8 @@ from oinkoink_ai.collect.models import (
     ListedNotice,
     NoticeDetail,
 )
+from oinkoink_ai.collect.sh import SHCollector
+from oinkoink_ai.collect.sh_client import SHNoticeClient
 
 __all__ = [
     "AgencyCollector",
@@ -24,6 +26,8 @@ __all__ = [
     "LHNoticeClient",
     "ListedNotice",
     "NoticeDetail",
+    "SHCollector",
+    "SHNoticeClient",
     "collect_notices",
     "redact_url",
 ]
