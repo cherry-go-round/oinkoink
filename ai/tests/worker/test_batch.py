@@ -1,0 +1,428 @@
+"""배치 한 번의 흐름(294): 수집 → 상품 분류 → 공고별 처리 → 수집시도·요약. 크레딧 0.
+
+기관 사이트·Upstage·GMS를 부르지 않는다. 수집기는 녹화 모양의 가짜 LH(목록 칸은 LH API 이름),
+파싱·GMS는 제주 기록(`fixtures/upstage_responses`·`fixtures/llm_outputs`)이다.
+DB 없는 테스트는 저장 함수를 가짜로 바꾸고, `-m db`는 실제 PostgreSQL에 저장까지 본다.
+"""
+
+import io
+import json
+import zipfile
+from collections import Counter
+from contextlib import nullcontext
+from datetime import UTC, date, datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from oinkoink_ai.collect.models import (
+    AttachmentRef,
+    AttachmentUse,
+    CollectedFile,
+    CollectedNotice,
+    ListedNotice,
+    NoticeDetail,
+)
+from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.extract import SourceDocument, build_bundles
+from oinkoink_ai.parse import build_clauses
+from oinkoink_ai.parse.document import ParseResult
+from oinkoink_ai.schema.codes import (
+    Agency,
+    CollectStatus,
+    DocumentKind,
+    FileFormat,
+    LegalType,
+    SupplyFrame,
+)
+from oinkoink_ai.store.collect_store import SupplyTypeMapping
+from oinkoink_ai.store.jobs import (
+    BatchJob,
+    BatchJobKind,
+    BatchJobStatus,
+    create_batch_job,
+    start_next_batch_job,
+)
+from oinkoink_ai.store.object_store import MemoryObjectStore
+from oinkoink_ai.worker import batch
+from oinkoink_ai.worker.batch import BatchLimits, build_notice_source, run_batch
+from oinkoink_ai.worker.pipeline import NoticeRunResult, PipelineDeps, RunStatus
+
+FIXTURES = Path(__file__).parents[1] / "fixtures"
+NOTICE_HASH = "b40127b8ea0f0d07bff154ad8c1ea41b3496fa59c449278bafe0e471aceae740"
+QNA_HASH = "52279bd57fac9b009ec67774aabccc643d4ddd7b5f7859a32fd79f5aaaf8ccf3"
+JEJU_ID = "2015122300020842"
+TODAY = date(2026, 10, 30)
+
+
+def _zip(entries: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, body in entries.items():
+            archive.writestr(name, body)
+    return buffer.getvalue()
+
+
+NOTICE_PDF = b"%PDF-1.7\njeju-notice"
+QNA_HWPX = _zip({"mimetype": b"application/hwp+zip", "Contents/section0.xml": b"<x/>"})
+FORM_PDF = b"%PDF-1.7\nform"
+IMAGE_JPG = b"\xff\xd8\xff\xe0fake-jpeg"
+RESPONSES = {
+    NOTICE_PDF: ("jeju-youth-purchase-notice.json", NOTICE_HASH),
+    QNA_HWPX: ("jeju-youth-purchase-qna.json", QNA_HASH),
+}
+JEJU_ATTACHMENTS = [
+    AttachmentRef("공고문.pdf", "공고문(PDF)", "https://lh/f/notice"),
+    AttachmentRef("QnA.hwpx", "기타", "https://lh/f/qna"),
+    AttachmentRef("개인정보 동의서 양식.pdf", "기타", "https://lh/f/form"),
+    AttachmentRef("단지조감도.jpg", None, "https://lh/img/1", AttachmentUse.DISPLAY),
+    AttachmentRef("홍보 카탈로그.pdf", "카탈로그", "https://lh/f/catalog", AttachmentUse.LINK_ONLY),
+]
+BODIES = {
+    "https://lh/f/notice": NOTICE_PDF,
+    "https://lh/f/qna": QNA_HWPX,
+    "https://lh/f/form": FORM_PDF,
+    "https://lh/img/1": IMAGE_JPG,
+}
+
+
+def _listed(post_id: str, title: str, upp: str = "13", ais: str = "26") -> ListedNotice:
+    return ListedNotice(
+        agency=Agency.LH,
+        source_notice_id=post_id,
+        title=title,
+        post_url=f"https://apply.lh.or.kr/x?panId={post_id}",
+        posted_on=date(2026, 9, 30),
+        listing={"PAN_ID": post_id, "UPP_AIS_TP_CD": upp, "AIS_TP_CD": ais},
+    )
+
+
+JEJU = _listed(JEJU_ID, "[제주지역본부-제주시] 청년 매입임대주택 예비입주자 모집 공고")
+
+
+class FakeLHCollector:
+    """`AgencyCollector` 가짜. 상세가 없는 게시글은 상세 실패(ExternalServiceError)다."""
+
+    agency = Agency.LH
+    list_url = "https://apis.example/lhLeaseNoticeInfo1"
+
+    def __init__(self, listings, details=None, *, list_error=None):
+        self.listings = listings
+        self.details = details or {}
+        self.list_error = list_error
+        self.detail_calls: list[str] = []
+
+    def fetch_notices(self, start: date, end: date) -> list[ListedNotice]:
+        if self.list_error is not None:
+            raise self.list_error
+        return list(self.listings)
+
+    def fetch_detail(self, notice: ListedNotice) -> NoticeDetail:
+        self.detail_calls.append(notice.source_notice_id)
+        if notice.source_notice_id not in self.details:
+            raise ExternalServiceError("lh", "상세 없음", status_code=500, retryable=True)
+        return NoticeDetail(self.details[notice.source_notice_id])
+
+    def fetch_attachment(self, ref: AttachmentRef) -> bytes:
+        return BODIES[ref.source_url]
+
+
+MAPPINGS = [
+    SupplyTypeMapping(
+        "LH|PURCHASE|청년매입임대",
+        LegalType.PURCHASE,
+        "청년 매입임대",
+        SupplyFrame.UNIT,
+        [{"UPP_AIS_TP_CD": "13", "AIS_TP_CD": "26"}],
+    ),
+    SupplyTypeMapping(
+        "LH|PURCHASE|일반매입임대",
+        LegalType.PURCHASE,
+        "일반 매입임대",
+        SupplyFrame.UNIT,
+        [{"UPP_AIS_TP_CD": "13", "AIS_TP_CD": "26"}],
+    ),
+]
+
+
+def _parse(document, content: bytes) -> ParseResult:
+    """기록된 Upstage 응답. 조항 id가 GMS 기록과 같도록 기록 때의 원본 해시를 쓴다."""
+    name, content_hash = RESPONSES[content]
+    response = json.loads((FIXTURES / "upstage_responses" / name).read_text("utf-8"))
+    clauses, extras = build_clauses(response, document.document_id, content_hash)
+    return ParseResult(
+        document_id=document.document_id,
+        page_count=29 if content == NOTICE_PDF else 9,
+        parse_result_key=f"parsed/{content_hash}/test.json",
+        reused=True,
+        clauses=clauses,
+        extras=extras,
+    )
+
+
+class ReplayLLM:
+    """묶음 본문으로 제주 GMS 기록을 찾아 돌려준다. 기록이 없는 묶음은 빈 출력."""
+
+    def __init__(self):
+        notice = self._document(NOTICE_PDF, DocumentKind.NOTICE)
+        qna = self._document(QNA_HWPX, DocumentKind.QNA)
+        texts = {b.bundle_id: b.text for b in build_bundles(notice, [qna])}
+        self.records = {}
+        for path in sorted((FIXTURES / "llm_outputs").glob("jeju-youth-purchase-*.json")):
+            record = json.loads(path.read_text("utf-8"))
+            self.records[texts[record["bundle_id"]]] = list(record["attempts"])
+        self.messages = self
+
+    @staticmethod
+    def _document(content: bytes, kind: DocumentKind) -> SourceDocument:
+        name, content_hash = RESPONSES[content]
+        response = json.loads((FIXTURES / "upstage_responses" / name).read_text("utf-8"))
+        clauses, extras = build_clauses(response, f"DOC-{content_hash[:16]}", content_hash)
+        return SourceDocument(kind, clauses, extras)
+
+    def parse(self, **kwargs):
+        content = kwargs["messages"][0]["content"]
+        output_format = kwargs["output_format"]
+        for text, attempts in self.records.items():
+            if content.startswith(text) and attempts:
+                attempt = attempts.pop(0)
+                output = attempt["output"]
+                return SimpleNamespace(
+                    parsed_output=output_format.model_validate(output) if output else None,
+                    stop_reason=attempt["stop_reason"],
+                    usage=SimpleNamespace(**attempt["usage"]),
+                    _request_id=attempt["request_id"],
+                )
+        empty = output_format.model_validate({name: [] for name in output_format.model_fields})
+        return SimpleNamespace(
+            parsed_output=empty,
+            stop_reason="end_turn",
+            usage=SimpleNamespace(input_tokens=1000, output_tokens=10),
+            _request_id="req_empty",
+        )
+
+
+def _deps() -> PipelineDeps:
+    return PipelineDeps(
+        store=MemoryObjectStore(),
+        llm=ReplayLLM(),
+        model="claude-sonnet-5-5",
+        parse=_parse,
+        credit_limit=1_000_000,
+        max_attempts=1,
+    )
+
+
+def _job(batch_job_id: int = 7) -> BatchJob:
+    now = datetime(2026, 10, 30, 10, tzinfo=UTC)
+    return BatchJob(batch_job_id, BatchJobKind.DAILY, "DAILY:2026-10-30", BatchJobStatus.RUNNING,
+                    now, now, None)  # fmt: skip
+
+
+@pytest.fixture
+def fake_store(monkeypatch: pytest.MonkeyPatch):
+    """DB 없이: 저장한 게시글·매핑을 주고, 수집시도·배치 끝·공고 저장을 기록한다."""
+    recorded = SimpleNamespace(saved_ids=set(), attempts=[], finished=[], saved=[])
+    monkeypatch.setattr(batch, "list_saved_source_notice_ids", lambda c, a: recorded.saved_ids)
+    monkeypatch.setattr(batch, "list_supply_type_mappings", lambda c, a: MAPPINGS)
+    monkeypatch.setattr(batch, "append_collect_attempt", lambda c, a: recorded.attempts.append(a))
+    monkeypatch.setattr(
+        batch,
+        "finish_batch_job",
+        lambda c, job_id, summary, error=None: recorded.finished.append((job_id, summary, error)),
+    )
+    monkeypatch.setattr(batch, "save_notice_revision", lambda c, r: recorded.saved.append(r))
+    return recorded
+
+
+def _run(collector, limits=None, deps=None):
+    return run_batch(
+        _job(),
+        collectors=[collector],
+        connect=lambda: nullcontext(object()),
+        deps=deps or _deps(),
+        limits=limits or BatchLimits(),
+        today=TODAY,
+    )
+
+
+def test_batch_processes_classified_notice_and_records_everything(fake_store) -> None:
+    unclassified = _listed("2015122300099999", "매입임대주택 입주자 모집")
+    detail_failed = _listed("2015122300088888", "일반 매입임대 모집")
+    collector = FakeLHCollector(
+        [JEJU, unclassified, detail_failed],
+        {JEJU_ID: JEJU_ATTACHMENTS, unclassified.source_notice_id: JEJU_ATTACHMENTS[:1]},
+    )
+    summary = _run(collector)
+
+    assert collector.detail_calls == [JEJU_ID, detail_failed.source_notice_id]  # 미분류는 목록에서
+    assert summary["listed"] == 3 and summary["processed"] == 1
+    assert summary["unclassified"] == 1 and summary["collect_detail_failed"] == 1
+    assert summary["saved_partially_unresolved"] == 1  # 227 제주 결과와 같은 처리 상태
+    [result] = fake_store.saved
+    version = result.notice_version[0]
+    assert version.notice_version_id == f"NV-LH-{JEJU_ID}-1"
+    assert version.product_key == "LH|PURCHASE|청년매입임대"
+    kinds = Counter((d.document_kind, d.parse_result_s3_key is not None) for d in result.document)
+    # 파싱: 공고문·Q&A. 문서 행만: 양식·단지 이미지·카탈로그
+    assert kinds == {
+        (DocumentKind.NOTICE, True): 1,
+        (DocumentKind.QNA, True): 1,
+        (DocumentKind.FORM, False): 1,
+        (DocumentKind.OTHER, False): 2,
+    }
+    catalog = next(d for d in result.document if d.source_label == "홍보 카탈로그.pdf")
+    assert (catalog.s3_key, catalog.content_hash, catalog.file_format) == (None, None, "PDF")
+
+    [(job_id, finished, error)] = fake_store.finished
+    assert job_id == 7 and error is None and finished == summary
+    assert {a.batch_job_id for a in fake_store.attempts} == {7}
+    jeju_attempts = [a for a in fake_store.attempts if a.source_notice_id == JEJU_ID]
+    assert jeju_attempts and {a.notice_version_id for a in jeju_attempts} == {f"NV-LH-{JEJU_ID}-1"}
+
+
+def test_saved_notice_is_skipped_before_detail(fake_store) -> None:
+    fake_store.saved_ids.add(JEJU_ID)
+    collector = FakeLHCollector([JEJU], {JEJU_ID: JEJU_ATTACHMENTS})
+    summary = _run(collector)
+
+    assert collector.detail_calls == []
+    assert summary["skipped_saved"] == 1 and summary.get("processed", 0) == 0
+
+
+def test_limits_defer_remaining_notices(fake_store, monkeypatch) -> None:
+    calls = []
+
+    def fake_run_notice(source, deps):
+        calls.append(source.notice_version_id)
+        return NoticeRunResult(RunStatus.DEFERRED, est_credits=60_000, reason="크레딧 상한")
+
+    monkeypatch.setattr(batch, "run_notice", fake_run_notice)
+    second = _listed("2015122300077777", "청년 매입임대 2차")
+    third = _listed("2015122300066666", "청년 매입임대 3차")
+    details = {n.source_notice_id: JEJU_ATTACHMENTS[:2] for n in (JEJU, second, third)}
+    summary = _run(
+        FakeLHCollector([JEJU, second, third], details), BatchLimits(credit_limit=100_000)
+    )
+
+    assert len(calls) == 2  # 두 번째 뒤 120,000 ≥ 100,000
+    assert summary["deferred"] == 2 and summary["deferred_by_limit"] == 1
+    assert summary["est_credits"] == 120_000
+
+
+def test_only_max_notices_get_details(fake_store, monkeypatch) -> None:
+    monkeypatch.setattr(
+        batch, "run_notice", lambda source, deps: NoticeRunResult(RunStatus.DEFERRED)
+    )
+    listings = [_listed(f"20151223000{n}0000", f"청년 매입임대 {n}차") for n in range(1, 5)]
+    collector = FakeLHCollector(
+        listings, {n.source_notice_id: JEJU_ATTACHMENTS[:2] for n in listings}
+    )
+    summary = _run(collector, BatchLimits(max_notices=2))
+
+    assert len(collector.detail_calls) == 2 and summary["processed"] == 2
+    assert summary["listed"] == 4 and summary["deferred_by_limit"] == 2
+
+
+def test_non_retryable_external_error_stops_the_batch(fake_store, monkeypatch) -> None:
+    def fake_run_notice(source, deps):
+        raise ExternalServiceError("gms", "인증 실패", status_code=401, retryable=False)
+
+    monkeypatch.setattr(batch, "run_notice", fake_run_notice)
+    second = _listed("2015122300077777", "청년 매입임대 2차")
+    details = {n.source_notice_id: JEJU_ATTACHMENTS[:2] for n in (JEJU, second)}
+    summary = _run(FakeLHCollector([JEJU, second], details))
+
+    [(_, _, error)] = fake_store.finished
+    assert error is not None and error.startswith(f"NV-LH-{JEJU_ID}-1")
+    assert summary["processed"] == 1 and summary["failed"] == 1
+
+
+def test_list_failure_fails_the_batch(fake_store) -> None:
+    error = ExternalServiceError("lh", "목록 실패", status_code=503, retryable=True)
+    summary = _run(FakeLHCollector([], list_error=error))
+
+    [(_, _, failure)] = fake_store.finished
+    assert failure == "LH 목록 수집 실패" and summary["listed"] == 0
+    assert [a.target for a in fake_store.attempts] == ["LIST"]
+
+
+def test_build_notice_source_filters_parse_inputs() -> None:
+    files = [
+        CollectedFile("공고문.pdf", "공고문(PDF)", "https://x/1", AttachmentUse.ANALYZE,
+                      DocumentKind.NOTICE, FileFormat.PDF, "pdf", "a" * 64, "raw/a.pdf", 10),
+        CollectedFile("신청서.hwp", "기타", "https://x/2", AttachmentUse.ANALYZE,
+                      DocumentKind.FORM, FileFormat.HWP, "hwp", "b" * 64, "raw/b.hwp", 10),
+        CollectedFile("카탈로그.pdf", "카탈로그", "https://x/3", AttachmentUse.LINK_ONLY,
+                      DocumentKind.OTHER),
+        CollectedFile("카탈로그.pdf", "카탈로그", "https://x/3", AttachmentUse.LINK_ONLY,
+                      DocumentKind.OTHER),
+    ]  # fmt: skip
+    notice = CollectedNotice(
+        Agency.LH, JEJU_ID, "청년 매입임대", None, None,
+        datetime(2026, 10, 30, tzinfo=UTC), CollectStatus.COMPLETE, files,
+    )  # fmt: skip
+    source = build_notice_source(notice, MAPPINGS[0], {"raw/a.pdf": b"pdf"}.__getitem__)
+
+    assert [f.source_label for f in source.files] == ["공고문.pdf"]
+    assert source.posted_on == date(2026, 10, 30)  # 게시일이 없으면 수집일
+    assert [d.source_label for d in source.extra_documents] == ["신청서.hwp", "카탈로그.pdf"]
+    assert source.extra_documents[1].document_id.startswith("DOC-URL-")
+
+
+@pytest.mark.db
+def test_batch_saves_rows_and_skips_next_time(conn) -> None:
+    """실제 DB: 매핑(-297 시드)으로 분류하고 공고·문서·수집시도를 저장, 두 번째 배치는 건너뛴다."""
+    collector = FakeLHCollector([JEJU], {JEJU_ID: JEJU_ATTACHMENTS})
+    create_batch_job(conn, BatchJobKind.DAILY, "DAILY:2026-10-30")
+    job = start_next_batch_job(conn)
+    summary = run_batch(
+        job,
+        collectors=[collector],
+        connect=lambda: nullcontext(conn),
+        deps=_deps(),
+        limits=BatchLimits(),
+        today=TODAY,
+    )
+
+    assert summary["processed"] == 1
+    notice = conn.execute(
+        "SELECT n.service_notice_id, m.supply_type_key FROM notice n"
+        " JOIN supply_type_mapping m USING (supply_type_mapping_id)"
+        " WHERE n.original_source_notice_id = %s",
+        (JEJU_ID,),
+    ).fetchone()
+    assert notice == {
+        "service_notice_id": f"N-LH-{JEJU_ID}",
+        "supply_type_key": "LH|PURCHASE|청년매입임대",
+    }
+    catalog = conn.execute(
+        "SELECT s3_key, content_hash, processing_status FROM notice_document"
+        " WHERE payload_json->>'source_label' = '홍보 카탈로그.pdf'"
+    ).fetchone()
+    assert catalog == {"s3_key": None, "content_hash": None, "processing_status": "COLLECTED"}
+    attempts = conn.execute(
+        "SELECT target, notice_version_id IS NOT NULL AS linked FROM collect_attempt"
+        " WHERE batch_job_id = %s ORDER BY collect_attempt_id",
+        (job.batch_job_id,),
+    ).fetchall()
+    assert attempts[0] == {"target": "LIST", "linked": False}
+    assert all(a["linked"] for a in attempts[1:])
+    row = conn.execute(
+        "SELECT status, summary_json FROM batch_job WHERE batch_job_id = %s", (job.batch_job_id,)
+    ).fetchone()
+    assert row["status"] == "DONE" and row["summary_json"]["processed"] == 1
+
+    create_batch_job(conn, BatchJobKind.DAILY, "DAILY:2026-10-31")
+    again = start_next_batch_job(conn)
+    collector.detail_calls.clear()
+    second = run_batch(
+        again,
+        collectors=[collector],
+        connect=lambda: nullcontext(conn),
+        deps=_deps(),
+        limits=BatchLimits(),
+        today=TODAY,
+    )
+    assert second["skipped_saved"] == 1 and collector.detail_calls == []

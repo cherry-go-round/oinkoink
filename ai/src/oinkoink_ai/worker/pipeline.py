@@ -116,6 +116,9 @@ class NoticeSource:
     grouping_basis: GroupingBasis = GroupingBasis.NONE
     house_fixing: HouseFixing | None = None
     rule_revision: int = 0
+    collect_status: CollectStatus = CollectStatus.COMPLETE
+    # 파싱하지 않고 문서 행으로만 남기는 첨부(양식·단지 이미지·받지 않은 카탈로그, 294)
+    extra_documents: list[Document] = field(default_factory=list)
 
 
 class RunStatus(StrEnum):
@@ -383,7 +386,7 @@ def _build_result(
     )
     return ExtractionResult(
         notice_version=[version],
-        document=documents,
+        document=[*documents, *source.extra_documents],
         clause=_with_revision(clauses, source.rule_revision),
         apply_track=prep.apply_tracks,
         recruit_group=prep.recruit_groups,
@@ -440,7 +443,7 @@ def _build_version(
         doc_table_status=doc_table,
         notice_date=notice_date,
         notice_date_certainty=certainty,
-        collect_status=CollectStatus.COMPLETE,
+        collect_status=source.collect_status,
         processing_status=status,
         processing_failure_detail=failure,
         is_revision=source.version_no > 1,
@@ -465,7 +468,9 @@ def _save_failed(
         failure=failure,
         doc_table=DocTableStatus.EXTRACT_FAILED,
     )
-    result = ExtractionResult(notice_version=[version], document=documents)
+    result = ExtractionResult(
+        notice_version=[version], document=[*documents, *source.extra_documents]
+    )
     report.update(processing_status=str(ProcessingStatus.FAILED), failure=str(failure))
     run = _finish(result, report, 0, deps)
     run.reason = str(failure)
