@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: [S15P31A303-194](https://ssafy.atlassian.net/browse/S15P31A303-194)
-- 브랜치: `feat/S15P31A303-194-evidence-viewer` (`origin/develop` 788b7ea에서 분리)
+- 브랜치: `feat/S15P31A303-194-evidence-viewer` (`origin/develop` 788b7ea에서 분리, 4b396a6 위로 rebase)
 - 계획서: [S15P31A303-194-evidence-viewer.md](../../plan/frontend/S15P31A303-194-evidence-viewer.md)
 - 한 줄 요약: 근거 시트(공고 상세 위)와 원문 뷰어(쪽 이어 스크롤 + 형광펜)를 제주 청년매입 공고 예시 데이터로 구현했다. 원문 뷰어는 WebView(앱)·iframe(웹) 안의 pdf.js로 그리고, 형광펜 색 선택·근거 시트 접기·뷰어 안 확대를 넣었다. 실제 API(A7·A8·A9)는 부르지 않는다.
 
@@ -52,7 +52,7 @@
 
 ## 4. 검증 결과
 
-develop 반영(rebase) 전 상태에서 실행한 결과다. rebase 뒤 다시 실행하고 이 표를 고친다.
+아래 표 중 웹·폰 확인은 rebase 전 상태에서 했다. 명령 검사는 rebase 뒤 다시 돌렸다(마지막 행).
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
@@ -65,14 +65,14 @@ develop 반영(rebase) 전 상태에서 실행한 결과다. rebase 뒤 다시 �
 | 웹(`expo start` + Browser 패널 375×812) · 근거 시트 | 근거 여러 개(소득·무주택), 위치 미확인(공고 원문 보기 Light 버튼), 엑셀 행 카드가 Figma와 같은 배치 |
 | 웹 · 원문 뷰어 | 29쪽 이어 스크롤, 화면 근처 2쪽만 그림. 3순위 문구 두 줄 형광펜(표 안에서만), 다음 근거 → 4쪽 문구, 표 상자 + "4행", 쪽만 근거(5쪽 이동·형광펜 없음), 이전 공고 기준(09.18) 배너, Q&A 참조 문장(3쪽), 첨부 열기(1쪽) |
 | 웹 · 형광펜 색·시트 접기·돌아오기 | 주황으로 바꾸면 형광펜과 버튼 막대가 바뀜, 손잡이로 접힘, 뒤로 가면 보던 시트가 다시 열림 |
-
 | Android 폰 Expo Go(SDK 57용 57.0.9) + `expo start`(같은 와이파이) | 사용자가 확인. 근거 화면 목록 → 근거 시트 → 원문 뷰어가 앱 WebView에서 열리고 형광펜이 보임. 개발용 목록의 마지막 카드("공고 원문 열기")가 아래 시스템 바에 가려 잘림 → 아래 안전 영역을 띄우도록 고침(첨부 열기 뷰어도 같이) |
+| rebase 뒤 `npm ci`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npx expo export --platform android`·`--platform web`, `git diff --check` | 모두 성공. Android 번들 2.9MB |
 
 - 생략·실행 불가 항목과 이유:
   - 폰 연결 과정: 처음엔 Windows 방화벽(공용 네트워크의 Node.js 수신 차단)으로 폰이 Metro에 붙지 못했다. 사용자가 네트워크를 "개인"으로 바꾸고 Node.js를 허용해 연결했다. 그다음 플레이스토어 Expo Go가 SDK 58용이라 열리지 않아, expo.dev 안내대로 SDK 57용 Expo Go(57.0.9)를 깔았다. **팀원이 Expo Go로 확인할 때도 SDK 57용을 깔아야 한다.**
   - 폰에서 이어 스크롤·형광펜 색·시트 접기·두 손가락 확대·확대 뒤 다시 그리기를 하나씩 확인했는지는 사용자 보고("잘 보임")로만 받았다. 항목별로 다시 확인할 것.
   - 웹 Browser 패널이 숨겨진 상태라 pdf.js 렌더링·애니메이션이 느리게 보였다. 렌더링 속도는 웹 결과로 판단하지 않았다.
-- 최신 기준 브랜치 반영 여부: 미반영. 브랜치 분리 뒤 develop에 -196(공고 목록) 등이 머지돼 `Badge.tsx`·`Button.tsx`·`colors.ts`·`spacing.ts`·`docs/README.md`가 겹친다. 커밋 허락 뒤 `git rebase origin/develop`으로 반영하고 검사를 다시 돌린다.
+- 최신 기준 브랜치 반영 여부: 커밋 뒤 `git fetch origin`, `git rebase origin/develop`으로 4b396a6 위에 올렸다. develop에 들어온 -196(공고 목록)과 `Badge.tsx`(둘 다 새로 만듦), `spacing.ts`가 충돌했다. `Badge.tsx`는 develop 것에 `success`·`neutral`만 더한 내 쪽을, `spacing.ts`는 양쪽 토큰을 모두 남겼다. `Button.tsx`의 Light 변형은 develop 것을 쓴다(내 변경은 커밋 전에 버림). -196 화면의 `Badge` 사용(`info`·`error`)은 색이 그대로라 바뀌지 않는다. rebase 뒤 웹·폰 화면은 다시 보지 않았다.
 
 ## 5. 남은 것·위험
 
@@ -90,4 +90,4 @@ develop 반영(rebase) 전 상태에서 실행한 결과다. rebase 뒤 다시 �
   - 시트 머리의 결과·내 정보 문장은 표시용 문자열을 그대로 받는다. A3 `comparison`으로 문장을 만드는 것은 4.5 범위다.
   - 엑셀 "파일 내려받기"는 버튼만 있다.
   - 로컬 `.claude/launch.json`(웹 확인용 서버 설정)은 커밋하지 않는다.
-- 전달 상태: 미커밋·미push·MR 없음. Jira는 '진행 중'.
+- 전달 상태: 커밋 4개(chore 1, feat 2, docs 1)를 만들고 rebase했다. 미push·MR 없음. Jira는 '진행 중'.
