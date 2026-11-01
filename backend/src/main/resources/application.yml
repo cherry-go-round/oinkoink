@@ -63,3 +63,23 @@ oinkoink:
     # 판정 API의 엔진 버전(ai judgment/engine.py ENGINE_VERSION과 같은 값, -236). 판정 기록 재사용 판단에만 쓴다.
     # 엔진을 올리고 이 값을 안 바꾸면 기록을 재사용하지 못하고 매번 다시 판정한다(틀린 결과를 재사용하지는 않는다)
     engine-version: ${JUDGMENT_ENGINE_VERSION:0.1.0}
+  auth:
+    # JWT 서명 비밀값(S15P31A303-166). HS256은 256비트 이상이어야 한다. 기본값 없이 환경 변수로만 주입한다.
+    # 비면 앱이 시작에 실패한다(비밀값을 코드·설정에 넣지 않기 위한 의도된 실패)
+    jwt-secret: ${JWT_SECRET}
+    # Access 토큰 수명. 짧게 두고 만료되면 Refresh 토큰으로 재발급한다
+    access-token-ttl: 30m
+    # Refresh 토큰 수명. 자동 로그인 유지(결정 44). 기기마다 별도 토큰을 둔다
+    refresh-token-ttl: 30d
+    # 가입용 임시 토큰 수명(신규 → 회원가입 -167에서 사용)
+    signup-token-ttl: 10m
+  kakao:
+    # 카카오 OAuth 토큰 교환·사용자 조회 주소. 테스트는 가짜 서버로 덮어쓴다
+    token-uri: ${KAKAO_TOKEN_URI:https://kauth.kakao.com/oauth/token}
+    user-info-uri: ${KAKAO_USER_INFO_URI:https://kapi.kakao.com/v2/user/me}
+    # 카카오 앱 키. 기본값 없이 환경 변수로만 주입한다
+    client-id: ${KAKAO_CLIENT_ID}
+    # 보안 비밀(선택. 카카오 앱에서 ON일 때만 필요). 없으면 빈 값
+    client-secret: ${KAKAO_CLIENT_SECRET:}
+    connect-timeout: 2s
+    read-timeout: 5s

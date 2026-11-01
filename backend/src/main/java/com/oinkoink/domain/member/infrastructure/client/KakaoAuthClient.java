@@ -1,0 +1,121 @@
+package com.oinkoink.domain.member.infrastructure.client;
+
+import java.net.http.HttpClient;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import com.oinkoink.domain.member.infrastructure.client.dto.KakaoTokenResponse;
+import com.oinkoink.domain.member.infrastructure.client.dto.KakaoUserResponse;
+import com.oinkoink.domain.member.infrastructure.config.KakaoProperties;
+
+/**
+ * 카카오 로그인 검증 클라이언트. 인가 코드를 액세스 토큰으로 교환한 뒤 사용자 정보에서 카카오 회원 번호를 읽는다.
+ *
+ * <p>인가 코드 오류(4xx)는 {@link KakaoApiException.Reason#INVALID_GRANT}, 응답 없음·그 밖의 오류는
+ * {@link KakaoApiException.Reason#UNAVAILABLE}로 구분한다. 비밀값은 설정으로만 주입한다.
+ */
+public class KakaoAuthClient {
+
+    private final KakaoProperties properties;
+    private final RestClient restClient;
+
+    public KakaoAuthClient(KakaoProperties properties) {
+        this.properties = properties;
+        HttpClient httpClient = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(properties.connectTimeout())
+            .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(properties.readTimeout());
+        this.restClient = RestClient.builder().requestFactory(requestFactory).build();
+    }
+
+    /**
+     * 인가 코드를 검증하고 카카오 회원 번호를 돌려준다.
+     *
+     * @param authorizationCode 카카오 인가 코드
+     * @param redirectUri 인가 코드를 받은 FE의 redirect URI. 카카오 앱 설정과 같아야 하며 없으면 생략한다
+     * @return 카카오 회원 번호(문자열)
+     */
+    public String fetchKakaoSubject(String authorizationCode, @Nullable String redirectUri) {
+        String accessToken = exchangeToken(authorizationCode, redirectUri);
+        return fetchSubject(accessToken);
+    }
+
+    private String exchangeToken(String authorizationCode, @Nullable String redirectUri) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("grant_type", "authorization_code");
+        form.add("client_id", properties.clientId());
+        form.add("code", authorizationCode);
+        if (StringUtils.hasText(redirectUri)) {
+            form.add("redirect_uri", redirectUri);
+        }
+        if (StringUtils.hasText(properties.clientSecret())) {
+            form.add("client_secret", properties.clientSecret());
+        }
+        KakaoTokenResponse token = post(properties.tokenUri(), form, KakaoTokenResponse.class);
+        if (token == null || !StringUtils.hasText(token.accessToken())) {
+            throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 토큰 응답이 비어 있습니다.");
+        }
+        return token.accessToken();
+    }
+
+    private String fetchSubject(String accessToken) {
+        KakaoUserResponse user;
+        try {
+            user = restClient.get()
+                .uri(properties.userInfoUri())
+                .header("Authorization", "Bearer " + accessToken)
+                .exchange((request, response) -> {
+                    HttpStatusCode status = response.getStatusCode();
+                    if (!status.is2xxSuccessful()) {
+                        throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE,
+                            "카카오 사용자 조회 실패: " + status.value());
+                    }
+                    return response.bodyTo(KakaoUserResponse.class);
+                });
+        } catch (ResourceAccessException exception) {
+            throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 사용자 조회 연결 실패");
+        } catch (RestClientException exception) {
+            throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 사용자 응답을 읽을 수 없습니다.");
+        }
+        if (user == null || user.id() == null) {
+            throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 회원 번호가 없습니다.");
+        }
+        return String.valueOf(user.id());
+    }
+
+    private <T> @Nullable T post(String uri, MultiValueMap<String, String> form, Class<T> type) {
+        try {
+            return restClient.post()
+                .uri(uri)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .exchange((request, response) -> {
+                    HttpStatusCode status = response.getStatusCode();
+                    if (status.is4xxClientError()) {
+                        throw new KakaoApiException(KakaoApiException.Reason.INVALID_GRANT,
+                            "카카오 인가 코드 거부: " + status.value());
+                    }
+                    if (!status.is2xxSuccessful()) {
+                        throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE,
+                            "카카오 토큰 교환 실패: " + status.value());
+                    }
+                    return response.bodyTo(type);
+                });
+        } catch (ResourceAccessException exception) {
+            throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 토큰 교환 연결 실패");
+        } catch (RestClientException exception) {
+            throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 토큰 응답을 읽을 수 없습니다.");
+        }
+    }
+}

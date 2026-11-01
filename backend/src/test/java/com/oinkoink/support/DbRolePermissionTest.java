@@ -102,6 +102,9 @@ class DbRolePermissionTest {
             expected.put(table, Map.of("backend", Set.of("SELECT"), "ai_worker", aiWorker,
                 "ai_api", Set.of("SELECT")));
         });
+        // Refresh 토큰(S15P31A303-166): backend만 CRUD, AI 계정은 없음
+        expected.put("refresh_token", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
         expected.put("batch_job", Map.of(
             "backend", Set.of("SELECT"),
             "ai_api", Set.of("SELECT", "INSERT"),
