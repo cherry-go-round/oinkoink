@@ -6,6 +6,8 @@ import type {
   AnalysisResponse,
   AnalysisTrack,
   AnnouncementSummary,
+  ConditionsResponse,
+  EligibilityCondition,
   TrackResultDetail,
 } from './types';
 
@@ -56,7 +58,8 @@ const READY_TRACKS: AnalysisTrack[] = [
     supplyClass: 'GENERAL',
     idStatus: 'MATCH',
     result: 'ELIGIBLE',
-    rank: { state: 'RANKED', value: 2 },
+    // 3순위는 확정, 2순위는 부모 소득을 몰라 아직 모른다(A3 rankGroups).
+    rank: { state: 'RANKED', value: 3 },
     allocation: { targetKind: 'HOUSE', targetCount: 11, units: 23 },
     eligibleUnitCount: 1,
     totalUnitCount: 1,
@@ -156,6 +159,18 @@ export const mockAnalysisScenarios = {
       })),
     },
   },
+  incomeOver: {
+    // 해당 유형(MATCH)인데 소득이 기준을 넘어 신청 불가
+    label: '소득 초과',
+    analysis: {
+      ...READY_ANALYSIS,
+      tracks: READY_TRACKS.map((track) =>
+        track.trackId === 'track-priority-youth'
+          ? { ...track, result: 'INELIGIBLE', rank: { state: 'NONE', value: null } }
+          : track,
+      ),
+    },
+  },
   trackRemoved: {
     // 정정 공고에서 내가 고른 '우선공급 · 청년'이 빠졌다. 내 유형 지정이 풀려 기본 경로로 온다.
     label: '내 유형 없어짐',
@@ -214,3 +229,212 @@ export type MockAnalysisScenarioKey = keyof typeof mockAnalysisScenarios;
 export const mockRemovedMyTrackNames: Partial<Record<MockAnalysisScenarioKey, string>> = {
   trackRemoved: '우선공급 · 청년',
 };
+
+// A3 조건별 판정 목 데이터. 조건 원문은 제주 청년매입 공고(2026.10.02)를 줄여 옮겼다.
+const BASIS: ConditionsResponse['basis'] = {
+  noticeDate: '2026-10-02',
+  correctionApplied: false,
+  baseDates: [{ kind: 'NOTICE_DATE', date: '2026-10-02' }],
+  todayApplyBasis: false,
+  profileUpdatedAt: '2026-10-21T14:30:00+09:00',
+  latestNoticeDate: null,
+};
+
+const NOTICE_DATE_BASE = { kind: 'NOTICE_DATE', date: '2026-10-02' } as const;
+
+function createCondition(
+  condition: Pick<EligibilityCondition, 'conditionId' | 'itemCode' | 'sourceLabel' | 'result'> &
+    Partial<EligibilityCondition>,
+): EligibilityCondition {
+  return {
+    scope: { kind: 'COMMON', rank: null },
+    subjectLabel: '신청자',
+    target: 'SELF',
+    reasonCode: null,
+    comparison: null,
+    parts: [],
+    causeMembers: [],
+    missingFields: [],
+    tags: [],
+    nextAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
+    checkGuide: null,
+    evidenceCount: 1,
+    ...condition,
+  };
+}
+
+const AGE_MET = createCondition({
+  conditionId: 'R-age',
+  itemCode: 'AGE',
+  sourceLabel: '공고일 기준 만 19세 이상 39세 이하',
+  result: 'MET',
+  comparison: {
+    field: 'age',
+    aggregate: null,
+    threshold: { op: 'between', value: [19, 39], unit: 'years', ref: null },
+    userValue: 29,
+    baseDate: NOTICE_DATE_BASE,
+  },
+});
+
+const HOUSING_MET = createCondition({
+  conditionId: 'R-homeless',
+  itemCode: 'HOUSING',
+  sourceLabel: '무주택자',
+  target: 'HOUSEHOLD',
+  result: 'MET',
+});
+
+const INCOME_THRESHOLD = {
+  op: '<=',
+  value: 3482964,
+  unit: 'KRW/month',
+  ref: {
+    lookupTableId: 'LT-M08-income100',
+    axes: { householdSize: 1 },
+    sourceLabel: '도시근로자 월평균소득 100%',
+  },
+} as const;
+
+const INCOME_MET = createCondition({
+  conditionId: 'R-income',
+  itemCode: 'INCOME',
+  sourceLabel: '해당 세대의 월평균소득이 전년도 도시근로자 가구원수별 월평균소득의 100% 이하',
+  target: 'HOUSEHOLD',
+  result: 'MET',
+  comparison: {
+    field: 'monthly_income',
+    aggregate: 'sum',
+    threshold: INCOME_THRESHOLD,
+    userValue: 2800000,
+    baseDate: NOTICE_DATE_BASE,
+  },
+  tags: ['INPUT_BASED'],
+});
+
+const ASSET_MET = createCondition({
+  conditionId: 'R-asset',
+  itemCode: 'ASSET',
+  sourceLabel: '총자산 3억 4,500만 원 이하',
+  target: 'HOUSEHOLD',
+  result: 'MET',
+  comparison: {
+    field: 'total_asset',
+    aggregate: 'sum',
+    threshold: { op: '<=', value: 345000000, unit: 'KRW', ref: null },
+    userValue: 15000000,
+    baseDate: NOTICE_DATE_BASE,
+  },
+});
+
+const PRIORITY_YOUTH_CONDITIONS: ConditionsResponse = {
+  evaluationId: 'eval-priority-youth',
+  basis: BASIS,
+  rankGroups: [{ rank: 1, result: 'ELIGIBLE', isBest: true }],
+  conditions: [
+    createCondition({
+      conditionId: 'R-contract-history',
+      itemCode: 'CONTRACT_HISTORY',
+      sourceLabel: '과거 공공임대주택에 입주한 사실이 없는 사람',
+      result: 'NEEDS_REVIEW',
+      checkGuide: { text: '공고문의 신청 자격 항목에서 확인할 수 있어요', url: null },
+    }),
+    AGE_MET,
+    HOUSING_MET,
+    INCOME_MET,
+    ASSET_MET,
+    createCondition({
+      conditionId: 'R-single-parent',
+      itemCode: 'WELFARE_SINGLE_PARENT',
+      sourceLabel: '한부모가족 지원 대상자는 소득 기준 완화',
+      result: 'NOT_APPLICABLE',
+      nextAction: null,
+    }),
+    // 2단계 순위 조건(-202에서 보여 준다)
+    createCondition({
+      conditionId: 'R-rank1-residence',
+      scope: { kind: 'RANK', rank: 1 },
+      itemCode: 'RESIDENCE',
+      subjectLabel: '1순위 신청자',
+      sourceLabel: '해당 지역에 거주하는 사람',
+      result: 'MET',
+      comparison: {
+        field: 'residence_sido',
+        aggregate: null,
+        threshold: { op: '==', value: '제주특별자치도', unit: null, ref: null },
+        userValue: '제주특별자치도',
+        baseDate: NOTICE_DATE_BASE,
+      },
+    }),
+  ],
+  postApplyConditions: [
+    {
+      conditionId: 'R-keep-homeless',
+      itemCode: 'HOUSING',
+      sourceLabel: '계약할 때까지 무주택을 유지해야 합니다',
+      evidenceCount: 1,
+    },
+    {
+      conditionId: 'R-vacate-public',
+      itemCode: 'CONTRACT_HISTORY',
+      sourceLabel: '입주 전까지 기존 공공임대주택을 비워야 합니다',
+      evidenceCount: 1,
+    },
+  ],
+};
+
+const GENERAL_YOUTH_CONDITIONS: ConditionsResponse = {
+  evaluationId: 'eval-general-youth',
+  basis: BASIS,
+  // 2순위는 부모 소득을 몰라 판정하지 못했고, 3순위로 신청할 수 있다.
+  rankGroups: [
+    { rank: 2, result: 'NEEDS_INPUT', isBest: false },
+    { rank: 3, result: 'ELIGIBLE', isBest: true },
+  ],
+  conditions: [
+    AGE_MET,
+    HOUSING_MET,
+    INCOME_MET,
+    ASSET_MET,
+    createCondition({
+      conditionId: 'R-rank2-parent-income',
+      scope: { kind: 'RANK', rank: 2 },
+      itemCode: 'INCOME',
+      subjectLabel: '2순위 신청자',
+      sourceLabel: '본인과 부모의 월평균소득 합계가 100% 이하',
+      target: 'PARENT',
+      result: 'NEEDS_INPUT',
+      missingFields: [{ field: 'monthly_income', relation: 'PARENT' }],
+      nextAction: { type: 'INPUT', questionIds: ['Q-parent-income'] },
+    }),
+  ],
+  postApplyConditions: PRIORITY_YOUTH_CONDITIONS.postApplyConditions,
+};
+
+const INCOME_OVER_CONDITIONS: ConditionsResponse = {
+  ...PRIORITY_YOUTH_CONDITIONS,
+  rankGroups: [{ rank: 1, result: 'INELIGIBLE', isBest: true }],
+  conditions: PRIORITY_YOUTH_CONDITIONS.conditions.map((condition) =>
+    condition.conditionId === 'R-income'
+      ? {
+          ...condition,
+          result: 'NOT_MET',
+          comparison: condition.comparison && { ...condition.comparison, userValue: 5200000 },
+        }
+      : condition,
+  ),
+};
+
+/** 판정 기록 id별 A3 응답. 해당 여부가 MATCH가 아닌 경로는 조건 목록을 쓰지 않아 비워 둔다. */
+export function findMockConditions(
+  evaluationId: string,
+  scenario: MockAnalysisScenarioKey,
+): ConditionsResponse {
+  if (evaluationId === 'eval-priority-youth') {
+    return scenario === 'incomeOver' ? INCOME_OVER_CONDITIONS : PRIORITY_YOUTH_CONDITIONS;
+  }
+  if (evaluationId === 'eval-general-youth') {
+    return GENERAL_YOUTH_CONDITIONS;
+  }
+  return { evaluationId, basis: BASIS, rankGroups: [], conditions: [], postApplyConditions: [] };
+}

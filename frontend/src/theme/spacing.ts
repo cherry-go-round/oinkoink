@@ -101,4 +101,8 @@ export const sizes = {
   analysisHeroMascot: 96,
   detailTabHeight: 48,
   comparisonLabelWidth: 56,
+  stepDot: 24,
+  stepDotIcon: 12,
+  stepLine: 2,
+  rowExpandIcon: 16,
 } as const;

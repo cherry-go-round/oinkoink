@@ -18,6 +18,7 @@ export const colors = {
   tabTrack: '#E0E5ED', // 공고 목록 상태 탭의 비활성 밑줄(Figma `354:255`)
   surface: '#FFFFFF',
   overlay: 'rgba(0, 0, 0, 0.32)', // 시트 뒤 어두운 막
+  stepNeed: '#DCE6FF', // 선정 과정 점 · 할 일이 남은 단계(연파랑)
   toastBackground: 'rgba(48, 56, 68, 0.94)', // 토스트 바탕(Figma `752:1629`)
   statusSuccess: '#227552',
   statusSuccessBg: '#EAF5EF',
@@ -46,3 +47,6 @@ export const menuShadow = '0px 4px 16px 0px rgba(15, 23, 41, 0.12)';
 
 // 원문 뷰어 아래 근거 시트의 그림자(Figma 0 -4 16 rgba(0,0,0,0.12)).
 export const sheetShadow = '0px -4px 16px 0px rgba(0, 0, 0, 0.12)';
+
+// 조건 줄의 작은 흰 [입력하기] 버튼 그림자(Figma 0 1 3 rgba(0,0,0,0.06)).
+export const inputButtonShadow = '0px 1px 3px 0px rgba(0, 0, 0, 0.06)';

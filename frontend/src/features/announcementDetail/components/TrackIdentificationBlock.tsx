@@ -5,6 +5,7 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { getComparisonText, getConditionName } from '../labels';
+import { InputButton } from './InputButton';
 import type { AnalysisTrack } from '../types';
 
 interface TrackIdentificationBlockProps {
@@ -45,9 +46,7 @@ export function TrackIdentificationBlock({
           <View style={styles.list}>
             <Text style={styles.rowName}>유형 확인에 필요한 정보</Text>
             {/* TODO(4.4): 추가 질문 시트가 생기면 nextAction.questionIds로 연다. */}
-            <Pressable accessibilityRole="button" onPress={onInputPress} style={styles.inputButton}>
-              <Text style={styles.inputLabel}>입력하기</Text>
-            </Pressable>
+            <InputButton onPress={onInputPress} />
           </View>
           <Text style={styles.locked}>유형을 확인해야 순위와 가점을 볼 수 있어요.</Text>
         </View>
@@ -58,7 +57,7 @@ export function TrackIdentificationBlock({
           <Text style={[styles.result, styles.errorResult]}>이 유형으로는 신청할 수 없어요</Text>
           <View style={styles.list}>
             {track.trackResult.blockingConditions.map((condition) => {
-              const comparison = getComparisonText(condition);
+              const comparison = getComparisonText(condition.comparison, condition.sourceLabel);
               return (
                 <View key={condition.conditionId} style={styles.blocking}>
                   <Text style={styles.rowName}>{getConditionName(condition)}</Text>
@@ -128,16 +127,6 @@ const styles = StyleSheet.create({
   rowName: {
     ...textStyles.body14Medium,
     color: colors.textPrimary,
-  },
-  inputButton: {
-    paddingHorizontal: spacing[12],
-    paddingVertical: fineSpacing[6],
-    borderRadius: radius[8],
-    backgroundColor: colors.surface,
-  },
-  inputLabel: {
-    ...textStyles.caption12Bold,
-    color: colors.textAccent,
   },
   comparisonLine: {
     flexDirection: 'row',
