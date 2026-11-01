@@ -2,7 +2,8 @@
 
 순위 묶음은 183 R1을 따른다. 같은 묶음의 순위 부여(ASSIGN_RANK) 규칙끼리 OR로 먼저 합치고,
 그 값을 공통 필수 조건·그 묶음의 다른 필수 조건과 AND로 합친다(D1 순서). 종합에 반영하지
-않는 조건(counted false)과 해당 없음은 빼고 본다.
+않는 조건(counted false)과 해당 없음은 빼고 본다. 조건 결과는 효과를 반영한 요건 통과 여부라
+금지 규칙(CANNOT_APPLY·VOID)도 같은 AND로 합친다(233, `evaluate.evaluate_rule`).
 """
 
 from __future__ import annotations

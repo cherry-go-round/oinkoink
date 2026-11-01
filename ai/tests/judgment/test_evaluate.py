@@ -269,6 +269,96 @@ def test_self_check_answers() -> None:
     assert e.result == "NOT_MET"
 
 
+# ---- 효과·칸 읽기(233) ------------------------------------------------------
+
+
+def _effect(kind: str) -> dict:
+    return {"kind": kind, "value": None, "formula": None}
+
+
+def _answer(value: str, rule_id: str = "R-M08-04") -> JudgmentContext:
+    return make_context(extra={"self_check_answers": {rule_id: value}})
+
+
+@pytest.mark.parametrize("kind", ["CANNOT_APPLY", "VOID"])
+def test_blocking_effect_turns_true_condition_into_not_met(kind: str) -> None:
+    """금지 효과는 조건(금지 상태)이 참이면 막힘(NOT_MET), 거짓이면 통과(MET)다."""
+    married = cmp(user("is_married"), "==", const(True))
+    rule = Rule.model_validate(_jeju_rule("R-M08-02", effect=_effect(kind), condition=married))
+    assert evaluate_rule(rule, make_context(facts={"is_married": False})).result == "MET"
+    assert evaluate_rule(rule, make_context(facts={"is_married": True})).result == "NOT_MET"
+    assert evaluate_rule(rule, make_context(facts={})).result == "NEEDS_INPUT"
+
+
+def test_self_check_yes_means_question_is_true() -> None:
+    """예 = 질문 문장이 사실 = 조건 참. "외국인입니까?"(신청 불가)는 아니오면 통과, 예면 막힘."""
+    question = "신청자 본인은 외국인입니까?"
+    rule = Rule.model_validate(
+        _jeju_rule("R-M08-04", effect=_effect("CANNOT_APPLY"), self_check_question=question)
+    )
+    assert evaluate_rule(rule, _answer("NO")).result == "MET"
+    assert evaluate_rule(rule, _answer("YES")).result == "NOT_MET"
+    e = evaluate_rule(rule, _answer("UNKNOWN"))
+    assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("USER_UNKNOWN",))
+
+
+def test_certainty_overlay_applies_after_effect() -> None:
+    """확정도 NEEDS_REVIEW 금지 규칙은 통과(MET)를 확인 필요로 덮고 막힘은 그대로 둔다(D12)."""
+    rule = Rule.model_validate(
+        _jeju_rule("R-M08-04", effect=_effect("CANNOT_APPLY"), certainty="NEEDS_REVIEW")
+    )
+    e = evaluate_rule(rule, _answer("NO"))
+    assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("NO_EVIDENCE",))
+    assert evaluate_rule(rule, _answer("YES")).result == "NOT_MET"
+
+
+def test_conflict_group_compares_results_after_effect() -> None:
+    """통과 조건 "외국인이 아닙니까?" 예와 신청 불가 "외국인입니까?" 아니오는 같은 결과다(D11)."""
+    sample = build_case_input(BASE_CASE)
+    allowed = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-04")
+    allowed["conflict_group"] = "CG-1"
+    banned = copy.deepcopy(allowed) | {
+        "rule_id": "R-M08-91",
+        "source_order": 91,
+        "effect": _effect("CANNOT_APPLY"),
+    }
+    sample["rule"].append(banned)
+    answers = {"R-M08-04": "YES", "R-M08-91": "NO"}
+    ctx = make_context(sample=sample, extra={"self_check_answers": answers})
+    pair = [
+        e
+        for e in evaluate_track_rules(ctx, allowed["apply_track_id"])
+        if e.rule.conflict_group == "CG-1"
+    ]
+    assert [e.result for e in pair] == ["MET", "MET"]
+    assert all("CONFLICT_SAME_RESULT" in e.tags for e in pair)
+
+
+@pytest.mark.parametrize("kind", ["NOT_SELECTABLE", "OTHER"])
+def test_undefined_effects_are_unsupported(kind: str) -> None:
+    rule = Rule.model_validate(_jeju_rule("R-M08-02", effect=_effect(kind)))
+    e = evaluate_rule(rule, make_context())
+    assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("UNSUPPORTED",))
+
+
+def test_self_in_scope_reads_own_house_field() -> None:
+    """세대범위의 본인은 세대원 칸 owns_house를 본인 칸 owns_house_self로 읽는다(170 원인 A)."""
+    where = cmp({"member": "owns_house"}, "==", const(False))
+    owns = {"quantify": "all", "scope": "HS-M08-self-parents", "where": where}
+    parents = [parent("M1", owns_house=False)]
+    assert run(owns, make_context(facts={"owns_house_self": False}, members=parents))[0] == "MET"
+    assert run(owns, make_context(facts={"owns_house_self": True}, members=parents))[0] == "NOT_MET"
+    missing = run(owns, make_context(facts={}, members=parents))
+    assert missing == ("NEEDS_INPUT", ("FIELD_MISSING",), ("owns_house_self",))
+
+
+def test_member_relation_reads_contract_relation() -> None:
+    """세대원 조건의 relation은 사실 칸이 아니라 members[].relation이다(170 원인 H)."""
+    where = cmp({"member": "relation"}, "==", const("PARENT"))
+    expr = {"quantify": "any", "scope": "HS-M08-parents", "where": where}
+    assert run(expr, make_context(members=[parent("M1")]))[0] == "MET"
+
+
 def test_apply_date_base_date_tags_today_apply() -> None:
     rule = Rule.model_validate(_jeju_rule("R-M08-03", base_date={"context": "apply_date"}))
     assert "TODAY_APPLY" in evaluate_rule(rule, make_context()).tags
