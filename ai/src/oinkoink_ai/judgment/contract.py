@@ -25,7 +25,10 @@ ReasonCode = Literal[
     "HISTORY_NOT_SET",
     "USER_UNKNOWN",
     "CLAUSE_CONFLICT",
+    # 확정도 NEEDS_REVIEW 규칙이 충족돼도 확인 필요로 덮을 때: 원문 해석이 확실하지 않음(D12, 180)
+    "CLAUSE_UNCERTAIN",
     "REF_UNRESOLVED",
+    # 근거가 확인되지 않음: 검증된 규칙이 없는 경로, 숫자·근거가 원문에 없는 검증 실패 규칙
     "NO_EVIDENCE",
     "BASE_DATE_UNKNOWN",
     "SCHEMA_INVALID",
@@ -39,6 +42,7 @@ REASON_SIDE = {
     "HISTORY_NOT_SET": 0,
     "USER_UNKNOWN": 0,
     "CLAUSE_CONFLICT": 1,
+    "CLAUSE_UNCERTAIN": 1,
     "REF_UNRESOLVED": 1,
     "NO_EVIDENCE": 1,
     "BASE_DATE_UNKNOWN": 1,

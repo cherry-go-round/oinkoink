@@ -17,6 +17,7 @@ final class JudgmentPhrases {
         Map.entry("HISTORY_NOT_SET", "신청 이력이 있는지 알려 주세요"),
         Map.entry("USER_UNKNOWN", "확인 후 입력해 주세요"),
         Map.entry("CLAUSE_CONFLICT", "공고문에 서로 다른 기준이 있어요"),
+        Map.entry("CLAUSE_UNCERTAIN", "공고문 해석이 확실하지 않아 원문 확인이 필요해요"),
         Map.entry("REF_UNRESOLVED", "공고문의 별표·Q&A를 직접 확인해 주세요"),
         Map.entry("NO_EVIDENCE", "공고문에서 이 기준을 찾지 못했어요"),
         Map.entry("SCHEMA_INVALID", "이 조건은 자동으로 확인하지 못했어요"),

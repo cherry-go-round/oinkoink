@@ -256,8 +256,8 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
         and rule.conflict_group is None
         and outcome.result == "MET"
     ):
-        # 확정도 NEEDS_REVIEW 규칙으로는 지원 가능을 내지 않는다(D12). 사유 코드는 -270 Q2 임시
-        outcome = Outcome("NEEDS_REVIEW", ("NO_EVIDENCE",))
+        # 확정도 NEEDS_REVIEW 규칙으로는 지원 가능을 내지 않는다(D12). 사유는 해석 불확실(180)
+        outcome = Outcome("NEEDS_REVIEW", ("CLAUSE_UNCERTAIN",))
 
     tags: list[Tag] = []
     if outcome.result in DECIDED:
