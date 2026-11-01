@@ -11,6 +11,9 @@
   `--s3`면 실제 S3(`S3_BUCKET`)에 쓴다(개발 서버 DB에 넣을 때, 230). `--save-db`면
   `POSTGRES_*` DB에 저장한다. GMS 응답은 `--store-dir/llm-cache/`에 두고 같은 요청이면 다시
   쓴다(`llm_cache.py`). 공고당 크레딧 상한은 `--credit-limit`로 이번 실행만 바꿀 수 있다.
+- `collect-lh --from YYYY-MM-DD --to YYYY-MM-DD`: LH 공고를 받아 원본을 `--store-dir` 폴더
+  (`--s3`면 실제 S3)의 `raw/`에 두고 수집 결과를 `--out` JSON에 쓴다(279). 공공데이터포털·LH
+  첨부 서버만 부르고 DB에는 쓰지 않는다. 손으로 실제 API를 확인할 때 쓴다.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ from typing import Any
 
 import psycopg
 
+from oinkoink_ai.collect import LHCollector, LHNoticeClient, collect_notices
 from oinkoink_ai.core.config import Settings, get_settings
 from oinkoink_ai.core.logging import configure_logging
 from oinkoink_ai.core.upstage import UpstageClient
@@ -182,6 +186,39 @@ def run_local(
     return 0 if run.status == "SAVED" else 3
 
 
+def run_collect_lh(
+    start: date,
+    end: date,
+    *,
+    settings: Settings,
+    upp_types: Sequence[str],
+    store_dir: Path,
+    out_path: Path,
+    use_s3: bool = False,
+    limit: int | None = None,
+) -> int:
+    """LH 공고를 받아 원본을 저장소 `raw/`에 두고 수집 결과를 `out_path`에 쓴다. DB는 안 쓴다."""
+    store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
+    with LHNoticeClient(settings) as client:
+        collector = LHCollector(client, upp_types=upp_types)
+        result = collect_notices(collector, store, start, end, limit=limit)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        json.dumps(result.to_json_dict(), ensure_ascii=False, indent=2, default=str),
+        encoding="utf-8",
+    )
+    logger.info(
+        "collect-lh %s~%s: 공고 %d건, 수집시도 %d건 → %s",
+        start,
+        end,
+        len(result.notices),
+        len(result.attempts),
+        out_path,
+    )
+    return 3 if result.is_list_failed else 0
+
+
 def load_manifest(path: Path) -> NoticeSource:
     """`run-local` 목록 파일(JSON) → NoticeSource. 파일 경로는 목록 파일 기준 상대 경로다."""
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
@@ -235,12 +272,35 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="",
         help="--replay와 함께: 실제 GMS로 부를 묶음 id(쉼표로 구분). 예: SELECTION",
     )
+    collect = commands.add_parser(
+        "collect-lh", help="LH 공고 수집(공공데이터포털·LH 첨부 서버만, DB 안 씀)"
+    )
+    collect.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
+    collect.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
+    collect.add_argument(
+        "--types", default="06,13", help="상위 유형 코드(쉼표). 06 임대, 13 주거복지"
+    )
+    collect.add_argument("--limit", type=int, help="앞에서부터 이만큼만 상세·첨부를 받는다")
+    collect.add_argument("--store-dir", type=Path, default=Path(".local-store"))
+    collect.add_argument("--out", type=Path, default=Path(".local-runs/collect-lh.json"))
+    collect.add_argument("--s3", action="store_true", help="원본을 실제 S3에 쓴다")
     args = parser.parse_args(argv)
     if args.command == "run-local" and args.live and args.replay is None:
         parser.error("--live는 --replay와 함께 쓴다")
 
     settings = get_settings()
     configure_logging(settings.log_level, settings.list_secret_values())
+    if args.command == "collect-lh":
+        return run_collect_lh(
+            args.start,
+            args.end,
+            settings=settings,
+            upp_types=[t for t in args.types.split(",") if t],
+            store_dir=args.store_dir,
+            out_path=args.out,
+            use_s3=args.s3,
+            limit=args.limit,
+        )
     if args.command == "run-local":
         return run_local(
             args.manifest,
