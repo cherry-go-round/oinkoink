@@ -20,6 +20,13 @@ V<yyyyMMddHHmm>__<설명>.sql
 - 테이블은 마이그레이션으로만 만든다. Hibernate는 `ddl-auto: validate`라 엔티티와 테이블이 어긋나면 앱 시작에 실패한다. 엔티티를 추가·변경하는 MR에는 대응하는 마이그레이션을 함께 넣는다.
 - `public`이 아닌 스키마(예: ai)를 쓰는 티켓은 해당 마이그레이션에서 `create schema`와 권한을 직접 다룬다.
 
+## 공급 유형 매핑 (S15P31A303-297)
+
+`supply_type_mapping`의 행은 마이그레이션으로 넣는다. 첫 데이터는 `V202611011900__seed_supply_type_mapping.sql`이다.
+
+- `supply_type_key`는 AI 추출 계약의 `product_key`와 같게 쓴다. AI 저장 코드는 공고를 저장할 때만 같은 키의 매핑에 연결하므로, 매핑을 추가하는 파일에서 이미 저장된 공고도 함께 연결한다(첫 파일의 `UPDATE` 참고).
+- `judgment_enabled`는 기본 `false`로 넣는다. 판정을 여는 유형은 실제 추출 규칙으로 판정을 대조한 결과(S15P31A303-283 등)를 근거로 새 파일에서 켠다. 개발 서버에서 확인용으로 켤 때는 소유자 계정으로 바꾸고 해당 티켓의 결과 문서에 남긴다.
+
 ## 계정과 권한 (S15P31A303-158)
 
 마이그레이션은 소유자 계정(개발 서버 `oinkoink`)으로 돌고, 앱은 권한이 좁은 계정으로 붙는다. 권한은 `V202610301100__create_db_roles.sql`에 있고, `ai_api`의 공고 테이블·매핑표 SELECT는 `V202610301254__grant_ai_api_notice_select.sql`(-276 판정 DB 로더)이 더했다.

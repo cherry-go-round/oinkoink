@@ -36,7 +36,7 @@
 - 공개(`activate_notice_revision`)한 차수의 행은 DB 트리거가 추가·수정·삭제를 막는다. 다시 추출하면 새 차수로 저장하고 이전 차수·이전 버전은 남는다.
 - 같은 판본을 다시 저장하면 수집·게시 상태와 `payload_json`만 최신 값으로 바꾼다. 소속·순서가 다르거나, 같은 조항 id에 다른 원문, 같은 문서 id에 다른 파일 해시가 오면 `NoticeStoreError`다.
 - FAILED 차수는 저장만 하고 공개하지 않는다.
-- 공급 유형 매핑(`supply_type_mapping`)은 운영 설정이라 만들지 않는다. 같은 `product_key` 행이 있으면 공고에 연결만 한다.
+- 공급 유형 매핑(`supply_type_mapping`)은 운영 설정이라 만들지 않는다. 같은 `product_key` 행이 있으면 공고에 연결만 한다. 매핑 행은 backend Flyway 마이그레이션이 넣고, 넣을 때 이미 저장된 공고도 연결한다(-297, `backend/src/main/resources/db/migration/README.md` "공급 유형 매핑"). 판정 개방(`judgment_enabled`)은 기본 false다.
 
 ## 여기에 두는 것
 
