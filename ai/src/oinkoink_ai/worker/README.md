@@ -13,7 +13,8 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 | 파일 | 내용 |
 | --- | --- |
 | `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST \| collect-lh …]` |
-| `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(수집기 279가 만든다) |
+| `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(배치 흐름이 수집 결과로 만든다). `extra_documents`(양식·단지 이미지·카탈로그)는 파싱하지 않고 문서 행으로만 저장한다 |
+| `batch.py` | `run_batch(job, …)`: 배치 한 번(294). 기관 수집 → 상품 분류 → 공고별 `run_notice` → 수집시도·요약 → `finish_batch_job`. 아래 "배치 흐름" |
 | `llm_cache.py` | `run-local` 전용 GMS 응답 기록(230). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다 |
 
 ### `serve` (기본, 컨테이너 명령)
@@ -24,7 +25,21 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
   - 배포는 이 종료를 실패로 보고 이전 버전으로 되돌린다.
 - `WORKER_POLL_SECONDS`(기본 30)마다 대기 배치를 본다. 실행 중의 DB 오류는 기록만 하고 다음 차례에 다시 본다.
 - SIGTERM·Ctrl+C를 받으면 지금 배치를 마치고 나간다.
-- **배치 흐름(S15P31A303-294) 전**이라, 가져간 배치는 "처리할 공고 없음" summary로 바로 DONE이 된다. 수집기(`collect/`, 279)는 있지만 수집 결과를 DB에 넣고 공고별 `run_notice`로 넘기는 일(스레드 2~4개, 같은 공고 그룹 순서)은 294에서 한다.
+- `DATA_GO_KR_KEY`(LH 목록·상세 API)도 시작 검사에 들어간다(294). 서버 `ai-worker.env`에 없으면 배포가 실패로 되돌아간다.
+- 가져간 배치는 `batch.run_batch`가 돈다(아래 "배치 흐름"). 배치가 예상하지 못한 예외로 끝나면 FAILED(오류 칸은 예외 이름만)로 닫아 RUNNING으로 남기지 않는다.
+
+### 배치 흐름 (`batch.py`, 294)
+
+1. 기관 수집기 목록을 차례로 돈다. 지금은 LH(`LHCollector`, 유형 06·13)만.
+2. LH 목록을 `오늘(KST) - BATCH_COLLECT_DAYS`(기본 14일) ~ 오늘로 받는다. 목록 단계에서 이미 저장한 게시글(`notice.agency` + `original_source_notice_id`)과 상품을 못 정한 게시글(UNCLASSIFIED, `collect/products.py`가 목록 유형 코드·제목으로 판단)을 거른다. 남은 게시글 중 `BATCH_MAX_NOTICES`(기본 5)건만 상세·첨부를 받는다. 처리하지 않을 공고의 첨부를 매 배치 다시 받지 않게 하려는 것이다. 정정 감지는 별도 티켓이라 정정공고는 새 게시글로 들어온다.
+3. 수집상태가 COMPLETE인 공고만 처리한다. 상세 실패·첨부 누락은 저장하지 않아 다음 배치가 다시 받는다.
+4. 배치 크레딧 상한(`BATCH_CREDIT_LIMIT` 기본 100,000 추정 크레딧) 안에서 공고마다 `NoticeSource`를 만들어 `run_notice`를 돌고 저장한다(공고 1건 = 트랜잭션 1개). 상한을 넘은 공고는 처리하지 않는다(다음 배치가 다시 만난다).
+   - 식별값: `N-{기관}-{게시글 id}`, `NV-{기관}-{게시글 id}-1`, `source_post_key = {기관}:{게시글 id}`.
+   - 파싱 입력: 받은 `ANALYZE`·`NOTICE_FALLBACK` 첨부 중 양식(FORM)이 아닌 것. 바이트는 저장소 `raw/`에서 읽는다.
+   - 문서 행만: 양식·단지 이미지·카탈로그(받지 않았으면 `s3_key` NULL, 형식은 파일명으로 짐작).
+5. 공고 하나의 처리 오류는 그 공고만 `failed`로 세고 계속한다. 다시 보내도 같은 외부 오류(GMS·Upstage 400·401 등)와 목록 실패는 배치를 FAILED로 끝낸다.
+6. 수집시도를 `batch_job_id`(저장한 공고면 `notice_version_id`도)와 함께 넣고, 요약(`listed`·`skipped_saved`·`unclassified`·`candidates`·`collect_*`·`processed`·`saved_*`·`deferred`·`deferred_by_limit`·`failed`·`est_credits`)으로 배치를 끝낸다.
+- 공고는 한 번에 하나씩 처리한다. 스레드 2~4개 병렬은 S15P31A303-305.
 
 ### `run-local` (개발·제주 실행)
 
@@ -48,7 +63,7 @@ uv run --env-file .env python -m oinkoink_ai.worker collect-lh --from 2026-10-01
 ```
 
 - 공공데이터포털 LH 목록·상세 API와 LH 첨부 서버만 부른다(크레딧 없음). `DATA_GO_KR_KEY`가 필요하다.
-- 원본은 `--store-dir`(또는 `--s3`면 실제 S3)의 `raw/`에, 수집 결과(공고·첨부·수집시도)는 `--out` JSON에 쓴다. DB에는 쓰지 않는다(294).
+- 원본은 `--store-dir`(또는 `--s3`면 실제 S3)의 `raw/`에, 수집 결과(공고·첨부·수집시도)는 `--out` JSON에 쓴다. DB에는 쓰지 않는다(DB 저장은 배치 흐름 `serve`).
 - `--types`는 상위 유형 코드(기본 `06,13`), `--limit`은 앞에서부터 상세·첨부를 받을 공고 수다. 목록이 실패하면 코드 3으로 끝난다.
 
 ## 공고 1건 순서 (`run_notice`)
@@ -80,5 +95,5 @@ uv run --env-file .env python -m oinkoink_ai.worker collect-lh --from 2026-10-01
 ## 두지 않는 것
 
 - 단계별 실제 처리 코드 → 각 단계 폴더. worker는 순서와 실패 처리만 맡는다.
-- HTTP 라우터 → `api/`(배치 트리거 `POST /internal/batches`는 별도 티켓).
+- HTTP 라우터 → `api/`(배치 트리거 `POST /internal/batches`는 `api/batches.py`).
 - 수집(목록·상세·첨부 받기, 정정 감지) → `collect/`(279).

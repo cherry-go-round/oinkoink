@@ -1491,12 +1491,28 @@
           "type": "string"
         },
         "s3_key": {
-          "title": "S3 Key",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "S3 Key"
         },
         "content_hash": {
-          "title": "Content Hash",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Hash"
         },
         "page_count": {
           "anyOf": [
@@ -1547,8 +1563,6 @@
         "file_format",
         "source_label",
         "source_url",
-        "s3_key",
-        "content_hash",
         "collected_at"
       ],
       "title": "Document",

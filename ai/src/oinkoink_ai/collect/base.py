@@ -86,11 +86,14 @@ def collect_notices(
     end: date,
     *,
     limit: int | None = None,
+    skip: Callable[[ListedNotice], bool] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> CollectResult:
     """기간 안 게시글을 모아 원본을 S3 `raw/`에 두고 결과를 돌려준다. DB에는 쓰지 않는다.
 
     공고 하나·첨부 하나가 실패해도 나머지는 계속한다. 목록부터 실패하면 공고 없이 수집시도만 남는다.
+    `skip`이 참인 게시글(이미 저장한 공고, 294)은 상세·첨부를 받지 않는다. `limit`은 건너뛴 뒤
+    센다.
     """
     attempts: list[CollectAttempt] = []
     try:
@@ -100,6 +103,9 @@ def collect_notices(
         attempts.append(_attempt(collector, CollectTarget.LIST, None, collector.list_url, error))
         return CollectResult(notices=[], attempts=attempts)
     attempts.append(_attempt(collector, CollectTarget.LIST, None, collector.list_url))
+    flags = [skip(n) if skip is not None else False for n in listings]
+    skipped = [n.source_notice_id for n, flag in zip(listings, flags, strict=True) if flag]
+    listings = [n for n, flag in zip(listings, flags, strict=True) if not flag]
     if limit is not None:
         listings = listings[:limit]
 
@@ -111,7 +117,7 @@ def collect_notices(
         sum(n.collect_status is CollectStatus.ATTACHMENT_MISSING for n in notices),
         sum(n.collect_status is CollectStatus.DETAIL_FAILED for n in notices),
     )
-    return CollectResult(notices=notices, attempts=attempts)
+    return CollectResult(notices=notices, attempts=attempts, skipped_notice_ids=skipped)
 
 
 def _collect_notice(

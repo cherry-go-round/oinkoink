@@ -11,8 +11,8 @@
 | `rows.py` | `ExtractionResult` ↔ 테이블 행 변환. DB 없이 도는 순수 함수(`build_result_rows`, `build_extraction_result`). 객체 ↔ 테이블 칸 대응표(`OBJECT_SPECS`)가 여기 있다 |
 | `notice_store.py` | 공고 버전 1개 × 차수 1개 저장(`save_notice_revision`)과 되읽기(`get_extraction_result`) |
 | `bundle_store.py` | 판정 API용 공고 한 버전 번들 읽기(`find_notice_bundle`, 276). 공개된 현재 차수 + 매핑표 `judgment_enabled`. 읽기만 한다 |
-| `jobs.py` | 배치 작업 넣기·가져가기·끝내기(`create_batch_job`, `start_next_batch_job`, `finish_batch_job`). 실행 흐름은 229 |
-| `collect_store.py` | 수집시도 한 건 더하기(`append_collect_attempt`). 수집 흐름은 `collect/`(279) |
+| `jobs.py` | 배치 작업 넣기·가져가기·끝내기(`create_batch_job`, `start_next_batch_job`, `finish_batch_job`), 배치 API 접수(`create_batch_job_if_idle`: 같은 slot_key는 기존 행, 진행 중 배치가 있으면 `BatchJobBusyError`). 실행 흐름은 `worker/batch.py`(294) |
+| `collect_store.py` | 수집시도 한 건 더하기(`append_collect_attempt`), 공급 유형 매핑 읽기(`list_supply_type_mappings`), 이미 저장한 게시글 id(`list_saved_source_notice_ids`). 수집 흐름은 `collect/`(279), 배치 흐름은 `worker/batch.py`(294) |
 
 ## DB 테이블
 
@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | notice_version | `notice` + `notice_version` | 공고 식별값 `N-…`은 `notice.service_notice_id`, 게시글 키는 `notice_version.source_notice_id` |
 | (차수) | `notice_revision` | 처리 결과·실패 단계·보조 객체 JSON |
-| document | `notice_document` | 처리 상태는 파싱 결과 키가 있으면 `PARSED`, 없으면 `COLLECTED` |
+| document | `notice_document` | 처리 상태는 파싱 결과 키가 있으면 `PARSED`, 없으면 `COLLECTED`. 받지 않은 첨부는 `s3_key`·`content_hash` NULL(294) |
 | clause | `source_evidence` | 위치 칸은 `locator_json`. 처음 생긴 차수에만 넣는다 |
 | apply_track · recruit_unit(+house) · supply_allocation · rule · doc_requirement · schedule_item · rent_condition · notice_action · duplicate_restriction | `rows.OBJECT_SPECS` 표 | 주택은 `recruitment_unit.houses_json`. 일정 시작·끝은 날짜·시각 컬럼(한국 시간) |
 | recruit_group · selection_method · household_scope · lookup_table · conversion_rule | `notice_revision.supporting_objects_json` | 객체 그대로(근거 id 포함) |

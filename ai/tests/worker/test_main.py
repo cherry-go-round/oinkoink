@@ -9,7 +9,7 @@ import pytest
 
 from oinkoink_ai.core.config import Settings
 from oinkoink_ai.schema.codes import DocumentKind, FileFormat
-from oinkoink_ai.store.jobs import BatchJobKind, create_batch_job
+from oinkoink_ai.store.jobs import BatchJobKind, create_batch_job, finish_batch_job
 from oinkoink_ai.worker.__main__ import (
     EXIT_CONFIG,
     EXIT_DB,
@@ -24,6 +24,7 @@ def _settings(**values) -> Settings:
         gms_api_key="test-gms-key",
         upstage_api_key="test-upstage-key",
         postgres_password="test-only-password",
+        data_go_kr_key="test-data-go-kr-key",
         aws_access_key_id="test-aws-id",
         aws_secret_access_key="test-aws-secret",
         s3_bucket="test-bucket",
@@ -67,17 +68,50 @@ def test_serve_keeps_running_after_db_error_in_loop() -> None:
 
 
 @pytest.mark.db
-def test_serve_finishes_queued_job(conn) -> None:
+def test_serve_runs_queued_job(conn) -> None:
     job = create_batch_job(conn, BatchJobKind.DAILY, "DAILY:2026-10-30")
+    seen = []
+
+    def run_job(settings, started, connect):
+        seen.append(started.batch_job_id)
+        with connect(settings) as c:
+            finish_batch_job(c, started.batch_job_id, {"processed": 0})
+
     code = serve(
-        _settings(), stop=threading.Event(), connect=lambda _: nullcontext(conn), max_ticks=1
+        _settings(),
+        stop=threading.Event(),
+        connect=lambda _: nullcontext(conn),
+        run_job=run_job,
+        max_ticks=1,
     )
     row = conn.execute(
-        "SELECT status, summary_json FROM batch_job WHERE batch_job_id = %s", (job.batch_job_id,)
+        "SELECT status FROM batch_job WHERE batch_job_id = %s", (job.batch_job_id,)
     ).fetchone()
 
-    assert code == 0
-    assert row["status"] == "DONE" and row["summary_json"]["processed"] == 0
+    assert code == 0 and seen == [job.batch_job_id]
+    assert row["status"] == "DONE"
+
+
+@pytest.mark.db
+def test_serve_closes_job_that_raised(conn) -> None:
+    """배치가 예외로 끝나도 RUNNING으로 남기지 않고 FAILED(예외 이름만)로 닫는다."""
+    job = create_batch_job(conn, BatchJobKind.DAILY, "DAILY:2026-10-31")
+
+    def run_job(settings, started, connect):
+        raise RuntimeError("secret-looking message")
+
+    serve(
+        _settings(),
+        stop=threading.Event(),
+        connect=lambda _: nullcontext(conn),
+        run_job=run_job,
+        max_ticks=1,
+    )
+    row = conn.execute(
+        "SELECT status, error FROM batch_job WHERE batch_job_id = %s", (job.batch_job_id,)
+    ).fetchone()
+
+    assert row["status"] == "FAILED" and row["error"] == "RuntimeError"
 
 
 def test_load_manifest(tmp_path: Path) -> None:

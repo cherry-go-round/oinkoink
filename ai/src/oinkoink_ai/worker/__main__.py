@@ -1,8 +1,8 @@
 """ai-worker 진입점. `python -m oinkoink_ai.worker [serve | run-local …]`.
 
 - `serve`(기본): 계속 떠 있으면서 몇십 초마다 대기 배치(batch_job)를 하나씩 가져간다(10/29 B안).
-  수집기(S15P31A303-279)가 생기기 전이라 가져간 배치는 "처리할 공고 없음"으로 바로 끝낸다.
-  실제 배치 흐름(수집 → 공고별 run_notice, 스레드 2~4개)은 별도 티켓이다.
+  가져간 배치는 `batch.run_batch`가 수집 → 상품 분류 → 공고별 run_notice로 돈다(294). 배치가
+  예상하지 못한 예외로 끝나면 그 배치를 FAILED로 닫는다(RUNNING으로 남기지 않는다).
   시작할 때 필요한 환경 변수가 비었거나 DB에 붙지 못하면 0이 아닌 코드로 끝난다(배포가 실패로
   보고 이전 버전으로 되돌린다). 실행 중의 DB 오류는 기록만 하고 다음 차례에 다시 해 본다.
   종료 신호(SIGTERM·Ctrl+C)를 받으면 지금 하던 배치를 마치고 나간다.
@@ -29,6 +29,7 @@ from contextlib import AbstractContextManager
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import psycopg
 
@@ -47,9 +48,10 @@ from oinkoink_ai.schema.codes import (
     SupplyFrame,
 )
 from oinkoink_ai.store.db import open_connection
-from oinkoink_ai.store.jobs import finish_batch_job, start_next_batch_job
+from oinkoink_ai.store.jobs import BatchJob, finish_batch_job, start_next_batch_job
 from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
+from oinkoink_ai.worker.batch import BatchLimits, run_batch
 from oinkoink_ai.worker.llm_cache import CachedLLM, RecordedLLM
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
@@ -63,9 +65,10 @@ logger = logging.getLogger("oinkoink_ai.worker")
 
 EXIT_CONFIG = 2
 EXIT_DB = 1
-_NO_COLLECTOR = "수집기(S15P31A303-279) 전이라 처리할 공고가 없다"
+KST = ZoneInfo("Asia/Seoul")
 
 type Connect = Callable[[Settings], AbstractContextManager[psycopg.Connection]]
+type RunJob = Callable[[Settings, BatchJob, Connect], object]
 
 
 def list_missing_settings(settings: Settings) -> list[str]:
@@ -74,6 +77,7 @@ def list_missing_settings(settings: Settings) -> list[str]:
         "GMS_API_KEY": settings.gms_api_key,
         "UPSTAGE_API_KEY": settings.upstage_api_key,
         "POSTGRES_PASSWORD": settings.postgres_password,
+        "DATA_GO_KR_KEY": settings.data_go_kr_key,
         "AWS_ACCESS_KEY_ID": settings.aws_access_key_id,
         "AWS_SECRET_ACCESS_KEY": settings.aws_secret_access_key,
     }
@@ -88,9 +92,10 @@ def serve(
     *,
     stop: threading.Event,
     connect: Connect = open_connection,
+    run_job: RunJob | None = None,
     max_ticks: int | None = None,
 ) -> int:
-    """대기 배치를 가져가는 반복. 종료 코드를 돌려준다."""
+    """대기 배치를 가져가는 반복. 종료 코드를 돌려준다. `run_job`은 테스트가 바꿔 끼운다."""
     missing = list_missing_settings(settings)
     if missing:
         logger.error("환경 변수가 비어 있어 시작하지 않는다: %s", ", ".join(missing))
@@ -107,7 +112,7 @@ def serve(
     while not stop.is_set() and (max_ticks is None or ticks < max_ticks):
         ticks += 1
         try:
-            _run_next_job(settings, connect)
+            _run_next_job(settings, connect, run_job or run_batch_job)
         except Exception:
             logger.exception("배치 확인 중 오류, 다음 차례에 다시 본다")
         stop.wait(settings.worker_poll_seconds)
@@ -115,15 +120,47 @@ def serve(
     return 0
 
 
-def _run_next_job(settings: Settings, connect: Connect) -> None:
+def _run_next_job(settings: Settings, connect: Connect, run_job: RunJob) -> None:
     with connect(settings) as conn:
         job = start_next_batch_job(conn)
     if job is None:
         return
     logger.info("배치 %d(%s) 시작", job.batch_job_id, job.kind)
-    with connect(settings) as conn:
-        finish_batch_job(conn, job.batch_job_id, {"processed": 0, "note": _NO_COLLECTOR})
-    logger.info("배치 %d 끝: %s", job.batch_job_id, _NO_COLLECTOR)
+    try:
+        run_job(settings, job, connect)
+    except Exception as error:
+        # run_batch가 끝내지 못한 배치(수집기·DB 준비 오류 등). 메시지에 비밀값이 섞일 수 있어
+        # 예외 이름만 남긴다
+        logger.exception("배치 %d 실패", job.batch_job_id)
+        with connect(settings) as conn:
+            finish_batch_job(conn, job.batch_job_id, {}, error=type(error).__name__)
+
+
+def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
+    """실제 기관 수집기·S3·Upstage·GMS로 배치 하나를 돈다(294). 지금은 LH만."""
+    store = S3ObjectStore(settings)
+    with LHNoticeClient(settings) as client, UpstageClient(settings) as upstage:
+        deps = PipelineDeps(
+            store=store,
+            llm=create_extract_client(settings),
+            model=settings.gms_extract_model,
+            parse=build_upstage_parse(upstage, store),
+            credit_base=settings.gms_notice_credit_base,
+            credit_per_page=settings.gms_notice_credit_per_page,
+            max_attempts=settings.gms_retry_attempts,
+        )
+        run_batch(
+            job,
+            collectors=[LHCollector(client)],
+            connect=lambda: connect(settings),
+            deps=deps,
+            limits=BatchLimits(
+                collect_days=settings.batch_collect_days,
+                max_notices=settings.batch_max_notices,
+                credit_limit=settings.batch_credit_limit,
+            ),
+            today=datetime.now(KST).date(),
+        )
 
 
 def run_local(

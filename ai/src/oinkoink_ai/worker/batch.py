@@ -1,0 +1,277 @@
+"""배치 한 번의 흐름(294): 기관 수집 → 상품 분류 → 공고별 처리·저장 → 수집시도·요약.
+
+worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관 수집기 목록을 차례로 돌고, 지금은
+LH만 연결한다(SH·GH는 295·296이 수집기와 상품 분류 코드 칸을 더한다).
+
+- 목록 단계에서 이미 저장한 게시글(기관·게시글 id)과 상품을 못 정한 게시글(UNCLASSIFIED)을 거르고,
+  남은 게시글 중 배치 처리 공고 수만큼만 상세·첨부를 받는다. 처리하지 않을 공고의 첨부를 매 배치
+  다시 받지 않게 하려는 것이다. 정정 감지는 별도 티켓이다.
+- 수집상태가 COMPLETE인 공고만 처리한다. 상세 실패·첨부 누락은 저장하지 않아 다음 배치가 다시
+  받는다.
+- 배치 크레딧 상한을 넘으면 남은 공고는 처리하지 않는다(다음 배치가 다시 만난다).
+- 공고 하나의 처리 오류는 그 공고만 실패로 세고 계속한다. 다시 보내도 같은 외부 오류(GMS·Upstage
+  400·401 등)는 다른 공고도 같으므로 배치를 FAILED로 끝낸다. 목록 실패도 배치 FAILED다.
+- 공고 한 건 = DB 트랜잭션 한 개(저장은 `save_notice_revision`). 처리는 한 번에 한 공고씩
+  (병렬은 305).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+from collections import Counter
+from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+
+import psycopg
+
+from oinkoink_ai.collect import AgencyCollector, CollectedFile, CollectedNotice, collect_notices
+from oinkoink_ai.collect.attachments import guess_file_format
+from oinkoink_ai.collect.models import AttachmentUse, ListedNotice
+from oinkoink_ai.collect.products import classify_product
+from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.schema.codes import CollectStatus, DocumentKind, FileFormat
+from oinkoink_ai.schema.models import Document
+from oinkoink_ai.store.collect_store import (
+    SupplyTypeMapping,
+    append_collect_attempt,
+    list_saved_source_notice_ids,
+    list_supply_type_mappings,
+)
+from oinkoink_ai.store.jobs import BatchJob, finish_batch_job
+from oinkoink_ai.store.notice_store import save_notice_revision
+from oinkoink_ai.worker.pipeline import (
+    NoticeSource,
+    PipelineDeps,
+    RunStatus,
+    SourceFile,
+    run_notice,
+)
+
+logger = logging.getLogger(__name__)
+
+type OpenConnection = Callable[[], AbstractContextManager[psycopg.Connection]]
+
+# 파싱하는 첨부. 양식(FORM)은 받지만 파싱하지 않는다(완료 기준)
+_PARSE_USES = (AttachmentUse.ANALYZE, AttachmentUse.NOTICE_FALLBACK)
+
+
+@dataclass(frozen=True)
+class BatchLimits:
+    collect_days: int = 14  # 오늘 - collect_days ~ 오늘 게시 공고
+    max_notices: int = 5  # 배치당 처리 공고 수
+    credit_limit: int = 100_000  # 배치당 추정 크레딧
+
+
+def run_batch(
+    job: BatchJob,
+    *,
+    collectors: Sequence[AgencyCollector],
+    connect: OpenConnection,
+    deps: PipelineDeps,
+    limits: BatchLimits,
+    today: date,
+) -> dict[str, object]:
+    """배치 하나를 끝까지 돌고 `batch_job`을 DONE·FAILED로 끝낸다. 요약을 돌려준다."""
+    counts: Counter[str] = Counter()
+    credits = 0
+    error: str | None = None
+    start = today - timedelta(days=limits.collect_days)
+    for collector in collectors:
+        with connect() as conn:
+            saved = list_saved_source_notice_ids(conn, collector.agency)
+            mappings = list_supply_type_mappings(conn, collector.agency)
+        before = counts["candidates"]
+        result = collect_notices(
+            collector,
+            deps.store,
+            start,
+            today,
+            limit=limits.max_notices,
+            skip=_create_listing_filter(saved, mappings, counts),
+        )
+        counts["listed"] += counts["candidates"] - before + len(result.skipped_notice_ids)
+        # 처리 공고 수 상한으로 상세를 받지 않은 게시글(다음 배치가 다시 만난다)
+        counts["deferred_by_limit"] += counts["candidates"] - before - len(result.notices)
+        if result.is_list_failed:
+            error = f"{collector.agency} 목록 수집 실패"
+        version_ids: dict[str, str] = {}
+        for notice in result.notices:
+            if error is not None:
+                break
+            outcome = _decide_notice(notice, mappings, counts, credits, limits)
+            if outcome is None:
+                continue
+            spent, saved_id, error = _process_notice(notice, outcome, connect, deps, counts)
+            credits += spent
+            if saved_id is not None:
+                version_ids[notice.source_notice_id] = saved_id
+        with connect() as conn:
+            for attempt in result.attempts:
+                append_collect_attempt(
+                    conn,
+                    replace(
+                        attempt,
+                        batch_job_id=job.batch_job_id,
+                        notice_version_id=version_ids.get(attempt.source_notice_id or ""),
+                    ),
+                )
+        if error is not None:
+            break
+
+    summary: dict[str, object] = {**counts, "est_credits": credits}
+    with connect() as conn:
+        finish_batch_job(conn, job.batch_job_id, summary, error=error)
+    logger.info("배치 %d 끝: %s error=%s", job.batch_job_id, summary, error)
+    return summary
+
+
+def _create_listing_filter(
+    saved: set[str], mappings: Sequence[SupplyTypeMapping], counts: Counter[str]
+) -> Callable[[ListedNotice], bool]:
+    """목록 단계에서 거를 게시글(참이면 상세·첨부를 받지 않음). 거른 이유를 `counts`에 센다."""
+
+    def skip(listed: ListedNotice) -> bool:
+        if listed.source_notice_id in saved:
+            counts["skipped_saved"] += 1
+            return True
+        if classify_product(listed, mappings) is None:
+            counts["unclassified"] += 1
+            logger.info("%s %s 상품 미분류: %s", listed.agency, listed.source_notice_id,
+                        listed.title)  # fmt: skip
+            return True
+        counts["candidates"] += 1
+        return False
+
+    return skip
+
+
+def _decide_notice(
+    notice: CollectedNotice,
+    mappings: Sequence[SupplyTypeMapping],
+    counts: Counter[str],
+    credits: int,
+    limits: BatchLimits,
+) -> SupplyTypeMapping | None:
+    """처리할 공고면 상품 매핑을, 아니면 None(이유는 `counts`에 센다)."""
+    if notice.collect_status is not CollectStatus.COMPLETE:
+        counts[f"collect_{notice.collect_status.lower()}"] += 1
+        return None
+    mapping = classify_product(notice, mappings)
+    if mapping is None:  # 목록 단계에서 이미 걸렀다
+        counts["unclassified"] += 1
+        return None
+    if counts["processed"] >= limits.max_notices or credits >= limits.credit_limit:
+        counts["deferred_by_limit"] += 1
+        return None
+    return mapping
+
+
+def _process_notice(
+    notice: CollectedNotice,
+    mapping: SupplyTypeMapping,
+    connect: OpenConnection,
+    deps: PipelineDeps,
+    counts: Counter[str],
+) -> tuple[int, str | None, str | None]:
+    """(추정 크레딧, 저장한 공고 버전 id, 배치를 멈출 오류)."""
+    source = build_notice_source(notice, mapping, deps.store.get_object)
+    counts["processed"] += 1
+    try:
+        with connect() as conn:
+            run = run_notice(source, replace(deps, save=lambda r: save_notice_revision(conn, r)))
+    except ExternalServiceError as error:  # 다시 보내도 같은 외부 오류
+        counts["failed"] += 1
+        logger.error("%s 외부 오류로 배치를 멈춘다: %s", source.notice_version_id, error)
+        return 0, None, f"{source.notice_version_id}: {error}"
+    except Exception as error:  # 이 공고만 실패로 세고 다음 공고로 간다
+        counts["failed"] += 1
+        logger.exception("%s 처리 실패 (%s)", source.notice_version_id, type(error).__name__)
+        return 0, None, None
+    if run.status is RunStatus.DEFERRED:
+        counts["deferred"] += 1
+        return run.est_credits, None, None
+    status = run.result.notice_version[0].processing_status if run.result else None
+    counts[f"saved_{str(status).lower()}"] += 1
+    return run.est_credits, source.notice_version_id, None
+
+
+def build_notice_source(
+    notice: CollectedNotice,
+    mapping: SupplyTypeMapping,
+    read_object: Callable[[str], bytes],
+) -> NoticeSource:
+    """수집한 공고 → 파이프라인 입력. 식별값은 기관·게시글 id로 만든다(정정 묶기 전, 버전 1)."""
+    agency, post_id = notice.agency, notice.source_notice_id
+    version_id = f"NV-{agency}-{post_id}-1"
+    parsed = [f for f in notice.files if _is_parsed(f)]
+    return NoticeSource(
+        notice_id=f"N-{agency}-{post_id}",
+        notice_version_id=version_id,
+        agency=agency,
+        source_notice_ids=[post_id],
+        source_post_key=f"{agency}:{post_id}",
+        post_url=notice.post_url or "",
+        title=notice.title,
+        posted_on=notice.posted_on or notice.collected_at.date(),
+        collected_at=notice.collected_at,
+        supply_frame=mapping.supply_frame,
+        legal_type=mapping.legal_type,
+        product_key=mapping.supply_type_key,
+        files=[_build_source_file(f, read_object) for f in parsed],
+        collect_status=notice.collect_status,
+        extra_documents=_build_extra_documents(notice, version_id),
+    )
+
+
+def _is_parsed(file: CollectedFile) -> bool:
+    return (
+        file.use in _PARSE_USES
+        and file.is_downloaded
+        and file.document_kind is not DocumentKind.FORM
+        and file.file_format is not None
+    )
+
+
+def _build_source_file(file: CollectedFile, read_object: Callable[[str], bytes]) -> SourceFile:
+    assert file.s3_key is not None and file.file_format is not None
+    return SourceFile(
+        document_kind=file.document_kind,
+        file_format=file.file_format,
+        source_label=file.source_label,
+        source_url=file.source_url,
+        content=read_object(file.s3_key),
+        source_category_label=file.category_label,
+    )
+
+
+def _build_extra_documents(notice: CollectedNotice, version_id: str) -> list[Document]:
+    """파싱하지 않는 첨부의 문서 행. 받지 않은 카탈로그는 S3 키·해시가 비어 있다."""
+    documents: dict[str, Document] = {}
+    for file in notice.files:
+        if _is_parsed(file):
+            continue
+        if file.content_hash is not None:
+            document_id = f"DOC-{file.content_hash[:16]}"
+        else:
+            document_id = f"DOC-URL-{hashlib.sha256(file.source_url.encode()).hexdigest()[:12]}"
+        documents.setdefault(
+            document_id,
+            Document(
+                document_id=document_id,
+                notice_version_id=version_id,
+                document_kind=file.document_kind,
+                file_format=file.file_format
+                or guess_file_format(file.source_label)
+                or FileFormat.OTHER,
+                source_label=file.source_label,
+                source_category_label=file.category_label,
+                source_url=file.source_url,
+                s3_key=file.s3_key,
+                content_hash=file.content_hash,
+                collected_at=notice.collected_at,
+            ),
+        )
+    return list(documents.values())

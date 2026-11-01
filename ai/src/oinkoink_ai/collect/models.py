@@ -1,6 +1,7 @@
 """수집 결과 데이터. 기관과 무관하다(LH·SH·GH 어댑터가 같은 모양을 돌려준다).
 
-DB에는 쓰지 않는다. 공고·버전·문서 행 저장과 파이프라인 연결은 배치 흐름(S15P31A303-294)이 한다.
+DB에는 쓰지 않는다. 공고·버전·문서 행 저장과 파이프라인 연결은 배치 흐름(`worker/batch.py`,
+294)이 한다.
 """
 
 from __future__ import annotations
@@ -95,6 +96,8 @@ class CollectedNotice:
 class CollectResult:
     notices: list[CollectedNotice]
     attempts: list[CollectAttempt]
+    # 목록에는 있지만 이미 저장해서 상세·첨부를 받지 않은 게시글(배치 흐름 294)
+    skipped_notice_ids: list[str] = field(default_factory=list)
 
     @property
     def is_list_failed(self) -> bool:
@@ -111,4 +114,5 @@ class CollectResult:
                 for notice in self.notices
             ],
             "attempts": [asdict(a) for a in self.attempts],
+            "skipped_notice_ids": self.skipped_notice_ids,
         }

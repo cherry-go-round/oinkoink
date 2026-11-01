@@ -62,6 +62,55 @@ def create_batch_job(conn: psycopg.Connection, kind: BatchJobKind, slot_key: str
     return _to_batch_job(job)
 
 
+# 배치 접수를 한 줄로 세우는 트랜잭션 잠금 번호(값 자체는 의미 없음). 권한 없이 쓸 수 있다
+_SUBMIT_LOCK_KEY = 294
+
+
+class BatchJobBusyError(RuntimeError):
+    """다른 배치가 대기·실행 중이라 새 배치를 받지 않는다(실패 정책 5절)."""
+
+    def __init__(self, active: BatchJob):
+        super().__init__(f"배치 {active.batch_job_id}({active.status})가 진행 중입니다")
+        self.active = active
+
+
+@dataclass(frozen=True)
+class BatchJobRequest:
+    job: BatchJob
+    created: bool  # False면 같은 slot_key의 기존 배치
+
+
+def create_batch_job_if_idle(
+    conn: psycopg.Connection, kind: BatchJobKind, slot_key: str
+) -> BatchJobRequest:
+    """배치 API 접수(294). 같은 `slot_key`가 있으면 그 행을, 다른 배치가 대기·실행 중이면
+    `BatchJobBusyError`를, 아니면 새 대기 배치를 준다.
+
+    접수끼리 확인과 넣기 사이에 끼어들지 않게 트랜잭션 잠금(`pg_advisory_xact_lock`)을 건다.
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(%s)", (_SUBMIT_LOCK_KEY,))
+        cur.execute(f"SELECT {_COLUMNS} FROM batch_job WHERE slot_key = %s", (slot_key,))
+        same = cur.fetchone()
+    if same is not None:
+        return BatchJobRequest(_to_batch_job(same), created=False)
+    active = find_active_batch_job(conn)
+    if active is not None:
+        raise BatchJobBusyError(active)
+    return BatchJobRequest(create_batch_job(conn, kind, slot_key), created=True)
+
+
+def find_active_batch_job(conn: psycopg.Connection) -> BatchJob | None:
+    """대기·실행 중인 배치 중 가장 오래된 것. 없으면 `None`."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            f"SELECT {_COLUMNS} FROM batch_job WHERE status IN ('QUEUED', 'RUNNING')"
+            " ORDER BY requested_at, batch_job_id LIMIT 1"
+        )
+        job = cur.fetchone()
+    return None if job is None else _to_batch_job(job)
+
+
 def start_next_batch_job(conn: psycopg.Connection) -> BatchJob | None:
     """가장 오래된 대기 배치를 실행 중으로 바꿔 가져온다. 없으면 `None`.
 

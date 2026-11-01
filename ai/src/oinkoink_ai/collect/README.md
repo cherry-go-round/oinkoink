@@ -6,11 +6,12 @@
 
 | 파일 | 내용 |
 | --- | --- |
-| `base.py` | 어댑터 계약 `AgencyCollector`와 공통 흐름 `collect_notices(collector, store, start, end)`. 형식 판정·문서 종류·S3 저장·수집상태·수집시도는 여기서 한다 |
+| `base.py` | 어댑터 계약 `AgencyCollector`와 공통 흐름 `collect_notices(collector, store, start, end, skip=…)`. 형식 판정·문서 종류·S3 저장·수집상태·수집시도는 여기서 한다. `skip`이 참인 게시글(이미 저장한 공고, 294)은 상세·첨부를 받지 않는다 |
 | `attachments.py` | 앞 바이트로 실제 형식 판정(`detect_file_format`), HTML 응답 판정, 문서 종류 가르기(`classify_document_kind`), 라벨 불일치(`find_label_mismatch`) |
 | `models.py` | 결과 데이터(`ListedNotice`·`AttachmentRef`·`CollectedNotice`·`CollectedFile`·`CollectResult`)와 첨부 쓰임 `AttachmentUse` |
 | `lh_client.py` | `LHNoticeClient`: 공공데이터포털 LH 목록·상세 API와 LH 첨부 서버 호출(재시도·요청 간격·키 가림) |
 | `lh.py` | `LHCollector`: LH 어댑터. 목록 쪽 넘김, 상세 → 첨부 참조, LH 라벨로 쓰임 정하기, 이미지 뷰어 두 단계 |
+| `products.py` | `classify_product`: 목록 유형 코드(LH `UPP_AIS_TP_CD`·`AIS_TP_CD`)로 공급 유형 매핑 후보를 고르고, 여럿이면 제목에 상품명이 든 행 하나(294). 못 고르면 None(UNCLASSIFIED). SH·GH는 코드 칸을 더한다 |
 
 어댑터는 세 가지만 한다: 목록 받기(`fetch_notices`), 상세·첨부 목록 받기(`fetch_detail`), 첨부 바이트 받기(`fetch_attachment`). 실패는 `ExternalServiceError`로 올린다. SH·GH(S15P31A303-295·296)는 `sh.py`·`gh.py`에 어댑터만 더한다.
 
@@ -18,7 +19,7 @@
 
 | 쓰임 | 대상(LH 기준) | 처리 |
 | --- | --- | --- |
-| `ANALYZE` | 공고문(PDF)·정정공고문(PDF)·기타 첨부(별표·Q&A·주택목록 xlsx·양식·ZIP 양식 묶음) | 받는다. 파이프라인이 파싱한다(양식 거르기는 배치 흐름 294) |
+| `ANALYZE` | 공고문(PDF)·정정공고문(PDF)·기타 첨부(별표·Q&A·주택목록 xlsx·양식·ZIP 양식 묶음) | 받는다. 양식(FORM)을 뺀 나머지를 파이프라인이 파싱한다(배치 흐름 294) |
 | `NOTICE_FALLBACK` | 공고문(hwp)·정정공고문(HWP) | 같은 공고의 공고문 PDF를 못 받았을 때만 받는다. 아니면 URL만 |
 | `DISPLAY` | 단지 이미지(`dsSbdAhfl`: 단지배치도·단지조감도·동호배치도·위치도 등) | 받되 파싱하지 않는다. 주소가 HTML 뷰어라 뷰어의 첫 `<img src>`로 한 번 더 받는다 |
 | `LINK_ONLY` | 카탈로그·정정카탈로그(홍보 팸플릿 PDF) | 받지 않고 원본 URL·라벨만 남긴다(1차 MVP 아님, 2차에 필요하면 URL로 받는다) |
@@ -35,7 +36,7 @@
 
 ## 두지 않는 것
 
-- DB 저장(공고·버전·문서·수집시도 행), 공급유형 매핑, 파이프라인 연결 → 배치 흐름(S15P31A303-294).
+- DB 저장(공고·버전·문서·수집시도 행), 파이프라인 연결 → 배치 흐름(`worker/batch.py`, 294).
 - 정정 감지·버전 묶기, 게시 페이지 스냅샷 해시 → 별도 티켓.
 - 파일 내용 해석 → `parse/`, `extract/`.
 - 기관 사이트에 부담을 주는 요청. 요청 사이에 간격(`LH_REQUEST_INTERVAL_SECONDS`, 기본 1초)을 둔다.
