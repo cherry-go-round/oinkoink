@@ -8,6 +8,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0002](0002-common-api-response-and-errors.md) | 공개 API 성공 응답을 Controller에서 명시적으로 래핑 | Accepted | 2026-10-31 |
 | [0003](0003-string-error-identifiers.md) | 오류 식별자는 문자열로 유지하고 별도 숫자 코드를 추가하지 않음 | Accepted | 2026-10-31 |
 | [0004](0004-jspecify-nullness-checking.md) | 표시한 패키지의 JSpecify 계약을 NullAway로 검사 | Accepted | 2026-10-31 |
+| [0005](0005-jwt-auth-and-refresh-token-storage.md) | JWT Access 토큰 + DB 저장 불투명 Refresh 토큰(기기별) | Accepted | 2026-11-01 |
 
 ## 운영 규칙
 

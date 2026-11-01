@@ -1,0 +1,54 @@
+package com.oinkoink.domain.member.presentation;
+
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import com.oinkoink.domain.member.application.AuthProviderUnavailableException;
+import com.oinkoink.domain.member.application.InvalidRefreshTokenException;
+import com.oinkoink.domain.member.application.KakaoLoginFailedException;
+import com.oinkoink.global.error.ApiError;
+import com.oinkoink.global.error.ApiErrorLogger;
+import com.oinkoink.global.error.ErrorCode;
+import com.oinkoink.global.response.ApiResponse;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+/**
+ * 인증 업무의 예외를 HTTP 오류로 변환한다. 업무 예외를 global에 의존시키지 않는다.
+ */
+@RestControllerAdvice(assignableTypes = AuthController.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class AuthExceptionHandler {
+
+    @ExceptionHandler(KakaoLoginFailedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleKakaoLoginFailed(KakaoLoginFailedException exception,
+        HttpServletRequest request) {
+        return respond("KAKAO_LOGIN_FAILED", "카카오 로그인에 실패했습니다. 다시 시도해 주세요.",
+            HttpStatus.UNAUTHORIZED, request, exception);
+    }
+
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidRefreshToken(InvalidRefreshTokenException exception,
+        HttpServletRequest request) {
+        return respond("REFRESH_TOKEN_INVALID", "로그인이 만료되었습니다. 다시 로그인해 주세요.",
+            HttpStatus.UNAUTHORIZED, request, exception);
+    }
+
+    @ExceptionHandler(AuthProviderUnavailableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAuthProviderUnavailable(AuthProviderUnavailableException exception,
+        HttpServletRequest request) {
+        return respond(ErrorCode.SERVICE_UNAVAILABLE.name(), ErrorCode.SERVICE_UNAVAILABLE.getMessage(),
+            HttpStatus.SERVICE_UNAVAILABLE, request, exception);
+    }
+
+    private static ResponseEntity<ApiResponse<Void>> respond(String code, String message, HttpStatus status,
+        HttpServletRequest request, Exception exception) {
+        ApiError error = ApiError.of(code, message);
+        ApiErrorLogger.logError(error, status.value(), request, exception);
+        return ResponseEntity.status(status).body(ApiResponse.failure(error));
+    }
+}

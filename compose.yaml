@@ -43,6 +43,10 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       # 판정 API(ai-api). 컨테이너 안에서는 서비스 이름으로 부른다(IDE로 띄우면 기본값 localhost:8000)
       JUDGMENT_API_BASE_URL: http://ai-api:8000
+      # 인증(S15P31A303-166). 비밀값은 .env로 넣는다. JWT_SECRET이 없으면 앱이 시작하지 않는다
+      JWT_SECRET: ${JWT_SECRET:?.env에 JWT_SECRET을 채워 주세요 (README.md 참고)}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:?.env에 KAKAO_CLIENT_ID를 채워 주세요}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
       # 관리 포트: /actuator/health·/actuator/prometheus (S15P31A303-289)

@@ -12,6 +12,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,7 +31,9 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
 /**
  * 주소·헤더·입력 검사와 응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
  */
+// Security 도입(-166) 후 이 슬라이스는 컨트롤러 계약만 본다. 인증 동작은 SecurityConfigTest에서 전체 컨텍스트로 확인한다
 @WebMvcTest(NoticeJudgmentController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class NoticeJudgmentControllerTest {
 
     private static final String URL = "/api/notices/{noticeVersionId}/judgment";
