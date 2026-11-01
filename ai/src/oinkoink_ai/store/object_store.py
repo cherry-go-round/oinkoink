@@ -13,6 +13,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from oinkoink_ai.core.config import Settings, require_secret, require_value
 from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.schema.codes import FileFormat
 
 SERVICE = "s3"
 _NOT_FOUND = {"404", "NoSuchKey", "NotFound"}
@@ -28,6 +29,22 @@ class ObjectStore(Protocol):
     def get_object(self, key: str) -> bytes: ...
 
     def save_object(self, key: str, body: bytes, content_type: str) -> None: ...
+
+
+RAW_EXTENSIONS = {
+    FileFormat.PDF: "pdf",
+    FileFormat.HWP: "hwp",
+    FileFormat.HWPX: "hwpx",
+    FileFormat.XLS: "xls",
+    FileFormat.XLSX: "xlsx",
+    FileFormat.ZIP: "zip",
+    FileFormat.OTHER: "bin",
+}
+
+
+def build_raw_key(content_hash: str, extension: str) -> str:
+    """원본 파일 키. 같은 바이트면 같은 키라 한 번만 둔다(수집 279·처리 229가 같이 쓴다)."""
+    return f"raw/{content_hash}.{extension}"
 
 
 def build_parse_result_key(content_hash: str, options_hash: str) -> str:
