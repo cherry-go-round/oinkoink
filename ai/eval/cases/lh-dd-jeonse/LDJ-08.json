@@ -1,0 +1,61 @@
+{
+  "case_id": "LDJ-08",
+  "product_key": "LH|JEONSE_LEASE|전세임대형든든주택",
+  "notice_version_id": "NV-282-LH02-1",
+  "judge_date": "2026-05-04",
+  "self_check_default": "YES",
+  "title": "예비신혼부부(혼인 예정 2026-06-20) → 2순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1993-08-15",
+      "family_type": "ENGAGED",
+      "is_married": false,
+      "has_children": false,
+      "is_householder": true,
+      "owns_house_self": false,
+      "monthly_income": 3500000,
+      "total_asset": 30000000,
+      "car_value": 0,
+      "is_basic_livelihood": false,
+      "is_near_poverty": false,
+      "single_parent_certified": false,
+      "is_disabled": false,
+      "marriage_date": "2026-06-20"
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "OTHER",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 2,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "ELIGIBLE"
+        },
+        "expected_rank": 2,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "2순위 예비신혼부부: 공고일 기준 혼인 예정이고 입주일 전일까지 혼인신고",
+      "pages": [
+        "공고문 p.2 4. 신청자격 및 순위"
+      ]
+    }
+  ],
+  "trap": null
+}
