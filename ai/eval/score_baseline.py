@@ -8,6 +8,8 @@ AI 평가 계획을 따른다.
     uv run python eval/score_baseline.py --extraction-dir <run-local 결과 폴더> --out <결과.json>
 
 `--extraction-dir` 아래에서 `extraction-result.json`을 모두 찾아 공고 버전 id로 맞춘다.
+자가 확인 답은 `eval/self_checks/<공고 버전 id>.json`의 사실대로 답을 쓴다(233). 파일에 없는
+질문은 답하지 않아 엔진이 물을 칸으로 낸다.
 """
 
 from __future__ import annotations
@@ -22,9 +24,9 @@ from typing import Any
 from oinkoink_ai.judgment import NoticeBundle, judge
 from oinkoink_ai.judgment.contract import DetailRequest, DetailResponse, Track
 from oinkoink_ai.schema import ExtractionResult
-from oinkoink_ai.schema.codes import JudgmentMethod
 
 CASES_DIR = Path(__file__).parent / "cases"
+SELF_CHECKS_DIR = Path(__file__).parent / "self_checks"
 ORDER = {"ELIGIBLE": 0, "NEEDS_INPUT": 1, "NEEDS_REVIEW": 2, "INELIGIBLE": 3}
 
 
@@ -47,7 +49,7 @@ def score_case(case: dict[str, Any], extraction: ExtractionResult | None) -> dic
         row["failed"] = "추출 결과 없음"
         return row
     try:
-        response = judge(NoticeBundle.create(extraction), _build_request(case, extraction))
+        response = judge(NoticeBundle.create(extraction), _build_request(case))
     except Exception as error:  # 처리 실패도 오답으로 센다(평가 계획)
         row["failed"] = f"{type(error).__name__}: {error}"
         return row
@@ -73,21 +75,25 @@ def score_case(case: dict[str, Any], extraction: ExtractionResult | None) -> dic
     return row
 
 
-def _build_request(case: dict[str, Any], extraction: ExtractionResult) -> DetailRequest:
-    self_checks = {
-        rule.rule_id: case["self_check_default"]
-        for rule in extraction.rule
-        if rule.method == JudgmentMethod.SELF_CHECK
-    }
+def _build_request(case: dict[str, Any]) -> DetailRequest:
     return DetailRequest.model_validate(
         {
             "request_id": f"eval-{case['case_id']}",
             "judge_date": case["judge_date"],
             "person": case["person"],
             "notice_version_id": case["notice_version_id"],
-            "self_check_answers": self_checks,
+            "self_check_answers": load_self_check_answers(case["notice_version_id"]),
         }
     )
+
+
+def load_self_check_answers(notice_version_id: str) -> dict[str, str]:
+    """사실대로 답 파일의 {규칙 id: 답}. 파일이 없으면 답하지 않는다."""
+    path = SELF_CHECKS_DIR / f"{notice_version_id}.json"
+    if not path.exists():
+        return {}
+    answers = json.loads(path.read_text(encoding="utf-8"))["answers"]
+    return {rule_id: item["answer"] for rule_id, item in answers.items()}
 
 
 def _score_track(

@@ -15,6 +15,9 @@ from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.codes import NoticeDateCertainty
 from oinkoink_ai.schema.models import HouseholdScope, LookupTable, NoticeVersion
 
+# 세대범위·한정자 안에서 본인을 세대원 칸 이름으로 읽을 때의 본인 칸(233). 나머지 칸은 이름이 같다
+_SELF_FIELDS = {"owns_house": "owns_house_self"}
+
 
 @dataclass(frozen=True)
 class Subject:
@@ -26,7 +29,12 @@ class Subject:
     unknown_fields: tuple[str, ...] = ()
 
     def get_fact(self, name: str) -> Value:
-        """칸 값. 키가 없거나 None이면 빠짐, `unknown_fields`에 있으면 모름(결정 4, D27)."""
+        """칸 값. 키가 없거나 None이면 빠짐, `unknown_fields`에 있으면 모름(결정 4, D27).
+        `relation`은 사실 칸이 아니라 계약의 관계 값이다(233)."""
+        if name == "relation":
+            return Known(self.relation)
+        if self.member_id is None:
+            name = _SELF_FIELDS.get(name, name)
         label = name if self.member_id is None else f"{self.member_id}.{name}"
         if name in self.unknown_fields:
             return Unknown((label,))

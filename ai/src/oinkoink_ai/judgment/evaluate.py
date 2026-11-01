@@ -63,6 +63,10 @@ DECIDED = ("MET", "NOT_MET")
 _ALL_ORDER: tuple[ConditionResult, ...] = ("NOT_MET", "NEEDS_INPUT", "NEEDS_REVIEW", "MET")
 _ANY_ORDER: tuple[ConditionResult, ...] = ("MET", "NEEDS_INPUT", "NEEDS_REVIEW", "NOT_MET")
 _POINTS_EFFECTS = (EffectKind.ADD_POINTS, EffectKind.SUBTRACT_POINTS)
+# 조건(금지 상태)이 참이면 막히는 효과(233)
+_BLOCKING_EFFECTS = (EffectKind.CANNOT_APPLY, EffectKind.VOID)
+# 판정에서 뜻이 정해지지 않은 효과(233). 판정 불가로 덮는다
+_UNDEFINED_EFFECTS = (EffectKind.NOT_SELECTABLE, EffectKind.OTHER)
 
 
 @dataclass(frozen=True)
@@ -97,9 +101,7 @@ def evaluate_expr(expr: Expr, ctx: JudgmentContext) -> Outcome:
         case AnyNode(any=children):
             return _combine([evaluate_expr(c, ctx) for c in children], _ANY_ORDER)
         case NotNode(not_=child):
-            outcome = evaluate_expr(child, ctx)
-            swapped = {"MET": NOT_MET, "NOT_MET": MET}
-            return swapped.get(outcome.result, outcome)
+            return _negate(evaluate_expr(child, ctx))
         case CmpNode(cmp=op, left=left, right=right):
             values = [resolve_operand(left, ctx), resolve_operand(right, ctx)]
             return _check_values(values, lambda a, b: _compare(op, a, b))
@@ -114,6 +116,12 @@ def evaluate_expr(expr: Expr, ctx: JudgmentContext) -> Outcome:
         case QuantifyNode():
             return _evaluate_quantify(expr, ctx)
     return UNSUPPORTED
+
+
+def _negate(outcome: Outcome) -> Outcome:
+    """MET ↔ NOT_MET. 입력 필요·확인 필요·해당 없음은 그대로 둔다."""
+    swapped = {"MET": NOT_MET, "NOT_MET": MET}
+    return swapped.get(outcome.result, outcome)
 
 
 def _combine(outcomes: list[Outcome], order: tuple[ConditionResult, ...]) -> Outcome:
@@ -215,14 +223,21 @@ def _is_same_kind(a: Any, b: Any) -> bool:
 
 
 def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
-    """규칙 1개. 조건식 계산 → 해당 없음(D5) → 규칙 상태 덮기(D10)·기준일(D7) → 확정도(D12)."""
+    """규칙 1개. 조건식 계산 → 해당 없음(D5) → 효과(233) → 규칙 상태 덮기(D10)·기준일(D7)
+    → 확정도(D12).
+
+    결과는 효과를 반영한 요건 통과 여부다(233). MET = 이 규칙으로 막히지 않음, NOT_MET = 막힘.
+    금지 효과(CANNOT_APPLY·VOID)는 조건이 참이면 NOT_MET이다. 확정도 덮기는 그 뒤의 MET에 건다.
+    """
     outcome = _evaluate_condition(rule, ctx)
     if _is_not_applicable(rule, ctx):
         outcome = Outcome("NOT_APPLICABLE")
+    if rule.effect.kind in _BLOCKING_EFFECTS:
+        outcome = _negate(outcome)
 
     base_date_reason, uses_apply_date = _check_base_date(rule, ctx)
     overlays: list[ReasonCode] = []
-    if rule.method == JudgmentMethod.UNSUPPORTED:
+    if rule.method == JudgmentMethod.UNSUPPORTED or rule.effect.kind in _UNDEFINED_EFFECTS:
         overlays.append("UNSUPPORTED")
     if rule.validation_status == ValidationStatus.UNRESOLVED:
         overlays.extend(r.value for r in rule.failure_reasons or [])
@@ -273,7 +288,10 @@ def _evaluate_condition(rule: Rule, ctx: JudgmentContext) -> Outcome:
 
 
 def _evaluate_self_check(rule: Rule, ctx: JudgmentContext) -> Outcome:
-    """본인확인 질문의 답. 1차는 예/아니오 답만 판정하고 선택형(CHOICE)은 판정 불가다."""
+    """본인확인 질문의 답. 1차는 예/아니오 답만 판정하고 선택형(CHOICE)은 판정 불가다.
+
+    예 = 질문 문장이 사실이다 = 규칙 조건이 참(233). 통과 여부는 효과가 정한다(`evaluate_rule`).
+    """
     answer = ctx.request.self_check_answers.get(rule.rule_id)
     if answer is None:
         return Outcome("NEEDS_INPUT", ("ANSWER_MISSING",))

@@ -100,6 +100,8 @@ class NoticeContext(Model):
     points_selected: list[str] = []
     # 신청 선택값(주택형·모집단위·공급유형 등). 신청 순위는 키 "rank"로 보낸다(-270 C4)
     selected: dict[str, str] = {}
+    # {규칙 id: YES·NO·UNKNOWN}. YES = 질문 문장이 사실이다 = 규칙 조건이 참(233).
+    # 통과 여부는 엔진이 효과로 정한다("외국인입니까?"(CANNOT_APPLY)에 YES면 막힘)
     self_check_answers: dict[str, str] = {}
 
 
@@ -173,6 +175,7 @@ class DisplayPart(Model):
     agg: Literal["sum", "max", "min"] | None = None
     user_value: Any = None
     threshold: Threshold
+    # 비교 하나의 참·거짓이다. 효과를 반영하지 않는다(규칙 결과 `Condition.result`와 다름)
     result: ConditionResult
 
 
@@ -194,6 +197,8 @@ class Condition(Model):
     stage: str
     grade: Literal["REQUIRED", "AUXILIARY"]
     counted: bool
+    # 효과를 반영한 요건 통과 여부(233). MET = 이 규칙으로 막히지 않음, NOT_MET = 막힘.
+    # 금지 규칙(CANNOT_APPLY·VOID)은 조건(금지 상태)이 거짓이면 MET이다
     result: ConditionResult
     reasons: list[ReasonCode]
     main_reason: ReasonCode | None = None
