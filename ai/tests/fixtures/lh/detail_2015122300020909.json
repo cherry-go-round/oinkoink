@@ -1,0 +1,57 @@
+[
+  {
+    "dsSch": [
+      {
+        "PAN_ID": "2015122300020909",
+        "CCR_CNNT_SYS_DS_CD": "03",
+        "SPL_INF_TP_CD": "063",
+        "UPP_AIS_TP_CD": "06",
+        "AIS_TP_CD": "10"
+      }
+    ]
+  },
+  {
+    "dsAhflInfo": [
+      {
+        "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=68980764",
+        "SL_PAN_AHFL_DS_CD_NM": "공고문(hwp)",
+        "CMN_AHFL_NM": "(2026.10.15)양산시행복주택입주자격완화모집공고문.hwpx"
+      },
+      {
+        "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=68980768",
+        "SL_PAN_AHFL_DS_CD_NM": "공고문(PDF)",
+        "CMN_AHFL_NM": "(2026.10.15)양산시행복주택입주자격완화모집공고문.pdf"
+      },
+      {
+        "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=68980783",
+        "SL_PAN_AHFL_DS_CD_NM": "카탈로그",
+        "CMN_AHFL_NM": "(물금H-1BL)홍보팸플릿.pdf"
+      },
+      {
+        "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=68980797",
+        "SL_PAN_AHFL_DS_CD_NM": "카탈로그",
+        "CMN_AHFL_NM": "양산사송H-1블록행복주택팜플렛.pdf"
+      }
+    ],
+    "dsSbdAhfl": [
+      {
+        "LCC_NT_NM": "양산 물금LH천년나무",
+        "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=29295678",
+        "LS_SPL_INF_UPL_FL_DS_CD_NM": "위치도",
+        "CMN_AHFL_NM": "위치도(양산물금행복주택).png"
+      },
+      {
+        "LCC_NT_NM": "양산 물금LH천년나무",
+        "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=29295676",
+        "LS_SPL_INF_UPL_FL_DS_CD_NM": "단지조감도",
+        "CMN_AHFL_NM": "단지조감도(양산물금행복주택).png"
+      }
+    ],
+    "resHeader": [
+      {
+        "RS_DTTM": "20261024063713",
+        "SS_CODE": "Y"
+      }
+    ]
+  }
+]

@@ -1,0 +1,61 @@
+[
+  {
+    "dsSch": [
+      {
+        "PAN_ED_DT": "20261031",
+        "PG_SZ": 2,
+        "PAN_ST_DT": "20261001",
+        "PAGE": 1,
+        "UPP_AIS_TP_CD": "06"
+      }
+    ]
+  },
+  {
+    "dsList": [
+      {
+        "PAN_NT_ST_DT": "2026.10.22",
+        "PAN_ID": "0000061190",
+        "AIS_TP_CD_NM": "공공임대",
+        "CNP_CD_NM": "경기도",
+        "ALL_CNT": 3,
+        "SPL_INF_TP_CD": "060",
+        "AIS_TP_CD": "08",
+        "PAN_DT": "20261022",
+        "RNUM": "7",
+        "CCR_CNNT_SYS_DS_CD": "02",
+        "DTL_URL": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=0000061190&ccrCnntSysDsCd=02&uppAisTpCd=06&aisTpCd=08&mi=1026",
+        "CLSG_DT": "2026.11.04",
+        "UPP_AIS_TP_CD": "06",
+        "PAN_NM": "구리갈매 S1블록 10년공공임대주택 예비입주자 모집공고",
+        "UPP_AIS_TP_NM": "임대주택",
+        "PAN_SS": "공고중",
+        "DTL_URL_MOB": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=0000061190&ccrCnntSysDsCd=02&uppAisTpCd=06&aisTpCd=08&mi=1026"
+      },
+      {
+        "PAN_NT_ST_DT": "2026.10.22",
+        "PAN_ID": "2015122300020945",
+        "AIS_TP_CD_NM": "매입임대",
+        "CNP_CD_NM": "경기도",
+        "ALL_CNT": 3,
+        "SPL_INF_TP_CD": "136",
+        "AIS_TP_CD": "26",
+        "PAN_DT": "20261022",
+        "RNUM": "7",
+        "CCR_CNNT_SYS_DS_CD": "03",
+        "DTL_URL": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020945&ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026",
+        "CLSG_DT": "2026.11.04",
+        "UPP_AIS_TP_CD": "13",
+        "PAN_NM": "[정정공고][인천지역본부] 일반 매입임대주택 입주자 모집 공고(인천,부천)",
+        "UPP_AIS_TP_NM": "임대주택",
+        "PAN_SS": "공고중",
+        "DTL_URL_MOB": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020945&ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026"
+      }
+    ],
+    "resHeader": [
+      {
+        "RS_DTTM": "20261101120000",
+        "SS_CODE": "Y"
+      }
+    ]
+  }
+]
