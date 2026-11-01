@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/theme/colors';
@@ -38,27 +38,35 @@ const TAB_ICONS = {
 
 interface BottomNavigationProps {
   activeTab: BottomNavigationTab;
+  onTabPress: (tab: BottomNavigationTab) => void;
 }
 
-/**
- * 하단 탭 바의 모양만 그린다. 누름 동작이 없다.
- * TODO(S15P31A303-192): 실제 탭 구조(expo-router Tabs)로 옮기고 탭 이동을 연결한다.
- */
-export function BottomNavigation({ activeTab }: BottomNavigationProps) {
+/** 하단 탭 바. `app/(tabs)/_layout.tsx`의 탭 내비게이터가 그리고 누르면 탭을 바꾼다. */
+export function BottomNavigation({ activeTab, onTabPress }: BottomNavigationProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.container, { paddingBottom: fineSpacing[10] + insets.bottom }]}>
+    <View
+      accessibilityRole="tablist"
+      style={[styles.container, { paddingBottom: fineSpacing[10] + insets.bottom }]}
+    >
       {TABS.map((tab) => {
         const isActive = tab.key === activeTab;
         return (
-          <View key={tab.key} style={styles.item}>
+          <Pressable
+            key={tab.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            accessibilityLabel={tab.label}
+            onPress={() => onTabPress(tab.key)}
+            style={styles.item}
+          >
             <Image
               source={TAB_ICONS[tab.key][isActive ? 'active' : 'inactive']}
               style={styles.icon}
             />
             <Text style={isActive ? styles.activeLabel : styles.label}>{tab.label}</Text>
-          </View>
+          </Pressable>
         );
       })}
     </View>

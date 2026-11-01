@@ -1,0 +1,141 @@
+{
+  "noticeId": "lh-jeju-youth-purchase",
+  "noticeDate": "2026-10-02",
+  "tracks": [
+    {
+      "trackId": "track-priority-youth",
+      "stepCodes": ["RANK", "POINTS", "LOTTERY"],
+      "rankLevels": [
+        {
+          "rank": 1,
+          "labels": ["제주특별자치도에 거주하는 사람"]
+        },
+        {
+          "rank": 2,
+          "labels": ["본인과 부모의 월평균소득 합계가 100% 이하인 사람"]
+        },
+        {
+          "rank": 3,
+          "labels": ["1·2순위에 해당하지 않는 청년"]
+        }
+      ],
+      "tieBreakerSourceText": "동일 순위 내 경쟁 시 배점 합계 다득점자 순, 동점자는 추첨",
+      "priorityRatio": null,
+      "shortfallTransferTrackId": null,
+      "waitlistValidity": {
+        "value": 6,
+        "unit": "MONTHS",
+        "startEvent": "WINNER_ANNOUNCE"
+      },
+      "evidenceCount": 1
+    },
+    {
+      "trackId": "track-general-youth",
+      "stepCodes": ["RANK", "POINTS", "LOTTERY"],
+      "rankLevels": [
+        {
+          "rank": 1,
+          "labels": ["제주특별자치도에 거주하는 사람"]
+        },
+        {
+          "rank": 2,
+          "labels": ["본인과 부모의 월평균소득 합계가 100% 이하인 사람"]
+        },
+        {
+          "rank": 3,
+          "labels": ["1·2순위에 해당하지 않는 청년"]
+        }
+      ],
+      "tieBreakerSourceText": "동일 순위 내 경쟁 시 배점 합계 다득점자 순, 동점자는 추첨",
+      "priorityRatio": null,
+      "shortfallTransferTrackId": null,
+      "waitlistValidity": {
+        "value": 6,
+        "unit": "MONTHS",
+        "startEvent": "WINNER_ANNOUNCE"
+      },
+      "evidenceCount": 1
+    },
+    {
+      "trackId": "track-other",
+      "stepCodes": ["RANK", "POINTS", "LOTTERY"],
+      "rankLevels": [
+        {
+          "rank": 1,
+          "labels": ["제주특별자치도에 거주하는 사람"]
+        },
+        {
+          "rank": 2,
+          "labels": ["본인과 부모의 월평균소득 합계가 100% 이하인 사람"]
+        },
+        {
+          "rank": 3,
+          "labels": ["1·2순위에 해당하지 않는 청년"]
+        }
+      ],
+      "tieBreakerSourceText": "동일 순위 내 경쟁 시 배점 합계 다득점자 순, 동점자는 추첨",
+      "priorityRatio": null,
+      "shortfallTransferTrackId": null,
+      "waitlistValidity": {
+        "value": 6,
+        "unit": "MONTHS",
+        "startEvent": "WINNER_ANNOUNCE"
+      },
+      "evidenceCount": 1
+    },
+    {
+      "trackId": "track-priority-newlywed",
+      "stepCodes": ["RANK", "POINTS", "LOTTERY"],
+      "rankLevels": [
+        {
+          "rank": 1,
+          "labels": ["제주특별자치도에 거주하는 사람"]
+        },
+        {
+          "rank": 2,
+          "labels": ["본인과 부모의 월평균소득 합계가 100% 이하인 사람"]
+        },
+        {
+          "rank": 3,
+          "labels": ["1·2순위에 해당하지 않는 청년"]
+        }
+      ],
+      "tieBreakerSourceText": "동일 순위 내 경쟁 시 배점 합계 다득점자 순, 동점자는 추첨",
+      "priorityRatio": null,
+      "shortfallTransferTrackId": null,
+      "waitlistValidity": {
+        "value": 6,
+        "unit": "MONTHS",
+        "startEvent": "WINNER_ANNOUNCE"
+      },
+      "evidenceCount": 1
+    },
+    {
+      "trackId": "track-priority-student",
+      "stepCodes": ["RANK", "POINTS", "LOTTERY"],
+      "rankLevels": [
+        {
+          "rank": 1,
+          "labels": ["제주특별자치도에 거주하는 사람"]
+        },
+        {
+          "rank": 2,
+          "labels": ["본인과 부모의 월평균소득 합계가 100% 이하인 사람"]
+        },
+        {
+          "rank": 3,
+          "labels": ["1·2순위에 해당하지 않는 청년"]
+        }
+      ],
+      "tieBreakerSourceText": "동일 순위 내 경쟁 시 배점 합계 다득점자 순, 동점자는 추첨",
+      "priorityRatio": null,
+      "shortfallTransferTrackId": null,
+      "waitlistValidity": {
+        "value": 6,
+        "unit": "MONTHS",
+        "startEvent": "WINNER_ANNOUNCE"
+      },
+      "evidenceCount": 1
+    }
+  ]
+}
