@@ -3,7 +3,9 @@
 모두 코드이고 LLM을 다시 부르지 않는다.
 - ① 경로 맞추기: 규칙·세대범위의 경로 원문 표기를 P2c 경로 id로 바꾸고 natural_key를 경로
   natural_key로 다시 만든다. 경로가 1개면 모두 그 경로다. 여럿인데 못 맞추면 UNRESOLVED
-  (SCHEMA_INVALID). 공통 표기("COMMON")는 공고 공통(경로 없음)이다.
+  (SCHEMA_INVALID). 공통 표기("COMMON")는 공고 공통(경로 없음)이다. 다만 공통 표기라도 묶음
+  제목이 경로 하나에 맞으면 그 경로다(계층 절 안의 ""는 그 절 대상, 303). 없는 경로 키를 적은
+  규칙은 대상 이름(subject_label)이 든 경로 원문 표기로 한 번 더 맞춘다.
 - ② 공고 단위 같은 규칙: natural_key가 같은 규칙은 뜻이 같으면 합치고 다르면 충돌 표시
   (`finalize.merge_same_rules`, 묶음 안 ④와 같은 규칙). 이어서 topic_code만 다른 같은 규칙
   (경로·적용단위·단계·뜻이 같음)도 합친다(파이프라인 9절: INCOME_R2 / INCOME_RANK2).
@@ -139,6 +141,17 @@ def _match_rule_track(
         if not isinstance(with_hint, str):
             track = with_hint
             report.marks.append(f"P6b① {rule.rule_id}: 경로 '{label}'를 묶음 제목으로 맞춤")
+    elif track is None and hint:
+        # 계층 절 안에서 ""를 적은 규칙은 그 절의 경로다. 제목이 경로 하나에 맞을 때만(303)
+        by_title = match_track(hint, prep)
+        if isinstance(by_title, ApplyTrack):
+            track = by_title
+            report.marks.append(f"P6b① {rule.rule_id}: 공통 표기를 묶음 제목 경로로 맞춤")
+    if isinstance(track, str):
+        by_subject = _match_by_subject(rule, label, prep)
+        if by_subject is not None:
+            track = by_subject
+            report.marks.append(f"P6b① {rule.rule_id}: 경로 '{label}'를 대상 이름으로 맞춤")
     _, rest = _split_track_head(rule.natural_key)
     if isinstance(track, str):
         report.unmatched_track_rule_ids.append(rule.rule_id)
@@ -155,6 +168,20 @@ def _match_rule_track(
             "natural_key": f"{track_key}|{rest}" if rest else f"{track_key}|{rule.natural_key}",
         }
     )
+
+
+def _match_by_subject(rule: Rule, label: str, prep: NoticePrep) -> ApplyTrack | None:
+    """없는 경로 키를 적은 규칙(230 SH: "SINGLE_PARENT|GENERAL|DEFAULT" + 대상 "한부모가족").
+
+    대상 이름이 원문 표기에 든 경로를 찾고, 표기에 공급구분 값이 있으면 그것으로 좁힌다.
+    """
+    subject = rule.subject_label.replace(" ", "")
+    if len(subject) < 2:
+        return None
+    hits = [t for t in prep.apply_tracks if subject in t.source_label.replace(" ", "")]
+    supply = [t for t in hits if t.supply_class.value in label.upper().split("|")]
+    hits = supply or hits
+    return hits[0] if len(hits) == 1 else None
 
 
 def _match_scope_track(scope: HouseholdScope, prep: NoticePrep) -> HouseholdScope:

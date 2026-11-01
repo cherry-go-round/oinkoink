@@ -341,3 +341,55 @@ def test_split_rank_rules_with_different_base_dates_are_flagged(sample) -> None:
     assert len(report.rules) == 3
     assert all(r.certainty == Certainty.NEEDS_REVIEW for r in report.rules)
     assert any("합칠 수 없어" in mark for mark in report.marks)
+
+
+SH_TRACKS = (
+    _track(ApplicantType.YOUTH, SupplyClass.GENERAL, "청년", 1),
+    _track(ApplicantType.NEWLYWED, SupplyClass.GENERAL, "(예비)신혼부부 · 한부모가족", 2),
+    _track(ApplicantType.NEWLYWED, SupplyClass.PRIORITY, "(예비)신혼부부 · 한부모가족", 3),
+)
+
+
+def _common_rule(sample: ExtractionResult, rule_id: str, topic: str, **changes) -> Rule:
+    return _rule(sample, 0, f"COMMON|-|APPLY|{topic}", rule_id=rule_id, **changes)
+
+
+def test_common_label_in_tier_section_follows_bundle_title(sample) -> None:
+    """230 SH B22: 신혼부부 일반공급 절의 규칙에 ""를 적었다(303)."""
+    in_tier = _common_rule(sample, "R-t-B22-01", "INCOME")
+    in_common = _common_rule(sample, "R-t-B13-01", "AGE")
+    hints = {
+        in_tier.rule_id: "신청 자격 > 4-4 (예비)신혼부부 · 한부모가족 계층 > ○ 일반공급",
+        in_common.rule_id: "신청 자격 > 4-1 공통 신청자격 > ▶ 주택 소유 기준",
+    }
+    report = validate_notice_extraction(
+        [BundleValidation("B22", rules=[in_tier, in_common])], {}, _prep(*SH_TRACKS), hints
+    )
+    by_id = {r.rule_id.split("-T")[0]: r for r in report.rules}
+
+    assert by_id[in_tier.rule_id].apply_track_id == "AT-T1-2"
+    assert by_id[in_common.rule_id].apply_track_id is None
+
+
+def test_common_label_with_tier_title_of_two_tracks_stays_common(sample) -> None:
+    """제목에 공급구분이 없어 경로가 둘이면 공통으로 둔다(규칙을 복제하지 않는다)."""
+    rule = _common_rule(sample, "R-t-B21-01", "INCOME")
+    hints = {rule.rule_id: "신청 자격 > 4-4 (예비)신혼부부 · 한부모가족 계층"}
+    report = validate_notice_extraction(
+        [BundleValidation("B21", rules=[rule])], {}, _prep(*SH_TRACKS), hints
+    )
+    assert report.rules[0].apply_track_id is None
+
+
+def test_made_up_track_key_is_matched_by_subject(sample) -> None:
+    """230 SH B16: 경로 목록에 없는 키 "SINGLE_PARENT|GENERAL|DEFAULT" + 대상 "한부모가족"."""
+    rule = _rule(sample, 0, "SINGLE_PARENT|GENERAL|DEFAULT|-|APPLY|CAR", subject_label="한부모가족")
+    labels = {rule.rule_id: "SINGLE_PARENT|GENERAL|DEFAULT"}
+    report = validate_notice_extraction(
+        [BundleValidation("B16", rules=[rule])], labels, _prep(*SH_TRACKS)
+    )
+
+    [matched] = report.rules
+    assert matched.apply_track_id == "AT-T1-2"
+    assert matched.natural_key == "NEWLYWED|GENERAL|DEFAULT|-|APPLY|CAR"
+    assert report.unmatched_track_rule_ids == []
