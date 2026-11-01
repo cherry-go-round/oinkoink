@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomNavigation } from '@/components/BottomNavigation';
 import { EmptyState, type EmptyStateAction } from '@/components/EmptyState';
 import { InterestRegionSheet } from '@/features/home/components/InterestRegionSheet';
 import { regionOptions } from '@/features/home/mocks';
@@ -103,7 +102,6 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
           ))
         )}
       </ScrollView>
-      <BottomNavigation activeTab="announcement" />
 
       {isFilterSheetOpen && (
         <FilterSheet

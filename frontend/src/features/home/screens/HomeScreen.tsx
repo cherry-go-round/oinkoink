@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomNavigation } from '@/components/BottomNavigation';
 import { colors, heroGradient } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -160,7 +159,6 @@ export function HomeScreen() {
           )}
         </View>
       </ScrollView>
-      <BottomNavigation activeTab="home" />
 
       {isRegionSheetOpen && (
         <InterestRegionSheet

@@ -1,6 +1,9 @@
-// 공고 상세 데이터를 가져오는 함수. 지금은 목 데이터를 Promise로 돌려준다.
+// 공고 상세 데이터를 가져오는 함수. 지금은 대부분 목 데이터를 Promise로 돌려준다.
+// A5 선정 방식은 공통 호출 함수(`@/api/client`)를 거친다. mock 모드면 src/api/mocks의 JSON이 온다.
 // TODO(S15P31A303-171·179): 같은 반환 타입의 실제 호출로 바꾼다. 화면·훅은 고치지 않는다.
 // 실제 API에는 시나리오 인자가 없다. 목 시나리오를 고르는 개발용 값이다.
+
+import { requestApi } from '@/api/client';
 
 import {
   findMockConditions,
@@ -92,10 +95,19 @@ export async function getRanking(
   return findMockRanking(evaluationId, scenario);
 }
 
-/** 공고의 선정 방식(A5 `GET /notices/{noticeId}/selection-methods`). 로그인 없이 부른다. */
+/**
+ * 공고의 선정 방식(A5 `GET /notices/{noticeId}/selection-methods`). 로그인 없이 부른다.
+ * 기본 시나리오는 공통 호출 함수로 부르고(mock JSON ↔ 실 API), 개발용 시나리오만 TS 목 데이터를 쓴다.
+ */
 export async function getSelectionMethods(
   noticeId: string,
   scenario: MockAnalysisScenarioKey,
 ): Promise<SelectionMethodsResponse> {
+  if (scenario === 'ready') {
+    return requestApi<SelectionMethodsResponse>(
+      'GET',
+      `/notices/${encodeURIComponent(noticeId)}/selection-methods`,
+    );
+  }
   return findMockSelectionMethods(noticeId, scenario);
 }

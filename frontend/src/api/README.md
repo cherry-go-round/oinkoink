@@ -1,8 +1,23 @@
 # src/api
 
-백엔드와 통신하는 코드를 둔다.
+백엔드와 통신하는 공통 코드를 둔다.
 
-- 둘 것: HTTP 클라이언트 설정(기본 URL·헤더·오류 변환), 백엔드 OpenAPI 문서에서 생성한 타입, 엔드포인트별 호출 함수.
-- 두지 말 것: React 훅. 훅은 `features/<도메인>/hooks/`에서 이 폴더의 함수를 감싼다.
-- 기본 URL은 `EXPO_PUBLIC_API_URL` 환경변수에서 읽는다. 코드에 주소를 직접 쓰지 않는다.
-- 호출 함수 이름은 `getAnnouncement`, `listAnnouncements`, `createApplication`처럼 동사 + 대상으로 짓는다.
+| 파일           | 역할                                                                                                                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config.ts`    | **실 API 주소·mock 전환 설정을 모으는 한 곳.** `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_USE_MOCK`을 읽는다                                                                                                                             |
+| `client.ts`    | `requestApi(method, path, options)`. 기본 주소 붙이기, `Authorization: Bearer` 토큰, 백엔드 응답 껍데기(`{ success, data, error }`)에서 `data` 꺼내기, 실패를 `ApiError`(status·code·message)로 바꾸기, mock 모드면 JSON 돌려주기 |
+| `authToken.ts` | 접근 토큰 보관 자리(지금은 메모리). 로그인 티켓에서 기기 저장으로 바꾼다                                                                                                                                                          |
+| `mocks/`       | mock 모드의 경로별 응답 JSON(`data` 부분만)과 경로 표(`mocks/index.ts`)                                                                                                                                                           |
+
+## 실 API로 바꾸기
+
+1. `frontend/.env`(`.env.example` 복사)에 `EXPO_PUBLIC_API_URL`을 실제 주소로, `EXPO_PUBLIC_USE_MOCK=false`로 둔다.
+2. Metro를 다시 띄운다(`npm start`). 환경변수는 번들할 때 들어간다.
+
+코드에 주소를 직접 쓰지 않는다. 경로는 명세의 경로(예: `/notices/{noticeId}/selection-methods`)를 쓰고, `/api` 같은 접두사는 기본 주소에 넣는다.
+
+## 엔드포인트 함수
+
+- 호출 함수 이름은 `getAnnouncement`, `listAnnouncements`, `updateMyTrack`처럼 동사 + 대상으로 짓는다.
+- 응답 타입이 화면 도메인 타입과 같으면 `features/<도메인>/api.ts`에서 `requestApi`를 불러 쓴다(예: 공고 상세 A5 `getSelectionMethods`). 백엔드 OpenAPI에서 타입을 생성하면 이 폴더로 옮긴다.
+- React 훅은 두지 않는다. 훅은 `features/<도메인>/hooks/`에서 이 폴더의 함수를 감싼다.
