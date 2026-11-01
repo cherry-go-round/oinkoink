@@ -7,6 +7,8 @@
 - ② 공고 단위 같은 규칙: natural_key가 같은 규칙은 뜻이 같으면 합치고 다르면 충돌 표시
   (`finalize.merge_same_rules`, 묶음 안 ④와 같은 규칙). 이어서 topic_code만 다른 같은 규칙
   (경로·적용단위·단계·뜻이 같음)도 합친다(파이프라인 9절: INCOME_R2 / INCOME_RANK2).
+  끝으로 한 순위의 요건(소득·자산·자동차 등)이 순위 부여 규칙 여럿으로 쪼개져 나오면 `all` 규칙
+  하나로 합친다(298). 엔진은 같은 순위의 순위 부여 규칙끼리 OR로 잇기 때문이다(R1).
 - ⑤ natural_key 중복: 세대범위·값참조표가 묶음끼리 같은 키를 내면 뒤의 것에 내용 해시를
   붙여 나눈다(convert와 같은 방식). 규칙은 ②에서 합치거나 충돌로 묶여 남지 않는다.
 - 값참조표·선정방식 합치기(③④), 양식 연결(⑥), 공고 행동·중복 제한(⑦)은 그 객체를 뽑는
@@ -22,7 +24,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from oinkoink_ai.extract.notice_prep import NoticePrep
-from oinkoink_ai.schema.codes import FailureReason, JudgmentMethod, ValidationStatus
+from oinkoink_ai.schema.codes import (
+    Certainty,
+    EffectKind,
+    FailureReason,
+    JudgmentMethod,
+    ScopeUnitKind,
+    ValidationStatus,
+)
 from oinkoink_ai.schema.models import ApplyTrack, HouseholdScope, LookupTable, Rule
 from oinkoink_ai.validate.finalize import (
     BundleValidation,
@@ -76,6 +85,7 @@ def validate_notice_extraction(
         mark_label="P6b②",
     )
     rules = _merge_topic_variants(rules, report)
+    rules = _merge_split_rank_rules(rules, report)
 
     scopes, rules = _merge_same_objects(
         scopes, rules, report, id_field="household_scope_id", label="세대범위"
@@ -191,6 +201,82 @@ def _merge_topic_variants(rules: list[Rule], report: NoticeValidation) -> list[R
             f"P6b② {rule.natural_key} → {rules[keep].natural_key}: topic만 다른 같은 규칙"
         )
     return [merged.get(i, rule) for i, rule in enumerate(rules) if i not in removed]
+
+
+# 한 순위 대안 안에서 모두 갖춰야 하는 요건. 수급자·한부모·차상위(WELFARE_*)처럼 서로 대신하는
+# 유형이나, 대학생·취업준비생·거주지처럼 "또는"으로 잇기도 하는 주제는 넣지 않는다(298)
+_RANK_REQUIREMENT_TOPICS = frozenset({"INCOME", "ASSET", "CAR", "HOUSING", "HOUSING_PARENT"})
+
+
+def _merge_split_rank_rules(rules: list[Rule], report: NoticeValidation) -> list[Rule]:
+    """같은 경로·순위·단계의 요건 계열 순위 부여 규칙 여럿 → `all` 규칙 하나(298).
+
+    222 샘플처럼 "순위 대안 하나 = 규칙 하나"로 맞춘다. 앞 규칙의 id를 남기고 주제는 정렬해
+    잇는다(ASSET_CAR_INCOME). 조건식 안의 세대범위 참조는 그대로라 세대범위가 달라도 합친다.
+    기준일·효과·방식·사실 출처가 다르면 한 규칙에 담을 수 없어 합치지 않고 확정도만 낮춘다.
+    """
+    groups: dict[str, list[int]] = {}
+    for i, rule in enumerate(rules):
+        head, _, topic = rule.natural_key.rpartition("|")
+        if _is_rank_requirement(rule, topic):
+            groups.setdefault(head, []).append(i)
+    replaced: dict[int, Rule] = {}
+    removed: set[int] = set()
+    for head, members in groups.items():
+        if len(members) < 2:
+            continue
+        parts = [rules[i] for i in members]
+        if len({_describe_rank_effect(r) for r in parts}) > 1:
+            for i in members:
+                replaced[i] = rules[i].model_copy(update={"certainty": Certainty.NEEDS_REVIEW})
+            ids = ", ".join(r.rule_id for r in parts)
+            report.marks.append(f"P6b② {head}: 순위 요건이 쪼개졌는데 합칠 수 없어 확인필요({ids})")
+            continue
+        replaced[members[0]] = _combine_rank_rules(head, parts)
+        removed |= set(members[1:])
+        report.dropped_rule_ids.extend(r.rule_id for r in parts[1:])
+        topics = ", ".join(r.natural_key.rpartition("|")[2] for r in parts)
+        report.marks.append(f"P6b② {head}: 쪼개진 순위 요건 {topics}을 all 규칙 하나로 합침")
+    return [replaced.get(i, rule) for i, rule in enumerate(rules) if i not in removed]
+
+
+def _is_rank_requirement(rule: Rule, topic: str) -> bool:
+    return (
+        rule.effect.kind == EffectKind.ASSIGN_RANK
+        and rule.scope_unit is not None
+        and rule.scope_unit.kind == ScopeUnitKind.RANK
+        and rule.condition is not None
+        and rule.conflict_group is None
+        and rule.method != JudgmentMethod.UNSUPPORTED
+        and topic in _RANK_REQUIREMENT_TOPICS
+    )
+
+
+def _describe_rank_effect(rule: Rule) -> str:
+    dumped = rule.model_dump(mode="json", by_alias=True)
+    keys = ("base_date", "effect", "method", "fact_source", "stage")
+    return json.dumps({k: dumped[k] for k in keys}, sort_keys=True, ensure_ascii=False)
+
+
+def _combine_rank_rules(head: str, parts: list[Rule]) -> Rule:
+    first = parts[0]
+    for other in parts[1:]:
+        first = merge_rule(first, other)
+    conditions = []
+    for rule in parts:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        conditions.extend(condition["all"] if set(condition) == {"all"} else [condition])
+    topics = sorted({r.natural_key.rpartition("|")[2] for r in parts})
+    scope_id = next((r.household_scope_id for r in parts if r.household_scope_id), None)
+    data = first.model_dump(mode="json", by_alias=True) | {
+        "condition": {"all": conditions},
+        "natural_key": f"{head}|{'_'.join(topics)}",
+        "household_scope_id": scope_id,  # 표시용(누구 값인지). 판정은 조건식 안 참조를 본다
+        "source_order": min(r.source_order for r in parts),
+    }
+    if any(r.certainty == Certainty.NEEDS_REVIEW for r in parts):
+        data["certainty"] = Certainty.NEEDS_REVIEW
+    return Rule.model_validate(data)
 
 
 # 내용 비교에서 빼는 칸(식별·근거·원문 표기). 근거 칸은 합칠 때 합친다

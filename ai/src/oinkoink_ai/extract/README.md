@@ -41,7 +41,7 @@ for bundle in (b for b in bundles if b.is_extract_target):
 | `notice_prep.py` | P2c 공고 단위 준비(229): 공고일(문형·일정표 행·표지, 못 뽑으면 게시일 + NEEDS_REVIEW), 신청 경로("○○ 계층" × 일반·우선, 계층이 없으면 공고 제목 대상 낱말 1개), 모집 구분·모집단위 각 1개(공고 전체) | P2c |
 | `bundles.py` | 묶음 단위(기호 2단계 경계·5쪽·300자 합치기), 분류(제목 낱말, 안내 묶음의 금지 문형 → 조건. 229에서 신청·자격 문형으로 좁히고 동의서·서식 절은 올리지 않음), 참조(공통 기준 절·정의·같은 쪽 각주·별표·붙임·Q&A·○쪽·절 이름), 렌더링(조항·표 행·항목 id를 앞에 붙인 줄), `relabel_clause_kinds`. 230: 데이터 묶음은 일정·임대조건·공급 절만 뽑고(서류 절은 286), 일정 줄("■ 신청기간 : …")이 있는 안내 묶음도 올리고, 8천 자를 넘으면 조항 경계에서 나눈다(B12 → B12-1·B12-2). 조건 묶음에서 선정 문형·선정 제목 조항만 모아 선정방식 묶음(`SELECTION`)을 만든다 | P3 ①②, P4 |
 | `llm_models.py` | 구조화 출력 모델 3가지(조건·데이터·선정방식). 조건식은 JSON 문자열, 빈 칸은 "", 임시 키 R1·LT1·HS1·RU1·SA1·RC1·SI1. 선정 단계 코드는 임시 목록(`SELECTION_STEPS`, 확정은 FE·BE와 논의 뒤) | P5 |
-| `prompts.py` | 지시문 3가지(`PROMPT_VERSION` 230-v1). 조건: topic_code 값 목록, 산정방법 절 순위 규칙 다시 뽑기 금지, 미만·초과는 cmp, 경로 키. 데이터: 금액 원 단위, 연도 없는 날짜는 공고일 연도, 전세 지원(SUPPORT_LIMIT)의 deposit은 본인부담금. 바꾸면 추출 평가를 다시 돌린다 | P5 |
+| `prompts.py` | 지시문 3가지(`PROMPT_VERSION` 298-v1). 조건: topic_code 값 목록, 순위 규칙은 순위 대안 하나가 규칙 하나(한 대안의 요건은 `all`, "다음 중 하나" 유형만 나눔), 산정방법 절 순위 규칙 다시 뽑기 금지, 미만·초과는 cmp, 경로 키. 데이터: 금액 원 단위, 연도 없는 날짜는 공고일 연도, 전세 지원(SUPPORT_LIMIT)의 deposit은 본인부담금. 바꾸면 추출 평가를 다시 돌린다 | P5 |
 | `columns.py` | 조건식에 쓸 사용자·세대원 컬럼 후보(임시, U1 확정 전). 사실값만 둔다 | P5 |
 | `convert.py` | LLM 출력 → `Rule`·`LookupTable`·`HouseholdScope`·`SelectionMethod`, 변환 실패, `validation_status`(REF_UNRESOLVED 포함). 가점·감점 규칙의 배점 항목(P34)은 topic_code에서 점수 단계를 뗀 코드, 이름은 원문 요약에서 단계 글자·순위 괄호를 뗀 것(230) | P5, P6 일부 |
 | `convert_data.py` | 데이터 출력 → `RecruitUnit`·`SupplyAllocation`·`RentCondition`·`ScheduleItem`(230). 금액·호수는 정수, 시세 비율은 소수(%로 오면 100으로 나눔), 시각에 시간대가 없으면 +09:00. 경로가 필수인 공급 배정은 `PENDING_TRACK_ID`를 넣고 P6b가 바꾼다 | P5 |

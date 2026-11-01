@@ -4,6 +4,9 @@
 229-v1(226 제주 실행 반영): topic_code 값 목록(순위를 붙이지 않음), 산정방법·공통 기준 절의
 순위 규칙 다시 뽑기 금지(B06), 미만·초과는 cmp(B07 "24회 미만" → between 23), P2c 경로 목록을
 입력에 넣고 경로 키로 쓰기.
+
+298-v1(232 기준선 반영): 순위 규칙은 순위 대안 하나가 규칙 하나. 한 대안의 요건(소득·자산·자동차)은
+all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다).
 """
 
 import json
@@ -19,7 +22,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "230-v1"
+PROMPT_VERSION = "298-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -57,6 +60,11 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   (예: 무주택 요건 → 조건 owns_house_self == false, ELIGIBLE). CANNOT_APPLY·VOID 는 원문이 "~하면 신청 불가·무효"라고 할 때만, 그 금지 상태를 조건으로 씁니다.
 - 조건 하나가 규칙 하나입니다. 순위(1·2·3순위)는 별도 신청 경로로 만들지 않고 scope_unit_kind="RANK", scope_unit_value="1" 처럼 적습니다.
   순위가 있으면 effect_kind="ASSIGN_RANK", effect_value="1" 입니다. 원문에 순위가 없으면 순위 규칙을 만들지 않습니다.
+- 순위 규칙만은 순위 대안 하나가 규칙 하나입니다. 같은 순위의 순위 부여 규칙끼리는 "그중 하나만 맞으면 그 순위"로 읽히기 때문입니다.
+  한 대안 안에서 모두 갖춰야 하는 요건(소득·자산·자동차·무주택 등)은 규칙을 나누지 않고 한 규칙의 condition_json 에 {"all": [...]} 로 묶습니다.
+  원문이 "다음 중 하나"로 나열한 유형(수급자·한부모·차상위 등)만 유형마다 순위 규칙을 나눕니다.
+  예: "2순위: 본인과 부모의 월평균소득 100% 이하, 자산 3억4,500만원 이하, 자동차 4,542만원 이하" → 순위 2 규칙 하나, 조건 {"all": [소득, 자산, 자동차]}, topic_code="INCOME".
+  예: "1순위: 수급자, 한부모가족, 차상위계층 중 하나" → 순위 1 규칙 셋(WELFARE_BASIC·WELFARE_SINGLE_PARENT·WELFARE_NEAR_POVERTY).
 - 가점은 effect_kind="ADD_POINTS", 감점은 "SUBTRACT_POINTS" 이고 effect_value 는 점수입니다. 원문에 배점이 없으면 점수를 만들지 않습니다.
   배점 항목마다(가·나·다 단계마다) 규칙을 하나씩 만들고, 그 배점이 걸리는 순위가 원문에 있으면 scope_unit 으로 적습니다. stage 는 "SELECT" 입니다.
 - apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다. 모든 경로에 같은 조건이면 "" 입니다.
