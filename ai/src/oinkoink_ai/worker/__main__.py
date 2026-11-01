@@ -14,6 +14,7 @@
 - `collect-lh --from YYYY-MM-DD --to YYYY-MM-DD`: LH 공고를 받아 원본을 `--store-dir` 폴더
   (`--s3`면 실제 S3)의 `raw/`에 두고 수집 결과를 `--out` JSON에 쓴다(279). 공공데이터포털·LH
   첨부 서버만 부르고 DB에는 쓰지 않는다. 손으로 실제 API를 확인할 때 쓴다.
+- `collect-sh --from … --to …`: SH 청약 게시판으로 같은 일을 한다(295). 키는 필요 없다.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import signal
 import sys
 import threading
 from collections.abc import Callable, Sequence
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, ExitStack
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -33,7 +34,15 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 
-from oinkoink_ai.collect import LHCollector, LHNoticeClient, collect_notices
+from oinkoink_ai.collect import (
+    AgencyCollector,
+    LHCollector,
+    LHNoticeClient,
+    SHCollector,
+    SHNoticeClient,
+    collect_notices,
+)
+from oinkoink_ai.collect.sh import DEFAULT_SUPPLY_TYPES
 from oinkoink_ai.core.config import Settings, get_settings
 from oinkoink_ai.core.logging import configure_logging
 from oinkoink_ai.core.upstage import UpstageClient
@@ -137,9 +146,13 @@ def _run_next_job(settings: Settings, connect: Connect, run_job: RunJob) -> None
 
 
 def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
-    """실제 기관 수집기·S3·Upstage·GMS로 배치 하나를 돈다(294). 지금은 LH만."""
+    """실제 기관 수집기(LH·SH)·S3·Upstage·GMS로 배치 하나를 돈다(294·295)."""
     store = S3ObjectStore(settings)
-    with LHNoticeClient(settings) as client, UpstageClient(settings) as upstage:
+    with (
+        LHNoticeClient(settings) as lh_client,
+        SHNoticeClient(settings) as sh_client,
+        UpstageClient(settings) as upstage,
+    ):
         deps = PipelineDeps(
             store=store,
             llm=create_extract_client(settings),
@@ -151,7 +164,10 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
         )
         run_batch(
             job,
-            collectors=[LHCollector(client)],
+            collectors=[
+                LHCollector(lh_client),
+                SHCollector(sh_client, supply_types=list_sh_supply_types(settings)),
+            ],
             connect=lambda: connect(settings),
             deps=deps,
             limits=BatchLimits(
@@ -223,21 +239,37 @@ def run_local(
     return 0 if run.status == "SAVED" else 3
 
 
-def run_collect_lh(
+def list_sh_supply_types(settings: Settings) -> tuple[str, ...]:
+    """`SH_SUPPLY_TYPES`(쉼표). 비우면 주택임대 종류 전체."""
+    types = tuple(t.strip() for t in settings.sh_supply_types.split(",") if t.strip())
+    return types or DEFAULT_SUPPLY_TYPES
+
+
+def run_collect(
+    agency: Agency,
     start: date,
     end: date,
     *,
     settings: Settings,
-    upp_types: Sequence[str],
+    types: Sequence[str],
     store_dir: Path,
     out_path: Path,
     use_s3: bool = False,
     limit: int | None = None,
 ) -> int:
-    """LH 공고를 받아 원본을 저장소 `raw/`에 두고 수집 결과를 `out_path`에 쓴다. DB는 안 쓴다."""
+    """기관 공고를 받아 원본을 저장소 `raw/`에 두고 수집 결과를 `out_path`에 쓴다. DB는 안 쓴다.
+
+    `types`는 LH면 상위 유형 코드, SH면 주택임대 종류 코드다.
+    """
     store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
-    with LHNoticeClient(settings) as client:
-        collector = LHCollector(client, upp_types=upp_types)
+    with ExitStack() as stack:
+        collector: AgencyCollector
+        if agency is Agency.SH:
+            client = stack.enter_context(SHNoticeClient(settings))
+            collector = SHCollector(client, supply_types=types)
+        else:
+            lh_client = stack.enter_context(LHNoticeClient(settings))
+            collector = LHCollector(lh_client, upp_types=types)
         result = collect_notices(collector, store, start, end, limit=limit)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -246,7 +278,8 @@ def run_collect_lh(
         encoding="utf-8",
     )
     logger.info(
-        "collect-lh %s~%s: 공고 %d건, 수집시도 %d건 → %s",
+        "collect-%s %s~%s: 공고 %d건, 수집시도 %d건 → %s",
+        agency.lower(),
         start,
         end,
         len(result.notices),
@@ -309,30 +342,34 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="",
         help="--replay와 함께: 실제 GMS로 부를 묶음 id(쉼표로 구분). 예: SELECTION",
     )
-    collect = commands.add_parser(
-        "collect-lh", help="LH 공고 수집(공공데이터포털·LH 첨부 서버만, DB 안 씀)"
-    )
-    collect.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
-    collect.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
-    collect.add_argument(
-        "--types", default="06,13", help="상위 유형 코드(쉼표). 06 임대, 13 주거복지"
-    )
-    collect.add_argument("--limit", type=int, help="앞에서부터 이만큼만 상세·첨부를 받는다")
-    collect.add_argument("--store-dir", type=Path, default=Path(".local-store"))
-    collect.add_argument("--out", type=Path, default=Path(".local-runs/collect-lh.json"))
-    collect.add_argument("--s3", action="store_true", help="원본을 실제 S3에 쓴다")
+    collect_helps = {
+        "collect-lh": ("LH 공고 수집(공공데이터포털·LH 첨부 서버만, DB 안 씀)",
+                       "06,13", "상위 유형 코드(쉼표). 06 임대, 13 주거복지"),
+        "collect-sh": ("SH 공고 수집(청약 게시판만, DB 안 씀)",
+                       ",".join(DEFAULT_SUPPLY_TYPES), "주택임대 종류 코드(쉼표). 07 행복주택 등"),
+    }  # fmt: skip
+    for name, (help_text, default_types, types_help) in collect_helps.items():
+        collect = commands.add_parser(name, help=help_text)
+        collect.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
+        collect.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
+        collect.add_argument("--types", default=default_types, help=types_help)
+        collect.add_argument("--limit", type=int, help="앞에서부터 이만큼만 상세·첨부를 받는다")
+        collect.add_argument("--store-dir", type=Path, default=Path(".local-store"))
+        collect.add_argument("--out", type=Path, default=Path(f".local-runs/{name}.json"))
+        collect.add_argument("--s3", action="store_true", help="원본을 실제 S3에 쓴다")
     args = parser.parse_args(argv)
     if args.command == "run-local" and args.live and args.replay is None:
         parser.error("--live는 --replay와 함께 쓴다")
 
     settings = get_settings()
     configure_logging(settings.log_level, settings.list_secret_values())
-    if args.command == "collect-lh":
-        return run_collect_lh(
+    if args.command in ("collect-lh", "collect-sh"):
+        return run_collect(
+            Agency.SH if args.command == "collect-sh" else Agency.LH,
             args.start,
             args.end,
             settings=settings,
-            upp_types=[t for t in args.types.split(",") if t],
+            types=[t for t in args.types.split(",") if t],
             store_dir=args.store_dir,
             out_path=args.out,
             use_s3=args.s3,
