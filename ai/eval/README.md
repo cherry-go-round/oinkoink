@@ -44,7 +44,7 @@
 | `main_reason` | 대표 사유 코드 |
 | `fields_to_ask` | 물을 칸. 본인 칸은 이름, 세대원 칸은 `PARENT.monthly_income`처럼 관계 + 칸 이름(부모 2명이어도 한 번) |
 
-결합 규칙은 U4를 따른다: 순위 묶음 중 가장 좋은 결과(ELIGIBLE > NEEDS_INPUT > NEEDS_REVIEW > INELIGIBLE, 같으면 높은 순위)가 경로 결과이고, 경로 중 가장 좋은 결과가 공고 대표 결과다. 형식 검사(`tests/eval/test_eval_cases.py`)가 이 계산을 다시 해 본다.
+결합 규칙은 U4를 따른다: 순위 묶음 중 가장 좋은 결과(ELIGIBLE > NEEDS_INPUT > NEEDS_REVIEW > INELIGIBLE, 같으면 높은 순위)가 경로 결과이고, 경로 중 가장 좋은 결과가 공고 대표 결과다. 형식 검사(`tests/eval/test_eval_cases.py`)가 이 계산을 다시 해 본다. 원문만으로 결과가 갈리지 않는 순위 묶음은 `ranks`에서 빼고 채점하지 않는다(SH 1순위 지역에도 해당하는 사람의 2순위: SHH-04 청년, SHH-08·09 대학생).
 
 사람 정보 칸 이름은 222 샘플·추출 지시와 같은 임시 컬럼(`extract/columns.py`)이다. U1 컬럼이 확정되면 함께 고친다. 판정에 쓰일 만한 칸은 케이스마다 모두 채워, 빠진 칸 때문에 결과가 갈리지 않게 했다(정보 부족 케이스만 일부러 뺐다).
 
@@ -64,7 +64,7 @@ uv run python eval/score_baseline.py --extraction-dir <run-local --out 폴더들
 
 ## 케이스
 
-상태: 초안(Claude 작성) — 재현 원문 대조 전.
+상태: 초안(Claude 작성). Claude가 원문으로 다시 검토했고, 원문 기준을 엔진과 따로 코드로 옮겨 정답을 다시 계산해 모두 일치했다. 해석이 애매한 SH 2순위 3곳은 채점에서 뺐다. 사람 원문 대조는 하지 않았다(11/01 재현).
 
 ### 제주 청년매입 `NV-M08-1`
 
@@ -91,12 +91,12 @@ uv run python eval/score_baseline.py --extraction-dir <run-local --out 폴더들
 | SHH-01 | 청년 일반 1순위(서울 거주, 세대원) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위 | 공고문 p.21~22 소득기준 · 공고문 p.22~23 자산·자동차기준 · 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 |
 | SHH-02 | 청년 일반 2순위(수원 거주·근무) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 2순위 | 공고문 p.26~28 4-3 청년 계층 |
 | SHH-03 | 청년 일반 3순위(대전 거주·근무) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 3순위 | 공고문 p.26~28 4-3 청년 계층 |
-| SHH-04 | 청년 일반 1순위(수원 거주, 소득근거지 서울) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위 | 공고문 p.26~28 4-3 청년 계층 |
+| SHH-04 | 청년 일반 1순위(수원 거주, 소득근거지 서울) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위 | 공고문 p.24·26 순위 표 · 공고문 p.26~28 4-3 청년 계층 |
 | SHH-05 | 청년 소득 경계: 세대원 본인 소득 4,576,037원 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.21~22 소득기준 · 공고문 p.26~28 4-3 청년 계층 |
 | SHH-06 | 청년 세대주: 부모와 같은 세대, 세대 소득 합이 3인 기준 초과 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.21~22 소득기준 · 공고문 p.26~28 4-3 청년 계층 |
 | SHH-07 | 청년 자동차가액 4,600만원 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.22~23 자산·자동차기준 |
-| SHH-08 | 대학생 1순위(서울 소재 대학), 청년으로도 2순위 | 공고 ELIGIBLE<br>STUDENT ELIGIBLE 1순위<br>YOUTH ELIGIBLE 2순위 | 공고문 p.21~22 소득기준 · 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 |
-| SHH-09 | 대학생 부모 소득 미입력 (함정) | 공고 ELIGIBLE<br>STUDENT NEEDS_INPUT 1순위 · 물을 칸 `PARENT.monthly_income` · FIELD_MISSING<br>YOUTH ELIGIBLE 2순위 | 공고문 p.24~25 4-2 대학생 계층 |
+| SHH-08 | 대학생 1순위(서울 소재 대학), 청년으로도 2순위 | 공고 ELIGIBLE<br>STUDENT ELIGIBLE 1순위<br>YOUTH ELIGIBLE 2순위 | 공고문 p.21~22 소득기준 · 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.24·26 순위 표 · 공고문 p.26~28 4-3 청년 계층 |
+| SHH-09 | 대학생 부모 소득 미입력 (함정) | 공고 ELIGIBLE<br>STUDENT NEEDS_INPUT 1순위 · 물을 칸 `PARENT.monthly_income` · FIELD_MISSING<br>YOUTH ELIGIBLE 2순위 | 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.24·26 순위 표 |
 | SHH-10 | 대학생 본인 자동차 보유 → 대학생 불가, 청년 1순위 (함정) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위 | 공고문 p.22~23 자산·자동차기준 · 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 |
 | SHH-11 | 취업준비생(졸업 2년 이내) 1순위, 청년으로도 1순위 | 공고 ELIGIBLE<br>STUDENT ELIGIBLE 1순위<br>YOUTH ELIGIBLE 1순위 | 공고문 p.21~22 소득기준 · 공고문 p.24~25 4-2 대학생 계층 |
 | SHH-12 | 혼인 중 → 두 계층 모두 불가 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 · 공고문 p.7 계층 결격 예시 |
