@@ -3,17 +3,20 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { hasPreviousResult } from '../labels';
-import type { AnalysisResponse } from '../types';
+import type { AnalysisResponse, SelectionMethodTrack } from '../types';
+import { SelectionMethodSteps } from './ranking/SelectionMethodSteps';
 
 // 이전 결과를 흐리게 보여 줄 때의 불투명도(Figma `773:1103` 35%).
 const DIMMED_OPACITY = 0.35;
 
 interface AnalysisStatePanelProps {
   analysis: AnalysisResponse;
+  /** 판정이 없을 때 보여 줄 공고 선정 방식(A5). 없으면 영역을 숨긴다 */
+  selectionMethod: SelectionMethodTrack | null;
   /** 이전 결과가 있을 때 흐리게 보여 줄 「내 분석」 결과 영역 */
   previousResult: ReactNode;
   onRetryPress: () => void;
@@ -27,6 +30,7 @@ interface AnalysisStatePanelProps {
  */
 export function AnalysisStatePanel({
   analysis,
+  selectionMethod,
   previousResult,
   onRetryPress,
   onNoticeOpenPress,
@@ -60,7 +64,7 @@ export function AnalysisStatePanel({
       return (
         <View style={styles.container}>
           <Button label="공고 원문 보기" variant="light" size="small" onPress={onNoticeOpenPress} />
-          <SelectionMethodSlot />
+          {selectionMethod ? <SelectionMethodSteps method={selectionMethod} /> : null}
         </View>
       );
     case 'NOT_EVALUATED':
@@ -68,7 +72,7 @@ export function AnalysisStatePanel({
         <View style={styles.container}>
           {/* TODO: 내 정보 입력 화면이 생기면 연결한다. */}
           <Button label="내 정보 입력하기" size="small" />
-          <SelectionMethodSlot />
+          {selectionMethod ? <SelectionMethodSteps method={selectionMethod} /> : null}
         </View>
       );
     case 'READY':
@@ -111,17 +115,6 @@ function JourneySkeleton() {
   );
 }
 
-// 로그인·프로필 없이도 보여 줄 수 있는 공고 선정 방식 자리.
-function SelectionMethodSlot() {
-  return (
-    <View style={styles.slot}>
-      {/* TODO(S15P31A303-202): A5 선정 방식을 회색 단계로 보여 준다. 정보가 없으면 이 영역을 숨긴다. */}
-      <Text style={styles.sectionTitle}>선정 방식</Text>
-      <Text style={styles.caption}>이 공고는 이 순서로 신청자를 뽑아요. (-202에서 채움)</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     gap: spacing[16],
@@ -136,9 +129,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     ...textStyles.title18Bold,
     color: colors.textPrimary,
-  },
-  slot: {
-    gap: fineSpacing[2],
   },
   skeletonRow: {
     flexDirection: 'row',

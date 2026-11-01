@@ -22,7 +22,7 @@ import { AnalysisHeroCard } from '../components/AnalysisHeroCard';
 import { AnalysisStatePanel } from '../components/AnalysisStatePanel';
 import { AnnouncementSummarySection } from '../components/AnnouncementSummarySection';
 import { DetailTabs, type DetailTabKey } from '../components/DetailTabs';
-import { JourneyAreaPlaceholder } from '../components/JourneyAreaPlaceholder';
+import { JourneyArea } from '../components/JourneyArea';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { NoMatchConfirmDialog } from '../components/NoMatchConfirmDialog';
 import { StickyTrackBar } from '../components/StickyTrackBar';
@@ -32,6 +32,8 @@ import { TrackIdentificationBlock } from '../components/TrackIdentificationBlock
 import { TrackSelectSheet } from '../components/TrackSelectSheet';
 import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
 import { useConditions } from '../hooks/useConditions';
+import { useRanking } from '../hooks/useRanking';
+import { useSelectionMethods } from '../hooks/useSelectionMethods';
 import {
   getAutoTransferText,
   getConditionName,
@@ -56,6 +58,15 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const detail = useAnnouncementDetail(noticeId, scenario);
   const { summary, analysis, isLoading, error, selectedTrack } = detail;
   const conditions = useConditions(selectedTrack?.evaluationId ?? null, scenario);
+  const ranking = useRanking(selectedTrack?.evaluationId ?? null, scenario);
+  const selectionMethods = useSelectionMethods(noticeId, scenario);
+  const selectedMethod =
+    selectionMethods?.tracks.find((method) => method.trackId === selectedTrack?.trackId) ?? null;
+  // 판정이 없을 때 보여 줄 선정 방식: 기본 경로 → 공고의 첫 경로
+  const noticeMethod =
+    selectionMethods?.tracks.find((method) => method.trackId === analysis?.defaultTrack?.trackId) ??
+    selectionMethods?.tracks[0] ??
+    null;
   // 고정 바: 「내 분석」 영역의 위치와 그 안 신청 유형 카드 아래 끝을 재서, 카드가 탭 뒤로 지나가면 띄운다.
   const [tabBodyTop, setTabBodyTop] = useState(0);
   const [trackCardBottom, setTrackCardBottom] = useState(0);
@@ -105,10 +116,13 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
             onChangePress={detail.openChangeSheet}
           />
         </View>
-        <JourneyAreaPlaceholder
+        <JourneyArea
           track={selectedTrack}
           conditions={conditions}
-          onInputPress={handleInputPress}
+          ranking={ranking}
+          method={selectedMethod}
+          onConditionInputPress={handleInputPress}
+          onPointsInputPress={handleInputPress}
           onNoticeOpenPress={handleNoticeOpenPress}
           identificationContent={
             selectedTrack.idStatus === 'MATCH' ? undefined : (
@@ -187,6 +201,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
             ) : (
               <AnalysisStatePanel
                 analysis={analysis}
+                selectionMethod={noticeMethod}
                 previousResult={resultArea}
                 onRetryPress={detail.reloadAnalysis}
                 onNoticeOpenPress={handleNoticeOpenPress}

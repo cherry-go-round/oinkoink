@@ -4,6 +4,8 @@
 
 import {
   findMockConditions,
+  findMockRanking,
+  findMockSelectionMethods,
   findMockSummary,
   mockAnalysisScenarios,
   mockRemovedMyTrackNames,
@@ -15,6 +17,8 @@ import type {
   ConditionsResponse,
   MyTrackRequest,
   MyTrackResponse,
+  RankingResponse,
+  SelectionMethodsResponse,
 } from './types';
 
 // A6로 저장한 내 경로(공고 id → 경로 id). 서버 저장을 흉내 내며 앱을 다시 켜면 비워진다.
@@ -78,4 +82,20 @@ export async function getConditions(
   scenario: MockAnalysisScenarioKey,
 ): Promise<ConditionsResponse> {
   return findMockConditions(evaluationId, scenario);
+}
+
+/** 보는 경로의 예상 순위·가점(A4 `GET /me/evaluations/{evaluationId}/ranking`). */
+export async function getRanking(
+  evaluationId: string,
+  scenario: MockAnalysisScenarioKey,
+): Promise<RankingResponse> {
+  return findMockRanking(evaluationId, scenario);
+}
+
+/** 공고의 선정 방식(A5 `GET /notices/{noticeId}/selection-methods`). 로그인 없이 부른다. */
+export async function getSelectionMethods(
+  noticeId: string,
+  scenario: MockAnalysisScenarioKey,
+): Promise<SelectionMethodsResponse> {
+  return findMockSelectionMethods(noticeId, scenario);
 }

@@ -8,6 +8,10 @@ import type {
   AnnouncementSummary,
   ConditionsResponse,
   EligibilityCondition,
+  PointsItem,
+  RankingResponse,
+  SelectionMethodsResponse,
+  SelectionMethodTrack,
   TrackResultDetail,
 } from './types';
 
@@ -145,6 +149,16 @@ const READY_ANALYSIS: AnalysisResponse = {
   tracks: READY_TRACKS,
 };
 
+// 우선공급 청년 경로만 바꾼 판정 응답. 순위·가점 시나리오에 쓴다.
+function withPriorityTrack(change: Partial<AnalysisTrack>): AnalysisResponse {
+  return {
+    ...READY_ANALYSIS,
+    tracks: READY_TRACKS.map((track) =>
+      track.trackId === 'track-priority-youth' ? { ...track, ...change } : track,
+    ),
+  };
+}
+
 /** 개발 중 판정 상태를 바꿔 보는 시나리오. API를 연결하면 지운다. */
 export const mockAnalysisScenarios = {
   ready: { label: '처음 방문', analysis: READY_ANALYSIS },
@@ -171,6 +185,31 @@ export const mockAnalysisScenarios = {
       ),
     },
   },
+  rankUndetermined: {
+    label: '순위 미확정',
+    analysis: withPriorityTrack({
+      result: 'NEEDS_INPUT',
+      rank: { state: 'UNDETERMINED', value: null },
+    }),
+  },
+  rankNone: {
+    label: '순위 없음',
+    analysis: withPriorityTrack({ result: 'INELIGIBLE', rank: { state: 'NONE', value: null } }),
+  },
+  lottery: {
+    label: '추첨만',
+    analysis: withPriorityTrack({ rank: { state: 'LOTTERY', value: null } }),
+  },
+  pointsOnly: {
+    label: '순위 없이 가점',
+    analysis: withPriorityTrack({ rank: { state: 'NO_RANK_STEP', value: null } }),
+  },
+  applyOrder: {
+    label: '선착순',
+    analysis: withPriorityTrack({ rank: { state: 'NO_RANK_STEP', value: null } }),
+  },
+  priorityOther: { label: '우선공급·기타 단계', analysis: READY_ANALYSIS },
+  deduction: { label: '감점', analysis: READY_ANALYSIS },
   trackRemoved: {
     // 정정 공고에서 내가 고른 '우선공급 · 청년'이 빠졌다. 내 유형 지정이 풀려 기본 경로로 온다.
     label: '내 유형 없어짐',
@@ -425,16 +464,309 @@ const INCOME_OVER_CONDITIONS: ConditionsResponse = {
   ),
 };
 
+const MOVE_IN_NEEDS_INPUT = createCondition({
+  conditionId: 'R-rank1-move-in',
+  scope: { kind: 'RANK', rank: 1 },
+  itemCode: 'RESIDENCE',
+  subjectLabel: '1순위 신청자',
+  sourceLabel: '공고일 현재 해당 지역에 계속 거주하는 사람',
+  result: 'NEEDS_INPUT',
+  missingFields: [{ field: 'residence_move_in_date', relation: null }],
+  nextAction: { type: 'INPUT', questionIds: ['Q-move-in-date'] },
+});
+
+const RANK_UNDETERMINED_CONDITIONS: ConditionsResponse = {
+  ...PRIORITY_YOUTH_CONDITIONS,
+  rankGroups: [{ rank: 1, result: 'NEEDS_INPUT', isBest: true }],
+  conditions: [
+    ...PRIORITY_YOUTH_CONDITIONS.conditions.filter(
+      (condition) => condition.conditionId !== 'R-rank1-residence',
+    ),
+    MOVE_IN_NEEDS_INPUT,
+  ],
+};
+
+const RANK_NONE_CONDITIONS: ConditionsResponse = {
+  ...PRIORITY_YOUTH_CONDITIONS,
+  rankGroups: [{ rank: 1, result: 'INELIGIBLE', isBest: true }],
+  conditions: PRIORITY_YOUTH_CONDITIONS.conditions.map((condition) =>
+    condition.conditionId === 'R-rank1-residence'
+      ? {
+          ...condition,
+          result: 'NOT_MET',
+          comparison: condition.comparison && { ...condition.comparison, userValue: '서울특별시' },
+        }
+      : condition,
+  ),
+};
+
 /** 판정 기록 id별 A3 응답. 해당 여부가 MATCH가 아닌 경로는 조건 목록을 쓰지 않아 비워 둔다. */
 export function findMockConditions(
   evaluationId: string,
   scenario: MockAnalysisScenarioKey,
 ): ConditionsResponse {
   if (evaluationId === 'eval-priority-youth') {
-    return scenario === 'incomeOver' ? INCOME_OVER_CONDITIONS : PRIORITY_YOUTH_CONDITIONS;
+    if (scenario === 'incomeOver') {
+      return INCOME_OVER_CONDITIONS;
+    }
+    if (scenario === 'rankUndetermined') {
+      return RANK_UNDETERMINED_CONDITIONS;
+    }
+    return scenario === 'rankNone' ? RANK_NONE_CONDITIONS : PRIORITY_YOUTH_CONDITIONS;
   }
   if (evaluationId === 'eval-general-youth') {
     return GENERAL_YOUTH_CONDITIONS;
   }
   return { evaluationId, basis: BASIS, rankGroups: [], conditions: [], postApplyConditions: [] };
+}
+
+// A4 순위·가점 목 데이터. 가점 실데이터는 판정 엔진 가점(-275) 이후에 들어온다.
+function createPointsItem(
+  item: Pick<PointsItem, 'itemId' | 'title' | 'state' | 'points' | 'maxPoints'> &
+    Partial<PointsItem>,
+): PointsItem {
+  return {
+    itemCode: `POINTS_${item.itemId.toUpperCase()}`,
+    reasonCode: null,
+    missingFields: [],
+    proofDocumentNames: [],
+    nextAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
+    evidenceCount: 1,
+    ...item,
+  };
+}
+
+const RESIDENCE_PERIOD = createPointsItem({
+  itemId: 'residence',
+  title: '거주 기간',
+  state: 'SCORED',
+  points: 3,
+  maxPoints: 3,
+  proofDocumentNames: ['주민등록표 초본'],
+});
+const HOUSEHOLD_INCOME = createPointsItem({
+  itemId: 'income',
+  title: '가구 소득',
+  state: 'SCORED',
+  points: 2,
+  maxPoints: 3,
+  proofDocumentNames: ['소득금액증명원'],
+});
+const SUBSCRIPTION_UNKNOWN = createPointsItem({
+  itemId: 'subscription',
+  title: '청약통장 납입 횟수',
+  state: 'UNDETERMINED',
+  points: null,
+  maxPoints: 3,
+  reasonCode: 'FIELD_MISSING',
+  missingFields: [{ field: 'subscription_payment_count', relation: null }],
+  proofDocumentNames: ['청약통장 순위(가입) 확인서'],
+  nextAction: { type: 'INPUT', questionIds: ['q-subscription-count'] },
+});
+
+const RESIDENCE_BASIS = [
+  {
+    conditionId: 'R-rank1-residence',
+    itemCode: 'RESIDENCE',
+    sourceLabel: '제주특별자치도에 거주하는 사람',
+  },
+];
+
+const PRIORITY_RANKING: RankingResponse = {
+  evaluationId: 'eval-priority-youth',
+  rank: {
+    state: 'RANKED',
+    value: 1,
+    basisConditions: RESIDENCE_BASIS,
+    pendingHigherRanks: [],
+    evidenceCount: 1,
+  },
+  points: {
+    knownTotal: 5,
+    maxTotal: 9,
+    undeterminedCount: 1,
+    items: [SUBSCRIPTION_UNKNOWN, RESIDENCE_PERIOD, HOUSEHOLD_INCOME],
+  },
+};
+
+const GENERAL_RANKING: RankingResponse = {
+  evaluationId: 'eval-general-youth',
+  rank: {
+    state: 'RANKED',
+    value: 3,
+    basisConditions: [
+      { conditionId: 'R-rank3', itemCode: 'AGE', sourceLabel: '1·2순위에 해당하지 않는 청년' },
+    ],
+    pendingHigherRanks: [
+      { rank: 2, missingFields: [{ field: 'monthly_income', relation: 'PARENT' }] },
+    ],
+    evidenceCount: 1,
+  },
+  points: {
+    knownTotal: 7,
+    maxTotal: 9,
+    undeterminedCount: 0,
+    items: [
+      { ...SUBSCRIPTION_UNKNOWN, state: 'SCORED', points: 2, missingFields: [], nextAction: null },
+      RESIDENCE_PERIOD,
+      HOUSEHOLD_INCOME,
+    ],
+  },
+};
+
+const RANKING_BY_SCENARIO: Partial<Record<MockAnalysisScenarioKey, RankingResponse>> = {
+  rankUndetermined: {
+    ...PRIORITY_RANKING,
+    rank: {
+      state: 'UNDETERMINED',
+      value: null,
+      basisConditions: [],
+      pendingHigherRanks: [],
+      evidenceCount: 1,
+    },
+  },
+  rankNone: {
+    ...PRIORITY_RANKING,
+    rank: {
+      state: 'NONE',
+      value: null,
+      basisConditions: [],
+      pendingHigherRanks: [],
+      evidenceCount: 1,
+    },
+    points: null,
+  },
+  lottery: {
+    ...PRIORITY_RANKING,
+    rank: {
+      state: 'LOTTERY',
+      value: null,
+      basisConditions: [],
+      pendingHigherRanks: [],
+      evidenceCount: 1,
+    },
+    points: null,
+  },
+  pointsOnly: {
+    ...PRIORITY_RANKING,
+    rank: {
+      state: 'NO_RANK_STEP',
+      value: null,
+      basisConditions: [],
+      pendingHigherRanks: [],
+      evidenceCount: 0,
+    },
+    // 공고에 총점이 없는 경우
+    points: { ...PRIORITY_RANKING.points!, maxTotal: null },
+  },
+  applyOrder: {
+    ...PRIORITY_RANKING,
+    rank: {
+      state: 'NO_RANK_STEP',
+      value: null,
+      basisConditions: [],
+      pendingHigherRanks: [],
+      evidenceCount: 0,
+    },
+    points: null,
+  },
+  priorityOther: { ...PRIORITY_RANKING, points: null },
+  deduction: {
+    ...PRIORITY_RANKING,
+    points: {
+      knownTotal: 4,
+      maxTotal: 9,
+      undeterminedCount: 0,
+      items: [
+        RESIDENCE_PERIOD,
+        { ...HOUSEHOLD_INCOME, state: 'NOT_MET', points: 0 },
+        {
+          ...SUBSCRIPTION_UNKNOWN,
+          state: 'SCORED',
+          points: 2,
+          missingFields: [],
+          nextAction: null,
+        },
+        createPointsItem({
+          itemId: 'past_winner',
+          title: '과거 당첨 이력',
+          state: 'SCORED',
+          points: -1,
+          maxPoints: 0,
+        }),
+      ],
+    },
+  },
+};
+
+/** 판정 기록 id별 A4 응답. 우선공급 청년만 시나리오에 따라 바뀐다. */
+export function findMockRanking(
+  evaluationId: string,
+  scenario: MockAnalysisScenarioKey,
+): RankingResponse {
+  if (evaluationId === 'eval-priority-youth') {
+    return RANKING_BY_SCENARIO[scenario] ?? PRIORITY_RANKING;
+  }
+  if (evaluationId === 'eval-general-youth') {
+    return GENERAL_RANKING;
+  }
+  return {
+    evaluationId,
+    rank: {
+      state: 'UNDETERMINED',
+      value: null,
+      basisConditions: [],
+      pendingHigherRanks: [],
+      evidenceCount: 0,
+    },
+    points: null,
+  };
+}
+
+// A5 선정 방식 목 데이터. 공고 원문 순서대로 단계 코드를 둔다.
+function createSelectionTrack(
+  trackId: string,
+  change: Partial<SelectionMethodTrack> = {},
+): SelectionMethodTrack {
+  return {
+    trackId,
+    stepCodes: ['RANK', 'POINTS', 'LOTTERY'],
+    rankLevels: [
+      { rank: 1, labels: ['제주특별자치도에 거주하는 사람'] },
+      { rank: 2, labels: ['본인과 부모의 월평균소득 합계가 100% 이하인 사람'] },
+      { rank: 3, labels: ['1·2순위에 해당하지 않는 청년'] },
+    ],
+    tieBreakerSourceText: '동일 순위 내 경쟁 시 배점 합계 다득점자 순, 동점자는 추첨',
+    priorityRatio: null,
+    shortfallTransferTrackId: null,
+    waitlistValidity: { value: 6, unit: 'MONTHS', startEvent: 'WINNER_ANNOUNCE' },
+    evidenceCount: 1,
+    ...change,
+  };
+}
+
+const SELECTION_STEPS_BY_SCENARIO: Partial<
+  Record<MockAnalysisScenarioKey, Partial<SelectionMethodTrack>>
+> = {
+  lottery: { stepCodes: ['ELIGIBILITY', 'LOTTERY'], rankLevels: [] },
+  pointsOnly: { stepCodes: ['POINTS', 'LOTTERY'], rankLevels: [] },
+  applyOrder: { stepCodes: ['ELIGIBILITY', 'APPLY_ORDER'], rankLevels: [], waitlistValidity: null },
+  priorityOther: { stepCodes: ['PRIORITY', 'RANK', 'OTHER'], priorityRatio: 30 },
+};
+
+/** 공고 id별 A5 응답. 우선공급 청년 경로만 시나리오에 따라 단계가 바뀐다. */
+export function findMockSelectionMethods(
+  noticeId: string,
+  scenario: MockAnalysisScenarioKey,
+): SelectionMethodsResponse {
+  return {
+    noticeId,
+    noticeDate: '2026-10-02',
+    tracks: READY_TRACKS.map((track) =>
+      createSelectionTrack(
+        track.trackId,
+        track.trackId === 'track-priority-youth' ? SELECTION_STEPS_BY_SCENARIO[scenario] : {},
+      ),
+    ),
+  };
 }
