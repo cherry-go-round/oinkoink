@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
@@ -9,6 +10,8 @@ import type { AnalysisTrack, RankSummary } from '../types';
 
 interface JourneyAreaPlaceholderProps {
   track: AnalysisTrack;
+  /** 해당 여부가 MATCH가 아닌 유형이면 신청 자격 자리에 대신 보여 줄 내용(-199) */
+  identificationContent?: ReactNode;
 }
 
 /**
@@ -16,22 +19,29 @@ interface JourneyAreaPlaceholderProps {
  * TODO(S15P31A303-200): 1단계 신청 자격(조건 줄)으로 바꾼다.
  * TODO(S15P31A303-202): 2~4단계 순위·가점·추첨과 선정 방식으로 바꾼다.
  */
-export function JourneyAreaPlaceholder({ track }: JourneyAreaPlaceholderProps) {
+export function JourneyAreaPlaceholder({
+  track,
+  identificationContent,
+}: JourneyAreaPlaceholderProps) {
   return (
     <View style={styles.container}>
       <View style={styles.heading}>
         <Text style={styles.sectionTitle}>선정 과정</Text>
         <Text style={styles.sectionDescription}>신청자를 뽑는 순서대로 내 결과를 보여 드려요.</Text>
       </View>
-      <View style={styles.slot}>
-        <Text style={styles.slotLabel}>신청 자격 · -200</Text>
-        <Text style={styles.slotValue}>{getTrackSummary(track)}</Text>
-        <Text style={styles.slotNote}>{`판정 기록 ${track.evaluationId}`}</Text>
-      </View>
-      <View style={styles.slot}>
-        <Text style={styles.slotLabel}>순위·가점·추첨 · -202</Text>
-        <Text style={styles.slotValue}>{getRankLabel(track.rank)}</Text>
-      </View>
+      {identificationContent ?? (
+        <>
+          <View style={styles.slot}>
+            <Text style={styles.slotLabel}>신청 자격 · -200</Text>
+            <Text style={styles.slotValue}>{getTrackSummary(track)}</Text>
+            <Text style={styles.slotNote}>{`판정 기록 ${track.evaluationId}`}</Text>
+          </View>
+          <View style={styles.slot}>
+            <Text style={styles.slotLabel}>순위·가점·추첨 · -202</Text>
+            <Text style={styles.slotValue}>{getRankLabel(track.rank)}</Text>
+          </View>
+        </>
+      )}
     </View>
   );
 }

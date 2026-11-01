@@ -4,6 +4,9 @@ import type {
   AnalysisResponse,
   AnalysisTrack,
   ApplicantType,
+  BlockingCondition,
+  Comparison,
+  ComparisonValue,
   SupplyClass,
   TrackResult,
 } from './types';
@@ -51,6 +54,128 @@ export function getTrackSummary(track: AnalysisTrack): string {
     case 'INELIGIBLE':
       return '신청 불가';
   }
+}
+
+/**
+ * 시트 행 한 줄 요약. 유형끼리 비교할 수 있게 결과만 쓰고 점수 유불리는 넣지 않는다.
+ * 해당 아님이면 걸린 조건 이름을 붙인다. '학업 상태 미충족 · 신청 불가'
+ */
+export function getTrackRowSummary(track: AnalysisTrack): string {
+  if (track.result === 'INELIGIBLE') {
+    const blocking = track.trackResult.blockingConditions[0];
+    return blocking ? `${getConditionName(blocking)} 미충족 · 신청 불가` : '신청 불가';
+  }
+  if (track.result === 'NEEDS_REVIEW') {
+    return '공고 확인이 필요해요';
+  }
+  if (track.result === 'NEEDS_INPUT') {
+    return '정보를 입력하면 알 수 있어요';
+  }
+  return getTrackSummary(track);
+}
+
+/** 떨어지면 함께 신청되는 경로 안내. 없으면 null. */
+export function getAutoTransferText(track: AnalysisTrack, tracks: AnalysisTrack[]): string | null {
+  const transferTrack = tracks.find(
+    (candidate) => candidate.trackId === track.trackResult.autoTransferTrackId,
+  );
+  return transferTrack ? `떨어지면 ${getTrackName(transferTrack)}으로 함께 신청돼요` : null;
+}
+
+// 비교한 사실 칸 → 화면 이름. 칸 이름은 U1 확정 전 임시안이라 모르는 칸은 원문 대상을 쓴다.
+const FIELD_LABELS: Record<string, string> = {
+  study_work_status: '학업 상태',
+  monthly_income: '소득',
+  total_asset: '자산',
+  birth_date: '나이',
+  residence_sido: '거주 지역',
+};
+
+// 코드 값 → 화면 표기.
+const VALUE_LABELS: Record<string, string> = {
+  UNIVERSITY: '대학 재학',
+  UNIVERSITY_LEAVE: '대학 휴학',
+  EMPLOYED: '직장인',
+  JOB_SEEKING: '구직 중',
+};
+
+/** 걸린 조건 이름. 비교 칸 이름 → 원문 대상 순서로 고른다. */
+export function getConditionName(condition: BlockingCondition): string {
+  const field = condition.comparison?.field;
+  return (field && FIELD_LABELS[field]) ?? condition.subjectLabel;
+}
+
+export interface ConditionComparisonText {
+  noticeText: string;
+  userText: string | null;
+}
+
+/** 걸린 조건의 공고 기준·내 정보 문구. 비교 재료가 없으면 원문 조건을 그대로 쓴다. */
+export function getComparisonText(condition: BlockingCondition): ConditionComparisonText {
+  const comparison = condition.comparison;
+  if (!comparison) {
+    return { noticeText: condition.sourceLabel, userText: null };
+  }
+  return {
+    noticeText: formatThreshold(comparison),
+    userText: comparison.userValue === null ? null : formatValue(comparison.userValue, comparison),
+  };
+}
+
+const OP_SUFFIX: Partial<Record<Comparison['threshold']['op'], string>> = {
+  '<=': ' 이하',
+  '<': ' 미만',
+  '>=': ' 이상',
+  '>': ' 초과',
+  '!=': ' 아님',
+};
+
+function formatThreshold(comparison: Comparison): string {
+  const { op, value } = comparison.threshold;
+  if (op === 'in' && Array.isArray(value)) {
+    return value.map((item) => formatValue(item, comparison)).join(' 또는 ');
+  }
+  if (op === 'between' && Array.isArray(value) && value.length === 2) {
+    return `${formatValue(value[0], comparison)}~${formatValue(value[1], comparison)}`;
+  }
+  return `${formatValue(value, comparison)}${OP_SUFFIX[op] ?? ''}`;
+}
+
+function formatValue(value: ComparisonValue, comparison: Comparison): string {
+  if (Array.isArray(value)) {
+    return value.map((item) => formatValue(item, comparison)).join(', ');
+  }
+  if (typeof value === 'number') {
+    return formatNumber(value, comparison.threshold.unit);
+  }
+  if (typeof value === 'boolean') {
+    return value ? '예' : '아니요';
+  }
+  return VALUE_LABELS[value] ?? value;
+}
+
+function formatNumber(value: number, unit: Comparison['threshold']['unit']): string {
+  switch (unit) {
+    case 'KRW':
+      return `${formatManwon(value)}`;
+    case 'KRW/month':
+      return `월 ${formatManwon(value)}`;
+    case 'percent':
+      return `${value}%`;
+    case 'years':
+      return `${value}년`;
+    case 'months':
+      return `${value}개월`;
+    case 'days':
+      return `${value}일`;
+    default:
+      return value.toLocaleString();
+  }
+}
+
+// 원 단위를 '348만 원'처럼 만 원 단위로 줄인다.
+function formatManwon(won: number): string {
+  return `${Math.round(won / 10000).toLocaleString()}만 원`;
 }
 
 const RESULT_ORDER: TrackResult[] = ['ELIGIBLE', 'NEEDS_INPUT', 'NEEDS_REVIEW', 'INELIGIBLE'];

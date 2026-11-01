@@ -1,7 +1,16 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -15,9 +24,20 @@ import { AnnouncementSummarySection } from '../components/AnnouncementSummarySec
 import { DetailTabs, type DetailTabKey } from '../components/DetailTabs';
 import { JourneyAreaPlaceholder } from '../components/JourneyAreaPlaceholder';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
-import { TrackAreaPlaceholder } from '../components/TrackAreaPlaceholder';
+import { NoMatchConfirmDialog } from '../components/NoMatchConfirmDialog';
+import { StickyTrackBar } from '../components/StickyTrackBar';
+import { Toast } from '../components/Toast';
+import { TrackCard } from '../components/TrackCard';
+import { TrackIdentificationBlock } from '../components/TrackIdentificationBlock';
+import { TrackSelectSheet } from '../components/TrackSelectSheet';
 import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
-import { getHeroCopy } from '../labels';
+import {
+  getAutoTransferText,
+  getConditionName,
+  getHeroCopy,
+  getTrackName,
+  getTrackSummary,
+} from '../labels';
 import type { MockAnalysisScenarioKey } from '../mocks';
 
 interface AnnouncementDetailScreenProps {
@@ -32,8 +52,22 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<DetailTabKey>('analysis');
   const [scenario, setScenario] = useState<MockAnalysisScenarioKey>('ready');
-  const { summary, analysis, isLoading, error, selectedTrack, setSelectedTrackId, reloadAnalysis } =
-    useAnnouncementDetail(noticeId, scenario);
+  const detail = useAnnouncementDetail(noticeId, scenario);
+  const { summary, analysis, isLoading, error, selectedTrack } = detail;
+  // 고정 바: 「내 분석」 영역의 위치와 그 안 신청 유형 카드 아래 끝을 재서, 카드가 탭 뒤로 지나가면 띄운다.
+  const [tabBodyTop, setTabBodyTop] = useState(0);
+  const [trackCardBottom, setTrackCardBottom] = useState(0);
+  const [isStickyBarVisible, setIsStickyBarVisible] = useState(false);
+  const [bottomBarHeight, setBottomBarHeight] = useState(0);
+
+  function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const scrollY = event.nativeEvent.contentOffset.y;
+    const isPastCard =
+      trackCardBottom > 0 && scrollY + sizes.detailTabHeight > tabBodyTop + trackCardBottom;
+    if (isPastCard !== isStickyBarVisible) {
+      setIsStickyBarVisible(isPastCard);
+    }
+  }
 
   function handleBackPress() {
     // 주소로 바로 들어온 경우(웹 새로고침 등)에는 돌아갈 화면이 없어 공고 목록으로 보낸다.
@@ -53,18 +87,44 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
     }
   }
 
+  function handleInputPress() {
+    // TODO(4.4): 추가 질문 시트가 생기면 연다. 지금은 연결 지점만 둔다.
+  }
+
   // 결과 영역. READY에서는 그대로, 정정·실패 중에는 흐린 이전 결과로 쓴다.
   const resultArea =
     analysis && selectedTrack ? (
       <View style={styles.analysisSections}>
-        <TrackAreaPlaceholder
-          tracks={analysis.tracks}
-          selectedTrack={selectedTrack}
-          onTrackChange={setSelectedTrackId}
+        <View onLayout={(event) => setTrackCardBottom(event.nativeEvent.layout.height)}>
+          <TrackCard
+            trackName={getTrackName(selectedTrack)}
+            summary={getTrackSummary(selectedTrack)}
+            autoTransferText={getAutoTransferText(selectedTrack, analysis.tracks)}
+            onChangePress={detail.openChangeSheet}
+          />
+        </View>
+        <JourneyAreaPlaceholder
+          track={selectedTrack}
+          identificationContent={
+            selectedTrack.idStatus === 'MATCH' ? undefined : (
+              <TrackIdentificationBlock
+                track={selectedTrack}
+                onInputPress={handleInputPress}
+                onNoticeOpenPress={handleNoticeOpenPress}
+              />
+            )
+          }
         />
-        <JourneyAreaPlaceholder track={selectedTrack} />
       </View>
     ) : null;
+
+  const shortResult =
+    selectedTrack?.rank.state === 'RANKED' && selectedTrack.rank.value !== null
+      ? `예상 ${selectedTrack.rank.value}순위`
+      : selectedTrack
+        ? getTrackSummary(selectedTrack)
+        : null;
+  const isAnalysisReady = analysis?.judgmentState === 'READY';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -87,10 +147,15 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
         <View style={styles.centered}>
           {/* TODO(S15P31A303-204): 공통 오류 화면이 생기면 바꾼다. */}
           <Text style={styles.message}>공고를 불러오지 못했어요.</Text>
-          <Button label="다시 시도" size="small" onPress={reloadAnalysis} />
+          <Button label="다시 시도" size="small" onPress={detail.reloadAnalysis} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          stickyHeaderIndices={[3]}
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+        >
           <AnnouncementSummarySection summary={summary} />
           <AnalysisHeroCard copy={getHeroCopy(analysis)} />
           <View style={styles.switcher}>
@@ -98,8 +163,18 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           </View>
           <View style={styles.tabs}>
             <DetailTabs activeTab={activeTab} onTabChange={setActiveTab} />
+            {activeTab === 'analysis' && isAnalysisReady && isStickyBarVisible && selectedTrack ? (
+              <StickyTrackBar
+                trackName={getTrackName(selectedTrack)}
+                shortResult={shortResult}
+                onChangePress={detail.openChangeSheet}
+              />
+            ) : null}
           </View>
-          <View style={styles.tabBody}>
+          <View
+            style={styles.tabBody}
+            onLayout={(event) => setTabBodyTop(event.nativeEvent.layout.y)}
+          >
             {activeTab !== 'analysis' ? (
               <Text style={styles.message}>다음 작업에서 만들어요.</Text>
             ) : analysis.judgmentState === 'READY' ? (
@@ -108,7 +183,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
               <AnalysisStatePanel
                 analysis={analysis}
                 previousResult={resultArea}
-                onRetryPress={reloadAnalysis}
+                onRetryPress={detail.reloadAnalysis}
                 onNoticeOpenPress={handleNoticeOpenPress}
               />
             )}
@@ -117,7 +192,10 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
       )}
 
       {summary ? (
-        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing[12] }]}>
+        <View
+          style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing[12] }]}
+          onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
+        >
           <View style={styles.secondaryAction}>
             <Button label="공고 원문 보기" variant="light" onPress={handleNoticeOpenPress} />
           </View>
@@ -126,6 +204,49 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
             <Button label="신청하러 가기" isDisabled />
           </View>
         </View>
+      ) : null}
+
+      {detail.toastMessage ? (
+        <Toast
+          message={detail.toastMessage}
+          bottomOffset={bottomBarHeight + spacing[12]}
+          onHide={detail.hideToast}
+        />
+      ) : null}
+
+      {analysis && detail.sheetMode ? (
+        <TrackSelectSheet
+          // 모드가 바뀌면 고르던 값을 버리고 새로 시작한다.
+          key={detail.sheetMode}
+          mode={detail.sheetMode}
+          tracks={analysis.tracks}
+          initialTrackId={
+            detail.sheetMode === 'repick'
+              ? null
+              : detail.sheetMode === 'change'
+                ? (selectedTrack?.trackId ?? null)
+                : (analysis.defaultTrack?.trackId ?? null)
+          }
+          recommendedTrackId={
+            analysis.defaultTrack?.source === 'FIRST_MATCH' ? analysis.defaultTrack.trackId : null
+          }
+          removedTrackName={detail.removedTrackName}
+          onConfirm={detail.selectTrack}
+          onClose={detail.closeSheet}
+        />
+      ) : null}
+
+      {detail.pendingNoMatchTrack ? (
+        <NoMatchConfirmDialog
+          trackName={getTrackName(detail.pendingNoMatchTrack)}
+          conditionName={
+            detail.pendingNoMatchTrack.trackResult.blockingConditions[0]
+              ? getConditionName(detail.pendingNoMatchTrack.trackResult.blockingConditions[0])
+              : null
+          }
+          onConfirm={detail.confirmNoMatchTrack}
+          onCancel={detail.cancelNoMatchTrack}
+        />
       ) : null}
     </View>
   );
@@ -174,6 +295,7 @@ const styles = StyleSheet.create({
   },
   tabs: {
     marginTop: spacing[16],
+    backgroundColor: colors.surface,
   },
   tabBody: {
     paddingHorizontal: spacing[20],
