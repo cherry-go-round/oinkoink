@@ -95,4 +95,9 @@ export const sizes = {
   colorMenuRowWidth: 168,
   // 원문 뷰어 근거 시트의 인용 카드 영역 최대 높이. 넘치면 시트 안에서 스크롤해 원문을 가리지 않게 한다.
   evidencePanelBodyMaxHeight: 200,
+  // 공고 상세(02)
+  receiptStatusDot: 6,
+  analysisHeroMinHeight: 128,
+  analysisHeroMascot: 96,
+  detailTabHeight: 48,
 } as const;
