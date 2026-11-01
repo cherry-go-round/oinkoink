@@ -24,11 +24,15 @@ def load_jeju() -> ExtractionResult:
 def add_supply_type_mapping(
     conn: psycopg.Connection, result: ExtractionResult, *, judgment_enabled: bool
 ) -> None:
-    """공고의 공급 유형 매핑 행. 운영 설정이라 저장 함수가 만들지 않아 테스트가 넣는다."""
+    """공고의 공급 유형 매핑 행. 운영 설정이라 저장 함수가 만들지 않아 테스트가 넣는다.
+
+    -297 시드가 같은 키를 이미 넣었으면 판정 개방(`judgment_enabled`)만 바꾼다(306).
+    """
     notice_version = result.notice_version[0]
     conn.execute(
         "INSERT INTO supply_type_mapping (supply_type_key, agency, legal_type, supply_type_name,"
-        " display_type, supply_frame, judgment_enabled) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        " display_type, supply_frame, judgment_enabled) VALUES (%s, %s, %s, %s, %s, %s, %s)"
+        " ON CONFLICT (supply_type_key) DO UPDATE SET judgment_enabled = EXCLUDED.judgment_enabled",
         (notice_version.product_key, str(notice_version.agency), "PURCHASE", "청년매입임대",
          "PURCHASE", "UNIT", judgment_enabled),
     )  # fmt: skip

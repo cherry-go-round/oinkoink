@@ -48,7 +48,9 @@ def saved_jeju(conn: psycopg.Connection) -> psycopg.Connection:
     notice_version = result.notice_version[0]
     conn.execute(
         "INSERT INTO supply_type_mapping (supply_type_key, agency, legal_type, supply_type_name,"
-        " display_type, supply_frame, judgment_enabled) VALUES (%s, %s, %s, %s, %s, %s, true)",
+        " display_type, supply_frame, judgment_enabled) VALUES (%s, %s, %s, %s, %s, %s, true)"
+        # -297 시드가 같은 키를 이미 넣었으면 판정만 연다(306)
+        " ON CONFLICT (supply_type_key) DO UPDATE SET judgment_enabled = true",
         (notice_version.product_key, str(notice_version.agency), "PURCHASE", "청년매입임대",
          "PURCHASE", "UNIT"),
     )  # fmt: skip
