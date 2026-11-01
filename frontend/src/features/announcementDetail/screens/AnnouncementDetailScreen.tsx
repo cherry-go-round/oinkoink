@@ -31,6 +31,7 @@ import { TrackCard } from '../components/TrackCard';
 import { TrackIdentificationBlock } from '../components/TrackIdentificationBlock';
 import { TrackSelectSheet } from '../components/TrackSelectSheet';
 import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
+import { useConditions } from '../hooks/useConditions';
 import {
   getAutoTransferText,
   getConditionName,
@@ -54,6 +55,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const [scenario, setScenario] = useState<MockAnalysisScenarioKey>('ready');
   const detail = useAnnouncementDetail(noticeId, scenario);
   const { summary, analysis, isLoading, error, selectedTrack } = detail;
+  const conditions = useConditions(selectedTrack?.evaluationId ?? null, scenario);
   // 고정 바: 「내 분석」 영역의 위치와 그 안 신청 유형 카드 아래 끝을 재서, 카드가 탭 뒤로 지나가면 띄운다.
   const [tabBodyTop, setTabBodyTop] = useState(0);
   const [trackCardBottom, setTrackCardBottom] = useState(0);
@@ -105,6 +107,9 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
         </View>
         <JourneyAreaPlaceholder
           track={selectedTrack}
+          conditions={conditions}
+          onInputPress={handleInputPress}
+          onNoticeOpenPress={handleNoticeOpenPress}
           identificationContent={
             selectedTrack.idStatus === 'MATCH' ? undefined : (
               <TrackIdentificationBlock

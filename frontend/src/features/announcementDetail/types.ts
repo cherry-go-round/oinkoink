@@ -148,3 +148,72 @@ export interface AnalysisResponse {
 
 /** 신청 유형 시트 모드. first: 처음 1회 팝업, change: 유형 바꾸기, repick: 정정으로 내 유형이 없어져 다시 고르기 */
 export type TrackSelectSheetMode = 'first' | 'change' | 'repick';
+
+/** 조건 결과(13장 조건 `result`). 규칙 효과를 반영한 요건 통과 여부다. */
+export type ConditionResult = 'MET' | 'NOT_MET' | 'NEEDS_INPUT' | 'NEEDS_REVIEW' | 'NOT_APPLICABLE';
+
+/** 세대원 관계(판정 계약). */
+export type MemberRelation =
+  'SELF' | 'SPOUSE' | 'PARENT' | 'STEP_PARENT' | 'CHILD' | 'HOUSEHOLD_MEMBER' | 'OTHER';
+
+/** 빠진 사용자 정보. 본인 칸이면 relation이 null */
+export interface MissingField {
+  field: string;
+  relation: MemberRelation | null;
+}
+
+/** 여러 비교를 묶은 규칙의 개별 비교(명세 3.5). result는 효과를 반영하지 않은 참·거짓 */
+export type ComparisonPart = Comparison & { result: ConditionResult };
+
+/** A3 `conditions[]` 한 줄. */
+export interface EligibilityCondition {
+  conditionId: string;
+  scope: { kind: 'COMMON' | 'RANK'; rank: number | null };
+  /** 항목 코드. 고정 목록 + `INCOME_ASSET`·`POINTS_…`·`OTHER_…` */
+  itemCode: string;
+  subjectLabel: string;
+  sourceLabel: string;
+  target: string;
+  result: ConditionResult;
+  /** 사유 문구 틀 코드. TODO(백엔드 질문): 값 목록이 정해지면 문구 틀을 붙인다 */
+  reasonCode: string | null;
+  comparison: Comparison | null;
+  parts: ComparisonPart[];
+  causeMembers: { memberId: string; relation: MemberRelation }[];
+  missingFields: MissingField[];
+  tags: string[];
+  nextAction: NextAction | null;
+  checkGuide: { text: string; url: string | null } | null;
+  evidenceCount: number;
+}
+
+/** 순위 묶음별 결과. isBest = 대표 결과 */
+export interface RankGroup {
+  rank: number;
+  result: TrackResult;
+  isBest: boolean;
+}
+
+/** 계약까지 지켜야 할 조건(판정 결과에는 넣지 않음). */
+export interface PostApplyCondition {
+  conditionId: string;
+  itemCode: string;
+  sourceLabel: string;
+  evidenceCount: number;
+}
+
+/** A3 `GET /me/evaluations/{evaluationId}/conditions` 응답. */
+export interface ConditionsResponse {
+  evaluationId: string;
+  basis: {
+    noticeDate: string;
+    correctionApplied: boolean;
+    baseDates: { kind: 'NOTICE_DATE' | 'FIXED' | 'APPLY_DATE'; date: string }[];
+    todayApplyBasis: boolean;
+    profileUpdatedAt: string;
+    latestNoticeDate: string | null;
+  };
+  rankGroups: RankGroup[];
+  conditions: EligibilityCondition[];
+  postApplyConditions: PostApplyCondition[];
+}

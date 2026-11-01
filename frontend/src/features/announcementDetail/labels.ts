@@ -4,9 +4,12 @@ import type {
   AnalysisResponse,
   AnalysisTrack,
   ApplicantType,
-  BlockingCondition,
   Comparison,
   ComparisonValue,
+  ConditionResult,
+  EligibilityCondition,
+  MissingField,
+  RankGroup,
   SupplyClass,
   TrackResult,
 } from './types';
@@ -74,8 +77,11 @@ export function getTrackRowSummary(track: AnalysisTrack): string {
   return getTrackSummary(track);
 }
 
-/** 떨어지면 함께 신청되는 경로 안내. 없으면 null. */
+/** 떨어지면 함께 신청되는 경로 안내. 없거나 이 경로로 신청할 수 없으면 null. */
 export function getAutoTransferText(track: AnalysisTrack, tracks: AnalysisTrack[]): string | null {
+  if (track.result === 'INELIGIBLE') {
+    return null;
+  }
   const transferTrack = tracks.find(
     (candidate) => candidate.trackId === track.trackResult.autoTransferTrackId,
   );
@@ -88,6 +94,8 @@ const FIELD_LABELS: Record<string, string> = {
   monthly_income: '소득',
   total_asset: '자산',
   birth_date: '나이',
+  age: '나이',
+  residence_move_in_date: '현재 거주지 전입일',
   residence_sido: '거주 지역',
 };
 
@@ -99,27 +107,207 @@ const VALUE_LABELS: Record<string, string> = {
   JOB_SEEKING: '구직 중',
 };
 
-/** 걸린 조건 이름. 비교 칸 이름 → 원문 대상 순서로 고른다. */
-export function getConditionName(condition: BlockingCondition): string {
-  const field = condition.comparison?.field;
-  return (field && FIELD_LABELS[field]) ?? condition.subjectLabel;
+// 조건 항목 코드 → 화면 이름(명세 5장 itemCode 목록).
+const ITEM_CODE_LABELS: Record<string, string> = {
+  HOUSING: '무주택',
+  HOUSING_PARENT: '부모 무주택',
+  MARITAL: '혼인 여부',
+  AGE: '나이',
+  STUDENT: '학업 상태',
+  JOB_SEEKER: '구직 상태',
+  FOREIGNER: '국적',
+  RESIDENCE: '거주 지역',
+  INCOME: '소득',
+  ASSET: '자산',
+  CAR: '자동차',
+  WELFARE_BASIC: '기초생활수급',
+  WELFARE_SINGLE_PARENT: '한부모가족 지원 대상',
+  WELFARE_NEAR_POVERTY: '차상위계층',
+  DISABLED: '장애인',
+  CHILDREN: '자녀',
+  CONTRACT_HISTORY: '공공임대 계약 이력',
+  SUBSCRIPTION: '청약통장',
+  INCOME_ASSET: '소득·자산',
+};
+
+const RELATION_LABELS: Record<string, string> = {
+  SELF: '본인',
+  SPOUSE: '배우자',
+  PARENT: '부모',
+  STEP_PARENT: '계부모',
+  CHILD: '자녀',
+  HOUSEHOLD_MEMBER: '세대원',
+  OTHER: '가족',
+};
+
+interface NamedCondition {
+  itemCode?: string;
+  subjectLabel: string;
+  comparison: Comparison | null;
+}
+
+/** 조건 이름. 항목 코드 → 비교 칸 → 원문 대상 순서로 고른다. OTHER_…는 '기타 ' + 원문 대상. */
+export function getConditionName(condition: NamedCondition): string {
+  const { itemCode, comparison, subjectLabel } = condition;
+  if (itemCode?.startsWith('OTHER_')) {
+    return `기타 ${subjectLabel}`;
+  }
+  const itemLabel = itemCode ? ITEM_CODE_LABELS[itemCode] : undefined;
+  const fieldLabel = comparison ? FIELD_LABELS[comparison.field] : undefined;
+  return itemLabel ?? fieldLabel ?? subjectLabel;
 }
 
 export interface ConditionComparisonText {
   noticeText: string;
   userText: string | null;
+  /** 미충족일 때 기준과의 차이. '기준보다 월 120만 원 많아요' */
+  gapText: string | null;
 }
 
-/** 걸린 조건의 공고 기준·내 정보 문구. 비교 재료가 없으면 원문 조건을 그대로 쓴다. */
-export function getComparisonText(condition: BlockingCondition): ConditionComparisonText {
-  const comparison = condition.comparison;
+/** 공고 기준·내 정보 문구. 비교 재료가 없으면 원문 조건을 그대로 쓴다. */
+export function getComparisonText(
+  comparison: Comparison | null,
+  sourceLabel: string,
+): ConditionComparisonText {
   if (!comparison) {
-    return { noticeText: condition.sourceLabel, userText: null };
+    return { noticeText: sourceLabel, userText: null, gapText: null };
   }
   return {
     noticeText: formatThreshold(comparison),
     userText: comparison.userValue === null ? null : formatValue(comparison.userValue, comparison),
+    gapText: getGapText(comparison),
   };
+}
+
+// 숫자 상한·하한을 넘었을 때만 차이를 만든다.
+function getGapText(comparison: Comparison): string | null {
+  const { op, value, unit } = comparison.threshold;
+  const userValue = comparison.userValue;
+  if (typeof value !== 'number' || typeof userValue !== 'number') {
+    return null;
+  }
+  const difference = userValue - value;
+  if ((op === '<=' || op === '<') && difference > 0) {
+    return `기준보다 ${formatNumber(difference, unit)} 많아요`;
+  }
+  if ((op === '>=' || op === '>') && difference < 0) {
+    return `기준보다 ${formatNumber(-difference, unit)} 적어요`;
+  }
+  return null;
+}
+
+/** 빠진 정보 문장. '부모 소득을 입력하면' — 모르는 칸은 '필요한 정보'로 쓴다. */
+export function getMissingFieldsPhrase(missingFields: MissingField[]): string {
+  const names = missingFields.map((missing) => {
+    const fieldLabel = FIELD_LABELS[missing.field] ?? '필요한 정보';
+    const relationLabel =
+      missing.relation && missing.relation !== 'SELF' ? RELATION_LABELS[missing.relation] : null;
+    return relationLabel ? `${relationLabel} ${fieldLabel}` : fieldLabel;
+  });
+  const unique = [...new Set(names)];
+  const last = unique[unique.length - 1] ?? '필요한 정보';
+  return `${unique.join('·')}${hasFinalConsonant(last) ? '을' : '를'} 입력하면`;
+}
+
+// 받침이 있으면 '을', 없으면 '를'
+function hasFinalConsonant(word: string): boolean {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return code >= 0 && code <= 11171 && code % 28 !== 0;
+}
+
+/** 조건 줄을 펼쳤을 때 사유 한 줄. 없으면 null */
+export function getConditionReason(condition: EligibilityCondition): string | null {
+  switch (condition.result) {
+    case 'NEEDS_REVIEW':
+      return (
+        condition.checkGuide?.text ??
+        '공고 문장을 자동으로 정리하지 못했어요. 원문을 직접 확인해 주세요.'
+      );
+    case 'NEEDS_INPUT':
+      return `${getMissingFieldsPhrase(condition.missingFields)} 확인할 수 있어요.`;
+    case 'NOT_APPLICABLE':
+      return '이 유형에는 적용되지 않아요.';
+    default:
+      return null;
+  }
+}
+
+/** 조건 결과 배지. 정보 입력 필요는 배지 대신 [입력하기] 버튼을 쓴다. */
+export const CONDITION_BADGES: Record<
+  Exclude<ConditionResult, 'NEEDS_INPUT'>,
+  { label: string; tone: 'info' | 'error' | 'success' | 'neutral' }
+> = {
+  NEEDS_REVIEW: { label: '확인 필요', tone: 'info' },
+  NOT_MET: { label: '미충족', tone: 'error' },
+  NOT_APPLICABLE: { label: '해당 없음', tone: 'neutral' },
+  MET: { label: '충족', tone: 'success' },
+};
+
+export type StepState = 'done' | 'need' | 'fail' | 'off';
+
+export interface EligibilityStepCopy {
+  state: StepState;
+  result: string;
+  isResultError: boolean;
+  description: string;
+}
+
+// 할 일로 볼 조건 결과
+const TODO_RESULTS: ConditionResult[] = ['NEEDS_REVIEW', 'NEEDS_INPUT'];
+
+/**
+ * 1단계 신청 자격의 점·결과·설명. 경로 결과는 엔진이 정한 값을 그대로 쓰고 다시 계산하지 않는다.
+ * 대표보다 높은 순위가 정보 부족이면 '부모 소득을 입력하면 2순위 가능 여부를 알 수 있어요'를 붙인다.
+ */
+export function getEligibilityStepCopy(
+  trackResult: TrackResult,
+  conditions: EligibilityCondition[],
+  rankGroups: RankGroup[],
+  rankConditions: EligibilityCondition[],
+): EligibilityStepCopy {
+  const todoCount = conditions.filter((condition) =>
+    TODO_RESULTS.includes(condition.result),
+  ).length;
+  const higherRankHint = getHigherRankHint(rankGroups, rankConditions);
+
+  if (trackResult === 'INELIGIBLE') {
+    return {
+      state: 'fail',
+      result: '이 유형으로는 신청할 수 없어요',
+      isResultError: true,
+      description: '충족하지 않은 조건이 있어요.',
+    };
+  }
+  const result =
+    trackResult === 'ELIGIBLE'
+      ? '신청할 수 있어요'
+      : trackResult === 'NEEDS_INPUT'
+        ? '정보를 더 입력하면 알 수 있어요'
+        : '공고문 확인이 필요해요';
+  const todoText = todoCount > 0 ? `확인할 조건이 ${todoCount}개 있어요` : '모든 조건을 충족했어요';
+  return {
+    state: todoCount > 0 || trackResult !== 'ELIGIBLE' ? 'need' : 'done',
+    result,
+    isResultError: false,
+    description: higherRankHint ? `${todoText}\n${higherRankHint}` : todoText,
+  };
+}
+
+function getHigherRankHint(
+  rankGroups: RankGroup[],
+  rankConditions: EligibilityCondition[],
+): string | null {
+  const best = rankGroups.find((group) => group.isBest);
+  const higher = rankGroups
+    .filter((group) => group.result === 'NEEDS_INPUT' && (!best || group.rank < best.rank))
+    .sort((a, b) => a.rank - b.rank)[0];
+  if (!higher) {
+    return null;
+  }
+  const missingFields = rankConditions
+    .filter((condition) => condition.scope.rank === higher.rank)
+    .flatMap((condition) => condition.missingFields);
+  return `${getMissingFieldsPhrase(missingFields)} ${higher.rank}순위 가능 여부를 알 수 있어요`;
 }
 
 const OP_SUFFIX: Partial<Record<Comparison['threshold']['op'], string>> = {
@@ -131,7 +319,11 @@ const OP_SUFFIX: Partial<Record<Comparison['threshold']['op'], string>> = {
 };
 
 function formatThreshold(comparison: Comparison): string {
-  const { op, value } = comparison.threshold;
+  const { op, value, ref } = comparison.threshold;
+  // 기준표에서 찾은 값이면 원래 기준 이름을 앞에 쓴다. '소득기준(…100%) 이하 (348만 원)'
+  if (ref && typeof value === 'number') {
+    return `${ref.sourceLabel}${OP_SUFFIX[op] ?? ''} (${formatValue(value, comparison)})`;
+  }
   if (op === 'in' && Array.isArray(value)) {
     return value.map((item) => formatValue(item, comparison)).join(' 또는 ');
   }

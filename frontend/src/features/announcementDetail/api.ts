@@ -3,6 +3,7 @@
 // 실제 API에는 시나리오 인자가 없다. 목 시나리오를 고르는 개발용 값이다.
 
 import {
+  findMockConditions,
   findMockSummary,
   mockAnalysisScenarios,
   mockRemovedMyTrackNames,
@@ -11,6 +12,7 @@ import {
 import type {
   AnalysisResponse,
   AnnouncementSummary,
+  ConditionsResponse,
   MyTrackRequest,
   MyTrackResponse,
 } from './types';
@@ -68,4 +70,12 @@ export async function getRemovedMyTrackName(
     return null;
   }
   return mockRemovedMyTrackNames[scenario] ?? null;
+}
+
+/** 보는 경로의 조건별 판정(A3 `GET /me/evaluations/{evaluationId}/conditions`). */
+export async function getConditions(
+  evaluationId: string,
+  scenario: MockAnalysisScenarioKey,
+): Promise<ConditionsResponse> {
+  return findMockConditions(evaluationId, scenario);
 }
