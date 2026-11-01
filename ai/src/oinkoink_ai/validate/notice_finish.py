@@ -6,6 +6,8 @@
   (SCHEMA_INVALID). 공통 표기("COMMON")는 공고 공통(경로 없음)이다. 다만 공통 표기라도 묶음
   제목이 경로 하나에 맞으면 그 경로다(계층 절 안의 ""는 그 절 대상, 303). 없는 경로 키를 적은
   규칙은 대상 이름(subject_label)이 든 경로 원문 표기로 한 번 더 맞춘다.
+  경로가 여럿인 공고의 공통 규칙은 같은 topic의 자기 규칙이 있는 경로에서 빠진다. 공통 규칙을
+  자기 규칙이 없는 경로마다 복제한다(계층 절 규정이 공통 신청자격보다 구체적, 303).
 - ② 공고 단위 같은 규칙: natural_key가 같은 규칙은 뜻이 같으면 합치고 다르면 충돌 표시
   (`finalize.merge_same_rules`, 묶음 안 ④와 같은 규칙). 이어서 topic_code만 다른 같은 규칙
   (경로·적용단위·단계·뜻이 같음)도 합친다(파이프라인 9절: INCOME_R2 / INCOME_RANK2).
@@ -31,6 +33,7 @@ from oinkoink_ai.schema.codes import (
     EffectKind,
     FailureReason,
     JudgmentMethod,
+    RuleStage,
     ScopeUnitKind,
     ValidationStatus,
 )
@@ -88,6 +91,7 @@ def validate_notice_extraction(
     )
     rules = _merge_topic_variants(rules, report)
     rules = _merge_split_rank_rules(rules, report)
+    rules = _split_common_rules(rules, prep, report)
 
     scopes, rules = _merge_same_objects(
         scopes, rules, report, id_field="household_scope_id", label="세대범위"
@@ -304,6 +308,65 @@ def _combine_rank_rules(head: str, parts: list[Rule]) -> Rule:
     if any(r.certainty == Certainty.NEEDS_REVIEW for r in parts):
         data["certainty"] = Certainty.NEEDS_REVIEW
     return Rule.model_validate(data)
+
+
+def _split_common_rules(
+    rules: list[Rule], prep: NoticePrep, report: NoticeValidation
+) -> list[Rule]:
+    """공통 자격 규칙을 같은 topic의 자기 규칙이 없는 경로마다 복제한다(303).
+
+    공고문은 공통 신청자격을 두고 계층 절에서 다시 정한다(SH: 공통 "무주택세대구성원",
+    청년 "무주택자, 세대 내 다른 구성원이 주택을 소유해도 신청 가능"). 엔진은 경로 없는 규칙을
+    모든 경로에 걸어 둘을 AND하므로, 자기 규칙이 있는 경로에서는 공통 규칙을 뺀다.
+    자기 규칙이 없는 경로가 하나도 없으면 공통 규칙을 없애고, 모든 경로에 없으면 그대로 둔다.
+    """
+    tracks = prep.apply_tracks
+    if len(tracks) < 2:
+        return rules
+    own_topics: dict[str, set[str]] = {t.apply_track_id: set() for t in tracks}
+    for rule in rules:
+        if rule.apply_track_id in own_topics and _is_plain_apply_rule(rule):
+            own_topics[rule.apply_track_id].add(rule.natural_key.rpartition("|")[2])
+    result: list[Rule] = []
+    for rule in rules:
+        common = rule.apply_track_id is None and rule.natural_key.startswith(f"{COMMON}|")
+        # 충돌 묶음(같은 공통 키의 다른 해석)도 함께 복제한다. 엔진은 경로 안에서 묶음을 맞춘다
+        if not (common and _is_plain_apply_rule(rule)):
+            result.append(rule)
+            continue
+        topic = rule.natural_key.rpartition("|")[2]
+        without = [
+            (n, t) for n, t in enumerate(tracks, 1) if topic not in own_topics[t.apply_track_id]
+        ]
+        if len(without) == len(tracks):
+            result.append(rule)
+            continue
+        rest = rule.natural_key.removeprefix(f"{COMMON}|")
+        result.extend(
+            rule.model_copy(
+                update={
+                    "rule_id": f"{rule.rule_id}-T{n}",
+                    "apply_track_id": t.apply_track_id,
+                    "natural_key": f"{t.natural_key}|{rest}",
+                }
+            )
+            for n, t in without
+        )
+        report.dropped_rule_ids.append(rule.rule_id)
+        kept = ", ".join(t.natural_key for _, t in without) or "없음"
+        report.marks.append(
+            f"P6b① {rule.rule_id}: 공통 {topic}은 자기 규칙이 있는 경로에서 빼고 복제({kept})"
+        )
+    return result
+
+
+def _is_plain_apply_rule(rule: Rule) -> bool:
+    """적용단위 없는 신청 자격 규칙(순위·가점이 아닌 것)."""
+    return (
+        rule.stage == RuleStage.APPLY
+        and rule.scope_unit is None
+        and rule.effect.kind in (EffectKind.ELIGIBLE, EffectKind.CANNOT_APPLY, EffectKind.VOID)
+    )
 
 
 # 내용 비교에서 빼는 칸(식별·근거·원문 표기). 근거 칸은 합칠 때 합친다
