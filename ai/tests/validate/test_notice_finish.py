@@ -341,3 +341,119 @@ def test_split_rank_rules_with_different_base_dates_are_flagged(sample) -> None:
     assert len(report.rules) == 3
     assert all(r.certainty == Certainty.NEEDS_REVIEW for r in report.rules)
     assert any("합칠 수 없어" in mark for mark in report.marks)
+
+
+SH_TRACKS = (
+    _track(ApplicantType.YOUTH, SupplyClass.GENERAL, "청년", 1),
+    _track(ApplicantType.NEWLYWED, SupplyClass.GENERAL, "(예비)신혼부부 · 한부모가족", 2),
+    _track(ApplicantType.NEWLYWED, SupplyClass.PRIORITY, "(예비)신혼부부 · 한부모가족", 3),
+)
+
+
+def _common_rule(sample: ExtractionResult, rule_id: str, topic: str, **changes) -> Rule:
+    return _rule(sample, 0, f"COMMON|-|APPLY|{topic}", rule_id=rule_id, **changes)
+
+
+def test_common_label_in_tier_section_follows_bundle_title(sample) -> None:
+    """230 SH B22: 신혼부부 일반공급 절의 규칙에 ""를 적었다(303)."""
+    in_tier = _common_rule(sample, "R-t-B22-01", "INCOME")
+    in_common = _common_rule(sample, "R-t-B13-01", "AGE")
+    hints = {
+        in_tier.rule_id: "신청 자격 > 4-4 (예비)신혼부부 · 한부모가족 계층 > ○ 일반공급",
+        in_common.rule_id: "신청 자격 > 4-1 공통 신청자격 > ▶ 주택 소유 기준",
+    }
+    report = validate_notice_extraction(
+        [BundleValidation("B22", rules=[in_tier, in_common])], {}, _prep(*SH_TRACKS), hints
+    )
+    by_id = {r.rule_id.split("-T")[0]: r for r in report.rules}
+
+    assert by_id[in_tier.rule_id].apply_track_id == "AT-T1-2"
+    assert by_id[in_common.rule_id].apply_track_id is None
+
+
+def test_common_label_with_tier_title_of_two_tracks_stays_common(sample) -> None:
+    """제목에 공급구분이 없어 경로가 둘이면 공통으로 둔다(규칙을 복제하지 않는다)."""
+    rule = _common_rule(sample, "R-t-B21-01", "INCOME")
+    hints = {rule.rule_id: "신청 자격 > 4-4 (예비)신혼부부 · 한부모가족 계층"}
+    report = validate_notice_extraction(
+        [BundleValidation("B21", rules=[rule])], {}, _prep(*SH_TRACKS), hints
+    )
+    assert report.rules[0].apply_track_id is None
+
+
+def test_made_up_track_key_is_matched_by_subject(sample) -> None:
+    """230 SH B16: 경로 목록에 없는 키 "SINGLE_PARENT|GENERAL|DEFAULT" + 대상 "한부모가족"."""
+    rule = _rule(sample, 0, "SINGLE_PARENT|GENERAL|DEFAULT|-|APPLY|CAR", subject_label="한부모가족")
+    labels = {rule.rule_id: "SINGLE_PARENT|GENERAL|DEFAULT"}
+    report = validate_notice_extraction(
+        [BundleValidation("B16", rules=[rule])], labels, _prep(*SH_TRACKS)
+    )
+
+    [matched] = report.rules
+    assert matched.apply_track_id == "AT-T1-2"
+    assert matched.natural_key == "NEWLYWED|GENERAL|DEFAULT|-|APPLY|CAR"
+    assert report.unmatched_track_rule_ids == []
+
+
+def test_common_rule_is_copied_to_tracks_without_own_rule(sample) -> None:
+    """공통 무주택세대구성원 + 청년 절 "무주택자": 청년 경로에서는 공통 규칙을 뺀다(303)."""
+    common = _common_rule(sample, "R-t-B13-01", "HOUSING")
+    youth = _rule(sample, 0, "청년|-|APPLY|HOUSING", rule_id="R-t-B20-01")
+    labels = {youth.rule_id: "청년"}
+    report = validate_notice_extraction(
+        [BundleValidation("B13", rules=[common]), BundleValidation("B20", rules=[youth])],
+        labels,
+        _prep(*SH_TRACKS),
+    )
+
+    assert sorted((r.rule_id, r.apply_track_id) for r in report.rules) == [
+        ("R-t-B13-01-T2", "AT-T1-2"),
+        ("R-t-B13-01-T3", "AT-T1-3"),
+        ("R-t-B20-01", "AT-T1-1"),
+    ]
+    assert "NEWLYWED|PRIORITY|DEFAULT|-|APPLY|HOUSING" in {r.natural_key for r in report.rules}
+    assert report.dropped_rule_ids == ["R-t-B13-01"]
+
+
+def test_common_rule_without_own_rules_stays_and_rank_rules_are_kept(sample) -> None:
+    common = _common_rule(sample, "R-t-B17-02", "FOREIGNER")
+    rank = _rule(sample, 4, "COMMON|RANK=1|APPLY|RESIDENCE", rule_id="R-t-B30-01")
+    youth_rank = _rule(sample, 4, "청년|RANK=1|APPLY|RESIDENCE", rule_id="R-t-B20-09")
+    report = validate_notice_extraction(
+        [BundleValidation("B17", rules=[common, rank, youth_rank])],
+        {youth_rank.rule_id: "청년"},
+        _prep(*SH_TRACKS),
+    )
+    assert {r.rule_id for r in report.rules} == {"R-t-B17-02", "R-t-B30-01", "R-t-B20-09"}
+
+
+def test_common_rule_covered_by_every_track_is_dropped(sample) -> None:
+    common = _common_rule(sample, "R-t-B13-01", "HOUSING")
+    own = [
+        _rule(sample, 0, f"{label}|-|APPLY|HOUSING", rule_id=f"R-t-B2{n}-01")
+        for n, label in enumerate(("YOUTH|GENERAL|DEFAULT", "NEWLYWED|GENERAL|DEFAULT",
+                                   "NEWLYWED|PRIORITY|DEFAULT"))
+    ]  # fmt: skip
+    labels = {r.rule_id: r.natural_key.split("|-|")[0] for r in own}
+    report = validate_notice_extraction(
+        [BundleValidation("B13", rules=[common, *own])], labels, _prep(*SH_TRACKS)
+    )
+    assert "R-t-B13-01" not in {r.rule_id for r in report.rules}
+    assert len(report.rules) == 3
+
+
+def test_conflicting_common_rules_are_copied_together(sample) -> None:
+    """230 SH: 공통 HOUSING 규칙 셋이 같은 키라 충돌 묶음(CG-N)이 됐다. 묶음째 복제한다."""
+    first = _common_rule(sample, "R-t-B13-01", "HOUSING")
+    second = _rule(sample, 1, "COMMON|-|APPLY|HOUSING", rule_id="R-t-B17-03")
+    youth = _rule(sample, 0, "청년|-|APPLY|HOUSING", rule_id="R-t-B20-01")
+    report = validate_notice_extraction(
+        [BundleValidation("B13", rules=[first, second, youth])],
+        {youth.rule_id: "청년"},
+        _prep(*SH_TRACKS),
+    )
+
+    copies = [r for r in report.rules if r.rule_id.startswith(("R-t-B13-01", "R-t-B17-03"))]
+    assert len(copies) == 4
+    assert {r.apply_track_id for r in copies} == {"AT-T1-2", "AT-T1-3"}
+    assert {r.conflict_group for r in copies} == {"CG-N-01"}
