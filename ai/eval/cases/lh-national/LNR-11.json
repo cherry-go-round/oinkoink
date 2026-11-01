@@ -1,0 +1,46 @@
+{
+  "case_id": "LNR-11",
+  "product_key": "LH|NATIONAL|국민임대",
+  "notice_version_id": "NV-282-LH03-1",
+  "judge_date": "2026-09-15",
+  "self_check_default": "YES",
+  "title": "생년월일만 입력 → 정보 입력 필요",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1958-04-01"
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "NEEDS_INPUT"
+    },
+    "tracks": [
+      {
+        "applicant_type": "OTHER",
+        "supply_class": null,
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "무주택·소득·자산·자동차를 물어야 한다. 물을 칸 목록은 추출 모양에 따라 달라 채점하지 않는다",
+      "pages": [
+        "공고문 p.3 4. 신청자격",
+        "공고문 p.5 소득 및 자산보유 기준"
+      ]
+    }
+  ],
+  "trap": null
+}

@@ -13,6 +13,10 @@ PRODUCTS = {
     "lh-youth-purchase": ("LH|PURCHASE|청년매입임대", "NV-M08-1", "LYP-"),
     "sh-happy": ("SH|HAPPY|행복주택", "NV-SH428-1", "SHH-"),
     "lh-youth-jeonse": ("LH|JEONSE_LEASE|청년전세임대", "NV-YJ26-1", "LYJ-"),
+    # 170: 282에서 실제 추출한 LH 공고
+    "lh-general-purchase": ("LH|PURCHASE|일반매입임대", "NV-282-LH01-1", "LGP-"),
+    "lh-dd-jeonse": ("LH|JEONSE_LEASE|전세임대형든든주택", "NV-282-LH02-1", "LDJ-"),
+    "lh-national": ("LH|NATIONAL|국민임대", "NV-282-LH03-1", "LNR-"),
 }
 RESULTS = set(OverallResult.__args__)  # type: ignore[attr-defined]
 REASONS = set(ReasonCode.__args__)  # type: ignore[attr-defined]
