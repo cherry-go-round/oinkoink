@@ -254,8 +254,26 @@ def _jeju_rule(rule_id: str, **changes: Any) -> dict:
 
 
 def test_certainty_needs_review_blocks_met() -> None:
-    """확정도 NEEDS_REVIEW 규칙은 MET을 내지 않는다(D12, 사유는 -270 Q2 임시)."""
+    """확정도 NEEDS_REVIEW 규칙은 MET을 내지 않는다(D12). 사유는 원문 해석 불확실(180)."""
     rule = Rule.model_validate(_jeju_rule("R-M08-03", certainty="NEEDS_REVIEW"))
+    e = evaluate_rule(rule, make_context())
+    assert (e.result, e.reasons, e.main_reason) == (
+        "NEEDS_REVIEW",
+        ("CLAUSE_UNCERTAIN",),
+        "CLAUSE_UNCERTAIN",
+    )
+
+
+def test_unresolved_rule_keeps_no_evidence() -> None:
+    """검증 실패(근거가 원문에 없음)는 확정도와 상관없이 NO_EVIDENCE 그대로다(본래 뜻, 180)."""
+    rule = Rule.model_validate(
+        _jeju_rule(
+            "R-M08-03",
+            certainty="NEEDS_REVIEW",
+            validation_status="UNRESOLVED",
+            failure_reasons=["NO_EVIDENCE"],
+        )
+    )
     e = evaluate_rule(rule, make_context())
     assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("NO_EVIDENCE",))
 
@@ -308,7 +326,7 @@ def test_certainty_overlay_applies_after_effect() -> None:
         _jeju_rule("R-M08-04", effect=_effect("CANNOT_APPLY"), certainty="NEEDS_REVIEW")
     )
     e = evaluate_rule(rule, _answer("NO"))
-    assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("NO_EVIDENCE",))
+    assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("CLAUSE_UNCERTAIN",))
     assert evaluate_rule(rule, _answer("YES")).result == "NOT_MET"
 
 
