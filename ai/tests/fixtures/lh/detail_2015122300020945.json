@@ -1,0 +1,38 @@
+[
+  {
+    "dsSch": [
+      {
+        "PAN_ID": "2015122300020945",
+        "CCR_CNNT_SYS_DS_CD": "03",
+        "SPL_INF_TP_CD": "136",
+        "UPP_AIS_TP_CD": "13",
+        "AIS_TP_CD": "26"
+      }
+    ]
+  },
+  {
+    "resHeader": [
+      {
+        "RS_DTTM": "20261024063834",
+        "SS_CODE": "Y"
+      }
+    ],
+    "dsAhflInfo": [
+      {
+        "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69110456",
+        "SL_PAN_AHFL_DS_CD_NM": "공고문(PDF)",
+        "CMN_AHFL_NM": "(261022)(인천본부)공급대상주택목록.xlsx"
+      },
+      {
+        "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69110458",
+        "SL_PAN_AHFL_DS_CD_NM": "공고문(hwp)",
+        "CMN_AHFL_NM": "(261022)(인천본부)일반매입임대주택입주자모집공고문.hwpx"
+      },
+      {
+        "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69110457",
+        "SL_PAN_AHFL_DS_CD_NM": "공고문(PDF)",
+        "CMN_AHFL_NM": "(261022)(인천본부)일반매입임대주택입주자모집공고문.pdf"
+      }
+    ]
+  }
+]

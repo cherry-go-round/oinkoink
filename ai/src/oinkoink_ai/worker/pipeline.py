@@ -66,7 +66,7 @@ from oinkoink_ai.schema.models import (
 )
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.notice_store import SavedRevision
-from oinkoink_ai.store.object_store import ObjectStore
+from oinkoink_ai.store.object_store import RAW_EXTENSIONS, ObjectStore, build_raw_key
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
 from oinkoink_ai.validate.checks import create_data_validator
 from oinkoink_ai.validate.finalize import BundleValidation
@@ -76,15 +76,6 @@ from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice
 logger = logging.getLogger(__name__)
 
 _DOC_TABLE_WORDS = ("제출서류", "구비서류", "접수서류")
-_EXTENSIONS = {
-    FileFormat.PDF: "pdf",
-    FileFormat.HWP: "hwp",
-    FileFormat.HWPX: "hwpx",
-    FileFormat.XLS: "xls",
-    FileFormat.XLSX: "xlsx",
-    FileFormat.ZIP: "zip",
-    FileFormat.OTHER: "bin",
-}
 
 
 @dataclass(frozen=True)
@@ -343,7 +334,7 @@ def _save_raw(
 ) -> Document:
     """원본 파일을 S3 `raw/{content_hash}.{확장자}`에 한 번만 두고 문서 행을 만든다."""
     content_hash = hashlib.sha256(file.content).hexdigest()
-    key = f"raw/{content_hash}.{_EXTENSIONS[file.file_format]}"
+    key = build_raw_key(content_hash, RAW_EXTENSIONS[file.file_format])
     if not store.has_object(key):
         store.save_object(key, file.content, "application/octet-stream")
     return Document(

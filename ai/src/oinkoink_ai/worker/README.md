@@ -12,7 +12,7 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 
 | 파일 | 내용 |
 | --- | --- |
-| `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST]` |
+| `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST \| collect-lh …]` |
 | `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(수집기 279가 만든다) |
 | `llm_cache.py` | `run-local` 전용 GMS 응답 기록(230). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다 |
 
@@ -24,7 +24,7 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
   - 배포는 이 종료를 실패로 보고 이전 버전으로 되돌린다.
 - `WORKER_POLL_SECONDS`(기본 30)마다 대기 배치를 본다. 실행 중의 DB 오류는 기록만 하고 다음 차례에 다시 본다.
 - SIGTERM·Ctrl+C를 받으면 지금 배치를 마치고 나간다.
-- **수집기(S15P31A303-279) 전**이라, 가져간 배치는 "처리할 공고 없음" summary로 바로 DONE이 된다. 실제 배치 흐름(수집 → 공고별 `run_notice`, 스레드 2~4개, 같은 공고 그룹 순서)은 별도 티켓이다.
+- **배치 흐름(S15P31A303-294) 전**이라, 가져간 배치는 "처리할 공고 없음" summary로 바로 DONE이 된다. 수집기(`collect/`, 279)는 있지만 수집 결과를 DB에 넣고 공고별 `run_notice`로 넘기는 일(스레드 2~4개, 같은 공고 그룹 순서)은 294에서 한다.
 
 ### `run-local` (개발·제주 실행)
 
@@ -40,6 +40,16 @@ uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --st
 - `--credit-limit`: 이번 실행의 공고당 크레딧 상한. 주지 않으면 `GMS_NOTICE_CREDIT_BASE + GMS_NOTICE_CREDIT_PER_PAGE × 쪽수`(기본 2,000 + 500 × 쪽수)다.
 - `--out`에 `extraction-result.json`·`report.json`을 쓴다. `--save-db`면 `POSTGRES_*` DB에 저장한다.
 - 두 폴더는 Git에 올라가지 않는다(루트 `.gitignore`).
+
+### `collect-lh` (LH 수집 확인용, 279)
+
+```bash
+uv run --env-file .env python -m oinkoink_ai.worker collect-lh --from 2026-10-01 --to 2026-10-31 --types 06 --limit 5 --store-dir .local-store --out .local-runs/collect-lh.json [--s3]
+```
+
+- 공공데이터포털 LH 목록·상세 API와 LH 첨부 서버만 부른다(크레딧 없음). `DATA_GO_KR_KEY`가 필요하다.
+- 원본은 `--store-dir`(또는 `--s3`면 실제 S3)의 `raw/`에, 수집 결과(공고·첨부·수집시도)는 `--out` JSON에 쓴다. DB에는 쓰지 않는다(294).
+- `--types`는 상위 유형 코드(기본 `06,13`), `--limit`은 앞에서부터 상세·첨부를 받을 공고 수다. 목록이 실패하면 코드 3으로 끝난다.
 
 ## 공고 1건 순서 (`run_notice`)
 

@@ -9,6 +9,7 @@
 """
 
 from functools import lru_cache
+from urllib.parse import unquote
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -45,6 +46,17 @@ class Settings(BaseSettings):
     upstage_timeout_seconds: float = 180.0
     upstage_max_attempts: int = 3
 
+    # LH 임대 공고 API(공공데이터포털), 수집기(279). 키는 포털이 준 값 그대로(인코딩 키도 됨)
+    data_go_kr_key: SecretStr | None = None
+    lh_list_url: str = "https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1"
+    lh_detail_url: str = (
+        "https://apis.data.go.kr/B552555/lhLeaseNoticeDtlInfo1/getLeaseNoticeDtlInfo1"
+    )
+    # 요청 사이 간격(초). 기관 서버 부담을 줄인다(첨부 다운로드 포함)
+    lh_request_interval_seconds: float = 1.0
+    lh_timeout_seconds: float = 60.0
+    lh_max_attempts: int = 3
+
     # PostgreSQL. 드라이버·연결은 228
     postgres_host: str = "localhost"
     postgres_port: int = 5432
@@ -75,11 +87,16 @@ class Settings(BaseSettings):
         secrets = (
             self.gms_api_key,
             self.upstage_api_key,
+            self.data_go_kr_key,
             self.postgres_password,
             self.aws_access_key_id,
             self.aws_secret_access_key,
         )
-        return [s.get_secret_value() for s in secrets if s and s.get_secret_value()]
+        values = [s.get_secret_value() for s in secrets if s and s.get_secret_value()]
+        # 공공데이터포털 키는 퍼센트 인코딩 형태와 푼 형태가 둘 다 쓰일 수 있다
+        if self.data_go_kr_key and "%" in self.data_go_kr_key.get_secret_value():
+            values.append(unquote(self.data_go_kr_key.get_secret_value()))
+        return values
 
 
 def require_secret(value: SecretStr | None, env_name: str) -> str:

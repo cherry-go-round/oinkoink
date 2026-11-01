@@ -111,7 +111,7 @@ deploy-ai job                           배포용 Runner (resource_group: dev-se
 # -229 전까지 아래를 더 넣는다. 하나라도 비면 -229의 worker가 바로 꺼진다. 값은 저장소·채팅에 남기지 않는다
 sudo nano /opt/oinkoink/env/ai-worker.env
 #   GMS_API_KEY, UPSTAGE_API_KEY
-#   DATA_GO_KR_KEY (LH 목록 API, 이름은 수집기 -279에서 확정)
+#   DATA_GO_KR_KEY (LH 공고 API, 수집기 -279. 포털이 준 키 그대로)
 #   LOG_LEVEL (선택, 기본 INFO), AWS_REGION (기본 ap-northeast-2)
 
 # ai-api.env: POSTGRES_*(ai_api 계정)만. -158 서버 작업에서 만든다. 배치 트리거(-229)부터 쓴다
