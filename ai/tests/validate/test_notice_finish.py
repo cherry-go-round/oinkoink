@@ -248,3 +248,96 @@ def test_bundle_title_resolves_tier_only_label(sample) -> None:
 
     assert without.unmatched_track_rule_ids == [rule.rule_id]
     assert finished.rules[0].apply_track_id == priority.apply_track_id
+
+
+def _split_rank_rules(sample: ExtractionResult, i: int) -> list[Rule]:
+    """샘플의 순위 규칙(조건 all)을 230처럼 요건마다 순위 부여 규칙 하나로 쪼갠다."""
+    rule = sample.rule[i]
+    rank = rule.scope_unit.value
+    data = rule.model_dump(mode="json", by_alias=True)
+    topics = ("INCOME", "ASSET", "CAR")
+    return [
+        Rule.model_validate(
+            data
+            | {
+                "rule_id": f"R-t-B04-0{n}",
+                "condition": part,
+                "natural_key": f"청년|RANK={rank}|APPLY|{topic}",
+                "evidence_clause_ids": [f"C-b40127b8-003{n}"],
+                "source_order": n,
+            }
+        )
+        for n, (topic, part) in enumerate(zip(topics, data["condition"]["all"], strict=True))
+    ]
+
+
+def test_split_rank_requirements_are_merged_into_one_all_rule(sample) -> None:
+    """232 제주: 3순위 소득·자산·자동차가 순위 부여 규칙 3개로 나오면 R1이 OR로 잇는다(298)."""
+    parts = _split_rank_rules(sample, 8)
+    report = validate_notice_extraction(
+        [BundleValidation("B04", rules=parts)], {}, _prep(TWO_TRACKS[1])
+    )
+
+    [rule] = report.rules
+    assert rule.rule_id == "R-t-B04-00"
+    assert rule.natural_key == "YOUTH|GENERAL|DEFAULT|RANK=3|APPLY|ASSET_CAR_INCOME"
+    assert (
+        rule.model_dump(mode="json", by_alias=True)["condition"]
+        == sample.rule[8].model_dump(mode="json", by_alias=True)["condition"]
+    )
+    assert rule.evidence_clause_ids == ["C-b40127b8-0030", "C-b40127b8-0031", "C-b40127b8-0032"]
+    assert report.dropped_rule_ids == ["R-t-B04-01", "R-t-B04-02"]
+
+
+def test_merged_rank_rule_keeps_scope_and_worse_certainty(sample) -> None:
+    """2순위: 소득은 세대범위 참조, 자산은 본인 값처럼 섞여도 조건식 안 참조는 그대로 합친다."""
+    parts = _split_rank_rules(sample, 7)
+    parts[0] = parts[0].model_copy(update={"household_scope_id": None})
+    parts[2] = parts[2].model_copy(update={"certainty": Certainty.NEEDS_REVIEW})
+    report = validate_notice_extraction(
+        [BundleValidation("B04", rules=parts)], {}, _prep(TWO_TRACKS[1])
+    )
+
+    [rule] = report.rules
+    assert rule.household_scope_id == sample.rule[7].household_scope_id
+    assert rule.certainty == Certainty.NEEDS_REVIEW
+
+
+def test_alternative_rank_rules_are_not_merged(sample) -> None:
+    """1순위 수급자·한부모·차상위는 서로 대신하는 유형이라 따로 둔다."""
+    welfare = [
+        _rule(sample, i, sample.rule[i].natural_key.replace("YOUTH|GENERAL|DEFAULT", "청년"),
+              rule_id=f"R-t-B04-0{i}")
+        for i in (4, 5, 6)
+    ]  # fmt: skip
+    report = validate_notice_extraction(
+        [BundleValidation("B04", rules=welfare)], {}, _prep(TWO_TRACKS[1])
+    )
+    assert len(report.rules) == 3
+
+
+def test_rank_requirements_of_different_ranks_stay_apart(sample) -> None:
+    second = _split_rank_rules(sample, 7)[:1]
+    third = [
+        rule.model_copy(update={"rule_id": f"R-t-B05-0{n}"})
+        for n, rule in enumerate(_split_rank_rules(sample, 8)[1:2])
+    ]
+    report = validate_notice_extraction(
+        [BundleValidation("B04", rules=[*second, *third])], {}, _prep(TWO_TRACKS[1])
+    )
+    assert [r.natural_key.rpartition("|")[2] for r in report.rules] == ["INCOME", "ASSET"]
+
+
+def test_split_rank_rules_with_different_base_dates_are_flagged(sample) -> None:
+    """기준일이 다르면 한 규칙에 담을 수 없어 합치지 않고 확정도만 낮춘다."""
+    parts = _split_rank_rules(sample, 8)
+    parts[1] = Rule.model_validate(
+        parts[1].model_dump(mode="json", by_alias=True) | {"base_date": {"context": "apply_date"}}
+    )
+    report = validate_notice_extraction(
+        [BundleValidation("B04", rules=parts)], {}, _prep(TWO_TRACKS[1])
+    )
+
+    assert len(report.rules) == 3
+    assert all(r.certainty == Certainty.NEEDS_REVIEW for r in report.rules)
+    assert any("합칠 수 없어" in mark for mark in report.marks)
