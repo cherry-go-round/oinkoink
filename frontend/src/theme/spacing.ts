@@ -85,4 +85,14 @@ export const sizes = {
   emptyStateTopInset: 96,
   sheetResetButtonWidth: 104,
   filterIconBarHeight: 1.6,
+  sheetHandleWidth: 36,
+  sheetHandleHeight: 4,
+  highlighterIcon: 20,
+  highlightColorBarWidth: 16,
+  highlightColorBarHeight: 3,
+  colorMenuWidth: 186,
+  colorMenuRowHeight: 40,
+  colorMenuRowWidth: 168,
+  // 원문 뷰어 근거 시트의 인용 카드 영역 최대 높이. 넘치면 시트 안에서 스크롤해 원문을 가리지 않게 한다.
+  evidencePanelBodyMaxHeight: 200,
 } as const;
