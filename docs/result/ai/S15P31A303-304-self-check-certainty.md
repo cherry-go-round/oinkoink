@@ -18,7 +18,8 @@
 | `ai/src/oinkoink_ai/schema/models.py` | `SelectionMethod`에 `shortfall_transfer_track_id`·`rejected_transfer_track_id` |
 | `ai/src/oinkoink_ai/validate/notice_data.py` | 전환 원문을 일반공급 경로 id로 연결 |
 | `ai/src/oinkoink_ai/extract/convert.py`, `validate/finalize.py` | `Rule.topic_code` 채우기, `UNSUPPORTED` 규칙은 `OTHER_UNSUPPORTED` |
-| `ai/src/oinkoink_ai/judgment/contract.py`, `display.py` | 판정 응답 `Condition.topic_code` |
+| `ai/src/oinkoink_ai/judgment/display.py` | `Rule.topic_code`를 먼저 쓰고, 칸이 없는 옛 규칙은 284의 `natural_key` 마지막 조각을 쓴다 |
+| `docs/api/notice-analysis-api.md` | 전환 칸 이름, 담당 표기(AI 304), "SH 선정 방식 누락" 해결 |
 | `ai/src/oinkoink_ai/schema/codes.py`, `extract/llm_models.py` | 선정 단계 코드 `SelectionStep` |
 | `ai/tests/validate/test_notice_finish.py` | 합치기·비충돌·여전히 충돌인 경우 7개 |
 | `ai/tests/validate/test_checks.py`, `test_notice_data.py` | 세대범위 재추출 지시, 전환 연결과 연결하지 않는 경우 |
@@ -50,7 +51,7 @@
 
 **352 명세의 AI 작업(11/02 답변)**
 
-- **`topic_code`:** LLM이 이미 내는 값을 `Rule`과 판정 응답 `Condition`에 담는다. `natural_key`는 버전 비교용이라 화면에 쓰지 않는다. 코드로 만든 `UNSUPPORTED` 규칙은 `OTHER_UNSUPPORTED`다. 재적재 전 규칙은 비어 있다.
+- **`topic_code`:** LLM이 이미 내는 값을 `Rule`에 담는다. 판정 응답 `Condition.topic_code`는 284(지영님)가 먼저 넣었고, rebase하면서 `Rule.topic_code`를 먼저 쓰게 합쳤다. 재적재 전 규칙은 칸이 비어 284의 방식(`natural_key` 마지막 조각)을 쓴다. 코드로 만든 `UNSUPPORTED` 규칙은 어느 쪽이든 `OTHER_UNSUPPORTED`다.
 - **기준표 칸:** 1차에는 두지 않는다. 대신 지시로 원문 이름에 추출 메모를 넣지 못하게 했다.
 - **선정 단계:** `SelectionStep` 8개로 고정했다. 스키마가 목록 밖 값을 거절하고, 변환은 지금처럼 `OTHER`로 바꾼다.
 
@@ -150,11 +151,11 @@ SH `SELECTION` 1개만 불렀다(`304-v3`, `--replay <최신 기록> --live SELE
 
 | 명령 | 결과 |
 | --- | --- |
-| `uv run pytest` | 740 passed, 33 skipped(DB 테스트 건너뜀) |
+| `uv run pytest` | 746 passed, 33 skipped(DB 테스트 건너뜀) |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 
 - 생략·실행 불가 항목과 이유: DB 테스트(`-m db`)는 이 변경으로 다시 돌리지 않았다. 저장 코드를 바꾸지 않았다. 적재 리허설은 로컬 PostgreSQL에서 했다.
-- 최신 기준 브랜치 반영 여부: `origin/develop`(`ab32b30`) 위이고 `59bf996`까지 9커밋 뒤처져 있다. 겹치는 파일은 `docs/api/notice-analysis-api.md`뿐이고 이 브랜치는 아직 고치지 않았다. MR 전에 rebase하고 전환 칸 이름·담당 표기·"SH 선정 방식 누락" 항목을 고친다.
+- 최신 기준 브랜치 반영 여부: `origin/develop`(`561b231`) 위로 rebase했다. 284와 `judgment/contract.py`·`display.py`가 충돌해 양쪽을 합쳤고, 316과는 명세 끝부분이 겹쳐 양쪽을 남겼다.
 
 ## 5. 남은 것·위험
 

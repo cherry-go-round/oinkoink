@@ -533,7 +533,7 @@ FE는 현재 신청 구분과 전환 신청 구분의 `supplyClass` 등을 이�
 
 > **추출이 ID를 채우기 전까지 `null` (-352)**
 >
-> 지금 추출 값 `selection_method.rejected_transfer`는 원문 문자열이라 `trackId`로 확실히 잇지 못한다. 추출 코드가 같은 공급대상의 일반공급 신청 구분 ID를 채우기로 했고(AI 337), BE가 그 ID를 `trackId`로 바꾼다(16장). 못 찾으면 `null`이고, FE는 `null`이면 전환 안내를 보이지 않는다.
+> 지금 추출 값 `selection_method.rejected_transfer`는 원문 문자열이라 `trackId`로 확실히 잇지 못한다. 추출 코드가 같은 공급대상의 일반공급 신청 구분 ID를 `selection_method.rejected_transfer_track_id`(`AT-…`)에 채우고(AI 304, 데이터는 337 재적재 뒤), BE가 그 ID를 `trackId`로 바꾼다(16장). 못 찾으면 `null`이고, FE는 `null`이면 전환 안내를 보이지 않는다.
 
 #### `blockingConditions[]`
 
@@ -594,7 +594,7 @@ FE 고정 문구:
 | 동시 POST 중복 생성 방지 | `BE` | v1은 중복 기록 허용 (-352) |
 | `NO_MATCH` 신청 구분을 지정했을 때 세부 판정 | `BE` | 기록이 있으면 `assessmentId`를 줌 (-352) |
 | 유형 구분 조건(`type_condition`) 추출. 지금 샘플 4개는 모두 비어 있어, 채워지기 전까지는 실제 응답에서 `NO_MATCH`가 거의 나오지 않는다 | `AI(추출)` | 추출 진행 중 |
-| `rejected_transfer`를 `autoTransferTrackId`로 변환 | `BE + AI` | 추출 코드가 ID를 채우고(AI 337) BE가 `trackId`로 바꿈. 그전 `null` (16장) |
+| `rejected_transfer_track_id`를 `autoTransferTrackId`로 변환 | `BE + AI` | 추출 코드가 ID를 채우고(AI 304, 데이터는 337 재적재 뒤) BE가 `trackId`로 바꿈. 그전 `null` (16장) |
 
 ---
 
@@ -1122,7 +1122,7 @@ FE:
 | 확인 사항 | 담당 | 상태 |
 | --- | --- | --- |
 | 선정 단계 코드 목록을 고정 관리할지 (`selection_method` 추출은 230 범위) | `BE + AI` | 고정, 8개 (16장) |
-| 미달 물량 전환 대상을 `trackId`로 연결 | `BE + AI` | 추출 코드가 ID를 채우고(AI 337) BE가 `trackId`로 바꿈. 그전 `null` (16장) |
+| `shortfall_transfer_track_id`를 `shortfallTransferTrackId`로 연결 | `BE + AI` | 추출 코드가 ID를 채우고(AI 304, 데이터는 337 재적재 뒤) BE가 `trackId`로 바꿈. 그전 `null` (16장) |
 | `stepCodes`가 원문 순서인지 | `AI(추출)` | 확인 필요 (16장) |
 
 ---
@@ -1657,7 +1657,7 @@ S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../pla
 | 대상 항목 코드 별도 칸(`topic_code`) | **둔다.** LLM이 이미 내는 값이다. `natural_key`는 버전 비교용 키라 화면 표시에 쓰면 구성이 바뀔 때 깨지고, `UNSUPPORTED` 규칙은 마지막 조각이 조항 id가 된다 | AI: `Rule`·판정 응답 `Condition`에 `topic_code` 추가, `UNSUPPORTED` 규칙은 `OTHER_…`. BE: `itemCode`를 `Condition.topic_code`로 채움 | `natural_key` 마지막 조각 |
 | 기준표 기준 종류·% 칸 | **1차에는 두지 않는다.** 표 하나에 %가 하나가 아닌 경우가 있다(SH "100퍼센트 (1인 +20%p, 2인 +10%p 반영)", 자산표는 % 없음) | AI: 기준표 원문 이름에 LLM 메모("(이 묶음에 기준표 없음)", "(단위: 만원, 원 환산)" 등)가 섞이지 않게 추출 지시 수정(304-v3) | 기준표 원문 이름 |
 | 선정 단계 코드 고정 목록 | **고정한다.** 지금 목록 8개: `ELIGIBILITY`·`PRIORITY`·`RANK`·`POINTS`·`LOTTERY`·`APPLY_ORDER`·`UNTIL_QUOTA`·`OTHER`. 목록 밖 값은 `OTHER` | AI: `schema/codes.py` 코드 목록으로 올림 | 같음 |
-| 전환 대상 신청 구분 ID | **둔다.** LLM이 아니라 코드가 연결한다 | AI(337): 선정 묶음이 유의사항(GUIDE) 조항도 읽게 하고, P6b에서 같은 공급대상의 `GENERAL` 신청 구분을 찾아 ID를 채움(못 찾으면 `null`). BE: 그 ID를 `trackId`로 바꿈 | `autoTransferTrackId`·`shortfallTransferTrackId`는 `null` |
+| 전환 대상 신청 구분 ID | **둔다.** LLM이 아니라 코드가 연결한다 | AI(304): 선정 묶음이 유의사항(GUIDE) 조항도 읽게 하고, P6b에서 같은 공급대상의 `GENERAL` 신청 구분을 찾아 `selection_method.shortfall_transfer_track_id`·`rejected_transfer_track_id`에 `AT-…` ID를 채움(못 찾으면 `null`). 데이터는 337 재적재 뒤에 들어옴. BE: 그 ID를 `source_apply_track_id` 기준으로 `trackId`로 바꿈 | `autoTransferTrackId`·`shortfallTransferTrackId`는 `null` |
 
 ### 답변에서 새로 나온 것
 
@@ -1665,7 +1665,7 @@ S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../pla
 | --- | --- | --- | --- |
 | `INCOME_ASSET` 코드 | 명세 5장에는 있지만 AI 코드·추출 결과에는 없다. 소득·자산·자동차를 묶은 규칙은 지금 지시대로 `INCOME`으로 나와 "소득"으로만 표시된다. 명세를 고칠지 추출 지시를 고칠지 정해야 한다 | FE + AI | 결정 필요 |
 | 선정 단계 순서 | 묶음을 합칠 때 묶음 순서를 따라서 `stepCodes`가 원문 순서라는 보장이 없다(전북 `RANK, PRIORITY, OTHER, LOTTERY`, 원문 대조 전). FE는 이 순서대로 보여 준다 | AI(추출) | 확인 필요 |
-| SH 선정 방식 누락 | SH 신청 구분 10개 중 선정 방식이 있는 것은 4개다. 2건은 `SINGLE_PARENT` 신청 구분을 못 맞춰 버려졌고, 신혼·고령·기타는 LLM 출력부터 빠졌을 가능성이 높다. 선정 방식이 없는 신청 구분은 A5 `tracks[]`에 나오지 않는다 | AI(추출) | 원인 확인 중 |
+| SH 선정 방식 누락 | 추출 코드 문제가 아니었다. 11/02 답변의 "10개 중 4개"는 선정 묶음 상한을 늘리기 전 옛 처리 기록을 재생한 표본 결과다. 최신 기록과 304 실호출에서는 10개 모두 나오고, 230 v2 적재 파일에도 10개 있다 | AI(추출) | 해결(304) |
 
 ---
 
