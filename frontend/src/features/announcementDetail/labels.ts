@@ -1,5 +1,7 @@
 // 판정 코드를 화면 문구로 바꾼다. API는 코드만 주고 문장은 FE가 만든다(명세 v0.3).
 
+import { getDayDiff, type DateKey } from '@/utils/date';
+
 import type {
   AnalysisResponse,
   AnalysisTrack,
@@ -9,6 +11,7 @@ import type {
   ConditionResult,
   EligibilityCondition,
   MissingField,
+  NoticeScheduleStep,
   RankingResponse,
   SelectionMethodTrack,
   SelectionStepCode,
@@ -634,4 +637,59 @@ export function getPointsItemValue(
 ): string {
   const points = item.points ?? 0;
   return points < 0 ? `−${Math.abs(points)}점 감점` : `${points}점`;
+}
+
+// ── 일정·서류 탭(-343) ──
+
+/** '2026-10-27' → '2026.10.27' */
+function formatDotDate(dateKey: DateKey): string {
+  return dateKey.split('-').join('.');
+}
+
+function formatDateTime(date: DateKey, time: string | null): string {
+  return time ? `${formatDotDate(date)} ${time}` : formatDotDate(date);
+}
+
+/** 일정 날짜 줄. 확정이 아니면 원문 표기 그대로 두고, 없는 날짜를 만들지 않는다. */
+export function getScheduleDateText(step: NoticeScheduleStep): string {
+  if (step.dateStatus === 'TBD') {
+    return '추후 공지';
+  }
+  if (step.dateStatus === 'INDIVIDUAL_NOTICE') {
+    return '개별 안내';
+  }
+  if (!step.startDate) {
+    return '날짜 미확인';
+  }
+  const start = formatDateTime(step.startDate, step.startTime);
+  if (step.isOpenEnded) {
+    return `${start} 이후`;
+  }
+  return step.endDate ? `${start} ~ ${formatDateTime(step.endDate, step.endTime)}` : start;
+}
+
+/** done: 지난 단계, current: 오늘이 기간 안인 단계, upcoming: 아직 오지 않았거나 날짜가 확정되지 않은 단계 */
+export type ScheduleStepState = 'done' | 'current' | 'upcoming';
+
+export function getScheduleStepState(step: NoticeScheduleStep, today: DateKey): ScheduleStepState {
+  if (step.dateStatus !== 'FIXED' || !step.startDate) {
+    return 'upcoming';
+  }
+  if (getDayDiff(today, step.startDate) > 0) {
+    return 'upcoming';
+  }
+  const lastDate = step.endDate ?? step.startDate;
+  return getDayDiff(today, lastDate) < 0 ? 'done' : 'current';
+}
+
+/** 진행 중인 기간 단계의 마감 안내. 예: '오늘 17:00 마감', '마감 D-7'. 기간이 아니면 null */
+export function getScheduleDeadlineText(step: NoticeScheduleStep, today: DateKey): string | null {
+  if (!step.endDate || getScheduleStepState(step, today) !== 'current') {
+    return null;
+  }
+  const dayDiff = getDayDiff(today, step.endDate);
+  if (dayDiff === 0) {
+    return step.endTime ? `오늘 ${step.endTime} 마감` : '오늘 마감';
+  }
+  return `마감 D-${dayDiff}`;
 }

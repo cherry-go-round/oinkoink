@@ -2,6 +2,8 @@
 // 판정 타입은 docs/api/notice-analysis-api.md v0.3 4장(A1·A2)의 이름을 그대로 쓴다.
 // 화면 컴포넌트는 이 파일의 타입만 바라보고, API를 연결할 때 api.ts만 바꾼다.
 
+import type { DateKey } from '@/utils/date';
+
 /** 공고 상단 요약. 공고 상세 API(S15P31A303-171) 전까지 쓰는 임시 모양이다. */
 export interface AnnouncementSummary {
   id: string;
@@ -318,4 +320,47 @@ export interface NoticeInfo {
   correctionCount: number;
   /** 이전 버전 공고문. 정정이 없으면 비어 있다 */
   previousNoticeDocumentIds: string[];
+}
+
+/** 공고 일정 단계. 공고에 없는 단계는 만들지 않는다. */
+export type ScheduleStepCode =
+  | 'RECEIPT' // 접수
+  | 'DOC_TARGET_ANNOUNCE' // 서류제출 대상자 발표
+  | 'DOC_SUBMIT' // 서류 제출
+  | 'WINNER_ANNOUNCE' // 당첨자·예비입주자 발표
+  | 'CONTRACT' // 계약
+  | 'MOVE_IN' // 입주
+  | 'OTHER';
+
+/** 날짜 상태. 확정 날짜만 날짜를 보여 주고, 나머지는 원문 표기 그대로 둔다. */
+export type ScheduleDateStatus = 'FIXED' | 'TBD' | 'INDIVIDUAL_NOTICE';
+
+/** 일정 한 단계(4.2 주요 일정). 공고 상세 API 계약(-316) 전 임시 모양이다. */
+export interface NoticeScheduleStep {
+  code: ScheduleStepCode;
+  label: string; // 공고에 적힌 단계 이름
+  dateStatus: ScheduleDateStatus;
+  startDate: DateKey | null;
+  startTime: string | null; // '10:00'
+  /** 기간이 아니면 null */
+  endDate: DateKey | null;
+  endTime: string | null;
+  /** '2026.11.13 17:00 이후'처럼 시작만 정해진 일정 */
+  isOpenEnded: boolean;
+  /** 원문 보조 문구. 예: '대상자로 선정된 경우에만 제출' */
+  sourceNote: string | null;
+}
+
+/** 신청 전 서류 미리보기. 신청 기록이 없으면 잠김 안내와 예상 서류만 보여 준다. */
+export interface NoticeDocumentPreview {
+  /** 서류가 열리는 기준. 예: '대상자 발표 2026.11.13' */
+  unlockLabel: string;
+  expectedDocuments: string[];
+}
+
+/** 일정·서류 탭. 연동은 S15P31A303-346. */
+export interface NoticeSchedule {
+  noticeId: string;
+  steps: NoticeScheduleStep[];
+  documentPreview: NoticeDocumentPreview | null;
 }

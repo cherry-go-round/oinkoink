@@ -10,6 +10,7 @@ import { isMockApi } from '@/api/config';
 import {
   findMockConditions,
   findMockNoticeInfo,
+  findMockNoticeSchedule,
   findMockRanking,
   findMockSelectionMethods,
   findMockSummary,
@@ -24,6 +25,7 @@ import type {
   MyTrackRequest,
   MyTrackResponse,
   NoticeInfo,
+  NoticeSchedule,
   RankingResponse,
   SelectionMethodsResponse,
 } from './types';
@@ -39,6 +41,14 @@ export async function getAnnouncementSummary(noticeId: string): Promise<Announce
 /** 공고 정보 탭의 공고 정보·원문·첨부. TODO(S15P31A303-347): 공고 상세(-299)·첨부(-301) API로 바꾼다. */
 export async function getNoticeInfo(noticeId: string): Promise<NoticeInfo> {
   return findMockNoticeInfo(noticeId);
+}
+
+/**
+ * 일정·서류 탭의 공고 일정·서류 미리보기.
+ * TODO(S15P31A303-346): 일정은 공고 상세 API(-299)로 바꾼다. 신청 전 공고 기준 서류 API는 아직 없다.
+ */
+export async function getNoticeSchedule(noticeId: string): Promise<NoticeSchedule> {
+  return findMockNoticeSchedule(noticeId);
 }
 
 /**
