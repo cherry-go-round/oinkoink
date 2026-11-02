@@ -1,15 +1,16 @@
 """근거 원문의 숫자·날짜와 조건식·값참조표의 값을 대조한다(P6 ③). PoC 154 `unit_values`를 옮겼다.
 
 - 숫자 바로 뒤 단위(천원·만원·만·억·%)를 따른다. "4,542만원" → 45,420,000,
-  "3억 4,500만원" → 345,000,000.
+  "3억 4,500만원" → 345,000,000. 괄호로 감싼 숫자도 같다. "( 345 )백만원" → 345,000,000(359).
 - 표는 칸마다 그 열 머리글의 단위((천원)·(만원))를 쓴다. 머리글이 (천원)이면 바꾸지 않은 숫자는
   허용하지 않는다(154: 181,600(천원) → 181,600,000 통과, 181,600·18,160,000 검출).
 - 글에 "천원"·"만원" 표기가 따로 있으면 단위 없는 숫자에 천원·만원 환산도 허용한다.
+- 표 바로 앞 조항이 "(단위 : 만원)"뿐이면 그 표와 행의 숫자에 환산값도 허용한다(359).
 - 날짜는 `YYYY.MM.DD`·`YYYY-MM-DD`·`YYYY. M. D.`·`YYYY년 M월 D일`을 ISO 날짜로 읽는다.
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import date
 from typing import Any
 
@@ -19,6 +20,10 @@ from oinkoink_ai.schema.models import Clause
 _NUMBER = re.compile(
     r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(억|백만\s*원|백만|만\s*원|만원|천원|만|퍼센트|%)?"
 )
+_PAREN_UNIT = re.compile(
+    r"\(\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*\)\s*(억|백만\s*원|백만|만\s*원|만원|천원|만)"
+)
+_UNIT_NOTE = re.compile(r"\(?\s*단위\s*[:：]\s*(천\s*원|백만\s*원|만\s*원)\s*\)?")
 _EOK_MAN = re.compile(r"(\d+(?:\.\d+)?)\s*억\s*(\d{1,3}(?:,\d{3})+|\d+)\s*만")
 # 백만원: 전세임대 지원한도 표 "120백만원/호"(230). 머리글은 "백만원"을 "만원"보다 먼저 본다
 _UNIT_MULT = {
@@ -40,13 +45,28 @@ _DATE_LIKE = re.compile(r"^\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}\s*�
 SKIP_NUMBERS = frozenset({0, 1, 2, 3})
 
 
-def list_source_numbers(clauses: Iterable[Clause]) -> set[float]:
-    """근거 조항에 나오는 숫자를 단위 환산까지 해서 허용 값으로 펼친다."""
+def list_source_numbers(
+    clauses: Iterable[Clause], table_units: Mapping[str, int] | None = None
+) -> set[float]:
+    """근거 조항에 나오는 숫자를 단위 환산까지 해서 허용 값으로 펼친다.
+
+    `table_units`는 표 조항 id → 표 앞 단위 조항의 배수다(`find_unit_note`).
+    """
     values: set[float] = set()
     for clause in clauses:
         is_row = clause.locator_kind in (LocatorKind.PDF_TABLE_ROW, LocatorKind.SHEET_ROW)
-        values |= _read_clause_numbers(clause.text, is_row=is_row)
+        numbers = _read_clause_numbers(clause.text, is_row=is_row)
+        values |= numbers
+        mult = (table_units or {}).get(clause.parent_clause_id or clause.clause_id)
+        if mult:
+            values |= {_round(number * mult) for number in numbers}
     return values
+
+
+def find_unit_note(text: str) -> int | None:
+    """조항 전체가 "(단위 : 만원)" 꼴이면 그 배수. 아니면 None."""
+    match = _UNIT_NOTE.fullmatch(text.strip())
+    return _LABEL_MULT[match.group(1).replace(" ", "")] if match else None
 
 
 def list_source_dates(clauses: Iterable[Clause]) -> set[str]:
@@ -136,6 +156,9 @@ def _read_numbers(text: str, label_mult: int | None, *, loose: bool = False) -> 
     for match in _EOK_MAN.finditer(text or ""):  # "3억 4,500만원" → 345,000,000
         eok, man = (float(g.replace(",", "")) for g in match.groups())
         values.add(_round(eok * 100_000_000 + man * 10_000))
+    for match in _PAREN_UNIT.finditer(text or ""):  # "( 345 )백만원" → 345,000,000
+        number = float(match.group(1).replace(",", ""))
+        values.add(_round(number * _UNIT_MULT[match.group(2).replace(" ", "")]))
     for match in _NUMBER.finditer(text or ""):
         number = float(match.group(1).replace(",", ""))
         unit = (match.group(2) or "").replace(" ", "")

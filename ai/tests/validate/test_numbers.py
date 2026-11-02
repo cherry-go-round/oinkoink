@@ -3,6 +3,7 @@
 import pytest
 
 from oinkoink_ai.validate.numbers import (
+    find_unit_note,
     is_date_like,
     is_iso_date,
     list_const_numbers,
@@ -89,3 +90,52 @@ def test_month_days_read_dates_without_year(make_clause) -> None:
 
     found = list_source_month_days([clause])
     assert {(10, 14), (10, 15), (12, 14), (9, 21)} <= found
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("합산기준 ( 345 )백만원 이하", 345_000_000),
+        ("자동차 ( 45.42 )백만원 이하", 45_420_000),
+        ("(45.42)백만원", 45_420_000),
+        ("총자산 ( 34,500 )만원", 345_000_000),
+    ],
+)
+def test_unit_after_parenthesized_number(make_clause, text, expected) -> None:
+    assert expected in _numbers(make_clause, text)
+
+
+def test_parenthesized_number_without_unit_is_not_converted(make_clause) -> None:
+    numbers = _numbers(make_clause, "(1) 345")
+
+    assert numbers == {1.0, 345.0}
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("(단위 : 만원)", 10000),
+        ("단위: 천원", 1000),
+        ("(단위：백만 원)", 1_000_000),
+        ("(단위 : 호)", None),
+    ],
+)
+def test_find_unit_note(text, expected) -> None:
+    assert find_unit_note(text) == expected
+
+
+def test_unit_note_only_when_whole_clause_is_note() -> None:
+    assert find_unit_note("(단위 : 만원) 자산은 아래와 같습니다") is None
+
+
+def test_table_unit_applies_to_table_and_rows(make_clause) -> None:
+    path = ["■ 자격"]
+    table = make_clause("C-aaaaaaaa-0002", "| 총자산 |\n| --- |\n| 34,500 |", path)
+    row = make_clause(
+        "C-aaaaaaaa-0002-r001", "총자산: 37,900", path, parent_clause_id="C-aaaaaaaa-0002"
+    )
+    units = {"C-aaaaaaaa-0002": 10000}
+
+    assert 345_000_000 in list_source_numbers([table], units)
+    assert 379_000_000 in list_source_numbers([row], units)
+    assert 345_000_000 not in list_source_numbers([table])
