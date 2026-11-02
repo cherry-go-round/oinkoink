@@ -1,7 +1,7 @@
 package com.oinkoink.domain.judgment.presentation;
 
 /**
- * 판정 기록 조회(A3) 문서의 JSON 예시. 값은 제주 청년매입 개발 샘플이다.
+ * 판정 기록 조회(A3·A4) 문서의 JSON 예시. 값은 제주 청년매입 개발 샘플이다.
  */
 final class AssessmentExamples {
 
@@ -22,6 +22,14 @@ final class AssessmentExamples {
         "linkAction":{"type":"INPUT","questionIds":[]},"checkGuide":null,"evidenceCount":1}],
         "postApplyConditions":[{"conditionId":"R-M08-20","itemCode":"HOUSING",
         "sourceLabel":"계약할 때까지 무주택을 유지해야 합니다","evidenceCount":1}]}}
+        """;
+
+    static final String RANKING = """
+        {"success":true,"data":{"assessmentId":"1024:AT-M08-youth-general",
+        "rank":{"state":"RANKED","value":3,"basisConditions":[{"conditionId":"R-M08-10","itemCode":"INCOME",
+        "sourceLabel":"본인 월평균소득 100% 이하"}],
+        "pendingHigherRanks":[{"rank":2,"missingFields":[{"field":"monthly_income","relation":"PARENT"}]}],
+        "evidenceCount":1},"points":null}}
         """;
 
     static final String ASSESSMENT_RECORD_NOT_FOUND = """

@@ -20,14 +20,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.judgment.application.AssessmentConditionService;
+import com.oinkoink.domain.judgment.application.AssessmentRankingService;
 import com.oinkoink.domain.judgment.application.AssessmentRecordNotFoundException;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition;
 import com.oinkoink.domain.judgment.application.dto.response.Comparison;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.LinkAction;
+import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
 
 /**
- * A3(-251)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
+ * A3(-251)·A4(-356)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
  * 인증 필터는 끄고 인증 결과(회원 id)만 보안 컨텍스트에 넣는다.
  */
 @WebMvcTest(AssessmentController.class)
@@ -43,6 +45,9 @@ class AssessmentControllerTest {
 
     @MockitoBean
     private AssessmentConditionService assessmentConditionService;
+
+    @MockitoBean
+    private AssessmentRankingService assessmentRankingService;
 
     @BeforeEach
     void signIn() {
@@ -85,6 +90,35 @@ class AssessmentControllerTest {
             .andExpect(jsonPath("$.data.conditions[0].linkAction.type").value("INPUT"))
             .andExpect(jsonPath("$.data.conditions[0].evidenceCount").value(1))
             .andExpect(jsonPath("$.data.postApplyConditions[0].conditionId").value("R-20"));
+    }
+
+    @Test
+    void rankingFollowsSpecShape() throws Exception {
+        when(assessmentRankingService.getRanking(MEMBER_ID, ID)).thenReturn(new RankingResponse(ID,
+            new RankingResponse.Rank("RANKED", 3,
+                List.of(new RankingResponse.BasisCondition("R-10", "INCOME", "본인 소득")),
+                List.of(new RankingResponse.PendingHigherRank(2,
+                    List.of(new AssessmentCondition.MissingField("monthly_income", "PARENT")))), 3),
+            null));
+
+        mockMvc.perform(get("/api/me/assessments/{assessmentId}/ranking", ID))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.rank.state").value("RANKED"))
+            .andExpect(jsonPath("$.data.rank.value").value(3))
+            .andExpect(jsonPath("$.data.rank.basisConditions[0].itemCode").value("INCOME"))
+            .andExpect(jsonPath("$.data.rank.pendingHigherRanks[0].rank").value(2))
+            .andExpect(jsonPath("$.data.rank.pendingHigherRanks[0].missingFields[0].relation").value("PARENT"))
+            .andExpect(jsonPath("$.data.rank.evidenceCount").value(3))
+            .andExpect(jsonPath("$.data.points").isEmpty());
+    }
+
+    @Test
+    void unknownRankingIsNotFoundWithCode() throws Exception {
+        when(assessmentRankingService.getRanking(MEMBER_ID, ID)).thenThrow(new AssessmentRecordNotFoundException(ID));
+
+        mockMvc.perform(get("/api/me/assessments/{assessmentId}/ranking", ID))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("ASSESSMENT_RECORD_NOT_FOUND"));
     }
 
     @Test

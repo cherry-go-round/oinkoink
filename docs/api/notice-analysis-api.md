@@ -907,7 +907,7 @@ GET /me/assessments/{assessmentId}/ranking
 | `state` | `AI` | 순위 상태 |
 | `value` | `AI` | 예상 순위 |
 | `basisConditions` | `AI/판정 기록 + BE` | 현재 순위를 결정한 조건 목록 |
-| `pendingHigherRanks` | `AI·BE` | 정보 부족으로 아직 확인 못 한 더 높은 순위. BE가 판정 응답 `scope_units`와 `fields_to_ask`(purpose `RANK`)로 만든다 |
+| `pendingHigherRanks` | `AI·BE` | 정보 부족으로 아직 확인 못 한 더 높은 순위 `[{rank, missingFields[{field, relation}]}]`. BE가 판정 응답 `scope_units`(NEEDS_INPUT인 RANK 묶음 중 지금 순위보다 높은 것, 순위 미정이면 전부)와 `fields_to_ask`(purpose `RANK`, 같은 순위 칸)로 만든다(-356) |
 | `evidenceCount` | `DB/BE` | 순위 근거 수 |
 
 #### `basisConditions`
@@ -1010,9 +1010,9 @@ FE:
 
 | 확인 사항 | 담당 |
 | --- | --- |
-| 판정 엔진의 가점 계산(S15P31A303-275). 이때 항목 단위로 바뀌며 `max_points`·`missing_fields`·`reasons`·`main_reason`이 들어온다 | `AI(판정)` 일정 확인 중 |
+| 판정 엔진의 가점 계산(S15P31A303-275). 이때 항목 단위로 바뀌며 `max_points`·`missing_fields`·`reasons`·`main_reason`이 들어온다. 그전까지 A4 `points`는 늘 `null`이고, BE 옮기기도 -275에서 한다(-356) | `AI(판정)·BE` -275 |
 | 가점 데이터 개발 서버 적재 (`points_item`은 229부터 채워짐) | `AI(추출)` 230 |
-| `pendingHigherRanks` 생성 (`scope_units`와 `fields_to_ask`로 만들 수 있음) | `BE` |
+| `pendingHigherRanks` 생성 | `BE` — -356에서 구현 |
 | 사실 칸 이름/표기 | `AI·BE / U1 확인 후 반영` |
 
 ---
