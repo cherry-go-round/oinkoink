@@ -79,3 +79,7 @@ uv run pytest tests/schema/test_extraction_samples.py
 - 제주 샘플의 티켓 완료 기준(청년 경로, 1·2·3순위, 소득·자산 규칙, 모든 규칙의 기준일)
 
 모델 밖의 검사(참조·중복·숫자)는 검증 모듈(227)로 옮긴다.
+
+## backend 테스트 픽스처 (S15P31A303-299)
+
+`export_backend_fixture.py`가 제주 청년매입·SH 행복주택·청년 전세임대 3건을 실제 적재 코드(`save_notice_revision`)로 테스트 PostgreSQL에 넣고, 생긴 행을 `backend/src/test/resources/notice/sample-notices.sql`로 내보낸다. backend 공고 상세 API(A14~A17) 테스트가 쓴다. 샘플이나 추출 계약·DDL이 바뀌면 다시 만든다. 실행 방법은 스크립트 머리말에 있다.
