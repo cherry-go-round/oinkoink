@@ -121,6 +121,7 @@ def build_batch_item(notice_version_id: str, response: DetailResponse) -> BatchI
                 apply_track_id=t.apply_track_id,
                 result=t.result,
                 best_scope_unit=t.best_scope_unit,
+                id_status=t.identification.id_status,
             )
             for t in response.tracks
         ],

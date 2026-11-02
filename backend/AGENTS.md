@@ -65,6 +65,12 @@ com/oinkoink/
 
 메서드를 추가하거나 변경할 때 [Java/Spring 메서드 네이밍](../docs/conventions/backend/function-naming.md)을 읽고 따른다. 이름·반환 계약·계층별 예외는 해당 문서에서 관리한다.
 
+## 가독성
+
+Java 코드를 변경하기 전에 [Java 코드 가독성](../docs/conventions/backend/readability.md)을 읽고 따른다.
+변경 후에는 선언·생성·사용 흐름을 함께 검토하고, 결과 문서에 가독성 개선의 근거와 남은 한계를 검사 결과와 구분해 기록한다.
+구체적인 판단 기준·Javadoc 원칙·실제 변경 전후 예시는 해당 문서에서 관리한다. 테스트·정적 검사 통과로 가독성 검토를 대체하지 않는다.
+
 ## 빌드·검사
 
 Java 코드나 빌드 설정을 변경하기 전에 [README의 검사 명령](README.md#검사-명령)과 [테스트 실행 조건](README.md#테스트)을 읽고 따른다. 실제 명령과 환경 요건은 해당 문서와 Gradle·CI 설정에서 확인한다.

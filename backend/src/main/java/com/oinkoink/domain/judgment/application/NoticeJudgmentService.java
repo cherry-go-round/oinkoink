@@ -199,6 +199,17 @@ public class NoticeJudgmentService {
             .toList();
     }
 
+    /** 토큰의 회원 ID로 목록 판정을 요청한다. 외부 요청의 프로필 키는 받지 않는다. */
+    public List<NoticeJudgmentSummary> findNoticeJudgmentSummaries(long memberId, List<String> noticeVersionIds) {
+        return targetReader.findMemberById(memberId)
+            .map(JudgmentTargetReader.TokenMember::kakaoSubject)
+            .filter(subject -> subject.matches("[A-Za-z0-9_-]{1,64}"))
+            .map(subject -> findNoticeJudgmentSummaries(subject, noticeVersionIds))
+            .orElseGet(() -> targetReader.findNoticeVersions(noticeVersionIds).stream()
+                .map(notice -> NoticeJudgmentSummary.withoutResult(notice.sourceNoticeVersionId(),
+                    JudgmentStatus.NOT_EVALUATED)).toList());
+    }
+
     private static NoticeJudgmentSummary toSummary(String noticeVersionId, JudgmentResult<BatchItem> result) {
         return switch (result) {
             case JudgmentResult.Success<BatchItem> success ->

@@ -29,6 +29,14 @@ class JudgmentDtoTest {
 
     private final JsonMapper mapper = JudgmentJsonMapper.create();
 
+    @Test
+    void batchTrackSummaryAcceptsOldPayloadWithoutIdentification() {
+        TrackSummary summary = mapper.readValue("""
+            {"apply_track_id":"AT-old","result":"ELIGIBLE"}
+            """, TrackSummary.class);
+        assertThat(summary.idStatus()).isNull();
+    }
+
     @ParameterizedTest
     @CsvSource({
         "01-minsu-detail.request.json, false",

@@ -22,6 +22,7 @@ from oinkoink_ai.judgment import (
     judge,
 )
 from oinkoink_ai.judgment.contract import Condition, Track
+from oinkoink_ai.judgment.engine import build_batch_item
 from oinkoink_ai.schema import ExtractionResult
 
 TESTS_DIR = Path(__file__).parents[1]
@@ -178,6 +179,9 @@ def test_identification_does_not_narrow_judgment(
     track = find_track(response, JEJU_TRACK)
 
     assert track.identification.id_status == id_status
+    batch = build_batch_item(response.judged.notice_version_id, response)
+    summary = next(t for t in batch.tracks_summary if t.apply_track_id == JEJU_TRACK)
+    assert summary.id_status == id_status
     assert track.identification.missing_fields == missing
     # 유형 구분 조건이 읽은 사람 칸. 모집단위 속성(unit_attr)은 사람 칸이 아니다
     left = type_condition["left"]

@@ -13,13 +13,14 @@
 | 문서 | 용도 |
 | --- | --- |
 | [공고 상세 판정·근거 API](api/notice-analysis-api.md) | 공고 상세 「내 분석」·첨부·공고 목록·공고 상세 FE-BE 계약(A1~A16)과 결정 기록 |
+| [공고 목록·지역 계약](api/notice-list-api.md) | 목록·검색·6축 필터, 공통 지역 선택, 다건 판정 식별 상태와 후속 351·247 계약 |
 
 ## AI 작업 지침
 
 | 문서 | 용도 |
 | --- | --- |
 | [공통 AGENTS.md](../AGENTS.md) | 전체 저장소의 작업 원칙·확인 지점 |
-| [백엔드 AGENTS.md](../backend/AGENTS.md) | 패키지·의존 규칙, ADR 작성·참조, 메서드 네이밍 문서 연결 |
+| [백엔드 AGENTS.md](../backend/AGENTS.md) | 패키지·의존 규칙, ADR 작성·참조, 네이밍·가독성 문서 연결 |
 | [프런트엔드 AGENTS.md](../frontend/AGENTS.md) | 프런트엔드 적용 범위·함수 네이밍 문서 연결 |
 | [AI AGENTS.md](../ai/AGENTS.md) | AI 적용 범위·함수 네이밍 문서 연결 |
 | [에이전트 지침 안내](agents-guide.md) | 배치 근거·도구별 로딩·출처·유지 관리 |
@@ -33,6 +34,7 @@
 | [MR 템플릿](conventions/mr-template.md) | GitLab 자동 템플릿과 함께 관리 |
 | [Jira 컨벤션](conventions/jira-convention.md) | 이슈 생성·SP·상태·스프린트·릴리스 |
 | [백엔드 메서드 네이밍](conventions/backend/function-naming.md) | Java/Spring 상세 규칙·예시·참고 자료 |
+| [Java 코드 가독성](conventions/backend/readability.md) | NoticeCandidate 실제 개선 사례, 값의 묶음·생성·사용 흐름, Javadoc·검토 기준 |
 | [프런트엔드 함수 네이밍](conventions/frontend/function-naming.md) | TypeScript/React 상세 규칙·예시·참고 자료 |
 | [AI 함수 네이밍](conventions/ai/function-naming.md) | Python/FastAPI 상세 규칙·예시·참고 자료 |
 

@@ -366,6 +366,8 @@ class TrackSummary(Model):
     apply_track_id: str
     result: OverallResult
     best_scope_unit: ScopeUnit | None = None
+    # 353: 지원 가능 여부와 독립적인 신청자 유형 식별. 이전 응답도 받을 수 있도록 선택 칸이다.
+    id_status: IdStatus | None = None
 
 
 class BatchItem(Model):

@@ -113,6 +113,9 @@ class DbRolePermissionTest {
             "backend", Set.of("SELECT"),
             "ai_worker", Set.of("SELECT"),
             "ai_api", Set.of("SELECT")));
+        expected.put("region", Map.of("backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT")));
+        expected.put("recruitment_unit_region", Map.of(
+            "backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT", "INSERT")));
         return expected;
     }
 
