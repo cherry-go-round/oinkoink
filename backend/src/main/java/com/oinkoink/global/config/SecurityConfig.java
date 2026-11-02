@@ -25,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
  * 전체 애플리케이션의 보안 설정(S15P31A303-166). 토큰 기반 STATELESS 인증을 적용한다.
  *
  * <p>공개 경로: 로그인·가입·토큰 재발급({@code /api/auth/**}), Swagger·API 문서, actuator. 그 밖의 {@code /api/**}는 인증 필요.
- * 판정 API({@code /api/notices/**})는 아직 인증 전 임시 헤더(X-User-Id)를 쓰므로 당분간 공개로 두고 후속 티켓에서 JWT로 전환한다.
+ * 공고·판정 API도 로그인이 필요하다(명세 docs/api/notice-analysis-api.md). 임시 헤더(X-User-Id)로 공개하던 판정 조회는 -355에서 지웠다.
  * 인증·인가 실패는 {@link RestAuthenticationEntryPoint}·{@link RestAccessDeniedHandler}가 공통 응답(-53)으로 내린다.
  */
 @Configuration(proxyBeanMethods = false)
@@ -34,7 +34,6 @@ public class SecurityConfig {
 
     private static final String[] PUBLIC_PATHS = {
         "/api/auth/**",
-        "/api/notices/**",
         "/v3/api-docs/**",
         "/swagger-ui/**",
         "/swagger-ui.html"

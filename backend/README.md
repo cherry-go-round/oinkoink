@@ -61,14 +61,14 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
 ### 사용 방법
 
 1. 로컬은 Docker Desktop을 켜고 `.\gradlew.bat bootTestRun`으로 실행한다.
-2. Swagger UI에서 판정 API를 펼치고 **Try it out**을 누른다.
-3. `X-User-Id`(예: `minsu`)와 실제 적재된 `noticeVersionId`를 넣고 **Execute**를 누른다.
-4. HTTP 상태와 `success`, `data.judgmentStatus`를 확인한다. 판정 실패(`FAILED`)도 HTTP 200이다.
+2. Swagger UI에서 API 계약(경로·응답 예시)을 확인한다. `/api/auth/**` 외의 API는 액세스 토큰이 필요한데, 문서에 토큰 입력(보안 스키마)이 아직 없어 **Try it out**은 401이다.
+3. 판정 API(`/api/me/notices/{noticeId}/assessment`)는 카카오 로그인으로 받은 토큰을 `Authorization: Bearer <토큰>` 헤더로 붙여 호출한다. `noticeId`는 실제 적재된 공고 ID(`notice.service_notice_id`)다.
+4. HTTP 상태와 `success`, `data.assessmentState`를 확인한다. 판정 실패(`FAILED`)도 HTTP 200이다.
 
 `bootTestRun`의 기본 테스트 설정은 실제 Python API에 연결되지 않으며, 빈 로컬 DB에는 공고·회원이 없다.
 정상 판정까지 확인하려면 테스트용 데이터와 Python 판정 API가 필요하다. 없는 공고 ID를 임의로 넣어
 `JUDGED`가 나올 것으로 기대하지 않는다. 회원·프로필이 없으면 `NOT_EVALUATED`가 먼저 반환된다.
-현재 판정 GET은 새 판정과 기록 저장을 실행할 수 있으므로 개발용 사용자·공고로 호출한다.
+판정 POST(A2)는 새 판정과 기록 저장을 실행하므로 개발용 회원·공고로 호출한다. GET(A1)은 판정을 실행하지 않는다.
 
 ### 활성화와 문서 작성 기준
 
@@ -78,7 +78,7 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
 - `/api/**`의 공개 업무 API만 문서에 포함한다. Actuator는 문서 대상이 아니며 기존 관리 포트를 유지한다.
 - 문서 애너테이션이 요청 처리 코드를 가리는 API는 `presentation`의 `<대상>Api` 인터페이스로
   HTTP 계약을 분리한다. Controller는 그 인터페이스를 구현하고 서비스 호출·응답 생성을 담당한다.
-  판정 조회는 `NoticeJudgmentApi`와 `NoticeJudgmentController`를 참고한다.
+  판정 조회·실행은 `NoticeAssessmentApi`와 `NoticeAssessmentController`를 참고한다.
 - API 인터페이스에 매핑(`@GetMapping` 등)·바인딩(`@RequestHeader`, `@PathVariable` 등)·입력 제약
   (`@Pattern`, `@Valid` 등)·반환 타입과 Swagger 설명을 함께 둔다. 구현체에는 중복하지 않는다.
   경로 변수·헤더 이름은 명시한다. DTO 자체의 Bean Validation은 DTO에 유지한다.

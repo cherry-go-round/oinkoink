@@ -6,9 +6,9 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 | 패키지 | 내용 |
 | --- | --- |
-| `presentation/` | `NoticeJudgmentApi`: HTTP 계약·입력 검증·Swagger 문서. `NoticeJudgmentExamples`: 문서 JSON 예시. `NoticeJudgmentController`: application 호출·성공 응답 래핑. `JudgmentExceptionHandler`: 공고 버전 부재의 공통 404 응답·최종 로그 |
-| `application/` | `NoticeJudgmentService`: 판정·조회·재사용 흐름. `NoticeVersionNotFoundException`: 기존 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 화면용 결과 조립 |
-| `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: application 결과와 상태 |
+| `presentation/` | `NoticeAssessmentApi`: HTTP 계약·입력 검증·Swagger 문서. `NoticeAssessmentExamples`: 문서 JSON 예시. `NoticeAssessmentController`: application 호출·성공 응답 래핑. `JudgmentExceptionHandler`: 공고·판정 기록 부재의 공통 404 응답·최종 로그 |
+| `application/` | `NoticeJudgmentService`: 기존 공고 버전 판정 흐름(HTTP 경로 없음, 아래)과 다건 조회. `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: 둘이 같이 쓰는 기록 재사용·저장. `NoticeVersionNotFoundException`·`NoticeNotFoundException`·`AssessmentNotFoundException`: 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 기존 화면용 결과 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음) |
+| `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: 기존 결과와 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과 |
 | `domain/entity/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
 | `infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
 | `infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
@@ -51,15 +51,28 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - 묶음은 사람 스냅샷이 하나라 공고마다 답한 사실값을 넣지 않는다
 - `judge_date`는 서울 날짜
 
-## 판정 결과 조회 API (-176)
+## 공고 판정 조회·실행 API (A1·A2, -355)
 
-`GET /api/notices/{noticeVersionId}/judgment`, 헤더 `X-User-Id`. 02 상단 경로 칩·내 자격 카드가 부른다. 판정 기록을 먼저 보고, 재사용할 수 없을 때만 판정 API에 묻는다(-236).
+`GET`·`POST /api/me/notices/{noticeId}/assessment`. 공고 상세 「내 분석」 첫 진입에 FE가 부른다. 계약 원본은 [판정·근거 API 명세](../../../../../../../../docs/api/notice-analysis-api.md) 4장이고, 화면 문장은 FE가 만든다(코드·비교 재료만 내린다).
 
-- HTTP 성공 응답은 `{ "success": true, "data": <기존 NoticeJudgmentResponse> }`다(-53). 아래 설명의 필드는 `data` 안에 있다. application 결과 DTO·Python 계약에는 래퍼를 적용하지 않는다.
-- 입력 오류·공고 버전 부재·서버 예외는 `{ "success": false, "error": { "code": ..., "message": ... } }`다. 공고 버전 부재는 `NOTICE_VERSION_NOT_FOUND`·404이며, `@ResponseStatus`는 기존 호환성을 위해 유지한다. 기술 오류와 로깅 정책은 [백엔드 README](../../../../../../../README.md#공통-api-응답예외-처리)를 참고한다.
+- 인증: JWT. 회원은 토큰의 회원 id다. 프로필은 아직 `DevProfileStore`(회원의 `kakao_subject`로 파일을 찾음)다
+- `noticeId` = `notice.service_notice_id`, 판정에 쓰는 버전은 `notice.current_notice_version_id`(비어 있으면 버전 번호가 가장 큰 버전). 공고·신청 구분·공급 배정은 `notice` 모듈의 `NoticeTrackQuery`로 읽는다
+- A1(GET)은 판정 API를 부르지 않는다. 재사용할 기록이 없으면 404 `ASSESSMENT_NOT_FOUND`, 화면은 A2로 판정한다
+- A2(POST)는 재사용할 기록이 있으면 그것을, 없으면 판정 API를 동기로 부른다. 같은 기준 동시 POST의 중복 기록은 허용한다(-352)
+- 회원·프로필 없음 → 200 `NOT_EVALUATED`, 판정을 열지 않은 상품 → 200 `NOT_SUPPORTED`(A1·A2 모두 판정 API 없이)
+- NOT_READY → `UPDATING`(`retryAfterSeconds` 30). 단 현재 버전의 최신 `notice_revision.processing_status`가 FAILED면 `FAILED` + `ANALYSIS_FAILED`
+- ERROR·요청 실패 → 200 `FAILED` + `REQUEST_FAILED`. `UPDATING`·`FAILED`에 같은 공고의 이전 기록이 있으면 그 결과를 `freshness: PREVIOUS`로 함께 준다
+- 내 신청 구분은 `notice_specific_response.apply_track_id`(A6 -358이 쓸 자리)다. 있으면 판정 요청 `my_apply_track_id`로 보내고 `defaultTrack`을 `MY_TRACK`으로 고른다
+- `tracks[].assessmentId` = `"{assessment_record_id}:{trackId}"`. 기록이 없으면 null. A3·A4·A7은 이 값을 나눠 기록과 신청 구분을 찾는다
+- `blockingConditions`는 NO_MATCH일 때만, 판정 응답 `identification.display`(-284)에서 만든다. `itemCode`는 신청자 유형이 명세 5장 목록에 있으면 그 값, 아니면 `OTHER_{유형}`
+- `autoTransferTrackId`는 추출이 전환 대상 id를 채우기 전까지 null이다(-352)
 
-- 판정 상태와 상관없이 200이다. 화면은 `judgmentStatus`로 분기한다
-- DB에 없는 공고 버전 id는 404다
+## 기존 공고 버전 판정 (-176, HTTP 경로 없음)
+
+`NoticeJudgmentService.getNoticeJudgment(userId, noticeVersionId)`. 예전 `GET /api/notices/{noticeVersionId}/judgment`(헤더 `X-User-Id`, 인증 없이 공개)가 부르던 메서드다. FE가 A1·A2로 옮겨(-325·-316) 부르는 곳이 없어 HTTP 경로는 -355에서 지웠다. 메서드와 화면 문장 조립(`TrackJudgmentAssembler` 등)은 판정 기록 재사용 규칙의 DB 테스트(`NoticeJudgmentRecordTest`)가 이 메서드로 돌아서 남겨 두었다. 그 테스트를 A1·A2로 옮긴 뒤 함께 지운다(후속).
+
+- 판정 상태와 상관없이 결과를 돌려준다. 실패도 예외가 아니라 `judgmentStatus`다
+- DB에 없는 공고 버전 id는 `NoticeVersionNotFoundException`이다
 - 결과 칸(`notice`·`tracks`·`fieldsToAsk`)은 `JUDGED`일 때, 또는 `UPDATING`·`FAILED`인데 이전 기록이 있을 때(`previousResult: true`)만 채운다. 실패·미지원에 "지원 불가"가 나오지 않게 한다
 - `judgedAt`(결과를 계산한 시각)·`usesApplyDate`(신청일 기준 = "오늘 신청 기준")는 결과 칸이 있을 때만 채운다
 - `unitCountLabel`: "지원 가능 n / 전체 m". 모집단위가 하나면 null(-280)
@@ -68,7 +81,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | `judgmentStatus` | 언제 |
 | --- | --- |
 | `JUDGED` | 판정 API JUDGED, 또는 재사용한 기록 |
-| `NOT_EVALUATED` | 프로필 또는 회원(`member.kakao_subject` = `X-User-Id`) 없음. 판정 API를 부르지 않는다 |
+| `NOT_EVALUATED` | 프로필 또는 회원(`member.kakao_subject` = `userId`) 없음. 판정 API를 부르지 않는다 |
 | `UPDATING` | NOT_READY(공개된 규칙 없음) |
 | `NOT_SUPPORTED` | `judgment_enabled` false(판정 API를 부르지 않음) 또는 판정 API NOT_SUPPORTED |
 | `FAILED` | ERROR(`failureReason` = `JUDGMENT_ERROR`) 또는 요청 실패(`CONNECTION`·`OVERLOADED`·`TIMEOUT`·`BAD_RESPONSE`) |
