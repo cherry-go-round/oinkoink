@@ -29,6 +29,7 @@ CASE_DIR = TESTS_DIR / "fixtures" / "judgment_cases"
 SAMPLE_DIR = TESTS_DIR / "fixtures" / "extraction_samples"
 CASE_PATHS = sorted(CASE_DIR.glob("*.json"))
 TRACK_KEYS = ("result", "best_scope_unit", "main_reason", "scope_units", "fields_to_ask", "rank")
+IDENTIFICATION_KEYS = {"id_status", "used_fields", "missing_fields", "evidence_clause_ids"}
 CONDITION_KEYS = (
     "result",
     "reasons",
@@ -68,7 +69,10 @@ def pick_condition_keys(condition: Condition) -> dict:
 
 
 def pick_track_keys(track: Track, with_identification: bool) -> dict:
-    keys = set(TRACK_KEYS) | ({"identification"} if with_identification else set())
+    # 경로 식별의 display는 조건 display처럼 정답 칸이 아니라 단위 케이스로 본다(-284)
+    keys: dict = {k: True for k in TRACK_KEYS}
+    if with_identification:
+        keys["identification"] = IDENTIFICATION_KEYS
     return track.model_dump(include=keys) | {
         "conditions": [pick_condition_keys(c) for c in track.conditions]
     }
@@ -246,7 +250,7 @@ def test_display_single_comparison() -> None:
 
     assert display.target == "SELF"
     assert display.user_value is False
-    assert display.threshold.model_dump() == {"op": "==", "value": False, "unit": None}
+    assert display.threshold.model_dump() == {"op": "==", "value": False, "unit": None, "ref": None}
     assert display.base_date == date(2026, 10, 2)
     assert display.parts == [] and display.member_ids == []
 
@@ -284,7 +288,99 @@ def test_display_computed_age_and_flipped_operator() -> None:
     display = find_condition(track, "R-M08-01").display
 
     assert display.user_value == 28  # 1998-05-10생, 공고일 2026-10-02
-    assert display.threshold.model_dump() == {"op": "<=", "value": 39, "unit": "years"}
+    assert display.threshold.model_dump() == {"op": "<=", "value": 39, "unit": "years", "ref": None}
+
+
+def test_display_single_comparison_field_and_in() -> None:
+    """비교가 하나여도 대표 비교의 칸·집계를 싣는다(-284). 포함(in)은 값 목록이 기준값이다."""
+    sample = jeju_sample()
+    rule = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-01")
+    rule["condition"] = {"in": {"user": "study_work_status"}, "set": ["UNIVERSITY", "JOB_SEEKER"]}
+    track = find_track(run_case(U4_01, sample), JEJU_TRACK)
+    display = find_condition(track, "R-M08-01").display
+
+    assert (display.field, display.agg, display.user_value) == (
+        "study_work_status",
+        None,
+        "EMPLOYED",
+    )
+    assert display.threshold.model_dump() == {
+        "op": "in",
+        "value": ["UNIVERSITY", "JOB_SEEKER"],
+        "unit": None,
+        "ref": None,
+    }
+
+
+def test_display_in_part() -> None:
+    sample = jeju_sample()
+    rule = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-01")
+    single = {"in": {"user": "study_work_status"}, "set": ["UNIVERSITY"]}
+    rule["condition"] = {"all": [rule["condition"], single]}
+    track = find_track(run_case(U4_01, sample), JEJU_TRACK)
+    display = find_condition(track, "R-M08-01").display
+
+    assert display.field is None and display.threshold is None
+    assert [(p.field, p.threshold.op, p.threshold.value) for p in display.parts][1] == (
+        "study_work_status",
+        "in",
+        ["UNIVERSITY"],
+    )
+
+
+def test_display_lookup_threshold_ref() -> None:
+    """기준표에서 찾은 기준값은 표 id·축 값(판정에 쓴 값)·표 원문 이름을 단다(-284)."""
+    sample = jeju_sample()
+    table = next(t for t in sample["lookup_table"] if t["lookup_table_id"] == "LT-M08-income100")
+    track = find_track(run_case(U4_08), JEJU_TRACK)
+    parts = find_condition(track, "R-M08-09").display.parts
+
+    assert parts[0].threshold.ref.model_dump() == {
+        "lookup_table_id": "LT-M08-income100",
+        "axes": {"household_size": 3},  # 본인 + 부모 2명
+        "source_label": table["source_label"],
+    }
+    assert parts[1].threshold.ref is None  # 상수 기준값
+
+
+def test_condition_topic_code() -> None:
+    """대상 항목 코드는 natural_key 마지막 조각, 규칙으로 못 만든 조항은 기타다(-284·-352)."""
+    sample = jeju_sample()
+    rule = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-04")
+    rule["natural_key"] = "UNSUPPORTED|C-b40127b8-0030"
+    track = find_track(run_case(U4_01, sample), JEJU_TRACK)
+
+    assert find_condition(track, "R-M08-01").topic_code == "HOUSING"
+    assert find_condition(track, "R-M08-09").topic_code == "INCOME_ASSET"
+    assert find_condition(track, "R-M08-04").topic_code == "OTHER_UNSUPPORTED"
+
+
+def test_identification_display() -> None:
+    """유형 구분 조건이 있으면 결과와 상관없이 재료를 싣는다(-284). NO_MATCH 카드는 이걸 쓴다."""
+    response = run_case(load_json(CASE_DIR / "MT-01.json"))
+    no_match = find_track(response, UNIVERSITY).identification
+    display = no_match.display
+
+    assert no_match.id_status == "NO_MATCH"
+    assert display.subject_label == display.source_label != ""
+    assert (display.target, display.field, display.user_value) == (
+        "SELF",
+        "study_work_status",
+        "EMPLOYED",
+    )
+    assert display.threshold.model_dump() == {
+        "op": "in",
+        "value": ["UNIVERSITY", "JOB_SEEKER"],
+        "unit": None,
+        "ref": None,
+    }
+    assert display.base_date == date(2026, 8, 28)  # 공고일
+    assert find_track(response, YOUTH).identification.display.field == "birth_date"
+
+
+def test_identification_display_empty_without_type_condition() -> None:
+    track = find_track(run_case(U4_01), JEJU_TRACK)
+    assert track.identification.display is None
 
 
 # ---- judged ---------------------------------------------------------------

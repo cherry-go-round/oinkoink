@@ -150,13 +150,6 @@ class NoticeResult(Model):
     best_apply_track_id: str | None = None
 
 
-class Identification(Model):
-    id_status: IdStatus
-    used_fields: list[str] = []
-    missing_fields: list[str] = []
-    evidence_clause_ids: list[str]
-
-
 class ScopeUnitResult(Model):
     scope_unit: ScopeUnit
     result: OverallResult
@@ -168,10 +161,22 @@ class UnitResult(Model):
     result: OverallResult
 
 
+class ThresholdRef(Model):
+    """기준값을 기준표에서 찾았을 때 그 출처(-284).
+
+    축 값은 판정에 쓴 값이다(예: {"household_size": 3}).
+    """
+
+    lookup_table_id: str
+    axes: dict[str, Any]
+    source_label: str
+
+
 class Threshold(Model):
     op: str
     value: Any
     unit: str | None = None
+    ref: ThresholdRef | None = None
 
 
 class DisplayPart(Model):
@@ -187,6 +192,9 @@ class Display(Model):
     subject_label: str
     source_label: str
     target: Literal["SELF", "HOUSEHOLD", "PARENTS", "MEMBER"]
+    # 비교가 하나일 때 대표 비교의 사실 칸·집계(-284). 비교가 여럿이면 parts[]에만 있다
+    field: str | None = None
+    agg: Literal["sum", "max", "min"] | None = None
     user_value: Any = None
     threshold: Threshold | None = None
     base_date: date | None = None
@@ -194,8 +202,19 @@ class Display(Model):
     parts: list[DisplayPart] = []
 
 
+class Identification(Model):
+    id_status: IdStatus
+    used_fields: list[str] = []
+    missing_fields: list[str] = []
+    evidence_clause_ids: list[str]
+    # 유형 구분 조건의 재료(-284). 조건이 없으면 비운다. 대상·원문 표시는 신청 경로 원문 표기다
+    display: Display | None = None
+
+
 class Condition(Model):
     rule_id: str
+    # 대상 항목 코드(-284, 명세 itemCode). 엔진은 항상 채운다. 칸이 없던 응답도 읽도록 기본값을 둔다
+    topic_code: str | None = None
     scope_unit: ScopeUnit | None = None
     recruit_unit_id: str | None = None
     stage: str
