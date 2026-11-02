@@ -5,17 +5,27 @@
 - 티켓: https://ssafy.atlassian.net/browse/S15P31A303-304
 - 브랜치: `fix/S15P31A303-304-self-check-certainty`
 - 계획서: [S15P31A303-304-self-check-certainty.md](../../plan/ai/S15P31A303-304-self-check-certainty.md)
-- 한 줄 요약: 추출 지시(`304-v2`)와 P6b를 고쳐 표본 묶음에서 질문 방향·대안·topic 겹침·무주택 가짜 충돌이 풀렸다. 잘못된 "지원 가능"은 0건이다. 경로 일치 점수는 아직 오르지 않았고, 전체 재추출은 후속과 묶어 한다.
+- 한 줄 요약: 추출 지시와 P6b를 고쳐 표본 묶음에서 질문 방향·대안·topic 겹침·무주택 가짜 충돌이 풀렸다. 잘못된 "지원 가능"은 0건이다. 지영님 답(`304-v3`)과 경로 전환 연결을 더했다. 경로 일치 점수는 아직 오르지 않았고, 전체 재추출은 후속과 묶어 한다.
 
 ## 2. 구조
 
 | 파일 | 변경 |
 | --- | --- |
-| `ai/src/oinkoink_ai/extract/prompts.py` | 조건 지시 수정, `PROMPT_VERSION` 304-v2 |
+| `ai/src/oinkoink_ai/extract/prompts.py` | 조건·선정 지시 수정, `PROMPT_VERSION` 304-v3 |
 | `ai/src/oinkoink_ai/validate/finalize.py` | ④에서 무주택 규칙 합치기, 금지 효과가 낀 자가 확인을 충돌에서 뺌. P6b ②도 같은 함수를 쓴다 |
+| `ai/src/oinkoink_ai/validate/checks.py` | `validate_household_scopes`, 재추출 코드 `HOUSEHOLD_ONLY` |
+| `ai/src/oinkoink_ai/extract/bundles.py` | 선정 묶음이 안내 묶음의 전환 문형 조항도 모음, `relabel_clause_kinds`가 선정 묶음을 건너뜀 |
+| `ai/src/oinkoink_ai/schema/models.py` | `SelectionMethod`에 `shortfall_transfer_track_id`·`rejected_transfer_track_id` |
+| `ai/src/oinkoink_ai/validate/notice_data.py` | 전환 원문을 일반공급 경로 id로 연결 |
+| `ai/src/oinkoink_ai/extract/convert.py`, `validate/finalize.py` | `Rule.topic_code` 채우기, `UNSUPPORTED` 규칙은 `OTHER_UNSUPPORTED` |
+| `ai/src/oinkoink_ai/judgment/contract.py`, `display.py` | 판정 응답 `Condition.topic_code` |
+| `ai/src/oinkoink_ai/schema/codes.py`, `extract/llm_models.py` | 선정 단계 코드 `SelectionStep` |
 | `ai/tests/validate/test_notice_finish.py` | 합치기·비충돌·여전히 충돌인 경우 7개 |
-| `ai/tests/extract/test_rules.py` | 지시 문구 1개 |
+| `ai/tests/validate/test_checks.py`, `test_notice_data.py` | 세대범위 재추출 지시, 전환 연결과 연결하지 않는 경우 |
+| `ai/tests/extract/test_rules.py`, `test_convert.py`, `test_bundles.py` | 지시 문구, 안내 조항 수집, 조항 종류 유지, `topic_code` |
+| `ai/tests/judgment/test_engine.py`, `tests/schema/test_models.py`, `tests/validate/test_finalize.py` | `Condition.topic_code`, 목록 밖 단계 거절, `UNSUPPORTED` 코드. 엔진 테스트의 `FIRST_COME`을 `APPLY_ORDER`로 |
 | `ai/src/oinkoink_ai/extract/README.md`, `validate/README.md` | 설명 갱신 |
+| `ai/schema/extraction-result-1.5.schema.json` | 다시 만듦. 선택 칸만 더해 `SCHEMA_VERSION`은 그대로 |
 
 ## 3. 코드
 
@@ -31,6 +41,25 @@
 
 - **무주택 합치기:** 같은 natural_key의 ELIGIBLE 규칙이 모두 "본인 또는 세대범위 전원 무주택"이고 기준일이 같으면 충돌로 묶지 않고 `all` 규칙 하나로 합친다. 전원 무주택은 본인 무주택을 포함하고, 세대범위가 달라도 AND라 더 엄격해질 뿐이다. 필수 요건이 충돌로 덮여 든든·김제·SH에서 누구도 "지원 가능"에 닿지 못하던 원인이다.
 - **금지 자가 확인:** SELF_CHECK 규칙들에 금지 효과가 끼어 있으면 충돌로 묶지 않고 모두 남긴다. 하나를 버리면 다른 사실을 지워 잘못된 "지원 가능"이 날 수 있다. 질문이 둘 남는 것은 339에서 줄인다. 금지가 없는 자격 질문끼리는 대안일 수 있어 충돌로 남긴다.
+
+**304-v3(지영님 답, 11/02)**
+
+- **질문:** 질문 하나에 사실 하나. "~아니거나·~이거나·~이며"로 잇지 않는다. 모두 갖춰야 하면 규칙을 나누고, 그중 하나면 되면 "다음 중 하나에 해당하나요? ① … ② …" 한 문장으로 묻는다. 금지는 뒤집지 않고, 어려운 말은 괄호로 풀고, 합산·기간 계산을 맡기지 않는다.
+- **세대범위:** "세대구성원 전원"이면 공고 정의의 관계를 하나씩 적는다. 구성원이 `HOUSEHOLD_MEMBER`뿐이면 재추출을 지시한다. 원문이 정말 본인을 뺀 세대원일 수 있어 객체에 남기지 않고, 재추출 뒤에도 남으면 그대로 둔다.
+- **N년 이내:** "N년·N개월 이내"는 `<` N, 단위는 그대로. 나이와 "N년 이상"은 `<=`·`>=`. 원문이 일수를 적으면 일수를 쓴다(SH B22). 이 일수 처리는 지영님 답을 해석한 것이라 348에서 확인한다.
+
+**352 명세의 AI 작업(11/02 답변)**
+
+- **`topic_code`:** LLM이 이미 내는 값을 `Rule`과 판정 응답 `Condition`에 담는다. `natural_key`는 버전 비교용이라 화면에 쓰지 않는다. 코드로 만든 `UNSUPPORTED` 규칙은 `OTHER_UNSUPPORTED`다. 재적재 전 규칙은 비어 있다.
+- **기준표 칸:** 1차에는 두지 않는다. 대신 지시로 원문 이름에 추출 메모를 넣지 못하게 했다.
+- **선정 단계:** `SelectionStep` 8개로 고정했다. 스키마가 목록 밖 값을 거절하고, 변환은 지금처럼 `OTHER`로 바꾼다.
+
+**경로 전환**
+
+- **수집:** SH 전환 문장이 유의사항(GUIDE, `C-c8036b71-0107`)에 있어 LLM에 전달되지 않았다. 선정 묶음이 안내 묶음의 전환 문형 조항도 모으게 했다. 상한에 닿아도 선정 조항이 밀리지 않게 조건 묶음을 먼저 본다.
+- **조항 종류:** 선정 묶음의 종류가 CONDITION이라 그대로면 안내 조항이 조건으로 덮인다. `relabel_clause_kinds`가 선정 묶음을 건너뛴다.
+- **연결:** LLM은 원문만 내고 P6b가 id를 채운다. 조건은 우선공급 경로, 원문에 "일반공급", `applicant_type`·`criteria_group`·`apply_unit`이 같은 일반공급 경로 1개다. 아니면 비우고 `marks`에 남긴다. "미달된 계층의 모집호수를 … 전환"은 이 조건으로 걸러진다.
+- **BE 전달:** `supporting_objects_json`에 들어가 마이그레이션이 없다. 값은 `AT-…`이고 BE가 `source_apply_track_id`로 `trackId`를 찾는다. 판정 엔진은 이 칸을 쓰지 않는다.
 
 ## 4. 검증 결과
 
@@ -79,6 +108,39 @@
 - **점수가 안 오른 이유:** 규칙 모양은 고쳐졌지만 다른 원인이 남았다. 전북은 빈 기준표, 김제는 만원 단위 표(NO_EVIDENCE), 든든은 신생아·다자녀 답이 사람마다 달라 채점되지 않는 문제, SH는 소득·자산 참조다. 표본만 불러 나머지 묶음은 옛 결과이기도 하다.
 - **김제 하락:** 전에 "지원 불가"로 우연히 맞던 사람이 확인 필요로 바뀌었다(지영님 실험과 같은 방향).
 - **SH v1 → v2 하락:** 같은 지시에서도 실행마다 규칙이 달라진다(B20 호출 크레딧 975 → 1,675, 소득·자산 규칙 모양이 달라짐). 지시 탓인지 실행 편차인지 한 번으로는 가를 수 없다.
+- **SH 수치 정정:** 위 SH 점수에는 옛 기록이 섞여 있다. 303·304의 SH 실행이 `records-230v1`을 재생했는데, 선정 묶음 상한을 3만 자로 늘리기(`10f1f19`) 전 기록으로 보인다. 그래서 선정방식이 10개 경로 중 4개뿐이었고 공급 행도 532개였다(230 v2는 349). 추출 코드 문제가 아니다. `B07`, `B08-1~6`, `B09`, `SELECTION`을 최신 기록으로 바꿔 재생하면 선정방식 10개, 공급 행 349개, 경로 일치 **14/24**다(0크레딧, 임시 자가 확인 답). 2건이 오른 원인이 선정방식인지 데이터 묶음인지는 가르지 않았다. 앞으로 일부 묶음을 재생할 때 `records-230v1`과 `rec2/sh-happy`를 쓰지 않는다.
+
+### 304-v3 재생 확인(0크레딧)
+
+GMS를 부르지 않았다. 재생은 기록을 그대로 쓰므로 **새 지시 문구의 효과는 이 결과에 없다.** 4개 공고 모든 규칙에 `topic_code`가 채워졌고 `natural_key` 마지막 조각과 같다.
+
+| 공고 | 경로 일치 | 잘못된 "지원 가능" | `HOUSEHOLD_ONLY` |
+| --- | --- | --- | --- |
+| 든든 | 2/12 | 0 | 0 |
+| 전북 | 4/12 | 0 | 1 |
+| 김제 | 4/11 | 0 | 3 |
+| SH(최신 기록) | 14/24 | 0 | 0 |
+
+선정 묶음 입력을 6개 공고에서 만들어 비교했다.
+
+| 공고 | 조항 | 글자 수 | 새로 들어온 것 |
+| --- | --- | --- | --- |
+| 제주 | 12 | 8,878 | 없음 |
+| 청년 전세 | 8 | 2,865 | 없음 |
+| SH | 57 | 18,481 | `C-c8036b71-0107`(1,587자) |
+| 전북 | 34 | 3,825 | 없음 |
+| 든든 | 5 | 922 | 없음 |
+| 김제 | 4 | 6,949 | 없음 |
+
+### SH 선정 묶음 실호출
+
+SH `SELECTION` 1개만 불렀다(`304-v3`, `--replay <최신 기록> --live SELECTION`). 입력 22,023토큰, 출력 1,956토큰, **실제 636.06크레딧**(코드 추정 636과 같음, 사용자가 잔액으로 확인), 재추출 없음. 로컬 실행이고 S3·DB에 쓰지 않았다.
+
+- 선정방식 10개 경로 모두 나왔다.
+- 우선공급 5개 경로 모두 `shortfall_transfer`·`rejected_transfer`에 원문이 들어오고, id가 같은 공급대상의 일반공급 경로로 이어졌다(예: `AT-SH428-1-newlywed-priority` → `AT-SH428-1-newlywed-general`).
+- 일반공급 5개 경로는 비어 있다. "미달된 계층의 모집호수를 … 전환" 문장은 어느 칸에도 들어오지 않았다.
+- `C-c8036b71-0107`은 GUIDE로 남고 우선공급 경로의 근거에 들어갔다.
+- 경로 일치 14/24로 그대로, 잘못된 "지원 가능" 0건(임시 자가 확인 답). 결과는 `shim/2026-11-02/304-run/sh-happy-v3/`에 있다.
 
 ### 개발 DB 적재(이 티켓 변경과 별개)
 
@@ -88,11 +150,11 @@
 
 | 명령 | 결과 |
 | --- | --- |
-| `uv run pytest` | 725 passed, 33 skipped(DB 테스트) |
+| `uv run pytest` | 740 passed, 33 skipped(DB 테스트 건너뜀) |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 
 - 생략·실행 불가 항목과 이유: DB 테스트(`-m db`)는 이 변경으로 다시 돌리지 않았다. 저장 코드를 바꾸지 않았다. 적재 리허설은 로컬 PostgreSQL에서 했다.
-- 최신 기준 브랜치 반영 여부: `origin/develop`(`ab32b30`) 위이고 뒤처지지 않았다.
+- 최신 기준 브랜치 반영 여부: `origin/develop`(`ab32b30`) 위이고 `59bf996`까지 9커밋 뒤처져 있다. 겹치는 파일은 `docs/api/notice-analysis-api.md`뿐이고 이 브랜치는 아직 고치지 않았다. MR 전에 rebase하고 전환 칸 이름·담당 표기·"SH 선정 방식 누락" 항목을 고친다.
 
 ## 5. 남은 것·위험
 
@@ -103,8 +165,10 @@
 - 남은 작업·위험:
   - **LLM 실행 편차:** 같은 묶음이 실행마다 달라진다. 후속에서 값참조표·세대범위 참조 검사를 보강할지 본다.
   - **자가 확인 범위:** 든든 신생아·다자녀는 v2에도 질문이다. 자녀 생년월일 칸이 없어서인지 확인이 필요하다. 사람마다 답이 달라 평가셋 답 파일 방식(공고당 한 벌)으로는 채점되지 않는다.
-  - **후속 티켓 후보:** 세대범위 본인·자녀 누락, 빈 소득표, 만원 단위 표, SH 자동차 충돌(`CG-N-01`·`02`), 암호 PDF, 평가셋 사람별 자가 확인 답.
-  - **"N년 이내"(308):** 정해지면 지시 반영 여부를 본다. 든든 B02에 `date_diff <= 7 years`가 그대로 있다.
+  - **304-v3 지시 미검증:** 질문·세대범위·N년 문구는 실제 출력으로 확인하지 않고 머지된다. 효과는 337에서 본다. 그때까지 든든 B02의 `date_diff <= 7 years`는 그대로다.
+  - **재추출 크레딧 증가:** 세대범위 검증으로 김제 3개, 전북 1개 묶음에서 재추출이 날 수 있다. 337 예상 크레딧에 넣는다.
+  - **후속 티켓 후보:** 빈 소득표, 만원 단위 표, SH 자동차 충돌(`CG-N-01`·`02`), 암호 PDF, 평가셋 사람별 자가 확인 답.
+  - **BE 작업:** 전환 대상 id를 `autoTransferTrackId`·`shortfallTransferTrackId`로 바꾸는 일은 BE 몫이다. 재적재 전에는 값이 없다.
   - **stage 편차:** 순위 규칙 stage가 `SELECT`에서 `APPLY`로 나온 묶음이 있다(전북 B04·든든 B02). natural_key가 달라져 정정 비교에 영향이 있을 수 있다.
   - **제주·전세 지시 버전:** 298·302로 뽑은 결과이고 304를 적용하지 않았다. 합격 상태를 지키려고 다시 부르지 않았다.
-- 전달 상태: 미커밋·미push. 재추출 결과와 적재 묶음은 `shim/2026-11-02/`(Git 밖)에 있다.
+- 전달 상태: 미push. 재추출 결과와 적재 묶음은 `shim/2026-11-02/`(Git 밖)에 있다.
