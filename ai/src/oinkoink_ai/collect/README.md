@@ -11,9 +11,17 @@
 | `models.py` | 결과 데이터(`ListedNotice`·`AttachmentRef`·`CollectedNotice`·`CollectedFile`·`CollectResult`)와 첨부 쓰임 `AttachmentUse` |
 | `lh_client.py` | `LHNoticeClient`: 공공데이터포털 LH 목록·상세 API와 LH 첨부 서버 호출(재시도·요청 간격·키 가림) |
 | `lh.py` | `LHCollector`: LH 어댑터. 목록 쪽 넘김, 상세 → 첨부 참조, LH 라벨로 쓰임 정하기, 이미지 뷰어 두 단계 |
+| `sh_client.py` | `SHNoticeClient`: SH 청약 게시판 목록·상세 HTML과 첨부 다운로드(`innoFD.do`, Referer) 호출. 처음 요청 전 `robots.txt` 확인, 재시도·요청 간격(295) |
+| `sh.py` | `SHCollector`: SH 어댑터. 주택임대 종류 코드(`splyTy`)마다 목록 쪽 넘김, 상세 스크립트 `initParam.downList`로 첨부 참조, 파일명으로 공고문 고르기(라벨 "공고문(PDF)"·"공고문(HWP)") |
 | `products.py` | `classify_product`: 목록 유형 코드(LH `UPP_AIS_TP_CD`·`AIS_TP_CD`)로 공급 유형 매핑 후보를 고르고, 여럿이면 제목에 상품명이 든 행 하나(294). 못 고르면 None(UNCLASSIFIED). SH·GH는 코드 칸을 더한다 |
 
-어댑터는 세 가지만 한다: 목록 받기(`fetch_notices`), 상세·첨부 목록 받기(`fetch_detail`), 첨부 바이트 받기(`fetch_attachment`). 실패는 `ExternalServiceError`로 올린다. SH·GH(S15P31A303-295·296)는 `sh.py`·`gh.py`에 어댑터만 더한다.
+어댑터는 세 가지만 한다: 목록 받기(`fetch_notices`), 상세·첨부 목록 받기(`fetch_detail`), 첨부 바이트 받기(`fetch_attachment`). 실패는 `ExternalServiceError`로 올린다. SH(295)는 `sh.py`, GH(296)는 `gh.py`에 어댑터를 더한다.
+
+### SH (295)
+
+- 목록에는 공급유형 칸이 없어 주택임대 종류 코드(`SH_SUPPLY_TYPES`, 기본 전체)마다 따로 받고, 그 코드를 `listing["splyTy"]`로 남긴다. 처리 여부는 공급 유형 매핑이 정한다(매핑에 없는 유형은 배치가 목록 단계에서 거름).
+- 첨부에 기관 라벨이 없다. 파일명에 "공고"가 있고 양식·별첨·주택목록·명단 낱말이 없으면 공고문으로 보고 라벨 "공고문(PDF)"(받음)·"공고문(HWP)"(PDF가 없을 때만 받음)을 붙인다. "공고"가 없는 PDF를 공고문으로 고르지 않는다(185).
+- 제목의 "[수정공고]"·"(일부 수정)" 등은 원값 그대로 둔다(정정 감지 티켓).
 
 ## 받을 첨부
 

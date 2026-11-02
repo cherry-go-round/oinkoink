@@ -57,6 +57,13 @@ class Settings(BaseSettings):
     lh_timeout_seconds: float = 60.0
     lh_max_attempts: int = 3
 
+    # SH 청약 게시판(295). 공급유형 코드는 쉼표로 구분(비우면 주택임대 종류 전체)
+    sh_base_url: str = "https://www.i-sh.co.kr"
+    sh_supply_types: str = ""
+    sh_request_interval_seconds: float = 1.0
+    sh_timeout_seconds: float = 60.0
+    sh_max_attempts: int = 3
+
     # PostgreSQL. 드라이버·연결은 228
     postgres_host: str = "localhost"
     postgres_port: int = 5432
