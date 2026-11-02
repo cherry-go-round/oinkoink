@@ -1,0 +1,127 @@
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/Button';
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+import { textStyles } from '@/theme/typography';
+
+import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
+import { useAuth } from '../hooks/useAuth';
+import { requestKakaoAuthorizationCode } from '../kakaoAuthorization';
+import { DEFAULT_MOCK_LOGIN_SCENARIO, type MockLoginScenarioKey } from '../mocks';
+
+const MASCOT_SIZE = 148;
+// Figma 초안 H0의 세로 간격(18px). 4/8 그리드 밖 값이다.
+const STACK_GAP = 18;
+
+/**
+ * H0 시작(Figma 초안 `94:660`).
+ * - 시작하기 → 약관 동의(H2) → 카카오 로그인 → 가입
+ * - 카카오로 로그인 → 바로 카카오 로그인(누르면 카카오로 넘어가는 것이 드러나게 초안의 '로그인'을 바꿈). 기존 회원이면 로그인 상태가 되어 루트 레이아웃이 Home(온보딩 미완료면
+ *   온보딩)으로 옮기고, 신규 회원이면 약관 동의(H2)로 보내 카카오를 다시 거치지 않고 가입한다.
+ * 별도 로그인 화면(초안 H1)은 버튼 하나만 누르는 중간 화면이라 두지 않는다(11/02 결정).
+ */
+export function StartScreen() {
+  const { loginWithKakao } = useAuth();
+  const [mockScenario, setMockScenario] = useState<MockLoginScenarioKey>(
+    DEFAULT_MOCK_LOGIN_SCENARIO,
+  );
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  async function handleLoginPress() {
+    setIsLoggingIn(true);
+    setErrorMessage(null);
+    try {
+      const authorizationCode = await requestKakaoAuthorizationCode(mockScenario);
+      if (!authorizationCode) {
+        return;
+      }
+      const status = await loginWithKakao(authorizationCode);
+      if (status === 'SIGNUP_REQUIRED') {
+        router.push('/signup');
+      }
+    } catch {
+      setErrorMessage('로그인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <View style={styles.intro}>
+        <Image
+          source={require('@/assets/images/mascot/pig-welcome.png')}
+          contentFit="contain"
+          style={styles.mascot}
+        />
+        <Text style={styles.title}>어디살까</Text>
+        <Text style={styles.description}>
+          {'내 조건에 맞는 공공임대 공고를\n쉽게 찾고 이해해요.'}
+        </Text>
+        <MockScenarioSwitcher activeScenario={mockScenario} onScenarioChange={setMockScenario} />
+      </View>
+      <View style={styles.actions}>
+        {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
+        <Button label="시작하기" onPress={() => router.push('/signup')} isDisabled={isLoggingIn} />
+        {isLoggingIn ? (
+          <ActivityIndicator color={colors.textAccent} style={styles.loginLoading} />
+        ) : (
+          <Pressable accessibilityRole="button" hitSlop={spacing[8]} onPress={handleLoginPress}>
+            <Text style={styles.loginLink}>이미 계정이 있어요 · 카카오로 로그인</Text>
+          </Pressable>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    paddingHorizontal: spacing[20],
+    backgroundColor: colors.surface,
+  },
+  intro: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: STACK_GAP,
+  },
+  mascot: {
+    width: MASCOT_SIZE,
+    height: MASCOT_SIZE,
+  },
+  title: {
+    ...textStyles.title28Bold,
+    color: colors.textPrimary,
+  },
+  description: {
+    ...textStyles.body16Regular,
+    textAlign: 'center',
+    color: colors.textSecondary,
+  },
+  actions: {
+    alignItems: 'center',
+    gap: STACK_GAP,
+    paddingBottom: spacing[32],
+  },
+  loginLink: {
+    ...textStyles.body14Regular,
+    color: colors.textAccent,
+  },
+  // 링크 글자 높이(22px)에 맞춰 로딩 중에도 버튼 아래 자리가 흔들리지 않게 한다.
+  loginLoading: {
+    height: textStyles.body14Regular.lineHeight,
+  },
+  error: {
+    ...textStyles.caption12Medium,
+    textAlign: 'center',
+    color: colors.statusError,
+  },
+});
