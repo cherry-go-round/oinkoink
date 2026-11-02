@@ -223,3 +223,17 @@ def test_condition_prompt_keeps_questions_simple_and_periods_exclusive() -> None
     assert "HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는" in system
     assert '"N년 이내"·"N개월 이내"는 cmp "<" N' in system
     assert "일수를 days 로" in system
+
+
+def test_condition_prompt_narrows_needs_review_to_true_side() -> None:
+    """359: 엔진은 조건이 참일 때만 확정도를 쓴다. 범위가 좁을 뿐이면 CONFIRMED."""
+    system = build_system_prompt()
+
+    assert "condition_json 이 참이어도 실제로는 거짓일 수 있을 때만" in system
+    assert "수급자에 교육급여 수급자 포함" in system
+    assert "참·거짓을 실제로 바꿀 수 있을 때만" not in system
+
+
+def test_condition_prompt_skips_rules_from_general_sentence() -> None:
+    """359: 뒤의 요건을 가리키는 총칙 문장으로 규칙을 만들지 않는다(전북 B03 가짜 소득 규칙)."""
+    assert "뒤의 요건을 가리키기만 하는 총칙 문장" in build_system_prompt()
