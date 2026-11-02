@@ -71,7 +71,8 @@ class NoticeListServiceTest {
         assertThat(response.totalElements()).isEqualTo(1);
         assertThat(response.items()).singleElement().satisfies(card -> {
             assertThat(card.noticeId()).isEqualTo("N24");
-            assertThat(card.judgment().unitCountLabel()).isEqualTo("지원 가능 1 / 전체 2");
+            assertThat(card.judgment()).isNotNull()
+                .extracting(NoticeJudgmentSummary::unitCountLabel).isEqualTo("지원 가능 1 / 전체 2");
         });
     }
 

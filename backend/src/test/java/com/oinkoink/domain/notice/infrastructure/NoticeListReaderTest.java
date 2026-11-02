@@ -12,6 +12,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -19,6 +20,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.notice.application.NoticeListResponse.Region;
+import com.oinkoink.domain.notice.application.NoticeListService;
 import com.oinkoink.domain.notice.application.NoticeSearchQuery;
 import com.oinkoink.domain.notice.domain.RegionSelection;
 import com.oinkoink.support.TestcontainersConfiguration;
@@ -33,6 +36,9 @@ class NoticeListReaderTest {
 
     @Autowired
     private NoticeListReader reader;
+
+    @Autowired
+    private NoticeListService service;
 
     @Autowired
     private DataSource dataSource;
@@ -89,7 +95,7 @@ class NoticeListReaderTest {
         activate(version);
 
         assertThat(reader.findNotices(NoticeSearchQuery.empty())).singleElement().satisfies(notice -> {
-            List<String> regionCodes = notice.regionCoverage().regions().stream().map(region -> region.code()).toList();
+            List<String> regionCodes = notice.regionCoverage().regions().stream().map(Region::code).toList();
             assertThat(regionCodes).containsExactlyInAnyOrder("12110", "12210");
             assertThat(notice.regionCoverage().regions()).allSatisfy(region ->
                 assertThat(region.province()).isEqualTo("전남광주통합특별시"));
@@ -97,6 +103,10 @@ class NoticeListReaderTest {
                 notice.regionCoverage().nationwide())).isTrue();
             assertThat(notice.regionCoverage().unknownRegion()).isFalse();
         });
+        assertThat(service.findNoticeVersionIdsByRegions(List.of(new RegionSelection("12000", null))))
+            .containsExactly("NV-list-1");
+        assertThat(service.findNoticeVersionIdsByRegions(List.of(new RegionSelection("11000", null))))
+            .isEmpty();
     }
 
     @Test
@@ -164,10 +174,11 @@ class NoticeListReaderTest {
         });
     }
 
-    @Test
-    void literalPercentKeywordDoesNotMatchEveryNotice() {
+    @ParameterizedTest
+    @ValueSource(strings = {"%", "_", "' OR 1=1 --"})
+    void sqlMetacharactersInKeywordAreTreatedAsLiteralInput(String keyword) {
         createNotice();
-        assertThat(reader.findNotices(search("%"))).isEmpty();
+        assertThat(reader.findNotices(search(keyword))).isEmpty();
     }
 
     @Test
@@ -194,12 +205,11 @@ class NoticeListReaderTest {
                     '{"source_label":"접수"}','S-continuous')
                 """).param("id", version).update();
         activate(version);
-        assertThat(reader.findNotices(NoticeSearchQuery.empty())).singleElement().satisfies(notice -> {
+        assertThat(reader.findNotices(NoticeSearchQuery.empty())).singleElement().satisfies(notice ->
             assertThat(notice.recruitment().periods()).singleElement().satisfies(period -> {
                 assertThat(period.continuous()).isTrue();
                 assertThat(period.endsAt()).isNull();
-            });
-        });
+            }));
     }
 
     @Test
@@ -207,11 +217,11 @@ class NoticeListReaderTest {
         AtomicInteger count = new AtomicInteger();
         DataSource transactionalSource = new TransactionAwareDataSourceProxy(dataSource);
         DataSource countingSource = (DataSource)Proxy.newProxyInstance(DataSource.class.getClassLoader(),
-            new Class<?>[] {DataSource.class}, (proxy, method, args) -> {
+            new Class<?>[] {DataSource.class}, (_, method, args) -> {
                 Object value = method.invoke(transactionalSource, args);
                 if (value instanceof Connection connection) {
                     return Proxy.newProxyInstance(Connection.class.getClassLoader(),
-                        new Class<?>[] {Connection.class}, (connectionProxy, connectionMethod, connectionArgs) -> {
+                        new Class<?>[] {Connection.class}, (_, connectionMethod, connectionArgs) -> {
                             if (connectionMethod.getName().equals("prepareStatement")) {
                                 count.incrementAndGet();
                             }

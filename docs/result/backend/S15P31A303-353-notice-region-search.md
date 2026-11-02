@@ -81,6 +81,28 @@
 - 비용·한계: 타입 다섯 개와 접근 단계가 늘었다. 묶음 내부의 같은 타입 값까지 뒤바뀔 수 없게 만든 것은 아니므로,
   SQL 별칭·타입·필드 순서와 API 조립의 대조는 계속 필요하다. 기존 `Amounts`·`Region` 타입의 계층 배치는 바꾸지 않았다.
 
+### IntelliJ 코드 경고 정리
+
+- 사용자 요청에 따라 이번 티켓의 Java 코드와 연결 테스트를 대상으로 IntelliJ IDEA 2026.2.4 MCP의
+  실제 진단을 조회했다. 초기 배치에서 코드 진단 17건과 SQL·HTTP 헤더 환경 진단을 확인했다.
+  사용자가 「우선 코드 경고만 수정」을 선택해 IDE의 SQL 데이터 소스·스키마 설정은 변경하지 않았다.
+- 선택지의 출력 순서를 위한 List는 유지하고, 입력값의 포함 여부를 검증하는 Set을 따로 사용했다.
+  중복 지역 조건과 정규식의 불필요한 이스케이프를 제거하고 null 필터는 메서드 참조로 표현했다.
+- SQL은 고정된 문자열 절만 분기로 조립하고 값은 모두 기존 named parameter로 바인딩한다.
+  컬럼명·파라미터명을 문자열 인자로 받아 조립하던 범용 helper를 제거해 실제 SQL 구조를 호출부에서 확인할 수 있다.
+  IDE의 안전하지 않은 SQL 문자열 경고는 suppression 없이 해소했다.
+- RowMapper·Proxy의 쓰지 않는 람다 인자는 Java 25의 이름 없는 인자 `_`로 표현했다.
+  판정이 nullable인 테스트는 AssertJ에서 존재 여부를 확인한 뒤 값을 검증한다.
+- 후속 247·351용 홈 필터 계약은 유지하고 기존 DB 통합 테스트에서 실제 호출했다.
+  통합 지역 선택의 일치·다른 지역의 제외를 검증하며, 현재 운영 호출부가 없는 계약이라는 범위는 유지한다.
+  검색어 `%`·`_`·`' OR 1=1 --`의 리터럴 처리를 파라미터화한 기존 테스트로 검증했다.
+- 가독성 검토: 순서가 필요한 선택지와 집합 검증을 구분했고, SQL 절과 바인딩 이름을 같은 분기에서 읽을 수 있게 했다.
+  같은 종류의 분기가 일부 반복되지만 SQL의 동적 이름 조립·별도 helper 추적은 줄었다.
+- 최종에는 배치 결과의 누락·시간 초과를 구별하기 위해 29개 파일을 `get_file_problems`로 각각 검사했다.
+  코드 진단은 0건이며 29개 모두 응답했고 시간 초과는 없었다. **전체 IDE 진단이 0건이라는 뜻은 아니다.**
+  SQL 데이터 소스·스키마 해석 진단 247건, 개발용 `X-User-Id`의 알 수 없는 HTTP 헤더 안내 2건은 남아 있다.
+  검사 연결·보고서는 Git에서 무시되는 `backend/build/idea-inspections-353/`에만 저장했다.
+
 ## 4. 검증 결과
 
 | 명령·확인 방법 | 결과 |
@@ -92,6 +114,9 @@
 | 전남·광주 별칭 수정 후 amend 직전 `.\gradlew.bat build` | 성공. 197개 테스트 통과, 실패·건너뜀 0. 새·옛 주소 18건, 옛 광역 범위 비확대, 실제 지역 연결·통합 지역 필터 회귀 검증을 추가. Checkstyle·NullAway 통과 |
 | NoticeCandidate 묶음 변경 후 `.\gradlew.bat build` | 성공. 기존 197개 테스트 통과, 실패·건너뜀 0. 컴파일·NullAway·Checkstyle 통과 |
 | 변경 전후 투영·Reader·문서 사례 대조 | 22개 원래 값의 타입·null 허용 일치, 최상위 인자 9개. SQL SELECT와 ResultSet 읽기 32개 보존. 문서의 Java 예시 6개가 변경 전후 실제 코드와 일치 |
+| IDE 경고 수정 후 `.\gradlew.bat build` | 성공. 199개 테스트 통과, 실패·건너뜀 0. 컴파일·NullAway·Checkstyle 통과 |
+| IntelliJ MCP `get_file_problems(errorsOnly=false)` 개별 재검사 | 이번 티켓 Java 29개 파일 모두 응답, 시간 초과 0. 코드 진단 0. SQL·HTTP 헤더 환경 진단은 별도 기록 |
+| IntelliJ MCP `build_project(filesToRebuild=수정한 Java 파일)` | `isSuccess=true`, `problems=[]`. IDE 프로젝트 설정에서도 컴파일 성공 |
 | `ai`에서 저장소 지정 uv 0.13.5로 `uv run ruff check .`, `uv run ruff format --check .`, `uv run python -m compileall -q src` | 성공. 153개 Python 파일 형식 일치 |
 | 같은 환경에서 `uv run pytest` | 752개 통과. TEST_DATABASE_URL을 제공해 DB 테스트도 실행 |
 | 최종 전국 범위 가드 후 `uv run pytest tests/store/test_notice_regions_db.py -q` | 2개 통과. 새 마이그레이션의 AI 적재·되읽기 확인 |
@@ -136,6 +161,10 @@
   이번 작업의 로컬 backend·Python API를 종료했고, 일회용 DB 컨테이너와 볼륨도 정리했다.
 - 가독성 추가 작업은 사용자 커밋 승인에 따라 기존 `b66b4f0` 위에 아래 두 로컬 커밋으로 기록한다.
   코드 리팩터링과 규칙 문서를 구분하며 push·MR은 별도 진행한다.
+- IDE 코드 경고 정리는 사용자 승인에 따라 `94e91be` 위에 아래 로컬 커밋으로 기록한다.
+  코드·계획/결과 문서만 포함하며 IDE 연결·보고서는 staging하지 않는다.
+- 사용자 선택으로 SQL 데이터 소스·스키마 진단과 사용자 정의 HTTP 헤더의 IDE 등록은 남겨 두었다.
+  운영 DB 연결이나 IDE 전체 검사 비활성화로 경고를 숨기지 않았다.
 
 ## 승인된 커밋 구분
 
@@ -220,5 +249,20 @@
 - `docs/conventions/backend/readability.md`
 - `backend/AGENTS.md`
 - `docs/README.md`
+- `docs/plan/backend/S15P31A303-353-notice-region-search.md`
+- `docs/result/backend/S15P31A303-353-notice-region-search.md`
+
+## 승인된 추가 커밋 구분 — IDE 코드 경고 정리
+
+`refactor: [S15P31A303-353] IntelliJ 코드 경고와 조회 SQL 조립 정리`
+
+각각 개별 경로로 add할 파일:
+
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeListService.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/domain/ReceiptStatus.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/domain/RegionSelection.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeListReader.java`
+- `backend/src/test/java/com/oinkoink/domain/notice/application/NoticeListServiceTest.java`
+- `backend/src/test/java/com/oinkoink/domain/notice/infrastructure/NoticeListReaderTest.java`
 - `docs/plan/backend/S15P31A303-353-notice-region-search.md`
 - `docs/result/backend/S15P31A303-353-notice-region-search.md`

@@ -31,8 +31,7 @@ public record RegionSelection(String provinceCode, @Nullable String districtCode
         if (requested.endsWith("0")) {
             return actual.startsWith(requested.substring(0, 4));
         }
-        return requested.equals(actual) || actual.equals(requested.substring(0, 2) + "000")
-            || actual.equals(requested.substring(0, 4) + "0");
+        return requested.equals(actual) || actual.equals(requested.substring(0, 4) + "0");
     }
 
     public static boolean matchesAny(List<String> requested, List<String> actual, boolean nationwide) {

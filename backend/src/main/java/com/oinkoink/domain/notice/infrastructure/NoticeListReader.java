@@ -134,25 +134,34 @@ public class NoticeListReader {
     }
 
     public List<NoticeCandidate> findNotices(NoticeSearchQuery query) {
-        StringBuilder sql = new StringBuilder(SELECT);
+        String sql = SELECT;
         Map<String, Object> parameters = new java.util.HashMap<>();
         parameters.put("keyword", "%" + query.keyword().replace("\\", "\\\\")
             .replace("%", "\\%").replace("_", "\\_") + "%");
-        addFilter(sql, parameters, "agencies", "n.agency", query.agencies());
-        addFilter(sql, parameters, "displayTypes", "m.display_type", query.displayTypes());
-        addFilter(sql, parameters, "productKeys", "m.supply_type_key", query.productKeys());
+        if (!query.agencies().isEmpty()) {
+            sql += " and n.agency in (:agencies)";
+            parameters.put("agencies", query.agencies());
+        }
+        if (!query.displayTypes().isEmpty()) {
+            sql += " and m.display_type in (:displayTypes)";
+            parameters.put("displayTypes", query.displayTypes());
+        }
+        if (!query.productKeys().isEmpty()) {
+            sql += " and m.supply_type_key in (:productKeys)";
+            parameters.put("productKeys", query.productKeys());
+        }
         if (!query.displayTypes().isEmpty() || !query.productKeys().isEmpty()) {
-            sql.append(" and m.legal_type <> 'UNMAPPED'");
+            sql += " and m.legal_type <> 'UNMAPPED'";
         }
         if (!query.applicantTypes().isEmpty()) {
-            sql.append("""
+            sql += """
                  and exists (select 1 from housing.housing_application_category a
                      where a.notice_version_id = v.notice_version_id and a.rule_revision = v.rule_revision
                      and a.applicant_type in (:applicantTypes))
-                """);
+                """;
             parameters.put("applicantTypes", query.applicantTypes());
         }
-        return jdbcClient.sql(sql.toString()).params(parameters).query(this::toCandidate).list();
+        return jdbcClient.sql(sql).params(parameters).query(this::toCandidate).list();
     }
 
     public List<RegionOption> findRegions() {
@@ -160,16 +169,8 @@ public class NoticeListReader {
                 select region_code, province_code, parent_code, province_name, district_name
                 from housing.region order by region_code
                 """)
-            .query((rs, rowNum) -> new RegionOption(rs.getString("region_code"), rs.getString("province_code"),
+            .query((rs, _) -> new RegionOption(rs.getString("region_code"), rs.getString("province_code"),
                 rs.getString("parent_code"), rs.getString("province_name"), rs.getString("district_name"))).list();
-    }
-
-    private static void addFilter(StringBuilder sql, Map<String, Object> parameters,
-        String name, String column, List<String> values) {
-        if (!values.isEmpty()) {
-            sql.append(" and ").append(column).append(" in (:").append(name).append(")");
-            parameters.put(name, values);
-        }
     }
 
     private NoticeCandidate toCandidate(ResultSet rs, int rowNum) throws SQLException {

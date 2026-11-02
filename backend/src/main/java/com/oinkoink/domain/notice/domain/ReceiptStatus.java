@@ -3,6 +3,7 @@ package com.oinkoink.domain.notice.domain;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
@@ -11,9 +12,9 @@ public record ReceiptStatus(RecruitmentStatus status, @Nullable LocalDateTime st
     @Nullable LocalDateTime endsAt, String label) {
 
     public static ReceiptStatus calculate(List<ReceiptPeriod> periods, LocalDateTime now) {
-        LocalDateTime start = periods.stream().map(ReceiptPeriod::startsAt).filter(value -> value != null)
+        LocalDateTime start = periods.stream().map(ReceiptPeriod::startsAt).filter(Objects::nonNull)
             .min(Comparator.naturalOrder()).orElse(null);
-        LocalDateTime end = periods.stream().map(ReceiptPeriod::endsAt).filter(value -> value != null)
+        LocalDateTime end = periods.stream().map(ReceiptPeriod::endsAt).filter(Objects::nonNull)
             .max(Comparator.naturalOrder()).orElse(null);
         if (start != null && now.isBefore(start)) {
             return new ReceiptStatus(RecruitmentStatus.BEFORE_RECEIPT, start, end, "접수 예정");

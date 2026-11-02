@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -49,6 +50,9 @@ public class NoticeListService {
         "PURCHASE", "JEONSE_LEASE", "PUBLIC", "LONG_JEONSE");
     private static final List<String> RESULTS = List.of("ELIGIBLE", "INELIGIBLE", "NEEDS_INPUT", "NEEDS_REVIEW",
         "NONE");
+    private static final Set<String> DISPLAY_TYPE_CODES = Set.copyOf(DISPLAY_TYPES);
+    private static final Set<String> RESULT_CODES = Set.copyOf(RESULTS);
+    private static final Set<String> STATUS_CODES = Set.copyOf(statusValues());
     private static final Set<String> APPLICANTS = Set.of("YOUTH", "STUDENT", "JOB_SEEKER", "NEWLYWED",
         "SINGLE_PARENT", "ELDERLY", "GENERAL", "OTHER");
 
@@ -106,7 +110,7 @@ public class NoticeListService {
             String displayType = supply.displayType();
             String productKey = supply.productKey();
             String name = supply.supplyTypeName();
-            if (displayType != null && productKey != null && name != null && DISPLAY_TYPES.contains(displayType)) {
+            if (displayType != null && productKey != null && name != null && DISPLAY_TYPE_CODES.contains(displayType)) {
                 products.computeIfAbsent(displayType, ignored -> new java.util.TreeMap<>())
                     .put(productKey, new Product(productKey, name));
             }
@@ -188,8 +192,8 @@ public class NoticeListService {
     private void validate(NoticeSearchQuery query) {
         if (query.page() < 0 || query.keyword().length() > 200
             || !Set.of("LH", "SH", "GH", "iH").containsAll(query.agencies())
-            || !DISPLAY_TYPES.containsAll(query.displayTypes()) || !RESULTS.containsAll(query.results())
-            || !statusValues().containsAll(query.statuses()) || !APPLICANTS.containsAll(query.applicantTypes())) {
+            || !DISPLAY_TYPE_CODES.containsAll(query.displayTypes()) || !RESULT_CODES.containsAll(query.results())
+            || !STATUS_CODES.containsAll(query.statuses()) || !APPLICANTS.containsAll(query.applicantTypes())) {
             throw new InvalidNoticeFilterException();
         }
         validateRegions(query.regions());
@@ -199,7 +203,8 @@ public class NoticeListService {
         if (codes.isEmpty() || codes.equals(List.of("ALL"))) {
             return;
         }
-        List<String> known = reader.findRegions().stream().map(RegionOption::code).toList();
+        Set<String> known = reader.findRegions().stream()
+            .map(RegionOption::code).collect(Collectors.toUnmodifiableSet());
         if (codes.contains("ALL") || !known.containsAll(codes)) {
             throw new InvalidNoticeFilterException();
         }
@@ -327,7 +332,7 @@ public class NoticeListService {
         return new Card(
             notice.noticeId(),
             versionId,
-            notice.title().replaceFirst("^\\s*\\[정정공고\\]\\s*", "").strip(),
+            notice.title().replaceFirst("^\\s*\\[정정공고]\\s*", "").strip(),
             notice.agency(),
             supply.displayType(),
             supply.productKey(),
