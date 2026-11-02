@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,6 +13,8 @@ interface PlaceholderScreenProps {
   ticketKey?: string;
   /** 탭 첫 화면처럼 돌아갈 곳이 없으면 false */
   hasBackButton?: boolean;
+  /** 안내 문구 아래에 둘 버튼 등. 자리 화면에서도 꼭 필요한 동작만 둔다 */
+  children?: ReactNode;
 }
 
 /** 아직 만들지 않은 화면의 빈 자리. 홈에서 이동만 확인할 수 있게 둔다. */
@@ -19,6 +22,7 @@ export function PlaceholderScreen({
   title,
   ticketKey,
   hasBackButton = true,
+  children,
 }: PlaceholderScreenProps) {
   function handleBackPress() {
     // 주소로 바로 들어온 경우(웹 새로고침 등)에는 돌아갈 화면이 없어 홈으로 보낸다.
@@ -46,6 +50,7 @@ export function PlaceholderScreen({
       <View style={styles.body}>
         <Text style={styles.message}>준비 중인 화면이에요</Text>
         {ticketKey ? <Text style={styles.ticket}>{ticketKey}</Text> : null}
+        {children}
       </View>
     </SafeAreaView>
   );
