@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from oinkoink_ai.judgment.context import JudgmentContext
 from oinkoink_ai.judgment.contract import Identification, IdStatus
+from oinkoink_ai.judgment.display import build_track_display
 from oinkoink_ai.judgment.evaluate import evaluate_expr, list_used_fields
 from oinkoink_ai.schema.models import ApplyTrack
 
@@ -35,4 +36,5 @@ def identify_track(ctx: JudgmentContext, track: ApplyTrack) -> Identification:
         used_fields=list_used_fields(track.type_condition),
         missing_fields=list(outcome.missing_fields) if status == "NEED_USER_INFO" else [],
         evidence_clause_ids=evidence,
+        display=build_track_display(track, ctx),
     )
