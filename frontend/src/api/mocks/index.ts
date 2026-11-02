@@ -25,23 +25,23 @@ const MOCK_ROUTES: MockRoute[] = [
   { method: 'GET', pattern: '/notices/:noticeId/selection-methods', data: selectionMethods },
   {
     method: 'GET',
-    pattern: '/me/notices/:noticeId/analysis',
+    pattern: '/me/notices/:noticeId/assessment',
     data: mockAnalysisScenarios.ready.analysis,
   },
   {
     method: 'POST',
-    pattern: '/me/notices/:noticeId/analysis',
+    pattern: '/me/notices/:noticeId/assessment',
     data: mockAnalysisScenarios.ready.analysis,
   },
   {
     method: 'GET',
-    pattern: '/me/evaluations/:evaluationId/conditions',
-    data: ({ evaluationId }: Record<string, string>) => findMockConditions(evaluationId, 'ready'),
+    pattern: '/me/assessments/:assessmentId/conditions',
+    data: ({ assessmentId }: Record<string, string>) => findMockConditions(assessmentId, 'ready'),
   },
   {
     method: 'GET',
-    pattern: '/me/evaluations/:evaluationId/ranking',
-    data: ({ evaluationId }: Record<string, string>) => findMockRanking(evaluationId, 'ready'),
+    pattern: '/me/assessments/:assessmentId/ranking',
+    data: ({ assessmentId }: Record<string, string>) => findMockRanking(assessmentId, 'ready'),
   },
   {
     method: 'PUT',

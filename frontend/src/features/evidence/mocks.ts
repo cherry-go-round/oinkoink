@@ -9,7 +9,7 @@ const NOTICE_DATE = '2026-10-02';
 
 const NOTICE_DOCUMENT: EvidenceDocument = {
   fileId: 'DOC-b40127b8ea0f0d07',
-  label: '공고문',
+  categoryLabel: '공고문(PDF)',
   fileName:
     '20260930(제주지역본부-제주시)청년매입임대주택예비입주자모집공고문_MyMy서비스_260918(제주시-23호).pdf',
   kind: 'NOTICE',
@@ -19,7 +19,7 @@ const NOTICE_DOCUMENT: EvidenceDocument = {
 // 가짜 값: 제주 공고의 주택목록은 샘플에 행이 없다.
 const HOUSE_LIST_DOCUMENT: EvidenceDocument = {
   fileId: 'DOC-mock-house-list',
-  label: '주택목록',
+  categoryLabel: '주택목록',
   fileName: '주택목록_제주시.xlsx',
   kind: 'HOUSE_LIST',
   format: 'XLSX',
@@ -53,7 +53,7 @@ export const mockEvidenceSubjects: EvidenceSubject[] = [
     // `525:640` 원문 뷰어 · 청년 자격(근거 1개, 좌표)
     subjectType: 'CONDITION',
     subjectId: 'R-M08-03',
-    evaluationId: 'eval-youth-mock',
+    assessmentId: 'eval-youth-mock',
     title: '연령 · 청년 신청 자격',
     result: 'MET',
     summary: null,
@@ -66,7 +66,7 @@ export const mockEvidenceSubjects: EvidenceSubject[] = [
     // `533:811` 근거 시트(근거 여러 개), `640:772` B 선택
     subjectType: 'CONDITION',
     subjectId: 'R-M08-01',
-    evaluationId: 'eval-youth-mock',
+    assessmentId: 'eval-youth-mock',
     title: '신청자 무주택',
     result: 'MET',
     summary: {
@@ -112,7 +112,7 @@ export const mockEvidenceSubjects: EvidenceSubject[] = [
     // `533:602` 근거 시트(근거 확인하기 누름), `525:572` 원문 뷰어 · 문구 형광펜(근거 1/2)
     subjectType: 'CONDITION',
     subjectId: 'R-M08-10',
-    evaluationId: 'eval-youth-mock',
+    assessmentId: 'eval-youth-mock',
     title: '소득',
     result: 'MET',
     summary: {
@@ -159,7 +159,7 @@ export const mockEvidenceSubjects: EvidenceSubject[] = [
     // `525:674` 원문 뷰어 · 표 전체 강조. 행 좌표를 못 맞춘 경우(boxSource TABLE)라 표 상자 + 'N행'.
     subjectType: 'CONDITION',
     subjectId: 'R-M08-10-table',
-    evaluationId: 'eval-youth-mock',
+    assessmentId: 'eval-youth-mock',
     title: '3순위 · 소득·자산 기준',
     result: 'MET',
     summary: null,
@@ -190,7 +190,7 @@ export const mockEvidenceSubjects: EvidenceSubject[] = [
     // `533:1023` 원문 위치 미확인, `700:703` Q&A 근거 원문 뷰어
     subjectType: 'CONDITION',
     subjectId: 'R-M08-09-scope',
-    evaluationId: 'eval-youth-mock',
+    assessmentId: 'eval-youth-mock',
     title: '부모의 범위 · 첨부 Q&A 참조',
     result: 'NEEDS_REVIEW',
     summary: null,
@@ -219,7 +219,7 @@ export const mockEvidenceSubjects: EvidenceSubject[] = [
     // `525:752` 위치 단계 3 · 쪽만 알 때 → 쪽 + 원문 카드. 가짜 값: 같은 공고의 일정표 쪽.
     subjectType: 'CONDITION',
     subjectId: 'mock-page-only',
-    evaluationId: 'eval-youth-mock',
+    assessmentId: 'eval-youth-mock',
     title: '서류 제출 기한 · 쪽만 아는 근거',
     result: 'NEEDS_INPUT',
     summary: null,
@@ -241,7 +241,7 @@ export const mockEvidenceSubjects: EvidenceSubject[] = [
     // `525:752` 위치 단계 5 · 엑셀 첨부 → 행 카드 + 내려받기. 가짜 값.
     subjectType: 'CONDITION',
     subjectId: 'mock-sheet-row',
-    evaluationId: 'eval-youth-mock',
+    assessmentId: 'eval-youth-mock',
     title: '임대조건 · 엑셀 행 근거',
     result: null,
     summary: null,
@@ -270,7 +270,7 @@ export const mockEvidenceSubjects: EvidenceSubject[] = [
     // `525:752` 위치 단계 6 · 이전 버전 근거 → 이전 공고 PDF + '이전 공고 기준'. 가짜 값: 같은 PDF를 이전 판으로 본다.
     subjectType: 'CONDITION',
     subjectId: 'mock-previous-notice',
-    evaluationId: 'eval-youth-previous-mock',
+    assessmentId: 'eval-youth-previous-mock',
     title: '연령 · 이전 공고 기준',
     result: 'MET',
     summary: null,

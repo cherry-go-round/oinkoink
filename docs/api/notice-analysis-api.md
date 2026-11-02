@@ -2,7 +2,7 @@
 
 - 버전: v0.3
 - 기준일: 2026-10-30 (11/02 이름 변경 반영)
-- 대상: 공고 상세 「내 분석」 화면(기획 4.3·4.5·4.6·4.8 부분)의 FE-BE API
+- 대상: 공고 상세 「내 분석」 화면(기획 4.3·4.5·4.6·4.8 부분)의 FE-BE API, 공고 첨부(NTC-07, A10), 공고 목록(NTC-01~03, A11~A13), 공고 상세 공고 정보(NTC-04, A14~A16)
 
 ## 사용 원칙
 
@@ -44,6 +44,10 @@ BE 구현 전 이름 변경이다. 용어는 [0.1](#01-용어) 참고.
 
 열린 결정을 정해 본문에 반영하고 15장 「열린 결정」을 「결정 기록」으로 바꿨다(A10이 들어오며 16장). A2 동기, A1 재사용 기준, `assessmentId` 형식(`{판정 기록 ID}:{trackId}`), `checkGuide`는 v1 `null`, 전환 대상 ID는 추출 코드가 채운 뒤 BE가 `trackId`로 바꿈, A7은 판정 기록의 공고 버전·A8은 현재 공고 버전 기준. AI 답변: `topic_code` 둠, 기준표 칸 1차 없음, 선정 단계 코드 8개 고정, 전환 대상 ID 추출 코드로 연결(DB 마이그레이션 없음).
 
+### 11/02 공고 목록·상세 추가 (-316)
+
+Notion 명세서의 A11~A13 공고 목록(NTC-01~03)과 A14~A16 공고 상세(NTC-04: 요약·모집단위·일정)를 17~22장으로 옮겼다. Notion은 결정 기록 장이 없어 같은 내용이 16~21장이다. 모든 API는 로그인 필요다. 접수 상태 코드 `UPCOMING`·`OPEN`·`CLOSED`와 기준 시각 `asOf`(D-day는 FE 계산)는 A11·A14가 같이 쓴다. NTC-05·06(임대조건·보증금 전환)은 Notion에서 완성된 뒤 옮긴다.
+
 ---
 
 ## 0. 담당 표기
@@ -82,6 +86,12 @@ API 이름은 용어사전의 뜻을 따른다.
 | A8 | `GET` | `/notices/{noticeId}/evidences` | 공고 자체의 신청 구분·선정 방식 근거 조회 |
 | A9 | `GET` | `/files/{fileId}/access` | 원문 파일 접근 정보 조회 |
 | A10 | `GET` | `/notices/{noticeId}/files` | 공고 첨부 목록 조회 |
+| A11 | `GET` | `/notices` | 공고 목록·검색·필터·판정 결과 필터 (NTC-01·02·03) |
+| A12 | `GET` | `/notices/filter-options` | 공고 목록 필터 선택지 (NTC-02) |
+| A13 | `GET` | `/notices/count` | 필터 시트의 「공고 n건 보기」 건수 (NTC-02) |
+| A14 | `GET` | `/notices/{noticeId}` | 공고 상세 요약·접수 정보·취소 상태 (NTC-04) |
+| A15 | `GET` | `/notices/{noticeId}/recruit-units` | 주택 탭 모집단위 목록 (NTC-04) |
+| A16 | `GET` | `/notices/{noticeId}/schedule` | 일정·서류 탭 공고 일정 (NTC-04) |
 
 ### 1.1 기본 호출 흐름
 
@@ -1015,7 +1025,7 @@ GET /notices/{noticeId}/selection-methods
 
 ### 역할
 
-사용자와 무관한 공고 자체의 선정 방식. 로그인 불필요.
+사용자와 무관한 공고 자체의 선정 방식. 로그인 필요(앱 진입 자체가 로그인을 요구한다).
 
 A5 호출 시 Python 판정은 실행하지 않는다. 이미 추출되어 DB에 저장된 `selection_method`를 조회한다.
 
@@ -1415,7 +1425,7 @@ GET /notices/{noticeId}/files
 
 공고 상세 「공고 정보」의 원문·첨부파일 목록(NTC-07). 공고의 **현재 버전** 문서를 내린다.
 
-로그인 불필요. 판정 미지원·분석 실패 공고도 목록을 준다(기획 NTC-07).
+로그인 필요(앱 진입 자체가 로그인을 요구한다). 판정 미지원·분석 실패 공고도 목록을 준다(기획 NTC-07).
 
 파일을 열 때는 A9를 부른다.
 
@@ -1656,3 +1666,482 @@ S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../pla
 | `INCOME_ASSET` 코드 | 명세 5장에는 있지만 AI 코드·추출 결과에는 없다. 소득·자산·자동차를 묶은 규칙은 지금 지시대로 `INCOME`으로 나와 "소득"으로만 표시된다. 명세를 고칠지 추출 지시를 고칠지 정해야 한다 | FE + AI | 결정 필요 |
 | 선정 단계 순서 | 묶음을 합칠 때 묶음 순서를 따라서 `stepCodes`가 원문 순서라는 보장이 없다(전북 `RANK, PRIORITY, OTHER, LOTTERY`, 원문 대조 전). FE는 이 순서대로 보여 준다 | AI(추출) | 확인 필요 |
 | SH 선정 방식 누락 | SH 신청 구분 10개 중 선정 방식이 있는 것은 4개다. 2건은 `SINGLE_PARENT` 신청 구분을 못 맞춰 버려졌고, 신혼·고령·기타는 LLM 출력부터 빠졌을 가능성이 높다. 선정 방식이 없는 신청 구분은 A5 `tracks[]`에 나오지 않는다 | AI(추출) | 원인 확인 중 |
+
+---
+
+## 17. A11 공고 목록
+
+### Endpoint
+
+```javascript
+GET /notices
+```
+
+### 역할
+
+01 공고 목록의 카드 목록·검색·필터·판정 결과 필터(NTC-01·02·03). 공고당 카드 1장(현재 버전)을 20건씩 내린다.
+
+로그인 필요(앱 진입 자체가 로그인을 요구한다). 카드의 판정 배지는 토큰의 회원으로 판정한다.
+
+판정 배지는 -280 다건 조회(`NoticeJudgmentService.findNoticeJudgmentSummaries`)를 쓴다. 목록은 이전 판정 결과를 보이지 않는다(-249). BE 티켓은 S15P31A303-353.
+
+### Request — Query
+
+필터 안의 값끼리는 OR, 필터끼리는 AND. 여러 값은 같은 이름을 반복한다(`?agency=LH&agency=SH`).
+
+| 파라미터 | 타입 | 설명 |
+| --- | --- | --- |
+| `receiptStatus` | enum, 여러 개 | 접수 상태 `UPCOMING`(접수 예정) · `OPEN`(접수 중) · `CLOSED`(마감). 없으면 `UPCOMING`+`OPEN`. FE 탭은 값 하나씩 보낸다 |
+| `region` | string, 여러 개 | 지역 이름. 시·도 전체는 `경기`, 시·군·구는 `경기 구리시`(공백 하나로 잇는다). -351 지역 목록 API와 같은 이름. 없으면 전국 |
+| `regionUnknown` | boolean | `true`면 지역을 확인하지 못한 공고만 |
+| `applicantType` | enum, 여러 개 | `YOUTH` · `STUDENT` · `JOB_SEEKER` · `NEWLYWED` · `SINGLE_PARENT` · `ELDERLY`. 공고 신청 구분 기준(내 판정과 무관) |
+| `displayType` | enum, 여러 개 | 표시 유형 `NATIONAL` · `PERMANENT` · `HAPPY` · `INTEGRATED` · `PURCHASE` · `JEONSE_LEASE` · `PUBLIC` · `LONG_JEONSE`(`supply_type_mapping.display_type`) |
+| `agency` | enum, 여러 개 | `LH` · `SH` · `GH` |
+| `result` | enum, 여러 개 | 종합 결과 `ELIGIBLE` · `INELIGIBLE` · `NEEDS_INPUT` · `NEEDS_REVIEW`  • 판정 없음 `NO_RESULT` |
+| `q` | string | 검색어. 공고명(모든 버전 제목)·지역명·단지명·주택 주소 부분 일치. 앞뒤 공백 제거, 빈 문자열은 없는 것으로 본다 |
+| `page` | int | 0부터. 기본 0 |
+| `size` | int | 기본·최대 20 |
+
+규칙:
+
+- 노출 범위: 수집된 공고 전부(분석 실패 포함). `CLOSED`는 마감 후 30일까지만
+- 정렬(고정, 파라미터 없음): `OPEN` 마감 임박순 → `UPCOMING` 시작 임박순 → `CLOSED` 마감일 최신순. 보조 정렬은 최초 공고일 최신순. 접수 일정을 읽지 못한 공고는 그 상태 안에서 맨 뒤
+- 취소공고(`post_status = CANCELLED`)는 `CLOSED`로 본다
+- 접수 일정을 읽지 못한 공고는 `UPCOMING`으로 본다
+- 지역 제한이 없는 공고(전국)는 어떤 `region`에도 포함한다
+- 표시 유형 미매핑(UNMAPPED) 공고는 `displayType`을 걸면 빠진다
+- `result`는 공고 대표 결과(가장 좋은 결과)로 거른다. 판정 상태가 `JUDGED`가 아니면 `NO_RESULT`로 친다. 결과 필터를 쓸 수 없는 상태(`resultFilter.available = false`)면 `result`를 무시하고 거르지 않은 목록을 준다
+- 판정 범위: 결과 필터가 없으면 그 페이지 20건만 판정한다. 있으면 다른 필터로 좁힌 후보 중 판정을 연 상품만 묶음 판정한 뒤 거르고 페이지를 자른다
+- 모르는 코드 값은 400(공통 입력 오류)
+
+### Response
+
+```json
+{
+  "asOf": "2026-10-28T09:30:00+09:00",
+  "page": 0,
+  "size": 20,
+  "hasNext": false,
+  "totalCount": 3,
+  "regionUnknownCount": 0,
+  "resultFilter": {
+    "available": true,
+    "unavailableReason": null
+  },
+  "items": []
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `asOf` | `BE` | 접수 상태를 계산한 시각(KST). FE는 이 날짜로 D-day를 센다(기기 시계 대신) |
+| `page` · `size` · `hasNext` | `BE` | 무한 스크롤. 마지막 페이지면 `hasNext: false` |
+| `totalCount` | `BE` | 조건에 맞는 전체 건수. 화면 「접수 중 공고 12건」 |
+| `regionUnknownCount` | `BE` | `region`을 걸었을 때 지역을 확인하지 못해 빠진 공고 수. 화면 「지역을 확인하지 못한 공고 N건」 → `regionUnknown=true`로 다시 부른다 |
+| `resultFilter.available` | `BE` | 결과 필터를 쓸 수 있는지 |
+| `resultFilter.unavailableReason` | `BE` | `NOT_EVALUATED`(프로필 없음 → 「프로필을 등록하면 쓸 수 있어요」) / `LOAD_FAILED`(판정 묶음 요청 전체 실패 → 「판정 결과를 불러오지 못했어요 · 다시 시도」) |
+| `items[]` | 혼합 | 카드. 아래 참고 |
+
+---
+
+### `items[]`
+
+```json
+{
+  "noticeId": "notice-gh-happy-waitlist",
+  "title": "26년 하반기 경기행복주택 예비입주자 추가 모집 공고",
+  "agency": "GH",
+  "displayType": "HAPPY",
+  "supplyTypeName": "경기행복주택",
+  "region": {
+    "nationwide": false,
+    "first": { "province": "경기", "district": "수원시" },
+    "otherCount": 3
+  },
+  "receipt": {
+    "status": "OPEN",
+    "dateStatus": "FIXED",
+    "start": { "date": "2026-10-26", "time": "10:00" },
+    "end": { "date": "2026-10-28", "time": "17:00" },
+    "rolling": false,
+    "rounds": []
+  },
+  "firstComeFirstServed": false,
+  "canceled": false,
+  "corrected": false,
+  "applicantTypes": ["YOUTH", "STUDENT", "NEWLYWED", "ELDERLY"],
+  "totalUnits": 2244,
+  "assessment": {}
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `noticeId` | `DB` | A1·A5·A8·A10에 쓰는 공고 ID |
+| `title` | `DB` | 현재 버전 제목. 「\[정정공고\]」 접두어를 뗀다 |
+| `agency` | `DB` | 공급기관 코드 |
+| `displayType` | `DB` | 표시 유형. `null`이면 유형 확인 중(UNMAPPED) |
+| `supplyTypeName` | `DB` | 공급유형명(`supply_type_mapping.supply_type_name`). 미매핑이면 `null` |
+| `region.nationwide` | `DB/BE` | 지역 제한 없음 → FE 「전국」 |
+| `region.first` | `DB/BE` | 대표 지역 하나. 지역 이름. `district`가 `null`이면 시·도 전체 |
+| `region.otherCount` | `DB/BE` | 나머지 지역 수 → FE 「외 n곳」 |
+| `region` | `DB/BE` | 지역을 확인하지 못했으면 `null` |
+| `receipt.status` | `BE` | 접수 상태 `UPCOMING` · `OPEN` · `CLOSED` |
+| `receipt.dateStatus` | `DB` | `FIXED` · `TBD`(추후 공지) · `INDIVIDUAL_NOTICE`(개별 안내). 접수 일정을 못 읽었으면 `null` |
+| `receipt.start` · `end` | `DB` | 전체 접수 기간(첫 접수 시작 \~ 마지막 접수 종료). `time`은 원문에 있을 때만. 날짜가 없으면 `null` |
+| `receipt.rolling` | `DB` | 수시 접수 → FE 「접수 중(수시)」 + 종료일 |
+| `receipt.rounds[]` | `DB/BE` | 접수(`APPLY`) 일정 행이 여러 개일 때만. `{applyTrackId, sourceLabel, start, end, status}`. `sourceLabel`은 일정 원문 표기(예: 「1순위 접수」). 일정 행에 순위 칸이 없어 순위는 원문 표기로 보인다. 하나면 빈 배열 |
+| `firstComeFirstServed` | `DB` | 선착순 배지 |
+| `canceled` | `DB` | 취소공고 → 「공고 취소」 |
+| `corrected` | `DB` | 정정 버전이 있음(`version_no` > 1) → 「정정」. 정정 묶기(CHG·SYS-03)가 미뤄져 당분간 `false` |
+| `applicantTypes` | `DB` | 공고 신청 구분의 신청자 유형 합집합(`GENERAL` · `OTHER` 제외) |
+| `totalUnits` | `DB/BE` | 현재 버전 공급 호수 합. 추출 `recruit_group.total_units` 합, 없으면 `supply_allocation.units` 합(같은 `allocation_group_id`는 한 번만). 셀 수 없으면 `null` → FE 「총 n호」 |
+| `assessment` | `AI·BE` | 판정 배지. 아래 참고 |
+
+D-day와 배지 종류(접수 시작 D-n, 내일 접수 시작!, 마감 D-n, 오늘 HH:MM 마감)는 FE가 `asOf`·`receipt`로 정한다.
+
+---
+
+### `items[].assessment`
+
+-280 다건 조회 결과를 A1과 같은 이름으로 옮긴다. 목록은 이전 결과를 보이지 않으므로 `freshness`가 없다.
+
+```json
+{
+  "assessmentState": "JUDGED",
+  "failureReason": null,
+  "result": "ELIGIBLE",
+  "bestRank": 3,
+  "eligibleUnitCount": 1,
+  "totalUnitCount": 2
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `assessmentState` | `BE` | A1과 같은 값 `JUDGED` · `NOT_EVALUATED` · `UPDATING` · `NOT_SUPPORTED` · `FAILED` |
+| `failureReason` | `BE` | `FAILED`일 때만. `ANALYSIS_FAILED`(공고 분석 실패) / `REQUEST_FAILED`(판정 요청 실패·오류). 그 밖에는 `null` |
+| `result` | `AI` | 공고 대표 결과(가장 좋은 결과). `JUDGED`가 아니면 `null` |
+| `bestRank` | `AI` | 대표 결과 신청 구분의 가장 좋은 순위(묶음 판정 `best_scope_unit`이 `RANK`일 때 그 값). 없으면 `null` → FE 「지원 가능 (3순위)」 |
+| `eligibleUnitCount` · `totalUnitCount` | `AI/BE` | 「지원 가능 n / 전체 m」. 모집단위가 하나면 FE가 생략 |
+
+「○○을 입력하면 m순위 가능 여부 확인」은 목록에서 뺀다. 묶음 판정 응답에 물을 칸(`fields_to_ask`)이 없어 상세(A1)에서만 보인다.
+
+#### 판정 상태별 카드 표시와 결과 필터
+
+| 상태 | 카드 배지(FE) | `result` 필터 칸 |
+| --- | --- | --- |
+| `JUDGED` | 대표 결과(+순위) + 「지원 가능 n / 전체 m」 | 대표 결과 |
+| `NOT_EVALUATED` | 없음 | 결과 필터 비활성(`resultFilter.available = false`) |
+| `UPDATING` | 「분석 중」 | `NO_RESULT` |
+| `NOT_SUPPORTED` | 「분석 미지원 · 원문 보기」 → A10 첨부 목록 | `NO_RESULT` |
+| `FAILED`  • `ANALYSIS_FAILED` | 「분석 실패」 | `NO_RESULT` |
+| `FAILED`  • `REQUEST_FAILED` | 배지 비움. 묶음 전체 실패면 위에 「판정 결과를 불러오지 못했어요 · 다시 시도」, 결과 필터 끔 | 일부 실패면 `NO_RESULT`, 전체 실패면 필터 끔 |
+
+- 접수 상태 배지(마감·취소)가 판정 배지보다 앞이다
+- 공고 처리 상태 「일부 판정불가」는 따로 표시하지 않는다(해당 조건이 `NEEDS_REVIEW`)
+- 판정 실패를 「지원 불가」로 보이지 않는다
+
+---
+
+### 빈 값
+
+| 경우 | 응답 | FE |
+| --- | --- | --- |
+| 결과 0건 | `items: []`, `totalCount: 0` | 필터를 걸었으면 「조건에 맞는 공고가 없어요」 + 필터 초기화, 아니면 탭별 관심 지역 안내 |
+| 페이지 범위 밖 | `items: []`, `hasNext: false` | — |
+| 지역 미확인 | `region: null` | 지역 줄 생략 |
+| 접수 일정 미확인 | `receipt.dateStatus: null`, `start` · `end: null` | 「일정 확인 필요」 |
+| 표시 유형 미매핑 | `displayType: null`, `supplyTypeName: null` | 「유형 확인 중」 |
+| 공급 호수 모름 | `totalUnits: null` | 「총 n호」 생략 |
+
+---
+
+### 화면·기획과 다르게 정한 것
+
+| 항목 | Figma·FE(-196) | 기획·-353 | 정한 것 |
+| --- | --- | --- | --- |
+| 목록 구분 | 탭 3개(접수 전·접수 중·마감) | 마감 기본 숨김 + 「마감 포함」 토글 | `receiptStatus` 여러 값으로 둘 다 받는다. 화면은 탭 3개 유지 |
+| 정렬 | 팝오버 4종 | 고정 정렬 | 고정. `sort` 파라미터 없음. 조회수는 데이터가 없고, 최근 공고순·모집호수순은 후속 |
+| 마감 조회기간 | 3개월\~3년 | 마감 후 30일 | 30일 고정 |
+| 스크랩·조회수·단지 이미지 | 카드에 있음 | 없음(찜은 2차) | 넣지 않음 |
+| 모집호수 | 「총 n호」 | 카드 항목에 없음 | `totalUnits`(못 세면 `null`) |
+| 카드 항목 | 공고명·기관·지역·접수일·배지 | • 표시 유형·신청자 유형 칩·모집 구분 요약·금액 줄 | `displayType`·`supplyTypeName`·`applicantTypes`만 추가. 금액 줄·모집 구분 요약은 1차 제외 |
+| 공급유형 단계 | 1단계 8개 | 2단계(표시 유형 + 하위 표시) | 1차는 1단계만. DB에 하위 표시 칸이 없다 |
+| 갱신 중 이전 결과 | — | 이전 뱃지 흐리게 + 그 필터에 남음 | -249대로 목록은 이전 결과를 안 보인다(`UPDATING` = 「분석 중」, `NO_RESULT`) |
+| 순위별 접수 보조 문구·다른 순위 안내 | — | BE가 문구를 내림 | 화면 문장은 FE가 만든다. 재료(`receipt.rounds[]`, `bestRank`)만 준다 |
+| D-day·배지 | 목 데이터가 배지를 가짐 | 모집 상태 + D-day | 서버는 `receipt`·`asOf`만, D-n과 배지 종류는 FE |
+
+---
+
+### A11 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 결과 필터를 걸 때 후보 전체 묶음 판정의 응답 시간. 목표(묶음 p95 1초)를 넘으면 판정 기록 재사용·규칙 캐시를 검토한다. 계약은 바뀌지 않는다 | `BE + AI(판정)` |
+| 분석 실패 구분: 판정 API는 분석 실패도 `NOT_READY`로 답한다. 현재 버전의 `notice_revision.processing_status = FAILED`(공개 차수 없음)면 `FAILED`  • `ANALYSIS_FAILED`로 바꾼다. A1도 같은 구분이 필요하다 | `BE` |
+| 지역 이름 표기(「경기」/「경기도」) 맞춤. -351 지역 목록 기준 | `BE` |
+| 페이지 응답 이름(`page` · `size` · `hasNext` · `totalCount`)을 다른 목록 API에도 같이 쓸지 | `BE` |
+| `recruit_group.total_units`가 실제 데이터에 얼마나 채워지는지 | `BE + AI(추출)` |
+| 운영 DB는 판정을 연 상품이 없어(-171) 모든 카드가 「분석 미지원」이다. 개방은 -337 재평가 후 | `AI` |
+
+---
+
+## 18. A12 필터 선택지
+
+### Endpoint
+
+```javascript
+GET /notices/filter-options
+```
+
+### 역할
+
+01 전체 필터 시트의 선택지(NTC-02). 로그인 필요.
+
+### Response
+
+```json
+{
+  "agencies": ["LH", "SH", "GH"],
+  "displayTypes": ["NATIONAL", "HAPPY", "PURCHASE", "JEONSE_LEASE"],
+  "applicantTypes": ["YOUTH", "STUDENT", "NEWLYWED", "SINGLE_PARENT", "ELDERLY"]
+}
+```
+
+- 노출 범위(접수 예정·접수 중·마감 30일) 안에 공고가 1건 이상인 값만 준다
+- 순서 고정: 표시 유형은 기획 3.2 표 순서, 신청자 유형은 A11 파라미터 표 순서
+- 표시 이름은 FE가 코드로 만든다
+- 지역 선택지는 -351 지역 목록 API, 접수 상태·종합 결과는 고정 값이라 넣지 않는다
+
+---
+
+## 19. A13 건수
+
+### Endpoint
+
+```javascript
+GET /notices/count
+```
+
+### 역할
+
+01 전체 필터 시트에서 고르는 동안 「공고 24건 보기」를 바꾼다. 적용 전이라 목록은 다시 부르지 않는다. 로그인 필요.
+
+### Request
+
+A11과 같은 Query(`page` · `size` 제외).
+
+### Response
+
+```json
+{
+  "totalCount": 24
+}
+```
+
+---
+
+---
+
+## 20. A14 공고 요약
+
+### Endpoint
+
+```javascript
+GET /notices/{noticeId}
+```
+
+### 역할
+
+공고 상세 상단 헤더, 하단 버튼(신청하러 가기·공식 공고 보기·공고 원문 보기), 공고 정보 탭 「공식 신청 페이지」, 공고 취소 상태·팝업(NTC-04, BE -299 6번).
+
+상세 진입 시 한 번 부르고 모든 탭이 같이 쓴다. 로그인 필요. 항상 현재 공고 버전 기준. 판정 실패·미지원이어도 그대로 내린다(-299 13번). 접수 정보(`receipt`)·`asOf`·`canceled`·`corrected`·`totalUnits`는 A11 목록 카드와 같은 이름·모양이다.
+
+### Response
+
+```json
+{
+  "asOf": "2026-10-28T09:12:00+09:00",
+  "noticeId": "notice-gh-happy-waitlist",
+  "noticeDate": "2026-10-16",
+  "title": "26년 하반기 경기행복주택 예비입주자 추가 모집 공고",
+  "agency": "GH",
+  "displayType": "HAPPY",
+  "supplyTypeName": "경기행복주택",
+  "supplyFrame": "COMPLEX",
+  "totalUnits": 2244,
+  "receipt": {
+    "status": "OPEN",
+    "dateStatus": "FIXED",
+    "start": { "date": "2026-10-26", "time": "10:00" },
+    "end": { "date": "2026-10-28", "time": "17:00" },
+    "rolling": false,
+    "rounds": []
+  },
+  "canceled": false,
+  "corrected": false,
+  "applyUrl": "https://apply.gh.or.kr/...",
+  "noticeFileId": "file-notice"
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `asOf` | `BE` | 접수 상태를 계산한 시각(KST). FE는 이 시각으로 D-day를 센다(A11과 같음) |
+| `noticeDate` | `DB` | `notice_version.notice_date`. 원문에서 못 찾으면 `null`(수집일로 채우지 않음). FE는 「현재 버전 · 공고일 미확인」, 금액 옆은 「공고문 기준」 |
+| `title`·`agency`·`displayType`·`supplyTypeName` | `DB` | A11 카드와 같다 |
+| `supplyFrame` | `DB` | `supply_type_mapping.supply_frame`: `COMPLEX`(단지형)·`UNIT`(호별형)·`SEARCH`(물색형). 주택 탭 모양을 정한다. 미매핑이면 `null` |
+| `totalUnits` | `DB/BE` | A11 카드와 같은 계산. 셀 수 없으면 `null` → 「총 n호」 생략 |
+| `receipt` | `DB/BE` | A11 카드와 같은 객체(`status` `UPCOMING`·`OPEN`·`CLOSED`, `dateStatus`, `start`·`end`, `rolling`, `rounds[]`). D-day·「오늘 17:00 마감」은 FE가 `asOf`·`receipt`로 만든다 |
+| `canceled` | `DB` | `notice_version.post_status = CANCELLED`. 상태 자리 「공고 취소」, 하단 「취소 안내 보기」(팝업 문구는 FE 고정) |
+| `corrected` | `DB` | A11 카드와 같다 |
+| `applyUrl` | `DB` | `notice.source_url`(기관 게시글 주소). 「신청하러 가기」·「공식 신청 페이지」 |
+| `noticeFileId` | `BE` | 「공고 원문 보기」로 여는 현재 버전 공고문(A10에서 `kind: NOTICE`이고 파일이 있는 첫 PDF). 없으면 `null` → `applyUrl`로 연다 |
+
+하단 버튼 문구는 FE가 `receipt.status`·`canceled`·신청 기록 여부로 고른다.
+
+### A14 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| `applyUrl`을 `notice.source_url`로 충분한지, 신청 전용 주소가 따로 있는지 | `BE` |
+
+---
+
+## 21. A15 모집단위
+
+### Endpoint
+
+```javascript
+GET /notices/{noticeId}/recruit-units?trackId={trackId}
+```
+
+### 역할
+
+주택 탭 단지 카드 목록, 「신청 가능한 주택 0곳」(NTC-04, BE -299 7번). `trackId`를 주면 그 신청 구분에 배정(`supply_allocation`)이 있는 모집단위만, 안 주면 전체. 로그인 필요.
+
+### Response
+
+```json
+{
+  "noticeId": "notice-gh-happy-waitlist",
+  "supplyFrame": "COMPLEX",
+  "trackId": "track-youth",
+  "totalUnitCount": 4,
+  "units": [
+    {
+      "recruitUnitId": "ru-guri-a1",
+      "recruitGroup": null,
+      "unitKind": "COMPLEX",
+      "name": "구리갈매역세권 A-1블록",
+      "regionLabel": "경기 구리시 갈매동",
+      "houseCount": 329,
+      "areaRange": { "min": 46.0, "max": 55.0 },
+      "depositRange": { "min": 21600000, "max": 32000000 },
+      "monthlyRentRange": { "min": 240000, "max": 310000 },
+      "rentStatus": "PRESENT",
+      "rentConditional": false,
+      "houseListPublic": null,
+      "supportLimitMax": null
+    }
+  ]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `totalUnitCount` | `DB/BE` | 공고 전체 모집단위 수. 「전체 4곳 중 청년 기준」 |
+| `units[]` | `DB/BE` | 비어 있으면 FE 「현재 선택한 신청 유형에 배정된 주택이 없어요」 |
+| `recruitGroup` | `DB` | 모집 구분 `{id, name}`(예: 「재공급」, 추출 `recruit_group`). 공고가 나누지 않았으면 `null` |
+| `unitKind` | `DB` | `recruitment_unit.unit_kind`(단지·주택군·지역) |
+| `name`·`regionLabel` | `DB` | `recruitment_unit.name`, `payload_json`의 주소 |
+| `houseCount` | `DB/BE` | 공급 호수(`supply_allocation.units`, 같은 `allocation_group_id`는 한 번만) |
+| `areaRange` | `DB` | 단지형·호별형. 그 모집단위 임대조건 행(NTC-05)의 전용면적 최소·최대. 없으면 `null` |
+| `depositRange`·`monthlyRentRange` | `DB/BE` | 단지형·호별형. 값 상태가 `PRESENT`인 임대조건 행의 보증금·월임대료 최소·최대(원). `trackId`를 주면 그 신청 구분 행만 |
+| `rentStatus` | `DB/BE` | 값 상태. 추출 코드 `PRESENT`·`NOT_APPLICABLE`·`NOT_STATED`·`INDIVIDUAL_NOTICE`·`UNVERIFIED`(NTC-05와 같음). `PRESENT` 행이 하나라도 있으면 `PRESENT`, 없으면 행들 값이 모두 같을 때 그 값, 섞이면 `UNVERIFIED` |
+| `rentConditional` | `BE` | 같은 주택형에 적용 조건이 다른 행이 둘 이상이면 `true` → 「주택형·신청 조건에 따라 달라요 · 주택 상세에서 확인」 |
+| `houseListPublic` | `DB` | 호별형. 주택목록 공개 여부. `false`면 「계약 시 안내」. 다른 형은 `null` |
+| `supportLimitMax` | `DB` | 물색형. 전세금 지원 한도 최대(원). 다른 형은 `null` |
+
+### A15 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 호별형·물색형 카드 디자인(칸은 위에 열어 둠) | 디자인 |
+| `unit_kind` 값 목록 | `AI(추출)` |
+
+지도 좌표는 넣지 않는다(지도는 2차).
+
+---
+
+## 22. A16 공고 일정
+
+### Endpoint
+
+```javascript
+GET /notices/{noticeId}/schedule?trackId={trackId}
+```
+
+### 역할
+
+일정·서류 탭 「전체 일정」(NTC-04, BE -299 11번). 공고에 적힌 이벤트만 기재 순서대로 내리고, 원문에 없는 날짜를 만들지 않는다. `trackId`를 주면 공고 공통 일정과 그 신청 구분 일정만, 안 주면 전체(이벤트마다 `trackId`). 로그인 필요.
+
+내 신청 상태(「신청 완료」 등)와 내가 준비할 서류는 이 API 범위가 아니다(-319·-320).
+
+### Response
+
+```json
+{
+  "asOf": "2026-10-28T09:12:00+09:00",
+  "noticeId": "notice-gh-happy-waitlist",
+  "events": [
+    {
+      "event": "APPLY",
+      "sourceLabel": "접수",
+      "trackId": null,
+      "recruitGroup": null,
+      "dateStatus": "FIXED",
+      "start": { "date": "2026-10-26", "time": "10:00" },
+      "end": { "date": "2026-10-28", "time": "17:00" },
+      "timeQualifier": null,
+      "sourceText": null,
+      "condition": null
+    },
+    {
+      "event": "MOVE_IN",
+      "sourceLabel": "입주",
+      "trackId": null,
+      "recruitGroup": null,
+      "dateStatus": "TBD",
+      "start": null,
+      "end": null,
+      "timeQualifier": null,
+      "sourceText": "추후 공지",
+      "condition": null
+    }
+  ]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `event` | `DB` | `notice_schedule.event` 코드(접수는 `APPLY`). FE가 코드로 이름을 붙이고, 모르는 코드면 `sourceLabel`. `APPLY` 외 코드는 예시 |
+| `sourceLabel` | `DB` | 원문 일정 표기 |
+| `trackId` | `DB` | `notice_schedule.apply_track_id`. `null`이면 공고 공통 |
+| `recruitGroup` | `DB` | 모집 구분(A15와 같은 모양) |
+| `dateStatus` | `DB` | `FIXED`·`TBD`·`INDIVIDUAL_NOTICE` |
+| `start`·`end` | `DB` | `{date, time}`(`date_value`·`time_value`, `end_date_value`·`end_time_value`). `time`은 원문에 있을 때만, 하나짜리 날짜면 `end: null`. 확정이 아니면 `null` |
+| `timeQualifier` | `DB` | 「17:00 이후」 같은 단서. `AFTER`·`BEFORE`·`null` |
+| `sourceText` | `DB` | 원문 문구(「추후 공지」 등) |
+| `condition` | `DB` | `payload_json`의 적용 조건(예: 「서류제출 대상자로 선정된 경우에만 제출」) |
+
+접수 줄의 「오늘 17:00 마감」은 FE가 `asOf`로 만든다. 다른 이벤트에는 D-day를 붙이지 않는다.
+
+### A16 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| `APPLY` 외 이벤트 코드 목록 | `AI(추출)` |
+| `timeQualifier`를 구조로 줄 수 있는지, 원문 문구로만 줄지 | `AI·BE` |
+| 일정 패턴 채우는 시점(-183 R3) | `AI` |

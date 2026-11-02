@@ -26,7 +26,7 @@ interface DocumentViewerScreenProps {
 
 /**
  * 공고 원문 뷰어(`525:572`·`525:640`·`525:674`·`700:703`~). 쪽을 이어 스크롤하고 근거를 형광펜으로 칠한다.
- * TODO: A7·A8·A9를 연결하면 목 데이터 대신 evaluationId·subjectType·subjectId로 근거를, fileId로 서명 URL을 받는다.
+ * TODO: A7·A8·A9를 연결하면 목 데이터 대신 assessmentId·subjectType·subjectId로 근거를, fileId로 서명 URL을 받는다.
  */
 export function DocumentViewerScreen({
   documentId,

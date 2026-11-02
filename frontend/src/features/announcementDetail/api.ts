@@ -35,8 +35,8 @@ export async function getAnnouncementSummary(noticeId: string): Promise<Announce
 }
 
 /**
- * 내 판정(A1 `GET /me/notices/{noticeId}/analysis`).
- * 404 JUDGMENT_NOT_FOUND면 A2 `POST` 같은 경로로 판정을 한 번 실행하고 그 결과를 쓴다(명세 1.1).
+ * 내 판정(A1 `GET /me/notices/{noticeId}/assessment`).
+ * 404 ASSESSMENT_NOT_FOUND면 A2 `POST` 같은 경로로 판정을 한 번 실행하고 그 결과를 쓴다(명세 1.1).
  */
 export async function getAnalysis(
   noticeId: string,
@@ -45,7 +45,7 @@ export async function getAnalysis(
   if (scenario !== 'ready') {
     return applyMockMyTrack(noticeId, mockAnalysisScenarios[scenario].analysis);
   }
-  const path = `/me/notices/${encodeURIComponent(noticeId)}/analysis`;
+  const path = `/me/notices/${encodeURIComponent(noticeId)}/assessment`;
   let analysis: AnalysisResponse;
   try {
     analysis = await requestApi<AnalysisResponse>('GET', path);
@@ -53,7 +53,7 @@ export async function getAnalysis(
     if (!(
       error instanceof ApiError &&
       error.status === 404 &&
-      error.code === 'JUDGMENT_NOT_FOUND'
+      error.code === 'ASSESSMENT_NOT_FOUND'
     )) {
       throw error;
     }
@@ -111,32 +111,32 @@ export async function getRemovedMyTrackName(
   return mockRemovedMyTrackNames[scenario] ?? null;
 }
 
-/** 보는 경로의 조건별 판정(A3 `GET /me/evaluations/{evaluationId}/conditions`). */
+/** 보는 경로의 조건별 판정(A3 `GET /me/assessments/{assessmentId}/conditions`). */
 export async function getConditions(
-  evaluationId: string,
+  assessmentId: string,
   scenario: MockAnalysisScenarioKey,
 ): Promise<ConditionsResponse> {
   if (scenario === 'ready') {
     return requestApi<ConditionsResponse>(
       'GET',
-      `/me/evaluations/${encodeURIComponent(evaluationId)}/conditions`,
+      `/me/assessments/${encodeURIComponent(assessmentId)}/conditions`,
     );
   }
-  return findMockConditions(evaluationId, scenario);
+  return findMockConditions(assessmentId, scenario);
 }
 
-/** 보는 경로의 예상 순위·가점(A4 `GET /me/evaluations/{evaluationId}/ranking`). */
+/** 보는 경로의 예상 순위·가점(A4 `GET /me/assessments/{assessmentId}/ranking`). */
 export async function getRanking(
-  evaluationId: string,
+  assessmentId: string,
   scenario: MockAnalysisScenarioKey,
 ): Promise<RankingResponse> {
   if (scenario === 'ready') {
     return requestApi<RankingResponse>(
       'GET',
-      `/me/evaluations/${encodeURIComponent(evaluationId)}/ranking`,
+      `/me/assessments/${encodeURIComponent(assessmentId)}/ranking`,
     );
   }
-  return findMockRanking(evaluationId, scenario);
+  return findMockRanking(assessmentId, scenario);
 }
 
 /**

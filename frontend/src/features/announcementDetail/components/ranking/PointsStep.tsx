@@ -76,7 +76,7 @@ function PointsItemRow({
   onInputPress: () => void;
   onNoticeOpenPress: () => void;
 }) {
-  if (item.state === 'UNDETERMINED' && item.nextAction?.type === 'INPUT') {
+  if (item.state === 'UNDETERMINED' && item.linkAction?.type === 'INPUT') {
     return (
       <ConditionRow
         name={item.title}

@@ -24,7 +24,7 @@ interface AnalysisStatePanelProps {
 }
 
 /**
- * 판정이 READY가 아닐 때의 「내 분석」 영역(Figma `773:1103`).
+ * 판정이 JUDGED가 아닐 때의 「내 분석」 영역(Figma `773:1103`).
  * 상태는 히어로 카드가 알려 주고, 여기서는 할 일 버튼과 이전 결과만 보여 준다.
  * '신청 불가'·'미충족' 같은 결과 문구는 흐린 이전 결과 안에만 남는다.
  */
@@ -37,7 +37,7 @@ export function AnalysisStatePanel({
 }: AnalysisStatePanelProps) {
   const hasPrevious = hasPreviousResult(analysis);
 
-  switch (analysis.judgmentState) {
+  switch (analysis.assessmentState) {
     case 'UPDATING':
       if (!hasPrevious) {
         return <JourneySkeleton />;
@@ -60,7 +60,7 @@ export function AnalysisStatePanel({
           ) : null}
         </View>
       );
-    case 'UNSUPPORTED':
+    case 'NOT_SUPPORTED':
       return (
         <View style={styles.container}>
           <Button label="공고 원문 보기" variant="light" size="small" onPress={onNoticeOpenPress} />
@@ -75,7 +75,7 @@ export function AnalysisStatePanel({
           {selectionMethod ? <SelectionMethodSteps method={selectionMethod} /> : null}
         </View>
       );
-    case 'READY':
+    case 'JUDGED':
       return null;
   }
 }

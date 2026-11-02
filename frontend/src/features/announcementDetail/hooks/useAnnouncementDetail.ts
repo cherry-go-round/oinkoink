@@ -26,7 +26,7 @@ function getInitialSheetMode(
   analysis: AnalysisResponse,
   removedTrackName: string | null,
 ): TrackSelectSheetMode | null {
-  if (analysis.judgmentState !== 'READY') {
+  if (analysis.assessmentState !== 'JUDGED') {
     return null;
   }
   if (removedTrackName) {
