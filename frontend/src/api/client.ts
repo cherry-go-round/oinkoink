@@ -42,7 +42,7 @@ export async function requestApi<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const envelope = isMockApi
-    ? await getMockEnvelope<T>(method, path)
+    ? await getMockEnvelope<T>(method, path, options.body)
     : await fetchEnvelope<T>(method, path, options);
 
   if (!envelope.success || envelope.data === undefined) {
@@ -55,8 +55,12 @@ export async function requestApi<T>(
   return envelope.data;
 }
 
-async function getMockEnvelope<T>(method: HttpMethod, path: string): Promise<ApiEnvelope<T>> {
-  const data = findMockResponse(method, path);
+async function getMockEnvelope<T>(
+  method: HttpMethod,
+  path: string,
+  body: unknown,
+): Promise<ApiEnvelope<T>> {
+  const data = findMockResponse(method, path, body);
   if (data === undefined) {
     throw new ApiError(404, 'MOCK_NOT_FOUND', `mock 응답이 없어요: ${method} ${path}`);
   }
