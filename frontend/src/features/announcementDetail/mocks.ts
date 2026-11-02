@@ -38,7 +38,7 @@ const NO_BLOCKING: TrackResultDetail = {
   applyUnit: 'HOUSE',
   autoTransferTrackId: null,
   blockingConditions: [],
-  nextAction: null,
+  linkAction: null,
 };
 
 const READY_TRACKS: AnalysisTrack[] = [
@@ -53,7 +53,7 @@ const READY_TRACKS: AnalysisTrack[] = [
     eligibleUnitCount: 1,
     totalUnitCount: 1,
     isMyTrack: false,
-    evaluationId: 'eval-priority-youth',
+    assessmentId: 'eval-priority-youth',
     // 우선공급에서 떨어지면 일반공급으로 함께 신청된다(공고문 '낙첨자 일반공급 전환').
     trackResult: { ...NO_BLOCKING, autoTransferTrackId: 'track-general-youth' },
   },
@@ -69,7 +69,7 @@ const READY_TRACKS: AnalysisTrack[] = [
     eligibleUnitCount: 1,
     totalUnitCount: 1,
     isMyTrack: false,
-    evaluationId: 'eval-general-youth',
+    assessmentId: 'eval-general-youth',
     trackResult: NO_BLOCKING,
   },
   {
@@ -83,8 +83,8 @@ const READY_TRACKS: AnalysisTrack[] = [
     eligibleUnitCount: 0,
     totalUnitCount: 1,
     isMyTrack: false,
-    evaluationId: 'eval-other',
-    trackResult: { ...NO_BLOCKING, nextAction: { type: 'VIEW_EVIDENCE', questionIds: [] } },
+    assessmentId: 'eval-other',
+    trackResult: { ...NO_BLOCKING, linkAction: { type: 'VIEW_EVIDENCE', questionIds: [] } },
   },
   {
     trackId: 'track-priority-newlywed',
@@ -97,10 +97,10 @@ const READY_TRACKS: AnalysisTrack[] = [
     eligibleUnitCount: 0,
     totalUnitCount: 1,
     isMyTrack: false,
-    evaluationId: 'eval-priority-newlywed',
+    assessmentId: 'eval-priority-newlywed',
     trackResult: {
       ...NO_BLOCKING,
-      nextAction: { type: 'INPUT', questionIds: ['Q-marriage-plan'] },
+      linkAction: { type: 'INPUT', questionIds: ['Q-marriage-plan'] },
     },
   },
   {
@@ -114,7 +114,7 @@ const READY_TRACKS: AnalysisTrack[] = [
     eligibleUnitCount: 0,
     totalUnitCount: 1,
     isMyTrack: false,
-    evaluationId: 'eval-priority-student',
+    assessmentId: 'eval-priority-student',
     trackResult: {
       ...NO_BLOCKING,
       blockingConditions: [
@@ -143,7 +143,7 @@ const READY_TRACKS: AnalysisTrack[] = [
 ];
 
 const READY_ANALYSIS: AnalysisResponse = {
-  judgmentState: 'READY',
+  assessmentState: 'JUDGED',
   freshness: 'CURRENT',
   retryAfterSeconds: null,
   defaultTrack: { trackId: 'track-priority-youth', source: 'FIRST_MATCH' },
@@ -223,7 +223,7 @@ export const mockAnalysisScenarios = {
   analyzing: {
     label: '분석 중',
     analysis: {
-      judgmentState: 'UPDATING',
+      assessmentState: 'UPDATING',
       freshness: 'CURRENT',
       retryAfterSeconds: 3,
       defaultTrack: null,
@@ -232,16 +232,16 @@ export const mockAnalysisScenarios = {
   },
   correcting: {
     label: '정정 반영 중',
-    analysis: { ...READY_ANALYSIS, judgmentState: 'UPDATING', freshness: 'PREVIOUS' },
+    analysis: { ...READY_ANALYSIS, assessmentState: 'UPDATING', freshness: 'PREVIOUS' },
   },
   failed: {
     label: '분석 실패',
-    analysis: { ...READY_ANALYSIS, judgmentState: 'FAILED', freshness: 'PREVIOUS' },
+    analysis: { ...READY_ANALYSIS, assessmentState: 'FAILED', freshness: 'PREVIOUS' },
   },
   unsupported: {
     label: '미지원',
     analysis: {
-      judgmentState: 'UNSUPPORTED',
+      assessmentState: 'NOT_SUPPORTED',
       freshness: 'CURRENT',
       retryAfterSeconds: null,
       defaultTrack: null,
@@ -251,7 +251,7 @@ export const mockAnalysisScenarios = {
   notEvaluated: {
     label: '프로필 없음',
     analysis: {
-      judgmentState: 'NOT_EVALUATED',
+      assessmentState: 'NOT_EVALUATED',
       freshness: 'CURRENT',
       retryAfterSeconds: null,
       defaultTrack: null,
@@ -296,7 +296,7 @@ function createCondition(
     causeMembers: [],
     missingFields: [],
     tags: [],
-    nextAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
+    linkAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
     checkGuide: null,
     evidenceCount: 1,
     ...condition,
@@ -368,7 +368,7 @@ const ASSET_MET = createCondition({
 });
 
 const PRIORITY_YOUTH_CONDITIONS: ConditionsResponse = {
-  evaluationId: 'eval-priority-youth',
+  assessmentId: 'eval-priority-youth',
   basis: BASIS,
   rankGroups: [{ rank: 1, result: 'ELIGIBLE', isBest: true }],
   conditions: [
@@ -388,7 +388,7 @@ const PRIORITY_YOUTH_CONDITIONS: ConditionsResponse = {
       itemCode: 'WELFARE_SINGLE_PARENT',
       sourceLabel: '한부모가족 지원 대상자는 소득 기준 완화',
       result: 'NOT_APPLICABLE',
-      nextAction: null,
+      linkAction: null,
     }),
     // 2단계 순위 조건(-202에서 보여 준다)
     createCondition({
@@ -424,7 +424,7 @@ const PRIORITY_YOUTH_CONDITIONS: ConditionsResponse = {
 };
 
 const GENERAL_YOUTH_CONDITIONS: ConditionsResponse = {
-  evaluationId: 'eval-general-youth',
+  assessmentId: 'eval-general-youth',
   basis: BASIS,
   // 2순위는 부모 소득을 몰라 판정하지 못했고, 3순위로 신청할 수 있다.
   rankGroups: [
@@ -445,7 +445,7 @@ const GENERAL_YOUTH_CONDITIONS: ConditionsResponse = {
       target: 'PARENT',
       result: 'NEEDS_INPUT',
       missingFields: [{ field: 'monthly_income', relation: 'PARENT' }],
-      nextAction: { type: 'INPUT', questionIds: ['Q-parent-income'] },
+      linkAction: { type: 'INPUT', questionIds: ['Q-parent-income'] },
     }),
   ],
   postApplyConditions: PRIORITY_YOUTH_CONDITIONS.postApplyConditions,
@@ -473,7 +473,7 @@ const MOVE_IN_NEEDS_INPUT = createCondition({
   sourceLabel: '공고일 현재 해당 지역에 계속 거주하는 사람',
   result: 'NEEDS_INPUT',
   missingFields: [{ field: 'residence_move_in_date', relation: null }],
-  nextAction: { type: 'INPUT', questionIds: ['Q-move-in-date'] },
+  linkAction: { type: 'INPUT', questionIds: ['Q-move-in-date'] },
 });
 
 const RANK_UNDETERMINED_CONDITIONS: ConditionsResponse = {
@@ -503,10 +503,10 @@ const RANK_NONE_CONDITIONS: ConditionsResponse = {
 
 /** 판정 기록 id별 A3 응답. 해당 여부가 MATCH가 아닌 경로는 조건 목록을 쓰지 않아 비워 둔다. */
 export function findMockConditions(
-  evaluationId: string,
+  assessmentId: string,
   scenario: MockAnalysisScenarioKey,
 ): ConditionsResponse {
-  if (evaluationId === 'eval-priority-youth') {
+  if (assessmentId === 'eval-priority-youth') {
     if (scenario === 'incomeOver') {
       return INCOME_OVER_CONDITIONS;
     }
@@ -515,10 +515,10 @@ export function findMockConditions(
     }
     return scenario === 'rankNone' ? RANK_NONE_CONDITIONS : PRIORITY_YOUTH_CONDITIONS;
   }
-  if (evaluationId === 'eval-general-youth') {
+  if (assessmentId === 'eval-general-youth') {
     return GENERAL_YOUTH_CONDITIONS;
   }
-  return { evaluationId, basis: BASIS, rankGroups: [], conditions: [], postApplyConditions: [] };
+  return { assessmentId, basis: BASIS, rankGroups: [], conditions: [], postApplyConditions: [] };
 }
 
 // A4 순위·가점 목 데이터. 가점 실데이터는 판정 엔진 가점(-275) 이후에 들어온다.
@@ -531,7 +531,7 @@ function createPointsItem(
     reasonCode: null,
     missingFields: [],
     proofDocumentNames: [],
-    nextAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
+    linkAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
     evidenceCount: 1,
     ...item,
   };
@@ -562,7 +562,7 @@ const SUBSCRIPTION_UNKNOWN = createPointsItem({
   reasonCode: 'FIELD_MISSING',
   missingFields: [{ field: 'subscription_payment_count', relation: null }],
   proofDocumentNames: ['청약통장 순위(가입) 확인서'],
-  nextAction: { type: 'INPUT', questionIds: ['q-subscription-count'] },
+  linkAction: { type: 'INPUT', questionIds: ['q-subscription-count'] },
 });
 
 const RESIDENCE_BASIS = [
@@ -574,7 +574,7 @@ const RESIDENCE_BASIS = [
 ];
 
 const PRIORITY_RANKING: RankingResponse = {
-  evaluationId: 'eval-priority-youth',
+  assessmentId: 'eval-priority-youth',
   rank: {
     state: 'RANKED',
     value: 1,
@@ -591,7 +591,7 @@ const PRIORITY_RANKING: RankingResponse = {
 };
 
 const GENERAL_RANKING: RankingResponse = {
-  evaluationId: 'eval-general-youth',
+  assessmentId: 'eval-general-youth',
   rank: {
     state: 'RANKED',
     value: 3,
@@ -608,7 +608,7 @@ const GENERAL_RANKING: RankingResponse = {
     maxTotal: 9,
     undeterminedCount: 0,
     items: [
-      { ...SUBSCRIPTION_UNKNOWN, state: 'SCORED', points: 2, missingFields: [], nextAction: null },
+      { ...SUBSCRIPTION_UNKNOWN, state: 'SCORED', points: 2, missingFields: [], linkAction: null },
       RESIDENCE_PERIOD,
       HOUSEHOLD_INCOME,
     ],
@@ -686,7 +686,7 @@ const RANKING_BY_SCENARIO: Partial<Record<MockAnalysisScenarioKey, RankingRespon
           state: 'SCORED',
           points: 2,
           missingFields: [],
-          nextAction: null,
+          linkAction: null,
         },
         createPointsItem({
           itemId: 'past_winner',
@@ -702,17 +702,17 @@ const RANKING_BY_SCENARIO: Partial<Record<MockAnalysisScenarioKey, RankingRespon
 
 /** 판정 기록 id별 A4 응답. 우선공급 청년만 시나리오에 따라 바뀐다. */
 export function findMockRanking(
-  evaluationId: string,
+  assessmentId: string,
   scenario: MockAnalysisScenarioKey,
 ): RankingResponse {
-  if (evaluationId === 'eval-priority-youth') {
+  if (assessmentId === 'eval-priority-youth') {
     return RANKING_BY_SCENARIO[scenario] ?? PRIORITY_RANKING;
   }
-  if (evaluationId === 'eval-general-youth') {
+  if (assessmentId === 'eval-general-youth') {
     return GENERAL_RANKING;
   }
   return {
-    evaluationId,
+    assessmentId,
     rank: {
       state: 'UNDETERMINED',
       value: null,

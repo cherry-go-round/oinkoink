@@ -383,7 +383,7 @@ export interface HeroCopy {
  * 판정이 끝나지 않은 상태에서는 '신청 불가'류 문구를 만들지 않는다.
  */
 export function getHeroCopy(analysis: AnalysisResponse): HeroCopy {
-  switch (analysis.judgmentState) {
+  switch (analysis.assessmentState) {
     case 'UPDATING':
       return hasPreviousResult(analysis)
         ? {
@@ -393,7 +393,7 @@ export function getHeroCopy(analysis: AnalysisResponse): HeroCopy {
         : { title: '내 정보로 이 공고를\n분석하고 있어요', description: '보통 몇 초면 끝나요' };
     case 'FAILED':
       return { title: '이 공고를\n분석하지 못했어요', description: '잠시 후 다시 시도해 주세요' };
-    case 'UNSUPPORTED':
+    case 'NOT_SUPPORTED':
       return {
         title: '자동 분석을\n지원하지 않는 공고예요',
         description: '주택·일정·임대조건은\n확인할 수 있어요',
@@ -403,7 +403,7 @@ export function getHeroCopy(analysis: AnalysisResponse): HeroCopy {
         title: '내 정보를 입력하면\n맞는 유형을 알려드려요',
         description: '공고 정보·주택·일정은\n그대로 볼 수 있어요',
       };
-    case 'READY':
+    case 'JUDGED':
       return getResultHeroCopy(analysis.tracks);
   }
 }

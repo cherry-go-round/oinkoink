@@ -17,8 +17,8 @@ export interface AnnouncementSummary {
   noticeDocumentId: string;
 }
 
-/** 판정 기록·처리 상태(13장 `judgmentState`). */
-export type JudgmentState = 'READY' | 'UPDATING' | 'FAILED' | 'UNSUPPORTED' | 'NOT_EVALUATED';
+/** 판정 기록·처리 상태(14장 `assessmentState`). */
+export type AssessmentState = 'JUDGED' | 'UPDATING' | 'FAILED' | 'NOT_SUPPORTED' | 'NOT_EVALUATED';
 
 /** CURRENT = 지금 공고·내 정보 기준, PREVIOUS = 이전 기준으로 낸 결과 */
 export type Freshness = 'CURRENT' | 'PREVIOUS';
@@ -97,7 +97,7 @@ export interface BlockingCondition {
 }
 
 /** 다음 행동(INPUT = 추가 질문 시트, VIEW_EVIDENCE = 근거 보기). */
-export interface NextAction {
+export interface LinkAction {
   type: 'INPUT' | 'VIEW_EVIDENCE' | 'NONE';
   questionIds: string[];
 }
@@ -107,7 +107,7 @@ export interface TrackResultDetail {
   /** 이 경로에서 떨어지면 함께 신청되는 경로 */
   autoTransferTrackId: string | null;
   blockingConditions: BlockingCondition[];
-  nextAction: NextAction | null;
+  linkAction: LinkAction | null;
 }
 
 /** `tracks[]` 한 줄. */
@@ -122,7 +122,7 @@ export interface AnalysisTrack {
   eligibleUnitCount: number;
   totalUnitCount: number;
   isMyTrack: boolean;
-  evaluationId: string;
+  assessmentId: string;
   trackResult: TrackResultDetail;
 }
 
@@ -138,7 +138,7 @@ export interface MyTrackResponse {
 
 /** A1·A2 응답. */
 export interface AnalysisResponse {
-  judgmentState: JudgmentState;
+  assessmentState: AssessmentState;
   freshness: Freshness;
   retryAfterSeconds: number | null;
   /** 판정 전처럼 보여 줄 경로가 없으면 null */
@@ -182,7 +182,7 @@ export interface EligibilityCondition {
   causeMembers: { memberId: string; relation: MemberRelation }[];
   missingFields: MissingField[];
   tags: string[];
-  nextAction: NextAction | null;
+  linkAction: LinkAction | null;
   checkGuide: { text: string; url: string | null } | null;
   evidenceCount: number;
 }
@@ -202,9 +202,9 @@ export interface PostApplyCondition {
   evidenceCount: number;
 }
 
-/** A3 `GET /me/evaluations/{evaluationId}/conditions` 응답. */
+/** A3 `GET /me/assessments/{assessmentId}/conditions` 응답. */
 export interface ConditionsResponse {
-  evaluationId: string;
+  assessmentId: string;
   basis: {
     noticeDate: string;
     correctionApplied: boolean;
@@ -229,13 +229,13 @@ export interface PointsItem {
   reasonCode: string | null;
   missingFields: MissingField[];
   proofDocumentNames: string[];
-  nextAction: NextAction | null;
+  linkAction: LinkAction | null;
   evidenceCount: number;
 }
 
-/** A4 `GET /me/evaluations/{evaluationId}/ranking` 응답. 가점제가 없으면 points가 null */
+/** A4 `GET /me/assessments/{assessmentId}/ranking` 응답. 가점제가 없으면 points가 null */
 export interface RankingResponse {
-  evaluationId: string;
+  assessmentId: string;
   rank: {
     state: RankState;
     value: number | null;

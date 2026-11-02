@@ -57,8 +57,8 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const [scenario, setScenario] = useState<MockAnalysisScenarioKey>('ready');
   const detail = useAnnouncementDetail(noticeId, scenario);
   const { summary, analysis, selectedTrack } = detail;
-  const conditionsRequest = useConditions(selectedTrack?.evaluationId ?? null, scenario);
-  const rankingRequest = useRanking(selectedTrack?.evaluationId ?? null, scenario);
+  const conditionsRequest = useConditions(selectedTrack?.assessmentId ?? null, scenario);
+  const rankingRequest = useRanking(selectedTrack?.assessmentId ?? null, scenario);
   const selectionMethods = useSelectionMethods(noticeId, scenario).data;
   const selectedMethod =
     selectionMethods?.tracks.find((method) => method.trackId === selectedTrack?.trackId) ?? null;
@@ -104,7 +104,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
     // TODO(4.4): 추가 질문 시트가 생기면 연다. 지금은 연결 지점만 둔다.
   }
 
-  // 결과 영역. READY에서는 그대로, 정정·실패 중에는 흐린 이전 결과로 쓴다.
+  // 결과 영역. JUDGED에서는 그대로, 정정·실패 중에는 흐린 이전 결과로 쓴다.
   const resultArea =
     analysis && selectedTrack ? (
       <View style={styles.analysisSections}>
@@ -147,7 +147,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
       : selectedTrack
         ? getTrackSummary(selectedTrack)
         : null;
-  const isAnalysisReady = analysis?.judgmentState === 'READY';
+  const isAnalysisReady = analysis?.assessmentState === 'JUDGED';
 
   function handleSummaryRetryPress() {
     detail.reloadSummary();
@@ -166,7 +166,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
     ) : (
       <ActivityIndicator color={colors.textAccent} />
     );
-  } else if (analysis.judgmentState === 'READY') {
+  } else if (analysis.assessmentState === 'JUDGED') {
     analysisTabContent = resultArea;
   } else {
     analysisTabContent = (
