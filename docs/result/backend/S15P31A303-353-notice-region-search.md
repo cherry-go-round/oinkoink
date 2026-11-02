@@ -119,6 +119,11 @@
 | IntelliJ MCP `build_project(filesToRebuild=수정한 Java 파일)` | `isSuccess=true`, `problems=[]`. IDE 프로젝트 설정에서도 컴파일 성공 |
 | `ai`에서 저장소 지정 uv 0.13.5로 `uv run ruff check .`, `uv run ruff format --check .`, `uv run python -m compileall -q src` | 성공. 153개 Python 파일 형식 일치 |
 | 같은 환경에서 `uv run pytest` | 752개 통과. TEST_DATABASE_URL을 제공해 DB 테스트도 실행 |
+| 최신 develop 반영 후 `.\gradlew.bat build` | 성공. 217개 테스트 통과, 실패·건너뜀 0. Checkstyle·NullAway 통과 |
+| MR 직전 `b584f62` 반영 후 `.\gradlew.bat build` | 성공. 230개 테스트 통과, 실패·건너뜀 0. Checkstyle·NullAway 통과 |
+| 최신 develop 반영 후 uv 0.13.5의 Ruff·형식·compileall 검사 | 성공. Python 153개 파일 형식 일치 |
+| 최신 develop 반영 후 `uv run pytest -o faulthandler_timeout=40 --junitxml=../backend/build/notice353-ai-rebase-tests.xml` | 780개 통과, 1개 실패. DB 100건 판정 테스트가 기존 3초 상한을 넘어 HTTP 504 반환. DB 테스트도 실행했으며 전체 성공으로 기록하지 않음 |
+| 실패 테스트 단독 재실행 및 `origin/develop` AI 원본 코드 비교 | 두 실행 모두 같은 3초 제한으로 실패. develop 원본 패키지는 무시되는 build 경로에 추출해 사용했고 추적 코드를 바꾸지 않음. 이번 변경의 회귀로 단정하지 않으며 성능 원인 확인은 남음 |
 | 최종 전국 범위 가드 후 `uv run pytest tests/store/test_notice_regions_db.py -q` | 2개 통과. 새 마이그레이션의 AI 적재·되읽기 확인 |
 | 로컬 PostgreSQL 18.6 + Flyway + backend + 샘플 Python 판정 API, 추출 샘플 3건 적재 | 실데이터 HTTP 검증 수행. 세부 내용 아래 |
 | `git diff --check` | 추적 파일 검사 통과. 새 문서·코드도 내용과 링크를 별도 확인 |
@@ -141,28 +146,45 @@
 - 초기 Checkstyle의 긴 줄·import 순서는 수정했다. 일부 테스트가 통과해도 전체 build 성공으로 기록하지 않았다.
 - 호스트 uv는 0.12.7이라 저장소 요구 0.13.5와 달랐다. 전역 uv를 바꾸지 않고 `uv tool run --from uv==0.13.5 uv ...`로 실행했다.
 - localhost 이름 해석 대기 때문에 AI 테스트가 정체되어 테스트 환경의 POSTGRES_HOST와 TEST_DATABASE_URL만 127.0.0.1로 지정했다.
+- 최신 반영 후 Windows의 DB 접속 실패 테스트가 정체되어 테스트 프로세스에만 `PGCONNECT_TIMEOUT=3`을 지정했다.
+  해당 접속 실패 테스트는 통과했다. 위 DB 100건 판정의 3초 처리 상한은 변경하지 않았다.
 - 첫 로컬 bootRun은 임시 JWT 값을 Base64로 넣지 않아 실패했고, 기존 설정 계약대로 인코딩한 뒤 실행했다.
 
 최신 기준 브랜치 반영 여부:
 
-- 시작 시 `ecd91ce`를 반영했다. 최종 `git fetch origin`에서 원격 develop에 6커밋이 추가되어 `1cda0e6`가 된 것을 확인했다.
-- 원격 변경에는 이 작업도 수정한 `ai/.../judgment/contract.py`, `ai/tests/judgment/test_engine.py`가 포함된다.
-  미커밋 상태라 임시 커밋·stash로 rebase하지 않았다. 사용자 커밋 승인 후 최신 develop을 반영하고 영향을 받는 검사를 다시 실행해야 한다.
+- 시작 기준은 `ecd91ce`였다. 사용자 커밋·push 요청 후 `git fetch origin`으로 확인한 `04beb0d`에 rebase했다.
+- README 2개·notice 패키지 설명 2개·OpenAPI 테스트 1개의 충돌을 해결했다. 최신 상세 판정 API와
+  공고 신청 구분 조회 계약을 보존하고, 이번 목록 API 설명·OpenAPI 검증을 함께 유지했다.
+- 기존 5개 커밋을 재적용했고 위 backend 전체 빌드·AI 검사를 실행했다.
+  최신 보안 설정의 공고 경로 인증 요구도 유지했다. 인증·목록 계약의 연동 차이는 아래에 남겼다.
+- MR 요청 후 원격 develop이 `b584f62`로 갱신되어 다시 rebase했다. OpenAPI 테스트 한 파일의 충돌은
+  최신 A3와 기존 목록 검증을 함께 유지하고 경로 수를 8개로 맞춰 해결했다. backend 전체 검사를 다시 실행했다.
+  두 기준 사이 AI 변경은 없어 위 AI 검사 결과를 유지하며 중복 실행하지 않았다. FE 변경은 원격 내용을 그대로 반영했다.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준: **01 FE 화면에서 실데이터 표시 확인**. 현재 화면이 목 데이터를 사용하며 이번 승인 범위는
   backend와 AI 연결이다. BE API의 실데이터 응답은 위 관통 검증으로 확인했고 FE 연결 후 화면 확인이 필요하다.
-- 미완료 전달 작업: 최신 develop rebase와 영향 검사, 별도 승인 후 push·MR. 실제 머지 확인 전 Jira는 진행 중으로 유지한다.
+- 미완료 연동: 최신 [A11~A13 목표 계약](../../api/notice-analysis-api.md#17-a11-공고-목록)과 현재
+  목록 구현의 입력·응답이 다르다. 예를 들어 `receiptStatus`·`region`·`q`와 현재 `statuses`·`regions`·`keyword`,
+  `NO_RESULT`와 `NONE`, `asOf`·`totalCount`·`assessment`·`receipt` 응답 구조가 일치하지 않는다.
+  FE -327의 A11~A13 호출 코드가 develop에 반영됐으므로 서버 계약을 정렬하고 실제 화면을 검증해야 한다.
+  FE가 호출하는 A13 `GET /api/notices/count`도 현재 구현에 없다.
+- 최신 보안 설정상 목록 API도 로그인이 필요하다. 현재 목록 컨트롤러의 판정 프로필 입력은 임시
+  `X-User-Id`이며 JWT 회원 식별 연동은 남아 있다. 인증 필터를 끈 컨트롤러 테스트와 기존 HTTP 관통 검증으로
+  최신 로그인 흐름의 완성을 주장하지 않는다.
+- AI DB 100건 판정 테스트의 시간 상한 실패는 최신 develop 원본에서도 같은 환경에서 재현됐다.
+  전체 검사 성공·머지 준비 완료 상태가 아니며 성능 원인 확인이 필요하다.
+- 전달 상태: 사용자 요청으로 첫 push를 마쳤고, MR 직전 최신 develop rebase와 위 검사를 다시 수행했다.
+  같은 작업 브랜치를 `--force-with-lease`로 갱신한 뒤 develop 대상 Draft MR을 생성한다.
+  리뷰어는 사용자가 지정한 홍석호(`hongseokhodev`)다. 머지는 사람이 하며 Jira는 진행 중으로 유지한다.
 - 후보 전체를 읽는 현재 목록 조회와 결과 필터의 판정 요청량은 대량 데이터 부하 검증을 하지 않았다.
 - 주소·지역 범위를 확실히 읽지 못한 자료는 미확인으로 남는다. 포괄적인 물색형 문구를 전국으로 추정하지 않는다.
 - 배포는 backend 마이그레이션 후 새 AI 적재 코드 순서다. DB 변경에 대한 담당자 머지 승인이 필요하다.
-- 전달 범위: 사용자 승인에 따라 현재 코드를 아래 두 로컬 커밋으로 기록한다. push·MR은 별도 진행한다.
-  이번 작업의 로컬 backend·Python API를 종료했고, 일회용 DB 컨테이너와 볼륨도 정리했다.
-- 가독성 추가 작업은 사용자 커밋 승인에 따라 기존 `b66b4f0` 위에 아래 두 로컬 커밋으로 기록한다.
-  코드 리팩터링과 규칙 문서를 구분하며 push·MR은 별도 진행한다.
-- IDE 코드 경고 정리는 사용자 승인에 따라 `94e91be` 위에 아래 로컬 커밋으로 기록한다.
-  코드·계획/결과 문서만 포함하며 IDE 연결·보고서는 staging하지 않는다.
+- 승인된 구현 2개·가독성 2개·IDE 경고 정리 1개 커밋은 아래 목적별 구분을 유지했다.
+  최신 반영·검증 결과 갱신은 결과 문서 하나의 별도 커밋으로 기록한다. IDE 연결·보고서는 staging하지 않는다.
+- 앞선 HTTP 검증용 backend·Python API는 종료했고 일회용 DB도 정리했다.
+  최신 반영 검증용 `codex-notice353-rebase-test` 역시 ID·이름·라벨을 확인한 뒤 컨테이너와 익명 볼륨을 정리했다.
 - 사용자 선택으로 SQL 데이터 소스·스키마 진단과 사용자 정의 HTTP 헤더의 IDE 등록은 남겨 두었다.
   운영 DB 연결이나 IDE 전체 검사 비활성화로 경고를 숨기지 않았다.
 
@@ -265,4 +287,12 @@
 - `backend/src/test/java/com/oinkoink/domain/notice/application/NoticeListServiceTest.java`
 - `backend/src/test/java/com/oinkoink/domain/notice/infrastructure/NoticeListReaderTest.java`
 - `docs/plan/backend/S15P31A303-353-notice-region-search.md`
+- `docs/result/backend/S15P31A303-353-notice-region-search.md`
+
+## 승인된 추가 커밋 구분 — 최신 반영·검증 기록
+
+`docs: [S15P31A303-353] 최신 develop 반영과 검증 결과 갱신`
+
+개별 경로로 add할 파일:
+
 - `docs/result/backend/S15P31A303-353-notice-region-search.md`
