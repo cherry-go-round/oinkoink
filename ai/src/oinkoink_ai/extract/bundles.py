@@ -9,6 +9,7 @@
   "공고문(절 이름) 참고"). 데이터·안내 묶음에는 명시 참조만 붙인다. 못 찾은 명시 참조는
   `unresolved_refs`로 남기고, 그 말이 나온 조항을 근거로 쓴 규칙이 REF_UNRESOLVED가 된다.
 - 공통 기준 절은 따로 추출하지 않고 다른 조건 묶음의 참조로만 넣는다(154, 10/28 결정).
+- 서류 목록 절은 `DOC-{묶음}`, 전환 기준 조항은 공고당 1개 `CONVERSION` 묶음으로 따로 뽑는다(286).
 """
 
 import logging
@@ -70,6 +71,20 @@ _DATA_TARGET_TITLE = re.compile(
     r"일정|임대\s*조건|임대료|보증금|임대\s*대상|공급\s*(?:개요|현황|대상|호수)|모집\s*지역|지원\s*한도"
 )
 _DOC_TITLE = re.compile(r"서류|별표")
+# 서류 목록 절(286). `_DOC_TITLE`은 별표·서류제출대상자 선정 절까지 잡아 건너뜀 표시에만 쓴다
+_DOC_LIST_TITLE = re.compile(r"(?:제출|구비|첨부|입증|접수|기본|신청|심사)\s*서류")
+DOC_BUNDLE_PREFIX = "DOC-"
+# 서류 절의 상위 제목 아래 공통 안내. "공고일 이후 발급한 서류만 인정"이 표 밖에 있다(제주 -0048)
+_DOC_COMMON = re.compile(r"발급|미제출")
+_DOC_COMMON_MAX_CHARS = 300  # 긴 안내(MyMy 소개 표)는 넣지 않는다
+# 전환 기준 묶음(공고당 1개, 286): 공고문과 첨부에서 전환 문형이 있는 조항만 모은다. 제주는 한도가
+# Q&A에만 있다. 없으면 부르지 않는다(규정이 없는 공고는 만들지 않는다)
+CONVERSION_BUNDLE_ID = "CONVERSION"
+CONVERSION_MAX_CHARS = 12000
+_CONVERSION = re.compile(
+    r"전환\s*(?:보증금|이율|이자율|한도)|보증금\s*전환|상호\s*전환"
+    r"|보증금.{0,10}월\s*임대료.{0,12}전환|전환가능"
+)
 # 안내 절 안의 일정 줄: "■ 신청기간 : …", "○ 서류심사대상자 발표 : …", "입주대상자 선정안내 : …"
 _SCHEDULE_LINE = re.compile(
     r"^[\s■□○◯▶▷•\-]*(?:신청|접수|청약|모집)\s*(?:기간|일정|일시)\s*[:：]"
@@ -206,15 +221,21 @@ def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()
     _promote_schedule_guides(bundles, index)
     bundles = _split_long_data(bundles, index)
     selection = _build_selection_bundle(bundles, index)
-    for bundle in bundles:
+    documents = _build_doc_bundles(bundles, index, notice.document_kind)
+    conversion = _build_conversion_bundle(index)
+    for bundle in [*bundles, *documents]:
         bundle.text = _render_bundle(bundle, index)
         bundle.evidence_ids = frozenset(
             cid
             for top in [*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)]
             for cid in index.list_descendant_ids(top)
         )
+    bundles += documents
+    if conversion is not None:
+        conversion.text = _render_collected(conversion, "전환 기준에 관한 조항", index)
+        bundles.append(conversion)
     if selection is not None:
-        selection.text = _render_selection(selection, index)
+        selection.text = _render_collected(selection, "선정에 관한 조항", index)
         bundles.append(selection)
     return bundles
 
@@ -259,9 +280,83 @@ def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | No
     )
 
 
-def _render_selection(bundle: Bundle, index: _Index) -> str:
+def _build_doc_bundles(
+    bundles: list[Bundle], index: _Index, notice_kind: DocumentKind
+) -> list[Bundle]:
+    """서류 목록 절마다 서류 추출 묶음을 만든다.
+
+    참조는 상위 제목의 공통 안내만 붙인다(명시 참조인 별표 1은 4만 자가 넘는다).
+    """
+    return [
+        replace(
+            bundle,
+            bundle_id=f"{DOC_BUNDLE_PREFIX}{bundle.bundle_id}",
+            kind_basis=DOC_BUNDLE_PREFIX,
+            attachments=_list_doc_common(bundle, index, notice_kind),
+            unresolved_refs=[],
+            skip_reason=None,
+        )
+        for bundle in bundles
+        if _is_doc_list(bundle)
+    ]
+
+
+def _list_doc_common(bundle: Bundle, index: _Index, notice_kind: DocumentKind) -> list[Attachment]:
+    """제목 경로가 이 묶음 경로의 앞부분인 조항 중 발급·미제출을 말하는 짧은 안내."""
+    path = bundle.section_path
+    return [
+        Attachment(clause.clause_id, "서류 절 공통 안내")
+        for clause in index.list_blocks(notice_kind)
+        if clause.section_path
+        and len(clause.section_path) < len(path)
+        and path[: len(clause.section_path)] == clause.section_path
+        and len(clause.text) <= _DOC_COMMON_MAX_CHARS
+        and _DOC_COMMON.search(clause.text)
+    ]
+
+
+def _is_doc_list(bundle: Bundle) -> bool:
+    """건너뛴 서류 묶음은 제목 경로로, 조건 묶음은 마지막 제목으로 본다(전북 "추가 입증서류")."""
+    if bundle.clause_kind == ClauseKind.DATA and (bundle.skip_reason or "").startswith("서류"):
+        return bool(_DOC_LIST_TITLE.search(" ".join(bundle.section_path)))
+    if bundle.clause_kind == ClauseKind.CONDITION and bundle.section_path:
+        return bool(_DOC_LIST_TITLE.search(bundle.section_path[-1]))
+    return False
+
+
+def _build_conversion_bundle(index: _Index) -> Bundle | None:
+    """전환 문형이 있는 조항을 공고문·첨부에서 모은다. 공고문을 먼저 봐 상한에 밀리지 않는다."""
+    picked: list[str] = []
+    total = 0
+    for groups in index.blocks.values():
+        for group in groups:
+            for clause in group:
+                ids = index.list_descendant_ids(clause.clause_id)
+                text = "\n".join(index.clauses[i].text for i in ids)
+                if not _CONVERSION.search(text):
+                    continue
+                if total + len(text) > CONVERSION_MAX_CHARS:
+                    logger.warning("전환 기준 묶음이 상한을 넘어 %s를 넣지 않음", clause.clause_id)
+                    continue
+                picked.append(clause.clause_id)
+                total += len(text)
+    if not picked:
+        return None
+    pages = {index.clauses[i].page_index for i in picked}
+    return Bundle(
+        bundle_id=CONVERSION_BUNDLE_ID,
+        clause_kind=ClauseKind.DATA,
+        kind_basis=CONVERSION_BUNDLE_ID,
+        section_path=["전환 기준"],
+        page_indexes=sorted(p for p in pages if p is not None),
+        clause_ids=picked,
+        evidence_ids=frozenset(i for cid in picked for i in index.list_descendant_ids(cid)),
+    )
+
+
+def _render_collected(bundle: Bundle, title: str, index: _Index) -> str:
     """조항마다 원래 절 제목을 붙인다(계층·공급구분을 알아야 경로를 고른다)."""
-    lines = [f"## {bundle.bundle_id} 선정에 관한 조항"]
+    lines = [f"## {bundle.bundle_id} {title}"]
     section: list[str] | None = None
     for clause_id in bundle.clause_ids:
         path = index.clauses[clause_id].section_path
@@ -275,11 +370,12 @@ def _render_selection(bundle: Bundle, index: _Index) -> str:
 def relabel_clause_kinds(clauses: Iterable[Clause], bundles: Sequence[Bundle]) -> list[Clause]:
     """묶음 분류로 본문 조항(하위 항목·표 행 포함)의 clause_kind를 덮어쓴다(P3).
 
-    선정방식 묶음은 다른 묶음의 조항을 모은 것이라 보지 않는다(안내 조항이 조건으로 덮인다).
+    선정방식·서류·전환 기준 묶음은 다른 묶음의 조항을 쓰므로 보지 않는다(안내 조항이 조건으로
+    덮인다).
     """
     kind_of: dict[str, ClauseKind] = {}
     for bundle in bundles:
-        if bundle.bundle_id == SELECTION_BUNDLE_ID:
+        if bundle.kind_basis in (SELECTION_BUNDLE_ID, DOC_BUNDLE_PREFIX, CONVERSION_BUNDLE_ID):
             continue
         for cid in bundle.clause_ids:
             kind_of[cid] = bundle.clause_kind

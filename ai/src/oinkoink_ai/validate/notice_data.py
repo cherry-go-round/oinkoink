@@ -32,6 +32,8 @@ from oinkoink_ai.extract.rules import DataExtraction
 from oinkoink_ai.schema.codes import SupplyClass, ValueStatus
 from oinkoink_ai.schema.models import (
     ApplyTrack,
+    ConversionRule,
+    DocRequirement,
     RecruitUnit,
     RentCondition,
     ScheduleItem,
@@ -67,6 +69,8 @@ class NoticeData:
     rent_conditions: list[RentCondition] = field(default_factory=list)
     schedule_items: list[ScheduleItem] = field(default_factory=list)
     selection_methods: list[SelectionMethod] = field(default_factory=list)
+    doc_requirements: list[DocRequirement] = field(default_factory=list)  # notice_docs가 채운다
+    conversion_rules: list[ConversionRule] = field(default_factory=list)
     marks: list[str] = field(default_factory=list)
 
 
@@ -211,9 +215,15 @@ class _Finisher:
         return track
 
 
-def _merge_same_keys[T: (SupplyAllocation, RentCondition, ScheduleItem)](
-    objects: list[T], id_field: str, report: NoticeData
-) -> list[T]:
+def _merge_same_keys[
+    T: (
+        SupplyAllocation,
+        RentCondition,
+        ScheduleItem,
+        DocRequirement,
+        ConversionRule,
+    )
+](objects: list[T], id_field: str, report: NoticeData) -> list[T]:
     """같은 natural_key: 내용이 같으면 앞의 것에 근거를 합치고, 다르면 뒤의 것에 해시를 붙인다."""
     kept: list[T] = []
     first_by_key: dict[str, int] = {}

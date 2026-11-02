@@ -9,9 +9,10 @@
 - id는 묶음 안 임시 키(R1·LT1·HS1)다. 공고 단위 id는 변환 때 붙인다.
 - 코드값 칸도 enum이 아니라 문자열로 받는다. enum까지 넣으면 GMS가 같은 오류(400)로 거절했다(10/28).
   허용 값은 지시문에 `CODE_FIELDS`로 넣고, 스키마 모델이 변환 때 검사한다(틀리면 SCHEMA_INVALID).
-- 출력은 세 가지다. 조건 묶음은 `LLMExtraction`(규칙·세대범위·값참조표), 데이터 묶음은
+- 출력은 다섯 가지다. 조건 묶음은 `LLMExtraction`(규칙·세대범위·값참조표), 데이터 묶음은
   `LLMDataExtraction`(모집단위·공급 배정·임대조건·일정, 230), 선정방식은 공고당 1회
-  `LLMSelectionExtraction`(230)이다.
+  `LLMSelectionExtraction`(230), 서류 절은 `LLMDocExtraction`, 전환 기준은 공고당 1회
+  `LLMConversionExtraction`(286)이다.
 """
 
 from enum import StrEnum
@@ -19,12 +20,19 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict
 
 from oinkoink_ai.schema.codes import (
+    AcquireType,
     Certainty,
+    ConversionDirection,
+    ConversionLimitKind,
+    ConversionTargetKind,
     DateStatus,
+    DocStage,
     EffectKind,
     FactSource,
     Grade,
     HouseholdItem,
+    IssueAnchor,
+    IssueWindowKind,
     JudgmentMethod,
     LookupTableKind,
     LookupTableOrigin,
@@ -34,6 +42,7 @@ from oinkoink_ai.schema.codes import (
     RecruitUnitKind,
     RentAttachKind,
     RentStructure,
+    RequirementGroup,
     RuleStage,
     ScheduleEvent,
     SelectionStep,
@@ -218,6 +227,68 @@ class LLMSelectionExtraction(_Strict):
     selection_methods: list[LLMSelectionMethod]
 
 
+class LLMDocRequirement(_Strict):
+    """서류 1개. 자주 안 쓰는 칸은 grammar 크기 때문에 `detail_json` 하나로 받는다(선정방식처럼)."""
+
+    name: str  # 짧은 서류명. 예: 주민등록등본
+    source_label: str  # 원문 표기
+    subject: str  # 서류의 대상자. natural_key에 넣는다
+    apply_track_label: str  # 경로 키. 모든 경로에 같으면 ""
+    doc_stage: str
+    acquire_types: list[str]
+    condition_json: str  # 낼 사람의 조건식. 모든 신청자이거나 ENGINE이 아니면 ""
+    method: str
+    self_check_question: str  # SELF_CHECK일 때 예·아니오 질문. 아니면 ""
+    supports_topic_codes: list[str]  # 증빙하는 사실. P6b가 규칙 id로 푼다
+    detail_json: str  # 아래 칸 중 원문에 있는 것만 담은 JSON 객체 문자열. 없으면 "{}"
+    evidence_clause_ids: list[str]
+
+
+# detail_json 칸(지시문에 넣는다)
+DOC_DETAIL_FIELDS = {
+    "requirement_group": "COMMON(공통)·ELIGIBILITY(자격 입증)·EXTRA(해당자)·POST_SELECTION(선정뒤)",
+    "reason_text": "낼 사람의 조건 원문 요약(문자열)",
+    "per_member": "대상자별로 내는 방식 원문(문자열). 예: 세대구성원 각각",
+    "copies": "부수(정수)",
+    "issue_anchor": "발급 기준일 종류",
+    "issue_window": "발급 기준 {kind, days, base_date}",
+    "issuer": "발급처(문자열)",
+    "online_issue": "온라인 발급처·방법 원문(문자열)",
+    "fill_rules": "작성 방법 원문(문자열)",
+    "submit_methods": "제출 방법 원문(문자열)",
+    "disqualify_notes": "미제출·잘못 낸 경우 불이익 원문(문자열)",
+    "lead_time_note": "발급에 걸리는 기간 원문(문자열)",
+    "lead_time_days": "발급에 걸리는 일수(정수)",
+    "issue_notes": "그 밖의 발급 유의사항 원문(문자열)",
+    "form_label": "양식 번호·이름 원문(문자열). 예: [별지 제1호]",
+}
+
+
+class LLMDocExtraction(_Strict):
+    doc_requirements: list[LLMDocRequirement]
+
+
+class LLMConversionRule(_Strict):
+    """보증금·월임대료 전환 기준 1개. 방향마다 하나다."""
+
+    applies_to_kind: str
+    applies_to_ref: str  # 모집단위 이름·주택형 원문. NOTICE면 ""
+    applies_if_key: str  # 늘 적용이면 "ALL"
+    direction: str
+    annual_rate: str  # 연 전환이율 소수. 예: "0.06". 공고가 정하지 않으면 ""
+    step_amount: str  # 전환 단위 원 단위 정수. 없으면 ""
+    limit_kind: str  # 한도 종류. 없으면 ""
+    limit_value: str  # 비율은 소수, 개월은 수. 표에 있으면 표 조항 id
+    rent_floor: str  # 월임대료 하한 원 단위 정수. 없으면 ""
+    formula_text: str  # 계산식 원문
+    rounding: str  # 끝수 처리. 원문에 없으면 NOT_STATED
+    evidence_clause_ids: list[str]
+
+
+class LLMConversionExtraction(_Strict):
+    conversion_rules: list[LLMConversionRule]
+
+
 # 코드값 칸 → 허용 값. 지시문에 넣는다
 CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
     "rules.stage": RuleStage,
@@ -253,6 +324,29 @@ DATA_CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
 }
 
 
+DOC_CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
+    "doc_requirements.subject": MemberRelation,
+    "doc_requirements.doc_stage": DocStage,
+    "doc_requirements.acquire_types": AcquireType,
+    "doc_requirements.method": JudgmentMethod,
+    "detail_json.requirement_group": RequirementGroup,
+    "detail_json.issue_anchor": IssueAnchor,
+    "detail_json.issue_window.kind": IssueWindowKind,
+}
+
+CONVERSION_CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
+    "conversion_rules.applies_to_kind": ConversionTargetKind,
+    "conversion_rules.direction": ConversionDirection,
+    "conversion_rules.limit_kind": ConversionLimitKind,
+}
+
+
 def list_code_values(field: str) -> list[str]:
-    codes = CODE_FIELDS.get(field) or DATA_CODE_FIELDS.get(field) or SELECTION_CODE_FIELDS[field]
+    codes = (
+        CODE_FIELDS.get(field)
+        or DATA_CODE_FIELDS.get(field)
+        or SELECTION_CODE_FIELDS.get(field)
+        or DOC_CODE_FIELDS.get(field)
+        or CONVERSION_CODE_FIELDS[field]
+    )
     return list(codes) if isinstance(codes, tuple) else [c.value for c in codes]

@@ -214,8 +214,82 @@ def test_guide_bundles_are_not_extracted(jeju_run) -> None:
     assert not bundle_ids & {"B09", "B13", "B14", "B21", "B22", "B23"}
     # 서류 제출·통보 절차 문장으로만 올라오던 주택 범위·자산 산정 상세도 뺀다
     assert not bundle_ids & {"B18", "B19"}
-    # 조건 5개 + 데이터 3개(모집일정·임대조건·공급일정) + 선정방식 1개. 서류 묶음(B10·B11)은 286
-    assert bundle_ids == {"B01", "B04", "B06", "B07", "B15", "B02", "B03", "B08", "SELECTION"}
+    # 조건 5개 + 데이터 3개(모집일정·임대조건·공급일정) + 선정방식 + 서류 절 2개 + 전환 기준(286)
+    assert bundle_ids == {
+        "B01",
+        "B04",
+        "B06",
+        "B07",
+        "B15",
+        "B02",
+        "B03",
+        "B08",
+        "SELECTION",
+        "DOC-B10",
+        "DOC-B11",
+        "CONVERSION",
+    }
+
+
+def test_doc_and_conversion_bundles_reach_result() -> None:
+    """서류 절·전환 기준 묶음의 출력이 결과·처리 기록에 들어간다(286)."""
+    llm = _ReplayByBundle()
+    notice = llm._document(b"notice-pdf", DocumentKind.NOTICE)
+    qna = llm._document(b"qna-hwpx", DocumentKind.QNA)
+    bundles = {b.bundle_id: b for b in build_bundles(notice, [qna])}
+    doc_bundle = bundles["DOC-B10"]
+    doc = {
+        "name": "주민등록등본",
+        "source_label": "주민등록표등본",
+        "subject": "SELF",
+        "apply_track_label": "",
+        "doc_stage": "REVIEW",
+        "acquire_types": ["EXTERNAL_ISSUE"],
+        "condition_json": "",
+        "method": "ENGINE",
+        "self_check_question": "",
+        "supports_topic_codes": ["RESIDENCE"],
+        "detail_json": "{}",
+        "evidence_clause_ids": [doc_bundle.clause_ids[0]],
+    }
+    conversion = {
+        "applies_to_kind": "NOTICE",
+        "applies_to_ref": "",
+        "applies_if_key": "ALL",
+        "direction": "DEPOSIT_INCREASE",
+        "annual_rate": "0.06",
+        "step_amount": "100000",
+        "limit_kind": "",
+        "limit_value": "",
+        "rent_floor": "",
+        "formula_text": "",
+        "rounding": "NOT_STATED",
+        "evidence_clause_ids": ["C-b40127b8-0020"],
+    }
+    usage = {"input_tokens": 1000, "output_tokens": 100}
+    for bundle_id, output in (
+        ("DOC-B10", {"doc_requirements": [doc]}),
+        ("CONVERSION", {"conversion_rules": [conversion]}),
+    ):
+        llm.records[bundles[bundle_id].text] = [
+            {"output": output, "stop_reason": "end_turn", "usage": usage, "request_id": "req"}
+        ]
+    deps = _deps(llm=llm)
+
+    run = run_notice(_source(), deps)
+
+    [saved_doc] = run.result.doc_requirement
+    assert saved_doc.natural_key == "주민등록등본|SELF|REVIEW|COMMON"
+    assert saved_doc.apply_track_id is None  # 경로가 1개인 공고는 공통이다
+    assert saved_doc.supports_rule_ids is None or all(
+        r.startswith("R-") for r in saved_doc.supports_rule_ids
+    )
+    [saved_conversion] = run.result.conversion_rule
+    assert saved_conversion.natural_key == "NOTICE|DEPOSIT_INCREASE"
+    assert run.report["object_counts"]["doc_requirement"] == 1
+    assert run.report["object_counts"]["conversion_rule"] == 1
+    assert f"runs/{NV}/0/llm/DOC-B10.json" in deps.store.objects
+    assert f"runs/{NV}/0/llm/CONVERSION.json" in deps.store.objects
 
 
 def test_notice_parse_failure_saves_failed_revision() -> None:
