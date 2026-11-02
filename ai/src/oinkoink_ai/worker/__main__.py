@@ -15,6 +15,7 @@
   (`--s3`면 실제 S3)의 `raw/`에 두고 수집 결과를 `--out` JSON에 쓴다(279). 공공데이터포털·LH
   첨부 서버만 부르고 DB에는 쓰지 않는다. 손으로 실제 API를 확인할 때 쓴다.
 - `collect-sh --from … --to …`: SH 청약 게시판으로 같은 일을 한다(295). 키는 필요 없다.
+- `collect-gh --from … --to …`: GH 청약센터로 같은 일을 한다(296). 키는 필요 없다.
 """
 
 from __future__ import annotations
@@ -36,6 +37,8 @@ import psycopg
 
 from oinkoink_ai.collect import (
     AgencyCollector,
+    GHCollector,
+    GHNoticeClient,
     LHCollector,
     LHNoticeClient,
     SHCollector,
@@ -146,11 +149,12 @@ def _run_next_job(settings: Settings, connect: Connect, run_job: RunJob) -> None
 
 
 def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
-    """실제 기관 수집기(LH·SH)·S3·Upstage·GMS로 배치 하나를 돈다(294·295)."""
+    """실제 기관 수집기(LH·SH·GH)·S3·Upstage·GMS로 배치 하나를 돈다(294·295·296)."""
     store = S3ObjectStore(settings)
     with (
         LHNoticeClient(settings) as lh_client,
         SHNoticeClient(settings) as sh_client,
+        GHNoticeClient(settings) as gh_client,
         UpstageClient(settings) as upstage,
     ):
         deps = PipelineDeps(
@@ -167,6 +171,7 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
             collectors=[
                 LHCollector(lh_client),
                 SHCollector(sh_client, supply_types=list_sh_supply_types(settings)),
+                GHCollector(gh_client),
             ],
             connect=lambda: connect(settings),
             deps=deps,
@@ -259,7 +264,7 @@ def run_collect(
 ) -> int:
     """기관 공고를 받아 원본을 저장소 `raw/`에 두고 수집 결과를 `out_path`에 쓴다. DB는 안 쓴다.
 
-    `types`는 LH면 상위 유형 코드, SH면 주택임대 종류 코드다.
+    `types`는 LH면 상위 유형 코드, SH면 주택임대 종류 코드, GH면 분류 코드(비우면 전체)다.
     """
     store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
     with ExitStack() as stack:
@@ -267,6 +272,9 @@ def run_collect(
         if agency is Agency.SH:
             client = stack.enter_context(SHNoticeClient(settings))
             collector = SHCollector(client, supply_types=types)
+        elif agency is Agency.GH:
+            gh_client = stack.enter_context(GHNoticeClient(settings))
+            collector = GHCollector(gh_client, categories=types)
         else:
             lh_client = stack.enter_context(LHNoticeClient(settings))
             collector = LHCollector(lh_client, upp_types=types)
@@ -347,6 +355,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                        "06,13", "상위 유형 코드(쉼표). 06 임대, 13 주거복지"),
         "collect-sh": ("SH 공고 수집(청약 게시판만, DB 안 씀)",
                        ",".join(DEFAULT_SUPPLY_TYPES), "주택임대 종류 코드(쉼표). 07 행복주택 등"),
+        "collect-gh": ("GH 공고 수집(청약센터만, DB 안 씀)",
+                       "", "분류 코드(쉼표). 비우면 전체. 01 행복주택, 02 국민임대 등"),
     }  # fmt: skip
     for name, (help_text, default_types, types_help) in collect_helps.items():
         collect = commands.add_parser(name, help=help_text)
@@ -363,9 +373,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     settings = get_settings()
     configure_logging(settings.log_level, settings.list_secret_values())
-    if args.command in ("collect-lh", "collect-sh"):
+    if args.command in collect_helps:
         return run_collect(
-            Agency.SH if args.command == "collect-sh" else Agency.LH,
+            Agency(args.command.removeprefix("collect-").upper()),
             args.start,
             args.end,
             settings=settings,

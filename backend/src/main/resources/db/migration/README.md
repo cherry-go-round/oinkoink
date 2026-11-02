@@ -27,6 +27,7 @@ V<yyyyMMddHHmm>__<설명>.sql
 - `supply_type_key`는 AI 추출 계약의 `product_key`와 같게 쓴다. AI 저장 코드는 공고를 저장할 때만 같은 키의 매핑에 연결하므로, 매핑을 추가하는 파일에서 이미 저장된 공고도 함께 연결한다(첫 파일의 `UPDATE` 참고).
 - `judgment_enabled`는 기본 `false`로 넣는다. 판정을 여는 유형은 실제 추출 규칙으로 판정을 대조한 결과(S15P31A303-283 등)를 근거로 새 파일에서 켠다. 개발 서버에서 확인용으로 켤 때는 소유자 계정으로 바꾸고 해당 티켓의 결과 문서에 남긴다.
 - SH(295): `V202611012300__set_sh_supply_type_codes.sql`이 SH 행의 `source_codes_json`(게시판 주택임대 종류 코드 `splyTy`)을 채우고 신혼·신생아 매입임대Ⅰ·Ⅱ·영구임대 3행을 더한다. 나머지 SH 유형은 S15P31A303-307.
+- GH(296): `V202611021800__set_gh_supply_type_codes.sql`이 GH 행의 `source_codes_json`(목록 유형 이름 `bizTyNm`)을 채운다. 공공임대는 행을 더하지 않아 미분류로 남는다.
 
 ## 계정과 권한 (S15P31A303-158)
 
