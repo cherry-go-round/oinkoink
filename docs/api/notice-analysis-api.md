@@ -1,7 +1,7 @@
 # S0 공고 상세 · 판정·근거 API 요약 명세
 
 - 버전: v0.3
-- 기준일: 2026-10-30
+- 기준일: 2026-10-30 (11/02 이름 변경 반영)
 - 대상: 공고 상세 「내 분석」 화면(기획 4.3·4.5·4.6·4.8 부분)의 FE-BE API
 
 ## 사용 원칙
@@ -10,7 +10,7 @@
 - 엔드포인트·필드·코드 이름은 FE와 BE가 합의했다. 바뀌는 내용이 생기면 그때그때 공유하고, 공유된 변경은 이 파일에 반영한다.
 - 화면 문구나 화면 구조를 이 문서와 똑같이 맞추라는 뜻은 아니다. 해당 화면을 실제 데이터로 구현할 수 있는지 확인하는 기준으로 쓴다.
 - BE 구현·저장 구조와 맞지 않거나 더 적절한 방식이 있으면 이 문서를 고치고 변경 사항을 공유한다.
-- [열린 결정](#15-열린-결정)에 있는 항목과 본문의 `검토 필요`·`미정` 항목은 확정 전에 추측으로 구현하지 않고 담당자에게 묻는다.
+- [결정 기록](#16-결정-기록)의 "답변에서 새로 나온 것"과 본문의 `검토 필요`·`미정` 항목은 확정 전에 추측으로 구현하지 않고 담당자에게 묻는다.
 - 이 문서는 목표 계약이다. 현재 백엔드 구현(예: `GET /api/notices/{noticeVersionId}/judgment`)과 경로·응답 모양이 다를 수 있다.
 
 이 버전은 **화면 문장은 FE가 생성한다**는 결정과 추출·판정 담당 답변(10/30)을 반영했다.
@@ -27,6 +27,23 @@
 - 예비입주자 기간 코드 수정(`MONTHS`, `WINNER_ANNOUNCE`)
 - 근거 위치의 표 행·엑셀 행 모양을 추출 데이터에 맞춤
 
+### 11/02 용어사전·추출 코드에 맞춘 것
+
+BE 구현 전 이름 변경이다. 용어는 [0.1](#01-용어) 참고.
+
+- 자격 판정 이름을 용어사전 영문(Assessment)으로 통일: `/analysis` → `/assessment`, `/me/evaluations/{evaluationId}` → `/me/assessments/{assessmentId}`, `judgmentState` → `assessmentState`, `JUDGMENT_NOT_FOUND` → `ASSESSMENT_NOT_FOUND`, `EVALUATION_NOT_FOUND` → `ASSESSMENT_RECORD_NOT_FOUND`. 용어사전의 「공고 분석 결과」(공고 추출 결과)와 이름이 겹치지 않게 했다
+- 「신청 경로」·「경로」·「유형」을 용어사전의 「신청 구분」으로 통일. 필드 이름 `track`은 유지
+- `nextAction` → `linkAction`: 용어사전 「다음 행동」(신청 상태별 할 일 안내)과 이름이 겹쳐서
+- `assessmentState` 값 `READY` → `JUDGED`, `UNSUPPORTED` → `NOT_SUPPORTED`: develop에 머지된 BE 코드(-176)와 맞춤. 용어사전 판정 처리 축에는 두 값이 아직 없다
+- `noticeDate` 설명을 「공고 버전」에서 「공고일」로 바로잡음
+- 13장에 종합 결과 표 추가, 14장 정상 상태 목록을 종합 결과·판정 처리로 나눔
+- 문서 `kind`·`format`을 추출 코드에 맞춤(`ANNEX` → `APPENDIX` 등). `document.label`을 빼고 기관 라벨 원문 `categoryLabel`(없으면 `null`)로 바꿈. 표시명은 FE가 `kind`로 만든다
+- A10 공고 첨부 목록(`GET /notices/{noticeId}/files`, NTC-07) 추가. `openAction` 값을 `PDF_VIEWER`·`DOWNLOAD`·`EXTERNAL_LINK`로 정함(A7·A8 공통). 이후 장 번호가 하나씩 밀림(위 13·14장은 지금 14·15장)
+
+### 11/02 BE 결정 (-352)
+
+열린 결정을 정해 본문에 반영하고 15장 「열린 결정」을 「결정 기록」으로 바꿨다(A10이 들어오며 16장). A2 동기, A1 재사용 기준, `assessmentId` 형식(`{판정 기록 ID}:{trackId}`), `checkGuide`는 v1 `null`, 전환 대상 ID는 추출 코드가 채운 뒤 BE가 `trackId`로 바꿈, A7은 판정 기록의 공고 버전·A8은 현재 공고 버전 기준. AI 답변: `topic_code` 둠, 기준표 칸 1차 없음, 선정 단계 코드 8개 고정, 전환 대상 ID 추출 코드로 연결(DB 마이그레이션 없음).
+
 ---
 
 ## 0. 담당 표기
@@ -40,34 +57,47 @@
 | `FE` | 코드·값을 화면 표기로 바꾸고 문장을 생성 |
 | `검토 필요` | 담당자 검토 또는 관련 데이터 확인이 필요한 항목 |
 
+## 0.1 용어
+
+API 이름은 용어사전의 뜻을 따른다.
+
+| API 이름 | 용어사전 | 비고 |
+| --- | --- | --- |
+| `assessment` | 자격 판정(Eligibility Assessment)·판정 기록(Assessment Record) | 공고 추출 결과인 「공고 분석 결과」와 다르다 |
+| `track` | 신청 구분(Housing Application Category) | API에서는 짧게 `track`으로 쓴다 |
+| `noticeDate` | 공고일(Notice Date) | 날짜다. 판본인 공고 버전과 다르다 |
+| `linkAction` | 없음(화면 연결 동작) | 추가 질문·근거 보기로 잇는 값. 용어사전의 「다음 행동」(신청 상태별 할 일 안내)과 다르다 |
+
 ## 1. 전체 API 구조
 
 | ID | Method | Endpoint | 역할 |
 | --- | --- | --- | --- |
-| A1 | `GET` | `/me/notices/{noticeId}/analysis` | 기존 판정 조회 |
-| A2 | `POST` | `/me/notices/{noticeId}/analysis` | 판정 실행 및 저장 |
-| A3 | `GET` | `/me/evaluations/{evaluationId}/conditions` | 선택 경로의 조건별 판정 조회 |
-| A4 | `GET` | `/me/evaluations/{evaluationId}/ranking` | 선택 경로의 순위·가점 조회 |
+| A1 | `GET` | `/me/notices/{noticeId}/assessment` | 기존 판정 조회 |
+| A2 | `POST` | `/me/notices/{noticeId}/assessment` | 판정 실행 및 저장 |
+| A3 | `GET` | `/me/assessments/{assessmentId}/conditions` | 선택 신청 구분의 조건별 판정 조회 |
+| A4 | `GET` | `/me/assessments/{assessmentId}/ranking` | 선택 신청 구분의 순위·가점 조회 |
 | A5 | `GET` | `/notices/{noticeId}/selection-methods` | 공고의 선정 방식 조회 |
-| A6 | `PUT` | `/me/notices/{noticeId}/my-track` | 내 신청 경로 지정 |
-| A7 | `GET` | `/me/evaluations/{evaluationId}/evidences` | 내 판정에 사용된 근거 조회 |
-| A8 | `GET` | `/notices/{noticeId}/evidences` | 공고 자체의 경로·선정 방식 근거 조회 |
+| A6 | `PUT` | `/me/notices/{noticeId}/my-track` | 내 신청 구분 지정 |
+| A7 | `GET` | `/me/assessments/{assessmentId}/evidences` | 내 판정에 사용된 근거 조회 |
+| A8 | `GET` | `/notices/{noticeId}/evidences` | 공고 자체의 신청 구분·선정 방식 근거 조회 |
 | A9 | `GET` | `/files/{fileId}/access` | 원문 파일 접근 정보 조회 |
+| A10 | `GET` | `/notices/{noticeId}/files` | 공고 첨부 목록 조회 |
 
 ### 1.1 기본 호출 흐름
 
 ```text
 공고 상세 진입
    │
-   ├─ A1 GET analysis
+   ├─ A1 GET assessment
    │      │
    │      ├─ 200 → 기존 판정 사용
+   │      │        (NOT_EVALUATED·NOT_SUPPORTED도 200으로 바로 답한다)
    │      │
-   │      └─ 404 JUDGMENT_NOT_FOUND
+   │      └─ 404 ASSESSMENT_NOT_FOUND
    │                  ↓
-   │             A2 POST analysis
+   │             A2 POST assessment
    │                  ↓
-   │        tracks[].evaluationId
+   │        tracks[].assessmentId
    │                  │
    │            ┌─────┴─────┐
    │            ↓           ↓
@@ -81,11 +111,15 @@
 ```text
 조건 / 순위 / 가점 근거
         ↓
-A7 evaluation evidences
+A7 assessment evidences
 
-신청 경로 / 선정 방식 근거
+신청 구분 / 선정 방식 근거
         ↓
 A8 notice evidences
+
+공고 첨부 목록
+        ↓
+A10 notice files
 
 원문 열기
         ↓
@@ -98,10 +132,10 @@ A9 files/access
 판정 계산 = 공고당 한 번
 ```
 
-A2에서 공고의 모든 신청 경로를 한 번에 판정한다.
+A2에서 공고의 모든 신청 구분을 한 번에 판정한다.
 
 ```text
-컴포넌트 조회 = evaluationId 기준
+컴포넌트 조회 = assessmentId 기준
 ```
 
 A3/A4/A7은 판정을 다시 실행하지 않고 **저장된 판정 기록을 읽는다.**
@@ -110,45 +144,38 @@ A3/A4/A7은 판정을 다시 실행하지 않고 **저장된 판정 기록을 �
 A5/A8 = 공고 데이터
 ```
 
-선정 방식과 신청 경로/선정 방식 근거는 사용자 판정과 무관하다.
+선정 방식과 신청 구분/선정 방식 근거는 사용자 판정과 무관하다.
 
 ---
 
-## 2. BE 검토: A3/A4 조회 단위
+## 2. A3/A4 조회 단위
 
-현재 문서는 아래 **A안**으로 작성되어 있다.
+**A안으로 정했다(-352).** 판정 기록은 공고당 한 행이고 모든 신청 구분의 결과가 그 안에 있다. 그래서 `assessmentId`는 기록 ID와 신청 구분 ID를 이은 문자열이다(4장 `assessmentId`). FE -325·-326이 이 경로로 연동했다.
 
-### A안 — 현재 문서
+### A안 — 채택
 
 ```text
 A1
  ↓
-경로별 evaluationId
+신청 구분별 assessmentId
 
-사용자가 청년 경로 선택
+사용자가 청년 신청 구분 선택
  ↓
-GET /me/evaluations/{청년 evaluationId}/conditions
-GET /me/evaluations/{청년 evaluationId}/ranking
+GET /me/assessments/{청년 assessmentId}/conditions
+GET /me/assessments/{청년 assessmentId}/ranking
 ```
 
-즉 **유형 하나를 선택할 때 그 유형의 판정을 읽는다.**
+즉 **신청 구분 하나를 선택할 때 그 신청 구분의 판정을 읽는다.**
 
-### B안 — 논의 가능
+### B안 — 채택하지 않음
 
 ```text
 공고 하나
  ↓
-모든 유형의 conditions / ranking을 한 번에 조회
+모든 신청 구분의 conditions / ranking을 한 번에 조회
 ```
 
-현재 A안으로 작성했으며, BE 검토 과정에서 더 적절한 구조가 있으면 문서에 반영한다.
-
-> **BE 검토 필요**
->
-> - 현재처럼 `evaluationId`별 컴포넌트 조회가 저장 구조/티켓 분담에 적합한지
-> - 공고 단위로 모든 유형을 한 번에 읽는 편이 더 적합한지
->
-> 이 문서의 나머지 API 설명은 **현재 초안인 A안 기준**이다.
+신청 구분을 바꿀 때마다 필요한 것만 읽는 A안이 FE 연동과 맞고, 저장 구조를 바꾸지 않아도 된다.
 
 ---
 
@@ -322,14 +349,38 @@ FE:
 ### Endpoint
 
 ```text
-GET  /me/notices/{noticeId}/analysis
-POST /me/notices/{noticeId}/analysis
+GET  /me/notices/{noticeId}/assessment
+POST /me/notices/{noticeId}/assessment
 ```
 
 ### 역할
 
-- **GET**: 현재 사용자 입력·공고 버전·규칙 기준으로 **재사용 가능한 기존 판정**을 찾는다.
-- **POST**: 판정이 없다면 BE가 저장된 입력을 모아 Python 판정을 실행하고 결과를 저장한다.
+- **GET**: 현재 사용자 입력·공고 버전·규칙 기준으로 **재사용 가능한 기존 판정**을 찾는다. Python 판정을 부르지 않는다.
+- **POST**: 판정이 없다면 BE가 저장된 입력을 모아 Python 판정을 실행하고 결과를 저장한다. **동기로 처리한다**(-352). 판정 API 응답 시간 상한이 1.5초다.
+
+#### 재사용 기준 (-352)
+
+판정 기록 재사용 키(-236)가 같으면 재사용한다. 키에 들어가는 것:
+
+- 회원, 프로필 입력 버전
+- 공고 버전, 규칙 재생성 차수, 스키마 버전, 엔진 버전
+- 판정 요청 본문(세대원, 신청 이력, 지정 신청 구분, 공고별 답변, 선택값, 자가 확인 답)
+
+신청일 기준 판정(`uses_apply_date`)이면 같은 KST 날짜에만 재사용한다. 하나라도 다르면 GET은 `404 ASSESSMENT_NOT_FOUND`다. 내 신청 구분(A6)을 바꿔도 요청 본문이 바뀌므로 재판정한다.
+
+GET이 바로 200으로 답하는 상태:
+
+| 상태 | 조건 |
+| --- | --- |
+| `JUDGED` | 재사용할 수 있는 기록이 있음 |
+| `NOT_EVALUATED` | 프로필이 없음 |
+| `NOT_SUPPORTED` | 판정을 열지 않은 상품 |
+
+`UPDATING`·`FAILED`는 POST가 판정 API를 불렀을 때 나온다. `UPDATING`은 판정이 오래 걸려서가 아니라 **공고 쪽이 분석·정정 반영 중**(판정 API `NOT_READY`)일 때다. 같은 공고의 이전 기록이 있으면 `freshness: PREVIOUS`로 그 결과를 함께 내린다.
+
+#### 동시 POST (-352)
+
+같은 기준의 POST가 동시에 들어오면 판정 기록이 두 건 생길 수 있고, v1은 이를 허용한다. 기록은 추가만 하고 고치지 않으며, 같은 기준이면 결과가 같고, GET은 최신 1건을 읽는다.
 
 ### Request
 
@@ -343,13 +394,13 @@ Body 없음.
 
 > `BE`
 >
-> 판정에 필요한 사용자 프로필, 공고별 답변, 신청 이력, 지정 경로 등은 서버에서 조회해 판정 입력으로 만든다.
+> 판정에 필요한 사용자 프로필, 공고별 답변, 신청 이력, 지정 신청 구분 등은 서버에서 조회해 판정 입력으로 만든다.
 
 ### Response
 
 ```json
 {
-  "judgmentState": "READY",
+  "assessmentState": "JUDGED",
   "freshness": "CURRENT",
   "retryAfterSeconds": null,
   "defaultTrack": {
@@ -364,11 +415,11 @@ Body 없음.
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
-| `judgmentState` | `BE` | 판정 기록/처리 상태를 API 상태로 반환 |
+| `assessmentState` | `BE` | 판정 기록/처리 상태를 API 상태로 반환 |
 | `freshness` | `BE` | `CURRENT` / `PREVIOUS` |
-| `retryAfterSeconds` | `BE` | `UPDATING`일 때 재조회 간격 |
-| `defaultTrack` | `BE` | 처음 화면에 보여 줄 경로 |
-| `tracks[]` | `DB + AI + BE` | 공고 경로 + 판정 요약 조합 |
+| `retryAfterSeconds` | `BE` | `UPDATING`일 때 재조회 간격. 30초, 그 밖에는 `null` |
+| `defaultTrack` | `BE` | 처음 화면에 보여 줄 신청 구분 |
+| `tracks[]` | `DB + AI + BE` | 공고 신청 구분 + 판정 요약 조합 |
 
 #### `defaultTrack`
 
@@ -381,9 +432,9 @@ Body 없음.
 
 | `source` | 조건 |
 | --- | --- |
-| `MY_TRACK` | 사용자가 경로를 지정함 |
-| `FIRST_MATCH` | 지정 경로 없음 + 해당 가능한 경로 있음 |
-| `ALL` | 해당 가능한 경로가 없거나 판정 전 |
+| `MY_TRACK` | 사용자가 신청 구분을 지정함 |
+| `FIRST_MATCH` | 지정 신청 구분 없음 + 해당 가능한 신청 구분 있음 |
+| `ALL` | 해당 가능한 신청 구분이 없거나 판정 전 |
 
 ### `tracks[]`
 
@@ -406,25 +457,31 @@ Body 없음.
   "eligibleUnitCount": 1,
   "totalUnitCount": 1,
   "isMyTrack": true,
-  "evaluationId": "eval-youth-example",
+  "assessmentId": "1024:track-youth",
   "trackResult": {}
 }
 ```
 
 | 필드 | 담당 | 주석 |
 | --- | --- | --- |
-| `trackId` | `DB` | 공고의 신청 경로 ID |
+| `trackId` | `DB` | 공고의 신청 구분 ID |
 | `applicantType` | `DB` | 신청자 유형 |
 | `supplyClass` | `DB` | 일반/우선 등 공급구분 |
-| `idStatus` | `AI` | 경로 해당 여부 |
-| `result` | `AI` | 경로 종합 판정 |
+| `idStatus` | `AI` | 신청 구분 해당 여부 |
+| `result` | `AI` | 신청 구분 종합 판정 |
 | `rank` | `AI` | 순위 요약 |
 | `allocation` | `DB + BE` | 공급 배정 데이터 |
 | `eligibleUnitCount` | `AI/BE` | 판정 결과와 공급 단위를 이용한 집계 |
 | `totalUnitCount` | `DB/BE` | 전체 신청 단위 수 |
-| `isMyTrack` | `DB + BE` | 사용자 지정 경로와 비교 |
-| `evaluationId` | `DB` | 저장된 경로 판정 기록 ID |
+| `isMyTrack` | `DB + BE` | 사용자 지정 신청 구분과 비교 |
+| `assessmentId` | `DB + BE` | 저장된 판정 기록에서 이 신청 구분을 가리키는 ID. 아래 참고 |
 | `trackResult` | 혼합 | 아래 참고 |
+
+#### `assessmentId` (-352)
+
+`"{판정 기록 ID}:{trackId}"` 형식의 문자열이다(예: `1024:track-youth`). FE는 값을 해석하지 않고 A3·A4·A7 경로에 그대로 쓴다(경로에 넣을 때 인코딩). BE는 나눠서 판정 기록이 본인 것인지와 그 기록에 신청 구분이 있는지 확인하고, 아니면 `404 ASSESSMENT_RECORD_NOT_FOUND`다.
+
+판정 기록이 있으면 `NO_MATCH`를 포함한 모든 신청 구분에 `assessmentId`가 있다. 기록 안에 모든 신청 구분의 결과가 들어 있기 때문이다. 엔진이 `NO_MATCH` 신청 구분의 조건을 비워 보내면 A3는 빈 `conditions[]`를 낸다. `null`은 판정 기록이 없을 때(`NOT_EVALUATED`·`NOT_SUPPORTED`, 또는 이전 기록이 없는 `UPDATING`·`FAILED`)뿐이다.
 
 ### `tracks[].trackResult`
 
@@ -433,16 +490,16 @@ Body 없음.
   "applyUnit": "HOUSE",
   "autoTransferTrackId": null,
   "blockingConditions": [],
-  "nextAction": null
+  "linkAction": null
 }
 ```
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
 | `applyUnit` | `DB` | 신청 단위 코드 |
-| `autoTransferTrackId` | `DB + BE` | `rejected_transfer` 값을 실제 `trackId`로 변환 |
-| `blockingConditions` | `AI + BE` | `NO_MATCH`를 만든 조건. 판정 응답 `identification`에 경로 원문 표시와 비교 재료가 실린다 |
-| `nextAction` | `BE` | 추가 질문 시트 연결 |
+| `autoTransferTrackId` | `DB + BE` | 탈락 시 함께 신청되는 신청 구분의 `trackId`. 추출이 ID를 채우기 전까지 `null`(아래) |
+| `blockingConditions` | `AI + BE` | `NO_MATCH`를 만든 조건. 판정 응답 `identification`에 신청 구분 원문 표시와 비교 재료가 실린다 |
+| `linkAction` | `BE` | 추가 질문 시트 연결 |
 
 #### `autoTransferTrackId`
 
@@ -462,7 +519,11 @@ v0.2:
 }
 ```
 
-FE는 현재 경로와 전환 경로의 `supplyClass` 등을 이용해 문장을 만든다.
+FE는 현재 신청 구분과 전환 신청 구분의 `supplyClass` 등을 이용해 문장을 만든다.
+
+> **추출이 ID를 채우기 전까지 `null` (-352)**
+>
+> 지금 추출 값 `selection_method.rejected_transfer`는 원문 문자열이라 `trackId`로 확실히 잇지 못한다. 추출 코드가 같은 공급대상의 일반공급 신청 구분 ID를 채우기로 했고(AI 337), BE가 그 ID를 `trackId`로 바꾼다(16장). 못 찾으면 `null`이고, FE는 `null`이면 전환 안내를 보이지 않는다.
 
 #### `blockingConditions[]`
 
@@ -516,14 +577,14 @@ FE 고정 문구:
 
 ### A1/A2 추가 검토·확인
 
-| 확인 사항 | 담당 |
-| --- | --- |
-| POST 동기/비동기 | `BE` |
-| `404 JUDGMENT_NOT_FOUND`를 주는 정확한 재사용 기준 | `BE` |
-| 동시 POST 중복 생성 방지 | `BE` |
-| 판정 기록 없는 `NO_MATCH` 경로를 지정했을 때 세부 판정 필요 여부 | `BE` |
-| 유형 구분 조건(`type_condition`) 추출. 지금 샘플 4개는 모두 비어 있어, 채워지기 전까지는 실제 응답에서 `NO_MATCH`가 거의 나오지 않는다 | `AI(추출)` |
-| `rejected_transfer`를 `autoTransferTrackId`로 변환 가능 여부 | `BE` |
+| 확인 사항 | 담당 | 상태 |
+| --- | --- | --- |
+| POST 동기/비동기 | `BE` | 동기 (-352) |
+| `404 ASSESSMENT_NOT_FOUND`를 주는 정확한 재사용 기준 | `BE` | 재사용 키 (-352, 4장 역할) |
+| 동시 POST 중복 생성 방지 | `BE` | v1은 중복 기록 허용 (-352) |
+| `NO_MATCH` 신청 구분을 지정했을 때 세부 판정 | `BE` | 기록이 있으면 `assessmentId`를 줌 (-352) |
+| 유형 구분 조건(`type_condition`) 추출. 지금 샘플 4개는 모두 비어 있어, 채워지기 전까지는 실제 응답에서 `NO_MATCH`가 거의 나오지 않는다 | `AI(추출)` | 추출 진행 중 |
+| `rejected_transfer`를 `autoTransferTrackId`로 변환 | `BE + AI` | 추출 코드가 ID를 채우고(AI 337) BE가 `trackId`로 바꿈. 그전 `null` (16장) |
 
 ---
 
@@ -532,14 +593,12 @@ FE 고정 문구:
 ### Endpoint
 
 ```text
-GET /me/evaluations/{evaluationId}/conditions
+GET /me/assessments/{assessmentId}/conditions
 ```
 
-> **현재 A안 기준**
+> **A안 (-352)**
 >
-> 선택한 경로의 `evaluationId`를 사용한다.
->
-> 공고의 모든 유형 조건을 한 번에 반환하는 B안은 별도 논의 대상이다.
+> 선택한 신청 구분의 `assessmentId`를 사용한다(2장, 4장 `assessmentId`).
 
 ### 역할
 
@@ -549,7 +608,7 @@ GET /me/evaluations/{evaluationId}/conditions
 
 ```json
 {
-  "evaluationId": "eval-youth-example",
+  "assessmentId": "1024:track-youth",
   "basis": {},
   "rankGroups": [],
   "conditions": [],
@@ -577,7 +636,7 @@ GET /me/evaluations/{evaluationId}/conditions
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
-| `noticeDate` | `DB` | 판정에 사용한 공고 버전 |
+| `noticeDate` | `DB` | 판정에 사용한 공고 버전의 공고일 |
 | `correctionApplied` | `DB/BE` | 정정 반영 여부 |
 | `baseDates` | `AI/판정 기록` | 판정에 실제 사용한 기준일 |
 | `todayApplyBasis` | `판정 기록/BE` | 오늘 신청 기준 여부 |
@@ -638,7 +697,7 @@ GET /me/evaluations/{evaluationId}/conditions
   "causeMembers": [],
   "missingFields": [],
   "tags": ["INPUT_BASED"],
-  "nextAction": {
+  "linkAction": {
     "type": "VIEW_EVIDENCE",
     "questionIds": []
   },
@@ -664,7 +723,7 @@ GET /me/evaluations/{evaluationId}/conditions
 | `causeMembers` | `AI·BE` | 판정 결과의 원인이 된 세대원 |
 | `missingFields` | `AI·BE` | 빠진 사용자 정보 |
 | `tags` | `AI` | 판정 특성 코드 |
-| `nextAction` | `BE` | INPUT / VIEW_EVIDENCE / NONE |
+| `linkAction` | `BE` | INPUT / VIEW_EVIDENCE / NONE |
 | `checkGuide` | `DB + BE` | 저장된 질문 도움말 원문 |
 | `evidenceCount` | `DB/BE` | 연결된 근거 수 |
 
@@ -685,7 +744,9 @@ DISABLED · CHILDREN · CONTRACT_HISTORY · SUBSCRIPTION
 | `POINTS_…` | 가점 항목 (A4) |
 | `OTHER_…` | "기타" + `subjectLabel` |
 
-별도 칸(`topic_code`)이 생기기 전까지는 규칙 `natural_key`의 마지막 조각이 이 코드다.
+별도 칸(`topic_code`)을 두기로 했다(-352, 16장). 판정 응답 `Condition.topic_code`가 들어오기 전까지는 규칙 `natural_key`의 마지막 조각이 이 코드다.
+
+> **`INCOME_ASSET` 결정 필요**: 지금 추출은 소득·자산·자동차를 묶은 규칙을 `INCOME`으로 낸다. `INCOME_ASSET`을 쓰려면 추출 지시를 고치거나, 명세에서 뺀다(16장).
 
 ### `causeMembers[]`
 
@@ -698,7 +759,7 @@ DISABLED · CHILDREN · CONTRACT_HISTORY · SUBSCRIPTION
 ]
 ```
 
-Python 판정 응답에는 `member_id`만 온다. Java가 판정 요청 때 세대원마다 `member_id`와 `relation`을 보내므로, BE가 그 값으로 되돌려 `relation`을 붙이는 방향이다.
+Python 판정 응답에는 `member_id`만 온다. Java가 판정 요청 때 세대원마다 `member_id`와 `relation`을 보내므로, BE가 그 값으로 되돌려 `relation`을 붙인다(-352 확인: 지금 BE `TrackJudgmentAssembler`가 같은 표를 만든다). 요청 표에 없는 id면 `relation: "HOUSEHOLD_MEMBER"`다.
 
 관계 코드(판정 계약):
 
@@ -725,6 +786,8 @@ FE:
 
 Python 판정 응답의 `missing_fields`는 세대원 칸이면 `M1.monthly_income`(세대원 id + 칸 이름), 본인 칸이면 칸 이름만 온다. BE가 이를 `{field, relation}`으로 나눠 내려준다. 본인 칸이면 `relation: null`이다.
 
+나누는 규칙(-352): 값에 `.`이 있고 앞부분이 판정 요청의 세대원 `member_id`면 `{field: 뒷부분, relation: 그 세대원의 relation}`, 아니면 `{field: 값 전체, relation: null}`이다.
+
 #### 책임
 
 | 부분 | 담당 |
@@ -749,9 +812,9 @@ Python 판정 응답의 `missing_fields`는 세대원 칸이면 `M1.monthly_inco
 
 이 문장은 BE가 조립하는 화면 문장이 아니라 **저장된 질문 도움말**이다.
 
-> `BE 미정`
+> **v1은 항상 `null` (-352)**
 >
-> 질문 도움말 원문을 어느 데이터에서 읽을지 결정 필요.
+> 질문 도움말 원문을 저장하는 곳이 지금 DB·추출 스키마에 없다. 출처는 추가 질문 API(S15P31A303-309)에서 질문 목록을 정할 때 함께 정한다. FE는 `null`이면 확인 방법 안내를 보이지 않는다.
 
 ### `postApplyConditions[]`
 
@@ -775,15 +838,15 @@ Python 판정 응답의 `missing_fields`는 세대원 칸이면 `M1.monthly_inco
 
 ### A3 추가 검토·확인
 
-| 확인 사항 | 담당 |
-| --- | --- |
-| A안(유형별) / B안(공고 전체) 조회 단위 | `BE + FE` |
-| `itemCode`를 rule의 별도 칸(`topic_code`)으로 둘지 (목록은 229에서 확정) | `BE + AI` |
-| `comparison.field` 사실 칸 이름 | `AI·BE / U1 확인 후 반영` |
-| 기준표에 기준 종류·% 칸 추가 | `BE + AI` |
-| `topic_code` 칸이 생기면 판정 응답 Condition에도 실음 (판정 담당 확인) | `AI(판정)` |
-| 세대원 `member_id` → `relation` 변환 | `BE` |
-| `checkGuide` 원문 출처 | `BE` |
+| 확인 사항 | 담당 | 상태 |
+| --- | --- | --- |
+| A안(신청 구분별) / B안(공고 전체) 조회 단위 | `BE + FE` | A안 (-352) |
+| `itemCode`를 rule의 별도 칸(`topic_code`)으로 둘지 (목록은 229에서 확정) | `BE + AI` | 둔다. 판정 응답 `Condition.topic_code`로 받음 (16장) |
+| `comparison.field` 사실 칸 이름 | `AI·BE` | U1 확인 후 반영 |
+| 기준표에 기준 종류·% 칸 추가 | `BE + AI` | 1차에 두지 않음, 원문 이름 정리만 (16장) |
+| `topic_code` 칸이 생기면 판정 응답 Condition에도 실음 (판정 담당 확인) | `AI(판정)` | 칸이 생긴 뒤 |
+| 세대원 `member_id` → `relation` 변환 | `BE` | 가능 (-352) |
+| `checkGuide` 원문 출처 | `BE` | v1 `null`, -309에서 정함 (-352) |
 
 ---
 
@@ -792,7 +855,7 @@ Python 판정 응답의 `missing_fields`는 세대원 칸이면 `M1.monthly_inco
 ### Endpoint
 
 ```text
-GET /me/evaluations/{evaluationId}/ranking
+GET /me/assessments/{assessmentId}/ranking
 ```
 
 ### 역할
@@ -803,7 +866,7 @@ GET /me/evaluations/{evaluationId}/ranking
 
 ```json
 {
-  "evaluationId": "eval-youth-example",
+  "assessmentId": "1024:track-youth",
   "rank": {},
   "points": {}
 }
@@ -903,7 +966,7 @@ FE:
   "proofDocumentNames": [
     "청약통장 순위(가입) 확인서"
   ],
-  "nextAction": {
+  "linkAction": {
     "type": "INPUT",
     "questionIds": ["q-subscription-count"]
   },
@@ -922,7 +985,7 @@ FE:
 | `reasonCode` | `AI` | FE 사유 문구 틀 선택 |
 | `missingFields` | `AI·BE` | 점수 계산에 부족한 정보 |
 | `proofDocumentNames` | `DB/추출` | 증빙 서류 이름 |
-| `nextAction` | `BE` | 입력 또는 근거 보기 |
+| `linkAction` | `BE` | 입력 또는 근거 보기 |
 | `evidenceCount` | `DB/BE` | 근거 수 |
 
 FE:
@@ -999,13 +1062,13 @@ A5 호출 시 Python 판정은 실행하지 않는다. 이미 추출되어 DB에
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
-| `trackId` | `DB` | A1의 신청 경로와 동일 |
-| `stepCodes` | `추출 DB / AI` | 선정 단계 코드 순서. 목록에 없는 단계는 `OTHER` → FE는 "기타 단계"로 표시 |
+| `trackId` | `DB` | A1의 신청 구분과 동일 |
+| `stepCodes` | `추출 DB / AI` | 선정 단계 코드 순서. 고정 목록 `ELIGIBILITY`·`PRIORITY`·`RANK`·`POINTS`·`LOTTERY`·`APPLY_ORDER`·`UNTIL_QUOTA`·`OTHER`(-352). 목록에 없는 단계는 `OTHER` → FE는 "기타 단계"로 표시 |
 | `rankLevels[].rank` | `추출 DB` | 순위 |
 | `rankLevels[].labels` | `추출 DB` | 그 순위를 주는 규칙(`ASSIGN_RANK`)의 원문 표기. 한 순위에 규칙이 여럿일 수 있어 순위별로 묶는다(예: 제주 1순위 = 수급자 + 차상위) |
 | `tieBreakerSourceText` | `추출 DB` | 동점 처리 원문 그대로 |
 | `priorityRatio` | `추출 DB` | 우선공급 비율 |
-| `shortfallTransferTrackId` | `DB + BE` | 미달 물량 전환 대상을 실제 `trackId`로 연결 |
+| `shortfallTransferTrackId` | `DB + BE` | 미달 물량 전환 대상의 `trackId`. 추출이 ID를 채우기 전까지 `null`. 방식은 4장 `autoTransferTrackId`와 같다(-352) |
 | `waitlistValidity.value` | `추출 DB` | 유효기간 값 |
 | `waitlistValidity.unit` | `추출 DB` | `DAYS` / `WEEKS` / `MONTHS` / `YEARS` |
 | `waitlistValidity.startEvent` | `추출 DB` | 기간 시작 시점. 일정 이벤트 코드와 같다(예: `WINNER_ANNOUNCE` 당첨·예비입주자 발표) |
@@ -1046,14 +1109,15 @@ FE:
 
 ### A5 추가 확인
 
-| 확인 사항 | 담당 |
-| --- | --- |
-| 선정 단계 코드 목록을 고정 관리할지 (추출 담당 검토 중, `selection_method` 추출은 230 범위) | `BE + AI` |
-| 미달 물량 전환 대상을 `trackId`로 연결 | `BE` |
+| 확인 사항 | 담당 | 상태 |
+| --- | --- | --- |
+| 선정 단계 코드 목록을 고정 관리할지 (`selection_method` 추출은 230 범위) | `BE + AI` | 고정, 8개 (16장) |
+| 미달 물량 전환 대상을 `trackId`로 연결 | `BE + AI` | 추출 코드가 ID를 채우고(AI 337) BE가 `trackId`로 바꿈. 그전 `null` (16장) |
+| `stepCodes`가 원문 순서인지 | `AI(추출)` | 확인 필요 (16장) |
 
 ---
 
-## 8. A6 내 신청 경로 지정
+## 8. A6 내 신청 구분 지정
 
 ### Endpoint
 
@@ -1080,20 +1144,16 @@ PUT /me/notices/{noticeId}/my-track
 
 | 작업 | 담당 |
 | --- | --- |
-| 요청 경로가 공고에 존재하는지 확인 | `BE/DB` |
+| 요청 신청 구분이 공고에 존재하는지 확인 | `BE/DB` |
 | 사용자 선택 저장 | `BE/DB` |
 | `isMyTrack` 반환 | `BE` |
-| `NO_MATCH` 경로 선택 전 경고 | `FE` |
+| `NO_MATCH` 신청 구분 선택 전 경고 | `FE` |
 
 Python 호출 없음.
 
-### 미정
+### 동시 수정 (-352)
 
-```text
-If-Match / ETag를 사용할지
-```
-
-담당: `BE`
+`If-Match`/ETag를 쓰지 않는다. 본인 한 사람이 값 하나를 덮어쓰는 것이라 마지막 저장을 따른다. 저장 위치는 공고별 응답(`notice_specific_response`, 회원·공고당 한 행)의 신청 구분 칸이다. 내 신청 구분을 바꾸면 판정 요청 본문이 바뀌므로 다음 A1은 `404 ASSESSMENT_NOT_FOUND`가 되고 A2로 다시 판정한다.
 
 ---
 
@@ -1102,7 +1162,7 @@ If-Match / ETag를 사용할지
 ### Endpoint
 
 ```text
-GET /me/evaluations/{evaluationId}/evidences
+GET /me/assessments/{assessmentId}/evidences
     ?subjectType={type}
     &subjectId={id}
 ```
@@ -1119,7 +1179,7 @@ GET /me/evaluations/{evaluationId}/evidences
 ### 조회 개념
 
 ```text
-evaluationId
+assessmentId
    ↓
 판정 기록
    ↓
@@ -1131,6 +1191,8 @@ source_evidence
 ```
 
 Python 재호출 없음.
+
+근거는 **판정 기록의 공고 버전**(`notice_version_id`)에서 찾는다(-352). `freshness: PREVIOUS` 판정이어도 그 판정에 실제 쓴 버전의 원문을 보여 준다. 이때 기록의 공고 버전이 현재 버전이 아니면 `isPreviousNotice: true`다.
 
 ---
 
@@ -1156,14 +1218,16 @@ A7과 차이:
 ```text
 A7
 = 사용자 판정에서 실제 사용한 근거
-= evaluationId 기준
+= assessmentId 기준
 
 A8
-= 공고 자체의 신청 경로/선정 방식 근거
+= 공고 자체의 신청 구분/선정 방식 근거
 = noticeId + trackId 기준
 ```
 
-따라서 `NO_MATCH`처럼 `evaluationId = null`인 경로도 A8 근거는 열 수 있다.
+따라서 판정 기록이 없어 `assessmentId = null`인 신청 구분도 A8 근거는 열 수 있다.
+
+A8은 **항상 현재 공고 버전**으로 찾는다(-352). 공고 데이터라서 사용자 판정 시점과 묶지 않는다. 이전 판정 시점의 근거는 A7이 준다. 그래서 A8의 `isPreviousNotice`는 항상 `false`다.
 
 ---
 
@@ -1185,7 +1249,7 @@ A8
   "role": "BODY",
   "document": {
     "fileId": "file-notice",
-    "label": "공고문",
+    "categoryLabel": "공고문(PDF)",
     "fileName": "경기행복주택_공고문.pdf",
     "kind": "NOTICE",
     "format": "PDF"
@@ -1206,16 +1270,36 @@ A8
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
-| `noticeDate` | `DB` | 근거가 속한 공고 버전 |
-| `isPreviousNotice` | `BE` | 최신 버전 여부 비교 |
+| `noticeDate` | `DB` | 근거가 속한 공고 버전의 공고일 |
+| `isPreviousNotice` | `BE` | 근거의 공고 버전이 현재 버전이 아니면 `true`. A8은 항상 `false` |
 | `evidenceId` | `DB` | 근거 ID |
 | `role` | `DB` | BODY / ANNEX / FOOTNOTE |
-| `document` | `DB + BE` | 파일 메타데이터 |
-| `pageLabel` | `DB + BE` | 인쇄 쪽 번호(`printed_page`). 없으면 `pageIndex + 1`. 2-up PDF는 "22-23"처럼 문자열일 수 있다 |
+| `document` | `DB + BE` | 파일 메타데이터. `kind`·`format` 값은 아래 참고 |
+| `pageLabel` | `DB + BE` | 인쇄 쪽 번호(`printed_page`). 없으면 `pageIndex + 1`. 2-up PDF는 "22-23"처럼 문자열일 수 있다. 쪽이 없는 근거(엑셀 행 등)는 `null` (-352 확정) |
 | `sectionLabel` | `DB + BE` | 원문 섹션 |
 | `quote` | `DB` | 원문 인용 그대로 |
 | `location` | `DB/추출` | 뷰어 위치 |
-| `openAction` | `BE` | 파일 형식에 따른 열기 방식 |
+| `openAction` | `BE` | 파일 형식에 따른 열기 방식. 값은 13장 A10 참고 |
+
+### `document.kind` · `document.format`
+
+추출·수집 쪽 코드를 그대로 쓴다. 원본은 **공고 규칙 추출 결과 데이터 스키마(ver 1.5)**의 `document_kind`와 AI 코드 `DocumentKind`·`FileFormat`이다(11/02 맞춤).
+
+| `kind` | 문서 종류 |
+| --- | --- |
+| `NOTICE` | 공고문 |
+| `APPENDIX` | 별표 |
+| `QNA` | Q&A |
+| `CHANGE_NOTE` | 변경사항·정정 안내 |
+| `HOUSE_LIST` | 주택목록 |
+| `FORM` | 양식 |
+| `OTHER` | 기타 |
+
+`format`: `PDF` · `HWP` · `HWPX` · `XLS` · `XLSX` · `ZIP` · `OTHER` (파일 내용으로 판정한 실제 형식)
+
+`categoryLabel`은 기관이 첨부에 붙인 분류 라벨 원문이다(예: LH "공고문(PDF)", DB `notice_document.payload_json`의 `category_label`). 기관이 라벨을 주지 않으면 `null`이다. 화면에 보이는 문서 이름(공고문·별표 등)은 FE가 `kind`로 만든다. `fileName`은 원문 파일명(`source_label`)이다.
+
+`role`의 `ANNEX`는 근거 조항이 본문·별표·각주 중 어디에 있는지를 뜻하는 다른 값이다. 문서 종류인 `kind`는 `ANNEX`가 아니라 `APPENDIX`를 쓴다.
 
 ### `location`
 
@@ -1311,28 +1395,142 @@ A7/A8의 아래 값을 이용한다.
 - 열 수 있는지 여부
 - 기관 원문 대체 링크
 
+A10에서 `openAction`이 `PDF_VIEWER`·`DOWNLOAD`인 파일만 A9를 부른다. `EXTERNAL_LINK`는 A10의 `sourceUrl`을 바로 연다.
+
+응답 JSON은 「기존 NTC-API-07」 정의를 확인한 뒤 정리한다(`검토 필요`, 13장 추가 확인).
+
 Python 판정과 관계 없음.
 
 ---
 
-## 13. 주요 상태 코드
+## 13. A10 공고 첨부 목록
 
-### `judgmentState`
+### Endpoint
+
+```text
+GET /notices/{noticeId}/files
+```
+
+### 역할
+
+공고 상세 「공고 정보」의 원문·첨부파일 목록(NTC-07). 공고의 **현재 버전** 문서를 내린다.
+
+로그인 불필요. 판정 미지원·분석 실패 공고도 목록을 준다(기획 NTC-07).
+
+파일을 열 때는 A9를 부른다.
+
+### Response
+
+```json
+{
+  "noticeId": "notice-example",
+  "noticeDate": "2026-10-16",
+  "files": [
+    {
+      "fileId": "file-notice",
+      "kind": "NOTICE",
+      "format": "PDF",
+      "categoryLabel": "공고문(PDF)",
+      "fileName": "경기행복주택_공고문.pdf",
+      "openAction": "PDF_VIEWER",
+      "sourceUrl": "https://apply.lh.or.kr/...",
+      "originalFile": null
+    },
+    {
+      "fileId": "file-house-list",
+      "kind": "HOUSE_LIST",
+      "format": "XLSX",
+      "categoryLabel": "주택목록",
+      "fileName": "공급주택목록.xlsx",
+      "openAction": "DOWNLOAD",
+      "sourceUrl": "https://apply.lh.or.kr/...",
+      "originalFile": null
+    },
+    {
+      "fileId": "file-catalog",
+      "kind": "OTHER",
+      "format": "PDF",
+      "categoryLabel": "카탈로그",
+      "fileName": "단지카탈로그.pdf",
+      "openAction": "EXTERNAL_LINK",
+      "sourceUrl": "https://apply.lh.or.kr/...",
+      "originalFile": null
+    }
+  ]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `noticeDate` | `DB` | 현재 공고 버전의 공고일. 화면 “현재 버전 · 2026.10.16” |
+| `files[].fileId` | `DB` | 문서 ID. A9에 넘긴다. A7·A8 `document.fileId`와 같은 값 |
+| `files[].kind` · `format` · `categoryLabel` · `fileName` | `DB` | A7·A8 `document`와 같다(11장 참고). 화면 이름은 FE가 `kind`로 만든다 |
+| `files[].openAction` | `BE` | 열기 방식. 아래 표 |
+| `files[].sourceUrl` | `DB` | 기관 원문 주소(`notice_document.source_url`, 항상 있음). `EXTERNAL_LINK`일 때 연다 |
+| `files[].originalFile` | `BE` | 화면에는 한 줄로 보이는 원본 파일. `{fileId, format, openAction, sourceUrl}`. 없으면 `null` |
+
+순서는 기관 게시글의 첨부 순서다. FE가 `kind`로 묶어 보여 준다.
+
+### `openAction`
+
+기획 NTC-07 결정 30(PDF 계열은 앱 내장 뷰어, 비PDF는 내려받기, 못 받은 파일은 기관 원문)을 따른다. A7·A8의 `openAction`도 같은 값을 쓴다.
+
+| 값 | 조건 | 예 |
+| --- | --- | --- |
+| `PDF_VIEWER` | 파일을 받았고(`s3_key` 있음) PDF | 공고문·별표·Q&A PDF |
+| `DOWNLOAD` | 파일을 받았고 PDF가 아님 | 주택목록 XLSX, 양식 HWP·HWPX·ZIP, PDF가 없는 공고문 HWP |
+| `EXTERNAL_LINK` | 파일을 받지 않음(`s3_key` 없음) | 카탈로그, 받다 실패한 단지 이미지 |
+
+열람 암호 PDF처럼 뷰어에서 열 수 없는 파일은 A9가 열 수 없음을 알리고, FE는 “앱에서 열 수 없는 파일이에요” + `sourceUrl`을 보여 준다.
+
+### `originalFile`
+
+한 문서가 뷰어용 파일과 원본 파일로 나뉘면 한 줄로 주고 원본을 여기에 둔다. 근거 좌표는 뷰어용 PDF 기준이므로 A7·A8의 `fileId`는 항상 뷰어용 파일을 가리킨다.
+
+- HWP·HWPX 공고문을 PDF로 바꾼 경우: `fileId` = 바꾼 PDF, `originalFile` = 원본 HWP(`DOWNLOAD`). **변환은 다음에 구현한다.** 그전에는 `originalFile: null`이고, PDF가 없는 공고문 HWP는 그 줄 자체가 `DOWNLOAD`다
+- 공고문 PDF가 있어 받지 않은 공고문 HWP(LH는 두 파일을 함께 올리는 경우가 많다): 따로 줄을 만들지 않고 PDF 줄의 `originalFile`(`EXTERNAL_LINK`)로 붙이는 방향. 어느 PDF에 붙일지는 `검토 필요`
+
+### A10 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 단지 이미지·카탈로그는 문서 행에 첨부 쓰임이 남지 않아 `kind: OTHER`로 다른 기타 첨부와 함께 나온다. 1차는 그대로 목록에 둔다. 구분이 필요해지면 문서 행에 첨부 쓰임을 남긴다 | `AI(수집) + BE` |
+| HWP·HWPX 공고문 PDF 변환(변환 도구·바꾼 PDF 저장 위치). 다음 구현 | `AI(추출)` |
+| 받지 않은 공고문 HWP를 어느 공고문 PDF의 `originalFile`로 붙일지 | `BE` (-301에서 정함) |
+| A9 응답 JSON. 「기존 NTC-API-07」 정의 위치(-125 결과 문서)와 서명 URL 만료 시간 | `BE` (-301에서 정함) |
+| 이전 버전 파일 목록은 정정 이력(CHG-03, -246)에서 다룬다. 이번 범위 밖 | — |
+
+---
+
+## 14. 주요 상태 코드
+
+### `assessmentState` (판정 처리)
 
 | 값 | 의미 |
 | --- | --- |
-| `READY` | 현재 기준 판정 완료 |
+| `JUDGED` | 현재 기준 판정 완료 |
 | `UPDATING` | 분석 또는 정정 반영 중 |
 | `FAILED` | 판정 실패 |
-| `UNSUPPORTED` | 판정 미지원 |
+| `NOT_SUPPORTED` | 판정 미지원 |
 | `NOT_EVALUATED` | 프로필이 없어 판정 전 |
+
+### 종합 `result` (종합 결과)
+
+`tracks[].result`, `rankGroups[].result`에 쓴다.
+
+| 값 | 의미 |
+| --- | --- |
+| `ELIGIBLE` | 지원 가능 |
+| `INELIGIBLE` | 지원 불가 |
+| `NEEDS_INPUT` | 정보 입력 필요 |
+| `NEEDS_REVIEW` | 확인 필요 |
 
 ### `idStatus`
 
 | 값 | 의미 |
 | --- | --- |
-| `MATCH` | 해당 경로 |
-| `NO_MATCH` | 해당 경로 아님 |
+| `MATCH` | 해당 신청 구분 |
+| `NO_MATCH` | 해당 신청 구분 아님 |
 | `NEED_USER_INFO` | 사용자 정보 필요 |
 | `NEED_NOTICE_CHECK` | 공고 직접 확인 필요 |
 
@@ -1352,7 +1550,7 @@ Python 판정과 관계 없음.
 
 ### `reasonCode` (사유 코드)
 
-`NEEDS_INPUT`·`NEEDS_REVIEW`일 때 붙는다. 대표 사유는 사용자 쪽 > 공고 원문 쪽 > 시스템 쪽 순서이고, 같은 쪽이면 먼저 붙은 것이다(Python `judgment/contract.py` `ReasonCode`·`REASON_SIDE`). 경로 결과 한 줄 문구는 BE `JudgmentPhrases`가 정하고, 모르는 코드는 "공고문 또는 기관 확인이 필요해요"로 보인다.
+`NEEDS_INPUT`·`NEEDS_REVIEW`일 때 붙는다. 대표 사유는 사용자 쪽 > 공고 원문 쪽 > 시스템 쪽 순서이고, 같은 쪽이면 먼저 붙은 것이다(Python `judgment/contract.py` `ReasonCode`·`REASON_SIDE`). 신청 구분 결과 한 줄 문구는 BE `JudgmentPhrases`가 정하고, 모르는 코드는 "공고문 또는 기관 확인이 필요해요"로 보인다.
 
 | 코드 | 쪽 | 뜻 | BE 문구 |
 | --- | --- | --- | --- |
@@ -1363,7 +1561,7 @@ Python 판정과 관계 없음.
 | `CLAUSE_CONFLICT` | 공고 원문 | 조항끼리 서로 다른 기준을 말한다 | 공고문에 서로 다른 기준이 있어요 |
 | `CLAUSE_UNCERTAIN` | 공고 원문 | 기준은 찾았지만 원문 해석이 확실하지 않다(확정도 확인 필요 규칙이 충족돼도 확인 필요로 덮음, 판정 180) | 공고문 해석이 확실하지 않아 원문 확인이 필요해요 |
 | `REF_UNRESOLVED` | 공고 원문 | 별표·Q&A 등 참조를 풀지 못했다 | 공고문의 별표·Q&A를 직접 확인해 주세요 |
-| `NO_EVIDENCE` | 공고 원문 | 근거가 확인되지 않는다(검증된 규칙이 없는 경로, 숫자·근거가 원문에 없는 검증 실패 규칙) | 공고문에서 이 기준을 찾지 못했어요 |
+| `NO_EVIDENCE` | 공고 원문 | 근거가 확인되지 않는다(검증된 규칙이 없는 신청 구분, 숫자·근거가 원문에 없는 검증 실패 규칙) | 공고문에서 이 기준을 찾지 못했어요 |
 | `BASE_DATE_UNKNOWN` | 공고 원문 | 기준일이 확실하지 않다 | 공고문에 기준일이 나와 있지 않아요 |
 | `SCHEMA_INVALID` | 시스템 | 규칙 형식이 맞지 않는다 | 이 조건은 자동으로 확인하지 못했어요 |
 | `UNSUPPORTED` | 시스템 | 엔진이 다루지 못하는 조건이다 | 이 조건은 자동으로 확인하지 못했어요 |
@@ -1389,59 +1587,72 @@ UNDETERMINED
 
 ---
 
-## 14. 주요 오류
+## 15. 주요 오류
 
 | HTTP | code | 의미 |
 | --- | --- | --- |
 | `400` | `INVALID_SUBJECT` | 잘못된 근거 대상 |
 | `401` | — | 인증 필요 |
-| `404` | `JUDGMENT_NOT_FOUND` | 판정할 수 있지만 현재 기준 판정 없음 |
+| `404` | `ASSESSMENT_NOT_FOUND` | 판정할 수 있지만 현재 기준 판정 없음 |
 | `404` | `NOTICE_NOT_FOUND` | 공고 없음 |
-| `404` | `EVALUATION_NOT_FOUND` | 없는 판정 ID / 본인 판정 아님 |
+| `404` | `ASSESSMENT_RECORD_NOT_FOUND` | 없는 판정 ID / 본인 판정 아님 |
 | `404` | `SUBJECT_NOT_FOUND` | 근거 대상 없음 |
-| `409` | `TRACK_NOT_AVAILABLE` | 정정으로 경로가 사라짐 |
+| `409` | `TRACK_NOT_AVAILABLE` | 정정으로 신청 구분이 사라짐 |
 | `502/504` | — | 판정 엔진 오류/시간 초과 |
 | `503` | — | 점검 |
 
 다음은 HTTP 오류가 아니라 정상적인 판정 상태다.
 
 ```text
-INELIGIBLE
-NEEDS_INPUT
-UNSUPPORTED
-UPDATING
+종합 결과: INELIGIBLE · NEEDS_INPUT
+판정 처리: NOT_SUPPORTED · UPDATING
 ```
 
 ---
 
-## 15. 열린 결정
+## 16. 결정 기록
 
-백엔드 담당자의 확인·결정이 필요한 항목이다. 결정되기 전에는 추측으로 구현하지 않고 담당자에게 묻는다. 결정되면 본문과 이 목록을 함께 고친다.
+S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../plan/backend/S15P31A303-352-assessment-api-decisions.md)에 있다. AI와 정한 것은 11/02 추출 담당 답변을 따랐고, 아직 정하지 않은 항목은 "답변에서 새로 나온 것"에 담당과 함께 남긴다. 그 항목은 정해지기 전에는 추측으로 구현하지 않고 담당자에게 묻는다. 결정되면 본문과 이 목록을 함께 고친다.
 
-### API 계약 검토가 필요한 부분
+### API 계약
 
-- `POST /analysis`를 동기로 처리할지, 오래 걸릴 경우 `UPDATING` 상태로 비동기 처리할지
-- `GET /analysis`에서 기존 판정을 어느 기준까지 재사용할지 → 어떤 변경이 생기면 `JUDGMENT_NOT_FOUND`로 보고 재판정할지
-- 동일한 기준으로 POST가 동시에 들어왔을 때 중복 판정을 어떻게 처리할지
-- A3/A4를 현재처럼 선택한 경로의 `evaluationId` 기준으로 조회할지, 공고의 모든 경로를 한 번에 조회할지
-- 사용자가 `NO_MATCH` 경로를 내 신청 경로로 지정한 경우에도 해당 경로의 `evaluationId`/세부 판정을 둘지
-- `PUT /my-track`에 `If-Match` 같은 동시 수정 처리가 필요한지
+| 항목 | 결정 | 본문 |
+| --- | --- | --- |
+| A2 동기/비동기 | 동기. `UPDATING`은 공고 쪽 분석·정정 반영 중(판정 API `NOT_READY`)일 때만, `retryAfterSeconds` 30 | 4장 역할 |
+| A1 재사용 기준 | -236 재사용 키(회원·입력 버전·공고 버전·규칙 차수·스키마·엔진 버전·판정 요청 본문). 신청일 기준 판정은 같은 KST 날짜만. 다르면 `404 ASSESSMENT_NOT_FOUND`. `NOT_EVALUATED`·`NOT_SUPPORTED`는 A1이 200으로 바로 답함 | 4장 재사용 기준 |
+| 동시 POST | v1은 중복 기록 허용. A1은 최신 1건 | 4장 동시 POST |
+| A3/A4 조회 단위 | A안. `assessmentId` = `"{판정 기록 ID}:{trackId}"` | 2장, 4장 `assessmentId` |
+| `NO_MATCH` 신청 구분의 `assessmentId` | 판정 기록이 있으면 모든 신청 구분에 줌. `null`은 기록이 없을 때만 | 4장 `assessmentId` |
+| A6 `If-Match` | 쓰지 않음. 마지막 저장을 따름 | 8장 |
 
-### 구현·데이터 연결 확인이 필요한 부분
+### 구현·데이터 연결
 
-- `rejected_transfer` 정보를 실제 `autoTransferTrackId`로 연결해서 내려줄 수 있는지
-- 선정 방식의 미달 물량 전환 대상도 `shortfallTransferTrackId`로 연결해서 내려줄 수 있는지
-- `checkGuide` 원문을 현재 BE 구조에서 어떤 데이터로부터 내려줄지
-- 판정 요청 때 보낸 세대원 `relation`으로 응답의 `member_id`를 되돌려 `relation`까지 내려줄 수 있는지
-- 판정 응답의 `missing_fields`(`M1.monthly_income` 형식)를 `{field, relation}`으로 나눠 내려줄 수 있는지
-- A7에서 `evaluationId + subjectType + subjectId` 기준으로 실제 판정에 사용된 근거를 조회하는 구조가 괜찮은지
-- `freshness: PREVIOUS`인 판정의 A8 경로/선정 방식 근거를 당시 공고 버전 기준으로 조회해야 할 경우 현재 API 구조로 가능한지
-- 일반 PDF 페이지의 `pageLabel`을 어떤 기준으로 내려줄지
+| 항목 | 결정 | 본문 |
+| --- | --- | --- |
+| `autoTransferTrackId` | v1은 항상 `null`. 추출 값이 원문 문자열이라 `trackId`로 잇지 못함 | 4장 |
+| `shortfallTransferTrackId` | v1은 항상 `null`. 이유 같음 | 7장 |
+| `checkGuide` 원문 | v1은 항상 `null`. 출처는 -309에서 정함 | 5장 |
+| `member_id` → `relation` | 가능. 요청 세대원 표로 되돌림, 없으면 `HOUSEHOLD_MEMBER` | 5장 `causeMembers` |
+| `missing_fields` → `{field, relation}` | 가능. 앞부분이 요청 세대원 id일 때만 나눔 | 5장 `missingFields` |
+| A7 조회 구조 | 유지. 판정 기록의 `evidence_clause_ids`를 기록의 공고 버전에서 찾음. 기록에 근거 id가 남는지는 -301 첫 단계에서 확인 | 9장 |
+| `PREVIOUS` 판정의 A8 근거 | A8은 항상 현재 공고 버전. 판정 당시 근거는 A7 | 10장 |
+| `pageLabel` | `printed_page`, 없으면 `pageIndex + 1`. 쪽이 없는 근거는 `null` | 11장 |
 
-### 재현과 함께 정할 부분
+### AI와 정한 부분
 
-10/30 추출 담당 답변. DB 칸이 늘어나는 일이라 BE·AI 논의가 필요하다.
+11/02 추출 담당(재현) 답변. 네 항목 모두 **DB 마이그레이션이 필요 없다.** 규칙의 새 값은 `assessment_rule.payload_json`에, 선정 방식·기준표는 `notice_revision.supporting_objects_json`에 들어간다.
 
-- 대상 항목 코드를 rule의 별도 칸(`topic_code`)으로 둘지. 정해지기 전까지는 `natural_key` 마지막 조각을 쓴다
-- 소득·자산 기준표(`lookup_table`)에 기준 종류·% 칸을 추가할지. 정해지기 전까지는 기준표 원문 이름을 쓴다
-- 선정 단계 코드(`selection_method.steps`)를 고정 목록으로 관리할지. 목록에 없는 단계는 `OTHER`로 둔다
+| 항목 | 결정 | 할 일·담당 | 그전 규칙 |
+| --- | --- | --- | --- |
+| 대상 항목 코드 별도 칸(`topic_code`) | **둔다.** LLM이 이미 내는 값이다. `natural_key`는 버전 비교용 키라 화면 표시에 쓰면 구성이 바뀔 때 깨지고, `UNSUPPORTED` 규칙은 마지막 조각이 조항 id가 된다 | AI: `Rule`·판정 응답 `Condition`에 `topic_code` 추가, `UNSUPPORTED` 규칙은 `OTHER_…`. BE: `itemCode`를 `Condition.topic_code`로 채움 | `natural_key` 마지막 조각 |
+| 기준표 기준 종류·% 칸 | **1차에는 두지 않는다.** 표 하나에 %가 하나가 아닌 경우가 있다(SH "100퍼센트 (1인 +20%p, 2인 +10%p 반영)", 자산표는 % 없음) | AI: 기준표 원문 이름에 LLM 메모("(이 묶음에 기준표 없음)", "(단위: 만원, 원 환산)" 등)가 섞이지 않게 추출 지시 수정(304-v3) | 기준표 원문 이름 |
+| 선정 단계 코드 고정 목록 | **고정한다.** 지금 목록 8개: `ELIGIBILITY`·`PRIORITY`·`RANK`·`POINTS`·`LOTTERY`·`APPLY_ORDER`·`UNTIL_QUOTA`·`OTHER`. 목록 밖 값은 `OTHER` | AI: `schema/codes.py` 코드 목록으로 올림 | 같음 |
+| 전환 대상 신청 구분 ID | **둔다.** LLM이 아니라 코드가 연결한다 | AI(337): 선정 묶음이 유의사항(GUIDE) 조항도 읽게 하고, P6b에서 같은 공급대상의 `GENERAL` 신청 구분을 찾아 ID를 채움(못 찾으면 `null`). BE: 그 ID를 `trackId`로 바꿈 | `autoTransferTrackId`·`shortfallTransferTrackId`는 `null` |
+
+### 답변에서 새로 나온 것
+
+| 항목 | 내용 | 담당 | 상태 |
+| --- | --- | --- | --- |
+| `INCOME_ASSET` 코드 | 명세 5장에는 있지만 AI 코드·추출 결과에는 없다. 소득·자산·자동차를 묶은 규칙은 지금 지시대로 `INCOME`으로 나와 "소득"으로만 표시된다. 명세를 고칠지 추출 지시를 고칠지 정해야 한다 | FE + AI | 결정 필요 |
+| 선정 단계 순서 | 묶음을 합칠 때 묶음 순서를 따라서 `stepCodes`가 원문 순서라는 보장이 없다(전북 `RANK, PRIORITY, OTHER, LOTTERY`, 원문 대조 전). FE는 이 순서대로 보여 준다 | AI(추출) | 확인 필요 |
+| SH 선정 방식 누락 | SH 신청 구분 10개 중 선정 방식이 있는 것은 4개다. 2건은 `SINGLE_PARENT` 신청 구분을 못 맞춰 버려졌고, 신혼·고령·기타는 LLM 출력부터 빠졌을 가능성이 높다. 선정 방식이 없는 신청 구분은 A5 `tracks[]`에 나오지 않는다 | AI(추출) | 원인 확인 중 |
