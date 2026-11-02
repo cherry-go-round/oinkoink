@@ -7,7 +7,8 @@
 - 기준: 2026-11-02에 확인한 `origin/develop`의 `ecd91ce`에서 분리.
 - 크기: 큼. 지역 저장 계약·마이그레이션·목록 조회·판정 연동과 후속 티켓의 공통 계약이 포함된다.
 - 주 담당: backend. 새 수집분의 지역 연결을 유지하는 AI 저장 코드도 영향을 받는 제안이다.
-- 상태: 2026-11-02 사용자 구현 승인. 다건 판정 요약의 경로 식별 상태 추가도 별도로 승인받았다.
+- 상태: 기존 기능·다건 판정 요약의 식별 상태 추가는 사용자 구현 승인을 받았다.
+  2026-11-02 「NoticeCandidate 가독성 사례와 규칙 문서」도 의미 단위로 묶고 필요한 설명은 Javadoc으로 작성하도록 승인받았다.
 - 완료 기준:
   - [ ] 시·도/시·군·구 지역 목록과 초기 데이터, 지역 식별·계층·선택값 계약을 제공한다.
   - [ ] 여러 지역에 걸친 공고를 연결하고 기존 데이터와 새 수집분 모두 지역 조회에 반영한다.
@@ -92,9 +93,59 @@
 - 신규 목록의 사용자 식별 방식은 기존 임시 `X-User-Id`와 JWT의 차이를 명시해 확인받는다.
   기존 판정 API의 인증 계약을 함께 교체하지 않는다.
 
+### 3. NoticeCandidate 가독성 사례와 규칙 문서 — 추가 계획
+
+확인한 문제:
+
+- 조회 투영의 22개 필드가 여러 개씩 한 줄에 묶여 있어 nullable 여부와 필드 경계를 읽기 어렵다.
+- 같은 타입의 `firstNoticeDate`·`noticeDate`와 여러 boolean의 의미가 선언만으로 구별되지 않는다.
+- `NoticeListReader.toCandidate`와 서비스 테스트의 생성자 호출도 여러 인자를 한 줄에 묶는다.
+  선언만 정리하면 값을 넣는 쪽의 위치·의미 혼동은 남는다.
+
+변경 방향과 범위:
+
+- `NoticeCandidate`의 22개 값을 공급유형 4개(`SupplyClassification`), 공고 이력 4개(`Publication`),
+  지역 범위 3개(`RegionCoverage`), 모집 정보 5개(`Recruitment`), 분석 상태 2개(`Analysis`)로 묶는다.
+  식별자·제목·기관 4개는 상위에 남겨 최상위 생성 인자를 9개로 줄인다. 이 투영에서만 사용하는 중첩 record로 한 파일에 둔다.
+  기존 값·null 허용 의미는 보존하며, 외부 API·SQL·DB·판정 계약은 바꾸지 않는다.
+- 긴 record와 생성자 호출은 필드·인자별 한 줄로 배치한다. 판본·차수의 의미, 두 공고일의 차이,
+  전국·일부 지역 미확인, 판정 지원 여부와 처리 상태의 차이를 각 record의 Javadoc으로 설명한다.
+- `NoticeListReader.toCandidate`는 조회 값을 의미별 지역 변수에 조립하고 상위 투영에는 묶음으로 전달한다.
+  `NoticeListService`와 서비스·Reader 테스트는 실제 사용하는 묶음에 접근하도록 함께 수정한다.
+- 이번 사례의 묶음은 생성부와 사용부에서 함께 다루는 정보이며, 도메인 Entity·새 공통 계약으로 확장하지 않는다.
+  같은 타입·줄 수만을 이유로 분리하거나 한 줄 위임 접근자로 옛 평탄 구조를 복제하지 않는다. builder·의존성도 추가하지 않는다.
+- 새 `docs/conventions/backend/readability.md`에는 이 코드의 변경 전·후 예시와 선택 이유를 싣는다.
+  긴 선언·호출, 타입과 이름, null·상태, 조건식, 메서드 추출, 책임 분리의 검토 기준을 구분한다.
+  예시를 모든 DTO의 분리·주석·줄 수 강제 규칙으로 일반화하지 않는다.
+- 문서에는 실제 코드와 생성부를 연결하고, 가독성 검토와 자동 검사의 역할·한계를 구분한다.
+  앞선 조사에서 확인한 Google 리뷰 지침, Ousterhout의 모듈 설계 자료와 가독성 연구를 출처로 연결한다.
+  수치·도구 탐지 결과를 현재 저장소의 가독성 합격 기준으로 간주하지 않는다.
+- `backend/AGENTS.md`에 Java 코드 변경 전 해당 문서를 읽고 변경 후 가독성을 검토하도록 연결한다.
+  상세 규칙과 예시는 새 문서 한 곳에서 관리한다. `docs/README.md`에도 문서 진입점을 추가한다.
+- 완료 기준: 선언·생성부에서 의미별 묶음과 값의 대응을 대조할 수 있고 상태의 의미를 확인할 수 있다.
+  규칙 문서의 예시는 실제 수정 코드와 일치하며, 결과 문서에는 검사 결과와 가독성 검토의 근거를 별도로 기록한다.
+
+이번 추가 작업에서 하지 않을 것:
+
+- 다른 DTO·서비스 전체의 리팩터링, 패키지·계층 이동, 새 공통 추상화·의존성 추가.
+- Sonar·PMD·formatter 도입, CI·공통 티켓 절차·다른 파트 AGENTS 변경.
+- API·SQL·정렬·판정·필터·지역 저장 동작 변경. 새 동작이 없으므로 형식 변경을 그대로 확인하는 테스트는 추가하지 않는다.
+- 기존 커밋의 추가 amend·새 커밋·push·MR. 구현 확인 후 별도 커밋 계획으로 제시한다.
+
 ## 할 일 — 파일 단위
 
 아래 새 Java 클래스의 세부 이름은 책임을 드러내도록 구현 시 확정하며 새 내부 패키지마다 `package-info.java`를 둔다.
+
+추가 가독성 작업의 변경 파일:
+
+- `backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeCandidate.java`: 선언 배치·상태와 날짜의 의미.
+- `backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeListReader.java`: 의미별 묶음 조립.
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeListService.java`: 묶음별 조회·카드 조립.
+- `backend/src/test/java/com/oinkoink/domain/notice/application/NoticeListServiceTest.java`,
+  `backend/src/test/java/com/oinkoink/domain/notice/infrastructure/NoticeListReaderTest.java`: 생성 사례·기존 회귀 검증 보존.
+- `docs/conventions/backend/readability.md`: 실제 변경 전·후 사례와 검토 기준의 새 원본.
+- `backend/AGENTS.md`, `docs/README.md`: 필수 참조 조건과 문서 링크.
+- 이 계획서와 같은 경로의 결과 문서: 추가 범위·판단 근거·검증 결과 기록.
 
 | 경로 | 변경과 목적 |
 | --- | --- |
@@ -116,6 +167,11 @@
 | `docs/result/backend/S15P31A303-353-notice-region-search.md` | 구현 구조·코드·실행한 검증·미충족 기준·전달 상태 |
 
 ## 검증 — 단계 → 확인 방법
+
+- 추가 가독성 작업 → 기존 22개 값의 의미·타입·null 허용이 새 묶음에 일대일로 대응하는지 diff로 대조한다.
+  `NoticeCandidate` 참조를 찾아 영향을 확인하고, 실제 코드와 문서 예시·상대 링크가 일치하는지 검토한다.
+  `backend`에서 `.\gradlew.bat build`로 컴파일·NullAway·Checkstyle·기존 회귀 테스트를 실행한다.
+  변경 전·후로 어떤 읽기 부담을 줄였는지와 묶음 타입·접근 단계가 늘어나는 비용을 결과에 명시한다.
 
 - 변경 전 기준 → 최신 develop 반영과 작업 트리 확인. 구현 후 원격이 바뀌면 저장소 절차대로 반영한다.
 - 지역 마이그레이션 → Testcontainers PostgreSQL에 전체 Flyway 적용, FK·중복·역할별 권한과 기존 데이터 채우기 확인.

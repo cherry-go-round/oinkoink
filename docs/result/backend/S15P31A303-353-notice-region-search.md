@@ -22,6 +22,8 @@
 | Python·Java `TrackSummary` | 선택적인 `id_status`/`idStatus`를 추가해 상세와 같은 네 식별 상태 전달 |
 | BE notice 테스트·기존 DTO/OpenAPI/권한 테스트, AI 적재·엔진·예시 | 회귀 검증 및 기존 계약 호환성 |
 | ADR 0006·모듈 README·API 문서 | 지역 기준과 소유권, 351·247 재사용 계약, 배포 순서 |
+| `NoticeCandidate`·Reader·서비스·기존 테스트 | 22개 조회 값을 다섯 의미 단위로 조립·사용하도록 내부 투영 정리 |
+| Java 가독성 문서·backend AGENTS·문서 색인 | 실제 변경 전후 사례, Javadoc·묶음·검토 기준과 필수 참조 연결 |
 
 ## 3. 코드
 
@@ -63,6 +65,22 @@
 - -299를 선행으로 두지 않았으며, 상세·임대조건 전체 API를 이 티켓으로 가져오지 않았다.
 - -351의 회원 관심 지역 저장과 홈 연결, -247의 홈 전체 응답은 구현하지 않는다.
 
+### NoticeCandidate 가독성 사례와 규칙
+
+- 사용자 추가 승인에 따라 22개 값을 `SupplyClassification`(4), `Publication`(4), `RegionCoverage`(3),
+  `Recruitment`(5), `Analysis`(2)로 묶었다. 식별자·제목·기관 4개와 다섯 묶음으로 최상위 인자는 9개다.
+  이 조회 투영에만 필요한 중첩 record로 같은 파일에 두었다.
+- Reader는 의미별 지역 변수로 컬럼을 조립하고 서비스는 필요한 묶음에 접근한다. 예를 들어 지역 필터는
+  `RegionCoverage`의 확인된 지역·전국 여부를 함께 읽는다. 평탄한 접근자를 다시 위임 구현하지 않았다.
+- 날짜·부분 지역 미확인·판정 개방 여부·현재 분석 상태의 차이를 각 record의 Javadoc으로 설명했다.
+  기존 메서드의 결과 필터와 페이지 순서 설명도 Javadoc으로 옮겼다.
+- [Java 코드 가독성](../../conventions/backend/readability.md)에 실제 선언·생성·사용부 예시와 선택 이유를 남겼다.
+  backend AGENTS에서 코드 변경 전 필수 참조와 변경 후 가독성 검토를 연결했고 문서 색인에도 추가했다.
+- 가독성 검토: 기존에는 한 생성자에서 날짜·문자열·boolean 22개를 대조해야 했다. 이제 각 묶음은 2~5개 값으로
+  대응 범위가 작아졌고, 서비스에서 해당 값이 공급유형·게시 상태·지역·모집·분석 중 어디에 속하는지 드러난다.
+- 비용·한계: 타입 다섯 개와 접근 단계가 늘었다. 묶음 내부의 같은 타입 값까지 뒤바뀔 수 없게 만든 것은 아니므로,
+  SQL 별칭·타입·필드 순서와 API 조립의 대조는 계속 필요하다. 기존 `Amounts`·`Region` 타입의 계층 배치는 바꾸지 않았다.
+
 ## 4. 검증 결과
 
 | 명령·확인 방법 | 결과 |
@@ -72,6 +90,8 @@
 | 목록 처리 흐름 정리 후 `.\gradlew.bat test --tests com.oinkoink.domain.notice.application.NoticeListServiceTest checkstyleMain checkstyleTest` | 성공. 결과 필터·페이지 순서, 판정 장애, 프로필 없음, 유형 강조 등 기존 서비스 회귀 테스트 및 컴파일·NullAway·Checkstyle 통과 |
 | 로컬 커밋 직전 `.\gradlew.bat build` | 성공. 가독성 수정이 포함된 최종 코드에서 177개 테스트 통과, 실패·건너뜀 0. Checkstyle·NullAway 통과 |
 | 전남·광주 별칭 수정 후 amend 직전 `.\gradlew.bat build` | 성공. 197개 테스트 통과, 실패·건너뜀 0. 새·옛 주소 18건, 옛 광역 범위 비확대, 실제 지역 연결·통합 지역 필터 회귀 검증을 추가. Checkstyle·NullAway 통과 |
+| NoticeCandidate 묶음 변경 후 `.\gradlew.bat build` | 성공. 기존 197개 테스트 통과, 실패·건너뜀 0. 컴파일·NullAway·Checkstyle 통과 |
+| 변경 전후 투영·Reader·문서 사례 대조 | 22개 원래 값의 타입·null 허용 일치, 최상위 인자 9개. SQL SELECT와 ResultSet 읽기 32개 보존. 문서의 Java 예시 6개가 변경 전후 실제 코드와 일치 |
 | `ai`에서 저장소 지정 uv 0.13.5로 `uv run ruff check .`, `uv run ruff format --check .`, `uv run python -m compileall -q src` | 성공. 153개 Python 파일 형식 일치 |
 | 같은 환경에서 `uv run pytest` | 752개 통과. TEST_DATABASE_URL을 제공해 DB 테스트도 실행 |
 | 최종 전국 범위 가드 후 `uv run pytest tests/store/test_notice_regions_db.py -q` | 2개 통과. 새 마이그레이션의 AI 적재·되읽기 확인 |
@@ -114,6 +134,8 @@
 - 배포는 backend 마이그레이션 후 새 AI 적재 코드 순서다. DB 변경에 대한 담당자 머지 승인이 필요하다.
 - 전달 범위: 사용자 승인에 따라 현재 코드를 아래 두 로컬 커밋으로 기록한다. push·MR은 별도 진행한다.
   이번 작업의 로컬 backend·Python API를 종료했고, 일회용 DB 컨테이너와 볼륨도 정리했다.
+- 가독성 추가 작업은 사용자 커밋 승인에 따라 기존 `b66b4f0` 위에 아래 두 로컬 커밋으로 기록한다.
+  코드 리팩터링과 규칙 문서를 구분하며 push·MR은 별도 진행한다.
 
 ## 승인된 커밋 구분
 
@@ -175,6 +197,28 @@
 - `backend/docs/adr/0006-region-reference-and-link-storage.md`
 - `backend/docs/adr/README.md`
 - `docs/api/notice-list-api.md`
+- `docs/README.md`
+- `docs/plan/backend/S15P31A303-353-notice-region-search.md`
+- `docs/result/backend/S15P31A303-353-notice-region-search.md`
+
+## 승인된 추가 커밋 구분 — 가독성 사례와 규칙
+
+### 1. `refactor: [S15P31A303-353] 목록 조회 투영을 의미별로 묶음`
+
+각각 개별 경로로 add할 파일:
+
+- `backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeCandidate.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeListReader.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeListService.java`
+- `backend/src/test/java/com/oinkoink/domain/notice/application/NoticeListServiceTest.java`
+- `backend/src/test/java/com/oinkoink/domain/notice/infrastructure/NoticeListReaderTest.java`
+
+### 2. `docs: [S15P31A303-353] 실제 개선 사례로 Java 가독성 기준 문서화`
+
+각각 개별 경로로 add할 파일:
+
+- `docs/conventions/backend/readability.md`
+- `backend/AGENTS.md`
 - `docs/README.md`
 - `docs/plan/backend/S15P31A303-353-notice-region-search.md`
 - `docs/result/backend/S15P31A303-353-notice-region-search.md`
