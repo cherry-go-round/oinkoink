@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
+import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
 import com.oinkoink.domain.member.domain.entity.Member;
@@ -51,6 +52,13 @@ public class AuthService {
         this.kakaoAuthClient = kakaoAuthClient;
         this.jwtProvider = jwtProvider;
         this.jwtProperties = jwtProperties;
+    }
+
+    /**
+     * 카카오 로그인(인가) 주소를 돌려준다. 키와 Redirect URI는 서버 설정에서만 관리한다.
+     */
+    public KakaoAuthorizeUrlResponse getKakaoAuthorizeUrl() {
+        return new KakaoAuthorizeUrlResponse(kakaoAuthClient.createAuthorizeUrl());
     }
 
     /**

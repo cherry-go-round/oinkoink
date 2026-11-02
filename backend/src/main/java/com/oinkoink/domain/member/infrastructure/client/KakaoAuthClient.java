@@ -1,6 +1,8 @@
 package com.oinkoink.domain.member.infrastructure.client;
 
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatusCode;
@@ -12,6 +14,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.oinkoink.domain.member.infrastructure.client.dto.KakaoTokenResponse;
 import com.oinkoink.domain.member.infrastructure.client.dto.KakaoUserResponse;
@@ -40,10 +43,24 @@ public class KakaoAuthClient {
     }
 
     /**
+     * 카카오 로그인(인가) 화면 주소를 만든다. 사용자가 로그인하면 카카오가 설정의 Redirect URI로 인가 코드를 보낸다.
+     *
+     * @return 인가 주소(쿼리 값은 URL 인코딩)
+     */
+    public String createAuthorizeUrl() {
+        return UriComponentsBuilder.fromUriString(properties.authorizeUri())
+            .queryParam("client_id", encode(properties.clientId()))
+            .queryParam("redirect_uri", encode(properties.redirectUri()))
+            .queryParam("response_type", "code")
+            .build(true)
+            .toUriString();
+    }
+
+    /**
      * 인가 코드를 검증하고 카카오 회원 번호를 돌려준다.
      *
      * @param authorizationCode 카카오 인가 코드
-     * @param redirectUri 인가 코드를 받은 FE의 redirect URI. 카카오 앱 설정과 같아야 하며 없으면 생략한다
+     * @param redirectUri 인가 요청에 쓴 redirect URI. 카카오 앱 설정과 같아야 하며 없으면 설정값을 쓴다
      * @return 카카오 회원 번호(문자열)
      */
     public String fetchKakaoSubject(String authorizationCode, @Nullable String redirectUri) {
@@ -56,9 +73,7 @@ public class KakaoAuthClient {
         form.add("grant_type", "authorization_code");
         form.add("client_id", properties.clientId());
         form.add("code", authorizationCode);
-        if (StringUtils.hasText(redirectUri)) {
-            form.add("redirect_uri", redirectUri);
-        }
+        form.add("redirect_uri", StringUtils.hasText(redirectUri) ? redirectUri : properties.redirectUri());
         if (StringUtils.hasText(properties.clientSecret())) {
             form.add("client_secret", properties.clientSecret());
         }
@@ -117,5 +132,9 @@ public class KakaoAuthClient {
         } catch (RestClientException exception) {
             throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 토큰 응답을 읽을 수 없습니다.");
         }
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }

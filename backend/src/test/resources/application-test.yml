@@ -34,10 +34,12 @@ oinkoink:
     signup-token-ttl: 10m
   kakao:
     # 테스트는 진짜 카카오를 부르지 않는다(카카오 호출은 모킹). 가짜 주소·키를 둔다
+    authorize-uri: https://kauth.example.test/oauth/authorize
     token-uri: http://127.0.0.1:1/oauth/token
     user-info-uri: http://127.0.0.1:1/v2/user/me
     client-id: test-only-kakao-client-id
     client-secret: test-only-kakao-client-secret
+    redirect-uri: https://app.example.test/auth/kakao/callback
     connect-timeout: 2s
     read-timeout: 5s
 
