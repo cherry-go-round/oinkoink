@@ -49,7 +49,7 @@ _PROCEDURAL = re.compile(r"제출|통보|서류|동의|첨부|발급")
 _SENTENCE_END = re.compile(r"(?<=다\.)\s*|•|\n(?=\[C-)")
 # 공통 기준 절: (묶음 글에 이 말이 나오면, 제목이 이 꼴인 절을 붙인다). 제목은 기호를 지우고 본다
 _CRITERIA_LINKS = [
-    (re.compile(r"월평균\s*소득|소득\s*기준"), re.compile(r"소득(?:자산)?기준")),
+    (re.compile(r"월평균\s*소득|소득\s*기준"), re.compile(r"소득(?:자산|보유)?기준")),
     (re.compile(r"총\s*자산|자산\s*가액|자동차\s*가액|자산\s*기준"), re.compile(r"자산기준")),
     (re.compile(r"배점|가점"), re.compile(r"배점")),
 ]

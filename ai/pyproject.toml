@@ -9,6 +9,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=2.3.0",
     "boto3>=1.43.120",  # S3 (parsed/ 등, 157 경로 규칙)
+    "cryptography>=50.0.2",  # pypdf가 AES 암호 PDF를 열 때 쓴다(359)
     "fastapi>=0.162.0",
     "httpx2>=2.16.0",  # Upstage 호출. anthropic SDK·FastAPI TestClient도 이것을 쓴다
     "psycopg[binary]>=3.3.6",  # PostgreSQL 드라이버(228). ORM 없이 SQL을 직접 쓴다

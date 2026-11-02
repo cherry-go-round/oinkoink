@@ -223,3 +223,21 @@ def test_condition_prompt_keeps_questions_simple_and_periods_exclusive() -> None
     assert "HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는" in system
     assert '"N년 이내"·"N개월 이내"는 cmp "<" N' in system
     assert "일수를 days 로" in system
+
+
+def test_condition_prompt_sets_needs_review_by_passing() -> None:
+    """359: 엔진은 효과를 반영한 뒤의 통과에 확정도를 건다(D12). 금지 규칙은 거짓일 때가 통과다."""
+    system = build_system_prompt()
+
+    assert "규칙이 통과로 나와도 실제로는 통과가 아닐 수 있을 때만" in system
+    assert "참이어도 실제로는 거짓일 수 있을 때" in system
+    assert "거짓이어도 실제로는 참일 수 있을 때" in system
+    assert "세대원 중 주택 소유자는 신청 불가" in system
+    assert "요건에서 컬럼이 있는 사실의 범위가 원문보다 좁을 뿐이면" in system
+    assert "수급자에 교육급여 수급자 포함" in system
+    assert "참·거짓을 실제로 바꿀 수 있을 때만" not in system
+
+
+def test_condition_prompt_skips_rules_from_general_sentence() -> None:
+    """359: 뒤의 요건을 가리키는 총칙 문장으로 규칙을 만들지 않는다(전북 B03 가짜 소득 규칙)."""
+    assert "뒤의 요건을 가리키기만 하는 총칙 문장" in build_system_prompt()

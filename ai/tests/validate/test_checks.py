@@ -176,3 +176,59 @@ def test_scope_with_named_relation_passes(condition_case, make_rule, make_output
 
     assert _check(condition_case, with_self) == []
     assert _check(condition_case, with_spouse) == []
+
+
+def _unit_table_case(make_clause, make_document, note: str):
+    path = ["■ 입주자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 입주자격", path),
+        make_clause("C-aaaaaaaa-0002", "자산은 아래 표에 따른다. " + "가" * 300, path),
+        make_clause("C-aaaaaaaa-0003", note, path),
+        make_clause("C-aaaaaaaa-0004", "| 자녀 | 총자산 |\n| --- | --- |\n| 0명 | 34,500 |", path),
+    ]
+    document = make_document(clauses)
+    return build_bundles(document)[0], [document]
+
+
+def _asset_table_output(make_rule, make_output, value: int):
+    table = LLMLookupTable(
+        key="LT1",
+        table_kind="ASSET_THRESHOLD",
+        variant_code="",
+        apply_track_label="",
+        source_clause_id="C-aaaaaaaa-0004",
+        axes=[LLMLookupAxis(name="children", values=["0"])],
+        cells=[LLMLookupCell(key=["0"], value=value)],
+        unit="KRW",
+        origin="IN_NOTICE",
+        source_label="자산기준",
+        evidence_clause_ids=["C-aaaaaaaa-0004"],
+    )
+    return make_output(
+        make_rule(evidence_clause_ids=["C-aaaaaaaa-0002", "C-aaaaaaaa-0003", "C-aaaaaaaa-0004"]),
+        lookup_tables=[table],
+    )
+
+
+def test_unit_note_before_table_converts_cells(make_clause, make_document, make_rule, make_output):
+    case = _unit_table_case(make_clause, make_document, "(단위 : 만원)")
+
+    assert _check(case, _asset_table_output(make_rule, make_output, 345000000)) == []
+
+
+def test_wrong_cell_stays_no_evidence_with_unit_note(
+    make_clause, make_document, make_rule, make_output
+):
+    case = _unit_table_case(make_clause, make_document, "(단위 : 만원)")
+    failures = _check(case, _asset_table_output(make_rule, make_output, 346000000))
+
+    assert [(f.target_key, f.reason) for f in failures] == [("LT1", FailureReason.NO_EVIDENCE)]
+
+
+def test_table_without_unit_note_is_not_converted(
+    make_clause, make_document, make_rule, make_output
+):
+    case = _unit_table_case(make_clause, make_document, "아래 표를 본다")
+    failures = _check(case, _asset_table_output(make_rule, make_output, 345000000))
+
+    assert [(f.target_key, f.reason) for f in failures] == [("LT1", FailureReason.NO_EVIDENCE)]

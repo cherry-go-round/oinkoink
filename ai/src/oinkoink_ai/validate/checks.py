@@ -10,7 +10,7 @@
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from oinkoink_ai.extract.bundles import Bundle, SourceDocument
 from oinkoink_ai.extract.convert import BUNDLE_TARGET, ConvertedBundle, ObjectFailure
@@ -21,6 +21,7 @@ from oinkoink_ai.schema.codes import FailureReason, LocatorKind, MemberRelation
 from oinkoink_ai.schema.models import Clause, LookupTable, Rule
 from oinkoink_ai.validate.numbers import (
     SKIP_NUMBERS,
+    find_unit_note,
     is_date_like,
     is_iso_date,
     list_const_numbers,
@@ -55,12 +56,20 @@ class ClauseIndex:
         self.clauses: dict[str, Clause] = {}
         self.extras: dict[str, ClauseExtra] = {}
         self.children: dict[str, list[str]] = {}
+        self.table_units: dict[str, int] = {}  # 표 조항 id → 바로 앞 "(단위 : 만원)" 조항의 배수
         for document in documents:
+            before: Clause | None = None  # 문서 순서로 바로 앞 본문 조항
             for clause in document.clauses:
                 self.clauses[clause.clause_id] = clause
                 self.extras[clause.clause_id] = document.extras.get(clause.clause_id, ClauseExtra())
                 if clause.parent_clause_id:
                     self.children.setdefault(clause.parent_clause_id, []).append(clause.clause_id)
+                    continue
+                unit = find_unit_note(before.text) if before else None
+                is_table = clause.text.lstrip().startswith("|")
+                if unit and is_table and before.section_path == clause.section_path:
+                    self.table_units[clause.clause_id] = unit
+                before = clause
 
     def list_clauses(
         self, clause_ids: Iterable[str], *, with_children: bool = False
@@ -183,7 +192,8 @@ def validate_data_values(converted: ConvertedData, index: ClauseIndex) -> list[O
 def _check_amounts(
     key: str, amounts: dict[str, int | None], evidence: list[str], index: ClauseIndex
 ) -> list[ObjectFailure]:
-    allowed = list_source_numbers(index.list_clauses(evidence, with_children=True))
+    clauses = index.list_clauses(evidence, with_children=True)
+    allowed = list_source_numbers(clauses, index.table_units)
     return [
         ObjectFailure(key, FailureReason.NO_EVIDENCE, f"{name} {value}이 근거 원문에 없음")
         for name, value in amounts.items()
@@ -201,7 +211,7 @@ def validate_numbers(converted: ConvertedBundle, index: ClauseIndex) -> list[Obj
         key = converted.keys.get(rule.rule_id, rule.rule_id)
         evidence = [*rule.evidence_clause_ids, *scope_evidence.get(rule.household_scope_id, [])]
         clauses = index.list_clauses(evidence)
-        failures += _check_rule_values(key, rule, clauses)
+        failures += _check_rule_values(key, rule, clauses, index.table_units)
     for table in converted.lookup_tables:
         key = converted.keys.get(table.lookup_table_id, table.lookup_table_id)
         failures += _check_table_cells(key, table, index)
@@ -284,10 +294,12 @@ def list_used_clause_ids(
     return used
 
 
-def _check_rule_values(key: str, rule: Rule, clauses: list[Clause]) -> list[ObjectFailure]:
+def _check_rule_values(
+    key: str, rule: Rule, clauses: list[Clause], table_units: Mapping[str, int]
+) -> list[ObjectFailure]:
     dumped = rule.model_dump(mode="json", by_alias=True)
     trees = [dumped["condition"], dumped["base_date"]]  # 본인확인 규칙은 condition이 None
-    numbers = list_source_numbers(clauses)
+    numbers = list_source_numbers(clauses, table_units)
     dates = list_source_dates(clauses)
     failures = []
     for tree in trees:
@@ -311,7 +323,7 @@ def _check_table_cells(key: str, table: LookupTable, index: ClauseIndex) -> list
     clauses = index.list_clauses(
         [*table.source_clause_ids, *table.evidence_clause_ids], with_children=True
     )
-    numbers = list_source_numbers(clauses)
+    numbers = list_source_numbers(clauses, index.table_units)
     missing = [
         value
         for value in table.cells.values()
