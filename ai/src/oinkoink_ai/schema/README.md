@@ -18,6 +18,7 @@ LLM 추출 결과의 형식을 Pydantic 모델로 정의한다. 관련 기능: S
 - 4.3에 "~이면 필수"로 적힌 조건(예: method = SELF_CHECK → self_check_question)도 모델이 검사한다.
 - 객체 사이 참조, 숫자 원문 대조, natural_key 중복은 검사하지 않는다 → `validate/`(227).
 - 문서(`document`)의 `s3_key`·`content_hash`는 선택 칸이다. 받지 않고 원본 URL만 남긴 첨부(카탈로그 등)는 비어 있다(294). 넓히기만 한 변경이라 `SCHEMA_VERSION`(1.5)은 그대로 두었다. 기존 1.5 데이터는 모두 값이 있다.
+- 규칙 `topic_code`, 선정방식 `shortfall_transfer_track_id`·`rejected_transfer_track_id`는 선택 칸이고, `SelectionMethod.steps`는 `SelectionStep` 코드로 좁혔다(304, 352). 기존 데이터의 단계 값은 모두 이 목록 안이라 `SCHEMA_VERSION`(1.5)은 그대로 두었다.
 
 ## JSON Schema
 

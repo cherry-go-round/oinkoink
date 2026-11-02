@@ -3890,6 +3890,18 @@
           "title": "Source Label",
           "type": "string"
         },
+        "topic_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Topic Code"
+        },
         "natural_key": {
           "title": "Natural Key",
           "type": "string"
@@ -4194,7 +4206,7 @@
         },
         "steps": {
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/SelectionStep"
           },
           "title": "Steps",
           "type": "array"
@@ -4246,6 +4258,32 @@
           ],
           "default": null,
           "title": "Rejected Transfer"
+        },
+        "shortfall_transfer_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shortfall Transfer Track Id"
+        },
+        "rejected_transfer_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rejected Transfer Track Id"
         },
         "rank_mode": {
           "anyOf": [
@@ -4334,6 +4372,21 @@
       ],
       "title": "SelectionMethod",
       "type": "object"
+    },
+    "SelectionStep": {
+      "description": "선정방식 steps. 목록 밖 값은 추출 변환에서 OTHER로 바꾼다(352).",
+      "enum": [
+        "ELIGIBILITY",
+        "PRIORITY",
+        "RANK",
+        "POINTS",
+        "LOTTERY",
+        "APPLY_ORDER",
+        "UNTIL_QUOTA",
+        "OTHER"
+      ],
+      "title": "SelectionStep",
+      "type": "string"
     },
     "SelfCheckAnswerType": {
       "enum": [

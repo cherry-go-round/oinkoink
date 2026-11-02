@@ -112,7 +112,9 @@ def _read_materials(expr: Expr, base_date: Any, ctx: JudgmentContext) -> dict[st
 
 
 def _find_topic_code(rule: Rule) -> str:
-    """대상 항목 코드. 추출이 규칙에 칸을 따로 두기 전(-352)에는 natural_key 마지막 조각이다."""
+    """대상 항목 코드. 칸이 생기기 전(-352, 304)에 저장한 규칙은 natural_key 마지막 조각이다."""
+    if rule.topic_code:
+        return rule.topic_code
     if rule.natural_key.startswith(_UNSUPPORTED_KEY_PREFIX):
         return _UNSUPPORTED_TOPIC_CODE
     return rule.natural_key.rsplit("|", 1)[-1]

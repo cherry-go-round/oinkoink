@@ -307,3 +307,65 @@ def test_rent_split_over_sections_is_filled_into_one() -> None:
         2,
     )
     assert rent.amount_basis_note == "금리 연 1.2~2.2% / 재계약 4회"
+
+
+REJECTED = "우선공급에서 탈락한 신청자는 별도의 신청절차 없이 일반공급 신청자로 전환됩니다."
+SHORTFALL = "우선공급 신청이 미달된 경우 남은 물량은 해당 공급대상별 일반 공급 물량으로 전환합니다."
+YOUTH_PRIORITY = _track(ApplicantType.YOUTH, SupplyClass.PRIORITY, "청년 우선공급")
+ELDERLY_PRIORITY = _track(ApplicantType.ELDERLY, SupplyClass.PRIORITY, "고령자 우선공급")
+
+
+def _link(label: str, *tracks: ApplyTrack, **texts):
+    method = _selection("SM-a-SELECTION-01", ["RANK"], **texts)
+    return finish_notice_data([], [(method, label)], _prep(*tracks))
+
+
+def test_priority_transfer_links_general_track_of_same_applicant() -> None:
+    data = _link(
+        "YOUTH|PRIORITY|DEFAULT",
+        YOUTH,
+        YOUTH_PRIORITY,
+        ELDERLY,
+        ELDERLY_PRIORITY,
+        rejected_transfer=REJECTED,
+        shortfall_transfer=SHORTFALL,
+    )
+
+    [method] = data.selection_methods
+    assert method.apply_track_id == YOUTH_PRIORITY.apply_track_id
+    assert method.rejected_transfer_track_id == YOUTH.apply_track_id
+    assert method.shortfall_transfer_track_id == YOUTH.apply_track_id
+
+
+def test_transfer_without_general_supply_word_is_not_linked() -> None:
+    text = "미달된 계층의 모집호수를 초과된 계층의 모집호수로 전환하여 공급할 수 있습니다."
+    data = _link("YOUTH|PRIORITY|DEFAULT", YOUTH, YOUTH_PRIORITY, shortfall_transfer=text)
+
+    [method] = data.selection_methods
+    assert method.shortfall_transfer == text
+    assert method.shortfall_transfer_track_id is None
+    assert any("shortfall_transfer: 전환 경로를 못 찾음" in m for m in data.marks)
+
+
+def test_transfer_without_same_applicant_general_track_is_not_linked() -> None:
+    data = _link("YOUTH|PRIORITY|DEFAULT", YOUTH_PRIORITY, ELDERLY, rejected_transfer=REJECTED)
+
+    [method] = data.selection_methods
+    assert method.rejected_transfer_track_id is None
+    assert any("rejected_transfer: 전환 경로를 못 찾음" in m for m in data.marks)
+
+
+def test_transfer_with_two_general_tracks_is_not_linked() -> None:
+    other = YOUTH.model_copy(update={"apply_track_id": "AT-SH1-youth-general-2"})
+    data = _link("YOUTH|PRIORITY|DEFAULT", YOUTH, other, YOUTH_PRIORITY, rejected_transfer=REJECTED)
+
+    [method] = data.selection_methods
+    assert method.rejected_transfer_track_id is None
+
+
+def test_general_track_transfer_text_is_not_linked_to_itself() -> None:
+    data = _link("YOUTH|GENERAL|DEFAULT", YOUTH, YOUTH_PRIORITY, rejected_transfer=REJECTED)
+
+    [method] = data.selection_methods
+    assert method.apply_track_id == YOUTH.apply_track_id
+    assert method.rejected_transfer_track_id is None

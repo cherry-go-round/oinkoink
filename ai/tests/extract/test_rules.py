@@ -12,6 +12,7 @@ from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract import build_bundles, create_extract_client, extract_rules
 from oinkoink_ai.extract.convert import ObjectFailure
 from oinkoink_ai.extract.llm_models import LLMExtraction, LLMRule
+from oinkoink_ai.extract.prompts import build_system_prompt
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 
 NV = "NV-TEST-1"
@@ -196,3 +197,29 @@ def test_extract_client_turns_off_sdk_retries() -> None:
 
     assert client.max_retries == 0
     assert str(client.base_url).rstrip("/") == "https://gms.ssafy.io/gmsapi/api.anthropic.com"
+
+
+def test_condition_prompt_sets_self_check_direction_and_alternatives() -> None:
+    """304: 자가 확인 "예" = 조건 참, 대안·예외는 규칙 하나, 확정도 기준(추출이 판정과 맞물린다)."""
+    system = build_system_prompt()
+
+    assert 'effect_kind="CANNOT_APPLY"' in system
+    assert "ELIGIBLE ✗" in system
+    assert '{"any": [혼인 중, 예비신혼, 한부모]}' in system
+    assert "대안 전체를 자가 확인 한 문장으로" in system
+    assert "컬럼이 있는 사실" in system
+    assert "시·도 이름을 시·군·구 칸의 목록에 넣지 않습니다" in system
+    assert "세대범위를 쓴다는 이유만으로 NEEDS_REVIEW" in system
+    assert "OTHER_ENGAGED" in system
+
+
+def test_condition_prompt_keeps_questions_simple_and_periods_exclusive() -> None:
+    """304-v3(지영 답): 질문 하나에 사실 하나, 대안은 항목 나열, 관계는 하나씩, N년 이내는 < N."""
+    system = build_system_prompt()
+
+    assert "질문 하나에 사실 하나" in system
+    assert "다음 중 하나에 해당하나요? ① 성년자 ②" in system
+    assert "성년자이거나" not in system
+    assert "HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는" in system
+    assert '"N년 이내"·"N개월 이내"는 cmp "<" N' in system
+    assert "일수를 days 로" in system

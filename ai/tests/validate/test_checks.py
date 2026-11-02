@@ -4,10 +4,16 @@ import json
 
 from oinkoink_ai.extract import build_bundles
 from oinkoink_ai.extract.convert import convert_extraction
-from oinkoink_ai.extract.llm_models import LLMLookupAxis, LLMLookupCell, LLMLookupTable
+from oinkoink_ai.extract.llm_models import (
+    LLMHouseholdMember,
+    LLMHouseholdScope,
+    LLMLookupAxis,
+    LLMLookupCell,
+    LLMLookupTable,
+)
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 from oinkoink_ai.validate import create_bundle_validator
-from oinkoink_ai.validate.checks import NOT_COVERED, OUT_OF_SCOPE
+from oinkoink_ai.validate.checks import HOUSEHOLD_ONLY, NOT_COVERED, OUT_OF_SCOPE
 
 NV = "NV-TEST-1"
 
@@ -139,3 +145,34 @@ def test_number_failure_is_retried_once_with_reason(
     assert "R2 NO_EVIDENCE" in llm.contents[1]
     assert report.is_retried
     assert all(r.validation_status == ValidationStatus.PASSED for r in report.rules)
+
+
+def _scope_output(make_rule, make_output, *relations):
+    scope = LLMHouseholdScope(
+        key="HS1",
+        apply_track_label="",
+        item="HOUSING",
+        applies_when_json="",
+        members=[LLMHouseholdMember(relation=r, condition_json="") for r in relations],
+        exceptions=[],
+        source_label="무주택세대구성원",
+        evidence_clause_ids=["C-aaaaaaaa-0002"],
+    )
+    output = make_output(make_rule(household_scope_key="HS1"))
+    output.household_scopes = [scope]
+    return output
+
+
+def test_household_member_only_scope_asks_retry(condition_case, make_rule, make_output) -> None:
+    failures = _check(condition_case, _scope_output(make_rule, make_output, "HOUSEHOLD_MEMBER"))
+
+    assert [(f.target_key, f.reason) for f in failures] == [("HS1", HOUSEHOLD_ONLY)]
+    assert not failures[0].is_code  # 재추출 지시에만 쓰고 객체에 남기지 않는다
+
+
+def test_scope_with_named_relation_passes(condition_case, make_rule, make_output) -> None:
+    with_self = _scope_output(make_rule, make_output, "SELF", "HOUSEHOLD_MEMBER")
+    with_spouse = _scope_output(make_rule, make_output, "SPOUSE", "HOUSEHOLD_MEMBER")
+
+    assert _check(condition_case, with_self) == []
+    assert _check(condition_case, with_spouse) == []

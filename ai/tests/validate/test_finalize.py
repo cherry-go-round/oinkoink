@@ -211,6 +211,7 @@ def test_uncovered_clause_becomes_unsupported_rule(
     assert [r.evidence_clause_ids for r in added] == [["C-aaaaaaaa-0003"]]
     (rule,) = added
     assert rule.method == JudgmentMethod.UNSUPPORTED
+    assert rule.topic_code == "OTHER_UNSUPPORTED"
     assert rule.condition.model_dump(mode="json", by_alias=True, exclude_none=True) == ALWAYS_TRUE
     assert rule.failure_reasons == [FailureReason.UNSUPPORTED]
     assert rule.certainty == Certainty.NEEDS_REVIEW

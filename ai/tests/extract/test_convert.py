@@ -355,3 +355,21 @@ def test_selection_prompt_lists_steps_and_detail_fields() -> None:
 
     assert "- selection_methods.steps: ELIGIBILITY · PRIORITY · RANK" in prompt
     assert "waitlist_validity" in prompt and "{selection_fields}" not in prompt
+
+
+def test_selection_prompt_explains_transfer_fields() -> None:
+    prompt = build_selection_system_prompt()
+
+    assert "shortfall_transfer" in prompt and "rejected_transfer" in prompt
+    assert "경로 전환이 아니므로" in prompt
+
+
+def test_rule_keeps_topic_code_in_upper_case(bundle) -> None:
+    converted = convert_extraction(_extraction(), bundle, notice_version_id=NV)
+
+    assert converted.rules[0].topic_code == "INCOME"
+    assert converted.rules[0].natural_key.endswith("|INCOME")
+
+
+def test_condition_prompt_keeps_table_name_free_of_notes() -> None:
+    assert "추출 메모를 덧붙이지 않습니다" in build_system_prompt()

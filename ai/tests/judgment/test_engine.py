@@ -142,7 +142,7 @@ def test_rank_without_rank_rules_follows_selection_steps() -> None:
 
     assert rank_of(["RANK", "POINTS", "LOTTERY"]) == "UNDETERMINED"
     assert rank_of(["LOTTERY"]) == "LOTTERY"
-    assert rank_of(["FIRST_COME"]) == "NO_RANK_STEP"
+    assert rank_of(["APPLY_ORDER"]) == "NO_RANK_STEP"
     assert rank_of(None) is None
 
 
@@ -399,3 +399,15 @@ def test_judged_collects_base_dates() -> None:
         ("FIXED", date(2026, 9, 1)),
         ("NOTICE_DATE", date(2026, 10, 2)),
     ]
+
+
+def test_condition_carries_topic_code_of_rule() -> None:
+    case = load_json(CASE_PATHS[0])
+    with_topic = build_case_input(case)
+    for rule in with_topic["rule"]:
+        rule["topic_code"] = "HOUSING"
+    response = run_case(case, with_topic)
+    conditions = [c for track in response.tracks for c in track.conditions]
+
+    assert conditions
+    assert {c.topic_code for c in conditions} == {"HOUSING"}

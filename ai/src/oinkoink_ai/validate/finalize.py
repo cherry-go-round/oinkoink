@@ -9,7 +9,8 @@
 - 값참조표·세대범위에는 validation_status 칸이 없어서, 그 실패를 그 객체를 쓰는 규칙에 옮긴다.
 - ⑥ method = UNSUPPORTED 규칙은 UNRESOLVED(UNSUPPORTED).
 - ④ 같은 natural_key: 조건이 같으면 하나로 합치고 근거를 합친다. 다르면 같은 conflict_group,
-  certainty = NEEDS_REVIEW. 실패가 아니다(결정 63).
+  certainty = NEEDS_REVIEW. 실패가 아니다(결정 63). 충돌이 아닌 두 경우는 묶지 않는다(304):
+  무주택 조건끼리는 `all`로 합치고, 금지 효과가 낀 자가 확인 규칙은 각각 묻는 요건으로 둔다.
 - ⑨ 뭉친 표 칸을 근거로 쓴 규칙, ⑩ 재추출 뒤 규칙 수가 크게 준 묶음의 규칙
   → certainty = NEEDS_REVIEW.
 """
@@ -43,6 +44,7 @@ SHRINK_RATIO = 0.5
 ALWAYS_TRUE = {"cmp": "==", "left": {"const": True}, "right": {"const": True}}
 _CELL_NUMBER = re.compile(r"\d[\d,.]*")
 _NUMERIC_CELL = re.compile(r"^[\d,.\s%원천만억()~\-]+$")
+_BLOCKING_EFFECTS = (EffectKind.CANNOT_APPLY, EffectKind.VOID)
 
 
 @dataclass
@@ -72,6 +74,9 @@ class BundleValidation:
             for reason in rule.failure_reasons or []:
                 counts[reason.value] = counts.get(reason.value, 0) + 1
         return counts
+
+
+UNSUPPORTED_TOPIC = "OTHER_UNSUPPORTED"  # 코드로 만든 규칙이라 LLM topic_code가 없다
 
 
 def validate_bundle_extraction(
@@ -197,6 +202,7 @@ def merge_same_rules(
     """natural_key가 같은 규칙: 뜻(조건·기준일·효과 …)이 같으면 하나로 합치고 근거를 합친다.
 
     뜻이 다르면 두 해석을 모두 남기고 같은 conflict_group, certainty = NEEDS_REVIEW로 둔다(결정 63).
+    다만 함께 걸어도 모순이 아니고 더 엄격해질 뿐인 두 경우는 충돌로 묶지 않는다(304).
     묶음 안(④)과 공고 단위(P6b ②)가 같이 쓴다.
     """
     groups: dict[str, list[int]] = {}
@@ -223,6 +229,17 @@ def merge_same_rules(
         if len(by_meaning) == 1:
             marks.append(f"{mark_label} {natural_key}: 같은 규칙 {len(members)}개를 하나로 합침")
             continue
+        parts = [merged[i] for i in kept]
+        if all(_is_no_house_rule(r) for r in parts) and _have_same_base_date(parts):
+            merged[kept[0]] = _combine_no_house_rules(parts)
+            for i in kept[1:]:
+                removed.add(i)
+                dropped_rule_ids.append(rules[i].rule_id)
+            marks.append(f"{mark_label} {natural_key}: 무주택 조건 {len(parts)}개를 all로 합침")
+            continue
+        if _are_separate_self_checks(parts):
+            marks.append(f"{mark_label} {natural_key}: 금지 자가 확인 {len(parts)}개는 충돌 아님")
+            continue
         conflict_no += 1
         group = next(
             (merged[i].conflict_group for i in kept if merged[i].conflict_group),
@@ -234,6 +251,72 @@ def merge_same_rules(
             )
         marks.append(f"{mark_label} {natural_key}: 해석 {len(by_meaning)}개 → {group}")
     return [merged.get(i, rule) for i, rule in enumerate(rules) if i not in removed]
+
+
+def _is_no_house_rule(rule: Rule) -> bool:
+    """본인 또는 세대범위 전원이 무주택이어야 한다는 자격 규칙인가(`all`로 합친 규칙 포함)."""
+    if rule.method != JudgmentMethod.ENGINE or rule.effect.kind != EffectKind.ELIGIBLE:
+        return False
+    condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+    parts = condition["all"] if set(condition or {}) == {"all"} else [condition]
+    return bool(parts) and all(_is_no_house_condition(part) for part in parts)
+
+
+def _is_no_house_condition(condition: dict[str, Any] | None) -> bool:
+    if not condition:
+        return False
+    if condition.get("quantify") == "all":
+        return _is_false_compare(condition.get("where"), {"member": "owns_house"})
+    return _is_false_compare(condition, {"user": "owns_house_self"})
+
+
+def _is_false_compare(condition: dict[str, Any] | None, left: dict[str, str]) -> bool:
+    if not condition or condition.get("cmp") != "==" or condition.get("left") != left:
+        return False
+    right = condition.get("right") or {}
+    return right.get("const") is False
+
+
+def _have_same_base_date(rules: list[Rule]) -> bool:
+    dates = [r.model_dump(mode="json", by_alias=True)["base_date"] for r in rules]
+    return all(d == dates[0] for d in dates)
+
+
+def _combine_no_house_rules(parts: list[Rule]) -> Rule:
+    """무주택 조건 여럿 → `all` 규칙 하나. 전원 무주택은 본인 무주택을 포함하고, 세대범위가 달라도
+    모두 걸면 넓은 쪽까지 보므로 더 엄격해질 뿐이다. 잘못된 "지원 가능"이 나지 않는다.
+    """
+    first = parts[0]
+    for other in parts[1:]:
+        first = merge_rule(first, other)
+    conditions: list[dict[str, Any]] = []
+    for rule in parts:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        for part in condition["all"] if set(condition) == {"all"} else [condition]:
+            if part not in conditions:
+                conditions.append(part)
+    data = first.model_dump(mode="json", by_alias=True) | {
+        "condition": {"all": conditions} if len(conditions) > 1 else conditions[0],
+        "household_scope_id": next(
+            (r.household_scope_id for r in parts if r.household_scope_id), None
+        ),
+        "conflict_group": None,
+    }
+    if any(r.certainty == Certainty.NEEDS_REVIEW for r in parts):
+        data["certainty"] = Certainty.NEEDS_REVIEW
+    return Rule.model_validate(data)
+
+
+def _are_separate_self_checks(rules: list[Rule]) -> bool:
+    """자가 확인 규칙들이고 금지 효과가 끼어 있으면 충돌이 아니라 각각 묻는 요건이다.
+
+    "외국인입니까?"(금지)와 "외국인이 아니거나 재외국민입니까?"(자격), 본인·배우자 금지처럼
+    같은 topic이어도 모두 AND라 함께 걸 수 있다. 하나를 버리면 다른 사실을 지워 잘못된
+    "지원 가능"이 날 수 있어 버리지 않는다. 금지가 없는 자격끼리는 대안일 수 있어 그대로 충돌이다.
+    """
+    return all(r.method == JudgmentMethod.SELF_CHECK for r in rules) and any(
+        r.effect.kind in _BLOCKING_EFFECTS for r in rules
+    )
 
 
 def describe_rule_meaning(rule: Rule) -> str:
@@ -354,6 +437,7 @@ def _build_unsupported_rules(
             failure_reasons=[FailureReason.UNSUPPORTED],
             source_order=900 + n,
             source_label=f"{why}: {text[:160]}",
+            topic_code=UNSUPPORTED_TOPIC,
             natural_key=f"UNSUPPORTED|{clause_id}",
         )
         built.append(rule)

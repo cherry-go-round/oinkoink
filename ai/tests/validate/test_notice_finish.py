@@ -457,3 +457,151 @@ def test_conflicting_common_rules_are_copied_together(sample) -> None:
     assert len(copies) == 4
     assert {r.apply_track_id for r in copies} == {"AT-T1-2", "AT-T1-3"}
     assert {r.conflict_group for r in copies} == {"CG-N-01"}
+
+
+_SELF_NO_HOUSE = {
+    "cmp": "==",
+    "left": {"user": "owns_house_self"},
+    "right": {"const": False, "unit": None},
+}
+
+
+def _all_no_house(scope: str) -> dict:
+    where = {"cmp": "==", "left": {"member": "owns_house"}, "right": {"const": False, "unit": None}}
+    return {"quantify": "all", "scope": scope, "where": where}
+
+
+def _variant(sample: ExtractionResult, rule_id: str, **changes) -> Rule:
+    """같은 natural_key의 규칙을 조건·효과·방식만 바꿔 만든다(뜻이 다른 규칙)."""
+    data = sample.rule[0].model_dump(mode="json", by_alias=True) | {
+        "rule_id": rule_id,
+        "natural_key": "청년|-|APPLY|HOUSING",
+        "apply_track_id": None,
+        "certainty": Certainty.CONFIRMED,
+        "conflict_group": None,
+        "method": "ENGINE",
+        "self_check_question": None,
+        "effect": {"kind": "ELIGIBLE", "value": None},
+        "condition": _SELF_NO_HOUSE,
+    }
+    return Rule.model_validate(data | changes)
+
+
+def _self_check(sample: ExtractionResult, rule_id: str, kind: str, question: str) -> Rule:
+    return _variant(
+        sample,
+        rule_id,
+        method="SELF_CHECK",
+        condition=None,
+        self_check_question=question,
+        self_check_answer_type="YES_NO",
+        natural_key="청년|-|APPLY|FOREIGNER",
+        effect={"kind": kind, "value": None},
+    )
+
+
+def _finish(*rules: Rule):
+    return validate_notice_extraction(
+        [BundleValidation("B01", rules=list(rules))], {}, _prep(TWO_TRACKS[1])
+    )
+
+
+def test_no_house_rules_are_combined_not_a_conflict(sample) -> None:
+    """282 든든: 본인 무주택 + 세대범위가 다른 전원 무주택이 충돌로 묶여 누구도 통과 못 했다."""
+    first = _variant(sample, "R-t-B01-01", evidence_clause_ids=["C-a"])
+    second = _variant(
+        sample,
+        "R-t-B02-01",
+        condition=_all_no_house("HS-1"),
+        household_scope_id="HS-1",
+        evidence_clause_ids=["C-b"],
+    )
+    third = _variant(
+        sample,
+        "R-t-B03-02",
+        condition=_all_no_house("HS-2"),
+        household_scope_id="HS-2",
+        evidence_clause_ids=["C-c"],
+    )
+    report = _finish(first, second, third)
+
+    (rule,) = report.rules
+    assert rule.rule_id == "R-t-B01-01"
+    assert rule.conflict_group is None
+    assert rule.certainty == Certainty.CONFIRMED
+    assert rule.household_scope_id == "HS-1"
+    assert rule.evidence_clause_ids == ["C-a", "C-b", "C-c"]
+    assert rule.model_dump(mode="json", by_alias=True)["condition"] == {
+        "all": [_SELF_NO_HOUSE, _all_no_house("HS-1"), _all_no_house("HS-2")]
+    }
+    assert set(report.dropped_rule_ids) >= {"R-t-B02-01", "R-t-B03-02"}
+
+
+def test_combined_no_house_keeps_needs_review_from_llm(sample) -> None:
+    first = _variant(sample, "R-t-B01-01", certainty=Certainty.NEEDS_REVIEW)
+    second = _variant(sample, "R-t-B02-01", condition=_all_no_house("HS-1"))
+    (rule,) = _finish(first, second).rules
+
+    assert rule.certainty == Certainty.NEEDS_REVIEW
+    assert rule.conflict_group is None
+
+
+def test_no_house_with_other_base_date_is_still_a_conflict(sample) -> None:
+    first = _variant(sample, "R-t-B01-01")
+    second = _variant(
+        sample,
+        "R-t-B02-01",
+        condition=_all_no_house("HS-1"),
+        base_date={"context": "apply_date"},
+    )
+    report = _finish(first, second)
+
+    assert len(report.rules) == 2
+    assert {r.conflict_group for r in report.rules} == {"CG-N-01"}
+
+
+def test_house_owning_condition_is_not_combined(sample) -> None:
+    """ "주택 소유" 조건은 무주택 합치기 대상이 아니다. 값이 다른 규칙은 그대로 충돌이다."""
+    owns = {
+        "cmp": "==",
+        "left": {"user": "owns_house_self"},
+        "right": {"const": True, "unit": None},
+    }
+    report = _finish(_variant(sample, "R-t-B01-01"), _variant(sample, "R-t-B02-01", condition=owns))
+
+    assert len(report.rules) == 2
+    assert all(r.certainty == Certainty.NEEDS_REVIEW for r in report.rules)
+    assert {r.conflict_group for r in report.rules} == {"CG-N-01"}
+
+
+def test_opposite_self_checks_are_not_a_conflict(sample) -> None:
+    """제주 B04-04(자격)·B15-01(금지): 함께 걸어도 모순이 아니다. 둘 다 남긴다."""
+    report = _finish(
+        _self_check(sample, "R-t-B04-04", "ELIGIBLE", "외국인이 아니거나 재외국민입니까?"),
+        _self_check(sample, "R-t-B15-01", "CANNOT_APPLY", "신청자 본인은 외국인입니까?"),
+    )
+
+    assert {r.rule_id for r in report.rules} == {"R-t-B04-04", "R-t-B15-01"}
+    assert all(r.conflict_group is None for r in report.rules)
+    assert all(r.certainty == Certainty.CONFIRMED for r in report.rules)
+
+
+def test_blocking_self_checks_about_different_people_are_not_a_conflict(sample) -> None:
+    """김제 B06-02·03: 본인 외국인, 배우자 외국인은 각각 금지다."""
+    report = _finish(
+        _self_check(sample, "R-t-B06-02", "CANNOT_APPLY", "신청자 본인이 외국인입니까?"),
+        _self_check(sample, "R-t-B06-03", "CANNOT_APPLY", "배우자가 외국인입니까?"),
+    )
+
+    assert len(report.rules) == 2
+    assert all(r.conflict_group is None for r in report.rules)
+
+
+def test_eligible_self_checks_are_still_a_conflict(sample) -> None:
+    """금지가 없는 자격 질문끼리는 대안일 수 있어 AND로 두지 않고 충돌로 남긴다."""
+    report = _finish(
+        _self_check(sample, "R-t-B22-10", "ELIGIBLE", "배우자 중 1인이 청약저축 가입자입니까?"),
+        _self_check(sample, "R-t-B22-12", "ELIGIBLE", "본인이 청약저축 가입자입니까?"),
+    )
+
+    assert {r.conflict_group for r in report.rules} == {"CG-N-01"}
