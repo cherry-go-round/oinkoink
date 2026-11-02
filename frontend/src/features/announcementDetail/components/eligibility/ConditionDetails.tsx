@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import type { EvidenceTarget } from '@/features/evidence/types';
 import { sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
@@ -9,11 +10,11 @@ import type { EligibilityCondition } from '../../types';
 
 interface ConditionDetailsProps {
   condition: EligibilityCondition;
-  onNoticeOpenPress: () => void;
+  onEvidencePress: (target: EvidenceTarget) => void;
 }
 
-/** 조건 줄을 펼쳤을 때: 공고 기준·내 정보·차이·사유 한 줄·공고문에서 보기. */
-export function ConditionDetails({ condition, onNoticeOpenPress }: ConditionDetailsProps) {
+/** 조건 줄을 펼쳤을 때: 공고 기준·내 정보·차이·사유 한 줄·공고문에서 보기(근거 시트). */
+export function ConditionDetails({ condition, onEvidencePress }: ConditionDetailsProps) {
   const comparison = getComparisonText(condition.comparison, condition.sourceLabel);
   const reason = getConditionReason(condition);
 
@@ -46,7 +47,18 @@ export function ConditionDetails({ condition, onNoticeOpenPress }: ConditionDeta
       )}
       {reason ? <Text style={styles.reason}>{reason}</Text> : null}
       {condition.evidenceCount > 0 ? (
-        <Pressable accessibilityRole="link" onPress={onNoticeOpenPress} hitSlop={spacing[8]}>
+        <Pressable
+          accessibilityRole="link"
+          onPress={() =>
+            onEvidencePress({
+              subjectType: 'CONDITION',
+              subjectId: condition.conditionId,
+              title: getConditionName(condition),
+              result: condition.result,
+            })
+          }
+          hitSlop={spacing[8]}
+        >
           <Text style={styles.link}>공고문에서 보기 ›</Text>
         </Pressable>
       ) : null}

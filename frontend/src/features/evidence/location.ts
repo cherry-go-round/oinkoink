@@ -32,12 +32,16 @@ export function canOpenInViewer(item: EvidenceItem): boolean {
   return item.document.format === 'PDF' && item.openAction === 'PDF_VIEWER';
 }
 
-/** 원문 뷰어가 처음 보여 줄 쪽과 형광펜. 위치를 모르면 참조 문장, 그것도 없으면 첫 쪽. */
-export function getViewerTarget(
-  item: EvidenceItem,
-  focusText: string | null,
-): { pageIndex: number; highlight: PdfHighlight | null } {
+/**
+ * 원문 뷰어가 처음 보여 줄 쪽과 형광펜. 위치를 모르면 참조 문장, 그것도 없으면 첫 쪽.
+ * 칠할 문구(focusText)가 없으면 조항 상자를 칠한다.
+ */
+export function getViewerTarget(item: EvidenceItem): {
+  pageIndex: number;
+  highlight: PdfHighlight | null;
+} {
   const location = item.location;
+  const focusText = item.focusText ?? null;
   if (location?.precision === 'COORDS') {
     return {
       pageIndex: location.pageIndex,

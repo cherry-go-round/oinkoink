@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import type { EvidenceTarget } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -27,7 +28,7 @@ interface RankStepProps {
   levelCount: number;
   isLast: boolean;
   onInputPress: (condition: EligibilityCondition) => void;
-  onNoticeOpenPress: () => void;
+  onEvidencePress: (target: EvidenceTarget) => void;
 }
 
 /** 선정 과정 순위 단계(Figma `760:1116` 2단계, `792:1195` B·G·H). */
@@ -38,7 +39,7 @@ export function RankStep({
   levelCount,
   isLast,
   onInputPress,
-  onNoticeOpenPress,
+  onEvidencePress,
 }: RankStepProps) {
   const copy = getRankStepCopy(rank, rankConditions, levelCount);
   // 내 순위와 확인 중인 더 높은 순위의 조건만 보여 준다.
@@ -94,7 +95,7 @@ export function RankStep({
                     )
                   }
                   details={
-                    <ConditionDetails condition={condition} onNoticeOpenPress={onNoticeOpenPress} />
+                    <ConditionDetails condition={condition} onEvidencePress={onEvidencePress} />
                   }
                 />
               );
@@ -102,7 +103,13 @@ export function RankStep({
           </View>
         ) : null}
         {rank.evidenceCount > 0 && visibleConditions.length === 0 ? (
-          <Pressable accessibilityRole="link" onPress={onNoticeOpenPress} hitSlop={spacing[8]}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() =>
+              onEvidencePress({ subjectType: 'RANK', subjectId: null, title: '순위', result: null })
+            }
+            hitSlop={spacing[8]}
+          >
             <Text style={styles.link}>공고문에서 보기 ›</Text>
           </Pressable>
         ) : null}

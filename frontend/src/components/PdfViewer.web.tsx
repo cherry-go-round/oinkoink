@@ -14,7 +14,7 @@ import type { PdfViewerProps } from './PdfViewer';
 
 /**
  * 원문 뷰어(웹). react-native-webview가 웹을 지원하지 않아 같은 뷰어 HTML을 iframe으로 띄운다.
- * PDF는 같은 출처의 에셋 주소에서 받아 iframe에 넘긴다.
+ * PDF는 에셋 주소나 받은 주소(A9 서명 URL, S3 CORS 허용)에서 받아 iframe에 넘긴다.
  */
 export function PdfViewer({
   source,
@@ -38,20 +38,31 @@ export function PdfViewer({
     [],
   );
 
+  const sourceUri = typeof source === 'number' ? Asset.fromModule(source).uri : source.uri;
+
   useEffect(() => {
     let isCancelled = false;
-    fetch(Asset.fromModule(source).uri)
-      .then((response) => response.arrayBuffer())
+    fetch(sourceUri)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`PDF를 받지 못했어요(${response.status})`);
+        }
+        return response.arrayBuffer();
+      })
       .then((data) => {
         if (!isCancelled) {
           setPdfData(data);
         }
       })
-      .catch((error: unknown) => onError?.(String(error)));
+      .catch((error: unknown) => {
+        if (!isCancelled) {
+          onError?.(String(error));
+        }
+      });
     return () => {
       isCancelled = true;
     };
-  }, [source, onError]);
+  }, [sourceUri, onError]);
 
   useEffect(() => {
     function handleMessage(event: MessageEvent) {

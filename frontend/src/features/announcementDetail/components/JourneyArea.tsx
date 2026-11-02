@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import type { EvidenceTarget } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -37,7 +38,7 @@ interface JourneyAreaProps {
   identificationContent?: ReactNode;
   onConditionInputPress: (condition: EligibilityCondition) => void;
   onPointsInputPress: (item: PointsItem) => void;
-  onNoticeOpenPress: () => void;
+  onEvidencePress: (target: EvidenceTarget) => void;
 }
 
 interface StepEntry {
@@ -61,7 +62,7 @@ export function JourneyArea({
   identificationContent,
   onConditionInputPress,
   onPointsInputPress,
-  onNoticeOpenPress,
+  onEvidencePress,
 }: JourneyAreaProps) {
   const commonConditions =
     conditions?.conditions.filter((condition) => condition.scope.kind === 'COMMON') ?? [];
@@ -92,7 +93,7 @@ export function JourneyArea({
             conditions={conditions}
             isLast={isLast}
             onInputPress={onConditionInputPress}
-            onNoticeOpenPress={onNoticeOpenPress}
+            onEvidencePress={onEvidencePress}
           />
         ) : isConditionsFailed ? (
           <JourneyStep number={number} state="off" label="신청 자격" isLast={isLast}>
@@ -155,7 +156,7 @@ export function JourneyArea({
             levelCount={method?.rankLevels.length ?? 0}
             isLast={isLast}
             onInputPress={onConditionInputPress}
-            onNoticeOpenPress={onNoticeOpenPress}
+            onEvidencePress={onEvidencePress}
           />
         ),
       });
@@ -176,7 +177,7 @@ export function JourneyArea({
             hasRankStep={hasRankStep}
             isLast={isLast}
             onInputPress={onPointsInputPress}
-            onNoticeOpenPress={onNoticeOpenPress}
+            onEvidencePress={onEvidencePress}
           />
         ),
       });

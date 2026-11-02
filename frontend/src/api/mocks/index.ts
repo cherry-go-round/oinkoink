@@ -31,6 +31,8 @@ import {
   mockTokens,
 } from '@/features/auth/mocks';
 import type { KakaoLoginRequest } from '@/features/auth/types';
+import { findMockEvidenceFileAccess, findMockEvidences } from '@/features/evidence/mocks';
+import type { EvidenceSubjectType } from '@/features/evidence/types';
 
 import type { ApiQuery } from '../client';
 
@@ -42,7 +44,10 @@ interface MockRoute {
   method: string;
   /** `:이름` 자리는 아무 값이나 받는다. 예: /notices/:noticeId/selection-methods */
   pattern: string;
-  /** 응답. 경로 값·요청 본문·쿼리마다 응답이 다르면 그 값을 받아 응답을 만드는 함수로 둔다. */
+  /**
+   * 응답. 경로 값·요청 본문·쿼리마다 응답이 다르면 그 값을 받아 응답을 만드는 함수로 둔다.
+   * 함수는 Promise를 돌려주거나 `ApiError`를 던져 실패를 흉내 낼 수 있다.
+   */
   data: unknown | MockResponder;
 }
 
@@ -126,7 +131,9 @@ const MOCK_ROUTES: MockRoute[] = [
   {
     method: 'GET',
     pattern: '/files/:fileId/access',
-    data: ({ fileId }: Record<string, string>) => findMockFileAccess(fileId),
+    // 공고문 PDF·근거 전용 파일은 근거 mock이, 나머지 첨부는 공고 정보 mock이 답한다.
+    data: async ({ fileId }: Record<string, string>) =>
+      (await findMockEvidenceFileAccess(fileId)) ?? findMockFileAccess(fileId),
   },
   {
     method: 'GET',
@@ -161,6 +168,19 @@ const MOCK_ROUTES: MockRoute[] = [
       trackId: (body as MyTrackRequest).trackId,
       isMyTrack: true,
     }),
+  },
+  // 근거 A7·A8·A9는 근거 목 데이터(features/evidence/mocks.ts)를 쓴다. 대상마다 근거 모양·실패가 다르다.
+  {
+    method: 'GET',
+    pattern: '/me/assessments/:assessmentId/evidences',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockEvidences(query.subjectType as EvidenceSubjectType, query.subjectId as string),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/evidences',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockEvidences(query.subjectType as EvidenceSubjectType, query.subjectId as string),
   },
 ];
 

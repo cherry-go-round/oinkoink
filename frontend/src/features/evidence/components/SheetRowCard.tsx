@@ -10,13 +10,12 @@ import type { EvidenceItem } from '../types';
 
 interface SheetRowCardProps {
   item: EvidenceItem;
+  /** '파일 내려받기'. 원본 파일을 A9 주소로 내려받는다 */
+  onDownloadPress: () => void;
 }
 
-/**
- * 엑셀 행 근거 카드(Figma `525:752` 5단계). 앱에서 엑셀을 열지 않고 그 행을 "머리글: 값" 줄로 보여 준다.
- * TODO: A9를 연결하면 '파일 내려받기'가 원본 파일을 내려받는다.
- */
-export function SheetRowCard({ item }: SheetRowCardProps) {
+/** 엑셀 행 근거 카드(Figma `525:752` 5단계). 앱에서 엑셀을 열지 않고 그 행을 "머리글: 값" 줄로 보여 준다. */
+export function SheetRowCard({ item, onDownloadPress }: SheetRowCardProps) {
   if (item.location?.precision !== 'SHEET_ROW') {
     return null;
   }
@@ -43,7 +42,7 @@ export function SheetRowCard({ item }: SheetRowCardProps) {
           </View>
         ))}
       </View>
-      <Button label="파일 내려받기" variant="light" size="medium" />
+      <Button label="파일 내려받기" variant="light" size="medium" onPress={onDownloadPress} />
     </View>
   );
 }
