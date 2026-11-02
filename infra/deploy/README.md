@@ -49,6 +49,28 @@ https://oinkoink.kr/api 에 새 버전 반영
 
 검사용 Runner와 배포용 Runner는 같은 서비스(`gitlab-runner`)에서 돌고 동시 실행은 1개라, 검사와 배포가 줄을 서서 차례로 실행된다.
 
+### 백엔드 비밀값 (`/opt/oinkoink/env/backend.env`)
+
+백엔드가 쓰는 환경 변수는 서버의 이 파일에만 있다(권한 `ubuntu:gitlab-runner 640`). **새 필수 값이 생기는 MR은 머지 전에 이 파일에 값을 먼저 넣는다.** 빠뜨리면 4단계 상태 확인이 실패해 이전 버전으로 되돌아간다. 값은 저장소·채팅에 남기지 않는다.
+
+| 변수 | 필수 | 내용 |
+| --- | --- | --- |
+| `SPRING_DATASOURCE_*`, `SPRING_FLYWAY_*` | 예 | DB 계정 (`infra/db/README.md` "계정") |
+| S3 접근 키 | 예 | `infra/s3/README.md` "접근 키 보관" |
+| `JWT_SECRET` | 예 | JWT 서명 비밀값. `openssl rand -base64 48`의 **출력값**을 붙여 넣는다(S15P31A303-166) |
+| `KAKAO_CLIENT_ID` | 예 | 카카오 콘솔 → 앱 키 → REST API 키 |
+| `KAKAO_CLIENT_SECRET` | 아니오 | 카카오 콘솔 → 보안 → Client Secret을 켰을 때만 |
+| `KAKAO_REDIRECT_URI` | 아니오 | 카카오 콘솔에 등록한 Redirect URI. 없으면 `https://oinkoink.kr/auth/kakao/callback`(S15P31A303-335) |
+
+값이 들어 있는지는 값을 출력하지 않고 확인한다:
+
+```bash
+sudo awk -F= '{ printf "%s 길이=%d\n", $1, length($2) }' /opt/oinkoink/env/backend.env
+```
+
+- 백엔드 로그의 `Illegal base64 character 24`는 `JWT_SECRET`이 없거나 값에 `$`가 들어간 경우다(`24`는 `$`). 변수가 없으면 Spring이 `${JWT_SECRET}` 글자를 그대로 쓰기 때문이다. env 파일은 `$(...)`를 실행하지 않으니 명령이 아니라 출력값을 넣는다.
+- 값을 넣은 뒤에는 실패한 `deploy-backend` job을 Retry한다. 오래된 파이프라인의 job은 그 시점 커밋을 배포하므로 가장 최근 파이프라인에서 Retry한다.
+
 ## 배포가 실패했을 때
 
 1. **GitLab 파이프라인**: develop 파이프라인에서 빨간 job을 연다.
