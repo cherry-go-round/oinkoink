@@ -49,7 +49,7 @@ for bundle in (b for b in bundles if b.is_extract_target):
 
 - 임시 id: `R-{content_hash 8자}-{묶음 id}-{nn}`(LT·HS도 같다). 공고 단위 id와 참조 고치기는 저장(228).
 - 경로: 경로 키(또는 원문 표기)를 받고 `apply_track_id`는 비운다. P6b(`validate/notice_finish.py`)가 경로 id로 바꾸고 `natural_key`를 `경로 키|적용단위|stage|topic_code`로 다시 만든다. 데이터 객체·선정방식은 `validate/notice_data.py`가 같은 일을 한다.
-- 공통 기준 절(소득·자산·배점)은 다른 조건 묶음의 참조로 들어가면 따로 뽑지 않는다(`skip_reason`).
+- 공통 기준 절(소득·자산·배점. 제목 "소득기준"·"소득자산기준"·"소득보유기준" 등)은 다른 조건 묶음의 참조로 들어가면 따로 뽑지 않는다(`skip_reason`).
 
 ## 아직 하지 않는 것
 
