@@ -7,21 +7,42 @@ import {
   mockAnalysisScenarios,
 } from '@/features/announcementDetail/mocks';
 import type { MyTrackRequest } from '@/features/announcementDetail/types';
+import {
+  countMockNotices,
+  findMockNoticeList,
+  mockNoticeFilterOptions,
+} from '@/features/announcements/mocks';
+
+import type { ApiQuery } from '../client';
 
 import selectionMethods from './selection-methods.json';
 
-type MockResponder = (params: Record<string, string>, body: unknown) => unknown;
+type MockResponder = (params: Record<string, string>, body: unknown, query: ApiQuery) => unknown;
 
 interface MockRoute {
   method: string;
   /** `:이름` 자리는 아무 값이나 받는다. 예: /notices/:noticeId/selection-methods */
   pattern: string;
-  /** 응답. 경로 값·요청 본문마다 응답이 다르면 `:이름` 값과 본문을 받아 응답을 만드는 함수로 둔다. */
+  /** 응답. 경로 값·요청 본문·쿼리마다 응답이 다르면 그 값을 받아 응답을 만드는 함수로 둔다. */
   data: unknown | MockResponder;
 }
 
 // 공고 상세 A1~A4·A6은 화면 목 데이터(features/announcementDetail/mocks.ts)의 기본 시나리오를 그대로 쓴다.
 const MOCK_ROUTES: MockRoute[] = [
+  // 공고 목록 A11~A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
+  {
+    method: 'GET',
+    pattern: '/notices',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockNoticeList(query),
+  },
+  { method: 'GET', pattern: '/notices/filter-options', data: mockNoticeFilterOptions },
+  {
+    method: 'GET',
+    pattern: '/notices/count',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      countMockNotices(query),
+  },
   { method: 'GET', pattern: '/notices/:noticeId/selection-methods', data: selectionMethods },
   {
     method: 'GET',
@@ -54,7 +75,12 @@ const MOCK_ROUTES: MockRoute[] = [
 ];
 
 /** 경로에 맞는 mock 응답. 없으면 undefined. */
-export function findMockResponse(method: string, path: string, body?: unknown): unknown {
+export function findMockResponse(
+  method: string,
+  path: string,
+  body?: unknown,
+  query: ApiQuery = {},
+): unknown {
   const pathParts = path.split('?')[0].split('/');
   const route = MOCK_ROUTES.find((candidate) => {
     const patternParts = candidate.pattern.split('/');
@@ -76,5 +102,5 @@ export function findMockResponse(method: string, path: string, body?: unknown): 
       params[part.slice(1)] = decodeURIComponent(pathParts[index]);
     }
   });
-  return (route.data as MockResponder)(params, body);
+  return (route.data as MockResponder)(params, body, query);
 }

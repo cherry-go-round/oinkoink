@@ -1,8 +1,30 @@
-// 공고 목록 목 데이터. Figma '06 최종 Wireframes' 공고 목록 모음(`349:109`)의 카드를 옮겼다.
-// 배지·D-day는 오늘을 2026-10-28로 두고 미리 계산한 값이다(홈 목 데이터와 같은 날).
-// API를 연결하면 이 파일 대신 응답을 쓴다.
+// 공고 목록 목 데이터. Figma '06 최종 Wireframes' 공고 목록 모음(`349:109`)의 카드를 A11 응답 모양으로 옮겼다.
+// 기준 시각은 2026-10-28 09:30(홈 목 데이터와 같은 날). 배지는 화면이 이 시각으로 계산한다.
+// mock 모드에서 api/mocks가 아래 함수로 A11~A13 응답을 만든다. 서버(S15P31A303-353)가 생기면 쓰지 않는다.
 
-import type { AnnouncementFilters, AnnouncementListItem } from './types';
+import type { ApiQuery } from '@/api/client';
+import { NATIONWIDE } from '@/features/home/region';
+import type { InterestRegion } from '@/features/home/types';
+import type { DateKey } from '@/utils/date';
+
+import type {
+  AgencyCode,
+  AnnouncementFilters,
+  ApplicantTypeCode,
+  NoticeCountResponse,
+  NoticeFilterOptions,
+  NoticeListItem,
+  NoticeListResponse,
+  NoticeReceipt,
+  ReceiptRound,
+  ReceiptStatus,
+  SupplyDisplayType,
+} from './types';
+
+export const MOCK_AS_OF = '2026-10-28T09:30:00+09:00';
+
+/** 한 쪽 최대 카드 수(계약). api.ts를 가져오면 client ↔ mock 순환 참조가 생겨 따로 둔다. */
+const MAX_PAGE_SIZE = 20;
 
 /**
  * 처음 관심 지역. Figma 칩은 '서울 외 1'이지만 카드에 경기 여러 시가 나오므로 경기 전체로 둔다.
@@ -18,155 +40,386 @@ export const initialFilters: AnnouncementFilters = {
   agencies: [],
 };
 
-export const mockAnnouncements: AnnouncementListItem[] = [
+/** 목 공고 하나. 서버처럼 지역으로 거르려고 모집 지역 전체를 같이 둔다. */
+interface MockNotice {
+  item: NoticeListItem;
+  regions: InterestRegion[];
+}
+
+interface MockNoticeInput {
+  noticeId: string;
+  title: string;
+  agency: AgencyCode;
+  displayType: SupplyDisplayType;
+  supplyTypeName: string;
+  regions: InterestRegion[];
+  receipt: NoticeReceipt;
+  applicantTypes: ApplicantTypeCode[];
+  totalUnits: number | null;
+  canceled?: boolean;
+  corrected?: boolean;
+}
+
+function fixedReceipt(
+  status: ReceiptStatus,
+  start: DateKey,
+  end: DateKey,
+  times: { start?: string; end?: string } = {},
+  rounds: ReceiptRound[] = [],
+): NoticeReceipt {
+  return {
+    status,
+    dateStatus: 'FIXED',
+    start: { date: start, time: times.start ?? null },
+    end: { date: end, time: times.end ?? null },
+    rolling: false,
+    rounds,
+  };
+}
+
+function createMockNotice({
+  regions,
+  canceled = false,
+  corrected = false,
+  ...fields
+}: MockNoticeInput): MockNotice {
+  const [first] = regions;
+  const nationwide = first?.province === NATIONWIDE;
+  return {
+    regions,
+    item: {
+      ...fields,
+      region: {
+        nationwide,
+        first: nationwide ? null : (first ?? null),
+        otherCount: nationwide ? 0 : regions.length - 1,
+      },
+      firstComeFirstServed: false,
+      canceled,
+      corrected,
+      // 판정 배지는 화면에서 아직 쓰지 않는다. 운영 DB처럼 프로필 없음 상태로 둔다.
+      assessment: {
+        assessmentState: 'NOT_EVALUATED',
+        failureReason: null,
+        result: null,
+        bestRank: null,
+        eligibleUnitCount: null,
+        totalUnitCount: null,
+      },
+    },
+  };
+}
+
+const FIGMA_NOTICES: MockNotice[] = [
   // 접수 전 (`354:109`)
-  {
-    id: 'sh-gangseo-happy',
+  createMockNotice({
+    noticeId: 'sh-gangseo-happy',
     title: '서울 강서 행복주택 입주자 모집 공고',
     agency: 'SH',
-    regionSummary: '서울 강서구 외 2곳',
-    receiptSchedule: { kind: 'period', startDate: '2026-10-29', endDate: '2026-10-31' },
-    badges: [{ kind: 'receiptStartsTomorrow' }],
-    statusTab: 'beforeReceipt',
+    displayType: 'HAPPY',
+    supplyTypeName: '행복주택',
     regions: [
       { province: '서울', district: '강서구' },
       { province: '서울', district: '양천구' },
       { province: '서울', district: '구로구' },
     ],
+    receipt: fixedReceipt('UPCOMING', '2026-10-29', '2026-10-31'),
     applicantTypes: ['YOUTH', 'STUDENT', 'NEWLYWED'],
-    supplyType: 'HAPPY',
-  },
-  {
-    id: 'gh-dasan-happy',
+    totalUnits: 412,
+  }),
+  createMockNotice({
+    noticeId: 'gh-dasan-happy',
     title: '남양주 다산 행복주택 입주자 모집 공고',
     agency: 'GH',
-    regionSummary: '경기 남양주시',
-    receiptSchedule: { kind: 'period', startDate: '2026-11-05', endDate: '2026-11-07' },
-    badges: [{ kind: 'receiptStartsIn', days: 8 }],
-    statusTab: 'beforeReceipt',
+    displayType: 'HAPPY',
+    supplyTypeName: '경기행복주택',
     regions: [{ province: '경기', district: '남양주시' }],
+    receipt: fixedReceipt('UPCOMING', '2026-11-05', '2026-11-07'),
     applicantTypes: ['YOUTH', 'NEWLYWED', 'ELDERLY'],
-    supplyType: 'HAPPY',
-  },
-  {
-    id: 'lh-integrated-waitlist',
+    totalUnits: 120,
+  }),
+  createMockNotice({
+    noticeId: 'lh-integrated-waitlist',
     title: '26년 통합공공임대주택 예비입주자 모집 공고',
     agency: 'LH',
-    regionSummary: '경기 고양시 외 3곳',
-    receiptSchedule: { kind: 'variesByType' },
-    badges: [],
-    statusTab: 'beforeReceipt',
+    displayType: 'INTEGRATED',
+    supplyTypeName: '통합공공임대',
     regions: [
       { province: '경기', district: '고양시' },
       { province: '경기', district: '파주시' },
       { province: '경기', district: '김포시' },
       { province: '서울', district: '은평구' },
     ],
+    // 신청자 유형·순위별로 접수일이 다른 공고
+    receipt: fixedReceipt('UPCOMING', '2026-11-03', '2026-11-06', {}, [
+      {
+        applyTrackId: 'track-priority-1',
+        sourceLabel: '1순위 접수',
+        start: { date: '2026-11-03' },
+        end: { date: '2026-11-04' },
+        status: 'UPCOMING',
+      },
+      {
+        applyTrackId: 'track-priority-2',
+        sourceLabel: '2순위 접수',
+        start: { date: '2026-11-05' },
+        end: { date: '2026-11-06' },
+        status: 'UPCOMING',
+      },
+    ]),
     applicantTypes: ['YOUTH', 'NEWLYWED', 'SINGLE_PARENT', 'ELDERLY'],
-    supplyType: 'INTEGRATED',
-  },
+    totalUnits: null,
+  }),
 
   // 접수 중 (`354:240`)
-  {
-    id: 'gh-happy-waitlist-extra',
+  createMockNotice({
+    noticeId: 'gh-happy-waitlist-extra',
     title: '26년 하반기 경기행복주택 예비입주자 추가 모집 공고',
     agency: 'GH',
-    regionSummary: '경기 수원시 외 3곳',
-    receiptSchedule: { kind: 'period', startDate: '2026-10-26', endDate: '2026-10-28' },
-    badges: [{ kind: 'closesToday', time: '17:00' }],
-    statusTab: 'receiving',
+    displayType: 'HAPPY',
+    supplyTypeName: '경기행복주택',
     regions: [
       { province: '경기', district: '수원시' },
       { province: '경기', district: '화성시' },
       { province: '경기', district: '용인시' },
       { province: '경기', district: '성남시' },
     ],
+    receipt: fixedReceipt('OPEN', '2026-10-26', '2026-10-28', { start: '10:00', end: '17:00' }),
     applicantTypes: ['YOUTH', 'STUDENT', 'NEWLYWED', 'ELDERLY'],
-    supplyType: 'HAPPY',
-  },
-  {
-    id: 'sh-youth-purchase-waitlist',
+    totalUnits: 2244,
+  }),
+  createMockNotice({
+    noticeId: 'sh-youth-purchase-waitlist',
     title: '서울지역 청년 매입임대 예비입주자 모집 공고',
     agency: 'SH',
-    regionSummary: '서울 마포구 외 1곳',
-    receiptSchedule: { kind: 'period', startDate: '2026-10-25', endDate: '2026-10-30' },
-    badges: [{ kind: 'closesIn', days: 2 }],
-    statusTab: 'receiving',
+    displayType: 'PURCHASE',
+    supplyTypeName: '매입임대',
     regions: [
       { province: '서울', district: '마포구' },
       { province: '서울', district: '서대문구' },
     ],
+    receipt: fixedReceipt('OPEN', '2026-10-25', '2026-10-30'),
     applicantTypes: ['YOUTH'],
-    supplyType: 'PURCHASE',
-  },
-  {
-    id: 'lh-youth-jeonse',
+    totalUnits: 86,
+  }),
+  createMockNotice({
+    noticeId: 'lh-youth-jeonse',
     title: '26년 청년 전세임대 입주자 모집 공고',
     agency: 'LH',
-    regionSummary: '전국',
-    receiptSchedule: { kind: 'period', startDate: '2026-10-27', endDate: '2026-11-02' },
-    badges: [{ kind: 'closesIn', days: 5 }],
-    statusTab: 'receiving',
-    regions: [{ province: '전국', district: null }],
+    displayType: 'JEONSE_LEASE',
+    supplyTypeName: '청년전세임대',
+    regions: [{ province: NATIONWIDE, district: null }],
+    receipt: fixedReceipt('OPEN', '2026-10-27', '2026-11-02'),
     applicantTypes: ['YOUTH', 'STUDENT'],
-    supplyType: 'JEONSE_LEASE',
-  },
+    totalUnits: null,
+  }),
   // Jira 완료 기준 '민수가 제주 청년매입 카드를 찾아 02로 감'용. 관심 지역을 전국으로 바꾸면 보인다.
-  {
-    id: 'lh-jeju-youth-purchase',
+  createMockNotice({
+    noticeId: 'lh-jeju-youth-purchase',
     title: '제주 청년 매입임대주택 입주자 모집 공고',
     agency: 'LH',
-    regionSummary: '제주 제주시 외 1곳',
-    receiptSchedule: { kind: 'period', startDate: '2026-10-27', endDate: '2026-11-04' },
-    badges: [{ kind: 'closesIn', days: 7 }, { kind: 'corrected' }],
-    statusTab: 'receiving',
+    displayType: 'PURCHASE',
+    supplyTypeName: '청년매입임대',
     regions: [
       { province: '제주', district: '제주시' },
       { province: '제주', district: '서귀포시' },
     ],
+    receipt: fixedReceipt('OPEN', '2026-10-27', '2026-11-04', { start: '10:00', end: '17:00' }),
     applicantTypes: ['YOUTH'],
-    supplyType: 'PURCHASE',
-  },
+    totalUnits: 23,
+    corrected: true,
+  }),
 
   // 마감 (`354:372`)
-  {
-    id: 'lh-gamil-happy-waitlist',
+  createMockNotice({
+    noticeId: 'lh-gamil-happy-waitlist',
     title: '하남 감일 행복주택 예비입주자 모집 공고',
     agency: 'LH',
-    regionSummary: '경기 하남시',
-    receiptSchedule: { kind: 'period', startDate: '2026-10-20', endDate: '2026-10-25' },
-    badges: [],
-    statusTab: 'closed',
+    displayType: 'HAPPY',
+    supplyTypeName: '행복주택',
     regions: [{ province: '경기', district: '하남시' }],
+    receipt: fixedReceipt('CLOSED', '2026-10-20', '2026-10-25'),
     applicantTypes: ['YOUTH', 'NEWLYWED'],
-    supplyType: 'HAPPY',
-  },
-  {
-    id: 'sh-seongbuk-purchase',
+    totalUnits: 64,
+  }),
+  createMockNotice({
+    noticeId: 'sh-seongbuk-purchase',
     title: '서울 성북 매입임대주택 입주자 모집 공고',
     agency: 'SH',
-    regionSummary: '서울 성북구 외 2곳',
-    receiptSchedule: { kind: 'period', startDate: '2026-10-15', endDate: '2026-10-22' },
-    badges: [{ kind: 'canceled' }],
-    statusTab: 'closed',
+    displayType: 'PURCHASE',
+    supplyTypeName: '매입임대',
     regions: [
       { province: '서울', district: '성북구' },
       { province: '서울', district: '강북구' },
       { province: '서울', district: '도봉구' },
     ],
+    receipt: fixedReceipt('CLOSED', '2026-10-15', '2026-10-22'),
     applicantTypes: ['YOUTH', 'NEWLYWED', 'SINGLE_PARENT'],
-    supplyType: 'PURCHASE',
-  },
-  {
-    id: 'lh-wonjong-national-waitlist',
+    totalUnits: 45,
+    canceled: true,
+  }),
+  createMockNotice({
+    noticeId: 'lh-wonjong-national-waitlist',
     title: '부천 원종 국민임대 예비입주자 모집 공고',
     agency: 'LH',
-    regionSummary: '경기 부천시',
-    receiptSchedule: { kind: 'period', startDate: '2026-10-10', endDate: '2026-10-17' },
-    badges: [],
-    statusTab: 'closed',
+    displayType: 'NATIONAL',
+    supplyTypeName: '국민임대',
     regions: [{ province: '경기', district: '부천시' }],
+    receipt: fixedReceipt('CLOSED', '2026-10-10', '2026-10-17'),
     applicantTypes: ['NEWLYWED', 'ELDERLY'],
-    supplyType: 'NATIONAL',
-  },
+    totalUnits: 300,
+  }),
 ];
+
+/** 다음 쪽 불러오기를 확인하려고 마감 탭에 20건을 더 둔다(마감 탭 23건 → 2쪽). Figma에는 없는 개발용 카드다. */
+const PAGING_DISTRICTS = ['수원시', '고양시', '용인시', '성남시', '화성시', '안양시', '평택시'];
+const PAGING_NOTICES: MockNotice[] = Array.from({ length: 20 }, (_, index) => {
+  const district = PAGING_DISTRICTS[index % PAGING_DISTRICTS.length];
+  const endDay = 16 - Math.floor(index / 2); // 10.16 ~ 10.07
+  const end = `2026-10-${String(endDay).padStart(2, '0')}`;
+  return createMockNotice({
+    noticeId: `mock-closed-${index + 1}`,
+    title: `${district.replace('시', '')} 행복주택 입주자 모집 공고 (개발용 ${index + 1})`,
+    agency: index % 2 === 0 ? 'LH' : 'GH',
+    displayType: 'HAPPY',
+    supplyTypeName: '행복주택',
+    regions: [{ province: '경기', district }],
+    receipt: fixedReceipt('CLOSED', `2026-10-0${(endDay % 7) + 1}`, end),
+    applicantTypes: ['YOUTH', 'NEWLYWED'],
+    totalUnits: 50 + index * 10,
+  });
+});
+
+const MOCK_NOTICES: MockNotice[] = [...FIGMA_NOTICES, ...PAGING_NOTICES];
+
+/** 쿼리 값 하나를 목록으로. 같은 이름을 반복하면 배열로 온다. */
+function toList(value: ApiQuery[string]): string[] {
+  if (value === undefined) {
+    return [];
+  }
+  return Array.isArray(value) ? [...value] : [String(value)];
+}
+
+/** 관심 지역 이름('경기', '경기 구리시')과 모집 지역이 겹치는지. 전국 공고는 어느 지역에나 포함된다. */
+function isRegionMatched(noticeRegions: InterestRegion[], regionParams: string[]): boolean {
+  if (regionParams.length === 0) {
+    return true;
+  }
+  return noticeRegions.some((noticeRegion) =>
+    regionParams.some((param) => {
+      const [province, district = null] = param.split(' ');
+      if (noticeRegion.province === NATIONWIDE) {
+        return true;
+      }
+      if (noticeRegion.province !== province) {
+        return false;
+      }
+      return (
+        district === null || noticeRegion.district === null || noticeRegion.district === district
+      );
+    }),
+  );
+}
+
+/** 선택이 비어 있으면 그 축은 거르지 않는다. 축 안은 OR, 축끼리는 AND. */
+function isIncludedInSelection(selection: string[], value: string | null): boolean {
+  return selection.length === 0 || (value !== null && selection.includes(value));
+}
+
+/** 계약의 고정 정렬: 접수 중 마감 임박순 → 접수 예정 시작 임박순 → 마감 최신순. */
+const STATUS_ORDER: Record<ReceiptStatus, number> = { OPEN: 0, UPCOMING: 1, CLOSED: 2 };
+
+function compareNotices(a: NoticeListItem, b: NoticeListItem): number {
+  const statusDiff = STATUS_ORDER[a.receipt.status] - STATUS_ORDER[b.receipt.status];
+  if (statusDiff !== 0) {
+    return statusDiff;
+  }
+  const key = (notice: NoticeListItem) =>
+    (notice.receipt.status === 'UPCOMING'
+      ? notice.receipt.start?.date
+      : notice.receipt.end?.date) ?? '9999-12-31';
+  const order = key(a).localeCompare(key(b));
+  return a.receipt.status === 'CLOSED' ? -order : order;
+}
+
+function filterMockNotices(query: ApiQuery): NoticeListItem[] {
+  const statuses = toList(query.receiptStatus);
+  const receiptStatuses = statuses.length > 0 ? statuses : ['UPCOMING', 'OPEN'];
+  const regions = toList(query.region);
+  const applicantTypes = toList(query.applicantType);
+  const displayTypes = toList(query.displayType);
+  const agencies = toList(query.agency);
+  const keyword = toList(query.q)[0]?.trim() ?? '';
+
+  return MOCK_NOTICES.filter(
+    ({ item, regions: noticeRegions }) =>
+      receiptStatuses.includes(item.receipt.status) &&
+      isRegionMatched(noticeRegions, regions) &&
+      isIncludedInSelection(agencies, item.agency) &&
+      isIncludedInSelection(displayTypes, item.displayType) &&
+      (applicantTypes.length === 0 ||
+        item.applicantTypes.some((type) => applicantTypes.includes(type))) &&
+      (keyword === '' ||
+        item.title.includes(keyword) ||
+        noticeRegions.some((region) =>
+          `${region.province} ${region.district ?? ''}`.includes(keyword),
+        )),
+  )
+    .map(({ item }) => item)
+    .sort(compareNotices);
+}
+
+/** A11 mock 응답. */
+export function findMockNoticeList(query: ApiQuery): NoticeListResponse {
+  const notices = filterMockNotices(query);
+  const page = Number(query.page ?? 0);
+  const size = Math.min(Number(query.size ?? MAX_PAGE_SIZE), MAX_PAGE_SIZE);
+  return {
+    asOf: MOCK_AS_OF,
+    page,
+    size,
+    hasNext: (page + 1) * size < notices.length,
+    totalCount: notices.length,
+    regionUnknownCount: 0,
+    resultFilter: { available: false, unavailableReason: 'NOT_EVALUATED' },
+    items: notices.slice(page * size, (page + 1) * size),
+  };
+}
+
+/** A13 mock 응답. */
+export function countMockNotices(query: ApiQuery): NoticeCountResponse {
+  return { totalCount: filterMockNotices(query).length };
+}
+
+const ALL_AGENCIES: AgencyCode[] = ['LH', 'SH', 'GH'];
+const ALL_DISPLAY_TYPES: SupplyDisplayType[] = [
+  'NATIONAL',
+  'PERMANENT',
+  'HAPPY',
+  'INTEGRATED',
+  'PURCHASE',
+  'JEONSE_LEASE',
+  'PUBLIC',
+  'LONG_JEONSE',
+];
+const ALL_APPLICANT_TYPES: ApplicantTypeCode[] = [
+  'YOUTH',
+  'STUDENT',
+  'JOB_SEEKER',
+  'NEWLYWED',
+  'SINGLE_PARENT',
+  'ELDERLY',
+];
+
+/** A12 mock 응답. 서버처럼 목 공고가 1건 이상 있는 값만 고정 순서로 준다. */
+export const mockNoticeFilterOptions: NoticeFilterOptions = {
+  agencies: ALL_AGENCIES.filter((agency) =>
+    MOCK_NOTICES.some(({ item }) => item.agency === agency),
+  ),
+  displayTypes: ALL_DISPLAY_TYPES.filter((type) =>
+    MOCK_NOTICES.some(({ item }) => item.displayType === type),
+  ),
+  applicantTypes: ALL_APPLICANT_TYPES.filter((type) =>
+    MOCK_NOTICES.some(({ item }) => item.applicantTypes.includes(type)),
+  ),
+};

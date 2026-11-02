@@ -23,6 +23,7 @@ export const SORT_LABELS: Record<AnnouncementStatusTab, string> = {
 export const APPLICANT_TYPE_LABELS: Record<ApplicantTypeCode, string> = {
   YOUTH: '청년',
   STUDENT: '대학생',
+  JOB_SEEKER: '취업준비생',
   NEWLYWED: '신혼부부',
   SINGLE_PARENT: '한부모',
   ELDERLY: '고령자',

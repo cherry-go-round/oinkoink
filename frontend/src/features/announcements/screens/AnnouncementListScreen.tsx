@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/Button';
 import { EmptyState, type EmptyStateAction } from '@/components/EmptyState';
 import { InterestRegionSheet } from '@/features/home/components/InterestRegionSheet';
 import { regionOptions } from '@/features/home/mocks';
@@ -16,16 +17,21 @@ import { AnnouncementCard } from '../components/AnnouncementCard';
 import { FilterChips } from '../components/FilterChips';
 import { FilterSheet } from '../components/FilterSheet';
 import { StatusTabs } from '../components/StatusTabs';
-import { clearDetailFilters, filterAnnouncements, hasDetailFilters } from '../filters';
+import { clearDetailFilters, hasDetailFilters } from '../filters';
+import { useNoticeList } from '../hooks/useNoticeList';
 import { SORT_LABELS, STATUS_TAB_LABELS } from '../labels';
-import { initialFilters, mockAnnouncements } from '../mocks';
+import { initialFilters } from '../mocks';
+import { getAsOfDate } from '../receipt';
 import type { AnnouncementFilters, AnnouncementStatusTab } from '../types';
 
 interface AnnouncementListScreenProps {
   initialTab: AnnouncementStatusTab;
 }
 
-/** 공고 목록(01). Figma '06 최종 Wireframes' 공고 목록 모음(`349:109`). */
+/**
+ * 공고 목록(01). Figma '06 최종 Wireframes' 공고 목록 모음(`349:109`).
+ * A11로 20건씩 불러오고, 목록 끝에 닿으면 다음 쪽을 붙인다.
+ */
 export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenProps) {
   const insets = useSafeAreaInsets();
   const [statusTab, setStatusTab] = useState(initialTab);
@@ -34,8 +40,8 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
 
-  // TODO(S15P31A303-170): 공고 목록 API를 연결하면 목 데이터 거르기 대신 응답을 쓴다.
-  const announcements = filterAnnouncements(mockAnnouncements, statusTab, filters);
+  const noticeList = useNoticeList(statusTab, filters);
+  const { response } = noticeList;
 
   function handleFilterApply(nextFilters: AnnouncementFilters) {
     setFilters(nextFilters);
@@ -53,12 +59,8 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
     setIsRegionSheetOpen(true);
   }
 
-  function handleAnnouncementPress(announcementId: string) {
-    router.push({ pathname: '/announcements/[id]', params: { id: announcementId } });
-  }
-
-  function countAnnouncements(draftFilters: AnnouncementFilters): number {
-    return filterAnnouncements(mockAnnouncements, statusTab, draftFilters).length;
+  function handleAnnouncementPress(noticeId: string) {
+    router.push({ pathname: '/announcements/[id]', params: { id: noticeId } });
   }
 
   const emptyState = getEmptyState({
@@ -80,33 +82,57 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
       </View>
       <StatusTabs activeTab={statusTab} onTabChange={setStatusTab} />
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.listBody}>
-        <FilterChips filters={filters} onFilterPress={() => setIsFilterSheetOpen(true)} />
-        <View style={styles.countRow}>
-          <Text style={styles.count}>
-            {`${STATUS_TAB_LABELS[statusTab]} 공고 ${announcements.length}건`}
-          </Text>
-          {announcements.length > 0 && (
-            <Text style={styles.sortLabel}>{SORT_LABELS[statusTab]}</Text>
-          )}
-        </View>
-        {announcements.length === 0 ? (
-          <EmptyState message={emptyState.message} actions={emptyState.actions} />
-        ) : (
-          announcements.map((announcement) => (
-            <AnnouncementCard
-              key={announcement.id}
-              announcement={announcement}
-              onPress={handleAnnouncementPress}
-            />
-          ))
+      <FlatList
+        style={styles.scroll}
+        contentContainerStyle={styles.listBody}
+        data={noticeList.items}
+        keyExtractor={(notice) => notice.noticeId}
+        renderItem={({ item }) => (
+          <AnnouncementCard
+            notice={item}
+            today={getAsOfDate(response?.asOf ?? '')}
+            onPress={handleAnnouncementPress}
+          />
         )}
-      </ScrollView>
+        onEndReached={noticeList.loadMore}
+        onEndReachedThreshold={0.5}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <FilterChips filters={filters} onFilterPress={() => setIsFilterSheetOpen(true)} />
+            {response && (
+              <View style={styles.countRow}>
+                <Text style={styles.count}>
+                  {`${STATUS_TAB_LABELS[statusTab]} 공고 ${response.totalCount}건`}
+                </Text>
+                {response.totalCount > 0 && (
+                  <Text style={styles.sortLabel}>{SORT_LABELS[statusTab]}</Text>
+                )}
+              </View>
+            )}
+          </View>
+        }
+        ListEmptyComponent={
+          noticeList.isLoading ? (
+            <ActivityIndicator color={colors.textAccent} style={styles.loading} />
+          ) : noticeList.error ? (
+            <ListErrorView onRetryPress={noticeList.reload} />
+          ) : (
+            <EmptyState message={emptyState.message} actions={emptyState.actions} />
+          )
+        }
+        ListFooterComponent={
+          noticeList.items.length === 0 ? null : noticeList.isLoading ? (
+            <ActivityIndicator color={colors.textAccent} style={styles.loading} />
+          ) : noticeList.error ? (
+            <ListErrorView onRetryPress={noticeList.reload} />
+          ) : null
+        }
+      />
 
       {isFilterSheetOpen && (
         <FilterSheet
+          statusTab={statusTab}
           initialFilters={filters}
-          countAnnouncements={countAnnouncements}
           onApply={handleFilterApply}
           onRegionChangePress={handleRegionChangePress}
           onClose={() => setIsFilterSheetOpen(false)}
@@ -120,6 +146,16 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
           onClose={() => setIsRegionSheetOpen(false)}
         />
       )}
+    </View>
+  );
+}
+
+/** 목록을 불러오지 못했을 때. TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */
+function ListErrorView({ onRetryPress }: { onRetryPress: () => void }) {
+  return (
+    <View style={styles.errorView}>
+      <Text style={styles.errorMessage}>공고를 불러오지 못했어요.</Text>
+      <Button label="다시 시도" size="small" onPress={onRetryPress} />
     </View>
   );
 }
@@ -210,6 +246,9 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
+  listHeader: {
+    gap: spacing[12],
+  },
   listBody: {
     gap: spacing[12],
     paddingTop: spacing[12],
@@ -225,6 +264,18 @@ const styles = StyleSheet.create({
   count: {
     ...textStyles.title18Bold,
     color: colors.textPrimary,
+  },
+  loading: {
+    paddingVertical: spacing[24],
+  },
+  errorView: {
+    alignItems: 'center',
+    gap: spacing[12],
+    paddingVertical: spacing[24],
+  },
+  errorMessage: {
+    ...textStyles.body14Regular,
+    color: colors.textSecondary,
   },
   sortLabel: {
     ...textStyles.caption12Medium,
