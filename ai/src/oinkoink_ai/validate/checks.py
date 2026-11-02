@@ -5,6 +5,7 @@
 - ③ 숫자·날짜가 근거 원문에 없음 → NO_EVIDENCE. 날짜 const가 ISO 형식이 아님 → SCHEMA_INVALID
 - ⑦ 본문 조항·항목을 근거로 쓴 객체도 unextracted 기록도 없음 → NOT_COVERED(사유 코드 아님)
 - ⑧ 계층 묶음인데 규칙의 신청 경로 표기가 다른 계층 → OUT_OF_SCOPE(사유 코드 아님)
+- 세대범위 구성원이 HOUSEHOLD_MEMBER뿐(본인 없음) → HOUSEHOLD_ONLY(사유 코드 아님)
 재추출 뒤에도 남은 것의 처리는 `finalize.validate_bundle_extraction`이 한다.
 """
 
@@ -16,7 +17,7 @@ from oinkoink_ai.extract.convert import BUNDLE_TARGET, ConvertedBundle, ObjectFa
 from oinkoink_ai.extract.convert_data import ConvertedData
 from oinkoink_ai.extract.rules import DataValidator, Validator
 from oinkoink_ai.parse.document import ClauseExtra
-from oinkoink_ai.schema.codes import FailureReason, LocatorKind
+from oinkoink_ai.schema.codes import FailureReason, LocatorKind, MemberRelation
 from oinkoink_ai.schema.models import Clause, LookupTable, Rule
 from oinkoink_ai.validate.numbers import (
     SKIP_NUMBERS,
@@ -32,6 +33,7 @@ from oinkoink_ai.validate.numbers import (
 NOT_COVERED = "NOT_COVERED"
 OUT_OF_SCOPE = "OUT_OF_SCOPE"
 MISSING_SUPPLY = "MISSING_SUPPLY"
+HOUSEHOLD_ONLY = "HOUSEHOLD_ONLY"
 # 공급 호수 문장. "101동 1203호" 같은 주소는 앞에 총·공급·모집 낱말이 없어 걸리지 않는다
 _SUPPLY_COUNT = re.compile(r"(?:총|공급|모집)[^\n\d]{0,15}\d[\d,]*\s*(?:호|세대)")
 MIN_COVER_CHARS = 20  # 이보다 짧은 본문 조항("○ 일반공급" 같은 제목성 줄)은 빠뜨림 검사에서 뺀다
@@ -104,6 +106,7 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
             *validate_numbers(converted, index),
             *validate_coverage(converted, bundle, index),
             *validate_tiers(converted, bundle),
+            *validate_household_scopes(converted),
         ]
 
     return validate
@@ -246,6 +249,24 @@ def validate_tiers(converted: ConvertedBundle, bundle: Bundle) -> list[ObjectFai
             key = converted.keys.get(rule.rule_id, rule.rule_id)
             detail = f"묶음은 {mine[0]} 계층인데 신청 경로가 '{label}'. 이 묶음 계층 규칙만 뽑는다"
             failures.append(ObjectFailure(key, OUT_OF_SCOPE, detail))
+    return failures
+
+
+def validate_household_scopes(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """세대범위 구성원이 HOUSEHOLD_MEMBER뿐이면 관계를 나눠 다시 쓰게 한다(304).
+
+    엔진은 관계 글자를 그대로 맞춰 본인·배우자 값이 빠진다. 원문이 정말 "본인을 뺀 세대원"일 수
+    있어 재추출 지시에만 쓰고, 재추출 뒤에도 남으면 그대로 둔다.
+    """
+    failures = []
+    for scope in converted.household_scopes:
+        if {member.relation for member in scope.members} == {MemberRelation.HOUSEHOLD_MEMBER}:
+            key = converted.keys.get(scope.household_scope_id, scope.household_scope_id)
+            detail = (
+                "구성원이 HOUSEHOLD_MEMBER뿐이다. 공고 정의의 관계(SELF·SPOUSE·PARENT·CHILD 등)를 "
+                "하나씩 적는다. 원문이 본인을 뺀 세대원이면 그대로 둔다"
+            )
+            failures.append(ObjectFailure(key, HOUSEHOLD_ONLY, detail))
     return failures
 
 

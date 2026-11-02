@@ -211,3 +211,15 @@ def test_condition_prompt_sets_self_check_direction_and_alternatives() -> None:
     assert "시·도 이름을 시·군·구 칸의 목록에 넣지 않습니다" in system
     assert "세대범위를 쓴다는 이유만으로 NEEDS_REVIEW" in system
     assert "OTHER_ENGAGED" in system
+
+
+def test_condition_prompt_keeps_questions_simple_and_periods_exclusive() -> None:
+    """304-v3(지영 답): 질문 하나에 사실 하나, 대안은 항목 나열, 관계는 하나씩, N년 이내는 < N."""
+    system = build_system_prompt()
+
+    assert "질문 하나에 사실 하나" in system
+    assert "다음 중 하나에 해당하나요? ① 성년자 ②" in system
+    assert "성년자이거나" not in system
+    assert "HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는" in system
+    assert '"N년 이내"·"N개월 이내"는 cmp "<" N' in system
+    assert "일수를 days 로" in system
