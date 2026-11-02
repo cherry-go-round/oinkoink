@@ -58,7 +58,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const detail = useAnnouncementDetail(noticeId, scenario);
   const { summary, analysis, selectedTrack } = detail;
   const conditionsRequest = useConditions(selectedTrack?.evaluationId ?? null, scenario);
-  const ranking = useRanking(selectedTrack?.evaluationId ?? null, scenario).data;
+  const rankingRequest = useRanking(selectedTrack?.evaluationId ?? null, scenario);
   const selectionMethods = useSelectionMethods(noticeId, scenario).data;
   const selectedMethod =
     selectionMethods?.tracks.find((method) => method.trackId === selectedTrack?.trackId) ?? null;
@@ -121,7 +121,9 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           conditions={conditionsRequest.data}
           isConditionsFailed={conditionsRequest.error !== null}
           onConditionsRetryPress={conditionsRequest.reload}
-          ranking={ranking}
+          ranking={rankingRequest.data}
+          isRankingFailed={rankingRequest.error !== null}
+          onRankingRetryPress={rankingRequest.reload}
           method={selectedMethod}
           onConditionInputPress={handleInputPress}
           onPointsInputPress={handleInputPress}

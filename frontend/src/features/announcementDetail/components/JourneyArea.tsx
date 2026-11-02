@@ -29,6 +29,9 @@ interface JourneyAreaProps {
   isConditionsFailed?: boolean;
   onConditionsRetryPress?: () => void;
   ranking: RankingResponse | null;
+  /** A4 요청이 실패했으면 순위(없으면 가점) 자리에 다시 시도를 보여 준다 */
+  isRankingFailed?: boolean;
+  onRankingRetryPress?: () => void;
   method: SelectionMethodTrack | null;
   /** 해당 여부가 MATCH가 아닌 유형이면 신청 자격 자리에 대신 보여 줄 내용(-199) */
   identificationContent?: ReactNode;
@@ -52,6 +55,8 @@ export function JourneyArea({
   isConditionsFailed = false,
   onConditionsRetryPress,
   ranking,
+  isRankingFailed = false,
+  onRankingRetryPress,
   method,
   identificationContent,
   onConditionInputPress,
@@ -103,9 +108,26 @@ export function JourneyArea({
 
   const steps = method?.stepCodes.filter((code) => code !== 'ELIGIBILITY') ?? [];
   const hasRankStep = steps.includes('RANK');
+  // A4가 실패하면 순위 단계(없으면 가점 단계) 한 곳에만 다시 시도를 보여 준다.
+  const rankingRetryCode = hasRankStep ? 'RANK' : 'POINTS';
   steps.forEach((code, index) => {
     const key = `${code}-${index}`;
     const blockedHere = isBlocked;
+    if (!blockedHere && !ranking && isRankingFailed && code === rankingRetryCode) {
+      entries.push({
+        key,
+        render: (number, isLast) => (
+          <JourneyStep number={number} state="off" label={STEP_NAMES[code]} isLast={isLast}>
+            {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
+            <View style={styles.retry}>
+              <Text style={styles.retryMessage}>순위·가점을 불러오지 못했어요.</Text>
+              <Button label="다시 시도" size="small" onPress={onRankingRetryPress} />
+            </View>
+          </JourneyStep>
+        ),
+      });
+      return;
+    }
     if (blockedHere) {
       entries.push({
         key,

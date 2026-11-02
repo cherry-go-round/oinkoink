@@ -1,19 +1,26 @@
 // mock 모드에서 쓰는 경로별 응답. 백엔드 응답의 `data` 부분만 둔다(껍데기는 client가 씌운다).
 // 새 엔드포인트를 mock으로 쓰려면 JSON 파일(또는 응답을 만드는 함수)을 두고 아래 표에 한 줄 더한다.
 
-import { findMockConditions, mockAnalysisScenarios } from '@/features/announcementDetail/mocks';
+import {
+  findMockConditions,
+  findMockRanking,
+  mockAnalysisScenarios,
+} from '@/features/announcementDetail/mocks';
+import type { MyTrackRequest } from '@/features/announcementDetail/types';
 
 import selectionMethods from './selection-methods.json';
+
+type MockResponder = (params: Record<string, string>, body: unknown) => unknown;
 
 interface MockRoute {
   method: string;
   /** `:이름` 자리는 아무 값이나 받는다. 예: /notices/:noticeId/selection-methods */
   pattern: string;
-  /** 응답. 경로 값마다 응답이 다르면 `:이름` 값을 받아 응답을 만드는 함수로 둔다. */
-  data: unknown | ((params: Record<string, string>) => unknown);
+  /** 응답. 경로 값·요청 본문마다 응답이 다르면 `:이름` 값과 본문을 받아 응답을 만드는 함수로 둔다. */
+  data: unknown | MockResponder;
 }
 
-// 공고 상세 A1·A2·A3는 화면 목 데이터(features/announcementDetail/mocks.ts)의 기본 시나리오를 그대로 쓴다.
+// 공고 상세 A1~A4·A6은 화면 목 데이터(features/announcementDetail/mocks.ts)의 기본 시나리오를 그대로 쓴다.
 const MOCK_ROUTES: MockRoute[] = [
   { method: 'GET', pattern: '/notices/:noticeId/selection-methods', data: selectionMethods },
   {
@@ -31,10 +38,23 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/evaluations/:evaluationId/conditions',
     data: ({ evaluationId }: Record<string, string>) => findMockConditions(evaluationId, 'ready'),
   },
+  {
+    method: 'GET',
+    pattern: '/me/evaluations/:evaluationId/ranking',
+    data: ({ evaluationId }: Record<string, string>) => findMockRanking(evaluationId, 'ready'),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/notices/:noticeId/my-track',
+    data: (_params: Record<string, string>, body: unknown) => ({
+      trackId: (body as MyTrackRequest).trackId,
+      isMyTrack: true,
+    }),
+  },
 ];
 
 /** 경로에 맞는 mock 응답. 없으면 undefined. */
-export function findMockResponse(method: string, path: string): unknown {
+export function findMockResponse(method: string, path: string, body?: unknown): unknown {
   const pathParts = path.split('?')[0].split('/');
   const route = MOCK_ROUTES.find((candidate) => {
     const patternParts = candidate.pattern.split('/');
@@ -56,5 +76,5 @@ export function findMockResponse(method: string, path: string): unknown {
       params[part.slice(1)] = decodeURIComponent(pathParts[index]);
     }
   });
-  return route.data(params);
+  return (route.data as MockResponder)(params, body);
 }

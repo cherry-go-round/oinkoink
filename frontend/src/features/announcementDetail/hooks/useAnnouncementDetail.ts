@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { ApiError } from '@/api/client';
 
 import { getAnalysis, getAnnouncementSummary, getRemovedMyTrackName, updateMyTrack } from '../api';
+import { getTrackName } from '../labels';
 import type { MockAnalysisScenarioKey } from '../mocks';
 import type { AnalysisResponse, AnnouncementSummary, TrackSelectSheetMode } from '../types';
 
@@ -47,6 +50,8 @@ export function useAnnouncementDetail(noticeId: string, scenario: MockAnalysisSc
   const [sheetMode, setSheetMode] = useState<TrackSelectSheetMode | null>(null);
   const [pendingNoMatchTrackId, setPendingNoMatchTrackId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // A6이 409(정정으로 경로가 사라짐)로 실패한 경로 이름. 판정을 다시 불러온 뒤 '다시 고르기' 시트에 쓴다.
+  const unavailableTrackNameRef = useRef<string | null>(null);
   const summaryKey = `${noticeId}|${summaryReloadCount}`;
   const analysisKey = `${noticeId}|${scenario}|${analysisReloadCount}`;
 
@@ -71,10 +76,12 @@ export function useAnnouncementDetail(noticeId: string, scenario: MockAnalysisSc
   useEffect(() => {
     let isCancelled = false;
     Promise.all([getAnalysis(noticeId, scenario), getRemovedMyTrackName(noticeId, scenario)])
-      .then(([analysis, removedTrackName]) => {
+      .then(([analysis, removedMyTrackName]) => {
         if (isCancelled) {
           return;
         }
+        const removedTrackName = removedMyTrackName ?? unavailableTrackNameRef.current;
+        unavailableTrackNameRef.current = null;
         setLoadedAnalysis({ requestKey: analysisKey, analysis, removedTrackName, error: null });
         setSelectedTrackId(analysis.defaultTrack?.trackId ?? analysis.tracks[0]?.trackId ?? null);
         setSheetMode(getInitialSheetMode(analysis, removedTrackName));
@@ -106,10 +113,31 @@ export function useAnnouncementDetail(noticeId: string, scenario: MockAnalysisSc
   const reloadAnalysis = useCallback(() => setAnalysisReloadCount((count) => count + 1), []);
   const hideToast = useCallback(() => setToastMessage(null), []);
 
+  /**
+   * 고른 유형을 내 신청 경로로 저장(A6)하고 화면에 반영한다.
+   * 저장이 실패하면 보던 유형을 그대로 두고 알린다. 정정으로 경로가 사라졌으면(409) 판정을 다시 불러 다시 고르게 한다.
+   */
   async function applyTrack(trackId: string) {
     const isChange = sheetMode === 'change';
-    // TODO(S15P31A303-326): 실패하면 지정을 되돌리고 오류를 알린다.
-    await updateMyTrack(noticeId, { trackId });
+    try {
+      await updateMyTrack(noticeId, { trackId });
+    } catch (error) {
+      // 시트는 화면 위를 덮어 알림이 가려지므로 닫는다. 보던 유형은 바꾸지 않는다.
+      setPendingNoMatchTrackId(null);
+      setSheetMode(null);
+      if (
+        error instanceof ApiError &&
+        error.status === 409 &&
+        error.code === 'TRACK_NOT_AVAILABLE'
+      ) {
+        const track = analysis?.tracks.find((candidate) => candidate.trackId === trackId);
+        unavailableTrackNameRef.current = track ? getTrackName(track) : null;
+        reloadAnalysis();
+        return;
+      }
+      setToastMessage('신청 유형을 저장하지 못했어요. 다시 시도해 주세요');
+      return;
+    }
     setSelectedTrackId(trackId);
     setSheetMode(null);
     setPendingNoMatchTrackId(null);

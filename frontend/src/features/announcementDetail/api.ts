@@ -1,8 +1,8 @@
 // 공고 상세 데이터를 가져오는 함수.
-// 기본 시나리오(`ready`)의 A1·A2·A3·A5는 공통 호출 함수(`@/api/client`)를 거친다.
+// 기본 시나리오(`ready`)의 A1~A5와 A6은 공통 호출 함수(`@/api/client`)를 거친다.
 // mock 모드면 src/api/mocks의 응답이, 실 API 모드(EXPO_PUBLIC_USE_MOCK=false)면 서버 응답이 온다.
 // 실제 API에는 시나리오 인자가 없다. 그 밖의 시나리오는 화면 상태를 확인하는 개발용 목 데이터다.
-// TODO(S15P31A303-326·328): 공고 요약·A4·A6도 같은 방식으로 바꾼다.
+// TODO(S15P31A303-328): 공고 요약도 같은 방식으로 바꾼다.
 
 import { ApiError, requestApi } from '@/api/client';
 import { isMockApi } from '@/api/config';
@@ -26,7 +26,7 @@ import type {
   SelectionMethodsResponse,
 } from './types';
 
-// A6로 저장한 내 경로(공고 id → 경로 id). 서버 저장을 흉내 내며 앱을 다시 켜면 비워진다.
+// mock 모드에서 A6로 저장한 내 경로(공고 id → 경로 id). 서버 저장을 흉내 내며 앱을 다시 켜면 비워진다.
 const savedMyTracks = new Map<string, string>();
 
 /** 공고 상단 요약(공고 상세 API -171 자리). */
@@ -78,13 +78,23 @@ function applyMockMyTrack(noticeId: string, analysis: AnalysisResponse): Analysi
   };
 }
 
-/** 내 신청 경로 지정(A6 `PUT /me/notices/{noticeId}/my-track`). */
+/**
+ * 내 신청 경로 지정(A6 `PUT /me/notices/{noticeId}/my-track`).
+ * 정정으로 경로가 사라졌으면 409 `TRACK_NOT_AVAILABLE`로 실패한다(명세 14장).
+ */
 export async function updateMyTrack(
   noticeId: string,
   request: MyTrackRequest,
 ): Promise<MyTrackResponse> {
-  savedMyTracks.set(noticeId, request.trackId);
-  return { trackId: request.trackId, isMyTrack: true };
+  const response = await requestApi<MyTrackResponse>(
+    'PUT',
+    `/me/notices/${encodeURIComponent(noticeId)}/my-track`,
+    { body: request },
+  );
+  if (isMockApi) {
+    savedMyTracks.set(noticeId, response.trackId);
+  }
+  return response;
 }
 
 /**
@@ -120,6 +130,12 @@ export async function getRanking(
   evaluationId: string,
   scenario: MockAnalysisScenarioKey,
 ): Promise<RankingResponse> {
+  if (scenario === 'ready') {
+    return requestApi<RankingResponse>(
+      'GET',
+      `/me/evaluations/${encodeURIComponent(evaluationId)}/ranking`,
+    );
+  }
   return findMockRanking(evaluationId, scenario);
 }
 
