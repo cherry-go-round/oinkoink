@@ -253,3 +253,14 @@ def test_condition_prompt_picks_benefit_column_and_minor_exception() -> None:
     assert "미성년 예외만은 자가 확인으로 묻지 않습니다" in system
     assert "형제자매 부양 등 표현 못 한 예외는 unextracted" in system
     assert "is_housing_benefit" in system and "is_education_benefit" in system
+
+
+def test_condition_prompt_settles_certainty_of_self_check_and_future_duty() -> None:
+    """337: 자가 확인은 원문 범위를 질문에 담아 CONFIRMED, 미래 이행 의무는 확정도 사유가 아님."""
+    system = build_system_prompt()
+
+    assert '원문의 범위("무단이탈 등")를 질문에 그대로 담고 certainty="CONFIRMED"' in system
+    assert "공고일 뒤에 이행할 의무" in system
+    assert "행마다 값이 하나면 그 값이 기준" in system
+    assert 'topic_code="OTHER_ADULT"' in system
+    assert '{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}' in system
