@@ -26,6 +26,7 @@ import { DetailTabs, type DetailTabKey } from '../components/DetailTabs';
 import { JourneyArea } from '../components/JourneyArea';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { NoMatchConfirmDialog } from '../components/NoMatchConfirmDialog';
+import { HousingTab } from '../components/housing/HousingTab';
 import { NoticeInfoTab } from '../components/noticeInfo/NoticeInfoTab';
 import { ScheduleTab } from '../components/schedule/ScheduleTab';
 import { StickyTrackBar } from '../components/StickyTrackBar';
@@ -35,11 +36,13 @@ import { TrackIdentificationBlock } from '../components/TrackIdentificationBlock
 import { TrackSelectSheet } from '../components/TrackSelectSheet';
 import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
 import { useConditions } from '../hooks/useConditions';
+import { useHousingUnits } from '../hooks/useHousingUnits';
 import { useNoticeInfo } from '../hooks/useNoticeInfo';
 import { useNoticeSchedule } from '../hooks/useNoticeSchedule';
 import { useRanking } from '../hooks/useRanking';
 import { useSelectionMethods } from '../hooks/useSelectionMethods';
 import {
+  getApplicantTypeLabel,
   getAutoTransferText,
   getConditionName,
   getHeroCopy,
@@ -68,6 +71,9 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const noticeInfoRequest = useNoticeInfo(noticeId);
   const noticeInfo = noticeInfoRequest.data;
   const noticeScheduleRequest = useNoticeSchedule(noticeId);
+  // 주택 탭은 지금 보는 신청 유형에 배정된 주택만 보여 준다. 유형을 모르면 전체.
+  const applicantType = selectedTrack?.applicantType ?? null;
+  const housingUnitsRequest = useHousingUnits(noticeId, applicantType);
   const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
   const selectedMethod =
     selectionMethods?.tracks.find((method) => method.trackId === selectedTrack?.trackId) ?? null;
@@ -111,6 +117,13 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
 
   function handleInputPress() {
     // TODO(4.4): 추가 질문 시트가 생기면 연다. 지금은 연결 지점만 둔다.
+  }
+
+  function handleHousingUnitPress(unitId: string) {
+    router.push({
+      pathname: '/announcements/[id]/houses/[unitId]',
+      params: applicantType ? { id: noticeId, unitId, applicantType } : { id: noticeId, unitId },
+    });
   }
 
   function handleDocumentOpen(documentId: string) {
@@ -232,6 +245,22 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
+  // 주택 탭. 신청 유형을 바꾸면 그 유형 기준으로 다시 불러온다.
+  const housingTabContent = housingUnitsRequest.data ? (
+    <HousingTab
+      list={housingUnitsRequest.data}
+      applicantTypeLabel={applicantType ? getApplicantTypeLabel(applicantType) : null}
+      onUnitPress={handleHousingUnitPress}
+    />
+  ) : housingUnitsRequest.error ? (
+    <View style={styles.analysisRetry}>
+      {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
+      <Text style={styles.message}>주택 목록을 불러오지 못했어요.</Text>
+      <Button label="다시 시도" size="small" onPress={housingUnitsRequest.reload} />
+    </View>
+  ) : (
+    <ActivityIndicator color={colors.textAccent} />
+  );
   const toastMessage = detail.toastMessage ?? linkErrorMessage;
   const { hideToast: hideDetailToast } = detail;
   // 토스트는 onHide가 바뀌면 타이머를 다시 거므로 같은 함수를 유지한다.
@@ -290,15 +319,13 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
             style={styles.tabBody}
             onLayout={(event) => setTabBodyTop(event.nativeEvent.layout.y)}
           >
-            {activeTab === 'analysis' ? (
-              analysisTabContent
-            ) : activeTab === 'notice' ? (
-              noticeTabContent
-            ) : activeTab === 'schedule' ? (
-              scheduleTabContent
-            ) : (
-              <Text style={styles.message}>다음 작업에서 만들어요.</Text>
-            )}
+            {activeTab === 'analysis'
+              ? analysisTabContent
+              : activeTab === 'notice'
+                ? noticeTabContent
+                : activeTab === 'schedule'
+                  ? scheduleTabContent
+                  : housingTabContent}
           </View>
         </ScrollView>
       )}

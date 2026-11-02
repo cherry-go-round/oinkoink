@@ -9,6 +9,8 @@ import { isMockApi } from '@/api/config';
 
 import {
   findMockConditions,
+  findMockHousingUnitDetail,
+  findMockHousingUnits,
   findMockNoticeInfo,
   findMockNoticeSchedule,
   findMockRanking,
@@ -21,7 +23,10 @@ import {
 import type {
   AnalysisResponse,
   AnnouncementSummary,
+  ApplicantType,
   ConditionsResponse,
+  HousingUnitDetail,
+  HousingUnitList,
   MyTrackRequest,
   MyTrackResponse,
   NoticeInfo,
@@ -36,6 +41,22 @@ const savedMyTracks = new Map<string, string>();
 /** 공고 상단 요약(공고 상세 API -171 자리). */
 export async function getAnnouncementSummary(noticeId: string): Promise<AnnouncementSummary> {
   return findMockSummary(noticeId);
+}
+
+/**
+ * 주택 탭 목록. 보는 신청 유형에 배정된 주택만 온다. 유형을 모르면 null을 넘긴다.
+ * TODO(S15P31A303-328): 공고 상세·임대조건 API(-299)로 바꾼다.
+ */
+export async function listHousingUnits(
+  noticeId: string,
+  applicantType: ApplicantType | null,
+): Promise<HousingUnitList> {
+  return findMockHousingUnits(noticeId, applicantType);
+}
+
+/** 주택 상세(주택형별 임대조건·보증금 전환 기준). TODO(S15P31A303-328·345): -299·-250 API로 바꾼다. */
+export async function getHousingUnit(noticeId: string, unitId: string): Promise<HousingUnitDetail> {
+  return findMockHousingUnitDetail(noticeId, unitId);
 }
 
 /** 공고 정보 탭의 공고 정보·원문·첨부. TODO(S15P31A303-347): 공고 상세(-299)·첨부(-301) API로 바꾼다. */

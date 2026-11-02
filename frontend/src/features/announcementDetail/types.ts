@@ -364,3 +364,80 @@ export interface NoticeSchedule {
   steps: NoticeScheduleStep[];
   documentPreview: NoticeDocumentPreview | null;
 }
+
+/** 임대조건 값 상태(4.2 임대조건 표시). 값이 있을 때만 amount가 있다. */
+export type RentValueStatus =
+  | 'VALUE'
+  | 'NOT_APPLICABLE' // 해당 없음
+  | 'NOT_STATED' // 공고 미기재
+  | 'INDIVIDUAL_NOTICE' // 추후 개별 안내
+  | 'UNCONFIRMED'; // 미확인(추출 실패 등)
+
+export interface RentValue {
+  status: RentValueStatus;
+  /** 원 단위. VALUE일 때만 있다 */
+  amount: number | null;
+}
+
+/** 주택 탭 카드 한 장(단지·모집단위). 금액은 원, 면적은 ㎡. 공고 상세 API 계약(-316) 전 임시 모양이다. */
+export interface HousingUnitSummary {
+  id: string;
+  name: string; // '다산역 행복주택'
+  address: string; // '경기 남양주시 다산동'
+  /** 내 신청 유형 기준 보증금·월 임대료 범위. 아직 모르면 null */
+  depositRange: { min: number; max: number } | null;
+  rentRange: { min: number; max: number } | null;
+  areaRange: { min: number; max: number } | null;
+  totalHouseholds: number | null;
+}
+
+/** 주택 탭 목록. 내 신청 유형에 배정된 주택만 담는다. 연동은 S15P31A303-328. */
+export interface HousingUnitList {
+  noticeId: string;
+  /** 공고 전체 주택(모집단위) 수 */
+  totalUnitCount: number;
+  units: HousingUnitSummary[];
+}
+
+/** 주택형 한 줄(임대조건 표). */
+export interface HouseTypeCondition {
+  code: string; // '26A'
+  exclusiveArea: number; // 전용면적 ㎡
+  /** 내 신청 유형 모집호수. 모르면 null */
+  myRecruitCount: number | null;
+  totalRecruitCount: number | null;
+  deposit: RentValue;
+  rent: RentValue;
+}
+
+/**
+ * 주택형별 보증금 전환 기준. 공고가 전환 기준을 정한 주택형만 있다.
+ * 실제 계산은 BE(-250)가 하고, 지금은 목 기준으로 FE가 계산한다(연동 -345).
+ */
+export interface DepositConversionRule {
+  houseTypeCode: string;
+  baseDeposit: number;
+  baseRent: number;
+  minDeposit: number;
+  maxDeposit: number;
+  /** 보증금을 움직이는 단위(원). 예: 1,000,000 */
+  stepAmount: number;
+  /** 연 전환율(%). 예: 6.0 */
+  annualRatePercent: number;
+}
+
+/** 주택 상세(단지 하나). 연동은 S15P31A303-328·345. */
+export interface HousingUnitDetail {
+  id: string;
+  noticeId: string;
+  noticeTitle: string;
+  noticeDate: string; // '2026.10.16'
+  name: string;
+  fullAddress: string; // '경기 남양주시 다산동 6100 · 다산역 A-3블록'
+  houseTypes: HouseTypeCondition[];
+  conversionRules: DepositConversionRule[];
+  /** 전환 조건 아래 원문 문구. 예: '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요' */
+  conversionSourceText: string | null;
+  supplyInfo: { label: string; value: string }[];
+  evidence: { documentId: string; pageLabel: string; title: string } | null;
+}

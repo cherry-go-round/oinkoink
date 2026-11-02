@@ -9,10 +9,12 @@ import type {
   Comparison,
   ComparisonValue,
   ConditionResult,
+  DepositConversionRule,
   EligibilityCondition,
   MissingField,
   NoticeScheduleStep,
   RankingResponse,
+  RentValue,
   SelectionMethodTrack,
   SelectionStepCode,
   SupplyClass,
@@ -692,4 +694,94 @@ export function getScheduleDeadlineText(step: NoticeScheduleStep, today: DateKey
     return step.endTime ? `오늘 ${step.endTime} 마감` : '오늘 마감';
   }
   return `마감 D-${dayDiff}`;
+}
+
+// ── 주택 탭·주택 상세(-198) ──
+
+/** 신청자 유형 이름. 예: '청년' */
+export function getApplicantTypeLabel(type: ApplicantType): string {
+  return APPLICANT_TYPE_LABELS[type];
+}
+
+/** 화면 이동 파라미터처럼 문자열로 받은 값이 신청자 유형인지 확인한다. */
+export function isApplicantType(value: string): value is ApplicantType {
+  return Object.prototype.hasOwnProperty.call(APPLICANT_TYPE_LABELS, value);
+}
+
+const WON_PER_MAN = 10_000;
+
+/** 원 → '3,120만' / '4만 2,000' / '9,500'. 뒤에 '원'은 붙이지 않는다. */
+export function formatManUnit(amount: number): string {
+  const man = Math.floor(amount / WON_PER_MAN);
+  const rest = amount % WON_PER_MAN;
+  if (man === 0) {
+    return rest.toLocaleString();
+  }
+  return rest === 0
+    ? `${man.toLocaleString()}만`
+    : `${man.toLocaleString()}만 ${rest.toLocaleString()}`;
+}
+
+/** 원 → '3,120만 원'. 만 원 아래 값이 있으면 '4만 2,000원' */
+export function formatWon(amount: number): string {
+  const text = formatManUnit(amount);
+  return amount % WON_PER_MAN === 0 && amount >= WON_PER_MAN ? `${text} 원` : `${text}원`;
+}
+
+/** '3,120만~5,340만 원'. 같으면 하나만 */
+export function formatWonRange(range: { min: number; max: number }): string {
+  return range.min === range.max
+    ? formatWon(range.min)
+    : `${formatManUnit(range.min)}~${formatWon(range.max)}`;
+}
+
+const SQUARE_METERS_PER_PYEONG = 3.3058;
+
+/** 전용면적 줄. 예: '전용 26㎡ · 약 8평' */
+export function getAreaText(exclusiveArea: number): string {
+  return `전용 ${exclusiveArea}㎡ · 약 ${Math.round(exclusiveArea / SQUARE_METERS_PER_PYEONG)}평`;
+}
+
+/** 임대조건 값. 값이 없으면 상태 문구를 그대로 보여 준다. */
+export function getRentValueText(value: RentValue): string {
+  switch (value.status) {
+    case 'VALUE':
+      return value.amount !== null ? formatWon(value.amount) : '미확인';
+    case 'NOT_APPLICABLE':
+      return '해당 없음';
+    case 'NOT_STATED':
+      return '공고 미기재';
+    case 'INDIVIDUAL_NOTICE':
+      return '추후 개별 안내';
+    case 'UNCONFIRMED':
+      return '미확인';
+  }
+}
+
+/** 값 상태별 안내 줄. 값이 있으면 null */
+export function getRentValueNote(value: RentValue): string | null {
+  switch (value.status) {
+    case 'NOT_STATED':
+      return '공고문에 금액이 없어요. 공급기관에 확인해 주세요.';
+    case 'INDIVIDUAL_NOTICE':
+      return '공급기관이 금액을 따로 알려 줘요.';
+    case 'UNCONFIRMED':
+      return '금액을 확인하지 못했어요. 공고문에서 확인해 주세요.';
+    default:
+      return null;
+  }
+}
+
+/**
+ * 보증금을 바꿨을 때 예상 월 임대료(원 미만 절사). 늘린 보증금 × 연 전환율 ÷ 12만큼 월 임대료가 줄어든다.
+ * 예: 연 6%에서 300만 원을 올리면 월 15,000원 줄어든다. 실제 계산은 BE(-250)가 하고 연동은 -345.
+ */
+export function calculateConvertedRent(rule: DepositConversionRule, deposit: number): number {
+  const monthlyChange = ((deposit - rule.baseDeposit) * rule.annualRatePercent) / 100 / 12;
+  return Math.max(0, Math.floor(rule.baseRent - monthlyChange));
+}
+
+/** 단위만큼 올렸을 때 줄어드는 월 임대료. 예: 100만 원 → 5,000원 */
+export function getRentChangePerStep(rule: DepositConversionRule): number {
+  return Math.floor((rule.stepAmount * rule.annualRatePercent) / 100 / 12);
 }

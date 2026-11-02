@@ -108,4 +108,13 @@ export const sizes = {
   gaugeHeight: 8,
   scheduleMarker: 28, // 일정 타임라인 단계 점(Figma `430:528`)
   lockIcon: 20,
+  housingImageWidth: 92, // 주택 탭 카드 대표 이미지 자리(Figma `385:221`)
+  housingImageHeight: 88,
+  housingIcon: 40,
+  housingHeroHeight: 200, // 주택 상세 대표 이미지 자리(Figma `396:294`)
+  housingHeroIcon: 64,
+  sliderThumb: 24, // 보증금 슬라이더(Figma `432:529`)
+  sliderTrack: 4,
+  sliderTouchHeight: 28,
+  sliderBaseTick: 10,
 } as const;
