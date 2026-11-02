@@ -218,7 +218,7 @@ def test_condition_prompt_keeps_questions_simple_and_periods_exclusive() -> None
     system = build_system_prompt()
 
     assert "질문 하나에 사실 하나" in system
-    assert "다음 중 하나에 해당하나요? ① 성년자 ②" in system
+    assert "다음 중 하나에 해당하나요? ① 국가유공자 ②" in system
     assert "성년자이거나" not in system
     assert "HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는" in system
     assert '"N년 이내"·"N개월 이내"는 cmp "<" N' in system
@@ -234,10 +234,22 @@ def test_condition_prompt_sets_needs_review_by_passing() -> None:
     assert "거짓이어도 실제로는 참일 수 있을 때" in system
     assert "세대원 중 주택 소유자는 신청 불가" in system
     assert "요건에서 컬럼이 있는 사실의 범위가 원문보다 좁을 뿐이면" in system
-    assert "수급자에 교육급여 수급자 포함" in system
+    assert "미성년 세대주에 형제자매 부양 포함" in system
     assert "참·거짓을 실제로 바꿀 수 있을 때만" not in system
 
 
 def test_condition_prompt_skips_rules_from_general_sentence() -> None:
     """359: 뒤의 요건을 가리키는 총칙 문장으로 규칙을 만들지 않는다(전북 B03 가짜 소득 규칙)."""
     assert "뒤의 요건을 가리키기만 하는 총칙 문장" in build_system_prompt()
+
+
+def test_condition_prompt_picks_benefit_column_and_minor_exception() -> None:
+    """363: 수급 칸은 원문 범위에 맞게, 미성년 예외는 묻지 않고 조건식으로(지영 답)."""
+    system = build_system_prompt()
+
+    assert "주거급여만이면 is_housing_benefit" in system
+    assert '{"any": [is_basic_livelihood, is_education_benefit]}' in system
+    assert "주거급여 수급자 조건에 is_basic_livelihood ✗" in system
+    assert "미성년 예외만은 자가 확인으로 묻지 않습니다" in system
+    assert "형제자매 부양 등 표현 못 한 예외는 unextracted" in system
+    assert "is_housing_benefit" in system and "is_education_benefit" in system
