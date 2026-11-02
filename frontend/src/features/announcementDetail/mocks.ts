@@ -10,6 +10,7 @@ import type {
   ConditionsResponse,
   EligibilityCondition,
   NoticeInfo,
+  NoticeSchedule,
   PointsItem,
   RankingResponse,
   SelectionMethodsResponse,
@@ -825,5 +826,87 @@ export function findMockNoticeInfo(noticeId: string): NoticeInfo {
     ],
     correctionCount: 0,
     previousNoticeDocumentIds: [],
+  };
+}
+
+/** 공고 상세 목 데이터의 오늘. 공고 목록·홈 목 데이터와 같은 날로 둔다. TODO(S15P31A303-346): 실제 날짜로 바꾼다. */
+export const MOCK_TODAY = '2026-10-28';
+
+/** 공고 id별 일정·서류(-343). 제주 청년 매입임대 공고 기준. 확정·추후 공지·개별 안내를 모두 넣는다. */
+export function findMockNoticeSchedule(noticeId: string): NoticeSchedule {
+  return {
+    noticeId,
+    steps: [
+      {
+        code: 'RECEIPT',
+        label: '접수',
+        dateStatus: 'FIXED',
+        startDate: '2026-10-27',
+        startTime: '10:00',
+        endDate: '2026-11-04',
+        endTime: '17:00',
+        isOpenEnded: false,
+        sourceNote: null,
+      },
+      {
+        code: 'DOC_TARGET_ANNOUNCE',
+        label: '서류제출 대상자 발표',
+        dateStatus: 'FIXED',
+        startDate: '2026-11-13',
+        startTime: '17:00',
+        endDate: null,
+        endTime: null,
+        isOpenEnded: true,
+        sourceNote: null,
+      },
+      {
+        code: 'DOC_SUBMIT',
+        label: '서류 제출',
+        dateStatus: 'FIXED',
+        startDate: '2026-11-16',
+        startTime: null,
+        endDate: '2026-11-20',
+        endTime: null,
+        isOpenEnded: false,
+        sourceNote: '대상자로 선정된 경우에만 제출',
+      },
+      {
+        code: 'WINNER_ANNOUNCE',
+        label: '당첨자·예비입주자 발표',
+        dateStatus: 'FIXED',
+        startDate: '2027-01-15',
+        startTime: null,
+        endDate: null,
+        endTime: null,
+        isOpenEnded: false,
+        sourceNote: null,
+      },
+      {
+        code: 'CONTRACT',
+        label: '계약',
+        dateStatus: 'INDIVIDUAL_NOTICE',
+        startDate: null,
+        startTime: null,
+        endDate: null,
+        endTime: null,
+        isOpenEnded: false,
+        sourceNote: '당첨자에게 계약 일정을 따로 알려요',
+      },
+      {
+        code: 'MOVE_IN',
+        label: '입주',
+        dateStatus: 'TBD',
+        startDate: null,
+        startTime: null,
+        endDate: null,
+        endTime: null,
+        isOpenEnded: false,
+        sourceNote: null,
+      },
+    ],
+    documentPreview: {
+      unlockLabel: '대상자 발표 2026.11.13',
+      expectedDocuments: ['주민등록등본', '가족관계증명서', '금융정보 제공동의서'],
+    },
   };
 }

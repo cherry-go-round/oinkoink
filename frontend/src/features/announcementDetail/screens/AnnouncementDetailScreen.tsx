@@ -27,6 +27,7 @@ import { JourneyArea } from '../components/JourneyArea';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { NoMatchConfirmDialog } from '../components/NoMatchConfirmDialog';
 import { NoticeInfoTab } from '../components/noticeInfo/NoticeInfoTab';
+import { ScheduleTab } from '../components/schedule/ScheduleTab';
 import { StickyTrackBar } from '../components/StickyTrackBar';
 import { Toast } from '../components/Toast';
 import { TrackCard } from '../components/TrackCard';
@@ -34,8 +35,9 @@ import { TrackIdentificationBlock } from '../components/TrackIdentificationBlock
 import { TrackSelectSheet } from '../components/TrackSelectSheet';
 import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
 import { useConditions } from '../hooks/useConditions';
-import { useRanking } from '../hooks/useRanking';
 import { useNoticeInfo } from '../hooks/useNoticeInfo';
+import { useNoticeSchedule } from '../hooks/useNoticeSchedule';
+import { useRanking } from '../hooks/useRanking';
 import { useSelectionMethods } from '../hooks/useSelectionMethods';
 import {
   getAutoTransferText,
@@ -44,7 +46,7 @@ import {
   getTrackName,
   getTrackSummary,
 } from '../labels';
-import type { MockAnalysisScenarioKey } from '../mocks';
+import { MOCK_TODAY, type MockAnalysisScenarioKey } from '../mocks';
 
 interface AnnouncementDetailScreenProps {
   noticeId: string;
@@ -65,6 +67,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const selectionMethods = useSelectionMethods(noticeId, scenario).data;
   const noticeInfoRequest = useNoticeInfo(noticeId);
   const noticeInfo = noticeInfoRequest.data;
+  const noticeScheduleRequest = useNoticeSchedule(noticeId);
   const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
   const selectedMethod =
     selectionMethods?.tracks.find((method) => method.trackId === selectedTrack?.trackId) ?? null;
@@ -217,6 +220,18 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
+  // 일정·서류 탭. 공고 정보 탭처럼 판정 상태와 상관없이 보인다.
+  const scheduleTabContent = noticeScheduleRequest.data ? (
+    <ScheduleTab schedule={noticeScheduleRequest.data} today={MOCK_TODAY} />
+  ) : noticeScheduleRequest.error ? (
+    <View style={styles.analysisRetry}>
+      {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
+      <Text style={styles.message}>일정을 불러오지 못했어요.</Text>
+      <Button label="다시 시도" size="small" onPress={noticeScheduleRequest.reload} />
+    </View>
+  ) : (
+    <ActivityIndicator color={colors.textAccent} />
+  );
   const toastMessage = detail.toastMessage ?? linkErrorMessage;
   const { hideToast: hideDetailToast } = detail;
   // 토스트는 onHide가 바뀌면 타이머를 다시 거므로 같은 함수를 유지한다.
@@ -279,6 +294,8 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
               analysisTabContent
             ) : activeTab === 'notice' ? (
               noticeTabContent
+            ) : activeTab === 'schedule' ? (
+              scheduleTabContent
             ) : (
               <Text style={styles.message}>다음 작업에서 만들어요.</Text>
             )}

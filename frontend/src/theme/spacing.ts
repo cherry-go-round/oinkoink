@@ -106,4 +106,6 @@ export const sizes = {
   stepLine: 2,
   rowExpandIcon: 16,
   gaugeHeight: 8,
+  scheduleMarker: 28, // 일정 타임라인 단계 점(Figma `430:528`)
+  lockIcon: 20,
 } as const;
