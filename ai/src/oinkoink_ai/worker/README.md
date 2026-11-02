@@ -30,7 +30,7 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 
 ### 배치 흐름 (`batch.py`, 294)
 
-1. 기관 수집기 목록을 차례로 돈다. LH(`LHCollector`, 유형 06·13)와 SH(`SHCollector`, `SH_SUPPLY_TYPES`, 기본 주택임대 종류 전체, 295).
+1. 기관 수집기 목록을 차례로 돈다. LH(`LHCollector`, 유형 06·13), SH(`SHCollector`, `SH_SUPPLY_TYPES`, 기본 주택임대 종류 전체, 295), GH(`GHCollector`, 전체 분류, 296).
 2. LH 목록을 `오늘(KST) - BATCH_COLLECT_DAYS`(기본 14일) ~ 오늘로 받는다. 목록 단계에서 이미 저장한 게시글(`notice.agency` + `original_source_notice_id`)과 상품을 못 정한 게시글(UNCLASSIFIED, `collect/products.py`가 목록 유형 코드·제목으로 판단)을 거른다. 남은 게시글 중 `BATCH_MAX_NOTICES`(기본 5)건만 상세·첨부를 받는다. 처리하지 않을 공고의 첨부를 매 배치 다시 받지 않게 하려는 것이다. 정정 감지는 별도 티켓이라 정정공고는 새 게시글로 들어온다.
 3. 수집상태가 COMPLETE인 공고만 처리한다. 상세 실패·첨부 누락은 저장하지 않아 다음 배치가 다시 받는다.
 4. 배치 크레딧 상한(`BATCH_CREDIT_LIMIT` 기본 100,000 추정 크레딧) 안에서 공고마다 `NoticeSource`를 만들어 `run_notice`를 돌고 저장한다(공고 1건 = 트랜잭션 1개). 상한을 넘은 공고는 처리하지 않는다(다음 배치가 다시 만난다).
@@ -56,17 +56,19 @@ uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --st
 - `--out`에 `extraction-result.json`·`report.json`을 쓴다. `--save-db`면 `POSTGRES_*` DB에 저장한다.
 - 두 폴더는 Git에 올라가지 않는다(루트 `.gitignore`).
 
-### `collect-lh`·`collect-sh` (기관 수집 확인용, 279·295)
+### `collect-lh`·`collect-sh`·`collect-gh` (기관 수집 확인용, 279·295·296)
 
 ```bash
 uv run --env-file .env python -m oinkoink_ai.worker collect-lh --from 2026-10-01 --to 2026-10-31 --types 06 --limit 5 --store-dir .local-store --out .local-runs/collect-lh.json [--s3]
 uv run --env-file .env python -m oinkoink_ai.worker collect-sh --from 2026-08-01 --to 2026-11-01 --types 07 --limit 3 --store-dir .local-store --out .local-runs/collect-sh.json [--s3]
+uv run --env-file .env python -m oinkoink_ai.worker collect-gh --from 2026-08-01 --to 2026-11-01 --types 01 --limit 3 --store-dir .local-store --out .local-runs/collect-gh.json [--s3]
 ```
 
 - 공공데이터포털 LH 목록·상세 API와 LH 첨부 서버만 부른다(크레딧 없음). `DATA_GO_KR_KEY`가 필요하다.
 - 원본은 `--store-dir`(또는 `--s3`면 실제 S3)의 `raw/`에, 수집 결과(공고·첨부·수집시도)는 `--out` JSON에 쓴다. DB에는 쓰지 않는다(DB 저장은 배치 흐름 `serve`).
-- `--types`는 LH면 상위 유형 코드(기본 `06,13`), SH면 주택임대 종류 코드(기본 전체), `--limit`은 앞에서부터 상세·첨부를 받을 공고 수다. 목록이 실패하면 코드 3으로 끝난다.
+- `--types`는 LH면 상위 유형 코드(기본 `06,13`), SH면 주택임대 종류 코드(기본 전체), GH면 분류 코드(`searchCate`, 기본 전체), `--limit`은 앞에서부터 상세·첨부를 받을 공고 수다. 목록이 실패하면 코드 3으로 끝난다.
 - `collect-sh`는 SH 청약 게시판만 부르고 키가 필요 없다. 처음 요청 전에 `robots.txt`를 확인한다.
+- `collect-gh`는 GH 청약센터와 CDN만 부르고 키가 필요 없다. 처음 요청 전에 두 호스트의 `robots.txt`를 확인한다.
 
 ## 공고 1건 순서 (`run_notice`)
 

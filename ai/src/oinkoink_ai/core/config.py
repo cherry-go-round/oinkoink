@@ -64,6 +64,13 @@ class Settings(BaseSettings):
     sh_timeout_seconds: float = 60.0
     sh_max_attempts: int = 3
 
+    # GH 청약센터(296). 첨부는 CDN 호스트에서 받는다
+    gh_base_url: str = "https://apply.gh.or.kr"
+    gh_download_base_url: str = "https://apply-cdn.gh.or.kr"
+    gh_request_interval_seconds: float = 1.0
+    gh_timeout_seconds: float = 60.0
+    gh_max_attempts: int = 3
+
     # PostgreSQL. 드라이버·연결은 228
     postgres_host: str = "localhost"
     postgres_port: int = 5432

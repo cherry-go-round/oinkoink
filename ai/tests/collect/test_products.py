@@ -91,3 +91,27 @@ def test_sh_board_filter_code_and_title() -> None:
     assert newlywed is not None and newlywed.supply_type_key == "SH|PURCHASE|신혼신생아매입임대Ⅰ"
     assert classify_product(_sh_notice("구로구 도전숙 잔여세대 모집", "04"), SH_MAPPINGS) is None
     assert classify_product(_sh_notice("재개발임대주택 일반모집", "23"), SH_MAPPINGS) is None
+
+
+GH_MAPPINGS = [
+    SupplyTypeMapping("GH|HAPPY|경기행복주택", LegalType.HAPPY, "경기행복주택", SupplyFrame.COMPLEX,
+                      [{"bizTyNm": "행복주택"}]),
+    SupplyTypeMapping("GH|INTEGRATED|통합공공임대", LegalType.INTEGRATED, "통합공공임대",
+                      SupplyFrame.COMPLEX, [{"bizTyNm": "통합공공임대"}]),
+]  # fmt: skip
+
+
+def _gh_notice(title: str, biz_type: str) -> CollectedNotice:
+    notice = _notice(title, "", "", Agency.GH)
+    return CollectedNotice(**{**notice.__dict__, "listing": {"bizTyNm": biz_type}})
+
+
+def test_gh_list_type_name() -> None:
+    """GH는 목록 행의 유형 이름(bizTyNm). 매핑에 없는 공공임대는 미분류다(296)."""
+    happy = classify_product(_gh_notice("연천BIX 입주자 추가모집 공고", "행복주택"), GH_MAPPINGS)
+    assert happy is not None and happy.supply_type_key == "GH|HAPPY|경기행복주택"
+    integrated = classify_product(
+        _gh_notice("(최초) 다산지금A3 모집 공고", "통합공공임대"), GH_MAPPINGS
+    )
+    assert integrated is not None and integrated.supply_type_key == "GH|INTEGRATED|통합공공임대"
+    assert classify_product(_gh_notice("10년 공공임대 모집공고", "공공임대"), GH_MAPPINGS) is None

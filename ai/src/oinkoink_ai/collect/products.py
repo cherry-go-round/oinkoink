@@ -2,8 +2,8 @@
 
 기관 목록의 유형 코드로 매핑 행 후보를 고르고, 후보가 여럿이면 제목으로 가른다(-297 시드 주석:
 LH 매입임대·전세임대·공공임대는 여러 상품이 같은 코드). 못 고르면 None이고 배치는 UNCLASSIFIED로
-센다(처리하지 않음). 코드 칸 이름은 기관마다 다르다(LH 목록 유형 코드, SH 게시판 필터 코드).
-GH는 296이 더한다.
+센다(처리하지 않음). 코드 칸 이름은 기관마다 다르다(LH 목록 유형 코드, SH 게시판 필터 코드,
+GH 목록 유형 이름).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from oinkoink_ai.store.collect_store import SupplyTypeMapping
 _CODE_FIELDS: dict[Agency, tuple[str, ...]] = {
     Agency.LH: ("UPP_AIS_TP_CD", "AIS_TP_CD"),
     Agency.SH: ("splyTy",),  # 게시판 주택임대 종류 필터 코드(295)
+    Agency.GH: ("bizTyNm",),  # 목록 행의 유형 이름(296). 숫자 코드는 일부 행에만 있다
 }
 # 이름 비교 전에 지우는 글자: 공백·가운뎃점·괄호(매핑 키 정규화와 같다)와 "주택". 공고 제목은
 # "매입임대주택Ⅰ"처럼 상품명 사이에 "주택"을 넣는다(295, SH "신혼·신생아 매입임대주택Ⅰ")
