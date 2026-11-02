@@ -6,13 +6,13 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 | 패키지 | 내용 |
 | --- | --- |
-| `presentation/` | `NoticeAssessmentApi`(A1·A2)·`AssessmentApi`(A3·A4): HTTP 계약·입력 검증·Swagger 문서. `NoticeAssessmentExamples`·`AssessmentExamples`: 문서 JSON 예시. `NoticeAssessmentController`·`AssessmentController`: application 호출·성공 응답 래핑. `JudgmentExceptionHandler`: 공고·판정 기록 부재의 공통 404 응답·최종 로그 |
-| `application/` | `NoticeJudgmentService`: 기존 공고 버전 판정 흐름(HTTP 경로 없음, 아래)과 다건 조회. `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: 둘이 같이 쓰는 기록 재사용·저장. `AssessmentConditionService`: A3(-251). `AssessmentRankingService`·`RankingAssembler`: A4(-356). `AssessmentId`·`AssessmentRecordLookup`: assessmentId 만들기·나누기와 본인 기록 찾기(A3·A4·A7 공용). `ConditionAssembler`: 명세 A3 조립. `NoticeVersionNotFoundException`·`NoticeNotFoundException`·`AssessmentNotFoundException`·`AssessmentRecordNotFoundException`: 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 기존 화면용 결과 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음) |
-| `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: 기존 결과와 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과. `ConditionsResponse`, `AssessmentCondition`: A3 결과. `RankingResponse`: A4 결과 |
+| `presentation/` | `NoticeAssessmentApi`(A1·A2·A6)·`AssessmentApi`(A3·A4): HTTP 계약·입력 검증·Swagger 문서. `NoticeAssessmentExamples`·`AssessmentExamples`: 문서 JSON 예시. `NoticeAssessmentController`·`AssessmentController`: application 호출·성공 응답 래핑. `MyTrackRequest`: A6 요청 본문. `JudgmentExceptionHandler`: 공고·판정 기록·신청 구분 부재의 404, 정정으로 없어진 신청 구분의 409, 회원 행 없음의 401과 최종 로그 |
+| `application/` | `NoticeJudgmentService`: 기존 공고 버전 판정 흐름(HTTP 경로 없음, 아래)과 다건 조회. `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: 둘이 같이 쓰는 기록 재사용·저장. `AssessmentConditionService`: A3(-251). `AssessmentRankingService`·`RankingAssembler`: A4(-356). `MyTrackService`: A6(-358). `AssessmentId`·`AssessmentRecordLookup`: assessmentId 만들기·나누기와 본인 기록 찾기(A3·A4·A7 공용). `ConditionAssembler`: 명세 A3 조립. `NoticeVersionNotFoundException`·`NoticeNotFoundException`·`AssessmentNotFoundException`·`AssessmentRecordNotFoundException`·`TrackNotFoundException`: 404 계약. `TrackNotAvailableException`: 409, `MemberNotFoundException`: 401(A6). `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 기존 화면용 결과 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음) |
+| `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: 기존 결과와 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과. `ConditionsResponse`, `AssessmentCondition`: A3 결과. `RankingResponse`: A4 결과. `MyTrackResponse`: A6 결과 |
 | `domain/entity/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
 | `infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
 | `infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
-| `infrastructure/persistence/` | `AssessmentRecordRepository`, `JudgmentTargetReader`: 저장·조회. `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
+| `infrastructure/persistence/` | `AssessmentRecordRepository`, `JudgmentTargetReader`: 저장·조회. `MyTrackWriter`: 공고별 응답의 내 신청 구분 저장(A6). `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
 | `infrastructure/profile/` | `DevProfileStore`: 개발용 임시 파일 조회 |
 | `infrastructure/config/` | `JudgmentClientProperties`, `JudgmentClientConfig`: 판정 전용 설정과 Bean 등록 |
 
@@ -62,7 +62,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - 회원·프로필 없음 → 200 `NOT_EVALUATED`, 판정을 열지 않은 상품 → 200 `NOT_SUPPORTED`(A1·A2 모두 판정 API 없이)
 - NOT_READY → `UPDATING`(`retryAfterSeconds` 30). 단 현재 버전의 최신 `notice_revision.processing_status`가 FAILED면 `FAILED` + `ANALYSIS_FAILED`
 - ERROR·요청 실패 → 200 `FAILED` + `REQUEST_FAILED`. `UPDATING`·`FAILED`에 같은 공고의 이전 기록이 있으면 그 결과를 `freshness: PREVIOUS`로 함께 준다
-- 내 신청 구분은 `notice_specific_response.apply_track_id`(A6 -358이 쓸 자리)다. 있으면 판정 요청 `my_apply_track_id`로 보내고 `defaultTrack`을 `MY_TRACK`으로 고른다
+- 내 신청 구분은 `notice_specific_response.apply_track_id`(A6 -358이 씀)다. 있으면 판정 요청 `my_apply_track_id`로 보내고 `defaultTrack`을 `MY_TRACK`으로 고른다
 - `tracks[].assessmentId` = `"{assessment_record_id}:{trackId}"`. 기록이 없으면 null. A3·A4·A7은 이 값을 나눠 기록과 신청 구분을 찾는다
 - `blockingConditions`는 NO_MATCH일 때만, 판정 응답 `identification.display`(-284)에서 만든다. `itemCode`는 신청자 유형이 명세 A3 목록에 있으면 그 값, 아니면 `OTHER_{유형}`
 - `autoTransferTrackId`는 추출이 전환 대상 id를 채우기 전까지 null이다(-352)
@@ -88,6 +88,17 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - `basisConditions`: `rank.basis_rule_ids`를 같은 신청 구분 조건에서 찾은 `{conditionId, itemCode, sourceLabel}`. 조건에 없는 규칙 id는 뺀다
 - `pendingHigherRanks`: `scope_units` 중 NEEDS_INPUT인 RANK 묶음 가운데 지금 순위보다 높은 것(순위 미정이면 전부). 묶음마다 `fields_to_ask`의 purpose RANK·같은 순위 칸(`FIELD`·`MEMBER_FIELD`)을 `{field, relation}`으로
 - `points`: 판정 엔진 가점 계산과 항목 단위 계약(-275) 전까지 늘 null. 옮기기·증빙 서류 이름 조회는 -275 할 일 7
+
+## 내 신청 구분 지정 API (A6, -358)
+
+`PUT /api/me/notices/{noticeId}/my-track`, 본문 `{"trackId": ...}`, 응답 `{trackId, isMyTrack: true}`. 계약은 명세 A6. 판정 API를 부르지 않는다.
+
+- 공고의 현재 버전·그 버전의 지금 규칙 차수(`notice_version.rule_revision`)에 있는 신청 구분만 저장한다. 찾기는 `notice` 모듈 `NoticeTrackQuery.findCurrentTrack`
+- 지금 버전에 없고 같은 공고의 다른 버전·차수에 있었으면 409 `TRACK_NOT_AVAILABLE`, 어디에도 없으면 404 `NOTICE_NOT_FOUND`(메시지 "공고에 없는 신청 구분입니다.", 명세 오류 코드를 늘리지 않음)
+- 저장: `notice_specific_response`(회원·공고당 한 행)에 upsert. 신청 구분과 그 기준 버전·차수만 덮어쓰고 답(`answers_json`) 등은 그대로 둔다. 행이 없으면 `answers_json = {}`로 만든다
+- `NO_MATCH`도 저장한다(경고는 FE). `If-Match` 없음, 마지막 저장을 따른다(-352)
+- 토큰의 회원 행이 없으면 401 `UNAUTHORIZED`(FK 오류 대신)
+- 지정을 바꾸면 판정 요청 본문이 바뀌어 다음 A1은 404 `ASSESSMENT_NOT_FOUND`, A2로 다시 판정한다
 
 ## 기존 공고 버전 판정 (-176, HTTP 경로 없음)
 

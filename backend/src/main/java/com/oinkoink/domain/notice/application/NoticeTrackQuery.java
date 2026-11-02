@@ -35,6 +35,19 @@ public interface NoticeTrackQuery {
     Optional<NoticeVersionDates> findVersionDates(long noticeVersionId);
 
     /**
+     * 공고 버전의 지금 규칙 차수({@code notice_version.rule_revision})에서 신청 구분을 찾는다(A6 -358).
+     * 아직 공개한 분석 결과가 없거나(차수 NULL) 그 차수에 없는 id면 비어 있다.
+     *
+     * @param trackId 추출 계약의 신청 구분 id
+     */
+    Optional<TrackKey> findCurrentTrack(long noticeVersionId, String trackId);
+
+    /**
+     * 같은 공고의 어느 버전·차수에든 그 신청 구분 id가 있었는지(A6 -358). 지금 버전에 없을 때 정정으로 사라진 것인지 가른다.
+     */
+    boolean hasTrackInNotice(long noticeId, String trackId);
+
+    /**
      * @param noticeId 공고 내부 id
      * @param noticeVersionId 공고 버전 내부 id
      * @param sourceNoticeVersionId 추출 계약의 공고 버전 id(판정 요청에 쓰는 값)
@@ -73,5 +86,14 @@ public interface NoticeTrackQuery {
      * @param units 공급 호수 합계
      */
     record TrackAllocation(String targetKind, int targetCount, int units) {
+    }
+
+    /**
+     * 공고별 응답이 신청 구분을 참조할 때 쓰는 키. DB는 공고 버전·규칙 차수·내부 id를 함께 참조한다.
+     *
+     * @param ruleRevision 신청 구분이 속한 규칙 차수
+     * @param applyTrackId 신청 구분의 내부 id. 추출 계약의 신청 구분 id와 다르다
+     */
+    record TrackKey(int ruleRevision, long applyTrackId) {
     }
 }

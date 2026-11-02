@@ -3,6 +3,7 @@ package com.oinkoink.domain.judgment.presentation;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,14 +17,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.oinkoink.domain.judgment.application.AssessmentNotFoundException;
+import com.oinkoink.domain.judgment.application.MemberNotFoundException;
+import com.oinkoink.domain.judgment.application.MyTrackService;
 import com.oinkoink.domain.judgment.application.NoticeAssessmentService;
 import com.oinkoink.domain.judgment.application.NoticeNotFoundException;
+import com.oinkoink.domain.judgment.application.TrackNotAvailableException;
+import com.oinkoink.domain.judgment.application.TrackNotFoundException;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentFailureReason;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentResponse;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentTrack;
@@ -32,10 +39,11 @@ import com.oinkoink.domain.judgment.application.dto.response.Comparison;
 import com.oinkoink.domain.judgment.application.dto.response.DefaultTrack;
 import com.oinkoink.domain.judgment.application.dto.response.Freshness;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.application.dto.response.MyTrackResponse;
 import com.oinkoink.domain.judgment.application.dto.response.TrackResult;
 
 /**
- * A1·A2(-355)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
+ * A1·A2(-355)·A6(-358)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
  * 인증 필터는 끄고 인증 결과(회원 id)만 보안 컨텍스트에 넣는다. 토큰 없음 401은 SecurityConfigTest가 본다.
  */
 @WebMvcTest(NoticeAssessmentController.class)
@@ -43,6 +51,7 @@ import com.oinkoink.domain.judgment.application.dto.response.TrackResult;
 class NoticeAssessmentControllerTest {
 
     private static final String URL = "/api/me/notices/{noticeId}/assessment";
+    private static final String MY_TRACK_URL = "/api/me/notices/{noticeId}/my-track";
     private static final long MEMBER_ID = 42L;
 
     @Autowired
@@ -50,6 +59,9 @@ class NoticeAssessmentControllerTest {
 
     @MockitoBean
     private NoticeAssessmentService noticeAssessmentService;
+
+    @MockitoBean
+    private MyTrackService myTrackService;
 
     @BeforeEach
     void signIn() {
@@ -133,5 +145,48 @@ class NoticeAssessmentControllerTest {
     void malformedNoticeIdIsBadRequest() throws Exception {
         mockMvc.perform(get(URL, "N M08"))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void myTrackResponseFollowsSpecShape() throws Exception {
+        when(myTrackService.updateMyTrack(MEMBER_ID, "N-M08", "AT-1")).thenReturn(new MyTrackResponse("AT-1", true));
+
+        mockMvc.perform(putMyTrack("{\"trackId\":\"AT-1\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.trackId").value("AT-1"))
+            .andExpect(jsonPath("$.data.isMyTrack").value(true));
+    }
+
+    @Test
+    void myTrackErrorsUseSpecCodes() throws Exception {
+        when(myTrackService.updateMyTrack(MEMBER_ID, "N-M08", "AT-OLD"))
+            .thenThrow(new TrackNotAvailableException("N-M08", "AT-OLD"));
+        when(myTrackService.updateMyTrack(MEMBER_ID, "N-M08", "AT-NONE"))
+            .thenThrow(new TrackNotFoundException("N-M08", "AT-NONE"));
+        when(myTrackService.updateMyTrack(MEMBER_ID, "N-M08", "AT-1"))
+            .thenThrow(new MemberNotFoundException(MEMBER_ID));
+
+        mockMvc.perform(putMyTrack("{\"trackId\":\"AT-OLD\"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("TRACK_NOT_AVAILABLE"));
+        mockMvc.perform(putMyTrack("{\"trackId\":\"AT-NONE\"}"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOTICE_NOT_FOUND"))
+            .andExpect(jsonPath("$.error.message").value("공고에 없는 신청 구분입니다."));
+        mockMvc.perform(putMyTrack("{\"trackId\":\"AT-1\"}"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void missingOrMalformedTrackIdIsBadRequest() throws Exception {
+        mockMvc.perform(putMyTrack("{}"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(putMyTrack("{\"trackId\":\"AT 1\"}"))
+            .andExpect(status().isBadRequest());
+    }
+
+    private static MockHttpServletRequestBuilder putMyTrack(String body) {
+        return put(MY_TRACK_URL, "N-M08").contentType(MediaType.APPLICATION_JSON).content(body);
     }
 }

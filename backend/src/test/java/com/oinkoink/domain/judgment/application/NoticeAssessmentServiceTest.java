@@ -78,6 +78,9 @@ class NoticeAssessmentServiceTest {
     @Autowired
     private JdbcClient jdbcClient;
 
+    @Autowired
+    private MyTrackService myTrackService;
+
     private JudgmentClient judgmentClient;
     private NoticeAssessmentService service;
 
@@ -130,18 +133,8 @@ class NoticeAssessmentServiceTest {
     @Test
     void myTrackIsSentAndChosenFirst() throws IOException {
         answerJudged();
-        jdbcClient.sql("""
-                insert into housing.notice_specific_response
-                    (member_id, notice_id, notice_version_id, rule_revision, apply_track_id, answers_json)
-                select m.member_id, nv.notice_id, nv.notice_version_id, 0, c.apply_track_id, '{}'::jsonb
-                from housing.member m, housing.notice_version nv
-                join housing.housing_application_category c on c.notice_version_id = nv.notice_version_id
-                where m.kakao_subject = 'minsu' and nv.source_notice_version_id = :version
-                    and c.source_apply_track_id = :track
-                """)
-            .param("version", VERSION)
-            .param("track", YOUTH)
-            .update();
+        // A6(-358)로 지정한 값을 A2가 판정 요청과 defaultTrack에 쓴다
+        myTrackService.updateMyTrack(memberId("minsu"), NOTICE, YOUTH);
 
         AssessmentResponse response = service.createAssessment(memberId("minsu"), NOTICE);
 

@@ -38,8 +38,10 @@ class OpenApiDocumentationTest {
         JsonNode document = mapper.readTree(response.body());
         assertThat(document.path("servers").path(0).path("url").asString()).isEqualTo("/");
         JsonNode paths = document.path("paths");
-        // 판정 3개(A1·A2 한 경로 -355, A3 -251, A4 -356) + 인증 4개 + 목록·선택지·건수 3개(-353)
-        assertThat(paths.size()).isEqualTo(10);
+        // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)
+        assertThat(paths.size()).isEqualTo(11);
+        assertThat(paths.path("/api/me/notices/{noticeId}/my-track").path("put").path("summary").asString())
+            .isEqualTo("내 신청 구분 지정(A6)");
         assertThat(paths.path("/api/me/assessments/{assessmentId}/ranking").path("get").path("summary").asString())
             .isEqualTo("선택 신청 구분의 순위·가점(A4)");
         assertThat(paths.path("/api/me/assessments/{assessmentId}/conditions").path("get").path("summary").asString())
