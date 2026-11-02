@@ -91,6 +91,9 @@
       "state": "NONE"
     }
   },
+  "self_check_answers": {
+    "OTHER_MULTICHILD": "YES"
+  },
   "expected": {
     "notice": {
       "result": "ELIGIBLE"
