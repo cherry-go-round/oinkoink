@@ -285,3 +285,37 @@ export interface SelectionMethodsResponse {
   noticeDate: string;
   tracks: SelectionMethodTrack[];
 }
+
+/** 공고 정보 탭의 원문·첨부 한 줄. 열기 방식은 PDF 계열이면 앱 원문 화면, 그 밖은 내려받기다. */
+export interface NoticeAttachment {
+  id: string;
+  title: string; // '공고문 PDF', '주택목록'
+  description: string | null; // '현재 버전 · 2026.10.02'
+  openMode: 'VIEWER' | 'DOWNLOAD';
+  /** VIEWER면 원문 화면에서 열 파일 id(A9 fileId) */
+  documentId: string | null;
+  /** DOWNLOAD면 내려받을 주소 */
+  downloadUrl: string | null;
+}
+
+/**
+ * 공고 정보 탭(4.2 공고 원문·첨부). 공고 상세 API(-299·-301) 계약(-316) 전 임시 모양이다.
+ * 연동은 S15P31A303-347.
+ */
+export interface NoticeInfo {
+  noticeId: string;
+  agencyName: string; // 'LH'
+  agencyFullName: string; // '한국토지주택공사'
+  supplyTypeName: string;
+  noticeDate: string; // '2026.10.02'
+  regionSummary: string; // '제주 제주시 외 1곳'
+  totalHouseCount: number | null;
+  contactPhone: string | null;
+  agencyHomepageUrl: string | null;
+  /** 기관의 공식 신청 페이지. 없으면 하단 '신청하러 가기'를 누를 수 없다 */
+  applyUrl: string | null;
+  attachments: NoticeAttachment[];
+  correctionCount: number;
+  /** 이전 버전 공고문. 정정이 없으면 비어 있다 */
+  previousNoticeDocumentIds: string[];
+}

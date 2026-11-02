@@ -9,6 +9,7 @@ import type {
   AnnouncementSummary,
   ConditionsResponse,
   EligibilityCondition,
+  NoticeInfo,
   PointsItem,
   RankingResponse,
   SelectionMethodsResponse,
@@ -769,5 +770,60 @@ export function findMockSelectionMethods(
         track.trackId === 'track-priority-youth' ? SELECTION_STEPS_BY_SCENARIO[scenario] : {},
       ),
     ),
+  };
+}
+
+// 공고 정보 탭(-344) 목 데이터. 제주 청년 매입임대 공고 기준. 내려받기 주소는 기관 원문 주소로 대신한다.
+const LH_APPLY_URL = 'https://apply.lh.or.kr';
+
+/** 공고 id별 공고 정보. 목록에 없는 id로 들어와도 제주 공고 내용을 쓴다. */
+export function findMockNoticeInfo(noticeId: string): NoticeInfo {
+  return {
+    noticeId,
+    agencyName: 'LH',
+    agencyFullName: '한국토지주택공사',
+    supplyTypeName: '매입임대',
+    noticeDate: '2026.10.02',
+    regionSummary: '제주 제주시 외 1곳',
+    totalHouseCount: 23,
+    contactPhone: '1600-1004',
+    agencyHomepageUrl: 'https://www.lh.or.kr',
+    applyUrl: LH_APPLY_URL,
+    attachments: [
+      {
+        id: 'notice-pdf',
+        title: '공고문 PDF',
+        description: '현재 버전 · 2026.10.02',
+        openMode: 'VIEWER',
+        documentId: JEJU_SUMMARY.noticeDocumentId,
+        downloadUrl: null,
+      },
+      {
+        id: 'house-list',
+        title: '주택목록',
+        description: 'XLSX · 내려받기',
+        openMode: 'DOWNLOAD',
+        documentId: null,
+        downloadUrl: LH_APPLY_URL,
+      },
+      {
+        id: 'forms',
+        title: '제출양식',
+        description: 'HWP · 내려받기',
+        openMode: 'DOWNLOAD',
+        documentId: null,
+        downloadUrl: LH_APPLY_URL,
+      },
+      {
+        id: 'appendix',
+        title: '첨부파일',
+        description: '별표·Q&A',
+        openMode: 'DOWNLOAD',
+        documentId: null,
+        downloadUrl: LH_APPLY_URL,
+      },
+    ],
+    correctionCount: 0,
+    previousNoticeDocumentIds: [],
   };
 }

@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,6 +26,7 @@ import { DetailTabs, type DetailTabKey } from '../components/DetailTabs';
 import { JourneyArea } from '../components/JourneyArea';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { NoMatchConfirmDialog } from '../components/NoMatchConfirmDialog';
+import { NoticeInfoTab } from '../components/noticeInfo/NoticeInfoTab';
 import { StickyTrackBar } from '../components/StickyTrackBar';
 import { Toast } from '../components/Toast';
 import { TrackCard } from '../components/TrackCard';
@@ -33,6 +35,7 @@ import { TrackSelectSheet } from '../components/TrackSelectSheet';
 import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
 import { useConditions } from '../hooks/useConditions';
 import { useRanking } from '../hooks/useRanking';
+import { useNoticeInfo } from '../hooks/useNoticeInfo';
 import { useSelectionMethods } from '../hooks/useSelectionMethods';
 import {
   getAutoTransferText,
@@ -60,6 +63,9 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const conditionsRequest = useConditions(selectedTrack?.assessmentId ?? null, scenario);
   const rankingRequest = useRanking(selectedTrack?.assessmentId ?? null, scenario);
   const selectionMethods = useSelectionMethods(noticeId, scenario).data;
+  const noticeInfoRequest = useNoticeInfo(noticeId);
+  const noticeInfo = noticeInfoRequest.data;
+  const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
   const selectedMethod =
     selectionMethods?.tracks.find((method) => method.trackId === selectedTrack?.trackId) ?? null;
   // 판정이 없을 때 보여 줄 선정 방식: 기본 경로 → 공고의 첫 경로
@@ -102,6 +108,21 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
 
   function handleInputPress() {
     // TODO(4.4): 추가 질문 시트가 생기면 연다. 지금은 연결 지점만 둔다.
+  }
+
+  function handleDocumentOpen(documentId: string) {
+    router.push({ pathname: '/documents/[documentId]', params: { documentId } });
+  }
+
+  // 기관 페이지·내려받기는 외부 브라우저로 연다(웹에서는 새 탭).
+  function handleLinkOpen(url: string) {
+    Linking.openURL(url).catch(() => setLinkErrorMessage('페이지를 열지 못했어요'));
+  }
+
+  function handleApplyPress() {
+    if (noticeInfo?.applyUrl) {
+      handleLinkOpen(noticeInfo.applyUrl);
+    }
   }
 
   // 결과 영역. JUDGED에서는 그대로, 정정·실패 중에는 흐린 이전 결과로 쓴다.
@@ -180,6 +201,30 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
     );
   }
 
+  // 공고 정보 탭. 판정과 무관해 판정 상태와 상관없이 그대로 보인다.
+  const noticeTabContent = noticeInfo ? (
+    <NoticeInfoTab
+      info={noticeInfo}
+      onDocumentOpen={handleDocumentOpen}
+      onLinkOpen={handleLinkOpen}
+    />
+  ) : noticeInfoRequest.error ? (
+    <View style={styles.analysisRetry}>
+      {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
+      <Text style={styles.message}>공고 정보를 불러오지 못했어요.</Text>
+      <Button label="다시 시도" size="small" onPress={noticeInfoRequest.reload} />
+    </View>
+  ) : (
+    <ActivityIndicator color={colors.textAccent} />
+  );
+  const toastMessage = detail.toastMessage ?? linkErrorMessage;
+  const { hideToast: hideDetailToast } = detail;
+  // 토스트는 onHide가 바뀌면 타이머를 다시 거므로 같은 함수를 유지한다.
+  const hideToast = useCallback(() => {
+    hideDetailToast();
+    setLinkErrorMessage(null);
+  }, [hideDetailToast]);
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.topBar}>
@@ -230,10 +275,12 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
             style={styles.tabBody}
             onLayout={(event) => setTabBodyTop(event.nativeEvent.layout.y)}
           >
-            {activeTab !== 'analysis' ? (
-              <Text style={styles.message}>다음 작업에서 만들어요.</Text>
-            ) : (
+            {activeTab === 'analysis' ? (
               analysisTabContent
+            ) : activeTab === 'notice' ? (
+              noticeTabContent
+            ) : (
+              <Text style={styles.message}>다음 작업에서 만들어요.</Text>
             )}
           </View>
         </ScrollView>
@@ -248,17 +295,21 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
             <Button label="공고 원문 보기" variant="light" onPress={handleNoticeOpenPress} />
           </View>
           <View style={styles.primaryAction}>
-            {/* 신청 바로가기(외부 브라우저로 기관 페이지 열기)는 이번 범위 밖이라 누를 수 없다. */}
-            <Button label="신청하러 가기" isDisabled />
+            {/* 기관의 공식 신청 페이지를 외부 브라우저로 연다. 주소가 없으면 누를 수 없다. */}
+            <Button
+              label="신청하러 가기"
+              isDisabled={!noticeInfo?.applyUrl}
+              onPress={handleApplyPress}
+            />
           </View>
         </View>
       ) : null}
 
-      {detail.toastMessage ? (
+      {toastMessage ? (
         <Toast
-          message={detail.toastMessage}
+          message={toastMessage}
           bottomOffset={bottomBarHeight + spacing[12]}
-          onHide={detail.hideToast}
+          onHide={hideToast}
         />
       ) : null}
 
