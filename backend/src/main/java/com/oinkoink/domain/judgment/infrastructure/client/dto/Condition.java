@@ -4,6 +4,8 @@ import java.util.List;
 
 public record Condition(
     String ruleId,
+    // 대상 항목 코드(-284, 명세 itemCode). 칸이 없던 기록은 null
+    String topicCode,
     ScopeUnit scopeUnit,
     String recruitUnitId,
     String stage,
