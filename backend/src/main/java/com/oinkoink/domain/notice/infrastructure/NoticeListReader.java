@@ -18,7 +18,12 @@ import com.oinkoink.domain.notice.application.NoticeListResponse.Amounts;
 import com.oinkoink.domain.notice.application.NoticeListResponse.Region;
 import com.oinkoink.domain.notice.application.NoticeSearchQuery;
 import com.oinkoink.domain.notice.domain.ReceiptPeriod;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Analysis;
 import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Applicant;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Publication;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Recruitment;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.RegionCoverage;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.SupplyClassification;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -184,17 +189,47 @@ public class NoticeListReader {
                 groups.add(label);
             }
         });
-        return new NoticeCandidate(rs.getString("service_notice_id"), rs.getString("source_notice_version_id"),
-            rs.getString("title"), rs.getString("agency"), rs.getString("display_type"),
-            rs.getString("supply_type_key"), rs.getString("supply_type_name"), rs.getString("supply_frame"),
-            rs.getObject("first_date", LocalDate.class), rs.getObject("notice_date", LocalDate.class),
-            rs.getBoolean("corrected"), rs.getBoolean("canceled"), rs.getBoolean("first_come"), regions,
-            rs.getBoolean("nationwide"), rs.getBoolean("unknown_region"), periods.stream().map(PeriodRow::toPeriod)
-                .toList(), applicants, groups,
-            new Amounts(rs.getObject("minimum_deposit", Long.class), rs.getObject("maximum_deposit", Long.class),
-                rs.getObject("minimum_rent", Long.class), rs.getObject("maximum_rent", Long.class), notes,
-                rs.getObject("maximum_support", Long.class)), rs.getBoolean("judgment_enabled"),
+        SupplyClassification supply = new SupplyClassification(
+            rs.getString("display_type"),
+            rs.getString("supply_type_key"),
+            rs.getString("supply_type_name"),
+            rs.getString("supply_frame"));
+        Publication publication = new Publication(
+            rs.getObject("first_date", LocalDate.class),
+            rs.getObject("notice_date", LocalDate.class),
+            rs.getBoolean("corrected"),
+            rs.getBoolean("canceled"));
+        RegionCoverage regionCoverage = new RegionCoverage(
+            regions,
+            rs.getBoolean("nationwide"),
+            rs.getBoolean("unknown_region"));
+        Amounts amounts = new Amounts(
+            rs.getObject("minimum_deposit", Long.class),
+            rs.getObject("maximum_deposit", Long.class),
+            rs.getObject("minimum_rent", Long.class),
+            rs.getObject("maximum_rent", Long.class),
+            notes,
+            rs.getObject("maximum_support", Long.class));
+        Recruitment recruitment = new Recruitment(
+            rs.getBoolean("first_come"),
+            periods.stream().map(PeriodRow::toPeriod).toList(),
+            applicants,
+            groups,
+            amounts);
+        Analysis analysis = new Analysis(
+            rs.getBoolean("judgment_enabled"),
             rs.getString("processing_status"));
+
+        return new NoticeCandidate(
+            rs.getString("service_notice_id"),
+            rs.getString("source_notice_version_id"),
+            rs.getString("title"),
+            rs.getString("agency"),
+            supply,
+            publication,
+            regionCoverage,
+            recruitment,
+            analysis);
     }
 
     private record PeriodRow(@Nullable String startsAt, @Nullable String endsAt, String label, boolean continuous) {

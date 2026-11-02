@@ -29,6 +29,11 @@ import com.oinkoink.domain.notice.application.NoticeListResponse.Amounts;
 import com.oinkoink.domain.notice.application.NoticeListResponse.Region;
 import com.oinkoink.domain.notice.domain.ReceiptPeriod;
 import com.oinkoink.domain.notice.infrastructure.NoticeCandidate;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Analysis;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Publication;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Recruitment;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.RegionCoverage;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.SupplyClassification;
 import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
 
 class NoticeListServiceTest {
@@ -159,10 +164,37 @@ class NoticeListServiceTest {
     }
 
     private static NoticeCandidate notice(String id, String end, List<NoticeCandidate.Applicant> applicants) {
-        return new NoticeCandidate(id, "V" + id, "공고 " + id, "LH", "PURCHASE", "LH|PURCHASE|청년매입임대",
-            "청년매입임대", "UNIT", LocalDate.parse("2026-09-01"), LocalDate.parse("2026-10-01"),
-            false, false, false, List.of(new Region("11680", "서울", "강남구")), false, false,
+        SupplyClassification supply = new SupplyClassification(
+            "PURCHASE",
+            "LH|PURCHASE|청년매입임대",
+            "청년매입임대",
+            "UNIT");
+        Publication publication = new Publication(
+            LocalDate.parse("2026-09-01"),
+            LocalDate.parse("2026-10-01"),
+            false,
+            false);
+        RegionCoverage regionCoverage = new RegionCoverage(
+            List.of(new Region("11680", "서울", "강남구")),
+            false,
+            false);
+        Recruitment recruitment = new Recruitment(
+            false,
             List.of(new ReceiptPeriod(LocalDateTime.parse("2026-09-01T09:00"), LocalDateTime.parse(end), "", false)),
-            applicants, List.of(), new Amounts(1000000L, 2000000L, null, null), true, "COMPLETE");
+            applicants,
+            List.of(),
+            new Amounts(1000000L, 2000000L, null, null));
+        Analysis analysis = new Analysis(true, "COMPLETE");
+
+        return new NoticeCandidate(
+            id,
+            "V" + id,
+            "공고 " + id,
+            "LH",
+            supply,
+            publication,
+            regionCoverage,
+            recruitment,
+            analysis);
     }
 }

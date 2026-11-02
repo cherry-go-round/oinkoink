@@ -89,12 +89,13 @@ class NoticeListReaderTest {
         activate(version);
 
         assertThat(reader.findNotices(NoticeSearchQuery.empty())).singleElement().satisfies(notice -> {
-            List<String> regionCodes = notice.regions().stream().map(region -> region.code()).toList();
+            List<String> regionCodes = notice.regionCoverage().regions().stream().map(region -> region.code()).toList();
             assertThat(regionCodes).containsExactlyInAnyOrder("12110", "12210");
-            assertThat(notice.regions()).allSatisfy(region ->
+            assertThat(notice.regionCoverage().regions()).allSatisfy(region ->
                 assertThat(region.province()).isEqualTo("전남광주통합특별시"));
-            assertThat(RegionSelection.matchesAny(List.of("12000"), regionCodes, notice.nationwide())).isTrue();
-            assertThat(notice.unknownRegion()).isFalse();
+            assertThat(RegionSelection.matchesAny(List.of("12000"), regionCodes,
+                notice.regionCoverage().nationwide())).isTrue();
+            assertThat(notice.regionCoverage().unknownRegion()).isFalse();
         });
     }
 
@@ -115,10 +116,10 @@ class NoticeListReaderTest {
         activate(version);
         List<NoticeCandidate> result = reader.findNotices(NoticeSearchQuery.empty());
         assertThat(result).singleElement().satisfies(notice -> {
-            assertThat(notice.regions()).hasSize(2);
-            assertThat(notice.unknownRegion()).isTrue();
-            assertThat(notice.nationwide()).isFalse();
-            assertThat(notice.periods()).singleElement()
+            assertThat(notice.regionCoverage().regions()).hasSize(2);
+            assertThat(notice.regionCoverage().unknownRegion()).isTrue();
+            assertThat(notice.regionCoverage().nationwide()).isFalse();
+            assertThat(notice.recruitment().periods()).singleElement()
                 .satisfies(period -> assertThat(period.label()).isEqualTo("1순위"));
         });
     }
@@ -141,7 +142,7 @@ class NoticeListReaderTest {
         for (String keyword : List.of("원래 이름", "수정된 이름")) {
             assertThat(reader.findNotices(search(keyword))).singleElement().satisfies(notice -> {
                 assertThat(notice.versionId()).isEqualTo("NV-list-2");
-                assertThat(notice.corrected()).isTrue();
+                assertThat(notice.publication().corrected()).isTrue();
             });
         }
     }
@@ -157,9 +158,9 @@ class NoticeListReaderTest {
         assertThat(jdbc.sql("select count(*) from housing.recruitment_unit_region").query(Long.class).single())
             .isEqualTo(2L);
         assertThat(reader.findNotices(NoticeSearchQuery.empty())).singleElement().satisfies(notice -> {
-            assertThat(notice.nationwide()).isTrue();
-            assertThat(notice.unknownRegion()).isTrue();
-            assertThat(notice.regions()).isEmpty();
+            assertThat(notice.regionCoverage().nationwide()).isTrue();
+            assertThat(notice.regionCoverage().unknownRegion()).isTrue();
+            assertThat(notice.regionCoverage().regions()).isEmpty();
         });
     }
 
@@ -176,8 +177,8 @@ class NoticeListReaderTest {
         link(version);
         activate(version);
         assertThat(reader.findNotices(NoticeSearchQuery.empty())).singleElement().satisfies(notice -> {
-            assertThat(notice.nationwide()).isFalse();
-            assertThat(notice.unknownRegion()).isTrue();
+            assertThat(notice.regionCoverage().nationwide()).isFalse();
+            assertThat(notice.regionCoverage().unknownRegion()).isTrue();
         });
     }
 
@@ -194,7 +195,7 @@ class NoticeListReaderTest {
                 """).param("id", version).update();
         activate(version);
         assertThat(reader.findNotices(NoticeSearchQuery.empty())).singleElement().satisfies(notice -> {
-            assertThat(notice.periods()).singleElement().satisfies(period -> {
+            assertThat(notice.recruitment().periods()).singleElement().satisfies(period -> {
                 assertThat(period.continuous()).isTrue();
                 assertThat(period.endsAt()).isNull();
             });

@@ -33,6 +33,11 @@ import com.oinkoink.domain.notice.domain.ReceiptStatus;
 import com.oinkoink.domain.notice.domain.RecruitmentStatus;
 import com.oinkoink.domain.notice.domain.RegionSelection;
 import com.oinkoink.domain.notice.infrastructure.NoticeCandidate;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Analysis;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Publication;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Recruitment;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.RegionCoverage;
+import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.SupplyClassification;
 import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
 
 @Service
@@ -97,9 +102,10 @@ public class NoticeListService {
         List<NoticeCandidate> notices = reader.findNotices(NoticeSearchQuery.empty());
         Map<String, Map<String, Product>> products = new HashMap<>();
         for (NoticeCandidate notice : notices) {
-            String displayType = notice.displayType();
-            String productKey = notice.productKey();
-            String name = notice.supplyTypeName();
+            SupplyClassification supply = notice.supply();
+            String displayType = supply.displayType();
+            String productKey = supply.productKey();
+            String name = supply.supplyTypeName();
             if (displayType != null && productKey != null && name != null && DISPLAY_TYPES.contains(displayType)) {
                 products.computeIfAbsent(displayType, ignored -> new java.util.TreeMap<>())
                     .put(productKey, new Product(productKey, name));
@@ -109,13 +115,13 @@ public class NoticeListService {
             .map(code -> new SupplyType(code, List.copyOf(products.getOrDefault(code, Map.of()).values()))).toList();
         return new NoticeFilterOptions(notices.stream().map(NoticeCandidate::agency).distinct().sorted().toList(),
             supplyTypes, reader.findRegions(), statusValues(), notices.stream()
-                .flatMap(notice -> notice.applicants().stream()).map(NoticeCandidate.Applicant::code)
+                .flatMap(notice -> notice.recruitment().applicants().stream()).map(NoticeCandidate.Applicant::code)
                 .distinct().sorted().toList(), RESULTS);
     }
 
     private List<Row> findRows(NoticeSearchQuery query, LocalDateTime now) {
         return reader.findNotices(query).stream()
-            .map(notice -> new Row(notice, ReceiptStatus.calculate(notice.periods(), now)))
+            .map(notice -> new Row(notice, ReceiptStatus.calculate(notice.recruitment().periods(), now)))
             .filter(row -> isVisible(row.receipt(), query.includeClosed(), now.toLocalDate()))
             .filter(row -> query.statuses().isEmpty() || query.statuses().contains(row.receipt().status().name()))
             .toList();
@@ -123,8 +129,8 @@ public class NoticeListService {
 
     private static long countUnknownRegions(List<Row> rows) {
         return rows.stream()
-            .filter(row -> row.notice().unknownRegion()
-                && row.notice().regions().isEmpty() && !row.notice().nationwide())
+            .map(row -> row.notice().regionCoverage())
+            .filter(coverage -> coverage.unknownRegion() && coverage.regions().isEmpty() && !coverage.nationwide())
             .count();
     }
 
@@ -135,8 +141,8 @@ public class NoticeListService {
             .toList();
     }
 
+    /** 결과 필터가 있으면 전체 후보를 판정해야 총건수와 페이지가 맞는다. 그 외에는 현재 페이지만 판정한다. */
     private ListJudgments findListJudgments(List<Row> rows, NoticeSearchQuery query, @Nullable String userId) {
-        // 결과 필터는 전체 후보를 판정한 뒤 적용해야 총건수와 페이지가 맞는다.
         List<Row> targets = query.results().isEmpty() ? page(rows, query.page()) : rows;
         Map<String, NoticeJudgmentSummary> summaries = findJudgments(targets, userId);
         boolean notEvaluated = userId == null || (!summaries.isEmpty() && summaries.values().stream()
@@ -165,8 +171,11 @@ public class NoticeListService {
         if (userId == null) {
             return Map.of();
         }
-        List<String> ids = rows.stream().filter(row -> !row.notice().canceled()).map(row -> row.notice().versionId())
-            .filter(Objects::nonNull).toList();
+        List<String> ids = rows.stream()
+            .filter(row -> !row.notice().publication().canceled())
+            .map(row -> row.notice().versionId())
+            .filter(Objects::nonNull)
+            .toList();
         if (ids.isEmpty()) {
             return Map.of();
         }
@@ -201,8 +210,9 @@ public class NoticeListService {
     }
 
     private static boolean matchesRegion(NoticeCandidate notice, List<String> codes) {
-        return RegionSelection.matchesAny(codes, notice.regions().stream().map(NoticeListResponse.Region::code)
-            .toList(), notice.nationwide());
+        RegionCoverage coverage = notice.regionCoverage();
+        List<String> actualCodes = coverage.regions().stream().map(NoticeListResponse.Region::code).toList();
+        return RegionSelection.matchesAny(codes, actualCodes, coverage.nationwide());
     }
 
     private static boolean isVisible(ReceiptStatus receipt, boolean includeClosed, LocalDate today) {
@@ -214,7 +224,8 @@ public class NoticeListService {
     private static Comparator<Row> rowOrder() {
         return Comparator.comparingInt((Row row) -> row.receipt().status().ordinal())
             .thenComparing(NoticeListService::sortTime, Comparator.nullsLast(Comparator.naturalOrder()))
-            .thenComparing(row -> row.notice().firstNoticeDate(), Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(row -> row.notice().publication().firstNoticeDate(),
+                Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparing(row -> row.notice().noticeId());
     }
 
@@ -257,35 +268,40 @@ public class NoticeListService {
     private static Card toCard(Row row, NoticeSearchQuery query, LocalDate today,
         Map<String, NoticeJudgmentSummary> summaries) {
         NoticeCandidate notice = row.notice();
+        SupplyClassification supply = notice.supply();
+        Publication publication = notice.publication();
+        RegionCoverage coverage = notice.regionCoverage();
+        Recruitment recruitment = notice.recruitment();
+        Analysis analysis = notice.analysis();
         String versionId = notice.versionId();
         NoticeJudgmentSummary summary = versionId == null ? null : summaries.get(versionId);
         List<String> badges = new ArrayList<>();
         if (row.receipt().status() == RecruitmentStatus.CLOSED) {
             badges.add("CLOSED");
         }
-        if (notice.canceled()) {
+        if (publication.canceled()) {
             badges.add("CANCELED");
         }
-        if (notice.corrected()) {
+        if (publication.corrected()) {
             badges.add("CORRECTED");
         }
-        if (notice.firstCome()) {
+        if (recruitment.firstCome()) {
             badges.add("FIRST_COME");
         }
-        if (notice.nationwide()) {
+        if (coverage.nationwide()) {
             badges.add("NATIONWIDE");
         }
-        if (notice.displayType() == null || "UNMAPPED".equals(notice.displayType())) {
+        if (supply.displayType() == null || "UNMAPPED".equals(supply.displayType())) {
             badges.add("UNMAPPED");
         }
-        if (!notice.judgmentEnabled()) {
+        if (!analysis.judgmentEnabled()) {
             badges.add("NOT_SUPPORTED");
-        } else if ("FAILED".equals(notice.processingStatus())) {
+        } else if ("FAILED".equals(analysis.processingStatus())) {
             badges.add("ANALYSIS_FAILED");
         }
         if (summary != null) {
             switch (summary.judgmentStatus()) {
-                case UPDATING -> badges.add(notice.corrected() ? "UPDATING" : "ANALYZING");
+                case UPDATING -> badges.add(publication.corrected() ? "UPDATING" : "ANALYZING");
                 case NOT_SUPPORTED -> {
                     if (!badges.contains("NOT_SUPPORTED")) {
                         badges.add("NOT_SUPPORTED");
@@ -306,19 +322,38 @@ public class NoticeListService {
         LocalDateTime deadline = row.receipt().status() == RecruitmentStatus.BEFORE_RECEIPT
             ? row.receipt().startsAt() : row.receipt().endsAt();
         Long dDay = deadline == null ? null : ChronoUnit.DAYS.between(today, deadline.toLocalDate());
-        LocalDate noticeDate = notice.noticeDate();
+        LocalDate noticeDate = publication.noticeDate();
         String basis = noticeDate == null ? "공고일 기준" : "공고일(" + noticeDate + ") 기준";
-        return new Card(notice.noticeId(), versionId, notice.title().replaceFirst("^\\s*\\[정정공고\\]\\s*", "").strip(),
-            notice.agency(), notice.displayType(), notice.productKey(), notice.supplyTypeName(), notice.supplyFrame(),
-            regionSummary(notice), notice.regions(), row.receipt(), dDay, badges, chips, notice.recruitmentGroups(),
-            notice.amounts(), noticeDate, basis, summary, notice.processingStatus());
+        return new Card(
+            notice.noticeId(),
+            versionId,
+            notice.title().replaceFirst("^\\s*\\[정정공고\\]\\s*", "").strip(),
+            notice.agency(),
+            supply.displayType(),
+            supply.productKey(),
+            supply.supplyTypeName(),
+            supply.supplyFrame(),
+            regionSummary(notice),
+            coverage.regions(),
+            row.receipt(),
+            dDay,
+            badges,
+            chips,
+            recruitment.recruitmentGroups(),
+            recruitment.amounts(),
+            noticeDate,
+            basis,
+            summary,
+            analysis.processingStatus());
     }
 
     private static String regionSummary(NoticeCandidate notice) {
-        if (notice.nationwide()) {
+        RegionCoverage coverage = notice.regionCoverage();
+        if (coverage.nationwide()) {
             return "전국";
         }
-        List<String> names = notice.regions().stream().sorted(Comparator.comparing(NoticeListResponse.Region::code))
+        List<String> names = coverage.regions().stream()
+            .sorted(Comparator.comparing(NoticeListResponse.Region::code))
             .map(region -> region.district() == null ? region.province() : region.province() + " " + region.district())
             .distinct().toList();
         return names.isEmpty() ? "지역 미확인" : names.getFirst()
@@ -328,8 +363,8 @@ public class NoticeListService {
     private static List<ApplicantChip> applicantChips(NoticeCandidate notice, NoticeSearchQuery query,
         @Nullable NoticeJudgmentSummary summary) {
         Map<String, List<NoticeCandidate.Applicant>> byType = new java.util.TreeMap<>();
-        notice.applicants().forEach(applicant -> byType.computeIfAbsent(applicant.code(), ignored -> new ArrayList<>())
-            .add(applicant));
+        notice.recruitment().applicants().forEach(applicant ->
+            byType.computeIfAbsent(applicant.code(), ignored -> new ArrayList<>()).add(applicant));
         List<ApplicantChip> chips = new ArrayList<>();
         byType.forEach((code, applicants) -> chips.add(new ApplicantChip(code, applicantLabel(code),
             query.applicantTypes().contains(code), matchesUser(applicants, summary))));
