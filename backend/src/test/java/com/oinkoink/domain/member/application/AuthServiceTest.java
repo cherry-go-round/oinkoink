@@ -47,6 +47,13 @@ class AuthServiceTest {
         memberRepository, refreshTokenRepository, kakaoAuthClient, jwtProvider, jwtProperties);
 
     @Test
+    void authorizeUrlComesFromKakaoClient() {
+        when(kakaoAuthClient.createAuthorizeUrl()).thenReturn("https://kauth.example.test/oauth/authorize?x=1");
+
+        assertThat(authService.getKakaoAuthorizeUrl().url()).isEqualTo("https://kauth.example.test/oauth/authorize?x=1");
+    }
+
+    @Test
     void newUserGetsSignupRequiredWithoutRefreshToken() {
         when(kakaoAuthClient.fetchKakaoSubject("code", null)).thenReturn("kakao-1");
         when(memberRepository.findByKakaoSubject("kakao-1")).thenReturn(Optional.empty());

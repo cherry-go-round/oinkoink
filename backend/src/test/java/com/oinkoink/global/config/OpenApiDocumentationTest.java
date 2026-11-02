@@ -46,8 +46,10 @@ class OpenApiDocumentationTest {
         JsonNode document = mapper.readTree(response.body());
         assertThat(document.path("servers").path(0).path("url").asString()).isEqualTo("/");
         JsonNode paths = document.path("paths");
-        // 판정 1개 + 인증 3개(-166): 로그인·토큰 재발급·로그아웃
-        assertThat(paths.size()).isEqualTo(4);
+        // 판정 1개 + 인증 4개(-166·-335): 로그인 주소·로그인·토큰 재발급·로그아웃
+        assertThat(paths.size()).isEqualTo(5);
+        assertThat(paths.path("/api/auth/kakao/authorize-url").path("get").path("summary").asString())
+            .isEqualTo("카카오 로그인 주소");
         assertThat(paths.path("/api/auth/kakao/login").path("post").path("summary").asString())
             .isEqualTo("카카오 로그인");
         assertThat(paths.has("/api/auth/token/refresh")).isTrue();

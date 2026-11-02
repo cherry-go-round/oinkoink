@@ -2,6 +2,7 @@ package com.oinkoink.domain.member.presentation;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.oinkoink.domain.member.application.AuthService;
 import com.oinkoink.domain.member.application.InvalidRefreshTokenException;
 import com.oinkoink.domain.member.application.KakaoLoginFailedException;
+import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
 
@@ -32,6 +34,17 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @Test
+    void authorizeUrlIsWrappedInSuccessResponse() throws Exception {
+        when(authService.getKakaoAuthorizeUrl())
+            .thenReturn(new KakaoAuthorizeUrlResponse("https://kauth.example.test/oauth/authorize?client_id=k"));
+
+        mockMvc.perform(get("/api/auth/kakao/authorize-url"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.url").value("https://kauth.example.test/oauth/authorize?client_id=k"));
+    }
 
     @Test
     void existingUserLoginReturnsTokens() throws Exception {

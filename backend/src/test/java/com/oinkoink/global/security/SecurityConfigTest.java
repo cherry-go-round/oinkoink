@@ -1,5 +1,6 @@
 package com.oinkoink.global.security;
 
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -66,6 +67,14 @@ class SecurityConfigTest {
         mockMvc.perform(get(PROTECTED_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + expired))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value("TOKEN_EXPIRED"));
+    }
+
+    @Test
+    void kakaoAuthorizeUrlIsPublic() throws Exception {
+        mockMvc.perform(get("/api/auth/kakao/authorize-url"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.url").value(startsWith(
+                "https://kauth.example.test/oauth/authorize?client_id=test-only-kakao-client-id")));
     }
 
     @Test

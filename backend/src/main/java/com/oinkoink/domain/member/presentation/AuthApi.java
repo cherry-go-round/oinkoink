@@ -1,11 +1,13 @@
 package com.oinkoink.domain.member.presentation;
 
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
+import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
 import com.oinkoink.global.response.ApiResponse;
@@ -21,6 +23,12 @@ import jakarta.validation.Valid;
  */
 @Tag(name = "인증", description = "카카오 로그인·JWT 토큰 발급·재발급·로그아웃")
 public interface AuthApi {
+
+    @GetMapping("/api/auth/kakao/authorize-url")
+    @Operation(summary = "카카오 로그인 주소",
+        description = "카카오 로그인(인가) 화면 주소를 돌려준다. FE는 이 주소를 열고, 카카오가 Redirect URI로 돌려준 인가 코드로 "
+            + "카카오 로그인 API를 호출한다. REST API 키와 Redirect URI는 서버 설정에서만 관리한다.")
+    ApiResponse<KakaoAuthorizeUrlResponse> getKakaoAuthorizeUrl();
 
     @PostMapping("/api/auth/kakao/login")
     @Operation(summary = "카카오 로그인",
