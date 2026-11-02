@@ -22,18 +22,15 @@ import { MyApplicationCard } from '../components/MyApplicationCard';
 import { AnnouncementSummaryStats } from '../components/AnnouncementSummaryStats';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
 import { MOCK_TODAY, mockScenarios, regionOptions, type MockScenarioKey } from '../mocks';
-import type { InterestRegion, MyApplication, ProgressEndKey } from '../types';
-
-const END_PROGRESS_KEYS: string[] = ['notSelected', 'canceled'] satisfies ProgressEndKey[];
+import type { HousingApplicationStatus, InterestRegion, MyApplication } from '../types';
 
 /** 앱 첫 화면. Figma '06 최종 Wireframes' 홈 섹션(`328:147`). */
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [scenario, setScenario] = useState<MockScenarioKey>('inProgressComplex');
-  const [isScrapOnly, setIsScrapOnly] = useState(false);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
 
-  // TODO(S15P31A303-247): Home 화면 API를 연결하면 목 데이터 대신 응답을 쓴다.
+  // TODO(S15P31A303-332): 홈 API(A20~A22)를 연결하면 목 데이터 대신 응답을 쓴다.
   // 관심 지역·내 공고는 화면에서 바뀌므로 목 데이터를 처음 값으로 state에 둔다.
   const homeData = mockScenarios[scenario].data;
   const [interestRegions, setInterestRegions] = useState(homeData.interestRegions);
@@ -55,17 +52,18 @@ export function HomeScreen() {
     setIsRegionSheetOpen(false);
   }
 
-  function handleProgressChange(applicationId: string, progressKey: string) {
-    if (END_PROGRESS_KEYS.includes(progressKey)) {
-      removeApplicationFromHome(applicationId);
-      setEmptyReason('ended');
-      return;
-    }
+  function handleStatusChange(applicationId: string, status: HousingApplicationStatus) {
     setMyApplications((previous) =>
       previous.map((application): MyApplication =>
-        application.id === applicationId ? { ...application, progressKey } : application,
+        application.id === applicationId ? { ...application, status } : application,
       ),
     );
+  }
+
+  // 미선정·취소·포기: 신청 상태가 종료(CLOSED)가 되어 홈에서 빠진다.
+  function handleTerminate(applicationId: string) {
+    removeApplicationFromHome(applicationId);
+    setEmptyReason('ended');
   }
 
   function handleArchive(applicationId: string) {
@@ -79,9 +77,6 @@ export function HomeScreen() {
       previous.filter((application) => application.id !== applicationId),
     );
   }
-  const scheduleEvents = isScrapOnly
-    ? homeData.scheduleEvents.filter((event) => event.isScrapped)
-    : homeData.scheduleEvents;
 
   return (
     <View style={styles.container}>
@@ -110,17 +105,8 @@ export function HomeScreen() {
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>공고 일정</Text>
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityState={{ checked: isScrapOnly }}
-              onPress={() => setIsScrapOnly((previous) => !previous)}
-            >
-              <Text style={isScrapOnly ? styles.scrapToggleOn : styles.scrapToggle}>
-                {isScrapOnly ? '스크랩만 보기  ●' : '스크랩만 보기  ○'}
-              </Text>
-            </Pressable>
           </View>
-          <ScheduleCalendar today={today} events={scheduleEvents} />
+          <ScheduleCalendar today={today} events={homeData.scheduleEvents} />
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>내 공고</Text>
@@ -144,7 +130,8 @@ export function HomeScreen() {
                 key={application.id}
                 application={application}
                 today={today}
-                onProgressChange={handleProgressChange}
+                onStatusChange={handleStatusChange}
+                onTerminate={handleTerminate}
                 onArchive={handleArchive}
               />
             ))
@@ -209,14 +196,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     ...textStyles.title18Bold,
     color: colors.textPrimary,
-  },
-  scrapToggle: {
-    ...textStyles.caption12Medium,
-    color: colors.textSecondary,
-  },
-  scrapToggleOn: {
-    ...textStyles.caption12Bold,
-    color: colors.textAccent,
   },
   viewAllButton: {
     flexDirection: 'row',
