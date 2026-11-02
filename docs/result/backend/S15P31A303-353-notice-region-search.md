@@ -124,6 +124,18 @@
 
 ## 4. 검증 결과
 
+### NoticeListApi 선언 가독성 보완
+
+- 사용자 지적에 따라 애너테이션 속성을 한 줄씩 배치하고 중첩 Content·ExampleObject의 들여쓰기와 닫는 괄호를
+  단계에 맞췄다. 요청·회원 파라미터도 애너테이션과 타입·이름을 분리했다. HTTP·문서 값과 반환 타입은 유지했다.
+- Swagger 애너테이션과 공통 응답 타입이 모두 ApiResponse여서 Java에서 같은 이름으로 import할 수 없다.
+  공통 응답 타입을 import하고 Swagger 애너테이션은 전체 이름을 유지했다. 외부 이름 변경이나 새 감싸기 타입은 추가하지 않았다.
+- 기존 지침의 선언·생성 인자 기준을 충분히 적용하지 못했고 문서 애너테이션의 중첩 배치 예시도 부족했다.
+  가독성 문서에 HTTP 선언의 속성·파라미터 배치, 동명 import 처리와 실제 NoticeListApi 예시를 보완했다.
+  줄 수는 늘었지만 속성·파라미터의 적용 범위를 같은 수준에서 읽을 수 있다.
+- 동작 변화가 없는 선언·문서 수정으로 별도 구현 계획은 생략했다. 커밋·push는 후속 사용자 요청으로 승인받았다.
+  기존 OpenAPI·목록 컨트롤러 테스트와 Checkstyle·컴파일 검사를 실행했다. 전체 backend·AI 검사는 반복하지 않았다.
+
 | 명령·확인 방법 | 결과 |
 | --- | --- |
 | `backend`에서 `.\gradlew.bat build` | 성공. 177개 테스트 통과, 실패·건너뜀 0. Checkstyle·NullAway 통과 |
@@ -142,6 +154,7 @@
 | MR 직전 `b584f62` 반영 후 `.\gradlew.bat build` | 성공. 230개 테스트 통과, 실패·건너뜀 0. Checkstyle·NullAway 통과 |
 | A11~A13·JWT 수정 및 최신 `93128e0` 반영 후 최종 `.\gradlew.bat build` | 성공. 242개 테스트 통과, 실패·건너뜀 0. Checkstyle·NullAway 통과 |
 | 마지막 회원 ID 경로 회귀 보강 후 `test --tests com.oinkoink.domain.judgment.application.NoticeJudgmentRecordTest checkstyleTest` | 19개 통과. 실제 DB 회원 ID에서 프로필·다건 성공 판정까지 확인. 이후 OpenAPI 설명 수정도 최종 전체 build에 포함 |
+| NoticeListApi 선언 정리 후 `test --tests com.oinkoink.global.config.OpenApiDocumentationTest --tests com.oinkoink.domain.notice.presentation.NoticeListControllerTest checkstyleMain` | 성공. 기존 8개 테스트 통과, 실패·건너뜀 0. 컴파일·NullAway·Checkstyle 통과 |
 | 실제 SecurityFilterChain·JWT·DB를 쓰는 MockMvc 통합 검증 | FE 쿼리의 목록·건수 일치, 필수 응답 구조, 날짜만 있는 시각 null, 공급 호수, 분석 실패 구별, 세 경로 로그인 없이 401 통과. Python 네트워크·실제 FE 화면 관통 검증을 뜻하지 않음 |
 | 같은 코드의 추가 AI 전체 검사(최신 -359 반영 전) | 781개 모두 통과(19.46초). DB 100건 단독 측정 2.12초·1.83초. 이전 3초 초과 원인은 미확정이며 상한·테스트를 완화하지 않음 |
 | 최신 develop `93128e0` 반영 후 AI Ruff·형식·compileall·전체 pytest | 모두 통과. Python 154개 파일 형식 일치, DB를 포함한 801개 테스트 통과(13.88초), 실패·건너뜀 0. 기존 3초 상한 유지 |
@@ -277,6 +290,16 @@
 - `docs/api/notice-list-api.md`
 - `docs/README.md`
 - `docs/plan/backend/S15P31A303-353-notice-region-search.md`
+- `docs/result/backend/S15P31A303-353-notice-region-search.md`
+
+## 승인된 추가 커밋 구분 — HTTP 선언 가독성
+
+`style: [S15P31A303-353] 목록 API 선언 배치와 가독성 기준 정리`
+
+개별 add 경로:
+
+- `backend/src/main/java/com/oinkoink/domain/notice/presentation/NoticeListApi.java`
+- `docs/conventions/backend/readability.md`
 - `docs/result/backend/S15P31A303-353-notice-region-search.md`
 
 ## 승인된 추가 커밋 구분 — 가독성 사례와 규칙

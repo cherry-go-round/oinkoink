@@ -133,6 +133,30 @@ A11 계약 정렬 때 공급 호수 `totalUnits`를 Recruitment에 추가했다.
 최상위 인자는 9개로 유지한다. 위 22개 값은 최초 개선 전의 비교 기준이다.
 공개 응답 계약은 `NoticePageResponse`와 `NoticePageAssembler`에서 조립해 내부 조회 투영과 구별한다.
 
+## HTTP 계약의 애너테이션과 파라미터
+
+- 속성이 여러 개인 문서 애너테이션은 속성별 한 줄로 배치한다. `Content`·`ExampleObject`처럼 중첩되면
+  단계별로 들여쓰고 닫는 괄호도 해당 단계에 맞춰 줄을 나눈다. 줄 길이 제한 안에 들어간다는 이유로 합치지 않는다.
+- 애너테이션이 여러 개 붙는 메서드 파라미터는 여는 괄호 다음 줄부터 선언한다. 애너테이션별로 줄을 나누고
+  타입·이름을 그 아래에 두어 각 애너테이션의 적용 대상을 확인할 수 있게 한다. 짧은 무인자 선언은 한 줄로 둔다.
+- import는 이름 충돌까지 확인한다. Swagger의 `@ApiResponse`와 공통 응답 `ApiResponse<T>`가 겹치면
+  공통 응답 타입을 import하고 Swagger 애너테이션에 전체 이름을 쓴다. Java에는 import 별칭이 없으며,
+  개행을 줄이려고 외부 이름을 바꾸거나 문서 전용 애너테이션을 새로 만들지 않는다.
+
+[NoticeListApi](../../../backend/src/main/java/com/oinkoink/domain/notice/presentation/NoticeListApi.java)의 선언 예:
+
+```java
+ApiResponse<NoticePageResponse> findNotices(
+    @Valid
+    @ParameterObject
+    @ModelAttribute
+    NoticeSearchRequest request,
+    @Parameter(hidden = true)
+    @AuthenticationPrincipal
+    Long memberId
+);
+```
+
 ## 이름·상태·Javadoc
 
 - 이름은 [메서드 네이밍 규칙](function-naming.md)을 따른다. 의미가 다른 날짜·버전·상태를 같은 이름으로 축약하지 않는다.
