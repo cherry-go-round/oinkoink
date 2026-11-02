@@ -225,11 +225,15 @@ def test_condition_prompt_keeps_questions_simple_and_periods_exclusive() -> None
     assert "일수를 days 로" in system
 
 
-def test_condition_prompt_narrows_needs_review_to_true_side() -> None:
-    """359: 엔진은 조건이 참일 때만 확정도를 쓴다. 범위가 좁을 뿐이면 CONFIRMED."""
+def test_condition_prompt_sets_needs_review_by_passing() -> None:
+    """359: 엔진은 효과를 반영한 뒤의 통과에 확정도를 건다(D12). 금지 규칙은 거짓일 때가 통과다."""
     system = build_system_prompt()
 
-    assert "condition_json 이 참이어도 실제로는 거짓일 수 있을 때만" in system
+    assert "규칙이 통과로 나와도 실제로는 통과가 아닐 수 있을 때만" in system
+    assert "참이어도 실제로는 거짓일 수 있을 때" in system
+    assert "거짓이어도 실제로는 참일 수 있을 때" in system
+    assert "세대원 중 주택 소유자는 신청 불가" in system
+    assert "요건에서 컬럼이 있는 사실의 범위가 원문보다 좁을 뿐이면" in system
     assert "수급자에 교육급여 수급자 포함" in system
     assert "참·거짓을 실제로 바꿀 수 있을 때만" not in system
 

@@ -15,7 +15,7 @@
 | `ai/src/oinkoink_ai/validate/checks.py` | `ClauseIndex.table_units`, 숫자 대조에서 넘김 |
 | `ai/src/oinkoink_ai/extract/bundles.py` | 소득 공통 기준 제목에 "소득보유기준" 추가 |
 | `ai/src/oinkoink_ai/parse/pdf.py` | `DependencyError`를 `PdfOpenError`로 |
-| `ai/src/oinkoink_ai/extract/prompts.py` | 확정도 기준, 총칙 문장. `PROMPT_VERSION` 359-v2 |
+| `ai/src/oinkoink_ai/extract/prompts.py` | 확정도 기준, 총칙 문장. `PROMPT_VERSION` 359-v3 |
 | `ai/pyproject.toml`, `ai/uv.lock` | `cryptography`(함께 `cffi`, `pycparser`) |
 | `ai/tests/validate/test_numbers.py`, `test_checks.py`, `ai/tests/extract/test_bundles.py`, `test_rules.py`, `ai/tests/parse/test_pdf.py` | 아래 동작 |
 | `ai/src/oinkoink_ai/validate/README.md`, `extract/README.md`, `parse/README.md` | 설명 |
@@ -26,7 +26,8 @@
 - **표 앞 단위 조항:** 티켓에 표 이름의 단위라고 적었는데, 실제로는 표 바로 앞 조항 `(단위 : 만원)`에 있었다. 조항 전체가 이 꼴이고 같은 절의 바로 다음 조항이 표일 때만 그 표와 행에 환산값을 더 허용한다. 표 이름은 읽지 않는다.
 - **소득보유기준:** 제목 문형만 넓혔다. 6개 공고 중 전북만 바뀐다. B05는 "공통 기준 절"로 건너뛰고 B03·B04·B06·B07·B18에 표 조항 4개가 붙는다. 70%·100%는 B05가 규칙으로 뽑히면서 생긴 충돌이라 함께 사라진다.
 - **암호 PDF:** `cryptography`로 빈 암호 AES PDF를 연다. 그래도 복호화 라이브러리 오류가 나면 `PdfOpenError`가 되어 처리가 죽지 않고 FAILED 차수로 남는다.
-- **확정도 기준:** NEEDS_REVIEW를 "조건식이 참이어도 실제로 거짓일 수 있을 때"로 좁혔다. 엔진은 조건이 참일 때만 이 표시를 쓴다(`judgment/evaluate.py`). 컬럼 범위가 원문보다 좁을 뿐이면 CONFIRMED이고 `unextracted`에 남긴다.
+- **확정도 기준:** NEEDS_REVIEW를 "규칙이 통과로 나와도 실제로는 통과가 아닐 수 있을 때"로 좁혔다. 엔진은 효과를 반영한 뒤의 통과에 이 표시를 건다(D12, `judgment/evaluate.py`). 요건은 조건식이 참이어도 거짓일 수 있을 때, 금지는 거짓이어도 참일 수 있을 때다. 요건의 컬럼 범위가 원문보다 좁을 뿐이면 CONFIRMED이고 `unextracted`에 남긴다. 금지의 범위가 좁으면 NEEDS_REVIEW다.
+- **`359-v1`·`v2` 문구의 오류(지영님 지적):** "조건식이 참이어도 거짓일 수 있을 때"만 적어 금지 규칙을 빠뜨렸다. "주택 소유자 신청 불가"의 소유 범위가 좁게 뽑히면 CONFIRMED가 되어 잘못된 "지원 가능"이 날 수 있었다. `359-v3`에서 고쳤다.
 - **총칙 문장:** 표가 붙자 전북 B03이 "아래의 세부 자격요건 및 소득 기준을 충족하는 자"로 필수 소득 규칙을 만들어 모든 사람을 막았다. 뒤의 요건을 가리키기만 하는 문장은 규칙으로 만들지 않는다.
 
 ## 4. 검증 결과
@@ -49,6 +50,7 @@
 - 359-v1: B03-01·B04-01·B04-04가 CONFIRMED가 됐고 교육급여·장애인 배우자는 `unextracted`에 남았다. 대신 B03에 가짜 소득 규칙이 나왔다.
 - 359-v2: 소득 규칙이 사라지고 총칙 문장은 `unextracted`로 갔다. 전북 규칙 7개가 모두 CONFIRMED·PASSED다. 미성년 예외는 "다음 중 하나에 해당하나요? ① … ②" 자가 확인 한 문장이다.
 - 전북만 확인했다. 질문·세대범위·N년 지시의 다른 공고 효과는 337에서 본다.
+- **`359-v3`는 실호출하지 않았다.** 위 실호출은 `359-v2`까지다. 전북 B03·B04에는 금지 규칙이 없어 다시 부르지 않았다. 금지 규칙의 확정도는 337에서 처음 본다.
 
 ### 평가 실행기(임시 자가 확인 답)
 
