@@ -6,7 +6,6 @@
 """
 
 import json
-import time
 from collections.abc import Iterator
 from contextlib import nullcontext
 from functools import partial
@@ -91,21 +90,18 @@ def test_db_bundle_judges_like_sample(
     assert from_db.json() == from_sample.json()
 
 
-def test_batch_of_100_from_db_is_within_time_limit(
+def test_batch_from_db_judges_every_item(
     client: TestClient, saved_jeju: psycopg.Connection
 ) -> None:
     request = load_json(API_DIR / "04-list-batch.request.json")
     jeju_item = next(i for i in request["items"] if i["notice_version_id"] == "NV-M08-1")
-    request["items"] = [jeju_item] * 100
+    request["items"] = [jeju_item] * 3
     use_db(saved_jeju)
 
-    started = time.perf_counter()
     response = client.post(BATCH, json=request)
-    elapsed = time.perf_counter() - started
 
     assert response.status_code == 200
-    assert {r["status"] for r in response.json()["results"]} == {"JUDGED"}
-    print(f"batch 100 from db: {elapsed:.2f}s")  # 결과 문서에 옮긴다(-s로 본다)
+    assert [r["status"] for r in response.json()["results"]] == ["JUDGED"] * 3
 
 
 def test_db_source_opens_its_own_connection(database_url: str) -> None:
