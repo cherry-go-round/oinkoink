@@ -47,7 +47,34 @@ https://oinkoink.kr/api 에 새 버전 반영
 | Lock to current projects | 켬 | 이 프로젝트 전용 |
 | 권한 | `gitlab-runner` 사용자가 `docker` 그룹 | docker 권한은 서버 관리자 권한과 같아서 위 잠금이 필요하다 |
 
-검사용 Runner와 배포용 Runner는 같은 서비스(`gitlab-runner`)에서 돌고 동시 실행은 1개라, 검사와 배포가 줄을 서서 차례로 실행된다.
+### Runner 동시 실행
+
+검사용 Runner(`oinkoink-dev-server`)와 배포용 Runner(`oinkoink-deploy`)는 같은 서비스(`gitlab-runner`)와 같은 설정 파일(`/etc/gitlab-runner/config.toml`)을 쓴다.
+
+| 설정 | 값 | 이유 |
+| --- | --- | --- |
+| `concurrent` (파일 맨 위) | 3 | 두 Runner를 합친 전체 상한. 검사 2 + 배포 1 |
+| 검사용 Runner `limit` | 2 | 서로 다른 MR·파트의 검사가 줄 서지 않게. 개발 서비스와 같은 서버이고 스왑이 없어 2개까지만 |
+| 배포용 Runner `limit` | 1 | 배포는 한 번에 하나만(`resource_group: dev-server`와 같은 뜻). 검사가 돌아도 배포는 기다리지 않는다 |
+
+`concurrent = 1`일 때는 검사와 배포가 모두 한 줄로 서서, 느린 파이프라인은 시간의 절반 이상을 대기로 썼다(S15P31A303-369).
+
+새로 설치할 때는 `install-gitlab-runner.sh`·`register-deploy-runner.sh`가 위 값을 넣는다. 이미 등록된 서버에서 값을 바꿀 때는 스크립트가 다시 등록하지 않으므로 직접 고친다.
+
+```bash
+# 1. 백업
+sudo cp /etc/gitlab-runner/config.toml /etc/gitlab-runner/config.toml.bak
+# 2. 고치기: 맨 위 concurrent = 3,
+#    name = "oinkoink-dev-server" 블록에 limit = 2, name = "oinkoink-deploy" 블록에 limit = 1
+sudo nano /etc/gitlab-runner/config.toml
+# 3. 확인 (토큰 줄은 출력하지 않는다)
+sudo grep -nE "^concurrent|name =|limit|executor" /etc/gitlab-runner/config.toml
+# 4. 재시작·연결 확인
+sudo gitlab-runner restart
+sudo gitlab-runner verify
+```
+
+문제가 생기면 `sudo cp /etc/gitlab-runner/config.toml.bak /etc/gitlab-runner/config.toml` 후 다시 재시작한다. 바꾼 뒤 검사 job 2개가 동시에 도는 동안 `free -h`나 Grafana 메모리 그래프로 서버 여유를 확인한다.
 
 ### 백엔드 비밀값 (`/opt/oinkoink/env/backend.env`)
 

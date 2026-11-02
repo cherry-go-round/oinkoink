@@ -10,8 +10,11 @@
 set -euo pipefail
 
 GITLAB_URL=https://lab.ssafy.com
-# 개발 서버와 같은 EC2를 쓰므로 CI가 동시에 여러 개 돌면 서비스가 느려진다 → 한 번에 하나만
-CONCURRENT=1
+# config.toml의 Runner 전체(검사용 + 배포용) 동시 실행 상한 = 검사 2 + 배포 1
+# 1이면 서로 다른 MR·파트의 job이 모두 한 줄로 서서 파이프라인 시간의 절반 이상을 대기로 쓴다
+CONCURRENT=3
+# 검사 job 동시 실행 수. 개발 서버와 같은 EC2라 많이 돌리면 서비스가 느려지고, 스왑이 없어 메모리가 바닥나면 서비스 컨테이너가 죽는다 → 2개까지만
+CHECK_LIMIT=2
 
 if [[ $EUID -ne 0 ]]; then
   echo "sudo로 실행해 주세요: sudo bash $0" >&2
@@ -53,6 +56,7 @@ else
     --token "$RUNNER_TOKEN" \
     --name oinkoink-dev-server \
     --executor docker \
+    --limit "$CHECK_LIMIT" \
     --docker-image alpine:latest \
     --docker-privileged \
     --docker-volumes /cache

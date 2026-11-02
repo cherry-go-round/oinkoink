@@ -38,11 +38,13 @@ else
     echo "토큰이 비어 있거나 glrt-로 시작하지 않습니다. 다시 실행해 주세요." >&2
     exit 1
   fi
+  # --limit 1: 배포는 서버의 실제 컨테이너를 바꾸므로 한 번에 하나만 (.gitlab-ci.yml의 resource_group: dev-server와 같은 뜻)
   gitlab-runner register --non-interactive \
     --url "$GITLAB_URL" \
     --token "$RUNNER_TOKEN" \
     --name "$RUNNER_NAME" \
-    --executor shell
+    --executor shell \
+    --limit 1
   unset RUNNER_TOKEN
 fi
 
