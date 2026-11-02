@@ -202,3 +202,28 @@ def test_selection_bundle_does_not_relabel_guide_clause(make_clause, make_docume
 
     assert kinds["C-aaaaaaaa-0002"] == ClauseKind.CONDITION
     assert kinds["C-aaaaaaaa-0004"] == ClauseKind.GUIDE
+
+
+def test_income_holding_criteria_section_is_reference_only(make_clause, make_document) -> None:
+    """359 전북: "소득보유기준" 절도 공통 기준이다. 표가 규칙 묶음에 붙고 따로 뽑지 않는다."""
+    rule_path = ["■ 세부 자격요건"]
+    table_path = ["■ 소득보유기준 (2026년 기준)"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 세부 자격요건", rule_path),
+        make_clause(
+            "C-aaaaaaaa-0002", "해당 세대의 월평균소득이 70% 이하인 자. " + "가" * 300, rule_path
+        ),
+        make_clause("C-aaaaaaaa-0003", "■ 소득보유기준 (2026년 기준)", table_path),
+        make_clause(
+            "C-aaaaaaaa-0004",
+            "| 구분 | 1인 |\n| --- | --- |\n| 70% | 3,432,027원 |" + " " * 300,
+            table_path,
+        ),
+    ]
+    bundles = build_bundles(make_document(clauses))
+    rule = next(b for b in bundles if "C-aaaaaaaa-0002" in b.clause_ids)
+    criteria = next(b for b in bundles if "C-aaaaaaaa-0004" in b.clause_ids)
+
+    assert "C-aaaaaaaa-0004" in {a.clause_id for a in rule.attachments}
+    assert not criteria.is_extract_target
+    assert criteria.skip_reason.startswith("공통 기준 절")
