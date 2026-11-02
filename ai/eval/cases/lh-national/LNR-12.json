@@ -1,0 +1,58 @@
+{
+  "case_id": "LNR-12",
+  "product_key": "LH|NATIONAL|국민임대",
+  "notice_version_id": "NV-282-LH03-1",
+  "judge_date": "2026-09-15",
+  "title": "17세 무자녀 세대원 → 지원 불가(성년 요건, 60세 요건)(337)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "2009-05-01",
+      "family_type": "SINGLE",
+      "is_married": false,
+      "has_children": false,
+      "is_householder": false,
+      "owns_house_self": false,
+      "monthly_income": 1200000,
+      "total_asset": 100000000,
+      "car_value": 10000000,
+      "is_basic_livelihood": false,
+      "is_housing_benefit": false,
+      "is_education_benefit": false,
+      "is_near_poverty": false,
+      "single_parent_certified": false,
+      "is_disabled": false
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "OTHER",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "성년자가 아니고 미성년 예외(세대주 + 자녀)도 아니다. 60세 요건에도 안 맞는다",
+      "pages": [
+        "공고문 4. 신청자격"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

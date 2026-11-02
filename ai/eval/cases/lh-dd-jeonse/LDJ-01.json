@@ -51,6 +51,9 @@
       "state": "NONE"
     }
   },
+  "self_check_answers": {
+    "OTHER_MULTICHILD": "NO"
+  },
   "expected": {
     "notice": {
       "result": "ELIGIBLE"
