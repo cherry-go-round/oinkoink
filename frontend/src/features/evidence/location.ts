@@ -3,7 +3,7 @@
 import type { BadgeTone } from '@/components/Badge';
 import type { PdfHighlight } from '@/utils/pdfViewerHtml';
 
-import type { ConditionResult, EvidenceItem } from './types';
+import type { ConditionResult, DocumentKind, EvidenceItem } from './types';
 
 /**
  * 위치 단계. 위치를 정확히 알수록 앞 단계다.
@@ -80,11 +80,21 @@ export function getViewerTarget(
   return { pageIndex: 0, highlight: null };
 }
 
+/** 문서 종류 → 화면 이름. 서버는 종류 코드만 주고 이름은 FE가 붙인다. */
+const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
+  NOTICE: '공고문',
+  APPENDIX: '별표',
+  QNA: 'Q&A',
+  CHANGE_NOTE: '변경 안내',
+  HOUSE_LIST: '주택목록',
+  FORM: '양식',
+  OTHER: '첨부파일',
+};
+
 /** 원문 인용 카드 머리. '공고문 3쪽 · 입주자격'. */
 export function getEvidenceSourceLabel(item: EvidenceItem): string {
-  const documentLabel = item.pageLabel
-    ? `${item.document.label} ${item.pageLabel}쪽`
-    : item.document.label;
+  const kindLabel = DOCUMENT_KIND_LABELS[item.document.kind];
+  const documentLabel = item.pageLabel ? `${kindLabel} ${item.pageLabel}쪽` : kindLabel;
   return item.sectionLabel ? `${documentLabel} · ${item.sectionLabel}` : documentLabel;
 }
 

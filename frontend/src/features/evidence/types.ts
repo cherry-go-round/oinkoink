@@ -10,12 +10,16 @@ export type ConditionResult = 'MET' | 'NOT_MET' | 'NEEDS_INPUT' | 'NEEDS_REVIEW'
 /** 쪽 왼쪽 위 기준 0~1 비율 좌표 [x0, y0, x1, y1]. */
 export type EvidenceBox = readonly [number, number, number, number];
 
+/** 문서 종류. 추출 코드 `DocumentKind`와 같다(명세 11장). 화면 이름은 FE가 붙인다. */
+export type DocumentKind =
+  'NOTICE' | 'APPENDIX' | 'QNA' | 'CHANGE_NOTE' | 'HOUSE_LIST' | 'FORM' | 'OTHER';
+
 export interface EvidenceDocument {
   fileId: string;
-  label: string; // '공고문'
+  categoryLabel: string | null; // 기관이 붙인 분류 라벨 원문. 예: '공고문(PDF)'. 없을 수 있다
   fileName: string;
-  kind: 'NOTICE' | 'QNA' | 'ANNEX' | 'HOUSE_LIST';
-  format: 'PDF' | 'XLSX' | 'HWP' | 'HWPX';
+  kind: DocumentKind;
+  format: 'PDF' | 'HWP' | 'HWPX' | 'XLS' | 'XLSX' | 'ZIP' | 'OTHER';
 }
 
 /** 근거 위치. 정확도(precision)에 따라 모양이 다르다. 위치를 모르면 EvidenceItem.location이 null이다. */
@@ -45,7 +49,7 @@ export interface EvidenceItem {
   sectionLabel: string | null;
   quote: string; // 원문 인용 그대로
   location: EvidenceLocation | null;
-  openAction: 'PDF_VIEWER' | 'DOWNLOAD';
+  openAction: 'PDF_VIEWER' | 'DOWNLOAD' | 'EXTERNAL_LINK';
   /**
    * 명세서 v0.3에 없는 칸(BE와 맞춰야 함). Q&A처럼 위치를 모르는 근거를 원문 뷰어로 열 때,
    * 공고문에서 그 근거를 가리키는 문장(예: "… Q&A Ⅰ-1 참조")을 칠하려고 둔다.
@@ -70,7 +74,7 @@ export type EvidenceSubjectType =
 export interface EvidenceSubject {
   subjectType: EvidenceSubjectType;
   subjectId: string;
-  evaluationId: string | null; // A8(공고 근거)이면 null
+  assessmentId: string | null; // A8(공고 근거)이면 null
   title: string; // '신청자 무주택'
   result: ConditionResult | null;
   /** 근거가 여러 개일 때 시트 위 안내 */

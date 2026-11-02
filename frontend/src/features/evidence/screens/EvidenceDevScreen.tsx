@@ -45,7 +45,7 @@ export function EvidenceDevScreen() {
         documentId: item.document.fileId,
         subjectType: subject.subjectType,
         subjectId: subject.subjectId,
-        evaluationId: subject.evaluationId ?? '',
+        assessmentId: subject.assessmentId ?? '',
         evidenceId: item.evidenceId,
       },
     });
