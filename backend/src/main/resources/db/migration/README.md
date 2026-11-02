@@ -30,6 +30,8 @@ V<yyyyMMddHHmm>__<설명>.sql
 
 ## 계정과 권한 (S15P31A303-158)
 
+지역 테이블의 추가 권한은 아래 「지역 사전·공고 지역 연결」을 함께 따른다.
+
 마이그레이션은 소유자 계정(개발 서버 `oinkoink`)으로 돌고, 앱은 권한이 좁은 계정으로 붙는다. 권한은 `V202610301100__create_db_roles.sql`에 있고, `ai_api`의 공고 테이블·매핑표 SELECT는 `V202610301254__grant_ai_api_notice_select.sql`(-276 판정 DB 로더)이 더했다.
 
 | 계정 | 쓰는 곳 | 회원 테이블 7개 | 공고 테이블 17개 | `batch_job` | `supply_type_mapping` |
@@ -44,6 +46,23 @@ V<yyyyMMddHHmm>__<설명>.sql
 - 권한을 바꿀 때도 새 파일로 GRANT·REVOKE를 추가한다. 머지된 파일은 고치지 않는다.
 - 테스트는 계정 하나(`oinkoink_test`)로 돌지만, 같은 계정과 권한이 만들어지고 `DbRolePermissionTest`가 계정별 권한을 확인한다.
 
-## 확인
+## 지역 사전·공고 지역 연결 (S15P31A303-353)
+
+`V202611021250__create_regions_and_notice_region_links.sql`은 공통 지역 사전과 모집단위의 다지역 연결을 만든다.
+초기 데이터는 [행정표준코드 법정동 전체자료](https://www.code.go.kr/stdcode/regCodeL.do)의
+2026-11-02 다운로드에서 `존재`이며 코드가 `00000`으로 끝나는 시·도/시·군·구 284개를 가져왔다.
+일반구의 소속 시도 보존하며 세종의 실제 시·도 코드는 36110이다.
+다운로드 ZIP SHA-256: `44A3FE4CACF88CE98E35FB883807D2725B589F427FF4D73EE40B914D1286BACD`.
+
+- `region`: backend·ai_worker SELECT. 이름·별칭이 아닌 `region_code`를 외래키로 사용한다.
+- `recruitment_unit_region`: backend SELECT, ai_worker SELECT·INSERT. REGIONAL/NATIONWIDE/UNKNOWN을 구별한다.
+- `link_recruitment_unit_regions(version, revision)`: 새 적재의 같은 트랜잭션에서 호출한다. ai_worker만 실행 권한을 갖는다.
+  기존 데이터는 마이그레이션이 채운다. backend의 읽기 요청에서는 호출하지 않는다.
+- 데이터에 실제 포함된 새 지역명은 그대로 사용한다. 현재 코드에 대응하는 이전 주소의 광주·전남·강원·전북 명칭은
+  지역별 별칭으로 처리한다. 근거가 없는 포괄 범위나 주소 없는 공고를 전국으로 바꾸지 않는다.
+- 배포 순서는 **backend 마이그레이션 → 새 AI 적재 코드**다. AI 코드를 먼저 배포하면 함수가 없어 적재가 실패한다.
+- 지역 개편·별칭 수정은 새 마이그레이션으로 사전과 기존 연결을 함께 점검한다. 머지된 파일은 수정하지 않는다.
+
+## 검사 실행
 
 `./gradlew test`가 빈 테스트용 PostgreSQL에 모든 마이그레이션을 적용하고 엔티티와 비교한다(`FlywayMigrationTest`, CI `be-test`). 머지된 파일을 고친 경우(체크섬 불일치)는 테스트 DB가 매번 새로 만들어져 테스트에서는 잡히지 않고 개발 서버 배포에서 실패한다.

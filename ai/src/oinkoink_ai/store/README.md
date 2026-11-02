@@ -2,6 +2,11 @@
 
 파일·조항·규칙을 저장하고 버전을 관리한다. 관련 기능: SYS-07, SYS-10 일부.
 
+353부터 `save_notice_revision`은 모집단위 저장 후 같은 트랜잭션에서
+`housing.link_recruitment_unit_regions(version_id, revision)`을 호출한다. 지역 사전·기존 자료 채우기와
+권한은 backend의 `V202611021250__create_regions_and_notice_region_links.sql`이 담당한다.
+배포 시 해당 마이그레이션을 먼저 적용한다. 추출 JSON과 판정 입력은 바꾸지 않으며, 주소 미확인을 전국으로 추정하지 않는다.
+
 ## 파일
 
 | 파일 | 내용 |

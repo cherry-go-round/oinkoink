@@ -74,6 +74,10 @@ def save_notice_revision(
                 cur, row, version_id, rows.rule_revision, ids
             )
         _insert_evidence_links(cur, rows.objects, version_id, rows.rule_revision, clause_ids)
+        cur.execute(
+            "SELECT housing.link_recruitment_unit_regions(%s, %s)",
+            (version_id, rows.rule_revision),
+        )
 
         status = rows.notice_revision["processing_status"]
         published = publish and status in PUBLISHABLE_STATUSES
