@@ -18,6 +18,7 @@ backend ───(꺼내기만, 키: oinkoink-backend)────────�
 | 객체 소유권 | ACL 비활성화(기본값) | 권한은 IAM 정책으로만 |
 | 암호화 | SSE-S3(기본값) | 추가 키 관리 없이 저장 시 암호화 |
 | 버전 관리 | 끔 | 삭제 권한이 아무에게도 없고, 키가 내용 해시라 덮어쓰기도 거의 없다 |
+| CORS | `GET`·`HEAD`만, 출처 `*`, 요청 헤더 `Range`(아래 "처음 만들기" 6번) | 앱 WebView·웹의 pdf.js가 서명 URL로 PDF를 직접 받는다. 쿠키 없이 서명 URL로만 받으므로 `*`여도 접근 범위는 그대로다 |
 
 **환경 분리**: dev와 운영을 같은 버킷의 `dev/`·`prod/` 접두사로 나누지 않고 버킷을 따로 둔다. 권한 실수 한 번에 운영 파일까지 닿지 않게 하기 위해서다. `test/`는 dev 버킷에만 둔다.
 
@@ -90,6 +91,24 @@ S3_BUCKET=oinkoink-dev-notice-files
    sudo awk -F= '{ printf "%s 길이=%d\n", $1, length($2) }' /opt/oinkoink/env/*.env
    ```
 
+6. **CORS**: 버킷 → 권한 → CORS(Cross-origin 리소스 공유) → 편집 → 아래 내용을 붙여 넣기 → 변경 사항 저장. 운영 버킷에도 같은 값을 넣는다.
+
+   ```json
+   [
+     {
+       "AllowedMethods": ["GET", "HEAD"],
+       "AllowedOrigins": ["*"],
+       "AllowedHeaders": ["Range"],
+       "ExposeHeaders": ["Accept-Ranges", "Content-Range", "Content-Length", "ETag"],
+       "MaxAgeSeconds": 3000
+     }
+   ]
+   ```
+
+   - 앱 WebView는 출처가 정해져 있지 않을 수 있어(`null` 등) 출처를 `*`로 둔다. CORS는 브라우저가 응답을 읽어도 되는지만 정한다. 퍼블릭 차단은 그대로라 서명 URL이 없으면 403이다.
+   - `Range`·`Content-Range`·`Accept-Ranges`는 pdf.js가 큰 PDF를 나눠 받을 때 쓴다.
+   - 실제로 막아야 할 곳은 서명 URL을 발급하는 backend다(로그인 확인, 요청 수 제한, 짧은 만료).
+
 ## 확인 (개발 서버에서)
 
 서버에 AWS CLI를 설치하지 않고 컨테이너로 확인한다.
@@ -114,7 +133,12 @@ awscli backend s3 presign s3://$B/test/hello.txt --expires-in 300
 
 # 5. 서명 없는 주소 → 403 이 나와야 정상(퍼블릭 차단)
 curl -s -o /dev/null -w "%{http_code}\n" https://$B.s3.ap-northeast-2.amazonaws.com/test/hello.txt
+
+# 6. CORS 사전 요청 → 200 과 "Access-Control-Allow-Origin: *" 가 나와야 정상(설정 전에는 403)
+curl -s -o /dev/null -D - -X OPTIONS -H "Origin: https://oinkoink.kr" -H "Access-Control-Request-Method: GET" -H "Access-Control-Request-Headers: Range" https://$B.s3.ap-northeast-2.amazonaws.com/test/hello.txt
 ```
+
+6번은 키가 필요 없어 개발 서버가 아닌 곳에서도 확인할 수 있다(Windows PowerShell에서는 `curl` 대신 `curl.exe`, `/dev/null` 대신 `NUL`).
 
 5분이 지난 뒤 4번 주소를 다시 열면 만료 오류(`Request has expired`)가 나와야 한다.
 
