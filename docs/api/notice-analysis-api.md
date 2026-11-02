@@ -59,6 +59,10 @@ Notion 명세서의 A11~A13 공고 목록(NTC-01~03)과 A14~A16 공고 상세(NT
 - Notion에만 있던 A17 임대조건·A18 보증금 전환·A19 전세임대 예상 금액(NTC-05·06)을 옮겼다. BE 티켓은 -299(임대조건)·-314(계산)
 - 홈 A20 공고 건수·A21 공고 일정·A22 신청 기록 카드 추가(NTC-03·APP-05·PRE-04). 다른 화면처럼 컴포넌트별로 나눴다. 구현된 홈 화면(-195) 기준이고 스크랩·공급계획은 뺐다. 관심 지역은 기기에 저장하고 `region`으로 보낸다. BE 티켓은 -247
 
+### 11/02 공고 상세 구현 (-299)
+
+A14~A17을 구현하며 정한 것을 각 섹션의 「BE 구현(-299)」에 적었다. 추출 계약에 칸이 없는 A16 `timeQualifier`·`sourceText`·`condition`은 늘 `null`이다.
+
 ---
 
 ## 담당 표기
@@ -2097,6 +2101,15 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
 
 지도 좌표는 넣지 않는다(지도는 2차).
 
+### BE 구현(-299)
+
+- `trackId`: 그 신청 구분 배정이 그 모집단위에 있거나, 공고 단위 배정(모집단위 없음, 물색형)이 있으면 남긴다. `houseCount`도 그 신청 구분 배정만 센다. 모르는 `trackId`면 `units: []`
+- `recruitGroup`: 공고의 모집 구분이 하나뿐이면(추출 「전체」) `null`
+- `regionLabel`: 추출 모집단위의 `sido`·`sigungu`·`gu`를 겹치지 않게 공백으로 이은 값(예: 「서울특별시 강동구」). 모르면 `null`
+- 금액·면적·`rentStatus`·`rentConditional`: 그 모집단위 행 + 공고 단위 행(`attachKind: NOTICE`). `trackId`를 주면 그 신청 구분 행과 신청 구분 없는 행. 물색형은 범위 칸이 `null`
+- `houseListPublic`: 추출 계약에 공개 여부 칸이 없어, 호별형에서 모집단위에 주택 목록(`houses_json`)이 실렸으면 `true`, 비어 있으면 `false`
+- `supportLimitMax`: 물색형에서 `SUPPORT_LIMIT` 표(단위 `KRW`) 셀의 최댓값
+
 ---
 
 ## A16 공고 일정
@@ -2169,6 +2182,12 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
 | `APPLY` 외 이벤트 코드 목록 | `AI(추출)` |
 | `timeQualifier`를 구조로 줄 수 있는지, 원문 문구로만 줄지 | `AI·BE` |
 | 일정 패턴 채우는 시점(-183 R3) | `AI` |
+
+### BE 구현(-299)
+
+- 순서는 추출 `source_order`(공고 기재 순서)
+- `timeQualifier`·`sourceText`·`condition`: 추출 일정(`schedule_item`)에 해당 칸이 없어 늘 `null`이다. 「16:00 이후」·「추후 공지」 같은 원문은 `sourceLabel`에 있다. 적용 조건은 식(`applies_if`)·키(`applies_if_key`)로만 있어 문장으로 내리지 않는다
+- `recruitGroup`: A15와 같은 규칙(모집 구분이 하나면 `null`)
 
 ---
 
@@ -2348,6 +2367,17 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
 | `applies_if_key` 키 목록(FE 표기용) | `AI(추출)` |
 | `supply_allocation.house_type`과 `rent_condition.house_type` 문자열이 같은 형식인지(`units` 연결) | `AI(추출) + BE` |
 | 단지형 전용면적은 `rental_terms.payload_json.exclusive_area_m2`, 호별형은 `houses_json[].exclusive_area_m2`. 실제 데이터에 채워졌는지 | `AI(추출)` |
+
+### BE 구현(-299)
+
+- `recruitUnitId`: 주면 그 모집단위 행 + 공고 단위 행(`attachKind: NOTICE`, 모든 모집단위에 적용), 안 주면 공고의 모든 행
+- `trackId`: 행의 `trackId`가 그 신청 구분이거나, 신청 구분 없는 행 중 그 신청 구분 배정이 같은 모집단위(또는 공고 단위)에 있는 행. 공고 단위 행은 늘 남긴다
+- `appliesToMe`(위 추가 확인 2행): 그 회원의 판정 기록 중 **현재 공고 버전·현재 규칙 차수**로 만든 가장 최근 기록의 `applies`(`object = RENT_CONDITION`). 판정 기록이 없거나 이전 버전 기록뿐이면 `null`. 그 기록 뒤 프로필을 고쳐 A1이 재판정을 요구해도 A2로 다시 판정하기 전까지는 이 기록 값이다. 기록에 그 행이 없으면 `null`
+- `lookupTables`(위 추가 확인 3행): 화면용 세 종류만 읽는다. 판정용 소득·자산 기준표(`INCOME_THRESHOLD` 등)는 내리지 않는다
+- `units`(위 추가 확인 5행): 같은 모집단위·같은 주택형 문자열의 공급 배정만 잇는다. 다르면 `null`. SH 샘플은 임대조건 「29」·배정 「29S」로 달라 `null`이다
+- 전용면적(위 추가 확인 6행): 샘플 3건은 비어 있어 `null`이다
+- `conversionAvailable`: 추출 `conversion_rule.applies_to`가 공고(그 공고 버전)·그 모집단위·그 주택형 중 하나를 가리키고 `valueStatus = PRESENT`. 방향별 기준이 다 있는지(A18 `RULE_INCOMPLETE`)는 보지 않는다
+- `evidenceCount`: 행은 `evidence_link` 수, 기준표는 그 표의 `evidence_clause_ids` 수
 
 ---
 

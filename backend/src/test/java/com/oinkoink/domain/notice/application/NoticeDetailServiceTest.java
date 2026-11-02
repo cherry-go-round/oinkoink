@@ -1,0 +1,170 @@
+package com.oinkoink.domain.notice.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.oinkoink.domain.notice.application.NoticePageResponse.DateTime;
+import com.oinkoink.domain.notice.application.RecruitUnitsResponse.Range;
+import com.oinkoink.domain.notice.application.RecruitUnitsResponse.Unit;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.Row;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.Units;
+import com.oinkoink.domain.notice.application.ScheduleResponse.Event;
+import com.oinkoink.support.TestcontainersConfiguration;
+
+/**
+ * 공고 상세 A14~A17(-299)을 샘플 추출 JSON 3건의 실제 적재 결과(notice/sample-notices.sql)로 본다.
+ * 제주 청년매입 = 호별형, SH 행복주택 = 단지형, 청년 전세임대 = 물색형. 판정 기록은 없어 appliesToMe는 모두 null이다.
+ */
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+@Transactional
+@Sql("/notice/sample-notices.sql")
+class NoticeDetailServiceTest {
+
+    private static final String JEJU = "N-M08";
+    private static final String SH = "N-SH428";
+    private static final String JEONSE = "N-YJ26";
+    private static final String GANGDONG = "RU-SH428-gangdong-11";
+    private static final long MEMBER_ID = 1L;
+
+    @Autowired
+    private NoticeDetailService service;
+
+    @Test
+    void summaryUsesCurrentVersionAndListCalculation() {
+        NoticeSummaryResponse summary = service.getSummary(JEJU);
+
+        assertThat(summary.noticeDate()).isEqualTo(LocalDate.of(2026, 10, 2));
+        assertThat(summary.agency()).isEqualTo("LH");
+        assertThat(summary.supplyFrame()).isEqualTo("UNIT");
+        assertThat(summary.totalUnits()).isEqualTo(23L);
+        assertThat(summary.receipt().start()).isEqualTo(new DateTime(LocalDate.of(2026, 10, 14), "10:00"));
+        assertThat(summary.receipt().end()).isEqualTo(new DateTime(LocalDate.of(2026, 10, 15), "16:00"));
+        assertThat(summary.canceled()).isFalse();
+        assertThat(summary.applyUrl()).contains("panId=2015122300020842");
+        assertThat(summary.noticeFileId()).isEqualTo("DOC-b40127b8ea0f0d07");
+        assertThatThrownBy(() -> service.getSummary("N-NONE")).isInstanceOf(NoticeDetailNotFoundException.class);
+    }
+
+    @Test
+    void complexUnitsAggregateAllocationsAndRentRows() {
+        RecruitUnitsResponse all = service.getRecruitUnits(SH, null);
+        Unit gangdong = all.units().stream().filter(unit -> unit.recruitUnitId().equals(GANGDONG)).findFirst()
+            .orElseThrow();
+
+        assertThat(all.totalUnitCount()).isEqualTo(2);
+        assertThat(gangdong.regionLabel()).isEqualTo("서울특별시 강동구");
+        // 공고가 모집 구분을 나누지 않아(「전체」 하나) null
+        assertThat(gangdong.recruitGroup()).isNull();
+        assertThat(gangdong.houseCount()).isEqualTo(9);
+        assertThat(gangdong.depositRange()).isEqualTo(new Range<>(80_240_000L, 89_680_000L));
+        assertThat(gangdong.monthlyRentRange()).isEqualTo(new Range<>(321_000L, 359_000L));
+        assertThat(gangdong.rentStatus()).isEqualTo("PRESENT");
+        // 29형에 소득 있음·없음 행이 따로 있다
+        assertThat(gangdong.rentConditional()).isTrue();
+        assertThat(gangdong.houseListPublic()).isNull();
+
+        RecruitUnitsResponse elderly = service.getRecruitUnits(SH, "AT-SH428-elderly-general");
+        assertThat(elderly.totalUnitCount()).isEqualTo(2);
+        assertThat(elderly.units()).extracting(Unit::recruitUnitId).containsExactly(GANGDONG);
+        assertThat(elderly.units().getFirst().houseCount()).isEqualTo(5);
+        // 청년 일반은 임대조건 행은 있지만 공급 배정이 없다
+        assertThat(service.getRecruitUnits(SH, "AT-SH428-youth-general").units()).isEmpty();
+    }
+
+    @Test
+    void unitAndSearchFramesFillTheirOwnFields() {
+        Unit jeju = service.getRecruitUnits(JEJU, null).units().getFirst();
+        assertThat(jeju.houseCount()).isEqualTo(23);
+        // 공고 단위 임대조건 행(1순위 100만 원·2·3순위 200만 원)이 모집단위에도 적용된다
+        assertThat(jeju.depositRange()).isEqualTo(new Range<>(1_000_000L, 2_000_000L));
+        assertThat(jeju.houseListPublic()).isFalse();
+        assertThat(jeju.supportLimitMax()).isNull();
+
+        RecruitUnitsResponse jeonse = service.getRecruitUnits(JEONSE, "AT-YJ26-youth-rank1");
+        // 배정이 공고 단위라 신청 구분으로 걸러도 지역 모집단위가 모두 남는다
+        assertThat(jeonse.units()).hasSize(3);
+        assertThat(jeonse.units()).allSatisfy(unit -> {
+            assertThat(unit.supportLimitMax()).isEqualTo(200_000_000L);
+            assertThat(unit.depositRange()).isNull();
+            assertThat(unit.houseCount()).isNull();
+        });
+    }
+
+    @Test
+    void scheduleKeepsSourceOrderAndDoesNotInventDates() {
+        List<Event> jeju = service.getSchedule(JEJU, null).events();
+        Event apply = jeju.stream().filter(event -> event.event().equals("APPLY")).findFirst().orElseThrow();
+        Event contract = jeju.getLast();
+
+        assertThat(jeju).hasSize(6);
+        assertThat(apply.start()).isEqualTo(new DateTime(LocalDate.of(2026, 10, 14), "10:00"));
+        assertThat(apply.end()).isEqualTo(new DateTime(LocalDate.of(2026, 10, 15), "16:00"));
+        assertThat(contract.dateStatus()).isEqualTo("INDIVIDUAL_NOTICE");
+        assertThat(contract.start()).isNull();
+        assertThat(contract.sourceLabel()).isEqualTo("계약체결 개별 안내");
+
+        // SH는 방문 접수가 공고 끝(7번째)에 적혀 있다
+        assertThat(service.getSchedule(SH, null).events()).extracting(Event::event)
+            .containsExactly("NOTICE", "APPLY", "DOC_TARGET_ANNOUNCE", "DOC_SUBMIT", "WINNER_ANNOUNCE", "CONTRACT",
+                "APPLY");
+        assertThat(service.getSchedule(JEONSE, null).events().getLast().start()).isNull();
+    }
+
+    @Test
+    void rentRowsCarryValueStatusConditionAndUnits() {
+        RentConditionsResponse gangdong = service.getRentConditions(MEMBER_ID, SH, GANGDONG, null);
+
+        assertThat(gangdong.rows()).extracting(Row::rentConditionId)
+            .containsExactly("RC-SH428-02", "RC-SH428-03", "RC-SH428-04");
+        Row incomePresent = gangdong.rows().getFirst();
+        assertThat(incomePresent.condition()).isNotNull();
+        assertThat(incomePresent.condition().key()).isEqualTo("INCOME=PRESENT");
+        assertThat(incomePresent.condition().appliesToMe()).isNull();
+        assertThat(incomePresent.deposit()).isEqualTo(84_960_000L);
+        assertThat(incomePresent.depositBreakdown()).isNotNull();
+        // 임대조건 주택형 「29」와 배정 주택형 「29S」가 달라 잇지 못한다
+        assertThat(incomePresent.units()).isNull();
+        Row elderly = gangdong.rows().getLast();
+        assertThat(elderly.condition()).isNull();
+        assertThat(elderly.units()).isEqualTo(new Units(null, 9));
+        assertThat(elderly.evidenceCount()).isEqualTo(1);
+        assertThat(gangdong.lookupTables()).isEmpty();
+
+        RentConditionsResponse elderlyOnly = service.getRentConditions(MEMBER_ID, SH, GANGDONG,
+            "AT-SH428-elderly-general");
+        assertThat(elderlyOnly.rows()).extracting(Row::rentConditionId).containsExactly("RC-SH428-04");
+        assertThat(elderlyOnly.rows().getFirst().units()).isEqualTo(new Units(5, 9));
+    }
+
+    @Test
+    void noticeRowsAndSearchTablesFollowTheirFrames() {
+        RentConditionsResponse jeju = service.getRentConditions(MEMBER_ID, JEJU, "RU-M08-jeju-si", null);
+        assertThat(jeju.rows()).extracting(Row::rentConditionId).containsExactly("RC-M08-rank1", "RC-M08-rank23");
+        assertThat(jeju.rows()).allSatisfy(row -> {
+            assertThat(row.attachKind()).isEqualTo("NOTICE");
+            assertThat(row.monthlyRent()).isNull();
+            // 공고 단위 보증금 증액 전환 기준이 있다
+            assertThat(row.conversionAvailable()).isTrue();
+        });
+
+        RentConditionsResponse jeonse = service.getRentConditions(MEMBER_ID, JEONSE, null, null);
+        assertThat(jeonse.rows()).hasSize(3);
+        assertThat(jeonse.rows().getFirst().rentStructure()).isEqualTo("SUPPORT_LIMIT");
+        assertThat(jeonse.rows().getFirst().evidenceCount()).isEqualTo(3);
+        // 판정용 소득 기준표는 빼고 화면용 표만
+        assertThat(jeonse.lookupTables()).extracting(RentConditionsResponse.LookupTable::tableKind)
+            .containsExactly("SUPPORT_LIMIT", "LEASE_INTEREST_RATE");
+        assertThat(jeonse.lookupTables().getFirst().axes()).hasSize(2);
+    }
+}

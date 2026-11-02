@@ -1,0 +1,211 @@
+package com.oinkoink.domain.notice.presentation;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import com.oinkoink.domain.notice.application.NoticeSummaryResponse;
+import com.oinkoink.domain.notice.application.RecruitUnitsResponse;
+import com.oinkoink.domain.notice.application.RentConditionsResponse;
+import com.oinkoink.domain.notice.application.ScheduleResponse;
+import com.oinkoink.global.response.ApiResponse;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Pattern;
+
+/**
+ * 공고 상세 공고 정보(A14~A17, -299, 명세 A14~A17)의 HTTP 계약·입력 검증·문서. 실행은 {@link NoticeDetailController}.
+ * 모두 로그인이 필요하고 현재 공고 버전 기준이다.
+ */
+@Tag(
+    name = "공고 상세",
+    description = "현재 공고 버전의 요약·모집단위·일정·임대조건"
+)
+public interface NoticeDetailApi {
+
+    /** 추출 계약의 공고·신청 구분·모집단위 id 모양 */
+    String ID_PATTERN = "^[A-Za-z0-9_.-]{1,128}$";
+
+    @GetMapping("/api/notices/{noticeId}")
+    @Operation(
+        summary = "공고 요약(A14)",
+        description = "상세 상단·하단 버튼·취소 상태에 쓰는 값입니다. 접수 정보·제목·호수는 A11 카드와 같은 계산입니다. "
+            + "판정이 실패·미지원이어도 그대로 내립니다."
+    )
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "공고 요약",
+            useReturnTypeSchema = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(value = NoticeDetailExamples.SUMMARY)
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "404",
+            description = "없는 공고",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = @ExampleObject(value = NoticeDetailExamples.NOTICE_NOT_FOUND)
+            )
+        )
+    })
+    ApiResponse<NoticeSummaryResponse> getSummary(
+        @Parameter(
+            description = "공고 ID",
+            example = "N-M08"
+        )
+        @PathVariable("noticeId")
+        @Pattern(regexp = ID_PATTERN)
+        String noticeId
+    );
+
+    @GetMapping("/api/notices/{noticeId}/recruit-units")
+    @Operation(
+        summary = "모집단위 목록(A15)",
+        description = "주택 탭 단지·주택군·지역 카드입니다. trackId를 주면 그 신청 구분 배정이 있는 모집단위만 내립니다."
+    )
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "모집단위 목록",
+            useReturnTypeSchema = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(value = NoticeDetailExamples.RECRUIT_UNITS)
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "404",
+            description = "없는 공고",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = @ExampleObject(value = NoticeDetailExamples.NOTICE_NOT_FOUND)
+            )
+        )
+    })
+    ApiResponse<RecruitUnitsResponse> getRecruitUnits(
+        @Parameter(
+            description = "공고 ID",
+            example = "N-SH428"
+        )
+        @PathVariable("noticeId")
+        @Pattern(regexp = ID_PATTERN)
+        String noticeId,
+        @Parameter(
+            description = "신청 구분(A1 tracks[].trackId). 없으면 전체",
+            example = "AT-SH428-youth-general"
+        )
+        @RequestParam(name = "trackId", required = false)
+        @Pattern(regexp = ID_PATTERN)
+        @Nullable String trackId
+    );
+
+    @GetMapping("/api/notices/{noticeId}/schedule")
+    @Operation(
+        summary = "공고 일정(A16)",
+        description = "공고에 적힌 이벤트를 기재 순서대로 내립니다. 원문에 없는 날짜를 만들지 않습니다. "
+            + "trackId를 주면 공고 공통 일정과 그 신청 구분 일정만 내립니다."
+    )
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "공고 일정",
+            useReturnTypeSchema = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(value = NoticeDetailExamples.SCHEDULE)
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "404",
+            description = "없는 공고",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = @ExampleObject(value = NoticeDetailExamples.NOTICE_NOT_FOUND)
+            )
+        )
+    })
+    ApiResponse<ScheduleResponse> getSchedule(
+        @Parameter(
+            description = "공고 ID",
+            example = "N-M08"
+        )
+        @PathVariable("noticeId")
+        @Pattern(regexp = ID_PATTERN)
+        String noticeId,
+        @Parameter(
+            description = "신청 구분. 없으면 전체",
+            example = "AT-M08-youth-general"
+        )
+        @RequestParam(name = "trackId", required = false)
+        @Pattern(regexp = ID_PATTERN)
+        @Nullable String trackId
+    );
+
+    @GetMapping("/api/notices/{noticeId}/rent-conditions")
+    @Operation(
+        summary = "임대조건 표(A17)",
+        description = "주택 상세 임대조건 행입니다. 금액은 원 단위 정수이고 값 상태(valueStatus)로 미기재·개별 안내를 구별합니다. "
+            + "condition.appliesToMe는 현재 공고 버전으로 만든 내 판정 기록에서 읽고, 없으면 null입니다. "
+            + "물색형은 지원 한도·본인 부담·금리 표(lookupTables)를 함께 내립니다."
+    )
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "임대조건 표",
+            useReturnTypeSchema = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(value = NoticeDetailExamples.RENT_CONDITIONS)
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "404",
+            description = "없는 공고",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = @ExampleObject(value = NoticeDetailExamples.NOTICE_NOT_FOUND)
+            )
+        )
+    })
+    ApiResponse<RentConditionsResponse> getRentConditions(
+        @Parameter(hidden = true)
+        @AuthenticationPrincipal
+        Long memberId,
+        @Parameter(
+            description = "공고 ID",
+            example = "N-SH428"
+        )
+        @PathVariable("noticeId")
+        @Pattern(regexp = ID_PATTERN)
+        String noticeId,
+        @Parameter(
+            description = "모집단위(A15 recruitUnitId). 없으면 공고의 모든 행",
+            example = "RU-SH428-gangdong-11"
+        )
+        @RequestParam(name = "recruitUnitId", required = false)
+        @Pattern(regexp = ID_PATTERN)
+        @Nullable String recruitUnitId,
+        @Parameter(
+            description = "신청 구분. 없으면 전체",
+            example = "AT-SH428-youth-general"
+        )
+        @RequestParam(name = "trackId", required = false)
+        @Pattern(regexp = ID_PATTERN)
+        @Nullable String trackId
+    );
+}

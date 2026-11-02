@@ -15,4 +15,9 @@ public interface AssessmentRecordRepository extends JpaRepository<AssessmentReco
     Optional<AssessmentRecord> findFirstByMemberIdAndNoticeIdOrderByAssessedAtDescAssessmentRecordIdDesc(
         Long memberId, Long noticeId);
 
+    /** 같은 회원·같은 공고 버전·같은 규칙 차수의 가장 최근 기록(A17 임대조건 해당 여부, -299) */
+    Optional<AssessmentRecord>
+        findFirstByMemberIdAndNoticeVersionIdAndRuleRevisionOrderByAssessedAtDescAssessmentRecordIdDesc(
+            Long memberId, Long noticeVersionId, int ruleRevision);
+
 }

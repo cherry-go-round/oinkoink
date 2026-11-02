@@ -1,0 +1,88 @@
+package com.oinkoink.domain.notice.presentation;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.application.NoticeDetailService;
+import com.oinkoink.domain.notice.application.RentConditionsResponse;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.Condition;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.Row;
+
+/**
+ * A14~A17(-299)의 주소·쿼리 이름·오류 코드·JSON 모양. 웹 계층만 띄운다.
+ */
+@WebMvcTest(NoticeDetailController.class)
+@AutoConfigureMockMvc(addFilters = false)
+class NoticeDetailControllerTest {
+
+    private static final long MEMBER_ID = 42L;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private NoticeDetailService service;
+
+    @BeforeEach
+    void signIn() {
+        SecurityContextHolder.getContext()
+            .setAuthentication(new UsernamePasswordAuthenticationToken(MEMBER_ID, null, List.of()));
+    }
+
+    @AfterEach
+    void signOut() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void rentConditionsPassQueryAndKeepNullAmounts() throws Exception {
+        Row row = new Row("RC-1", "HOUSE_TYPE", "29", null, null, new Condition("INCOME=NONE", null, List.of()),
+            "DEPOSIT_MONTHLY", "NOT_STATED", null, null, null, null, null, null, null, null, null,
+            LocalDate.of(2026, 8, 28), null, false, 1);
+        when(service.getRentConditions(MEMBER_ID, "N-SH428", "RU-1", "AT-1")).thenReturn(new RentConditionsResponse(
+            "N-SH428", LocalDate.of(2026, 8, 28), "RU-1", "AT-1", "COMPLEX", List.of(row), List.of()));
+
+        mockMvc.perform(get("/api/notices/{noticeId}/rent-conditions", "N-SH428")
+                .param("recruitUnitId", "RU-1").param("trackId", "AT-1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.rows[0].valueStatus").value("NOT_STATED"))
+            .andExpect(jsonPath("$.data.rows[0].deposit").doesNotExist())
+            .andExpect(jsonPath("$.data.rows[0].condition.key").value("INCOME=NONE"))
+            .andExpect(jsonPath("$.data.rows[0].condition.appliesToMe").doesNotExist())
+            .andExpect(jsonPath("$.data.lookupTables").isArray());
+    }
+
+    @Test
+    void unknownNoticeIsNotFoundWithCode() throws Exception {
+        when(service.getSummary("N-NONE")).thenThrow(new NoticeDetailNotFoundException("N-NONE"));
+
+        mockMvc.perform(get("/api/notices/{noticeId}", "N-NONE"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOTICE_NOT_FOUND"));
+    }
+
+    @Test
+    void malformedIdsAreBadRequest() throws Exception {
+        mockMvc.perform(get("/api/notices/{noticeId}/schedule", "N M08"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/notices/{noticeId}/recruit-units", "N-M08").param("trackId", "AT 1"))
+            .andExpect(status().isBadRequest());
+    }
+}

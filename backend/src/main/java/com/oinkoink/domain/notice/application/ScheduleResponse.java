@@ -1,0 +1,42 @@
+package com.oinkoink.domain.notice.application;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
+import com.oinkoink.domain.notice.application.NoticePageResponse.DateTime;
+import com.oinkoink.domain.notice.application.RecruitUnitsResponse.RecruitGroup;
+
+/**
+ * 공고 일정(A16, -299, 명세 A16). 공고에 적힌 이벤트만 기재 순서대로 내리고 원문에 없는 날짜를 만들지 않는다.
+ *
+ * @param asOf 기준 시각(KST). FE가 접수 줄의 「오늘 마감」을 만든다
+ */
+public record ScheduleResponse(OffsetDateTime asOf, String noticeId, List<Event> events) {
+
+    /**
+     * @param event 일정 이벤트 코드(접수는 APPLY)
+     * @param sourceLabel 원문 일정 표기
+     * @param trackId 신청 구분 일정이면 그 id, 공고 공통이면 null
+     * @param recruitGroup 모집 구분. 공고가 나누지 않았으면 null
+     * @param dateStatus FIXED·TBD·INDIVIDUAL_NOTICE
+     * @param start 확정(FIXED) 날짜만. 시각은 원문에 있을 때만
+     * @param end 기간 일정의 끝. 하루짜리면 null
+     * @param timeQualifier 추출 계약에 칸이 없어 늘 null(명세 A16 「BE 구현」)
+     * @param sourceText 추출 계약에 칸이 없어 늘 null. 원문 표기는 sourceLabel
+     * @param condition 적용 조건 문장이 추출 계약에 없어 늘 null
+     */
+    public record Event(
+        String event,
+        String sourceLabel,
+        @Nullable String trackId,
+        @Nullable RecruitGroup recruitGroup,
+        String dateStatus,
+        @Nullable DateTime start,
+        @Nullable DateTime end,
+        @Nullable String timeQualifier,
+        @Nullable String sourceText,
+        @Nullable String condition) {
+    }
+}

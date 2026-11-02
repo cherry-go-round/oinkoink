@@ -114,7 +114,14 @@ final class ConditionAssembler {
      * {@code M1.monthly_income}처럼 앞부분이 요청 세대원 id면 나누고, 아니면 본인 칸으로 본다(-352).
      */
     static List<MissingField> missingFields(Condition condition, Map<String, String> relations) {
-        List<String> fields = condition.missingFields() == null ? List.of() : condition.missingFields();
+        return splitMissingFields(condition.missingFields() == null ? List.of() : condition.missingFields(),
+            relations);
+    }
+
+    /**
+     * 판정 응답의 칸 이름 목록을 {@code {field, relation}}으로 나눈다. 조건·임대조건 해당 여부(A17)가 같이 쓴다.
+     */
+    static List<MissingField> splitMissingFields(List<String> fields, Map<String, String> relations) {
         return fields.stream()
             .map(field -> {
                 int dot = field.indexOf('.');

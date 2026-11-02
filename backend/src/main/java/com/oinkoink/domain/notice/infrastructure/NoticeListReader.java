@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -186,6 +187,17 @@ public class NoticeListReader {
             parameters.put("applicantTypes", query.applicantTypes());
         }
         return jdbcClient.sql(sql).params(parameters).query(this::toCandidate).list();
+    }
+
+    /**
+     * 공고 하나를 목록 카드와 같은 집계로 읽는다(A14 공고 요약, -299). 접수·호수 값이 목록과 어긋나지 않게 같은 SQL을 쓴다.
+     */
+    public Optional<NoticeCandidate> findNotice(String noticeId) {
+        return jdbcClient.sql(SELECT + " and n.service_notice_id = :noticeId")
+            .param("keyword", "%%")
+            .param("noticeId", noticeId)
+            .query(this::toCandidate)
+            .optional();
     }
 
     public List<NoticeRegionOption> findRegions() {
