@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -129,6 +130,14 @@ public class NoticeListService {
         return reader.findNotices(NoticeSearchQuery.empty()).stream()
             .filter(notice -> matchesRegion(notice, codes)).map(NoticeCandidate::versionId)
             .filter(Objects::nonNull).toList();
+    }
+
+    /**
+     * 공고 하나의 목록 카드(A14 공고 요약, -299). 노출 범위·필터와 판정 배지는 적용하지 않는다.
+     */
+    Optional<Card> findCard(String noticeId, LocalDateTime now) {
+        return reader.findNotice(noticeId)
+            .map(notice -> toCard(toRow(notice, now), NoticeSearchQuery.empty(), now.toLocalDate(), Map.of()));
     }
 
     private List<Row> findRows(NoticeSearchQuery query, LocalDateTime now) {

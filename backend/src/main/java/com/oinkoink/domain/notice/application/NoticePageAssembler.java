@@ -80,7 +80,10 @@ final class NoticePageAssembler {
         return new RegionSummary(false, new Region(first.province(), first.district()), regions.size() - 1);
     }
 
-    private static Receipt receipt(Card card, LocalDateTime now) {
+    /**
+     * A11 카드와 A14 공고 요약(-299)이 같이 쓰는 접수 정보.
+     */
+    static Receipt receipt(Card card, LocalDateTime now) {
         List<ReceiptPeriod> periods = card.details().periods();
         ReceiptPeriod first = periods.stream().filter(period -> period.startsAt() != null)
             .min(Comparator.comparing(ReceiptPeriod::startsAt)).orElse(null);

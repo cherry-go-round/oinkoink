@@ -1,7 +1,7 @@
 # notice
 
-공고·현재 버전·활성 차수의 읽기 전용 목록과 공통 지역 필터를 제공한다(-353).
-상세·임대조건 전체 API(-299)와 홈 전체 API(-247)는 별도 작업이다.
+공고·현재 버전·활성 차수의 읽기 전용 목록과 공통 지역 필터(-353), 공고 상세 공고 정보 A14~A17(-299)을 제공한다.
+홈 전체 API(-247)는 별도 작업이다.
 
 | 위치 | 책임 |
 | --- | --- |
@@ -22,3 +22,19 @@
 공개 `NoticePageResponse`와 내부 `NoticeListResponse`의 구조 변환은 `NoticePageAssembler`가 담당한다.
 `applicantTypes` 배열과 추가 `applicantTypeChips`를 구별하며 원문에 없는 접수 시각을 만들지 않는다.
 현재 후보 집계·정렬은 메모리를 사용하므로 N+1 방지가 대량 데이터 성능 보장을 뜻하지는 않는다.
+
+## 공고 상세 (A14~A17, -299)
+
+`NoticeDetailApi`·`NoticeDetailController` → `NoticeDetailService`. 계약은 [판정·근거 API 명세](../../../../../../../../docs/api/notice-analysis-api.md) A14~A17 섹션이다.
+
+| 위치 | 책임 |
+| --- | --- |
+| `application/NoticeQuery` | 다른 모듈·서비스에 주는 ai 스키마 읽기 계약. 현재 버전·특정 버전·처리 상태, 모집단위·배정·일정·임대조건·보조 객체·근거 수 |
+| `infrastructure/JdbcNoticeQuery` | 위 계약의 SQL. 계약 칸은 각 행 `payload_json`·차수 `supporting_objects_json`에서 계약 record로 옮긴다. 읽기 전용 트랜잭션(backend 계정은 공고 테이블 SELECT만) |
+| `application/NoticeDetailService` | A14~A17 조립. 차수가 공개 전이면 공고 칸만 있고 목록은 빈 배열 |
+| `NoticeTrackQuery` | 판정 모듈 A1·A2·A6용 최소 조회(-355·-358). 상세용과 따로 둔다 |
+
+- A14의 접수 정보·제목·호수·취소·정정은 목록과 어긋나지 않게 `NoticeListReader.findNotice`·`NoticeListService.findCard`·`NoticePageAssembler.receipt`(-353 계산)를 쓴다
+- A17 `appliesToMe`는 판정 모듈 공개 계약 `RentApplicabilityService`가 현재 버전 판정 기록의 `applies`를 읽어 준다
+- 판정 규칙(rule·selection_method·household_scope)과 판정용 기준표는 읽지 않는다. 화면용 기준표(지원 한도·본인 부담·임대료 금리)만
+- 테스트 데이터: `src/test/resources/notice/sample-notices.sql`(샘플 추출 JSON 3건의 실제 적재 결과). `ai/tests/fixtures/extraction_samples/export_backend_fixture.py`로 다시 만든다
