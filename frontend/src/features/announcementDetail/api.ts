@@ -9,6 +9,7 @@ import { isMockApi } from '@/api/config';
 
 import {
   findMockConditions,
+  findMockNoticeInfo,
   findMockRanking,
   findMockSelectionMethods,
   findMockSummary,
@@ -22,6 +23,7 @@ import type {
   ConditionsResponse,
   MyTrackRequest,
   MyTrackResponse,
+  NoticeInfo,
   RankingResponse,
   SelectionMethodsResponse,
 } from './types';
@@ -32,6 +34,11 @@ const savedMyTracks = new Map<string, string>();
 /** 공고 상단 요약(공고 상세 API -171 자리). */
 export async function getAnnouncementSummary(noticeId: string): Promise<AnnouncementSummary> {
   return findMockSummary(noticeId);
+}
+
+/** 공고 정보 탭의 공고 정보·원문·첨부. TODO(S15P31A303-347): 공고 상세(-299)·첨부(-301) API로 바꾼다. */
+export async function getNoticeInfo(noticeId: string): Promise<NoticeInfo> {
+  return findMockNoticeInfo(noticeId);
 }
 
 /**
