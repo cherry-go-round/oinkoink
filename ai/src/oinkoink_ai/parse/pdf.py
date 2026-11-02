@@ -4,7 +4,7 @@ import io
 from dataclasses import dataclass
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.errors import PdfReadError
+from pypdf.errors import DependencyError, PdfReadError
 
 # Upstage 동기 API가 한 번에 받는 최대 쪽 수
 MAX_PAGES_PER_CALL = 100
@@ -60,6 +60,6 @@ def _open_reader(content: bytes) -> PdfReader:
         len(reader.pages)  # 쪽 목록을 못 읽는 깨진 파일을 여기서 가른다
     except EncryptedPdfError:
         raise
-    except (PdfReadError, ValueError, KeyError, TypeError, OSError) as e:
+    except (DependencyError, PdfReadError, ValueError, KeyError, TypeError, OSError) as e:
         raise PdfOpenError(f"PDF로 열 수 없음 ({type(e).__name__})") from e
     return reader
