@@ -17,6 +17,7 @@ from typing import Any
 from oinkoink_ai.judgment import ENGINE_VERSION, NoticeBundle, judge
 from oinkoink_ai.judgment.contract import DetailRequest, DetailResponse, Track
 from oinkoink_ai.schema import ExtractionResult
+from oinkoink_ai.schema.codes import JudgmentMethod
 
 # ai/eval (src/oinkoink_ai/evaluation/runner.py 기준). 이미지에는 없다(.dockerignore)
 DEFAULT_EVAL_DIR = Path(__file__).parents[3] / "eval"
@@ -120,6 +121,34 @@ def load_self_check_answers(eval_dir: Path, notice_version_id: str) -> dict[str,
     return {rule_id: item["answer"] for rule_id, item in answers.items()}
 
 
+def resolve_case_answers(case: dict[str, Any], extraction: ExtractionResult) -> dict[str, str]:
+    """케이스의 {topic_code: 답}을 자가 확인 규칙 id로 푼다(363). 공고 답 위에 덮어쓴다.
+
+    경로마다 복제되어 질문 문장이 같은 규칙에는 모두 적용한다. 맞는 규칙이 없거나 질문 문장이
+    다르면 평가셋을 고쳐야 하므로 처리 실패로 세지 않고 멈춘다.
+    """
+    resolved: dict[str, str] = {}
+    for topic, answer in (case.get("self_check_answers") or {}).items():
+        rules = [
+            rule
+            for rule in extraction.rule
+            if rule.method == JudgmentMethod.SELF_CHECK and _find_topic(rule) == topic
+        ]
+        where = f"{case['case_id']} topic {topic}"
+        if not rules:
+            raise ValueError(f"{where}: 맞는 자가 확인 규칙이 없다")
+        questions = sorted({(rule.self_check_question or "").strip() for rule in rules})
+        if len(questions) > 1:
+            raise ValueError(f"{where}: 질문 문장이 다른 규칙이 있다 {questions}")
+        resolved |= {rule.rule_id: answer for rule in rules}
+    return resolved
+
+
+def _find_topic(rule: Any) -> str:
+    """칸이 생기기 전에 저장한 규칙은 natural_key 마지막 조각이다."""
+    return rule.topic_code or rule.natural_key.rsplit("|", 1)[-1]
+
+
 def _describe_extraction(extraction: ExtractionResult) -> dict[str, Any]:
     return {
         "rule_count": len(extraction.rule),
@@ -138,13 +167,14 @@ def score_case(
     if extraction is None:
         row["failed"] = "추출 결과 없음"
         return row
+    case_answers = resolve_case_answers(case, extraction)
     request = DetailRequest.model_validate(
         {
             "request_id": f"eval-{case['case_id']}",
             "judge_date": case["judge_date"],
             "person": case["person"],
             "notice_version_id": case["notice_version_id"],
-            "self_check_answers": answers,
+            "self_check_answers": answers | case_answers,
         }
     )
     try:

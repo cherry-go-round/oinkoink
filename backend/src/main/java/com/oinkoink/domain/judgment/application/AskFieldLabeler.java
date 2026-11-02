@@ -35,6 +35,8 @@ final class AskFieldLabeler {
         Map.entry("total_asset", "자산"),
         Map.entry("car_value", "자동차가액"),
         Map.entry("is_basic_livelihood", "수급자 여부"),
+        Map.entry("is_housing_benefit", "주거급여 수급자 여부"),
+        Map.entry("is_education_benefit", "교육급여 수급자 여부"),
         Map.entry("is_near_poverty", "차상위계층 여부"),
         Map.entry("single_parent_certified", "한부모가족 증명"),
         Map.entry("is_disabled", "장애인 등록 여부"),
