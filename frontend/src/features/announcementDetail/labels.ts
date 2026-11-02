@@ -115,7 +115,7 @@ const VALUE_LABELS: Record<string, string> = {
   JOB_SEEKING: '구직 중',
 };
 
-// 조건 항목 코드 → 화면 이름(명세 5장 itemCode 목록).
+// 조건 항목 코드 → 화면 이름(명세 A3 itemCode 목록).
 const ITEM_CODE_LABELS: Record<string, string> = {
   HOUSING: '무주택',
   HOUSING_PARENT: '부모 무주택',
@@ -494,7 +494,7 @@ export interface PlainStepCopy {
 }
 
 /**
- * 우선공급·추첨·신청 순서·모집 인원·기타 단계의 결과와 설명(명세 7장 FE 문장 예).
+ * 우선공급·추첨·신청 순서·모집 인원·기타 단계의 결과와 설명(명세 A5 FE 문장 예).
  * 내 정보로 바뀌지 않는 단계라 공고 내용만으로 문장을 만든다.
  */
 export function getPlainStepCopy(

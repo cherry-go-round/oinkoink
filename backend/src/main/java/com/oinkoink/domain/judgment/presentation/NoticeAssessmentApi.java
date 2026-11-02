@@ -18,7 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * 공고 상세 「내 분석」 판정 조회(A1)·실행(A2)의 HTTP 계약·입력 검증·문서(-355, 명세 4장).
+ * 공고 상세 「내 분석」 판정 조회(A1)·실행(A2)의 HTTP 계약·입력 검증·문서(-355, 명세 A1·A2).
  * 회원은 JWT의 회원 id다. Controller는 이 계약의 실행만 구현한다.
  */
 @Tag(name = "판정", description = "공고 판정 결과 조회·기록·재사용")

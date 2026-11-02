@@ -1,4 +1,4 @@
-// 공고 목록 화면이 쓰는 데이터 타입. A11~A13(`docs/api/notice-analysis-api.md` 17~19장) 응답 모양이다.
+// 공고 목록 화면이 쓰는 데이터 타입. A11~A13(`docs/api/notice-analysis-api.md`) 응답 모양이다.
 // 서버(S15P31A303-353)가 생기기 전에는 mock 모드에서 mocks.ts가 같은 모양으로 채운다.
 
 import type { InterestRegion } from '@/features/home/types';

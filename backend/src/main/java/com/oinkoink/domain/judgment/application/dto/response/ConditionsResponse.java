@@ -7,7 +7,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 선택 신청 구분의 조건별 판정(A3, -251). 명세 {@code docs/api/notice-analysis-api.md} 5장 모양이다. 화면 문장은 FE가 만든다.
+ * 선택 신청 구분의 조건별 판정(A3, -251). 명세 {@code docs/api/notice-analysis-api.md} A3 모양이다. 화면 문장은 FE가 만든다.
  *
  * @param conditions 신청 자격 조건(계약·입주 단계 조건 제외)
  * @param postApplyConditions 당첨 뒤 계약·입주 단계에서 지켜야 하는 조건

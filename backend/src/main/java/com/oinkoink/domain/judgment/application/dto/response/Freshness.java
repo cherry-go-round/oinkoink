@@ -1,7 +1,7 @@
 package com.oinkoink.domain.judgment.application.dto.response;
 
 /**
- * 판정 결과의 기준(-355, 명세 4장 `freshness`).
+ * 판정 결과의 기준(-355, 명세 A1·A2 `freshness`).
  */
 public enum Freshness {
 

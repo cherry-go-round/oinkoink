@@ -24,7 +24,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnitResult;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
 
 /**
- * 명세 6장 rank 조립(-356).
+ * 명세 A4 rank 조립(-356).
  */
 class RankingAssemblerTest {
 

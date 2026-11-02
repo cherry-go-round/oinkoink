@@ -1,5 +1,5 @@
 // 공고 상세(02)가 쓰는 데이터 타입. 지금은 mocks.ts가 채운다.
-// 판정 타입은 docs/api/notice-analysis-api.md v0.3 4장(A1·A2)의 이름을 그대로 쓴다.
+// 판정 타입은 docs/api/notice-analysis-api.md v0.3 A1·A2의 이름을 그대로 쓴다.
 // 화면 컴포넌트는 이 파일의 타입만 바라보고, API를 연결할 때 api.ts만 바꾼다.
 
 import type { DateKey } from '@/utils/date';
@@ -19,7 +19,7 @@ export interface AnnouncementSummary {
   noticeDocumentId: string;
 }
 
-/** 판정 기록·처리 상태(14장 `assessmentState`). */
+/** 판정 기록·처리 상태(명세 Reference · 상태 코드 `assessmentState`). */
 export type AssessmentState = 'JUDGED' | 'UPDATING' | 'FAILED' | 'NOT_SUPPORTED' | 'NOT_EVALUATED';
 
 /** CURRENT = 지금 공고·내 정보 기준, PREVIOUS = 이전 기준으로 낸 결과 */
@@ -46,7 +46,7 @@ export type ApplicantType =
 /** 공급구분. AI 코드 `SupplyClass`와 같다. */
 export type SupplyClass = 'PRIORITY' | 'GENERAL' | 'VULNERABLE' | 'OTHER';
 
-/** 경로 해당 여부(13장 `idStatus`). */
+/** 경로 해당 여부(명세 Reference · 상태 코드 `idStatus`). */
 export type IdStatus = 'MATCH' | 'NO_MATCH' | 'NEED_USER_INFO' | 'NEED_NOTICE_CHECK';
 
 /** 경로 종합 판정. 좋은 순서: 지원 가능 > 입력 필요 > 확인 필요 > 지원 불가. */
@@ -156,7 +156,7 @@ export interface AnalysisResponse {
 /** 신청 유형 시트 모드. first: 처음 1회 팝업, change: 유형 바꾸기, repick: 정정으로 내 유형이 없어져 다시 고르기 */
 export type TrackSelectSheetMode = 'first' | 'change' | 'repick';
 
-/** 조건 결과(13장 조건 `result`). 규칙 효과를 반영한 요건 통과 여부다. */
+/** 조건 결과(명세 Reference · 상태 코드 조건 `result`). 규칙 효과를 반영한 요건 통과 여부다. */
 export type ConditionResult = 'MET' | 'NOT_MET' | 'NEEDS_INPUT' | 'NEEDS_REVIEW' | 'NOT_APPLICABLE';
 
 /** 세대원 관계(판정 계약). */
@@ -260,7 +260,7 @@ export interface RankingResponse {
   } | null;
 }
 
-/** 선정 단계 코드(추출 임시 목록, 명세 7장). 목록에 없으면 OTHER */
+/** 선정 단계 코드(추출 임시 목록, 명세 A5). 목록에 없으면 OTHER */
 export type SelectionStepCode =
   | 'ELIGIBILITY'
   | 'PRIORITY'

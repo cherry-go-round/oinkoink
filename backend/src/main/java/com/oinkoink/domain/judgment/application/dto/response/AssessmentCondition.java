@@ -5,7 +5,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 조건 한 줄(명세 5장 {@code conditions[]}). 판정 기록의 조건 결과와 사유 문구 재료를 옮긴다.
+ * 조건 한 줄(명세 A3 {@code conditions[]}). 판정 기록의 조건 결과와 사유 문구 재료를 옮긴다.
  *
  * @param itemCode 대상 항목 코드(-284 {@code topic_code}). -284 이전 기록이면 null
  * @param reasonCode NEEDS_INPUT·NEEDS_REVIEW의 대표 사유. 그 밖에는 null

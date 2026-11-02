@@ -118,7 +118,7 @@ function applyMockMyTrack(noticeId: string, analysis: AnalysisResponse): Analysi
 
 /**
  * 내 신청 경로 지정(A6 `PUT /me/notices/{noticeId}/my-track`).
- * 정정으로 경로가 사라졌으면 409 `TRACK_NOT_AVAILABLE`로 실패한다(명세 14장).
+ * 정정으로 경로가 사라졌으면 409 `TRACK_NOT_AVAILABLE`로 실패한다(명세 Reference · 오류 코드).
  */
 export async function updateMyTrack(
   noticeId: string,

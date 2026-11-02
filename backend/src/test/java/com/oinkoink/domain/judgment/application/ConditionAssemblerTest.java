@@ -30,7 +30,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Threshold;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
 
 /**
- * 명세 5장 조건·순위 묶음·계약 단계 조건 조립(-251)과 assessmentId 모양.
+ * 명세 A3 조건·순위 묶음·계약 단계 조건 조립(-251)과 assessmentId 모양.
  */
 class ConditionAssemblerTest {
 

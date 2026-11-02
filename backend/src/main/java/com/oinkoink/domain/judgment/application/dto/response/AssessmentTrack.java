@@ -3,7 +3,7 @@ package com.oinkoink.domain.judgment.application.dto.response;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 신청 구분 하나의 판정 요약(명세 4장 `tracks[]`).
+ * 신청 구분 하나의 판정 요약(명세 A1·A2 `tracks[]`).
  *
  * @param rank 순위 요약. 엔진이 순위를 내지 않았으면 null
  * @param allocation 공급 배정 합계. 배정이 없으면 null

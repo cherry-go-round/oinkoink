@@ -38,7 +38,7 @@ import com.oinkoink.domain.notice.application.NoticeTrackQuery;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery.CurrentNoticeVersion;
 
 /**
- * 공고 상세 「내 분석」의 판정 조회(A1)·실행(A2)(-355, 명세 4장). 판정 기록 재사용·저장 규칙은 -236과 같다.
+ * 공고 상세 「내 분석」의 판정 조회(A1)·실행(A2)(-355, 명세 A1·A2). 판정 기록 재사용·저장 규칙은 -236과 같다.
  *
  * <ul>
  *     <li>A1 {@link #getAssessment}: 판정 API를 부르지 않는다. 재사용할 기록이 없으면 {@link AssessmentNotFoundException}</li>

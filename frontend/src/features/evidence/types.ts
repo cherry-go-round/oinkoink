@@ -10,7 +10,7 @@ export type ConditionResult = 'MET' | 'NOT_MET' | 'NEEDS_INPUT' | 'NEEDS_REVIEW'
 /** 쪽 왼쪽 위 기준 0~1 비율 좌표 [x0, y0, x1, y1]. */
 export type EvidenceBox = readonly [number, number, number, number];
 
-/** 문서 종류. 추출 코드 `DocumentKind`와 같다(명세 11장). 화면 이름은 FE가 붙인다. */
+/** 문서 종류. 추출 코드 `DocumentKind`와 같다(명세 A7 / A8 공통 Response). 화면 이름은 FE가 붙인다. */
 export type DocumentKind =
   'NOTICE' | 'APPENDIX' | 'QNA' | 'CHANGE_NOTE' | 'HOUSE_LIST' | 'FORM' | 'OTHER';
 

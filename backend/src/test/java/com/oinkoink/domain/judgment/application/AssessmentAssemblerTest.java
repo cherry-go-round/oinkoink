@@ -29,7 +29,7 @@ import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery.TrackAllocation;
 
 /**
- * 명세 4장 tracks[]·defaultTrack 조립과 3장 비교 재료 변환(-355).
+ * 명세 A1·A2 tracks[]·defaultTrack 조립과 공통 비교 모델 변환(-355).
  */
 class AssessmentAssemblerTest {
 
