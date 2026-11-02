@@ -7,12 +7,17 @@ import type {
   AnalysisResponse,
   AnalysisTrack,
   AnnouncementSummary,
+  ApplicantType,
   ConditionsResponse,
   EligibilityCondition,
+  HousingUnitDetail,
+  HousingUnitList,
+  HousingUnitSummary,
   NoticeInfo,
   NoticeSchedule,
   PointsItem,
   RankingResponse,
+  RentValue,
   SelectionMethodsResponse,
   SelectionMethodTrack,
   TrackResultDetail,
@@ -909,4 +914,213 @@ export function findMockNoticeSchedule(noticeId: string): NoticeSchedule {
       expectedDocuments: ['주민등록등본', '가족관계증명서', '금융정보 제공동의서'],
     },
   };
+}
+
+// 주택 탭·주택 상세(-198) 목 데이터. Figma 확정 화면(`385:167`·`396:285`)의 경기 행복주택 단지형 예시를 그대로 옮겼다.
+// 공고 요약(제주 매입임대)과 어긋나지만 Figma에 호별형 화면이 없어 개발용으로 감수한다(계획서 열린 질문 1).
+const MAN = 10_000;
+
+const HOUSING_UNITS: HousingUnitSummary[] = [
+  {
+    id: 'unit-guri-a1',
+    name: '구리갈매역세권 A-1블록',
+    address: '경기 구리시 갈매동',
+    depositRange: { min: 2_160 * MAN, max: 3_200 * MAN },
+    rentRange: { min: 24 * MAN, max: 31 * MAN },
+    areaRange: { min: 46, max: 55 },
+    totalHouseholds: 329,
+  },
+  {
+    id: 'unit-dasan',
+    name: '다산역 행복주택',
+    address: '경기 남양주시 다산동',
+    depositRange: { min: 3_120 * MAN, max: 5_340 * MAN },
+    rentRange: { min: 12 * MAN, max: 21 * MAN },
+    areaRange: { min: 26, max: 44 },
+    totalHouseholds: 120,
+  },
+  {
+    id: 'unit-suwon',
+    name: '수원광교 행복주택',
+    address: '경기 수원시 영통구',
+    depositRange: null,
+    rentRange: null,
+    areaRange: null,
+    totalHouseholds: null,
+  },
+];
+
+/** 신청 유형별 주택 목록. 대학생 유형에는 배정된 주택이 없다(Figma `391:450`). 유형을 모르면 전체를 보여 준다. */
+export function findMockHousingUnits(
+  noticeId: string,
+  applicantType: ApplicantType | null,
+): HousingUnitList {
+  return {
+    noticeId,
+    totalUnitCount: 4,
+    units: applicantType === 'STUDENT' ? [] : HOUSING_UNITS,
+  };
+}
+
+function rentValue(amount: number): RentValue {
+  return { status: 'VALUE', amount };
+}
+
+const NOT_STATED: RentValue = { status: 'NOT_STATED', amount: null };
+const UNCONFIRMED: RentValue = { status: 'UNCONFIRMED', amount: null };
+
+const GGH_NOTICE = {
+  noticeTitle: '26년 하반기 경기행복주택 예비입주자 추가 모집 공고',
+  noticeDate: '2026.10.16',
+};
+
+const HOUSING_DETAILS: Record<string, Omit<HousingUnitDetail, 'noticeId'>> = {
+  'unit-dasan': {
+    id: 'unit-dasan',
+    ...GGH_NOTICE,
+    name: '다산역 행복주택',
+    fullAddress: '경기 남양주시 다산동 6100 · 다산역 A-3블록',
+    houseTypes: [
+      {
+        code: '26A',
+        exclusiveArea: 26,
+        myRecruitCount: 30,
+        totalRecruitCount: 40,
+        deposit: rentValue(3_120 * MAN),
+        rent: rentValue(12 * MAN),
+      },
+      {
+        code: '36A',
+        exclusiveArea: 36,
+        myRecruitCount: 36,
+        totalRecruitCount: 50,
+        deposit: rentValue(4_280 * MAN),
+        rent: rentValue(16 * MAN),
+      },
+      {
+        code: '44B',
+        exclusiveArea: 44,
+        myRecruitCount: 22,
+        totalRecruitCount: 30,
+        deposit: NOT_STATED,
+        rent: NOT_STATED,
+      },
+    ],
+    conversionRules: [
+      {
+        houseTypeCode: '26A',
+        baseDeposit: 3_120 * MAN,
+        baseRent: 12 * MAN,
+        minDeposit: 2_080 * MAN,
+        maxDeposit: 4_680 * MAN,
+        stepAmount: 100 * MAN,
+        annualRatePercent: 6,
+      },
+      {
+        houseTypeCode: '36A',
+        baseDeposit: 4_280 * MAN,
+        baseRent: 16 * MAN,
+        minDeposit: 2_880 * MAN,
+        maxDeposit: 6_380 * MAN,
+        stepAmount: 100 * MAN,
+        annualRatePercent: 6,
+      },
+    ],
+    conversionSourceText: '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요',
+    supplyInfo: [
+      { label: '공급유형', value: '행복주택 · 청년' },
+      { label: '최대 거주기간', value: '6년 (자녀가 있으면 최대 10년)' },
+      { label: '입주 예정', value: '2027년 4월 예정' },
+      { label: '전체 모집호수', value: '120호' },
+    ],
+    evidence: {
+      documentId: JEJU_SUMMARY.noticeDocumentId,
+      pageLabel: '8쪽',
+      title: '공급 대상 및 임대 조건',
+    },
+  },
+  'unit-guri-a1': {
+    id: 'unit-guri-a1',
+    ...GGH_NOTICE,
+    name: '구리갈매역세권 A-1블록',
+    fullAddress: '경기 구리시 갈매동 · 구리갈매역세권 A-1블록',
+    houseTypes: [
+      {
+        code: '46A',
+        exclusiveArea: 46,
+        myRecruitCount: 120,
+        totalRecruitCount: 180,
+        deposit: rentValue(2_160 * MAN),
+        rent: rentValue(24 * MAN),
+      },
+      {
+        code: '55A',
+        exclusiveArea: 55,
+        myRecruitCount: 99,
+        totalRecruitCount: 149,
+        deposit: rentValue(3_200 * MAN),
+        rent: rentValue(31 * MAN),
+      },
+    ],
+    conversionRules: [
+      {
+        houseTypeCode: '46A',
+        baseDeposit: 2_160 * MAN,
+        baseRent: 24 * MAN,
+        minDeposit: 1_440 * MAN,
+        maxDeposit: 4_320 * MAN,
+        stepAmount: 100 * MAN,
+        annualRatePercent: 6,
+      },
+      {
+        houseTypeCode: '55A',
+        baseDeposit: 3_200 * MAN,
+        baseRent: 31 * MAN,
+        minDeposit: 2_130 * MAN,
+        maxDeposit: 6_400 * MAN,
+        stepAmount: 100 * MAN,
+        annualRatePercent: 6,
+      },
+    ],
+    conversionSourceText: '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요',
+    supplyInfo: [
+      { label: '공급유형', value: '행복주택 · 청년' },
+      { label: '최대 거주기간', value: '6년 (자녀가 있으면 최대 10년)' },
+      { label: '입주 예정', value: '2027년 6월 예정' },
+      { label: '전체 모집호수', value: '329호' },
+    ],
+    evidence: {
+      documentId: JEJU_SUMMARY.noticeDocumentId,
+      pageLabel: '8쪽',
+      title: '공급 대상 및 임대 조건',
+    },
+  },
+  'unit-suwon': {
+    id: 'unit-suwon',
+    ...GGH_NOTICE,
+    name: '수원광교 행복주택',
+    fullAddress: '경기 수원시 영통구 · 광교 A-7블록',
+    houseTypes: [
+      {
+        code: '21A',
+        exclusiveArea: 21,
+        myRecruitCount: null,
+        totalRecruitCount: 24,
+        deposit: UNCONFIRMED,
+        rent: UNCONFIRMED,
+      },
+    ],
+    conversionRules: [],
+    conversionSourceText: null,
+    supplyInfo: [
+      { label: '공급유형', value: '행복주택 · 청년' },
+      { label: '전체 모집호수', value: '24호' },
+    ],
+    evidence: null,
+  },
+};
+
+/** 주택 상세. 목록에 없는 id로 들어와도 다산역 내용을 쓴다. */
+export function findMockHousingUnitDetail(noticeId: string, unitId: string): HousingUnitDetail {
+  return { noticeId, ...(HOUSING_DETAILS[unitId] ?? HOUSING_DETAILS['unit-dasan']) };
 }
