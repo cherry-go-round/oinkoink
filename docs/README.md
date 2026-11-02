@@ -12,7 +12,7 @@
 
 | 문서 | 용도 |
 | --- | --- |
-| [공고 상세 판정·근거 API](api/notice-analysis-api.md) | 공고 상세 「내 분석」 FE-BE 계약(A1~A9)과 열린 결정 |
+| [공고 상세 판정·근거 API](api/notice-analysis-api.md) | 공고 상세 「내 분석」·첨부·공고 목록·공고 상세 FE-BE 계약(A1~A16)과 결정 기록 |
 
 ## AI 작업 지침
 
@@ -48,3 +48,4 @@
 - [S15P31A303-43 계획](plan/ai/S15P31A303-43-ai-setup.md), [결과](result/ai/S15P31A303-43-ai-setup.md).
 - [S15P31A303-195 계획](plan/frontend/S15P31A303-195-home-screen.md), [결과](result/frontend/S15P31A303-195-home-screen.md).
 - [S15P31A303-194 계획](plan/frontend/S15P31A303-194-evidence-viewer.md), [결과](result/frontend/S15P31A303-194-evidence-viewer.md).
+- [S15P31A303-316 계획](plan/frontend/S15P31A303-316-api-contract-sync.md), [결과](result/frontend/S15P31A303-316-api-contract-sync.md).
