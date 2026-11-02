@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,9 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition;
+import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.MissingField;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
+import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
@@ -42,7 +45,7 @@ import com.oinkoink.support.TestcontainersConfiguration;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A3 조건별 판정(-251)을 실제 DB로 본다. A2(-355)로 판정 기록을 만든 뒤 그 assessmentId로 읽는다.
+ * A3 조건별 판정(-251)과 A4 순위(-356)를 실제 DB로 본다. A2(-355)로 판정 기록을 만든 뒤 그 assessmentId로 읽는다.
  * 판정 API는 가짜(Mockito)이고 182 정답 U4-08 응답을 돌려준다. 픽스처는 A1·A2 테스트와 같다.
  */
 @SpringBootTest
@@ -69,6 +72,9 @@ class AssessmentConditionServiceTest {
 
     @Autowired
     private AssessmentConditionService conditionService;
+
+    @Autowired
+    private AssessmentRankingService rankingService;
 
     @Autowired
     private JdbcClient jdbcClient;
@@ -165,6 +171,28 @@ class AssessmentConditionServiceTest {
         assertThatThrownBy(() -> conditionService.getConditions(memberId("minsu"), (recordId + 1000) + ":" + YOUTH))
             .isInstanceOf(AssessmentRecordNotFoundException.class);
         assertThatThrownBy(() -> conditionService.getConditions(memberId("minsu"), "not-an-id"))
+            .isInstanceOf(AssessmentRecordNotFoundException.class);
+    }
+
+    @Test
+    void rankingOfAssessedTrackIsRead() {
+        String assessmentId = assess();
+
+        RankingResponse response = rankingService.getRanking(memberId("minsu"), assessmentId);
+
+        // U4-08: 3순위 지원 가능, 2순위는 부모 소득이 빠져 확인 전
+        assertThat(response.assessmentId()).isEqualTo(assessmentId);
+        assertThat(response.rank().state()).isEqualTo("RANKED");
+        assertThat(response.rank().value()).isEqualTo(3);
+        assertThat(response.rank().basisConditions()).extracting(RankingResponse.BasisCondition::conditionId)
+            .containsExactly("R-M08-10");
+        // 가짜 판정 응답(U4-08)의 세대원 id(M1·M2)는 개발용 프로필 요청의 id(M-1·M-2)와 달라 관계를 모른다.
+        // 실제 엔진은 요청의 id를 그대로 돌려준다. 관계 되돌리기 자체는 RankingAssemblerTest가 본다
+        assertThat(response.rank().pendingHigherRanks()).containsExactly(new RankingResponse.PendingHigherRank(2,
+            List.of(new MissingField("monthly_income", "HOUSEHOLD_MEMBER"))));
+        assertThat(response.rank().evidenceCount()).isEqualTo(3);
+        assertThat(response.points()).isNull();
+        assertThatThrownBy(() -> rankingService.getRanking(memberId("nobody"), assessmentId))
             .isInstanceOf(AssessmentRecordNotFoundException.class);
     }
 

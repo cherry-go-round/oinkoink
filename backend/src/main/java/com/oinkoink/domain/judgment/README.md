@@ -6,9 +6,9 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 | 패키지 | 내용 |
 | --- | --- |
-| `presentation/` | `NoticeAssessmentApi`(A1·A2)·`AssessmentApi`(A3): HTTP 계약·입력 검증·Swagger 문서. `NoticeAssessmentExamples`·`AssessmentExamples`: 문서 JSON 예시. `NoticeAssessmentController`·`AssessmentController`: application 호출·성공 응답 래핑. `JudgmentExceptionHandler`: 공고·판정 기록 부재의 공통 404 응답·최종 로그 |
-| `application/` | `NoticeJudgmentService`: 기존 공고 버전 판정 흐름(HTTP 경로 없음, 아래)과 다건 조회. `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: 둘이 같이 쓰는 기록 재사용·저장. `AssessmentConditionService`: A3(-251). `AssessmentId`·`AssessmentRecordLookup`: assessmentId 만들기·나누기와 본인 기록 찾기(A3·A4·A7 공용). `ConditionAssembler`: 명세 5장 조립. `NoticeVersionNotFoundException`·`NoticeNotFoundException`·`AssessmentNotFoundException`·`AssessmentRecordNotFoundException`: 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 기존 화면용 결과 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음) |
-| `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: 기존 결과와 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과. `ConditionsResponse`, `AssessmentCondition`: A3 결과 |
+| `presentation/` | `NoticeAssessmentApi`(A1·A2)·`AssessmentApi`(A3·A4): HTTP 계약·입력 검증·Swagger 문서. `NoticeAssessmentExamples`·`AssessmentExamples`: 문서 JSON 예시. `NoticeAssessmentController`·`AssessmentController`: application 호출·성공 응답 래핑. `JudgmentExceptionHandler`: 공고·판정 기록 부재의 공통 404 응답·최종 로그 |
+| `application/` | `NoticeJudgmentService`: 기존 공고 버전 판정 흐름(HTTP 경로 없음, 아래)과 다건 조회. `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: 둘이 같이 쓰는 기록 재사용·저장. `AssessmentConditionService`: A3(-251). `AssessmentRankingService`·`RankingAssembler`: A4(-356). `AssessmentId`·`AssessmentRecordLookup`: assessmentId 만들기·나누기와 본인 기록 찾기(A3·A4·A7 공용). `ConditionAssembler`: 명세 5장 조립. `NoticeVersionNotFoundException`·`NoticeNotFoundException`·`AssessmentNotFoundException`·`AssessmentRecordNotFoundException`: 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 기존 화면용 결과 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음) |
+| `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: 기존 결과와 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과. `ConditionsResponse`, `AssessmentCondition`: A3 결과. `RankingResponse`: A4 결과 |
 | `domain/entity/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
 | `infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
 | `infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
@@ -79,6 +79,15 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - `linkAction`: NEEDS_INPUT이면 `INPUT`(질문 id는 -309), 그 밖은 `VIEW_EVIDENCE`. `checkGuide`는 null(-352)
 - `basis`: 공고일·정정 여부는 기록의 공고 버전, `latestNoticeDate`는 그 버전이 현재 버전이 아닐 때 현재 버전 공고일, `profileUpdatedAt`은 `member.profile_updated_at`
 - `rankGroups`: `scope_units` 중 RANK, `isBest` = `best_scope_unit`
+
+## 순위·가점 API (A4, -356)
+
+`GET /api/me/assessments/{assessmentId}/ranking`. 계약은 명세 6장. 경로·권한·404는 A3과 같다(`AssessmentRecordLookup`).
+
+- `rank.state`·`value`: 기록의 신청 구분 순위. `value`는 RANKED일 때만. 기록에 순위가 없으면 `NO_RANK_STEP`
+- `basisConditions`: `rank.basis_rule_ids`를 같은 신청 구분 조건에서 찾은 `{conditionId, itemCode, sourceLabel}`. 조건에 없는 규칙 id는 뺀다
+- `pendingHigherRanks`: `scope_units` 중 NEEDS_INPUT인 RANK 묶음 가운데 지금 순위보다 높은 것(순위 미정이면 전부). 묶음마다 `fields_to_ask`의 purpose RANK·같은 순위 칸(`FIELD`·`MEMBER_FIELD`)을 `{field, relation}`으로
+- `points`: 판정 엔진 가점 계산과 항목 단위 계약(-275) 전까지 늘 null. 옮기기·증빙 서류 이름 조회는 -275 할 일 7
 
 ## 기존 공고 버전 판정 (-176, HTTP 경로 없음)
 
