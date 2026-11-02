@@ -1,9 +1,14 @@
 package com.oinkoink.domain.notice.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -15,18 +20,23 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.notice.application.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.application.NoticeListResponse.Region;
 import com.oinkoink.domain.notice.application.NoticeListService;
 import com.oinkoink.domain.notice.application.NoticeSearchQuery;
 import com.oinkoink.domain.notice.domain.RegionSelection;
+import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Transactional
 class NoticeListReaderTest {
@@ -42,6 +52,58 @@ class NoticeListReaderTest {
 
     @Autowired
     private DataSource dataSource;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JwtProvider jwtProvider;
+
+    @Test
+    void feRegionNamesResolveWithoutBroadeningLegacyProvinceBoundaries() {
+        assertThat(reader.findRegionCodes(List.of("서울", "경기 구리시")))
+            .containsExactly("11000", "41310");
+        assertThat(reader.findRegionCodes(List.of("광주")))
+            .containsExactlyInAnyOrder("12210", "12240", "12270", "12300", "12330");
+        assertThat(reader.findRegionCodes(List.of("전남"))).doesNotContain("12000", "12210");
+        assertThatThrownBy(() -> reader.findRegionCodes(List.of("알 수 없는 지역")))
+            .isInstanceOf(InvalidNoticeFilterException.class);
+    }
+
+    @Test
+    void actualJwtAndFeQueryReturnContractAndMatchingCount() throws Exception {
+        long version = createNotice("{\"recruit_group\":[{\"total_units\":12}]}");
+        addUnit(version, "seoul", "{\"sido\":\"서울\",\"sigungu\":\"강남구\"}");
+        link(version);
+        jdbc.sql("""
+                insert into housing.notice_schedule(notice_version_id,rule_revision,natural_key,event,
+                    date_status,date_value,end_date_value,payload_json,source_schedule_item_id)
+                values (:id,0,'apply','APPLY','FIXED',:start,:end,'{}','S-contract')
+                """).param("id", version).param("start", LocalDate.now().minusDays(1))
+            .param("end", LocalDate.now().plusDays(7)).update();
+        activate(version);
+        String token = "Bearer " + jwtProvider.issueAccessToken(987654L);
+        mvc.perform(get("/api/notices").header("Authorization", token).header("X-User-Id", "minsu")
+                .param("receiptStatus", "OPEN").param("region", "서울 강남구").param("size", "20"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.asOf").isString())
+            .andExpect(jsonPath("$.data.totalCount").value(1))
+            .andExpect(jsonPath("$.data.items[0].receipt.status").value("OPEN"))
+            .andExpect(jsonPath("$.data.items[0].receipt.start.time").isEmpty())
+            .andExpect(jsonPath("$.data.items[0].receipt.end.date").value(LocalDate.now().plusDays(7).toString()))
+            .andExpect(jsonPath("$.data.items[0].receipt.end.time").isEmpty())
+            .andExpect(jsonPath("$.data.items[0].region.first.district").value("강남구"))
+            .andExpect(jsonPath("$.data.items[0].totalUnits").value(12))
+            .andExpect(jsonPath("$.data.items[0].applicantTypes").isArray())
+            .andExpect(jsonPath("$.data.items[0].assessment.assessmentState").value("NOT_EVALUATED"));
+        mvc.perform(get("/api/notices/count").header("Authorization", token)
+                .param("receiptStatus", "OPEN").param("region", "서울 강남구"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalCount").value(1));
+        mvc.perform(get("/api/notices/filter-options").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.displayTypes").isArray());
+        for (String path : List.of("/api/notices", "/api/notices/count", "/api/notices/filter-options")) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        }
+    }
 
     @Test
     void officialDictionaryResolvesAddressesAndKeepsUnknownSeparate() {
@@ -249,7 +311,58 @@ class NoticeListReaderTest {
             .query(String.class).optional().orElse(null);
     }
 
+    @Test
+    void allocationFallbackCountsSharedUnitsOnceWithoutMixingRowAndGroupIds() {
+        long version = createNotice();
+        long track = jdbc.sql("""
+                insert into housing.housing_application_category(notice_version_id,rule_revision,natural_key,
+                    source_label,applicant_type,supply_class,criteria_group,apply_unit,payload_json,
+                    source_apply_track_id)
+                values (:id,0,'track','청년','YOUTH','GENERAL','test','RECRUIT_UNIT','{}','AT-count')
+                returning apply_track_id
+                """).param("id", version).query(Long.class).single();
+        jdbc.sql("""
+                insert into housing.supply_allocation(notice_version_id,rule_revision,natural_key,apply_track_id,
+                    house_type,units,payload_json,source_supply_allocation_id)
+                values (:id,0,'a',:track,'A',10,'{"allocation_group_id":"shared"}','A'),
+                       (:id,0,'b',:track,'B',10,'{"allocation_group_id":"shared"}','B'),
+                       (:id,0,'c',:track,'C',2,'{}','shared')
+                """).param("id", version).param("track", track).update();
+        activate(version);
+        assertThat(reader.findNotices(NoticeSearchQuery.empty())).singleElement()
+            .extracting(notice -> notice.recruitment().totalUnits()).isEqualTo(12L);
+    }
+
+    @Test
+    void failedAnalysisWithoutPublishedRevisionIsStillDistinguishable() throws Exception {
+        long version = createNotice();
+        jdbc.sql("""
+                update housing.supply_type_mapping set judgment_enabled=true
+                where supply_type_key='LH|PURCHASE|청년매입임대'
+                """).update();
+        jdbc.sql("""
+                update housing.notice set supply_type_mapping_id=(select supply_type_mapping_id
+                    from housing.supply_type_mapping where supply_type_key='LH|PURCHASE|청년매입임대')
+                where service_notice_id='N-list'
+                """).update();
+        jdbc.sql("""
+                insert into housing.notice_revision(notice_version_id,rule_revision,processing_status,
+                    processing_failure_detail,extracted_at,supporting_objects_json)
+                values (:id,1,'FAILED','EXTRACT_FAILED',now(),'{}')
+                """).param("id", version).update();
+        mvc.perform(get("/api/notices").header("Authorization", "Bearer " + jwtProvider.issueAccessToken(987654L))
+                .param("receiptStatus", "UPCOMING"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items[0].assessment.assessmentState").value("FAILED"))
+            .andExpect(jsonPath("$.data.items[0].assessment.failureReason").value("ANALYSIS_FAILED"))
+            .andExpect(jsonPath("$.data.items[0].receipt.dateStatus").isEmpty());
+    }
+
     private long createNotice() {
+        return createNotice("{}");
+    }
+
+    private long createNotice(String supportingObjects) {
         jdbc.sql("""
                 insert into housing.notice(agency,original_source_notice_id,title,source_url,service_notice_id)
                 values ('LH','source-list','원래 이름','https://example.test/list','N-list')
@@ -264,8 +377,8 @@ class NoticeListReaderTest {
                 """).query(Long.class).single();
         jdbc.sql("""
                 insert into housing.notice_revision(notice_version_id,rule_revision,processing_status,extracted_at,
-                    supporting_objects_json) values (:id,0,'COMPLETE',now(),'{}')
-                """).param("id", version).update();
+                    supporting_objects_json) values (:id,0,'COMPLETE',now(),cast(:objects as jsonb))
+                """).param("id", version).param("objects", supportingObjects).update();
         jdbc.sql("update housing.notice set current_notice_version_id=:id where service_notice_id='N-list'")
             .param("id", version).update();
         return version;

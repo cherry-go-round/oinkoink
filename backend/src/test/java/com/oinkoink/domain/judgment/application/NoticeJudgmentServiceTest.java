@@ -63,6 +63,18 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class NoticeJudgmentServiceTest {
 
+    @Test
+    void batchResolvesTokenMemberToStoredSubject() {
+        when(targetReader.findMemberById(1L)).thenReturn(Optional.of(
+            new JudgmentTargetReader.TokenMember(new JudgmentMember(1, 7), "minsu")));
+        when(targetReader.findNoticeVersions(List.of(NOTICE))).thenReturn(List.of(
+            new JudgmentNoticeVersion(10, 20, NOTICE, 0, "1.5", false, null)));
+        assertThat(service.findNoticeJudgmentSummaries(1L, List.of(NOTICE))).singleElement()
+            .extracting(NoticeJudgmentSummary::judgmentStatus).isEqualTo(JudgmentStatus.NOT_SUPPORTED);
+        verify(targetReader).findMemberById(1L);
+        verify(targetReader).findMember("minsu");
+    }
+
     private static final String NOTICE = "NV-M08-1";
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-30T03:00:00Z"), ZoneId.of("Asia/Seoul"));
 

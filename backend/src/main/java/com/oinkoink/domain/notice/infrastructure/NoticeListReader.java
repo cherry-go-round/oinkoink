@@ -5,17 +5,20 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import com.oinkoink.domain.notice.application.NoticeFilterOptions.RegionOption;
+import com.oinkoink.domain.notice.application.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.application.NoticeListResponse.AmountNote;
 import com.oinkoink.domain.notice.application.NoticeListResponse.Amounts;
 import com.oinkoink.domain.notice.application.NoticeListResponse.Region;
+import com.oinkoink.domain.notice.application.NoticeRegionOption;
 import com.oinkoink.domain.notice.application.NoticeSearchQuery;
 import com.oinkoink.domain.notice.domain.ReceiptPeriod;
 import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Analysis;
@@ -45,13 +48,16 @@ public class NoticeListReader {
                coalesce(loc.unknown_region, true) unknown_region,
                coalesce(dates.periods, '[]') periods, coalesce(tracks.applicants, '[]') applicants,
                coalesce(groups.labels, '[]') recruitment_groups,
+               coalesce(groups.total_units, allocations.total_units)::bigint total_units,
                money.minimum_deposit, money.maximum_deposit, money.minimum_rent, money.maximum_rent,
                coalesce(money.notes, '[]') amount_notes, support.maximum_support,
                coalesce(m.judgment_enabled, false) judgment_enabled, rev.processing_status
         from housing.notice n
         left join housing.notice_version v on v.notice_version_id = n.current_notice_version_id
         left join housing.notice_revision rev on rev.notice_version_id = v.notice_version_id
-             and rev.rule_revision = v.rule_revision
+             and rev.rule_revision = coalesce(v.rule_revision,
+                 (select max(latest.rule_revision) from housing.notice_revision latest
+                  where latest.notice_version_id = v.notice_version_id))
         left join housing.supply_type_mapping m on m.supply_type_mapping_id = n.supply_type_mapping_id
         left join lateral (
             select (array_agg(nv.notice_date order by nv.version_no))[1] first_date,
@@ -78,9 +84,16 @@ public class NoticeListReader {
                     to_char(s.end_date_value
                         + coalesce(s.end_time_value, time '23:59:59'), 'YYYY-MM-DD"T"HH24:MI:SS') end,
                 'label', coalesce(substring(s.payload_json->>'source_label' from '[1-9]순위'), ''),
+                'applyTrackId', coalesce(a.source_apply_track_id, ''),
+                'sourceLabel', coalesce(s.payload_json->>'source_label', ''),
+                'dateStatus', s.date_status,
+                'hasStartTime', s.time_value is not null,
+                'hasEndTime', s.end_time_value is not null,
                 'continuous', coalesce(s.payload_json->>'source_label', '') ~ '(수시|상시)'
-                    or coalesce(v.payload_json->>'title', n.title) ~ '(수시|상시)[[:space:]]*모집')) periods
+                    or coalesce(v.payload_json->>'title', n.title) ~ '(수시|상시)[[:space:]]*모집')
+                order by s.schedule_item_id) periods
             from housing.notice_schedule s
+            left join housing.housing_application_category a on a.apply_track_id = s.apply_track_id
             where s.notice_version_id = v.notice_version_id and s.rule_revision = v.rule_revision
                 and s.event = 'APPLY'
         ) dates on true
@@ -91,9 +104,20 @@ public class NoticeListReader {
             where a.notice_version_id = v.notice_version_id and a.rule_revision = v.rule_revision
         ) tracks on true
         left join lateral (
-            select jsonb_agg(coalesce(g->>'name', g->>'source_label', g->>'recruit_group_id')) labels
+            select jsonb_agg(coalesce(g->>'name', g->>'source_label', g->>'recruit_group_id')) labels,
+                   sum(case when jsonb_typeof(g->'total_units') = 'number'
+                       then (g->>'total_units')::bigint end) total_units
             from jsonb_array_elements(coalesce(rev.supporting_objects_json->'recruit_group', '[]')) g
         ) groups on true
+        left join lateral (
+            select sum(shared.units) total_units from (
+                select max(a.units) units from housing.supply_allocation a
+                where a.notice_version_id = v.notice_version_id and a.rule_revision = v.rule_revision
+                group by case when a.payload_json->>'allocation_group_id' is null
+                    then 'ROW:' || a.source_supply_allocation_id
+                    else 'GROUP:' || (a.payload_json->>'allocation_group_id') end
+            ) shared
+        ) allocations on true
         left join lateral (
             select min(case when jsonb_typeof(t.payload_json->'deposit') = 'number'
                        then (t.payload_json->>'deposit')::bigint end) minimum_deposit,
@@ -164,13 +188,42 @@ public class NoticeListReader {
         return jdbcClient.sql(sql).params(parameters).query(this::toCandidate).list();
     }
 
-    public List<RegionOption> findRegions() {
+    public List<NoticeRegionOption> findRegions() {
         return jdbcClient.sql("""
                 select region_code, province_code, parent_code, province_name, district_name
                 from housing.region order by region_code
                 """)
-            .query((rs, _) -> new RegionOption(rs.getString("region_code"), rs.getString("province_code"),
+            .query((rs, _) -> new NoticeRegionOption(rs.getString("region_code"), rs.getString("province_code"),
                 rs.getString("parent_code"), rs.getString("province_name"), rs.getString("district_name"))).list();
+    }
+
+    /** 목록 입력은 지역 이름이다. 정식명·별칭을 코드로 바꾸며 옛 광역명은 해당 옛 시·군·구만 선택한다. */
+    public List<String> findRegionCodes(List<String> names) {
+        if (names.isEmpty() || names.stream().allMatch(name -> name.matches("[0-9]{5}|ALL"))) {
+            return names;
+        }
+        List<RegionAlias> aliases = jdbcClient.sql("""
+                select r.region_code, a.name from housing.region r
+                cross join lateral unnest(r.aliases) a(name)
+                """)
+            .query((rs, _) -> new RegionAlias(rs.getString("region_code"), rs.getString("name"))).list();
+        Set<String> codes = new LinkedHashSet<>();
+        for (String name : names) {
+            String normalized = name.strip().replaceAll("\\s+", " ");
+            List<String> exact = aliases.stream().filter(alias -> alias.name().equals(normalized))
+                .map(RegionAlias::code).distinct().toList();
+            List<String> matches = exact.isEmpty() ? aliases.stream()
+                .filter(alias -> alias.name().startsWith(normalized + " "))
+                .map(RegionAlias::code).distinct().toList() : exact;
+            if (normalized.isBlank() || matches.isEmpty()) {
+                throw new InvalidNoticeFilterException();
+            }
+            codes.addAll(matches);
+        }
+        return List.copyOf(codes);
+    }
+
+    private record RegionAlias(String code, String name) {
     }
 
     private NoticeCandidate toCandidate(ResultSet rs, int rowNum) throws SQLException {
@@ -216,7 +269,8 @@ public class NoticeListReader {
             periods.stream().map(PeriodRow::toPeriod).toList(),
             applicants,
             groups,
-            amounts);
+            amounts,
+            rs.getObject("total_units", Long.class));
         Analysis analysis = new Analysis(
             rs.getBoolean("judgment_enabled"),
             rs.getString("processing_status"));
@@ -233,11 +287,25 @@ public class NoticeListReader {
             analysis);
     }
 
-    private record PeriodRow(@Nullable String startsAt, @Nullable String endsAt, String label, boolean continuous) {
+    private record PeriodRow(
+        @Nullable String startsAt,
+        @Nullable String endsAt,
+        String label,
+        boolean continuous,
+        String applyTrackId,
+        String sourceLabel,
+        @Nullable String dateStatus,
+        boolean hasStartTime,
+        boolean hasEndTime) {
 
         ReceiptPeriod toPeriod() {
+            LocalDateTime end = endsAt == null ? null : LocalDateTime.parse(endsAt);
+            if (end != null && !hasEndTime) {
+                end = end.plusSeconds(1);
+            }
             return new ReceiptPeriod(startsAt == null ? null : LocalDateTime.parse(startsAt),
-                endsAt == null ? null : LocalDateTime.parse(endsAt), label, continuous);
+                end, label, continuous,
+                new ReceiptPeriod.Source(applyTrackId, sourceLabel, dateStatus, hasStartTime, hasEndTime));
         }
     }
 }

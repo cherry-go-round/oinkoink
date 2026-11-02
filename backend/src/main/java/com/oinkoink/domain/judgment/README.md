@@ -122,6 +122,10 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 `NoticeJudgmentService.findNoticeJudgmentSummaries(userId, noticeVersionIds)`. 01 목록(-170)·Home(-247)이 부를 내부 메서드이고 API는 아직 없다.
 
+353의 A11·A13은 `findNoticeJudgmentSummaries(memberId, noticeVersionIds)`로 JWT 회원 ID를 넘긴다.
+DB에서 해당 회원의 카카오 subject를 조회해 같은 임시 프로필·다건 판정 로직을 사용한다.
+외부 `X-User-Id`로 다른 프로필을 선택하지 않는다. 기존 문자열 진입점은 내부 호출 호환을 위해 유지한다.
+
 - 받은 순서대로 `NoticeJudgmentSummary`(상태·대표 결과·`unitCountLabel`·경로 요약)를 돌려준다. DB에 없는 공고 버전은 뺀다
 - 판정을 연 공고만 묶음 요청 한 번으로 보낸다. 실패한 공고만 결과 칸 없이 `FAILED`다
 - 기록 재사용·저장·이전 결과는 하지 않는다(-249: 목록·Home은 이전 결과를 보이지 않음)

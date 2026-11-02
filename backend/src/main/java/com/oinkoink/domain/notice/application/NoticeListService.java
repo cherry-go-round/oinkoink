@@ -3,12 +3,12 @@ package com.oinkoink.domain.notice.application;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,13 +20,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.judgment.application.NoticeJudgmentService;
-import com.oinkoink.domain.judgment.application.dto.response.JudgmentFailureReason;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
-import com.oinkoink.domain.notice.application.NoticeFilterOptions.Product;
-import com.oinkoink.domain.notice.application.NoticeFilterOptions.RegionOption;
-import com.oinkoink.domain.notice.application.NoticeFilterOptions.SupplyType;
 import com.oinkoink.domain.notice.application.NoticeListResponse.ApplicantChip;
 import com.oinkoink.domain.notice.application.NoticeListResponse.Card;
 import com.oinkoink.domain.notice.application.NoticeListResponse.FilterContext;
@@ -49,12 +45,13 @@ public class NoticeListService {
     private static final List<String> DISPLAY_TYPES = List.of("NATIONAL", "PERMANENT", "HAPPY", "INTEGRATED",
         "PURCHASE", "JEONSE_LEASE", "PUBLIC", "LONG_JEONSE");
     private static final List<String> RESULTS = List.of("ELIGIBLE", "INELIGIBLE", "NEEDS_INPUT", "NEEDS_REVIEW",
-        "NONE");
+        "NO_RESULT");
     private static final Set<String> DISPLAY_TYPE_CODES = Set.copyOf(DISPLAY_TYPES);
     private static final Set<String> RESULT_CODES = Set.copyOf(RESULTS);
     private static final Set<String> STATUS_CODES = Set.copyOf(statusValues());
-    private static final Set<String> APPLICANTS = Set.of("YOUTH", "STUDENT", "JOB_SEEKER", "NEWLYWED",
-        "SINGLE_PARENT", "ELDERLY", "GENERAL", "OTHER");
+    private static final List<String> APPLICANT_ORDER = List.of("YOUTH", "STUDENT", "JOB_SEEKER", "NEWLYWED",
+        "SINGLE_PARENT", "ELDERLY");
+    private static final Set<String> APPLICANTS = Set.copyOf(APPLICANT_ORDER);
 
     private final NoticeListReader reader;
     private final NoticeJudgmentService judgmentService;
@@ -66,24 +63,56 @@ public class NoticeListService {
         this.clock = clock;
     }
 
-    public NoticeListResponse findNotices(NoticeSearchQuery query, @Nullable String userId) {
-        validate(query);
-        LocalDateTime now = LocalDateTime.now(clock.withZone(SEOUL));
-        List<Row> candidates = findRows(query, now);
-        long unknownRegionCount = countUnknownRegions(candidates);
+    public NoticePageResponse findPage(NoticeSearchQuery query, long memberId) {
+        NoticeSearchQuery normalized = query.withRegions(reader.findRegionCodes(query.regions()));
+        OffsetDateTime asOf = OffsetDateTime.now(clock.withZone(SEOUL));
+        return NoticePageAssembler.toResponse(findPageData(normalized, memberId, asOf.toLocalDateTime()), asOf);
+    }
 
-        List<Row> regionMatched = filterByRegions(candidates, query.regions());
+    public NoticeCountResponse countNotices(NoticeSearchQuery query, long memberId) {
+        NoticeSearchQuery normalized = query.withRegions(reader.findRegionCodes(query.regions()));
+        if (!normalized.results().isEmpty()) {
+            return new NoticeCountResponse(findNotices(normalized, memberId).totalElements());
+        }
+        validate(normalized);
+        List<Row> rows = findRows(normalized, LocalDateTime.now(clock.withZone(SEOUL)));
+        return new NoticeCountResponse(filterByRegions(rows, normalized).size());
+    }
+
+    public NoticeFilterChoices findFilterChoices() {
+        NoticeSearchQuery all = new NoticeSearchQuery("", List.of(), List.of(), List.of(), List.of(), List.of(),
+            List.of(), List.of(), true, 0);
+        List<Row> rows = findRows(all, LocalDateTime.now(clock.withZone(SEOUL)));
+        List<String> displayTypes = rows.stream().map(row -> row.notice().supply().displayType()).toList();
+        List<String> applicants = rows.stream().flatMap(row -> row.notice().recruitment().applicants().stream())
+            .map(NoticeCandidate.Applicant::code).toList();
+        return new NoticeFilterChoices(rows.stream().map(row -> row.notice().agency()).distinct().sorted().toList(),
+            DISPLAY_TYPES.stream().filter(displayTypes::contains).toList(),
+            APPLICANT_ORDER.stream().filter(applicants::contains).toList());
+    }
+
+    public NoticeListResponse findNotices(NoticeSearchQuery query, @Nullable Long userId) {
+        return findPageData(query, userId, LocalDateTime.now(clock.withZone(SEOUL)));
+    }
+
+    private NoticeListResponse findPageData(NoticeSearchQuery query, @Nullable Long userId, LocalDateTime now) {
+        validate(query);
+        List<Row> candidates = findRows(query, now);
+        long unknownRegionCount = query.regions().isEmpty() || query.regions().equals(List.of("ALL"))
+            ? 0 : countUnknownRegions(candidates);
+
+        List<Row> regionMatched = filterByRegions(candidates, query);
         ListJudgments judgments = findListJudgments(regionMatched, query, userId);
         List<Row> filtered = filterByJudgmentResults(regionMatched, query.results(), judgments);
 
-        List<Card> cards = page(filtered, query.page()).stream()
+        List<Card> cards = page(filtered, query.page(), query.size()).stream()
             .map(row -> toCard(row, query, now.toLocalDate(), judgments.summaries())).toList();
-        boolean hasNext = ((long)query.page() + 1) * PAGE_SIZE < filtered.size();
+        boolean hasNext = ((long)query.page() + 1) * query.size() < filtered.size();
 
         return new NoticeListResponse(
             cards,
             query.page(),
-            PAGE_SIZE,
+            query.size(),
             filtered.size(),
             hasNext,
             unknownRegionCount,
@@ -102,31 +131,10 @@ public class NoticeListService {
             .filter(Objects::nonNull).toList();
     }
 
-    public NoticeFilterOptions findFilterOptions() {
-        List<NoticeCandidate> notices = reader.findNotices(NoticeSearchQuery.empty());
-        Map<String, Map<String, Product>> products = new HashMap<>();
-        for (NoticeCandidate notice : notices) {
-            SupplyClassification supply = notice.supply();
-            String displayType = supply.displayType();
-            String productKey = supply.productKey();
-            String name = supply.supplyTypeName();
-            if (displayType != null && productKey != null && name != null && DISPLAY_TYPE_CODES.contains(displayType)) {
-                products.computeIfAbsent(displayType, ignored -> new java.util.TreeMap<>())
-                    .put(productKey, new Product(productKey, name));
-            }
-        }
-        List<SupplyType> supplyTypes = DISPLAY_TYPES.stream().filter(products::containsKey)
-            .map(code -> new SupplyType(code, List.copyOf(products.getOrDefault(code, Map.of()).values()))).toList();
-        return new NoticeFilterOptions(notices.stream().map(NoticeCandidate::agency).distinct().sorted().toList(),
-            supplyTypes, reader.findRegions(), statusValues(), notices.stream()
-                .flatMap(notice -> notice.recruitment().applicants().stream()).map(NoticeCandidate.Applicant::code)
-                .distinct().sorted().toList(), RESULTS);
-    }
-
     private List<Row> findRows(NoticeSearchQuery query, LocalDateTime now) {
         return reader.findNotices(query).stream()
-            .map(notice -> new Row(notice, ReceiptStatus.calculate(notice.recruitment().periods(), now)))
-            .filter(row -> isVisible(row.receipt(), query.includeClosed(), now.toLocalDate()))
+            .map(notice -> toRow(notice, now))
+            .filter(row -> isVisible(row, query.includeClosed(), now.toLocalDate()))
             .filter(row -> query.statuses().isEmpty() || query.statuses().contains(row.receipt().status().name()))
             .toList();
     }
@@ -138,27 +146,29 @@ public class NoticeListService {
             .count();
     }
 
-    private static List<Row> filterByRegions(List<Row> rows, List<String> regions) {
+    private static List<Row> filterByRegions(List<Row> rows, NoticeSearchQuery query) {
         return rows.stream()
-            .filter(row -> matchesRegion(row.notice(), regions))
+            .filter(row -> query.regionUnknown() ? isUnknownRegion(row.notice())
+                : matchesRegion(row.notice(), query.regions()))
             .sorted(rowOrder())
             .toList();
     }
 
     /** 결과 필터가 있으면 전체 후보를 판정해야 총건수와 페이지가 맞는다. 그 외에는 현재 페이지만 판정한다. */
-    private ListJudgments findListJudgments(List<Row> rows, NoticeSearchQuery query, @Nullable String userId) {
-        List<Row> targets = query.results().isEmpty() ? page(rows, query.page()) : rows;
+    private ListJudgments findListJudgments(List<Row> rows, NoticeSearchQuery query, @Nullable Long userId) {
+        List<Row> targets = query.results().isEmpty() ? page(rows, query.page(), query.size()) : rows;
         Map<String, NoticeJudgmentSummary> summaries = findJudgments(targets, userId);
         boolean notEvaluated = userId == null || (!summaries.isEmpty() && summaries.values().stream()
             .allMatch(summary -> summary.judgmentStatus() == JudgmentStatus.NOT_EVALUATED));
         if (notEvaluated) {
             return new ListJudgments(summaries, "NOT_EVALUATED", false, "프로필을 등록하면 쓸 수 있어요");
         }
-        if (summaries.values().stream().anyMatch(NoticeListService::isRequestFailure)) {
-            return new ListJudgments(summaries, judgmentAvailability(summaries), false,
+        String availability = judgmentAvailability(rows, summaries);
+        if ("FAILED".equals(availability)) {
+            return new ListJudgments(summaries, availability, false,
                 "판정 결과를 불러오지 못했어요 · 다시 시도");
         }
-        return new ListJudgments(summaries, judgmentAvailability(summaries), true, null);
+        return new ListJudgments(summaries, availability, true, null);
     }
 
     private static List<Row> filterByJudgmentResults(List<Row> rows, List<String> results,
@@ -171,7 +181,7 @@ public class NoticeListService {
             .toList();
     }
 
-    private Map<String, NoticeJudgmentSummary> findJudgments(List<Row> rows, @Nullable String userId) {
+    private Map<String, NoticeJudgmentSummary> findJudgments(List<Row> rows, @Nullable Long userId) {
         if (userId == null) {
             return Map.of();
         }
@@ -190,8 +200,8 @@ public class NoticeListService {
     }
 
     private void validate(NoticeSearchQuery query) {
-        if (query.page() < 0 || query.keyword().length() > 200
-            || !Set.of("LH", "SH", "GH", "iH").containsAll(query.agencies())
+        if (query.page() < 0 || query.size() < 1 || query.size() > PAGE_SIZE || query.keyword().length() > 200
+            || !Set.of("LH", "SH", "GH").containsAll(query.agencies())
             || !DISPLAY_TYPE_CODES.containsAll(query.displayTypes()) || !RESULT_CODES.containsAll(query.results())
             || !STATUS_CODES.containsAll(query.statuses()) || !APPLICANTS.containsAll(query.applicantTypes())) {
             throw new InvalidNoticeFilterException();
@@ -204,7 +214,7 @@ public class NoticeListService {
             return;
         }
         Set<String> known = reader.findRegions().stream()
-            .map(RegionOption::code).collect(Collectors.toUnmodifiableSet());
+            .map(NoticeRegionOption::code).collect(Collectors.toUnmodifiableSet());
         if (codes.contains("ALL") || !known.containsAll(codes)) {
             throw new InvalidNoticeFilterException();
         }
@@ -220,14 +230,36 @@ public class NoticeListService {
         return RegionSelection.matchesAny(codes, actualCodes, coverage.nationwide());
     }
 
-    private static boolean isVisible(ReceiptStatus receipt, boolean includeClosed, LocalDate today) {
+    private static boolean isUnknownRegion(NoticeCandidate notice) {
+        RegionCoverage coverage = notice.regionCoverage();
+        return coverage.unknownRegion() && coverage.regions().isEmpty() && !coverage.nationwide();
+    }
+
+    private static Row toRow(NoticeCandidate notice, LocalDateTime now) {
+        ReceiptStatus receipt = ReceiptStatus.calculate(notice.recruitment().periods(), now);
+        if (notice.publication().canceled()) {
+            receipt = new ReceiptStatus(RecruitmentStatus.CLOSED, receipt.startsAt(), receipt.endsAt(), "마감");
+        }
+        return new Row(notice, receipt);
+    }
+
+    private static boolean isVisible(Row row, boolean includeClosed, LocalDate today) {
+        ReceiptStatus receipt = row.receipt();
         LocalDateTime end = receipt.endsAt();
+        if (row.notice().publication().canceled()) {
+            LocalDate noticeDate = row.notice().publication().noticeDate();
+            return includeClosed && (noticeDate == null || !noticeDate.isBefore(today.minusDays(30)));
+        }
         return receipt.status() != RecruitmentStatus.CLOSED || (includeClosed && end != null
             && !end.toLocalDate().isBefore(today.minusDays(30)));
     }
 
     private static Comparator<Row> rowOrder() {
-        return Comparator.comparingInt((Row row) -> row.receipt().status().ordinal())
+        return Comparator.comparingInt((Row row) -> switch (row.receipt().status()) {
+            case RECEIVING -> 0;
+            case BEFORE_RECEIPT, UNKNOWN -> 1;
+            case CLOSED -> 2;
+        })
             .thenComparing(NoticeListService::sortTime, Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(row -> row.notice().publication().firstNoticeDate(),
                 Comparator.nullsLast(Comparator.reverseOrder()))
@@ -246,25 +278,33 @@ public class NoticeListService {
         };
     }
 
-    private static List<Row> page(List<Row> rows, int page) {
-        int start = (int)Math.min((long)page * PAGE_SIZE, rows.size());
-        return rows.subList(start, Math.min(start + PAGE_SIZE, rows.size()));
+    private static List<Row> page(List<Row> rows, int page, int size) {
+        int start = (int)Math.min((long)page * size, rows.size());
+        return rows.subList(start, Math.min(start + size, rows.size()));
     }
 
     private static String result(Row row, Map<String, NoticeJudgmentSummary> summaries) {
+        if ("FAILED".equals(row.notice().analysis().processingStatus())) {
+            return "NO_RESULT";
+        }
         String versionId = row.notice().versionId();
         NoticeJudgmentSummary summary = versionId == null ? null : summaries.get(versionId);
-        return summary == null || summary.notice() == null ? "NONE" : summary.notice().result();
+        return summary == null || summary.judgmentStatus() != JudgmentStatus.JUDGED || summary.notice() == null
+            ? "NO_RESULT" : summary.notice().result();
     }
 
     private static boolean isRequestFailure(NoticeJudgmentSummary summary) {
-        return summary.judgmentStatus() == JudgmentStatus.FAILED
-            && summary.failureReason() != JudgmentFailureReason.JUDGMENT_ERROR;
+        return summary.judgmentStatus() == JudgmentStatus.FAILED;
     }
 
-    private static String judgmentAvailability(Map<String, NoticeJudgmentSummary> summaries) {
-        long failed = summaries.values().stream().filter(NoticeListService::isRequestFailure).count();
-        long requested = summaries.values().stream()
+    private static String judgmentAvailability(List<Row> rows, Map<String, NoticeJudgmentSummary> summaries) {
+        Set<String> analysisFailed = rows.stream()
+            .filter(row -> "FAILED".equals(row.notice().analysis().processingStatus()))
+            .map(row -> row.notice().versionId()).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<NoticeJudgmentSummary> available = summaries.values().stream()
+            .filter(summary -> !analysisFailed.contains(summary.noticeVersionId())).toList();
+        long failed = available.stream().filter(NoticeListService::isRequestFailure).count();
+        long requested = available.stream()
             .filter(summary -> summary.judgmentStatus() != JudgmentStatus.NOT_SUPPORTED
                 && summary.judgmentStatus() != JudgmentStatus.NOT_EVALUATED).count();
         return failed == 0 ? "AVAILABLE" : failed == requested ? "FAILED" : "PARTIAL";
@@ -313,11 +353,7 @@ public class NoticeListService {
                     }
                 }
                 case FAILED -> {
-                    if (!isRequestFailure(summary)) {
-                        if (!badges.contains("ANALYSIS_FAILED")) {
-                            badges.add("ANALYSIS_FAILED");
-                        }
-                    }
+                    badges.add("REQUEST_FAILED");
                     summary = null;
                 }
                 default -> { }
@@ -349,7 +385,8 @@ public class NoticeListService {
             noticeDate,
             basis,
             summary,
-            analysis.processingStatus());
+            analysis.processingStatus(),
+            new NoticeListResponse.ListingDetails(recruitment.periods(), recruitment.totalUnits()));
     }
 
     private static String regionSummary(NoticeCandidate notice) {

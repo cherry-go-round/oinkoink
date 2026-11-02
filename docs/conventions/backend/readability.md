@@ -35,7 +35,7 @@ public record NoticeCandidate(String noticeId, @Nullable String versionId, Strin
 | `SupplyClassification` | 표시 유형·상품 키·상품명·공급 구조 | 공급유형 선택지와 카드의 분류 표시를 조립한다 |
 | `Publication` | 최초 공고일·현재 공고일·정정·취소 | 정렬 기준과 현재 게시 상태를 구별한다 |
 | `RegionCoverage` | 확인된 지역·전국·지역 미확인 | 지역 필터·미확인 건수·지역 요약에서 같은 범위를 해석한다 |
-| `Recruitment` | 선착순·접수 기간·신청 경로·모집 구분·금액 | 현재 모집의 방식·대상·일정·임대조건을 전달한다 |
+| `Recruitment` | 선착순·접수 기간·신청 경로·모집 구분·금액·공급 호수 | 현재 모집의 방식·대상·일정·임대조건을 전달한다 |
 | `Analysis` | 판정 지원 여부·분석 처리 상태 | 상품 지원 여부와 현재 처리 상태를 함께 전달하되 사용자 판정 결과와 구별한다 |
 
 공고·버전 식별자와 제목·기관은 상위에 남겼다. 다음은 변경 후 선언부의 발췌다.
@@ -128,6 +128,10 @@ return RegionSelection.matchesAny(codes, actualCodes, coverage.nationwide());
 이 사례에서는 묶음 타입 다섯 개와 접근 단계가 늘었다. 그 대신 22개 위치 인자의 대응과 상태 해석을
 작은 정보 단위에서 확인할 수 있다. 원래 개별 값을 뒤바꿀 가능성이 모두 사라진 것은 아니다.
 SQL 컬럼 매핑·필드 순서·API 조립은 여전히 함께 검토한다.
+
+A11 계약 정렬 때 공급 호수 `totalUnits`를 Recruitment에 추가했다. 현재는 그 묶음이 6개 값이지만
+최상위 인자는 9개로 유지한다. 위 22개 값은 최초 개선 전의 비교 기준이다.
+공개 응답 계약은 `NoticePageResponse`와 `NoticePageAssembler`에서 조립해 내부 조회 투영과 구별한다.
 
 ## 이름·상태·Javadoc
 

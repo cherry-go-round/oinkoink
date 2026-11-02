@@ -103,6 +103,25 @@
   SQL 데이터 소스·스키마 해석 진단 247건, 개발용 `X-User-Id`의 알 수 없는 HTTP 헤더 안내 2건은 남아 있다.
   검사 연결·보고서는 Git에서 무시되는 `backend/build/idea-inspections-353/`에만 저장했다.
 
+### 최신 A11~A13 정렬·JWT 연동
+
+- 사용자 추가 승인에 따라 공개 입력·응답을 최신 명세에 맞췄다. 목록·선택지·건수는 모두 JWT 인증을 사용하고
+  회원 ID에서 DB의 카카오 subject를 찾아 기존 프로필·다건 판정 로직을 호출한다. `X-User-Id`는 사용하지 않는다.
+- A11은 `NoticePageResponse`로 `asOf`·`totalCount`·`regionUnknownCount`·`resultFilter`와 카드의
+  `region`·`receipt`·`assessment`를 제공한다. `applicantTypes`는 문자열 배열이고 기존 강조 자료는
+  `applicantTypeChips`에 보존했다. 내부 카드 자료와 공개 계약의 조립은 `NoticePageAssembler`로 구별했다.
+- A12는 노출 범위 안에 공고가 있는 기관·표시 유형·신청자 유형을 고정 순서로 반환한다. 더 이상 사용하지 않는
+  2단계 공급유형 선택지 조립을 제거하고 공통 지역 선택값은 `NoticeRegionOption`으로 보존했다.
+- A13을 구현했고 결과 필터가 없는 건수 요청은 판정 API를 호출하지 않는다. 일부 요청 실패는 NO_RESULT로
+  정상 결과 필터를 유지하고 전체 요청 실패만 결과 필터를 끈다.
+- 날짜만 있는 일정은 원문 종료일·time=null을 제공하되 계산에는 다음 날 00:00 경계를 사용한다.
+  여러 접수 행의 원문 라벨·신청 경로·시작/종료·상태를 보존한다. 취소는 CLOSED, 일정 미확인은 UPCOMING이다.
+- 공급 호수는 모집 그룹 합을 우선하고 없으면 공유 물량 그룹 중복을 제외한 배정 호수를 센다.
+  공개 차수가 없는 최신 분석 실패도 구별한다. 옛 광주·전남 필터는 해당 옛 시·군·구만 포함하고 통합 지역 전체로 확대하지 않는다.
+- 가독성 검토: 서비스는 필터·판정·페이지 순서를 유지하고 공개 계약의 필드 변환은 별도 조립기로 모았다.
+  비용은 내부 자료·공개 응답 타입의 대응을 함께 유지해야 한다는 점이다. 날짜 원문과 계산 경계를 함께 보존해
+  응답으로 임의 시각이 새어 나가지 않도록 했다. 공급 호수 추가 후에도 NoticeCandidate 최상위 인자는 9개다.
+
 ## 4. 검증 결과
 
 | 명령·확인 방법 | 결과 |
@@ -121,6 +140,11 @@
 | 같은 환경에서 `uv run pytest` | 752개 통과. TEST_DATABASE_URL을 제공해 DB 테스트도 실행 |
 | 최신 develop 반영 후 `.\gradlew.bat build` | 성공. 217개 테스트 통과, 실패·건너뜀 0. Checkstyle·NullAway 통과 |
 | MR 직전 `b584f62` 반영 후 `.\gradlew.bat build` | 성공. 230개 테스트 통과, 실패·건너뜀 0. Checkstyle·NullAway 통과 |
+| A11~A13·JWT 수정 및 최신 `93128e0` 반영 후 최종 `.\gradlew.bat build` | 성공. 242개 테스트 통과, 실패·건너뜀 0. Checkstyle·NullAway 통과 |
+| 마지막 회원 ID 경로 회귀 보강 후 `test --tests com.oinkoink.domain.judgment.application.NoticeJudgmentRecordTest checkstyleTest` | 19개 통과. 실제 DB 회원 ID에서 프로필·다건 성공 판정까지 확인. 이후 OpenAPI 설명 수정도 최종 전체 build에 포함 |
+| 실제 SecurityFilterChain·JWT·DB를 쓰는 MockMvc 통합 검증 | FE 쿼리의 목록·건수 일치, 필수 응답 구조, 날짜만 있는 시각 null, 공급 호수, 분석 실패 구별, 세 경로 로그인 없이 401 통과. Python 네트워크·실제 FE 화면 관통 검증을 뜻하지 않음 |
+| 같은 코드의 추가 AI 전체 검사(최신 -359 반영 전) | 781개 모두 통과(19.46초). DB 100건 단독 측정 2.12초·1.83초. 이전 3초 초과 원인은 미확정이며 상한·테스트를 완화하지 않음 |
+| 최신 develop `93128e0` 반영 후 AI Ruff·형식·compileall·전체 pytest | 모두 통과. Python 154개 파일 형식 일치, DB를 포함한 801개 테스트 통과(13.88초), 실패·건너뜀 0. 기존 3초 상한 유지 |
 | 최신 develop 반영 후 uv 0.13.5의 Ruff·형식·compileall 검사 | 성공. Python 153개 파일 형식 일치 |
 | 최신 develop 반영 후 `uv run pytest -o faulthandler_timeout=40 --junitxml=../backend/build/notice353-ai-rebase-tests.xml` | 780개 통과, 1개 실패. DB 100건 판정 테스트가 기존 3초 상한을 넘어 HTTP 504 반환. DB 테스트도 실행했으며 전체 성공으로 기록하지 않음 |
 | 실패 테스트 단독 재실행 및 `origin/develop` AI 원본 코드 비교 | 두 실행 모두 같은 3초 제한으로 실패. develop 원본 패키지는 무시되는 build 경로에 추출해 사용했고 추적 코드를 바꾸지 않음. 이번 변경의 회귀로 단정하지 않으며 성능 원인 확인은 남음 |
@@ -149,6 +173,9 @@
 - 최신 반영 후 Windows의 DB 접속 실패 테스트가 정체되어 테스트 프로세스에만 `PGCONNECT_TIMEOUT=3`을 지정했다.
   해당 접속 실패 테스트는 통과했다. 위 DB 100건 판정의 3초 처리 상한은 변경하지 않았다.
 - 첫 로컬 bootRun은 임시 JWT 값을 Base64로 넣지 않아 실패했고, 기존 설정 계약대로 인코딩한 뒤 실행했다.
+- 계약 정렬 중 새 공급 호수 SUM의 PostgreSQL numeric을 Long으로 읽는 오류를 발견해 SQL에서 bigint로 명시했다.
+  추가 전용 개정 행을 UPDATE하던 새 fixture는 INSERT로 고쳤고, 실패 원인은 허용 코드로 설정했다.
+  미지원·프로필 없음과 분석 실패를 구별하도록 분석 실패 fixture의 판정 상품도 개방했다. 해당 회귀 검증은 최종 통과했다.
 
 최신 기준 브랜치 반영 여부:
 
@@ -160,24 +187,22 @@
 - MR 요청 후 원격 develop이 `b584f62`로 갱신되어 다시 rebase했다. OpenAPI 테스트 한 파일의 충돌은
   최신 A3와 기존 목록 검증을 함께 유지하고 경로 수를 8개로 맞춰 해결했다. backend 전체 검사를 다시 실행했다.
   두 기준 사이 AI 변경은 없어 위 AI 검사 결과를 유지하며 중복 실행하지 않았다. FE 변경은 원격 내용을 그대로 반영했다.
+- 계약 정렬 커밋 후 최신 develop `93128e0`(-359 AI 추출·PDF 보완)에 충돌 없이 rebase했다.
+  range-diff로 기존 7개 커밋의 패치가 모두 동일함을 확인했고 AI 의존성·검사를 새 기준에서 다시 실행했다.
 
 ## 5. 남은 것·위험
 
-- 미충족 완료 기준: **01 FE 화면에서 실데이터 표시 확인**. 현재 화면이 목 데이터를 사용하며 이번 승인 범위는
-  backend와 AI 연결이다. BE API의 실데이터 응답은 위 관통 검증으로 확인했고 FE 연결 후 화면 확인이 필요하다.
-- 미완료 연동: 최신 [A11~A13 목표 계약](../../api/notice-analysis-api.md#17-a11-공고-목록)과 현재
-  목록 구현의 입력·응답이 다르다. 예를 들어 `receiptStatus`·`region`·`q`와 현재 `statuses`·`regions`·`keyword`,
-  `NO_RESULT`와 `NONE`, `asOf`·`totalCount`·`assessment`·`receipt` 응답 구조가 일치하지 않는다.
-  FE -327의 A11~A13 호출 코드가 develop에 반영됐으므로 서버 계약을 정렬하고 실제 화면을 검증해야 한다.
-  FE가 호출하는 A13 `GET /api/notices/count`도 현재 구현에 없다.
-- 최신 보안 설정상 목록 API도 로그인이 필요하다. 현재 목록 컨트롤러의 판정 프로필 입력은 임시
-  `X-User-Id`이며 JWT 회원 식별 연동은 남아 있다. 인증 필터를 끈 컨트롤러 테스트와 기존 HTTP 관통 검증으로
-  최신 로그인 흐름의 완성을 주장하지 않는다.
-- AI DB 100건 판정 테스트의 시간 상한 실패는 최신 develop 원본에서도 같은 환경에서 재현됐다.
-  전체 검사 성공·머지 준비 완료 상태가 아니며 성능 원인 확인이 필요하다.
+- 미충족 완료 기준: **01 FE 화면에서 실데이터 표시 확인**. 이번 수정은 backend 계약·AI 연결 범위이며
+  실제 앱 화면의 서버 데이터는 검증하지 않았다. backend JWT·HTTP 계약 검증과 화면 확인은 구분한다.
+- A11~A13 계약 차이·건수 API 누락·JWT 회원 연동은 위 수정과 회귀 검증으로 해소했다.
+  실제 FE 화면의 실데이터 검증과 이번 수정 후 Java→Python 실제 네트워크 관통은 별도로 남아 있다.
+  프로필은 상세 API와 동일한 임시 DevProfileStore를 사용하며 회원 프로필 저장소 교체는 이번 범위가 아니다.
+- AI DB 100건 판정은 앞선 실패 이후 전체 781개가 통과했고 최신 develop 반영 후 801개도 모두 통과했다.
+  시간 초과의 변동 원인을 해결했다고 단정하지 않는다. DB를 포함한 추가 진단 기록은 위 표에 구분했다.
 - 전달 상태: 사용자 요청으로 첫 push를 마쳤고, MR 직전 최신 develop rebase와 위 검사를 다시 수행했다.
-  같은 작업 브랜치를 `--force-with-lease`로 갱신한 뒤 develop 대상 Draft MR을 생성한다.
-  리뷰어는 사용자가 지정한 홍석호(`hongseokhodev`)다. 머지는 사람이 하며 Jira는 진행 중으로 유지한다.
+  MR !104가 생성되어 있다. 사용자 승인한 계약 정렬을 커밋·push하고 검사 결과에 맞춰 MR을 갱신한다.
+  초기 리뷰어는 사용자 지정 홍석호(`hongseokhodev`)였고 최종 MR 조회에서는 `im020418`로 바뀌어 있어
+  기존 MR 설정을 보존한다. 머지는 사람이 하며 Jira는 진행 중으로 유지한다.
 - 후보 전체를 읽는 현재 목록 조회와 결과 필터의 판정 요청량은 대량 데이터 부하 검증을 하지 않았다.
 - 주소·지역 범위를 확실히 읽지 못한 자료는 미확인으로 남는다. 포괄적인 물색형 문구를 전국으로 추정하지 않는다.
 - 배포는 backend 마이그레이션 후 새 AI 적재 코드 순서다. DB 변경에 대한 담당자 머지 승인이 필요하다.
@@ -185,6 +210,8 @@
   최신 반영·검증 결과 갱신은 결과 문서 하나의 별도 커밋으로 기록한다. IDE 연결·보고서는 staging하지 않는다.
 - 앞선 HTTP 검증용 backend·Python API는 종료했고 일회용 DB도 정리했다.
   최신 반영 검증용 `codex-notice353-rebase-test` 역시 ID·이름·라벨을 확인한 뒤 컨테이너와 익명 볼륨을 정리했다.
+- 추가 성능 진단용 `codex-notice353-performance-test`와 최종 계약 검증용 `codex-notice353-contract-test`도
+  동일한 식별 확인 후 컨테이너와 익명 볼륨을 정리했다. 측정·테스트 XML은 무시되는 build 경로에만 남겼다.
 - 사용자 선택으로 SQL 데이터 소스·스키마 진단과 사용자 정의 HTTP 헤더의 IDE 등록은 남겨 두었다.
   운영 DB 연결이나 IDE 전체 검사 비활성화로 경고를 숨기지 않았다.
 
@@ -295,4 +322,40 @@
 
 개별 경로로 add할 파일:
 
+- `docs/result/backend/S15P31A303-353-notice-region-search.md`
+
+## 승인된 추가 커밋 구분 — A11~A13 계약과 JWT 정렬
+
+`fix: [S15P31A303-353] 목록 계약과 JWT 회원 연동 정렬`
+
+사용자가 최신 계약으로 수정 후 검증·커밋·push를 승인했다. 개별 add 경로(삭제 파일 포함):
+
+- `backend/src/main/java/com/oinkoink/domain/judgment/README.md`
+- `backend/src/main/java/com/oinkoink/domain/judgment/application/NoticeJudgmentService.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/README.md`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeFilterOptions.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeListResponse.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeListService.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeSearchQuery.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeCountResponse.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeFilterChoices.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticePageAssembler.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticePageResponse.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/application/NoticeRegionOption.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/domain/ReceiptPeriod.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeCandidate.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeListReader.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/presentation/NoticeListApi.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/presentation/NoticeListController.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/presentation/NoticeListExamples.java`
+- `backend/src/main/java/com/oinkoink/domain/notice/presentation/NoticeSearchRequest.java`
+- `backend/src/test/java/com/oinkoink/domain/judgment/application/NoticeJudgmentRecordTest.java`
+- `backend/src/test/java/com/oinkoink/domain/judgment/application/NoticeJudgmentServiceTest.java`
+- `backend/src/test/java/com/oinkoink/domain/notice/application/NoticeListServiceTest.java`
+- `backend/src/test/java/com/oinkoink/domain/notice/infrastructure/NoticeListReaderTest.java`
+- `backend/src/test/java/com/oinkoink/domain/notice/presentation/NoticeListControllerTest.java`
+- `backend/src/test/java/com/oinkoink/global/config/OpenApiDocumentationTest.java`
+- `docs/api/notice-list-api.md`
+- `docs/conventions/backend/readability.md`
+- `docs/plan/backend/S15P31A303-353-notice-region-search.md`
 - `docs/result/backend/S15P31A303-353-notice-region-search.md`

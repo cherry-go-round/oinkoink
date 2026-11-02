@@ -376,13 +376,15 @@ class NoticeJudgmentRecordTest {
     }
 
     @Test
-    void summariesSkipUnknownVersionsAndClosedProducts() throws IOException {
+    void tokenMemberSummariesSkipUnknownVersionsAndClosedProducts() throws IOException {
         JudgmentDetailResponse expected = readU4Expected();
         BatchItem item = new BatchItem(V1, expected.status(), expected.judged(), expected.notice(), List.of());
         when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.Success<>(item)));
 
+        long memberId = jdbcClient.sql("select member_id from housing.member where kakao_subject='minsu'")
+            .query(Long.class).single();
         List<NoticeJudgmentSummary> summaries = serviceAt(OCT_26)
-            .findNoticeJudgmentSummaries(USER, List.of("NV-NONE-1", V1));
+            .findNoticeJudgmentSummaries(memberId, List.of("NV-NONE-1", V1));
         setJudgmentEnabled(false, OCT_26_EVENING);
         List<NoticeJudgmentSummary> closed = serviceAt(OCT_26_EVENING)
             .findNoticeJudgmentSummaries(USER, List.of(V1, V2));

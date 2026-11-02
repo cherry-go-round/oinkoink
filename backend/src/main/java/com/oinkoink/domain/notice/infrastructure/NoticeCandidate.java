@@ -79,13 +79,20 @@ public record NoticeCandidate(
      * @param applicants 신청 경로별 유형. 같은 유형의 경로가 여러 개일 수 있다
      * @param recruitmentGroups 원문에 명시된 모집 구분 이름
      * @param amounts 공고 기준의 표시용 금액. 개인별 자격·지원 한도를 계산한 값이 아니다
+     * @param totalUnits 모집 그룹의 공급 호수 합. 없으면 공유 물량 중복을 뺀 배정 호수 합이며 미확인이면 null
      */
     public record Recruitment(
         boolean firstCome,
         List<ReceiptPeriod> periods,
         List<Applicant> applicants,
         List<String> recruitmentGroups,
-        Amounts amounts) {
+        Amounts amounts,
+        @Nullable Long totalUnits) {
+
+        public Recruitment(boolean firstCome, List<ReceiptPeriod> periods, List<Applicant> applicants,
+            List<String> recruitmentGroups, Amounts amounts) {
+            this(firstCome, periods, applicants, recruitmentGroups, amounts, null);
+        }
     }
 
     /**

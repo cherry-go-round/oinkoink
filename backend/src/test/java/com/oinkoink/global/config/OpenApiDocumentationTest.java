@@ -38,8 +38,8 @@ class OpenApiDocumentationTest {
         JsonNode document = mapper.readTree(response.body());
         assertThat(document.path("servers").path(0).path("url").asString()).isEqualTo("/");
         JsonNode paths = document.path("paths");
-        // 판정 2개(A1·A2 한 경로 -355, A3 -251) + 인증 4개 + 목록·필터 선택지 2개(-353)
-        assertThat(paths.size()).isEqualTo(8);
+        // 판정 2개(A1·A2 한 경로 -355, A3 -251) + 인증 4개 + 목록·선택지·건수 3개(-353)
+        assertThat(paths.size()).isEqualTo(9);
         assertThat(paths.path("/api/me/assessments/{assessmentId}/conditions").path("get").path("summary").asString())
             .isEqualTo("선택 신청 구분의 조건별 판정(A3)");
         JsonNode assessment = paths.path("/api/me/notices/{noticeId}/assessment");
@@ -49,8 +49,10 @@ class OpenApiDocumentationTest {
             .contains("ASSESSMENT_NOT_FOUND", "NOTICE_NOT_FOUND");
         assertThat(assessment.path("get").path("parameters").toString()).doesNotContain("memberId");
         assertThat(paths.path("/api/notices").path("get").path("parameters").toString())
-            .contains("regions", "results", "includeClosed", "X-User-Id");
+            .contains("region", "receiptStatus", "regionUnknown", "result", "q", "size")
+            .doesNotContain("X-User-Id", "memberId", "includeClosed");
         assertThat(paths.has("/api/notices/filter-options")).isTrue();
+        assertThat(paths.has("/api/notices/count")).isTrue();
         assertThat(paths.path("/api/auth/kakao/authorize-url").path("get").path("summary").asString())
             .isEqualTo("카카오 로그인 주소");
         assertThat(paths.path("/api/auth/kakao/login").path("post").path("summary").asString())

@@ -219,10 +219,62 @@
 
 ## 열린 질문
 
-없음. 사용자 구현 승인에 따라 지역 연결은 DB 함수와 AI 적재 호출로 유지하고,
-목록은 선택적인 `X-User-Id`를 사용한다. 기존 JWT·상세 API는 바꾸지 않는다.
+초기 승인 범위에는 열린 질문이 없었다. 지역 연결은 DB 함수와 AI 적재 호출로 유지한다.
+초기의 선택적 `X-User-Id`·목록 응답 설계는 아래 최신 A11~A13 정렬 승인으로 대체한다. 기존 상세 API는 바꾸지 않는다.
 추가로 다건 요약의 식별 상태 필드 확장도 명시적으로 승인받았다.
 
 2026-11-02 확인: Google Drive의 공유 `Notion 동기화` 폴더에서 통합 기획안 NTC-01·02·03을 확인했다.
 U3 6.2·6.3과 U4 테스트 10의 수용 기준이 통합 원본에 포함되어 있다.
 최근 Jira -353/-249의 목록 판정 실패 정책이 통합 문서의 이전 결과 표시 문구보다 우선한다.
+
+## 머지 준비 재검토 — 최신 A11~A13 정렬 (사용자 승인)
+
+기준은 `origin/develop`의 `b584f62`와 [명세 17~19장](../../api/notice-analysis-api.md#17-a11-공고-목록),
+머지된 FE -327의 `announcements/api.ts`·`types.ts`다. 기존 임시 헤더·목록 계약에 대한 승인을
+아래 새 계약에 대한 승인으로 간주하지 않는다. 사용자가 「최신 계약으로 수정 후 검증·커밋·푸시」를 선택해
+이 절의 설계 변경·검증·커밋·push를 승인했다.
+
+### 확인할 결정
+
+- 목록의 공개 입력·응답을 최신 A11~A13으로 맞추고 임시 `X-User-Id`를 제거한다.
+  목록과 건수는 JWT 회원 식별자를 사용하며 상세 판정과 같은 회원·프로필 조회를 따른다.
+- 기존에 승인한 사용자 해당 유형 칩 정보는 별도 `applicantTypeChips` 필드에 보존한다.
+  최신 FE의 `applicantTypes` 문자열 배열 계약은 유지한다. 지역 공통 스키마와 353 → 351 순서는 유지한다.
+- 351의 관심 지역 저장·지역 목록 API와 -299 상세 전체 구현은 가져오지 않는다.
+  현재 지역 사전의 표시명·정식명·별칭으로 목록의 지역 이름 입력을 변환하되, 옛 광역명만 있는
+  주소를 통합 시·도 전체로 확장하지 않는 기존 적재 정책은 유지한다.
+
+### 할 일 — 파일 단위
+
+- `notice/presentation/NoticeSearchRequest.java`, `NoticeListApi.java`, `NoticeListController.java`:
+  `receiptStatus`·`region`·`regionUnknown`·`applicantType`·`displayType`·`agency`·`result`·`q`·`page`·`size`
+  바인딩과 검증, JWT principal, A13 `GET /api/notices/count`를 구현한다.
+- `notice/application/NoticeSearchQuery.java`, `NoticeListService.java` 및 목록·선택지 응답:
+  A11의 `asOf`·`totalCount`·`regionUnknownCount`·`resultFilter`·카드 구조와 A12 단일 단계 선택지를 제공한다.
+  기존 금액·모집 구분 등 추가 자료의 내부 투영은 무관하게 다시 설계하지 않는다.
+- `notice/domain/ReceiptPeriod.java`, `ReceiptStatus.java`와 `notice/infrastructure/NoticeListReader.java`:
+  날짜만 있는 일정과 시각이 명시된 일정을 구별하고 `dateStatus`·원문 라벨·신청 경로·rounds를 보존한다.
+  공급 호수는 `recruit_group.total_units` 우선, 없으면 `allocation_group_id` 중복을 제외한 물량 합으로 읽는다.
+  일정 미확인은 UPCOMING, 취소는 CLOSED로 분류하며 마감 30일 범위와 고정 정렬을 맞춘다.
+- `judgment/application/NoticeJudgmentService.java`와 연결 테스트:
+  토큰 회원 ID로 조회하는 다건 판정 진입점을 추가하고 기존 상세·내부 계약은 보존한다.
+  프로필이 없으면 NOT_EVALUATED이며 외부 헤더로 다른 프로필을 선택할 수 없게 한다.
+- 목록의 판정 응답·필터: JUDGED일 때만 대표 결과·순위·호수를 제공하고, 분석 실패와 요청 실패를 구별한다.
+  일부 실패는 실패 공고를 NO_RESULT로 두고 정상 결과를 유지한다. 전체 요청 실패일 때만 결과 필터를 끈다.
+- notice 테스트·JWT를 통과하는 HTTP 통합 검증·`OpenApiDocumentationTest.java`:
+  FE의 실제 쿼리와 소비 필드를 검증하고 A13 건수·목록 총건수의 일치를 확인한다.
+- `docs/api/notice-list-api.md`, 기존 계획·결과 문서·MR 본문:
+  구현 계약과 최신 명세를 일치시키고 검증·미충족 완료 기준을 실제 상태로 갱신한다.
+
+### 검증과 완료 판단
+
+- 기존 backend 전체 build와 AI 검사 결과를 구분한다. Java 변경 후 `.\gradlew.bat build`를 실행한다.
+  AI 코드를 바꾸지 않으면 같은 코드에서 수행한 781개 통과 기록을 재사용하며, 변경 시 해당 검사를 다시 한다.
+- 로그인 없이 401, JWT 회원만 사용, `X-User-Id`로 회원 변경 불가, 모르는 코드·범위 밖 size의 400을 확인한다.
+- OPEN·UPCOMING·CLOSED·일정 미확인·취소·순위별 일정·날짜만 있는 일정과 종료 경계를 확인한다.
+- 실제 FE 쿼리의 지역 이름·여러 값·결과·검색으로 요청하고 응답의 필수 필드·타입·null 의미를 대조한다.
+  건수 조회와 목록 총건수, 필터 선택지의 노출 범위와 순서도 확인한다.
+- 판정 정상·프로필 없음·미지원·분석 실패·부분 요청 실패·전체 요청 실패와 사용자 해당 칩을 확인한다.
+- DB 샘플·JWT·Python API를 통한 HTTP 관통 검증을 수행하고 FE 화면에서 검증하지 못한 부분은 남긴다.
+  코드·테스트 검증으로 실제 화면 확인을 대신했다고 기록하지 않는다.
+- 검증 후 변경 파일을 개별 stage하여 커밋·push하고 기존 MR !104를 갱신한다. 담당자 승인과 사람의 머지는 별도다.

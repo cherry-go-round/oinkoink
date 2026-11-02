@@ -6,10 +6,11 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
+import com.oinkoink.domain.notice.domain.ReceiptPeriod;
 import com.oinkoink.domain.notice.domain.ReceiptStatus;
 
 /**
- * 공고 탐색 목록의 한 페이지와 필터·판정 상태.
+ * 공고 탐색 목록의 내부 조립 자료. 공개 HTTP 계약은 {@link NoticePageResponse}다.
  *
  * @param page 0부터 시작하는 페이지 번호
  * @param unknownRegionCount 지역·결과 필터 적용 전, 나머지 조건에 맞는 지역 미확인 공고 수
@@ -65,7 +66,12 @@ public record NoticeListResponse(
         @Nullable LocalDate noticeDate,
         @Nullable String amountBasisLabel,
         @Nullable NoticeJudgmentSummary judgment,
-        @Nullable String processingStatus) {
+        @Nullable String processingStatus,
+        ListingDetails details) {
+    }
+
+    /** 공개 목록 계약에 전달할 원문 일정과 공급 호수. */
+    public record ListingDetails(List<ReceiptPeriod> periods, @Nullable Long totalUnits) {
     }
 
     /** 공통 지역 사전의 5자리 코드와 지역명. 시·도 전체면 district는 null. */
