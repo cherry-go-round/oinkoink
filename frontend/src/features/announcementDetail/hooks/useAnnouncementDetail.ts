@@ -4,10 +4,15 @@ import { getAnalysis, getAnnouncementSummary, getRemovedMyTrackName, updateMyTra
 import type { MockAnalysisScenarioKey } from '../mocks';
 import type { AnalysisResponse, AnnouncementSummary, TrackSelectSheetMode } from '../types';
 
-interface LoadedDetail {
+interface LoadedSummary {
   /** 어떤 요청의 결과인지. 지금 요청과 다르면 아직 불러오는 중이다. */
   requestKey: string;
   summary: AnnouncementSummary | null;
+  error: Error | null;
+}
+
+interface LoadedAnalysis {
+  requestKey: string;
   analysis: AnalysisResponse | null;
   removedTrackName: string | null;
   error: Error | null;
@@ -30,59 +35,80 @@ function getInitialSheetMode(
 
 /**
  * 공고 요약과 내 판정을 불러오고, 「내 분석」에서 보는 신청 유형을 관리한다.
+ * 요약과 판정은 따로 불러, 판정 요청이 실패해도 공고 요약은 그대로 보인다(COM-04).
  * 보는 유형은 `defaultTrack`에서 시작한다. 유형을 바꿔도 다시 불러오지 않는다.
  */
 export function useAnnouncementDetail(noticeId: string, scenario: MockAnalysisScenarioKey) {
-  const [reloadCount, setReloadCount] = useState(0);
-  const [loaded, setLoaded] = useState<LoadedDetail | null>(null);
+  const [summaryReloadCount, setSummaryReloadCount] = useState(0);
+  const [analysisReloadCount, setAnalysisReloadCount] = useState(0);
+  const [loadedSummary, setLoadedSummary] = useState<LoadedSummary | null>(null);
+  const [loadedAnalysis, setLoadedAnalysis] = useState<LoadedAnalysis | null>(null);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [sheetMode, setSheetMode] = useState<TrackSelectSheetMode | null>(null);
   const [pendingNoMatchTrackId, setPendingNoMatchTrackId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const requestKey = `${noticeId}|${scenario}|${reloadCount}`;
+  const summaryKey = `${noticeId}|${summaryReloadCount}`;
+  const analysisKey = `${noticeId}|${scenario}|${analysisReloadCount}`;
 
   useEffect(() => {
     let isCancelled = false;
+    getAnnouncementSummary(noticeId)
+      .then((summary) => {
+        if (!isCancelled) {
+          setLoadedSummary({ requestKey: summaryKey, summary, error: null });
+        }
+      })
+      .catch((error: Error) => {
+        if (!isCancelled) {
+          setLoadedSummary({ requestKey: summaryKey, summary: null, error });
+        }
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [noticeId, summaryKey]);
 
-    Promise.all([
-      getAnnouncementSummary(noticeId),
-      getAnalysis(noticeId, scenario),
-      getRemovedMyTrackName(noticeId, scenario),
-    ])
-      .then(([summary, analysis, removedTrackName]) => {
+  useEffect(() => {
+    let isCancelled = false;
+    Promise.all([getAnalysis(noticeId, scenario), getRemovedMyTrackName(noticeId, scenario)])
+      .then(([analysis, removedTrackName]) => {
         if (isCancelled) {
           return;
         }
-        setLoaded({ requestKey, summary, analysis, removedTrackName, error: null });
+        setLoadedAnalysis({ requestKey: analysisKey, analysis, removedTrackName, error: null });
         setSelectedTrackId(analysis.defaultTrack?.trackId ?? analysis.tracks[0]?.trackId ?? null);
         setSheetMode(getInitialSheetMode(analysis, removedTrackName));
       })
       .catch((error: Error) => {
+        // 판정 요청이 실패하면 이전 판정 결과를 대신 보여 주지 않는다(COM-04).
         if (!isCancelled) {
-          setLoaded((previous) => ({
-            requestKey,
-            summary: previous?.summary ?? null,
-            analysis: previous?.analysis ?? null,
+          setLoadedAnalysis({
+            requestKey: analysisKey,
+            analysis: null,
             removedTrackName: null,
             error,
-          }));
+          });
         }
       });
-
     return () => {
       isCancelled = true;
     };
-  }, [noticeId, scenario, requestKey]);
+  }, [noticeId, scenario, analysisKey]);
 
-  const analysis = loaded?.analysis ?? null;
+  const currentSummary = loadedSummary?.requestKey === summaryKey ? loadedSummary : null;
+  const currentAnalysis = loadedAnalysis?.requestKey === analysisKey ? loadedAnalysis : null;
+  // 다시 부르는 동안에는 이전 요약을 그대로 둔다. 판정은 다시 부르는 동안 비운다.
+  const summary = loadedSummary?.summary ?? null;
+  const analysis = currentAnalysis?.analysis ?? null;
   const selectedTrack = analysis?.tracks.find((track) => track.trackId === selectedTrackId) ?? null;
 
-  const reloadAnalysis = useCallback(() => setReloadCount((count) => count + 1), []);
+  const reloadSummary = useCallback(() => setSummaryReloadCount((count) => count + 1), []);
+  const reloadAnalysis = useCallback(() => setAnalysisReloadCount((count) => count + 1), []);
   const hideToast = useCallback(() => setToastMessage(null), []);
 
   async function applyTrack(trackId: string) {
     const isChange = sheetMode === 'change';
-    // TODO(S15P31A303-179): 실패하면 지정을 되돌리고 오류를 알린다.
+    // TODO(S15P31A303-326): 실패하면 지정을 되돌리고 오류를 알린다.
     await updateMyTrack(noticeId, { trackId });
     setSelectedTrackId(trackId);
     setSheetMode(null);
@@ -109,11 +135,13 @@ export function useAnnouncementDetail(noticeId: string, scenario: MockAnalysisSc
   }
 
   return {
-    summary: loaded?.summary ?? null,
+    summary,
+    isSummaryLoading: currentSummary === null,
+    summaryError: currentSummary?.error ?? null,
     analysis,
-    isLoading: loaded?.requestKey !== requestKey,
-    error: loaded?.requestKey === requestKey ? loaded.error : null,
-    removedTrackName: loaded?.removedTrackName ?? null,
+    isAnalysisLoading: currentAnalysis === null,
+    analysisError: currentAnalysis?.error ?? null,
+    removedTrackName: currentAnalysis?.removedTrackName ?? null,
     selectedTrack,
     sheetMode,
     openChangeSheet: () => setSheetMode('change'),
@@ -125,6 +153,7 @@ export function useAnnouncementDetail(noticeId: string, scenario: MockAnalysisSc
     cancelNoMatchTrack: () => setPendingNoMatchTrackId(null),
     toastMessage,
     hideToast,
+    reloadSummary,
     reloadAnalysis,
   };
 }

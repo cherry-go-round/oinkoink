@@ -1,31 +1,54 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+export interface KeyedRequestState<T> {
+  /** 지금 키의 결과. 불러오는 중이거나 실패했으면 null */
+  data: T | null;
+  /** 지금 키의 요청이 실패했으면 그 오류 */
+  error: Error | null;
+  /** 같은 키로 다시 부른다 */
+  reload: () => void;
+}
 
 /**
- * 요청 키가 바뀔 때마다 `load`를 부르고 결과를 돌려준다. 지금 키의 결과가 오기 전에는 null이다.
+ * 요청 키가 바뀔 때마다 `load`를 부르고 결과를 돌려준다. 지금 키의 결과가 오기 전에는 data가 null이다.
  * 키가 null이면 부르지 않는다. A3·A4·A5 훅이 같이 쓴다.
  */
-export function useKeyedRequest<T>(requestKey: string | null, load: () => Promise<T>): T | null {
-  const [loaded, setLoaded] = useState<{ key: string; data: T } | null>(null);
+export function useKeyedRequest<T>(
+  requestKey: string | null,
+  load: () => Promise<T>,
+): KeyedRequestState<T> {
+  const [reloadCount, setReloadCount] = useState(0);
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    data: T | null;
+    error: Error | null;
+  } | null>(null);
+  const loadKey = requestKey === null ? null : `${requestKey}|${reloadCount}`;
 
   useEffect(() => {
-    if (requestKey === null) {
+    if (loadKey === null) {
       return;
     }
     let isCancelled = false;
     load()
       .then((data) => {
         if (!isCancelled) {
-          setLoaded({ key: requestKey, data });
+          setLoaded({ key: loadKey, data, error: null });
         }
       })
-      // TODO(S15P31A303-179): 실패하면 해당 영역에 다시 시도를 보여 준다. 지금은 그 영역을 비워 둔다.
-      .catch(() => undefined);
+      .catch((error: Error) => {
+        if (!isCancelled) {
+          setLoaded({ key: loadKey, data: null, error });
+        }
+      });
     return () => {
       isCancelled = true;
     };
     // load는 매 렌더 새로 만들어지므로 요청 키가 바뀔 때만 다시 부른다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestKey]);
+  }, [loadKey]);
 
-  return loaded && loaded.key === requestKey ? loaded.data : null;
+  const reload = useCallback(() => setReloadCount((count) => count + 1), []);
+  const current = loaded && loaded.key === loadKey ? loaded : null;
+  return { data: current?.data ?? null, error: current?.error ?? null, reload };
 }

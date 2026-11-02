@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -56,10 +56,10 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const [activeTab, setActiveTab] = useState<DetailTabKey>('analysis');
   const [scenario, setScenario] = useState<MockAnalysisScenarioKey>('ready');
   const detail = useAnnouncementDetail(noticeId, scenario);
-  const { summary, analysis, isLoading, error, selectedTrack } = detail;
-  const conditions = useConditions(selectedTrack?.evaluationId ?? null, scenario);
-  const ranking = useRanking(selectedTrack?.evaluationId ?? null, scenario);
-  const selectionMethods = useSelectionMethods(noticeId, scenario);
+  const { summary, analysis, selectedTrack } = detail;
+  const conditionsRequest = useConditions(selectedTrack?.evaluationId ?? null, scenario);
+  const ranking = useRanking(selectedTrack?.evaluationId ?? null, scenario).data;
+  const selectionMethods = useSelectionMethods(noticeId, scenario).data;
   const selectedMethod =
     selectionMethods?.tracks.find((method) => method.trackId === selectedTrack?.trackId) ?? null;
   // 판정이 없을 때 보여 줄 선정 방식: 기본 경로 → 공고의 첫 경로
@@ -118,7 +118,9 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
         </View>
         <JourneyArea
           track={selectedTrack}
-          conditions={conditions}
+          conditions={conditionsRequest.data}
+          isConditionsFailed={conditionsRequest.error !== null}
+          onConditionsRetryPress={conditionsRequest.reload}
           ranking={ranking}
           method={selectedMethod}
           onConditionInputPress={handleInputPress}
@@ -145,6 +147,37 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
         : null;
   const isAnalysisReady = analysis?.judgmentState === 'READY';
 
+  function handleSummaryRetryPress() {
+    detail.reloadSummary();
+    detail.reloadAnalysis();
+  }
+
+  // 「내 분석」 탭 내용. 판정 요청이 실패하면 공고 요약은 두고 이 자리만 다시 시도로 바꾼다(COM-04).
+  let analysisTabContent: ReactNode;
+  if (!analysis) {
+    analysisTabContent = detail.analysisError ? (
+      <View style={styles.analysisRetry}>
+        {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
+        <Text style={styles.message}>판정 결과를 불러오지 못했어요.</Text>
+        <Button label="다시 시도" size="small" onPress={detail.reloadAnalysis} />
+      </View>
+    ) : (
+      <ActivityIndicator color={colors.textAccent} />
+    );
+  } else if (analysis.judgmentState === 'READY') {
+    analysisTabContent = resultArea;
+  } else {
+    analysisTabContent = (
+      <AnalysisStatePanel
+        analysis={analysis}
+        selectionMethod={noticeMethod}
+        previousResult={resultArea}
+        onRetryPress={detail.reloadAnalysis}
+        onNoticeOpenPress={handleNoticeOpenPress}
+      />
+    );
+  }
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.topBar}>
@@ -158,15 +191,15 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
         </Pressable>
       </View>
 
-      {isLoading && !summary ? (
+      {!summary && detail.isSummaryLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator color={colors.textAccent} />
         </View>
-      ) : error || !summary || !analysis ? (
+      ) : !summary ? (
         <View style={styles.centered}>
           {/* TODO(S15P31A303-204): 공통 오류 화면이 생기면 바꾼다. */}
           <Text style={styles.message}>공고를 불러오지 못했어요.</Text>
-          <Button label="다시 시도" size="small" onPress={detail.reloadAnalysis} />
+          <Button label="다시 시도" size="small" onPress={handleSummaryRetryPress} />
         </View>
       ) : (
         <ScrollView
@@ -176,7 +209,8 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           scrollEventThrottle={16}
         >
           <AnnouncementSummarySection summary={summary} />
-          <AnalysisHeroCard copy={getHeroCopy(analysis)} />
+          {/* 판정이 없어도 자리를 둬서 고정 탭(stickyHeaderIndices 3)의 순서를 지킨다. */}
+          <View>{analysis ? <AnalysisHeroCard copy={getHeroCopy(analysis)} /> : null}</View>
           <View style={styles.switcher}>
             <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={setScenario} />
           </View>
@@ -196,16 +230,8 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           >
             {activeTab !== 'analysis' ? (
               <Text style={styles.message}>다음 작업에서 만들어요.</Text>
-            ) : analysis.judgmentState === 'READY' ? (
-              resultArea
             ) : (
-              <AnalysisStatePanel
-                analysis={analysis}
-                selectionMethod={noticeMethod}
-                previousResult={resultArea}
-                onRetryPress={detail.reloadAnalysis}
-                onNoticeOpenPress={handleNoticeOpenPress}
-              />
+              analysisTabContent
             )}
           </View>
         </ScrollView>
@@ -323,6 +349,11 @@ const styles = StyleSheet.create({
   },
   analysisSections: {
     gap: spacing[32],
+  },
+  analysisRetry: {
+    alignItems: 'center',
+    gap: spacing[12],
+    paddingVertical: spacing[24],
   },
   bottomBar: {
     flexDirection: 'row',

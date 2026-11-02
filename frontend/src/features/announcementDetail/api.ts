@@ -1,9 +1,11 @@
-// 공고 상세 데이터를 가져오는 함수. 지금은 대부분 목 데이터를 Promise로 돌려준다.
-// A5 선정 방식은 공통 호출 함수(`@/api/client`)를 거친다. mock 모드면 src/api/mocks의 JSON이 온다.
-// TODO(S15P31A303-171·179): 같은 반환 타입의 실제 호출로 바꾼다. 화면·훅은 고치지 않는다.
-// 실제 API에는 시나리오 인자가 없다. 목 시나리오를 고르는 개발용 값이다.
+// 공고 상세 데이터를 가져오는 함수.
+// 기본 시나리오(`ready`)의 A1·A2·A3·A5는 공통 호출 함수(`@/api/client`)를 거친다.
+// mock 모드면 src/api/mocks의 응답이, 실 API 모드(EXPO_PUBLIC_USE_MOCK=false)면 서버 응답이 온다.
+// 실제 API에는 시나리오 인자가 없다. 그 밖의 시나리오는 화면 상태를 확인하는 개발용 목 데이터다.
+// TODO(S15P31A303-326·328): 공고 요약·A4·A6도 같은 방식으로 바꾼다.
 
-import { requestApi } from '@/api/client';
+import { ApiError, requestApi } from '@/api/client';
+import { isMockApi } from '@/api/config';
 
 import {
   findMockConditions,
@@ -34,14 +36,34 @@ export async function getAnnouncementSummary(noticeId: string): Promise<Announce
 
 /**
  * 내 판정(A1 `GET /me/notices/{noticeId}/analysis`).
- * 실제로는 404 JUDGMENT_NOT_FOUND면 A2 POST로 판정을 실행한다(명세 1.1).
- * 목: A6로 저장한 경로가 응답에 있으면 서버처럼 `defaultTrack`·`isMyTrack`에 반영한다.
+ * 404 JUDGMENT_NOT_FOUND면 A2 `POST` 같은 경로로 판정을 한 번 실행하고 그 결과를 쓴다(명세 1.1).
  */
 export async function getAnalysis(
   noticeId: string,
   scenario: MockAnalysisScenarioKey,
 ): Promise<AnalysisResponse> {
-  const analysis: AnalysisResponse = mockAnalysisScenarios[scenario].analysis;
+  if (scenario !== 'ready') {
+    return applyMockMyTrack(noticeId, mockAnalysisScenarios[scenario].analysis);
+  }
+  const path = `/me/notices/${encodeURIComponent(noticeId)}/analysis`;
+  let analysis: AnalysisResponse;
+  try {
+    analysis = await requestApi<AnalysisResponse>('GET', path);
+  } catch (error) {
+    if (!(
+      error instanceof ApiError &&
+      error.status === 404 &&
+      error.code === 'JUDGMENT_NOT_FOUND'
+    )) {
+      throw error;
+    }
+    analysis = await requestApi<AnalysisResponse>('POST', path);
+  }
+  return isMockApi ? applyMockMyTrack(noticeId, analysis) : analysis;
+}
+
+/** 목: A6로 저장한 경로가 응답에 있으면 서버처럼 `defaultTrack`·`isMyTrack`에 반영한다. */
+function applyMockMyTrack(noticeId: string, analysis: AnalysisResponse): AnalysisResponse {
   const savedTrackId = savedMyTracks.get(noticeId);
   if (!savedTrackId || !analysis.tracks.some((track) => track.trackId === savedTrackId)) {
     return analysis;
@@ -84,6 +106,12 @@ export async function getConditions(
   evaluationId: string,
   scenario: MockAnalysisScenarioKey,
 ): Promise<ConditionsResponse> {
+  if (scenario === 'ready') {
+    return requestApi<ConditionsResponse>(
+      'GET',
+      `/me/evaluations/${encodeURIComponent(evaluationId)}/conditions`,
+    );
+  }
   return findMockConditions(evaluationId, scenario);
 }
 

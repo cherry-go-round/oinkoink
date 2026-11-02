@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/Button';
 import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -22,8 +23,11 @@ import { RankStep } from './ranking/RankStep';
 
 interface JourneyAreaProps {
   track: AnalysisTrack;
-  /** 보는 경로의 A3·A4와 공고의 A5(이 경로). 불러오는 중이면 null */
+  /** 보는 경로의 A3·A4와 공고의 A5(이 경로). 불러오는 중이거나 실패했으면 null */
   conditions: ConditionsResponse | null;
+  /** A3 요청이 실패했으면 신청 자격 자리에 다시 시도를 보여 준다 */
+  isConditionsFailed?: boolean;
+  onConditionsRetryPress?: () => void;
   ranking: RankingResponse | null;
   method: SelectionMethodTrack | null;
   /** 해당 여부가 MATCH가 아닌 유형이면 신청 자격 자리에 대신 보여 줄 내용(-199) */
@@ -45,6 +49,8 @@ interface StepEntry {
 export function JourneyArea({
   track,
   conditions,
+  isConditionsFailed = false,
+  onConditionsRetryPress,
   ranking,
   method,
   identificationContent,
@@ -83,6 +89,14 @@ export function JourneyArea({
             onInputPress={onConditionInputPress}
             onNoticeOpenPress={onNoticeOpenPress}
           />
+        ) : isConditionsFailed ? (
+          <JourneyStep number={number} state="off" label="신청 자격" isLast={isLast}>
+            {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
+            <View style={styles.retry}>
+              <Text style={styles.retryMessage}>조건별 판정을 불러오지 못했어요.</Text>
+              <Button label="다시 시도" size="small" onPress={onConditionsRetryPress} />
+            </View>
+          </JourneyStep>
         ) : null,
     },
   ];
@@ -198,6 +212,14 @@ const styles = StyleSheet.create({
   },
   sectionDescription: {
     ...textStyles.caption12Regular,
+    color: colors.textSecondary,
+  },
+  retry: {
+    alignItems: 'flex-start',
+    gap: spacing[8],
+  },
+  retryMessage: {
+    ...textStyles.body14Regular,
     color: colors.textSecondary,
   },
 });
