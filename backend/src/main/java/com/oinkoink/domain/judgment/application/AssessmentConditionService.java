@@ -16,7 +16,7 @@ import com.oinkoink.domain.notice.application.NoticeTrackQuery;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeVersionDates;
 
 /**
- * 선택 신청 구분의 조건별 판정(A3, -251, 명세 5장). 저장된 판정 기록만 읽고 판정 API를 부르지 않는다.
+ * 선택 신청 구분의 조건별 판정(A3, -251, 명세 A3). 저장된 판정 기록만 읽고 판정 API를 부르지 않는다.
  */
 @Service
 public class AssessmentConditionService {

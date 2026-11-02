@@ -3,33 +3,10 @@
 
 import type { DateKey } from '@/utils/date';
 
-import type { HomeData, MyApplication, ProgressOption, RegionOption, ScheduleEvent } from './types';
+import type { HomeData, MyApplication, RegionOption, ScheduleEvent } from './types';
 
 /** Figma와 같은 주(2026.10.25–10.31)가 보이도록 오늘을 고정한다. */
 export const MOCK_TODAY: DateKey = '2026-10-28';
-
-const COMPLEX_STEPS = ['신청 완료', '서류제출 대상', '당첨·예비', '계약 완료'];
-const SEARCH_STEPS = ['신청 완료', '입주대상자 선정', '계약 완료'];
-const WAITLIST_STEPS = ['신청 완료', '입주 대기', '계약 완료'];
-
-// Figma 진행 단계 수정 팝오버(`325:92`·`325:124`·`325:156`)의 선택지.
-const COMPLEX_PROGRESS_OPTIONS: ProgressOption[] = [
-  { key: 'applied', label: '신청 완료', stepIndex: 0 },
-  { key: 'documentTarget', label: '서류제출 대상', stepIndex: 1 },
-  { key: 'winner', label: '당첨', stepIndex: 2 },
-  { key: 'reserve', label: '예비입주자', stepIndex: 2 },
-  { key: 'contractCompleted', label: '계약 완료', stepIndex: 3 },
-];
-const SEARCH_PROGRESS_OPTIONS: ProgressOption[] = [
-  { key: 'applied', label: '신청 완료', stepIndex: 0 },
-  { key: 'tenantSelected', label: '입주대상자 선정', stepIndex: 1 },
-  { key: 'contractCompleted', label: '계약 완료', stepIndex: 2 },
-];
-const WAITLIST_PROGRESS_OPTIONS: ProgressOption[] = [
-  { key: 'applied', label: '신청 완료', stepIndex: 0 },
-  { key: 'waiting', label: '입주 대기', stepIndex: 1 },
-  { key: 'contractCompleted', label: '계약 완료', stepIndex: 2 },
-];
 
 // 관심 지역 선택 시트의 시·도 목록. 경기 시·군은 Figma(`305:75`)에 그려진 순서를 따른다.
 // TODO: 지역 목록 API가 생기면 응답으로 바꾼다. 지금은 서울·경기만 시·군·구가 있다.
@@ -126,7 +103,6 @@ const scheduleEvents: ScheduleEvent[] = [
     label: '접수 시작',
     announcementId: 'announcement-gh-happy',
     announcementTitle: '경기행복주택',
-    isScrapped: true,
   },
   {
     id: 'schedule-2',
@@ -134,7 +110,6 @@ const scheduleEvents: ScheduleEvent[] = [
     label: '접수 마감',
     announcementId: 'announcement-gh-happy',
     announcementTitle: '경기행복주택',
-    isScrapped: true,
   },
   {
     id: 'schedule-3',
@@ -142,7 +117,6 @@ const scheduleEvents: ScheduleEvent[] = [
     label: '접수 시작',
     announcementId: 'announcement-sh-youth',
     announcementTitle: '서울 청년 매입임대',
-    isScrapped: false,
   },
   {
     id: 'schedule-4',
@@ -150,7 +124,6 @@ const scheduleEvents: ScheduleEvent[] = [
     label: '서류 제출 마감',
     announcementId: 'announcement-lh-jeju',
     announcementTitle: '제주 청년 매입임대',
-    isScrapped: true,
   },
 ];
 
@@ -159,14 +132,12 @@ const complexApplication: MyApplication = {
   announcementId: 'announcement-lh-jeju',
   agency: 'LH',
   announcementTitle: '제주 청년 매입임대',
-  supplyType: 'complex',
+  statusFlow: 'STANDARD',
   summary: '청년 · 일반공급 · 예상 2순위',
-  steps: COMPLEX_STEPS,
-  progressOptions: COMPLEX_PROGRESS_OPTIONS,
-  progressKey: 'documentTarget',
+  status: 'DOCUMENT_TARGET',
   nextSchedule: { type: 'dated', label: '서류 제출 마감', date: '2026-10-30' },
   isCorrected: true,
-  duplicateNotice: { message: '서류 제출 시 다른 공고 신청이 제한될 수 있어요.' },
+  multipleApplicationNotice: { message: '서류 제출 시 다른 공고 신청이 제한될 수 있어요.' },
 };
 
 const searchApplication: MyApplication = {
@@ -174,14 +145,12 @@ const searchApplication: MyApplication = {
   announcementId: 'announcement-lh-jeonse',
   agency: 'LH',
   announcementTitle: '청년 전세임대',
-  supplyType: 'search',
+  statusFlow: 'HOUSING_SEARCH',
   summary: '입주대상자 선정 · 주택 물색 단계',
-  steps: SEARCH_STEPS,
-  progressOptions: SEARCH_PROGRESS_OPTIONS,
-  progressKey: 'tenantSelected',
+  status: 'HOUSING_SELECTED',
   nextSchedule: { type: 'message', message: '주택을 찾고 계약을 준비해요' },
   isCorrected: false,
-  duplicateNotice: null,
+  multipleApplicationNotice: null,
 };
 
 const waitlistApplication: MyApplication = {
@@ -189,19 +158,17 @@ const waitlistApplication: MyApplication = {
   announcementId: 'announcement-lh-permanent',
   agency: 'LH',
   announcementTitle: '영구임대 대기자 모집',
-  supplyType: 'waitlist',
+  statusFlow: 'WAITLIST',
   summary: '입주 대기 · 계약 안내 전',
-  steps: WAITLIST_STEPS,
-  progressOptions: WAITLIST_PROGRESS_OPTIONS,
-  progressKey: 'waiting',
+  status: 'AWAITING_OCCUPANCY',
   nextSchedule: { type: 'message', message: '계약 일정은 개별 안내예요' },
   isCorrected: false,
-  duplicateNotice: null,
+  multipleApplicationNotice: null,
 };
 
 const contractCompletedApplication: MyApplication = {
   ...complexApplication,
-  progressKey: 'contractCompleted',
+  status: 'CONTRACTED',
   nextSchedule: null,
 };
 
@@ -211,10 +178,8 @@ const baseHomeData: Omit<HomeData, 'myApplications'> = {
     { province: '경기', district: '구리시' },
   ],
   announcementSummary: {
-    beforeReceiptCount: 5,
-    receivingCount: 12,
-    supplyPlanCount: 3,
-    supplyPlanBaseMonth: 10,
+    upcomingCount: 5,
+    openCount: 12,
   },
   scheduleEvents,
 };

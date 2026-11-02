@@ -29,7 +29,7 @@ export function TrackIdentificationBlock({
       return (
         <View style={styles.container}>
           <Text style={styles.result}>공고문 확인이 필요해요</Text>
-          {/* 명세 4장: 사유 칸이 없어 FE 고정 문구를 쓴다. */}
+          {/* 명세 A1·A2: 사유 칸이 없어 FE 고정 문구를 쓴다. */}
           <Text style={styles.description}>
             {'공고에서 이 유형의 조건이 분명하지 않아요.\n공고문을 직접 확인해 주세요.'}
           </Text>

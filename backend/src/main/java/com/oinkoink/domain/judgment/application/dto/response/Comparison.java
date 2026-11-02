@@ -6,7 +6,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 화면 문장을 만들 비교 재료(명세 3장 `comparison`). A1 `blockingConditions`, A3 `conditions`가 같이 쓴다.
+ * 화면 문장을 만들 비교 재료(명세 공통 비교 모델 `comparison`). A1 `blockingConditions`, A3 `conditions`가 같이 쓴다.
  *
  * @param field 비교한 사실 칸. 사용자 값이 사실 칸이 아니면 null
  * @param aggregate 세대원 집계(sum·max·min). 단일 값이면 null

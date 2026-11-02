@@ -25,7 +25,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnitResult;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
 
 /**
- * 판정 기록의 신청 구분 결과 → 명세 5장 조건·순위 묶음·계약 단계 조건(-251). 문장은 만들지 않는다.
+ * 판정 기록의 신청 구분 결과 → 명세 A3 조건·순위 묶음·계약 단계 조건(-251). 문장은 만들지 않는다.
  */
 final class ConditionAssembler {
 

@@ -15,7 +15,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Threshold;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ThresholdRef;
 
 /**
- * 판정 응답의 사유 문구 재료(display) → 명세 3장 비교 재료(-355). A1 blockingConditions·A3 conditions·A4가 같이 쓴다.
+ * 판정 응답의 사유 문구 재료(display) → 명세 공통 비교 모델(-355). A1 blockingConditions·A3 conditions·A4가 같이 쓴다.
  *
  * <p>값은 옮기기만 한다. 화면 문장은 FE가 만든다. 기준표 축 이름은 API 이름 규칙대로 camelCase로 바꾼다.
  */

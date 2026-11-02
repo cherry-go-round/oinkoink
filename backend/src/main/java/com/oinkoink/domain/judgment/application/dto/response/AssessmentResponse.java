@@ -5,9 +5,9 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 공고 판정 조회·실행(A1·A2, -355)의 결과. 명세 `docs/api/notice-analysis-api.md` 4장 모양이다. 화면 문장은 FE가 만든다.
+ * 공고 판정 조회·실행(A1·A2, -355)의 결과. 명세 `docs/api/notice-analysis-api.md` A1·A2 모양이다. 화면 문장은 FE가 만든다.
  *
- * @param assessmentState 판정 처리 상태(명세 14장)
+ * @param assessmentState 판정 처리 상태(명세 Reference · 상태 코드)
  * @param freshness 결과가 지금 기준이면 CURRENT, UPDATING·FAILED에 이전 기록을 함께 내리면 PREVIOUS
  * @param retryAfterSeconds UPDATING일 때만 다시 부를 간격(초)
  * @param failureReason FAILED일 때만 실패 까닭

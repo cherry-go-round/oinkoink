@@ -12,7 +12,7 @@
 | 브랜치·커밋·push·MR | [Git 컨벤션](docs/conventions/git-convention.md) |
 | 티켓 생성·필드·상태·완료 처리 | [Jira 컨벤션](docs/conventions/jira-convention.md) |
 | 계획서·결과 문서 작성 | [계획서 템플릿](docs/templates/plan.md), [결과 문서 템플릿](docs/templates/result.md) |
-| 공고 상세 「내 분석」 화면·API 구현 | [공고 상세 판정·근거 API 명세](docs/api/notice-analysis-api.md) |
+| 화면의 FE-BE API 구현·연동(홈·공고 탐색·공고 상세·내 분석 등) | [FE-BE API 명세](docs/api/notice-analysis-api.md) |
 
 ## 작업 원칙
 

@@ -7,11 +7,13 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { formatMonthDotDay, getDayDiff, type DateKey } from '@/utils/date';
 
-import {
-  CONTRACT_COMPLETED_KEY,
-  type AgencyCode,
-  type MyApplication,
-  type NextSchedule,
+import { getStepIndex, STATUS_FLOWS } from '../statusFlow';
+import type {
+  AgencyCode,
+  HousingApplicationStatus,
+  MyApplication,
+  NextSchedule,
+  TerminationReason,
 } from '../types';
 import { ContractCompleteNotice } from './ContractCompleteNotice';
 import { ProgressEditMenu, type MenuAnchor } from './ProgressEditMenu';
@@ -25,8 +27,10 @@ const AGENCY_LOGOS: Partial<Record<AgencyCode, number>> = {
 interface MyApplicationCardProps {
   application: MyApplication;
   today: DateKey;
-  /** 진행 단계 수정에서 고른 선택지 key. 미선정·취소·포기면 'notSelected'·'canceled'. */
-  onProgressChange: (applicationId: string, progressKey: string) => void;
+  /** 진행 단계 수정에서 고른 신청 상태 */
+  onStatusChange: (applicationId: string, status: HousingApplicationStatus) => void;
+  /** 진행 단계 수정에서 고른 미선정·취소·포기 */
+  onTerminate: (applicationId: string, reason: TerminationReason) => void;
   /** 계약 완료 후 '신청 이력으로 옮기기' */
   onArchive: (applicationId: string) => void;
 }
@@ -35,17 +39,17 @@ interface MyApplicationCardProps {
 export function MyApplicationCard({
   application,
   today,
-  onProgressChange,
+  onStatusChange,
+  onTerminate,
   onArchive,
 }: MyApplicationCardProps) {
   const stepEditButtonRef = useRef<View>(null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
 
   const agencyLogo = AGENCY_LOGOS[application.agency];
-  const currentStepIndex =
-    application.progressOptions.find((option) => option.key === application.progressKey)
-      ?.stepIndex ?? 0;
-  const isContractCompleted = application.progressKey === CONTRACT_COMPLETED_KEY;
+  const statusFlow = STATUS_FLOWS[application.statusFlow];
+  const currentStepIndex = getStepIndex(application.statusFlow, application.status);
+  const isContractCompleted = application.status === 'CONTRACTED';
 
   function handleStepEditPress() {
     stepEditButtonRef.current?.measureInWindow((x, y, width, height) => {
@@ -53,9 +57,14 @@ export function MyApplicationCard({
     });
   }
 
-  function handleProgressSelect(progressKey: string) {
+  function handleStatusSelect(status: HousingApplicationStatus) {
     setMenuAnchor(null);
-    onProgressChange(application.id, progressKey);
+    onStatusChange(application.id, status);
+  }
+
+  function handleTerminate(reason: TerminationReason) {
+    setMenuAnchor(null);
+    onTerminate(application.id, reason);
   }
 
   return (
@@ -82,7 +91,7 @@ export function MyApplicationCard({
       <Text style={styles.summary}>{application.summary}</Text>
 
       <View style={styles.steps}>
-        {application.steps.map((step, index) => {
+        {statusFlow.steps.map((step, index) => {
           const isReached = index <= currentStepIndex;
           const isCurrent = index === currentStepIndex;
           return (
@@ -120,13 +129,15 @@ export function MyApplicationCard({
         </View>
       )}
 
-      {!isContractCompleted && application.duplicateNotice !== null && (
-        <View style={styles.duplicateNotice}>
-          <Text style={styles.duplicateNoticeTitle}>중복신청 안내</Text>
-          <Text style={styles.duplicateNoticeMessage}>{application.duplicateNotice.message}</Text>
+      {!isContractCompleted && application.multipleApplicationNotice !== null && (
+        <View style={styles.multipleApplicationNotice}>
+          <Text style={styles.multipleApplicationNoticeTitle}>중복신청 안내</Text>
+          <Text style={styles.multipleApplicationNoticeMessage}>
+            {application.multipleApplicationNotice.message}
+          </Text>
           {/* TODO: 제한 내용 화면(DUP-01, S15P31A303-213)이 생기면 연결한다. */}
           <Pressable accessibilityRole="link">
-            <Text style={styles.duplicateNoticeLink}>제한 내용 확인 ›</Text>
+            <Text style={styles.multipleApplicationNoticeLink}>제한 내용 확인 ›</Text>
           </Pressable>
         </View>
       )}
@@ -134,9 +145,10 @@ export function MyApplicationCard({
       {menuAnchor !== null && (
         <ProgressEditMenu
           anchor={menuAnchor}
-          options={application.progressOptions}
-          selectedKey={application.progressKey}
-          onSelect={handleProgressSelect}
+          options={statusFlow.options}
+          selectedStatus={application.status}
+          onStatusSelect={handleStatusSelect}
+          onTerminate={handleTerminate}
           onClose={() => setMenuAnchor(null)}
         />
       )}
@@ -244,21 +256,21 @@ const styles = StyleSheet.create({
     height: sizes.iconSmall,
   },
   // 하늘색(color/bg/info): 사용자가 확인할 일이 있는 안내.
-  duplicateNotice: {
+  multipleApplicationNotice: {
     gap: fineSpacing[6],
     padding: spacing[12],
     borderRadius: radius[10],
     backgroundColor: colors.bgInfo,
   },
-  duplicateNoticeTitle: {
+  multipleApplicationNoticeTitle: {
     ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
-  duplicateNoticeMessage: {
+  multipleApplicationNoticeMessage: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
-  duplicateNoticeLink: {
+  multipleApplicationNoticeLink: {
     ...textStyles.caption11Medium,
     color: colors.textSecondary,
   },

@@ -1,7 +1,7 @@
 package com.oinkoink.domain.judgment.application.dto.response;
 
 /**
- * 처음 화면에 보여 줄 신청 구분(명세 4장 `defaultTrack`).
+ * 처음 화면에 보여 줄 신청 구분(명세 A1·A2 `defaultTrack`).
  */
 public record DefaultTrack(String trackId, Source source) {
 

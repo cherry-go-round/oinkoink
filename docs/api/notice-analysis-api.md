@@ -1,19 +1,24 @@
 # S0 공고 상세 · 판정·근거 API 요약 명세
 
 - 버전: v0.3
-- 기준일: 2026-10-30 (11/02 이름 변경 반영)
-- 대상: 공고 상세 「내 분석」 화면(기획 4.3·4.5·4.6·4.8 부분)의 FE-BE API, 공고 첨부(NTC-07, A10), 공고 목록(NTC-01~03, A11~A13), 공고 상세 공고 정보(NTC-04, A14~A16)
+- 기준일: 2026-10-30 (11/02 이름 변경 반영, 11/02 Notion 구조로 재배치·홈 추가)
+- 대상: 공고 탐색(NTC-01~03, A11~A13), 공고 상세(NTC-04, A14~A16), 내 분석(기획 4.3·4.5·4.6·4.8, A1~A6), 근거·원문(A7~A10), 임대조건·계산(NTC-05·06, A17~A19), 홈(NTC-03·APP-05·PRE-04, A20~A22)의 FE-BE API
+- 원본: Notion 「FE-BE API 명세서(11/02)」. 구조는 Notion과 같게 두고, 저장소에서 먼저 바뀐 내용(BE 구현 반영분 등)은 Notion에도 옮긴다
 
 ## 사용 원칙
 
-- 이 문서는 공고 상세 「내 분석」 구현에 사용하는 FE-BE API 계약의 기준이다.
+- 이 문서는 FE-BE API 계약의 기준이다. 구현하려는 화면·기능은 [빠른 탐색](#빠른-탐색)에서 찾는다.
 - 엔드포인트·필드·코드 이름은 FE와 BE가 합의했다. 바뀌는 내용이 생기면 그때그때 공유하고, 공유된 변경은 이 파일에 반영한다.
 - 화면 문구나 화면 구조를 이 문서와 똑같이 맞추라는 뜻은 아니다. 해당 화면을 실제 데이터로 구현할 수 있는지 확인하는 기준으로 쓴다.
 - BE 구현·저장 구조와 맞지 않거나 더 적절한 방식이 있으면 이 문서를 고치고 변경 사항을 공유한다.
-- [결정 기록](#16-결정-기록)의 "답변에서 새로 나온 것"과 본문의 `검토 필요`·`미정` 항목은 확정 전에 추측으로 구현하지 않고 담당자에게 묻는다.
+- [결정 기록](#reference--결정-기록)의 "답변에서 새로 나온 것"과 본문의 `검토 필요`·`미정` 항목은 확정 전에 추측으로 구현하지 않고 담당자에게 묻는다.
 - 이 문서는 목표 계약이다. 현재 백엔드 구현(예: `GET /api/notices/{noticeVersionId}/judgment`)과 경로·응답 모양이 다를 수 있다.
 
 이 버전은 **화면 문장은 FE가 생성한다**는 결정과 추출·판정 담당 답변(10/30)을 반영했다.
+
+---
+
+## 변경 이력
 
 ### v0.3에서 바뀐 것
 
@@ -29,7 +34,7 @@
 
 ### 11/02 용어사전·추출 코드에 맞춘 것
 
-BE 구현 전 이름 변경이다. 용어는 [0.1](#01-용어) 참고.
+BE 구현 전 이름 변경이다. 용어는 [용어](#용어) 참고.
 
 - 자격 판정 이름을 용어사전 영문(Assessment)으로 통일: `/analysis` → `/assessment`, `/me/evaluations/{evaluationId}` → `/me/assessments/{assessmentId}`, `judgmentState` → `assessmentState`, `JUDGMENT_NOT_FOUND` → `ASSESSMENT_NOT_FOUND`, `EVALUATION_NOT_FOUND` → `ASSESSMENT_RECORD_NOT_FOUND`. 용어사전의 「공고 분석 결과」(공고 추출 결과)와 이름이 겹치지 않게 했다
 - 「신청 경로」·「경로」·「유형」을 용어사전의 「신청 구분」으로 통일. 필드 이름 `track`은 유지
@@ -48,9 +53,15 @@ BE 구현 전 이름 변경이다. 용어는 [0.1](#01-용어) 참고.
 
 Notion 명세서의 A11~A13 공고 목록(NTC-01~03)과 A14~A16 공고 상세(NTC-04: 요약·모집단위·일정)를 17~22장으로 옮겼다. Notion은 결정 기록 장이 없어 같은 내용이 16~21장이다. 모든 API는 로그인 필요다. 접수 상태 코드 `UPCOMING`·`OPEN`·`CLOSED`와 기준 시각 `asOf`(D-day는 FE 계산)는 A11·A14가 같이 쓴다. NTC-05·06(임대조건·보증금 전환)은 Notion에서 완성된 뒤 옮긴다.
 
+### 11/02 Notion 구조로 재배치·임대조건·홈 추가 (-361)
+
+- Notion 구조 변경에 맞춰 장 번호를 없애고 「빠른 탐색」(화면·기능별 영역 표)·A번호 섹션·Reference로 재배치했다. 다른 문서·코드 주석의 「n장」 참조는 A번호나 섹션 이름으로 바꿨다
+- Notion에만 있던 A17 임대조건·A18 보증금 전환·A19 전세임대 예상 금액(NTC-05·06)을 옮겼다. BE 티켓은 -299(임대조건)·-314(계산)
+- 홈 A20 공고 건수·A21 공고 일정·A22 신청 기록 카드 추가(NTC-03·APP-05·PRE-04). 다른 화면처럼 컴포넌트별로 나눴다. 구현된 홈 화면(-195) 기준이고 스크랩·공급계획은 뺐다. 관심 지역은 기기에 저장하고 `region`으로 보낸다. BE 티켓은 -247
+
 ---
 
-## 0. 담당 표기
+## 담당 표기
 
 | 표기 | 의미 |
 | --- | --- |
@@ -61,7 +72,9 @@ Notion 명세서의 A11~A13 공고 목록(NTC-01~03)과 A14~A16 공고 상세(NT
 | `FE` | 코드·값을 화면 표기로 바꾸고 문장을 생성 |
 | `검토 필요` | 담당자 검토 또는 관련 데이터 확인이 필요한 항목 |
 
-## 0.1 용어
+---
+
+## 용어
 
 API 이름은 용어사전의 뜻을 따른다.
 
@@ -72,7 +85,24 @@ API 이름은 용어사전의 뜻을 따른다.
 | `noticeDate` | 공고일(Notice Date) | 날짜다. 판본인 공고 버전과 다르다 |
 | `linkAction` | 없음(화면 연결 동작) | 추가 질문·근거 보기로 잇는 값. 용어사전의 「다음 행동」(신청 상태별 할 일 안내)과 다르다 |
 
-## 1. 전체 API 구조
+---
+
+## 빠른 탐색
+
+> **이 문서는 A번호 순서로 읽는 문서가 아니다.**
+>
+> 먼저 아래에서 구현하려는 화면·기능을 찾고 → 해당 API 상세로 이동한다. 상태 코드·오류·공통 비교 구조는 필요할 때 **Reference**를 본다.
+
+| 영역 | 화면/기능 | API |
+| --- | --- | --- |
+| **홈** | 내게 맞는 공고 건수·공고 일정·내 공고 | `A20` · `A21` · `A22` |
+| **공고 탐색** | 목록·검색·필터 | `A11` · `A12` · `A13` |
+| **공고 상세** | 기본 정보·모집단위·일정 | `A14` · `A15` · `A16` |
+| **내 분석** | 판정 조회·실행·조건·순위·신청 구분 | `A1` · `A2` · `A3` · `A4` · `A5` · `A6` |
+| **근거·원문** | 판정 근거·공고 근거·파일 | `A7` · `A8` · `A9` · `A10` |
+| **임대조건·계산** | 임대조건·보증금 전환·전세임대 예상 금액 | `A17` · `A18` · `A19` |
+
+### 전체 Endpoint 목록
 
 | ID | Method | Endpoint | 역할 |
 | --- | --- | --- | --- |
@@ -92,8 +122,14 @@ API 이름은 용어사전의 뜻을 따른다.
 | A14 | `GET` | `/notices/{noticeId}` | 공고 상세 요약·접수 정보·취소 상태 (NTC-04) |
 | A15 | `GET` | `/notices/{noticeId}/recruit-units` | 주택 탭 모집단위 목록 (NTC-04) |
 | A16 | `GET` | `/notices/{noticeId}/schedule` | 일정·서류 탭 공고 일정 (NTC-04) |
+| A17 | `GET` | `/notices/{noticeId}/rent-conditions` | 주택 상세 임대조건 표 (NTC-05) |
+| A18 | `GET` | `/notices/{noticeId}/rent-conditions/{rentConditionId}/conversion` | 보증금 전환 계산 (NTC-06) |
+| A19 | `GET` | `/notices/{noticeId}/jeonse-estimate` | 전세임대 예상 금액 계산 (NTC-06) |
+| A20 | `GET` | `/me/home/notice-counts` | 홈 「내게 맞는 공고」 접수 예정·접수 중 건수 (NTC-03) |
+| A21 | `GET` | `/me/home/schedules` | 홈 공고 일정 주간 달력 (PRE-04) |
+| A22 | `GET` | `/me/home/applications` | 홈 「내 공고」 진행 중 신청 기록 카드 (APP-05·DUP-01) |
 
-### 1.1 기본 호출 흐름
+### 내 분석 호출 흐름
 
 ```text
 공고 상세 진입
@@ -136,7 +172,7 @@ A10 notice files
 A9 files/access
 ```
 
-### 1.2 핵심 원칙
+### 내 분석 핵심 원칙
 
 ```text
 판정 계산 = 공고당 한 번
@@ -156,11 +192,25 @@ A5/A8 = 공고 데이터
 
 선정 방식과 신청 구분/선정 방식 근거는 사용자 판정과 무관하다.
 
+### 홈 호출 구성
+
+홈(-195)은 컴포넌트마다 API를 따로 부른다. 홈 진입 때 셋을 동시에 부르고, 하나가 실패하면 그 컴포넌트만 「다시 시도」를 띄운다.
+
+| 컴포넌트(화면 이름) | API | 다시 부르는 때 |
+| --- | --- | --- |
+| 「내게 맞는 공고」 접수 전·접수 중 | `A20` | 홈 진입·탭 복귀·관심 지역 「적용」 후 |
+| 「공고 일정」 주간 달력 | `A21` | 위와 같음 + 다른 주로 넘길 때 |
+| 「내 공고」 | `A22` | 홈 진입·탭 복귀·신청 상태 변경(-186) 성공 후 |
+
+- 관심 지역은 서버에 저장하지 않고 FE가 기기에 저장한다. A20·A21에 `region`으로 보낸다(A11과 같은 지역 이름, 같은 이름 반복). 전국이거나 관심 지역이 없으면 보내지 않는다(거르지 않음). 관심 지역 선택 시트의 시·도/시·군·구 목록은 -351 API다
+- 신청 상태 변경·「신청 이력으로 옮기기」는 -186 API다. 이 문서에서 정의하지 않는다
+- -247의 「Home API 한 번 호출」 대신 다른 화면처럼 컴포넌트별로 나눴다
+
 ---
 
-## 2. A3/A4 조회 단위
+## A3/A4 조회 단위
 
-**A안으로 정했다(-352).** 판정 기록은 공고당 한 행이고 모든 신청 구분의 결과가 그 안에 있다. 그래서 `assessmentId`는 기록 ID와 신청 구분 ID를 이은 문자열이다(4장 `assessmentId`). FE -325·-326이 이 경로로 연동했다.
+**A안으로 정했다(-352).** 판정 기록은 공고당 한 행이고 모든 신청 구분의 결과가 그 안에 있다. 그래서 `assessmentId`는 기록 ID와 신청 구분 ID를 이은 문자열이다(A1·A2 `assessmentId`). FE -325·-326이 이 경로로 연동했다.
 
 ### A안 — 채택
 
@@ -189,11 +239,11 @@ GET /me/assessments/{청년 assessmentId}/ranking
 
 ---
 
-## 3. 공통: 화면 문장을 만들기 위한 비교 재료
+## Reference · 공통 비교 모델
 
 A1 `blockingConditions[]`와 A3 `conditions[]`에서 사용하는 공통 구조다.
 
-### 3.1 `comparison`
+### `comparison`
 
 ```json
 {
@@ -228,7 +278,7 @@ A1 `blockingConditions[]`와 A3 `conditions[]`에서 사용하는 공통 구조�
 | `userValue` | `AI` | 판정에 실제 사용한 사용자 값 |
 | `baseDate` | `AI/판정 기록` | 이 조건에 사용한 기준일. `kind`: `NOTICE_DATE` / `FIXED` / `APPLY_DATE` |
 
-### 3.2 `threshold.op`
+### `threshold.op`
 
 추출 쪽 조건식 표기를 그대로 쓴다.
 
@@ -254,7 +304,7 @@ in      → 값 중 하나
 
 `in` 조건은 `{op: "in", value: [...]}`로 온다(판정 담당 확인 10/30).
 
-### 3.3 `threshold.unit`
+### `threshold.unit`
 
 추출 쪽 조건식 표기를 그대로 쓴다. 숫자가 아닌 값(날짜·지역·참거짓 등)은 단위가 없다(`null`).
 
@@ -287,7 +337,7 @@ null      + false    → 대상 항목별 문구 (예: HOUSING이면 "무주택"
 >
 > 날짜 차(`date_diff`) 꼴로 추출된 규칙은 `userValue`에 계산된 만 나이가 들어온다.
 
-### 3.4 `threshold.ref`
+### `threshold.ref`
 
 비교에 실제 사용한 숫자뿐 아니라 **그 숫자가 어디에서 나온 기준인지** 보여 주기 위한 값.
 
@@ -313,7 +363,7 @@ FE:
 >
 > 기준 종류·%를 따로 담는 칸은 아직 없고, 기준표 원문 이름에 그대로 들어 있다. 우선 원문 이름을 쓰고, 칸 추가는 BE·AI 논의 후 반영한다.
 
-### 3.5 여러 비교를 묶은 규칙 — `parts[]`
+### 여러 비교를 묶은 규칙 — `parts[]`
 
 규칙 하나가 비교 여러 개를 묶으면 사용한다.
 
@@ -354,7 +404,9 @@ FE:
 
 ---
 
-## 4. A1 · A2 판정 조회 / 실행
+> **내 분석** · 판정 조회·실행, 조건·순위·가점, 내 신청 구분과 선정 방식을 다룬다.
+
+## A1 · A2 판정 조회 / 실행
 
 ### Endpoint
 
@@ -535,7 +587,7 @@ FE는 현재 신청 구분과 전환 신청 구분의 `supplyClass` 등을 이�
 
 > **추출이 ID를 채우기 전까지 `null` (-352)**
 >
-> 지금 추출 값 `selection_method.rejected_transfer`는 원문 문자열이라 `trackId`로 확실히 잇지 못한다. 추출 코드가 같은 공급대상의 일반공급 신청 구분 ID를 `selection_method.rejected_transfer_track_id`(`AT-…`)에 채우고(AI 304, 데이터는 337 재적재 뒤), BE가 그 ID를 `trackId`로 바꾼다(16장). 못 찾으면 `null`이고, FE는 `null`이면 전환 안내를 보이지 않는다.
+> 지금 추출 값 `selection_method.rejected_transfer`는 원문 문자열이라 `trackId`로 확실히 잇지 못한다. 추출 코드가 같은 공급대상의 일반공급 신청 구분 ID를 `selection_method.rejected_transfer_track_id`(`AT-…`)에 채우고(AI 304, 데이터는 337 재적재 뒤), BE가 그 ID를 `trackId`로 바꾼다(결정 기록). 못 찾으면 `null`이고, FE는 `null`이면 전환 안내를 보이지 않는다.
 
 #### `blockingConditions[]`
 
@@ -592,15 +644,15 @@ FE 고정 문구:
 | 확인 사항 | 담당 | 상태 |
 | --- | --- | --- |
 | POST 동기/비동기 | `BE` | 동기 (-352) |
-| `404 ASSESSMENT_NOT_FOUND`를 주는 정확한 재사용 기준 | `BE` | 재사용 키 (-352, 4장 역할) |
+| `404 ASSESSMENT_NOT_FOUND`를 주는 정확한 재사용 기준 | `BE` | 재사용 키 (-352, A1·A2 역할) |
 | 동시 POST 중복 생성 방지 | `BE` | v1은 중복 기록 허용 (-352) |
 | `NO_MATCH` 신청 구분을 지정했을 때 세부 판정 | `BE` | 기록이 있으면 `assessmentId`를 줌 (-352) |
 | 유형 구분 조건(`type_condition`) 추출. 지금 샘플 4개는 모두 비어 있어, 채워지기 전까지는 실제 응답에서 `NO_MATCH`가 거의 나오지 않는다 | `AI(추출)` | 추출 진행 중 |
-| `rejected_transfer_track_id`를 `autoTransferTrackId`로 변환 | `BE + AI` | 추출 코드가 ID를 채우고(AI 304, 데이터는 337 재적재 뒤) BE가 `trackId`로 바꿈. 그전 `null` (16장) |
+| `rejected_transfer_track_id`를 `autoTransferTrackId`로 변환 | `BE + AI` | 추출 코드가 ID를 채우고(AI 304, 데이터는 337 재적재 뒤) BE가 `trackId`로 바꿈. 그전 `null` (결정 기록) |
 
 ---
 
-## 5. A3 조건별 판정
+## A3 조건별 판정
 
 ### Endpoint
 
@@ -610,7 +662,7 @@ GET /me/assessments/{assessmentId}/conditions
 
 > **A안 (-352)**
 >
-> 선택한 신청 구분의 `assessmentId`를 사용한다(2장, 4장 `assessmentId`).
+> 선택한 신청 구분의 `assessmentId`를 사용한다(A3/A4 조회 단위, A1·A2 `assessmentId`).
 
 ### 역할
 
@@ -756,9 +808,9 @@ DISABLED · CHILDREN · CONTRACT_HISTORY · SUBSCRIPTION
 | `POINTS_…` | 가점 항목 (A4) |
 | `OTHER_…` | "기타" + `subjectLabel` |
 
-별도 칸(`topic_code`)을 두기로 했다(-352, 16장). 판정 응답 `Condition.topic_code`가 들어오기 전까지는 규칙 `natural_key`의 마지막 조각이 이 코드다.
+별도 칸(`topic_code`)을 두기로 했다(-352, 결정 기록). 판정 응답 `Condition.topic_code`가 들어오기 전까지는 규칙 `natural_key`의 마지막 조각이 이 코드다.
 
-> **`INCOME_ASSET` 결정 필요**: 지금 추출은 소득·자산·자동차를 묶은 규칙을 `INCOME`으로 낸다. `INCOME_ASSET`을 쓰려면 추출 지시를 고치거나, 명세에서 뺀다(16장).
+> **`INCOME_ASSET` 결정 필요**: 지금 추출은 소득·자산·자동차를 묶은 규칙을 `INCOME`으로 낸다. `INCOME_ASSET`을 쓰려면 추출 지시를 고치거나, 명세에서 뺀다(결정 기록).
 
 ### `causeMembers[]`
 
@@ -853,16 +905,16 @@ Python 판정 응답의 `missing_fields`는 세대원 칸이면 `M1.monthly_inco
 | 확인 사항 | 담당 | 상태 |
 | --- | --- | --- |
 | A안(신청 구분별) / B안(공고 전체) 조회 단위 | `BE + FE` | A안 (-352) |
-| `itemCode`를 rule의 별도 칸(`topic_code`)으로 둘지 (목록은 229에서 확정) | `BE + AI` | 둔다. 판정 응답 `Condition.topic_code`로 받음 (16장) |
+| `itemCode`를 rule의 별도 칸(`topic_code`)으로 둘지 (목록은 229에서 확정) | `BE + AI` | 둔다. 판정 응답 `Condition.topic_code`로 받음 (결정 기록) |
 | `comparison.field` 사실 칸 이름 | `AI·BE` | U1 확인 후 반영 |
-| 기준표에 기준 종류·% 칸 추가 | `BE + AI` | 1차에 두지 않음, 원문 이름 정리만 (16장) |
+| 기준표에 기준 종류·% 칸 추가 | `BE + AI` | 1차에 두지 않음, 원문 이름 정리만 (결정 기록) |
 | `topic_code` 칸이 생기면 판정 응답 Condition에도 실음 (판정 담당 확인) | `AI(판정)` | 칸이 생긴 뒤 |
 | 세대원 `member_id` → `relation` 변환 | `BE` | 가능 (-352) |
 | `checkGuide` 원문 출처 | `BE` | v1 `null`, -309에서 정함 (-352) |
 
 ---
 
-## 6. A4 순위 · 가점
+## A4 순위 · 가점
 
 ### Endpoint
 
@@ -1017,7 +1069,7 @@ FE:
 
 ---
 
-## 7. A5 선정 방식
+## A5 선정 방식
 
 ### Endpoint
 
@@ -1080,7 +1132,7 @@ A5 호출 시 Python 판정은 실행하지 않는다. 이미 추출되어 DB에
 | `rankLevels[].labels` | `추출 DB` | 그 순위를 주는 규칙(`ASSIGN_RANK`)의 원문 표기. 한 순위에 규칙이 여럿일 수 있어 순위별로 묶는다(예: 제주 1순위 = 수급자 + 차상위) |
 | `tieBreakerSourceText` | `추출 DB` | 동점 처리 원문 그대로 |
 | `priorityRatio` | `추출 DB` | 우선공급 비율 |
-| `shortfallTransferTrackId` | `DB + BE` | 미달 물량 전환 대상의 `trackId`. 추출이 ID를 채우기 전까지 `null`. 방식은 4장 `autoTransferTrackId`와 같다(-352) |
+| `shortfallTransferTrackId` | `DB + BE` | 미달 물량 전환 대상의 `trackId`. 추출이 ID를 채우기 전까지 `null`. 방식은 A1·A2 `autoTransferTrackId`와 같다(-352) |
 | `waitlistValidity.value` | `추출 DB` | 유효기간 값 |
 | `waitlistValidity.unit` | `추출 DB` | `DAYS` / `WEEKS` / `MONTHS` / `YEARS` |
 | `waitlistValidity.startEvent` | `추출 DB` | 기간 시작 시점. 일정 이벤트 코드와 같다(예: `WINNER_ANNOUNCE` 당첨·예비입주자 발표) |
@@ -1123,13 +1175,13 @@ FE:
 
 | 확인 사항 | 담당 | 상태 |
 | --- | --- | --- |
-| 선정 단계 코드 목록을 고정 관리할지 (`selection_method` 추출은 230 범위) | `BE + AI` | 고정, 8개 (16장) |
-| `shortfall_transfer_track_id`를 `shortfallTransferTrackId`로 연결 | `BE + AI` | 추출 코드가 ID를 채우고(AI 304, 데이터는 337 재적재 뒤) BE가 `trackId`로 바꿈. 그전 `null` (16장) |
-| `stepCodes`가 원문 순서인지 | `AI(추출)` | 확인 필요 (16장) |
+| 선정 단계 코드 목록을 고정 관리할지 (`selection_method` 추출은 230 범위) | `BE + AI` | 고정, 8개 (결정 기록) |
+| `shortfall_transfer_track_id`를 `shortfallTransferTrackId`로 연결 | `BE + AI` | 추출 코드가 ID를 채우고(AI 304, 데이터는 337 재적재 뒤) BE가 `trackId`로 바꿈. 그전 `null` (결정 기록) |
+| `stepCodes`가 원문 순서인지 | `AI(추출)` | 확인 필요 (결정 기록) |
 
 ---
 
-## 8. A6 내 신청 구분 지정
+## A6 내 신청 구분 지정
 
 ### Endpoint
 
@@ -1169,7 +1221,9 @@ Python 호출 없음.
 
 ---
 
-## 9. A7 내 판정 근거
+> **근거 · 원문** · 판정 근거, 공고 근거, 첨부 파일과 원문 접근을 다룬다.
+
+## A7 내 판정 근거
 
 ### Endpoint
 
@@ -1208,7 +1262,7 @@ Python 재호출 없음.
 
 ---
 
-## 10. A8 공고 근거
+## A8 공고 근거
 
 ### Endpoint
 
@@ -1243,7 +1297,7 @@ A8은 **항상 현재 공고 버전**으로 찾는다(-352). 공고 데이터라
 
 ---
 
-## 11. A7 / A8 공통 Response
+## A7 / A8 공통 Response
 
 ```json
 {
@@ -1291,7 +1345,7 @@ A8은 **항상 현재 공고 버전**으로 찾는다(-352). 공고 데이터라
 | `sectionLabel` | `DB + BE` | 원문 섹션 |
 | `quote` | `DB` | 원문 인용 그대로 |
 | `location` | `DB/추출` | 뷰어 위치 |
-| `openAction` | `BE` | 파일 형식에 따른 열기 방식. 값은 13장 A10 참고 |
+| `openAction` | `BE` | 파일 형식에 따른 열기 방식. 값은 A10 참고 |
 
 ### `document.kind` · `document.format`
 
@@ -1380,7 +1434,7 @@ A8은 **항상 현재 공고 버전**으로 찾는다(-352). 공고 데이터라
 
 ---
 
-## 12. A9 파일 열기
+## A9 파일 열기
 
 ### Endpoint
 
@@ -1409,13 +1463,13 @@ A7/A8의 아래 값을 이용한다.
 
 A10에서 `openAction`이 `PDF_VIEWER`·`DOWNLOAD`인 파일만 A9를 부른다. `EXTERNAL_LINK`는 A10의 `sourceUrl`을 바로 연다.
 
-응답 JSON은 「기존 NTC-API-07」 정의를 확인한 뒤 정리한다(`검토 필요`, 13장 추가 확인).
+응답 JSON은 「기존 NTC-API-07」 정의를 확인한 뒤 정리한다(`검토 필요`, A10 추가 확인).
 
 Python 판정과 관계 없음.
 
 ---
 
-## 13. A10 공고 첨부 목록
+## A10 공고 첨부 목록
 
 ### Endpoint
 
@@ -1476,7 +1530,7 @@ GET /notices/{noticeId}/files
 | --- | --- | --- |
 | `noticeDate` | `DB` | 현재 공고 버전의 공고일. 화면 “현재 버전 · 2026.10.16” |
 | `files[].fileId` | `DB` | 문서 ID. A9에 넘긴다. A7·A8 `document.fileId`와 같은 값 |
-| `files[].kind` · `format` · `categoryLabel` · `fileName` | `DB` | A7·A8 `document`와 같다(11장 참고). 화면 이름은 FE가 `kind`로 만든다 |
+| `files[].kind` · `format` · `categoryLabel` · `fileName` | `DB` | A7·A8 `document`와 같다(A7 / A8 공통 Response 참고). 화면 이름은 FE가 `kind`로 만든다 |
 | `files[].openAction` | `BE` | 열기 방식. 아래 표 |
 | `files[].sourceUrl` | `DB` | 기관 원문 주소(`notice_document.source_url`, 항상 있음). `EXTERNAL_LINK`일 때 연다 |
 | `files[].originalFile` | `BE` | 화면에는 한 줄로 보이는 원본 파일. `{fileId, format, openAction, sourceUrl}`. 없으면 `null` |
@@ -1514,7 +1568,7 @@ GET /notices/{noticeId}/files
 
 ---
 
-## 14. 주요 상태 코드
+## Reference · 상태 코드
 
 ### `assessmentState` (판정 처리)
 
@@ -1599,7 +1653,7 @@ UNDETERMINED
 
 ---
 
-## 15. 주요 오류
+## Reference · 오류 코드
 
 | HTTP | code | 의미 |
 | --- | --- | --- |
@@ -1622,56 +1676,9 @@ UNDETERMINED
 
 ---
 
-## 16. 결정 기록
+> **공고 탐색** · 공고 목록, 검색·필터 선택지와 필터 결과 건수를 다룬다.
 
-S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../plan/backend/S15P31A303-352-assessment-api-decisions.md)에 있다. AI와 정한 것은 11/02 추출 담당 답변을 따랐고, 아직 정하지 않은 항목은 "답변에서 새로 나온 것"에 담당과 함께 남긴다. 그 항목은 정해지기 전에는 추측으로 구현하지 않고 담당자에게 묻는다. 결정되면 본문과 이 목록을 함께 고친다.
-
-### API 계약
-
-| 항목 | 결정 | 본문 |
-| --- | --- | --- |
-| A2 동기/비동기 | 동기. `UPDATING`은 공고 쪽 분석·정정 반영 중(판정 API `NOT_READY`)일 때만, `retryAfterSeconds` 30 | 4장 역할 |
-| A1 재사용 기준 | -236 재사용 키(회원·입력 버전·공고 버전·규칙 차수·스키마·엔진 버전·판정 요청 본문). 신청일 기준 판정은 같은 KST 날짜만. 다르면 `404 ASSESSMENT_NOT_FOUND`. `NOT_EVALUATED`·`NOT_SUPPORTED`는 A1이 200으로 바로 답함 | 4장 재사용 기준 |
-| 동시 POST | v1은 중복 기록 허용. A1은 최신 1건 | 4장 동시 POST |
-| A3/A4 조회 단위 | A안. `assessmentId` = `"{판정 기록 ID}:{trackId}"` | 2장, 4장 `assessmentId` |
-| `NO_MATCH` 신청 구분의 `assessmentId` | 판정 기록이 있으면 모든 신청 구분에 줌. `null`은 기록이 없을 때만 | 4장 `assessmentId` |
-| A6 `If-Match` | 쓰지 않음. 마지막 저장을 따름 | 8장 |
-
-### 구현·데이터 연결
-
-| 항목 | 결정 | 본문 |
-| --- | --- | --- |
-| `autoTransferTrackId` | v1은 항상 `null`. 추출 값이 원문 문자열이라 `trackId`로 잇지 못함 | 4장 |
-| `shortfallTransferTrackId` | v1은 항상 `null`. 이유 같음 | 7장 |
-| `checkGuide` 원문 | v1은 항상 `null`. 출처는 -309에서 정함 | 5장 |
-| `member_id` → `relation` | 가능. 요청 세대원 표로 되돌림, 없으면 `HOUSEHOLD_MEMBER` | 5장 `causeMembers` |
-| `missing_fields` → `{field, relation}` | 가능. 앞부분이 요청 세대원 id일 때만 나눔 | 5장 `missingFields` |
-| A7 조회 구조 | 유지. 판정 기록의 `evidence_clause_ids`를 기록의 공고 버전에서 찾음. 기록에 근거 id가 남는지는 -301 첫 단계에서 확인 | 9장 |
-| `PREVIOUS` 판정의 A8 근거 | A8은 항상 현재 공고 버전. 판정 당시 근거는 A7 | 10장 |
-| `pageLabel` | `printed_page`, 없으면 `pageIndex + 1`. 쪽이 없는 근거는 `null` | 11장 |
-
-### AI와 정한 부분
-
-11/02 추출 담당(재현) 답변. 네 항목 모두 **DB 마이그레이션이 필요 없다.** 규칙의 새 값은 `assessment_rule.payload_json`에, 선정 방식·기준표는 `notice_revision.supporting_objects_json`에 들어간다.
-
-| 항목 | 결정 | 할 일·담당 | 그전 규칙 |
-| --- | --- | --- | --- |
-| 대상 항목 코드 별도 칸(`topic_code`) | **둔다.** LLM이 이미 내는 값이다. `natural_key`는 버전 비교용 키라 화면 표시에 쓰면 구성이 바뀔 때 깨지고, `UNSUPPORTED` 규칙은 마지막 조각이 조항 id가 된다 | AI: `Rule`·판정 응답 `Condition`에 `topic_code` 추가, `UNSUPPORTED` 규칙은 `OTHER_…`. BE: `itemCode`를 `Condition.topic_code`로 채움 | `natural_key` 마지막 조각 |
-| 기준표 기준 종류·% 칸 | **1차에는 두지 않는다.** 표 하나에 %가 하나가 아닌 경우가 있다(SH "100퍼센트 (1인 +20%p, 2인 +10%p 반영)", 자산표는 % 없음) | AI: 기준표 원문 이름에 LLM 메모("(이 묶음에 기준표 없음)", "(단위: 만원, 원 환산)" 등)가 섞이지 않게 추출 지시 수정(304-v3) | 기준표 원문 이름 |
-| 선정 단계 코드 고정 목록 | **고정한다.** 지금 목록 8개: `ELIGIBILITY`·`PRIORITY`·`RANK`·`POINTS`·`LOTTERY`·`APPLY_ORDER`·`UNTIL_QUOTA`·`OTHER`. 목록 밖 값은 `OTHER` | AI: `schema/codes.py` 코드 목록으로 올림 | 같음 |
-| 전환 대상 신청 구분 ID | **둔다.** LLM이 아니라 코드가 연결한다 | AI(304): 선정 묶음이 유의사항(GUIDE) 조항도 읽게 하고, P6b에서 같은 공급대상의 `GENERAL` 신청 구분을 찾아 `selection_method.shortfall_transfer_track_id`·`rejected_transfer_track_id`에 `AT-…` ID를 채움(못 찾으면 `null`). 데이터는 337 재적재 뒤에 들어옴. BE: 그 ID를 `source_apply_track_id` 기준으로 `trackId`로 바꿈 | `autoTransferTrackId`·`shortfallTransferTrackId`는 `null` |
-
-### 답변에서 새로 나온 것
-
-| 항목 | 내용 | 담당 | 상태 |
-| --- | --- | --- | --- |
-| `INCOME_ASSET` 코드 | 명세 5장에는 있지만 AI 코드·추출 결과에는 없다. 소득·자산·자동차를 묶은 규칙은 지금 지시대로 `INCOME`으로 나와 "소득"으로만 표시된다. 명세를 고칠지 추출 지시를 고칠지 정해야 한다 | FE + AI | 결정 필요 |
-| 선정 단계 순서 | 묶음을 합칠 때 묶음 순서를 따라서 `stepCodes`가 원문 순서라는 보장이 없다(전북 `RANK, PRIORITY, OTHER, LOTTERY`, 원문 대조 전). FE는 이 순서대로 보여 준다 | AI(추출) | 확인 필요 |
-| SH 선정 방식 누락 | 추출 코드 문제가 아니었다. 11/02 답변의 "10개 중 4개"는 선정 묶음 상한을 늘리기 전 옛 처리 기록을 재생한 표본 결과다. 최신 기록과 304 실호출에서는 10개 모두 나오고, 230 v2 적재 파일에도 10개 있다 | AI(추출) | 해결(304) |
-
----
-
-## 17. A11 공고 목록
+## A11 공고 목록
 
 ### Endpoint
 
@@ -1889,7 +1896,7 @@ D-day와 배지 종류(접수 시작 D-n, 내일 접수 시작!, 마감 D-n, 오
 
 ---
 
-## 18. A12 필터 선택지
+## A12 필터 선택지
 
 ### Endpoint
 
@@ -1918,7 +1925,7 @@ GET /notices/filter-options
 
 ---
 
-## 19. A13 건수
+## A13 건수
 
 ### Endpoint
 
@@ -1946,7 +1953,9 @@ A11과 같은 Query(`page` · `size` 제외).
 
 ---
 
-## 20. A14 공고 요약
+> **공고 상세** · 공고 기본 정보, 모집단위와 일정을 다룬다.
+
+## A14 공고 요약
 
 ### Endpoint
 
@@ -2011,7 +2020,7 @@ GET /notices/{noticeId}
 
 ---
 
-## 21. A15 모집단위
+## A15 모집단위
 
 ### Endpoint
 
@@ -2077,7 +2086,7 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
 
 ---
 
-## 22. A16 공고 일정
+## A16 공고 일정
 
 ### Endpoint
 
@@ -2147,3 +2156,678 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
 | `APPLY` 외 이벤트 코드 목록 | `AI(추출)` |
 | `timeQualifier`를 구조로 줄 수 있는지, 원문 문구로만 줄지 | `AI·BE` |
 | 일정 패턴 채우는 시점(-183 R3) | `AI` |
+
+---
+
+> **임대조건 · 계산** · 임대조건 표와 보증금 전환·전세임대 예상 금액 계산을 다룬다.
+
+## A17 임대조건
+
+### Endpoint
+
+```javascript
+GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={trackId}
+```
+
+### 역할
+
+주택 상세 「주택형별 임대 조건」(단지형), 호별형 주택 목록, 물색형 지원 한도 카드(NTC-05, BE -299 9·10번). 항상 현재 공고 버전 기준. 로그인 필요.
+
+| 파라미터 | 타입 | 설명 |
+| --- | --- | --- |
+| `recruitUnitId` | string | 모집단위(A15에서 고른 단지). 없으면 공고 전체 행(물색형처럼 공고 단위 조건) |
+| `trackId` | string | 신청 구분. 주면 그 신청 구분에 공급 배정이 있는 행과 신청 구분을 가리지 않는 행만. 없으면 전체 |
+
+### Response
+
+```json
+{
+  "noticeId": "notice-gh-happy-waitlist",
+  "noticeDate": "2026-10-16",
+  "recruitUnitId": "ru-dasan-a3",
+  "trackId": "track-youth",
+  "supplyFrame": "COMPLEX",
+  "rows": [
+    {
+      "rentConditionId": "rc-dasan-26a",
+      "attachKind": "HOUSE_TYPE",
+      "houseType": "26A",
+      "house": null,
+      "trackId": null,
+      "condition": null,
+      "rentStructure": "DEPOSIT_MONTHLY",
+      "valueStatus": "PRESENT",
+      "exclusiveAreaM2": 26.0,
+      "deposit": 31200000,
+      "monthlyRent": 120000,
+      "depositBreakdown": { "downPayment": 6240000, "balance": 24960000 },
+      "maxConversion": { "deposit": 46800000, "monthlyRent": 42000 },
+      "installmentInitial": null,
+      "marketRateRatio": null,
+      "leaseTerm": { "initialYears": 2, "renewals": 2, "maxYears": 6, "note": "자녀가 있으면 최대 10년" },
+      "units": { "track": 30, "total": 40 },
+      "amountBasisDate": "2026-10-16",
+      "amountBasisNote": "계약 시점 주변 시세를 반영해 변경될 수 있음",
+      "conversionAvailable": true,
+      "evidenceCount": 1
+    }
+  ],
+  "lookupTables": []
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `noticeDate` | `DB` | 공고일. 화면 「공고일 2026.10.16」. 행마다 `amountBasisDate`가 따로 있다 |
+| `supplyFrame` | `DB` | A14와 같다(`COMPLEX` · `UNIT` · `SEARCH`). 표 모양을 정한다 |
+| `rows[]` | `DB/BE` | 임대조건 행(`housing.rental_terms`, 추출 `rent_condition`). 아래 |
+| `lookupTables[]` | `DB` | 물색형만. 아래 「물색형」 |
+
+---
+
+### `rows[]`
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `rentConditionId` | `DB` | 행 ID. A18에 넘긴다 |
+| `attachKind` | `DB` | 붙는 곳 `HOUSE_TYPE`(단지형 주택형) · `HOUSE`(호별형 주택) · `RECRUIT_UNIT` · `NOTICE` |
+| `houseType` | `DB` | 주택형 원문(예: 26A). 단지형 |
+| `house` | `DB` | 호별형 주택 `{houseId, address, buildingName, dong, ho}`(`recruitment_unit.houses_json`). 그 밖은 `null` |
+| `trackId` | `DB` | 신청 구분별 금액일 때만. 아니면 `null` |
+| `condition` | `DB/BE` | 적용 대상 조건. 전원이면 `null`. 아래 |
+| `rentStructure` | `DB` | `DEPOSIT_MONTHLY` · `JEONSE` · `INSTALLMENT` · `SUPPORT_LIMIT` |
+| `valueStatus` | `DB` | 값 상태 5종(추출 코드 그대로). 아래 표 |
+| `exclusiveAreaM2` | `DB` | 전용면적 ㎡, 공고 표기 그대로. FE가 소수 둘째 자리와 「약 ○평」(÷3.3058)을 만든다. 물색형은 `null` |
+| `deposit` · `monthlyRent` | `DB` | 기본 보증금·기본 월임대료(원 정수). 천 원 단위 공고도 원으로 환산된 값. 값이 없으면 `null`(0으로 채우지 않음) |
+| `depositBreakdown` | `DB` | 계약금·잔금 `{downPayment, balance}`. 없으면 `null` |
+| `maxConversion` | `DB` | 공고 표의 「최대 전환 시」 `{deposit, monthlyRent}`. 없으면 `null` |
+| `installmentInitial` | `DB` | 분납형 초기분납금 |
+| `marketRateRatio` | `DB` | 시세 대비 비율 `{min, max, sourceText}`(예: 「시중 시세 40~50%」). 호별형에서 금액 대신 |
+| `leaseTerm` | `DB` | 임대기간 `{initialYears, renewals, maxYears, note}`. 주택 상세 「최대 거주기간」 |
+| `units` | `DB/BE` | 모집호수. `track` = 요청 `trackId`의 공급 호수, `total` = 이 주택형 전체(같은 `allocation_group_id`는 한 번). `trackId`가 없으면 `track: null`. 셀 수 없으면 `null` |
+| `amountBasisDate` · `amountBasisNote` | `DB` | 금액 기준일(기본 공고일)과 원문 단서(「계약 시점에 변경될 수 있음」 등) |
+| `conversionAvailable` | `BE` | 이 행으로 A18을 열 수 있는지(-299 10번). 전환 기준이 있고 기본 금액이 `PRESENT`일 때 `true` |
+| `evidenceCount` | `DB/BE` | 근거 수. 근거 열기는 아래 「A17 추가 확인」 |
+
+#### `condition`
+
+```json
+{
+  "key": "INCOME=NONE",
+  "appliesToMe": "UNKNOWN",
+  "missingFields": [{ "field": "monthly_income", "relation": null }]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `key` | `DB` | 추출 `applies_if_key`(예: `INCOME=NONE`, `RANK=1`, `RANK=2,3`). FE가 아는 키는 「소득이 없으면」처럼 표기하고, 모르는 키는 「조건에 따라 다름」 |
+| `appliesToMe` | `AI·BE` | 내 판정 기록의 `applies` 값 `TRUE` · `FALSE` · `UNKNOWN`. 판정 기록이 없으면(`NOT_EVALUATED` · `NOT_SUPPORTED` 등) `null` |
+| `missingFields` | `AI·BE` | `UNKNOWN`일 때 모르는 칸. A3 `missingFields`와 같은 모양 |
+
+#### 값 상태 `valueStatus`
+
+추출 `value_status` 코드를 그대로 쓴다. A15 `rentStatus`와 같은 값이다.
+
+| 값 | 뜻 | FE 예 |
+| --- | --- | --- |
+| `PRESENT` | 값 있음 | 금액 표시 |
+| `NOT_APPLICABLE` | 해당 없음(구조상 없음, 예: 물색형 면적) | 「해당 없음」 |
+| `NOT_STATED` | 공고 미기재 | 「공고 미기재」 + 「공고문에 금액이 없어요. 공급기관에 확인해 주세요.」 |
+| `INDIVIDUAL_NOTICE` | 추후 개별 안내(예: 「계약 체결 시 별도 안내」) | 「추후 개별 안내」 |
+| `UNVERIFIED` | 미확인(추출 실패·주택목록 PDF 등) | 「확인 중」 + 원문 링크 |
+
+#### 정렬
+
+1. `condition.appliesToMe`: `TRUE` → `null` · `UNKNOWN` → `FALSE`
+2. 공고 표 순서(주택형·주택 원문 순서)
+
+`FALSE` 행도 내리고 FE가 접어서 보여 준다. 판정 기록이 없으면 모든 행이 조건과 함께 보인다(기획 「모르면 모든 행 + 조건 표시」).
+
+#### 물색형 `lookupTables[]`
+
+물색형은 행 하나(`SUPPORT_LIMIT`, 금액 `null`)와 공고의 한도·부담·금리 표를 함께 준다.
+
+```json
+{
+  "tableKind": "SUPPORT_LIMIT",
+  "sourceLabel": "지역별 전세금 지원 한도",
+  "axes": [
+    { "name": "region_class", "values": ["CAPITAL", "METRO", "OTHER"] },
+    { "name": "household_size", "values": [1, 2, 3] }
+  ],
+  "cells": { "CAPITAL|1": 120000000, "CAPITAL|2": 130000000 },
+  "unit": "KRW",
+  "evidenceCount": 1
+}
+```
+
+`tableKind`: `SUPPORT_LIMIT`(지원 한도) · `SELF_PAYMENT`(본인 부담) · `LEASE_INTEREST_RATE`(임대료 금리). 축 이름·셀 키는 추출 `lookup_table` 그대로. 다른 공급 틀이면 빈 배열.
+
+---
+
+### 빈 값
+
+| 경우 | 응답 | FE |
+| --- | --- | --- |
+| 행이 하나도 없음 | `rows: []` | 「임대 조건을 확인하지 못했어요」 + 공고 원문 |
+| 금액 없음 | `valueStatus` ≠ `PRESENT`, `deposit` · `monthlyRent: null` | 값 상태 문구 |
+| 면적 없음 | `exclusiveAreaM2: null` | 면적 줄 생략 |
+| 모집호수 모름 | `units: null` | 모집호수 줄 생략 |
+| 판정 기록 없음 | 모든 `condition.appliesToMe: null` | 조건과 함께 모든 행 |
+
+### 화면·기획과 다르게 정한 것
+
+| 항목 | Figma·FE | 기획·BE | 정한 것 |
+| --- | --- | --- | --- |
+| 모집호수 | 「청년 30호 · 전체 40호」 | 단지형 「공급 세대수(계층별 호수)」 | `units {track, total}` |
+| 적용 대상 조건 표기 | — | 「소득 있으면 / 없으면」 | 조건 원문 칸이 없어 `applies_if_key`를 FE가 표기로 바꾼다 |
+| 공급 정보(최대 거주기간·입주 예정·전체 모집호수) | 주택 상세 표 | — | 최대 거주기간 = `leaseTerm`, 입주 예정 = A16 `MOVE_IN`, 전체 모집호수 = A15 `houseCount` |
+| 평면도·위치 지도 | 있음 | 지도 2차, 평면도 데이터 없음 | 넣지 않음(-198) |
+
+### A17 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 「공고문 근거 · 8쪽」을 열 방법. A8 `subjectType`에 `RENT_CONDITION`(A17 행)·`CONVERSION_RULE`(A18 방향)을 더할지 | `BE + FE` |
+| `appliesToMe`는 판정 기록 context의 `applies`를 읽는다. 판정 기록이 없거나 이전 버전 기록이면 `null`로 둘지 | `BE` |
+| 물색형 `lookupTables`는 `lookup_table`을 읽는다. -299의 「판정용 규칙(lookup_table)은 Java가 읽지 않는다」와 맞는지(화면용 SUPPORT_LIMIT·SELF_PAYMENT·LEASE_INTEREST_RATE만) | `BE` |
+| `applies_if_key` 키 목록(FE 표기용) | `AI(추출)` |
+| `supply_allocation.house_type`과 `rent_condition.house_type` 문자열이 같은 형식인지(`units` 연결) | `AI(추출) + BE` |
+| 단지형 전용면적은 `rental_terms.payload_json.exclusive_area_m2`, 호별형은 `houses_json[].exclusive_area_m2`. 실제 데이터에 채워졌는지 | `AI(추출)` |
+
+---
+
+## A18 보증금 전환
+
+### Endpoint
+
+```javascript
+GET /notices/{noticeId}/rent-conditions/{rentConditionId}/conversion
+```
+
+### 역할
+
+주택 상세 「보증금 전환」(주택형 칩 → 보증금 슬라이더·직접 입력 → 월 임대료)(NTC-06, BE -314 2절). 로그인 필요.
+
+입력값을 서버에 보내지 않는다. 서버가 공고 기준으로 고를 수 있는 보증금 단계와 그때 월임대료를 모두 계산해 내리고, FE는 고른 단계를 보여 준다. 저장하지 않고, 슬라이더를 움직일 때마다 부르지 않는다.
+
+### Response
+
+```json
+{
+  "rentConditionId": "rc-dasan-26a",
+  "houseType": "26A",
+  "noticeDate": "2026-10-16",
+  "state": "AVAILABLE",
+  "base": { "deposit": 31200000, "monthlyRent": 120000 },
+  "directions": [
+    {
+      "direction": "DEPOSIT_INCREASE",
+      "annualRate": 0.06,
+      "stepAmount": 1000000,
+      "limit": { "kind": "TABLE", "value": 46800000 },
+      "rentFloor": null,
+      "restricted": false,
+      "formulaText": null,
+      "rounding": "FLOOR_WON",
+      "evidenceCount": 1
+    },
+    {
+      "direction": "DEPOSIT_DECREASE",
+      "annualRate": 0.035,
+      "stepAmount": 1000000,
+      "limit": { "kind": "TABLE", "value": 20800000 },
+      "rentFloor": null,
+      "restricted": false,
+      "formulaText": null,
+      "rounding": "FLOOR_WON",
+      "evidenceCount": 1
+    }
+  ],
+  "steps": [
+    { "deposit": 20800000, "monthlyRent": 150333 },
+    { "deposit": 31200000, "monthlyRent": 120000 },
+    { "deposit": 46800000, "monthlyRent": 42000 }
+  ]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `state` | `BE` | 아래 표. `AVAILABLE`이 아니면 `directions` · `steps`는 빈 배열 |
+| `base` | `DB` | 기본 보증금·월임대료(A17 행과 같음) |
+| `directions[]` | `DB` | 방향별 기준(추출 `conversion_rule`). 기준이 없는 방향은 빠진다 |
+| `directions[].direction` | `DB` | `DEPOSIT_INCREASE`(보증금 증액·월임대료 감액) · `DEPOSIT_DECREASE`(보증금 감액·월임대료 증액) |
+| `directions[].annualRate` | `DB` | 연 이율(0.06 = 6%). FE 「전환율 연 6.0%」는 방향별로 |
+| `directions[].stepAmount` | `DB` | 조정 단위(원). FE 「100만 원 단위」 |
+| `directions[].limit` | `DB` | 한도 `{kind, value}`. `TABLE`이면 공고 표 끝점(원), `RATIO_OF_RENT` · `MONTHS_OF_RENT` · `RATIO_OF_DEPOSIT`이면 비율·개월 수 |
+| `directions[].rentFloor` | `DB` | 월임대료 하한기준액 |
+| `directions[].restricted` | `BE` | 이 방향을 못 쓰는 대상이 있다(`target_restriction`). FE는 「보증금 완화제도 적용자는 증액만 가능」 같은 안내를 근거와 함께 붙인다. 나에게 해당하는지는 판단하지 않는다 |
+| `directions[].formulaText` | `DB` | 공고 산식 원문. 있으면 FE가 그대로 보여 준다 |
+| `directions[].rounding` | `DB` | 절사 기준. 공고에 없으면 `FLOOR_WON`(원 미만 절사). FE 고지 「예상 금액이며 실제 금액과 몇십 원 차이 날 수 있어요」 |
+| `steps[]` | `BE` | 고를 수 있는 보증금(원)과 그때 예상 월임대료(원). 보증금 오름차순, 기본 금액 포함. 첫 항목·끝 항목이 슬라이더 최소·최대. 한도·하한을 넘는 단계는 넣지 않는다 |
+
+FE: 「100만 원 올리면 월 5천 원 줄어요」, 「기본보다 월 7만 8천 원 줄었어요」는 `steps`와 `base`의 차로 만든다. 직접 입력은 가장 가까운 단계로 맞추고, 범위 밖이면 끝 단계로 고정하고 「공고 한도를 넘어요」를 보인다.
+
+### `state`
+
+| 값 | 조건 | FE |
+| --- | --- | --- |
+| `AVAILABLE` | 기준 있음 + 방향별 이율·단위·한도 있음 + 기본 금액 `PRESENT` | 계산기 |
+| `NO_RULE` | 공고에 전환 규정이 없음(`conversion_rule` 없음) | 「44B는 공고문에 전환 조건이 없어요」 |
+| `RULE_INCOMPLETE` | 규정은 있으나 이율·단위·한도 중 하나라도 없음 | 「전환 기준을 확인하지 못했어요」 |
+| `NO_BASE_AMOUNT` | 기본 보증금·월임대료가 `PRESENT`가 아님(공고 미기재, 호별형 주택 금액 없음) | 「공고 미기재 · 공급기관에 확인해 주세요」 |
+
+### 계산 (BE)
+
+기획 NTC-06 순서: 단위 맞춤 → 금액 한도(공고 표 「최대 전환 시」) → 산식 → 규칙 한도(60% · 24개월분 · 하한기준액) → 절사.
+
+- 증액: 월임대료 = 기본 월임대료 − 증액분 × 증액 이율 ÷ 12
+- 감액: 월임대료 = 기본 월임대료 + 감액분 × 감액 이율 ÷ 12
+- 검증: 매입 300만 원 증액 → 월 15,000원 감소, 300만 원 감액 → 월 8,750원 증가. 건설은 `steps` 끝점 월임대료가 공고 표 `maxConversion.monthlyRent`와 원 단위까지 같아야 한다
+
+### 화면·기획과 다르게 정한 것
+
+| 항목 | Figma·FE | 기획·BE | 정한 것 |
+| --- | --- | --- | --- |
+| 계산 방식 | 슬라이더·직접 입력, 결과 즉시 | -314·-345 「보증금 입력 → 계산 API」 | 서버가 단계별 결과(`steps`)를 한 번에 내린다. 계산은 BE, FE에 산식 없음 |
+| 전환율 표시 | 「전환율 연 6.0%」 하나 | 방향별 이율(증액 6% · 감액 3.5%) | 방향별로 보인다 |
+| 「계약할 때 신청해요」 | 안내 문구 | 데이터 없음 | FE 고정 문구 또는 `formulaText`. 공고마다 다르면 뺀다 |
+
+### A18 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 전환 기준 추출(-286)이 아직 시작 전이라 개발 DB에 데이터가 없다. 저장 위치는 `notice_revision.supporting_objects_json`(테이블 아님) | `AI(추출)` |
+| `target_restriction`은 판정 엔진 `applies` 대상(RENT_CONDITION · SCHEDULE_ITEM)에 없다. 나에게 해당하는지 보이려면 엔진에 CONVERSION_RULE을 더해야 한다. 1차는 안내만 | `AI(판정)` |
+| `formula_text`는 원문이라 실행하지 않는다. 기본 산식으로 계산하고, 건설 공고는 끝점이 공고 표 `max_conversion_*`와 맞는지 테스트로 확인 | `BE` |
+| `rounding` 원문 패턴(「10원 미만 절사」 등)을 코드로 옮길 목록 | `BE + AI` |
+
+---
+
+## A19 전세임대 예상 금액
+
+### Endpoint
+
+```javascript
+GET /notices/{noticeId}/jeonse-estimate
+    ?trackId={trackId}
+    &regionClass={regionClass}
+    &householdSize={householdSize}
+    &jeonseAmount={jeonseAmount}
+```
+
+### 역할
+
+물색형(전세임대)에서 구한 집 전세금을 넣으면 지원 한도·지원 금액·본인 부담·예상 월임대료를 공고 산식으로 계산한다(NTC-06 결정 25, BE -314 1절). 보증금 전환 산식(A18)을 쓰지 않는다. 입력값은 저장하지 않는다. 로그인 필요.
+
+**API를 먼저 만들고 화면은 나중에 붙인다(11/02). Figma에 아직 화면이 없다.**
+
+| 파라미터 | 타입 | 설명 |
+| --- | --- | --- |
+| `trackId` | string | 신청 구분(본인 부담 기준이 신청 구분마다 다름) |
+| `regionClass` | string | 지원 한도 표의 지역 축 값(A17 `lookupTables` 축 값, 예: `CAPITAL`) |
+| `householdSize` | int | 가구원 수 |
+| `jeonseAmount` | int | 전세금(원) |
+
+### Response
+
+```json
+{
+  "state": "AVAILABLE",
+  "supportLimit": 130000000,
+  "supportAmount": 130000000,
+  "selfPayment": 20000000,
+  "interestRate": 0.012,
+  "monthlyRent": 130000,
+  "rounding": "FLOOR_10_WON",
+  "evidenceCount": 3
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `state` | `BE` | `AVAILABLE` / `CRITERIA_MISSING`(산식·한도·이율 중 하나라도 없음 → FE 「기준 미확인」). `CRITERIA_MISSING`이면 금액 칸은 `null` |
+| `supportLimit` | `DB` | 지역·가구원 수 지원 한도(원) |
+| `supportAmount` | `BE` | 실제 지원 금액(원) |
+| `selfPayment` | `BE` | 본인 부담 보증금(원). 한도를 넘는 금액 포함 |
+| `interestRate` | `DB` | 적용 금리(지원금 규모별 금리 + 우대금리) |
+| `monthlyRent` | `BE` | 예상 월임대료(원) |
+| `rounding` | `DB` | 절사 기준(예: 10원 미만 절사) |
+| `evidenceCount` | `DB/BE` | 근거 수 |
+
+FE는 「공고 산식 기준 · 예상 금액」을 붙인다.
+
+### A19 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 화면(Figma)과 FE 티켓. FE -198은 이 계산을 이번 범위에서 뺐다 | `FE` |
+| 지역 축 값 목록(`regionClass`)과 우대금리 입력이 필요한지 | `AI(추출) + BE` |
+| 검수한 공고 예시와 원 단위까지 맞는지(-314 완료 기준) | `BE` |
+
+---
+
+> **홈** · 내게 맞는 공고 건수, 공고 일정 달력과 진행 중 신청 기록 카드를 다룬다. 호출 구성은 위 「홈 호출 구성」 참고.
+
+---
+
+> **홈** · 내게 맞는 공고 건수, 공고 일정 달력과 진행 중 신청 기록 카드를 다룬다. 호출 구성은 [홈 호출 구성](#홈-호출-구성) 참고.
+
+## A20 홈 공고 건수
+
+### Endpoint
+
+```javascript
+GET /me/home/notice-counts
+```
+
+### 역할
+
+홈 「내게 맞는 공고」의 「접수 전」·「접수 중」 두 칸(NTC-03). 칸을 누르면 01 공고 목록을 같은 조건(`receiptStatus`·`region`)으로 연다. 로그인 필요. BE 티켓은 -247.
+
+### Request — Query
+
+| 파라미터 | 타입 | 설명 |
+| --- | --- | --- |
+| `region` | string, 여러 개 | 관심 지역. A11 `region`과 같다. 없으면 전국 |
+
+### Response
+
+```json
+{
+  "upcomingCount": 5,
+  "openCount": 12
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `upcomingCount` | `BE` | 접수 상태 `UPCOMING`(접수 예정) 공고 수 → 화면 「접수 전」 |
+| `openCount` | `BE` | 접수 상태 `OPEN`(접수 중) 공고 수 → 화면 「접수 중」 |
+
+- 세는 규칙은 A11과 같다(노출 범위·접수 상태 계산·지역 필터, 지역 제한이 없는 공고는 어떤 지역에도 셈). 그래서 칸 숫자와 01 목록 `totalCount`가 같다
+- 종합 결과로 거르지 않는다. 판정 처리 상태(`NOT_EVALUATED`·`UPDATING` 등)와 상관없이 같은 값이다
+- 0건이면 `0`. 조회 실패는 공통 오류(COM-04) → 두 칸 자리에 「다시 시도」. 0건으로 그리지 않는다
+
+### 화면·기획과 다르게 정한 것
+
+| 항목 | 화면(-195) | 기획·-247 | 정한 것 |
+| --- | --- | --- | --- |
+| 건수 칸 | 접수 전 · 접수 중 · 공급계획 | 지원 가능 · 정보 입력 필요 · 확인 필요 | 접수 예정·접수 중 두 칸. 종합 결과로 세지 않는다 |
+| 공급계획 칸 | 「3건 · 10월 기준」 | 어디서도 데이터·수집을 고려하지 않음 | 넣지 않음. 칸은 화면에서 뺀다 |
+| 판정 처리 상태 변형(-195 완료 기준) | 없음 | 프로필 등록 전·갱신 중·분석 실패 | 건수 칸에는 없음. A22 카드의 예상 순위에만 반영 |
+| 관심 지역 저장 | 화면 state | -351 서버 저장 | 기기 로컬 저장. `region`으로 보낸다. -351의 관심 지역 저장·조회 API는 쓰지 않는다 |
+
+### A20 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 지역 이름 표기(「경기」/「경기도」)를 -351 지역 목록과 맞춤. A11과 같은 확인 | `BE`(-353·-351) |
+
+---
+
+## A21 홈 공고 일정
+
+### Endpoint
+
+```javascript
+GET /me/home/schedules?from={YYYY-MM-DD}&to={YYYY-MM-DD}
+```
+
+### 역할
+
+홈 주간 달력의 점과, 날짜를 누르면 보이는 「접수 마감 · 경기행복주택」 줄(PRE-04). 처음에는 이번 주 일요일부터 4주를 부르고, 그 밖의 주로 넘기면 그 주를 다시 부른다. 로그인 필요. BE 티켓은 -247.
+
+### Request — Query
+
+| 파라미터 | 타입 | 설명 |
+| --- | --- | --- |
+| `from` | date | 시작일(포함) |
+| `to` | date | 종료일(포함). `from`부터 최대 31일. 넘으면 400(공통 입력 오류) |
+| `region` | string, 여러 개 | 관심 지역. A11 `region`과 같다. 없으면 전국 |
+
+### Response
+
+```json
+{
+  "asOf": "2026-10-28T09:30:00+09:00",
+  "from": "2026-10-25",
+  "to": "2026-11-21",
+  "events": [
+    {
+      "eventId": "notice-gh-happy:APPLY:END",
+      "date": "2026-10-30",
+      "time": "17:00",
+      "event": "APPLY",
+      "point": "END",
+      "sourceLabel": "접수",
+      "noticeId": "notice-gh-happy",
+      "noticeTitle": "경기행복주택",
+      "isMyApplication": false
+    },
+    {
+      "eventId": "notice-lh-jeju:DOC_SUBMIT:END",
+      "date": "2026-11-05",
+      "time": null,
+      "event": "DOC_SUBMIT",
+      "point": "END",
+      "sourceLabel": "서류 제출",
+      "noticeId": "notice-lh-jeju",
+      "noticeTitle": "제주 청년 매입임대",
+      "isMyApplication": true
+    }
+  ]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `asOf` | `BE` | 기준 시각(KST). A11과 같다. FE는 기기 시계 대신 이 날짜를 「오늘」로 쓴다(오늘 표시·처음 부를 주) |
+| `from` · `to` | `BE` | 요청한 기간 그대로 |
+| `events[]` | `DB/BE` | 날짜순 |
+| `eventId` | `BE` | 목록 key. FE는 해석하지 않는다 |
+| `date` · `time` | `DB` | 날짜와 원문 시각(없으면 `null`) |
+| `event` | `DB` | A16과 같은 `notice_schedule.event` 코드. `APPLY` 외(`DOC_SUBMIT` 등)는 예시(A16 추가 확인) |
+| `point` | `BE` | 기간 일정을 나눈 점. `START`(시작일) · `END`(종료일) · `null`(하루짜리). 접수기간은 「접수 시작」·「접수 마감」 두 점이 된다 |
+| `sourceLabel` | `DB` | 원문 일정 표기. 모르는 `event` 코드면 FE가 이 값을 쓴다 |
+| `noticeId` · `noticeTitle` | `DB` | 누르면 02 공고 상세. 제목은 A11처럼 「[정정공고]」를 뗀 현재 공고 버전 제목 |
+| `isMyApplication` | `BE` | 내 진행 중 신청 기록이 걸린 공고의 일정인지 |
+
+넣는 공고 일정 `검토 필요`:
+
+- `region`에 맞는 접수 예정·접수 중 공고의 접수 시작·마감
+- 진행 중 신청 기록이 걸린 공고의 모든 확정 일정(서류 제출·발표·계약 등). `region`과 상관없이 넣는다
+- 날짜 상태가 `FIXED`인 일정만. 추후 공지(`TBD`)·개별 안내(`INDIVIDUAL_NOTICE`)는 달력에 찍지 않는다(-254와 같은 규칙)
+- 정정공고가 나오면 현재 공고 버전의 일정만
+
+라벨(「접수 시작」·「접수 마감」·「서류 제출 마감」)은 FE가 `event`·`point`로 만든다.
+
+### 빈 값
+
+| 경우 | 응답 | FE |
+| --- | --- | --- |
+| 기간 안 일정 없음 | `events: []` | 점 없는 달력 |
+| 조회 실패 | 공통 오류(COM-04) | 달력 자리에 「다시 시도」. 빈 달력으로 그리지 않는다 |
+
+### 화면·기획과 다르게 정한 것
+
+| 항목 | 화면(-195) | 기획·-247 | 정한 것 |
+| --- | --- | --- | --- |
+| 스크랩만 보기 | 토글 있음 | 찜은 2차 | 넣지 않음. 토글은 화면에서 뺀다 |
+| 달력 바로가기 여부 | 없음 | 07-2 바로가기 여부 | 넣지 않음 |
+
+### A21 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 달력에 넣을 공고 일정 범위(관심 지역 공고는 접수만, 신청 기록 공고는 확정 일정 전부) | `FE + BE` |
+
+---
+
+## A22 홈 신청 기록 카드
+
+### Endpoint
+
+```javascript
+GET /me/home/applications
+```
+
+### 역할
+
+홈 「내 공고」 카드 목록(APP-05·DUP-01). 진행 중 신청 기록만(신청 상태가 `CLOSED`가 아닌 것), 최근 등록순. 카드 조립은 07 내 신청 목록(-252)과 같은 규칙이고, 07 목록 API를 정할 때 이 카드 모양을 같이 쓴다. 로그인 필요. BE 티켓은 -247.
+
+### Request
+
+없음.
+
+### Response
+
+```json
+{
+  "asOf": "2026-10-28T09:30:00+09:00",
+  "items": [
+    {
+      "applicationId": "1024",
+      "noticeId": "notice-lh-jeju",
+      "agency": "LH",
+      "noticeTitle": "제주 청년 매입임대",
+      "corrected": true,
+      "statusFlow": "STANDARD",
+      "status": "DOCUMENT_TARGET",
+      "applicantType": "YOUTH",
+      "supplyClass": "GENERAL",
+      "assessment": {
+        "assessmentState": "JUDGED",
+        "failureReason": null,
+        "rank": { "state": "RANKED", "value": 2 }
+      },
+      "nextSchedule": {
+        "event": "DOC_SUBMIT",
+        "point": "END",
+        "sourceLabel": "서류 제출",
+        "dateStatus": "FIXED",
+        "date": "2026-10-30",
+        "time": null
+      },
+      "multipleApplicationNotice": {
+        "message": "서류 제출 시 다른 공고 신청이 제한될 수 있어요."
+      }
+    }
+  ]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `asOf` | `BE` | D-day 기준 시각(KST) |
+| `applicationId` | `DB` | 신청 기록 ID(`housing_application_record_id`) 문자열. `assessmentId`가 판정 기록을 가리키는 것과 같은 방식. -186 신청 상태 변경에 쓴다 |
+| `noticeId` | `DB` | 연결된 공고. 직접 입력 신청 기록이면 `null` |
+| `agency` | `DB` | 공급기관 코드(로고). 직접 입력이면 입력값, 없으면 `null` |
+| `noticeTitle` | `DB` | 현재 공고 버전 제목. 직접 입력이면 `manual_notice_name` |
+| `corrected` | `DB` | 정정공고로 공고 버전이 2개 이상 → 「정정」 배지. A11과 같은 값 |
+| `statusFlow` | `BE` | 공고 절차에 따른 신청 상태 구성. `STANDARD`(단지형·호별형) · `HOUSING_SEARCH`(물색형) · `WAITLIST`(대기자 모집). FE가 진행 막대·선택지를 고정 표로 만든다 `검토 필요` |
+| `status` | `DB` | 신청 상태(`housing_application_record.current_status`). 아래 대응표 |
+| `applicantType` · `supplyClass` | `DB` | 회원이 기록한 신청 구분의 신청자 유형·공급구분(A1 `tracks[]`와 같은 코드) → 카드 요약 줄 「청년 · 일반공급」. 신청 구분을 아직 기록하지 않았으면 둘 다 `null` |
+| `assessment` | `AI·BE` | 그 신청 구분의 판정 기록 요약. `assessmentState`·`failureReason`은 A11 `items[].assessment`, `rank`는 A1 `tracks[].rank`와 같다. `JUDGED`이고 `rank.value`가 있을 때만 FE가 예상 순위 「예상 2순위」를 붙인다. 신청 구분이 없으면 `null` |
+| `nextSchedule` | `DB/BE` | 지금 신청 상태 다음의 공고 일정 하나(-252 규칙). `dateStatus`는 날짜 상태 `FIXED` · `TBD` · `INDIVIDUAL_NOTICE`, 확정이 아니면 `date`·`time`이 `null`. 없으면 `null`. 「다음 행동」(신청 상태별 할 일 안내)과 다르다 |
+| `multipleApplicationNotice` | `BE` | 중복신청 검토 결과 한 줄(-188 카드용). 없으면 `null`. 모양은 -188 계약을 따른다 `검토 필요` |
+
+FE 표기:
+
+- 다음 일정: 확정이면 「서류 제출 마감 10.30 · D-2」(`asOf` 기준), 추후 공지면 「추후 공지」, 개별 안내면 「개별 안내」. `null`이면 신청 상태 안내 문구(「주택을 찾고 계약을 준비해요」·「계약 일정은 개별 안내예요」)를 FE가 `statusFlow`·`status`로 만든다
+- 계약 완료(`CONTRACTED`)면 다음 일정·중복신청 안내 대신 「계약 완료를 축하드려요!」와 「신청 이력으로 옮기기」
+
+### `status` 대응
+
+화면의 「진행 단계 수정」 선택지는 신청 상태다(용어사전 「신청 상태」 코드).
+
+| `statusFlow` | 진행 막대(화면) | 선택지 → `status` |
+| --- | --- | --- |
+| `STANDARD` | 신청 완료 · 서류제출 대상 · 당첨·예비 · 계약 완료 | 신청 완료 `SUBMITTED` · 서류제출 대상 `DOCUMENT_TARGET` · 당첨 `SELECTED` · 예비입주자 `RESERVE` · 계약 완료 `CONTRACTED` |
+| `HOUSING_SEARCH` | 신청 완료 · 입주대상자 선정 · 계약 완료 | 신청 완료 `SUBMITTED` · 입주대상자 선정 `HOUSING_SELECTED` · 계약 완료 `CONTRACTED` |
+| `WAITLIST` | 신청 완료 · 입주 대기 · 계약 완료 | 신청 완료 `SUBMITTED` · 입주 대기 `AWAITING_OCCUPANCY` · 계약 완료 `CONTRACTED` |
+| 공통 | — | 미선정 `CLOSED`+`NOT_SELECTED` · 취소·포기 `CLOSED`+`WITHDRAWN` → 종료라 홈에서 빠짐 |
+
+- 현재 상태 모름(`UNKNOWN`)은 진행 중으로 보고 넣는다. 막대는 첫 칸 `검토 필요`
+- 계약 완료 카드는 「신청 이력으로 옮기기」 전까지 홈에 남는다. 옮긴 표시를 어디에 저장할지는 -186에서 정한다 `검토 필요`
+
+### 빈 값·상태
+
+| 경우 | 응답 | FE |
+| --- | --- | --- |
+| 진행 중 신청 기록 없음 | `items: []` | 「진행 중인 신청이 없어요」 빈 카드 |
+| 신청 구분 미기록 | `applicantType`·`supplyClass`·`assessment: null` | 요약 줄·예상 순위 생략 |
+| 판정 전(프로필 없음) | `assessment.assessmentState: NOT_EVALUATED` | 예상 순위 생략 |
+| 갱신 중 | `UPDATING` | 예상 순위 생략(-249: 이전 결과를 보이지 않음) |
+| 판정 요청 실패 | `FAILED`  • `REQUEST_FAILED` | 예상 순위 생략. 카드는 그대로 |
+| 중복신청 검토 실패 | `multipleApplicationNotice: null` | 줄 없음. 제한이 없다는 뜻의 문구를 만들지 않는다 `검토 필요` |
+| 조회 실패 | 공통 오류(COM-04) | 「내 공고」 자리에 「다시 시도」. 빈 카드로 그리지 않는다 |
+
+### 화면·기획과 다르게 정한 것
+
+| 항목 | 화면(-195) | 기획·-247 | 정한 것 |
+| --- | --- | --- | --- |
+| 정정 | 카드 안 「정정」 배지 | 별도 정정 카드(문구 + 09-1 이동) | 배지만(`corrected`). 별도 카드는 디자인이 나오면 추가 |
+| 서류 준비 n/m | 없음 | 카드에 있음 | 넣지 않음. 디자인이 나오면 -252와 같은 칸으로 추가 |
+| 진행 막대·선택지 | 목 데이터가 가짐 | — | FE 고정 표. 서버는 `statusFlow`·`status`만 |
+| 다음 일정 문구 | 목 데이터가 문장을 가짐 | 「MM.DD (D-n)」 | 서버는 재료만, 문장·D-day는 FE |
+
+### A22 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| `statusFlow`를 공고 데이터에서 정할 수 있는지(구조 분류·대기자 모집 여부) | `BE + AI(추출)` |
+| 「신청 이력으로 옮기기」 저장 방식(칸 추가 또는 신청 상태) | `BE`(-186) |
+| 중복신청 검토 카드용 결과 모양과 실패 표시 | `BE`(-188) |
+| 07 내 신청 목록(-252) 카드를 A22와 같은 모양으로 맞출지 | `BE + FE`(-317) |
+
+---
+
+## Reference · 결정 기록
+
+S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../plan/backend/S15P31A303-352-assessment-api-decisions.md)에 있다. AI와 정한 것은 11/02 추출 담당 답변을 따랐고, 아직 정하지 않은 항목은 "답변에서 새로 나온 것"에 담당과 함께 남긴다. 그 항목은 정해지기 전에는 추측으로 구현하지 않고 담당자에게 묻는다. 결정되면 본문과 이 목록을 함께 고친다.
+
+### API 계약
+
+| 항목 | 결정 | 본문 |
+| --- | --- | --- |
+| A2 동기/비동기 | 동기. `UPDATING`은 공고 쪽 분석·정정 반영 중(판정 API `NOT_READY`)일 때만, `retryAfterSeconds` 30 | A1·A2 역할 |
+| A1 재사용 기준 | -236 재사용 키(회원·입력 버전·공고 버전·규칙 차수·스키마·엔진 버전·판정 요청 본문). 신청일 기준 판정은 같은 KST 날짜만. 다르면 `404 ASSESSMENT_NOT_FOUND`. `NOT_EVALUATED`·`NOT_SUPPORTED`는 A1이 200으로 바로 답함 | A1·A2 재사용 기준 |
+| 동시 POST | v1은 중복 기록 허용. A1은 최신 1건 | A1·A2 동시 POST |
+| A3/A4 조회 단위 | A안. `assessmentId` = `"{판정 기록 ID}:{trackId}"` | A3/A4 조회 단위, A1·A2 `assessmentId` |
+| `NO_MATCH` 신청 구분의 `assessmentId` | 판정 기록이 있으면 모든 신청 구분에 줌. `null`은 기록이 없을 때만 | A1·A2 `assessmentId` |
+| A6 `If-Match` | 쓰지 않음. 마지막 저장을 따름 | A6 |
+
+### 구현·데이터 연결
+
+| 항목 | 결정 | 본문 |
+| --- | --- | --- |
+| `autoTransferTrackId` | v1은 항상 `null`. 추출 값이 원문 문자열이라 `trackId`로 잇지 못함 | A1·A2 |
+| `shortfallTransferTrackId` | v1은 항상 `null`. 이유 같음 | A5 |
+| `checkGuide` 원문 | v1은 항상 `null`. 출처는 -309에서 정함 | A3 |
+| `member_id` → `relation` | 가능. 요청 세대원 표로 되돌림, 없으면 `HOUSEHOLD_MEMBER` | A3 `causeMembers` |
+| `missing_fields` → `{field, relation}` | 가능. 앞부분이 요청 세대원 id일 때만 나눔 | A3 `missingFields` |
+| A7 조회 구조 | 유지. 판정 기록의 `evidence_clause_ids`를 기록의 공고 버전에서 찾음. 기록에 근거 id가 남는지는 -301 첫 단계에서 확인 | A7 |
+| `PREVIOUS` 판정의 A8 근거 | A8은 항상 현재 공고 버전. 판정 당시 근거는 A7 | A8 |
+| `pageLabel` | `printed_page`, 없으면 `pageIndex + 1`. 쪽이 없는 근거는 `null` | A7 / A8 공통 Response |
+
+### AI와 정한 부분
+
+11/02 추출 담당(재현) 답변. 네 항목 모두 **DB 마이그레이션이 필요 없다.** 규칙의 새 값은 `assessment_rule.payload_json`에, 선정 방식·기준표는 `notice_revision.supporting_objects_json`에 들어간다.
+
+| 항목 | 결정 | 할 일·담당 | 그전 규칙 |
+| --- | --- | --- | --- |
+| 대상 항목 코드 별도 칸(`topic_code`) | **둔다.** LLM이 이미 내는 값이다. `natural_key`는 버전 비교용 키라 화면 표시에 쓰면 구성이 바뀔 때 깨지고, `UNSUPPORTED` 규칙은 마지막 조각이 조항 id가 된다 | AI: `Rule`·판정 응답 `Condition`에 `topic_code` 추가, `UNSUPPORTED` 규칙은 `OTHER_…`. BE: `itemCode`를 `Condition.topic_code`로 채움 | `natural_key` 마지막 조각 |
+| 기준표 기준 종류·% 칸 | **1차에는 두지 않는다.** 표 하나에 %가 하나가 아닌 경우가 있다(SH "100퍼센트 (1인 +20%p, 2인 +10%p 반영)", 자산표는 % 없음) | AI: 기준표 원문 이름에 LLM 메모("(이 묶음에 기준표 없음)", "(단위: 만원, 원 환산)" 등)가 섞이지 않게 추출 지시 수정(304-v3) | 기준표 원문 이름 |
+| 선정 단계 코드 고정 목록 | **고정한다.** 지금 목록 8개: `ELIGIBILITY`·`PRIORITY`·`RANK`·`POINTS`·`LOTTERY`·`APPLY_ORDER`·`UNTIL_QUOTA`·`OTHER`. 목록 밖 값은 `OTHER` | AI: `schema/codes.py` 코드 목록으로 올림 | 같음 |
+| 전환 대상 신청 구분 ID | **둔다.** LLM이 아니라 코드가 연결한다 | AI(304): 선정 묶음이 유의사항(GUIDE) 조항도 읽게 하고, P6b에서 같은 공급대상의 `GENERAL` 신청 구분을 찾아 `selection_method.shortfall_transfer_track_id`·`rejected_transfer_track_id`에 `AT-…` ID를 채움(못 찾으면 `null`). 데이터는 337 재적재 뒤에 들어옴. BE: 그 ID를 `source_apply_track_id` 기준으로 `trackId`로 바꿈 | `autoTransferTrackId`·`shortfallTransferTrackId`는 `null` |
+
+### 답변에서 새로 나온 것
+
+| 항목 | 내용 | 담당 | 상태 |
+| --- | --- | --- | --- |
+| `INCOME_ASSET` 코드 | 명세 A3에는 있지만 AI 코드·추출 결과에는 없다. 소득·자산·자동차를 묶은 규칙은 지금 지시대로 `INCOME`으로 나와 "소득"으로만 표시된다. 명세를 고칠지 추출 지시를 고칠지 정해야 한다 | FE + AI | 결정 필요 |
+| 선정 단계 순서 | 묶음을 합칠 때 묶음 순서를 따라서 `stepCodes`가 원문 순서라는 보장이 없다(전북 `RANK, PRIORITY, OTHER, LOTTERY`, 원문 대조 전). FE는 이 순서대로 보여 준다 | AI(추출) | 확인 필요 |
+| SH 선정 방식 누락 | 추출 코드 문제가 아니었다. 11/02 답변의 "10개 중 4개"는 선정 묶음 상한을 늘리기 전 옛 처리 기록을 재생한 표본 결과다. 최신 기록과 304 실호출에서는 10개 모두 나오고, 230 v2 적재 파일에도 10개 있다 | AI(추출) | 해결(304) |

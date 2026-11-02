@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.MissingField;
 
 /**
- * 선택 신청 구분의 예상 순위·가점(A4, -356). 명세 {@code docs/api/notice-analysis-api.md} 6장 모양이다.
+ * 선택 신청 구분의 예상 순위·가점(A4, -356). 명세 {@code docs/api/notice-analysis-api.md} A4 모양이다.
  *
  * @param points 가점. 가점제가 없거나 엔진이 아직 가점을 내지 않으면 null(가점 옮기기는 -275 할 일 7)
  */
@@ -40,7 +40,7 @@ public record RankingResponse(String assessmentId, Rank rank, @Nullable Points p
     }
 
     /**
-     * 명세 6장 {@code points}. 엔진 가점 계산(-275) 전에는 만들지 않는다.
+     * 명세 A4 {@code points}. 엔진 가점 계산(-275) 전에는 만들지 않는다.
      *
      * @param maxTotal 공고에 총점이 있을 때만
      */

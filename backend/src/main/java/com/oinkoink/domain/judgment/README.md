@@ -7,7 +7,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | 패키지 | 내용 |
 | --- | --- |
 | `presentation/` | `NoticeAssessmentApi`(A1·A2)·`AssessmentApi`(A3·A4): HTTP 계약·입력 검증·Swagger 문서. `NoticeAssessmentExamples`·`AssessmentExamples`: 문서 JSON 예시. `NoticeAssessmentController`·`AssessmentController`: application 호출·성공 응답 래핑. `JudgmentExceptionHandler`: 공고·판정 기록 부재의 공통 404 응답·최종 로그 |
-| `application/` | `NoticeJudgmentService`: 기존 공고 버전 판정 흐름(HTTP 경로 없음, 아래)과 다건 조회. `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: 둘이 같이 쓰는 기록 재사용·저장. `AssessmentConditionService`: A3(-251). `AssessmentRankingService`·`RankingAssembler`: A4(-356). `AssessmentId`·`AssessmentRecordLookup`: assessmentId 만들기·나누기와 본인 기록 찾기(A3·A4·A7 공용). `ConditionAssembler`: 명세 5장 조립. `NoticeVersionNotFoundException`·`NoticeNotFoundException`·`AssessmentNotFoundException`·`AssessmentRecordNotFoundException`: 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 기존 화면용 결과 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음) |
+| `application/` | `NoticeJudgmentService`: 기존 공고 버전 판정 흐름(HTTP 경로 없음, 아래)과 다건 조회. `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: 둘이 같이 쓰는 기록 재사용·저장. `AssessmentConditionService`: A3(-251). `AssessmentRankingService`·`RankingAssembler`: A4(-356). `AssessmentId`·`AssessmentRecordLookup`: assessmentId 만들기·나누기와 본인 기록 찾기(A3·A4·A7 공용). `ConditionAssembler`: 명세 A3 조립. `NoticeVersionNotFoundException`·`NoticeNotFoundException`·`AssessmentNotFoundException`·`AssessmentRecordNotFoundException`: 404 계약. `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 기존 화면용 결과 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음) |
 | `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: 기존 결과와 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과. `ConditionsResponse`, `AssessmentCondition`: A3 결과. `RankingResponse`: A4 결과 |
 | `domain/entity/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
 | `infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
@@ -53,7 +53,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 ## 공고 판정 조회·실행 API (A1·A2, -355)
 
-`GET`·`POST /api/me/notices/{noticeId}/assessment`. 공고 상세 「내 분석」 첫 진입에 FE가 부른다. 계약 원본은 [판정·근거 API 명세](../../../../../../../../docs/api/notice-analysis-api.md) 4장이고, 화면 문장은 FE가 만든다(코드·비교 재료만 내린다).
+`GET`·`POST /api/me/notices/{noticeId}/assessment`. 공고 상세 「내 분석」 첫 진입에 FE가 부른다. 계약 원본은 [판정·근거 API 명세](../../../../../../../../docs/api/notice-analysis-api.md) A1·A2이고, 화면 문장은 FE가 만든다(코드·비교 재료만 내린다).
 
 - 인증: JWT. 회원은 토큰의 회원 id다. 프로필은 아직 `DevProfileStore`(회원의 `kakao_subject`로 파일을 찾음)다
 - `noticeId` = `notice.service_notice_id`, 판정에 쓰는 버전은 `notice.current_notice_version_id`(비어 있으면 버전 번호가 가장 큰 버전). 공고·신청 구분·공급 배정은 `notice` 모듈의 `NoticeTrackQuery`로 읽는다
@@ -64,12 +64,12 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - ERROR·요청 실패 → 200 `FAILED` + `REQUEST_FAILED`. `UPDATING`·`FAILED`에 같은 공고의 이전 기록이 있으면 그 결과를 `freshness: PREVIOUS`로 함께 준다
 - 내 신청 구분은 `notice_specific_response.apply_track_id`(A6 -358이 쓸 자리)다. 있으면 판정 요청 `my_apply_track_id`로 보내고 `defaultTrack`을 `MY_TRACK`으로 고른다
 - `tracks[].assessmentId` = `"{assessment_record_id}:{trackId}"`. 기록이 없으면 null. A3·A4·A7은 이 값을 나눠 기록과 신청 구분을 찾는다
-- `blockingConditions`는 NO_MATCH일 때만, 판정 응답 `identification.display`(-284)에서 만든다. `itemCode`는 신청자 유형이 명세 5장 목록에 있으면 그 값, 아니면 `OTHER_{유형}`
+- `blockingConditions`는 NO_MATCH일 때만, 판정 응답 `identification.display`(-284)에서 만든다. `itemCode`는 신청자 유형이 명세 A3 목록에 있으면 그 값, 아니면 `OTHER_{유형}`
 - `autoTransferTrackId`는 추출이 전환 대상 id를 채우기 전까지 null이다(-352)
 
 ## 조건별 판정 API (A3, -251)
 
-`GET /api/me/assessments/{assessmentId}/conditions`. 계약은 명세 5장. 판정 API를 부르지 않고 판정 기록 JSON만 읽는다.
+`GET /api/me/assessments/{assessmentId}/conditions`. 계약은 명세 A3. 판정 API를 부르지 않고 판정 기록 JSON만 읽는다.
 
 - `assessmentId`(`"{기록 id}:{trackId}"`)는 `AssessmentId`가 나누고, `AssessmentRecordLookup`이 본인 기록과 그 안의 신청 구분을 찾는다. 모양이 틀리면 400, 없음·본인 아님·신청 구분 없음은 모두 404 `ASSESSMENT_RECORD_NOT_FOUND`(남의 기록이 있는지 드러내지 않음)
 - `conditions`는 계약·입주 단계(`stage` `CONTRACT`·`MOVE_IN`)를 뺀 조건, 그 둘은 `postApplyConditions`
@@ -82,7 +82,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 ## 순위·가점 API (A4, -356)
 
-`GET /api/me/assessments/{assessmentId}/ranking`. 계약은 명세 6장. 경로·권한·404는 A3과 같다(`AssessmentRecordLookup`).
+`GET /api/me/assessments/{assessmentId}/ranking`. 계약은 명세 A4. 경로·권한·404는 A3과 같다(`AssessmentRecordLookup`).
 
 - `rank.state`·`value`: 기록의 신청 구분 순위. `value`는 RANKED일 때만. 기록에 순위가 없으면 `NO_RANK_STEP`
 - `basisConditions`: `rank.basis_rule_ids`를 같은 신청 구분 조건에서 찾은 `{conditionId, itemCode, sourceLabel}`. 조건에 없는 규칙 id는 뺀다

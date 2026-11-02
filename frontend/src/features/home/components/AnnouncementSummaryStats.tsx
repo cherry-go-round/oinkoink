@@ -11,7 +11,7 @@ interface AnnouncementSummaryStatsProps {
   summary: AnnouncementSummary;
 }
 
-/** 내게 맞는 공고 3칸. 접수 전·접수 중은 공고 목록을 그 조건으로 연다. 공급계획은 읽기 전용. */
+/** 내게 맞는 공고 두 칸(A20). 누르면 공고 목록을 그 접수 상태로 연다. */
 export function AnnouncementSummaryStats({ summary }: AnnouncementSummaryStatsProps) {
   function handleStatusPress(status: 'beforeReceipt' | 'receiving') {
     router.push({ pathname: '/announcements', params: { status } });
@@ -25,7 +25,7 @@ export function AnnouncementSummaryStats({ summary }: AnnouncementSummaryStatsPr
         style={styles.stat}
       >
         <Text style={styles.label}>접수 전</Text>
-        <Text style={styles.count}>{summary.beforeReceiptCount}건</Text>
+        <Text style={styles.count}>{summary.upcomingCount}건</Text>
       </Pressable>
       <Pressable
         accessibilityRole="link"
@@ -33,13 +33,8 @@ export function AnnouncementSummaryStats({ summary }: AnnouncementSummaryStatsPr
         style={styles.stat}
       >
         <Text style={styles.label}>접수 중</Text>
-        <Text style={styles.count}>{summary.receivingCount}건</Text>
+        <Text style={styles.count}>{summary.openCount}건</Text>
       </Pressable>
-      <View style={styles.stat}>
-        <Text style={styles.label}>공급계획</Text>
-        <Text style={styles.count}>{summary.supplyPlanCount}건</Text>
-        <Text style={styles.caption}>{summary.supplyPlanBaseMonth}월 기준</Text>
-      </View>
     </View>
   );
 }
@@ -66,9 +61,5 @@ const styles = StyleSheet.create({
   count: {
     ...textStyles.title22Bold,
     color: colors.textAccent,
-  },
-  caption: {
-    ...textStyles.caption11Medium,
-    color: colors.textSecondary,
   },
 });

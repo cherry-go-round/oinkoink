@@ -5,7 +5,8 @@ import { ChoiceRow } from '@/components/ChoiceRow';
 import { colors, popoverShadow } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 
-import type { ProgressEndKey, ProgressOption } from '../types';
+import { TERMINATION_OPTIONS } from '../statusFlow';
+import type { HousingApplicationStatus, ProgressOption, TerminationReason } from '../types';
 
 /** 진행 단계 수정 버튼의 화면 위치. measureInWindow 결과. */
 export interface MenuAnchor {
@@ -15,11 +16,6 @@ export interface MenuAnchor {
   height: number;
 }
 
-const END_OPTIONS: { key: ProgressEndKey; label: string }[] = [
-  { key: 'notSelected', label: '미선정' },
-  { key: 'canceled', label: '취소·포기' },
-];
-
 // Android에서는 measureInWindow가 상태 표시줄 아래를 0으로 재고, statusBarTranslucent Modal은
 // 화면 맨 위를 0으로 그린다. 그 차이(에뮬레이터 Pixel 8 기준 약 50dp)만큼 내려 준다.
 const ANDROID_WINDOW_OFFSET = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0;
@@ -27,8 +23,10 @@ const ANDROID_WINDOW_OFFSET = Platform.OS === 'android' ? (StatusBar.currentHeig
 interface ProgressEditMenuProps {
   anchor: MenuAnchor;
   options: ProgressOption[];
-  selectedKey: string;
-  onSelect: (key: string) => void;
+  selectedStatus: HousingApplicationStatus;
+  onStatusSelect: (status: HousingApplicationStatus) => void;
+  /** 미선정·취소·포기 */
+  onTerminate: (reason: TerminationReason) => void;
   onClose: () => void;
 }
 
@@ -39,13 +37,14 @@ interface ProgressEditMenuProps {
 export function ProgressEditMenu({
   anchor,
   options,
-  selectedKey,
-  onSelect,
+  selectedStatus,
+  onStatusSelect,
+  onTerminate,
   onClose,
 }: ProgressEditMenuProps) {
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
 
-  const rowCount = options.length + END_OPTIONS.length;
+  const rowCount = options.length + TERMINATION_OPTIONS.length;
   const menuHeight = spacing[8] * 2 + rowCount * sizes.choiceRowCompactHeight + 1;
   const anchorTop = anchor.y + ANDROID_WINDOW_OFFSET;
   const belowTop = anchorTop + anchor.height + spacing[4];
@@ -67,21 +66,21 @@ export function ProgressEditMenu({
         <View accessibilityRole="menu" style={[styles.menu, { top, left }]}>
           {options.map((option) => (
             <ChoiceRow
-              key={option.key}
+              key={option.status}
               variant="menu"
               label={option.label}
-              isSelected={option.key === selectedKey}
-              onPress={() => onSelect(option.key)}
+              isSelected={option.status === selectedStatus}
+              onPress={() => onStatusSelect(option.status)}
             />
           ))}
           <View style={styles.divider} />
-          {END_OPTIONS.map((option) => (
+          {TERMINATION_OPTIONS.map((option) => (
             <ChoiceRow
-              key={option.key}
+              key={option.reason}
               variant="menu"
               label={option.label}
               isSelected={false}
-              onPress={() => onSelect(option.key)}
+              onPress={() => onTerminate(option.reason)}
             />
           ))}
         </View>

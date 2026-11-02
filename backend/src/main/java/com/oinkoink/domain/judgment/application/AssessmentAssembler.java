@@ -26,13 +26,13 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.UnitResult;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
 
 /**
- * 판정 응답 + 공고 신청 구분 → 명세 4장 {@code tracks[]}·{@code defaultTrack}(-355). 문장은 만들지 않는다.
+ * 판정 응답 + 공고 신청 구분 → 명세 A1·A2 {@code tracks[]}·{@code defaultTrack}(-355). 문장은 만들지 않는다.
  */
 final class AssessmentAssembler {
 
     private static final Logger log = LoggerFactory.getLogger(AssessmentAssembler.class);
 
-    /** 명세 5장 itemCode 목록 중 신청자 유형과 이름이 같은 것. 나머지 유형은 OTHER_{유형}이다 */
+    /** 명세 A3 itemCode 목록 중 신청자 유형과 이름이 같은 것. 나머지 유형은 OTHER_{유형}이다 */
     private static final Set<String> ITEM_CODE_APPLICANT_TYPES = Set.of("STUDENT", "JOB_SEEKER");
     private static final String TYPE_CONDITION_PREFIX = "TYPE:";
     private static final String ELIGIBLE = "ELIGIBLE";
