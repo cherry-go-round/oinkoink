@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.judgment.application.AssessmentNotFoundException;
+import com.oinkoink.domain.judgment.application.AssessmentRecordNotFoundException;
 import com.oinkoink.domain.judgment.application.NoticeNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
@@ -18,7 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * 판정 업무의 예외를 HTTP 오류로 변환한다. 업무 예외를 global에 의존시키지 않는다.
  */
-@RestControllerAdvice(assignableTypes = NoticeAssessmentController.class)
+@RestControllerAdvice(assignableTypes = {NoticeAssessmentController.class, AssessmentController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class JudgmentExceptionHandler {
 
@@ -36,6 +37,15 @@ public class JudgmentExceptionHandler {
         HttpServletRequest request) {
         return notFound(ApiError.of("ASSESSMENT_NOT_FOUND", "지금 기준 판정 결과가 없습니다. 판정을 실행해 주세요."),
             request, exception);
+    }
+
+    /**
+     * 남의 기록이 있는지 드러내지 않도록 없음·본인 아님·신청 구분 없음을 같은 응답으로 준다.
+     */
+    @ExceptionHandler(AssessmentRecordNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAssessmentRecordNotFound(AssessmentRecordNotFoundException exception,
+        HttpServletRequest request) {
+        return notFound(ApiError.of("ASSESSMENT_RECORD_NOT_FOUND", "판정 기록이 없습니다."), request, exception);
     }
 
     private static ResponseEntity<ApiResponse<Void>> notFound(ApiError error, HttpServletRequest request,

@@ -1,5 +1,6 @@
 package com.oinkoink.domain.notice.application;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,11 +30,29 @@ public interface NoticeTrackQuery {
     boolean isAnalysisFailed(long noticeVersionId);
 
     /**
+     * 공고 버전의 공고일·정정 여부와, 그 공고의 현재 버전 공고일(-251 A3 `basis`). 없는 버전이면 비어 있다.
+     */
+    Optional<NoticeVersionDates> findVersionDates(long noticeVersionId);
+
+    /**
      * @param noticeId 공고 내부 id
      * @param noticeVersionId 공고 버전 내부 id
      * @param sourceNoticeVersionId 추출 계약의 공고 버전 id(판정 요청에 쓰는 값)
      */
     record CurrentNoticeVersion(long noticeId, long noticeVersionId, String sourceNoticeVersionId) {
+    }
+
+    /**
+     * @param noticeDate 그 버전의 공고일. 원문에서 못 찾았으면 null
+     * @param corrected 정정 버전인지(버전 번호 2 이상)
+     * @param current 공고의 현재 버전인지
+     * @param currentNoticeDate 공고 현재 버전의 공고일. 모르면 null
+     */
+    record NoticeVersionDates(
+        @Nullable LocalDate noticeDate,
+        boolean corrected,
+        boolean current,
+        @Nullable LocalDate currentNoticeDate) {
     }
 
     /**

@@ -1,0 +1,168 @@
+package com.oinkoink.domain.judgment.application;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+import org.jspecify.annotations.Nullable;
+
+import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition;
+import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.CauseMember;
+import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.MissingField;
+import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.Scope;
+import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse.PostApplyCondition;
+import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse.RankGroup;
+import com.oinkoink.domain.judgment.application.dto.response.LinkAction;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.BaseDate;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.Condition;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.Display;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnitResult;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
+
+/**
+ * 판정 기록의 신청 구분 결과 → 명세 5장 조건·순위 묶음·계약 단계 조건(-251). 문장은 만들지 않는다.
+ */
+final class ConditionAssembler {
+
+    /** 당첨 뒤 단계. 이 단계 조건은 신청 자격 줄이 아니라 postApplyConditions로 보낸다 */
+    private static final Set<String> POST_APPLY_STAGES = Set.of("CONTRACT", "MOVE_IN");
+    private static final String RANK = "RANK";
+    private static final String NEEDS_INPUT = "NEEDS_INPUT";
+    // 요청 세대원 표에 없는 id의 관계(-352)
+    private static final String UNKNOWN_RELATION = "HOUSEHOLD_MEMBER";
+
+    private ConditionAssembler() {
+    }
+
+    static List<AssessmentCondition> createConditions(Track track, JudgmentDetailRequest request,
+        List<BaseDate> baseDates) {
+        Map<String, String> relations = findRelations(request);
+        return conditions(track).stream()
+            .filter(condition -> !isPostApply(condition))
+            .map(condition -> createCondition(condition, relations, baseDates))
+            .toList();
+    }
+
+    static List<PostApplyCondition> createPostApplyConditions(Track track) {
+        return conditions(track).stream()
+            .filter(ConditionAssembler::isPostApply)
+            .map(condition -> new PostApplyCondition(condition.ruleId(), condition.topicCode(),
+                display(condition).sourceLabel(), evidenceCount(condition)))
+            .toList();
+    }
+
+    /**
+     * 순위 묶음(scope_units 중 RANK). 순위 값이 숫자가 아니면 뺀다.
+     */
+    static List<RankGroup> createRankGroups(Track track) {
+        List<ScopeUnitResult> units = track.scopeUnits() == null ? List.of() : track.scopeUnits();
+        return units.stream()
+            .filter(unit -> unit.scopeUnit() != null && RANK.equals(unit.scopeUnit().kind()))
+            .filter(unit -> toRank(unit.scopeUnit()) != null)
+            .map(unit -> new RankGroup(Objects.requireNonNull(toRank(unit.scopeUnit())), unit.result(),
+                isSameUnit(unit.scopeUnit(), track.bestScopeUnit())))
+            .toList();
+    }
+
+    private static AssessmentCondition createCondition(Condition condition, Map<String, String> relations,
+        List<BaseDate> baseDates) {
+        Display display = display(condition);
+        return new AssessmentCondition(
+            condition.ruleId(),
+            scope(condition.scopeUnit()),
+            condition.topicCode(),
+            display.subjectLabel(),
+            display.sourceLabel(),
+            display.target(),
+            condition.result(),
+            condition.mainReason(),
+            ComparisonMapper.toComparison(display, baseDates),
+            ComparisonMapper.toParts(display),
+            causeMembers(display, relations),
+            missingFields(condition, relations),
+            condition.tags() == null ? List.of() : condition.tags(),
+            // 질문 id는 추가 질문 목록(-309)이 생기면 채운다. 조건마다 근거 조항이 1개 이상이라 나머지는 근거 보기다
+            NEEDS_INPUT.equals(condition.result()) ? LinkAction.input() : LinkAction.viewEvidence(),
+            null,
+            evidenceCount(condition));
+    }
+
+    /**
+     * RANK면 순위 조건, 그 밖(범위 없음·TIER·OTHER)은 공통 조건으로 본다. 명세·FE에 TIER 칸이 아직 없다.
+     */
+    private static Scope scope(@Nullable ScopeUnit unit) {
+        if (unit == null || !RANK.equals(unit.kind())) {
+            return Scope.common();
+        }
+        Integer rank = toRank(unit);
+        return rank == null ? Scope.common() : new Scope(RANK, rank);
+    }
+
+    private static List<CauseMember> causeMembers(Display display, Map<String, String> relations) {
+        List<String> memberIds = display.memberIds() == null ? List.of() : display.memberIds();
+        return memberIds.stream()
+            .map(memberId -> new CauseMember(memberId, relations.getOrDefault(memberId, UNKNOWN_RELATION)))
+            .toList();
+    }
+
+    /**
+     * {@code M1.monthly_income}처럼 앞부분이 요청 세대원 id면 나누고, 아니면 본인 칸으로 본다(-352).
+     */
+    static List<MissingField> missingFields(Condition condition, Map<String, String> relations) {
+        List<String> fields = condition.missingFields() == null ? List.of() : condition.missingFields();
+        return fields.stream()
+            .map(field -> {
+                int dot = field.indexOf('.');
+                if (dot > 0 && relations.containsKey(field.substring(0, dot))) {
+                    return new MissingField(field.substring(dot + 1), relations.get(field.substring(0, dot)));
+                }
+                return new MissingField(field, null);
+            })
+            .toList();
+    }
+
+    static Map<String, String> findRelations(@Nullable JudgmentDetailRequest request) {
+        Map<String, String> relations = new LinkedHashMap<>();
+        if (request == null || request.person() == null || request.person().members() == null) {
+            return relations;
+        }
+        for (Member member : request.person().members()) {
+            if (member.memberId() != null && member.relation() != null) {
+                relations.put(member.memberId(), member.relation());
+            }
+        }
+        return relations;
+    }
+
+    private static boolean isPostApply(Condition condition) {
+        return POST_APPLY_STAGES.contains(condition.stage());
+    }
+
+    private static Display display(Condition condition) {
+        // 계약상 항상 온다. 없으면 원문 표시를 비운 재료로 본다
+        return condition.display() != null
+            ? condition.display()
+            : new Display("", "", "SELF", null, null, null, null, null, List.of(), List.of());
+    }
+
+    private static int evidenceCount(Condition condition) {
+        return condition.evidenceClauseIds() == null ? 0 : condition.evidenceClauseIds().size();
+    }
+
+    private static List<Condition> conditions(Track track) {
+        return track.conditions() == null ? List.of() : track.conditions();
+    }
+
+    private static @Nullable Integer toRank(ScopeUnit unit) {
+        return unit.value() instanceof Number number ? number.intValue() : null;
+    }
+
+    private static boolean isSameUnit(ScopeUnit unit, @Nullable ScopeUnit best) {
+        return best != null && Objects.equals(unit.kind(), best.kind()) && Objects.equals(toRank(unit), toRank(best));
+    }
+}

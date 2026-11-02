@@ -115,7 +115,7 @@ final class AssessmentAssembler {
             eligible,
             total,
             trackId.equals(myTrackId),
-            recordId == null ? null : recordId + ":" + trackId,
+            recordId == null ? null : new AssessmentId(recordId, trackId).format(),
             trackResult);
     }
 

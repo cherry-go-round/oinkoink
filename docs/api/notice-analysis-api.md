@@ -648,11 +648,11 @@ GET /me/assessments/{assessmentId}/conditions
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
-| `noticeDate` | `DB` | 판정에 사용한 공고 버전의 공고일 |
+| `noticeDate` | `DB` | 판정에 사용한 공고 버전의 공고일. 원문에서 못 찾았으면 `null`(-251) |
 | `correctionApplied` | `DB/BE` | 정정 반영 여부 |
 | `baseDates` | `AI/판정 기록` | 판정에 실제 사용한 기준일 |
 | `todayApplyBasis` | `판정 기록/BE` | 오늘 신청 기준 여부 |
-| `profileUpdatedAt` | `DB` | 프로필 마지막 수정 |
+| `profileUpdatedAt` | `DB` | 프로필 마지막 수정(`member.profile_updated_at`). 모르면 `null` |
 | `latestNoticeDate` | `DB/BE` | 이전 결과 표시 시 최신 공고일 |
 
 ### `rankGroups[]`
@@ -723,8 +723,8 @@ GET /me/assessments/{assessmentId}/conditions
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
 | `conditionId` | `AI/DB` | 조건 식별자 |
-| `scope` | `AI` | 공통 조건 / 순위 조건 |
-| `itemCode` | `AI` | 조건 대상 항목 코드. 아래 목록 |
+| `scope` | `AI` | 공통 조건 / 순위 조건. 판정 응답의 순위 외 범위(`TIER`·`OTHER`)는 아직 칸이 없어 `COMMON`으로 준다(-251) |
+| `itemCode` | `AI` | 조건 대상 항목 코드. 아래 목록. 판정 응답에 `topic_code`가 생기기 전(-284 이전)에 저장된 판정 기록이면 `null` |
 | `subjectLabel` | `추출 DB` | 규칙의 원문 대상(예: "2순위 신청자"). `itemCode`가 `OTHER_…`면 "기타" + 이 값으로 표시 |
 | `sourceLabel` | `추출 DB` | 원문 조건 표기 그대로 |
 | `target` | `AI` | 본인/세대/부모 등 |
@@ -735,7 +735,7 @@ GET /me/assessments/{assessmentId}/conditions
 | `causeMembers` | `AI·BE` | 판정 결과의 원인이 된 세대원 |
 | `missingFields` | `AI·BE` | 빠진 사용자 정보 |
 | `tags` | `AI` | 판정 특성 코드 |
-| `linkAction` | `BE` | INPUT / VIEW_EVIDENCE / NONE |
+| `linkAction` | `BE` | INPUT / VIEW_EVIDENCE / NONE. `NEEDS_INPUT`이면 `INPUT`(질문 id는 -309 전까지 빈 목록), 그 밖은 `VIEW_EVIDENCE`(-251) |
 | `checkGuide` | `DB + BE` | 저장된 질문 도움말 원문 |
 | `evidenceCount` | `DB/BE` | 연결된 근거 수 |
 
