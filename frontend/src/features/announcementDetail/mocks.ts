@@ -153,6 +153,7 @@ const READY_ANALYSIS: AnalysisResponse = {
   assessmentState: 'JUDGED',
   freshness: 'CURRENT',
   retryAfterSeconds: null,
+  failureReason: null,
   defaultTrack: { trackId: 'track-priority-youth', source: 'FIRST_MATCH' },
   tracks: READY_TRACKS,
 };
@@ -233,6 +234,7 @@ export const mockAnalysisScenarios = {
       assessmentState: 'UPDATING',
       freshness: 'CURRENT',
       retryAfterSeconds: 3,
+      failureReason: null,
       defaultTrack: null,
       tracks: [],
     },
@@ -242,8 +244,24 @@ export const mockAnalysisScenarios = {
     analysis: { ...READY_ANALYSIS, assessmentState: 'UPDATING', freshness: 'PREVIOUS' },
   },
   failed: {
-    label: '분석 실패',
-    analysis: { ...READY_ANALYSIS, assessmentState: 'FAILED', freshness: 'PREVIOUS' },
+    label: '요청 실패',
+    analysis: {
+      ...READY_ANALYSIS,
+      assessmentState: 'FAILED',
+      freshness: 'PREVIOUS',
+      failureReason: 'REQUEST_FAILED',
+    },
+  },
+  analysisFailed: {
+    label: '공고 분석 실패',
+    analysis: {
+      assessmentState: 'FAILED',
+      freshness: 'CURRENT',
+      retryAfterSeconds: null,
+      failureReason: 'ANALYSIS_FAILED',
+      defaultTrack: null,
+      tracks: [],
+    },
   },
   unsupported: {
     label: '미지원',
@@ -251,6 +269,7 @@ export const mockAnalysisScenarios = {
       assessmentState: 'NOT_SUPPORTED',
       freshness: 'CURRENT',
       retryAfterSeconds: null,
+      failureReason: null,
       defaultTrack: null,
       tracks: [],
     },
@@ -261,6 +280,7 @@ export const mockAnalysisScenarios = {
       assessmentState: 'NOT_EVALUATED',
       freshness: 'CURRENT',
       retryAfterSeconds: null,
+      failureReason: null,
       defaultTrack: null,
       tracks: [],
     },

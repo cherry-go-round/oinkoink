@@ -149,7 +149,7 @@ const RELATION_LABELS: Record<string, string> = {
 };
 
 interface NamedCondition {
-  itemCode?: string;
+  itemCode?: string | null;
   subjectLabel: string;
   comparison: Comparison | null;
 }
@@ -397,7 +397,14 @@ export function getHeroCopy(analysis: AnalysisResponse): HeroCopy {
           }
         : { title: '내 정보로 이 공고를\n분석하고 있어요', description: '보통 몇 초면 끝나요' };
     case 'FAILED':
-      return { title: '이 공고를\n분석하지 못했어요', description: '잠시 후 다시 시도해 주세요' };
+      // 공고 분석 자체가 실패했으면 다시 시도해도 같아서 원문 확인을 안내한다.
+      return {
+        title: '이 공고를\n분석하지 못했어요',
+        description:
+          analysis.failureReason === 'ANALYSIS_FAILED'
+            ? '공고 원문에서 직접 확인해 주세요'
+            : '잠시 후 다시 시도해 주세요',
+      };
     case 'NOT_SUPPORTED':
       return {
         title: '자동 분석을\n지원하지 않는 공고예요',

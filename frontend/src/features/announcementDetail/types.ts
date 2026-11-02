@@ -138,11 +138,16 @@ export interface MyTrackResponse {
   isMyTrack: boolean;
 }
 
+/** 판정 실패 원인. ANALYSIS_FAILED = 공고 분석 실패, REQUEST_FAILED = 판정 요청 실패·오류 */
+export type AssessmentFailureReason = 'ANALYSIS_FAILED' | 'REQUEST_FAILED';
+
 /** A1·A2 응답. */
 export interface AnalysisResponse {
   assessmentState: AssessmentState;
   freshness: Freshness;
   retryAfterSeconds: number | null;
+  /** FAILED일 때만 원인. 그 밖에는 null */
+  failureReason: AssessmentFailureReason | null;
   /** 판정 전처럼 보여 줄 경로가 없으면 null */
   defaultTrack: DefaultTrack | null;
   tracks: AnalysisTrack[];
@@ -171,8 +176,8 @@ export type ComparisonPart = Comparison & { result: ConditionResult };
 export interface EligibilityCondition {
   conditionId: string;
   scope: { kind: 'COMMON' | 'RANK'; rank: number | null };
-  /** 항목 코드. 고정 목록 + `INCOME_ASSET`·`POINTS_…`·`OTHER_…` */
-  itemCode: string;
+  /** 항목 코드. 고정 목록 + `INCOME_ASSET`·`POINTS_…`·`OTHER_…`. 못 정했으면 null */
+  itemCode: string | null;
   subjectLabel: string;
   sourceLabel: string;
   target: string;
@@ -199,7 +204,7 @@ export interface RankGroup {
 /** 계약까지 지켜야 할 조건(판정 결과에는 넣지 않음). */
 export interface PostApplyCondition {
   conditionId: string;
-  itemCode: string;
+  itemCode: string | null;
   sourceLabel: string;
   evidenceCount: number;
 }
@@ -208,11 +213,11 @@ export interface PostApplyCondition {
 export interface ConditionsResponse {
   assessmentId: string;
   basis: {
-    noticeDate: string;
+    noticeDate: string | null; // 원문에서 못 찾으면 null
     correctionApplied: boolean;
     baseDates: { kind: 'NOTICE_DATE' | 'FIXED' | 'APPLY_DATE'; date: string }[];
     todayApplyBasis: boolean;
-    profileUpdatedAt: string;
+    profileUpdatedAt: string | null;
     latestNoticeDate: string | null;
   };
   rankGroups: RankGroup[];

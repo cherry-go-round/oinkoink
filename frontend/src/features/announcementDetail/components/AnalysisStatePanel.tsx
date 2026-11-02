@@ -52,7 +52,17 @@ export function AnalysisStatePanel({
     case 'FAILED':
       return (
         <View style={styles.container}>
-          <Button label="다시 시도" size="small" onPress={onRetryPress} />
+          {analysis.failureReason === 'ANALYSIS_FAILED' ? (
+            // 공고 분석 실패는 다시 시도해도 결과가 같다.
+            <Button
+              label="공고 원문 보기"
+              variant="light"
+              size="small"
+              onPress={onNoticeOpenPress}
+            />
+          ) : (
+            <Button label="다시 시도" size="small" onPress={onRetryPress} />
+          )}
           {hasPrevious ? (
             <DimmedResult caption="마지막으로 분석한 결과예요. 지금과 다를 수 있어요.">
               {previousResult}
