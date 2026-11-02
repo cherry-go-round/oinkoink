@@ -50,6 +50,14 @@ class SecurityConfigTest {
     }
 
     @Test
+    void assessmentPathWithoutTokenIsUnauthorized() throws Exception {
+        // 공고 상세 내 판정(A1, -355)은 공개 경로(/api/notices/**)가 아니라 토큰이 필요하다
+        mockMvc.perform(get("/api/me/notices/{noticeId}/assessment", "N-M08"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
     void validAccessTokenPassesAuthentication() throws Exception {
         String token = jwtProvider.issueAccessToken(1L);
 

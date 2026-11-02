@@ -1,0 +1,58 @@
+package com.oinkoink.domain.notice.application;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 공고·현재 버전·신청 구분 조회(-355). 공고 상세 「내 분석」(A1·A2)이 쓴다. 읽기만 한다.
+ *
+ * <p>ai 스키마 조회 계층 전체(-299)가 생기기 전에 판정에 필요한 만큼만 둔 계약이다. -299에서 이 계약을 키운다.
+ */
+public interface NoticeTrackQuery {
+
+    /**
+     * 공고의 현재 버전. {@code noticeId}는 추출 계약의 공고 id({@code notice.service_notice_id})다.
+     */
+    Optional<CurrentNoticeVersion> findCurrentVersion(String noticeId);
+
+    /**
+     * 공고 버전·규칙 차수의 신청 구분. 적재 순서(내부 id 순)대로 돌려준다.
+     */
+    List<NoticeTrack> findTracks(long noticeVersionId, int ruleRevision);
+
+    /**
+     * 그 공고 버전의 가장 최근 처리 결과가 분석 실패({@code processing_status = FAILED})인지.
+     * 판정 API는 분석 실패도 "공개된 규칙 없음"으로 답해서 화면이 분석 중과 실패를 가르려면 이 값이 필요하다.
+     */
+    boolean isAnalysisFailed(long noticeVersionId);
+
+    /**
+     * @param noticeId 공고 내부 id
+     * @param noticeVersionId 공고 버전 내부 id
+     * @param sourceNoticeVersionId 추출 계약의 공고 버전 id(판정 요청에 쓰는 값)
+     */
+    record CurrentNoticeVersion(long noticeId, long noticeVersionId, String sourceNoticeVersionId) {
+    }
+
+    /**
+     * @param trackId 추출 계약의 신청 구분 id(판정 응답의 apply_track_id)
+     * @param allocation 공급 배정 합계. 배정이 없으면 null
+     */
+    record NoticeTrack(
+        String trackId,
+        String applicantType,
+        String supplyClass,
+        String applyUnit,
+        @Nullable TrackAllocation allocation) {
+    }
+
+    /**
+     * @param targetKind 신청 단위(apply_unit)
+     * @param targetCount 공급 배정 행 수(주택·모집단위 수)
+     * @param units 공급 호수 합계
+     */
+    record TrackAllocation(String targetKind, int targetCount, int units) {
+    }
+}
