@@ -40,6 +40,18 @@ final class NoticeAssessmentExamples {
         {"success":false,"error":{"code":"NOTICE_NOT_FOUND","message":"공고가 없습니다."}}
         """;
 
+    static final String MY_TRACK = """
+        {"success":true,"data":{"trackId":"AT-M08-youth-general","isMyTrack":true}}
+        """;
+
+    static final String TRACK_NOT_FOUND = """
+        {"success":false,"error":{"code":"NOTICE_NOT_FOUND","message":"공고에 없는 신청 구분입니다."}}
+        """;
+
+    static final String TRACK_NOT_AVAILABLE = """
+        {"success":false,"error":{"code":"TRACK_NOT_AVAILABLE","message":"공고 정정으로 없어진 신청 구분입니다."}}
+        """;
+
     static final String UNAUTHORIZED = """
         {"success":false,"error":{"code":"UNAUTHORIZED","message":"로그인이 필요합니다."}}
         """;

@@ -4,8 +4,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentResponse;
+import com.oinkoink.domain.judgment.application.dto.response.MyTrackResponse;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,10 +18,12 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * 공고 상세 「내 분석」 판정 조회(A1)·실행(A2)의 HTTP 계약·입력 검증·문서(-355, 명세 A1·A2).
+ * 공고 상세 「내 분석」 판정 조회(A1)·실행(A2)(-355, 명세 A1·A2)과 내 신청 구분 지정(A6 -358, 명세 A6)의
+ * HTTP 계약·입력 검증·문서.
  * 회원은 JWT의 회원 id다. Controller는 이 계약의 실행만 구현한다.
  */
 @Tag(name = "판정", description = "공고 판정 결과 조회·기록·재사용")
@@ -84,4 +89,76 @@ public interface NoticeAssessmentApi {
         @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
         @Parameter(description = "공고 ID", example = "N-M08")
         @PathVariable("noticeId") @Pattern(regexp = NOTICE_ID_PATTERN) String noticeId);
+
+    @PutMapping("/api/me/notices/{noticeId}/my-track")
+    @Operation(
+        summary = "내 신청 구분 지정(A6)",
+        description = "공고의 지금 버전에 있는 신청 구분을 내 신청 구분으로 저장합니다. 다시 지정하면 덮어씁니다. "
+            + "판정 결과는 보지 않으므로 NO_MATCH 신청 구분도 저장합니다. 지정을 바꾸면 다음 A1은 "
+            + "ASSESSMENT_NOT_FOUND이고, 화면은 A2로 다시 판정합니다."
+    )
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "저장한 신청 구분",
+            useReturnTypeSchema = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(value = NoticeAssessmentExamples.MY_TRACK)
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "400",
+            description = "trackId 없음·모양 오류",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure")
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "401",
+            description = "로그인 필요(회원 행이 없을 때 포함)",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = @ExampleObject(value = NoticeAssessmentExamples.UNAUTHORIZED)
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "404",
+            description = "없는 공고 또는 공고의 어느 버전에도 없는 신청 구분(둘 다 NOTICE_NOT_FOUND)",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = {
+                    @ExampleObject(name = "공고 없음", value = NoticeAssessmentExamples.NOTICE_NOT_FOUND),
+                    @ExampleObject(name = "신청 구분 없음", value = NoticeAssessmentExamples.TRACK_NOT_FOUND)
+                }
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "409",
+            description = "정정으로 없어진 신청 구분",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = @ExampleObject(value = NoticeAssessmentExamples.TRACK_NOT_AVAILABLE)
+            )
+        )
+    })
+    ApiResponse<MyTrackResponse> updateMyTrack(
+        @Parameter(hidden = true)
+        @AuthenticationPrincipal
+        Long memberId,
+        @Parameter(
+            description = "공고 ID",
+            example = "N-M08"
+        )
+        @PathVariable("noticeId")
+        @Pattern(regexp = NOTICE_ID_PATTERN)
+        String noticeId,
+        @Valid
+        @RequestBody
+        MyTrackRequest request
+    );
 }

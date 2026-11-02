@@ -9,9 +9,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.judgment.application.AssessmentNotFoundException;
 import com.oinkoink.domain.judgment.application.AssessmentRecordNotFoundException;
+import com.oinkoink.domain.judgment.application.MemberNotFoundException;
 import com.oinkoink.domain.judgment.application.NoticeNotFoundException;
+import com.oinkoink.domain.judgment.application.TrackNotAvailableException;
+import com.oinkoink.domain.judgment.application.TrackNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
+import com.oinkoink.global.error.ErrorCode;
 import com.oinkoink.global.response.ApiResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,9 +52,40 @@ public class JudgmentExceptionHandler {
         return notFound(ApiError.of("ASSESSMENT_RECORD_NOT_FOUND", "판정 기록이 없습니다."), request, exception);
     }
 
+    /**
+     * 명세 오류 코드를 늘리지 않으려고 없는 공고와 같은 코드를 쓰고 메시지로만 구별한다(A6 -358).
+     */
+    @ExceptionHandler(TrackNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTrackNotFound(TrackNotFoundException exception,
+        HttpServletRequest request) {
+        return notFound(ApiError.of("NOTICE_NOT_FOUND", "공고에 없는 신청 구분입니다."), request, exception);
+    }
+
+    @ExceptionHandler(TrackNotAvailableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTrackNotAvailable(TrackNotAvailableException exception,
+        HttpServletRequest request) {
+        return respond(HttpStatus.CONFLICT, ApiError.of("TRACK_NOT_AVAILABLE", "공고 정정으로 없어진 신청 구분입니다."),
+            request, exception);
+    }
+
+    /**
+     * 토큰은 맞지만 회원 행이 없으면 다른 인증 실패와 같은 응답을 준다(A6 -358).
+     */
+    @ExceptionHandler(MemberNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMemberNotFound(MemberNotFoundException exception,
+        HttpServletRequest request) {
+        ErrorCode code = ErrorCode.UNAUTHORIZED;
+        return respond(HttpStatus.UNAUTHORIZED, ApiError.of(code.name(), code.getMessage()), request, exception);
+    }
+
     private static ResponseEntity<ApiResponse<Void>> notFound(ApiError error, HttpServletRequest request,
         RuntimeException exception) {
-        ApiErrorLogger.logError(error, HttpStatus.NOT_FOUND.value(), request, exception);
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.failure(error));
+        return respond(HttpStatus.NOT_FOUND, error, request, exception);
+    }
+
+    private static ResponseEntity<ApiResponse<Void>> respond(HttpStatus status, ApiError error,
+        HttpServletRequest request, RuntimeException exception) {
+        ApiErrorLogger.logError(error, status.value(), request, exception);
+        return ResponseEntity.status(status).body(ApiResponse.failure(error));
     }
 }

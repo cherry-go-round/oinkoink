@@ -99,6 +99,38 @@ public class JdbcNoticeTrackQuery implements NoticeTrackQuery {
     }
 
     @Override
+    public Optional<TrackKey> findCurrentTrack(long noticeVersionId, String trackId) {
+        return jdbcClient.sql("""
+                select c.rule_revision, c.apply_track_id
+                from housing.notice_version nv
+                join housing.housing_application_category c
+                    on c.notice_version_id = nv.notice_version_id
+                    and c.rule_revision = nv.rule_revision
+                where nv.notice_version_id = :noticeVersionId and c.source_apply_track_id = :trackId
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("trackId", trackId)
+            .query((rs, rowNum) -> new TrackKey(rs.getInt("rule_revision"), rs.getLong("apply_track_id")))
+            .optional();
+    }
+
+    @Override
+    public boolean hasTrackInNotice(long noticeId, String trackId) {
+        return jdbcClient.sql("""
+                select exists (
+                    select 1
+                    from housing.notice_version nv
+                    join housing.housing_application_category c on c.notice_version_id = nv.notice_version_id
+                    where nv.notice_id = :noticeId and c.source_apply_track_id = :trackId
+                )
+                """)
+            .param("noticeId", noticeId)
+            .param("trackId", trackId)
+            .query(Boolean.class)
+            .single();
+    }
+
+    @Override
     public boolean isAnalysisFailed(long noticeVersionId) {
         return jdbcClient.sql("""
                 select processing_status
