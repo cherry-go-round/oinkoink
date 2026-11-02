@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
 import { EmptyState, type EmptyStateAction } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
 import { InterestRegionSheet } from '@/features/home/components/InterestRegionSheet';
 import { regionOptions } from '@/features/home/mocks';
 import type { InterestRegion } from '@/features/home/types';
@@ -115,7 +115,7 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
           noticeList.isLoading ? (
             <ActivityIndicator color={colors.textAccent} style={styles.loading} />
           ) : noticeList.error ? (
-            <ListErrorView onRetryPress={noticeList.reload} />
+            <ErrorState error={noticeList.error} onRetryPress={noticeList.reload} />
           ) : (
             <EmptyState message={emptyState.message} actions={emptyState.actions} />
           )
@@ -124,7 +124,8 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
           noticeList.items.length === 0 ? null : noticeList.isLoading ? (
             <ActivityIndicator color={colors.textAccent} style={styles.loading} />
           ) : noticeList.error ? (
-            <ListErrorView onRetryPress={noticeList.reload} />
+            // 다음 쪽 실패: 받은 카드는 두고 아래에 작게 띄운다.
+            <ErrorState error={noticeList.error} onRetryPress={noticeList.reload} size="inline" />
           ) : null
         }
       />
@@ -146,16 +147,6 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
           onClose={() => setIsRegionSheetOpen(false)}
         />
       )}
-    </View>
-  );
-}
-
-/** 목록을 불러오지 못했을 때. TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */
-function ListErrorView({ onRetryPress }: { onRetryPress: () => void }) {
-  return (
-    <View style={styles.errorView}>
-      <Text style={styles.errorMessage}>공고를 불러오지 못했어요.</Text>
-      <Button label="다시 시도" size="small" onPress={onRetryPress} />
     </View>
   );
 }
@@ -267,15 +258,6 @@ const styles = StyleSheet.create({
   },
   loading: {
     paddingVertical: spacing[24],
-  },
-  errorView: {
-    alignItems: 'center',
-    gap: spacing[12],
-    paddingVertical: spacing[24],
-  },
-  errorMessage: {
-    ...textStyles.body14Regular,
-    color: colors.textSecondary,
   },
   sortLabel: {
     ...textStyles.caption12Medium,

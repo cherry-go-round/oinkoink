@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { ErrorState } from '@/components/ErrorState';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -196,7 +197,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   if (!analysis) {
     analysisTabContent = detail.analysisError ? (
       <View style={styles.analysisRetry}>
-        {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
+        {/* TODO(S15P31A303-342): 판정 영역 실패 처리를 정하면 공통 오류 컴포넌트로 바꾼다. */}
         <Text style={styles.message}>판정 결과를 불러오지 못했어요.</Text>
         <Button label="다시 시도" size="small" onPress={detail.reloadAnalysis} />
       </View>
@@ -225,11 +226,11 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
       onLinkOpen={handleLinkOpen}
     />
   ) : noticeInfoRequest.error ? (
-    <View style={styles.analysisRetry}>
-      {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
-      <Text style={styles.message}>공고 정보를 불러오지 못했어요.</Text>
-      <Button label="다시 시도" size="small" onPress={noticeInfoRequest.reload} />
-    </View>
+    <ErrorState
+      error={noticeInfoRequest.error}
+      onRetryPress={noticeInfoRequest.reload}
+      size="inline"
+    />
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
@@ -237,11 +238,11 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const scheduleTabContent = noticeScheduleRequest.data ? (
     <ScheduleTab schedule={noticeScheduleRequest.data} today={MOCK_TODAY} />
   ) : noticeScheduleRequest.error ? (
-    <View style={styles.analysisRetry}>
-      {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
-      <Text style={styles.message}>일정을 불러오지 못했어요.</Text>
-      <Button label="다시 시도" size="small" onPress={noticeScheduleRequest.reload} />
-    </View>
+    <ErrorState
+      error={noticeScheduleRequest.error}
+      onRetryPress={noticeScheduleRequest.reload}
+      size="inline"
+    />
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
@@ -253,11 +254,11 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
       onUnitPress={handleHousingUnitPress}
     />
   ) : housingUnitsRequest.error ? (
-    <View style={styles.analysisRetry}>
-      {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
-      <Text style={styles.message}>주택 목록을 불러오지 못했어요.</Text>
-      <Button label="다시 시도" size="small" onPress={housingUnitsRequest.reload} />
-    </View>
+    <ErrorState
+      error={housingUnitsRequest.error}
+      onRetryPress={housingUnitsRequest.reload}
+      size="inline"
+    />
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
@@ -287,11 +288,10 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           <ActivityIndicator color={colors.textAccent} />
         </View>
       ) : !summary ? (
-        <View style={styles.centered}>
-          {/* TODO(S15P31A303-204): 공통 오류 화면이 생기면 바꾼다. */}
-          <Text style={styles.message}>공고를 불러오지 못했어요.</Text>
-          <Button label="다시 시도" size="small" onPress={handleSummaryRetryPress} />
-        </View>
+        <ErrorState
+          error={detail.summaryError ?? new Error('공고를 불러오지 못했어요.')}
+          onRetryPress={handleSummaryRetryPress}
+        />
       ) : (
         <ScrollView
           contentContainerStyle={styles.scrollContent}

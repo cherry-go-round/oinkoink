@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
-import { radius, sizes, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 export interface EmptyStateAction {
@@ -13,14 +13,29 @@ export interface EmptyStateAction {
 
 interface EmptyStateProps {
   message: string;
+  /** 제목 아래 회색 설명 한 줄 */
+  description?: string;
   actions?: EmptyStateAction[];
+  /** screen: 목록·상세 내용 자리(위 여백 큼), inline: 탭 안 */
+  size?: 'screen' | 'inline';
 }
 
-/** 목록이 비었을 때의 안내 문구와 버튼(Figma 공고 목록 빈 화면 `355:240`). */
-export function EmptyState({ message, actions = [] }: EmptyStateProps) {
+/**
+ * 목록이 비었거나 불러오지 못했을 때의 안내 문구와 버튼.
+ * Figma 공고 목록 빈 화면(`355:240`)·공통 오류·빈 화면(COM-04, `869:1273`).
+ */
+export function EmptyState({
+  message,
+  description,
+  actions = [],
+  size = 'screen',
+}: EmptyStateProps) {
   return (
-    <View style={styles.container}>
-      <Text style={styles.message}>{message}</Text>
+    <View style={[styles.container, size === 'inline' && styles.inlineContainer]}>
+      <View style={styles.texts}>
+        <Text style={styles.message}>{message}</Text>
+        {description ? <Text style={styles.description}>{description}</Text> : null}
+      </View>
       {actions.length > 0 && (
         <View style={styles.actions}>
           {actions.map((action) => {
@@ -50,9 +65,21 @@ const styles = StyleSheet.create({
     gap: spacing[24],
     paddingTop: sizes.emptyStateTopInset,
   },
+  inlineContainer: {
+    paddingVertical: spacing[40],
+  },
+  texts: {
+    alignItems: 'center',
+    gap: fineSpacing[6],
+  },
   message: {
     ...textStyles.body16Bold,
     color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  description: {
+    ...textStyles.body14Regular,
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   actions: {

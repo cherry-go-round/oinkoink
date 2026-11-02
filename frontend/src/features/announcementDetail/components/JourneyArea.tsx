@@ -96,7 +96,7 @@ export function JourneyArea({
           />
         ) : isConditionsFailed ? (
           <JourneyStep number={number} state="off" label="신청 자격" isLast={isLast}>
-            {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
+            {/* TODO(S15P31A303-342): 판정 영역 실패 처리를 정하면 공통 오류 컴포넌트로 바꾼다. */}
             <View style={styles.retry}>
               <Text style={styles.retryMessage}>조건별 판정을 불러오지 못했어요.</Text>
               <Button label="다시 시도" size="small" onPress={onConditionsRetryPress} />
@@ -118,7 +118,7 @@ export function JourneyArea({
         key,
         render: (number, isLast) => (
           <JourneyStep number={number} state="off" label={STEP_NAMES[code]} isLast={isLast}>
-            {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
+            {/* TODO(S15P31A303-342): 판정 영역 실패 처리를 정하면 공통 오류 컴포넌트로 바꾼다. */}
             <View style={styles.retry}>
               <Text style={styles.retryMessage}>순위·가점을 불러오지 못했어요.</Text>
               <Button label="다시 시도" size="small" onPress={onRankingRetryPress} />
