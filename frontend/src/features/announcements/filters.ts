@@ -1,61 +1,8 @@
-// 목 데이터 안에서 탭·필터를 적용한다. API를 연결하면 서버가 거르므로 목 전용이다.
-// 필터 값 자체(AnnouncementFilters)는 API를 연결해도 요청 조건으로 그대로 쓴다.
+// 목록 필터를 다루는 화면용 함수. 거르기 자체는 서버(A11)가 한다(mock 모드는 mocks.ts).
 
-import { NATIONWIDE } from '@/features/home/region';
 import type { InterestRegion } from '@/features/home/types';
 
-import type {
-  AnnouncementFilters,
-  AnnouncementListItem,
-  AnnouncementRegion,
-  AnnouncementStatusTab,
-} from './types';
-
-/** 관심 지역과 공고 모집 지역이 하나라도 겹치는지. 전국 공고는 모든 지역에 포함된다. */
-function isRegionMatched(
-  announcementRegions: AnnouncementRegion[],
-  interestRegions: InterestRegion[],
-): boolean {
-  if (interestRegions.length === 0) {
-    return true;
-  }
-  return announcementRegions.some((announcementRegion) =>
-    interestRegions.some((interestRegion) => {
-      if (announcementRegion.province === NATIONWIDE || interestRegion.province === NATIONWIDE) {
-        return true;
-      }
-      if (announcementRegion.province !== interestRegion.province) {
-        return false;
-      }
-      return (
-        interestRegion.district === null ||
-        announcementRegion.district === null ||
-        interestRegion.district === announcementRegion.district
-      );
-    }),
-  );
-}
-
-/** 선택이 비어 있으면 그 축은 거르지 않는다. 축 안은 OR, 축끼리는 AND. */
-function isIncludedInSelection<T>(selection: readonly T[], value: T): boolean {
-  return selection.length === 0 || selection.includes(value);
-}
-
-export function filterAnnouncements(
-  announcements: readonly AnnouncementListItem[],
-  statusTab: AnnouncementStatusTab,
-  filters: AnnouncementFilters,
-): AnnouncementListItem[] {
-  return announcements.filter(
-    (announcement) =>
-      announcement.statusTab === statusTab &&
-      isRegionMatched(announcement.regions, filters.regions) &&
-      isIncludedInSelection(filters.agencies, announcement.agency) &&
-      isIncludedInSelection(filters.supplyTypes, announcement.supplyType) &&
-      (filters.applicantTypes.length === 0 ||
-        announcement.applicantTypes.some((type) => filters.applicantTypes.includes(type))),
-  );
-}
+import type { AnnouncementFilters } from './types';
 
 /** 지역 말고 신청대상·공급유형·공급주체 중 하나라도 골랐는지. 빈 화면 문구를 고를 때 쓴다. */
 export function hasDetailFilters(filters: AnnouncementFilters): boolean {

@@ -27,9 +27,12 @@ export class ApiError extends Error {
   }
 }
 
+/** 쿼리 값. 배열은 같은 이름을 반복해 붙인다(`?agency=LH&agency=SH`). */
+export type ApiQuery = Record<string, string | number | boolean | readonly string[] | undefined>;
+
 interface RequestOptions {
   body?: unknown;
-  query?: Record<string, string | number | undefined>;
+  query?: ApiQuery;
 }
 
 /**
@@ -42,7 +45,7 @@ export async function requestApi<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const envelope = isMockApi
-    ? await getMockEnvelope<T>(method, path, options.body)
+    ? await getMockEnvelope<T>(method, path, options)
     : await fetchEnvelope<T>(method, path, options);
 
   if (!envelope.success || envelope.data === undefined) {
@@ -58,9 +61,9 @@ export async function requestApi<T>(
 async function getMockEnvelope<T>(
   method: HttpMethod,
   path: string,
-  body: unknown,
+  options: RequestOptions,
 ): Promise<ApiEnvelope<T>> {
-  const data = findMockResponse(method, path, body);
+  const data = findMockResponse(method, path, options.body, options.query);
   if (data === undefined) {
     throw new ApiError(404, 'MOCK_NOT_FOUND', `mock 응답이 없어요: ${method} ${path}`);
   }
@@ -105,7 +108,9 @@ async function fetchEnvelope<T>(
 function buildUrl(path: string, query?: RequestOptions['query']): string {
   const search = new URLSearchParams();
   Object.entries(query ?? {}).forEach(([key, value]) => {
-    if (value !== undefined) {
+    if (Array.isArray(value)) {
+      value.forEach((item) => search.append(key, item));
+    } else if (value !== undefined) {
       search.append(key, String(value));
     }
   });

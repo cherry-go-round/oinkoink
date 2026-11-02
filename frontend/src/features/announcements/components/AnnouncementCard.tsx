@@ -6,35 +6,46 @@ import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import type { DateKey } from '@/utils/date';
 
-import type { AnnouncementBadge, AnnouncementListItem, ReceiptSchedule } from '../types';
+import { getNoticeBadges, getReceiptLine, getRegionLine } from '../receipt';
+import type { NoticeBadge, NoticeListItem } from '../types';
 
 /** 마감 D-n을 빨간 배지로 바꾸는 기준. Figma 배지 모음(10/28 결정)은 D-2부터 강조한다. */
 const CLOSING_SOON_DAYS = 2;
 
 interface AnnouncementCardProps {
-  announcement: AnnouncementListItem;
-  onPress: (announcementId: string) => void;
+  notice: NoticeListItem;
+  /** 응답의 기준 날짜(`asOf`). D-day를 이 날짜로 센다 */
+  today: DateKey;
+  onPress: (noticeId: string) => void;
 }
 
 /**
- * 공고 카드(Figma Notice Card `354:279`).
- * 단지 이미지·모집호수·조회수·스크랩은 데이터가 없거나 보류라 그리지 않는다.
+ * 공고 카드(Figma Notice Card `354:279`). 공급주체·지역·총 호수 줄, 접수일 줄, 배지.
+ * 단지 이미지·조회수·스크랩은 데이터가 없거나 보류라 그리지 않는다.
+ * 판정 배지는 Figma에서 보류라 아직 그리지 않는다(-327 열린 질문 1).
  */
-export function AnnouncementCard({ announcement, onPress }: AnnouncementCardProps) {
+export function AnnouncementCard({ notice, today, onPress }: AnnouncementCardProps) {
+  const badges = getNoticeBadges(notice, today);
+  const metaItems = [
+    notice.agency,
+    getRegionLine(notice),
+    notice.totalUnits !== null ? `총 ${notice.totalUnits.toLocaleString()}호` : null,
+  ].filter((item): item is string => item !== null);
+
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={() => onPress(announcement.id)}
+      onPress={() => onPress(notice.noticeId)}
       style={({ pressed }) => [styles.container, pressed && styles.pressed]}
     >
       <View style={styles.text}>
-        <Text style={styles.title}>{announcement.title}</Text>
-        <Text style={styles.meta}>{`${announcement.agency} · ${announcement.regionSummary}`}</Text>
+        <Text style={styles.title}>{notice.title}</Text>
+        <Text style={styles.meta}>{metaItems.join(' · ')}</Text>
       </View>
-      <Text style={styles.schedule}>{formatReceiptSchedule(announcement.receiptSchedule)}</Text>
-      {announcement.badges.length > 0 && (
+      <Text style={styles.schedule}>{getReceiptLine(notice.receipt)}</Text>
+      {badges.length > 0 && (
         <View style={styles.badges}>
-          {announcement.badges.map((badge) => (
+          {badges.map((badge) => (
             <Badge key={badge.kind} {...getBadgeProps(badge)} />
           ))}
         </View>
@@ -43,26 +54,7 @@ export function AnnouncementCard({ announcement, onPress }: AnnouncementCardProp
   );
 }
 
-function formatDate(dateKey: DateKey): string {
-  return dateKey.replaceAll('-', '.');
-}
-
-function formatReceiptSchedule(schedule: ReceiptSchedule): string {
-  switch (schedule.kind) {
-    case 'period':
-      return `접수일 ${formatDate(schedule.startDate)} ~ ${formatDate(schedule.endDate)}`;
-    case 'variesByType':
-      return '유형별 접수일 상이';
-    case 'toBeAnnounced':
-      return '접수일 추후 공지';
-    case 'individualNotice':
-      return '접수일 개별 안내';
-    case 'unknown':
-      return '일정 확인 필요';
-  }
-}
-
-function getBadgeProps(badge: AnnouncementBadge): { label: string; tone: BadgeTone } {
+function getBadgeProps(badge: NoticeBadge): { label: string; tone: BadgeTone } {
   switch (badge.kind) {
     case 'receiptStartsIn':
       return { label: `접수 시작 D-${badge.days}`, tone: 'info' };
@@ -74,7 +66,9 @@ function getBadgeProps(badge: AnnouncementBadge): { label: string; tone: BadgeTo
         tone: badge.days <= CLOSING_SOON_DAYS ? 'error' : 'info',
       };
     case 'closesToday':
-      return { label: `오늘 ${badge.time} 마감`, tone: 'error' };
+      return { label: badge.time ? `오늘 ${badge.time} 마감` : '오늘 마감', tone: 'error' };
+    case 'firstComeFirstServed':
+      return { label: '선착순', tone: 'info' };
     case 'canceled':
       return { label: '공고 취소', tone: 'error' };
     case 'corrected':
