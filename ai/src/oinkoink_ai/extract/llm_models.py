@@ -36,20 +36,12 @@ from oinkoink_ai.schema.codes import (
     RentStructure,
     RuleStage,
     ScheduleEvent,
+    SelectionStep,
     ValueStatus,
 )
 
 # 선정 단계 코드(임시 목록, 230). 확정은 FE·BE와 논의 뒤(4.2). 목록에 없으면 OTHER
-SELECTION_STEPS = (
-    "ELIGIBILITY",
-    "PRIORITY",
-    "RANK",
-    "POINTS",
-    "LOTTERY",
-    "APPLY_ORDER",
-    "UNTIL_QUOTA",
-    "OTHER",
-)
+SELECTION_STEPS = tuple(step.value for step in SelectionStep)
 
 
 class _Strict(BaseModel):

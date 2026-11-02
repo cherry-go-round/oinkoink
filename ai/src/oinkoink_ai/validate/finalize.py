@@ -76,6 +76,9 @@ class BundleValidation:
         return counts
 
 
+UNSUPPORTED_TOPIC = "OTHER_UNSUPPORTED"  # 코드로 만든 규칙이라 LLM topic_code가 없다
+
+
 def validate_bundle_extraction(
     result: BundleExtraction, bundle: Bundle, index: ClauseIndex, *, notice_version_id: str
 ) -> BundleValidation:
@@ -434,6 +437,7 @@ def _build_unsupported_rules(
             failure_reasons=[FailureReason.UNSUPPORTED],
             source_order=900 + n,
             source_label=f"{why}: {text[:160]}",
+            topic_code=UNSUPPORTED_TOPIC,
             natural_key=f"UNSUPPORTED|{clause_id}",
         )
         built.append(rule)

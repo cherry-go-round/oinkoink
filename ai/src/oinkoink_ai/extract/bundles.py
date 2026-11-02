@@ -88,6 +88,8 @@ _SELECTION = re.compile(
     r"추첨|경합|다득점|동일\s*순위|입주자\s*선정|선정\s*(?:방법|순서|기준|방식)|순위\s*(?:변경|선택)"
     r"|예비\s*입주자.{0,30}(?:순번|자격|유지|소멸)|우선\s*공급.{0,20}\d+\s*%|미달.{0,10}(?:전환|공급)"
 )
+# 경로 전환 문형. 유의사항(안내 묶음)에만 나오는 공고가 있어(SH) 안내 묶음도 이 문형으로 본다(304)
+_TRANSFER = re.compile(r"(?:탈락|낙첨|미달).{0,40}(?:일반\s*공급|전환)")
 # 절 제목(마지막 단계)이 이 꼴이면 그 절 조항을 모두 넣는다
 # (순위표 행은 "1순위"뿐이라 문형으로 못 찾는다)
 _SELECTION_TITLE = re.compile(r"순위|선정\s*(?:기준|방법|방식)|입주자\s*선정|경합|추첨")
@@ -218,24 +220,31 @@ def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()
 
 
 def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | None:
-    """조건 묶음에서 선정 문형이 있는 본문 조항만 모은 선정방식 묶음(230). 없으면 None."""
+    """조건 묶음의 선정 문형·제목 조항과 안내 묶음의 전환 문형 조항을 모은 선정방식 묶음(230, 304).
+
+    없으면 None. 상한에 닿아도 안내 조항이 선정 조항을 밀어내지 않게 조건 묶음을 먼저 본다.
+    """
     picked: list[str] = []
     total = 0
-    for bundle in bundles:
-        if bundle.clause_kind != ClauseKind.CONDITION:
-            continue
-        for clause_id in bundle.clause_ids:
-            ids = index.list_descendant_ids(clause_id)
-            text = "\n".join(index.clauses[i].text for i in ids)
-            path = index.clauses[clause_id].section_path
-            titled = bool(path) and bool(_SELECTION_TITLE.search(path[-1]))
-            if clause_id in picked or not (titled or _SELECTION.search(text)):
+    for kind in (ClauseKind.CONDITION, ClauseKind.GUIDE):
+        for bundle in bundles:
+            if bundle.clause_kind != kind:
                 continue
-            if total + len(text) > SELECTION_MAX_CHARS:
-                logger.warning("선정방식 묶음이 상한을 넘어 %s를 넣지 않음", clause_id)
-                continue
-            picked.append(clause_id)
-            total += len(text)
+            for clause_id in bundle.clause_ids:
+                ids = index.list_descendant_ids(clause_id)
+                text = "\n".join(index.clauses[i].text for i in ids)
+                path = index.clauses[clause_id].section_path
+                wanted = bool(_TRANSFER.search(text))
+                if kind == ClauseKind.CONDITION:
+                    titled = bool(path) and bool(_SELECTION_TITLE.search(path[-1]))
+                    wanted = wanted or titled or bool(_SELECTION.search(text))
+                if clause_id in picked or not wanted:
+                    continue
+                if total + len(text) > SELECTION_MAX_CHARS:
+                    logger.warning("선정방식 묶음이 상한을 넘어 %s를 넣지 않음", clause_id)
+                    continue
+                picked.append(clause_id)
+                total += len(text)
     if not picked:
         return None
     pages = {index.clauses[i].page_index for i in picked}
@@ -264,9 +273,14 @@ def _render_selection(bundle: Bundle, index: _Index) -> str:
 
 
 def relabel_clause_kinds(clauses: Iterable[Clause], bundles: Sequence[Bundle]) -> list[Clause]:
-    """묶음 분류로 본문 조항(하위 항목·표 행 포함)의 clause_kind를 덮어쓴다(P3)."""
+    """묶음 분류로 본문 조항(하위 항목·표 행 포함)의 clause_kind를 덮어쓴다(P3).
+
+    선정방식 묶음은 다른 묶음의 조항을 모은 것이라 보지 않는다(안내 조항이 조건으로 덮인다).
+    """
     kind_of: dict[str, ClauseKind] = {}
     for bundle in bundles:
+        if bundle.bundle_id == SELECTION_BUNDLE_ID:
+            continue
         for cid in bundle.clause_ids:
             kind_of[cid] = bundle.clause_kind
     result = []

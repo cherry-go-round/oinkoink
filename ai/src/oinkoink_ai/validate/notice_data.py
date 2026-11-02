@@ -11,6 +11,7 @@
   다르면 뒤의 것에 내용 해시를 붙인다(⑤와 같은 방식).
 - ④ 선정방식: 경로마다 1행. 공통 표기는 모든 경로에 준다. 같은 경로의 것은 단계를 원문 순서대로
   합치고, 칸 값은 먼저 낸 것을 쓴다. 값이 다르면 처리 기록에 충돌로 남긴다.
+  우선공급 경로의 전환 원문은 같은 공급대상의 일반공급 경로 id로 잇는다(304).
 모든 판단은 `marks`에 남아 처리 기록(report.json)에 들어간다.
 """
 
@@ -28,7 +29,7 @@ from pydantic import BaseModel
 
 from oinkoink_ai.extract.notice_prep import NoticePrep
 from oinkoink_ai.extract.rules import DataExtraction
-from oinkoink_ai.schema.codes import ValueStatus
+from oinkoink_ai.schema.codes import SupplyClass, ValueStatus
 from oinkoink_ai.schema.models import (
     ApplyTrack,
     RecruitUnit,
@@ -52,6 +53,10 @@ _SCALARS = (
     "rank_changeable",
     "points_max",
     "waitlist_validity",
+)
+_TRANSFER_FIELDS = (
+    ("shortfall_transfer", "shortfall_transfer_track_id"),
+    ("rejected_transfer", "rejected_transfer_track_id"),
 )
 
 
@@ -318,10 +323,52 @@ def _merge_selections(
                         f"P6b④ {each.apply_track_id} {name}: 묶음끼리 값이 다름(앞의 것을 씀)"
                     )
     return [
-        SelectionMethod(
-            selection_method_id=f"SM-{track_id.removeprefix('AT-')}",
-            apply_track_id=track_id,
-            **values,
+        _link_transfers(
+            SelectionMethod(
+                selection_method_id=f"SM-{track_id.removeprefix('AT-')}",
+                apply_track_id=track_id,
+                **values,
+            ),
+            prep.apply_tracks,
+            report,
         )
         for track_id, values in merged.items()
     ]
+
+
+def _link_transfers(
+    method: SelectionMethod, tracks: Sequence[ApplyTrack], report: NoticeData
+) -> SelectionMethod:
+    """전환 원문을 일반공급 경로 id로 잇는다. 못 찾으면 비워 두고 기록한다."""
+    track = next(t for t in tracks if t.apply_track_id == method.apply_track_id)
+    update: dict[str, str] = {}
+    for text_field, id_field in _TRANSFER_FIELDS:
+        text = getattr(method, text_field)
+        if text is None:
+            continue
+        target = _find_general_track(track, text, tracks)
+        if target is None:
+            report.marks.append(f"P6b④ {track.apply_track_id} {text_field}: 전환 경로를 못 찾음")
+        else:
+            update[id_field] = target.apply_track_id
+    return method.model_copy(update=update)
+
+
+def _find_general_track(
+    track: ApplyTrack, text: str, tracks: Sequence[ApplyTrack]
+) -> ApplyTrack | None:
+    """우선공급 경로이고 원문이 일반공급을 말할 때, 공급대상이 같은 일반공급 경로가 1개면 그 경로.
+
+    같은 조항의 "미달된 계층의 모집호수를 … 전환"은 경로 전환이 아니라 원문 낱말로 거른다.
+    """
+    if track.supply_class != SupplyClass.PRIORITY or "일반공급" not in text.replace(" ", ""):
+        return None
+    found = [
+        t
+        for t in tracks
+        if t.supply_class == SupplyClass.GENERAL
+        and t.applicant_type == track.applicant_type
+        and t.criteria_group == track.criteria_group
+        and t.apply_unit == track.apply_unit
+    ]
+    return found[0] if len(found) == 1 else None

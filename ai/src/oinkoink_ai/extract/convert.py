@@ -59,7 +59,7 @@ _POINTS_LABEL_TAIL = re.compile(r"(?:\s+[가나다라마바사]|\s*\([^)]*\))+\s
 
 @dataclass(frozen=True)
 class ObjectFailure:
-    """검사 실패 1건. reason이 FailureReason이 아니면(UNKNOWN_COLUMN·NOT_COVERED·OUT_OF_SCOPE)
+    """검사 실패 1건. reason이 FailureReason이 아니면(UNKNOWN_COLUMN·NOT_COVERED·OUT_OF_SCOPE 등)
     재추출 지시에만 쓰고 객체의 failure_reasons에는 넣지 않는다."""
 
     target_key: str  # LLM 임시 키(R1·LT1·HS1), 조항 id(빠뜨림) 또는 BUNDLE_TARGET
@@ -249,6 +249,7 @@ class _Converter:
             "validation_status": ValidationStatus.PASSED,
             "source_order": order,
             "source_label": rule.source_label,
+            "topic_code": rule.topic_code.strip().upper(),
             "natural_key": _build_rule_natural_key(rule, scope_unit),
             **_build_points_item(rule),
         }

@@ -20,6 +20,7 @@ from oinkoink_ai.schema.models import (
     NoticeVersion,
     RentCondition,
     Rule,
+    SelectionMethod,
 )
 
 EXAMPLE_DIR = Path(__file__).parents[1] / "fixtures" / "schema_examples"
@@ -297,3 +298,15 @@ def test_rule_points_item_is_optional_until_extraction_fills_it() -> None:
         {**data, "points_item": "SUBSCRIPTION", "points_item_label": "⑤ 납입횟수"}
     )
     assert rule.points_item == "SUBSCRIPTION"
+
+
+def test_selection_method_rejects_unknown_step() -> None:
+    values = {
+        "selection_method_id": "SM-a-1",
+        "apply_track_id": "AT-a-1",
+        "evidence_clause_ids": ["C-aaaaaaaa-0001"],
+    }
+
+    assert SelectionMethod(**values, steps=["RANK", "OTHER"]).steps == ["RANK", "OTHER"]
+    with pytest.raises(ValidationError):
+        SelectionMethod(**values, steps=["INTERVIEW"])

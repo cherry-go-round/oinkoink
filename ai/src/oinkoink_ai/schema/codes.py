@@ -386,6 +386,19 @@ class MemberRelation(StrEnum):
     OTHER = "OTHER"
 
 
+class SelectionStep(StrEnum):
+    """선정방식 steps. 목록 밖 값은 추출 변환에서 OTHER로 바꾼다(352)."""
+
+    ELIGIBILITY = "ELIGIBILITY"
+    PRIORITY = "PRIORITY"
+    RANK = "RANK"
+    POINTS = "POINTS"
+    LOTTERY = "LOTTERY"
+    APPLY_ORDER = "APPLY_ORDER"
+    UNTIL_QUOTA = "UNTIL_QUOTA"
+    OTHER = "OTHER"
+
+
 class LookupTableKind(StrEnum):
     INCOME_THRESHOLD = "INCOME_THRESHOLD"
     ASSET_THRESHOLD = "ASSET_THRESHOLD"

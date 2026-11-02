@@ -162,3 +162,43 @@ def test_procedural_sentence_does_not_lift_guide_bundle(make_clause, make_docume
         clause = make_clause(f"C-aaaaaaaa-000{i}", text + " 가" * 200, path)
         bundles = build_bundles(make_document([clause]))
         assert bundles[0].kind_basis == "TITLE_WORDS", text
+
+
+def _transfer_bundles(make_clause, make_document):
+    condition = ["■ 입주자 선정기준"]
+    guide = ["유의사항"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 입주자 선정기준", condition),
+        make_clause(
+            "C-aaaaaaaa-0002", "동일 순위 경쟁 시 추첨으로 선정합니다. " + "가" * 300, condition
+        ),
+        make_clause("C-aaaaaaaa-0003", "유의사항", guide),
+        make_clause(
+            "C-aaaaaaaa-0004",
+            "우선공급에서 탈락한 신청자는 별도의 신청절차 없이 일반공급 신청자로 전환됩니다. "
+            + "나" * 300,
+            guide,
+        ),
+        make_clause(
+            "C-aaaaaaaa-0005", "면적은 소수점 둘째 자리까지 표시됩니다. " + "다" * 300, guide
+        ),
+    ]
+    return clauses, build_bundles(make_document(clauses))
+
+
+def test_selection_bundle_takes_transfer_clause_from_guide(make_clause, make_document) -> None:
+    _, bundles = _transfer_bundles(make_clause, make_document)
+    selection = next(b for b in bundles if b.bundle_id == SELECTION_BUNDLE_ID)
+
+    assert "C-aaaaaaaa-0002" in selection.clause_ids
+    assert "C-aaaaaaaa-0004" in selection.clause_ids  # 안내 묶음의 전환 문장
+    assert "C-aaaaaaaa-0005" not in selection.clause_ids  # 같은 안내 묶음의 다른 조항
+
+
+def test_selection_bundle_does_not_relabel_guide_clause(make_clause, make_document) -> None:
+    clauses, bundles = _transfer_bundles(make_clause, make_document)
+
+    kinds = {c.clause_id: c.clause_kind for c in relabel_clause_kinds(clauses, bundles)}
+
+    assert kinds["C-aaaaaaaa-0002"] == ClauseKind.CONDITION
+    assert kinds["C-aaaaaaaa-0004"] == ClauseKind.GUIDE

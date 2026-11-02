@@ -68,6 +68,7 @@ from oinkoink_ai.schema.codes import (
     ScheduleEvent,
     SchedulePattern,
     ScopeUnitKind,
+    SelectionStep,
     SelfCheckAnswerType,
     SupplyClass,
     SupplyFrame,
@@ -463,6 +464,9 @@ class Rule(ExtractedModel):
     points_item_label: str | None = None
     source_order: int
     source_label: str
+    # 조건이 보는 사실(화면 항목 코드, 352). natural_key는 버전 비교용 키라 화면에 쓰지 않는다.
+    # 칸이 생기기 전에 저장한 규칙은 비어 있다
+    topic_code: str | None = None
     natural_key: str
 
     @model_validator(mode="after")
@@ -492,11 +496,14 @@ class SelectionMethod(ExtractedModel):
     selection_method_id: SelectionMethodId
     apply_track_id: ApplyTrackId
     recruit_group_id: RecruitGroupId | None = None
-    steps: list[str]
+    steps: list[SelectionStep]
     tie_breaker: str | None = None
     priority_ratio: float | None = None
     shortfall_transfer: str | None = None
     rejected_transfer: str | None = None
+    # 전환 원문이 가리키는 일반공급 경로. LLM이 아니라 P6b가 채운다(304)
+    shortfall_transfer_track_id: ApplyTrackId | None = None
+    rejected_transfer_track_id: ApplyTrackId | None = None
     rank_mode: RankMode | None = None
     rank_changeable: bool | None = None
     points_max: int | None = None
