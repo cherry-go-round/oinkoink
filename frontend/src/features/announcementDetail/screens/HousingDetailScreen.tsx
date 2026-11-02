@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
+import { ErrorState } from '@/components/ErrorState';
 import { TopBar } from '@/components/TopBar';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -108,13 +108,7 @@ export function HousingDetailScreen({
       </ScrollView>
     );
   } else if (error) {
-    content = (
-      <View style={styles.centered}>
-        {/* TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다. */}
-        <Text style={styles.message}>주택 정보를 불러오지 못했어요.</Text>
-        <Button label="다시 시도" size="small" onPress={reload} />
-      </View>
-    );
+    content = <ErrorState error={error} onRetryPress={reload} />;
   } else {
     content = (
       <View style={styles.centered}>
@@ -141,10 +135,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing[12],
-  },
-  message: {
-    ...textStyles.body14Regular,
-    color: colors.textSecondary,
   },
   scrollContent: {
     paddingBottom: spacing[40],
