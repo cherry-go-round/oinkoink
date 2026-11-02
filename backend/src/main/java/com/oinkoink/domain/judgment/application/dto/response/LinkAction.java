@@ -12,4 +12,8 @@ public record LinkAction(String type, List<String> questionIds) {
     public static LinkAction input() {
         return new LinkAction("INPUT", List.of());
     }
+
+    public static LinkAction viewEvidence() {
+        return new LinkAction("VIEW_EVIDENCE", List.of());
+    }
 }

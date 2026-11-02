@@ -1,0 +1,105 @@
+package com.oinkoink.domain.judgment.presentation;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.oinkoink.domain.judgment.application.AssessmentConditionService;
+import com.oinkoink.domain.judgment.application.AssessmentRecordNotFoundException;
+import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition;
+import com.oinkoink.domain.judgment.application.dto.response.Comparison;
+import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
+import com.oinkoink.domain.judgment.application.dto.response.LinkAction;
+
+/**
+ * A3(-251)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
+ * 인증 필터는 끄고 인증 결과(회원 id)만 보안 컨텍스트에 넣는다.
+ */
+@WebMvcTest(AssessmentController.class)
+@AutoConfigureMockMvc(addFilters = false)
+class AssessmentControllerTest {
+
+    private static final String URL = "/api/me/assessments/{assessmentId}/conditions";
+    private static final long MEMBER_ID = 42L;
+    private static final String ID = "7:AT-1";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private AssessmentConditionService assessmentConditionService;
+
+    @BeforeEach
+    void signIn() {
+        SecurityContextHolder.getContext()
+            .setAuthentication(new UsernamePasswordAuthenticationToken(MEMBER_ID, null, List.of()));
+    }
+
+    @AfterEach
+    void signOut() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void conditionsFollowSpecShape() throws Exception {
+        AssessmentCondition condition = new AssessmentCondition("R-9", new AssessmentCondition.Scope("RANK", 2),
+            "INCOME_ASSET", "2순위 신청자", "소득·자산", "HOUSEHOLD", "NEEDS_INPUT", "FIELD_MISSING", null,
+            List.of(new Comparison.Part("monthly_income", "sum",
+                new Comparison.Threshold("<=", 8168429, "KRW/month", null), null, "NEEDS_INPUT")),
+            List.of(new AssessmentCondition.CauseMember("M1", "PARENT")),
+            List.of(new AssessmentCondition.MissingField("monthly_income", "PARENT")), List.of("INPUT_BASED"),
+            LinkAction.input(), null, 1);
+        when(assessmentConditionService.getConditions(MEMBER_ID, ID)).thenReturn(new ConditionsResponse(ID,
+            new ConditionsResponse.Basis(LocalDate.of(2026, 10, 2), false,
+                List.of(new Comparison.BaseDate("NOTICE_DATE", LocalDate.of(2026, 10, 2))), false, null, null),
+            List.of(new ConditionsResponse.RankGroup(3, "ELIGIBLE", true)), List.of(condition),
+            List.of(new ConditionsResponse.PostApplyCondition("R-20", "HOUSING", "무주택 유지", 1))));
+
+        mockMvc.perform(get(URL, ID))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.assessmentId").value(ID))
+            .andExpect(jsonPath("$.data.basis.noticeDate").value("2026-10-02"))
+            .andExpect(jsonPath("$.data.basis.correctionApplied").value(false))
+            .andExpect(jsonPath("$.data.basis.baseDates[0].kind").value("NOTICE_DATE"))
+            .andExpect(jsonPath("$.data.rankGroups[0].isBest").value(true))
+            .andExpect(jsonPath("$.data.conditions[0].scope.kind").value("RANK"))
+            .andExpect(jsonPath("$.data.conditions[0].scope.rank").value(2))
+            .andExpect(jsonPath("$.data.conditions[0].parts[0].aggregate").value("sum"))
+            .andExpect(jsonPath("$.data.conditions[0].causeMembers[0].relation").value("PARENT"))
+            .andExpect(jsonPath("$.data.conditions[0].missingFields[0].field").value("monthly_income"))
+            .andExpect(jsonPath("$.data.conditions[0].linkAction.type").value("INPUT"))
+            .andExpect(jsonPath("$.data.conditions[0].evidenceCount").value(1))
+            .andExpect(jsonPath("$.data.postApplyConditions[0].conditionId").value("R-20"));
+    }
+
+    @Test
+    void unknownAssessmentIsNotFoundWithCode() throws Exception {
+        when(assessmentConditionService.getConditions(MEMBER_ID, ID))
+            .thenThrow(new AssessmentRecordNotFoundException(ID));
+
+        mockMvc.perform(get(URL, ID))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("ASSESSMENT_RECORD_NOT_FOUND"));
+    }
+
+    @Test
+    void malformedAssessmentIdIsBadRequest() throws Exception {
+        mockMvc.perform(get(URL, "AT-1"))
+            .andExpect(status().isBadRequest());
+    }
+}

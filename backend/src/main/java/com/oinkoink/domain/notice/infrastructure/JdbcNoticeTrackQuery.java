@@ -1,5 +1,6 @@
 package com.oinkoink.domain.notice.infrastructure;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,6 +68,34 @@ public class JdbcNoticeTrackQuery implements NoticeTrackQuery {
                     rs.getString("supply_class"), applyUnit, allocation);
             })
             .list();
+    }
+
+    /**
+     * 현재 버전은 {@link #findCurrentVersion}과 같은 규칙으로 고른다.
+     */
+    @Override
+    public Optional<NoticeVersionDates> findVersionDates(long noticeVersionId) {
+        return jdbcClient.sql("""
+                select nv.notice_date, nv.version_no,
+                       cur.notice_version_id as current_id, cur.notice_date as current_date
+                from housing.notice_version nv
+                join housing.notice n on n.notice_id = nv.notice_id
+                join lateral (
+                    select c.notice_version_id, c.notice_date
+                    from housing.notice_version c
+                    where c.notice_id = n.notice_id
+                    order by (c.notice_version_id = n.current_notice_version_id) desc, c.version_no desc
+                    limit 1
+                ) cur on true
+                where nv.notice_version_id = :noticeVersionId
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .query((rs, rowNum) -> new NoticeVersionDates(
+                rs.getObject("notice_date", LocalDate.class),
+                rs.getInt("version_no") > 1,
+                rs.getLong("current_id") == noticeVersionId,
+                rs.getObject("current_date", LocalDate.class)))
+            .optional();
     }
 
     @Override

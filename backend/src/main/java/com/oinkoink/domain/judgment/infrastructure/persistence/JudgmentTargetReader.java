@@ -68,6 +68,16 @@ public class JudgmentTargetReader {
     }
 
     /**
+     * 회원 프로필을 마지막으로 고친 시각(-251 A3 `basis.profileUpdatedAt`).
+     */
+    public Optional<OffsetDateTime> findProfileUpdatedAt(long memberId) {
+        return jdbcClient.sql("select profile_updated_at from housing.member where member_id = :memberId")
+            .param("memberId", memberId)
+            .query((rs, rowNum) -> rs.getObject("profile_updated_at", OffsetDateTime.class))
+            .optional();
+    }
+
+    /**
      * 회원이 이 공고에서 지정한 신청 구분(A6 -358이 쓰는 자리)의 추출 계약 id. 지정하지 않았으면 비어 있다.
      */
     public Optional<String> findMyTrackId(long memberId, long noticeId) {
