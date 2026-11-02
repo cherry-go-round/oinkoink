@@ -9,7 +9,7 @@ import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { useKeyedRequest } from '@/features/announcementDetail/hooks/useKeyedRequest';
+import { useKeyedRequest } from '@/hooks/useKeyedRequest';
 import { colors, heroGradient } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
