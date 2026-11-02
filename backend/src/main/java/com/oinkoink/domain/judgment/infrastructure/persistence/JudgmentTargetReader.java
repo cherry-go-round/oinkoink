@@ -38,7 +38,7 @@ public class JudgmentTargetReader {
     }
 
     /**
-     * 인증이 생기기 전까지 {@code X-User-Id} 값을 {@code kakao_subject}로 보고 찾는다.
+     * 개발용 프로필 사용자 id를 {@code kakao_subject}로 보고 찾는다(기존 공고 버전 판정·다건 조회).
      */
     public Optional<JudgmentMember> findMember(String userId) {
         return jdbcClient.sql("""
@@ -48,6 +48,38 @@ public class JudgmentTargetReader {
                 """)
             .param("userId", userId)
             .query((rs, rowNum) -> new JudgmentMember(rs.getLong("member_id"), rs.getLong("input_version")))
+            .optional();
+    }
+
+    /**
+     * 토큰의 회원 id로 찾는다(-355). 개발용 프로필 파일 이름으로 쓰는 {@code kakao_subject}를 함께 읽는다.
+     */
+    public Optional<TokenMember> findMemberById(long memberId) {
+        return jdbcClient.sql("""
+                select member_id, input_version, kakao_subject
+                from housing.member
+                where member_id = :memberId
+                """)
+            .param("memberId", memberId)
+            .query((rs, rowNum) -> new TokenMember(
+                new JudgmentMember(rs.getLong("member_id"), rs.getLong("input_version")),
+                rs.getString("kakao_subject")))
+            .optional();
+    }
+
+    /**
+     * 회원이 이 공고에서 지정한 신청 구분(A6 -358이 쓰는 자리)의 추출 계약 id. 지정하지 않았으면 비어 있다.
+     */
+    public Optional<String> findMyTrackId(long memberId, long noticeId) {
+        return jdbcClient.sql("""
+                select c.source_apply_track_id
+                from housing.notice_specific_response r
+                join housing.housing_application_category c on c.apply_track_id = r.apply_track_id
+                where r.member_id = :memberId and r.notice_id = :noticeId
+                """)
+            .param("memberId", memberId)
+            .param("noticeId", noticeId)
+            .query(String.class)
             .optional();
     }
 
@@ -105,6 +137,12 @@ public class JudgmentTargetReader {
     }
 
     public record JudgmentMember(long memberId, long inputVersion) {
+    }
+
+    /**
+     * @param kakaoSubject 개발용 프로필(DevProfileStore) 파일을 찾는 값
+     */
+    public record TokenMember(JudgmentMember member, String kakaoSubject) {
     }
 
     /**

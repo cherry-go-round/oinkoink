@@ -413,6 +413,7 @@ Body 없음.
   "assessmentState": "JUDGED",
   "freshness": "CURRENT",
   "retryAfterSeconds": null,
+  "failureReason": null,
   "defaultTrack": {
     "trackId": "track-youth",
     "source": "MY_TRACK"
@@ -428,7 +429,8 @@ Body 없음.
 | `assessmentState` | `BE` | 판정 기록/처리 상태를 API 상태로 반환 |
 | `freshness` | `BE` | `CURRENT` / `PREVIOUS` |
 | `retryAfterSeconds` | `BE` | `UPDATING`일 때 재조회 간격. 30초, 그 밖에는 `null` |
-| `defaultTrack` | `BE` | 처음 화면에 보여 줄 신청 구분 |
+| `failureReason` | `BE` | `FAILED`일 때만. `ANALYSIS_FAILED`(공고 분석 실패) / `REQUEST_FAILED`(판정 요청 실패·오류). 그 밖에는 `null`. A11 목록 카드 `assessment.failureReason`과 같다(-355). 판정 API는 분석 실패도 NOT_READY로 답해서, BE가 현재 버전의 `notice_revision.processing_status = FAILED`를 보고 가른다 |
+| `defaultTrack` | `BE` | 처음 화면에 보여 줄 신청 구분. 판정 결과가 없으면 `null` |
 | `tracks[]` | `DB + AI + BE` | 공고 신청 구분 + 판정 요약 조합 |
 
 #### `defaultTrack`
@@ -1608,14 +1610,14 @@ UNDETERMINED
 | `404` | `ASSESSMENT_RECORD_NOT_FOUND` | 없는 판정 ID / 본인 판정 아님 |
 | `404` | `SUBJECT_NOT_FOUND` | 근거 대상 없음 |
 | `409` | `TRACK_NOT_AVAILABLE` | 정정으로 신청 구분이 사라짐 |
-| `502/504` | — | 판정 엔진 오류/시간 초과 |
+| `502/504` | — | 쓰지 않는다. A2의 판정 엔진 오류·시간 초과는 200 `FAILED` + `failureReason: REQUEST_FAILED`다(-355) |
 | `503` | — | 점검 |
 
 다음은 HTTP 오류가 아니라 정상적인 판정 상태다.
 
 ```text
 종합 결과: INELIGIBLE · NEEDS_INPUT
-판정 처리: NOT_SUPPORTED · UPDATING
+판정 처리: NOT_SUPPORTED · UPDATING · FAILED
 ```
 
 ---

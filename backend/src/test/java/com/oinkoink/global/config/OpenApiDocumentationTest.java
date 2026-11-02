@@ -1,7 +1,6 @@
 package com.oinkoink.global.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -13,11 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import com.oinkoink.domain.judgment.application.NoticeJudgmentService;
-import com.oinkoink.domain.judgment.application.dto.response.JudgmentFailureReason;
-import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentResponse;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 import tools.jackson.databind.JsonNode;
@@ -34,9 +29,6 @@ class OpenApiDocumentationTest {
     @Value("${local.server.port}")
     private int port;
 
-    @MockitoBean
-    private NoticeJudgmentService judgmentService;
-
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @Test
@@ -46,26 +38,30 @@ class OpenApiDocumentationTest {
         JsonNode document = mapper.readTree(response.body());
         assertThat(document.path("servers").path(0).path("url").asString()).isEqualTo("/");
         JsonNode paths = document.path("paths");
-        // 판정 1개 + 인증 4개(-166·-335): 로그인 주소·로그인·토큰 재발급·로그아웃
+        // 판정 1개(A1·A2 한 경로, -355) + 인증 4개(-166·-335): 로그인 주소·로그인·토큰 재발급·로그아웃
         assertThat(paths.size()).isEqualTo(5);
+        JsonNode assessment = paths.path("/api/me/notices/{noticeId}/assessment");
+        assertThat(assessment.path("get").path("summary").asString()).isEqualTo("공고의 내 판정 조회(A1)");
+        assertThat(assessment.path("post").path("summary").asString()).isEqualTo("공고의 내 판정 실행(A2)");
+        assertThat(assessment.path("get").path("responses").path("404").toString())
+            .contains("ASSESSMENT_NOT_FOUND", "NOTICE_NOT_FOUND");
+        assertThat(assessment.path("get").path("parameters").toString()).doesNotContain("memberId");
         assertThat(paths.path("/api/auth/kakao/authorize-url").path("get").path("summary").asString())
             .isEqualTo("카카오 로그인 주소");
         assertThat(paths.path("/api/auth/kakao/login").path("post").path("summary").asString())
             .isEqualTo("카카오 로그인");
         assertThat(paths.has("/api/auth/token/refresh")).isTrue();
         assertThat(paths.has("/api/auth/logout")).isTrue();
-        JsonNode operation = paths.path("/api/notices/{noticeVersionId}/judgment").path("get");
-        assertThat(operation.path("summary").asString()).isEqualTo("공고 버전의 내 판정 결과 조회");
-        assertThat(operation.path("parameters").toString()).contains("X-User-Id", "noticeVersionId", "minsu");
-        JsonNode responses = operation.path("responses");
+        // 기존 판정 조회(-176)는 -355에서 지웠다
+        assertThat(paths.has("/api/notices/{noticeVersionId}/judgment")).isFalse();
+        JsonNode responses = assessment.path("get").path("responses");
         assertThat(responses.path("200").path("content").path("application/json").path("schema").toString())
-            .contains("ApiResponseNoticeJudgmentResponse");
-        assertThat(responses.path("404").toString()).contains("NOTICE_VERSION_NOT_FOUND", "ApiFailure");
-        assertThat(responses.path("400").toString()).contains("MISSING_REQUIRED_HEADER");
-        assertThat(responses.path("500").toString()).contains("INTERNAL_SERVER_ERROR");
+            .contains("ApiResponseAssessmentResponse");
+        assertThat(responses.path("404").toString()).contains("ApiFailure");
+        assertThat(responses.path("401").toString()).contains("UNAUTHORIZED");
         JsonNode schemas = document.path("components").path("schemas");
-        assertThat(schemas.path("ApiResponseNoticeJudgmentResponse").path("properties").path("data").toString())
-            .contains("NoticeJudgmentResponse");
+        assertThat(schemas.path("ApiResponseAssessmentResponse").path("properties").path("data").toString())
+            .contains("AssessmentResponse");
         assertThat(schemas.path("ApiFailure").path("properties").has("data")).isFalse();
         assertThat(schemas.path("ApiError").path("properties").has("code")).isTrue();
     }
@@ -83,23 +79,15 @@ class OpenApiDocumentationTest {
     }
 
     @Test
-    void documentedApiKeepsSuccessAndErrorEnvelopes() throws Exception {
-        when(judgmentService.getNoticeJudgment("minsu", "NV-M08-1"))
-            .thenReturn(NoticeJudgmentResponse.failed("NV-M08-1", JudgmentFailureReason.TIMEOUT));
-        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl() + "/api/notices/NV-M08-1/judgment"))
-            .timeout(Duration.ofSeconds(10)).header("X-User-Id", "minsu").GET().build();
-        try (HttpClient client = HttpClient.newHttpClient()) {
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertThat(response.statusCode()).isEqualTo(200);
-            JsonNode body = mapper.readTree(response.body());
-            assertThat(body.path("success").asBoolean()).isTrue();
-            assertThat(body.path("data").path("judgmentStatus").asString()).isEqualTo("FAILED");
-            assertThat(body.path("data").path("failureReason").asString()).isEqualTo("TIMEOUT");
-        }
-        HttpResponse<String> missingHeader = getResponse("/api/notices/NV-M08-1/judgment");
-        assertThat(missingHeader.statusCode()).isEqualTo(400);
-        assertThat(mapper.readTree(missingHeader.body()).path("error").path("code").asString())
-            .isEqualTo("MISSING_REQUIRED_HEADER");
+    void documentedApiKeepsErrorEnvelopeWithoutToken() throws Exception {
+        // 성공 응답 모양은 NoticeAssessmentControllerTest가 본다. 여기서는 실제 서버의 인증 실패 공통 응답을 본다
+        HttpResponse<String> response = getResponse("/api/me/notices/N-M08/assessment");
+        assertThat(response.statusCode()).isEqualTo(401);
+        JsonNode body = mapper.readTree(response.body());
+        assertThat(body.path("success").asBoolean()).isFalse();
+        assertThat(body.path("error").path("code").asString()).isEqualTo("UNAUTHORIZED");
+        // 예전 공개 판정 조회 경로는 이제 없고, 공고 경로도 공개가 아니다
+        assertThat(getResponse("/api/notices/NV-M08-1/judgment").statusCode()).isEqualTo(401);
     }
 
     private HttpResponse<String> getResponse(String path) throws Exception {

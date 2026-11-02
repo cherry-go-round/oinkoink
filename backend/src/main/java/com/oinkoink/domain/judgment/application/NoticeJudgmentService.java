@@ -1,7 +1,6 @@
 package com.oinkoink.domain.judgment.application;
 
 import java.time.Clock;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -9,10 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentFailureReason;
@@ -24,9 +20,7 @@ import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentResult;
-import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.BatchItem;
-import com.oinkoink.domain.judgment.infrastructure.client.dto.Judged;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentBatchRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
@@ -38,7 +32,6 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator.ReuseKeySource;
 import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore;
 import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore.DevNoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore.DevProfile;
@@ -58,17 +51,13 @@ import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore.DevPr
 @Service
 public class NoticeJudgmentService {
 
-    private static final Logger log = LoggerFactory.getLogger(NoticeJudgmentService.class);
-
     private final DevProfileStore profileStore;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
     private final JudgmentTargetReader targetReader;
-    private final AssessmentRecordRepository recordRepository;
     private final AssessmentRecordMapper recordMapper;
-    private final ReuseKeyCalculator reuseKeyCalculator;
+    private final AssessmentRecordReuse recordReuse;
     private final Clock clock;
-    private final String engineVersion;
 
     /**
      * @param engineVersion 지금 판정 API가 쓰는 엔진 버전(Python {@code ENGINE_VERSION}과 같은 값). 재사용 판단에만 쓴다
@@ -81,11 +70,10 @@ public class NoticeJudgmentService {
         this.requestFactory = requestFactory;
         this.judgmentClient = judgmentClient;
         this.targetReader = targetReader;
-        this.recordRepository = recordRepository;
         this.recordMapper = recordMapper;
-        this.reuseKeyCalculator = reuseKeyCalculator;
+        this.recordReuse = new AssessmentRecordReuse(recordRepository, recordMapper, reuseKeyCalculator, clock,
+            engineVersion);
         this.clock = clock;
-        this.engineVersion = engineVersion;
     }
 
     /**
@@ -106,7 +94,7 @@ public class NoticeJudgmentService {
         }
 
         JudgmentDetailRequest request = createRequest(profile.get(), member.get(), noticeVersionId);
-        Optional<AssessmentRecord> reusable = findReusableRecord(member.get(), notice, request);
+        Optional<AssessmentRecord> reusable = recordReuse.findReusable(member.get(), notice, request);
         if (reusable.isPresent()) {
             JudgmentDetailResponse reused = recordMapper.toResponse(reusable.get());
             return NoticeJudgmentResponse.judged(noticeVersionId, reused,
@@ -139,66 +127,16 @@ public class NoticeJudgmentService {
         DevNoticeAnswers answers = profile.findNoticeAnswers(noticeVersionId);
         return requestFactory.createDetailRequest(
             UUID.randomUUID().toString(),
-            createProfileSnapshot(profile, member),
+            AssessmentRecordReuse.createProfileSnapshot(profile, member),
             answers.toNoticeContext(noticeVersionId),
             answers.toNoticeAnswers());
-    }
-
-    private static ProfileSnapshot createProfileSnapshot(DevProfile profile, JudgmentMember member) {
-        ProfileSnapshot snapshot = profile.toProfileSnapshot();
-        return new ProfileSnapshot(
-            Math.toIntExact(member.inputVersion()),
-            snapshot.facts(),
-            snapshot.unknownFields(),
-            snapshot.members(),
-            snapshot.history());
-    }
-
-    /**
-     * 키가 같아도 원래 비교 칸을 다시 확인하고(키는 유일키가 아님), 판정을 다시 연 시각 이후 기록만,
-     * 신청일 기준 기록은 오늘(서울) 판정한 것만 쓴다.
-     */
-    private Optional<AssessmentRecord> findReusableRecord(JudgmentMember member, JudgmentNoticeVersion notice,
-        JudgmentDetailRequest request) {
-        if (notice.ruleRevision() == null) {
-            return Optional.empty();
-        }
-        String reuseKey = reuseKeyCalculator.calculate(new ReuseKeySource(member.memberId(), member.inputVersion(),
-            notice.sourceNoticeVersionId(), notice.ruleRevision(), notice.schemaVersion(), engineVersion, request));
-        LocalDate today = LocalDate.now(clock);
-        return recordRepository.findFirstByReuseKeyOrderByAssessedAtDescAssessmentRecordIdDesc(reuseKey)
-            .filter(record -> record.getMemberId() == member.memberId()
-                && record.getInputVersion() == member.inputVersion()
-                && record.getNoticeVersionId() == notice.noticeVersionId()
-                && record.getRuleRevision() == notice.ruleRevision()
-                && engineVersion.equals(record.getEngineVersion())
-                && notice.schemaVersion().equals(record.getEngineSchemaVersion()))
-            // 판정을 다시 연 뒤에는 그 전 기록을 쓰지 않는다(DDL judgment_enabled_at 주석)
-            .filter(record -> notice.judgmentEnabledAt() == null
-                || !record.getAssessedAt().isBefore(notice.judgmentEnabledAt()))
-            .filter(record -> !recordMapper.readJudged(record).usesApplyDate()
-                || today.equals(record.getAssessedOnKst()));
     }
 
     private NoticeJudgmentResponse saveJudged(RecordTarget target, String noticeVersionId,
         JudgmentDetailRequest request, JudgmentDetailResponse response) {
         OffsetDateTime assessedAt = OffsetDateTime.now(clock);
         List<TrackJudgment> tracks = TrackJudgmentAssembler.createTrackJudgments(response, request);
-        Judged judged = response.judged();
-        if (judged == null || response.notice() == null) {
-            log.warn("판정 기록을 남기지 않음: judged 또는 공고 대표 결과가 없다. noticeVersionId={}", noticeVersionId);
-            return NoticeJudgmentResponse.judged(noticeVersionId, response, tracks, assessedAt);
-        }
-        // 저장 키는 판정 API가 실제로 쓴 값으로 만든다. 조회 전 값과 다르면 다음 조회에서 다시 판정한다
-        String reuseKey = reuseKeyCalculator.calculate(new ReuseKeySource(target.memberId(), target.inputVersion(),
-            judged.noticeVersionId(), judged.ruleRevision(), judged.schemaVersion(), judged.engineVersion(), request));
-        try {
-            recordRepository.save(recordMapper.toRecord(target, request, response, reuseKey, assessedAt));
-        } catch (DataIntegrityViolationException exception) {
-            // 예: 응답의 rule_revision이 DB에 없는 분석 차수. 판정 결과는 그대로 보여 주고 기록만 남기지 않는다
-            log.warn("판정 기록 저장 실패. noticeVersionId={}, ruleRevision={}", noticeVersionId,
-                judged.ruleRevision(), exception);
-        }
+        recordReuse.save(target, request, response, assessedAt);
         return NoticeJudgmentResponse.judged(noticeVersionId, response, tracks, assessedAt);
     }
 
@@ -207,9 +145,7 @@ public class NoticeJudgmentService {
      */
     private NoticeJudgmentResponse withPreviousResult(RecordTarget target, String noticeVersionId,
         JudgmentStatus status, JudgmentFailureReason reason) {
-        return recordRepository
-            .findFirstByMemberIdAndNoticeIdOrderByAssessedAtDescAssessmentRecordIdDesc(target.memberId(),
-                target.noticeId())
+        return recordReuse.findLatest(target.memberId(), target.noticeId())
             .map(record -> {
                 JudgmentDetailResponse previous = recordMapper.toResponse(record);
                 String basisLabel = targetReader.findNoticeDate(record.getNoticeVersionId())
@@ -250,7 +186,7 @@ public class NoticeJudgmentService {
                     .toNoticeContext(notice.sourceNoticeVersionId()))
                 .toList();
             JudgmentBatchRequest request = requestFactory.createBatchRequest(UUID.randomUUID().toString(),
-                createProfileSnapshot(profile.get(), member.get()), items);
+                AssessmentRecordReuse.createProfileSnapshot(profile.get(), member.get()), items);
             List<JudgmentResult<BatchItem>> results = judgmentClient.judgeBatch(request);
             for (int i = 0; i < enabled.size(); i++) {
                 String id = enabled.get(i).sourceNoticeVersionId();

@@ -30,7 +30,7 @@ public class OpenApiConfig {
         return new OpenAPI().info(new Info()
             .title("어디살까 Backend API")
             .version("v0")
-            .description("현재 구현된 공개 API입니다. 인증 도입 전에는 X-User-Id 헤더를 사용합니다. "
+            .description("현재 구현된 API입니다. 로그인·토큰 재발급 외에는 Authorization: Bearer 토큰이 필요합니다. "
                 + "판정 FAILED·UPDATING 등의 업무 상태도 HTTP 200·success=true로 반환합니다. "
                 + "목표 계약과 미결정 사항은 저장소 docs/api/notice-analysis-api.md를 참고하세요."))
             // Nginx 뒤의 HTTPS와 로컬 HTTP 모두 문서를 연 origin으로 호출한다.
