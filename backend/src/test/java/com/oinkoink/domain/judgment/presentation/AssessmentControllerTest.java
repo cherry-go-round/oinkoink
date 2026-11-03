@@ -20,6 +20,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.judgment.application.AssessmentConditionService;
+import com.oinkoink.domain.judgment.application.AssessmentEvidenceService;
 import com.oinkoink.domain.judgment.application.AssessmentRankingService;
 import com.oinkoink.domain.judgment.application.AssessmentRecordNotFoundException;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition;
@@ -27,6 +28,9 @@ import com.oinkoink.domain.judgment.application.dto.response.Comparison;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.LinkAction;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
+import com.oinkoink.domain.notice.application.EvidenceSubjectNotFoundException;
+import com.oinkoink.domain.notice.application.EvidencesResponse;
+import com.oinkoink.domain.notice.application.InvalidEvidenceSubjectException;
 
 /**
  * A3(-251)·A4(-356)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
@@ -48,6 +52,9 @@ class AssessmentControllerTest {
 
     @MockitoBean
     private AssessmentRankingService assessmentRankingService;
+
+    @MockitoBean
+    private AssessmentEvidenceService assessmentEvidenceService;
 
     @BeforeEach
     void signIn() {
@@ -129,6 +136,29 @@ class AssessmentControllerTest {
         mockMvc.perform(get(URL, ID))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value("ASSESSMENT_RECORD_NOT_FOUND"));
+    }
+
+    @Test
+    void evidencesPassSubjectAndMapSubjectErrors() throws Exception {
+        when(assessmentEvidenceService.getEvidences(MEMBER_ID, ID, "CONDITION", "R-1"))
+            .thenReturn(new EvidencesResponse(null, true, List.of()));
+        when(assessmentEvidenceService.getEvidences(MEMBER_ID, ID, "", null))
+            .thenThrow(new InvalidEvidenceSubjectException(""));
+        when(assessmentEvidenceService.getEvidences(MEMBER_ID, ID, "CONDITION", "R-none"))
+            .thenThrow(new EvidenceSubjectNotFoundException("CONDITION", "R-none"));
+
+        mockMvc.perform(get("/api/me/assessments/{assessmentId}/evidences", ID)
+                .param("subjectType", "CONDITION").param("subjectId", "R-1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.isPreviousNotice").value(true))
+            .andExpect(jsonPath("$.data.items").isArray());
+        mockMvc.perform(get("/api/me/assessments/{assessmentId}/evidences", ID))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("INVALID_SUBJECT"));
+        mockMvc.perform(get("/api/me/assessments/{assessmentId}/evidences", ID)
+                .param("subjectType", "CONDITION").param("subjectId", "R-none"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("SUBJECT_NOT_FOUND"));
     }
 
     @Test

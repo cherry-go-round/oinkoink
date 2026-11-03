@@ -37,8 +37,9 @@ class NoticeSelectionRulesTest {
             new NoticeTrack("AT-general", "YOUTH", "GENERAL", "HOUSE", null)));
         when(noticeQuery.findSelectionMethods(VERSION_ID, 0)).thenReturn(List.of(
             new SelectionMethod("AT-priority", List.of("PRIORITY", "INTERVIEW", "LOTTERY"), null, 30.0,
-                "AT-general", new WaitlistValidity(6, "MONTHS", "WINNER_ANNOUNCE"), 2),
-            new SelectionMethod("AT-general", List.of("LOTTERY"), null, null, "AT-other-version", null, 1)));
+                "AT-general", new WaitlistValidity(6, "MONTHS", "WINNER_ANNOUNCE"), List.of("C-1", "C-2")),
+            new SelectionMethod("AT-general", List.of("LOTTERY"), null, null, "AT-other-version", null,
+                List.of("C-3"))));
         when(noticeQuery.findRankRules(VERSION_ID, 0)).thenReturn(List.of(
             new RankRule("AT-priority", 2, "2순위 원문"),
             new RankRule("AT-priority", 1, "1순위 원문"),

@@ -219,18 +219,14 @@ public class JdbcNoticeQuery implements NoticeQuery {
     public List<SelectionMethod> findSelectionMethods(long noticeVersionId, int ruleRevision) {
         List<SelectionMethod> methods = new ArrayList<>();
         for (JsonNode method : readSupportingObjects(noticeVersionId, ruleRevision).path("selection_method")) {
-            List<String> steps = new ArrayList<>();
-            for (JsonNode step : method.path("steps")) {
-                steps.add(step.asString());
-            }
             methods.add(new SelectionMethod(
                 text(method, "apply_track_id", ""),
-                steps,
+                strings(method.path("steps")),
                 text(method, "tie_breaker"),
                 decimal(method, "priority_ratio"),
                 text(method, "shortfall_transfer_track_id"),
                 waitlistValidity(method.path("waitlist_validity")),
-                method.path("evidence_clause_ids").size()));
+                strings(method.path("evidence_clause_ids"))));
         }
         return methods;
     }
@@ -352,6 +348,14 @@ public class JdbcNoticeQuery implements NoticeQuery {
             .optional()
             .map(this::readJson)
             .orElseGet(() -> readJson("{}"));
+    }
+
+    private static List<String> strings(JsonNode array) {
+        List<String> values = new ArrayList<>();
+        for (JsonNode value : array) {
+            values.add(value.asString());
+        }
+        return values;
     }
 
     private static @Nullable WaitlistValidity waitlistValidity(JsonNode node) {

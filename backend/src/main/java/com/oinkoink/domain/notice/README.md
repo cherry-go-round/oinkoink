@@ -39,3 +39,14 @@
 - 판정 규칙(rule·selection_method·household_scope)과 판정용 기준표는 읽지 않는다. 화면용 기준표(지원 한도·본인 부담·임대료 금리)만
 - 테스트 데이터: `src/test/resources/notice/sample-notices.sql`(샘플 추출 JSON 3건의 실제 적재 결과). `ai/tests/fixtures/extraction_samples/export_backend_fixture.py`로 다시 만든다
 - A5 선정 방식(-357)은 같은 `NoticeDetailApi`·`NoticeDetailController` 아래 `NoticeSelectionService`가 조립한다. 차수 보조 객체 `selection_method`와 순위를 주는 규칙(`ASSIGN_RANK`)의 표시 칸만 읽는다(조건식은 읽지 않음)
+
+## 원문·근거 (A7~A10, -301)
+
+`NoticeEvidenceApi`·`NoticeEvidenceController`가 A10 첨부 목록·A9 파일 열기·A8 공고 근거를 맡는다. A7(내 판정 근거)은 판정 모듈 `AssessmentEvidenceService`가 판정 기록에서 근거 id를 고른 뒤 `NoticeEvidenceService.createEvidences`로 조립한다.
+
+| 위치 | 책임 |
+| --- | --- |
+| `application/NoticeEvidenceQuery`·`infrastructure/JdbcNoticeEvidenceQuery` | 문서(`notice_document`)·조항(`source_evidence`)·근거 연결(`evidence_link`) 읽기 |
+| `application/NoticeFileService` | A10·A9. 열기 방식 규칙(`openAction`)을 근거 조립과 같이 쓴다 |
+| `application/NoticeEvidenceService` | A8과 A7·A8 공통 근거 조립(역할·쪽 표시·섹션·위치 종류) |
+| `application/FileUrlSigner`·`infrastructure/S3FileUrlSigner`·`infrastructure/config/NoticeFileConfig` | S3 GET 서명 URL(AWS SDK v2 `S3Presigner`). 버킷·리전은 `oinkoink.files.*`, 키는 SDK가 `AWS_*` 환경 변수에서 읽는다. 버킷이 비면 서명하지 않는다 |

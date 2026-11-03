@@ -13,6 +13,8 @@ import com.oinkoink.domain.judgment.application.MemberNotFoundException;
 import com.oinkoink.domain.judgment.application.NoticeNotFoundException;
 import com.oinkoink.domain.judgment.application.TrackNotAvailableException;
 import com.oinkoink.domain.judgment.application.TrackNotFoundException;
+import com.oinkoink.domain.notice.application.EvidenceSubjectNotFoundException;
+import com.oinkoink.domain.notice.application.InvalidEvidenceSubjectException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
 import com.oinkoink.global.error.ErrorCode;
@@ -71,6 +73,19 @@ public class JudgmentExceptionHandler {
     /**
      * 토큰은 맞지만 회원 행이 없으면 다른 인증 실패와 같은 응답을 준다(A6 -358).
      */
+    @ExceptionHandler(InvalidEvidenceSubjectException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidSubject(InvalidEvidenceSubjectException exception,
+        HttpServletRequest request) {
+        return respond(HttpStatus.BAD_REQUEST, ApiError.of("INVALID_SUBJECT", "근거 대상을 확인해 주세요."), request,
+            exception);
+    }
+
+    @ExceptionHandler(EvidenceSubjectNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleSubjectNotFound(EvidenceSubjectNotFoundException exception,
+        HttpServletRequest request) {
+        return notFound(ApiError.of("SUBJECT_NOT_FOUND", "근거 대상이 없습니다."), request, exception);
+    }
+
     @ExceptionHandler(MemberNotFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleMemberNotFound(MemberNotFoundException exception,
         HttpServletRequest request) {
