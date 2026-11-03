@@ -23,84 +23,120 @@ public final class DepositConversionCalculator {
 
     /** 불완전한 기준은 추측하지 않고 IllegalArgumentException으로 알린다. */
     public static List<Step> calculateSteps(Base base, DepositConversionRule rule, @Nullable Long tableDeposit) {
-        BigDecimal rate = rule.annualRate();
-        Long unit = rule.stepAmount();
-        DepositConversionRule.Limit limit = rule.limit();
-        if (base.deposit() < 0 || base.monthlyRent() < 0 || rate == null || rate.signum() <= 0
-            || unit == null || unit <= 0 || limit == null) {
-            throw new IllegalArgumentException("전환 기준 누락");
-        }
-        boolean increase = switch (rule.direction()) {
-            case "DEPOSIT_INCREASE" -> true;
-            case "DEPOSIT_DECREASE" -> false;
-            default -> throw new IllegalArgumentException("알 수 없는 방향");
-        };
-        BigDecimal rent = BigDecimal.valueOf(base.monthlyRent());
-        BigDecimal deposit = BigDecimal.valueOf(base.deposit());
+        Criteria criteria = Criteria.from(base, rule);
         try {
-            BigDecimal maximum = switch (limit.kind()) {
-                case "TABLE" -> {
-                    // 추출 TABLE.value는 표 조항 ID일 수 있으므로 해당 행의 표 금액을 우선한다.
-                    BigDecimal endpoint = tableDeposit == null ? new BigDecimal(limit.value())
-                        : BigDecimal.valueOf(tableDeposit);
-                    yield increase ? endpoint.subtract(deposit) : deposit.subtract(endpoint);
-                }
-                case "RATIO_OF_RENT" -> rent.multiply(ratio(limit.value())).multiply(MONTHS)
-                    .divide(rate, 0, RoundingMode.FLOOR);
-                case "MONTHS_OF_RENT" -> rent.multiply(positive(limit.value()));
-                case "RATIO_OF_DEPOSIT" -> deposit.multiply(ratio(limit.value()));
-                default -> throw new IllegalArgumentException("알 수 없는 한도");
-            };
-            // 비율 규정과 공고 표 끝점이 함께 있으면 둘 다 한도로 적용한다.
-            if (tableDeposit != null) {
-                BigDecimal tableDelta = increase ? BigDecimal.valueOf(tableDeposit).subtract(deposit)
-                    : deposit.subtract(BigDecimal.valueOf(tableDeposit));
-                if (tableDelta.signum() >= 0) {
-                    maximum = maximum.min(tableDelta);
-                }
-            }
-            if (increase) {
-                Long rentFloor = rule.rentFloor();
-                long floor = rentFloor == null ? 0 : rentFloor;
-                if (floor < 0) {
-                    throw new IllegalArgumentException("유효하지 않은 하한");
-                }
-                maximum = maximum.min(rent.subtract(BigDecimal.valueOf(floor)).multiply(MONTHS)
-                    .divide(rate, 0, RoundingMode.FLOOR));
-            } else {
-                maximum = maximum.min(deposit);
-            }
-            long end = maximum.setScale(0, RoundingMode.FLOOR).longValueExact();
-            if (end < 0) {
-                throw new IllegalArgumentException("기본 금액 밖의 한도");
-            }
-            roundRent(rent, rule.rounding());
-            List<Step> steps = new ArrayList<>();
-            for (long delta = unit; delta < end;) {
-                steps.add(createStep(base, rule, rate, delta, increase));
-                if (end - delta <= unit) {
-                    break;
-                }
-                delta = Math.addExact(delta, unit);
-            }
-            if (end > 0) {
-                steps.add(createStep(base, rule, rate, end, increase));
-            }
-            return steps;
+            long maximumChange = calculateMaximumChange(base, criteria, tableDeposit);
+            return createSteps(base, criteria, maximumChange);
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException("전환 금액 범위 초과", exception);
         }
     }
 
-    private static BigDecimal positive(String value) {
-        BigDecimal number = new BigDecimal(value);
+    /** 검증한 기준을 한 번만 해석해 한도 계산과 단계 생성에서 함께 사용한다. */
+    private record Criteria(
+        BigDecimal annualRate,
+        long stepAmount,
+        DepositConversionRule.Limit limit,
+        ConversionDirection direction,
+        @Nullable Long rentFloor,
+        RoundingMode roundingMode) {
+
+        private static Criteria from(Base base, DepositConversionRule rule) {
+            BigDecimal rate = rule.annualRate();
+            Long unit = rule.stepAmount();
+            DepositConversionRule.Limit limit = rule.limit();
+            if (base.deposit() < 0 || base.monthlyRent() < 0 || rate == null || rate.signum() <= 0
+                || unit == null || unit <= 0 || limit == null) {
+                throw new IllegalArgumentException("전환 기준 누락");
+            }
+            ConversionDirection direction = rule.direction();
+            if (direction == ConversionDirection.UNSUPPORTED) {
+                throw new IllegalArgumentException("알 수 없는 방향");
+            }
+            return new Criteria(rate, unit, limit, direction, rule.rentFloor(), rule.rounding().policy().toMode());
+        }
+    }
+
+    private static long calculateMaximumChange(Base base, Criteria criteria, @Nullable Long tableDeposit) {
+        BigDecimal maximum = calculateRuleLimit(base, criteria, tableDeposit);
+        maximum = applyTableLimit(base, criteria, tableDeposit, maximum);
+        maximum = maximum.min(calculateAmountLimit(base, criteria));
+        long end = maximum.setScale(0, RoundingMode.FLOOR).longValueExact();
+        if (end < 0) {
+            throw new IllegalArgumentException("기본 금액 밖의 한도");
+        }
+        return end;
+    }
+
+    private static BigDecimal calculateRuleLimit(Base base, Criteria criteria, @Nullable Long tableDeposit) {
+        BigDecimal rent = BigDecimal.valueOf(base.monthlyRent());
+        BigDecimal deposit = BigDecimal.valueOf(base.deposit());
+        DepositConversionRule.Limit limit = criteria.limit();
+        return switch (limit.kind()) {
+            case TABLE -> {
+                // 추출 TABLE.value는 표 조항 ID일 수 있으므로 해당 행의 표 금액을 우선한다.
+                BigDecimal endpoint = limit.tableEndpoint(tableDeposit);
+                yield criteria.direction().increasesDeposit() ? endpoint.subtract(deposit) : deposit.subtract(endpoint);
+            }
+            case RATIO_OF_RENT -> rent.multiply(ratio(limit.numericValue())).multiply(MONTHS)
+                .divide(criteria.annualRate(), 0, RoundingMode.FLOOR);
+            case MONTHS_OF_RENT -> rent.multiply(positive(limit.numericValue()));
+            case RATIO_OF_DEPOSIT -> deposit.multiply(ratio(limit.numericValue()));
+            case UNSUPPORTED -> throw new IllegalArgumentException("알 수 없는 한도");
+        };
+    }
+
+    /** 비율 규정과 같은 방향의 공고 표 끝점이 함께 있으면 둘 다 한도로 적용한다. */
+    private static BigDecimal applyTableLimit(Base base, Criteria criteria, @Nullable Long tableDeposit,
+        BigDecimal maximum) {
+        if (tableDeposit == null) {
+            return maximum;
+        }
+        BigDecimal deposit = BigDecimal.valueOf(base.deposit());
+        BigDecimal endpoint = BigDecimal.valueOf(tableDeposit);
+        BigDecimal delta = criteria.direction().increasesDeposit()
+            ? endpoint.subtract(deposit) : deposit.subtract(endpoint);
+        return delta.signum() >= 0 ? maximum.min(delta) : maximum;
+    }
+
+    /** 증액은 월임대료 하한, 감액은 보증금 0원을 기준으로 조정액을 제한한다. */
+    private static BigDecimal calculateAmountLimit(Base base, Criteria criteria) {
+        if (!criteria.direction().increasesDeposit()) {
+            return BigDecimal.valueOf(base.deposit());
+        }
+        Long rentFloor = criteria.rentFloor();
+        long floor = rentFloor == null ? 0 : rentFloor;
+        if (floor < 0) {
+            throw new IllegalArgumentException("유효하지 않은 하한");
+        }
+        return BigDecimal.valueOf(base.monthlyRent()).subtract(BigDecimal.valueOf(floor)).multiply(MONTHS)
+            .divide(criteria.annualRate(), 0, RoundingMode.FLOOR);
+    }
+
+    /** 기본 금액을 제외한 단위별 단계와 단위에 맞지 않는 한도 끝점을 생성한다. */
+    private static List<Step> createSteps(Base base, Criteria criteria, long end) {
+        List<Step> steps = new ArrayList<>();
+        for (long delta = criteria.stepAmount(); delta < end;) {
+            steps.add(createStep(base, criteria, delta));
+            if (end - delta <= criteria.stepAmount()) {
+                break;
+            }
+            delta = Math.addExact(delta, criteria.stepAmount());
+        }
+        if (end > 0) {
+            steps.add(createStep(base, criteria, end));
+        }
+        return steps;
+    }
+
+    private static BigDecimal positive(BigDecimal number) {
         if (number.signum() <= 0) {
             throw new IllegalArgumentException("한도는 양수여야 함");
         }
         return number;
     }
 
-    private static BigDecimal ratio(String value) {
+    private static BigDecimal ratio(BigDecimal value) {
         BigDecimal number = positive(value);
         if (number.compareTo(BigDecimal.ONE) > 0) {
             throw new IllegalArgumentException("비율은 1 이하여야 함");
@@ -108,21 +144,14 @@ public final class DepositConversionCalculator {
         return number;
     }
 
-    private static Step createStep(Base base, DepositConversionRule rule, BigDecimal rate, long delta,
-        boolean increase) {
-        BigDecimal change = BigDecimal.valueOf(delta).multiply(rate);
+    private static Step createStep(Base base, Criteria criteria, long delta) {
+        BigDecimal change = BigDecimal.valueOf(delta).multiply(criteria.annualRate());
         BigDecimal annualRent = BigDecimal.valueOf(base.monthlyRent()).multiply(MONTHS);
-        BigDecimal numerator = increase ? annualRent.subtract(change) : annualRent.add(change);
-        RoundingMode mode = "ROUND_WON".equals(rule.rounding()) ? RoundingMode.HALF_UP : RoundingMode.FLOOR;
-        return new Step(increase ? Math.addExact(base.deposit(), delta) : base.deposit() - delta,
-            numerator.divide(MONTHS, 0, mode).longValueExact());
+        BigDecimal numerator = criteria.direction().increasesDeposit()
+            ? annualRent.subtract(change) : annualRent.add(change);
+        long deposit = criteria.direction().increasesDeposit()
+            ? Math.addExact(base.deposit(), delta) : base.deposit() - delta;
+        return new Step(deposit, numerator.divide(MONTHS, 0, criteria.roundingMode()).longValueExact());
     }
 
-    private static long roundRent(BigDecimal rent, String rounding) {
-        return switch (rounding) {
-            case "FLOOR_WON" -> rent.setScale(0, RoundingMode.FLOOR).longValueExact();
-            case "ROUND_WON" -> rent.setScale(0, RoundingMode.HALF_UP).longValueExact();
-            default -> throw new IllegalArgumentException("확인되지 않은 절사 기준: " + rounding);
-        };
-    }
 }

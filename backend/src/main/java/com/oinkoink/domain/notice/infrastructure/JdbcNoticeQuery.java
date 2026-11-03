@@ -19,7 +19,14 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.NoticeQuery;
+import com.oinkoink.domain.notice.domain.ConversionDirection;
 import com.oinkoink.domain.notice.domain.DepositConversionRule;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.Limit;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.LimitKind;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.Rounding;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.RoundingPolicy;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.Target;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.TargetKind;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
@@ -201,24 +208,71 @@ public class JdbcNoticeQuery implements NoticeQuery {
         long noticeVersionId, int ruleRevision) {
         List<DepositConversionRule> result = new ArrayList<>();
         for (JsonNode rule : readSupportingObjects(noticeVersionId, ruleRevision).path("conversion_rule")) {
-            JsonNode target = rule.path("applies_to");
-            JsonNode limit = rule.path("limit");
-            JsonNode rate = rule.path("annual_rate");
-            String rounding = text(rule, "rounding", "FLOOR_WON");
-            result.add(new DepositConversionRule(
-                text(rule, "conversion_rule_id", ""), text(target, "kind", ""), text(target, "ref", ""),
-                text(rule, "applies_if_key", "ALL"), text(rule, "direction", ""),
-                rate.isNumber() ? new BigDecimal(rate.toString()) : null, whole(rule, "step_amount"),
-                limit.isMissingNode() || limit.isNull() ? null
-                    : new DepositConversionRule.Limit(
-                        text(limit, "kind", ""), limit.path("value").isNumber()
-                            ? limit.path("value").toString() : text(limit, "value", "")),
-                whole(rule, "rent_floor"), !rule.path("target_restriction").isMissingNode()
-                    && !rule.path("target_restriction").isNull(),
-                text(rule, "formula_text"), rounding.isBlank() || "NOT_STATED".equals(rounding)
-                    ? "FLOOR_WON" : rounding, strings(rule.path("evidence_clause_ids"))));
+            result.add(toConversionRule(rule));
         }
         return result;
+    }
+
+    /** JSON의 고정 코드를 조회 경계에서 해석한 뒤 타입이 정해진 도메인 값으로 전달한다. */
+    static DepositConversionRule toConversionRule(JsonNode rule) {
+        Target target = readConversionTarget(rule.path("applies_to"));
+        ConversionDirection direction = readEnum(rule.path("direction"), ConversionDirection.UNSUPPORTED);
+        Limit limit = readConversionLimit(rule.path("limit"));
+        Rounding rounding = readRounding(rule);
+        JsonNode rate = rule.path("annual_rate");
+        BigDecimal annualRate = rate.isNumber() ? new BigDecimal(rate.toString()) : null;
+        JsonNode restriction = rule.path("target_restriction");
+        boolean restricted = !restriction.isMissingNode() && !restriction.isNull();
+
+        return new DepositConversionRule(
+            text(rule, "conversion_rule_id", ""),
+            target,
+            text(rule, "applies_if_key", "ALL"),
+            direction,
+            annualRate,
+            whole(rule, "step_amount"),
+            limit,
+            whole(rule, "rent_floor"),
+            restricted,
+            text(rule, "formula_text"),
+            rounding,
+            strings(rule.path("evidence_clause_ids")));
+    }
+
+    private static Target readConversionTarget(JsonNode target) {
+        TargetKind kind = readEnum(target.path("kind"), TargetKind.UNSUPPORTED);
+        return new Target(kind, text(target, "ref", ""));
+    }
+
+    /** 규정 부재와 규정은 있지만 종류·값이 미확인인 경우를 구별한다. */
+    private static @Nullable Limit readConversionLimit(JsonNode limit) {
+        if (limit.isMissingNode() || limit.isNull()) {
+            return null;
+        }
+        LimitKind kind = readEnum(limit.path("kind"), LimitKind.UNSUPPORTED);
+        JsonNode value = limit.path("value");
+        String source = value.isNumber() ? value.toString() : text(limit, "value", "");
+        return Limit.fromRaw(kind, source);
+    }
+
+    private static <E extends Enum<E>> E readEnum(JsonNode value, E fallback) {
+        if (value.isString()) {
+            for (E candidate : fallback.getDeclaringClass().getEnumConstants()) {
+                if (candidate.name().equals(value.asString())) {
+                    return candidate;
+                }
+            }
+        }
+        return fallback;
+    }
+
+    private static Rounding readRounding(JsonNode rule) {
+        JsonNode value = rule.path("rounding");
+        String source = text(rule, "rounding", "FLOOR_WON");
+        if (!value.isString() || source.isBlank() || "NOT_STATED".equals(source)) {
+            return new Rounding("FLOOR_WON", RoundingPolicy.FLOOR_WON);
+        }
+        return new Rounding(source, readEnum(value, RoundingPolicy.UNSUPPORTED));
     }
 
     @Override

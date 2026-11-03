@@ -1,6 +1,5 @@
 package com.oinkoink.domain.notice.application;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -13,10 +12,12 @@ import org.springframework.stereotype.Service;
 import com.oinkoink.domain.notice.application.DepositConversionResponse.Direction;
 import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeQuery.RentCondition;
+import com.oinkoink.domain.notice.domain.ConversionDirection;
 import com.oinkoink.domain.notice.domain.DepositConversionCalculator;
 import com.oinkoink.domain.notice.domain.DepositConversionCalculator.Base;
 import com.oinkoink.domain.notice.domain.DepositConversionCalculator.Step;
 import com.oinkoink.domain.notice.domain.DepositConversionRule;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.LimitKind;
 
 /** 최신 공고의 임대조건과 대상별 규칙을 조합한다. 개인 판정과 저장은 하지 않는다. */
 @Service
@@ -35,41 +36,45 @@ public class DepositConversionService {
         if (revision == null) {
             throw new RentConditionNotFoundException(rentConditionId);
         }
-        long versionId = version.noticeVersionId();
-        RentCondition row = query.findRentConditions(versionId, revision).stream()
-            .filter(rent -> rent.rentConditionId().equals(rentConditionId)).findFirst()
-            .orElseThrow(() -> new RentConditionNotFoundException(rentConditionId));
-        Long deposit = row.amounts().deposit();
-        Long monthlyRent = row.amounts().monthlyRent();
-        Base base = deposit == null || monthlyRent == null ? null : new Base(deposit, monthlyRent);
-        if (!"PRESENT".equals(row.amounts().valueStatus()) || base == null) {
+        RentCondition row = getRentCondition(version.noticeVersionId(), revision, rentConditionId);
+        Base base = findBaseAmount(row);
+        if (base == null) {
             return response(version, row, "NO_BASE_AMOUNT", null, List.of(), List.of());
         }
-        List<DepositConversionRule> rules = query.findConversionRules(versionId, revision).stream()
+        List<DepositConversionRule> rules = query.findConversionRules(version.noticeVersionId(), revision).stream()
             .filter(rule -> matchesTarget(rule, version, row)).toList();
         if (rules.isEmpty()) {
             return response(version, row, "NO_RULE", base, List.of(), List.of());
         }
+        return calculateConversion(version, row, base, rules);
+    }
+
+    private RentCondition getRentCondition(long versionId, int revision, String rentConditionId) {
+        return query.findRentConditions(versionId, revision).stream()
+            .filter(rent -> rent.rentConditionId().equals(rentConditionId)).findFirst()
+            .orElseThrow(() -> new RentConditionNotFoundException(rentConditionId));
+    }
+
+    private static @Nullable Base findBaseAmount(RentCondition row) {
+        Long deposit = row.amounts().deposit();
+        Long monthlyRent = row.amounts().monthlyRent();
+        if (!"PRESENT".equals(row.amounts().valueStatus()) || deposit == null || monthlyRent == null) {
+            return null;
+        }
+        return new Base(deposit, monthlyRent);
+    }
+
+    /** 한 방향이라도 미확정이면 부분 결과 없이 RULE_INCOMPLETE로 반환한다. */
+    private static DepositConversionResponse calculateConversion(NoticeVersion version, RentCondition row,
+        Base base, List<DepositConversionRule> rules) {
         List<Direction> directions = new ArrayList<>();
         TreeMap<Long, Step> steps = new TreeMap<>();
         steps.put(base.deposit(), new Step(base.deposit(), base.monthlyRent()));
         try {
-            for (String direction : rules.stream().map(DepositConversionRule::direction).distinct().sorted().toList()) {
-                List<DepositConversionRule> candidates = rules.stream()
-                    .filter(rule -> direction.equals(rule.direction()))
-                    .filter(rule -> "ALL".equals(rule.appliesIfKey())
-                        || row.appliesIfKey().equals(rule.appliesIfKey()))
-                    .sorted(Comparator.comparingInt((DepositConversionRule rule) -> priority(rule, row)).reversed())
-                    .toList();
-                if (candidates.isEmpty() || candidates.size() > 1
-                    && priority(candidates.get(0), row) == priority(candidates.get(1), row)) {
-                    throw new IllegalArgumentException("대상 규칙을 하나로 확정할 수 없음");
-                }
-                DepositConversionRule rule = candidates.getFirst();
-                for (Step step : DepositConversionCalculator.calculateSteps(base, rule,
-                    row.amounts().maxConversionDeposit())) {
-                    steps.put(step.deposit(), step);
-                }
+            for (DepositConversionRule rule : selectDirectionRules(row, rules)) {
+                List<Step> calculated = DepositConversionCalculator.calculateSteps(base, rule,
+                    row.amounts().maxConversionDeposit());
+                calculated.forEach(step -> steps.put(step.deposit(), step));
                 directions.add(toDirection(row, rule));
             }
         } catch (IllegalArgumentException exception) {
@@ -78,23 +83,46 @@ public class DepositConversionService {
         return response(version, row, "AVAILABLE", base, directions, List.copyOf(steps.values()));
     }
 
+    private static List<DepositConversionRule> selectDirectionRules(RentCondition row,
+        List<DepositConversionRule> rules) {
+        return rules.stream().map(DepositConversionRule::direction).distinct()
+            .sorted(Comparator.comparing(ConversionDirection::name))
+            .map(direction -> selectRule(row, rules, direction)).toList();
+    }
+
+    /** 방향이 존재하는데 대상 조건에 맞는 단일 후보가 없으면 불완전한 규칙이다. */
+    private static DepositConversionRule selectRule(RentCondition row, List<DepositConversionRule> rules,
+        ConversionDirection direction) {
+        List<DepositConversionRule> candidates = rules.stream()
+            .filter(rule -> direction == rule.direction())
+            .filter(rule -> "ALL".equals(rule.appliesIfKey()) || row.appliesIfKey().equals(rule.appliesIfKey()))
+            .sorted(Comparator.comparingInt((DepositConversionRule rule) -> priority(rule, row)).reversed())
+            .toList();
+        if (candidates.isEmpty() || candidates.size() > 1
+            && priority(candidates.get(0), row) == priority(candidates.get(1), row)) {
+            throw new IllegalArgumentException("대상 규칙을 하나로 확정할 수 없음");
+        }
+        return candidates.getFirst();
+    }
+
     /** 계산기가 필수값과 절사 기준을 검증한 뒤 응답을 조립한다. */
     private static Direction toDirection(RentCondition row, DepositConversionRule rule) {
         DepositConversionRule.Limit limit = Objects.requireNonNull(rule.limit());
         Long endpoint = row.amounts().maxConversionDeposit();
-        Number limitValue = "TABLE".equals(limit.kind()) && endpoint != null ? endpoint
-            : new BigDecimal(limit.value());
-        return new Direction(rule.conversionRuleId(), rule.direction(), Objects.requireNonNull(rule.annualRate()),
-            Objects.requireNonNull(rule.stepAmount()), new DepositConversionResponse.Limit(limit.kind(), limitValue),
-            rule.rentFloor(), rule.restricted(), rule.formulaText(), rule.rounding(),
+        Number limitValue = limit.kind() == LimitKind.TABLE ? limit.tableEndpoint(endpoint) : limit.numericValue();
+        return new Direction(rule.conversionRuleId(), rule.direction().name(),
+            Objects.requireNonNull(rule.annualRate()),
+            Objects.requireNonNull(rule.stepAmount()),
+            new DepositConversionResponse.Limit(limit.kind().name(), limitValue),
+            rule.rentFloor(), rule.restricted(), rule.formulaText(), rule.rounding().source(),
             (int)rule.evidenceClauseIds().stream().distinct().count());
     }
 
     private static boolean matchesTarget(DepositConversionRule rule, NoticeVersion version, RentCondition row) {
-        return switch (rule.targetKind()) {
-            case "NOTICE" -> rule.targetRef().equals(version.sourceNoticeVersionId());
-            case "RECRUIT_UNIT" -> rule.targetRef().equals(row.attachment().recruitUnitId());
-            case "HOUSE_TYPE" -> rule.targetRef().equals(row.attachment().houseType());
+        return switch (rule.target().kind()) {
+            case NOTICE -> rule.target().ref().equals(version.sourceNoticeVersionId());
+            case RECRUIT_UNIT -> rule.target().ref().equals(row.attachment().recruitUnitId());
+            case HOUSE_TYPE -> rule.target().ref().equals(row.attachment().houseType());
             default -> false;
         };
     }
@@ -102,9 +130,9 @@ public class DepositConversionService {
     /** 행의 대상 조건 일치를 먼저, 이어 주택형·모집단위·공고 순으로 선택한다. 동순위는 계산하지 않는다. */
     private static int priority(DepositConversionRule rule, RentCondition row) {
         int condition = !"ALL".equals(rule.appliesIfKey()) && row.appliesIfKey().equals(rule.appliesIfKey()) ? 10 : 0;
-        return condition + switch (rule.targetKind()) {
-            case "HOUSE_TYPE" -> 3;
-            case "RECRUIT_UNIT" -> 2;
+        return condition + switch (rule.target().kind()) {
+            case HOUSE_TYPE -> 3;
+            case RECRUIT_UNIT -> 2;
             default -> 1;
         };
     }

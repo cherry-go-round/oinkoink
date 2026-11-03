@@ -1,5 +1,7 @@
 package com.oinkoink.domain.notice.application;
 
+import static com.oinkoink.domain.notice.domain.ConversionDirection.DEPOSIT_DECREASE;
+import static com.oinkoink.domain.notice.domain.ConversionDirection.DEPOSIT_INCREASE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -16,8 +18,14 @@ import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeQuery.RentAmounts;
 import com.oinkoink.domain.notice.application.NoticeQuery.RentAttachment;
 import com.oinkoink.domain.notice.application.NoticeQuery.RentCondition;
+import com.oinkoink.domain.notice.domain.ConversionDirection;
 import com.oinkoink.domain.notice.domain.DepositConversionRule;
 import com.oinkoink.domain.notice.domain.DepositConversionRule.Limit;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.LimitKind;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.Rounding;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.RoundingPolicy;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.Target;
+import com.oinkoink.domain.notice.domain.DepositConversionRule.TargetKind;
 
 class DepositConversionServiceTest {
 
@@ -30,7 +38,7 @@ class DepositConversionServiceTest {
         assertThat(service.getConversion("N-1", "RC-1").state()).isEqualTo("NO_BASE_AMOUNT");
         setup("PRESENT");
         assertThat(service.getConversion("N-1", "RC-1").state()).isEqualTo("NO_RULE");
-        when(query.findConversionRules(10, 0)).thenReturn(List.of(rule("CR-1", "DEPOSIT_INCREASE", null)));
+        when(query.findConversionRules(10, 0)).thenReturn(List.of(rule("CR-1", DEPOSIT_INCREASE, null)));
         DepositConversionResponse missing = service.getConversion("N-1", "RC-1");
         assertThat(missing.state()).isEqualTo("RULE_INCOMPLETE");
         assertThat(missing.directions()).isEmpty();
@@ -40,13 +48,18 @@ class DepositConversionServiceTest {
     @Test
     void oneDirectionIsAvailableAndEvidenceAndEndpointsAreReturned() {
         setup("PRESENT");
-        when(query.findConversionRules(10, 0)).thenReturn(List.of(rule("CR-1", "DEPOSIT_INCREASE", 1000000L)));
+        when(query.findConversionRules(10, 0)).thenReturn(List.of(rule("CR-1", DEPOSIT_INCREASE, 1000000L)));
         DepositConversionResponse result = service.getConversion("N-1", "RC-1");
         assertThat(result.state()).isEqualTo("AVAILABLE");
         assertThat(result.steps()).extracting(step -> step.deposit()).isSorted().doesNotHaveDuplicates();
         assertThat(result.steps().getFirst().deposit()).isEqualTo(10000000);
         assertThat(result.steps().getLast().deposit()).isEqualTo(24400000);
         assertThat(result.directions().getFirst().conversionRuleId()).isEqualTo("CR-1");
+        assertThat(result.directions().getFirst().direction()).isEqualTo("DEPOSIT_INCREASE");
+        assertThat(result.directions().getFirst().limit().kind()).isEqualTo("RATIO_OF_RENT");
+        assertThat(new BigDecimal(result.directions().getFirst().limit().value().toString()))
+            .isEqualByComparingTo("0.6");
+        assertThat(result.directions().getFirst().rounding()).isEqualTo("FLOOR_WON");
         assertThat(result.directions().getFirst().evidenceCount()).isEqualTo(1);
         assertThat(result.directions().getFirst().restricted()).isTrue();
         assertThat(result.directions().getFirst().formulaText()).isEqualTo("산식 원문");
@@ -56,10 +69,10 @@ class DepositConversionServiceTest {
     void samePriorityRulesAndIncompleteSecondDirectionPreventPartialResults() {
         setup("PRESENT");
         when(query.findConversionRules(10, 0)).thenReturn(List.of(
-            rule("CR-1", "DEPOSIT_INCREASE", 1000000L), rule("CR-2", "DEPOSIT_INCREASE", 1000000L)));
+            rule("CR-1", DEPOSIT_INCREASE, 1000000L), rule("CR-2", DEPOSIT_INCREASE, 1000000L)));
         assertThat(service.getConversion("N-1", "RC-1").state()).isEqualTo("RULE_INCOMPLETE");
         when(query.findConversionRules(10, 0)).thenReturn(List.of(
-            rule("CR-1", "DEPOSIT_INCREASE", 1000000L), rule("CR-2", "DEPOSIT_DECREASE", null)));
+            rule("CR-1", DEPOSIT_INCREASE, 1000000L), rule("CR-2", DEPOSIT_DECREASE, null)));
         assertThat(service.getConversion("N-1", "RC-1").steps()).isEmpty();
         assertThatThrownBy(() -> service.getConversion("N-1", "RC-other"))
             .isInstanceOf(RentConditionNotFoundException.class);
@@ -70,15 +83,28 @@ class DepositConversionServiceTest {
     @Test
     void rowConditionSelectsItsOwnRuleWithoutPersonalJudgment() {
         setup("PRESENT");
-        DepositConversionRule common = rule("CR-all", "DEPOSIT_INCREASE", 1000000L);
-        DepositConversionRule other = new DepositConversionRule("CR-other", "HOUSE_TYPE", "26A", "INCOME=NONE",
+        DepositConversionRule common = rule("CR-all", DEPOSIT_INCREASE, 1000000L);
+        DepositConversionRule other = new DepositConversionRule("CR-other",
+            new Target(TargetKind.HOUSE_TYPE, "26A"), "INCOME=NONE",
             common.direction(), new BigDecimal("0.07"), common.stepAmount(), common.limit(), null,
-            false, null, "FLOOR_WON", List.of());
+            false, null, new Rounding("FLOOR_WON", RoundingPolicy.FLOOR_WON),
+            List.of());
         when(query.findConversionRules(10, 0)).thenReturn(List.of(common, other));
         assertThat(service.getConversion("N-1", "RC-1").directions().getFirst().conversionRuleId())
             .isEqualTo("CR-all");
         when(query.findConversionRules(10, 0)).thenReturn(List.of(other));
         assertThat(service.getConversion("N-1", "RC-1").state()).isEqualTo("RULE_INCOMPLETE");
+    }
+
+    @Test
+    void unsupportedDirectionReturnsIncompleteRatherThanFailingTheRequest() {
+        setup("PRESENT");
+        when(query.findConversionRules(10, 0)).thenReturn(List.of(
+            rule("CR-1", ConversionDirection.UNSUPPORTED, 1000000L)));
+        DepositConversionResponse result = service.getConversion("N-1", "RC-1");
+        assertThat(result.state()).isEqualTo("RULE_INCOMPLETE");
+        assertThat(result.directions()).isEmpty();
+        assertThat(result.steps()).isEmpty();
     }
 
     private void setup(String status) {
@@ -91,9 +117,12 @@ class DepositConversionServiceTest {
                 null, null, null, null, null), LocalDate.of(2026, 10, 2), null)));
     }
 
-    private static DepositConversionRule rule(String id, String direction,
+    private static DepositConversionRule rule(String id, ConversionDirection direction,
         @org.jspecify.annotations.Nullable Long unit) {
-        return new DepositConversionRule(id, "NOTICE", "NV-1", "ALL", direction, new BigDecimal("0.06"),
-            unit, new Limit("RATIO_OF_RENT", "0.6"), null, true, "산식 원문", "FLOOR_WON", List.of("C-1", "C-1"));
+        return new DepositConversionRule(id, new Target(TargetKind.NOTICE, "NV-1"), "ALL", direction,
+            new BigDecimal("0.06"),
+            unit, Limit.fromRaw(LimitKind.RATIO_OF_RENT, "0.6"), null, true, "산식 원문",
+            new Rounding("FLOOR_WON", RoundingPolicy.FLOOR_WON),
+            List.of("C-1", "C-1"));
     }
 }
