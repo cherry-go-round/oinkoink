@@ -55,3 +55,13 @@
 
 GET /api/me/home/notice-counts는 로그인 후 지역 코드를 반복 쿼리로 받아 접수 전·접수 중 건수를 반환한다.
 NoticeListService의 후보·지역·접수 상태 규칙을 재사용하며 판정을 호출하지 않는다. 지역 생략은 전국이고 A21·A22는 후속이다.
+
+## 공고 수집 배치 호출(-390)
+
+공고 수집은 ai-worker가 한다. backend는 정한 시각에 요청만 보낸다.
+
+| 코드 | 내용 |
+| --- | --- |
+| `application/NoticeBatchScheduler` | 매일 정한 시각에 `DAILY:YYYY-MM-DD`(서울 날짜)로 요청하고 결과를 로그로 남긴다 |
+| `infrastructure/NoticeBatchClient` | `POST /internal/batches`. 202 접수, 200 이미 있음, 409 다른 배치 진행 중. 503·연결 실패·시간 초과만 다시 보낸다 |
+| `infrastructure/config/NoticeBatchSchedulerConfig`·`NoticeBatchProperties` | `oinkoink.notice-batch.*`. `enabled`가 `true`일 때만 등록한다(기본 꺼짐) |
