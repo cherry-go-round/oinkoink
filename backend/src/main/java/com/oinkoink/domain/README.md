@@ -16,7 +16,7 @@ domain/
 
 | 모듈 | 담당 책임 | 주요 클래스 | 상태 |
 | --- | --- | --- | --- |
-| `member` | 회원·프로필·세대원 사실과 입력 버전, 회원 업무로서의 인증·계정 삭제 | `Member`, `RefreshToken`, `AuthService`, `KakaoAuthClient`, `AuthController` (인증). 프로필·세대원은 후속 기능에서 구체화 | 카카오 로그인·JWT 인증(-166), 로그인 주소 발급(-335) 구현. 프로필·계정 삭제 등은 미구현 |
+| `member` | 회원·프로필·세대원 사실과 입력 버전, 회원 업무로서의 인증·가입·약관 동의·계정 삭제 | `Member`, `RefreshToken`, `MemberTermAgreement`, `TermType`, `AuthService`, `MemberSignupWriter`, `TermAgreementService`, `KakaoAuthClient`, `AuthController`, `MemberController`. 프로필·세대원은 후속 기능에서 구체화 | 카카오 로그인·JWT 인증(-166), 로그인 주소 발급(-335), 회원가입·약관 동의 저장·동의 내역 조회(-167) 구현. 프로필·계정 삭제 등은 미구현 |
 | `notice` | 공고 목록·검색·6축 필터, 공통 지역 선택·홈 지역 필터, 공고 현재 버전·신청 구분 조회, 공고 상세(요약·모집단위·일정·임대조건·선정 방식) | `NoticeListService`, `NoticeListReader`, `RegionSelection`, `ReceiptStatus`, `NoticeTrackQuery`, `JdbcNoticeTrackQuery`, `NoticeDetailService`, `NoticeQuery`, `JdbcNoticeQuery` | 목록·지역(-353), 판정 A1·A2·A6용 최소 조회(-355·-358), 상세 A14~A17·ai 스키마 조회 계층(-299), 선정 방식 A5(-357) 구현. [상세](notice/README.md) |
 | `judgment` | Python 엔진 호출, 결과 조회·기록·재사용, 화면용 판정 결과 조립 | `NoticeAssessmentController`, `NoticeAssessmentService`, `NoticeJudgmentService`, `AssessmentRecord`, `JudgmentClient` | 기존 기능 구현 있음. [상세 목록](judgment/README.md) |
 | `housingapplication` | 실제 신청 구분·대상·상태, 판정 기록 참조, 제출자료 준비 체크와 다음 행동 안내 | `HousingApplicationRecord`, `SubmissionMaterials`, `NextAction`을 중심으로 후속 기능에서 구체화 | 계층 디렉터리만 있음. 기능·클래스 미구현 |

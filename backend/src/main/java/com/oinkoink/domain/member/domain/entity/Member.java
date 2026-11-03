@@ -12,7 +12,7 @@ import jakarta.persistence.Table;
 /**
  * 회원({@code housing.member}, -228 DDL). 카카오 회원 번호로 식별한다.
  *
- * <p>이 티켓(-166)은 로그인에 필요한 조회만 매핑한다. 가입·동의·프로필 저장은 -167·-168에서 컬럼을 추가한다.
+ * <p>로그인(-166)·가입(-167)에 필요한 컬럼만 매핑한다. 프로필·입력 버전 등은 DB 기본값으로 시작하고 -281에서 매핑한다.
  * 온보딩 완료 여부는 {@code profile_completed_at}이 있는지로 판단한다(빈 프로필 구조는 완료가 아니다).
  */
 @Entity
@@ -26,10 +26,26 @@ public class Member {
     @Column(name = "kakao_subject")
     private String kakaoSubject;
 
+    @Column(name = "sensitive_consent_version")
+    private String sensitiveConsentVersion;
+
+    @Column(name = "sensitive_consented_at")
+    private OffsetDateTime sensitiveConsentedAt;
+
     @Column(name = "profile_completed_at")
     private OffsetDateTime profileCompletedAt;
 
     protected Member() {
+    }
+
+    /**
+     * 가입한 회원. 민감정보 수집 동의 없이는 회원을 만들 수 없어 동의한 버전과 시각을 함께 받는다.
+     * 프로필은 미등록(온보딩 미완료)으로 시작한다.
+     */
+    public Member(String kakaoSubject, String sensitiveConsentVersion, OffsetDateTime sensitiveConsentedAt) {
+        this.kakaoSubject = kakaoSubject;
+        this.sensitiveConsentVersion = sensitiveConsentVersion;
+        this.sensitiveConsentedAt = sensitiveConsentedAt;
     }
 
     public Long getMemberId() {
@@ -38,6 +54,14 @@ public class Member {
 
     public String getKakaoSubject() {
         return kakaoSubject;
+    }
+
+    public String getSensitiveConsentVersion() {
+        return sensitiveConsentVersion;
+    }
+
+    public OffsetDateTime getSensitiveConsentedAt() {
+        return sensitiveConsentedAt;
     }
 
     /** 온보딩(프로필 등록) 완료 여부. 완료 시각이 있으면 완료다 */

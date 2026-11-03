@@ -51,19 +51,38 @@ public class JwtProvider {
      * @throws JwtException 서명 위조·형식 오류·용도 불일치 등 그 밖의 무효 토큰
      */
     public Long parseMemberId(String accessToken) {
-        Claims claims = Jwts.parser()
-            .verifyWith(key)
-            .build()
-            .parseSignedClaims(accessToken)
-            .getPayload();
-        if (!ACCESS_TYPE.equals(claims.get(TYPE_CLAIM, String.class))) {
-            throw new JwtException("Access 토큰이 아닙니다.");
-        }
+        Claims claims = parseClaims(accessToken, ACCESS_TYPE);
         try {
             return Long.valueOf(claims.getSubject());
         } catch (NumberFormatException exception) {
             throw new JwtException("회원 번호 형식이 올바르지 않습니다.");
         }
+    }
+
+    /**
+     * 가입용 임시 토큰을 검증하고 카카오 회원 번호를 돌려준다(-167).
+     *
+     * @throws io.jsonwebtoken.ExpiredJwtException 만료된 토큰
+     * @throws JwtException 서명 위조·형식 오류·용도 불일치(Access 토큰 등) 등 그 밖의 무효 토큰
+     */
+    public String parseKakaoSubject(String signupToken) {
+        String kakaoSubject = parseClaims(signupToken, SIGNUP_TYPE).getSubject();
+        if (kakaoSubject == null || kakaoSubject.isBlank()) {
+            throw new JwtException("카카오 회원 번호가 없습니다.");
+        }
+        return kakaoSubject;
+    }
+
+    private Claims parseClaims(String token, String expectedType) {
+        Claims claims = Jwts.parser()
+            .verifyWith(key)
+            .build()
+            .parseSignedClaims(token)
+            .getPayload();
+        if (!expectedType.equals(claims.get(TYPE_CLAIM, String.class))) {
+            throw new JwtException("토큰 용도가 올바르지 않습니다.");
+        }
+        return claims;
     }
 
     private String issue(String subject, String type, Duration ttl) {

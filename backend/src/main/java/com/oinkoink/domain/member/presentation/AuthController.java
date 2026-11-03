@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.oinkoink.domain.member.application.AuthService;
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
+import com.oinkoink.domain.member.application.dto.request.SignupRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
@@ -31,6 +32,11 @@ public class AuthController implements AuthApi {
     @Override
     public ApiResponse<KakaoLoginResponse> kakaoLogin(KakaoLoginRequest request) {
         return ApiResponse.success(authService.kakaoLogin(request));
+    }
+
+    @Override
+    public ApiResponse<TokenResponse> signup(SignupRequest request) {
+        return ApiResponse.success(authService.signup(request));
     }
 
     @Override

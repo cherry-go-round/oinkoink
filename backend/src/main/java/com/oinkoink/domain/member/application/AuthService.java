@@ -6,18 +6,24 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.EnumSet;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
+import com.oinkoink.domain.member.application.dto.request.SignupRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
+import com.oinkoink.domain.member.domain.TermType;
 import com.oinkoink.domain.member.domain.entity.Member;
 import com.oinkoink.domain.member.domain.entity.RefreshToken;
 import com.oinkoink.domain.member.infrastructure.client.KakaoApiException;
@@ -27,8 +33,10 @@ import com.oinkoink.domain.member.infrastructure.persistence.RefreshTokenReposit
 import com.oinkoink.global.security.JwtProperties;
 import com.oinkoink.global.security.JwtProvider;
 
+import io.jsonwebtoken.JwtException;
+
 /**
- * 카카오 로그인·토큰 재발급·로그아웃의 실행을 조율한다.
+ * 카카오 로그인·회원가입·토큰 재발급·로그아웃의 실행을 조율한다.
  *
  * <p>Refresh 토큰은 불투명 난수를 발급하고 SHA-256 해시만 저장한다. 기기마다 별도 행이라 다기기 동시 로그인을 허용하고,
  * 로그아웃은 해당 토큰 행을 폐기하며, 재발급은 이전 토큰을 폐기한 뒤 새 토큰으로 회전한다.
@@ -40,15 +48,18 @@ public class AuthService {
 
     private final MemberRepository memberRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final MemberSignupWriter memberSignupWriter;
     private final KakaoAuthClient kakaoAuthClient;
     private final JwtProvider jwtProvider;
     private final JwtProperties jwtProperties;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthService(MemberRepository memberRepository, RefreshTokenRepository refreshTokenRepository,
-        KakaoAuthClient kakaoAuthClient, JwtProvider jwtProvider, JwtProperties jwtProperties) {
+        MemberSignupWriter memberSignupWriter, KakaoAuthClient kakaoAuthClient, JwtProvider jwtProvider,
+        JwtProperties jwtProperties) {
         this.memberRepository = memberRepository;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.memberSignupWriter = memberSignupWriter;
         this.kakaoAuthClient = kakaoAuthClient;
         this.jwtProvider = jwtProvider;
         this.jwtProperties = jwtProperties;
@@ -70,6 +81,26 @@ public class AuthService {
         return memberRepository.findByKakaoSubject(kakaoSubject)
             .map(member -> authenticatedResponse(member, request.deviceId()))
             .orElseGet(() -> KakaoLoginResponse.signupRequired(jwtProvider.issueSignupToken(kakaoSubject)));
+    }
+
+    /**
+     * 가입용 임시 토큰과 약관 동의로 회원을 만들고 Access·Refresh 토큰을 발급한다. 회원은 온보딩 미완료로 시작한다.
+     *
+     * <p>필수 약관이 빠지면 아무것도 저장하지 않는다. 같은 카카오 계정의 회원이 이미 있으면(요청 재시도·동시 요청)
+     * 새로 만들지 않고 기존 회원으로 토큰을 발급하며, 이미 남긴 동의 내역은 바꾸지 않는다.
+     * 회원 저장은 {@link MemberSignupWriter}의 트랜잭션이고 Refresh 토큰 저장은 그 뒤에 따로 한다.
+     */
+    public TokenResponse signup(SignupRequest request) {
+        String kakaoSubject = parseKakaoSubject(request.signupToken());
+        Set<TermType> agreedTerms = toTermTypes(request.agreedTermIds());
+        List<TermType> missingTerms = TermType.findMissingRequiredTerms(agreedTerms);
+        if (!missingTerms.isEmpty()) {
+            throw new RequiredTermsNotAgreedException(missingTerms);
+        }
+        Member member = memberRepository.findByKakaoSubject(kakaoSubject)
+            .orElseGet(() -> createMember(kakaoSubject, agreedTerms));
+        String refreshToken = issueRefreshToken(member.getMemberId(), request.deviceId());
+        return new TokenResponse(jwtProvider.issueAccessToken(member.getMemberId()), refreshToken);
     }
 
     /**
@@ -103,6 +134,31 @@ public class AuthService {
                 throw new KakaoLoginFailedException();
             }
             throw new AuthProviderUnavailableException();
+        }
+    }
+
+    private String parseKakaoSubject(String signupToken) {
+        try {
+            return jwtProvider.parseKakaoSubject(signupToken);
+        } catch (JwtException exception) {
+            throw new InvalidSignupTokenException(exception);
+        }
+    }
+
+    private static Set<TermType> toTermTypes(List<String> termIds) {
+        Set<TermType> terms = EnumSet.noneOf(TermType.class);
+        for (String termId : termIds) {
+            terms.add(TermType.findById(termId).orElseThrow(() -> new UnknownTermException(termId)));
+        }
+        return terms;
+    }
+
+    private Member createMember(String kakaoSubject, Set<TermType> agreedTerms) {
+        try {
+            return memberSignupWriter.createMember(kakaoSubject, agreedTerms, OffsetDateTime.now());
+        } catch (DataIntegrityViolationException exception) {
+            // 같은 카카오 계정의 다른 가입 요청이 먼저 저장했다. 그 회원으로 이어 간다
+            return memberRepository.findByKakaoSubject(kakaoSubject).orElseThrow(() -> exception);
         }
     }
 
