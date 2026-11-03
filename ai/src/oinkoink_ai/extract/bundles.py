@@ -9,7 +9,8 @@
   "공고문(절 이름) 참고"). 데이터·안내 묶음에는 명시 참조만 붙인다. 못 찾은 명시 참조는
   `unresolved_refs`로 남기고, 그 말이 나온 조항을 근거로 쓴 규칙이 REF_UNRESOLVED가 된다.
 - 공통 기준 절은 따로 추출하지 않고 다른 조건 묶음의 참조로만 넣는다(154, 10/28 결정).
-- 서류 목록 절은 `DOC-{묶음}`, 전환 기준 조항은 공고당 1개 `CONVERSION` 묶음으로 따로 뽑는다(286).
+- 서류 목록 절은 `DOC-{묶음}`, 전환 기준·중복 제한·공고 행동 조항은 공고당 1개씩 `CONVERSION`·
+  `DUPLICATE`·`ACTIONS` 묶음으로 따로 뽑는다(286).
 """
 
 import logging
@@ -85,6 +86,20 @@ _CONVERSION = re.compile(
     r"전환\s*(?:보증금|이율|이자율|한도)|보증금\s*전환|상호\s*전환"
     r"|보증금.{0,10}월\s*임대료.{0,12}전환|전환가능"
 )
+# 중복 제한·공고 행동 묶음(공고당 1개씩, 286). 동의서("중복입주 확인")와 서류 목록 절은 보지 않는다
+DUPLICATE_BUNDLE_ID = "DUPLICATE"
+ACTIONS_BUNDLE_ID = "ACTIONS"
+COLLECT_MAX_CHARS = 12000
+_DUPLICATE = re.compile(
+    r"중복\s*(?:신청|당첨|선정|계약)|(?:서류\s*제출|예비).{0,40}(?:타|다른).{0,20}(?:공고|주택).{0,20}"
+    r"(?:신청|불가)|대기자\s*명부|동일\s*(?:유형|공고일).{0,30}(?:신청|불가|제한)"
+    r"|모집공고일이\s*(?:같|동일)"
+)
+_ACTION = re.compile(
+    r"서류\s*(?:제출|접수)\s*(?:기간|기한|일정|방법)|(?:동|호)\s*(?:지정|선택)"
+    r"|계약\s*(?:기간|일정|체결(?!\s*일)|안내)|권리\s*분석|주택\s*물색"
+    r"|입주\s*(?:지정|대기|안내|예정(?!일))"
+)
 # 안내 절 안의 일정 줄: "■ 신청기간 : …", "○ 서류심사대상자 발표 : …", "입주대상자 선정안내 : …"
 _SCHEDULE_LINE = re.compile(
     r"^[\s■□○◯▶▷•\-]*(?:신청|접수|청약|모집)\s*(?:기간|일정|일시)\s*[:：]"
@@ -108,6 +123,13 @@ _TRANSFER = re.compile(r"(?:탈락|낙첨|미달).{0,40}(?:일반\s*공급|전�
 # 절 제목(마지막 단계)이 이 꼴이면 그 절 조항을 모두 넣는다
 # (순위표 행은 "1순위"뿐이라 문형으로 못 찾는다)
 _SELECTION_TITLE = re.compile(r"순위|선정\s*(?:기준|방법|방식)|입주자\s*선정|경합|추첨")
+_COLLECTED_BASES = (
+    SELECTION_BUNDLE_ID,
+    DOC_BUNDLE_PREFIX,
+    CONVERSION_BUNDLE_ID,
+    DUPLICATE_BUNDLE_ID,
+    ACTIONS_BUNDLE_ID,
+)
 _QNA_QUESTION = re.compile(r"^\s*(\d{1,2})\s+\S")  # Q&A 질문 머리 "1 청년 매입임대주택 …"
 _NOTE_MARK = re.compile(r"^\s*[*＊※]")
 _TITLE_NOISE = re.compile(r"^[\s○◯■□▷▶•ㆍ·\-\d.)]+|[\s·ㆍ:]")
@@ -222,7 +244,14 @@ def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()
     bundles = _split_long_data(bundles, index)
     selection = _build_selection_bundle(bundles, index)
     documents = _build_doc_bundles(bundles, index, notice.document_kind)
-    conversion = _build_conversion_bundle(index)
+    collected = [
+        _build_collected_bundle(index, bundle_id, title, pattern, max_chars, skip)
+        for bundle_id, title, pattern, max_chars, skip in (
+            (CONVERSION_BUNDLE_ID, "전환 기준", _CONVERSION, CONVERSION_MAX_CHARS, False),
+            (DUPLICATE_BUNDLE_ID, "중복 제한", _DUPLICATE, COLLECT_MAX_CHARS, True),
+            (ACTIONS_BUNDLE_ID, "공고 행동", _ACTION, COLLECT_MAX_CHARS, True),
+        )
+    ]
     for bundle in [*bundles, *documents]:
         bundle.text = _render_bundle(bundle, index)
         bundle.evidence_ids = frozenset(
@@ -231,9 +260,10 @@ def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()
             for cid in index.list_descendant_ids(top)
         )
     bundles += documents
-    if conversion is not None:
-        conversion.text = _render_collected(conversion, "전환 기준에 관한 조항", index)
-        bundles.append(conversion)
+    for bundle in collected:
+        if bundle is not None:
+            bundle.text = _render_collected(bundle, f"{bundle.section_path[0]}에 관한 조항", index)
+            bundles.append(bundle)
     if selection is not None:
         selection.text = _render_collected(selection, "선정에 관한 조항", index)
         bundles.append(selection)
@@ -324,19 +354,32 @@ def _is_doc_list(bundle: Bundle) -> bool:
     return False
 
 
-def _build_conversion_bundle(index: _Index) -> Bundle | None:
-    """전환 문형이 있는 조항을 공고문·첨부에서 모은다. 공고문을 먼저 봐 상한에 밀리지 않는다."""
+def _build_collected_bundle(
+    index: _Index,
+    bundle_id: str,
+    title: str,
+    pattern: re.Pattern[str],
+    max_chars: int,
+    skip_forms: bool,
+) -> Bundle | None:
+    """문형이 있는 조항을 공고문·첨부에서 모은다. 공고문을 먼저 봐 상한에 밀리지 않는다.
+
+    `skip_forms`면 동의서·서식 절과 서류 목록 절은 보지 않는다. 없으면 None(부르지 않는다).
+    """
     picked: list[str] = []
     total = 0
     for groups in index.blocks.values():
         for group in groups:
             for clause in group:
+                path = " ".join(clause.section_path)
+                if skip_forms and (_FORM_TITLE.search(path) or _DOC_LIST_TITLE.search(path)):
+                    continue
                 ids = index.list_descendant_ids(clause.clause_id)
                 text = "\n".join(index.clauses[i].text for i in ids)
-                if not _CONVERSION.search(text):
+                if not pattern.search(text):
                     continue
-                if total + len(text) > CONVERSION_MAX_CHARS:
-                    logger.warning("전환 기준 묶음이 상한을 넘어 %s를 넣지 않음", clause.clause_id)
+                if total + len(text) > max_chars:
+                    logger.warning("%s 묶음이 상한을 넘어 %s를 넣지 않음", title, clause.clause_id)
                     continue
                 picked.append(clause.clause_id)
                 total += len(text)
@@ -344,10 +387,10 @@ def _build_conversion_bundle(index: _Index) -> Bundle | None:
         return None
     pages = {index.clauses[i].page_index for i in picked}
     return Bundle(
-        bundle_id=CONVERSION_BUNDLE_ID,
+        bundle_id=bundle_id,
         clause_kind=ClauseKind.DATA,
-        kind_basis=CONVERSION_BUNDLE_ID,
-        section_path=["전환 기준"],
+        kind_basis=bundle_id,
+        section_path=[title],
         page_indexes=sorted(p for p in pages if p is not None),
         clause_ids=picked,
         evidence_ids=frozenset(i for cid in picked for i in index.list_descendant_ids(cid)),
@@ -375,7 +418,7 @@ def relabel_clause_kinds(clauses: Iterable[Clause], bundles: Sequence[Bundle]) -
     """
     kind_of: dict[str, ClauseKind] = {}
     for bundle in bundles:
-        if bundle.kind_basis in (SELECTION_BUNDLE_ID, DOC_BUNDLE_PREFIX, CONVERSION_BUNDLE_ID):
+        if bundle.kind_basis in _COLLECTED_BASES:
             continue
         for cid in bundle.clause_ids:
             kind_of[cid] = bundle.clause_kind

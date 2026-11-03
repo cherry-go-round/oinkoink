@@ -34,6 +34,8 @@ from oinkoink_ai.schema.models import (
     ApplyTrack,
     ConversionRule,
     DocRequirement,
+    DuplicateRestriction,
+    NoticeAction,
     RecruitUnit,
     RentCondition,
     ScheduleItem,
@@ -71,6 +73,8 @@ class NoticeData:
     selection_methods: list[SelectionMethod] = field(default_factory=list)
     doc_requirements: list[DocRequirement] = field(default_factory=list)  # notice_docs가 채운다
     conversion_rules: list[ConversionRule] = field(default_factory=list)
+    duplicate_restrictions: list[DuplicateRestriction] = field(default_factory=list)
+    notice_actions: list[NoticeAction] = field(default_factory=list)
     marks: list[str] = field(default_factory=list)
 
 
@@ -222,6 +226,8 @@ def _merge_same_keys[
         ScheduleItem,
         DocRequirement,
         ConversionRule,
+        DuplicateRestriction,
+        NoticeAction,
     )
 ](objects: list[T], id_field: str, report: NoticeData) -> list[T]:
     """같은 natural_key: 내용이 같으면 앞의 것에 근거를 합치고, 다르면 뒤의 것에 해시를 붙인다."""

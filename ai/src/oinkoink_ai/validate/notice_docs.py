@@ -1,6 +1,6 @@
-"""공고 단위 마무리(P6b)의 서류·전환 기준 부분(286). LLM을 다시 부르지 않는다.
+"""공고 단위 마무리(P6b)의 서류·전환 기준·중복 제한·공고 행동 부분(286). LLM을 다시 부르지 않는다.
 
-입력은 서류 절·전환 기준 묶음의 추출 결과와 P6b를 마친 규칙·모집단위다.
+입력은 서류 절·전환 기준·중복 제한·공고 행동 묶음의 추출 결과와 P6b를 마친 규칙·모집단위·일정이다.
 - 경로: 표기를 P2c 경로로 맞춘다. 못 맞추면 경로 없이(공고 공통) 둔다.
 - `supports_rule_ids`: LLM은 다른 호출의 규칙 id를 모르므로 topic_code를 내고, 같은 경로(또는 공통)
   규칙 중 같은 topic_code의 id로 푼다. 못 찾으면 비우고 기록한다.
@@ -9,12 +9,17 @@
 - natural_key: 서류명|대상자|단계에 경로 키를 붙인다. 같은 키의 같은 내용은 합치고(근거 합침),
   내용이 다르면 뒤의 것에 내용 해시를 붙인다(`notice_data`와 같다).
 - 전환 기준: 모집단위 이름을 id로 맞춘다. 못 맞추면 버린다(다른 주택에 적용되면 안 된다).
+- ⑦ 중복 제한: 같은 키는 합친다. 비교 범위 문구만 다르면 앞의 문구로 합치고 `source_conflict`를
+  켠다. 다른 칸이 다르면 해시를 붙이고 켠다. 예비 지위 제한은 선정방식이 하나일 때만 잇는다.
+- ⑦ 공고 행동: 기한은 행동 종류에 맞는 일정이 하나일 때만 잇고, 서류 제출·계약 행동에는 단계와
+  경로가 맞는 서류를 잇는다. 후보가 없거나 여럿이면 비우고 기록한다(날짜를 새로 뽑지 않는다).
 모든 판단은 `marks`에 남아 처리 기록(report.json)에 들어간다.
 """
 
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Sequence
 
 from oinkoink_ai.extract.notice_prep import NoticePrep
@@ -22,14 +27,20 @@ from oinkoink_ai.extract.rules import DocExtraction
 from oinkoink_ai.schema.codes import (
     AcquireType,
     ConversionTargetKind,
+    DocStage,
     DocumentKind,
+    NoticeActionKind,
+    RestrictionCode,
+    ScheduleEvent,
 )
 from oinkoink_ai.schema.models import (
     Clause,
     ConversionRule,
     DocRequirement,
     Document,
+    DuplicateRestriction,
     FormRef,
+    NoticeAction,
     RecruitUnit,
     Rule,
 )
@@ -37,6 +48,19 @@ from oinkoink_ai.validate.notice_data import NoticeData, _Finisher, _merge_same_
 from oinkoink_ai.validate.notice_finish import COMMON
 
 _FORM_ACQUIRE = (AcquireType.NOTICE_FORM, AcquireType.POST_FORM)
+# 행동 종류 → 기한으로 잇는 일정. 여기 없는 종류(주택 선택·권리분석 등)는 일정 코드가 없다
+_ACTION_EVENTS = {
+    NoticeActionKind.DOC_SUBMIT: ScheduleEvent.DOC_SUBMIT,
+    NoticeActionKind.CONTRACT_NOTICE: ScheduleEvent.CONTRACT,
+    NoticeActionKind.HOUSE_SEARCH: ScheduleEvent.HOUSE_SEARCH_DEADLINE,
+    NoticeActionKind.MOVE_IN_WAIT_NOTICE: ScheduleEvent.MOVE_IN,
+}
+# 행동 종류 → 그 행동에서 내는 서류 단계(앞의 것이 있으면 그 단계만)
+_ACTION_STAGES = {
+    NoticeActionKind.DOC_SUBMIT: (DocStage.REVIEW, DocStage.APPLY),
+    NoticeActionKind.CONTRACT_NOTICE: (DocStage.CONTRACT,),
+}
+_KEY_HASH = re.compile(r"\|[0-9a-f]{8}$")
 _FORM_HEAD = re.compile(r"서식|양식|\[?\s*별지")
 _HEAD_CHARS = 120  # 서식 조항 머리로 보는 글자 수
 _TITLE_MAX_CHARS = 60  # 양식 제목 줄로 보는 글자 수
@@ -90,6 +114,135 @@ def finish_notice_docs(
         if (rule := _resolve_unit(each, e.unit_refs, report.recruit_units, report)) is not None
     ]
     report.conversion_rules = _merge_same_keys(conversions, "conversion_rule_id", report)
+    duplicates = [
+        _link_selection_method(item, report)
+        for e in extractions
+        for item in e.duplicate_restrictions
+    ]
+    report.duplicate_restrictions = _mark_conflicts(
+        _merge_same_keys(
+            _merge_source_texts(duplicates, report), "duplicate_restriction_id", report
+        )
+    )
+    actions = [
+        _finish_action(item, finisher, report) for e in extractions for item in e.notice_actions
+    ]
+    report.notice_actions = [
+        action.model_copy(update={"source_order": n})
+        for n, action in enumerate(_merge_same_keys(actions, "notice_action_id", report), 1)
+    ]
+
+
+def _link_selection_method(item: DuplicateRestriction, report: NoticeData) -> DuplicateRestriction:
+    if RestrictionCode.RESERVE_HOLD not in item.restriction_codes:
+        return item
+    if len(report.selection_methods) != 1:
+        report.marks.append(f"P6b⑦ {item.duplicate_restriction_id}: 선정방식이 여럿이라 안 이음")
+        return item
+    method_id = report.selection_methods[0].selection_method_id
+    return item.model_copy(update={"waitlist_selection_method_id": method_id})
+
+
+def _merge_source_texts(
+    items: list[DuplicateRestriction], report: NoticeData
+) -> list[DuplicateRestriction]:
+    """같은 제한을 비교 범위 문구만 다르게 말하면 한 행으로 합치고 `source_conflict`를 켠다.
+
+    앞의 문구를 쓴다. 묶음이 공고문을 먼저 넣으므로 공고문 문구다(제주: 공고문은 "청년, 신혼·신생아,
+    든든전세", Q&A는 "동일유형(청년)"). 다른 칸이 다르면 그대로 두어 다음 단계가 해시를 붙인다.
+    """
+    result: list[DuplicateRestriction] = []
+    first_by_key: dict[str, int] = {}
+    for item in items:
+        i = first_by_key.get(item.natural_key)
+        if i is None:
+            first_by_key[item.natural_key] = len(result)
+            result.append(item)
+            continue
+        first = result[i]
+        if _dump_without_text(first) != _dump_without_text(item):
+            result.append(item)
+            continue
+        first_text = _normalize_name(first.same_type_source_text or "")
+        conflict = first_text != _normalize_name(item.same_type_source_text or "")
+        if conflict:
+            report.marks.append(
+                f"P6b⑦ {item.duplicate_restriction_id}: 비교 범위 문구가 달라 앞의 것을 씀"
+            )
+        evidence = list(dict.fromkeys([*first.evidence_clause_ids, *item.evidence_clause_ids]))
+        result[i] = first.model_copy(
+            update={
+                "evidence_clause_ids": evidence,
+                "source_conflict": first.source_conflict or conflict,
+            }
+        )
+    return result
+
+
+def _dump_without_text(item: DuplicateRestriction) -> dict:
+    return item.model_dump(
+        mode="json",
+        exclude={
+            "duplicate_restriction_id",
+            "same_type_source_text",
+            "source_conflict",
+            "evidence_clause_ids",
+        },
+    )
+
+
+def _mark_conflicts(items: list[DuplicateRestriction]) -> list[DuplicateRestriction]:
+    """같은 키에 내용이 다른 제한이 있으면(해시가 붙은 것) 그 키의 행 모두 `source_conflict`."""
+    counts = Counter(_KEY_HASH.sub("", item.natural_key) for item in items)
+    return [
+        item.model_copy(update={"source_conflict": True})
+        if counts[_KEY_HASH.sub("", item.natural_key)] > 1
+        else item
+        for item in items
+    ]
+
+
+def _finish_action(item: NoticeAction, finisher: _Finisher, report: NoticeData) -> NoticeAction:
+    action_id = item.notice_action_id
+    track = finisher.resolve_common_track(action_id)
+    track_id = track.apply_track_id if track else None
+    return item.model_copy(
+        update={
+            "apply_track_id": track_id,
+            "deadline_schedule_item_id": _find_deadline(item, track_id, report),
+            "doc_requirement_ids": _list_action_doc_ids(item, track_id, report),
+            "natural_key": "|".join([item.natural_key, track.natural_key if track else COMMON]),
+        }
+    )
+
+
+def _find_deadline(item: NoticeAction, track_id: str | None, report: NoticeData) -> str | None:
+    event = _ACTION_EVENTS.get(item.action_kind)
+    if event is None:
+        return None
+    found = [
+        s.schedule_item_id
+        for s in report.schedule_items
+        if s.event == event and (track_id is None or s.apply_track_id in (None, track_id))
+    ]
+    if len(found) == 1:
+        return found[0]
+    report.marks.append(f"P6b⑦ {item.notice_action_id}: {event} 일정 {len(found)}개, 기한 안 이음")
+    return None
+
+
+def _list_action_doc_ids(
+    item: NoticeAction, track_id: str | None, report: NoticeData
+) -> list[str] | None:
+    for stage in _ACTION_STAGES.get(item.action_kind, ()):
+        found = [
+            d.doc_requirement_id
+            for d in report.doc_requirements
+            if d.doc_stage == stage and (track_id is None or d.apply_track_id in (None, track_id))
+        ]
+        if found:
+            return found
+    return None
 
 
 def _list_rule_ids(

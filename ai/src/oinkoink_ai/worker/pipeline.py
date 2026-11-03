@@ -2,8 +2,8 @@
 
 단계 코드는 각 폴더에 있고 여기는 순서와 실패 처리만 맡는다(worker/README.md).
 - 추출은 조건 묶음(규칙·세대범위·값참조표), 데이터 묶음(모집단위·공급 배정·임대조건·일정, 230),
-  선정방식 묶음(공고당 1개, 230), 서류 절, 전환 기준 묶음(공고당 1개, 286) 순서대로 부른다.
-  크레딧 상한은 모두 합쳐 본다.
+  선정방식 묶음(공고당 1개, 230), 서류 절, 전환 기준·중복 제한·공고 행동 묶음(공고당 1개씩, 286)을
+  부른다. 크레딧 상한은 모두 합쳐 본다.
 - 공고문 파싱 실패 → FAILED 차수로 저장한다(processing_failure_detail). 이전 차수·버전은 그대로다.
   공고문이 아닌 문서(Q&A·별표)의 파싱 실패는 그 문서만 빼고 계속한다(그 문서를 가리키는 참조는
   REF_UNRESOLVED가 된다).
@@ -35,12 +35,16 @@ from oinkoink_ai.extract import (
     extract_conversion_rules,
     extract_data_objects,
     extract_documents,
+    extract_duplicate_restrictions,
+    extract_notice_actions,
     extract_rules,
     extract_selection_methods,
 )
 from oinkoink_ai.extract.bundles import (
+    ACTIONS_BUNDLE_ID,
     CONVERSION_BUNDLE_ID,
     DOC_BUNDLE_PREFIX,
+    DUPLICATE_BUNDLE_ID,
     SELECTION_BUNDLE_ID,
     relabel_clause_kinds,
 )
@@ -312,6 +316,29 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             report["bundles"].append(_describe_doc_bundle(docs))
             _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
             continue
+        if bundle.bundle_id in (DUPLICATE_BUNDLE_ID, ACTIONS_BUNDLE_ID):
+            if bundle.bundle_id == DUPLICATE_BUNDLE_ID:
+                docs = extract_duplicate_restrictions(
+                    bundle,
+                    llm=deps.llm,
+                    model=deps.model,
+                    notice_version_id=version_id,
+                    max_attempts=deps.max_attempts,
+                )
+            else:
+                docs = extract_notice_actions(
+                    bundle,
+                    llm=deps.llm,
+                    model=deps.model,
+                    notice_version_id=version_id,
+                    track_lines=track_lines,
+                    max_attempts=deps.max_attempts,
+                )
+            spent += docs.est_credits
+            doc_results.append(docs)
+            report["bundles"].append(_describe_doc_bundle(docs))
+            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            continue
         if bundle.clause_kind == ClauseKind.DATA:
             data = extract_data_objects(
                 bundle,
@@ -374,6 +401,8 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
                 "schedule_item",
                 "doc_requirement",
                 "conversion_rule",
+                "duplicate_restriction",
+                "notice_action",
             )
         },
         notice_marks=[*finished.marks, *notice_data.marks],
@@ -450,6 +479,8 @@ def _build_result(
         conversion_rule=data.conversion_rules,
         doc_requirement=data.doc_requirements,
         schedule_item=data.schedule_items,
+        notice_action=data.notice_actions,
+        duplicate_restriction=data.duplicate_restrictions,
     )
 
 
@@ -634,6 +665,8 @@ def _describe_doc_bundle(docs: DocExtraction) -> dict[str, Any]:
         "kind": "DOC",
         "doc_requirements": len(docs.doc_requirements),
         "conversion_rules": len(docs.conversion_rules),
+        "duplicate_restrictions": len(docs.duplicate_restrictions),
+        "notice_actions": len(docs.notice_actions),
         "attempts": len(docs.calls),
         "output_missing": docs.is_output_missing,
         "failures": [f.describe() for f in docs.failures],

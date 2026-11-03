@@ -1,4 +1,4 @@
-"""서류·전환 기준의 LLM 출력(`LLMDocExtraction`·`LLMConversionExtraction`) → 스키마 객체(286).
+"""서류·전환 기준·중복 제한·공고 행동의 LLM 출력 → 스키마 객체(286).
 
 `convert.py`와 같은 검사(SCHEMA_INVALID·NO_EVIDENCE)를 하고, 숫자 원문 대조는 검증
 (`validate/checks.validate_doc_values`)이 같은 자리에 꽂는다.
@@ -28,6 +28,10 @@ from oinkoink_ai.extract.llm_models import (
     LLMConversionRule,
     LLMDocExtraction,
     LLMDocRequirement,
+    LLMDuplicateExtraction,
+    LLMDuplicateRestriction,
+    LLMNoticeAction,
+    LLMNoticeActionExtraction,
 )
 from oinkoink_ai.schema.codes import (
     ConversionLimitKind,
@@ -35,11 +39,21 @@ from oinkoink_ai.schema.codes import (
     FailureReason,
     JudgmentMethod,
     MemberRelation,
+    NoticeActionKind,
+    RestrictionTarget,
     ValidationStatus,
 )
-from oinkoink_ai.schema.models import ConversionRule, DocRequirement
+from oinkoink_ai.schema.models import (
+    ConversionRule,
+    DocRequirement,
+    DuplicateRestriction,
+    NoticeAction,
+)
 
 _NOT_STATED = "NOT_STATED"
+_DEFAULT_ROUNDING = "FLOOR_WON"  # 공고에 없으면 원 미만 절사(API 명세 A18)
+_DEFAULT_APPLY_STATUS = "신청자"
+_OBJECTION = "소명"  # 부적격 소명은 전체 서류 제출이 아니라 OTHER다(전북 표본)
 _ALWAYS = "ALL"
 _RATIO_LIMITS = (ConversionLimitKind.RATIO_OF_RENT, ConversionLimitKind.RATIO_OF_DEPOSIT)
 
@@ -48,6 +62,8 @@ _RATIO_LIMITS = (ConversionLimitKind.RATIO_OF_RENT, ConversionLimitKind.RATIO_OF
 class ConvertedDocs:
     doc_requirements: list[DocRequirement] = field(default_factory=list)
     conversion_rules: list[ConversionRule] = field(default_factory=list)
+    duplicate_restrictions: list[DuplicateRestriction] = field(default_factory=list)
+    notice_actions: list[NoticeAction] = field(default_factory=list)
     failures: list[ObjectFailure] = field(default_factory=list)
     track_labels: dict[str, str] = field(default_factory=dict)  # 서류 id → 경로 표기
     supports_topics: dict[str, list[str]] = field(default_factory=dict)  # 서류 id → topic_code
@@ -73,6 +89,26 @@ def convert_conversion_extraction(
     converter = _DocConverter(bundle, notice_version_id)
     for n, rule in enumerate(extraction.conversion_rules, 1):
         converter.add_conversion(rule, f"CV-{prefix}-{n:02d}")
+    return converter.result
+
+
+def convert_duplicate_extraction(
+    extraction: LLMDuplicateExtraction, bundle: Bundle, *, notice_version_id: str
+) -> ConvertedDocs:
+    prefix = f"{_find_hash_prefix(bundle)}-{bundle.bundle_id}"
+    converter = _DocConverter(bundle, notice_version_id)
+    for n, restriction in enumerate(extraction.duplicate_restrictions, 1):
+        converter.add_duplicate(restriction, f"DX-{prefix}-{n:02d}")
+    return converter.result
+
+
+def convert_notice_action_extraction(
+    extraction: LLMNoticeActionExtraction, bundle: Bundle, *, notice_version_id: str
+) -> ConvertedDocs:
+    prefix = f"{_find_hash_prefix(bundle)}-{bundle.bundle_id}"
+    converter = _DocConverter(bundle, notice_version_id)
+    for n, action in enumerate(extraction.notice_actions, 1):
+        converter.add_notice_action(action, f"NA-{prefix}-{n:02d}", n)
     return converter.result
 
 
@@ -145,13 +181,60 @@ class _DocConverter:
             "limit": self.build_limit(rule_id, rule.limit_kind, rule.limit_value),
             "rent_floor": self.parse_won(rule_id, rule.rent_floor, "rent_floor"),
             "formula_text": rule.formula_text.strip() or None,
-            "rounding": rule.rounding.strip() or _NOT_STATED,
+            "rounding": _normalize_rounding(rule.rounding),
             "evidence_clause_ids": self.common.filter_evidence(rule_id, rule.evidence_clause_ids),
             "natural_key": "|".join(parts),
         }
         if self.build(rule_id, ConversionRule, values, self.result.conversion_rules):
             if kind == ConversionTargetKind.RECRUIT_UNIT:
                 self.result.unit_refs[rule_id] = ref
+
+    def add_duplicate(self, restriction: LLMDuplicateRestriction, restriction_id: str) -> None:
+        codes = sorted({code.strip().upper() for code in restriction.restriction_codes})
+        basis = restriction.compare_basis.strip().upper()
+        values = {
+            "duplicate_restriction_id": restriction_id,
+            "notice_version_id": self.notice_version_id,
+            "restriction_codes": codes,
+            "same_type_source_text": restriction.same_type_source_text.strip() or None,
+            "compare_basis": basis,
+            "release_events": [
+                {"restriction_code": e.restriction_code.strip().upper(), "event": e.event.strip()}
+                for e in restriction.release_events
+            ]
+            or None,
+            "region_scope": restriction.region_scope.strip() or None,
+            "target": RestrictionTarget.SELF,
+            "source_conflict": False,
+            "validation_status": ValidationStatus.PASSED,
+            "evidence_clause_ids": self.common.filter_evidence(
+                restriction_id, restriction.evidence_clause_ids
+            ),
+            "natural_key": "|".join(["+".join(codes), basis]),
+        }
+        self.build(restriction_id, DuplicateRestriction, values, self.result.duplicate_restrictions)
+
+    def add_notice_action(self, action: LLMNoticeAction, action_id: str, order: int) -> None:
+        kind = action.action_kind.strip().upper()
+        status = action.apply_status.strip() or _DEFAULT_APPLY_STATUS
+        if kind == NoticeActionKind.DOC_SUBMIT and _OBJECTION in status + action.source_label:
+            kind = NoticeActionKind.OTHER
+        values = {
+            "notice_action_id": action_id,
+            "notice_version_id": self.notice_version_id,
+            "action_kind": kind,
+            "apply_status": status,
+            "method_text": action.method_text.strip() or None,
+            "source_label": action.source_label.strip() or status,
+            "source_order": order,
+            "validation_status": ValidationStatus.PASSED,
+            "evidence_clause_ids": self.common.filter_evidence(
+                action_id, action.evidence_clause_ids
+            ),
+            "natural_key": "|".join([kind, _remove_spaces(status)]),
+        }
+        if self.build(action_id, NoticeAction, values, self.result.notice_actions):
+            self.result.track_labels[action_id] = action.apply_track_label
 
     def build(self, key: str, model: type, values: dict[str, Any], into: list) -> bool:
         try:
@@ -206,6 +289,11 @@ class _DocConverter:
         except ValueError:
             self.fail(key, FailureReason.SCHEMA_INVALID, f"{name} 값 {text!r}이 정수가 아님")
             return None
+
+
+def _normalize_rounding(text: str) -> str:
+    rounding = text.strip()
+    return _DEFAULT_ROUNDING if not rounding or rounding == _NOT_STATED else rounding
 
 
 def _remove_spaces(text: str) -> str:

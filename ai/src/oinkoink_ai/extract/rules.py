@@ -2,8 +2,9 @@
 
 - 호출: GMS Claude(`gms_extract_model`, effort medium), `messages.parse`.
   조건 묶음은 `extract_rules`(`LLMExtraction`), 데이터 묶음은
-  `extract_data_objects`(`LLMDataExtraction`, 230)다. 서류 절은 `extract_documents`, 전환 기준은
-  `extract_conversion_rules`(286)다. 재시도·재추출·기록은 모두 같다.
+  `extract_data_objects`(`LLMDataExtraction`, 230)다. 서류 절은 `extract_documents`, 전환 기준·
+  중복 제한·공고 행동은 `extract_conversion_rules`·`extract_duplicate_restrictions`·
+  `extract_notice_actions`(286)다. 재시도·재추출·기록은 모두 같다.
 - 추출 호출은 SDK 재시도를 끈다(`create_extract_client`). GMS가 늦게 답할 때 SDK가 다시
   보내면 앞 요청도 과금됐다(PoC 154, 10/26). 그래서 일시 오류 재시도는 여기서 한다(229):
   429·5xx·연결 오류만 `max_attempts`번까지(지수 대기). 타임아웃은 GMS가 이미 처리 중일 수 있어
@@ -52,12 +53,16 @@ from oinkoink_ai.extract.convert_docs import (
     ConvertedDocs,
     convert_conversion_extraction,
     convert_doc_extraction,
+    convert_duplicate_extraction,
+    convert_notice_action_extraction,
 )
 from oinkoink_ai.extract.llm_models import (
     LLMConversionExtraction,
     LLMDataExtraction,
     LLMDocExtraction,
+    LLMDuplicateExtraction,
     LLMExtraction,
+    LLMNoticeActionExtraction,
     LLMSelectionExtraction,
 )
 from oinkoink_ai.extract.prompts import (
@@ -67,6 +72,8 @@ from oinkoink_ai.extract.prompts import (
     build_data_message,
     build_data_system_prompt,
     build_doc_system_prompt,
+    build_duplicate_system_prompt,
+    build_notice_action_system_prompt,
     build_retry_message,
     build_selection_system_prompt,
     build_system_prompt,
@@ -75,8 +82,10 @@ from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 from oinkoink_ai.schema.models import (
     ConversionRule,
     DocRequirement,
+    DuplicateRestriction,
     HouseholdScope,
     LookupTable,
+    NoticeAction,
     RecruitUnit,
     RentCondition,
     Rule,
@@ -167,15 +176,17 @@ class DataExtraction:
 
 @dataclass
 class DocExtraction:
-    """서류 절 또는 전환 기준 묶음 1개의 추출 결과(286). 경로·규칙·양식 연결은 P6b가 한다."""
+    """서류 절·전환 기준·중복 제한·공고 행동 묶음 1개의 추출 결과(286). 연결은 P6b가 한다."""
 
     bundle_id: str
     doc_requirements: list[DocRequirement] = field(default_factory=list)
     conversion_rules: list[ConversionRule] = field(default_factory=list)
+    duplicate_restrictions: list[DuplicateRestriction] = field(default_factory=list)
+    notice_actions: list[NoticeAction] = field(default_factory=list)
     failures: list[ObjectFailure] = field(default_factory=list)  # 마지막으로 쓴 시도에 남은 실패
     calls: list[LLMCallRecord] = field(default_factory=list)
     is_output_missing: bool = False
-    track_labels: dict[str, str] = field(default_factory=dict)  # 서류 id → 경로 표기
+    track_labels: dict[str, str] = field(default_factory=dict)  # 서류·행동 id → 경로 표기
     supports_topics: dict[str, list[str]] = field(default_factory=dict)  # 서류 id → topic_code
     form_labels: dict[str, str] = field(default_factory=dict)  # 서류 id → 양식 원문 표기
     unit_refs: dict[str, str] = field(default_factory=dict)  # 전환 id → 모집단위 이름
@@ -471,6 +482,123 @@ def extract_conversion_rules(
         result.est_credits,
     )
     return result
+
+
+def extract_duplicate_restrictions(
+    bundle: Bundle,
+    *,
+    llm: anthropic.Anthropic,
+    model: str,
+    notice_version_id: str,
+    max_attempts: int = 3,
+    wait_multiplier: float = 5.0,
+) -> DocExtraction:
+    """중복 제한 묶음(공고당 1개)에서 제한을 뽑는다(286). 코드값이 틀리면 1회 재추출한다.
+
+    재추출 뒤에도 근거가 틀린 제한은 UNRESOLVED로 남긴다(행을 지우면 안내가 사라진다).
+    """
+    call_llm = _Caller(
+        llm,
+        model,
+        build_duplicate_system_prompt(),
+        max_attempts,
+        wait_multiplier,
+        LLMDuplicateExtraction,
+    )
+
+    def convert(output: LLMDuplicateExtraction) -> tuple[ConvertedDocs, list[ObjectFailure], int]:
+        converted = convert_duplicate_extraction(
+            output, bundle, notice_version_id=notice_version_id
+        )
+        return converted, list(converted.failures), len(converted.duplicate_restrictions)
+
+    attempts, final, retry_error = _extract_with_retry(bundle, bundle.text, call_llm, convert)
+    result = DocExtraction(
+        bundle_id=bundle.bundle_id,
+        failures=final.failures,
+        calls=[attempt.call for attempt in attempts],
+        retry_error=retry_error,
+        is_output_missing=final.converted is None,
+    )
+    if final.converted is not None:
+        result.duplicate_restrictions = [
+            _mark_unresolved(item, item.duplicate_restriction_id, final.failures)
+            for item in final.converted.duplicate_restrictions
+        ]
+    logger.info(
+        "extract duplicate: 중복 제한 %d 실패 %d 호출 %d 추정 %d크레딧",
+        len(result.duplicate_restrictions),
+        len(result.failures),
+        len(result.calls),
+        result.est_credits,
+    )
+    return result
+
+
+def extract_notice_actions(
+    bundle: Bundle,
+    *,
+    llm: anthropic.Anthropic,
+    model: str,
+    notice_version_id: str,
+    track_lines: Sequence[str] = (),
+    max_attempts: int = 3,
+    wait_multiplier: float = 5.0,
+) -> DocExtraction:
+    """공고 행동 묶음(공고당 1개)에서 단계별 행동을 뽑는다(286). 재추출은 1회다.
+
+    재추출 뒤에도 근거가 틀린 행동은 UNRESOLVED로 남긴다(스키마 결정 59).
+    """
+    call_llm = _Caller(
+        llm,
+        model,
+        build_notice_action_system_prompt(),
+        max_attempts,
+        wait_multiplier,
+        LLMNoticeActionExtraction,
+    )
+
+    def convert(
+        output: LLMNoticeActionExtraction,
+    ) -> tuple[ConvertedDocs, list[ObjectFailure], int]:
+        converted = convert_notice_action_extraction(
+            output, bundle, notice_version_id=notice_version_id
+        )
+        return converted, list(converted.failures), len(converted.notice_actions)
+
+    content = build_bundle_message(bundle.text, track_lines)
+    attempts, final, retry_error = _extract_with_retry(bundle, content, call_llm, convert)
+    result = DocExtraction(
+        bundle_id=bundle.bundle_id,
+        failures=final.failures,
+        calls=[attempt.call for attempt in attempts],
+        retry_error=retry_error,
+        is_output_missing=final.converted is None,
+    )
+    if final.converted is not None:
+        result.notice_actions = [
+            _mark_unresolved(item, item.notice_action_id, final.failures)
+            for item in final.converted.notice_actions
+        ]
+        result.track_labels = final.converted.track_labels
+    logger.info(
+        "extract actions: 공고 행동 %d 실패 %d 호출 %d 추정 %d크레딧",
+        len(result.notice_actions),
+        len(result.failures),
+        len(result.calls),
+        result.est_credits,
+    )
+    return result
+
+
+def _mark_unresolved[T: (DuplicateRestriction, NoticeAction)](
+    item: T, object_id: str, failures: list[ObjectFailure]
+) -> T:
+    reasons = [f.reason for f in failures if f.target_key == object_id]
+    if not reasons:
+        return item
+    update = {"validation_status": ValidationStatus.UNRESOLVED, "failure_reasons": reasons}
+    return item.model_copy(update=update)
 
 
 def _keep_passed_data(

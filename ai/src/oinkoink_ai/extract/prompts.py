@@ -22,6 +22,7 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 359-v3: 확정도 기준을 통과 기준으로 고침. 엔진은 효과를 반영한 뒤의 통과에 확정도를 건다(D12, 233). 금지 규칙은 조건식이 거짓일 때가 통과다.
 286-v1: 서류·전환 기준 지시 추가. 조건·데이터·선정방식 지시는 그대로다.
 286-v2: 서류 단계·본인 또는 부모 조건·공통 안내·발급기준일(제주 표본에서 나옴).
+286-v3: 중복 제한·공고 행동 지시 추가. 다른 지시는 그대로다.
 """
 
 import json
@@ -35,12 +36,14 @@ from oinkoink_ai.extract.llm_models import (
     DATA_CODE_FIELDS,
     DOC_CODE_FIELDS,
     DOC_DETAIL_FIELDS,
+    DUPLICATE_CODE_FIELDS,
+    NOTICE_ACTION_CODE_FIELDS,
     SELECTION_CODE_FIELDS,
     SELECTION_DETAIL_FIELDS,
     list_code_values,
 )
 
-PROMPT_VERSION = "286-v2"
+PROMPT_VERSION = "286-v3"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -297,6 +300,59 @@ _CONVERSION_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집�
 코드값 칸은 아래 값 중 하나만 씁니다.
 {code_values}
 """
+
+
+_DUPLICATE_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 중복 신청·선정·계약 제한을 뽑는 추출기입니다.
+입력은 공고문과 첨부에서 중복에 관한 말이 나온 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
+
+- 신청자의 다른 신청·선정·계약 상태와 대조해야 하는 제한 조항 하나가 duplicate_restrictions 하나입니다. 한 문장에 제한이 둘이면 restriction_codes 에 함께 적습니다.
+- 다음은 내지 않습니다. 대조할 다른 신청이 없기 때문입니다.
+  같은 공고 안에서 두 번 신청하면 무효("1인 1주택", "중복 신청 시 전부 무효"), 같은 세대의 2인 신청, 지역·순위 중복 신청, 동의서의 "중복입주 확인" 문구, 주택 소유 요건.
+- restriction_codes 의 뜻:
+  DOC_SUBMITTED 서류를 제출하면 일정 시점까지 같은 유형의 다른 공고에 신청할 수 없음.
+  RESERVE_HOLD 예비입주자 지위나 선정 상태를 유지하는 동안 다른 공고에 신청할 수 없음.
+  SAME_NOTICE_DATE 모집공고일이 같은 같은 유형 주택에 함께 신청할 수 없음.
+  RESERVE_REPLACED 새 공고의 예비입주자로 선정되면 이전 공고의 예비 지위가 대체·소멸함.
+  MOVE_IN_CLEAR 임대주택에 입주하면 다른 대기자·예비자 명부에서 빠짐.
+- compare_basis 는 무엇을 같은 것으로 보는지입니다. 같은 상품(예: 청년 매입임대)이면 SAME_PRODUCT, 같은 법정 유형(예: 국민임대 전체)이면 SAME_LEGAL_TYPE, 모집공고일까지 같은 상품이면 SAME_NOTICE_DATE_PRODUCT 입니다.
+- same_type_source_text 에는 비교 범위 원문을 그대로 적습니다. 상품을 나열하면 나열까지 적습니다.
+- release_events 는 제한이 풀리는 시점을 코드별로 적습니다. 예비자 순번 발표 후면 WINNER_ANNOUNCE, 서류제출 기간 종료 후면 DOC_SUBMIT_END, 계약 후면 CONTRACT, 예비자 지위 종료 후면 WAITLIST_END 입니다. 둘 중 하나가 되면 풀리면 둘 다 적습니다. 원문에 없으면 [] 입니다.
+  예: "서류 제출 시 예비입주자 순번 발표시까지 동일유형 타 공고 신청 불가(선정자는 계약 후 / 예비자 지위 종료 후 신청 가능)" → restriction_codes ["DOC_SUBMITTED", "RESERVE_HOLD"], release_events [{"restriction_code": "DOC_SUBMITTED", "event": "WINNER_ANNOUNCE"}, {"restriction_code": "RESERVE_HOLD", "event": "CONTRACT"}, {"restriction_code": "RESERVE_HOLD", "event": "WAITLIST_END"}].
+- region_scope 는 원문이 지역을 말할 때만 적습니다(예: "동일한 지자체(시·군·구)").
+- 해당하는 제한이 없으면 duplicate_restrictions=[] 입니다. 원문에 없는 제한을 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
+
+코드값 칸은 아래 값 중 하나만 씁니다.
+{code_values}
+"""
+
+_NOTICE_ACTION_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 신청자가 단계마다 해야 할 행동을 뽑는 추출기입니다.
+입력은 공고문과 첨부에서 절차에 관한 말이 나온 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
+
+- 공고가 안내하는 행동 하나가 notice_actions 하나입니다. 같은 행동을 여러 조항이 말하면 하나로 합치고 근거를 모두 넣습니다.
+- action_kind 의 뜻:
+  DOC_SUBMIT 서류 제출, HOUSE_SELECT 동·호 지정 또는 주택 선택, CONTRACT_NOTICE 계약 체결 안내, HOUSE_SEARCH 신청자가 전세 주택을 직접 물색,
+  RIGHTS_ANALYSIS_REQUEST 권리분석 의뢰, MOVE_IN_WAIT_NOTICE 입주 대기·입주 시기 안내, OTHER 그 밖의 행동입니다.
+- 신청 자체, 자격 요건, 임대조건, 선정 순서, 일반 유의사항은 행동이 아닙니다. 할 일이 없는 안내도 내지 않습니다.
+- apply_status 는 이 행동을 하는 사람의 상태를 원문대로 짧게 적습니다(예: "서류제출 대상자", "당첨자", "예비입주자"). 원문에 없으면 "신청자" 입니다.
+- apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다. 모든 경로에 같으면 "" 입니다.
+- method_text 는 방법을 원문대로 짧게 요약합니다. 날짜·기한은 적지 않습니다(일정은 따로 뽑았습니다). source_label 은 행동 이름 원문입니다.
+- 원문에 없는 행동을 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
+
+코드값 칸은 아래 값 중 하나만 씁니다.
+{code_values}
+"""
+
+
+def build_duplicate_system_prompt() -> str:
+    """중복 제한 추출 지시(공고당 1회, 286)."""
+    return _DUPLICATE_TEMPLATE.replace("{code_values}", _build_code_lines(DUPLICATE_CODE_FIELDS))
+
+
+def build_notice_action_system_prompt() -> str:
+    """공고 행동 추출 지시(공고당 1회, 286)."""
+    return _NOTICE_ACTION_TEMPLATE.replace(
+        "{code_values}", _build_code_lines(NOTICE_ACTION_CODE_FIELDS)
+    )
 
 
 def build_doc_system_prompt() -> str:

@@ -214,7 +214,8 @@ def test_guide_bundles_are_not_extracted(jeju_run) -> None:
     assert not bundle_ids & {"B09", "B13", "B14", "B21", "B22", "B23"}
     # 서류 제출·통보 절차 문장으로만 올라오던 주택 범위·자산 산정 상세도 뺀다
     assert not bundle_ids & {"B18", "B19"}
-    # 조건 5개 + 데이터 3개(모집일정·임대조건·공급일정) + 선정방식 + 서류 절 2개 + 전환 기준(286)
+    # 조건 5개 + 데이터 3개(모집일정·임대조건·공급일정) + 선정방식
+    # + 서류 절 2개 + 전환 기준·중복 제한·공고 행동(286)
     assert bundle_ids == {
         "B01",
         "B04",
@@ -228,6 +229,8 @@ def test_guide_bundles_are_not_extracted(jeju_run) -> None:
         "DOC-B10",
         "DOC-B11",
         "CONVERSION",
+        "DUPLICATE",
+        "ACTIONS",
     }
 
 
@@ -267,9 +270,27 @@ def test_doc_and_conversion_bundles_reach_result() -> None:
         "evidence_clause_ids": ["C-b40127b8-0020"],
     }
     usage = {"input_tokens": 1000, "output_tokens": 100}
+    duplicate = {
+        "restriction_codes": ["DOC_SUBMITTED"],
+        "compare_basis": "SAME_PRODUCT",
+        "same_type_source_text": "동일유형(청년)",
+        "release_events": [],
+        "region_scope": "",
+        "evidence_clause_ids": [bundles["DUPLICATE"].clause_ids[0]],
+    }
+    action = {
+        "action_kind": "DOC_SUBMIT",
+        "apply_status": "서류제출 대상자",
+        "apply_track_label": "",
+        "method_text": "청약플러스 업로드",
+        "source_label": "서류 제출",
+        "evidence_clause_ids": [bundles["ACTIONS"].clause_ids[0]],
+    }
     for bundle_id, output in (
         ("DOC-B10", {"doc_requirements": [doc]}),
         ("CONVERSION", {"conversion_rules": [conversion]}),
+        ("DUPLICATE", {"duplicate_restrictions": [duplicate]}),
+        ("ACTIONS", {"notice_actions": [action]}),
     ):
         llm.records[bundles[bundle_id].text] = [
             {"output": output, "stop_reason": "end_turn", "usage": usage, "request_id": "req"}
@@ -288,6 +309,15 @@ def test_doc_and_conversion_bundles_reach_result() -> None:
     assert saved_conversion.natural_key == "NOTICE|DEPOSIT_INCREASE"
     assert run.report["object_counts"]["doc_requirement"] == 1
     assert run.report["object_counts"]["conversion_rule"] == 1
+    [saved_duplicate] = run.result.duplicate_restriction
+    assert saved_duplicate.natural_key == "DOC_SUBMITTED|SAME_PRODUCT"
+    [saved_action] = run.result.notice_action
+    assert saved_action.natural_key == "DOC_SUBMIT|서류제출대상자|COMMON"
+    # 제주 일정의 DOC_SUBMIT 행에 잇고, 서류 단계가 맞는 서류를 잇는다
+    deadline = {s.schedule_item_id: s.event for s in run.result.schedule_item}
+    assert deadline[saved_action.deadline_schedule_item_id] == "DOC_SUBMIT"
+    assert saved_action.doc_requirement_ids == [saved_doc.doc_requirement_id]
+    assert f"runs/{NV}/0/llm/ACTIONS.json" in deps.store.objects
     assert f"runs/{NV}/0/llm/DOC-B10.json" in deps.store.objects
     assert f"runs/{NV}/0/llm/CONVERSION.json" in deps.store.objects
 

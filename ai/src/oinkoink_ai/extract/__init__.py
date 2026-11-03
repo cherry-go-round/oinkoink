@@ -7,6 +7,8 @@ from oinkoink_ai.extract.rules import (
     extract_conversion_rules,
     extract_data_objects,
     extract_documents,
+    extract_duplicate_restrictions,
+    extract_notice_actions,
     extract_rules,
     extract_selection_methods,
 )
@@ -22,6 +24,8 @@ __all__ = [
     "extract_conversion_rules",
     "extract_data_objects",
     "extract_documents",
+    "extract_duplicate_restrictions",
+    "extract_notice_actions",
     "extract_rules",
     "extract_selection_methods",
     "relabel_clause_kinds",

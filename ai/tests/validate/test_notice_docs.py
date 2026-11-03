@@ -22,8 +22,12 @@ from oinkoink_ai.schema.models import (
     ConversionRule,
     DocRequirement,
     Document,
+    DuplicateRestriction,
+    NoticeAction,
     RecruitGroup,
     RecruitUnit,
+    ScheduleItem,
+    SelectionMethod,
 )
 from oinkoink_ai.validate.notice_data import NoticeData
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
@@ -378,3 +382,242 @@ def test_conversion_rules_merge_and_resolve_unit() -> None:
 def test_nothing_extracted_leaves_lists_empty() -> None:
     report = _finish()
     assert report.doc_requirements == [] and report.conversion_rules == []
+    assert report.duplicate_restrictions == [] and report.notice_actions == []
+
+
+# ⑦ 중복 제한·공고 행동
+
+
+def _duplicate(item_id: str = "DX-a-01", **changes) -> DuplicateRestriction:
+    values = dict(
+        duplicate_restriction_id=item_id,
+        notice_version_id=NV,
+        restriction_codes=["DOC_SUBMITTED"],
+        compare_basis="SAME_PRODUCT",
+        target="SELF",
+        source_conflict=False,
+        validation_status=ValidationStatus.PASSED,
+        evidence_clause_ids=EVIDENCE,
+        natural_key="DOC_SUBMITTED|SAME_PRODUCT",
+    )
+    return DuplicateRestriction(**(values | changes))
+
+
+def _action(item_id: str = "NA-a-01", kind: str = "DOC_SUBMIT", **changes) -> NoticeAction:
+    values = dict(
+        notice_action_id=item_id,
+        notice_version_id=NV,
+        action_kind=kind,
+        apply_status="서류제출 대상자",
+        source_label="서류 제출",
+        source_order=1,
+        validation_status=ValidationStatus.PASSED,
+        evidence_clause_ids=EVIDENCE,
+        natural_key=f"{kind}|서류제출대상자",
+    )
+    return NoticeAction(**(values | changes))
+
+
+def _schedule(item_id: str, event: str, track_id: str | None = None) -> ScheduleItem:
+    return ScheduleItem(
+        schedule_item_id=item_id,
+        notice_version_id=NV,
+        event=event,
+        apply_track_id=track_id,
+        applies_if_key="ALL",
+        date_status="FIXED",
+        starts_at=date(2026, 9, 1),
+        source_label=event,
+        source_order=1,
+        evidence_clause_ids=EVIDENCE,
+        natural_key=f"{event}|ALL|{item_id}",
+    )
+
+
+def _method(method_id: str) -> SelectionMethod:
+    return SelectionMethod(
+        selection_method_id=method_id,
+        apply_track_id=YOUTH.apply_track_id,
+        steps=["LOTTERY"],
+        evidence_clause_ids=EVIDENCE,
+    )
+
+
+def _finish_with(*extractions, schedules=(), methods=(), docs=()) -> NoticeData:
+    report = NoticeData(schedule_items=list(schedules), selection_methods=list(methods))
+    all_docs = [DocExtraction("DOC-B01", doc_requirements=list(docs))] if docs else []
+    finish_notice_docs(
+        [*all_docs, *extractions],
+        report,
+        rules=(),
+        documents=(),
+        clauses=(),
+        prep=_prep(YOUTH, ELDERLY),
+    )
+    return report
+
+
+def test_same_duplicate_merges_evidence_without_conflict() -> None:
+    first = DocExtraction("DUPLICATE", duplicate_restrictions=[_duplicate("DX-a-01")])
+    second = DocExtraction(
+        "DUPLICATE",
+        duplicate_restrictions=[_duplicate("DX-a-02", evidence_clause_ids=["C-aaaaaaaa-0002"])],
+    )
+
+    [item] = _finish_with(first, second).duplicate_restrictions
+
+    assert item.evidence_clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0002"]
+    assert item.source_conflict is False
+
+
+def test_scope_wording_conflict_is_one_row_with_first_text() -> None:
+    """제주: 공고문과 Q&A가 같은 제한의 비교 범위를 다르게 말한다."""
+    extraction = DocExtraction(
+        "DUPLICATE",
+        duplicate_restrictions=[
+            _duplicate("DX-a-01", same_type_source_text="청년, 신혼·신생아, 든든전세"),
+            _duplicate(
+                "DX-a-02",
+                same_type_source_text="동일유형(청년)",
+                evidence_clause_ids=["C-aaaaaaaa-0002"],
+            ),
+        ],
+    )
+
+    report = _finish_with(extraction)
+    [item] = report.duplicate_restrictions
+
+    assert item.same_type_source_text == "청년, 신혼·신생아, 든든전세"
+    assert item.source_conflict is True
+    assert item.evidence_clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0002"]
+    assert any("비교 범위" in mark for mark in report.marks)
+
+
+def test_same_scope_with_spacing_difference_is_no_conflict() -> None:
+    extraction = DocExtraction(
+        "DUPLICATE",
+        duplicate_restrictions=[
+            _duplicate("DX-a-01", same_type_source_text="동일 유형 타 공고"),
+            _duplicate("DX-a-02", same_type_source_text="동일유형 타공고"),
+        ],
+    )
+
+    [item] = _finish_with(extraction).duplicate_restrictions
+
+    assert item.source_conflict is False
+
+
+def test_other_field_difference_keeps_two_rows_with_conflict() -> None:
+    extraction = DocExtraction(
+        "DUPLICATE",
+        duplicate_restrictions=[
+            _duplicate("DX-a-01", region_scope="시·군·구"),
+            _duplicate("DX-a-02", region_scope="시·도"),
+        ],
+    )
+
+    items = _finish_with(extraction).duplicate_restrictions
+
+    assert len(items) == 2 and all(i.source_conflict for i in items)
+    assert len({i.natural_key for i in items}) == 2
+
+
+def test_reserve_hold_links_only_single_selection_method() -> None:
+    hold = _duplicate(restriction_codes=["RESERVE_HOLD"], natural_key="RESERVE_HOLD|SAME_PRODUCT")
+    extraction = DocExtraction("DUPLICATE", duplicate_restrictions=[hold])
+
+    one = _finish_with(extraction, methods=[_method("SM-1")])
+    two = _finish_with(extraction, methods=[_method("SM-1"), _method("SM-2")])
+
+    assert one.duplicate_restrictions[0].waitlist_selection_method_id == "SM-1"
+    assert two.duplicate_restrictions[0].waitlist_selection_method_id is None
+    assert any("선정방식" in mark for mark in two.marks)
+
+
+def test_other_codes_do_not_link_selection_method() -> None:
+    extraction = DocExtraction("DUPLICATE", duplicate_restrictions=[_duplicate()])
+    report = _finish_with(extraction, methods=[_method("SM-1")])
+
+    assert report.duplicate_restrictions[0].waitlist_selection_method_id is None
+
+
+def test_action_links_single_deadline_and_key_gets_track() -> None:
+    action = _action()
+    extraction = DocExtraction(
+        "ACTIONS", notice_actions=[action], track_labels={action.notice_action_id: "청년"}
+    )
+    schedules = [
+        _schedule("SI-1", "DOC_SUBMIT", YOUTH.apply_track_id),
+        _schedule("SI-2", "DOC_SUBMIT", ELDERLY.apply_track_id),
+        _schedule("SI-3", "CONTRACT"),
+    ]
+
+    [item] = _finish_with(extraction, schedules=schedules).notice_actions
+
+    assert item.deadline_schedule_item_id == "SI-1"  # 다른 경로 일정은 후보가 아니다
+    assert item.apply_track_id == YOUTH.apply_track_id
+    assert item.natural_key == f"DOC_SUBMIT|서류제출대상자|{YOUTH.natural_key}"
+
+
+def test_action_leaves_deadline_empty_when_ambiguous_or_missing() -> None:
+    extraction = DocExtraction("ACTIONS", notice_actions=[_action()])
+    many = [_schedule("SI-1", "DOC_SUBMIT"), _schedule("SI-2", "DOC_SUBMIT")]
+
+    ambiguous = _finish_with(extraction, schedules=many)
+    missing = _finish_with(extraction, schedules=[_schedule("SI-3", "CONTRACT")])
+
+    assert ambiguous.notice_actions[0].deadline_schedule_item_id is None
+    assert missing.notice_actions[0].deadline_schedule_item_id is None
+    assert any("일정 2개" in mark for mark in ambiguous.marks)
+
+
+def test_action_without_event_code_has_no_deadline_mark() -> None:
+    action = _action(kind="HOUSE_SELECT")
+    report = _finish_with(DocExtraction("ACTIONS", notice_actions=[action]))
+
+    assert report.notice_actions[0].deadline_schedule_item_id is None
+    assert not report.marks
+
+
+def test_doc_submit_action_prefers_review_docs() -> None:
+    review = _doc("DR-a-01", name="등본")
+    apply_doc = _doc("DR-a-02", name="신청서", doc_stage="APPLY", natural_key="신청서|SELF|APPLY")
+    extraction = DocExtraction("ACTIONS", notice_actions=[_action()])
+
+    report = _finish_with(extraction, docs=[review, apply_doc])
+
+    assert report.notice_actions[0].doc_requirement_ids == ["DR-a-01"]
+
+
+def test_doc_submit_action_falls_back_to_apply_docs() -> None:
+    apply_doc = _doc("DR-a-02", name="신청서", doc_stage="APPLY", natural_key="신청서|SELF|APPLY")
+    extraction = DocExtraction("ACTIONS", notice_actions=[_action()])
+
+    report = _finish_with(extraction, docs=[apply_doc])
+
+    assert report.notice_actions[0].doc_requirement_ids == ["DR-a-02"]
+
+
+def test_contract_action_takes_contract_docs_only() -> None:
+    review = _doc("DR-a-01", name="등본")
+    contract = _doc("DR-a-02", name="도장", doc_stage="CONTRACT", natural_key="도장|SELF|CONTRACT")
+    action = _action(kind="CONTRACT_NOTICE")
+    extraction = DocExtraction("ACTIONS", notice_actions=[action])
+
+    report = _finish_with(extraction, docs=[review, contract])
+
+    assert report.notice_actions[0].doc_requirement_ids == ["DR-a-02"]
+
+
+def test_actions_are_merged_and_renumbered() -> None:
+    first = _action("NA-a-01", kind="HOUSE_SELECT", source_order=1)
+    same = _action(
+        "NA-a-02", kind="HOUSE_SELECT", source_order=2, evidence_clause_ids=["C-aaaaaaaa-0002"]
+    )
+    other = _action("NA-a-03", kind="HOUSE_SEARCH", source_order=3)
+    extraction = DocExtraction("ACTIONS", notice_actions=[first, same, other])
+
+    items = _finish_with(extraction).notice_actions
+
+    assert [i.source_order for i in items] == [1, 2]
+    assert items[0].evidence_clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0002"]

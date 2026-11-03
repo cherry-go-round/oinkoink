@@ -292,7 +292,7 @@ def test_conversion_converts_units_and_defaults(jeju_bundles) -> None:
     assert rule.annual_rate == 0.06 and rule.step_amount == 100000
     assert rule.limit.kind == "RATIO_OF_RENT" and rule.limit.value == 0.6
     assert rule.applies_to.ref == NV
-    assert rule.rounding == "NOT_STATED"
+    assert rule.rounding == "FLOOR_WON"  # 공고에 없으면 원 미만 절사(API 명세 A18)
     assert rule.natural_key == "NOTICE|DEPOSIT_INCREASE"
 
 

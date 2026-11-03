@@ -9,10 +9,11 @@
 - id는 묶음 안 임시 키(R1·LT1·HS1)다. 공고 단위 id는 변환 때 붙인다.
 - 코드값 칸도 enum이 아니라 문자열로 받는다. enum까지 넣으면 GMS가 같은 오류(400)로 거절했다(10/28).
   허용 값은 지시문에 `CODE_FIELDS`로 넣고, 스키마 모델이 변환 때 검사한다(틀리면 SCHEMA_INVALID).
-- 출력은 다섯 가지다. 조건 묶음은 `LLMExtraction`(규칙·세대범위·값참조표), 데이터 묶음은
+- 출력은 일곱 가지다. 조건 묶음은 `LLMExtraction`(규칙·세대범위·값참조표), 데이터 묶음은
   `LLMDataExtraction`(모집단위·공급 배정·임대조건·일정, 230), 선정방식은 공고당 1회
-  `LLMSelectionExtraction`(230), 서류 절은 `LLMDocExtraction`, 전환 기준은 공고당 1회
-  `LLMConversionExtraction`(286)이다.
+  `LLMSelectionExtraction`(230), 서류 절은 `LLMDocExtraction`, 전환 기준·중복 제한·공고 행동은
+  공고당 1회씩 `LLMConversionExtraction`·`LLMDuplicateExtraction`·`LLMNoticeActionExtraction`
+  (286)이다.
 """
 
 from enum import StrEnum
@@ -37,12 +38,16 @@ from oinkoink_ai.schema.codes import (
     LookupTableKind,
     LookupTableOrigin,
     MemberRelation,
+    NoticeActionKind,
     PeriodUnit,
     RankMode,
     RecruitUnitKind,
     RentAttachKind,
     RentStructure,
     RequirementGroup,
+    RestrictionCode,
+    RestrictionCompareBasis,
+    RestrictionReleaseEvent,
     RuleStage,
     ScheduleEvent,
     SelectionStep,
@@ -289,6 +294,41 @@ class LLMConversionExtraction(_Strict):
     conversion_rules: list[LLMConversionRule]
 
 
+class LLMReleaseEvent(_Strict):
+    restriction_code: str
+    event: str
+
+
+class LLMDuplicateRestriction(_Strict):
+    """다른 신청·선정·계약과 대조하는 제한 조항 1개."""
+
+    restriction_codes: list[str]
+    compare_basis: str
+    same_type_source_text: str  # 비교 범위 원문. 예: "동일유형(청년) 타 매입임대주택공고"
+    release_events: list[LLMReleaseEvent]  # 해제 시점. 원문에 없으면 []
+    region_scope: str  # 지역 범위 원문. 없으면 ""
+    evidence_clause_ids: list[str]
+
+
+class LLMDuplicateExtraction(_Strict):
+    duplicate_restrictions: list[LLMDuplicateRestriction]
+
+
+class LLMNoticeAction(_Strict):
+    """공고가 안내하는 단계별 행동 1개. 기한 날짜는 뽑지 않는다(P6b가 일정에 잇는다)."""
+
+    action_kind: str
+    apply_status: str  # 이 행동을 하는 사람의 상태 원문. 예: "서류제출 대상자"
+    apply_track_label: str  # 경로 키. 모든 경로에 같으면 ""
+    method_text: str  # 방법 원문 요약. 없으면 ""
+    source_label: str  # 행동 이름 원문
+    evidence_clause_ids: list[str]
+
+
+class LLMNoticeActionExtraction(_Strict):
+    notice_actions: list[LLMNoticeAction]
+
+
 # 코드값 칸 → 허용 값. 지시문에 넣는다
 CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
     "rules.stage": RuleStage,
@@ -341,12 +381,25 @@ CONVERSION_CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
 }
 
 
+DUPLICATE_CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
+    "duplicate_restrictions.restriction_codes": RestrictionCode,
+    "duplicate_restrictions.compare_basis": RestrictionCompareBasis,
+    "duplicate_restrictions.release_events.event": RestrictionReleaseEvent,
+}
+
+NOTICE_ACTION_CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
+    "notice_actions.action_kind": NoticeActionKind,
+}
+
+
 def list_code_values(field: str) -> list[str]:
     codes = (
         CODE_FIELDS.get(field)
         or DATA_CODE_FIELDS.get(field)
         or SELECTION_CODE_FIELDS.get(field)
         or DOC_CODE_FIELDS.get(field)
-        or CONVERSION_CODE_FIELDS[field]
+        or CONVERSION_CODE_FIELDS.get(field)
+        or DUPLICATE_CODE_FIELDS.get(field)
+        or NOTICE_ACTION_CODE_FIELDS[field]
     )
     return list(codes) if isinstance(codes, tuple) else [c.value for c in codes]
