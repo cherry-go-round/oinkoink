@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
+import { isFileNotFound } from '@/features/evidence/api';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject, EvidenceTarget } from '@/features/evidence/types';
@@ -196,8 +197,12 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
       }
       setLinkErrorMessage('앱에서 열 수 없는 파일이에요. 기관 원문으로 열게요');
       handleLinkOpen(access.sourceUrl);
-    } catch {
-      setLinkErrorMessage('파일을 열지 못했어요. 다시 시도해 주세요');
+    } catch (error) {
+      setLinkErrorMessage(
+        isFileNotFound(error)
+          ? '파일을 찾을 수 없어요'
+          : '파일을 열지 못했어요. 다시 시도해 주세요',
+      );
     }
   }
 

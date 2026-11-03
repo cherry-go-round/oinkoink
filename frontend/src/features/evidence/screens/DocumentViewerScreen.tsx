@@ -12,6 +12,7 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { formatMonthDotDay } from '@/utils/date';
 
+import { isEvidenceSubjectMissing, isFileNotFound } from '../api';
 import { EvidencePanel } from '../components/EvidencePanel';
 import { HighlightColorMenu } from '../components/HighlightColorMenu';
 import { useEvidences } from '../hooks/useEvidences';
@@ -51,6 +52,8 @@ export function DocumentViewerScreen({
 
   // 근거가 다른 파일에 있으면 그 파일을 연다. 근거를 받기 전에는 파일을 부르지 않는다(엉뚱한 파일을 먼저 열지 않게).
   const isEvidenceLoading = subject !== null && evidences.data === null && evidences.error === null;
+  // 근거 대상이 없거나 잘못됐으면 근거 없이 파일만 연다(다시 불러도 같다).
+  const isEvidenceFailed = evidences.error !== null && !isEvidenceSubjectMissing(evidences.error);
   const fileId = item?.document.fileId ?? documentId;
   const fileAccess = useFileAccess(isEvidenceLoading ? null : fileId);
 
@@ -99,12 +102,19 @@ export function DocumentViewerScreen({
         <ActivityIndicator color={colors.textAccent} />
       </View>
     );
-  } else if (evidences.error) {
+  } else if (isEvidenceFailed) {
     // TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다.
     documentContent = (
       <View style={styles.error}>
         <Text style={styles.errorTitle}>근거를 불러오지 못했어요</Text>
         <Button label="다시 시도" variant="light" size="small" onPress={evidences.reload} />
+      </View>
+    );
+  } else if (isFileNotFound(fileAccess.error)) {
+    // 없는 파일(A9 404)은 다시 불러도 같고, 기관 원문 주소도 받지 못한다.
+    documentContent = (
+      <View style={styles.error}>
+        <Text style={styles.errorTitle}>파일을 찾을 수 없어요</Text>
       </View>
     );
   } else if (!access?.available || !access.url || viewerErrorMessage !== null) {
@@ -179,7 +189,9 @@ export function DocumentViewerScreen({
         <View style={styles.previousBanner}>
           <View style={styles.previousChip}>
             <Text style={styles.previousChipLabel}>
-              이전 공고 기준({formatMonthDotDay(evidences.data.noticeDate)})
+              {evidences.data.noticeDate
+                ? `이전 공고 기준(${formatMonthDotDay(evidences.data.noticeDate)})`
+                : '이전 공고 기준'}
             </Text>
           </View>
           <Text style={styles.previousText}>정정 전 공고문을 보고 있어요</Text>

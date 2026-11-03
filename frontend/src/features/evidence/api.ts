@@ -2,17 +2,17 @@
 // 파일 열기(A9)는 공고 정보 탭과 같은 getFileAccess(features/announcementDetail/api)를 쓴다.
 // mock 모드면 src/api/mocks의 응답이, 실 API 모드(EXPO_PUBLIC_USE_MOCK=false)면 서버 응답이 온다.
 
-import { requestApi } from '@/api/client';
+import { ApiError, requestApi } from '@/api/client';
 
-import type { EvidenceList, EvidenceSubject } from './types';
+import { NOTICE_EVIDENCE_SUBJECT_TYPES, type EvidenceList, type EvidenceSubject } from './types';
 
 /**
- * 근거 대상의 근거 목록. 신청 구분·선정 방식은 공고 근거(A8 `GET /notices/{noticeId}/evidences`),
+ * 근거 대상의 근거 목록. 신청 구분·선정 방식·임대조건은 공고 근거(A8 `GET /notices/{noticeId}/evidences`),
  * 그 밖에는 내 판정 근거(A7 `GET /me/assessments/{assessmentId}/evidences`)를 부른다(명세 9·10장).
  */
 export async function listEvidences(subject: EvidenceSubject): Promise<EvidenceList> {
   const query = { subjectType: subject.subjectType, subjectId: subject.subjectId ?? undefined };
-  if (subject.subjectType === 'TRACK' || subject.subjectType === 'SELECTION_METHOD') {
+  if (NOTICE_EVIDENCE_SUBJECT_TYPES.includes(subject.subjectType)) {
     if (!subject.noticeId) {
       throw new Error('공고 근거를 부를 공고 id가 없어요.');
     }
@@ -31,4 +31,20 @@ export async function listEvidences(subject: EvidenceSubject): Promise<EvidenceL
     `/me/assessments/${encodeURIComponent(subject.assessmentId)}/evidences`,
     { query },
   );
+}
+
+/**
+ * 근거 대상이 없거나(`404 SUBJECT_NOT_FOUND`) 잘못된(`400 INVALID_SUBJECT`) 오류인지.
+ * 다시 불러도 같아서 다시 시도 대신 근거 없음으로 보여 준다.
+ */
+export function isEvidenceSubjectMissing(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.code === 'SUBJECT_NOT_FOUND' || error.code === 'INVALID_SUBJECT')
+  );
+}
+
+/** 없는 파일(A9 `404 FILE_NOT_FOUND`)인지. 다시 불러도 같아서 다시 시도를 보여 주지 않는다. */
+export function isFileNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'FILE_NOT_FOUND';
 }

@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
@@ -17,14 +17,16 @@ interface HouseTypeCardProps {
   row: RentConditionRow;
   /** 모집호수 앞에 붙이는 신청 유형 이름. 예: '청년' */
   applicantTypeLabel: string | null;
+  /** 이 행의 공고문 근거(A8 RENT_CONDITION)를 연다. 근거가 없으면 링크를 숨긴다 */
+  onEvidencePress: () => void;
 }
 
 /**
  * 임대조건 한 장(Figma `396:326`, A17 행 하나): 주택형 · 면적 · 적용 대상 · 모집호수 · 보증금 · 월 임대료.
  * 값이 없으면 상태 문구(공고 미기재 등)와 안내 줄을 보여 준다. 면적·모집호수를 모르면 그 줄을 뺀다.
- * 평면도 칸은 1차 범위 밖이라 두지 않는다.
+ * 평면도 칸은 1차 범위 밖이라 두지 않는다. 근거가 있으면 「공고문에서 보기」로 근거 시트를 연다.
  */
-export function HouseTypeCard({ row, applicantTypeLabel }: HouseTypeCardProps) {
+export function HouseTypeCard({ row, applicantTypeLabel, onEvidencePress }: HouseTypeCardProps) {
   const { units } = row;
   const myRecruitText =
     units && units.track !== null ? `${applicantTypeLabel ?? '내 유형'} ${units.track}호` : null;
@@ -74,6 +76,11 @@ export function HouseTypeCard({ row, applicantTypeLabel }: HouseTypeCardProps) {
             {note}
           </Text>
         ))}
+        {row.evidenceCount > 0 ? (
+          <Pressable accessibilityRole="link" onPress={onEvidencePress} hitSlop={spacing[8]}>
+            <Text style={styles.link}>공고문에서 보기 ›</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -127,5 +134,9 @@ const styles = StyleSheet.create({
   note: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
+  },
+  link: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
   },
 });

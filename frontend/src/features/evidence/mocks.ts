@@ -251,7 +251,26 @@ const MOCK_EVIDENCES: Record<string, EvidenceList> = {
       openAction: 'PDF_VIEWER',
     },
   ]),
+
+  // 주택 상세 임대조건(A8 RENT_CONDITION). 쪽을 모르는 근거(BE가 pageIndex null로 줌) + 마크다운 표 인용.
+  // 다산 36A 행에서 보인다. 다른 임대조건 행은 아래 기본 근거.
+  'RENT_CONDITION:rc-dasan-36a': listEvidence([
+    {
+      evidenceId: 'mock-rent-36a',
+      role: 'BODY',
+      document: NOTICE_DOCUMENT,
+      pageLabel: null,
+      sectionLabel: '공급 대상 및 임대 조건',
+      quote:
+        '■ 임대조건\n| 주택형 | 임대보증금 | 월임대료 |\n| --- | --- | --- |\n| 36A | 32,000,000원 | 160,000원 |',
+      location: { precision: 'PAGE', pageIndex: null },
+      openAction: 'PDF_VIEWER',
+    },
+  ]),
 };
+
+// 가짜 값: 없는 파일. A9가 404 FILE_NOT_FOUND를 내 「파일을 찾을 수 없어요」를 본다(/documents/DOC-mock-missing).
+const MISSING_FILE_ID = 'DOC-mock-missing';
 
 // 근거 조회 실패: 이 대상은 네트워크 오류를 낸다. 일반공급 청년 경로의 청약통장 가점 항목에서 보인다.
 const FAILING_SUBJECT_KEY = 'POINTS_ITEM:subscription';
@@ -265,7 +284,12 @@ export function findMockEvidences(
   if (key === FAILING_SUBJECT_KEY) {
     throw new ApiError(0, 'NETWORK_ERROR', '서버에 연결하지 못했어요.');
   }
-  return MOCK_EVIDENCES[key] ?? listEvidence([AGE_ITEM]);
+  return (
+    MOCK_EVIDENCES[key] ??
+    // 임대조건 행은 표 근거, 그 밖에는 나이 조항을 기본으로 준다.
+    (subjectType === 'RENT_CONDITION' ? MOCK_EVIDENCES['TRACK:track-other'] : undefined) ??
+    listEvidence([AGE_ITEM])
+  );
 }
 
 /**
@@ -288,6 +312,9 @@ export async function findMockEvidenceFileAccess(
       unavailableReason: null,
       sourceUrl: LH_SOURCE_URL,
     };
+  }
+  if (fileId === MISSING_FILE_ID) {
+    throw new ApiError(404, 'FILE_NOT_FOUND', '파일이 없습니다.');
   }
   if (fileId === UNCOLLECTED_DOCUMENT.fileId) {
     return {

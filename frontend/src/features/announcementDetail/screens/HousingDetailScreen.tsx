@@ -1,11 +1,14 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/ErrorState';
 import { TopBar } from '@/components/TopBar';
+import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
+import { getDocumentRouteParams } from '@/features/evidence/routeParams';
+import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -15,7 +18,7 @@ import { HouseTypeCard } from '../components/housing/HouseTypeCard';
 import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
 import { useHousingUnit } from '../hooks/useHousingUnit';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
-import type { HousingUnitDetail } from '../types';
+import type { HousingUnitDetail, RentConditionRow } from '../types';
 
 interface HousingDetailScreenProps {
   noticeId: string;
@@ -57,7 +60,7 @@ function getSupplyInfoRows(
 
 /**
  * 주택 상세(Figma `396:285`). 대표 이미지 자리 → 이름·지역 → 주택형별 임대 조건 → 보증금 전환 → 공급 정보.
- * 위치 지도·평면도는 1차 범위 밖이라 두지 않는다(11/02 결정). 공고문 근거 열기는 근거 대상이 정해지면 붙인다(A17 추가 확인).
+ * 위치 지도·평면도는 1차 범위 밖이라 두지 않는다(11/02 결정). 임대조건 행의 공고문 근거는 A8 `RENT_CONDITION`으로 연다.
  */
 export function HousingDetailScreen({
   noticeId,
@@ -67,6 +70,34 @@ export function HousingDetailScreen({
 }: HousingDetailScreenProps) {
   const { data: detail, error, reload } = useHousingUnit(noticeId, recruitUnitId, trackId);
   const [isOtherRowsOpen, setIsOtherRowsOpen] = useState(false);
+  // 근거 시트로 보는 임대조건. RN Modal은 다음 화면 위에 남으므로 원문 뷰어로 가기 전에 숨기고, 돌아오면 다시 보인다.
+  const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
+  const [isEvidenceSheetHidden, setIsEvidenceSheetHidden] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setIsEvidenceSheetHidden(false);
+    }, []),
+  );
+
+  function handleEvidencePress(row: RentConditionRow) {
+    setEvidenceSubject({
+      subjectType: 'RENT_CONDITION',
+      subjectId: row.rentConditionId,
+      title: `임대 조건 · ${getRentRowTitle(row)}`,
+      result: null,
+      assessmentId: null,
+      noticeId,
+    });
+  }
+
+  function handleEvidenceDocumentOpen(subject: EvidenceSubject, item: EvidenceItem) {
+    setIsEvidenceSheetHidden(true);
+    router.push({
+      pathname: '/documents/[documentId]',
+      params: { ...getDocumentRouteParams(subject, item) },
+    });
+  }
 
   function handleBackPress() {
     // 주소로 바로 들어온 경우에는 돌아갈 화면이 없어 공고 상세로 보낸다.
@@ -120,6 +151,7 @@ export function HousingDetailScreen({
                 key={row.rentConditionId}
                 row={row}
                 applicantTypeLabel={applicantTypeLabel}
+                onEvidencePress={() => handleEvidencePress(row)}
               />
             ))}
             {otherRows.length > 0 ? (
@@ -143,6 +175,7 @@ export function HousingDetailScreen({
                     key={row.rentConditionId}
                     row={row}
                     applicantTypeLabel={applicantTypeLabel}
+                    onEvidencePress={() => handleEvidencePress(row)}
                   />
                 ))
               : null}
@@ -175,6 +208,14 @@ export function HousingDetailScreen({
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <TopBar title="주택 상세" onBackPress={handleBackPress} />
       {content}
+      {evidenceSubject && !isEvidenceSheetHidden ? (
+        <EvidenceSheet
+          key={evidenceSubject.subjectId}
+          subject={evidenceSubject}
+          onOpenDocument={(item) => handleEvidenceDocumentOpen(evidenceSubject, item)}
+          onClose={() => setEvidenceSubject(null)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

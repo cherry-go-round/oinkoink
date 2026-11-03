@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ApiError } from '@/api/client';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { getFileAccess } from '@/features/announcementDetail/api';
@@ -20,6 +19,7 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { isEvidenceSubjectMissing, isFileNotFound } from '../api';
 import { useEvidences } from '../hooks/useEvidences';
 import {
   canOpenInViewer,
@@ -55,9 +55,8 @@ export function EvidenceSheet({
 }: EvidenceSheetProps) {
   const insets = useSafeAreaInsets();
   const evidences = useEvidences(subject);
-  // 근거 대상이 없다는 404는 근거 없음과 같게 보여 준다. 그 밖의 오류는 다시 시도.
-  const isSubjectMissing =
-    evidences.error instanceof ApiError && evidences.error.code === 'SUBJECT_NOT_FOUND';
+  // 근거 대상이 없거나 잘못됐다는 오류는 근거 없음과 같게 보여 준다. 그 밖의 오류는 다시 시도.
+  const isSubjectMissing = isEvidenceSubjectMissing(evidences.error);
   const isFailed = evidences.error !== null && !isSubjectMissing;
   const isLoading = evidences.data === null && evidences.error === null;
   const items = evidences.data?.items ?? [];
@@ -75,8 +74,12 @@ export function EvidenceSheet({
     try {
       const access = await getFileAccess(item.document.fileId);
       await Linking.openURL(access.available && access.url ? access.url : access.sourceUrl);
-    } catch {
-      setExternalOpenError('파일을 열지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    } catch (error) {
+      setExternalOpenError(
+        isFileNotFound(error)
+          ? '파일을 찾을 수 없어요.'
+          : '파일을 열지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+      );
     }
   }
 

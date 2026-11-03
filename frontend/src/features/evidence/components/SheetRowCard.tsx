@@ -20,6 +20,13 @@ export function SheetRowCard({ item, onDownloadPress }: SheetRowCardProps) {
     return null;
   }
   const { sheet } = item.location;
+  // 시트 이름·행 번호는 BE가 모르면 null로 준다. 아는 것만 보여 준다.
+  const positionText = [
+    sheet.sheetName ? `시트 '${sheet.sheetName}'` : null,
+    sheet.rowIndex !== null ? `${sheet.rowIndex}행` : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(' ');
 
   return (
     <View style={styles.container}>
@@ -27,9 +34,7 @@ export function SheetRowCard({ item, onDownloadPress }: SheetRowCardProps) {
         <Text style={styles.fileName} numberOfLines={1}>
           {item.document.fileName}
         </Text>
-        <Text style={styles.position}>
-          시트 &apos;{sheet.sheetName}&apos; {sheet.rowIndex}행
-        </Text>
+        {positionText ? <Text style={styles.position}>{positionText}</Text> : null}
       </View>
       <View style={styles.table}>
         {splitSheetRowText(sheet.rowText).map((cell, index) => (

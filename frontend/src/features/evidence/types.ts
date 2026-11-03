@@ -21,23 +21,27 @@ export interface EvidenceDocument {
   format: 'PDF' | 'HWP' | 'HWPX' | 'XLS' | 'XLSX' | 'ZIP' | 'OTHER';
 }
 
-/** 근거 위치. 정확도(precision)에 따라 모양이 다르다. 위치를 모르면 EvidenceItem.location이 null이다. */
+/**
+ * 근거 위치. 정확도(precision)에 따라 모양이 다르다. 위치를 모르면 EvidenceItem.location이 null이다.
+ * BE(-301)는 추출 위치에 값이 없으면 칸을 null로 준다(쪽 번호·표 상자·행 번호·시트 이름).
+ */
 export type EvidenceLocation =
-  | { precision: 'COORDS'; pageIndex: number; highlights: readonly EvidenceBox[] }
+  | { precision: 'COORDS'; pageIndex: number | null; highlights: readonly EvidenceBox[] }
   | {
       precision: 'TABLE_ROW';
-      pageIndex: number;
+      pageIndex: number | null;
       table: {
-        tableIndex: number; // 1부터
-        rowIndex: number; // 1부터, 머리글 행 포함
-        box: EvidenceBox;
-        boxSource: 'WORDS' | 'TABLE'; // WORDS: 행 상자, TABLE: 행을 못 맞춰 표 전체 상자
+        tableIndex: number | null; // 1부터
+        rowIndex: number | null; // 1부터, 머리글 행 포함
+        box: EvidenceBox | null;
+        boxSource: 'WORDS' | 'TABLE' | null; // WORDS: 행 상자, TABLE: 행을 못 맞춰 표 전체 상자
       };
     }
-  | { precision: 'PAGE'; pageIndex: number }
+  | { precision: 'PAGE'; pageIndex: number | null }
   | {
       precision: 'SHEET_ROW';
-      sheet: { sheetName: string; rowIndex: number; rowText: string }; // rowText: "머리글: 값; 머리글: 값"
+      // rowText: "머리글: 값; 머리글: 값"
+      sheet: { sheetName: string | null; rowIndex: number | null; rowText: string };
     };
 
 export interface EvidenceItem {
@@ -63,16 +67,29 @@ export interface EvidenceItem {
 
 /** A7·A8 응답. */
 export interface EvidenceList {
-  noticeDate: DateKey;
+  noticeDate: DateKey | null; // 공고일을 모르면 null
   isPreviousNotice: boolean;
   items: EvidenceItem[];
   /** 명세에 없는 칸(mock만 채운다). 근거가 여러 개일 때 시트 위 안내 */
   summary?: { title: string; description: string };
 }
 
-/** A7 대상(내 판정 근거)과 A8 대상(공고 근거, TRACK·SELECTION_METHOD). */
+/** A7 대상(내 판정 근거)과 A8 대상(공고 근거, TRACK·SELECTION_METHOD·RENT_CONDITION). */
 export type EvidenceSubjectType =
-  'CONDITION' | 'POST_APPLY_CONDITION' | 'RANK' | 'POINTS_ITEM' | 'TRACK' | 'SELECTION_METHOD';
+  | 'CONDITION'
+  | 'POST_APPLY_CONDITION'
+  | 'RANK'
+  | 'POINTS_ITEM'
+  | 'TRACK'
+  | 'SELECTION_METHOD'
+  | 'RENT_CONDITION';
+
+/** A8(공고 근거)으로 부르는 대상. 나머지는 A7(내 판정 근거). */
+export const NOTICE_EVIDENCE_SUBJECT_TYPES: readonly EvidenceSubjectType[] = [
+  'TRACK',
+  'SELECTION_METHOD',
+  'RENT_CONDITION',
+];
 
 /**
  * 근거를 볼 자리. 공고 상세에서 누른 조건·순위·가점 항목·신청 구분이 만든다.

@@ -13,18 +13,24 @@ import type { ConditionResult, DocumentKind, EvidenceItem } from './types';
 export type EvidenceDisplayMode = 'highlight' | 'table' | 'page' | 'unknown' | 'sheetRow';
 
 export function getEvidenceDisplayMode(item: EvidenceItem): EvidenceDisplayMode {
-  switch (item.location?.precision) {
-    case 'COORDS':
-      return 'highlight';
-    case 'TABLE_ROW':
-      return 'table';
-    case 'PAGE':
-      return 'page';
-    case 'SHEET_ROW':
-      return 'sheetRow';
-    default:
-      return 'unknown';
+  const { location } = item;
+  if (!location) {
+    return 'unknown';
   }
+  if (location.precision === 'SHEET_ROW') {
+    return 'sheetRow';
+  }
+  // 쪽을 모르면 위치를 모르는 것과 같다. 표 상자가 없으면 쪽만 안다.
+  if (location.pageIndex === null) {
+    return 'unknown';
+  }
+  if (location.precision === 'COORDS') {
+    return 'highlight';
+  }
+  if (location.precision === 'TABLE_ROW') {
+    return location.table.box ? 'table' : 'page';
+  }
+  return 'page';
 }
 
 /** 원문 뷰어로 열 수 있는 근거인지. 엑셀 행 근거는 뷰어 대신 카드와 내려받기로 보여 준다. */
@@ -42,32 +48,31 @@ export function getViewerTarget(item: EvidenceItem): {
 } {
   const location = item.location;
   const focusText = item.focusText ?? null;
-  if (location?.precision === 'COORDS') {
-    return {
-      pageIndex: location.pageIndex,
-      highlight: {
-        pageIndex: location.pageIndex,
-        boxes: location.highlights,
-        focusText,
-        label: null,
-      },
-    };
-  }
-  if (location?.precision === 'TABLE_ROW') {
-    const { table } = location;
-    return {
-      pageIndex: location.pageIndex,
-      highlight: {
-        pageIndex: location.pageIndex,
-        boxes: [table.box],
-        focusText,
-        // 행 상자를 못 맞춰 표 전체를 칠할 때만 몇 번째 행인지 붙인다.
-        label: table.boxSource === 'TABLE' ? `${table.rowIndex}행` : null,
-      },
-    };
-  }
-  if (location?.precision === 'PAGE') {
-    return { pageIndex: location.pageIndex, highlight: null };
+  // 쪽을 모르는 위치(BE가 null로 줌)는 위치를 모르는 것처럼 참조 문장·첫 쪽으로 간다.
+  const pageIndex = location && location.precision !== 'SHEET_ROW' ? location.pageIndex : null;
+  if (location && pageIndex !== null) {
+    if (location.precision === 'COORDS' && location.highlights.length > 0) {
+      return {
+        pageIndex,
+        highlight: { pageIndex, boxes: location.highlights, focusText, label: null },
+      };
+    }
+    if (location.precision === 'TABLE_ROW' && location.table.box) {
+      const { table } = location;
+      return {
+        pageIndex,
+        highlight: {
+          pageIndex,
+          boxes: [location.table.box],
+          focusText,
+          // 행 상자를 못 맞춰 표 전체를 칠할 때만 몇 번째 행인지 붙인다.
+          label:
+            table.boxSource === 'TABLE' && table.rowIndex !== null ? `${table.rowIndex}행` : null,
+        },
+      };
+    }
+    // 표 상자가 없거나 쪽만 아는 근거는 그 쪽만 연다.
+    return { pageIndex, highlight: null };
   }
   if (item.referenceLocation) {
     const reference = item.referenceLocation;
