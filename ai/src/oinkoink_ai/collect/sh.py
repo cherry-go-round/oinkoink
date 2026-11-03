@@ -6,7 +6,9 @@
 - 첨부에는 기관 분류 라벨이 없고 파일명만 있다(11/01 확인). 파일명에 "공고"가 있고 양식·별첨·
   주택목록 낱말이 없으면 공고문으로 보고 공통 분류가 알아보도록 라벨 "공고문(PDF)"·"공고문(HWP)"을
   붙인다. 공고문 HWP·HWPX는 공고문 PDF를 못 받았을 때만 받는다. "공고"가 없는 PDF를 공고문으로
-  고르지 않는다(185: 공고문이 HWP뿐인 옛 글에서 위임장 PDF를 공고문으로 고른 오류).
+  고르지 않는다(185: 공고문이 HWP뿐인 옛 글에서 위임장 PDF를 공고문으로 고른 오류). 변경사항·
+  신구대조표는 공고문에서 빼서 공통 분류가 CHANGE_NOTE로 정하게 한다. "붙임"이 든 이름은 "공고문"도
+  있을 때만 공고문이다("[붙임1] … 모집 공고문.pdf", 373).
 """
 
 from __future__ import annotations
@@ -39,13 +41,16 @@ _DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _TAG = re.compile(r"<[^>]+>")
 
 _NOTICE_WORD = "공고"
-# 공고문이 아닌 첨부 낱말(양식·별첨·주택목록·Q&A·도면·결과 명단). "…공고 입주 대상자 명단",
-# "…모집공고 신청서" 같은 이름을 거른다(11/01 게시판 옛 글)
+# 공고문이 아닌 첨부 낱말(양식·별첨·주택목록·Q&A·도면·결과 명단·요약본·정정 대조 문서).
+# "…공고 입주 대상자 명단", "…모집공고 신청서", "공고 변경사항" 같은 이름을 거른다(11/01·11/03)
 _NOT_NOTICE_WORDS = re.compile(
-    r"위임장|동의서|신청서|양식|서식|확인서|요구서|각서|별첨|별표|붙임|목록|질의|q\s*&\s*a|qna|"
-    r"도면|사진|명단|결과|발표|당첨",
+    r"위임장|동의서|신청서|양식|서식|확인서|요구서|각서|별첨|별표|목록|질의|q\s*&\s*a|qna|"
+    r"도면|사진|명단|결과|발표|당첨|요약|주택안내|"
+    r"신구\s*대조|대조표|전후표|변경\s*사항|변경\s*내역|변경\s*안내|정정\s*사항",
     re.IGNORECASE,
 )
+_ATTACHED_WORD = "붙임"
+_NOTICE_FILE_WORD = "공고문"
 
 
 class SHCollector:
@@ -149,7 +154,11 @@ def parse_down_list(html: str) -> list[dict[str, Any]] | None:
 
 def decide_attachment_use(file_name: str) -> tuple[str | None, AttachmentUse]:
     """파일명 → (공통 분류용 라벨, 쓰임). 공고문만 라벨을 붙이고 나머지는 공통 분류에 맡긴다."""
-    is_notice = _NOTICE_WORD in file_name and not _NOT_NOTICE_WORDS.search(file_name)
+    is_notice = (
+        _NOTICE_WORD in file_name
+        and not _NOT_NOTICE_WORDS.search(file_name)
+        and (_ATTACHED_WORD not in file_name or _NOTICE_FILE_WORD in file_name)
+    )
     extension = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else ""
     if is_notice and extension == "pdf":
         return "공고문(PDF)", AttachmentUse.ANALYZE

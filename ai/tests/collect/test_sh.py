@@ -10,6 +10,7 @@ import httpx2
 import pytest
 
 from oinkoink_ai.collect import SHCollector, SHNoticeClient, collect_notices
+from oinkoink_ai.collect.attachments import classify_document_kind
 from oinkoink_ai.collect.models import AttachmentUse, ListedNotice
 from oinkoink_ai.collect.sh import DEFAULT_SUPPLY_TYPES, decide_attachment_use
 from oinkoink_ai.core.errors import ExternalServiceError
@@ -241,7 +242,33 @@ def test_robots_block_is_a_list_failure_in_collect(make_settings) -> None:
             (None, AttachmentUse.ANALYZE),
         ),
         ("붙임2_ 아츠스테이 신림_입주신청서 및 개인정보 동의서.hwp", (None, AttachmentUse.ANALYZE)),
+        (
+            "[붙임1] 2026년 하반기 강동구 청년창업주택 모집 공고문.pdf",
+            ("공고문(PDF)", AttachmentUse.ANALYZE),
+        ),
+        (
+            "붙임 2026년 서리풀청년아트타운_잔여세대_입주자모집_공고문.pdf",
+            ("공고문(PDF)", AttachmentUse.ANALYZE),
+        ),
+        ("[붙임] 공고 안내 자료.pdf", (None, AttachmentUse.ANALYZE)),
+        ("모집공고문 요약(안내).pdf", (None, AttachmentUse.ANALYZE)),
+        ("[SH 모집공고문 요약(안내)].hwp", (None, AttachmentUse.ANALYZE)),
+        ("(게시용) 2026년 다자녀 매입임대주택 공고 주택안내.pdf", (None, AttachmentUse.ANALYZE)),
     ],
 )
 def test_decide_attachment_use(name: str, expected) -> None:
     assert decide_attachment_use(name) == expected
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "공고 변경사항_2025년 미리내집 연계형 공공한옥 입주자 모집공고.pdf",
+        "공고변경사항(25년 제2-1차 미리내집공고관련 경합시 배점표 수정24년출생자녀등).pdf",
+        "정정공고 신구대조표.pdf",
+    ],
+)
+def test_change_documents_are_not_notices(name: str) -> None:
+    """라벨 없이 두면 공통 분류가 변경 문서로 정한다(373)."""
+    assert decide_attachment_use(name) == (None, AttachmentUse.ANALYZE)
+    assert classify_document_kind(None, name, FileFormat.PDF) is DocumentKind.CHANGE_NOTE

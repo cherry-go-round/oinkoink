@@ -434,6 +434,8 @@ def test_retries_server_error_but_not_not_found(make_settings) -> None:
         ("모집공고 일체.zip", (None, AttachmentUse.ANALYZE)),
         ("다산지금A3 통합공공임대주택_팸플릿.pdf", (None, AttachmentUse.LINK_ONLY)),
         ("카달로그(연천BIX).pdf", (None, AttachmentUse.LINK_ONLY)),
+        ("광주송정복합 통합공공임대주택 카다로그.pdf", (None, AttachmentUse.LINK_ONLY)),
+        ("모집공고문 요약(안내).pdf", (None, AttachmentUse.ANALYZE)),
         ("경기행복주택(용인영덕)-카다록.pdf", (None, AttachmentUse.LINK_ONLY)),
         ("모집공고 카탈로그.pdf", (None, AttachmentUse.LINK_ONLY)),
         ("임대보증금 및 인대료 산정 자료001.jpg", (None, AttachmentUse.DISPLAY)),
