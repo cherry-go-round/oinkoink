@@ -63,6 +63,19 @@ oinkoink:
     # 판정 API의 엔진 버전(ai judgment/engine.py ENGINE_VERSION과 같은 값, -236). 판정 기록 재사용 판단에만 쓴다.
     # 엔진을 올리고 이 값을 안 바꾸면 기록을 재사용하지 못하고 매번 다시 판정한다(틀린 결과를 재사용하지는 않는다)
     engine-version: ${JUDGMENT_ENGINE_VERSION:0.4.0}
+  notice-batch:
+    # 공고 수집 배치 스케줄러(S15P31A303-390). 켜는 순간 GMS·Upstage 크레딧을 쓰므로 기본은 끈다.
+    # 켜는 방법은 infra/deploy/README.md
+    enabled: ${NOTICE_BATCH_SCHEDULER_ENABLED:false}
+    # 서울 시각. 전날 올라온 공고가 아침 전에 들어온다
+    cron: ${NOTICE_BATCH_SCHEDULER_CRON:0 0 5 * * *}
+    # 판정 API와 같은 ai-api다
+    base-url: ${JUDGMENT_API_BASE_URL:http://localhost:8000}
+    connect-timeout: 300ms
+    # 행 하나를 넣고 바로 답하는 API다. 시간 초과 뒤 다시 보내도 같은 slot_key라 중복 실행되지 않는다
+    read-timeout: 3s
+    max-attempts: 3
+    retry-delay: 5s
   files:
     # 공고 파일 버킷(infra/s3/README.md). 개발 서버는 backend.env의 S3_BUCKET·AWS_*를 쓴다.
     # 비면 서명하지 않고 A9가 「열 수 없음」+ 기관 원문 주소를 준다(로컬·테스트)
