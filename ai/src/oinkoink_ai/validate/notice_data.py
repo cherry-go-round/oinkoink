@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from oinkoink_ai.extract.notice_prep import NoticePrep
 from oinkoink_ai.extract.rules import DataExtraction
-from oinkoink_ai.schema.codes import SupplyClass, ValueStatus
+from oinkoink_ai.schema.codes import ScheduleEvent, SupplyClass, ValueStatus
 from oinkoink_ai.schema.models import (
     ApplyTrack,
     ConversionRule,
@@ -200,6 +200,9 @@ class _Finisher:
     def finish_schedule(self, item: ScheduleItem) -> ScheduleItem:
         track = self.resolve_common_track(item.schedule_item_id)
         parts = [item.event.value, item.applies_if_key]
+        if item.event == ScheduleEvent.OTHER:
+            # 코드 없는 일정끼리 키가 같으면 한쪽이 버려진다(전북 "대상주택 게시"·"주택열람")
+            parts.append("".join(item.source_label.split()).replace("|", ""))
         return item.model_copy(
             update={
                 "apply_track_id": track.apply_track_id if track else None,

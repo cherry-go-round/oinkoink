@@ -23,6 +23,7 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 286-v1: 서류·전환 기준 지시 추가. 조건·데이터·선정방식 지시는 그대로다.
 286-v2: 서류 단계·본인 또는 부모 조건·공통 안내·발급기준일(제주 표본에서 나옴).
 286-v3: 중복 제한·공고 행동 지시 추가. 다른 지시는 그대로다.
+286-v4: 전환 한도는 비율 문장을 먼저 쓴다(SH 표의 "최대 상호전환" 금액은 임대조건 칸에 있다).
 """
 
 import json
@@ -43,7 +44,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "286-v3"
+PROMPT_VERSION = "286-v4"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -293,7 +294,9 @@ _CONVERSION_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집�
 - 모든 주택에 같으면 applies_to_kind="NOTICE", applies_to_ref="" 입니다. 특정 모집단위·주택형만의 기준이면 RECRUIT_UNIT·HOUSE_TYPE 과 원문 이름을 씁니다.
 - applies_if_key 는 늘 적용이면 "ALL" 입니다. 조건이 있으면 "RANK=1" 처럼 짧게 쓰고, 값에 | 를 쓰지 않습니다.
 - annual_rate 는 연 전환이율 소수입니다(연 6% → "0.06"). step_amount 와 rent_floor 는 원 단위 정수입니다(10만원 → "100000"). 없으면 "" 입니다.
-- limit_kind·limit_value 는 전환 한도입니다. 월임대료의 60%까지면 RATIO_OF_RENT 와 "0.6", 보증금 비율이면 RATIO_OF_DEPOSIT, 월임대료 N개월분이면 MONTHS_OF_RENT 와 "N", 금액이 표로 정해지면 TABLE 과 표 조항 id 입니다. 없으면 둘 다 "" 입니다.
+- limit_kind·limit_value 는 전환 한도입니다. 월임대료의 60%까지면 RATIO_OF_RENT 와 "0.6", 보증금 비율이면 RATIO_OF_DEPOSIT, 월임대료 N개월분이면 MONTHS_OF_RENT 와 "N", 주택마다 금액이 다른 "최대 전환 시" 표뿐이고 비율 문장이 없으면 TABLE 과 표 조항 id 입니다. 없으면 둘 다 "" 입니다.
+  원문에 비율 문장과 표가 함께 있으면 비율을 씁니다. 표의 주택별 금액은 임대조건에 따로 있습니다.
+- 주택 소유자 등에 따라 기준이 갈리면 갈래마다 하나씩 내고 applies_if_key 를 다르게 씁니다(예: "OWNER=SH", "OWNER=REITS").
 - formula_text 는 계산식 원문입니다. rounding 은 끝수 처리이고 원 미만 버림 FLOOR_WON, 원 미만 반올림 ROUND_WON, 원문에 없으면 NOT_STATED 입니다.
 - 원문에 없는 숫자를 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
 

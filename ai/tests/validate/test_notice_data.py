@@ -213,6 +213,19 @@ def test_unmatched_allocation_is_dropped_and_rent_becomes_common() -> None:
     assert any("못 맞춰 공통으로 둠" in m for m in data.marks)
 
 
+def test_other_schedules_with_different_labels_are_all_kept() -> None:
+    """코드 없는 일정끼리 키가 같으면 한쪽이 버려졌다(전북 "대상주택 게시"·"주택열람")."""
+    posting = _schedule("SI-1", "OTHER").model_copy(update={"source_label": "대상주택 게시"})
+    viewing = _schedule("SI-2", "OTHER").model_copy(
+        update={"source_label": "주택열람", "starts_at": date(2026, 10, 10)}
+    )
+    extraction = DataExtraction("B01", schedule_items=[posting, viewing])
+
+    items = finish_notice_data([extraction], [], _prep(YOUTH)).schedule_items
+
+    assert [i.natural_key for i in items] == ["OTHER|ALL|대상주택게시", "OTHER|ALL|주택열람"]
+
+
 def test_same_key_merges_or_gets_hash() -> None:
     extraction = DataExtraction(
         bundle_id="B12-1",

@@ -8,6 +8,7 @@
   "모든 신청자"로 읽힌다.
 """
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -36,6 +37,7 @@ from oinkoink_ai.extract.llm_models import (
 from oinkoink_ai.schema.codes import (
     ConversionLimitKind,
     ConversionTargetKind,
+    DocStage,
     FailureReason,
     JudgmentMethod,
     MemberRelation,
@@ -54,6 +56,10 @@ _NOT_STATED = "NOT_STATED"
 _DEFAULT_ROUNDING = "FLOOR_WON"  # 공고에 없으면 원 미만 절사(API 명세 A18)
 _DEFAULT_APPLY_STATUS = "신청자"
 _OBJECTION = "소명"  # 부적격 소명은 전체 서류 제출이 아니라 OTHER다(전북 표본)
+# 이 제목 아래 서류는 뽑힌 뒤 낸다. SH "심사서류 제출안내"에서 대학생 표만 REVIEW로 나왔다
+_REVIEW_PATH = re.compile(
+    r"심사\s*서류|서류\s*심사|서류\s*제출\s*대상자|계층별\s*제출\s*서류|^공통\s*제출$"
+)
 _ALWAYS = "ALL"
 _RATIO_LIMITS = (ConversionLimitKind.RATIO_OF_RENT, ConversionLimitKind.RATIO_OF_DEPOSIT)
 
@@ -115,6 +121,7 @@ def convert_notice_action_extraction(
 class _DocConverter:
     def __init__(self, bundle: Bundle, notice_version_id: str):
         self.notice_version_id = notice_version_id
+        self.section_path = bundle.section_path
         self.result = ConvertedDocs()
         scratch = ConvertedBundle(failures=self.result.failures)
         self.common = _Converter(bundle, scratch, {}, {})  # 조건식·JSON·근거 검사
@@ -137,6 +144,8 @@ class _DocConverter:
             subject = MemberRelation.OTHER
         form_label = detail.pop("form_label", None)
         stage = doc.doc_stage.strip().upper()
+        if stage == DocStage.APPLY and _REVIEW_PATH.search(" ".join(self.section_path)):
+            stage = DocStage.REVIEW
         values = {
             "doc_requirement_id": doc_id,
             "notice_version_id": self.notice_version_id,

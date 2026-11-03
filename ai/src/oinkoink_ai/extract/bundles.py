@@ -11,6 +11,7 @@
 - 공통 기준 절은 따로 추출하지 않고 다른 조건 묶음의 참조로만 넣는다(154, 10/28 결정).
 - 서류 목록 절은 `DOC-{묶음}`, 전환 기준·중복 제한·공고 행동 조항은 공고당 1개씩 `CONVERSION`·
   `DUPLICATE`·`ACTIONS` 묶음으로 따로 뽑는다(286).
+- 제목 낱말로 조건이 된 일정 표("■ 순위별 신청일정")는 `SCH-{묶음}`으로 데이터도 뽑는다(286).
 """
 
 import logging
@@ -74,6 +75,11 @@ _DATA_TARGET_TITLE = re.compile(
 _DOC_TITLE = re.compile(r"서류|별표")
 # 서류 목록 절(286). `_DOC_TITLE`은 별표·서류제출대상자 선정 절까지 잡아 건너뜀 표시에만 쓴다
 _DOC_LIST_TITLE = re.compile(r"(?:제출|구비|첨부|입증|접수|기본|신청|심사)\s*서류")
+# 안내로 분류된 서류 표(전북 "본인 확인서류", 김제 "계약체결 시 구비(제출)서류", SH "공통 제출").
+# 안내 절은 "서류제출 방법"처럼 제목이 비슷한 것이 많아 서류 이름이 여럿 나올 때만 본다
+_DOC_GUIDE_TITLE = re.compile(r"구비|제출\s*서류|확인\s*서류|공통\s*제출|방문")
+_DOC_NAME = re.compile(r"신분증|인감|위임장|등본|증명서|확인서")
+_MIN_DOC_NAMES = 3
 DOC_BUNDLE_PREFIX = "DOC-"
 # 서류 절의 상위 제목 아래 공통 안내. "공고일 이후 발급한 서류만 인정"이 표 밖에 있다(제주 -0048)
 _DOC_COMMON = re.compile(r"발급|미제출")
@@ -86,6 +92,12 @@ _CONVERSION = re.compile(
     r"전환\s*(?:보증금|이율|이자율|한도)|보증금\s*전환|상호\s*전환"
     r"|보증금.{0,10}월\s*임대료.{0,12}전환|전환가능"
 )
+# 조건 묶음 안의 일정 표(286). 전북 "■ 순위별 신청일정"은 "순위" 때문에 조건 묶음이 되어 일정을 못
+# 뽑았다. 분류를 바꾸면 규칙 묶음이 달라져 재생이 깨지므로 데이터 묶음을 하나 더 만든다
+SCHEDULE_BUNDLE_PREFIX = "SCH-"
+_SCHEDULE_TITLE = re.compile(r"일정")
+_DATE = re.compile(r"\d{1,2}\s*[.월]\s*\d{1,2}")
+_MIN_SCHEDULE_DATES = 2
 # 중복 제한·공고 행동 묶음(공고당 1개씩, 286). 동의서("중복입주 확인")와 서류 목록 절은 보지 않는다
 DUPLICATE_BUNDLE_ID = "DUPLICATE"
 ACTIONS_BUNDLE_ID = "ACTIONS"
@@ -125,6 +137,7 @@ _TRANSFER = re.compile(r"(?:탈락|낙첨|미달).{0,40}(?:일반\s*공급|전�
 _SELECTION_TITLE = re.compile(r"순위|선정\s*(?:기준|방법|방식)|입주자\s*선정|경합|추첨")
 _COLLECTED_BASES = (
     SELECTION_BUNDLE_ID,
+    SCHEDULE_BUNDLE_PREFIX,
     DOC_BUNDLE_PREFIX,
     CONVERSION_BUNDLE_ID,
     DUPLICATE_BUNDLE_ID,
@@ -243,7 +256,10 @@ def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()
     _promote_schedule_guides(bundles, index)
     bundles = _split_long_data(bundles, index)
     selection = _build_selection_bundle(bundles, index)
-    documents = _build_doc_bundles(bundles, index, notice.document_kind)
+    documents = [
+        *_build_schedule_bundles(bundles, index),
+        *_build_doc_bundles(bundles, index, notice.document_kind),
+    ]
     collected = [
         _build_collected_bundle(index, bundle_id, title, pattern, max_chars, skip)
         for bundle_id, title, pattern, max_chars, skip in (
@@ -310,6 +326,30 @@ def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | No
     )
 
 
+def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle]:
+    """제목이 일정이고 날짜가 있는 조건 묶음을 데이터 묶음으로도 만든다."""
+    result = []
+    for bundle in bundles:
+        if bundle.clause_kind != ClauseKind.CONDITION or not bundle.section_path:
+            continue
+        if not _SCHEDULE_TITLE.search(bundle.section_path[-1]):
+            continue
+        text = "\n".join(index.clauses[i].text for i in _list_own_ids(bundle, index))
+        if len(_DATE.findall(text)) < _MIN_SCHEDULE_DATES:
+            continue
+        result.append(
+            replace(
+                bundle,
+                bundle_id=f"{SCHEDULE_BUNDLE_PREFIX}{bundle.bundle_id}",
+                clause_kind=ClauseKind.DATA,
+                kind_basis=SCHEDULE_BUNDLE_PREFIX,
+                attachments=[],
+                unresolved_refs=[],
+            )
+        )
+    return result
+
+
 def _build_doc_bundles(
     bundles: list[Bundle], index: _Index, notice_kind: DocumentKind
 ) -> list[Bundle]:
@@ -327,7 +367,7 @@ def _build_doc_bundles(
             skip_reason=None,
         )
         for bundle in bundles
-        if _is_doc_list(bundle)
+        if _is_doc_list(bundle, index)
     ]
 
 
@@ -345,13 +385,23 @@ def _list_doc_common(bundle: Bundle, index: _Index, notice_kind: DocumentKind) -
     ]
 
 
-def _is_doc_list(bundle: Bundle) -> bool:
+def _is_doc_list(bundle: Bundle, index: _Index) -> bool:
     """건너뛴 서류 묶음은 제목 경로로, 조건 묶음은 마지막 제목으로 본다(전북 "추가 입증서류")."""
     if bundle.clause_kind == ClauseKind.DATA and (bundle.skip_reason or "").startswith("서류"):
         return bool(_DOC_LIST_TITLE.search(" ".join(bundle.section_path)))
     if bundle.clause_kind == ClauseKind.CONDITION and bundle.section_path:
         return bool(_DOC_LIST_TITLE.search(bundle.section_path[-1]))
+    if bundle.clause_kind == ClauseKind.GUIDE and bundle.section_path:
+        last = bundle.section_path[-1]
+        if _FORM_TITLE.search(last) or not _DOC_GUIDE_TITLE.search(last):
+            return False
+        text = "\n".join(index.clauses[i].text for i in _list_own_ids(bundle, index))
+        return len(_DOC_NAME.findall(text)) >= _MIN_DOC_NAMES
     return False
+
+
+def _list_own_ids(bundle: Bundle, index: _Index) -> list[str]:
+    return [i for cid in bundle.clause_ids for i in index.list_descendant_ids(cid)]
 
 
 def _build_collected_bundle(

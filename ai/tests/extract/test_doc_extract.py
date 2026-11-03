@@ -155,6 +155,84 @@ def test_condition_bundle_with_proof_title_is_read_twice(make_clause, make_docum
     assert "DOC-B01" in _ids(bundles)
 
 
+def test_guide_bundle_with_doc_table_is_doc_list(make_clause, make_document) -> None:
+    """전북 "방문신청 시 본인 확인서류"는 안내 묶음이지만 서류 표다."""
+    text = "본인 신분증, 인감증명서, 위임장, 주민등록표등본 " + "가" * 400
+    clause = make_clause("C-aaaaaaaa-0001", text, ["■ 방문신청 시 신청자 본인 확인서류"])
+    bundles = build_bundles(make_document([clause]))
+
+    assert not _find(bundles, "B01").is_extract_target  # 안내 묶음 표시는 그대로다
+    assert _find(bundles, "DOC-B01").is_extract_target
+
+
+def test_guide_bundle_without_doc_names_is_not_doc_list(make_clause, make_document) -> None:
+    clause = make_clause(
+        "C-aaaaaaaa-0001",
+        "방문하여 접수합니다. 신분증을 지참합니다. " + "가" * 400,
+        ["■ 방문 접수 안내"],
+    )
+    assert "DOC-B01" not in _ids(build_bundles(make_document([clause])))
+
+
+def test_doc_under_review_title_is_review_even_if_llm_says_apply(
+    make_clause, make_document
+) -> None:
+    """SH "심사서류 제출안내 > 계층별 제출 서류"에서 계층마다 단계가 다르게 나왔다."""
+    clause = make_clause(
+        "C-aaaaaaaa-0001", "재학증명서 " + "가" * 400, ["O7 심사서류 제출안내", "계층별 제출 서류"]
+    )
+    bundle = _find(build_bundles(make_document([clause])), "DOC-B01")
+    output = LLMDocExtraction(doc_requirements=[_doc(["C-aaaaaaaa-0001"], doc_stage="APPLY")])
+
+    doc = convert_doc_extraction(output, bundle, notice_version_id=NV).doc_requirements[0]
+
+    assert doc.doc_stage == "REVIEW"
+    assert doc.natural_key.endswith("|REVIEW")
+
+
+def test_stage_fix_covers_sh_titles_but_not_lh_common_docs(make_clause, make_document) -> None:
+    """SH "계층별 제출 서류"·"공통 제출"은 심사 서류고, 전북 "■ 공통 제출서류"는 신청 때 낸다."""
+    stages = {}
+    for path in (["계층별 제출 서류", "▶ 청년"], ["공통 제출"], ["6 신청서류", "■ 공통 제출서류"]):
+        text = "주민등록표등본, 인감증명서, 신분증 " + "가" * 400
+        clause = make_clause("C-aaaaaaaa-0001", text, path)
+        bundle = _find(build_bundles(make_document([clause])), "DOC-B01")
+        output = LLMDocExtraction(doc_requirements=[_doc(["C-aaaaaaaa-0001"], doc_stage="APPLY")])
+        converted = convert_doc_extraction(output, bundle, notice_version_id=NV)
+        stages[path[-1]] = converted.doc_requirements[0].doc_stage
+
+    assert stages == {"▶ 청년": "REVIEW", "공통 제출": "REVIEW", "■ 공통 제출서류": "APPLY"}
+
+
+def test_schedule_table_in_condition_bundle_is_read_as_data(make_clause, make_document) -> None:
+    """전북 "■ 순위별 신청일정"은 "순위" 때문에 조건 묶음이다. 규칙 묶음은 그대로 둔다."""
+    text = "| 신청접수 | 계약체결 |\n| 10.12 ~ 10.14 | 11.17 | " + "가" * 400
+    clause = make_clause("C-aaaaaaaa-0001", text, ["5 신청일정", "■ 순위별 신청일정"])
+    bundles = build_bundles(make_document([clause]))
+
+    original = _find(bundles, "B01")
+    schedule = _find(bundles, "SCH-B01")
+    assert original.clause_kind == ClauseKind.CONDITION and original.is_extract_target
+    assert schedule.clause_kind == ClauseKind.DATA and schedule.is_extract_target
+    assert schedule.text.startswith("## SCH-B01 ")
+    assert schedule.evidence_ids == {"C-aaaaaaaa-0001"}
+
+
+def test_schedule_title_without_dates_is_not_read(make_clause, make_document) -> None:
+    clause = make_clause(
+        "C-aaaaaaaa-0001", "계약체결 일정은 별도 안내 " + "가" * 400, ["■ 순위별 모집일정"]
+    )
+    assert "SCH-B01" not in _ids(build_bundles(make_document([clause])))
+
+
+def test_relabel_keeps_condition_for_schedule_bundle(make_clause, make_document) -> None:
+    clause = make_clause("C-aaaaaaaa-0001", "10.12 ~ 10.14 " + "가" * 400, ["■ 순위별 신청일정"])
+    document = make_document([clause])
+    relabeled = relabel_clause_kinds(document.clauses, build_bundles(document))
+
+    assert relabeled[0].clause_kind == ClauseKind.CONDITION
+
+
 def test_no_conversion_clause_means_no_bundle(make_clause, make_document) -> None:
     clause = make_clause("C-aaaaaaaa-0001", "가" * 400, ["■ 임대조건"])
     assert CONVERSION_BUNDLE_ID not in _ids(build_bundles(make_document([clause])))
