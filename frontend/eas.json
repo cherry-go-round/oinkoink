@@ -15,14 +15,16 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://oinkoink.kr/api"
+        "EXPO_PUBLIC_API_URL": "https://oinkoink.kr/api",
+        "EXPO_PUBLIC_USE_MOCK": "false"
       },
       "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://oinkoink.kr/api"
+        "EXPO_PUBLIC_API_URL": "https://oinkoink.kr/api",
+        "EXPO_PUBLIC_USE_MOCK": "false"
       },
       "channel": "production"
     }

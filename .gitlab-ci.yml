@@ -141,6 +141,7 @@ fe-web-export:
   variables:
     # .env는 저장소에 없으므로 앱이 부를 주소를 여기서 넣는다 (공개 주소, frontend/.env.example과 같은 값)
     EXPO_PUBLIC_API_URL: https://oinkoink.kr/api
+    EXPO_PUBLIC_USE_MOCK: "false"
   script:
     - npx expo export --platform web
   artifacts:
@@ -333,6 +334,7 @@ fe-ota-update:
   variables:
     # eas update는 eas.json 빌드 프로필의 env를 쓰지 않는다. 여기서 넣지 않으면 앱이 서버 주소를 잃는다
     EXPO_PUBLIC_API_URL: https://oinkoink.kr/api
+    EXPO_PUBLIC_USE_MOCK: "false"
   script:
     # EXPO_TOKEN: Settings → CI/CD → Variables (Masked, Protected). 없으면 로그인 창을 기다리지 않고 바로 실패시킨다
     - '[ -n "$EXPO_TOKEN" ] || { echo "EXPO_TOKEN CI/CD 변수가 없습니다 (frontend/README.md \"앱 업데이트(OTA)\")"; exit 1; }'
