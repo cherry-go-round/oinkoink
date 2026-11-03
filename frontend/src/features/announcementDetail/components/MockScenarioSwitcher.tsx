@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { isMockApi } from '@/api/config';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -13,12 +14,15 @@ interface MockScenarioSwitcherProps {
 
 const SCENARIO_KEYS = Object.keys(mockAnalysisScenarios) as MockAnalysisScenarioKey[];
 
-/** 개발 중에만 보이는 판정 상태 전환 칩. 홈의 같은 이름 컴포넌트와 모양을 맞췄다. API를 연결하면 지운다. */
+/**
+ * mock 모드 개발 번들에서만 보이는 판정 상태 전환 칩. 홈의 같은 이름 컴포넌트와 모양을 맞췄다.
+ * 실 API 모드에서는 숨긴다. 누르면 실서버 판정이 목 판정으로 바뀌어 헷갈리기 때문이다.
+ */
 export function MockScenarioSwitcher({
   activeScenario,
   onScenarioChange,
 }: MockScenarioSwitcherProps) {
-  if (!__DEV__) {
+  if (!__DEV__ || !isMockApi) {
     return null;
   }
 

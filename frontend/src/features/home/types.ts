@@ -1,7 +1,5 @@
-// 홈 화면이 쓰는 데이터 타입. 지금은 mocks.ts가 채운다.
-// 이름·코드는 명세 A20~A22(`docs/api/notice-analysis-api.md`)와 용어사전을 따른다.
-// API를 연결할 때(S15P31A303-332) 이 파일을 응답 타입에 맞춰 바꾸고,
-// 화면 컴포넌트는 이 파일의 타입만 바라보게 유지한다.
+// 홈 화면이 쓰는 데이터 타입. 이름·코드는 명세 A20~A22(`docs/api/notice-analysis-api.md`)와 용어사전을 따른다.
+// 아래쪽 `…Response` 타입이 API 응답 모양이고, api.ts가 화면용 타입(ScheduleEvent·MyApplication)으로 바꾼다.
 
 import type { DateKey } from '@/utils/date';
 
@@ -74,8 +72,9 @@ export type TerminationReason = 'NOT_SELECTED' | 'WITHDRAWN';
 /** 내 공고 카드 하나(A22). 진행 중 신청 기록만 최근 등록순으로 온다. */
 export interface MyApplication {
   id: string;
-  announcementId: string;
-  agency: AgencyCode;
+  /** 직접 입력한 신청 기록이면 null */
+  announcementId: string | null;
+  agency: AgencyCode | null;
   announcementTitle: string;
   statusFlow: StatusFlow;
   summary: string; // '청년 · 일반공급 · 예상 2순위'
@@ -85,9 +84,58 @@ export interface MyApplication {
   multipleApplicationNotice: MultipleApplicationNotice | null;
 }
 
-export interface HomeData {
-  interestRegions: InterestRegion[];
-  announcementSummary: AnnouncementSummary;
-  scheduleEvents: ScheduleEvent[];
-  myApplications: MyApplication[];
+// ---- API 응답(A20~A22) ----
+
+/** A21 `events[].point`. 기간 일정을 나눈 점. 하루짜리면 null */
+export type SchedulePoint = 'START' | 'END' | null;
+
+/** A21 홈 공고 일정 응답. */
+export interface HomeScheduleResponse {
+  asOf: string; // 기준 시각(KST). FE는 이 날짜를 오늘로 쓴다
+  from: DateKey;
+  to: DateKey;
+  events: {
+    eventId: string;
+    date: DateKey;
+    time: string | null;
+    event: string; // notice_schedule.event 코드. APPLY·DOC_SUBMIT 등
+    point: SchedulePoint;
+    sourceLabel: string;
+    noticeId: string;
+    noticeTitle: string;
+    isMyApplication: boolean;
+  }[];
+}
+
+/** A22 `items[].nextSchedule`. 확정이 아니면 date·time이 null */
+export interface HomeNextScheduleResponse {
+  event: string;
+  point: SchedulePoint;
+  sourceLabel: string;
+  dateStatus: 'FIXED' | 'TBD' | 'INDIVIDUAL_NOTICE';
+  date: DateKey | null;
+  time: string | null;
+}
+
+/** A22 홈 신청 기록 카드 응답. */
+export interface HomeApplicationsResponse {
+  asOf: string;
+  items: {
+    applicationId: string;
+    noticeId: string | null;
+    agency: AgencyCode | null;
+    noticeTitle: string;
+    corrected: boolean;
+    statusFlow: StatusFlow;
+    status: HousingApplicationStatus;
+    applicantType: string | null; // A1 tracks[].applicantType과 같은 코드
+    supplyClass: string | null;
+    assessment: {
+      assessmentState: 'JUDGED' | 'NOT_EVALUATED' | 'UPDATING' | 'NOT_SUPPORTED' | 'FAILED';
+      failureReason: 'ANALYSIS_FAILED' | 'REQUEST_FAILED' | null;
+      rank: { state: string; value: number | null };
+    } | null;
+    nextSchedule: HomeNextScheduleResponse | null;
+    multipleApplicationNotice: MultipleApplicationNotice | null;
+  }[];
 }

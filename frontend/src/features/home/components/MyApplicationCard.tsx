@@ -46,7 +46,7 @@ export function MyApplicationCard({
   const stepEditButtonRef = useRef<View>(null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
 
-  const agencyLogo = AGENCY_LOGOS[application.agency];
+  const agencyLogo = application.agency ? AGENCY_LOGOS[application.agency] : undefined;
   const statusFlow = STATUS_FLOWS[application.statusFlow];
   const currentStepIndex = getStepIndex(application.statusFlow, application.status);
   const isContractCompleted = application.status === 'CONTRACTED';
@@ -75,7 +75,7 @@ export function MyApplicationCard({
             source={agencyLogo}
             contentFit="contain"
             style={styles.agencyLogo}
-            accessibilityLabel={application.agency}
+            accessibilityLabel={application.agency ?? undefined}
           />
         )}
         <Text style={styles.title} numberOfLines={1}>

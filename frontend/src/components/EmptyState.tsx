@@ -66,7 +66,9 @@ const styles = StyleSheet.create({
     paddingTop: sizes.emptyStateTopInset,
   },
   inlineContainer: {
-    paddingVertical: spacing[40],
+    // container의 paddingTop이 paddingVertical보다 우선하므로 위·아래를 따로 준다.
+    paddingTop: spacing[40],
+    paddingBottom: spacing[40],
   },
   texts: {
     alignItems: 'center',
