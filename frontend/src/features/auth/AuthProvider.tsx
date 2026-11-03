@@ -5,7 +5,10 @@ import {
   getRefreshToken,
   setAccessToken,
   setRefreshToken,
+  setSessionExpiredListener,
 } from '@/api/authToken';
+import { ApiError } from '@/api/client';
+import { kakaoRedirectUri } from '@/api/config';
 
 import * as authApi from './api';
 import type { LoginStatus, TermId, TokenResponse } from './types';
@@ -33,7 +36,8 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 
 /**
  * 로그인 상태를 앱 전체에 제공한다. 앱을 켜면 기기에 저장된 Refresh 토큰으로 토큰을 다시 받아
- * 로그인 상태를 되살린다. 화면 이동은 루트 레이아웃의 Stack.Protected가 이 상태를 보고 정한다.
+ * 로그인 상태를 되살린다. 쓰는 중에 Refresh 토큰까지 거절되면(api/client) 로그아웃 상태로 바꾼다.
+ * 화면 이동은 루트 레이아웃의 Stack.Protected가 이 상태를 보고 정한다.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('checking');
@@ -61,7 +65,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const tokens = await authApi.refreshTokens(refreshToken);
         await saveTokens(tokens);
         if (isActive) setStatus('signedIn');
-      } catch {
+      } catch (error) {
+        if (isServerUnreachable(error)) {
+          // 서버에 닿지 못했을 뿐이면 토큰을 두고 들어간다. 다음 요청의 401 재발급(api/client)이 이어받는다.
+          if (isActive) setStatus('signedIn');
+          return;
+        }
         // 만료·폐기된 토큰이거나 저장소를 읽지 못하면 처음부터 로그인한다.
         await clearTokens();
         if (isActive) setStatus('signedOut');
@@ -74,8 +83,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    setSessionExpiredListener(() => {
+      updatePendingSignupToken(null);
+      setIsOnboardingPending(false);
+      setStatus('signedOut');
+    });
+    return () => setSessionExpiredListener(null);
+  }, []);
+
   async function loginWithKakao(authorizationCode: string): Promise<LoginStatus> {
-    const response = await authApi.loginWithKakao({ authorizationCode });
+    // 로컬 확인용 Redirect URI를 썼으면 토큰 교환에도 같은 값을 보낸다. 없으면 서버 설정값을 쓴다.
+    const response = await authApi.loginWithKakao({
+      authorizationCode,
+      redirectUri: kakaoRedirectUri,
+    });
     if (response.status === 'SIGNUP_REQUIRED') {
       updatePendingSignupToken(response.signupToken);
       return response.status;
@@ -122,6 +144,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+/** 네트워크 오류(status 0)나 서버 장애(5xx)라 토큰이 유효한지 알 수 없는 경우. */
+function isServerUnreachable(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 0 || error.status >= 500);
 }
 
 async function saveTokens(tokens: TokenResponse): Promise<void> {

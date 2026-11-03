@@ -9,3 +9,9 @@ export const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? '';
  * 지금 화면은 대부분 목 데이터라서 설정하지 않으면 mock으로 동작한다.
  */
 export const isMockApi = process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
+
+/**
+ * 카카오가 로그인 뒤 돌려보낼 주소(로컬 확인용, 선택). 예: http://localhost:8081/auth/kakao/callback
+ * 비우면 서버 설정값(https://oinkoink.kr/auth/kakao/callback)을 쓴다. 카카오 콘솔에 등록된 주소여야 한다.
+ */
+export const kakaoRedirectUri = process.env.EXPO_PUBLIC_KAKAO_REDIRECT_URI || undefined;

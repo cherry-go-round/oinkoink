@@ -1,47 +1,38 @@
-// 인증 API 호출 자리. 이 티켓(S15P31A303-193)은 화면·상태만 다루므로 서버를 부르지 않고 목 응답을 돌려준다.
-// TODO(S15P31A303-322): 각 함수 안을 requestApi 호출로 바꾼다. 화면·AuthProvider는 그대로 둔다.
-//   loginWithKakao → POST /auth/kakao/login, refreshTokens → POST /auth/token/refresh,
-//   logout → POST /auth/logout, signup → 가입 API(S15P31A303-167)
+// 인증 API(백엔드 domain/member AuthApi). 경로 앞의 `/api`는 기본 주소에 들어 있다.
+// mock 모드면 client가 api/mocks의 응답을 돌려준다(로그인은 인가 코드 자리의 목 시나리오 이름으로 고른다).
 
-import {
-  DEFAULT_MOCK_LOGIN_SCENARIO,
-  isMockLoginScenarioKey,
-  mockLoginScenarios,
-  mockTokens,
-} from './mocks';
-import type { KakaoLoginRequest, KakaoLoginResponse, SignupRequest, TokenResponse } from './types';
+import { requestApi, requestApiWithoutData } from '@/api/client';
 
-// 서버를 부르는 것처럼 짧게 기다려 로딩 상태가 보이게 한다.
-const MOCK_DELAY_MS = 400;
+import type {
+  KakaoAuthorizeUrlResponse,
+  KakaoLoginRequest,
+  KakaoLoginResponse,
+  SignupRequest,
+  TokenResponse,
+} from './types';
 
-function waitForMockResponse(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
+/** 카카오 로그인(인가) 화면 주소를 받는다. REST API 키·Redirect URI는 서버가 넣는다. */
+export async function getKakaoAuthorizeUrl(): Promise<string> {
+  const response = await requestApi<KakaoAuthorizeUrlResponse>('GET', '/auth/kakao/authorize-url');
+  return response.url;
 }
 
-/** 카카오 인가 코드로 로그인한다. 목에서는 인가 코드가 목 시나리오 이름이다. */
-export async function loginWithKakao(request: KakaoLoginRequest): Promise<KakaoLoginResponse> {
-  await waitForMockResponse();
-  const scenario = isMockLoginScenarioKey(request.authorizationCode)
-    ? request.authorizationCode
-    : DEFAULT_MOCK_LOGIN_SCENARIO;
-  return mockLoginScenarios[scenario].response;
+/** 카카오 인가 코드로 로그인한다. 신규 회원이면 가입용 토큰을 받는다. */
+export function loginWithKakao(request: KakaoLoginRequest): Promise<KakaoLoginResponse> {
+  return requestApi<KakaoLoginResponse>('POST', '/auth/kakao/login', { body: request });
 }
 
 /** Refresh 토큰으로 Access·Refresh 토큰을 다시 받는다(회전). */
-export async function refreshTokens(refreshToken: string): Promise<TokenResponse> {
-  await waitForMockResponse();
-  return { ...mockTokens, refreshToken };
+export function refreshTokens(refreshToken: string): Promise<TokenResponse> {
+  return requestApi<TokenResponse>('POST', '/auth/token/refresh', { body: { refreshToken } });
 }
 
-/** 이 기기의 Refresh 토큰을 폐기한다. */
-export async function logout(refreshToken: string): Promise<void> {
-  void refreshToken;
-  await waitForMockResponse();
+/** 이 기기의 Refresh 토큰을 폐기한다. 이미 없거나 폐기된 토큰이어도 성공한다. */
+export function logout(refreshToken: string): Promise<void> {
+  return requestApiWithoutData('POST', '/auth/logout', { body: { refreshToken } });
 }
 
-/** 약관 동의와 가입용 토큰으로 가입한다. 응답 모양은 -167 계약 전 임시값이다. */
-export async function signup(request: SignupRequest): Promise<TokenResponse> {
-  void request;
-  await waitForMockResponse();
-  return mockTokens;
+/** 약관 동의와 가입용 토큰으로 가입한다. 같은 카카오 계정이 이미 회원이면 그 회원의 토큰을 받는다. */
+export function signup(request: SignupRequest): Promise<TokenResponse> {
+  return requestApi<TokenResponse>('POST', '/auth/signup', { body: request });
 }

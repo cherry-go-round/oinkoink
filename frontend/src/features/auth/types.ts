@@ -1,5 +1,11 @@
 // 인증 API 타입. 이름·필드는 백엔드 DTO(domain/member/application/dto)와 같다.
 
+/** `GET /auth/kakao/authorize-url` 응답(`KakaoAuthorizeUrlResponse`). */
+export interface KakaoAuthorizeUrlResponse {
+  /** 카카오 인가 주소(REST API 키·Redirect URI 포함) */
+  url: string;
+}
+
 /** 카카오 로그인 결과 상태(`LoginStatus`). */
 export type LoginStatus = 'AUTHENTICATED' | 'SIGNUP_REQUIRED';
 
@@ -25,19 +31,18 @@ export type KakaoLoginResponse =
       signupToken: string;
     };
 
-/** `POST /auth/token/refresh` 응답(`TokenResponse`). Refresh 토큰은 재발급할 때마다 바뀐다. */
+/** 가입·`POST /auth/token/refresh` 응답(`TokenResponse`). Refresh 토큰은 재발급할 때마다 바뀐다. */
 export interface TokenResponse {
   accessToken: string;
   refreshToken: string;
 }
 
-/**
- * 회원가입 요청. 가입 API(S15P31A303-167)가 아직 없어 모양을 임시로 정했다.
- * -167 계약이 나오면 이름·필드를 맞춘다(S15P31A303-322).
- */
+/** `POST /auth/signup` 요청(`SignupRequest`). 응답은 `TokenResponse`다. */
 export interface SignupRequest {
+  /** 카카오 로그인이 신규 회원에게 내린 가입용 임시 토큰(10분) */
   signupToken: string;
   agreedTermIds: TermId[];
+  deviceId?: string;
 }
 
 /** 가입 화면의 약관 항목. */

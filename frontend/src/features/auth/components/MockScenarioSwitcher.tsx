@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { isMockApi } from '@/api/config';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -13,12 +14,12 @@ interface MockScenarioSwitcherProps {
 
 const SCENARIO_KEYS = Object.keys(mockLoginScenarios) as MockLoginScenarioKey[];
 
-/** 개발 중에만 보이는 카카오 로그인 결과 전환 칩. API를 연결하면(S15P31A303-322) 지운다. */
+/** mock 모드 개발 번들에서만 보이는 카카오 로그인 결과 전환 칩. 실 API면 카카오가 결과를 정한다. */
 export function MockScenarioSwitcher({
   activeScenario,
   onScenarioChange,
 }: MockScenarioSwitcherProps) {
-  if (!__DEV__) {
+  if (!__DEV__ || !isMockApi) {
     return null;
   }
 

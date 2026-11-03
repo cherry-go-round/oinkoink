@@ -1,7 +1,7 @@
 import type { KakaoLoginResponse, TokenResponse } from './types';
 
-// 카카오 로그인 목 시나리오. 개발 중에는 로그인·가입 화면의 MockScenarioSwitcher로 고른다.
-// API를 연결하면(S15P31A303-322) 이 파일과 MockScenarioSwitcher를 지운다.
+// 카카오 로그인 목 시나리오. mock 모드(EXPO_PUBLIC_USE_MOCK)에서 api/mocks가 이 응답을 돌려준다.
+// 개발 번들에서는 로그인·가입 화면의 MockScenarioSwitcher로 고른다.
 export const mockLoginScenarios = {
   member: {
     label: '기존 회원',
