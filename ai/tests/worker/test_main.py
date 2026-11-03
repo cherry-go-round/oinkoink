@@ -4,12 +4,20 @@ import json
 import threading
 from contextlib import nullcontext
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import psycopg
 import pytest
 
 from oinkoink_ai.core.config import Settings
 from oinkoink_ai.schema.codes import DocumentKind, FileFormat
-from oinkoink_ai.store.jobs import BatchJobKind, create_batch_job, finish_batch_job
+from oinkoink_ai.store.jobs import (
+    INTERRUPTED_ERROR,
+    BatchJobKind,
+    create_batch_job,
+    finish_batch_job,
+    start_next_batch_job,
+)
 from oinkoink_ai.worker.__main__ import (
     EXIT_CONFIG,
     EXIT_DB,
@@ -56,6 +64,8 @@ def test_serve_keeps_running_after_db_error_in_loop() -> None:
     calls = []
 
     class _Conn:
+        cursor = MagicMock()
+
         def execute(self, *_):
             calls.append("ok")
 
@@ -65,6 +75,52 @@ def test_serve_keeps_running_after_db_error_in_loop() -> None:
         return nullcontext(_Conn())
 
     assert serve(_settings(), stop=threading.Event(), connect=connect, max_ticks=2) == 0
+
+
+def test_serve_exits_when_interrupted_jobs_cannot_be_closed() -> None:
+    """391: 끊긴 배치를 못 닫으면(권한·DB 문제) 시작하지 않는다. 두면 트리거가 409로 막힌다."""
+    conn = MagicMock()
+    conn.cursor.side_effect = psycopg.errors.InsufficientPrivilege("permission denied")
+
+    code = serve(_settings(), stop=threading.Event(), connect=lambda _: nullcontext(conn))
+
+    assert code == EXIT_DB
+
+
+@pytest.mark.db
+def test_serve_closes_interrupted_job_at_start(conn) -> None:
+    """391: 끊겨 RUNNING으로 남은 배치만 닫고, 대기 배치는 이어서 돈다."""
+    done = create_batch_job(conn, BatchJobKind.DAILY, "DAILY:2026-10-27")
+    start_next_batch_job(conn)
+    finish_batch_job(conn, done.batch_job_id, {"processed": 0})
+    interrupted = create_batch_job(conn, BatchJobKind.DAILY, "DAILY:2026-10-28")
+    start_next_batch_job(conn)
+    queued = create_batch_job(conn, BatchJobKind.DAILY, "DAILY:2026-10-29")
+    seen = []
+
+    def run_job(settings, started, connect):
+        seen.append(started.batch_job_id)
+        with connect(settings) as c:
+            finish_batch_job(c, started.batch_job_id, {"processed": 0})
+
+    code = serve(
+        _settings(),
+        stop=threading.Event(),
+        connect=lambda _: nullcontext(conn),
+        run_job=run_job,
+        max_ticks=1,
+    )
+    rows = {
+        row["batch_job_id"]: row
+        for row in conn.execute("SELECT batch_job_id, status, error, finished_at FROM batch_job")
+    }
+
+    assert code == 0 and seen == [queued.batch_job_id]
+    assert rows[interrupted.batch_job_id]["status"] == "FAILED"
+    assert rows[interrupted.batch_job_id]["error"] == INTERRUPTED_ERROR
+    assert rows[interrupted.batch_job_id]["finished_at"] is not None
+    assert rows[done.batch_job_id]["status"] == "DONE" and rows[done.batch_job_id]["error"] is None
+    assert rows[queued.batch_job_id]["status"] == "DONE"
 
 
 @pytest.mark.db
