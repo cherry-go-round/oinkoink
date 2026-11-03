@@ -30,7 +30,7 @@
 아래 칸은 계약 모델을 통과할 만큼만 채웠고 정답이 아니다.
 
 - `conditions[].display`(사유 문구 재료)·`conditions[].topic_code`, MT의 `identification.display`(-284, 단위 케이스로 봄), `missing_fields`의 표기, `decisive_rule_ids`, U4의 `identification`, `judged.engine_version`(`case-0`)
-- `documents`, `points`, `applies`(비움). 가점 정답은 `tests/judgment/test_points.py`(-275)가 제주 샘플로 본다
+- `documents`, `points`, `applies`(비움). 가점 정답은 `tests/judgment/test_points.py`(-275), 적용 대상 조건·모집단위별 결과는 `tests/judgment/test_applies.py`(-386)가 샘플로 본다
 
 ## 임시 이름과 정한 것
 

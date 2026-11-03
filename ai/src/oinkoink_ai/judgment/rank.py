@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from oinkoink_ai.judgment.combine import TrackResult
+from oinkoink_ai.judgment.context import JudgmentContext
 from oinkoink_ai.judgment.contract import Rank
 from oinkoink_ai.judgment.evaluate import RuleEvaluation
 from oinkoink_ai.schema.codes import EffectKind
@@ -48,3 +49,13 @@ def _build_ranked(track: TrackResult) -> Rank:
         basis_rule_ids=[e.rule_id for e in basis],
         evidence_clause_ids=list(dict.fromkeys(c for e in basis for c in e.evidence_clause_ids)),
     )
+
+
+def find_base_rank(ctx: JudgmentContext, rank: Rank | None) -> int | None:
+    """가점·적용 대상 조건의 기준 순위: 신청서에서 고른 순위 → 예상 순위(RANKED) → 없음(D25)."""
+    selected = ctx.request.selected.get("rank")
+    if selected is not None and selected.isdigit():
+        return int(selected)
+    if rank is not None and rank.state == "RANKED":
+        return rank.value
+    return None

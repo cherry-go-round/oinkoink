@@ -13,6 +13,7 @@ from oinkoink_ai.judgment.combine import TrackResult
 from oinkoink_ai.judgment.context import JudgmentContext
 from oinkoink_ai.judgment.contract import PointItem, Points, Rank, ReasonCode
 from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_rule
+from oinkoink_ai.judgment.rank import find_base_rank
 from oinkoink_ai.judgment.values import dedupe, pick_main_reason
 from oinkoink_ai.schema.codes import EffectKind
 from oinkoink_ai.schema.models import Rule, SelectionMethod
@@ -46,7 +47,7 @@ def build_points(
     if not any("POINTS" in m.steps for m in selection_methods):
         return PointsJudgment(Points(applicable=False), [], [])
 
-    base_rank = _find_base_rank(ctx, rank)
+    base_rank = find_base_rank(ctx, rank)
     rules = [
         r
         for r in ctx.extraction.rule
@@ -84,16 +85,6 @@ def build_points(
         undetermined=has_undetermined or uncombined,
     )
     return PointsJudgment(points, evaluations, undetermined)
-
-
-def _find_base_rank(ctx: JudgmentContext, rank: Rank | None) -> int | None:
-    """가점 기준 순위: 신청서에서 고른 순위 → 예상 순위(RANKED) → 없음(D25)."""
-    selected = ctx.request.selected.get("rank")
-    if selected is not None and selected.isdigit():
-        return int(selected)
-    if rank is not None and rank.state == "RANKED":
-        return rank.value
-    return None
 
 
 def _get_item_code(rule: Rule) -> str:

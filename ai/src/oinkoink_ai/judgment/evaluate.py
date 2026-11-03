@@ -53,6 +53,7 @@ from oinkoink_ai.schema.expr import (
     NotNode,
     Operand,
     QuantifyNode,
+    UnitAttrOperand,
     UserOperand,
 )
 from oinkoink_ai.schema.models import Rule
@@ -380,6 +381,13 @@ def _iter_operands(
             yield from _iter_operands(diff.to, scope)
         case _:
             yield expr, scope
+
+
+def uses_unit_attr(expr: Expr | None) -> bool:
+    """조건식이 모집단위 칸(`unit_attr`)을 읽는지. 읽으면 모집단위마다 다시 계산한다(-386, D20)."""
+    return expr is not None and any(
+        isinstance(item, UnitAttrOperand) for item, _ in _iter_operands(expr, None)
+    )
 
 
 def list_used_fields(expr: Expr) -> list[str]:

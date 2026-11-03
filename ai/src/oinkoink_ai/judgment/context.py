@@ -13,7 +13,7 @@ from oinkoink_ai.judgment.contract import DetailRequest
 from oinkoink_ai.judgment.values import Known, Missing, Unknown, Value
 from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.codes import NoticeDateCertainty
-from oinkoink_ai.schema.models import HouseholdScope, LookupTable, NoticeVersion
+from oinkoink_ai.schema.models import HouseholdScope, LookupTable, NoticeVersion, RecruitUnit
 
 # 세대범위·한정자 안에서 본인을 세대원 칸 이름으로 읽을 때의 본인 칸(233). 나머지 칸은 이름이 같다
 _SELF_FIELDS = {"owns_house": "owns_house_self"}
@@ -50,6 +50,8 @@ class JudgmentContext:
     request: DetailRequest
     # 한정자(quantify)·세대범위 구성원 조건 안에서 `member` 피연산자가 읽을 사람
     current_member: Subject | None = None
+    # 모집단위별로 다시 계산할 때(-386, D20) `unit_attr` 피연산자가 읽을 모집단위
+    current_unit: RecruitUnit | None = None
     _scopes: dict[str, HouseholdScope] = field(default_factory=dict, repr=False)
     _tables: dict[str, LookupTable] = field(default_factory=dict, repr=False)
 
@@ -93,3 +95,11 @@ class JudgmentContext:
 
     def with_member(self, member: Subject) -> JudgmentContext:
         return replace(self, current_member=member)
+
+    def find_recruit_unit(self, recruit_unit_id: str) -> RecruitUnit | None:
+        return next(
+            (u for u in self.extraction.recruit_unit if u.recruit_unit_id == recruit_unit_id), None
+        )
+
+    def with_unit(self, unit: RecruitUnit | None) -> JudgmentContext:
+        return replace(self, current_unit=unit)

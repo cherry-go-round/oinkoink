@@ -1,7 +1,7 @@
 """피연산자 13종 → 값(설계 4절 operands.py, 스키마 4.4).
 
-`unit_attr`(모집단위별 판정)·`doc_state`(서류 선별 결과)는 -275에서 다루므로 지금은 판정
-불가(UNSUPPORTED)다(D19). 단위는 변환하지 않고 값에 붙여 두기만 한다(D9).
+`unit_attr`는 판정 중인 모집단위의 칸이다(-386, D20). `doc_state`(서류 선별 결과)는 -385에서
+다루므로 지금은 판정 불가(UNSUPPORTED)다(D19). 단위는 변환하지 않고 값에 붙여 두기만 한다(D9).
 """
 
 from __future__ import annotations
@@ -24,10 +24,13 @@ from oinkoink_ai.schema.expr import (
     Operand,
     PointsSelectedOperand,
     SelectedOperand,
+    UnitAttrOperand,
     UserOperand,
 )
 
 UNSUPPORTED = Unjudgeable("UNSUPPORTED")
+# `unit_attr`로 읽을 수 있는 모집단위 칸(스키마 RecruitUnit)
+UNIT_ATTRS = ("sido", "sigungu", "gu", "unit_kind", "name", "criteria_group")
 
 
 def resolve_operand(operand: Operand, ctx: JudgmentContext) -> Value:
@@ -60,9 +63,23 @@ def resolve_operand(operand: Operand, ctx: JudgmentContext) -> Value:
         case SelectedOperand(selected=key):
             value = ctx.request.selected.get(key)
             return Missing((key,)) if value is None else Known(value)
+        case UnitAttrOperand(unit_attr=name):
+            return _resolve_unit_attr(name, ctx)
         case _:
-            # unit_attr·doc_state(D19)
+            # doc_state(D19, -385)
             return UNSUPPORTED
+
+
+def _resolve_unit_attr(name: str, ctx: JudgmentContext) -> Value:
+    """모집단위 칸. 모집단위 없이 계산하거나 모르는 칸이면 판정 불가, 공고에 칸 값이 없으면
+    근거 없음(-386)."""
+    unit = ctx.current_unit
+    if unit is None or name not in UNIT_ATTRS:
+        return UNSUPPORTED
+    value = getattr(unit, name)
+    if value is None:
+        return Unjudgeable("NO_EVIDENCE")
+    return Known(str(value))
 
 
 def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
