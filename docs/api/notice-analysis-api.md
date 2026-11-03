@@ -67,6 +67,10 @@ A14~A17을 구현하며 정한 것을 각 섹션의 「BE 구현(-299)」에 적
 
 A7~A10을 구현하며 정한 것을 각 섹션 「BE 구현(-301)」에 적었다. 노션에서 비어 있던 A9 응답 JSON을 정했고, A8 `subjectType`에 `RENT_CONDITION`을, 오류 코드에 `FILE_NOT_FOUND`를 더했다.
 
+### 11/03 가점 구현 (-275)
+
+A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 같은 값이고, `proofDocumentNames`는 서류 요건 원문 이름이다. A7 `POINTS_ITEM`은 이 `itemId`로 찾는다. 판정 엔진 버전은 `0.2.0`이다.
+
 ---
 
 ## 담당 표기
@@ -1070,10 +1074,27 @@ FE:
 
 | 확인 사항 | 담당 |
 | --- | --- |
-| 판정 엔진의 가점 계산(S15P31A303-275). 이때 항목 단위로 바뀌며 `max_points`·`missing_fields`·`reasons`·`main_reason`이 들어온다. 그전까지 A4 `points`는 늘 `null`이고, BE 옮기기도 -275에서 한다(-356) | `AI(판정)·BE` -275 |
+| 판정 엔진의 가점 계산과 BE 옮기기 | `AI(판정)·BE` — -275에서 구현(아래 「BE 구현(-275)」) |
 | 가점 데이터 개발 서버 적재 (`points_item`은 229부터 채워짐) | `AI(추출)` 230 |
 | `pendingHigherRanks` 생성 | `BE` — -356에서 구현 |
 | 사실 칸 이름/표기 | `AI·BE / U1 확인 후 반영` |
+
+### BE 구현(-275)
+
+- `points`: 판정 기록 그 신청 구분의 엔진 `points`가 없거나 `applicable: false`면 `null`. 엔진은 선정 방식이 없거나 신청 구분이 지원 불가면 비우고, 선정 방식 `steps`에 `POINTS`가 없으면 `applicable: false`다
+- `knownTotal`: 엔진 `total_known`(점수가 정해진 항목 합, 감점 포함). 엔진이 합계를 내지 않으면(선정 방식에 가점 집계 조건·효과 결합이 있음) `0`이고 `undeterminedCount`와 별개로 미확정이다
+- `maxTotal`: 공고 선정 방식에 총점(`points_max`)이 있을 때만. 항목 만점 합으로 만들지 않는다
+- `undeterminedCount`: `state`가 `UNDETERMINED`인 항목 수
+- `items[]`: 엔진 항목 순서(항목 첫 규칙의 공고 기재 순서). 같은 배점 항목의 구간별 규칙(청약 24·12·6회 → 3·2·1점)은 한 항목이다
+  - `itemId` = `itemCode` = 규칙 `points_item`. 한 신청 구분에서 항목 코드는 하나다. 순위가 붙은 항목(예: 2순위·3순위 소득 기준)은 가점 기준 순위(신청서에서 고른 순위 → 예상 순위)의 규칙만 남는다. A7 `POINTS_ITEM`의 `subjectId`도 이 값이다
+  - `title`: 규칙 `points_item_label`(배점표 원문). 지금은 「⑤ 청약저축… 24회 이상 3점」처럼 첫 구간 문구다
+  - `points`: `SCORED`일 때만(감점은 음수), 그 밖 `null`. `maxPoints`: 구간별 규칙 점수 중 최댓값, 감점 항목은 `0`
+  - `reasonCode`: `UNDETERMINED`일 때 대표 사유(A3과 같은 코드). 순위가 정해지지 않아 순위별 항목을 계산하지 못하면 `FIELD_MISSING` + `missingFields: [{field: "rank"}]`
+  - `missingFields`: A3과 같은 `{field, relation}`. 부모 두 명의 같은 칸은 하나로 낸다
+  - `proofDocumentNames`: 서류 요건 `supports_rule_ids`가 항목 규칙을 가리키는 서류의 공고 원문 이름(서류 요건 `source_label`, 예: 「청약통장 순위(가입) 확인서」). 판정 기록 당시 공고 버전·차수 기준
+  - `linkAction`: 빠진 칸이 있으면 `INPUT`(질문 id는 -309 전까지 빈 목록), 그 밖 `VIEW_EVIDENCE`
+  - `evidenceCount`: 항목 규칙들의 근거 조항 수(중복 제외)
+- 가점 칸은 A1·A2 물을 칸에도 purpose `POINTS`로 자격·순위 칸 뒤에 붙는다. 자격·순위 칸에 이미 있는 칸은 다시 넣지 않는다
 
 ---
 
@@ -1467,7 +1488,7 @@ A8은 **항상 현재 공고 버전**으로 찾는다(-352). 공고 데이터라
 ### BE 구현(-301)
 
 - 근거 조항은 `source_evidence`, 문서는 `notice_document`. 조항 순서는 판정·추출이 준 근거 id 순서이고 같은 조항은 한 번만
-- A7: 판정 기록의 그 신청 구분에서 `CONDITION`·`POST_APPLY_CONDITION` → 조건(`rule_id` = `conditionId`, 계약·입주 단계면 `POST_APPLY_CONDITION`만)의 `evidence_clause_ids`, `RANK` → 순위의 `evidence_clause_ids`, `POINTS_ITEM` → 가점 항목(`rule_id`)의 `evidence_clause_ids`. 근거는 기록의 공고 버전 조항이고, 그 버전이 지금 버전이 아니면 `isPreviousNotice: true`
+- A7: 판정 기록의 그 신청 구분에서 `CONDITION`·`POST_APPLY_CONDITION` → 조건(`rule_id` = `conditionId`, 계약·입주 단계면 `POST_APPLY_CONDITION`만)의 `evidence_clause_ids`, `RANK` → 순위의 `evidence_clause_ids`, `POINTS_ITEM` → 가점 항목(-275부터 `item_code` = A4 `itemId`)의 `evidence_clause_ids`. 근거는 기록의 공고 버전 조항이고, 그 버전이 지금 버전이 아니면 `isPreviousNotice: true`
 - A8: `TRACK` → `evidence_link`(`apply_track`), `SELECTION_METHOD` → 선정 방식 `evidence_clause_ids`, `RENT_CONDITION` → `evidence_link`(`rent_condition`). 그 대상이 지금 버전에 없으면 `404 SUBJECT_NOT_FOUND`
 - 대상 종류가 없거나 모르는 값, 필요한 `subjectId`가 없으면 `400 INVALID_SUBJECT`
 - `role`: 추출 조항에 칸이 없어 문서 종류가 `APPENDIX`면 `ANNEX`, 그 밖은 `BODY`. `FOOTNOTE`는 구별할 데이터가 없어 쓰지 않는다
