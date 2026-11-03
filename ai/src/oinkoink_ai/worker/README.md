@@ -15,7 +15,7 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 | `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST \| collect-lh … \| collect-sh …]` |
 | `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(배치 흐름이 수집 결과로 만든다). `extra_documents`(양식·단지 이미지·카탈로그)는 파싱하지 않고 문서 행으로만 저장한다 |
 | `batch.py` | `run_batch(job, …)`: 배치 한 번(294). 기관 수집 → 상품 분류 → 공고별 `run_notice` → 수집시도·요약 → `finish_batch_job`. 아래 "배치 흐름" |
-| `llm_cache.py` | `run-local` 전용 GMS 응답 기록(230). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다 |
+| `llm_cache.py` | GMS 응답 기록(230, 360). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다. serve는 S3 `llm/`, `run-local`은 `--store-dir/llm-cache/` |
 
 ### `serve` (기본, 컨테이너 명령)
 
@@ -90,8 +90,9 @@ uv run --env-file .env python -m oinkoink_ai.worker collect-gh --from 2026-08-01
 | --- | --- |
 | 공고문 파싱 실패(열람 암호·후처리 오류·형식) | 문서만 든 FAILED 차수를 저장한다(`processing_failure_detail`). 공개하지 않아 이전 차수·버전은 그대로다 |
 | 공고문이 아닌 문서 파싱 실패 | 그 문서만 빼고 계속한다. 그 문서를 가리키는 참조는 REF_UNRESOLVED |
-| Upstage·GMS 일시 오류(재시도 뒤에도) | 저장하지 않고 DEFERRED. 다음 배치가 처음부터 다시 한다 |
-| 공고당 크레딧 상한(기본 2,000 + 500 × 쪽수, `GMS_NOTICE_CREDIT_BASE`·`GMS_NOTICE_CREDIT_PER_PAGE`) 초과 | 다음 묶음을 부르기 전에 멈추고 DEFERRED. 이미 쓴 추정 크레딧은 결과에 남는다 |
+| Upstage·GMS 일시 오류(재시도 뒤에도) | 저장하지 않고 DEFERRED. 다음 배치가 처음부터 다시 하되, 끝난 묶음은 S3 기록을 써서 다시 과금하지 않는다(360) |
+| GMS 응답 기록을 못 읽거나 못 씀 | 경고만 남긴다. 읽기 실패는 GMS를 부르고, 쓰기 실패는 응답을 그대로 쓴다. 공고는 실패하지 않는다 |
+| 공고당 크레딧 상한(기본 2,000 + 500 × 쪽수, `GMS_NOTICE_CREDIT_BASE`·`GMS_NOTICE_CREDIT_PER_PAGE`) 초과 | 다음 묶음을 부르기 전에 멈추고 DEFERRED. 이미 쓴 추정 크레딧은 결과에 남는다. 기록을 쓴 묶음은 세지 않아 상한은 실행 한 번에 새로 쓴 크레딧이다. 큰 공고는 배치마다 이어서 끝까지 가므로 합계는 상한을 넘을 수 있다 |
 | 다시 보내도 같은 외부 오류(400·401 등) | 그대로 올린다. 배치를 멈출지는 배치 흐름이 정한다 |
 | DB 오류 | 저장 트랜잭션 전체가 되돌아간다(228) |
 
