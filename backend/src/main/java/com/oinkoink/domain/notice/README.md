@@ -50,3 +50,8 @@
 | `application/NoticeFileService` | A10·A9. 열기 방식 규칙(`openAction`)을 근거 조립과 같이 쓴다 |
 | `application/NoticeEvidenceService` | A8과 A7·A8 공통 근거 조립(역할·쪽 표시·섹션·위치 종류) |
 | `application/FileUrlSigner`·`infrastructure/S3FileUrlSigner`·`infrastructure/config/NoticeFileConfig` | S3 GET 서명 URL(AWS SDK v2 `S3Presigner`). 버킷·리전은 `oinkoink.files.*`, 키는 SDK가 `AWS_*` 환경 변수에서 읽는다. 버킷이 비면 서명하지 않는다 |
+
+## 홈 공고 건수(A20)
+
+GET /api/me/home/notice-counts는 로그인 후 지역 코드를 반복 쿼리로 받아 접수 전·접수 중 건수를 반환한다.
+NoticeListService의 후보·지역·접수 상태 규칙을 재사용하며 판정을 호출하지 않는다. 지역 생략은 전국이고 A21·A22는 후속이다.

@@ -1,6 +1,7 @@
 package com.oinkoink.domain.notice.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -35,6 +36,7 @@ import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Recruitment;
 import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.RegionCoverage;
 import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.SupplyClassification;
 import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
+import com.oinkoink.domain.notice.presentation.NoticeSearchRequest;
 
 class NoticeListServiceTest {
 
@@ -264,6 +266,63 @@ class NoticeListServiceTest {
             .containsExactly("1순위 청약접수", "2순위 청약접수");
         assertThat(receipt.rounds()).extracting(NoticePageResponse.Round::status).containsExactly("OPEN", "UPCOMING");
         assertThat(receipt.end()).isNotNull().extracting(NoticePageResponse.DateTime::time).isEqualTo("17:00");
+    }
+
+    @Test
+    void homeCountsMatchListWithoutJudgmentAndExcludeClosedAtBoundary() {
+        when(reader.findNotices(any())).thenReturn(List.of(notice("open", "2026-11-10T18:00"),
+            notice("closed", "2026-11-02T12:00")));
+        HomeNoticeCountResponse counts = service.countHomeNotices(List.of());
+        assertThat(counts).isEqualTo(new HomeNoticeCountResponse(0, 1));
+        verify(reader).findNotices(NoticeSearchQuery.empty());
+        verifyNoInteractions(judgments);
+        assertThat(service.countNotices(new NoticeSearchRequest(
+            List.of("OPEN"), null, null, null, null, null, null, null, null, null).toQuery(), 1L).totalCount())
+            .isEqualTo(counts.openCount());
+    }
+
+    @Test
+    void homeIncludesUpcomingAndUnknownLikeListAndCountsStartBoundaryAsOpen() {
+        NoticeCandidate original = notice("base", "2026-11-10T18:00");
+        Recruitment upcoming = new Recruitment(false,
+            List.of(new ReceiptPeriod(LocalDateTime.parse("2026-11-03T09:00"),
+                LocalDateTime.parse("2026-11-10T18:00"), "", false)),
+            List.of(), List.of(), original.recruitment().amounts());
+        Recruitment unknown = new Recruitment(false, List.of(), List.of(), List.of(),
+            original.recruitment().amounts());
+        Recruitment starting = new Recruitment(false,
+            List.of(new ReceiptPeriod(LocalDateTime.parse("2026-11-02T12:00"),
+                LocalDateTime.parse("2026-11-10T18:00"), "", false)),
+            List.of(), List.of(), original.recruitment().amounts());
+        when(reader.findNotices(any())).thenReturn(List.of(
+            new NoticeCandidate("future", "future-v", original.title(), original.agency(), original.supply(),
+                original.publication(), original.regionCoverage(), upcoming, original.analysis()),
+            new NoticeCandidate("unknown", "unknown-v", original.title(), original.agency(), original.supply(),
+                original.publication(), original.regionCoverage(), unknown, original.analysis()),
+            new NoticeCandidate("starting", "starting-v", original.title(), original.agency(), original.supply(),
+                original.publication(), original.regionCoverage(), starting, original.analysis())));
+        assertThat(service.countHomeNotices(List.of())).isEqualTo(new HomeNoticeCountResponse(2, 1));
+        verifyNoInteractions(judgments);
+    }
+
+    @Test
+    void homeReturnsZerosForEmptyAndPropagatesReadFailure() {
+        when(reader.findNotices(any())).thenReturn(List.of());
+        assertThat(service.countHomeNotices(List.of())).isEqualTo(new HomeNoticeCountResponse(0, 0));
+        when(reader.findNotices(any())).thenThrow(new IllegalStateException("database unavailable"));
+        assertThatThrownBy(() -> service.countHomeNotices(List.of()))
+            .isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(judgments);
+    }
+
+    @Test
+    void homeRejectsNamesAndUnregisteredCodes() {
+        assertThatThrownBy(() -> service.countHomeNotices(List.of("서울")))
+            .isInstanceOf(InvalidNoticeFilterException.class);
+        when(reader.findRegions()).thenReturn(List.of());
+        assertThatThrownBy(() -> service.countHomeNotices(List.of("99999")))
+            .isInstanceOf(InvalidNoticeFilterException.class);
+        verifyNoInteractions(judgments);
     }
 
     private static NoticeCandidate notice(String id, String end) {

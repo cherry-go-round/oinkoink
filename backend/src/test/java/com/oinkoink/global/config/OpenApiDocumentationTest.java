@@ -40,14 +40,18 @@ class OpenApiDocumentationTest {
         JsonNode paths = document.path("paths");
         // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)
         // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
-        // + 근거·파일 4개(A7·A8·A9·A10 -301)
-        assertThat(paths.size()).isEqualTo(22);
+        // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247)
+        assertThat(paths.size()).isEqualTo(23);
         assertThat(paths.path("/api/files/{fileId}/access").path("get").path("summary").asString())
             .isEqualTo("파일 열기(A9)");
         assertThat(paths.path("/api/me/assessments/{assessmentId}/evidences").path("get").path("summary").asString())
             .isEqualTo("내 판정 근거(A7)");
         assertThat(paths.path("/api/notices/{noticeId}/selection-methods").path("get").path("summary").asString())
             .isEqualTo("선정 방식(A5)");
+        JsonNode home = paths.path("/api/me/home/notice-counts").path("get");
+        assertThat(home.path("summary").asString()).isEqualTo("홈 공고 건수(A20)");
+        assertThat(home.path("parameters").toString()).contains("region").doesNotContain("memberId");
+        assertThat(home.has("requestBody")).isFalse();
         assertThat(paths.path("/api/notices/{noticeId}/rent-conditions").path("get").path("summary").asString())
             .isEqualTo("임대조건 표(A17)");
         assertThat(paths.path("/api/me/notices/{noticeId}/my-track").path("put").path("summary").asString())

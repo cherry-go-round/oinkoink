@@ -5,6 +5,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
+import com.oinkoink.domain.notice.application.HomeNoticeCountResponse;
 import com.oinkoink.domain.notice.application.NoticeCountResponse;
 import com.oinkoink.domain.notice.application.NoticeFilterChoices;
 import com.oinkoink.domain.notice.application.NoticePageResponse;
@@ -50,6 +51,15 @@ public interface NoticeListApi {
         @AuthenticationPrincipal
         Long memberId
     );
+
+    @GetMapping("/api/me/home/notice-counts")
+    @Operation(summary = "홈 공고 건수(A20)",
+        description = "로그인 필요. region은 5자리 지역 코드이며 같은 키를 반복합니다. 생략하면 전국입니다.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "INVALID_NOTICE_FILTER")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 필요")
+    ApiResponse<HomeNoticeCountResponse> countHomeNotices(
+        @Valid @ParameterObject @ModelAttribute HomeNoticeCountRequest request);
 
     @GetMapping("/api/notices/filter-options")
     @Operation(
