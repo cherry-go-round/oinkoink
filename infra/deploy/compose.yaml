@@ -9,6 +9,8 @@ services:
     restart: unless-stopped
     environment:
       TZ: Asia/Seoul
+      # 판정 API(ai-api). 같은 oinkoink 네트워크에서 서비스 이름으로 부른다. 없으면 localhost:8000을 부른다(S15P31A303-397)
+      JUDGMENT_API_BASE_URL: http://ai-api:8000
     # 비밀값(DB 계정·S3 접근 키)은 저장소가 아니라 서버의 이 파일에만 있다 (infra/db/README.md "계정", infra/s3/README.md "접근 키 보관").
     # DB 정보가 없으면 backend가 시작하지 않으므로(S15P31A303-55) 파일이 없을 때 배포 단계에서 바로 실패하게 둔다
     env_file: /opt/oinkoink/env/backend.env
