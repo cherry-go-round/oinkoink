@@ -1,5 +1,5 @@
 // 공고 상세 데이터를 가져오는 함수.
-// 기본 시나리오(`ready`)의 A1~A6과 공고 요약·주택·일정(A14~A17)은 공통 호출 함수(`@/api/client`)를 거친다.
+// 기본 시나리오(`ready`)의 A1~A6과 공고 요약·첨부·주택·일정(A9·A10·A14~A17)은 공통 호출 함수(`@/api/client`)를 거친다.
 // mock 모드면 src/api/mocks의 응답이, 실 API 모드(EXPO_PUBLIC_USE_MOCK=false)면 서버 응답이 온다.
 // 실제 API에는 시나리오 인자가 없다. 그 밖의 시나리오는 화면 상태를 확인하는 개발용 목 데이터다.
 
@@ -9,7 +9,6 @@ import { isMockApi } from '@/api/config';
 import {
   findMockConditions,
   findMockDepositConversion,
-  findMockNoticeInfo,
   findMockRanking,
   findMockSelectionMethods,
   mockDocumentPreview,
@@ -20,9 +19,11 @@ import {
 import type {
   AnalysisResponse,
   ConditionsResponse,
+  FileAccessResponse,
   HousingUnitDetail,
   MyTrackRequest,
   MyTrackResponse,
+  NoticeFilesResponse,
   NoticeInfo,
   NoticeSchedule,
   NoticeSummaryResponse,
@@ -95,9 +96,23 @@ export async function getHousingUnit(
   };
 }
 
-/** 공고 정보 탭의 공고 정보·원문·첨부. TODO(S15P31A303-347): 공고 상세(-299)·첨부(-301) API로 바꾼다. */
+/** 공고 첨부 목록(A10 `GET /notices/{noticeId}/files`). 판정 미지원·분석 실패 공고도 목록을 준다. */
+export async function listNoticeFiles(noticeId: string): Promise<NoticeFilesResponse> {
+  return requestApi<NoticeFilesResponse>('GET', `/notices/${encodeURIComponent(noticeId)}/files`);
+}
+
+/** 파일 열기(A9 `GET /files/{fileId}/access`). 서명 주소는 5분이면 만료돼 열 때마다 부른다. */
+export async function getFileAccess(fileId: string): Promise<FileAccessResponse> {
+  return requestApi<FileAccessResponse>('GET', `/files/${encodeURIComponent(fileId)}/access`);
+}
+
+/** 공고 정보 탭. 탭만 따로 다시 시도할 수 있게 공고 요약(A14)과 첨부 목록(A10)을 함께 부른다. */
 export async function getNoticeInfo(noticeId: string): Promise<NoticeInfo> {
-  return findMockNoticeInfo(noticeId);
+  const [summary, files] = await Promise.all([
+    getAnnouncementSummary(noticeId),
+    listNoticeFiles(noticeId),
+  ]);
+  return { summary, files };
 }
 
 /** 공고 일정(A16 `GET /notices/{noticeId}/schedule`). trackId를 주면 공고 공통 일정과 그 신청 구분 일정만 온다. */

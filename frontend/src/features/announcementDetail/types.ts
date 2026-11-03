@@ -3,6 +3,7 @@
 // 화면 컴포넌트는 이 파일의 타입만 바라보고, API를 연결할 때 api.ts만 바꾼다.
 
 import type { AgencyCode, NoticeReceipt, SupplyDisplayType } from '@/features/announcements/types';
+import type { DocumentKind } from '@/features/evidence/types';
 import type { DateKey } from '@/utils/date';
 
 /** 공급 틀. 주택 탭·임대조건 표의 모양을 정한다. 단지형·호별형·물색형 */
@@ -306,38 +307,59 @@ export interface SelectionMethodsResponse {
   tracks: SelectionMethodTrack[];
 }
 
-/** 공고 정보 탭의 원문·첨부 한 줄. 열기 방식은 PDF 계열이면 앱 원문 화면, 그 밖은 내려받기다. */
-export interface NoticeAttachment {
-  id: string;
-  title: string; // '공고문 PDF', '주택목록'
-  description: string | null; // '현재 버전 · 2026.10.02'
-  openMode: 'VIEWER' | 'DOWNLOAD';
-  /** VIEWER면 원문 화면에서 열 파일 id(A9 fileId) */
-  documentId: string | null;
-  /** DOWNLOAD면 내려받을 주소 */
-  downloadUrl: string | null;
+/** 첨부 열기 방식. PDF는 앱 원문 뷰어, PDF가 아니면 내려받기, 서버가 파일을 받지 못했으면 기관 원문(A10). */
+export type NoticeOpenAction = 'PDF_VIEWER' | 'DOWNLOAD' | 'EXTERNAL_LINK';
+
+/** 실제 파일 형식(추출 `FileFormat`). */
+export type NoticeFileFormat = 'PDF' | 'HWP' | 'HWPX' | 'XLS' | 'XLSX' | 'ZIP' | 'OTHER';
+
+/** A10 `files[]` 한 줄. 화면에 보이는 문서 이름은 FE가 `kind`로 만든다. */
+export interface NoticeFile {
+  /** 문서 id. A9와 원문 뷰어에 넘긴다 */
+  fileId: string;
+  kind: DocumentKind;
+  format: NoticeFileFormat;
+  /** 기관이 붙인 분류 라벨 원문. 예: '공고문(PDF)'. 없을 수 있다 */
+  categoryLabel: string | null;
+  /** 원문 파일명 */
+  fileName: string;
+  openAction: NoticeOpenAction;
+  /** 기관 원문 주소. 늘 있다 */
+  sourceUrl: string;
+  /** 한 줄로 보이는 원본 파일(예: PDF로 바꾸기 전 HWP). 없으면 null */
+  originalFile: {
+    fileId: string;
+    format: NoticeFileFormat;
+    openAction: NoticeOpenAction;
+    sourceUrl: string;
+  } | null;
 }
 
-/**
- * 공고 정보 탭(4.2 공고 원문·첨부). 공고 상세 API(-299·-301) 계약(-316) 전 임시 모양이다.
- * 연동은 S15P31A303-347.
- */
-export interface NoticeInfo {
+/** A10 `GET /notices/{noticeId}/files` 응답. 공고의 현재 버전 문서를 기관 첨부 순서대로 준다. */
+export interface NoticeFilesResponse {
   noticeId: string;
-  agencyName: string; // 'LH'
-  agencyFullName: string; // '한국토지주택공사'
-  supplyTypeName: string;
-  noticeDate: string; // '2026.10.02'
-  regionSummary: string; // '제주 제주시 외 1곳'
-  totalHouseCount: number | null;
-  contactPhone: string | null;
-  agencyHomepageUrl: string | null;
-  /** 기관의 공식 신청 페이지. 없으면 하단 '신청하러 가기'를 누를 수 없다 */
-  applyUrl: string | null;
-  attachments: NoticeAttachment[];
-  correctionCount: number;
-  /** 이전 버전 공고문. 정정이 없으면 비어 있다 */
-  previousNoticeDocumentIds: string[];
+  /** 현재 공고 버전의 공고일. 모르면 null */
+  noticeDate: DateKey | null;
+  files: NoticeFile[];
+}
+
+/** A9 `GET /files/{fileId}/access` 응답. 서명 주소는 5분이면 만료돼 열 때마다 새로 받는다. */
+export interface FileAccessResponse {
+  fileId: string;
+  openAction: NoticeOpenAction;
+  /** 서명 주소로 열 수 있으면 true */
+  available: boolean;
+  url: string | null;
+  expiresAt: string | null;
+  unavailableReason: 'NOT_COLLECTED' | 'SIGNING_UNAVAILABLE' | null;
+  /** 열 수 없으면 이 기관 원문 주소를 연다 */
+  sourceUrl: string;
+}
+
+/** 공고 정보 탭 한 화면. 공고 요약(A14)과 첨부 목록(A10)을 묶는다. */
+export interface NoticeInfo {
+  summary: NoticeSummaryResponse;
+  files: NoticeFilesResponse;
 }
 
 /**

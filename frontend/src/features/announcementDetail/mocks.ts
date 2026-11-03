@@ -9,8 +9,9 @@ import type {
   DepositConversionMock,
   DepositConversionRule,
   EligibilityCondition,
+  FileAccessResponse,
   NoticeDocumentPreview,
-  NoticeInfo,
+  NoticeFilesResponse,
   NoticeSummaryResponse,
   PointsItem,
   RankingResponse,
@@ -815,57 +816,79 @@ export function findMockSelectionMethods(
   };
 }
 
-// 공고 정보 탭(-344) 목 데이터. 제주 청년 매입임대 공고 기준. 내려받기 주소는 기관 원문 주소로 대신한다.
+// 공고 정보 탭 첨부(A10·A9) 목 데이터. 제주 청년 매입임대 공고 기준. 열기 방식 세 가지와 원본 파일 줄을 모두 넣는다.
+const JEJU_SOURCE_URL = 'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do';
 
-/** 공고 id별 공고 정보. 목록에 없는 id로 들어와도 제주 공고 내용을 쓴다. */
-export function findMockNoticeInfo(noticeId: string): NoticeInfo {
+/** A10 첨부 목록. 목록에 없는 id로 들어와도 제주 공고 내용을 쓴다. */
+export function findMockNoticeFiles(noticeId: string): NoticeFilesResponse {
   return {
     noticeId,
-    agencyName: 'LH',
-    agencyFullName: '한국토지주택공사',
-    supplyTypeName: '매입임대',
-    noticeDate: '2026.10.02',
-    regionSummary: '제주 제주시 외 1곳',
-    totalHouseCount: 23,
-    contactPhone: '1600-1004',
-    agencyHomepageUrl: 'https://www.lh.or.kr',
-    applyUrl: LH_APPLY_URL,
-    attachments: [
+    noticeDate: '2026-10-02',
+    files: [
       {
-        id: 'notice-pdf',
-        title: '공고문 PDF',
-        description: '현재 버전 · 2026.10.02',
-        openMode: 'VIEWER',
-        documentId: JEJU_NOTICE_FILE_ID,
-        downloadUrl: null,
+        fileId: JEJU_NOTICE_FILE_ID,
+        kind: 'NOTICE',
+        format: 'PDF',
+        categoryLabel: '공고문(PDF)',
+        fileName: '제주청년매입임대_입주자모집공고문.pdf',
+        openAction: 'PDF_VIEWER',
+        sourceUrl: JEJU_SOURCE_URL,
+        originalFile: {
+          fileId: 'DOC-mock-notice-hwp',
+          format: 'HWP',
+          openAction: 'EXTERNAL_LINK',
+          sourceUrl: JEJU_SOURCE_URL,
+        },
       },
       {
-        id: 'house-list',
-        title: '주택목록',
-        description: 'XLSX · 내려받기',
-        openMode: 'DOWNLOAD',
-        documentId: null,
-        downloadUrl: LH_APPLY_URL,
+        fileId: 'DOC-mock-house-list',
+        kind: 'HOUSE_LIST',
+        format: 'XLSX',
+        categoryLabel: '주택목록',
+        fileName: '공급주택목록.xlsx',
+        openAction: 'DOWNLOAD',
+        sourceUrl: JEJU_SOURCE_URL,
+        originalFile: null,
       },
       {
-        id: 'forms',
-        title: '제출양식',
-        description: 'HWP · 내려받기',
-        openMode: 'DOWNLOAD',
-        documentId: null,
-        downloadUrl: LH_APPLY_URL,
+        fileId: 'DOC-mock-form',
+        kind: 'FORM',
+        format: 'HWP',
+        categoryLabel: '제출서류 양식',
+        fileName: '제출서류_양식.hwp',
+        openAction: 'DOWNLOAD',
+        sourceUrl: JEJU_SOURCE_URL,
+        originalFile: null,
       },
       {
-        id: 'appendix',
-        title: '첨부파일',
-        description: '별표·Q&A',
-        openMode: 'DOWNLOAD',
-        documentId: null,
-        downloadUrl: LH_APPLY_URL,
+        fileId: 'DOC-mock-catalog',
+        kind: 'OTHER',
+        format: 'PDF',
+        categoryLabel: '단지 카탈로그',
+        fileName: '단지카탈로그.pdf',
+        openAction: 'EXTERNAL_LINK',
+        sourceUrl: JEJU_SOURCE_URL,
+        originalFile: null,
       },
     ],
-    correctionCount: 0,
-    previousNoticeDocumentIds: [],
+  };
+}
+
+// 서명할 수 없는 파일(양식)을 하나 두어 「앱에서 열 수 없는 파일」 흐름을 볼 수 있게 한다.
+const UNSIGNABLE_FILE_ID = 'DOC-mock-form';
+
+/** A9 파일 열기. 목 서명 주소 대신 기관 원문 주소를 돌려준다. */
+export function findMockFileAccess(fileId: string): FileAccessResponse {
+  const file = findMockNoticeFiles('').files.find((candidate) => candidate.fileId === fileId);
+  const available = fileId !== UNSIGNABLE_FILE_ID;
+  return {
+    fileId,
+    openAction: file?.openAction ?? 'DOWNLOAD',
+    available,
+    url: available ? JEJU_SOURCE_URL : null,
+    expiresAt: available ? '2026-10-28T09:05:00+09:00' : null,
+    unavailableReason: available ? null : 'SIGNING_UNAVAILABLE',
+    sourceUrl: JEJU_SOURCE_URL,
   };
 }
 
