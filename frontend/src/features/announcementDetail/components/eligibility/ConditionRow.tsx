@@ -21,7 +21,8 @@ interface ConditionRowProps {
 
 /**
  * 신청 자격 목록의 한 줄(Figma `746:1306` 조건 줄). 누르면 그 자리에서 펼친다.
- * [입력하기]가 붙은 줄은 펼치지 않고 줄 전체가 입력으로 이어진다.
+ * [입력하기]가 붙은 줄은 펼치지 않고 이름 부분과 [입력하기] 버튼 모두 입력으로 이어진다.
+ * 이때 버튼 안에 버튼이 들어가지 않도록(웹 `<button>` 중첩) 이름 부분과 오른쪽 버튼을 나란히 둔다.
  */
 export function ConditionRow({
   name,
@@ -35,11 +36,27 @@ export function ConditionRow({
   const isExpandable = !onPress && Boolean(details);
 
   function handlePress() {
-    if (onPress) {
-      onPress();
-    } else if (isExpandable) {
+    if (isExpandable) {
       setIsExpanded((previous) => !previous);
     }
+  }
+
+  const nameColumn = (
+    <View style={styles.nameColumn}>
+      <Text style={[styles.name, isMuted && styles.mutedName]}>{name}</Text>
+      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+    </View>
+  );
+
+  if (onPress) {
+    return (
+      <View style={styles.row}>
+        <Pressable accessibilityRole="button" onPress={onPress} style={styles.namePressable}>
+          {nameColumn}
+        </Pressable>
+        <View style={styles.trailing}>{trailing}</View>
+      </View>
+    );
   }
 
   return (
@@ -50,10 +67,7 @@ export function ConditionRow({
         onPress={handlePress}
         style={styles.row}
       >
-        <View style={styles.nameColumn}>
-          <Text style={[styles.name, isMuted && styles.mutedName]}>{name}</Text>
-          {caption ? <Text style={styles.caption}>{caption}</Text> : null}
-        </View>
+        {nameColumn}
         <View style={styles.trailing}>
           {trailing}
           {isExpandable ? (
@@ -75,6 +89,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: fineSpacing[10],
     paddingVertical: spacing[12],
+  },
+  // [입력하기] 줄의 이름 부분. 줄 높이만큼 눌리도록 위아래로 늘린다.
+  namePressable: {
+    flex: 1,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
   },
   nameColumn: {
     flex: 1,
