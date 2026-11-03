@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import com.oinkoink.domain.notice.application.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.NoticeSummaryResponse;
 import com.oinkoink.domain.notice.application.RecruitUnitsResponse;
 import com.oinkoink.domain.notice.application.RentConditionsResponse;
@@ -245,4 +246,12 @@ public interface NoticeDetailApi {
         @Pattern(regexp = ID_PATTERN)
         String noticeId
     );
+
+    @GetMapping("/api/notices/{noticeId}/rent-conditions/{rentConditionId}/conversion")
+    @Operation(summary = "보증금 전환 예상 금액(A18)",
+        description = "선택 가능한 보증금 단계를 한 번에 계산합니다. 입력·결과를 저장하지 않습니다. "
+            + "conversionRuleId를 A8 CONVERSION_RULE subjectId로 사용합니다.")
+    ApiResponse<DepositConversionResponse> getConversion(
+        @PathVariable("noticeId") @Pattern(regexp = ID_PATTERN) String noticeId,
+        @PathVariable("rentConditionId") @Pattern(regexp = ID_PATTERN) String rentConditionId);
 }

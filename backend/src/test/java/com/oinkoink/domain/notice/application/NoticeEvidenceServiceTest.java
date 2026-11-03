@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.EvidencesResponse.Item;
 import com.oinkoink.domain.notice.application.NoticeFilesResponse.FileItem;
+import com.oinkoink.domain.notice.domain.ConversionDirection;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
@@ -39,6 +40,30 @@ class NoticeEvidenceServiceTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Autowired
+    private NoticeQuery noticeQuery;
+
+    @Test
+    void conversionRulesReadSupportingJsonAndLinkCurrentNoticeEvidence() {
+        var version = noticeQuery.findCurrentVersion(JEJU).orElseThrow();
+        var rules = noticeQuery.findConversionRules(version.noticeVersionId(),
+            java.util.Objects.requireNonNull(version.ruleRevision()));
+        assertThat(rules).hasSize(1);
+        var rule = rules.getFirst();
+        assertThat(rule.direction()).isEqualTo(ConversionDirection.DEPOSIT_INCREASE);
+        assertThat(rule.target().kind().name()).isEqualTo("NOTICE");
+        assertThat(rule.target().ref()).isEqualTo("NV-M08-1");
+        assertThat(rule.annualRate()).isEqualByComparingTo("0.06");
+        assertThat(rule.rounding().source()).isEqualTo("FLOOR_WON");
+        assertThat(rule.restricted()).isFalse();
+        assertThat(rule.limit()).isNotNull();
+        assertThat(java.util.Objects.requireNonNull(rule.limit()).numericValue()).isEqualByComparingTo("0.6");
+        assertThat(evidenceService.getNoticeEvidences(JEJU, "CONVERSION_RULE", "CV-M08-deposit-up").items())
+            .extracting(Item::evidenceId).containsExactly("C-b40127b8-0020");
+        assertThatThrownBy(() -> evidenceService.getNoticeEvidences("N-SH428", "CONVERSION_RULE", "CV-M08-deposit-up"))
+            .isInstanceOf(EvidenceSubjectNotFoundException.class);
+    }
 
     @Test
     void filesKeepAttachmentOrderAndOpenAction() {

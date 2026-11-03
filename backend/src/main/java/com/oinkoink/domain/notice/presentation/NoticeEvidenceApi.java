@@ -110,7 +110,8 @@ public interface NoticeEvidenceApi {
     @GetMapping("/api/notices/{noticeId}/evidences")
     @Operation(
         summary = "공고 근거(A8)",
-        description = "사용자 판정과 무관한 공고 자체의 근거입니다. subjectType은 TRACK·SELECTION_METHOD(subjectId=trackId)·"
+        description = "사용자 판정과 무관한 공고 자체의 근거입니다. subjectType은 CONVERSION_RULE(subjectId=conversionRuleId)·"
+            + "TRACK·SELECTION_METHOD(subjectId=trackId)·"
             + "RENT_CONDITION(subjectId=A17 rentConditionId). 항상 현재 공고 버전입니다."
     )
     @ApiResponses({

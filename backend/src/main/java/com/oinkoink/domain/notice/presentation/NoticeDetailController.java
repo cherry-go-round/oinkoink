@@ -3,6 +3,8 @@ package com.oinkoink.domain.notice.presentation;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.oinkoink.domain.notice.application.DepositConversionResponse;
+import com.oinkoink.domain.notice.application.DepositConversionService;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
 import com.oinkoink.domain.notice.application.NoticeSelectionService;
 import com.oinkoink.domain.notice.application.NoticeSummaryResponse;
@@ -20,11 +22,14 @@ public class NoticeDetailController implements NoticeDetailApi {
 
     private final NoticeDetailService noticeDetailService;
     private final NoticeSelectionService noticeSelectionService;
+    private final DepositConversionService conversionService;
 
     public NoticeDetailController(NoticeDetailService noticeDetailService,
-        NoticeSelectionService noticeSelectionService) {
+        NoticeSelectionService noticeSelectionService,
+        DepositConversionService conversionService) {
         this.noticeDetailService = noticeDetailService;
         this.noticeSelectionService = noticeSelectionService;
+        this.conversionService = conversionService;
     }
 
     @Override
@@ -51,5 +56,11 @@ public class NoticeDetailController implements NoticeDetailApi {
     @Override
     public ApiResponse<SelectionMethodsResponse> getSelectionMethods(String noticeId) {
         return ApiResponse.success(noticeSelectionService.getSelectionMethods(noticeId));
+    }
+
+    @Override
+    public ApiResponse<DepositConversionResponse> getConversion(
+        String noticeId, String rentConditionId) {
+        return ApiResponse.success(conversionService.getConversion(noticeId, rentConditionId));
     }
 }
