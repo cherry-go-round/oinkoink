@@ -29,6 +29,7 @@ import {
 } from '../location';
 import type { EvidenceItem, EvidenceSubject } from '../types';
 import { EvidenceQuoteCard } from './EvidenceQuoteCard';
+import { EvidenceQuoteText } from './EvidenceQuoteText';
 import { SheetRowCard } from './SheetRowCard';
 
 interface EvidenceSheetProps {
@@ -154,7 +155,7 @@ export function EvidenceSheet({
                       />
                     )}
                   </View>
-                  <Text style={styles.choiceQuote}>{item.quote}</Text>
+                  <EvidenceQuoteText quote={item.quote} style={styles.choiceQuote} />
                 </Pressable>
               );
             })}

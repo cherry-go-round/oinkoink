@@ -156,7 +156,9 @@ const MOCK_EVIDENCES: Record<string, EvidenceList> = {
       document: NOTICE_DOCUMENT,
       pageLabel: '3',
       sectionLabel: '소득·자산 기준표',
-      quote: '소득: 월 4,576,036원 이하\n총자산: 25,100만 원 이하 · 자동차: 4,542만 원 이하',
+      // 실제 추출처럼 표를 마크다운 표로 담는다. 시트에는 표 안내 문구로 보인다.
+      quote:
+        '3순위 소득·자산 기준\n| 순위 | 소득기준 | 자산기준 |\n| --- | --- | --- |\n| 3순위 | 월 4,576,036원 이하 | 총자산 25,100만 원 이하 |',
       location: {
         precision: 'TABLE_ROW',
         pageIndex: 2,
