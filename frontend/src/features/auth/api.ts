@@ -7,6 +7,8 @@ import type {
   KakaoAuthorizeUrlResponse,
   KakaoLoginRequest,
   KakaoLoginResponse,
+  PasswordLoginRequest,
+  PasswordLoginResponse,
   SignupRequest,
   TokenResponse,
 } from './types';
@@ -20,6 +22,11 @@ export async function getKakaoAuthorizeUrl(): Promise<string> {
 /** 카카오 인가 코드로 로그인한다. 신규 회원이면 가입용 토큰을 받는다. */
 export function loginWithKakao(request: KakaoLoginRequest): Promise<KakaoLoginResponse> {
   return requestApi<KakaoLoginResponse>('POST', '/auth/kakao/login', { body: request });
+}
+
+/** 시연용 테스트 계정의 아이디·비밀번호로 로그인한다. 틀리면 401(LOGIN_FAILED). */
+export function loginWithPassword(request: PasswordLoginRequest): Promise<PasswordLoginResponse> {
+  return requestApi<PasswordLoginResponse>('POST', '/auth/login', { body: request });
 }
 
 /** Refresh 토큰으로 Access·Refresh 토큰을 다시 받는다(회전). */

@@ -16,6 +16,16 @@ export interface KakaoLoginRequest {
   deviceId?: string;
 }
 
+/** `POST /auth/login` 요청(`PasswordLoginRequest`). 시연용 테스트 계정만 아이디·비밀번호가 있다. */
+export interface PasswordLoginRequest {
+  loginId: string;
+  password: string;
+  deviceId?: string;
+}
+
+/** `POST /auth/login` 응답. 카카오 로그인의 기존 회원 응답과 같다. */
+export type PasswordLoginResponse = Extract<KakaoLoginResponse, { status: 'AUTHENTICATED' }>;
+
 /** `POST /auth/kakao/login` 응답(`KakaoLoginResponse`). 상태에 따라 채워지는 필드가 다르다. */
 export type KakaoLoginResponse =
   | {
