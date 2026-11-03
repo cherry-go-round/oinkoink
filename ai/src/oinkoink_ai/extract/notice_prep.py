@@ -238,8 +238,11 @@ def _find_tier(title: str) -> str | None:
     """계층 제목이면 계층 이름(번호 제외), 아니면 None.
 
     "○○ 계층" 꼴, 또는 번호 붙은 제목("4-5 고령자")에 대상 낱말·"수급자"가 있고 "자격"·"공급"이
-    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다).
+    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다). 서류 제목은 대상 이름이
+    들어 있어도 계층이 아니다("■ 사회취약계층 입증서류", 341).
     """
+    if "서류" in title:
+        return None
     if match := _TIER.search(title):
         return _TIER_NUMBER.sub("", match.group(1)).strip() or None
     match = _NUMBERED_TIER.match(title)

@@ -127,7 +127,8 @@ def apply_validation_statuses(
     """규칙마다 validation_status·failure_reasons를 단다(스키마 4.6, 결정 62).
 
     실패가 걸린 규칙과, 미해결 참조가 나온 조항을 근거(또는 그 규칙이 쓰는 세대범위의 근거)로 쓴
-    규칙은 UNRESOLVED다. 다른 객체는 그대로 둔다.
+    규칙은 UNRESOLVED다. 엔진이 계산할 규칙이 법령 별표를 인용한 행을 근거로 쓰면, 그 내용이 있어야
+    계산될 수 있어 EXTERNAL_DEPENDENCY로 둔다(341). 다른 객체는 그대로 둔다.
     """
     reasons_by_key: dict[str, set[FailureReason]] = {}
     for failure in failures:
@@ -143,6 +144,10 @@ def apply_validation_statuses(
         evidence = [*rule.evidence_clause_ids, *scope_evidence.get(rule.household_scope_id, [])]
         if {_CHILD_SUFFIX.sub("", cid) for cid in evidence} & unresolved_sources:
             reasons.add(FailureReason.REF_UNRESOLVED)
+        if rule.method == JudgmentMethod.ENGINE and bundle.law_ref_clause_ids.intersection(
+            rule.evidence_clause_ids
+        ):
+            reasons.add(FailureReason.EXTERNAL_DEPENDENCY)
         if reasons:
             rule = rule.model_copy(
                 update={

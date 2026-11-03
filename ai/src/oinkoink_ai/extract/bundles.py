@@ -61,13 +61,20 @@ _DEFINITION_IS = re.compile(
     r"[*＊※·\s]*([가-힣]{2,8}(?:\s?수)?)는\s.{0,40}?(?:포함하여\s*산정|말합니다|을\s*말한다)"
 )
 _ROMAN = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ"
+_APPENDIX = re.compile(r"별표\s*(\d+)")
 _REF_PATTERNS = [
-    (re.compile(r"별표\s*(\d+)"), "별표"),
+    (_APPENDIX, "별표"),
     (re.compile(r"붙임\s*(\d+)"), "붙임"),
     (re.compile(rf"(?:Q\s*&\s*A|질의\s*응답)(?:\s*([{_ROMAN}]+\s*-\s*\d+))?"), "Q&A"),
     (re.compile(r"(\d{1,3})\s*쪽"), "쪽"),
     (re.compile(r"공고문\s*\(([^)]{2,40})\)\s*(?:을|를)?\s*참고"), "절 이름"),
 ]
+# 공고문 안에서 찾을 수 없는 별표(341): 「공공주택 특별법 시행규칙」 별표3처럼 법령을 가리키는 말
+_LAW_BEFORE_APPENDIX = re.compile(r"(?:」|시행령|시행규칙|특별법|법률)\s*[\[(]?\s*$")
+# 조항이 별표·붙임 자신의 제목으로 시작할 때 그 앞에 오는 글자(341): "[붙임1] 주택 소유여부…"
+_APPENDIX_MARK_BEFORE = re.compile(r"^[\s\[(<〈【]*$")
+# 위 꼴이라도 뒤에 이 말이 오면 다른 별표·붙임을 가리키는 문장이다: "별표 3의 기준을 따릅니다"
+_APPENDIX_REF_AFTER = re.compile(r"^[\s\])>〉】]*(?:의|에|을|를|와|과|및|참고|참조)")
 # 데이터 묶음 중 뽑는 절(230): 일정·임대조건·공급. 서류 절은 S15P31A303-286이 뽑는다
 _DATA_TARGET_TITLE = re.compile(
     r"일정|임대\s*조건|임대료|보증금|임대\s*대상|공급\s*(?:개요|현황|대상|호수)|모집\s*지역|지원\s*한도"
@@ -183,6 +190,7 @@ class Bundle:
     clause_ids: list[str]  # 본문 블록(하위 항목·표 행은 evidence_ids에)
     attachments: list[Attachment] = field(default_factory=list)
     unresolved_refs: list[UnresolvedRef] = field(default_factory=list)
+    law_ref_clause_ids: frozenset[str] = frozenset()  # 법령 별표를 직접 인용한 조항·표 행(341)
     text: str = ""  # LLM에 넣는 렌더링 본문
     evidence_ids: frozenset[str] = frozenset()  # 근거로 쓸 수 있는 조항 id
     skip_reason: str | None = None  # 226이 조건 추출을 하지 않는 이유. None이면 추출 대상
@@ -616,16 +624,38 @@ def _attach_references(
                 add(cid, f"명시 참조 {kind} {target}")
             if not found:
                 bundle.unresolved_refs.append(UnresolvedRef(kind, target, why, source_id))
+    sources = {*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)}
+    bundle.law_ref_clause_ids = frozenset(
+        clause_id
+        for clause_id, clause in index.clauses.items()
+        if (clause_id in sources or clause.parent_clause_id in sources)
+        and _cites_law_appendix(clause.text)
+    )
+
+
+def _cites_law_appendix(text: str) -> bool:
+    return any(_LAW_BEFORE_APPENDIX.search(text[: m.start()]) for m in _APPENDIX.finditer(text))
 
 
 def _find_explicit_refs(text: str) -> list[tuple[str, str]]:
     refs = []
     for pattern, kind in _REF_PATTERNS:
         for match in pattern.finditer(text):
+            if kind in ("별표", "붙임") and _is_not_notice_appendix_ref(
+                text[: match.start()], text[match.end() :]
+            ):
+                continue
             target = re.sub(r"\s+", "", match.group(1)) if match.group(1) else ""
             if (kind, target) not in refs:
                 refs.append((kind, target))
     return refs
+
+
+def _is_not_notice_appendix_ref(before: str, after: str) -> bool:
+    """법령의 별표이거나 그 조항 자신의 제목이면 공고문 안에서 찾을 참조가 아니다."""
+    if _LAW_BEFORE_APPENDIX.search(before):
+        return True
+    return bool(_APPENDIX_MARK_BEFORE.match(before) and not _APPENDIX_REF_AFTER.match(after))
 
 
 def _resolve_ref(

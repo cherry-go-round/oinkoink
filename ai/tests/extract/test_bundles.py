@@ -1,5 +1,7 @@
 """묶기(P3 ①②·P4): 제주 청년매입 공고문 + Q&A 응답 원본과 작은 가짜 조항으로 본다."""
 
+import pytest
+
 from oinkoink_ai.extract import build_bundles, relabel_clause_kinds
 from oinkoink_ai.extract.bundles import SELECTION_BUNDLE_ID
 from oinkoink_ai.schema.codes import ClauseKind, DocumentKind
@@ -136,6 +138,59 @@ def test_unfound_appendix_and_same_page_footnote(make_clause, make_document) -> 
     assert [(a.clause_id, a.reason) for a in bundle.attachments] == [
         ("C-aaaaaaaa-0003", "같은 쪽 각주")
     ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "「공공주택 특별법 시행규칙」 별표3 제1호 가목부터 마목까지",  # 341 공주 배점표
+        "「장애인복지법 시행규칙」[별표1] 장애인의 장애 정도",
+        "공공주택 특별법 시행규칙 별표 3에 해당하는 사람",
+        "[붙임1] 주택 소유여부 확인 방법 및 판정기준",  # 조항 자신의 제목
+        "별표 2 주택소유 판정기준",
+    ],
+)
+def test_law_appendix_and_own_title_are_not_refs(make_clause, make_document, text: str) -> None:
+    clauses = [make_clause("C-aaaaaaaa-0001", text + " " + "가" * 300, ["■ 자격"])]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert not bundle.unresolved_refs
+
+
+def test_law_appendix_is_marked_by_row(make_clause, make_document) -> None:
+    """341: 법령 별표를 인용한 행만 표시한다. 같은 표의 다른 행은 표시하지 않는다."""
+    path = ["■ 배점기준"]
+    law = "「공공주택 특별법 시행규칙」 별표3 제1호에 해당하는 자 : 3점"
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001", f"| 항목 |\n| 한부모가족 : 3점 |\n| {law} |" + "가" * 300, path
+        ),
+        make_clause(
+            "C-aaaaaaaa-0001-r001", "한부모가족 : 3점", path, parent_clause_id="C-aaaaaaaa-0001"
+        ),
+        make_clause("C-aaaaaaaa-0001-r002", law, path, parent_clause_id="C-aaaaaaaa-0001"),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert bundle.law_ref_clause_ids == {"C-aaaaaaaa-0001", "C-aaaaaaaa-0001-r002"}
+    assert not bundle.unresolved_refs
+
+
+@pytest.mark.parametrize(
+    ("text", "ref"),
+    [
+        ("산정방법 별표 1을 봅니다.", ("별표", "1")),  # "방법"의 "법"은 법령이 아니다
+        ("별표 3의 기준을 따릅니다.", ("별표", "3")),  # 조항 첫머리여도 가리키는 문장이다
+        ("[붙임2] 참조", ("붙임", "2")),
+    ],
+)
+def test_notice_appendix_refs_stay(
+    make_clause, make_document, text: str, ref: tuple[str, str]
+) -> None:
+    clauses = [make_clause("C-aaaaaaaa-0001", text + " " + "가" * 300, ["■ 자격"])]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert [(r.kind, r.target) for r in bundle.unresolved_refs] == [ref]
 
 
 def test_appendix_document_resolves_reference(make_clause, make_document) -> None:

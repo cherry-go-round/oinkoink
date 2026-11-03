@@ -110,6 +110,16 @@ def test_sh_tier_headings_without_tier_word(make_clause, make_document) -> None:
     ]
 
 
+def test_document_title_with_tier_word_is_not_tier(make_clause, make_document) -> None:
+    """341 공주 국민임대: 서류 제목의 "계층"으로 경로를 만들지 않는다."""
+    title = "■ 사회취약계층 입증서류 (해당자만 제출)"
+    clauses = [make_clause("C-aaaaaaaa-0001", "수급자 증명서", ["9. 제출서류", title])]
+    prep = build_notice_prep(make_document(clauses), _meta("국민임대 입주자 모집"))
+
+    [track] = prep.apply_tracks
+    assert track.natural_key == "OTHER|GENERAL|DEFAULT|국민임대입주자모집"
+
+
 def test_title_without_target_word_is_other(make_clause, make_document) -> None:
     clauses = [make_clause("C-aaaaaaaa-0001", "모집공고일은 2026.10.02", [])]
     prep = build_notice_prep(make_document(clauses), _meta("2026년 2차 매입임대 모집"))

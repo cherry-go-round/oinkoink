@@ -1,6 +1,7 @@
 """LLM 출력 → 스키마 객체: 키를 id로 바꾸기, 조건식 검사, 근거 id 검사, 상태 달기."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -228,6 +229,29 @@ def test_household_scope_with_unresolved_reference_marks_rules(bundle) -> None:
 
     assert final.validation_status == ValidationStatus.UNRESOLVED
     assert final.failure_reasons == [FailureReason.REF_UNRESOLVED]
+
+
+def test_rule_citing_law_appendix_by_method(bundle) -> None:
+    """341: 엔진 규칙은 법령 내용이 필요할 수 있어 확인 필요, 자가확인 규칙은 통과."""
+    law_bundle = replace(bundle, law_ref_clause_ids=frozenset({"C-aaaaaaaa-0003-r001"}))
+    self_check = _rule(
+        method="SELF_CHECK",
+        condition_json="",
+        household_scope_key="",
+        self_check_question="수급자에 해당합니까?",
+        scope_unit_kind="NONE",
+        scope_unit_value="",
+    )
+
+    def _finish(rule: LLMRule):
+        extraction = _extraction(rule, scope_evidence=("C-aaaaaaaa-0003",))
+        converted = convert_extraction(extraction, law_bundle, notice_version_id=NV)
+        return apply_validation_statuses(converted, [], law_bundle).rules[0]
+
+    engine = _finish(_rule())
+    assert engine.validation_status == ValidationStatus.UNRESOLVED
+    assert engine.failure_reasons == [FailureReason.EXTERNAL_DEPENDENCY]
+    assert _finish(self_check).validation_status == ValidationStatus.PASSED
 
 
 def test_self_check_rule_has_no_condition(bundle) -> None:
