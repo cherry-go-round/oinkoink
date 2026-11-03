@@ -51,6 +51,9 @@ else
   #   서버의 docker.sock을 공유하는 방식은 쓰지 않는다:
   #   - setup-server.sh가 Docker 포트 기본 바인딩을 127.0.0.1로 바꿔서, 테스트 DB 포트에 job이 접속하지 못함
   #   - 테스트 컨테이너가 개발 서버의 실제 서비스(DB 등)와 같은 Docker에 섞임
+  # pull policy if-not-present: 기본값 always는 job마다 이미지가 바뀌었는지 Docker Hub에 확인해 준비가 느리고(be-test 22초),
+  #   Docker Hub가 느리거나 요청 제한에 걸리면 job이 실패한다. 서버에 있는 이미지를 쓰고, 새 버전은 사람이 받는다
+  #   (infra/deploy/README.md "검사 Runner 이미지 pull 정책")
   gitlab-runner register --non-interactive \
     --url "$GITLAB_URL" \
     --token "$RUNNER_TOKEN" \
@@ -59,6 +62,7 @@ else
     --limit "$CHECK_LIMIT" \
     --docker-image alpine:latest \
     --docker-privileged \
+    --docker-pull-policy if-not-present \
     --docker-volumes /cache
   unset RUNNER_TOKEN
 fi
