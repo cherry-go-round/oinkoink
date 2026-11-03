@@ -1,22 +1,24 @@
-# S15P31A303-286 — 서류요건·전환 기준 추출
+# S15P31A303-286 — 서류요건·공고 행동·중복 제한·전환 기준 추출
 
 ## 티켓·완료 기준
 
 - 티켓: https://ssafy.atlassian.net/browse/S15P31A303-286
-- 브랜치: `feat/S15P31A303-286-doc-conversion`. 337 머지 전에 337 끝 위에서 시작했고, 머지 뒤 develop으로 옮겼다
-- 티켓 완료 기준 중 이 계획이 맡는 것:
-  - [ ] `doc_requirement`를 뽑는다(서류명·단계·발급 기준·대상 조건·증빙하는 규칙 `supports_rule_ids`·양식 `form_ref`)
-  - [ ] `conversion_rule`(보증금·월세 전환 기준)을 뽑는다
-  - [ ] 공고 단위 마무리 P6b ⑥ 양식 연결
+- 브랜치: `feat/S15P31A303-286-doc-conversion`. 서류·전환 기준은 커밋해 push했다(`ada0c9c`). 나머지를 같은 브랜치에 더한다
+- 티켓 완료 기준:
+  - [x] `doc_requirement`를 뽑는다(서류명·단계·발급 기준·대상 조건·증빙하는 규칙 `supports_rule_ids`·양식 `form_ref`). 브랜치에 있고 머지 전이다
+  - [ ] `notice_action`을 뽑고 기한을 일정(`schedule_item`)에 잇는다
+  - [ ] `duplicate_restriction`을 뽑는다(제한 코드·비교 기준·해제 시점). 규칙 추출 지시의 "중복 제한(230)" 처리를 이 객체로 옮긴다
+  - [x] `conversion_rule`(보증금·월세 전환 기준)을 뽑는다. 브랜치에 있고 머지 전이다
+  - [ ] 공고 단위 마무리 P6b ⑥ 양식 연결(했다)·⑦ 공고 행동·중복 제한 합치기
   - [ ] LH 공고로 실제 실행해 DB에 넣는다(실행 전 크레딧 확인)
   - [ ] 리뷰와 대상 브랜치 Merge
-- **나누는 것:** `notice_action`, `duplicate_restriction`, P6b ⑦은 새 티켓으로 옮긴다(열린 질문 1).
+- **범위 변경(11/03):** 처음에는 공고 행동·중복 제한을 새 티켓으로 나누려 했으나, 사용자 결정으로 286에서 마저 구현한다.
 
 ## 왜 필요한가
 
-서류 탭과 보증금 전환 카드는 화면이 있는데 데이터가 없다. BE 서류 API(187), 전환 계산 API(314), FE 연동(346)이 이 객체를 기다린다. 저장소 표(`document_requirement`)와 `supporting_objects_json.conversion_rule`, 스키마는 이미 있다. 추출만 비어 있다.
+서류 탭과 보증금 전환 카드는 화면이 있는데 데이터가 없다. BE 서류 API(187), 전환 계산 API(314), FE 연동(346)이 이 객체를 기다린다. 공고 행동은 단계별 할 일과 기한(`procedure_guidance`)에, 중복 제한은 신청 이력 검토(`multiple_housing_applications_restriction`, 188·311·312)에 쓴다. 저장 표와 스키마는 이미 있다. 추출만 비어 있다.
 
-**중복 제한을 나누는 이유:** 조건 지시의 "중복 제한(230)" 처리를 옮겨야 해서 규칙을 다시 뽑고 평가해야 한다. 서류·전환은 조건 지시를 건드리지 않아, 합격한 규칙 기록을 그대로 재생할 수 있다.
+**조건 지시를 고치지 않는다.** 처음에는 중복 제한을 옮기려면 규칙을 다시 뽑아야 한다고 봤다. 조건 지시는 이미 중복 제한을 규칙으로 뽑지 않고 `unextracted`에 남긴다. 그래서 그 지시는 그대로 두고 별도 호출로 원문을 읽으면 된다. 합격한 규칙 기록을 그대로 재생하고, 재추출·재평가가 필요 없다.
 
 ## 확인한 것 (0크레딧)
 
@@ -27,6 +29,11 @@
 | 빠지는 묶음 | 전북 B12 "1순위 대상자 추가 입증서류"는 조건 묶음이다. SH B41 "심사서류 제출안내"도 조건 묶음이다 |
 | 전환 문장 위치 | 데이터 묶음(제주 B03, 전북 B02, SH B09). 제주 전환 한도는 Q&A 문서(묶음 밖)에도 있다 |
 | 출력 형식 | 조건·데이터 출력은 GMS grammar 상한에 닿아 있다. 칸을 더하지 못해 따로 불러야 한다(230 선정방식과 같음) |
+| 중복 제한 문장 | 개인정보·동의서·서류 절을 빼면 제주 593자, 청년 전세 119자, 든든 242자, 전북 121자, 김제 6,672자. 제주는 Q&A(-0019)에 "서류 제출 뒤 동일 유형 타 공고 신청 불가"가 있다 |
+| 공고 행동 문장 | 같은 조건으로 제주 14,275자, 청년 전세 2,134자, 든든 1,401자, 전북 8,929자, 김제 14,597자. 어림 문형이라 표가 통째로 들어온다 |
+| 이미 있는 규칙 | 규칙 원문에 "중복"이 있는 것: 제주 B01-01, 든든 B01-01, 김제 B01-03. 같은 공고 안 중복 신청 무효는 다른 신청과 대조하는 제한이 아니라 그대로 둔다 |
+| API 명세 A18 | `rounding`은 "공고에 없으면 `FLOOR_WON`"이다. 지금은 `NOT_STATED`를 저장해 계약과 다르다 |
+| 쓰는 곳 | BE·FE 코드에서 두 객체를 읽는 곳은 아직 없다(마이그레이션뿐) |
 
 ## 설계
 
@@ -36,60 +43,79 @@
 | 서류 호출 | 묶음마다 `extract_documents`. 출력은 `LLMDocExtraction`. 자주 안 쓰는 칸은 `detail_json` 한 칸에 담는다 | grammar 상한. 선정방식과 같은 방식 |
 | 묶음 id | 서류 묶음 기록은 `DOC-<묶음>` | 재생이 묶음 id로 찾는다. 같은 묶음을 서류와 규칙으로 부르는 전북 B12가 겹치지 않게 |
 | 전환 호출 | 공고당 1회 `extract_conversion_rules`. 묶음은 공고문·첨부에서 전환 문형 조항을 모은다(1.2만 자 상한). 문형이 없으면 부르지 않는다 | 선정방식 묶음과 같은 방식. Q&A의 한도까지 읽는다 |
+| 중복 제한 호출 | 공고당 1회 `extract_duplicate_restrictions`, 묶음 `DUPLICATE`. 공고문·첨부에서 문형 조항을 모으되 동의서·서류 절은 뺀다. 문형이 없으면 부르지 않는다 | 제주처럼 Q&A에만 있는 제한을 읽는다. "중복입주 확인" 같은 동의서 문구를 거른다 |
+| 공고 행동 호출 | 공고당 1회 `extract_notice_actions`, 묶음 `ACTIONS`. 같은 방식으로 모으고 1.2만 자 상한을 둔다 | 절차 문장이 안내 묶음 여러 곳에 흩어져 있다 |
+| 같은 공고 안 중복 신청 | 중복 제한으로 내지 않는다. 다른 신청·선정·계약과 대조하는 제한만 낸다 | 코드 5개(`DOC_SUBMITTED` 등)가 다른 신청과의 대조만 뜻한다. "전부 무효"는 이미 규칙이다 |
+| `same_type_product_keys` | 비워 두고 `same_type_source_text`에 원문을 남긴다 | LLM이 상품 키를 모른다. 틀린 키는 비교 범위를 틀리게 한다 |
+| 공고 행동 기한 | P6b ⑦이 행동 종류 → 일정 종류로 잇는다(`DOC_SUBMIT`→`DOC_SUBMIT`, `CONTRACT_NOTICE`→`CONTRACT`, `HOUSE_SEARCH`→`HOUSE_SEARCH_DEADLINE`, `MOVE_IN_WAIT_NOTICE`→`MOVE_IN`). 경로가 맞는 일정이 하나일 때만 잇는다 | 날짜를 새로 뽑지 않는다. 일정은 이미 있다 |
+| 공고 행동 서류 | `DOC_SUBMIT` 행동의 `doc_requirement_ids`는 단계와 경로가 맞는 서류로 채운다 | 같은 이유 |
+| 예비자 연결 | `RESERVE_HOLD` 제한의 `waitlist_selection_method_id`는 선정방식이 하나일 때만 잇는다 | 경로가 여럿이면 어느 것인지 원문으로 정하기 어렵다 |
+| 합치기 | 같은 natural_key는 합치고, 내용이 다르면 해시를 붙인다. 중복 제한은 비교 범위 문구만 다르면 공고문 문구로 한 행에 합치고 `source_conflict=true`로 둔다. 다른 칸이 다르면 해시를 붙이고 켠다 | `notice_data`와 같은 방식. 제주 공고문과 Q&A가 실제로 범위를 다르게 말한다 |
+| 남은 실패 | 공고 행동·중복 제한은 `UNRESOLVED`와 `failure_reasons`를 달아 남긴다 | 스키마 결정 59. 행을 지우면 안내가 사라진다 |
+| `rounding` 기본값 | 원문에 없으면 `FLOOR_WON`으로 바꾼다. 지시·호출은 그대로이고 변환만 고친다 | 명세 A18 계약. 재호출이 필요 없다 |
 | `supports_rule_ids` | LLM은 `supports_topic_codes`를 낸다. P6b가 같은 경로의 규칙 id로 푼다. 못 찾으면 비우고 기록한다 | 규칙 id는 다른 호출에서 알 수 없다 |
 | `form_ref` | P6b ⑥. 서류명·`[별지 제N호]`로 문서를 찾는다. 확실할 때만 넣는다 | 틀린 양식 연결보다 없는 게 낫다 |
 | 대상 조건 | 있으면 조건식(`required_if`). 컬럼으로 표현 못 하면 비우지 않고 `SELF_CHECK` 또는 `UNSUPPORTED`와 `reason_text` 원문 | 비우면 "모든 신청자"가 된다. 개인화 서류가 틀린다 |
-| 검증 뒤 남은 실패 | 서류는 `UNRESOLVED`로 남기고, 전환 기준은 버린다 | 서류는 빠지면 놓치고, 전환 기준은 틀리면 금액이 틀린다 |
+| 검증 뒤 남은 실패(서류·전환) | 서류는 `UNRESOLVED`로 남기고, 전환 기준은 버린다 | 서류는 빠지면 놓치고, 전환 기준은 틀리면 금액이 틀린다 |
 | 숫자 대조 | 전환 이율·한도·발급 일수는 근거 원문과 대조한다(`validate_data_values`와 같은 방식) | 잘못된 금액 계산을 막는다 |
-| 재생 | `run-local --replay`는 그대로 쓴다. 새 묶음만 `--live` | 규칙·데이터 기록이 그대로다. 평가 점수가 바뀌지 않아야 한다 |
+| 재생 | `run-local --replay`는 그대로 쓴다. 새 묶음만 `--live` | 규칙·데이터·서류 기록이 그대로다. 평가 점수가 바뀌지 않아야 한다 |
 
 판정 엔진은 이 객체를 쓰지 않는다. 판정 결과는 바뀌지 않아야 한다.
 
 ## 할 일 — 파일 단위
 
-- `ai/src/oinkoink_ai/extract/bundles.py`: 서류 묶음 판별, 전환 묶음 만들기.
-- `ai/src/oinkoink_ai/extract/llm_models.py`: `LLMDocExtraction`, `LLMConversionExtraction`.
-- `ai/src/oinkoink_ai/extract/prompts.py`: 서류·전환 지시. 조건·데이터 지시는 고치지 않는다. 그래도 `PROMPT_VERSION`은 올린다.
-- `ai/src/oinkoink_ai/extract/convert_docs.py`(새 파일): 출력 → `DocRequirement`·`ConversionRule`.
-- `ai/src/oinkoink_ai/extract/rules.py`: `extract_documents`, `extract_conversion_rules`.
-- `ai/src/oinkoink_ai/validate/notice_docs.py`(새 파일): 경로 맞추기, `supports_rule_ids`, `form_ref`, 같은 서류 합치기, natural_key, 숫자 대조.
-- `ai/src/oinkoink_ai/worker/pipeline.py`: 호출과 결과 연결. 크레딧 한도에 포함한다.
-- `ai/tests/extract/`, `ai/tests/validate/`, `ai/tests/worker/`: 묶음 판별(SH B58·든든 B05 제외, 전북 B12 포함), 변환, 규칙 연결, 양식 연결, 숫자 대조, 파이프라인, 저장 왕복.
-- `ai/src/oinkoink_ai/extract/README.md`, `validate/README.md`: 설명.
-- `docs/result/ai/S15P31A303-286-doc-conversion.md`: 공고별 서류 수, 전환 기준 원문 대조, 쓴 크레딧, 남은 것.
+끝난 것: 서류·전환 기준과 P6b ⑥(`ada0c9c`). 아래는 남은 것이다.
+
+- `ai/src/oinkoink_ai/extract/bundles.py`: `DUPLICATE`, `ACTIONS` 묶음 만들기.
+- `ai/src/oinkoink_ai/extract/llm_models.py`: `LLMDuplicateExtraction`, `LLMNoticeActionExtraction`.
+- `ai/src/oinkoink_ai/extract/prompts.py`: 중복 제한·공고 행동 지시(`286-v3`). 조건·데이터·선정방식·서류·전환 지시는 고치지 않는다.
+- `ai/src/oinkoink_ai/extract/convert_docs.py`: 출력 → `DuplicateRestriction`·`NoticeAction`. `rounding` 기본값.
+- `ai/src/oinkoink_ai/extract/rules.py`: `extract_duplicate_restrictions`, `extract_notice_actions`.
+- `ai/src/oinkoink_ai/validate/notice_docs.py`: P6b ⑦(경로, 기한·서류·선정방식 연결, 합치기, natural_key, `source_order`).
+- `ai/src/oinkoink_ai/worker/pipeline.py`: 호출과 결과 연결, 처리 기록.
+- `ai/tests/extract/test_doc_extract.py`, `ai/tests/validate/test_notice_docs.py`, `ai/tests/worker/test_pipeline.py`: 묶음(동의서 문구 제외, Q&A 포함), 변환, 코드값 오류, 연결(하나일 때만), 합치기, 파이프라인.
+- `ai/src/oinkoink_ai/extract/README.md`, `validate/README.md`, `worker/README.md`: 설명.
+- `docs/result/ai/S15P31A303-286-doc-conversion.md`: 공고별 수, 원문 대조, 쓴 크레딧, 남은 것.
 
 ## 검증 — 단계 → 확인 방법
 
-1. 코드 검사 → `uv run pytest`, `ruff check`, `ruff format --check`, 로컬 PostgreSQL `-m db`(저장 코드 경로를 처음 탄다).
-2. 묶음 확인(0크레딧) → 6개 공고의 서류·전환 묶음과 글자 수 표. 재생이 그대로인지 본다.
-3. 재생(0크레딧) → 규칙·평가 점수가 337과 같음.
-4. 표본 실호출(크레딧, 실행 전 확인받음) → 제주 서류 묶음 2개 + 전환 1회. 약 900크레딧. 원문과 눈으로 대조해 지시를 고친다. 먼저 grammar 거절 여부를 본다(거절은 과금되지 않는다).
+1. 코드 검사 → `uv run pytest`, `ruff check`, `ruff format --check`, 임시 PostgreSQL `-m db`.
+2. 묶음 확인(0크레딧) → 5개 공고의 `DUPLICATE`·`ACTIONS` 조항과 글자 수. 동의서 문구가 없는지 본다.
+3. 재생(0크레딧) → 규칙·일정·서류·전환이 앞 결과와 같음(`rounding` 기본값만 다름).
+4. 표본 실호출(크레딧, 실행 전 확인받음) → 제주 `DUPLICATE`·`ACTIONS`. 약 320크레딧. 원문과 눈으로 대조해 지시를 고친다. 먼저 grammar 거절 여부를 본다.
 5. 전체 실호출(크레딧, 실행 전 확인받음) → 아래 표.
-6. 재적재 → 337과 같은 방식으로 새 차수. 서버에서 되읽어 서류 수가 같은지 본다.
+6. 임시 DB 저장·되읽기 → 5개 공고 모두 원본과 같음.
+7. 재적재 → 337과 같은 방식으로 새 차수. 서버에서 되읽어 수가 같은지 본다.
 
-| 공고 | 서류 묶음 | 글자 수 | 추정 크레딧 |
+### 남은 크레딧 어림
+
+| 공고 | `DUPLICATE` 글자 수 | `ACTIONS` 글자 수 | 추정 크레딧 |
 | --- | --- | --- | --- |
-| 제주(표본 2회, 끝남) | B10·B11 | 5,024 | 1,170 + 1,473 |
-| 청년 전세 | B07 | 2,618 | 약 730 |
-| 전북 | B11·B12 | 2,545 | 약 800 |
-| 든든 | B06 | 2,872 | 약 790 |
-| 김제 | B12~B15 | 12,380 | 약 3,350 |
-| 전환 기준(전북 1회) | 1,751자 | | 약 120 |
-| **남은 합계** | | 20,415 | **약 5,800**(재추출이 나면 약 8,500 이내) |
+| 제주(표본, 끝남) | 756 | 7,545 | 475 |
+| 청년 전세 | 200 | 2,868 | 약 270 |
+| 든든 | 333 | 1,969 | 약 260 |
+| 전북 | 239 | 5,633 | 약 330 |
+| 김제 | 4,298 | 6,732 | 약 575 |
+| **남은 합계** | | | **약 1,435**(재추출이 나면 약 2,200 이내) |
 
-계산은 제주 286-v2 실측이다(11/02): 호출당 약 95크레딧 + 글자당 약 0.24크레딧. 서류 25건에 입력 14,495·출력 11,000토큰, 추정 1,390크레딧. 전환 기준 83크레딧. SH(서류 9,724자 + 전환 8,033자)는 337 2단계와 함께 한다.
+계산은 제주 실측이다(11/03). `DUPLICATE` 입력 3,294·출력 1,106토큰 176크레딧, `ACTIONS` 입력 9,029·출력 1,188토큰 299크레딧. 지시가 어림보다 토큰이 많아 호출당 `DUPLICATE` 약 46, `ACTIONS` 약 30크레딧이고, 글자당 약 0.02~0.03크레딧이다. 제주 전체 추정은 어림 320의 약 1.5배였다.
 
-표본에서 나온 것(286-v2로 고침): 단계가 모두 APPLY, "본인 또는 부모" 서류를 본인 컬럼으로 씀, 표 밖 공통 안내("공고일 이후 발급")가 묶음에 없음, 공고문 안 양식 제목을 못 찾음.
+표본 원문 대조: 제한 코드·해제 시점이 스키마 예시와 같다. 공고문과 Q&A가 비교 범위를 다르게 말해 한 행으로 합치고 `source_conflict`를 켰다.
+
+### 지금까지 쓴 크레딧
+
+서류·전환 기준에 추정 8,197크레딧(제주 표본 2회 2,643, 나머지 4개 공고 5,554). 실제 차감액은 대조 전이다. 표본에서 고친 것(286-v2): 단계가 모두 APPLY, "본인 또는 부모" 서류를 본인 컬럼으로 씀, 표 밖 공통 안내("공고일 이후 발급")가 묶음에 없음, 공고문 안 양식 제목을 못 찾음.
 
 ## 하지 않을 것
 
-- `notice_action`, `duplicate_restriction`, P6b ⑦ → 새 티켓(열린 질문 1).
 - 조건 묶음 지시·규칙 재추출, 판정 엔진 변경.
-- BE 서류 API(187), 계산 API(314), FE 연동(346), 개인화 서류 계약(320).
+- `same_type_product_keys`를 채우는 것(설계 표).
+- `target_restriction`(보증금 완화제도 적용자는 증액만 가능). 1차는 안내만이고 판정 엔진 대상이 아니다(명세 A18). 필요해지면 별도로 한다.
+- BE 서류 API(187), 계산 API(314), 중복신청 검토(188·311·312), FE 연동(346), 개인화 서류 계약(320).
 - 서류 평가셋을 판정 개방 기준에 넣기. 서류는 원문 대조로 본다.
 - SH·GH 추출.
 
 ## 열린 질문
 
-1. **티켓을 나눠도 될까요?** 추천: 286은 서류·전환으로 좁히고, `notice_action`·`duplicate_restriction`·P6b ⑦은 새 티켓. 311·312(BE 중복 제한 안내)의 연결도 새 티켓으로 옮긴다. Jira를 고쳐야 한다.
+1. **중복 제한 코드 뜻을 지영·석호님과 맞춰야 한다.** 코드 5개의 정의는 스키마 3.2 P28·P29 기준으로 지시에 적는다. 구현을 막지는 않지만, 188의 판정 방식과 다르면 지시를 고쳐 다시 호출해야 한다.
 2. **서류 개인화 칸을 BE·FE와 맞춰야 한다.** `required_if`, `supports_rule_ids`, `reason_text`가 187·320 계약에 맞는지 가은·은진님께 확인한다. 구현을 막지는 않지만, 칸이 다르면 재추출 없이 변환으로 맞출 수 있게 원문을 남긴다.
