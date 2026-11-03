@@ -27,6 +27,7 @@ import com.oinkoink.domain.notice.domain.DepositConversionRule.Rounding;
 import com.oinkoink.domain.notice.domain.DepositConversionRule.RoundingPolicy;
 import com.oinkoink.domain.notice.domain.DepositConversionRule.Target;
 import com.oinkoink.domain.notice.domain.DepositConversionRule.TargetKind;
+import com.oinkoink.domain.notice.domain.JeonseTable;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
@@ -56,6 +57,66 @@ public class JdbcNoticeQuery implements NoticeQuery {
         join housing.notice n on n.notice_id = nv.notice_id
         left join housing.supply_type_mapping m on m.supply_type_mapping_id = n.supply_type_mapping_id
         """;
+
+    @Override
+    public List<JeonseTable> findJeonseTables(long versionId, int revision) {
+        List<JeonseTable> tables = new ArrayList<>();
+        for (JsonNode table : readSupportingObjects(versionId, revision).path("lookup_table")) {
+            if (!DISPLAY_TABLE_KINDS.contains(text(table, "table_kind", ""))) {
+                continue;
+            }
+            List<JeonseTable.Axis> axes = new ArrayList<>();
+            for (JsonNode axis : table.path("axes")) {
+                axes.add(new JeonseTable.Axis(text(axis, "name", ""),
+                    mapper.convertValue(axis.path("values"), new TypeReference<List<String>>() { })));
+            }
+            tables.add(new JeonseTable(text(table, "table_kind", ""),
+                text(table, "natural_key", ""), axes,
+                mapper.convertValue(table.path("cells"), new TypeReference<Map<String, Object>>() { }),
+                text(table, "unit", ""),
+                mapper.convertValue(table.path("evidence_clause_ids"), new TypeReference<List<String>>() { })));
+        }
+        return List.copyOf(tables);
+    }
+
+    @Override
+    public List<RentCondition> findJeonseRentConditions(long versionId, int revision, String region) {
+        return jdbcClient.sql("""
+                select t.source_rent_condition_id, u.source_recruit_unit_id, c.source_apply_track_id,
+                       t.source_house_id, t.payload_json
+                from housing.rental_terms t
+                left join housing.recruitment_unit u on u.recruit_unit_id = t.recruit_unit_id
+                left join housing.housing_application_category c on c.apply_track_id = t.apply_track_id
+                where t.notice_version_id = :versionId and t.rule_revision = :revision
+                  and (t.payload_json->>'attach_kind' = 'NOTICE' or split_part(u.natural_key, '|', 1) = :region)
+                order by t.rent_condition_id
+                """)
+            .param("versionId", versionId).param("revision", revision).param("region", region)
+            .query((rs, rowNum) -> toRentCondition(rs)).list();
+    }
+
+    @Override
+    public Optional<String> findJeonseTrackKey(long versionId, int revision, String trackId) {
+        return jdbcClient.sql("""
+                select natural_key from housing.housing_application_category
+                where notice_version_id = :versionId and rule_revision = :revision
+                  and source_apply_track_id = :trackId
+                """).param("versionId", versionId).param("revision", revision).param("trackId", trackId)
+            .query(String.class).optional();
+    }
+
+    @Override
+    public int countJeonseEvidence(long versionId, int revision, String rentId, List<String> tableIds) {
+        Set<String> ids = new java.util.HashSet<>(tableIds);
+        ids.addAll(jdbcClient.sql("""
+                select s.source_clause_id from housing.evidence_link e
+                join housing.source_evidence s on s.clause_id = e.clause_id
+                where e.notice_version_id = :versionId and e.rule_revision = :revision
+                  and e.owner_kind = 'rent_condition' and e.source_owner_id = :rentId
+                """).param("versionId", versionId).param("revision", revision).param("rentId", rentId)
+            .query(String.class).list());
+        return ids.size();
+    }
 
     private final JdbcClient jdbcClient;
     private final JsonMapper mapper = JsonMapper.builder().build();

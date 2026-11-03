@@ -41,6 +41,17 @@ class SecurityConfigTest {
     private JwtProperties jwtProperties;
 
     @Test
+    void jeonseRequiresAuthenticationAndValidTokenReachesController() throws Exception {
+        String path = "/api/notices/N-absent/jeonse-estimate";
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.issueAccessToken(1L))
+                .param("trackId", "AT-1").param("regionClass", "CAPITAL")
+                .param("householdSize", "1").param("jeonseAmount", "50000000"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOTICE_NOT_FOUND"));
+    }
+
+    @Test
     void conversionRequiresAuthenticationAndValidTokenReachesController() throws Exception {
         String path = "/api/notices/N-absent/rent-conditions/RC-1/conversion";
         mockMvc.perform(get(path)).andExpect(status().isUnauthorized());

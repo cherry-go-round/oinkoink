@@ -2641,6 +2641,19 @@ GET /notices/{noticeId}/jeonse-estimate
 
 FE는 「공고 산식 기준 · 예상 금액」을 붙인다.
 
+### BE 구현 범위(-314)
+
+- 실제 경로는 `/api/notices/{noticeId}/jeonse-estimate`, 응답은 `ApiResponse.data` 안에 들어간다. 로그인하지 않으면 401, 없는 공고는 404 `NOTICE_NOT_FOUND`다.
+- Query 4개는 필수다. `householdSize`·`jeonseAmount`는 양수이며 금액은 long 원 단위다. 문법/타입/양수 검증 실패는 400이다.
+- 현재 공고 버전·공개 규칙 차수의 SEARCH 데이터만 계산한다. 현재 차수에 없는 신청 구분, 표에 없는 지역·가구원 수, 모호한 중복 기준은 200 `CRITERIA_MISSING`이다. 이때 금액·금리·절사 필드는 null, 근거 수는 0이다.
+- 신청 구분의 `natural_key` 경로와 같은 기준표만 사용한다. 임대조건은 공고 공통 또는 모집단위 `natural_key` 지역이 regionClass와 같은 행 중 신청 구분이 같거나 공통이고 `applies_if_key=ALL`, `value_status=PRESENT`, `rent_structure=SUPPORT_LIMIT`인 단일 행이다.
+- 지역 값은 실제 추출 축 그대로 쓴다. `region`/`region_class`, `occupants`/`household_size`, `support_amount`, `track_id`/`apply_track_id` 축을 지원한다. 샘플의 기타 도 지역은 `PROVINCE`이며 `OTHER`로 바꾸지 않는다. `n+`는 n 이상, 금리 구간 `a-b`는 a 초과 b 이하(샘플 원문 기준)다.
+- 기본 본인 부담은 임대조건 `deposit`, KRW 단위 `SELF_PAYMENT` 표가 있으면 그 값을 사용한다. 지원 원금 = min(지원 한도, 전세금 − 기본 본인 부담), 최종 본인 부담 = 전세금 − 지원 원금이다. 금리는 `percent` 단위 표에서 지원 원금 구간으로 고른다.
+- 현재 지원 산식은 `amount_basis_note`에 적힌 `(전세보증금 - 임대보증금) × 연이율 ÷ 12` 형식이다. 설명 문자열을 코드로 실행하지 않는다. 지원 원금 × 연이율 ÷ 12를 십진수로 계산한 뒤 최종 월 금액에만 절사를 적용한다.
+- 절사 기준도 `amount_basis_note`에서 읽는다. 원/10원/100원 미만 절사 또는 원 미만 반올림과 대응 코드 `FLOOR_WON`·`FLOOR_10_WON`·`FLOOR_100_WON`·`ROUND_WON`을 지원한다. 누락이면 임의 기본값을 쓰지 않는다. 미지원 산식·단위·축·별도 우대 조건도 `CRITERIA_MISSING`이다.
+- 근거 수는 사용한 기준표의 근거 ID와 임대조건 `evidence_link`의 근거 ID를 합쳐 중복을 제거한다. 입력·결과는 저장하지 않는다.
+- 실제 청년 전세임대 샘플에는 절사 기재가 없어 `CRITERIA_MISSING`이다. 절사 기준을 보충한 가상 데이터로 정상 계산을 검증하며, 실제 공고 원 단위 대조와 별도 우대 조건 계산은 아직 완료하지 않았다.
+
 ### A19 추가 확인
 
 | 확인 사항 | 담당 |
