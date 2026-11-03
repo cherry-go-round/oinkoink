@@ -292,10 +292,21 @@ deploy-ai:
   stage: deploy
   tags: [deploy]
   rules:
-    # AI 검사 job과 같은 조건에서 배포 파일만 더한다. 백엔드·FE만 바뀐 머지에서는 AI를 재시작하지 않는다
+    # 이미지에 들어가는 파일(ai/Dockerfile의 COPY 대상)과 배포 파일이 바뀌었을 때만 배포한다.
+    # ai/tests·ai/eval·.gitlab-ci.yml만 바뀐 머지에서 ai-worker를 교체하면 돌고 있던 배치가 끊긴다 (S15P31A303-388)
+    # COPY 대상을 바꾸면 이 목록도 함께 바꾼다
     - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
       exists: [ai/Dockerfile]
-      changes: [ai/**/*, infra/deploy/deploy-ai.sh, infra/deploy/ai-compose.yaml, .gitlab-ci.yml]
+      changes:
+        - ai/src/**/*
+        - ai/pyproject.toml
+        - ai/uv.lock
+        - ai/.python-version
+        - ai/README.md
+        - ai/Dockerfile
+        - ai/.dockerignore
+        - infra/deploy/deploy-ai.sh
+        - infra/deploy/ai-compose.yaml
   # 이미지는 저장소의 ai/에서 직접 빌드하므로 앞 job의 artifact가 필요 없다
   dependencies: []
   interruptible: false

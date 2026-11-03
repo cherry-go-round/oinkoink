@@ -21,8 +21,30 @@ https://oinkoink.kr/api 에 새 버전 반영
 ```
 
 - 배포 job은 **develop에 push됐고** `backend/`·`infra/deploy/deploy-backend.sh`·`infra/deploy/compose.yaml`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다. MR·작업 브랜치에서는 생기지 않는다.
-- 배포는 한 번에 하나씩 순서대로 실행된다(`resource_group: dev-server`). 배포 도중에는 취소되지 않는다.
+- 배포는 한 번에 하나씩, 먼저 머지된 것부터 실행된다(`resource_group: dev-server`). 배포 도중에는 취소되지 않는다. 자세한 동작은 [배포 순서와 오래된 배포 차단](#배포-순서와-오래된-배포-차단).
 - GitLab **Operate → Environments → dev**에 배포 기록이 남는다.
+
+## 배포 순서와 오래된 배포 차단
+
+머지가 연달아 일어나면 먼저 머지된 파이프라인의 배포 job이 검사 때문에 늦게 도착할 수 있다. 배포 스크립트는 job이 체크아웃한 커밋으로 이미지를 빌드하므로, 늦게 실행된 옛 job이 최신 버전을 덮어쓸 수 있다(2026-11-03 dev-ai가 275 이전 버전으로 돌아간 일, S15P31A303-388). 아래 두 GitLab 설정이 이를 막는다. 둘 다 yml이 아니라 프로젝트 설정이다.
+
+| 설정 | 값 | 하는 일 | 확인·변경 |
+| --- | --- | --- | --- |
+| `dev-server` resource_group의 `process_mode` | `oldest_first` | 같이 기다리는 배포 job을 오래된 파이프라인부터 실행한다. 마지막에 실행되는 job이 가장 최신 커밋이 된다 | 아래 API |
+| Prevent outdated deployment jobs | 켜짐 | job이 대기열에 들어갈 때 같은 환경에 더 새 배포가 이미 끝났으면 job을 실패 처리한다 | Settings → CI/CD → General pipelines |
+
+```bash
+# 확인: 로그인된 브라우저에서 열면 된다
+https://lab.ssafy.com/api/v4/projects/s15-final%2FS15P31A303/resource_groups/dev-server
+
+# 변경 (Maintainer, 내 PC의 Git Bash. PowerShell은 curl.exe)
+# 토큰은 api 권한·짧은 만료로 만들고, 저장소·채팅에 남기지 않고 쓴 뒤 Revoke 한다
+curl --request PUT --header "PRIVATE-TOKEN: <토큰>" "https://lab.ssafy.com/api/v4/projects/s15-final%2FS15P31A303/resource_groups/dev-server?process_mode=oldest_first"
+```
+
+- 기본값 `unordered`에서는 대기 중인 job의 실행 순서가 정해지지 않는다. 오래된 job이 대기열에 먼저 들어가 차단 검사를 통과한 뒤, 더 새 job보다 늦게 실행될 수 있다.
+- 차단된 job은 빨간불로 끝나고 서비스는 최신 버전 그대로다. 다시 실행하지 않는다.
+- **옛 버전으로 되돌릴 때 옛 배포 job을 재시도하지 않는다.** 재시도는 차단을 통과할 수 있어, 이후 다른 배포와 순서가 꼬인다. develop에 되돌림 커밋을 머지하거나, 각 절의 되돌리기 방법으로 서버에 남은 이전 이미지를 띄운다([수동 배포·되돌리기](#수동-배포되돌리기-서버), [AI 배포](#ai-배포)의 "특정 버전으로 되돌리기"). 배포 스크립트에 태그만 넘기면 지금 checkout한 코드로 다시 빌드하므로 되돌리기가 되지 않는다.
 
 ## 구성
 
@@ -189,7 +211,10 @@ deploy-ai job                           배포용 Runner (resource_group: dev-se
   5. 최근 3개를 제외한 옛 이미지 삭제
 ```
 
-- job은 **develop에 push됐고** `ai/`·`infra/deploy/deploy-ai.sh`·`infra/deploy/ai-compose.yaml`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다.
+- job은 **develop에 push됐고** 이미지에 들어가는 파일(`ai/src/`·`ai/pyproject.toml`·`ai/uv.lock`·`ai/.python-version`·`ai/README.md`·`ai/Dockerfile`·`ai/.dockerignore`)이나 `infra/deploy/deploy-ai.sh`·`infra/deploy/ai-compose.yaml`이 바뀌었을 때만 생긴다.
+  - `ai/tests/`·`ai/eval/`·`.gitlab-ci.yml`만 바뀐 머지에서는 생기지 않는다. ai-worker를 교체하면 돌고 있던 배치가 끊기기 때문이다(S15P31A303-388). 검사(`ai-lint`·`ai-build`·`ai-test`)는 그대로 돈다.
+  - `ai/Dockerfile`의 COPY 대상을 바꾸면 `.gitlab-ci.yml` `deploy-ai`의 `changes` 목록도 함께 바꾼다.
+  - `.gitlab-ci.yml`의 `deploy-ai` 정의만 바꾼 머지는 자동 배포되지 않는다. 바로 반영해야 하면 서버에서 `bash infra/deploy/deploy-ai.sh`를 수동 실행한다.
 - GitLab **Operate → Environments → dev-ai**에 배포 기록이 남는다.
 - **ai-worker 진입점이 아직 없다**(`python -m oinkoink_ai.worker`, S15P31A303-229에서 생김). 그 전에는 "진입점이 아직 없어 대기합니다" 로그 한 줄을 남기고 대기 상태로 떠 있다. -229가 머지되면 다시 배포되면서 진입점이 실행된다. 이때 `ai-worker.env`에 값이 빠져 있으면 worker가 시작하자마자 꺼져 4단계에서 실패하고 대기 버전으로 되돌아간다.
 
