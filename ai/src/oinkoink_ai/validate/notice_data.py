@@ -29,9 +29,13 @@ from pydantic import BaseModel
 
 from oinkoink_ai.extract.notice_prep import NoticePrep
 from oinkoink_ai.extract.rules import DataExtraction
-from oinkoink_ai.schema.codes import SupplyClass, ValueStatus
+from oinkoink_ai.schema.codes import ScheduleEvent, SupplyClass, ValueStatus
 from oinkoink_ai.schema.models import (
     ApplyTrack,
+    ConversionRule,
+    DocRequirement,
+    DuplicateRestriction,
+    NoticeAction,
     RecruitUnit,
     RentCondition,
     ScheduleItem,
@@ -67,6 +71,10 @@ class NoticeData:
     rent_conditions: list[RentCondition] = field(default_factory=list)
     schedule_items: list[ScheduleItem] = field(default_factory=list)
     selection_methods: list[SelectionMethod] = field(default_factory=list)
+    doc_requirements: list[DocRequirement] = field(default_factory=list)  # notice_docs가 채운다
+    conversion_rules: list[ConversionRule] = field(default_factory=list)
+    duplicate_restrictions: list[DuplicateRestriction] = field(default_factory=list)
+    notice_actions: list[NoticeAction] = field(default_factory=list)
     marks: list[str] = field(default_factory=list)
 
 
@@ -192,6 +200,9 @@ class _Finisher:
     def finish_schedule(self, item: ScheduleItem) -> ScheduleItem:
         track = self.resolve_common_track(item.schedule_item_id)
         parts = [item.event.value, item.applies_if_key]
+        if item.event == ScheduleEvent.OTHER:
+            # 코드 없는 일정끼리 키가 같으면 한쪽이 버려진다(전북 "대상주택 게시"·"주택열람")
+            parts.append("".join(item.source_label.split()).replace("|", ""))
         return item.model_copy(
             update={
                 "apply_track_id": track.apply_track_id if track else None,
@@ -211,9 +222,17 @@ class _Finisher:
         return track
 
 
-def _merge_same_keys[T: (SupplyAllocation, RentCondition, ScheduleItem)](
-    objects: list[T], id_field: str, report: NoticeData
-) -> list[T]:
+def _merge_same_keys[
+    T: (
+        SupplyAllocation,
+        RentCondition,
+        ScheduleItem,
+        DocRequirement,
+        ConversionRule,
+        DuplicateRestriction,
+        NoticeAction,
+    )
+](objects: list[T], id_field: str, report: NoticeData) -> list[T]:
     """같은 natural_key: 내용이 같으면 앞의 것에 근거를 합치고, 다르면 뒤의 것에 해시를 붙인다."""
     kept: list[T] = []
     first_by_key: dict[str, int] = {}

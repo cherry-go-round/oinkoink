@@ -2,7 +2,8 @@
 
 단계 코드는 각 폴더에 있고 여기는 순서와 실패 처리만 맡는다(worker/README.md).
 - 추출은 조건 묶음(규칙·세대범위·값참조표), 데이터 묶음(모집단위·공급 배정·임대조건·일정, 230),
-  선정방식 묶음(공고당 1개, 230) 순서대로 부른다. 크레딧 상한은 모두 합쳐 본다.
+  선정방식 묶음(공고당 1개, 230), 서류 절, 전환 기준·중복 제한·공고 행동 묶음(공고당 1개씩, 286)을
+  부른다. 크레딧 상한은 모두 합쳐 본다.
 - 공고문 파싱 실패 → FAILED 차수로 저장한다(processing_failure_detail). 이전 차수·버전은 그대로다.
   공고문이 아닌 문서(Q&A·별표)의 파싱 실패는 그 문서만 빼고 계속한다(그 문서를 가리키는 참조는
   REF_UNRESOLVED가 된다).
@@ -31,13 +32,24 @@ from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract import (
     SourceDocument,
     build_bundles,
+    extract_conversion_rules,
     extract_data_objects,
+    extract_documents,
+    extract_duplicate_restrictions,
+    extract_notice_actions,
     extract_rules,
     extract_selection_methods,
 )
-from oinkoink_ai.extract.bundles import SELECTION_BUNDLE_ID, relabel_clause_kinds
+from oinkoink_ai.extract.bundles import (
+    ACTIONS_BUNDLE_ID,
+    CONVERSION_BUNDLE_ID,
+    DOC_BUNDLE_PREFIX,
+    DUPLICATE_BUNDLE_ID,
+    SELECTION_BUNDLE_ID,
+    relabel_clause_kinds,
+)
 from oinkoink_ai.extract.notice_prep import NoticeMeta, NoticePrep, build_notice_prep
-from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction
+from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction, DocExtraction
 from oinkoink_ai.parse.document import DocumentParseError, ParseResult, UpstageParser
 from oinkoink_ai.parse.document import parse_document as parse_document_with_upstage
 from oinkoink_ai.schema.codes import (
@@ -68,9 +80,10 @@ from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.notice_store import SavedRevision
 from oinkoink_ai.store.object_store import RAW_EXTENSIONS, ObjectStore, build_raw_key
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
-from oinkoink_ai.validate.checks import create_data_validator
+from oinkoink_ai.validate.checks import create_data_validator, create_doc_validator
 from oinkoink_ai.validate.finalize import BundleValidation
 from oinkoink_ai.validate.notice_data import NoticeData, finish_notice_data
+from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
 
 logger = logging.getLogger(__name__)
@@ -238,6 +251,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     bundles = build_bundles(notice, related)
     validate = create_bundle_validator(sources)
     validate_data = create_data_validator(sources)
+    validate_docs = create_doc_validator(sources)
     index = ClauseIndex(sources)
     track_lines = [f"{t.natural_key}: {t.source_label}" for t in prep.apply_tracks]
     credit_limit = deps.find_credit_limit(sum(r.page_count or 0 for _, r in parsed))
@@ -245,6 +259,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
 
     validations: list[BundleValidation] = []
     data_results: list[DataExtraction] = []
+    doc_results: list[DocExtraction] = []
     selections: list[tuple[SelectionMethod, str]] = []
     track_labels: dict[str, str] = {}
     track_hints: dict[str, str] = {}  # 규칙 id → 묶음 제목 경로(P6b 경로 맞추기 보조)
@@ -271,6 +286,58 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             ]
             report["bundles"].append(_describe_selection_bundle(chosen))
             _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, chosen)
+            continue
+        if bundle.bundle_id.startswith(DOC_BUNDLE_PREFIX):
+            docs = extract_documents(
+                bundle,
+                llm=deps.llm,
+                model=deps.model,
+                notice_version_id=version_id,
+                validate=validate_docs,
+                track_lines=track_lines,
+                max_attempts=deps.max_attempts,
+            )
+            spent += docs.est_credits
+            doc_results.append(docs)
+            report["bundles"].append(_describe_doc_bundle(docs))
+            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            continue
+        if bundle.bundle_id == CONVERSION_BUNDLE_ID:
+            docs = extract_conversion_rules(
+                bundle,
+                llm=deps.llm,
+                model=deps.model,
+                notice_version_id=version_id,
+                validate=validate_docs,
+                max_attempts=deps.max_attempts,
+            )
+            spent += docs.est_credits
+            doc_results.append(docs)
+            report["bundles"].append(_describe_doc_bundle(docs))
+            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            continue
+        if bundle.bundle_id in (DUPLICATE_BUNDLE_ID, ACTIONS_BUNDLE_ID):
+            if bundle.bundle_id == DUPLICATE_BUNDLE_ID:
+                docs = extract_duplicate_restrictions(
+                    bundle,
+                    llm=deps.llm,
+                    model=deps.model,
+                    notice_version_id=version_id,
+                    max_attempts=deps.max_attempts,
+                )
+            else:
+                docs = extract_notice_actions(
+                    bundle,
+                    llm=deps.llm,
+                    model=deps.model,
+                    notice_version_id=version_id,
+                    track_lines=track_lines,
+                    max_attempts=deps.max_attempts,
+                )
+            spent += docs.est_credits
+            doc_results.append(docs)
+            report["bundles"].append(_describe_doc_bundle(docs))
+            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
             continue
         if bundle.clause_kind == ClauseKind.DATA:
             data = extract_data_objects(
@@ -310,6 +377,14 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     finished = validate_notice_extraction(validations, track_labels, prep, track_hints)
     notice_data = finish_notice_data(data_results, selections, prep)
     all_clauses = [clause for _, r in parsed for clause in r.clauses]
+    finish_notice_docs(
+        doc_results,
+        notice_data,
+        rules=finished.rules,
+        documents=[*documents, *source.extra_documents],
+        clauses=all_clauses,
+        prep=prep,
+    )
     clauses = relabel_clause_kinds(all_clauses, bundles)
     result = _build_result(source, documents, clauses, prep, finished, notice_data)
     report.update(
@@ -324,6 +399,10 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
                 "selection_method",
                 "rent_condition",
                 "schedule_item",
+                "doc_requirement",
+                "conversion_rule",
+                "duplicate_restriction",
+                "notice_action",
             )
         },
         notice_marks=[*finished.marks, *notice_data.marks],
@@ -397,7 +476,11 @@ def _build_result(
         household_scope=finished.household_scopes,
         lookup_table=finished.lookup_tables,
         rent_condition=data.rent_conditions,
+        conversion_rule=data.conversion_rules,
+        doc_requirement=data.doc_requirements,
         schedule_item=data.schedule_items,
+        notice_action=data.notice_actions,
+        duplicate_restriction=data.duplicate_restrictions,
     )
 
 
@@ -503,7 +586,7 @@ def _save_llm_record(
     source: NoticeSource,
     bundle_id: str,
     section_path: list[str],
-    extraction: BundleExtraction | DataExtraction,
+    extraction: BundleExtraction | DataExtraction | DocExtraction,
 ) -> None:
     """묶음의 GMS 출력 원본을 처리 기록에 남긴다. 모양은 tests/fixtures/llm_outputs/와 같다.
 
@@ -576,7 +659,25 @@ def _describe_data_bundle(data: DataExtraction) -> dict[str, Any]:
     }
 
 
-def _describe_calls(extraction: BundleExtraction | DataExtraction) -> list[dict[str, Any]]:
+def _describe_doc_bundle(docs: DocExtraction) -> dict[str, Any]:
+    return {
+        "bundle_id": docs.bundle_id,
+        "kind": "DOC",
+        "doc_requirements": len(docs.doc_requirements),
+        "conversion_rules": len(docs.conversion_rules),
+        "duplicate_restrictions": len(docs.duplicate_restrictions),
+        "notice_actions": len(docs.notice_actions),
+        "attempts": len(docs.calls),
+        "output_missing": docs.is_output_missing,
+        "failures": [f.describe() for f in docs.failures],
+        "retry_error": docs.retry_error,
+        "calls": _describe_calls(docs),
+    }
+
+
+def _describe_calls(
+    extraction: BundleExtraction | DataExtraction | DocExtraction,
+) -> list[dict[str, Any]]:
     return [
         {
             "attempt": c.attempt,

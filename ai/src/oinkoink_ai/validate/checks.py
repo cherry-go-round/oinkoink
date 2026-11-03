@@ -15,9 +15,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from oinkoink_ai.extract.bundles import Bundle, SourceDocument
 from oinkoink_ai.extract.convert import BUNDLE_TARGET, ConvertedBundle, ObjectFailure
 from oinkoink_ai.extract.convert_data import ConvertedData
-from oinkoink_ai.extract.rules import DataValidator, Validator
+from oinkoink_ai.extract.convert_docs import ConvertedDocs
+from oinkoink_ai.extract.rules import DataValidator, DocValidator, Validator
 from oinkoink_ai.parse.document import ClauseExtra
-from oinkoink_ai.schema.codes import FailureReason, LocatorKind, MemberRelation
+from oinkoink_ai.schema.codes import (
+    ConversionLimitKind,
+    FailureReason,
+    LocatorKind,
+    MemberRelation,
+)
 from oinkoink_ai.schema.models import Clause, LookupTable, Rule
 from oinkoink_ai.validate.numbers import (
     SKIP_NUMBERS,
@@ -134,6 +140,50 @@ def create_data_validator(documents: Sequence[SourceDocument]) -> DataValidator:
     return validate
 
 
+def create_doc_validator(documents: Sequence[SourceDocument]) -> DocValidator:
+    """서류·전환 기준 묶음 검사 함수(286). 숫자 원문 대조만 한다."""
+    index = ClauseIndex(documents)
+
+    def validate(converted: ConvertedDocs, bundle: Bundle) -> list[ObjectFailure]:
+        return validate_doc_values(converted, index)
+
+    return validate
+
+
+def validate_doc_values(converted: ConvertedDocs, index: ClauseIndex) -> list[ObjectFailure]:
+    """③ 서류의 일수와 전환 기준의 이율·단위·한도·하한이 근거 원문의 숫자에 있는지.
+
+    이율·비율은 소수로 저장하므로 원문 표기인 %로 바꿔 대조한다.
+    """
+    failures: list[ObjectFailure] = []
+    for doc in converted.doc_requirements:
+        window = doc.issue_window
+        amounts = {
+            "issue_window.days": window.days if window else None,
+            "lead_time_days": doc.lead_time_days,
+        }
+        failures += _check_amounts(doc.doc_requirement_id, amounts, doc.evidence_clause_ids, index)
+    for rule in converted.conversion_rules:
+        limit = rule.limit
+        amounts = {
+            "annual_rate": _to_percent(rule.annual_rate),
+            "step_amount": rule.step_amount,
+            "rent_floor": rule.rent_floor,
+        }
+        if limit is not None and limit.kind == ConversionLimitKind.MONTHS_OF_RENT:
+            amounts["limit"] = limit.value
+        elif limit is not None and limit.kind != ConversionLimitKind.TABLE:
+            amounts["limit"] = _to_percent(limit.value)
+        failures += _check_amounts(
+            rule.conversion_rule_id, amounts, rule.evidence_clause_ids, index
+        )
+    return failures
+
+
+def _to_percent(value: float | None) -> float | None:
+    return None if value is None else round(value * 100, 4)
+
+
 def validate_supply_coverage(
     converted: ConvertedData, bundle: Bundle, index: ClauseIndex
 ) -> list[ObjectFailure]:
@@ -190,7 +240,7 @@ def validate_data_values(converted: ConvertedData, index: ClauseIndex) -> list[O
 
 
 def _check_amounts(
-    key: str, amounts: dict[str, int | None], evidence: list[str], index: ClauseIndex
+    key: str, amounts: dict[str, int | float | None], evidence: list[str], index: ClauseIndex
 ) -> list[ObjectFailure]:
     clauses = index.list_clauses(evidence, with_children=True)
     allowed = list_source_numbers(clauses, index.table_units)

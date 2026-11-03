@@ -79,7 +79,9 @@ uv run --env-file .env python -m oinkoink_ai.worker collect-gh --from 2026-08-01
    - 조건 묶음: `extract_rules` → 묶음 검증(`validate_bundle_extraction`)
    - 데이터 묶음(일정·임대조건·공급): `extract_data_objects`(공고일을 입력에 붙임, 230)
    - 선정방식 묶음(공고당 1개): `extract_selection_methods`(230)
-5. P6b 공고 단위 마무리: 규칙·세대범위·값참조표(`validate/notice_finish.py`), 데이터 객체·선정방식(`validate/notice_data.py`)
+   - 서류 절(`DOC-B10`): `extract_documents`(286)
+   - 전환 기준(`CONVERSION`)·중복 제한(`DUPLICATE`)·공고 행동(`ACTIONS`) 묶음(공고당 1개씩): `extract_conversion_rules`·`extract_duplicate_restrictions`·`extract_notice_actions`(286)
+5. P6b 공고 단위 마무리: 규칙·세대범위·값참조표(`validate/notice_finish.py`), 데이터 객체·선정방식(`validate/notice_data.py`), 서류·전환 기준·중복 제한·공고 행동(`validate/notice_docs.py`)
 6. `ExtractionResult` 조립 → 저장(`store/notice_store.save_notice_revision`) → 처리 기록 S3 `runs/{notice_version_id}/{rule_revision}/report.json`
 
 ## 실패 처리

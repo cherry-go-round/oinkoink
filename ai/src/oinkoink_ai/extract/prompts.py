@@ -20,6 +20,10 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 337-v1: 자가 확인·미래 이행 조건의 확정도, 표가 있으면 UNSUPPORTED 금지, 성년 요건 topic(김제·든든 재추출에서 나옴).
 363-v1: 수급 칸을 원문 범위에 맞게 고름. 미성년 예외는 표현되는 대안만 조건식으로(지영 답).
 359-v3: 확정도 기준을 통과 기준으로 고침. 엔진은 효과를 반영한 뒤의 통과에 확정도를 건다(D12, 233). 금지 규칙은 조건식이 거짓일 때가 통과다.
+286-v1: 서류·전환 기준 지시 추가. 조건·데이터·선정방식 지시는 그대로다.
+286-v2: 서류 단계·본인 또는 부모 조건·공통 안내·발급기준일(제주 표본에서 나옴).
+286-v3: 중복 제한·공고 행동 지시 추가. 다른 지시는 그대로다.
+286-v4: 전환 한도는 비율 문장을 먼저 쓴다(SH 표의 "최대 상호전환" 금액은 임대조건 칸에 있다).
 """
 
 import json
@@ -29,13 +33,18 @@ from datetime import date
 from oinkoink_ai.extract.columns import DERIVED_VALUES, MEMBER_COLUMNS, USER_COLUMNS
 from oinkoink_ai.extract.llm_models import (
     CODE_FIELDS,
+    CONVERSION_CODE_FIELDS,
     DATA_CODE_FIELDS,
+    DOC_CODE_FIELDS,
+    DOC_DETAIL_FIELDS,
+    DUPLICATE_CODE_FIELDS,
+    NOTICE_ACTION_CODE_FIELDS,
     SELECTION_CODE_FIELDS,
     SELECTION_DETAIL_FIELDS,
     list_code_values,
 )
 
-PROMPT_VERSION = "337-v2"
+PROMPT_VERSION = "286-v4"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -245,6 +254,124 @@ def build_selection_system_prompt() -> str:
     return _SELECTION_TEMPLATE.replace(
         "{selection_fields}", json.dumps(SELECTION_DETAIL_FIELDS, ensure_ascii=False)
     ).replace("{code_values}", _build_code_lines(SELECTION_CODE_FIELDS))
+
+
+_DOC_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 제출서류 목록을 뽑는 추출기입니다.
+입력은 공고문의 서류 절 하나와, 그 절 전체에 걸리는 공통 안내("같이 넣는 참조")입니다. 각 줄 앞의 [C-…] 가 조항 id 이고, 표는 행마다 id(…-r001)가 있습니다.
+공통 안내의 발급 기준은 기관에서 발급받는 모든 서류의 칸과 근거에 넣고, 신청자가 직접 작성하는 동의서·각서에는 넣지 않습니다.
+
+- 내야 하는 서류 하나가 doc_requirements 하나입니다. 한 칸에 여러 서류가 나열되어 모두 내야 하면 나눕니다. 원문이 "A 또는 B"로 둘 중 하나를 내게 하면 하나로 둡니다.
+  접수 방법·유의사항처럼 서류가 아닌 안내는 내지 않습니다. 서류의 조건·발급 기준으로 쓰이는 문장은 그 서류의 칸과 근거에 넣습니다.
+- name 은 짧은 서류명(예: "주민등록등본"), source_label 은 원문 표기입니다. 같은 서류는 절이 달라도 같은 name 을 씁니다.
+- subject 는 서류의 대상자입니다. 본인 서류면 SELF, 세대원 서류면 그 관계이고, 한 서류를 본인과 세대원이 함께 내면 SELF 로 두고 detail_json 의 per_member 에 원문을 적습니다.
+- apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다. 모든 경로에 같으면 "" 입니다.
+- doc_stage 는 언제 내는지입니다. 신청할 때 모두가 내면 APPLY, 서류제출 대상자·서류심사 대상자로 뽑힌 뒤 내면 REVIEW, 계약 때 CONTRACT, 입주 뒤 AFTER_HOUSING 입니다.
+  절 제목에 "서류제출 대상자"·"서류심사"가 있으면 REVIEW 입니다. 같은 절의 서류는 원문이 따로 말하지 않으면 같은 단계입니다.
+- acquire_types 는 구하는 방법입니다(하나 이상). NOTICE_FORM 공고문에 든 양식, POST_FORM 게시물 첨부 양식, EXTERNAL_ISSUE 기관 발급, MYMY 원문이 MyMy 대체를 말할 때, ONLINE_SIGN 온라인 서명·동의, SELF 신청자가 직접 마련.
+- 낼 사람을 원문대로 가립니다. 모든 신청자가 내면 method="ENGINE", condition_json="" 입니다.
+  "해당자만" 내는 서류는 조건이 아래 컬럼으로 표현되면 method="ENGINE" 에 condition_json 을 씁니다. 형식: {"cmp": "==", "left": {"user": "has_children"}, "right": {"const": true}}, 여럿이면 {"all": [...]}, {"any": [...]}.
+  컬럼은 신청자 본인의 값입니다. 원문 대상이 "본인 또는 부모"처럼 다른 사람까지 넓으면 본인 컬럼으로 쓰지 않고 SELF_CHECK 로 묻습니다. 본인 컬럼으로 쓰면 부모만 해당하는 신청자의 서류가 빠집니다.
+  컬럼으로 표현되지 않으면 method="SELF_CHECK" 이고 self_check_question 에 예·아니오 질문을, detail_json 의 reason_text 에 원문 조건을 적습니다. condition_json 은 "" 입니다.
+  누가 내는지 원문으로 정할 수 없으면 method="UNSUPPORTED" 이고 reason_text 에 원문을 적습니다. 해당자 서류를 조건 없이 "모든 신청자"로 두지 않습니다.
+  사용자 컬럼: {columns}
+- supports_topic_codes 는 이 서류가 증빙하는 사실입니다. 다음 값 중에서 고르고, 증빙이 아니면(동의서 등) [] 입니다: {topic_codes}
+- 나머지는 detail_json 에 원문에 있는 칸만 담은 JSON 객체 문자열로 씁니다. 원문에 없는 칸은 넣지 않습니다(아무것도 없으면 "{}").
+  칸: {detail_fields}
+  "공고일 이후 발급분" → {"issue_anchor": "NOTICE_DATE", "issue_window": {"kind": "AFTER"}}. "제출일 기준 30일 이내" → {"issue_anchor": "SUBMIT_DATE", "issue_window": {"kind": "WITHIN_DAYS", "days": 30}}.
+  "발급기준일(모집공고일) : 2026.10.02" → {"issue_anchor": "NOTICE_DATE", "issue_window": {"kind": "AFTER", "base_date": "2026-10-02"}}.
+  일수로 적히지 않은 기간("1개월 이내")은 일수로 바꾸지 않고 issue_notes 에 원문을 적습니다.
+- 원문에 없는 숫자·서류를 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣고, 표의 한 행이 근거면 그 행 id 를 씁니다.
+
+코드값 칸은 아래 값 중 하나만 씁니다.
+{code_values}
+"""
+
+_CONVERSION_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 임대보증금·월임대료 전환 기준을 뽑는 추출기입니다.
+입력은 공고문과 첨부에서 전환에 관한 말이 나온 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
+
+- 전환 방향마다 conversion_rules 하나입니다. 보증금을 올리고 월임대료를 낮추면 DEPOSIT_INCREASE, 보증금을 낮추고 월임대료를 올리면 DEPOSIT_DECREASE 입니다.
+- 원문이 전환 기준을 정하지 않고 낱말만 언급하면(예: "상호전환 금액은 별표 참고") 내지 않습니다. 전환 규정이 없으면 conversion_rules=[] 입니다.
+- 모든 주택에 같으면 applies_to_kind="NOTICE", applies_to_ref="" 입니다. 특정 모집단위·주택형만의 기준이면 RECRUIT_UNIT·HOUSE_TYPE 과 원문 이름을 씁니다.
+- applies_if_key 는 늘 적용이면 "ALL" 입니다. 조건이 있으면 "RANK=1" 처럼 짧게 쓰고, 값에 | 를 쓰지 않습니다.
+- annual_rate 는 연 전환이율 소수입니다(연 6% → "0.06"). step_amount 와 rent_floor 는 원 단위 정수입니다(10만원 → "100000"). 없으면 "" 입니다.
+- limit_kind·limit_value 는 전환 한도입니다. 월임대료의 60%까지면 RATIO_OF_RENT 와 "0.6", 보증금 비율이면 RATIO_OF_DEPOSIT, 월임대료 N개월분이면 MONTHS_OF_RENT 와 "N", 주택마다 금액이 다른 "최대 전환 시" 표뿐이고 비율 문장이 없으면 TABLE 과 표 조항 id 입니다. 없으면 둘 다 "" 입니다.
+  원문에 비율 문장과 표가 함께 있으면 비율을 씁니다. 표의 주택별 금액은 임대조건에 따로 있습니다.
+- 주택 소유자 등에 따라 기준이 갈리면 갈래마다 하나씩 내고 applies_if_key 를 다르게 씁니다(예: "OWNER=SH", "OWNER=REITS").
+- formula_text 는 계산식 원문입니다. rounding 은 끝수 처리이고 원 미만 버림 FLOOR_WON, 원 미만 반올림 ROUND_WON, 원문에 없으면 NOT_STATED 입니다.
+- 원문에 없는 숫자를 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
+
+코드값 칸은 아래 값 중 하나만 씁니다.
+{code_values}
+"""
+
+
+_DUPLICATE_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 중복 신청·선정·계약 제한을 뽑는 추출기입니다.
+입력은 공고문과 첨부에서 중복에 관한 말이 나온 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
+
+- 신청자의 다른 신청·선정·계약 상태와 대조해야 하는 제한 조항 하나가 duplicate_restrictions 하나입니다. 한 문장에 제한이 둘이면 restriction_codes 에 함께 적습니다.
+- 다음은 내지 않습니다. 대조할 다른 신청이 없기 때문입니다.
+  같은 공고 안에서 두 번 신청하면 무효("1인 1주택", "중복 신청 시 전부 무효"), 같은 세대의 2인 신청, 지역·순위 중복 신청, 동의서의 "중복입주 확인" 문구, 주택 소유 요건.
+- restriction_codes 의 뜻:
+  DOC_SUBMITTED 서류를 제출하면 일정 시점까지 같은 유형의 다른 공고에 신청할 수 없음.
+  RESERVE_HOLD 예비입주자 지위나 선정 상태를 유지하는 동안 다른 공고에 신청할 수 없음.
+  SAME_NOTICE_DATE 모집공고일이 같은 같은 유형 주택에 함께 신청할 수 없음.
+  RESERVE_REPLACED 새 공고의 예비입주자로 선정되면 이전 공고의 예비 지위가 대체·소멸함.
+  MOVE_IN_CLEAR 임대주택에 입주하면 다른 대기자·예비자 명부에서 빠짐.
+- compare_basis 는 무엇을 같은 것으로 보는지입니다. 같은 상품(예: 청년 매입임대)이면 SAME_PRODUCT, 같은 법정 유형(예: 국민임대 전체)이면 SAME_LEGAL_TYPE, 모집공고일까지 같은 상품이면 SAME_NOTICE_DATE_PRODUCT 입니다.
+- same_type_source_text 에는 비교 범위 원문을 그대로 적습니다. 상품을 나열하면 나열까지 적습니다.
+- release_events 는 제한이 풀리는 시점을 코드별로 적습니다. 예비자 순번 발표 후면 WINNER_ANNOUNCE, 서류제출 기간 종료 후면 DOC_SUBMIT_END, 계약 후면 CONTRACT, 예비자 지위 종료 후면 WAITLIST_END 입니다. 둘 중 하나가 되면 풀리면 둘 다 적습니다. 원문에 없으면 [] 입니다.
+  예: "서류 제출 시 예비입주자 순번 발표시까지 동일유형 타 공고 신청 불가(선정자는 계약 후 / 예비자 지위 종료 후 신청 가능)" → restriction_codes ["DOC_SUBMITTED", "RESERVE_HOLD"], release_events [{"restriction_code": "DOC_SUBMITTED", "event": "WINNER_ANNOUNCE"}, {"restriction_code": "RESERVE_HOLD", "event": "CONTRACT"}, {"restriction_code": "RESERVE_HOLD", "event": "WAITLIST_END"}].
+- region_scope 는 원문이 지역을 말할 때만 적습니다(예: "동일한 지자체(시·군·구)").
+- 해당하는 제한이 없으면 duplicate_restrictions=[] 입니다. 원문에 없는 제한을 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
+
+코드값 칸은 아래 값 중 하나만 씁니다.
+{code_values}
+"""
+
+_NOTICE_ACTION_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 신청자가 단계마다 해야 할 행동을 뽑는 추출기입니다.
+입력은 공고문과 첨부에서 절차에 관한 말이 나온 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
+
+- 공고가 안내하는 행동 하나가 notice_actions 하나입니다. 같은 행동을 여러 조항이 말하면 하나로 합치고 근거를 모두 넣습니다.
+- action_kind 의 뜻:
+  DOC_SUBMIT 서류 제출, HOUSE_SELECT 동·호 지정 또는 주택 선택, CONTRACT_NOTICE 계약 체결 안내, HOUSE_SEARCH 신청자가 전세 주택을 직접 물색,
+  RIGHTS_ANALYSIS_REQUEST 권리분석 의뢰, MOVE_IN_WAIT_NOTICE 입주 대기·입주 시기 안내, OTHER 그 밖의 행동입니다.
+- 신청 자체, 자격 요건, 임대조건, 선정 순서, 일반 유의사항은 행동이 아닙니다. 할 일이 없는 안내도 내지 않습니다.
+- apply_status 는 이 행동을 하는 사람의 상태를 원문대로 짧게 적습니다(예: "서류제출 대상자", "당첨자", "예비입주자"). 원문에 없으면 "신청자" 입니다.
+- apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다. 모든 경로에 같으면 "" 입니다.
+- method_text 는 방법을 원문대로 짧게 요약합니다. 날짜·기한은 적지 않습니다(일정은 따로 뽑았습니다). source_label 은 행동 이름 원문입니다.
+- 원문에 없는 행동을 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
+
+코드값 칸은 아래 값 중 하나만 씁니다.
+{code_values}
+"""
+
+
+def build_duplicate_system_prompt() -> str:
+    """중복 제한 추출 지시(공고당 1회, 286)."""
+    return _DUPLICATE_TEMPLATE.replace("{code_values}", _build_code_lines(DUPLICATE_CODE_FIELDS))
+
+
+def build_notice_action_system_prompt() -> str:
+    """공고 행동 추출 지시(공고당 1회, 286)."""
+    return _NOTICE_ACTION_TEMPLATE.replace(
+        "{code_values}", _build_code_lines(NOTICE_ACTION_CODE_FIELDS)
+    )
+
+
+def build_doc_system_prompt() -> str:
+    """서류 절 추출 지시(286). 조건식은 세대범위 없이 사용자 컬럼만 쓴다."""
+    columns = ", ".join(f"{name}({meaning})" for name, meaning in USER_COLUMNS.items())
+    return (
+        _DOC_TEMPLATE.replace("{columns}", columns)
+        .replace("{topic_codes}", " · ".join(TOPIC_CODES))
+        .replace("{detail_fields}", json.dumps(DOC_DETAIL_FIELDS, ensure_ascii=False))
+        .replace("{code_values}", _build_code_lines(DOC_CODE_FIELDS))
+    )
+
+
+def build_conversion_system_prompt() -> str:
+    """전환 기준 추출 지시(공고당 1회, 286)."""
+    return _CONVERSION_TEMPLATE.replace("{code_values}", _build_code_lines(CONVERSION_CODE_FIELDS))
 
 
 def build_data_system_prompt() -> str:
