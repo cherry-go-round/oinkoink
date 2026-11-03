@@ -5,7 +5,8 @@
   예상하지 못한 예외로 끝나면 그 배치를 FAILED로 닫는다(RUNNING으로 남기지 않는다).
   시작할 때 필요한 환경 변수가 비었거나 DB에 붙지 못하면 0이 아닌 코드로 끝난다(배포가 실패로
   보고 이전 버전으로 되돌린다). 실행 중의 DB 오류는 기록만 하고 다음 차례에 다시 해 본다.
-  종료 신호(SIGTERM·Ctrl+C)를 받으면 지금 하던 배치를 마치고 나간다.
+  종료 신호(SIGTERM·Ctrl+C)를 받으면 지금 하던 배치를 마치고 나간다. docker stop은 기본 10초 뒤
+  강제 종료하므로 배치가 끊길 수 있고, 그 배치는 다음 시작 때 FAILED로 닫는다(391).
 - `run-local MANIFEST`: 로컬 파일로 공고 1건을 처리한다(229 제주 실행·개발 확인용).
   실제 Upstage·GMS를 부른다(크레딧). 파싱 응답·원본·처리 기록은 `--store-dir` 폴더에 둔다.
   `--s3`면 실제 S3(`S3_BUCKET`)에 쓴다(개발 서버 DB에 넣을 때, 230). `--save-db`면
@@ -60,7 +61,12 @@ from oinkoink_ai.schema.codes import (
     SupplyFrame,
 )
 from oinkoink_ai.store.db import open_connection
-from oinkoink_ai.store.jobs import BatchJob, finish_batch_job, start_next_batch_job
+from oinkoink_ai.store.jobs import (
+    BatchJob,
+    finish_batch_job,
+    finish_interrupted_batch_jobs,
+    start_next_batch_job,
+)
 from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
 from oinkoink_ai.worker.batch import BatchLimits, run_batch
@@ -120,9 +126,12 @@ def serve(
     try:
         with connect(settings) as conn:
             conn.execute("SELECT 1")
+            interrupted = finish_interrupted_batch_jobs(conn)
     except Exception as error:  # 접속 정보는 남기지 않는다
         logger.error("DB에 붙지 못해 시작하지 않는다 (%s)", type(error).__name__)
         return EXIT_DB
+    if interrupted:
+        logger.warning("끊겨서 실행 중으로 남은 배치 %s를 FAILED로 닫았다", interrupted)
     logger.info("ai-worker 시작: %s초마다 대기 배치를 본다", settings.worker_poll_seconds)
 
     ticks = 0

@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from oinkoink_ai.api.batches import get_batch_connection
 from oinkoink_ai.core.config import Settings, get_settings
 from oinkoink_ai.main import app
-from oinkoink_ai.store.jobs import start_next_batch_job
+from oinkoink_ai.store.jobs import finish_interrupted_batch_jobs, start_next_batch_job
 
 URL = "/internal/batches"
 
@@ -68,3 +68,17 @@ def test_trigger_is_refused_while_another_batch_is_active(conn) -> None:
         "batch_job_id": first.json()["batch_job_id"],
         "status": "RUNNING",
     }
+
+
+@pytest.mark.db
+def test_trigger_is_accepted_after_interrupted_batch_is_closed(conn) -> None:
+    """391: 끊긴 배치가 남으면 409, 워커 시작 때 닫으면 새 배치를 받는다."""
+    with _client(conn) as client:
+        client.post(URL, json={"kind": "DAILY", "slot_key": "DAILY:2026-11-01"})
+        start_next_batch_job(conn)
+        refused = client.post(URL, json={"kind": "DAILY", "slot_key": "DAILY:2026-11-02"})
+        finish_interrupted_batch_jobs(conn)
+        accepted = client.post(URL, json={"kind": "DAILY", "slot_key": "DAILY:2026-11-02"})
+
+    assert refused.status_code == 409
+    assert accepted.status_code == 202 and accepted.json()["created"] is True

@@ -41,6 +41,7 @@ class BatchJob:
 
 
 _COLUMNS = "batch_job_id, kind, slot_key, status, requested_at, started_at, finished_at"
+INTERRUPTED_ERROR = "워커가 끊겨 배치를 마치지 못함"
 
 
 def create_batch_job(conn: psycopg.Connection, kind: BatchJobKind, slot_key: str) -> BatchJob:
@@ -155,6 +156,21 @@ def finish_batch_job(
         )
         if cur.rowcount != 1:
             raise LookupError(f"실행 중인 배치 {batch_job_id}가 없습니다")
+
+
+def finish_interrupted_batch_jobs(conn: psycopg.Connection) -> list[int]:
+    """워커가 끊겨 실행 중으로 남은 배치를 FAILED로 닫고 그 번호를 돌려준다(391).
+
+    ai-worker가 1개라는 전제다. 시작하는 워커 말고는 배치를 돌리는 프로세스가 없어야 한다. 워커를
+    여러 프로세스로 늘리면 돌고 있는 배치까지 닫으므로 이 방식을 바꿔야 한다.
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "UPDATE batch_job SET status = 'FAILED', finished_at = clock_timestamp(), error = %s"
+            " WHERE status = 'RUNNING' RETURNING batch_job_id",
+            (INTERRUPTED_ERROR,),
+        )
+        return [row["batch_job_id"] for row in cur.fetchall()]
 
 
 def _to_batch_job(row: Mapping[str, Any]) -> BatchJob:
