@@ -14,7 +14,7 @@ import { DepositConversionCard } from '../components/housing/DepositConversionCa
 import { HouseTypeCard } from '../components/housing/HouseTypeCard';
 import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
 import { useHousingUnit } from '../hooks/useHousingUnit';
-import { getLeaseTermText, getRentRowTitle } from '../labels';
+import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
 import type { HousingUnitDetail } from '../types';
 
 interface HousingDetailScreenProps {
@@ -31,7 +31,7 @@ function formatNoticeDate(date: string): string {
   return date.replaceAll('-', '.');
 }
 
-/** 공급 정보 줄. 공급유형 = A14, 최대 거주기간 = A17 `leaseTerm`, 전체 모집호수 = A15 `houseCount`. 입주 예정은 A16(-346). */
+/** 공급 정보 줄. 공급유형 = A14, 최대 거주기간 = A17 `leaseTerm`, 입주 예정 = A16 `MOVE_IN`, 전체 모집호수 = A15 `houseCount`. */
 function getSupplyInfoRows(
   detail: HousingUnitDetail,
   applicantTypeLabel: string | null,
@@ -46,6 +46,9 @@ function getSupplyInfoRows(
   return [
     supplyType ? { label: '공급유형', value: supplyType } : null,
     leaseTerm ? { label: '최대 거주기간', value: leaseTerm } : null,
+    detail.moveInEvent
+      ? { label: '입주 예정', value: getScheduleDateText(detail.moveInEvent) }
+      : null,
     houseCount !== null
       ? { label: '전체 모집호수', value: `${houseCount.toLocaleString()}호` }
       : null,
