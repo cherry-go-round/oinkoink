@@ -146,7 +146,7 @@ final class ConditionAssembler {
         return relations;
     }
 
-    private static boolean isPostApply(Condition condition) {
+    static boolean isPostApply(Condition condition) {
         return POST_APPLY_STAGES.contains(condition.stage());
     }
 

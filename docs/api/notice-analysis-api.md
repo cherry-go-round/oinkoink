@@ -63,6 +63,10 @@ Notion 명세서의 A11~A13 공고 목록(NTC-01~03)과 A14~A16 공고 상세(NT
 
 A14~A17을 구현하며 정한 것을 각 섹션의 「BE 구현(-299)」에 적었다. 추출 계약에 칸이 없는 A16 `timeQualifier`·`sourceText`·`condition`은 늘 `null`이다.
 
+### 11/03 근거·파일 구현 (-301)
+
+A7~A10을 구현하며 정한 것을 각 섹션 「BE 구현(-301)」에 적었다. 노션에서 비어 있던 A9 응답 JSON을 정했고, A8 `subjectType`에 `RENT_CONDITION`을, 오류 코드에 `FILE_NOT_FOUND`를 더했다.
+
 ---
 
 ## 담당 표기
@@ -1305,6 +1309,7 @@ GET /notices/{noticeId}/evidences
 | --- | --- |
 | `TRACK` | `trackId` |
 | `SELECTION_METHOD` | `trackId` |
+| `RENT_CONDITION` | A17 `rentConditionId`(-301 추가. A17 「공고문 근거」) |
 
 A7과 차이:
 
@@ -1459,6 +1464,17 @@ A8은 **항상 현재 공고 버전**으로 찾는다(-352). 공고 데이터라
 >
 > 근거는 조항 하나가 하나다. 조항은 문단, ①②③ 항목, 표 한 행, 첨부 표 한 행 중 하나이고, 딸린 ※ 줄은 앞 항목에 붙는다.
 
+### BE 구현(-301)
+
+- 근거 조항은 `source_evidence`, 문서는 `notice_document`. 조항 순서는 판정·추출이 준 근거 id 순서이고 같은 조항은 한 번만
+- A7: 판정 기록의 그 신청 구분에서 `CONDITION`·`POST_APPLY_CONDITION` → 조건(`rule_id` = `conditionId`, 계약·입주 단계면 `POST_APPLY_CONDITION`만)의 `evidence_clause_ids`, `RANK` → 순위의 `evidence_clause_ids`, `POINTS_ITEM` → 가점 항목(`rule_id`)의 `evidence_clause_ids`. 근거는 기록의 공고 버전 조항이고, 그 버전이 지금 버전이 아니면 `isPreviousNotice: true`
+- A8: `TRACK` → `evidence_link`(`apply_track`), `SELECTION_METHOD` → 선정 방식 `evidence_clause_ids`, `RENT_CONDITION` → `evidence_link`(`rent_condition`). 그 대상이 지금 버전에 없으면 `404 SUBJECT_NOT_FOUND`
+- 대상 종류가 없거나 모르는 값, 필요한 `subjectId`가 없으면 `400 INVALID_SUBJECT`
+- `role`: 추출 조항에 칸이 없어 문서 종류가 `APPENDIX`면 `ANNEX`, 그 밖은 `BODY`. `FOOTNOTE`는 구별할 데이터가 없어 쓰지 않는다
+- `pageLabel`: `printed_page`, 없으면 `page_index + 1`, 쪽이 없으면(엑셀 행) `null`
+- `sectionLabel`: 조항 `section_path`의 마지막 항목
+- `location`: `PDF_BLOCK`에 좌표가 있으면 `COORDS`(`highlights: [bbox]`), 없으면 `PAGE`. `PDF_TABLE_ROW` → `TABLE_ROW`(`box` = 조항 `bbox`, `boxSource` = `row_coord_source`). `SHEET_ROW` → `SHEET_ROW`(`rowText` = 조항 원문). 해당하지 않는 칸은 `null`
+
 ---
 
 ## A9 파일 열기
@@ -1490,7 +1506,33 @@ A7/A8의 아래 값을 이용한다.
 
 A10에서 `openAction`이 `PDF_VIEWER`·`DOWNLOAD`인 파일만 A9를 부른다. `EXTERNAL_LINK`는 A10의 `sourceUrl`을 바로 연다.
 
-응답 JSON은 「기존 NTC-API-07」 정의를 확인한 뒤 정리한다(`검토 필요`, A10 추가 확인).
+응답 JSON(-301에서 정함. 노션에는 아직 「검토 필요」):
+
+```json
+{
+  "fileId": "DOC-b40127b8ea0f0d07",
+  "openAction": "PDF_VIEWER",
+  "available": true,
+  "url": "https://oinkoink-dev-notice-files.s3.ap-northeast-2.amazonaws.com/raw/...?X-Amz-Expires=300&...",
+  "expiresAt": "2026-11-03T10:05:00+09:00",
+  "unavailableReason": null,
+  "sourceUrl": "https://apply.lh.or.kr/..."
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `openAction` | `BE` | A10과 같은 규칙 |
+| `available` | `BE` | 서명 주소로 열 수 있으면 `true` |
+| `url`·`expiresAt` | `BE` | S3 GET 서명 주소와 만료 시각(KST, 5분. -157 S3 확인과 같은 300초). 열 수 없으면 `null` |
+| `unavailableReason` | `BE` | `NOT_COLLECTED`(파일을 받지 않음)·`SIGNING_UNAVAILABLE`(서명 설정·키 없음). 열 수 있으면 `null` |
+| `sourceUrl` | `DB` | 기관 원문 주소. `available: false`면 FE가 이 주소를 연다 |
+
+### BE 구현(-301)
+
+- `fileId`는 문서 id(`DOC-{내용 해시 앞 16자}`). 같은 파일이 여러 공고 버전에 있으면 같은 id라 가장 최근 문서 행으로 서명한다. 없는 id는 `404 FILE_NOT_FOUND`
+- 서명은 backend 키(`raw/`·`converted/` 읽기만)로 계산만 하고 S3를 부르지 않는다. 버킷 설정(`S3_BUCKET`)이 없으면 `SIGNING_UNAVAILABLE`
+- 열람 암호 PDF는 문서 행에 표시가 없어 아직 구별하지 못한다(`available: true`로 나가고 뷰어에서 열리지 않음)
 
 Python 판정과 관계 없음.
 
@@ -1593,6 +1635,11 @@ GET /notices/{noticeId}/files
 | A9 응답 JSON. 「기존 NTC-API-07」 정의 위치(-125 결과 문서)와 서명 URL 만료 시간 | `BE` (-301에서 정함) |
 | 이전 버전 파일 목록은 정정 이력(CHG-03, -246)에서 다룬다. 이번 범위 밖 | — |
 
+### BE 구현(-301)
+
+- 현재 공고 버전 문서를 적재 순서(기관 첨부 순서)대로. `fileName` = 문서 `source_label`, `categoryLabel` = `source_category_label`
+- `originalFile`은 HWP→PDF 변환이 아직 없어 늘 `null`. 받지 않은 공고문 HWP를 공고문 PDF에 붙이는 일도 변환과 함께 정한다(지금은 각각 한 줄)
+
 ---
 
 ## Reference · 상태 코드
@@ -1690,6 +1737,7 @@ UNDETERMINED
 | `404` | `NOTICE_NOT_FOUND` | 공고 없음 |
 | `404` | `ASSESSMENT_RECORD_NOT_FOUND` | 없는 판정 ID / 본인 판정 아님 |
 | `404` | `SUBJECT_NOT_FOUND` | 근거 대상 없음 |
+| `404` | `FILE_NOT_FOUND` | 없는 파일 ID(A9, -301) |
 | `409` | `TRACK_NOT_AVAILABLE` | 정정으로 신청 구분이 사라짐 |
 | `502/504` | — | 쓰지 않는다. A2의 판정 엔진 오류·시간 초과는 200 `FAILED` + `failureReason: REQUEST_FAILED`다(-355) |
 | `503` | — | 점검 |

@@ -282,7 +282,7 @@ public interface NoticeQuery {
      * @param priorityRatio 우선공급 비율(%)
      * @param shortfallTransferTrackId 미달 물량 전환 대상 신청 구분 id. 추출이 채우기 전에는 null
      * @param waitlistValidity 예비입주자 유지기간. 공고에 없으면 null
-     * @param evidenceCount 근거 조항 수({@code evidence_clause_ids})
+     * @param evidenceClauseIds 근거 조항 id(A5 근거 수, A8 근거)
      */
     record SelectionMethod(
         String trackId,
@@ -291,7 +291,7 @@ public interface NoticeQuery {
         @Nullable Double priorityRatio,
         @Nullable String shortfallTransferTrackId,
         @Nullable WaitlistValidity waitlistValidity,
-        int evidenceCount) {
+        List<String> evidenceClauseIds) {
     }
 
     /**

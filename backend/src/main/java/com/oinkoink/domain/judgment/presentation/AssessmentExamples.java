@@ -24,6 +24,14 @@ final class AssessmentExamples {
         "sourceLabel":"계약할 때까지 무주택을 유지해야 합니다","evidenceCount":1}]}}
         """;
 
+    static final String EVIDENCES = """
+        {"success":true,"data":{"noticeDate":"2026-10-02","isPreviousNotice":false,"items":[
+        {"evidenceId":"C-b40127b8-0031","role":"BODY","document":{"fileId":"DOC-b40127b8ea0f0d07",
+        "categoryLabel":"공고문(PDF)","fileName":"…공고문….pdf","kind":"NOTICE","format":"PDF"},"pageLabel":"4",
+        "sectionLabel":"■ 소득 기준","quote":"…","location":{"precision":"COORDS","pageIndex":3,
+        "highlights":[[0.08,0.31,0.91,0.36]],"table":null,"sheet":null},"openAction":"PDF_VIEWER"}]}}
+        """;
+
     static final String RANKING = """
         {"success":true,"data":{"assessmentId":"1024:AT-M08-youth-general",
         "rank":{"state":"RANKED","value":3,"basisConditions":[{"conditionId":"R-M08-10","itemCode":"INCOME",
