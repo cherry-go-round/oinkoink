@@ -73,3 +73,68 @@ A18은 서버가 공고 기준으로 선택 가능한 보증금·월임대료를
 - 현재 원문 목록에서 확인 가능한 FLOOR_WON·ROUND_WON만 지원한다. AI 담당자의 실제 확인은 완료되지 않았으며 10원 단위 등은 추측하지 않는다.
 - 테스트는 계산기·서비스·기존 JSON 표본 조회·A8·HTTP·SecurityConfig·OpenAPI 회귀를 포함한다. 공개 차수는 테스트에서도 수정하지 않는다.
 - 현재 저장소 표본에는 건설 max_conversion_*가 없으므로 명세의 건설 예시 끝점은 검증하되, 검수 공고 원문 표와의 최종 대조는 별도 미충족 항목으로 남긴다.
+
+## 후속 리팩터링 계획 — 세 메서드 코드 스멜
+
+사용자가 지적한 `DepositConversionCalculator.calculateSteps`, `ReceiptStatus.calculate`,
+`DepositConversionService.getConversion`의 가독성과 책임 분리를 다룬다. 사용자가 이 추가 계획의 진행을 승인했다.
+
+### 할 일 — 파일 단위
+
+- `domain/DepositConversionCalculator.java`: 필수 기준 검증, 한도 산정·제한, 단계 생성을 업무 단위로 분리한다. 검증된 이율·단위·한도·방향·절사 모드를 내부 계산 기준으로 묶는 안을 검토한다. `increase` boolean과 같은 문자열 절사 판정이 여러 곳에 흩어지지 않게 한다. 반환값을 버리는 `roundRent` 검증 호출은 절사 모드 해석으로 명확히 바꾼다. 공개 calculateSteps 계약과 계산 결과·끝점·오버플로 처리는 유지한다.
+- `application/DepositConversionService.java`: 공개 메서드에 최신 행 조회 → 기본금액 확인 → 적용 규칙 조회 → 계산 결과 조립 순서만 드러낸다. 방향별 후보 선택·동순위 모호성 확인과 단계 병합을 각각 의미 있는 처리로 분리한다. 정렬 기반 우선순위·기본 단계 중복 제거·비가용 상태의 빈 배열 계약을 유지한다. IllegalArgumentException을 RULE_INCOMPLETE로 바꾸는 현재 경계를 검토하되 예외 정책 변경은 이 리팩터링에 섞지 않는다.
+- `domain/ReceiptStatus.java`: 최초 시작·최종 종료를 요약하는 계산과 상태 우선순위, 활성 기간의 라벨 조립을 구분한다. 문자열 누적 reduce는 joining으로 정리한다. 상태별 한 줄 메서드를 늘리는 방식은 피한다. 현재의 접수 전 → 마감 → 수시 → 미확인 → 접수 중 우선순위와 종료 시각 제외 규칙은 유지한다.
+- 대응하는 기존 `DepositConversionCalculatorTest`, `DepositConversionServiceTest`, `ReceiptStatusTest`: 기존 결과 검증을 재사용하고, 없는 경우에만 빈 기간·부분 날짜·기간 사이 공백·중복 라벨·동순위 규칙 등의 동작 회귀 사례를 보완한다. 메서드 분리 모양을 검사하는 테스트는 만들지 않는다.
+- 이 결과 문서에 추가 리팩터링의 구조·검증·가독성 판단 근거를 기록한다.
+
+### 검증
+
+- 세 기존 테스트와 필요한 경계 사례로 외부 동작 불변을 확인한다.
+- 최종 Java 변경 후 backend에서 `.\gradlew.bat build`로 NullAway·Checkstyle·전체 회귀를 실행한다.
+- 선언·생성·사용부를 함께 읽고 계산 순서와 상태 우선순위가 더 직접적으로 보이는지 검토한다. 복잡도 수치만으로 완료 처리하지 않는다.
+
+### 하지 않을 것·확인할 사항
+
+- API·산식·절사 지원 목록·상태 우선순위 변경, 공용 전략 프레임워크·새 의존성 추가는 하지 않는다.
+- 접수 기간 사이 공백을 UNKNOWN으로 바꾸는 등 정책 수정은 별도 결정이다. 현재 구현은 전체 시작·종료 사이를 RECEIVING으로 처리하며 이번에는 그 동작을 유지한다.
+- 이 절의 계획 확인 후 구현한다. 추가 커밋·push 허락은 이전 커밋 승인과 구분한다.
+
+## 추가 검토 — 파라미터 타입과 application 패키지
+
+사용자의 후속 질문에 따른 검토안이다. 아래 타입·패키지 변경은 아직 구현하지 않았다.
+
+- `DepositConversionRule.direction`: 도메인의 고정된 두 방향이므로 enum이 적합하다. 계산기·서비스에서 문자열 비교와 boolean 재해석을 반복하지 않게 한다. JSON 문자열 계약은 유지하며 알 수 없는 외부 코드가 500으로 바뀌지 않도록 경계에서 기존 RULE_INCOMPLETE 처리를 보존해야 한다.
+- `targetKind`, `Limit.kind`: 유한한 코드 집합이므로 내부 enum 후보다. `rounding`은 원문 문자열도 올 수 있어 원문과 지원 절사 방식의 해석을 구분해야 한다. RoundingMode만으로 원문의 원·10원 등 단위까지 표현할 수 있다고 가정하지 않는다.
+- `conversionRuleId`, `targetRef`, `appliesIfKey`, `formulaText`, `evidenceClauseIds`: 식별자·확장 가능한 조건 키·원문이므로 문자열을 유지한다. 이율은 BigDecimal, 원 단위 금액은 Long을 유지하고 필요한 불변값 검증을 모은다. 모든 원시값을 무조건 별도 VO로 감싸지 않는다.
+- `Limit.value`: 숫자 비율·개월 수·보증금 끝점과 표 조항 참조가 같은 String에 섞여 있다. 단순 enum 치환보다 이 경계의 숫자/참조 해석을 함께 검토해야 한다. 공개 응답의 숫자 값 계약은 유지한다.
+- notice/application은 현재 34개 파일이며 public record 16개, 서비스 6개, 예외 6개, 인터페이스 4개, assembler와 package-info가 섞여 있다. `application/dto/response`로 사용 사례 응답을 모으면 탐색은 개선되지만 파일 수나 서비스의 책임·결합은 줄지 않는다.
+- 권장 패키지 변경은 반환 결과 DTO만 `application/dto/response`로 옮기는 최소 범위다. 조회 인터페이스·검색 조건·내부 조립 자료를 이름이 record라는 이유로 전부 dto에 넣지 않는다. 특히 NoticeListResponse는 내부 조립 자료이고 공개 HTTP 응답은 NoticePageResponse라 역할을 구별한다. judgment의 기존 dto/response와 형식을 맞출 수 있다.
+- 패키지 이동 시 Controller·서비스·테스트 import, 각 새 패키지의 @NullMarked, OpenAPI 스키마·JSON 필드 이름을 함께 검증해야 한다. 전체 notice 재배치는 기존 세 메서드 리팩터링보다 범위가 커 별도 변경 단위로 다룬다.
+
+### direction enum 변경 승인·적용
+
+- 사용자가 direction enum 변경을 승인했다. DTO 패키지 이동과 다른 파라미터의 enum화는 적용하지 않는다.
+- domain/ConversionDirection에 DEPOSIT_INCREASE·DEPOSIT_DECREASE를 정의하고, DB 경계에서 알 수 없거나 빠진 방향은 UNSUPPORTED로 보존한다. 계산 시 RULE_INCOMPLETE를 반환하며 잘못된 코드를 임의 방향으로 바꾸거나 조회 자체를 500으로 만들지 않는다.
+- DepositConversionRule과 계산 기준·서비스 후보 선택은 enum을 사용한다. 공개 응답 direction 문자열과 기존 방향 정렬 순서는 유지한다.
+- 계산기·서비스 테스트 생성부와 실제 JSON 조회 테스트를 갱신하고 미확인 방향·공개 응답 문자열 회귀를 확인한다.
+
+### 나머지 파라미터 정리 승인·적용 범위
+
+- 사용자가 나머지 파라미터 정리도 요청했다. 적용 대상은 전환 규칙·계산기·서비스·JSON 조회·대응 테스트다. DTO 패키지는 이동하지 않는다.
+- 적용 대상은 Target(kind enum, ref)으로 묶고 한도 종류도 enum으로 해석한다. Limit 값은 숫자·표 참조·미해석 값을 구분해 계산 중 String 숫자 파싱을 없앤다.
+- 절사는 정규화한 원문 코드와 지원 정책 enum을 함께 보존한다. 지원하지 않는 원문을 원 단위 절사로 추정하지 않는다.
+- 이율·단위·하한의 nullable 의미와 BigDecimal/Long 금액 단위는 유지한다. 식별자·조건 키·산식·근거 ID는 문자열로 유지한다.
+- 고정 코드의 해석은 경계에서 수행하고, 미확인 값·누락·표 끝점 우선·공개 응답 문자열/숫자·방향 순서·4종 상태가 바뀌지 않는지 검증한다.
+
+### 조회 경계 enum 매핑 변경 승인·적용
+
+- 사용자의 추가 요청에 따라 findConversionRules가 JSON을 읽을 때 enum을 직접 매핑한다. 도메인 enum의 fromCode(String)과 Rounding.fromCode(String)는 제거한다.
+- JdbcNoticeQuery.toConversionRule에서 direction·대상·한도·절사 정책을 enum으로 읽고 도메인 생성자에 전달한다. enum 매핑은 조회 구현의 readEnum에 한정한다. JSON 계약의 문자열·숫자 형태 자체는 변경하지 않는다.
+- 미지원·누락 enum의 UNSUPPORTED, 미기재 절사 FLOOR_WON, 미지원 절사 원문 보존은 유지한다. Limit.fromRaw는 typed LimitKind를 받아 숫자/참조 값만 해석한다.
+- infrastructure/ConversionRuleMappingTest에서 정상 JSON·미지원 코드·절사 누락/비문자열을 검증하고 기존 회귀·전체 build를 실행한다.
+
+### toConversionRule 매핑 가독성 보완
+
+- 기존 승인된 조회 경계 정리 범위에서 생성자 인자에 섞인 JSON 해석을 보완한다. 별도 DTO 계층·공용 매퍼 프레임워크는 추가하지 않는다.
+- 적용 대상·한도·절사는 각 값의 의미 단위로 읽는다. 한도 부재와 미해석 한도를 구별하는 분기는 readConversionLimit에 모은다. 금리·대상 제한 존재 여부는 명명한 지역 변수로 전달한다.
+- 생성자에는 해석한 값과 단순 필드 조회만 남긴다. 단순 필드마다 한 줄 위임 메서드는 추가하지 않는다. JSON 계약·기본값·미지원 코드·null 처리는 기존 매핑 테스트와 전체 build로 검증한다.
