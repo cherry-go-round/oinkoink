@@ -14,6 +14,12 @@ import {
 } from '@/features/announcementDetail/mocks';
 import type { MyTrackRequest } from '@/features/announcementDetail/types';
 import {
+  DEFAULT_MOCK_SCENARIO,
+  findMockHomeSchedules,
+  mockNoticeCounts,
+  mockScenarios as mockHomeScenarios,
+} from '@/features/home/mocks';
+import {
   countMockNotices,
   findMockNoticeList,
   mockNoticeFilterOptions,
@@ -64,6 +70,19 @@ const MOCK_ROUTES: MockRoute[] = [
   { method: 'POST', pattern: '/auth/token/refresh', data: mockTokens },
   // 로그아웃은 응답에 data가 없다. undefined는 "mock 없음"이라 null로 둔다.
   { method: 'POST', pattern: '/auth/logout', data: null },
+  // 홈 A20~A22. 내 공고는 기본 시나리오로 답한다(다른 시나리오는 화면의 개발용 칩이 바로 쓴다).
+  { method: 'GET', pattern: '/me/home/notice-counts', data: mockNoticeCounts },
+  {
+    method: 'GET',
+    pattern: '/me/home/schedules',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockHomeSchedules(query),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/home/applications',
+    data: mockHomeScenarios[DEFAULT_MOCK_SCENARIO].response,
+  },
   // 공고 목록 A11~A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
   {
     method: 'GET',

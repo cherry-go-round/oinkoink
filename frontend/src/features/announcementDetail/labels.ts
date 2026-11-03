@@ -44,6 +44,11 @@ const SUPPLY_CLASS_LABELS: Record<SupplyClass, string | null> = {
   OTHER: null,
 };
 
+/** 공급구분 이름. 예: '일반공급'. 기타(OTHER)는 원문 이름이 없어 null */
+export function getSupplyClassLabel(supplyClass: SupplyClass): string | null {
+  return SUPPLY_CLASS_LABELS[supplyClass];
+}
+
 /** 경로 이름. '우선공급 · 청년'. 유형 코드가 OTHER면 원문 이름이 없어 '기타 유형'으로 쓴다. */
 export function getTrackName(track: AnalysisTrack): string {
   if (track.applicantType === 'OTHER') {

@@ -2,13 +2,26 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ApiError } from '@/api/client';
+import { isMockApi } from '@/api/config';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
+import { useKeyedRequest } from '@/features/announcementDetail/hooks/useKeyedRequest';
 import { colors, heroGradient } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { getWeekStart, shiftDate, type DateKey } from '@/utils/date';
 
+import {
+  getHomeNoticeCounts,
+  listHomeApplications,
+  listHomeSchedules,
+  toHomeApplications,
+} from '../api';
+import { AnnouncementSummaryStats } from '../components/AnnouncementSummaryStats';
 import {
   EmptyApplicationCard,
   type EmptyApplicationReason,
@@ -19,63 +32,192 @@ import { InterestRegionButton } from '../components/InterestRegionButton';
 import { InterestRegionSheet } from '../components/InterestRegionSheet';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { MyApplicationCard } from '../components/MyApplicationCard';
-import { AnnouncementSummaryStats } from '../components/AnnouncementSummaryStats';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
-import { MOCK_TODAY, mockScenarios, regionOptions, type MockScenarioKey } from '../mocks';
-import type { HousingApplicationStatus, InterestRegion, MyApplication } from '../types';
+import {
+  DEFAULT_MOCK_SCENARIO,
+  initialInterestRegions,
+  MOCK_TODAY,
+  mockScenarios,
+  regionOptions,
+  type MockScenarioKey,
+} from '../mocks';
+import { toRegionCodes, toRegionNames } from '../regionCode';
+import type { HousingApplicationStatus, InterestRegion } from '../types';
 
-/** 앱 첫 화면. Figma '06 최종 Wireframes' 홈 섹션(`328:147`). */
+/** 한 번에 부르는 달력 기간. 이번 주 일요일부터 4주(명세 A21, 최대 31일). */
+const SCHEDULE_WINDOW_DAYS = 28;
+
+/** 기기 날짜. 서버 기준 시각(asOf)이 오기 전 처음 부를 주를 정할 때만 쓴다. */
+function getDeviceToday(): DateKey {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** 실 API 모드에서 아직 서버에 없는 API(404)인지. 그 영역은 「준비 중」으로 보인다. */
+function isNotReady(error: Error | null): boolean {
+  return !isMockApi && error instanceof ApiError && error.status === 404;
+}
+
+/**
+ * 앱 첫 화면. Figma '06 최종 Wireframes' 홈 섹션(`328:147`).
+ * 「내게 맞는 공고」(A20)·「공고 일정」(A21)·「내 공고」(A22)를 따로 부르고, 실패한 영역만 다시 시도를 띄운다.
+ */
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const [scenario, setScenario] = useState<MockScenarioKey>('inProgressComplex');
+  const [scenario, setScenario] = useState<MockScenarioKey>(DEFAULT_MOCK_SCENARIO);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
+  // TODO(S15P31A303-354): 관심 지역을 기기에 저장하고 앱을 다시 켜면 불러온다.
+  const [interestRegions, setInterestRegions] = useState<InterestRegion[]>(initialInterestRegions);
+  const regionCodes = toRegionCodes(interestRegions);
+  const regionNames = toRegionNames(interestRegions);
 
-  // TODO(S15P31A303-332): 홈 API(A20~A22)를 연결하면 목 데이터 대신 응답을 쓴다.
-  // 관심 지역·내 공고는 화면에서 바뀌므로 목 데이터를 처음 값으로 state에 둔다.
-  const homeData = mockScenarios[scenario].data;
-  const [interestRegions, setInterestRegions] = useState(homeData.interestRegions);
-  const [myApplications, setMyApplications] = useState(homeData.myApplications);
+  // 내게 맞는 공고(A20)
+  const countsRequest = useKeyedRequest(`counts|${regionCodes.join(',')}`, () =>
+    getHomeNoticeCounts(regionCodes),
+  );
+
+  // 공고 일정(A21). 받은 기간 밖의 주로 넘기면 그 주부터 4주를 다시 부른다.
+  const baseToday = isMockApi ? MOCK_TODAY : getDeviceToday();
+  const [scheduleFrom, setScheduleFrom] = useState(() => getWeekStart(baseToday));
+  const scheduleTo = shiftDate(scheduleFrom, SCHEDULE_WINDOW_DAYS - 1);
+  const schedulesRequest = useKeyedRequest(
+    `schedules|${scheduleFrom}|${regionNames.join(',')}`,
+    () => listHomeSchedules(scheduleFrom, scheduleTo, regionNames),
+  );
+  const today = schedulesRequest.data?.today ?? baseToday;
+
+  function handleWeekChange(weekStart: DateKey) {
+    if (weekStart < scheduleFrom || shiftDate(weekStart, 6) > scheduleTo) {
+      setScheduleFrom(weekStart);
+    }
+  }
+
+  // 내 공고(A22). 기본 시나리오 밖의 개발용 시나리오는 mock 응답을 바로 쓴다.
+  const isLocalScenario = isMockApi && scenario !== DEFAULT_MOCK_SCENARIO;
+  const applicationsRequest = useKeyedRequest(
+    isLocalScenario ? null : 'applications',
+    listHomeApplications,
+  );
+  const applications = isLocalScenario
+    ? toHomeApplications(mockScenarios[scenario].response)
+    : applicationsRequest.data;
+  // 진행 단계 수정·홈에서 빼기는 화면에서만 반영한다. TODO(S15P31A303-186): 신청 상태 변경 API.
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, HousingApplicationStatus>>(
+    {},
+  );
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [emptyReason, setEmptyReason] = useState<EmptyApplicationReason>('archived');
-  const today = MOCK_TODAY;
+  const myApplications = (applications?.items ?? [])
+    .filter((application) => !removedIds.includes(application.id))
+    .map((application) => ({
+      ...application,
+      status: statusOverrides[application.id] ?? application.status,
+    }));
 
   function handleScenarioChange(nextScenario: MockScenarioKey) {
-    const nextData = mockScenarios[nextScenario].data;
     setScenario(nextScenario);
-    setInterestRegions(nextData.interestRegions);
-    setMyApplications(nextData.myApplications);
+    setStatusOverrides({});
+    setRemovedIds([]);
     setEmptyReason('archived');
   }
 
   function handleRegionApply(regions: InterestRegion[]) {
-    // TODO: 관심 지역 저장 API가 생기면 저장하고, 3칸 요약·일정도 다시 불러온다.
+    // 관심 지역이 바뀌면 건수·일정 요청 키가 바뀌어 다시 부른다.
     setInterestRegions(regions);
     setIsRegionSheetOpen(false);
   }
 
   function handleStatusChange(applicationId: string, status: HousingApplicationStatus) {
-    setMyApplications((previous) =>
-      previous.map((application): MyApplication =>
-        application.id === applicationId ? { ...application, status } : application,
-      ),
-    );
+    setStatusOverrides((previous) => ({ ...previous, [applicationId]: status }));
   }
 
   // 미선정·취소·포기: 신청 상태가 종료(CLOSED)가 되어 홈에서 빠진다.
   function handleTerminate(applicationId: string) {
-    removeApplicationFromHome(applicationId);
+    setRemovedIds((previous) => [...previous, applicationId]);
     setEmptyReason('ended');
   }
 
+  // 홈의 내 공고 목록에서만 뺀다. 신청 기록 자체를 지우지는 않는다.
   function handleArchive(applicationId: string) {
-    removeApplicationFromHome(applicationId);
+    setRemovedIds((previous) => [...previous, applicationId]);
     setEmptyReason('archived');
   }
 
-  // 홈의 내 공고 목록에서만 뺀다. 신청 기록 자체를 지우지는 않는다.
-  function removeApplicationFromHome(applicationId: string) {
-    setMyApplications((previous) =>
-      previous.filter((application) => application.id !== applicationId),
+  let summaryContent;
+  if (countsRequest.data) {
+    summaryContent = <AnnouncementSummaryStats summary={countsRequest.data} />;
+  } else if (countsRequest.error) {
+    summaryContent = (
+      <ErrorState error={countsRequest.error} onRetryPress={countsRequest.reload} size="inline" />
     );
+  } else {
+    summaryContent = <ActivityIndicator color={colors.textAccent} style={styles.loading} />;
+  }
+
+  let scheduleContent;
+  if (isNotReady(schedulesRequest.error)) {
+    scheduleContent = (
+      <EmptyState
+        message="공고 일정은 준비 중이에요."
+        description="곧 관심 지역 공고의 접수 일정을 달력으로 보여 드릴게요."
+        size="inline"
+      />
+    );
+  } else if (schedulesRequest.error) {
+    scheduleContent = (
+      <ErrorState
+        error={schedulesRequest.error}
+        onRetryPress={schedulesRequest.reload}
+        size="inline"
+      />
+    );
+  } else {
+    scheduleContent = (
+      <ScheduleCalendar
+        today={today}
+        events={schedulesRequest.data?.events ?? []}
+        onWeekChange={handleWeekChange}
+      />
+    );
+  }
+
+  let applicationContent;
+  if (applications) {
+    applicationContent =
+      myApplications.length === 0 ? (
+        <EmptyApplicationCard reason={emptyReason} />
+      ) : (
+        myApplications.map((application) => (
+          <MyApplicationCard
+            key={application.id}
+            application={application}
+            today={applications.today}
+            onStatusChange={handleStatusChange}
+            onTerminate={handleTerminate}
+            onArchive={handleArchive}
+          />
+        ))
+      );
+  } else if (isNotReady(applicationsRequest.error)) {
+    applicationContent = (
+      <EmptyState
+        message="내 공고는 준비 중이에요."
+        description="곧 진행 중인 신청과 다음 일정을 여기에서 보여 드릴게요."
+        size="inline"
+      />
+    );
+  } else if (applicationsRequest.error) {
+    applicationContent = (
+      <ErrorState
+        error={applicationsRequest.error}
+        onRetryPress={applicationsRequest.reload}
+        size="inline"
+      />
+    );
+  } else {
+    applicationContent = <ActivityIndicator color={colors.textAccent} style={styles.loading} />;
   }
 
   return (
@@ -101,12 +243,12 @@ export function HomeScreen() {
               onPress={() => setIsRegionSheetOpen(true)}
             />
           </View>
-          <AnnouncementSummaryStats summary={homeData.announcementSummary} />
+          {summaryContent}
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>공고 일정</Text>
           </View>
-          <ScheduleCalendar today={today} events={homeData.scheduleEvents} />
+          {scheduleContent}
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>내 공고</Text>
@@ -122,24 +264,17 @@ export function HomeScreen() {
               />
             </Pressable>
           </View>
-          {myApplications.length === 0 ? (
-            <EmptyApplicationCard reason={emptyReason} />
-          ) : (
-            myApplications.map((application) => (
-              <MyApplicationCard
-                key={application.id}
-                application={application}
-                today={today}
-                onStatusChange={handleStatusChange}
-                onTerminate={handleTerminate}
-                onArchive={handleArchive}
-              />
-            ))
-          )}
+          {applicationContent}
 
-          <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={handleScenarioChange} />
-          {/* 개발용 임시 진입점(S15P31A303-194). 공고 상세(S15P31A303-197)가 생기면 지운다. */}
-          {__DEV__ && (
+          {/* 개발용 칩은 mock 모드에서만. 실 API 모드에서 목 데이터로 바뀌지 않게 한다. */}
+          {isMockApi && (
+            <MockScenarioSwitcher
+              activeScenario={scenario}
+              onScenarioChange={handleScenarioChange}
+            />
+          )}
+          {/* 개발용 임시 진입점(S15P31A303-194). 근거 화면이 목 데이터라 mock 모드에서만 보인다. */}
+          {__DEV__ && isMockApi && (
             <Pressable accessibilityRole="link" onPress={() => router.push('/dev/evidence')}>
               <Text style={styles.devLink}>개발용 · 근거 화면 확인 ›</Text>
             </Pressable>
@@ -206,6 +341,9 @@ const styles = StyleSheet.create({
   viewAllLabel: {
     ...textStyles.caption12Bold,
     color: colors.textAccent,
+  },
+  loading: {
+    paddingVertical: spacing[24],
   },
   devLink: {
     ...textStyles.caption12Bold,

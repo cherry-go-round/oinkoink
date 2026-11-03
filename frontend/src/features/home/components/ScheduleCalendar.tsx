@@ -22,15 +22,21 @@ import type { ScheduleEvent } from '../types';
 interface ScheduleCalendarProps {
   today: DateKey;
   events: ScheduleEvent[];
+  /** 다른 주로 넘겼을 때. 받은 기간 밖이면 화면이 그 주 일정을 다시 부른다(A21) */
+  onWeekChange?: (weekStart: DateKey) => void;
 }
 
 /** 이번 주부터 보이는 주간 달력. 일정 있는 날은 점, 오늘은 남색 원. 날짜를 누르면 그날 일정이 아래에 보인다. */
-export function ScheduleCalendar({ today, events }: ScheduleCalendarProps) {
+export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalendarProps) {
   const [weekStart, setWeekStart] = useState(() => getWeekStart(today));
+  // undefined면 아직 고르지 않아 그 주의 첫 일정 날짜를 보여 준다(일정이 늦게 와도 맞게).
   // null이면 고른 날짜가 없어 아래 일정 칸을 숨긴다.
-  const [selectedDate, setSelectedDate] = useState<DateKey | null>(
-    () => findFirstEventDate(events, getWeekStart(today), today) ?? null,
-  );
+  const [pickedDate, setPickedDate] = useState<DateKey | null | undefined>(undefined);
+  const firstDateFrom = weekStart === getWeekStart(today) ? today : weekStart;
+  const selectedDate =
+    pickedDate === undefined
+      ? (findFirstEventDate(events, weekStart, firstDateFrom) ?? null)
+      : pickedDate;
 
   const weekDates = listWeekDates(weekStart);
   const selectedEvents = events.filter((event) => event.date === selectedDate);
@@ -38,7 +44,8 @@ export function ScheduleCalendar({ today, events }: ScheduleCalendarProps) {
   function handleWeekChange(offsetDays: number) {
     const nextWeekStart = shiftDate(weekStart, offsetDays);
     setWeekStart(nextWeekStart);
-    setSelectedDate(findFirstEventDate(events, nextWeekStart, nextWeekStart) ?? null);
+    setPickedDate(undefined);
+    onWeekChange?.(nextWeekStart);
   }
 
   return (
@@ -81,7 +88,7 @@ export function ScheduleCalendar({ today, events }: ScheduleCalendarProps) {
               accessibilityRole="button"
               accessibilityLabel={formatMonthDayWeekday(date)}
               accessibilityState={{ selected: date === selectedDate }}
-              onPress={() => setSelectedDate(date)}
+              onPress={() => setPickedDate(date)}
               style={styles.day}
             >
               {hasEvent ? (
