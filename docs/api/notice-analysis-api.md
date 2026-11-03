@@ -1331,6 +1331,7 @@ GET /notices/{noticeId}/evidences
 | `TRACK` | `trackId` |
 | `SELECTION_METHOD` | `trackId` |
 | `RENT_CONDITION` | A17 `rentConditionId`(-301 추가. A17 「공고문 근거」) |
+| `CONVERSION_RULE` | A18 `directions[].conversionRuleId`(-381) |
 
 A7과 차이:
 
@@ -2470,7 +2471,7 @@ GET /notices/{noticeId}/rent-conditions/{rentConditionId}/conversion
 
 ### 역할
 
-주택 상세 「보증금 전환」(주택형 칩 → 보증금 슬라이더·직접 입력 → 월 임대료)(NTC-06, BE -314 2절). 로그인 필요.
+주택 상세 「보증금 전환」(주택형 칩 → 보증금 슬라이더·직접 입력 → 월 임대료)(NTC-06, BE -381). 로그인 필요.
 
 입력값을 서버에 보내지 않는다. 서버가 공고 기준으로 고를 수 있는 보증금 단계와 그때 월임대료를 모두 계산해 내리고, FE는 고른 단계를 보여 준다. 저장하지 않고, 슬라이더를 움직일 때마다 부르지 않는다.
 
@@ -2520,6 +2521,7 @@ GET /notices/{noticeId}/rent-conditions/{rentConditionId}/conversion
 | `state` | `BE` | 아래 표. `AVAILABLE`이 아니면 `directions` · `steps`는 빈 배열 |
 | `base` | `DB` | 기본 보증금·월임대료(A17 행과 같음) |
 | `directions[]` | `DB` | 방향별 기준(추출 `conversion_rule`). 기준이 없는 방향은 빠진다 |
+| `directions[].conversionRuleId` | `DB` | 추출 전환 규칙 ID. A8 `subjectType=CONVERSION_RULE`의 `subjectId` |
 | `directions[].direction` | `DB` | `DEPOSIT_INCREASE`(보증금 증액·월임대료 감액) · `DEPOSIT_DECREASE`(보증금 감액·월임대료 증액) |
 | `directions[].annualRate` | `DB` | 연 이율(0.06 = 6%). FE 「전환율 연 6.0%」는 방향별로 |
 | `directions[].stepAmount` | `DB` | 조정 단위(원). FE 「100만 원 단위」 |
@@ -2549,6 +2551,19 @@ FE: 「100만 원 올리면 월 5천 원 줄어요」, 「기본보다 월 7만 
 - 감액: 월임대료 = 기본 월임대료 + 감액분 × 감액 이율 ÷ 12
 - 검증: 매입 300만 원 증액 → 월 15,000원 감소, 300만 원 감액 → 월 8,750원 증가. 건설은 `steps` 끝점 월임대료가 공고 표 `maxConversion.monthlyRent`와 원 단위까지 같아야 한다
 
+### BE 구현 계약(-381)
+
+- 응답은 공통 `ApiResponse.data` 안에 들어간다. 없는 공고는 `404 NOTICE_NOT_FOUND`, 현재 공고·차수에 없는 임대조건은 `404 RENT_CONDITION_NOT_FOUND`다. 로그인하지 않으면 `401`이다.
+- 상태 우선순위는 `NO_BASE_AMOUNT` → `NO_RULE` → `RULE_INCOMPLETE` → `AVAILABLE`다. 기본금액이 PRESENT여도 deposit·monthlyRent 중 하나가 null이면 NO_BASE_AMOUNT다. 이때 base는 null이다. 공고일을 확인하지 못했으면 noticeDate도 null이다.
+- 적용 범위는 현재 공고 버전의 NOTICE·해당 모집단위·주택형만 인정한다. 같은 방향은 임대조건 applies_if_key와 일치하는 대상 조건을 ALL보다 우선하며, 이어 HOUSE_TYPE → RECRUIT_UNIT → NOTICE 순이다. 동순위 후보가 여러 개거나 대상 조건을 확정하지 못하면 RULE_INCOMPLETE다. 개인 판정을 호출하지 않는다.
+- 존재하지 않는 방향은 생략한다. 존재하는 방향의 필수값이 누락되거나 기준이 해석 불가능하면 전체를 RULE_INCOMPLETE로 반환한다(부분 계산 결과 없음).
+- 비율 규정과 같은 방향의 공고 표 끝점이 함께 있으면 두 한도를 모두 적용한다.
+- TABLE은 해당 행의 max_conversion_deposit를 끝점으로 쓴다. 행에 끝점이 없으면 숫자 TABLE.value만 사용할 수 있고, 표 조항 ID만 있으면 RULE_INCOMPLETE다. 공개 limit.value는 해석한 보증금 끝점(숫자)이다.
+- RATIO_OF_RENT는 기본 월임대료 × 비율에 해당하는 월 감소액을 이율로 보증금 증액 한도로 환산한다. MONTHS_OF_RENT는 기본 월임대료 × 개월 수, RATIO_OF_DEPOSIT는 기본 보증금 × 비율을 조정액 한도로 사용한다. 비율은 0 초과 1 이하, 개월 수·이율·단위는 양수여야 한다.
+- 증액은 rentFloor(없으면 0) 아래로 월임대료가 내려가지 않도록, 감액은 보증금이 0 미만이 되지 않도록 제한한다. 조정액은 원 단위까지 계산하고 단위 미정렬 끝점도 포함한다. 기본 단계는 A17 금액 그대로다.
+- 지원하는 절사 코드는 FLOOR_WON·ROUND_WON이다. ROUND_WON은 최종 월임대료에서 원 미만 사사오입한다. 누락·빈 값·NOT_STATED는 FLOOR_WON이며, 그 외 미확인 문자열은 RULE_INCOMPLETE다. 10원·100원 단위 등 원문 패턴은 AI 담당자 확인 후 목록을 확장해야 한다.
+- formulaText는 실행하지 않는다. target_restriction이 있으면 restricted=true다. evidenceCount는 추출 evidence_clause_ids의 중복을 제거한 수이며, 같은 ID로 A8 근거를 조회한다.
+
 ### 화면·기획과 다르게 정한 것
 
 | 항목 | Figma·FE | 기획·BE | 정한 것 |
@@ -2561,7 +2576,7 @@ FE: 「100만 원 올리면 월 5천 원 줄어요」, 「기본보다 월 7만 
 
 | 확인 사항 | 담당 |
 | --- | --- |
-| 전환 기준 추출(-286)이 아직 시작 전이라 개발 DB에 데이터가 없다. 저장 위치는 `notice_revision.supporting_objects_json`(테이블 아님) | `AI(추출)` |
+| 전환 기준 추출(-286)은 완료. 저장 위치는 `notice_revision.supporting_objects_json`의 `conversion_rule`(별도 테이블 아님) | `AI(추출)` |
 | `target_restriction`은 판정 엔진 `applies` 대상(RENT_CONDITION · SCHEDULE_ITEM)에 없다. 나에게 해당하는지 보이려면 엔진에 CONVERSION_RULE을 더해야 한다. 1차는 안내만 | `AI(판정)` |
 | `formula_text`는 원문이라 실행하지 않는다. 기본 산식으로 계산하고, 건설 공고는 끝점이 공고 표 `max_conversion_*`와 맞는지 테스트로 확인 | `BE` |
 | `rounding` 원문 패턴(「10원 미만 절사」 등)을 코드로 옮길 목록 | `BE + AI` |
