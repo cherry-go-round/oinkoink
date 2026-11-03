@@ -9,7 +9,7 @@ import {
   getRentAmountText,
   getRentConditionText,
   getRentRowTitle,
-  getRentStatusNote,
+  listRentRowNotes,
 } from '../../labels';
 import type { RentConditionRow } from '../../types';
 
@@ -23,7 +23,8 @@ interface HouseTypeCardProps {
 
 /**
  * 임대조건 한 장(Figma `396:326`, A17 행 하나): 주택형 · 면적 · 적용 대상 · 모집호수 · 보증금 · 월 임대료.
- * 값이 없으면 상태 문구(공고 미기재 등)와 안내 줄을 보여 준다. 면적·모집호수를 모르면 그 줄을 뺀다.
+ * 값이 없으면 상태 문구(공고 미기재 등)와 안내 줄을 보여 준다. 호별형은 금액 대신 시세 비율을 보인다.
+ * 면적·모집호수를 모르면 그 줄을 뺀다.
  * 평면도 칸은 1차 범위 밖이라 두지 않는다. 근거가 있으면 「공고문에서 보기」로 근거 시트를 연다.
  */
 export function HouseTypeCard({ row, applicantTypeLabel, onEvidencePress }: HouseTypeCardProps) {
@@ -31,11 +32,7 @@ export function HouseTypeCard({ row, applicantTypeLabel, onEvidencePress }: Hous
   const myRecruitText =
     units && units.track !== null ? `${applicantTypeLabel ?? '내 유형'} ${units.track}호` : null;
   const totalRecruitText = units && units.total !== null ? `전체 ${units.total}호` : null;
-  const notes = [
-    getRentStatusNote(row.valueStatus),
-    row.marketRateRatio?.sourceText ?? null,
-    row.amountBasisNote,
-  ].filter((note): note is string => note !== null);
+  const notes = listRentRowNotes(row);
 
   return (
     <View style={styles.card}>
@@ -65,11 +62,11 @@ export function HouseTypeCard({ row, applicantTypeLabel, onEvidencePress }: Hous
         ) : null}
         <View style={styles.row}>
           <Text style={styles.label}>보증금</Text>
-          <Text style={styles.value}>{getRentAmountText(row.valueStatus, row.deposit)}</Text>
+          <Text style={styles.value}>{getRentAmountText(row, 'deposit')}</Text>
         </View>
         <View style={styles.row}>
           <Text style={styles.label}>월 임대료</Text>
-          <Text style={styles.value}>{getRentAmountText(row.valueStatus, row.monthlyRent)}</Text>
+          <Text style={styles.value}>{getRentAmountText(row, 'monthlyRent')}</Text>
         </View>
         {notes.map((note) => (
           <Text key={note} style={styles.note}>
