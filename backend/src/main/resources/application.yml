@@ -62,7 +62,7 @@ oinkoink:
     batch-timeout: 3s
     # 판정 API의 엔진 버전(ai judgment/engine.py ENGINE_VERSION과 같은 값, -236). 판정 기록 재사용 판단에만 쓴다.
     # 엔진을 올리고 이 값을 안 바꾸면 기록을 재사용하지 못하고 매번 다시 판정한다(틀린 결과를 재사용하지는 않는다)
-    engine-version: ${JUDGMENT_ENGINE_VERSION:0.2.0}
+    engine-version: ${JUDGMENT_ENGINE_VERSION:0.3.0}
   files:
     # 공고 파일 버킷(infra/s3/README.md). 개발 서버는 backend.env의 S3_BUCKET·AWS_*를 쓴다.
     # 비면 서명하지 않고 A9가 「열 수 없음」+ 기관 원문 주소를 준다(로컬·테스트)
