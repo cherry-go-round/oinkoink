@@ -14,7 +14,7 @@ import com.oinkoink.global.response.ApiResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-@RestControllerAdvice(assignableTypes = NoticeListController.class)
+@RestControllerAdvice(assignableTypes = {NoticeListController.class, HomeScheduleController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class NoticeListExceptionHandler {
 

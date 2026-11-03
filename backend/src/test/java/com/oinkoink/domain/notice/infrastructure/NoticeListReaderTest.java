@@ -372,6 +372,62 @@ class NoticeListReaderTest {
             .andExpect(jsonPath("$.data.items[0].receipt.dateStatus").isEmpty());
     }
 
+    @Test
+    void homeSchedulesMergeMyApplicationOutsideRegionAndRespectStatusAndOwnership() throws Exception {
+        long version = createNotice();
+        addUnit(version, "seoul", "{\"sido\":\"서울\",\"sigungu\":\"강남구\"}");
+        link(version);
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        jdbc.sql("""
+                insert into housing.notice_schedule(notice_version_id,rule_revision,natural_key,event,
+                    date_status,date_value,end_date_value,payload_json,source_schedule_item_id)
+                values (:id,0,'apply','APPLY','FIXED',:day,:end,'{}','S-apply'),
+                       (:id,0,'docs','DOC_SUBMIT','FIXED',:day,null,'{}','S-docs'),
+                       (:id,0,'unknown','DOC_SUBMIT','TBD',null,null,'{}','S-unknown')
+                """).param("id", version).param("day", today).param("end", today.plusDays(1)).update();
+        activate(version);
+        long member = jdbc.sql("""
+                insert into housing.member(kakao_subject,sensitive_consent_version,sensitive_consented_at)
+                values ('home-schedule-test','v1',now()) returning member_id
+                """).query(Long.class).single();
+        jdbc.sql("""
+                insert into housing.housing_application_record(member_id,registration_kind,notice_id,
+                    notice_version_id,current_status)
+                select :member,'LINKED',notice_id,:version,'UNKNOWN' from housing.notice_version
+                where notice_version_id=:version
+                """).param("member", member).param("version", version).update();
+        String token = "Bearer " + jwtProvider.issueAccessToken(member);
+        String path = "/api/me/home/schedules";
+        mvc.perform(get(path).header("Authorization", token).param("from", today.toString())
+                .param("to", today.plusDays(1).toString()).param("region", "41000"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.events.length()").value(3))
+            .andExpect(jsonPath("$.data.events[0].isMyApplication").value(true));
+        mvc.perform(get(path).header("Authorization", "Bearer " + jwtProvider.issueAccessToken(987654L))
+                .param("from", today.toString()).param("to", today.plusDays(1).toString())
+                .param("region", "41000"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.events").isEmpty());
+        mvc.perform(get(path).header("Authorization", token).param("from", today.toString())
+                .param("to", today.plusDays(1).toString()).param("region", "11680"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.events.length()").value(3));
+        jdbc.sql("""
+                update housing.housing_application_record set current_status='CLOSED',termination_reason='OTHER'
+                where member_id=:member
+                """).param("member", member).update();
+        mvc.perform(get(path).header("Authorization", token).param("from", today.toString())
+                .param("to", today.plusDays(1).toString()).param("region", "11680"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.events.length()").value(2));
+        for (String invalid : List.of("", "ALL", "서울", "99999")) {
+            mvc.perform(get(path).header("Authorization", token).param("from", today.toString())
+                    .param("to", today.toString()).param("region", invalid))
+                .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", token).param("from", "invalid"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get(path).header("Authorization", token).param("from", today.toString())
+                .param("to", today.plusDays(31).toString())).andExpect(status().isBadRequest());
+    }
+
     private long createNotice() {
         return createNotice("{}");
     }
