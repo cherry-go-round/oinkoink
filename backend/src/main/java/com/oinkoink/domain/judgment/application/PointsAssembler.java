@@ -1,0 +1,83 @@
+package com.oinkoink.domain.judgment.application;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.jspecify.annotations.Nullable;
+
+import com.oinkoink.domain.judgment.application.dto.response.LinkAction;
+import com.oinkoink.domain.judgment.application.dto.response.RankingResponse.Points;
+import com.oinkoink.domain.judgment.application.dto.response.RankingResponse.PointsItem;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.PointItem;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
+
+/**
+ * 판정 기록의 신청 구분 가점 → 명세 A4 {@code points}(-275). 문장은 만들지 않는다.
+ */
+final class PointsAssembler {
+
+    private static final String SCORED = "SCORED";
+    private static final String UNDETERMINED = "UNDETERMINED";
+
+    private PointsAssembler() {
+    }
+
+    /**
+     * 가점제가 없거나({@code applicable: false}) 엔진이 가점을 비웠으면(선정 방식 없음·지원 불가) null.
+     *
+     * @param docLabels 서류 요건 id → 공고 원문 이름
+     */
+    static @Nullable Points createPoints(Track track, JudgmentDetailRequest request, Map<String, String> docLabels) {
+        var points = track.points();
+        if (points == null || !points.applicable()) {
+            return null;
+        }
+        List<PointItem> items = orEmpty(points.items());
+        Map<String, String> relations = ConditionAssembler.findRelations(request);
+        return new Points(
+            points.totalKnown() == null ? 0 : points.totalKnown(),
+            points.max(),
+            (int) items.stream().filter(item -> UNDETERMINED.equals(item.state())).count(),
+            items.stream().map(item -> createItem(item, relations, docLabels)).toList());
+    }
+
+    /**
+     * 항목 id는 항목 코드다. 한 신청 구분에서 항목 코드는 하나라서다(순위별 규칙도 가점 기준 순위 하나만 남는다).
+     */
+    private static PointsItem createItem(PointItem item, Map<String, String> relations,
+        Map<String, String> docLabels) {
+        var missingFields = ConditionAssembler.splitMissingFields(orEmpty(item.missingFields()), relations)
+            .stream()
+            .distinct()
+            .toList();
+        boolean undetermined = UNDETERMINED.equals(item.state());
+        return new PointsItem(
+            item.itemCode(),
+            item.itemCode(),
+            item.label(),
+            item.state(),
+            SCORED.equals(item.state()) ? item.points() : null,
+            item.maxPoints(),
+            undetermined ? item.mainReason() : null,
+            missingFields,
+            orEmpty(item.proofDocRequirementIds()).stream().map(docLabels::get).filter(Objects::nonNull).toList(),
+            missingFields.isEmpty() ? LinkAction.viewEvidence() : LinkAction.input(),
+            orEmpty(item.evidenceClauseIds()).size());
+    }
+
+    static List<String> listProofDocIds(Track track) {
+        if (track.points() == null) {
+            return List.of();
+        }
+        return orEmpty(track.points().items()).stream()
+            .flatMap(item -> orEmpty(item.proofDocRequirementIds()).stream())
+            .distinct()
+            .toList();
+    }
+
+    private static <T> List<T> orEmpty(@Nullable List<T> values) {
+        return values == null ? List.of() : values.stream().filter(Objects::nonNull).toList();
+    }
+}

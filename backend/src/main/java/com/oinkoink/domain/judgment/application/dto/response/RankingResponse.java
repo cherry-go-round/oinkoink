@@ -9,7 +9,7 @@ import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition
 /**
  * 선택 신청 구분의 예상 순위·가점(A4, -356). 명세 {@code docs/api/notice-analysis-api.md} A4 모양이다.
  *
- * @param points 가점. 가점제가 없거나 엔진이 아직 가점을 내지 않으면 null(가점 옮기기는 -275 할 일 7)
+ * @param points 가점(-275). 가점제가 없거나 엔진이 가점을 비웠으면(선정 방식 없음·지원 불가) null
  */
 public record RankingResponse(String assessmentId, Rank rank, @Nullable Points points) {
 
@@ -40,14 +40,17 @@ public record RankingResponse(String assessmentId, Rank rank, @Nullable Points p
     }
 
     /**
-     * 명세 A4 {@code points}. 엔진 가점 계산(-275) 전에는 만들지 않는다.
+     * 명세 A4 {@code points}(-275).
      *
+     * @param knownTotal 점수가 정해진 항목의 합(감점 포함). 엔진이 합계를 내지 않았으면 0
      * @param maxTotal 공고에 총점이 있을 때만
+     * @param undeterminedCount 점수를 아직 모르는 항목 수
      */
     public record Points(int knownTotal, @Nullable Integer maxTotal, int undeterminedCount, List<PointsItem> items) {
     }
 
     /**
+     * @param itemId 가점 항목 id. 항목 코드와 같다(A7 {@code POINTS_ITEM}의 subjectId)
      * @param points SCORED일 때 점수. 그 밖에는 null
      * @param reasonCode UNDETERMINED의 대표 사유. 그 밖에는 null
      */

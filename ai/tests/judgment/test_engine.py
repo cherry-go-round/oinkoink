@@ -197,7 +197,7 @@ def test_identification_does_not_narrow_judgment(
         )
         assert response.fields_to_ask[0].apply_track_ids == [JEJU_TRACK]
     else:
-        assert track.fields_to_ask == []
+        assert [a for a in track.fields_to_ask if a.purpose != "POINTS"] == []
 
 
 def test_my_apply_track_narrows_notice_asks_only() -> None:

@@ -399,7 +399,8 @@ def _read_field_names(item: QuantifyNode | Operand) -> list[str]:
 
 
 def list_track_rules(ctx: JudgmentContext, apply_track_id: str) -> list[Rule]:
-    """경로에 적용되는 규칙: 그 경로 규칙 + 공고 공통 규칙(D29). 가점·감점 규칙은 뺀다(D13)."""
+    """경로에 적용되는 규칙: 그 경로 규칙 + 공고 공통 규칙(D29). 가점·감점 규칙은 뺀다(D13).
+    가점 규칙은 `points.py`가 따로 평가한다."""
     return [
         r
         for r in ctx.extraction.rule

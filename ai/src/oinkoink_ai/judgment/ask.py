@@ -2,8 +2,9 @@
 
 결과를 바꿀 수 있는 칸만 묻는다(결정 3). 확정 미충족 묶음·NEEDS_REVIEW 조건·이미 MET인 순위
 부여 규칙 묶음의 칸, 경로 결과를 낸 묶음이 지원 가능이면 그보다 낮은 순위 묶음의 칸은 뺀다.
-순서는 ① 경로 식별 칸 ② 순위가 없는 공통 조건 칸 ③ 순위 묶음 칸(높은 순위부터)이고, 같은 단계
-안은 규칙 원문 순서(source_order), 같은 칸은 한 번만 둔다. 가점 칸(④)은 -275.
+순서는 ① 경로 식별 칸 ② 순위가 없는 공통 조건 칸 ③ 순위 묶음 칸(높은 순위부터) ④ 가점 칸(-275,
+미확정 항목의 입력 필요 규칙)이고, 같은 단계 안은 규칙 원문 순서(source_order), 같은 칸은 한 번만
+둔다. 앞 단계에 이미 있는 칸이면 ④에 다시 두지 않는다.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from oinkoink_ai.schema.codes import JudgmentMethod
 from oinkoink_ai.schema.expr import SelectedOperand
 from oinkoink_ai.schema.models import ScopeUnit
 
-_PHASES: tuple[AskPurpose, ...] = ("TRACK_ID", "ELIGIBILITY", "RANK")
+_PHASES: tuple[AskPurpose, ...] = ("TRACK_ID", "ELIGIBILITY", "RANK", "POINTS")
 # 신청 선택값 피연산자가 빠지면 빠진 칸 이름이 이 키다(operands.py)
 _SELECTED_KEYS = set(get_args(SelectedOperand.model_fields["selected"].annotation))
 
@@ -95,13 +96,21 @@ def list_track_asks(
     apply_track_id: str,
     identification: Identification,
     track: TrackResult,
+    points_evaluations: list[RuleEvaluation] | None = None,
 ) -> TrackAsks:
+    """`points_evaluations`는 미확정 가점 항목의 입력 필요 규칙이다(`points.py`)."""
     asks: list[_Ask] = []
     if identification.id_status == "NEED_USER_INFO":
         for label in identification.missing_fields:
             asks.append(_build_field_ask("TRACK_ID", label, None, apply_track_id))
-    for evaluation, unit in _list_asked_evaluations(track):
-        purpose: AskPurpose = "ELIGIBILITY" if unit is None else "RANK"
+    asked: list[tuple[RuleEvaluation, ScopeUnit | None, AskPurpose]] = [
+        (e, u, "ELIGIBILITY" if u is None else "RANK") for e, u in _list_asked_evaluations(track)
+    ]
+    asked += [
+        (e, e.rule.scope_unit, "POINTS")
+        for e in sorted(points_evaluations or [], key=lambda e: e.rule.source_order)
+    ]
+    for evaluation, unit, purpose in asked:
         if evaluation.rule.method == JudgmentMethod.SELF_CHECK:
             ask = _Ask(purpose, "SELF_CHECK", evaluation=evaluation)
             ask.for_rule_ids, ask.scope_units = [evaluation.rule_id], [unit]
@@ -163,10 +172,13 @@ def _build_field_ask(
 
 
 def _merge_asks(asks: list[_Ask]) -> list[_Ask]:
-    """같은 칸은 처음 나온 자리에 한 번만 두고 근거 규칙·경로를 합친다."""
+    """같은 칸은 처음 나온 자리에 한 번만 두고 근거 규칙·경로를 합친다. 가점 칸(④)은 앞 단계 칸에
+    합치지 않고 뺀다. 자격·순위 칸의 근거 규칙에 가점 규칙이 섞이지 않게 하려는 것이다."""
     merged: dict[tuple, _Ask] = {}
     for ask in asks:
         if ask.key in merged:
+            if ask.purpose == "POINTS" and merged[ask.key].purpose != "POINTS":
+                continue
             merged[ask.key].merge(ask)
         else:
             merged[ask.key] = replace(

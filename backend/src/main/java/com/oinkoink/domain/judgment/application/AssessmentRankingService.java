@@ -1,22 +1,28 @@
 package com.oinkoink.domain.judgment.application;
 
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.judgment.application.AssessmentRecordLookup.FoundAssessment;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
+import com.oinkoink.domain.notice.application.NoticeTrackQuery;
 
 /**
- * 선택 신청 구분의 예상 순위·가점(A4, -356, 명세 A4). 저장된 판정 기록만 읽고 판정 API를 부르지 않는다.
+ * 선택 신청 구분의 예상 순위·가점(A4, -356·-275, 명세 A4). 저장된 판정 기록만 읽고 판정 API를 부르지 않는다.
  *
- * <p>가점({@code points})은 엔진이 가점을 계산하고 계약이 항목 단위로 바뀐 뒤(-275 할 일 7) 채운다. 그때까지 null이다.
+ * <p>가점 증빙 서류 이름은 판정 기록 당시 공고 버전·규칙 차수의 서류 요건에서 읽는다.
  */
 @Service
 public class AssessmentRankingService {
 
     private final AssessmentRecordLookup recordLookup;
+    private final NoticeTrackQuery noticeTrackQuery;
 
-    public AssessmentRankingService(AssessmentRecordLookup recordLookup) {
+    public AssessmentRankingService(AssessmentRecordLookup recordLookup, NoticeTrackQuery noticeTrackQuery) {
         this.recordLookup = recordLookup;
+        this.noticeTrackQuery = noticeTrackQuery;
     }
 
     /**
@@ -24,7 +30,12 @@ public class AssessmentRankingService {
      */
     public RankingResponse getRanking(long memberId, String assessmentId) {
         FoundAssessment found = recordLookup.getAssessment(memberId, assessmentId);
+        List<String> proofDocIds = PointsAssembler.listProofDocIds(found.track());
+        Map<String, String> docLabels = proofDocIds.isEmpty() ? Map.of()
+            : noticeTrackQuery.findDocRequirementLabels(found.record().getNoticeVersionId(),
+                found.record().getRuleRevision(), proofDocIds);
         return new RankingResponse(found.id().format(),
-            RankingAssembler.createRank(found.track(), found.request()), null);
+            RankingAssembler.createRank(found.track(), found.request()),
+            PointsAssembler.createPoints(found.track(), found.request(), docLabels));
     }
 }

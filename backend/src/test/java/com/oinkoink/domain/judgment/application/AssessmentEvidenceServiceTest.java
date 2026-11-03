@@ -45,7 +45,8 @@ class AssessmentEvidenceServiceTest {
         Track track = new Track("AT-1", null, "ELIGIBLE", null, null, List.of(), List.of(), List.of(),
             List.of(condition("R-income", "APPLY", "C-1", "C-2"), condition("R-keep", "CONTRACT", "C-3")),
             List.of(), new Rank("RANKED", 1, List.of("R-income"), List.of("C-9")),
-            new Points(true, List.of(new PointItem("R-points", "납입 횟수", 3, "SCORED", List.of("C-7"), List.of())),
+            new Points(true, List.of(new PointItem("POINTS_SUBSCRIPTION", "납입 횟수", 3, 3, "SCORED",
+                List.of("R-points-3", "R-points-2"), List.of(), List.of(), null, List.of("C-7"), List.of())),
                 3, 9, false),
             null);
         FoundAssessment found = new FoundAssessment(AssessmentId.parse(ID).orElseThrow(), record, null, null,
@@ -65,7 +66,8 @@ class AssessmentEvidenceServiceTest {
         service.getEvidences(1L, ID, "RANK", null);
         verify(noticeEvidenceService).createEvidences(VERSION_ID, List.of("C-9"));
 
-        service.getEvidences(1L, ID, "POINTS_ITEM", "R-points");
+        // 가점 항목은 A4 itemId(= 항목 코드)로 찾는다(-275)
+        service.getEvidences(1L, ID, "POINTS_ITEM", "POINTS_SUBSCRIPTION");
         verify(noticeEvidenceService).createEvidences(VERSION_ID, List.of("C-7"));
     }
 
@@ -78,7 +80,7 @@ class AssessmentEvidenceServiceTest {
         // 계약 단계 조건은 CONDITION으로 찾지 않는다
         assertThatThrownBy(() -> service.getEvidences(1L, ID, "CONDITION", "R-keep"))
             .isInstanceOf(EvidenceSubjectNotFoundException.class);
-        assertThatThrownBy(() -> service.getEvidences(1L, ID, "POINTS_ITEM", "R-none"))
+        assertThatThrownBy(() -> service.getEvidences(1L, ID, "POINTS_ITEM", "R-points-3"))
             .isInstanceOf(EvidenceSubjectNotFoundException.class);
         assertThat(service.getEvidences(1L, ID, "RANK", null)).isEqualTo(empty);
     }

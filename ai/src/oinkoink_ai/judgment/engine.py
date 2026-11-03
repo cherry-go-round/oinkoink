@@ -1,9 +1,9 @@
 """판정 엔진 진입점 `judge(NoticeBundle, DetailRequest) -> DetailResponse`(설계 4절 engine.py).
 
 공고의 모든 신청 경로마다 1 경로 식별 → 2 조건 계산 → 3·4 순위 묶음·경로 결과·예상 순위 →
-6 물을 칸을 돌고, 7 공고 대표를 한 번 고른다. 내 신청 경로는 판정 범위를 줄이지 않는다(D22·D30).
-그 앞에서 0단계 걸러내기(`gate.py`, -273)를 거친다. 5단계 가점(-275)은 아직 없다. 엔진은
-DB·네트워크·시계에 닿지 않는다.
+5 가점(-275) → 6 물을 칸을 돌고, 7 공고 대표를 한 번 고른다. 내 신청 경로는 판정 범위를 줄이지
+않는다(D22·D30). 그 앞에서 0단계 걸러내기(`gate.py`, -273)를 거친다. 서류 선별(-385)·적용 대상
+조건(-386)은 아직 없다. 엔진은 DB·네트워크·시계에 닿지 않는다.
 
 묶음 요청은 API 층이 공고마다 `create_detail_request` → `judge` → `build_batch_item`으로 돌린다.
 공고 하나의 예외를 그 공고만 ERROR로 바꾸고 시간 상한에서 멈추는 일이 API 층 몫이라서다.
@@ -43,13 +43,14 @@ from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_track_rules
 from oinkoink_ai.judgment.gate import find_gate_response
 from oinkoink_ai.judgment.identify import identify_track
 from oinkoink_ai.judgment.operands import to_date
+from oinkoink_ai.judgment.points import build_points
 from oinkoink_ai.judgment.rank import build_rank
 from oinkoink_ai.schema.expr import ConstOperand, ContextOperand, NoticeOperand
 from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"
 
 
 @dataclass(frozen=True)
@@ -133,8 +134,10 @@ def _judge_track(ctx: JudgmentContext, apply_track: ApplyTrack) -> _TrackJudgmen
     identification = identify_track(ctx, apply_track)
     evaluations = evaluate_track_rules(ctx, track_id)
     result = evaluate_track_result(evaluations)
-    asks = list_track_asks(track_id, identification, result)
     selection_methods = [m for m in ctx.extraction.selection_method if m.apply_track_id == track_id]
+    rank = build_rank(result, evaluations, selection_methods)
+    points = build_points(ctx, track_id, result, rank, selection_methods)
+    asks = list_track_asks(track_id, identification, result, points.undetermined)
     best_unit = result.best_scope_unit
     track = Track(
         apply_track_id=track_id,
@@ -158,9 +161,11 @@ def _judge_track(ctx: JudgmentContext, apply_track: ApplyTrack) -> _TrackJudgmen
         ],
         conditions=[build_condition(e, ctx) for e in evaluations],
         fields_to_ask=asks.build(),
-        rank=build_rank(result, evaluations, selection_methods),
+        rank=rank,
+        points=points.points,
     )
-    return _TrackJudgment(track, result, asks, evaluations)
+    # 판정 기준일(EVD-04)에는 가점 규칙의 기준일도 든다
+    return _TrackJudgment(track, result, asks, evaluations + points.evaluations)
 
 
 def _to_contract_unit(unit: SchemaScopeUnit | None) -> ScopeUnit | None:

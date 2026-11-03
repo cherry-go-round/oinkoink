@@ -2,6 +2,7 @@ package com.oinkoink.domain.notice.application;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -46,6 +47,15 @@ public interface NoticeTrackQuery {
      * 같은 공고의 어느 버전·차수에든 그 신청 구분 id가 있었는지(A6 -358). 지금 버전에 없을 때 정정으로 사라진 것인지 가른다.
      */
     boolean hasTrackInNotice(long noticeId, String trackId);
+
+    /**
+     * 서류 요건 id → 공고 원문 이름({@code payload_json.source_label}, 없으면 {@code name}). A4 가점 증빙 서류(-275)가
+     * 쓴다. 없는 id는 키가 없다.
+     *
+     * @param docRequirementIds 추출 계약의 서류 요건 id({@code DR-…})
+     */
+    Map<String, String> findDocRequirementLabels(long noticeVersionId, int ruleRevision,
+        List<String> docRequirementIds);
 
     /**
      * @param noticeId 공고 내부 id
