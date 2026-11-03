@@ -29,6 +29,7 @@ from oinkoink_ai.schema.codes import (
     SupplyFrame,
 )
 from oinkoink_ai.store.object_store import MemoryObjectStore
+from oinkoink_ai.worker.llm_cache import SERVER_CACHE_PREFIX, CachedLLM
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
     PipelineDeps,
@@ -360,6 +361,71 @@ def test_temporary_gms_error_defers_without_saving() -> None:
 
     assert run.status == RunStatus.DEFERRED and "529" in run.reason
     assert saved == []
+
+
+class _FailsAt:
+    """N번째 호출에서 일시 오류를 내는 GMS. 호출 수는 실제 과금 횟수다."""
+
+    def __init__(self, llm, fail_at: int | None):
+        self.llm = llm
+        self.fail_at = fail_at
+        self.calls = 0
+        self.messages = self
+
+    def parse(self, **kwargs):
+        self.calls += 1
+        if self.calls == self.fail_at:
+            raise ExternalServiceError("GMS", "HTTP 529", status_code=529, retryable=True)
+        return self.llm.parse(**kwargs)
+
+
+def test_rerun_after_stop_does_not_pay_for_finished_bundles() -> None:
+    """60쪽 공고가 중간에 멈춰도 다음 배치는 남은 묶음만 부른다(360)."""
+    baseline_llm = _FailsAt(_ReplayByBundle(), None)
+    baseline = run_notice(_source(), _deps(llm=baseline_llm))
+    assert baseline.status == RunStatus.SAVED and baseline_llm.calls > 5
+
+    store = MemoryObjectStore()
+    gms = _FailsAt(_ReplayByBundle(), 5)
+    llm = CachedLLM(gms, store, SERVER_CACHE_PREFIX)
+
+    stopped = run_notice(_source(), _deps(store=store, llm=llm))
+    assert stopped.status == RunStatus.DEFERRED and gms.calls == 5
+    paid_before_stop = gms.calls - 1  # 오류 난 호출은 기록되지 않는다
+
+    gms.calls = 0
+    gms.fail_at = None
+    llm = CachedLLM(gms, store, SERVER_CACHE_PREFIX)
+    rerun = run_notice(_source(), _deps(store=store, llm=llm))
+
+    assert rerun.status == RunStatus.SAVED
+    assert llm.reused == paid_before_stop
+    assert gms.calls == baseline_llm.calls - paid_before_stop
+    assert [r.natural_key for r in rerun.result.rule] == [
+        r.natural_key for r in baseline.result.rule
+    ]
+
+
+def test_reused_bundles_are_marked_and_not_counted_as_spent() -> None:
+    store = MemoryObjectStore()
+    gms = _FailsAt(_ReplayByBundle(), None)
+    first = run_notice(
+        _source(), _deps(store=store, llm=CachedLLM(gms, store, SERVER_CACHE_PREFIX))
+    )
+    calls_first = gms.calls
+
+    # 상한 1이면 새로 쓰는 묶음이 있을 때 멈추지만, 모두 기록이면 끝까지 간다
+    second = run_notice(
+        _source(),
+        _deps(store=store, llm=CachedLLM(gms, store, SERVER_CACHE_PREFIX), credit_limit=1),
+    )
+
+    assert first.est_credits > 0
+    assert second.status == RunStatus.SAVED and second.est_credits == 0
+    assert gms.calls == calls_first
+    calls = [c for b in second.report["bundles"] for c in b["calls"]]
+    assert calls and all(c["request_id"].startswith("cached:") for c in calls)
+    assert all(c["est_credits"] == 0 for c in calls)
 
 
 def test_credit_limit_defers_before_next_bundle() -> None:
