@@ -80,6 +80,20 @@ public class NoticeListService {
         return new NoticeCountResponse(filterByRegions(rows, normalized).size());
     }
 
+    /** A20: 같은 후보와 기준 시각으로 집계하며 판정을 호출하지 않는다. */
+    public HomeNoticeCountResponse countHomeNotices(List<String> regions) {
+        if (regions.stream().anyMatch(code -> !code.matches("[0-9]{5}"))) {
+            throw new InvalidNoticeFilterException();
+        }
+        NoticeSearchQuery query = NoticeSearchQuery.empty().withRegions(regions);
+        validate(query);
+        List<Row> rows = filterByRegions(findRows(query, LocalDateTime.now(clock.withZone(SEOUL))), query);
+        long upcoming = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.BEFORE_RECEIPT
+            || row.receipt().status() == RecruitmentStatus.UNKNOWN).count();
+        long open = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.RECEIVING).count();
+        return new HomeNoticeCountResponse(upcoming, open);
+    }
+
     public NoticeFilterChoices findFilterChoices() {
         NoticeSearchQuery all = new NoticeSearchQuery("", List.of(), List.of(), List.of(), List.of(), List.of(),
             List.of(), List.of(), true, 0);

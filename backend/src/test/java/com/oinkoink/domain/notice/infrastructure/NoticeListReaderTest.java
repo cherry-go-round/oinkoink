@@ -98,6 +98,20 @@ class NoticeListReaderTest {
         mvc.perform(get("/api/notices/count").header("Authorization", token)
                 .param("receiptStatus", "OPEN").param("region", "서울 강남구"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalCount").value(1));
+        mvc.perform(get("/api/me/home/notice-counts").header("Authorization", token)
+                .param("region", "11680", "11000", "11680"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.openCount").value(1))
+            .andExpect(jsonPath("$.data.upcomingCount").value(0));
+        mvc.perform(get("/api/me/home/notice-counts").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.openCount").value(1));
+        for (String invalid : List.of("서울", "99999", "ALL", "", "1168000000")) {
+            mvc.perform(get("/api/me/home/notice-counts").header("Authorization", token)
+                    .param("region", invalid))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_NOTICE_FILTER"));
+        }
+        mvc.perform(get("/api/me/home/notice-counts")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/notices/filter-options").header("Authorization", token))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.displayTypes").isArray());
         for (String path : List.of("/api/notices", "/api/notices/count", "/api/notices/filter-options")) {

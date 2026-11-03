@@ -2,6 +2,7 @@ package com.oinkoink.domain.notice.presentation;
 
 import org.springframework.web.bind.annotation.RestController;
 
+import com.oinkoink.domain.notice.application.HomeNoticeCountResponse;
 import com.oinkoink.domain.notice.application.NoticeCountResponse;
 import com.oinkoink.domain.notice.application.NoticeFilterChoices;
 import com.oinkoink.domain.notice.application.NoticeListService;
@@ -20,6 +21,11 @@ public class NoticeListController implements NoticeListApi {
     @Override
     public ApiResponse<NoticePageResponse> findNotices(NoticeSearchRequest request, Long memberId) {
         return ApiResponse.success(service.findPage(request.toQuery(), memberId));
+    }
+
+    @Override
+    public ApiResponse<HomeNoticeCountResponse> countHomeNotices(HomeNoticeCountRequest request) {
+        return ApiResponse.success(service.countHomeNotices(request.regions()));
     }
 
     @Override
