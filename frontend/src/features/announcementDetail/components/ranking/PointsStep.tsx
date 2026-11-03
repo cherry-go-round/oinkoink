@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import type { EvidenceTarget } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -20,7 +21,7 @@ interface PointsStepProps {
   hasRankStep: boolean;
   isLast: boolean;
   onInputPress: (item: PointsItem) => void;
-  onNoticeOpenPress: () => void;
+  onEvidencePress: (target: EvidenceTarget) => void;
 }
 
 /** 선정 과정 가점 단계(Figma `760:1116` 3단계, `792:1195` D·F·I). 점수는 엔진 값을 그대로 쓴다. */
@@ -30,7 +31,7 @@ export function PointsStep({
   hasRankStep,
   isLast,
   onInputPress,
-  onNoticeOpenPress,
+  onEvidencePress,
 }: PointsStepProps) {
   const copy = getPointsCopy(points);
 
@@ -58,7 +59,7 @@ export function PointsStep({
               key={item.itemId}
               item={item}
               onInputPress={() => onInputPress(item)}
-              onNoticeOpenPress={onNoticeOpenPress}
+              onEvidencePress={onEvidencePress}
             />
           ))}
         </View>
@@ -70,11 +71,11 @@ export function PointsStep({
 function PointsItemRow({
   item,
   onInputPress,
-  onNoticeOpenPress,
+  onEvidencePress,
 }: {
   item: PointsItem;
   onInputPress: () => void;
-  onNoticeOpenPress: () => void;
+  onEvidencePress: (target: EvidenceTarget) => void;
 }) {
   if (item.state === 'UNDETERMINED' && item.linkAction?.type === 'INPUT') {
     return (
@@ -108,7 +109,18 @@ function PointsItemRow({
             <DetailLine label="증빙 서류" value={item.proofDocumentNames.join(', ')} />
           ) : null}
           {item.evidenceCount > 0 ? (
-            <Pressable accessibilityRole="link" onPress={onNoticeOpenPress} hitSlop={spacing[8]}>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() =>
+                onEvidencePress({
+                  subjectType: 'POINTS_ITEM',
+                  subjectId: item.itemId,
+                  title: item.title,
+                  result: null,
+                })
+              }
+              hitSlop={spacing[8]}
+            >
               <Text style={styles.link}>공고문에서 보기 ›</Text>
             </Pressable>
           ) : null}

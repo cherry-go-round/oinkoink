@@ -1,4 +1,4 @@
-import { useKeyedRequest } from '@/features/announcementDetail/hooks/useKeyedRequest';
+import { useKeyedRequest } from '@/hooks/useKeyedRequest';
 
 import { getNoticeFilterOptions } from '../api';
 

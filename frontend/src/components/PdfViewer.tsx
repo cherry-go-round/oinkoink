@@ -1,5 +1,5 @@
 import { Asset } from 'expo-asset';
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -15,9 +15,12 @@ import {
   type PdfViewerCommand,
 } from '@/utils/pdfViewerHtml';
 
+/** require()로 가져온 PDF 에셋, 또는 PDF 주소(A9 서명 URL·기기 안 파일 주소). */
+export type PdfSource = number | { uri: string };
+
 export interface PdfViewerProps {
-  /** require()로 가져온 PDF 에셋. TODO: A9 서명 URL을 연결할 때 주소도 받게 넓힌다. */
-  source: number;
+  /** 바꾸면 다시 읽는다. 주소는 값(uri)으로 비교하므로 매 렌더 새 객체를 넘겨도 된다. */
+  source: PdfSource;
   /** 처음 보여 줄 쪽(0부터). 바꾸면 그 쪽으로 이동한다. */
   pageIndex: number;
   highlight: PdfHighlight | null;
@@ -29,7 +32,8 @@ export interface PdfViewerProps {
 
 /**
  * 원문 뷰어(앱). WebView 안의 pdf.js가 PDF를 이어 스크롤로 그리고 형광펜을 얹는다.
- * PDF는 앱이 파일로 읽어 데이터로 넘긴다. WebView가 주소로 직접 읽으면 출처 제한에 걸릴 수 있어서다.
+ * PDF는 앱이 파일로 받아 데이터로 넘긴다. WebView가 주소로 직접 읽으면 출처 제한에 걸릴 수 있어서다.
+ * 한 번 연 뒤에는 다른 PDF로 바꾸지 않는다. 파일이 바뀌면 부르는 쪽이 key로 새로 그린다.
  */
 export function PdfViewer({
   source,
@@ -53,6 +57,8 @@ export function PdfViewer({
     [],
   );
 
+  const sourceKey = typeof source === 'number' ? source : source.uri;
+
   useEffect(() => {
     let isCancelled = false;
     readPdfAsBase64(source)
@@ -61,11 +67,17 @@ export function PdfViewer({
           setPdfData(data);
         }
       })
-      .catch((error: unknown) => onError?.(String(error)));
+      .catch((error: unknown) => {
+        if (!isCancelled) {
+          onError?.(String(error));
+        }
+      });
     return () => {
       isCancelled = true;
     };
-  }, [source, onError]);
+    // 주소 객체는 매 렌더 새로 만들어질 수 있어 값(sourceKey)이 바뀔 때만 다시 읽는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceKey, onError]);
 
   const sendCommand = useCallback((command: PdfViewerCommand) => {
     webViewRef.current?.postMessage(JSON.stringify(createPdfViewerMessage(command)));
@@ -109,10 +121,20 @@ export function PdfViewer({
   );
 }
 
-async function readPdfAsBase64(source: number): Promise<string> {
-  const asset = Asset.fromModule(source);
-  await asset.downloadAsync();
-  return new File(asset.localUri ?? asset.uri).base64();
+async function readPdfAsBase64(source: PdfSource): Promise<string> {
+  if (typeof source === 'number') {
+    const asset = Asset.fromModule(source);
+    await asset.downloadAsync();
+    return new File(asset.localUri ?? asset.uri).base64();
+  }
+  if (source.uri.startsWith('file:')) {
+    return new File(source.uri).base64();
+  }
+  // 서명 URL은 쿼리가 매번 달라 이름을 정할 수 없으니, 캐시의 한 파일에 덮어쓴다(뷰어는 한 번에 하나다).
+  const file = await File.downloadFileAsync(source.uri, new File(Paths.cache, 'pdf-viewer.pdf'), {
+    idempotent: true,
+  });
+  return file.base64();
 }
 
 const styles = StyleSheet.create({

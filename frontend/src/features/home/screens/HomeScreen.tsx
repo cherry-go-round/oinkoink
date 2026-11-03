@@ -9,7 +9,7 @@ import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { useKeyedRequest } from '@/features/announcementDetail/hooks/useKeyedRequest';
+import { useKeyedRequest } from '@/hooks/useKeyedRequest';
 import { colors, heroGradient } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -273,12 +273,6 @@ export function HomeScreen() {
               onScenarioChange={handleScenarioChange}
             />
           )}
-          {/* 개발용 임시 진입점(S15P31A303-194). 근거 화면이 목 데이터라 mock 모드에서만 보인다. */}
-          {__DEV__ && isMockApi && (
-            <Pressable accessibilityRole="link" onPress={() => router.push('/dev/evidence')}>
-              <Text style={styles.devLink}>개발용 · 근거 화면 확인 ›</Text>
-            </Pressable>
-          )}
         </View>
       </ScrollView>
 
@@ -344,10 +338,6 @@ const styles = StyleSheet.create({
   },
   loading: {
     paddingVertical: spacing[24],
-  },
-  devLink: {
-    ...textStyles.caption12Bold,
-    color: colors.textAccent,
   },
   viewAllIcon: {
     width: sizes.iconMedium,

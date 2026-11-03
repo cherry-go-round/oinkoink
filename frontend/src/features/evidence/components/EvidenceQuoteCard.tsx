@@ -6,6 +6,7 @@ import { textStyles } from '@/theme/typography';
 
 import { getEvidenceSourceLabel } from '../location';
 import type { EvidenceItem } from '../types';
+import { EvidenceQuoteText } from './EvidenceQuoteText';
 
 interface EvidenceQuoteCardProps {
   item: EvidenceItem;
@@ -16,7 +17,7 @@ export function EvidenceQuoteCard({ item }: EvidenceQuoteCardProps) {
   return (
     <View style={styles.container}>
       <Text style={styles.source}>{getEvidenceSourceLabel(item)}</Text>
-      <Text style={styles.quote}>{item.quote}</Text>
+      <EvidenceQuoteText quote={item.quote} style={styles.quote} />
     </View>
   );
 }

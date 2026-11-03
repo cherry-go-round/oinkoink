@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import type { EvidenceTarget } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -18,7 +19,7 @@ interface EligibilityStepProps {
   /** 다음 단계가 있으면 false. 세로선을 이어 그린다 */
   isLast?: boolean;
   onInputPress: (condition: EligibilityCondition) => void;
-  onNoticeOpenPress: () => void;
+  onEvidencePress: (target: EvidenceTarget) => void;
 }
 
 // 할 일 먼저, 그다음 막힌 조건, 해당 없음. 충족한 조건은 맨 아래 한 줄로 접는다.
@@ -38,7 +39,7 @@ export function EligibilityStep({
   conditions,
   isLast = false,
   onInputPress,
-  onNoticeOpenPress,
+  onEvidencePress,
 }: EligibilityStepProps) {
   const commonConditions = conditions.conditions.filter(
     (condition) => condition.scope.kind === 'COMMON',
@@ -81,7 +82,7 @@ export function EligibilityStep({
                   />
                 }
                 details={
-                  <ConditionDetails condition={condition} onNoticeOpenPress={onNoticeOpenPress} />
+                  <ConditionDetails condition={condition} onEvidencePress={onEvidencePress} />
                 }
               />
             ),

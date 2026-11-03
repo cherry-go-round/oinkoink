@@ -13,18 +13,24 @@ import type { ConditionResult, DocumentKind, EvidenceItem } from './types';
 export type EvidenceDisplayMode = 'highlight' | 'table' | 'page' | 'unknown' | 'sheetRow';
 
 export function getEvidenceDisplayMode(item: EvidenceItem): EvidenceDisplayMode {
-  switch (item.location?.precision) {
-    case 'COORDS':
-      return 'highlight';
-    case 'TABLE_ROW':
-      return 'table';
-    case 'PAGE':
-      return 'page';
-    case 'SHEET_ROW':
-      return 'sheetRow';
-    default:
-      return 'unknown';
+  const { location } = item;
+  if (!location) {
+    return 'unknown';
   }
+  if (location.precision === 'SHEET_ROW') {
+    return 'sheetRow';
+  }
+  // 쪽을 모르면 위치를 모르는 것과 같다. 표 상자가 없으면 쪽만 안다.
+  if (location.pageIndex === null) {
+    return 'unknown';
+  }
+  if (location.precision === 'COORDS') {
+    return 'highlight';
+  }
+  if (location.precision === 'TABLE_ROW') {
+    return location.table.box ? 'table' : 'page';
+  }
+  return 'page';
 }
 
 /** 원문 뷰어로 열 수 있는 근거인지. 엑셀 행 근거는 뷰어 대신 카드와 내려받기로 보여 준다. */
@@ -32,38 +38,41 @@ export function canOpenInViewer(item: EvidenceItem): boolean {
   return item.document.format === 'PDF' && item.openAction === 'PDF_VIEWER';
 }
 
-/** 원문 뷰어가 처음 보여 줄 쪽과 형광펜. 위치를 모르면 참조 문장, 그것도 없으면 첫 쪽. */
-export function getViewerTarget(
-  item: EvidenceItem,
-  focusText: string | null,
-): { pageIndex: number; highlight: PdfHighlight | null } {
+/**
+ * 원문 뷰어가 처음 보여 줄 쪽과 형광펜. 위치를 모르면 참조 문장, 그것도 없으면 첫 쪽.
+ * 칠할 문구(focusText)가 없으면 조항 상자를 칠한다.
+ */
+export function getViewerTarget(item: EvidenceItem): {
+  pageIndex: number;
+  highlight: PdfHighlight | null;
+} {
   const location = item.location;
-  if (location?.precision === 'COORDS') {
-    return {
-      pageIndex: location.pageIndex,
-      highlight: {
-        pageIndex: location.pageIndex,
-        boxes: location.highlights,
-        focusText,
-        label: null,
-      },
-    };
-  }
-  if (location?.precision === 'TABLE_ROW') {
-    const { table } = location;
-    return {
-      pageIndex: location.pageIndex,
-      highlight: {
-        pageIndex: location.pageIndex,
-        boxes: [table.box],
-        focusText,
-        // 행 상자를 못 맞춰 표 전체를 칠할 때만 몇 번째 행인지 붙인다.
-        label: table.boxSource === 'TABLE' ? `${table.rowIndex}행` : null,
-      },
-    };
-  }
-  if (location?.precision === 'PAGE') {
-    return { pageIndex: location.pageIndex, highlight: null };
+  const focusText = item.focusText ?? null;
+  // 쪽을 모르는 위치(BE가 null로 줌)는 위치를 모르는 것처럼 참조 문장·첫 쪽으로 간다.
+  const pageIndex = location && location.precision !== 'SHEET_ROW' ? location.pageIndex : null;
+  if (location && pageIndex !== null) {
+    if (location.precision === 'COORDS' && location.highlights.length > 0) {
+      return {
+        pageIndex,
+        highlight: { pageIndex, boxes: location.highlights, focusText, label: null },
+      };
+    }
+    if (location.precision === 'TABLE_ROW' && location.table.box) {
+      const { table } = location;
+      return {
+        pageIndex,
+        highlight: {
+          pageIndex,
+          boxes: [location.table.box],
+          focusText,
+          // 행 상자를 못 맞춰 표 전체를 칠할 때만 몇 번째 행인지 붙인다.
+          label:
+            table.boxSource === 'TABLE' && table.rowIndex !== null ? `${table.rowIndex}행` : null,
+        },
+      };
+    }
+    // 표 상자가 없거나 쪽만 아는 근거는 그 쪽만 연다.
+    return { pageIndex, highlight: null };
   }
   if (item.referenceLocation) {
     const reference = item.referenceLocation;
@@ -96,6 +105,40 @@ export function getEvidenceSourceLabel(item: EvidenceItem): string {
   const kindLabel = DOCUMENT_KIND_LABELS[item.document.kind];
   const documentLabel = item.pageLabel ? `${kindLabel} ${item.pageLabel}쪽` : kindLabel;
   return item.sectionLabel ? `${documentLabel} · ${item.sectionLabel}` : documentLabel;
+}
+
+/** 마크다운 표 한 줄('| 칸 | 칸 |'). 추출은 표를 이 모양으로 조항 원문에 담는다. */
+function isMarkdownTableLine(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.length > 1 && trimmed.startsWith('|') && trimmed.endsWith('|');
+}
+
+/** 인용문 한 덩어리. isTable이면 마크다운 표 자리라 안내 문구로 바꿔 보여 준다. */
+export interface EvidenceQuotePart {
+  text: string;
+  isTable: boolean;
+}
+
+/**
+ * 인용문을 문장 덩어리와 표 자리로 나눈다. 마크다운 표는 시트에서 읽기 어려워
+ * 안내 문구로 바꾸고(표는 원문 뷰어의 형광펜으로 본다), 표 앞뒤 문장은 그대로 둔다.
+ */
+export function splitEvidenceQuote(quote: string): EvidenceQuotePart[] {
+  const parts: EvidenceQuotePart[] = [];
+  quote.split('\n').forEach((line) => {
+    const isTable = isMarkdownTableLine(line);
+    const last = parts[parts.length - 1];
+    if (last && last.isTable === isTable) {
+      if (!isTable) {
+        last.text = `${last.text}\n${line}`;
+      }
+      return;
+    }
+    parts.push({ text: isTable ? '표로 된 내용이에요. 공고문에서 확인해 주세요.' : line, isTable });
+  });
+  return parts
+    .map((part) => ({ ...part, text: part.text.trim() }))
+    .filter((part) => part.text !== '');
 }
 
 /** 엑셀 행 "머리글: 값; 머리글: 값"을 카드 줄로 나눈다. */

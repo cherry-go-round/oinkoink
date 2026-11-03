@@ -9,6 +9,8 @@
 | `authToken.ts` | 로그인 토큰 보관. Access 토큰은 메모리, Refresh 토큰은 기기 저장(`tokenStorage.ts`: SecureStore, 웹은 `tokenStorage.web.ts`: localStorage)                                                                                                                                                                                                                                                                  |
 | `mocks/`       | mock 모드의 경로별 응답(`data` 부분만)과 경로 표(`mocks/index.ts`). 경로 값마다 응답이 다르면 `:이름` 값을 받는 함수로 둔다(예: A3 `:assessmentId`)                                                                                                                                                                                                                                                         |
 
+mock 응답 함수는 Promise를 돌려주거나 `ApiError`(`apiError.ts`)를 던져 비동기 응답·실패를 흉내 낼 수 있다(예: 근거 A7·A9, `features/evidence/mocks.ts`).
+
 ## 실 API로 바꾸기
 
 1. `frontend/.env`(`.env.example` 복사)에 `EXPO_PUBLIC_API_URL`을 실제 주소로, `EXPO_PUBLIC_USE_MOCK=false`로 둔다.

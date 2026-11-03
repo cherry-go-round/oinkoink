@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +16,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
+import { isFileNotFound } from '@/features/evidence/api';
+import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
+import { getDocumentRouteParams } from '@/features/evidence/routeParams';
+import type { EvidenceItem, EvidenceSubject, EvidenceTarget } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -77,6 +81,10 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const applicantType = selectedTrack?.applicantType ?? null;
   const housingUnitsRequest = useHousingUnits(noticeId, selectedTrack?.trackId ?? null);
   const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
+  // 근거 시트로 보는 대상. 원문 뷰어로 갔다가 돌아오면 보던 시트를 다시 연다.
+  // RN Modal은 다음 화면 위에 남으므로 뷰어로 가기 전에 숨긴다.
+  const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
+  const [isEvidenceSheetHidden, setIsEvidenceSheetHidden] = useState(false);
   const selectedMethod =
     selectionMethods?.tracks.find((method) => method.trackId === selectedTrack?.trackId) ?? null;
   // 판정이 없을 때 보여 줄 선정 방식: 기본 경로 → 공고의 첫 경로
@@ -120,6 +128,36 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
     }
   }
 
+  useFocusEffect(
+    useCallback(() => {
+      setIsEvidenceSheetHidden(false);
+    }, []),
+  );
+
+  // 신청 구분·선정 방식 근거는 공고 근거(A8, noticeId), 그 밖에는 보는 신청 구분의 판정 근거(A7, assessmentId).
+  function handleEvidencePress(target: EvidenceTarget) {
+    const isNoticeEvidence =
+      target.subjectType === 'TRACK' || target.subjectType === 'SELECTION_METHOD';
+    setEvidenceSubject({
+      ...target,
+      assessmentId: isNoticeEvidence ? null : (selectedTrack?.assessmentId ?? null),
+      noticeId: isNoticeEvidence ? noticeId : null,
+    });
+  }
+
+  function handleEvidenceDocumentOpen(subject: EvidenceSubject, item: EvidenceItem) {
+    setIsEvidenceSheetHidden(true);
+    router.push({
+      pathname: '/documents/[documentId]',
+      params: { ...getDocumentRouteParams(subject, item) },
+    });
+  }
+
+  function handleEvidenceNoticeOpen() {
+    setEvidenceSubject(null);
+    handleNoticeOpenPress();
+  }
+
   function handleInputPress() {
     // TODO(4.4): 추가 질문 시트가 생기면 연다. 지금은 연결 지점만 둔다.
   }
@@ -159,8 +197,12 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
       }
       setLinkErrorMessage('앱에서 열 수 없는 파일이에요. 기관 원문으로 열게요');
       handleLinkOpen(access.sourceUrl);
-    } catch {
-      setLinkErrorMessage('파일을 열지 못했어요. 다시 시도해 주세요');
+    } catch (error) {
+      setLinkErrorMessage(
+        isFileNotFound(error)
+          ? '파일을 찾을 수 없어요'
+          : '파일을 열지 못했어요. 다시 시도해 주세요',
+      );
     }
   }
 
@@ -198,13 +240,13 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           method={selectedMethod}
           onConditionInputPress={handleInputPress}
           onPointsInputPress={handleInputPress}
-          onNoticeOpenPress={handleNoticeOpenPress}
+          onEvidencePress={handleEvidencePress}
           identificationContent={
             selectedTrack.idStatus === 'MATCH' ? undefined : (
               <TrackIdentificationBlock
                 track={selectedTrack}
                 onInputPress={handleInputPress}
-                onNoticeOpenPress={handleNoticeOpenPress}
+                onEvidencePress={handleEvidencePress}
               />
             )
           }
@@ -414,6 +456,21 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           removedTrackName={detail.removedTrackName}
           onConfirm={detail.selectTrack}
           onClose={detail.closeSheet}
+        />
+      ) : null}
+
+      {evidenceSubject && !isEvidenceSheetHidden ? (
+        <EvidenceSheet
+          // 대상이 바뀌면 고른 근거를 버리고 새로 시작한다.
+          key={[
+            evidenceSubject.subjectType,
+            evidenceSubject.subjectId,
+            evidenceSubject.assessmentId,
+          ].join('|')}
+          subject={evidenceSubject}
+          onOpenDocument={(item) => handleEvidenceDocumentOpen(evidenceSubject, item)}
+          onNoticeOpen={summary ? handleEvidenceNoticeOpen : undefined}
+          onClose={() => setEvidenceSubject(null)}
         />
       ) : null}
 

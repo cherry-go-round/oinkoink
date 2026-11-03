@@ -3,6 +3,7 @@
 
 import type { TokenResponse } from '@/features/auth/types';
 
+import { ApiError } from './apiError';
 import {
   deleteRefreshToken,
   getAccessToken,
@@ -14,6 +15,8 @@ import {
 import { apiBaseUrl, isMockApi } from './config';
 import { findMockResponse } from './mocks';
 
+export { ApiError };
+
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** 백엔드 공통 응답 껍데기(`global/response/ApiResponse`). */
@@ -21,19 +24,6 @@ interface ApiEnvelope<T> {
   success: boolean;
   data?: T;
   error?: { code: string; message: string; errors?: unknown[] };
-}
-
-/** API 호출 실패. status 0은 네트워크 오류(서버에 닿지 못함). */
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = code;
-  }
 }
 
 /** 쿼리 값. 배열은 같은 이름을 반복해 붙인다(`?agency=LH&agency=SH`). */
@@ -97,7 +87,8 @@ async function getMockEnvelope<T>(
   path: string,
   options: RequestOptions,
 ): Promise<ApiEnvelope<T>> {
-  const data = findMockResponse(method, path, options.body, options.query);
+  // 응답 함수가 Promise를 돌려주거나 ApiError를 던질 수 있다(실패·비동기 응답 흉내).
+  const data = await findMockResponse(method, path, options.body, options.query);
   if (data === undefined) {
     throw new ApiError(404, 'MOCK_NOT_FOUND', `mock 응답이 없어요: ${method} ${path}`);
   }

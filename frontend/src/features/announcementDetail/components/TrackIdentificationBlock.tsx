@@ -1,17 +1,18 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import type { EvidenceTarget } from '@/features/evidence/types';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getComparisonText, getConditionName } from '../labels';
+import { getComparisonText, getConditionName, getTrackName } from '../labels';
 import { InputButton } from './InputButton';
 import type { AnalysisTrack } from '../types';
 
 interface TrackIdentificationBlockProps {
   track: AnalysisTrack;
   onInputPress: () => void;
-  onNoticeOpenPress: () => void;
+  onEvidencePress: (target: EvidenceTarget) => void;
 }
 
 /**
@@ -22,7 +23,7 @@ interface TrackIdentificationBlockProps {
 export function TrackIdentificationBlock({
   track,
   onInputPress,
-  onNoticeOpenPress,
+  onEvidencePress,
 }: TrackIdentificationBlockProps) {
   switch (track.idStatus) {
     case 'NEED_NOTICE_CHECK':
@@ -33,7 +34,19 @@ export function TrackIdentificationBlock({
           <Text style={styles.description}>
             {'공고에서 이 유형의 조건이 분명하지 않아요.\n공고문을 직접 확인해 주세요.'}
           </Text>
-          <Pressable accessibilityRole="link" onPress={onNoticeOpenPress} hitSlop={spacing[8]}>
+          <Pressable
+            accessibilityRole="link"
+            // 신청 구분 근거는 공고 근거(A8)다.
+            onPress={() =>
+              onEvidencePress({
+                subjectType: 'TRACK',
+                subjectId: track.trackId,
+                title: getTrackName(track),
+                result: 'NEEDS_REVIEW',
+              })
+            }
+            hitSlop={spacing[8]}
+          >
             <Text style={styles.link}>공고문에서 보기 ›</Text>
           </Pressable>
           <Text style={styles.locked}>확인 전에는 순위와 가점을 계산하지 않아요.</Text>

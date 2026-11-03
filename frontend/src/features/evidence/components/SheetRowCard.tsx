@@ -10,17 +10,23 @@ import type { EvidenceItem } from '../types';
 
 interface SheetRowCardProps {
   item: EvidenceItem;
+  /** '파일 내려받기'. 원본 파일을 A9 주소로 내려받는다 */
+  onDownloadPress: () => void;
 }
 
-/**
- * 엑셀 행 근거 카드(Figma `525:752` 5단계). 앱에서 엑셀을 열지 않고 그 행을 "머리글: 값" 줄로 보여 준다.
- * TODO: A9를 연결하면 '파일 내려받기'가 원본 파일을 내려받는다.
- */
-export function SheetRowCard({ item }: SheetRowCardProps) {
+/** 엑셀 행 근거 카드(Figma `525:752` 5단계). 앱에서 엑셀을 열지 않고 그 행을 "머리글: 값" 줄로 보여 준다. */
+export function SheetRowCard({ item, onDownloadPress }: SheetRowCardProps) {
   if (item.location?.precision !== 'SHEET_ROW') {
     return null;
   }
   const { sheet } = item.location;
+  // 시트 이름·행 번호는 BE가 모르면 null로 준다. 아는 것만 보여 준다.
+  const positionText = [
+    sheet.sheetName ? `시트 '${sheet.sheetName}'` : null,
+    sheet.rowIndex !== null ? `${sheet.rowIndex}행` : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(' ');
 
   return (
     <View style={styles.container}>
@@ -28,9 +34,7 @@ export function SheetRowCard({ item }: SheetRowCardProps) {
         <Text style={styles.fileName} numberOfLines={1}>
           {item.document.fileName}
         </Text>
-        <Text style={styles.position}>
-          시트 &apos;{sheet.sheetName}&apos; {sheet.rowIndex}행
-        </Text>
+        {positionText ? <Text style={styles.position}>{positionText}</Text> : null}
       </View>
       <View style={styles.table}>
         {splitSheetRowText(sheet.rowText).map((cell, index) => (
@@ -43,7 +47,7 @@ export function SheetRowCard({ item }: SheetRowCardProps) {
           </View>
         ))}
       </View>
-      <Button label="파일 내려받기" variant="light" size="medium" />
+      <Button label="파일 내려받기" variant="light" size="medium" onPress={onDownloadPress} />
     </View>
   );
 }

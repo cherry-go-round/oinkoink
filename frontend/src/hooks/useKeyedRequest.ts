@@ -11,7 +11,7 @@ export interface KeyedRequestState<T> {
 
 /**
  * 요청 키가 바뀔 때마다 `load`를 부르고 결과를 돌려준다. 지금 키의 결과가 오기 전에는 data가 null이다.
- * 키가 null이면 부르지 않는다. A3·A4·A5 훅이 같이 쓴다.
+ * 키가 null이면 부르지 않는다. 공고 상세·공고 목록·근거 조회 훅이 같이 쓴다.
  */
 export function useKeyedRequest<T>(
   requestKey: string | null,
