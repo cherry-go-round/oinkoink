@@ -83,8 +83,21 @@ npx eas-cli@latest build -p android --profile preview
 | `npm run lint`                            | ESLint (`expo lint`)                         |
 | `npm run format` / `npm run format:check` | Prettier 적용 / 검사                         |
 | `npm run typecheck`                       | `tsc --noEmit`                               |
+| `npm test`                                | Jest 단위 테스트 (`jest-expo` 프리셋)        |
 
-커밋 전에 `npm run lint`, `npm run typecheck`, `npm run format:check`를 한 번 돌린다.
+커밋 전에 `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm test`를 한 번 돌린다.
+
+## 테스트
+
+MR마다 CI의 `fe-test` job이 `npm test`를 실행하고, 실패하면 머지할 수 없다. 지금은 화면을 그리지 않는 순수 함수(문구·계산·API 응답 처리)만 테스트한다.
+
+- 파일은 대상 파일 옆에 `<이름>.test.ts`로 둔다. 예: `features/announcements/receipt.ts` → `receipt.test.ts`
+- `src/app/` 아래에는 두지 않는다. Expo Router가 이 폴더의 파일을 화면(라우트)으로 읽는다.
+- 공개하지 않은 함수는 테스트하려고 export하지 않는다. 그 함수를 쓰는 공개 함수의 결과로 확인한다.
+- 날짜는 기기 시계를 쓰지 말고 `today` 같은 인자로 넘겨 고정한다.
+- API를 부르는 코드는 `fetch`를 `jest.fn()`으로 바꾸고, `./config`를 `jest.mock`해서 mock JSON 대신 실 API 경로를 태운다. 예: `src/api/client.test.ts`
+
+특정 파일만 돌릴 때는 `npm test -- receipt`처럼 파일 이름 일부를 넘긴다.
 
 ## 패키지 추가
 

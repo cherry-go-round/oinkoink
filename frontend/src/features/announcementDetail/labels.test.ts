@@ -1,0 +1,202 @@
+import {
+  formatManUnit,
+  formatWon,
+  formatWonRange,
+  getAreaText,
+  getComparisonText,
+  getConditionName,
+  getMissingFieldsPhrase,
+  getRankStepCopy,
+  getRentAmountText,
+  getRentConditionText,
+  getRentStatusText,
+  getScheduleDateText,
+  getScheduleDeadlineText,
+} from './labels';
+import type { Comparison, RankingResponse, ScheduleEvent } from './types';
+
+describe('금액·면적 표기', () => {
+  it.each([
+    [31_200_000, '3,120만'],
+    [42_000, '4만 2,000'],
+    [9_500, '9,500'],
+    [0, '0'],
+  ])('formatManUnit(%d) → %s', (amount, expected) => {
+    expect(formatManUnit(amount)).toBe(expected);
+  });
+
+  it.each([
+    [31_200_000, '3,120만 원'],
+    [10_000, '1만 원'],
+    [42_000, '4만 2,000원'],
+    [9_500, '9,500원'],
+    [0, '0원'],
+  ])('formatWon(%d) → %s', (amount, expected) => {
+    expect(formatWon(amount)).toBe(expected);
+  });
+
+  it('금액 범위는 단위를 끝에만 붙이고, 같으면 하나만 보인다', () => {
+    expect(formatWonRange({ min: 31_200_000, max: 53_400_000 })).toBe('3,120만~5,340만 원');
+    expect(formatWonRange({ min: 31_200_000, max: 31_200_000 })).toBe('3,120만 원');
+  });
+
+  it('전용면적은 소수 둘째 자리까지, 평은 반올림한다', () => {
+    expect(getAreaText(26)).toBe('전용 26㎡ · 약 8평');
+    expect(getAreaText(26.456)).toBe('전용 26.46㎡ · 약 8평');
+  });
+});
+
+describe('값 상태 문구', () => {
+  it.each([
+    ['PRESENT', null],
+    ['NOT_APPLICABLE', '해당 없음'],
+    ['NOT_STATED', '공고 미기재'],
+    ['INDIVIDUAL_NOTICE', '추후 개별 안내'],
+    ['UNVERIFIED', '확인 중'],
+  ] as const)('getRentStatusText(%s) → %s', (status, expected) => {
+    expect(getRentStatusText(status)).toBe(expected);
+  });
+
+  it('값이 있으면 금액을, 금액이 null이면 없음을, 값이 없으면 상태 문구를 보인다', () => {
+    expect(getRentAmountText('PRESENT', 31_200_000)).toBe('3,120만 원');
+    expect(getRentAmountText('PRESENT', null)).toBe('없음');
+    expect(getRentAmountText('NOT_STATED', 31_200_000)).toBe('공고 미기재');
+  });
+});
+
+describe('조건 표기', () => {
+  it('적용 대상 조건 키를 문구로 바꾸고, 모르는 키는 뭉뚱그린다', () => {
+    expect(getRentConditionText({ key: 'RANK=2,3', appliesToMe: null, missingFields: [] })).toBe(
+      '2·3순위',
+    );
+    expect(getRentConditionText({ key: 'INCOME=NONE', appliesToMe: null, missingFields: [] })).toBe(
+      '소득이 없으면',
+    );
+    expect(getRentConditionText({ key: 'CAR=NONE', appliesToMe: null, missingFields: [] })).toBe(
+      '조건에 따라 다름',
+    );
+  });
+
+  it('조건 이름은 항목 코드 → 비교 칸 → 원문 대상 순서로 고른다', () => {
+    expect(
+      getConditionName({ itemCode: 'INCOME', subjectLabel: '월평균소득', comparison: null }),
+    ).toBe('소득');
+    expect(
+      getConditionName({ itemCode: 'OTHER_PET', subjectLabel: '반려동물', comparison: null }),
+    ).toBe('기타 반려동물');
+    expect(
+      getConditionName({
+        itemCode: null,
+        subjectLabel: '만 나이',
+        comparison: createComparison({ field: 'age' }),
+      }),
+    ).toBe('나이');
+    expect(getConditionName({ itemCode: null, subjectLabel: '만 나이', comparison: null })).toBe(
+      '만 나이',
+    );
+  });
+
+  it('상한을 넘으면 기준·내 정보·차이를 함께 보인다', () => {
+    expect(getComparisonText(createComparison(), '월평균소득 100% 이하')).toEqual({
+      noticeText: '월 348만 원 이하',
+      userText: '월 468만 원',
+      gapText: '기준보다 월 120만 원 많아요',
+    });
+  });
+
+  it('비교 재료가 없으면 원문 조건을 그대로 쓴다', () => {
+    expect(getComparisonText(null, '무주택세대구성원')).toEqual({
+      noticeText: '무주택세대구성원',
+      userText: null,
+      gapText: null,
+    });
+  });
+});
+
+describe('조사', () => {
+  it('받침이 있으면 을, 없으면 를을 붙인다', () => {
+    expect(getMissingFieldsPhrase([{ field: 'monthly_income', relation: 'PARENT' }])).toBe(
+      '부모 소득을 입력하면',
+    );
+    expect(getMissingFieldsPhrase([{ field: 'age', relation: null }])).toBe('나이를 입력하면');
+  });
+
+  it.each([
+    ['해당 지역 거주자', '해당 지역 거주자로 2순위예요.'],
+    ['무주택세대구성원', '무주택세대구성원으로 2순위예요.'],
+    ['서울', '서울로 2순위예요.'],
+  ])('순위 근거 「%s」 뒤에 으로/로를 맞게 붙인다', (sourceLabel, expected) => {
+    const rank: RankingResponse['rank'] = {
+      state: 'RANKED',
+      value: 2,
+      basisConditions: [{ conditionId: 'C1', itemCode: 'RESIDENCE', sourceLabel }],
+      pendingHigherRanks: [],
+      evidenceCount: 0,
+    };
+    expect(getRankStepCopy(rank, [], 3).description).toBe(expected);
+  });
+});
+
+describe('일정 문구', () => {
+  it('날짜가 확정이 아니면 원문을 쓰고, 원문이 없으면 기본 문구를 쓴다', () => {
+    expect(getScheduleDateText(createEvent({ dateStatus: 'TBD', start: null }))).toBe('추후 공지');
+    expect(
+      getScheduleDateText(
+        createEvent({
+          dateStatus: 'INDIVIDUAL_NOTICE',
+          start: null,
+          sourceText: '당첨자에게 문자 안내',
+        }),
+      ),
+    ).toBe('당첨자에게 문자 안내');
+    expect(getScheduleDateText(createEvent({ start: null }))).toBe('날짜 미확인');
+  });
+
+  it('확정 날짜는 기간과 원문 시각을 함께 보인다', () => {
+    expect(getScheduleDateText(createEvent())).toBe('2026.11.03 10:00 ~ 2026.11.07 17:00');
+    expect(
+      getScheduleDateText(
+        createEvent({
+          start: { date: '2026-11-03', time: '16:00' },
+          end: null,
+          timeQualifier: 'AFTER',
+        }),
+      ),
+    ).toBe('2026.11.03 16:00 이후');
+  });
+
+  it('접수 기간 안에서만 마감 안내를 만든다', () => {
+    expect(getScheduleDeadlineText(createEvent(), '2026-11-07')).toBe('오늘 17:00 마감');
+    expect(getScheduleDeadlineText(createEvent(), '2026-11-04')).toBe('마감 D-3');
+    expect(getScheduleDeadlineText(createEvent(), '2026-11-02')).toBeNull();
+    expect(getScheduleDeadlineText(createEvent(), '2026-11-08')).toBeNull();
+    expect(getScheduleDeadlineText(createEvent({ event: 'NOTICE' }), '2026-11-04')).toBeNull();
+  });
+});
+
+function createComparison(overrides: Partial<Comparison> = {}): Comparison {
+  return {
+    field: 'monthly_income',
+    aggregate: null,
+    threshold: { op: '<=', value: 3_480_000, unit: 'KRW/month', ref: null },
+    userValue: 4_680_000,
+    baseDate: null,
+    ...overrides,
+  };
+}
+
+function createEvent(overrides: Partial<ScheduleEvent> = {}): ScheduleEvent {
+  return {
+    event: 'APPLY',
+    sourceLabel: null,
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'FIXED',
+    start: { date: '2026-11-03', time: '10:00' },
+    end: { date: '2026-11-07', time: '17:00' },
+    timeQualifier: null,
+    sourceText: null,
+    condition: null,
+    ...overrides,
+  };
+}
