@@ -33,6 +33,7 @@ AI 담당과 맞춘 규칙(10/27). 키 이름은 AI 저장 코드(`ai/src/oinkoi
 | `parsed/` | Upstage 파싱 결과 | `parsed/{content_hash}/…` | 같은 파일이 다른 공고에 다시 올라와도 재사용 |
 | `snapshot/` | 게시 페이지 스냅샷 | `snapshot/{기관}/{공고번호}/{수집시각}.html` | 같은 게시글의 시점별 비교로 정정 감지 |
 | `runs/` | 공고별 추출·검증 처리 기록 | `runs/{notice_version_id}/{rule_revision}/…` | 다시 처리해도 덮어쓰지 않음 |
+| `llm/` | GMS 응답 기록 | `llm/{request_hash}.json` | 멈춘 공고를 다시 처리해도 끝난 묶음은 다시 과금하지 않음. 공개 공고문을 구조화한 출력이라 개인정보 없음 |
 | `test/` | 연결 확인·개발 시험용 | 자유 | dev 버킷에만 있음 |
 
 옛 공고 버전의 판정 근거가 옛 파일을 가리키므로 **파일은 지우지 않는다.** 그래서 두 키 모두 삭제 권한이 없다. 정말 지워야 하면 콘솔에서 관리자가 지운다.
@@ -41,7 +42,7 @@ AI 담당과 맞춘 규칙(10/27). 키 이름은 AI 저장 코드(`ai/src/oinkoi
 
 | IAM 사용자 | 정책 파일 | 허용 | 허용하지 않음 |
 | --- | --- | --- | --- |
-| `oinkoink-ai-worker` | [`policies/ai-worker.json`](policies/ai-worker.json) | 6개 접두사 목록 보기·읽기·쓰기 | 삭제, 버킷 설정 변경 |
+| `oinkoink-ai-worker` | [`policies/ai-worker.json`](policies/ai-worker.json) | 7개 접두사 목록 보기·읽기·쓰기 | 삭제, 버킷 설정 변경 |
 | `oinkoink-backend` | [`policies/backend.json`](policies/backend.json) | `raw/`·`converted/`·`snapshot/`·`test/` 읽기(서명 URL 발급에 필요) | 쓰기, 삭제, 목록, `parsed/`·`runs/`(AI 내부 처리물) |
 
 - backend가 `parsed/`·`runs/`도 읽어야 하면 `backend.json`의 `Resource`에 한 줄 추가하고 콘솔 정책도 같이 고친다.
