@@ -1,62 +1,95 @@
 // 공고 상세 데이터를 가져오는 함수.
-// 기본 시나리오(`ready`)의 A1~A5와 A6은 공통 호출 함수(`@/api/client`)를 거친다.
+// 기본 시나리오(`ready`)의 A1~A6과 공고 요약·주택(A14·A15·A17)은 공통 호출 함수(`@/api/client`)를 거친다.
 // mock 모드면 src/api/mocks의 응답이, 실 API 모드(EXPO_PUBLIC_USE_MOCK=false)면 서버 응답이 온다.
 // 실제 API에는 시나리오 인자가 없다. 그 밖의 시나리오는 화면 상태를 확인하는 개발용 목 데이터다.
-// TODO(S15P31A303-328): 공고 요약도 같은 방식으로 바꾼다.
 
 import { ApiError, requestApi } from '@/api/client';
 import { isMockApi } from '@/api/config';
 
 import {
   findMockConditions,
-  findMockHousingUnitDetail,
-  findMockHousingUnits,
+  findMockDepositConversion,
   findMockNoticeInfo,
   findMockNoticeSchedule,
   findMockRanking,
   findMockSelectionMethods,
-  findMockSummary,
   mockAnalysisScenarios,
   mockRemovedMyTrackNames,
   type MockAnalysisScenarioKey,
 } from './mocks';
 import type {
   AnalysisResponse,
-  AnnouncementSummary,
-  ApplicantType,
   ConditionsResponse,
   HousingUnitDetail,
-  HousingUnitList,
   MyTrackRequest,
   MyTrackResponse,
   NoticeInfo,
   NoticeSchedule,
+  NoticeSummaryResponse,
   RankingResponse,
+  RecruitUnitsResponse,
+  RentConditionsResponse,
   SelectionMethodsResponse,
 } from './types';
 
 // mock 모드에서 A6로 저장한 내 경로(공고 id → 경로 id). 서버 저장을 흉내 내며 앱을 다시 켜면 비워진다.
 const savedMyTracks = new Map<string, string>();
 
-/** 공고 상단 요약(공고 상세 API -171 자리). */
-export async function getAnnouncementSummary(noticeId: string): Promise<AnnouncementSummary> {
-  return findMockSummary(noticeId);
+/** 공고 요약(A14 `GET /notices/{noticeId}`). 상세 진입 시 한 번 부르고 모든 탭이 같이 쓴다. */
+export async function getAnnouncementSummary(noticeId: string): Promise<NoticeSummaryResponse> {
+  return requestApi<NoticeSummaryResponse>('GET', `/notices/${encodeURIComponent(noticeId)}`);
 }
 
 /**
- * 주택 탭 목록. 보는 신청 유형에 배정된 주택만 온다. 유형을 모르면 null을 넘긴다.
- * TODO(S15P31A303-328): 공고 상세·임대조건 API(-299)로 바꾼다.
+ * 주택 탭 모집단위(A15 `GET /notices/{noticeId}/recruit-units`).
+ * 보는 신청 구분의 trackId를 주면 그 구분에 배정된 모집단위만 온다. 판정이 없어 모르면 null을 넘겨 전체를 받는다.
  */
 export async function listHousingUnits(
   noticeId: string,
-  applicantType: ApplicantType | null,
-): Promise<HousingUnitList> {
-  return findMockHousingUnits(noticeId, applicantType);
+  trackId: string | null,
+): Promise<RecruitUnitsResponse> {
+  return requestApi<RecruitUnitsResponse>(
+    'GET',
+    `/notices/${encodeURIComponent(noticeId)}/recruit-units`,
+    { query: { trackId: trackId ?? undefined } },
+  );
 }
 
-/** 주택 상세(주택형별 임대조건·보증금 전환 기준). TODO(S15P31A303-328·345): -299·-250 API로 바꾼다. */
-export async function getHousingUnit(noticeId: string, unitId: string): Promise<HousingUnitDetail> {
-  return findMockHousingUnitDetail(noticeId, unitId);
+/** 모집단위의 임대조건(A17 `GET /notices/{noticeId}/rent-conditions`). */
+export async function listRentConditions(
+  noticeId: string,
+  recruitUnitId: string,
+  trackId: string | null,
+): Promise<RentConditionsResponse> {
+  return requestApi<RentConditionsResponse>(
+    'GET',
+    `/notices/${encodeURIComponent(noticeId)}/rent-conditions`,
+    { query: { recruitUnitId, trackId: trackId ?? undefined } },
+  );
+}
+
+/**
+ * 주택 상세. A17에 단지 이름·주소·공고명이 없어 A14·A15를 함께 부른다.
+ * 보증금 전환 계산은 -345(A18)에서 붙인다. 그 전까지 실 API 모드에서는 계산기를 비워 숨긴다.
+ */
+export async function getHousingUnit(
+  noticeId: string,
+  recruitUnitId: string,
+  trackId: string | null,
+): Promise<HousingUnitDetail> {
+  const [summary, recruitUnits, rentConditions] = await Promise.all([
+    getAnnouncementSummary(noticeId),
+    listHousingUnits(noticeId, trackId),
+    listRentConditions(noticeId, recruitUnitId, trackId),
+  ]);
+  return {
+    summary,
+    unit: recruitUnits.units.find((unit) => unit.recruitUnitId === recruitUnitId) ?? null,
+    rentConditions,
+    conversion: isMockApi
+      ? findMockDepositConversion(recruitUnitId)
+      : { rules: [], sourceText: null },
+  };
 }
 
 /** 공고 정보 탭의 공고 정보·원문·첨부. TODO(S15P31A303-347): 공고 상세(-299)·첨부(-301) API로 바꾼다. */

@@ -1,44 +1,58 @@
 // 공고 상세 목 데이터. 공고 요약은 제주 청년매입 공고, 경로·판정은 Figma 확정 화면(`721:755`)의 예시를 옮겼다.
-// 오늘을 2026-10-28로 두고 마감 문구를 미리 계산했다(공고 목록 목 데이터와 같은 날).
-// 기본 시나리오(`ready`)의 A1~A4 응답은 mock 모드에서 src/api/mocks가 이 파일의 값을 그대로 돌려준다.
-// TODO(S15P31A303-328): 공고 요약도 공통 호출 함수로 바꾸면 그 밖의 시나리오만 남긴다.
+// 오늘을 2026-10-28로 둔다(공고 목록 목 데이터와 같은 날). 공고 요약의 `asOf`도 이날이다.
+// 기본 시나리오(`ready`)의 A1~A4와 공고 요약·주택(A14·A15·A17) 응답은 mock 모드에서 src/api/mocks가 이 파일의 값을 그대로 돌려준다.
 
 import type {
   AnalysisResponse,
   AnalysisTrack,
-  AnnouncementSummary,
-  ApplicantType,
   ConditionsResponse,
+  DepositConversionMock,
+  DepositConversionRule,
   EligibilityCondition,
-  HousingUnitDetail,
-  HousingUnitList,
-  HousingUnitSummary,
   NoticeInfo,
   NoticeSchedule,
+  NoticeSummaryResponse,
   PointsItem,
   RankingResponse,
-  RentValue,
+  RecruitUnit,
+  RecruitUnitsResponse,
+  RentConditionRow,
+  RentConditionsResponse,
   SelectionMethodsResponse,
   SelectionMethodTrack,
   TrackResultDetail,
 } from './types';
 
-const JEJU_SUMMARY: Omit<AnnouncementSummary, 'id'> = {
-  title: '제주 청년 매입임대주택 입주자 모집 공고',
-  agencyName: 'LH',
-  supplyTypeName: '매입임대',
-  totalHouseCount: 23,
-  receiptStartAt: '2026.10.27 10:00',
-  receiptEndAt: '2026.11.04 17:00',
-  receiptStatusLabel: '접수 중',
-  deadlineLabel: '마감 D-7',
-  // 원문 뷰어 목 데이터(features/evidence/mocks.ts)의 제주 공고문 파일 id
-  noticeDocumentId: 'DOC-b40127b8ea0f0d07',
-};
+const LH_APPLY_URL = 'https://apply.lh.or.kr';
 
-/** 공고 id별 요약. 목록에 없는 id로 들어와도 화면을 볼 수 있게 제주 공고 내용을 쓴다. */
-export function findMockSummary(noticeId: string): AnnouncementSummary {
-  return { id: noticeId, ...JEJU_SUMMARY };
+// 원문 뷰어 목 데이터(features/evidence/mocks.ts)의 제주 공고문 파일 id
+const JEJU_NOTICE_FILE_ID = 'DOC-b40127b8ea0f0d07';
+
+/** A14 공고 요약. 목록에 없는 id로 들어와도 화면을 볼 수 있게 제주 공고 내용을 쓴다. */
+export function findMockSummary(noticeId: string): NoticeSummaryResponse {
+  return {
+    asOf: '2026-10-28T09:00:00+09:00',
+    noticeId,
+    noticeDate: '2026-10-02',
+    title: '제주 청년 매입임대주택 입주자 모집 공고',
+    agency: 'LH',
+    displayType: 'PURCHASE',
+    supplyTypeName: '매입임대',
+    supplyFrame: 'UNIT',
+    totalUnits: 23,
+    receipt: {
+      status: 'OPEN',
+      dateStatus: 'FIXED',
+      start: { date: '2026-10-27', time: '10:00' },
+      end: { date: '2026-11-04', time: '17:00' },
+      rolling: false,
+      rounds: [],
+    },
+    canceled: false,
+    corrected: false,
+    applyUrl: LH_APPLY_URL,
+    noticeFileId: JEJU_NOTICE_FILE_ID,
+  };
 }
 
 const NO_BLOCKING: TrackResultDetail = {
@@ -800,7 +814,6 @@ export function findMockSelectionMethods(
 }
 
 // 공고 정보 탭(-344) 목 데이터. 제주 청년 매입임대 공고 기준. 내려받기 주소는 기관 원문 주소로 대신한다.
-const LH_APPLY_URL = 'https://apply.lh.or.kr';
 
 /** 공고 id별 공고 정보. 목록에 없는 id로 들어와도 제주 공고 내용을 쓴다. */
 export function findMockNoticeInfo(noticeId: string): NoticeInfo {
@@ -821,7 +834,7 @@ export function findMockNoticeInfo(noticeId: string): NoticeInfo {
         title: '공고문 PDF',
         description: '현재 버전 · 2026.10.02',
         openMode: 'VIEWER',
-        documentId: JEJU_SUMMARY.noticeDocumentId,
+        documentId: JEJU_NOTICE_FILE_ID,
         downloadUrl: null,
       },
       {
@@ -936,211 +949,265 @@ export function findMockNoticeSchedule(noticeId: string): NoticeSchedule {
   };
 }
 
-// 주택 탭·주택 상세(-198) 목 데이터. Figma 확정 화면(`385:167`·`396:285`)의 경기 행복주택 단지형 예시를 그대로 옮겼다.
-// 공고 요약(제주 매입임대)과 어긋나지만 Figma에 호별형 화면이 없어 개발용으로 감수한다(계획서 열린 질문 1).
+// 주택 탭·주택 상세(-198) 목 데이터(A15·A17 모양). Figma 확정 화면(`385:167`·`396:285`)의 경기 행복주택 단지형 예시를 옮겼다.
+// 공고 요약(제주 매입임대)과 어긋나지만 Figma에 호별형 화면이 없어 개발용으로 감수한다(-198 계획서 열린 질문 1).
 const MAN = 10_000;
+const GGH_NOTICE_DATE = '2026-10-16';
+// 대학생 경로에는 배정된 주택이 없다(Figma `391:450`).
+const NO_UNIT_TRACK_ID = 'track-priority-student';
 
-const HOUSING_UNITS: HousingUnitSummary[] = [
+const NEW_SUPPLY = { id: 'rg-new', name: '신규 공급' };
+const RESUPPLY = { id: 'rg-resupply', name: '재공급' };
+
+const RECRUIT_UNITS: RecruitUnit[] = [
   {
-    id: 'unit-guri-a1',
+    recruitUnitId: 'unit-guri-a1',
+    recruitGroup: NEW_SUPPLY,
+    unitKind: 'COMPLEX',
     name: '구리갈매역세권 A-1블록',
-    address: '경기 구리시 갈매동',
-    depositRange: { min: 2_160 * MAN, max: 3_200 * MAN },
-    rentRange: { min: 24 * MAN, max: 31 * MAN },
+    regionLabel: '경기 구리시 갈매동',
+    houseCount: 329,
     areaRange: { min: 46, max: 55 },
-    totalHouseholds: 329,
+    depositRange: { min: 2_160 * MAN, max: 2_160 * MAN },
+    monthlyRentRange: { min: 24 * MAN, max: 24 * MAN },
+    rentStatus: 'PRESENT',
+    rentConditional: false,
+    houseListPublic: null,
+    supportLimitMax: null,
   },
   {
-    id: 'unit-dasan',
+    recruitUnitId: 'unit-dasan',
+    recruitGroup: NEW_SUPPLY,
+    unitKind: 'COMPLEX',
     name: '다산역 행복주택',
-    address: '경기 남양주시 다산동',
-    depositRange: { min: 3_120 * MAN, max: 5_340 * MAN },
-    rentRange: { min: 12 * MAN, max: 21 * MAN },
+    regionLabel: '경기 남양주시 다산동',
+    houseCount: 120,
     areaRange: { min: 26, max: 44 },
-    totalHouseholds: 120,
+    depositRange: { min: 3_120 * MAN, max: 4_280 * MAN },
+    monthlyRentRange: { min: 12 * MAN, max: 16 * MAN },
+    rentStatus: 'PRESENT',
+    rentConditional: true,
+    houseListPublic: null,
+    supportLimitMax: null,
   },
   {
-    id: 'unit-suwon',
+    recruitUnitId: 'unit-suwon',
+    recruitGroup: RESUPPLY,
+    unitKind: 'COMPLEX',
     name: '수원광교 행복주택',
-    address: '경기 수원시 영통구',
+    regionLabel: '경기 수원시 영통구',
+    houseCount: 24,
+    areaRange: { min: 21, max: 21 },
     depositRange: null,
-    rentRange: null,
-    areaRange: null,
-    totalHouseholds: null,
+    monthlyRentRange: null,
+    rentStatus: 'UNVERIFIED',
+    rentConditional: false,
+    houseListPublic: null,
+    supportLimitMax: null,
   },
 ];
 
-/** 신청 유형별 주택 목록. 대학생 유형에는 배정된 주택이 없다(Figma `391:450`). 유형을 모르면 전체를 보여 준다. */
-export function findMockHousingUnits(
+/** A15 모집단위. 신청 구분을 주면 그 구분에 배정된 단지만, 안 주면 전체를 돌려준다. */
+export function findMockRecruitUnits(
   noticeId: string,
-  applicantType: ApplicantType | null,
-): HousingUnitList {
+  trackId: string | null,
+): RecruitUnitsResponse {
   return {
     noticeId,
+    supplyFrame: 'COMPLEX',
+    trackId,
     totalUnitCount: 4,
-    units: applicantType === 'STUDENT' ? [] : HOUSING_UNITS,
+    units: trackId === NO_UNIT_TRACK_ID ? [] : RECRUIT_UNITS,
   };
 }
 
-function rentValue(amount: number): RentValue {
-  return { status: 'VALUE', amount };
+const LEASE_TERM: RentConditionRow['leaseTerm'] = {
+  initialYears: 2,
+  renewals: 2,
+  maxYears: 6,
+  note: '자녀가 있으면 최대 10년',
+};
+
+type MockRentRow = Partial<RentConditionRow> &
+  Pick<RentConditionRow, 'rentConditionId' | 'houseType' | 'valueStatus'> & {
+    trackUnits?: number | null;
+    totalUnits?: number | null;
+  };
+
+function createRentRow(
+  { trackUnits = null, totalUnits = null, ...row }: MockRentRow,
+  trackId: string | null,
+): RentConditionRow {
+  const hasValue = row.valueStatus === 'PRESENT';
+  return {
+    attachKind: 'HOUSE_TYPE',
+    house: null,
+    trackId: null,
+    condition: null,
+    rentStructure: 'DEPOSIT_MONTHLY',
+    exclusiveAreaM2: null,
+    deposit: hasValue ? (row.deposit ?? null) : null,
+    monthlyRent: hasValue ? (row.monthlyRent ?? null) : null,
+    depositBreakdown: null,
+    maxConversion: null,
+    installmentInitial: null,
+    marketRateRatio: null,
+    leaseTerm: LEASE_TERM,
+    units:
+      trackUnits === null && totalUnits === null
+        ? null
+        : { track: trackId ? trackUnits : null, total: totalUnits },
+    amountBasisDate: GGH_NOTICE_DATE,
+    amountBasisNote: null,
+    conversionAvailable: false,
+    evidenceCount: 1,
+    ...row,
+  };
 }
 
-const NOT_STATED: RentValue = { status: 'NOT_STATED', amount: null };
-const UNCONFIRMED: RentValue = { status: 'UNCONFIRMED', amount: null };
-
-const GGH_NOTICE = {
-  noticeTitle: '26년 하반기 경기행복주택 예비입주자 추가 모집 공고',
-  noticeDate: '2026.10.16',
+// 값 상태 5종과 적용 대상 조건(내게 해당·해당 안 됨)이 모두 보이도록 나눠 담았다.
+const RENT_ROWS: Record<string, MockRentRow[]> = {
+  'unit-dasan': [
+    {
+      rentConditionId: 'rc-dasan-26a',
+      houseType: '26A',
+      valueStatus: 'PRESENT',
+      exclusiveAreaM2: 26,
+      deposit: 3_120 * MAN,
+      monthlyRent: 12 * MAN,
+      trackUnits: 30,
+      totalUnits: 40,
+      conversionAvailable: true,
+      condition: { key: 'INCOME=NONE', appliesToMe: 'TRUE', missingFields: [] },
+    },
+    {
+      rentConditionId: 'rc-dasan-36a',
+      houseType: '36A',
+      valueStatus: 'PRESENT',
+      exclusiveAreaM2: 36,
+      deposit: 4_280 * MAN,
+      monthlyRent: 16 * MAN,
+      trackUnits: 36,
+      totalUnits: 50,
+      conversionAvailable: true,
+    },
+    {
+      rentConditionId: 'rc-dasan-44b',
+      houseType: '44B',
+      valueStatus: 'NOT_STATED',
+      exclusiveAreaM2: 44,
+      trackUnits: 22,
+      totalUnits: 30,
+    },
+    {
+      rentConditionId: 'rc-dasan-26a-rank1',
+      houseType: '26A',
+      valueStatus: 'PRESENT',
+      exclusiveAreaM2: 26,
+      deposit: 3_640 * MAN,
+      monthlyRent: 14 * MAN,
+      trackUnits: 30,
+      totalUnits: 40,
+      condition: { key: 'RANK=1', appliesToMe: 'FALSE', missingFields: [] },
+    },
+  ],
+  'unit-guri-a1': [
+    {
+      rentConditionId: 'rc-guri-46a',
+      houseType: '46A',
+      valueStatus: 'PRESENT',
+      exclusiveAreaM2: 46,
+      deposit: 2_160 * MAN,
+      monthlyRent: 24 * MAN,
+      trackUnits: 120,
+      totalUnits: 180,
+      conversionAvailable: true,
+    },
+    {
+      rentConditionId: 'rc-guri-55a',
+      houseType: '55A',
+      valueStatus: 'INDIVIDUAL_NOTICE',
+      exclusiveAreaM2: 55,
+      trackUnits: 99,
+      totalUnits: 149,
+      amountBasisNote: '계약 체결 시 별도 안내',
+    },
+    {
+      rentConditionId: 'rc-guri-59b',
+      houseType: '59B',
+      valueStatus: 'NOT_APPLICABLE',
+      exclusiveAreaM2: 59,
+      totalUnits: 10,
+      condition: { key: 'RANK=2,3', appliesToMe: 'UNKNOWN', missingFields: [] },
+    },
+  ],
+  'unit-suwon': [
+    {
+      rentConditionId: 'rc-suwon-21a',
+      houseType: '21A',
+      valueStatus: 'UNVERIFIED',
+      exclusiveAreaM2: 21,
+      totalUnits: 24,
+    },
+  ],
 };
 
-const HOUSING_DETAILS: Record<string, Omit<HousingUnitDetail, 'noticeId'>> = {
-  'unit-dasan': {
-    id: 'unit-dasan',
-    ...GGH_NOTICE,
-    name: '다산역 행복주택',
-    fullAddress: '경기 남양주시 다산동 6100 · 다산역 A-3블록',
-    houseTypes: [
-      {
-        code: '26A',
-        exclusiveArea: 26,
-        myRecruitCount: 30,
-        totalRecruitCount: 40,
-        deposit: rentValue(3_120 * MAN),
-        rent: rentValue(12 * MAN),
-      },
-      {
-        code: '36A',
-        exclusiveArea: 36,
-        myRecruitCount: 36,
-        totalRecruitCount: 50,
-        deposit: rentValue(4_280 * MAN),
-        rent: rentValue(16 * MAN),
-      },
-      {
-        code: '44B',
-        exclusiveArea: 44,
-        myRecruitCount: 22,
-        totalRecruitCount: 30,
-        deposit: NOT_STATED,
-        rent: NOT_STATED,
-      },
-    ],
-    conversionRules: [
-      {
-        houseTypeCode: '26A',
-        baseDeposit: 3_120 * MAN,
-        baseRent: 12 * MAN,
-        minDeposit: 2_080 * MAN,
-        maxDeposit: 4_680 * MAN,
-        stepAmount: 100 * MAN,
-        annualRatePercent: 6,
-      },
-      {
-        houseTypeCode: '36A',
-        baseDeposit: 4_280 * MAN,
-        baseRent: 16 * MAN,
-        minDeposit: 2_880 * MAN,
-        maxDeposit: 6_380 * MAN,
-        stepAmount: 100 * MAN,
-        annualRatePercent: 6,
-      },
-    ],
-    conversionSourceText: '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요',
-    supplyInfo: [
-      { label: '공급유형', value: '행복주택 · 청년' },
-      { label: '최대 거주기간', value: '6년 (자녀가 있으면 최대 10년)' },
-      { label: '입주 예정', value: '2027년 4월 예정' },
-      { label: '전체 모집호수', value: '120호' },
-    ],
-    evidence: {
-      documentId: JEJU_SUMMARY.noticeDocumentId,
-      pageLabel: '8쪽',
-      title: '공급 대상 및 임대 조건',
+/** A17 임대조건. 목록에 없는 단지 id면 다산역 내용을 쓴다. */
+export function findMockRentConditions(
+  noticeId: string,
+  recruitUnitId: string | null,
+  trackId: string | null,
+): RentConditionsResponse {
+  const rows = RENT_ROWS[recruitUnitId ?? ''] ?? RENT_ROWS['unit-dasan'];
+  return {
+    noticeId,
+    noticeDate: GGH_NOTICE_DATE,
+    recruitUnitId,
+    trackId,
+    supplyFrame: 'COMPLEX',
+    rows: rows.map((row) => createRentRow(row, trackId)),
+    lookupTables: [],
+  };
+}
+
+const CONVERSION_SOURCE_TEXT = '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요';
+
+const CONVERSION_RULES: Record<string, DepositConversionRule[]> = {
+  'unit-dasan': [
+    {
+      houseTypeCode: '26A',
+      baseDeposit: 3_120 * MAN,
+      baseRent: 12 * MAN,
+      minDeposit: 2_080 * MAN,
+      maxDeposit: 4_680 * MAN,
+      stepAmount: 100 * MAN,
+      annualRatePercent: 6,
     },
-  },
-  'unit-guri-a1': {
-    id: 'unit-guri-a1',
-    ...GGH_NOTICE,
-    name: '구리갈매역세권 A-1블록',
-    fullAddress: '경기 구리시 갈매동 · 구리갈매역세권 A-1블록',
-    houseTypes: [
-      {
-        code: '46A',
-        exclusiveArea: 46,
-        myRecruitCount: 120,
-        totalRecruitCount: 180,
-        deposit: rentValue(2_160 * MAN),
-        rent: rentValue(24 * MAN),
-      },
-      {
-        code: '55A',
-        exclusiveArea: 55,
-        myRecruitCount: 99,
-        totalRecruitCount: 149,
-        deposit: rentValue(3_200 * MAN),
-        rent: rentValue(31 * MAN),
-      },
-    ],
-    conversionRules: [
-      {
-        houseTypeCode: '46A',
-        baseDeposit: 2_160 * MAN,
-        baseRent: 24 * MAN,
-        minDeposit: 1_440 * MAN,
-        maxDeposit: 4_320 * MAN,
-        stepAmount: 100 * MAN,
-        annualRatePercent: 6,
-      },
-      {
-        houseTypeCode: '55A',
-        baseDeposit: 3_200 * MAN,
-        baseRent: 31 * MAN,
-        minDeposit: 2_130 * MAN,
-        maxDeposit: 6_400 * MAN,
-        stepAmount: 100 * MAN,
-        annualRatePercent: 6,
-      },
-    ],
-    conversionSourceText: '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요',
-    supplyInfo: [
-      { label: '공급유형', value: '행복주택 · 청년' },
-      { label: '최대 거주기간', value: '6년 (자녀가 있으면 최대 10년)' },
-      { label: '입주 예정', value: '2027년 6월 예정' },
-      { label: '전체 모집호수', value: '329호' },
-    ],
-    evidence: {
-      documentId: JEJU_SUMMARY.noticeDocumentId,
-      pageLabel: '8쪽',
-      title: '공급 대상 및 임대 조건',
+    {
+      houseTypeCode: '36A',
+      baseDeposit: 4_280 * MAN,
+      baseRent: 16 * MAN,
+      minDeposit: 2_880 * MAN,
+      maxDeposit: 6_380 * MAN,
+      stepAmount: 100 * MAN,
+      annualRatePercent: 6,
     },
-  },
-  'unit-suwon': {
-    id: 'unit-suwon',
-    ...GGH_NOTICE,
-    name: '수원광교 행복주택',
-    fullAddress: '경기 수원시 영통구 · 광교 A-7블록',
-    houseTypes: [
-      {
-        code: '21A',
-        exclusiveArea: 21,
-        myRecruitCount: null,
-        totalRecruitCount: 24,
-        deposit: UNCONFIRMED,
-        rent: UNCONFIRMED,
-      },
-    ],
-    conversionRules: [],
-    conversionSourceText: null,
-    supplyInfo: [
-      { label: '공급유형', value: '행복주택 · 청년' },
-      { label: '전체 모집호수', value: '24호' },
-    ],
-    evidence: null,
-  },
+  ],
+  'unit-guri-a1': [
+    {
+      houseTypeCode: '46A',
+      baseDeposit: 2_160 * MAN,
+      baseRent: 24 * MAN,
+      minDeposit: 1_440 * MAN,
+      maxDeposit: 4_320 * MAN,
+      stepAmount: 100 * MAN,
+      annualRatePercent: 6,
+    },
+  ],
 };
 
-/** 주택 상세. 목록에 없는 id로 들어와도 다산역 내용을 쓴다. */
-export function findMockHousingUnitDetail(noticeId: string, unitId: string): HousingUnitDetail {
-  return { noticeId, ...(HOUSING_DETAILS[unitId] ?? HOUSING_DETAILS['unit-dasan']) };
+/** 보증금 전환 계산기 목 기준. 전환 기준이 없는 단지는 빈 목록이다. 실제 계산은 -345(A18). */
+export function findMockDepositConversion(recruitUnitId: string): DepositConversionMock {
+  const rules = CONVERSION_RULES[recruitUnitId] ?? [];
+  return { rules, sourceText: rules.length > 0 ? CONVERSION_SOURCE_TEXT : null };
 }

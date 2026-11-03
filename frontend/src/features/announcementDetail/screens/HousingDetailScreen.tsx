@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,26 +12,58 @@ import { textStyles } from '@/theme/typography';
 
 import { DepositConversionCard } from '../components/housing/DepositConversionCard';
 import { HouseTypeCard } from '../components/housing/HouseTypeCard';
-import { SupplyInfoCard } from '../components/housing/SupplyInfoCard';
+import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
 import { useHousingUnit } from '../hooks/useHousingUnit';
+import { getLeaseTermText, getRentRowTitle } from '../labels';
+import type { HousingUnitDetail } from '../types';
 
 interface HousingDetailScreenProps {
   noticeId: string;
-  unitId: string;
+  recruitUnitId: string;
+  /** 보던 신청 구분. 모르면 null(공고 전체 행) */
+  trackId: string | null;
   /** 모집호수·기준 문구에 쓰는 신청 유형 이름. 예: '청년'. 모르면 null */
   applicantTypeLabel: string | null;
 }
 
+/** '2026-10-16' → '2026.10.16' */
+function formatNoticeDate(date: string): string {
+  return date.replaceAll('-', '.');
+}
+
+/** 공급 정보 줄. 공급유형 = A14, 최대 거주기간 = A17 `leaseTerm`, 전체 모집호수 = A15 `houseCount`. 입주 예정은 A16(-346). */
+function getSupplyInfoRows(
+  detail: HousingUnitDetail,
+  applicantTypeLabel: string | null,
+): SupplyInfoRow[] {
+  const supplyType = [detail.summary.supplyTypeName, applicantTypeLabel]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ');
+  const leaseTerm = getLeaseTermText(
+    detail.rentConditions.rows.find((row) => row.leaseTerm !== null)?.leaseTerm ?? null,
+  );
+  const houseCount = detail.unit?.houseCount ?? null;
+  return [
+    supplyType ? { label: '공급유형', value: supplyType } : null,
+    leaseTerm ? { label: '최대 거주기간', value: leaseTerm } : null,
+    houseCount !== null
+      ? { label: '전체 모집호수', value: `${houseCount.toLocaleString()}호` }
+      : null,
+  ].filter((row): row is SupplyInfoRow => row !== null);
+}
+
 /**
- * 주택 상세(Figma `396:285`). 대표 이미지 자리 → 이름·주소 → 주택형별 임대 조건 → 보증금 전환 →
- * 공급 정보 → 공고문 근거. 위치 지도·평면도는 1차 범위 밖이라 두지 않는다(11/02 결정).
+ * 주택 상세(Figma `396:285`). 대표 이미지 자리 → 이름·지역 → 주택형별 임대 조건 → 보증금 전환 → 공급 정보.
+ * 위치 지도·평면도는 1차 범위 밖이라 두지 않는다(11/02 결정). 공고문 근거 열기는 근거 대상이 정해지면 붙인다(A17 추가 확인).
  */
 export function HousingDetailScreen({
   noticeId,
-  unitId,
+  recruitUnitId,
+  trackId,
   applicantTypeLabel,
 }: HousingDetailScreenProps) {
-  const { data: unit, error, reload } = useHousingUnit(noticeId, unitId);
+  const { data: detail, error, reload } = useHousingUnit(noticeId, recruitUnitId, trackId);
+  const [isOtherRowsOpen, setIsOtherRowsOpen] = useState(false);
 
   function handleBackPress() {
     // 주소로 바로 들어온 경우에는 돌아갈 화면이 없어 공고 상세로 보낸다.
@@ -41,13 +74,17 @@ export function HousingDetailScreen({
     }
   }
 
-  function handleEvidencePress(documentId: string) {
-    router.push({ pathname: '/documents/[documentId]', params: { documentId } });
-  }
-
   let content;
-  if (unit) {
-    const { evidence } = unit;
+  if (detail) {
+    const { summary, unit, rentConditions, conversion } = detail;
+    // 내 조건에 해당하지 않는 행은 아래에 접어 둔다. 판정 기록이 없으면(appliesToMe null) 모두 보인다.
+    const myRows = rentConditions.rows.filter((row) => row.condition?.appliesToMe !== 'FALSE');
+    const otherRows = rentConditions.rows.filter((row) => row.condition?.appliesToMe === 'FALSE');
+    const noticeDateText = rentConditions.noticeDate
+      ? `공고일 ${formatNoticeDate(rentConditions.noticeDate)}`
+      : '공고문 기준';
+    const houseTypeCodes = [...new Set(rentConditions.rows.map(getRentRowTitle))];
+    const supplyInfoRows = getSupplyInfoRows(detail, applicantTypeLabel);
     content = (
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* TODO(S15P31A303-345): 대표 사진이 생기면 바꾼다. 지금은 아이콘 자리만 둔다. */}
@@ -56,10 +93,10 @@ export function HousingDetailScreen({
         </View>
         <View style={styles.body}>
           <View style={styles.header}>
-            <Text style={styles.name}>{unit.name}</Text>
-            <Text style={styles.address}>{unit.fullAddress}</Text>
+            <Text style={styles.name}>{unit?.name ?? '주택 정보'}</Text>
+            {unit?.regionLabel ? <Text style={styles.address}>{unit.regionLabel}</Text> : null}
             <Pressable accessibilityRole="link" onPress={handleBackPress}>
-              <Text style={styles.noticeLink}>{`${unit.noticeTitle} ›`}</Text>
+              <Text style={styles.noticeLink}>{`${summary.title} ›`}</Text>
             </Pressable>
           </View>
 
@@ -67,43 +104,57 @@ export function HousingDetailScreen({
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>주택형별 임대 조건</Text>
               <Text style={styles.sectionSubtitle}>
-                {`내 신청 유형 ${applicantTypeLabel ?? '전체'} 기준 · 공고일 ${unit.noticeDate}`}
+                {`내 신청 유형 ${applicantTypeLabel ?? '전체'} 기준 · ${noticeDateText}`}
               </Text>
             </View>
-            {unit.houseTypes.map((houseType) => (
+            {rentConditions.rows.length === 0 ? (
+              <Text style={styles.empty}>
+                임대 조건을 확인하지 못했어요. 공고 원문에서 확인해 주세요.
+              </Text>
+            ) : null}
+            {myRows.map((row) => (
               <HouseTypeCard
-                key={houseType.code}
-                houseType={houseType}
+                key={row.rentConditionId}
+                row={row}
                 applicantTypeLabel={applicantTypeLabel}
               />
             ))}
+            {otherRows.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isOtherRowsOpen }}
+                onPress={() => setIsOtherRowsOpen((isOpen) => !isOpen)}
+                style={styles.otherRowsToggle}
+              >
+                <Text style={styles.otherRowsLabel}>
+                  {isOtherRowsOpen
+                    ? '내 조건에 해당하지 않는 조건 접기'
+                    : `내 조건에 해당하지 않는 조건 ${otherRows.length}개 보기`}
+                </Text>
+                <Text style={styles.chevron}>{isOtherRowsOpen ? '⌃' : '⌄'}</Text>
+              </Pressable>
+            ) : null}
+            {isOtherRowsOpen
+              ? otherRows.map((row) => (
+                  <HouseTypeCard
+                    key={row.rentConditionId}
+                    row={row}
+                    applicantTypeLabel={applicantTypeLabel}
+                  />
+                ))
+              : null}
           </View>
 
-          {unit.houseTypes.length > 0 ? (
+          {/* TODO(S15P31A303-345): 전환 계산을 A18로 바꾼다. 지금은 mock 모드에서만 목 기준으로 보인다. */}
+          {conversion.rules.length > 0 ? (
             <DepositConversionCard
-              houseTypes={unit.houseTypes}
-              rules={unit.conversionRules}
-              sourceText={unit.conversionSourceText}
+              houseTypeCodes={houseTypeCodes}
+              rules={conversion.rules}
+              sourceText={conversion.sourceText}
             />
           ) : null}
 
-          {unit.supplyInfo.length > 0 ? <SupplyInfoCard rows={unit.supplyInfo} /> : null}
-
-          {evidence ? (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => handleEvidencePress(evidence.documentId)}
-              style={({ pressed }) => [styles.evidence, pressed && styles.evidencePressed]}
-            >
-              <View style={styles.evidenceText}>
-                <Text style={styles.evidenceLabel}>공고문 근거</Text>
-                <Text
-                  style={styles.evidenceTitle}
-                >{`${evidence.pageLabel} · ${evidence.title}`}</Text>
-              </View>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>
-          ) : null}
+          {supplyInfoRows.length > 0 ? <SupplyInfoCard rows={supplyInfoRows} /> : null}
         </View>
       </ScrollView>
     );
@@ -184,28 +235,23 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
-  evidence: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[12],
-    padding: spacing[16],
-    borderRadius: radius[16],
-    backgroundColor: colors.bgSubtle,
-  },
-  evidencePressed: {
-    backgroundColor: colors.divider,
-  },
-  evidenceText: {
-    flex: 1,
-    gap: fineSpacing[2],
-  },
-  evidenceLabel: {
-    ...textStyles.caption12Regular,
+  empty: {
+    ...textStyles.body14Regular,
     color: colors.textSecondary,
   },
-  evidenceTitle: {
-    ...textStyles.body14Bold,
-    color: colors.textPrimary,
+  otherRowsToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[12],
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[12],
+    borderRadius: radius[12],
+    backgroundColor: colors.bgSubtle,
+  },
+  otherRowsLabel: {
+    ...textStyles.caption12Medium,
+    color: colors.textSecondary,
   },
   chevron: {
     ...textStyles.body16Regular,

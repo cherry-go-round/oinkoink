@@ -11,11 +11,12 @@ import {
   formatWon,
   getRentChangePerStep,
 } from '../../labels';
-import type { DepositConversionRule, HouseTypeCondition } from '../../types';
+import type { DepositConversionRule } from '../../types';
 import { DepositSlider } from './DepositSlider';
 
 interface DepositConversionCardProps {
-  houseTypes: HouseTypeCondition[];
+  /** 고를 수 있는 주택형. 예: ['26A', '36A'] */
+  houseTypeCodes: string[];
   rules: DepositConversionRule[];
   /** 공고문의 전환 조건 요약. 예: '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요' */
   sourceText: string | null;
@@ -26,20 +27,20 @@ interface DepositConversionCardProps {
  * 전환 조건이 없는 주택형도 고를 수 있고, 그때는 계산 없이 '공고 미기재'와 확인 안내만 보여 준다.
  */
 export function DepositConversionCard({
-  houseTypes,
+  houseTypeCodes,
   rules,
   sourceText,
 }: DepositConversionCardProps) {
   const [selectedCode, setSelectedCode] = useState(
-    () => rules[0]?.houseTypeCode ?? houseTypes[0]?.code ?? null,
+    () => rules[0]?.houseTypeCode ?? houseTypeCodes[0] ?? null,
   );
   // 주택형별로 옮긴 보증금을 기억해, 다른 주택형을 보고 와도 그대로 둔다.
   const [depositsByCode, setDepositsByCode] = useState<Record<string, number>>({});
   const rule = rules.find((item) => item.houseTypeCode === selectedCode) ?? null;
   const deposit = rule ? (depositsByCode[rule.houseTypeCode] ?? rule.baseDeposit) : null;
-  const missingCodes = houseTypes
-    .map((houseType) => houseType.code)
-    .filter((code) => !rules.some((item) => item.houseTypeCode === code));
+  const missingCodes = houseTypeCodes.filter(
+    (code) => !rules.some((item) => item.houseTypeCode === code),
+  );
 
   function handleDepositChange(value: number) {
     if (rule) {
@@ -55,19 +56,17 @@ export function DepositConversionCard({
       </View>
 
       <View style={styles.chips}>
-        {houseTypes.map((houseType) => {
-          const isSelected = houseType.code === selectedCode;
+        {houseTypeCodes.map((code) => {
+          const isSelected = code === selectedCode;
           return (
             <Pressable
-              key={houseType.code}
+              key={code}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
-              onPress={() => setSelectedCode(houseType.code)}
+              onPress={() => setSelectedCode(code)}
               style={[styles.chip, isSelected && styles.chipSelected]}
             >
-              <Text style={[styles.chipLabel, isSelected && styles.chipLabelSelected]}>
-                {houseType.code}
-              </Text>
+              <Text style={[styles.chipLabel, isSelected && styles.chipLabelSelected]}>{code}</Text>
             </Pressable>
           );
         })}

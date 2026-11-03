@@ -5,12 +5,12 @@ import { ApiError } from '@/api/client';
 import { getAnalysis, getAnnouncementSummary, getRemovedMyTrackName, updateMyTrack } from '../api';
 import { getTrackName } from '../labels';
 import type { MockAnalysisScenarioKey } from '../mocks';
-import type { AnalysisResponse, AnnouncementSummary, TrackSelectSheetMode } from '../types';
+import type { AnalysisResponse, NoticeSummaryResponse, TrackSelectSheetMode } from '../types';
 
 interface LoadedSummary {
   /** 어떤 요청의 결과인지. 지금 요청과 다르면 아직 불러오는 중이다. */
   requestKey: string;
-  summary: AnnouncementSummary | null;
+  summary: NoticeSummaryResponse | null;
   error: Error | null;
 }
 

@@ -4,6 +4,9 @@
 import {
   findMockConditions,
   findMockRanking,
+  findMockRecruitUnits,
+  findMockRentConditions,
+  findMockSummary,
   mockAnalysisScenarios,
 } from '@/features/announcementDetail/mocks';
 import type { MyTrackRequest } from '@/features/announcementDetail/types';
@@ -27,7 +30,8 @@ interface MockRoute {
   data: unknown | MockResponder;
 }
 
-// 공고 상세 A1~A4·A6은 화면 목 데이터(features/announcementDetail/mocks.ts)의 기본 시나리오를 그대로 쓴다.
+// 공고 상세 A1~A4·A6과 A14·A15·A17은 화면 목 데이터(features/announcementDetail/mocks.ts)를 그대로 쓴다.
+// `:이름` 자리가 앞의 고정 경로(/notices/count 등)를 가리지 않도록 고정 경로를 먼저 둔다.
 const MOCK_ROUTES: MockRoute[] = [
   // 공고 목록 A11~A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
   {
@@ -42,6 +46,27 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/notices/count',
     data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
       countMockNotices(query),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId',
+    data: ({ noticeId }: Record<string, string>) => findMockSummary(noticeId),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/recruit-units',
+    data: ({ noticeId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockRecruitUnits(noticeId, getQueryText(query, 'trackId')),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/rent-conditions',
+    data: ({ noticeId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockRentConditions(
+        noticeId,
+        getQueryText(query, 'recruitUnitId'),
+        getQueryText(query, 'trackId'),
+      ),
   },
   { method: 'GET', pattern: '/notices/:noticeId/selection-methods', data: selectionMethods },
   {
@@ -73,6 +98,12 @@ const MOCK_ROUTES: MockRoute[] = [
     }),
   },
 ];
+
+/** 쿼리의 문자열 값. 없으면 null */
+function getQueryText(query: ApiQuery, name: string): string | null {
+  const value = query[name];
+  return typeof value === 'string' ? value : null;
+}
 
 /** 경로에 맞는 mock 응답. 없으면 undefined. */
 export function findMockResponse(

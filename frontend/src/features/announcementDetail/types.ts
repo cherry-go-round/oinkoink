@@ -2,21 +2,34 @@
 // 판정 타입은 docs/api/notice-analysis-api.md v0.3 A1·A2의 이름을 그대로 쓴다.
 // 화면 컴포넌트는 이 파일의 타입만 바라보고, API를 연결할 때 api.ts만 바꾼다.
 
+import type { AgencyCode, NoticeReceipt, SupplyDisplayType } from '@/features/announcements/types';
 import type { DateKey } from '@/utils/date';
 
-/** 공고 상단 요약. 공고 상세 API(S15P31A303-171) 전까지 쓰는 임시 모양이다. */
-export interface AnnouncementSummary {
-  id: string;
+/** 공급 틀. 주택 탭·임대조건 표의 모양을 정한다. 단지형·호별형·물색형 */
+export type SupplyFrame = 'COMPLEX' | 'UNIT' | 'SEARCH';
+
+/** A14 `GET /notices/{noticeId}` 공고 요약. 접수 정보는 A11 목록 카드와 같은 모양이다. */
+export interface NoticeSummaryResponse {
+  /** 접수 상태를 계산한 시각(KST). D-day는 기기 시계 대신 이 날짜로 센다 */
+  asOf: string;
+  noticeId: string;
+  /** 원문에서 못 찾으면 null */
+  noticeDate: DateKey | null;
   title: string;
-  agencyName: string; // 'LH'
-  supplyTypeName: string; // '매입임대'
-  totalHouseCount: number | null; // 총 n호. 모르면 null
-  receiptStartAt: string; // '2026.10.27 10:00'
-  receiptEndAt: string;
-  receiptStatusLabel: string; // '접수 중'
-  deadlineLabel: string | null; // '마감 D-7', '오늘 17:00 마감'
-  /** 하단 [공고 원문 보기]로 여는 공고문 파일 id(A9 fileId) */
-  noticeDocumentId: string;
+  agency: AgencyCode;
+  displayType: SupplyDisplayType | null;
+  supplyTypeName: string | null;
+  /** 미매핑이면 null */
+  supplyFrame: SupplyFrame | null;
+  /** 셀 수 없으면 null → '총 n호' 생략 */
+  totalUnits: number | null;
+  receipt: NoticeReceipt;
+  canceled: boolean;
+  corrected: boolean;
+  /** 기관 게시글 주소. 「신청하러 가기」 */
+  applyUrl: string | null;
+  /** 「공고 원문 보기」로 여는 공고문 파일 id. 없으면 null → applyUrl로 연다 */
+  noticeFileId: string | null;
 }
 
 /** 판정 기록·처리 상태(명세 Reference · 상태 코드 `assessmentState`). */
@@ -370,49 +383,120 @@ export interface NoticeSchedule {
   documentPreview: NoticeDocumentPreview | null;
 }
 
-/** 임대조건 값 상태(4.2 임대조건 표시). 값이 있을 때만 amount가 있다. */
+/** 임대조건 값 상태(추출 `value_status` 코드). A15 `rentStatus`·A17 `valueStatus`가 같은 값을 쓴다. */
 export type RentValueStatus =
-  | 'VALUE'
+  | 'PRESENT' // 값 있음
   | 'NOT_APPLICABLE' // 해당 없음
   | 'NOT_STATED' // 공고 미기재
   | 'INDIVIDUAL_NOTICE' // 추후 개별 안내
-  | 'UNCONFIRMED'; // 미확인(추출 실패 등)
+  | 'UNVERIFIED'; // 미확인(추출 실패 등)
 
-export interface RentValue {
-  status: RentValueStatus;
-  /** 원 단위. VALUE일 때만 있다 */
-  amount: number | null;
+export interface NumberRange {
+  min: number;
+  max: number;
 }
 
-/** 주택 탭 카드 한 장(단지·모집단위). 금액은 원, 면적은 ㎡. 공고 상세 API 계약(-316) 전 임시 모양이다. */
-export interface HousingUnitSummary {
-  id: string;
-  name: string; // '다산역 행복주택'
-  address: string; // '경기 남양주시 다산동'
-  /** 내 신청 유형 기준 보증금·월 임대료 범위. 아직 모르면 null */
-  depositRange: { min: number; max: number } | null;
-  rentRange: { min: number; max: number } | null;
-  areaRange: { min: number; max: number } | null;
-  totalHouseholds: number | null;
+/** A15 `units[]` 한 장(단지·주택군·지역). 금액은 원, 면적은 ㎡. */
+export interface RecruitUnit {
+  recruitUnitId: string;
+  /** 모집 구분(예: 재공급). 공고가 나누지 않았으면 null */
+  recruitGroup: { id: string; name: string } | null;
+  unitKind: string | null;
+  name: string;
+  regionLabel: string | null;
+  houseCount: number | null;
+  /** 단지형·호별형만. 없으면 null */
+  areaRange: NumberRange | null;
+  depositRange: NumberRange | null;
+  monthlyRentRange: NumberRange | null;
+  rentStatus: RentValueStatus | null;
+  /** 같은 주택형에 적용 조건이 다른 행이 둘 이상 */
+  rentConditional: boolean;
+  /** 호별형만. false면 「계약 시 안내」 */
+  houseListPublic: boolean | null;
+  /** 물색형만. 전세금 지원 한도 최대(원) */
+  supportLimitMax: number | null;
 }
 
-/** 주택 탭 목록. 내 신청 유형에 배정된 주택만 담는다. 연동은 S15P31A303-328. */
-export interface HousingUnitList {
+/** A15 `GET /notices/{noticeId}/recruit-units?trackId=` 응답. trackId를 주면 그 신청 구분에 배정된 모집단위만 온다. */
+export interface RecruitUnitsResponse {
   noticeId: string;
-  /** 공고 전체 주택(모집단위) 수 */
+  supplyFrame: SupplyFrame | null;
+  trackId: string | null;
+  /** 공고 전체 모집단위 수 */
   totalUnitCount: number;
-  units: HousingUnitSummary[];
+  units: RecruitUnit[];
 }
 
-/** 주택형 한 줄(임대조건 표). */
-export interface HouseTypeCondition {
-  code: string; // '26A'
-  exclusiveArea: number; // 전용면적 ㎡
-  /** 내 신청 유형 모집호수. 모르면 null */
-  myRecruitCount: number | null;
-  totalRecruitCount: number | null;
-  deposit: RentValue;
-  rent: RentValue;
+/** A17 행의 적용 대상 조건. 전원이면 행의 condition이 null이다. */
+export interface RentCondition {
+  /** 추출 `applies_if_key`. 예: 'INCOME=NONE', 'RANK=2,3' */
+  key: string;
+  /** 내 판정 기록 기준 해당 여부. 판정 기록이 없으면 null */
+  appliesToMe: 'TRUE' | 'FALSE' | 'UNKNOWN' | null;
+  missingFields: MissingField[];
+}
+
+/** A17 `rows[]` 한 줄(주택형·주택·모집단위·공고 단위 임대조건). 금액은 원, 값이 없으면 null(0으로 채우지 않음). */
+export interface RentConditionRow {
+  rentConditionId: string;
+  attachKind: 'HOUSE_TYPE' | 'HOUSE' | 'RECRUIT_UNIT' | 'NOTICE';
+  /** 단지형 주택형 원문. 예: '26A' */
+  houseType: string | null;
+  /** 호별형 주택 */
+  house: {
+    houseId: string;
+    address: string | null;
+    buildingName: string | null;
+    dong: string | null;
+    ho: string | null;
+  } | null;
+  trackId: string | null;
+  condition: RentCondition | null;
+  rentStructure: 'DEPOSIT_MONTHLY' | 'JEONSE' | 'INSTALLMENT' | 'SUPPORT_LIMIT';
+  valueStatus: RentValueStatus;
+  exclusiveAreaM2: number | null;
+  deposit: number | null;
+  monthlyRent: number | null;
+  depositBreakdown: { downPayment: number | null; balance: number | null } | null;
+  maxConversion: { deposit: number | null; monthlyRent: number | null } | null;
+  installmentInitial: number | null;
+  /** 호별형에서 금액 대신. 예: '시중 시세 40~50%' */
+  marketRateRatio: { min: number | null; max: number | null; sourceText: string | null } | null;
+  leaseTerm: {
+    initialYears: number | null;
+    renewals: number | null;
+    maxYears: number | null;
+    note: string | null;
+  } | null;
+  /** track = 요청 신청 구분의 공급 호수(trackId가 없으면 null), total = 이 주택형 전체. 셀 수 없으면 null */
+  units: { track: number | null; total: number | null } | null;
+  amountBasisDate: DateKey | null;
+  amountBasisNote: string | null;
+  /** 보증금 전환(A18)을 열 수 있는지 */
+  conversionAvailable: boolean;
+  evidenceCount: number;
+}
+
+/** A17 물색형 한도·부담·금리 표. 다른 공급 틀이면 빈 배열이다. */
+export interface RentLookupTable {
+  tableKind: 'SUPPORT_LIMIT' | 'SELF_PAYMENT' | 'LEASE_INTEREST_RATE';
+  sourceLabel: string;
+  axes: { name: string; values: (string | number)[] }[];
+  cells: Record<string, number>;
+  unit: string;
+  evidenceCount: number;
+}
+
+/** A17 `GET /notices/{noticeId}/rent-conditions?recruitUnitId=&trackId=` 응답. */
+export interface RentConditionsResponse {
+  noticeId: string;
+  noticeDate: DateKey | null;
+  recruitUnitId: string | null;
+  trackId: string | null;
+  supplyFrame: SupplyFrame | null;
+  rows: RentConditionRow[];
+  lookupTables: RentLookupTable[];
 }
 
 /**
@@ -431,18 +515,21 @@ export interface DepositConversionRule {
   annualRatePercent: number;
 }
 
-/** 주택 상세(단지 하나). 연동은 S15P31A303-328·345. */
-export interface HousingUnitDetail {
-  id: string;
-  noticeId: string;
-  noticeTitle: string;
-  noticeDate: string; // '2026.10.16'
-  name: string;
-  fullAddress: string; // '경기 남양주시 다산동 6100 · 다산역 A-3블록'
-  houseTypes: HouseTypeCondition[];
-  conversionRules: DepositConversionRule[];
+/** 보증금 전환 계산기 목 기준. -345에서 A18로 바꾸기 전까지 mock 모드에서만 채운다. */
+export interface DepositConversionMock {
+  rules: DepositConversionRule[];
   /** 전환 조건 아래 원문 문구. 예: '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요' */
-  conversionSourceText: string | null;
-  supplyInfo: { label: string; value: string }[];
-  evidence: { documentId: string; pageLabel: string; title: string } | null;
+  sourceText: string | null;
+}
+
+/**
+ * 주택 상세 한 화면에 필요한 값. A17에는 단지 이름·주소·공고명이 없어
+ * A14(공고명·공급유형)와 A15(같은 신청 구분으로 찾은 단지)를 함께 쓴다.
+ */
+export interface HousingUnitDetail {
+  summary: NoticeSummaryResponse;
+  /** A15에서 찾은 단지. 그 신청 구분에 배정이 없으면 null */
+  unit: RecruitUnit | null;
+  rentConditions: RentConditionsResponse;
+  conversion: DepositConversionMock;
 }
