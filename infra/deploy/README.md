@@ -76,6 +76,46 @@ sudo gitlab-runner verify
 
 문제가 생기면 `sudo cp /etc/gitlab-runner/config.toml.bak /etc/gitlab-runner/config.toml` 후 다시 재시작한다. 바꾼 뒤 검사 job 2개가 동시에 도는 동안 `free -h`나 Grafana 메모리 그래프로 서버 여유를 확인한다.
 
+### 검사 Runner 이미지 pull 정책
+
+검사용 Runner(`oinkoink-dev-server`)는 `pull_policy = ["if-not-present"]`다. 서버에 같은 이름의 이미지가 있으면 Docker Hub에 확인하지 않고 그대로 쓰고, 없을 때만 받는다(S15P31A303-370).
+
+| | `always` (기본값) | `if-not-present` |
+| --- | --- | --- |
+| job 시작 | 이미지마다 Docker Hub에 바뀌었는지 확인. `be-test` 준비 단계 22초 | 서버의 이미지를 바로 사용 |
+| Docker Hub가 느리거나 요청 제한 | job 지연·실패 | 서버에 이미지가 있으면 영향 없음 |
+| 같은 태그의 새 버전 | 자동으로 받음 | **받지 않음 → 사람이 받는다** |
+
+이 Runner는 이 프로젝트 전용이라 다른 프로젝트가 서버에 받아 둔 이미지를 쓰는 문제는 없다. 배포용 Runner(shell)는 이미지를 쓰지 않으므로 해당 없다.
+
+새로 설치할 때는 `install-gitlab-runner.sh`가 이 값을 넣는다. 이미 등록된 서버에서는 직접 고친다.
+
+```bash
+# 1. 백업
+sudo cp /etc/gitlab-runner/config.toml /etc/gitlab-runner/config.toml.bak
+# 2. name = "oinkoink-dev-server" 블록의 [runners.docker] 아래에 pull_policy = ["if-not-present"] 추가
+sudo nano /etc/gitlab-runner/config.toml
+# 3. 확인: 검사 Runner 블록에만 pull_policy가 있어야 한다
+sudo grep -nE "name =|pull_policy" /etc/gitlab-runner/config.toml
+# 4. 재시작·연결 확인
+sudo gitlab-runner restart
+sudo gitlab-runner verify
+```
+
+적용되면 job 로그에 `Using effective pull policy of [if-not-present]`가 찍힌다.
+
+#### 이미지 갱신
+
+CI가 쓰는 이미지는 모두 버전 일부만 고정한 태그라 같은 태그로 패치 버전(보안 수정 포함)이 나온다. **`.gitlab-ci.yml`의 이미지 버전을 올렸을 때와 한 달에 한 번** 서버에서 받는다. 새 태그는 job이 처음 쓸 때 자동으로 받으므로, 이 명령은 이미 받은 태그를 최신으로 바꾸는 용도다.
+
+```bash
+for image in eclipse-temurin:25-jdk node:24 python:3.12-slim docker:27-dind alpine:3.22; do
+  sudo docker pull "$image"
+done
+```
+
+목록은 `.gitlab-ci.yml`의 `image:`·`services:` 값과 같아야 한다. 그 파일의 이미지가 바뀌면 이 목록도 고친다.
+
 ### 백엔드 비밀값 (`/opt/oinkoink/env/backend.env`)
 
 백엔드가 쓰는 환경 변수는 서버의 이 파일에만 있다(권한 `ubuntu:gitlab-runner 640`). **새 필수 값이 생기는 MR은 머지 전에 이 파일에 값을 먼저 넣는다.** 빠뜨리면 4단계 상태 확인이 실패해 이전 버전으로 되돌아간다. 값은 저장소·채팅에 남기지 않는다.
