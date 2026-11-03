@@ -151,6 +151,8 @@ done
 | `KAKAO_CLIENT_SECRET` | 아니오 | 카카오 콘솔 → 보안 → Client Secret을 켰을 때만 |
 | `KAKAO_REDIRECT_URI` | 아니오 | 카카오 콘솔에 등록한 Redirect URI. 없으면 `https://oinkoink.kr/auth/kakao/callback`(S15P31A303-335) |
 
+비밀값이 아닌 판정 API 주소(`JUDGMENT_API_BASE_URL`)는 이 파일이 아니라 `compose.yaml`의 `environment`에 있다(S15P31A303-397).
+
 값이 들어 있는지는 값을 출력하지 않고 확인한다:
 
 ```bash
