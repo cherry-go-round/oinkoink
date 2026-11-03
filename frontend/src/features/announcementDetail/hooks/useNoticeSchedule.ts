@@ -1,7 +1,9 @@
 import { getNoticeSchedule } from '../api';
 import { useKeyedRequest } from './useKeyedRequest';
 
-/** 일정·서류 탭의 공고 일정·서류 미리보기. 사용자 판정과 무관해 공고가 바뀔 때만 다시 부른다. */
-export function useNoticeSchedule(noticeId: string) {
-  return useKeyedRequest(noticeId, () => getNoticeSchedule(noticeId));
+/** 일정·서류 탭. 판정 결과와 무관하고, 공고나 보는 신청 구분(trackId)이 바뀔 때만 다시 부른다. */
+export function useNoticeSchedule(noticeId: string, trackId: string | null) {
+  return useKeyedRequest(`${noticeId}|${trackId ?? 'ALL'}`, () =>
+    getNoticeSchedule(noticeId, trackId),
+  );
 }

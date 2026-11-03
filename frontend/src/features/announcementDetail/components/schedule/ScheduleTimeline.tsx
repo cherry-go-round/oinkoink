@@ -9,17 +9,24 @@ import type { DateKey } from '@/utils/date';
 import {
   getScheduleDateText,
   getScheduleDeadlineText,
+  getScheduleEventName,
+  getScheduleSourceNote,
   getScheduleStepState,
+  isScheduleEventCode,
   type ScheduleStepState,
 } from '../../labels';
-import type { NoticeScheduleStep, ScheduleStepCode } from '../../types';
+import type { ScheduleEvent, ScheduleEventCode } from '../../types';
 
-const STEP_ICONS: Record<ScheduleStepCode, ImageSource> = {
-  RECEIPT: require('@/assets/icons/schedule-receipt.svg'),
+// 새 코드(공고·신청 취소 마감·주택 물색 마감)는 전용 아이콘이 없어 뜻이 가까운 기존 아이콘을 쓴다.
+const STEP_ICONS: Record<ScheduleEventCode, ImageSource> = {
+  NOTICE: require('@/assets/icons/schedule-announce.svg'),
+  APPLY: require('@/assets/icons/schedule-receipt.svg'),
   DOC_TARGET_ANNOUNCE: require('@/assets/icons/schedule-announce.svg'),
   DOC_SUBMIT: require('@/assets/icons/schedule-submit.svg'),
+  APPLICATION_DELETE_DEADLINE: require('@/assets/icons/schedule-submit.svg'),
   WINNER_ANNOUNCE: require('@/assets/icons/schedule-winner.svg'),
   CONTRACT: require('@/assets/icons/schedule-contract.svg'),
+  HOUSE_SEARCH_DEADLINE: require('@/assets/icons/schedule-contract.svg'),
   MOVE_IN: require('@/assets/icons/schedule-move-in.svg'),
   OTHER: require('@/assets/icons/schedule-contract.svg'),
 };
@@ -32,29 +39,27 @@ const MARKER_COLORS: Record<ScheduleStepState, { background: string; icon: strin
 };
 
 interface ScheduleTimelineProps {
-  steps: NoticeScheduleStep[];
+  events: ScheduleEvent[];
   today: DateKey;
 }
 
 /** 전체 일정 세로 타임라인(Figma `385:278`). 공고에 적힌 순서 그대로 단계를 그린다. */
-export function ScheduleTimeline({ steps, today }: ScheduleTimelineProps) {
+export function ScheduleTimeline({ events, today }: ScheduleTimelineProps) {
   return (
     <View>
-      {steps.map((step, index) => {
-        const state = getScheduleStepState(step, today);
+      {events.map((event, index) => {
+        const state = getScheduleStepState(event, today);
         const markerColors = MARKER_COLORS[state];
-        const isLast = index === steps.length - 1;
-        const deadlineText = getScheduleDeadlineText(step, today);
+        const isLast = index === events.length - 1;
+        const deadlineText = getScheduleDeadlineText(event, today);
+        const sourceNote = getScheduleSourceNote(event);
+        const icon = STEP_ICONS[isScheduleEventCode(event.event) ? event.event : 'OTHER'];
 
         return (
-          <View key={`${step.code}-${index}`} style={styles.step}>
+          <View key={`${event.event}-${index}`} style={styles.step}>
             <View style={styles.rail}>
               <View style={[styles.marker, { backgroundColor: markerColors.background }]}>
-                <Image
-                  source={STEP_ICONS[step.code]}
-                  tintColor={markerColors.icon}
-                  style={styles.markerIcon}
-                />
+                <Image source={icon} tintColor={markerColors.icon} style={styles.markerIcon} />
               </View>
               {isLast ? null : (
                 <View style={[styles.connector, state === 'done' && styles.connectorDone]} />
@@ -62,16 +67,19 @@ export function ScheduleTimeline({ steps, today }: ScheduleTimelineProps) {
             </View>
             <View style={[styles.content, !isLast && styles.contentGap]}>
               <View style={styles.titleRow}>
-                <Text style={styles.label}>{step.label}</Text>
+                <Text style={styles.label}>{getScheduleEventName(event)}</Text>
                 {state === 'current' ? (
                   <View style={styles.currentBadge}>
                     <Text style={styles.currentBadgeLabel}>진행 중</Text>
                   </View>
                 ) : null}
               </View>
-              <Text style={styles.dateText}>{getScheduleDateText(step)}</Text>
+              <Text style={styles.dateText}>{getScheduleDateText(event)}</Text>
               {deadlineText ? <Text style={styles.noteText}>{deadlineText}</Text> : null}
-              {step.sourceNote ? <Text style={styles.noteText}>{step.sourceNote}</Text> : null}
+              {sourceNote ? (
+                <Text style={styles.noteText}>{`원문 표기: ${sourceNote}`}</Text>
+              ) : null}
+              {event.condition ? <Text style={styles.noteText}>{event.condition}</Text> : null}
             </View>
           </View>
         );

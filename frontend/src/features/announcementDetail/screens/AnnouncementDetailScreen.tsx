@@ -50,7 +50,7 @@ import {
   getTrackName,
   getTrackSummary,
 } from '../labels';
-import { MOCK_TODAY, type MockAnalysisScenarioKey } from '../mocks';
+import type { MockAnalysisScenarioKey } from '../mocks';
 
 interface AnnouncementDetailScreenProps {
   noticeId: string;
@@ -71,7 +71,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const selectionMethods = useSelectionMethods(noticeId, scenario).data;
   const noticeInfoRequest = useNoticeInfo(noticeId);
   const noticeInfo = noticeInfoRequest.data;
-  const noticeScheduleRequest = useNoticeSchedule(noticeId);
+  const noticeScheduleRequest = useNoticeSchedule(noticeId, selectedTrack?.trackId ?? null);
   // 주택 탭은 지금 보는 신청 구분에 배정된 주택만 보여 준다. 판정이 없어 모르면 전체.
   const applicantType = selectedTrack?.applicantType ?? null;
   const housingUnitsRequest = useHousingUnits(noticeId, selectedTrack?.trackId ?? null);
@@ -242,7 +242,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   );
   // 일정·서류 탭. 공고 정보 탭처럼 판정 상태와 상관없이 보인다.
   const scheduleTabContent = noticeScheduleRequest.data ? (
-    <ScheduleTab schedule={noticeScheduleRequest.data} today={MOCK_TODAY} />
+    <ScheduleTab schedule={noticeScheduleRequest.data} />
   ) : noticeScheduleRequest.error ? (
     <ErrorState
       error={noticeScheduleRequest.error}

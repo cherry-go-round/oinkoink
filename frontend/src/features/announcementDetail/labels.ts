@@ -12,11 +12,12 @@ import type {
   DepositConversionRule,
   EligibilityCondition,
   MissingField,
-  NoticeScheduleStep,
   RankingResponse,
   RentCondition,
   RentConditionRow,
   RentValueStatus,
+  ScheduleEvent,
+  ScheduleEventCode,
   SelectionMethodTrack,
   SelectionStepCode,
   SupplyClass,
@@ -661,46 +662,86 @@ function formatDateTime(date: DateKey, time: string | null): string {
   return time ? `${formatDotDate(date)} ${time}` : formatDotDate(date);
 }
 
+const SCHEDULE_EVENT_NAMES: Record<ScheduleEventCode, string | null> = {
+  NOTICE: '공고',
+  APPLY: '접수',
+  DOC_TARGET_ANNOUNCE: '서류제출 대상자 발표',
+  DOC_SUBMIT: '서류 제출',
+  APPLICATION_DELETE_DEADLINE: '신청 취소 마감',
+  WINNER_ANNOUNCE: '당첨자 발표',
+  CONTRACT: '계약',
+  HOUSE_SEARCH_DEADLINE: '주택 물색 마감',
+  MOVE_IN: '입주',
+  OTHER: null,
+};
+
+/** 서버가 준 일정 코드가 FE가 아는 코드인지 확인한다. */
+export function isScheduleEventCode(value: string): value is ScheduleEventCode {
+  return Object.prototype.hasOwnProperty.call(SCHEDULE_EVENT_NAMES, value);
+}
+
+/**
+ * 일정 단계 이름. 코드로 FE가 붙이고, 기타(`OTHER`)나 모르는 코드면 원문 표기를 쓴다(A16).
+ * 모집 구분이 있으면 앞에 붙인다. 예: '재공급 · 접수'
+ */
+export function getScheduleEventName(event: ScheduleEvent): string {
+  const codeName = isScheduleEventCode(event.event) ? SCHEDULE_EVENT_NAMES[event.event] : null;
+  const name = codeName ?? event.sourceLabel ?? '기타 일정';
+  return event.recruitGroup ? `${event.recruitGroup.name} · ${name}` : name;
+}
+
+/** 원문 표기가 FE 단계 이름과 다르면 그 원문. 같거나 없으면 null */
+export function getScheduleSourceNote(event: ScheduleEvent): string | null {
+  const codeName = isScheduleEventCode(event.event) ? SCHEDULE_EVENT_NAMES[event.event] : null;
+  if (!codeName || !event.sourceLabel || event.sourceLabel === codeName) {
+    return null;
+  }
+  return event.sourceLabel;
+}
+
 /** 일정 날짜 줄. 확정이 아니면 원문 표기 그대로 두고, 없는 날짜를 만들지 않는다. */
-export function getScheduleDateText(step: NoticeScheduleStep): string {
-  if (step.dateStatus === 'TBD') {
-    return '추후 공지';
+export function getScheduleDateText(event: ScheduleEvent): string {
+  if (event.dateStatus === 'TBD') {
+    return event.sourceText ?? '추후 공지';
   }
-  if (step.dateStatus === 'INDIVIDUAL_NOTICE') {
-    return '개별 안내';
+  if (event.dateStatus === 'INDIVIDUAL_NOTICE') {
+    return event.sourceText ?? '개별 안내';
   }
-  if (!step.startDate) {
+  if (!event.start) {
     return '날짜 미확인';
   }
-  const start = formatDateTime(step.startDate, step.startTime);
-  if (step.isOpenEnded) {
-    return `${start} 이후`;
+  const start = formatDateTime(event.start.date, event.start.time ?? null);
+  if (!event.end) {
+    if (event.timeQualifier === 'AFTER') {
+      return `${start} 이후`;
+    }
+    return event.timeQualifier === 'BEFORE' ? `${start}까지` : start;
   }
-  return step.endDate ? `${start} ~ ${formatDateTime(step.endDate, step.endTime)}` : start;
+  return `${start} ~ ${formatDateTime(event.end.date, event.end.time ?? null)}`;
 }
 
 /** done: 지난 단계, current: 오늘이 기간 안인 단계, upcoming: 아직 오지 않았거나 날짜가 확정되지 않은 단계 */
 export type ScheduleStepState = 'done' | 'current' | 'upcoming';
 
-export function getScheduleStepState(step: NoticeScheduleStep, today: DateKey): ScheduleStepState {
-  if (step.dateStatus !== 'FIXED' || !step.startDate) {
+export function getScheduleStepState(event: ScheduleEvent, today: DateKey): ScheduleStepState {
+  if (event.dateStatus !== 'FIXED' || !event.start) {
     return 'upcoming';
   }
-  if (getDayDiff(today, step.startDate) > 0) {
+  if (getDayDiff(today, event.start.date) > 0) {
     return 'upcoming';
   }
-  const lastDate = step.endDate ?? step.startDate;
+  const lastDate = event.end?.date ?? event.start.date;
   return getDayDiff(today, lastDate) < 0 ? 'done' : 'current';
 }
 
-/** 진행 중인 기간 단계의 마감 안내. 예: '오늘 17:00 마감', '마감 D-7'. 기간이 아니면 null */
-export function getScheduleDeadlineText(step: NoticeScheduleStep, today: DateKey): string | null {
-  if (!step.endDate || getScheduleStepState(step, today) !== 'current') {
+/** 진행 중인 접수 기간의 마감 안내. 예: '오늘 17:00 마감', '마감 D-7'. 접수가 아니거나 기간이 아니면 null(A16) */
+export function getScheduleDeadlineText(event: ScheduleEvent, today: DateKey): string | null {
+  if (event.event !== 'APPLY' || !event.end || getScheduleStepState(event, today) !== 'current') {
     return null;
   }
-  const dayDiff = getDayDiff(today, step.endDate);
+  const dayDiff = getDayDiff(today, event.end.date);
   if (dayDiff === 0) {
-    return step.endTime ? `오늘 ${step.endTime} 마감` : '오늘 마감';
+    return event.end.time ? `오늘 ${event.end.time} 마감` : '오늘 마감';
   }
   return `마감 D-${dayDiff}`;
 }

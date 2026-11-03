@@ -1,6 +1,6 @@
 // 공고 상세 목 데이터. 공고 요약은 제주 청년매입 공고, 경로·판정은 Figma 확정 화면(`721:755`)의 예시를 옮겼다.
 // 오늘을 2026-10-28로 둔다(공고 목록 목 데이터와 같은 날). 공고 요약의 `asOf`도 이날이다.
-// 기본 시나리오(`ready`)의 A1~A4와 공고 요약·주택(A14·A15·A17) 응답은 mock 모드에서 src/api/mocks가 이 파일의 값을 그대로 돌려준다.
+// 기본 시나리오(`ready`)의 A1~A4와 공고 요약·주택·일정(A14~A17) 응답은 mock 모드에서 src/api/mocks가 이 파일의 값을 그대로 돌려준다.
 
 import type {
   AnalysisResponse,
@@ -9,8 +9,8 @@ import type {
   DepositConversionMock,
   DepositConversionRule,
   EligibilityCondition,
+  NoticeDocumentPreview,
   NoticeInfo,
-  NoticeSchedule,
   NoticeSummaryResponse,
   PointsItem,
   RankingResponse,
@@ -18,6 +18,8 @@ import type {
   RecruitUnitsResponse,
   RentConditionRow,
   RentConditionsResponse,
+  ScheduleEvent,
+  ScheduleResponse,
   SelectionMethodsResponse,
   SelectionMethodTrack,
   TrackResultDetail,
@@ -867,87 +869,91 @@ export function findMockNoticeInfo(noticeId: string): NoticeInfo {
   };
 }
 
-/** 공고 상세 목 데이터의 오늘. 공고 목록·홈 목 데이터와 같은 날로 둔다. TODO(S15P31A303-346): 실제 날짜로 바꾼다. */
-export const MOCK_TODAY = '2026-10-28';
+const MOCK_SCHEDULE_EVENTS: ScheduleEvent[] = [
+  {
+    event: 'APPLY',
+    sourceLabel: '청약 접수',
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'FIXED',
+    start: { date: '2026-10-27', time: '10:00' },
+    end: { date: '2026-11-04', time: '17:00' },
+    timeQualifier: null,
+    sourceText: null,
+    condition: null,
+  },
+  {
+    event: 'DOC_TARGET_ANNOUNCE',
+    sourceLabel: '서류제출 대상자 발표(17:00 이후)',
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'FIXED',
+    start: { date: '2026-11-13', time: '17:00' },
+    end: null,
+    timeQualifier: 'AFTER',
+    sourceText: null,
+    condition: null,
+  },
+  {
+    event: 'DOC_SUBMIT',
+    sourceLabel: '서류 제출',
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'FIXED',
+    start: { date: '2026-11-16' },
+    end: { date: '2026-11-20' },
+    timeQualifier: null,
+    sourceText: null,
+    condition: '대상자로 선정된 경우에만 제출',
+  },
+  {
+    event: 'WINNER_ANNOUNCE',
+    sourceLabel: '당첨자 및 예비입주자 발표',
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'FIXED',
+    start: { date: '2027-01-15' },
+    end: null,
+    timeQualifier: null,
+    sourceText: null,
+    condition: null,
+  },
+  {
+    event: 'CONTRACT',
+    sourceLabel: '계약 체결(당첨자 개별 통보)',
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'INDIVIDUAL_NOTICE',
+    start: null,
+    end: null,
+    timeQualifier: null,
+    sourceText: null,
+    condition: null,
+  },
+  {
+    event: 'MOVE_IN',
+    sourceLabel: '입주',
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'TBD',
+    start: null,
+    end: null,
+    timeQualifier: null,
+    sourceText: '추후 공지',
+    condition: null,
+  },
+];
 
-/** 공고 id별 일정·서류(-343). 제주 청년 매입임대 공고 기준. 확정·추후 공지·개별 안내를 모두 넣는다. */
-export function findMockNoticeSchedule(noticeId: string): NoticeSchedule {
-  return {
-    noticeId,
-    steps: [
-      {
-        code: 'RECEIPT',
-        label: '접수',
-        dateStatus: 'FIXED',
-        startDate: '2026-10-27',
-        startTime: '10:00',
-        endDate: '2026-11-04',
-        endTime: '17:00',
-        isOpenEnded: false,
-        sourceNote: null,
-      },
-      {
-        code: 'DOC_TARGET_ANNOUNCE',
-        label: '서류제출 대상자 발표',
-        dateStatus: 'FIXED',
-        startDate: '2026-11-13',
-        startTime: '17:00',
-        endDate: null,
-        endTime: null,
-        isOpenEnded: true,
-        sourceNote: null,
-      },
-      {
-        code: 'DOC_SUBMIT',
-        label: '서류 제출',
-        dateStatus: 'FIXED',
-        startDate: '2026-11-16',
-        startTime: null,
-        endDate: '2026-11-20',
-        endTime: null,
-        isOpenEnded: false,
-        sourceNote: '대상자로 선정된 경우에만 제출',
-      },
-      {
-        code: 'WINNER_ANNOUNCE',
-        label: '당첨자·예비입주자 발표',
-        dateStatus: 'FIXED',
-        startDate: '2027-01-15',
-        startTime: null,
-        endDate: null,
-        endTime: null,
-        isOpenEnded: false,
-        sourceNote: null,
-      },
-      {
-        code: 'CONTRACT',
-        label: '계약',
-        dateStatus: 'INDIVIDUAL_NOTICE',
-        startDate: null,
-        startTime: null,
-        endDate: null,
-        endTime: null,
-        isOpenEnded: false,
-        sourceNote: '당첨자에게 계약 일정을 따로 알려요',
-      },
-      {
-        code: 'MOVE_IN',
-        label: '입주',
-        dateStatus: 'TBD',
-        startDate: null,
-        startTime: null,
-        endDate: null,
-        endTime: null,
-        isOpenEnded: false,
-        sourceNote: null,
-      },
-    ],
-    documentPreview: {
-      unlockLabel: '대상자 발표 2026.11.13',
-      expectedDocuments: ['주민등록등본', '가족관계증명서', '금융정보 제공동의서'],
-    },
-  };
+/** A16 공고 일정. 목 일정은 모두 공고 공통이라 신청 구분과 상관없이 같은 목록이다. */
+export function findMockSchedule(noticeId: string): ScheduleResponse {
+  return { asOf: '2026-10-28T09:00:00+09:00', noticeId, events: MOCK_SCHEDULE_EVENTS };
 }
+
+/** 신청 전 서류 미리보기 목 데이터. 공고 기준 서류 API(-187·-320)가 생기기 전까지 mock 모드에서만 쓴다. */
+export const mockDocumentPreview: NoticeDocumentPreview = {
+  unlockLabel: '대상자 발표 2026.11.13',
+  expectedDocuments: ['주민등록등본', '가족관계증명서', '금융정보 제공동의서'],
+};
 
 // 주택 탭·주택 상세(-198) 목 데이터(A15·A17 모양). Figma 확정 화면(`385:167`·`396:285`)의 경기 행복주택 단지형 예시를 옮겼다.
 // 공고 요약(제주 매입임대)과 어긋나지만 Figma에 호별형 화면이 없어 개발용으로 감수한다(-198 계획서 열린 질문 1).

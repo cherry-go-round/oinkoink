@@ -340,33 +340,50 @@ export interface NoticeInfo {
   previousNoticeDocumentIds: string[];
 }
 
-/** 공고 일정 단계. 공고에 없는 단계는 만들지 않는다. */
-export type ScheduleStepCode =
-  | 'RECEIPT' // 접수
+/**
+ * 일정 이벤트 코드(AI 추출 `ScheduleEvent`). 명세는 `APPLY`만 확정이고 나머지는 추출 계약의 값이다(A16 추가 확인).
+ * 서버가 이 밖의 코드를 줘도 화면이 깨지지 않게 응답 타입은 문자열로 받는다.
+ */
+export type ScheduleEventCode =
+  | 'NOTICE' // 공고
+  | 'APPLY' // 접수
   | 'DOC_TARGET_ANNOUNCE' // 서류제출 대상자 발표
   | 'DOC_SUBMIT' // 서류 제출
+  | 'APPLICATION_DELETE_DEADLINE' // 신청 취소 마감
   | 'WINNER_ANNOUNCE' // 당첨자·예비입주자 발표
   | 'CONTRACT' // 계약
+  | 'HOUSE_SEARCH_DEADLINE' // 주택 물색 마감
   | 'MOVE_IN' // 입주
   | 'OTHER';
 
 /** 날짜 상태. 확정 날짜만 날짜를 보여 주고, 나머지는 원문 표기 그대로 둔다. */
 export type ScheduleDateStatus = 'FIXED' | 'TBD' | 'INDIVIDUAL_NOTICE';
 
-/** 일정 한 단계(4.2 주요 일정). 공고 상세 API 계약(-316) 전 임시 모양이다. */
-export interface NoticeScheduleStep {
-  code: ScheduleStepCode;
-  label: string; // 공고에 적힌 단계 이름
+/** A16 `events[]` 한 줄. 공고에 적힌 이벤트만 기재 순서대로 온다. */
+export interface ScheduleEvent {
+  /** `ScheduleEventCode` 중 하나. 모르는 코드면 `sourceLabel`로 이름을 붙인다 */
+  event: string;
+  /** 원문 일정 표기. 「16:00 이후」·「추후 공지」 같은 원문도 여기에 온다 */
+  sourceLabel: string | null;
+  /** null이면 공고 공통 */
+  trackId: string | null;
+  recruitGroup: { id: string; name: string } | null;
   dateStatus: ScheduleDateStatus;
-  startDate: DateKey | null;
-  startTime: string | null; // '10:00'
-  /** 기간이 아니면 null */
-  endDate: DateKey | null;
-  endTime: string | null;
-  /** '2026.11.13 17:00 이후'처럼 시작만 정해진 일정 */
-  isOpenEnded: boolean;
-  /** 원문 보조 문구. 예: '대상자로 선정된 경우에만 제출' */
-  sourceNote: string | null;
+  /** 확정이 아니면 null. time은 원문에 있을 때만 */
+  start: { date: DateKey; time?: string | null } | null;
+  /** 하나짜리 날짜면 null */
+  end: { date: DateKey; time?: string | null } | null;
+  timeQualifier: 'AFTER' | 'BEFORE' | null;
+  sourceText: string | null;
+  condition: string | null;
+}
+
+/** A16 `GET /notices/{noticeId}/schedule?trackId=` 응답. trackId를 주면 공고 공통 일정과 그 신청 구분 일정만 온다. */
+export interface ScheduleResponse {
+  /** 기준 시각(KST). 진행 중 단계·D-day는 이 날짜로 센다 */
+  asOf: string;
+  noticeId: string;
+  events: ScheduleEvent[];
 }
 
 /** 신청 전 서류 미리보기. 신청 기록이 없으면 잠김 안내와 예상 서류만 보여 준다. */
@@ -376,10 +393,12 @@ export interface NoticeDocumentPreview {
   expectedDocuments: string[];
 }
 
-/** 일정·서류 탭. 연동은 S15P31A303-346. */
+/**
+ * 일정·서류 탭. 일정은 A16이고, 신청 전 공고 기준 서류 API는 아직 없어(-187·-320)
+ * 서류 미리보기는 mock 모드에서만 채운다(실 API 모드는 null).
+ */
 export interface NoticeSchedule {
-  noticeId: string;
-  steps: NoticeScheduleStep[];
+  schedule: ScheduleResponse;
   documentPreview: NoticeDocumentPreview | null;
 }
 
@@ -524,12 +543,14 @@ export interface DepositConversionMock {
 
 /**
  * 주택 상세 한 화면에 필요한 값. A17에는 단지 이름·주소·공고명이 없어
- * A14(공고명·공급유형)와 A15(같은 신청 구분으로 찾은 단지)를 함께 쓴다.
+ * A14(공고명·공급유형)와 A15(같은 신청 구분으로 찾은 단지)를, 입주 예정은 A16을 함께 쓴다.
  */
 export interface HousingUnitDetail {
   summary: NoticeSummaryResponse;
   /** A15에서 찾은 단지. 그 신청 구분에 배정이 없으면 null */
   unit: RecruitUnit | null;
   rentConditions: RentConditionsResponse;
+  /** A16 입주(`MOVE_IN`) 일정. 공고에 없으면 null */
+  moveInEvent: ScheduleEvent | null;
   conversion: DepositConversionMock;
 }

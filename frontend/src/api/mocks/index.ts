@@ -6,6 +6,7 @@ import {
   findMockRanking,
   findMockRecruitUnits,
   findMockRentConditions,
+  findMockSchedule,
   findMockSummary,
   mockAnalysisScenarios,
 } from '@/features/announcementDetail/mocks';
@@ -30,7 +31,7 @@ interface MockRoute {
   data: unknown | MockResponder;
 }
 
-// 공고 상세 A1~A4·A6과 A14·A15·A17은 화면 목 데이터(features/announcementDetail/mocks.ts)를 그대로 쓴다.
+// 공고 상세 A1~A4·A6과 A14~A17은 화면 목 데이터(features/announcementDetail/mocks.ts)를 그대로 쓴다.
 // `:이름` 자리가 앞의 고정 경로(/notices/count 등)를 가리지 않도록 고정 경로를 먼저 둔다.
 const MOCK_ROUTES: MockRoute[] = [
   // 공고 목록 A11~A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
@@ -67,6 +68,11 @@ const MOCK_ROUTES: MockRoute[] = [
         getQueryText(query, 'recruitUnitId'),
         getQueryText(query, 'trackId'),
       ),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/schedule',
+    data: ({ noticeId }: Record<string, string>) => findMockSchedule(noticeId),
   },
   { method: 'GET', pattern: '/notices/:noticeId/selection-methods', data: selectionMethods },
   {

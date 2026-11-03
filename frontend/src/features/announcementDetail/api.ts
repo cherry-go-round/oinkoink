@@ -1,5 +1,5 @@
 // 공고 상세 데이터를 가져오는 함수.
-// 기본 시나리오(`ready`)의 A1~A6과 공고 요약·주택(A14·A15·A17)은 공통 호출 함수(`@/api/client`)를 거친다.
+// 기본 시나리오(`ready`)의 A1~A6과 공고 요약·주택·일정(A14~A17)은 공통 호출 함수(`@/api/client`)를 거친다.
 // mock 모드면 src/api/mocks의 응답이, 실 API 모드(EXPO_PUBLIC_USE_MOCK=false)면 서버 응답이 온다.
 // 실제 API에는 시나리오 인자가 없다. 그 밖의 시나리오는 화면 상태를 확인하는 개발용 목 데이터다.
 
@@ -10,9 +10,9 @@ import {
   findMockConditions,
   findMockDepositConversion,
   findMockNoticeInfo,
-  findMockNoticeSchedule,
   findMockRanking,
   findMockSelectionMethods,
+  mockDocumentPreview,
   mockAnalysisScenarios,
   mockRemovedMyTrackNames,
   type MockAnalysisScenarioKey,
@@ -29,6 +29,7 @@ import type {
   RankingResponse,
   RecruitUnitsResponse,
   RentConditionsResponse,
+  ScheduleResponse,
   SelectionMethodsResponse,
 } from './types';
 
@@ -69,7 +70,7 @@ export async function listRentConditions(
 }
 
 /**
- * 주택 상세. A17에 단지 이름·주소·공고명이 없어 A14·A15를 함께 부른다.
+ * 주택 상세. A17에 단지 이름·주소·공고명이 없어 A14·A15를, 입주 예정은 A16을 함께 부른다.
  * 보증금 전환 계산은 -345(A18)에서 붙인다. 그 전까지 실 API 모드에서는 계산기를 비워 숨긴다.
  */
 export async function getHousingUnit(
@@ -77,15 +78,17 @@ export async function getHousingUnit(
   recruitUnitId: string,
   trackId: string | null,
 ): Promise<HousingUnitDetail> {
-  const [summary, recruitUnits, rentConditions] = await Promise.all([
+  const [summary, recruitUnits, rentConditions, schedule] = await Promise.all([
     getAnnouncementSummary(noticeId),
     listHousingUnits(noticeId, trackId),
     listRentConditions(noticeId, recruitUnitId, trackId),
+    listScheduleEvents(noticeId, trackId),
   ]);
   return {
     summary,
     unit: recruitUnits.units.find((unit) => unit.recruitUnitId === recruitUnitId) ?? null,
     rentConditions,
+    moveInEvent: schedule.events.find((event) => event.event === 'MOVE_IN') ?? null,
     conversion: isMockApi
       ? findMockDepositConversion(recruitUnitId)
       : { rules: [], sourceText: null },
@@ -97,12 +100,26 @@ export async function getNoticeInfo(noticeId: string): Promise<NoticeInfo> {
   return findMockNoticeInfo(noticeId);
 }
 
+/** 공고 일정(A16 `GET /notices/{noticeId}/schedule`). trackId를 주면 공고 공통 일정과 그 신청 구분 일정만 온다. */
+export async function listScheduleEvents(
+  noticeId: string,
+  trackId: string | null,
+): Promise<ScheduleResponse> {
+  return requestApi<ScheduleResponse>('GET', `/notices/${encodeURIComponent(noticeId)}/schedule`, {
+    query: { trackId: trackId ?? undefined },
+  });
+}
+
 /**
- * 일정·서류 탭의 공고 일정·서류 미리보기.
- * TODO(S15P31A303-346): 일정은 공고 상세 API(-299)로 바꾼다. 신청 전 공고 기준 서류 API는 아직 없다.
+ * 일정·서류 탭. 일정은 A16이다. 신청 전 공고 기준 서류 API가 아직 없어(-187·-320)
+ * 서류 미리보기는 mock 모드에서만 목 데이터를 붙이고, 실 API 모드에서는 비운다.
  */
-export async function getNoticeSchedule(noticeId: string): Promise<NoticeSchedule> {
-  return findMockNoticeSchedule(noticeId);
+export async function getNoticeSchedule(
+  noticeId: string,
+  trackId: string | null,
+): Promise<NoticeSchedule> {
+  const schedule = await listScheduleEvents(noticeId, trackId);
+  return { schedule, documentPreview: isMockApi ? mockDocumentPreview : null };
 }
 
 /**
