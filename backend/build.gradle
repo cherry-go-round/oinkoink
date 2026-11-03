@@ -51,6 +51,10 @@ dependencies {
   implementation 'org.flywaydb:flyway-database-postgresql'
   runtimeOnly 'org.postgresql:postgresql'
 
+  // 공고 파일 S3 서명 URL(A9, S15P31A303-301). 파일은 꺼내지 않고 주소만 서명한다. 키·리전은 SDK가 AWS_* 환경 변수에서 읽는다
+  implementation platform('software.amazon.awssdk:bom:2.55.16')
+  implementation 'software.amazon.awssdk:s3'
+
   testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
   testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
   testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
