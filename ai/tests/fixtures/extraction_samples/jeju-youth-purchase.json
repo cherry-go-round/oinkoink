@@ -648,7 +648,7 @@
                 }
               },
               {
-                "cmp": "<=",
+                "cmp": "<",
                 "left": {
                   "date_diff": {
                     "from": {

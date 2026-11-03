@@ -191,6 +191,45 @@ def test_age_counts_birthday() -> None:
     assert run(cmp(age, "<", const(30, "years")), on)[0] == "NOT_MET"
 
 
+def test_period_within_is_before_full_years() -> None:
+    """「N년·N개월 이내」는 date_diff < N(만 N년이 되기 전)이다(-308). 공고일 2026-10-02 기준으로
+    졸업 2년 이내 = 2024-10-03 이후 졸업. 공고 예시 「2019.4.22. 이후 혼인」과 같은 계산이다."""
+
+    def within(field_date: str, n: int, unit: str = "years") -> str:
+        ctx = make_context(facts={"graduation_or_dropout_date": field_date})
+        diff = {
+            "date_diff": {
+                "from": user("graduation_or_dropout_date"),
+                "to": {"notice": "notice_date"},
+                "unit": unit,
+            }
+        }
+        return run(cmp(diff, "<", const(n, unit)), ctx)[0]
+
+    assert within("2024-10-03", 2) == "MET"  # 하루 짧음
+    assert within("2024-10-02", 2) == "NOT_MET"  # 정확히 2년
+    assert within("2026-04-03", 6, "months") == "MET"
+    assert within("2026-04-02", 6, "months") == "NOT_MET"
+
+
+def test_period_from_leap_day() -> None:
+    """2월 29일에 시작한 7년: 2027-02-28은 이내(달력으로 2020-02-28보다 뒤), 2027-03-01은 아니다."""
+    ctx = make_context(facts={"graduation_or_dropout_date": "2020-02-29"})
+
+    def years_to(end: str) -> str:
+        diff = {
+            "date_diff": {
+                "from": user("graduation_or_dropout_date"),
+                "to": const(end),
+                "unit": "years",
+            }
+        }
+        return run(cmp(diff, "<", const(7, "years")), ctx)[0]
+
+    assert years_to("2027-02-28") == "MET"
+    assert years_to("2027-03-01") == "NOT_MET"
+
+
 def test_sum_lists_every_missing_member() -> None:
     """합계에 빠진 세대원이 있으면 빠진 칸을 모두 적는다(D3 1차)."""
     ctx = make_context(
