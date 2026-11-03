@@ -2,7 +2,7 @@
 
 - 담당: [S15P31A303-353](https://ssafy.atlassian.net/browse/S15P31A303-353).
 - 공개 계약 원본: [A11~A13 명세](notice-analysis-api.md#a11-공고-목록). 최신 FE -327과 같은 이름·타입을 사용한다.
-- 후속: 351(관심 지역 저장·지역 목록), 247(홈 전체 API), 실제 FE 화면의 실데이터 검증.
+- 후속: FE 기기 지역 목록·관심 지역 저장, 247(A20 홈 건수 및 후속 A21·A22), 실제 FE 화면의 실데이터 검증.
 
 ## 공개 API
 
@@ -20,7 +20,7 @@
 | 파라미터 | 의미·기본값 |
 | --- | --- |
 | `receiptStatus` | UPCOMING·OPEN·CLOSED. 기본 UPCOMING+OPEN |
-| `region` | 지역 이름. 예: `서울 강남구`, `경기 구리시`, `경기`. 생략하면 전국 |
+| `region` | 5자리 지역 코드 지원(예: `11110`). 기존 지역 이름 호환. 예: `서울 강남구`, `경기 구리시`, `경기`. 생략하면 전국 |
 | `regionUnknown` | true면 지역이 전혀 확인되지 않은 공고만 |
 | `applicantType` | YOUTH·STUDENT·JOB_SEEKER·NEWLYWED·SINGLE_PARENT·ELDERLY |
 | `displayType` | NATIONAL·PERMANENT·HAPPY·INTEGRATED·PURCHASE·JEONSE_LEASE·PUBLIC·LONG_JEONSE |
