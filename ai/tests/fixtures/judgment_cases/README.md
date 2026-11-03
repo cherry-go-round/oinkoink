@@ -24,12 +24,13 @@
 - 경로: `tracks[].result`, `best_scope_unit`, `main_reason`, `scope_units[]`
 - 조건: `conditions[]`의 `result`, `reasons`, `main_reason`, `tags`, `evidence_clause_ids`, `counted`, `scope_unit`
 - `fields_to_ask[]`(경로별), 응답 맨 위 `fields_to_ask[]`(공고 단위, -270 C2), `rank`, `notice`
+  - 가점 칸(purpose `POINTS`, -275)은 자격·순위 칸 뒤에 붙는다. 조건 정합 검사(`test_cases.py`)는 가점 칸을 빼고 본다
 - 여러 경로 정답(MT)은 `identification`도 정답이다
 
 아래 칸은 계약 모델을 통과할 만큼만 채웠고 정답이 아니다.
 
 - `conditions[].display`(사유 문구 재료)·`conditions[].topic_code`, MT의 `identification.display`(-284, 단위 케이스로 봄), `missing_fields`의 표기, `decisive_rule_ids`, U4의 `identification`, `judged.engine_version`(`case-0`)
-- `documents`, `points`, `applies`(비움)
+- `documents`, `points`, `applies`(비움). 가점 정답은 `tests/judgment/test_points.py`(-275)가 제주 샘플로 본다
 
 ## 임시 이름과 정한 것
 

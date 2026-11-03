@@ -281,10 +281,15 @@ def test_case_fields_to_ask_are_consistent(case: dict) -> None:
             items = list_group_items(t["conditions"], rules, n)
             if build_group_result(items)[0] != "INELIGIBLE":
                 required |= {c["rule_id"] for v, cs in items if v == "NEEDS_INPUT" for c in cs}
-        asks = t["fields_to_ask"]
+        assert [a["order"] for a in t["fields_to_ask"]] == list(
+            range(1, len(t["fields_to_ask"]) + 1)
+        )
+        # 가점 칸(④, -275)은 조건이 아니라 가점 규칙에서 나와 끝에 붙는다. test_points.py가 본다
+        purposes = [a["purpose"] for a in t["fields_to_ask"]]
+        assert purposes == sorted(purposes, key=lambda p: p == "POINTS")
+        asks = [a for a in t["fields_to_ask"] if a["purpose"] != "POINTS"]
         assert {rid for a in asks for rid in a["for_rule_ids"]} == required
 
-        assert [a["order"] for a in asks] == list(range(1, len(asks) + 1))
         ask_ranks = [a["scope_unit"]["value"] if a["scope_unit"] else 0 for a in asks]
         assert ask_ranks == sorted(ask_ranks), "높은 순위 묶음부터 묻는다"
         for a in asks:

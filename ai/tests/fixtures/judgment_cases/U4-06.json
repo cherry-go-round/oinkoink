@@ -369,7 +369,74 @@
             }
           }
         ],
-        "fields_to_ask": [],
+        "fields_to_ask": [
+          {
+            "order": 1,
+            "purpose": "POINTS",
+            "kind": "MEMBER_FIELD",
+            "field": "owns_house",
+            "member_id": "M1",
+            "for_rule_ids": [
+              "R-M08-12"
+            ],
+            "scope_unit": null
+          },
+          {
+            "order": 2,
+            "purpose": "POINTS",
+            "kind": "MEMBER_FIELD",
+            "field": "owns_house",
+            "member_id": "M2",
+            "for_rule_ids": [
+              "R-M08-12"
+            ],
+            "scope_unit": null
+          },
+          {
+            "order": 3,
+            "purpose": "POINTS",
+            "kind": "FIELD",
+            "field": "is_disabled",
+            "for_rule_ids": [
+              "R-M08-13"
+            ],
+            "scope_unit": null
+          },
+          {
+            "order": 4,
+            "purpose": "POINTS",
+            "kind": "MEMBER_FIELD",
+            "field": "is_disabled",
+            "member_id": "M1",
+            "for_rule_ids": [
+              "R-M08-14"
+            ],
+            "scope_unit": null
+          },
+          {
+            "order": 5,
+            "purpose": "POINTS",
+            "kind": "MEMBER_FIELD",
+            "field": "is_disabled",
+            "member_id": "M2",
+            "for_rule_ids": [
+              "R-M08-14"
+            ],
+            "scope_unit": null
+          },
+          {
+            "order": 6,
+            "purpose": "POINTS",
+            "kind": "FIELD",
+            "field": "subscription_payment_count",
+            "for_rule_ids": [
+              "R-M08-17",
+              "R-M08-18",
+              "R-M08-19"
+            ],
+            "scope_unit": null
+          }
+        ],
         "rank": {
           "state": "RANKED",
           "value": 2,
@@ -385,6 +452,91 @@
         }
       }
     ],
-    "fields_to_ask": []
+    "fields_to_ask": [
+      {
+        "order": 1,
+        "purpose": "POINTS",
+        "kind": "MEMBER_FIELD",
+        "field": "owns_house",
+        "member_id": "M1",
+        "for_rule_ids": [
+          "R-M08-12"
+        ],
+        "scope_unit": null,
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
+      },
+      {
+        "order": 2,
+        "purpose": "POINTS",
+        "kind": "MEMBER_FIELD",
+        "field": "owns_house",
+        "member_id": "M2",
+        "for_rule_ids": [
+          "R-M08-12"
+        ],
+        "scope_unit": null,
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
+      },
+      {
+        "order": 3,
+        "purpose": "POINTS",
+        "kind": "FIELD",
+        "field": "is_disabled",
+        "for_rule_ids": [
+          "R-M08-13"
+        ],
+        "scope_unit": null,
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
+      },
+      {
+        "order": 4,
+        "purpose": "POINTS",
+        "kind": "MEMBER_FIELD",
+        "field": "is_disabled",
+        "member_id": "M1",
+        "for_rule_ids": [
+          "R-M08-14"
+        ],
+        "scope_unit": null,
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
+      },
+      {
+        "order": 5,
+        "purpose": "POINTS",
+        "kind": "MEMBER_FIELD",
+        "field": "is_disabled",
+        "member_id": "M2",
+        "for_rule_ids": [
+          "R-M08-14"
+        ],
+        "scope_unit": null,
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
+      },
+      {
+        "order": 6,
+        "purpose": "POINTS",
+        "kind": "FIELD",
+        "field": "subscription_payment_count",
+        "for_rule_ids": [
+          "R-M08-17",
+          "R-M08-18",
+          "R-M08-19"
+        ],
+        "scope_unit": null,
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
+      }
+    ]
   }
 }

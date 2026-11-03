@@ -285,12 +285,32 @@ class Rank(Model):
 
 
 class PointItem(Model):
-    rule_id: str
+    """배점 항목 하나(-270 C3). 구간별 규칙 여러 개(청약 24·12·6회 → 3·2·1점)를 한 항목으로
+    묶는다."""
+
+    item_code: str
+    # 배점표 원문 항목 이름(규칙 points_item_label, 없으면 첫 규칙 원문)
     label: str
-    points: int
+    # 얻은 점수(감점은 음수). NOT_MET은 0, UNDETERMINED는 비움
+    points: int | None = None
+    # 묶인 규칙 점수 중 최댓값. 감점 항목은 0(D26)
+    max_points: int
     state: Literal["SCORED", "NOT_MET", "UNDETERMINED"]
+    rule_ids: list[str] = Field(min_length=1)
+    missing_fields: list[str] = []
+    # UNDETERMINED의 사유. 대표 사유 고르기는 Condition과 같다
+    reasons: list[ReasonCode] = []
+    main_reason: ReasonCode | None = None
     evidence_clause_ids: list[str]
     proof_doc_requirement_ids: list[str] = []
+
+    @model_validator(mode="after")
+    def _check_reason(self) -> PointItem:
+        if self.state == "UNDETERMINED" and (not self.reasons or self.main_reason is None):
+            raise ValueError(f"{self.item_code}: UNDETERMINED면 사유와 대표 사유가 있어야 한다")
+        if self.main_reason is not None and self.main_reason not in self.reasons:
+            raise ValueError(f"{self.item_code}: 대표 사유가 사유 목록에 없다")
+        return self
 
 
 class Points(Model):
