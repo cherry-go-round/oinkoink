@@ -2,6 +2,8 @@
 
 from datetime import UTC, datetime
 
+import pytest
+
 from oinkoink_ai.collect.models import CollectedNotice
 from oinkoink_ai.collect.products import classify_product, normalize_name
 from oinkoink_ai.schema.codes import Agency, CollectStatus, LegalType, SupplyFrame
@@ -70,10 +72,14 @@ def test_normalize_name_drops_spaces_dots_brackets_and_housing_word() -> None:
 SH_MAPPINGS = [
     SupplyTypeMapping("SH|HAPPY|행복주택", LegalType.HAPPY, "행복주택", SupplyFrame.COMPLEX,
                       [{"splyTy": "07"}]),
+    SupplyTypeMapping("SH|NATIONAL|국민임대", LegalType.NATIONAL, "국민임대", SupplyFrame.COMPLEX,
+                      [{"splyTy": "02"}]),
     SupplyTypeMapping("SH|PURCHASE|청년매입임대", LegalType.PURCHASE, "청년 매입임대",
                       SupplyFrame.UNIT, [{"splyTy": "04"}]),
     SupplyTypeMapping("SH|PURCHASE|신혼신생아매입임대Ⅰ", LegalType.PURCHASE,
                       "신혼·신생아 매입임대Ⅰ", SupplyFrame.UNIT, [{"splyTy": "04"}]),
+    SupplyTypeMapping("SH|PURCHASE|신혼신생아매입임대Ⅱ", LegalType.PURCHASE,
+                      "신혼·신생아 매입임대Ⅱ", SupplyFrame.UNIT, [{"splyTy": "04"}]),
 ]  # fmt: skip
 
 
@@ -91,6 +97,64 @@ def test_sh_board_filter_code_and_title() -> None:
     assert newlywed is not None and newlywed.supply_type_key == "SH|PURCHASE|신혼신생아매입임대Ⅰ"
     assert classify_product(_sh_notice("구로구 도전숙 잔여세대 모집", "04"), SH_MAPPINGS) is None
     assert classify_product(_sh_notice("재개발임대주택 일반모집", "23"), SH_MAPPINGS) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "2026년 재개발임대주택 일반모집 공고(2026. 9. 9.)",
+        "[수정] 2026년 사당동 공공원룸 잔여세대 입주자모집공고(26. 1.30.)",
+        "2025년 공공·주거환경임대주택 입주자 및 예비입주자 모집공고(2025.9.26.공고)",
+        "세곡2지구 도시형생활주택(건설형) 입주자 모집공고(2021.05.13.)",
+    ],
+)
+def test_sh_mixed_code_without_product_name_is_unclassified(title: str) -> None:
+    """SH 02에는 재개발임대 등이 섞여 후보가 하나여도 제목을 본다(373)."""
+    assert classify_product(_sh_notice(title, "02"), SH_MAPPINGS) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "2026년 국민임대주택 입주자 모집공고(2026.08.20.공고)",
+        "2018년 제1차 국민임대 입주자모집공고(2018.5.14.수정)",
+    ],
+)
+def test_sh_mixed_code_with_product_name_is_classified(title: str) -> None:
+    mapping = classify_product(_sh_notice(title, "02"), SH_MAPPINGS)
+    assert mapping is not None and mapping.supply_type_key == "SH|NATIONAL|국민임대"
+
+
+def test_sh_other_single_code_needs_no_title() -> None:
+    """07은 게시판 필터 자체가 행복주택이라 제목에 없어도 행복주택이다."""
+    title = "2025년 창동 아우르네빌리지 입주자 모집공고(일자리연계형 지원주택, 2025. 2. 21. 공고)"
+    mapping = classify_product(_sh_notice(title, "07"), SH_MAPPINGS)
+    assert mapping is not None and mapping.supply_type_key == "SH|HAPPY|행복주택"
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "[재정정_배점표및24년출생자녀등수정]2025년 제2-1차 "
+        "미리내집(신혼신생아 매입임대주택2) 입주자모집정정공고",
+        "2025년 1차 미리내집 입주자 모집공고(신혼·신생아 매입임대주택Ⅱ)",
+    ],
+)
+def test_sh_product_number_written_as_digit_or_roman(title: str) -> None:
+    mapping = classify_product(_sh_notice(title, "04"), SH_MAPPINGS)
+    assert mapping is not None and mapping.supply_type_key == "SH|PURCHASE|신혼신생아매입임대Ⅱ"
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "2025년 신혼·신생아 매입임대주택 2차 입주자 모집공고",
+        "신혼·신생아 매입임대 2025년 입주자 모집공고",
+        "신혼·신생아 매입임대주택 1단지 입주자 모집공고",
+    ],
+)
+def test_digit_that_is_not_product_number_is_not_matched(title: str) -> None:
+    assert classify_product(_sh_notice(title, "04"), SH_MAPPINGS) is None
 
 
 GH_MAPPINGS = [
