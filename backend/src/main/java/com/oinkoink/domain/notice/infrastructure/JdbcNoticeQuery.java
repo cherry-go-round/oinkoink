@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -195,18 +196,7 @@ public class JdbcNoticeQuery implements NoticeQuery {
 
     @Override
     public SupportingObjects findSupportingObjects(long noticeVersionId, int ruleRevision) {
-        JsonNode objects = jdbcClient.sql("""
-                select supporting_objects_json
-                from housing.notice_revision
-                where notice_version_id = :noticeVersionId and rule_revision = :ruleRevision
-                """)
-            .param("noticeVersionId", noticeVersionId)
-            .param("ruleRevision", ruleRevision)
-            .query(String.class)
-            .optional()
-            .map(this::readJson)
-            .orElseGet(() -> readJson("{}"));
-
+        JsonNode objects = readSupportingObjects(noticeVersionId, ruleRevision);
         List<RecruitGroup> groups = new ArrayList<>();
         for (JsonNode group : objects.path("recruit_group")) {
             groups.add(new RecruitGroup(text(group, "recruit_group_id", ""), text(group, "name", "")));
@@ -223,6 +213,47 @@ public class JdbcNoticeQuery implements NoticeQuery {
             targets.add(new ConversionTarget(text(appliesTo, "kind", ""), text(appliesTo, "ref", "")));
         }
         return new SupportingObjects(groups, tables, targets);
+    }
+
+    @Override
+    public List<SelectionMethod> findSelectionMethods(long noticeVersionId, int ruleRevision) {
+        List<SelectionMethod> methods = new ArrayList<>();
+        for (JsonNode method : readSupportingObjects(noticeVersionId, ruleRevision).path("selection_method")) {
+            List<String> steps = new ArrayList<>();
+            for (JsonNode step : method.path("steps")) {
+                steps.add(step.asString());
+            }
+            methods.add(new SelectionMethod(
+                text(method, "apply_track_id", ""),
+                steps,
+                text(method, "tie_breaker"),
+                decimal(method, "priority_ratio"),
+                text(method, "shortfall_transfer_track_id"),
+                waitlistValidity(method.path("waitlist_validity")),
+                method.path("evidence_clause_ids").size()));
+        }
+        return methods;
+    }
+
+    @Override
+    public List<RankRule> findRankRules(long noticeVersionId, int ruleRevision) {
+        return jdbcClient.sql("""
+                select c.source_apply_track_id, (r.payload_json->'effect'->>'value')::numeric::int as rank,
+                       r.payload_json->>'source_label' as source_label
+                from housing.assessment_rule r
+                left join housing.housing_application_category c on c.apply_track_id = r.apply_track_id
+                where r.notice_version_id = :noticeVersionId and r.rule_revision = :ruleRevision
+                    and r.payload_json->'effect'->>'kind' = 'ASSIGN_RANK'
+                    and jsonb_typeof(r.payload_json->'effect'->'value') = 'number'
+                order by (r.payload_json->>'source_order')::int nulls last, r.rule_id
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .query((rs, rowNum) -> new RankRule(
+                rs.getString("source_apply_track_id"),
+                rs.getInt("rank"),
+                Objects.requireNonNullElse(rs.getString("source_label"), "")))
+            .list();
     }
 
     @Override
@@ -304,6 +335,32 @@ public class JdbcNoticeQuery implements NoticeQuery {
             }),
             text(table, "unit", ""),
             table.path("evidence_clause_ids").size());
+    }
+
+    /**
+     * 차수의 보조 객체 묶음. 차수 행이 없으면 빈 객체다.
+     */
+    private JsonNode readSupportingObjects(long noticeVersionId, int ruleRevision) {
+        return jdbcClient.sql("""
+                select supporting_objects_json
+                from housing.notice_revision
+                where notice_version_id = :noticeVersionId and rule_revision = :ruleRevision
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .query(String.class)
+            .optional()
+            .map(this::readJson)
+            .orElseGet(() -> readJson("{}"));
+    }
+
+    private static @Nullable WaitlistValidity waitlistValidity(JsonNode node) {
+        Integer value = integer(node, "value");
+        String unit = text(node, "unit");
+        String startEvent = text(node, "start_event");
+        return value == null || unit == null || startEvent == null
+            ? null
+            : new WaitlistValidity(value, unit, startEvent);
     }
 
     private static @Nullable DepositBreakdown depositBreakdown(JsonNode node) {

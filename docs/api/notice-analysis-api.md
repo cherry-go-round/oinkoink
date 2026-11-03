@@ -1183,6 +1183,16 @@ FE:
 | `shortfall_transfer_track_id`를 `shortfallTransferTrackId`로 연결 | `BE + AI` | 추출 코드가 ID를 채우고(AI 304, 데이터는 337 재적재 뒤) BE가 `trackId`로 바꿈. 그전 `null` (결정 기록) |
 | `stepCodes`가 원문 순서인지 | `AI(추출)` | 확인 필요 (결정 기록) |
 
+### BE 구현(-357)
+
+- `tracks[]`: 현재 공고 버전·현재 규칙 차수의 추출 `selection_method`(차수 보조 객체, 신청 구분당 1행)를 추출 순서대로. 공개한 분석 결과가 없으면 `[]`. 없는 공고는 `404 NOTICE_NOT_FOUND`
+- `stepCodes`: 추출 `steps` 순서 그대로. 고정 8개 밖 값이 오면 `OTHER`
+- `rankLevels`: 같은 신청 구분의 규칙 중 `effect.kind = ASSIGN_RANK`를 `effect.value`(순위)로 묶어 순위 오름차순. `labels`는 규칙 `source_label`을 공고 기재 순서(`source_order`)로. 규칙의 조건식은 읽지 않는다
+- `priorityRatio`: 추출 `priority_ratio`(% 숫자) 그대로
+- `shortfallTransferTrackId`: 추출 `shortfall_transfer_track_id`(`AT-…` = `trackId`)가 같은 공고 버전·차수의 신청 구분이면 그대로, 아니면 `null`. 추출이 채우기 전(337 재적재 전) 데이터는 모두 `null`
+- `evidenceCount`: `selection_method.evidence_clause_ids` 수
+- `noticeDate`: 원문에서 공고일을 못 찾으면 `null`(A14·A17과 같음)
+
 ---
 
 ## A6 내 신청 구분 지정

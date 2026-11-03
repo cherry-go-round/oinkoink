@@ -10,6 +10,7 @@ import com.oinkoink.domain.notice.application.NoticeSummaryResponse;
 import com.oinkoink.domain.notice.application.RecruitUnitsResponse;
 import com.oinkoink.domain.notice.application.RentConditionsResponse;
 import com.oinkoink.domain.notice.application.ScheduleResponse;
+import com.oinkoink.domain.notice.application.SelectionMethodsResponse;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,7 +23,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * 공고 상세 공고 정보(A14~A17, -299, 명세 A14~A17)의 HTTP 계약·입력 검증·문서. 실행은 {@link NoticeDetailController}.
+ * 공고 상세 공고 정보(A14~A17 -299, A5 -357)의 HTTP 계약·입력 검증·문서. 실행은 {@link NoticeDetailController}.
  * 모두 로그인이 필요하고 현재 공고 버전 기준이다.
  */
 @Tag(
@@ -207,5 +208,41 @@ public interface NoticeDetailApi {
         @RequestParam(name = "trackId", required = false)
         @Pattern(regexp = ID_PATTERN)
         @Nullable String trackId
+    );
+
+    @GetMapping("/api/notices/{noticeId}/selection-methods")
+    @Operation(
+        summary = "선정 방식(A5)",
+        description = "공고에서 추출한 신청 구분별 선정 단계·순위별 원문·동점 처리 원문·예비입주자 기간입니다. "
+            + "사용자와 무관한 공고 데이터이고 판정을 실행하지 않습니다."
+    )
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "선정 방식",
+            useReturnTypeSchema = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(value = NoticeDetailExamples.SELECTION_METHODS)
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "404",
+            description = "없는 공고",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = @ExampleObject(value = NoticeDetailExamples.NOTICE_NOT_FOUND)
+            )
+        )
+    })
+    ApiResponse<SelectionMethodsResponse> getSelectionMethods(
+        @Parameter(
+            description = "공고 ID",
+            example = "N-M08"
+        )
+        @PathVariable("noticeId")
+        @Pattern(regexp = ID_PATTERN)
+        String noticeId
     );
 }
