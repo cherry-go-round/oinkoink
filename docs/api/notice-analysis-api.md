@@ -71,6 +71,10 @@ A7~A10을 구현하며 정한 것을 각 섹션 「BE 구현(-301)」에 적었�
 
 A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 같은 값이고, `proofDocumentNames`는 서류 요건 원문 이름이다. A7 `POINTS_ITEM`은 이 `itemId`로 찾는다. 판정 엔진 버전은 `0.2.0`이다.
 
+### 11/03 적용 대상 조건 (-386)
+
+판정 엔진이 `applies`를 채워 A17 `condition.appliesToMe`가 나온다(A17 「BE 구현」의 엔진 쪽 줄). `RANK`·`INCOME` 키만 판단하고, 그 밖의 키는 `null`이다. 판정 엔진 버전은 `0.3.0`이다.
+
 ---
 
 ## 담당 표기
@@ -2453,6 +2457,7 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
 - `recruitUnitId`: 주면 그 모집단위 행 + 공고 단위 행(`attachKind: NOTICE`, 모든 모집단위에 적용), 안 주면 공고의 모든 행
 - `trackId`: 행의 `trackId`가 그 신청 구분이거나, 신청 구분 없는 행 중 그 신청 구분 배정이 같은 모집단위(또는 공고 단위)에 있는 행. 공고 단위 행은 늘 남긴다
 - `appliesToMe`(위 추가 확인 2행): 그 회원의 판정 기록 중 **현재 공고 버전·현재 규칙 차수**로 만든 가장 최근 기록의 `applies`(`object = RENT_CONDITION`). 판정 기록이 없거나 이전 버전 기록뿐이면 `null`. 그 기록 뒤 프로필을 고쳐 A1이 재판정을 요구해도 A2로 다시 판정하기 전까지는 이 기록 값이다. 기록에 그 행이 없으면 `null`
+- 판정 엔진 `applies`(-386): 행에 조건식(`applies_if`)이 있으면 그것으로 계산한다. 없으면 키를 읽는다. `RANK=…`은 그 신청 구분의 기준 순위(신청서에서 고른 순위 → 예상 순위)가 목록 안이면 `TRUE`, 모르면 `UNKNOWN` + `missingFields: [{field: "rank"}]`. `INCOME=PRESENT`·`INCOME=NONE`은 본인 월소득(`monthly_income`)이 0보다 크면 PRESENT, 0이면 NONE, 없거나 모르면 `UNKNOWN` + `monthly_income`. `ALL`과 그 밖의 키(`OWNER=…` 등 사람 조건이 아닌 키·모르는 키)는 엔진이 싣지 않아 `null`이다
 - `lookupTables`(위 추가 확인 3행): 화면용 세 종류만 읽는다. 판정용 소득·자산 기준표(`INCOME_THRESHOLD` 등)는 내리지 않는다
 - `units`(위 추가 확인 5행): 같은 모집단위·같은 주택형 문자열의 공급 배정만 잇는다. 다르면 `null`. SH 샘플은 임대조건 「29」·배정 「29S」로 달라 `null`이다
 - 전용면적(위 추가 확인 6행): 샘플 3건은 비어 있어 `null`이다
