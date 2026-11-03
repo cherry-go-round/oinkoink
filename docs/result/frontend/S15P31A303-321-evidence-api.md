@@ -14,6 +14,7 @@
 | `frontend/src/features/evidence/api.ts` (새 파일) | `listEvidences`(A7 `/me/assessments/{assessmentId}/evidences`, 신청 구분·선정 방식은 A8 `/notices/{noticeId}/evidences`), `getFileAccess`(A9 `/files/{fileId}/access`) |
 | `frontend/src/features/evidence/hooks/useEvidences.ts`·`useFileAccess.ts` (새 파일) | 근거·파일 접근 정보 조회 훅(데이터·오류·다시 부르기) |
 | `frontend/src/features/evidence/routeParams.ts` (새 파일) | 근거 대상 ↔ 원문 뷰어 주소 쿼리 변환 |
+| `frontend/src/features/announcementDetail/screens/HousingDetailScreen.tsx`·`components/housing/HouseTypeCard.tsx` | 임대조건 행에 근거가 있으면(`evidenceCount > 0`) 「공고문에서 보기」 → A8 `RENT_CONDITION` 근거 시트 → 원문 뷰어 |
 | `frontend/src/features/evidence/types.ts` | `EvidenceTarget`(누른 자리)·`EvidenceSubject`(조회 값 + 시트 머리)(A9 응답은 공고 정보 탭과 같은 `FileAccessResponse`를 씀). 명세 밖 칸은 `focusText`·`summary`·`referenceLocation` 선택 칸 |
 | `frontend/src/features/evidence/mocks.ts` | A7·A8·A9 mock 응답으로 다시 짰다. 공고 상세 목 데이터의 조건·가점 항목·신청 구분 id에 근거 모양을 하나씩 붙임 |
 | `frontend/src/features/evidence/components/EvidenceSheet.tsx` | 근거를 직접 불러 로딩·근거 없음·조회 실패를 그림. 뷰어로 열지 않는 파일(엑셀·내려받기·기관 링크)은 A9 주소로 밖에서 엶 |
@@ -50,6 +51,7 @@
   | 기타 유형(공고 확인 필요) | 공고 근거(A8), 표 상자 + N행 |
   | 개발 시나리오 「소득 초과」의 「소득」(미충족) | 엑셀 행 + 내려받기 |
 
+- **BE(-301) 실제 코드에 맞춤**: 위치 칸(`pageIndex`, 표 `box`·`rowIndex`·`tableIndex`·`boxSource`, 시트 `sheetName`·`rowIndex`)과 `noticeDate`는 null일 수 있다. 쪽을 모르면 위치 미확인, 표 상자가 없으면 쪽만 연다. A8 대상에 `RENT_CONDITION`을 더했다. 근거 대상 오류(`404 SUBJECT_NOT_FOUND`·`400 INVALID_SUBJECT`)는 다시 불러도 같아 근거 없음으로 보이고, 뷰어는 근거 없이 파일만 연다. 없는 파일(`404 FILE_NOT_FOUND`)은 「파일을 찾을 수 없어요」로 보이고 다시 시도를 두지 않는다(공고 정보 탭 첨부 열기도 같음).
 - **표 인용은 안내 문구로**: 추출은 표를 마크다운 표(`| 칸 | 칸 |`, `| --- |`)로 조항 원문에 담고 BE는 그대로 `quote`로 준다. 시트에 그대로 찍으면 기호가 보여 읽기 어려워, 표 줄 묶음을 안내 문구 한 줄로 바꾸고 앞뒤 문장은 남긴다. 표 내용은 원문 뷰어 형광펜으로 본다. 머리글 칸을 나열하는 방법도 봤지만 오히려 헷갈려 쓰지 않았다(사용자 결정).
 - **개발용 근거 화면 삭제**: 공고 상세에서 모든 모양을 열 수 있게 돼 -194의 임시 진입점을 지웠다(계획서 열린 질문 3).
 - 공통 오류 컴포넌트(-204)가 없어 오류·다시 시도는 글과 버튼으로 두고 TODO(-204·342)를 남겼다.
@@ -71,6 +73,9 @@
 | 뷰어 주소(가점 「가구 소득」, 받지 못한 파일 `available: false`) | 「앱에서 열 수 없는 파일이에요」 + 기관 원문 열기 |
 | 뷰어 주소(청약통장 항목) | 「근거를 불러오지 못했어요」 + 다시 시도 |
 | 표 인용(mock 모드, A8 기타 유형 뷰어 근거 카드) | 「3순위 소득·자산 기준」 아래 회색 작은 글씨로 「표로 된 내용이에요. 공고문에서 확인해 주세요.」 |
+| BE 맞춤(mock 모드) · 주택 상세 다산 36A 「공고문에서 보기」 | A8 `RENT_CONDITION` 시트: 「임대 조건 · 36A」, 쪽 없는 근거라 위치 미확인 안내, 표 안내 문구. 「공고 원문 보기」 → 뷰어 1쪽, 근거 패널 「위치 미확인」 |
+| BE 맞춤(mock 모드) · `/documents/DOC-mock-missing` | 「파일을 찾을 수 없어요」, 다시 시도 없음 |
+| `npm test` (`frontend/`, -384 단위 테스트) | 통과(50개) |
 | 실 API(개발 서버, 청년 전세임대 `N-YJ26`) · A8·A9 | 사용자가 앱에서 확인: A8 근거 시트와 A9로 연 공고문 PDF가 그려짐. 확인용 임시 화면(커밋하지 않음)으로 열었다 |
 | 실 API · A1 | `200 NOT_EVALUATED`(신청 구분 없음). BE가 프로필을 `dev/profiles/<kakao_subject>.json`(지금 `minsu`만)에서 읽어 카카오 로그인 계정은 판정이 없다 |
 | 11/03 rebase 뒤 다시 확인(mock 모드): 「거주 지역」 시트 → 원문 보기, 「가구 소득」 뷰어 주소, 첨부로 연 공고문(`/documents/DOC-b40127b8ea0f0d07`) | 합친 A9 mock으로 제주 PDF 3쪽 형광펜, 열 수 없는 파일 화면, 근거 없이 연 공고문 1쪽이 각각 나옴 |
@@ -81,15 +86,15 @@
   - 「파일 내려받기」·「기관 원문 열기」 누름: 외부 사이트(LH)를 열게 돼 누르지 않았다.
   - 다시 시도 버튼 누름은 확인하지 않았다(mock의 실패 대상은 항상 실패한다).
 - 확인 중 본 콘솔 오류: `<button> cannot contain a nested <button>`(웹). 가점 「청약통장 납입 횟수」 줄(`ConditionRow` 안의 `InputButton`)에서 나며 이번 변경과 관계없는 기존 구조다.
-- 최신 기준 브랜치 반영 여부: 11/03 -322 머지 후의 `origin/develop`(`144c914`) 위로 rebase했다.
+- 최신 기준 브랜치 반영 여부: 11/03 `origin/develop`(`918b8d2`, -384·-275·-387 반영) 위로 rebase했다. -275로 A7 `POINTS_ITEM`의 `subjectId`가 A4 `itemId`(항목 코드)가 됐는데 FE는 원래 `itemId`를 보내 바꿀 것이 없다.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준: 실 API로 A8 근거와 A9 파일은 확인했지만, A7(내 판정 근거)의 「실제 근거 데이터」는 판정 결과가 없어 확인하지 못했다.
 - 남은 작업·위험:
-  - BE(-301) 코드와 비교해 남은 FE 차이: A8 `RENT_CONDITION`(임대조건) 대상, null로 올 수 있는 칸(`noticeDate`, `PAGE`의 `pageIndex`, 표 근거의 상자·행 번호, 엑셀 시트 이름), A9 `404 FILE_NOT_FOUND` 안내, `400 INVALID_SUBJECT`. 다음 작업에서 고친다.
+  - BE 맞춤 4가지(null 칸·`RENT_CONDITION`·`FILE_NOT_FOUND`·`INVALID_SUBJECT`)는 mock으로만 확인했다. 실 데이터에 해당 근거가 나오면 다시 본다.
   - 명세 밖 칸(`focusText`·`summary`·`referenceLocation`)은 실데이터에 없다. 실데이터에서는 조항 상자만 칠하고, 복수 근거 안내가 없고, 위치 미확인 근거는 첫 쪽부터 연다. BE에 추가 요청할지 실 API 확인 때 정한다.
   - 충족한 공통 조건(「충족한 조건 n개」로 접힌 목록)에는 「공고문에서 보기」가 없다. 화면 설계대로 두었다.
   - 선정 방식(`SELECTION_METHOD`)·계약 전 조건(`POST_APPLY_CONDITION`) 근거는 API 함수만 받을 수 있고 화면 진입점이 없다.
   - 앱에서 서명 URL을 캐시의 한 파일(`pdf-viewer.pdf`)에 덮어쓴다. 뷰어가 동시에 둘 열리는 경우는 지금 없다.
-- 전달 상태: 원격 브랜치에 push(MR 전). 확인용 임시 화면(`app/dev/evidence-check.tsx`, 홈 링크, `_layout` 등록)은 커밋하지 않았다. 티켓은 A7 실 API 확인 전까지 진행 중으로 둔다(계획서 열린 질문 5).
+- 전달 상태: 원격 브랜치에 push, MR !137. 확인용 임시 화면(`app/dev/evidence-check.tsx`, 홈 링크, `_layout` 등록)은 커밋하지 않았다. 티켓은 A7 실 API 확인 전까지 진행 중으로 둔다(계획서 열린 질문 5).
