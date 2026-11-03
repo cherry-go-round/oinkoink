@@ -9,7 +9,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.member.application.AuthProviderUnavailableException;
 import com.oinkoink.domain.member.application.InvalidRefreshTokenException;
+import com.oinkoink.domain.member.application.InvalidSignupTokenException;
 import com.oinkoink.domain.member.application.KakaoLoginFailedException;
+import com.oinkoink.domain.member.application.RequiredTermsNotAgreedException;
+import com.oinkoink.domain.member.application.UnknownTermException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
 import com.oinkoink.global.error.ErrorCode;
@@ -36,6 +39,27 @@ public class AuthExceptionHandler {
         HttpServletRequest request) {
         return respond("REFRESH_TOKEN_INVALID", "로그인이 만료되었습니다. 다시 로그인해 주세요.",
             HttpStatus.UNAUTHORIZED, request, exception);
+    }
+
+    @ExceptionHandler(InvalidSignupTokenException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidSignupToken(InvalidSignupTokenException exception,
+        HttpServletRequest request) {
+        return respond("SIGNUP_TOKEN_INVALID", "가입 가능 시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.",
+            HttpStatus.UNAUTHORIZED, request, exception);
+    }
+
+    @ExceptionHandler(RequiredTermsNotAgreedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRequiredTermsNotAgreed(RequiredTermsNotAgreedException exception,
+        HttpServletRequest request) {
+        return respond("REQUIRED_TERMS_NOT_AGREED", "필수 약관에 모두 동의해야 가입할 수 있습니다.",
+            HttpStatus.BAD_REQUEST, request, exception);
+    }
+
+    @ExceptionHandler(UnknownTermException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnknownTerm(UnknownTermException exception,
+        HttpServletRequest request) {
+        return respond(ErrorCode.VALIDATION_FAILED.name(), ErrorCode.VALIDATION_FAILED.getMessage(),
+            HttpStatus.BAD_REQUEST, request, exception);
     }
 
     @ExceptionHandler(AuthProviderUnavailableException.class)

@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
+import com.oinkoink.domain.member.application.dto.request.SignupRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
@@ -21,7 +22,7 @@ import jakarta.validation.Valid;
 /**
  * 인증의 HTTP 계약·입력 검증·문서. Controller는 이 계약의 실행만 구현한다. 모든 경로는 인증 없이 열린다.
  */
-@Tag(name = "인증", description = "카카오 로그인·JWT 토큰 발급·재발급·로그아웃")
+@Tag(name = "인증", description = "카카오 로그인·회원가입·JWT 토큰 발급·재발급·로그아웃")
 public interface AuthApi {
 
     @GetMapping("/api/auth/kakao/authorize-url")
@@ -39,6 +40,21 @@ public interface AuthApi {
         description = "카카오 인가 코드 무효",
         content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
     ApiResponse<KakaoLoginResponse> kakaoLogin(@Valid @RequestBody KakaoLoginRequest request);
+
+    @PostMapping("/api/auth/signup")
+    @Operation(summary = "회원가입",
+        description = "카카오 로그인이 내린 가입용 임시 토큰과 동의한 약관 id(service·privacy·sensitive)로 회원을 만들고 "
+            + "accessToken·refreshToken을 돌려준다. 가입 직후에는 온보딩 미완료다. 약관 버전·동의 시각은 서버가 정해 저장한다. "
+            + "필수 약관이 빠지면 400(REQUIRED_TERMS_NOT_AGREED), 모르는 약관 id는 400(VALIDATION_FAILED), "
+            + "가입용 토큰이 없거나 만료·위조되었으면 401(SIGNUP_TOKEN_INVALID)입니다. "
+            + "같은 카카오 계정이 이미 가입되어 있으면 새로 만들지 않고 그 회원의 토큰을 돌려준다(동의 내역은 그대로).")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+        description = "필수 약관 미동의·모르는 약관 id",
+        content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+        description = "가입용 토큰 무효·만료",
+        content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
+    ApiResponse<TokenResponse> signup(@Valid @RequestBody SignupRequest request);
 
     @PostMapping("/api/auth/token/refresh")
     @Operation(summary = "토큰 재발급",

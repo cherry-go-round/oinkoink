@@ -43,6 +43,7 @@ V<yyyyMMddHHmm>__<설명>.sql
 | `ai_api` | ai-api | 없음 | SELECT | SELECT·INSERT | SELECT |
 
 - AI 계정에는 DELETE가 없다. 옛 공고 버전·판정 근거를 지우지 않는다.
+- 회원 업무가 더한 `refresh_token`(-166)·`member_term_agreement`(-167, 약관 동의 내역)는 회원 테이블과 같이 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖는다. 둘 다 회원 삭제 시 함께 삭제된다(ON DELETE CASCADE).
 - **새 테이블을 만드는 마이그레이션은 같은 파일에 GRANT를 함께 쓴다.** 소유자만 쓸 수 있는 테이블이 생기면 앱이 그 테이블을 못 읽는다. `DbRolePermissionTest`가 housing의 모든 테이블이 권한 표에 있는지 확인하므로, 새 테이블을 테스트의 분류에도 추가한다.
 - 권한을 바꿀 때도 새 파일로 GRANT·REVOKE를 추가한다. 머지된 파일은 고치지 않는다.
 - 테스트는 계정 하나(`oinkoink_test`)로 돌지만, 같은 계정과 권한이 만들어지고 `DbRolePermissionTest`가 계정별 권한을 확인한다.
