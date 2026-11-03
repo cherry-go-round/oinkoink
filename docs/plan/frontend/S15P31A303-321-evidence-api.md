@@ -21,17 +21,7 @@ A7·A8·A9는 BE 구현 전이지만 경로·요청·응답 모양(A9 제외)은
 ## 결정
 
 1. **계약 기준은 명세 9~12장이다.** A7 `GET /me/assessments/{assessmentId}/evidences?subjectType&subjectId`, A8 `GET /notices/{noticeId}/evidences?subjectType&subjectId`, A9 `GET /files/{fileId}/access`. A7·A8 응답은 11장 모양 그대로다(`features/evidence/types.ts`의 `EvidenceList`가 이미 같다).
-2. **A9 응답은 FE 가정안으로 둔다.** 명세 12장은 「필요한 정보」(열기 URL·만료 시각·열 수 있는지·기관 원문 대체 링크)만 있고 JSON이 `검토 필요`다. 아래 모양을 `types.ts` 한 곳에 두고, 가정이라는 주석과 함께 BE(-301)에 확인을 요청한다(열린 질문 1). 바뀌면 이 타입과 변환 한 곳만 고친다.
-
-   ```ts
-   interface FileAccess {
-     fileId: string;
-     canOpen: boolean;        // 열람 암호 PDF 등은 false
-     url: string | null;      // 서명 URL. canOpen이 false면 null
-     expiresAt: string | null;
-     sourceUrl: string;       // 기관 원문 주소
-   }
-   ```
+2. **A9 응답은 명세 A9 JSON을 따른다.** 처음에는 명세에 JSON이 없어 FE 가정안(`canOpen` 등)으로 만들었다. 11/03 develop 반영 때 명세 A9에 응답 JSON(`fileId`·`openAction`·`available`·`url`·`expiresAt`·`unavailableReason`·`sourceUrl`)이 생겼고, -347이 같은 모양의 `FileAccessResponse`·`getFileAccess`(`features/announcementDetail`)와 A9 mock을 먼저 넣었다. 근거 화면도 이 타입·함수를 그대로 쓰고 가정안은 지웠다.
 
 3. **mock 처리는 -325 방식을 따른다.** 호출은 모두 `requestApi`를 거치고, mock 모드면 `src/api/mocks`의 경로 표가 응답한다. A7·A8은 -194 예시 근거(`features/evidence/mocks.ts`)를 공고 상세 목 데이터의 조건·가점 항목·신청 구분 id에 하나씩 붙여 돌려주고, 없는 대상은 기본 근거 1개를 준다. 실패는 mock 응답 함수가 `ApiError`를 던져 흉내 낸다. A9 mock은 앱에 넣은 제주 PDF의 에셋 주소(`Asset.fromModule(...).uri`)를 `url`로 돌려준다. 그러면 mock 모드에서도 「주소를 받아 내려받고 뷰어에 넘기는」 실제 코드 경로가 돈다.
 4. **근거 시트 머리(제목·결과)는 FE가 만든다.** A7·A8은 근거 목록만 준다. 시트 제목·결과 배지는 누른 자리의 A3·A4 데이터(조건 이름·`result`)로 만들어 넘긴다. 그래서 `EvidenceSubject`는 조회 값(`subjectType`·`subjectId`·`assessmentId`·`noticeId`)과 머리(`title`·`result`)만 갖고, 근거는 `EvidenceList`(A7·A8 응답)로 따로 받는다. 화면 컴포넌트는 조회 값 없이 `EvidenceTarget`(누른 자리)을 넘기고, 공고 상세 화면이 `assessmentId`·`noticeId`를 붙인다. 명세에 없는 문구 형광펜(`EvidenceItem.focusText`)·복수 근거 안내(`EvidenceList.summary`)·Q&A 참조 문장(`referenceLocation`)은 선택 칸으로 남기고, 실데이터에서는 없음으로 처리한다(조항 상자만 칠함·안내 숨김·첫 쪽). 계속 쓸지는 열린 질문 2.
@@ -50,10 +40,12 @@ A7·A8·A9는 BE 구현 전이지만 경로·요청·응답 모양(A9 제외)은
    | 근거 없음 | `items`가 빈 배열, 또는 `404 SUBJECT_NOT_FOUND` | 시트에 「공고문에서 이 기준의 근거를 찾지 못했어요」 + 공고 원문 보기 |
    | 위치 없음 | `location: null` | 기존 위치 미확인 모양(-194) 그대로 |
    | 근거 조회 실패 | 그 밖의 오류(네트워크·5xx 등) | 시트에 다시 시도 |
-   | 파일 접근 오류 | A9 실패, `canOpen: false`, 파일 받기 실패 | 뷰어에 「앱에서 열 수 없는 파일이에요」 + 기관 원문 열기(`sourceUrl`) + 다시 시도 |
+   | 파일 접근 오류 | A9 실패, `available: false`, 파일 받기 실패 | 뷰어에 「앱에서 열 수 없는 파일이에요」 + 기관 원문 열기(`sourceUrl`) + 다시 시도 |
    | 이전 공고 | `isPreviousNotice: true` | 기존 이전 공고 띠(-194) 그대로 |
 
    문구는 -194·Figma 표기를 우선하고, Figma에 없는 상태만 위 문구로 둔다. 공통 오류 컴포넌트(-204·-342)가 생기면 바꾼다.
+
+   인용문(`quote`)의 마크다운 표 줄(`| 칸 | 칸 |`)은 시트에서 읽기 어려워 「표로 된 내용이에요. 공고문에서 확인해 주세요.」(회색 작은 글씨)로 바꾸고 앞뒤 문장은 남긴다(11/03 실 데이터 확인 뒤 추가).
 
 ## 할 일 — 파일 단위
 
@@ -118,7 +110,7 @@ A7·A8·A9는 BE 구현 전이지만 경로·요청·응답 모양(A9 제외)은
 
 11/02 사용자가 구현 시작을 승인했다(-193 MR 대기 중, `develop`에서 분리). 아래는 추천안으로 진행하고, 다르게 정해지면 고친다.
 
-1. **A9 응답 모양** → 결정 2의 가정안으로 진행한다. BE(-301 담당)에 이 모양을 제안하고 확인받는다.
+1. **A9 응답 모양** → 결정 2의 가정안으로 진행했다가, 명세 A9 JSON이 생겨 그 모양으로 맞췄다(11/03).
 2. **명세에 없는 근거 칸**(`focusTexts`·`summary`·`referenceLocation`) → 선택 칸으로 남기고 실데이터에서는 없음으로 처리한다(조항 상자만·안내 없음·첫 쪽). 추가 요청 여부는 실 API 확인 때 다시 본다.
 3. **개발용 근거 화면(`dev/evidence`)** → 이번에 지운다. 엑셀 행·위치 미확인·이전 공고·복수 근거는 A7 mock이 공고 상세 목 조건 id에 예시 근거를 돌려줘서 공고 상세에서 열어 본다.
 4. **선정 방식·계약 전 조건 근거** → 진입 링크를 새로 만들지 않는다. API 함수는 두 대상도 받게 만든다.
