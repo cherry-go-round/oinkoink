@@ -1,9 +1,8 @@
-"""판정 엔진 `judge()`(S15P31A303-272)를 182 정답 12건(U4 10건 + 여러 경로 2건)과 단위 케이스로
-검사한다.
+"""판정 엔진 `judge()`(S15P31A303-272)를 judgment_cases 정답 전체와 단위 케이스로 검사한다.
 
 정답으로 보는 칸은 judgment_cases README 「정답으로 보는 칸과 빼는 칸」이다. 여러 경로 정답(MT)은
 경로 식별(`identification`)도 정답이다. `display`(사유 문구 재료)는 정답 칸이 아니라 단위 케이스로
-본다.
+본다. 정답 파일을 더하면 테스트 코드를 고치지 않아도 CI `ai-test`에서 돈다(238).
 """
 
 import copy
@@ -23,7 +22,7 @@ from oinkoink_ai.judgment import (
 )
 from oinkoink_ai.judgment.contract import Condition, Track
 from oinkoink_ai.judgment.engine import build_batch_item
-from oinkoink_ai.schema import ExtractionResult
+from oinkoink_ai.schema import SCHEMA_VERSION, ExtractionResult
 
 TESTS_DIR = Path(__file__).parents[1]
 CASE_DIR = TESTS_DIR / "fixtures" / "judgment_cases"
@@ -79,30 +78,89 @@ def pick_track_keys(track: Track, with_identification: bool) -> dict:
     }
 
 
-# ---- 182 정답 --------------------------------------------------------------
+def list_diffs(path: str, answer: Any, actual: Any) -> list[str]:
+    """정답과 다른 칸을 `경로: 정답 X, 결과 Y` 줄로 모은다. 길이가 다른 목록은 통째로 싣는다."""
+    if isinstance(answer, dict) and isinstance(actual, dict):
+        return [
+            line
+            for key in sorted(answer.keys() | actual.keys())
+            for line in list_diffs(f"{path}.{key}", answer.get(key), actual.get(key))
+        ]
+    if isinstance(answer, list) and isinstance(actual, list) and len(answer) == len(actual):
+        return [
+            line
+            for i, (a, b) in enumerate(zip(answer, actual, strict=True))
+            for line in list_diffs(f"{path}[{i}]", a, b)
+        ]
+    return [] if answer == actual else [f"{path}: 정답 {answer!r}, 결과 {actual!r}"]
+
+
+def list_track_diffs(prefix: str, actual: Track, answer: Track, multi_track: bool) -> list[str]:
+    """조건은 순서대로 비교하고, 줄에는 정답 조건의 규칙 id를 단다."""
+    actual_keys = pick_track_keys(actual, multi_track)
+    answer_keys = pick_track_keys(answer, multi_track)
+    actual_conditions = actual_keys.pop("conditions")
+    answer_conditions = answer_keys.pop("conditions")
+    diffs = list_diffs(prefix, answer_keys, actual_keys)
+    if len(actual_conditions) != len(answer_conditions):
+        return [
+            *diffs,
+            f"{prefix}.conditions: 정답 {[c.rule_id for c in answer.conditions]}, "
+            f"결과 {[c.rule_id for c in actual.conditions]}",
+        ]
+    for condition, answer_condition, actual_condition in zip(
+        answer.conditions, answer_conditions, actual_conditions, strict=True
+    ):
+        path = f"{prefix}.conditions[{condition.rule_id}]"
+        diffs += list_diffs(path, answer_condition, actual_condition)
+    return diffs
+
+
+# ---- 정답 파일 ------------------------------------------------------------
 
 
 @pytest.mark.parametrize("path", CASE_PATHS, ids=[p.stem for p in CASE_PATHS])
 def test_judge_matches_answers(path: Path) -> None:
     case = load_json(path)
-    response = run_case(case)
-    expected = DetailResponse.model_validate(case["expected"])
-    multi_track = case["case_id"].startswith("MT-")
+    case_id = case["case_id"]
+    sample = build_case_input(case)
+    # 운영 경로는 gate가 버전을 막는다. judge()를 바로 부르는 여기서는 직접 보고, 건너뛰지 않는다
+    schema_version = sample["notice_version"][0]["schema_version"]
+    if schema_version != SCHEMA_VERSION:
+        pytest.fail(f"{case_id}: schema_version {schema_version} ≠ 엔진 {SCHEMA_VERSION}")
 
-    assert response.notice == expected.notice
-    assert response.fields_to_ask == expected.fields_to_ask
-    assert [t.apply_track_id for t in response.tracks] == [
-        t.apply_track_id for t in expected.tracks
-    ]
-    for actual, answer in zip(response.tracks, expected.tracks, strict=True):
-        assert pick_track_keys(actual, multi_track) == pick_track_keys(answer, multi_track), (
-            actual.apply_track_id
-        )
-    assert response.judged is not None and expected.judged is not None
-    assert response.judged.engine_version == ENGINE_VERSION
-    assert response.judged.model_dump(exclude={"engine_version"}) == expected.judged.model_dump(
-        exclude={"engine_version"}
+    response = run_case(case, sample)
+    expected = DetailResponse.model_validate(case["expected"])
+    multi_track = case_id.startswith("MT-")
+    diffs = list_diffs(
+        f"{case_id} / notice", expected.notice.model_dump(), response.notice.model_dump()
     )
+    diffs += list_diffs(
+        f"{case_id} / fields_to_ask",
+        [a.model_dump() for a in expected.fields_to_ask],
+        [a.model_dump() for a in response.fields_to_ask],
+    )
+    actual_track_ids = [t.apply_track_id for t in response.tracks]
+    answer_track_ids = [t.apply_track_id for t in expected.tracks]
+    if actual_track_ids != answer_track_ids:
+        diffs.append(f"{case_id} / tracks: 정답 {answer_track_ids}, 결과 {actual_track_ids}")
+    else:
+        for actual, answer in zip(response.tracks, expected.tracks, strict=True):
+            prefix = f"{case_id} / {answer.apply_track_id}"
+            diffs += list_track_diffs(prefix, actual, answer, multi_track)
+    assert response.judged is not None and expected.judged is not None
+    if response.judged.engine_version != ENGINE_VERSION:
+        diffs.append(
+            f"{case_id} / judged.engine_version: 엔진 {ENGINE_VERSION}, "
+            f"결과 {response.judged.engine_version}"
+        )
+    diffs += list_diffs(
+        f"{case_id} / judged",
+        expected.judged.model_dump(exclude={"engine_version"}),
+        response.judged.model_dump(exclude={"engine_version"}),
+    )
+    if diffs:
+        pytest.fail("\n".join(diffs), pytrace=False)
 
 
 # ---- 단위 케이스 ----------------------------------------------------------
