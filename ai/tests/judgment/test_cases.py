@@ -7,6 +7,7 @@
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,8 @@ TESTS_DIR = Path(__file__).parents[1]
 CASE_DIR = TESTS_DIR / "fixtures" / "judgment_cases"
 SAMPLE_DIR = TESTS_DIR / "fixtures" / "extraction_samples"
 CASE_PATHS = sorted(CASE_DIR.glob("*.json"))
+# U4 표 번호(변형은 R) 또는 여러 경로 정답(MT) 번호
+CASE_NAME = re.compile(r"U4-\d{2}R?|MT-\d{2}")
 # 경로·공고 대표를 고를 때의 순서(앞이 좋다). 같으면 높은 순위(작은 값)를 고른다
 RESULT_ORDER = ["ELIGIBLE", "NEEDS_INPUT", "NEEDS_REVIEW", "INELIGIBLE"]
 DECIDED = ("MET", "NOT_MET")
@@ -102,9 +105,12 @@ def case(request: pytest.FixtureRequest) -> dict:
 
 
 def test_cases_exist() -> None:
+    """1차 정답이 빠지지 않았고 모든 파일이 이름 규칙을 따른다. 파일을 더해도 고치지 않는다(238)."""
     u4 = ["U4-01", "U4-02", "U4-03", "U4-06", "U4-06R", "U4-07", "U4-08", "U4-21", "U4-23", "U4-24"]
     # MT: 여러 경로 정답(-272, 행복주택 샘플)
-    assert [p.stem for p in CASE_PATHS] == sorted([*u4, "MT-01", "MT-02"])
+    names = {p.stem for p in CASE_PATHS}
+    assert {*u4, "MT-01", "MT-02"} <= names
+    assert [n for n in sorted(names) if not CASE_NAME.fullmatch(n)] == []
 
 
 def test_case_file_name_matches_id(case: dict) -> None:

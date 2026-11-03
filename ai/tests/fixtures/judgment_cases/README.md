@@ -67,7 +67,7 @@ U4-12(세대원 주택 소유)는 222 샘플 세 건에 "세대원 전원 무주
 
 ```sh
 cd ai
-uv run pytest tests/judgment/test_cases.py
+uv run pytest tests/judgment
 ```
 
 `tests/judgment/test_cases.py`가 검사하는 것:
@@ -80,4 +80,11 @@ uv run pytest tests/judgment/test_cases.py
 - 예상 순위: 경로 결과에 맞는 상태이고, 근거는 그 묶음에서 충족한 순위 부여 규칙이다
 - 입력 기준 태그: PUBLIC_RECORD인 ENGINE 규칙이 확정됐을 때만 붙는다
 
-엔진 결과와의 비교는 두 곳이다. `tests/judgment/test_evaluate.py`(271)가 조건식 해석 결과를 정답 조건마다 비교하고, `tests/judgment/test_engine.py`(272)가 `judge()` 응답 전체를 「정답으로 보는 칸」으로 비교한다. 31건 CI 연동은 238이다.
+- 파일: 1차 U4 10건과 MT 2건이 있고, 모든 파일 이름이 `U4-<두 자리>[R]` 또는 `MT-<두 자리>`다. 이 규칙만 지키면 파일을 더해도 테스트 코드를 고치지 않는다(238)
+
+엔진 결과와의 비교는 두 곳이다. `tests/judgment/test_evaluate.py`(271)가 조건식 해석 결과를 정답 조건마다 비교하고, `tests/judgment/test_engine.py`(272)가 `judge()` 응답 전체를 「정답으로 보는 칸」으로 비교한다.
+
+CI `ai-test`(`uv run pytest`)가 이 폴더의 정답 파일을 모두 돌린다(238). `test_engine.py`의 정답 비교는 다음과 같이 실패한다.
+
+- 다른 칸마다 한 줄: `U4-07 / AT-M08-youth-general.conditions[R-M08-03].result: 정답 'NOT_MET', 결과 'MET'`. 길이가 다른 목록(경로·조건 수)은 id 목록을 통째로 보인다
+- 바탕 샘플 + patch의 `notice_version.schema_version`이 엔진 `SCHEMA_VERSION`과 다르면 건너뛰지 않고 실패한다: `U4-01: schema_version 1.4 ≠ 엔진 1.5`. 스키마를 올리면 정답 파일도 함께 고친다
