@@ -44,6 +44,15 @@ final class NoticeDetailExamples {
         "evidenceCount":1}],"lookupTables":[]}}
         """;
 
+    static final String SELECTION_METHODS = """
+        {"success":true,"data":{"noticeId":"N-M08","noticeDate":"2026-10-02","tracks":[
+        {"trackId":"AT-M08-youth-general","stepCodes":["RANK","POINTS","LOTTERY"],"rankLevels":[
+        {"rank":1,"labels":["생계·의료·주거급여 수급자 가구(…)","본인이 한부모가족 지원대상자(…)","차상위계층 가구(…)"]},
+        {"rank":2,"labels":["본인과 부모의 월평균소득 100% 이하, 자산 국민임대 기준(…)"]}],
+        "tieBreakerSourceText":"동일 점수면 배점 ①~⑤ 순서로 점수가 높은 순, 그래도 같으면 추첨","priorityRatio":null,
+        "shortfallTransferTrackId":null,"waitlistValidity":null,"evidenceCount":3}]}}
+        """;
+
     static final String NOTICE_NOT_FOUND = """
         {"success":false,"error":{"code":"NOTICE_NOT_FOUND","message":"공고가 없습니다."}}
         """;

@@ -56,6 +56,17 @@ public interface NoticeQuery {
     SupportingObjects findSupportingObjects(long noticeVersionId, int ruleRevision);
 
     /**
+     * 차수의 선정 방식(보조 객체 {@code selection_method}, 신청 구분당 1행). 추출 순서대로(A5 -357).
+     */
+    List<SelectionMethod> findSelectionMethods(long noticeVersionId, int ruleRevision);
+
+    /**
+     * 순위를 주는 규칙({@code effect.kind = ASSIGN_RANK})의 표시 칸. 조건식은 읽지 않는다(판정은 Python, A5 -357).
+     * 공고 기재 순서({@code source_order})대로.
+     */
+    List<RankRule> findRankRules(long noticeVersionId, int ruleRevision);
+
+    /**
      * 객체별 근거 조항 수({@code evidence_link}).
      *
      * @param ownerKind 추출 계약 객체 이름(예: {@code rent_condition})
@@ -261,5 +272,42 @@ public interface NoticeQuery {
      * @param ref kind에 따라 공고 버전 id·모집단위 id·주택형
      */
     record ConversionTarget(String kind, String ref) {
+    }
+
+    /**
+     * 선정 방식 한 행(추출 {@code selection_method}).
+     *
+     * @param steps 선정 단계 코드. 추출 순서 그대로
+     * @param tieBreaker 동점 처리 원문
+     * @param priorityRatio 우선공급 비율(%)
+     * @param shortfallTransferTrackId 미달 물량 전환 대상 신청 구분 id. 추출이 채우기 전에는 null
+     * @param waitlistValidity 예비입주자 유지기간. 공고에 없으면 null
+     * @param evidenceCount 근거 조항 수({@code evidence_clause_ids})
+     */
+    record SelectionMethod(
+        String trackId,
+        List<String> steps,
+        @Nullable String tieBreaker,
+        @Nullable Double priorityRatio,
+        @Nullable String shortfallTransferTrackId,
+        @Nullable WaitlistValidity waitlistValidity,
+        int evidenceCount) {
+    }
+
+    /**
+     * @param unit DAYS·WEEKS·MONTHS·YEARS
+     * @param startEvent 기간 시작 시점. 일정 이벤트 코드와 같다
+     */
+    record WaitlistValidity(int value, String unit, String startEvent) {
+    }
+
+    /**
+     * 순위를 주는 규칙의 표시 칸.
+     *
+     * @param trackId 규칙이 속한 신청 구분. 공고 공통 규칙이면 null
+     * @param rank 주는 순위({@code effect.value})
+     * @param sourceLabel 원문 표기
+     */
+    record RankRule(@Nullable String trackId, int rank, String sourceLabel) {
     }
 }

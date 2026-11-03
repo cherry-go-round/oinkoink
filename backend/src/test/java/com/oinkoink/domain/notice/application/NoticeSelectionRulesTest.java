@@ -1,0 +1,73 @@
+package com.oinkoink.domain.notice.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQuery.RankRule;
+import com.oinkoink.domain.notice.application.NoticeQuery.SelectionMethod;
+import com.oinkoink.domain.notice.application.NoticeQuery.WaitlistValidity;
+import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
+import com.oinkoink.domain.notice.application.SelectionMethodsResponse.Track;
+
+/**
+ * 샘플에 없는 A5 규칙(-357): 목록 밖 단계 → OTHER, 예비입주자 기간, 전환 대상이 같은 버전에 있을 때만 내림.
+ */
+class NoticeSelectionRulesTest {
+
+    private static final long VERSION_ID = 10L;
+
+    private final NoticeQuery noticeQuery = mock(NoticeQuery.class);
+    private final NoticeTrackQuery trackQuery = mock(NoticeTrackQuery.class);
+    private final NoticeSelectionService service = new NoticeSelectionService(noticeQuery, trackQuery);
+
+    @Test
+    void unknownStepBecomesOtherAndTransferMustBeInTheSameVersion() {
+        when(noticeQuery.findCurrentVersion("N-1")).thenReturn(Optional.of(new NoticeVersion(1L, "N-1",
+            "https://example.test", VERSION_ID, "NV-1", 1, null, 0, "COMPLETE", "ACTIVE", "COMPLETE", "COMPLEX")));
+        when(trackQuery.findTracks(VERSION_ID, 0)).thenReturn(List.of(
+            new NoticeTrack("AT-priority", "YOUTH", "PRIORITY", "HOUSE", null),
+            new NoticeTrack("AT-general", "YOUTH", "GENERAL", "HOUSE", null)));
+        when(noticeQuery.findSelectionMethods(VERSION_ID, 0)).thenReturn(List.of(
+            new SelectionMethod("AT-priority", List.of("PRIORITY", "INTERVIEW", "LOTTERY"), null, 30.0,
+                "AT-general", new WaitlistValidity(6, "MONTHS", "WINNER_ANNOUNCE"), 2),
+            new SelectionMethod("AT-general", List.of("LOTTERY"), null, null, "AT-other-version", null, 1)));
+        when(noticeQuery.findRankRules(VERSION_ID, 0)).thenReturn(List.of(
+            new RankRule("AT-priority", 2, "2순위 원문"),
+            new RankRule("AT-priority", 1, "1순위 원문"),
+            new RankRule(null, 1, "공고 공통 규칙")));
+
+        SelectionMethodsResponse response = service.getSelectionMethods("N-1");
+        Track priority = response.tracks().getFirst();
+        Track general = response.tracks().getLast();
+
+        assertThat(response.noticeDate()).isNull();
+        assertThat(priority.stepCodes()).containsExactly("PRIORITY", "OTHER", "LOTTERY");
+        assertThat(priority.rankLevels()).containsExactly(
+            new SelectionMethodsResponse.RankLevel(1, List.of("1순위 원문")),
+            new SelectionMethodsResponse.RankLevel(2, List.of("2순위 원문")));
+        assertThat(priority.priorityRatio()).isEqualTo(30.0);
+        assertThat(priority.shortfallTransferTrackId()).isEqualTo("AT-general");
+        assertThat(priority.waitlistValidity())
+            .isEqualTo(new SelectionMethodsResponse.WaitlistValidity(6, "MONTHS", "WINNER_ANNOUNCE"));
+        // 같은 공고 버전의 신청 구분이 아니면 잇지 않는다
+        assertThat(general.shortfallTransferTrackId()).isNull();
+        assertThat(general.rankLevels()).isEmpty();
+    }
+
+    @Test
+    void noPublishedRevisionMeansNoTracks() {
+        when(noticeQuery.findCurrentVersion("N-2")).thenReturn(Optional.of(new NoticeVersion(2L, "N-2",
+            "https://example.test", 20L, "NV-2", 1, LocalDate.of(2026, 11, 1), null, "COMPLETE", "ACTIVE", null,
+            null)));
+
+        assertThat(service.getSelectionMethods("N-2").tracks()).isEmpty();
+    }
+}

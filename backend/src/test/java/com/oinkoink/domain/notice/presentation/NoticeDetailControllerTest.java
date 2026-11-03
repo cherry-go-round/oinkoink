@@ -21,9 +21,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
+import com.oinkoink.domain.notice.application.NoticeSelectionService;
 import com.oinkoink.domain.notice.application.RentConditionsResponse;
 import com.oinkoink.domain.notice.application.RentConditionsResponse.Condition;
 import com.oinkoink.domain.notice.application.RentConditionsResponse.Row;
+import com.oinkoink.domain.notice.application.SelectionMethodsResponse;
 
 /**
  * A14~A17(-299)의 주소·쿼리 이름·오류 코드·JSON 모양. 웹 계층만 띄운다.
@@ -39,6 +41,9 @@ class NoticeDetailControllerTest {
 
     @MockitoBean
     private NoticeDetailService service;
+
+    @MockitoBean
+    private NoticeSelectionService selectionService;
 
     @BeforeEach
     void signIn() {
@@ -67,6 +72,20 @@ class NoticeDetailControllerTest {
             .andExpect(jsonPath("$.data.rows[0].condition.key").value("INCOME=NONE"))
             .andExpect(jsonPath("$.data.rows[0].condition.appliesToMe").doesNotExist())
             .andExpect(jsonPath("$.data.lookupTables").isArray());
+    }
+
+    @Test
+    void selectionMethodsKeepNullFields() throws Exception {
+        when(selectionService.getSelectionMethods("N-M08")).thenReturn(new SelectionMethodsResponse("N-M08", null,
+            List.of(new SelectionMethodsResponse.Track("AT-1", List.of("RANK", "LOTTERY"),
+                List.of(new SelectionMethodsResponse.RankLevel(1, List.of("1순위"))), null, null, null, null, 2))));
+
+        mockMvc.perform(get("/api/notices/{noticeId}/selection-methods", "N-M08"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.tracks[0].stepCodes[1]").value("LOTTERY"))
+            .andExpect(jsonPath("$.data.tracks[0].rankLevels[0].labels[0]").value("1순위"))
+            .andExpect(jsonPath("$.data.tracks[0].waitlistValidity").doesNotExist())
+            .andExpect(jsonPath("$.data.tracks[0].evidenceCount").value(2));
     }
 
     @Test
