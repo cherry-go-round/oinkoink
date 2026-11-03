@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -17,10 +19,14 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.member.application.AuthService;
 import com.oinkoink.domain.member.application.InvalidRefreshTokenException;
+import com.oinkoink.domain.member.application.InvalidSignupTokenException;
 import com.oinkoink.domain.member.application.KakaoLoginFailedException;
+import com.oinkoink.domain.member.application.RequiredTermsNotAgreedException;
+import com.oinkoink.domain.member.application.UnknownTermException;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
+import com.oinkoink.domain.member.domain.TermType;
 
 /**
  * 인증 API의 주소·요청 검증·응답 JSON과 업무 예외 매핑을 본다. Security 필터는 끄고 컨트롤러 계약만 본다.
@@ -72,6 +78,59 @@ class AuthControllerTest {
             .andExpect(jsonPath("$.data.status").value("SIGNUP_REQUIRED"))
             .andExpect(jsonPath("$.data.signupToken").value("signup-1"))
             .andExpect(jsonPath("$.data.accessToken").doesNotExist());
+    }
+
+    @Test
+    void signupReturnsTokens() throws Exception {
+        when(authService.signup(any())).thenReturn(new TokenResponse("access-1", "refresh-1"));
+
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"signupToken\":\"signup-1\",\"agreedTermIds\":[\"service\",\"privacy\",\"sensitive\"]}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.accessToken").value("access-1"))
+            .andExpect(jsonPath("$.data.refreshToken").value("refresh-1"));
+    }
+
+    @Test
+    void signupWithoutTermListIsValidationError() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"signupToken\":\"signup-1\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.error.errors[0].field").value("agreedTermIds"));
+    }
+
+    @Test
+    void signupMissingRequiredTermIsBadRequest() throws Exception {
+        when(authService.signup(any()))
+            .thenThrow(new RequiredTermsNotAgreedException(List.of(TermType.SENSITIVE)));
+
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"signupToken\":\"signup-1\",\"agreedTermIds\":[\"service\",\"privacy\"]}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("REQUIRED_TERMS_NOT_AGREED"));
+    }
+
+    @Test
+    void signupUnknownTermIsValidationError() throws Exception {
+        when(authService.signup(any())).thenThrow(new UnknownTermException("marketing"));
+
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"signupToken\":\"signup-1\",\"agreedTermIds\":[\"marketing\"]}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void signupWithInvalidTokenIsUnauthorized() throws Exception {
+        when(authService.signup(any())).thenThrow(new InvalidSignupTokenException(new RuntimeException("만료")));
+
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"signupToken\":\"expired\",\"agreedTermIds\":[\"service\",\"privacy\",\"sensitive\"]}"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value("SIGNUP_TOKEN_INVALID"));
     }
 
     @Test

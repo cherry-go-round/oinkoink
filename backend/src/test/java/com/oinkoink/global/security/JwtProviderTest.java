@@ -41,6 +41,30 @@ class JwtProviderTest {
     }
 
     @Test
+    void signupTokenRoundTripsToKakaoSubject() {
+        String signupToken = jwtProvider.issueSignupToken("kakao-123");
+
+        assertThat(jwtProvider.parseKakaoSubject(signupToken)).isEqualTo("kakao-123");
+    }
+
+    @Test
+    void accessTokenIsRejectedAsSignupToken() {
+        String accessToken = jwtProvider.issueAccessToken(42L);
+
+        assertThatThrownBy(() -> jwtProvider.parseKakaoSubject(accessToken))
+            .isInstanceOf(JwtException.class);
+    }
+
+    @Test
+    void expiredSignupTokenThrowsExpired() {
+        Clock past = Clock.fixed(Instant.now().minus(Duration.ofHours(1)), ZoneOffset.UTC);
+        String expired = new JwtProvider(properties, past).issueSignupToken("kakao-123");
+
+        assertThatThrownBy(() -> jwtProvider.parseKakaoSubject(expired))
+            .isInstanceOf(ExpiredJwtException.class);
+    }
+
+    @Test
     void expiredAccessTokenThrowsExpired() {
         Clock past = Clock.fixed(Instant.now().minus(Duration.ofHours(1)), ZoneOffset.UTC);
         JwtProvider pastProvider = new JwtProvider(properties, past);
