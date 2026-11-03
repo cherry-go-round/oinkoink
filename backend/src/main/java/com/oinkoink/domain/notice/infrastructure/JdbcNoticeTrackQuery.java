@@ -2,7 +2,10 @@ package com.oinkoink.domain.notice.infrastructure;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -128,6 +131,29 @@ public class JdbcNoticeTrackQuery implements NoticeTrackQuery {
             .param("trackId", trackId)
             .query(Boolean.class)
             .single();
+    }
+
+    @Override
+    public Map<String, String> findDocRequirementLabels(long noticeVersionId, int ruleRevision,
+        List<String> docRequirementIds) {
+        if (docRequirementIds.isEmpty()) {
+            return Map.of();
+        }
+        return jdbcClient.sql("""
+                select source_doc_requirement_id, coalesce(payload_json->>'source_label', name) as label
+                from housing.document_requirement
+                where notice_version_id = :noticeVersionId and rule_revision = :ruleRevision
+                    and source_doc_requirement_id in (:ids)
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .param("ids", docRequirementIds)
+            .query((rs, rowNum) -> Map.entry(
+                Objects.requireNonNull(rs.getString("source_doc_requirement_id")),
+                Objects.requireNonNullElse(rs.getString("label"), "")))
+            .list()
+            .stream()
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first));
     }
 
     @Override

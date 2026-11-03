@@ -87,7 +87,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - `rank.state`·`value`: 기록의 신청 구분 순위. `value`는 RANKED일 때만. 기록에 순위가 없으면 `NO_RANK_STEP`
 - `basisConditions`: `rank.basis_rule_ids`를 같은 신청 구분 조건에서 찾은 `{conditionId, itemCode, sourceLabel}`. 조건에 없는 규칙 id는 뺀다
 - `pendingHigherRanks`: `scope_units` 중 NEEDS_INPUT인 RANK 묶음 가운데 지금 순위보다 높은 것(순위 미정이면 전부). 묶음마다 `fields_to_ask`의 purpose RANK·같은 순위 칸(`FIELD`·`MEMBER_FIELD`)을 `{field, relation}`으로
-- `points`: 판정 엔진 가점 계산과 항목 단위 계약(-275) 전까지 늘 null. 옮기기·증빙 서류 이름 조회는 -275 할 일 7
+- `points`(-275, `PointsAssembler`): 판정 응답 가점이 없거나 `applicable: false`면 null. 항목 id = 항목 코드, 점수는 SCORED일 때만, `reasonCode`는 UNDETERMINED의 대표 사유, `missingFields`는 A3과 같은 관계 규칙(같은 칸은 하나로), 빠진 칸이 있으면 `linkAction` INPUT. `proofDocumentNames`는 기록의 공고 버전·차수 서류 요건의 원문 이름(`NoticeTrackQuery.findDocRequirementLabels`, `payload_json.source_label`)
 
 ## 내 판정 근거 API (A7, -301)
 

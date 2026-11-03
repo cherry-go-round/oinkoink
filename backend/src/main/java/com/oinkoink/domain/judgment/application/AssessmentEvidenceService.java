@@ -32,7 +32,8 @@ public class AssessmentEvidenceService {
     }
 
     /**
-     * @param subjectType CONDITION·POST_APPLY_CONDITION(값은 A3 conditionId)·RANK(값 없음)·POINTS_ITEM(값은 가점 항목 id)
+     * @param subjectType CONDITION·POST_APPLY_CONDITION(값은 A3 conditionId)·RANK(값 없음)·POINTS_ITEM(값은 A4 itemId
+     *     = 항목 코드)
      * @throws AssessmentRecordNotFoundException 없는 판정 id, 본인 판정 아님, 기록에 없는 신청 구분
      * @throws InvalidEvidenceSubjectException 모르는 대상 종류이거나 필요한 대상 id 없음
      * @throws EvidenceSubjectNotFoundException 그 판정에 대상이 없음
@@ -57,7 +58,7 @@ public class AssessmentEvidenceService {
         }
         if ("POINTS_ITEM".equals(subjectType)) {
             return pointItems(track).stream()
-                .filter(item -> subjectId.equals(item.ruleId()))
+                .filter(item -> subjectId.equals(item.itemCode()))
                 .findFirst()
                 .map(item -> orEmpty(item.evidenceClauseIds()))
                 .orElseThrow(() -> new EvidenceSubjectNotFoundException(subjectType, subjectId));
