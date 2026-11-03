@@ -14,7 +14,9 @@ import type {
   MissingField,
   NoticeScheduleStep,
   RankingResponse,
-  RentValue,
+  RentCondition,
+  RentConditionRow,
+  RentValueStatus,
   SelectionMethodTrack,
   SelectionStepCode,
   SupplyClass,
@@ -744,39 +746,91 @@ export function formatWonRange(range: { min: number; max: number }): string {
 
 const SQUARE_METERS_PER_PYEONG = 3.3058;
 
-/** 전용면적 줄. 예: '전용 26㎡ · 약 8평' */
+/** 전용면적 줄. 예: '전용 26㎡ · 약 8평'. 공고 표기의 소수는 둘째 자리까지 */
 export function getAreaText(exclusiveArea: number): string {
-  return `전용 ${exclusiveArea}㎡ · 약 ${Math.round(exclusiveArea / SQUARE_METERS_PER_PYEONG)}평`;
+  const area = Math.round(exclusiveArea * 100) / 100;
+  return `전용 ${area}㎡ · 약 ${Math.round(exclusiveArea / SQUARE_METERS_PER_PYEONG)}평`;
 }
 
-/** 임대조건 값. 값이 없으면 상태 문구를 그대로 보여 준다. */
-export function getRentValueText(value: RentValue): string {
-  switch (value.status) {
-    case 'VALUE':
-      return value.amount !== null ? formatWon(value.amount) : '미확인';
+/** 값 상태 문구. 값이 있으면(PRESENT) null */
+export function getRentStatusText(status: RentValueStatus): string | null {
+  switch (status) {
+    case 'PRESENT':
+      return null;
     case 'NOT_APPLICABLE':
       return '해당 없음';
     case 'NOT_STATED':
       return '공고 미기재';
     case 'INDIVIDUAL_NOTICE':
       return '추후 개별 안내';
-    case 'UNCONFIRMED':
-      return '미확인';
+    case 'UNVERIFIED':
+      return '확인 중';
   }
 }
 
-/** 값 상태별 안내 줄. 값이 있으면 null */
-export function getRentValueNote(value: RentValue): string | null {
-  switch (value.status) {
+/** 임대조건 금액 한 칸. 값이 없으면 값 상태 문구를 보여 준다. 값이 있는데 금액이 null이면(전세의 월 임대료 등) '없음' */
+export function getRentAmountText(status: RentValueStatus, amount: number | null): string {
+  const statusText = getRentStatusText(status);
+  if (statusText) {
+    return statusText;
+  }
+  return amount !== null ? formatWon(amount) : '없음';
+}
+
+/** 값 상태별 안내 줄. 값이 있거나 해당 없음이면 null */
+export function getRentStatusNote(status: RentValueStatus): string | null {
+  switch (status) {
     case 'NOT_STATED':
       return '공고문에 금액이 없어요. 공급기관에 확인해 주세요.';
     case 'INDIVIDUAL_NOTICE':
       return '공급기관이 금액을 따로 알려 줘요.';
-    case 'UNCONFIRMED':
+    case 'UNVERIFIED':
       return '금액을 확인하지 못했어요. 공고문에서 확인해 주세요.';
     default:
       return null;
   }
+}
+
+const RENT_CONDITION_KEY_LABELS: Record<string, string> = {
+  'INCOME=NONE': '소득이 없으면',
+};
+
+/**
+ * 적용 대상 조건(추출 `applies_if_key`) 표기. 예: 'RANK=2,3' → '2·3순위', 'INCOME=NONE' → '소득이 없으면'.
+ * 키 목록이 아직 확정되지 않아(A17 추가 확인) 모르는 키는 '조건에 따라 다름'으로 둔다.
+ */
+export function getRentConditionText(condition: RentCondition): string {
+  const known = RENT_CONDITION_KEY_LABELS[condition.key];
+  if (known) {
+    return known;
+  }
+  const rankMatch = /^RANK=(\d+(?:,\d+)*)$/.exec(condition.key);
+  if (rankMatch) {
+    return `${rankMatch[1].split(',').join('·')}순위`;
+  }
+  return '조건에 따라 다름';
+}
+
+/** 임대조건 행 이름. 단지형은 주택형, 호별형은 주택(동·호), 그 밖은 '공통' */
+export function getRentRowTitle(row: RentConditionRow): string {
+  if (row.houseType) {
+    return row.houseType;
+  }
+  if (row.house) {
+    const houseName = [row.house.buildingName, row.house.dong, row.house.ho]
+      .filter((part): part is string => Boolean(part))
+      .join(' ');
+    return houseName || row.house.address || '주택';
+  }
+  return '공통';
+}
+
+/** 최대 거주기간. 예: '6년 (자녀가 있으면 최대 10년)'. 모르면 null */
+export function getLeaseTermText(leaseTerm: RentConditionRow['leaseTerm']): string | null {
+  if (!leaseTerm || leaseTerm.maxYears === null) {
+    return null;
+  }
+  return leaseTerm.note ? `${leaseTerm.maxYears}년 (${leaseTerm.note})` : `${leaseTerm.maxYears}년`;
 }
 
 /**

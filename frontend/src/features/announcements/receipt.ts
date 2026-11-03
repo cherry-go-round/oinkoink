@@ -45,8 +45,8 @@ export function getReceiptLine(receipt: NoticeReceipt): string {
   return '일정 확인 필요';
 }
 
-/** 접수 상태에 따른 D-day 배지. 날짜가 확정이 아니거나 없으면 만들지 않는다. */
-function getReceiptBadge(receipt: NoticeReceipt, today: DateKey): NoticeBadge | null {
+/** 접수 상태에 따른 D-day 배지. 날짜가 확정이 아니거나 없으면 만들지 않는다. 공고 상세 상단 요약(A14)도 쓴다. */
+export function getReceiptBadge(receipt: NoticeReceipt, today: DateKey): NoticeBadge | null {
   if (receipt.dateStatus !== 'FIXED') {
     return null;
   }

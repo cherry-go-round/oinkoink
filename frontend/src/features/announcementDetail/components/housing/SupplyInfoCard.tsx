@@ -4,10 +4,13 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import type { HousingUnitDetail } from '../../types';
+export interface SupplyInfoRow {
+  label: string;
+  value: string;
+}
 
 interface SupplyInfoCardProps {
-  rows: HousingUnitDetail['supplyInfo'];
+  rows: SupplyInfoRow[];
 }
 
 /** 공급 정보 카드(Figma `396:285` 아래쪽): 공급유형 · 거주기간 · 입주 예정 등 이름-값 줄. */

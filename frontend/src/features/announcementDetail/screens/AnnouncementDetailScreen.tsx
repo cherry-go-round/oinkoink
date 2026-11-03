@@ -72,9 +72,9 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const noticeInfoRequest = useNoticeInfo(noticeId);
   const noticeInfo = noticeInfoRequest.data;
   const noticeScheduleRequest = useNoticeSchedule(noticeId);
-  // 주택 탭은 지금 보는 신청 유형에 배정된 주택만 보여 준다. 유형을 모르면 전체.
+  // 주택 탭은 지금 보는 신청 구분에 배정된 주택만 보여 준다. 판정이 없어 모르면 전체.
   const applicantType = selectedTrack?.applicantType ?? null;
-  const housingUnitsRequest = useHousingUnits(noticeId, applicantType);
+  const housingUnitsRequest = useHousingUnits(noticeId, selectedTrack?.trackId ?? null);
   const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
   const selectedMethod =
     selectionMethods?.tracks.find((method) => method.trackId === selectedTrack?.trackId) ?? null;
@@ -107,12 +107,15 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
     }
   }
 
+  // 공고문 파일이 없으면 기관 게시글을 연다(A14 `noticeFileId`).
   function handleNoticeOpenPress() {
-    if (summary) {
+    if (summary?.noticeFileId) {
       router.push({
         pathname: '/documents/[documentId]',
-        params: { documentId: summary.noticeDocumentId },
+        params: { documentId: summary.noticeFileId },
       });
+    } else if (summary?.applyUrl) {
+      handleLinkOpen(summary.applyUrl);
     }
   }
 
@@ -121,9 +124,12 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   }
 
   function handleHousingUnitPress(unitId: string) {
+    const trackParams = selectedTrack
+      ? { trackId: selectedTrack.trackId, applicantType: selectedTrack.applicantType }
+      : {};
     router.push({
       pathname: '/announcements/[id]/houses/[unitId]',
-      params: applicantType ? { id: noticeId, unitId, applicantType } : { id: noticeId, unitId },
+      params: { id: noticeId, unitId, ...trackParams },
     });
   }
 
@@ -137,8 +143,8 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   }
 
   function handleApplyPress() {
-    if (noticeInfo?.applyUrl) {
-      handleLinkOpen(noticeInfo.applyUrl);
+    if (summary?.applyUrl) {
+      handleLinkOpen(summary.applyUrl);
     }
   }
 
@@ -246,7 +252,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
-  // 주택 탭. 신청 유형을 바꾸면 그 유형 기준으로 다시 불러온다.
+  // 주택 탭. 신청 유형을 바꾸면 그 신청 구분 기준으로 다시 불러온다.
   const housingTabContent = housingUnitsRequest.data ? (
     <HousingTab
       list={housingUnitsRequest.data}
@@ -336,13 +342,18 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
         >
           <View style={styles.secondaryAction}>
-            <Button label="공고 원문 보기" variant="light" onPress={handleNoticeOpenPress} />
+            <Button
+              label="공고 원문 보기"
+              variant="light"
+              isDisabled={!summary.noticeFileId && !summary.applyUrl}
+              onPress={handleNoticeOpenPress}
+            />
           </View>
           <View style={styles.primaryAction}>
             {/* 기관의 공식 신청 페이지를 외부 브라우저로 연다. 주소가 없으면 누를 수 없다. */}
             <Button
               label="신청하러 가기"
-              isDisabled={!noticeInfo?.applyUrl}
+              isDisabled={!summary.applyUrl}
               onPress={handleApplyPress}
             />
           </View>
