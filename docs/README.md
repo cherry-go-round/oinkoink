@@ -14,6 +14,7 @@
 | --- | --- |
 | [FE-BE API 명세](api/notice-analysis-api.md) | 홈·공고 탐색·공고 상세·내 분석·근거·임대조건 FE-BE 계약(A1~A22)과 결정 기록. Notion 「FE-BE API 명세서」와 같은 구조 |
 | [공고 목록·지역 계약](api/notice-list-api.md) | 목록·검색·6축 필터, 공통 지역 선택, 다건 판정 식별 상태와 후속 351·247 계약 |
+| [지역 코드 연동 기준](api/region-code.md) | 공식 법정동 코드·FE 지역 모델·관심 지역 Key-Value 저장·요청 규칙 |
 
 ## AI 작업 지침
 
