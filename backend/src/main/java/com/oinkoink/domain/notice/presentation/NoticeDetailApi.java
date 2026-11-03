@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import com.oinkoink.domain.notice.application.DepositConversionResponse;
+import com.oinkoink.domain.notice.application.JeonseEstimateResponse;
 import com.oinkoink.domain.notice.application.NoticeSummaryResponse;
 import com.oinkoink.domain.notice.application.RecruitUnitsResponse;
 import com.oinkoink.domain.notice.application.RentConditionsResponse;
@@ -22,6 +23,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 
 /**
  * 공고 상세 공고 정보(A14~A17 -299, A5 -357)의 HTTP 계약·입력 검증·문서. 실행은 {@link NoticeDetailController}.
@@ -32,6 +34,17 @@ import jakarta.validation.constraints.Pattern;
     description = "현재 공고 버전의 요약·모집단위·일정·임대조건"
 )
 public interface NoticeDetailApi {
+
+    @GetMapping("/api/notices/{noticeId}/jeonse-estimate")
+    @Operation(summary = "전세임대 예상 금액(A19)",
+        description = "공고의 지원 한도·본인 부담·금리와 산식으로 계산합니다. 입력은 저장하지 않습니다. "
+            + "기준이 부족하거나 해석할 수 없으면 CRITERIA_MISSING을 반환합니다.")
+    ApiResponse<JeonseEstimateResponse> getJeonseEstimate(
+        @PathVariable("noticeId") @Pattern(regexp = ID_PATTERN) String noticeId,
+        @RequestParam("trackId") @Pattern(regexp = ID_PATTERN) String trackId,
+        @RequestParam("regionClass") @Pattern(regexp = "^[A-Z_]{1,64}$") String regionClass,
+        @RequestParam("householdSize") @Positive int householdSize,
+        @RequestParam("jeonseAmount") @Positive long jeonseAmount);
 
     /** 추출 계약의 공고·신청 구분·모집단위 id 모양 */
     String ID_PATTERN = "^[A-Za-z0-9_.-]{1,128}$";

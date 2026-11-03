@@ -5,6 +5,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.notice.application.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.DepositConversionService;
+import com.oinkoink.domain.notice.application.JeonseEstimateResponse;
+import com.oinkoink.domain.notice.application.JeonseEstimateService;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
 import com.oinkoink.domain.notice.application.NoticeSelectionService;
 import com.oinkoink.domain.notice.application.NoticeSummaryResponse;
@@ -23,13 +25,22 @@ public class NoticeDetailController implements NoticeDetailApi {
     private final NoticeDetailService noticeDetailService;
     private final NoticeSelectionService noticeSelectionService;
     private final DepositConversionService conversionService;
+    private final JeonseEstimateService jeonseService;
 
     public NoticeDetailController(NoticeDetailService noticeDetailService,
         NoticeSelectionService noticeSelectionService,
-        DepositConversionService conversionService) {
+        DepositConversionService conversionService, JeonseEstimateService jeonseService) {
         this.noticeDetailService = noticeDetailService;
         this.noticeSelectionService = noticeSelectionService;
         this.conversionService = conversionService;
+        this.jeonseService = jeonseService;
+    }
+
+    @Override
+    public ApiResponse<JeonseEstimateResponse> getJeonseEstimate(String noticeId, String trackId,
+        String regionClass, int householdSize, long jeonseAmount) {
+        return ApiResponse.success(jeonseService.getEstimate(noticeId, trackId, regionClass,
+            householdSize, jeonseAmount));
     }
 
     @Override

@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.notice.application.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.DepositConversionService;
+import com.oinkoink.domain.notice.application.JeonseEstimateResponse;
+import com.oinkoink.domain.notice.application.JeonseEstimateService;
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
 import com.oinkoink.domain.notice.application.NoticeSelectionService;
@@ -49,6 +51,29 @@ class NoticeDetailControllerTest {
 
     @MockitoBean
     private DepositConversionService conversionService;
+
+    @MockitoBean
+    private JeonseEstimateService jeonseService;
+
+    @Test
+    void jeonsePassesQueriesAndWrapsMissingCriteria() throws Exception {
+        when(jeonseService.getEstimate("N-1", "AT-1", "CAPITAL", 1, 50000000L))
+            .thenReturn(JeonseEstimateResponse.missing());
+        mockMvc.perform(get("/api/notices/N-1/jeonse-estimate")
+                .param("trackId", "AT-1").param("regionClass", "CAPITAL")
+                .param("householdSize", "1").param("jeonseAmount", "50000000"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.state").value("CRITERIA_MISSING"))
+            .andExpect(jsonPath("$.data.supportAmount").doesNotExist());
+    }
+
+    @Test
+    void jeonseRejectsNonPositiveInput() throws Exception {
+        mockMvc.perform(get("/api/notices/N-1/jeonse-estimate")
+                .param("trackId", "AT-1").param("regionClass", "CAPITAL")
+                .param("householdSize", "0").param("jeonseAmount", "-1"))
+            .andExpect(status().isBadRequest());
+    }
 
     @Test
     void conversionPassesIdsAndWrapsResponse() throws Exception {

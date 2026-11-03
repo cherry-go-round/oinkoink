@@ -41,7 +41,9 @@ class OpenApiDocumentationTest {
         // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)
         // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
         // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247)
-        assertThat(paths.size()).isEqualTo(24);
+        assertThat(paths.size()).isEqualTo(25);
+        assertThat(paths.path("/api/notices/{noticeId}/jeonse-estimate")
+            .path("get").path("summary").asString()).isEqualTo("전세임대 예상 금액(A19)");
         assertThat(paths.path("/api/notices/{noticeId}/rent-conditions/{rentConditionId}/conversion")
             .path("get").path("summary").asString()).isEqualTo("보증금 전환 예상 금액(A18)");
         assertThat(paths.path("/api/files/{fileId}/access").path("get").path("summary").asString())

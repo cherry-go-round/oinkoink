@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.notice.domain.DepositConversionRule;
+import com.oinkoink.domain.notice.domain.JeonseTable;
 
 /**
  * 공고 상세(A14~A17, -299)가 쓰는 ai 스키마 읽기 계약. 읽기만 한다.
@@ -20,6 +21,14 @@ import com.oinkoink.domain.notice.domain.DepositConversionRule;
  * <p>id 칸은 모두 추출 계약의 문자열 id다(내부 BIGINT가 아님).
  */
 public interface NoticeQuery {
+
+    List<JeonseTable> findJeonseTables(long noticeVersionId, int ruleRevision);
+
+    List<RentCondition> findJeonseRentConditions(long noticeVersionId, int ruleRevision, String region);
+
+    Optional<String> findJeonseTrackKey(long noticeVersionId, int ruleRevision, String trackId);
+
+    int countJeonseEvidence(long noticeVersionId, int ruleRevision, String rentConditionId, List<String> tableIds);
 
     /** 현재 차수의 전환 규칙 전체. */
     List<DepositConversionRule> findConversionRules(
