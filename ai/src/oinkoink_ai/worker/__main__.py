@@ -64,7 +64,12 @@ from oinkoink_ai.store.jobs import BatchJob, finish_batch_job, start_next_batch_
 from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
 from oinkoink_ai.worker.batch import BatchLimits, run_batch
-from oinkoink_ai.worker.llm_cache import CachedLLM, RecordedLLM
+from oinkoink_ai.worker.llm_cache import (
+    LOCAL_CACHE_PREFIX,
+    SERVER_CACHE_PREFIX,
+    CachedLLM,
+    RecordedLLM,
+)
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
     PipelineDeps,
@@ -159,7 +164,8 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
     ):
         deps = PipelineDeps(
             store=store,
-            llm=create_extract_client(settings),
+            # 멈춘 공고를 다음 배치가 다시 해도 끝난 묶음은 다시 과금하지 않는다(360)
+            llm=CachedLLM(create_extract_client(settings), store, SERVER_CACHE_PREFIX),
             model=settings.gms_extract_model,
             parse=build_upstage_parse(upstage, store),
             credit_base=settings.gms_notice_credit_base,
@@ -203,7 +209,9 @@ def run_local(
     """
     source = load_manifest(manifest_path)
     store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
-    cached = CachedLLM(create_extract_client(settings), store_dir / "llm-cache")
+    cached = CachedLLM(
+        create_extract_client(settings), FileObjectStore(store_dir), LOCAL_CACHE_PREFIX
+    )
     llm: CachedLLM | RecordedLLM = cached
     if replay_dir is not None:
         llm = RecordedLLM(replay_dir, live=live_bundles, fallback=cached)

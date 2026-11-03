@@ -1,12 +1,19 @@
-"""run-local GMS 응답 기록(230): 같은 요청은 0크레딧으로 다시 쓰고, 잘린 응답은 남기지 않는다."""
+"""GMS 응답 기록(230, 360): 같은 요청은 0크레딧으로 다시 쓰고, 잘린 응답은 남기지 않는다."""
 
 import json
 from types import SimpleNamespace
 
 import pytest
 
+from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract.llm_models import LLMDataExtraction, LLMExtraction
-from oinkoink_ai.worker.llm_cache import CachedLLM, RecordedLLM
+from oinkoink_ai.store.object_store import FileObjectStore, MemoryObjectStore
+from oinkoink_ai.worker.llm_cache import (
+    LOCAL_CACHE_PREFIX,
+    SERVER_CACHE_PREFIX,
+    CachedLLM,
+    RecordedLLM,
+)
 
 EMPTY = LLMDataExtraction(
     recruit_units=[], supply_allocations=[], rent_conditions=[], schedule_items=[], unextracted=[]
@@ -40,9 +47,26 @@ def _request(content: str = "묶음 본문", output_format: type = LLMDataExtrac
     )
 
 
-def test_same_request_is_reused_with_zero_usage(tmp_path) -> None:
+class _BrokenStore:
+    """S3가 일시적으로 안 되는 저장소."""
+
+    def _fail(self):
+        raise ExternalServiceError("S3", "HTTP 503", status_code=503, retryable=True)
+
+    def has_object(self, key: str) -> bool:
+        self._fail()
+
+    def get_object(self, key: str) -> bytes:
+        self._fail()
+
+    def save_object(self, key: str, body: bytes, content_type: str) -> None:
+        self._fail()
+
+
+def test_same_request_is_reused_with_zero_usage() -> None:
     gms = _GMS()
-    llm = CachedLLM(gms, tmp_path)
+    store = MemoryObjectStore()
+    llm = CachedLLM(gms, store, SERVER_CACHE_PREFIX)
 
     first = llm.messages.parse(**_request())
     again = llm.messages.parse(**_request())
@@ -52,11 +76,72 @@ def test_same_request_is_reused_with_zero_usage(tmp_path) -> None:
     assert (again.usage.input_tokens, again.usage.output_tokens) == (0, 0)
     assert again._request_id == "cached:req_gms"
     assert again.parsed_output == EMPTY
+    [key] = store.objects
+    assert key.startswith("llm/") and key.endswith(".json")
+    record = json.loads(store.objects[key])
+    assert record["usage"] == {"input_tokens": 4000, "output_tokens": 800}  # 실제 과금 추적용
 
 
-def test_changed_input_or_format_calls_gms(tmp_path) -> None:
+def test_new_instance_reuses_stored_record() -> None:
+    """배치가 멈춘 뒤 새 프로세스에서도 같은 저장소의 기록을 쓴다."""
+    store = MemoryObjectStore()
+    CachedLLM(_GMS(), store, SERVER_CACHE_PREFIX).messages.parse(**_request())
     gms = _GMS()
-    llm = CachedLLM(gms, tmp_path)
+
+    CachedLLM(gms, store, SERVER_CACHE_PREFIX).messages.parse(**_request())
+
+    assert gms.calls == 0
+
+
+def test_local_cache_stays_in_the_same_folder(tmp_path) -> None:
+    gms = _GMS()
+    store = FileObjectStore(tmp_path)
+
+    CachedLLM(gms, store, LOCAL_CACHE_PREFIX).messages.parse(**_request())
+    [path] = (tmp_path / "llm-cache").iterdir()
+    CachedLLM(gms, store, LOCAL_CACHE_PREFIX).messages.parse(**_request())
+
+    assert gms.calls == 1 and path.suffix == ".json"
+
+
+def test_broken_store_falls_back_to_gms_without_failing() -> None:
+    gms = _GMS()
+    llm = CachedLLM(gms, _BrokenStore(), SERVER_CACHE_PREFIX)
+
+    first = llm.messages.parse(**_request())
+    second = llm.messages.parse(**_request())
+
+    assert gms.calls == 2 and llm.reused == 0
+    assert first.parsed_output == EMPTY and second.usage.input_tokens == 4000
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"{not json",
+        b'{"output": {"no_such_field": 1}, "stop_reason": "end_turn", "request_id": "r"}',
+        b'{"stop_reason": "end_turn"}',
+        b"[1, 2]",
+    ],
+    ids=["broken-json", "old-output-shape", "missing-field", "not-object"],
+)
+def test_unreadable_record_calls_gms_and_is_replaced(body: bytes) -> None:
+    gms = _GMS()
+    store = MemoryObjectStore()
+    llm = CachedLLM(gms, store, SERVER_CACHE_PREFIX)
+    llm.messages.parse(**_request())
+    [key] = store.objects
+    store.objects[key] = body
+
+    response = llm.messages.parse(**_request())
+
+    assert gms.calls == 2 and response.usage.input_tokens == 4000
+    assert json.loads(store.objects[key])["request_id"] == "req_gms"
+
+
+def test_changed_input_or_format_calls_gms() -> None:
+    gms = _GMS()
+    llm = CachedLLM(gms, MemoryObjectStore(), SERVER_CACHE_PREFIX)
 
     llm.messages.parse(**_request())
     llm.messages.parse(**_request(content="바뀐 본문"))
@@ -68,14 +153,15 @@ def test_changed_input_or_format_calls_gms(tmp_path) -> None:
     assert gms.calls == 3 and llm.reused == 0
 
 
-def test_cut_output_is_not_recorded(tmp_path) -> None:
+def test_cut_output_is_not_recorded() -> None:
     gms = _GMS(stop_reason="max_tokens")
-    llm = CachedLLM(gms, tmp_path)
+    store = MemoryObjectStore()
+    llm = CachedLLM(gms, store, SERVER_CACHE_PREFIX)
 
     llm.messages.parse(**_request())
     llm.messages.parse(**_request())
 
-    assert gms.calls == 2 and not list(tmp_path.iterdir())
+    assert gms.calls == 2 and not store.objects
 
 
 def test_recorded_llm_replays_by_bundle_id(tmp_path) -> None:
