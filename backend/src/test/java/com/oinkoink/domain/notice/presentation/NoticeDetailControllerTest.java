@@ -19,6 +19,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.oinkoink.domain.notice.application.DepositConversionResponse;
+import com.oinkoink.domain.notice.application.DepositConversionService;
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
 import com.oinkoink.domain.notice.application.NoticeSelectionService;
@@ -44,6 +46,29 @@ class NoticeDetailControllerTest {
 
     @MockitoBean
     private NoticeSelectionService selectionService;
+
+    @MockitoBean
+    private DepositConversionService conversionService;
+
+    @Test
+    void conversionPassesIdsAndWrapsResponse() throws Exception {
+        when(conversionService.getConversion("N-M08", "RC-1")).thenReturn(
+            new DepositConversionResponse("RC-1", "26A",
+                LocalDate.of(2026, 10, 2), "NO_RULE", null, List.of(), List.of()));
+        mockMvc.perform(get("/api/notices/N-M08/rent-conditions/RC-1/conversion"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.state").value("NO_RULE"))
+            .andExpect(jsonPath("$.data.steps").isEmpty());
+    }
+
+    @Test
+    void missingConversionRowReturnsNotFound() throws Exception {
+        when(conversionService.getConversion("N-M08", "RC-other")).thenThrow(
+            new com.oinkoink.domain.notice.application.RentConditionNotFoundException("RC-other"));
+        mockMvc.perform(get("/api/notices/N-M08/rent-conditions/RC-other/conversion"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("RENT_CONDITION_NOT_FOUND"));
+    }
 
     @BeforeEach
     void signIn() {

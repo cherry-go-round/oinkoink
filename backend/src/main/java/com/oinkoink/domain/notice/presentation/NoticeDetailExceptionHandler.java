@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.application.RentConditionNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
 import com.oinkoink.global.response.ApiResponse;
@@ -25,6 +26,14 @@ public class NoticeDetailExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleNoticeNotFound(NoticeDetailNotFoundException exception,
         HttpServletRequest request) {
         ApiError error = ApiError.of("NOTICE_NOT_FOUND", "공고가 없습니다.");
+        ApiErrorLogger.logError(error, HttpStatus.NOT_FOUND.value(), request, exception);
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.failure(error));
+    }
+
+    @ExceptionHandler(RentConditionNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRentConditionNotFound(RentConditionNotFoundException exception,
+        HttpServletRequest request) {
+        ApiError error = ApiError.of("RENT_CONDITION_NOT_FOUND", "임대조건이 없습니다.");
         ApiErrorLogger.logError(error, HttpStatus.NOT_FOUND.value(), request, exception);
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.failure(error));
     }

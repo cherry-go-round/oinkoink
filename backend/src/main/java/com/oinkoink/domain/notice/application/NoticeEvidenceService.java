@@ -44,7 +44,7 @@ public class NoticeEvidenceService {
     public EvidencesResponse getNoticeEvidences(String noticeId, String subjectType, @Nullable String subjectId) {
         NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
-        if (!List.of("TRACK", "SELECTION_METHOD", "RENT_CONDITION").contains(subjectType)
+        if (!List.of("TRACK", "SELECTION_METHOD", "RENT_CONDITION", "CONVERSION_RULE").contains(subjectType)
             || subjectId == null || subjectId.isBlank()) {
             throw new InvalidEvidenceSubjectException(subjectType);
         }
@@ -74,6 +74,10 @@ public class NoticeEvidenceService {
 
     private List<String> findSubjectClauseIds(long versionId, int revision, String subjectType, String subjectId) {
         return switch (subjectType) {
+            case "CONVERSION_RULE" -> noticeQuery.findConversionRules(versionId, revision).stream()
+                .filter(rule -> rule.conversionRuleId().equals(subjectId)).findFirst()
+                .orElseThrow(() -> new EvidenceSubjectNotFoundException(subjectType, subjectId))
+                .evidenceClauseIds().stream().distinct().toList();
             case "TRACK" -> {
                 boolean exists = noticeTrackQuery.findTracks(versionId, revision).stream()
                     .anyMatch(track -> track.trackId().equals(subjectId));

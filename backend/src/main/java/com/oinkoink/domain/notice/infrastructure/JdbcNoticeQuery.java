@@ -1,5 +1,6 @@
 package com.oinkoink.domain.notice.infrastructure;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.NoticeQuery;
+import com.oinkoink.domain.notice.domain.DepositConversionRule;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
@@ -192,6 +194,31 @@ public class JdbcNoticeQuery implements NoticeQuery {
             .param("ruleRevision", ruleRevision)
             .query((rs, rowNum) -> toRentCondition(rs))
             .list();
+    }
+
+    @Override
+    public List<DepositConversionRule> findConversionRules(
+        long noticeVersionId, int ruleRevision) {
+        List<DepositConversionRule> result = new ArrayList<>();
+        for (JsonNode rule : readSupportingObjects(noticeVersionId, ruleRevision).path("conversion_rule")) {
+            JsonNode target = rule.path("applies_to");
+            JsonNode limit = rule.path("limit");
+            JsonNode rate = rule.path("annual_rate");
+            String rounding = text(rule, "rounding", "FLOOR_WON");
+            result.add(new DepositConversionRule(
+                text(rule, "conversion_rule_id", ""), text(target, "kind", ""), text(target, "ref", ""),
+                text(rule, "applies_if_key", "ALL"), text(rule, "direction", ""),
+                rate.isNumber() ? new BigDecimal(rate.toString()) : null, whole(rule, "step_amount"),
+                limit.isMissingNode() || limit.isNull() ? null
+                    : new DepositConversionRule.Limit(
+                        text(limit, "kind", ""), limit.path("value").isNumber()
+                            ? limit.path("value").toString() : text(limit, "value", "")),
+                whole(rule, "rent_floor"), !rule.path("target_restriction").isMissingNode()
+                    && !rule.path("target_restriction").isNull(),
+                text(rule, "formula_text"), rounding.isBlank() || "NOT_STATED".equals(rounding)
+                    ? "FLOOR_WON" : rounding, strings(rule.path("evidence_clause_ids"))));
+        }
+        return result;
     }
 
     @Override

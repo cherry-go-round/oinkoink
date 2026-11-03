@@ -41,6 +41,15 @@ class SecurityConfigTest {
     private JwtProperties jwtProperties;
 
     @Test
+    void conversionRequiresAuthenticationAndValidTokenReachesController() throws Exception {
+        String path = "/api/notices/N-absent/rent-conditions/RC-1/conversion";
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.issueAccessToken(1L)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOTICE_NOT_FOUND"));
+    }
+
+    @Test
     void protectedPathWithoutTokenIsUnauthorized() throws Exception {
         mockMvc.perform(get(PROTECTED_PATH))
             .andExpect(status().isUnauthorized())

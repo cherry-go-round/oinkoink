@@ -8,6 +8,8 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
+import com.oinkoink.domain.notice.domain.DepositConversionRule;
+
 /**
  * 공고 상세(A14~A17, -299)가 쓰는 ai 스키마 읽기 계약. 읽기만 한다.
  *
@@ -18,6 +20,11 @@ import org.jspecify.annotations.Nullable;
  * <p>id 칸은 모두 추출 계약의 문자열 id다(내부 BIGINT가 아님).
  */
 public interface NoticeQuery {
+
+    /** 현재 차수의 전환 규칙 전체. */
+    List<DepositConversionRule> findConversionRules(
+        long noticeVersionId, int ruleRevision);
+
 
     /**
      * 공고의 현재 버전({@code notice.current_notice_version_id}, 비어 있으면 버전 번호가 가장 큰 버전).
