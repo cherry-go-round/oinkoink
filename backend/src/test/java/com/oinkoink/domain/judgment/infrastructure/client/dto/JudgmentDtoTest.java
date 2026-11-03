@@ -119,6 +119,24 @@ class JudgmentDtoTest {
     }
 
     @Test
+    void engineDocumentsRoundTrip() {
+        // Python 엔진(0.4.0)이 제주 U4-01(장애 여부 미입력)에 낸 서류 선별(-385) 중 3줄
+        JsonNode documents = mapper.readTree("""
+            {"stage": "REVIEW", "next_stage": null, "items": [
+              {"doc_requirement_id": "DR-M08-01", "member_id": null, "decision": "REQUIRED", "reason": null,
+               "missing_fields": [], "preview": false},
+              {"doc_requirement_id": "DR-M08-04", "member_id": null, "decision": "NOT_REQUIRED",
+               "reason": "POINTS_NOT_SELECTED", "missing_fields": [], "preview": false},
+              {"doc_requirement_id": "DR-M08-05", "member_id": null, "decision": "CHECK_NEEDED",
+               "reason": "INFO_MISSING", "missing_fields": ["is_disabled"], "preview": false}]}
+            """);
+
+        assertRoundTrip(documents, Documents.class);
+        Documents read = mapper.treeToValue(documents, Documents.class);
+        assertThat(read.items().getLast().missingFields()).containsExactly("is_disabled");
+    }
+
+    @Test
     void requestOmitsNullFieldsAndUsesSnakeCase() {
         NoticeContext notice = new NoticeContext("NV-1", null, null, null, List.of("P-1"), null, null);
 

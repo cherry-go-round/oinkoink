@@ -1,7 +1,8 @@
 """피연산자 13종 → 값(설계 4절 operands.py, 스키마 4.4).
 
-`unit_attr`는 판정 중인 모집단위의 칸이다(-386, D20). `doc_state`(서류 선별 결과)는 -385에서
-다루므로 지금은 판정 불가(UNSUPPORTED)다(D19). 단위는 변환하지 않고 값에 붙여 두기만 한다(D9).
+`unit_attr`는 판정 중인 모집단위의 칸이다(-386, D20). `doc_state`는 다른 서류의 선별 결과로,
+서류 조건 안에서만 읽는다(-385, D19). 자격 규칙 안에서는 판정 불가다. 단위는 변환하지 않고 값에
+붙여 두기만 한다(D9).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from oinkoink_ai.schema.expr import (
     ContextOperand,
     DateDiffOperand,
     DerivedOperand,
+    DocStateOperand,
     LookupOperand,
     MemberOperand,
     NoticeOperand,
@@ -59,15 +61,19 @@ def resolve_operand(operand: Operand, ctx: JudgmentContext) -> Value:
         case DateDiffOperand():
             return _resolve_date_diff(operand, ctx)
         case PointsSelectedOperand(points_selected=code):
+            if ctx.points_selected_resolver is not None:
+                return ctx.points_selected_resolver(code)
             return Known(code in ctx.request.points_selected)
         case SelectedOperand(selected=key):
             value = ctx.request.selected.get(key)
             return Missing((key,)) if value is None else Known(value)
         case UnitAttrOperand(unit_attr=name):
             return _resolve_unit_attr(name, ctx)
-        case _:
-            # doc_state(D19, -385)
-            return UNSUPPORTED
+        case DocStateOperand(doc_state=doc_id):
+            if ctx.doc_state_resolver is None:
+                return UNSUPPORTED
+            return ctx.doc_state_resolver(doc_id)
+    return UNSUPPORTED
 
 
 def _resolve_unit_attr(name: str, ctx: JudgmentContext) -> Value:

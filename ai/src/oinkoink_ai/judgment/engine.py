@@ -1,10 +1,10 @@
 """판정 엔진 진입점 `judge(NoticeBundle, DetailRequest) -> DetailResponse`(설계 4절 engine.py).
 
 공고의 모든 신청 경로마다 1 경로 식별 → 2 조건 계산 → 3·4 순위 묶음·경로 결과·예상 순위 →
-5 가점(-275) → 6 물을 칸을 돌고, 7 공고 대표와 적용 대상 조건(-386)을 한 번 고른다. 모집단위
-칸(`unit_attr`)을 읽는 규칙이 있는 경로는 모집단위마다 다시 계산한다(-386, D20). 내 신청 경로는
-판정 범위를 줄이지 않는다(D22·D30). 그 앞에서 0단계 걸러내기(`gate.py`, -273)를 거친다. 서류
-선별(-385)은 아직 없다. 엔진은 DB·네트워크·시계에 닿지 않는다.
+5 가점(-275)·서류 선별(-385) → 6 물을 칸을 돌고, 7 공고 대표와 적용 대상 조건(-386)을 한 번
+고른다. 모집단위 칸(`unit_attr`)을 읽는 규칙이 있는 경로는 모집단위마다 다시 계산한다(-386,
+D20). 내 신청 경로는 판정 범위를 줄이지 않는다(D22·D30). 그 앞에서 0단계 걸러내기(`gate.py`,
+-273)를 거친다. 엔진은 DB·네트워크·시계에 닿지 않는다.
 
 묶음 요청은 API 층이 공고마다 `create_detail_request` → `judge` → `build_batch_item`으로 돌린다.
 공고 하나의 예외를 그 공고만 ERROR로 바꾸고 시간 상한에서 멈추는 일이 API 층 몫이라서다.
@@ -42,6 +42,7 @@ from oinkoink_ai.judgment.contract import (
     UnitResult,
 )
 from oinkoink_ai.judgment.display import build_condition
+from oinkoink_ai.judgment.documents import build_documents
 from oinkoink_ai.judgment.evaluate import (
     RuleEvaluation,
     evaluate_track_rules,
@@ -58,7 +59,7 @@ from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-ENGINE_VERSION = "0.3.0"
+ENGINE_VERSION = "0.4.0"
 
 
 @dataclass(frozen=True)
@@ -182,6 +183,7 @@ def _judge_track(ctx: JudgmentContext, apply_track: ApplyTrack) -> _TrackJudgmen
         fields_to_ask=asks.build(),
         rank=rank,
         points=points.points,
+        documents=build_documents(ctx, track_id, result, points.points),
     )
     # 판정 기준일(EVD-04)에는 가점 규칙의 기준일도 든다
     return _TrackJudgment(track, result, asks, evaluations + points.evaluations)
