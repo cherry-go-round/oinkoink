@@ -1,9 +1,10 @@
 """판정 엔진 진입점 `judge(NoticeBundle, DetailRequest) -> DetailResponse`(설계 4절 engine.py).
 
 공고의 모든 신청 경로마다 1 경로 식별 → 2 조건 계산 → 3·4 순위 묶음·경로 결과·예상 순위 →
-5 가점(-275) → 6 물을 칸을 돌고, 7 공고 대표를 한 번 고른다. 내 신청 경로는 판정 범위를 줄이지
-않는다(D22·D30). 그 앞에서 0단계 걸러내기(`gate.py`, -273)를 거친다. 서류 선별(-385)·적용 대상
-조건(-386)은 아직 없다. 엔진은 DB·네트워크·시계에 닿지 않는다.
+5 가점(-275) → 6 물을 칸을 돌고, 7 공고 대표와 적용 대상 조건(-386)을 한 번 고른다. 모집단위
+칸(`unit_attr`)을 읽는 규칙이 있는 경로는 모집단위마다 다시 계산한다(-386, D20). 내 신청 경로는
+판정 범위를 줄이지 않는다(D22·D30). 그 앞에서 0단계 걸러내기(`gate.py`, -273)를 거친다. 서류
+선별(-385)은 아직 없다. 엔진은 DB·네트워크·시계에 닿지 않는다.
 
 묶음 요청은 API 층이 공고마다 `create_detail_request` → `judge` → `build_batch_item`으로 돌린다.
 공고 하나의 예외를 그 공고만 ERROR로 바꾸고 시간 상한에서 멈추는 일이 API 층 몫이라서다.
@@ -13,9 +14,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from oinkoink_ai.judgment.applies import list_applies
 from oinkoink_ai.judgment.ask import TrackAsks, list_notice_fields_to_ask, list_track_asks
 from oinkoink_ai.judgment.bundle import NoticeBundle
 from oinkoink_ai.judgment.combine import (
+    RESULT_ORDER,
     TrackResult,
     evaluate_track_result,
     list_decisive_rule_ids,
@@ -39,7 +42,12 @@ from oinkoink_ai.judgment.contract import (
     UnitResult,
 )
 from oinkoink_ai.judgment.display import build_condition
-from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_track_rules
+from oinkoink_ai.judgment.evaluate import (
+    RuleEvaluation,
+    evaluate_track_rules,
+    list_track_rules,
+    uses_unit_attr,
+)
 from oinkoink_ai.judgment.gate import find_gate_response
 from oinkoink_ai.judgment.identify import identify_track
 from oinkoink_ai.judgment.operands import to_date
@@ -50,7 +58,17 @@ from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-ENGINE_VERSION = "0.2.0"
+ENGINE_VERSION = "0.3.0"
+
+
+@dataclass(frozen=True)
+class _UnitJudgment:
+    """모집단위 하나로 계산한 경로(-386). 모집단위 없이 계산하면 recruit_unit_id가 None이다."""
+
+    recruit_unit_id: str | None
+    ctx: JudgmentContext
+    evaluations: list[RuleEvaluation]
+    result: TrackResult
 
 
 @dataclass(frozen=True)
@@ -85,6 +103,7 @@ def judge(bundle: NoticeBundle, request: DetailRequest) -> DetailResponse:
         j.track for j in judgments if j.track.apply_track_id == (my_track_id or best_id)
     )
     best = next(j.track for j in judgments if j.track.apply_track_id == best_id)
+    ranks = {j.track.apply_track_id: j.track.rank for j in judgments}
     notice = NoticeResult(
         result=best.result,
         eligible_count=sum(u.result == "ELIGIBLE" for u in counted_track.units),
@@ -97,6 +116,7 @@ def judge(bundle: NoticeBundle, request: DetailRequest) -> DetailResponse:
         notice=notice,
         tracks=[j.track for j in judgments],
         fields_to_ask=list_notice_fields_to_ask([j.asks for j in judgments], my_track_id),
+        applies=list_applies(ctx, ranks, counted_track.apply_track_id),
     )
 
 
@@ -132,8 +152,11 @@ def build_batch_item(notice_version_id: str, response: DetailResponse) -> BatchI
 def _judge_track(ctx: JudgmentContext, apply_track: ApplyTrack) -> _TrackJudgment:
     track_id = apply_track.apply_track_id
     identification = identify_track(ctx, apply_track)
-    evaluations = evaluate_track_rules(ctx, track_id)
-    result = evaluate_track_result(evaluations)
+    unit_ids = list_track_recruit_unit_ids(ctx.extraction, track_id)
+    unit_judgments = _judge_units(ctx, track_id, unit_ids)
+    picked = _pick_unit(ctx, unit_judgments)
+    # 조건·순위·가점·물을 칸은 고른 모집단위(없으면 최선 모집단위)로 계산한 것이다
+    ctx, evaluations, result = picked.ctx, picked.evaluations, picked.result
     selection_methods = [m for m in ctx.extraction.selection_method if m.apply_track_id == track_id]
     rank = build_rank(result, evaluations, selection_methods)
     points = build_points(ctx, track_id, result, rank, selection_methods)
@@ -154,11 +177,7 @@ def _judge_track(ctx: JudgmentContext, apply_track: ApplyTrack) -> _TrackJudgmen
             )
             for g in result.groups
         ],
-        # 1차는 모집단위별 규칙(unit_attr)이 없어 모집단위 결과 = 경로 결과(D20)
-        units=[
-            UnitResult(recruit_unit_id=u, result=result.result)
-            for u in list_track_recruit_unit_ids(ctx.extraction, track_id)
-        ],
+        units=_list_unit_results(unit_judgments, unit_ids, result),
         conditions=[build_condition(e, ctx) for e in evaluations],
         fields_to_ask=asks.build(),
         rank=rank,
@@ -166,6 +185,44 @@ def _judge_track(ctx: JudgmentContext, apply_track: ApplyTrack) -> _TrackJudgmen
     )
     # 판정 기준일(EVD-04)에는 가점 규칙의 기준일도 든다
     return _TrackJudgment(track, result, asks, evaluations + points.evaluations)
+
+
+def _judge_units(ctx: JudgmentContext, track_id: str, unit_ids: list[str]) -> list[_UnitJudgment]:
+    """모집단위 칸(`unit_attr`)을 읽는 규칙이 있으면 모집단위마다, 없으면 한 번만 계산한다(D20).
+    모집단위가 없는 경로는 모집단위 없이 계산한다(그 규칙은 판정 불가)."""
+    rules = list_track_rules(ctx, track_id)
+    if not unit_ids or not any(uses_unit_attr(r.condition) for r in rules):
+        evaluations = evaluate_track_rules(ctx, track_id)
+        return [_UnitJudgment(None, ctx, evaluations, evaluate_track_result(evaluations))]
+    judgments = []
+    for unit_id in unit_ids:
+        unit_ctx = ctx.with_unit(ctx.find_recruit_unit(unit_id))
+        evaluations = evaluate_track_rules(unit_ctx, track_id)
+        judgments.append(
+            _UnitJudgment(unit_id, unit_ctx, evaluations, evaluate_track_result(evaluations))
+        )
+    return judgments
+
+
+def _pick_unit(ctx: JudgmentContext, judgments: list[_UnitJudgment]) -> _UnitJudgment:
+    """신청서에서 고른 모집단위, 없으면 결과가 가장 좋은 모집단위(같으면 공고 순서).
+    모집단위는 신청자가 고르므로 한 곳이라도 지원 가능하면 경로도 지원 가능이다(-386 질문 4)."""
+    selected = ctx.request.selected.get("recruit_unit")
+    chosen = next((j for j in judgments if j.recruit_unit_id == selected), None)
+    return chosen or min(judgments, key=lambda j: RESULT_ORDER.index(j.result.result))
+
+
+def _list_unit_results(
+    judgments: list[_UnitJudgment], unit_ids: list[str], track: TrackResult
+) -> list[UnitResult]:
+    """모집단위 결과(n/m). 모집단위마다 계산하지 않았으면 모집단위 결과 = 경로 결과(D20)."""
+    if judgments[0].recruit_unit_id is None:
+        return [UnitResult(recruit_unit_id=u, result=track.result) for u in unit_ids]
+    return [
+        UnitResult(recruit_unit_id=j.recruit_unit_id, result=j.result.result)
+        for j in judgments
+        if j.recruit_unit_id
+    ]
 
 
 def _to_contract_unit(unit: SchemaScopeUnit | None) -> ScopeUnit | None:

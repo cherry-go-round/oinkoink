@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import com.oinkoink.domain.judgment.application.RentApplicabilityService.RentApplicability;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.MissingField;
 import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
+import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Applies;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
@@ -24,8 +25,10 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
 
+import tools.jackson.databind.json.JsonMapper;
+
 /**
- * A17 임대조건 해당 여부(-299): 판정 기록의 applies 중 임대조건만, 모르는 칸은 세대원 관계로 나눈다.
+ * A17 임대조건 해당 여부(-299·-386): 판정 기록의 applies 중 임대조건만, 모르는 칸은 세대원 관계로 나눈다.
  */
 class RentApplicabilityServiceTest {
 
@@ -60,6 +63,34 @@ class RentApplicabilityServiceTest {
             7L, 10L, 0)).thenReturn(Optional.empty());
 
         assertThat(service.findRentApplicability(7L, 10L, 0)).isEmpty();
+    }
+
+    @Test
+    void engineAppliesReachAppliesToMe() {
+        // 임대조건 행은 Python 엔진(0.3.0)이 실제로 낸 값이다(행복주택 MT-02 본인 소득 미입력, 제주 U4-01 2순위).
+        // 일정 행(SI-1)은 임대조건만 고르는지 보려고 넣은 값이다
+        String json = """
+            {"status": "JUDGED", "tracks": [], "fields_to_ask": [], "applies": [
+              {"object": "RENT_CONDITION", "id": "RC-SH428-02", "applies": "UNKNOWN",
+               "missing_fields": ["monthly_income"]},
+              {"object": "RENT_CONDITION", "id": "RC-SH428-03", "applies": "UNKNOWN",
+               "missing_fields": ["monthly_income"]},
+              {"object": "RENT_CONDITION", "id": "RC-M08-rank23", "applies": "TRUE", "missing_fields": []},
+              {"object": "SCHEDULE_ITEM", "id": "SI-1", "applies": "FALSE", "missing_fields": []}]}
+            """;
+        JsonMapper jsonMapper = JudgmentJsonMapper.create();
+        AssessmentRecord record = mock(AssessmentRecord.class);
+        when(repository.findFirstByMemberIdAndNoticeVersionIdAndRuleRevisionOrderByAssessedAtDescAssessmentRecordIdDesc(
+            7L, 10L, 0)).thenReturn(Optional.of(record));
+        when(mapper.toResponse(record)).thenReturn(jsonMapper.readValue(json, JudgmentDetailResponse.class));
+        when(mapper.readRequest(record)).thenReturn(request());
+
+        Map<String, RentApplicability> result = service.findRentApplicability(7L, 10L, 0);
+
+        assertThat(result).containsOnlyKeys("RC-SH428-02", "RC-SH428-03", "RC-M08-rank23");
+        assertThat(result.get("RC-SH428-02"))
+            .isEqualTo(new RentApplicability("UNKNOWN", List.of(new MissingField("monthly_income", null))));
+        assertThat(result.get("RC-M08-rank23")).isEqualTo(new RentApplicability("TRUE", List.of()));
     }
 
     private static JudgmentDetailRequest request(Member... members) {
