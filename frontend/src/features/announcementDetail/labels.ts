@@ -842,6 +842,8 @@ export function getAreaText(exclusiveArea: number): string {
   return `전용 ${area}㎡ · 약 ${Math.round(exclusiveArea / SQUARE_METERS_PER_PYEONG)}평`;
 }
 
+const UNVERIFIED_RENT_TEXT = '확인 중';
+
 /** 값 상태 문구. 값이 있으면(PRESENT) null */
 export function getRentStatusText(status: RentValueStatus): string | null {
   switch (status) {
@@ -854,17 +856,45 @@ export function getRentStatusText(status: RentValueStatus): string | null {
     case 'INDIVIDUAL_NOTICE':
       return '추후 개별 안내';
     case 'UNVERIFIED':
-      return '확인 중';
+      return UNVERIFIED_RENT_TEXT;
   }
 }
 
-/** 임대조건 금액 한 칸. 값이 없으면 값 상태 문구를 보여 준다. 값이 있는데 금액이 null이면(전세의 월 임대료 등) '없음' */
-export function getRentAmountText(status: RentValueStatus, amount: number | null): string {
-  const statusText = getRentStatusText(status);
+type RentAmountField = 'deposit' | 'monthlyRent';
+
+const RENT_AMOUNT_FIELDS: RentAmountField[] = ['deposit', 'monthlyRent'];
+
+/**
+ * 임대조건 금액 한 칸. 값이 없으면 값 상태 문구를 보여 준다.
+ * 값이 있다는데(PRESENT) 금액이 비었으면: 전세의 월 임대료는 구조상 없어 '없음',
+ * 호별형처럼 금액 대신 시세 비율이 있으면 그 원문 표기(A17), 그 밖은 금액을 확인하지 못한 것으로 '확인 중'.
+ */
+export function getRentAmountText(row: RentConditionRow, field: RentAmountField): string {
+  const statusText = getRentStatusText(row.valueStatus);
   if (statusText) {
     return statusText;
   }
-  return amount !== null ? formatWon(amount) : '없음';
+  const amount = row[field];
+  if (amount !== null) {
+    return formatWon(amount);
+  }
+  if (row.rentStructure === 'JEONSE' && field === 'monthlyRent') {
+    return '없음';
+  }
+  return row.marketRateRatio?.sourceText ?? UNVERIFIED_RENT_TEXT;
+}
+
+/** 임대조건 한 장의 안내 줄: 값 상태 안내, 금액 칸에 보이지 않은 시세 비율, 금액 기준 단서 순. */
+export function listRentRowNotes(row: RentConditionRow): string[] {
+  const amountTexts = RENT_AMOUNT_FIELDS.map((field) => getRentAmountText(row, field));
+  const sourceText = row.marketRateRatio?.sourceText ?? null;
+  const hasUnverifiedAmount =
+    row.valueStatus === 'PRESENT' && amountTexts.includes(UNVERIFIED_RENT_TEXT);
+  return [
+    getRentStatusNote(hasUnverifiedAmount ? 'UNVERIFIED' : row.valueStatus),
+    sourceText !== null && !amountTexts.includes(sourceText) ? sourceText : null,
+    row.amountBasisNote,
+  ].filter((note): note is string => note !== null);
 }
 
 /** 값 상태별 안내 줄. 값이 있거나 해당 없음이면 null */

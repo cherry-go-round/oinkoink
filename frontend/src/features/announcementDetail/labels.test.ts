@@ -12,8 +12,37 @@ import {
   getRentStatusText,
   getScheduleDateText,
   getScheduleDeadlineText,
+  listRentRowNotes,
 } from './labels';
-import type { Comparison, RankingResponse, ScheduleEvent } from './types';
+import type { Comparison, RankingResponse, RentConditionRow, ScheduleEvent } from './types';
+
+/** 임대조건 행. 단지형 보증금·월세 행을 기본으로 필요한 칸만 바꾼다. */
+function createRentRow(overrides: Partial<RentConditionRow> = {}): RentConditionRow {
+  return {
+    rentConditionId: 'rc-test',
+    attachKind: 'HOUSE_TYPE',
+    houseType: '26A',
+    house: null,
+    trackId: null,
+    condition: null,
+    rentStructure: 'DEPOSIT_MONTHLY',
+    valueStatus: 'PRESENT',
+    exclusiveAreaM2: 26,
+    deposit: 31_200_000,
+    monthlyRent: 120_000,
+    depositBreakdown: null,
+    maxConversion: null,
+    installmentInitial: null,
+    marketRateRatio: null,
+    leaseTerm: null,
+    units: null,
+    amountBasisDate: null,
+    amountBasisNote: null,
+    conversionAvailable: false,
+    evidenceCount: 0,
+    ...overrides,
+  };
+}
 
 describe('금액·면적 표기', () => {
   it.each([
@@ -57,10 +86,64 @@ describe('값 상태 문구', () => {
     expect(getRentStatusText(status)).toBe(expected);
   });
 
-  it('값이 있으면 금액을, 금액이 null이면 없음을, 값이 없으면 상태 문구를 보인다', () => {
-    expect(getRentAmountText('PRESENT', 31_200_000)).toBe('3,120만 원');
-    expect(getRentAmountText('PRESENT', null)).toBe('없음');
-    expect(getRentAmountText('NOT_STATED', 31_200_000)).toBe('공고 미기재');
+  it('값이 있으면 금액을, 값이 없으면 상태 문구를 보인다', () => {
+    expect(getRentAmountText(createRentRow(), 'deposit')).toBe('3,120만 원');
+    expect(getRentAmountText(createRentRow(), 'monthlyRent')).toBe('12만 원');
+    expect(getRentAmountText(createRentRow({ valueStatus: 'NOT_STATED' }), 'deposit')).toBe(
+      '공고 미기재',
+    );
+  });
+
+  it('값이 있다는데 금액이 비면 전세 월세만 없음, 시세 비율이 있으면 그 표기, 그 밖은 확인 중', () => {
+    const jeonse = createRentRow({ rentStructure: 'JEONSE', monthlyRent: null });
+    expect(getRentAmountText(jeonse, 'monthlyRent')).toBe('없음');
+
+    const unitWithRatio = createRentRow({
+      monthlyRent: null,
+      marketRateRatio: { min: 0.4, max: 0.4, sourceText: '시중 시세의 40%' },
+    });
+    expect(getRentAmountText(unitWithRatio, 'deposit')).toBe('3,120만 원');
+    expect(getRentAmountText(unitWithRatio, 'monthlyRent')).toBe('시중 시세의 40%');
+
+    const unknown = createRentRow({ deposit: null, monthlyRent: null });
+    expect(getRentAmountText(unknown, 'deposit')).toBe('확인 중');
+    expect(getRentAmountText(unknown, 'monthlyRent')).toBe('확인 중');
+    expect(
+      getRentAmountText(createRentRow({ rentStructure: 'JEONSE', deposit: null }), 'deposit'),
+    ).toBe('확인 중');
+  });
+});
+
+describe('임대조건 안내 줄', () => {
+  it('금액을 확인하지 못한 칸이 있으면 미확인 안내를 붙인다', () => {
+    const row = createRentRow({
+      deposit: null,
+      monthlyRent: null,
+      amountBasisNote: '첨부 공급가능주택 목록 참조',
+    });
+    expect(listRentRowNotes(row)).toEqual([
+      '금액을 확인하지 못했어요. 공고문에서 확인해 주세요.',
+      '첨부 공급가능주택 목록 참조',
+    ]);
+  });
+
+  it('시세 비율을 금액 칸에 보였으면 안내 줄에서 빼고, 아니면 안내 줄에 둔다', () => {
+    const ratio = { min: 0.4, max: 0.4, sourceText: '시중 시세의 40%' };
+    expect(listRentRowNotes(createRentRow({ monthlyRent: null, marketRateRatio: ratio }))).toEqual(
+      [],
+    );
+    expect(listRentRowNotes(createRentRow({ marketRateRatio: ratio }))).toEqual([
+      '시중 시세의 40%',
+    ]);
+  });
+
+  it('값 상태 안내와 전세 월세 없음은 지금처럼 보인다', () => {
+    expect(listRentRowNotes(createRentRow({ valueStatus: 'NOT_STATED' }))).toEqual([
+      '공고문에 금액이 없어요. 공급기관에 확인해 주세요.',
+    ]);
+    expect(listRentRowNotes(createRentRow({ rentStructure: 'JEONSE', monthlyRent: null }))).toEqual(
+      [],
+    );
   });
 });
 
