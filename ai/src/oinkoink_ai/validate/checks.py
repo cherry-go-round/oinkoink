@@ -3,6 +3,7 @@
 `create_bundle_validator(documents)`가 돌려주는 함수를 worker(229)·테스트가
 226 `extract_rules(validate=...)`에 넘긴다. 실패가 있으면 그 묶음만 1회 재추출한다.
 - ③ 숫자·날짜가 근거 원문에 없음 → NO_EVIDENCE. 날짜 const가 ISO 형식이 아님 → SCHEMA_INVALID
+- 기간 「N년·N개월 이내」를 `<=`·`between`으로 씀(생년월일 밖 날짜의 기간) → SCHEMA_INVALID(-308)
 - ⑦ 본문 조항·항목을 근거로 쓴 객체도 unextracted 기록도 없음 → NOT_COVERED(사유 코드 아님)
 - ⑧ 계층 묶음인데 규칙의 신청 경로 표기가 다른 계층 → OUT_OF_SCOPE(사유 코드 아님)
 - 세대범위 구성원이 HOUSEHOLD_MEMBER뿐(본인 없음) → HOUSEHOLD_ONLY(사유 코드 아님)
@@ -10,7 +11,8 @@
 """
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from typing import Any
 
 from oinkoink_ai.extract.bundles import Bundle, SourceDocument
 from oinkoink_ai.extract.convert import BUNDLE_TARGET, ConvertedBundle, ObjectFailure
@@ -43,6 +45,10 @@ MISSING_SUPPLY = "MISSING_SUPPLY"
 HOUSEHOLD_ONLY = "HOUSEHOLD_ONLY"
 # 공급 호수 문장. "101동 1203호" 같은 주소는 앞에 총·공급·모집 낱말이 없어 걸리지 않는다
 _SUPPLY_COUNT = re.compile(r"(?:총|공급|모집)[^\n\d]{0,15}\d[\d,]*\s*(?:호|세대)")
+# 기간 「N년·N개월 이내」는 date_diff < N(만 N년이 되기 전)이다(-308). 나이는 생년월일에서 재고
+# 「만 39세 이하」처럼 <=가 맞아서 기간 검사에서 뺀다
+PERIOD_UNITS = ("years", "months")
+AGE_FIELDS = ("birth_date",)
 MIN_COVER_CHARS = 20  # 이보다 짧은 본문 조항("○ 일반공급" 같은 제목성 줄)은 빠뜨림 검사에서 뺀다
 # 계층 이름 → 그 계층 안의 신청 경로 이름. 묶음 경로에 계층이 하나 있으면 다른 계층 이름만 단 규칙을
 # 섞인 것으로 본다(PoC 154, SH B33 신혼부부 묶음의 대학생 배점 규칙)
@@ -122,6 +128,7 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
             *validate_coverage(converted, bundle, index),
             *validate_tiers(converted, bundle),
             *validate_household_scopes(converted),
+            *validate_period_direction(converted),
         ]
 
     return validate
@@ -328,6 +335,61 @@ def validate_household_scopes(converted: ConvertedBundle) -> list[ObjectFailure]
             )
             failures.append(ObjectFailure(key, HOUSEHOLD_ONLY, detail))
     return failures
+
+
+def validate_period_direction(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """기간 「N년·N개월 이내」를 만 N년 되는 날까지 통과시키게 쓴 규칙(-308).
+
+    `date_diff`(years·months)를 `<=`로 비교하거나 `between`으로 위 끝을 포함하면, 공고 예시
+    「2019.4.22. 이후 혼인」(공고일 2026.4.21)과 달리 정확히 7년인 날도 통과한다(평가셋 LDJ-05).
+    생년월일에서 잰 나이는 뺀다. 원문이 정말 「N년 이하」라 재추출 뒤에도 남으면 UNRESOLVED가 되어
+    엔진이 「지원 가능」을 내지 않는다.
+    """
+    failures = []
+    detail = (
+        "기간 「N년·N개월 이내」는 date_diff < N으로 쓴다(만 N년이 되기 전). "
+        "<=·between이면 만 N년이 되는 날도 통과한다. "
+        "「N년 이상 M년 이내」는 >= N과 < M을 all로 묶는다"
+    )
+    for rule in converted.rules:
+        dumped = rule.model_dump(mode="json", by_alias=True)
+        if any(_is_inclusive_period(node) for node in _iter_nodes(dumped["condition"])):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def _iter_nodes(tree: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(tree, dict):
+        yield tree
+        for value in tree.values():
+            yield from _iter_nodes(value)
+    elif isinstance(tree, list):
+        for value in tree:
+            yield from _iter_nodes(value)
+
+
+def _is_inclusive_period(node: dict[str, Any]) -> bool:
+    match node:
+        case {"cmp": "<=", "left": left}:
+            return _is_period(left)
+        case {"cmp": ">=", "right": right}:
+            return _is_period(right)
+        case {"between": target}:
+            return _is_period(target)
+    return False
+
+
+def _is_period(operand: Any) -> bool:
+    """생년월일 밖의 사람 날짜에서 잰 years·months 날짜 차."""
+    if not isinstance(operand, dict) or not isinstance(operand.get("date_diff"), dict):
+        return False
+    diff = operand["date_diff"]
+    start = diff.get("from")
+    if diff.get("unit") not in PERIOD_UNITS or not isinstance(start, dict):
+        return False
+    name = start.get("user") or start.get("member")
+    return isinstance(name, str) and name not in AGE_FIELDS
 
 
 def list_used_clause_ids(

@@ -232,3 +232,42 @@ def test_table_without_unit_note_is_not_converted(
     failures = _check(case, _asset_table_output(make_rule, make_output, 345000000))
 
     assert [(f.target_key, f.reason) for f in failures] == [("LT1", FailureReason.NO_EVIDENCE)]
+
+
+def _period_rule(make_rule, condition):
+    return make_rule(key="R4", topic_code="OTHER_PERIOD", condition_json=json.dumps(condition))
+
+
+def _diff(field, unit="years"):
+    return {"date_diff": {"from": {"user": field}, "to": {"notice": "notice_date"}, "unit": unit}}
+
+
+def _period_failures(case, make_rule, make_output, condition):
+    failures = _check(case, make_output(make_rule(), _period_rule(make_rule, condition)))
+    return [(f.target_key, f.reason) for f in failures if "N년·N개월 이내" in f.detail]
+
+
+def test_inclusive_period_asks_retry(condition_case, make_rule, make_output) -> None:
+    """기간 「N년 이내」를 <=·between으로 쓰면 재추출한다(-308). 만 N년인 날도 통과하기 때문이다."""
+    inclusive = [
+        {"cmp": "<=", "left": _diff("graduation_or_dropout_date"), "right": {"const": 2}},
+        {"cmp": ">=", "left": {"const": 2}, "right": _diff("marriage_date")},
+        {"between": _diff("marriage_date", "months"), "min": {"const": 0}, "max": {"const": 3}},
+        {"any": [{"all": [{"cmp": "<=", "left": _diff("marriage_date"), "right": {"const": 2}}]}]},
+    ]
+    for condition in inclusive:
+        assert _period_failures(condition_case, make_rule, make_output, condition) == [
+            ("R4", FailureReason.SCHEMA_INVALID)
+        ], condition
+
+
+def test_strict_period_age_and_days_pass(condition_case, make_rule, make_output) -> None:
+    """< N 기간, 생년월일에서 잰 나이(「만 39세 이하」), 「N년 이상」, 일 단위는 걸리지 않는다."""
+    passing = [
+        {"cmp": "<", "left": _diff("graduation_or_dropout_date"), "right": {"const": 2}},
+        {"cmp": "<=", "left": _diff("birth_date"), "right": {"const": 3}},
+        {"cmp": ">=", "left": _diff("marriage_date"), "right": {"const": 2}},
+        {"cmp": "<=", "left": _diff("marriage_date", "days"), "right": {"const": 3}},
+    ]
+    for condition in passing:
+        assert _period_failures(condition_case, make_rule, make_output, condition) == [], condition

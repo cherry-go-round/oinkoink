@@ -2,6 +2,9 @@
 
 출력은 10/28 Sonnet 5.5 호출 그대로다. 검증을 켜도 재추출 판단이 기록 때와 같아서(B04·B06 1회,
 B07 2회) 기록된 응답만으로 끝까지 돈다. 결과는 결과 문서 227 4절과 같다.
+
+기간 방향 검사(-308)는 기록 뒤에 생겼다. 기록의 졸업 2년 규칙이 옛 표기(`<= 2`)라 그 검사를 켜면
+기록에 없는 재추출을 부르므로, 재생에서는 빼고 따로 확인한다(`test_old_period_writing_is_caught`).
 """
 
 import json
@@ -14,6 +17,7 @@ from oinkoink_ai.extract import extract_rules
 from oinkoink_ai.extract.llm_models import LLMExtraction
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
+from oinkoink_ai.validate.checks import validate_period_direction
 
 OUTPUTS = Path(__file__).parents[1] / "fixtures" / "llm_outputs"
 NV = "NV-M08-1"
@@ -40,7 +44,12 @@ class ReplayLLM:
 @pytest.fixture(scope="module")
 def reports(jeju_bundles, jeju_documents):
     by_id = {b.bundle_id: b for b in jeju_bundles}
-    validate = create_bundle_validator(jeju_documents)
+    validate_all = create_bundle_validator(jeju_documents)
+
+    def validate(converted, bundle):
+        period = validate_period_direction(converted)
+        return [f for f in validate_all(converted, bundle) if f not in period]
+
     index = ClauseIndex(jeju_documents)
     out = {}
     for path in [OUTPUTS / f"jeju-youth-purchase-{b}.json" for b in ("B04", "B06", "B07")]:
@@ -87,3 +96,12 @@ def test_count_boundary_rewritten_by_llm_is_caught(reports) -> None:
         "숫자 11 이(가) 근거 원문에 없음(단위 환산 포함)",
         "숫자 23 이(가) 근거 원문에 없음(단위 환산 포함)",
     ]
+
+
+def test_old_period_writing_is_caught(reports) -> None:
+    """기록의 졸업 2년 규칙(B04, `<= 2`)은 -308 기간 방향 검사에 걸린다(지금 지시는 `< 2`)."""
+    rules = reports["B04"][0].rules
+    caught = validate_period_direction(SimpleNamespace(rules=rules, keys={}))
+
+    assert len(caught) == 1
+    assert caught[0].reason == FailureReason.SCHEMA_INVALID
