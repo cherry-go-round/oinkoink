@@ -1,5 +1,6 @@
 // 판정 코드를 화면 문구로 바꾼다. API는 코드만 주고 문장은 FE가 만든다(명세 v0.3).
 
+import type { AgencyCode } from '@/features/announcements/types';
 import { getDayDiff, type DateKey } from '@/utils/date';
 
 import type {
@@ -12,6 +13,7 @@ import type {
   DepositConversionRule,
   EligibilityCondition,
   MissingField,
+  NoticeFile,
   RankingResponse,
   RentCondition,
   RentConditionRow,
@@ -744,6 +746,48 @@ export function getScheduleDeadlineText(event: ScheduleEvent, today: DateKey): s
     return event.end.time ? `오늘 ${event.end.time} 마감` : '오늘 마감';
   }
   return `마감 D-${dayDiff}`;
+}
+
+// ── 공고 정보 탭(-347) ──
+
+/** 공급기관 이름과 홈페이지. API에 없어 FE가 기관 코드로 고정해 둔다. */
+const AGENCY_INFO: Record<AgencyCode, { fullName: string; homepageUrl: string }> = {
+  LH: { fullName: '한국토지주택공사', homepageUrl: 'https://www.lh.or.kr' },
+  SH: { fullName: '서울주택도시공사', homepageUrl: 'https://www.i-sh.co.kr' },
+  GH: { fullName: '경기주택도시공사', homepageUrl: 'https://www.gh.or.kr' },
+};
+
+export function getAgencyInfo(agency: AgencyCode): { fullName: string; homepageUrl: string } {
+  return AGENCY_INFO[agency];
+}
+
+const NOTICE_FILE_KIND_NAMES: Record<NoticeFile['kind'], string | null> = {
+  NOTICE: '공고문',
+  APPENDIX: '별표',
+  QNA: 'Q&A',
+  CHANGE_NOTE: '변경 안내',
+  HOUSE_LIST: '주택목록',
+  FORM: '양식',
+  OTHER: null,
+};
+
+/** 첨부 줄 이름. 종류로 FE가 붙이고, 기타면 기관 라벨 → 파일명 순으로 쓴다. */
+export function getNoticeFileName(file: NoticeFile): string {
+  return NOTICE_FILE_KIND_NAMES[file.kind] ?? file.categoryLabel ?? file.fileName;
+}
+
+/** 첨부 줄 설명. 예: 'PDF · 현재 버전 · 2026.10.02', 'XLSX · 내려받기', 'PDF · 기관 사이트에서 열기' */
+export function getNoticeFileDescription(file: NoticeFile, noticeDate: DateKey | null): string {
+  switch (file.openAction) {
+    case 'PDF_VIEWER':
+      return noticeDate
+        ? `${file.format} · 현재 버전 · ${formatDotDate(noticeDate)}`
+        : `${file.format} · 현재 버전`;
+    case 'DOWNLOAD':
+      return `${file.format} · 내려받기`;
+    case 'EXTERNAL_LINK':
+      return `${file.format} · 기관 사이트에서 열기`;
+  }
 }
 
 // ── 주택 탭·주택 상세(-198) ──

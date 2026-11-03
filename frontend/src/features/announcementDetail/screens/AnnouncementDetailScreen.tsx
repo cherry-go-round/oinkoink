@@ -20,6 +20,7 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { getFileAccess } from '../api';
 import { AnalysisHeroCard } from '../components/AnalysisHeroCard';
 import { AnalysisStatePanel } from '../components/AnalysisStatePanel';
 import { AnnouncementSummarySection } from '../components/AnnouncementSummarySection';
@@ -28,7 +29,7 @@ import { JourneyArea } from '../components/JourneyArea';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { NoMatchConfirmDialog } from '../components/NoMatchConfirmDialog';
 import { HousingTab } from '../components/housing/HousingTab';
-import { NoticeInfoTab } from '../components/noticeInfo/NoticeInfoTab';
+import { NoticeInfoTab, type NoticeFileTarget } from '../components/noticeInfo/NoticeInfoTab';
 import { ScheduleTab } from '../components/schedule/ScheduleTab';
 import { StickyTrackBar } from '../components/StickyTrackBar';
 import { Toast } from '../components/Toast';
@@ -137,6 +138,32 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
     router.push({ pathname: '/documents/[documentId]', params: { documentId } });
   }
 
+  /**
+   * 첨부를 연다(A10 `openAction`). PDF는 원문 뷰어, 내려받기는 열 때마다 A9로 새 서명 주소를 받아 연다.
+   * 서명 주소로 열 수 없거나 서버가 파일을 받지 못했으면 기관 원문을 연다.
+   */
+  async function handleNoticeFileOpen(file: NoticeFileTarget) {
+    if (file.openAction === 'PDF_VIEWER') {
+      handleDocumentOpen(file.fileId);
+      return;
+    }
+    if (file.openAction === 'EXTERNAL_LINK') {
+      handleLinkOpen(file.sourceUrl);
+      return;
+    }
+    try {
+      const access = await getFileAccess(file.fileId);
+      if (access.available && access.url) {
+        handleLinkOpen(access.url);
+        return;
+      }
+      setLinkErrorMessage('앱에서 열 수 없는 파일이에요. 기관 원문으로 열게요');
+      handleLinkOpen(access.sourceUrl);
+    } catch {
+      setLinkErrorMessage('파일을 열지 못했어요. 다시 시도해 주세요');
+    }
+  }
+
   // 기관 페이지·내려받기는 외부 브라우저로 연다(웹에서는 새 탭).
   function handleLinkOpen(url: string) {
     Linking.openURL(url).catch(() => setLinkErrorMessage('페이지를 열지 못했어요'));
@@ -228,7 +255,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const noticeTabContent = noticeInfo ? (
     <NoticeInfoTab
       info={noticeInfo}
-      onDocumentOpen={handleDocumentOpen}
+      onFileOpen={handleNoticeFileOpen}
       onLinkOpen={handleLinkOpen}
     />
   ) : noticeInfoRequest.error ? (

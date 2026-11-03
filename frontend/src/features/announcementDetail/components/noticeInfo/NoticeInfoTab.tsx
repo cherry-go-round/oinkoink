@@ -4,13 +4,17 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import type { NoticeAttachment, NoticeInfo } from '../../types';
+import { getAgencyInfo, getNoticeFileDescription, getNoticeFileName } from '../../labels';
+import type { NoticeFile, NoticeInfo } from '../../types';
+
+/** 첨부 하나를 여는 데 필요한 값. 원본 파일 줄도 같은 모양으로 넘긴다. */
+export type NoticeFileTarget = Pick<NoticeFile, 'fileId' | 'openAction' | 'sourceUrl'>;
 
 interface NoticeInfoTabProps {
   info: NoticeInfo;
-  /** 앱 원문 화면으로 연다(PDF 계열) */
-  onDocumentOpen: (documentId: string) => void;
-  /** 외부 브라우저로 연다(기관 페이지·내려받기) */
+  /** 첨부를 연다. 열기 방식(`openAction`)에 따라 원문 뷰어·내려받기·기관 원문으로 연다 */
+  onFileOpen: (file: NoticeFileTarget) => void;
+  /** 외부 브라우저로 연다(기관 페이지) */
   onLinkOpen: (url: string) => void;
 }
 
@@ -18,47 +22,61 @@ interface LinkRow {
   key: string;
   title: string;
   description: string | null;
+  /** 원본 파일 같은 보조 줄이면 들여 쓴다 */
+  isSubRow?: boolean;
   /** 누를 수 없으면 null */
   onPress: (() => void) | null;
 }
 
-/** 공고 정보 탭(Figma `385:354`): 공고 정보 카드와 원문·첨부파일 목록. */
-export function NoticeInfoTab({ info, onDocumentOpen, onLinkOpen }: NoticeInfoTabProps) {
+/**
+ * 공고 정보 탭(Figma `385:354`): 공고 정보 카드(A14·A10)와 원문·첨부파일 목록(A10).
+ * 모집지역·문의처·유의사항은 API에 칸이 없어 두지 않는다(-347). 이전 버전 공고문은 정정 이력(-246)에서 다룬다.
+ */
+export function NoticeInfoTab({ info, onFileOpen, onLinkOpen }: NoticeInfoTabProps) {
+  const { summary, files } = info;
+  const agencyInfo = getAgencyInfo(summary.agency);
   const infoRows: { label: string; value: string }[] = [
-    { label: '공급기관', value: info.agencyName },
-    { label: '공급유형', value: info.supplyTypeName },
-    { label: '공고일', value: info.noticeDate },
-    { label: '모집지역', value: info.regionSummary },
+    { label: '공급기관', value: `${summary.agency} ${agencyInfo.fullName}` },
+    { label: '공급유형', value: summary.supplyTypeName ?? '확인 중' },
+    {
+      label: '공고일',
+      value: files.noticeDate ? files.noticeDate.replaceAll('-', '.') : '공고일 미확인',
+    },
     {
       label: '전체 모집호수',
       value:
-        info.totalHouseCount !== null
-          ? `${info.totalHouseCount.toLocaleString()}호`
-          : '공고 미기재',
+        summary.totalUnits !== null ? `${summary.totalUnits.toLocaleString()}호` : '공고 미기재',
     },
-    { label: '문의처', value: info.contactPhone ?? '공고 미기재' },
   ];
 
-  function getAttachmentPress(attachment: NoticeAttachment): (() => void) | null {
-    if (attachment.openMode === 'VIEWER' && attachment.documentId) {
-      const { documentId } = attachment;
-      return () => onDocumentOpen(documentId);
+  const { applyUrl } = summary;
+  const fileRows: LinkRow[] = files.files.flatMap((file) => {
+    const rows: LinkRow[] = [
+      {
+        key: file.fileId,
+        title: getNoticeFileName(file),
+        description: getNoticeFileDescription(file, files.noticeDate),
+        onPress: () => onFileOpen(file),
+      },
+    ];
+    const { originalFile } = file;
+    if (originalFile) {
+      rows.push({
+        key: `${file.fileId}-original`,
+        title: `원본(${originalFile.format}) 받기`,
+        description: null,
+        isSubRow: true,
+        onPress: () => onFileOpen(originalFile),
+      });
     }
-    if (attachment.openMode === 'DOWNLOAD' && attachment.downloadUrl) {
-      const { downloadUrl } = attachment;
-      return () => onLinkOpen(downloadUrl);
-    }
-    return null;
-  }
-
-  const { agencyHomepageUrl, applyUrl } = info;
-  const previousDocumentId = info.previousNoticeDocumentIds[0] ?? null;
+    return rows;
+  });
   const linkRows: LinkRow[] = [
     {
       key: 'homepage',
       title: '공급기관 홈페이지',
-      description: `${info.agencyName} ${info.agencyFullName}`,
-      onPress: agencyHomepageUrl ? () => onLinkOpen(agencyHomepageUrl) : null,
+      description: `${summary.agency} ${agencyInfo.fullName}`,
+      onPress: () => onLinkOpen(agencyInfo.homepageUrl),
     },
     {
       key: 'apply',
@@ -66,24 +84,13 @@ export function NoticeInfoTab({ info, onDocumentOpen, onLinkOpen }: NoticeInfoTa
       description: null,
       onPress: applyUrl ? () => onLinkOpen(applyUrl) : null,
     },
-    ...info.attachments.map((attachment) => ({
-      key: attachment.id,
-      title: attachment.title,
-      description: attachment.description,
-      onPress: getAttachmentPress(attachment),
-    })),
+    ...fileRows,
     {
       key: 'corrections',
       title: '정정 내역',
-      description: info.correctionCount > 0 ? `정정 ${info.correctionCount}회` : '정정 없음',
+      description: summary.corrected ? '정정 있음' : '정정 없음',
       // TODO(S15P31A303-214): 정정 요약(09-1)이 생기면 연다.
       onPress: null,
-    },
-    {
-      key: 'previous',
-      title: '이전 버전 공고문',
-      description: previousDocumentId ? null : '이전 버전 없음',
-      onPress: previousDocumentId ? () => onDocumentOpen(previousDocumentId) : null,
     },
   ];
 
@@ -112,12 +119,18 @@ export function NoticeInfoTab({ info, onDocumentOpen, onLinkOpen }: NoticeInfoTa
               onPress={row.onPress ?? undefined}
               style={({ pressed }) => [
                 styles.linkRow,
-                index > 0 && styles.linkRowDivider,
+                index > 0 && !row.isSubRow && styles.linkRowDivider,
+                row.isSubRow && styles.linkSubRow,
                 pressed && styles.linkRowPressed,
               ]}
             >
               <View style={styles.linkText}>
-                <Text style={[styles.linkTitle, !row.onPress && styles.linkTitleDisabled]}>
+                <Text
+                  style={[
+                    row.isSubRow ? styles.linkSubTitle : styles.linkTitle,
+                    !row.onPress && styles.linkTitleDisabled,
+                  ]}
+                >
                   {row.title}
                 </Text>
                 {row.description ? (
@@ -180,6 +193,14 @@ const styles = StyleSheet.create({
   linkRowDivider: {
     borderTopWidth: 1,
     borderTopColor: colors.divider,
+  },
+  linkSubRow: {
+    paddingTop: 0,
+    paddingLeft: spacing[24],
+  },
+  linkSubTitle: {
+    ...textStyles.caption12Medium,
+    color: colors.textAccent,
   },
   linkRowPressed: {
     backgroundColor: colors.bgSubtle,
