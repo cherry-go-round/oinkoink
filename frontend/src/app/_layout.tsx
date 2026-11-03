@@ -29,7 +29,7 @@ export default function RootLayout() {
  * - 로그인 전: 시작·로그인·가입(H0~H2)
  * - 로그인 직후 온보딩 대기: 온보딩 첫 화면 → '홈으로'를 누르면 Home
  * - 로그인: 탭과 공고 상세·원문 뷰어
- * 개발용 화면(dev/)은 로그인과 상관없이 연다.
+ * 개발용 화면(dev/)과 카카오 로그인 콜백(웹)은 로그인과 상관없이 연다.
  */
 function RootNavigator() {
   const { status, isOnboardingPending } = useAuth();
@@ -66,6 +66,7 @@ function RootNavigator() {
         <Stack.Screen name="announcements/[id]/houses/[unitId]" />
         <Stack.Screen name="documents/[documentId]" />
       </Stack.Protected>
+      <Stack.Screen name="auth/kakao/callback" />
       <Stack.Screen name="dev/evidence" />
     </Stack>
   );

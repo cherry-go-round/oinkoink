@@ -18,6 +18,13 @@ import {
   findMockNoticeList,
   mockNoticeFilterOptions,
 } from '@/features/announcements/mocks';
+import {
+  DEFAULT_MOCK_LOGIN_SCENARIO,
+  isMockLoginScenarioKey,
+  mockLoginScenarios,
+  mockTokens,
+} from '@/features/auth/mocks';
+import type { KakaoLoginRequest } from '@/features/auth/types';
 
 import type { ApiQuery } from '../client';
 
@@ -36,6 +43,27 @@ interface MockRoute {
 // 공고 상세 A1~A4·A6과 A9·A10·A14~A17은 화면 목 데이터(features/announcementDetail/mocks.ts)를 그대로 쓴다.
 // `:이름` 자리가 앞의 고정 경로(/notices/count 등)를 가리지 않도록 고정 경로를 먼저 둔다.
 const MOCK_ROUTES: MockRoute[] = [
+  // 인증. mock 모드에서는 카카오 화면을 열지 않고 인가 코드 자리에 목 시나리오 이름을 보낸다(features/auth/mocks.ts).
+  {
+    method: 'GET',
+    pattern: '/auth/kakao/authorize-url',
+    data: { url: 'https://kauth.kakao.com/oauth/authorize?response_type=code' },
+  },
+  {
+    method: 'POST',
+    pattern: '/auth/kakao/login',
+    data: (_params: Record<string, string>, body: unknown) => {
+      const { authorizationCode } = body as KakaoLoginRequest;
+      const scenario = isMockLoginScenarioKey(authorizationCode)
+        ? authorizationCode
+        : DEFAULT_MOCK_LOGIN_SCENARIO;
+      return mockLoginScenarios[scenario].response;
+    },
+  },
+  { method: 'POST', pattern: '/auth/signup', data: mockTokens },
+  { method: 'POST', pattern: '/auth/token/refresh', data: mockTokens },
+  // 로그아웃은 응답에 data가 없다. undefined는 "mock 없음"이라 null로 둔다.
+  { method: 'POST', pattern: '/auth/logout', data: null },
   // 공고 목록 A11~A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
   {
     method: 'GET',

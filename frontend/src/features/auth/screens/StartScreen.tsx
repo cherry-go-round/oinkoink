@@ -10,6 +10,7 @@ import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
+import { getAuthErrorMessage } from '../errorMessages';
 import { useAuth } from '../hooks/useAuth';
 import { requestKakaoAuthorizationCode } from '../kakaoAuthorization';
 import { DEFAULT_MOCK_LOGIN_SCENARIO, type MockLoginScenarioKey } from '../mocks';
@@ -45,8 +46,10 @@ export function StartScreen() {
       if (status === 'SIGNUP_REQUIRED') {
         router.push('/signup');
       }
-    } catch {
-      setErrorMessage('로그인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    } catch (error) {
+      setErrorMessage(
+        getAuthErrorMessage(error, '로그인하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+      );
     } finally {
       setIsLoggingIn(false);
     }

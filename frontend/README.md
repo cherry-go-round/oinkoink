@@ -27,6 +27,8 @@ Metro가 뜨면 QR 코드를 Android 기기의 **Expo Go** 앱으로 찍는다. 
 
 에뮬레이터로 보려면 Android Studio에서 AVD를 하나 만들고 `ANDROID_HOME`을 설정한 뒤 Metro 화면에서 `a`를 누른다.
 
+`.env.example` 그대로면 개발 서버(`https://oinkoink.kr/api`)에 붙는다. 카카오 로그인은 콜백 페이지를 로컬 Metro(`localhost:8081`)가 띄우므로, 에뮬레이터나 USB로 연결한 기기에서 `adb reverse tcp:8081 tcp:8081`을 실행한 뒤 확인한다. 웹 브라우저는 서버 CORS 때문에 실 API를 부를 수 없어 `EXPO_PUBLIC_USE_MOCK=true`로 본다.
+
 ### Expo Go와 development build
 
 | 방법              | 쓸 수 있을 때                               | 명령                                  |

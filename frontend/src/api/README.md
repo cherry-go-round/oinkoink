@@ -2,12 +2,12 @@
 
 백엔드와 통신하는 공통 코드를 둔다.
 
-| 파일           | 역할                                                                                                                                                                                                                              |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.ts`    | **실 API 주소·mock 전환 설정을 모으는 한 곳.** `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_USE_MOCK`을 읽는다                                                                                                                             |
-| `client.ts`    | `requestApi(method, path, options)`. 기본 주소 붙이기, `Authorization: Bearer` 토큰, 백엔드 응답 껍데기(`{ success, data, error }`)에서 `data` 꺼내기, 실패를 `ApiError`(status·code·message)로 바꾸기, mock 모드면 JSON 돌려주기 |
-| `authToken.ts` | 로그인 토큰 보관. Access 토큰은 메모리, Refresh 토큰은 기기 저장(`tokenStorage.ts`: SecureStore, 웹은 `tokenStorage.web.ts`: localStorage)                                                                                        |
-| `mocks/`       | mock 모드의 경로별 응답(`data` 부분만)과 경로 표(`mocks/index.ts`). 경로 값마다 응답이 다르면 `:이름` 값을 받는 함수로 둔다(예: A3 `:assessmentId`)                                                                               |
+| 파일           | 역할                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config.ts`    | **실 API 주소·mock 전환 설정을 모으는 한 곳.** `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_USE_MOCK`을 읽는다                                                                                                                                                                                                                                                                                                       |
+| `client.ts`    | `requestApi(method, path, options)`. 기본 주소 붙이기, `Authorization: Bearer` 토큰, 백엔드 응답 껍데기(`{ success, data, error }`)에서 `data` 꺼내기, 실패를 `ApiError`(status·code·message)로 바꾸기, mock 모드면 JSON 돌려주기. `data`가 없는 응답(로그아웃)은 `requestApiWithoutData`. `/auth/` 밖의 요청이 401이면 Refresh 토큰으로 한 번 재발급해 다시 보내고, 재발급까지 거절되면 세션 만료를 알린다 |
+| `authToken.ts` | 로그인 토큰 보관. Access 토큰은 메모리, Refresh 토큰은 기기 저장(`tokenStorage.ts`: SecureStore, 웹은 `tokenStorage.web.ts`: localStorage)                                                                                                                                                                                                                                                                  |
+| `mocks/`       | mock 모드의 경로별 응답(`data` 부분만)과 경로 표(`mocks/index.ts`). 경로 값마다 응답이 다르면 `:이름` 값을 받는 함수로 둔다(예: A3 `:assessmentId`)                                                                                                                                                                                                                                                         |
 
 ## 실 API로 바꾸기
 

@@ -11,6 +11,7 @@ import { textStyles } from '@/theme/typography';
 
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { TermAgreementList } from '../components/TermAgreementList';
+import { getAuthErrorMessage, isSignupTokenInvalid } from '../errorMessages';
 import { useAuth } from '../hooks/useAuth';
 import { requestKakaoAuthorizationCode } from '../kakaoAuthorization';
 import { type MockLoginScenarioKey } from '../mocks';
@@ -62,8 +63,12 @@ export function SignupScreen() {
         }
       }
       await signup(agreedTermIds);
-    } catch {
-      setErrorMessage('가입하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    } catch (error) {
+      // 가입용 토큰이 만료되었으면 버려서 다음에 누를 때 카카오 로그인부터 다시 하게 한다.
+      if (isSignupTokenInvalid(error)) {
+        cancelSignup();
+      }
+      setErrorMessage(getAuthErrorMessage(error, '가입하지 못했어요. 잠시 후 다시 시도해 주세요.'));
     } finally {
       setIsSubmitting(false);
     }
