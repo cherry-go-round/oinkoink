@@ -40,8 +40,8 @@ class OpenApiDocumentationTest {
         JsonNode paths = document.path("paths");
         // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)
         // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
-        // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247)
-        assertThat(paths.size()).isEqualTo(26);
+        // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399)
+        assertThat(paths.size()).isEqualTo(27);
         assertThat(paths.path("/api/me/home/schedules").path("get").path("summary").asString())
             .isEqualTo("홈 공고 일정(A21)");
         assertThat(paths.path("/api/notices/{noticeId}/jeonse-estimate")
@@ -84,6 +84,8 @@ class OpenApiDocumentationTest {
             .isEqualTo("카카오 로그인 주소");
         assertThat(paths.path("/api/auth/kakao/login").path("post").path("summary").asString())
             .isEqualTo("카카오 로그인");
+        assertThat(paths.path("/api/auth/login").path("post").path("summary").asString())
+            .isEqualTo("아이디·비밀번호 로그인");
         assertThat(paths.has("/api/auth/token/refresh")).isTrue();
         assertThat(paths.has("/api/auth/logout")).isTrue();
         assertThat(paths.path("/api/auth/signup").path("post").path("summary").asString()).isEqualTo("회원가입");

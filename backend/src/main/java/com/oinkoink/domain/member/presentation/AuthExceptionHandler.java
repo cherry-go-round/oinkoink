@@ -11,6 +11,7 @@ import com.oinkoink.domain.member.application.AuthProviderUnavailableException;
 import com.oinkoink.domain.member.application.InvalidRefreshTokenException;
 import com.oinkoink.domain.member.application.InvalidSignupTokenException;
 import com.oinkoink.domain.member.application.KakaoLoginFailedException;
+import com.oinkoink.domain.member.application.PasswordLoginFailedException;
 import com.oinkoink.domain.member.application.RequiredTermsNotAgreedException;
 import com.oinkoink.domain.member.application.UnknownTermException;
 import com.oinkoink.global.error.ApiError;
@@ -31,6 +32,13 @@ public class AuthExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleKakaoLoginFailed(KakaoLoginFailedException exception,
         HttpServletRequest request) {
         return respond("KAKAO_LOGIN_FAILED", "카카오 로그인에 실패했습니다. 다시 시도해 주세요.",
+            HttpStatus.UNAUTHORIZED, request, exception);
+    }
+
+    @ExceptionHandler(PasswordLoginFailedException.class)
+    public ResponseEntity<ApiResponse<Void>> handlePasswordLoginFailed(PasswordLoginFailedException exception,
+        HttpServletRequest request) {
+        return respond("LOGIN_FAILED", "아이디 또는 비밀번호가 일치하지 않습니다.",
             HttpStatus.UNAUTHORIZED, request, exception);
     }
 

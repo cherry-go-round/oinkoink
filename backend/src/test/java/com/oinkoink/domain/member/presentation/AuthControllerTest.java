@@ -21,6 +21,7 @@ import com.oinkoink.domain.member.application.AuthService;
 import com.oinkoink.domain.member.application.InvalidRefreshTokenException;
 import com.oinkoink.domain.member.application.InvalidSignupTokenException;
 import com.oinkoink.domain.member.application.KakaoLoginFailedException;
+import com.oinkoink.domain.member.application.PasswordLoginFailedException;
 import com.oinkoink.domain.member.application.RequiredTermsNotAgreedException;
 import com.oinkoink.domain.member.application.UnknownTermException;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
@@ -140,6 +141,41 @@ class AuthControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
             .andExpect(jsonPath("$.error.errors[0].field").value("authorizationCode"));
+    }
+
+    @Test
+    void passwordLoginReturnsTokens() throws Exception {
+        when(authService.passwordLogin(any()))
+            .thenReturn(KakaoLoginResponse.authenticated("access-1", "refresh-1", false));
+
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"loginId\":\"qx001\",\"password\":\"pw\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.status").value("AUTHENTICATED"))
+            .andExpect(jsonPath("$.data.accessToken").value("access-1"))
+            .andExpect(jsonPath("$.data.refreshToken").value("refresh-1"))
+            .andExpect(jsonPath("$.data.onboardingCompleted").value(false));
+    }
+
+    @Test
+    void passwordLoginWithoutPasswordIsValidationError() throws Exception {
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"loginId\":\"qx001\",\"password\":\" \"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.error.errors[0].field").value("password"));
+    }
+
+    @Test
+    void passwordLoginFailureIsUnauthorized() throws Exception {
+        when(authService.passwordLogin(any())).thenThrow(new PasswordLoginFailedException());
+
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"loginId\":\"qx001\",\"password\":\"wrong\"}"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("LOGIN_FAILED"))
+            .andExpect(jsonPath("$.data").doesNotExist());
     }
 
     @Test

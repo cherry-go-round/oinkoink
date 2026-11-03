@@ -13,11 +13,13 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
+import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.SignupRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
@@ -36,7 +38,7 @@ import com.oinkoink.global.security.JwtProvider;
 import io.jsonwebtoken.JwtException;
 
 /**
- * 카카오 로그인·회원가입·토큰 재발급·로그아웃의 실행을 조율한다.
+ * 카카오 로그인·아이디 로그인·회원가입·토큰 재발급·로그아웃의 실행을 조율한다.
  *
  * <p>Refresh 토큰은 불투명 난수를 발급하고 SHA-256 해시만 저장한다. 기기마다 별도 행이라 다기기 동시 로그인을 허용하고,
  * 로그아웃은 해당 토큰 행을 폐기하며, 재발급은 이전 토큰을 폐기한 뒤 새 토큰으로 회전한다.
@@ -52,17 +54,19 @@ public class AuthService {
     private final KakaoAuthClient kakaoAuthClient;
     private final JwtProvider jwtProvider;
     private final JwtProperties jwtProperties;
+    private final PasswordEncoder passwordEncoder;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthService(MemberRepository memberRepository, RefreshTokenRepository refreshTokenRepository,
         MemberSignupWriter memberSignupWriter, KakaoAuthClient kakaoAuthClient, JwtProvider jwtProvider,
-        JwtProperties jwtProperties) {
+        JwtProperties jwtProperties, PasswordEncoder passwordEncoder) {
         this.memberRepository = memberRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.memberSignupWriter = memberSignupWriter;
         this.kakaoAuthClient = kakaoAuthClient;
         this.jwtProvider = jwtProvider;
         this.jwtProperties = jwtProperties;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /**
@@ -81,6 +85,19 @@ public class AuthService {
         return memberRepository.findByKakaoSubject(kakaoSubject)
             .map(member -> authenticatedResponse(member, request.deviceId()))
             .orElseGet(() -> KakaoLoginResponse.signupRequired(jwtProvider.issueSignupToken(kakaoSubject)));
+    }
+
+    /**
+     * 아이디·비밀번호로 로그인한다(시연용 테스트 계정, -399). 카카오 로그인의 기존 회원과 같은 응답을 돌려준다.
+     *
+     * @throws PasswordLoginFailedException 아이디가 없거나 비밀번호가 틀렸다(어느 쪽인지 구분하지 않는다)
+     */
+    @Transactional
+    public KakaoLoginResponse passwordLogin(PasswordLoginRequest request) {
+        Member member = memberRepository.findByLoginId(request.loginId())
+            .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
+            .orElseThrow(PasswordLoginFailedException::new);
+        return authenticatedResponse(member, request.deviceId());
     }
 
     /**
