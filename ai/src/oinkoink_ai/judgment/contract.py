@@ -101,6 +101,8 @@ class NoticeContext(Model):
     my_apply_track_id: str | None = None
     application_status: str | None = None  # U2 신청 상태(임시 코드)
     submitted_doc_stages: list[DocStage] = []
+    # 받으려는 배점 항목 코드. 서류 선별은 이 값 대신 같은 판정의 가점 결과를 읽는다(-385, 11/03:
+    # 사용자가 고르지 않고 해당 항목은 모두 받는다)
     points_selected: list[str] = []
     # 신청 선택값(주택형·모집단위·공급유형 등). 신청 순위는 키 "rank"로 보낸다(-270 C4)
     selected: dict[str, str] = {}
@@ -325,8 +327,10 @@ class DocItem(Model):
     doc_requirement_id: str
     member_id: str | None = None
     decision: Literal["REQUIRED", "NOT_REQUIRED", "CHECK_NEEDED"]
+    # SELF_CHECK: 공고 전용 확인 안내 서류(-385, 11/03 질문 구조 수정으로 묻지 않음)
     reason: (
-        Literal["INFO_MISSING", "POINTS_NOT_SELECTED", "EXPR_ERROR", "REGIONAL_GUIDE"] | None
+        Literal["INFO_MISSING", "POINTS_NOT_SELECTED", "EXPR_ERROR", "REGIONAL_GUIDE", "SELF_CHECK"]
+        | None
     ) = None
     missing_fields: list[str] = []
     preview: bool = False
