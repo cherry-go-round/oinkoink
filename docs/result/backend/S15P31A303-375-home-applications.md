@@ -33,7 +33,7 @@
 | 프런트엔드 검사 | 수정한 FE를 되돌렸으므로 그 상태에서 실행한 검사는 현재 백엔드와의 연동 검증에 해당하지 않는다 |
 | `git diff --check` | 성공 |
 
-- 최신 기준 브랜치: `origin/develop` 1e60ab9를 반영했다. rebase 중 OpenAPI 테스트에서 신규 아이디 로그인 경로와 A22 경로 수 충돌을 해결한 뒤 `backend/.\\gradlew.bat build`를 다시 실행해 성공했다.
+- 최신 기준 브랜치: `origin/develop` 7ffc4e2를 반영했다. 앞선 rebase에서는 아이디 로그인 경로와 A22의 OpenAPI 경로 수 충돌을 해결한 뒤 `backend/.\\gradlew.bat build`가 성공했다. 7ffc4e2 반영 후 같은 명령은 모든 작업이 `UP-TO-DATE`로 성공했으며 테스트가 다시 실행되지는 않았다.
 
 ## 5. 남은 것·위험
 
