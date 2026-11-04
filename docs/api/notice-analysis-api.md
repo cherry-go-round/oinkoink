@@ -3545,7 +3545,7 @@ A11 `GET /notices`를 쓰지 않는 이유: A11은 마감 후 30일까지만 보
 | `region` | `DB/BE` | A11 카드와 같은 모양. 모르면 `null` |
 | `noticeDate` | `DB` | 공고일. 원문에서 못 찾으면 `null`(수집일로 채우지 않음) |
 | `canceled` | `DB` | 취소공고. FE 「공고 취소」 표시. 기록은 막지 않는다 |
-| `recordedCount` | `DB/BE` | 이 회원이 이 공고에 남긴 신청 기록 수. 종료(`CLOSED`)된 기록도 포함 |
+| `recordedCount` | `DB/BE` | 이 회원이 이 공고에 남긴 신청 기록 수. 종료 목록으로 옮긴(`is_completed`) 기록도 포함(-375에서 `CLOSED` 상태를 없앰) |
 
 FE:
 

@@ -14,13 +14,13 @@
 | 위치 | 새로 만듦·바꿈 | 내용 |
 | --- | --- | --- |
 | `…/housingapplication/application/NoticeRecordCountQuery` | 새로 만듦 | 공고별 신청 기록 수 공개 계약 |
-| `…/housingapplication/infrastructure/JdbcNoticeRecordCountQuery` | 새로 만듦 | 위 계약의 SQL(`LINKED`만, `CLOSED` 포함) |
+| `…/housingapplication/infrastructure/JdbcNoticeRecordCountQuery` | 새로 만듦 | 위 계약의 SQL(`LINKED`만, 종료(`is_completed`) 기록 포함) |
 | `…/notice/infrastructure/ApplicationNoticeSearchReader` | 새로 만듦 | 검색·정렬·페이지 SQL과 행 매핑 |
 | `…/notice/application/ApplicationNoticeSearchService`·`ApplicationNoticeSearchResponse` | 새로 만듦 | 제목 접두어 제거, 지역 요약, 기록 수 결합. 응답 record |
 | `…/notice/application/NoticePageAssembler` | 바꿈 | 지역 요약 식을 `summarizeRegions(regions, nationwide)`로 꺼냄. A11 동작은 같음 |
 | `…/notice/presentation/ApplicationNoticeSearch{Api,Controller,Request,Examples}` | 새로 만듦 | HTTP 계약·입력 검증·OpenAPI 예시 |
 | `…/notice/README.md`, `…/README.md` | 바꿈 | 새 클래스와 계약 기록 |
-| `docs/api/notice-analysis-api.md` | 바꿈 | 전체 Endpoint 목록과 B8 본문 추가 |
+| `docs/api/notice-analysis-api.md` | 바꿈 | -317이 넣은 공식 B8 섹션에 「BE 구현(-406)에서 정한 것」 표를 더하고 `recordedCount` 설명을 `is_completed` 기준으로 고침 |
 | 테스트 | 새로 만듦·바꿈 | `ApplicationNoticeSearchServiceTest`(Testcontainers), `ApplicationNoticeSearchControllerTest`(WebMvc), `OpenApiDocumentationTest` 경로 수 27 → 28 |
 
 ## 3. 코드
@@ -46,6 +46,8 @@
 | `./gradlew test --tests '*ApplicationNoticeSearch*' --tests '*OpenApiDocumentationTest' --tests '*NoticeListReaderTest'` | 성공. 서비스 6·컨트롤러 8·OpenAPI 3·A11 리더 37건 |
 | `./gradlew build` 1차 | 실패. `checkstyleTest`가 테스트 파라미터 이름 `q`(두 글자 미만)를 지적 → `keyword`로 바꿈 |
 | `./gradlew build` 2차 (Docker 29.7.2) | 성공. 테스트 415건, 실패·건너뜀 0 |
+| `postman collection run` (로컬 `bootTestRun` 18081, 샘플 공고 3건·qx15 기록 1건) | 성공. 요청 9·검증 18, 실패 0, exit 0. 로그인→검색·기관명·정렬·페이지·0건·400·401 |
+| rebase 후 `./gradlew build` 3차 (-375 머지분 반영) | 성공. 테스트 420건, 실패·건너뜀 0 |
 
 서비스 테스트(실제 DB와 실제 JWT)로 확인한 것:
 
@@ -55,16 +57,18 @@
 - 기관 정식 이름과 지역명으로 찾힌다
 - 페이지·`hasNext`·`totalCount`가 맞다
 - `%`는 글자로 찾는다. 결과가 0건인 경우도 확인했다
-- `recordedCount`는 본인 기록 2건(`CLOSED` 1건 포함)만 센다. 남의 기록과 직접 입력 기록은 세지 않는다
+- `recordedCount`는 본인 기록 2건(종료 목록으로 옮긴 `is_completed` 1건 포함)만 센다. 남의 기록과 직접 입력 기록은 세지 않는다
 - 빈 검색어는 400 `VALIDATION_FAILED`, 토큰이 없으면 401이다
 
 컨트롤러 테스트로 확인한 것: 응답 JSON 모양, 기본 페이지 값, 빈·공백 `q`와 `q` 누락, `size` 0·21, `page` -1이 모두 서비스 호출 전에 400이다.
 
 - 생략·실행 불가 항목과 이유:
-  - 계획서의 「로컬 서버에서 QA 계정으로 호출」은 하지 않았다. 같은 HTTP 경로를 실제 DB와 실제 JWT로 부르는 통합 테스트로 대신했다.
+  - 계획서의 「로컬 서버에서 QA 계정으로 호출」은 위 Postman 실행으로 했다. 다만 샘플 공고가 모두 게시 중·버전 1개라 마감·취소·정정·공고일 없음은 Postman으로는 확인하지 않았고 통합 테스트에서만 확인했다. Postman 실행은 -375 반영 전 코드였다.
   - 계획서는 테스트 데이터를 SQL 파일(`application-notice-search-fixture.sql`)로 둔다고 했다. 실제로는 기존 `NoticeListReaderTest`처럼 테스트 안의 도우미 메서드로 넣었다. 시나리오를 정하는 값(공고일·게시 상태·기관)이 테스트 파일 안에서 바로 보이게 하려는 것이다.
   - 공고일이 같은 공고끼리의 순서(내부 id 역순)는 SQL로만 정했고 테스트는 없다.
-- 최신 기준 브랜치 반영 여부: 빌드 전에 `git fetch origin`으로 확인했다. `origin/develop`에 새 커밋이 없었다(0건 뒤처짐).
+- 최신 기준 브랜치 반영 여부: push 직전 `origin/develop`에 -375(`8f78795`)가 머지되어 rebase했다. 충돌은 `OpenApiDocumentationTest`(경로 수 28 → 29, A22·B8 둘 다 확인)와 `domain/README.md`(housingapplication 행에 -375·-406 함께 기록)였다. -375가 `CLOSED` 상태를 없애고 종료 여부를 `is_completed`로 나눠서, 테스트 기록 생성과 Javadoc·명세 표현을 맞췄다. 기록 수 SQL은 상태로 거르지 않아 바꾸지 않았다.
+- 그 뒤 push 직전에 -317(`c195ee9`, 신청 기록 명세 B1~B13)이 또 머지되어 다시 rebase했다. 처음에 따로 넣었던 B8 섹션·목록 행은 빼고 공식 B8 섹션을 기준으로 했다. -317은 문서만 바꿨고 이 브랜치의 코드·테스트는 3차 빌드와 같아서 빌드는 다시 돌리지 않았다.
+- rebase는 작업 트리의 다른 미커밋 변경을 건드리지 않으려고 별도 worktree(`.claude/worktrees/S15P31A303-406`)에서 했다.
 
 ## 5. 남은 것·위험
 
@@ -73,6 +77,6 @@
   - 나머지 완료 기준(B8 API, 검색 대상, 본인 기록만 세기, 테스트)은 충족했다.
 - 남은 작업·위험:
   - 경로는 명세의 `/me/…` 앞에 `/api`를 붙였다. FE(-205·-207)에 이 경로를 알려야 한다.
-  - 명세의 「A11과 합칠지」는 따로 두기로 했다(계획서 열린 질문 1). B8 본문은 신청 기록 등록 명세가 저장소에 없어서 `notice-analysis-api.md`에 임시로 두었다.
+  - 명세의 「A11과 합칠지」는 따로 두기로 했다(계획서 열린 질문 1). 이 결정과 기관명 대응·입력 검증·동점 정렬은 공식 B8 섹션의 「BE 구현(-406)에서 정한 것」에 적었다.
   - `size`는 1~20만 받는다. 명세에는 최소값이 없지만, 0은 400으로 답하게 했다.
-- 전달 상태: 로컬 커밋 2개(기능 `cbdb1ae`, 문서). push·MR·머지는 아직이다. 머지는 사람이 한다.
+- 전달 상태: 커밋 3개(기능, 문서, -375 반영)를 `origin/feat/S15P31A303-406-application-notice-search`에 push. MR·머지는 아직이다. 머지는 사람이 한다.

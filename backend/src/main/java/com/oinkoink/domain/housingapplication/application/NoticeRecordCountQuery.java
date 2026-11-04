@@ -3,7 +3,7 @@ package com.oinkoink.domain.housingapplication.application;
 import java.util.Collection;
 import java.util.Map;
 
-/** 회원이 공고별로 남긴 LINKED 신청 기록 수. CLOSED 포함, MANUAL은 공고가 없어 세지 않는다(B8 -406). */
+/** 회원이 공고별로 남긴 LINKED 신청 기록 수. 종료(is_completed) 기록 포함, MANUAL은 공고가 없어 세지 않는다(B8 -406). */
 public interface NoticeRecordCountQuery {
 
     /**

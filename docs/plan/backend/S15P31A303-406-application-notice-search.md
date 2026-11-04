@@ -69,7 +69,7 @@ GET /api/me/housing-applications/notice-search?q=&page=&size=
 
 ```java
 // housingapplication/application/NoticeRecordCountQuery.java
-/** 회원이 공고별로 남긴 신청 기록 수. LINKED만, CLOSED 포함. 기록이 없는 공고는 키가 없다. */
+/** 회원이 공고별로 남긴 신청 기록 수. LINKED만, 종료(is_completed) 기록 포함. 기록이 없는 공고는 키가 없다. */
 public interface NoticeRecordCountQuery {
     Map<Long, Integer> countByNoticeIds(long memberId, Collection<Long> noticeIds);
 }
@@ -95,8 +95,8 @@ public interface NoticeRecordCountQuery {
 - `…/notice/README.md`·`…/housingapplication/README.md`(없으면 `…/README.md`의 해당 줄): 새 클래스·계약 기록
 - `docs/api/notice-analysis-api.md`: B8을 목록·본문에 추가(경로 `/api` 포함, 기관명 대응, 정렬 동점 규칙)
 - 테스트(`backend/src/test/...`):
-  - `src/test/resources/notice/application-notice-search-fixture.sql`: 기존 `sample-notices.sql` 위에 마감·취소·공고일 없음·정정(버전 2, 옛 제목으로만 일치)·지역 별칭 공고, 신청 기록(본인 LINKED 2건·CLOSED 1건, 남의 기록, MANUAL)
-  - `ApplicationNoticeSearchServiceTest`(Testcontainers): 제목·옛 버전 제목·기관명·지역명 일치, 0건, 마감·취소 노출, 공고일 `null` 맨 뒤·동점 순서, 정정 접두어 제거, 페이지·`hasNext`·`totalCount`, `recordedCount`(본인만·CLOSED 포함·MANUAL 제외), `%` 글자 검색
+  - `src/test/resources/notice/application-notice-search-fixture.sql`: 기존 `sample-notices.sql` 위에 마감·취소·공고일 없음·정정(버전 2, 옛 제목으로만 일치)·지역 별칭 공고, 신청 기록(본인 LINKED 2건(종료 1건), 남의 기록, MANUAL)
+  - `ApplicationNoticeSearchServiceTest`(Testcontainers): 제목·옛 버전 제목·기관명·지역명 일치, 0건, 마감·취소 노출, 공고일 `null` 맨 뒤·동점 순서, 정정 접두어 제거, 페이지·`hasNext`·`totalCount`, `recordedCount`(본인만·종료 기록 포함·MANUAL 제외), `%` 글자 검색
   - `ApplicationNoticeSearchControllerTest`(WebMvc): JSON 모양, 빈·공백 `q` 400, `size` 21 400, 미인증 401
   - `OpenApiDocumentationTest`: 경로 수·요약 갱신
 

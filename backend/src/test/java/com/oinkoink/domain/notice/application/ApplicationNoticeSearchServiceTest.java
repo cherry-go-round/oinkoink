@@ -56,7 +56,7 @@ class ApplicationNoticeSearchServiceTest {
         member = createMember("search-406");
         long other = createMember("search-406-other");
         addRecord(member, "N-406-A", "SUBMITTED", null);
-        addRecord(member, "N-406-A", "CLOSED", "OTHER");
+        addRecord(member, "N-406-A", "SUBMITTED", "OTHER");
         addRecord(other, "N-406-B", "SUBMITTED", null);
         jdbc.sql("""
                 insert into housing.housing_application_record(member_id,registration_kind,manual_notice_name,
@@ -201,13 +201,17 @@ class ApplicationNoticeSearchServiceTest {
                 """).param("subject", subject).query(Long.class).single();
     }
 
-    private void addRecord(long memberId, String serviceId, String status, @Nullable String reason) {
+    /**
+     * @param terminationReason 있으면 종료 목록으로 옮긴 기록({@code is_completed})이다(-375)
+     */
+    private void addRecord(long memberId, String serviceId, String status, @Nullable String terminationReason) {
         jdbc.sql("""
                 insert into housing.housing_application_record(member_id,registration_kind,notice_id,
-                    notice_version_id,current_status,termination_reason)
-                select :member,'LINKED',notice_id,current_notice_version_id,:status,:reason
+                    notice_version_id,current_status,termination_reason,is_completed)
+                select :member,'LINKED',notice_id,current_notice_version_id,:status,:reason,
+                    cast(:reason as varchar) is not null
                 from housing.notice where service_notice_id=:id
-                """).param("member", memberId).param("status", status).param("reason", reason)
+                """).param("member", memberId).param("status", status).param("reason", terminationReason)
             .param("id", serviceId).update();
     }
 }

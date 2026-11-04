@@ -29,7 +29,7 @@ public record ApplicationNoticeSearchResponse(
      * @param region A11 카드와 같은 지역 요약. 지역을 모르면 null
      * @param noticeDate 현재 버전의 공고일. 원문에서 못 찾았으면 null(수집일로 채우지 않음)
      * @param canceled 취소공고. 기록은 막지 않는다
-     * @param recordedCount 이 회원이 이 공고에 남긴 신청 기록 수. 종료(CLOSED) 기록도 센다
+     * @param recordedCount 이 회원이 이 공고에 남긴 신청 기록 수. 종료 목록으로 옮긴(is_completed) 기록도 센다
      */
     public record Item(
         String noticeId,
