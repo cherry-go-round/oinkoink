@@ -250,6 +250,75 @@ def test_bundle_title_resolves_tier_only_label(sample) -> None:
     assert finished.rules[0].apply_track_id == priority.apply_track_id
 
 
+ONE_ONLY = "④ 신혼부부, 한부모가족 * 중복 대상은 하나만 인정 | 가. 신혼부부 : 3점"
+
+
+def _points_rule(
+    sample: ExtractionResult, n: int, code: str, evidence: list[str], label: str = "배점기준 ④"
+) -> Rule:
+    points = next(r for r in sample.rule if r.points_item)
+    data = points.model_dump(mode="json", by_alias=True)
+    return Rule.model_validate(
+        data
+        | {
+            "rule_id": f"R-t-B08-0{n}",
+            # 조건이 같으면 topic만 다른 같은 규칙으로 합쳐진다
+            "condition": {
+                "cmp": "==",
+                "left": {"user": "subscription_payment_count"},
+                "right": {"const": n, "unit": None},
+            },
+            "natural_key": f"청년|SELECT|{code}_{n}",
+            "apply_track_id": None,
+            "points_item": code,
+            "points_item_label": label,
+            "evidence_clause_ids": evidence,
+        }
+    )
+
+
+def _finish_points(rules: list[Rule], texts: dict[str, str]):
+    return validate_notice_extraction(
+        [BundleValidation("B08", rules=rules)], {}, _prep(TWO_TRACKS[1]), clause_texts=texts
+    )
+
+
+def test_one_only_points_item_gets_exclusive_group(sample) -> None:
+    """공주 ④(396): 코드가 나뉜 한 항목에 같은 묶음을 넣고 코드는 그대로 둔다."""
+    rules = [
+        _points_rule(sample, 1, "POINTS_NEWLYWED", ["C-t-0062"]),
+        _points_rule(sample, 2, "POINTS_SINGLE_PARENT", ["C-t-0062", "C-t-0064"]),
+    ]
+    report = _finish_points(rules, {"C-t-0062": ONE_ONLY, "C-t-0064": "다. 한부모가족 : 3점"})
+
+    assert [r.points_exclusive_group for r in report.rules] == ["배점기준 ④", "배점기준 ④"]
+    assert [r.points_item for r in report.rules] == ["POINTS_NEWLYWED", "POINTS_SINGLE_PARENT"]
+    assert any("P6b 배점 중복" in mark for mark in report.marks)
+
+
+@pytest.mark.parametrize(
+    ("codes", "evidence", "text"),
+    [
+        # 코드가 하나면 엔진이 이미 하나만 친다(GH 786 ⑨ 사회취약계층)
+        (("POINTS_VULNERABLE", "POINTS_VULNERABLE"), (["C-t-1"], ["C-t-1"]), ONE_ONLY),
+        # 문구가 없으면 항목마다 더한다
+        (("POINTS_A", "POINTS_B"), (["C-t-1"], ["C-t-1"]), "가. 신혼부부 : 3점"),
+        # 문구가 있는 조항을 함께 쓰지 않으면 묶지 않는다
+        (("POINTS_A", "POINTS_B"), (["C-t-1"], ["C-t-2"]), ONE_ONLY),
+    ],
+)
+def test_points_exclusive_group_needs_codes_and_shared_sentence(
+    sample, codes, evidence, text
+) -> None:
+    rules = [
+        _points_rule(sample, n, code, ev)
+        for n, (code, ev) in enumerate(zip(codes, evidence, strict=True), start=1)
+    ]
+    report = _finish_points(rules, {"C-t-1": text, "C-t-2": "나. 3점"})
+
+    assert {r.points_exclusive_group for r in report.rules} == {None}
+
+
 def _split_rank_rules(sample: ExtractionResult, i: int) -> list[Rule]:
     """샘플의 순위 규칙(조건 all)을 230처럼 요건마다 순위 부여 규칙 하나로 쪼갠다."""
     rule = sample.rule[i]

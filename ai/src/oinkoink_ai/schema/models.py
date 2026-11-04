@@ -462,6 +462,9 @@ class Rule(ExtractedModel):
     # 같은 코드다. ADD_POINTS·SUBTRACT_POINTS면 필수(229에서 켬, 추출은 topic_code로 채운다)
     points_item: str | None = None
     points_item_label: str | None = None
+    # 원문이 "중복 대상은 하나만 인정"이라 한 배점표 항목. 코드는 서류 선별이 따로 읽어 나눠 두고,
+    # 같은 묶음은 합계에 가장 높은 점수 하나만 더한다(396). 코드에서 채우고 LLM은 내지 않는다
+    points_exclusive_group: str | None = None
     source_order: int
     source_label: str
     # 조건이 보는 사실(화면 항목 코드, 352). natural_key는 버전 비교용 키라 화면에 쓰지 않는다.

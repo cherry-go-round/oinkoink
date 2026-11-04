@@ -16,6 +16,8 @@
 - ⑤ natural_key 중복: 세대범위·값참조표가 묶음끼리 같은 키를 내면 뒤의 것에 내용 해시를
   붙여 나눈다(convert와 같은 방식). 규칙은 ②에서 합치거나 충돌로 묶여 남지 않는다.
 - 경로 식별 조건: 합친 규칙에서 `type_condition`을 유도한다(`track_conditions`, 336).
+- 배점 중복: 한 배점표 항목이 코드 여럿으로 나뉘고 근거가 "중복 대상은 하나만 인정"이면 규칙에
+  같은 `points_exclusive_group`을 넣는다(396).
 - 값참조표·선정방식 합치기(③④), 양식 연결(⑥), 공고 행동·중복 제한(⑦)은 그 객체를 뽑는
   230에서 한다.
 """
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -98,6 +101,7 @@ def validate_notice_extraction(
     )
     rules = _merge_topic_variants(rules, report)
     rules = _merge_split_rank_rules(rules, report)
+    rules = _set_points_exclusive_groups(rules, clause_texts or {}, report)
     # 공통 규칙의 복제본은 경로를 가르지 못하므로 나누기 전에 유도한다
     report.apply_tracks, report.track_conditions = derive_track_conditions(
         prep.apply_tracks, rules, clause_texts or {}
@@ -243,6 +247,36 @@ def _merge_topic_variants(rules: list[Rule], report: NoticeValidation) -> list[R
             f"P6b② {rule.natural_key} → {rules[keep].natural_key}: topic만 다른 같은 규칙"
         )
     return [merged.get(i, rule) for i, rule in enumerate(rules) if i not in removed]
+
+
+_ONE_ONLY = re.compile(r"중복\s*대상은?\s*하나만\s*인정")
+
+
+def _set_points_exclusive_groups(
+    rules: list[Rule], clause_texts: Mapping[str, str], report: NoticeValidation
+) -> list[Rule]:
+    """한 배점표 항목이 코드 여럿으로 나뉘고, 그 규칙이 모두 쓰는 근거 조항이 중복을 막으면 묶는다.
+
+    공주 ④ 신혼·예비신혼·한부모·유자녀(396). 코드를 합치면 서류 선별이 항목별 결과를 읽지 못한다.
+    """
+    groups: dict[tuple[str | None, str], list[Rule]] = {}
+    for rule in rules:
+        if rule.points_item and rule.points_item_label:
+            groups.setdefault((rule.apply_track_id, rule.points_item_label), []).append(rule)
+
+    exclusive: dict[str, str] = {}
+    for (_, label), grouped in groups.items():
+        codes = sorted({r.points_item for r in grouped if r.points_item})
+        shared = set.intersection(*(set(r.evidence_clause_ids) for r in grouped))
+        if len(codes) > 1 and any(_ONE_ONLY.search(clause_texts.get(c, "")) for c in shared):
+            exclusive |= {r.rule_id: label for r in grouped}
+            report.marks.append(f"P6b 배점 중복: {label}: {', '.join(codes)} 중 하나만 인정")
+    return [
+        rule.model_copy(update={"points_exclusive_group": exclusive[rule.rule_id]})
+        if rule.rule_id in exclusive
+        else rule
+        for rule in rules
+    ]
 
 
 # 한 순위 대안 안에서 모두 갖춰야 하는 요건. 수급자·한부모·차상위(WELFARE_*)처럼 서로 대신하는
