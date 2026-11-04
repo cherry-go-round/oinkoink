@@ -39,7 +39,7 @@
   - 보여 줌 → 이번 요청의 답을 쓰거나, 저장 전에도 보이던 질문이면 기존 값을 유지한다. 둘 다 아니면 NOT_ANSWERED(다시 물음)
 
   이 밖의 규칙은 아래와 같다.
-  - 5-2는 1-4 또는 3-1이 「네」일 때 묻는다. 1-4를 넘어갔고 미혼이면 함께 사는 사람이 있을 수 있어 묻는다.
+  - 5-2는 1-4 또는 3-1이 「네」일 때만 묻는다(UX 최종안). 1-4를 넘어갔고 미혼이면 화면에 나오지 않으므로 UNKNOWN으로 둔다. 처음에는 이 경우에도 묻도록 했는데, UX 최종안과 대조해 보니 FE가 5-2를 보여 주지 않아 미답으로 남고 완료가 막힐 수 있어 고쳤다.
   - 1-4-1을 다시 보내고 1-4-2를 보내지 않으면 인원을 다시 묻는다.
   - 7-1 빈 목록은 NOT_APPLICABLE로 바꾼다. 목록 코드는 중복을 빼고 카탈로그 순서로 정렬해, 같은 답을 다시 보낼 때 「바뀌지 않음」으로 판단되게 했다.
 - **DECIMAL 자료형**: 2-4 `rent_to_income_ratio`용으로 추가했다. `BigDecimal.equals`는 자릿수까지 비교하므로 읽을 때와 받을 때 모두 `stripTrailingZeros()`로 맞춰, 같은 값이 「바뀜」으로 판단되지 않게 했다.
@@ -56,7 +56,7 @@
 | --- | --- |
 | `.\gradlew.bat test --tests DbRolePermissionTest --tests FlywayMigrationTest` | 성공(5·1개). 새 마이그레이션이 테스트 DB에 적용되고 새 표 4개의 권한이 맞다 |
 | `.\gradlew.bat test --tests "*OnboardingProfileTest" --tests "*OnboardingIntegrationTest" --tests "*MemberProfileMigrationTest"` | 성공(15·4·5개, 2-4 추가 후 마이그레이션 테스트 6개) |
-| `.\gradlew.bat build` (checkstyle·NullAway 컴파일·전체 테스트) | 첫 실행: `OpenApiDocumentationTest` 1개 실패(경로 수 32 → 35). 테스트의 기대값과 U1~U3 확인을 고친 뒤 재실행해 성공(486개). 2-4 7개와 DECIMAL 자료형·추가 정보 저장 왕복 테스트를 더한 뒤 다시 실행해 성공. 487개 테스트, 실패 0 |
+| `.\gradlew.bat build` (checkstyle·NullAway 컴파일·전체 테스트) | 첫 실행: `OpenApiDocumentationTest` 1개 실패(경로 수 32 → 35). 테스트의 기대값과 U1~U3 확인을 고친 뒤 재실행해 성공(486개). 2-4 7개와 DECIMAL 자료형·추가 정보 저장 왕복 테스트를 더한 뒤 다시 실행해 성공(487개). push 후 UX 최종안 대조로 5-2 규칙을 고치고 테스트 1개를 더해 다시 실행해 성공. 488개 테스트, 실패 0 |
 | `.\gradlew.bat bootTestRun --args='--server.port=28080 ...'` + curl | 8080·18080은 다른 프로세스가 쓰고 있어 28080으로 띄웠다. `qx001` 로그인 → 1~8단계 저장 → U2 완료 → U3 조회. 완료 후 `onboardingCompleted: true`, `marriage_date` NOT_APPLICABLE, `welfare_qualifications` NOT_APPLICABLE + `[]`, 소득 `asOf` 2026-11-04 확인. 처음에 5단계를 1단계보다 먼저 저장했더니, 1-4를 「네」로 바꾸자 5-2가 NOT_ANSWERED로 돌아가 완료가 409였다. 5단계를 다시 저장하자 완료됐다(규칙대로 동작). curl 인자로 넘긴 한글은 Windows에서 깨져 400이 났고, UTF-8 파일로 보내니 정상이었다 |
 
 - 생략·실행 불가 항목과 이유: FE 화면 연동은 이 티켓 범위가 아니라 하지 않았다(-331·-323).
@@ -74,4 +74,4 @@
   - 다른 쓰기 API의 입력 버전 연결은 각 티켓에서 한다.
   - 판정 계약 `not_applicable_fields`(-414), 프로필 → 판정 `person` 변환(-402)은 범위 밖이다.
   - 티켓 본문(10/27 기준)을 11/04 기준(상태 4종, 부모 정보는 추가 질문, B1 표)으로 맞추는 일이 남았다.
-- 전달 상태: 사용자 승인 후 커밋함(기능 1개, 문서 1개, 이 전달 상태 수정 1개). 사용자 승인 후 push하고 `develop` 대상 MR을 연다. 머지는 사람이 하며, DB 마이그레이션이 있어 머지 전에 DB 담당 승인이 필요하다.
+- 전달 상태: 사용자 승인 후 커밋함(기능 1개, 문서 1개, 전달 상태 수정 1개, 5-2 규칙 수정 1개). 사용자 승인 후 push했고 `develop` 대상 MR을 연다. 머지는 사람이 하며, DB 마이그레이션이 있어 머지 전에 DB 담당 승인이 필요하다.

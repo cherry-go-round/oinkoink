@@ -151,6 +151,19 @@ class OnboardingProfileTest {
     }
 
     @Test
+    void skippedCoRegisteredAndUnmarriedSkipsHouseholdHouse() {
+        Map<String, ProfileAnswer> stepOne = new LinkedHashMap<>(basicStep());
+        stepOne.put("has_co_registered_members", ProfileAnswer.unknown());
+
+        OnboardingProfile profile = empty
+            .applyStep(1, stepOne, null, TODAY)
+            .applyStep(3, answers("is_married_or_engaged", false), null, TODAY);
+
+        assertThat(state(profile, "household_member_owns_house"))
+            .as("화면에 나오지 않으므로 미답으로 남겨 완료를 막지 않는다").isEqualTo(AnswerState.UNKNOWN);
+    }
+
+    @Test
     void fetusHasNoResidentTogetherAndChildrenClearWhenNoChildren() {
         ChildProfile fetus = ChildProfile.of(LocalDate.of(2027, 2, 20), true, TODAY);
         assertThat(fetus.residentTogetherState()).isEqualTo(AnswerState.NOT_APPLICABLE);

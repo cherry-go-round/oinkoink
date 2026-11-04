@@ -291,8 +291,9 @@ public final class OnboardingProfile {
         if (coRegistered.state() == AnswerState.NOT_ANSWERED || married.state() == AnswerState.NOT_ANSWERED) {
             return Visibility.PENDING;
         }
-        // 1-4를 넘어갔고 미혼이면 함께 사는 사람이 있을 수 있어 묻는다
-        return Visibility.SHOWN;
+        // 1-4를 넘어갔고 미혼이면 화면은 5-2를 보여 주지 않는다(노출 조건 불충족).
+        // 넘어간 질문에 딸린 질문이라 「잘 모르겠어요」로 둔다(UX 최종안 값 저장 원칙)
+        return Visibility.SKIPPED;
     }
 
     private static Function<Map<String, ProfileAnswer>, Visibility> after(String parentKey,
