@@ -12,6 +12,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0006](0006-region-reference-and-link-storage.md) | 공통 지역 사전·모집단위 연결을 적재 트랜잭션에서 유지 | Accepted | 2026-11-02 |
 | [0007](0007-region-code-api-contract.md) | 홈 지역 필터는 공식 지역 코드로 전달 | Accepted | 2026-11-03 |
 | [0008](0008-application-status-and-completion.md) | 신청 진행 상태와 기록 완료의 분리 | Accepted | 2026-11-04 |
+| [0009](0009-member-profile-column-storage.md) | 회원 프로필을 카탈로그 항목별 칼럼으로 저장 | Accepted | 2026-11-04 |
 
 ## 운영 규칙
 

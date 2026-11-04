@@ -108,6 +108,10 @@ class DbRolePermissionTest {
         // 약관 동의 내역(S15P31A303-167): backend만 CRUD, AI 계정은 없음
         expected.put("member_term_agreement", Map.of(
             "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        // 회원 프로필 표(S15P31A303-281): backend만 CRUD, AI 계정은 없음
+        List.of("member_profile_basic", "member_profile_extra", "member_profile_checklist", "member_household_person")
+            .forEach(table -> expected.put(table, Map.of(
+                "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE"))));
         expected.put("batch_job", Map.of(
             "backend", Set.of("SELECT"),
             "ai_api", Set.of("SELECT", "INSERT"),

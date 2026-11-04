@@ -12,7 +12,8 @@ import jakarta.persistence.Table;
 /**
  * 회원({@code housing.member}, -228 DDL). 카카오 회원 번호로 식별한다.
  *
- * <p>로그인(-166)·가입(-167)에 필요한 컬럼만 매핑한다. 프로필·입력 버전 등은 DB 기본값으로 시작하고 -281에서 매핑한다.
+ * <p>로그인(-166)·가입(-167)에 필요한 컬럼만 매핑한다. 프로필은 별도 표({@code member_profile_*}, ADR 0009)에 있고,
+ * 프로필·입력 버전·완료 시각은 {@code MemberProfileRepository}·{@code MemberInputVersionRepository}가 SQL로 쓴다(-281).
  * 온보딩 완료 여부는 {@code profile_completed_at}이 있는지로 판단한다(빈 프로필 구조는 완료가 아니다).
  */
 @Entity
