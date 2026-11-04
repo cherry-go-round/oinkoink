@@ -19,7 +19,7 @@
 ## 결정
 
 1. **DB**: `housing.member`에 `login_id varchar(64)`(UNIQUE, NULL 허용)·`password_hash varchar(100)`(NULL 허용)를 추가한다. 둘은 함께 있거나 함께 없어야 한다(CHECK). 기존 카카오 회원은 둘 다 NULL로 영향이 없다.
-2. **테스트 계정**: 같은 Flyway 파일에서 INSERT한다(사용자 결정: 배포 DB에도 들어감). `kakao_subject`가 NOT NULL·UNIQUE라 `test-login:<login_id>` 같은 가짜 값을 넣는다. 민감정보 동의 컬럼은 현재 약관 버전과 `clock_timestamp()`로 채운다. 비밀번호는 BCrypt 해시만 넣는다.
+2. **테스트 계정**: 같은 Flyway 파일에서 INSERT한다(사용자 결정: 배포 DB에도 들어감). 추가 요청(11/04)으로 QA용 계정 `qx15`~`qx12`을 새 Flyway 파일(`V202611041030__seed_qa_test_accounts.sql`)로 더한다. 앞 파일은 로컬 DB에 이미 적용되어 고치지 않는다. `kakao_subject`가 NOT NULL·UNIQUE라 `test-login:<login_id>` 같은 가짜 값을 넣는다. 민감정보 동의 컬럼은 현재 약관 버전과 `clock_timestamp()`로 채운다. 비밀번호는 BCrypt 해시만 넣는다.
 3. **비밀번호 확인**: `spring-boot-starter-security`에 이미 있는 `BCryptPasswordEncoder`를 쓴다. 의존성을 추가하지 않는다.
 4. **API**: `POST /api/auth/login` `{ loginId, password, deviceId? }` → `TokenResponse`에 `onboardingCompleted`를 더한 응답. 아이디가 없거나 비밀번호가 틀리면 똑같이 401 `LOGIN_FAILED`(어느 쪽이 틀렸는지 알리지 않음). `/api/auth/**`라 이미 공개 경로다.
    - 응답은 카카오 로그인의 `KakaoLoginResponse.authenticated(...)`를 그대로 써서 FE가 같은 처리(토큰 저장·온보딩 분기)를 재사용한다.
