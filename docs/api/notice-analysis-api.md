@@ -92,6 +92,14 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - 전체 단위 「신청한 적 없음 / 잘 모름」과 07-4를 뺐다. 공고 단위 「현재 상태 모름」은 `UNKNOWN`이다
 - 공고 상세의 기록 버튼은 B2 `noticeId`로 정한다. 직접 입력 기록의 공고 연결은 1차에서 빼고 표시를 「직접 입력」으로 바꿨다
 
+### 11/04 내 신청 목록·상세 구현 (-252)
+
+- B2·B3를 구현하며 -375 구현(ADR 0008)에 맞췄다. 종료는 `status: CLOSED`가 아니라 `completed: true`다. `status`는 종료한 기록도 마지막 진행 상태를 그대로 준다. `terminationReason`에 `CONTRACT_COMPLETED`는 없다. 계약 완료로 종료한 기록은 `completed: true` + `status: CONTRACTED` + 사유 `null`이다
+- `statusFlow`의 `STANDARD_NO_DOC_TARGET`을 BE에 넣었다. B1 홈 카드도 같은 규칙을 쓴다. 「DOC_SUBMIT이 WINNER_ANNOUNCE보다 앞」은 두 일정이 모두 확정 날짜면 시작 날짜로, 아니면 공고 기재 순서로 비교한다
+- B2 `nextSchedule` 규칙을 정했다(B2 「`nextSchedule` 규칙」)
+- 저장 칸이 없는 값: `statusRecordedAt`은 지금 기록의 마지막 수정 시각(`updated_at`)이다. `priorityCategory`·`answers`는 등록(B10, -310)이 저장을 만들 때까지 `null`이다
+- B4~B13의 `CLOSED` 표현은 쓰기 API(-186·-310) 구현 때 맞춘다
+
 ---
 
 ## 담당 표기
@@ -2988,7 +2996,7 @@ GET /me/home/applications
 | `agency` | `DB` | 공급기관 코드(로고). 직접 입력이면 입력값, 없으면 `null` |
 | `noticeTitle` | `DB` | 현재 공고 버전 제목. 직접 입력이면 `manual_notice_name` |
 | `corrected` | `DB` | 정정공고로 공고 버전이 2개 이상 → 「정정」 배지. A11과 같은 값 |
-| `statusFlow` | `BE` | 공고 절차에 따른 신청 상태 구성. `STANDARD`(단지형·호별형) · `HOUSING_SEARCH`(물색형). 직접 입력·분류 미확인이면 `null`이며 진행 막대를 숨기고 상태만 표시한다. |
+| `statusFlow` | `BE` | 공고 절차에 따른 신청 상태 구성. `STANDARD`(단지형·호별형, 서류 먼저) · `STANDARD_NO_DOC_TARGET`(단지형·호별형, 당첨 먼저) · `HOUSING_SEARCH`(물색형). 「Reference · 신청 관리 코드」의 「정하는 규칙」을 따른다(-252). 직접 입력·분류 미확인이면 `null`이며 진행 막대를 숨기고 상태만 표시한다. |
 | `status` | `DB` | 신청 상태(`housing_application_record.current_status`). 아래 대응표 |
 | `applicantType` · `supplyClass` | `DB` | 회원이 기록한 신청 구분의 신청자 유형·공급구분(A1 `tracks[]`와 같은 코드) → 카드 요약 줄 「청년 · 일반공급」. 신청 구분을 아직 기록하지 않았으면 둘 다 `null` |
 | `assessment` | `AI·BE` | 그 신청 구분의 판정 기록 요약. `assessmentState`·`failureReason`은 A11 `items[].assessment`, `rank`는 A1 `tracks[].rank`와 같으며 없을 수 있다. `JUDGED`이고 `rank.value`가 있을 때만 FE가 예상 순위 「예상 2순위」를 붙인다. 신청 구분이 없으면 `null` |
@@ -3050,18 +3058,18 @@ FE 표기:
 
 ### B2~B13 구현 전 맞출 것
 
-B2~B13은 Notion 계약을 옮긴 것이고 아직 구현 전이다. -375가 먼저 구현되어 아래가 다르다. 구현 담당이 구현하면서 이 문서를 고친다.
+B4~B13은 Notion 계약을 옮긴 것이고 아직 구현 전이다. -375가 먼저 구현되어 아래가 다르다. 구현 담당이 구현하면서 이 문서를 고친다. B1~B3은 구현에 맞췄다(-252).
 
 | 항목 | 이 문서 | -375 구현(ADR 0008) | 담당 |
 | --- | --- | --- | --- |
-| 종료 표현 | `status: CLOSED` + `terminationReason` | `CLOSED` 없음. 완료 여부 `is_completed`와 종료 사유를 따로 저장 | `BE`(-186·-252·-310) |
+| 종료 표현 | B4·B10·B11의 `status: CLOSED` + `terminationReason` | `CLOSED` 없음. 완료 여부 `is_completed`와 종료 사유를 따로 저장. 읽기(B2·B3)는 `completed`로 맞춤(-252) | `BE`(-186·-310) |
 | 계약 완료를 종료로 옮기기 | `CLOSED` + `CONTRACT_COMPLETED` | 사유 없이 완료 처리. `status`는 `CONTRACTED` 유지 | `BE`(-186) |
-| `STANDARD_NO_DOC_TARGET` | 있음 | `ApplicationFlow`에 없음. 없으면 당첨 먼저 공고에 「서류제출 대상」이 보인다 | `BE` |
 
 | 코드 | 값 |
 | --- | --- |
-| `status` | `SUBMITTED` · `DOCUMENT_TARGET` · `SELECTED` · `RESERVE` · `HOUSING_SELECTED` · `CONTRACTED` · `CLOSED` · `UNKNOWN`. DB의 `AWAITING_OCCUPANCY`는 대기자 모집용이라 이번에는 쓰지 않는다 |
-| `terminationReason` | `NOT_SELECTED` · `WITHDRAWN` · `OTHER` · `CONTRACT_COMPLETED`. `status`가 `CLOSED`일 때만 있다. `CONTRACT_COMPLETED`는 계약 완료 카드의 버튼으로만 저장한다 |
+| `status` | `SUBMITTED` · `DOCUMENT_TARGET` · `SELECTED` · `RESERVE` · `HOUSING_SELECTED` · `CONTRACTED` · `UNKNOWN`. 종료 여부는 `completed`로 따로 준다. 폐지한 `AWAITING_OCCUPANCY`는 `UNKNOWN`으로 이관했다(ADR 0008) |
+| `completed` | 종료 목록에 속하면 `true`. 계약 완료도 「종료 목록으로 옮기기」 전에는 `false` |
+| `terminationReason` | `NOT_SELECTED` · `WITHDRAWN` · `OTHER`. 종료한 기록에만 있다. 계약 완료로 종료한 기록은 `null`이고, FE는 `completed && status == CONTRACTED`로 「계약 완료로 기록」을 그린다 |
 | `stage` | `APPLY` · `REVIEW` · `CONTRACT` · `AFTER_HOUSING` |
 
 ### `statusFlow`
@@ -3088,6 +3096,9 @@ BE가 공고의 `supply_frame`과 공고 일정(`notice_schedule`)으로 위에�
 | 5 | `DOC_SUBMIT`이 `WINNER_ANNOUNCE`보다 앞 | `STANDARD` |
 | 6 | 그 밖 | `STANDARD_NO_DOC_TARGET` |
 
+- 일정은 공고 현재 버전·현재 규칙 차수의 일정 전체다(신청 구분과 관계없음). 공개한 차수가 없으면 일정이 없는 것으로 본다(규칙 3)
+- 규칙 5의 「앞」: 두 일정이 모두 확정 날짜(`FIXED`)이고 시작 날짜가 있으면 시작 날짜로 비교한다. 그렇지 않으면 공고 기재 순서로 비교한다. 둘 중 하나라도 없으면 규칙 5를 만족하지 않는다
+
 - 규칙 3처럼 절차를 모르면 `STANDARD`로 둔다. 없는 선택지가 하나 더 보이는 쪽이 있는 상태를 못 고르는 쪽보다 낫다
 - 대기자 모집은 이번 API에서 만들지 않는다. 추출 스키마에 판별 칸이 없다. 추출에 칸이 생기면 값과 규칙을 더한다
 - 정정으로 흐름이 바뀌어 저장된 `status`가 선택지에 없으면, 배지는 그대로 보이고 진행 단계는 첫 칸이다. 회원이 고칠 때까지 상태를 자동으로 바꾸지 않는다
@@ -3113,7 +3124,7 @@ GET /me/housing-applications
 | `scope` | enum | `ACTIVE`(진행 중) · `CLOSED`(종료). 07 탭은 값 하나씩 보낸다. 없으면 전체 |
 | `noticeId` | string | 그 공고의 기록만. 공고 상세의 기록 버튼을 정하고, 2건 이상일 때 거른 목록을 보여 준다(결정 75) |
 
-`CLOSED`는 `status`가 `CLOSED`인 기록이다. 그 밖의 상태는 `UNKNOWN`·`CONTRACTED`를 포함해 `ACTIVE`다.
+`CLOSED`는 종료 목록에 옮긴 기록(`completed: true`)이다. 나머지는 `UNKNOWN`·`CONTRACTED`를 포함해 `ACTIVE`다. B1 홈 카드와 같은 기준이다.
 
 공고 상세의 기록 버튼(접수 상태 줄 오른쪽)은 `scope` 없이 `noticeId`만 보내 정한다. 종료 기록도 센다. 하단 버튼은 A14를 따른다.
 
@@ -3137,12 +3148,13 @@ GET /me/housing-applications
       "noticeTitle": "제주 청년 매입임대",
       "corrected": false,
       "statusFlow": "STANDARD",
+      "completed": false,
       "status": "DOCUMENT_TARGET",
       "terminationReason": null,
       "statusRecordedAt": "2026-10-20T14:02:00+09:00",
       "applicantType": "YOUTH",
       "supplyClass": "GENERAL",
-      "priorityCategory": { "answerState": "ANSWERED", "rank": 3 },
+      "priorityCategory": null,
       "assessment": {
         "assessmentState": "JUDGED",
         "failureReason": null,
@@ -3170,12 +3182,28 @@ GET /me/housing-applications
 | `noticeTitle` | `DB` | 현재 공고 버전 제목. 직접 입력이면 `manual_notice_name` |
 | `corrected` | `DB` | A11과 같다 |
 | `statusFlow` | `BE` | 공고 절차에 따른 신청 상태 구성. 「Reference · 신청 관리 코드」의 「정하는 규칙」을 따른다 |
-| `status` · `terminationReason` | `DB` | 신청 상태와 종료 사유 |
-| `statusRecordedAt` | `DB` | 지금 상태를 앱에 기록한 시각 → 종료 카드 「2026.09.02 계약 완료로 기록」. 사건이 일어난 날이 아니다. `status_changed_at` 칸을 추가한다 |
+| `completed` | `DB` | 종료 목록 소속(`is_completed`). 「Reference · 신청 관리 코드」 |
+| `status` · `terminationReason` | `DB` | 신청 상태와 종료 사유. 종료한 기록도 `status`는 마지막 진행 상태다 |
+| `statusRecordedAt` | `DB` | 지금 상태를 앱에 기록한 시각 → 종료 카드 「2026.09.02 계약 완료로 기록」. 사건이 일어난 날이 아니다. 상태 변경 시각 칸이 없어 지금은 기록의 마지막 수정 시각(`updated_at`)이다. 상태가 아닌 칸을 고쳐도 바뀐다(-252) |
 | `applicantType` · `supplyClass` | `DB` | B1과 같다. 없으면 `null` |
-| `priorityCategory` | `DB` | 회원이 등록할 때 고른 선정순위(B10). `answerState`는 `ANSWERED`·`UNKNOWN`·`NOT_PROVIDED`, `rank`는 `ANSWERED`일 때만 있다. 직접 입력이면 `null`. 예상 순위(`assessment.rank`)와 다르다 |
+| `priorityCategory` | `DB` | 회원이 등록할 때 고른 선정순위(B10) `{answerState, rank}`. `answerState`는 `ANSWERED`·`UNKNOWN`·`NOT_PROVIDED`, `rank`는 `ANSWERED`일 때만 있다. 직접 입력이면 `null`. 예상 순위(`assessment.rank`)와 다르다. 저장 칸이 없어 B10(-310)이 저장을 만들 때까지 항상 `null`이다 |
 | `assessment` | `AI·BE` | B1과 같다. 종료 기록·공고 미연결·신청 구분 미기록이면 `null` |
-| `nextSchedule` | `DB/BE` | 지금 신청 상태 다음의 공고 일정 하나(-252 규칙). `dateStatus`는 날짜 상태 `FIXED` · `TBD` · `INDIVIDUAL_NOTICE`, 확정이 아니면 `date`·`time`이 `null`. 「다음 행동」(신청 상태별 할 일 안내)과 다르다. 종료 기록·공고 미연결이면 `null` |
+| `nextSchedule` | `DB/BE` | 지금 신청 상태 다음의 공고 일정 하나(아래 규칙). `dateStatus`는 날짜 상태 `FIXED` · `TBD` · `INDIVIDUAL_NOTICE`, 확정이 아니면 `date`·`time`이 `null`. `time`은 `HH:mm`. 「다음 행동」(신청 상태별 할 일 안내)과 다르다. 종료 기록·공고 미연결이면 `null` |
+
+### `nextSchedule` 규칙
+
+공고 **현재 버전·현재 규칙 차수**의 일정에서 고른다(정정으로 바뀐 일정을 보이기 위해). 기록의 신청 구분 일정과 공통 일정만 쓰고, 신청 구분이 없으면 공통 일정만 쓴다. 상태별 후보를 앞에서부터 보고 아직 지나지 않은 첫 일정을 고른다.
+
+| `status` | 후보 `event` |
+| --- | --- |
+| `SUBMITTED` | `DOC_TARGET_ANNOUNCE` → `WINNER_ANNOUNCE` |
+| `DOCUMENT_TARGET` | `DOC_SUBMIT` → `WINNER_ANNOUNCE` |
+| `SELECTED` · `RESERVE` · `HOUSING_SELECTED` | `HOUSE_SEARCH_DEADLINE` → `CONTRACT` |
+| `UNKNOWN` | `DOC_TARGET_ANNOUNCE` → `DOC_SUBMIT` → `WINNER_ANNOUNCE` → `HOUSE_SEARCH_DEADLINE` → `CONTRACT` |
+| `CONTRACTED`, 종료 기록 | 없음(`null`) |
+
+- 지나지 않음: `FIXED`면 끝 날짜(없으면 시작 날짜)가 오늘(KST) 이후다. 오늘은 지나지 않은 것으로 본다. `TBD`·`INDIVIDUAL_NOTICE`는 날짜가 없으므로 지나지 않은 것으로 본다
+- `point`: 시작과 끝이 다른 기간 일정이면 `END`이고 `date`·`time`은 끝 값이다. 하루짜리면 `null`이고 시작 값(없으면 끝 값)이다. A21과 같은 기준이다
 
 ### 빈 값·상태
 
@@ -3185,7 +3213,8 @@ GET /me/housing-applications
 | 공고 미연결 | `noticeId`·`statusFlow`·`assessment`·`nextSchedule`이 `null` | 「직접 입력」, 일정 줄 없음 |
 | 상태 모름 | `status: UNKNOWN` | 칩 「상태 모름」 + 「상태 등록하기」, 진행 단계는 첫 칸 |
 | 판정 전·갱신 중·실패 | B1 표와 같다 | 예상 순위 생략, 카드는 그대로 |
-| 계약 완료 | `status: CONTRACTED`, `nextSchedule: null` | 진행 중 탭에 축하 안내와 「종료 목록으로 옮기기」. B1 카드와 같다 |
+| 계약 완료 | `completed: false`, `status: CONTRACTED`, `nextSchedule: null` | 진행 중 탭에 축하 안내와 「종료 목록으로 옮기기」. B1 카드와 같다 |
+| 계약 완료 후 종료 | `completed: true`, `status: CONTRACTED`, `terminationReason: null` | 종료 탭 「계약 완료로 기록」 |
 | 다음 일정 없음 | `nextSchedule: null` | FE가 `statusFlow`·`status`로 안내 문구를 만든다(「주택을 찾고 계약을 준비해요」) |
 | 조회 실패 | 공통 오류(COM-04) | 캐시가 없으면 네트워크 오류 화면 + 「다시 시도」, 있으면 이전 내용 + 「최신 정보를 불러오지 못했어요 · 다시 시도」(COM-02). 기록 없음 화면으로 그리지 않는다 |
 
@@ -3203,7 +3232,7 @@ GET /me/housing-applications
 | 확인 사항 | 담당 |
 | --- | --- |
 | 공고 정정 뒤 신청 구분을 어떻게 이을지. S3에서 정한다 | `BE` |
-| `statusFlow` 규칙을 개발 DB 공고로 확인(당첨 먼저 공고는 샘플에 없음) | `BE` |
+| `statusFlow` 규칙을 개발 DB 공고로 확인(당첨 먼저 공고는 샘플에 없음. -252는 테스트 픽스처로만 확인) | `BE` |
 
 ---
 
@@ -3233,18 +3262,15 @@ GET /me/housing-applications/{applicationId}
     "applicantType": "YOUTH",
     "supplyClass": "GENERAL"
   },
-  "priorityCategory": { "answerState": "ANSWERED", "rank": 3 },
-  "answers": {
-    "applicantType": { "answerState": "ANSWERED", "value": "YOUTH" },
-    "supplyClass": { "answerState": "ANSWERED", "value": "GENERAL" },
-    "priorityCategory": { "answerState": "ANSWERED", "rank": 3, "conditionId": "R-rank3", "optionId": "track-youth:R-rank3" }
-  },
+  "priorityCategory": null,
+  "answers": null,
   "assessment": {
     "assessmentState": "JUDGED",
     "failureReason": null,
     "rank": { "state": "RANKED", "value": 2 }
   },
   "statusFlow": "STANDARD",
+  "completed": false,
   "status": "DOCUMENT_TARGET",
   "terminationReason": null,
   "statusRecordedAt": "2026-10-20T14:02:00+09:00",
@@ -3270,10 +3296,24 @@ GET /me/housing-applications/{applicationId}
   "answers": null,
   "assessment": null,
   "statusFlow": null,
+  "completed": false,
   "status": "UNKNOWN",
   "terminationReason": null,
   "statusRecordedAt": "2026-10-20T14:02:00+09:00",
   "submissions": []
+}
+```
+
+`priorityCategory`·`answers`는 저장 칸이 없어 B10(-310)이 저장을 만들 때까지 `null`이다. 채워지면 모양은 아래와 같다.
+
+```json
+{
+  "priorityCategory": { "answerState": "ANSWERED", "rank": 3 },
+  "answers": {
+    "applicantType": { "answerState": "ANSWERED", "value": "YOUTH" },
+    "supplyClass": { "answerState": "ANSWERED", "value": "GENERAL" },
+    "priorityCategory": { "answerState": "ANSWERED", "rank": 3, "conditionId": "R-rank3", "optionId": "track-youth:R-rank3" }
+  }
 }
 ```
 
@@ -3285,8 +3325,8 @@ GET /me/housing-applications/{applicationId}
 | `priorityCategory` | `DB` | B2와 같다 |
 | `answers` | `DB` | 등록·수정 때 저장한 칸별 값과 입력 상태. B10 응답과 같은 모양이고 선정순위에 `optionId`를 더한다. 수정 화면을 채운다. 직접 입력이면 `null` |
 | `assessment` | `AI·BE` | B2와 같다 |
-| `statusFlow` · `status` · `terminationReason` · `statusRecordedAt` | `DB/BE` | B2와 같다 |
-| `submissions[]` | `DB` | 제출 기록(`document_submission_fact`). 없으면 `[]` |
+| `statusFlow` · `completed` · `status` · `terminationReason` · `statusRecordedAt` | `DB/BE` | B2와 같다 |
+| `submissions[]` | `DB` | 제출 기록(`document_submission_fact`). 서류 단계 순서(`APPLY`·`REVIEW`·`CONTRACT`·`AFTER_HOUSING`). 없으면 `[]` |
 | `submissions[].stage` | `DB` | 서류 단계 |
 | `submissions[].submittedOn` | `DB` | 실제 제출일. 모르면 `null`이고 기록 시각으로 채우지 않는다 |
 | `submissions[].recordedAt` | `DB` | 앱에 기록한 시각 |
@@ -3296,7 +3336,7 @@ GET /me/housing-applications/{applicationId}
 | HTTP | code | 언제 |
 | --- | --- | --- |
 | `401` | `UNAUTHORIZED` | 로그인 필요 |
-| `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님 |
+| `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님. 숫자가 아닌 `applicationId`도 같다 |
 
 ---
 
