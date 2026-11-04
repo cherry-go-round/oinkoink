@@ -85,20 +85,23 @@ public class NoticeListService {
         if (regions.stream().anyMatch(code -> !code.matches("[0-9]{5}"))) {
             throw new InvalidNoticeFilterException();
         }
-        NoticeSearchQuery query = NoticeSearchQuery.empty().withRegions(regions);
+        NoticeSearchQuery query = new NoticeSearchQuery("", List.of(), List.of(), List.of(), regions, List.of(),
+            List.of(), List.of(), true, 0);
         validate(query);
         List<Row> rows = filterByRegions(findRows(query, LocalDateTime.now(clock.withZone(SEOUL))), query);
         long upcoming = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.BEFORE_RECEIPT
             || row.receipt().status() == RecruitmentStatus.UNKNOWN).count();
         long open = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.RECEIVING).count();
-        return new HomeNoticeCountResponse(upcoming, open);
+        long closed = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.CLOSED).count();
+        return new HomeNoticeCountResponse(upcoming, open, closed);
     }
 
     public NoticeFilterChoices findFilterChoices() {
         NoticeSearchQuery all = new NoticeSearchQuery("", List.of(), List.of(), List.of(), List.of(), List.of(),
             List.of(), List.of(), true, 0);
         List<Row> rows = findRows(all, LocalDateTime.now(clock.withZone(SEOUL)));
-        List<String> displayTypes = rows.stream().map(row -> row.notice().supply().displayType()).toList();
+        List<@Nullable String> displayTypes = rows.stream()
+            .<@Nullable String>map(row -> row.notice().supply().displayType()).toList();
         List<String> applicants = rows.stream().flatMap(row -> row.notice().recruitment().applicants().stream())
             .map(NoticeCandidate.Applicant::code).toList();
         return new NoticeFilterChoices(rows.stream().map(row -> row.notice().agency()).distinct().sorted().toList(),

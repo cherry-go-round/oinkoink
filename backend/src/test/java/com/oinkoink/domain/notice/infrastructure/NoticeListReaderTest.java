@@ -102,9 +102,11 @@ class NoticeListReaderTest {
                 .param("region", "11680", "11000", "11680"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.data.openCount").value(1))
-            .andExpect(jsonPath("$.data.upcomingCount").value(0));
+            .andExpect(jsonPath("$.data.upcomingCount").value(0))
+            .andExpect(jsonPath("$.data.closedCount").value(0));
         mvc.perform(get("/api/me/home/notice-counts").header("Authorization", token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.data.openCount").value(1));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.openCount").value(1))
+            .andExpect(jsonPath("$.data.closedCount").value(0));
         for (String invalid : List.of("서울", "99999", "ALL", "", "1168000000")) {
             mvc.perform(get("/api/me/home/notice-counts").header("Authorization", token)
                     .param("region", invalid))
@@ -116,6 +118,31 @@ class NoticeListReaderTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.displayTypes").isArray());
         for (String path : List.of("/api/notices", "/api/notices/count", "/api/notices/filter-options")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"30,1", "31,0"})
+    void homeClosedCountMatchesListAtVisibilityBoundary(int daysAfterEnd, int expected) throws Exception {
+        long version = createNotice();
+        addUnit(version, "seoul", "{\"sido\":\"서울\",\"sigungu\":\"강남구\"}");
+        link(version);
+        jdbc.sql("""
+                insert into housing.notice_schedule(notice_version_id,rule_revision,natural_key,event,
+                    date_status,date_value,end_date_value,end_time_value,payload_json,source_schedule_item_id)
+                values (:id,0,'apply','APPLY','FIXED',:start,:end,time '18:00','{}','S-closed')
+                """).param("id", version).param("start", LocalDate.now().minusDays(40))
+            .param("end", LocalDate.now().minusDays(daysAfterEnd)).update();
+        activate(version);
+        String token = "Bearer " + jwtProvider.issueAccessToken(987654L);
+        for (String region : List.of("11680", "11000")) {
+            mvc.perform(get("/api/me/home/notice-counts").header("Authorization", token).param("region", region))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.closedCount").value(expected))
+                .andExpect(jsonPath("$.data.openCount").value(0))
+                .andExpect(jsonPath("$.data.upcomingCount").value(0));
+            mvc.perform(get("/api/notices").header("Authorization", token)
+                    .param("receiptStatus", "CLOSED").param("region", region))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalCount").value(expected));
         }
     }
 
