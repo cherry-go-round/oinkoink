@@ -27,14 +27,16 @@ result = parse_document(document, content, upstage=upstage_client, store=object_
 | `tables.py` | 표 html → 칸 격자(rowspan·colspan), 쪽 넘는 표 잇기, 행 조항 글 | P2 ⑤ |
 | `text_hash.py` | 공백·"- 12 -" 꼴 쪽 번호만 지운 원문 해시 | P2 ⑦ |
 | `clause_kind.py` | 제목 경로 낱말로 임시 조항 종류. 226이 묶음 분류로 덮어쓴다 | P3 ① |
+| `sheet.py` | 주택목록 xlsx → 시트 행(285). Upstage·LLM 없이 값만 읽는다. 머리글 찾기, 다단 머리글, 병합 셀, 숨긴 시트 건너뛰기, 행 상한 2만 | P2b |
 
-조항 id: 블록 `C-{content_hash 앞 8자}-{순번 4자리}`, 항목 `{블록 id}-i{nn}`, 표 행 `{표 첫 블록 id}-r{nnn}`.
+조항 id: 블록 `C-{content_hash 앞 8자}-{순번 4자리}`, 항목 `{블록 id}-i{nn}`, 표 행 `{표 첫 블록 id}-r{nnn}`, 시트 행 `C-{content_hash 앞 8자}-s{시트 순서}-r{엑셀 행 5자리}`.
 
 ## 아직 하지 않는 것
 
 - 표 행·항목 좌표를 words 단어 좌표와 PDF 괘선으로 맞추기(P2 ⑥), 쪽 경계에서 갈라진 문단 잇기 → S15P31A303-269. 지금 행·항목 좌표는 원래 표·요소 상자이고 `extras[...].row_coord_source = "table"`이다. Upstage에는 words를 이미 요청한다.
 - HWP·HWPX를 표시 PDF로 바꾸기(P0 ④). 변환 도구가 정해지지 않았다. 그 전까지 HWP·HWPX는 원본을 직접 파싱한다(파이프라인 9절 대안). 근거 쪽은 Upstage가 그린 쪽이라 표시 PDF가 생기면 쪽이 다를 수 있다.
-- 파싱 대상 고르기(P0 ①), 주택목록 xlsx(P2b), 공고일·경로(P2c) → 229·226.
+- 파싱 대상 고르기(P0 ①), 공고일·경로(P2c) → 229·226.
+- 옛 엑셀 형식 `.xls`, ZIP 안의 엑셀. 표본에 없어 `.xls`는 `PARSE_FAILED`로 둔다.
 
 ## 두지 않는 것
 
