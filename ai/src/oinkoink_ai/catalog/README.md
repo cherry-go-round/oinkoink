@@ -9,7 +9,7 @@
 
 | 둔다 | 두지 않는다 |
 | --- | --- |
-| 칼럼 목록과 속성(`column_catalog.json`), 모양(`models.py`), 칼럼 사이 검사(`checks.py`), BE 복사본 내보내기(`export.py`) | 추출 지시가 쓰는 임시 목록 `extract/columns.py`(교체는 S15P31A303-415), 엔진 입력 키 전환(-414), 계산식 구현(-416), 결격 처리(-392), DB DDL(-422) |
+| 칼럼 목록과 속성(`column_catalog.json`), 모양(`models.py`), 칼럼 사이 검사(`checks.py`), BE 복사본 내보내기(`export.py`) | 추출 지시가 쓰는 임시 목록 `extract/columns.py`(교체는 S15P31A303-415), 엔진 입력 키 전환(-414), 계산식 구현(-416), 결격 처리(-392), DB DDL(-281이 만든 프로필 표. 바꿀 때는 새 마이그레이션) |
 
 ## 진입점
 
@@ -61,7 +61,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `CONTAINS_ANY` | 목록 칼럼에 코드 하나라도 있음 | 「1-4-1에서 『그 외 사람』 말고 다른 관계를 하나 이상 선택」 |
 | `NOT_AFTER_TODAY` | 날짜가 오늘이거나 그 전 | 「출생한 자녀일 때만」 |
 
-조건이 맞지 않으면 그 칼럼은 `NOT_APPLICABLE`, 앞 질문을 넘어가면 `UNKNOWN`이다. 앞 답이 바뀔 때 후속 상태를 다시 계산하는 규칙은 B1 인계서 4.5(구현은 S15P31A303-423).
+조건이 맞지 않으면 그 칼럼은 `NOT_APPLICABLE`, 앞 질문을 넘어가면 `UNKNOWN`이다. 앞 답이 바뀔 때 후속 상태를 다시 계산하는 규칙은 B1 인계서 4.5. 구현은 온보딩이 -281 `OnboardingProfile`, 추가 정보·체크리스트가 S15P31A303-309다.
 
 ### 저장 위치
 
@@ -105,7 +105,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
    - 속성만 변경: 끝자리
 3. `uv run python -m oinkoink_ai.catalog.export`로 BE 복사본을 다시 만들고 같이 커밋한다. `tests/catalog/test_column_catalog.py`가 둘이 다르면 실패한다.
 4. 엔진이 카탈로그를 읽게 된 뒤(-414·-392)에는, 판정에 영향을 주는 변경이면 `judgment/engine.py`의 `ENGINE_VERSION`도 올린다. BE 판정 기록 재사용 키에 엔진 버전이 들어가므로 기존 기록 재사용이 풀린다.
-5. 칼럼 이름이 바뀌면 B1 DB 칼럼(-422)도 같은 MR에서 맞춘다.
+5. 칼럼 이름이 바뀌면 B1 DB 칼럼(-281 프로필 표)도 같은 MR에서 새 마이그레이션으로 맞춘다.
 
 ## 임시 목록(`extract/columns.py`) → 카탈로그
 
