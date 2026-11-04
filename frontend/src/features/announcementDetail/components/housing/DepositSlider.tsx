@@ -5,39 +5,49 @@ import { colors } from '@/theme/colors';
 import { radius, sizes } from '@/theme/spacing';
 
 interface DepositSliderProps {
-  value: number;
-  min: number;
-  max: number;
-  /** 기본값 눈금 위치 */
-  base: number;
-  step: number;
-  onValueChange: (value: number) => void;
+  /** 고를 수 있는 보증금(원). 오름차순(A18 `steps`) */
+  deposits: number[];
+  /** 고른 단계 번호 */
+  index: number;
+  /** 기본 보증금 단계 번호. 눈금 위치 */
+  baseIndex: number;
+  onIndexChange: (index: number) => void;
 }
 
-function clampToStep(raw: number, min: number, max: number, step: number): number {
-  const stepped = min + Math.round((raw - min) / step) * step;
-  return Math.min(max, Math.max(min, stepped));
+/** 금액이 가장 가까운 단계 번호 */
+function findNearestIndex(deposits: number[], amount: number): number {
+  let nearest = 0;
+  deposits.forEach((deposit, index) => {
+    if (Math.abs(deposit - amount) < Math.abs(deposits[nearest] - amount)) {
+      nearest = index;
+    }
+  });
+  return nearest;
 }
 
 /**
- * 보증금 슬라이더(Figma `432:529`). 누르거나 끌면 단위(step)에 맞춰 값을 바꾸고, 최소·최대에서 멈춘다.
+ * 보증금 슬라이더(Figma `432:529`). 누르거나 끌면 가장 가까운 단계로 옮기고, 첫·끝 단계에서 멈춘다.
+ * 단계는 서버가 준다(A18). 단위로 나뉘지 않는 한도 끝점도 고를 수 있게 금액 비율로 놓는다.
  * 새 라이브러리 없이 View의 터치 응답(responder) props로 만든다.
  */
-export function DepositSlider({ value, min, max, base, step, onValueChange }: DepositSliderProps) {
+export function DepositSlider({ deposits, index, baseIndex, onIndexChange }: DepositSliderProps) {
   const [trackWidth, setTrackWidth] = useState(0);
+  const min = deposits[0] ?? 0;
+  const max = deposits[deposits.length - 1] ?? 0;
   const range = max - min;
   const toPosition = (amount: number) => (range > 0 ? ((amount - min) / range) * trackWidth : 0);
+  const value = deposits[index] ?? min;
   const thumbLeft = toPosition(value);
 
-  // 누른 x 위치를 단위에 맞춘 값으로 바꿔 알린다.
+  // 누른 x 위치를 가장 가까운 단계로 바꿔 알린다.
   function handleTouch(event: GestureResponderEvent) {
     if (trackWidth <= 0) {
       return;
     }
     const ratio = Math.min(1, Math.max(0, event.nativeEvent.locationX / trackWidth));
-    const nextValue = clampToStep(min + ratio * range, min, max, step);
-    if (nextValue !== value) {
-      onValueChange(nextValue);
+    const nextIndex = findNearestIndex(deposits, min + ratio * range);
+    if (nextIndex !== index) {
+      onIndexChange(nextIndex);
     }
   }
 
@@ -57,7 +67,10 @@ export function DepositSlider({ value, min, max, base, step, onValueChange }: De
       <View style={styles.track} pointerEvents="none" />
       <View style={[styles.fill, { width: thumbLeft }]} pointerEvents="none" />
       <View
-        style={[styles.baseTick, { left: toPosition(base) - sizes.stepLine / 2 }]}
+        style={[
+          styles.baseTick,
+          { left: toPosition(deposits[baseIndex] ?? min) - sizes.stepLine / 2 },
+        ]}
         pointerEvents="none"
       />
       <View

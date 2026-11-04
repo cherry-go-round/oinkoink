@@ -9,16 +9,18 @@ import { TopBar } from '@/components/TopBar';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
+import { useKeyedRequest } from '@/hooks/useKeyedRequest';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { listDepositConversions } from '../api';
 import { DepositConversionCard } from '../components/housing/DepositConversionCard';
 import { HouseTypeCard } from '../components/housing/HouseTypeCard';
 import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
 import { useHousingUnit } from '../hooks/useHousingUnit';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
-import type { HousingUnitDetail, RentConditionRow } from '../types';
+import type { DepositConversionDirection, HousingUnitDetail, RentConditionRow } from '../types';
 
 interface HousingDetailScreenProps {
   noticeId: string;
@@ -69,6 +71,15 @@ export function HousingDetailScreen({
   applicantTypeLabel,
 }: HousingDetailScreenProps) {
   const { data: detail, error, reload } = useHousingUnit(noticeId, recruitUnitId, trackId);
+  // 보증금 전환(A18). 전환 가능한 행이 있을 때만, 임대 조건 표와 따로 부른다(실패해도 표는 보인다).
+  const hasConvertibleRow =
+    detail?.rentConditions.rows.some((row) => row.conversionAvailable) ?? false;
+  const conversionsRequest = useKeyedRequest(
+    detail && hasConvertibleRow
+      ? `conversion|${noticeId}|${recruitUnitId}|${trackId ?? 'ALL'}`
+      : null,
+    () => listDepositConversions(noticeId, detail?.rentConditions.rows ?? []),
+  );
   const [isOtherRowsOpen, setIsOtherRowsOpen] = useState(false);
   // 근거 시트로 보는 임대조건. RN Modal은 다음 화면 위에 남으므로 원문 뷰어로 가기 전에 숨기고, 돌아오면 다시 보인다.
   const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
@@ -85,6 +96,20 @@ export function HousingDetailScreen({
       subjectType: 'RENT_CONDITION',
       subjectId: row.rentConditionId,
       title: `임대 조건 · ${getRentRowTitle(row)}`,
+      result: null,
+      assessmentId: null,
+      noticeId,
+    });
+  }
+
+  function handleConversionEvidencePress(houseType: string, direction: DepositConversionDirection) {
+    if (!direction.conversionRuleId) {
+      return;
+    }
+    setEvidenceSubject({
+      subjectType: 'CONVERSION_RULE',
+      subjectId: direction.conversionRuleId,
+      title: `보증금 전환 · ${houseType}`,
       result: null,
       assessmentId: null,
       noticeId,
@@ -110,14 +135,13 @@ export function HousingDetailScreen({
 
   let content;
   if (detail) {
-    const { summary, unit, rentConditions, conversion } = detail;
+    const { summary, unit, rentConditions } = detail;
     // 내 조건에 해당하지 않는 행은 아래에 접어 둔다. 판정 기록이 없으면(appliesToMe null) 모두 보인다.
     const myRows = rentConditions.rows.filter((row) => row.condition?.appliesToMe !== 'FALSE');
     const otherRows = rentConditions.rows.filter((row) => row.condition?.appliesToMe === 'FALSE');
     const noticeDateText = rentConditions.noticeDate
       ? `공고일 ${formatNoticeDate(rentConditions.noticeDate)}`
       : '공고문 기준';
-    const houseTypeCodes = [...new Set(rentConditions.rows.map(getRentRowTitle))];
     const supplyInfoRows = getSupplyInfoRows(detail, applicantTypeLabel);
     content = (
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -181,13 +205,22 @@ export function HousingDetailScreen({
               : null}
           </View>
 
-          {/* TODO(S15P31A303-345): 전환 계산을 A18로 바꾼다. 지금은 mock 모드에서만 목 기준으로 보인다. */}
-          {conversion.rules.length > 0 ? (
-            <DepositConversionCard
-              houseTypeCodes={houseTypeCodes}
-              rules={conversion.rules}
-              sourceText={conversion.sourceText}
-            />
+          {/* 전환 가능한 행이 없는 공고에는 계산기를 두지 않는다. */}
+          {hasConvertibleRow ? (
+            conversionsRequest.data ? (
+              <DepositConversionCard
+                options={conversionsRequest.data}
+                onEvidencePress={handleConversionEvidencePress}
+              />
+            ) : conversionsRequest.error ? (
+              <ErrorState
+                error={conversionsRequest.error}
+                onRetryPress={conversionsRequest.reload}
+                size="inline"
+              />
+            ) : (
+              <ActivityIndicator color={colors.textAccent} />
+            )
           ) : null}
 
           {supplyInfoRows.length > 0 ? <SupplyInfoCard rows={supplyInfoRows} /> : null}

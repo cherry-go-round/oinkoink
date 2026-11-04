@@ -6,9 +6,9 @@
 import { ApiError, requestApi } from '@/api/client';
 import { isMockApi } from '@/api/config';
 
+import { getRentRowTitle } from './labels';
 import {
   findMockConditions,
-  findMockDepositConversion,
   findMockRanking,
   findMockSelectionMethods,
   mockDocumentPreview,
@@ -19,6 +19,8 @@ import {
 import type {
   AnalysisResponse,
   ConditionsResponse,
+  DepositConversionOption,
+  DepositConversionResponse,
   FileAccessResponse,
   HousingUnitDetail,
   MyTrackRequest,
@@ -29,6 +31,7 @@ import type {
   NoticeSummaryResponse,
   RankingResponse,
   RecruitUnitsResponse,
+  RentConditionRow,
   RentConditionsResponse,
   ScheduleResponse,
   SelectionMethodsResponse,
@@ -71,8 +74,45 @@ export async function listRentConditions(
 }
 
 /**
+ * 보증금 전환(A18 `GET /notices/{noticeId}/rent-conditions/{rentConditionId}/conversion`).
+ * 서버가 고를 수 있는 보증금 단계와 그때 월 임대료를 한 번에 준다. 슬라이더를 움직일 때마다 부르지 않는다.
+ */
+export async function getDepositConversion(
+  noticeId: string,
+  rentConditionId: string,
+): Promise<DepositConversionResponse> {
+  return requestApi<DepositConversionResponse>(
+    'GET',
+    `/notices/${encodeURIComponent(noticeId)}/rent-conditions/${encodeURIComponent(rentConditionId)}/conversion`,
+  );
+}
+
+/**
+ * 보증금 전환 계산기의 주택형들. 주택형마다 A17 첫 행으로 A18을 불러 상태(계산 가능·조건 없음 등)를 받는다.
+ * 같은 주택형에 행이 여러 개여도(증액 전환 행·감액 전환 행 등) 첫 행만 쓴다(-345 결정 2).
+ */
+export async function listDepositConversions(
+  noticeId: string,
+  rows: RentConditionRow[],
+): Promise<DepositConversionOption[]> {
+  const firstRows = new Map<string, RentConditionRow>();
+  for (const row of rows) {
+    const houseType = getRentRowTitle(row);
+    if (!firstRows.has(houseType)) {
+      firstRows.set(houseType, row);
+    }
+  }
+  return Promise.all(
+    [...firstRows].map(async ([houseType, row]) => ({
+      houseType,
+      conversion: await getDepositConversion(noticeId, row.rentConditionId),
+    })),
+  );
+}
+
+/**
  * 주택 상세. A17에 단지 이름·주소·공고명이 없어 A14·A15를, 입주 예정은 A16을 함께 부른다.
- * 보증금 전환 계산은 -345(A18)에서 붙인다. 그 전까지 실 API 모드에서는 계산기를 비워 숨긴다.
+ * 보증금 전환(A18)은 실패해도 임대 조건 표가 보이도록 화면이 따로 부른다(`listDepositConversions`).
  */
 export async function getHousingUnit(
   noticeId: string,
@@ -90,9 +130,6 @@ export async function getHousingUnit(
     unit: recruitUnits.units.find((unit) => unit.recruitUnitId === recruitUnitId) ?? null,
     rentConditions,
     moveInEvent: schedule.events.find((event) => event.event === 'MOVE_IN') ?? null,
-    conversion: isMockApi
-      ? findMockDepositConversion(recruitUnitId)
-      : { rules: [], sourceText: null },
   };
 }
 

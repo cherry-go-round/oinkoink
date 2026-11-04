@@ -286,8 +286,10 @@ export function findMockEvidences(
   }
   return (
     MOCK_EVIDENCES[key] ??
-    // 임대조건 행은 표 근거, 그 밖에는 나이 조항을 기본으로 준다.
-    (subjectType === 'RENT_CONDITION' ? MOCK_EVIDENCES['TRACK:track-other'] : undefined) ??
+    // 임대조건 행·보증금 전환 규칙은 표 근거, 그 밖에는 나이 조항을 기본으로 준다.
+    (subjectType === 'RENT_CONDITION' || subjectType === 'CONVERSION_RULE'
+      ? MOCK_EVIDENCES['TRACK:track-other']
+      : undefined) ??
     listEvidence([AGE_ITEM])
   );
 }
