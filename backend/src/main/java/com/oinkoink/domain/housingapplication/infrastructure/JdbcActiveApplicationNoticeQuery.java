@@ -19,7 +19,7 @@ public class JdbcActiveApplicationNoticeQuery implements ActiveApplicationNotice
     public Set<Long> findNoticeIds(long memberId) {
         return Set.copyOf(jdbc.sql("""
             select distinct notice_id from housing.housing_application_record
-            where member_id = :memberId and registration_kind = 'LINKED' and current_status <> 'CLOSED'
+            where member_id = :memberId and registration_kind = 'LINKED' and not is_completed
             """).param("memberId", memberId).query(Long.class).list());
     }
 }

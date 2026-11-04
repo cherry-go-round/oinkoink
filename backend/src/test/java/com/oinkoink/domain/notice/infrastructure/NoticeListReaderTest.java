@@ -60,6 +60,36 @@ class NoticeListReaderTest {
     private JwtProvider jwtProvider;
 
     @Test
+    void homeApplicationCardsRespectOwnershipCompletionAndOrder() throws Exception {
+        long owner = jdbc.sql("""
+            insert into housing.member(kakao_subject,sensitive_consent_version,sensitive_consented_at)
+            values ('home-card-owner','v1',now()) returning member_id
+            """).query(Long.class).single();
+        long other = jdbc.sql("""
+            insert into housing.member(kakao_subject,sensitive_consent_version,sensitive_consented_at)
+            values ('home-card-other','v1',now()) returning member_id
+            """).query(Long.class).single();
+        jdbc.sql("""
+            insert into housing.housing_application_record
+                (member_id,registration_kind,manual_notice_name,current_status,is_completed,created_at)
+            values (:owner,'MANUAL','이전 신청','UNKNOWN',false,'2026-01-01T00:00:00Z'),
+                   (:owner,'MANUAL','계약 신청','CONTRACTED',false,'2026-01-02T00:00:00Z'),
+                   (:owner,'MANUAL','종료 신청','CONTRACTED',true,'2026-01-03T00:00:00Z'),
+                   (:other,'MANUAL','다른 회원','SUBMITTED',false,'2026-01-04T00:00:00Z')
+            """).param("owner", owner).param("other", other).update();
+        mvc.perform(get("/api/me/home/applications")
+                .header("Authorization", "Bearer " + jwtProvider.issueAccessToken(owner)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items.length()").value(2))
+            .andExpect(jsonPath("$.data.items[0].noticeTitle").value("계약 신청"))
+            .andExpect(jsonPath("$.data.items[0].status").value("CONTRACTED"))
+            .andExpect(jsonPath("$.data.items[1].noticeTitle").value("이전 신청"))
+            .andExpect(jsonPath("$.data.items[1].statusFlow").doesNotExist())
+            .andExpect(jsonPath("$.data.items[1].nextSchedule").doesNotExist());
+        mvc.perform(get("/api/me/home/applications")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void feRegionNamesResolveWithoutBroadeningLegacyProvinceBoundaries() {
         assertThat(reader.findRegionCodes(List.of("서울", "경기 구리시")))
             .containsExactly("11000", "41310");
@@ -437,7 +467,7 @@ class NoticeListReaderTest {
                 .param("to", today.plusDays(1).toString()).param("region", "11680"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.events.length()").value(3));
         jdbc.sql("""
-                update housing.housing_application_record set current_status='CLOSED',termination_reason='OTHER'
+                update housing.housing_application_record set is_completed=true,termination_reason='OTHER'
                 where member_id=:member
                 """).param("member", member).update();
         mvc.perform(get(path).header("Authorization", token).param("from", today.toString())

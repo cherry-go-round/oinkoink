@@ -1,0 +1,77 @@
+package com.oinkoink.domain.housingapplication.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+
+import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
+import com.oinkoink.domain.judgment.application.NoticeAssessmentService;
+import com.oinkoink.domain.judgment.application.dto.response.AssessmentResponse;
+import com.oinkoink.domain.judgment.application.dto.response.AssessmentTrack;
+import com.oinkoink.domain.judgment.application.dto.response.Freshness;
+import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.application.dto.response.TrackResult;
+import com.oinkoink.domain.notice.application.NoticeQuery;
+
+class HomeApplicationsServiceTest {
+    @Test
+    void selectsRankOnlyForRecordedTrack() {
+        var cards = mock(ApplicationCardQuery.class);
+        var notices = mock(NoticeQuery.class);
+        var assessments = mock(NoticeAssessmentService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<MultipleApplicationNoticeQuery> provider = mock(ObjectProvider.class);
+        when(cards.findActiveCards(7)).thenReturn(List.of(
+            new Card(1, "n", "LH", "공고", "SUBMITTED", "YOUTH", "GENERAL", "mine")));
+        var details = new TrackResult("NOTICE", null, List.of(), null);
+        var other = new AssessmentTrack("other", "YOUTH", "GENERAL", "MATCH", "ELIGIBLE",
+            new AssessmentTrack.TrackRank("RANKED", 1), null, 0, 0, false, null, details);
+        var mine = new AssessmentTrack("mine", "YOUTH", "GENERAL", "MATCH", "ELIGIBLE",
+            new AssessmentTrack.TrackRank("RANKED", 2), null, 0, 0, true, null, details);
+        when(assessments.getAssessment(7, "n")).thenReturn(new AssessmentResponse(
+            JudgmentStatus.JUDGED, Freshness.CURRENT, null, null, null, List.of(other, mine)));
+        var service = new HomeApplicationsService(cards, notices, assessments, provider, Clock.systemUTC());
+
+        var assessment = service.findApplications(7).items().get(0).assessment();
+        assertThat(assessment.assessmentState()).isEqualTo("JUDGED");
+        assertThat(assessment.rank().value()).isEqualTo(2);
+    }
+
+    @Test
+    void keepsCardsWhenWarningFailsAndDoesNotExposePreviousAssessment() {
+        var cards = mock(ApplicationCardQuery.class);
+        var notices = mock(NoticeQuery.class);
+        var assessments = mock(NoticeAssessmentService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<MultipleApplicationNoticeQuery> provider = mock(ObjectProvider.class);
+        var warnings = mock(MultipleApplicationNoticeQuery.class);
+        when(provider.getIfAvailable()).thenReturn(warnings);
+        when(warnings.findNotices(anyLong(), anySet())).thenThrow(new IllegalStateException());
+        when(cards.findActiveCards(7)).thenReturn(List.of(
+            new Card(2, "n", "LH", "공고", "SUBMITTED", "YOUTH", "GENERAL", "track"),
+            new Card(1, null, null, "직접 입력", "UNKNOWN", null, null, null)));
+        when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQuery.NoticeVersion(
+            10, "n", "url", 20, "v2", 2, null, null, "COMPLETE", "ACTIVE", "COMPLETE", "UNIT")));
+        when(assessments.getAssessment(7, "n")).thenReturn(AssessmentResponse.withoutResult(JudgmentStatus.UPDATING));
+        var service = new HomeApplicationsService(cards, notices, assessments, provider, Clock.systemUTC());
+
+        var result = service.findApplications(7);
+        assertThat(result.items()).hasSize(2);
+        assertThat(result.items().get(0).corrected()).isTrue();
+        assertThat(result.items().get(0).statusFlow()).isEqualTo("STANDARD");
+        assertThat(result.items().get(0).assessment().assessmentState()).isEqualTo("UPDATING");
+        assertThat(result.items().get(0).assessment().rank()).isNull();
+        assertThat(result.items().get(0).multipleApplicationNotice()).isNull();
+        assertThat(result.items().get(1).statusFlow()).isNull();
+        assertThat(result.items().get(1).assessment()).isNull();
+    }
+}
