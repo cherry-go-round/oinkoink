@@ -108,7 +108,71 @@ def test_heading_rules() -> None:
         _element(4, 1, "paragraph", "○ " + "아주 긴 문장" * 10),
     )
 
-    assert [find_heading_level(b) for b in blocks] == [None, 3, None, 0, None]
+    assert [find_heading_level(b) for b in blocks] == [None, 6, None, 1, None]
+
+
+def test_numbered_chapters_follow_number_order() -> None:
+    """408: 종류가 paragraph여도 다음 번호면 장이고, 번호 붙은 본문은 장이 아니다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "2. 임대대상"),
+        _element(1, 1, "paragraph", "3. 신청자격 및 입주자 선정방법"),  # 763
+        _element(2, 1, "paragraph", "1. 번호 붙은 본문"),
+        _element(3, 1, "list", "4. 목록 줄"),
+        _element(4, 1, "paragraph", "5. 다음 번호가 아닌 본문"),
+        _element(5, 1, "heading1", "2. 위 순위 내에서 경쟁이 있을 경우"),  # 786
+        _element(6, 1, "paragraph", "본문"),
+        _element(7, 1, "heading1", "5. 입주자 선정"),
+    )
+
+    assert blocks[1].section_path == ["3. 신청자격 및 입주자 선정방법"]
+    assert blocks[2].section_path == ["3. 신청자격 및 입주자 선정방법"]
+    assert not blocks[2].is_heading and not blocks[3].is_heading and not blocks[4].is_heading
+    assert blocks[6].section_path == [
+        "3. 신청자격 및 입주자 선정방법",
+        "2. 위 순위 내에서 경쟁이 있을 경우",
+    ]
+    assert blocks[7].section_path == ["5. 입주자 선정"]
+
+
+def test_plain_heading_keeps_chapter_and_items_nest() -> None:
+    """408 793·308340: 기호 없는 큰 제목이 장을 덮지 않고 ①·(1)은 그 아래에 쌓인다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "5. 기본 입주자격"),
+        _element(1, 1, "heading1", "우선공급"),
+        _element(2, 1, "heading1", "① 철거민 등"),
+        _element(3, 1, "heading1", "(1) 다음의 어느 하나"),
+        _element(4, 1, "heading1", "② 국가유공자 등"),
+        _element(5, 1, "heading1", "■ 세부 신청자격"),
+        _element(6, 1, "paragraph", "가. 목록 줄은 제목이 아니다"),
+        _element(7, 1, "heading1", "일반공급"),
+    )
+
+    assert blocks[3].section_path == [
+        "5. 기본 입주자격",
+        "우선공급",
+        "① 철거민 등",
+        "(1) 다음의 어느 하나",
+    ]
+    assert blocks[5].section_path == [
+        "5. 기본 입주자격",
+        "우선공급",
+        "② 국가유공자 등",
+        "■ 세부 신청자격",
+    ]
+    assert not blocks[6].is_heading
+    assert blocks[7].section_path == ["5. 기본 입주자격", "일반공급"]
+
+
+def test_plain_headings_without_chapter_stay_siblings() -> None:
+    """번호 장이 없는 공고는 기호 없는 큰 제목끼리 서로 덮는다(이전과 같다)."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "임대 대상"),
+        _element(1, 1, "heading1", "■ 세부"),
+        _element(2, 1, "heading1", "신청 자격"),
+    )
+
+    assert blocks[1].section_path == ["임대 대상", "■ 세부"]
+    assert blocks[2].section_path == ["신청 자격"]
 
 
 # ---- 번호 항목 재분할 ----

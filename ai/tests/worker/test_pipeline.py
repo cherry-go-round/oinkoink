@@ -362,6 +362,33 @@ def test_notice_parse_failure_saves_failed_revision() -> None:
     assert saved == [run.result] and run.result.rule == []
 
 
+def test_no_rules_is_failed_and_not_published(monkeypatch) -> None:
+    """408: 규칙 0건은 COMPLETE로 공개하지 않는다(338 763). 다른 객체와 처리 기록은 남긴다."""
+    from oinkoink_ai.validate.notice_finish import NoticeValidation
+    from oinkoink_ai.worker import pipeline
+
+    finish = pipeline.validate_notice_extraction
+
+    def drop_rules(*args, **kwargs) -> NoticeValidation:
+        report = finish(*args, **kwargs)
+        report.rules = []
+        return report
+
+    monkeypatch.setattr(pipeline, "validate_notice_extraction", drop_rules)
+    saved = []
+    deps = _deps(save=saved.append)
+    run = run_notice(_source(), deps)
+    version = run.result.notice_version[0]
+
+    assert run.status == RunStatus.SAVED
+    assert version.processing_status == ProcessingStatus.FAILED
+    assert version.processing_failure_detail == ProcessingFailureDetail.EXTRACT_FAILED
+    assert saved == [run.result] and run.result.rule == []
+    assert run.result.apply_track
+    report = json.loads(deps.store.objects[f"runs/{NV}/0/report.json"])
+    assert report["failure"].startswith("NO_RULES")
+
+
 def test_other_document_parse_failure_drops_only_that_document() -> None:
     def failing_parse(document, content):
         if document.document_kind == DocumentKind.QNA:

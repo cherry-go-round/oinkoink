@@ -5,8 +5,9 @@
 - 공고일: "모집공고일"·"공고일" 문형과 일정표의 "모집공고" 행에서 뽑는다. 없으면 첫 쪽에 날짜만
   있는 줄(표지)을 쓴다. 그것도 없으면 게시일을 쓰고 NEEDS_REVIEW다. 서로 다른 날짜가 둘 이상
   나와도 NEEDS_REVIEW다.
-- 경로: 제목 계층의 "○○ 계층" × 공급구분(일반·우선). 계층 제목이 없는 공고(청년 매입임대 등)는
-  공고 제목의 대상 낱말로 경로 1개를 만든다. 대상 낱말 사전에 없으면 OTHER + 원문 표기다.
+- 경로: 제목 계층의 "○○ 계층" × 공급구분(일반·우선). 계층 제목이 없으면 자격·선정 장의 공급 구분
+  제목(우선공급·일반공급·주거약자)과 그 아래 ①·가. 제목으로 만든다(408). 그것도 없는 공고(청년
+  매입임대 등)는 공고 제목의 대상 낱말로 경로 1개를 만들고, 대상 낱말이 없으면 "일반공급"이다.
 - 모집 구분·모집단위: 공고 전체 1개씩. 공급 개요표·주택목록에서 나누는 것은 230이다.
 """
 
@@ -57,12 +58,20 @@ _APPLICANT_WORDS: tuple[tuple[str, ApplicantType], ...] = (
 # "4-2 대학생 계층", "4-4 (예비)신혼부부 · 한부모가족 계층" → 계층 앞 제목 전체(번호 제외)
 _TIER = re.compile(r"(.+?)\s*계층")
 # 번호 붙은 계층 제목에 "계층"이 없는 꼴: "4-5 고령자", "4-6 주거급여수급자"(230 SH 행복주택)
-_NUMBERED_TIER = re.compile(r"^\s*\d+\s*-\s*\d+\s+(.+?)\s*$")
-_TIER_NUMBER = re.compile(r"^\s*[\d\-.)]+\s*")
+_NUMBERED_TIER = re.compile(r"^\s*\d+\s*-\s*\d+\.?\s+(.+?)\s*$")
+_TIER_NUMBER = re.compile(r"^[\s\d\-.)○◯■▷▶•]+")
+_NOT_TIER_WORDS = ("서류", "가점", "배점")  # "■ 사회취약계층 입증서류", "○ 사회취약계층 가점사항"
+# 뒤의 낱말이 앞을 덮는다. "일반공급(주거약자)"는 주거약자다
 _SUPPLY_WORDS: tuple[tuple[str, SupplyClass], ...] = (
     ("우선공급", SupplyClass.PRIORITY),
     ("일반공급", SupplyClass.GENERAL),
+    ("주거약자", SupplyClass.VULNERABLE),
 )
+_DEFAULT_LABEL = "일반공급"
+_AXIS_CHAPTER = re.compile(r"자격|선정")
+_AXIS_MARK = re.compile(r"^\s*(?:[가나다라마바사아자차카타파하]\s*\.|[①-⑳])\s*")
+_NOT_AXIS_WORDS = ("가점", "배점", "서류")
+_NOT_AXIS_ITEM = re.compile(r"[:：%]")  # "① 신혼부부 맞벌이 우대비율 : 30%p 가산"은 표 설명이다
 _ELIGIBILITY_HEADING = re.compile(r"(입주|신청)\s*자격")
 _UNIT_KIND = {
     SupplyFrame.COMPLEX: RecruitUnitKind.COMPLEX,
@@ -176,11 +185,13 @@ def _build_tracks(
         if any("모집단위" in c.text for c in clauses)
         else ApplyUnit.HOUSE_TYPE
     )
-    candidates = _list_tier_tracks(clauses)
+    candidates = _list_tier_tracks(clauses) or _list_axis_tracks(clauses)
     if not candidates:
         word, applicant = _find_applicant(meta.title)
+        if word is None:
+            word, applicant = _DEFAULT_LABEL, ApplicantType.GENERAL
         evidence = _list_eligibility_clauses(clauses) or [clauses[0].clause_id]
-        candidates = [(word or meta.title, applicant, SupplyClass.GENERAL, evidence)]
+        candidates = [(word, applicant, SupplyClass.GENERAL, evidence)]
 
     tracks: list[ApplyTrack] = []
     words: dict[str, tuple[str, ...]] = {}
@@ -223,10 +234,64 @@ def _list_tier_tracks(
             continue
         supply = SupplyClass.GENERAL
         for title in clause.section_path:
-            for word, code in _SUPPLY_WORDS:
-                if word in title.replace(" ", ""):
-                    supply = code
+            supply = _find_supply(title) or supply
         found.setdefault((label, supply), []).append(clause.clause_id)
+    return _to_candidates(found)
+
+
+def _list_axis_tracks(
+    clauses: list[Clause],
+) -> list[tuple[str, ApplicantType, SupplyClass, list[str]]]:
+    """자격·선정 장의 공급 구분 제목 × 그 아래 ①·가. 제목(408). 아래 항목이 없으면 공급 구분 자체다.
+
+    793 "5. 기본 입주자격 > 우선공급 > ① 철거민 등", 308340 "5. 입주자 선정 > 가. 일반공급(일반)".
+    """
+    found: dict[tuple[str, SupplyClass], list[str]] = {}
+    with_items: set[str] = set()
+    for clause in clauses:
+        path = clause.section_path
+        if not path or not _AXIS_CHAPTER.search(path[0]):
+            continue
+        at = next((i for i, title in enumerate(path) if _is_axis_title(title)), None)
+        if at is None:
+            continue
+        axis = path[at]
+        supply = _find_supply(axis) or SupplyClass.GENERAL
+        item = next((t for t in path[at + 1 :] if _is_axis_item(t)), None)
+        if item is not None:
+            with_items.add(axis)
+        label = _AXIS_MARK.sub("", item or axis).strip()
+        found.setdefault((label, supply), []).append(clause.clause_id)
+    bare = {
+        (_AXIS_MARK.sub("", axis).strip(), _find_supply(axis) or SupplyClass.GENERAL)
+        for axis in with_items
+    }
+    return _to_candidates({key: ids for key, ids in found.items() if key not in bare})
+
+
+def _is_axis_title(title: str) -> bool:
+    compact = _AXIS_MARK.sub("", title).replace(" ", "")
+    if any(word in compact for word in _NOT_AXIS_WORDS):
+        return False
+    return compact.startswith(("우선공급", "일반공급", "주거약자"))
+
+
+def _is_axis_item(title: str) -> bool:
+    return bool(_AXIS_MARK.match(title)) and not _NOT_AXIS_ITEM.search(title)
+
+
+def _find_supply(title: str) -> SupplyClass | None:
+    compact = title.replace(" ", "")
+    supply = None
+    for word, code in _SUPPLY_WORDS:
+        if word in compact:
+            supply = code
+    return supply
+
+
+def _to_candidates(
+    found: dict[tuple[str, SupplyClass], list[str]],
+) -> list[tuple[str, ApplicantType, SupplyClass, list[str]]]:
     result = []
     for (label, supply), clause_ids in found.items():
         _, applicant = _find_applicant(label)
@@ -238,10 +303,11 @@ def _find_tier(title: str) -> str | None:
     """계층 제목이면 계층 이름(번호 제외), 아니면 None.
 
     "○○ 계층" 꼴, 또는 번호 붙은 제목("4-5 고령자")에 대상 낱말·"수급자"가 있고 "자격"·"공급"이
-    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다). 서류 제목은 대상 이름이
-    들어 있어도 계층이 아니다("■ 사회취약계층 입증서류", 341).
+    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다). 서류·가점 제목은 대상
+    이름이 들어 있어도 계층이 아니다("■ 사회취약계층 입증서류"(341), "○ 사회취약계층 가점사항"
+    (408)).
     """
-    if "서류" in title:
+    if any(word in title for word in _NOT_TIER_WORDS):
         return None
     if match := _TIER.search(title):
         return _TIER_NUMBER.sub("", match.group(1)).strip() or None

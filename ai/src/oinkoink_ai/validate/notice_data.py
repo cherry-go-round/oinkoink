@@ -46,6 +46,7 @@ from oinkoink_ai.validate.notice_finish import COMMON, match_track
 from oinkoink_ai.validate.track_conditions import find_same_group_general_track
 
 _ROW_ID = re.compile(r"-r\d+$")
+_BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으로 낸 모집단위(793 "B24-2")
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
 # 같은 내용인지 볼 때 빼는 칸(식별·근거·원문 표기·순서)
 _IDENTITY = {"natural_key", "evidence_clause_ids", "rule_revision", "source_label", "source_order"}
@@ -129,9 +130,32 @@ def _merge_units(
             kept[unit.natural_key] = first.model_copy(update={"evidence_clause_ids": evidence})
             renamed[unit.recruit_unit_id] = first.recruit_unit_id
             report.marks.append(f"P6b 모집단위 {unit.recruit_unit_id} → {first.recruit_unit_id}")
+    _drop_bundle_id_units(kept, renamed, report)
     if not kept:
         return list(prep.recruit_units), {}
     return list(kept.values()), renamed
+
+
+def _drop_bundle_id_units(
+    kept: dict[str, RecruitUnit], renamed: dict[str, str], report: NoticeData
+) -> None:
+    """묶음 id가 이름인 모집단위를 빼고 그것을 가리키던 객체를 첫 모집단위로 옮긴다(408, 793).
+
+    공급 배정이 모집단위를 꼭 가리켜야 해서 옮긴다. 진짜 모집단위가 없으면 그대로 둔다.
+    """
+    wrong = [k for k, u in kept.items() if _BUNDLE_ID_NAME.fullmatch(u.name.strip())]
+    target = next((u for k, u in kept.items() if k not in wrong), None)
+    if target is None:
+        return
+    for key in wrong:
+        unit = kept.pop(key)
+        report.marks.append(
+            f"P6b 모집단위 이름이 묶음 id({unit.name}): {unit.recruit_unit_id} → "
+            f"{target.recruit_unit_id}"
+        )
+        for old, new in renamed.items():
+            if new == unit.recruit_unit_id:
+                renamed[old] = target.recruit_unit_id
 
 
 class _Finisher:

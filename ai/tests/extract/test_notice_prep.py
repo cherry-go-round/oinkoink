@@ -117,13 +117,75 @@ def test_document_title_with_tier_word_is_not_tier(make_clause, make_document) -
     prep = build_notice_prep(make_document(clauses), _meta("국민임대 입주자 모집"))
 
     [track] = prep.apply_tracks
-    assert track.natural_key == "OTHER|GENERAL|DEFAULT|국민임대입주자모집"
+    assert track.natural_key == "GENERAL|GENERAL|DEFAULT"
 
 
-def test_title_without_target_word_is_other(make_clause, make_document) -> None:
+def test_title_without_target_word_is_general(make_clause, make_document) -> None:
+    """408: 공고 제목을 경로 이름으로 쓰지 않는다."""
     clauses = [make_clause("C-aaaaaaaa-0001", "모집공고일은 2026.10.02", [])]
     prep = build_notice_prep(make_document(clauses), _meta("2026년 2차 매입임대 모집"))
 
     [track] = prep.apply_tracks
-    assert track.applicant_type == ApplicantType.OTHER
-    assert track.natural_key.startswith("OTHER|GENERAL|DEFAULT|")
+    assert track.applicant_type == ApplicantType.GENERAL
+    assert track.source_label == "일반공급"
+
+
+def test_points_title_with_tier_word_is_not_tier(make_clause, make_document) -> None:
+    """338 308340: "○ 사회취약계층 가점사항"은 경로가 아니다."""
+    clauses = [make_clause("C-aaaaaaaa-0001", "3점", ["6. 선정기준", "○ 사회취약계층 가점사항"])]
+    prep = build_notice_prep(make_document(clauses), _meta("국민임대 입주자 모집"))
+
+    assert [t.source_label for t in prep.apply_tracks] == ["일반공급"]
+
+
+def test_tier_number_with_dot_and_supply_marks(make_clause, make_document) -> None:
+    """338 763: "3-1. 청년 > ■ 우선공급대상자·■ 일반공급대상자"는 경로 2개다."""
+    path = ["3. 신청자격 및 입주자 선정방법", "3-1. 청년"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "자립준비", [*path, "■ 우선공급대상자 ( 자립준비청년 )"]),
+        make_clause("C-aaaaaaaa-0002", "일반", [*path, "■ 일반공급대상자"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("경기행복주택 모집"))
+
+    assert [(t.natural_key, t.source_label) for t in prep.apply_tracks] == [
+        ("YOUTH|PRIORITY|DEFAULT", "청년"),
+        ("YOUTH|GENERAL|DEFAULT", "청년"),
+    ]
+
+
+def test_axis_items_make_tracks(make_clause, make_document) -> None:
+    """338 793: 공급 구분 아래 ①마다 경로다. 표 설명과 아래 항목이 있는 공급 구분 자체는 뺀다."""
+    chapter = "5. 기본 입주자격"
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "소득", [chapter, "우선공급", "■ 신청가능 소득"]),
+        make_clause("C-aaaaaaaa-0002", "철거민", [chapter, "우선공급", "① 철거민 등"]),
+        make_clause("C-aaaaaaaa-0003", "청년", [chapter, "우선공급", "⑧ 청년", "• 무주택자"]),
+        make_clause("C-aaaaaaaa-0004", "표", [chapter, "일반공급", "① 신혼부부 맞벌이 : 30%p"]),
+        make_clause("C-aaaaaaaa-0005", "청년", [chapter, "일반공급", "① 청년"]),
+        make_clause("C-aaaaaaaa-0006", "주거약자", [chapter, "주거약자용 주택공급", "■ 세부"]),
+        make_clause("C-aaaaaaaa-0007", "점수", ["7. 입주자 선정방법", "■ 우선공급"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("통합공공임대 모집"))
+
+    assert [(t.natural_key, t.source_label) for t in prep.apply_tracks] == [
+        ("OTHER|PRIORITY|DEFAULT|철거민등", "철거민 등"),
+        ("YOUTH|PRIORITY|DEFAULT", "청년"),
+        ("YOUTH|GENERAL|DEFAULT", "청년"),
+        ("OTHER|VULNERABLE|DEFAULT|주거약자용주택공급", "주거약자용 주택공급"),
+    ]
+
+
+def test_axis_title_with_mark_is_its_own_track(make_clause, make_document) -> None:
+    """338 308340: "가. 일반공급(일반)"과 "나. 일반공급(주거약자)"는 경로 2개다."""
+    chapter = "5. 입주자 선정"
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "일반", [chapter, "가. 일반공급(일반)"]),
+        make_clause("C-aaaaaaaa-0002", "주거약자", [chapter, "나. 일반공급(주거약자)"]),
+        make_clause("C-aaaaaaaa-0003", "점수", ["6. 선정기준", "일반공급 가점기준(주거약자 제외)"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("국민임대 모집"))
+
+    assert [(t.applicant_type, t.supply_class, t.source_label) for t in prep.apply_tracks] == [
+        (ApplicantType.GENERAL, SupplyClass.GENERAL, "일반공급(일반)"),
+        (ApplicantType.GENERAL, SupplyClass.VULNERABLE, "일반공급(주거약자)"),
+    ]
