@@ -421,6 +421,36 @@ def test_apply_date_base_date_tags_today_apply() -> None:
     assert "TODAY_APPLY" in evaluate_rule(rule, make_context()).tags
 
 
+def test_renew_rule_is_not_counted() -> None:
+    """재계약 규칙은 신청 판정 종합에 넣지 않는다. 조건 결과는 그대로 보여 준다(448)."""
+    rule = Rule.model_validate(_jeju_rule("R-M08-03", stage="RENEW"))
+    assert evaluate_rule(rule, make_context()).counted is False
+
+
+def test_conflict_with_missing_answer_waits_for_input() -> None:
+    """익산 무주택 완화(448): 소유자라도 완화 질문에 답하기 전에는 탈락시키지 않는다."""
+    sample = build_case_input(BASE_CASE)
+    relaxed = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-04")
+    relaxed["conflict_group"] = "CG-1"
+    owner = copy.deepcopy(next(r for r in sample["rule"] if r["rule_id"] == "R-M08-03"))
+    owner |= {"rule_id": "R-M08-90", "source_order": 90, "conflict_group": "CG-1"}
+    owner["condition"] = FALSE
+    sample["rule"].append(owner)
+    track = relaxed["apply_track_id"]
+
+    def pair(answers: dict[str, str]) -> list:
+        extra = {"self_check_answers": answers}
+        evaluations = evaluate_track_rules(make_context(sample=sample, extra=extra), track)
+        return [e for e in evaluations if e.rule.conflict_group == "CG-1"]
+
+    waiting = pair({})
+    assert [e.result for e in waiting] == ["NEEDS_INPUT", "NEEDS_INPUT"]
+    assert waiting[1].reasons == waiting[0].reasons
+    # 답을 받으면 지금 규칙대로 풀린다
+    assert {e.result for e in pair({"R-M08-04": "NO"})} == {"NOT_MET"}
+    assert {e.reasons for e in pair({"R-M08-04": "YES"})} == {("CLAUSE_CONFLICT",)}
+
+
 def test_conflict_with_different_results_needs_review() -> None:
     """같은 충돌 묶음의 확정 결과가 다르면 모두 NEEDS_REVIEW(D11).
     기준일 후보끼리면 BASE_DATE_UNKNOWN(D7)."""

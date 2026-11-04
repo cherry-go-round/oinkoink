@@ -16,6 +16,7 @@
 - ⑤ natural_key 중복: 세대범위·값참조표가 묶음끼리 같은 키를 내면 뒤의 것에 내용 해시를
   붙여 나눈다(convert와 같은 방식). 규칙은 ②에서 합치거나 충돌로 묶여 남지 않는다.
 - 경로 식별 조건: 합친 규칙에서 `type_condition`을 유도한다(`track_conditions`, 336).
+- 요건 배제: 자격완화 공고가 배제한 소득·총자산 요건을 신청 자격 규칙에서 뺀다(448).
 - 배점 중복: 한 배점표 항목이 코드 여럿으로 나뉘고 근거가 "중복 대상은 하나만 인정"이면 규칙에
   같은 `points_exclusive_group`을 넣는다(396).
 - 값참조표·선정방식 합치기(③④), 양식 연결(⑥), 공고 행동·중복 제한(⑦)은 그 객체를 뽑는
@@ -91,6 +92,7 @@ def validate_notice_extraction(
     hints = track_hints or {}
     rules = [_match_rule_track(rule, track_labels, prep, report, hints) for rule in rules]
     scopes = [_match_scope_track(scope, prep) for scope in scopes]
+    rules = _drop_excluded_requirements(rules, clause_texts or {}, report)
 
     rules = merge_same_rules(
         rules,
@@ -247,6 +249,40 @@ def _merge_topic_variants(rules: list[Rule], report: NoticeValidation) -> list[R
             f"P6b② {rule.natural_key} → {rules[keep].natural_key}: topic만 다른 같은 규칙"
         )
     return [merged.get(i, rule) for i, rule in enumerate(rules) if i not in removed]
+
+
+_RELAXED_NOTICE = re.compile(r"자격\s*완화|요건\s*완화|요건을\s*완화")
+_EXCLUDED_REQUIREMENTS = {
+    "INCOME": re.compile(r"소득\s*요건\s*배제|\|\s*소득\s*\|\s*배제"),
+    "ASSET": re.compile(r"총\s*자산\s*요건\s*배제|\|\s*총자산가액\s*\|\s*배제"),
+}
+
+
+def _drop_excluded_requirements(
+    rules: list[Rule], clause_texts: Mapping[str, str], report: NoticeValidation
+) -> list[Rule]:
+    """자격완화 공고가 배제한 소득·총자산 요건을 신청 자격 규칙에서 뺀다(448).
+
+    익산은 한 표에 일반 기준과 "소득요건 배제"가 함께 있어 일반 기준까지 뽑혔다. 요건을 잘못
+    빼면 지원 가능이 잘못 나오므로, 공고에 완화 문구가 있고 규칙의 근거 조항이 배제를 말할
+    때만 뺀다.
+    """
+    if not any(_RELAXED_NOTICE.search(text) for text in clause_texts.values()):
+        return rules
+    kept: list[Rule] = []
+    for rule in rules:
+        pattern = _EXCLUDED_REQUIREMENTS.get(rule.topic_code)
+        if (
+            pattern is not None
+            and rule.effect.kind == EffectKind.ELIGIBLE
+            and _is_plain_apply_rule(rule)
+            and any(pattern.search(clause_texts.get(c, "")) for c in rule.evidence_clause_ids)
+        ):
+            report.dropped_rule_ids.append(rule.rule_id)
+            report.marks.append(f"P6b 요건 배제: {rule.rule_id} {rule.topic_code}")
+        else:
+            kept.append(rule)
+    return kept
 
 
 _ONE_ONLY = re.compile(r"중복\s*대상은?\s*하나만\s*인정")
