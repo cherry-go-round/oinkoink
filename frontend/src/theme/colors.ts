@@ -14,6 +14,7 @@ export const colors = {
   surfaceSelected: '#EEF2F8', // color/surface/selected · 선택한 항목
   blush: '#F4E5E8',
   border: '#E1E5EC',
+  borderChoice: '#AAB7D0', // color/border/choice · 선택한 Choice Card 테두리
   divider: '#E8EBF0',
   tabTrack: '#E0E5ED', // 공고 목록 상태 탭의 비활성 밑줄(Figma `354:255`)
   surface: '#FFFFFF',

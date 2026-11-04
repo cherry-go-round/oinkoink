@@ -22,6 +22,15 @@ export const textStyles = {
   body18Medium: createTextStyle(fontFamilies.medium, 18, 28),
   body16Regular: createTextStyle(fontFamilies.regular, 16, 24),
   body16Bold: createTextStyle(fontFamilies.bold, 16, 24),
+  // 온보딩 선택지·입력칸 글자(Figma Choice Row·Choice Card·Input Field 값)
+  body15Regular: createTextStyle(fontFamilies.regular, 15, 23),
+  body15Medium: createTextStyle(fontFamilies.medium, 15, 23),
+  body15Bold: createTextStyle(fontFamilies.bold, 15, 23),
+  // 온보딩 상단 단계 표시·입력칸 이름(Figma Top App Bar·Input Field 라벨)
+  label13Medium: createTextStyle(fontFamilies.medium, 13, 20),
+  // 인원 스테퍼 숫자와 −·+ 기호(Figma Number Stepper `5:28`)
+  number24Bold: createTextStyle(fontFamilies.bold, 24, 36),
+  symbol20Medium: createTextStyle(fontFamilies.medium, 20, 30),
   body14Regular: createTextStyle(fontFamilies.regular, 14, 22),
   body14Medium: createTextStyle(fontFamilies.medium, 14, 22),
   body14Bold: createTextStyle(fontFamilies.bold, 14, 22),

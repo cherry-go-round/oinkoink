@@ -1,3 +1,3 @@
-import { OnboardingEntryScreen } from '@/features/auth/screens/OnboardingEntryScreen';
+import { OnboardingScreen } from '@/features/onboarding/screens/OnboardingScreen';
 
-export default OnboardingEntryScreen;
+export default OnboardingScreen;
