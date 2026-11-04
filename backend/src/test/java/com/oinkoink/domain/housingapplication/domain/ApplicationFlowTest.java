@@ -9,6 +9,8 @@ class ApplicationFlowTest {
     void eachFlowAcceptsItsOwnStatusesAndSharedEndpoints() {
         assertThat(ApplicationFlow.STANDARD.allows(ApplicationStatus.DOCUMENT_TARGET)).isTrue();
         assertThat(ApplicationFlow.STANDARD.allows(ApplicationStatus.HOUSING_SELECTED)).isFalse();
+        assertThat(ApplicationFlow.STANDARD_NO_DOC_TARGET.allows(ApplicationStatus.DOCUMENT_TARGET)).isFalse();
+        assertThat(ApplicationFlow.STANDARD_NO_DOC_TARGET.allows(ApplicationStatus.RESERVE)).isTrue();
         assertThat(ApplicationFlow.HOUSING_SEARCH.allows(ApplicationStatus.HOUSING_SELECTED)).isTrue();
         assertThat(ApplicationFlow.HOUSING_SEARCH.allows(ApplicationStatus.DOCUMENT_TARGET)).isFalse();
         for (var flow : ApplicationFlow.values()) {
