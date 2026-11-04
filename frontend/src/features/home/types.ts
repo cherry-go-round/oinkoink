@@ -26,6 +26,7 @@ export type HousingApplicationStatus =
 export interface InterestRegion {
   province: string; // '서울', '경기', 전국이면 '전국'
   district: string | null; // '구리시'
+  code?: string; // 지역 사전의 5자리 코드. 전국은 없음
 }
 
 /** 관심 지역 선택 시트의 시·도와 그 아래 시·군·구 목록. */

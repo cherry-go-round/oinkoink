@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -33,15 +33,11 @@ import { InterestRegionSheet } from '../components/InterestRegionSheet';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { MyApplicationCard } from '../components/MyApplicationCard';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
-import {
-  DEFAULT_MOCK_SCENARIO,
-  initialInterestRegions,
-  MOCK_TODAY,
-  mockScenarios,
-  regionOptions,
-  type MockScenarioKey,
-} from '../mocks';
+import { DEFAULT_MOCK_SCENARIO, MOCK_TODAY, mockScenarios, type MockScenarioKey } from '../mocks';
 import { toRegionCodes } from '../regionCode';
+import { regionOptions } from '../regionData';
+import { decodeInterestRegions, encodeInterestRegions } from '../interestRegions';
+import { readInterestRegions, writeInterestRegions } from '../interestRegionStorage';
 import type { HousingApplicationStatus, InterestRegion } from '../types';
 
 /** 한 번에 부르는 달력 기간. 이번 주 일요일부터 4주(명세 A21, 최대 31일). */
@@ -68,13 +64,40 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [scenario, setScenario] = useState<MockScenarioKey>(DEFAULT_MOCK_SCENARIO);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
-  // TODO(S15P31A303-354): 관심 지역을 기기에 저장하고 앱을 다시 켜면 불러온다.
-  const [interestRegions, setInterestRegions] = useState<InterestRegion[]>(initialInterestRegions);
-  const regionCodes = toRegionCodes(interestRegions);
+  const [interestRegions, setInterestRegions] = useState<InterestRegion[] | null>(null);
+  const [regionError, setRegionError] = useState<string | null>(null);
+  const [regionSaveError, setRegionSaveError] = useState<string | null>(null);
+  const regionOperation = useRef(0);
+  const regionCodes = interestRegions === null ? [] : toRegionCodes(interestRegions);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const operation = ++regionOperation.current;
+      readInterestRegions()
+        .then((value) => decodeInterestRegions(value))
+        .then((regions) => {
+          if (active && operation === regionOperation.current) {
+            setInterestRegions(regions);
+            setRegionError(null);
+          }
+        })
+        .catch(() => {
+          if (active && operation === regionOperation.current) {
+            setInterestRegions(null);
+            setRegionError('저장된 관심 지역을 불러올 수 없어요. 지역을 다시 선택해 주세요.');
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   // 내게 맞는 공고(A20)
-  const countsRequest = useKeyedRequest(`counts|${regionCodes.join(',')}`, () =>
-    getHomeNoticeCounts(regionCodes),
+  const countsRequest = useKeyedRequest(
+    interestRegions === null ? null : `counts|${regionCodes.join(',')}`,
+    () => getHomeNoticeCounts(regionCodes),
   );
 
   // 공고 일정(A21). 받은 기간 밖의 주로 넘기면 그 주부터 4주를 다시 부른다.
@@ -82,7 +105,7 @@ export function HomeScreen() {
   const [scheduleFrom, setScheduleFrom] = useState(() => getWeekStart(baseToday));
   const scheduleTo = shiftDate(scheduleFrom, SCHEDULE_WINDOW_DAYS - 1);
   const schedulesRequest = useKeyedRequest(
-    `schedules|${scheduleFrom}|${regionCodes.join(',')}`,
+    interestRegions === null ? null : `schedules|${scheduleFrom}|${regionCodes.join(',')}`,
     () => listHomeSchedules(scheduleFrom, scheduleTo, regionCodes),
   );
   const today = schedulesRequest.data?.today ?? baseToday;
@@ -122,10 +145,18 @@ export function HomeScreen() {
     setEmptyReason('archived');
   }
 
-  function handleRegionApply(regions: InterestRegion[]) {
-    // 관심 지역이 바뀌면 건수·일정 요청 키가 바뀌어 다시 부른다.
-    setInterestRegions(regions);
-    setIsRegionSheetOpen(false);
+  async function handleRegionApply(regions: InterestRegion[]) {
+    const operation = ++regionOperation.current;
+    try {
+      await writeInterestRegions(encodeInterestRegions(regions));
+      if (operation !== regionOperation.current) return;
+      setInterestRegions(regions);
+      setRegionError(null);
+      setRegionSaveError(null);
+      setIsRegionSheetOpen(false);
+    } catch {
+      setRegionSaveError('관심 지역을 저장하지 못했어요. 다시 시도해 주세요.');
+    }
   }
 
   function handleStatusChange(applicationId: string, status: HousingApplicationStatus) {
@@ -145,7 +176,9 @@ export function HomeScreen() {
   }
 
   let summaryContent;
-  if (countsRequest.data) {
+  if (regionError) {
+    summaryContent = <Text accessibilityRole="alert">{regionError}</Text>;
+  } else if (countsRequest.data) {
     summaryContent = <AnnouncementSummaryStats summary={countsRequest.data} />;
   } else if (countsRequest.error) {
     summaryContent = (
@@ -156,7 +189,11 @@ export function HomeScreen() {
   }
 
   let scheduleContent;
-  if (isNotReady(schedulesRequest.error)) {
+  if (interestRegions === null) {
+    scheduleContent = regionError ? null : (
+      <ActivityIndicator color={colors.textAccent} style={styles.loading} />
+    );
+  } else if (isNotReady(schedulesRequest.error)) {
     scheduleContent = (
       <EmptyState
         message="공고 일정은 준비 중이에요."
@@ -238,8 +275,11 @@ export function HomeScreen() {
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>내게 맞는 공고</Text>
             <InterestRegionButton
-              regions={interestRegions}
-              onPress={() => setIsRegionSheetOpen(true)}
+              regions={interestRegions ?? []}
+              onPress={() => {
+                setRegionSaveError(null);
+                setIsRegionSheetOpen(true);
+              }}
             />
           </View>
           {summaryContent}
@@ -278,9 +318,10 @@ export function HomeScreen() {
       {isRegionSheetOpen && (
         <InterestRegionSheet
           regionOptions={regionOptions}
-          initialRegions={interestRegions}
+          initialRegions={interestRegions ?? []}
           onApply={handleRegionApply}
           onClose={() => setIsRegionSheetOpen(false)}
+          error={regionSaveError}
         />
       )}
     </View>
