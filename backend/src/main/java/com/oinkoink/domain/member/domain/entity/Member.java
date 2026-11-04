@@ -35,6 +35,14 @@ public class Member {
     @Column(name = "profile_completed_at")
     private OffsetDateTime profileCompletedAt;
 
+    /** 아이디·비밀번호 로그인의 아이디(-399). 시연용 테스트 계정만 있고 카카오 회원은 null이다 */
+    @Column(name = "login_id")
+    private String loginId;
+
+    /** 비밀번호 BCrypt 해시. {@link #loginId}와 함께 있거나 함께 없다 */
+    @Column(name = "password_hash")
+    private String passwordHash;
+
     protected Member() {
     }
 
@@ -62,6 +70,10 @@ public class Member {
 
     public OffsetDateTime getSensitiveConsentedAt() {
         return sensitiveConsentedAt;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
     }
 
     /** 온보딩(프로필 등록) 완료 여부. 완료 시각이 있으면 완료다 */

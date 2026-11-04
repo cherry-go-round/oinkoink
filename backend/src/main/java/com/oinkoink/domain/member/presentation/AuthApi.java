@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
+import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.SignupRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
@@ -22,7 +23,7 @@ import jakarta.validation.Valid;
 /**
  * 인증의 HTTP 계약·입력 검증·문서. Controller는 이 계약의 실행만 구현한다. 모든 경로는 인증 없이 열린다.
  */
-@Tag(name = "인증", description = "카카오 로그인·회원가입·JWT 토큰 발급·재발급·로그아웃")
+@Tag(name = "인증", description = "카카오 로그인·아이디 로그인·회원가입·JWT 토큰 발급·재발급·로그아웃")
 public interface AuthApi {
 
     @GetMapping("/api/auth/kakao/authorize-url")
@@ -40,6 +41,16 @@ public interface AuthApi {
         description = "카카오 인가 코드 무효",
         content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
     ApiResponse<KakaoLoginResponse> kakaoLogin(@Valid @RequestBody KakaoLoginRequest request);
+
+    @PostMapping("/api/auth/login")
+    @Operation(summary = "아이디·비밀번호 로그인",
+        description = "시연용 테스트 계정의 아이디·비밀번호로 로그인한다. 성공하면 카카오 로그인의 기존 회원과 같이 "
+            + "status=AUTHENTICATED와 accessToken·refreshToken·onboardingCompleted를 돌려준다. "
+            + "아이디가 없거나 비밀번호가 틀리면 어느 쪽인지 구분하지 않고 401(LOGIN_FAILED)입니다. 아이디로 가입하는 API는 없다.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+        description = "아이디 또는 비밀번호 불일치",
+        content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
+    ApiResponse<KakaoLoginResponse> passwordLogin(@Valid @RequestBody PasswordLoginRequest request);
 
     @PostMapping("/api/auth/signup")
     @Operation(summary = "회원가입",

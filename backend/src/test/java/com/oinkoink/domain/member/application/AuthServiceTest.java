@@ -19,9 +19,12 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
+import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.SignupRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
@@ -53,9 +56,11 @@ class AuthServiceTest {
     private final JwtProperties jwtProperties = new JwtProperties(
         "dGVzdC1vbmx5LWp3dC1zZWNyZXQtbXVzdC1iZS1hdC1sZWFzdC0yNTYtYml0cy1sb25n",
         Duration.ofMinutes(30), Duration.ofDays(30), Duration.ofMinutes(10));
+    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
 
     private final AuthService authService = new AuthService(
-        memberRepository, refreshTokenRepository, memberSignupWriter, kakaoAuthClient, jwtProvider, jwtProperties);
+        memberRepository, refreshTokenRepository, memberSignupWriter, kakaoAuthClient, jwtProvider, jwtProperties,
+        passwordEncoder);
 
     private static final List<String> ALL_TERM_IDS = List.of("service", "privacy", "sensitive");
 
@@ -261,6 +266,44 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.kakaoLogin(new KakaoLoginRequest("code", null, null)))
             .isInstanceOf(AuthProviderUnavailableException.class);
+    }
+
+    @Test
+    void passwordLoginWithCorrectPasswordGetsTokensAndOnboardingFlag() {
+        Member member = memberWithId(7L);
+        when(member.getPasswordHash()).thenReturn(passwordEncoder.encode("right-password"));
+        when(member.isOnboardingCompleted()).thenReturn(false);
+        when(memberRepository.findByLoginId("qx001")).thenReturn(Optional.of(member));
+        when(jwtProvider.issueAccessToken(7L)).thenReturn("access-token");
+
+        KakaoLoginResponse response = authService.passwordLogin(
+            new PasswordLoginRequest("qx001", "right-password", "device-1"));
+
+        assertThat(response.status()).isEqualTo(LoginStatus.AUTHENTICATED);
+        assertThat(response.accessToken()).isEqualTo("access-token");
+        assertThat(response.refreshToken()).isNotBlank();
+        assertThat(response.onboardingCompleted()).isFalse();
+        verify(refreshTokenRepository).save(any(RefreshToken.class));
+    }
+
+    @Test
+    void passwordLoginWithWrongPasswordFails() {
+        Member member = memberWithId(7L);
+        when(member.getPasswordHash()).thenReturn(passwordEncoder.encode("right-password"));
+        when(memberRepository.findByLoginId("qx001")).thenReturn(Optional.of(member));
+
+        assertThatThrownBy(() -> authService.passwordLogin(new PasswordLoginRequest("qx001", "wrong", null)))
+            .isInstanceOf(PasswordLoginFailedException.class);
+        verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void passwordLoginWithUnknownIdFails() {
+        when(memberRepository.findByLoginId("nobody")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.passwordLogin(new PasswordLoginRequest("nobody", "any", null)))
+            .isInstanceOf(PasswordLoginFailedException.class);
+        verify(refreshTokenRepository, never()).save(any());
     }
 
     private static Member memberWithId(Long memberId) {

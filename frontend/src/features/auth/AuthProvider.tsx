@@ -11,7 +11,7 @@ import { ApiError } from '@/api/client';
 import { kakaoRedirectUri } from '@/api/config';
 
 import * as authApi from './api';
-import type { LoginStatus, TermId, TokenResponse } from './types';
+import type { LoginStatus, PasswordLoginResponse, TermId, TokenResponse } from './types';
 
 /** checking: 저장된 로그인 정보를 확인하는 중(스플래시 유지) */
 export type AuthStatus = 'checking' | 'signedOut' | 'signedIn';
@@ -24,6 +24,8 @@ export interface AuthContextValue {
   pendingSignupToken: string | null;
   /** 인가 코드로 로그인한다. 신규 회원이면 가입용 토큰을 보관하고 SIGNUP_REQUIRED를 돌려준다 */
   loginWithKakao: (authorizationCode: string) => Promise<LoginStatus>;
+  /** 시연용 테스트 계정의 아이디·비밀번호로 로그인한다. 틀리면 ApiError(LOGIN_FAILED)를 던진다 */
+  loginWithPassword: (loginId: string, password: string) => Promise<void>;
   /** 보관한 가입용 토큰과 동의한 약관으로 가입하고 로그인 상태가 된다 */
   signup: (agreedTermIds: TermId[]) => Promise<void>;
   /** 가입을 그만두고 보관한 가입용 토큰을 버린다 */
@@ -102,11 +104,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updatePendingSignupToken(response.signupToken);
       return response.status;
     }
+    await completeLogin(response);
+    return response.status;
+  }
+
+  async function loginWithPassword(loginId: string, password: string): Promise<void> {
+    const response = await authApi.loginWithPassword({ loginId, password });
+    await completeLogin(response);
+  }
+
+  async function completeLogin(response: PasswordLoginResponse): Promise<void> {
     await saveTokens(response);
     updatePendingSignupToken(null);
     setIsOnboardingPending(!response.onboardingCompleted);
     setStatus('signedIn');
-    return response.status;
   }
 
   async function signup(agreedTermIds: TermId[]): Promise<void> {
@@ -137,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isOnboardingPending,
     pendingSignupToken,
     loginWithKakao,
+    loginWithPassword,
     signup,
     cancelSignup: () => updatePendingSignupToken(null),
     finishOnboarding: () => setIsOnboardingPending(false),

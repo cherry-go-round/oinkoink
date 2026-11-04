@@ -71,6 +71,7 @@ const MOCK_ROUTES: MockRoute[] = [
       return mockLoginScenarios[scenario].response;
     },
   },
+  { method: 'POST', pattern: '/auth/login', data: mockLoginScenarios.member.response },
   { method: 'POST', pattern: '/auth/signup', data: mockTokens },
   { method: 'POST', pattern: '/auth/token/refresh', data: mockTokens },
   // 로그아웃은 응답에 data가 없다. undefined는 "mock 없음"이라 null로 둔다.
