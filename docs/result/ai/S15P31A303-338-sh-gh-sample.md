@@ -31,7 +31,7 @@
 
 문서 전용 작업이다. 3.1~3.2는 공고별 수치, 3.3~3.8은 항목별 대조 결과, 3.9~3.10은 후속 조치다. 건수는 표본 5건의 관찰값이며 비율로 일반화하지 않는다.
 
-- **실행 기준:** 지시 `400-v1`, 코드 develop `7eba126` + 400 지시. 이 문서가 인용한 `extract`·`parse`·`validate`·`worker`·`judgment`·`store`는 `7eba126`과 지금 develop(`1e60ab9`) 사이에 `prompts.py`만 다르다(`git diff --stat`으로 확인). 그 차이가 400 지시이므로, 인용한 코드는 실행본과 develop이 같다.
+- **실행 기준:** 지시 `400-v1`, 코드 develop `7eba126` + 400 지시. 이 문서가 인용한 `extract`·`parse`·`validate`·`worker`·`judgment`·`store`는 `7eba126`과 `1e60ab9` 사이에 `prompts.py`(400 지시)만 다르다(`git diff --stat`으로 확인). 그 뒤 S15P31A303-398이 머지돼 지금 develop(`65761b7`)의 지시는 `398-v2`이고 서류 호출과 검사가 달라졌다. 제목 인식·경로·주택목록 코드(`parse/`, `notice_prep.py`, `bundles.py`, `houses.py`)와 `store/`, `COMPLETE`를 정하는 부분은 그대로라 분석 결론은 같다. 수치는 모두 `400-v1` 기준이고, 서류 표식(⑭)은 398 전 수치다.
 - **판정 영향:** 표의 "잘못된 지원 가능"은 빠지거나 뒤집힌 규칙 때문에 부적격자가 통과할 위험을 뜻한다. 평가셋이 아니므로 비율로 적지 않는다.
 
 ### 3.1 공고별 처리 결과표
@@ -263,14 +263,15 @@
 | 결과의 `clause`·`rule`·`report.json`·`run.log`, `store/runs/*/llm/*.json`(저장된 LLM 출력) 읽기 | 미해결·확인 필요 규칙 전부, 경로 전부, 자가 확인 질문 전부, 일정 전부 대조. 공고 전체를 읽지는 않음 |
 | `analysis/w.py`(Upstage `words` 좌표로 쪽 재구성): 763 2·3쪽, 786 9쪽, 308340 1쪽, 793 6쪽, 296598 5쪽 | 일정표 칸 대응과 763 모집 호수 확인 |
 | `analysis/judge_check.py`(`-I`, 저장 결과 + 판정 엔진) | 사례 14건, 출력은 `analysis/judge_check.txt` |
-| `git diff --stat 7eba126 origin/develop -- extract parse validate worker judgment store`(`ai/src/oinkoink_ai` 아래), `git -C oink-338 diff origin/develop -- prompts.py` | `7eba126`과 develop은 `prompts.py`(400 지시)만 다름. 실행 폴더의 `prompts.py`와 develop은 차이 0줄 |
+| `git diff --stat 7eba126 origin/develop -- extract parse validate worker judgment store`(`ai/src/oinkoink_ai` 아래), `git -C oink-338 diff origin/develop -- prompts.py` | 398 머지 전 develop(`1e60ab9`) 기준으로 `7eba126`과는 `prompts.py`(400 지시)만 다르고, 실행 폴더의 `prompts.py`와는 차이 0줄 |
+| `git diff --stat 1e60ab9 65761b7 -- ai/src/oinkoink_ai`, 같은 범위의 `pipeline.py` diff | 398은 `prompts.py`·`rules.py`·`checks.py`·`notice_docs.py`·`pipeline.py`(서류 호출 순서·배점 입력)와 README를 바꿈. `parse/`, `notice_prep.py`, `bundles.py`, `houses.py`, `store/`, `COMPLETE`를 정하는 줄은 그대로 |
 | Jira 조회(338·336·340·341·396·398·400·401·307) | 읽기만 함 |
 
 - **제약:** PDF 쪽 이미지를 렌더링하지 못했다(`pdftoppm` 없음, `pdftotext`는 한글 깨짐). "원문 대조"는 Upstage가 읽은 조항·단어 좌표 기준이고, Upstage가 글자를 잘못 읽은 경우는 잡지 못한다. 763의 일정 그림과 793·308340의 표는 좌표까지 확인했다.
 - **생략:** `pytest`·`ruff`는 문서만 바뀌어 실행하지 않았다.
 - **호출·저장:** GMS·Upstage 호출 0회, 실제 S3·DB 쓰기 0회.
 - **실행 안 함:** GMS 누적 크레딧 대조(값 없음), 판정 평가셋, 중복 제한 0건의 입력 확인.
-- **최신 기준 브랜치 반영 여부:** `origin/develop`(`1e60ab9`)에서 분기했고, 커밋 직전에 같은 커밋임을 다시 확인했다.
+- **최신 기준 브랜치 반영 여부:** `origin/develop`(`65761b7`) 위로 rebase했다.
 
 ## 5. 남은 것·위험
 
