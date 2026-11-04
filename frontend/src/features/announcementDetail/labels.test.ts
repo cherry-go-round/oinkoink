@@ -1,10 +1,16 @@
 import {
+  findBaseConversionStepIndex,
+  formatAnnualRate,
   formatManUnit,
   formatWon,
   formatWonRange,
   getAreaText,
   getComparisonText,
   getConditionName,
+  getConversionChangeText,
+  getConversionRestrictionText,
+  getConversionRuleText,
+  getConversionStateText,
   getMissingFieldsPhrase,
   getRankStepCopy,
   getRentAmountText,
@@ -14,7 +20,14 @@ import {
   getScheduleDeadlineText,
   listRentRowNotes,
 } from './labels';
-import type { Comparison, RankingResponse, RentConditionRow, ScheduleEvent } from './types';
+import type {
+  Comparison,
+  DepositConversionDirection,
+  DepositConversionResponse,
+  RankingResponse,
+  RentConditionRow,
+  ScheduleEvent,
+} from './types';
 
 /** 임대조건 행. 단지형 보증금·월세 행을 기본으로 필요한 칸만 바꾼다. */
 function createRentRow(overrides: Partial<RentConditionRow> = {}): RentConditionRow {
@@ -143,6 +156,78 @@ describe('임대조건 안내 줄', () => {
     ]);
     expect(listRentRowNotes(createRentRow({ rentStructure: 'JEONSE', monthlyRent: null }))).toEqual(
       [],
+    );
+  });
+});
+
+describe('보증금 전환(A18)', () => {
+  const increase: DepositConversionDirection = {
+    conversionRuleId: 'cr-up',
+    direction: 'DEPOSIT_INCREASE',
+    annualRate: 0.06,
+    stepAmount: 1_000_000,
+    limit: { kind: 'TABLE', value: 34_200_000 },
+    rentFloor: null,
+    restricted: false,
+    formulaText: null,
+    rounding: 'FLOOR_WON',
+    evidenceCount: 1,
+  };
+  const decrease: DepositConversionDirection = {
+    ...increase,
+    conversionRuleId: 'cr-down',
+    direction: 'DEPOSIT_DECREASE',
+    annualRate: 0.035,
+    restricted: true,
+  };
+  // 매입 기준: 300만 원 증액 → 월 15,000원 감소(명세 A18 검증 예)
+  const conversion: DepositConversionResponse = {
+    rentConditionId: 'rc-test',
+    houseType: '26A',
+    noticeDate: '2026-10-16',
+    state: 'AVAILABLE',
+    base: { deposit: 31_200_000, monthlyRent: 120_000 },
+    directions: [increase, decrease],
+    steps: [
+      { deposit: 30_200_000, monthlyRent: 122_916 },
+      { deposit: 31_200_000, monthlyRent: 120_000 },
+      { deposit: 32_200_000, monthlyRent: 115_000 },
+      { deposit: 33_200_000, monthlyRent: 110_000 },
+      { deposit: 34_200_000, monthlyRent: 105_000 },
+    ],
+  };
+
+  it('전환율은 방향별로, 단위는 같으면 한 번만 보인다', () => {
+    expect(formatAnnualRate(0.035)).toBe('3.5%');
+    expect(getConversionRuleText([increase, decrease])).toBe(
+      '증액 연 6.0% · 감액 연 3.5% · 100만 원 단위',
+    );
+    expect(getConversionRuleText([increase, { ...decrease, stepAmount: 500_000 }])).toBe(
+      '증액 연 6.0%(100만 원 단위) · 감액 연 3.5%(50만 원 단위)',
+    );
+  });
+
+  it('기본 단계에서는 한 단계 변화를, 옮기면 기본과의 차이를 보인다', () => {
+    const baseIndex = findBaseConversionStepIndex(conversion);
+    expect(baseIndex).toBe(1);
+    expect(getConversionChangeText(conversion, baseIndex)).toBe(
+      '100만 원 올리면 월 5,000원 줄어요',
+    );
+    expect(getConversionChangeText(conversion, 4)).toBe('기본보다 월 1만 5,000원 줄었어요');
+    expect(getConversionChangeText(conversion, 0)).toBe('기본보다 월 2,916원 늘었어요');
+  });
+
+  it('계산할 수 없는 상태는 상태별 문구, 대상 제한은 안내만 보인다', () => {
+    expect(getConversionStateText('AVAILABLE', '26A')).toBeNull();
+    expect(getConversionStateText('NO_RULE', '44B')).toBe('44B는 공고문에 전환 조건이 없어요.');
+    expect(getConversionStateText('RULE_INCOMPLETE', '51A')).toBe(
+      '전환 기준을 확인하지 못했어요. 공고문에서 확인해 주세요.',
+    );
+    expect(getConversionStateText('NO_BASE_AMOUNT', '55A')).toBe(
+      '공고 미기재 · 공급기관에 확인해 주세요.',
+    );
+    expect(getConversionRestrictionText(decrease)).toBe(
+      '보증금 감액 전환은 일부 대상만 할 수 있어요',
     );
   });
 });

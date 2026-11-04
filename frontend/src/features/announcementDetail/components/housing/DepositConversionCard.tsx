@@ -6,45 +6,76 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import {
-  calculateConvertedRent,
+  findBaseConversionStepIndex,
   formatManUnit,
   formatWon,
-  getRentChangePerStep,
+  getConversionChangeText,
+  getConversionRestrictionText,
+  getConversionRuleText,
+  getConversionStateText,
 } from '../../labels';
-import type { DepositConversionRule } from '../../types';
+import type {
+  DepositConversionDirection,
+  DepositConversionOption,
+  DepositConversionState,
+} from '../../types';
 import { DepositSlider } from './DepositSlider';
 
 interface DepositConversionCardProps {
-  /** 고를 수 있는 주택형. 예: ['26A', '36A'] */
-  houseTypeCodes: string[];
-  rules: DepositConversionRule[];
-  /** 공고문의 전환 조건 요약. 예: '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요' */
-  sourceText: string | null;
+  /** 주택형별 A18 결과. 주택형 칩 순서 */
+  options: DepositConversionOption[];
+  /** 전환 기준의 공고문 근거(A8 `CONVERSION_RULE`)를 연다 */
+  onEvidencePress: (houseType: string, direction: DepositConversionDirection) => void;
+}
+
+/** 계산할 수 없을 때 금액 자리에 쓰는 말 */
+const UNAVAILABLE_AMOUNT_LABELS: Record<Exclude<DepositConversionState, 'AVAILABLE'>, string> = {
+  NO_RULE: '전환 조건 없음',
+  RULE_INCOMPLETE: '확인 중',
+  NO_BASE_AMOUNT: '공고 미기재',
+};
+
+/** '2026-10-16' → '2026.10.16' */
+function formatNoticeDate(date: string): string {
+  return date.replaceAll('-', '.');
 }
 
 /**
  * 보증금 전환 계산기(Figma `432:513`). 주택형을 고르고 보증금을 바꾸면 예상 월 임대료를 보여 준다.
- * 전환 조건이 없는 주택형도 고를 수 있고, 그때는 계산 없이 '공고 미기재'와 확인 안내만 보여 준다.
+ * 계산은 BE(A18)가 하고, 슬라이더는 서버가 준 단계(`steps`) 위를 움직인다.
+ * 계산할 수 없는 주택형(전환 조건 없음·기준 미확인·기본 금액 없음)은 계산 없이 안내만 보인다.
  */
-export function DepositConversionCard({
-  houseTypeCodes,
-  rules,
-  sourceText,
-}: DepositConversionCardProps) {
-  const [selectedCode, setSelectedCode] = useState(
-    () => rules[0]?.houseTypeCode ?? houseTypeCodes[0] ?? null,
+export function DepositConversionCard({ options, onEvidencePress }: DepositConversionCardProps) {
+  const [selectedType, setSelectedType] = useState(
+    () =>
+      options.find((option) => option.conversion.state === 'AVAILABLE')?.houseType ??
+      options[0]?.houseType ??
+      null,
   );
-  // 주택형별로 옮긴 보증금을 기억해, 다른 주택형을 보고 와도 그대로 둔다.
-  const [depositsByCode, setDepositsByCode] = useState<Record<string, number>>({});
-  const rule = rules.find((item) => item.houseTypeCode === selectedCode) ?? null;
-  const deposit = rule ? (depositsByCode[rule.houseTypeCode] ?? rule.baseDeposit) : null;
-  const missingCodes = houseTypeCodes.filter(
-    (code) => !rules.some((item) => item.houseTypeCode === code),
-  );
+  // 주택형별로 옮긴 단계를 기억해, 다른 주택형을 보고 와도 그대로 둔다.
+  const [stepIndexByType, setStepIndexByType] = useState<Record<string, number>>({});
+  const option = options.find((item) => item.houseType === selectedType) ?? null;
+  const conversion = option?.conversion ?? null;
+  const isAvailable = conversion?.state === 'AVAILABLE' && conversion.steps.length > 0;
+  const baseIndex = conversion && isAvailable ? findBaseConversionStepIndex(conversion) : 0;
+  const stepIndex = option ? (stepIndexByType[option.houseType] ?? baseIndex) : 0;
+  const step = isAvailable ? conversion.steps[stepIndex] : null;
+  const isLimitEnd =
+    isAvailable &&
+    conversion.steps.length > 1 &&
+    (stepIndex === 0 || stepIndex === conversion.steps.length - 1);
+  const unavailableLabel =
+    conversion && conversion.state !== 'AVAILABLE'
+      ? UNAVAILABLE_AMOUNT_LABELS[conversion.state]
+      : null;
+  const evidenceDirection =
+    conversion?.directions.find(
+      (direction) => direction.conversionRuleId && direction.evidenceCount > 0,
+    ) ?? null;
 
-  function handleDepositChange(value: number) {
-    if (rule) {
-      setDepositsByCode((current) => ({ ...current, [rule.houseTypeCode]: value }));
+  function handleStepIndexChange(index: number) {
+    if (option) {
+      setStepIndexByType((current) => ({ ...current, [option.houseType]: index }));
     }
   }
 
@@ -56,17 +87,19 @@ export function DepositConversionCard({
       </View>
 
       <View style={styles.chips}>
-        {houseTypeCodes.map((code) => {
-          const isSelected = code === selectedCode;
+        {options.map(({ houseType }) => {
+          const isSelected = houseType === selectedType;
           return (
             <Pressable
-              key={code}
+              key={houseType}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
-              onPress={() => setSelectedCode(code)}
+              onPress={() => setSelectedType(houseType)}
               style={[styles.chip, isSelected && styles.chipSelected]}
             >
-              <Text style={[styles.chipLabel, isSelected && styles.chipLabelSelected]}>{code}</Text>
+              <Text style={[styles.chipLabel, isSelected && styles.chipLabelSelected]}>
+                {houseType}
+              </Text>
             </Pressable>
           );
         })}
@@ -74,23 +107,25 @@ export function DepositConversionCard({
 
       <View style={styles.depositBlock}>
         <Text style={styles.label}>보증금</Text>
-        <Text style={styles.amount}>
-          {rule && deposit !== null ? formatWon(deposit) : '공고 미기재'}
-        </Text>
-        {rule && deposit !== null ? (
+        <Text style={styles.amount}>{step ? formatWon(step.deposit) : unavailableLabel}</Text>
+        {isAvailable ? (
           <>
             <DepositSlider
-              value={deposit}
-              min={rule.minDeposit}
-              max={rule.maxDeposit}
-              base={rule.baseDeposit}
-              step={rule.stepAmount}
-              onValueChange={handleDepositChange}
+              deposits={conversion.steps.map((item) => item.deposit)}
+              index={stepIndex}
+              baseIndex={baseIndex}
+              onIndexChange={handleStepIndexChange}
             />
             <View style={styles.rangeLabels}>
-              <Text style={styles.rangeLabel}>{`최소 ${formatManUnit(rule.minDeposit)}`}</Text>
-              <Text style={styles.rangeLabelBase}>{`기본 ${formatManUnit(rule.baseDeposit)}`}</Text>
-              <Text style={styles.rangeLabel}>{`최대 ${formatManUnit(rule.maxDeposit)}`}</Text>
+              <Text style={styles.rangeLabel}>
+                {`최소 ${formatManUnit(conversion.steps[0].deposit)}`}
+              </Text>
+              <Text style={styles.rangeLabelBase}>
+                {`기본 ${formatManUnit(conversion.steps[baseIndex].deposit)}`}
+              </Text>
+              <Text style={styles.rangeLabel}>
+                {`최대 ${formatManUnit(conversion.steps[conversion.steps.length - 1].deposit)}`}
+              </Text>
             </View>
           </>
         ) : (
@@ -102,26 +137,50 @@ export function DepositConversionCard({
         <View style={styles.resultMain}>
           <Text style={styles.resultLabel}>월 임대료</Text>
           <Text style={styles.resultAmount}>
-            {rule && deposit !== null
-              ? formatWon(calculateConvertedRent(rule, deposit))
-              : '공고 미기재'}
+            {step ? formatWon(step.monthlyRent) : unavailableLabel}
           </Text>
         </View>
         <Text style={styles.resultNote}>
-          {rule
-            ? `${formatManUnit(rule.stepAmount)} 원 올리면 월 ${formatWon(getRentChangePerStep(rule))} 줄어요`
-            : '공급기관에 확인해 주세요'}
+          {conversion && option
+            ? isAvailable
+              ? getConversionChangeText(conversion, stepIndex)
+              : getConversionStateText(conversion.state, option.houseType)
+            : null}
         </Text>
+        {isLimitEnd ? <Text style={styles.resultNote}>공고 한도 끝이에요</Text> : null}
       </View>
 
-      <View style={styles.footer}>
-        {sourceText ? <Text style={styles.footnote}>{sourceText}</Text> : null}
-        {missingCodes.length > 0 ? (
+      {conversion && isAvailable ? (
+        <View style={styles.footer}>
+          <Text style={styles.footnote}>{getConversionRuleText(conversion.directions)}</Text>
+          {conversion.directions
+            .filter((direction) => direction.formulaText)
+            .map((direction) => (
+              <Text key={`formula-${direction.direction}`} style={styles.footnote}>
+                {direction.formulaText}
+              </Text>
+            ))}
+          {conversion.directions
+            .filter((direction) => direction.restricted)
+            .map((direction) => (
+              <Text key={`restricted-${direction.direction}`} style={styles.footnote}>
+                {getConversionRestrictionText(direction)}
+              </Text>
+            ))}
           <Text style={styles.footnote}>
-            {`${missingCodes.join('·')}는 공고문에 전환 조건이 없어요.`}
+            {`${conversion.noticeDate ? `공고일 ${formatNoticeDate(conversion.noticeDate)} 기준 · ` : ''}예상 금액이라 실제 금액과 몇십 원 차이 날 수 있어요`}
           </Text>
-        ) : null}
-      </View>
+          {option && evidenceDirection ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => onEvidencePress(option.houseType, evidenceDirection)}
+              hitSlop={spacing[8]}
+            >
+              <Text style={styles.link}>공고문에서 보기 ›</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -229,5 +288,9 @@ const styles = StyleSheet.create({
   footnote: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
+  },
+  link: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
   },
 });

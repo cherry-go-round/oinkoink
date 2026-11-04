@@ -74,7 +74,7 @@ export interface EvidenceList {
   summary?: { title: string; description: string };
 }
 
-/** A7 대상(내 판정 근거)과 A8 대상(공고 근거, TRACK·SELECTION_METHOD·RENT_CONDITION). */
+/** A7 대상(내 판정 근거)과 A8 대상(공고 근거, TRACK·SELECTION_METHOD·RENT_CONDITION·CONVERSION_RULE). */
 export type EvidenceSubjectType =
   | 'CONDITION'
   | 'POST_APPLY_CONDITION'
@@ -82,13 +82,15 @@ export type EvidenceSubjectType =
   | 'POINTS_ITEM'
   | 'TRACK'
   | 'SELECTION_METHOD'
-  | 'RENT_CONDITION';
+  | 'RENT_CONDITION'
+  | 'CONVERSION_RULE';
 
 /** A8(공고 근거)으로 부르는 대상. 나머지는 A7(내 판정 근거). */
 export const NOTICE_EVIDENCE_SUBJECT_TYPES: readonly EvidenceSubjectType[] = [
   'TRACK',
   'SELECTION_METHOD',
   'RENT_CONDITION',
+  'CONVERSION_RULE',
 ];
 
 /**

@@ -541,26 +541,49 @@ export interface RentConditionsResponse {
 }
 
 /**
- * 주택형별 보증금 전환 기준. 공고가 전환 기준을 정한 주택형만 있다.
- * 실제 계산은 BE(-250)가 하고, 지금은 목 기준으로 FE가 계산한다(연동 -345).
+ * A18 보증금 전환 상태. `AVAILABLE`이 아니면 계산 없이 문구만 보인다.
+ * NO_RULE = 공고에 전환 규정 없음, RULE_INCOMPLETE = 이율·단위·한도 중 빠짐, NO_BASE_AMOUNT = 기본 금액 없음
  */
-export interface DepositConversionRule {
-  houseTypeCode: string;
-  baseDeposit: number;
-  baseRent: number;
-  minDeposit: number;
-  maxDeposit: number;
-  /** 보증금을 움직이는 단위(원). 예: 1,000,000 */
+export type DepositConversionState = 'AVAILABLE' | 'NO_RULE' | 'RULE_INCOMPLETE' | 'NO_BASE_AMOUNT';
+
+/** A18 `directions[]`. 공고가 정한 방향만 온다. */
+export interface DepositConversionDirection {
+  /** 추출 전환 규칙 ID. A8 `CONVERSION_RULE` 근거를 열 때 쓴다 */
+  conversionRuleId?: string | null;
+  /** DEPOSIT_INCREASE = 보증금 증액·월 임대료 감액, DEPOSIT_DECREASE = 반대 */
+  direction: 'DEPOSIT_INCREASE' | 'DEPOSIT_DECREASE';
+  /** 연 이율. 0.06 = 6% */
+  annualRate: number;
+  /** 조정 단위(원). 예: 1,000,000 */
   stepAmount: number;
-  /** 연 전환율(%). 예: 6.0 */
-  annualRatePercent: number;
+  limit: { kind: string; value: number } | null;
+  rentFloor: number | null;
+  /** 이 방향을 못 쓰는 대상이 있다. 나에게 해당하는지는 판단하지 않고 안내만 한다 */
+  restricted: boolean;
+  /** 공고 산식 원문. 있으면 그대로 보인다 */
+  formulaText: string | null;
+  rounding: string | null;
+  evidenceCount: number;
 }
 
-/** 보증금 전환 계산기 목 기준. -345에서 A18로 바꾸기 전까지 mock 모드에서만 채운다. */
-export interface DepositConversionMock {
-  rules: DepositConversionRule[];
-  /** 전환 조건 아래 원문 문구. 예: '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요' */
-  sourceText: string | null;
+/** A18 `GET /notices/{noticeId}/rent-conditions/{rentConditionId}/conversion` 응답. 계산은 BE가 하고 FE는 고른 단계를 보인다. */
+export interface DepositConversionResponse {
+  rentConditionId: string;
+  houseType: string | null;
+  /** 공고일. 확인하지 못했으면 null */
+  noticeDate: DateKey | null;
+  state: DepositConversionState;
+  /** 기본 보증금·월 임대료. NO_BASE_AMOUNT면 null */
+  base: { deposit: number; monthlyRent: number } | null;
+  directions: DepositConversionDirection[];
+  /** 고를 수 있는 보증금과 그때 예상 월 임대료. 보증금 오름차순, 기본 금액 포함. 첫·끝이 슬라이더 최소·최대 */
+  steps: { deposit: number; monthlyRent: number }[];
+}
+
+/** 보증금 전환 계산기의 주택형 하나. 주택형마다 A17 첫 행으로 A18을 부른다. */
+export interface DepositConversionOption {
+  houseType: string;
+  conversion: DepositConversionResponse;
 }
 
 /**
@@ -574,5 +597,4 @@ export interface HousingUnitDetail {
   rentConditions: RentConditionsResponse;
   /** A16 입주(`MOVE_IN`) 일정. 공고에 없으면 null */
   moveInEvent: ScheduleEvent | null;
-  conversion: DepositConversionMock;
 }

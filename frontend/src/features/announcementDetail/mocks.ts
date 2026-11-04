@@ -6,8 +6,9 @@ import type {
   AnalysisResponse,
   AnalysisTrack,
   ConditionsResponse,
-  DepositConversionMock,
-  DepositConversionRule,
+  DepositConversionDirection,
+  DepositConversionResponse,
+  DepositConversionState,
   EligibilityCondition,
   FileAccessResponse,
   NoticeDocumentPreview,
@@ -1153,6 +1154,15 @@ const RENT_ROWS: Record<string, MockRentRow[]> = {
       conversionAvailable: true,
     },
     {
+      rentConditionId: 'rc-guri-51a',
+      houseType: '51A',
+      valueStatus: 'PRESENT',
+      exclusiveAreaM2: 51,
+      deposit: 2_480 * MAN,
+      monthlyRent: 27 * MAN,
+      totalUnits: 40,
+    },
+    {
       rentConditionId: 'rc-guri-55a',
       houseType: '55A',
       valueStatus: 'INDIVIDUAL_NOTICE',
@@ -1160,6 +1170,15 @@ const RENT_ROWS: Record<string, MockRentRow[]> = {
       trackUnits: 99,
       totalUnits: 149,
       amountBasisNote: '계약 체결 시 별도 안내',
+    },
+    {
+      rentConditionId: 'rc-guri-59a',
+      houseType: '59A',
+      valueStatus: 'PRESENT',
+      exclusiveAreaM2: 59,
+      deposit: 2_780 * MAN,
+      monthlyRent: 30 * MAN,
+      totalUnits: 20,
     },
     {
       rentConditionId: 'rc-guri-59b',
@@ -1199,44 +1218,117 @@ export function findMockRentConditions(
   };
 }
 
-const CONVERSION_SOURCE_TEXT = '전환율 연 6.0% · 100만 원 단위 · 계약할 때 신청해요';
+const CONVERSION_STEP = 100 * MAN;
 
-const CONVERSION_RULES: Record<string, DepositConversionRule[]> = {
-  'unit-dasan': [
-    {
-      houseTypeCode: '26A',
-      baseDeposit: 3_120 * MAN,
-      baseRent: 12 * MAN,
-      minDeposit: 2_080 * MAN,
-      maxDeposit: 4_680 * MAN,
-      stepAmount: 100 * MAN,
-      annualRatePercent: 6,
-    },
-    {
-      houseTypeCode: '36A',
-      baseDeposit: 4_280 * MAN,
-      baseRent: 16 * MAN,
-      minDeposit: 2_880 * MAN,
-      maxDeposit: 6_380 * MAN,
-      stepAmount: 100 * MAN,
-      annualRatePercent: 6,
-    },
-  ],
-  'unit-guri-a1': [
-    {
-      houseTypeCode: '46A',
-      baseDeposit: 2_160 * MAN,
-      baseRent: 24 * MAN,
-      minDeposit: 1_440 * MAN,
-      maxDeposit: 4_320 * MAN,
-      stepAmount: 100 * MAN,
-      annualRatePercent: 6,
-    },
-  ],
+/** 목 전환 기준. 끝점(end)은 공고 표 「최대 전환 시」 보증금이다. 없는 행은 공고에 전환 규정이 없다(NO_RULE). */
+interface MockConversionRule {
+  increase?: { rate: number; end: number; restricted?: boolean };
+  decrease?: { rate: number; end: number; restricted?: boolean };
+  /** 규정은 있으나 이율·단위·한도 중 빠짐(RULE_INCOMPLETE) */
+  isIncomplete?: boolean;
+}
+
+// 다산 26A는 명세 A18 예시와 같다. 구리 단지는 상태 4종(계산 가능·기준 미확인·조건 없음·기본 금액 없음)과 대상 제한을 보인다.
+const CONVERSION_RULES: Record<string, MockConversionRule> = {
+  'rc-dasan-26a': {
+    increase: { rate: 0.06, end: 4_680 * MAN },
+    decrease: { rate: 0.035, end: 2_080 * MAN },
+  },
+  'rc-dasan-36a': {
+    increase: { rate: 0.06, end: 6_380 * MAN },
+    decrease: { rate: 0.035, end: 2_880 * MAN },
+  },
+  'rc-guri-46a': {
+    increase: { rate: 0.06, end: 4_320 * MAN },
+    decrease: { rate: 0.035, end: 1_440 * MAN, restricted: true },
+  },
+  'rc-guri-51a': { isIncomplete: true },
 };
 
-/** 보증금 전환 계산기 목 기준. 전환 기준이 없는 단지는 빈 목록이다. 실제 계산은 -345(A18). */
-export function findMockDepositConversion(recruitUnitId: string): DepositConversionMock {
-  const rules = CONVERSION_RULES[recruitUnitId] ?? [];
-  return { rules, sourceText: rules.length > 0 ? CONVERSION_SOURCE_TEXT : null };
+/** 기본 금액에서 단위씩 끝점까지의 보증금과 그때 월 임대료(원 미만 절사). 실제로는 BE가 계산한다. */
+function createMockConversionSteps(
+  base: { deposit: number; monthlyRent: number },
+  rule: MockConversionRule,
+): DepositConversionResponse['steps'] {
+  const steps = [base];
+  if (rule.increase) {
+    const { rate, end } = rule.increase;
+    for (let deposit = base.deposit + CONVERSION_STEP; ; deposit += CONVERSION_STEP) {
+      const value = Math.min(deposit, end);
+      const rent = Math.floor(base.monthlyRent - ((value - base.deposit) * rate) / 12);
+      steps.push({ deposit: value, monthlyRent: rent });
+      if (value >= end) break;
+    }
+  }
+  if (rule.decrease) {
+    const { rate, end } = rule.decrease;
+    for (let deposit = base.deposit - CONVERSION_STEP; ; deposit -= CONVERSION_STEP) {
+      const value = Math.max(deposit, end);
+      const rent = Math.floor(base.monthlyRent + ((base.deposit - value) * rate) / 12);
+      steps.push({ deposit: value, monthlyRent: rent });
+      if (value <= end) break;
+    }
+  }
+  return steps.sort((a, b) => a.deposit - b.deposit);
+}
+
+function createMockConversionDirection(
+  rentConditionId: string,
+  direction: DepositConversionDirection['direction'],
+  { rate, end, restricted = false }: { rate: number; end: number; restricted?: boolean },
+): DepositConversionDirection {
+  return {
+    conversionRuleId: `cr-${rentConditionId}-${direction === 'DEPOSIT_INCREASE' ? 'up' : 'down'}`,
+    direction,
+    annualRate: rate,
+    stepAmount: CONVERSION_STEP,
+    limit: { kind: 'TABLE', value: end },
+    rentFloor: null,
+    restricted,
+    formulaText: null,
+    rounding: 'FLOOR_WON',
+    evidenceCount: 1,
+  };
+}
+
+/** A18 보증금 전환. 상태 우선순위는 명세대로 기본 금액 없음 → 규정 없음 → 기준 미확인 → 계산 가능. */
+export function findMockDepositConversion(rentConditionId: string): DepositConversionResponse {
+  const mockRow = Object.values(RENT_ROWS)
+    .flat()
+    .find((row) => row.rentConditionId === rentConditionId);
+  const rule = CONVERSION_RULES[rentConditionId];
+  const base =
+    mockRow?.valueStatus === 'PRESENT' &&
+    mockRow.deposit !== undefined &&
+    mockRow.deposit !== null &&
+    mockRow.monthlyRent !== undefined &&
+    mockRow.monthlyRent !== null
+      ? { deposit: mockRow.deposit, monthlyRent: mockRow.monthlyRent }
+      : null;
+  const state: DepositConversionState = !base
+    ? 'NO_BASE_AMOUNT'
+    : !rule
+      ? 'NO_RULE'
+      : rule.isIncomplete
+        ? 'RULE_INCOMPLETE'
+        : 'AVAILABLE';
+  const isAvailable = state === 'AVAILABLE' && base !== null && rule !== undefined;
+  return {
+    rentConditionId,
+    houseType: mockRow?.houseType ?? null,
+    noticeDate: GGH_NOTICE_DATE,
+    state,
+    base,
+    directions: isAvailable
+      ? [
+          rule.increase
+            ? createMockConversionDirection(rentConditionId, 'DEPOSIT_INCREASE', rule.increase)
+            : null,
+          rule.decrease
+            ? createMockConversionDirection(rentConditionId, 'DEPOSIT_DECREASE', rule.decrease)
+            : null,
+        ].filter((direction): direction is DepositConversionDirection => direction !== null)
+      : [],
+    steps: isAvailable ? createMockConversionSteps(base, rule) : [],
+  };
 }

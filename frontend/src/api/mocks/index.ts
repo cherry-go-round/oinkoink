@@ -3,6 +3,7 @@
 
 import {
   findMockConditions,
+  findMockDepositConversion,
   findMockFileAccess,
   findMockNoticeFiles,
   findMockRanking,
@@ -122,6 +123,12 @@ const MOCK_ROUTES: MockRoute[] = [
         getQueryText(query, 'recruitUnitId'),
         getQueryText(query, 'trackId'),
       ),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/rent-conditions/:rentConditionId/conversion',
+    data: ({ rentConditionId }: Record<string, string>) =>
+      findMockDepositConversion(rentConditionId),
   },
   {
     method: 'GET',
