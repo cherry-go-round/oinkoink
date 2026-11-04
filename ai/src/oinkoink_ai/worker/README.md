@@ -91,6 +91,7 @@ uv run --env-file .env python -m oinkoink_ai.worker collect-gh --from 2026-08-01
 | --- | --- |
 | 공고문 파싱 실패(열람 암호·후처리 오류·형식) | 문서만 든 FAILED 차수를 저장한다(`processing_failure_detail`). 공개하지 않아 이전 차수·버전은 그대로다 |
 | 공고문이 아닌 문서 파싱 실패 | 그 문서만 빼고 계속한다. 그 문서를 가리키는 참조는 REF_UNRESOLVED |
+| 주택목록을 못 받거나 못 읽음, 주택을 모집단위에 못 이음(285) | 공고는 저장한다. 주택만 빠지고 `report.json`의 `house_list`·`documents`와 수집시도에 남는다 |
 | Upstage·GMS 일시 오류(재시도 뒤에도) | 저장하지 않고 DEFERRED. 다음 배치가 처음부터 다시 하되, 끝난 묶음은 S3 기록을 써서 다시 과금하지 않는다(360) |
 | GMS 응답 기록을 못 읽거나 못 씀 | 경고만 남긴다. 읽기 실패는 GMS를 부르고, 쓰기 실패는 응답을 그대로 쓴다. 공고는 실패하지 않는다 |
 | 공고당 크레딧 상한(기본 2,000 + 500 × 쪽수, `GMS_NOTICE_CREDIT_BASE`·`GMS_NOTICE_CREDIT_PER_PAGE`) 초과 | 다음 묶음을 부르기 전에 멈추고 DEFERRED. 이미 쓴 추정 크레딧은 결과에 남는다. 기록을 쓴 묶음은 세지 않아 상한은 실행 한 번에 새로 쓴 크레딧이다. 큰 공고는 배치마다 이어서 끝까지 가므로 합계는 상한을 넘을 수 있다 |

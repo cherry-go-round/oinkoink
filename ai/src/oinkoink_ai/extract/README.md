@@ -46,6 +46,7 @@ for bundle in (b for b in bundles if b.is_extract_target):
 | `convert.py` | LLM 출력 → `Rule`·`LookupTable`·`HouseholdScope`·`SelectionMethod`, 변환 실패, `validation_status`(REF_UNRESOLVED 포함). 가점·감점 규칙의 배점 항목(P34)은 topic_code에서 점수 단계를 뗀 코드, 이름은 원문 요약에서 단계 글자·순위 괄호를 뗀 것(230) | P5, P6 일부 |
 | `convert_data.py` | 데이터 출력 → `RecruitUnit`·`SupplyAllocation`·`RentCondition`·`ScheduleItem`(230). 금액·호수는 정수, 시세 비율은 소수(%로 오면 100으로 나눔), 시각에 시간대가 없으면 +09:00. 경로가 필수인 공급 배정은 `PENDING_TRACK_ID`를 넣고 P6b가 바꾼다 | P5 |
 | `convert_docs.py` | 서류·전환 기준·중복 제한·공고 행동 출력 → `DocRequirement`·`ConversionRule`·`DuplicateRestriction`·`NoticeAction`(286). 못 읽은 조건은 "모든 신청자"로 두지 않고 UNSUPPORTED. 이율·비율은 소수, 금액은 원 | P5 |
+| `houses.py` | 주택목록 시트 행 → `House`, 모집단위 연결(285). LLM을 부르지 않는다. 호별형만 만들고, 일부 칸을 못 읽으면 UNRESOLVED, 못 이으면 처리 기록에 남긴다 | P2b |
 | `rules.py` | `extract_rules`·`extract_data_objects`·`extract_selection_methods`·`extract_documents`·`extract_conversion_rules`·`extract_duplicate_restrictions`·`extract_notice_actions`: 호출 → 변환 → 검사 → 1회 재추출, 호출 기록(토큰·시간·추정 크레딧·request_id) | P5 |
 
 - 임시 id: `R-{content_hash 8자}-{묶음 id}-{nn}`(LT·HS도 같다). 공고 단위 id와 참조 고치기는 저장(228).

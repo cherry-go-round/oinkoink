@@ -48,6 +48,7 @@ from oinkoink_ai.extract.bundles import (
     SELECTION_BUNDLE_ID,
     relabel_clause_kinds,
 )
+from oinkoink_ai.extract.houses import HouseBuild, build_houses
 from oinkoink_ai.extract.notice_prep import NoticeMeta, NoticePrep, build_notice_prep
 from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction, DocExtraction
 from oinkoink_ai.parse.document import DocumentParseError, ParseResult, UpstageParser
@@ -386,8 +387,23 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         prep=prep,
     )
     clauses = relabel_clause_kinds(all_clauses, bundles)
-    result = _build_result(source, documents, clauses, prep, finished, notice_data)
+    house_build = build_houses(
+        sources,
+        notice_data.recruit_units,
+        source.supply_frame,
+        version_id,
+        rule_revision=source.rule_revision,
+    )
+    result = _build_result(source, documents, clauses, prep, finished, notice_data, house_build)
     report.update(
+        house_list={
+            "houses": len(house_build.houses),
+            "unresolved": sum(
+                h.validation_status == ValidationStatus.UNRESOLVED for h in house_build.houses
+            ),
+            "unmatched_clause_ids": house_build.unmatched_clause_ids,
+            "not_unit_rows": house_build.not_unit_rows,
+        },
         est_credits=spent,
         processing_status=str(result.notice_version[0].processing_status),
         rule_count=len(result.rule),
@@ -449,6 +465,7 @@ def _build_result(
     prep: NoticePrep,
     finished: NoticeValidation,
     data: NoticeData,
+    house_build: HouseBuild,
 ) -> ExtractionResult:
     unresolved = any(r.validation_status == ValidationStatus.UNRESOLVED for r in finished.rules)
     status = ProcessingStatus.PARTIALLY_UNRESOLVED if unresolved else ProcessingStatus.COMPLETE
@@ -470,6 +487,7 @@ def _build_result(
         apply_track=prep.apply_tracks,
         recruit_group=prep.recruit_groups,
         recruit_unit=data.recruit_units,
+        house=house_build.houses,
         supply_allocation=data.supply_allocations,
         rule=finished.rules,
         selection_method=data.selection_methods,

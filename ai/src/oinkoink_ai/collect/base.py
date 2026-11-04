@@ -6,7 +6,8 @@ LH(279)가 첫 어댑터이고 SH·GH(295·296)를 같은 틀에 더한다.
 
 수집상태(실패 정책 1.5 4.1): 상세 실패 → DETAIL_FAILED. 분석용 첨부가 하나라도 실패했거나
 공고문을 하나도 받지 못하면 ATTACHMENT_MISSING(다음 배치가 다시 시도). 표시용 첨부의 실패는
-수집상태를 바꾸지 않는다.
+수집상태를 바꾸지 않는다. 주택목록(HOUSE_LIST)을 못 받아도 공고는 처리한다. 영구히 없는 파일이면
+그 공고가 배치 자리를 계속 차지하기 때문이다. 주택 없이 저장되고 수집시도에 실패가 남는다(285).
 """
 
 from __future__ import annotations
@@ -243,7 +244,10 @@ def _find_bad_content(content: bytes, display: bool) -> str | None:
 
 def _decide_collect_status(files: list[CollectedFile]) -> CollectStatus:
     analyzed = [f for f in files if f.use in (AttachmentUse.ANALYZE, AttachmentUse.NOTICE_FALLBACK)]
-    if any(f.failure_reason is not None for f in analyzed):
+    if any(
+        f.failure_reason is not None and f.document_kind is not DocumentKind.HOUSE_LIST
+        for f in analyzed
+    ):
         return CollectStatus.ATTACHMENT_MISSING
     if not any(f.document_kind is DocumentKind.NOTICE and f.is_downloaded for f in analyzed):
         return CollectStatus.ATTACHMENT_MISSING
