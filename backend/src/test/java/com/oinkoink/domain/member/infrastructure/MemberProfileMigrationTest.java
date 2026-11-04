@@ -1,0 +1,177 @@
+package com.oinkoink.domain.member.infrastructure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
+import com.oinkoink.domain.member.domain.profile.ProfileCatalog;
+import com.oinkoink.domain.member.domain.profile.ProfileField;
+import com.oinkoink.domain.member.domain.profile.ProfileSection;
+import com.oinkoink.domain.member.domain.profile.ProfileValueType;
+import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository;
+import com.oinkoink.support.TestcontainersConfiguration;
+
+/**
+ * 회원 프로필 표 마이그레이션(-281, ADR 0009)의 제약·트리거와 카탈로그 ↔ 칼럼 대응을 실제 DB로 확인한다.
+ */
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+class MemberProfileMigrationTest {
+
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    @Autowired
+    private MemberProfileRepository profileRepository;
+
+    private long memberId;
+
+    @BeforeEach
+    void createMember() {
+        memberId = jdbcClient.sql("""
+                insert into housing.member (kakao_subject, sensitive_consent_version, sensitive_consented_at)
+                values (:subject, '2026-11-01', clock_timestamp()) returning member_id
+                """)
+            .param("subject", "profile-migration-" + UUID.randomUUID())
+            .query(Long.class).single();
+        jdbcClient.sql("insert into housing.member_profile_basic (member_id) values (:id)")
+            .param("id", memberId).update();
+    }
+
+    @Test
+    void everyCatalogKeyHasValueAndStateColumns() {
+        List<String> missing = new ArrayList<>();
+        for (ProfileField field : ProfileCatalog.findFields()) {
+            Set<String> columns = Set.copyOf(columnsOf(field.section()));
+            List<String> expected = new ArrayList<>(List.of(field.stateColumn()));
+            if (field.type() == ProfileValueType.COUNTS) {
+                expected.addAll(ProfileCatalog.COUNT_COLUMNS.values());
+            } else {
+                expected.add(field.key());
+            }
+            if (field.hasAsOf()) {
+                expected.add(field.asOfColumn());
+            }
+            expected.stream().filter(column -> !columns.contains(column)).forEach(missing::add);
+        }
+        assertThat(missing).as("카탈로그에 있는데 표에 없는 칼럼").isEmpty();
+        assertThat(ProfileCatalog.findFields(ProfileSection.BASIC)).hasSize(29);
+        assertThat(ProfileCatalog.findFields(ProfileSection.EXTRA)).hasSize(36);
+        assertThat(ProfileCatalog.findFields(ProfileSection.CHECKLIST)).hasSize(49);
+    }
+
+    @Test
+    void everyStateColumnBelongsToCatalogKey() {
+        for (ProfileSection section : ProfileSection.values()) {
+            Set<String> stateColumns = Set.copyOf(ProfileCatalog.findFields(section).stream()
+                .map(ProfileField::stateColumn).toList());
+            assertThat(columnsOf(section).stream().filter(column -> column.endsWith("_state")).toList())
+                .as("%s의 상태 칼럼은 모두 카탈로그 키다", section)
+                .allMatch(stateColumns::contains);
+        }
+    }
+
+    @Test
+    void extraSectionRoundTripsThroughRepository() {
+        Map<String, ProfileAnswer> answers = Map.of(
+            "rent_to_income_ratio", ProfileAnswer.answered(new BigDecimal("0.3")),
+            "parents_recipient_status", ProfileAnswer.answered(List.of("NEAR_POOR")),
+            "household_real_estate_value", ProfileAnswer.unknown());
+
+        profileRepository.saveSection(memberId, ProfileSection.EXTRA, answers);
+
+        Map<String, ProfileAnswer> stored = profileRepository.findSection(memberId, ProfileSection.EXTRA)
+            .orElseThrow().answers();
+        assertThat(stored.get("rent_to_income_ratio")).isEqualTo(ProfileAnswer.answered(new BigDecimal("0.3")));
+        assertThat(stored.get("parents_recipient_status")).isEqualTo(ProfileAnswer.answered(List.of("NEAR_POOR")));
+        assertThat(stored.get("household_real_estate_value")).isEqualTo(ProfileAnswer.unknown());
+        assertThat(stored.get("is_private_rental_lessee")).isEqualTo(ProfileAnswer.notAnswered());
+    }
+
+    @Test
+    void valueMustMatchState() {
+        assertRejected("update housing.member_profile_basic set birth_date_state = 'ANSWERED' where member_id = :id");
+        assertRejected("update housing.member_profile_basic set birth_date = '1999-03-02', birth_date_state = 'UNKNOWN'"
+            + " where member_id = :id");
+        assertRejected("update housing.member_profile_basic set welfare_qualifications = '{MEDICAL}',"
+            + " welfare_qualifications_state = 'NOT_APPLICABLE' where member_id = :id");
+        assertRejected("update housing.member_profile_basic set welfare_qualifications = '{RICH}',"
+            + " welfare_qualifications_state = 'ANSWERED' where member_id = :id");
+        assertRejected("update housing.member_profile_basic set applicant_monthly_income = -1,"
+            + " applicant_monthly_income_state = 'ANSWERED', applicant_monthly_income_as_of = '2026-11-04'"
+            + " where member_id = :id");
+        assertRejected("update housing.member_profile_basic set parent_count = 1,"
+            + " co_registered_counts_state = 'ANSWERED' where member_id = :id");
+
+        int updated = jdbcClient.sql("""
+                update housing.member_profile_basic
+                set welfare_qualifications = '{}', welfare_qualifications_state = 'NOT_APPLICABLE'
+                where member_id = :id
+                """).param("id", memberId).update();
+        assertThat(updated).as("「해당 없음」 빈 배열 + NOT_APPLICABLE").isEqualTo(1);
+    }
+
+    @Test
+    void personTypeRules() {
+        assertRejected("insert into housing.member_household_person (member_id, person_type) values (:id, 'SPOUSE')");
+        assertRejected("insert into housing.member_household_person (member_id, person_type) values (:id, 'MEMBER')");
+        assertRejected("""
+            insert into housing.member_household_person (member_id, person_type, relation, is_adopted, is_adopted_state)
+            values (:id, 'MEMBER', 'PARENT', true, 'ANSWERED')
+            """);
+    }
+
+    @Test
+    void profileChangeTouchesMemberAndMemberDeleteCascades() {
+        OffsetDateTime before = profileUpdatedAt();
+        jdbcClient.sql("""
+                insert into housing.member_household_person (member_id, person_type, birth_date, birth_date_state)
+                values (:id, 'CHILD', '2020-03-12', 'ANSWERED')
+                """).param("id", memberId).update();
+        assertThat(profileUpdatedAt()).as("자녀 행 추가로 프로필 수정 시각 갱신").isAfter(before);
+
+        OffsetDateTime afterChild = profileUpdatedAt();
+        jdbcClient.sql("update housing.member set input_version = input_version + 1 where member_id = :id")
+            .param("id", memberId).update();
+        assertThat(profileUpdatedAt()).as("입력 버전만 바뀌면 그대로").isEqualTo(afterChild);
+
+        jdbcClient.sql("delete from housing.member where member_id = :id").param("id", memberId).update();
+        assertThat(jdbcClient.sql("""
+                select (select count(*) from housing.member_profile_basic where member_id = :id)
+                     + (select count(*) from housing.member_household_person where member_id = :id)
+                """).param("id", memberId).query(Long.class).single()).isZero();
+    }
+
+    private List<String> columnsOf(ProfileSection section) {
+        return jdbcClient.sql("""
+                select column_name from information_schema.columns
+                where table_schema = 'housing' and table_name = :table
+                """).param("table", section.getTableName()).query(String.class).list();
+    }
+
+    private OffsetDateTime profileUpdatedAt() {
+        return jdbcClient.sql("select profile_updated_at from housing.member where member_id = :id")
+            .param("id", memberId).query(OffsetDateTime.class).single();
+    }
+
+    private void assertRejected(String sql) {
+        assertThatThrownBy(() -> jdbcClient.sql(sql).param("id", memberId).update())
+            .as(sql).isInstanceOf(DataIntegrityViolationException.class);
+    }
+}

@@ -43,7 +43,16 @@ class OpenApiDocumentationTest {
         // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
         // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399) + 홈 신청(A22)
         // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252) + 신청 기록 입력 정보(B9 -241)
-        assertThat(paths.size()).isEqualTo(32);
+        // + 온보딩 저장·완료·내 프로필 3개(U1~U3 -281)
+        assertThat(paths.size()).isEqualTo(35);
+        assertThat(paths.path("/api/members/me/onboarding/steps/{step}").path("put").path("summary").asString())
+            .isEqualTo("온보딩 단계 저장(U1)");
+        assertThat(paths.path("/api/members/me/onboarding/complete").path("post").path("summary").asString())
+            .isEqualTo("온보딩 완료(U2)");
+        assertThat(paths.path("/api/members/me/profile").path("get").path("summary").asString())
+            .isEqualTo("내 프로필(U3)");
+        assertThat(paths.path("/api/members/me/profile").path("get").path("parameters").toString())
+            .doesNotContain("memberId");
         assertThat(paths.path("/api/me/notices/{noticeId}/housing-application-form").path("get").path("summary")
             .asString())
             .isEqualTo("신청 기록 입력 정보(B9)");
