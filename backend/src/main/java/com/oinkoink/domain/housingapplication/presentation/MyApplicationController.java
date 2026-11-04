@@ -15,8 +15,10 @@ import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
+@Tag(name = "신청 기록")
 public class MyApplicationController {
     private final MyApplicationService service;
 
