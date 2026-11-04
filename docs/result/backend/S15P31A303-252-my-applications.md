@@ -50,6 +50,7 @@
 | `.\gradlew.bat compileJava` (NullAway 포함) | 성공 |
 | `.\gradlew.bat test --tests "com.oinkoink.domain.housingapplication.*" --tests "com.oinkoink.global.config.OpenApiDocumentationTest"` (Docker 29.7.2) | 성공. 첫 실행은 픽스처가 공개 차수 일정을 지우려다 DB 트리거(`guard_extracted_row`)에 막혀 실패했다. 규칙 차수 1을 새로 공개하는 방식으로 고친 뒤 통과 |
 | `.\gradlew.bat build` (Checkstyle·NullAway·전체 테스트) | 성공. 테스트 434건, 실패 0, 건너뜀 0. 빌드 뒤에는 문서만 고쳤다 |
+| `origin/develop`(`ff4871c`) 머지 뒤 `.\gradlew.bat build` | 성공. 테스트 448건, 실패 0. -406 B8과 함께 OpenAPI 경로 31개 |
 
 테스트 구성:
 
@@ -63,7 +64,7 @@
   - 계획서의 "MockMvc 실제 JWT 호출"은 하지 않았다. 컨트롤러 테스트는 기존 컨트롤러 테스트와 같이 필터를 끄고 인증 객체를 직접 넣었다.
   - 앱 화면 확인: 등록 API(-310)가 없어서 실제 데이터로 07·07-6을 볼 수 없다.
   - 개발 DB 공고로 흐름 규칙 확인: 당첨 먼저 공고 샘플이 없어서 픽스처로만 확인했다.
-- 최신 기준 브랜치 반영 여부: 작업 시작 시 `origin/develop`(`0c6527b`)에서 브랜치를 만들었다.
+- 최신 기준 브랜치 반영 여부: `origin/develop`(`0c6527b`)에서 브랜치를 만들었다. 첫 push 뒤 -406·-396이 develop에 들어와 `ff4871c`를 머지했다. `domain/README.md` 구현 상태 행과 `OpenApiDocumentationTest` 경로 수가 충돌했고, 양쪽 내용을 합쳤다(경로 29·30 → 31). B8 경로 `/api/me/housing-applications/notice-search`는 B3 `{applicationId}`보다 고정 경로가 우선이라 겹치지 않는다.
 
 ## 5. 남은 것·위험
 
@@ -73,5 +74,4 @@
   - `statusRecordedAt`은 상태가 아닌 칸을 고쳐도 바뀐다. 상태 변경(-186)에서 `status_changed_at` 같은 칸이 필요한지 다시 본다.
   - `priorityCategory`·`answers`는 -310이 저장을 만들면서 채운다.
   - 명세 B4~B13의 `CLOSED` 표현은 -186·-310 구현 때 맞춘다.
-  - -406 브랜치도 `docs/api/notice-analysis-api.md`를 고친다. 머지 순서에 따라 충돌을 풀어야 할 수 있다.
-- 전달 상태: 커밋·push·MR 전. 커밋 승인 필요.
+- 전달 상태: 커밋·push 완료, [MR !168](https://lab.ssafy.com/s15-final/S15P31A303/-/merge_requests/168)(→ `develop`) 생성. 머지 전.
