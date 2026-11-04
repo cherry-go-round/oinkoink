@@ -1899,7 +1899,7 @@
       "condition": {
         "cmp": "==",
         "left": {
-          "points_selected": "SUBSCRIPTION_PAYMENT_COUNT"
+          "points_selected": "POINTS_SUBSCRIPTION"
         },
         "right": {
           "const": true

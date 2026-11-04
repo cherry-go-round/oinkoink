@@ -3,7 +3,10 @@
 입력은 서류 절·전환 기준·중복 제한·공고 행동 묶음의 추출 결과와 P6b를 마친 규칙·모집단위·일정이다.
 - 경로: 표기를 P2c 경로로 맞춘다. 못 맞추면 경로 없이(공고 공통) 둔다.
 - `supports_rule_ids`: LLM은 다른 호출의 규칙 id를 모르므로 topic_code를 내고, 같은 경로(또는 공통)
-  규칙 중 같은 topic_code의 id로 푼다. 못 찾으면 비우고 기록한다.
+  규칙 중 같은 topic_code의 id로 푼다. 점수 단계와 `POINTS_`는 빼고 비교한다(가점 규칙, 398).
+  못 찾으면 비우고 기록한다. 이 연결은 서류의 조건을 바꾸지 않는다.
+- 조건의 `points_selected` 코드가 이 공고 규칙의 배점 항목에 없으면 UNSUPPORTED로 내리고 기록한다.
+  두면 엔진이 항목 없음을 해당 없음으로 읽어 서류를 불필요로 답한다(398).
 - ⑥ `form_ref`: 양식 문서 이름이나 공고문 양식의 제목 줄이 서류명으로 끝나고(또는 서식 조항
   머리에 양식 표기가 나오고), 후보가 하나일 때만 잇는다. 틀린 양식보다 없는 게 낫다.
 - natural_key: 서류명|대상자|단계에 경로 키를 붙인다. 같은 키의 같은 내용은 합치고(근거 합침),
@@ -21,6 +24,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Sequence
+from typing import Any
 
 from oinkoink_ai.extract.notice_prep import NoticePrep
 from oinkoink_ai.extract.rules import DocExtraction
@@ -29,6 +33,7 @@ from oinkoink_ai.schema.codes import (
     ConversionTargetKind,
     DocStage,
     DocumentKind,
+    JudgmentMethod,
     NoticeActionKind,
     RestrictionCode,
     ScheduleEvent,
@@ -61,6 +66,7 @@ _ACTION_STAGES = {
     NoticeActionKind.CONTRACT_NOTICE: (DocStage.CONTRACT,),
 }
 _KEY_HASH = re.compile(r"\|[0-9a-f]{8}$")
+_POINTS_STEP = re.compile(r"_\d+$")
 _FORM_HEAD = re.compile(r"서식|양식|\[?\s*별지")
 _HEAD_CHARS = 120  # 서식 조항 머리로 보는 글자 수
 _TITLE_MAX_CHARS = 60  # 양식 제목 줄로 보는 글자 수
@@ -86,12 +92,14 @@ def finish_notice_docs(
     topics = {k: v for e in extractions for k, v in e.supports_topics.items()}
     forms = {k: v for e in extractions for k, v in e.form_labels.items()}
     finisher = _Finisher(prep, labels, {}, {}, report)
+    points_items = {rule.points_item for rule in rules if rule.points_item}
     finished = []
     for extraction in extractions:
         for doc in extraction.doc_requirements:
             doc_id = doc.doc_requirement_id
             track = finisher.resolve_common_track(doc_id)
             track_id = track.apply_track_id if track else None
+            doc = _check_points_codes(doc, points_items, report)
             finished.append(
                 doc.model_copy(
                     update={
@@ -254,16 +262,52 @@ def _list_rule_ids(
 ) -> list[str] | None:
     found: list[str] = []
     for topic in topics:
+        wanted = _normalize_topic(topic)
         ids = [
             rule.rule_id
             for rule in rules
-            if rule.topic_code == topic
+            if rule.topic_code
+            and _normalize_topic(rule.topic_code) == wanted
             and (track_id is None or rule.apply_track_id in (None, track_id))
         ]
         if not ids:
             report.marks.append(f"P6b {doc_id}: topic {topic}의 규칙을 못 찾음")
         found += ids
     return list(dict.fromkeys(found)) or None
+
+
+def _normalize_topic(topic: str) -> str:
+    """topic 비교용. 점수 단계(_1)와 `POINTS_`를 뺀다(POINTS_SUBSCRIPTION_2 → SUBSCRIPTION)."""
+    return _POINTS_STEP.sub("", topic.strip().upper()).removeprefix("POINTS_")
+
+
+def _check_points_codes(
+    doc: DocRequirement, points_items: set[str], report: NoticeData
+) -> DocRequirement:
+    """조건의 배점 항목 코드가 이 공고 규칙에 없으면 판정하지 않는 서류로 내린다."""
+    if doc.condition is None:
+        return doc
+    condition = doc.model_dump(mode="json", by_alias=True)["condition"]
+    unknown = sorted(_list_points_codes(condition) - points_items)
+    if not unknown:
+        return doc
+    report.marks.append(f"P6b {doc.doc_requirement_id}: 규칙에 없는 배점 항목 {unknown}")
+    return doc.model_copy(
+        update={
+            "condition": None,
+            "method": JudgmentMethod.UNSUPPORTED,
+            "reason_text": doc.reason_text or doc.source_label,
+        }
+    )
+
+
+def _list_points_codes(node: Any) -> set[str]:
+    if isinstance(node, list):
+        return {code for item in node for code in _list_points_codes(item)}
+    if not isinstance(node, dict):
+        return set()
+    codes = {node["points_selected"]} if isinstance(node.get("points_selected"), str) else set()
+    return codes.union(*(_list_points_codes(value) for value in node.values()))
 
 
 def _find_form_ref(

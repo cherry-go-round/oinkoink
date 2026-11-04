@@ -3,7 +3,10 @@
 GMS는 부르지 않는다(가짜 LLM). 숫자 대조는 실제 제주 조항 원문으로 본다.
 """
 
+import json
 from types import SimpleNamespace
+
+import pytest
 
 from oinkoink_ai.extract import (
     build_bundles,
@@ -442,3 +445,82 @@ def test_failing_doc_days_are_kept_unresolved(jeju_bundles, jeju_documents) -> N
 
     assert result.doc_requirements[0].validation_status == ValidationStatus.UNRESOLVED
     assert llm.formats == [LLMDocExtraction] * 2
+
+
+def test_doc_message_lists_points_items(make_clause, make_document) -> None:
+    """398: 서류 호출은 다른 호출의 코드를 모르므로 입력 끝에 이 공고의 배점 항목을 붙인다."""
+    clause = make_clause("C-aaaaaaaa-0001", "청약순위확인서 " + "가" * 400, ["6 제출서류"])
+    bundle = _find(build_bundles(make_document([clause])), "DOC-B01")
+    llm = _FakeLLM(LLMDocExtraction(doc_requirements=[]))
+    contents: list[str] = []
+    parse = llm.parse
+
+    def capture(**kwargs):
+        contents.append(kwargs["messages"][0]["content"])
+        return parse(**kwargs)
+
+    llm.parse = capture
+
+    extract_documents(
+        bundle,
+        llm=llm,
+        model="m",
+        notice_version_id=NV,
+        points_lines=["POINTS_SUBSCRIPTION: 청약 납입 횟수"],
+    )
+
+    assert contents[0].endswith(
+        "### 이 공고의 배점 항목 (코드: 원문 이름)\n- POINTS_SUBSCRIPTION: 청약 납입 횟수"
+    )
+
+
+def test_points_selected_condition_converts(make_clause, make_document) -> None:
+    clause = make_clause("C-aaaaaaaa-0001", "청약순위확인서 " + "가" * 400, ["6 제출서류"])
+    bundle = _find(build_bundles(make_document([clause])), "DOC-B01")
+    condition = {"cmp": "==", "left": {"points_selected": "POINTS_A"}, "right": {"const": True}}
+    output = LLMDocExtraction(
+        doc_requirements=[_doc(["C-aaaaaaaa-0001"], condition_json=json.dumps(condition))]
+    )
+
+    converted = convert_doc_extraction(output, bundle, notice_version_id=NV)
+
+    assert not converted.failures
+    assert converted.doc_requirements[0].method == JudgmentMethod.ENGINE
+    assert converted.doc_requirements[0].condition is not None
+
+
+def test_doc_prompt_explains_points_only_documents() -> None:
+    system = build_doc_system_prompt()
+
+    assert '"points_selected": "코드"' in system
+    assert "받으려 하십니까" in system
+    assert "코드를 지어내지 않습니다" in system
+    assert "다른 용도로도 내는 서류는 배점 증빙이어도" in system
+    assert "받으려는 사람만 낸다고 명시하면" in system
+    assert "용도: 가점 확인" in system
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["청약 배점을 인정받으려 하십니까?", "신혼부부 세대 배점을 받으려 하십니까?"],
+)
+def test_question_asking_for_points_is_retried(make_clause, make_document, question: str) -> None:
+    """398: 배점은 사용자가 고르지 않는다. 사실을 묻는 질문은 걸리지 않는다."""
+    clause = make_clause("C-aaaaaaaa-0001", "청약순위확인서 " + "가" * 400, ["6 제출서류"])
+    document = make_document([clause])
+    bundle = _find(build_bundles(document), "DOC-B01")
+
+    def convert(text: str):
+        output = LLMDocExtraction(
+            doc_requirements=[
+                _doc(["C-aaaaaaaa-0001"], method="SELF_CHECK", self_check_question=text)
+            ]
+        )
+        return convert_doc_extraction(output, bundle, notice_version_id=NV)
+
+    validate = create_doc_validator([document])
+
+    [failure] = validate(convert(question), bundle)
+    assert failure.reason == FailureReason.SCHEMA_INVALID
+    assert validate(convert("태아를 배점의 부양가족수에 포함하려 하십니까?"), bundle) == []
+    assert validate(convert("국가유공자 중 상이1~7급자에 해당합니까?"), bundle) == []

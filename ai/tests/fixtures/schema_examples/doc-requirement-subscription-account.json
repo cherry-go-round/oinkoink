@@ -4,7 +4,7 @@
   "name": "subscription_account_rank_certificate",
   "source_label": "청약통장 순위(가입) 확인서",
   "requirement_group": "EXTRA",
-  "condition": {"cmp": "==", "left": {"points_selected": "SUBSCRIPTION_PAYMENT_COUNT"}, "right": {"const": true}},
+  "condition": {"cmp": "==", "left": {"points_selected": "POINTS_SUBSCRIPTION"}, "right": {"const": true}},
   "doc_stage": "REVIEW",
   "supports_rule_ids": ["R-0750-21"],
   "issue_anchor": "NOTICE_DATE",
