@@ -41,7 +41,7 @@ import {
   regionOptions,
   type MockScenarioKey,
 } from '../mocks';
-import { toRegionCodes, toRegionNames } from '../regionCode';
+import { toRegionCodes } from '../regionCode';
 import type { HousingApplicationStatus, InterestRegion } from '../types';
 
 /** 한 번에 부르는 달력 기간. 이번 주 일요일부터 4주(명세 A21, 최대 31일). */
@@ -71,7 +71,6 @@ export function HomeScreen() {
   // TODO(S15P31A303-354): 관심 지역을 기기에 저장하고 앱을 다시 켜면 불러온다.
   const [interestRegions, setInterestRegions] = useState<InterestRegion[]>(initialInterestRegions);
   const regionCodes = toRegionCodes(interestRegions);
-  const regionNames = toRegionNames(interestRegions);
 
   // 내게 맞는 공고(A20)
   const countsRequest = useKeyedRequest(`counts|${regionCodes.join(',')}`, () =>
@@ -83,8 +82,8 @@ export function HomeScreen() {
   const [scheduleFrom, setScheduleFrom] = useState(() => getWeekStart(baseToday));
   const scheduleTo = shiftDate(scheduleFrom, SCHEDULE_WINDOW_DAYS - 1);
   const schedulesRequest = useKeyedRequest(
-    `schedules|${scheduleFrom}|${regionNames.join(',')}`,
-    () => listHomeSchedules(scheduleFrom, scheduleTo, regionNames),
+    `schedules|${scheduleFrom}|${regionCodes.join(',')}`,
+    () => listHomeSchedules(scheduleFrom, scheduleTo, regionCodes),
   );
   const today = schedulesRequest.data?.today ?? baseToday;
 
