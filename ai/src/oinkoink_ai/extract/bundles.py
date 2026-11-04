@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 
 from oinkoink_ai.parse.clause_kind import classify_clause_kind
 from oinkoink_ai.parse.document import ClauseExtra
-from oinkoink_ai.parse.sections import find_title_level
+from oinkoink_ai.parse.sections import BOUNDARY_LEVEL, find_title_level
 from oinkoink_ai.schema.codes import ClauseKind, DocumentKind, LocatorKind
 from oinkoink_ai.schema.models import Clause
 
@@ -29,7 +29,6 @@ logger = logging.getLogger(__name__)
 
 MAX_PAGES = 5
 MIN_CHARS = 300  # 이보다 짧은 묶음은 바로 뒤 형제 묶음에 합친다
-_BOUNDARY_LEVEL = 2  # ○·■ 단계까지를 묶음 경계로 쓴다
 _FOOTNOTE_TOP = 0.8  # 쪽 아래 이 높이 밑에서 시작하는 *·※ 블록을 그 쪽의 각주로 본다
 
 # 안내 묶음을 조건으로 올리는 금지 문형(P3 ②). 신청·자격에 걸리는 문형만 본다(229).
@@ -491,8 +490,9 @@ def relabel_clause_kinds(clauses: Iterable[Clause], bundles: Sequence[Bundle]) -
 
 
 def _boundary_key(section_path: list[str]) -> tuple[str, ...]:
+    """○·■ 단계까지를 묶음 경계로 쓴다."""
     for i, title in enumerate(section_path):
-        if find_title_level(title) == _BOUNDARY_LEVEL:
+        if find_title_level(title) == BOUNDARY_LEVEL:
             return tuple(section_path[: i + 1])
     return tuple(section_path)
 

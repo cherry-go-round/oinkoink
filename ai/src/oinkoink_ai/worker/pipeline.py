@@ -415,6 +415,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         est_credits=spent,
         processing_status=str(result.notice_version[0].processing_status),
         rule_count=len(result.rule),
+        **({} if result.rule else {"failure": "NO_RULES: 규칙 0건이라 공개하지 않음"}),
         object_counts={
             name: len(getattr(result, name))
             for name in (
@@ -488,6 +489,10 @@ def _build_result(
 ) -> ExtractionResult:
     unresolved = any(r.validation_status == ValidationStatus.UNRESOLVED for r in finished.rules)
     status = ProcessingStatus.PARTIALLY_UNRESOLVED if unresolved else ProcessingStatus.COMPLETE
+    failure = None
+    if not finished.rules:
+        # 규칙이 하나도 없으면 전원 확인 필요가 되고, 제목을 잘못 읽은 경우가 대부분이다(408)
+        status, failure = ProcessingStatus.FAILED, ProcessingFailureDetail.EXTRACT_FAILED
     has_doc_table = any(
         word in title for c in clauses for title in c.section_path for word in _DOC_TABLE_WORDS
     )
@@ -496,7 +501,7 @@ def _build_result(
         notice_date=prep.notice_date,
         certainty=prep.notice_date_certainty,
         status=status,
-        failure=None,
+        failure=failure,
         doc_table=DocTableStatus.PRESENT if has_doc_table else DocTableStatus.ABSENT,
     )
     return ExtractionResult(
