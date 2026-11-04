@@ -2813,7 +2813,7 @@ GET /me/home/schedules?from={YYYY-MM-DD}&to={YYYY-MM-DD}
 
 라벨(「접수 시작」·「접수 마감」·「서류 제출 마감」)은 FE가 `event`·`point`로 만든다.
 
-진행 중 신청은 `CLOSED`가 아닌 LINKED 기록이며 UNKNOWN·CONTRACTED를 포함한다. 공고 미연결 기록은 제외한다. 252와 공개 조회 계약을 공유하며, 252 전체 API 완료 전에도 개발·DB fixture 검증이 가능하다. 실제 신청 흐름 연결 후 통합 검증한다.
+진행 중 신청은 완료 여부가 false인 LINKED 기록이며 UNKNOWN·CONTRACTED를 포함한다. 공고 미연결 기록은 제외한다. 252와 공개 조회 계약을 공유하며, 252 전체 API 완료 전에도 개발·DB fixture 검증이 가능하다. 실제 신청 흐름 연결 후 통합 검증한다.
 
 ### 빈 값
 
@@ -2847,7 +2847,7 @@ GET /me/home/applications
 
 ### 역할
 
-홈 「내 공고」 카드 목록(APP-05·DUP-01). 진행 중 신청 기록만(신청 상태가 `CLOSED`가 아닌 것), 최근 등록순. 카드 조립은 07 내 신청 목록(-252)과 같은 규칙이고, 07 목록 API를 정할 때 이 카드 모양을 같이 쓴다. 로그인 필요. BE 티켓은 -247.
+홈 「내 공고」 카드 목록(APP-05·DUP-01). 완료 여부가 false인 신청 기록만 최근 등록순으로 조회한다. 카드 조립은 07 내 신청 목록(-252)과 같은 규칙이다. 로그인 필요. BE 티켓은 -375.
 
 ### Request
 
@@ -2874,14 +2874,6 @@ GET /me/home/applications
         "failureReason": null,
         "rank": { "state": "RANKED", "value": 2 }
       },
-      "nextSchedule": {
-        "event": "DOC_SUBMIT",
-        "point": "END",
-        "sourceLabel": "서류 제출",
-        "dateStatus": "FIXED",
-        "date": "2026-10-30",
-        "time": null
-      },
       "multipleApplicationNotice": {
         "message": "서류 제출 시 다른 공고 신청이 제한될 수 있어요."
       }
@@ -2898,17 +2890,16 @@ GET /me/home/applications
 | `agency` | `DB` | 공급기관 코드(로고). 직접 입력이면 입력값, 없으면 `null` |
 | `noticeTitle` | `DB` | 현재 공고 버전 제목. 직접 입력이면 `manual_notice_name` |
 | `corrected` | `DB` | 정정공고로 공고 버전이 2개 이상 → 「정정」 배지. A11과 같은 값 |
-| `statusFlow` | `BE` | 공고 절차에 따른 신청 상태 구성. `STANDARD`(단지형·호별형) · `HOUSING_SEARCH`(물색형) · `WAITLIST`(대기자 모집). FE가 진행 막대·선택지를 고정 표로 만든다 `검토 필요` |
+| `statusFlow` | `BE` | 공고 절차에 따른 신청 상태 구성. `STANDARD`(단지형·호별형) · `HOUSING_SEARCH`(물색형). 직접 입력·분류 미확인이면 `null`이며 진행 막대를 숨기고 상태만 표시한다. |
 | `status` | `DB` | 신청 상태(`housing_application_record.current_status`). 아래 대응표 |
 | `applicantType` · `supplyClass` | `DB` | 회원이 기록한 신청 구분의 신청자 유형·공급구분(A1 `tracks[]`와 같은 코드) → 카드 요약 줄 「청년 · 일반공급」. 신청 구분을 아직 기록하지 않았으면 둘 다 `null` |
-| `assessment` | `AI·BE` | 그 신청 구분의 판정 기록 요약. `assessmentState`·`failureReason`은 A11 `items[].assessment`, `rank`는 A1 `tracks[].rank`와 같다. `JUDGED`이고 `rank.value`가 있을 때만 FE가 예상 순위 「예상 2순위」를 붙인다. 신청 구분이 없으면 `null` |
-| `nextSchedule` | `DB/BE` | 지금 신청 상태 다음의 공고 일정 하나(-252 규칙). `dateStatus`는 날짜 상태 `FIXED` · `TBD` · `INDIVIDUAL_NOTICE`, 확정이 아니면 `date`·`time`이 `null`. 없으면 `null`. 「다음 행동」(신청 상태별 할 일 안내)과 다르다 |
-| `multipleApplicationNotice` | `BE` | 중복신청 검토 결과 한 줄(-188 카드용). 없으면 `null`. 모양은 -188 계약을 따른다 `검토 필요` |
+| `assessment` | `AI·BE` | 그 신청 구분의 판정 기록 요약. `assessmentState`·`failureReason`은 A11 `items[].assessment`, `rank`는 A1 `tracks[].rank`와 같으며 없을 수 있다. `JUDGED`이고 `rank.value`가 있을 때만 FE가 예상 순위 「예상 2순위」를 붙인다. 신청 구분이 없으면 `null` |
+| `multipleApplicationNotice` | `BE` | 중복신청 검토 결과 한 줄 `{message}`. 없거나 확인 실패면 `null`. 공개 application 계약은 375에서 정의하고 실제 구현·연결은 376에서 담당한다 |
 
 FE 표기:
 
-- 다음 일정: 확정이면 「서류 제출 마감 10.30 · D-2」(`asOf` 기준), 추후 공지면 「추후 공지」, 개별 안내면 「개별 안내」. `null`이면 신청 상태 안내 문구(「주택을 찾고 계약을 준비해요」·「계약 일정은 개별 안내예요」)를 FE가 `statusFlow`·`status`로 만든다
-- 계약 완료(`CONTRACTED`)면 다음 일정·중복신청 안내 대신 「계약 완료를 축하드려요!」와 「신청 이력으로 옮기기」
+- 홈 신청 카드에는 다음 일정을 표시하지 않는다. 신청 관리의 일정과 홈 달력은 별도다.
+- 계약 완료(`CONTRACTED`)면 중복신청 안내 대신 「계약 완료를 축하드려요!」와 「신청 이력으로 옮기기」
 
 ### `status` 대응
 
@@ -2918,11 +2909,10 @@ FE 표기:
 | --- | --- | --- |
 | `STANDARD` | 신청 완료 · 서류제출 대상 · 당첨·예비 · 계약 완료 | 신청 완료 `SUBMITTED` · 서류제출 대상 `DOCUMENT_TARGET` · 당첨 `SELECTED` · 예비입주자 `RESERVE` · 계약 완료 `CONTRACTED` |
 | `HOUSING_SEARCH` | 신청 완료 · 입주대상자 선정 · 계약 완료 | 신청 완료 `SUBMITTED` · 입주대상자 선정 `HOUSING_SELECTED` · 계약 완료 `CONTRACTED` |
-| `WAITLIST` | 신청 완료 · 입주 대기 · 계약 완료 | 신청 완료 `SUBMITTED` · 입주 대기 `AWAITING_OCCUPANCY` · 계약 완료 `CONTRACTED` |
-| 공통 | — | 미선정 `CLOSED`+`NOT_SELECTED` · 취소·포기 `CLOSED`+`WITHDRAWN` → 종료라 홈에서 빠짐 |
+| 공통 | — | 미선정 `NOT_SELECTED` · 취소·포기 `WITHDRAWN`은 별도 종료 사유와 완료 여부로 표현한다. 완료된 기록은 홈에서 빠진다 |
 
 - 현재 상태 모름(`UNKNOWN`)은 진행 중으로 보고 넣는다. 막대는 첫 칸 `검토 필요`
-- 계약 완료 카드는 「신청 이력으로 옮기기」 전까지 홈에 남는다. 옮긴 표시를 어디에 저장할지는 -186에서 정한다 `검토 필요`
+- 계약 완료 카드는 「신청 이력으로 옮기기」 전까지 홈에 남는다. 완료 여부는 신청 진행 상태와 별도로 저장하며 변경 API는 -186에서 다룬다.
 
 ### 빈 값·상태
 
@@ -2943,14 +2933,14 @@ FE 표기:
 | 정정 | 카드 안 「정정」 배지 | 별도 정정 카드(문구 + 09-1 이동) | 배지만(`corrected`). 별도 카드는 디자인이 나오면 추가 |
 | 서류 준비 n/m | 없음 | 카드에 있음 | 넣지 않음. 디자인이 나오면 -252와 같은 칸으로 추가 |
 | 진행 막대·선택지 | 목 데이터가 가짐 | — | FE 고정 표. 서버는 `statusFlow`·`status`만 |
-| 다음 일정 문구 | 목 데이터가 문장을 가짐 | 「MM.DD (D-n)」 | 서버는 재료만, 문장·D-day는 FE |
+| 다음 일정 | 이전 목 데이터에 있음 | 신청 관리 카드에 있음 | 홈 카드에서는 제외 |
 
 ### A22 추가 확인
 
 | 확인 사항 | 담당 |
 | --- | --- |
-| `statusFlow`를 공고 데이터에서 정할 수 있는지(구조 분류·대기자 모집 여부) | `BE + AI(추출)` |
-| 「신청 이력으로 옮기기」 저장 방식(칸 추가 또는 신청 상태) | `BE`(-186) |
+| 직접 입력·구조 미분류 시 `statusFlow: null`, 진행 막대는 숨김 | `BE + FE` |
+| 「신청 이력으로 옮기기」는 별도 완료 여부를 저장 | `BE`(-186) |
 | 중복신청 검토 카드용 결과 모양과 실패 표시 | `BE`(-188) |
 | 07 내 신청 목록(-252) 카드를 A22와 같은 모양으로 맞출지 | `BE + FE`(-317) |
 
