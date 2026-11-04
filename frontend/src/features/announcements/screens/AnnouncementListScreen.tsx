@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState, type EmptyStateAction } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { InterestRegionSheet } from '@/features/home/components/InterestRegionSheet';
-import { regionOptions } from '@/features/home/mocks';
+import { regionOptions } from '@/features/home/regionData';
 import type { InterestRegion } from '@/features/home/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';

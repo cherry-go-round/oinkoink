@@ -10,6 +10,7 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { getRegionLabel, isSameRegion, NATIONWIDE, toggleRegionInSelection } from '../region';
+import { findRegionByLabel } from '../regionData';
 import type { InterestRegion, RegionOption } from '../types';
 
 interface InterestRegionSheetProps {
@@ -17,6 +18,7 @@ interface InterestRegionSheetProps {
   initialRegions: InterestRegion[];
   onApply: (regions: InterestRegion[]) => void;
   onClose: () => void;
+  error?: string | null;
 }
 
 /**
@@ -28,6 +30,7 @@ export function InterestRegionSheet({
   initialRegions,
   onApply,
   onClose,
+  error,
 }: InterestRegionSheetProps) {
   const insets = useSafeAreaInsets();
   const [selectedRegions, setSelectedRegions] = useState(initialRegions);
@@ -159,6 +162,7 @@ export function InterestRegionSheet({
           </ScrollView>
         </View>
 
+        {error && <Text accessibilityRole="alert">{error}</Text>}
         <Button
           label={`${selectedRegions.length}개 지역 적용`}
           size="medium"
@@ -176,20 +180,19 @@ function listProvinceRegions(regionOptions: RegionOption[], province: string): I
   if (option === undefined) {
     return [];
   }
-  return [
-    { province, district: null },
-    ...option.districts.map((district) => ({ province, district })),
-  ];
+  return [null, ...option.districts]
+    .map((district) => findRegionByLabel(province, district))
+    .filter((region): region is InterestRegion => region !== undefined);
 }
 
 /** 시·도 이름이나 시·군·구 이름에 검색어가 들어간 지역. */
 function filterRegionsByQuery(regionOptions: RegionOption[], query: string): InterestRegion[] {
-  return regionOptions.flatMap(({ province, districts }) => [
-    ...(province.includes(query) ? [{ province, district: null }] : []),
-    ...districts
-      .filter((district) => district.includes(query))
-      .map((district) => ({ province, district })),
-  ]);
+  return regionOptions.flatMap(({ province, districts }) =>
+    [null, ...districts]
+      .filter((district) => province.includes(query) || district?.includes(query))
+      .map((district) => findRegionByLabel(province, district))
+      .filter((region): region is InterestRegion => region !== undefined),
+  );
 }
 
 const styles = StyleSheet.create({

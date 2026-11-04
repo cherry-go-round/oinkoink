@@ -133,3 +133,9 @@ frontend/
 - [공통 작업 지침](../AGENTS.md), [프런트엔드 지침](AGENTS.md)
 - [Git 컨벤션](../docs/conventions/git-convention.md), [Jira 컨벤션](../docs/conventions/jira-convention.md)
 - [Expo SDK 57 문서](https://docs.expo.dev/versions/v57.0.0/)
+
+# 관심 지역 데이터
+
+- `src/features/home/regions.json`은 BE 지역 사전 마이그레이션의 2026-11-02 기준 데이터 284개를 담는다. 출처는 [행정표준코드관리시스템](https://www.code.go.kr/stdcode/regCodeL.do)이며, 원본 마이그레이션의 SHA-256도 JSON에 기록한다.
+- BE 지역 사전이 변경되면 `node scripts/generate-region-data.cjs`로 JSON을 갱신하고 변경 내용을 검토한다. `npx prettier --write src/features/home/regions.json`으로 형식을 맞춘 뒤 `node scripts/generate-region-data.cjs --check`로 원본과 대조한다. 기준일과 지역 개수가 바뀌면 생성 스크립트의 기준일 및 검증 조건도 함께 갱신한다.
+- 사용자가 선택한 코드는 네이티브 SecureStore 또는 웹 localStorage의 별도 키에 저장한다. 저장값이 없으면 전국을 표시하며, 알 수 없는 코드나 손상된 값은 보존하고 재선택을 요청한다.
