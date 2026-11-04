@@ -2,8 +2,7 @@
 // TODO(S15P31A303-353): 서버가 배포되면 mock을 끄고 실제 응답으로 확인한다.
 
 import { requestApi, type ApiQuery } from '@/api/client';
-import { NATIONWIDE } from '@/features/home/region';
-import type { InterestRegion } from '@/features/home/types';
+import { toRegionCodes } from '@/features/home/regionCode';
 
 import type {
   AnnouncementFilters,
@@ -23,24 +22,15 @@ const RECEIPT_STATUS_BY_TAB: Record<AnnouncementStatusTab, ReceiptStatus> = {
   closed: 'CLOSED',
 };
 
-/** 관심 지역 → 지역 이름. 시·도 전체는 '경기', 시·군·구는 '경기 구리시'. 전국이면 null */
-function toRegionParam(region: InterestRegion): string | null {
-  if (region.province === NATIONWIDE) {
-    return null;
-  }
-  return region.district ? `${region.province} ${region.district}` : region.province;
-}
-
 /** 탭·필터 → A11·A13 공통 쿼리. 축 안은 OR, 축끼리는 AND로 서버가 거른다. */
 function buildNoticeQuery(
   statusTab: AnnouncementStatusTab,
   filters: AnnouncementFilters,
 ): ApiQuery {
-  const regionParams = filters.regions.map(toRegionParam);
   return {
     receiptStatus: [RECEIPT_STATUS_BY_TAB[statusTab]],
-    // 전국을 골랐으면 지역으로 거르지 않는다.
-    region: regionParams.includes(null) ? [] : (regionParams as string[]),
+    // 홈 A20·A21과 같은 5자리 지역 코드. 전국을 골랐으면 지역으로 거르지 않는다.
+    region: toRegionCodes(filters.regions),
     applicantType: filters.applicantTypes,
     displayType: filters.supplyTypes,
     agency: filters.agencies,

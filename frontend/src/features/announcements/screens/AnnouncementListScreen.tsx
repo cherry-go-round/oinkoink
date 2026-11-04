@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { InterestRegionSheet } from '@/features/home/components/InterestRegionSheet';
 import { regionOptions } from '@/features/home/regionData';
 import type { InterestRegion } from '@/features/home/types';
+import { useInterestRegions } from '@/features/home/useInterestRegions';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -35,28 +36,38 @@ interface AnnouncementListScreenProps {
 export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenProps) {
   const insets = useSafeAreaInsets();
   const [statusTab, setStatusTab] = useState(initialTab);
-  // TODO: 필터를 기기에 저장해 앱을 다시 켜도 유지한다(관심 지역 저장 위치 확인 후).
-  const [filters, setFilters] = useState<AnnouncementFilters>(initialFilters);
+  // 지역은 홈과 같은 기기 저장 관심 지역을 쓰고, 나머지 필터는 이 화면 안에서만 바뀐다.
+  // TODO: 상세 필터를 기기에 저장해 앱을 다시 켜도 유지한다.
+  const [detailFilters, setDetailFilters] = useState<AnnouncementFilters>(initialFilters);
+  const interestRegions = useInterestRegions();
+  const filters: AnnouncementFilters = { ...detailFilters, regions: interestRegions.regions ?? [] };
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
 
-  const noticeList = useNoticeList(statusTab, filters);
+  // 저장된 관심 지역을 읽기 전·읽지 못했을 때는 부르지 않는다.
+  const noticeList = useNoticeList(statusTab, interestRegions.regions === null ? null : filters);
   const { response } = noticeList;
 
   function handleFilterApply(nextFilters: AnnouncementFilters) {
-    setFilters(nextFilters);
+    setDetailFilters(nextFilters);
     setIsFilterSheetOpen(false);
   }
 
-  function handleRegionApply(regions: InterestRegion[]) {
-    // TODO: 관심 지역 저장 API가 생기면 저장한다. 지금은 이 화면 안에서만 바뀐다.
-    setFilters((previous) => ({ ...previous, regions }));
-    setIsRegionSheetOpen(false);
+  // 홈 관심 지역과 같은 저장값에 저장한다.
+  async function handleRegionApply(regions: InterestRegion[]) {
+    if (await interestRegions.saveRegions(regions)) {
+      setIsRegionSheetOpen(false);
+    }
+  }
+
+  function handleRegionSheetOpen() {
+    interestRegions.clearSaveError();
+    setIsRegionSheetOpen(true);
   }
 
   function handleRegionChangePress() {
     setIsFilterSheetOpen(false);
-    setIsRegionSheetOpen(true);
+    handleRegionSheetOpen();
   }
 
   function handleAnnouncementPress(noticeId: string) {
@@ -67,8 +78,8 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
     statusTab,
     hasDetailFilter: hasDetailFilters(filters),
     onTabChange: setStatusTab,
-    onRegionChangePress: () => setIsRegionSheetOpen(true),
-    onFilterReset: () => setFilters((previous) => clearDetailFilters(previous)),
+    onRegionChangePress: handleRegionSheetOpen,
+    onFilterReset: () => setDetailFilters((previous) => clearDetailFilters(previous)),
   });
 
   return (
@@ -112,7 +123,12 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
           </View>
         }
         ListEmptyComponent={
-          noticeList.isLoading ? (
+          interestRegions.loadError ? (
+            <EmptyState
+              message={interestRegions.loadError}
+              actions={[{ label: '지역 선택', onPress: handleRegionSheetOpen }]}
+            />
+          ) : noticeList.isLoading ? (
             <ActivityIndicator color={colors.textAccent} style={styles.loading} />
           ) : noticeList.error ? (
             <ErrorState error={noticeList.error} onRetryPress={noticeList.reload} />
@@ -145,6 +161,7 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
           initialRegions={filters.regions}
           onApply={handleRegionApply}
           onClose={() => setIsRegionSheetOpen(false)}
+          error={interestRegions.saveError}
         />
       )}
     </View>

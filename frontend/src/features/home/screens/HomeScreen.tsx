@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,9 +36,8 @@ import { ScheduleCalendar } from '../components/ScheduleCalendar';
 import { DEFAULT_MOCK_SCENARIO, MOCK_TODAY, mockScenarios, type MockScenarioKey } from '../mocks';
 import { toRegionCodes } from '../regionCode';
 import { regionOptions } from '../regionData';
-import { decodeInterestRegions, encodeInterestRegions } from '../interestRegions';
-import { readInterestRegions, writeInterestRegions } from '../interestRegionStorage';
 import type { HousingApplicationStatus, InterestRegion } from '../types';
+import { useInterestRegions } from '../useInterestRegions';
 
 /** 한 번에 부르는 달력 기간. 이번 주 일요일부터 4주(명세 A21, 최대 31일). */
 const SCHEDULE_WINDOW_DAYS = 28;
@@ -64,35 +63,14 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [scenario, setScenario] = useState<MockScenarioKey>(DEFAULT_MOCK_SCENARIO);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
-  const [interestRegions, setInterestRegions] = useState<InterestRegion[] | null>(null);
-  const [regionError, setRegionError] = useState<string | null>(null);
-  const [regionSaveError, setRegionSaveError] = useState<string | null>(null);
-  const regionOperation = useRef(0);
+  const {
+    regions: interestRegions,
+    loadError: regionError,
+    saveError: regionSaveError,
+    saveRegions,
+    clearSaveError,
+  } = useInterestRegions();
   const regionCodes = interestRegions === null ? [] : toRegionCodes(interestRegions);
-
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      const operation = ++regionOperation.current;
-      readInterestRegions()
-        .then((value) => decodeInterestRegions(value))
-        .then((regions) => {
-          if (active && operation === regionOperation.current) {
-            setInterestRegions(regions);
-            setRegionError(null);
-          }
-        })
-        .catch(() => {
-          if (active && operation === regionOperation.current) {
-            setInterestRegions(null);
-            setRegionError('저장된 관심 지역을 불러올 수 없어요. 지역을 다시 선택해 주세요.');
-          }
-        });
-      return () => {
-        active = false;
-      };
-    }, []),
-  );
 
   // 내게 맞는 공고(A20)
   const countsRequest = useKeyedRequest(
@@ -145,17 +123,10 @@ export function HomeScreen() {
     setEmptyReason('archived');
   }
 
+  // 관심 지역이 바뀌면 건수·일정 요청 키가 바뀌어 다시 부른다.
   async function handleRegionApply(regions: InterestRegion[]) {
-    const operation = ++regionOperation.current;
-    try {
-      await writeInterestRegions(encodeInterestRegions(regions));
-      if (operation !== regionOperation.current) return;
-      setInterestRegions(regions);
-      setRegionError(null);
-      setRegionSaveError(null);
+    if (await saveRegions(regions)) {
       setIsRegionSheetOpen(false);
-    } catch {
-      setRegionSaveError('관심 지역을 저장하지 못했어요. 다시 시도해 주세요.');
     }
   }
 
@@ -177,7 +148,11 @@ export function HomeScreen() {
 
   let summaryContent;
   if (regionError) {
-    summaryContent = <Text accessibilityRole="alert">{regionError}</Text>;
+    summaryContent = (
+      <Text accessibilityRole="alert" style={styles.regionError}>
+        {regionError}
+      </Text>
+    );
   } else if (countsRequest.data) {
     summaryContent = <AnnouncementSummaryStats summary={countsRequest.data} />;
   } else if (countsRequest.error) {
@@ -277,7 +252,7 @@ export function HomeScreen() {
             <InterestRegionButton
               regions={interestRegions ?? []}
               onPress={() => {
-                setRegionSaveError(null);
+                clearSaveError();
                 setIsRegionSheetOpen(true);
               }}
             />
@@ -378,6 +353,10 @@ const styles = StyleSheet.create({
   },
   loading: {
     paddingVertical: spacing[24],
+  },
+  regionError: {
+    ...textStyles.body14Regular,
+    color: colors.statusError,
   },
   viewAllIcon: {
     width: sizes.iconMedium,

@@ -4,6 +4,7 @@
 
 import type { ApiQuery } from '@/api/client';
 import { NATIONWIDE } from '@/features/home/region';
+import { findRegionByCode } from '@/features/home/regionData';
 import type { InterestRegion } from '@/features/home/types';
 import type { DateKey } from '@/utils/date';
 
@@ -26,15 +27,9 @@ export const MOCK_AS_OF = '2026-10-28T09:30:00+09:00';
 /** 한 쪽 최대 카드 수(계약). api.ts를 가져오면 client ↔ mock 순환 참조가 생겨 따로 둔다. */
 const MAX_PAGE_SIZE = 20;
 
-/**
- * 처음 관심 지역. Figma 칩은 '서울 외 1'이지만 카드에 경기 여러 시가 나오므로 경기 전체로 둔다.
- * TODO: 관심 지역 저장 위치가 정해지면(백엔드 질문 5) 저장된 값을 불러온다.
- */
+/** 처음 필터. 지역은 화면이 기기에 저장된 관심 지역으로 채운다. */
 export const initialFilters: AnnouncementFilters = {
-  regions: [
-    { province: '서울', district: null },
-    { province: '경기', district: null },
-  ],
+  regions: [],
   applicantTypes: [],
   supplyTypes: [],
   agencies: [],
@@ -300,14 +295,19 @@ function toList(value: ApiQuery[string]): string[] {
   return Array.isArray(value) ? [...value] : [String(value)];
 }
 
-/** 관심 지역 이름('경기', '경기 구리시')과 모집 지역이 겹치는지. 전국 공고는 어느 지역에나 포함된다. */
-function isRegionMatched(noticeRegions: InterestRegion[], regionParams: string[]): boolean {
-  if (regionParams.length === 0) {
+/**
+ * 관심 지역 코드('41000', '41310')와 모집 지역이 겹치는지. 목 공고는 이름만 있어서 사전에서 코드의 이름을 찾아 비교한다.
+ * 전국 공고는 어느 지역에나 포함된다.
+ */
+function isRegionMatched(noticeRegions: InterestRegion[], regionCodes: string[]): boolean {
+  if (regionCodes.length === 0) {
     return true;
   }
+  const regions = regionCodes
+    .map(findRegionByCode)
+    .filter((region): region is InterestRegion => region !== undefined);
   return noticeRegions.some((noticeRegion) =>
-    regionParams.some((param) => {
-      const [province, district = null] = param.split(' ');
+    regions.some(({ province, district }) => {
       if (noticeRegion.province === NATIONWIDE) {
         return true;
       }
