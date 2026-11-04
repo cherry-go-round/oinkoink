@@ -69,7 +69,6 @@ def build_points(
         evaluations += item_evaluations
         undetermined += asked
 
-    scored = [i.points for i in items if i.state == "SCORED" and i.points is not None]
     has_undetermined = any(i.state == "UNDETERMINED" for i in items)
     # 가점 집계 조건·효과 결합은 1차에 계산하지 않는다(D25)
     uncombined = any(
@@ -80,11 +79,26 @@ def build_points(
     points = Points(
         applicable=True,
         items=items,
-        total_known=None if uncombined else sum(scored),
+        total_known=None if uncombined else _sum_known_points(items, groups),
         max=points_max,
         undetermined=has_undetermined or uncombined,
     )
     return PointsJudgment(points, evaluations, undetermined)
+
+
+def _sum_known_points(items: list[PointItem], groups: dict[str, list[Rule]]) -> int:
+    """정해진 점수의 합. 같은 중복 묶음은 가장 높은 점수 하나만 더한다(396)."""
+    total = 0
+    best: dict[str, int] = {}
+    for item in items:
+        if item.state != "SCORED" or item.points is None:
+            continue
+        group = groups[item.item_code][0].points_exclusive_group
+        if group is None:
+            total += item.points
+        else:
+            best[group] = max(best.get(group, item.points), item.points)
+    return total + sum(best.values())
 
 
 def _get_item_code(rule: Rule) -> str:

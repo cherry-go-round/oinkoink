@@ -175,6 +175,25 @@ def test_points_not_applicable_or_empty() -> None:
     assert ineligible is None
 
 
+def test_points_exclusive_group_counts_only_the_highest() -> None:
+    """공주 ④ "중복 대상은 하나만 인정"(396): 항목별 점수는 그대로고 합계에는 하나만 들어간다."""
+    sample = jeju_sample()
+    for rule in sample["rule"]:
+        if rule.get("points_item") in ("POINTS_DISABLED_SELF", "POINTS_DISABLED_PARENT"):
+            rule["points_exclusive_group"] = "③ 장애"
+    facts = ALL_FACTS | {"is_disabled": True}
+    parents = ALL_PARENTS | {"is_disabled": True}
+    plain, _, _ = run_points(facts=facts, parents=parents)
+    grouped, _, _ = run_points(sample=sample, facts=facts, parents=parents)
+
+    assert plain is not None and grouped is not None
+    assert by_code(grouped) == by_code(plain)
+    assert by_code(grouped)["POINTS_DISABLED_SELF"].points == 2
+    assert by_code(grouped)["POINTS_DISABLED_PARENT"].points == 1
+    assert plain.total_known is not None
+    assert grouped.total_known == plain.total_known - 1
+
+
 def test_points_max_combination_and_subtraction() -> None:
     """총점(`points_max`)은 공고에 있을 때만, 효과 결합이 있으면 합계를 내지 않는다. 감점은 음수,
     감점 항목 만점은 0이다."""

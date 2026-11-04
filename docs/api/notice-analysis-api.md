@@ -1098,7 +1098,7 @@ FE:
 ### BE 구현(-275)
 
 - `points`: 판정 기록 그 신청 구분의 엔진 `points`가 없거나 `applicable: false`면 `null`. 엔진은 선정 방식이 없거나 신청 구분이 지원 불가면 비우고, 선정 방식 `steps`에 `POINTS`가 없으면 `applicable: false`다
-- `knownTotal`: 엔진 `total_known`(점수가 정해진 항목 합, 감점 포함). 엔진이 합계를 내지 않으면(선정 방식에 가점 집계 조건·효과 결합이 있음) `0`이고 `undeterminedCount`와 별개로 미확정이다
+- `knownTotal`: 엔진 `total_known`(점수가 정해진 항목 합, 감점 포함). 엔진이 합계를 내지 않으면(선정 방식에 가점 집계 조건·효과 결합이 있음) `0`이고 `undeterminedCount`와 별개로 미확정이다. 원문이 "중복 대상은 하나만 인정"인 항목들은 각자 점수가 보이고 합계에는 가장 높은 점수 하나만 들어가므로, `items[]`의 점수 합과 다를 수 있다
 - `maxTotal`: 공고 선정 방식에 총점(`points_max`)이 있을 때만. 항목 만점 합으로 만들지 않는다
 - `undeterminedCount`: `state`가 `UNDETERMINED`인 항목 수
 - `items[]`: 엔진 항목 순서(항목 첫 규칙의 공고 기재 순서). 같은 배점 항목의 구간별 규칙(청약 24·12·6회 → 3·2·1점)은 한 항목이다

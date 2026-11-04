@@ -205,6 +205,19 @@ def test_type_condition_survives_save_and_read() -> None:
     assert track["type_condition"] == condition
 
 
+def test_points_exclusive_group_survives_save_and_read() -> None:
+    """배점 중복 묶음도 칸이 컬럼에 없어 payload_json으로 저장된다(396)."""
+    result = _load(SAMPLES[0])
+    data = result.model_dump(mode="json", by_alias=True)
+    data["rule"][0]["points_exclusive_group"] = "배점기준 ④"
+    filled = ExtractionResult.model_validate(data)
+
+    restored = build_extraction_result(_store_in_memory(build_result_rows(filled)))
+
+    assert restored.model_dump(mode="json") == filled.model_dump(mode="json")
+    assert restored.rule[0].points_exclusive_group == "배점기준 ④"
+
+
 def test_notice_and_version_columns() -> None:
     result = _load(JEJU)
     version = result.notice_version[0]

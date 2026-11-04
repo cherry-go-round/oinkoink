@@ -3882,6 +3882,18 @@
           "default": null,
           "title": "Points Item Label"
         },
+        "points_exclusive_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points Exclusive Group"
+        },
         "source_order": {
           "title": "Source Order",
           "type": "integer"
