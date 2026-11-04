@@ -186,6 +186,25 @@ def test_rows_cover_every_object(path: Path) -> None:
     )
 
 
+def test_type_condition_survives_save_and_read() -> None:
+    """칸이 컬럼에 없어 payload_json으로 저장되고 되읽을 때 합쳐진다(336)."""
+    result = _load(SAMPLES[0])
+    data = result.model_dump(mode="json", by_alias=True)
+    condition = {
+        "cmp": "==",
+        "left": {"user": "is_married"},
+        "right": {"const": False, "unit": None},
+    }
+    data["apply_track"][0]["type_condition"] = condition
+    filled = ExtractionResult.model_validate(data)
+
+    restored = build_extraction_result(_store_in_memory(build_result_rows(filled)))
+
+    assert restored.model_dump(mode="json") == filled.model_dump(mode="json")
+    track = restored.model_dump(mode="json", by_alias=True)["apply_track"][0]
+    assert track["type_condition"] == condition
+
+
 def test_notice_and_version_columns() -> None:
     result = _load(JEJU)
     version = result.notice_version[0]

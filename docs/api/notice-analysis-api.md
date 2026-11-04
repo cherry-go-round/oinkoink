@@ -675,7 +675,7 @@ FE 고정 문구:
 | `404 ASSESSMENT_NOT_FOUND`를 주는 정확한 재사용 기준 | `BE` | 재사용 키 (-352, A1·A2 역할) |
 | 동시 POST 중복 생성 방지 | `BE` | v1은 중복 기록 허용 (-352) |
 | `NO_MATCH` 신청 구분을 지정했을 때 세부 판정 | `BE` | 기록이 있으면 `assessmentId`를 줌 (-352) |
-| 유형 구분 조건(`type_condition`) 추출. 지금 샘플 4개는 모두 비어 있어, 채워지기 전까지는 실제 응답에서 `NO_MATCH`가 거의 나오지 않는다 | `AI(추출)` | 추출 진행 중 |
+| 유형 구분 조건(`type_condition`) 추출. 경로가 여러 개인 공고에서 규칙으로 유도한다. 못 뽑은 경로는 비어 있어 `NEED_NOTICE_CHECK`로 나온다. 저장된 공고에는 재적재 뒤 들어간다 | `AI(추출)` | 구현(-336), 재적재 대기 |
 | `rejected_transfer_track_id`를 `autoTransferTrackId`로 변환 | `BE + AI` | 추출 코드가 ID를 채우고(AI 304, 데이터는 337 재적재 뒤) BE가 `trackId`로 바꿈. 그전 `null` (결정 기록) |
 
 ---

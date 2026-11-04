@@ -260,6 +260,10 @@ def _score_track(
             actual_ranks.get(k) == "ELIGIBLE" and v != "ELIGIBLE" for k, v in exp["ranks"].items()
         )
     out["wrong_eligible_track"] = track.result == "ELIGIBLE" and exp["result"] != "ELIGIBLE"
+    # 식별이 사람을 잘못 뺀 경로(336). 판정 개방 기준에는 넣지 않는다
+    out["wrong_no_match_track"] = (
+        track.identification.id_status == "NO_MATCH" and exp["result"] != "INELIGIBLE"
+    )
     out["exact"] = out["result"] and out.get("best_rank", True)
     return out
 
@@ -290,7 +294,8 @@ def summarize_scores(
     """상품별 지표. 케이스 구성(지원 가능 정답·함정 수)도 센다(합격 기준 ④)."""
     keys = (
         "cases cases_eligible cases_trap failed notice_match wrong_eligible_notice tracks "
-        "track_exact track_unmatched wrong_eligible_track wrong_eligible_rank case_all_match"
+        "track_exact track_unmatched wrong_eligible_track wrong_eligible_rank "
+        "wrong_no_match_track case_all_match"
     ).split()
     by_product: dict[str, Counter] = defaultdict(lambda: Counter(dict.fromkeys(keys, 0)))
     for case, row in zip(cases, rows, strict=True):
@@ -309,6 +314,7 @@ def summarize_scores(
         c["track_unmatched"] += sum(not t["matched"] for t in tracks)
         c["wrong_eligible_track"] += sum(bool(t.get("wrong_eligible_track")) for t in tracks)
         c["wrong_eligible_rank"] += sum(bool(t.get("wrong_eligible_rank")) for t in tracks)
+        c["wrong_no_match_track"] += sum(bool(t.get("wrong_no_match_track")) for t in tracks)
         for key in ("ranks", "fields_to_ask", "expected_rank", "main_reason"):
             scored = [t[key] for t in tracks if key in t]
             c[f"{key}_scored"] += len(scored)

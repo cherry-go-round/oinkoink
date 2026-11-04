@@ -377,7 +377,13 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         report["bundles"].append(_describe_bundle(bundle.bundle_id, extraction, validation))
         _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, extraction)
 
-    finished = validate_notice_extraction(validations, track_labels, prep, track_hints)
+    finished = validate_notice_extraction(
+        validations,
+        track_labels,
+        prep,
+        track_hints,
+        clause_texts={clause_id: clause.text for clause_id, clause in index.clauses.items()},
+    )
     notice_data = finish_notice_data(data_results, selections, prep)
     all_clauses = [clause for _, r in parsed for clause in r.clauses]
     finish_notice_docs(
@@ -425,6 +431,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         },
         notice_marks=[*finished.marks, *notice_data.marks],
         unmatched_track_rule_ids=finished.unmatched_track_rule_ids,
+        track_conditions=finished.track_conditions,
     )
     return _finish(result, report, spent, deps)
 
@@ -496,7 +503,7 @@ def _build_result(
         notice_version=[version],
         document=[*documents, *source.extra_documents],
         clause=_with_revision(clauses, source.rule_revision),
-        apply_track=prep.apply_tracks,
+        apply_track=finished.apply_tracks,
         recruit_group=prep.recruit_groups,
         recruit_unit=data.recruit_units,
         house=house_build.houses,

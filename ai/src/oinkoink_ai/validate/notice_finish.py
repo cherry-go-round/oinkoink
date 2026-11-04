@@ -15,6 +15,7 @@
   하나로 합친다(298). 엔진은 같은 순위의 순위 부여 규칙끼리 OR로 잇기 때문이다(R1).
 - ⑤ natural_key 중복: 세대범위·값참조표가 묶음끼리 같은 키를 내면 뒤의 것에 내용 해시를
   붙여 나눈다(convert와 같은 방식). 규칙은 ②에서 합치거나 충돌로 묶여 남지 않는다.
+- 경로 식별 조건: 합친 규칙에서 `type_condition`을 유도한다(`track_conditions`, 336).
 - 값참조표·선정방식 합치기(③④), 양식 연결(⑥), 공고 행동·중복 제한(⑦)은 그 객체를 뽑는
   230에서 한다.
 """
@@ -26,6 +27,7 @@ import json
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from oinkoink_ai.extract.notice_prep import NoticePrep
 from oinkoink_ai.schema.codes import (
@@ -44,6 +46,7 @@ from oinkoink_ai.validate.finalize import (
     merge_rule,
     merge_same_rules,
 )
+from oinkoink_ai.validate.track_conditions import derive_track_conditions
 
 COMMON = "COMMON"
 _COMMON_LABELS = {"", COMMON, "공통", "전체", "ANY", "ALL"}
@@ -54,6 +57,8 @@ class NoticeValidation:
     """공고 1건의 최종 객체와 공고 단위 보고(처리 기록에 남긴다)."""
 
     rules: list[Rule] = field(default_factory=list)
+    apply_tracks: list[ApplyTrack] = field(default_factory=list)  # 식별 조건을 채운 경로
+    track_conditions: list[dict[str, Any]] = field(default_factory=list)  # 경로별 유도 기록
     lookup_tables: list[LookupTable] = field(default_factory=list)
     household_scopes: list[HouseholdScope] = field(default_factory=list)
     unmatched_track_rule_ids: list[str] = field(default_factory=list)  # ① 못 맞춘 규칙
@@ -66,12 +71,14 @@ def validate_notice_extraction(
     track_labels: Mapping[str, str],
     prep: NoticePrep,
     track_hints: Mapping[str, str] | None = None,
+    clause_texts: Mapping[str, str] | None = None,
 ) -> NoticeValidation:
     """묶음 검증 결과들 → 공고 1건의 규칙·세대범위·값참조표.
 
     `track_labels`: 규칙 id → LLM이 적은 경로 표기(추출 결과 `BundleExtraction.track_labels`).
     `track_hints`: 규칙 id → 그 규칙이 나온 묶음의 제목 경로. 표기만으로 경로를 못 맞추면
     표기와 제목을 함께 보고 다시 맞춘다(230: "고령자"만 적은 규칙 + "4-5 고령자 > ○ 우선공급").
+    `clause_texts`: 조항 id → 본문. 우선공급 경로의 일반공급 요건 문장을 찾는다(336).
     """
     report = NoticeValidation()
     rules = [rule for v in validations for rule in v.rules]
@@ -91,6 +98,10 @@ def validate_notice_extraction(
     )
     rules = _merge_topic_variants(rules, report)
     rules = _merge_split_rank_rules(rules, report)
+    # 공통 규칙의 복제본은 경로를 가르지 못하므로 나누기 전에 유도한다
+    report.apply_tracks, report.track_conditions = derive_track_conditions(
+        prep.apply_tracks, rules, clause_texts or {}
+    )
     rules = _split_common_rules(rules, prep, report)
 
     scopes, rules = _merge_same_objects(
