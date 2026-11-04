@@ -162,7 +162,11 @@ export function InterestRegionSheet({
           </ScrollView>
         </View>
 
-        {error && <Text accessibilityRole="alert">{error}</Text>}
+        {error && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        )}
         <Button
           label={`${selectedRegions.length}개 지역 적용`}
           size="medium"
@@ -235,6 +239,10 @@ const styles = StyleSheet.create({
   description: {
     ...textStyles.body14Regular,
     color: colors.textSecondary,
+  },
+  error: {
+    ...textStyles.body14Regular,
+    color: colors.statusError,
   },
   searchBox: {
     flexDirection: 'row',

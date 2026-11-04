@@ -40,11 +40,11 @@ export interface NoticeListState {
 
 /**
  * 공고 목록(A11)을 20건씩 이어 붙인다. 탭·필터가 바뀌면 첫 쪽부터 다시 부르고,
- * 늦게 도착한 이전 조건의 응답은 버린다.
+ * 늦게 도착한 이전 조건의 응답은 버린다. filters가 null이면(관심 지역을 아직 모름) 부르지 않는다.
  */
 export function useNoticeList(
   statusTab: AnnouncementStatusTab,
-  filters: AnnouncementFilters,
+  filters: AnnouncementFilters | null,
 ): NoticeListState {
   const requestKey = JSON.stringify({ statusTab, filters });
   const [pageRequest, setPageRequest] = useState({ requestKey, page: 0 });
@@ -55,6 +55,9 @@ export function useNoticeList(
   const loadKey = `${requestKey}|${page}|${reloadCount}`;
 
   useEffect(() => {
+    if (filters === null) {
+      return;
+    }
     let isCancelled = false;
     listNotices(statusTab, filters, page)
       .then((response) => {
