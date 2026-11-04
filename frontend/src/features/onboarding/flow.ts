@@ -90,4 +90,12 @@ export function findNextQuestionId(
   return next?.id ?? null;
 }
 
+/** 보여야 하는데 아직 답하지 않은(미입력) 첫 질문. 수정으로 앞 답이 바뀌어 새로 생긴 질문을 찾는다. */
+export function findFirstUnansweredQuestionId(answers: OnboardingAnswers): QuestionId | null {
+  const question = QUESTIONS.find(
+    (item) => isQuestionVisible(item, answers) && answers[item.id] === undefined,
+  );
+  return question?.id ?? null;
+}
+
 export const FIRST_QUESTION_ID: QuestionId = QUESTIONS[0].id;
