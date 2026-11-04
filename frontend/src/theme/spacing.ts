@@ -117,4 +117,17 @@ export const sizes = {
   sliderTrack: 4,
   sliderTouchHeight: 28,
   sliderBaseTick: 10,
+  // 온보딩(Figma v3 `ON 1-1`~`ON 4-1-1a`)
+  choiceCardHeight: 160, // 예/아니요 Choice Card(`5:22`)
+  answerMascot: 92,
+  choiceCardCheck: 16,
+  checkbox: 24, // Selection Control 체크박스(`4:32`)
+  optionRowHeight: 56, // 온보딩 Choice Row
+  inputFieldHeight: 54, // Input Field(`4:45`) 입력칸
+  stepperWidth: 220, // Number Stepper(`5:28`)
+  stepperButton: 48,
+  amountEntryHeight: 56, // Amount Input 금액 밑줄형(`197:65`)
+  amountPrefixWidth: 22,
+  amountClear: 24,
+  amountUnderline: 2,
 } as const;
