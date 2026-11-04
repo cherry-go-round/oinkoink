@@ -7,6 +7,9 @@ public enum ApplicationFlow {
     STANDARD(Set.of(ApplicationStatus.UNKNOWN, ApplicationStatus.SUBMITTED,
         ApplicationStatus.DOCUMENT_TARGET, ApplicationStatus.SELECTED, ApplicationStatus.RESERVE,
         ApplicationStatus.CONTRACTED)),
+    /** 단지형·호별형 중 당첨 발표가 서류 제출보다 앞선 공고. 「서류제출 대상」 단계가 없다. */
+    STANDARD_NO_DOC_TARGET(Set.of(ApplicationStatus.UNKNOWN, ApplicationStatus.SUBMITTED,
+        ApplicationStatus.SELECTED, ApplicationStatus.RESERVE, ApplicationStatus.CONTRACTED)),
     HOUSING_SEARCH(Set.of(ApplicationStatus.UNKNOWN, ApplicationStatus.SUBMITTED,
         ApplicationStatus.HOUSING_SELECTED, ApplicationStatus.CONTRACTED));
 
