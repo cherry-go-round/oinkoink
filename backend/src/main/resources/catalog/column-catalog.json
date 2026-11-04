@@ -1,6 +1,6 @@
 {
   "generated_from": "ai/src/oinkoink_ai/catalog/column_catalog.json",
-  "catalog_version": "1.0.0",
+  "catalog_version": "1.0.1",
   "source": "노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본(온보딩 8단계 최종안 v2)",
   "columns": [
     {
@@ -2490,51 +2490,132 @@
     {
       "key": "rent_to_income_ratio",
       "name": "소득 대비 임차료 비율",
-      "category": "REVIEW_CANDIDATE",
+      "category": "ON_DEMAND",
       "section": "2-4",
-      "subject": "SELF"
+      "subject": "SELF",
+      "value": {
+        "type": "DECIMAL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "rent_to_income_ratio"
+      },
+      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "unconfirmed": [
+        "value"
+      ]
     },
     {
       "key": "dependent_siblings",
       "name": "같은 등본의 형제·자매",
-      "category": "REVIEW_CANDIDATE",
+      "category": "ON_DEMAND",
       "section": "2-4",
-      "subject": "HOUSEHOLD_MEMBER"
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "INT",
+        "unit": "PERSONS"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "dependent_siblings"
+      },
+      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "unconfirmed": [
+        "value"
+      ]
     },
     {
       "key": "household_income_recognized_amount",
       "name": "세대 소득인정액",
-      "category": "REVIEW_CANDIDATE",
+      "category": "ON_DEMAND",
       "section": "2-4",
-      "subject": "HOUSEHOLD_MEMBER"
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "household_income_recognized_amount"
+      },
+      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "unconfirmed": [
+        "value"
+      ]
     },
     {
       "key": "income_work_period",
       "name": "소득 있는 업무 종사기간",
-      "category": "REVIEW_CANDIDATE",
+      "category": "ON_DEMAND",
       "section": "2-4",
-      "subject": "SELF"
+      "subject": "SELF",
+      "value": {
+        "type": "INT",
+        "unit": "MONTHS"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "income_work_period"
+      },
+      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "unconfirmed": [
+        "value"
+      ]
     },
     {
       "key": "parents_family_status",
       "name": "부모 생존·혼인 관계",
-      "category": "REVIEW_CANDIDATE",
+      "category": "ON_DEMAND",
       "section": "2-4",
-      "subject": "PARENT"
+      "subject": "PARENT",
+      "value": {
+        "type": "ENUM"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "parents_family_status"
+      },
+      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "unconfirmed": [
+        "value"
+      ]
     },
     {
       "key": "is_private_rental_lessee",
       "name": "민간임대 전·월세 임차 여부",
-      "category": "REVIEW_CANDIDATE",
+      "category": "ON_DEMAND",
       "section": "2-4",
-      "subject": "SELF"
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "is_private_rental_lessee"
+      },
+      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "unconfirmed": [
+        "value"
+      ]
     },
     {
       "key": "household_real_estate_value",
       "name": "세대 부동산가액",
-      "category": "REVIEW_CANDIDATE",
+      "category": "ON_DEMAND",
       "section": "2-4",
-      "subject": "HOUSEHOLD_MEMBER"
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "household_real_estate_value"
+      },
+      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "unconfirmed": [
+        "value"
+      ]
     },
     {
       "key": "children[].is_enrolled_seoha_elementary",

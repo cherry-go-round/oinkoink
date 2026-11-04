@@ -1,4 +1,4 @@
-"""컬럼 카탈로그 파일: 확정본 개수·B1 저장 위치·참조 검사·BE 복사본(S15P31A303-413)."""
+"""컬럼 카탈로그 파일: 확정본 개수·B1 저장 위치·참조 검사·BE 복사본(S15P31A303-413·-446)."""
 
 from collections import Counter
 from typing import Any
@@ -13,13 +13,13 @@ from oinkoink_ai.catalog import (
     read_catalog_json,
 )
 from oinkoink_ai.catalog.export import BACKEND_COPY_PATH, dump_backend_copy
-from oinkoink_ai.catalog.models import AnswerState, Comparison, StorageTable
+from oinkoink_ai.catalog.models import AnswerState, Comparison, StorageTable, ValueType
 
 
 def test_catalog_loads_without_problems() -> None:
     catalog = get_column_catalog()
 
-    assert catalog.catalog_version == "1.0.0"
+    assert catalog.catalog_version == "1.0.1"
     assert len(catalog.columns) == 200
 
 
@@ -35,18 +35,37 @@ def test_section_counts_match_confirmed_catalog() -> None:
 
 
 def test_storage_counts_match_b1() -> None:
-    # B1 인계서 5절: basic 29 · extra 29 · checklist 49 · 자녀·세대원 8 · 공고 전용 10
-    # · 저장 안 함 75(검토 후보 7 + 결격·계산·절차·기업 68)
+    # -281 프로필 표: basic 29 · extra 36(2-1·2-3 29 + 2-4 7) · checklist 49 · 자녀·세대원 8
+    # · 공고 전용 10 · 저장 안 함 68(결격·계산·절차·기업)
     counts = Counter(c.storage.table if c.storage else None for c in get_column_catalog().columns)
 
     assert counts == {
         StorageTable.MEMBER_PROFILE_BASIC: 29,
-        StorageTable.MEMBER_PROFILE_EXTRA: 29,
+        StorageTable.MEMBER_PROFILE_EXTRA: 36,
         StorageTable.MEMBER_PROFILE_CHECKLIST: 49,
         StorageTable.MEMBER_HOUSEHOLD_PERSON: 8,
         StorageTable.NOTICE_SPECIFIC_RESPONSE: 10,
-        None: 75,
+        None: 68,
     }
+
+
+def test_review_candidates_follow_profile_tables() -> None:
+    # 확정본 2-4 후보 7개는 -281이 member_profile_extra에 저장한다. 타입은 -281 마이그레이션과 같다
+    columns = [c for c in get_column_catalog().columns if c.section == "2-4"]
+
+    assert {c.key: c.value.type for c in columns} == {
+        "rent_to_income_ratio": ValueType.DECIMAL,
+        "dependent_siblings": ValueType.INT,
+        "household_income_recognized_amount": ValueType.LONG,
+        "income_work_period": ValueType.INT,
+        "parents_family_status": ValueType.ENUM,
+        "is_private_rental_lessee": ValueType.BOOL,
+        "household_real_estate_value": ValueType.LONG,
+    }
+    for column in columns:
+        assert column.category == Category.ON_DEMAND
+        assert column.storage.table == StorageTable.MEMBER_PROFILE_EXTRA
+        assert column.storage.column == column.key
 
 
 def test_onboarding_conditions_follow_catalog_text() -> None:

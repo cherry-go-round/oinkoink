@@ -37,9 +37,9 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | --- | --- |
 | `key` | 카탈로그 컬럼명. 목록 하위 칸도 그대로(`children[].child_birth_date`) |
 | `name` | 한국어 이름. 확정본 5장(계산·절차·기업)은 이름이 없어 비어 있다 |
-| `category`·`section`·`group` | 분류 9종과 절(`3/8`, `2-2`, `5-1` …), 절 안 묶음(`보훈` …) |
+| `category`·`section`·`group` | 분류 9종과 절(`3/8`, `2-2`, `5-1` …), 절 안 묶음(`보훈` …). 2-4는 아래 「2-4 검토 후보」 |
 | `subject` | 정보 대상(본인·배우자·부모·자녀·세대원). 아래 「정보 대상」 |
-| `value` | 타입(`DATE`·`BOOL`·`LONG`·`INT`·`STRING`·`ENUM`·`ENUM_LIST`·`MAP`·`LIST`), 단위, 선택지 코드, MAP 키 |
+| `value` | 타입(`DATE`·`BOOL`·`LONG`·`INT`·`DECIMAL`·`STRING`·`ENUM`·`ENUM_LIST`·`MAP`·`LIST`), 단위, 선택지 코드, MAP 키 |
 | `storage` | B1 저장 위치. 저장하지 않으면 없다 |
 | `question`·`skip` | 확정본 질문 번호·문구, 「잘 모르겠어요, 넘어갈게요」 링크(`ALLOWED`·`NOT_ALLOWED`·`PER_FIELD`) |
 | `shown_when` | 노출 조건. 없으면 항상 보인다(묻는 칼럼) |
@@ -97,15 +97,36 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 뜻이 분명한 후속 질문(예: `is_national_merit` → `national_merit_category`) 25개는 노출 조건도 제안하고 `unconfirmed`에 `shown_when`을 적었다.
 
+### 2-4 검토 후보
+
+확정본은 2-4 7개를 「원문·범위 검토 후 확정할 후보」(`REVIEW_CANDIDATE`, 저장 안 함)로 둔다. -281이 이 7개를 확정으로 보고 `member_profile_extra`에 칼럼을 만들었으므로, 1.0.1부터 `ON_DEMAND`(필요할 때 받는 정보)로 옮기고 저장 위치·타입을 -281 마이그레이션에 맞췄다(S15P31A303-446). 절은 `2-4` 그대로다. 노션은 아직 후보라서 `unconfirmed`에 `value`를 적었고 작성자 확인이 남아 있다.
+
+| key | 타입 | DB(-281) |
+| --- | --- | --- |
+| `rent_to_income_ratio` | `DECIMAL`(0.3 = 30%) | `numeric(9,4)` |
+| `dependent_siblings` | `INT`(인원) | `integer` |
+| `household_income_recognized_amount` | `LONG`(원) | `bigint` |
+| `income_work_period` | `INT`(개월) | `integer` |
+| `parents_family_status` | `ENUM`(선택지는 S15P31A303-447) | `varchar(128)` |
+| `is_private_rental_lessee` | `BOOL` | `boolean` |
+| `household_real_estate_value` | `LONG`(원) | `bigint` |
+
 ## 고치는 순서
 
 1. 노션 확정본이 바뀌면 `column_catalog.json`을 고친다.
 2. `catalog_version`을 올린다.
    - 칼럼 추가·삭제·이름 변경: 가운데 자리
    - 속성만 변경: 끝자리
-3. `uv run python -m oinkoink_ai.catalog.export`로 BE 복사본을 다시 만들고 같이 커밋한다. `tests/catalog/test_column_catalog.py`가 둘이 다르면 실패한다.
+3. `uv run python -m oinkoink_ai.catalog.export`로 BE 복사본을 다시 만들고 같이 커밋한다. `tests/catalog/test_column_catalog.py`가 둘이 다르면 실패한다. BE는 이 복사본으로 프로필 칼럼 명단(`ProfileCatalog`)을 만든다.
 4. 엔진이 카탈로그를 읽게 된 뒤(-414·-392)에는, 판정에 영향을 주는 변경이면 `judgment/engine.py`의 `ENGINE_VERSION`도 올린다. BE 판정 기록 재사용 키에 엔진 버전이 들어가므로 기존 기록 재사용이 풀린다.
-5. 칼럼 이름이 바뀌면 B1 DB 칼럼(-281 프로필 표)도 같은 MR에서 새 마이그레이션으로 맞춘다.
+5. 본인 표(`member_profile_*`)의 칼럼을 더하거나 이름·타입·표를 바꾸면 B1 DB 칼럼(-281 프로필 표)도 같은 MR에서 새 마이그레이션으로 맞춘다. BE는 서버가 켜질 때 복사본으로 명단을 만들므로, DB에 없는 칼럼이 명단에 있으면 BE `MemberProfileMigrationTest`가 실패한다.
+
+## 버전 이력
+
+| 버전 | 바뀐 것 | 티켓 |
+| --- | --- | --- |
+| 1.0.0 | 확정본 200개를 데이터 파일로 옮김 | S15P31A303-413 |
+| 1.0.1 | 2-4 7개를 `ON_DEMAND`·`member_profile_extra`로 옮기고 `DECIMAL` 타입을 더함(속성 변경) | S15P31A303-446 |
 
 ## 임시 목록(`extract/columns.py`) → 카탈로그
 
@@ -151,9 +172,9 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | --- | --- | --- |
 | `relation` | `co_registered_relations` 코드 · `member_household_person.relation` | 코드 바뀜. `STEP_PARENT`·`HOUSEHOLD_MEMBER`·`SELF` 없음 |
 | `birth_date` | `children[].child_birth_date` · `household_members` 생년월일 | 사람 종류별로 나뉨 |
-| `alive` | — | 없음(2-4 후보 `parents_family_status`) |
+| `alive` | — | 없음(2-4 `parents_family_status`) |
 | `same_registry` | `children[].is_resident_together` · `household_members` 동일등본 여부 | 사람 종류별로 나뉨 |
-| `parents_divorced` | — | 없음(2-4 후보 `parents_family_status`) |
+| `parents_divorced` | — | 없음(2-4 `parents_family_status`) |
 | `lived_with_before_split` | — | 카탈로그에 없음 |
 | `monthly_income` | `spouse_monthly_income` · `parents_monthly_income`(계산) | 배우자는 온보딩, 부모는 계산인데 재료가 없음 |
 | `total_asset` | `parents_total_assets`(계산) | 재료 없음. 배우자 자산 칼럼 없음 |

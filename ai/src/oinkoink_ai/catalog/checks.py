@@ -20,7 +20,7 @@ from oinkoink_ai.catalog.models import (
 
 SECTIONS_BY_CATEGORY: dict[Category, frozenset[str]] = {
     Category.ONBOARDING: frozenset(f"{n}/8" for n in range(1, 9)),
-    Category.ON_DEMAND: frozenset({"2-1", "2-2", "2-3"}),
+    Category.ON_DEMAND: frozenset({"2-1", "2-2", "2-3", "2-4"}),
     Category.REVIEW_CANDIDATE: frozenset({"2-4"}),
     Category.NOTICE_SPECIFIC: frozenset({"3"}),
     Category.DISQUALIFICATION: frozenset({"4"}),
