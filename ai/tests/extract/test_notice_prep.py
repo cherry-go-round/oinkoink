@@ -138,6 +138,27 @@ def test_points_title_with_tier_word_is_not_tier(make_clause, make_document) -> 
     assert [t.source_label for t in prep.apply_tracks] == ["일반공급"]
 
 
+def test_same_tier_with_marks_is_one_track(make_clause, make_document) -> None:
+    """LH 정선사북 행복주택: 표기가 달라도 같은 계층이고 "공급계층"은 계층이 아니다."""
+    chapter = "3. 신청자격 및 입주자 선정방법"
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "개요", ["1. 건설위치", "① 대학생 계층"]),
+        make_clause("C-aaaaaaaa-0002", "자격", [chapter, "3-1. 대학생 계층"]),
+        make_clause("C-aaaaaaaa-0003", "개요", ["1. 건설위치", "③ 신혼부부·한부모가족 계층"]),
+        make_clause("C-aaaaaaaa-0004", "자격", [chapter, "3-3. 신혼부부·한부모가족 계층"]),
+        make_clause(
+            "C-aaaaaaaa-0005", "가산", [chapter, "《 신혼부부·한부모가족 계층 출생자녀 수"]
+        ),
+        make_clause("C-aaaaaaaa-0006", "재청약", [chapter, "■ 공급계층 재청약 가능"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("정선사북 행복주택 입주자 추가모집"))
+
+    assert [(t.natural_key, t.source_label) for t in prep.apply_tracks] == [
+        ("STUDENT|GENERAL|DEFAULT", "대학생"),
+        ("NEWLYWED|GENERAL|DEFAULT", "신혼부부·한부모가족"),
+    ]
+
+
 def test_tier_number_with_dot_and_supply_marks(make_clause, make_document) -> None:
     """338 763: "3-1. 청년 > ■ 우선공급대상자·■ 일반공급대상자"는 경로 2개다."""
     path = ["3. 신청자격 및 입주자 선정방법", "3-1. 청년"]
