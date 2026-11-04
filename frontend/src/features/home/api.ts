@@ -44,14 +44,14 @@ export interface HomeSchedules {
   events: ScheduleEvent[];
 }
 
-/** A21 주간 달력 일정. from·to는 포함, 최대 31일. regionNames가 비면 전국. */
+/** A21 주간 달력 일정. from·to는 포함, 최대 31일. regionCodes(5자리 지역 코드)가 비면 전국. */
 export async function listHomeSchedules(
   from: DateKey,
   to: DateKey,
-  regionNames: string[],
+  regionCodes: string[],
 ): Promise<HomeSchedules> {
   const response = await requestApi<HomeScheduleResponse>('GET', '/me/home/schedules', {
-    query: { from, to, region: regionNames },
+    query: { from, to, region: regionCodes },
   });
   return {
     today: getAsOfDate(response.asOf),

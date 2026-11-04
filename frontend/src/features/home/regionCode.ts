@@ -1,4 +1,4 @@
-// 관심 지역 → 5자리 법정동 코드(A20 `region`). docs/api/region-code.md 기준.
+// 관심 지역 → 5자리 법정동 코드(A20·A21 `region`). docs/api/region-code.md 기준.
 // BE 지역 사전(V202611021250__create_regions_and_notice_region_links.sql, 2026-11-02 자료)에서
 // 지금 관심 지역 선택지(mocks.ts `regionOptions`)에 있는 지역만 옮긴 임시 표다.
 // TODO(S15P31A303-354): 로컬 지역 목록 284개·관심 지역 기기 저장이 들어오면 지운다.
@@ -89,7 +89,7 @@ function getRegionKey(region: InterestRegion): string {
 }
 
 /**
- * 관심 지역 → A20 `region` 코드 목록. 전국을 골랐으면 빈 목록(전국 조회).
+ * 관심 지역 → A20·A21 `region` 코드 목록. 전국을 골랐으면 빈 목록(전국 조회).
  * 표에 없는 지역은 보내지 않는다(이름·미등록 코드는 400).
  */
 export function toRegionCodes(regions: InterestRegion[]): string[] {
@@ -100,15 +100,4 @@ export function toRegionCodes(regions: InterestRegion[]): string[] {
     .map((region) => REGION_CODES[getRegionKey(region)])
     .filter((code): code is string => code !== undefined);
   return [...new Set(codes)];
-}
-
-/**
- * 관심 지역 → A21 `region` 이름 목록('경기', '경기 구리시'). A21은 코드 전환 전까지 이름을 받는다.
- * 전국이면 빈 목록.
- */
-export function toRegionNames(regions: InterestRegion[]): string[] {
-  if (regions.some((region) => region.province === NATIONWIDE)) {
-    return [];
-  }
-  return regions.map(getRegionKey);
 }
