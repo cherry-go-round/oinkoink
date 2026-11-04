@@ -123,6 +123,24 @@ def test_failed_analysis_attachment_marks_missing() -> None:
     assert all(f.s3_key is None for f in notice.files if f.failure_reason)
 
 
+def test_failed_house_list_does_not_block_notice() -> None:
+    """285: 주택목록을 못 받아도 공고는 처리한다. 실패는 파일과 수집시도에 남는다."""
+    collector = FakeCollector(
+        [_ref("모집공고문.pdf", "공고문"), _ref("주택목록.xlsx")],
+        {"모집공고문.pdf": PDF, "주택목록.xlsx": _server_error()},
+    )
+
+    result = _collect(collector)
+    notice = result.notices[0]
+
+    assert notice.collect_status is CollectStatus.COMPLETE
+    [failed] = [f for f in notice.files if f.failure_reason]
+    assert failed.document_kind is DocumentKind.HOUSE_LIST and failed.s3_key is None
+    assert [a.result for a in result.attempts if a.reason == failed.failure_reason] == [
+        CollectAttemptResult.FAILED
+    ]
+
+
 def test_no_notice_document_marks_missing() -> None:
     collector = FakeCollector([_ref("안내.pdf")], {"안내.pdf": PDF})
 
