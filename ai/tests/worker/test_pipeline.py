@@ -18,12 +18,13 @@ from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract import SourceDocument, build_bundles
 from oinkoink_ai.extract.llm_models import LLMExtraction
 from oinkoink_ai.parse import build_clauses
-from oinkoink_ai.parse.document import DocumentParseError, ParseResult
+from oinkoink_ai.parse.document import DocumentParseError, ParseResult, parse_document
 from oinkoink_ai.schema.codes import (
     Agency,
     DocumentKind,
     FileFormat,
     LegalType,
+    LocatorKind,
     ProcessingFailureDetail,
     ProcessingStatus,
     SupplyFrame,
@@ -446,6 +447,94 @@ def test_credit_limit_grows_with_pages() -> None:
     # 공고문 29쪽 + Q&A 9쪽
     assert run.report["credit_limit"] == 2000 + 500 * 38
     assert _deps(credit_limit=7).find_credit_limit(64) == 7  # 직접 준 상한이 먼저다
+
+
+HOUSE_LIST = FIXTURES / "house_list" / "lh_jeju.xlsx"
+
+
+def _parse_with_sheet(document, content: bytes) -> ParseResult:
+    """공고문·Q&A는 기록된 응답, 주택목록은 실제 xlsx로 읽는다."""
+    if document.document_kind == DocumentKind.HOUSE_LIST:
+        return parse_document(document, content, upstage=None, store=MemoryObjectStore())
+    return _parse(document, content)
+
+
+def _source_with_house_list(**changes) -> NoticeSource:
+    files = [
+        *_source().files,
+        SourceFile(
+            DocumentKind.HOUSE_LIST,
+            FileFormat.XLSX,
+            "주택목록.xlsx",
+            "https://x/3",
+            HOUSE_LIST.read_bytes(),
+        ),
+    ]
+    return _source(files=files, **changes)
+
+
+def test_house_list_adds_houses_without_changing_rules() -> None:
+    """285: 제주 기록 재생에 실제 주택목록을 더한다. 규칙과 호출 수는 그대로다."""
+    plain = run_notice(_source(), _deps())
+    run = run_notice(_source_with_house_list(), _deps(parse=_parse_with_sheet))
+
+    assert run.status == RunStatus.SAVED
+    assert [r.natural_key for r in run.result.rule] == [r.natural_key for r in plain.result.rule]
+    assert run.est_credits == plain.est_credits
+    [unit] = run.result.recruit_unit
+    assert len(run.result.house) == 23
+    assert {h.recruit_unit_id for h in run.result.house} == {unit.recruit_unit_id}
+    assert run.report["house_list"] == {
+        "houses": 23,
+        "unresolved": 0,
+        "unmatched_clause_ids": [],
+        "not_unit_rows": 0,
+    }
+    clause_ids = {c.clause_id for c in run.result.clause}
+    assert all(set(h.evidence_clause_ids) <= clause_ids for h in run.result.house)
+    [document] = [d for d in run.result.document if d.document_kind == DocumentKind.HOUSE_LIST]
+    assert document.parse_result_s3_key and document.page_count == 0
+
+
+def test_house_list_on_complex_notice_keeps_rows_only() -> None:
+    run = run_notice(
+        _source_with_house_list(supply_frame=SupplyFrame.COMPLEX),
+        _deps(parse=_parse_with_sheet),
+    )
+
+    assert run.result.house == []
+    assert run.report["house_list"]["not_unit_rows"] == 23
+    assert any(c.sheet_name for c in run.result.clause)
+
+
+def test_broken_house_list_leaves_notice_without_houses() -> None:
+    files = [
+        *_source().files,
+        SourceFile(DocumentKind.HOUSE_LIST, FileFormat.XLSX, "목록.xlsx", "https://x/3", b"broken"),
+    ]
+    run = run_notice(_source(files=files), _deps(parse=_parse_with_sheet))
+
+    assert run.status == RunStatus.SAVED and run.result.house == []
+    assert run.report["documents"][-1]["failure"] == ProcessingFailureDetail.PARSE_FAILED
+
+
+@pytest.mark.db
+def test_house_list_saves_and_reads_back(conn) -> None:
+    from oinkoink_ai.store.notice_store import get_extraction_result, save_notice_revision
+
+    run = run_notice(
+        _source_with_house_list(),
+        _deps(parse=_parse_with_sheet, save=lambda result: save_notice_revision(conn, result)),
+    )
+    assert run.saved is not None
+
+    saved = get_extraction_result(conn, NV)
+
+    assert len(saved.house) == 23
+    assert saved.house[0].address == run.result.house[0].address
+    row = next(c for c in saved.clause if c.sheet_name)
+    assert row.locator_kind == LocatorKind.SHEET_ROW and row.row_index >= 8
+    assert row.text.startswith("순번:")
 
 
 @pytest.mark.db

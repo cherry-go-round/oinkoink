@@ -18,9 +18,11 @@ from oinkoink_ai.parse.clause_kind import classify_clause_kind
 from oinkoink_ai.parse.items import build_item_bbox, split_items
 from oinkoink_ai.parse.pdf import EncryptedPdfError, PdfChunk, PdfOpenError, split_pdf
 from oinkoink_ai.parse.sections import fill_section_paths
+from oinkoink_ai.parse.sheet import read_sheet_rows
 from oinkoink_ai.parse.tables import build_table_rows, group_tables
 from oinkoink_ai.parse.text_hash import build_text_hash
 from oinkoink_ai.schema.codes import (
+    ClauseKind,
     FileFormat,
     LocatorKind,
     ProcessingFailureDetail,
@@ -47,6 +49,7 @@ UPSTAGE_FORM: dict[str, str] = {
     "base64_encoding": "[]",
 }
 OPTIONS_HASH = hashlib.sha256(json.dumps(UPSTAGE_FORM, sort_keys=True).encode()).hexdigest()[:8]
+_SHEET_OPTIONS_HASH = "sheet-v1"  # xlsx 읽은 결과의 parsed/ 키. Upstage 옵션과 무관하다(285)
 
 
 class UpstageParser(Protocol):
@@ -80,6 +83,7 @@ class ClauseExtra:
     html: str | None = None  # 표 블록의 원문 html
     item_marker: str | None = None  # 재분할 항목의 기호(①, ①-㉮ …)
     row_cells: list[str] | None = None  # 표 행의 칸 글자
+    sheet_cells: tuple[tuple[str, str], ...] | None = None  # 시트 행의 (머리글, 값)(285)
     # 표 행 좌표 출처는 스키마 칸 Clause.row_coord_source로 옮겼다(3.2 P26)
 
 
@@ -96,15 +100,18 @@ class ParseResult:
 def parse_document(
     document: Document, content: bytes, *, upstage: UpstageParser, store: ObjectStore
 ) -> ParseResult:
-    """문서 1개(PDF, HWP·HWPX)를 조항으로 만든다.
+    """문서 1개(PDF, HWP·HWPX, XLSX)를 조항으로 만든다.
 
     같은 파일·같은 옵션의 응답이 S3에 있으면 Upstage를 부르지 않는다. HWP·HWPX는 나누지 않고
     원본을 그대로 보낸다(229. 표시 PDF 변환이 생기기 전의 대안 — 파이프라인 9절 "HWP 직접
-    파싱", 근거 쪽은 Upstage가 그린 쪽이다). 그 밖의 형식(XLSX 등)은 PARSE_FAILED다.
+    파싱", 근거 쪽은 Upstage가 그린 쪽이다). XLSX는 Upstage 없이 코드로 읽는다(285). 그 밖의
+    형식(XLS 등)은 PARSE_FAILED다.
     """
     content_hash = hashlib.sha256(content).hexdigest()
     if content_hash != document.content_hash:
         raise ValueError(f"{document.document_id}: 파일 해시가 document.content_hash와 다르다")
+    if document.file_format == FileFormat.XLSX:
+        return _parse_sheet_document(document, content, content_hash, store)
 
     chunks, suffix = _split_document(document, content)
     page_count = sum(c.page_count for c in chunks)
@@ -148,6 +155,51 @@ def parse_document(
     return ParseResult(
         document_id=document.document_id,
         page_count=page_count,
+        parse_result_key=key,
+        reused=reused,
+        clauses=clauses,
+        extras=extras,
+    )
+
+
+def _parse_sheet_document(
+    document: Document, content: bytes, content_hash: str, store: ObjectStore
+) -> ParseResult:
+    """xlsx → 시트 행 조항. 쪽이 없어 공고당 크레딧 상한을 늘리지 않는다."""
+    try:
+        rows = read_sheet_rows(content)
+    except Exception as e:  # 깨진 파일·행 상한. 내용은 믿지 않으므로 예외 이름만 남긴다
+        raise DocumentParseError(
+            ProcessingFailureDetail.PARSE_FAILED, f"시트를 읽지 못함 ({type(e).__name__})"
+        ) from e
+    clauses: list[Clause] = []
+    extras: dict[str, ClauseExtra] = {}
+    for row in rows:
+        clause_id = f"C-{content_hash[:8]}-s{row.sheet_index}-r{row.row_index:05d}"
+        clauses.append(
+            Clause(
+                clause_id=clause_id,
+                document_id=document.document_id,
+                locator_kind=LocatorKind.SHEET_ROW,
+                sheet_name=row.sheet_name,
+                row_index=row.row_index,
+                text=row.text,
+                section_path=[row.sheet_name],
+                clause_kind=ClauseKind.DATA,
+                topic=row.sheet_name,
+                text_hash=build_text_hash(row.text),
+            )
+        )
+        extras[clause_id] = ClauseExtra(sheet_cells=row.cells)
+    key = build_parse_result_key(content_hash, _SHEET_OPTIONS_HASH)
+    reused = store.has_object(key)
+    if not reused:
+        body = [{"sheet": r.sheet_name, "row": r.row_index, "cells": r.cells} for r in rows]
+        store.save_object(key, json.dumps(body, ensure_ascii=False).encode(), "application/json")
+    logger.info("parse sheet %s rows=%d", document.document_id, len(rows))
+    return ParseResult(
+        document_id=document.document_id,
+        page_count=0,
         parse_result_key=key,
         reused=reused,
         clauses=clauses,
