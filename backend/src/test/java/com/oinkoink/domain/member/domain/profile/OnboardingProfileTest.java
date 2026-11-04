@@ -10,6 +10,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.oinkoink.domain.member.infrastructure.catalog.ColumnCatalogFileReader;
+
 /**
  * 온보딩 단계 저장의 검사와 후속 질문 상태 다시 계산(인계서 4.5, 온보딩 UX 최종안 분기).
  */
@@ -17,7 +19,10 @@ class OnboardingProfileTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 4);
 
-    private final OnboardingProfile empty = OnboardingProfile.of(Map.of(), List.of());
+    // 서버와 같은 명단(카탈로그 파일 BE 복사본)으로 검사한다
+    private static final ProfileCatalog CATALOG = ColumnCatalogFileReader.readProfileCatalog();
+
+    private final OnboardingProfile empty = OnboardingProfile.of(CATALOG, Map.of(), List.of());
 
     @Test
     void unmarriedHidesSpouseQuestions() {

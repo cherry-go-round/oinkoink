@@ -27,18 +27,18 @@ final class ProfileAnswerInputs {
     }
 
     /** 키별 답. 같은 키를 두 번 보내면 거부한다 */
-    static Map<String, ProfileAnswer> toAnswers(List<AnswerInput> inputs) {
+    static Map<String, ProfileAnswer> toAnswers(ProfileCatalog catalog, List<AnswerInput> inputs) {
         Map<String, ProfileAnswer> answers = new LinkedHashMap<>();
         for (AnswerInput input : inputs) {
-            if (answers.put(input.key(), toAnswer(input)) != null) {
+            if (answers.put(input.key(), toAnswer(catalog, input)) != null) {
                 throw InvalidProfileAnswerException.invalid("같은 질문을 두 번 보냈습니다: " + input.key());
             }
         }
         return answers;
     }
 
-    private static ProfileAnswer toAnswer(AnswerInput input) {
-        ProfileField field = ProfileCatalog.findField(input.key())
+    private static ProfileAnswer toAnswer(ProfileCatalog catalog, AnswerInput input) {
+        ProfileField field = catalog.findField(input.key())
             .orElseThrow(() -> InvalidProfileAnswerException.invalid("카탈로그에 없는 질문입니다: " + input.key()));
         if (input.state() != AnswerState.ANSWERED) {
             // UNKNOWN만 받는다. 다른 상태는 도메인이 거부한다

@@ -27,20 +27,23 @@ import com.oinkoink.domain.member.domain.profile.ProfileValueType;
 
 /**
  * 회원 프로필 표(ADR 0009)의 DB 접근. 칼럼이 100개가 넘어 엔티티 대신 {@link ProfileCatalog}의 키를 칼럼 이름으로 써서
- * 읽고 쓴다. SQL에 들어가는 칼럼 이름은 모두 카탈로그 상수이며 요청 값이 아니다.
+ * 읽고 쓴다. SQL에 들어가는 칼럼 이름은 모두 카탈로그 파일에서 온 값이며 요청 값이 아니다.
  */
 @Repository
 public class MemberProfileRepository {
 
     private final JdbcClient jdbcClient;
 
-    public MemberProfileRepository(JdbcClient jdbcClient) {
+    private final ProfileCatalog catalog;
+
+    public MemberProfileRepository(JdbcClient jdbcClient, ProfileCatalog catalog) {
         this.jdbcClient = jdbcClient;
+        this.catalog = catalog;
     }
 
     /** 표 하나의 저장된 값. 행이 없으면(아직 묻지 않음) 빈 결과다 */
     public Optional<StoredSection> findSection(long memberId, ProfileSection section) {
-        List<ProfileField> fields = ProfileCatalog.findFields(section);
+        List<ProfileField> fields = catalog.findFields(section);
         return jdbcClient.sql("select * from housing." + section.getTableName() + " where member_id = :memberId")
             .param("memberId", memberId)
             .query((rs, rowNum) -> new StoredSection(
@@ -59,7 +62,7 @@ public class MemberProfileRepository {
             .update();
         List<String> assignments = new ArrayList<>();
         Map<String, SqlValue> values = new LinkedHashMap<>();
-        for (ProfileField field : ProfileCatalog.findFields(section)) {
+        for (ProfileField field : catalog.findFields(section)) {
             ProfileAnswer answer = answers.get(field.key());
             if (answer == null) {
                 continue;
@@ -141,7 +144,7 @@ public class MemberProfileRepository {
             .update();
     }
 
-    private static Map<String, ProfileAnswer> readAnswers(ResultSet rs, List<ProfileField> fields) throws SQLException {
+    private Map<String, ProfileAnswer> readAnswers(ResultSet rs, List<ProfileField> fields) throws SQLException {
         Map<String, ProfileAnswer> answers = new LinkedHashMap<>();
         for (ProfileField field : fields) {
             AnswerState state = AnswerState.valueOf(rs.getString(field.stateColumn()));
@@ -152,7 +155,7 @@ public class MemberProfileRepository {
         return answers;
     }
 
-    private static @Nullable Object readValue(ResultSet rs, ProfileField field) throws SQLException {
+    private @Nullable Object readValue(ResultSet rs, ProfileField field) throws SQLException {
         String column = field.key();
         return switch (field.type()) {
             case DATE -> rs.getObject(column, LocalDate.class);
@@ -167,9 +170,9 @@ public class MemberProfileRepository {
     }
 
     // 인원 4칸은 모두 있거나 모두 없다(DB CHECK)
-    private static @Nullable Map<String, Integer> readCounts(ResultSet rs) throws SQLException {
+    private @Nullable Map<String, Integer> readCounts(ResultSet rs) throws SQLException {
         Map<String, Integer> counts = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : ProfileCatalog.COUNT_COLUMNS.entrySet()) {
+        for (Map.Entry<String, String> entry : catalog.getCountColumns().entrySet()) {
             Integer count = rs.getObject(entry.getValue(), Integer.class);
             if (count == null) {
                 return null;
@@ -183,12 +186,12 @@ public class MemberProfileRepository {
         return List.of((String[]) array.getArray());
     }
 
-    private static Map<String, SqlValue> writeAnswer(ProfileField field, ProfileAnswer answer) {
+    private Map<String, SqlValue> writeAnswer(ProfileField field, ProfileAnswer answer) {
         Map<String, SqlValue> columns = new LinkedHashMap<>();
         Object value = answer.value();
         if (field.type() == ProfileValueType.COUNTS) {
             Map<?, ?> counts = value instanceof Map<?, ?> map ? map : Map.of();
-            ProfileCatalog.COUNT_COLUMNS.forEach((relation, column) ->
+            catalog.getCountColumns().forEach((relation, column) ->
                 columns.put(column, new SqlValue(counts.get(relation), Types.INTEGER)));
         } else {
             columns.put(field.key(), new SqlValue(toSqlValue(field.type(), value), sqlType(field.type())));

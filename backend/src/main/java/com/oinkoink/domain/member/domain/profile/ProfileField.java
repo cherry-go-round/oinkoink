@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * 컬럼 카탈로그 항목 하나. {@link #key()}가 DB 값 칼럼 이름이고 상태 칼럼은 {@code key + "_state"}다
- * ({@link ProfileValueType#COUNTS}만 인원 칼럼 4개, {@link ProfileCatalog#COUNT_COLUMNS}).
+ * ({@link ProfileValueType#COUNTS}만 인원 칼럼 4개, {@link ProfileCatalog#getCountColumns()}).
  *
  * @param key 카탈로그 컬럼명
  * @param section 저장하는 표

@@ -37,11 +37,14 @@ public class ProfileQueryService {
 
     private static final String NOTICE = "NOTICE";
 
+    private final ProfileCatalog catalog;
+
     private final MemberProfileRepository profileRepository;
 
     private final Clock clock;
 
-    public ProfileQueryService(MemberProfileRepository profileRepository, Clock clock) {
+    public ProfileQueryService(ProfileCatalog catalog, MemberProfileRepository profileRepository, Clock clock) {
+        this.catalog = catalog;
         this.profileRepository = profileRepository;
         this.clock = clock;
     }
@@ -51,13 +54,13 @@ public class ProfileQueryService {
         LocalDate today = LocalDate.now(clock.withZone(KST));
         StoredSection basic = findSection(memberId, ProfileSection.BASIC);
         List<StoredChild> storedChildren = profileRepository.findChildren(memberId);
-        OnboardingProfile onboarding = OnboardingProfile.of(basic.answers(),
+        OnboardingProfile onboarding = OnboardingProfile.of(catalog, basic.answers(),
             storedChildren.stream().map(StoredChild::child).toList());
         ProfileStatus status = profileRepository.findStatus(memberId).orElse(new ProfileStatus(null, null));
 
         List<ProfileResponse.Category> categories = new ArrayList<>();
         for (int step = 1; step <= ProfileCatalog.ONBOARDING_STEPS; step++) {
-            List<ProfileResponse.Item> items = ProfileCatalog.findOnboardingFields(step).stream()
+            List<ProfileResponse.Item> items = catalog.findOnboardingFields(step).stream()
                 .map(field -> toItem(field, onboarding.getAnswers(), basic.noticeAnsweredKeys()))
                 .toList();
             categories.add(new ProfileResponse.Category(step, CATEGORIES.get(step - 1), items));
@@ -78,9 +81,8 @@ public class ProfileQueryService {
         return items;
     }
 
-    private static void addNoticeItems(List<ProfileResponse.Item> items, ProfileSection section,
-        StoredSection stored) {
-        ProfileCatalog.findFields(section).stream()
+    private void addNoticeItems(List<ProfileResponse.Item> items, ProfileSection section, StoredSection stored) {
+        catalog.findFields(section).stream()
             .filter(field -> stored.noticeAnsweredKeys().contains(field.key()))
             .forEach(field -> items.add(toItem(field, stored.answers(), stored.noticeAnsweredKeys())));
     }

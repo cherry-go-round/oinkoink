@@ -15,6 +15,7 @@ import com.oinkoink.domain.member.application.dto.response.ProfileResponse;
 import com.oinkoink.domain.member.domain.profile.ChildProfile;
 import com.oinkoink.domain.member.domain.profile.OnboardingProfile;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
+import com.oinkoink.domain.member.domain.profile.ProfileCatalog;
 import com.oinkoink.domain.member.domain.profile.ProfileSection;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository.StoredChild;
@@ -27,6 +28,8 @@ import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileReposi
 @Service
 public class OnboardingService {
 
+    private final ProfileCatalog catalog;
+
     private final MemberProfileRepository profileRepository;
 
     private final MemberInputVersionService inputVersionService;
@@ -35,8 +38,9 @@ public class OnboardingService {
 
     private final Clock clock;
 
-    public OnboardingService(MemberProfileRepository profileRepository, MemberInputVersionService inputVersionService,
-        ProfileQueryService profileQueryService, Clock clock) {
+    public OnboardingService(ProfileCatalog catalog, MemberProfileRepository profileRepository,
+        MemberInputVersionService inputVersionService, ProfileQueryService profileQueryService, Clock clock) {
+        this.catalog = catalog;
         this.profileRepository = profileRepository;
         this.inputVersionService = inputVersionService;
         this.profileQueryService = profileQueryService;
@@ -52,7 +56,7 @@ public class OnboardingService {
     public ProfileResponse saveOnboardingStep(long memberId, int step, OnboardingStepRequest request) {
         LocalDate today = LocalDate.now(clock.withZone(ProfileQueryService.KST));
         OnboardingProfile before = findOnboardingProfile(memberId);
-        Map<String, ProfileAnswer> input = ProfileAnswerInputs.toAnswers(request.answers());
+        Map<String, ProfileAnswer> input = ProfileAnswerInputs.toAnswers(catalog, request.answers());
         OnboardingProfile after = before.applyStep(step, input, toChildren(request.children(), today), today);
 
         boolean changed = false;
@@ -93,7 +97,7 @@ public class OnboardingService {
         List<ChildProfile> children = profileRepository.findChildren(memberId).stream()
             .map(StoredChild::child)
             .toList();
-        return OnboardingProfile.of(stored, children);
+        return OnboardingProfile.of(catalog, stored, children);
     }
 
     private static @Nullable List<ChildProfile> toChildren(@Nullable List<ChildInput> inputs, LocalDate today) {
