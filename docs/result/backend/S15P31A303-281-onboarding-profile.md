@@ -60,7 +60,7 @@
 | `.\gradlew.bat bootTestRun --args='--server.port=28080 ...'` + curl | 8080·18080은 다른 프로세스가 쓰고 있어 28080으로 띄웠다. `qx001` 로그인 → 1~8단계 저장 → U2 완료 → U3 조회. 완료 후 `onboardingCompleted: true`, `marriage_date` NOT_APPLICABLE, `welfare_qualifications` NOT_APPLICABLE + `[]`, 소득 `asOf` 2026-11-04 확인. 처음에 5단계를 1단계보다 먼저 저장했더니, 1-4를 「네」로 바꾸자 5-2가 NOT_ANSWERED로 돌아가 완료가 409였다. 5단계를 다시 저장하자 완료됐다(규칙대로 동작). curl 인자로 넘긴 한글은 Windows에서 깨져 400이 났고, UTF-8 파일로 보내니 정상이었다 |
 
 - 생략·실행 불가 항목과 이유: FE 화면 연동은 이 티켓 범위가 아니라 하지 않았다(-331·-323).
-- 최신 기준 브랜치 반영 여부: 작업 시작 때 `origin/develop`(`67a9dbd`)에서 분리했다. 커밋 전에 `git fetch`·`rebase`를 다시 확인한다.
+- 최신 기준 브랜치 반영 여부: 커밋 후 `git fetch` → `git rebase origin/develop`(`e90df32`)을 충돌 없이 마쳤다. develop의 새 변경은 FE·AI 문서뿐이라 백엔드 입력이 같아, 다시 실행한 `./gradlew build`는 `UP-TO-DATE`로 성공했다(직전 성공 결과 487개 그대로).
 
 ## 5. 남은 것·위험
 
@@ -74,4 +74,4 @@
   - 다른 쓰기 API의 입력 버전 연결은 각 티켓에서 한다.
   - 판정 계약 `not_applicable_fields`(-414), 프로필 → 판정 `person` 변환(-402)은 범위 밖이다.
   - 티켓 본문(10/27 기준)을 11/04 기준(상태 4종, 부모 정보는 추가 질문, B1 표)으로 맞추는 일이 남았다.
-- 전달 상태: 미커밋·미push·MR 없음. 커밋과 push·MR은 각각 승인이 필요하다.
+- 전달 상태: 사용자 승인 후 커밋함(기능 1개, 문서 1개, 이 전달 상태 수정 1개). 사용자 승인 후 push하고 `develop` 대상 MR을 연다. 머지는 사람이 하며, DB 마이그레이션이 있어 머지 전에 DB 담당 승인이 필요하다.
