@@ -43,6 +43,7 @@ from oinkoink_ai.schema.models import (
     SupplyAllocation,
 )
 from oinkoink_ai.validate.notice_finish import COMMON, match_track
+from oinkoink_ai.validate.track_conditions import find_same_group_general_track
 
 _ROW_ID = re.compile(r"-r\d+$")
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
@@ -382,12 +383,4 @@ def _find_general_track(
     """
     if track.supply_class != SupplyClass.PRIORITY or "일반공급" not in text.replace(" ", ""):
         return None
-    found = [
-        t
-        for t in tracks
-        if t.supply_class == SupplyClass.GENERAL
-        and t.applicant_type == track.applicant_type
-        and t.criteria_group == track.criteria_group
-        and t.apply_unit == track.apply_unit
-    ]
-    return found[0] if len(found) == 1 else None
+    return find_same_group_general_track(track, tracks)
