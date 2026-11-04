@@ -1,5 +1,7 @@
 package com.oinkoink.domain.judgment.application;
 
+import java.util.Optional;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +32,17 @@ public class MyTrackService {
         this.noticeTrackQuery = noticeTrackQuery;
         this.targetReader = targetReader;
         this.myTrackWriter = myTrackWriter;
+    }
+
+    /**
+     * 회원이 이 공고에서 지정한 신청 구분(신청 기록 입력 정보 B9 -241의 추천에 쓴다). 지금 버전에 있는지는 보지 않는다.
+     *
+     * @param noticeId 추출 계약의 공고 id
+     * @return 추출 계약의 신청 구분 id. 없는 공고이거나 지정하지 않았으면 비어 있다
+     */
+    public Optional<String> findMyTrackId(long memberId, String noticeId) {
+        return noticeTrackQuery.findCurrentVersion(noticeId)
+            .flatMap(version -> targetReader.findMyTrackId(memberId, version.noticeId()));
     }
 
     /**

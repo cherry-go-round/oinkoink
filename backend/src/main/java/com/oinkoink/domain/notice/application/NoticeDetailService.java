@@ -96,6 +96,24 @@ public class NoticeDetailService {
     }
 
     /**
+     * 신청 기록 화면(07-3 B9 -241)이 쓰는 공고 카드. 제목·기관·지역은 A11 카드와 같은 계산(-353 목록 조회)을 쓰고,
+     * 지역 요약은 B8 공고 검색(-406)과 같은 {@link NoticePageAssembler#summarizeRegions}다.
+     *
+     * @throws NoticeDetailNotFoundException 없는 공고
+     */
+    public NoticeCardResponse getNoticeCard(String noticeId) {
+        NoticeVersion version = findCurrentVersion(noticeId);
+        Card card = noticeListService.findCard(noticeId, OffsetDateTime.now(clock.withZone(SEOUL)).toLocalDateTime())
+            .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
+        return new NoticeCardResponse(
+            noticeId,
+            card.title(),
+            card.agency(),
+            NoticePageAssembler.summarizeRegions(card.regions(), card.badges().contains("NATIONWIDE")),
+            version.noticeDate());
+    }
+
+    /**
      * A15. 신청 구분을 주면 그 신청 구분 배정이 있는 모집단위만 내린다. 공고 단위 배정(모집단위 없음)은 모든 모집단위의
      * 배정으로 본다(물색형).
      *

@@ -377,6 +377,7 @@ public class JdbcNoticeQuery implements NoticeQuery {
     public List<RankRule> findRankRules(long noticeVersionId, int ruleRevision) {
         return jdbcClient.sql("""
                 select c.source_apply_track_id, (r.payload_json->'effect'->>'value')::numeric::int as rank,
+                       r.source_rule_id, r.natural_key, r.payload_json->>'topic_code' as topic_code,
                        r.payload_json->>'source_label' as source_label
                 from housing.assessment_rule r
                 left join housing.housing_application_category c on c.apply_track_id = r.apply_track_id
@@ -390,8 +391,24 @@ public class JdbcNoticeQuery implements NoticeQuery {
             .query((rs, rowNum) -> new RankRule(
                 rs.getString("source_apply_track_id"),
                 rs.getInt("rank"),
+                rs.getString("source_rule_id"),
+                itemCode(rs.getString("topic_code"), rs.getString("natural_key")),
                 Objects.requireNonNullElse(rs.getString("source_label"), "")))
             .list();
+    }
+
+    /**
+     * 판정 엔진 {@code display._find_topic_code}와 같은 규칙. 칸이 생기기 전(-352)에 적재한 규칙은 {@code topic_code}가
+     * 없어 {@code natural_key}의 마지막 조각을 쓴다.
+     */
+    private static String itemCode(@Nullable String topicCode, String naturalKey) {
+        if (topicCode != null && !topicCode.isBlank()) {
+            return topicCode;
+        }
+        if (naturalKey.startsWith("UNSUPPORTED|")) {
+            return "OTHER_UNSUPPORTED";
+        }
+        return naturalKey.substring(naturalKey.lastIndexOf('|') + 1);
     }
 
     @Override

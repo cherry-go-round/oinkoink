@@ -41,9 +41,9 @@ class NoticeSelectionRulesTest {
             new SelectionMethod("AT-general", List.of("LOTTERY"), null, null, "AT-other-version", null,
                 List.of("C-3"))));
         when(noticeQuery.findRankRules(VERSION_ID, 0)).thenReturn(List.of(
-            new RankRule("AT-priority", 2, "2순위 원문"),
-            new RankRule("AT-priority", 1, "1순위 원문"),
-            new RankRule(null, 1, "공고 공통 규칙")));
+            new RankRule("AT-priority", 2, "R-2", "INCOME", "2순위 원문"),
+            new RankRule("AT-priority", 1, "R-1", "WELFARE_BASIC", "1순위 원문"),
+            new RankRule(null, 1, "R-3", "RESIDENCE", "공고 공통 규칙")));
 
         SelectionMethodsResponse response = service.getSelectionMethods("N-1");
         Track priority = response.tracks().getFirst();

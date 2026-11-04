@@ -100,6 +100,10 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - 저장 칸이 없는 값: `statusRecordedAt`은 지금 기록의 마지막 수정 시각(`updated_at`)이다. `priorityCategory`·`answers`는 등록(B10, -310)이 저장을 만들 때까지 `null`이다
 - B4~B13의 `CLOSED` 표현은 쓰기 API(-186·-310) 구현 때 맞춘다
 
+### 11/04 신청 기록 입력 정보 구현 (-241)
+
+B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusFlow`는 -252의 `ApplicationFlowRule`을 그대로 써서 B1·B2·B3와 같은 값이 나온다.
+
 ---
 
 ## 담당 표기
@@ -3787,6 +3791,18 @@ Body 없음.
 | 「신청유형」 칸 이름 | 신청유형 | 용어사전 표제는 「신청자 유형」. 화면 라벨을 맞출지 결정 필요 |
 | 신청 대상(모집단위·주택형) | 받지 않음 | 1차는 받지 않는다. 용어사전의 신청 기록 정의에는 들어 있으므로 중복신청 검토(-188)에 필요해지면 칸을 추가 |
 | 추천 안내 문구 | 「프로필 기준으로 채웠어요」 빠짐 | `suggestedBasis`는 남겨 두고 문구는 FE가 정한다 |
+
+### BE 구현(-241)
+
+- `GET /api/me/notices/{noticeId}/housing-application-form`. housingapplication 모듈 `HousingApplicationFormService`가 공고 모듈(`NoticeQuery`·`NoticeTrackQuery`·`NoticeDetailService.getNoticeCard`)과 판정 모듈(`MyTrackService.findMyTrackId`·`NoticeAssessmentService.getAssessment`)의 공개 계약을 조합한다
+- `notice`의 제목·기관은 A11 카드, 지역 요약은 B8과 같은 계산이다
+- 공개한 분석 결과(규칙 차수)가 없는 공고는 `tracks`·`priorityCategoryOptions`가 빈 배열이고 칸 셋이 모두 `HIDDEN`이다. `statusFlow`는 일정이 없으므로 단지형·호별형이면 `STANDARD`다
+- `HIDDEN` 조건: 신청자 유형·공급구분은 공고 신청 구분의 값 종류가 0~1개, 선정순위는 모든 신청 구분에서 선택지가 1개 이하일 때다. `HIDDEN` 칸은 추천도 `null`이다
+- 내 신청 구분(A6)이 지금 버전 신청 구분에 없으면(정정으로 없어짐) 판정 추천으로 넘어간다. 판정 추천은 A1이 `JUDGED`이고 `CURRENT`일 때만 쓴다
+- 선정순위 선택지는 A5와 같은 순위 규칙(`effect.kind = ASSIGN_RANK`)이다. 신청 구분 순서 → 순위 오름차순 → 공고 기재 순서. 신청 구분이 없는 공고 공통 순위 규칙은 A5처럼 뺀다
+- `conditionId`는 규칙 id(`source_rule_id`, A3 `conditionId`와 같은 값)다. `itemCode`는 판정 엔진과 같은 규칙으로 정한다: `topic_code`, 없으면 `natural_key`의 마지막 조각(`UNSUPPORTED|…`는 `OTHER_UNSUPPORTED`). 그래서 지금은 `null`이 나오지 않는다(샘플 2·3순위는 `INCOME_ASSET`)
+- `statusFlow`는 B1·B2·B3와 같은 규칙(`housingapplication/domain/ApplicationFlowRule`, -252)으로 정한다. 일정은 신청 구분과 상관없이 공고 전체를 본다
+- 판정 입력은 아직 개발용 프로필이라(-402) 실제 회원은 판정 추천(`ASSESSMENT`)이 나오지 않는다
 
 ---
 
