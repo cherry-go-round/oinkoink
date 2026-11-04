@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
- * 마이그레이션이 넣은 시연용 테스트 계정(-399, db/migration/README.md)으로 실제 DB·보안 필터를 거쳐 로그인되는지 본다.
+ * 마이그레이션이 넣은 시연용·QA용 테스트 계정(-399, db/migration/README.md)으로 실제 DB·보안 필터를 거쳐 로그인되는지 본다.
  */
 @SpringBootTest(properties = "management.server.port=0")
 @AutoConfigureMockMvc
@@ -33,6 +33,14 @@ class PasswordLoginIntegrationTest {
             .andExpect(jsonPath("$.data.status").value("AUTHENTICATED"))
             .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
             .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
+            .andExpect(jsonPath("$.data.onboardingCompleted").value(false));
+    }
+
+    @Test
+    void seededQaAccountsLogIn() throws Exception {
+        login("qx15", "REDACTED_PASSWORD").andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.onboardingCompleted").value(false));
+        login("qx12", "REDACTED_PASSWORD").andExpect(status().isOk())
             .andExpect(jsonPath("$.data.onboardingCompleted").value(false));
     }
 
