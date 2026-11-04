@@ -1,0 +1,24 @@
+package com.oinkoink.domain.notice.presentation;
+
+import org.springframework.web.bind.annotation.RestController;
+
+import com.oinkoink.domain.notice.application.ApplicationNoticeSearchResponse;
+import com.oinkoink.domain.notice.application.ApplicationNoticeSearchService;
+import com.oinkoink.global.response.ApiResponse;
+
+@RestController
+public class ApplicationNoticeSearchController implements ApplicationNoticeSearchApi {
+
+    private final ApplicationNoticeSearchService service;
+
+    public ApplicationNoticeSearchController(ApplicationNoticeSearchService service) {
+        this.service = service;
+    }
+
+    @Override
+    public ApiResponse<ApplicationNoticeSearchResponse> findNotices(ApplicationNoticeSearchRequest request,
+        Long memberId) {
+        return ApiResponse.success(service.findNotices(memberId, request.keyword(), request.pageOrDefault(),
+            request.sizeOrDefault()));
+    }
+}

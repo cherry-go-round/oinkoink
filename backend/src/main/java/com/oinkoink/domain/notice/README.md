@@ -56,6 +56,17 @@
 GET /api/me/home/notice-counts는 로그인 후 지역 코드를 반복 쿼리로 받아 접수 전·접수 중·마감 건수를 반환한다. 각 건수는 A11과 같은 노출·접수 상태·지역 규칙을 적용한다.
 NoticeListService의 후보·지역·접수 상태 규칙을 재사용하며 판정을 호출하지 않는다. 지역 생략은 전국이고 A21·A22는 후속이다.
 
+## 신청 기록용 공고 검색(B8 -406)
+
+`ApplicationNoticeSearchApi`·`ApplicationNoticeSearchController` → `ApplicationNoticeSearchService`. `GET /api/me/housing-applications/notice-search`는 07-3 ①에서 예전에 신청한 공고를 찾는다.
+
+| 위치 | 책임 |
+| --- | --- |
+| `infrastructure/ApplicationNoticeSearchReader` | 전용 검색 SQL. A11과 달리 마감·취소 공고도 기간 제한 없이 읽고, 공고일 최신순(모르면 맨 뒤, 같으면 내부 id 역순)으로 SQL에서 페이지를 자른다. 검색 대상은 모든 공고 버전 제목·공급기관 코드와 정식 이름(LH·SH·GH 고정 대응)·현재 버전 지역명 |
+| `application/ApplicationNoticeSearchService` | 「[정정공고]」 접두어 제거, 지역 요약(`NoticePageAssembler.summarizeRegions`, A11과 같은 식), 기록 수 결합 |
+
+`recordedCount`는 housingapplication 공개 계약 `NoticeRecordCountQuery`로 센다. notice SQL은 신청 기록 테이블을 읽지 않는다.
+
 ## 공고 수집 배치 호출(-390)
 
 공고 수집은 ai-worker가 한다. backend는 정한 시각에 요청만 보낸다.
