@@ -68,10 +68,20 @@ final class NoticePageAssembler {
     }
 
     private static @Nullable RegionSummary region(Card card) {
-        if (card.badges().contains("NATIONWIDE")) {
+        return summarizeRegions(card.regions(), card.badges().contains("NATIONWIDE"));
+    }
+
+    /**
+     * A11 카드와 B8 공고 검색(-406)이 같이 쓰는 지역 요약. 코드순 첫 지역과 나머지 수를 내린다.
+     *
+     * @return 전국이면 첫 지역 없이 {@code nationwide: true}, 지역을 모르면 null
+     */
+    static @Nullable RegionSummary summarizeRegions(List<NoticeListResponse.Region> candidates,
+        boolean nationwide) {
+        if (nationwide) {
             return new RegionSummary(true, null, 0);
         }
-        List<NoticeListResponse.Region> regions = card.regions().stream()
+        List<NoticeListResponse.Region> regions = candidates.stream()
             .sorted(Comparator.comparing(NoticeListResponse.Region::code)).toList();
         if (regions.isEmpty()) {
             return null;

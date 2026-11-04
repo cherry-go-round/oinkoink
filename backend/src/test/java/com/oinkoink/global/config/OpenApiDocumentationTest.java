@@ -41,10 +41,12 @@ class OpenApiDocumentationTest {
         // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)
         // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
         // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399) + 홈 신청(A22)
-        // + 내 신청 목록·상세 2개(B2·B3 -252)
-        assertThat(paths.size()).isEqualTo(30);
+        // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252)
+        assertThat(paths.size()).isEqualTo(31);
         assertThat(paths.path("/api/me/home/applications").path("get").path("summary").asString())
             .isEqualTo("홈 신청 기록 카드(A22)");
+        assertThat(paths.path("/api/me/housing-applications/notice-search").path("get").path("summary").asString())
+            .isEqualTo("신청 기록용 공고 검색(B8)");
         assertThat(paths.path("/api/me/housing-applications").path("get").path("summary").asString())
             .isEqualTo("내 신청 목록(B2)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}").path("get").path("summary")
