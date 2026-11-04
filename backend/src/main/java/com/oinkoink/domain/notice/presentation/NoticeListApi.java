@@ -54,7 +54,8 @@ public interface NoticeListApi {
 
     @GetMapping("/api/me/home/notice-counts")
     @Operation(summary = "홈 공고 건수(A20)",
-        description = "로그인 필요. region은 5자리 지역 코드이며 같은 키를 반복합니다. 생략하면 전국입니다.")
+        description = "로그인 필요. 접수 전·접수 중·마감 공고 수를 반환합니다. A11과 같은 노출·지역 규칙을 적용합니다. "
+            + "region은 5자리 지역 코드이며 같은 키를 반복합니다. 생략하면 전국입니다.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "INVALID_NOTICE_FILTER")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 필요")

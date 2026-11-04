@@ -85,13 +85,15 @@ public class NoticeListService {
         if (regions.stream().anyMatch(code -> !code.matches("[0-9]{5}"))) {
             throw new InvalidNoticeFilterException();
         }
-        NoticeSearchQuery query = NoticeSearchQuery.empty().withRegions(regions);
+        NoticeSearchQuery query = new NoticeSearchQuery("", List.of(), List.of(), List.of(), regions, List.of(),
+            List.of(), List.of(), true, 0);
         validate(query);
         List<Row> rows = filterByRegions(findRows(query, LocalDateTime.now(clock.withZone(SEOUL))), query);
         long upcoming = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.BEFORE_RECEIPT
             || row.receipt().status() == RecruitmentStatus.UNKNOWN).count();
         long open = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.RECEIVING).count();
-        return new HomeNoticeCountResponse(upcoming, open);
+        long closed = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.CLOSED).count();
+        return new HomeNoticeCountResponse(upcoming, open, closed);
     }
 
     public NoticeFilterChoices findFilterChoices() {

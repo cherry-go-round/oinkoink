@@ -269,16 +269,43 @@ class NoticeListServiceTest {
     }
 
     @Test
-    void homeCountsMatchListWithoutJudgmentAndExcludeClosedAtBoundary() {
+    void homeCountsMatchListWithoutJudgmentAtReceiptEndBoundary() {
         when(reader.findNotices(any())).thenReturn(List.of(notice("open", "2026-11-10T18:00"),
             notice("closed", "2026-11-02T12:00")));
         HomeNoticeCountResponse counts = service.countHomeNotices(List.of());
-        assertThat(counts).isEqualTo(new HomeNoticeCountResponse(0, 1));
-        verify(reader).findNotices(NoticeSearchQuery.empty());
+        assertThat(counts).isEqualTo(new HomeNoticeCountResponse(0, 1, 1));
         verifyNoInteractions(judgments);
         assertThat(service.countNotices(new NoticeSearchRequest(
             List.of("OPEN"), null, null, null, null, null, null, null, null, null).toQuery(), 1L).totalCount())
             .isEqualTo(counts.openCount());
+        assertThat(service.countNotices(new NoticeSearchRequest(
+            List.of("CLOSED"), null, null, null, null, null, null, null, null, null).toQuery(), 1L).totalCount())
+            .isEqualTo(counts.closedCount());
+    }
+
+    @Test
+    void homeClosedCountKeepsThirtyDayBoundaryAndMatchesRegionalList() {
+        NoticeCandidate base = notice("nationwide", "2026-10-20T18:00");
+        NoticeCandidate nationwide = new NoticeCandidate(base.noticeId(), base.versionId(), base.title(),
+            base.agency(), base.supply(), base.publication(), new RegionCoverage(List.of(), true, false),
+            base.recruitment(), base.analysis());
+        when(reader.findNotices(any())).thenReturn(List.of(
+            notice("boundary", "2026-10-03T00:00"), notice("expired", "2026-10-02T23:59"),
+            notice("open", "2026-11-10T18:00"), nationwide));
+        when(reader.findRegions()).thenReturn(List.of(
+            new NoticeRegionOption("11680", "11000", null, "서울", "강남구"),
+            new NoticeRegionOption("41110", "41000", null, "경기", "수원시")));
+        for (List<String> regions : List.of(List.<String>of(), List.of("11680"), List.of("41110"),
+            List.of("11680", "41110", "11680"))) {
+            HomeNoticeCountResponse counts = service.countHomeNotices(regions);
+            NoticeSearchQuery closed = new NoticeSearchQuery("", List.of(), List.of(), List.of(), regions,
+                List.of("CLOSED"), List.of(), List.of(), true, 0);
+            assertThat(counts.closedCount()).isEqualTo(service.findNotices(closed, null).totalElements());
+            assertThat(counts.closedCount()).isEqualTo(regions.equals(List.of("41110")) ? 1 : 2);
+            assertThat(counts.openCount()).isEqualTo(regions.equals(List.of("41110")) ? 0 : 1);
+            assertThat(counts.upcomingCount()).isZero();
+        }
+        verifyNoInteractions(judgments);
     }
 
     @Test
@@ -301,14 +328,14 @@ class NoticeListServiceTest {
                 original.publication(), original.regionCoverage(), unknown, original.analysis()),
             new NoticeCandidate("starting", "starting-v", original.title(), original.agency(), original.supply(),
                 original.publication(), original.regionCoverage(), starting, original.analysis())));
-        assertThat(service.countHomeNotices(List.of())).isEqualTo(new HomeNoticeCountResponse(2, 1));
+        assertThat(service.countHomeNotices(List.of())).isEqualTo(new HomeNoticeCountResponse(2, 1, 0));
         verifyNoInteractions(judgments);
     }
 
     @Test
     void homeReturnsZerosForEmptyAndPropagatesReadFailure() {
         when(reader.findNotices(any())).thenReturn(List.of());
-        assertThat(service.countHomeNotices(List.of())).isEqualTo(new HomeNoticeCountResponse(0, 0));
+        assertThat(service.countHomeNotices(List.of())).isEqualTo(new HomeNoticeCountResponse(0, 0, 0));
         when(reader.findNotices(any())).thenThrow(new IllegalStateException("database unavailable"));
         assertThatThrownBy(() -> service.countHomeNotices(List.of()))
             .isInstanceOf(IllegalStateException.class);
