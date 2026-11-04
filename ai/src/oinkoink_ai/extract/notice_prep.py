@@ -59,7 +59,7 @@ _APPLICANT_WORDS: tuple[tuple[str, ApplicantType], ...] = (
 _TIER = re.compile(r"(.+?)\s*계층")
 # 번호 붙은 계층 제목에 "계층"이 없는 꼴: "4-5 고령자", "4-6 주거급여수급자"(230 SH 행복주택)
 _NUMBERED_TIER = re.compile(r"^\s*\d+\s*-\s*\d+\.?\s+(.+?)\s*$")
-_TIER_NUMBER = re.compile(r"^[\s\d\-.)○◯■▷▶•]+")
+_TIER_NUMBER = re.compile(r"^[\s\d\-.)○◯■▷▶•①-⑳《〈<]+")
 _NOT_TIER_WORDS = ("서류", "가점", "배점")  # "■ 사회취약계층 입증서류", "○ 사회취약계층 가점사항"
 # 뒤의 낱말이 앞을 덮는다. "일반공급(주거약자)"는 주거약자다
 _SUPPLY_WORDS: tuple[tuple[str, SupplyClass], ...] = (
@@ -310,7 +310,8 @@ def _find_tier(title: str) -> str | None:
     if any(word in title for word in _NOT_TIER_WORDS):
         return None
     if match := _TIER.search(title):
-        return _TIER_NUMBER.sub("", match.group(1)).strip() or None
+        label = _TIER_NUMBER.sub("", match.group(1)).strip()
+        return label if label and "공급" not in label else None  # "■ 공급계층 재청약 가능"
     match = _NUMBERED_TIER.match(title)
     if match is None:
         return None
