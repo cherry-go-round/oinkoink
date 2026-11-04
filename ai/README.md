@@ -96,6 +96,7 @@ ai/
 │   ├── store/       # DB·S3 저장, 의존 역인덱스 (SYS-07, SYS-10 일부)
 │   ├── schema/      # LLM 추출 결과 형식 (Pydantic 모델)
 │   ├── judgment/    # 판정 API 요청·응답 계약 (183)
+│   ├── catalog/     # 컬럼 카탈로그 200개: 추출·엔진·BE가 같이 읽는 칼럼 기준 파일 (413)
 │   └── core/        # 설정, 외부 호출 클라이언트(Upstage·GMS), 로깅, 공통 예외
 └── tests/           # src 패키지 구조를 따른다 (pytest --import-mode=importlib)
     ├── conftest.py  # extract/·validate/가 함께 쓰는 조항·묶음 fixture(제주 공고문 + Q&A)
@@ -107,6 +108,7 @@ ai/
     ├── store/       # S3 저장 (botocore Stubber, 실제 S3 호출 없음)
     ├── schema/      # 스키마 모델·JSON Schema·추출 샘플
     ├── judgment/    # 판정 정답 케이스
+    ├── catalog/     # 카탈로그 개수·B1 저장 위치·참조 검사·BE 복사본
     └── fixtures/    # 테스트·FE·BE·평가가 함께 쓰는 데이터 (폴더마다 README)
 ```
 
