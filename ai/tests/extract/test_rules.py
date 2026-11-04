@@ -221,8 +221,9 @@ def test_condition_prompt_keeps_questions_simple_and_periods_exclusive() -> None
     assert "다음 중 하나에 해당하나요? ① 국가유공자 ②" in system
     assert "성년자이거나" not in system
     assert "HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는" in system
-    assert '"N년 이내"·"N개월 이내"는 cmp "<" N' in system
-    assert "일수를 days 로" in system
+    assert '"N년 이내"·"N개월 이내"·"N일 이내"는 cmp "<" N' in system
+    assert "연·월과 일수를 함께 적으면 연·월로" in system
+    assert "일수를 days 로" not in system
 
 
 def test_condition_prompt_sets_needs_review_by_passing() -> None:
