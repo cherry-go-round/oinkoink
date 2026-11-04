@@ -106,6 +106,11 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 
 ---
 
+### 11/04 온보딩·내 프로필 (-281)
+
+- 온보딩 단계 저장 U1, 완료 U2, 내 프로필 U3를 더했다. 회원 API라 경로가 `/members/me/...`다(약관 동의 내역과 같은 묶음)
+- 프로필은 카탈로그 항목별 칼럼에 값과 응답 상태로 저장한다(ADR 0009). 키는 컬럼 카탈로그 확정본(11/04)의 컬럼명이다. 위 A3·A7의 「U1 확정 전 임시안」 칸 이름(`residence_sido` 등)도 이 키를 쓴다
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -153,6 +158,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | **임대조건·계산** | 임대조건·보증금 전환·전세임대 예상 금액 | `A17` · `A18` · `A19` |
 | **신청 관리** | 목록·상세·상태 변경·제출 기록·기록 삭제 | `B2` · `B3` · `B4` · `B5` · `B6` · `B7` |
 | **신청 기록 등록** | 공고 검색·입력 정보·공고 연결 등록·직접 입력 등록·입력 내용 수정 | `B8` · `B9` · `B10` · `B11` · `B12` · `B13` |
+| **내 프로필** | 온보딩 단계 저장·완료·내 프로필 | `U1` · `U2` · `U3` |
 
 ### 전체 Endpoint 목록
 
@@ -192,6 +198,9 @@ API 이름은 용어사전의 뜻을 따른다.
 | B11 | `POST` | `/me/housing-applications/manual` | 신청 기록 등록 — 직접 입력 (APP-01) |
 | B12 | `PUT` | `/me/housing-applications/{applicationId}/answers` | 입력 내용 수정 — 공고 연결 (APP-03) |
 | B13 | `PUT` | `/me/housing-applications/{applicationId}/manual-notice` | 입력 내용 수정 — 직접 입력 (APP-03) |
+| U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
+| U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
+| U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
 
 ### 내 분석 호출 흐름
 
@@ -4117,6 +4126,122 @@ PUT /me/housing-applications/{applicationId}/manual-notice
 | `5xx` | — | 저장 실패 | 입력값을 유지한 채 「다시 시도」(COM-04) |
 
 ---
+
+## U1 온보딩 단계 저장
+
+### Endpoint
+
+```javascript
+PUT /members/me/onboarding/steps/{step}
+```
+
+### 역할
+
+온보딩 1/8~8/8 중 한 단계의 답을 저장한다(USR-01). 단계마다 저장하므로 중간에 나가도 저장한 단계까지 남는다. 저장 후 U3과 같은 프로필을 돌려준다. 로그인 필요.
+
+- 키는 컬럼 카탈로그 컬럼명이다. 단계별 키는 온보딩 UX 최종안·카탈로그 1절을 따른다. 다른 단계의 키를 보내면 400이다.
+- 상태는 `ANSWERED`(값 필요) 또는 `UNKNOWN`(「잘 모르겠어요, 넘어갈게요」)만 보낸다. 넘어가기 링크가 없는 질문(1-1·1-2·2-1·2-2·3-1·4-1·5-1·6-3·8-1)의 `UNKNOWN`은 400이다.
+- 앞 질문의 답 때문에 묻지 않는 후속 질문은 서버가 `NOT_APPLICABLE`로 정한다. 앞 질문을 넘어가면 후속은 `UNKNOWN`이다. 숨겨졌던 후속이 다시 보이게 되면 `NOT_ANSWERED`로 되돌린다(다시 물음).
+- 값 형식
+  - 날짜: `"2020-03-12"`
+  - 금액·횟수: 정수(「소득 없음」은 0)
+  - 목록: 코드 배열(7-1 「해당 없음」·7-2 「없음」은 `[]`)
+  - 1-4-2 인원: `{"PARENT": 2}` 객체. 고르지 않은 관계는 서버가 0으로 채운다. 고른 관계는 1명 이상이어야 한다.
+- 3-1-1은 `is_engaged`를 함께 보낸다. 예비부부면 `true`, 혼인신고일을 넣으면 `false` + `marriage_date`다.
+- 4단계는 `children`에 자녀 목록 전체를 보낸다. 출생한 자녀는 `residentTogether`가 필수다. 오늘 이후 날짜면 태아로 저장하고 같은 세대 여부는 `NOT_APPLICABLE`이다.
+- 값이 실제로 바뀌면 회원 입력 버전이 한 번 오른다. 같은 답을 다시 보내면 그대로다. 판정은 돌리지 않는다.
+
+### Request
+
+```json
+{
+  "answers": [
+    { "key": "applicant_monthly_income", "state": "ANSWERED", "value": 2800000 },
+    { "key": "applicant_total_assets", "state": "UNKNOWN" },
+    { "key": "owns_car", "state": "ANSWERED", "value": false }
+  ],
+  "children": null
+}
+```
+
+### 오류
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| 400 | `PROFILE_ANSWER_INVALID` | 카탈로그에 없는 키, 다른 단계의 키, 형식·허용 코드·범위가 맞지 않는 값, 같은 키 두 번 |
+| 400 | `PROFILE_ANSWER_NOT_SKIPPABLE` | 넘어갈 수 없는 질문에 `UNKNOWN` |
+| 404 | `ONBOARDING_STEP_NOT_FOUND` | 단계가 1~8이 아님 |
+
+## U2 온보딩 완료
+
+### Endpoint
+
+```javascript
+POST /members/me/onboarding/complete
+```
+
+### 역할
+
+최종 확인 「확인했어요」. 모든 질문에 답했거나 넘어갔으면(`NOT_ANSWERED` 없음, 자녀가 있다고 했으면 한 명 이상) 온보딩 완료 시각을 기록하고 U3 프로필을 돌려준다. 이미 완료했으면 그대로 성공한다. 입력 버전은 올리지 않는다. 로그인 필요.
+
+판정의 `NOT_EVALUATED` 해제는 판정 입력을 회원 프로필로 바꾸는 -402에서 이 완료 시각을 본다.
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| 409 | `ONBOARDING_INCOMPLETE` | 답하지 않은 질문이 남음. 메시지에 이어서 답할 단계가 있다(U3 `resumeStep`과 같다) |
+
+## U3 내 프로필
+
+### Endpoint
+
+```javascript
+GET /members/me/profile
+```
+
+### 역할
+
+11 내 정보와 온보딩 이어하기(USR-02). 로그인 필요.
+
+### Response
+
+```json
+{
+  "onboardingCompleted": false,
+  "resumeStep": 2,
+  "profileUpdatedAt": "2026-11-04T17:10:00+09:00",
+  "categories": [
+    {
+      "step": 1,
+      "category": "BASIC",
+      "items": [
+        { "key": "birth_date", "state": "ANSWERED", "value": "1999-03-02", "asOf": null, "source": "ONBOARDING" },
+        { "key": "residence_move_in_date", "state": "UNKNOWN", "value": null, "asOf": null, "source": "ONBOARDING" },
+        { "key": "co_registered_counts", "state": "ANSWERED",
+          "value": { "PARENT": 1, "GRANDPARENT": 0, "SPOUSE_PARENT_OR_GRANDPARENT": 0, "GRANDCHILD": 0 },
+          "asOf": null, "source": "ONBOARDING" }
+      ]
+    }
+  ],
+  "children": [
+    { "personId": 12, "birthDate": "2027-02-20", "fetus": true, "residentTogether": null,
+      "residentTogetherState": "NOT_APPLICABLE" }
+  ],
+  "noticeAnswers": []
+}
+```
+
+| 필드 | 출처 | 설명 |
+| --- | --- | --- |
+| `onboardingCompleted` | `DB` | U2를 마쳤는지(`member.profile_completed_at`) |
+| `resumeStep` | `BE` | 이어서 물을 첫 단계. 모두 답했으면 `null` |
+| `profileUpdatedAt` | `DB` | 프로필 마지막 수정(`member.profile_updated_at`). 프로필 표·자녀가 바뀌거나 완료하면 갱신된다 |
+| `categories[]` | `DB` | 온보딩 단계별 항목(화면 순서). `category`는 `BASIC`·`STUDY_JOB`·`MARRIAGE`·`CHILDREN`·`HOUSING`·`INCOME_ASSETS`·`WELFARE`·`SUBSCRIPTION` |
+| `items[].state` | `DB` | `ANSWERED`·`NOT_APPLICABLE`·`UNKNOWN`·`NOT_ANSWERED`. 화면 「모름」은 `UNKNOWN`, 「미입력」은 `NOT_ANSWERED` |
+| `items[].value` | `DB` | `ANSWERED`일 때만 있다. 목록의 「해당 없음」은 `[]` |
+| `items[].asOf` | `DB` | 소득·자산·자동차가액·배우자 소득을 입력한 날. 값이 바뀔 때만 바뀐다 |
+| `items[].source` | `DB` | `ONBOARDING`(온보딩·내 정보) / `NOTICE`(공고에서 답함) |
+| `children[]` | `DB` | 자녀 목록(태아 포함). `fetus`는 오늘 기준 |
+| `noticeAnswers[]` | `DB` | 공고 추가 질문으로 저장한 항목(「공고에서 답한 정보」). 추가 질문 저장(-309) 전에는 빈 배열이다 |
 
 ## Reference · 신청 기록 등록 코드
 
