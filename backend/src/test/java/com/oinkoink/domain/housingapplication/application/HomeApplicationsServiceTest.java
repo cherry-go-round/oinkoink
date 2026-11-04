@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +22,7 @@ import com.oinkoink.domain.judgment.application.dto.response.Freshness;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.application.dto.response.TrackResult;
 import com.oinkoink.domain.notice.application.NoticeQuery;
+import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
 
 class HomeApplicationsServiceTest {
     @Test
@@ -39,7 +41,8 @@ class HomeApplicationsServiceTest {
             new AssessmentTrack.TrackRank("RANKED", 2), null, 0, 0, true, null, details);
         when(assessments.getAssessment(7, "n")).thenReturn(new AssessmentResponse(
             JudgmentStatus.JUDGED, Freshness.CURRENT, null, null, null, List.of(other, mine)));
-        var service = new HomeApplicationsService(cards, notices, assessments, provider, Clock.systemUTC());
+        var service = new HomeApplicationsService(cards, new ApplicationCardParts(notices, assessments), provider,
+            Clock.systemUTC());
 
         var assessment = service.findApplications(7).items().get(0).assessment();
         assertThat(assessment.assessmentState()).isEqualTo("JUDGED");
@@ -62,7 +65,8 @@ class HomeApplicationsServiceTest {
         when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQuery.NoticeVersion(
             10, "n", "url", 20, "v2", 2, null, null, "COMPLETE", "ACTIVE", "COMPLETE", "UNIT")));
         when(assessments.getAssessment(7, "n")).thenReturn(AssessmentResponse.withoutResult(JudgmentStatus.UPDATING));
-        var service = new HomeApplicationsService(cards, notices, assessments, provider, Clock.systemUTC());
+        var service = new HomeApplicationsService(cards, new ApplicationCardParts(notices, assessments), provider,
+            Clock.systemUTC());
 
         var result = service.findApplications(7);
         assertThat(result.items()).hasSize(2);
@@ -73,5 +77,26 @@ class HomeApplicationsServiceTest {
         assertThat(result.items().get(0).multipleApplicationNotice()).isNull();
         assertThat(result.items().get(1).statusFlow()).isNull();
         assertThat(result.items().get(1).assessment()).isNull();
+    }
+
+    @Test
+    void winnerFirstNoticeUsesFlowWithoutDocumentTarget() {
+        var cards = mock(ApplicationCardQuery.class);
+        var notices = mock(NoticeQuery.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<MultipleApplicationNoticeQuery> provider = mock(ObjectProvider.class);
+        when(cards.findActiveCards(7)).thenReturn(List.of(
+            new Card(1, "n", "SH", "공고", "SUBMITTED", null, null, null)));
+        when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQuery.NoticeVersion(
+            10, "n", "url", 20, "v1", 1, null, 0, "COMPLETE", "ACTIVE", "COMPLETE", "COMPLEX")));
+        when(notices.findSchedule(20, 0)).thenReturn(List.of(
+            new ScheduleItem("w", "WINNER_ANNOUNCE", null, null, "FIXED", LocalDate.of(2027, 1, 29), null,
+                null, null, "당첨자 발표"),
+            new ScheduleItem("d", "DOC_SUBMIT", null, null, "FIXED", LocalDate.of(2027, 2, 1), null,
+                LocalDate.of(2027, 2, 3), null, "서류 제출")));
+        var service = new HomeApplicationsService(cards,
+            new ApplicationCardParts(notices, mock(NoticeAssessmentService.class)), provider, Clock.systemUTC());
+
+        assertThat(service.findApplications(7).items().get(0).statusFlow()).isEqualTo("STANDARD_NO_DOC_TARGET");
     }
 }
