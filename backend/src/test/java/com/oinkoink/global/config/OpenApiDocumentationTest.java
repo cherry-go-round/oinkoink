@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,6 +52,10 @@ class OpenApiDocumentationTest {
             .isEqualTo("내 신청 목록(B2)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}").path("get").path("summary")
             .asString()).isEqualTo("신청 상세(B3)");
+        for (String path : List.of("/api/me/housing-applications/notice-search", "/api/me/housing-applications",
+            "/api/me/housing-applications/{applicationId}")) {
+            assertThat(paths.path(path).path("get").path("tags").toString()).isEqualTo("[\"신청 기록\"]");
+        }
         assertThat(paths.path("/api/me/home/schedules").path("get").path("summary").asString())
             .isEqualTo("홈 공고 일정(A21)");
         assertThat(paths.path("/api/notices/{noticeId}/jeonse-estimate")
