@@ -63,7 +63,7 @@ def decisions(documents: Documents | None) -> dict[str, tuple[str, str | None, l
 
 
 def test_jeju_default_documents() -> None:
-    """정답 1: 제주 U4-01. 공통 서류는 필요, 청약 확인서는 샘플 조건의 옛 항목 코드라 불필요,
+    """정답 1: 제주 U4-01. 공통 서류는 필요, 청약 확인서는 납입 횟수를 모르니 확인 필요라 불필요,
     장애 여부를 모르니 장애인증명서는 확인 필요 + 빠진 칸."""
     documents = run_documents()
 
@@ -73,7 +73,7 @@ def test_jeju_default_documents() -> None:
         "DR-M08-01": ("REQUIRED", None, []),
         "DR-M08-02": ("REQUIRED", None, []),
         "DR-M08-03": ("REQUIRED", None, []),
-        "DR-M08-04": ("NOT_REQUIRED", "POINTS_NOT_SELECTED", []),
+        "DR-M08-04": ("CHECK_NEEDED", "INFO_MISSING", ["subscription_payment_count"]),
         "DR-M08-05": ("CHECK_NEEDED", "INFO_MISSING", ["is_disabled"]),
     }
     assert not any(i.preview or i.member_id for i in documents.items)
@@ -82,15 +82,15 @@ def test_jeju_default_documents() -> None:
 def test_points_proof_document_follows_points_result() -> None:
     """정답 2: 받으려는 배점 항목은 사용자가 고르지 않고 가점 결과로 정한다(11/03). 청약 30회면
     청약 항목이 점수를 받아 확인서가 필요하고, 3회면 해당 없음이라 불필요, 모르면 확인 필요다.
-    항목 코드는 A4 itemCode(= 규칙 points_item)다. 샘플 서류 조건의 옛 코드는 맞춰 쓴다."""
+    항목 코드는 A4 itemCode(= 규칙 points_item)다."""
     sample = jeju_sample()
-    condition = find_doc(sample, "DR-M08-04")["condition"]
-    condition["left"]["points_selected"] = "POINTS_SUBSCRIPTION"
 
     scored = run_documents(sample, facts={"subscription_payment_count": 30, "is_disabled": True})
     not_met = run_documents(sample, facts={"subscription_payment_count": 3})
     unknown = run_documents(sample)
-    old_code = run_documents(facts={"subscription_payment_count": 30})
+    other = jeju_sample()
+    find_doc(other, "DR-M08-04")["condition"]["left"]["points_selected"] = "OLD_CODE"
+    old_code = run_documents(other, facts={"subscription_payment_count": 30})
 
     assert decisions(scored)["DR-M08-04"] == ("REQUIRED", None, [])
     assert decisions(scored)["DR-M08-05"] == ("REQUIRED", None, [])
@@ -100,7 +100,7 @@ def test_points_proof_document_follows_points_result() -> None:
         "INFO_MISSING",
         ["subscription_payment_count"],
     )
-    # 샘플 그대로(SUBSCRIPTION_PAYMENT_COUNT)면 가점 항목 코드와 맞지 않아 해당 없음으로 본다
+    # 가점 항목 코드와 맞지 않으면 해당 없음으로 본다. 추출이 이런 코드를 막는다(398)
     assert decisions(old_code)["DR-M08-04"][0] == "NOT_REQUIRED"
 
 

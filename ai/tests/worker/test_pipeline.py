@@ -324,6 +324,28 @@ def test_doc_and_conversion_bundles_reach_result() -> None:
     assert f"runs/{NV}/0/llm/CONVERSION.json" in deps.store.objects
 
 
+def test_doc_bundles_run_after_rules_and_see_points_items() -> None:
+    """398: 규칙을 먼저 돌려 서류 호출에 이 공고의 배점 항목을 넣는다. 규칙 결과는 그대로다."""
+    llm = _ReplayByBundle()
+    contents: list[str] = []
+    parse = llm.parse
+
+    def capture(**kwargs):
+        contents.append(kwargs["messages"][0]["content"])
+        return parse(**kwargs)
+
+    llm.parse = capture
+
+    run = run_notice(_source(), _deps(llm=llm))
+
+    marker = "### 이 공고의 배점 항목"
+    with_points = [i for i, content in enumerate(contents) if marker in content]
+    assert with_points, "서류 호출에 배점 항목이 없다"
+    assert with_points == list(range(with_points[0], len(contents)))  # 서류 호출이 끝에 모인다
+    codes = {r.points_item for r in run.result.rule if r.points_item}
+    assert codes and all(code in contents[with_points[0]] for code in codes)
+
+
 def test_notice_parse_failure_saves_failed_revision() -> None:
     def failing_parse(document, content):
         if document.document_kind == DocumentKind.NOTICE:

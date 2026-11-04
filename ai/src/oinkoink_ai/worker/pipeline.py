@@ -20,7 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
@@ -265,7 +265,8 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     track_labels: dict[str, str] = {}
     track_hints: dict[str, str] = {}  # 규칙 id → 묶음 제목 경로(P6b 경로 맞추기 보조)
     spent = 0
-    for bundle in bundles:
+    # 서류 호출이 이 공고의 배점 항목을 보도록 규칙 묶음을 먼저 돌린다(398)
+    for bundle in sorted(bundles, key=lambda b: b.bundle_id.startswith(DOC_BUNDLE_PREFIX)):
         if not bundle.is_extract_target:
             continue
         if spent >= credit_limit:
@@ -296,6 +297,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
                 notice_version_id=version_id,
                 validate=validate_docs,
                 track_lines=track_lines,
+                points_lines=_list_points_lines(validations),
                 max_attempts=deps.max_attempts,
             )
             spent += docs.est_credits
@@ -425,6 +427,16 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         unmatched_track_rule_ids=finished.unmatched_track_rule_ids,
     )
     return _finish(result, report, spent, deps)
+
+
+def _list_points_lines(validations: Sequence[BundleValidation]) -> list[str]:
+    """규칙의 배점 항목 → 서류 호출 입력 줄("코드: 원문 이름"). 같은 코드는 앞의 이름을 쓴다."""
+    labels: dict[str, str] = {}
+    for validation in validations:
+        for rule in validation.rules:
+            if rule.points_item:
+                labels.setdefault(rule.points_item, rule.points_item_label or rule.points_item)
+    return [f"{code}: {label}" for code, label in labels.items()]
 
 
 def _save_raw(

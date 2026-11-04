@@ -25,6 +25,8 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 286-v3: 중복 제한·공고 행동 지시 추가. 다른 지시는 그대로다.
 286-v4: 전환 한도는 비율 문장을 먼저 쓴다(SH 표의 "최대 상호전환" 금액은 임대조건 칸에 있다).
 400-v1: "N일 이내"도 < N. 연·월과 일수를 함께 적으면 연·월로 쓴다(지영 답, 308).
+398-v1: 서류 호출에 이 공고의 배점 항목을 넣고, 배점 전용 서류는 points_selected로, 배점 증빙은 코드도 쓴다. 다른 지시는 그대로다.
+398-v2: points_selected는 원문이 "배점을 받으려는"을 명시할 때만(제주 수급자 증명서·SH 가점 확인 서류가 넓게 묶임).
 """
 
 import json
@@ -45,7 +47,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "400-v1"
+PROMPT_VERSION = "398-v2"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -274,8 +276,13 @@ _DOC_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에
   컬럼은 신청자 본인의 값입니다. 원문 대상이 "본인 또는 부모"처럼 다른 사람까지 넓으면 본인 컬럼으로 쓰지 않고 SELF_CHECK 로 묻습니다. 본인 컬럼으로 쓰면 부모만 해당하는 신청자의 서류가 빠집니다.
   컬럼으로 표현되지 않으면 method="SELF_CHECK" 이고 self_check_question 에 예·아니오 질문을, detail_json 의 reason_text 에 원문 조건을 적습니다. condition_json 은 "" 입니다.
   누가 내는지 원문으로 정할 수 없으면 method="UNSUPPORTED" 이고 reason_text 에 원문을 적습니다. 해당자 서류를 조건 없이 "모든 신청자"로 두지 않습니다.
+  원문이 배점·가점을 받으려는 사람만 낸다고 명시하면(예: "청약 배점을 인정받으려는 경우") 입력 끝 "이 공고의 배점 항목" 목록의 코드로 씁니다. method="ENGINE", condition_json 은 {"cmp": "==", "left": {"points_selected": "코드"}, "right": {"const": true}}, 항목이 여럿이면 {"any": [...]} 입니다.
+  배점은 사용자가 고르지 않고 판정이 정하므로 "배점을 받으려 하십니까?"로 묻지 않습니다. 목록에 맞는 코드가 없으면 SELF_CHECK 로 두고 코드를 지어내지 않습니다.
+  모든 신청자가 내거나 소득 기준 등 다른 용도로도 내는 서류는 배점 증빙이어도 points_selected 조건으로 쓰지 않습니다.
+  "해당자만"·"용도: 가점 확인"만 있고 받으려는 사람이라는 말이 없거나, 자격·순위 증빙으로도 쓰이거나, 한 항목의 증빙이 사람마다 다르면(예: 장애인이면 등록증, 국가유공자면 확인원) points_selected 로 쓰지 않고 위 규칙대로 컬럼이나 SELF_CHECK 로 씁니다.
   사용자 컬럼: {columns}
 - supports_topic_codes 는 이 서류가 증빙하는 사실입니다. 다음 값 중에서 고르고, 증빙이 아니면(동의서 등) [] 입니다: {topic_codes}
+  입력 끝 "이 공고의 배점 항목" 목록의 항목을 증빙하면 그 코드도 넣습니다.
 - 나머지는 detail_json 에 원문에 있는 칸만 담은 JSON 객체 문자열로 씁니다. 원문에 없는 칸은 넣지 않습니다(아무것도 없으면 "{}").
   칸: {detail_fields}
   "공고일 이후 발급분" → {"issue_anchor": "NOTICE_DATE", "issue_window": {"kind": "AFTER"}}. "제출일 기준 30일 이내" → {"issue_anchor": "SUBMIT_DATE", "issue_window": {"kind": "WITHIN_DAYS", "days": 30}}.
@@ -390,6 +397,17 @@ def build_bundle_message(bundle_text: str, track_lines: Sequence[str]) -> str:
         return bundle_text
     tracks = "\n".join(f"- {line}" for line in track_lines)
     return f"{bundle_text}\n\n### 이 공고의 신청 경로 (경로 키: 원문 표기)\n{tracks}"
+
+
+def build_doc_message(
+    bundle_text: str, track_lines: Sequence[str], points_lines: Sequence[str]
+) -> str:
+    """서류 추출 입력: 묶음 본문 + 경로 목록 + 이 공고의 배점 항목("코드: 원문 이름")."""
+    message = build_bundle_message(bundle_text, track_lines)
+    if not points_lines:
+        return message
+    points = "\n".join(f"- {line}" for line in points_lines)
+    return f"{message}\n\n### 이 공고의 배점 항목 (코드: 원문 이름)\n{points}"
 
 
 def build_data_message(bundle_text: str, track_lines: Sequence[str], notice_date: date) -> str:

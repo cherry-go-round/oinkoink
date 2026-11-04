@@ -36,3 +36,5 @@ report.rules  # validation_status·failure_reasons·certainty가 붙은 규칙(�
 - 사용자 값을 넣어 보는 판정. 검증은 "규칙이 멀쩡한가"만 본다. 판정은 `judgment/`(판정 엔진)가 한다.
 - 재추출 실행 → `extract/`. 여기서는 실패 이유를 돌려준다.
 - 서류요건·전환 기준·양식 연결(⑥)과 공고 행동·중복 제한(⑦)은 `notice_docs.py`에 있다. 날짜는 새로 뽑지 않고 일정에 잇는다.
+- 서류의 증빙 topic은 점수 단계와 `POINTS_`를 빼고 규칙에 잇는다. 이 연결은 서류 조건을 바꾸지 않는다. 조건의 `points_selected` 코드가 공고 규칙에 없으면 서류를 `UNSUPPORTED`로 내린다(398).
+- 서류 자가 확인이 배점을 받을지 물으면 `checks.py`가 묶음을 한 번 다시 뽑게 한다. 남으면 `UNRESOLVED`다(398).

@@ -76,7 +76,7 @@ uv run --env-file .env python -m oinkoink_ai.worker collect-gh --from 2026-08-01
 1. 원본 파일 → S3 `raw/{content_hash}.{확장자}`, 문서 행
 2. 파싱(`parse/`): PDF는 쪽 상한으로 나누고, HWP·HWPX는 원본을 그대로 Upstage에 보낸다. 같은 파일·옵션의 응답이 S3에 있으면 다시 부르지 않는다.
 3. P2c 공고 단위 준비(`extract/notice_prep.py`): 공고일, 신청 경로·모집 구분·모집단위
-4. 묶기(`extract/bundles.py`), 추출 대상 묶음마다 추출(경로 목록을 입력에 붙임)
+4. 묶기(`extract/bundles.py`), 추출 대상 묶음마다 추출(경로 목록을 입력에 붙임). 서류 묶음은 맨 뒤에 돌려 이 공고의 배점 항목을 입력에 붙인다(398)
    - 조건 묶음: `extract_rules` → 묶음 검증(`validate_bundle_extraction`)
    - 데이터 묶음(일정·임대조건·공급): `extract_data_objects`(공고일을 입력에 붙임, 230)
    - 선정방식 묶음(공고당 1개): `extract_selection_methods`(230)

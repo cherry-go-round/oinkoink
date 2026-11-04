@@ -4,6 +4,7 @@
 226 `extract_rules(validate=...)`에 넘긴다. 실패가 있으면 그 묶음만 1회 재추출한다.
 - ③ 숫자·날짜가 근거 원문에 없음 → NO_EVIDENCE. 날짜 const가 ISO 형식이 아님 → SCHEMA_INVALID
 - 기간 「N년·N개월 이내」를 `<=`·`between`으로 씀(생년월일 밖 날짜의 기간) → SCHEMA_INVALID(-308)
+- 서류 자가 확인이 배점을 받을지 물음 → SCHEMA_INVALID(사용자가 고르지 않는다, -398)
 - ⑦ 본문 조항·항목을 근거로 쓴 객체도 unextracted 기록도 없음 → NOT_COVERED(사유 코드 아님)
 - ⑧ 계층 묶음인데 규칙의 신청 경로 표기가 다른 계층 → OUT_OF_SCOPE(사유 코드 아님)
 - 세대범위 구성원이 HOUSEHOLD_MEMBER뿐(본인 없음) → HOUSEHOLD_ONLY(사유 코드 아님)
@@ -49,6 +50,8 @@ _SUPPLY_COUNT = re.compile(r"(?:총|공급|모집)[^\n\d]{0,15}\d[\d,]*\s*(?:호
 # 「만 39세 이하」처럼 <=가 맞아서 기간 검사에서 뺀다
 PERIOD_UNITS = ("years", "months")
 AGE_FIELDS = ("birth_date",)
+# 배점은 사용자가 고르지 않고 판정이 정한다(11/03). "배점을 받으려 하십니까?"로 묻지 않는다
+_POINTS_INTENT = re.compile(r"(?:배점|가점).{0,16}(?:받으려|받고자|인정받|적용받)")
 MIN_COVER_CHARS = 20  # 이보다 짧은 본문 조항("○ 일반공급" 같은 제목성 줄)은 빠뜨림 검사에서 뺀다
 # 계층 이름 → 그 계층 안의 신청 경로 이름. 묶음 경로에 계층이 하나 있으면 다른 계층 이름만 단 규칙을
 # 섞인 것으로 본다(PoC 154, SH B33 신혼부부 묶음의 대학생 배점 규칙)
@@ -160,10 +163,19 @@ def create_doc_validator(documents: Sequence[SourceDocument]) -> DocValidator:
 def validate_doc_values(converted: ConvertedDocs, index: ClauseIndex) -> list[ObjectFailure]:
     """③ 서류의 일수와 전환 기준의 이율·단위·한도·하한이 근거 원문의 숫자에 있는지.
 
-    이율·비율은 소수로 저장하므로 원문 표기인 %로 바꿔 대조한다.
+    이율·비율은 소수로 저장하므로 원문 표기인 %로 바꿔 대조한다. 자가 확인이 배점을 받을지
+    물으면 재추출한다(398).
     """
     failures: list[ObjectFailure] = []
     for doc in converted.doc_requirements:
+        if _POINTS_INTENT.search(doc.self_check_question or ""):
+            detail = (
+                "배점을 받을지 묻지 않는다. 입력 끝 배점 항목 목록의 코드로 points_selected 조건을 "
+                "쓰고, 맞는 코드가 없으면 서류가 필요한 사실을 묻는다"
+            )
+            failures.append(
+                ObjectFailure(doc.doc_requirement_id, FailureReason.SCHEMA_INVALID, detail)
+            )
         window = doc.issue_window
         amounts = {
             "issue_window.days": window.days if window else None,

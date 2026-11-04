@@ -2,6 +2,8 @@
 
 from datetime import UTC, date, datetime
 
+import pytest
+
 from oinkoink_ai.extract.notice_prep import NoticePrep
 from oinkoink_ai.extract.rules import DocExtraction
 from oinkoink_ai.schema.codes import (
@@ -108,10 +110,17 @@ def _conversion(rule_id: str = "CV-a-01", **changes) -> ConversionRule:
 class _Rule:
     """연결에 쓰는 칸만 있는 규칙."""
 
-    def __init__(self, rule_id: str, topic_code: str, apply_track_id: str | None = None):
+    def __init__(
+        self,
+        rule_id: str,
+        topic_code: str,
+        apply_track_id: str | None = None,
+        points_item: str | None = None,
+    ):
         self.rule_id = rule_id
         self.topic_code = topic_code
         self.apply_track_id = apply_track_id
+        self.points_item = points_item
 
 
 def _form_document(label: str, document_id: str = "DOC-form000000000001") -> Document:
@@ -199,6 +208,63 @@ def test_supports_topics_resolve_to_rules_on_same_track() -> None:
 
     assert report.doc_requirements[0].supports_rule_ids == ["R-1", "R-3"]
     assert any("ASSET" in mark for mark in report.marks)
+
+
+def test_supports_topics_match_points_rules_without_changing_condition() -> None:
+    """398: 단계와 POINTS_를 빼고 비교한다. 연결은 서류 조건을 바꾸지 않는다(전원 제출 등본)."""
+    doc = _doc()
+    extraction = DocExtraction(
+        "DOC-B01",
+        doc_requirements=[doc],
+        supports_topics={doc.doc_requirement_id: ["RESIDENCE", "POINTS_NEWLYWED"]},
+    )
+    rules = [
+        _Rule("R-1", "POINTS_RESIDENCE_1", points_item="POINTS_RESIDENCE"),
+        _Rule("R-2", "POINTS_RESIDENCE_2", points_item="POINTS_RESIDENCE"),
+        _Rule("R-3", "POINTS_NEWLYWED", points_item="POINTS_NEWLYWED"),
+        _Rule("R-4", "POINTS_RESIDENCE_STUDENT", points_item="POINTS_RESIDENCE_STUDENT"),
+    ]
+
+    [saved] = _finish(extraction, rules=rules).doc_requirements
+
+    assert saved.supports_rule_ids == ["R-1", "R-2", "R-3"]
+    assert saved.condition is None and saved.method == "ENGINE"
+
+
+def _points_condition(*codes: str) -> dict:
+    conditions = [
+        {"cmp": "==", "left": {"points_selected": code}, "right": {"const": True}} for code in codes
+    ]
+    return conditions[0] if len(conditions) == 1 else {"any": conditions}
+
+
+@pytest.mark.parametrize("codes", [("POINTS_A",), ("POINTS_A", "POINTS_B")])
+def test_points_condition_with_known_codes_is_kept(codes: tuple[str, ...]) -> None:
+    doc = _doc(condition=_points_condition(*codes))
+    rules = [
+        _Rule("R-1", "POINTS_A", points_item="POINTS_A"),
+        _Rule("R-2", "POINTS_B", points_item="POINTS_B"),
+    ]
+
+    [saved] = _finish(
+        DocExtraction("DOC-B01", doc_requirements=[doc]), rules=rules
+    ).doc_requirements
+
+    assert saved.method == "ENGINE" and saved.condition == doc.condition
+
+
+@pytest.mark.parametrize("codes", [("POINTS_X",), ("POINTS_A", "POINTS_X")])
+def test_points_condition_with_unknown_code_is_unsupported(codes: tuple[str, ...]) -> None:
+    """398: 그대로 두면 엔진이 항목 없음을 해당 없음으로 읽어 서류를 불필요로 답한다."""
+    doc = _doc(condition=_points_condition(*codes))
+    rules = [_Rule("R-1", "POINTS_A", points_item="POINTS_A")]
+
+    report = _finish(DocExtraction("DOC-B01", doc_requirements=[doc]), rules=rules)
+
+    [saved] = report.doc_requirements
+    assert saved.method == "UNSUPPORTED" and saved.condition is None
+    assert saved.reason_text == doc.source_label
+    assert any("POINTS_X" in mark for mark in report.marks)
 
 
 def test_common_doc_supports_rules_of_every_track() -> None:
