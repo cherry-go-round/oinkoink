@@ -28,6 +28,9 @@ export const textStyles = {
   body15Bold: createTextStyle(fontFamilies.bold, 15, 23),
   // 온보딩 상단 단계 표시·입력칸 이름(Figma Top App Bar·Input Field 라벨)
   label13Medium: createTextStyle(fontFamilies.medium, 13, 20),
+  // 온보딩 안내 카드 본문·최종 확인 요약(Figma Info Card 본문 `4:51`)
+  body13Regular: createTextStyle(fontFamilies.regular, 13, 20),
+  body13Bold: createTextStyle(fontFamilies.bold, 13, 20),
   // 인원 스테퍼 숫자와 −·+ 기호(Figma Number Stepper `5:28`)
   number24Bold: createTextStyle(fontFamilies.bold, 24, 36),
   symbol20Medium: createTextStyle(fontFamilies.medium, 20, 30),

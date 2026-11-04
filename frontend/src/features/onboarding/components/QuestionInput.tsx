@@ -6,24 +6,31 @@ import { fineSpacing, spacing } from '@/theme/spacing';
 import { formatDotDate, isFutureDate, parseDateInput } from '../dates';
 import {
   COUNTED_RELATION_MAX,
+  DISABLED_MEMBER_LABELS,
   isCountedRelation,
   type Question,
   RELATION_LABELS,
   RELATION_ORDER,
+  WELFARE_LABELS,
 } from '../questions';
 import type {
   ChildEntry,
   CountedRelation,
+  DisabledMember,
   HouseholdRelation,
   MarriageRegistration,
   OnboardingAnswers,
   OnboardingValues,
+  SubscriptionAccount,
+  WelfareStatus,
 } from '../types';
 import { AmountField } from './AmountField';
 import { CheckLine } from './Checkbox';
 import { ChildList } from './ChildList';
+import { CountField } from './CountField';
 import { CountStepperRow } from './CountStepperRow';
 import { DateField } from './DateField';
+import { ExclusiveChoiceList } from './ExclusiveChoiceList';
 import { OptionRow } from './OptionRow';
 import { RegionField } from './RegionField';
 import { YesNoCards } from './YesNoCards';
@@ -47,7 +54,11 @@ export function getInitialValue(question: Question, answers: OnboardingAnswers):
     return getInitialCounts(answers);
   }
   const answer = answers[question.id];
-  return answer?.status === 'answered' ? answer.value : null;
+  if (answer?.status === 'answered') {
+    return answer.value;
+  }
+  // 청약통장 정보는 칸을 다 비워도 넘어갈 수 있다(빈 칸 = 잘 모르겠어요).
+  return question.input === 'subscription' ? EMPTY_SUBSCRIPTION : null;
 }
 
 /** 1-4-1에서 고른 관계 중 인원을 셀 관계. 전에 고른 인원이 없으면 1명이다. */
@@ -116,6 +127,8 @@ export function QuestionInput({ question, answers, today, onValueChange }: Quest
       return (
         <AmountInput
           label={question.fieldLabel ?? ''}
+          prefix={question.amountPrefix}
+          allowsZero={question.id === 'totalAssets'}
           initial={initial as number | null}
           onValueChange={onValueChange}
         />
@@ -128,8 +141,58 @@ export function QuestionInput({ question, answers, today, onValueChange }: Quest
           onValueChange={onValueChange}
         />
       );
+    case 'income':
+      return (
+        <IncomeInput
+          label={question.fieldLabel ?? ''}
+          prefix={question.amountPrefix}
+          initial={initial as number | null}
+          onValueChange={onValueChange}
+        />
+      );
+    case 'welfare':
+      return (
+        <ChoiceListInput
+          options={WELFARE_OPTIONS}
+          noneLabel="해당 없음"
+          initial={initial as WelfareStatus[] | null}
+          onValueChange={onValueChange}
+        />
+      );
+    case 'disabledMembers':
+      return (
+        <ChoiceListInput
+          options={DISABLED_MEMBER_OPTIONS}
+          noneLabel="없음"
+          initial={initial as DisabledMember[] | null}
+          onValueChange={onValueChange}
+        />
+      );
+    case 'subscription':
+      return (
+        <SubscriptionInput
+          initial={initial as SubscriptionAccount}
+          today={today}
+          onValueChange={onValueChange}
+        />
+      );
   }
 }
+
+const WELFARE_OPTIONS = (Object.keys(WELFARE_LABELS) as WelfareStatus[]).map((value) => ({
+  value,
+  label: WELFARE_LABELS[value],
+}));
+
+const DISABLED_MEMBER_OPTIONS = (Object.keys(DISABLED_MEMBER_LABELS) as DisabledMember[]).map(
+  (value) => ({ value, label: DISABLED_MEMBER_LABELS[value] }),
+);
+
+const EMPTY_SUBSCRIPTION: SubscriptionAccount = {
+  joinDate: null,
+  paymentCount: null,
+  paymentAmount: null,
+};
 
 interface InputProps<T> {
   initial: T;
@@ -321,7 +384,7 @@ function MarriageRegistrationInput({
   }
 
   return (
-    <View style={styles.marriage}>
+    <View style={styles.stack}>
       <DateField label={label} text={text} onChangeText={handleChangeText} message={message} />
       <CheckLine
         label="아직 혼인신고 전이에요 (예비부부)"
@@ -332,22 +395,121 @@ function MarriageRegistrationInput({
   );
 }
 
+/** 금액 입력. 자산은 0원도 답이지만, '있다'고 답한 뒤 묻는 소득·차량가액은 0원을 받지 않는다. */
 function AmountInput({
   label,
+  prefix,
+  allowsZero = false,
   initial,
   onValueChange,
-}: InputProps<number | null> & { label: string }) {
+}: InputProps<number | null> & { label: string; prefix?: string; allowsZero?: boolean }) {
   const [value, setValue] = useState(initial);
 
   return (
     <AmountField
       label={label}
+      prefix={prefix}
       value={value}
       onChange={(next) => {
         setValue(next);
-        onValueChange(next !== null && next > 0 ? next : null);
+        onValueChange(next !== null && (allowsZero || next > 0) ? next : null);
       }}
     />
+  );
+}
+
+/** 본인 소득(6-1). 금액을 치거나 '소득이 없어요'를 체크한다(0원). */
+function IncomeInput({
+  label,
+  prefix,
+  initial,
+  onValueChange,
+}: InputProps<number | null> & { label: string; prefix?: string }) {
+  const [value, setValue] = useState(initial === 0 ? null : initial);
+  const [hasNoIncome, setHasNoIncome] = useState(initial === 0);
+
+  function handleAmountChange(next: number | null) {
+    setValue(next);
+    setHasNoIncome(false);
+    onValueChange(next !== null && next > 0 ? next : null);
+  }
+
+  function handleNoIncomePress() {
+    const next = !hasNoIncome;
+    setHasNoIncome(next);
+    if (next) {
+      setValue(null);
+    }
+    onValueChange(next ? 0 : null);
+  }
+
+  return (
+    <View style={styles.stack}>
+      <AmountField label={label} prefix={prefix} value={value} onChange={handleAmountChange} />
+      <CheckLine label="소득이 없어요" isChecked={hasNoIncome} onPress={handleNoIncomePress} />
+    </View>
+  );
+}
+
+function ChoiceListInput<T extends string>({
+  options,
+  noneLabel,
+  initial,
+  onValueChange,
+}: InputProps<T[] | null> & { options: { value: T; label: string }[]; noneLabel: string }) {
+  const [value, setValue] = useState(initial);
+
+  return (
+    <ExclusiveChoiceList
+      options={options}
+      noneLabel={noneLabel}
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        onValueChange(next as ValidValue);
+      }}
+    />
+  );
+}
+
+/** 청약통장 정보(8-1-1). 세 칸 모두 비워도 되고, 빈 칸은 null(잘 모르겠어요)로 남긴다. */
+function SubscriptionInput({
+  initial,
+  today,
+  onValueChange,
+}: InputProps<SubscriptionAccount> & { today: string }) {
+  const { text, setText, message } = usePastDateText(initial.joinDate, today);
+  const [account, setAccount] = useState(initial);
+
+  function updateAccount(next: SubscriptionAccount, isDateValid: boolean) {
+    setAccount(next);
+    onValueChange(isDateValid ? next : null);
+  }
+
+  function handleDateChange(next: string) {
+    setText(next);
+    const date = parseDateInput(next);
+    const isValid = next === '' || (date !== null && !isFutureDate(date, today));
+    updateAccount({ ...account, joinDate: isValid && next !== '' ? date : null }, isValid);
+  }
+
+  const isDateValid = message === null && (text === '' || parseDateInput(text) !== null);
+
+  return (
+    <View style={styles.stack}>
+      <DateField label="가입일" text={text} onChangeText={handleDateChange} message={message} />
+      <CountField
+        label="인정 납입 횟수"
+        unit="회"
+        value={account.paymentCount}
+        onChange={(paymentCount) => updateAccount({ ...account, paymentCount }, isDateValid)}
+      />
+      <AmountField
+        label="인정 납입금액"
+        value={account.paymentAmount}
+        onChange={(paymentAmount) => updateAccount({ ...account, paymentAmount }, isDateValid)}
+      />
+    </View>
   );
 }
 
@@ -374,7 +536,8 @@ const styles = StyleSheet.create({
   list: {
     gap: fineSpacing[10],
   },
-  marriage: {
+  // 입력칸 여러 개를 쌓을 때(혼인신고일+예비부부, 소득+소득 없음, 청약통장 세 칸)
+  stack: {
     gap: spacing[12],
   },
 });
