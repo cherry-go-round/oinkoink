@@ -100,7 +100,8 @@ public class NoticeListService {
         NoticeSearchQuery all = new NoticeSearchQuery("", List.of(), List.of(), List.of(), List.of(), List.of(),
             List.of(), List.of(), true, 0);
         List<Row> rows = findRows(all, LocalDateTime.now(clock.withZone(SEOUL)));
-        List<String> displayTypes = rows.stream().map(row -> row.notice().supply().displayType()).toList();
+        List<@Nullable String> displayTypes = rows.stream()
+            .<@Nullable String>map(row -> row.notice().supply().displayType()).toList();
         List<String> applicants = rows.stream().flatMap(row -> row.notice().recruitment().applicants().stream())
             .map(NoticeCandidate.Applicant::code).toList();
         return new NoticeFilterChoices(rows.stream().map(row -> row.notice().agency()).distinct().sorted().toList(),
