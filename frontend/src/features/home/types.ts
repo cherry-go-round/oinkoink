@@ -1,24 +1,26 @@
-// 홈 화면이 쓰는 데이터 타입. 이름·코드는 명세 A20~A22(`docs/api/notice-analysis-api.md`)와 용어사전을 따른다.
+// 홈 화면이 쓰는 데이터 타입. 이름·코드는 명세 A20·A21·B1(`docs/api/notice-analysis-api.md`)과 용어사전을 따른다.
 // 아래쪽 `…Response` 타입이 API 응답 모양이고, api.ts가 화면용 타입(ScheduleEvent·MyApplication)으로 바꾼다.
 
 import type { DateKey } from '@/utils/date';
 
 export type AgencyCode = 'LH' | 'SH' | 'GH' | 'iH';
 
-/** 신청 상태 구성(A22 `statusFlow`). 공고 절차마다 진행 막대·선택지가 다르다. */
+/**
+ * 신청 상태 구성(B1 `statusFlow`). 공고 절차마다 진행 막대·선택지가 다르다.
+ * 직접 입력·절차를 정하지 못한 기록은 null이고 진행 막대를 숨긴다.
+ */
 export type StatusFlow =
-  | 'STANDARD' // 단지형·호별형: 신청 완료 → 서류제출 대상 → 당첨·예비 → 계약 완료
-  | 'HOUSING_SEARCH' // 물색형: 신청 완료 → 입주대상자 선정 → 계약 완료
-  | 'WAITLIST'; // 대기자 모집: 신청 완료 → 입주 대기 → 계약 완료
+  | 'STANDARD' // 단지형·호별형, 서류 먼저: 신청 완료 → 서류제출 대상 → 당첨·예비 → 계약 완료
+  | 'STANDARD_NO_DOC_TARGET' // 단지형·호별형, 당첨 먼저: 신청 완료 → 당첨·예비 → 계약 완료
+  | 'HOUSING_SEARCH'; // 물색형: 신청 완료 → 입주대상자 선정 → 계약 완료
 
-/** 진행 중 신청 상태(용어사전 「신청 상태」 코드). 종료(`CLOSED`)된 신청은 홈에 오지 않는다. */
+/** 신청 상태(용어사전 「신청 상태」 코드). 종료 여부는 따로 저장하고, 종료한 신청은 홈에 오지 않는다. */
 export type HousingApplicationStatus =
   | 'SUBMITTED' // 신청 완료
   | 'DOCUMENT_TARGET' // 서류제출 대상
   | 'SELECTED' // 당첨
   | 'RESERVE' // 예비입주자
   | 'HOUSING_SELECTED' // 입주대상자 선정
-  | 'AWAITING_OCCUPANCY' // 입주 대기
   | 'CONTRACTED' // 계약 완료
   | 'UNKNOWN'; // 현재 상태 모름
 
@@ -50,12 +52,7 @@ export interface ScheduleEvent {
   announcementTitle: string;
 }
 
-/** 카드의 다음 일정. 확정 날짜는 'MM.DD · D-n', 미정이면 안내 문구만 보인다. */
-export type NextSchedule =
-  | { type: 'dated'; label: string; date: DateKey } // '서류 제출 마감' + 10.30 · D-2
-  | { type: 'message'; message: string }; // '추후 공지', '계약 일정은 개별 안내예요'
-
-/** 중복신청 검토 결과 한 줄(A22 `multipleApplicationNotice`). */
+/** 중복신청 검토 결과 한 줄(B1 `multipleApplicationNotice`). */
 export interface MultipleApplicationNotice {
   message: string; // '서류 제출 시 다른 공고 신청이 제한될 수 있어요.'
 }
@@ -67,25 +64,25 @@ export interface ProgressOption {
   stepIndex: number; // 진행 막대 안의 위치
 }
 
-/** 진행 단계 수정에서 신청을 끝내는 종료 사유. 고르면 신청 상태가 `CLOSED`가 되고 카드가 내 공고에서 빠진다. */
+/** 진행 단계 수정에서 신청을 끝내는 종료 사유. 고르면 신청이 종료되고 카드가 내 공고에서 빠진다. */
 export type TerminationReason = 'NOT_SELECTED' | 'WITHDRAWN';
 
-/** 내 공고 카드 하나(A22). 진행 중 신청 기록만 최근 등록순으로 온다. */
+/** 내 공고 카드 하나(B1). 종료하지 않은 신청 기록만 최근 등록순으로 온다. */
 export interface MyApplication {
   id: string;
   /** 직접 입력한 신청 기록이면 null */
   announcementId: string | null;
-  agency: AgencyCode | null;
+  /** 공급기관 코드. 직접 입력이면 입력한 글자이거나 null */
+  agency: string | null;
   announcementTitle: string;
-  statusFlow: StatusFlow;
-  summary: string; // '청년 · 일반공급 · 예상 2순위'
+  statusFlow: StatusFlow | null;
+  summary: string; // '청년 · 일반공급 · 예상 2순위', 직접 입력이면 '직접 입력'
   status: HousingApplicationStatus;
-  nextSchedule: NextSchedule | null;
   isCorrected: boolean; // 정정공고로 공고 버전이 2개 이상
   multipleApplicationNotice: MultipleApplicationNotice | null;
 }
 
-// ---- API 응답(A20~A22) ----
+// ---- API 응답(A20·A21·B1) ----
 
 /** A21 `events[].point`. 기간 일정을 나눈 점. 하루짜리면 null */
 export type SchedulePoint = 'START' | 'END' | null;
@@ -108,35 +105,24 @@ export interface HomeScheduleResponse {
   }[];
 }
 
-/** A22 `items[].nextSchedule`. 확정이 아니면 date·time이 null */
-export interface HomeNextScheduleResponse {
-  event: string;
-  point: SchedulePoint;
-  sourceLabel: string;
-  dateStatus: 'FIXED' | 'TBD' | 'INDIVIDUAL_NOTICE';
-  date: DateKey | null;
-  time: string | null;
-}
-
-/** A22 홈 신청 기록 카드 응답. */
+/** B1 홈 신청 기록 카드 응답(-375). 홈 카드에는 다음 일정이 없다. */
 export interface HomeApplicationsResponse {
   asOf: string;
   items: {
     applicationId: string;
-    noticeId: string | null;
-    agency: AgencyCode | null;
+    noticeId: string | null; // 직접 입력이면 null
+    agency: string | null; // 공급기관 코드. 직접 입력이면 입력값 또는 null
     noticeTitle: string;
     corrected: boolean;
-    statusFlow: StatusFlow;
+    statusFlow: StatusFlow | null;
     status: HousingApplicationStatus;
     applicantType: string | null; // A1 tracks[].applicantType과 같은 코드
     supplyClass: string | null;
     assessment: {
       assessmentState: 'JUDGED' | 'NOT_EVALUATED' | 'UPDATING' | 'NOT_SUPPORTED' | 'FAILED';
       failureReason: 'ANALYSIS_FAILED' | 'REQUEST_FAILED' | null;
-      rank: { state: string; value: number | null };
+      rank: { state: string; value: number | null } | null;
     } | null;
-    nextSchedule: HomeNextScheduleResponse | null;
     multipleApplicationNotice: MultipleApplicationNotice | null;
   }[];
 }
