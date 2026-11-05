@@ -3423,7 +3423,7 @@ Q05-1 시트의 카드다. 온보딩 저장·내 정보 수정 때 서버가 인
 
 ```json
 {
-  "memberId": "member-1",
+  "memberId": "31",
   "relation": "PARENT",
   "ordinal": 1,
   "label": "부모 1",
@@ -3518,7 +3518,7 @@ POST /me/children
 {
   "children": [
     {
-      "subjectId": "child-3",
+      "subjectId": "33",
       "relation": "CHILD",
       "label": "자녀 3",
       "child": { "birthDate": "2024-05-01", "isResidentTogether": true }
@@ -3528,6 +3528,25 @@ POST /me/children
 ```
 
 저장 뒤의 자녀 전체를 준다. 모양은 A22 `subjects[]`와 같고, FE는 열린 시트의 자녀 카드를 이 값으로 바꾼다. 입력 버전을 올리고 재판정은 하지 않는다. 열린 질문의 답은 저장하지 않으므로, 시트의 `저장하기`(A23)로 따로 저장한다.
+
+## A24~A27 BE 구현(-455)
+
+세대원 행을 만드는 규칙의 배경은 [ADR 0012](../../backend/docs/adr/0012-household-member-rows-from-onboarding-counts.md)이다.
+
+- 경로는 `/api/me/household-members`, `/api/me/household-members/{memberId}`, `/api/me/children`이다.
+- `memberId`·`subjectId`는 세대원·자녀 행 id(`person_id`) 문자열이다(예 `"31"`). 판정 요청 `members[].member_id`와 같은 값이고 FE는 해석하지 않는다. 위 예시의 `"member-1"`·`"child-3"`은 설명용이었다.
+- 온보딩 1-4-2 인원을 저장할 때마다 서버가 관계별 인원만큼 온보딩 카드(출처 `ONBOARDING`)를 맞춘다. 늘리면 뒤 번호를 더하고, 줄이거나 관계를 빼면 뒤 번호부터 지우며 그 사람에게 저장한 답도 지운다. 1-4 「아니요」면 온보딩 카드를 모두 지운다. 인원이 「잘 모르겠어요」면 있던 카드를 그대로 둔다. 따로 사는 가족 카드(`MANUAL`)는 바뀌지 않는다.
+- 온보딩 인원 최대는 부모 2·조부모 4·배우자의 부모·조부모 4·손자녀 9다(FE와 같음). 넘으면 U1이 400 `PROFILE_ANSWER_INVALID`다.
+- A24·A25의 두 칸은 `{answerState, value}`이고 상태는 `ANSWERED`·`UNKNOWN`이다. 칸을 빼거나 `null`이면 `NOT_ANSWERED`로 저장한다. A25는 보낸 내용으로 두 칸을 통째 바꾼다.
+- 온보딩 카드는 관계가 지금 값과 같아야 하고(다르면 400), 같은 등본은 늘 「예」다. 같은 등본을 빼면 「예」로 두고, 다른 값이면 400이다.
+- A24 관계는 `PARENT`·`GRANDPARENT`·`SPOUSE_PARENT_OR_GRANDPARENT`·`GRANDCHILD`만 받는다. `OTHER`는 400이다.
+- 카드 순서는 관계(부모 → 조부모 → 배우자의 부모·조부모 → 손자녀 → 그 외 사람) 안에서 온보딩 카드, 따로 사는 가족(등록 순서) 순이고 `ordinal`·`label`은 이 순서로 매긴다. `label`은 「부모 1」·「배우자의 부모·조부모 1」처럼 FE 온보딩 관계 이름을 쓴다.
+- `isComplete`는 두 칸 모두 `NOT_ANSWERED`가 아니면 `true`다.
+- 없는 `memberId`, 남의 세대원, 숫자가 아닌 id, 자녀 행 id는 404 `MEMBER_NOT_FOUND`다.
+- 입력 버전: A24·A26·A27은 +1, A25는 값이 바뀔 때만 +1이다.
+- A26은 행과 그 행에 저장한 답을 지운다. 사람별 공고 전용 답은 아직 저장 모양이 없어(-309) 지울 것이 없다. -309가 모양을 정할 때 함께 지운다.
+- A27은 4-1 「자녀가 있나요?」가 「예」가 아니면 「예」로 바꾼다. 그대로 두면 다음 온보딩 4단계 저장이 자녀 목록을 비운다. 자녀 `label`은 등록 순서로 「자녀 n」이다.
+- 온보딩 4단계에서 자녀 목록을 다시 저장하면 생년월일이 같은 자녀(쌍둥이는 등록 순서)의 행을 그대로 두고 같은 세대 칸만 고친다. 그래서 남은 자녀의 `subjectId`와 자녀별 답이 이어진다. 생년월일을 고치면 다른 자녀로 본다.
 
 ## `linkAction.questionIds` 채우기
 

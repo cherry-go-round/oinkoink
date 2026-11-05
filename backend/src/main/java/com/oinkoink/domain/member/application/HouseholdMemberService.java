@@ -27,7 +27,7 @@ import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileReposi
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository.StoredSection;
 
 /**
- * 세대원 행 관리(-455, ADR 0011): 온보딩 인원으로 행 맞추기, 세대원 카드 추가·수정·삭제(명세 A24~A26), 자녀 한 명
+ * 세대원 행 관리(-455, ADR 0012): 온보딩 인원으로 행 맞추기, 세대원 카드 추가·수정·삭제(명세 A24~A26), 자녀 한 명
  * 추가(A27). 값이 실제로 바뀌면 입력 버전을 한 번 올리고 판정은 돌리지 않는다.
  */
 @Service
