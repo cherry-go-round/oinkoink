@@ -1,21 +1,32 @@
-// 온보딩 진행 상태 저장·불러오기와 완료 처리. 지금은 앱이 켜져 있는 동안만 메모리에 두는 목 구현이다.
-// 서버 저장(S15P31A303-331)에서 함수 이름과 타입은 그대로 두고 본문만 실제 API 호출로 바꾼다.
+// 온보딩 U1 단계 저장·U2 완료·U3 내 프로필(docs/api/notice-analysis-api.md). mock 모드에서는 mocks.ts가 답한다.
 
-import type { OnboardingDraft } from './types';
+import { requestApi } from '@/api/client';
 
-let savedDraft: OnboardingDraft | null = null;
+import { findFirstUnansweredQuestionId } from './flow';
+import { buildStepRequest, type ProfileResponse, toOnboardingAnswers } from './profileMapping';
+import type { OnboardingAnswers, OnboardingDraft } from './types';
 
-/** 저장된 진행 상태. 처음이면 null. */
+/**
+ * 저장된 진행 상태(U3). 처음이면 null.
+ * 답하지 않은 첫 질문부터 이어가고, 모두 답했으면 최종 확인을 연다.
+ */
 export async function getOnboardingDraft(): Promise<OnboardingDraft | null> {
-  return savedDraft;
+  const profile = await requestApi<ProfileResponse>('GET', '/members/me/profile');
+  const answers = toOnboardingAnswers(profile);
+  if (Object.keys(answers).length === 0) {
+    return null;
+  }
+  return { answers, currentScreenId: findFirstUnansweredQuestionId(answers) ?? 'review' };
 }
 
-/** 질문 하나를 마칠 때마다 지금까지의 답과 현재 화면을 저장한다. */
-export async function saveOnboardingDraft(draft: OnboardingDraft): Promise<void> {
-  savedDraft = draft;
+/** 한 단계의 답을 저장한다(U1). 실패하면 ApiError를 던진다. */
+export async function saveOnboardingStep(step: number, answers: OnboardingAnswers): Promise<void> {
+  await requestApi<ProfileResponse>('PUT', `/members/me/onboarding/steps/${step}`, {
+    body: buildStepRequest(step, answers),
+  });
 }
 
-/** 최종 확인에서 '확인했어요'를 누르면 온보딩을 마친다. 다음 온보딩은 처음부터 시작한다. */
+/** 최종 확인 '확인했어요'(U2). 답하지 않은 질문이 남았으면 409 ONBOARDING_INCOMPLETE. */
 export async function completeOnboarding(): Promise<void> {
-  savedDraft = null;
+  await requestApi<ProfileResponse>('POST', '/members/me/onboarding/complete');
 }

@@ -12,12 +12,12 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { ErrorState } from '@/components/ErrorState';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { completeOnboarding } from '../api';
 import { HouseholdScopeGuide } from '../components/HouseholdScopeGuide';
 import { InfoCard } from '../components/InfoCard';
 import { OnboardingProgress } from '../components/OnboardingProgress';
@@ -43,16 +43,19 @@ export function OnboardingScreen() {
   const { finishOnboarding } = useAuth();
   const onboarding = useOnboardingAnswers();
   const [today] = useState(() => getTodayDateKey());
-  const [isCompleting, setIsCompleting] = useState(false);
 
   async function handleConfirmPress() {
-    setIsCompleting(true);
-    try {
-      await completeOnboarding();
+    if (await onboarding.complete()) {
       finishOnboarding();
-    } finally {
-      setIsCompleting(false);
     }
+  }
+
+  if (onboarding.loadError !== null) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ErrorState error={onboarding.loadError} onRetryPress={onboarding.retryLoad} />
+      </SafeAreaView>
+    );
   }
 
   if (!onboarding.isLoaded) {
@@ -69,7 +72,15 @@ export function OnboardingScreen() {
         canGoBack={onboarding.canGoBack}
         onBackPress={onboarding.goBack}
         footer={
-          <Button label="확인했어요" isDisabled={isCompleting} onPress={handleConfirmPress} />
+          <>
+            <SaveError message={onboarding.saveError} />
+            <Button
+              label="확인했어요"
+              isDisabled={onboarding.isSaving}
+              onPress={handleConfirmPress}
+            />
+            {onboarding.canContinueLater && <ContinueLaterLink onPress={finishOnboarding} />}
+          </>
         }
       >
         <ReviewSummary
@@ -87,6 +98,10 @@ export function OnboardingScreen() {
       answers={onboarding.answers}
       today={today}
       canGoBack={onboarding.canGoBack}
+      isSaving={onboarding.isSaving}
+      saveError={onboarding.saveError}
+      canContinueLater={onboarding.canContinueLater}
+      onContinueLaterPress={finishOnboarding}
       onBackPress={onboarding.goBack}
       onSubmit={onboarding.submitAnswer}
     />
@@ -98,6 +113,12 @@ interface QuestionScreenProps {
   answers: OnboardingAnswers;
   today: string;
   canGoBack: boolean;
+  /** 단계 저장 중이면 버튼을 막는다. */
+  isSaving: boolean;
+  saveError: string | null;
+  /** 저장이 연속으로 실패하면 '나중에 이어서 하기'를 보여 준다. */
+  canContinueLater: boolean;
+  onContinueLaterPress: () => void;
   onBackPress: () => void;
   onSubmit: <K extends QuestionId>(id: K, answer: Answer<OnboardingValues[K]>) => void;
 }
@@ -108,6 +129,10 @@ function QuestionScreen({
   answers,
   today,
   canGoBack,
+  isSaving,
+  saveError,
+  canContinueLater,
+  onContinueLaterPress,
   onBackPress,
   onSubmit,
 }: QuestionScreenProps) {
@@ -129,16 +154,20 @@ function QuestionScreen({
       onBackPress={onBackPress}
       footer={
         <>
-          <Button label="다음" isDisabled={value === null} onPress={handleNextPress} />
+          <SaveError message={saveError} />
+          <Button label="다음" isDisabled={value === null || isSaving} onPress={handleNextPress} />
           {question.canSkip && (
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: isSaving }}
+              disabled={isSaving}
               hitSlop={spacing[8]}
               onPress={() => onSubmit(question.id, { status: 'unknown' })}
             >
               <Text style={styles.skipLink}>잘 모르겠어요, 넘어갈게요</Text>
             </Pressable>
           )}
+          {canContinueLater && <ContinueLaterLink onPress={onContinueLaterPress} />}
         </>
       }
     >
@@ -146,6 +175,30 @@ function QuestionScreen({
       {question.info && <InfoCard title={question.info.title} body={question.info.body} />}
       {question.guide === 'householdScope' && <HouseholdScopeGuide />}
     </OnboardingFrame>
+  );
+}
+
+/** 단계 저장 실패 안내. 다음 단계로 넘어가지 않고 이 문구를 보여 준다. */
+function SaveError({ message }: { message: string | null }) {
+  if (message === null) {
+    return null;
+  }
+  return (
+    <Text accessibilityRole="alert" style={styles.saveError}>
+      {message}
+    </Text>
+  );
+}
+
+/**
+ * 저장이 계속 실패할 때 온보딩을 잠시 멈추고 Home으로 가는 링크.
+ * 저장된 단계까지는 서버에 남아 다음에 온보딩을 열면 이어진다.
+ */
+function ContinueLaterLink({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" hitSlop={spacing[8]} onPress={onPress}>
+      <Text style={styles.skipLink}>나중에 이어서 하기</Text>
+    </Pressable>
   );
 }
 
@@ -274,6 +327,11 @@ const styles = StyleSheet.create({
     paddingTop: CTA_TOP_PADDING,
     paddingHorizontal: spacing[20],
     backgroundColor: colors.surface,
+  },
+  saveError: {
+    ...textStyles.body14Regular,
+    color: colors.statusError,
+    textAlign: 'center',
   },
   skipLink: {
     ...textStyles.body14Regular,

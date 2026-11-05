@@ -33,6 +33,12 @@ import {
 } from '@/features/auth/mocks';
 import type { KakaoLoginRequest } from '@/features/auth/types';
 import { findMockEvidenceFileAccess, findMockEvidences } from '@/features/evidence/mocks';
+import {
+  completeMockOnboarding,
+  getMockProfile,
+  saveMockOnboardingStep,
+} from '@/features/onboarding/mocks';
+import type { OnboardingStepRequest } from '@/features/onboarding/profileMapping';
 import type { EvidenceSubjectType } from '@/features/evidence/types';
 
 import type { ApiQuery } from '../client';
@@ -77,6 +83,19 @@ const MOCK_ROUTES: MockRoute[] = [
   { method: 'POST', pattern: '/auth/token/refresh', data: mockTokens },
   // 로그아웃은 응답에 data가 없다. undefined는 "mock 없음"이라 null로 둔다.
   { method: 'POST', pattern: '/auth/logout', data: null },
+  // 온보딩 U1~U3(features/onboarding/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
+  {
+    method: 'PUT',
+    pattern: '/members/me/onboarding/steps/:step',
+    data: ({ step }: Record<string, string>, body: unknown) =>
+      saveMockOnboardingStep(Number(step), body as OnboardingStepRequest),
+  },
+  {
+    method: 'POST',
+    pattern: '/members/me/onboarding/complete',
+    data: () => completeMockOnboarding(),
+  },
+  { method: 'GET', pattern: '/members/me/profile', data: () => getMockProfile() },
   // 홈 A20~A22. 내 공고는 기본 시나리오로 답한다(다른 시나리오는 화면의 개발용 칩이 바로 쓴다).
   { method: 'GET', pattern: '/me/home/notice-counts', data: mockNoticeCounts },
   {
