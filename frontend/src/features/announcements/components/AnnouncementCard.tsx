@@ -6,6 +6,7 @@ import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import type { DateKey } from '@/utils/date';
 
+import { splitByKeyword } from '../keywordHighlight';
 import { getNoticeBadges, getReceiptLine, getRegionLine } from '../receipt';
 import type { NoticeBadge, NoticeListItem } from '../types';
 
@@ -17,6 +18,10 @@ interface AnnouncementCardProps {
   /** 응답의 기준 날짜(`asOf`). D-day를 이 날짜로 센다 */
   today: DateKey;
   onPress: (noticeId: string) => void;
+  /** 제목에서 강조할 검색어(검색 화면) */
+  highlightKeyword?: string;
+  /** 연회색 바탕 위에 놓는 테두리 없는 카드(검색 화면) */
+  isBorderless?: boolean;
 }
 
 /**
@@ -24,7 +29,13 @@ interface AnnouncementCardProps {
  * 단지 이미지·조회수·스크랩은 데이터가 없거나 보류라 그리지 않는다.
  * 판정 배지는 Figma에서 보류라 아직 그리지 않는다(-327 열린 질문 1).
  */
-export function AnnouncementCard({ notice, today, onPress }: AnnouncementCardProps) {
+export function AnnouncementCard({
+  notice,
+  today,
+  onPress,
+  highlightKeyword,
+  isBorderless = false,
+}: AnnouncementCardProps) {
   const badges = getNoticeBadges(notice, today);
   const metaItems = [
     notice.agency,
@@ -36,10 +47,24 @@ export function AnnouncementCard({ notice, today, onPress }: AnnouncementCardPro
     <Pressable
       accessibilityRole="link"
       onPress={() => onPress(notice.noticeId)}
-      style={({ pressed }) => [styles.container, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.container,
+        isBorderless && styles.borderless,
+        pressed && styles.pressed,
+      ]}
     >
       <View style={styles.text}>
-        <Text style={styles.title}>{notice.title}</Text>
+        <Text style={styles.title}>
+          {splitByKeyword(notice.title, highlightKeyword).map((part, index) =>
+            part.isMatch ? (
+              <Text key={index} style={styles.highlight}>
+                {part.text}
+              </Text>
+            ) : (
+              part.text
+            ),
+          )}
+        </Text>
         <Text style={styles.meta}>{metaItems.join(' · ')}</Text>
       </View>
       <Text style={styles.schedule}>{getReceiptLine(notice.receipt)}</Text>
@@ -85,8 +110,15 @@ const styles = StyleSheet.create({
     borderRadius: radius[16],
     backgroundColor: colors.surface,
   },
+  borderless: {
+    borderWidth: 0,
+  },
   pressed: {
     backgroundColor: colors.bgSubtle,
+  },
+  highlight: {
+    color: colors.textAccent,
+    backgroundColor: colors.bgInfo,
   },
   text: {
     gap: spacing[4],
