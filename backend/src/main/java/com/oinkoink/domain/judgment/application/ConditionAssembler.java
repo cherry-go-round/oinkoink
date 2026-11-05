@@ -33,6 +33,8 @@ final class ConditionAssembler {
     private static final Set<String> POST_APPLY_STAGES = Set.of("CONTRACT", "MOVE_IN");
     private static final String RANK = "RANK";
     private static final String NEEDS_INPUT = "NEEDS_INPUT";
+    private static final String NEEDS_REVIEW = "NEEDS_REVIEW";
+    private static final String USER_UNKNOWN = "USER_UNKNOWN";
     // 요청 세대원 표에 없는 id의 관계(-352)
     private static final String UNKNOWN_RELATION = "HOUSEHOLD_MEMBER";
     /** 엔진이 만드는 배우자의 세대원 id이자 관계 코드(-414 D3) */
@@ -43,10 +45,18 @@ final class ConditionAssembler {
 
     static List<AssessmentCondition> createConditions(Track track, JudgmentDetailRequest request,
         List<BaseDate> baseDates) {
+        return createConditions(track, request, baseDates, QuestionLinks.NONE);
+    }
+
+    /**
+     * @param links 빠진 칸·모름 칸 → 추가 질문 id(-309)
+     */
+    static List<AssessmentCondition> createConditions(Track track, JudgmentDetailRequest request,
+        List<BaseDate> baseDates, QuestionLinks links) {
         Map<String, String> relations = findRelations(request);
         return conditions(track).stream()
             .filter(condition -> !isPostApply(condition))
-            .map(condition -> createCondition(condition, relations, baseDates))
+            .map(condition -> createCondition(condition, relations, baseDates, links))
             .toList();
     }
 
@@ -72,8 +82,9 @@ final class ConditionAssembler {
     }
 
     private static AssessmentCondition createCondition(Condition condition, Map<String, String> relations,
-        List<BaseDate> baseDates) {
+        List<BaseDate> baseDates, QuestionLinks links) {
         Display display = display(condition);
+        LinkAction linkAction = createLinkAction(condition, links);
         return new AssessmentCondition(
             condition.ruleId(),
             scope(condition.scopeUnit()),
@@ -88,10 +99,24 @@ final class ConditionAssembler {
             causeMembers(display, relations),
             missingFields(condition, relations),
             condition.tags() == null ? List.of() : condition.tags(),
-            // 질문 id는 추가 질문 목록(-309)이 생기면 채운다. 조건마다 근거 조항이 1개 이상이라 나머지는 근거 보기다
-            NEEDS_INPUT.equals(condition.result()) ? LinkAction.input() : LinkAction.viewEvidence(),
-            null,
+            linkAction,
+            links.findCheckGuide(linkAction.questionIds()).orElse(null),
             evidenceCount(condition));
+    }
+
+    /**
+     * 입력 필요는 빠진 칸, 모름 때문의 확인 필요(USER_UNKNOWN)는 모름 칸의 질문을 연다(-309). 조건마다 근거 조항이
+     * 1개 이상이라 나머지는 근거 보기다.
+     */
+    private static LinkAction createLinkAction(Condition condition, QuestionLinks links) {
+        if (NEEDS_INPUT.equals(condition.result())) {
+            return links.createInput(condition.missingFields() == null ? List.of() : condition.missingFields());
+        }
+        if (NEEDS_REVIEW.equals(condition.result()) && USER_UNKNOWN.equals(condition.mainReason())
+            && condition.unknownFields() != null && !condition.unknownFields().isEmpty()) {
+            return links.createInput(condition.unknownFields());
+        }
+        return LinkAction.viewEvidence();
     }
 
     /**

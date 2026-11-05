@@ -189,6 +189,44 @@ public class JdbcNoticeTrackQuery implements NoticeTrackQuery {
     }
 
     @Override
+    public List<NoticeRegion> findRegions(long noticeVersionId, int ruleRevision) {
+        boolean unclear = jdbcClient.sql("""
+                select exists (
+                    select 1 from housing.recruitment_unit u
+                    left join housing.recruitment_unit_region l on l.recruit_unit_id = u.recruit_unit_id
+                    where u.notice_version_id = :noticeVersionId and u.rule_revision = :ruleRevision
+                        and (l.region_scope is null or l.region_scope <> 'REGIONAL'))
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .query(Boolean.class)
+            .single();
+        if (unclear) {
+            return List.of();
+        }
+        return jdbcClient.sql("""
+                select distinct r.region_code, r.province_code, r.parent_code, r.full_name, r.district_name,
+                       p.full_name as province_full_name
+                from housing.recruitment_unit u
+                join housing.recruitment_unit_region l on l.recruit_unit_id = u.recruit_unit_id
+                join housing.region r on r.region_code = l.region_code
+                join housing.region p on p.region_code = r.province_code
+                where u.notice_version_id = :noticeVersionId and u.rule_revision = :ruleRevision
+                order by r.region_code
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .query((rs, rowNum) -> new NoticeRegion(
+                Objects.requireNonNull(rs.getString("region_code")),
+                Objects.requireNonNull(rs.getString("province_code")),
+                rs.getString("parent_code"),
+                Objects.requireNonNull(rs.getString("full_name")),
+                Objects.requireNonNull(rs.getString("province_full_name")),
+                rs.getString("district_name")))
+            .list();
+    }
+
+    @Override
     public boolean isAnalysisFailed(long noticeVersionId) {
         return jdbcClient.sql("""
                 select processing_status

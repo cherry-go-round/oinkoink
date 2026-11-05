@@ -34,6 +34,14 @@ final class PointsAssembler {
      */
     static @Nullable Points createPoints(Track track, JudgmentDetailRequest request, Map<String, String> docLabels,
         Map<String, PointsRule> pointsRules) {
+        return createPoints(track, request, docLabels, pointsRules, QuestionLinks.NONE);
+    }
+
+    /**
+     * @param links 빠진 칸 → 추가 질문 id(-309)
+     */
+    static @Nullable Points createPoints(Track track, JudgmentDetailRequest request, Map<String, String> docLabels,
+        Map<String, PointsRule> pointsRules, QuestionLinks links) {
         var points = track.points();
         if (points == null || !points.applicable()) {
             return null;
@@ -44,14 +52,14 @@ final class PointsAssembler {
             points.totalKnown() == null ? 0 : points.totalKnown(),
             points.max(),
             (int) items.stream().filter(item -> UNDETERMINED.equals(item.state())).count(),
-            items.stream().map(item -> createItem(item, relations, docLabels, pointsRules)).toList());
+            items.stream().map(item -> createItem(item, relations, docLabels, pointsRules, links)).toList());
     }
 
     /**
      * 항목 id는 항목 코드다. 한 신청 구분에서 항목 코드는 하나라서다(순위별 규칙도 가점 기준 순위 하나만 남는다).
      */
     private static PointsItem createItem(PointItem item, Map<String, String> relations,
-        Map<String, String> docLabels, Map<String, PointsRule> pointsRules) {
+        Map<String, String> docLabels, Map<String, PointsRule> pointsRules, QuestionLinks links) {
         var missingFields = ConditionAssembler.splitMissingFields(orEmpty(item.missingFields()), relations)
             .stream()
             .distinct()
@@ -69,7 +77,7 @@ final class PointsAssembler {
             undetermined ? item.mainReason() : null,
             missingFields,
             orEmpty(item.proofDocRequirementIds()).stream().map(docLabels::get).filter(Objects::nonNull).toList(),
-            missingFields.isEmpty() ? LinkAction.viewEvidence() : LinkAction.input(),
+            missingFields.isEmpty() ? LinkAction.viewEvidence() : links.createInput(orEmpty(item.missingFields())),
             orEmpty(item.evidenceClauseIds()).size(),
             rules.stream().map(rule -> new PointsTier(rule.label(), rule.points())).distinct().toList(),
             rules.stream().map(PointsRule::exclusiveGroup).filter(Objects::nonNull).findFirst().orElse(null));

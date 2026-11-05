@@ -6,7 +6,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,8 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.BatchItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentBatchRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeContext;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper.RecordTarget;
@@ -32,6 +36,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordR
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
+import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 
@@ -59,6 +64,7 @@ public class NoticeJudgmentService {
     private final JudgmentTargetReader targetReader;
     private final AssessmentRecordMapper recordMapper;
     private final AssessmentRecordReuse recordReuse;
+    private final NoticeAnswerRepository noticeAnswerRepository;
     private final Clock clock;
 
     /**
@@ -66,7 +72,8 @@ public class NoticeJudgmentService {
      */
     public NoticeJudgmentService(MemberProfileSnapshotReader profileReader, JudgmentRequestFactory requestFactory,
         JudgmentClient judgmentClient, JudgmentTargetReader targetReader, AssessmentRecordRepository recordRepository,
-        AssessmentRecordMapper recordMapper, ReuseKeyCalculator reuseKeyCalculator, Clock clock,
+        AssessmentRecordMapper recordMapper, ReuseKeyCalculator reuseKeyCalculator,
+        NoticeAnswerRepository noticeAnswerRepository, Clock clock,
         @Value("${oinkoink.judgment.engine-version}") String engineVersion) {
         this.profileReader = profileReader;
         this.requestFactory = requestFactory;
@@ -75,6 +82,7 @@ public class NoticeJudgmentService {
         this.recordMapper = recordMapper;
         this.recordReuse = new AssessmentRecordReuse(recordRepository, recordMapper, reuseKeyCalculator, clock,
             engineVersion);
+        this.noticeAnswerRepository = noticeAnswerRepository;
         this.clock = clock;
     }
 
@@ -96,8 +104,11 @@ public class NoticeJudgmentService {
         }
 
         String myTrackId = targetReader.findMyTrackId(member.get().memberId(), notice.noticeId()).orElse(null);
+        NoticeAnswers noticeAnswers = NoticeAnswerRepository.toNoticeAnswers(
+            noticeAnswerRepository.findAnswers(member.get().memberId(), notice.noticeId(), notice.noticeVersionId()),
+            listPersonIds(profile.get()));
         JudgmentDetailRequest request = requestFactory.createDetailRequest(UUID.randomUUID().toString(),
-            profile.get(), requestFactory.createNoticeContext(noticeVersionId, myTrackId));
+            profile.get(), requestFactory.createNoticeContext(noticeVersionId, myTrackId, noticeAnswers));
         Optional<AssessmentRecord> reusable = recordReuse.findReusable(member.get(), notice, request);
         if (reusable.isPresent()) {
             JudgmentDetailResponse reused = recordMapper.toResponse(reusable.get());
@@ -177,9 +188,12 @@ public class NoticeJudgmentService {
         if (!enabled.isEmpty()) {
             Map<Long, String> myTrackIds = targetReader.findMyTrackIds(member.get().memberId(),
                 enabled.stream().map(JudgmentNoticeVersion::noticeId).distinct().toList());
+            Set<String> personIds = listPersonIds(profile.get());
             List<NoticeContext> items = enabled.stream()
                 .map(notice -> requestFactory.createNoticeContext(notice.sourceNoticeVersionId(),
-                    myTrackIds.get(notice.noticeId())))
+                    myTrackIds.get(notice.noticeId()), NoticeAnswerRepository.toNoticeAnswers(
+                        noticeAnswerRepository.findAnswers(member.get().memberId(), notice.noticeId(),
+                            notice.noticeVersionId()), personIds)))
                 .toList();
             JudgmentBatchRequest request = requestFactory.createBatchRequest(UUID.randomUUID().toString(),
                 profile.get(), items);
@@ -193,6 +207,10 @@ public class NoticeJudgmentService {
             .map(notice -> judged.getOrDefault(notice.sourceNoticeVersionId(),
                 NoticeJudgmentSummary.withoutResult(notice.sourceNoticeVersionId(), JudgmentStatus.NOT_SUPPORTED)))
             .toList();
+    }
+
+    private static Set<String> listPersonIds(ProfileSnapshot profile) {
+        return profile.members().stream().map(Member::memberId).collect(Collectors.toSet());
     }
 
     private static NoticeJudgmentSummary toSummary(String noticeVersionId, JudgmentResult<BatchItem> result) {

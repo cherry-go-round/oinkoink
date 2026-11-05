@@ -73,6 +73,12 @@ public interface NoticeTrackQuery {
     }
 
     /**
+     * 공고 버전·규칙 차수의 모집단위 지역(-309 추가 질문의 공고 지역 조건·문구). 전국 모집단위가 있거나 지역을 모르면
+     * 빈 목록이다(공고 지역을 특정할 수 없음).
+     */
+    List<NoticeRegion> findRegions(long noticeVersionId, int ruleRevision);
+
+    /**
      * @param noticeId 공고 내부 id
      * @param noticeVersionId 공고 버전 내부 id
      * @param sourceNoticeVersionId 추출 계약의 공고 버전 id(판정 요청에 쓰는 값)
@@ -120,5 +126,24 @@ public interface NoticeTrackQuery {
      * @param applyTrackId 신청 구분의 내부 id. 추출 계약의 신청 구분 id와 다르다
      */
     record TrackKey(int ruleRevision, long applyTrackId) {
+    }
+
+    /**
+     * 공고 지역 하나({@code housing.region}).
+     *
+     * @param regionCode 5자리 지역 코드
+     * @param provinceCode 그 시·도 코드
+     * @param parentCode 일반구면 상위 시 코드, 시·도 전체면 null
+     * @param fullName 전체 이름(「경기도 의정부시」)
+     * @param provinceFullName 시·도 전체 이름(「경기도」)
+     * @param districtName 시·군·구 이름. 시·도 전체면 null
+     */
+    record NoticeRegion(
+        String regionCode,
+        String provinceCode,
+        @Nullable String parentCode,
+        String fullName,
+        String provinceFullName,
+        @Nullable String districtName) {
     }
 }

@@ -56,6 +56,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordR
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
+import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.support.TestClocks;
@@ -107,7 +108,8 @@ class NoticeJudgmentServiceTest {
         when(recordRepository.findFirstByMemberIdAndNoticeIdOrderByAssessedAtDescAssessmentRecordIdDesc(anyLong(),
             anyLong())).thenReturn(Optional.empty());
         service = new NoticeJudgmentService(profileReader, new JudgmentRequestFactory(CLOCK), judgmentClient,
-            targetReader, recordRepository, new AssessmentRecordMapper(), new ReuseKeyCalculator(), CLOCK, "0.1.0");
+            targetReader, recordRepository, new AssessmentRecordMapper(), new ReuseKeyCalculator(),
+            mock(NoticeAnswerRepository.class), CLOCK, "0.1.0");
     }
 
     @Test

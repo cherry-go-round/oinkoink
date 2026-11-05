@@ -24,12 +24,14 @@ public class AssessmentConditionService {
     private final AssessmentRecordLookup recordLookup;
     private final NoticeTrackQuery noticeTrackQuery;
     private final JudgmentTargetReader targetReader;
+    private final QuestionResolverFactory questionResolverFactory;
 
     public AssessmentConditionService(AssessmentRecordLookup recordLookup, NoticeTrackQuery noticeTrackQuery,
-        JudgmentTargetReader targetReader) {
+        JudgmentTargetReader targetReader, QuestionResolverFactory questionResolverFactory) {
         this.recordLookup = recordLookup;
         this.noticeTrackQuery = noticeTrackQuery;
         this.targetReader = targetReader;
+        this.questionResolverFactory = questionResolverFactory;
     }
 
     /**
@@ -43,7 +45,9 @@ public class AssessmentConditionService {
             found.id().format(),
             createBasis(memberId, found, judged, baseDates),
             ConditionAssembler.createRankGroups(found.track()),
-            ConditionAssembler.createConditions(found.track(), found.request(), baseDates),
+            ConditionAssembler.createConditions(found.track(), found.request(), baseDates,
+                questionResolverFactory.createLinks(memberId, found.record().getNoticeId(),
+                    found.record().getNoticeVersionId(), found.record().getRuleRevision(), found.response())),
             ConditionAssembler.createPostApplyConditions(found.track()));
     }
 

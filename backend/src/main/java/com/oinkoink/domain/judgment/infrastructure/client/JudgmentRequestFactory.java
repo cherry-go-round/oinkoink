@@ -34,15 +34,25 @@ public class JudgmentRequestFactory {
     }
 
     /**
-     * 공고 하나의 선택값(-402 D4). 지금 저장된 값은 내 신청 구분(A6)뿐이라 나머지는 빈 값이다.
-     * 신청 상태·제출 단계(-186·-310), 신청 대상·배점 항목·공고 전용 답(-309)은 저장 API가 생기면 연결한다.
-     * 자가 확인 답은 없어졌다(-392).
+     * 공고 하나의 선택값(-402 D4). 공고 전용 답이 없는 공고다.
      *
      * @param myApplyTrackId 내가 지정한 신청 구분. 지정하지 않았으면 null
      */
     public NoticeContext createNoticeContext(String noticeVersionId, @Nullable String myApplyTrackId) {
+        return createNoticeContext(noticeVersionId, myApplyTrackId, NoticeAnswers.empty());
+    }
+
+    /**
+     * 공고 하나의 선택값. 저장된 값은 내 신청 구분(A6)과 이 공고 버전의 공고 전용 답(-309)이다.
+     * 신청 상태·제출 단계(-186·-310), 신청 대상·배점 항목은 저장 API가 생기면 연결한다. 자가 확인 답은 없어졌다(-392).
+     *
+     * @param myApplyTrackId 내가 지정한 신청 구분. 지정하지 않았으면 null
+     * @param noticeAnswers 이 공고 버전에서 답한 공고 전용 칸
+     */
+    public NoticeContext createNoticeContext(String noticeVersionId, @Nullable String myApplyTrackId,
+        NoticeAnswers noticeAnswers) {
         return new NoticeContext(noticeVersionId, myApplyTrackId, null, List.of(), List.of(), Map.of(),
-            NoticeAnswers.empty());
+            noticeAnswers);
     }
 
     public JudgmentDetailRequest createDetailRequest(String requestId, ProfileSnapshot profile, NoticeContext notice) {

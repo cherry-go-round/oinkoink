@@ -36,6 +36,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResp
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
+import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery;
@@ -65,6 +66,12 @@ class AssessmentConditionServiceTest {
     private NoticeTrackQuery noticeTrackQuery;
 
     @Autowired
+    private NoticeAnswerRepository noticeAnswerRepository;
+
+    @Autowired
+    private QuestionResolverFactory questionResolverFactory;
+
+    @Autowired
     private JudgmentTargetReader targetReader;
 
     @Autowired
@@ -90,7 +97,8 @@ class AssessmentConditionServiceTest {
         Clock clock = TestClocks.fixedAt(OCT_26);
         assessmentService = new NoticeAssessmentService(noticeTrackQuery, profileReader,
             new JudgmentRequestFactory(clock), judgmentClient, targetReader, recordRepository,
-            new AssessmentRecordMapper(), new ReuseKeyCalculator(), clock, "0.1.0");
+            new AssessmentRecordMapper(), new ReuseKeyCalculator(), noticeAnswerRepository,
+            questionResolverFactory, clock, "0.1.0");
         when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.Success<>(readU4Response()));
     }
 

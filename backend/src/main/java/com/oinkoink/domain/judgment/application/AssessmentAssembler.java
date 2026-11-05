@@ -53,6 +53,14 @@ final class AssessmentAssembler {
      */
     static List<AssessmentTrack> createTracks(JudgmentDetailResponse response, List<NoticeTrack> noticeTracks,
         @Nullable Long recordId, @Nullable String myTrackId) {
+        return createTracks(response, noticeTracks, recordId, myTrackId, QuestionLinks.NONE);
+    }
+
+    /**
+     * @param links 경로 식별 칸 → 추가 질문 id(-309)
+     */
+    static List<AssessmentTrack> createTracks(JudgmentDetailResponse response, List<NoticeTrack> noticeTracks,
+        @Nullable Long recordId, @Nullable String myTrackId, QuestionLinks links) {
         Map<String, NoticeTrack> byId = noticeTracks.stream()
             .collect(Collectors.toMap(NoticeTrack::trackId, Function.identity(), (first, second) -> first));
         List<BaseDate> baseDates = response.judged() == null || response.judged().baseDates() == null
@@ -60,7 +68,7 @@ final class AssessmentAssembler {
             : response.judged().baseDates();
         List<Track> tracks = response.tracks() == null ? List.of() : response.tracks();
         return tracks.stream()
-            .map(track -> createTrack(track, byId.get(track.applyTrackId()), baseDates, recordId, myTrackId))
+            .map(track -> createTrack(track, byId.get(track.applyTrackId()), baseDates, recordId, myTrackId, links))
             .toList();
     }
 
@@ -83,7 +91,7 @@ final class AssessmentAssembler {
     }
 
     private static AssessmentTrack createTrack(Track track, @Nullable NoticeTrack noticeTrack,
-        List<BaseDate> baseDates, @Nullable Long recordId, @Nullable String myTrackId) {
+        List<BaseDate> baseDates, @Nullable Long recordId, @Nullable String myTrackId, QuestionLinks links) {
         String trackId = track.applyTrackId();
         if (noticeTrack == null) {
             log.warn("공고 신청 구분을 찾지 못함. trackId={}", trackId);
@@ -103,7 +111,7 @@ final class AssessmentAssembler {
             NO_MATCH.equals(idStatus)
                 ? blockingConditions(trackId, applicantType, track.identification(), baseDates)
                 : List.of(),
-            NEED_USER_INFO.equals(idStatus) ? LinkAction.input() : null);
+            NEED_USER_INFO.equals(idStatus) ? links.createTrackInput(track) : null);
         return new AssessmentTrack(
             trackId,
             applicantType,

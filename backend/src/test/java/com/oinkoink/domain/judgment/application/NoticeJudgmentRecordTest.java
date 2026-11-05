@@ -42,6 +42,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResp
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
+import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.support.TestClocks;
@@ -74,6 +75,9 @@ class NoticeJudgmentRecordTest {
 
     @Autowired
     private JudgmentTargetReader targetReader;
+
+    @Autowired
+    private NoticeAnswerRepository noticeAnswerRepository;
 
     @Autowired
     private AssessmentRecordRepository recordRepository;
@@ -410,7 +414,8 @@ class NoticeJudgmentRecordTest {
     private NoticeJudgmentService serviceAt(Instant instant) {
         Clock clock = TestClocks.fixedAt(instant);
         return new NoticeJudgmentService(profileReader, new JudgmentRequestFactory(clock), judgmentClient,
-            targetReader, recordRepository, new AssessmentRecordMapper(), new ReuseKeyCalculator(), clock, "0.1.0");
+            targetReader, recordRepository, new AssessmentRecordMapper(), new ReuseKeyCalculator(),
+            noticeAnswerRepository, clock, "0.1.0");
     }
 
     /** 182 정답 U4-08(= -183 예시 01)의 응답에서 judged만 이 테스트의 공고 버전·규칙 차수·엔진 버전으로 바꾼다 */
