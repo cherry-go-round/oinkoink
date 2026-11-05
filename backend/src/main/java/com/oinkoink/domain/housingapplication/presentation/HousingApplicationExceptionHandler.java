@@ -17,7 +17,8 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * 신청 기록 API의 업무 예외를 HTTP 오류로 변환한다. 없는 공고는 판정·공고 상세 API와 같은 {@code NOTICE_NOT_FOUND}다.
  */
-@RestControllerAdvice(assignableTypes = HousingApplicationFormController.class)
+@RestControllerAdvice(assignableTypes = {HousingApplicationFormController.class,
+    NoticeMultipleApplicationController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class HousingApplicationExceptionHandler {
 

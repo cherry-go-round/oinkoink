@@ -112,7 +112,8 @@ public interface NoticeEvidenceApi {
         summary = "공고 근거(A8)",
         description = "사용자 판정과 무관한 공고 자체의 근거입니다. subjectType은 CONVERSION_RULE(subjectId=conversionRuleId)·"
             + "TRACK·SELECTION_METHOD(subjectId=trackId)·"
-            + "RENT_CONDITION(subjectId=A17 rentConditionId). 항상 현재 공고 버전입니다."
+            + "RENT_CONDITION(subjectId=A17 rentConditionId)·"
+            + "DUPLICATE_RESTRICTION(subjectId=B14 restrictionId). 항상 현재 공고 버전입니다."
     )
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -155,7 +156,7 @@ public interface NoticeEvidenceApi {
         @Pattern(regexp = ID_PATTERN)
         String noticeId,
         @Parameter(
-            description = "근거 대상 종류 TRACK·SELECTION_METHOD·RENT_CONDITION",
+            description = "근거 대상 종류 TRACK·SELECTION_METHOD·RENT_CONDITION·CONVERSION_RULE·DUPLICATE_RESTRICTION",
             example = "TRACK"
         )
         @RequestParam(name = "subjectType", required = false)

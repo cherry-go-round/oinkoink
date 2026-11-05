@@ -36,7 +36,8 @@ public class NoticeEvidenceService {
     /**
      * A8. 항상 현재 공고 버전의 근거다({@code isPreviousNotice: false}). 판정 기록이 없어도 열린다.
      *
-     * @param subjectType TRACK·SELECTION_METHOD(값은 trackId)·RENT_CONDITION(값은 A17 rentConditionId)
+     * @param subjectType TRACK·SELECTION_METHOD(값은 trackId)·RENT_CONDITION(값은 A17 rentConditionId)·
+     *     DUPLICATE_RESTRICTION(값은 B14 restrictionId)
      * @throws NoticeDetailNotFoundException 없는 공고
      * @throws InvalidEvidenceSubjectException 모르는 대상 종류이거나 대상 id 없음
      * @throws EvidenceSubjectNotFoundException 지금 공고 버전에 그 대상이 없음
@@ -44,8 +45,8 @@ public class NoticeEvidenceService {
     public EvidencesResponse getNoticeEvidences(String noticeId, String subjectType, @Nullable String subjectId) {
         NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
-        if (!List.of("TRACK", "SELECTION_METHOD", "RENT_CONDITION", "CONVERSION_RULE").contains(subjectType)
-            || subjectId == null || subjectId.isBlank()) {
+        if (!List.of("TRACK", "SELECTION_METHOD", "RENT_CONDITION", "CONVERSION_RULE", "DUPLICATE_RESTRICTION")
+            .contains(subjectType) || subjectId == null || subjectId.isBlank()) {
             throw new InvalidEvidenceSubjectException(subjectType);
         }
         Integer revision = version.ruleRevision();
@@ -91,6 +92,14 @@ public class NoticeEvidenceService {
                 .findFirst()
                 .orElseThrow(() -> new EvidenceSubjectNotFoundException(subjectType, subjectId))
                 .evidenceClauseIds();
+            case "DUPLICATE_RESTRICTION" -> {
+                List<String> clauseIds =
+                    evidenceQuery.findOwnerClauseIds(versionId, revision, "duplicate_restriction", subjectId);
+                if (clauseIds.isEmpty()) {
+                    throw new EvidenceSubjectNotFoundException(subjectType, subjectId);
+                }
+                yield clauseIds;
+            }
             default -> {
                 boolean exists = noticeQuery.findRentConditions(versionId, revision).stream()
                     .anyMatch(rent -> rent.rentConditionId().equals(subjectId));
