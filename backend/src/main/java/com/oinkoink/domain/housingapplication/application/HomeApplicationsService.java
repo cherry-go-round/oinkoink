@@ -2,7 +2,6 @@ package com.oinkoink.domain.housingapplication.application;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -34,7 +33,7 @@ public class HomeApplicationsService {
         var records = cards.findActiveCards(memberId);
         Set<Long> ids = records.stream().map(Card::id).collect(Collectors.toSet());
         Map<Long, MultipleApplicationNotice> warnings = findWarnings(memberId, ids);
-        return new HomeApplicationsResponse(OffsetDateTime.now(clock.withZone(ZoneId.of("Asia/Seoul"))),
+        return new HomeApplicationsResponse(OffsetDateTime.now(clock),
             records.stream().map(card -> toItem(memberId, card, warnings.get(card.id()))).toList());
     }
 

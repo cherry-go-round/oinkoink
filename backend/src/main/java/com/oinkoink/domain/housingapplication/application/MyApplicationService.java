@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 import org.jspecify.annotations.Nullable;
@@ -23,7 +22,6 @@ import com.oinkoink.domain.housingapplication.domain.NextScheduleRule;
 /** 내 신청 목록(B2)과 신청 상세(B3). */
 @Service
 public class MyApplicationService {
-    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final ApplicationCardQuery cards;
@@ -45,7 +43,7 @@ public class MyApplicationService {
      */
     public MyApplicationListResponse findApplications(long memberId, @Nullable ApplicationScope scope,
         @Nullable String noticeId) {
-        OffsetDateTime asOf = OffsetDateTime.now(clock.withZone(KST));
+        OffsetDateTime asOf = OffsetDateTime.now(clock);
         LocalDate today = asOf.toLocalDate();
         return new MyApplicationListResponse(asOf, cards.findCards(memberId, scope, noticeId).stream()
             .map(recorded -> toItem(memberId, recorded, today)).toList());

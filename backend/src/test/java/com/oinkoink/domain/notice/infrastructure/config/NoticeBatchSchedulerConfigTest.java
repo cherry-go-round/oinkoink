@@ -11,6 +11,7 @@ import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProc
 
 import com.oinkoink.domain.notice.application.NoticeBatchScheduler;
 import com.oinkoink.domain.notice.infrastructure.NoticeBatchClient;
+import com.oinkoink.global.config.ClockConfig;
 
 /**
  * 실제 application.yml 기본값으로 스케줄러가 꺼져 있는지, 켰을 때 등록되는지 본다.
@@ -19,7 +20,7 @@ class NoticeBatchSchedulerConfigTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
         .withInitializer(new ConfigDataApplicationContextInitializer())
-        .withUserConfiguration(NoticeBatchSchedulerConfig.class);
+        .withUserConfiguration(NoticeBatchSchedulerConfig.class, ClockConfig.class);
 
     @Test
     void isOffByDefault() {

@@ -6,12 +6,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.notice.application.FileUrlSigner.SignedUrl;
+import com.oinkoink.support.TestClocks;
 
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -23,7 +23,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
  */
 class S3FileUrlSignerTest {
 
-    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-03T01:00:00Z"), ZoneId.of("Asia/Seoul"));
+    private static final Clock CLOCK = TestClocks.fixedAt(Instant.parse("2026-11-03T01:00:00Z"));
 
     private final S3Presigner presigner = S3Presigner.builder()
         .region(Region.AP_NORTHEAST_2)

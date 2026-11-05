@@ -75,6 +75,7 @@ tasks.named('compileJava', JavaCompile) {
   options.errorprone {
     disableAllChecks = true
     error('NullAway')
+    error('JavaTimeDefaultTimeZone')
     option('NullAway:OnlyNullMarked', 'true')
     option('NullAway:CustomContractAnnotations', 'org.springframework.lang.Contract')
     option('NullAway:JSpecifyMode', 'true')
@@ -82,7 +83,11 @@ tasks.named('compileJava', JavaCompile) {
 }
 
 tasks.named('compileTestJava', JavaCompile) {
-  options.errorprone.enabled = false
+  // 테스트의 의도적인 null 입력은 허용하므로 NullAway 없이 시간대 검사만 켠다(ADR 0011)
+  options.errorprone {
+    disableAllChecks = true
+    error('JavaTimeDefaultTimeZone')
+  }
 }
 
 checkstyle {

@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -51,7 +50,7 @@ public class HomeScheduleService {
             || !known.contains(code))) {
             throw new InvalidNoticeFilterException();
         }
-        OffsetDateTime asOf = OffsetDateTime.now(clock.withZone(ZoneId.of("Asia/Seoul")));
+        OffsetDateTime asOf = OffsetDateTime.now(clock);
         Set<Long> mine = applications.findNoticeIds(memberId);
         List<Event> events = new ArrayList<>();
         for (var candidate : reader.findNotices(NoticeSearchQuery.empty())) {

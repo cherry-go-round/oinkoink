@@ -2,7 +2,6 @@ package com.oinkoink.domain.housingapplication.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -28,6 +27,7 @@ import com.oinkoink.domain.housingapplication.application.MultipleApplicationRev
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
+import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -59,7 +59,7 @@ class MultipleApplicationReviewIntegrationTest {
     @BeforeEach
     void setUp() {
         service = new MultipleApplicationReviewService(query,
-            Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC));
+            TestClocks.fixedAt(Instant.parse("2026-12-01T00:00:00Z")));
         jdbc.update("""
             update housing.notice_version set payload_json=payload_json ||
                 '{"product_key":"LH:YOUTH","schedule_pattern":"DOCS_FIRST","title":"제주 청년매입"}'
@@ -137,7 +137,7 @@ class MultipleApplicationReviewIntegrationTest {
     void uncertainScheduleDates(String status) {
         publishStandard(status, null);
         var future = new MultipleApplicationReviewService(query,
-            Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC));
+            TestClocks.fixedAt(Instant.parse("2030-01-01T00:00:00Z")));
         assertThat(future.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
             assertThat(result.guidance().message()).contains("발표 때까지").doesNotContain("결과 등록", "2030");
@@ -253,7 +253,7 @@ class MultipleApplicationReviewIntegrationTest {
         service.findForRecords(990001, IDS);
         service.findForNotice(990001, IDS, "N-SH428");
         var future = new MultipleApplicationReviewService(query,
-            Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC));
+            TestClocks.fixedAt(Instant.parse("2030-01-01T00:00:00Z")));
         assertThat(future.findForRecords(990001, IDS)).singleElement()
             .satisfies(result -> assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK));
         assertThat(snapshot()).isEqualTo(before);
@@ -303,8 +303,8 @@ class MultipleApplicationReviewIntegrationTest {
             assertThat(context.restrictions()).singleElement().satisfies(source ->
                 assertThat(source.rule().waitlistEnd()).isEqualTo(end)));
         for (int offset : List.of(-1, 0, 1)) {
-            var datedService = new MultipleApplicationReviewService(query, Clock.fixed(
-                end.plusDays(offset).atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
+            var datedService = new MultipleApplicationReviewService(query, TestClocks.fixedAt(
+                end.plusDays(offset).atStartOfDay(ZoneOffset.UTC).toInstant()));
             assertThat(datedService.findForRecords(990001, IDS)).singleElement().satisfies(result ->
                 assertThat(result.guidance().label()).isEqualTo(offset > 0
                     ? Label.STATUS_CHECK : Label.CURRENT_RESTRICTION));
@@ -415,7 +415,7 @@ class MultipleApplicationReviewIntegrationTest {
             assertThat(result.guidance().message()).contains("12.10", "서류제출").doesNotContain("12.18", "발표까지");
         });
         var after = new MultipleApplicationReviewService(query,
-            Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC));
+            TestClocks.fixedAt(Instant.parse("2026-12-11T00:00:00Z")));
         assertThat(after.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK);
             assertThat(result.guidance().message()).contains("서류제출", "상태 등록").doesNotContain("발표");

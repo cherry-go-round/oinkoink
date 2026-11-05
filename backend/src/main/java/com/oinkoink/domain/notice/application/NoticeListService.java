@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -42,7 +41,6 @@ import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
 public class NoticeListService {
 
     private static final int PAGE_SIZE = 20;
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final List<String> DISPLAY_TYPES = List.of("NATIONAL", "PERMANENT", "HAPPY", "INTEGRATED",
         "PURCHASE", "JEONSE_LEASE", "PUBLIC", "LONG_JEONSE");
     private static final List<String> RESULTS = List.of("ELIGIBLE", "INELIGIBLE", "NEEDS_INPUT", "NEEDS_REVIEW",
@@ -66,7 +64,7 @@ public class NoticeListService {
 
     public NoticePageResponse findPage(NoticeSearchQuery query, long memberId) {
         NoticeSearchQuery normalized = query.withRegions(reader.findRegionCodes(query.regions()));
-        OffsetDateTime asOf = OffsetDateTime.now(clock.withZone(SEOUL));
+        OffsetDateTime asOf = OffsetDateTime.now(clock);
         return NoticePageAssembler.toResponse(findPageData(normalized, memberId, asOf.toLocalDateTime()), asOf);
     }
 
@@ -76,7 +74,7 @@ public class NoticeListService {
             return new NoticeCountResponse(findNotices(normalized, memberId).totalElements());
         }
         validate(normalized);
-        List<Row> rows = findRows(normalized, LocalDateTime.now(clock.withZone(SEOUL)));
+        List<Row> rows = findRows(normalized, LocalDateTime.now(clock));
         return new NoticeCountResponse(filterByRegions(rows, normalized).size());
     }
 
@@ -88,7 +86,7 @@ public class NoticeListService {
         NoticeSearchQuery query = new NoticeSearchQuery("", List.of(), List.of(), List.of(), regions, List.of(),
             List.of(), List.of(), true, 0);
         validate(query);
-        List<Row> rows = filterByRegions(findRows(query, LocalDateTime.now(clock.withZone(SEOUL))), query);
+        List<Row> rows = filterByRegions(findRows(query, LocalDateTime.now(clock)), query);
         long upcoming = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.BEFORE_RECEIPT
             || row.receipt().status() == RecruitmentStatus.UNKNOWN).count();
         long open = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.RECEIVING).count();
@@ -99,7 +97,7 @@ public class NoticeListService {
     public NoticeFilterChoices findFilterChoices() {
         NoticeSearchQuery all = new NoticeSearchQuery("", List.of(), List.of(), List.of(), List.of(), List.of(),
             List.of(), List.of(), true, 0);
-        List<Row> rows = findRows(all, LocalDateTime.now(clock.withZone(SEOUL)));
+        List<Row> rows = findRows(all, LocalDateTime.now(clock));
         List<@Nullable String> displayTypes = rows.stream()
             .<@Nullable String>map(row -> row.notice().supply().displayType()).toList();
         List<String> applicants = rows.stream().flatMap(row -> row.notice().recruitment().applicants().stream())
@@ -110,7 +108,7 @@ public class NoticeListService {
     }
 
     public NoticeListResponse findNotices(NoticeSearchQuery query, @Nullable Long userId) {
-        return findPageData(query, userId, LocalDateTime.now(clock.withZone(SEOUL)));
+        return findPageData(query, userId, LocalDateTime.now(clock));
     }
 
     private NoticeListResponse findPageData(NoticeSearchQuery query, @Nullable Long userId, LocalDateTime now) {

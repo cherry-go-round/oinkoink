@@ -8,8 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -42,7 +42,8 @@ import com.oinkoink.support.TestcontainersConfiguration;
 @Transactional
 class NoticeListReaderTest {
 
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    @Autowired
+    private Clock clock;
 
     @Autowired
     private JdbcClient jdbc;
@@ -112,8 +113,8 @@ class NoticeListReaderTest {
                 insert into housing.notice_schedule(notice_version_id,rule_revision,natural_key,event,
                     date_status,date_value,end_date_value,payload_json,source_schedule_item_id)
                 values (:id,0,'apply','APPLY','FIXED',:start,:end,'{}','S-contract')
-                """).param("id", version).param("start", LocalDate.now(SEOUL).minusDays(1))
-            .param("end", LocalDate.now(SEOUL).plusDays(7)).update();
+                """).param("id", version).param("start", LocalDate.now(clock).minusDays(1))
+            .param("end", LocalDate.now(clock).plusDays(7)).update();
         activate(version);
         String token = "Bearer " + jwtProvider.issueAccessToken(987654L);
         mvc.perform(get("/api/notices").header("Authorization", token).header("X-User-Id", "minsu")
@@ -122,7 +123,7 @@ class NoticeListReaderTest {
             .andExpect(jsonPath("$.data.totalCount").value(1))
             .andExpect(jsonPath("$.data.items[0].receipt.status").value("OPEN"))
             .andExpect(jsonPath("$.data.items[0].receipt.start.time").isEmpty())
-            .andExpect(jsonPath("$.data.items[0].receipt.end.date").value(LocalDate.now(SEOUL).plusDays(7).toString()))
+            .andExpect(jsonPath("$.data.items[0].receipt.end.date").value(LocalDate.now(clock).plusDays(7).toString()))
             .andExpect(jsonPath("$.data.items[0].receipt.end.time").isEmpty())
             .andExpect(jsonPath("$.data.items[0].region.first.district").value("강남구"))
             .andExpect(jsonPath("$.data.items[0].totalUnits").value(12))
@@ -164,8 +165,8 @@ class NoticeListReaderTest {
                 insert into housing.notice_schedule(notice_version_id,rule_revision,natural_key,event,
                     date_status,date_value,end_date_value,end_time_value,payload_json,source_schedule_item_id)
                 values (:id,0,'apply','APPLY','FIXED',:start,:end,time '18:00','{}','S-closed')
-                """).param("id", version).param("start", LocalDate.now(SEOUL).minusDays(40))
-            .param("end", LocalDate.now(SEOUL).minusDays(daysAfterEnd)).update();
+                """).param("id", version).param("start", LocalDate.now(clock).minusDays(40))
+            .param("end", LocalDate.now(clock).minusDays(daysAfterEnd)).update();
         activate(version);
         String token = "Bearer " + jwtProvider.issueAccessToken(987654L);
         for (String region : List.of("11680", "11000")) {
@@ -437,7 +438,7 @@ class NoticeListReaderTest {
         long version = createNotice();
         addUnit(version, "seoul", "{\"sido\":\"서울\",\"sigungu\":\"강남구\"}");
         link(version);
-        LocalDate today = LocalDate.now(SEOUL);
+        LocalDate today = LocalDate.now(clock);
         jdbc.sql("""
                 insert into housing.notice_schedule(notice_version_id,rule_revision,natural_key,event,
                     date_status,date_value,end_date_value,payload_json,source_schedule_item_id)

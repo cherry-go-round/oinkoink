@@ -2,7 +2,6 @@ package com.oinkoink.domain.member.application;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +27,6 @@ import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileReposi
 @Service
 public class ProfileQueryService {
 
-    static final ZoneId KST = ZoneId.of("Asia/Seoul");
-
     private static final List<String> CATEGORIES = List.of(
         "BASIC", "STUDY_JOB", "MARRIAGE", "CHILDREN", "HOUSING", "INCOME_ASSETS", "WELFARE", "SUBSCRIPTION");
 
@@ -51,7 +48,7 @@ public class ProfileQueryService {
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(long memberId) {
-        LocalDate today = LocalDate.now(clock.withZone(KST));
+        LocalDate today = LocalDate.now(clock);
         StoredSection basic = findSection(memberId, ProfileSection.BASIC);
         List<StoredChild> storedChildren = profileRepository.findChildren(memberId);
         OnboardingProfile onboarding = OnboardingProfile.of(catalog, basic.answers(),

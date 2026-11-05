@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +20,7 @@ import com.oinkoink.domain.notice.application.NoticeQuery.RentAttachment;
 import com.oinkoink.domain.notice.application.NoticeQuery.RentCondition;
 import com.oinkoink.domain.notice.application.NoticeQuery.SupportingObjects;
 import com.oinkoink.domain.notice.application.RentConditionsResponse.Row;
+import com.oinkoink.support.TestClocks;
 
 /**
  * A17 정렬(나에게 맞는 행 → 모름 → 맞지 않는 행)과 해당 여부·모르는 칸 옮기기(-299). 판정 기록은 가짜다.
@@ -33,7 +33,7 @@ class NoticeDetailRentOrderTest {
     private final NoticeQuery noticeQuery = mock(NoticeQuery.class);
     private final RentApplicabilityService applicabilityService = mock(RentApplicabilityService.class);
     private final NoticeDetailService service = new NoticeDetailService(noticeQuery, mock(NoticeListService.class),
-        applicabilityService, Clock.systemUTC());
+        applicabilityService, TestClocks.DEFAULT);
 
     @Test
     void rowsThatApplyToMeComeFirstAndUnknownKeepsMissingFields() {

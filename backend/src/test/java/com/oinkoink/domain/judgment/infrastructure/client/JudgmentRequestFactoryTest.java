@@ -2,10 +2,8 @@ package com.oinkoink.domain.judgment.infrastructure.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +18,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeContext;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
+import com.oinkoink.support.TestClocks;
 
 /**
  * 요청 스냅샷 조립(-270 D27): 공고 값 우선, 모름·미입력 구분, 서울 날짜.
@@ -30,7 +29,7 @@ class JudgmentRequestFactoryTest {
     private static final Instant NEAR_MIDNIGHT = Instant.parse("2026-10-28T15:30:00Z");
 
     private final JudgmentRequestFactory factory = new JudgmentRequestFactory(
-        Clock.fixed(NEAR_MIDNIGHT, ZoneId.of("Asia/Seoul")));
+        TestClocks.fixedAt(NEAR_MIDNIGHT));
 
     private final Member parent = new Member("M-1", "PARENT", Map.of("monthly_income", 4000000), List.of(),
         List.of());

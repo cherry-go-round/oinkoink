@@ -3,7 +3,6 @@ package com.oinkoink.domain.notice.infrastructure;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -20,7 +19,6 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 public class S3FileUrlSigner implements FileUrlSigner {
 
     private static final Logger log = LoggerFactory.getLogger(S3FileUrlSigner.class);
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     private final S3Presigner presigner;
     private final String bucket;
@@ -45,7 +43,7 @@ public class S3FileUrlSigner implements FileUrlSigner {
         if (bucket.isBlank()) {
             return Optional.empty();
         }
-        OffsetDateTime signedAt = OffsetDateTime.now(clock.withZone(SEOUL));
+        OffsetDateTime signedAt = OffsetDateTime.now(clock);
         try {
             String url = presigner.presignGetObject(request -> request
                     .signatureDuration(ttl)

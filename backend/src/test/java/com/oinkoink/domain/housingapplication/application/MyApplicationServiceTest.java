@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -19,6 +18,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.MyApplicationListResponse.Item;
+import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 @SpringBootTest
@@ -44,7 +44,7 @@ class MyApplicationServiceTest {
 
     @BeforeEach
     void setUp() {
-        Clock today = Clock.fixed(Instant.parse("2026-11-04T00:30:00Z"), ZoneId.of("Asia/Seoul"));
+        Clock today = TestClocks.fixedAt(Instant.parse("2026-11-04T00:30:00Z"));
         service = new MyApplicationService(cards, submissions, parts, today);
     }
 

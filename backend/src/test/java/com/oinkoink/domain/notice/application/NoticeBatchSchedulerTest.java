@@ -16,6 +16,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 import com.oinkoink.domain.notice.infrastructure.NoticeBatchClient;
 import com.oinkoink.domain.notice.infrastructure.NoticeBatchClient.TriggerResult;
+import com.oinkoink.global.util.TimeZones;
+import com.oinkoink.support.TestClocks;
 
 /**
  * slot_key의 서울 날짜와 실행 시각 설정을 본다.
@@ -27,7 +29,7 @@ class NoticeBatchSchedulerTest {
     @Test
     void slotKeyUsesSeoulDate() {
         // UTC로는 11/3 20:00, 서울로는 11/4 05:00
-        Clock clock = Clock.fixed(Instant.parse("2026-11-03T20:00:00Z"), NoticeBatchScheduler.ZONE);
+        Clock clock = TestClocks.fixedAt(Instant.parse("2026-11-03T20:00:00Z"));
         when(client.triggerDailyBatch("DAILY:2026-11-04")).thenReturn(TriggerResult.ACCEPTED);
 
         new NoticeBatchScheduler(client, clock).triggerDailyBatch();
@@ -38,7 +40,7 @@ class NoticeBatchSchedulerTest {
     @ParameterizedTest
     @EnumSource(TriggerResult.class)
     void handlesEveryResultWithoutException(TriggerResult result) {
-        Clock clock = Clock.fixed(Instant.parse("2026-11-03T20:00:00Z"), NoticeBatchScheduler.ZONE);
+        Clock clock = TestClocks.fixedAt(Instant.parse("2026-11-03T20:00:00Z"));
         when(client.triggerDailyBatch("DAILY:2026-11-04")).thenReturn(result);
 
         new NoticeBatchScheduler(client, clock).triggerDailyBatch();
@@ -53,7 +55,7 @@ class NoticeBatchSchedulerTest {
         Scheduled scheduled = method.getAnnotation(Scheduled.class);
 
         assertThat(scheduled.cron()).isEqualTo("${oinkoink.notice-batch.cron}");
-        assertThat(scheduled.zone()).isEqualTo(NoticeBatchScheduler.ZONE.getId());
+        assertThat(scheduled.zone()).isEqualTo(TimeZones.KST_ID);
     }
 
 }

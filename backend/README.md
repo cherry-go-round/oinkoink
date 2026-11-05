@@ -127,7 +127,7 @@ Spring 메서드를 재정의할 때는 해당 Spring 버전의 인자·반환�
 
 `./gradlew compileJava`가 Error Prone의 NullAway를 실행한다. 전체 검사는 기존대로 `./gradlew build`를 쓴다(Windows는 `.\gradlew.bat`). 기존 CI의 assemble/test도 main 컴파일을 통해 같은 검사를 실행한다. 일반 javac나 애너테이션만으로 null 오류가 차단되는 것은 아니다.
 
-검사는 `@NullMarked`를 표시한 패키지의 main 코드만 분석한다. 테스트 컴파일에서는 Error Prone을 끄므로 테스트의 의도적인 null 입력은 허용된다. 검사 조합의 버전과 옵션은 `build.gradle`에 있다.
+검사는 `@NullMarked`를 표시한 패키지의 main 코드만 분석한다. 테스트 컴파일에서는 NullAway를 끄므로 테스트의 의도적인 null 입력은 허용된다. 시간대 없는 `now()`를 막는 `JavaTimeDefaultTimeZone`만 main·test 컴파일에서 함께 실행한다([ADR 0011](docs/adr/0011-java-time-default-zone-check.md)). 검사 조합의 버전과 옵션은 `build.gradle`에 있다.
 
 JPA Entity와 외부 계약 DTO 패키지는 표시하지 않았다. 미표시 코드 본문과 외부 데이터의 실제 내용은 이 분석만으로 보장하지 않는다. 외부 DTO의 null 허용 선언이 없는 값은 분석기가 non-null로 가정할 수 있으므로 기존 경계 검증과 회귀 테스트가 필요하다. 후속 확장은 생성·복원·역직렬화 계약과 호출자까지 조사해 패키지 단위로 진행한다.
 
