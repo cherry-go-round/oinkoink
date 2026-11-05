@@ -2,6 +2,7 @@
 // 새 엔드포인트를 mock으로 쓰려면 JSON 파일(또는 응답을 만드는 함수)을 두고 아래 표에 한 줄 더한다.
 
 import {
+  applyMockAnswersToAnalysis,
   findMockConditions,
   findMockDepositConversion,
   findMockFileAccess,
@@ -32,6 +33,19 @@ import {
   mockTokens,
 } from '@/features/auth/mocks';
 import type { KakaoLoginRequest } from '@/features/auth/types';
+import {
+  addMockChild,
+  addMockHouseholdMember,
+  deleteMockHouseholdMember,
+  findMockAdditionalQuestions,
+  saveMockAnswer,
+  updateMockHouseholdMember,
+} from '@/features/additionalQuestions/mocks';
+import type {
+  ChildAddRequest,
+  HouseholdMemberRequest,
+  SaveAnswerRequest,
+} from '@/features/additionalQuestions/types';
 import { findMockEvidenceFileAccess, findMockEvidences } from '@/features/evidence/mocks';
 import {
   completeMockOnboarding,
@@ -96,6 +110,41 @@ const MOCK_ROUTES: MockRoute[] = [
     data: () => completeMockOnboarding(),
   },
   { method: 'GET', pattern: '/members/me/profile', data: () => getMockProfile() },
+  // 추가 질문 A22~A27(features/additionalQuestions/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
+  {
+    method: 'GET',
+    pattern: '/me/notices/:noticeId/additional-questions',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockAdditionalQuestions(query),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/notices/:noticeId/additional-questions/:questionId/answer',
+    data: ({ questionId }: Record<string, string>, body: unknown) =>
+      saveMockAnswer(questionId, body as SaveAnswerRequest),
+  },
+  {
+    method: 'POST',
+    pattern: '/me/household-members',
+    data: (_params: Record<string, string>, body: unknown) =>
+      addMockHouseholdMember(body as HouseholdMemberRequest),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/household-members/:memberId',
+    data: ({ memberId }: Record<string, string>, body: unknown) =>
+      updateMockHouseholdMember(memberId, body as HouseholdMemberRequest),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/household-members/:memberId',
+    data: ({ memberId }: Record<string, string>) => deleteMockHouseholdMember(memberId),
+  },
+  {
+    method: 'POST',
+    pattern: '/me/children',
+    data: (_params: Record<string, string>, body: unknown) => addMockChild(body as ChildAddRequest),
+  },
   // 홈 A20~A22. 내 공고는 기본 시나리오로 답한다(다른 시나리오는 화면의 개발용 칩이 바로 쓴다).
   { method: 'GET', pattern: '/me/home/notice-counts', data: mockNoticeCounts },
   {
@@ -171,12 +220,12 @@ const MOCK_ROUTES: MockRoute[] = [
   {
     method: 'GET',
     pattern: '/me/notices/:noticeId/assessment',
-    data: mockAnalysisScenarios.ready.analysis,
+    data: () => applyMockAnswersToAnalysis(mockAnalysisScenarios.ready.analysis),
   },
   {
     method: 'POST',
     pattern: '/me/notices/:noticeId/assessment',
-    data: mockAnalysisScenarios.ready.analysis,
+    data: () => applyMockAnswersToAnalysis(mockAnalysisScenarios.ready.analysis),
   },
   {
     method: 'GET',

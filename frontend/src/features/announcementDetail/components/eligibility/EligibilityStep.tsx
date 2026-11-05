@@ -6,7 +6,12 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { CONDITION_BADGES, getConditionName, getEligibilityStepCopy } from '../../labels';
+import {
+  CONDITION_BADGES,
+  getConditionName,
+  getEligibilityStepCopy,
+  hasInputQuestions,
+} from '../../labels';
 import type { ConditionsResponse, EligibilityCondition, TrackResult } from '../../types';
 import { InputButton } from '../InputButton';
 import { JourneyStep } from '../journey/JourneyStep';
@@ -63,7 +68,7 @@ export function EligibilityStep({
       {commonConditions.length > 0 ? (
         <View style={styles.list}>
           {listedConditions.map((condition) =>
-            condition.result === 'NEEDS_INPUT' ? (
+            hasInputQuestions(condition.linkAction) ? (
               <ConditionRow
                 key={condition.conditionId}
                 name={getConditionName(condition)}

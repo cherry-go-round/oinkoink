@@ -1,11 +1,18 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Badge } from '@/components/Badge';
 import { colors } from '@/theme/colors';
 import type { EvidenceTarget } from '@/features/evidence/types';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getComparisonText, getConditionName, getTrackName } from '../labels';
+import {
+  CONDITION_BADGES,
+  getComparisonText,
+  getConditionName,
+  getTrackName,
+  hasInputQuestions,
+} from '../labels';
 import { InputButton } from './InputButton';
 import type { AnalysisTrack } from '../types';
 
@@ -58,8 +65,11 @@ export function TrackIdentificationBlock({
           <Text style={styles.result}>이 유형에 해당하는지 아직 몰라요</Text>
           <View style={styles.list}>
             <Text style={styles.rowName}>유형 확인에 필요한 정보</Text>
-            {/* TODO(4.4): 추가 질문 시트가 생기면 linkAction.questionIds로 연다. */}
-            <InputButton onPress={onInputPress} />
+            {hasInputQuestions(track.trackResult.linkAction) ? (
+              <InputButton onPress={onInputPress} />
+            ) : (
+              <Badge label={CONDITION_BADGES.NEEDS_INPUT.label} tone="info" />
+            )}
           </View>
           <Text style={styles.locked}>유형을 확인해야 순위와 가점을 볼 수 있어요.</Text>
         </View>
