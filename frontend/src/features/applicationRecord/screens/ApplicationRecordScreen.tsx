@@ -1,0 +1,214 @@
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ErrorState } from '@/components/ErrorState';
+import { colors } from '@/theme/colors';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
+import { textStyles } from '@/theme/typography';
+
+import { CurrentStatusStep } from '../components/CurrentStatusStep';
+import { ManualConfirmStep, ManualInputStep } from '../components/ManualNoticeSteps';
+import { NoticeSearchStep } from '../components/NoticeSearchStep';
+import { RecordConfirmStep } from '../components/RecordConfirmStep';
+import { RecordItemStep } from '../components/RecordItemStep';
+import { getStepProgress } from '../flow';
+import { useApplicationRecordFlow } from '../hooks/useApplicationRecordFlow';
+
+function exitFlow() {
+  // 주소로 바로 들어온 경우(웹 새로고침 등)에는 돌아갈 화면이 없어 신청 관리로 보낸다.
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace('/applications');
+  }
+}
+
+function goToApplications() {
+  // TODO(S15P31A303-208): 등록 뒤 07-6 신청 상세로 보낸다.
+  router.replace('/applications');
+}
+
+/**
+ * 신청 기록 등록(07-3). 주소에 `noticeId`가 있으면 공고를 고정하고 ①을 건너뛴다.
+ * 값은 「등록하기」 때 한 번에 보내므로 단계를 라우트로 나누지 않고 한 화면 안에서 바꾼다.
+ */
+export function ApplicationRecordScreen() {
+  const { noticeId } = useLocalSearchParams<{ noticeId?: string }>();
+  const flow = useApplicationRecordFlow(noticeId ?? null, exitFlow, goToApplications);
+
+  // Android 뒤로 가기도 이전 단계로 간다. 등록 시 최신 goBack을 부르도록 ref로 둔다.
+  const goBackRef = useRef(flow.goBack);
+  useEffect(() => {
+    goBackRef.current = flow.goBack;
+  });
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      goBackRef.current();
+      return true;
+    });
+    return () => subscription.remove();
+  }, []);
+
+  function getTitle(): string {
+    if (flow.step === 'manualInput') {
+      return '신청 기록 · 직접 입력 · 1/2';
+    }
+    if (flow.step === 'manualConfirm') {
+      return '신청 기록 · 직접 입력 · 2/2';
+    }
+    const { current, total } = getStepProgress(flow.step, flow.isNoticeFixed, flow.isItemsSkipped);
+    return `신청 기록 · ${current}/${total}`;
+  }
+
+  function renderStep() {
+    if (flow.step === 'search') {
+      return (
+        <NoticeSearchStep
+          input={flow.searchInput}
+          onInputChange={flow.setSearchInput}
+          keyword={flow.searchKeyword}
+          onKeywordChange={flow.setSearchKeyword}
+          pickedNotice={flow.pickedNotice}
+          onNoticePick={flow.pickNotice}
+          onManualPress={() => flow.setStep('manualInput')}
+          onNextPress={() => flow.setStep('items')}
+        />
+      );
+    }
+    if (flow.step === 'manualInput') {
+      return (
+        <ManualInputStep
+          input={flow.manualInput}
+          onInputChange={flow.setManualInput}
+          onNextPress={() => flow.setStep('manualConfirm')}
+        />
+      );
+    }
+    if (flow.step === 'manualConfirm') {
+      return flow.manualInput.statusChoice ? (
+        <ManualConfirmStep
+          input={flow.manualInput}
+          statusChoice={flow.manualInput.statusChoice}
+          isRegistering={flow.manualMutation.isPending}
+          isRegisterFailed={flow.manualMutation.isError}
+          onRegisterPress={flow.registerManualRecord}
+        />
+      ) : null;
+    }
+    if (flow.formQuery.isError) {
+      return <ErrorState error={flow.formQuery.error} onRetryPress={flow.formQuery.refetch} />;
+    }
+    if (!flow.form || !flow.answers) {
+      return <ActivityIndicator color={colors.textAccent} style={styles.loading} />;
+    }
+    if (flow.step === 'items') {
+      return (
+        <RecordItemStep
+          form={flow.form}
+          answers={flow.answers}
+          onAnswerChange={flow.changeAnswer}
+          onNextPress={() => flow.setStep('status')}
+        />
+      );
+    }
+    if (flow.step === 'status') {
+      return (
+        <CurrentStatusStep
+          statusFlow={flow.form.statusFlow}
+          statusChoice={flow.statusChoice}
+          onStatusChoiceChange={flow.setStatusChoice}
+          onNextPress={() => flow.setStep('confirm')}
+        />
+      );
+    }
+    return flow.statusChoice ? (
+      <RecordConfirmStep
+        form={flow.form}
+        answers={flow.answers}
+        statusChoice={flow.statusChoice}
+        hasActiveRecord={flow.hasActiveRecord}
+        duplicateRecords={flow.duplicateRecords}
+        isDuplicateAccepted={flow.isDuplicateAccepted}
+        onDuplicateAccept={() => flow.setIsDuplicateAccepted(true)}
+        onExistingRecordPress={goToApplications}
+        isRegistering={flow.linkedMutation.isPending}
+        isRegisterFailed={flow.linkedMutation.isError}
+        onRegisterPress={flow.registerLinkedRecord}
+      />
+    ) : null;
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.topBar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="뒤로 가기"
+          onPress={flow.goBack}
+          style={styles.backButton}
+        >
+          <Image source={require('@/assets/icons/back.svg')} style={styles.backIcon} />
+        </Pressable>
+        <Text style={styles.topBarTitle} numberOfLines={1}>
+          {getTitle()}
+        </Text>
+        <View style={styles.backButton} />
+      </View>
+      <KeyboardAvoidingView
+        style={styles.body}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {renderStep()}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.surface,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: sizes.topAppBarHeight,
+    paddingHorizontal: spacing[12],
+  },
+  backButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: sizes.iconButton,
+    height: sizes.iconButton,
+    borderRadius: radius.full,
+    padding: fineSpacing[6],
+  },
+  backIcon: {
+    width: sizes.iconLarge,
+    height: sizes.iconLarge,
+  },
+  topBarTitle: {
+    ...textStyles.label13Medium,
+    flex: 1,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  body: {
+    flex: 1,
+  },
+  loading: {
+    flex: 1,
+  },
+});

@@ -46,6 +46,12 @@ import type {
   HouseholdMemberRequest,
   SaveAnswerRequest,
 } from '@/features/additionalQuestions/types';
+import {
+  findMockApplicationForm,
+  mockActiveRecords,
+  mockRecordCreated,
+  searchMockApplicationNotices,
+} from '@/features/applicationRecord/mocks';
 import { findMockEvidenceFileAccess, findMockEvidences } from '@/features/evidence/mocks';
 import {
   completeMockOnboarding,
@@ -110,6 +116,21 @@ const MOCK_ROUTES: MockRoute[] = [
     data: () => completeMockOnboarding(),
   },
   { method: 'GET', pattern: '/members/me/profile', data: () => getMockProfile() },
+  // 신청 기록 등록 B2·B8~B11(features/applicationRecord/mocks.ts). 기록은 저장하지 않는다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/notice-search',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      searchMockApplicationNotices(getQueryText(query, 'q') ?? ''),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/notices/:noticeId/housing-application-form',
+    data: ({ noticeId }: Record<string, string>) => findMockApplicationForm(noticeId),
+  },
+  { method: 'GET', pattern: '/me/housing-applications', data: mockActiveRecords },
+  { method: 'POST', pattern: '/me/housing-applications', data: mockRecordCreated },
+  { method: 'POST', pattern: '/me/housing-applications/manual', data: mockRecordCreated },
   // 추가 질문 A22~A27(features/additionalQuestions/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
   {
     method: 'GET',
