@@ -36,7 +36,13 @@ export default function TabsLayout() {
             const event =
               route &&
               navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!event?.defaultPrevented) {
+            if (event?.defaultPrevented) {
+              return;
+            }
+            // 탭이 가진 파라미터(공고 목록의 `status` 등)를 그대로 넘겨, 다른 탭에서 돌아와도 보던 상태로 연다.
+            if (route?.params) {
+              navigation.navigate(route.name, route.params);
+            } else {
               router.navigate(TAB_HREFS[tab]);
             }
           }}
