@@ -51,10 +51,7 @@ from oinkoink_ai.judgment.evaluate import (
 )
 from oinkoink_ai.judgment.gate import find_gate_response
 from oinkoink_ai.judgment.identify import identify_track
-from oinkoink_ai.judgment.legacy_fields import (
-    replace_legacy_request_fields,
-    replace_legacy_rule_fields,
-)
+from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
 from oinkoink_ai.judgment.operands import to_date
 from oinkoink_ai.judgment.points import build_points
 from oinkoink_ai.judgment.rank import build_rank
@@ -63,7 +60,7 @@ from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-ENGINE_VERSION = "0.5.0"
+ENGINE_VERSION = "0.5.1"
 
 
 @dataclass(frozen=True)
@@ -90,9 +87,8 @@ def judge(bundle: NoticeBundle, request: DetailRequest) -> DetailResponse:
         return gated
     if bundle.extraction is None:
         raise ValueError(f"{bundle.head.notice_version_id}: 아는 스키마 버전인데 추출 결과가 없다")
-    # 옛 칸 이름 규칙·요청을 카탈로그 이름으로 읽는다(-414 D1·D2, 임시)
+    # 옛 칸 이름 규칙을 카탈로그 이름으로 읽는다(-414 D1, 임시). 요청은 카탈로그 이름만 온다(-402)
     extraction = replace_legacy_rule_fields(bundle.extraction)
-    request = replace_legacy_request_fields(request)
     ctx = JudgmentContext.create(extraction, request)
     track_ids = [t.apply_track_id for t in extraction.apply_track]
     # 이 공고 버전에 없는 경로 id면 지정 없음으로 계산한다(D30)

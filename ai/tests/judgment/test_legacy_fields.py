@@ -1,18 +1,16 @@
-"""옛 칸 이름 → 카탈로그 식별자 변환(S15P31A303-414 D1·D2). 임시 변환이라 -415·-402 뒤 지운다."""
+"""옛 칸 이름 규칙 → 카탈로그 식별자 변환(S15P31A303-414 D1). 임시 변환이라 -415 재추출 뒤 지운다.
+
+요청 쪽 변환(D2)은 -402에서 지웠다.
+"""
 
 import json
-from datetime import date
 from pathlib import Path
 from typing import Any
 
 from pydantic import TypeAdapter
 
-from oinkoink_ai.judgment import DetailRequest
 from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX
-from oinkoink_ai.judgment.legacy_fields import (
-    replace_legacy_request_fields,
-    replace_legacy_rule_fields,
-)
+from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
 from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.expr import Expr
 
@@ -119,77 +117,3 @@ def test_catalog_names_are_left_alone() -> None:
     sample["rule"][0]["condition"] = is_true("is_university_student")
     extraction = ExtractionResult.model_validate(sample)
     assert replace_legacy_rule_fields(extraction).rule[0] is extraction.rule[0]
-
-
-# ---- 요청 쪽(D2) -----------------------------------------------------------
-
-
-def make_request(
-    facts: dict, unknown: list[str] | None = None, members: list | None = None
-) -> DetailRequest:
-    return DetailRequest.model_validate(
-        {
-            "request_id": "R",
-            "judge_date": date(2026, 11, 5).isoformat(),
-            "notice_version_id": "NV-T-1",
-            "person": {
-                "profile_version": 1,
-                "facts": facts,
-                "unknown_fields": unknown or [],
-                "members": members or [],
-                "history": {"state": "NONE"},
-            },
-        }
-    )
-
-
-def test_request_old_names_are_replaced() -> None:
-    request = make_request(
-        {"monthly_income": 1, "study_work_status": "JOB_SEEKER", "is_married": True},
-        unknown=["total_asset", "study_work_status"],
-        members=[
-            {
-                "member_id": "M1",
-                "relation": "PARENT",
-                "facts": {"same_registry": True, "total_asset": 2},
-            }
-        ],
-    )
-    person = replace_legacy_request_fields(request).person
-
-    assert person.facts == {
-        "study_work_status": "JOB_SEEKER",
-        "is_married": True,
-        "applicant_monthly_income": 1,
-        "is_university_student": False,
-        "is_job_seeker": True,
-        "is_married_or_engaged": True,
-        "is_engaged": False,
-    }
-    assert person.unknown_fields == [
-        "applicant_total_assets",
-        "is_university_student",
-        "is_job_seeker",
-    ]
-    assert person.members[0].facts == {"is_resident_together": True, "total_assets": 2}
-
-
-def test_request_catalog_names_win_and_engaged() -> None:
-    """이미 카탈로그 이름으로 온 값은 그대로 둔다. 예비부부(ENGAGED)는 기혼·예비혼 + 예비혼이다."""
-    request = make_request({"owns_house_self": True, "owns_house": False, "family_type": "ENGAGED"})
-    facts = replace_legacy_request_fields(request).person.facts
-    assert facts["owns_house"] is False
-    assert (facts["is_married_or_engaged"], facts["is_engaged"]) == (True, True)
-
-
-def test_request_family_type_single_parent() -> None:
-    facts = replace_legacy_request_fields(
-        make_request({"family_type": "SINGLE_PARENT"})
-    ).person.facts
-    assert (facts["is_married_or_engaged"], facts["is_single_parent"]) == (False, True)
-    assert "is_engaged" not in facts
-
-
-def test_request_without_old_names_is_unchanged() -> None:
-    request = make_request({"applicant_monthly_income": 1, "is_married_or_engaged": False})
-    assert replace_legacy_request_fields(request) is request
