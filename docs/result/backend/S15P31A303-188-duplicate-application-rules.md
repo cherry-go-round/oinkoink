@@ -61,8 +61,9 @@
 | 추가 요구 구현 후 `.\gradlew.bat build` | 934개 테스트 성공, 실패·건너뜀 없음. NullAway·Checkstyle 포함. 빌드 도중 하위 유형 fallback 테스트 픽스처를 더 엄격히 보완해 아래에서 별도 검증했다. |
 | 보강 후 `.\gradlew.bat test --tests "*MultipleApplicationReviewIntegrationTest.missingSupplyTypeUsesOriginalTitle" checkstyleTest` | 성공. 지역 정보가 있는 상태에서 하위 유형만 없는 경우 원문 제목을 반환한다. |
 | 지역 제한 라벨 수정 후 `.\gradlew.bat build` | 전체 936개 테스트 성공, 실패·건너뜀 없음. NullAway·Checkstyle 포함 |
+| 최신 `develop` 반영 후 `.\gradlew.bat build` | 성공. 컴파일·전체 테스트·NullAway·Checkstyle 포함, 10개 작업 실행 |
 
-- 최신 기준 브랜치: 작업 시작 시 `git fetch origin` 성공, `origin/develop`의 `fa5db91`에서 분리했다. 변경 후 임시 커밋·stash·rebase는 수행하지 않았다.
+- 최신 기준 브랜치: `git fetch origin` 후 `origin/develop`의 `36af8ae`에 rebase했다. 기존 377 브랜치는 rebase 전 코어 커밋을 병합했으므로 후속 통합 시 이력 관계를 확인한다.
 - 초기 Gradle 실행은 샌드박스의 사용자 캐시 쓰기 제한으로 실패해 승인된 실행으로 재시도했다. Docker/Testcontainers PostgreSQL에서 DB 테스트를 실제 실행했다.
 - 운영 데이터·186 쓰기 API·FE 화면 검증은 실행하지 않았다. 이번 범위가 아니다.
 
@@ -75,18 +76,4 @@
 - 지역 제한 라벨: 지역 범위를 비교하지 않는 현재 제한은 `STATUS_CHECK`와 적용 지역 확인 문구를 사용한다. 제출 전 `FUTURE_IMPACT`와 지역 범위 없는 원문 충돌의 상태별 라벨은 유지한다. 제출 후·예비·당첨 테스트 3건이 수정 전 실패한 것을 확인하고 구현 후 중복신청 테스트와 Checkstyle을 통과했다.
 - 데이터 한계: 현재 추출 코드가 `schedule_pattern`을 채우지 않아 실제 DOCS_AT_APPLY 공고의 신청 완료 예외는 데이터 보완 전 적용되지 않을 수 있다. 확정되지 않은 절차를 추측해 신청 불가로 만들지 않는다.
 - 후속: 376 홈/기록 카드 조립과 실패 정책, 377 공고 상세 안내·정렬·전체 건수·근거 HTTP 계약, 186 실제 상태·제출 쓰기부터 이어지는 연동 검증.
-- 전달 상태: 188 코어 `90f9779`와 안내 기준·공고명 보완 `78a6667`은 로컬 커밋이다. 지역 제한 라벨 보완은 미커밋이다. push·MR·머지는 확인되지 않았다. 사용자의 기존 `docs/api/S15P31A303-375-frontend-handoff.md`는 수정하지 않았다.
-
-### 제안 커밋
-
-메시지: `fix: [S15P31A303-188] 지역 제한 안내 라벨 보완`
-
-승인 후 아래 파일만 개별 경로로 add한다.
-
-```text
-backend/src/main/java/com/oinkoink/domain/housingapplication/domain/MultipleApplicationRule.java
-backend/src/test/java/com/oinkoink/domain/housingapplication/infrastructure/MultipleApplicationReviewIntegrationTest.java
-docs/api/S15P31A303-188-duplicate-application-contract.md
-docs/plan/backend/S15P31A303-188-duplicate-application-rules.md
-docs/result/backend/S15P31A303-188-duplicate-application-rules.md
-```
+- 전달 상태: 이 문서 작성 시점에 코어 구현, 안내 기준·공고명 보완, 지역 제한 라벨 보완을 로컬에 커밋했고, push·MR·머지는 확인되지 않았다. 사용자의 기존 `docs/api/S15P31A303-375-frontend-handoff.md`는 수정하지 않았다.
