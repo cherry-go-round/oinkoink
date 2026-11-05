@@ -2,8 +2,10 @@ package com.oinkoink.domain.member.application;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -12,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.oinkoink.domain.member.application.dto.request.OnboardingStepRequest;
 import com.oinkoink.domain.member.application.dto.request.OnboardingStepRequest.ChildInput;
 import com.oinkoink.domain.member.application.dto.response.ProfileResponse;
+import com.oinkoink.domain.member.domain.profile.ChildListChange;
 import com.oinkoink.domain.member.domain.profile.ChildProfile;
 import com.oinkoink.domain.member.domain.profile.OnboardingProfile;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
@@ -23,10 +26,12 @@ import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileReposi
 
 /**
  * 온보딩 단계 저장·완료(명세 U1·U2). 저장 순서: 검사·후속 상태 다시 계산(도메인) → 바뀐 표만 저장 →
- * 실제로 바뀌었으면 입력 버전 +1 한 번. 저장할 때 판정은 돌리지 않는다.
+ * 관계별 인원에 세대원 행 맞추기(-455) → 실제로 바뀌었으면 입력 버전 +1 한 번. 저장할 때 판정은 돌리지 않는다.
  */
 @Service
 public class OnboardingService {
+
+    private static final String CO_REGISTERED_COUNTS = "co_registered_counts";
 
     private final ProfileCatalog catalog;
 
@@ -36,14 +41,18 @@ public class OnboardingService {
 
     private final ProfileQueryService profileQueryService;
 
+    private final HouseholdMemberService householdMemberService;
+
     private final Clock clock;
 
     public OnboardingService(ProfileCatalog catalog, MemberProfileRepository profileRepository,
-        MemberInputVersionService inputVersionService, ProfileQueryService profileQueryService, Clock clock) {
+        MemberInputVersionService inputVersionService, ProfileQueryService profileQueryService,
+        HouseholdMemberService householdMemberService, Clock clock) {
         this.catalog = catalog;
         this.profileRepository = profileRepository;
         this.inputVersionService = inputVersionService;
         this.profileQueryService = profileQueryService;
+        this.householdMemberService = householdMemberService;
         this.clock = clock;
     }
 
@@ -55,17 +64,20 @@ public class OnboardingService {
     @Transactional
     public ProfileResponse saveOnboardingStep(long memberId, int step, OnboardingStepRequest request) {
         LocalDate today = LocalDate.now(clock);
-        OnboardingProfile before = findOnboardingProfile(memberId);
+        Map<Long, ChildProfile> storedChildren = findStoredChildren(memberId);
+        OnboardingProfile before = findOnboardingProfile(memberId, storedChildren);
         Map<String, ProfileAnswer> input = ProfileAnswerInputs.toAnswers(catalog, request.answers());
         OnboardingProfile after = before.applyStep(step, input, toChildren(request.children(), today), today);
 
         boolean changed = false;
         if (!after.hasSameAnswers(before)) {
             profileRepository.saveSection(memberId, ProfileSection.BASIC, after.getAnswers());
+            householdMemberService.matchOnboardingMembers(memberId,
+                Objects.requireNonNull(after.getAnswers().get(CO_REGISTERED_COUNTS)));
             changed = true;
         }
         if (!after.hasSameChildren(before)) {
-            profileRepository.replaceChildren(memberId, after.getChildren());
+            profileRepository.updateChildren(memberId, ChildListChange.compare(storedChildren, after.getChildren()));
             changed = true;
         }
         if (changed) {
@@ -82,7 +94,7 @@ public class OnboardingService {
      */
     @Transactional
     public ProfileResponse completeOnboarding(long memberId) {
-        Integer resumeStep = findOnboardingProfile(memberId).findResumeStep();
+        Integer resumeStep = findOnboardingProfile(memberId, findStoredChildren(memberId)).findResumeStep();
         if (resumeStep != null) {
             throw new OnboardingIncompleteException(resumeStep);
         }
@@ -90,14 +102,20 @@ public class OnboardingService {
         return profileQueryService.getProfile(memberId);
     }
 
-    private OnboardingProfile findOnboardingProfile(long memberId) {
+    private OnboardingProfile findOnboardingProfile(long memberId, Map<Long, ChildProfile> storedChildren) {
         Map<String, ProfileAnswer> stored = profileRepository.findSection(memberId, ProfileSection.BASIC)
             .map(StoredSection::answers)
             .orElse(Map.of());
-        List<ChildProfile> children = profileRepository.findChildren(memberId).stream()
-            .map(StoredChild::child)
-            .toList();
-        return OnboardingProfile.of(catalog, stored, children);
+        return OnboardingProfile.of(catalog, stored, List.copyOf(storedChildren.values()));
+    }
+
+    // 자녀 행 id → 자녀, 등록 순서. 자녀 목록을 다시 저장할 때 행을 유지하며 맞추는 데 쓴다
+    private Map<Long, ChildProfile> findStoredChildren(long memberId) {
+        Map<Long, ChildProfile> children = new LinkedHashMap<>();
+        for (StoredChild stored : profileRepository.findChildren(memberId)) {
+            children.put(stored.personId(), stored.child());
+        }
+        return children;
     }
 
     private static @Nullable List<ChildProfile> toChildren(@Nullable List<ChildInput> inputs, LocalDate today) {

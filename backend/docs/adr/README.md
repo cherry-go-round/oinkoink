@@ -16,6 +16,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 
 | [0010](0010-custom-task-ownership.md) | 직접 추가 할 일의 회원 소유권 | Accepted | 2026-11-05 |
 | [0011](0011-java-time-default-zone-check.md) | 시간대 없는 now()를 Error Prone으로 main·test에서 막음 | Accepted | 2026-11-05 |
+| [0012](0012-household-member-rows-from-onboarding-counts.md) | 세대원 행을 온보딩 관계별 인원으로 서버가 만든다 | Accepted | 2026-11-05 |
 
 ## 운영 규칙
 
