@@ -118,12 +118,20 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 
 ---
 
+### 11/05 사람별 소득·자산·자동차·주택 저장 칸 (-456)
+
+- Q22의 질문 ID와 저장 위치를 확정했다(「추가 질문 핵심 원칙」 「질문 = 사람마다 한 건」). A22·A23 모양은 그대로다.
+- 같은 등본 부모·세대원(부모 제외)은 몇 분이든 `{코드}:parents-together`·`{코드}:members-together` 한 건이고, 합친 값을 회원 한 칸에 저장한다. 따로 사는 가족은 `{코드}:{memberId}`이고 세대원 행에 저장한다. 묶음은 같은 등본 여부(`isResidentTogether`)로 가른다.
+- 같은 등본 세대원도 5-2 「예」면 Q22-11을 한 건으로 묻는다(초안의 「Q22-11은 묻지 않는다」를 바꿈).
+- `fieldKey`는 카탈로그 식별자다. 묶음은 `co_registered_parents_monthly_income` 꼴, 따로 사는 가족은 `household_members[].monthly_income` 꼴이다.
+- 「추가 질문 구현 전 맞출 것」 5·32번을 지웠다.
+
 ### 11/05 추가 질문 API 초안 (-417)
 
 - 추가 질문 A22~A27을 더했다. 구현 전 초안이고 BE 티켓은 -309(A22·A23)와 -455(A24~A27)다.
 - 질문은 116개다. 검토 후보 7개는 나오지 않는다. 질문 정의는 -454에서 카탈로그 파일로 옮긴다.
 - BE가 정하는 중인 항목은 「추가 질문 구현 전 맞출 것」에 있다.
-- 같은 등본 부모의 Q22는 몇 분이든 질문 한 건으로 묻는다(`Q22-1:parents-together`). 따로 사는 가족으로 더한 부모만 한 분씩 묻는다. 같은 등본 세대원(부모 제외)도 Q22-8·Q22-9·Q22-10p·Q22-10을 한 건으로 묻고(`Q22-8:members-together`), Q22-11은 묻지 않는다. A22·A23 모양은 그대로이고, ID와 저장 위치는 -456에서 확정한다.
+- 같은 등본 부모의 Q22는 몇 분이든 질문 한 건으로 묻는다(`Q22-1:parents-together`). 따로 사는 가족으로 더한 부모만 한 분씩 묻는다. 같은 등본 세대원(부모 제외)도 Q22-8·Q22-9·Q22-10p·Q22-10을 한 건으로 묻는다(`Q22-8:members-together`). A22·A23 모양은 그대로다. ID·저장 위치와 Q22-11은 -456에서 확정했다(위 항목).
 
 ---
 
@@ -409,7 +417,13 @@ A5/A8 = 공고 데이터
 질문 = 사람마다 한 건
 ```
 
-같은 등본 부모는 몇 분이든 한 건이다(`Q22-1:parents-together`, Q22-1·Q22-2·Q22-3p·Q22-3·Q22-4). `+ 따로 사는 가족 추가`로 더한 부모(`origin: MANUAL`)는 한 분씩 `Q22-1:{memberId}`로 묻는다. `linkAction.questionIds`에도 이 값이 들어간다. 같은 등본 세대원(부모 제외)도 몇 분이든 한 건이다(`Q22-8:members-together`, Q22-8·Q22-9·Q22-10p·Q22-10). 이 묶음에는 Q22-11이 없다. 온보딩 `household_member_owns_house`와 같은 질문이라, 그 값이 비어 있거나 모름이면 추가 질문 없이 「정보 필요」로 둔다. 따로 사는 가족은 한 분씩 묻고 Q22-11도 묻는다(`Q22-8:{memberId}`). `parents-together`·`members-together`는 초안이고 -456에서 확정한다.
+같은 등본 부모는 몇 분이든 한 건이다(`Q22-1:parents-together`, Q22-1·Q22-2·Q22-3p·Q22-3·Q22-4). 같은 등본 세대원(부모·배우자·자녀 제외, 조부모·배우자의 부모·조부모·손자녀)도 몇 분이든 한 건이다(`Q22-8:members-together`, Q22-8·Q22-9·Q22-10p·Q22-10·Q22-11). 같은 등본이 아닌 가족(`+ 따로 사는 가족 추가`로 같은 등본 「아니요」로 더한 사람)은 한 분씩 `Q22-1:{memberId}`·`Q22-8:{memberId}`로 묻는다. `linkAction.questionIds`에도 이 값이 들어간다(-456).
+
+- 묶음은 세대원 카드의 같은 등본 여부(`isResidentTogether`)로 가른다. 온보딩 카드는 늘 같은 등본이라 묶음에 든다.
+- 묶음 답은 회원 한 칸(카탈로그 질문의 `together.field_keys`, 예: `co_registered_parents_monthly_income`)에, 한 분씩 받은 답은 세대원 행(`field_keys`, 예: `household_members[].monthly_income`)에 저장한다. `fields[].fieldKey`도 이 식별자다.
+- 주택(Q22-4·Q22-11)의 같은 등본 묶음은 온보딩 5-2 「본인 외 세대구성원 주택」이 「예」일 때만 나온다. 「아니요」면 엔진이 없음으로 채우고, 비어 있거나 모름이면 5-2를 다시 묻는다(-460). 따로 사는 가족은 늘 묻는다.
+- 판정은 묶음 값을 한 사람의 값처럼 한 번만 더한다. 공고가 같은 등본 부모 중 일부만 합산하면(예: 나이 조건) 나눌 수 없어 확인 필요다.
+- 배우자(Q22-6·Q22-7p·Q22-7)는 `SPOUSE` 한 건이고 본인 표 `spouse_total_assets`·`spouse_car_value`다. Q22-12 「부양하는 직계존속과 그 배우자 주택」은 회원 한 칸 `supported_ascendant_owns_house`다.
 
 ```text
 ✕ = 저장하지 않는다
@@ -3059,7 +3073,7 @@ GET /me/notices/{noticeId}/additional-questions
 - 값이 있거나 `NOT_APPLICABLE`인 칸은 나오지 않는다.
 - `UNKNOWN`인 칸은 기본 목록에 나오지 않고, `questionIds`로 부르면 나온다.
 - 뒤 질문이 있는 칸은 선행 답이 없으면 선행 질문이 대신 나온다.
-- 카탈로그 담당 칸(`questionCode`·`label`·`title`·`reason`·`termHelp`·`target`·`saveScope`·`allowUnknown`·`checkGuide`·`inputType`·`fields[]`·`flow`)의 원본은 카탈로그 1.1.0 `questions[]`(-454)다. 선택지(`options[]`)는 칼럼의 `options`·`option_labels`다. 사람별 Q22 14개는 칼럼이 생길 때까지(-456) `pending`이라 나오지 않는다. 표시 조건은 `shown_when`(공고 지역 비교 `EQ_NOTICE_REGION` 포함)이고, 「BE 확인 필요」 40번(대상이 아닌 사람에게 나오는 질문)은 연속거주 시작일·장애 칸에 조건을 달아 답했다. -454가 원본과 다르게 정한 것: Q10-2 부모 수급 자격은 칼럼이 목록이라 `MULTI_CHOICE`, Q11-6 재당첨 감점 예외는 `YES_NO`(칼럼 BOOL), Q12-4 통보 순위는 `NUMBER`(칼럼 INT), Q21-6 거주 기간은 `LIST`(항목 `start_date`·`end_date`).
+- 카탈로그 담당 칸(`questionCode`·`label`·`title`·`reason`·`termHelp`·`target`·`saveScope`·`allowUnknown`·`checkGuide`·`inputType`·`fields[]`·`flow`)의 원본은 카탈로그 `questions[]`(1.1.0 -454, Q22 칼럼은 1.2.0 -456)다. 선택지(`options[]`)는 칼럼의 `options`·`option_labels`다. Q22는 같은 등본 묶음이면 `together.field_keys`, 따로 사는 가족이면 `field_keys`를 `fieldKey`로 내린다. 표시 조건은 `shown_when`(공고 지역 비교 `EQ_NOTICE_REGION` 포함)이고, 「BE 확인 필요」 40번(대상이 아닌 사람에게 나오는 질문)은 연속거주 시작일·장애 칸에 조건을 달아 답했다. -454가 원본과 다르게 정한 것: Q10-2 부모 수급 자격은 칼럼이 목록이라 `MULTI_CHOICE`, Q11-6 재당첨 감점 예외는 `YES_NO`(칼럼 BOOL), Q12-4 통보 순위는 `NUMBER`(칼럼 INT), Q21-6 거주 기간은 `LIST`(항목 `start_date`·`end_date`).
 
 ### Request
 
@@ -3095,7 +3109,7 @@ GET /me/notices/{noticeId}/additional-questions
       "inputType": "AMOUNT",
       "fields": [
         {
-          "fieldKey": "monthly_income",
+          "fieldKey": "co_registered_parents_monthly_income",
           "label": "월평균 소득(세전)",
           "unit": "원",
           "placeholder": "0",
@@ -3305,7 +3319,7 @@ T8 「자녀별 확인」은 입력 형식이 아니다. `YES_NO`·`DATE` 질문
 ```json
 {
   "answers": [
-    { "fieldKey": "monthly_income", "subjectId": "parents-together", "answerState": "ANSWERED", "value": 2800000 }
+    { "fieldKey": "co_registered_parents_monthly_income", "subjectId": "parents-together", "answerState": "ANSWERED", "value": 2800000 }
   ]
 }
 ```
@@ -3449,7 +3463,7 @@ Q05-1 시트의 카드다. 온보딩 저장·내 정보 수정 때 서버가 인
 | `isComplete` | `false`면 카드에 「정보 입력 필요」 |
 | `birthDate`·`isResidentTogether` | `{answerState, value}` |
 
-주택 소유는 Q22-4(부모)·Q22-11(따로 사는 가족)로 받는다. 저장 칸은 아직 없다(아래 「추가 질문 구현 전 맞출 것」).
+소득·자산·자동차·주택은 Q22로 받는다. 같은 등본 카드는 묶음 질문(`parents-together`·`members-together`)이라 카드에 값이 없고, 따로 사는 가족 카드는 그 행에 저장한다(-456). 카드를 지우면(A26) 그 행의 답도 지워진다.
 
 ## A24 세대원 추가
 
@@ -3604,9 +3618,7 @@ BE가 아직 정하는 중이고 화면이나 API 모양에 영향이 있는 항
 | # | 정할 것 | 지금 방향 | 티켓 |
 | --- | --- | --- | --- |
 | 1 | A23 안에서 재판정을 돌릴지 | 초안은 돌리지 않는다. -270 D28은 답마다 재판정해 낮은 순위 질문을 뺀다. BE 추천은 D28 유지이고, A23 응답에 남은 질문 ID가 더해질 수 있다 | -309 |
-| 5 | Q22 사람별 저장 칸 | 세대원 행에 소득·자산·자동차·주택, 배우자 자산·자동차는 본인 표 칼럼. 같은 등본 부모·세대원을 합친 값(`parents-together`, `members-together`)의 저장 위치와 ID도 정한다. 나이 등으로 세대원을 가르는 공고가 없는지 전체 공고를 확인한다(근거 샘플은 SH 행복주택 하나뿐이다). 반영 전까지 Q22는 나오지 않는다 | -456, -416 |
 | 15 | REGION 값 표기 | 초안은 이름 문자열이고 온보딩 저장은 5자리 코드다. BE 추천은 코드로 통일이고, 엔진 변환은 BE가 한다 | -309, -402 |
-| 32 | Q22-12 저장 방식 | 사람별 질문과 회원 한 칸 중 하나로 정한다 | -456 |
 | 39 | 입구 카드로 이어 묻는 시트에서 앞 답으로 필요 없어진 질문을 뺄지 | 1번과 같이 정한다 | -309 |
 | 40 | 대상이 아닌 사람에게 질문이 나오는지 | 카탈로그에 `shown_when`이 없는 칸이 있다. 공고 지역에 안 사는 사람의 `residence_start_date`·`sido_residence_start_date`, 등록 장애인이 아닌 사람의 `disability_severity`·`is_severely_disabled_employment_act`·`resides_in_disability_facility`다. 물을 칸으로 나오면 답할 선택지가 모름뿐이다. 나온다면 `shown_when`을 넣을지 정한다 | -309 |
 | 41 | 뒤 질문이 둘인 선행의 두 번째 질문을 여는 방식 | Q12-1, Q15-8p, Q16-6이 해당한다. A23 `followUpQuestion`은 첫 질문까지만 정했다 | -309 |
