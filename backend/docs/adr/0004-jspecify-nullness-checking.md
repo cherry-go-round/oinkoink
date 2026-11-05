@@ -3,7 +3,7 @@
 - 상태: Accepted
 - 날짜: 2026-10-31
 - 관련 티켓: [S15P31A303-169](https://ssafy.atlassian.net/browse/S15P31A303-169)
-- 대체 관계: 없음. ADR 0001~0003의 의존·응답·오류 계약을 유지한다.
+- 대체 관계: ADR 0001~0003의 의존·응답·오류 계약을 유지한다. Error Prone 검사 범위는 [ADR 0011](0011-java-time-default-zone-check.md)이 일부 바꾼다.
 
 ## 배경
 
