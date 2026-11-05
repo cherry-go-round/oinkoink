@@ -3,6 +3,7 @@ package com.oinkoink.domain.member.presentation;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.member.application.AuthService;
+import com.oinkoink.domain.member.application.dto.request.CredentialSignupRequest;
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
 import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
@@ -10,6 +11,7 @@ import com.oinkoink.domain.member.application.dto.request.SignupRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
+import com.oinkoink.domain.member.application.dto.response.LoginIdAvailabilityResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
 import com.oinkoink.global.response.ApiResponse;
 
@@ -43,6 +45,16 @@ public class AuthController implements AuthApi {
     @Override
     public ApiResponse<TokenResponse> signup(SignupRequest request) {
         return ApiResponse.success(authService.signup(request));
+    }
+
+    @Override
+    public ApiResponse<TokenResponse> register(CredentialSignupRequest request) {
+        return ApiResponse.success(authService.register(request));
+    }
+
+    @Override
+    public ApiResponse<LoginIdAvailabilityResponse> checkLoginIdAvailable(String loginId) {
+        return ApiResponse.success(authService.checkLoginIdAvailability(loginId));
     }
 
     @Override

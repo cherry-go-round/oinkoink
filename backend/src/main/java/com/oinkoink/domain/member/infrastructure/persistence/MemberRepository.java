@@ -14,4 +14,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     /** 아이디·비밀번호 로그인의 아이디로 계정을 찾는다. 아이디가 있는 계정은 시연용 테스트 계정뿐이다 */
     Optional<Member> findByLoginId(String loginId);
 
+    /** 아이디가 이미 쓰이고 있는지 확인한다(중복확인·가입, -470) */
+    boolean existsByLoginId(String loginId);
+
 }
