@@ -785,23 +785,125 @@ const NOTICE_FILE_KIND_NAMES: Record<NoticeFile['kind'], string | null> = {
   OTHER: null,
 };
 
-/** 첨부 줄 이름. 종류로 FE가 붙이고, 기타면 기관 라벨 → 파일명 순으로 쓴다. */
-export function getNoticeFileName(file: NoticeFile): string {
-  return NOTICE_FILE_KIND_NAMES[file.kind] ?? file.categoryLabel ?? file.fileName;
+interface ParsedNoticeFileName {
+  /** 확장자와 맨 앞 `[…]` 머리말을 뺀 이름. 파일명이 비었으면 '' */
+  name: string;
+  /** 머리말의 번호. '[양식3-필수]' → 3. 없으면 null */
+  number: number | null;
+  /** 머리말에 '필수'가 있는지 */
+  isRequired: boolean;
 }
 
-/** 첨부 줄 설명. 예: 'PDF · 현재 버전 · 2026.10.02', 'XLSX · 내려받기', 'PDF · 기관 사이트에서 열기' */
-export function getNoticeFileDescription(file: NoticeFile, noticeDate: DateKey | null): string {
+const FILE_NAME_HEAD_PATTERN = /^\[([^\]]*)\]\s*/;
+
+/**
+ * 기관 파일명을 읽기 좋게 나눈다(S15P31A303-466).
+ * 예: '[양식1-필수]개인정보수집이용및제3자제공동의서(개정).hwpx' → 이름 '개인정보…(개정)', 번호 1, 필수.
+ * 머리말을 빼면 이름이 비는 경우는 머리말을 그대로 둔다.
+ */
+function parseNoticeFileName(fileName: string): ParsedNoticeFileName {
+  const trimmed = fileName.trim();
+  const dotIndex = trimmed.lastIndexOf('.');
+  const withoutExtension = dotIndex > 0 ? trimmed.slice(0, dotIndex) : trimmed;
+  const headMatch = FILE_NAME_HEAD_PATTERN.exec(withoutExtension);
+  const head = headMatch?.[1] ?? '';
+  const rest = headMatch ? withoutExtension.slice(headMatch[0].length) : withoutExtension;
+  const numberMatch = /\d+/.exec(head);
+  return {
+    name: rest.trim() === '' ? withoutExtension : rest.trim(),
+    number: numberMatch ? Number(numberMatch[0]) : null,
+    isRequired: head.includes('필수'),
+  };
+}
+
+/** 열기 방식 문구. 예: '현재 버전 · 2026.10.02', '내려받기', '기관 사이트에서 열기' */
+function getNoticeFileActionText(file: NoticeFile, noticeDate: DateKey | null): string {
   switch (file.openAction) {
     case 'PDF_VIEWER':
-      return noticeDate
-        ? `${file.format} · 현재 버전 · ${formatDotDate(noticeDate)}`
-        : `${file.format} · 현재 버전`;
+      return noticeDate ? `현재 버전 · ${formatDotDate(noticeDate)}` : '현재 버전';
     case 'DOWNLOAD':
-      return `${file.format} · 내려받기`;
+      return '내려받기';
     case 'EXTERNAL_LINK':
-      return `${file.format} · 기관 사이트에서 열기`;
+      return '기관 사이트에서 열기';
   }
+}
+
+export interface NoticeFileRowCopy {
+  file: NoticeFile;
+  title: string;
+  description: string;
+  /** 「필수」 배지를 달지. 제출 양식만 true가 될 수 있다 */
+  isRequired: boolean;
+}
+
+export interface NoticeFileSections {
+  /** 양식이 아닌 첨부(받은 순서) */
+  documents: NoticeFileRowCopy[];
+  /** 제출 양식 묶음(받은 순서). '제출 양식 N개' 머리 아래에 둔다 */
+  forms: NoticeFileRowCopy[];
+}
+
+/**
+ * 원문·첨부파일 줄 문구(Figma 시안 C-1 `1341:5432`, S15P31A303-466).
+ * - 양식이 아닌 첨부: 하나뿐인 종류는 종류 이름. 같은 종류가 여럿이고 형식이 다르면 '공고문 PDF'처럼
+ *   종류+형식, 형식이 겹치면 정리한 파일명에 설명 앞 종류 이름. 기타는 정리한 파일명.
+ * - 제출 양식: '번호. 이름'과 「필수」 배지. 번호는 모든 양식 머리말에 숫자가 있으면 그 숫자, 아니면 받은 순서.
+ * 파일명이 비었으면 종류 이름 → 기관 라벨 순으로 쓴다.
+ */
+export function getNoticeFileSections(
+  files: readonly NoticeFile[],
+  noticeDate: DateKey | null,
+): NoticeFileSections {
+  const documents = files
+    .filter((file) => file.kind !== 'FORM')
+    .map((file) => getDocumentRowCopy(file, files, noticeDate));
+  const formFiles = files.filter((file) => file.kind === 'FORM');
+  const parsedForms = formFiles.map((file) => parseNoticeFileName(file.fileName));
+  const hasAllNumbers = parsedForms.every((parsed) => parsed.number !== null);
+  const forms = formFiles.map((file, index) => {
+    const parsed = parsedForms[index];
+    const number = hasAllNumbers ? parsed.number : index + 1;
+    const name = parsed.name || (file.categoryLabel ?? '양식');
+    return {
+      file,
+      title: `${number}. ${name}`,
+      description: `${file.format} · ${getNoticeFileActionText(file, noticeDate)}`,
+      isRequired: parsed.isRequired,
+    };
+  });
+  return { documents, forms };
+}
+
+function getDocumentRowCopy(
+  file: NoticeFile,
+  files: readonly NoticeFile[],
+  noticeDate: DateKey | null,
+): NoticeFileRowCopy {
+  const kindName = NOTICE_FILE_KIND_NAMES[file.kind];
+  const actionText = getNoticeFileActionText(file, noticeDate);
+  const formatDescription = `${file.format} · ${actionText}`;
+  const parsedName = parseNoticeFileName(file.fileName).name;
+  const copy = { file, isRequired: false };
+
+  if (kindName === null) {
+    return {
+      ...copy,
+      title: parsedName || (file.categoryLabel ?? file.fileName),
+      description: formatDescription,
+    };
+  }
+  const sameKindFiles = files.filter((item) => item.kind === file.kind);
+  if (sameKindFiles.length === 1) {
+    return { ...copy, title: kindName, description: formatDescription };
+  }
+  const hasDistinctFormats =
+    new Set(sameKindFiles.map((item) => item.format)).size === sameKindFiles.length;
+  if (hasDistinctFormats) {
+    return { ...copy, title: `${kindName} ${file.format}`, description: actionText };
+  }
+  return parsedName
+    ? { ...copy, title: parsedName, description: `${kindName} · ${formatDescription}` }
+    : { ...copy, title: kindName, description: formatDescription };
 }
 
 // ── 주택 탭·주택 상세(-198) ──
