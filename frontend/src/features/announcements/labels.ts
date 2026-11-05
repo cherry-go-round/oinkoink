@@ -10,7 +10,7 @@ import type {
 export const STATUS_TAB_LABELS: Record<AnnouncementStatusTab, string> = {
   beforeReceipt: '접수 전',
   receiving: '접수 중',
-  closed: '마감',
+  closed: '접수 마감',
 };
 
 /** 탭별 고정 정렬. -170 정렬 규칙과 같다. */
