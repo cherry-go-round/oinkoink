@@ -16,7 +16,7 @@
 | `backend/src/test/resources/archunit.properties` | 동결 목록 위치, 목록 자동 생성·자동 변경 금지 |
 | `backend/config/archunit/` | 동결 목록. `stored.rules`(규칙 이름과 파일의 대응)와 위반 79줄이 든 파일 하나 |
 | `backend/AGENTS.md` | "의존과 계약"을 금지 규칙 네 가지와 모듈 순서로 교체 |
-| `backend/README.md` | 테스트 절에 의존 규칙 테스트와 동결 목록 갱신 방법 추가 |
+| `backend/README.md` | 테스트 절에 의존 규칙 테스트와 동결 목록 갱신 방법 추가. README 전체에서 낡은 내용과 중복 정리(3절 "README 정리") |
 
 테스트와 규칙의 대응은 다음과 같다.
 
@@ -79,6 +79,29 @@ ArchUnit의 기본 설정은 사라진 위반을 목록에서 자동으로 지�
 
 비용은 다시 동결이 새 참조도 함께 받아들인다는 점이다. 목록의 diff를 리뷰에서 확인해야 한다. S15P31A303-437처럼 동결된 클래스의 패키지를 옮기는 작업은 79줄이 모두 바뀌므로 다시 동결이 필요하다.
 
+### README 정리
+
+이 작업으로 `backend/README.md`가 늘어난 김에 README 전체를 함께 정리했다. 작업 전 303줄이던 문서가 의존 규칙 테스트 절이 들어가며 328줄이 됐고, 정리 뒤 282줄이다. 다른 문서가 링크하는 제목(`#검사-명령`, `#테스트`, `#null-계약과-정적-검사`, `#공통-api-응답예외-처리`, `#의존-규칙-테스트`)은 그대로다.
+
+| 절 | 바꾼 내용 | 이유 |
+| --- | --- | --- |
+| 로컬 실행 | "인증·배치 등은 해당 기능 티켓에서 추가한다"가 든 구성 문장 삭제 | 인증은 이미 들어가 있다 |
+| API 문서 | 사용 방법의 실행 단계 삭제 | "로컬 실행" 절과 중복 |
+| API 문서 | "인터페이스 분리의 근거와 검증" 삭제 | 규칙은 바로 위 "활성화와 문서 작성 기준"에 있고, 이 부분은 그 근거와 외부 자료 링크였다 |
+| Null 계약 | 적용 패키지 표 삭제. `package-info.java`로 확인한다는 문장으로 대체 | 표에는 3개가 있었지만 실제로는 27개 패키지에 적용되어 있다 |
+| Null 계약 | 검사 조합의 버전과 옵션 설명 삭제 | `build.gradle`과 ADR 0004에 있다 |
+| Null 계약 | "application 서비스·조립 코드는 표시하지 않는다" 삭제 | 여러 모듈의 `application` 패키지가 이미 표시되어 있다 |
+| 공통 API 응답 | 성공 예시의 필드를 현재 판정 응답(`assessmentState`, `freshness`)으로 변경. 이전 형식과 비교하는 설명 삭제 | 예시의 `judgmentStatus`는 현재 응답에 없다 |
+| 공통 API 응답 | 실패 예시·표·로그 예시의 `NOTICE_VERSION_NOT_FOUND`를 실제 코드로 교체하고 `JudgmentExceptionHandler` 설명 삭제 | 제품 코드에 이 코드와 예시 경로가 없다 |
+| 공통 API 응답 | 공통 코드 표에 `UNAUTHORIZED`·`TOKEN_EXPIRED`·`FORBIDDEN` 추가. 인증 오류를 "향후" 연동한다는 문장을 현재 처리 위치로 변경 | `ErrorCode`와 `global/security`에 이미 구현되어 있다 |
+| 의존 규칙 테스트 | 단독 실행 안내, 비교 방식 설명, 설정 파일 위치 삭제. 목록이 없을 때의 설명은 표의 한 행으로 축소 | 실패했을 때 필요한 내용만 남겼다 |
+| 패키지 구조 | 디렉터리 그림과 "나머지 모듈은 빈 패키지" 설명을 한 문장과 링크로 대체 | 모든 모듈에 코드가 있고 `preparation`이 빠져 있었다. 구조는 AGENTS와 도메인 README에 있다 |
+
+그대로 둔 것은 다음과 같다.
+
+- API 문서 작성 기준, 공통 오류 코드 표, 예외 로깅 정책: 지켜야 할 규칙이거나 FE가 참고하는 계약이다. 다른 문서로 옮길지는 따로 정해야 한다.
+- API 문서의 "개발 서버 주소는 이 변경을 배포한 뒤 사용할 수 있다": 작업 시점의 설명으로 보이지만 실제 배포 상태를 확인하지 못했다.
+
 ### 가독성 검토
 
 - 모듈 순서는 목록의 목록 하나로 적어, AGENTS의 번호 목록과 줄 단위로 대조할 수 있다.
@@ -114,11 +137,13 @@ ArchUnit의 기본 설정은 사라진 위반을 목록에서 자동으로 지�
 | `./gradlew build` | 성공(2분 4초). 테스트 78개 묶음 515건 중 실패·오류·건너뜀 0건이고, 그중 `DependencyRulesTest`는 5건이다. Checkstyle `main`·`test` 리포트의 위반은 0건이다. 빌드 뒤 동결 목록은 바뀌지 않았다 |
 | 새 파일과 수정한 파일의 줄바꿈 확인 뒤 `./gradlew test --tests "*DependencyRulesTest"` | 성공. CR 바이트는 모두 0개다. ArchUnit이 Windows에서 CRLF로 쓴 `stored.rules`만 LF로 고쳤고, 고친 뒤에도 5건이 통과했다 |
 | ADR 0011을 삭제하고 테스트 주석·문서의 참조를 고친 뒤 `./gradlew checkstyleTest test --tests "*DependencyRulesTest"` | 성공. 5건 실행, Checkstyle `test` 위반 0건. 이 변경은 주석과 문서뿐이라 전체 빌드는 다시 돌리지 않았다 |
+| README 정리 뒤 바꾼 문장의 근거를 코드에서 확인 | 일치. 오류 코드·HTTP 상태(`ErrorCode`, `global/security`), 응답 필드(`AssessmentResponse`), 예시 경로(`NoticeAssessmentApi`), 로그 형식(`ApiErrorLogger`), `package-info.java` 27개와 미표시 Entity·계약 DTO 패키지를 대조했다 |
+| README의 상대 링크와 다른 문서가 링크하는 제목 확인 | 상대 링크 14개가 모두 실제 파일을 가리키고, 링크된 제목 다섯 개가 그대로 있다. 문서만 바꿨으므로 Gradle 검사는 다시 돌리지 않았다 |
 | `git diff --check`, 변경 파일 범위 확인 | 공백 오류 없음. 변경은 2절의 파일과 계획서·결과 문서뿐이고 제품 코드(`src/main`)는 바뀌지 않았다 |
 
 - 허용된 방향이 통과하는지는 기존 코드로 확인했다. `preparation` → `notice`, `judgment` → `notice` 등 순서에 맞는 참조가 있는 상태에서 테스트가 통과한다.
 - 생략·실행 불가 항목과 이유: Docker를 끈 상태에서 `DependencyRulesTest`만 도는지는 실행하지 않았다. 이 테스트는 Spring과 DB를 쓰지 않지만 이 PC는 Docker가 켜져 있었다. CI(`be-test`)에서의 실행은 MR 파이프라인에서 확인해야 한다.
-- 최신 기준 브랜치 반영 여부: `origin/develop` 381df96에서 분리했다. 검증 뒤 `origin/develop`이 23커밋 앞서 있다(cfe616b까지). 이 작업이 바꾼 파일과 겹치는 변경은 없다. `backend` 제품 코드는 `member` 모듈의 세 파일만 바뀌었고 다른 모듈을 참조하는 `import`는 추가되지 않았다. 아직 rebase하지 않았으므로 위 검증은 381df96 기준이다. 커밋 뒤 rebase하고 `./gradlew build`를 다시 실행한다.
+- 최신 기준 브랜치 반영 여부: `origin/develop` 381df96에서 분리했다. 위 표의 검증은 381df96 기준이다. 커밋 뒤 `origin/develop` cfe616b(23커밋 앞)로 rebase했고 충돌은 없었다. rebase한 상태에서 `./gradlew build`를 다시 실행해 성공했다(2분). 테스트 78개 묶음 518건 중 실패·오류·건너뜀 0건, `DependencyRulesTest` 5건, Checkstyle `main`·`test` 위반 0건이다. 동결 목록은 그대로 79줄이다.
 
 ## 5. 남은 것·위험
 
@@ -127,4 +152,4 @@ ArchUnit의 기본 설정은 사라진 위반을 목록에서 자동으로 지�
   - 동결한 79건은 그대로 남아 있다. 해소는 S15P31A303-443의 범위이며, 현재 443 티켓은 `notice` ↔ `judgment`만 다룬다. `notice` → `housingapplication` 6건과 S15P31A303-435의 처리는 Jira에서 정리해야 한다.
   - 동결된 참조가 든 클래스·메서드의 이름을 바꾸거나 옮기면 테스트가 실패하고 다시 동결이 필요하다. 다시 동결은 새 참조도 받아들이므로 목록 diff를 리뷰에서 확인해야 한다.
   - 화면 이름(Home) 정리는 하지 않았다. 계획서의 "하지 않을 것"에 담당 티켓을 적었고 Jira에는 아직 반영하지 않았다.
-- 전달 상태: 커밋·push·MR 모두 하지 않았다. 각각 허락이 필요하다.
+- 전달 상태: 로컬 커밋까지 했다. push·MR은 하지 않았고 따로 허락이 필요하다.
