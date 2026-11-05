@@ -33,9 +33,19 @@ com/oinkoink/
 
 ## 의존과 계약
 
-- 같은 모듈의 `domain` 계층은 `presentation`, `application`, `infrastructure`를 import하지 않는다. 애그리거트 하나가 반드시 별도 모듈이나 바운디드 컨텍스트인 것은 아니다.
-- 다른 모듈의 내부 Entity·Repository에 직접 의존하지 않고, 공개한 application 계약을 통해 협력한다. 필요한 조회 값은 DTO·VO로 전달할 수 있다.
-- `presentation`은 application을 호출한다. application은 domain과 필요한 infrastructure 구현을 조합한다. infrastructure는 저장·복원할 domain 모델을 참조할 수 있다.
+아래 네 가지 금지 규칙은 [의존 규칙 테스트](src/test/java/com/oinkoink/architecture/DependencyRulesTest.java)가 검사한다. 여기에 걸리지 않는 참조는 허용한다. 모듈 순서는 [애그리거트 구조](docs/애그리거트구조.mmd)의 참조 방향을 따른다.
+
+- 모듈의 `domain` 계층은 `presentation`, `application`, `infrastructure`를 참조하지 않는다. 애그리거트 하나가 반드시 별도 모듈이나 바운디드 컨텍스트인 것은 아니다.
+- `presentation`은 다른 계층과 다른 모듈에서 참조하지 않는다.
+- `global`은 업무 모듈(`domain/<업무>`)을 참조하지 않는다.
+- 모듈은 아래 순서에서 자기보다 앞에 있는 모듈만 참조한다. 같은 순서의 모듈끼리는 참조하지 않는다. 새 모듈은 이 순서와 테스트의 목록에 먼저 넣는다.
+  1. `member`, `notice`
+  2. `judgment`
+  3. `housingapplication`
+  4. `preparation`
+
+앞 순서 모듈의 기능에 뒤 모듈의 정보가 필요하면, 앞 모듈이 인터페이스를 정의하고 뒤 모듈이 구현한다. 순서를 어기는 기존 참조는 `notice` 모듈에만 있고 [동결 목록](config/archunit/)에 있다. 동결 목록에 새 참조를 추가하지 않는다. 갱신 방법은 [README의 테스트 절](README.md#의존-규칙-테스트)을 따른다.
+
 - 업무 규칙은 domain에 두고 application은 흐름을 조율한다. JSON 변환·재시도·DB 매핑은 infrastructure에 둔다.
 - 공개 API의 URL·상태 코드·JSON 필드, 외부 API 계약 DTO의 이름·필드·반환 계약을 패키지 정리 때문에 바꾸지 않는다. 외부 계약 DTO를 공용 업무 Entity로 사용하지 않는다.
 - 현재 JPA Entity의 매핑 애너테이션은 허용한다. 순수 모델과 영속 모델의 분리는 별도 범위로 다루며 계층을 채우기 위한 모델·인터페이스를 만들지 않는다.

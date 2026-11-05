@@ -250,10 +250,35 @@ code=NOTICE_VERSION_NOT_FOUND status=404 method=GET path=/api/notices/{noticeVer
 | `src/test/java/.../support/DatabaseConnectionTest.java` | 샘플 통합 테스트. 실제로 테스트 DB에 붙는지 확인 |
 | `src/test/java/.../support/FlywayMigrationTest.java` | 마이그레이션이 모두 적용되고 기록과 파일이 일치하는지 확인. 엔티티·테이블 불일치는 컨텍스트 시작에서 실패 |
 | `src/test/java/.../TestOinkoinkApplication.java` | 로컬 실행(`bootTestRun`) 진입점. 테스트용 PostgreSQL을 붙여 앱 실행 |
+| `src/test/java/.../architecture/DependencyRulesTest.java` | 모듈·계층 의존 규칙 검사(ArchUnit). 규칙은 [AGENTS "의존과 계약"](AGENTS.md#의존과-계약) |
 
 - 테스트 DB는 테스트마다 새로 뜨고 끝나면 지워진다. 내 PC에 PostgreSQL을 설치하거나 `docker compose up`을 하지 않아도 된다.
 - 같은 설정을 쓰는 테스트끼리는 DB 컨테이너를 재사용해 한 번만 뜬다. 처음 실행은 이미지를 받느라 1~2분 걸린다.
 - 외부 서비스 키가 생기면 `application-test.yml`에 `test-only-...` 가짜 값을 넣는다.
+
+### 의존 규칙 테스트
+
+`DependencyRulesTest`는 컴파일된 제품 코드의 참조 방향만 본다. Spring과 DB를 띄우지 않으므로 이 테스트만 따로 돌릴 수 있다.
+
+```bash
+./gradlew test --tests "*DependencyRulesTest"
+```
+
+규칙을 어기는 기존 참조는 `config/archunit/`의 동결 목록에 한 줄씩 적혀 있다. 테스트는 현재 위반을 이 목록과 대조한다. 목록에 있는 참조는 통과하고 없는 참조는 실패한다. 줄 번호는 비교하지 않고 클래스·메서드 이름은 비교한다. 설정은 `src/test/resources/archunit.properties`다.
+
+목록은 테스트를 돌려도 저절로 바뀌지 않는다. 실패는 두 가지로 나타난다.
+
+| 실패 메시지 | 뜻 | 할 일 |
+| --- | --- | --- |
+| `Architecture Violation ... was violated` | 목록에 없는 새 참조가 생겼다 | 참조를 없앤다. 규칙이 틀렸다면 [AGENTS](AGENTS.md#의존과-계약)와 테스트를 함께 고친다 |
+| `StoreUpdateFailedException` | 목록에 있던 참조가 사라졌다. 위반을 없앴거나, 동결된 참조가 든 클래스·메서드의 이름을 바꾸거나 옮긴 경우다 | 아래 명령으로 목록을 다시 적는다 |
+
+```bash
+./gradlew test --tests "*DependencyRulesTest" -PrefreezeArchRules
+```
+
+- 이 명령은 현재 위반 전체를 목록으로 다시 적으므로 새 참조도 함께 받아들인다. `config/archunit/`의 diff가 삭제와 이름 변경뿐인지 확인하고 같은 MR에 넣는다. 리뷰에서도 이 diff를 본다.
+- 목록 파일이 없을 때도 같은 명령으로 새로 만든다. 옵션 없이는 `StoreInitializationFailedException`으로 실패한다. 동결 규칙의 이름을 바꾸면 목록을 새로 만들어야 한다.
 
 ## Docker 이미지
 
