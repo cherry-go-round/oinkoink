@@ -9,15 +9,14 @@ import { TopBar } from '@/components/TopBar';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
-import { useKeyedRequest } from '@/hooks/useKeyedRequest';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { listDepositConversions } from '../api';
 import { DepositConversionCard } from '../components/housing/DepositConversionCard';
 import { HouseTypeCard } from '../components/housing/HouseTypeCard';
 import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
+import { useDepositConversions } from '../hooks/useDepositConversions';
 import { useHousingUnit } from '../hooks/useHousingUnit';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
 import type { DepositConversionDirection, HousingUnitDetail, RentConditionRow } from '../types';
@@ -74,12 +73,7 @@ export function HousingDetailScreen({
   // 보증금 전환(A18). 전환 가능한 행이 있을 때만, 임대 조건 표와 따로 부른다(실패해도 표는 보인다).
   const hasConvertibleRow =
     detail?.rentConditions.rows.some((row) => row.conversionAvailable) ?? false;
-  const conversionsRequest = useKeyedRequest(
-    detail && hasConvertibleRow
-      ? `conversion|${noticeId}|${recruitUnitId}|${trackId ?? 'ALL'}`
-      : null,
-    () => listDepositConversions(noticeId, detail?.rentConditions.rows ?? []),
-  );
+  const conversionsRequest = useDepositConversions(noticeId, recruitUnitId, trackId, detail);
   const [isOtherRowsOpen, setIsOtherRowsOpen] = useState(false);
   // 근거 시트로 보는 임대조건. RN Modal은 다음 화면 위에 남으므로 원문 뷰어로 가기 전에 숨기고, 돌아오면 다시 보인다.
   const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
