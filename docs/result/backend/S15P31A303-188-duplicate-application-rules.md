@@ -60,6 +60,7 @@
 | 추가 요구 테스트 5개 (`MultipleApplicationReviewIntegrationTest`, 선택 실행) | 구현 전 3개 실패: 서류제출 종료일 문형·지역 범위 가능성 문형·짧은 공고명. 발표일 fallback과 원문 제목 fallback 2개 성공. 실패로 `checkstyleTest`는 실행되지 않았다. |
 | 추가 요구 구현 후 `.\gradlew.bat build` | 934개 테스트 성공, 실패·건너뜀 없음. NullAway·Checkstyle 포함. 빌드 도중 하위 유형 fallback 테스트 픽스처를 더 엄격히 보완해 아래에서 별도 검증했다. |
 | 보강 후 `.\gradlew.bat test --tests "*MultipleApplicationReviewIntegrationTest.missingSupplyTypeUsesOriginalTitle" checkstyleTest` | 성공. 지역 정보가 있는 상태에서 하위 유형만 없는 경우 원문 제목을 반환한다. |
+| 지역 제한 라벨 수정 후 `.\gradlew.bat build` | 전체 936개 테스트 성공, 실패·건너뜀 없음. NullAway·Checkstyle 포함 |
 
 - 최신 기준 브랜치: 작업 시작 시 `git fetch origin` 성공, `origin/develop`의 `fa5db91`에서 분리했다. 변경 후 임시 커밋·stash·rebase는 수행하지 않았다.
 - 초기 Gradle 실행은 샌드박스의 사용자 캐시 쓰기 제한으로 실패해 승인된 실행으로 재시도했다. Docker/Testcontainers PostgreSQL에서 DB 테스트를 실제 실행했다.
@@ -71,22 +72,21 @@
 - 재검토 후 정정: 기존 29개 테스트와 전체 빌드 성공만으로 완료 기준을 충족했다고 판단할 수 없다. [명세별 테스트 대응표](../../plan/backend/S15P31A303-188-test-traceability.md)를 추가했고, 확장 테스트에서 `WEEKS` 유지기간 처리 실패와 AI 실제 적재 형태의 `evidence_link` 조회 실패를 확인한 뒤 수정했다.
 - 377 전달사항: 공개 계약 시그니처·필드·Label 순서는 유지했다. 실제 근거를 버전·차수·제한 외부 ID와 종류로 `evidence_link`에서 조회하고, DB 픽스처도 AI 적재 형태로 전환했다.
 - 추가 요구: 188에서 짧은 공고명을 생성하고 `release_events`·`region_scope`를 공통 문형에 반영했다. 추가 테스트를 작성해 먼저 실패를 확인한 뒤 경계 사례와 회귀 검사를 통과했다.
+- 지역 제한 라벨: 지역 범위를 비교하지 않는 현재 제한은 `STATUS_CHECK`와 적용 지역 확인 문구를 사용한다. 제출 전 `FUTURE_IMPACT`와 지역 범위 없는 원문 충돌의 상태별 라벨은 유지한다. 제출 후·예비·당첨 테스트 3건이 수정 전 실패한 것을 확인하고 구현 후 중복신청 테스트와 Checkstyle을 통과했다.
 - 데이터 한계: 현재 추출 코드가 `schedule_pattern`을 채우지 않아 실제 DOCS_AT_APPLY 공고의 신청 완료 예외는 데이터 보완 전 적용되지 않을 수 있다. 확정되지 않은 절차를 추측해 신청 불가로 만들지 않는다.
 - 후속: 376 홈/기록 카드 조립과 실패 정책, 377 공고 상세 안내·정렬·전체 건수·근거 HTTP 계약, 186 실제 상태·제출 쓰기부터 이어지는 연동 검증.
-- 전달 상태: 기존 188 코어는 로컬 커밋 `90f9779`에 기록됐다. 사용자 추가 요구에 따른 후속 변경은 미커밋이며 push·MR·머지는 확인되지 않았다. 사용자의 기존 `docs/api/S15P31A303-375-frontend-handoff.md`는 수정하지 않았다.
+- 전달 상태: 188 코어 `90f9779`와 안내 기준·공고명 보완 `78a6667`은 로컬 커밋이다. 지역 제한 라벨 보완은 미커밋이다. push·MR·머지는 확인되지 않았다. 사용자의 기존 `docs/api/S15P31A303-375-frontend-handoff.md`는 수정하지 않았다.
 
 ### 제안 커밋
 
-메시지: `feat: [S15P31A303-188] 중복신청 안내 기준과 공고명 보완`
+메시지: `fix: [S15P31A303-188] 지역 제한 안내 라벨 보완`
 
 승인 후 아래 파일만 개별 경로로 add한다.
 
 ```text
 backend/src/main/java/com/oinkoink/domain/housingapplication/domain/MultipleApplicationRule.java
-backend/src/main/java/com/oinkoink/domain/housingapplication/infrastructure/JdbcMultipleApplicationReviewQuery.java
 backend/src/test/java/com/oinkoink/domain/housingapplication/infrastructure/MultipleApplicationReviewIntegrationTest.java
 docs/api/S15P31A303-188-duplicate-application-contract.md
 docs/plan/backend/S15P31A303-188-duplicate-application-rules.md
-docs/plan/backend/S15P31A303-188-test-traceability.md
 docs/result/backend/S15P31A303-188-duplicate-application-rules.md
 ```

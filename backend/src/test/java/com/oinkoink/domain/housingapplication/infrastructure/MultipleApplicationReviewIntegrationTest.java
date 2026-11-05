@@ -439,8 +439,9 @@ class MultipleApplicationReviewIntegrationTest {
         schedule(VERSION, 2, "winner", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 14), null);
         activate(VERSION, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
-            assertThat(result.guidance().message()).contains("수 있어요").doesNotContain("신청할 수 없어요");
-            assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
+            assertThat(result.guidance().message()).contains("수 있어요", "지역")
+                .doesNotContain("신청할 수 없어요");
+            assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK);
         });
     }
 
@@ -524,6 +525,23 @@ class MultipleApplicationReviewIntegrationTest {
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.FUTURE_IMPACT);
             assertThat(result.guidance().message()).contains("수 있어요").doesNotContain("신청할 수 없게 돼요");
+        });
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @ValueSource(strings = {"RESERVE", "SELECTED"})
+    @DisplayName("지역 범위가 있는 예비·당첨 안내도 현재 신청 불가 대신 상태 확인으로 표시한다")
+    void regionalReserveRequiresReview(String status) {
+        revision(VERSION, 2, METHODS);
+        restriction(VERSION, 2, "regional-hold", "PASSED", false,
+            List.of("RESERVE_HOLD"), List.of(), "SM-main", Map.of("region_scope", "서울특별시"));
+        schedule(VERSION, 2, "winner", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 14), null);
+        activate(VERSION, 2);
+        jdbc.update("update housing.housing_application_record set current_status=? "
+            + "where housing_application_record_id=990101", status);
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK);
+            assertThat(result.guidance().message()).contains("지역", "수 있어요");
         });
     }
 

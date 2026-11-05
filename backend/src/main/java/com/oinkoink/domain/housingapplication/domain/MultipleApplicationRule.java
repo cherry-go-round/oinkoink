@@ -56,12 +56,12 @@ public final class MultipleApplicationRule {
             String message = hold ? "예비자 지위가 끝났을 수 있어요 · 상태 등록"
                 : restriction.documentEndRelease() ? "서류제출 기간이 끝났을 수 있어요 · 상태 등록"
                     : "발표가 났을 수 있어요 · 결과 등록";
-            return List.of(new Guidance(code, Label.STATUS_CHECK, message, noticeId,
+            return List.of(new Guidance(code, Label.STATUS_CHECK, withRegionNotice(message, restriction), noticeId,
                 restriction.evidenceClauseIds()));
         }
         if (record.status() == ApplicationStatus.UNKNOWN) {
-            return List.of(new Guidance(code, Label.STATUS_CHECK,
-                record.title() + "에 서류를 냈거나 예비·당첨 상태라면 신청이 제한될 수 있어요 · 상태 등록하기",
+            return List.of(new Guidance(code, Label.STATUS_CHECK, withRegionNotice(
+                record.title() + "에 서류를 냈거나 예비·당첨 상태라면 신청이 제한될 수 있어요 · 상태 등록하기", restriction),
                 noticeId, restriction.evidenceClauseIds()));
         }
         boolean future = !hold && !record.submitted() && procedure != Procedure.DOCS_AT_APPLY;
@@ -77,8 +77,14 @@ public final class MultipleApplicationRule {
         } else {
             message = record.title() + " 때문에 " + until + " 이 공고는 신청할 수 없어요";
         }
-        return List.of(new Guidance(code, future ? Label.FUTURE_IMPACT : Label.CURRENT_RESTRICTION,
-            message, noticeId, restriction.evidenceClauseIds()));
+        Label label = future ? Label.FUTURE_IMPACT
+            : restriction.regionalScope() ? Label.STATUS_CHECK : Label.CURRENT_RESTRICTION;
+        return List.of(new Guidance(code, label, withRegionNotice(message, restriction),
+            noticeId, restriction.evidenceClauseIds()));
+    }
+
+    private static String withRegionNotice(String message, Restriction restriction) {
+        return restriction.regionalScope() ? message + " · 적용 지역을 확인해 주세요" : message;
     }
 
     private static boolean matchesProduct(Record record, Restriction restriction, String target) {
