@@ -85,8 +85,11 @@ public class AuthService {
 
     /**
      * 카카오 인가 코드로 로그인한다. 계정이 없으면 가입이 필요한 상태와 가입용 임시 토큰을, 있으면 토큰과 온보딩 완료 여부를 돌려준다.
+     *
+     * <p>메서드에 트랜잭션을 두지 않는다. 첫 동작인 카카오 서버 호출(토큰 교환·사용자 조회)은 DB를 쓰지 않는데,
+     * 메서드 트랜잭션이 있으면 그 호출을 기다리는 동안 커넥션을 선점한다. 기존 회원의 Refresh 토큰 저장은 단일 쓰기라
+     * repository 트랜잭션으로 짧게 끝낸다({@link #signup}과 같은 방식).
      */
-    @Transactional
     public KakaoLoginResponse kakaoLogin(KakaoLoginRequest request) {
         String kakaoSubject = fetchKakaoSubject(request);
         return memberRepository.findByKakaoSubject(kakaoSubject)
