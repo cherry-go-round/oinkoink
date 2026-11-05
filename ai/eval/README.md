@@ -31,7 +31,7 @@ LH 3건의 경로는 `applicant_type`으로 가리킨다. 전북은 공고 제�
 | `case_id`, `title` | 케이스 id(`LYP-`·`SHH-`·`LYJ-`), 한 줄 설명 |
 | `product_key`, `notice_version_id` | 상품, 공고 버전 |
 | `judge_date` | 판정일(판정 API `judge_date`) |
-| `person` | 판정 계약 `Person` 그대로(`profile_version`·`facts`·`unknown_fields`·`members`·`history`). 칸 이름은 카탈로그 식별자다(-414, 대응 칸이 없는 옛 칸은 지움) |
+| `person` | 판정 계약 `Person` 그대로(`profile_version`·`facts`·`unknown_fields`·`members`·`history`). 칸 이름은 카탈로그 식별자다(-414, 대응 칸이 없는 옛 칸은 지움) 1-4 답(`has_co_registered_members`)이 없으면 입력 필요가 되므로(-460) 사례마다 넣는다 |
 | `expected.notice.result` | 공고 대표 결과 |
 | `expected.tracks[]` | 경로별 정답. 경로는 id 대신 `applicant_type` + `supply_class`(null이면 아무 공급구분)로 가리킨다 |
 | `notes[]` | 결과를 가른 조건과 근거 쪽. 채점하지 않는다(원문 대조·원인 찾기용) |

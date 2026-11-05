@@ -119,7 +119,7 @@ def make_context(
 ) -> JudgmentContext:
     request = copy.deepcopy(BASE_CASE["request"])
     if facts is not None:
-        request["person"]["facts"] = facts
+        request["person"]["facts"] = {"has_co_registered_members": False} | facts
     if members is not None:
         request["person"]["members"] = members
     request.update(extra or {})
@@ -285,9 +285,9 @@ def test_empty_scope_and_not_applicable() -> None:
     assert run({"quantify": "any", "scope": "HS-M08-parents", "where": where}, ctx)[0] == "NOT_MET"
     rule = next(r for r in ctx.extraction.rule if r.rule_id == "R-M08-12")
     assert evaluate_rule(rule, ctx).result == "NOT_APPLICABLE"
-    # 본인 값도 읽는 규칙은 해당 없음이 아니다
+    # 판정 불가 칸(세대원 수급)을 읽으면 사람이 없어도 판정 불가다(-460)
     rule = next(r for r in ctx.extraction.rule if r.rule_id == "R-M08-05")
-    assert evaluate_rule(rule, ctx).result == "NOT_MET"
+    assert evaluate_rule(rule, ctx).result == "NEEDS_REVIEW"
 
 
 def test_lookup_out_of_table_and_unit_mismatch_are_unsupported() -> None:

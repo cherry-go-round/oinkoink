@@ -23,7 +23,8 @@
       "is_university_student": false,
       "is_job_seeker": false,
       "is_married_or_engaged": false,
-      "is_single_parent": true
+      "is_single_parent": true,
+      "has_co_registered_members": false
     },
     "unknown_fields": [],
     "members": [

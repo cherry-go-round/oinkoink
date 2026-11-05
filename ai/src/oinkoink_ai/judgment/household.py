@@ -3,14 +3,19 @@
 관계(SELF·PARENT …)로 사람을 고르고 구성원 조건을 조건식 해석기로 계산한다. 구성원 조건이
 빠짐·모름이면 그 사람은 "포함 여부 모름"으로 따로 둔다(D4). `exceptions`는 원문 메모라 읽지
 않고(예외는 규칙 조건식에 이미 들어 있다), `applies_when`은 1차에 다루지 않아 판정 불가다.
+
+온보딩 답보다 행이 모자라면 없는 사람을 포함 여부 모름으로 둔다(-460). 「행이 아직 없음」과
+「사람이 없음」을 가르기 위해서다. 한정자는 조건이 그 사람과 상관없이 통과하면 막지 않는다.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
-from oinkoink_ai.judgment.context import JudgmentContext, Subject
+from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext, Subject
 from oinkoink_ai.judgment.values import Missing, Unjudgeable, Unknown
+from oinkoink_ai.schema.models import HouseholdScope
 
 type Uncertainty = Missing | Unknown | Unjudgeable
 
@@ -22,6 +27,21 @@ _SCOPE_RELATIONS = {
     "SPOUSE_PARENT_OR_GRANDPARENT": "HOUSEHOLD_MEMBER",
     "GRANDCHILD": "HOUSEHOLD_MEMBER",
 }
+
+
+# 세대범위 관계 → 온보딩 인원 칸(`co_registered_counts`)의 관계 코드
+_COUNT_CODES = {
+    "PARENT": ("PARENT",),
+    "HOUSEHOLD_MEMBER": ("GRANDPARENT", "SPOUSE_PARENT_OR_GRANDPARENT", "GRANDCHILD"),
+}
+_OTHER_RELATIONS = frozenset({"HOUSEHOLD_MEMBER", "OTHER", "STEP_PARENT"})
+# 온보딩 1-4가 답하는 관계. 배우자·자녀는 혼인 여부와 자녀 목록이 정한다
+_REGISTERED_RELATIONS = frozenset(_COUNT_CODES) | _OTHER_RELATIONS
+_PARENT_SCOPE_RELATIONS = frozenset({"SELF", "PARENT", "STEP_PARENT"})
+_UNLISTED_ID_PREFIX = "UNLISTED-"
+_HAS_REGISTERED = "has_co_registered_members"
+_RELATIONS = "co_registered_relations"
+_COUNTS = "co_registered_counts"
 
 
 @dataclass(frozen=True)
@@ -53,6 +73,15 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
                 for s in ctx.list_member_subjects()
                 if _SCOPE_RELATIONS.get(s.relation, s.relation) == spec.relation
             ]
+        # 카탈로그에 계부모가 없어 OTHER 행이 계부모일 수 있다(-460, 사례 F)
+        if spec.relation == "STEP_PARENT":
+            uncertain += [
+                (s, Unknown(())) for s in ctx.list_member_subjects() if s.relation == "OTHER"
+            ]
+        # 판정 불가 칸을 읽는 구성원 조건은 행이 없어도 판정 불가다(-460, 사례 D)
+        if not candidates and spec.condition and reads_unsupported_field(spec.condition):
+            subject = Subject(f"{_UNLISTED_ID_PREFIX}{spec.relation}", spec.relation, {})
+            uncertain.append((subject, Unjudgeable("UNSUPPORTED")))
         for subject in candidates:
             if spec.condition is None:
                 included.append(subject)
@@ -67,4 +96,98 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
                     uncertain.append((subject, Unknown(())))
                 else:
                     uncertain.append((subject, Unjudgeable(outcome.reasons[0])))
+        uncertain += _list_unlisted_people(ctx, spec.relation, scope)
     return ScopeMembers(tuple(included), tuple(uncertain))
+
+
+def reads_unsupported_field(expr: Any) -> bool:
+    """조건식이 판정 불가 칸(`UNSUPPORTED|`)을 읽는지. 모델이든 그 덤프든 받는다."""
+    node = expr.model_dump(mode="json", by_alias=True) if hasattr(expr, "model_dump") else expr
+    if isinstance(node, list):
+        return any(reads_unsupported_field(child) for child in node)
+    if not isinstance(node, dict):
+        return False
+    names = (node.get("user"), node.get("member"))
+    if any(isinstance(n, str) and n.startswith(UNSUPPORTED_FIELD_PREFIX) for n in names):
+        return True
+    return any(reads_unsupported_field(child) for child in node.values())
+
+
+def is_unlisted(subject: Subject) -> bool:
+    """행이 없어 자리만 둔 사람인지. 화면 재료에 내지 않는다."""
+    return (subject.member_id or "").startswith(_UNLISTED_ID_PREFIX)
+
+
+def _list_unlisted_people(
+    ctx: JudgmentContext, relation: str, scope: HouseholdScope
+) -> list[tuple[Subject, Uncertainty]]:
+    """온보딩 답에는 있는데 행이 없는 사람. (자리표시 사람, 포함 여부 모름의 까닭)."""
+    if relation not in _REGISTERED_RELATIONS:
+        return []
+    person = ctx.request.person
+    rows = [m for m in person.members if m.facts.get("is_resident_together") is not False]
+    unknown = set(person.unknown_fields)
+    registered = person.facts.get(_HAS_REGISTERED)
+    people: list[tuple[Subject, Uncertainty]] = []
+    if _HAS_REGISTERED in unknown:
+        people = [_build_unlisted(ctx, relation, Unknown(()))]
+    elif registered is None and _HAS_REGISTERED not in person.not_applicable_fields:
+        people = [_build_unlisted(ctx, relation, Missing((_HAS_REGISTERED,)))]
+    elif registered is True:
+        people = [
+            _build_unlisted(ctx, relation, Unknown(()))
+            for _ in range(_count_unlisted(person, relation, rows))
+        ]
+    if not people and relation == "PARENT" and _needs_parent_row(scope, person.members):
+        # 등본과 상관없는 부모 범위. 따로 사는 부모는 온보딩 인원에도 행에도 없다
+        subject = Subject(f"{_UNLISTED_ID_PREFIX}{relation}", relation, {})
+        people = [(subject, Unknown(()))]
+    return people
+
+
+def _build_unlisted(
+    ctx: JudgmentContext, relation: str, why: Uncertainty
+) -> tuple[Subject, Uncertainty]:
+    """온보딩이 말한 사람은 같은 등본이다. 주택은 5-2 답으로 정한다."""
+    subject = Subject(
+        f"{_UNLISTED_ID_PREFIX}{relation}",
+        relation,
+        {"is_resident_together": True},
+        house_fallback=ctx.read_household_house(),
+    )
+    return subject, why
+
+
+def _count_unlisted(person: Any, relation: str, rows: list[Any]) -> int:
+    """1-4에 「있음」이라고 답한 사람 중 행이 없는 수. 관계·인원을 모르면 1자리다."""
+    unknown = set(person.unknown_fields)
+    relations = person.facts.get(_RELATIONS)
+    if _RELATIONS in unknown or relations is None:
+        return 1
+    codes = [c for c in _COUNT_CODES.get(relation, ()) if c in relations]
+    missing = 0
+    if codes and _COUNTS in unknown:
+        missing = 1
+    elif codes:
+        counts = person.facts.get(_COUNTS) or {}
+        missing = sum(
+            max(0, int(counts.get(c, 1)) - sum(m.relation == c for m in rows)) for c in codes
+        )
+    has_other_gap = (
+        relation in _OTHER_RELATIONS
+        and "OTHER" in relations
+        and not any(m.relation == "OTHER" for m in rows)
+    )
+    return missing + int(has_other_gap)
+
+
+def _needs_parent_row(scope: HouseholdScope, members: Any) -> bool:
+    """관계가 본인·부모·계부모뿐인 범위는 「본인과 부모」 요건이다. 세대구성원 범위와 달리
+    등본과 상관없이 부모를 보므로 부모 행이 없으면 모른다(-460). 구성원 조건이 같은 등본만 보면
+    온보딩 답으로 충분하다."""
+    if not {s.relation for s in scope.members} <= _PARENT_SCOPE_RELATIONS:
+        return False
+    if any(m.relation == "PARENT" for m in members):
+        return False
+    conditions = [s.condition.model_dump_json(by_alias=True) for s in scope.members if s.condition]
+    return not any("is_resident_together" in condition for condition in conditions)

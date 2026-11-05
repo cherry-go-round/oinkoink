@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from oinkoink_ai.judgment.context import JudgmentContext
+from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
 from oinkoink_ai.judgment.household import list_scope_members
 from oinkoink_ai.judgment.values import (
     Known,
@@ -101,6 +101,8 @@ def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
     members = list_scope_members(ctx, operand.scope)
     if isinstance(members, Unjudgeable):
         return members
+    if operand.member.startswith(UNSUPPORTED_FIELD_PREFIX):  # 사람 수와 상관없이(-460)
+        return UNSUPPORTED
     read = [s.get_fact(operand.member) for s in members.included]
     values = [v for v in read if not isinstance(v, NotApplicable)]
     if read and not values and not members.uncertain:

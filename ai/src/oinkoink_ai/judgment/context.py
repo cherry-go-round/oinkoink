@@ -30,6 +30,10 @@ _SPOUSE_FIELD_PREFIX = "spouse_"
 # 엔진이 읽지 못하는 칸 이름 앞붙이. 옛 이름 규칙에서 카탈로그에 대응 칸이 없는 칸이다
 # (`legacy_fields.py`, -414 D1). 이 칸을 읽는 비교는 판정 불가다
 UNSUPPORTED_FIELD_PREFIX = "UNSUPPORTED|"
+# 온보딩 5-2 「본인 외 세대구성원 주택」. 세대 전체 답 하나다. 같은 등본 행과 배우자의 주택을
+# 사람마다 다시 묻지 않게 이 답으로 정한다(-460)
+HOUSEHOLD_HOUSE_FIELD = "household_member_owns_house"
+_HOUSE_FIELD = "owns_house"
 
 
 def apply_notice_answers(request: DetailRequest) -> DetailRequest:
@@ -113,6 +117,8 @@ class Subject:
     unknown_fields: tuple[str, ...] = ()
     not_applicable_fields: tuple[str, ...] = ()
     field_prefix: str | None = None
+    # 이 사람의 주택 답이 없을 때 쓰는 5-2 답(-460). None이면 사람별로 묻는다
+    house_fallback: Value | None = None
 
     def get_fact(self, name: str) -> Value:
         """칸 값. 키가 없거나 None이면 빠짐, `unknown_fields`에 있으면 모름(결정 4, D27),
@@ -122,6 +128,7 @@ class Subject:
             return Known(self.relation)
         if name.startswith(UNSUPPORTED_FIELD_PREFIX):
             return Unjudgeable("UNSUPPORTED")
+        fallback = self.house_fallback if name == _HOUSE_FIELD else None
         if self.field_prefix is not None:
             name = self.field_prefix + name
             label = name
@@ -135,9 +142,9 @@ class Subject:
         if name in self.not_applicable_fields:
             return NotApplicable((label,))
         value = self.facts.get(name)
-        if value is None:
-            return Missing((label,))
-        return Known(value)
+        if value is not None:
+            return Known(value)
+        return fallback if fallback is not None else Missing((label,))
 
 
 @dataclass(frozen=True)
@@ -189,7 +196,11 @@ class JudgmentContext:
         )
 
     def list_member_subjects(self) -> list[Subject]:
-        """세대원 행 사람들 + 배우자(-414 D3). 요청에 SPOUSE 세대원이 이미 있으면 그대로 쓴다."""
+        """세대원 행 사람들 + 배우자(-414 D3). 요청에 SPOUSE 세대원이 이미 있으면 그대로 쓴다.
+
+        같은 등본 행의 주택은 5-2 답으로 정한다(-460). 따로 사는 가족은 사람별로 묻는다.
+        """
+        house = self.read_household_house()
         subjects = [
             Subject(
                 m.member_id,
@@ -197,6 +208,7 @@ class JudgmentContext:
                 m.facts,
                 tuple(m.unknown_fields),
                 tuple(m.not_applicable_fields),
+                house_fallback=house if m.facts.get("is_resident_together") is True else None,
             )
             for m in self.request.person.members
         ]
@@ -204,6 +216,19 @@ class JudgmentContext:
         if spouse is not None and all(s.relation != "SPOUSE" for s in subjects):
             subjects.append(spouse)
         return subjects
+
+    def read_household_house(self) -> Value | None:
+        """5-2 답을 주택 칸 값으로. 「아니요」면 없음, 모름·미입력이면 그 상태이고 빠진 칸은 5-2다.
+        「예」는 누가 가졌는지 모르고 해당 없음은 채울 사람이 없어 None(사람별로 묻는다)."""
+        person = self.request.person
+        if HOUSEHOLD_HOUSE_FIELD in person.unknown_fields:
+            return Unknown((HOUSEHOLD_HOUSE_FIELD,))
+        if HOUSEHOLD_HOUSE_FIELD in person.not_applicable_fields:
+            return None
+        value = person.facts.get(HOUSEHOLD_HOUSE_FIELD)
+        if value is None:
+            return Missing((HOUSEHOLD_HOUSE_FIELD,))
+        return Known(False) if value is False else None
 
     def _find_spouse_subject(self) -> Subject | None:
         """본인이 기혼·예비혼(`is_married_or_engaged` = true)일 때만 배우자를 만든다. 칸은 본인의
@@ -218,6 +243,7 @@ class JudgmentContext:
             tuple(person.unknown_fields),
             tuple(person.not_applicable_fields),
             field_prefix=_SPOUSE_FIELD_PREFIX,
+            house_fallback=self.read_household_house(),
         )
 
     def find_scope(self, scope_id: str) -> HouseholdScope | None:

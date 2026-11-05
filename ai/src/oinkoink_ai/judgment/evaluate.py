@@ -13,7 +13,7 @@ from typing import Any
 from oinkoink_ai.judgment.classify import JUDGE, RuleClass, RuleClassification, classify_rule
 from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
 from oinkoink_ai.judgment.contract import REASON_SIDE, ConditionResult, ReasonCode, Tag
-from oinkoink_ai.judgment.household import list_scope_members
+from oinkoink_ai.judgment.household import list_scope_members, reads_unsupported_field
 from oinkoink_ai.judgment.operands import resolve_operand, to_date
 from oinkoink_ai.judgment.values import (
     MET,
@@ -171,6 +171,9 @@ def _evaluate_quantify(node: QuantifyNode, ctx: JudgmentContext) -> Outcome:
         outcome = evaluate_expr(node.where, ctx.with_member(subject))
         outcomes.append(outcome if outcome.result == neutral else build_value_outcome(uncertainty))
     if not outcomes:
+        # 판정 불가 칸을 읽는 조건은 사람이 없어도 판정 불가다(-460, 사례 D)
+        if reads_unsupported_field(node.where):
+            return build_value_outcome(Unjudgeable("UNSUPPORTED"))
         return MET if node.quantify == "all" else NOT_MET
     return _combine(outcomes, order)
 
