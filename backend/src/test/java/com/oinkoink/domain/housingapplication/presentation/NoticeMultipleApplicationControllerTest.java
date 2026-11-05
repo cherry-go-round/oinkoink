@@ -22,8 +22,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse;
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse.Item;
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationReviewSource.Label;
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationService;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 
 @WebMvcTest(NoticeMultipleApplicationController.class)

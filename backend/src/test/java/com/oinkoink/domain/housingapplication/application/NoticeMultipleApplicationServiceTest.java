@@ -14,11 +14,11 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationReviewSource.Label;
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationReviewSource.Review;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Guidance;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeQuery;
 import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
@@ -29,23 +29,20 @@ class NoticeMultipleApplicationServiceTest {
 
     private final ApplicationCardQuery cards = mock(ApplicationCardQuery.class);
     private final NoticeQuery notices = mock(NoticeQuery.class);
-    private final NoticeMultipleApplicationReviewSource source = mock(NoticeMultipleApplicationReviewSource.class);
-    @SuppressWarnings("unchecked")
-    private final ObjectProvider<NoticeMultipleApplicationReviewSource> provider = mock(ObjectProvider.class);
+    private final MultipleApplicationReviewService reviews = mock(MultipleApplicationReviewService.class);
     private final NoticeMultipleApplicationService service =
-        new NoticeMultipleApplicationService(notices, cards, provider);
+        new NoticeMultipleApplicationService(notices, cards, reviews);
 
     @BeforeEach
-    void connectSource() {
+    void currentNotice() {
         when(notices.findCurrentVersion(NOTICE_ID)).thenReturn(Optional.of(mock(NoticeVersion.class)));
-        when(provider.getIfAvailable()).thenReturn(source);
     }
 
     @Test
     @DisplayName("지금 신청 불가를 먼저 두고 같은 라벨은 최근 기록·조항 ID 순으로 전체를 반환한다")
     void ordersByLabelThenRecentRecordAndKeepsAll() {
         activeRecords(1, 2, 3);
-        when(source.findReviews(MEMBER_ID, Set.of(1L, 2L, 3L), NOTICE_ID)).thenReturn(List.of(
+        when(reviews.findForNotice(MEMBER_ID, Set.of(1L, 2L, 3L), NOTICE_ID)).thenReturn(List.of(
             review(3, "dup-c", Label.STATUS_CHECK),
             review(1, "dup-a", Label.FUTURE_IMPACT),
             review(1, "dup-b", Label.CURRENT_RESTRICTION),
@@ -63,7 +60,7 @@ class NoticeMultipleApplicationServiceTest {
     @DisplayName("안내 항목은 기록 ID 문자열·라벨·문장·기존 공고를 그대로 전달한다")
     void mapsReviewToResponseItem() {
         activeRecords(1024);
-        when(source.findReviews(MEMBER_ID, Set.of(1024L), NOTICE_ID)).thenReturn(List.of(
+        when(reviews.findForNotice(MEMBER_ID, Set.of(1024L), NOTICE_ID)).thenReturn(List.of(
             review(1024, "dup-a", Label.FUTURE_IMPACT)));
 
         var item = service.findNotices(MEMBER_ID, NOTICE_ID).items().getFirst();
@@ -81,16 +78,7 @@ class NoticeMultipleApplicationServiceTest {
 
         assertThat(response.totalCount()).isZero();
         assertThat(response.items()).isEmpty();
-        verifyNoInteractions(source);
-    }
-
-    @Test
-    @DisplayName("188 연결 전에는 기록이 있어도 빈 목록이다")
-    void missingSourceIsEmptyUntilConnected() {
-        activeRecords(1);
-        when(provider.getIfAvailable()).thenReturn(null);
-
-        assertThat(service.findNotices(MEMBER_ID, NOTICE_ID).items()).isEmpty();
+        verifyNoInteractions(reviews);
     }
 
     @Test
@@ -100,14 +88,14 @@ class NoticeMultipleApplicationServiceTest {
 
         assertThatThrownBy(() -> service.findNotices(MEMBER_ID, "N-NONE"))
             .isInstanceOf(NoticeDetailNotFoundException.class);
-        verifyNoInteractions(cards, source);
+        verifyNoInteractions(cards, reviews);
     }
 
     @Test
     @DisplayName("대조 오류는 빈 목록으로 바꾸지 않고 그대로 전달한다")
     void reviewFailureIsNotSwallowed() {
         activeRecords(1);
-        when(source.findReviews(MEMBER_ID, Set.of(1L), NOTICE_ID)).thenThrow(new IllegalStateException("대조 실패"));
+        when(reviews.findForNotice(MEMBER_ID, Set.of(1L), NOTICE_ID)).thenThrow(new IllegalStateException("대조 실패"));
 
         assertThatThrownBy(() -> service.findNotices(MEMBER_ID, NOTICE_ID))
             .isInstanceOf(IllegalStateException.class);
@@ -121,6 +109,7 @@ class NoticeMultipleApplicationServiceTest {
     }
 
     private static Review review(long applicationId, String restrictionId, Label label) {
-        return new Review(applicationId, restrictionId, "DOC_SUBMITTED", label, "안내 문장", "N-OLD");
+        return new Review(applicationId, "NV-OLD", 1, restrictionId, List.of("LH:YOUTH"),
+            new Guidance("DOC_SUBMITTED", label, "안내 문장", "N-OLD", List.of("C-1")));
     }
 }

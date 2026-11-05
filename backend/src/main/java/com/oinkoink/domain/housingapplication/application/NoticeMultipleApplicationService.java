@@ -5,13 +5,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse.Item;
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationReviewSource.Review;
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeQuery;
 
@@ -20,19 +19,20 @@ import com.oinkoink.domain.notice.application.NoticeQuery;
 @Transactional(readOnly = true)
 public class NoticeMultipleApplicationService {
     /** 지금 신청 불가 먼저, 같은 라벨은 최근 등록 기록 먼저. */
-    private static final Comparator<Review> DISPLAY_ORDER = Comparator.comparing(Review::label)
-        .thenComparing(Review::applicationId, Comparator.reverseOrder())
-        .thenComparing(Review::restrictionId);
+    private static final Comparator<Review> DISPLAY_ORDER =
+        Comparator.comparing((Review review) -> review.guidance().label())
+            .thenComparing(Review::applicationId, Comparator.reverseOrder())
+            .thenComparing(Review::restrictionId);
 
     private final NoticeQuery noticeQuery;
     private final ApplicationCardQuery cards;
-    private final ObjectProvider<NoticeMultipleApplicationReviewSource> sourceProvider;
+    private final MultipleApplicationReviewService reviews;
 
     public NoticeMultipleApplicationService(NoticeQuery noticeQuery, ApplicationCardQuery cards,
-        ObjectProvider<NoticeMultipleApplicationReviewSource> sourceProvider) {
+        MultipleApplicationReviewService reviews) {
         this.noticeQuery = noticeQuery;
         this.cards = cards;
-        this.sourceProvider = sourceProvider;
+        this.reviews = reviews;
     }
 
     /**
@@ -45,11 +45,10 @@ public class NoticeMultipleApplicationService {
             throw new NoticeDetailNotFoundException(noticeId);
         }
         Set<Long> ids = cards.findActiveCards(memberId).stream().map(Card::id).collect(Collectors.toSet());
-        var source = sourceProvider.getIfAvailable();
-        if (source == null || ids.isEmpty()) {
+        if (ids.isEmpty()) {
             return new NoticeMultipleApplicationResponse(0, List.of());
         }
-        List<Item> items = source.findReviews(memberId, ids, noticeId).stream()
+        List<Item> items = reviews.findForNotice(memberId, ids, noticeId).stream()
             .sorted(DISPLAY_ORDER)
             .map(NoticeMultipleApplicationService::toItem)
             .toList();
@@ -57,7 +56,8 @@ public class NoticeMultipleApplicationService {
     }
 
     private static Item toItem(Review review) {
-        return new Item(Long.toString(review.applicationId()), review.restrictionId(), review.restrictionCode(),
-            review.label(), review.message(), review.sourceNoticeId());
+        var guidance = review.guidance();
+        return new Item(Long.toString(review.applicationId()), review.restrictionId(), guidance.restrictionCode(),
+            guidance.label(), guidance.message(), guidance.sourceNoticeId());
     }
 }

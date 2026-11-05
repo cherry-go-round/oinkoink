@@ -2,7 +2,7 @@ package com.oinkoink.domain.housingapplication.application;
 
 import java.util.List;
 
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationReviewSource.Label;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 
 /**
  * 공고 상세 중복신청 안내(B14). 빈 목록은 제한 없음의 확정이 아니다.
