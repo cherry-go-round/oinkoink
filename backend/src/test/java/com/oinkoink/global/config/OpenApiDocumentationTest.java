@@ -47,8 +47,8 @@ class OpenApiDocumentationTest {
         // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399) + 홈 신청(A22)
         // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252) + 신청 기록 입력 정보(B9 -241)
         // + 온보딩 저장·완료·내 프로필 3개(U1~U3 -281)
-        // + 내 신청 일정 달력(-254)
-        assertThat(paths.size()).isEqualTo(39);
+        // + 내 신청 일정 달력(-254) + 공고 상세 중복신청 안내(B14 -377)
+        assertThat(paths.size()).isEqualTo(40);
         assertThat(paths.path("/api/me/preparation/schedules").has("get")).isTrue();
         assertThat(paths.path("/api/members/me/onboarding/steps/{step}").path("put").path("summary").asString())
             .isEqualTo("온보딩 단계 저장(U1)");
@@ -61,6 +61,9 @@ class OpenApiDocumentationTest {
         assertThat(paths.path("/api/me/notices/{noticeId}/housing-application-form").path("get").path("summary")
             .asString())
             .isEqualTo("신청 기록 입력 정보(B9)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/multiple-application-notices").path("get").path("summary")
+            .asString())
+            .isEqualTo("공고 상세 중복신청 안내(B14)");
         assertThat(paths.path("/api/me/home/applications").path("get").path("summary").asString())
             .isEqualTo("홈 신청 기록 카드(A22)");
         assertThat(paths.path("/api/me/housing-applications/notice-search").path("get").path("summary").asString())
@@ -70,7 +73,8 @@ class OpenApiDocumentationTest {
         assertThat(paths.path("/api/me/housing-applications/{applicationId}").path("get").path("summary")
             .asString()).isEqualTo("신청 상세(B3)");
         for (String path : List.of("/api/me/housing-applications/notice-search", "/api/me/housing-applications",
-            "/api/me/housing-applications/{applicationId}", "/api/me/notices/{noticeId}/housing-application-form")) {
+            "/api/me/housing-applications/{applicationId}", "/api/me/notices/{noticeId}/housing-application-form",
+            "/api/me/notices/{noticeId}/multiple-application-notices")) {
             assertThat(paths.path(path).path("get").path("tags").toString()).isEqualTo("[\"신청 기록\"]");
         }
         assertThat(paths.path("/api/me/home/schedules").path("get").path("summary").asString())
@@ -158,6 +162,7 @@ class OpenApiDocumentationTest {
         assertThat(body.path("error").path("code").asString()).isEqualTo("UNAUTHORIZED");
         // 예전 공개 판정 조회 경로는 이제 없고, 공고 경로도 공개가 아니다
         assertThat(getResponse("/api/notices/NV-M08-1/judgment").statusCode()).isEqualTo(401);
+        assertThat(getResponse("/api/me/notices/N-M08/multiple-application-notices").statusCode()).isEqualTo(401);
     }
 
     private HttpResponse<String> getResponse(String path) throws Exception {

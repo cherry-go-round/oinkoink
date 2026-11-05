@@ -91,4 +91,14 @@ class NoticeEvidenceControllerTest {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value("SUBJECT_NOT_FOUND"));
     }
+
+    @Test
+    void duplicateRestrictionSubjectPassesHttpValidation() throws Exception {
+        when(evidenceService.getNoticeEvidences("N-M08", "DUPLICATE_RESTRICTION", "DX-M08-01"))
+            .thenReturn(new EvidencesResponse(null, false, List.of()));
+
+        mockMvc.perform(get("/api/notices/{noticeId}/evidences", "N-M08")
+                .param("subjectType", "DUPLICATE_RESTRICTION").param("subjectId", "DX-M08-01"))
+            .andExpect(status().isOk());
+    }
 }
