@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
@@ -11,8 +12,12 @@ export function HomeTopBar() {
     <View style={styles.container}>
       <Text style={styles.title}>어디살까</Text>
       <View style={styles.actions}>
-        {/* TODO: 검색 화면이 생기면 연결한다. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="검색" style={styles.iconButton}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="검색"
+          onPress={() => router.push('/announcements/search')}
+          style={styles.iconButton}
+        >
           <Image source={require('@/assets/icons/search.svg')} style={styles.icon} />
         </Pressable>
         {/* TODO: 알림 화면이 생기면 연결한다. */}

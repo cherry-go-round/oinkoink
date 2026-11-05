@@ -76,6 +76,7 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="announcements/search" />
         <Stack.Screen name="announcements/[id]" />
         <Stack.Screen name="announcements/[id]/houses/[unitId]" />
         <Stack.Screen name="documents/[documentId]" />

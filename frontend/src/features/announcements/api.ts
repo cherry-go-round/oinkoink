@@ -53,6 +53,33 @@ export function getNoticeFilterOptions(): Promise<NoticeFilterOptions> {
   return requestApi<NoticeFilterOptions>('GET', '/notices/filter-options');
 }
 
+/** 검색은 필터·관심 지역 없이 접수 상태와 검색어만으로 찾는다(-327 검색 화면). */
+function buildSearchQuery(statusTab: AnnouncementStatusTab, keyword: string): ApiQuery {
+  return { receiptStatus: [RECEIPT_STATUS_BY_TAB[statusTab]], q: keyword.trim() };
+}
+
+/** A11 공고 검색 한 쪽. 검색어는 공고명·지역명·단지명·주소 부분 일치(서버). page는 0부터. */
+export function searchNotices(
+  statusTab: AnnouncementStatusTab,
+  keyword: string,
+  page: number,
+): Promise<NoticeListResponse> {
+  return requestApi<NoticeListResponse>('GET', '/notices', {
+    query: { ...buildSearchQuery(statusTab, keyword), page, size: NOTICE_PAGE_SIZE },
+  });
+}
+
+/** A13 검색어에 맞는 공고 수. 검색 화면 상태 탭의 건수. */
+export async function countSearchedNotices(
+  statusTab: AnnouncementStatusTab,
+  keyword: string,
+): Promise<number> {
+  const response = await requestApi<NoticeCountResponse>('GET', '/notices/count', {
+    query: buildSearchQuery(statusTab, keyword),
+  });
+  return response.totalCount;
+}
+
 /** A13 고르는 중인 조건의 공고 수. 필터 시트의 '공고 n건 보기'. */
 export async function countNotices(
   statusTab: AnnouncementStatusTab,

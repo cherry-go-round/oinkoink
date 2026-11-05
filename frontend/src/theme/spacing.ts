@@ -48,6 +48,9 @@ export const sizes = {
   buttonLarge: 56,
   buttonMedium: 44,
   chipHeight: 36,
+  searchFieldHeight: 48, // Figma Search Field `1291:78`
+  recentSearchChipHeight: 32,
+  searchFieldIcon: 20,
   heroHeight: 160,
   heroGradientHeight: 240,
   heroCopyWidth: 180,

@@ -106,8 +106,12 @@ export function AnnouncementListScreen({
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.topBar}>
         <Text style={styles.appTitle}>어디살까</Text>
-        {/* TODO: 검색 화면이 생기면 연결한다. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="검색" style={styles.iconButton}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="검색"
+          onPress={() => router.push('/announcements/search')}
+          style={styles.iconButton}
+        >
           <Image source={require('@/assets/icons/search.svg')} style={styles.icon} />
         </Pressable>
       </View>
