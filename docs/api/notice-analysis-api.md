@@ -2,7 +2,7 @@
 
 - 버전: v0.3
 - 기준일: 2026-10-30 (11/02 이름 변경 반영, 11/02 Notion 구조로 재배치·홈 추가, 11/04 신청 기록 API 추가)
-- 대상: 공고 탐색(NTC-01~03, A11~A13), 공고 상세(NTC-04, A14~A16), 내 분석(기획 4.3·4.5·4.6·4.8, A1~A6), 근거·원문(A7~A10), 임대조건·계산(NTC-05·06, A17~A19), 홈(NTC-03·PRE-04, A20·A21), 추가 질문(USR-05·06, A22~A27), 신청 기록(APP-01~05·DUP-01, B1~B13)의 FE-BE API
+- 대상: 공고 탐색(NTC-01~03, A11~A13), 공고 상세(NTC-04, A14~A16), 내 분석(기획 4.3·4.5·4.6·4.8, A1~A6), 근거·원문(A7~A10), 임대조건·계산(NTC-05·06, A17~A19), 홈(NTC-03·PRE-04, A20·A21), 추가 질문(USR-05·06, A22~A27), 신청 기록(APP-01~05·DUP-01, B1~B14)의 FE-BE API
 - 원본: Notion 「FE-BE API 명세서(11/02)」. 구조는 Notion과 같게 두고, 저장소에서 먼저 바뀐 내용(BE 구현 반영분 등)은 Notion에도 옮긴다
 
 ## 사용 원칙
@@ -106,6 +106,11 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 
 ---
 
+### 11/05 공고 상세 중복신청 안내 (-377)
+
+- B14를 더했다. A14는 `notice` 모듈이라 신청 기록을 참조할 수 없고 대조 실패가 공고 상세를 막으면 안 되어 별도 호출로 뒀다
+- A8 대상에 `DUPLICATE_RESTRICTION`을 더했다
+
 ### 11/04 온보딩·내 프로필 (-281)
 
 - 온보딩 단계 저장 U1, 완료 U2, 내 프로필 U3를 더했다. 회원 API라 경로가 `/members/me/...`다(약관 동의 내역과 같은 묶음)
@@ -162,7 +167,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | --- | --- | --- |
 | **홈** | 내게 맞는 공고 건수·공고 일정·내 공고 | `A20` · `A21` · `B1` |
 | **공고 탐색** | 목록·검색·필터 | `A11` · `A12` · `A13` |
-| **공고 상세** | 기본 정보·모집단위·일정 | `A14` · `A15` · `A16` |
+| **공고 상세** | 기본 정보·모집단위·일정·중복신청 안내 | `A14` · `A15` · `A16` · `B14` |
 | **내 분석** | 판정 조회·실행·조건·순위·신청 구분 | `A1` · `A2` · `A3` · `A4` · `A5` · `A6` |
 | **추가 질문** | 질문 목록·답 저장·세대원 카드·자녀 추가 (초안) | `A22` · `A23` · `A24` · `A25` · `A26` · `A27` |
 | **근거·원문** | 판정 근거·공고 근거·파일 | `A7` · `A8` · `A9` · `A10` |
@@ -215,6 +220,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | B11 | `POST` | `/me/housing-applications/manual` | 신청 기록 등록 — 직접 입력 (APP-01) |
 | B12 | `PUT` | `/me/housing-applications/{applicationId}/answers` | 입력 내용 수정 — 공고 연결 (APP-03) |
 | B13 | `PUT` | `/me/housing-applications/{applicationId}/manual-notice` | 입력 내용 수정 — 직접 입력 (APP-03) |
+| B14 | `GET` | `/me/notices/{noticeId}/multiple-application-notices` | 공고 상세 중복신청 안내 (DUP-01) |
 | U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
 | U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
@@ -1527,6 +1533,7 @@ GET /notices/{noticeId}/evidences
 | `SELECTION_METHOD` | `trackId` |
 | `RENT_CONDITION` | A17 `rentConditionId`(-301 추가. A17 「공고문 근거」) |
 | `CONVERSION_RULE` | A18 `directions[].conversionRuleId`(-381) |
+| `DUPLICATE_RESTRICTION` | B14 `restrictionId`. `noticeId`는 B14 `sourceNoticeId`(-377) |
 
 A7과 차이:
 
@@ -4751,6 +4758,71 @@ PUT /me/housing-applications/{applicationId}/manual-notice
 | `401` | `UNAUTHORIZED` | 로그인 필요 | 공통 처리 |
 | `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님 | 목록으로 돌아감 |
 | `5xx` | — | 저장 실패 | 입력값을 유지한 채 「다시 시도」(COM-04) |
+
+---
+
+## B14 공고 상세 중복신청 안내
+
+### Endpoint
+
+```javascript
+GET /me/notices/{noticeId}/multiple-application-notices
+```
+
+### 역할
+
+공고 상세 02의 중복신청 안내 줄(DUP-01). 본인의 진행 중 신청 기록을 이 공고와 대조한 안내 전체를 내린다. 로그인 필요. BE 티켓은 -377, 후속 FE는 -333이다.
+
+A14와 분리한 호출이다. 대조가 실패해도 공고 상세 상단·하단 버튼에 영향을 주지 않는다. 판정 결과와 신청 버튼을 바꾸지 않으며 결과를 저장하지 않는다.
+
+### Response
+
+```json
+{
+  "totalCount": 3,
+  "items": [
+    {
+      "applicationId": "1024",
+      "restrictionId": "DX-M08-01",
+      "restrictionCode": "DOC_SUBMITTED",
+      "label": "CURRENT_RESTRICTION",
+      "message": "제주 청년 매입임대 때문에 11.20 발표까지 이 공고는 신청할 수 없어요",
+      "sourceNoticeId": "N-M08"
+    }
+  ]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `totalCount` | `BE` | 자르지 않은 전체 안내 수 |
+| `items` | `BE` | 안내 전체. 서버는 자르지 않는다. 3줄 이상이면 FE가 2줄 + 「외 n건」으로 표시한다 |
+| `applicationId` | `DB` | 안내의 원인인 본인 신청 기록 ID 문자열 |
+| `restrictionId` | `DB` | 기존 공고의 제한 조항 추출 ID. A8 `subjectId`로 쓴다 |
+| `restrictionCode` | `DB` | `DOC_SUBMITTED` · `RESERVE_HOLD` |
+| `label` | `BE` | `CURRENT_RESTRICTION`(지금 신청 불가) · `FUTURE_IMPACT`(앞으로 영향) · `STATUS_CHECK`(상태 확인) |
+| `message` | `BE` | -188 고정 문형으로 만든 문장. 「화면 문장은 FE가 생성한다」의 예외이며 B1 `multipleApplicationNotice.message`와 같다 |
+| `sourceNoticeId` | `DB` | 제한 조항이 있는 기존 공고. 지금 보는 공고가 아니다 |
+
+정렬: `CURRENT_RESTRICTION` → `FUTURE_IMPACT` → `STATUS_CHECK`. 같은 라벨은 `applicationId`가 큰 기록 먼저, 그다음 `restrictionId` 오름차순이다. 한 기록이 조항 두 개에 걸리면 근거가 다르므로 두 줄이다.
+
+근거 보기는 A8을 `GET /notices/{sourceNoticeId}/evidences?subjectType=DUPLICATE_RESTRICTION&subjectId={restrictionId}`로 연다. 신규 공고가 아니라 기존 공고의 조항이다.
+
+### 빈 값·상태
+
+| 경우 | 응답 | FE |
+| --- | --- | --- |
+| 안내 없음 | 200, `totalCount: 0`, `items: []` | 줄 없음. 제한이 없다는 뜻이 아니므로 그런 문구를 만들지 않는다 |
+| 진행 중 신청 기록 없음 | 200, 빈 목록 | 줄 없음 |
+| 없는 공고 | 404 `NOTICE_NOT_FOUND` | A14와 같다 |
+| 미인증 | 401 `UNAUTHORIZED` | 공통 처리 |
+| 대조 오류 | 공통 5xx | 안내 줄만 숨기고 공고 상세는 유지한다. |
+
+### B14 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 대조 오류 시 줄을 숨기는 FE 처리 | `FE`(-333) |
 
 ---
 
