@@ -74,7 +74,7 @@ def eval_dir(tmp_path: Path) -> Path:
     ]
     owner = copy.deepcopy(cases[0])  # U4-01 사람이 본인 주택을 가지면 지원 불가
     owner["case_id"] = "T-OWNER"
-    owner["person"]["facts"]["owns_house_self"] = True
+    owner["person"]["facts"]["owns_house"] = True
     owner["expected"] = {
         "notice": {"result": "INELIGIBLE"},
         "tracks": [

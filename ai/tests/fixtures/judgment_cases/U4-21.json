@@ -12,8 +12,8 @@
       "profile_version": 1,
       "facts": {
         "birth_date": "1990-03-15",
-        "owns_house_self": false,
-        "is_married": false
+        "owns_house": false,
+        "is_married_or_engaged": false
       },
       "history": {
         "state": "NONE"
@@ -58,7 +58,12 @@
         "result": "ELIGIBLE",
         "best_scope_unit": null,
         "main_reason": null,
-        "decisive_rule_ids": [],
+        "decisive_rule_ids": [
+          "R-GN519-01",
+          "R-GN519-02",
+          "R-GN519-03",
+          "R-GN519-04"
+        ],
         "scope_units": [],
         "units": [
           {
@@ -173,7 +178,8 @@
             }
           }
         ],
-        "fields_to_ask": []
+        "fields_to_ask": [],
+        "rank": null
       }
     ],
     "fields_to_ask": []

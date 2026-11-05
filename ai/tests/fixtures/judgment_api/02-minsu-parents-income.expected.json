@@ -12,19 +12,18 @@
       "result": "ELIGIBLE",
       "best_scope_unit": {
         "kind": "RANK",
-        "value": 2
+        "value": 3
       },
       "rank": {
         "state": "RANKED",
-        "value": 2,
+        "value": 3,
         "basis_rule_ids": [
-          "R-M08-09"
+          "R-M08-10"
         ],
         "evidence_clause_ids": [
           "C-b40127b8-0029",
           "C-b40127b8-0031",
-          "C-b40127b8-0036",
-          "C-52279bd5-0005"
+          "C-b40127b8-0036"
         ]
       }
     }

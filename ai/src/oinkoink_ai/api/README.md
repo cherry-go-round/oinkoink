@@ -10,6 +10,8 @@ ai-api의 HTTP 라우터를 둔다. ai-api는 내부망 전용이고 backend(Jav
   - 실패 처리(-249): 동시 계산 상한(`JUDGMENT_MAX_CONCURRENCY`)이면 503, 시간 상한(상세 1.5초·묶음 3초)을 넘으면 504. 예상하지 못한 예외는 그 공고만 ERROR.
   - 공고 번들은 `bundles.py`의 `get_bundle_source` 의존성으로 찾는다. 기본은 housing DB(`store/bundle_store.py`, -276)이고, 요청 하나에 연결 1개를 계산 스레드 안에서 열고 닫는다. `JUDGMENT_SAMPLE_DIR`를 정하면 샘플 JSON을 읽는다(로컬 확인·테스트용). 없는 버전·공개 차수가 없는 버전은 NOT_READY, 연결을 못 열면 요청의 공고마다 ERROR.
   - 요청받은 공고 버전만 판정한다. 새 버전 처리 중에 이전 공개 버전을 보여 줄지는 보낼 버전 id를 고르는 Java 쪽 일이다(-276).
+  - 사람 칸 이름은 카탈로그 식별자다(-414). 값 있음은 `facts`, 모름은 `unknown_fields`, 앞 답 때문에 묻지 않은 칸(해당 없음)은 `not_applicable_fields`, 미입력은 키 없음이다(`Person`·`Member`). 세대원 행 관계는 카탈로그 코드(GRANDPARENT·SPOUSE_PARENT_OR_GRANDPARENT·GRANDCHILD 포함)를 그대로 받고, 배우자는 행 없이 본인 칸 `spouse_*`로 받는다(엔진이 사람으로 만든다, 세대원 id `SPOUSE`). 조건 결과는 모름 칸을 `unknown_fields`로 함께 낸다.
+  - 옛 칸 이름(임시 목록 `extract/columns.py`)으로 공개된 규칙과 옛 이름 요청은 `judgment/legacy_fields.py`가 판정 전에 카탈로그 이름으로 바꿔 읽는다. 대응 칸이 없는 옛 칸은 판정 불가다. -415 재추출·-402 뒤 지운다.
 - 중복신청 대조: 판정 API 응답 칸으로 함께 내고, 판정을 부르지 않는 화면용 대조 전용 엔드포인트를 둘 수 있다(10/28 논의, 칸 모양은 미확정).
 - **배치 트리거** (`batches.py`, 294): `POST /internal/batches` `{kind, slot_key}`. `batch_job` 행만 넣고 바로 202로 답한다(실제 수집·처리는 ai-worker). 같은 `slot_key`면 기존 배치를 200으로, 다른 배치가 대기·실행 중이면 409(`detail`에 진행 중 배치 id·상태), DB 연결 실패는 503. 접수끼리는 트랜잭션 잠금으로 한 줄로 세운다.
 - 재처리 트리거(`kind = REPROCESS`)의 실제 처리는 아직 없다(배치 흐름은 정기 수집만 한다).

@@ -116,6 +116,13 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
   - 해당 없음이 있는 칼럼: `parents_recipient_status`(빈 목록), `rental_move_reason`·`national_merit_injury_grade`·`minor_head_exception_type`·`long_term_care_grade`(`NONE`). 나머지는 앞 질문이 거르거나 선택지 안에 이미 있다(예: `BOTH_LIVING`, `OTHER`).
   - 앞 질문 답 때문에 묻지 않은 칼럼은 그대로 `NOT_APPLICABLE`이다.
 - BE는 `ENUM`·`ENUM_LIST`의 `options`를 허용 코드로 읽어 저장 때 검사한다. 선택지가 비어 있으면 검사하지 않는다.
+- 판정 엔진도 선택지 「해당 없음」을 값으로 받는다. `NONE`·빈 목록은 `person.facts`로 와서 조건이 거짓으로 계산되고, `not_applicable_fields`로 다루지 않는다(-414).
+
+선택지를 정하고 고치는 방침(-447에서 정함, 11/05 지영):
+
+- 아래 「선택지를 비운 칼럼」은 미리 채우지 않는다. 그 칼럼을 쓰는 공고가 들어오면 그 공고문을 보고 채운다. 공고가 많고 새 공고가 초안에 맞는다는 보장이 없어서다.
+- 새 구분이 나오면(확정한 12개도 같다): 여러 공고에 다시 나올 구분이면 코드를 더하고, 프로필 표 칼럼이면 같은 MR에 새 마이그레이션으로 DB CHECK를 바꾼다. 그 공고에만 있는 구분이면 공고 전용 답(`notice_specific_response`)으로 돌린다.
+- 추출 안전장치(-415): 추출한 조건 값이 카탈로그 선택지에 없으면 그 규칙을 검토 필요로 남긴다. 지금 `validate/`는 이 검사를 하지 않아, 목록 밖 값이 조용히 「조건 안 맞음」으로 판정될 수 있다.
 
 선택지를 비운 칼럼:
 
@@ -154,7 +161,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
    - 칼럼 추가·삭제·이름 변경: 가운데 자리
    - 속성만 변경: 끝자리
 3. `uv run python -m oinkoink_ai.catalog.export`로 BE 복사본을 다시 만들고 같이 커밋한다. `tests/catalog/test_column_catalog.py`가 둘이 다르면 실패한다. BE는 이 복사본으로 프로필 칼럼 명단(`ProfileCatalog`)을 만든다.
-4. 엔진이 카탈로그를 읽게 된 뒤(-414·-392)에는, 판정에 영향을 주는 변경이면 `judgment/engine.py`의 `ENGINE_VERSION`도 올린다. BE 판정 기록 재사용 키에 엔진 버전이 들어가므로 기존 기록 재사용이 풀린다.
+4. 판정 엔진은 카탈로그 식별자로 사실값을 읽는다(-414). 판정에 영향을 주는 변경(이름·타입·선택지 코드)이면 `judgment/engine.py`의 `ENGINE_VERSION`과 BE 설정 `oinkoink.judgment.engine-version`을 같이 올린다. BE 판정 기록 재사용 키에 엔진 버전이 들어가므로 기존 기록 재사용이 풀린다.
 5. 본인 표(`member_profile_*`)의 칼럼을 더하거나 이름·타입·표를 바꾸면 B1 DB 칼럼(-281 프로필 표)도 같은 MR에서 새 마이그레이션으로 맞춘다. BE는 서버가 켜질 때 복사본으로 명단을 만들므로, DB에 없는 칼럼이 명단에 있으면 BE `MemberProfileMigrationTest`가 실패한다.
 
 ## 버전 이력

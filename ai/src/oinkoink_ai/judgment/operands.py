@@ -12,7 +12,14 @@ from typing import Any
 
 from oinkoink_ai.judgment.context import JudgmentContext
 from oinkoink_ai.judgment.household import list_scope_members
-from oinkoink_ai.judgment.values import Known, Missing, Unjudgeable, Value, merge_values
+from oinkoink_ai.judgment.values import (
+    Known,
+    Missing,
+    NotApplicable,
+    Unjudgeable,
+    Value,
+    merge_values,
+)
 from oinkoink_ai.schema.expr import (
     AggOperand,
     ConstOperand,
@@ -89,11 +96,15 @@ def _resolve_unit_attr(name: str, ctx: JudgmentContext) -> Value:
 
 
 def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
-    """세대원 값 집계. 한 사람이라도 값이 빠지면 빠진 칸을 모두 적고 빠짐이다(D3 1차)."""
+    """세대원 값 집계. 한 사람이라도 값이 빠지면 빠진 칸을 모두 적고 빠짐이다(D3 1차).
+    그 칸이 해당 없음인 사람은 집계에서 빼고, 모두 해당 없음이면 해당 없음이다(-414 D5)."""
     members = list_scope_members(ctx, operand.scope)
     if isinstance(members, Unjudgeable):
         return members
-    values = [s.get_fact(operand.member) for s in members.included]
+    read = [s.get_fact(operand.member) for s in members.included]
+    values = [v for v in read if not isinstance(v, NotApplicable)]
+    if read and not values and not members.uncertain:
+        return merge_values(read) or UNSUPPORTED
     blocked = merge_values(values + [u for _, u in members.uncertain])
     if blocked is not None:
         return blocked

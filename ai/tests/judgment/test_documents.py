@@ -31,7 +31,37 @@ U4_03 = load_json(CASE_DIR / "U4-03.json")
 
 
 def jeju_sample() -> dict:
-    return copy.deepcopy(load_json(SAMPLE_DIR / "jeju-youth-purchase.json"))
+    return use_test_fields(copy.deepcopy(load_json(SAMPLE_DIR / "jeju-youth-purchase.json")))
+
+
+# 카탈로그에는 사람별 장애·부모 수급 칸이 없어 이 조건은 판정 불가가 된다(-414 D1-2). 가점·서류
+# 동작을 보는 이 테스트는 그 조건을 시험용 칸 이름으로 바꾸고, 옛 칸(`alive` 등)을 읽는 세대범위
+# 구성원 조건은 뺀다(부모는 늘 세대에 든다)
+TEST_USER_FIELDS = {"is_disabled": "test_is_disabled"}
+TEST_MEMBER_FIELDS = {
+    "is_disabled": "test_is_disabled",
+    "is_basic_livelihood": "test_is_basic_livelihood",
+}
+
+
+def use_test_fields(sample: dict) -> dict:
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            if node.get("user") in TEST_USER_FIELDS:
+                node["user"] = TEST_USER_FIELDS[node["user"]]
+            if node.get("member") in TEST_MEMBER_FIELDS:
+                node["member"] = TEST_MEMBER_FIELDS[node["member"]]
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(sample)
+    for scope in sample.get("household_scope", []):
+        for spec in scope["members"]:
+            spec["condition"] = None
+    return sample
 
 
 def find_doc(sample: dict, doc_id: str) -> dict:
@@ -74,7 +104,7 @@ def test_jeju_default_documents() -> None:
         "DR-M08-02": ("REQUIRED", None, []),
         "DR-M08-03": ("REQUIRED", None, []),
         "DR-M08-04": ("CHECK_NEEDED", "INFO_MISSING", ["subscription_payment_count"]),
-        "DR-M08-05": ("CHECK_NEEDED", "INFO_MISSING", ["is_disabled"]),
+        "DR-M08-05": ("CHECK_NEEDED", "INFO_MISSING", ["test_is_disabled"]),
     }
     assert not any(i.preview or i.member_id for i in documents.items)
 
@@ -85,7 +115,9 @@ def test_points_proof_document_follows_points_result() -> None:
     항목 코드는 A4 itemCode(= 규칙 points_item)다."""
     sample = jeju_sample()
 
-    scored = run_documents(sample, facts={"subscription_payment_count": 30, "is_disabled": True})
+    scored = run_documents(
+        sample, facts={"subscription_payment_count": 30, "test_is_disabled": True}
+    )
     not_met = run_documents(sample, facts={"subscription_payment_count": 3})
     unknown = run_documents(sample)
     other = jeju_sample()
@@ -106,11 +138,15 @@ def test_points_proof_document_follows_points_result() -> None:
 
 def test_household_member_condition() -> None:
     """정답 3: 청년 전세임대. 부모 한 명이 수급자면 수급자 증명서가 필요하다."""
-    sample = copy.deepcopy(load_json(SAMPLE_DIR / "youth-jeonse.json"))
+    sample = use_test_fields(copy.deepcopy(load_json(SAMPLE_DIR / "youth-jeonse.json")))
     case = copy.deepcopy(U4_01)
     case["request"]["self_check_answers"] = {}
+    # 세대범위에 본인도 들어서 본인 칸도 같은 이름으로 읽는다
+    case["request"]["person"]["facts"]["test_is_basic_livelihood"] = False
+    for member in case["request"]["person"]["members"]:
+        member["facts"]["test_is_basic_livelihood"] = False
     without = run_documents(sample, case, track_id=JEONSE_TRACK)
-    case["request"]["person"]["members"][0]["facts"]["is_basic_livelihood"] = True
+    case["request"]["person"]["members"][0]["facts"]["test_is_basic_livelihood"] = True
     with_parent = run_documents(sample, case, track_id=JEONSE_TRACK)
 
     assert decisions(without)["DR-YJ26-04"] == ("NOT_REQUIRED", None, [])
@@ -199,8 +235,8 @@ def test_doc_state_reads_other_document() -> None:
     }
     find_doc(sample, "DR-M08-03")["condition"] = depends_on_disability
 
-    disabled = decisions(run_documents(sample, facts={"is_disabled": True}))
-    not_disabled = decisions(run_documents(sample, facts={"is_disabled": False}))
+    disabled = decisions(run_documents(sample, facts={"test_is_disabled": True}))
+    not_disabled = decisions(run_documents(sample, facts={"test_is_disabled": False}))
     find_doc(sample, "DR-M08-05")["condition"] = {
         "cmp": "==",
         "left": {"doc_state": "DR-M08-03"},

@@ -57,27 +57,23 @@
       "profile_version": 1,
       "facts": {
         "birth_date": "1998-05-10",
-        "is_married": false,
-        "study_work_status": "EMPLOYED",
-        "monthly_income": 2800000,
-        "total_asset": 100000000,
-        "car_value": 20000000,
-        "is_basic_livelihood": false,
-        "single_parent_certified": false,
-        "is_near_poverty": false
+        "applicant_monthly_income": 2800000,
+        "applicant_total_assets": 100000000,
+        "applicant_car_value": 20000000,
+        "is_basic_livelihood_recipient": false,
+        "is_single_parent_support_target": false,
+        "is_near_poor": false,
+        "is_university_student": false,
+        "is_job_seeker": false,
+        "is_married_or_engaged": false
       },
       "members": [
         {
           "member_id": "M1",
           "relation": "PARENT",
           "facts": {
-            "alive": true,
-            "parents_divorced": false,
-            "same_registry": false,
-            "lived_with_before_split": false,
-            "is_basic_livelihood": false,
-            "is_near_poverty": false,
-            "total_asset": 150000000,
+            "is_resident_together": false,
+            "total_assets": 150000000,
             "car_value": 10000000,
             "monthly_income": 4000000
           }
@@ -86,13 +82,8 @@
           "member_id": "M2",
           "relation": "PARENT",
           "facts": {
-            "alive": true,
-            "parents_divorced": false,
-            "same_registry": false,
-            "lived_with_before_split": false,
-            "is_basic_livelihood": false,
-            "is_near_poverty": false,
-            "total_asset": 50000000,
+            "is_resident_together": false,
+            "total_assets": 50000000,
             "car_value": 0,
             "monthly_income": 0
           }
@@ -102,7 +93,7 @@
         "state": "NONE"
       },
       "unknown_fields": [
-        "owns_house_self"
+        "owns_house"
       ]
     },
     "notice_version_id": "NV-M08-1",
@@ -146,11 +137,13 @@
         "result": "NEEDS_REVIEW",
         "best_scope_unit": {
           "kind": "RANK",
-          "value": 2
+          "value": 1
         },
         "main_reason": "USER_UNKNOWN",
         "decisive_rule_ids": [
-          "R-M08-01"
+          "R-M08-01",
+          "R-M08-05",
+          "R-M08-07"
         ],
         "scope_units": [
           {
@@ -158,8 +151,8 @@
               "kind": "RANK",
               "value": 1
             },
-            "result": "INELIGIBLE",
-            "main_reason": null
+            "result": "NEEDS_REVIEW",
+            "main_reason": "USER_UNKNOWN"
           },
           {
             "scope_unit": {
@@ -210,7 +203,10 @@
               "subject_label": "신청자",
               "source_label": "공고일 현재 무주택자(부모가 주택을 소유해도 신청 가능)",
               "target": "SELF"
-            }
+            },
+            "unknown_fields": [
+              "owns_house"
+            ]
           },
           {
             "rule_id": "R-M08-02",
@@ -288,12 +284,12 @@
             "stage": "APPLY",
             "grade": "REQUIRED",
             "counted": true,
-            "result": "NOT_MET",
-            "reasons": [],
-            "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
+            "result": "NEEDS_REVIEW",
+            "reasons": [
+              "UNSUPPORTED"
             ],
+            "main_reason": "UNSUPPORTED",
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0029",
@@ -342,12 +338,12 @@
             "stage": "APPLY",
             "grade": "REQUIRED",
             "counted": true,
-            "result": "NOT_MET",
-            "reasons": [],
-            "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
+            "result": "NEEDS_REVIEW",
+            "reasons": [
+              "UNSUPPORTED"
             ],
+            "main_reason": "UNSUPPORTED",
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0029"
@@ -368,12 +364,12 @@
             "stage": "APPLY",
             "grade": "REQUIRED",
             "counted": true,
-            "result": "MET",
-            "reasons": [],
-            "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
+            "result": "NEEDS_REVIEW",
+            "reasons": [
+              "UNSUPPORTED"
             ],
+            "main_reason": "UNSUPPORTED",
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0029",
@@ -421,62 +417,13 @@
           {
             "order": 1,
             "purpose": "POINTS",
-            "kind": "MEMBER_FIELD",
-            "field": "owns_house",
-            "member_id": "M1",
-            "for_rule_ids": [
-              "R-M08-12"
-            ],
-            "scope_unit": null
-          },
-          {
-            "order": 2,
-            "purpose": "POINTS",
-            "kind": "MEMBER_FIELD",
-            "field": "owns_house",
-            "member_id": "M2",
-            "for_rule_ids": [
-              "R-M08-12"
-            ],
-            "scope_unit": null
-          },
-          {
-            "order": 3,
-            "purpose": "POINTS",
-            "kind": "FIELD",
-            "field": "is_disabled",
-            "for_rule_ids": [
-              "R-M08-13"
-            ],
-            "scope_unit": null
-          },
-          {
-            "order": 4,
-            "purpose": "POINTS",
-            "kind": "MEMBER_FIELD",
-            "field": "is_disabled",
-            "member_id": "M1",
-            "for_rule_ids": [
-              "R-M08-14"
-            ],
-            "scope_unit": null
-          },
-          {
-            "order": 5,
-            "purpose": "POINTS",
-            "kind": "MEMBER_FIELD",
-            "field": "is_disabled",
-            "member_id": "M2",
-            "for_rule_ids": [
-              "R-M08-14"
-            ],
-            "scope_unit": null
-          },
-          {
-            "order": 6,
-            "purpose": "POINTS",
             "kind": "FIELD",
             "field": "subscription_payment_count",
+            "member_id": null,
+            "rule_id": null,
+            "question": null,
+            "answer_type": null,
+            "options": null,
             "for_rule_ids": [
               "R-M08-17",
               "R-M08-18",
@@ -486,7 +433,10 @@
           }
         ],
         "rank": {
-          "state": "UNDETERMINED"
+          "state": "UNDETERMINED",
+          "value": null,
+          "basis_rule_ids": [],
+          "evidence_clause_ids": []
         }
       }
     ],
@@ -494,77 +444,13 @@
       {
         "order": 1,
         "purpose": "POINTS",
-        "kind": "MEMBER_FIELD",
-        "field": "owns_house",
-        "member_id": "M1",
-        "for_rule_ids": [
-          "R-M08-12"
-        ],
-        "scope_unit": null,
-        "apply_track_ids": [
-          "AT-M08-youth-general"
-        ]
-      },
-      {
-        "order": 2,
-        "purpose": "POINTS",
-        "kind": "MEMBER_FIELD",
-        "field": "owns_house",
-        "member_id": "M2",
-        "for_rule_ids": [
-          "R-M08-12"
-        ],
-        "scope_unit": null,
-        "apply_track_ids": [
-          "AT-M08-youth-general"
-        ]
-      },
-      {
-        "order": 3,
-        "purpose": "POINTS",
-        "kind": "FIELD",
-        "field": "is_disabled",
-        "for_rule_ids": [
-          "R-M08-13"
-        ],
-        "scope_unit": null,
-        "apply_track_ids": [
-          "AT-M08-youth-general"
-        ]
-      },
-      {
-        "order": 4,
-        "purpose": "POINTS",
-        "kind": "MEMBER_FIELD",
-        "field": "is_disabled",
-        "member_id": "M1",
-        "for_rule_ids": [
-          "R-M08-14"
-        ],
-        "scope_unit": null,
-        "apply_track_ids": [
-          "AT-M08-youth-general"
-        ]
-      },
-      {
-        "order": 5,
-        "purpose": "POINTS",
-        "kind": "MEMBER_FIELD",
-        "field": "is_disabled",
-        "member_id": "M2",
-        "for_rule_ids": [
-          "R-M08-14"
-        ],
-        "scope_unit": null,
-        "apply_track_ids": [
-          "AT-M08-youth-general"
-        ]
-      },
-      {
-        "order": 6,
-        "purpose": "POINTS",
         "kind": "FIELD",
         "field": "subscription_payment_count",
+        "member_id": null,
+        "rule_id": null,
+        "question": null,
+        "answer_type": null,
+        "options": null,
         "for_rule_ids": [
           "R-M08-17",
           "R-M08-18",

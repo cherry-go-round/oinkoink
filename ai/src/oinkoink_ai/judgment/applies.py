@@ -102,8 +102,9 @@ def _evaluate_condition(ctx: JudgmentContext, row: _Row) -> Applies:
 
 
 def _find_income_applies(ctx: JudgmentContext, row: _Row, values: list[str]) -> Applies | None:
-    """소득 유무는 본인 월소득(`monthly_income`)으로 본다(-386 열린 질문 3). 0이면 NONE."""
-    value = ctx.self_subject.get_fact("monthly_income")
+    """소득 유무는 본인 월소득(`applicant_monthly_income`)으로 본다(-386 열린 질문 3).
+    0이면 NONE."""
+    value = ctx.self_subject.get_fact("applicant_monthly_income")
     if isinstance(value, Missing | Unknown):
         return _build(row, "UNKNOWN", list(value.fields))
     if not isinstance(value, Known) or isinstance(value.value, bool):

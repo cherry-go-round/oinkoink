@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from oinkoink_ai.judgment.context import JudgmentContext
+from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
 from oinkoink_ai.judgment.contract import Condition, Display, DisplayPart, Threshold, ThresholdRef
 from oinkoink_ai.judgment.contract import ScopeUnit as ContractScopeUnit
 from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_expr
@@ -67,6 +67,7 @@ def build_condition(evaluation: RuleEvaluation, ctx: JudgmentContext) -> Conditi
         conflict_group=rule.conflict_group,
         evidence_clause_ids=list(rule.evidence_clause_ids),
         missing_fields=list(evaluation.missing_fields),
+        unknown_fields=list(evaluation.unknown_fields),
         display=build_display(rule, ctx),
     )
 
@@ -208,7 +209,8 @@ def _build_part(node: _Comparison, ctx: JudgmentContext) -> DisplayPart | None:
 def _read_field_name(operand: Operand) -> str | None:
     match operand:
         case UserOperand(user=name) | AggOperand(member=name):
-            return name
+            # 엔진이 읽지 못하는 옛 칸(-414 D1)은 화면 재료로 내지 않는다
+            return None if name.startswith(UNSUPPORTED_FIELD_PREFIX) else name
         case DerivedOperand(derived=name):
             return name
         case DateDiffOperand(date_diff=diff):

@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import Any
 
-from oinkoink_ai.judgment.context import JudgmentContext
+from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
 from oinkoink_ai.judgment.contract import REASON_SIDE, ConditionResult, ReasonCode, Tag
 from oinkoink_ai.judgment.household import list_scope_members
 from oinkoink_ai.judgment.operands import resolve_operand, to_date
@@ -84,6 +84,8 @@ class RuleEvaluation:
     missing_fields: tuple[str, ...]
     tags: tuple[Tag, ...]
     counted: bool
+    # 모름 때문에 확인 필요가 된 칸(-414 D4)
+    unknown_fields: tuple[str, ...] = ()
 
     @property
     def rule_id(self) -> str:
@@ -129,7 +131,8 @@ def _negate(outcome: Outcome) -> Outcome:
 
 
 def _combine(outcomes: list[Outcome], order: tuple[ConditionResult, ...]) -> Outcome:
-    """all·any 합치기(D1). 사유·빠진 칸은 그 결과를 낸 쪽 것만 모은다. 해당 없음은 빼고 본다."""
+    """all·any 합치기(D1). 사유·빠진 칸·모름 칸은 그 결과를 낸 쪽 것만 모은다. 해당 없음은 빼고
+    본다."""
     outcomes = [o for o in outcomes if o.result != "NOT_APPLICABLE"]
     if not outcomes:
         return Outcome("NOT_APPLICABLE")
@@ -140,6 +143,7 @@ def _combine(outcomes: list[Outcome], order: tuple[ConditionResult, ...]) -> Out
                 result,
                 dedupe([r for o in picked for r in o.reasons]),
                 dedupe([f for o in picked for f in o.missing_fields]),
+                dedupe([f for o in picked for f in o.unknown_fields]),
             )
     raise AssertionError("결과 5종 밖의 값")
 
@@ -254,6 +258,7 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
             "NEEDS_REVIEW",
             dedupe(user_side + overlays),
             outcome.missing_fields if user_side else (),
+            outcome.unknown_fields if user_side else (),
         )
     elif (
         rule.certainty == Certainty.NEEDS_REVIEW
@@ -278,6 +283,7 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
         reasons=outcome.reasons,
         main_reason=pick_main_reason(outcome.reasons),
         missing_fields=outcome.missing_fields,
+        unknown_fields=outcome.unknown_fields,
         tags=tuple(tags),
         counted=rule.grade == Grade.REQUIRED and rule.stage not in _UNCOUNTED_STAGES,
     )
@@ -409,7 +415,8 @@ def list_used_fields(expr: Expr) -> list[str]:
 def _read_field_names(item: QuantifyNode | Operand) -> list[str]:
     match item:
         case UserOperand(user=name) | MemberOperand(member=name) | AggOperand(member=name):
-            return [name]
+            # 엔진이 읽지 못하는 옛 칸(-414 D1)은 쓴 칸으로 내지 않는다
+            return [] if name.startswith(UNSUPPORTED_FIELD_PREFIX) else [name]
     return []
 
 
@@ -452,6 +459,7 @@ def _wait_for_input(members: list[RuleEvaluation]) -> list[RuleEvaluation]:
             reasons=waiting.reasons,
             main_reason=waiting.main_reason,
             missing_fields=(),
+            unknown_fields=(),
             tags=tuple(t for t in e.tags if t == "TODAY_APPLY"),
         )
         if e.result == "NOT_MET"
@@ -479,6 +487,7 @@ def _resolve_conflict(members: list[RuleEvaluation]) -> list[RuleEvaluation]:
             reasons=(reason,),
             main_reason=reason,
             missing_fields=(),
+            unknown_fields=(),
             tags=tuple(t for t in e.tags if t == "TODAY_APPLY"),
         )
         for e in members
