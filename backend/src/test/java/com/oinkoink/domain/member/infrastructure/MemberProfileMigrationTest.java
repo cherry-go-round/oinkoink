@@ -181,6 +181,19 @@ class MemberProfileMigrationTest {
                 """).param("id", memberId).query(Long.class).single()).isZero();
     }
 
+    @Test
+    void profileJsonIsDroppedAndCompletionStillTouchesMember() {
+        assertThat(jdbcClient.sql("""
+                select count(*) from information_schema.columns
+                where table_schema = 'housing' and table_name = 'member' and column_name = 'profile_json'
+                """).query(Long.class).single()).as("-402에서 지운 칼럼").isZero();
+
+        OffsetDateTime before = profileUpdatedAt();
+        jdbcClient.sql("update housing.member set profile_completed_at = clock_timestamp() where member_id = :id")
+            .param("id", memberId).update();
+        assertThat(profileUpdatedAt()).as("온보딩 완료 시각이 바뀌면 프로필 수정 시각 갱신").isAfter(before);
+    }
+
     private List<String> columnsOf(ProfileSection section) {
         return jdbcClient.sql("""
                 select column_name from information_schema.columns
