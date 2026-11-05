@@ -2,7 +2,7 @@
 
 - 버전: v0.3
 - 기준일: 2026-10-30 (11/02 이름 변경 반영, 11/02 Notion 구조로 재배치·홈 추가, 11/04 신청 기록 API 추가)
-- 대상: 공고 탐색(NTC-01~03, A11~A13), 공고 상세(NTC-04, A14~A16), 내 분석(기획 4.3·4.5·4.6·4.8, A1~A6), 근거·원문(A7~A10), 임대조건·계산(NTC-05·06, A17~A19), 홈(NTC-03·PRE-04, A20·A21), 신청 기록(APP-01~05·DUP-01, B1~B13)의 FE-BE API
+- 대상: 공고 탐색(NTC-01~03, A11~A13), 공고 상세(NTC-04, A14~A16), 내 분석(기획 4.3·4.5·4.6·4.8, A1~A6), 근거·원문(A7~A10), 임대조건·계산(NTC-05·06, A17~A19), 홈(NTC-03·PRE-04, A20·A21), 추가 질문(USR-05·06, A22~A27), 신청 기록(APP-01~05·DUP-01, B1~B13)의 FE-BE API
 - 원본: Notion 「FE-BE API 명세서(11/02)」. 구조는 Notion과 같게 두고, 저장소에서 먼저 바뀐 내용(BE 구현 반영분 등)은 Notion에도 옮긴다
 
 ## 사용 원칙
@@ -111,6 +111,16 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 온보딩 단계 저장 U1, 완료 U2, 내 프로필 U3를 더했다. 회원 API라 경로가 `/members/me/...`다(약관 동의 내역과 같은 묶음)
 - 프로필은 카탈로그 항목별 칼럼에 값과 응답 상태로 저장한다(ADR 0009). 키는 컬럼 카탈로그 확정본(11/04)의 컬럼명이다. 위 A3·A7의 「U1 확정 전 임시안」 칸 이름(`residence_sido` 등)도 이 키를 쓴다
 
+---
+
+### 11/05 추가 질문 API 초안 (-417)
+
+- 추가 질문 A22~A27을 더했다. 구현 전 초안이고 BE 티켓은 -309(A22·A23)와 -455(A24~A27)다.
+- 질문은 116개다. 검토 후보 7개는 나오지 않는다. 질문 정의는 -454에서 카탈로그 파일로 옮긴다.
+- BE가 정하는 중인 항목은 「추가 질문 구현 전 맞출 것」에 있다.
+
+---
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -154,6 +164,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | **공고 탐색** | 목록·검색·필터 | `A11` · `A12` · `A13` |
 | **공고 상세** | 기본 정보·모집단위·일정 | `A14` · `A15` · `A16` |
 | **내 분석** | 판정 조회·실행·조건·순위·신청 구분 | `A1` · `A2` · `A3` · `A4` · `A5` · `A6` |
+| **추가 질문** | 질문 목록·답 저장·세대원 카드·자녀 추가 (초안) | `A22` · `A23` · `A24` · `A25` · `A26` · `A27` |
 | **근거·원문** | 판정 근거·공고 근거·파일 | `A7` · `A8` · `A9` · `A10` |
 | **임대조건·계산** | 임대조건·보증금 전환·전세임대 예상 금액 | `A17` · `A18` · `A19` |
 | **신청 관리** | 목록·상세·상태 변경·제출 기록·기록 삭제 | `B2` · `B3` · `B4` · `B5` · `B6` · `B7` |
@@ -185,6 +196,12 @@ API 이름은 용어사전의 뜻을 따른다.
 | A19 | `GET` | `/notices/{noticeId}/jeonse-estimate` | 전세임대 예상 금액 계산 (NTC-06) |
 | A20 | `GET` | `/me/home/notice-counts` | 홈 「내게 맞는 공고」 접수 예정·접수 중·마감 건수 (NTC-03) |
 | A21 | `GET` | `/me/home/schedules` | 홈 공고 일정 주간 달력 (PRE-04) |
+| A22 | `GET` | `/me/notices/{noticeId}/additional-questions` | 이 공고에서 답이 필요한 추가 질문 목록 (USR-05, 초안) |
+| A23 | `PUT` | `/me/notices/{noticeId}/additional-questions/{questionId}/answer` | 질문 하나의 답 저장 (USR-06, 초안) |
+| A24 | `POST` | `/me/household-members` | 세대원 추가 (USR-06, 초안) |
+| A25 | `PUT` | `/me/household-members/{memberId}` | 세대원 수정 (USR-06, 초안) |
+| A26 | `DELETE` | `/me/household-members/{memberId}` | 세대원 삭제 (USR-06, 초안) |
+| A27 | `POST` | `/me/children` | 자녀 추가 (USR-06, 초안) |
 | B1 | `GET` | `/me/home/applications` | 홈 「내 공고」 진행 중 신청 기록 카드 (APP-05·DUP-01) |
 | B2 | `GET` | `/me/housing-applications` | 내 신청 목록 (APP-05) |
 | B3 | `GET` | `/me/housing-applications/{applicationId}` | 신청 상세·종료 상세 (APP-02·03) |
@@ -343,6 +360,55 @@ A5/A8 = 공고 데이터
 ```
 
 이 기록은 공급기관의 실제 신청·심사 상태를 바꾸지 않는다. 서류 선별·중복신청 검토·다음 행동의 기준으로만 쓴다.
+
+### 추가 질문 호출 흐름
+
+```text
+내 분석 탭 진입
+   A1 → (404면 A2) → A3 / A4, A22(입구 카드)
+                       │  줄의 linkAction: { type: INPUT, questionIds: [...] }
+                       ▼
+                  [입력하기] 또는 입구 카드 버튼
+                       │
+              A22 GET (시트를 처음 열 때)
+                       │
+                       ▼
+                  바텀시트 ──── ✕ ───→ API 호출 없음. 다음에 다시 묻는다
+                       │
+                  [저장하기] 또는 「잘 모르겠어요, 넘어갈게요」
+                       │
+              A23 PUT  답 저장
+                       │
+                       ├─ followUpQuestion 있음 → 뒤 질문으로 이어 간다
+                       ├─ 연 질문이 더 남음 → 다음 질문으로 이어 간다
+                       └─ 그 밖 → 시트를 닫는다
+                       │
+              시트가 닫히면 A1 → (404면 A2) → A3 / A4 다시 조회
+```
+
+입구 카드는 FE가 `applyTrackIds`로 보고 있는 신청 구분의 질문만 거르고, 버튼은 그 질문을 `order` 순서로 이어서 묻는다. 저장 뒤 A22를 다시 부르지 않고 처음 받은 목록을 쓴다.
+
+줄의 `입력하기`는 그 줄의 질문만 연다(Figma `783:1187` 「그 질문 하나만」). 예외는 둘이다. 선행 질문에 「네」로 답하면 뒤 질문이 이어지고, `questionIds`가 여럿이면(부모 두 명) 차례로 묻는다.
+
+### 추가 질문 핵심 원칙
+
+```text
+저장 범위 = 서버가 정한다
+```
+
+공통 답과 공고 전용 답을 요청으로 가르지 않는다. 질문의 `saveScope`로 내려 주고 FE는 배지·안내 문구만 바꾼다.
+
+```text
+질문 = 사람마다 한 건
+```
+
+부모가 두 명이면 `Q22-1:member-1`, `Q22-1:member-2` 두 건이다. `linkAction.questionIds`에도 이 값이 들어간다.
+
+```text
+✕ = 저장하지 않는다
+```
+
+`✕`는 API를 부르지 않고, 다음에 다시 묻는다.
 
 ---
 
@@ -928,7 +994,7 @@ GET /me/assessments/{assessmentId}/conditions
 | `causeMembers` | `AI·BE` | 판정 결과의 원인이 된 세대원 |
 | `missingFields` | `AI·BE` | 빠진 사용자 정보 |
 | `tags` | `AI` | 판정 특성 코드 |
-| `linkAction` | `BE` | INPUT / VIEW_EVIDENCE / NONE. `NEEDS_INPUT`이면 `INPUT`(질문 id는 -309 전까지 빈 목록), 그 밖은 `VIEW_EVIDENCE`(-251) |
+| `linkAction` | `BE` | INPUT / VIEW_EVIDENCE / NONE. `NEEDS_INPUT`과 모름 답 때문의 `NEEDS_REVIEW`(`USER_UNKNOWN`)면 `INPUT`(질문 id는 -309 전까지 빈 목록), 그 밖은 `VIEW_EVIDENCE`(-251) |
 | `checkGuide` | `DB + BE` | 저장된 질문 도움말 원문 |
 | `evidenceCount` | `DB/BE` | 연결된 근거 수 |
 
@@ -1221,7 +1287,7 @@ FE:
   - `reasonCode`: `UNDETERMINED`일 때 대표 사유(A3과 같은 코드). 순위가 정해지지 않아 순위별 항목을 계산하지 못하면 `FIELD_MISSING` + `missingFields: [{field: "rank"}]`
   - `missingFields`: A3과 같은 `{field, relation}`. 부모 두 명의 같은 칸은 하나로 낸다
   - `proofDocumentNames`: 서류 요건 `supports_rule_ids`가 항목 규칙을 가리키는 서류의 공고 원문 이름(서류 요건 `source_label`, 예: 「청약통장 순위(가입) 확인서」). 판정 기록 당시 공고 버전·차수 기준
-  - `linkAction`: 빠진 칸이 있으면 `INPUT`(질문 id는 -309 전까지 빈 목록), 그 밖 `VIEW_EVIDENCE`
+  - `linkAction`: 빠진 칸이나 모름 칸이 있으면 `INPUT`(질문 id는 -309 전까지 빈 목록), 그 밖 `VIEW_EVIDENCE`
   - `evidenceCount`: 항목 규칙들의 근거 조항 수(중복 제외)
 - 가점 칸은 A1·A2 물을 칸에도 purpose `POINTS`로 자격·순위 칸 뒤에 붙는다. 자격·순위 칸에 이미 있는 칸은 다시 넣지 않는다
 
@@ -1885,6 +1951,7 @@ UNDETERMINED
 | `400` | `INVALID_SUBJECT` | 잘못된 근거 대상 |
 | `400` | `STATUS_NOT_IN_FLOW` | 그 공고 절차에 없는 상태(B4) |
 | `400` | `VALIDATION_FAILED` | 필수 값 없음·빈 검색어·모르는 코드·선택지 불일치(A6·B4·B8·B10·B11·B12·B13) |
+| `400` | `ANSWER_STATE_NOT_ALLOWED` | 이 질문에 허용하지 않는 `UNKNOWN`·`NOT_APPLICABLE`, `NOT_ANSWERED` 전송(A23) |
 | `401` | — | 인증 필요 |
 | `404` | `ASSESSMENT_NOT_FOUND` | 판정할 수 있지만 현재 기준 판정 없음 |
 | `404` | `NOTICE_NOT_FOUND` | 공고 없음 |
@@ -1892,10 +1959,15 @@ UNDETERMINED
 | `404` | `SUBJECT_NOT_FOUND` | 근거 대상 없음 |
 | `404` | `FILE_NOT_FOUND` | 없는 파일 ID(A9, -301) |
 | `404` | `APPLICATION_NOT_FOUND` | 없는 신청 기록 / 본인 기록 아님(B3~B7·B12·B13) |
+| `404` | `QUESTION_NOT_FOUND` | 없는 질문 ID, 본인 세대원이 아닌 ID(A23) |
+| `404` | `MEMBER_NOT_FOUND` | 없는 세대원 / 본인 세대원 아님(A25·A26) |
 | `409` | `TRACK_NOT_AVAILABLE` | 정정으로 신청 구분이 사라짐 |
 | `409` | `APPLICATION_CLOSED` | 종료 기록의 제출 기록은 바꿀 수 없음(B5·B6) |
 | `409` | `APPLICATION_NOT_CLOSED` | 진행 중 기록은 삭제할 수 없음(B7) |
 | `409` | `OPTION_NOT_AVAILABLE` | 정정공고로 선택지가 사라짐(B10·B12). `TRACK_NOT_AVAILABLE`과 같은 성격 |
+| `409` | `QUESTION_NOT_AVAILABLE` | 정정 등으로 이 공고에 더 묻지 않는 질문(A23) |
+| `409` | `GATE_NOT_ANSWERED` | 칼럼 있는 선행 답 없이 뒤 질문 저장(A23) |
+| `409` | `MEMBER_NOT_DELETABLE` | `deletable: false`인 카드 삭제(A26) |
 | `502/504` | — | 쓰지 않는다. A2의 판정 엔진 오류·시간 초과는 200 `FAILED` + `failureReason: REQUEST_FAILED`다(-355) |
 | `503` | — | 점검 |
 
@@ -2954,6 +3026,560 @@ GET /me/home/schedules?from={YYYY-MM-DD}&to={YYYY-MM-DD}
 | 확인 사항 | 담당 |
 | --- | --- |
 | 달력 일정 범위는 -374 기준으로 확정. 관심 지역 공고는 접수만, 내 진행 중 신청 공고는 지역 무관 확정 일정 전부 | `BE` 구현 후 FE 공유 |
+
+---
+
+> **추가 질문** · 공고별 추가 질문 조회, 답 저장, 세대원 카드를 다룬다. **초안이다. BE 답(11/05)을 반영했고, 아직 정하는 항목은 「추가 질문 구현 전 맞출 것」에 있다.** 기준: 2026-11-05 Figma 추가 질문, 질문 116개(검토 후보 7개 제외), 컬럼 카탈로그 상세 정리본 최종본(컬럼 200개), -392 11/04 결정. 범위 밖: 프로필 저장·조회(-281), 직접 확인할 사항(-418). 호출 흐름은 맨 앞 빠른 탐색에 있다
+
+## A22 추가 질문 목록
+
+### Endpoint
+
+```text
+GET /me/notices/{noticeId}/additional-questions
+```
+
+### 역할
+
+저장된 판정 기록의 공고 단위 물을 칸(`fields_to_ask`)을 카탈로그 질문으로 바꿔 준다. 판정을 새로 실행하지 않는다.
+
+- 엔진 물을 칸 `FIELD`·`MEMBER_FIELD`만 질문이 된다(-309).
+- 계산 칼럼은 묻지 않는다. 엔진이 재료 칼럼을 물을 칸으로 낸다(-416).
+- 결격 9개는 물을 칸에 없다. 카탈로그 질문이 없는 칸은 목록에서 빠지고 로그만 남긴다.
+- 검토 후보 7개(Q05-3, Q10-1, Q17-3, Q20-1~4)는 나오지 않는다.
+- 카탈로그 표시 조건으로 걸러진 칸은 질문만 빠지고 화면은 「정보 필요」다. 값은 저장하지 않는다.
+- 값이 있거나 `NOT_APPLICABLE`인 칸은 나오지 않는다.
+- `UNKNOWN`인 칸은 기본 목록에 나오지 않고, `questionIds`로 부르면 나온다.
+- 뒤 질문이 있는 칸은 선행 답이 없으면 선행 질문이 대신 나온다.
+
+### Request
+
+| 위치 | 필드 | 필수 | 설명 |
+| --- | --- | --- | --- |
+| Path | `noticeId` | 예 | 공고 ID |
+| Query | `questionIds` | 아니요 | 반복 전달. 주면 그 질문만 준다. 줄의 `입력하기`로 열 때 쓴다 |
+
+`questionIds`에 있는 질문이 이미 사라졌으면 응답에서 빠질 뿐 오류가 아니다. FE는 비어 있으면 「질문이 사라짐」 상태를 보여 준다.
+
+### Response
+
+```json
+{
+  "assessmentState": "JUDGED",
+  "freshness": "CURRENT",
+  "totalCount": 2,
+  "questions": [
+    {
+      "questionId": "Q22-1:member-1",
+      "questionCode": "Q22-1",
+      "label": "부모 월소득",
+      "title": "부모 1의 월평균 소득은 얼마인가요?",
+      "reason": "부모님 한 분씩 따로 물어요.",
+      "termHelp": null,
+      "purpose": "ELIGIBILITY",
+      "order": 3,
+      "applyTrackIds": ["track-youth"],
+      "target": "PARENT",
+      "saveScope": "PROFILE",
+      "allowUnknown": true,
+      "checkGuide": { "text": "건강보험료 납부확인서", "url": null },
+      "inputType": "AMOUNT",
+      "fields": [
+        {
+          "fieldKey": "monthly_income",
+          "label": "월평균 소득(세전)",
+          "unit": "원",
+          "placeholder": "0",
+          "regionLevel": null,
+          "options": [],
+          "quickValues": [{ "label": "소득 없음", "value": 0 }]
+        }
+      ],
+      "subjects": [
+        { "subjectId": "member-1", "relation": "PARENT", "label": "부모 1", "child": null }
+      ],
+      "list": null,
+      "flow": null,
+      "currentAnswers": []
+    }
+  ]
+}
+```
+
+| 필드 | 설명 |
+| --- | --- |
+| `assessmentState` | A1과 같은 값 |
+| `freshness` | A1과 같은 값 |
+| `totalCount` | 남은 질문 수. 사람별 질문은 한 사람당 한 건이다. `questionIds`를 줘도 공고 전체 기준이다 |
+| `questions[]` | `order` 순서 |
+
+| 상태 | 응답 |
+| --- | --- |
+| 현재 기준 판정 기록 있음 | `200 JUDGED` |
+| 현재 기준 판정 기록 없음 | `404 ASSESSMENT_NOT_FOUND`. FE는 A2 뒤 다시 부른다 |
+| 온보딩 전 | `200 NOT_EVALUATED`, `questions: []` |
+| 판정을 열지 않은 상품 | `200 NOT_SUPPORTED`, `questions: []` |
+
+### `questions[]`
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `questionId` | `BE` | 질문 인스턴스 ID. FE는 해석하지 않고 그대로 쓴다. 본인 질문은 코드와 같고(`Q06-1`), 사람별 질문은 `{코드}:{memberId}`다 |
+| `questionCode` | `카탈로그` | 질문 코드. Figma 프레임 코드와 같다 |
+| `label` | `카탈로그` | 목록에 쓰는 짧은 이름 |
+| `title` | `카탈로그 + BE` | 시트 제목. `{시·도}`·`{공고 시·군}`·`{공고 지역}`·`{세대원}`은 BE가 실제 값으로 바꿔서 준다 |
+| `reason` | `카탈로그 + BE` | 제목 아래 이유 문구. `{판정 조건}` 자리를 바꾼 최종 문장 |
+| `termHelp` | `카탈로그` | 용어 설명. 없으면 `null`(13개 질문에만 있음) |
+| `purpose` | `AI` | 엔진 목적 `TRACK_ID`·`ELIGIBILITY`·`RANK`·`POINTS` |
+| `order` | `AI` | 엔진 순서. 높은 순위 조건이 앞이다 |
+| `applyTrackIds` | `AI·BE` | 이 질문이 쓰이는 신청 구분 |
+| `target` | `카탈로그` | 정보 대상 `SELF`·`SPOUSE`·`PARENT`·`CHILD`·`HOUSEHOLD_MEMBER`·`HOUSEHOLD`. 배지 앞 글자를 FE가 만든다. 한 칸에 여러 사람이 들어가는 질문도 카탈로그 대상을 그대로 내린다(부모 거주지는 `PARENT`) |
+| `saveScope` | `카탈로그` | `PROFILE`(프로필에 저장) / `NOTICE_ONLY`(이 공고만). 머리말·배지·안내 문구를 FE가 고른다 |
+| `allowUnknown` | `카탈로그` | 「잘 모르겠어요, 넘어갈게요」 링크를 보일지 |
+| `checkGuide` | `카탈로그` | 「어디서 확인하나요?」. A3 `checkGuide`와 같은 모양이다. 없으면 `null` |
+| `inputType` | `카탈로그` | 입력 형식. A23 「`value` 모양」 참고 |
+| `fields[]` | `카탈로그` | 시트의 입력 칸. 시·도와 시·군·구는 한 질문에 칸이 둘이다 |
+| `subjects[]` | `BE` | 답의 대상자. 본인 질문은 `SELF`, 배우자 질문은 `SPOUSE` 한 건이고, 자녀별 질문은 자녀 수만큼이다. 자녀·세대원의 `subjectId`는 세대원 행 `person_id`이고 엔진 `member_id`와 같다 |
+| `list` | `BE` | `LIST`일 때만. 아래 참고 |
+| `flow` | `BE` | 선행 관계. 없으면 `null`. 「선행 질문」 참고 |
+| `currentAnswers[]` | `BE` | 이미 저장된 답. 모양은 A23의 `answers[]`와 같다. 자녀 일부만 답한 경우 시트에 미리 채운다 |
+
+### `fields[]`
+
+| 필드 | 설명 |
+| --- | --- |
+| `fieldKey` | 카탈로그 식별자. FE는 받은 값을 A23에 그대로 되돌려 보낸다 |
+| `label` | 입력 칸 위 라벨. 칸이 하나인 예/아니오·선택 질문은 `null` |
+| `unit` | 표시 단위 `원`·`회`·`개월`·`일`·`순위`. 없으면 `null` |
+| `placeholder` | 입력 칸 예시. 날짜는 `null`이고 FE가 `YYYY.MM.DD`를 쓴다 |
+| `regionLevel` | `REGION`일 때 `SIDO`·`SIGUNGU` |
+| `options[]` | 선택지 |
+| `quickValues[]` | 칸 아래 빠른 값 칩. `소득 없음`처럼 값이 정해진 버튼 |
+
+### `options[]`
+
+```json
+[
+  { "code": "RECIPIENT", "label": "수급자", "answerState": "ANSWERED", "exclusive": false },
+  { "code": "NEAR_POOR", "label": "차상위", "answerState": "ANSWERED", "exclusive": false },
+  { "code": "NOT_APPLICABLE", "label": "해당 없음", "answerState": "NOT_APPLICABLE", "exclusive": true }
+]
+```
+
+`answerState`가 `NOT_APPLICABLE`인 선택지를 고르면 FE는 A23에 `{ "answerState": "NOT_APPLICABLE", "value": null }`로 보낸다. 그 선택지의 `code`는 보내지 않는다. `exclusive`가 `true`면 다른 선택지와 함께 고를 수 없다.
+
+#### 자녀별 질문·목록 질문
+
+`subjects[].child`는 자녀별 질문에서 카드 표시에 쓴다. 나이는 다른 화면과 같이 FE가 계산한다.
+
+```json
+{
+  "subjectId": "child-1",
+  "relation": "CHILD",
+  "label": "자녀 1",
+  "child": { "birthDate": "2020-03-12", "isResidentTogether": true }
+}
+```
+
+`list`는 `LIST` 질문의 항목 정의다. `itemFields[]`는 추가·수정 시트의 칸이고, `items[]`는 이미 있는 항목이다.
+
+```json
+{
+  "kind": "PERIOD",
+  "itemFields": [
+    { "fieldKey": "start_date", "label": "시작일", "inputType": "DATE" },
+    { "fieldKey": "end_date", "label": "종료일", "inputType": "DATE" }
+  ],
+  "items": []
+}
+```
+
+`kind`는 `PERIOD`(Q21-6), `HOUSEHOLD_MEMBER`(Q05-1)다. `PERIOD`는 A23으로 배열을 통째 저장하고, 세대원은 A24~A26으로 저장한다.
+
+- `HOUSEHOLD_MEMBER`는 `itemFields`가 `null`이고 `items[]`가 `member` 카드 모양이다. 값은 세대원 저장소에 있으므로 A23으로 배열을 보내지 않는다.
+
+## A23 답 저장
+
+### Endpoint
+
+```text
+PUT /me/notices/{noticeId}/additional-questions/{questionId}/answer
+```
+
+### 역할
+
+- 질문 하나의 답을 저장한다. 같은 답을 다시 보내도 결과가 같다.
+- 저장 위치는 서버가 질문의 `saveScope`로 정한다.
+  - `PROFILE`: 프로필·세대원에 저장하고 다른 공고에서 다시 쓴다. BE는 그 칸의 출처를 「공고에서 답함」으로 남긴다(저장 구조 제안의 표별 `notice_answered_keys`). 출처는 -281 조회가 보여 주고, 이 API는 내려 주지 않는다.
+  - `NOTICE_ONLY`: 회원·공고 ID·공고 버전·규칙 ID·칼럼 키·답·답 시각으로 저장하고 그 공고 버전에만 쓴다. 규칙 ID는 서버가 물을 칸의 `rule_ids`로 채우므로 FE가 보내지 않는다.
+- 공통 답은 값이 바뀔 때만 입력 버전을 올린다.
+- 재판정은 하지 않는다(아래 「추가 질문 구현 전 맞출 것」). 답이 바뀌면 다음 A1이 `404`를 내고 FE가 A2를 부른다.
+
+### Request
+
+```json
+{
+  "answers": [
+    {
+      "fieldKey": "sido_residence_start_date",
+      "subjectId": "SELF",
+      "answerState": "ANSWERED",
+      "value": "2021-03-12"
+    }
+  ]
+}
+```
+
+| 필드 | 필수 | 설명 |
+| --- | --- | --- |
+| `answers[].fieldKey` | 예 | `fields[].fieldKey` 그대로 |
+| `answers[].subjectId` | 예 | `subjects[].subjectId` 그대로 |
+| `answers[].answerState` | 예 | `ANSWERED`·`UNKNOWN`·`NOT_APPLICABLE` |
+| `answers[].value` | 조건부 | `ANSWERED`일 때 필수, 그 밖에는 `null` |
+
+한 번에 한 질문만 저장한다. 시트에 칸이 둘이거나 자녀가 여럿이면 `answers[]`에 모두 담는다. 「잘 모르겠어요, 넘어갈게요」는 시트의 모든 칸을 `UNKNOWN`으로 보낸다.
+
+### 값 상태
+
+| 화면 | `answerState` | `value` | 판정 입력 | 다시 묻나 |
+| --- | --- | --- | --- | --- |
+| 값 입력, `아니요`, `소득 없음` | `ANSWERED` | 입력값·`false`·`0` | `facts` | 아니요 |
+| `잘 모르겠어요, 넘어갈게요` | `UNKNOWN` | `null` | `unknown_fields` | 자동으로는 아니요. `입력하기`로 다시 연다 |
+| `해당 없음`, 앞 답으로 안 나옴 | `NOT_APPLICABLE` | `null` | `not_applicable_fields`(-414) | 아니요 |
+| 아직 답 안 함, `✕`로 닫음 | `NOT_ANSWERED` | `null` | 키 없음 | 예 |
+
+`NOT_ANSWERED`는 조회에서만 보이고, A23으로 보내면 `400`이다. 선택지 `해당 없음`은 `options[].answerState`로 내려 주므로 FE가 라벨로 판단하지 않는다.
+
+`value` 모양:
+
+| `inputType` | Figma 유형 | `value` |
+| --- | --- | --- |
+| `DATE` | T1 | `"2021-03-12"` |
+| `NUMBER` | T2 | 정수 |
+| `YES_NO` | T3 | `true` / `false` |
+| `SINGLE_CHOICE` | T4 | 선택지 코드 |
+| `MULTI_CHOICE` | T5 | 선택지 코드 배열 |
+| `REGION` | T6 | 칸마다 지역 이름 문자열(`"경기도"`, `"경기도 의정부시"`) |
+| `LIST` | T7 | 항목 배열 |
+| `AMOUNT` | T9 | 원 단위 정수 |
+
+T8 「자녀별 확인」은 입력 형식이 아니다. `YES_NO`·`DATE` 질문의 `subjects[]`에 자녀가 여럿 오는 경우다.
+
+### 요청 예
+
+시·도와 시·군·구(Q02-1):
+
+```json
+{
+  "answers": [
+    { "fieldKey": "workplace_sido", "subjectId": "SELF", "answerState": "ANSWERED", "value": "경기도" },
+    { "fieldKey": "workplace_sigungu", "subjectId": "SELF", "answerState": "ANSWERED", "value": "경기도 의정부시" }
+  ]
+}
+```
+
+자녀별(Q19-1):
+
+```json
+{
+  "answers": [
+    { "fieldKey": "children[].is_adopted", "subjectId": "child-1", "answerState": "ANSWERED", "value": true },
+    { "fieldKey": "children[].is_adopted", "subjectId": "child-2", "answerState": "ANSWERED", "value": false }
+  ]
+}
+```
+
+#### 요청 예 더 보기
+
+부모 한 분(Q22-1, URL의 `questionId`가 `Q22-1:member-1`):
+
+```json
+{
+  "answers": [
+    { "fieldKey": "monthly_income", "subjectId": "member-1", "answerState": "ANSWERED", "value": 2800000 }
+  ]
+}
+```
+
+목록(Q21-6, 공고 전용). 항목 추가·수정·삭제는 시트 안에서만 하고 시트의 `저장하기`에서 배열을 통째로 보낸다.
+
+```json
+{
+  "answers": [
+    {
+      "fieldKey": "district_residence_periods",
+      "subjectId": "SELF",
+      "answerState": "ANSWERED",
+      "value": [
+        { "start_date": "2009-07-10", "end_date": "2015-03-01" },
+        { "start_date": "2016-02-01", "end_date": "2020-04-29" }
+      ]
+    }
+  ]
+}
+```
+
+모름:
+
+```json
+{
+  "answers": [
+    { "fieldKey": "last_school_type", "subjectId": "SELF", "answerState": "UNKNOWN", "value": null }
+  ]
+}
+```
+
+### Response
+
+```json
+{
+  "savedQuestionId": "Q06-1p",
+  "followUpQuestion": null
+}
+```
+
+| 필드 | 설명 |
+| --- | --- |
+| `savedQuestionId` | 저장한 질문 |
+| `followUpQuestion` | 방금 답으로 열린 뒤 질문. 모양은 A22 `questions[]` 한 건과 같다. 없으면 `null`. 여러 개면 첫 질문이다 |
+
+`followUpQuestion`이 없으면 FE는 A22에서 받은 `questionIds`의 다음 질문을 묻고, 남은 질문이 없으면 시트를 닫는다. 저장 뒤에는 A22가 `404`를 낼 수 있으므로, 시트를 닫은 뒤 A1부터 다시 부른다.
+
+## 선행 질문
+
+선행 질문은 뒤 질문을 열지 정하는 예/아니오 질문이다. Figma `…p` 프레임 12장과, 카탈로그 칼럼이 곧 선행인 질문이 있다.
+
+```json
+{ "role": "GATE", "opensOn": [true], "dependentQuestionIds": ["Q06-1"] }
+```
+
+`opensOn`은 뒤 질문을 여는 답의 목록이다. 예/아니오 선행은 `[true]`, 선택 선행은 선택지 코드 목록(Q10-2 → Q10-3은 `["RECIPIENT"]`)이다. 사람별 선행의 `dependentQuestionIds`는 같은 사람의 인스턴스 ID(`Q22-3:member-1`)다.
+
+```json
+{ "role": "DEPENDENT", "gateQuestionId": "Q06-1p" }
+```
+
+| 선행 답 | 저장 | 뒤 질문 | A23 응답 |
+| --- | --- | --- | --- |
+| 네 | 선행 `ANSWERED` `true` | 열림 | `followUpQuestion`이 뒤 질문 |
+| 아니요 | 선행 `ANSWERED` `false`, 뒤 칸을 **서버가** `NOT_APPLICABLE`로 저장 | 다시 묻지 않음 | `followUpQuestion: null` |
+| 잘 모르겠어요 | 선행 `UNKNOWN`, 뒤 칸을 **서버가** `UNKNOWN`으로 저장 | 자동으로 다시 묻지 않음 | `followUpQuestion: null` |
+| `✕` | 저장 안 함 | 다음에 선행부터 다시 묻는다 | 호출 없음 |
+| 네 뒤에 뒤 질문을 `✕` | 칼럼 있는 선행만 저장됨 | 칼럼 있는 선행은 뒤 질문부터, `…p`는 선행부터 다시 묻는다 | — |
+| 「아니요」였던 선행을 뒤에 「네」로 고침 | 뒤 칸을 서버가 `NOT_ANSWERED`로 되돌리고 값을 지움 | 다음 판정에서 다시 나옴 | 고친 쪽 API의 응답(-244면 그쪽) |
+| 「네」였던 선행을 다시 「네」로 저장 | 뒤 칸은 그대로 둠 | 이미 답한 값 유지 | `followUpQuestion: null` |
+
+`…p` 선행 12개는 판정에 쓰지 않는 거쳐 가는 값이라 저장하지 않는다. 표의 선행 저장은 칼럼 있는 선행에만 해당하고, `…p`는 뒤 칸 상태만 남는다.
+
+뒤 칸 상태는 서버가 답을 저장할 때 카탈로그 노출 조건으로 다시 계산해 덮어쓴다. FE는 처리하지 않는다.
+
+#### 선행과 뒤 질문 목록
+
+| 선행 | 뒤 질문 | 비고 |
+| --- | --- | --- |
+| Q06-1p 주택 처분 여부 | Q06-1 | 칼럼 없음 |
+| Q09-3p 배우자 청약통장 유무 | Q09-3 | 칼럼 없음 |
+| Q09-6p 배우자 공고 지역 거주 여부 | Q09-6 | 칼럼 없음 |
+| Q11-1p 같은 유형 주택 계약 여부 | Q11-1 | 칼럼 없음. 결격 판정에 쓰지 않는다 |
+| Q11-2p 국민임대 계약 여부 | Q11-2 | 칼럼 없음 |
+| Q11-3p 장기전세 계약 여부 | Q11-3 | 칼럼 없음 |
+| Q11-4p 통합공공임대 계약 여부 | Q11-4 | 칼럼 없음 |
+| Q15-7p 비주택 거주 여부 | Q15-7 | 칼럼 없음 |
+| Q15-8p 주거취약 거처 거주 여부 | Q15-8, Q15-9 | 칼럼 없음 |
+| Q22-3p 부모 자동차 유무 | Q22-3 | 칼럼 없음, 사람별 |
+| Q22-7p 배우자 자동차 유무 | Q22-7 | 칼럼 없음 |
+| Q22-10p 세대원 자동차 유무 | Q22-10 | 칼럼 없음, 사람별 |
+| Q10-2 부모 수급 자격 | Q10-3 | 칼럼 있음. `수급자`일 때만 |
+| Q12-1 국가유공자 등 | Q12-2, Q12-3 | 칼럼 있음 |
+| Q14-1 아동복지시설 퇴소 | Q14-2 | 칼럼 있음 |
+| Q14-3 청소년쉼터 퇴소 | Q14-4 | 칼럼 있음 |
+| Q16-1 중소기업 근로자 | Q16-2 | 칼럼 있음 |
+| Q16-6 건설근로자 | Q16-7, Q16-8 | 칼럼 있음 |
+| Q19-1 입양 여부 | Q19-2 | 칼럼 있음. `true`인 자녀만 `subjects[]`에 온다 |
+
+## 세대원 카드
+
+Q05-1 시트의 카드다. 온보딩 저장·내 정보 수정 때 서버가 인원만큼 세대원 행을 만든다. `co_registered_counts`가 `{ "PARENT": 2 }`면 「부모 1」·「부모 2」가 생기고, `+ 따로 사는 가족 추가`로 더한다. 칸은 생년월일·같은 등본 여부다. 온보딩 카드는 같은 등본이 「예」로 고정이라 생년월일만 입력한다.
+
+| 동작 | API |
+| --- | --- |
+| 따로 사는 가족 추가 | A24 |
+| 카드 저장 | A25 |
+| 카드 삭제 | A26 |
+| 목록 시트 `완료` | 호출 없음. 시트를 닫는다 |
+| 시트 `✕` | 호출 없음. 카드 시트는 그 카드를 저장하지 않고, 목록 시트는 이미 저장한 카드를 그대로 둔다 |
+
+카드마다 바로 저장하는 이유는 사람별 질문이 이 `memberId`를 `subjectId`로 쓰기 때문이다.
+
+### `member` 카드
+
+```json
+{
+  "memberId": "member-1",
+  "relation": "PARENT",
+  "ordinal": 1,
+  "label": "부모 1",
+  "origin": "ONBOARDING",
+  "relationLocked": true,
+  "deletable": false,
+  "isComplete": false,
+  "birthDate": { "answerState": "NOT_ANSWERED", "value": null },
+  "isResidentTogether": { "answerState": "ANSWERED", "value": true }
+}
+```
+
+| 필드 | 설명 |
+| --- | --- |
+| `memberId` | 세대원 ID. 카드에는 항상 있다 |
+| `ordinal` | 같은 관계 안의 순서. 「부모 1」의 1 |
+| `relation` | `PARENT`·`GRANDPARENT`·`SPOUSE_PARENT_OR_GRANDPARENT`·`GRANDCHILD`·`OTHER`. 저장 구조 제안의 세대원 행 CHECK와 같다. 배우자는 본인 표 칼럼이고 자녀는 `CHILD` 행이라 이 카드에 없다. `OTHER`는 인원을 묻지 않아 온보딩 카드가 생기지 않고, Figma 추가 시트에도 선택지가 없다 |
+| `label` | 카드 제목과 사람별 질문 제목에 쓰는 이름 |
+| `origin` | `ONBOARDING`(온보딩 인원으로 만듦) / `MANUAL`(따로 사는 가족 추가). -281 조회의 출처 `source`(온보딩 / 공고에서 답함)와 다른 뜻이라 이름을 달리 둔다 |
+| `relationLocked` | `true`면 수정 시트의 관계 칸을 고정한다 |
+| `deletable` | `세대원 삭제`를 보일지. 온보딩 카드는 `false`다. 인원은 내 정보에서 바꾼다 |
+| `isComplete` | `false`면 카드에 「정보 입력 필요」 |
+| `birthDate`·`isResidentTogether` | `{answerState, value}` |
+
+사람별 주택 소유는 Q22-4·Q22-11로 받는다. 저장 칸은 아직 없다(아래 「추가 질문 구현 전 맞출 것」).
+
+## A24 세대원 추가
+
+```text
+POST /me/household-members
+```
+
+```json
+{
+  "relation": "SPOUSE_PARENT_OR_GRANDPARENT",
+  "birthDate": { "answerState": "ANSWERED", "value": "1965-09-30" },
+  "isResidentTogether": { "answerState": "ANSWERED", "value": false }
+}
+```
+
+따로 사는 가족을 더할 때 쓴다. `relation`은 필수이고, 서버가 `origin: MANUAL`로 저장한다.
+
+## A25 세대원 수정
+
+```text
+PUT /me/household-members/{memberId}
+```
+
+Body는 A24와 같다. `relationLocked`인 카드는 `relation`을 바꿀 수 없다. 온보딩 카드는 같은 등본이 고정이라 `birthDate`만 바꾼다.
+
+## A26 세대원 삭제
+
+```text
+DELETE /me/household-members/{memberId}
+```
+
+`deletable: true`인 카드만 지운다. 그 사람에게 저장한 답과 연결된 공고 전용 답을 모두 지운다. 회원 한 칸에 저장된 답과 과거 판정 기록은 그대로 둔다. 남은 카드 번호는 다시 매기고 답은 `memberId`로 이어 간다.
+
+## A24~A26 공통 Response
+
+```json
+{
+  "members": []
+}
+```
+
+저장 뒤의 카드 전체를 준다. 세 API 모두 값이 바뀌면 입력 버전을 올리고 재판정은 하지 않는다. 다음 A1이 `404`를 내고 FE가 A2를 부른다.
+
+## A27 자녀 추가
+
+```text
+POST /me/children
+```
+
+자녀별 질문 시트의 `+ 자녀 추가`에서 쓴다. 기존 자녀는 그대로 두고 한 명을 더한다. 자녀 수정·삭제는 여기서 하지 않는다.
+
+```json
+{
+  "birthDate": "2024-05-01",
+  "isResidentTogether": true
+}
+```
+
+| 필드 | 필수 | 설명 |
+| --- | --- | --- |
+| `birthDate` | 예 | 생년월일 또는 출산 예정일. 오늘 이후면 태아다 |
+| `isResidentTogether` | 출생한 자녀만 | 주민등록상 같은 세대인지. 태아면 `null`이다. 출생한 자녀인데 없으면 `400`이다 |
+
+### Response
+
+```json
+{
+  "children": [
+    {
+      "subjectId": "child-3",
+      "relation": "CHILD",
+      "label": "자녀 3",
+      "child": { "birthDate": "2024-05-01", "isResidentTogether": true }
+    }
+  ]
+}
+```
+
+저장 뒤의 자녀 전체를 준다. 모양은 A22 `subjects[]`와 같고, FE는 열린 시트의 자녀 카드를 이 값으로 바꾼다. 입력 버전을 올리고 재판정은 하지 않는다. 열린 질문의 답은 저장하지 않으므로, 시트의 `저장하기`(A23)로 따로 저장한다.
+
+## `linkAction.questionIds` 채우기
+
+기존 세 곳의 `linkAction.questionIds`를 -309에서 채운다. 모양은 바뀌지 않는다.
+
+| 위치 | 언제 `INPUT`인가 |
+| --- | --- |
+| A1·A2 `tracks[].trackResult.linkAction` | `NEED_USER_INFO` |
+| A3 `conditions[].linkAction` | `NEEDS_INPUT`, 모름 답 때문의 `NEEDS_REVIEW`(`USER_UNKNOWN`) |
+| A4 `points.items[].linkAction` | 빠진 칸이나 모름 칸이 있음 |
+
+```json
+{
+  "type": "INPUT",
+  "questionIds": ["Q22-1:member-1", "Q22-1:member-2"]
+}
+```
+
+채우는 규칙:
+
+1. 그 조건의 빠진 칸(`missingFields`)을 물을 칸의 `for_rule_ids`로 찾아 질문 인스턴스로 바꾼다.
+2. 순서는 엔진 `order`다.
+3. 뒤 질문의 선행이 아직 답이 없으면 뒤 질문 대신 선행 ID를 넣는다.
+4. 값은 A22 `questionId`와 같아야 한다.
+5. 카탈로그 질문이 없는 칸은 빠진다. 다 빠지면 `{ "type": "INPUT", "questionIds": [] }`이고, FE는 `입력하기` 없이 「정보 필요」로 보여 준다.
+6. 모름 조건은 모름으로 답한 칸의 질문을 넣는다. 칸 이름은 엔진이 낸다(-414).
+
+A3 `checkGuide`는 지금 `null`이다. 질문의 `checkGuide`와 같은 출처로 채우면 된다.
+
+## 추가 질문 주요 오류
+
+`error`는 기존 `ApiError`(`code`·`message`·`errors[]`) 모양이다.
+
+| HTTP | code | 언제 | 화면 |
+| --- | --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | 값 형식, 없는 선택지, 없는 칸, 기간 앞뒤, `ANSWERED`인데 값 없음, `relationLocked` 카드의 관계 변경. `errors[].field`는 `answers[0].value` 꼴 | 칸 오류. 시트 유지 |
+| `400` | `ANSWER_STATE_NOT_ALLOWED` | 이 질문에 허용하지 않는 `UNKNOWN`·`NOT_APPLICABLE`, `NOT_ANSWERED` 전송 | 저장 실패 |
+| `401` | — | 인증 필요 | 로그인 |
+| `404` | `NOTICE_NOT_FOUND` | 없는 공고 | 공고 없음 |
+| `404` | `ASSESSMENT_NOT_FOUND` | A22에서 현재 기준 판정 없음 | A2 뒤 A22 |
+| `404` | `QUESTION_NOT_FOUND` | 없는 질문 ID, 본인 세대원이 아닌 ID | 질문이 사라짐 |
+| `404` | `MEMBER_NOT_FOUND` | 없는 세대원 / 본인 세대원 아님 | 목록 다시 조회 |
+| `409` | `QUESTION_NOT_AVAILABLE` | 정정 등으로 이 공고에 더 묻지 않는 질문 | 질문이 사라짐. A22 다시 조회 |
+| `409` | `GATE_NOT_ANSWERED` | 칼럼 있는 선행 답 없이 뒤 질문 저장 | A22 다시 조회 |
+| `409` | `MEMBER_NOT_DELETABLE` | `deletable: false`인 카드 삭제 | 삭제 실패 |
+| `503` | — | 점검 | 다시 시도 |
+
+정상 응답으로 다루는 것: 온보딩 전 `NOT_EVALUATED`(A22 `200`), 판정 미지원 `NOT_SUPPORTED`(A22 `200`).
+
+### 추가 질문 구현 전 맞출 것
+
+BE가 아직 정하는 중이고 화면이나 API 모양에 영향이 있는 항목이다(11/05 BE 답 기준). 정해지면 본문을 고치고 이 표에서 지운다.
+
+| # | 정할 것 | 지금 방향 | 티켓 |
+| --- | --- | --- | --- |
+| 1 | A23 안에서 재판정을 돌릴지 | 초안은 돌리지 않는다. -270 D28은 답마다 재판정해 낮은 순위 질문을 뺀다. BE 추천은 D28 유지이고, A23 응답에 남은 질문 ID가 더해질 수 있다 | -309 |
+| 5 | Q22 사람별 저장 칸 | 세대원 행에 소득·자산·자동차·주택, 배우자 자산·자동차는 본인 표 칼럼. 반영 전까지 Q22는 나오지 않는다 | -456, -416 |
+| 15 | REGION 값 표기 | 초안은 이름 문자열이고 온보딩 저장은 5자리 코드다. BE 추천은 코드로 통일이고, 엔진 변환은 BE가 한다 | -309, -402 |
+| 32 | Q22-12 저장 방식 | 사람별 질문과 회원 한 칸 중 하나로 정한다 | -456 |
+| 39 | 입구 카드로 이어 묻는 시트에서 앞 답으로 필요 없어진 질문을 뺄지 | 1번과 같이 정한다 | -309 |
 
 ---
 
