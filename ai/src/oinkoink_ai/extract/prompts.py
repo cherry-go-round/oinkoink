@@ -27,13 +27,22 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 400-v1: "N일 이내"도 < N. 연·월과 일수를 함께 적으면 연·월로 쓴다(지영 답, 308).
 398-v1: 서류 호출에 이 공고의 배점 항목을 넣고, 배점 전용 서류는 points_selected로, 배점 증빙은 코드도 쓴다. 다른 지시는 그대로다.
 398-v2: points_selected는 원문이 "배점을 받으려는"을 명시할 때만(제주 수급자 증명서·SH 가점 확인 서류가 넓게 묶임).
+415-v1: 칼럼을 카탈로그로 교체. 자가 확인 폐지(칼럼 밖 조건은 미등록), 결격 칼럼 분리, 같은 등본·소득근거지·수급 칸 지시.
+415-v2: 세대의 무주택·소득·자산·자동차는 세대범위로만, 태아는 CHILD 세대범위의 is_fetus(11/05 지영 결정, 460).
+415-v3: 목록 칸은 contains(416). 주거·교육급여, 부모 수급, 등록 장애를 칸으로 씀. 재료 없는 계산 칸은 뺌.
+415-v4: 「세대구성원 전원」의 직계존비속에는 같은 등본 조건을 넣음(따로 사는 가족 행이 합산되지 않게, 익산 B11).
 """
 
 import json
 from collections.abc import Iterable, Sequence
 from datetime import date
 
-from oinkoink_ai.extract.columns import DERIVED_VALUES, MEMBER_COLUMNS, USER_COLUMNS
+from oinkoink_ai.extract.columns import (
+    DERIVED_VALUES,
+    DISQUALIFICATION_COLUMNS,
+    MEMBER_COLUMNS,
+    USER_COLUMNS,
+)
 from oinkoink_ai.extract.llm_models import (
     CODE_FIELDS,
     CONVERSION_CODE_FIELDS,
@@ -47,7 +56,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "398-v2"
+PROMPT_VERSION = "415-v4"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -82,7 +91,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   참조에만 적힌 조건이라도 이 묶음의 대상(순위·계층)에 걸리면 규칙으로 뽑고, 다른 대상의 것은 뽑지 않습니다.
   참조 표에 여러 계층(대학생·청년·신혼부부·고령자 등)이 같이 있으면 이 묶음 제목의 계층 것만 씁니다.
 - 규칙은 "condition_json 이 참이면 effect_kind 가 일어난다"로 읽힙니다. 자격 요건은 요건을 갖춘 상태를 조건으로 쓰고 effect_kind="ELIGIBLE" 입니다
-  (예: 무주택 요건 → 조건 owns_house_self == false, ELIGIBLE). CANNOT_APPLY·VOID 는 원문이 "~하면 신청 불가·무효"라고 할 때만, 그 금지 상태를 조건으로 씁니다.
+  (예: 무주택 요건 → 조건 owns_house == false, ELIGIBLE). CANNOT_APPLY·VOID 는 원문이 "~하면 신청 불가·무효"라고 할 때만, 그 금지 상태를 조건으로 씁니다.
 - 조건 하나가 규칙 하나입니다. 순위(1·2·3순위)는 별도 신청 경로로 만들지 않고 scope_unit_kind="RANK", scope_unit_value="1" 처럼 적습니다.
   순위가 있으면 effect_kind="ASSIGN_RANK", effect_value="1" 입니다. 원문에 순위가 없으면 순위 규칙을 만들지 않습니다.
 - 순위 규칙만은 순위 대안 하나가 규칙 하나입니다. 같은 순위의 순위 부여 규칙끼리는 "그중 하나만 맞으면 그 순위"로 읽히기 때문입니다.
@@ -93,9 +102,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 원칙과 예외, "㉮ 또는 ㉯"처럼 그중 하나면 되는 자격은 순위가 없어도 규칙 하나입니다. 순위 부여가 아닌 규칙은 모두 함께 충족해야 하므로 대안·예외를 규칙으로 나누면 대안을 전부 요구하게 됩니다.
   대안이 모두 컬럼으로 표현되면 condition_json 에 {"any": [...]} 로 묶고, 한 대안 안에서 모두 갖춰야 하는 요건은 그 안에서 all 로 묶습니다.
   예: "혼인 중인 자, 예비신혼부부, 한부모 중 하나" → 규칙 하나, 조건 {"any": [혼인 중, 예비신혼, 한부모]}.
-  대안 중에 컬럼 목록에 아예 없는 사실이 끼어 있을 때만, 표현되는 대안만 조건으로 쓰지 말고 대안 전체를 자가 확인 한 문장으로 묻습니다. 부정어 없이 항목을 나열합니다.
-  예: "국가유공자 또는 장기복무 제대군인" → "다음 중 하나에 해당하나요? ① 국가유공자 ② 장기복무 제대군인" 한 규칙, ELIGIBLE.
-  성년 요건의 미성년 예외만은 자가 확인으로 묻지 않습니다. 조건식 {"any": [{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": 19, "unit": "years"}}, {"all": [is_householder == true, has_children == true]}]} 와 certainty="CONFIRMED", topic_code="OTHER_ADULT" 로 쓰고, 형제자매 부양 등 표현 못 한 예외는 unextracted 에 적습니다.
+  대안 중에 컬럼 목록에 아예 없는 사실이 끼어 있으면, 표현되는 대안만 조건으로 통과시키지 말고 규칙 하나를 method="UNSUPPORTED", certainty="NEEDS_REVIEW" 로 둡니다. condition_json 에는 표현되는 대안을 쓰고, 빠진 대안은 unextracted 에 적습니다.
+  성년 요건의 미성년 예외만은 미등록으로 두지 않습니다. 조건식 {"any": [{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": 19, "unit": "years"}}, {"all": [is_household_head == true, has_children == true]}]} 와 certainty="CONFIRMED", topic_code="OTHER_ADULT" 로 쓰고, 형제자매 부양 등 표현 못 한 예외는 unextracted 에 적습니다.
 - 가점은 effect_kind="ADD_POINTS", 감점은 "SUBTRACT_POINTS" 이고 effect_value 는 점수입니다. 원문에 배점이 없으면 점수를 만들지 않습니다.
   배점 항목마다(가·나·다 단계마다) 규칙을 하나씩 만들고, 그 배점이 걸리는 순위가 원문에 있으면 scope_unit 으로 적습니다. stage 는 "SELECT" 입니다.
 - apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다. 모든 경로에 같은 조건이면 "" 입니다.
@@ -109,13 +117,12 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 표 한 행이나 한 문장이 대상을 정하면(예: 2순위 "본인과 부모의 월평균소득 …, 자산기준 충족"), 그 행·문장에서 나온 조건(소득·자산·자동차 등) 모두에 같은 세대범위를 씁니다.
   세대범위 구성원을 정하는 각주·참조 조항(예: "부모의 범위는 Q&A 참조")은 그 세대범위와, 그 세대범위를 쓰는 모든 규칙의 근거에 넣습니다.
 - 세대범위 members 는 관계를 하나씩 적습니다. "세대구성원 전원"이면 공고가 정의한 세대구성원의 관계(SELF·SPOUSE·PARENT·CHILD 등)를 모두 적고 신청자 본인은 SELF 입니다.
-  HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는 그 밖의 세대원일 때만 씁니다.
-- 참조가 정한 구성원 조건(사망·같은 주민등록표 등)은 세대원 컬럼으로 씁니다. 컬럼이 없어 표현하지 못한 조건은 unextracted 에 적습니다.
+  HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는 그 밖의 세대원일 때만 씁니다. 배우자는 SPOUSE 입니다. 계부모·조부모·손자녀를 따로 가르는 코드는 없습니다.
+- 참조가 정한 구성원 조건은 세대원 컬럼으로 씁니다. 「같은 주민등록표 세대원만」이면 구성원 조건에 {"member": "is_resident_together"} == true 를 넣습니다. 「세대구성원 전원」처럼 세대를 말하면 원문이 따로 정하지 않는 한 PARENT·CHILD·HOUSEHOLD_MEMBER 에 같은 조건을 넣습니다(따로 사는 가족은 세대구성원이 아닙니다). 「본인과 부모」처럼 세대가 아니라 사람을 말하면 넣지 않습니다. 컬럼이 없어 표현하지 못한 조건(부모 생존·이혼, 분가 전 동거 등)은 unextracted 에 적습니다.
   certainty="NEEDS_REVIEW" 는 표현하지 못한 조건 때문에 규칙이 통과로 나와도 실제로는 통과가 아닐 수 있을 때만 둡니다.
   요건(ELIGIBLE·순위 부여)은 condition_json 이 참일 때가 통과이므로, 참이어도 실제로는 거짓일 수 있을 때입니다(예: 표현 못 한 추가 요건, 소득을 합산할 구성원이 그 조건으로 늘어남).
   금지(CANNOT_APPLY·VOID)는 condition_json 이 거짓일 때가 통과이므로, 거짓이어도 실제로는 참일 수 있을 때입니다(예: "세대원 중 주택 소유자는 신청 불가"인데 조건식이 본인 소유만 봄).
   요건에서 컬럼이 있는 사실의 범위가 원문보다 좁을 뿐이면 통과가 확실하므로 certainty="CONFIRMED" 이고, 빠진 범위를 unextracted 에 적습니다(예: 미성년 세대주에 형제자매 부양 포함, 장애인에 배우자 포함, 출산자녀 수에 따른 소득 기준 가산).
-  자가 확인 규칙은 사용자가 사실을 직접 답하므로, 원문의 범위("무단이탈 등")를 질문에 그대로 담고 certainty="CONFIRMED" 입니다.
   공고일 뒤에 이행할 의무(입주 전까지 혼인신고, 계약 때까지 자격 유지)는 지금 판정을 바꾸지 않으므로 NEEDS_REVIEW 사유가 아닙니다. unextracted 에 적습니다.
   안내성 각주, 서류·절차 안내, 판정 값과 무관한 설명만 있으면 certainty="CONFIRMED" 입니다. 세대범위를 쓴다는 이유만으로 NEEDS_REVIEW 로 두지 않습니다.
 - evidence_clause_ids 에는 원칙·예외·기준값·각주 조항 id 를 입력에 나온 그대로 모두 넣습니다. 없는 id 를 만들지 않습니다.
@@ -131,22 +138,25 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   기준일을 정한 문장이 다른 행·항목의 조건까지 묶으면(예: "신청일 현재 … 아래 유형 중 어느 하나에 해당하는 자") 그 조건으로 만든 규칙도 같은 기준일을 쓰고, 그 문장 조항 id 를 근거에 넣습니다.
   공고일은 이 묶음과 참조 어디에도 기준일이 없을 때만 씁니다.
 - 청년·신혼부부 같은 신청자 유형은 컬럼이 아닙니다. 유형 요건도 생년월일·혼인일 같은 사실 컬럼으로 씁니다.
+  혼인 중은 is_married_or_engaged == true 그리고 is_engaged == false, 예비신혼부부는 is_engaged == true, 미혼은 is_married_or_engaged == false 입니다. 한부모는 is_single_parent 입니다.
+- 본인 값은 applicant_monthly_income·applicant_total_assets·applicant_car_value 처럼 사용자 컬럼으로 씁니다. 배우자 칸 하나만 보면 spouse_ 컬럼, 부모 묶음 값이면 parents_ 컬럼입니다. 세대범위의 사람별 값은 세대원 컬럼입니다.
+  세대 전체나 여러 사람의 무주택·소득·자산·자동차 조건은 항상 세대범위로 씁니다(전원 무주택은 quantify, 합산은 agg). 본인만 보는 조건에만 본인 컬럼을 씁니다. 태아는 세대범위 CHILD 의 is_fetus 입니다.
+  코드 칸의 값은 뜻 칸에 적힌 대문자 코드만 씁니다. 목록에 없는 코드를 만들지 않습니다.
 - 공적 자료로 확인되는 값(소득·자산·주택 소유·수급 등)은 fact_source="PUBLIC_RECORD", 사용자 답에만 기대면 "USER_INPUT" 입니다.
 - 조항끼리 같은 대상에 다른 기준을 말하면 하나를 고르지 말고 두 해석을 모두 규칙으로 두고 같은 conflict_group 과 certainty="NEEDS_REVIEW" 를 줍니다.
   대상이 다른 규칙(1순위와 2순위, 신혼부부와 예비신혼부부, 신청자 본인과 배우자)은 충돌이 아닙니다.
-- 컬럼 목록에 없는 사실이 필요하고 사용자가 예·아니오로 답할 수 있으면 method="SELF_CHECK", self_check_question 에 질문을 쓰고 condition_json 은 "" 입니다.
-  답 "예"는 질문 문장이 사실이라는 뜻이고 곧 조건이 참입니다. 요건은 갖춘 상태를 묻고 effect_kind="ELIGIBLE", 금지 상황은 금지 상태를 묻고 effect_kind="CANNOT_APPLY" 입니다.
-  예: "불법양도·전대로 적발된 후 4년이 지나지 않은 사람이 있습니까?" 는 금지 상태를 묻으므로 CANNOT_APPLY 입니다(ELIGIBLE ✗).
-  질문은 화면에 그대로 나갑니다. 질문 하나에 사실 하나만 묻고 "~아니거나"·"~이거나"·"~이며"로 잇지 않습니다. 모두 갖춰야 하는 사실은 규칙을 나누고, 그중 하나면 되는 사실은 위의 항목 나열 한 문장으로 묻습니다.
-  금지 상황을 "~가 아닙니까?"로 뒤집지 않습니다. 어려운 말은 괄호로 풀어 씁니다. 같은 사실을 두 번 묻거나 효과만 반대로 바꿔 두 규칙으로 묻지 않습니다. 합산·기간 계산을 사용자에게 맡기지 않습니다.
-  컬럼이 있는 사실(소득·자산·자동차·나이·혼인·자녀·수급·장애·거주지·무주택)은 자가 확인으로 바꾸지 않습니다. 사용자가 계산해 답하기 어렵고 엔진이 계산할 수 있기 때문입니다.
+- 컬럼 목록에 없는 사실이 필요하면 질문을 만들지 않고 컬럼도 새로 만들지 않습니다. method="UNSUPPORTED", certainty="NEEDS_REVIEW" 로 두고, 표현할 수 있는 부분이 없으면 condition_json 은 "" 입니다. self_check_question 은 항상 "" 입니다.
+  원문의 요건·금지 방향은 effect_kind 에 그대로 씁니다. 금지 상황은 금지 상태를 조건으로 하고 CANNOT_APPLY 입니다.
+- 결격 컬럼({disqualification_columns})은 묻지 않고 신청자가 직접 확인하는 칸입니다. 결격 컬럼을 쓰는 규칙은 그 조건만 담고, 다른 컬럼과 한 조건식에 섞지 않습니다. 원문이 한 문장으로 묶어도 규칙을 나눕니다.
+  예: "불법양도·전대로 적발된 후 4년이 지나지 않은 세대원이 있으면 신청 불가" → 조건 household_has_illegal_sublease_within4_years == true, CANNOT_APPLY.
   기준표가 이 묶음과 참조에 없어 기준값을 모르면 조건식을 표현할 수 있는 만큼 쓰고 method="UNSUPPORTED", certainty="NEEDS_REVIEW" 로 둡니다.
   기준표가 있고 가구원수로 값을 찾을 수 있으면 UNSUPPORTED 가 아닙니다. 머리글에 비율이 여럿(70%·80%·90%)이어도 행마다 값이 하나면 그 값이 기준입니다.
-- 거주지·소득근거지 조건은 칸을 나눠 씁니다. 시·도는 residence_sido·income_base_sido, 시·군·구는 residence_sigungu·income_base_sigungu 이고, 시·군·구 칸의 값은 "경기도 의정부시"처럼 시·도를 붙인 이름입니다.
+- 거주지·소득근거지 조건은 칸을 나눠 씁니다. 시·도는 residence_sido·workplace_sido, 시·군·구는 residence_sigungu·workplace_sigungu 이고(소득근거지는 근무지 칸입니다), 시·군·구 칸의 값은 "경기도 의정부시"처럼 시·도를 붙인 이름입니다.
   시·도 이름을 시·군·구 칸의 목록에 넣지 않습니다. 원문이 "거주지 또는 소득근거지"이면 두 칸을 모두 any 로 묶습니다.
   원문·서류로만 확인할 수 있어 사용자가 답할 수 없으면 method="UNSUPPORTED" 로 두고 condition_json 에는 표현할 수 있는 만큼 씁니다.
-- 수급자 조건은 원문 범위에 맞는 칸을 고릅니다. 생계·의료·주거급여는 is_basic_livelihood, 주거급여만이면 is_housing_benefit, 교육급여까지면 {"any": [is_basic_livelihood, is_education_benefit]} 입니다. 세대원 조건도 같습니다.
-  is_basic_livelihood 를 원문보다 넓게 쓰지 않습니다(주거급여 수급자 조건에 is_basic_livelihood ✗).
+- 수급자 조건은 원문 범위에 맞는 칸을 고릅니다. 생계·의료·주거급여는 is_basic_livelihood_recipient, 차상위는 is_near_poor, 지원대상 한부모는 is_single_parent_support_target, 세대 안 등록 장애인은 household_has_registered_disabled 입니다.
+  is_basic_livelihood_recipient 를 원문보다 넓게 쓰지 않습니다. 목록 칸은 contains 로 씁니다: 주거급여만·교육급여는 recipient_benefit_types(HOUSING·EDUCATION), 부모의 수급·차상위·한부모는 parents_recipient_status(RECIPIENT·NEAR_POOR·SINGLE_PARENT), 부모의 급여 종류는 parents_recipient_benefit_types, 등록 장애는 registered_disabled_relations(본인은 SELF) 입니다.
+  부모 외 세대원의 수급처럼 맞는 칸이 없으면 method="UNSUPPORTED" 입니다.
 - 다른 신청·선정·계약 상태와 대조하는 중복신청 제한(예: "서류제출 완료 시 동일 유형 타 공고 신청 불가", "예비자 지위 유지 중 신청 불가")은
   규칙으로 뽑지 않고 unextracted 에 "[조항 id] … — 중복 제한(230)" 으로 적습니다. 괄호 속 "선정자는 계약 후 / 예비자 지위 종료 후"도 별도 제한입니다.
   다만 과거 계약·당첨 사실 자체가 신청 자격이면(예: "공공임대 계약 중인 자 신청 불가") 규칙입니다.
@@ -164,7 +174,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 비교: {"cmp": "<=", "left": 피연산자, "right": 피연산자}  (==, !=, <, <=, >, >=)
 - 범위: {"between": 피연산자, "min": 피연산자, "max": 피연산자}  (양 끝 포함)
   원문이 "미만"·"초과"이면 between 으로 바꾸지 말고 cmp "<"·">" 를 all 로 묶습니다. 경계 숫자를 ±1 해서 바꾸지 않습니다("12회 이상 24회 미만" → >= 12 그리고 < 24).
-- 포함: {"in": 피연산자, "set": [값, …]}
+- 포함: {"in": 피연산자, "set": [값, …]}  (값 하나가 목록 안에 있는지)
+- 목록 포함: {"contains": {"user": 목록 칸}, "any_of": [코드, …]}  (사용자 목록에 코드가 하나라도 있으면 참. 목록 칸은 이것으로만 비교합니다)
 - 한정자: {"quantify": "all"|"any", "scope": 세대범위 키, "where": 식}  (where 안에서는 {"member": 세대원 컬럼})
 피연산자
 - {"user": 사용자 컬럼} · {"member": 세대원 컬럼}(한정자 안)
@@ -230,6 +241,7 @@ def build_system_prompt() -> str:
         _SYSTEM_TEMPLATE.replace("{user_columns}", json.dumps(USER_COLUMNS, ensure_ascii=False))
         .replace("{member_columns}", json.dumps(MEMBER_COLUMNS, ensure_ascii=False))
         .replace("{derived_values}", json.dumps(DERIVED_VALUES, ensure_ascii=False))
+        .replace("{disqualification_columns}", " · ".join(sorted(DISQUALIFICATION_COLUMNS)))
         .replace("{code_values}", _build_code_lines(CODE_FIELDS))
         .replace("{topic_codes}", " · ".join(TOPIC_CODES))
     )
@@ -276,13 +288,12 @@ _DOC_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에
 - acquire_types 는 구하는 방법입니다(하나 이상). NOTICE_FORM 공고문에 든 양식, POST_FORM 게시물 첨부 양식, EXTERNAL_ISSUE 기관 발급, MYMY 원문이 MyMy 대체를 말할 때, ONLINE_SIGN 온라인 서명·동의, SELF 신청자가 직접 마련.
 - 낼 사람을 원문대로 가립니다. 모든 신청자가 내면 method="ENGINE", condition_json="" 입니다.
   "해당자만" 내는 서류는 조건이 아래 컬럼으로 표현되면 method="ENGINE" 에 condition_json 을 씁니다. 형식: {"cmp": "==", "left": {"user": "has_children"}, "right": {"const": true}}, 여럿이면 {"all": [...]}, {"any": [...]}.
-  컬럼은 신청자 본인의 값입니다. 원문 대상이 "본인 또는 부모"처럼 다른 사람까지 넓으면 본인 컬럼으로 쓰지 않고 SELF_CHECK 로 묻습니다. 본인 컬럼으로 쓰면 부모만 해당하는 신청자의 서류가 빠집니다.
-  컬럼으로 표현되지 않으면 method="SELF_CHECK" 이고 self_check_question 에 예·아니오 질문을, detail_json 의 reason_text 에 원문 조건을 적습니다. condition_json 은 "" 입니다.
-  누가 내는지 원문으로 정할 수 없으면 method="UNSUPPORTED" 이고 reason_text 에 원문을 적습니다. 해당자 서류를 조건 없이 "모든 신청자"로 두지 않습니다.
+  컬럼은 신청자 본인의 값입니다. 원문 대상이 "본인 또는 부모"처럼 다른 사람까지 넓으면 본인 컬럼으로 쓰지 않고 method="UNSUPPORTED" 입니다. 본인 컬럼으로 쓰면 부모만 해당하는 신청자의 서류가 빠집니다.
+  컬럼으로 표현되지 않거나 누가 내는지 원문으로 정할 수 없으면 method="UNSUPPORTED" 이고, detail_json 의 reason_text 에 원문 조건을 적습니다. condition_json·self_check_question 은 "" 입니다. 해당자 서류를 조건 없이 "모든 신청자"로 두지 않습니다.
   원문이 배점·가점을 받으려는 사람만 낸다고 명시하면(예: "청약 배점을 인정받으려는 경우") 입력 끝 "이 공고의 배점 항목" 목록의 코드로 씁니다. method="ENGINE", condition_json 은 {"cmp": "==", "left": {"points_selected": "코드"}, "right": {"const": true}}, 항목이 여럿이면 {"any": [...]} 입니다.
-  배점은 사용자가 고르지 않고 판정이 정하므로 "배점을 받으려 하십니까?"로 묻지 않습니다. 목록에 맞는 코드가 없으면 SELF_CHECK 로 두고 코드를 지어내지 않습니다.
+  배점은 사용자가 고르지 않고 판정이 정합니다. 목록에 맞는 코드가 없으면 method="UNSUPPORTED" 로 두고 코드를 지어내지 않습니다.
   모든 신청자가 내거나 소득 기준 등 다른 용도로도 내는 서류는 배점 증빙이어도 points_selected 조건으로 쓰지 않습니다.
-  "해당자만"·"용도: 가점 확인"만 있고 받으려는 사람이라는 말이 없거나, 자격·순위 증빙으로도 쓰이거나, 한 항목의 증빙이 사람마다 다르면(예: 장애인이면 등록증, 국가유공자면 확인원) points_selected 로 쓰지 않고 위 규칙대로 컬럼이나 SELF_CHECK 로 씁니다.
+  "해당자만"·"용도: 가점 확인"만 있고 받으려는 사람이라는 말이 없거나, 자격·순위 증빙으로도 쓰이거나, 한 항목의 증빙이 사람마다 다르면(예: 장애인이면 등록증, 국가유공자면 확인원) points_selected 로 쓰지 않고 위 규칙대로 컬럼이나 method="UNSUPPORTED" 로 씁니다.
   사용자 컬럼: {columns}
 - supports_topic_codes 는 이 서류가 증빙하는 사실입니다. 다음 값 중에서 고르고, 증빙이 아니면(동의서 등) [] 입니다: {topic_codes}
   입력 끝 "이 공고의 배점 항목" 목록의 항목을 증빙하면 그 코드도 넣습니다.

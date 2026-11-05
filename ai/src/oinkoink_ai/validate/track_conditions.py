@@ -30,16 +30,16 @@ from oinkoink_ai.schema.models import ApplyTrack, Rule
 IDENTITY_FIELDS = frozenset(
     {
         "birth_date",
-        "family_type",
-        "is_married",
+        "is_married_or_engaged",
+        "is_engaged",
         "marriage_date",
-        "study_work_status",
-        "graduation_or_dropout_date",
-        "single_parent_certified",
-        "is_basic_livelihood",
-        "is_near_poverty",
-        "is_housing_benefit",
-        "is_disabled",
+        "is_university_student",
+        "is_job_seeker",
+        "graduation_date",
+        "is_single_parent",
+        "is_single_parent_support_target",
+        "is_basic_livelihood_recipient",
+        "is_near_poor",
     }
 )
 # 세대원·표·모집단위 값을 읽으면 사람 본인의 유형으로 볼 수 없다

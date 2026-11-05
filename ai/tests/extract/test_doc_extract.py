@@ -6,8 +6,6 @@ GMS는 부르지 않는다(가짜 LLM). 숫자 대조는 실제 제주 조항 �
 import json
 from types import SimpleNamespace
 
-import pytest
-
 from oinkoink_ai.extract import (
     build_bundles,
     extract_conversion_rules,
@@ -342,14 +340,13 @@ def test_bad_codes_are_schema_invalid(jeju_bundles) -> None:
             _doc(evidence, doc_stage="LATER"),
             _doc(evidence, acquire_types=[]),
             _doc(evidence, detail_json='{"no_such_field": 1}'),
-            _doc(evidence, method="SELF_CHECK"),  # 질문이 없다
         ]
     )
 
     converted = convert_doc_extraction(output, bundle, notice_version_id=NV)
 
     assert {f.reason for f in converted.failures} == {FailureReason.SCHEMA_INVALID}
-    assert len({f.target_key for f in converted.failures}) == 5
+    assert len({f.target_key for f in converted.failures}) == 4
 
 
 def test_missing_evidence_is_no_evidence(jeju_bundles) -> None:
@@ -493,37 +490,29 @@ def test_doc_prompt_explains_points_only_documents() -> None:
     system = build_doc_system_prompt()
 
     assert '"points_selected": "코드"' in system
-    assert "받으려 하십니까" in system
+    assert "배점은 사용자가 고르지 않고 판정이 정합니다" in system
+    assert "SELF_CHECK" not in system
     assert "코드를 지어내지 않습니다" in system
     assert "다른 용도로도 내는 서류는 배점 증빙이어도" in system
     assert "받으려는 사람만 낸다고 명시하면" in system
     assert "용도: 가점 확인" in system
 
 
-@pytest.mark.parametrize(
-    "question",
-    ["청약 배점을 인정받으려 하십니까?", "신혼부부 세대 배점을 받으려 하십니까?"],
-)
-def test_question_asking_for_points_is_retried(make_clause, make_document, question: str) -> None:
-    """398: 배점은 사용자가 고르지 않는다. 사실을 묻는 질문은 걸리지 않는다."""
+def test_self_check_doc_output_becomes_unsupported(make_clause, make_document) -> None:
+    """자가 확인은 없앴다(-392). 원문 조건은 reason_text로 남고 질문은 나가지 않는다."""
     clause = make_clause("C-aaaaaaaa-0001", "청약순위확인서 " + "가" * 400, ["6 제출서류"])
-    document = make_document([clause])
-    bundle = _find(build_bundles(document), "DOC-B01")
+    bundle = _find(build_bundles(make_document([clause])), "DOC-B01")
+    output = LLMDocExtraction(
+        doc_requirements=[
+            _doc(["C-aaaaaaaa-0001"], method="SELF_CHECK", self_check_question="해당합니까?")
+        ]
+    )
 
-    def convert(text: str):
-        output = LLMDocExtraction(
-            doc_requirements=[
-                _doc(["C-aaaaaaaa-0001"], method="SELF_CHECK", self_check_question=text)
-            ]
-        )
-        return convert_doc_extraction(output, bundle, notice_version_id=NV)
+    converted = convert_doc_extraction(output, bundle, notice_version_id=NV)
+    (doc,) = converted.doc_requirements
 
-    validate = create_doc_validator([document])
-
-    [failure] = validate(convert(question), bundle)
-    assert failure.reason == FailureReason.SCHEMA_INVALID
-    assert validate(convert("태아를 배점의 부양가족수에 포함하려 하십니까?"), bundle) == []
-    assert validate(convert("국가유공자 중 상이1~7급자에 해당합니까?"), bundle) == []
+    assert doc.method == JudgmentMethod.UNSUPPORTED and doc.self_check_question is None
+    assert doc.reason_text
 
 
 def test_procedure_table_with_dates_is_read_as_schedule(make_clause, make_document) -> None:

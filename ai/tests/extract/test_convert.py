@@ -29,7 +29,7 @@ from oinkoink_ai.extract.prompts import (
     build_selection_system_prompt,
     build_system_prompt,
 )
-from oinkoink_ai.schema.codes import FailureReason, JudgmentMethod, ValidationStatus
+from oinkoink_ai.schema.codes import Certainty, FailureReason, JudgmentMethod, ValidationStatus
 
 NV = "NV-TEST-1"
 
@@ -112,7 +112,11 @@ def _extraction(*rules: LLMRule, scope_evidence=("C-aaaaaaaa-0002",)) -> LLMExtr
             LLMHouseholdMember(
                 relation="PARENT",
                 condition_json=json.dumps(
-                    {"cmp": "==", "left": {"member": "alive"}, "right": {"const": True}}
+                    {
+                        "cmp": "==",
+                        "left": {"member": "is_resident_together"},
+                        "right": {"const": True},
+                    }
                 ),
             ),
         ],
@@ -156,7 +160,7 @@ def test_household_scopes_with_same_key_get_condition_hash(bundle) -> None:
     """같은 경로·항목·구성원인데 적용 조건만 다르면 키 끝에 조건식 해시를 붙인다(P22)."""
     extraction = _extraction()
     first = extraction.household_scopes[0]
-    when = {"cmp": "==", "left": {"user": "is_married"}, "right": {"const": True}}
+    when = {"cmp": "==", "left": {"user": "is_married_or_engaged"}, "right": {"const": True}}
     second = first.model_copy(update={"key": "HS2", "applies_when_json": json.dumps(when)})
     extraction = extraction.model_copy(update={"household_scopes": [first, second]})
 
@@ -189,8 +193,8 @@ def test_unknown_key_is_schema_invalid(bundle) -> None:
     assert (FailureReason.SCHEMA_INVALID, "없는 세대범위 키") in failed
 
 
-def test_unknown_column_becomes_self_check(bundle) -> None:
-    """목록에 없는 컬럼만 가리키면 실패가 아니라 본인확인(실패 정책 P6 표 마지막 행)."""
+def test_unknown_column_becomes_unsupported(bundle) -> None:
+    """목록 밖 칸만 문제면 질문을 만들지 않고 미등록이다(-415). 칸은 판정 불가로 읽힌다."""
     unknown = _rule(
         condition_json=json.dumps(
             {"cmp": "==", "left": {"user": "is_youth"}, "right": {"const": True}}
@@ -203,8 +207,11 @@ def test_unknown_column_becomes_self_check(bundle) -> None:
 
     assert [f.reason for f in failures] == [UNKNOWN_COLUMN]
     assert "is_youth" in failures[0].detail and not failures[0].is_code
-    assert built.method == JudgmentMethod.SELF_CHECK and built.condition is None
-    assert built.self_check_question == "본인과 부모 소득 합산 100% 이하에 해당하나요?"
+    assert built.method == JudgmentMethod.UNSUPPORTED
+    assert built.certainty == Certainty.NEEDS_REVIEW
+    assert built.self_check_question is None
+    dumped = built.model_dump(mode="json", by_alias=True)["condition"]
+    assert dumped["left"] == {"user": "UNSUPPORTED|is_youth"}
     status = apply_validation_statuses(converted, converted.failures, bundle)
     assert status.rules[0].validation_status == ValidationStatus.PASSED
 
@@ -254,7 +261,57 @@ def test_rule_citing_law_appendix_by_method(bundle) -> None:
     assert _finish(self_check).validation_status == ValidationStatus.PASSED
 
 
-def test_self_check_rule_has_no_condition(bundle) -> None:
+def test_value_outside_options_becomes_unsupported(bundle) -> None:
+    """코드 칸을 선택지 밖 값과 비교하면 미등록이다(-415, -447 방침)."""
+    cmp_rule = _rule(
+        key="R1",
+        condition_json=json.dumps(
+            {"cmp": "==", "left": {"user": "subscription_account_type"}, "right": {"const": "X"}}
+        ),
+        household_scope_key="",
+    )
+    in_rule = _rule(
+        key="R2",
+        condition_json=json.dumps({"in": {"user": "disability_severity"}, "set": ["X"]}),
+        household_scope_key="",
+        topic_code="DISABLED",
+    )
+    converted = convert_extraction(_extraction(cmp_rule, in_rule), bundle, notice_version_id=NV)
+
+    assert [f.reason for f in converted.failures] == [UNKNOWN_COLUMN, UNKNOWN_COLUMN]
+    assert {r.method for r in converted.rules} == {JudgmentMethod.UNSUPPORTED}
+
+
+def _contains_rule(condition: dict):
+    return _rule(condition_json=json.dumps(condition), household_scope_key="")
+
+
+def test_contains_on_list_column_stays_engine(bundle) -> None:
+    good = {"contains": {"user": "recipient_benefit_types"}, "any_of": ["HOUSING"]}
+    converted = convert_extraction(_extraction(_contains_rule(good)), bundle, notice_version_id=NV)
+    assert not converted.failures
+    assert converted.rules[0].method == JudgmentMethod.ENGINE
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        {"contains": {"user": "recipient_benefit_types"}, "any_of": ["NO_CODE"]},
+        {"contains": {"user": "owns_house"}, "any_of": ["X"]},
+        {"cmp": "==", "left": {"user": "recipient_benefit_types"}, "right": {"const": "HOUSING"}},
+        {"in": {"user": "registered_disabled_relations"}, "set": ["SELF"]},
+    ],
+)
+def test_wrong_list_comparison_becomes_unsupported(bundle, condition: dict) -> None:
+    converted = convert_extraction(
+        _extraction(_contains_rule(condition)), bundle, notice_version_id=NV
+    )
+    assert [f.reason for f in converted.failures] == [UNKNOWN_COLUMN]
+    assert converted.rules[0].method == JudgmentMethod.UNSUPPORTED
+
+
+def test_self_check_output_becomes_unsupported(bundle) -> None:
+    """자가 확인은 없앴다(-392). LLM이 그래도 내면 질문 없이 미등록이다."""
     rule = _rule(
         method="SELF_CHECK",
         condition_json="",
@@ -268,8 +325,9 @@ def test_self_check_rule_has_no_condition(bundle) -> None:
     built = converted.rules[0]
 
     assert not converted.failures
-    assert built.method == JudgmentMethod.SELF_CHECK and built.condition is None
-    assert built.self_check_answer_type == "YES_NO"
+    assert built.method == JudgmentMethod.UNSUPPORTED
+    assert built.certainty == Certainty.NEEDS_REVIEW
+    assert built.self_check_question is None and built.self_check_answer_type is None
     assert built.scope_unit is None and built.base_date.model_dump() == {"context": "apply_date"}
 
 
@@ -290,7 +348,7 @@ def test_system_prompt_lists_code_values() -> None:
     prompt = build_system_prompt()
 
     assert "- rules.stage: APPLY · VERIFY" in prompt
-    assert "owns_house_self" in prompt and "{code_values}" not in prompt
+    assert "applicant_monthly_income" in prompt and "{code_values}" not in prompt
 
 
 def test_data_prompt_lists_data_codes_only() -> None:

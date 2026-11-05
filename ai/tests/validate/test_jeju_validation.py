@@ -15,7 +15,7 @@ import pytest
 
 from oinkoink_ai.extract import extract_rules
 from oinkoink_ai.extract.llm_models import LLMExtraction
-from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
+from oinkoink_ai.schema.codes import FailureReason, JudgmentMethod, ValidationStatus
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
 from oinkoink_ai.validate.checks import validate_period_direction
 
@@ -42,7 +42,7 @@ class ReplayLLM:
 
 
 @pytest.fixture(scope="module")
-def reports(jeju_bundles, jeju_documents):
+def reports(jeju_bundles, jeju_documents, recorded_columns):
     by_id = {b.bundle_id: b for b in jeju_bundles}
     validate_all = create_bundle_validator(jeju_documents)
 
@@ -75,7 +75,10 @@ def test_no_false_alarm_on_amounts_dates_and_coverage(reports) -> None:
     for bundle_id in ("B04", "B06"):
         report = reports[bundle_id][0]
         assert report.failures == []
-        assert all(r.validation_status == ValidationStatus.PASSED for r in report.rules)
+        assert all(
+            r.validation_status == ValidationStatus.PASSED or r.method == JudgmentMethod.UNSUPPORTED
+            for r in report.rules
+        )
     for report, _, _ in reports.values():
         assert report.added_rule_ids == [] and report.dropped_rule_ids == []
 

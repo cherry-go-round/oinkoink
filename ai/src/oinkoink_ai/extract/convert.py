@@ -3,8 +3,8 @@
 여기서 하는 검사는 변환에 필요한 것뿐이다(SYS-06 ①②의 일부):
 - SCHEMA_INVALID: 조건식 JSON·문법, 없는 세대범위·값참조표 키, 스키마 모델 불통과
 - NO_EVIDENCE: 근거 id가 이 묶음 입력에 없음
-- UNKNOWN_COLUMN(사유 코드 아님): 규칙 조건식이 컬럼 목록에 없는 항목만 가리킴. 규칙을
-  본인확인(SELF_CHECK)으로 바꿔 두고, 재추출 지시에는 실패로 넣어 LLM이 질문을 쓰게 한다
+- UNKNOWN_COLUMN(사유 코드 아님): 규칙 조건식이 컬럼 목록 밖 칸이나 선택지 밖 값만 문제다. 규칙을
+  미등록(UNSUPPORTED)으로 바꿔 두고, 재추출 지시에는 실패로 넣는다. 질문을 만들지 않는다
 숫자 원문 대조·빠뜨림·계층 섞임은 검증(227 `validate/`)이 같은 자리(`validate` 콜백)에 꽂는다.
 모델을 만들 수 없는 객체(조건식이 깨졌거나 근거가 하나도 맞지 않음)는 결과에서 빠지고
 실패 목록에만 남는다.
@@ -20,7 +20,13 @@ from typing import Any
 from pydantic import TypeAdapter, ValidationError
 
 from oinkoink_ai.extract.bundles import Bundle
-from oinkoink_ai.extract.columns import DERIVED_VALUES, MEMBER_COLUMNS, USER_COLUMNS
+from oinkoink_ai.extract.columns import (
+    COLUMN_OPTIONS,
+    DERIVED_VALUES,
+    LIST_COLUMNS,
+    MEMBER_COLUMNS,
+    USER_COLUMNS,
+)
 from oinkoink_ai.extract.llm_models import (
     SELECTION_DETAIL_FIELDS,
     SELECTION_STEPS,
@@ -32,10 +38,10 @@ from oinkoink_ai.extract.llm_models import (
     LLMSelectionMethod,
 )
 from oinkoink_ai.schema.codes import (
+    Certainty,
     FailureReason,
     JudgmentMethod,
     ScopeUnitKind,
-    SelfCheckAnswerType,
     ValidationStatus,
 )
 from oinkoink_ai.schema.expr import Expr, Operand
@@ -49,8 +55,10 @@ _OPERAND = TypeAdapter(Operand)
 _DEFAULT_BASE_DATE = {"notice": "notice_date"}
 _CHILD_SUFFIX = re.compile(r"-(?:i\d+|r\d+)$")
 UNKNOWN_COLUMN = "UNKNOWN_COLUMN"
-_SELF_CHECK = object()  # 조건식이 목록에 없는 컬럼만 가리킴 → 본인확인으로 바꾼다
-_COLUMN_HINT = "(SELF_CHECK로)"
+_COLUMN_HINT = "(카탈로그 밖)"
+# 판정 엔진이 판정 불가로 읽는 칸 이름 앞붙이(`judgment/context.py`)
+_UNSUPPORTED_FIELD_PREFIX = "UNSUPPORTED|"
+ALWAYS_TRUE = {"cmp": "==", "left": {"const": True}, "right": {"const": True}}
 _POINTS_EFFECTS = {"ADD_POINTS", "SUBTRACT_POINTS"}
 _POINTS_STEP = re.compile(r"_\d+$")
 # 원문 조건 요약 끝의 배점 단계 글자·순위 괄호("⑤ 납입횟수 가", "④ 소득수준 (2순위)")
@@ -212,15 +220,8 @@ class _Converter:
 
     def add_rule(self, rule: LLMRule, rule_id: str, notice_version_id: str, order: int) -> None:
         evidence = self.filter_evidence(rule.key, rule.evidence_clause_ids)
-        method: str = rule.method  # 값 검사는 Rule 모델이 한다
-        is_self_check = method == JudgmentMethod.SELF_CHECK
-        condition = None
-        if not is_self_check:
-            condition = self.parse_expr(rule.key, rule.condition_json, allow_self_check=True)
-        question = rule.self_check_question or None
-        if condition is _SELF_CHECK:
-            condition, method, is_self_check = None, JudgmentMethod.SELF_CHECK, True
-            question = question or f"{rule.source_label}에 해당하나요?"
+        condition, method = self.parse_rule_condition(rule)
+        is_unsupported = method == JudgmentMethod.UNSUPPORTED
         base_date = self.parse_base_date(rule.key, rule.base_date_json)
         scope_id = None
         if rule.household_scope_key:
@@ -246,9 +247,7 @@ class _Converter:
             "effect": {"kind": rule.effect_kind, "value": _parse_scalar(rule.effect_value)},
             "grade": rule.grade,
             "method": method,
-            "self_check_question": question,
-            "self_check_answer_type": SelfCheckAnswerType.YES_NO if is_self_check else None,
-            "certainty": rule.certainty,
+            "certainty": Certainty.NEEDS_REVIEW if is_unsupported else rule.certainty,
             "conflict_group": rule.conflict_group or None,
             "fact_source": rule.fact_source,
             "validation_status": ValidationStatus.PASSED,
@@ -369,19 +368,37 @@ class _Converter:
             self.fail(key, FailureReason.NO_EVIDENCE, f"없는 근거 id {missing or '(비어 있음)'}")
         return kept
 
-    def parse_expr(self, key: str, text: str, *, allow_self_check: bool = False) -> Any:
-        """조건식 JSON 문자열 → 스키마 Expr. 문제가 있으면 실패를 남기고 None.
+    def parse_rule_condition(self, rule: LLMRule) -> tuple[Any, str]:
+        """규칙 조건식과 판정 방식. 자가 확인은 없앴고(-392), 칸·값 문제뿐이면 미등록이다.
 
-        allow_self_check면 문제가 "목록에 없는 컬럼"뿐일 때 `_SELF_CHECK`를 돌려준다(규칙만).
+        값 검사는 Rule 모델이 한다. 미등록은 엔진이 조건식을 계산하지 않는다.
         """
+        method = rule.method
+        if method == JudgmentMethod.SELF_CHECK:
+            method = JudgmentMethod.UNSUPPORTED
+        if method == JudgmentMethod.UNSUPPORTED and not rule.condition_json.strip():
+            return _EXPR.validate_python(ALWAYS_TRUE), method
+        tree = self.load_json(rule.key, rule.condition_json, "조건식")
+        if tree is None:
+            return None, method
+        problems = self.rewrite_refs(tree)
+        if problems and all(_COLUMN_HINT in p for p in problems):
+            for problem in problems:
+                detail = f"{problem}. 질문을 만들지 말고 method=UNSUPPORTED로"
+                self.fail(rule.key, UNKNOWN_COLUMN, detail)
+            _mark_unknown_columns(tree)
+            method = JudgmentMethod.UNSUPPORTED
+            problems = []
+        return self.validate_expr(rule.key, tree, problems), method
+
+    def parse_expr(self, key: str, text: str) -> Any:
+        """조건식 JSON 문자열 → 스키마 Expr. 문제가 있으면 실패를 남기고 None."""
         tree = self.load_json(key, text, "조건식")
         if tree is None:
             return None
-        problems = self.rewrite_refs(tree)
-        if problems and allow_self_check and all(_COLUMN_HINT in p for p in problems):
-            for problem in problems:
-                self.fail(key, UNKNOWN_COLUMN, f"{problem}. 본인확인 질문을 self_check_question에")
-            return _SELF_CHECK
+        return self.validate_expr(key, tree, self.rewrite_refs(tree))
+
+    def validate_expr(self, key: str, tree: Any, problems: list[str]) -> Any:
         if problems:
             for problem in problems:
                 self.fail(key, FailureReason.SCHEMA_INVALID, problem)
@@ -437,9 +454,49 @@ class _Converter:
             problems.append(f"목록에 없는 세대원 컬럼 {node['member']} {_COLUMN_HINT}")
         if isinstance(node.get("derived"), str) and node["derived"] not in DERIVED_VALUES:
             problems.append(f"목록에 없는 파생값 {node['derived']}")
+        problems += _list_option_problems(node)
         for value in node.values():
             problems += self.rewrite_refs(value)
         return problems
+
+
+def _list_option_problems(node: dict[str, Any]) -> list[str]:
+    """코드 칸을 선택지 밖 값과 비교하는 식과 목록 칸을 잘못 비교하는 식을 찾는다."""
+    if "cmp" in node:
+        operand, values = node.get("left"), [(node.get("right") or {}).get("const")]
+    elif "in" in node:
+        operand, values = node.get("in"), node.get("set") or []
+    elif "contains" in node:
+        operand, values = node.get("contains"), node.get("any_of") or []
+    else:
+        return []
+    name = operand.get("user") if isinstance(operand, dict) else None
+    if name in LIST_COLUMNS and "contains" not in node:
+        return [f"목록 칸 {name}은 contains로 비교한다 {_COLUMN_HINT}"]
+    if "contains" in node and name not in LIST_COLUMNS:
+        return [f"{name}은 목록 칸이 아니다 {_COLUMN_HINT}"]
+    options = COLUMN_OPTIONS.get(name) if isinstance(name, str) else None
+    if options is None:
+        return []
+    return [
+        f"{name}의 선택지에 없는 값 {value} {_COLUMN_HINT}"
+        for value in values
+        if value is not None and value not in options
+    ]
+
+
+def _mark_unknown_columns(node: Any) -> None:
+    """목록 밖 칸 이름에 판정 불가 앞붙이를 붙인다. 화면 재료와 물을 칸에 나가지 않는다."""
+    if isinstance(node, list):
+        for child in node:
+            _mark_unknown_columns(child)
+    elif isinstance(node, dict):
+        for kind, known in (("user", USER_COLUMNS), ("member", MEMBER_COLUMNS)):
+            name = node.get(kind)
+            if isinstance(name, str) and name not in known:
+                node[kind] = f"{_UNSUPPORTED_FIELD_PREFIX}{name}"
+        for value in node.values():
+            _mark_unknown_columns(value)
 
 
 def _build_scope_unit(kind: str, value: str) -> ScopeUnit | None:

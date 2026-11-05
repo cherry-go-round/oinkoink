@@ -41,7 +41,7 @@ def _output(*evidence: str) -> LLMExtraction:
         topic_code="HOUSING",
         household_scope_key="",
         condition_json=json.dumps(
-            {"cmp": "==", "left": {"user": "owns_house_self"}, "right": {"const": False}}
+            {"cmp": "==", "left": {"user": "owns_house"}, "right": {"const": False}}
         ),
         base_date_json='{"notice": "notice_date"}',
         effect_kind="ELIGIBLE",
@@ -199,27 +199,27 @@ def test_extract_client_turns_off_sdk_retries() -> None:
     assert str(client.base_url).rstrip("/") == "https://gms.ssafy.io/gmsapi/api.anthropic.com"
 
 
-def test_condition_prompt_sets_self_check_direction_and_alternatives() -> None:
-    """304: 자가 확인 "예" = 조건 참, 대안·예외는 규칙 하나, 확정도 기준(추출이 판정과 맞물린다)."""
+def test_condition_prompt_sets_unsupported_and_alternatives() -> None:
+    """-415: 칼럼 밖 조건은 미등록, 대안·예외는 규칙 하나, 확정도 기준(추출이 판정과 맞물린다)."""
     system = build_system_prompt()
 
-    assert 'effect_kind="CANNOT_APPLY"' in system
-    assert "ELIGIBLE ✗" in system
+    assert "SELF_CHECK" not in system
     assert '{"any": [혼인 중, 예비신혼, 한부모]}' in system
-    assert "대안 전체를 자가 확인 한 문장으로" in system
+    assert "표현되는 대안만 조건으로 통과시키지 말고" in system
+    assert "질문을 만들지 않고 컬럼도 새로 만들지 않습니다" in system
     assert "컬럼이 있는 사실" in system
     assert "시·도 이름을 시·군·구 칸의 목록에 넣지 않습니다" in system
     assert "세대범위를 쓴다는 이유만으로 NEEDS_REVIEW" in system
     assert "OTHER_ENGAGED" in system
 
 
-def test_condition_prompt_keeps_questions_simple_and_periods_exclusive() -> None:
-    """304-v3(지영 답): 질문 하나에 사실 하나, 대안은 항목 나열, 관계는 하나씩, N년 이내는 < N."""
+def test_condition_prompt_keeps_relations_and_periods() -> None:
+    """304-v3(지영 답): 관계는 하나씩, N년 이내는 < N. 같은 등본은 구성원 조건이다(-414)."""
     system = build_system_prompt()
 
-    assert "질문 하나에 사실 하나" in system
-    assert "다음 중 하나에 해당하나요? ① 국가유공자 ②" in system
-    assert "성년자이거나" not in system
+    assert '{"member": "is_resident_together"} == true' in system
+    assert "따로 사는 가족은 세대구성원이 아닙니다" in system
+    assert "STEP_PARENT" not in system
     assert "HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는" in system
     assert '"N년 이내"·"N개월 이내"·"N일 이내"는 cmp "<" N' in system
     assert "연·월과 일수를 함께 적으면 연·월로" in system
@@ -245,22 +245,21 @@ def test_condition_prompt_skips_rules_from_general_sentence() -> None:
 
 
 def test_condition_prompt_picks_benefit_column_and_minor_exception() -> None:
-    """363: 수급 칸은 원문 범위에 맞게, 미성년 예외는 묻지 않고 조건식으로(지영 답)."""
+    """363·415: 수급 칸은 원문 범위에 맞게, 맞는 칸이 없으면 미등록, 미성년 예외는 조건식으로."""
     system = build_system_prompt()
 
-    assert "주거급여만이면 is_housing_benefit" in system
-    assert '{"any": [is_basic_livelihood, is_education_benefit]}' in system
-    assert "주거급여 수급자 조건에 is_basic_livelihood ✗" in system
-    assert "미성년 예외만은 자가 확인으로 묻지 않습니다" in system
+    assert "생계·의료·주거급여는 is_basic_livelihood_recipient" in system
+    assert "주거급여만·교육급여는 recipient_benefit_types" in system
+    assert "부모 외 세대원의 수급처럼 맞는 칸이 없으면" in system
+    assert "미성년 예외만은 미등록으로 두지 않습니다" in system
     assert "형제자매 부양 등 표현 못 한 예외는 unextracted" in system
-    assert "is_housing_benefit" in system and "is_education_benefit" in system
+    assert "is_housing_benefit" not in system and "is_education_benefit" not in system
 
 
-def test_condition_prompt_settles_certainty_of_self_check_and_future_duty() -> None:
-    """337: 자가 확인은 원문 범위를 질문에 담아 CONFIRMED, 미래 이행 의무는 확정도 사유가 아님."""
+def test_condition_prompt_settles_certainty_of_future_duty() -> None:
+    """337: 미래 이행 의무는 확정도 사유가 아님."""
     system = build_system_prompt()
 
-    assert '원문의 범위("무단이탈 등")를 질문에 그대로 담고 certainty="CONFIRMED"' in system
     assert "공고일 뒤에 이행할 의무" in system
     assert "행마다 값이 하나면 그 값이 기준" in system
     assert 'topic_code="OTHER_ADULT"' in system

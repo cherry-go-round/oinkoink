@@ -16,6 +16,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any
 
 from oinkoink_ai.extract.bundles import Bundle, SourceDocument
+from oinkoink_ai.extract.columns import DISQUALIFICATION_COLUMNS
 from oinkoink_ai.extract.convert import BUNDLE_TARGET, ConvertedBundle, ObjectFailure
 from oinkoink_ai.extract.convert_data import ConvertedData
 from oinkoink_ai.extract.convert_docs import ConvertedDocs
@@ -50,8 +51,6 @@ _SUPPLY_COUNT = re.compile(r"(?:총|공급|모집)[^\n\d]{0,15}\d[\d,]*\s*(?:호
 # 「만 39세 이하」처럼 <=가 맞아서 기간 검사에서 뺀다
 PERIOD_UNITS = ("years", "months")
 AGE_FIELDS = ("birth_date",)
-# 배점은 사용자가 고르지 않고 판정이 정한다(11/03). "배점을 받으려 하십니까?"로 묻지 않는다
-_POINTS_INTENT = re.compile(r"(?:배점|가점).{0,16}(?:받으려|받고자|인정받|적용받)")
 MIN_COVER_CHARS = 20  # 이보다 짧은 본문 조항("○ 일반공급" 같은 제목성 줄)은 빠뜨림 검사에서 뺀다
 # 계층 이름 → 그 계층 안의 신청 경로 이름. 묶음 경로에 계층이 하나 있으면 다른 계층 이름만 단 규칙을
 # 섞인 것으로 본다(PoC 154, SH B33 신혼부부 묶음의 대학생 배점 규칙)
@@ -132,6 +131,7 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
             *validate_tiers(converted, bundle),
             *validate_household_scopes(converted),
             *validate_period_direction(converted),
+            *validate_disqualification_mix(converted),
         ]
 
     return validate
@@ -163,19 +163,10 @@ def create_doc_validator(documents: Sequence[SourceDocument]) -> DocValidator:
 def validate_doc_values(converted: ConvertedDocs, index: ClauseIndex) -> list[ObjectFailure]:
     """③ 서류의 일수와 전환 기준의 이율·단위·한도·하한이 근거 원문의 숫자에 있는지.
 
-    이율·비율은 소수로 저장하므로 원문 표기인 %로 바꿔 대조한다. 자가 확인이 배점을 받을지
-    물으면 재추출한다(398).
+    이율·비율은 소수로 저장하므로 원문 표기인 %로 바꿔 대조한다.
     """
     failures: list[ObjectFailure] = []
     for doc in converted.doc_requirements:
-        if _POINTS_INTENT.search(doc.self_check_question or ""):
-            detail = (
-                "배점을 받을지 묻지 않는다. 입력 끝 배점 항목 목록의 코드로 points_selected 조건을 "
-                "쓰고, 맞는 코드가 없으면 서류가 필요한 사실을 묻는다"
-            )
-            failures.append(
-                ObjectFailure(doc.doc_requirement_id, FailureReason.SCHEMA_INVALID, detail)
-            )
         window = doc.issue_window
         amounts = {
             "issue_window.days": window.days if window else None,
@@ -367,6 +358,21 @@ def validate_period_direction(converted: ConvertedBundle) -> list[ObjectFailure]
         dumped = rule.model_dump(mode="json", by_alias=True)
         if any(_is_inclusive_period(node) for node in _iter_nodes(dumped["condition"])):
             key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def validate_disqualification_mix(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """결격 칸과 다른 칸을 한 규칙에 섞었는지(-392). 결격 칸은 판정에서 빠지므로 규칙을 나눈다."""
+    failures = []
+    for rule in converted.rules:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        names = {n["user"] for n in _iter_nodes(condition) if isinstance(n.get("user"), str)}
+        found = names & DISQUALIFICATION_COLUMNS
+        others = names - DISQUALIFICATION_COLUMNS
+        if found and others:
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            detail = f"결격 칸 {sorted(found)}과 다른 칸 {sorted(others)}이 섞임. 규칙을 나눈다"
             failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
     return failures
 

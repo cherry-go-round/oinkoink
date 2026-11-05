@@ -64,7 +64,7 @@ def _income_table(value: float) -> LLMLookupTable:
 def _income_rule(make_rule, **changes):
     condition = {
         "cmp": "<=",
-        "left": {"user": "monthly_income"},
+        "left": {"user": "applicant_monthly_income"},
         "right": {"lookup": "LT1", "key": {"household_size": {"const": 1}}},
     }
     values = {
@@ -77,8 +77,12 @@ def _income_rule(make_rule, **changes):
 
 
 def test_only_failed_rule_is_isolated(condition_case, make_rule, make_output, run_validation):
-    wrong = make_rule(key="R2", topic_code="ASSET", condition_json=_cmp("total_asset", "<=", 1))
-    wrong = wrong.model_copy(update={"condition_json": _cmp("total_asset", "<=", 34500000)})
+    wrong = make_rule(
+        key="R2", topic_code="ASSET", condition_json=_cmp("applicant_total_assets", "<=", 1)
+    )
+    wrong = wrong.model_copy(
+        update={"condition_json": _cmp("applicant_total_assets", "<=", 34500000)}
+    )
     output = make_output(make_rule(), wrong)
 
     report, llm = run_validation(condition_case, output, output)
@@ -110,7 +114,7 @@ def test_rule_on_merged_cell_needs_review(table_case, make_rule, make_output, ru
     merged = make_rule(
         key="R2",
         topic_code="INCOME2",
-        condition_json=_cmp("monthly_income", "<=", 6452897),
+        condition_json=_cmp("applicant_monthly_income", "<=", 6452897),
         evidence_clause_ids=["C-aaaaaaaa-0003-r002"],
     )
     clean = _income_rule(make_rule, key="R3")
@@ -173,7 +177,7 @@ def test_same_natural_key_same_meaning_is_merged(
 def test_same_natural_key_different_meaning_is_conflict(
     condition_case, make_rule, make_output, run_validation
 ):
-    other = make_rule(key="R2", condition_json=_cmp("owns_house_self", "==", True))
+    other = make_rule(key="R2", condition_json=_cmp("owns_house", "==", True))
     report, _ = run_validation(condition_case, make_output(make_rule(), other))
 
     assert len(report.rules) == 2
@@ -184,7 +188,9 @@ def test_same_natural_key_different_meaning_is_conflict(
 
 def test_shrink_after_retry_needs_review(condition_case, make_rule, make_output, run_validation):
     many = [make_rule(key=f"R{n}", topic_code=f"T{n}") for n in range(1, 5)]
-    many[3] = many[3].model_copy(update={"condition_json": _cmp("total_asset", "<=", 999)})
+    many[3] = many[3].model_copy(
+        update={"condition_json": _cmp("applicant_total_assets", "<=", 999)}
+    )
     report, _ = run_validation(condition_case, make_output(*many), make_output(make_rule()))
     (rule,) = report.rules
 
@@ -225,13 +231,16 @@ def test_missing_output_becomes_unsupported_rules(condition_case, run_validation
     assert report.rules[0].failure_reasons == [FailureReason.UNSUPPORTED]
 
 
-def test_unknown_column_ends_as_self_check(condition_case, make_rule, make_output, run_validation):
+def test_unknown_column_ends_as_unsupported(
+    condition_case, make_rule, make_output, run_validation
+) -> None:
     output = make_output(make_rule(condition_json=_cmp("is_youth", "==", True)))
 
     report, llm = run_validation(condition_case, output, output)
     (rule,) = report.rules
 
-    assert len(llm.contents) == 2  # 질문을 쓰게 재추출은 한다
+    assert len(llm.contents) == 2  # 표현할 칸을 고르게 재추출은 한다
     assert "UNKNOWN_COLUMN" in llm.contents[1]
-    assert rule.method == JudgmentMethod.SELF_CHECK
-    assert rule.validation_status == ValidationStatus.PASSED
+    assert rule.method == JudgmentMethod.UNSUPPORTED
+    assert rule.validation_status == ValidationStatus.UNRESOLVED
+    assert rule.certainty == Certainty.NEEDS_REVIEW

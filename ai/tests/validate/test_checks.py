@@ -25,7 +25,7 @@ def _check(case, output):
 
 
 def _asset_rule(make_rule, value, **changes):
-    condition = {"cmp": "<=", "left": {"user": "total_asset"}, "right": {"const": value}}
+    condition = {"cmp": "<=", "left": {"user": "applicant_total_assets"}, "right": {"const": value}}
     return make_rule(key="R2", topic_code="ASSET", condition_json=json.dumps(condition), **changes)
 
 
@@ -250,7 +250,7 @@ def _period_failures(case, make_rule, make_output, condition):
 def test_inclusive_period_asks_retry(condition_case, make_rule, make_output) -> None:
     """기간 「N년 이내」를 <=·between으로 쓰면 재추출한다(-308). 만 N년인 날도 통과하기 때문이다."""
     inclusive = [
-        {"cmp": "<=", "left": _diff("graduation_or_dropout_date"), "right": {"const": 2}},
+        {"cmp": "<=", "left": _diff("graduation_date"), "right": {"const": 2}},
         {"cmp": ">=", "left": {"const": 2}, "right": _diff("marriage_date")},
         {"between": _diff("marriage_date", "months"), "min": {"const": 0}, "max": {"const": 3}},
         {"any": [{"all": [{"cmp": "<=", "left": _diff("marriage_date"), "right": {"const": 2}}]}]},
@@ -264,10 +264,44 @@ def test_inclusive_period_asks_retry(condition_case, make_rule, make_output) -> 
 def test_strict_period_age_and_days_pass(condition_case, make_rule, make_output) -> None:
     """< N 기간, 생년월일에서 잰 나이(「만 39세 이하」), 「N년 이상」, 일 단위는 걸리지 않는다."""
     passing = [
-        {"cmp": "<", "left": _diff("graduation_or_dropout_date"), "right": {"const": 2}},
+        {"cmp": "<", "left": _diff("graduation_date"), "right": {"const": 2}},
         {"cmp": "<=", "left": _diff("birth_date"), "right": {"const": 3}},
         {"cmp": ">=", "left": _diff("marriage_date"), "right": {"const": 2}},
         {"cmp": "<=", "left": _diff("marriage_date", "days"), "right": {"const": 3}},
     ]
     for condition in passing:
         assert _period_failures(condition_case, make_rule, make_output, condition) == [], condition
+
+
+def test_disqualification_column_mixed_with_other_column_is_retried(
+    condition_case, make_rule, make_output, run_validation
+) -> None:
+    """결격 칸은 판정에서 빠지므로 다른 칸과 한 규칙에 두지 않는다(-392·-415)."""
+    mixed = {
+        "all": [
+            {
+                "cmp": "==",
+                "left": {"user": "has_illegal_sublease_record"},
+                "right": {"const": True},
+            },
+            {"cmp": "==", "left": {"user": "owns_house"}, "right": {"const": True}},
+        ]
+    }
+    output = make_output(make_rule(condition_json=json.dumps(mixed)))
+
+    report, llm = run_validation(condition_case, output, output)
+
+    assert len(llm.contents) == 2 and "결격 칸" in llm.contents[1]
+    assert report.rules[0].validation_status == ValidationStatus.UNRESOLVED
+
+
+def test_disqualification_column_alone_passes(
+    condition_case, make_rule, make_output, run_validation
+) -> None:
+    alone = {"cmp": "==", "left": {"user": "has_illegal_sublease_record"}, "right": {"const": True}}
+    output = make_output(make_rule(condition_json=json.dumps(alone), effect_kind="CANNOT_APPLY"))
+
+    report, llm = run_validation(condition_case, output)
+
+    assert len(llm.contents) == 1
+    assert report.rules[0].validation_status == ValidationStatus.PASSED

@@ -46,7 +46,7 @@ def _make_rule(**changes) -> LLMRule:
         "topic_code": "HOUSING",
         "household_scope_key": "",
         "condition_json": json.dumps(
-            {"cmp": "==", "left": {"user": "owns_house_self"}, "right": {"const": False}}
+            {"cmp": "==", "left": {"user": "owns_house"}, "right": {"const": False}}
         ),
         "base_date_json": "",
         "effect_kind": "ELIGIBLE",

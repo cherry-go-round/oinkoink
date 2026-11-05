@@ -28,7 +28,7 @@ report.rules  # validation_status·failure_reasons·certainty가 붙은 규칙(�
 
 - 실패 사유 코드는 5개다: SCHEMA_INVALID · NO_EVIDENCE · REF_UNRESOLVED · UNSUPPORTED · EXTERNAL_DEPENDENCY. 조항 충돌(CLAUSE_CONFLICT)은 판정 결과 사유라 검증 실패가 아니다(결정 63). NOT_COVERED·OUT_OF_SCOPE·UNKNOWN_COLUMN은 재추출 지시에만 쓰고 객체에는 남기지 않는다.
 - 규칙 단위 격리: 실패한 규칙만 UNRESOLVED, 나머지는 PASSED.
-- "컬럼없음"은 판정불가가 아니다. 변환(extract)이 본인확인으로 바꾼다.
+- 칸 이름 검사와 선택지 밖 값 검사는 변환(extract)이 한다. 문제가 그것뿐이면 미등록으로 바꾸고, 재추출 지시에 실패로 넣는다. 결격 칸과 다른 칸이 한 규칙에 섞이면 `checks.py`가 재추출하게 한다(S15P31A303-415).
 - UNSUPPORTED 규칙(빠뜨림·출력 없음): condition = 항상 참(`{"cmp": "==", "left": {"const": true}, "right": {"const": true}}`), effect OTHER, UNRESOLVED(UNSUPPORTED), NEEDS_REVIEW, natural_key `UNSUPPORTED|{조항 id}`. 엔진은 이 조건을 NEEDS_REVIEW로 내려 '지원 가능'을 막는다. LLM이 unextracted에 이유를 적은 조항은 만들지 않는다.
 
 ## 두지 않는 것
@@ -38,4 +38,4 @@ report.rules  # validation_status·failure_reasons·certainty가 붙은 규칙(�
 - 재추출 실행 → `extract/`. 여기서는 실패 이유를 돌려준다.
 - 서류요건·전환 기준·양식 연결(⑥)과 공고 행동·중복 제한(⑦)은 `notice_docs.py`에 있다. 날짜는 새로 뽑지 않고 일정에 잇는다.
 - 서류의 증빙 topic은 점수 단계와 `POINTS_`를 빼고 규칙에 잇는다. 이 연결은 서류 조건을 바꾸지 않는다. 조건의 `points_selected` 코드가 공고 규칙에 없으면 서류를 `UNSUPPORTED`로 내린다(398).
-- 서류 자가 확인이 배점을 받을지 물으면 `checks.py`가 묶음을 한 번 다시 뽑게 한다. 남으면 `UNRESOLVED`다(398).
+- 자가 확인 폐지로 서류 질문 검사는 없앴다(S15P31A303-415). 배점 전용 서류는 지시대로 `points_selected`이고, 맞는 코드가 없으면 미등록이다.
