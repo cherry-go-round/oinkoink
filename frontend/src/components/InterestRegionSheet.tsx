@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ChoiceRow } from '@/components/ChoiceRow';
+import { SheetModal } from '@/components/SheetModal';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -54,131 +55,126 @@ export function InterestRegionSheet({
   }
 
   return (
-    <Modal
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
+    <SheetModal
+      onClose={onClose}
+      backdropLabel="관심 지역 선택 닫기"
+      sheetStyle={[styles.sheet, { paddingBottom: spacing[24] + insets.bottom }]}
     >
-      <Pressable
-        accessibilityLabel="관심 지역 선택 닫기"
-        style={styles.overlay}
-        onPress={onClose}
-      />
-      <View style={[styles.sheet, { paddingBottom: spacing[24] + insets.bottom }]}>
-        <View style={styles.header}>
-          <Text style={styles.title}>관심 지역 선택</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="닫기"
-            hitSlop={spacing[8]}
-            onPress={onClose}
-            style={styles.closeButton}
-          >
-            <Text style={styles.closeLabel}>×</Text>
-          </Pressable>
-        </View>
-        <Text style={styles.description}>
-          {'살고 싶은 지역의 공고를 모아볼게요.\n여러 지역을 선택할 수 있어요.'}
-        </Text>
-
-        <View style={styles.searchBox}>
-          <Image source={require('@/assets/icons/search-small.svg')} style={styles.searchIcon} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="지역 검색"
-            placeholderTextColor={colors.textSecondary}
-            accessibilityLabel="지역 검색"
-            returnKeyType="search"
-            style={styles.searchInput}
-          />
-        </View>
-
-        {selectedRegions.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.chipScroll}
-            contentContainerStyle={styles.chips}
-          >
-            {selectedRegions.map((region) => (
-              <Pressable
-                key={getRegionLabel(region)}
-                accessibilityRole="button"
-                accessibilityLabel={`${getRegionLabel(region)} 빼기`}
-                onPress={() => handleRegionPress(region)}
-                style={styles.chip}
-              >
-                <Text style={styles.chipLabel}>{`${getRegionLabel(region)}  ×`}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        )}
-
-        <View style={styles.lists}>
-          <ScrollView
-            style={styles.provinceList}
-            contentContainerStyle={styles.provinceListContent}
-          >
-            {regionOptions.map(({ province }) => {
-              const isActive = trimmedQuery === '' && province === activeProvince;
-              return (
-                <Pressable
-                  key={province}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: isActive }}
-                  onPress={() => {
-                    setActiveProvince(province);
-                    setQuery('');
-                  }}
-                  style={[styles.province, isActive && styles.activeProvince]}
-                >
-                  <Text style={isActive ? styles.activeProvinceLabel : styles.provinceLabel}>
-                    {province}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          <ScrollView
-            style={styles.districtList}
-            contentContainerStyle={styles.districtListContent}
-          >
-            {visibleRegions.length === 0 ? (
-              <Text style={styles.emptyResult}>검색 결과가 없어요</Text>
-            ) : (
-              visibleRegions.map((region) => (
-                <ChoiceRow
-                  key={getRegionLabel(region)}
-                  label={
-                    trimmedQuery === '' && region.district !== null
-                      ? region.district
-                      : getRegionLabel(region)
-                  }
-                  isSelected={selectedRegions.some((item) => isSameRegion(item, region))}
-                  onPress={() => handleRegionPress(region)}
-                />
-              ))
-            )}
-          </ScrollView>
-        </View>
-
-        {error && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
+      {(close) => (
+        <>
+          <View style={styles.header}>
+            <Text style={styles.title}>관심 지역 선택</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="닫기"
+              hitSlop={spacing[8]}
+              onPress={close}
+              style={styles.closeButton}
+            >
+              <Text style={styles.closeLabel}>×</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.description}>
+            {'살고 싶은 지역의 공고를 모아볼게요.\n여러 지역을 선택할 수 있어요.'}
           </Text>
-        )}
-        <Button
-          label={`${selectedRegions.length}개 지역 적용`}
-          size="medium"
-          isDisabled={selectedRegions.length === 0}
-          onPress={() => onApply(selectedRegions)}
-        />
-      </View>
-    </Modal>
+
+          <View style={styles.searchBox}>
+            <Image source={require('@/assets/icons/search-small.svg')} style={styles.searchIcon} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="지역 검색"
+              placeholderTextColor={colors.textSecondary}
+              accessibilityLabel="지역 검색"
+              returnKeyType="search"
+              style={styles.searchInput}
+            />
+          </View>
+
+          {selectedRegions.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.chipScroll}
+              contentContainerStyle={styles.chips}
+            >
+              {selectedRegions.map((region) => (
+                <Pressable
+                  key={getRegionLabel(region)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${getRegionLabel(region)} 빼기`}
+                  onPress={() => handleRegionPress(region)}
+                  style={styles.chip}
+                >
+                  <Text style={styles.chipLabel}>{`${getRegionLabel(region)}  ×`}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+
+          <View style={styles.lists}>
+            <ScrollView
+              style={styles.provinceList}
+              contentContainerStyle={styles.provinceListContent}
+            >
+              {regionOptions.map(({ province }) => {
+                const isActive = trimmedQuery === '' && province === activeProvince;
+                return (
+                  <Pressable
+                    key={province}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: isActive }}
+                    onPress={() => {
+                      setActiveProvince(province);
+                      setQuery('');
+                    }}
+                    style={[styles.province, isActive && styles.activeProvince]}
+                  >
+                    <Text style={isActive ? styles.activeProvinceLabel : styles.provinceLabel}>
+                      {province}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <ScrollView
+              style={styles.districtList}
+              contentContainerStyle={styles.districtListContent}
+            >
+              {visibleRegions.length === 0 ? (
+                <Text style={styles.emptyResult}>검색 결과가 없어요</Text>
+              ) : (
+                visibleRegions.map((region) => (
+                  <ChoiceRow
+                    key={getRegionLabel(region)}
+                    label={
+                      trimmedQuery === '' && region.district !== null
+                        ? region.district
+                        : getRegionLabel(region)
+                    }
+                    isSelected={selectedRegions.some((item) => isSameRegion(item, region))}
+                    onPress={() => handleRegionPress(region)}
+                  />
+                ))
+              )}
+            </ScrollView>
+          </View>
+
+          {error && (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          )}
+          <Button
+            label={`${selectedRegions.length}개 지역 적용`}
+            size="medium"
+            isDisabled={selectedRegions.length === 0}
+            onPress={() => onApply(selectedRegions)}
+          />
+        </>
+      )}
+    </SheetModal>
   );
 }
 
@@ -204,10 +200,6 @@ function filterRegionsByQuery(regionOptions: RegionOption[], query: string): Int
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.overlay,
-  },
   sheet: {
     position: 'absolute',
     top: sizes.sheetTopOffset,
