@@ -24,6 +24,14 @@ export function findRegionByCode(code: string): InterestRegion | undefined {
   return entry && { code: entry.code, province: entry.province, district: entry.district };
 }
 
+/**
+ * 지역 코드의 여러 표기. 예: 「서울특별시 종로구」·「서울 종로구」. 서버 주소(시·도 전체 이름)와
+ * 화면 이름(줄인 시·도 이름)을 같은 지역으로 맞출 때 쓴다. 모르는 코드면 빈 목록이다.
+ */
+export function getRegionAliases(code: string): string[] {
+  return byCode.get(code)?.aliases ?? [];
+}
+
 /** 선택지의 표시 이름은 정적 사전에서만 만들어지며 코드도 같은 행에서 가져온다. */
 export function findRegionByLabel(
   province: string,

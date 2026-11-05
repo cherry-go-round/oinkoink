@@ -47,6 +47,7 @@ import { Toast } from '../components/Toast';
 import { TrackCard } from '../components/TrackCard';
 import { TrackIdentificationBlock } from '../components/TrackIdentificationBlock';
 import { TrackSelectSheet } from '../components/TrackSelectSheet';
+import { type FilterContext, sortUnitsByRegions } from '../filterContext';
 import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
 import { useConditions } from '../hooks/useConditions';
 import { useHousingUnits } from '../hooks/useHousingUnits';
@@ -82,14 +83,21 @@ interface PressedTab {
 
 interface AnnouncementDetailScreenProps {
   noticeId: string;
+  /** 공고 목록에서 고른 신청대상·지역. 신청대상은 처음 보는 유형, 지역은 주택 탭 순서에 쓴다 */
+  filterContext?: FilterContext;
 }
+
+const EMPTY_FILTER_CONTEXT: FilterContext = { applicantTypes: [], regions: [] };
 
 /**
  * 공고 상세(02). Figma '06 최종 Wireframes' 섹션 `721:755`의 확정 화면.
  * 순서: 공고 요약 → 히어로 카드 → 탭 → 「내 분석」 → 주택 → 일정·서류 → 공고 정보.
  * 네 영역을 한 스크롤에 이어 붙이고, 탭은 그 영역으로 가는 바로가기다(S15P31A303-463).
  */
-export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenProps) {
+export function AnnouncementDetailScreen({
+  noticeId,
+  filterContext = EMPTY_FILTER_CONTEXT,
+}: AnnouncementDetailScreenProps) {
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
   // 마지막 스크롤 위치. 탭을 누를 때 미끄러지던 스크롤을 그 자리에서 멈추는 데 쓴다.
@@ -101,7 +109,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const activeTab = pressedTab?.tab ?? visibleSection;
   const [sectionTops, setSectionTops] = useState<SectionTops>({});
   const [scenario, setScenario] = useState<MockAnalysisScenarioKey>('ready');
-  const detail = useAnnouncementDetail(noticeId, scenario);
+  const detail = useAnnouncementDetail(noticeId, scenario, filterContext.applicantTypes);
   const { summary, analysis, selectedTrack } = detail;
   const conditionsRequest = useConditions(selectedTrack?.assessmentId ?? null, scenario);
   const rankingRequest = useRanking(selectedTrack?.assessmentId ?? null, scenario);
@@ -453,7 +461,11 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   // 주택 탭. 신청 유형을 바꾸면 그 신청 구분 기준으로 다시 불러온다.
   const housingTabContent = housingUnitsRequest.data ? (
     <HousingTab
-      list={housingUnitsRequest.data}
+      list={{
+        ...housingUnitsRequest.data,
+        // 목록에서 고른 지역의 단지·주택을 맨 위로 올린다(-327).
+        units: sortUnitsByRegions(housingUnitsRequest.data.units, filterContext.regions),
+      }}
       applicantTypeLabel={applicantType ? getApplicantTypeLabel(applicantType) : null}
       onUnitPress={handleHousingUnitPress}
     />

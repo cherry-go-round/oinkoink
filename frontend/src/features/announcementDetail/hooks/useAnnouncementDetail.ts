@@ -5,10 +5,11 @@ import { ApiError } from '@/api/client';
 import { noticeKeys } from '@/features/announcements/queryKeys';
 
 import { getAnalysis, getAnnouncementSummary, getRemovedMyTrackName, updateMyTrack } from '../api';
+import { findPreferredTrack } from '../filterContext';
 import { getTrackName } from '../labels';
 import type { MockAnalysisScenarioKey } from '../mocks';
 import { noticeDetailKeys } from '../queryKeys';
-import type { AnalysisResponse, TrackSelectSheetMode } from '../types';
+import type { AnalysisResponse, ApplicantType, TrackSelectSheetMode } from '../types';
 
 interface AnalysisResult {
   analysis: AnalysisResponse;
@@ -44,8 +45,14 @@ function getInitialSheetMode(
  * 요약과 판정은 따로 불러, 판정 요청이 실패해도 공고 요약은 그대로 보인다(COM-04).
  * 보는 유형은 그 공고의 판정을 처음 받았을 때 `defaultTrack`에서 시작한다. 유형을 바꿔도 다시 불러오지 않는다.
  * 앱 복귀 등으로 판정을 뒤에서 다시 받으면 보던 유형을 그대로 두고, 그 유형이 없어졌을 때만 기본 유형으로 돌린다.
+ * 공고 목록에서 신청대상을 골라 들어오면(preferredApplicantTypes) 그 신청대상에 맞는 유형 중 결과가 가장 좋은 유형으로
+ * 시작하고 처음 1회 팝업은 띄우지 않는다(-327). 맞는 유형이 없으면 위와 같다.
  */
-export function useAnnouncementDetail(noticeId: string, scenario: MockAnalysisScenarioKey) {
+export function useAnnouncementDetail(
+  noticeId: string,
+  scenario: MockAnalysisScenarioKey,
+  preferredApplicantTypes: readonly ApplicantType[] = [],
+) {
   const queryClient = useQueryClient();
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [removedTrackName, setRemovedTrackName] = useState<string | null>(null);
@@ -79,6 +86,8 @@ export function useAnnouncementDetail(noticeId: string, scenario: MockAnalysisSc
   // 판정 요청이 실패하면 이전 판정 결과를 대신 보여 주지 않는다(COM-04).
   const analysisResult = analysisQuery.isError ? null : (analysisQuery.data ?? null);
   const analysisUpdatedAt = analysisQuery.dataUpdatedAt;
+  // 배열은 렌더마다 새로 만들어지므로 내용으로만 비교한다.
+  const preferredKey = preferredApplicantTypes.join(',');
 
   useEffect(() => {
     if (trackInitRef.current.scenario !== scenario) {
@@ -96,14 +105,24 @@ export function useAnnouncementDetail(noticeId: string, scenario: MockAnalysisSc
       unavailableTrackNameRef.current = null;
       trackInit.isDone = true;
       setRemovedTrackName(nextRemovedTrackName);
-      setSelectedTrackId(defaultTrackId);
-      setSheetMode(getInitialSheetMode(analysis, nextRemovedTrackName));
+      const preferredTrack = findPreferredTrack(
+        analysis.tracks,
+        preferredKey === '' ? [] : (preferredKey.split(',') as ApplicantType[]),
+      );
+      if (preferredTrack) {
+        // 목록에서 고른 유형으로 바로 보여 준다. 정정으로 내 유형이 없어졌으면 다시 고르기는 그대로 띄운다.
+        setSelectedTrackId(preferredTrack.trackId);
+        setSheetMode(nextRemovedTrackName ? 'repick' : null);
+      } else {
+        setSelectedTrackId(defaultTrackId);
+        setSheetMode(getInitialSheetMode(analysis, nextRemovedTrackName));
+      }
       return;
     }
     setSelectedTrackId((trackId) =>
       analysis.tracks.some((track) => track.trackId === trackId) ? trackId : defaultTrackId,
     );
-  }, [analysisResult, analysisUpdatedAt, scenario]);
+  }, [analysisResult, analysisUpdatedAt, scenario, preferredKey]);
 
   // 다시 부르는 동안에는 이전 요약을 그대로 둔다. 실패하면 비운다.
   const summary = summaryQuery.isError ? null : (summaryQuery.data ?? null);
