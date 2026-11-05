@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { listNotices } from '../api';
+import { getNextNoticePage, joinNoticePages } from '../noticePages';
+import { noticeKeys } from '../queryKeys';
 import type {
   AnnouncementFilters,
   AnnouncementStatusTab,
@@ -8,109 +11,91 @@ import type {
   NoticeListResponse,
 } from '../types';
 
-interface LoadedPages {
-  /** 어떤 탭·필터의 결과인지 */
-  requestKey: string;
-  items: NoticeListItem[];
-  lastResponse: NoticeListResponse | null;
-  /** 마지막으로 끝난 요청(성공·실패 모두). 지금 요청과 같으면 불러오기가 끝난 것이다 */
-  settledLoadKey: string | null;
-  error: Error | null;
-}
-
-const EMPTY_PAGES: LoadedPages = {
-  requestKey: '',
-  items: [],
-  lastResponse: null,
-  settledLoadKey: null,
-  error: null,
-};
-
 export interface NoticeListState {
   items: NoticeListItem[];
   /** 마지막으로 받은 쪽의 응답. 첫 쪽을 받기 전에는 null */
   response: NoticeListResponse | null;
+  /** 첫 쪽이나 다음 쪽을 부르는 중. 받은 쪽을 뒤에서 다시 받는 중(앱 복귀 등)에는 false */
   isLoading: boolean;
   error: Error | null;
   /** 다음 쪽이 있으면 불러온다. 불러오는 중이거나 실패 상태면 무시한다 */
   loadMore: () => void;
   /** 실패한 쪽을 다시 부른다 */
   reload: () => void;
+  /** 받은 쪽을 첫 쪽만 남기고 새로 받는다. 하단 「공고」 탭을 다시 눌렀을 때 쓴다 */
+  refresh: () => void;
 }
 
 /**
- * 공고 목록(A11)을 20건씩 이어 붙인다. 탭·필터가 바뀌면 첫 쪽부터 다시 부르고,
- * 늦게 도착한 이전 조건의 응답은 버린다. filters가 null이면(관심 지역을 아직 모름) 부르지 않는다.
+ * 공고 목록(A11)을 20건씩 이어 붙인다(react-query 쪽 넘김). 탭·필터·관심 지역이 바뀌면 키가 바뀌어
+ * 첫 쪽부터 부르고, 늦게 도착한 이전 조건의 응답은 react-query가 버린다. filters가 null이면
+ * (관심 지역을 아직 모름) 부르지 않는다. 다른 탭에서 돌아와도 다시 부르지 않고, 앱이 배경에서
+ * 돌아오면(useAppStateFocus) 받은 쪽을 다시 받는다.
  */
 export function useNoticeList(
   statusTab: AnnouncementStatusTab,
   filters: AnnouncementFilters | null,
 ): NoticeListState {
-  const requestKey = JSON.stringify({ statusTab, filters });
-  const [pageRequest, setPageRequest] = useState({ requestKey, page: 0 });
-  const [reloadCount, setReloadCount] = useState(0);
-  const [loaded, setLoaded] = useState<LoadedPages>(EMPTY_PAGES);
-  // 조건이 바뀌면 첫 쪽부터
-  const page = pageRequest.requestKey === requestKey ? pageRequest.page : 0;
-  const loadKey = `${requestKey}|${page}|${reloadCount}`;
+  const queryClient = useQueryClient();
+  // 꺼 둔 동안에도 키는 있어야 해서 빈 조건을 넣는다(부르지는 않는다).
+  const queryKey = noticeKeys.list(statusTab, filters ?? EMPTY_FILTERS);
+  const query = useInfiniteQuery({
+    queryKey,
+    queryFn: ({ pageParam }) => listNotices(statusTab, filters ?? EMPTY_FILTERS, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: getNextNoticePage,
+    enabled: filters !== null,
+  });
 
-  useEffect(() => {
-    if (filters === null) {
-      return;
-    }
-    let isCancelled = false;
-    listNotices(statusTab, filters, page)
-      .then((response) => {
-        if (isCancelled) {
-          return;
-        }
-        setLoaded((previous) => ({
-          requestKey,
-          items:
-            page > 0 && previous.requestKey === requestKey
-              ? [...previous.items, ...response.items]
-              : response.items,
-          lastResponse: response,
-          settledLoadKey: loadKey,
-          error: null,
-        }));
-      })
-      .catch((error: Error) => {
-        if (isCancelled) {
-          return;
-        }
-        // 다음 쪽이 실패해도 이미 받은 카드는 그대로 둔다.
-        setLoaded((previous) =>
-          previous.requestKey === requestKey
-            ? { ...previous, settledLoadKey: loadKey, error }
-            : { ...EMPTY_PAGES, requestKey, settledLoadKey: loadKey, error },
-        );
-      });
-    return () => {
-      isCancelled = true;
-    };
-    // statusTab·filters·page는 loadKey에 모두 들어 있어 loadKey가 바뀔 때만 다시 부른다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadKey]);
-
-  const current = loaded.requestKey === requestKey ? loaded : EMPTY_PAGES;
-  const isLoading = loaded.settledLoadKey !== loadKey;
-  const error = isLoading ? null : current.error;
-  const hasNext = current.lastResponse?.hasNext ?? false;
+  const pages = query.data?.pages ?? [];
+  const isLoading = query.isPending || query.isFetchingNextPage;
+  // 다시 부르는 중에는 오류 대신 불러오는 중으로 보인다. 다음 쪽이 실패해도 받은 카드는 남는다.
+  const error = query.isFetching ? null : query.error;
+  const { hasNextPage, fetchNextPage, refetch, isFetchNextPageError } = query;
 
   const loadMore = useCallback(() => {
-    if (!isLoading && error === null && hasNext) {
-      setPageRequest({ requestKey, page: page + 1 });
+    if (!isLoading && error === null && hasNextPage) {
+      fetchNextPage();
     }
-  }, [isLoading, error, hasNext, requestKey, page]);
-  const reload = useCallback(() => setReloadCount((count) => count + 1), []);
+  }, [isLoading, error, hasNextPage, fetchNextPage]);
+
+  const reload = useCallback(() => {
+    if (isFetchNextPageError) {
+      fetchNextPage();
+    } else {
+      refetch();
+    }
+  }, [isFetchNextPageError, fetchNextPage, refetch]);
+
+  // 키·조건 객체는 렌더마다 새로 만들어지므로, 내용(keyText)과 켜짐 여부로만 바뀌게 한다.
+  const keyText = JSON.stringify(queryKey);
+  const isEnabled = filters !== null;
+  const refresh = useCallback(() => {
+    if (!isEnabled) {
+      return;
+    }
+    // 쪽 목록을 다시 부르면 받은 쪽을 전부 다시 받으므로, 첫 쪽만 남긴 뒤 다시 부른다.
+    queryClient.setQueryData<InfiniteData<NoticeListResponse, number>>(
+      JSON.parse(keyText),
+      (data) => data && { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) },
+    );
+    refetch();
+  }, [queryClient, keyText, isEnabled, refetch]);
 
   return {
-    items: current.items,
-    response: current.lastResponse,
+    items: joinNoticePages(pages),
+    response: pages[pages.length - 1] ?? null,
     isLoading,
     error,
     loadMore,
     reload,
+    refresh,
   };
 }
+
+const EMPTY_FILTERS: AnnouncementFilters = {
+  regions: [],
+  applicantTypes: [],
+  supplyTypes: [],
+  agencies: [],
+};
