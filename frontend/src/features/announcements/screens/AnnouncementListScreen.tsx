@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState, type EmptyStateAction } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
+import { toFilterContextParams } from '@/features/announcementDetail/filterContext';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -91,7 +92,14 @@ export function AnnouncementListScreen({
   }
 
   function handleAnnouncementPress(noticeId: string) {
-    router.push({ pathname: '/announcements/[id]', params: { id: noticeId } });
+    // 목록에서 고른 신청대상·지역을 넘겨 상세가 그 유형·지역부터 보이게 한다(-327 완료 기준 4).
+    router.push({
+      pathname: '/announcements/[id]',
+      params: {
+        id: noticeId,
+        ...toFilterContextParams(filters.applicantTypes, filters.regions),
+      },
+    });
   }
 
   const emptyState = getEmptyState({
