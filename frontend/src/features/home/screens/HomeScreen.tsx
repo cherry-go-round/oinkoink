@@ -1,3 +1,4 @@
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -9,7 +10,7 @@ import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { useKeyedRequest } from '@/hooks/useKeyedRequest';
+import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors, heroGradient } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -34,6 +35,7 @@ import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { MyApplicationCard } from '../components/MyApplicationCard';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
 import { DEFAULT_MOCK_SCENARIO, MOCK_TODAY, mockScenarios, type MockScenarioKey } from '../mocks';
+import { homeKeys } from '../queryKeys';
 import { toRegionCodes } from '../regionCode';
 import { regionOptions } from '../regionData';
 import type { HousingApplicationStatus, InterestRegion } from '../types';
@@ -48,6 +50,11 @@ function getDeviceToday(): DateKey {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** 보여 줄 오류. 다시 부르는 중에는 오류 대신 불러오는 중으로 보이게 null. */
+function getShownError(query: UseQueryResult<unknown>): Error | null {
+  return query.isFetching ? null : query.error;
 }
 
 /** 실 API 모드에서 아직 서버에 없는 API(404)인지. 그 영역은 「준비 중」으로 보인다. */
@@ -72,21 +79,28 @@ export function HomeScreen() {
   } = useInterestRegions();
   const regionCodes = interestRegions === null ? [] : toRegionCodes(interestRegions);
 
+  // 세 영역 모두 홈 진입·탭 복귀 때 다시 부른다(명세 「홈 호출 구성」). 관심 지역을 읽기 전에는 A20·A21을 부르지 않는다.
+  useRefetchOnFocus(homeKeys.all);
+
   // 내게 맞는 공고(A20)
-  const countsRequest = useKeyedRequest(
-    interestRegions === null ? null : `counts|${regionCodes.join(',')}`,
-    () => getHomeNoticeCounts(regionCodes),
-  );
+  const countsQuery = useQuery({
+    queryKey: homeKeys.noticeCounts(regionCodes),
+    queryFn: () => getHomeNoticeCounts(regionCodes),
+    enabled: interestRegions !== null,
+  });
+  const countsError = getShownError(countsQuery);
 
   // 공고 일정(A21). 받은 기간 밖의 주로 넘기면 그 주부터 4주를 다시 부른다.
   const baseToday = isMockApi ? MOCK_TODAY : getDeviceToday();
   const [scheduleFrom, setScheduleFrom] = useState(() => getWeekStart(baseToday));
   const scheduleTo = shiftDate(scheduleFrom, SCHEDULE_WINDOW_DAYS - 1);
-  const schedulesRequest = useKeyedRequest(
-    interestRegions === null ? null : `schedules|${scheduleFrom}|${regionCodes.join(',')}`,
-    () => listHomeSchedules(scheduleFrom, scheduleTo, regionCodes),
-  );
-  const today = schedulesRequest.data?.today ?? baseToday;
+  const schedulesQuery = useQuery({
+    queryKey: homeKeys.schedules(scheduleFrom, scheduleTo, regionCodes),
+    queryFn: () => listHomeSchedules(scheduleFrom, scheduleTo, regionCodes),
+    enabled: interestRegions !== null,
+  });
+  const schedulesError = getShownError(schedulesQuery);
+  const today = schedulesQuery.data?.today ?? baseToday;
 
   function handleWeekChange(weekStart: DateKey) {
     if (weekStart < scheduleFrom || shiftDate(weekStart, 6) > scheduleTo) {
@@ -94,15 +108,17 @@ export function HomeScreen() {
     }
   }
 
-  // 내 공고(A22). 기본 시나리오 밖의 개발용 시나리오는 mock 응답을 바로 쓴다.
+  // 내 공고(B1). 기본 시나리오 밖의 개발용 시나리오는 mock 응답을 바로 쓴다.
   const isLocalScenario = isMockApi && scenario !== DEFAULT_MOCK_SCENARIO;
-  const applicationsRequest = useKeyedRequest(
-    isLocalScenario ? null : 'applications',
-    listHomeApplications,
-  );
+  const applicationsQuery = useQuery({
+    queryKey: homeKeys.applications(),
+    queryFn: listHomeApplications,
+    enabled: !isLocalScenario,
+  });
+  const applicationsError = getShownError(applicationsQuery);
   const applications = isLocalScenario
     ? toHomeApplications(mockScenarios[scenario].response)
-    : applicationsRequest.data;
+    : applicationsQuery.data;
   // 진행 단계 수정·홈에서 빼기는 화면에서만 반영한다. TODO(S15P31A303-186): 신청 상태 변경 API.
   const [statusOverrides, setStatusOverrides] = useState<Record<string, HousingApplicationStatus>>(
     {},
@@ -153,11 +169,11 @@ export function HomeScreen() {
         {regionError}
       </Text>
     );
-  } else if (countsRequest.data) {
-    summaryContent = <AnnouncementSummaryStats summary={countsRequest.data} />;
-  } else if (countsRequest.error) {
+  } else if (countsQuery.data) {
+    summaryContent = <AnnouncementSummaryStats summary={countsQuery.data} />;
+  } else if (countsError) {
     summaryContent = (
-      <ErrorState error={countsRequest.error} onRetryPress={countsRequest.reload} size="inline" />
+      <ErrorState error={countsError} onRetryPress={countsQuery.refetch} size="inline" />
     );
   } else {
     summaryContent = <ActivityIndicator color={colors.textAccent} style={styles.loading} />;
@@ -168,7 +184,7 @@ export function HomeScreen() {
     scheduleContent = regionError ? null : (
       <ActivityIndicator color={colors.textAccent} style={styles.loading} />
     );
-  } else if (isNotReady(schedulesRequest.error)) {
+  } else if (isNotReady(schedulesError)) {
     scheduleContent = (
       <EmptyState
         message="공고 일정은 준비 중이에요."
@@ -176,19 +192,15 @@ export function HomeScreen() {
         size="inline"
       />
     );
-  } else if (schedulesRequest.error) {
+  } else if (schedulesError) {
     scheduleContent = (
-      <ErrorState
-        error={schedulesRequest.error}
-        onRetryPress={schedulesRequest.reload}
-        size="inline"
-      />
+      <ErrorState error={schedulesError} onRetryPress={schedulesQuery.refetch} size="inline" />
     );
   } else {
     scheduleContent = (
       <ScheduleCalendar
         today={today}
-        events={schedulesRequest.data?.events ?? []}
+        events={schedulesQuery.data?.events ?? []}
         onWeekChange={handleWeekChange}
       />
     );
@@ -210,7 +222,7 @@ export function HomeScreen() {
           />
         ))
       );
-  } else if (isNotReady(applicationsRequest.error)) {
+  } else if (isNotReady(applicationsError)) {
     applicationContent = (
       <EmptyState
         message="내 공고는 준비 중이에요."
@@ -218,11 +230,11 @@ export function HomeScreen() {
         size="inline"
       />
     );
-  } else if (applicationsRequest.error) {
+  } else if (applicationsError) {
     applicationContent = (
       <ErrorState
-        error={applicationsRequest.error}
-        onRetryPress={applicationsRequest.reload}
+        error={applicationsError}
+        onRetryPress={applicationsQuery.refetch}
         size="inline"
       />
     );
