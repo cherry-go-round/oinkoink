@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { ErrorState } from '@/components/ErrorState';
 import { getFileAccess } from '@/features/announcementDetail/api';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -115,12 +116,8 @@ export function EvidenceSheet({
             </View>
           )}
 
-          {isFailed && (
-            // TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다.
-            <View style={styles.notice}>
-              <Text style={styles.noticeText}>근거를 불러오지 못했어요.</Text>
-              <Button label="다시 시도" variant="light" size="small" onPress={evidences.reload} />
-            </View>
+          {isFailed && evidences.error && (
+            <ErrorState size="inline" error={evidences.error} onRetryPress={evidences.reload} />
           )}
 
           {isEmpty && (
