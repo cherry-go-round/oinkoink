@@ -6,7 +6,7 @@ package com.oinkoink.domain.member.domain.profile;
 public enum ProfileSection {
     /** 1 온보딩 본인 항목 */
     BASIC("member_profile_basic"),
-    /** 2-1·2-3 필요할 때 받는 본인 추가 정보 */
+    /** 2-1·2-3·2-4 필요할 때 받는 본인 추가 정보 */
     EXTRA("member_profile_extra"),
     /** 2-2 대상 체크리스트·후속 정보 */
     CHECKLIST("member_profile_checklist");

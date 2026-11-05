@@ -55,23 +55,30 @@ public final class OnboardingProfile {
         new FollowUp("subscription_payment_count", after("has_subscription_account", ProfileAnswer::isYes)),
         new FollowUp("subscription_payment_amount", after("has_subscription_account", ProfileAnswer::isYes)));
 
+    private final ProfileCatalog catalog;
+
     private final Map<String, ProfileAnswer> answers;
 
     private final List<ChildProfile> children;
 
-    private OnboardingProfile(Map<String, ProfileAnswer> answers, List<ChildProfile> children) {
+    private OnboardingProfile(ProfileCatalog catalog, Map<String, ProfileAnswer> answers,
+        List<ChildProfile> children) {
+        this.catalog = catalog;
         this.answers = answers;
         this.children = children;
     }
 
     /**
      * 저장된 값으로 만든다. 저장된 값이 없는 항목은 NOT_ANSWERED다(온보딩 첫 저장 전에는 행이 없다).
+     *
+     * @param catalog 항목 명단. 단계·넘어가기·허용 코드·인원 칼럼을 여기서 읽는다
      */
-    public static OnboardingProfile of(Map<String, ProfileAnswer> stored, List<ChildProfile> children) {
+    public static OnboardingProfile of(ProfileCatalog catalog, Map<String, ProfileAnswer> stored,
+        List<ChildProfile> children) {
         Map<String, ProfileAnswer> answers = new LinkedHashMap<>();
-        ProfileCatalog.findFields(ProfileSection.BASIC)
+        catalog.findFields(ProfileSection.BASIC)
             .forEach(field -> answers.put(field.key(), stored.getOrDefault(field.key(), ProfileAnswer.notAnswered())));
-        return new OnboardingProfile(answers, List.copyOf(children));
+        return new OnboardingProfile(catalog, answers, List.copyOf(children));
     }
 
     /**
@@ -101,7 +108,7 @@ public final class OnboardingProfile {
         }
         checkCounts(merged);
         stampAmountDates(merged, today);
-        return new OnboardingProfile(merged, resolveChildren(step, merged, newChildren));
+        return new OnboardingProfile(catalog, merged, resolveChildren(step, merged, newChildren));
     }
 
     /**
@@ -115,7 +122,7 @@ public final class OnboardingProfile {
     /** 다시 들어왔을 때 이어서 물을 첫 단계. 모두 답했으면 null */
     public @Nullable Integer findResumeStep() {
         for (int step = 1; step <= ProfileCatalog.ONBOARDING_STEPS; step++) {
-            boolean unanswered = ProfileCatalog.findOnboardingFields(step).stream()
+            boolean unanswered = catalog.findOnboardingFields(step).stream()
                 .anyMatch(field -> answerOf(answers, field.key()).state() == AnswerState.NOT_ANSWERED);
             boolean missingChildren = step == CHILDREN_STEP && answerOf(answers, HAS_CHILDREN).isYes()
                 && children.isEmpty();
@@ -143,8 +150,8 @@ public final class OnboardingProfile {
         return children.equals(other.children);
     }
 
-    private static ProfileAnswer normalize(int step, String key, ProfileAnswer answer) {
-        ProfileField field = ProfileCatalog.findField(key)
+    private ProfileAnswer normalize(int step, String key, ProfileAnswer answer) {
+        ProfileField field = catalog.findField(key)
             .filter(found -> found.section() == ProfileSection.BASIC && found.step() == step)
             .orElseThrow(() -> InvalidProfileAnswerException.invalid(step + "단계의 질문이 아닙니다: " + key));
         return switch (answer.state()) {
@@ -159,7 +166,7 @@ public final class OnboardingProfile {
         };
     }
 
-    private static ProfileAnswer normalizeValue(ProfileField field, Object value) {
+    private ProfileAnswer normalizeValue(ProfileField field, Object value) {
         String key = field.key();
         return switch (field.type()) {
             case DATE -> ProfileAnswer.answered(requireType(key, value, LocalDate.class));
@@ -199,21 +206,21 @@ public final class OnboardingProfile {
         return ProfileAnswer.answered(List.copyOf(codes));
     }
 
-    private static ProfileAnswer normalizeCounts(String key, Object value) {
+    private ProfileAnswer normalizeCounts(String key, Object value) {
         Map<?, ?> raw = requireType(key, value, Map.class);
         Map<String, Integer> counts = new LinkedHashMap<>();
-        for (String relation : ProfileCatalog.COUNT_COLUMNS.keySet()) {
+        for (String relation : catalog.getCountColumns().keySet()) {
             Object count = raw.get(relation);
             counts.put(relation, count == null ? 0 : requireNonNegative(key, requireType(key, count, Integer.class)));
         }
-        if (!ProfileCatalog.COUNT_COLUMNS.keySet().containsAll(raw.keySet())) {
+        if (!catalog.getCountColumns().keySet().containsAll(raw.keySet())) {
             throw InvalidProfileAnswerException.invalid("인원을 받을 수 없는 관계입니다: " + raw.keySet());
         }
         return ProfileAnswer.answered(Collections.unmodifiableMap(counts));
     }
 
     private ProfileAnswer resolve(FollowUp followUp, Map<String, ProfileAnswer> merged, Set<String> inputKeys) {
-        ProfileField field = ProfileCatalog.getField(followUp.key());
+        ProfileField field = catalog.getField(followUp.key());
         return switch (followUp.visibility().apply(merged)) {
             case HIDDEN -> ProfileAnswer.notApplicable(field.type());
             case SKIPPED -> ProfileAnswer.unknown();
@@ -230,7 +237,7 @@ public final class OnboardingProfile {
     }
 
     // 1-4-2: 고른 관계의 인원은 1명 이상, 고르지 않은 관계는 0명
-    private static void checkCounts(Map<String, ProfileAnswer> merged) {
+    private void checkCounts(Map<String, ProfileAnswer> merged) {
         ProfileAnswer counts = answerOf(merged, COUNTS);
         if (!counts.isAnswered()) {
             return;
@@ -238,7 +245,7 @@ public final class OnboardingProfile {
         List<?> relations = (List<?>) Objects.requireNonNull(answerOf(merged, RELATIONS).value());
         Map<String, Integer> fixed = new LinkedHashMap<>();
         Map<?, ?> given = (Map<?, ?>) Objects.requireNonNull(counts.value());
-        for (String relation : ProfileCatalog.COUNT_COLUMNS.keySet()) {
+        for (String relation : catalog.getCountColumns().keySet()) {
             int count = (Integer) Objects.requireNonNull(given.get(relation));
             if (relations.contains(relation) && count < 1) {
                 throw InvalidProfileAnswerException.invalid("고른 관계의 인원을 1명 이상 입력해 주세요: " + relation);
@@ -250,7 +257,7 @@ public final class OnboardingProfile {
 
     // 금액은 값이 바뀔 때만 입력일을 오늘로 바꾼다(판정 기준일 비교용). 값이 없으면 입력일도 없다
     private void stampAmountDates(Map<String, ProfileAnswer> merged, LocalDate today) {
-        ProfileCatalog.findFields(ProfileSection.BASIC).stream().filter(ProfileField::hasAsOf).forEach(field -> {
+        catalog.findFields(ProfileSection.BASIC).stream().filter(ProfileField::hasAsOf).forEach(field -> {
             ProfileAnswer before = answerOf(answers, field.key());
             ProfileAnswer after = answerOf(merged, field.key());
             if (!after.isAnswered()) {

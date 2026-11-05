@@ -24,11 +24,12 @@ class CatalogModel(BaseModel):
 
 
 class Category(StrEnum):
-    """확정본 분류. 절(section)과 1:1로 대응한다(`checks.SECTIONS_BY_CATEGORY`)."""
+    """확정본 분류. 분류마다 들어갈 수 있는 절이 정해져 있다(`checks.SECTIONS_BY_CATEGORY`)."""
 
     ONBOARDING = "ONBOARDING"  # 1 온보딩
-    ON_DEMAND = "ON_DEMAND"  # 2-1·2-2·2-3 필요할 때 추가로 받는 공통 정보
-    REVIEW_CANDIDATE = "REVIEW_CANDIDATE"  # 2-4 원문·범위 검토 후 확정할 후보
+    ON_DEMAND = "ON_DEMAND"  # 2-1~2-4 필요할 때 추가로 받는 공통 정보
+    # 2-4 원문·범위 검토 후 확정할 후보. 확정본의 2-4 7개는 -281이 저장해 ON_DEMAND로 옮겼다(1.0.1)
+    REVIEW_CANDIDATE = "REVIEW_CANDIDATE"
     NOTICE_SPECIFIC = "NOTICE_SPECIFIC"  # 3 공고에만 적용되는 판정 정보
     DISQUALIFICATION = "DISQUALIFICATION"  # 4 직접 확인 안내 결격 조건
     DERIVED = "DERIVED"  # 5-1 다른 정보로 계산
@@ -73,6 +74,7 @@ class ValueType(StrEnum):
     BOOL = "BOOL"
     LONG = "LONG"
     INT = "INT"
+    DECIMAL = "DECIMAL"  # 소수(`rent_to_income_ratio`, DB numeric(9,4))
     STRING = "STRING"
     ENUM = "ENUM"  # 코드 하나
     ENUM_LIST = "ENUM_LIST"  # 코드 여러 개(확정본 `ENUM[]`)

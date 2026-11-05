@@ -40,6 +40,9 @@ class MemberProfileMigrationTest {
     @Autowired
     private MemberProfileRepository profileRepository;
 
+    @Autowired
+    private ProfileCatalog catalog;
+
     private long memberId;
 
     @BeforeEach
@@ -57,11 +60,11 @@ class MemberProfileMigrationTest {
     @Test
     void everyCatalogKeyHasValueAndStateColumns() {
         List<String> missing = new ArrayList<>();
-        for (ProfileField field : ProfileCatalog.findFields()) {
+        for (ProfileField field : catalog.findFields()) {
             Set<String> columns = Set.copyOf(columnsOf(field.section()));
             List<String> expected = new ArrayList<>(List.of(field.stateColumn()));
             if (field.type() == ProfileValueType.COUNTS) {
-                expected.addAll(ProfileCatalog.COUNT_COLUMNS.values());
+                expected.addAll(catalog.getCountColumns().values());
             } else {
                 expected.add(field.key());
             }
@@ -71,15 +74,15 @@ class MemberProfileMigrationTest {
             expected.stream().filter(column -> !columns.contains(column)).forEach(missing::add);
         }
         assertThat(missing).as("카탈로그에 있는데 표에 없는 칼럼").isEmpty();
-        assertThat(ProfileCatalog.findFields(ProfileSection.BASIC)).hasSize(29);
-        assertThat(ProfileCatalog.findFields(ProfileSection.EXTRA)).hasSize(36);
-        assertThat(ProfileCatalog.findFields(ProfileSection.CHECKLIST)).hasSize(49);
+        assertThat(catalog.findFields(ProfileSection.BASIC)).hasSize(29);
+        assertThat(catalog.findFields(ProfileSection.EXTRA)).hasSize(36);
+        assertThat(catalog.findFields(ProfileSection.CHECKLIST)).hasSize(49);
     }
 
     @Test
     void everyStateColumnBelongsToCatalogKey() {
         for (ProfileSection section : ProfileSection.values()) {
-            Set<String> stateColumns = Set.copyOf(ProfileCatalog.findFields(section).stream()
+            Set<String> stateColumns = Set.copyOf(catalog.findFields(section).stream()
                 .map(ProfileField::stateColumn).toList());
             assertThat(columnsOf(section).stream().filter(column -> column.endsWith("_state")).toList())
                 .as("%s의 상태 칼럼은 모두 카탈로그 키다", section)
