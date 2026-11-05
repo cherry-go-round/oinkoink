@@ -219,6 +219,9 @@ def test_condition_prompt_keeps_relations_and_periods() -> None:
 
     assert '{"member": "is_resident_together"} == true' in system
     assert "따로 사는 가족은 세대구성원이 아닙니다" in system
+    assert "그 정의를 쓰는 모든 세대범위" in system
+    assert "SELF 에는 구성원 조건을 넣지 않습니다" in system
+    assert "「세대 분리된 배우자 포함」이면 넣지 않습니다" in system
     assert "STEP_PARENT" not in system
     assert "HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는" in system
     assert '"N년 이내"·"N개월 이내"·"N일 이내"는 cmp "<" N' in system
@@ -250,6 +253,8 @@ def test_condition_prompt_picks_benefit_column_and_minor_exception() -> None:
 
     assert "생계·의료·주거급여는 is_basic_livelihood_recipient" in system
     assert "주거급여만·교육급여는 recipient_benefit_types" in system
+    assert "원문이 교육급여를 함께 나열하면" in system
+    assert '{"contains": {"user": "recipient_benefit_types"}' in system
     assert "부모 외 세대원의 수급처럼 맞는 칸이 없으면" in system
     assert "미성년 예외만은 미등록으로 두지 않습니다" in system
     assert "형제자매 부양 등 표현 못 한 예외는 unextracted" in system
