@@ -123,6 +123,7 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 추가 질문 A22~A27을 더했다. 구현 전 초안이고 BE 티켓은 -309(A22·A23)와 -455(A24~A27)다.
 - 질문은 116개다. 검토 후보 7개는 나오지 않는다. 질문 정의는 -454에서 카탈로그 파일로 옮긴다.
 - BE가 정하는 중인 항목은 「추가 질문 구현 전 맞출 것」에 있다.
+- 같은 등본 부모의 Q22는 몇 분이든 질문 한 건으로 묻는다(`Q22-1:parents-together`). 따로 사는 가족으로 더한 부모만 한 분씩 묻는다. 같은 등본 세대원(부모 제외)도 Q22-8·Q22-9·Q22-10p·Q22-10을 한 건으로 묻고(`Q22-8:members-together`), Q22-11은 묻지 않는다. A22·A23 모양은 그대로이고, ID와 저장 위치는 -456에서 확정한다.
 
 ---
 
@@ -394,7 +395,7 @@ A5/A8 = 공고 데이터
 
 입구 카드는 FE가 `applyTrackIds`로 보고 있는 신청 구분의 질문만 거르고, 버튼은 그 질문을 `order` 순서로 이어서 묻는다. 저장 뒤 A22를 다시 부르지 않고 처음 받은 목록을 쓴다.
 
-줄의 `입력하기`는 그 줄의 질문만 연다(Figma `783:1187` 「그 질문 하나만」). 예외는 둘이다. 선행 질문에 「네」로 답하면 뒤 질문이 이어지고, `questionIds`가 여럿이면(부모 두 명) 차례로 묻는다.
+줄의 `입력하기`는 그 줄의 질문만 연다(Figma `783:1187` 「그 질문 하나만」). 예외는 둘이다. 선행 질문에 「네」로 답하면 뒤 질문이 이어지고, `questionIds`가 여럿이면(따로 사는 부모 두 명) 차례로 묻는다.
 
 ### 추가 질문 핵심 원칙
 
@@ -408,7 +409,7 @@ A5/A8 = 공고 데이터
 질문 = 사람마다 한 건
 ```
 
-부모가 두 명이면 `Q22-1:member-1`, `Q22-1:member-2` 두 건이다. `linkAction.questionIds`에도 이 값이 들어간다.
+같은 등본 부모는 몇 분이든 한 건이다(`Q22-1:parents-together`, Q22-1·Q22-2·Q22-3p·Q22-3·Q22-4). `+ 따로 사는 가족 추가`로 더한 부모(`origin: MANUAL`)는 한 분씩 `Q22-1:{memberId}`로 묻는다. `linkAction.questionIds`에도 이 값이 들어간다. 같은 등본 세대원(부모 제외)도 몇 분이든 한 건이다(`Q22-8:members-together`, Q22-8·Q22-9·Q22-10p·Q22-10). 이 묶음에는 Q22-11이 없다. 온보딩 `household_member_owns_house`와 같은 질문이라, 그 값이 비어 있거나 모름이면 추가 질문 없이 「정보 필요」로 둔다. 따로 사는 가족은 한 분씩 묻고 Q22-11도 묻는다(`Q22-8:{memberId}`). `parents-together`·`members-together`는 초안이고 -456에서 확정한다.
 
 ```text
 ✕ = 저장하지 않는다
@@ -3077,11 +3078,11 @@ GET /me/notices/{noticeId}/additional-questions
   "totalCount": 2,
   "questions": [
     {
-      "questionId": "Q22-1:member-1",
+      "questionId": "Q22-1:parents-together",
       "questionCode": "Q22-1",
       "label": "부모 월소득",
-      "title": "부모 1의 월평균 소득은 얼마인가요?",
-      "reason": "부모님 한 분씩 따로 물어요.",
+      "title": "같이 사는 부모님의 월평균 소득은 얼마인가요?",
+      "reason": "두 분이면 합쳐서 적어 주세요.",
       "termHelp": null,
       "purpose": "ELIGIBILITY",
       "order": 3,
@@ -3103,7 +3104,7 @@ GET /me/notices/{noticeId}/additional-questions
         }
       ],
       "subjects": [
-        { "subjectId": "member-1", "relation": "PARENT", "label": "부모 1", "child": null }
+        { "subjectId": "parents-together", "relation": "PARENT", "label": "같이 사는 부모님", "child": null }
       ],
       "list": null,
       "flow": null,
@@ -3298,12 +3299,12 @@ T8 「자녀별 확인」은 입력 형식이 아니다. `YES_NO`·`DATE` 질문
 
 #### 요청 예 더 보기
 
-부모 한 분(Q22-1, URL의 `questionId`가 `Q22-1:member-1`):
+같이 사는 부모(Q22-1, URL의 `questionId`가 `Q22-1:parents-together`):
 
 ```json
 {
   "answers": [
-    { "fieldKey": "monthly_income", "subjectId": "member-1", "answerState": "ANSWERED", "value": 2800000 }
+    { "fieldKey": "monthly_income", "subjectId": "parents-together", "answerState": "ANSWERED", "value": 2800000 }
   ]
 }
 ```
@@ -3360,7 +3361,7 @@ T8 「자녀별 확인」은 입력 형식이 아니다. `YES_NO`·`DATE` 질문
 { "role": "GATE", "opensOn": [true], "dependentQuestionIds": ["Q06-1"] }
 ```
 
-`opensOn`은 뒤 질문을 여는 답의 목록이다. 예/아니오 선행은 `[true]`, 선택 선행은 선택지 코드 목록(Q10-2 → Q10-3은 `["RECIPIENT"]`)이다. 사람별 선행의 `dependentQuestionIds`는 같은 사람의 인스턴스 ID(`Q22-3:member-1`)다.
+`opensOn`은 뒤 질문을 여는 답의 목록이다. 예/아니오 선행은 `[true]`, 선택 선행은 선택지 코드 목록(Q10-2 → Q10-3은 `["RECIPIENT"]`)이다. 사람별 선행의 `dependentQuestionIds`는 같은 사람의 인스턴스 ID(`Q22-3:parents-together`)다.
 
 ```json
 { "role": "DEPENDENT", "gateQuestionId": "Q06-1p" }
@@ -3393,9 +3394,9 @@ T8 「자녀별 확인」은 입력 형식이 아니다. `YES_NO`·`DATE` 질문
 | Q11-4p 통합공공임대 계약 여부 | Q11-4 | 칼럼 없음 |
 | Q15-7p 비주택 거주 여부 | Q15-7 | 칼럼 없음 |
 | Q15-8p 주거취약 거처 거주 여부 | Q15-8, Q15-9 | 칼럼 없음 |
-| Q22-3p 부모 자동차 유무 | Q22-3 | 칼럼 없음, 사람별 |
+| Q22-3p 부모 자동차 유무 | Q22-3 | 칼럼 없음. 같은 등본 부모는 한 건, 따로 사는 부모는 사람별 |
 | Q22-7p 배우자 자동차 유무 | Q22-7 | 칼럼 없음 |
-| Q22-10p 세대원 자동차 유무 | Q22-10 | 칼럼 없음, 사람별 |
+| Q22-10p 세대원 자동차 유무 | Q22-10 | 칼럼 없음. 같은 등본 세대원은 한 건, 따로 사는 가족은 사람별 |
 | Q10-2 부모 수급 자격 | Q10-3 | 칼럼 있음. `수급자`일 때만 |
 | Q12-1 국가유공자 등 | Q12-2, Q12-3 | 칼럼 있음 |
 | Q14-1 아동복지시설 퇴소 | Q14-2 | 칼럼 있음 |
@@ -3447,7 +3448,7 @@ Q05-1 시트의 카드다. 온보딩 저장·내 정보 수정 때 서버가 인
 | `isComplete` | `false`면 카드에 「정보 입력 필요」 |
 | `birthDate`·`isResidentTogether` | `{answerState, value}` |
 
-사람별 주택 소유는 Q22-4·Q22-11로 받는다. 저장 칸은 아직 없다(아래 「추가 질문 구현 전 맞출 것」).
+주택 소유는 Q22-4(부모)·Q22-11(따로 사는 가족)로 받는다. 저장 칸은 아직 없다(아래 「추가 질문 구현 전 맞출 것」).
 
 ## A24 세대원 추가
 
@@ -3541,7 +3542,7 @@ POST /me/children
 ```json
 {
   "type": "INPUT",
-  "questionIds": ["Q22-1:member-1", "Q22-1:member-2"]
+  "questionIds": ["Q22-1:parents-together"]
 }
 ```
 
@@ -3583,10 +3584,14 @@ BE가 아직 정하는 중이고 화면이나 API 모양에 영향이 있는 항
 | # | 정할 것 | 지금 방향 | 티켓 |
 | --- | --- | --- | --- |
 | 1 | A23 안에서 재판정을 돌릴지 | 초안은 돌리지 않는다. -270 D28은 답마다 재판정해 낮은 순위 질문을 뺀다. BE 추천은 D28 유지이고, A23 응답에 남은 질문 ID가 더해질 수 있다 | -309 |
-| 5 | Q22 사람별 저장 칸 | 세대원 행에 소득·자산·자동차·주택, 배우자 자산·자동차는 본인 표 칼럼. 반영 전까지 Q22는 나오지 않는다 | -456, -416 |
+| 5 | Q22 사람별 저장 칸 | 세대원 행에 소득·자산·자동차·주택, 배우자 자산·자동차는 본인 표 칼럼. 같은 등본 부모·세대원을 합친 값(`parents-together`, `members-together`)의 저장 위치와 ID도 정한다. 나이 등으로 세대원을 가르는 공고가 없는지 전체 공고를 확인한다(근거 샘플은 SH 행복주택 하나뿐이다). 반영 전까지 Q22는 나오지 않는다 | -456, -416 |
 | 15 | REGION 값 표기 | 초안은 이름 문자열이고 온보딩 저장은 5자리 코드다. BE 추천은 코드로 통일이고, 엔진 변환은 BE가 한다 | -309, -402 |
 | 32 | Q22-12 저장 방식 | 사람별 질문과 회원 한 칸 중 하나로 정한다 | -456 |
 | 39 | 입구 카드로 이어 묻는 시트에서 앞 답으로 필요 없어진 질문을 뺄지 | 1번과 같이 정한다 | -309 |
+| 40 | 대상이 아닌 사람에게 질문이 나오는지 | 카탈로그에 `shown_when`이 없는 칸이 있다. 공고 지역에 안 사는 사람의 `residence_start_date`·`sido_residence_start_date`, 등록 장애인이 아닌 사람의 `disability_severity`·`is_severely_disabled_employment_act`·`resides_in_disability_facility`다. 물을 칸으로 나오면 답할 선택지가 모름뿐이다. 나온다면 `shown_when`을 넣을지 정한다 | -309 |
+| 41 | 뒤 질문이 둘인 선행의 두 번째 질문을 여는 방식 | Q12-1, Q15-8p, Q16-6이 해당한다. A23 `followUpQuestion`은 첫 질문까지만 정했다 | -309 |
+| 42 | 태아에게 자녀별 질문을 묻는지 | Q19-1처럼 자녀별 질문의 `subjects[]`에 태아를 넣을지 정한다. A27로 더한 태아도 같다 | -309 |
+| 43 | 입력값 범위를 A22로 내려 줄지 | `fields[]`에 최솟값·최댓값이 없다. FE는 미래 날짜, 자릿수, 순위 1 이상만 막고 나머지는 `VALIDATION_FAILED`에 맡긴다 | -309 |
 
 ---
 
