@@ -6,7 +6,12 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getMissingFieldsPhrase, getPointsCopy, getPointsItemValue } from '../../labels';
+import {
+  getMissingFieldsPhrase,
+  getPointsCopy,
+  getPointsItemValue,
+  hasInputQuestions,
+} from '../../labels';
 import type { PointsItem, RankingResponse } from '../../types';
 import { DetailLine } from '../eligibility/ConditionDetails';
 import { ConditionRow } from '../eligibility/ConditionRow';
@@ -77,7 +82,7 @@ function PointsItemRow({
   onInputPress: () => void;
   onEvidencePress: (target: EvidenceTarget) => void;
 }) {
-  if (item.state === 'UNDETERMINED' && item.linkAction?.type === 'INPUT') {
+  if (item.state === 'UNDETERMINED' && hasInputQuestions(item.linkAction)) {
     return (
       <ConditionRow
         name={item.title}

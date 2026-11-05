@@ -11,6 +11,7 @@ import {
   getComparisonText,
   getConditionName,
   getRankStepCopy,
+  hasInputQuestions,
 } from '../../labels';
 import type { EligibilityCondition, RankingResponse } from '../../types';
 import { ConditionDetails } from '../eligibility/ConditionDetails';
@@ -66,7 +67,7 @@ export function RankStep({
         {visibleConditions.length > 0 ? (
           <View style={styles.list}>
             {visibleConditions.map((condition) => {
-              if (condition.result === 'NEEDS_INPUT') {
+              if (hasInputQuestions(condition.linkAction)) {
                 return (
                   <ConditionRow
                     key={condition.conditionId}

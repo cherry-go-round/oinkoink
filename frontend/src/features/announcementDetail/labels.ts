@@ -10,6 +10,7 @@ import type {
   Comparison,
   ComparisonValue,
   ConditionResult,
+  LinkAction,
   DepositConversionDirection,
   DepositConversionResponse,
   DepositConversionState,
@@ -259,11 +260,17 @@ export function getConditionReason(condition: EligibilityCondition): string | nu
   }
 }
 
-/** 조건 결과 배지. 정보 입력 필요는 배지 대신 [입력하기] 버튼을 쓴다. */
+/** 추가 질문으로 이어지는 줄인지. 질문이 없어 `questionIds`가 비면 [입력하기] 없이 「정보 필요」로 둔다. */
+export function hasInputQuestions(linkAction: LinkAction | null): boolean {
+  return linkAction?.type === 'INPUT' && linkAction.questionIds.length > 0;
+}
+
+/** 조건 결과 배지. 답할 질문이 있으면 배지 대신 [입력하기] 버튼을 쓴다. */
 export const CONDITION_BADGES: Record<
-  Exclude<ConditionResult, 'NEEDS_INPUT'>,
+  ConditionResult,
   { label: string; tone: 'info' | 'error' | 'success' | 'neutral' }
 > = {
+  NEEDS_INPUT: { label: '정보 필요', tone: 'info' },
   NEEDS_REVIEW: { label: '확인 필요', tone: 'info' },
   NOT_MET: { label: '미충족', tone: 'error' },
   NOT_APPLICABLE: { label: '해당 없음', tone: 'neutral' },

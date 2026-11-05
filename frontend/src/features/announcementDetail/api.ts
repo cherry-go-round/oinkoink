@@ -8,6 +8,7 @@ import { isMockApi } from '@/api/config';
 
 import { getRentRowTitle } from './labels';
 import {
+  applyMockAnswersToAnalysis,
   findMockConditions,
   findMockRanking,
   findMockSelectionMethods,
@@ -183,7 +184,10 @@ export async function getAnalysis(
   scenario: MockAnalysisScenarioKey,
 ): Promise<AnalysisResponse> {
   if (scenario !== 'ready') {
-    return applyMockMyTrack(noticeId, mockAnalysisScenarios[scenario].analysis);
+    return applyMockMyTrack(
+      noticeId,
+      applyMockAnswersToAnalysis(mockAnalysisScenarios[scenario].analysis),
+    );
   }
   const path = `/me/notices/${encodeURIComponent(noticeId)}/assessment`;
   let analysis: AnalysisResponse;

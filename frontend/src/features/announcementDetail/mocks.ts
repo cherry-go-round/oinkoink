@@ -2,6 +2,8 @@
 // 오늘을 2026-10-28로 둔다(공고 목록 목 데이터와 같은 날). 공고 요약의 `asOf`도 이날이다.
 // 기본 시나리오(`ready`)의 A1~A4와 공고 요약·주택·일정(A14~A17) 응답은 mock 모드에서 src/api/mocks가 이 파일의 값을 그대로 돌려준다.
 
+import { areMockQuestionsAnswered } from '@/features/additionalQuestions/mocks';
+
 import type {
   AnalysisResponse,
   AnalysisTrack,
@@ -11,6 +13,7 @@ import type {
   DepositConversionState,
   EligibilityCondition,
   FileAccessResponse,
+  LinkAction,
   NoticeDocumentPreview,
   NoticeFilesResponse,
   NoticeSummaryResponse,
@@ -125,7 +128,7 @@ const READY_TRACKS: AnalysisTrack[] = [
     assessmentId: 'eval-priority-newlywed',
     trackResult: {
       ...NO_BLOCKING,
-      linkAction: { type: 'INPUT', questionIds: ['Q-marriage-plan'] },
+      linkAction: { type: 'INPUT', questionIds: ['Q09-1'] },
     },
   },
   {
@@ -189,6 +192,7 @@ function withPriorityTrack(change: Partial<AnalysisTrack>): AnalysisResponse {
 /** 개발 중 판정 상태를 바꿔 보는 시나리오. API를 연결하면 지운다. */
 export const mockAnalysisScenarios = {
   ready: { label: '처음 방문', analysis: READY_ANALYSIS },
+  allQuestions: { label: '추가 질문 전체', analysis: READY_ANALYSIS },
   myTrack: {
     label: '내 유형 지정됨',
     analysis: {
@@ -490,7 +494,7 @@ const GENERAL_YOUTH_CONDITIONS: ConditionsResponse = {
       target: 'PARENT',
       result: 'NEEDS_INPUT',
       missingFields: [{ field: 'monthly_income', relation: 'PARENT' }],
-      linkAction: { type: 'INPUT', questionIds: ['Q-parent-income'] },
+      linkAction: { type: 'INPUT', questionIds: ['Q22-1:parents-together'] },
     }),
   ],
   postApplyConditions: PRIORITY_YOUTH_CONDITIONS.postApplyConditions,
@@ -518,7 +522,7 @@ const MOVE_IN_NEEDS_INPUT = createCondition({
   sourceLabel: '공고일 현재 해당 지역에 계속 거주하는 사람',
   result: 'NEEDS_INPUT',
   missingFields: [{ field: 'residence_move_in_date', relation: null }],
-  linkAction: { type: 'INPUT', questionIds: ['Q-move-in-date'] },
+  linkAction: { type: 'INPUT', questionIds: ['Q01-1'] },
 });
 
 const RANK_UNDETERMINED_CONDITIONS: ConditionsResponse = {
@@ -547,7 +551,7 @@ const RANK_NONE_CONDITIONS: ConditionsResponse = {
 };
 
 /** 판정 기록 id별 A3 응답. 해당 여부가 MATCH가 아닌 경로는 조건 목록을 쓰지 않아 비워 둔다. */
-export function findMockConditions(
+function findBaseMockConditions(
   assessmentId: string,
   scenario: MockAnalysisScenarioKey,
 ): ConditionsResponse {
@@ -607,7 +611,7 @@ const SUBSCRIPTION_UNKNOWN = createPointsItem({
   reasonCode: 'FIELD_MISSING',
   missingFields: [{ field: 'subscription_payment_count', relation: null }],
   proofDocumentNames: ['청약통장 순위(가입) 확인서'],
-  linkAction: { type: 'INPUT', questionIds: ['q-subscription-count'] },
+  linkAction: { type: 'INPUT', questionIds: ['Q23-2'] },
 });
 
 const RESIDENCE_BASIS = [
@@ -746,7 +750,7 @@ const RANKING_BY_SCENARIO: Partial<Record<MockAnalysisScenarioKey, RankingRespon
 };
 
 /** 판정 기록 id별 A4 응답. 우선공급 청년만 시나리오에 따라 바뀐다. */
-export function findMockRanking(
+function findBaseMockRanking(
   assessmentId: string,
   scenario: MockAnalysisScenarioKey,
 ): RankingResponse {
@@ -1330,5 +1334,130 @@ export function findMockDepositConversion(rentConditionId: string): DepositConve
         ].filter((direction): direction is DepositConversionDirection => direction !== null)
       : [],
     steps: isAvailable ? createMockConversionSteps(base, rule) : [],
+  };
+}
+
+// 추가 질문으로 값을 저장하면 재판정된 것처럼 보여 준다. 실제 재판정을 흉내 낸 값이고 API 연동(-323)에서 지운다.
+const MOVE_IN_QUESTION_IDS = ['Q01-1'];
+const PARENT_INCOME_QUESTION_IDS = ['Q22-1:parents-together'];
+// 답한 뒤 가점 항목에 줄 점수
+const MOCK_ANSWERED_POINTS = 2;
+
+function isLinkAnswered(linkAction: LinkAction | null): boolean {
+  return linkAction?.type === 'INPUT' && areMockQuestionsAnswered(linkAction.questionIds);
+}
+
+function applyMockAnswersToConditions(response: ConditionsResponse): ConditionsResponse {
+  const answeredRanks = response.conditions.flatMap((condition) =>
+    isLinkAnswered(condition.linkAction) && condition.scope.rank !== null
+      ? [condition.scope.rank]
+      : [],
+  );
+  const bestRank = answeredRanks.length > 0 ? Math.min(...answeredRanks) : null;
+  return {
+    ...response,
+    rankGroups: response.rankGroups.map((group) =>
+      bestRank === null
+        ? group
+        : {
+            ...group,
+            result: group.rank === bestRank ? 'ELIGIBLE' : group.result,
+            isBest: group.rank === bestRank,
+          },
+    ),
+    conditions: response.conditions.map((condition) =>
+      isLinkAnswered(condition.linkAction)
+        ? { ...condition, result: 'MET', missingFields: [], linkAction: null }
+        : condition,
+    ),
+  };
+}
+
+function applyMockAnswersToRank(rank: RankingResponse['rank']): RankingResponse['rank'] {
+  if (rank.state === 'UNDETERMINED' && areMockQuestionsAnswered(MOVE_IN_QUESTION_IDS)) {
+    return { ...rank, state: 'RANKED', value: 1, basisConditions: RESIDENCE_BASIS };
+  }
+  const [higherRank] = rank.pendingHigherRanks;
+  if (higherRank && areMockQuestionsAnswered(PARENT_INCOME_QUESTION_IDS)) {
+    return { ...rank, value: higherRank.rank, pendingHigherRanks: [] };
+  }
+  return rank;
+}
+
+function applyMockAnswersToPoints(points: RankingResponse['points']): RankingResponse['points'] {
+  if (!points) {
+    return points;
+  }
+  const items = points.items.map((item): PointsItem => {
+    if (item.state !== 'UNDETERMINED' || !isLinkAnswered(item.linkAction)) {
+      return item;
+    }
+    return {
+      ...item,
+      state: 'SCORED',
+      points: Math.min(MOCK_ANSWERED_POINTS, item.maxPoints),
+      reasonCode: null,
+      missingFields: [],
+      linkAction: null,
+    };
+  });
+  const addedPoints = items.reduce(
+    (sum, item, index) => sum + (item === points.items[index] ? 0 : (item.points ?? 0)),
+    0,
+  );
+  return {
+    ...points,
+    knownTotal: points.knownTotal + addedPoints,
+    undeterminedCount: items.filter((item) => item.state === 'UNDETERMINED').length,
+    items,
+  };
+}
+
+function applyMockAnswersToTrack(track: AnalysisTrack): AnalysisTrack {
+  if (isLinkAnswered(track.trackResult.linkAction)) {
+    return {
+      ...track,
+      idStatus: 'MATCH',
+      result: 'ELIGIBLE',
+      trackResult: { ...track.trackResult, linkAction: null },
+    };
+  }
+  if (
+    track.rank.state === 'UNDETERMINED' &&
+    track.idStatus === 'MATCH' &&
+    areMockQuestionsAnswered(MOVE_IN_QUESTION_IDS)
+  ) {
+    return { ...track, rank: { state: 'RANKED', value: 1 } };
+  }
+  if (
+    track.trackId === 'track-general-youth' &&
+    areMockQuestionsAnswered(PARENT_INCOME_QUESTION_IDS)
+  ) {
+    return { ...track, rank: { state: 'RANKED', value: 2 } };
+  }
+  return track;
+}
+
+/** A1 mock: 저장한 답을 신청 유형 결과에 반영한다. */
+export function applyMockAnswersToAnalysis(analysis: AnalysisResponse): AnalysisResponse {
+  return { ...analysis, tracks: analysis.tracks.map(applyMockAnswersToTrack) };
+}
+
+export function findMockConditions(
+  assessmentId: string,
+  scenario: MockAnalysisScenarioKey,
+): ConditionsResponse {
+  return applyMockAnswersToConditions(findBaseMockConditions(assessmentId, scenario));
+}
+
+export function findMockRanking(
+  assessmentId: string,
+  scenario: MockAnalysisScenarioKey,
+): RankingResponse {
+  const ranking = findBaseMockRanking(assessmentId, scenario);
+  return {
+    ...ranking,
+    rank: applyMockAnswersToRank(ranking.rank),
+    points: applyMockAnswersToPoints(ranking.points),
   };
 }

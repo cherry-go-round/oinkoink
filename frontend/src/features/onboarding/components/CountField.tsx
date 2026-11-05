@@ -14,19 +14,29 @@ interface CountFieldProps {
   /** 아직 안 쳤으면 null */
   value: number | null;
   onChange: (value: number | null) => void;
+  /** 없으면 세 자리. 추가 질문의 일수처럼 더 큰 값을 받을 때 준다 */
+  maxDigits?: number;
+  message?: string | null;
 }
 
 /** 단위가 붙는 숫자 입력칸(Figma `ON 8-1-1` 인정 납입 횟수 '24회'). */
-export function CountField({ label, unit, value, onChange }: CountFieldProps) {
+export function CountField({
+  label,
+  unit,
+  value,
+  onChange,
+  maxDigits = MAX_DIGITS,
+  message,
+}: CountFieldProps) {
   const [isFocused, setIsFocused] = useState(false);
 
   function handleChangeText(text: string) {
-    const digits = text.replace(/\D/g, '').slice(0, MAX_DIGITS);
+    const digits = text.replace(/\D/g, '').slice(0, maxDigits);
     onChange(digits === '' ? null : Number(digits));
   }
 
   return (
-    <FieldBox label={label} isFocused={isFocused}>
+    <FieldBox label={label} isFocused={isFocused} message={message}>
       <TextInput
         value={value === null ? '' : String(value)}
         onChangeText={handleChangeText}

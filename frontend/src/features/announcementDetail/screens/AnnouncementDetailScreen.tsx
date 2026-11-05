@@ -16,6 +16,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
+import { AdditionalQuestionEntryCard } from '@/features/additionalQuestions/components/AdditionalQuestionEntryCard';
+import { AdditionalQuestionSheet } from '@/features/additionalQuestions/components/AdditionalQuestionSheet';
+import { MockQuestionGroupSwitcher } from '@/features/additionalQuestions/components/MockQuestionGroupSwitcher';
+import { filterTrackQuestions } from '@/features/additionalQuestions/flow';
+import { useAdditionalQuestions } from '@/features/additionalQuestions/hooks/useAdditionalQuestions';
+import { useQuestionSheet } from '@/features/additionalQuestions/hooks/useQuestionSheet';
 import { isFileNotFound } from '@/features/evidence/api';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
@@ -56,6 +62,7 @@ import {
   getTrackSummary,
 } from '../labels';
 import type { MockAnalysisScenarioKey } from '../mocks';
+import type { LinkAction } from '../types';
 
 interface AnnouncementDetailScreenProps {
   noticeId: string;
@@ -81,6 +88,17 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const applicantType = selectedTrack?.applicantType ?? null;
   const housingUnitsRequest = useHousingUnits(noticeId, selectedTrack?.trackId ?? null);
   const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
+  const [questionMessage, setQuestionMessage] = useState<string | null>(null);
+  const questionSheet = useQuestionSheet(noticeId, setQuestionMessage);
+  // 입구 카드는 보고 있는 신청 구분의 질문만 보여 주고, 버튼은 그 질문을 순서대로 이어 묻는다.
+  const remainingQuestions = useAdditionalQuestions(
+    noticeId,
+    analysis?.assessmentState === 'JUDGED',
+    scenario,
+  );
+  const trackQuestions = selectedTrack
+    ? filterTrackQuestions(remainingQuestions, selectedTrack.trackId)
+    : [];
   // 근거 시트로 보는 대상. 원문 뷰어로 갔다가 돌아오면 보던 시트를 다시 연다.
   // RN Modal은 다음 화면 위에 남으므로 뷰어로 가기 전에 숨긴다.
   const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
@@ -158,8 +176,11 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
     handleNoticeOpenPress();
   }
 
-  function handleInputPress() {
-    // TODO(4.4): 추가 질문 시트가 생기면 연다. 지금은 연결 지점만 둔다.
+  // 줄의 [입력하기]는 그 줄의 질문만 연다.
+  function handleInputPress(linkAction: LinkAction | null) {
+    if (linkAction?.type === 'INPUT') {
+      questionSheet.openQuestionIds(linkAction.questionIds);
+    }
   }
 
   function handleHousingUnitPress(unitId: string) {
@@ -229,6 +250,12 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
             onChangePress={detail.openChangeSheet}
           />
         </View>
+        {analysis.assessmentState === 'JUDGED' ? (
+          <AdditionalQuestionEntryCard
+            questions={trackQuestions}
+            onStartPress={() => questionSheet.openQuestions(trackQuestions)}
+          />
+        ) : null}
         <JourneyArea
           track={selectedTrack}
           conditions={conditionsRequest.data}
@@ -238,14 +265,14 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           isRankingFailed={rankingRequest.error !== null}
           onRankingRetryPress={rankingRequest.reload}
           method={selectedMethod}
-          onConditionInputPress={handleInputPress}
-          onPointsInputPress={handleInputPress}
+          onConditionInputPress={(condition) => handleInputPress(condition.linkAction)}
+          onPointsInputPress={(item) => handleInputPress(item.linkAction)}
           onEvidencePress={handleEvidencePress}
           identificationContent={
             selectedTrack.idStatus === 'MATCH' ? undefined : (
               <TrackIdentificationBlock
                 track={selectedTrack}
-                onInputPress={handleInputPress}
+                onInputPress={() => handleInputPress(selectedTrack.trackResult.linkAction)}
                 onEvidencePress={handleEvidencePress}
               />
             )
@@ -337,12 +364,13 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
-  const toastMessage = detail.toastMessage ?? linkErrorMessage;
+  const toastMessage = detail.toastMessage ?? linkErrorMessage ?? questionMessage;
   const { hideToast: hideDetailToast } = detail;
   // 토스트는 onHide가 바뀌면 타이머를 다시 거므로 같은 함수를 유지한다.
   const hideToast = useCallback(() => {
     hideDetailToast();
     setLinkErrorMessage(null);
+    setQuestionMessage(null);
   }, [hideDetailToast]);
 
   return (
@@ -379,6 +407,9 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           <View>{analysis ? <AnalysisHeroCard copy={getHeroCopy(analysis)} /> : null}</View>
           <View style={styles.switcher}>
             <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={setScenario} />
+            {scenario === 'allQuestions' ? (
+              <MockQuestionGroupSwitcher onGroupPress={questionSheet.openQuestions} />
+            ) : null}
           </View>
           <View style={styles.tabs}>
             <DetailTabs activeTab={activeTab} onTabChange={setActiveTab} />
@@ -437,6 +468,7 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
         />
       ) : null}
 
+      <AdditionalQuestionSheet sheet={questionSheet} />
       {analysis && detail.sheetMode ? (
         <TrackSelectSheet
           // 모드가 바뀌면 고르던 값을 버리고 새로 시작한다.
@@ -528,11 +560,13 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: spacing[40],
   },
+  // 탭 위 간격은 여기 둔다. 고정되는 탭에 여백을 주면 위로 붙었을 때 그 틈으로 뒤 내용이 비친다.
   switcher: {
     marginTop: spacing[12],
+    marginBottom: spacing[16],
+    gap: spacing[8],
   },
   tabs: {
-    marginTop: spacing[16],
     backgroundColor: colors.surface,
   },
   tabBody: {
