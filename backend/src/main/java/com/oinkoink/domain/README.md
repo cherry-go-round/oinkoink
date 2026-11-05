@@ -14,6 +14,8 @@ domain/
 
 ## 책임과 구현 상태
 
+`preparation` 모듈(-379)은 직접 추가 CUSTOM의 CRUD·완료와 회원별 기한 범위 조회를 제공한다. `CustomTaskService`가 공개 application 계약이며 `housingapplication`의 공개 소유권 조회를 재사용한다. 서류·절차 구현은 이 모듈에 포함하지 않는다.
+
 | 모듈 | 담당 책임 | 주요 클래스 | 상태 |
 | --- | --- | --- | --- |
 | `member` | 회원·프로필·세대원 사실과 입력 버전, 회원 업무로서의 인증·가입·약관 동의·계정 삭제 | `Member`, `RefreshToken`, `MemberTermAgreement`, `TermType`, `AuthService`, `MemberSignupWriter`, `TermAgreementService`, `KakaoAuthClient`, `AuthController`, `MemberController`, 프로필(-281) `OnboardingProfile`·`ProfileCatalog`(domain/profile), `OnboardingService`·`ProfileQueryService`·`MemberInputVersionService`, `MemberProfileRepository`, `ProfileController` | 카카오 로그인·JWT 인증(-166), 로그인 주소 발급(-335), 회원가입·약관 동의 저장·동의 내역 조회(-167), 시연용 아이디·비밀번호 로그인(-399), 온보딩 단계 저장·완료·내 프로필 조회와 입력 버전 공통 처리(-281, ADR 0009) 구현. 추가 질문 저장·프로필 수정·항목 삭제·계정 삭제는 미구현 |
