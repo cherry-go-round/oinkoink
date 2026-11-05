@@ -50,7 +50,7 @@ from oinkoink_ai.extract.bundles import (
     SELECTION_BUNDLE_ID,
     relabel_clause_kinds,
 )
-from oinkoink_ai.extract.houses import HouseBuild, build_houses
+from oinkoink_ai.extract.houses import HouseBuild, build_houses, list_house_rents
 from oinkoink_ai.extract.jeonse import ConvertedJeonse, set_jeonse_criteria
 from oinkoink_ai.extract.notice_prep import NoticeMeta, NoticePrep, build_notice_prep
 from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction, DocExtraction
@@ -437,6 +437,8 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         version_id,
         rule_revision=source.rule_revision,
     )
+    house_rents = list_house_rents(sources, house_build.houses, prep.notice_date)
+    notice_data.rent_conditions += house_rents.rent_conditions
     result = _build_result(source, documents, clauses, prep, finished, notice_data, house_build)
     report.update(
         house_list={
@@ -446,6 +448,8 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             ),
             "unmatched_clause_ids": house_build.unmatched_clause_ids,
             "not_unit_rows": house_build.not_unit_rows,
+            "rent_conditions": len(house_rents.rent_conditions),
+            "rent_unread_clause_ids": house_rents.unread_clause_ids,
         },
         est_credits=spent,
         processing_status=str(result.notice_version[0].processing_status),

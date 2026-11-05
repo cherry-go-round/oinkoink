@@ -533,12 +533,18 @@ def test_house_list_adds_houses_without_changing_rules() -> None:
     [unit] = run.result.recruit_unit
     assert len(run.result.house) == 23
     assert {h.recruit_unit_id for h in run.result.house} == {unit.recruit_unit_id}
-    assert run.report["house_list"] == {
+    house_list = run.report["house_list"]
+    unread = house_list.pop("rent_unread_clause_ids")
+    assert house_list == {
         "houses": 23,
         "unresolved": 0,
         "unmatched_clause_ids": [],
         "not_unit_rows": 0,
+        "rent_conditions": 0,
     }
+    # 제주 시트는 금액이 두 쌍이거나 "임대조건 산정중"이라 호별 임대조건을 만들지 않는다(410)
+    assert len(unread) == 23
+    assert run.result.rent_condition == plain.result.rent_condition
     clause_ids = {c.clause_id for c in run.result.clause}
     assert all(set(h.evidence_clause_ids) <= clause_ids for h in run.result.house)
     [document] = [d for d in run.result.document if d.document_kind == DocumentKind.HOUSE_LIST]
