@@ -11,7 +11,7 @@
 
 | 파일 | 변경 |
 | --- | --- |
-| `ai/src/oinkoink_ai/extract/columns.py` | 임시 사전 대신 카탈로그에서 `USER_COLUMNS`(129개)를 만든다. `DISQUALIFICATION_COLUMNS`, `COLUMN_OPTIONS`, `MEMBER_RELATIONS` 추가 |
+| `ai/src/oinkoink_ai/extract/columns.py` | 임시 사전 대신 카탈로그에서 `USER_COLUMNS`(134개)를 만든다. `DISQUALIFICATION_COLUMNS`, `COLUMN_OPTIONS`, `MEMBER_RELATIONS` 추가 |
 | `ai/src/oinkoink_ai/extract/prompts.py` | 규칙·서류 지시 교체, `PROMPT_VERSION` 415-v4 |
 | `ai/src/oinkoink_ai/extract/llm_models.py` | 지시에 나가는 method에서 `SELF_CHECK`, 관계에서 `STEP_PARENT` 등을 뺌 |
 | `ai/src/oinkoink_ai/extract/convert.py` | 목록 밖 칸·선택지 밖 값 → 미등록, `parse_rule_condition`, `_list_option_problems`, `_mark_unknown_columns` |
@@ -27,7 +27,7 @@
 
 ## 3. 코드
 
-- **칼럼 구성:** 온보딩 25, 필요 시 공통 74, 공고 전용 7, 결격 9, 계산·근무지 14이다. 검토 후보·절차·기업, 맵·사람 행, 선택지가 비어 있는 코드 칸, 세대 합계 계산 칸 8개, 재료 없는 계산 칸 14개는 뺐다.
+- **칼럼 구성:** 온보딩 25, 필요 시 공통 78, 공고 전용 8, 결격 9, 계산·근무지 14이다. 검토 후보·절차·기업, 맵·사람 행, 선택지가 비어 있는 코드 칸, 세대 합계 계산 칸 8개, 재료 없는 계산 칸 14개는 뺐다.
 - **미등록:** 칼럼 밖 조건은 `method=UNSUPPORTED`, `NEEDS_REVIEW`다. LLM이 `SELF_CHECK`를 내거나, 목록 밖 칸·선택지 밖 값을 쓰면 변환이 같은 결과로 바꾼다. 재추출 지시에는 실패로 넣어 한 번 다시 쓰게 한다.
 - **결격:** 칼럼 키로 가른다. 결격 칸과 다른 칸이 한 규칙에 섞이면 재추출하고, 남으면 `UNRESOLVED`다. 안내 문장은 만들지 않는다(S15P31A303-392).
 - **세대 조건:** 세대의 무주택·소득·자산·자동차는 세대범위로만 쓰게 지시했다(11/05 지영 결정, S15P31A303-460). `household_member_owns_house`와 세대 합계 계산 칸은 뺐다. 표본 B08은 이 결정 전 지시(415-v1)로 불러 이 칸을 썼다.
@@ -45,11 +45,11 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `uv run pytest`(`ai/`) | 1364 passed, 38 skipped(DB 테스트) |
+| `uv run pytest`(`ai/`) | 1393 passed, 38 skipped(DB 테스트) |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
-| 엔진 변환에 새 칸 이름 전부 통과(`test_columns.py`) | 사용자 129개·세대원 12개가 바뀌지 않음 |
+| 엔진 변환에 새 칸 이름 전부 통과(`test_columns.py`) | 사용자 134개·세대원 12개가 바뀌지 않음 |
 | 지시에 옛 이름·`SELF_CHECK`가 없는지(`test_columns.py`) | 없음 |
-| 지시 글자 수 | 규칙 12,076자 → 19288자, 서류 5,278자 → 10975자, 칼럼 부분 약 7,300자 |
+| 지시 글자 수 | 규칙 12,076자 → 19,711자, 서류 5,278자 → 11,378자, 칼럼 부분 약 7,300자 |
 
 표본 재호출(415-v1 지시, 묶음당 1회, 재추출 막음, 칸 이름·결격 분리는 근거 조항과 대조). 415-v3으로는 아직 부르지 않았다:
 
@@ -76,14 +76,14 @@
   - **공고 전체 재호출:** 표본 3묶음만 불렀다. 나머지 묶음과 공주 공고, 세대범위를 쓰는 묶음(B10·B11)은 보지 못했다. 그래서 공고 단위 합치기와 소득 합산 규칙은 실제 출력으로 확인하지 못했다.
   - **판정:** S15P31A303-392·S15P31A303-416 전이라 새 규칙을 판정 응답까지 돌리지 않았다. 평가셋도 같다.
   - **DB 테스트:** 로컬 PostgreSQL이 없어 건너뛰었다.
-- 최신 기준 브랜치 반영 여부: S15P31A303-414 머지 뒤 `origin/develop`(`1ec9cec`) 위로 옮겼다.
+- 최신 기준 브랜치 반영 여부: S15P31A303-414 머지 뒤 `origin/develop`(`f4460ef`) 위로 옮겼다. S15P31A303-454가 카탈로그 선택지를 채워 칼럼이 134개가 됐다.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준:
   - 공고 전체 재호출 대상과 크레딧 확인(표본 3묶음은 끝남)
   - 공주 판정과 평가 6개 상품 확인
-  - 공고 전용 10개 중 3개(열린 질문 7번)
+  - 공고 전용 10개 중 2개(열린 질문 4번)
   - 지영님 크로스체크, 리뷰와 develop Merge
 - 선행(S15P31A303-392, S15P31A303-460, S15P31A303-416)은 develop에 들어왔다. 머지·배포 뒤 다음 05:00 배치부터 새 지시로 돈다.
 - 위험:
