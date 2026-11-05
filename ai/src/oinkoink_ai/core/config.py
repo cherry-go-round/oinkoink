@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     postgres_db: str = "oinkoink"
     postgres_user: str = "oinkoink"
     postgres_password: SecretStr | None = None
+    # 연결 상한(초). backend 배치 호출의 읽기 상한 3초 안에 503을 돌려주는 값이다(450)
+    postgres_connect_timeout_seconds: int = 2
 
     # S3(infra/s3, S15P31A303-157). 업로드는 228
     aws_region: str = "ap-northeast-2"
