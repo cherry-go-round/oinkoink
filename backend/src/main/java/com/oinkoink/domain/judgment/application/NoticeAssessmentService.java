@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +23,8 @@ import com.oinkoink.domain.judgment.infrastructure.client.JudgmentResult;
 import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeContext;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper.RecordTarget;
@@ -29,6 +32,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordR
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
+import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery;
@@ -58,6 +62,8 @@ public class NoticeAssessmentService {
     private final JudgmentTargetReader targetReader;
     private final AssessmentRecordMapper recordMapper;
     private final AssessmentRecordReuse recordReuse;
+    private final NoticeAnswerRepository noticeAnswerRepository;
+    private final QuestionResolverFactory questionResolverFactory;
     private final Clock clock;
 
     /**
@@ -66,7 +72,8 @@ public class NoticeAssessmentService {
     public NoticeAssessmentService(NoticeTrackQuery noticeTrackQuery, MemberProfileSnapshotReader profileReader,
         JudgmentRequestFactory requestFactory, JudgmentClient judgmentClient, JudgmentTargetReader targetReader,
         AssessmentRecordRepository recordRepository, AssessmentRecordMapper recordMapper,
-        ReuseKeyCalculator reuseKeyCalculator, Clock clock,
+        ReuseKeyCalculator reuseKeyCalculator, NoticeAnswerRepository noticeAnswerRepository,
+        QuestionResolverFactory questionResolverFactory, Clock clock,
         @Value("${oinkoink.judgment.engine-version}") String engineVersion) {
         this.noticeTrackQuery = noticeTrackQuery;
         this.profileReader = profileReader;
@@ -76,6 +83,8 @@ public class NoticeAssessmentService {
         this.recordMapper = recordMapper;
         this.recordReuse = new AssessmentRecordReuse(recordRepository, recordMapper, reuseKeyCalculator, clock,
             engineVersion);
+        this.noticeAnswerRepository = noticeAnswerRepository;
+        this.questionResolverFactory = questionResolverFactory;
         this.clock = clock;
     }
 
@@ -106,6 +115,21 @@ public class NoticeAssessmentService {
         };
     }
 
+    /**
+     * 지금 기준 판정 기록(A22·A23 추가 질문, -309). A1과 같은 재사용 규칙으로 찾고 판정 API를 부르지 않는다.
+     *
+     * @throws NoticeNotFoundException 없는 공고
+     */
+    public CurrentAssessment findCurrentAssessment(long memberId, String noticeId) {
+        return switch (prepare(memberId, noticeId)) {
+            case Answered answered -> new CurrentAssessment.Unavailable(answered.state());
+            case Ready target -> findReusableRecord(target)
+                .<CurrentAssessment>map(record -> new CurrentAssessment.Found(target.version().noticeId(),
+                    record.getNoticeVersionId(), record.getRuleRevision(), recordMapper.toResponse(record)))
+                .orElseGet(CurrentAssessment.NotFound::new);
+        };
+    }
+
     private AssessmentResponse judge(Ready target) {
         Optional<AssessmentRecord> reusable = findReusableRecord(target);
         if (reusable.isPresent()) {
@@ -122,9 +146,9 @@ public class NoticeAssessmentService {
                 int ruleRevision = success.response().judged() != null
                     ? success.response().judged().ruleRevision()
                     : Optional.ofNullable(target.notice().ruleRevision()).orElse(0);
-                yield createResponse(JudgmentStatus.JUDGED, Freshness.CURRENT, null, success.response(),
+                yield createResponse(target, JudgmentStatus.JUDGED, Freshness.CURRENT, null, success.response(),
                     target.version().noticeVersionId(), ruleRevision,
-                    saved.map(AssessmentRecord::getAssessmentRecordId).orElse(null), target.myTrackId());
+                    saved.map(AssessmentRecord::getAssessmentRecordId).orElse(null));
             }
             case JudgmentResult.NotReady<JudgmentDetailResponse> notReady ->
                 noticeTrackQuery.isAnalysisFailed(target.version().noticeVersionId())
@@ -157,7 +181,12 @@ public class NoticeAssessmentService {
             return new Answered(JudgmentStatus.NOT_SUPPORTED);
         }
         String myTrackId = targetReader.findMyTrackId(member.get().memberId(), version.noticeId()).orElse(null);
-        NoticeContext context = requestFactory.createNoticeContext(version.sourceNoticeVersionId(), myTrackId);
+        // 공고 전용 답은 이 공고 버전의 답만 싣는다(-309). 지워진 자녀의 답은 뺀다
+        NoticeAnswers noticeAnswers = NoticeAnswerRepository.toNoticeAnswers(
+            noticeAnswerRepository.findAnswers(member.get().memberId(), version.noticeId(), version.noticeVersionId()),
+            profile.get().members().stream().map(Member::memberId).collect(Collectors.toSet()));
+        NoticeContext context = requestFactory.createNoticeContext(version.sourceNoticeVersionId(), myTrackId,
+            noticeAnswers);
         JudgmentDetailRequest request = requestFactory.createDetailRequest(UUID.randomUUID().toString(),
             profile.get(), context);
         return new Ready(version, notice, member.get(), myTrackId, request);
@@ -168,9 +197,8 @@ public class NoticeAssessmentService {
     }
 
     private AssessmentResponse createJudged(Ready target, AssessmentRecord record) {
-        return createResponse(JudgmentStatus.JUDGED, Freshness.CURRENT, null, recordMapper.toResponse(record),
-            record.getNoticeVersionId(), record.getRuleRevision(), record.getAssessmentRecordId(),
-            target.myTrackId());
+        return createResponse(target, JudgmentStatus.JUDGED, Freshness.CURRENT, null, recordMapper.toResponse(record),
+            record.getNoticeVersionId(), record.getRuleRevision(), record.getAssessmentRecordId());
     }
 
     /**
@@ -180,26 +208,50 @@ public class NoticeAssessmentService {
         @Nullable AssessmentFailureReason reason) {
         Integer retryAfter = state == JudgmentStatus.UPDATING ? RETRY_AFTER_SECONDS : null;
         return recordReuse.findLatest(target.member().memberId(), target.version().noticeId())
-            .map(record -> createResponse(state, Freshness.PREVIOUS, reason, recordMapper.toResponse(record),
-                record.getNoticeVersionId(), record.getRuleRevision(), record.getAssessmentRecordId(),
-                target.myTrackId()))
+            .map(record -> createResponse(target, state, Freshness.PREVIOUS, reason, recordMapper.toResponse(record),
+                record.getNoticeVersionId(), record.getRuleRevision(), record.getAssessmentRecordId()))
             .orElseGet(() -> new AssessmentResponse(state, Freshness.CURRENT, retryAfter, reason, null, List.of()));
     }
 
     /**
      * 신청 구분 정보는 그 응답을 낸 공고 버전·규칙 차수에서 읽는다(이전 기록은 이전 버전).
+     * 경로 식별 칸의 질문 id도 같은 응답으로 채운다(-309).
      */
-    private AssessmentResponse createResponse(JudgmentStatus state, Freshness freshness,
+    private AssessmentResponse createResponse(Ready target, JudgmentStatus state, Freshness freshness,
         @Nullable AssessmentFailureReason reason, JudgmentDetailResponse response, long noticeVersionId,
-        int ruleRevision, @Nullable Long recordId, @Nullable String myTrackId) {
+        int ruleRevision, @Nullable Long recordId) {
+        QuestionLinks links = questionResolverFactory.createLinks(target.member().memberId(),
+            target.version().noticeId(), noticeVersionId, ruleRevision, response);
         List<AssessmentTrack> tracks = AssessmentAssembler.createTracks(response,
-            noticeTrackQuery.findTracks(noticeVersionId, ruleRevision), recordId, myTrackId);
+            noticeTrackQuery.findTracks(noticeVersionId, ruleRevision), recordId, target.myTrackId(), links);
         Integer retryAfter = state == JudgmentStatus.UPDATING ? RETRY_AFTER_SECONDS : null;
         return new AssessmentResponse(state, freshness, retryAfter, reason,
             AssessmentAssembler.chooseDefaultTrack(tracks), tracks);
     }
 
     private sealed interface Prepared permits Answered, Ready {
+    }
+
+    /**
+     * 지금 기준 판정 기록을 찾은 결과(-309).
+     */
+    public sealed interface CurrentAssessment {
+
+        /** 판정 전(NOT_EVALUATED)·판정 미지원(NOT_SUPPORTED) */
+        record Unavailable(JudgmentStatus state) implements CurrentAssessment {
+        }
+
+        /** 판정할 수 있지만 지금 기준 기록이 없다(A2로 판정) */
+        record NotFound() implements CurrentAssessment {
+        }
+
+        /**
+         * @param noticeId 공고 DB id
+         * @param noticeVersionId 기록의 공고 버전 DB id
+         */
+        record Found(long noticeId, long noticeVersionId, int ruleRevision, JudgmentDetailResponse response)
+            implements CurrentAssessment {
+        }
     }
 
     /**

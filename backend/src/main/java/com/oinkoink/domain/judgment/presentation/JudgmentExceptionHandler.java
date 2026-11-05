@@ -1,5 +1,7 @@
 package com.oinkoink.domain.judgment.presentation;
 
+import java.util.List;
+
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -9,15 +11,20 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.judgment.application.AssessmentNotFoundException;
 import com.oinkoink.domain.judgment.application.AssessmentRecordNotFoundException;
+import com.oinkoink.domain.judgment.application.GateNotAnsweredException;
 import com.oinkoink.domain.judgment.application.MemberNotFoundException;
 import com.oinkoink.domain.judgment.application.NoticeNotFoundException;
+import com.oinkoink.domain.judgment.application.QuestionNotAvailableException;
+import com.oinkoink.domain.judgment.application.QuestionNotFoundException;
 import com.oinkoink.domain.judgment.application.TrackNotAvailableException;
 import com.oinkoink.domain.judgment.application.TrackNotFoundException;
+import com.oinkoink.domain.member.application.InvalidQuestionAnswerException;
 import com.oinkoink.domain.notice.application.EvidenceSubjectNotFoundException;
 import com.oinkoink.domain.notice.application.InvalidEvidenceSubjectException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
 import com.oinkoink.global.error.ErrorCode;
+import com.oinkoink.global.error.InputError;
 import com.oinkoink.global.response.ApiResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,7 +32,8 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * 판정 업무의 예외를 HTTP 오류로 변환한다. 업무 예외를 global에 의존시키지 않는다.
  */
-@RestControllerAdvice(assignableTypes = {NoticeAssessmentController.class, AssessmentController.class})
+@RestControllerAdvice(assignableTypes = {NoticeAssessmentController.class, AssessmentController.class,
+    AdditionalQuestionController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class JudgmentExceptionHandler {
 
@@ -84,6 +92,41 @@ public class JudgmentExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleSubjectNotFound(EvidenceSubjectNotFoundException exception,
         HttpServletRequest request) {
         return notFound(ApiError.of("SUBJECT_NOT_FOUND", "근거 대상이 없습니다."), request, exception);
+    }
+
+    @ExceptionHandler(QuestionNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleQuestionNotFound(QuestionNotFoundException exception,
+        HttpServletRequest request) {
+        return notFound(ApiError.of("QUESTION_NOT_FOUND", "없는 질문입니다."), request, exception);
+    }
+
+    @ExceptionHandler(QuestionNotAvailableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleQuestionNotAvailable(QuestionNotAvailableException exception,
+        HttpServletRequest request) {
+        return respond(HttpStatus.CONFLICT, ApiError.of("QUESTION_NOT_AVAILABLE", "이 공고에서 더 묻지 않는 질문입니다."),
+            request, exception);
+    }
+
+    @ExceptionHandler(GateNotAnsweredException.class)
+    public ResponseEntity<ApiResponse<Void>> handleGateNotAnswered(GateNotAnsweredException exception,
+        HttpServletRequest request) {
+        return respond(HttpStatus.CONFLICT, ApiError.of("GATE_NOT_ANSWERED", "앞 질문에 먼저 답해 주세요."), request,
+            exception);
+    }
+
+    /**
+     * 추가 질문 답 검사 실패(A23). 입력 위치가 있으면 {@code errors[]}에 담는다. 답 값은 메시지에 넣지 않는다.
+     */
+    @ExceptionHandler(InvalidQuestionAnswerException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidAnswer(InvalidQuestionAnswerException exception,
+        HttpServletRequest request) {
+        String field = exception.getField();
+        String message = InvalidQuestionAnswerException.ANSWER_STATE_NOT_ALLOWED.equals(exception.getCode())
+            ? "이 질문에서 받을 수 없는 답입니다."
+            : "입력값을 확인해 주세요.";
+        ApiError error = new ApiError(exception.getCode(), message,
+            field == null ? List.of() : List.of(new InputError(field, exception.getMessage())));
+        return respond(HttpStatus.BAD_REQUEST, error, request, exception);
     }
 
     @ExceptionHandler(MemberNotFoundException.class)

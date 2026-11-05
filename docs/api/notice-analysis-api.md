@@ -126,6 +126,15 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - `fieldKey`는 카탈로그 식별자다. 묶음은 `co_registered_parents_monthly_income` 꼴, 따로 사는 가족은 `household_members[].monthly_income` 꼴이다.
 - 「추가 질문 구현 전 맞출 것」 5·32번을 지웠다.
 
+### 11/05 추가 질문 구현 (-309)
+
+- A22·A23을 구현했다. 「추가 질문 구현 전 맞출 것」 1·15·39~43번을 정하고 표를 지웠다. 자세한 규칙은 「A22·A23 BE 구현(-309)」이다.
+- A23은 저장한 뒤 A2와 같은 판정을 돌리고 남은 질문 ID(`remainingQuestionIds`)를 응답에 더한다(1·39번, -270 D28 유지). 판정 기록이 생기므로 시트를 닫은 뒤 A1이 404 없이 바로 결과를 준다. 판정하지 못하면 `null`이고 화면은 처음 받은 목록을 이어 묻는다.
+- REGION 값은 5자리 지역 코드다(15번, 온보딩과 같음).
+- 뒤 질문이 둘인 선행은 첫 뒤 질문을 저장하면 다음 뒤 질문을 `followUpQuestion`으로 준다(41번).
+- 공고 전용 답은 입력 버전을 올리지 않는다(37번). 판정 요청 본문이 바뀌어 그 공고만 다시 판정된다.
+- A1·A3·A4 `linkAction.questionIds`와 A3 `checkGuide`를 채운다.
+
 ### 11/05 추가 질문 API 초안 (-417)
 
 - 추가 질문 A22~A27을 더했다. 구현 전 초안이고 BE 티켓은 -309(A22·A23)와 -455(A24~A27)다.
@@ -210,8 +219,8 @@ API 이름은 용어사전의 뜻을 따른다.
 | A19 | `GET` | `/notices/{noticeId}/jeonse-estimate` | 전세임대 예상 금액 계산 (NTC-06) |
 | A20 | `GET` | `/me/home/notice-counts` | 홈 「내게 맞는 공고」 접수 예정·접수 중·마감 건수 (NTC-03) |
 | A21 | `GET` | `/me/home/schedules` | 홈 공고 일정 주간 달력 (PRE-04) |
-| A22 | `GET` | `/me/notices/{noticeId}/additional-questions` | 이 공고에서 답이 필요한 추가 질문 목록 (USR-05, 초안) |
-| A23 | `PUT` | `/me/notices/{noticeId}/additional-questions/{questionId}/answer` | 질문 하나의 답 저장 (USR-06, 초안) |
+| A22 | `GET` | `/me/notices/{noticeId}/additional-questions` | 이 공고에서 답이 필요한 추가 질문 목록 (USR-05) |
+| A23 | `PUT` | `/me/notices/{noticeId}/additional-questions/{questionId}/answer` | 질문 하나의 답 저장 (USR-06) |
 | A24 | `POST` | `/me/household-members` | 세대원 추가 (USR-06, 초안) |
 | A25 | `PUT` | `/me/household-members/{memberId}` | 세대원 수정 (USR-06, 초안) |
 | A26 | `DELETE` | `/me/household-members/{memberId}` | 세대원 삭제 (USR-06, 초안) |
@@ -398,10 +407,10 @@ A5/A8 = 공고 데이터
                        ├─ 연 질문이 더 남음 → 다음 질문으로 이어 간다
                        └─ 그 밖 → 시트를 닫는다
                        │
-              시트가 닫히면 A1 → (404면 A2) → A3 / A4 다시 조회
+              시트가 닫히면 A1 → A3 / A4 다시 조회 (A23이 다시 판정해 두어 보통 404가 없다)
 ```
 
-입구 카드는 FE가 `applyTrackIds`로 보고 있는 신청 구분의 질문만 거르고, 버튼은 그 질문을 `order` 순서로 이어서 묻는다. 저장 뒤 A22를 다시 부르지 않고 처음 받은 목록을 쓴다.
+입구 카드는 FE가 `applyTrackIds`로 보고 있는 신청 구분의 질문만 거르고, 버튼은 그 질문을 `order` 순서로 이어서 묻는다. 저장 뒤 A22를 다시 부르지 않는다. A23 응답의 `remainingQuestionIds`가 있으면 그 목록에 남은 질문만 이어 묻고, `null`이면 처음 받은 목록을 쓴다.
 
 줄의 `입력하기`는 그 줄의 질문만 연다(Figma `783:1187` 「그 질문 하나만」). 예외는 둘이다. 선행 질문에 「네」로 답하면 뒤 질문이 이어지고, `questionIds`가 여럿이면(따로 사는 부모 두 명) 차례로 묻는다.
 
@@ -3056,7 +3065,7 @@ GET /me/home/schedules?from={YYYY-MM-DD}&to={YYYY-MM-DD}
 
 ---
 
-> **추가 질문** · 공고별 추가 질문 조회, 답 저장, 세대원 카드를 다룬다. **초안이다. BE 답(11/05)을 반영했고, 아직 정하는 항목은 「추가 질문 구현 전 맞출 것」에 있다.** 기준: 2026-11-05 Figma 추가 질문, 질문 116개(검토 후보 7개 제외), 컬럼 카탈로그 상세 정리본 최종본(컬럼 200개), -392 11/04 결정. 범위 밖: 프로필 저장·조회(-281), 직접 확인할 사항(-418). 호출 흐름은 맨 앞 빠른 탐색에 있다
+> **추가 질문** · 공고별 추가 질문 조회, 답 저장, 세대원 카드를 다룬다. **A22·A23은 구현했다(-309, 「A22·A23 BE 구현(-309)」). A24~A27은 -455에서 구현했다.** 기준: 2026-11-05 Figma 추가 질문, 질문 116개(검토 후보 7개 제외), 컬럼 카탈로그 상세 정리본 최종본(컬럼 200개), -392 11/04 결정. 범위 밖: 프로필 저장·조회(-281), 직접 확인할 사항(-418). 호출 흐름은 맨 앞 빠른 탐색에 있다
 
 ## A22 추가 질문 목록
 
@@ -3240,8 +3249,8 @@ PUT /me/notices/{noticeId}/additional-questions/{questionId}/answer
 - 저장 위치는 서버가 질문의 `saveScope`로 정한다.
   - `PROFILE`: 프로필·세대원에 저장하고 다른 공고에서 다시 쓴다. BE는 그 칸의 출처를 「공고에서 답함」으로 남긴다(저장 구조 제안의 표별 `notice_answered_keys`). 출처는 -281 조회가 보여 주고, 이 API는 내려 주지 않는다.
   - `NOTICE_ONLY`: 회원·공고 ID·공고 버전·규칙 ID·칼럼 키·답·답 시각으로 저장하고 그 공고 버전에만 쓴다. 규칙 ID는 서버가 물을 칸의 `rule_ids`로 채우므로 FE가 보내지 않는다.
-- 공통 답은 값이 바뀔 때만 입력 버전을 올린다.
-- 재판정은 하지 않는다(아래 「추가 질문 구현 전 맞출 것」). 답이 바뀌면 다음 A1이 `404`를 내고 FE가 A2를 부른다.
+- 공통 답은 값이 바뀔 때만 입력 버전을 올린다. 공고 전용 답은 올리지 않는다(판정 요청 본문이 바뀌어 그 공고만 다시 판정된다).
+- 저장한 뒤 A2와 같은 판정을 돌려 남은 질문을 알려 준다(-270 D28). 판정이 실패해도 저장은 성공이다.
 
 ### Request
 
@@ -3287,7 +3296,7 @@ PUT /me/notices/{noticeId}/additional-questions/{questionId}/answer
 | `YES_NO` | T3 | `true` / `false` |
 | `SINGLE_CHOICE` | T4 | 선택지 코드 |
 | `MULTI_CHOICE` | T5 | 선택지 코드 배열 |
-| `REGION` | T6 | 칸마다 지역 이름 문자열(`"경기도"`, `"경기도 의정부시"`) |
+| `REGION` | T6 | 칸마다 5자리 지역 코드(`"41000"`, `"41150"`). 온보딩 저장과 같다(-309) |
 | `LIST` | T7 | 항목 배열 |
 | `AMOUNT` | T9 | 원 단위 정수 |
 
@@ -3300,8 +3309,8 @@ T8 「자녀별 확인」은 입력 형식이 아니다. `YES_NO`·`DATE` 질문
 ```json
 {
   "answers": [
-    { "fieldKey": "workplace_sido", "subjectId": "SELF", "answerState": "ANSWERED", "value": "경기도" },
-    { "fieldKey": "workplace_sigungu", "subjectId": "SELF", "answerState": "ANSWERED", "value": "경기도 의정부시" }
+    { "fieldKey": "workplace_sido", "subjectId": "SELF", "answerState": "ANSWERED", "value": "41000" },
+    { "fieldKey": "workplace_sigungu", "subjectId": "SELF", "answerState": "ANSWERED", "value": "41150" }
   ]
 }
 ```
@@ -3362,16 +3371,18 @@ T8 「자녀별 확인」은 입력 형식이 아니다. `YES_NO`·`DATE` 질문
 ```json
 {
   "savedQuestionId": "Q06-1p",
-  "followUpQuestion": null
+  "followUpQuestion": null,
+  "remainingQuestionIds": ["Q01-1"]
 }
 ```
 
 | 필드 | 설명 |
 | --- | --- |
 | `savedQuestionId` | 저장한 질문 |
-| `followUpQuestion` | 방금 답으로 열린 뒤 질문. 모양은 A22 `questions[]` 한 건과 같다. 없으면 `null`. 여러 개면 첫 질문이다 |
+| `followUpQuestion` | 방금 답으로 열린 뒤 질문. 모양은 A22 `questions[]` 한 건과 같다. 없으면 `null`. 여러 개면 아직 답 없는 첫 질문이고, 그 뒤 질문을 저장하면 다음 뒤 질문이 온다(Q12-1·Q15-8p·Q16-6) |
+| `remainingQuestionIds` | 저장한 뒤 다시 판정한 남은 질문 ID, 엔진 순서. 저장한 질문은 뺀다. 판정하지 못했으면(분석 중·실패) `null` |
 
-`followUpQuestion`이 없으면 FE는 A22에서 받은 `questionIds`의 다음 질문을 묻고, 남은 질문이 없으면 시트를 닫는다. 저장 뒤에는 A22가 `404`를 낼 수 있으므로, 시트를 닫은 뒤 A1부터 다시 부른다.
+`followUpQuestion`이 없으면 FE는 이어 묻던 질문 중 `remainingQuestionIds`에 남은 다음 질문을 묻고(`null`이면 처음 받은 목록의 다음 질문), 남은 질문이 없으면 시트를 닫는다. 시트를 닫은 뒤 A1부터 다시 부른다.
 
 ## 선행 질문
 
@@ -3564,7 +3575,7 @@ POST /me/children
 - `isComplete`는 두 칸 모두 `NOT_ANSWERED`가 아니면 `true`다.
 - 없는 `memberId`, 남의 세대원, 숫자가 아닌 id, 자녀 행 id는 404 `MEMBER_NOT_FOUND`다.
 - 입력 버전: A24·A26·A27은 +1, A25는 값이 바뀔 때만 +1이다.
-- A26은 행과 그 행에 저장한 답을 지운다. 사람별 공고 전용 답은 아직 저장 모양이 없어(-309) 지울 것이 없다. -309가 모양을 정할 때 함께 지운다.
+- A26은 행과 그 행에 저장한 답을 지운다. 사람별 공고 전용 칸은 자녀 칸(`children[].is_enrolled_seoha_elementary`)뿐이고 A26은 세대원 행만 지우므로 지울 공고 전용 답이 없다(-309). 자녀 행이 지워지면 판정 요청을 만들 때 없는 사람의 답을 뺀다.
 - A27은 4-1 「자녀가 있나요?」가 「예」가 아니면 「예」로 바꾼다. 그대로 두면 다음 온보딩 4단계 저장이 자녀 목록을 비운다. 자녀 `label`은 등록 순서로 「자녀 n」이다.
 - 온보딩 4단계에서 자녀 목록을 다시 저장하면 생년월일이 같은 자녀(쌍둥이는 등록 순서)의 행을 그대로 두고 같은 세대 칸만 고친다. 그래서 남은 자녀의 `subjectId`와 자녀별 답이 이어진다. 생년월일을 고치면 다른 자녀로 본다.
 
@@ -3594,7 +3605,7 @@ POST /me/children
 5. 카탈로그 질문이 없는 칸은 빠진다. 다 빠지면 `{ "type": "INPUT", "questionIds": [] }`이고, FE는 `입력하기` 없이 「정보 필요」로 보여 준다.
 6. 모름 조건은 모름으로 답한 칸의 질문을 넣는다. 칸 이름은 엔진이 낸다(-414).
 
-A3 `checkGuide`는 지금 `null`이다. 질문의 `checkGuide`와 같은 출처로 채우면 된다.
+A3 `checkGuide`는 첫 질문의 `checkGuide`다(-309). 질문이 없으면 `null`이다.
 
 ## 추가 질문 주요 오류
 
@@ -3616,19 +3627,25 @@ A3 `checkGuide`는 지금 `null`이다. 질문의 `checkGuide`와 같은 출처�
 
 정상 응답으로 다루는 것: 온보딩 전 `NOT_EVALUATED`(A22 `200`), 판정 미지원 `NOT_SUPPORTED`(A22 `200`).
 
-### 추가 질문 구현 전 맞출 것
+### A22·A23 BE 구현(-309)
 
-BE가 아직 정하는 중이고 화면이나 API 모양에 영향이 있는 항목이다(11/05 BE 답 기준). 정해지면 본문을 고치고 이 표에서 지운다.
+초안의 「추가 질문 구현 전 맞출 것」 표 항목은 모두 정했다(-309 계획서 D1~D10). 계약에 영향이 있는 규칙만 적는다.
 
-| # | 정할 것 | 지금 방향 | 티켓 |
-| --- | --- | --- | --- |
-| 1 | A23 안에서 재판정을 돌릴지 | 초안은 돌리지 않는다. -270 D28은 답마다 재판정해 낮은 순위 질문을 뺀다. BE 추천은 D28 유지이고, A23 응답에 남은 질문 ID가 더해질 수 있다 | -309 |
-| 15 | REGION 값 표기 | 초안은 이름 문자열이고 온보딩 저장은 5자리 코드다. BE 추천은 코드로 통일이고, 엔진 변환은 BE가 한다 | -309, -402 |
-| 39 | 입구 카드로 이어 묻는 시트에서 앞 답으로 필요 없어진 질문을 뺄지 | 1번과 같이 정한다 | -309 |
-| 40 | 대상이 아닌 사람에게 질문이 나오는지 | 카탈로그에 `shown_when`이 없는 칸이 있다. 공고 지역에 안 사는 사람의 `residence_start_date`·`sido_residence_start_date`, 등록 장애인이 아닌 사람의 `disability_severity`·`is_severely_disabled_employment_act`·`resides_in_disability_facility`다. 물을 칸으로 나오면 답할 선택지가 모름뿐이다. 나온다면 `shown_when`을 넣을지 정한다 | -309 |
-| 41 | 뒤 질문이 둘인 선행의 두 번째 질문을 여는 방식 | Q12-1, Q15-8p, Q16-6이 해당한다. A23 `followUpQuestion`은 첫 질문까지만 정했다 | -309 |
-| 42 | 태아에게 자녀별 질문을 묻는지 | Q19-1처럼 자녀별 질문의 `subjects[]`에 태아를 넣을지 정한다. A27로 더한 태아도 같다 | -309 |
-| 43 | 입력값 범위를 A22로 내려 줄지 | `fields[]`에 최솟값·최댓값이 없다. FE는 미래 날짜, 자릿수, 순위 1 이상만 막고 나머지는 `VALIDATION_FAILED`에 맡긴다 | -309 |
+- 경로는 `/api/me/notices/{noticeId}/additional-questions`, `/api/me/notices/{noticeId}/additional-questions/{questionId}/answer`다.
+- 질문 정의는 서버가 켜질 때 카탈로그 파일(BE 복사본) `questions[]`에서 읽는다. 질문이 가리키는 칼럼이 없으면 서버가 시작하지 않는다.
+- 질문 ID: 본인·배우자 질문과 자녀별 질문은 코드(`Q06-1`, `Q19-1`), 같은 등본 묶음은 `{코드}:parents-together`·`{코드}:members-together`, 따로 사는 가족은 `{코드}:{memberId}`다. 자녀별 질문은 질문 하나에 엔진이 물은 자녀를 `subjects[]`로 담는다(42번: 태아도 엔진이 물으면 나온다).
+- 칼럼 없는 선행(`…p`)의 `fields[0].fieldKey`는 질문 코드다(`Q06-1p`). A23에 그대로 보낸다. 값은 예/아니오이고 저장하지 않는다.
+- 모름 칸: 엔진은 모름 칸을 물을 칸으로 내지 않고 조건의 모름 칸(`unknown_fields`)으로 낸다. `questionIds`로 부르면 이 칸의 질문도 준다. A3에서 사유가 `USER_UNKNOWN`인 `NEEDS_REVIEW` 줄의 `linkAction`은 이 질문을 연다.
+- 이유 문구의 `{판정 조건}`은 그 칸을 부른 첫 규칙의 조건 이름(A3 `sourceLabel`)이고, 없으면 「이 공고의 조건」이다. `{시·도}`·`{공고 시·군}`·`{공고 지역}`은 공고 모집단위 지역 이름이고, 전국이거나 모르면 「공고 지역」이다.
+- 표시 조건 `EQ_NOTICE_REGION`은 회원 지역 코드와 공고 지역 코드를 비교한다. 공고 지역이 전국이거나 모르면 거르지 않는다.
+- 선택지: 칼럼 선택지는 `answerState: ANSWERED`, `exclusive: false`다. 특수 답(부모 수급 자격 「해당 없음」)은 코드 `NONE`, `exclusive: true`이고 저장할 때 카탈로그 값(빈 목록)으로 바뀐다.
+- 값 검사(43번): 범위는 A22로 내리지 않는다. 서버는 형식과 공통 범위(금액·정수 0 이상, 순위 1 이상, 날짜는 오늘 이전, 기간은 시작 ≤ 끝)만 보고 `VALIDATION_FAILED`(`errors[].field`는 `answers[0].value` 꼴)를 낸다. 지역은 5자리 코드다.
+- 상태: `UNKNOWN`은 `allowUnknown` 질문만, `NOT_APPLICABLE`은 칼럼에 해당 없음 특수 답이 있을 때만 받는다. `NOT_ANSWERED`는 `ANSWER_STATE_NOT_ALLOWED`다.
+- 뒤 칸 상태: 앞 칸 답이 바뀌면 같은 사람의 뒤 칸을 서버가 다시 계산한다(「선행 질문」 표). 칼럼의 노출 조건과 칼럼 있는 선행의 `opens_on`을 함께 쓴다. 온보딩 칸은 바꾸지 않는다.
+- 출처 키: 공고 화면에서 답한 칼럼을 그 표(자녀·세대원은 그 행)의 `notice_answered_keys`에 중복 없이 넣고, 뒤 칸 계산으로 `NOT_ANSWERED`가 된 칼럼은 뺀다. 추가 정보·체크리스트 행이 없으면 만든다.
+- 공고 전용 답(14번): 공고별 응답 행(`notice_specific_response`, 회원·공고당 한 행)의 `answers_json`에 `{noticeVersionId, items[{fieldKey, personId, ruleIds, answerState, value, answeredAt}]}`로 저장한다. 규칙 ID는 지금 판정의 물을 칸·모름 칸에서 서버가 채운다. 지금 판정이 그 칸을 묻지 않으면 `409 QUESTION_NOT_AVAILABLE`이다. 정정으로 공고 버전이 바뀌면 이어 쓰지 않고 다시 묻는다. 판정 요청에는 그 공고 버전의 답만 공고별 칸(`notice_answers`)으로 싣고, 자녀 답은 `members[]`에 칸 이름에서 `children[].`을 떼어 싣는다.
+- 묶음 질문(`parents-together`·`members-together`)은 같은 등본 「예」인 그 관계 세대원 행이 있을 때만 받는다. 없으면 `404 QUESTION_NOT_FOUND`다. 따로 사는 가족 질문은 같은 등본 「예」가 아닌 세대원 행만 받는다.
+- 로그에는 질문 ID·칼럼 키만 남기고 답 값은 남기지 않는다(18번).
 
 ---
 

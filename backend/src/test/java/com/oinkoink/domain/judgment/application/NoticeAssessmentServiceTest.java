@@ -41,6 +41,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
+import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery;
@@ -71,6 +72,12 @@ class NoticeAssessmentServiceTest {
     private NoticeTrackQuery noticeTrackQuery;
 
     @Autowired
+    private NoticeAnswerRepository noticeAnswerRepository;
+
+    @Autowired
+    private QuestionResolverFactory questionResolverFactory;
+
+    @Autowired
     private JudgmentTargetReader targetReader;
 
     @Autowired
@@ -94,7 +101,8 @@ class NoticeAssessmentServiceTest {
         Clock clock = TestClocks.fixedAt(OCT_26);
         service = new NoticeAssessmentService(noticeTrackQuery, profileReader,
             new JudgmentRequestFactory(clock), judgmentClient, targetReader, recordRepository,
-            new AssessmentRecordMapper(), new ReuseKeyCalculator(), clock, "0.1.0");
+            new AssessmentRecordMapper(), new ReuseKeyCalculator(), noticeAnswerRepository,
+            questionResolverFactory, clock, "0.1.0");
     }
 
     @Test

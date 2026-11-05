@@ -48,8 +48,12 @@ class OpenApiDocumentationTest {
         // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252) + 신청 기록 입력 정보(B9 -241)
         // + 온보딩 저장·완료·내 프로필 3개(U1~U3 -281)
         // + 내 신청 일정 달력(-254) + 공고 상세 중복신청 안내(B14 -377)
-        // + 세대원 추가·수정·삭제(경로 2개)·자녀 추가(A24~A27 -455)
-        assertThat(paths.size()).isEqualTo(43);
+        // + 세대원 추가·수정·삭제(경로 2개)·자녀 추가(A24~A27 -455) + 추가 질문 목록·답 저장(A22·A23 -309)
+        assertThat(paths.size()).isEqualTo(45);
+        assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions").path("get").path("summary")
+            .asString()).isEqualTo("추가 질문 목록(A22)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions/{questionId}/answer").has("put"))
+            .isTrue();
         assertThat(paths.path("/api/me/household-members").path("post").path("summary").asString())
             .isEqualTo("세대원 추가(A24)");
         assertThat(paths.path("/api/me/household-members/{memberId}").has("put")).isTrue();

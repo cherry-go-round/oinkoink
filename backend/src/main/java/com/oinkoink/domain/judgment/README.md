@@ -6,13 +6,13 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 | 패키지 | 내용 |
 | --- | --- |
-| `presentation/` | `NoticeAssessmentApi`(A1·A2·A6)·`AssessmentApi`(A3·A4·A7): HTTP 계약·입력 검증·Swagger 문서. `NoticeAssessmentExamples`·`AssessmentExamples`: 문서 JSON 예시. `NoticeAssessmentController`·`AssessmentController`: application 호출·성공 응답 래핑. `MyTrackRequest`: A6 요청 본문. `JudgmentExceptionHandler`: 공고·판정 기록·신청 구분 부재의 404, 정정으로 없어진 신청 구분의 409, 회원 행 없음의 401과 최종 로그 |
-| `application/` | `NoticeJudgmentService`: 기존 공고 버전 판정 흐름(HTTP 경로 없음, 아래)과 다건 조회. `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: 둘이 같이 쓰는 기록 재사용·저장. `AssessmentConditionService`: A3(-251). `AssessmentRankingService`·`RankingAssembler`: A4(-356). `MyTrackService`: A6(-358)와 내 신청 구분 읽기(신청 기록 B9 -241). `AssessmentEvidenceService`: A7(-301, 근거 id 고르기, 조립은 공고 모듈). `RentApplicabilityService`: 공고 모듈 A17이 부르는 임대조건 해당 여부(-299). `AssessmentId`·`AssessmentRecordLookup`: assessmentId 만들기·나누기와 본인 기록 찾기(A3·A4·A7 공용). `ConditionAssembler`: 명세 A3 조립. `NoticeVersionNotFoundException`·`NoticeNotFoundException`·`AssessmentNotFoundException`·`AssessmentRecordNotFoundException`·`TrackNotFoundException`: 404 계약. `TrackNotAvailableException`: 409, `MemberNotFoundException`: 401(A6). `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 기존 화면용 결과 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음) |
-| `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: 기존 결과와 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과. `ConditionsResponse`, `AssessmentCondition`: A3 결과. `RankingResponse`: A4 결과. `MyTrackResponse`: A6 결과 |
+| `presentation/` | `NoticeAssessmentApi`(A1·A2·A6)·`AssessmentApi`(A3·A4·A7): HTTP 계약·입력 검증·Swagger 문서. `NoticeAssessmentExamples`·`AssessmentExamples`: 문서 JSON 예시. `NoticeAssessmentController`·`AssessmentController`: application 호출·성공 응답 래핑. `MyTrackRequest`: A6 요청 본문. `AdditionalQuestionApi`·`AdditionalQuestionController`·`AnswerSaveRequest`: 추가 질문 A22·A23(-309). `JudgmentExceptionHandler`: 공고·판정 기록·신청 구분·질문 부재의 404, 정정으로 없어진 신청 구분·더 묻지 않는 질문·선행 답 없음의 409, 추가 질문 답 검사의 400, 회원 행 없음의 401과 최종 로그 |
+| `application/` | `NoticeJudgmentService`: 기존 공고 버전 판정 흐름(HTTP 경로 없음, 아래)과 다건 조회. `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: 둘이 같이 쓰는 기록 재사용·저장. `AssessmentConditionService`: A3(-251). `AssessmentRankingService`·`RankingAssembler`: A4(-356). `MyTrackService`: A6(-358)와 내 신청 구분 읽기(신청 기록 B9 -241). `AssessmentEvidenceService`: A7(-301, 근거 id 고르기, 조립은 공고 모듈). `RentApplicabilityService`: 공고 모듈 A17이 부르는 임대조건 해당 여부(-299). `AssessmentId`·`AssessmentRecordLookup`: assessmentId 만들기·나누기와 본인 기록 찾기(A3·A4·A7 공용). `ConditionAssembler`: 명세 A3 조립. `NoticeVersionNotFoundException`·`NoticeNotFoundException`·`AssessmentNotFoundException`·`AssessmentRecordNotFoundException`·`TrackNotFoundException`: 404 계약. `TrackNotAvailableException`: 409, `MemberNotFoundException`: 401(A6). `TrackJudgmentAssembler`·`AskFieldLabeler`·`JudgmentPhrases`: 기존 화면용 결과 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음). `AdditionalQuestionService`: A22·A23(-309). `QuestionResolver`·`QuestionResolverFactory`: 물을 칸 → 질문 인스턴스(A22·A23·linkAction 공용). `QuestionLinks`: `linkAction.questionIds`·A3 `checkGuide` 채우기. `QuestionNotFoundException`: 404, `QuestionNotAvailableException`·`GateNotAnsweredException`: 409 |
+| `application/dto/response/` | `NoticeJudgmentResponse`, `NoticeJudgmentSummary`, `TrackJudgment`, `TrackView`, `ConditionLine`, `JudgmentStatus`, `JudgmentFailureReason`: 기존 결과와 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과. `ConditionsResponse`, `AssessmentCondition`: A3 결과. `RankingResponse`: A4 결과. `MyTrackResponse`: A6 결과. `AdditionalQuestionsResponse`, `AdditionalQuestion`, `AnswerSaveResponse`: A22·A23 결과 |
 | `domain/entity/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
 | `infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
 | `infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
-| `infrastructure/persistence/` | `AssessmentRecordRepository`, `JudgmentTargetReader`: 저장·조회. `MyTrackWriter`: 공고별 응답의 내 신청 구분 저장(A6). `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
+| `infrastructure/persistence/` | `AssessmentRecordRepository`, `JudgmentTargetReader`: 저장·조회. `MyTrackWriter`: 공고별 응답의 내 신청 구분 저장(A6). `NoticeAnswerRepository`: 같은 행 `answers_json`의 공고 전용 답 저장·읽기와 판정 요청 칸 변환(-309). `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
 | `infrastructure/profile/` | `MemberProfileSnapshotReader`: 회원 저장 프로필(B1, member 모듈 `MemberProfileQuery`) → 판정 요청 사람 스냅샷(-402) |
 | `infrastructure/config/` | `JudgmentClientProperties`, `JudgmentClientConfig`: 판정 전용 설정과 Bean 등록 |
 
@@ -47,7 +47,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 - `person` = 프로필 그대로. 값 있음 / 모름(`unknown_fields`) / 해당 없음(`not_applicable_fields`, -414) / 미입력(키 없음)을 섞지 않는다. 0은 값이다
 - 세대원은 사람별 `members`. 신청자 유형 값은 보내지 않는다
-- 이 공고에서 답한 공고 전용 칸은 공고 칸 `notice_answers`(`NoticeAnswers`: facts·unknown_fields·not_applicable_fields·세대원별 members, -392 D3)로 보낸다. 엔진이 그 공고 판정에서만 사람 스냅샷 위에 덮어 읽는다. 상세는 요청 칸, 묶음은 `items[]`마다다. 저장 API(-309) 전에는 빈 값이다
+- 이 공고에서 답한 공고 전용 칸은 공고 칸 `notice_answers`(`NoticeAnswers`: facts·unknown_fields·not_applicable_fields·세대원별 members, -392 D3)로 보낸다. 엔진이 그 공고 판정에서만 사람 스냅샷 위에 덮어 읽는다. 상세는 요청 칸, 묶음은 `items[]`마다다. 그 공고 버전에서 답한 것만 싣는다(-309, 아래 「추가 질문」)
 - 자가 확인 답(`self_check_answers`)은 없어졌다(-392). 결격 규칙은 엔진이 경로별 `check_guides[]`(직접 확인할 사항)로 낸다
 - `judge_date`는 서울 날짜
 
@@ -67,7 +67,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | `person.profile_version` | `member.input_version` |
 | `person.history` | `member.history_awareness`(`HAS_HISTORY` → `HAS`), `records`는 빈 목록(-242 전) |
 | 계산 항목 | 저장하지 않아 보내지 않는다. 엔진이 재료로 계산한다(-416). 그 전까지 계산 칸을 읽는 조건은 입력 필요다 |
-| 공고별 칸 | 내 신청 구분(A6)만 싣는다. 신청 상태·제출 단계·선택값·공고 전용 답은 저장 API가 생기면 연결한다(`JudgmentRequestFactory.createNoticeContext`) |
+| 공고별 칸 | 내 신청 구분(A6)과 이 공고 버전의 공고 전용 답(-309)을 싣는다. 신청 상태·제출 단계·선택값은 저장 API가 생기면 연결한다(`JudgmentRequestFactory.createNoticeContext`) |
 
 ## 공고 판정 조회·실행 API (A1·A2, -355)
 
@@ -94,7 +94,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - `scope`: `scope_unit`이 RANK면 순위 조건, 그 밖(없음·TIER·OTHER)은 `COMMON`(명세·FE에 TIER 칸이 아직 없음)
 - `itemCode` = 판정 응답 `topic_code`(-284). 그 이전 기록이면 null
 - `causeMembers`·`missingFields`의 관계는 기록을 만든 판정 요청의 세대원으로 되돌린다. 요청에 없는 id면 `HOUSEHOLD_MEMBER`, `M1.칸`처럼 앞부분이 세대원 id가 아니면 본인 칸(`relation: null`)
-- `linkAction`: NEEDS_INPUT이면 `INPUT`(질문 id는 -309), 그 밖은 `VIEW_EVIDENCE`. `checkGuide`는 null(-352)
+- `linkAction`: NEEDS_INPUT이면 빠진 칸, 사유 USER_UNKNOWN의 NEEDS_REVIEW면 모름 칸의 질문 id로 `INPUT`(-309, `QuestionLinks`), 그 밖은 `VIEW_EVIDENCE`. `checkGuide`는 첫 질문의 「어디서 확인하나요?」, 질문이 없으면 null
 - `basis`: 공고일·정정 여부는 기록의 공고 버전, `latestNoticeDate`는 그 버전이 현재 버전이 아닐 때 현재 버전 공고일, `profileUpdatedAt`은 `member.profile_updated_at`
 - `rankGroups`: `scope_units` 중 RANK, `isBest` = `best_scope_unit`
 
@@ -172,6 +172,15 @@ DB에서 해당 회원의 카카오 subject를 조회해 같은 임시 프로필
 - 353부터 `tracksSummary[].idStatus`는 상세와 같은 네 식별 상태를 선택 칸으로 제공한다.
   Python의 `tracks_summary[].id_status`를 그대로 옮기며 기존 칸이 없는 응답도 받는다.
   공고 목록은 이 값으로 유형 칩의 사용자 해당 여부를 계산하고 자격 결과로 유형을 추정하지 않는다.
+
+## 추가 질문 API (A22·A23, -309)
+
+`GET /api/me/notices/{noticeId}/additional-questions`, `PUT /api/me/notices/{noticeId}/additional-questions/{questionId}/answer`. 계약은 명세 A22·A23과 「A22·A23 BE 구현(-309)」.
+
+- 질문 정의는 member 모듈 `QuestionCatalog`(카탈로그 `questions[]`, 서버 시작 때 읽음)다. `QuestionResolver`가 지금 기준 판정 기록의 공고 단위 물을 칸(`FIELD`·`MEMBER_FIELD`)을 질문 인스턴스로 바꾸고, A1·A3·A4 `linkAction.questionIds`도 같은 계산기로 채운다. 판정 기록을 고르는 규칙은 A1과 같다(`NoticeAssessmentService.findCurrentAssessment`)
+- 공통 답(`PROFILE`)은 member 모듈 공개 쓰기 `ProfileAnswerWriter`가 프로필 표·자녀·세대원 행에 저장한다(뒤 칸 상태·출처 키·입력 버전 포함). 값 검사는 `QuestionAnswerConverter`
+- 공고 전용 답(`NOTICE_ONLY`)은 `NoticeAnswerRepository`가 `notice_specific_response.answers_json`에 공고 버전과 함께 저장한다. 입력 버전은 올리지 않는다(-309 D5). 재사용 키에 판정 요청 본문이 들어가므로 그 공고만 다시 판정된다
+- A23은 저장한 뒤 A2(`createAssessment`)로 다시 판정해 남은 질문 id를 준다(-309 D1). 저장과 판정은 트랜잭션을 나눈다(판정 API 호출 동안 DB 잠금 없음). 판정이 실패해도 저장은 성공이다
 
 ## 판정 기록·재사용 (-236)
 

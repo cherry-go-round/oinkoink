@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * 이 공고에서 답한 공고 전용 칸(-392 D3). 사람 스냅샷({@link Person})과 같은 꼴이고, 엔진이 이 공고를
  * 판정할 때만 사람 스냅샷 위에 덮어 읽는다. 값 타입은 칸 타입 그대로다(불·정수·문자·날짜·목록).
- * 저장 위치(회원·공고 버전·규칙 id별 답)는 -309에서 정한다. 그 전에는 늘 빈 값이다.
+ * 저장 위치는 공고별 응답 행의 {@code answers_json}이다(-309 D2, {@code NoticeAnswerRepository}).
  *
  * @param members 자녀·세대원별 답. member_id는 판정 요청의 세대원 id(행 id)다
  */

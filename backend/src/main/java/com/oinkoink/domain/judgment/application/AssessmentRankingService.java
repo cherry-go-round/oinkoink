@@ -22,10 +22,13 @@ public class AssessmentRankingService {
 
     private final AssessmentRecordLookup recordLookup;
     private final NoticeTrackQuery noticeTrackQuery;
+    private final QuestionResolverFactory questionResolverFactory;
 
-    public AssessmentRankingService(AssessmentRecordLookup recordLookup, NoticeTrackQuery noticeTrackQuery) {
+    public AssessmentRankingService(AssessmentRecordLookup recordLookup, NoticeTrackQuery noticeTrackQuery,
+        QuestionResolverFactory questionResolverFactory) {
         this.recordLookup = recordLookup;
         this.noticeTrackQuery = noticeTrackQuery;
+        this.questionResolverFactory = questionResolverFactory;
     }
 
     /**
@@ -42,6 +45,8 @@ public class AssessmentRankingService {
             .collect(Collectors.toMap(PointsRule::ruleId, Function.identity(), (first, second) -> first));
         return new RankingResponse(found.id().format(),
             RankingAssembler.createRank(found.track(), found.request()),
-            PointsAssembler.createPoints(found.track(), found.request(), docLabels, pointsRules));
+            PointsAssembler.createPoints(found.track(), found.request(), docLabels, pointsRules,
+                questionResolverFactory.createLinks(memberId, found.record().getNoticeId(),
+                    found.record().getNoticeVersionId(), found.record().getRuleRevision(), found.response())));
     }
 }
