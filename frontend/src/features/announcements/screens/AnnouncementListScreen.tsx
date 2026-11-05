@@ -26,16 +26,20 @@ import { getAsOfDate } from '../receipt';
 import type { AnnouncementFilters, AnnouncementStatusTab } from '../types';
 
 interface AnnouncementListScreenProps {
-  initialTab: AnnouncementStatusTab;
+  /** 지금 탭. 라우트 파라미터가 원본이라 홈에서 다른 칸을 눌러 들어와도 그 탭이 된다. */
+  statusTab: AnnouncementStatusTab;
+  onStatusTabChange: (tab: AnnouncementStatusTab) => void;
 }
 
 /**
  * 공고 목록(01). Figma '06 최종 Wireframes' 공고 목록 모음(`349:109`).
  * A11로 20건씩 불러오고, 목록 끝에 닿으면 다음 쪽을 붙인다.
  */
-export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenProps) {
+export function AnnouncementListScreen({
+  statusTab,
+  onStatusTabChange,
+}: AnnouncementListScreenProps) {
   const insets = useSafeAreaInsets();
-  const [statusTab, setStatusTab] = useState(initialTab);
   // 지역은 홈과 같은 기기 저장 관심 지역을 쓰고, 나머지 필터는 이 화면 안에서만 바뀐다.
   // TODO: 상세 필터를 기기에 저장해 앱을 다시 켜도 유지한다.
   const [detailFilters, setDetailFilters] = useState<AnnouncementFilters>(initialFilters);
@@ -77,7 +81,7 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
   const emptyState = getEmptyState({
     statusTab,
     hasDetailFilter: hasDetailFilters(filters),
-    onTabChange: setStatusTab,
+    onTabChange: onStatusTabChange,
     onRegionChangePress: handleRegionSheetOpen,
     onFilterReset: () => setDetailFilters((previous) => clearDetailFilters(previous)),
   });
@@ -91,7 +95,7 @@ export function AnnouncementListScreen({ initialTab }: AnnouncementListScreenPro
           <Image source={require('@/assets/icons/search.svg')} style={styles.icon} />
         </Pressable>
       </View>
-      <StatusTabs activeTab={statusTab} onTabChange={setStatusTab} />
+      <StatusTabs activeTab={statusTab} onTabChange={onStatusTabChange} />
 
       <FlatList
         style={styles.scroll}

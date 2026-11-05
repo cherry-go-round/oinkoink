@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -92,6 +92,7 @@ export function HomeScreen() {
   const countsError = getShownError(countsQuery);
 
   // 공고 일정(A21). 받은 기간 밖의 주로 넘기면 그 주부터 4주를 다시 부른다.
+  // 다시 부르는 동안에는 이전 일정을 두어 달력이 사라지지 않게 한다(보던 주가 처음으로 돌아가지 않게).
   const baseToday = isMockApi ? MOCK_TODAY : getDeviceToday();
   const [scheduleFrom, setScheduleFrom] = useState(() => getWeekStart(baseToday));
   const scheduleTo = shiftDate(scheduleFrom, SCHEDULE_WINDOW_DAYS - 1);
@@ -99,6 +100,7 @@ export function HomeScreen() {
     queryKey: homeKeys.schedules(scheduleFrom, scheduleTo, regionCodes),
     queryFn: () => listHomeSchedules(scheduleFrom, scheduleTo, regionCodes),
     enabled: interestRegions !== null,
+    placeholderData: keepPreviousData,
   });
   const schedulesError = getShownError(schedulesQuery);
   const today = schedulesQuery.data?.today ?? baseToday;
@@ -197,11 +199,14 @@ export function HomeScreen() {
     scheduleContent = (
       <ErrorState error={schedulesError} onRetryPress={schedulesQuery.refetch} size="inline" />
     );
+  } else if (!schedulesQuery.data) {
+    // 처음 불러오는 중. 일정 없는 빈 달력과 헷갈리지 않게 달력 대신 불러오는 중을 보인다.
+    scheduleContent = <ActivityIndicator color={colors.textAccent} style={styles.loading} />;
   } else {
     scheduleContent = (
       <ScheduleCalendar
         today={today}
-        events={schedulesQuery.data?.events ?? []}
+        events={schedulesQuery.data.events}
         onWeekChange={handleWeekChange}
       />
     );
