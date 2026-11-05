@@ -47,7 +47,9 @@ class OpenApiDocumentationTest {
         // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399) + 홈 신청(A22)
         // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252) + 신청 기록 입력 정보(B9 -241)
         // + 온보딩 저장·완료·내 프로필 3개(U1~U3 -281)
-        assertThat(paths.size()).isEqualTo(38);
+        // + 내 신청 일정 달력(-254)
+        assertThat(paths.size()).isEqualTo(39);
+        assertThat(paths.path("/api/me/preparation/schedules").has("get")).isTrue();
         assertThat(paths.path("/api/members/me/onboarding/steps/{step}").path("put").path("summary").asString())
             .isEqualTo("온보딩 단계 저장(U1)");
         assertThat(paths.path("/api/members/me/onboarding/complete").path("post").path("summary").asString())

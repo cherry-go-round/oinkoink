@@ -4366,3 +4366,18 @@ S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../pla
 타인·없는 항목·CUSTOM이 아닌 항목은 404 CUSTOM_TASK_NOT_FOUND, 타인·없는 연결 신청은 404 APPLICATION_NOT_FOUND. 본인 종료 신청도 연결 가능하다. 입력 오류는 400이며 날짜 역전·기한 규칙 위반은 VALIDATION_FAILED다. JSON 형식 오류는 공통 오류 계약을 따른다.
 연결한 신청 삭제 시 함께 삭제되며, 공고 정정은 CUSTOM의 입력값을 바꾸지 않는다. 마지막 저장을 따르되 완료 요청과 일반 수정은 서로의 칼럼을 덮어쓰지 않는다.
 254·243은 공개 `CustomTaskService.findTasks(memberId, from, to)`를 사용한다. 공고 일정 조합·완료 항목 노출 정책은 각 소비 티켓이 담당한다.
+
+## 내 신청 일정 달력 API (-254)
+
+`GET /api/me/preparation/schedules?month=2026-11` 또는 `?date=2026-11-05`.
+인증 필수. month/date는 정확히 하나를 지정한다. 형식·존재하지 않는 날짜·동시 지정·누락은 400 `VALIDATION_FAILED`다.
+월 조회는 첫날부터 마지막 날까지, 날짜 조회는 해당 날짜만 양 끝 포함한다.
+
+성공 응답의 `data`는 `{from,to,events}`다. 빈 결과는 `events:[]`다.
+일정은 `{eventId,date,time,source,title,noticeId,taskId,point,completed}`이며 선택 값은 null이다.
+예: `{"eventId":"CUSTOM:1","date":"2026-11-05","time":null,"source":"CUSTOM","title":"서류 확인","noticeId":null,"taskId":"1","point":null,"completed":false}`.
+
+- NOTICE: 본인의 진행 중(`is_completed=false`) 신청 공고의 현재 버전·공개 규칙 차수만 읽는다. CANCELLED 공고와 미확정(TBD/INDIVIDUAL_NOTICE) 일정은 제외한다. 신청 구분별 일정은 본인의 구분과 일치할 때만 포함한다. 같은 공고·일정·지점은 한 번 표시한다.
+- 기간은 시작 START·종료 END만 표시한다. 같은 날짜·시각이면 단일 일정(point=null)이다. 중간 날짜에 임의 일정을 만들지 않고 원문에 없는 시각은 null로 둔다. title은 일정 원문 라벨이다.
+- CUSTOM: 본인 소유이며 기한이 범위 안인 모든 할 일을 표시한다. 완료·미완료, 신청 미연결·종료 신청 연결도 유지한다. 공고 정정 시 수정하거나 삭제하지 않는다. 기한 없는 항목은 제외한다.
+- 날짜 → 시각(null은 뒤) → eventId 순서다. NOTICE의 completed=false는 달력 표시값이며 공고 일정 완료 처리 기능은 제공하지 않는다.
