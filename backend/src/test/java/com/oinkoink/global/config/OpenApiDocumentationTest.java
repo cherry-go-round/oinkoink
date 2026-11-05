@@ -39,12 +39,15 @@ class OpenApiDocumentationTest {
         JsonNode document = mapper.readTree(response.body());
         assertThat(document.path("servers").path(0).path("url").asString()).isEqualTo("/");
         JsonNode paths = document.path("paths");
+        assertThat(paths.path("/api/me/custom-tasks").has("post")).isTrue();
+        assertThat(paths.path("/api/me/custom-tasks/{taskId}").has("delete")).isTrue();
+        assertThat(paths.path("/api/me/custom-tasks/{taskId}/completion").has("put")).isTrue();
         // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)
         // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
         // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399) + 홈 신청(A22)
         // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252) + 신청 기록 입력 정보(B9 -241)
         // + 온보딩 저장·완료·내 프로필 3개(U1~U3 -281)
-        assertThat(paths.size()).isEqualTo(35);
+        assertThat(paths.size()).isEqualTo(38);
         assertThat(paths.path("/api/members/me/onboarding/steps/{step}").path("put").path("summary").asString())
             .isEqualTo("온보딩 단계 저장(U1)");
         assertThat(paths.path("/api/members/me/onboarding/complete").path("post").path("summary").asString())

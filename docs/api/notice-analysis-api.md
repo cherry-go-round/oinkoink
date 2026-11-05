@@ -4342,3 +4342,27 @@ S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../pla
 | `INCOME_ASSET` 코드 | 명세 A3에는 있지만 AI 코드·추출 결과에는 없다. 소득·자산·자동차를 묶은 규칙은 지금 지시대로 `INCOME`으로 나와 "소득"으로만 표시된다. 명세를 고칠지 추출 지시를 고칠지 정해야 한다 | FE + AI | 결정 필요 |
 | 선정 단계 순서 | 묶음을 합칠 때 묶음 순서를 따라서 `stepCodes`가 원문 순서라는 보장이 없다(전북 `RANK, PRIORITY, OTHER, LOTTERY`, 원문 대조 전). FE는 이 순서대로 보여 준다 | AI(추출) | 확인 필요 |
 | SH 선정 방식 누락 | 추출 코드 문제가 아니었다. 11/02 답변의 "10개 중 4개"는 선정 묶음 상한을 늘리기 전 옛 처리 기록을 재생한 표본 결과다. 최신 기록과 304 실호출에서는 10개 모두 나오고, 230 v2 적재 파일에도 10개 있다 | AI(추출) | 해결(304) |
+
+---
+
+## 직접 추가 할 일 API (-379)
+
+모든 경로는 인증 필요. 아래 경로에는 `/api`가 포함되어 있다.
+
+| 메서드·경로 | 응답 |
+| --- | --- |
+| POST `/api/me/custom-tasks` | 201 + 항목 |
+| GET `/api/me/custom-tasks?from=2026-11-01&to=2026-11-30` | 200 + 항목 배열 |
+| GET `/api/me/custom-tasks/{taskId}` | 200 + 항목 |
+| PUT `/api/me/custom-tasks/{taskId}` | 200 + 수정 항목 |
+| PUT `/api/me/custom-tasks/{taskId}/completion` | 200 + 수정 항목 |
+| DELETE `/api/me/custom-tasks/{taskId}` | 200 + `{"success":true}` |
+
+생성·수정 본문: `{"title":"서류 준비","dueDate":"2026-11-10","dueTime":null,"memo":null,"applicationId":null}`.
+제목은 trim 후 1~200자, 메모 최대 2000자. 날짜·시각·메모·신청 연결은 선택이다. 날짜 없이 시각만 허용하지 않으며 과거 날짜는 허용한다. 시각은 분 단위다. 수정은 입력값 전체 교체이며 완료 상태는 유지한다.
+완료 본문은 `{"completed":true}`이며 false로 해제한다. 같은 값 반복 저장을 허용한다.
+항목 응답은 입력값에 문자열 `taskId`, `source:"CUSTOM"`, `completed`를 더한다. 응답의 applicationId도 문자열이다. 성공 데이터는 공통 `data`에 담는다.
+목록은 ID 내림차순이다. from/to는 양 끝 포함이며 하나만 보내도 된다. 기한 없는 항목은 범위 조회에서 제외하고 범위 없는 목록에서 제공한다. 완료 항목도 반환한다.
+타인·없는 항목·CUSTOM이 아닌 항목은 404 CUSTOM_TASK_NOT_FOUND, 타인·없는 연결 신청은 404 APPLICATION_NOT_FOUND. 본인 종료 신청도 연결 가능하다. 입력 오류는 400이며 날짜 역전·기한 규칙 위반은 VALIDATION_FAILED다. JSON 형식 오류는 공통 오류 계약을 따른다.
+연결한 신청 삭제 시 함께 삭제되며, 공고 정정은 CUSTOM의 입력값을 바꾸지 않는다. 마지막 저장을 따르되 완료 요청과 일반 수정은 서로의 칼럼을 덮어쓰지 않는다.
+254·243은 공개 `CustomTaskService.findTasks(memberId, from, to)`를 사용한다. 공고 일정 조합·완료 항목 노출 정책은 각 소비 티켓이 담당한다.

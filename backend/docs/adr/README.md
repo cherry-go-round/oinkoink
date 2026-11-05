@@ -14,6 +14,8 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0008](0008-application-status-and-completion.md) | 신청 진행 상태와 기록 완료의 분리 | Accepted | 2026-11-04 |
 | [0009](0009-member-profile-column-storage.md) | 회원 프로필을 카탈로그 항목별 칼럼으로 저장 | Accepted | 2026-11-04 |
 
+| [0010](0010-custom-task-ownership.md) | 직접 추가 할 일의 회원 소유권 | Accepted | 2026-11-05 |
+
 ## 운영 규칙
 
 - 대안을 비교해 중요한 설계 선택을 하거나 기존 결정을 바꾸면 `NNNN-영문-설명.md`에 한 결정씩 기록하고 목록을 갱신한다. 단순 파일 이동·클래스 목록·진행 상황은 README나 계획·결과 문서에 둔다.
