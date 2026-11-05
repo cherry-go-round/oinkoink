@@ -102,9 +102,66 @@ const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
 
 /** 원문 인용 카드 머리. '공고문 3쪽 · 입주자격'. */
 export function getEvidenceSourceLabel(item: EvidenceItem): string {
-  const kindLabel = DOCUMENT_KIND_LABELS[item.document.kind];
-  const documentLabel = item.pageLabel ? `${kindLabel} ${item.pageLabel}쪽` : kindLabel;
+  const documentLabel = getEvidenceDocumentLabel(item);
   return item.sectionLabel ? `${documentLabel} · ${item.sectionLabel}` : documentLabel;
+}
+
+function getEvidenceDocumentLabel(item: EvidenceItem): string {
+  const kindLabel = DOCUMENT_KIND_LABELS[item.document.kind];
+  return item.pageLabel ? `${kindLabel} ${item.pageLabel}쪽` : kindLabel;
+}
+
+/** 근거 여러 개일 때의 카드 머리. 절 제목은 묶음 위에 있어 뺀다. 'A · 3쪽', 'B · 별표 3쪽'. */
+export function getEvidenceChoiceLabel(item: EvidenceItem, index: number): string {
+  const sourceLabel =
+    item.document.kind === 'NOTICE' && item.pageLabel
+      ? `${item.pageLabel}쪽`
+      : getEvidenceDocumentLabel(item);
+  return `${getEvidenceLetter(index)} · ${sourceLabel}`;
+}
+
+/** 근거 순서 글자. Z를 넘으면 숫자로 잇는다. */
+function getEvidenceLetter(index: number): string {
+  const letterCount = 26;
+  return index < letterCount ? String.fromCharCode('A'.charCodeAt(0) + index) : String(index + 1);
+}
+
+/** 같은 절의 근거 묶음. index는 전체 근거에서의 순서라 묶음이 바뀌어도 글자가 이어진다. */
+export interface EvidenceSectionGroup {
+  sectionLabel: string | null;
+  entries: { item: EvidenceItem; index: number }[];
+}
+
+/** 이웃한 같은 절끼리 묶는다. 쪽 순서를 지키려고 떨어진 같은 절은 합치지 않는다. */
+export function groupEvidenceItemsBySection(
+  items: readonly EvidenceItem[],
+): EvidenceSectionGroup[] {
+  const groups: EvidenceSectionGroup[] = [];
+  items.forEach((item, index) => {
+    const last = groups[groups.length - 1];
+    if (last && last.sectionLabel === item.sectionLabel) {
+      last.entries.push({ item, index });
+    } else {
+      groups.push({ sectionLabel: item.sectionLabel, entries: [{ item, index }] });
+    }
+  });
+  return groups;
+}
+
+/** 조항 원문의 HTML 표. 앞뒤에 빈 칸 세로줄이 붙어 올 수 있고, 잘려서 닫는 태그가 없을 수 있다. */
+const HTML_TABLE = /[\s|]*<table[\s\S]*?(?:<\/table>[\s|]*|$)/g;
+const HTML_TABLE_PLACEHOLDER = '\n| 표 |\n';
+
+/** 표 행 한 줄 '머리글 | 값'을 칸마다 줄로 나눈다. 세로줄이 없는 문장은 그대로다. */
+function splitTableRowCells(line: string): string {
+  if (!line.includes('|')) {
+    return line;
+  }
+  return line
+    .split('|')
+    .map((cell) => cell.trim())
+    .filter((cell) => cell !== '')
+    .join('\n');
 }
 
 /** 마크다운 표 한 줄('| 칸 | 칸 |'). 추출은 표를 이 모양으로 조항 원문에 담는다. */
@@ -120,21 +177,24 @@ export interface EvidenceQuotePart {
 }
 
 /**
- * 인용문을 문장 덩어리와 표 자리로 나눈다. 마크다운 표는 시트에서 읽기 어려워
+ * 인용문을 문장 덩어리와 표 자리로 나눈다. 마크다운·HTML 표는 시트에서 읽기 어려워
  * 안내 문구로 바꾸고(표는 원문 뷰어의 형광펜으로 본다), 표 앞뒤 문장은 그대로 둔다.
+ * 세로줄이 섞인 표 행은 칸을 줄로 나눈다.
  */
 export function splitEvidenceQuote(quote: string): EvidenceQuotePart[] {
   const parts: EvidenceQuotePart[] = [];
-  quote.split('\n').forEach((line) => {
+  const lines = quote.replace(HTML_TABLE, HTML_TABLE_PLACEHOLDER).split('\n');
+  lines.forEach((line) => {
     const isTable = isMarkdownTableLine(line);
+    const text = isTable ? '' : splitTableRowCells(line);
     const last = parts[parts.length - 1];
     if (last && last.isTable === isTable) {
       if (!isTable) {
-        last.text = `${last.text}\n${line}`;
+        last.text = `${last.text}\n${text}`;
       }
       return;
     }
-    parts.push({ text: isTable ? '표로 된 내용이에요. 공고문에서 확인해 주세요.' : line, isTable });
+    parts.push({ text: isTable ? '표로 된 내용이에요. 공고문에서 확인해 주세요.' : text, isTable });
   });
   return parts
     .map((part) => ({ ...part, text: part.text.trim() }))

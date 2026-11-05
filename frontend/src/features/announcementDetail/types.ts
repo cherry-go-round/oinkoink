@@ -239,6 +239,12 @@ export interface ConditionsResponse {
   postApplyConditions: PostApplyCondition[];
 }
 
+/** 가점 항목의 점수 구간 하나. 감점은 points가 음수다. */
+export interface PointsTier {
+  label: string;
+  points: number;
+}
+
 /** A4 `points.items[]` 한 줄. 감점 항목은 points가 음수, maxPoints가 0이다. */
 export interface PointsItem {
   itemId: string;
@@ -252,6 +258,10 @@ export interface PointsItem {
   proofDocumentNames: string[];
   linkAction: LinkAction | null;
   evidenceCount: number;
+  /** 점수 구간(-464). 이 칸이 없는 서버 응답에서는 구간을 그리지 않는다 */
+  tiers?: PointsTier[];
+  /** 하나만 인정하는 항목 묶음(-464) */
+  exclusiveGroup?: string | null;
 }
 
 /** A4 `GET /me/assessments/{assessmentId}/ranking` 응답. 가점제가 없으면 points가 null */

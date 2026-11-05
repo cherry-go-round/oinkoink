@@ -2,12 +2,15 @@ package com.oinkoink.domain.judgment.application;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.judgment.application.AssessmentRecordLookup.FoundAssessment;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery;
+import com.oinkoink.domain.notice.application.NoticeTrackQuery.PointsRule;
 
 /**
  * 선택 신청 구분의 예상 순위·가점(A4, -356·-275, 명세 A4). 저장된 판정 기록만 읽고 판정 API를 부르지 않는다.
@@ -34,8 +37,11 @@ public class AssessmentRankingService {
         Map<String, String> docLabels = proofDocIds.isEmpty() ? Map.of()
             : noticeTrackQuery.findDocRequirementLabels(found.record().getNoticeVersionId(),
                 found.record().getRuleRevision(), proofDocIds);
+        Map<String, PointsRule> pointsRules = noticeTrackQuery.findPointsRules(found.record().getNoticeVersionId(),
+            found.record().getRuleRevision(), PointsAssembler.listRuleIds(found.track())).stream()
+            .collect(Collectors.toMap(PointsRule::ruleId, Function.identity(), (first, second) -> first));
         return new RankingResponse(found.id().format(),
             RankingAssembler.createRank(found.track(), found.request()),
-            PointsAssembler.createPoints(found.track(), found.request(), docLabels));
+            PointsAssembler.createPoints(found.track(), found.request(), docLabels, pointsRules));
     }
 }

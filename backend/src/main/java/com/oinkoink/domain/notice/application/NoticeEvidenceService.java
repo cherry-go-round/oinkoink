@@ -62,7 +62,7 @@ public class NoticeEvidenceService {
      * A7이 쓴다. 판정 기록 당시 공고 버전의 근거이고, 그 버전이 지금 공고 버전이 아니면 {@code isPreviousNotice: true}.
      *
      * @param noticeVersionId 판정 기록의 공고 버전(내부 id)
-     * @param clauseIds 판정 응답이 준 근거 조항 id. 그 순서대로 내린다
+     * @param clauseIds 판정 응답이 준 근거 조항 id. 중복을 걸러 문서·쪽 순서로 내린다({@link EvidenceClauseFilter})
      */
     public EvidencesResponse createEvidences(long noticeVersionId, List<String> clauseIds) {
         NoticeVersion version = noticeQuery.findVersion(noticeVersionId)
@@ -112,7 +112,7 @@ public class NoticeEvidenceService {
     }
 
     private List<Item> createItems(long noticeVersionId, List<String> clauseIds) {
-        return evidenceQuery.findClauses(noticeVersionId, clauseIds).stream()
+        return EvidenceClauseFilter.findDisplayClauses(evidenceQuery.findClauses(noticeVersionId, clauseIds)).stream()
             .map(NoticeEvidenceService::toItem)
             .toList();
     }

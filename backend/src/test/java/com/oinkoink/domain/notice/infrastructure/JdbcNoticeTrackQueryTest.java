@@ -14,6 +14,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.NoticeTrackQuery;
+import com.oinkoink.domain.notice.application.NoticeTrackQuery.PointsRule;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
@@ -47,5 +48,10 @@ class JdbcNoticeTrackQueryTest {
             .containsExactly(Map.entry("DR-M08-04", "청약통장 순위(가입) 확인서"));
         assertThat(trackQuery.findDocRequirementLabels(jeju, 1, List.of("DR-M08-04"))).isEmpty();
         assertThat(trackQuery.findDocRequirementLabels(jeju, 0, List.of())).isEmpty();
+
+        assertThat(trackQuery.findPointsRules(jeju, 0, List.of("R-M08-11", "R-NONE")))
+            .containsExactly(new PointsRule("R-M08-11", "1순위 경합 신청자", 3, null));
+        assertThat(trackQuery.findPointsRules(jeju, 1, List.of("R-M08-11"))).isEmpty();
+        assertThat(trackQuery.findPointsRules(jeju, 0, List.of())).isEmpty();
     }
 }

@@ -20,6 +20,8 @@ import com.oinkoink.domain.notice.application.NoticeTrackQuery;
 @Transactional(readOnly = true)
 public class JdbcNoticeTrackQuery implements NoticeTrackQuery {
 
+    private static final String SUBTRACT_POINTS = "SUBTRACT_POINTS";
+
     private final JdbcClient jdbcClient;
 
     public JdbcNoticeTrackQuery(JdbcClient jdbcClient) {
@@ -154,6 +156,36 @@ public class JdbcNoticeTrackQuery implements NoticeTrackQuery {
             .list()
             .stream()
             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first));
+    }
+
+    @Override
+    public List<PointsRule> findPointsRules(long noticeVersionId, int ruleRevision, List<String> ruleIds) {
+        if (ruleIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbcClient.sql("""
+                select source_rule_id, payload_json->>'subject_label' as label,
+                    (payload_json->'effect'->>'value')::numeric as points,
+                    payload_json->'effect'->>'kind' as effect_kind,
+                    payload_json->>'points_exclusive_group' as exclusive_group
+                from housing.assessment_rule
+                where notice_version_id = :noticeVersionId and rule_revision = :ruleRevision
+                    and source_rule_id in (:ids)
+                    and payload_json->>'subject_label' is not null
+                    and payload_json->'effect'->>'value' is not null
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .param("ids", ruleIds)
+            .query((rs, rowNum) -> {
+                int points = Objects.requireNonNull(rs.getBigDecimal("points")).intValue();
+                return new PointsRule(
+                    Objects.requireNonNull(rs.getString("source_rule_id")),
+                    Objects.requireNonNull(rs.getString("label")),
+                    SUBTRACT_POINTS.equals(rs.getString("effect_kind")) ? -Math.abs(points) : points,
+                    rs.getString("exclusive_group"));
+            })
+            .list();
     }
 
     @Override

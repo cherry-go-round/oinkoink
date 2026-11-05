@@ -24,9 +24,10 @@ import { isEvidenceSubjectMissing, isFileNotFound } from '../api';
 import { useEvidences } from '../hooks/useEvidences';
 import {
   canOpenInViewer,
+  getEvidenceChoiceLabel,
   getEvidenceDisplayMode,
-  getEvidenceSourceLabel,
   getResultBadge,
+  groupEvidenceItemsBySection,
 } from '../location';
 import type { EvidenceItem, EvidenceSubject } from '../types';
 import { EvidenceQuoteCard } from './EvidenceQuoteCard';
@@ -41,11 +42,14 @@ interface EvidenceSheetProps {
   onClose: () => void;
 }
 
-const ITEM_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+const INITIAL_ITEM_COUNT = 3;
+const COLLAPSED_QUOTE_LINES = 3;
+const SELECTED_QUOTE_LINES = 6;
 
 /**
  * 공고 상세 위에 뜨는 근거 시트. 근거(A7·A8)를 불러 개수와 위치 단계에 따라 모양을 바꾼다.
  * 근거 여러 개(`533:602`·`533:811`), 위치 미확인(`533:1023`), 엑셀 행(`525:752` 5단계), 그 밖에는 근거 1개.
+ * 근거 여러 개는 같은 절끼리 묶어 처음 3개만 보여 주고, 긴 인용은 접는다. 전체 내용은 원문 뷰어에서 본다.
  * 근거가 없거나 조회에 실패하면 그 상태를 시트 안에 보여 준다.
  */
 export function EvidenceSheet({
@@ -68,6 +72,9 @@ export function EvidenceSheet({
   const displayMode = selectedItem ? getEvidenceDisplayMode(selectedItem) : 'unknown';
   const summary = evidences.data?.summary;
   const [externalOpenError, setExternalOpenError] = useState<string | null>(null);
+  const [isAllItemsVisible, setIsAllItemsVisible] = useState(false);
+  const visibleItems = isAllItemsVisible ? items : items.slice(0, INITIAL_ITEM_COUNT);
+  const hiddenItemCount = items.length - visibleItems.length;
 
   // 뷰어로 열지 않는 파일(엑셀·내려받기·기관 링크)은 A9로 주소를 받아 밖에서 연다. 열 수 없으면 기관 원문을 연다.
   async function handleExternalOpen(item: EvidenceItem) {
@@ -130,31 +137,50 @@ export function EvidenceSheet({
         )}
 
         {isMultiple &&
-          items.map((item, index) => {
-            const isSelected = item.evidenceId === selectedItem?.evidenceId;
-            return (
-              <Pressable
-                key={item.evidenceId}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => setSelectedId(item.evidenceId)}
-                style={[styles.choice, isSelected && styles.selectedChoice]}
-              >
-                <View style={styles.choiceHeader}>
-                  <Text style={styles.choiceTitle}>
-                    {ITEM_LETTERS[index] ?? index + 1} · {getEvidenceSourceLabel(item)}
-                  </Text>
-                  {isSelected && (
-                    <Image
-                      source={require('@/assets/icons/evidence-selected-check.svg')}
-                      style={styles.checkIcon}
+          groupEvidenceItemsBySection(visibleItems).map((group) => (
+            <View key={group.entries[0].item.evidenceId} style={styles.sectionGroup}>
+              {group.sectionLabel !== null && (
+                <Text style={styles.sectionLabel}>{group.sectionLabel}</Text>
+              )}
+              {group.entries.map(({ item, index }) => {
+                const isSelected = item.evidenceId === selectedItem?.evidenceId;
+                return (
+                  <Pressable
+                    key={item.evidenceId}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => setSelectedId(item.evidenceId)}
+                    style={[styles.choice, isSelected && styles.selectedChoice]}
+                  >
+                    <View style={styles.choiceHeader}>
+                      <Text style={styles.choiceTitle}>{getEvidenceChoiceLabel(item, index)}</Text>
+                      {isSelected && (
+                        <Image
+                          source={require('@/assets/icons/evidence-selected-check.svg')}
+                          style={styles.checkIcon}
+                        />
+                      )}
+                    </View>
+                    <EvidenceQuoteText
+                      quote={item.quote}
+                      style={styles.choiceQuote}
+                      numberOfLines={isSelected ? SELECTED_QUOTE_LINES : COLLAPSED_QUOTE_LINES}
                     />
-                  )}
-                </View>
-                <EvidenceQuoteText quote={item.quote} style={styles.choiceQuote} />
-              </Pressable>
-            );
-          })}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+
+        {isMultiple && hiddenItemCount > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setIsAllItemsVisible(true)}
+            style={styles.moreButton}
+          >
+            <Text style={styles.moreButtonText}>근거 {hiddenItemCount}개 더 보기</Text>
+          </Pressable>
+        )}
 
         {!isMultiple && selectedItem && displayMode === 'unknown' && (
           <View style={styles.notice}>
@@ -262,6 +288,24 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     ...textStyles.body14Regular,
+    color: colors.textSecondary,
+  },
+  sectionGroup: {
+    gap: spacing[8],
+  },
+  sectionLabel: {
+    ...textStyles.caption12Medium,
+    color: colors.textSecondary,
+  },
+  moreButton: {
+    alignItems: 'center',
+    padding: spacing[12],
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius[12],
+  },
+  moreButtonText: {
+    ...textStyles.caption12Medium,
     color: colors.textSecondary,
   },
   choice: {
