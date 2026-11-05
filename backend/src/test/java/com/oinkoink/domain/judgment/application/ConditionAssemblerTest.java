@@ -23,6 +23,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.DisplayPart;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnitResult;
@@ -128,7 +129,7 @@ class ConditionAssemblerTest {
             List.of(new ScopeUnitResult(new ScopeUnit("RANK", 2), "NEEDS_INPUT", "FIELD_MISSING"),
                 new ScopeUnitResult(new ScopeUnit("RANK", 3), "ELIGIBLE", null),
                 new ScopeUnitResult(new ScopeUnit("TIER", "A"), "ELIGIBLE", null)),
-            List.of(), List.of(), List.of(), null, null, null);
+            List.of(), List.of(), List.of(), null, null, null, List.of());
 
         assertThat(ConditionAssembler.createRankGroups(track)).containsExactly(
             new RankGroup(2, "NEEDS_INPUT", false), new RankGroup(3, "ELIGIBLE", true));
@@ -154,13 +155,13 @@ class ConditionAssemblerTest {
 
     private static Track track(Condition... conditions) {
         return new Track("AT-1", null, "ELIGIBLE", null, null, List.of(), List.of(), List.of(), List.of(conditions),
-            List.of(), null, null, null);
+            List.of(), null, null, null, List.of());
     }
 
     private static JudgmentDetailRequest request(Member... members) {
         Person person = new Person(7, Map.of(), List.of(), List.of(), List.of(members),
             new History("NONE", List.of()));
         return new JudgmentDetailRequest("req-1", NOTICE_DATE, "NV-1", null, null, List.of(), List.of(), Map.of(),
-            Map.of(), person, null);
+            NoticeAnswers.empty(), person, null);
     }
 }

@@ -47,6 +47,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentBatchReque
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeContext;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeStatus;
@@ -146,7 +147,7 @@ class NoticeJudgmentServiceTest {
         // 내 신청 구분은 A6 저장 값이고, 나머지 공고별 값은 저장소가 없어 비어 있다(-402 D4)
         assertThat(request.myApplyTrackId()).isEqualTo("AT-M08-youth-general");
         assertThat(request.applicationStatus()).isNull();
-        assertThat(request.selfCheckAnswers()).isEmpty();
+        assertThat(request.noticeAnswers()).isEqualTo(NoticeAnswers.empty());
         assertThat(request.person().profileVersion()).isEqualTo(7);
         assertThat(request.person().facts()).containsEntry("applicant_monthly_income", 2800000L);
         assertThat(request.person().unknownFields()).containsExactly("subscription_payment_count");
@@ -170,7 +171,7 @@ class NoticeJudgmentServiceTest {
         JudgmentDetailRequest request = captor.getValue();
         assertThat(request.myApplyTrackId()).isNull();
         assertThat(request.selected()).isEmpty();
-        assertThat(request.selfCheckAnswers()).isEmpty();
+        assertThat(request.noticeAnswers()).isEqualTo(NoticeAnswers.empty());
         assertThat(request.submittedDocStages()).isEmpty();
         assertThat(request.pointsSelected()).isEmpty();
     }

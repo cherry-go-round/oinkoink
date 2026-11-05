@@ -48,7 +48,7 @@ class AssessmentEvidenceServiceTest {
             new Points(true, List.of(new PointItem("POINTS_SUBSCRIPTION", "납입 횟수", 3, 3, "SCORED",
                 List.of("R-points-3", "R-points-2"), List.of(), List.of(), null, List.of("C-7"), List.of())),
                 3, 9, false),
-            null);
+            null, List.of());
         FoundAssessment found = new FoundAssessment(AssessmentId.parse(ID).orElseThrow(), record, null, null,
             track);
         when(lookup.getAssessment(1L, ID)).thenReturn(found);

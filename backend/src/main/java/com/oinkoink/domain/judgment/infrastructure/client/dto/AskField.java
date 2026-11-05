@@ -11,10 +11,6 @@ public record AskField(
     String kind,
     String field,
     String memberId,
-    String ruleId,
-    String question,
-    String answerType,
-    List<String> options,
     List<String> forRuleIds,
     ScopeUnit scopeUnit) {
 }

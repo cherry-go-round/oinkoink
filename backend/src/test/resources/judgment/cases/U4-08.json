@@ -56,10 +56,7 @@
         "state": "NONE"
       }
     },
-    "notice_version_id": "NV-M08-1",
-    "self_check_answers": {
-      "R-M08-04": "YES"
-    }
+    "notice_version_id": "NV-M08-1"
   },
   "expected": {
     "status": "JUDGED",
@@ -215,9 +212,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "SELF_ANSWER"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0027"

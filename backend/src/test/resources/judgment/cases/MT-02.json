@@ -160,11 +160,7 @@
         "state": "NONE"
       }
     },
-    "notice_version_id": "NV-SH428-1",
-    "self_check_answers": {
-      "R-SH428-12": "YES",
-      "R-SH428-16": "YES"
-    }
+    "notice_version_id": "NV-SH428-1"
   },
   "expected": {
     "status": "JUDGED",
@@ -702,9 +698,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "SELF_ANSWER"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-c8036b71-0193",
@@ -828,9 +822,7 @@
             "result": "MET",
             "reasons": [],
             "main_reason": null,
-            "tags": [
-              "SELF_ANSWER"
-            ],
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-c8036b71-0193",

@@ -20,7 +20,6 @@ import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentResult;
-import com.oinkoink.domain.judgment.infrastructure.client.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.BatchItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentBatchRequest;
@@ -98,7 +97,7 @@ public class NoticeJudgmentService {
 
         String myTrackId = targetReader.findMyTrackId(member.get().memberId(), notice.noticeId()).orElse(null);
         JudgmentDetailRequest request = requestFactory.createDetailRequest(UUID.randomUUID().toString(),
-            profile.get(), requestFactory.createNoticeContext(noticeVersionId, myTrackId), NoticeAnswers.empty());
+            profile.get(), requestFactory.createNoticeContext(noticeVersionId, myTrackId));
         Optional<AssessmentRecord> reusable = recordReuse.findReusable(member.get(), notice, request);
         if (reusable.isPresent()) {
             JudgmentDetailResponse reused = recordMapper.toResponse(reusable.get());
