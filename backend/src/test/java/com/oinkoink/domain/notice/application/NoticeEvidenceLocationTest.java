@@ -48,8 +48,8 @@ class NoticeEvidenceLocationTest {
 
         EvidencesResponse response = service.createEvidences(OLD_VERSION, ids);
         Item row = response.items().getFirst();
-        Item excel = response.items().get(1);
-        Item page = response.items().getLast();
+        Item page = response.items().get(1);
+        Item excel = response.items().getLast();
 
         assertThat(response.isPreviousNotice()).isTrue();
         assertThat(row.role()).isEqualTo("ANNEX");

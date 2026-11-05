@@ -135,7 +135,7 @@ class NoticeEvidenceServiceTest {
     }
 
     @Test
-    void createEvidencesKeepsGivenOrderOnceAndSkipsUnknownIds() {
+    void createEvidencesSortsByPageOnceAndSkipsUnknownIds() {
         long versionId = jdbcClient.sql("""
                 select notice_version_id from housing.notice_version where source_notice_version_id = 'NV-M08-1'
                 """)
@@ -147,6 +147,6 @@ class NoticeEvidenceServiceTest {
 
         assertThat(response.isPreviousNotice()).isFalse();
         assertThat(response.items()).extracting(Item::evidenceId)
-            .containsExactly("C-b40127b8-0040", "C-b40127b8-0025");
+            .containsExactly("C-b40127b8-0025", "C-b40127b8-0040");
     }
 }

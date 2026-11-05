@@ -49,6 +49,7 @@
 | `application/NoticeEvidenceQuery`·`infrastructure/JdbcNoticeEvidenceQuery` | 문서(`notice_document`)·조항(`source_evidence`)·근거 연결(`evidence_link`) 읽기 |
 | `application/NoticeFileService` | A10·A9. 열기 방식 규칙(`openAction`)을 근거 조립과 같이 쓴다 |
 | `application/NoticeEvidenceService` | A8과 A7·A8 공통 근거 조립(역할·쪽 표시·섹션·위치 종류) |
+| `application/EvidenceClauseFilter` | 시트에 보여 줄 조항 고르기(제목뿐·갈린 표 행·포함 조항 빼기, 문서·쪽 순서). 저장 데이터는 바꾸지 않는다 |
 | `application/FileUrlSigner`·`infrastructure/S3FileUrlSigner`·`infrastructure/config/NoticeFileConfig` | S3 GET 서명 URL(AWS SDK v2 `S3Presigner`). 버킷·리전은 `oinkoink.files.*`, 키는 SDK가 `AWS_*` 환경 변수에서 읽는다. 버킷이 비면 서명하지 않는다 |
 
 ## 홈 공고 건수(A20)
