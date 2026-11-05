@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,11 +17,16 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getQuestion, type Question, STEP_COUNT, STEP_LABELS } from '../questions';
-import { getInitialValue, QuestionInput, type ValidValue } from '../components/QuestionInput';
+import { completeOnboarding } from '../api';
+import { HouseholdScopeGuide } from '../components/HouseholdScopeGuide';
+import { InfoCard } from '../components/InfoCard';
 import { OnboardingProgress } from '../components/OnboardingProgress';
+import { getInitialValue, QuestionInput, type ValidValue } from '../components/QuestionInput';
+import { ReviewSummary } from '../components/ReviewSummary';
 import { getTodayDateKey } from '../dates';
 import { useOnboardingAnswers } from '../hooks/useOnboardingAnswers';
+import { getQuestion, type Question, STEP_COUNT, STEP_LABELS } from '../questions';
+import { listSummarySections } from '../summary';
 import type { Answer, OnboardingAnswers, OnboardingValues, QuestionId } from '../types';
 
 // Figma 본문 위 여백(26px)·아래 여백(18px)과 하단 버튼 영역 여백(위 18px·아래 38px). 4/8 그리드 밖 값이다.
@@ -31,28 +36,54 @@ const CTA_TOP_PADDING = 18;
 const CTA_BOTTOM_PADDING = 38;
 
 /**
- * 온보딩 1~4단계(Figma v3 `ON 1-1`~`ON 4-1-1a`). 질문을 하나씩 보여 주고 답에 따라 다음 질문을 고른다.
- * 4단계를 마치면 지금은 Home으로 간다. 5~8단계는 S15P31A303-330에서 이어 붙인다.
+ * 온보딩(Figma v3 `ON 1-1`~`ON 9`). 질문을 하나씩 보여 주고 답에 따라 다음 질문을 고른다.
+ * 마지막 질문 다음에는 최종 확인을 열고, '확인했어요'를 누르면 Home으로 간다.
  */
 export function OnboardingScreen() {
   const { finishOnboarding } = useAuth();
   const onboarding = useOnboardingAnswers();
   const [today] = useState(() => getTodayDateKey());
+  const [isCompleting, setIsCompleting] = useState(false);
 
-  useEffect(() => {
-    if (onboarding.isFinished) {
+  async function handleConfirmPress() {
+    setIsCompleting(true);
+    try {
+      await completeOnboarding();
       finishOnboarding();
+    } finally {
+      setIsCompleting(false);
     }
-  }, [onboarding.isFinished, finishOnboarding]);
+  }
 
   if (!onboarding.isLoaded) {
     return null;
   }
 
+  if (onboarding.currentScreenId === 'review') {
+    return (
+      <OnboardingFrame
+        stepLabel={`${STEP_COUNT} / ${STEP_COUNT} · 최종 확인`}
+        step={STEP_COUNT}
+        title={'입력한 내용을\n확인해 주세요'}
+        description="영역마다 수정할 수 있어요."
+        canGoBack={onboarding.canGoBack}
+        onBackPress={onboarding.goBack}
+        footer={
+          <Button label="확인했어요" isDisabled={isCompleting} onPress={handleConfirmPress} />
+        }
+      >
+        <ReviewSummary
+          sections={listSummarySections(onboarding.answers, today)}
+          onEditPress={onboarding.editStep}
+        />
+      </OnboardingFrame>
+    );
+  }
+
   return (
     <QuestionScreen
-      key={onboarding.currentQuestionId}
-      question={getQuestion(onboarding.currentQuestionId)}
+      key={onboarding.currentScreenId}
+      question={getQuestion(onboarding.currentScreenId)}
       answers={onboarding.answers}
       today={today}
       canGoBack={onboarding.canGoBack}
@@ -80,7 +111,6 @@ function QuestionScreen({
   onBackPress,
   onSubmit,
 }: QuestionScreenProps) {
-  const insets = useSafeAreaInsets();
   const [value, setValue] = useState<ValidValue>(() => getInitialValue(question, answers));
 
   function handleNextPress() {
@@ -88,6 +118,61 @@ function QuestionScreen({
       onSubmit(question.id, { status: 'answered', value } as Answer<OnboardingValues[QuestionId]>);
     }
   }
+
+  return (
+    <OnboardingFrame
+      stepLabel={`${question.step} / ${STEP_COUNT} · ${STEP_LABELS[question.step]}`}
+      step={question.step}
+      title={question.title}
+      description={question.description}
+      canGoBack={canGoBack}
+      onBackPress={onBackPress}
+      footer={
+        <>
+          <Button label="다음" isDisabled={value === null} onPress={handleNextPress} />
+          {question.canSkip && (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={spacing[8]}
+              onPress={() => onSubmit(question.id, { status: 'unknown' })}
+            >
+              <Text style={styles.skipLink}>잘 모르겠어요, 넘어갈게요</Text>
+            </Pressable>
+          )}
+        </>
+      }
+    >
+      <QuestionInput question={question} answers={answers} today={today} onValueChange={setValue} />
+      {question.info && <InfoCard title={question.info.title} body={question.info.body} />}
+      {question.guide === 'householdScope' && <HouseholdScopeGuide />}
+    </OnboardingFrame>
+  );
+}
+
+interface OnboardingFrameProps {
+  stepLabel: string;
+  step: number;
+  title: string;
+  description: string;
+  canGoBack: boolean;
+  onBackPress: () => void;
+  /** 하단 고정 버튼 영역 */
+  footer: ReactNode;
+  children: ReactNode;
+}
+
+/** 온보딩 화면 틀(Figma Top App Bar + 진행 막대 + 본문 + Bottom CTA). 질문과 최종 확인이 함께 쓴다. */
+function OnboardingFrame({
+  stepLabel,
+  step,
+  title,
+  description,
+  canGoBack,
+  onBackPress,
+  footer,
+  children,
+}: OnboardingFrameProps) {
+  const insets = useSafeAreaInsets();
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -104,13 +189,11 @@ function QuestionScreen({
         ) : (
           <View style={styles.backButton} />
         )}
-        <Text style={styles.stepLabel}>
-          {`${question.step} / ${STEP_COUNT} · ${STEP_LABELS[question.step]}`}
-        </Text>
+        <Text style={styles.stepLabel}>{stepLabel}</Text>
         <View style={styles.backButton} />
       </View>
       <View style={styles.progress}>
-        <OnboardingProgress step={question.step} stepCount={STEP_COUNT} />
+        <OnboardingProgress step={step} stepCount={STEP_COUNT} />
       </View>
 
       <KeyboardAvoidingView
@@ -118,14 +201,9 @@ function QuestionScreen({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.title}>{question.title}</Text>
-          <Text style={styles.description}>{question.description}</Text>
-          <QuestionInput
-            question={question}
-            answers={answers}
-            today={today}
-            onValueChange={setValue}
-          />
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.description}>{description}</Text>
+          {children}
         </ScrollView>
 
         <View
@@ -134,16 +212,7 @@ function QuestionScreen({
             { paddingBottom: Math.max(CTA_BOTTOM_PADDING, insets.bottom + spacing[16]) },
           ]}
         >
-          <Button label="다음" isDisabled={value === null} onPress={handleNextPress} />
-          {question.canSkip && (
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={spacing[8]}
-              onPress={() => onSubmit(question.id, { status: 'unknown' })}
-            >
-              <Text style={styles.skipLink}>잘 모르겠어요, 넘어갈게요</Text>
-            </Pressable>
-          )}
+          {footer}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

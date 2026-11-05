@@ -1,11 +1,18 @@
 import { useEffect, useReducer } from 'react';
 
 import { getOnboardingDraft, saveOnboardingDraft } from '../api';
-import { findNextQuestionId, FIRST_QUESTION_ID, updateAnswer } from '../flow';
+import {
+  findFirstUnansweredQuestionId,
+  findNextQuestionId,
+  FIRST_QUESTION_ID,
+  updateAnswer,
+} from '../flow';
+import { findFirstQuestionOfStep, getQuestion } from '../questions';
 import type {
   Answer,
   OnboardingAnswers,
   OnboardingDraft,
+  OnboardingScreenId,
   OnboardingValues,
   QuestionId,
 } from '../types';
@@ -13,33 +20,39 @@ import type {
 interface State {
   isLoaded: boolean;
   answers: OnboardingAnswers;
-  /** 지나온 질문. 마지막이 지금 질문이고, 뒤로 가기는 하나씩 꺼낸다. */
-  history: QuestionId[];
-  isFinished: boolean;
+  /** 지나온 화면. 마지막이 지금 화면이고, 뒤로 가기는 하나씩 꺼낸다. */
+  history: OnboardingScreenId[];
+  /** 최종 확인에서 '수정'으로 고치는 중인 단계. 그 단계를 마치면 최종 확인으로 돌아간다. */
+  editingStep: number | null;
 }
 
 type Action =
   | { type: 'restore'; draft: OnboardingDraft | null }
   | { type: 'answer'; id: QuestionId; answer: Answer<unknown> }
+  | { type: 'edit'; step: number }
   | { type: 'back' };
 
 const initialState: State = {
   isLoaded: false,
   answers: {},
   history: [FIRST_QUESTION_ID],
-  isFinished: false,
+  editingStep: null,
 };
 
-/** 저장된 현재 질문까지 답을 따라 지나온 길을 다시 만든다. */
-function listPathToQuestion(answers: OnboardingAnswers, target: QuestionId): QuestionId[] {
-  const path: QuestionId[] = [FIRST_QUESTION_ID];
-  let current: QuestionId | null = FIRST_QUESTION_ID;
+/** 저장된 현재 화면까지 답을 따라 지나온 길을 다시 만든다. 길이 끊기면 처음부터다. */
+function listPathToScreen(
+  answers: OnboardingAnswers,
+  target: OnboardingScreenId,
+): OnboardingScreenId[] {
+  const path: OnboardingScreenId[] = [FIRST_QUESTION_ID];
+  let current: QuestionId = FIRST_QUESTION_ID;
   while (current !== target) {
-    current = findNextQuestionId(answers, current);
-    if (current === null) {
-      return [FIRST_QUESTION_ID];
+    const next = findNextQuestionId(answers, current);
+    if (next === null) {
+      return target === 'review' ? [...path, 'review'] : [FIRST_QUESTION_ID];
     }
-    path.push(current);
+    path.push(next);
+    current = next;
   }
   return path;
 }
@@ -54,7 +67,7 @@ function reducer(state: State, action: Action): State {
         ...state,
         isLoaded: true,
         answers: action.draft.answers,
-        history: listPathToQuestion(action.draft.answers, action.draft.currentQuestionId),
+        history: listPathToScreen(action.draft.answers, action.draft.currentScreenId),
       };
     case 'answer': {
       const answers = updateAnswer(
@@ -63,10 +76,30 @@ function reducer(state: State, action: Action): State {
         action.answer as Answer<OnboardingValues[QuestionId]>,
       );
       const nextId = findNextQuestionId(answers, action.id);
-      if (nextId === null) {
-        return { ...state, answers, isFinished: true };
+      const isStepDone =
+        nextId === null ||
+        (state.editingStep !== null && getQuestion(nextId).step !== state.editingStep);
+      if (isStepDone) {
+        // 수정으로 다른 단계에 새 질문이 생겼으면 그 질문부터 마저 묻고 최종 확인으로 돌아간다.
+        const unansweredId = findFirstUnansweredQuestionId(answers);
+        if (unansweredId !== null) {
+          return {
+            ...state,
+            answers,
+            history: [...state.history, unansweredId],
+            editingStep: getQuestion(unansweredId).step,
+          };
+        }
+        return { ...state, answers, history: [...state.history, 'review'], editingStep: null };
       }
       return { ...state, answers, history: [...state.history, nextId] };
+    }
+    case 'edit': {
+      const first = findFirstQuestionOfStep(action.step);
+      if (first === undefined) {
+        return state;
+      }
+      return { ...state, history: [...state.history, first.id], editingStep: action.step };
     }
     case 'back':
       return state.history.length > 1 ? { ...state, history: state.history.slice(0, -1) } : state;
@@ -74,12 +107,12 @@ function reducer(state: State, action: Action): State {
 }
 
 /**
- * 온보딩 화면 상태. 답을 넣으면 다음 질문으로, 뒤로 가면 앞 질문으로 간다.
+ * 온보딩 화면 상태. 답을 넣으면 다음 질문으로, 마지막 질문 다음에는 최종 확인으로 간다.
  * 뒤로 가도 답은 지우지 않아 다시 들어오면 그대로 보인다.
  */
 export function useOnboardingAnswers() {
   const [state, dispatch] = useReducer(reducer, initialState);
-  const currentQuestionId = state.history[state.history.length - 1];
+  const currentScreenId = state.history[state.history.length - 1];
 
   useEffect(() => {
     let isActive = true;
@@ -95,18 +128,19 @@ export function useOnboardingAnswers() {
 
   useEffect(() => {
     if (state.isLoaded) {
-      saveOnboardingDraft({ answers: state.answers, currentQuestionId });
+      saveOnboardingDraft({ answers: state.answers, currentScreenId });
     }
-  }, [state.isLoaded, state.answers, currentQuestionId]);
+  }, [state.isLoaded, state.answers, currentScreenId]);
 
   return {
     isLoaded: state.isLoaded,
-    isFinished: state.isFinished,
     answers: state.answers,
-    currentQuestionId,
+    currentScreenId,
     canGoBack: state.history.length > 1,
     submitAnswer: <K extends QuestionId>(id: K, answer: Answer<OnboardingValues[K]>) =>
       dispatch({ type: 'answer', id, answer }),
+    /** 최종 확인에서 그 단계의 첫 질문으로 간다. */
+    editStep: (step: number) => dispatch({ type: 'edit', step }),
     goBack: () => dispatch({ type: 'back' }),
   };
 }

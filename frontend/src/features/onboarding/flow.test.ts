@@ -1,5 +1,10 @@
 import { formatDateInput, getFullAge, parseDateInput } from './dates';
-import { findNextQuestionId, FIRST_QUESTION_ID, updateAnswer } from './flow';
+import {
+  findFirstUnansweredQuestionId,
+  findNextQuestionId,
+  FIRST_QUESTION_ID,
+  updateAnswer,
+} from './flow';
 import type { OnboardingAnswers, QuestionId } from './types';
 
 const yes = { status: 'answered', value: true } as const;
@@ -87,11 +92,61 @@ describe('온보딩 1~4단계 분기', () => {
     expect(answers.spouseMonthlyIncome).toEqual({ status: 'notApplicable' });
   });
 
-  test('자녀가 없으면 자녀 정보를 건너뛰고 4단계가 끝난다', () => {
+  test('자녀가 없으면 자녀 정보를 건너뛰고 주택 단계로 간다', () => {
     const answers = updateAnswer({}, 'hasChildren', no);
 
-    expect(findNextQuestionId(answers, 'hasChildren')).toBeNull();
+    expect(findNextQuestionId(answers, 'hasChildren')).toBe('ownsHouse');
     expect(answers.children).toEqual({ status: 'notApplicable' });
+  });
+
+  test('함께 등록된 사람이 없고 미혼이면 세대원 주택을 건너뛴다', () => {
+    let answers = updateAnswer({}, 'hasHouseholdMembers', no);
+    answers = updateAnswer(answers, 'isMarried', no);
+
+    expect(findNextQuestionId(answers, 'ownsHouse')).toBe('monthlyIncome');
+    expect(answers.householdOwnsHouse).toEqual({ status: 'notApplicable' });
+  });
+
+  test('함께 등록된 사람이 있거나 결혼했으면 묻고, 1-4를 넘긴 미혼이면 잘 모르겠어요로 둔다', () => {
+    const alone = updateAnswer({}, 'hasHouseholdMembers', no);
+
+    expect(findNextQuestionId(updateAnswer(alone, 'isMarried', yes), 'ownsHouse')).toBe(
+      'householdOwnsHouse',
+    );
+    let skipped = updateAnswer({}, 'hasHouseholdMembers', unknown);
+    skipped = updateAnswer(skipped, 'isMarried', no);
+    expect(findNextQuestionId(skipped, 'ownsHouse')).toBe('monthlyIncome');
+    expect(skipped.householdOwnsHouse).toEqual({ status: 'unknown' });
+  });
+
+  test('자동차가 없으면 자동차가액을 건너뛴다', () => {
+    const answers = updateAnswer({}, 'hasCar', no);
+
+    expect(findNextQuestionId(answers, 'hasCar')).toBe('welfareStatuses');
+    expect(answers.carValue).toEqual({ status: 'notApplicable' });
+  });
+
+  test('청약통장이 없으면 마지막 질문이고, 있으면 통장 정보를 묻는다', () => {
+    expect(
+      findNextQuestionId(updateAnswer({}, 'hasSubscription', no), 'hasSubscription'),
+    ).toBeNull();
+    expect(findNextQuestionId(updateAnswer({}, 'hasSubscription', yes), 'hasSubscription')).toBe(
+      'subscription',
+    );
+    expect(findNextQuestionId({}, 'subscription')).toBeNull();
+  });
+});
+
+describe('최종 확인에서 수정', () => {
+  test('미혼·혼자 등록이었다가 결혼으로 바꾸면 세대원 주택이 새로 묻는 질문이 된다', () => {
+    let answers = updateAnswer({}, 'hasHouseholdMembers', no);
+    answers = updateAnswer(answers, 'isMarried', no);
+    answers = updateAnswer(answers, 'ownsHouse', no);
+    expect(findFirstUnansweredQuestionId(answers)).toBe('birthDate');
+
+    answers = updateAnswer(answers, 'isMarried', yes);
+    expect(answers).not.toHaveProperty('householdOwnsHouse');
+    expect(findNextQuestionId(answers, 'ownsHouse')).toBe('householdOwnsHouse');
   });
 });
 
