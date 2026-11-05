@@ -57,6 +57,26 @@ class JeonseEstimateCalculatorTest {
         assertThat(result.selfPayment()).isEqualTo(payment);
     }
 
+    /** AI 추출이 쓰는 메모(S15P31A303-395)로 청년 공고 예시를 맞춘다. 우대금리는 입력에 없어 기본 금리다. */
+    @Test
+    void extractedNoteReproducesNoticeExample() {
+        String note = "월임대료 = (전세보증금 - 임대보증금) × 연이율 ÷ 12. 10원 미만 절사";
+        var input = new Input("AT-1", "CAPITAL", 1, 120000000);
+
+        var base = JeonseEstimateCalculator.calculate(input, 1000000, note, tables());
+        assertThat(base.interestRate()).isEqualByComparingTo("0.022");
+        assertThat(base.monthlyRent()).isEqualTo(218160);
+
+        // 공고 예시 168,580원은 청년 1순위 우대를 뺀 1.7%로 계산한 값이다
+        List<JeonseTable> tables = List.of(tables().getFirst(),
+            new JeonseTable("LEASE_INTEREST_RATE", "LEASE_INTEREST_RATE|YOUTH|GENERAL|DEFAULT",
+                List.of(new Axis("support_amount", List.of(">60000000"))),
+                Map.of(">60000000", 1.7), "percent", List.of("C-2")));
+        var example = JeonseEstimateCalculator.calculate(input, 1000000, note, tables);
+        assertThat(example.monthlyRent()).isEqualTo(168580);
+        assertThat(example.rounding()).isEqualTo("FLOOR_10_WON");
+    }
+
     @Test
     void selfPaymentTableOverridesFixedDeposit() {
         List<JeonseTable> tables = new ArrayList<>(tables());

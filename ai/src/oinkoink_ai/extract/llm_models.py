@@ -9,7 +9,8 @@
 - id는 묶음 안 임시 키(R1·LT1·HS1)다. 공고 단위 id는 변환 때 붙인다.
 - 코드값 칸도 enum이 아니라 문자열로 받는다. enum까지 넣으면 GMS가 같은 오류(400)로 거절했다(10/28).
   허용 값은 지시문에 `CODE_FIELDS`로 넣고, 스키마 모델이 변환 때 검사한다(틀리면 SCHEMA_INVALID).
-- 출력은 일곱 가지다. 조건 묶음은 `LLMExtraction`(규칙·세대범위·값참조표), 데이터 묶음은
+- 출력은 여덟 가지다. 물색형 금액 기준은 공고당 1회 `LLMJeonseExtraction`이다(395).
+  조건 묶음은 `LLMExtraction`(규칙·세대범위·값참조표), 데이터 묶음은
   `LLMDataExtraction`(모집단위·공급 배정·임대조건·일정, 230), 선정방식은 공고당 1회
   `LLMSelectionExtraction`(230), 서류 절은 `LLMDocExtraction`, 전환 기준·중복 제한·공고 행동은
   공고당 1회씩 `LLMConversionExtraction`·`LLMDuplicateExtraction`·`LLMNoticeActionExtraction`
@@ -292,6 +293,40 @@ class LLMConversionRule(_Strict):
 
 class LLMConversionExtraction(_Strict):
     conversion_rules: list[LLMConversionRule]
+
+
+class LLMJeonseTable(_Strict):
+    """물색형 금액 기준표 1개(395). 축·셀은 grammar 크기 때문에 JSON 문자열로 받는다."""
+
+    table_kind: str
+    axes_json: str  # 예: [{"name": "region", "values": ["CAPITAL", "METRO", "PROVINCE"]}]
+    cells_json: str  # 축 값을 축 순서대로 |로 이은 키. 예: {"CAPITAL|1": 120000000}
+    unit: str
+    source_label: str
+    evidence_clause_ids: list[str]
+
+
+class LLMPreferentialRate(_Strict):
+    label: str  # 우대 대상 원문
+    rate_point: str  # 깎아 주는 %p. 예: "0.5"
+    evidence_clause_ids: list[str]
+
+
+class LLMRentExample(_Strict):
+    """공고의 월임대료 계산 예시 1개. 끝수 처리를 확인하는 데 쓴다."""
+
+    principal: str  # 전세보증금 - 임대보증금, 원 단위 정수
+    annual_rate_percent: str  # 예시에 쓴 연이율. 예: "1.7"
+    monthly_rent: str  # 예시의 월임대료 원 단위 정수. 예시가 금액을 적지 않으면 ""
+    evidence_clause_ids: list[str]
+
+
+class LLMJeonseExtraction(_Strict):
+    tables: list[LLMJeonseTable]
+    preferential_rates: list[LLMPreferentialRate]
+    formula_matches: str  # 월임대료가 (전세보증금 - 임대보증금) × 연이율 ÷ 12 이면 YES, 아니면 NO
+    rounding: str  # 원문이 문장으로 말한 끝수 처리. 없으면 NOT_STATED
+    examples: list[LLMRentExample]
 
 
 class LLMReleaseEvent(_Strict):

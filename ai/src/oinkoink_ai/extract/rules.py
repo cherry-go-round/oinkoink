@@ -56,12 +56,14 @@ from oinkoink_ai.extract.convert_docs import (
     convert_duplicate_extraction,
     convert_notice_action_extraction,
 )
+from oinkoink_ai.extract.jeonse import ConvertedJeonse, convert_jeonse_extraction
 from oinkoink_ai.extract.llm_models import (
     LLMConversionExtraction,
     LLMDataExtraction,
     LLMDocExtraction,
     LLMDuplicateExtraction,
     LLMExtraction,
+    LLMJeonseExtraction,
     LLMNoticeActionExtraction,
     LLMSelectionExtraction,
 )
@@ -74,6 +76,7 @@ from oinkoink_ai.extract.prompts import (
     build_doc_message,
     build_doc_system_prompt,
     build_duplicate_system_prompt,
+    build_jeonse_system_prompt,
     build_notice_action_system_prompt,
     build_retry_message,
     build_selection_system_prompt,
@@ -191,6 +194,7 @@ class DocExtraction:
     supports_topics: dict[str, list[str]] = field(default_factory=dict)  # 서류 id → topic_code
     form_labels: dict[str, str] = field(default_factory=dict)  # 서류 id → 양식 원문 표기
     unit_refs: dict[str, str] = field(default_factory=dict)  # 전환 id → 모집단위 이름
+    jeonse: ConvertedJeonse | None = None  # 물색형 금액 기준(395)
     retry_error: str | None = None
 
     @property
@@ -481,6 +485,57 @@ def extract_conversion_rules(
     logger.info(
         "extract conversion: 전환 기준 %d 실패 %d 호출 %d 추정 %d크레딧",
         len(result.conversion_rules),
+        len(result.failures),
+        len(result.calls),
+        result.est_credits,
+    )
+    return result
+
+
+def extract_jeonse_criteria(
+    bundle: Bundle,
+    *,
+    llm: anthropic.Anthropic,
+    model: str,
+    notice_version_id: str,
+    max_attempts: int = 3,
+    wait_multiplier: float = 5.0,
+) -> DocExtraction:
+    """물색형 금액 기준 묶음(공고당 1개)에서 기준표·끝수 처리를 뽑는다(395). 재추출은 1회다.
+
+    재추출 뒤에도 실패한 표는 버린다. 틀린 기준으로 금액을 계산하면 안 된다.
+    """
+    call_llm = _Caller(
+        llm,
+        model,
+        build_jeonse_system_prompt(),
+        max_attempts,
+        wait_multiplier,
+        LLMJeonseExtraction,
+    )
+
+    def convert(output: LLMJeonseExtraction) -> tuple[ConvertedJeonse, list[ObjectFailure], int]:
+        converted = convert_jeonse_extraction(output, bundle, notice_version_id=notice_version_id)
+        return converted, list(converted.failures), len(converted.tables)
+
+    attempts, final, retry_error = _extract_with_retry(bundle, bundle.text, call_llm, convert)
+    result = DocExtraction(
+        bundle_id=bundle.bundle_id,
+        failures=final.failures,
+        calls=[attempt.call for attempt in attempts],
+        retry_error=retry_error,
+        is_output_missing=final.converted is None,
+    )
+    if final.converted is not None:
+        failed = {failure.target_key for failure in final.failures}
+        converted = final.converted
+        converted.tables = [t for t in converted.tables if t.lookup_table_id not in failed]
+        if converted.preferential and converted.preferential.lookup_table_id in failed:
+            converted.preferential = None
+        result.jeonse = converted
+    logger.info(
+        "extract jeonse: 기준표 %d 실패 %d 호출 %d 추정 %d크레딧",
+        len(result.jeonse.tables) if result.jeonse else 0,
         len(result.failures),
         len(result.calls),
         result.est_credits,

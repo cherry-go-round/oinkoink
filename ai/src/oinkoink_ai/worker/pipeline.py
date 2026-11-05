@@ -36,6 +36,7 @@ from oinkoink_ai.extract import (
     extract_data_objects,
     extract_documents,
     extract_duplicate_restrictions,
+    extract_jeonse_criteria,
     extract_notice_actions,
     extract_rules,
     extract_selection_methods,
@@ -45,10 +46,12 @@ from oinkoink_ai.extract.bundles import (
     CONVERSION_BUNDLE_ID,
     DOC_BUNDLE_PREFIX,
     DUPLICATE_BUNDLE_ID,
+    JEONSE_BUNDLE_ID,
     SELECTION_BUNDLE_ID,
     relabel_clause_kinds,
 )
 from oinkoink_ai.extract.houses import HouseBuild, build_houses
+from oinkoink_ai.extract.jeonse import ConvertedJeonse, set_jeonse_criteria
 from oinkoink_ai.extract.notice_prep import NoticeMeta, NoticePrep, build_notice_prep
 from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction, DocExtraction
 from oinkoink_ai.extract.unit_tables import set_unit_table_values
@@ -250,7 +253,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
 
     meta = NoticeMeta(version_id, source.title, source.posted_on, source.supply_frame)
     prep = build_notice_prep(notice, meta)
-    bundles = build_bundles(notice, related)
+    bundles = build_bundles(notice, related, supply_frame=source.supply_frame)
     validate = create_bundle_validator(sources)
     validate_data = create_data_validator(sources)
     validate_docs = create_doc_validator(sources)
@@ -263,6 +266,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     data_results: list[DataExtraction] = []
     doc_results: list[DocExtraction] = []
     selections: list[tuple[SelectionMethod, str]] = []
+    jeonse: ConvertedJeonse | None = None
     track_labels: dict[str, str] = {}
     track_hints: dict[str, str] = {}  # 규칙 id → 묶음 제목 경로(P6b 경로 맞추기 보조)
     spent = 0
@@ -303,6 +307,19 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             )
             spent += docs.est_credits
             doc_results.append(docs)
+            report["bundles"].append(_describe_doc_bundle(docs))
+            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            continue
+        if bundle.bundle_id == JEONSE_BUNDLE_ID:
+            docs = extract_jeonse_criteria(
+                bundle,
+                llm=deps.llm,
+                model=deps.model,
+                notice_version_id=version_id,
+                max_attempts=deps.max_attempts,
+            )
+            spent += docs.est_credits
+            jeonse = docs.jeonse
             report["bundles"].append(_describe_doc_bundle(docs))
             _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
             continue
@@ -396,6 +413,13 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     notice_data.rent_conditions = unit_values.rent_conditions
     notice_data.marks += unit_values.marks
     prep.recruit_groups = unit_values.recruit_groups
+    if jeonse is not None:
+        jeonse_values = set_jeonse_criteria(
+            jeonse, finished.apply_tracks, notice_data.rent_conditions
+        )
+        notice_data.rent_conditions = jeonse_values.rent_conditions
+        notice_data.marks += jeonse_values.marks
+        finished.lookup_tables += jeonse_values.lookup_tables
     all_clauses = [clause for _, r in parsed for clause in r.clauses]
     finish_notice_docs(
         doc_results,

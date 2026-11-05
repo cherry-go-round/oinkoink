@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from oinkoink_ai.parse.clause_kind import classify_clause_kind
 from oinkoink_ai.parse.document import ClauseExtra
 from oinkoink_ai.parse.sections import BOUNDARY_LEVEL, find_title_level
-from oinkoink_ai.schema.codes import ClauseKind, DocumentKind, LocatorKind
+from oinkoink_ai.schema.codes import ClauseKind, DocumentKind, LocatorKind, SupplyFrame
 from oinkoink_ai.schema.models import Clause
 
 logger = logging.getLogger(__name__)
@@ -98,6 +98,13 @@ _CONVERSION = re.compile(
     r"전환\s*(?:보증금|이율|이자율|한도)|보증금\s*전환|상호\s*전환"
     r"|보증금.{0,10}월\s*임대료.{0,12}전환|전환가능"
 )
+# 금액 기준 묶음(물색형 공고당 1개, 395): 지원한도·본인부담·금리·산정 예시 조항만 모은다
+JEONSE_BUNDLE_ID = "JEONSE"
+JEONSE_MAX_CHARS = 8000
+_JEONSE = re.compile(
+    r"지원\s*한도|지원\s*보증금|본인\s*부담|입주자\s*부담|금리|임대\s*조건\s*산정"
+    r"|월\s*임\s*대\s*료.{0,40}(?:이자|×)"
+)
 # 조건 묶음 안의 일정 표(286). 전북 "■ 순위별 신청일정"은 "순위" 때문에 조건 묶음이 되어 일정을 못
 # 뽑았다. 분류를 바꾸면 규칙 묶음이 달라져 재생이 깨지므로 데이터 묶음을 하나 더 만든다
 SCHEDULE_BUNDLE_PREFIX = "SCH-"
@@ -146,6 +153,7 @@ _COLLECTED_BASES = (
     SCHEDULE_BUNDLE_PREFIX,
     DOC_BUNDLE_PREFIX,
     CONVERSION_BUNDLE_ID,
+    JEONSE_BUNDLE_ID,
     DUPLICATE_BUNDLE_ID,
     ACTIONS_BUNDLE_ID,
 )
@@ -239,8 +247,16 @@ class _Unit:
         return sum(len(c.text) for c in self.clauses)
 
 
-def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()) -> list[Bundle]:
-    """공고문을 묶음으로 나누고 참조를 붙인다. related는 같은 공고 버전의 Q&A·별표 문서다."""
+def build_bundles(
+    notice: SourceDocument,
+    related: Sequence[SourceDocument] = (),
+    *,
+    supply_frame: SupplyFrame | None = None,
+) -> list[Bundle]:
+    """공고문을 묶음으로 나누고 참조를 붙인다. related는 같은 공고 버전의 Q&A·별표 문서다.
+
+    물색형(`supply_frame`)만 금액 기준 묶음을 더한다(395). 다른 공고는 호출이 늘지 않는다.
+    """
     index = _Index([notice, *related])
     units = _merge_short_units(_list_units(index.list_blocks(notice.document_kind)))
     titles = _index_titles(index, notice.document_kind)
@@ -273,6 +289,11 @@ def build_bundles(notice: SourceDocument, related: Sequence[SourceDocument] = ()
             (CONVERSION_BUNDLE_ID, "전환 기준", _CONVERSION, CONVERSION_MAX_CHARS, False),
             (DUPLICATE_BUNDLE_ID, "중복 제한", _DUPLICATE, COLLECT_MAX_CHARS, True),
             (ACTIONS_BUNDLE_ID, "공고 행동", _ACTION, COLLECT_MAX_CHARS, True),
+            *(
+                [(JEONSE_BUNDLE_ID, "금액 기준", _JEONSE, JEONSE_MAX_CHARS, True)]
+                if supply_frame == SupplyFrame.SEARCH
+                else []
+            ),
         )
     ]
     for bundle in [*bundles, *documents]:

@@ -313,6 +313,26 @@ _CONVERSION_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집�
 """
 
 
+_JEONSE_SYSTEM = """당신은 한국 전세임대 입주자 모집공고에서 예상 금액 계산 기준을 뽑는 추출기입니다.
+입력은 공고문에서 지원한도·본인부담·금리·산정 예시에 관한 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
+
+- tables: 공고에 있는 표만 냅니다. table_kind 는 SUPPORT_LIMIT(전세금 지원한도), SELF_PAYMENT(본인 부담 고정 금액), LEASE_INTEREST_RATE(지원금 규모별 기본 금리) 중 하나이고 종류마다 하나입니다.
+- 본인 부담이 "전세보증금의 20%"처럼 비율이면 SELF_PAYMENT 표를 내지 않습니다.
+- 단위: SUPPORT_LIMIT·SELF_PAYMENT 는 unit="KRW" 이고 셀은 원 단위 정수입니다(120백만원 → 120000000, 20,000만원 → 200000000). LEASE_INTEREST_RATE 는 unit="percent" 이고 셀은 % 숫자입니다(1.7% → 1.7).
+- axes_json 은 [{"name": 축 이름, "values": [값…]}] JSON 문자열입니다. cells_json 은 축 값을 axes_json 순서대로 | 로 이은 키의 JSON 객체 문자열이고, 모든 조합이 있어야 합니다.
+- 축 이름과 값:
+  region: 수도권(서울·경기·인천) "CAPITAL", 광역시(세종 포함) "METRO", 기타 도 지역 "PROVINCE"
+  occupants: 입주 인원. "1", "2", 3인 이상은 "3+" (인원으로 나뉠 때만)
+  support_amount: 지원금 규모(원). 4천만원 이하 "<=40000000", 4천만원 초과 6천만원 이하 "40000000-60000000", 6천만원 초과 ">60000000"
+- SUPPORT_LIMIT·SELF_PAYMENT 는 region·occupants 축, LEASE_INTEREST_RATE 는 support_amount 축만 씁니다.
+- preferential_rates: 우대금리입니다. 대상 원문을 label, 깎아 주는 %p 를 rate_point 에 씁니다(0.5%p → "0.5"). 기본 금리 표에 넣지 않습니다.
+- formula_matches: 월임대료가 (전세보증금 - 임대보증금) × 연이율 ÷ 12 이면 "YES", 다르거나 말이 없으면 "NO" 입니다.
+- rounding: 원문이 문장으로 말한 끝수 처리입니다. 원 미만 버림 FLOOR_WON, 10원 미만 버림 FLOOR_10_WON, 100원 미만 버림 FLOOR_100_WON, 원 미만 반올림 ROUND_WON, 문장이 없으면 NOT_STATED 입니다. 계산 예시만 보고 추측하지 않습니다.
+- examples: 공고의 월임대료 계산 예시입니다. principal 은 전세보증금에서 임대보증금을 뺀 원 단위 정수, annual_rate_percent 는 예시에 쓴 연이율, monthly_rent 는 예시가 적은 월임대료 원 단위 정수입니다. 예시가 금액을 적지 않으면 "" 입니다.
+- 원문에 없는 숫자를 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다. source_label 은 표 제목 원문입니다.
+"""
+
+
 _DUPLICATE_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 중복 신청·선정·계약 제한을 뽑는 추출기입니다.
 입력은 공고문과 첨부에서 중복에 관한 말이 나온 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
 
@@ -380,6 +400,11 @@ def build_doc_system_prompt() -> str:
 def build_conversion_system_prompt() -> str:
     """전환 기준 추출 지시(공고당 1회, 286)."""
     return _CONVERSION_TEMPLATE.replace("{code_values}", _build_code_lines(CONVERSION_CODE_FIELDS))
+
+
+def build_jeonse_system_prompt() -> str:
+    """물색형 금액 기준 추출 지시(공고당 1회, 395)."""
+    return _JEONSE_SYSTEM
 
 
 def build_data_system_prompt() -> str:
