@@ -1265,6 +1265,8 @@ FE:
 | `proofDocumentNames` | `DB/추출` | 증빙 서류 이름 |
 | `linkAction` | `BE` | 입력 또는 근거 보기 |
 | `evidenceCount` | `DB/BE` | 근거 수 |
+| `tiers` | `DB/BE` | 점수 구간 `{label, points}`(-464). 라벨은 규칙 원문이고 감점은 `points`가 음수다. 구간을 못 읽으면 빈 목록 |
+| `exclusiveGroup` | `DB` | 하나만 인정하는 항목 묶음 이름(-464). 없으면 `null` |
 
 FE:
 
@@ -1296,6 +1298,7 @@ FE:
   - `proofDocumentNames`: 서류 요건 `supports_rule_ids`가 항목 규칙을 가리키는 서류의 공고 원문 이름(서류 요건 `source_label`, 예: 「청약통장 순위(가입) 확인서」). 판정 기록 당시 공고 버전·차수 기준
   - `linkAction`: 빠진 칸이나 모름 칸이 있으면 `INPUT`(질문 id는 -309 전까지 빈 목록), 그 밖 `VIEW_EVIDENCE`
   - `evidenceCount`: 항목 규칙들의 근거 조항 수(중복 제외)
+  - `tiers`·`exclusiveGroup`(-464): 판정 기록의 그 항목 `rule_ids` 순서대로 `assessment_rule`의 `subject_label`·효과 점수·`points_exclusive_group`을 읽는다. 점수 계산과 판정 엔진은 그대로다. 화면 이름은 FE가 `itemCode`로 붙인다
 - 가점 칸은 A1·A2 물을 칸에도 purpose `POINTS`로 자격·순위 칸 뒤에 붙는다. 자격·순위 칸에 이미 있는 칸은 다시 넣지 않는다
 
 ---
@@ -1691,7 +1694,9 @@ A8은 **항상 현재 공고 버전**으로 찾는다(-352). 공고 데이터라
 
 ### BE 구현(-301)
 
-- 근거 조항은 `source_evidence`, 문서는 `notice_document`. 조항 순서는 판정·추출이 준 근거 id 순서이고 같은 조항은 한 번만
+- 근거 조항은 `source_evidence`, 문서는 `notice_document`. 같은 조항은 한 번만
+- `items` 거르기와 순서(-464): 문서가 처음 나온 순서, 쪽 순서로 놓는다. 다른 근거가 남을 때 제목뿐인 조항을 빼고, 쪽이 넘어가며 갈린 같은 표 행은 내용이 많은 행만 남기며, 다른 근거에 통째로 들어 있는 조항을 뺀다(엑셀 행 제외). 저장된 근거는 그대로이고 `items`가 비는 일은 없다
+- 각 응답의 `evidenceCount`는 저장된 근거 수이고 근거 유무 표시에만 쓴다. 시트에 보이는 개수는 `items` 수라 다를 수 있다(-464)
 - A7: 판정 기록의 그 신청 구분에서 `CONDITION`·`POST_APPLY_CONDITION` → 조건(`rule_id` = `conditionId`, 계약·입주 단계면 `POST_APPLY_CONDITION`만)의 `evidence_clause_ids`, `RANK` → 순위의 `evidence_clause_ids`, `POINTS_ITEM` → 가점 항목(-275부터 `item_code` = A4 `itemId`)의 `evidence_clause_ids`. 근거는 기록의 공고 버전 조항이고, 그 버전이 지금 버전이 아니면 `isPreviousNotice: true`
 - A8: `TRACK` → `evidence_link`(`apply_track`), `SELECTION_METHOD` → 선정 방식 `evidence_clause_ids`, `RENT_CONDITION` → `evidence_link`(`rent_condition`). 그 대상이 지금 버전에 없으면 `404 SUBJECT_NOT_FOUND`
 - 대상 종류가 없거나 모르는 값, 필요한 `subjectId`가 없으면 `400 INVALID_SUBJECT`
