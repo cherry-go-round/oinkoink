@@ -80,6 +80,7 @@ function QuestionContent({ question, eyebrow, sheet, onClose }: QuestionContentP
         initialMembers={list.items}
         eyebrow={eyebrow}
         onMembersChange={sheet.markChanged}
+        onMembersReload={sheet.reloadMembers}
         onComplete={sheet.completeList}
         onClose={onClose}
       />

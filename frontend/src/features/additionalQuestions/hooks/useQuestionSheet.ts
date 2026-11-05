@@ -20,9 +20,14 @@ import {
   SAVE_FAILED_MESSAGE,
 } from '../labels';
 import { additionalQuestionKeys } from '../queryKeys';
-import type { AdditionalQuestion, QuestionSubject, SaveAnswerRequest } from '../types';
+import type {
+  AdditionalQuestion,
+  HouseholdMember,
+  QuestionSubject,
+  SaveAnswerRequest,
+} from '../types';
 
-const QUESTION_GONE_CODES = ['QUESTION_NOT_FOUND', 'QUESTION_NOT_AVAILABLE'];
+const QUESTION_GONE_CODES = ['QUESTION_NOT_FOUND', 'QUESTION_NOT_AVAILABLE', 'GATE_NOT_ANSWERED'];
 
 function isQuestionGone(error: unknown): boolean {
   return error instanceof ApiError && QUESTION_GONE_CODES.includes(error.code);
@@ -30,7 +35,7 @@ function isQuestionGone(error: unknown): boolean {
 
 /**
  * 추가 질문 시트의 상태. `✕`는 API를 부르지 않고 지금 질문만 버린다. 앞에서 저장한 답은 유지한다.
- * 저장한 것이 있으면 시트를 닫은 뒤 판정 결과(A1·A3·A4)와 남은 질문을 다시 부른다.
+ * 저장한 것이 있거나 질문이 사라졌으면 시트를 닫은 뒤 판정 결과(A1·A3·A4)와 남은 질문을 다시 부른다.
  */
 export function useQuestionSheet(noticeId: string, onMessage: (message: string) => void) {
   const queryClient = useQueryClient();
@@ -38,6 +43,7 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
   const [isSaving, setIsSaving] = useState(false);
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
   const hasChangesRef = useRef(false);
+  const isStaleRef = useRef(false);
   const isOpeningRef = useRef(false);
   // 저장 중에 뒤 막으로 닫으면 응답이 와도 시트를 다시 열지 않는다.
   const isOpenRef = useRef(false);
@@ -51,8 +57,9 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
     isOpenRef.current = false;
     setQueue(null);
     setSaveErrorMessage(null);
-    if (hasChangesRef.current) {
+    if (hasChangesRef.current || isStaleRef.current) {
       hasChangesRef.current = false;
+      isStaleRef.current = false;
       refreshResults();
     }
   }
@@ -85,8 +92,12 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
     }
   }
 
-  function goToNext(currentQueue: QuestionQueue, followUpQuestion: AdditionalQuestion | null) {
-    const nextQueue = moveToNextQuestion(currentQueue, followUpQuestion);
+  function goToNext(
+    currentQueue: QuestionQueue,
+    followUpQuestion: AdditionalQuestion | null,
+    remainingQuestionIds: string[] | null = null,
+  ) {
+    const nextQueue = moveToNextQuestion(currentQueue, followUpQuestion, remainingQuestionIds);
     if (nextQueue) {
       setQueue(nextQueue);
       return;
@@ -106,15 +117,18 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
     setSaveErrorMessage(null);
     try {
       const { questionId } = getCurrentQuestion(queue);
-      const { followUpQuestion } = await saveAnswer(noticeId, questionId, { answers });
+      const { followUpQuestion, remainingQuestionIds } = await saveAnswer(noticeId, questionId, {
+        answers,
+      });
       hasChangesRef.current = true;
       if (isOpenRef.current) {
-        goToNext(queue, followUpQuestion);
+        goToNext(queue, followUpQuestion, remainingQuestionIds);
       } else {
         closeSheet();
       }
     } catch (error) {
       if (isQuestionGone(error)) {
+        isStaleRef.current = true;
         onMessage(QUESTION_GONE_MESSAGE);
         goToNext(queue, null);
       } else {
@@ -143,6 +157,17 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
     hasChangesRef.current = true;
   }
 
+  /** 지금 질문의 세대원 카드를 서버에서 다시 받는다. 질문이 사라졌으면 null이다. */
+  async function reloadMembers(): Promise<HouseholdMember[] | null> {
+    if (!queue) {
+      return null;
+    }
+    const { questionId } = getCurrentQuestion(queue);
+    const { questions } = await getAdditionalQuestions(noticeId, [questionId]);
+    const list = questions[0]?.list;
+    return list?.kind === 'HOUSEHOLD_MEMBER' ? list.items : null;
+  }
+
   function replaceSubjects(subjects: QuestionSubject[]) {
     markChanged();
     setQueue((current) => current && replaceCurrentSubjects(current, subjects));
@@ -158,6 +183,7 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
     skipQuestion,
     completeList,
     markChanged,
+    reloadMembers,
     replaceSubjects,
     closeSheet,
   };

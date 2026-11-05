@@ -83,12 +83,12 @@ describe('buildQuestionAnswers', () => {
     ]);
   });
 
-  it('지역은 칸마다 이름으로 보낸다', () => {
+  it('지역은 칸마다 5자리 코드로 보낸다', () => {
     const answers = buildQuestionAnswers(REGION_QUESTION, {
       [getDraftKey('SELF', 'sigungu')]: '41310',
     });
 
-    expect(answers.map((answer) => answer.value)).toEqual(['경기도', '경기도 구리시']);
+    expect(answers.map((answer) => answer.value)).toEqual(['41000', '41310']);
   });
 
   it('자녀가 여럿이면 자녀마다 담는다', () => {
@@ -230,12 +230,12 @@ describe('createQuestionDraft', () => {
     expect(createQuestionDraft(question)).toEqual({ [getDraftKey('SELF', 'field')]: 'NONE' });
   });
 
-  it('지역 이름을 코드로 되돌린다', () => {
+  it('저장된 지역 코드로 가장 아래 칸을 채운다', () => {
     const question = {
       ...REGION_QUESTION,
       currentAnswers: [
-        { fieldKey: 'sido', subjectId: 'SELF', answerState: 'ANSWERED', value: '경기도' },
-        { fieldKey: 'sigungu', subjectId: 'SELF', answerState: 'ANSWERED', value: '경기도 구리시' },
+        { fieldKey: 'sido', subjectId: 'SELF', answerState: 'ANSWERED', value: '41000' },
+        { fieldKey: 'sigungu', subjectId: 'SELF', answerState: 'ANSWERED', value: '41310' },
       ],
     } as AdditionalQuestion;
 

@@ -35,7 +35,7 @@ export interface QuestionSubject {
   subjectId: string;
   relation: string;
   label: string;
-  child: { birthDate: string; isResidentTogether: boolean | null } | null;
+  child: { birthDate: string | null; isResidentTogether: boolean | null } | null;
 }
 
 export type MemberRelation =
@@ -86,7 +86,8 @@ export interface AdditionalQuestion {
   title: string;
   reason: string;
   termHelp: string | null;
-  purpose: QuestionPurpose;
+  /** A23 뒤 질문은 물을 칸 없이 만들어서 null일 수 있다. */
+  purpose: QuestionPurpose | null;
   order: number;
   applyTrackIds: string[];
   target: QuestionTarget;
@@ -118,13 +119,18 @@ export interface SaveAnswerRequest {
 export interface SaveAnswerResponse {
   savedQuestionId: string;
   followUpQuestion: AdditionalQuestion | null;
+  /** 저장 뒤 다시 판정해 남은 질문. 판정하지 못했으면 null이고 처음 받은 목록을 이어 묻는다. */
+  remainingQuestionIds: string[] | null;
 }
+
+/** A24·A25 칸의 상태. 서버는 다른 상태를 400으로 거절한다. */
+export type MemberAnswerState = 'ANSWERED' | 'UNKNOWN';
 
 /** A24·A25 요청. */
 export interface HouseholdMemberRequest {
   relation: MemberRelation;
-  birthDate: { answerState: SendableAnswerState; value: string | null };
-  isResidentTogether: { answerState: SendableAnswerState; value: boolean | null };
+  birthDate: { answerState: MemberAnswerState; value: string | null };
+  isResidentTogether: { answerState: MemberAnswerState; value: boolean | null };
 }
 
 /** A24~A26 응답. */

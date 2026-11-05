@@ -117,22 +117,31 @@ export function QuestionFields({
   );
 }
 
-function getChildSummary(child: NonNullable<QuestionSubject['child']>, today: string): string {
-  if (isFutureDate(child.birthDate, today)) {
+function getChildSummary(
+  birthDate: string,
+  isResidentTogether: boolean | null,
+  today: string,
+): string {
+  if (isFutureDate(birthDate, today)) {
     return '태아';
   }
-  const household = child.isResidentTogether ? '같은 세대' : '다른 세대';
-  return `${household} · 만 ${getFullAge(child.birthDate, today)}세`;
+  const household = isResidentTogether ? '같은 세대' : '다른 세대';
+  return `${household} · 만 ${getFullAge(birthDate, today)}세`;
 }
 
 function SubjectHeader({ subject, today }: { subject: QuestionSubject; today: string }) {
   const { child } = subject;
+  const birthDate = child?.birthDate ?? null;
   return (
     <View style={styles.subjectHeader}>
       <Text style={styles.subjectName}>
-        {child ? `${subject.label} · ${formatDotDate(child.birthDate)}` : subject.label}
+        {birthDate ? `${subject.label} · ${formatDotDate(birthDate)}` : subject.label}
       </Text>
-      {child ? <Text style={styles.subjectSummary}>{getChildSummary(child, today)}</Text> : null}
+      {birthDate ? (
+        <Text style={styles.subjectSummary}>
+          {getChildSummary(birthDate, child?.isResidentTogether ?? null, today)}
+        </Text>
+      ) : null}
     </View>
   );
 }

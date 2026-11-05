@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ApiError } from '@/api/apiError';
 import { DateField } from '@/features/onboarding/components/DateField';
 import { YesNoCards } from '@/features/onboarding/components/YesNoCards';
 import {
@@ -15,7 +16,13 @@ import { textStyles } from '@/theme/typography';
 
 import { addHouseholdMember, deleteHouseholdMember, updateHouseholdMember } from '../api';
 import { getDateMessage } from '../answers';
-import { MEMBER_RELATION_LABELS, SAVE_FAILED_MESSAGE } from '../labels';
+import {
+  getMemberSummary,
+  MEMBER_GONE_MESSAGE,
+  MEMBER_NOT_DELETABLE_MESSAGE,
+  MEMBER_RELATION_LABELS,
+  SAVE_FAILED_MESSAGE,
+} from '../labels';
 import type {
   AdditionalQuestion,
   HouseholdMember,
@@ -31,12 +38,8 @@ const RELATION_OPTIONS = (Object.entries(MEMBER_RELATION_LABELS) as [MemberRelat
   ([value, label]) => ({ value, label }),
 );
 
-function getMemberSummary(member: HouseholdMember): string {
-  if (!member.isComplete || !member.birthDate.value) {
-    return '정보 입력 필요';
-  }
-  const residence = member.isResidentTogether.value ? '같은 등본' : '다른 등본';
-  return `${formatDotDate(member.birthDate.value)} · ${residence}`;
+function hasErrorCode(error: unknown, code: string): boolean {
+  return error instanceof ApiError && error.code === code;
 }
 
 interface HouseholdMemberQuestionProps {
@@ -44,6 +47,7 @@ interface HouseholdMemberQuestionProps {
   initialMembers: HouseholdMember[];
   eyebrow: string;
   onMembersChange: () => void;
+  onMembersReload: () => Promise<HouseholdMember[] | null>;
   onComplete: () => void;
   onClose: () => void;
 }
@@ -51,23 +55,35 @@ interface HouseholdMemberQuestionProps {
 /**
  * 세대원 카드 목록(Q05-1). 사람별 질문이 `memberId`를 쓰므로 카드마다 A24~A26으로 바로 저장한다.
  * 목록의 `완료`는 API를 부르지 않고, 카드 화면의 `✕`는 그 카드를 저장하지 않는다.
+ * 카드가 서버에서 사라졌으면(404) A22로 목록을 다시 받고, 실패하면 그 카드만 뺀다.
  */
 export function HouseholdMemberQuestion({
   question,
   initialMembers,
   eyebrow,
   onMembersChange,
+  onMembersReload,
   onComplete,
   onClose,
 }: HouseholdMemberQuestionProps) {
   const [members, setMembers] = useState(initialMembers);
   // 카드 화면 상태. null이면 목록, member가 null이면 새 카드.
   const [editing, setEditing] = useState<{ member: HouseholdMember | null } | null>(null);
+  const [listMessage, setListMessage] = useState<string | null>(null);
 
   function handleMembersSaved(response: HouseholdMembersResponse) {
     setMembers(response.members);
     setEditing(null);
+    setListMessage(null);
     onMembersChange();
+  }
+
+  async function handleMemberGone(memberId: string) {
+    setEditing(null);
+    setListMessage(MEMBER_GONE_MESSAGE);
+    onMembersChange();
+    const reloaded = await onMembersReload().catch(() => null);
+    setMembers((current) => reloaded ?? current.filter((member) => member.memberId !== memberId));
   }
 
   if (editing) {
@@ -77,6 +93,7 @@ export function HouseholdMemberQuestion({
         eyebrow={eyebrow}
         member={editing.member}
         onSaved={handleMembersSaved}
+        onMemberGone={handleMemberGone}
         onCancel={() => setEditing(null)}
       />
     );
@@ -86,7 +103,7 @@ export function HouseholdMemberQuestion({
     <QuestionSheetLayout
       question={question}
       eyebrow={eyebrow}
-      errorMessage={null}
+      errorMessage={listMessage}
       primaryLabel="완료"
       isPrimaryDisabled={false}
       isSaving={false}
@@ -127,10 +144,18 @@ interface MemberFormProps {
   eyebrow: string;
   member: HouseholdMember | null;
   onSaved: (response: HouseholdMembersResponse) => void;
+  onMemberGone: (memberId: string) => void;
   onCancel: () => void;
 }
 
-function MemberForm({ question, eyebrow, member, onSaved, onCancel }: MemberFormProps) {
+function MemberForm({
+  question,
+  eyebrow,
+  member,
+  onSaved,
+  onMemberGone,
+  onCancel,
+}: MemberFormProps) {
   const [today] = useState(() => getTodayDateKey());
   const [relation, setRelation] = useState<MemberRelation | null>(member?.relation ?? null);
   const [birthText, setBirthText] = useState(
@@ -152,9 +177,15 @@ function MemberForm({ question, eyebrow, member, onSaved, onCancel }: MemberForm
     setErrorMessage(null);
     try {
       onSaved(await save());
-    } catch {
-      setErrorMessage(SAVE_FAILED_MESSAGE);
+    } catch (error) {
       setIsSaving(false);
+      if (member && hasErrorCode(error, 'MEMBER_NOT_FOUND')) {
+        onMemberGone(member.memberId);
+      } else if (hasErrorCode(error, 'MEMBER_NOT_DELETABLE')) {
+        setErrorMessage(MEMBER_NOT_DELETABLE_MESSAGE);
+      } else {
+        setErrorMessage(SAVE_FAILED_MESSAGE);
+      }
     }
   }
 
