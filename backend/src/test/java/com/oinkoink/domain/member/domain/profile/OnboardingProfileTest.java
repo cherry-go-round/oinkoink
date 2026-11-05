@@ -106,6 +106,21 @@ class OnboardingProfileTest {
     }
 
     @Test
+    void countsOverFrontLimitAreRejected() {
+        // 인원만큼 세대원 행을 만들므로(-455) FE와 같은 최대 인원을 BE도 막는다
+        Map<String, ProfileAnswer> input = new LinkedHashMap<>(basicStep());
+        input.put("has_co_registered_members", ProfileAnswer.answered(true));
+        input.put("co_registered_relations", ProfileAnswer.answered(List.of("PARENT", "GRANDCHILD")));
+        input.put("co_registered_counts", ProfileAnswer.answered(Map.of("PARENT", 2, "GRANDCHILD", 9)));
+        assertThat(empty.applyStep(1, input, null, TODAY).getAnswers().get("co_registered_counts").isAnswered())
+            .isTrue();
+
+        input.put("co_registered_counts", ProfileAnswer.answered(Map.of("PARENT", 3, "GRANDCHILD", 1)));
+        assertThatThrownBy(() -> empty.applyStep(1, input, null, TODAY))
+            .isInstanceOf(InvalidProfileAnswerException.class);
+    }
+
+    @Test
     void selectedRelationNeedsCount() {
         Map<String, ProfileAnswer> input = new LinkedHashMap<>(basicStep());
         input.put("has_co_registered_members", ProfileAnswer.answered(true));

@@ -39,6 +39,15 @@ public final class OnboardingProfile {
 
     private static final int CHILDREN_STEP = 4;
 
+    /**
+     * 1-4-2 관계별 최대 인원(FE 온보딩 {@code COUNTED_RELATION_MAX}와 같다). 인원만큼 세대원 행을 만들므로(-455) BE도 막는다
+     */
+    private static final Map<String, Integer> MAX_COUNTS = Map.of(
+        "PARENT", 2,
+        "GRANDPARENT", 4,
+        "SPOUSE_PARENT_OR_GRANDPARENT", 4,
+        "GRANDCHILD", 9);
+
     /** 노출 조건이 있는 후속 질문. 앞 질문이 먼저 계산되도록 화면 순서로 둔다 */
     private static final List<FollowUp> FOLLOW_UPS = List.of(
         new FollowUp(RELATIONS, after(HAS_CO_REGISTERED, ProfileAnswer::isYes)),
@@ -237,7 +246,7 @@ public final class OnboardingProfile {
         return followUp.visibility().apply(answers) == Visibility.SHOWN;
     }
 
-    // 1-4-2: 고른 관계의 인원은 1명 이상, 고르지 않은 관계는 0명
+    // 1-4-2: 고른 관계의 인원은 1명 이상 최대 인원 이하, 고르지 않은 관계는 0명
     private void checkCounts(Map<String, ProfileAnswer> merged) {
         ProfileAnswer counts = answerOf(merged, COUNTS);
         if (!counts.isAnswered()) {
@@ -250,6 +259,9 @@ public final class OnboardingProfile {
             int count = (Integer) Objects.requireNonNull(given.get(relation));
             if (relations.contains(relation) && count < 1) {
                 throw InvalidProfileAnswerException.invalid("고른 관계의 인원을 1명 이상 입력해 주세요: " + relation);
+            }
+            if (count > MAX_COUNTS.getOrDefault(relation, Integer.MAX_VALUE)) {
+                throw InvalidProfileAnswerException.invalid("인원이 너무 많습니다: " + relation);
             }
             fixed.put(relation, relations.contains(relation) ? count : 0);
         }

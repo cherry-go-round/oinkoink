@@ -90,15 +90,23 @@ class MemberProfileSnapshotReaderTest {
         long childId = insertPerson(memberId, "CHILD", null,
             "birth_date, birth_date_state, is_resident_together, is_resident_together_state",
             "date '2024-03-01', 'ANSWERED', true, 'ANSWERED'");
+        // 온보딩 인원으로 만든 행은 같은 등본이 예(-455 23번), 따로 사는 가족 행은 입력값 그대로다(-460과 맞춤)
         long parentId = insertPerson(memberId, "MEMBER", "PARENT",
-            "birth_date_state, is_resident_together, is_resident_together_state",
-            "'UNKNOWN', true, 'ANSWERED'");
+            "origin, ordinal, birth_date_state, is_resident_together, is_resident_together_state",
+            "'ONBOARDING', 1, 'UNKNOWN', true, 'ANSWERED'");
+        long manualId = insertPerson(memberId, "MEMBER", "GRANDPARENT",
+            "origin, birth_date, birth_date_state, is_resident_together, is_resident_together_state",
+            "'MANUAL', date '1940-02-02', 'ANSWERED', false, 'ANSWERED'");
 
         ProfileSnapshot snapshot = reader.findSnapshot(memberId).orElseThrow();
 
         assertThat(snapshot.members()).extracting(Member::memberId, Member::relation).containsExactly(
             tuple(String.valueOf(childId), "CHILD"),
-            tuple(String.valueOf(parentId), "PARENT"));
+            tuple(String.valueOf(parentId), "PARENT"),
+            tuple(String.valueOf(manualId), "GRANDPARENT"));
+        assertThat(snapshot.members().get(2).facts()).containsOnly(
+            Map.entry("birth_date", LocalDate.of(1940, 2, 2)),
+            Map.entry("is_resident_together", false));
         Member child = snapshot.members().get(0);
         assertThat(child.facts()).containsOnly(
             Map.entry("birth_date", LocalDate.of(2024, 3, 1)),

@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.oinkoink.domain.member.domain.profile.AnswerState;
+import com.oinkoink.domain.member.domain.profile.ChildListChange;
 import com.oinkoink.domain.member.domain.profile.ChildProfile;
 import com.oinkoink.domain.member.domain.profile.HouseholdPerson;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
@@ -106,27 +107,47 @@ public class MemberProfileRepository {
             .list();
     }
 
-    /** 자녀 목록 전체를 바꾼다. 기존 CHILD 행을 지우고 새로 넣는다 */
-    public void replaceChildren(long memberId, List<ChildProfile> children) {
-        jdbcClient.sql("""
-                delete from housing.member_household_person
-                where member_id = :memberId and person_type = 'CHILD'
+    /**
+     * 자녀 목록 변경을 반영한다(-455). 남는 자녀의 행은 지우지 않아 행 id와 자녀별 답(입양 등)이 그대로다.
+     */
+    public void updateChildren(long memberId, ChildListChange change) {
+        change.toUpdate().forEach((personId, child) -> jdbcClient.sql("""
+                update housing.member_household_person
+                set is_resident_together = :residentTogether, is_resident_together_state = :residentTogetherState
+                where member_id = :memberId and person_id = :personId and person_type = 'CHILD'
                 """)
             .param("memberId", memberId)
-            .update();
-        for (ChildProfile child : children) {
+            .param("personId", personId)
+            .param("residentTogether", child.residentTogether(), Types.BOOLEAN)
+            .param("residentTogetherState", child.residentTogetherState().name())
+            .update());
+        if (!change.toDelete().isEmpty()) {
             jdbcClient.sql("""
-                    insert into housing.member_household_person
-                        (member_id, person_type, birth_date, birth_date_state, is_resident_together,
-                         is_resident_together_state)
-                    values (:memberId, 'CHILD', :birthDate, 'ANSWERED', :residentTogether, :residentTogetherState)
+                    delete from housing.member_household_person
+                    where member_id = :memberId and person_type = 'CHILD' and person_id in (:ids)
                     """)
                 .param("memberId", memberId)
-                .param("birthDate", child.birthDate(), Types.DATE)
-                .param("residentTogether", child.residentTogether(), Types.BOOLEAN)
-                .param("residentTogetherState", child.residentTogetherState().name())
+                .param("ids", change.toDelete())
                 .update();
         }
+        change.toAdd().forEach(child -> saveChild(memberId, child));
+    }
+
+    /** 자녀 한 명을 더하고 행 id를 돌려준다 */
+    public long saveChild(long memberId, ChildProfile child) {
+        return jdbcClient.sql("""
+                insert into housing.member_household_person
+                    (member_id, person_type, birth_date, birth_date_state, is_resident_together,
+                     is_resident_together_state)
+                values (:memberId, 'CHILD', :birthDate, 'ANSWERED', :residentTogether, :residentTogetherState)
+                returning person_id
+                """)
+            .param("memberId", memberId)
+            .param("birthDate", child.birthDate(), Types.DATE)
+            .param("residentTogether", child.residentTogether(), Types.BOOLEAN)
+            .param("residentTogetherState", child.residentTogetherState().name())
+            .query(Long.class)
+            .single();
     }
 
     /** 온보딩 완료 시각·프로필 마지막 수정 시각. 회원이 없으면 빈 결과다 */

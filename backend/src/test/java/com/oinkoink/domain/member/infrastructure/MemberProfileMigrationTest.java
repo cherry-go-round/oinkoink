@@ -155,9 +155,23 @@ class MemberProfileMigrationTest {
         assertRejected("insert into housing.member_household_person (member_id, person_type) values (:id, 'SPOUSE')");
         assertRejected("insert into housing.member_household_person (member_id, person_type) values (:id, 'MEMBER')");
         assertRejected("""
-            insert into housing.member_household_person (member_id, person_type, relation, is_adopted, is_adopted_state)
-            values (:id, 'MEMBER', 'PARENT', true, 'ANSWERED')
+            insert into housing.member_household_person (member_id, person_type, relation, origin, is_adopted,
+                is_adopted_state)
+            values (:id, 'MEMBER', 'PARENT', 'MANUAL', true, 'ANSWERED')
             """);
+    }
+
+    @Test
+    void householdOriginRules() {
+        // 세대원 행은 출처가 있고(-455), 온보딩 출처만 관계 안 순서가 있다. 같은 관계·순서의 온보딩 행은 하나다
+        String insert = "insert into housing.member_household_person "
+            + "(member_id, person_type, relation, origin, ordinal) ";
+        assertRejected(insert + "values (:id, 'MEMBER', 'PARENT', null, null)");
+        assertRejected(insert + "values (:id, 'MEMBER', 'PARENT', 'ONBOARDING', null)");
+        assertRejected(insert + "values (:id, 'MEMBER', 'PARENT', 'MANUAL', 1)");
+        assertRejected(insert + "values (:id, 'CHILD', null, 'MANUAL', null)");
+        jdbcClient.sql(insert + "values (:id, 'MEMBER', 'PARENT', 'ONBOARDING', 1)").param("id", memberId).update();
+        assertRejected(insert + "values (:id, 'MEMBER', 'PARENT', 'ONBOARDING', 1)");
     }
 
     @Test
