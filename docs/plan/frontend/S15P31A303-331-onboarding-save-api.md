@@ -49,6 +49,7 @@
   - 그 밖 → "저장하지 못했어요. 다시 시도해 주세요."
   - 연속 2번 실패하면 '나중에 이어서 하기'를 보여 주고, 누르면 Home으로 간다. 저장된 단계까지는 다음 온보딩에서 이어진다.
 - `src/api/mocks/index.ts`·`src/features/onboarding/mocks.ts`: mock 모드용 U1~U3 응답(메모리에 저장하고 U3 모양으로 돌려준다).
+- `src/features/auth/AuthProvider.tsx`·`api.ts`: 앱을 다시 켤 때 U3 `onboardingCompleted`로 온보딩을 이어 보낸다(실서버 확인 중 추가).
 
 ## 검증 — 단계 → 확인 방법
 
