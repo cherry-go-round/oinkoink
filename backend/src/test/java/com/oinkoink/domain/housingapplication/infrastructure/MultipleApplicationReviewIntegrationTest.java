@@ -1,0 +1,496 @@
+package com.oinkoink.domain.housingapplication.infrastructure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQuery;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
+import com.oinkoink.support.TestcontainersConfiguration;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** I01~I14: 실제 DB → 공개 application 서비스. 186 HTTP 쓰기 API를 구현하거나 호출하지 않는다. */
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+@Transactional
+@Sql({"/notice/sample-notices.sql", "/housingapplication/application-fixture.sql"})
+class MultipleApplicationReviewIntegrationTest {
+    private static final long VERSION = 900001;
+    private static final Set<Long> IDS = Set.of(990101L);
+    private static final String METHODS = """
+        {"selection_method":[{"selection_method_id":"SM-main","waitlist_validity":
+          {"value":60,"unit":"DAYS","start_event":"WINNER_ANNOUNCE"}}]}
+        """;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private MultipleApplicationReviewQuery query;
+
+    @Autowired
+    private JsonMapper mapper;
+
+    private MultipleApplicationReviewService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new MultipleApplicationReviewService(query,
+            Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC));
+        jdbc.update("""
+            update housing.notice_version set payload_json=payload_json ||
+                '{"product_key":"LH:YOUTH","schedule_pattern":"DOCS_FIRST","title":"제주 청년매입"}'
+            where notice_version_id=900001
+            """);
+        jdbc.update("""
+            update housing.notice_version set payload_json=payload_json || '{"product_key":"LH:YOUTH"}'
+            where notice_version_id=900002
+            """);
+    }
+
+    @Test
+    @DisplayName("I01 실제 제출 사실 추가·취소·예비·종료 변경을 다음 조회에서 카드와 신규 공고에 반영한다")
+    void submissionAndStatusLifecycle() {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        jdbc.update("delete from housing.document_submission_fact where housing_application_record_id=990101");
+        assertBothLabels(Label.FUTURE_IMPACT);
+        jdbc.update("""
+            insert into housing.document_submission_fact(housing_application_record_id,stage,submitted_on,recorded_at)
+            values(990101,'REVIEW',null,now())
+            """);
+        assertBothLabels(Label.CURRENT_RESTRICTION);
+        jdbc.update("delete from housing.document_submission_fact where housing_application_record_id=990101");
+        assertBothLabels(Label.FUTURE_IMPACT);
+        jdbc.update("update housing.housing_application_record set current_status='RESERVE' "
+            + "where housing_application_record_id=990101");
+        assertBothLabels(Label.CURRENT_RESTRICTION);
+        jdbc.update("""
+            update housing.housing_application_record set is_completed=true, termination_reason='NOT_SELECTED'
+            where housing_application_record_id=990101
+            """);
+        assertThat(service.findForRecords(990001, IDS)).isEmpty();
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @CsvSource({"APPLY,false", "REVIEW,true", "CONTRACT,false", "AFTER_HOUSING,false"})
+    @DisplayName("I02 제출일 없는 REVIEW만 실제 심사 제출이며 다른 단계의 제출은 대신 사용하지 않는다")
+    void submissionStages(String stage, boolean submitted) {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        jdbc.update("delete from housing.document_submission_fact where housing_application_record_id=990101");
+        jdbc.update("""
+            insert into housing.document_submission_fact(housing_application_record_id,stage,submitted_on,recorded_at)
+            values(990101,?,null,now())
+            """, stage);
+        assertBothLabels(submitted ? Label.CURRENT_RESTRICTION : Label.FUTURE_IMPACT);
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @ValueSource(strings = {"NOT_SELECTED", "WITHDRAWN", "OTHER"})
+    @DisplayName("I03 모든 종료 사유는 마지막 진행 상태·제출 사실과 무관하게 안내를 제거한다")
+    void allTerminationReasons(String reason) {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        jdbc.update("update housing.housing_application_record set is_completed=true,termination_reason=? "
+            + "where housing_application_record_id=990101", reason);
+        assertThat(service.findForRecords(990001, IDS)).isEmpty();
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("I04 실제 기록 삭제와 타 회원 조회는 공고·제출 사실이 존재해도 안내하지 않는다")
+    void deletionAndOwnership() {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        assertBothLabels(Label.CURRENT_RESTRICTION);
+        assertThat(service.findForRecords(990002, IDS)).isEmpty();
+        assertThat(service.findForNotice(990002, IDS, "N-SH428")).isEmpty();
+        jdbc.update("delete from housing.housing_application_record where housing_application_record_id=990101");
+        assertThat(service.findForRecords(990001, IDS)).isEmpty();
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @ValueSource(strings = {"TBD", "INDIVIDUAL_NOTICE"})
+    @DisplayName("I05 DB의 추후 공지·개별 안내는 먼 미래에도 날짜 경과로 바꾸지 않는다")
+    void uncertainScheduleDates(String status) {
+        publishStandard(status, null);
+        var future = new MultipleApplicationReviewService(query,
+            Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC));
+        assertThat(future.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
+            assertThat(result.guidance().message()).contains("발표 때까지").doesNotContain("결과 등록", "2030");
+        });
+    }
+
+    @Test
+    @DisplayName("I06 이전·현재·미공개 차수에 서로 다른 조항이 있어도 현재 공개 차수만 대조한다")
+    void competingRevisions() {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        revision(VERSION, 3, METHODS);
+        restriction(VERSION, 3, "active", "PASSED", false, List.of("DOC_SUBMITTED"), List.of(), "SM-main");
+        schedule(VERSION, 3, "winner-3", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 18), null);
+        activate(VERSION, 3);
+        revision(VERSION, 4, METHODS);
+        restriction(VERSION, 4, "unpublished", "PASSED", false, List.of("DOC_SUBMITTED"), List.of(), "SM-main");
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.ruleRevision()).isEqualTo(3);
+            assertThat(result.restrictionId()).isEqualTo("active");
+            assertThat(result.guidance().evidenceClauseIds()).containsExactly("active-clause");
+            assertThat(result.guidance().message()).contains("12.18").doesNotContain("12.14");
+        });
+    }
+
+    @Test
+    @DisplayName("I07 정정 버전으로 포인터가 바뀌면 과거 기록·더 큰 미공개 버전 대신 현재 원문·날짜를 사용한다")
+    void correctionVersionSwitch() {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement()
+            .satisfies(result -> assertThat(result.guidance().message()).contains("12.14"));
+        newVersion(998810, 2, "NV-corrected");
+        revision(998810, 0, METHODS);
+        restriction(998810, 0, "corrected", "PASSED", false, List.of("DOC_SUBMITTED"), List.of(), "SM-main");
+        schedule(998810, 0, "winner-corrected", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 18), null);
+        activate(998810, 0);
+        jdbc.update("update housing.notice set current_notice_version_id=998810 where notice_id=900001");
+        newVersion(998811, 3, "NV-not-published");
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.sourceVersionId()).isEqualTo("NV-corrected");
+            assertThat(result.guidance().message()).contains("12.18").doesNotContain("12.14");
+            assertThat(result.guidance().evidenceClauseIds()).containsExactly("corrected-clause");
+        });
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @CsvSource({"DOCS_AT_APPLY,CURRENT_RESTRICTION", "DOCS_FIRST,NONE", "WIN_FIRST,NONE", "UNKNOWN,NONE"})
+    @DisplayName("I08 명시된 신청 시 서류 절차만 DB에서 식별해 신청 완료부터 안내한다")
+    void explicitProcedure(String procedure, String expected) {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        jdbc.update("update housing.notice_version set payload_json=jsonb_set(payload_json,'{schedule_pattern}',"
+            + "to_jsonb(cast(? as text))) where notice_version_id=900001", procedure);
+        jdbc.update("update housing.housing_application_record set current_status='SUBMITTED' "
+            + "where housing_application_record_id=990101");
+        if (expected.equals("NONE")) {
+            assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
+        } else {
+            assertBothLabels(Label.valueOf(expected));
+        }
+    }
+
+    @Test
+    @DisplayName("I09 검증 실패·원문 충돌 조항이 섞여도 정상 안내와 원문 근거를 보존한다")
+    void mixedRestrictions() {
+        draftStandard("FIXED", LocalDate.of(2026, 12, 14));
+        restriction(VERSION, 2, "invalid", "UNRESOLVED", false,
+            List.of("DOC_SUBMITTED"), List.of(), "SM-main");
+        restriction(VERSION, 2, "conflict", "PASSED", true,
+            List.of("DOC_SUBMITTED"), List.of(), "SM-main");
+        activate(VERSION, 2);
+        var results = service.findForNotice(990001, IDS, "N-SH428");
+        assertThat(results).extracting(Review::restrictionId).containsExactlyInAnyOrder("current", "conflict");
+        assertThat(results).allSatisfy(result -> {
+            assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-M08");
+            assertThat(result.guidance().evidenceClauseIds()).containsExactly(result.restrictionId() + "-clause");
+            if (result.restrictionId().equals("conflict")) {
+                assertThat(result.guidance().message()).contains("수 있어요").doesNotContain("신청할 수 없어요");
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("I10 다건 기록에서 권한·직접 입력·종료 제외와 공고별 근거·제출 상태를 보존한다")
+    void multipleRecords() {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        revision(900002, 2, METHODS);
+        restriction(900002, 2, "other-source", "PASSED", false,
+            List.of("DOC_SUBMITTED"), List.of(), "SM-main");
+        schedule(900002, 2, "winner-other", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 20), null);
+        activate(900002, 2);
+        jdbc.update("update housing.housing_application_record set current_status='DOCUMENT_TARGET' "
+            + "where housing_application_record_id=990102");
+        var results = service.findForRecords(990001, Set.of(990101L, 990102L, 990104L, 990105L, 990201L));
+        assertThat(results).hasSize(2);
+        assertThat(results).filteredOn(result -> result.applicationId() == 990101).singleElement()
+            .satisfies(result -> {
+                assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
+                assertThat(result.guidance().evidenceClauseIds()).containsExactly("current-clause");
+                assertThat(result.guidance().message()).contains("12.14").doesNotContain("12.20");
+            });
+        assertThat(results).filteredOn(result -> result.applicationId() == 990102).singleElement()
+            .satisfies(result -> {
+                assertThat(result.guidance().label()).isEqualTo(Label.FUTURE_IMPACT);
+                assertThat(result.guidance().evidenceClauseIds()).containsExactly("other-source-clause");
+                assertThat(result.guidance().message()).contains("12.20").doesNotContain("12.14");
+            });
+    }
+
+    @Test
+    @DisplayName("I11 조회를 반복하거나 날짜가 지나도 신청·제출·회원 입력 버전·판정 기록을 저장하지 않는다")
+    void noWritesDuringRead() {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        var before = snapshot();
+        service.findForRecords(990001, IDS);
+        service.findForNotice(990001, IDS, "N-SH428");
+        var future = new MultipleApplicationReviewService(query,
+            Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC));
+        assertThat(future.findForRecords(990001, IDS)).singleElement()
+            .satisfies(result -> assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK));
+        assertThat(snapshot()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("I12 신청 구분 미선택이어도 공고 단위 제한은 안내하고 타 신청 구분의 날짜는 사용하지 않는다")
+    void absentTrackAndForeignSchedules() {
+        draftStandard("FIXED", LocalDate.of(2026, 12, 14));
+        jdbc.execute("""
+            insert into housing.housing_application_category overriding system value
+            select (jsonb_populate_record(null::housing.housing_application_category,to_jsonb(c) ||
+                '{"apply_track_id":998902,"rule_revision":2,"source_apply_track_id":"AT-foreign"}'::jsonb)).*
+            from housing.housing_application_category c where apply_track_id=900001
+            """);
+        schedule(VERSION, 2, "foreign-date", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2020, 1, 1), 998902L);
+        activate(VERSION, 2);
+        jdbc.update("update housing.housing_application_record set apply_track_id=null "
+            + "where housing_application_record_id=990101");
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement()
+            .satisfies(result -> {
+                assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
+                assertThat(result.guidance().message()).contains("12.14").doesNotContain("결과 등록");
+            });
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @CsvSource({
+        "2026-12-14,60,DAYS,2027-02-12", "2026-12-14,90,DAYS,2027-03-14",
+        "2026-12-14,2,WEEKS,2026-12-28", "2026-12-14,6,MONTHS,2027-06-14",
+        "2027-01-31,1,MONTHS,2027-02-28", "2028-01-31,1,MONTHS,2028-02-29",
+        "2028-02-29,1,YEARS,2029-02-28"
+    })
+    @DisplayName("I13 스키마의 모든 유지기간 단위와 월말·윤년을 계산하고 종료 당일·다음 날을 구분한다")
+    void allPeriodUnits(String start, int value, String unit, String expected) {
+        String methods = mapper.writeValueAsString(Map.of("selection_method", List.of(Map.of(
+            "selection_method_id", "SM-main", "waitlist_validity",
+            Map.of("value", value, "unit", unit, "start_event", "WINNER_ANNOUNCE")))));
+        revision(VERSION, 2, methods);
+        restriction(VERSION, 2, "hold", "PASSED", false, List.of("RESERVE_HOLD"), List.of(), "SM-main");
+        schedule(VERSION, 2, "winner", "WINNER_ANNOUNCE", "FIXED", LocalDate.parse(start), null);
+        activate(VERSION, 2);
+        jdbc.update("update housing.housing_application_record set current_status='RESERVE' "
+            + "where housing_application_record_id=990101");
+        LocalDate end = LocalDate.parse(expected);
+        assertThat(query.findRecords(990001, IDS)).singleElement().satisfies(context ->
+            assertThat(context.restrictions()).singleElement().satisfies(source ->
+                assertThat(source.rule().waitlistEnd()).isEqualTo(end)));
+        for (int offset : List.of(-1, 0, 1)) {
+            var datedService = new MultipleApplicationReviewService(query, Clock.fixed(
+                end.plusDays(offset).atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
+            assertThat(datedService.findForRecords(990001, IDS)).singleElement().satisfies(result ->
+                assertThat(result.guidance().label()).isEqualTo(offset > 0
+                    ? Label.STATUS_CHECK : Label.CURRENT_RESTRICTION));
+        }
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @ValueSource(strings = {"NO_REFERENCE", "WRONG_REFERENCE", "NO_METHODS", "NO_PERIOD", "NO_START_EVENT",
+        "MISSING_DATE", "TBD", "INDIVIDUAL_NOTICE", "CONFLICT"})
+    @DisplayName("I14 유지기간 참조·기간·시작점·날짜 미확인 또는 충돌이면 만료일을 추측하지 않는다")
+    void uncertainWaitlistPeriod(String scenario) {
+        String support = switch (scenario) {
+            case "NO_METHODS" -> "{}";
+            case "NO_PERIOD" -> "{\"selection_method\":[{\"selection_method_id\":\"SM-main\"}]}";
+            case "NO_START_EVENT" -> """
+                {"selection_method":[{"selection_method_id":"SM-main","waitlist_validity":
+                    {"value":60,"unit":"DAYS"}}]}
+                """;
+            default -> METHODS;
+        };
+        revision(VERSION, 2, support);
+        restriction(VERSION, 2, "hold", "PASSED", scenario.equals("CONFLICT"), List.of("RESERVE_HOLD"),
+            List.of(), scenario.equals("NO_REFERENCE") ? "" : scenario.equals("WRONG_REFERENCE") ? "wrong" : "SM-main");
+        if (!scenario.equals("MISSING_DATE")) {
+            String status = List.of("TBD", "INDIVIDUAL_NOTICE").contains(scenario) ? scenario : "FIXED";
+            schedule(VERSION, 2, "winner", "WINNER_ANNOUNCE", status,
+                status.equals("FIXED") ? LocalDate.of(2020, 1, 1) : null, null);
+        }
+        activate(VERSION, 2);
+        jdbc.update("update housing.housing_application_record set current_status='RESERVE' "
+            + "where housing_application_record_id=990101");
+        assertThat(query.findRecords(990001, IDS)).singleElement().satisfies(context ->
+            assertThat(context.restrictions()).singleElement().satisfies(source ->
+                assertThat(source.rule().waitlistEnd()).isNull()));
+        assertThat(service.findForRecords(990001, IDS)).singleElement().satisfies(result -> {
+            assertThat(result.guidance().message()).contains("계약하거나 지위가 끝날 때까지")
+                .doesNotContain("지위가 끝났을 수 있어요");
+            if (scenario.equals("CONFLICT")) {
+                assertThat(result.guidance().message()).contains("수 있어요");
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("I15 새 공고에만 제한 조항이 있어도 기존 공고에 조항이 없으면 두 코드는 안내하지 않는다")
+    void targetOnlyRestriction() {
+        revision(VERSION, 2, METHODS);
+        activate(VERSION, 2);
+        revision(900002, 2, METHODS);
+        restriction(900002, 2, "target-only", "PASSED", false, List.of("DOC_SUBMITTED"), List.of(), "SM-main");
+        activate(900002, 2);
+        assertThat(service.findForRecords(990001, IDS)).isEmpty();
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @ValueSource(strings = {"NO_CURRENT_VERSION", "NO_PUBLISHED_REVISION", "FAILED_EXTRACTION"})
+    @DisplayName("I16 공고 연결·공개 추출 결과가 없거나 추출 실패면 기존 조항을 재사용하지 않는다")
+    void missingPublishedSource(String scenario) {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        if (scenario.equals("NO_CURRENT_VERSION")) {
+            jdbc.update("update housing.notice set current_notice_version_id=null where notice_id=900001");
+        } else {
+            newVersion(998810, 2, "NV-no-publication");
+            if (scenario.equals("FAILED_EXTRACTION")) {
+                jdbc.execute("""
+                    insert into housing.notice_revision
+                        (notice_version_id,rule_revision,processing_status,processing_failure_detail,
+                         extracted_at,supporting_objects_json)
+                    values(998810,0,'FAILED','EXTRACT_FAILED',now(),'{}')
+                    """);
+            }
+            jdbc.update("update housing.notice set current_notice_version_id=998810 where notice_id=900001");
+        }
+        assertThat(service.findForRecords(990001, IDS)).isEmpty();
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("I17 원문 상품 목록이 바뀌면 다음 조회에서 같은 상품이라도 목록 밖은 제외한다")
+    void correctedProductScope() {
+        publishStandard("FIXED", LocalDate.of(2026, 12, 14));
+        assertBothLabels(Label.CURRENT_RESTRICTION);
+        revision(VERSION, 3, METHODS);
+        restriction(VERSION, 3, "new-scope", "PASSED", false,
+            List.of("DOC_SUBMITTED"), List.of("LH:NEWLYWED", "LH:JEONSE"), "SM-main");
+        activate(VERSION, 3);
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
+        assertThat(service.findForRecords(990001, IDS)).singleElement().satisfies(result ->
+            assertThat(result.productKeys()).containsExactly("LH:NEWLYWED", "LH:JEONSE"));
+    }
+
+    private void assertBothLabels(Label expected) {
+        assertThat(service.findForRecords(990001, IDS)).singleElement()
+            .satisfies(result -> assertThat(result.guidance().label()).isEqualTo(expected));
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement()
+            .satisfies(result -> assertThat(result.guidance().label()).isEqualTo(expected));
+    }
+
+    private void publishStandard(String status, @Nullable LocalDate date) {
+        draftStandard(status, date);
+        activate(VERSION, 2);
+    }
+
+    private void draftStandard(String status, @Nullable LocalDate date) {
+        revision(VERSION, 2, METHODS);
+        restriction(VERSION, 2, "current", "PASSED", false,
+            List.of("DOC_SUBMITTED", "RESERVE_HOLD"), List.of(), "SM-main");
+        schedule(VERSION, 2, "winner", "WINNER_ANNOUNCE", status, date, null);
+        schedule(VERSION, 2, "submit-end", "DOC_SUBMIT", "FIXED", LocalDate.of(2026, 12, 10), null);
+    }
+
+    private void revision(long version, int revision, String supporting) {
+        jdbc.update("""
+            insert into housing.notice_revision
+                (notice_version_id,rule_revision,processing_status,extracted_at,supporting_objects_json)
+            values(?,?,'COMPLETE',now(),cast(? as jsonb))
+            """, version, revision, supporting);
+    }
+
+    private void restriction(long version, int revision, String id, String validation, boolean conflict,
+        List<String> codes, List<String> products, String method) {
+        String payload = mapper.writeValueAsString(Map.of("validation_status", validation,
+            "source_conflict", conflict, "waitlist_selection_method_id", method));
+        jdbc.update("""
+            insert into housing.multiple_housing_applications_restriction
+                (notice_version_id,rule_revision,natural_key,restriction_codes_json,same_type_supply_keys_json,
+                 compare_basis,payload_json,source_duplicate_restriction_id)
+            values(?,?,?,cast(? as jsonb),cast(? as jsonb),'SAME_PRODUCT',cast(? as jsonb),?)
+            """, version, revision, id, mapper.writeValueAsString(codes), mapper.writeValueAsString(products),
+            payload, id);
+        Long clause = jdbc.queryForObject("""
+            insert into housing.source_evidence
+                (notice_version_id,document_id,rule_revision,locator_json,source_text,source_clause_id,
+                 text_hash,clause_kind,payload_json)
+            select ?,d.document_id,?,e.locator_json,e.source_text,?,e.text_hash,e.clause_kind,e.payload_json
+            from housing.source_evidence e
+            join housing.notice_document d on d.notice_version_id=?
+            where e.notice_version_id=900001 order by e.clause_id,d.document_id limit 1
+            returning clause_id
+            """, Long.class, version, revision, id + "-clause", version);
+        jdbc.update("""
+            insert into housing.evidence_link
+                (notice_version_id,rule_revision,owner_kind,source_owner_id,clause_id,role)
+            values(?,?,'duplicate_restriction',?,?,'REFERENCE')
+            """, version, revision, id, clause);
+    }
+
+    private void schedule(long version, int revision, String id, String event, String status,
+        @Nullable LocalDate date, @Nullable Long track) {
+        jdbc.update("""
+            insert into housing.notice_schedule
+                (notice_version_id,rule_revision,natural_key,event,date_status,date_value,apply_track_id,
+                 payload_json,source_schedule_item_id)
+            values(?,?,?,?,?,?,?,'{}',?)
+            """, version, revision, id, event, status, date, track, id);
+    }
+
+    private void activate(long version, int revision) {
+        jdbc.queryForList("select housing.activate_notice_revision(?,?)", version, revision);
+    }
+
+    private void newVersion(long id, int number, String sourceId) {
+        jdbc.update("""
+            insert into housing.notice_version overriding system value
+            select (jsonb_populate_record(null::housing.notice_version,to_jsonb(v) ||
+                jsonb_build_object('notice_version_id',cast(? as bigint),'version_no',cast(? as integer),
+                    'source_notice_version_id',cast(? as text),'previous_version_id',900001,'rule_revision',null))).*
+            from housing.notice_version v where notice_version_id=900001
+            """, id, number, sourceId);
+        jdbc.update("""
+            insert into housing.notice_document
+                (notice_version_id,document_kind,file_format,source_url,processing_status,source_document_id)
+            select ?,document_kind,file_format,source_url,processing_status,source_document_id
+            from housing.notice_document where notice_version_id=900001 order by document_id limit 1
+            """, id);
+    }
+
+    private Map<String, Object> snapshot() {
+        return Map.of(
+            "applications", jdbc.queryForList("select to_jsonb(a)::text from housing.housing_application_record a "
+                + "order by housing_application_record_id"),
+            "submissions", jdbc.queryForList("select to_jsonb(f)::text from housing.document_submission_fact f "
+                + "order by housing_application_record_id, stage"),
+            "members", jdbc.queryForList("select to_jsonb(m)::text from housing.member m order by member_id"),
+            "assessments", jdbc.queryForList("select to_jsonb(a)::text from housing.assessment_record a "
+                + "order by assessment_record_id"));
+    }
+}

@@ -1,0 +1,204 @@
+package com.oinkoink.domain.housingapplication.infrastructure;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQuery;
+import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 현재 공개된 공고 버전·차수의 조항을 읽는다. 신청에 저장된 과거 차수를 최신 안내에 재사용하지 않는다. */
+@Repository
+@Transactional(readOnly = true)
+public class JdbcMultipleApplicationReviewQuery implements MultipleApplicationReviewQuery {
+    private final JdbcClient jdbc;
+    private final JsonMapper mapper;
+
+    public JdbcMultipleApplicationReviewQuery(JdbcClient jdbc, JsonMapper mapper) {
+        this.jdbc = jdbc;
+        this.mapper = mapper;
+    }
+
+    @Override
+    public List<Context> findRecords(long memberId, Set<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+            select a.housing_application_record_id, a.current_status, n.service_notice_id,
+                   coalesce(v.payload_json->>'title', n.title) as title,
+                   coalesce(v.payload_json->>'product_key', m.supply_type_key) as product,
+                   v.notice_version_id, v.source_notice_version_id, v.rule_revision,
+                   v.payload_json->>'schedule_pattern' as procedure,
+                   c.source_apply_track_id as track, r.supporting_objects_json,
+                   exists(select 1 from housing.document_submission_fact f
+                     where f.housing_application_record_id=a.housing_application_record_id
+                       and f.stage='REVIEW') as submitted
+            from housing.housing_application_record a
+            join housing.notice n on n.notice_id=a.notice_id
+            join housing.notice_version v on v.notice_version_id=n.current_notice_version_id
+            join housing.notice_revision r on r.notice_version_id=v.notice_version_id
+                and r.rule_revision=v.rule_revision and r.published_at is not null
+            left join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
+            left join housing.housing_application_category c on c.apply_track_id=a.apply_track_id
+            where a.member_id=:member and a.housing_application_record_id in (:ids)
+                and a.registration_kind='LINKED' and not a.is_completed and a.termination_reason is null
+                and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
+            order by a.housing_application_record_id
+            """).param("member", memberId).param("ids", ids)
+            .query((rs, row) -> toContext(rs)).list();
+    }
+
+    @Override
+    public Optional<String> findProductKey(String noticeId) {
+        return jdbc.sql("""
+            select coalesce(v.payload_json->>'product_key', m.supply_type_key)
+            from housing.notice n
+            join housing.notice_version v on v.notice_version_id=n.current_notice_version_id
+            left join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
+            where n.service_notice_id=:id
+                and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
+            """).param("id", noticeId).query(String.class).optional();
+    }
+
+    private Context toContext(ResultSet rs) throws SQLException {
+        long version = rs.getLong("notice_version_id");
+        int revision = rs.getInt("rule_revision");
+        var record = new MultipleApplicationRule.Record(rs.getString("service_notice_id"),
+            rs.getString("title"), rs.getString("product"), ApplicationStatus.valueOf(rs.getString("current_status")),
+            false, null, rs.getBoolean("submitted"));
+        List<DatedEvent> schedule = findSchedule(version, revision, rs.getString("track"));
+        JsonNode supporting = mapper.readTree(rs.getString("supporting_objects_json"));
+        return new Context(rs.getLong("housing_application_record_id"), rs.getString("source_notice_version_id"),
+            revision, record, procedure(rs.getString("procedure")),
+            findRestrictions(version, revision, schedule, supporting));
+    }
+
+    private List<SourceRestriction> findRestrictions(long version, int revision, List<DatedEvent> schedule,
+        JsonNode supporting) {
+        return jdbc.sql("""
+            select source_duplicate_restriction_id, restriction_codes_json, same_type_supply_keys_json, payload_json
+            from housing.multiple_housing_applications_restriction
+            where notice_version_id=:version and rule_revision=:revision
+            order by duplicate_restriction_id
+            """).param("version", version).param("revision", revision).query((rs, row) -> {
+                JsonNode payload = mapper.readTree(rs.getString("payload_json"));
+                String restrictionId = rs.getString("source_duplicate_restriction_id");
+                var rule = new MultipleApplicationRule.Restriction(
+                    Set.copyOf(strings(mapper.readTree(rs.getString("restriction_codes_json")))),
+                    strings(mapper.readTree(rs.getString("same_type_supply_keys_json"))),
+                    "PASSED".equals(payload.path("validation_status").asString("")),
+                    payload.path("source_conflict").asBoolean(false),
+                    uniqueDate(schedule, "WINNER_ANNOUNCE"), waitlistEnd(payload, supporting, schedule),
+                    findEvidence(version, revision, restrictionId));
+                return new SourceRestriction(restrictionId, rule);
+            }).list();
+    }
+
+    private List<String> findEvidence(long version, int revision, String restrictionId) {
+        return jdbc.sql("""
+            select c.source_clause_id
+            from housing.evidence_link l
+            join housing.source_evidence c on c.notice_version_id=l.notice_version_id and c.clause_id=l.clause_id
+            where l.notice_version_id=:version and l.rule_revision=:revision
+                and l.owner_kind='duplicate_restriction' and l.source_owner_id=:restrictionId
+            order by l.evidence_link_id
+            """).param("version", version).param("revision", revision).param("restrictionId", restrictionId)
+            .query(String.class).list().stream().filter(Objects::nonNull).distinct().toList();
+    }
+
+    private List<DatedEvent> findSchedule(long version, int revision, @Nullable String track) {
+        return jdbc.sql("""
+            select s.event, s.date_status, s.date_value
+            from housing.notice_schedule s
+            left join housing.housing_application_category c on c.apply_track_id=s.apply_track_id
+            where s.notice_version_id=:version and s.rule_revision=:revision
+              and (s.apply_track_id is null or c.source_apply_track_id=:track)
+            """).param("version", version).param("revision", revision).param("track", track)
+            .query((rs, row) -> new DatedEvent(rs.getString("event"), rs.getString("date_status"),
+                rs.getObject("date_value", LocalDate.class))).list();
+    }
+
+    /** 서로 다른 날짜나 미정 일정이 섞이면 임의의 날짜를 선택하지 않는다. */
+    private static @Nullable LocalDate uniqueDate(List<DatedEvent> schedule, String event) {
+        Set<LocalDate> dates = new HashSet<>();
+        for (var item : schedule) {
+            if (!event.equals(item.event())) {
+                continue;
+            }
+            LocalDate date = item.date();
+            if (!"FIXED".equals(item.dateStatus()) || date == null) {
+                return null;
+            }
+            dates.add(date);
+        }
+        return dates.size() == 1 ? dates.iterator().next() : null;
+    }
+
+    private static @Nullable LocalDate waitlistEnd(JsonNode restriction, JsonNode supporting,
+        List<DatedEvent> schedule) {
+        String methodId = restriction.path("waitlist_selection_method_id").asString("");
+        if (methodId.isEmpty() || restriction.path("source_conflict").asBoolean(false)) {
+            return null;
+        }
+        for (var method : supporting.path("selection_method")) {
+            if (!methodId.equals(method.path("selection_method_id").asString(""))) {
+                continue;
+            }
+            JsonNode validity = method.path("waitlist_validity");
+            LocalDate start = uniqueDate(schedule, validity.path("start_event").asString(""));
+            int value = validity.path("value").asInt(0);
+            if (start == null || value <= 0) {
+                return null;
+            }
+            return switch (validity.path("unit").asString("")) {
+                case "DAYS" -> start.plusDays(value);
+                case "WEEKS" -> start.plusWeeks(value);
+                case "MONTHS" -> start.plusMonths(value);
+                case "YEARS" -> start.plusYears(value);
+                default -> null;
+            };
+        }
+        return null;
+    }
+
+    private static Procedure procedure(@Nullable String source) {
+        if (source == null) {
+            return Procedure.UNKNOWN;
+        }
+        return switch (source) {
+            case "DOCS_FIRST" -> Procedure.DOCS_FIRST;
+            case "DOCS_AT_APPLY" -> Procedure.DOCS_AT_APPLY;
+            case "WIN_FIRST" -> Procedure.WIN_FIRST;
+            default -> Procedure.UNKNOWN;
+        };
+    }
+
+    private static List<String> strings(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        for (var value : node) {
+            if (value.isString()) {
+                values.add(value.asString());
+            }
+        }
+        return List.copyOf(values);
+    }
+
+    private record DatedEvent(String event, String dateStatus, @Nullable LocalDate date) { }
+}
