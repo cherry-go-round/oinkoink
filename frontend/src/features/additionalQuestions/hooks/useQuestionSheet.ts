@@ -39,6 +39,8 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
   const hasChangesRef = useRef(false);
   const isOpeningRef = useRef(false);
+  // 저장 중에 뒤 막으로 닫으면 응답이 와도 시트를 다시 열지 않는다.
+  const isOpenRef = useRef(false);
 
   function refreshResults() {
     queryClient.invalidateQueries({ queryKey: noticeDetailKeys.all });
@@ -46,6 +48,7 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
   }
 
   function closeSheet() {
+    isOpenRef.current = false;
     setQueue(null);
     setSaveErrorMessage(null);
     if (hasChangesRef.current) {
@@ -56,6 +59,7 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
 
   function openQuestions(questions: AdditionalQuestion[]) {
     if (questions.length > 0) {
+      isOpenRef.current = true;
       setQueue(createQuestionQueue(questions));
     }
   }
@@ -104,7 +108,11 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
       const { questionId } = getCurrentQuestion(queue);
       const { followUpQuestion } = await saveAnswer(noticeId, questionId, { answers });
       hasChangesRef.current = true;
-      goToNext(queue, followUpQuestion);
+      if (isOpenRef.current) {
+        goToNext(queue, followUpQuestion);
+      } else {
+        closeSheet();
+      }
     } catch (error) {
       if (isQuestionGone(error)) {
         onMessage(QUESTION_GONE_MESSAGE);
