@@ -973,10 +973,7 @@
       "storage": {
         "table": "member_profile_extra",
         "column": "disability_severity"
-      },
-      "unconfirmed": [
-        "value"
-      ]
+      }
     },
     {
       "key": "spouse_disability_type",
@@ -1013,7 +1010,6 @@
       },
       "note": "장애 여부는 온보딩 registered_disabled_relations에서 받음",
       "unconfirmed": [
-        "value",
         "shown_when"
       ]
     },
@@ -1095,10 +1091,6 @@
           "value": [],
           "state": "ANSWERED"
         }
-      ],
-      "unconfirmed": [
-        "value",
-        "special_answers"
       ]
     },
     {
@@ -1126,10 +1118,7 @@
       "storage": {
         "table": "member_profile_extra",
         "column": "parents_recipient_benefit_types"
-      },
-      "unconfirmed": [
-        "value"
-      ]
+      }
     },
     {
       "key": "parents_residence_sido",
@@ -1333,7 +1322,6 @@
       },
       "note": "온보딩에서 내려옴",
       "unconfirmed": [
-        "value",
         "shown_when"
       ]
     },
@@ -1465,7 +1453,6 @@
         "value": true
       },
       "unconfirmed": [
-        "value",
         "shown_when"
       ]
     },
@@ -1509,7 +1496,6 @@
         "value": true
       },
       "unconfirmed": [
-        "value",
         "shown_when"
       ]
     },
@@ -1863,10 +1849,7 @@
       "storage": {
         "table": "member_profile_checklist",
         "column": "minor_head_exception_type"
-      },
-      "unconfirmed": [
-        "value"
-      ]
+      }
     },
     {
       "key": "has_housing_vulnerable_certificate",
@@ -2368,10 +2351,7 @@
       "storage": {
         "table": "member_profile_checklist",
         "column": "long_term_care_grade"
-      },
-      "unconfirmed": [
-        "value"
-      ]
+      }
     },
     {
       "key": "is_north_korean_defector",
@@ -2540,10 +2520,7 @@
       "storage": {
         "table": "member_profile_extra",
         "column": "rental_move_reason"
-      },
-      "unconfirmed": [
-        "value"
-      ]
+      }
     },
     {
       "key": "long_jeonse_minus_exception",
@@ -2601,7 +2578,6 @@
         "value": true
       },
       "unconfirmed": [
-        "value",
         "shown_when"
       ]
     },
@@ -2652,7 +2628,6 @@
         "value": true
       },
       "unconfirmed": [
-        "value",
         "shown_when"
       ]
     },

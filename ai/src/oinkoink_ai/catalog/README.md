@@ -47,7 +47,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `as_of_date` | 소득·자산·자동차 입력일 칼럼(`{key}_as_of`)이 필요한지 |
 | `derived_from` | 계산 칼럼의 재료와 확정본 계산식 문구 |
 | `guide_text` | 결격 직접 확인 안내 고정 문구(확정본에 없어 비어 있음) |
-| `unconfirmed` | 확정본에 없어 제안값으로 채운 속성 이름. 작성자 확인 뒤 지운다 |
+| `unconfirmed` | 확정본에 없어 제안값으로 채운 속성 이름. 확인 뒤 지운다 |
 
 수집 시점·저장 범위·자동 판정은 분류와 저장 위치에서 정해지므로 따로 적지 않는다. 칼럼별 조건 영향(자격·우선공급·순위·가점·감점)은 확정본에 없어 아직 칸이 없다.
 
@@ -99,7 +99,11 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 ### 코드 칼럼 선택지
 
-온보딩 코드 칼럼 3개는 확정본에 선택지가 있다. 2절·공고 전용 코드 칼럼 18개 중 12개에 선택지 초안을 넣었고, 6개는 비웠다(S15P31A303-447). 2-4 검토 후보 `parents_family_status`는 묻지 않아 선택지를 두지 않는다. 모두 확인 전이라 `unconfirmed`에 `value`가 남아 있다.
+온보딩 코드 칼럼 3개는 확정본에 선택지가 있다. 2절·공고 전용 코드 칼럼 18개 중 12개에 선택지 초안을 넣었고, 6개는 비웠다(S15P31A303-447). 2-4 검토 후보 `parents_family_status`는 묻지 않아 선택지를 두지 않는다.
+
+- 선택지를 넣은 12개는 11/05 지영 확인으로 확정했다. `unconfirmed`에서 `value`를 뺐고(노출 조건 제안 `shown_when`은 남음), BE 마이그레이션 `V202611051105__add_profile_code_checks.sql`이 같은 코드로 DB 허용 값 CHECK를 건다.
+- 비운 6개는 `unconfirmed`에 `value`가 남아 있다.
+- 확정한 칼럼의 코드를 바꾸거나 더할 때는 카탈로그와 같은 MR에 새 마이그레이션으로 CHECK를 바꾼다. BE `MemberProfileMigrationTest`가 카탈로그 코드를 모두 저장해 보고 밖 코드는 거부되는지 본다.
 
 - 코드는 대문자 SNAKE_CASE다. 공고 규칙(추출, -415)이 같은 코드로 비교하고, 확인 뒤에는 DB 허용 값 CHECK에 그대로 들어간다. 바꾸려면 추출과 마이그레이션을 같이 고친다.
 - `option_labels`는 코드 → 화면 문구이고, 키는 `options`와 같은 순서다. 온보딩 3개는 문구가 FE에 있어 비어 있다.

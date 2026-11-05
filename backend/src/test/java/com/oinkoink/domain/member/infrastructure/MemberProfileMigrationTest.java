@@ -131,6 +131,26 @@ class MemberProfileMigrationTest {
     }
 
     @Test
+    void codeColumnsAcceptOnlyCatalogCodes() {
+        // 추가 정보·체크리스트 코드 칼럼은 카탈로그 선택지와 같은 허용 값 CHECK가 있다(-447)
+        List<ProfileField> codeFields = new ArrayList<>();
+        for (ProfileSection section : List.of(ProfileSection.EXTRA, ProfileSection.CHECKLIST)) {
+            jdbcClient.sql("insert into housing." + section.getTableName() + " (member_id) values (:id)")
+                .param("id", memberId).update();
+            catalog.findFields(section).stream().filter(field -> !field.codes().isEmpty()).forEach(codeFields::add);
+        }
+        assertThat(codeFields).as("선택지를 확정한 코드 칼럼").hasSize(12);
+
+        for (ProfileField field : codeFields) {
+            assertRejected(setCodeSql(field, "NOT_A_CODE"));
+            for (String code : field.codes()) {
+                assertThat(jdbcClient.sql(setCodeSql(field, code)).param("id", memberId).update())
+                    .as(field.key() + "=" + code).isEqualTo(1);
+            }
+        }
+    }
+
+    @Test
     void personTypeRules() {
         assertRejected("insert into housing.member_household_person (member_id, person_type) values (:id, 'SPOUSE')");
         assertRejected("insert into housing.member_household_person (member_id, person_type) values (:id, 'MEMBER')");
@@ -166,6 +186,13 @@ class MemberProfileMigrationTest {
                 select column_name from information_schema.columns
                 where table_schema = 'housing' and table_name = :table
                 """).param("table", section.getTableName()).query(String.class).list();
+    }
+
+    // 값과 상태를 함께 바꾼다(값-상태 CHECK). 코드는 카탈로그 검사를 거친 대문자 SNAKE_CASE라 SQL에 바로 넣는다
+    private static String setCodeSql(ProfileField field, String code) {
+        String value = field.type() == ProfileValueType.CODES ? "array['" + code + "']::text[]" : "'" + code + "'";
+        return "update housing." + field.section().getTableName() + " set " + field.key() + " = " + value + ", "
+            + field.stateColumn() + " = 'ANSWERED' where member_id = :id";
     }
 
     private OffsetDateTime profileUpdatedAt() {

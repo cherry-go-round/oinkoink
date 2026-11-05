@@ -157,11 +157,19 @@ def test_code_column_options_have_labels() -> None:
         "parents_family_status"
     }
     for column in drafts:
-        # 초안은 확인 전이라 값 형식이 제안값이다
-        assert "value" in column.unconfirmed, column.key
+        # 선택지가 있는 칼럼은 지영 확인을 마쳐 확정이고(11/05), 비운 칼럼은 제안값으로 남는다
+        assert ("value" in column.unconfirmed) == (not column.value.options), column.key
         if column.value.options:
             assert tuple(column.value.option_labels) == column.value.options, column.key
     assert {c.key for c in drafts if not c.value.options} == EMPTY_OPTIONS
+    # 확정한 칼럼은 모두 프로필 표 12개다. DB 허용 값 CHECK 대상이다(BE 마이그레이션 테스트)
+    confirmed = [c for c in drafts if c.value.options]
+    assert len(confirmed) == 12
+    assert all(c.category == Category.ON_DEMAND for c in confirmed)
+    assert (
+        "special_answers"
+        not in get_column_catalog().get_column("parents_recipient_status").unconfirmed
+    )
 
 
 def test_none_answer_is_answered() -> None:
@@ -191,14 +199,18 @@ def test_none_answer_is_answered() -> None:
 
 
 def test_proposals_are_marked_unconfirmed() -> None:
-    # 확정본에 타입이 없는 2절·공고 전용 칼럼은 값 형식이 제안값이다(2-4 검토 후보는 -281 DB 타입)
+    # 확정본에 타입이 없는 2절·공고 전용 칼럼은 값 형식이 제안값이다(2-4 검토 후보는 -281 DB 타입).
+    # 예외: 선택지를 확인한 코드 칼럼 12개(-447)는 확정이다
     proposed_categories = (
         Category.ON_DEMAND,
         Category.REVIEW_CANDIDATE,
         Category.NOTICE_SPECIFIC,
     )
     for column in get_column_catalog().columns:
-        proposed = column.category in proposed_categories
+        confirmed_codes = column.category == Category.ON_DEMAND and bool(
+            column.value and column.value.options
+        )
+        proposed = column.category in proposed_categories and not confirmed_codes
         assert ("value" in column.unconfirmed) == proposed, column.key
 
 
