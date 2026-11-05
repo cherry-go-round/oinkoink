@@ -179,7 +179,7 @@ interface EmptyStateOptions {
 /**
  * 빈 화면 문구와 버튼. 신청대상·공급유형·공급주체를 골랐으면 '필터 초기화'(Figma `355:386`),
  * 아니면 관심 지역에 공고가 없다는 안내(Figma `355:109`·`355:247`)를 보여 준다.
- * 마감 탭의 지역 안내는 Figma에 없어 같은 형식으로 맞췄다.
+ * 접수 마감 탭의 지역 안내는 Figma에 없어 같은 형식으로 맞췄다.
  */
 function getEmptyState({
   statusTab,
@@ -218,7 +218,7 @@ function getEmptyState({
       };
     case 'closed':
       return {
-        message: '현재 관심 지역에\n마감된 공고가 없어요.',
+        message: '현재 관심 지역에\n접수 마감된 공고가 없어요.',
         actions: [{ ...regionAction, variant: 'primary' }],
       };
   }

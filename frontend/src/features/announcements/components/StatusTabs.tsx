@@ -14,7 +14,7 @@ interface StatusTabsProps {
   onTabChange: (tab: AnnouncementStatusTab) => void;
 }
 
-/** 접수 전·접수 중·마감 탭(Figma Status Tabs `354:252`). */
+/** 접수 전·접수 중·접수 마감 탭(Figma Status Tabs `354:252`). */
 export function StatusTabs({ activeTab, onTabChange }: StatusTabsProps) {
   return (
     <View accessibilityRole="tablist" style={styles.container}>
