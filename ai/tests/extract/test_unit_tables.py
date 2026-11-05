@@ -1,0 +1,207 @@
+"""모집 대상 표 → 전용면적·모집호수(394). 표는 실제 공고 html 모양이다."""
+
+from datetime import date
+
+from oinkoink_ai.extract import SourceDocument
+from oinkoink_ai.extract.unit_tables import set_unit_table_values
+from oinkoink_ai.parse.document import ClauseExtra
+from oinkoink_ai.schema.codes import (
+    ClauseKind,
+    DocumentKind,
+    LocatorKind,
+    RecruitUnitKind,
+    RentAttachKind,
+    RentStructure,
+    ValueStatus,
+)
+from oinkoink_ai.schema.models import (
+    Clause,
+    RecruitGroup,
+    RecruitUnit,
+    RentCondition,
+    SupplyAllocation,
+)
+
+NV = "NV-TEST-1"
+TABLE_ID = "C-aaaaaaaa-0016"
+HEAD = (
+    '<thead><tr><td rowspan="2">단지명</td><td rowspan="2">주택형</td>'
+    '<td colspan="2">세대당 계약면적(㎡)</td><td rowspan="2">건설 호수</td>'
+    '<td rowspan="2">대기중인 예비자수</td><td rowspan="2">모집할 예비자수</td></tr>'
+    "<tr><td>주거전용</td><td>합계</td></tr></thead>"
+)
+
+
+def _row(name: str, house_type: str, area: str, built: str, waiting: str, count: str) -> str:
+    cells = [name, house_type, area, "50.0", built, waiting, count]
+    return "<tr>" + "".join(f"<td>{cell}</td>" for cell in cells) + "</tr>"
+
+
+GONGJU = (
+    f"<table>{HEAD}<tbody>"
+    + _row("공주덕성 그린시티빌", "35", "35.85", "159", "0", "100")
+    + _row("공주덕성 그린시티빌", "41", "40.89", "27", "0", "20")
+    + _row("공주신한1차", "42", "42.54", "57", "0", "50")
+    + "</tbody></table>"
+)
+# 익산: 모집할 예비자수 170이 두 행을 합친 칸이다
+IKSAN = (
+    f"<table>{HEAD}<tbody>"
+    '<tr><td rowspan="2">익산한스빌</td><td>26A</td><td>26.5195</td><td>50.8</td><td>486</td>'
+    '<td rowspan="2">0</td><td rowspan="2">170</td></tr>'
+    "<tr><td>26B</td><td>26.4673</td><td>50.7</td><td>43</td></tr>"
+    "</tbody></table>"
+)
+# 763: 주택 구분·청약 구분 칸이 따로 있고 호수가 우선·일반으로 나뉜다
+GH = (
+    '<table><thead><tr><td rowspan="2">단지명</td><td colspan="2">공급형</td>'
+    '<td colspan="2">모집 호수</td><td rowspan="2">주거 전용</td></tr>'
+    "<tr><td>주택 구분</td><td>청약 구분</td><td>우선 공급</td><td>일반 공급</td></tr></thead>"
+    "<tbody>"
+    "<tr><td>평택 고덕</td><td>18</td><td>18A1</td><td>1</td><td>20</td><td>18.570</td></tr>"
+    "<tr><td>평택 고덕</td><td>26</td><td>26B</td><td>-</td><td>4</td><td>26.730</td></tr>"
+    "</tbody></table>"
+)
+
+
+def _source(*tables: str) -> SourceDocument:
+    clauses = []
+    extras = {}
+    for n, html in enumerate(tables):
+        clause_id = f"C-aaaaaaaa-{n + 16:04d}"
+        clauses.append(
+            Clause(
+                clause_id=clause_id,
+                document_id="DOC-aaaaaaaa",
+                locator_kind=LocatorKind.PDF_BLOCK,
+                page_index=0,
+                bbox=[0.0, 0.0, 1.0, 1.0],
+                text="표",
+                section_path=["2. 모집대상 주택"],
+                clause_kind=ClauseKind.GUIDE,
+                topic="표",
+                text_hash="0" * 64,
+            )
+        )
+        extras[clause_id] = ClauseExtra(category="table", html=html)
+    return SourceDocument(DocumentKind.NOTICE, clauses, extras)
+
+
+def _unit(name: str) -> RecruitUnit:
+    return RecruitUnit(
+        recruit_unit_id=f"RU-{name.replace(' ', '')}",
+        notice_version_id=NV,
+        recruit_group_id="RG-1",
+        unit_kind=RecruitUnitKind.COMPLEX,
+        name=name,
+        criteria_group="DEFAULT",
+        evidence_clause_ids=["C-aaaaaaaa-0001"],
+        natural_key=name,
+    )
+
+
+def _rent(house_type: str, unit: RecruitUnit, n: int = 1) -> RentCondition:
+    return RentCondition(
+        rent_condition_id=f"RC-aaaaaaaa-B07-{n:02d}",
+        notice_version_id=NV,
+        attach_kind=RentAttachKind.HOUSE_TYPE,
+        recruit_unit_id=unit.recruit_unit_id,
+        house_type=house_type,
+        applies_if_key="ALL",
+        rent_structure=RentStructure.DEPOSIT_MONTHLY,
+        value_status=next(iter(ValueStatus)),
+        amount_basis_date=date(2026, 11, 4),
+        evidence_clause_ids=["C-aaaaaaaa-0038"],
+        natural_key=f"{house_type}|{n}",
+    )
+
+
+def _group() -> RecruitGroup:
+    return RecruitGroup(
+        recruit_group_id="RG-1",
+        notice_version_id=NV,
+        name="전체",
+        display_order=1,
+        evidence_clause_ids=["C-aaaaaaaa-0001"],
+        natural_key="전체",
+    )
+
+
+def _set(source, rents, units, *, groups=None, allocations=()):
+    return set_unit_table_values(
+        [source], rents, groups if groups is not None else [_group()], units, allocations
+    )
+
+
+def test_area_goes_to_same_complex_and_house_type() -> None:
+    first, second = _unit("공주덕성 그린시티빌"), _unit("공주신한1차")
+    result = _set(
+        _source(GONGJU),
+        [_rent("35", first, 1), _rent("41", first, 2), _rent("42", second, 3)],
+        [first, second],
+    )
+    assert [r.exclusive_area_m2 for r in result.rent_conditions] == [35.85, 40.89, 42.54]
+    assert TABLE_ID in result.rent_conditions[0].evidence_clause_ids
+
+
+def test_house_type_of_other_complex_is_not_used() -> None:
+    unit = _unit("다른단지")
+    result = _set(_source(GONGJU), [_rent("35", unit)], [unit])
+    assert result.rent_conditions[0].exclusive_area_m2 is None
+    assert any("P6b 면적 없음" in mark for mark in result.marks)
+
+
+def test_rent_of_two_house_types_needs_one_area() -> None:
+    """익산 "26A 26B"는 면적이 달라 하나로 정할 수 없다."""
+    unit = _unit("익산한스빌")
+    result = _set(_source(IKSAN), [_rent("26A 26B", unit)], [unit])
+    assert result.rent_conditions[0].exclusive_area_m2 is None
+    assert any("P6b 면적 여럿" in mark for mark in result.marks)
+
+
+def test_area_reads_either_type_column() -> None:
+    unit = _unit("평택 고덕")
+    result = _set(_source(GH), [_rent("18A1", unit, 1), _rent("26B", unit, 2)], [unit])
+    assert [r.exclusive_area_m2 for r in result.rent_conditions] == [18.57, 26.73]
+
+
+def test_total_units_skips_built_and_waiting_counts() -> None:
+    result = _set(_source(GONGJU), [], [_unit("공주신한1차")])
+    assert result.recruit_groups[0].total_units == 170
+
+
+def test_merged_count_cell_is_counted_once() -> None:
+    result = _set(_source(IKSAN), [], [_unit("익산한스빌")])
+    assert result.recruit_groups[0].total_units == 170
+
+
+def test_split_count_columns_are_added() -> None:
+    result = _set(_source(GH), [], [_unit("평택 고덕")])
+    assert result.recruit_groups[0].total_units == 25
+
+
+def test_total_units_is_left_when_supply_allocations_exist() -> None:
+    allocation = SupplyAllocation.model_construct()
+    result = _set(_source(GONGJU), [], [_unit("공주신한1차")], allocations=[allocation])
+    assert result.recruit_groups[0].total_units is None
+
+
+def test_same_row_in_two_tables_is_not_added() -> None:
+    result = _set(_source(GONGJU, GONGJU), [], [_unit("공주신한1차")])
+    assert result.recruit_groups[0].total_units is None
+    assert any("P6b 호수 겹침" in mark for mark in result.marks)
+
+
+def test_count_that_is_not_a_number_leaves_total_empty() -> None:
+    broken = GONGJU.replace("<td>100</td>", "<td>100 별도</td>")
+    result = _set(_source(broken), [], [_unit("공주신한1차")])
+    assert result.recruit_groups[0].total_units is None
+
+
+def test_table_without_type_column_is_ignored() -> None:
+    table = (
+        "<table><thead><tr><td>구분</td><td>모집 호수</td></tr></thead><tbody>"
+        "<tr><td>전체</td><td>30</td></tr></tbody></table>"
+    )
+    result = _set(_source(table), [], [_unit("단지")])
+    assert result.recruit_groups[0].total_units is None

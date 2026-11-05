@@ -51,6 +51,7 @@ from oinkoink_ai.extract.bundles import (
 from oinkoink_ai.extract.houses import HouseBuild, build_houses
 from oinkoink_ai.extract.notice_prep import NoticeMeta, NoticePrep, build_notice_prep
 from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction, DocExtraction
+from oinkoink_ai.extract.unit_tables import set_unit_table_values
 from oinkoink_ai.parse.document import DocumentParseError, ParseResult, UpstageParser
 from oinkoink_ai.parse.document import parse_document as parse_document_with_upstage
 from oinkoink_ai.schema.codes import (
@@ -385,6 +386,16 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         clause_texts={clause_id: clause.text for clause_id, clause in index.clauses.items()},
     )
     notice_data = finish_notice_data(data_results, selections, prep)
+    unit_values = set_unit_table_values(
+        sources,
+        notice_data.rent_conditions,
+        prep.recruit_groups,
+        notice_data.recruit_units,
+        notice_data.supply_allocations,
+    )
+    notice_data.rent_conditions = unit_values.rent_conditions
+    notice_data.marks += unit_values.marks
+    prep.recruit_groups = unit_values.recruit_groups
     all_clauses = [clause for _, r in parsed for clause in r.clauses]
     finish_notice_docs(
         doc_results,
