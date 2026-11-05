@@ -16,7 +16,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Record;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Restriction;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 
 /** DUP-01~04의 수용 기준. 실제 제출일이 없어도 제출 사실은 유효하다(B5). */
 class MultipleApplicationRuleTest {
@@ -37,11 +39,13 @@ class MultipleApplicationRuleTest {
 
         assertThat(before).singleElement().satisfies(result -> {
             assertThat(result.label()).isEqualTo(Label.FUTURE_IMPACT);
-            assertThat(result.message()).contains(" 서류를 내면", "12.14");
+            assertThat(result.wording()).isEqualTo(Wording.WILL_RESTRICT);
+            assertThat(result.releaseDate()).isEqualTo(ANNOUNCEMENT);
         });
         assertThat(after).singleElement().satisfies(result -> {
             assertThat(result.label()).isEqualTo(Label.CURRENT_RESTRICTION);
-            assertThat(result.message()).contains("12.14", "신청할 수 없어요");
+            assertThat(result.wording()).isEqualTo(Wording.RESTRICTED);
+            assertThat(result.releaseDate()).isEqualTo(ANNOUNCEMENT);
         });
     }
 
@@ -72,7 +76,7 @@ class MultipleApplicationRuleTest {
         assertThat(review(record(status, false), restriction("DOC_SUBMITTED", "RESERVE_HOLD")))
             .singleElement().satisfies(result -> {
                 assertThat(result.restrictionCode()).isEqualTo("RESERVE_HOLD");
-                assertThat(result.message()).contains("계약하거나 지위가 끝날 때까지");
+                assertThat(result.releaseEvent()).isEqualTo(ReleaseEvent.STATUS_END);
             });
     }
 
@@ -106,7 +110,7 @@ class MultipleApplicationRuleTest {
         assertThat(review(record(ApplicationStatus.UNKNOWN, false), restriction("DOC_SUBMITTED")))
             .singleElement().satisfies(result -> {
                 assertThat(result.label()).isEqualTo(Label.STATUS_CHECK);
-                assertThat(result.message()).contains("수 있어요", "상태 등록");
+                assertThat(result.wording()).isEqualTo(Wording.STATUS_UNKNOWN);
             });
     }
 
@@ -121,7 +125,8 @@ class MultipleApplicationRuleTest {
             restriction("DOC_SUBMITTED"), "LH:YOUTH", ANNOUNCEMENT.plusDays(1))).singleElement()
             .satisfies(result -> {
                 assertThat(result.label()).isEqualTo(Label.STATUS_CHECK);
-                assertThat(result.message()).contains("발표", "결과 등록");
+                assertThat(result.wording()).isEqualTo(Wording.RESULT_CHECK);
+                assertThat(result.releaseEvent()).isEqualTo(ReleaseEvent.ANNOUNCEMENT);
             });
     }
 
@@ -134,7 +139,8 @@ class MultipleApplicationRuleTest {
             Procedure.DOCS_FIRST, corrected, "LH:YOUTH", ANNOUNCEMENT.plusDays(1)))
             .singleElement().satisfies(result -> {
                 assertThat(result.label()).isEqualTo(Label.CURRENT_RESTRICTION);
-                assertThat(result.message()).contains("12.18").doesNotContain("12.14", "결과 등록");
+                assertThat(result.wording()).isEqualTo(Wording.RESTRICTED);
+                assertThat(result.releaseDate()).isEqualTo(LocalDate.of(2026, 12, 18));
             });
     }
 
@@ -145,7 +151,9 @@ class MultipleApplicationRuleTest {
         assertThat(review(record(ApplicationStatus.DOCUMENT_TARGET, true), undated))
             .singleElement().satisfies(result -> {
                 assertThat(result.label()).isEqualTo(Label.CURRENT_RESTRICTION);
-                assertThat(result.message()).contains("발표 때까지").doesNotContain("12.14", "결과 등록");
+                assertThat(result.wording()).isEqualTo(Wording.RESTRICTED);
+                assertThat(result.releaseEvent()).isEqualTo(ReleaseEvent.ANNOUNCEMENT);
+                assertThat(result.releaseDate()).isNull();
             });
     }
 
@@ -157,7 +165,8 @@ class MultipleApplicationRuleTest {
         assertThat(review(record(ApplicationStatus.RESERVE, false), hold)).singleElement()
             .satisfies(result -> {
                 assertThat(result.label()).isEqualTo(Label.STATUS_CHECK);
-                assertThat(result.message()).contains("지위가 끝났을 수 있어요", "상태 등록");
+                assertThat(result.wording()).isEqualTo(Wording.RESULT_CHECK);
+                assertThat(result.releaseEvent()).isEqualTo(ReleaseEvent.STATUS_END);
             });
     }
 
@@ -190,7 +199,8 @@ class MultipleApplicationRuleTest {
             ANNOUNCEMENT, null);
         assertThat(review(record(ApplicationStatus.DOCUMENT_TARGET, true), conflict)).singleElement()
             .satisfies(result -> {
-                assertThat(result.message()).contains("수 있어요").doesNotContain("신청할 수 없어요");
+                assertThat(result.wording()).isEqualTo(Wording.MAY_BE_RESTRICTED);
+                assertThat(result.sourceNoticeName()).isEqualTo("제주 청년매입");
                 assertThat(result.sourceNoticeId()).isEqualTo("jeju");
                 assertThat(result.evidenceClauseIds()).containsExactly("D10-001");
             });

@@ -1,7 +1,6 @@
 package com.oinkoink.domain.housingapplication.domain;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Set;
 
@@ -9,12 +8,16 @@ import org.jspecify.annotations.Nullable;
 
 /** DUP-01~04. 현재 기록과 확인된 조항만 대조하며 기록·기관 신청 상태를 변경하지 않는다. */
 public final class MultipleApplicationRule {
-    private static final DateTimeFormatter MONTH_DAY = DateTimeFormatter.ofPattern("MM.dd");
-
     private MultipleApplicationRule() {
     }
 
     public enum Label { CURRENT_RESTRICTION, FUTURE_IMPACT, STATUS_CHECK }
+
+    /** 문장의 종류. 실제 문장은 화면 문맥에 따라 FE가 만든다. MAY_로 시작하면 단정하지 않는다. */
+    public enum Wording { WILL_RESTRICT, MAY_RESTRICT, RESTRICTED, MAY_BE_RESTRICTED, STATUS_UNKNOWN, RESULT_CHECK }
+
+    /** 제한이 풀리는 시점의 기준. STATUS_END는 계약 또는 예비자 지위 종료다. */
+    public enum ReleaseEvent { ANNOUNCEMENT, DOC_SUBMIT_END, STATUS_END }
 
     /** 화면 statusFlow와 달리 신청 시 서류와 당첨 먼저를 구분한다. UNKNOWN을 추측으로 보충하지 않는다. */
     public enum Procedure { DOCS_FIRST, DOCS_AT_APPLY, WIN_FIRST, UNKNOWN }
@@ -35,8 +38,18 @@ public final class MultipleApplicationRule {
     }
 
     /** 근거는 새 공고가 아닌 기존 신청 공고의 조항이다. 빈 결과는 제한 없음의 확정이 아니다. */
-    public record Guidance(String restrictionCode, Label label, String message, String sourceNoticeId,
+    public record Guidance(
+        String restrictionCode,
+        Label label,
+        Wording wording,
+        ReleaseEvent releaseEvent,
+        @Nullable LocalDate releaseDate,
+        boolean regionCheckRequired,
+        String sourceNoticeId,
+        String sourceNoticeName,
         List<String> evidenceClauseIds) { }
+
+    private record Phrase(Label label, Wording wording) { }
 
     public static List<Guidance> review(Record record, Procedure procedure, Restriction restriction,
         String targetProductKey, LocalDate today) {
@@ -51,40 +64,38 @@ public final class MultipleApplicationRule {
             return List.of();
         }
         boolean hold = code.equals("RESERVE_HOLD");
-        LocalDate end = hold ? restriction.waitlistEnd() : restriction.announcement();
-        if (end != null && today.isAfter(end)) {
-            String message = hold ? "예비자 지위가 끝났을 수 있어요 · 상태 등록"
-                : restriction.documentEndRelease() ? "서류제출 기간이 끝났을 수 있어요 · 상태 등록"
-                    : "발표가 났을 수 있어요 · 결과 등록";
-            return List.of(new Guidance(code, Label.STATUS_CHECK, withRegionNotice(message, restriction), noticeId,
-                restriction.evidenceClauseIds()));
-        }
-        if (record.status() == ApplicationStatus.UNKNOWN) {
-            return List.of(new Guidance(code, Label.STATUS_CHECK, withRegionNotice(
-                record.title() + "에 서류를 냈거나 예비·당첨 상태라면 신청이 제한될 수 있어요 · 상태 등록하기", restriction),
-                noticeId, restriction.evidenceClauseIds()));
-        }
-        boolean future = !hold && !record.submitted() && procedure != Procedure.DOCS_AT_APPLY;
-        String event = restriction.documentEndRelease() ? "서류제출 종료" : "발표";
-        String until = hold ? "계약하거나 지위가 끝날 때까지"
-            : (end == null ? event + " 때까지" : MONTH_DAY.format(end) + " " + event + "까지");
-        String message;
-        if (restriction.conflict() || restriction.regionalScope()) {
-            message = record.title() + (future ? "에 서류를 내면 " : " 공고 규정에 따라 ")
-                + until + " 이 공고의 신청이 제한될 수 있어요";
-        } else if (future) {
-            message = record.title() + "에 서류를 내면 " + until + " 이 공고는 신청할 수 없게 돼요";
-        } else {
-            message = record.title() + " 때문에 " + until + " 이 공고는 신청할 수 없어요";
-        }
-        Label label = future ? Label.FUTURE_IMPACT
-            : restriction.regionalScope() ? Label.STATUS_CHECK : Label.CURRENT_RESTRICTION;
-        return List.of(new Guidance(code, label, withRegionNotice(message, restriction),
-            noticeId, restriction.evidenceClauseIds()));
+        LocalDate releaseDate = hold ? restriction.waitlistEnd() : restriction.announcement();
+        ReleaseEvent releaseEvent = hold ? ReleaseEvent.STATUS_END
+            : restriction.documentEndRelease() ? ReleaseEvent.DOC_SUBMIT_END : ReleaseEvent.ANNOUNCEMENT;
+        Phrase phrase = choosePhrase(record, procedure, restriction, hold, releaseDate, today);
+        return List.of(new Guidance(
+            code,
+            phrase.label(),
+            phrase.wording(),
+            releaseEvent,
+            releaseDate,
+            restriction.regionalScope(),
+            noticeId,
+            record.title(),
+            restriction.evidenceClauseIds()));
     }
 
-    private static String withRegionNotice(String message, Restriction restriction) {
-        return restriction.regionalScope() ? message + " · 적용 지역을 확인해 주세요" : message;
+    /** 날짜 경과가 상태 모름보다 먼저다. 지역 범위는 비교하지 않으므로 현재 제한을 단정하지 않고 상태 확인으로 둔다. */
+    private static Phrase choosePhrase(Record record, Procedure procedure, Restriction restriction, boolean hold,
+        @Nullable LocalDate releaseDate, LocalDate today) {
+        if (releaseDate != null && today.isAfter(releaseDate)) {
+            return new Phrase(Label.STATUS_CHECK, Wording.RESULT_CHECK);
+        }
+        if (record.status() == ApplicationStatus.UNKNOWN) {
+            return new Phrase(Label.STATUS_CHECK, Wording.STATUS_UNKNOWN);
+        }
+        boolean future = !hold && !record.submitted() && procedure != Procedure.DOCS_AT_APPLY;
+        boolean possible = restriction.conflict() || restriction.regionalScope();
+        if (future) {
+            return new Phrase(Label.FUTURE_IMPACT, possible ? Wording.MAY_RESTRICT : Wording.WILL_RESTRICT);
+        }
+        return new Phrase(restriction.regionalScope() ? Label.STATUS_CHECK : Label.CURRENT_RESTRICTION,
+            possible ? Wording.MAY_BE_RESTRICTED : Wording.RESTRICTED);
     }
 
     private static boolean matchesProduct(Record record, Restriction restriction, String target) {

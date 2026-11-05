@@ -18,12 +18,14 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeAssembler;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQuery;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService;
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse;
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse.Item;
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationService;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 import com.oinkoink.domain.notice.application.EvidencesResponse;
 import com.oinkoink.domain.notice.application.NoticeEvidenceService;
 import com.oinkoink.domain.notice.application.NoticeQuery;
@@ -68,7 +70,8 @@ class NoticeMultipleApplicationIntegrationTest {
     void setUp() {
         var reviews = new MultipleApplicationReviewService(reviewQuery,
             TestClocks.fixedAt(Instant.parse("2026-12-01T00:00:00Z")));
-        service = new NoticeMultipleApplicationService(notices, cards, reviews);
+        service = new NoticeMultipleApplicationService(notices, cards, reviews,
+            new MultipleApplicationNoticeAssembler(reviewQuery));
         product(JEJU, """
             {"product_key":"LH:YOUTH","schedule_pattern":"DOCS_FIRST","title":"제주 청년매입"}
             """);
@@ -88,7 +91,8 @@ class NoticeMultipleApplicationIntegrationTest {
 
         Item future = find(OWNER).items().getFirst();
         assertThat(future.label()).isEqualTo(Label.FUTURE_IMPACT);
-        assertThat(future.message()).contains("제주 청년매입");
+        assertThat(future.wording()).isEqualTo(Wording.WILL_RESTRICT);
+        assertThat(future.sourceNoticeName()).contains("제주 청년매입");
         assertThat(future.restrictionCode()).isEqualTo("DOC_SUBMITTED");
         assertThat(future.sourceNoticeId()).isEqualTo("N-M08");
 
@@ -151,10 +155,8 @@ class NoticeMultipleApplicationIntegrationTest {
     void sourceConflictIsNotDefinite() {
         publish(JEJU, "dx-jeju", true, List.of());
 
-        assertThat(find(OWNER).items()).singleElement().satisfies(item -> {
-            assertThat(item.message()).contains("제한될 수 있어요");
-            assertThat(item.message()).doesNotContain("신청할 수 없어요");
-        });
+        assertThat(find(OWNER).items()).singleElement()
+            .satisfies(item -> assertThat(item.wording()).isEqualTo(Wording.MAY_BE_RESTRICTED));
     }
 
     @Test
@@ -192,7 +194,7 @@ class NoticeMultipleApplicationIntegrationTest {
             .containsExactly("dx-jeju-clause");
     }
 
-    private NoticeMultipleApplicationResponse find(long memberId) {
+    private MultipleApplicationNoticeResponse find(long memberId) {
         return service.findNotices(memberId, TARGET_NOTICE);
     }
 

@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 import com.oinkoink.support.TestClocks;
 
 class MultipleApplicationReviewServiceTest {
@@ -44,7 +45,7 @@ class MultipleApplicationReviewServiceTest {
         var service = new MultipleApplicationReviewService(query, clock);
 
         assertThat(service.findForNotice(7, Set.of(10L), "gyeonggi")).singleElement().satisfies(result -> {
-            assertThat(result.guidance().message()).contains("결과 등록");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESULT_CHECK);
             assertThat(result.sourceVersionId()).isEqualTo("NV-jeju-2");
             assertThat(result.ruleRevision()).isEqualTo(3);
             assertThat(result.productKeys()).containsExactly("youth", "newlywed");

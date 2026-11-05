@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -20,10 +21,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse;
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse.Item;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationService;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 
 @WebMvcTest(NoticeMultipleApplicationController.class)
@@ -40,8 +43,19 @@ class NoticeMultipleApplicationControllerTest {
     @Test
     @DisplayName("인증 회원의 안내 목록과 전체 건수를 B14 필드로 내린다")
     void returnsNoticesOfAuthenticatedMember() throws Exception {
-        when(service.findNotices(7L, "N-M08")).thenReturn(new NoticeMultipleApplicationResponse(1, List.of(
-            new Item("1024", "dup-jeju", "DOC_SUBMITTED", Label.CURRENT_RESTRICTION, "안내 문장", "N-OLD"))));
+        when(service.findNotices(7L, "N-M08")).thenReturn(new MultipleApplicationNoticeResponse(1, List.of(
+            new Item(
+                "1024",
+                "dup-jeju",
+                "DOC_SUBMITTED",
+                Label.CURRENT_RESTRICTION,
+                Wording.RESTRICTED,
+                "N-OLD",
+                "제주 청년매입",
+                ReleaseEvent.ANNOUNCEMENT,
+                LocalDate.of(2026, 12, 14),
+                false,
+                List.of("청년매입임대")))));
 
         mvc.perform(get(URL, "N-M08"))
             .andExpect(status().isOk())
@@ -50,14 +64,20 @@ class NoticeMultipleApplicationControllerTest {
             .andExpect(jsonPath("$.data.items[0].restrictionId").value("dup-jeju"))
             .andExpect(jsonPath("$.data.items[0].restrictionCode").value("DOC_SUBMITTED"))
             .andExpect(jsonPath("$.data.items[0].label").value("CURRENT_RESTRICTION"))
-            .andExpect(jsonPath("$.data.items[0].message").value("안내 문장"))
-            .andExpect(jsonPath("$.data.items[0].sourceNoticeId").value("N-OLD"));
+            .andExpect(jsonPath("$.data.items[0].wording").value("RESTRICTED"))
+            .andExpect(jsonPath("$.data.items[0].sourceNoticeId").value("N-OLD"))
+            .andExpect(jsonPath("$.data.items[0].sourceNoticeName").value("제주 청년매입"))
+            .andExpect(jsonPath("$.data.items[0].releaseEvent").value("ANNOUNCEMENT"))
+            .andExpect(jsonPath("$.data.items[0].releaseDate").value("2026-12-14"))
+            .andExpect(jsonPath("$.data.items[0].regionCheckRequired").value(false))
+            .andExpect(jsonPath("$.data.items[0].sameTypeNames[0]").value("청년매입임대"))
+            .andExpect(jsonPath("$.data.items[0].message").doesNotExist());
     }
 
     @Test
     @DisplayName("안내가 없으면 200과 건수 0, 빈 목록이다")
     void noNoticesIsEmptyList() throws Exception {
-        when(service.findNotices(7L, "N-M08")).thenReturn(new NoticeMultipleApplicationResponse(0, List.of()));
+        when(service.findNotices(7L, "N-M08")).thenReturn(new MultipleApplicationNoticeResponse(0, List.of()));
 
         mvc.perform(get(URL, "N-M08"))
             .andExpect(status().isOk())

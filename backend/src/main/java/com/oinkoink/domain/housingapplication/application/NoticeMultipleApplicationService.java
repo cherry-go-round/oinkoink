@@ -1,6 +1,5 @@
 package com.oinkoink.domain.housingapplication.application;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -9,30 +8,24 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse.Item;
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeQuery;
 
-/** 공고 상세 중복신청 안내(B14). 대조는 188 공통 규칙이고 여기서는 대상 기록·표시 순서·건수를 정한다. */
+/** 공고 상세 중복신청 안내(B14). 대조는 188 공통 규칙이고 여기서는 대상 기록을 정한다. */
 @Service
 @Transactional(readOnly = true)
 public class NoticeMultipleApplicationService {
-    /** 지금 신청 불가 먼저, 같은 라벨은 최근 등록 기록 먼저. */
-    private static final Comparator<Review> DISPLAY_ORDER =
-        Comparator.comparing((Review review) -> review.guidance().label())
-            .thenComparing(Review::applicationId, Comparator.reverseOrder())
-            .thenComparing(Review::restrictionId);
-
     private final NoticeQuery noticeQuery;
     private final ApplicationCardQuery cards;
     private final MultipleApplicationReviewService reviews;
+    private final MultipleApplicationNoticeAssembler assembler;
 
     public NoticeMultipleApplicationService(NoticeQuery noticeQuery, ApplicationCardQuery cards,
-        MultipleApplicationReviewService reviews) {
+        MultipleApplicationReviewService reviews, MultipleApplicationNoticeAssembler assembler) {
         this.noticeQuery = noticeQuery;
         this.cards = cards;
         this.reviews = reviews;
+        this.assembler = assembler;
     }
 
     /**
@@ -40,24 +33,14 @@ public class NoticeMultipleApplicationService {
      *
      * @throws NoticeDetailNotFoundException 없는 공고
      */
-    public NoticeMultipleApplicationResponse findNotices(long memberId, String noticeId) {
+    public MultipleApplicationNoticeResponse findNotices(long memberId, String noticeId) {
         if (noticeQuery.findCurrentVersion(noticeId).isEmpty()) {
             throw new NoticeDetailNotFoundException(noticeId);
         }
         Set<Long> ids = cards.findActiveCards(memberId).stream().map(Card::id).collect(Collectors.toSet());
         if (ids.isEmpty()) {
-            return new NoticeMultipleApplicationResponse(0, List.of());
+            return new MultipleApplicationNoticeResponse(0, List.of());
         }
-        List<Item> items = reviews.findForNotice(memberId, ids, noticeId).stream()
-            .sorted(DISPLAY_ORDER)
-            .map(NoticeMultipleApplicationService::toItem)
-            .toList();
-        return new NoticeMultipleApplicationResponse(items.size(), items);
-    }
-
-    private static Item toItem(Review review) {
-        var guidance = review.guidance();
-        return new Item(Long.toString(review.applicationId()), review.restrictionId(), guidance.restrictionCode(),
-            guidance.label(), guidance.message(), guidance.sourceNoticeId());
+        return assembler.toResponse(reviews.findForNotice(memberId, ids, noticeId));
     }
 }
