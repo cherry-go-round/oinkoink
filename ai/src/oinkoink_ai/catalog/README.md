@@ -39,7 +39,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `name` | 한국어 이름. 확정본 5장(계산·절차·기업)은 이름이 없어 비어 있다 |
 | `category`·`section`·`group` | 분류 9종과 절(`3/8`, `2-2`, `5-1` …), 절 안 묶음(`보훈` …). 2-4는 아래 「2-4 검토 후보」 |
 | `subject` | 정보 대상(본인·배우자·부모·자녀·세대원). 아래 「정보 대상」 |
-| `value` | 타입(`DATE`·`BOOL`·`LONG`·`INT`·`DECIMAL`·`STRING`·`ENUM`·`ENUM_LIST`·`MAP`·`LIST`), 단위, 선택지 코드, MAP 키 |
+| `value` | 타입(`DATE`·`BOOL`·`LONG`·`INT`·`DECIMAL`·`STRING`·`ENUM`·`ENUM_LIST`·`MAP`·`LIST`), 단위, 선택지 코드(`options`)와 화면 문구(`option_labels`), MAP 키 |
 | `storage` | B1 저장 위치. 저장하지 않으면 없다 |
 | `question`·`skip` | 확정본 질문 번호·문구, 「잘 모르겠어요, 넘어갈게요」 링크(`ALLOWED`·`NOT_ALLOWED`·`PER_FIELD`) |
 | `shown_when` | 노출 조건. 없으면 항상 보인다(묻는 칼럼) |
@@ -47,7 +47,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `as_of_date` | 소득·자산·자동차 입력일 칼럼(`{key}_as_of`)이 필요한지 |
 | `derived_from` | 계산 칼럼의 재료와 확정본 계산식 문구 |
 | `guide_text` | 결격 직접 확인 안내 고정 문구(확정본에 없어 비어 있음) |
-| `unconfirmed` | 확정본에 없어 제안값으로 채운 속성 이름. 작성자 확인 뒤 지운다 |
+| `unconfirmed` | 확정본에 없어 제안값으로 채운 속성 이름. 확인 뒤 지운다 |
 
 수집 시점·저장 범위·자동 판정은 분류와 저장 위치에서 정해지므로 따로 적지 않는다. 칼럼별 조건 영향(자격·우선공급·순위·가점·감점)은 확정본에 없어 아직 칸이 없다.
 
@@ -85,7 +85,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 ### 제안값
 
-확정본 2절(필요할 때 받는 90개)·3절(공고 전용 10개)에는 타입·선택지·후속 노출 조건이 없다. B1 인계서의 이름 규칙으로 타입을 제안하고 `unconfirmed`에 `value`를 적었다.
+확정본 2절(필요할 때 받는 83개, 2-4 검토 후보 7개)·3절(공고 전용 10개)에는 타입·선택지·후속 노출 조건이 없다. B1 인계서의 이름 규칙으로 타입을 제안하고 `unconfirmed`에 `value`를 적었다.
 
 | 이름 | 제안 타입 |
 | --- | --- |
@@ -93,13 +93,49 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `*_date` | `DATE` |
 | `*_months`·`*_count`·`*_period` | `INT` |
 | `*_sido`·`*_sigungu` | `STRING` |
-| `*_type`·`*_category`·`*_grade`·`*_rank`·`*_status` 등 | `ENUM`(선택지 없음) |
+| `*_type`·`*_category`·`*_grade`·`*_rank`·`*_status` 등 | `ENUM`(선택지는 아래 「코드 칼럼 선택지」) |
 
 뜻이 분명한 후속 질문(예: `is_national_merit` → `national_merit_category`) 25개는 노출 조건도 제안하고 `unconfirmed`에 `shown_when`을 적었다.
 
+### 코드 칼럼 선택지
+
+온보딩 코드 칼럼 3개는 확정본에 선택지가 있다. 2절·공고 전용 코드 칼럼 18개 중 12개에 선택지 초안을 넣었고, 6개는 비웠다(S15P31A303-447). 2-4 검토 후보 `parents_family_status`는 묻지 않아 선택지를 두지 않는다.
+
+- 선택지를 넣은 12개는 11/05 지영 확인으로 확정했다. `unconfirmed`에서 `value`를 뺐고(노출 조건 제안 `shown_when`은 남음), BE 마이그레이션 `V202611051105__add_profile_code_checks.sql`이 같은 코드로 DB 허용 값 CHECK를 건다.
+- 비운 6개는 `unconfirmed`에 `value`가 남아 있다.
+- 확정한 칼럼의 코드를 바꾸거나 더할 때는 카탈로그와 같은 MR에 새 마이그레이션으로 CHECK를 바꾼다. BE `MemberProfileMigrationTest`가 카탈로그 코드를 모두 저장해 보고 밖 코드는 거부되는지 본다.
+
+- 코드는 대문자 SNAKE_CASE다. 공고 규칙(추출, -415)이 같은 코드로 비교하고, 확인 뒤에는 DB 허용 값 CHECK에 그대로 들어간다. 바꾸려면 추출과 마이그레이션을 같이 고친다.
+- `option_labels`는 코드 → 화면 문구이고, 키는 `options`와 같은 순서다. 온보딩 3개는 문구가 FE에 있어 비어 있다.
+- 근거는 카탈로그에 두지 않는다. 사용자가 공고를 열면 그 공고에서 추출한 규칙의 근거 조항(`evidence_clause_ids`)을 보여 준다. 추가 질문의 근거도 그 질문을 부른 규칙의 근거다(판정 응답 `fields_to_ask[].for_rule_ids`, BE A7·A8).
+- 선택지 구분은 개발 DB의 공고 9건 원문을 보고 정했다. 구분을 정할 공고문 내용이 없으면 선택지를 비운다. 등급 이름이 정해진 `long_term_care_grade`(1~5등급·인지지원등급)만 공고문 없이 넣었다.
+- 선택지 「해당 없음」은 「대상은 있고 그 속성이 없다」는 답이라 `ANSWERED`다(-270 D5: `NOT_APPLICABLE`은 규칙이 가리키는 대상이 없을 때만). `NOT_APPLICABLE`로 두면 엔진이 그 조건을 빼고 판정해, 예외 없는 미성년 세대주가 신청 가능으로 나오거나 감점이 빠진다.
+  - 하나 고르는 칼럼은 코드 `NONE`(문구 「해당 없음」)을 `options`에 둔다. DB가 `ANSWERED`면 값이 있어야 해서 빈 값으로 저장할 수 없다. 그래서 `NONE`은 허용 코드이고 DB CHECK에도 들어간다.
+  - 여러 개 고르는 칼럼은 `special_answers`에 `{label: 해당 없음, value: [], state: ANSWERED}`를 둔다(온보딩 7-2 「없음」과 같은 모양).
+  - 질문 정의(-454)는 `options`와 `special_answers`를 합쳐 A22 `options[]`를 만든다. 특수 답은 값 전체를 정하므로 다른 선택지와 같이 고를 수 없다(`exclusive: true`). 일반 선택지는 `exclusive: false`다.
+  - 해당 없음이 있는 칼럼: `parents_recipient_status`(빈 목록), `rental_move_reason`·`national_merit_injury_grade`·`minor_head_exception_type`·`long_term_care_grade`(`NONE`). 나머지는 앞 질문이 거르거나 선택지 안에 이미 있다(예: `BOTH_LIVING`, `OTHER`).
+  - 앞 질문 답 때문에 묻지 않은 칼럼은 그대로 `NOT_APPLICABLE`이다.
+- BE는 `ENUM`·`ENUM_LIST`의 `options`를 허용 코드로 읽어 저장 때 검사한다. 선택지가 비어 있으면 검사하지 않는다.
+
+선택지를 비운 칼럼:
+
+| key | 이유 |
+| --- | --- |
+| `national_merit_mpva_rank` | 9건 공고문에 보훈부 통보 순위 구분이 없다 |
+| `non_housing_residence_type` | 9건 공고문에 비주택 거처 구분이 없다 |
+| `vulnerable_housing_type` | 9건 공고문에 주거취약 거처 구분이 없다 |
+| `long_jeonse_minus_exception` | 장기전세(SH) 재당첨 감점 공고문이 개발 DB·저장소에 없다 |
+| `joblink_identity_type` | 일자리연계형 공고는 목록 제목만 있고 공고문이 없다 |
+| `redevelopment_priority_rank` | 안양 냉천지구 공고는 목록 제목만 있고 공고문이 없다 |
+
 ### 2-4 검토 후보
 
-확정본은 2-4 7개를 「원문·범위 검토 후 확정할 후보」(`REVIEW_CANDIDATE`, 저장 안 함)로 둔다. -281이 이 7개를 확정으로 보고 `member_profile_extra`에 칼럼을 만들었으므로, 1.0.1부터 `ON_DEMAND`(필요할 때 받는 정보)로 옮기고 저장 위치·타입을 -281 마이그레이션에 맞췄다(S15P31A303-446). 절은 `2-4` 그대로다. 노션은 아직 후보라서 `unconfirmed`에 `value`를 적었고 작성자 확인이 남아 있다.
+확정본은 2-4 7개를 「원문·범위 검토 후 확정할 후보」(`REVIEW_CANDIDATE`)로 둔다. 검토 후보는 묻지 않는다.
+
+- -281이 이 7개를 `member_profile_extra`에 칼럼으로 만들었다. DB 칼럼은 지우지 않으므로 카탈로그에도 저장 위치·타입을 -281 마이그레이션과 같게 남긴다. 검사는 검토 후보의 저장 위치를 허용한다.
+- BE 칼럼 명단(`ProfileCatalog`)은 저장 위치로 만들어지므로 검토 후보도 들어간다(114개).
+- 1.0.1(S15P31A303-446)에서 `ON_DEMAND`(필요할 때 받는 정보)로 옮겼다가, 1.0.2(S15P31A303-447)에서 노션 표시와 같게 검토 후보로 되돌렸다.
+- 타입은 확정본에 없어 `unconfirmed`에 `value`를 적었다.
 
 | key | 타입 | DB(-281) |
 | --- | --- | --- |
@@ -107,7 +143,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `dependent_siblings` | `INT`(인원) | `integer` |
 | `household_income_recognized_amount` | `LONG`(원) | `bigint` |
 | `income_work_period` | `INT`(개월) | `integer` |
-| `parents_family_status` | `ENUM`(선택지는 S15P31A303-447) | `varchar(128)` |
+| `parents_family_status` | `ENUM`(묻지 않아 선택지를 두지 않음. 초안은 S15P31A303-447 결과 문서) | `varchar(128)` |
 | `is_private_rental_lessee` | `BOOL` | `boolean` |
 | `household_real_estate_value` | `LONG`(원) | `bigint` |
 
@@ -127,6 +163,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | --- | --- | --- |
 | 1.0.0 | 확정본 200개를 데이터 파일로 옮김 | S15P31A303-413 |
 | 1.0.1 | 2-4 7개를 `ON_DEMAND`·`member_profile_extra`로 옮기고 `DECIMAL` 타입을 더함(속성 변경) | S15P31A303-446 |
+| 1.0.2 | 2절·공고 전용 코드 칼럼 12개에 선택지 초안·화면 문구를 넣고 `option_labels` 칸을 더함. 「해당 없음」을 `NONE` 코드·빈 목록 특수 답(`ANSWERED`)으로 둠. 2-4 7개를 검토 후보로 되돌림(저장 위치는 유지)(속성 변경) | S15P31A303-447 |
 
 ## 임시 목록(`extract/columns.py`) → 카탈로그
 

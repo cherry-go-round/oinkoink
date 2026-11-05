@@ -137,6 +137,26 @@ class OnboardingProfileTest {
     }
 
     @Test
+    void singleCodeAnswerMustBeAllowedCode() {
+        // 온보딩에는 코드 하나짜리 칼럼이 없어, 글자 칼럼 하나에 허용 코드를 준 명단으로 검사한다(-447)
+        ProfileCatalog sidoCodes = new ProfileCatalog(CATALOG.findFields().stream()
+            .map(field -> field.key().equals("residence_sido") ? withCodes(field, List.of("SEOUL")) : field)
+            .toList(), CATALOG.getCountColumns());
+        OnboardingProfile profile = OnboardingProfile.of(sidoCodes, Map.of(), List.of());
+        Map<String, ProfileAnswer> busan = new LinkedHashMap<>(basicStep());
+        busan.put("residence_sido", ProfileAnswer.answered("BUSAN"));
+        Map<String, ProfileAnswer> seoul = new LinkedHashMap<>(basicStep());
+        seoul.put("residence_sido", ProfileAnswer.answered("SEOUL"));
+
+        assertThatThrownBy(() -> profile.applyStep(1, busan, null, TODAY))
+            .isInstanceOf(InvalidProfileAnswerException.class);
+        assertThat(profile.applyStep(1, seoul, null, TODAY).getAnswers().get("residence_sido").value())
+            .isEqualTo("SEOUL");
+        assertThat(empty.applyStep(1, busan, null, TODAY).getAnswers().get("residence_sido").value())
+            .as("허용 코드가 없는 글자 칼럼은 그대로 받는다").isEqualTo("BUSAN");
+    }
+
+    @Test
     void rejectsKeyOfAnotherStepAndUnknownStep() {
         assertThatThrownBy(() -> empty.applyStep(2, answers("owns_house", true), null, TODAY))
             .isInstanceOf(InvalidProfileAnswerException.class);
@@ -219,6 +239,11 @@ class OnboardingProfileTest {
             answers.put((String) keyValuePairs[i], ProfileAnswer.answered(keyValuePairs[i + 1]));
         }
         return answers;
+    }
+
+    private static ProfileField withCodes(ProfileField field, List<String> codes) {
+        return new ProfileField(
+            field.key(), field.section(), field.type(), field.step(), field.skippable(), codes, field.hasAsOf());
     }
 
     private static AnswerState state(OnboardingProfile profile, String key) {

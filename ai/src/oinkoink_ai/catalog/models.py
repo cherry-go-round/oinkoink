@@ -27,8 +27,8 @@ class Category(StrEnum):
     """확정본 분류. 분류마다 들어갈 수 있는 절이 정해져 있다(`checks.SECTIONS_BY_CATEGORY`)."""
 
     ONBOARDING = "ONBOARDING"  # 1 온보딩
-    ON_DEMAND = "ON_DEMAND"  # 2-1~2-4 필요할 때 추가로 받는 공통 정보
-    # 2-4 원문·범위 검토 후 확정할 후보. 확정본의 2-4 7개는 -281이 저장해 ON_DEMAND로 옮겼다(1.0.1)
+    ON_DEMAND = "ON_DEMAND"  # 2-1·2-2·2-3 필요할 때 추가로 받는 공통 정보
+    # 2-4 원문·범위 검토 후 확정할 후보. 묻지 않지만 -281 DB 칼럼이 있어 저장 위치는 둔다(1.0.2)
     REVIEW_CANDIDATE = "REVIEW_CANDIDATE"
     NOTICE_SPECIFIC = "NOTICE_SPECIFIC"  # 3 공고에만 적용되는 판정 정보
     DISQUALIFICATION = "DISQUALIFICATION"  # 4 직접 확인 안내 결격 조건
@@ -92,7 +92,9 @@ class ValueUnit(StrEnum):
 class ValueSpec(CatalogModel):
     type: ValueType
     unit: ValueUnit | None = None
-    options: tuple[str, ...] | None = None  # ENUM·ENUM_LIST 코드
+    options: tuple[str, ...] | None = None  # ENUM·ENUM_LIST 코드(대문자 SNAKE_CASE)
+    # 코드 → 화면 문구. 키는 options와 같은 순서다. 온보딩 3개는 문구가 FE에 있어 비어 있다
+    option_labels: dict[str, str] | None = None
     map_keys: tuple[str, ...] | None = None  # MAP 키
 
 
