@@ -40,7 +40,7 @@
     - `refresh`(새로 더함): 받은 쪽을 첫 쪽만 남기고 다시 부른다. 하단 탭 다시 누름에 쓴다.
   - 앱 복귀 재조회는 1단계의 `useAppStateFocus`(react-query 포커스)가 그대로 맡는다. 탭 복귀 재조회(`useRefetchOnFocus`)는 걸지 않는다.
   - 다음 쪽 번호를 정하는 함수를 따로 내보내 테스트한다.
-- `frontend/src/app/(tabs)/_layout.tsx`: 직접 만든 하단 탭(`BottomNavigation`)이 React Navigation 기본 탭 바처럼 `tabPress` 이벤트를 보내게 한다. 지금은 보내지 않아서 화면이 "이미 보고 있는 탭을 또 눌렀다"를 알 수 없다. 이동 동작은 그대로 둔다.
+- `frontend/src/app/(tabs)/_layout.tsx`: 직접 만든 하단 탭(`BottomNavigation`)이 React Navigation 기본 탭 바처럼 `tabPress` 이벤트를 보내게 한다. 지금은 보내지 않아서 화면이 "이미 보고 있는 탭을 또 눌렀다"를 알 수 없다. 이동할 때는 탭이 가진 파라미터를 그대로 넘긴다(구현 중 추가: develop의 -332 홈 결함 수정으로 공고 목록의 상태 탭이 주소 파라미터 `status`로 옮겨져, 주소만으로 이동하면 다른 탭에서 돌아올 때 접수 중으로 돌아갔다).
 - `frontend/src/features/announcements/screens/AnnouncementListScreen.tsx`: 목록(`FlatList`)에 `useScrollToTop`(expo-router 제공)을 걸어 다시 누르면 맨 위로 올리고, 같은 `tabPress`에서 `refresh`를 부른다. 그 밖의 화면 코드는 바꾸지 않는다.
 - `frontend/src/features/announcements/hooks/useNoticeCount.ts`: `useQuery`로. 고르는 중인 조건마다 키가 바뀌어 다시 부르고, 받기 전에는 `data`가 없다(지금과 같음).
 - `frontend/src/features/announcements/hooks/useNoticeFilterOptions.ts`: `useQuery`로. 시트를 다시 열면 이전 선택지를 먼저 보이고 새로 받는다.
