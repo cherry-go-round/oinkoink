@@ -31,7 +31,8 @@ class JudgmentRequestFactoryTest {
     private final JudgmentRequestFactory factory = new JudgmentRequestFactory(
         Clock.fixed(NEAR_MIDNIGHT, ZoneId.of("Asia/Seoul")));
 
-    private final Member parent = new Member("M-1", "PARENT", Map.of("monthly_income", 4000000), List.of());
+    private final Member parent = new Member("M-1", "PARENT", Map.of("monthly_income", 4000000), List.of(),
+        List.of());
 
     @Test
     void noticeAnswerOverridesProfileValue() {
@@ -113,8 +114,22 @@ class JudgmentRequestFactoryTest {
         assertThat(request.person().unknownFields()).containsExactly("total_asset");
     }
 
+    @Test
+    void notApplicableIsKeptUnlessThisNoticeAnswers() {
+        ProfileSnapshot profile = new ProfileSnapshot(7, Map.of("is_married_or_engaged", false), Set.of(),
+            Set.of("marriage_date", "is_engaged"), List.of(), new History("NONE", List.of()));
+        NoticeAnswers answers = new NoticeAnswers(Map.of("is_engaged", true), Set.of());
+
+        Person person = factory.createPerson(profile, answers);
+
+        // 해당 없음은 미입력·모름과 따로 간다. 이 공고에서 답한 칸은 해당 없음에서 뺀다
+        assertThat(person.notApplicableFields()).containsExactly("marriage_date");
+        assertThat(person.facts()).containsEntry("is_engaged", true).doesNotContainKey("marriage_date");
+        assertThat(person.unknownFields()).isEmpty();
+    }
+
     private ProfileSnapshot profile(Map<String, Object> facts, Set<String> unknownFields) {
-        return new ProfileSnapshot(7, facts, unknownFields, List.of(parent), new History("NONE", List.of()));
+        return new ProfileSnapshot(7, facts, unknownFields, Set.of(), List.of(parent), new History("NONE", List.of()));
     }
 
 }

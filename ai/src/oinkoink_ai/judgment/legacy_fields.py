@@ -1,13 +1,12 @@
-"""옛 칸 이름(임시 목록 `extract/columns.py`) → 카탈로그 식별자(S15P31A303-414 D1·D2). 임시 코드다.
+"""옛 칸 이름(임시 목록 `extract/columns.py`) → 카탈로그 식별자(S15P31A303-414 D1). 임시 코드다.
 
 - 규칙 쪽(D1): 개발 DB에 공개된 규칙과 샘플 추출은 옛 이름이다. `judge()`가 번들을 받으면 조건식의
   `user`·`member`·`agg` 피연산자 이름을 바꾼 사본으로 판정한다. 모양이 바뀐 칸은 `칸 == 상수`·
   `칸 in [상수 …]` 꼴만 같은 뜻의 카탈로그 조건으로 바꾸고, 대응 칸이 없는 옛 칸은 판정 불가로
   표시한다(`context.UNSUPPORTED_FIELD_PREFIX`).
-- 요청 쪽(D2): -402 전까지 Java가 보내는 개발용 프로필(`minsu.json`)은 옛 이름이다. 사실값·모름 칸을
-  카탈로그 이름으로 바꾼다. 이미 카탈로그 이름으로 온 값은 그대로 둔다.
+- 요청 쪽(D2) 변환은 -402에서 지웠다. Java가 회원 저장 프로필(B1)로 카탈로그 이름만 보낸다.
 
--415 재추출로 공개 규칙이 카탈로그 이름이 되고 -402가 DB 프로필을 보내면 이 파일과 테스트를 지운다.
+-415 재추출로 공개 규칙이 카탈로그 이름이 되면 이 파일과 테스트를 지운다.
 대응 근거는 `catalog/README.md` 「임시 목록 → 카탈로그」와 계획서
 `docs/plan/ai/S15P31A303-414-engine-catalog-input.md` D1이다.
 """
@@ -19,7 +18,6 @@ from typing import Any
 from pydantic import BaseModel
 
 from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX
-from oinkoink_ai.judgment.contract import DetailRequest, Member
 from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.expr import (
     AggOperand,
@@ -231,70 +229,3 @@ def _build_family_type(code: Any) -> Expr | None:
 
 
 _STRUCTURAL_BUILDERS = {"study_work_status": _build_study_work, "family_type": _build_family_type}
-
-
-# ---- 요청 쪽(D2) -----------------------------------------------------------
-
-
-def replace_legacy_request_fields(request: DetailRequest) -> DetailRequest:
-    """판정 요청의 옛 칸 이름을 바꾼 사본. 옛 이름이 없으면 그대로 돌려준다."""
-    person = request.person
-    facts = _replace_user_facts(person.facts)
-    unknown = _replace_user_names(person.unknown_fields)
-    members = [_replace_member(m) for m in person.members]
-    unchanged = (
-        facts == person.facts
-        and unknown == person.unknown_fields
-        and all(a is b for a, b in zip(members, person.members, strict=True))
-    )
-    if unchanged:
-        return request
-    new_person = person.model_copy(
-        update={"facts": facts, "unknown_fields": unknown, "members": members}
-    )
-    return request.model_copy(update={"person": new_person})
-
-
-def _replace_user_facts(facts: dict[str, Any]) -> dict[str, Any]:
-    out = {k: v for k, v in facts.items() if k not in USER_RENAMES}
-    for old, new in USER_RENAMES.items():
-        if old in facts and new not in facts:
-            out[new] = facts[old]
-    status = facts.get("study_work_status")
-    if status is not None:
-        for code, field in STUDY_WORK_FIELDS.items():
-            out.setdefault(field, status == code)
-    family = facts.get("family_type")
-    if family == "SINGLE_PARENT":
-        out.setdefault("is_single_parent", True)
-    if "is_married_or_engaged" not in facts:
-        if family in FAMILY_TYPES:
-            married, engaged = FAMILY_TYPES[family]
-            out["is_married_or_engaged"] = married
-            if engaged is not None:
-                out["is_engaged"] = engaged
-        elif isinstance(facts.get("is_married"), bool):
-            out["is_married_or_engaged"] = facts["is_married"]
-            if facts["is_married"]:
-                out["is_engaged"] = False
-    return out
-
-
-def _replace_user_names(names: list[str]) -> list[str]:
-    out: list[str] = []
-    for name in names:
-        if name == "study_work_status":
-            out.extend(STUDY_WORK_FIELDS.values())
-        elif name == "is_married":
-            out.extend(["is_married_or_engaged", "is_engaged"])
-        else:
-            out.append(USER_RENAMES.get(name, name))
-    return list(dict.fromkeys(out))
-
-
-def _replace_member(member: Member) -> Member:
-    facts = {MEMBER_RENAMES.get(k, k): v for k, v in member.facts.items()}
-    unknown = [MEMBER_RENAMES.get(n, n) for n in member.unknown_fields]
-    if facts == member.facts and unknown == member.unknown_fields:
-        return member
-    return member.model_copy(update={"facts": facts, "unknown_fields": unknown})

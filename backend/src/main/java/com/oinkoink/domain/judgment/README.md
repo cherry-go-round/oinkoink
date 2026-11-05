@@ -13,7 +13,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | `infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
 | `infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
 | `infrastructure/persistence/` | `AssessmentRecordRepository`, `JudgmentTargetReader`: 저장·조회. `MyTrackWriter`: 공고별 응답의 내 신청 구분 저장(A6). `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
-| `infrastructure/profile/` | `DevProfileStore`: 개발용 임시 파일 조회 |
+| `infrastructure/profile/` | `MemberProfileSnapshotReader`: 회원 저장 프로필(B1, member 모듈 `MemberProfileQuery`) → 판정 요청 사람 스냅샷(-402) |
 | `infrastructure/config/` | `JudgmentClientProperties`, `JudgmentClientConfig`: 판정 전용 설정과 Bean 등록 |
 
 설정은 이 모듈의 `infrastructure/config`에 있다. `oinkoink.judgment.*` prefix, Bean 이름과 서울 기준 시계는 유지한다. 공통 패키지로 옮길 필요가 없는 판정 전용 설정이다.
@@ -46,20 +46,38 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 `JudgmentRequestFactory`는 저장소를 읽지 않는다. 호출하는 쪽이 프로필(`ProfileSnapshot`)과 이 공고에서 답한 값(`NoticeAnswers`)을 넘긴다.
 
 - facts = 프로필 값 + 이 공고 답. 같은 키면 공고 값이 앞선다
-- 값 있음 / 모름(`unknown_fields`) / 미입력(키 없음)을 섞지 않는다. 0은 값이다
+- 값 있음 / 모름(`unknown_fields`) / 해당 없음(`not_applicable_fields`, -414) / 미입력(키 없음)을 섞지 않는다. 0은 값이다
 - 세대원은 사람별 `members`. 신청자 유형 값은 보내지 않는다
 - 묶음은 사람 스냅샷이 하나라 공고마다 답한 사실값을 넣지 않는다
 - `judge_date`는 서울 날짜
+
+## 회원 프로필 → 판정 요청 (-402)
+
+`MemberProfileSnapshotReader`가 member 모듈의 공개 조회 `MemberProfileQuery.findCompletedProfile`로 회원 저장 프로필(ADR 0009, 표 3개 + 자녀·세대원 행)을 읽어 `ProfileSnapshot`을 만든다. 저장 방식(표 나눔·인원 4칸)은 member가 알고, 판정 요청 모양은 judgment가 안다. 개발용 파일(`DevProfileStore`, `dev/profiles/*.json`)은 -402에서 지웠다.
+
+| 판정 요청 칸 | 출처 |
+| --- | --- |
+| 「판정 전」 | 회원이 없거나 `member.profile_completed_at`이 비었으면 스냅샷이 없고 `NOT_EVALUATED` |
+| `person.facts` | `_state = ANSWERED`인 칸. 키 = 칼럼 이름 = 카탈로그 식별자. `co_registered_counts`는 관계 코드 MAP |
+| 지역 칸 | 이름이 `_sido`·`_sigungu`로 끝나는 칸의 5자리 코드는 `housing.region.full_name`으로 바꾼다(-414 D6). 표에 없는 값은 그대로 |
+| `person.unknown_fields` | `UNKNOWN`인 칸 |
+| `person.not_applicable_fields` | `NOT_APPLICABLE`인 칸(목록 칸의 빈 목록 포함) |
+| (키 없음) | `NOT_ANSWERED`, 또는 추가 정보·체크리스트 표에 행이 없음 |
+| `members[]` | `member_household_person` 행. `member_id` = 행 id, `relation` = 자녀는 `CHILD`, 세대원은 행의 관계 코드. 배우자는 행이 없고 본인 칸 `spouse_*`로 가며 엔진이 `SPOUSE`를 만든다(A3·A4 조립은 `SPOUSE`를 관계 SPOUSE로 본다) |
+| `person.profile_version` | `member.input_version` |
+| `person.history` | `member.history_awareness`(`HAS_HISTORY` → `HAS`), `records`는 빈 목록(-242 전) |
+| 계산 항목 | 저장하지 않아 보내지 않는다. 엔진이 재료로 계산한다(-416). 그 전까지 계산 칸을 읽는 조건은 입력 필요다 |
+| 공고별 칸 | 내 신청 구분(A6)만 싣는다. 신청 상태·제출 단계·선택값·공고 전용 답은 저장 API가 생기면 연결한다(`JudgmentRequestFactory.createNoticeContext`) |
 
 ## 공고 판정 조회·실행 API (A1·A2, -355)
 
 `GET`·`POST /api/me/notices/{noticeId}/assessment`. 공고 상세 「내 분석」 첫 진입에 FE가 부른다. 계약 원본은 [판정·근거 API 명세](../../../../../../../../docs/api/notice-analysis-api.md) A1·A2이고, 화면 문장은 FE가 만든다(코드·비교 재료만 내린다).
 
-- 인증: JWT. 회원은 토큰의 회원 id다. 프로필은 아직 `DevProfileStore`(회원의 `kakao_subject`로 파일을 찾음)다
+- 인증: JWT. 회원은 토큰의 회원 id다. 사람 스냅샷은 회원 저장 프로필에서 만든다(아래 「회원 프로필 → 판정 요청」)
 - `noticeId` = `notice.service_notice_id`, 판정에 쓰는 버전은 `notice.current_notice_version_id`(비어 있으면 버전 번호가 가장 큰 버전). 공고·신청 구분·공급 배정은 `notice` 모듈의 `NoticeTrackQuery`로 읽는다
 - A1(GET)은 판정 API를 부르지 않는다. 재사용할 기록이 없으면 404 `ASSESSMENT_NOT_FOUND`, 화면은 A2로 판정한다
 - A2(POST)는 재사용할 기록이 있으면 그것을, 없으면 판정 API를 동기로 부른다. 같은 기준 동시 POST의 중복 기록은 허용한다(-352)
-- 회원·프로필 없음 → 200 `NOT_EVALUATED`, 판정을 열지 않은 상품 → 200 `NOT_SUPPORTED`(A1·A2 모두 판정 API 없이)
+- 회원 없음·온보딩 미완료(`member.profile_completed_at` 없음) → 200 `NOT_EVALUATED`, 판정을 열지 않은 상품 → 200 `NOT_SUPPORTED`(A1·A2 모두 판정 API 없이)
 - NOT_READY → `UPDATING`(`retryAfterSeconds` 30). 단 현재 버전의 최신 `notice_revision.processing_status`가 FAILED면 `FAILED` + `ANALYSIS_FAILED`
 - ERROR·요청 실패 → 200 `FAILED` + `REQUEST_FAILED`. `UPDATING`·`FAILED`에 같은 공고의 이전 기록이 있으면 그 결과를 `freshness: PREVIOUS`로 함께 준다
 - 내 신청 구분은 `notice_specific_response.apply_track_id`(A6 -358이 씀)다. 있으면 판정 요청 `my_apply_track_id`로 보내고 `defaultTrack`을 `MY_TRACK`으로 고른다
@@ -106,7 +124,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 ## 기존 공고 버전 판정 (-176, HTTP 경로 없음)
 
-`NoticeJudgmentService.getNoticeJudgment(userId, noticeVersionId)`. 예전 `GET /api/notices/{noticeVersionId}/judgment`(헤더 `X-User-Id`, 인증 없이 공개)가 부르던 메서드다. FE가 A1·A2로 옮겨(-325·-316) 부르는 곳이 없어 HTTP 경로는 -355에서 지웠다. 메서드와 화면 문장 조립(`TrackJudgmentAssembler` 등)은 판정 기록 재사용 규칙의 DB 테스트(`NoticeJudgmentRecordTest`)가 이 메서드로 돌아서 남겨 두었다. 그 테스트를 A1·A2로 옮긴 뒤 함께 지운다(후속).
+`NoticeJudgmentService.getNoticeJudgment(memberId, noticeVersionId)`. 예전 `GET /api/notices/{noticeVersionId}/judgment`(헤더 `X-User-Id`, 인증 없이 공개)가 부르던 메서드다. FE가 A1·A2로 옮겨(-325·-316) 부르는 곳이 없어 HTTP 경로는 -355에서 지웠다. 메서드와 화면 문장 조립(`TrackJudgmentAssembler` 등)은 판정 기록 재사용 규칙의 DB 테스트(`NoticeJudgmentRecordTest`)가 이 메서드로 돌아서 남겨 두었다. 그 테스트를 A1·A2로 옮긴 뒤 함께 지운다(후속).
 
 - 판정 상태와 상관없이 결과를 돌려준다. 실패도 예외가 아니라 `judgmentStatus`다
 - DB에 없는 공고 버전 id는 `NoticeVersionNotFoundException`이다
@@ -118,14 +136,12 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | `judgmentStatus` | 언제 |
 | --- | --- |
 | `JUDGED` | 판정 API JUDGED, 또는 재사용한 기록 |
-| `NOT_EVALUATED` | 프로필 또는 회원(`member.kakao_subject` = `userId`) 없음. 판정 API를 부르지 않는다 |
+| `NOT_EVALUATED` | 회원 없음 또는 온보딩 미완료. 판정 API를 부르지 않는다 |
 | `UPDATING` | NOT_READY(공개된 규칙 없음) |
 | `NOT_SUPPORTED` | `judgment_enabled` false(판정 API를 부르지 않음) 또는 판정 API NOT_SUPPORTED |
 | `FAILED` | ERROR(`failureReason` = `JUDGMENT_ERROR`) 또는 요청 실패(`CONNECTION`·`OVERLOADED`·`TIMEOUT`·`BAD_RESPONSE`) |
 
-사용자·프로필 테이블이 없어 `DevProfileStore`(임시)가 `src/main/resources/dev/profiles/<userId>.json`에서 판정 요청 모양의 `person`과 공고 버전 id별 답(`notices`)을 읽는다. 민수(-183 예시 01과 같은 값)가 `minsu`다.
-
-회원의 프로필 버전은 `member.input_version`으로 덮어 보낸다.
+사람 스냅샷과 내 신청 구분은 A1·A2와 같은 출처다(아래 「회원 프로필 → 판정 요청」).
 
 ### 경로 화면 값 (-280)
 

@@ -38,32 +38,16 @@ public class JudgmentTargetReader {
     }
 
     /**
-     * 개발용 프로필 사용자 id를 {@code kakao_subject}로 보고 찾는다(기존 공고 버전 판정·다건 조회).
+     * 토큰의 회원 id로 찾는다(-355). 입력 버전은 판정 기록 재사용 키에 들어간다.
      */
-    public Optional<JudgmentMember> findMember(String userId) {
+    public Optional<JudgmentMember> findMemberById(long memberId) {
         return jdbcClient.sql("""
                 select member_id, input_version
-                from housing.member
-                where kakao_subject = :userId
-                """)
-            .param("userId", userId)
-            .query((rs, rowNum) -> new JudgmentMember(rs.getLong("member_id"), rs.getLong("input_version")))
-            .optional();
-    }
-
-    /**
-     * 토큰의 회원 id로 찾는다(-355). 개발용 프로필 파일 이름으로 쓰는 {@code kakao_subject}를 함께 읽는다.
-     */
-    public Optional<TokenMember> findMemberById(long memberId) {
-        return jdbcClient.sql("""
-                select member_id, input_version, kakao_subject
                 from housing.member
                 where member_id = :memberId
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> new TokenMember(
-                new JudgmentMember(rs.getLong("member_id"), rs.getLong("input_version")),
-                rs.getString("kakao_subject")))
+            .query((rs, rowNum) -> new JudgmentMember(rs.getLong("member_id"), rs.getLong("input_version")))
             .optional();
     }
 
@@ -91,6 +75,27 @@ public class JudgmentTargetReader {
             .param("noticeId", noticeId)
             .query(String.class)
             .optional();
+    }
+
+    /**
+     * 여러 공고의 내 신청 구분(A6)을 한 번에 읽는다(다건 판정). 공고 id → 원천 신청 구분 id, 지정하지 않은 공고는 없다.
+     */
+    public Map<Long, String> findMyTrackIds(long memberId, List<Long> noticeIds) {
+        if (noticeIds.isEmpty()) {
+            return Map.of();
+        }
+        return jdbcClient.sql("""
+                select r.notice_id, c.source_apply_track_id
+                from housing.notice_specific_response r
+                join housing.housing_application_category c on c.apply_track_id = r.apply_track_id
+                where r.member_id = :memberId and r.notice_id in (:noticeIds)
+                """)
+            .param("memberId", memberId)
+            .param("noticeIds", noticeIds)
+            .query((rs, rowNum) -> Map.entry(rs.getLong("notice_id"), rs.getString("source_apply_track_id")))
+            .list()
+            .stream()
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     /**
@@ -147,12 +152,6 @@ public class JudgmentTargetReader {
     }
 
     public record JudgmentMember(long memberId, long inputVersion) {
-    }
-
-    /**
-     * @param kakaoSubject 개발용 프로필(DevProfileStore) 파일을 찾는 값
-     */
-    public record TokenMember(JudgmentMember member, String kakaoSubject) {
     }
 
     /**

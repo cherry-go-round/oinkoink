@@ -35,6 +35,8 @@ final class ConditionAssembler {
     private static final String NEEDS_INPUT = "NEEDS_INPUT";
     // 요청 세대원 표에 없는 id의 관계(-352)
     private static final String UNKNOWN_RELATION = "HOUSEHOLD_MEMBER";
+    /** 엔진이 만드는 배우자의 세대원 id이자 관계 코드(-414 D3) */
+    static final String SPOUSE = "SPOUSE";
 
     private ConditionAssembler() {
     }
@@ -133,16 +135,20 @@ final class ConditionAssembler {
             .toList();
     }
 
+    /**
+     * 판정 응답의 세대원 id → 관계. 요청 세대원 표에 더해, 엔진이 본인 칸 {@code spouse_*}로 만드는 배우자
+     * ({@value #SPOUSE})를 관계 SPOUSE로 둔다(-414 D3). 배우자는 요청 {@code members}에 없다.
+     */
     static Map<String, String> findRelations(@Nullable JudgmentDetailRequest request) {
         Map<String, String> relations = new LinkedHashMap<>();
-        if (request == null || request.person() == null || request.person().members() == null) {
-            return relations;
-        }
-        for (Member member : request.person().members()) {
-            if (member.memberId() != null && member.relation() != null) {
-                relations.put(member.memberId(), member.relation());
+        if (request != null && request.person() != null && request.person().members() != null) {
+            for (Member member : request.person().members()) {
+                if (member.memberId() != null && member.relation() != null) {
+                    relations.put(member.memberId(), member.relation());
+                }
             }
         }
+        relations.putIfAbsent(SPOUSE, SPOUSE);
         return relations;
     }
 

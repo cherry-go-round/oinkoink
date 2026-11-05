@@ -170,7 +170,7 @@ class TrackJudgmentAssemblerTest {
     private static Condition condition(String ruleId, ScopeUnit scopeUnit, String result, String subjectLabel,
         String sourceLabel) {
         return new Condition(ruleId, null, scopeUnit, null, "APPLICATION", "REQUIRED", true, result, List.of(), null,
-            List.of(), null, List.of("C-1"), List.of(),
+            List.of(), null, List.of("C-1"), List.of(), null,
             new Display(subjectLabel, sourceLabel, "SELF", null, null, null, null, null, null, null));
     }
 

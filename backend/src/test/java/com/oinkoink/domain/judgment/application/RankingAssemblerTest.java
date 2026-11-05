@@ -28,7 +28,8 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
  */
 class RankingAssemblerTest {
 
-    private static final JudgmentDetailRequest REQUEST = request(new Member("M1", "PARENT", Map.of(), List.of()));
+    private static final JudgmentDetailRequest REQUEST = request(
+        new Member("M1", "PARENT", Map.of(), List.of(), List.of()));
     private static final List<ScopeUnitResult> UNITS = List.of(
         unit(1, "INELIGIBLE"), unit(2, "NEEDS_INPUT"), unit(3, "ELIGIBLE"), unit(4, "NEEDS_INPUT"));
 
@@ -98,11 +99,12 @@ class RankingAssemblerTest {
         Display display = new Display("신청자", sourceLabel, "SELF", null, null, null, null, null, List.of(),
             List.of());
         return new Condition(ruleId, topicCode, new ScopeUnit("RANK", 3), null, "APPLY", "REQUIRED", true, "MET",
-            List.of(), null, List.of(), null, List.of("C-1"), List.of(), display);
+            List.of(), null, List.of(), null, List.of("C-1"), List.of(), null, display);
     }
 
     private static JudgmentDetailRequest request(Member... members) {
-        Person person = new Person(7, Map.of(), List.of(), List.of(members), new History("NONE", List.of()));
+        Person person = new Person(7, Map.of(), List.of(), List.of(), List.of(members),
+            new History("NONE", List.of()));
         return new JudgmentDetailRequest("req-1", LocalDate.of(2026, 10, 2), "NV-1", null, null, List.of(),
             List.of(), Map.of(), Map.of(), person, null);
     }

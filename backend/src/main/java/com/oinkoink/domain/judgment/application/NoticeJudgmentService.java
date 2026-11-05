@@ -20,6 +20,8 @@ import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentResult;
+import com.oinkoink.domain.judgment.infrastructure.client.NoticeAnswers;
+import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.BatchItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentBatchRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
@@ -32,26 +34,27 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore;
-import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore.DevNoticeAnswers;
-import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore.DevProfile;
+import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 
 /**
  * 공고 1건의 "내 판정 결과"를 만든다(-176). "재판정은 읽을 때" 정책으로 판정 기록을 재사용하거나 새로 남긴다(-236).
  *
  * <ol>
- *     <li>프로필·회원이 없으면 NOT_EVALUATED, 판정을 열지 않은 상품이면 판정 API를 부르지 않고 NOT_SUPPORTED</li>
+ *     <li>회원이 없거나 온보딩을 마치지 않았으면 NOT_EVALUATED, 판정을 열지 않은 상품이면 판정 API를 부르지 않고
+ *     NOT_SUPPORTED(-402)</li>
  *     <li>재사용 키가 같은 기록이 있고 재사용 시간 범위 안이면 그 기록을 쓴다</li>
  *     <li>아니면 판정 API를 부르고, JUDGED만 새 기록으로 남긴다. ERROR·요청 실패는 남기지 않는다(-249)</li>
  *     <li>NOT_READY(→ UPDATING)·실패(→ FAILED)면 같은 공고의 가장 최근 기록을 "이전 기준 결과"로 함께 내린다</li>
  * </ol>
  * 경로 칸은 02 화면 값을 붙여 내린다(-280, {@link TrackJudgmentAssembler}). 01 목록·Home용 다건 조회도 여기 있다.
+ * 단건 조회({@link #getNoticeJudgment})는 화면 API가 없고(-355가 지움) 판정 기록 재사용 회귀 테스트가 쓴다.
+ * 사람 스냅샷은 회원 저장 프로필(B1)에서 읽는다({@link MemberProfileSnapshotReader}, -402).
  * 판정 API 호출 동안 DB 트랜잭션을 잡지 않는다. 조회·저장은 저장소 메서드마다 따로 끝난다.
  */
 @Service
 public class NoticeJudgmentService {
 
-    private final DevProfileStore profileStore;
+    private final MemberProfileSnapshotReader profileReader;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
     private final JudgmentTargetReader targetReader;
@@ -62,11 +65,11 @@ public class NoticeJudgmentService {
     /**
      * @param engineVersion 지금 판정 API가 쓰는 엔진 버전(Python {@code ENGINE_VERSION}과 같은 값). 재사용 판단에만 쓴다
      */
-    public NoticeJudgmentService(DevProfileStore profileStore, JudgmentRequestFactory requestFactory,
+    public NoticeJudgmentService(MemberProfileSnapshotReader profileReader, JudgmentRequestFactory requestFactory,
         JudgmentClient judgmentClient, JudgmentTargetReader targetReader, AssessmentRecordRepository recordRepository,
         AssessmentRecordMapper recordMapper, ReuseKeyCalculator reuseKeyCalculator, Clock clock,
         @Value("${oinkoink.judgment.engine-version}") String engineVersion) {
-        this.profileStore = profileStore;
+        this.profileReader = profileReader;
         this.requestFactory = requestFactory;
         this.judgmentClient = judgmentClient;
         this.targetReader = targetReader;
@@ -81,10 +84,10 @@ public class NoticeJudgmentService {
      *
      * @throws NoticeVersionNotFoundException DB에 없는 공고 버전 id
      */
-    public NoticeJudgmentResponse getNoticeJudgment(String userId, String noticeVersionId) {
-        Optional<DevProfile> profile = profileStore.findProfile(userId);
-        Optional<JudgmentMember> member = targetReader.findMember(userId);
-        if (profile.isEmpty() || member.isEmpty()) {
+    public NoticeJudgmentResponse getNoticeJudgment(long memberId, String noticeVersionId) {
+        Optional<JudgmentMember> member = targetReader.findMemberById(memberId);
+        Optional<ProfileSnapshot> profile = member.flatMap(found -> profileReader.findSnapshot(found.memberId()));
+        if (member.isEmpty() || profile.isEmpty()) {
             return NoticeJudgmentResponse.withoutResult(noticeVersionId, JudgmentStatus.NOT_EVALUATED);
         }
         JudgmentNoticeVersion notice = targetReader.findNoticeVersion(noticeVersionId)
@@ -93,7 +96,9 @@ public class NoticeJudgmentService {
             return NoticeJudgmentResponse.withoutResult(noticeVersionId, JudgmentStatus.NOT_SUPPORTED);
         }
 
-        JudgmentDetailRequest request = createRequest(profile.get(), member.get(), noticeVersionId);
+        String myTrackId = targetReader.findMyTrackId(member.get().memberId(), notice.noticeId()).orElse(null);
+        JudgmentDetailRequest request = requestFactory.createDetailRequest(UUID.randomUUID().toString(),
+            profile.get(), requestFactory.createNoticeContext(noticeVersionId, myTrackId), NoticeAnswers.empty());
         Optional<AssessmentRecord> reusable = recordReuse.findReusable(member.get(), notice, request);
         if (reusable.isPresent()) {
             JudgmentDetailResponse reused = recordMapper.toResponse(reusable.get());
@@ -118,18 +123,6 @@ public class NoticeJudgmentService {
                 withPreviousResult(target, noticeVersionId, JudgmentStatus.FAILED,
                     JudgmentFailureReason.from(failure.reason()));
         };
-    }
-
-    /**
-     * 프로필 값은 개발용 프로필에서, 프로필 버전은 회원의 입력 버전에서 가져온다.
-     */
-    private JudgmentDetailRequest createRequest(DevProfile profile, JudgmentMember member, String noticeVersionId) {
-        DevNoticeAnswers answers = profile.findNoticeAnswers(noticeVersionId);
-        return requestFactory.createDetailRequest(
-            UUID.randomUUID().toString(),
-            AssessmentRecordReuse.createProfileSnapshot(profile, member),
-            answers.toNoticeContext(noticeVersionId),
-            answers.toNoticeAnswers());
     }
 
     private NoticeJudgmentResponse saveJudged(RecordTarget target, String noticeVersionId,
@@ -165,13 +158,15 @@ public class NoticeJudgmentService {
      *
      * <p>판정을 연 공고만 판정 API 묶음 요청 한 번으로 보낸다(100건 나눔·시간 초과·재시도는 {@link JudgmentClient}).
      * 실패한 공고만 결과 칸 없이 {@link JudgmentStatus#FAILED}다. 목록·Home은 이전 기준 결과를 보이지 않으므로(-249)
-     * 판정 기록을 재사용하거나 남기지 않는다.
+     * 판정 기록을 재사용하거나 남기지 않는다. 사람 스냅샷·내 신청 구분은 A1·A2와 같은 출처다(-402).
+     *
+     * @param memberId 토큰의 회원 id. 외부 요청의 프로필 키는 받지 않는다
      */
-    public List<NoticeJudgmentSummary> findNoticeJudgmentSummaries(String userId, List<String> noticeVersionIds) {
+    public List<NoticeJudgmentSummary> findNoticeJudgmentSummaries(long memberId, List<String> noticeVersionIds) {
         List<JudgmentNoticeVersion> notices = targetReader.findNoticeVersions(noticeVersionIds);
-        Optional<DevProfile> profile = profileStore.findProfile(userId);
-        Optional<JudgmentMember> member = targetReader.findMember(userId);
-        if (profile.isEmpty() || member.isEmpty()) {
+        Optional<JudgmentMember> member = targetReader.findMemberById(memberId);
+        Optional<ProfileSnapshot> profile = member.flatMap(found -> profileReader.findSnapshot(found.memberId()));
+        if (member.isEmpty() || profile.isEmpty()) {
             return notices.stream()
                 .map(notice -> NoticeJudgmentSummary.withoutResult(notice.sourceNoticeVersionId(),
                     JudgmentStatus.NOT_EVALUATED))
@@ -181,12 +176,14 @@ public class NoticeJudgmentService {
         List<JudgmentNoticeVersion> enabled = notices.stream().filter(JudgmentNoticeVersion::judgmentEnabled).toList();
         Map<String, NoticeJudgmentSummary> judged = new HashMap<>();
         if (!enabled.isEmpty()) {
+            Map<Long, String> myTrackIds = targetReader.findMyTrackIds(member.get().memberId(),
+                enabled.stream().map(JudgmentNoticeVersion::noticeId).distinct().toList());
             List<NoticeContext> items = enabled.stream()
-                .map(notice -> profile.get().findNoticeAnswers(notice.sourceNoticeVersionId())
-                    .toNoticeContext(notice.sourceNoticeVersionId()))
+                .map(notice -> requestFactory.createNoticeContext(notice.sourceNoticeVersionId(),
+                    myTrackIds.get(notice.noticeId())))
                 .toList();
             JudgmentBatchRequest request = requestFactory.createBatchRequest(UUID.randomUUID().toString(),
-                AssessmentRecordReuse.createProfileSnapshot(profile.get(), member.get()), items);
+                profile.get(), items);
             List<JudgmentResult<BatchItem>> results = judgmentClient.judgeBatch(request);
             for (int i = 0; i < enabled.size(); i++) {
                 String id = enabled.get(i).sourceNoticeVersionId();
@@ -197,17 +194,6 @@ public class NoticeJudgmentService {
             .map(notice -> judged.getOrDefault(notice.sourceNoticeVersionId(),
                 NoticeJudgmentSummary.withoutResult(notice.sourceNoticeVersionId(), JudgmentStatus.NOT_SUPPORTED)))
             .toList();
-    }
-
-    /** 토큰의 회원 ID로 목록 판정을 요청한다. 외부 요청의 프로필 키는 받지 않는다. */
-    public List<NoticeJudgmentSummary> findNoticeJudgmentSummaries(long memberId, List<String> noticeVersionIds) {
-        return targetReader.findMemberById(memberId)
-            .map(JudgmentTargetReader.TokenMember::kakaoSubject)
-            .filter(subject -> subject.matches("[A-Za-z0-9_-]{1,64}"))
-            .map(subject -> findNoticeJudgmentSummaries(subject, noticeVersionIds))
-            .orElseGet(() -> targetReader.findNoticeVersions(noticeVersionIds).stream()
-                .map(notice -> NoticeJudgmentSummary.withoutResult(notice.sourceNoticeVersionId(),
-                    JudgmentStatus.NOT_EVALUATED)).toList());
     }
 
     private static NoticeJudgmentSummary toSummary(String noticeVersionId, JudgmentResult<BatchItem> result) {

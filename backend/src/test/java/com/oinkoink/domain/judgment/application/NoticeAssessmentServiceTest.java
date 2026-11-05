@@ -38,11 +38,12 @@ import com.oinkoink.domain.judgment.infrastructure.client.RequestFailureReason;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Judged;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore;
+import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -55,7 +56,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Transactional
-@Sql("/judgment/assessment-fixture.sql")
+@Sql({"/judgment/assessment-fixture.sql", "/judgment/profile-fixture.sql"})
 class NoticeAssessmentServiceTest {
 
     private static final String NOTICE = "N-A355";
@@ -73,6 +74,9 @@ class NoticeAssessmentServiceTest {
     private JudgmentTargetReader targetReader;
 
     @Autowired
+    private MemberProfileSnapshotReader profileReader;
+
+    @Autowired
     private AssessmentRecordRepository recordRepository;
 
     @Autowired
@@ -88,7 +92,7 @@ class NoticeAssessmentServiceTest {
     void setUp() {
         judgmentClient = mock(JudgmentClient.class);
         Clock clock = Clock.fixed(OCT_26, ZoneId.of("Asia/Seoul"));
-        service = new NoticeAssessmentService(noticeTrackQuery, new DevProfileStore(),
+        service = new NoticeAssessmentService(noticeTrackQuery, profileReader,
             new JudgmentRequestFactory(clock), judgmentClient, targetReader, recordRepository,
             new AssessmentRecordMapper(), new ReuseKeyCalculator(), clock, "0.1.0");
     }
@@ -252,6 +256,40 @@ class NoticeAssessmentServiceTest {
             .param("subject", kakaoSubject)
             .query(Long.class)
             .single();
+    }
+
+    @Test
+    void requestIsBuiltFromStoredProfileAndRejudgedAfterProfileChange() throws IOException {
+        answerJudged();
+        long minsu = memberId("minsu");
+        service.createAssessment(minsu, NOTICE);
+
+        // 프로필 수정 API처럼 값을 바꾸고 입력 버전을 한 번 올린다(MemberInputVersionService)
+        jdbcClient.sql("""
+                update housing.member_profile_basic set applicant_monthly_income = 3100000 where member_id = :id
+                """).param("id", minsu).update();
+        jdbcClient.sql("update housing.member set input_version = input_version + 1 where member_id = :id")
+            .param("id", minsu).update();
+
+        assertThatThrownBy(() -> service.getAssessment(minsu, NOTICE))
+            .isInstanceOf(AssessmentNotFoundException.class);
+        service.createAssessment(minsu, NOTICE);
+
+        ArgumentCaptor<JudgmentDetailRequest> captor = ArgumentCaptor.forClass(JudgmentDetailRequest.class);
+        verify(judgmentClient, times(2)).judgeDetail(captor.capture());
+        Person first = captor.getAllValues().get(0).person();
+        Person second = captor.getAllValues().get(1).person();
+        assertThat(first.profileVersion()).isEqualTo(7);
+        assertThat(first.facts())
+            .containsEntry("applicant_monthly_income", 2800000L)
+            .containsEntry("residence_sido", "서울특별시")
+            .containsEntry("residence_sigungu", "서울특별시 강남구")
+            .doesNotContainKey("subscription_payment_count");
+        assertThat(first.unknownFields()).containsExactly("subscription_payment_count");
+        assertThat(first.notApplicableFields()).containsExactlyInAnyOrder("marriage_date", "welfare_qualifications");
+        assertThat(second.profileVersion()).isEqualTo(8);
+        assertThat(second.facts()).containsEntry("applicant_monthly_income", 3100000L);
+        assertThat(recordRepository.count()).isEqualTo(2);
     }
 
     /** 182 정답 U4-08 응답에서 judged만 이 테스트의 공고 버전·규칙 차수·엔진 버전으로 바꾼다 */

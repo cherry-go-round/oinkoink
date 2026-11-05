@@ -264,7 +264,7 @@ class JudgmentClientTest {
     }
 
     private static JudgmentBatchRequest batchRequest(int size) {
-        Person person = new Person(1, Map.of(), List.of(), List.of(), new History("NONE", null));
+        Person person = new Person(1, Map.of(), List.of(), List.of(), List.of(), new History("NONE", null));
         List<NoticeContext> items = IntStream.range(0, size)
             .mapToObj(i -> new NoticeContext("NV-" + i, null, null, null, null, null, null))
             .toList();
