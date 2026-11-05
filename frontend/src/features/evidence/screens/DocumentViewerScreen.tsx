@@ -5,6 +5,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { ErrorState } from '@/components/ErrorState';
 import { PdfViewer } from '@/components/PdfViewer';
 import { TopBar } from '@/components/TopBar';
 import { colors } from '@/theme/colors';
@@ -102,14 +103,8 @@ export function DocumentViewerScreen({
         <ActivityIndicator color={colors.textAccent} />
       </View>
     );
-  } else if (isEvidenceFailed) {
-    // TODO(S15P31A303-204·342): 공통 오류 컴포넌트가 생기면 바꾼다.
-    documentContent = (
-      <View style={styles.error}>
-        <Text style={styles.errorTitle}>근거를 불러오지 못했어요</Text>
-        <Button label="다시 시도" variant="light" size="small" onPress={evidences.reload} />
-      </View>
-    );
+  } else if (isEvidenceFailed && evidences.error) {
+    documentContent = <ErrorState error={evidences.error} onRetryPress={evidences.reload} />;
   } else if (isFileNotFound(fileAccess.error)) {
     // 없는 파일(A9 404)은 다시 불러도 같고, 기관 원문 주소도 받지 못한다.
     documentContent = (
@@ -117,8 +112,11 @@ export function DocumentViewerScreen({
         <Text style={styles.errorTitle}>파일을 찾을 수 없어요</Text>
       </View>
     );
+  } else if (fileAccess.error) {
+    // A9 요청 실패. 서명 URL이 만료됐을 수 있어 다시 시도는 A9부터 다시 부른다.
+    documentContent = <ErrorState error={fileAccess.error} onRetryPress={handleFileRetryPress} />;
   } else if (!access?.available || !access.url || viewerErrorMessage !== null) {
-    // A9 실패·열 수 없는 파일(서버가 못 받았거나 서명 불가)·파일 받기 실패. 기관 원문은 A9가 준 주소로 연다.
+    // 열 수 없는 파일(서버가 못 받았거나 서명 불가)·파일 받기 실패. 기관 원문은 A9가 준 주소로 연다.
     documentContent = (
       <View style={styles.error}>
         <Text style={styles.errorTitle}>
