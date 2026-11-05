@@ -5,16 +5,18 @@ import { EmptyState } from './EmptyState';
 /** 불러오기 실패의 종류. 판정 업무 상태(FAILED 등, HTTP 200)는 여기에 오지 않는다. */
 export type ErrorStateKind = 'network' | 'failed' | 'maintenance';
 
-/** 점검 중 응답. TODO(S15P31A303-342): 점검 응답 형식을 BE와 확인해 맞춘다. */
+// 점검 중 응답(-342 제안, BE 확인 전). 503만으로는 고르지 않는다. BE는 카카오 장애 같은 일시 장애도
+// 503(SERVICE_UNAVAILABLE)으로 보내므로, 그때는 처리 실패로 두어 '다시 시도'를 보인다.
 const MAINTENANCE_STATUS = 503;
+const MAINTENANCE_CODE = 'MAINTENANCE';
 
-/** 오류 → 화면 종류. 서버에 닿지 못했으면 네트워크 오류, 503이면 점검 중, 그 밖은 처리 실패. */
+/** 오류 → 화면 종류. 서버에 닿지 못했으면 네트워크 오류, 503 점검 코드면 점검 중, 그 밖은 처리 실패. */
 export function getErrorStateKind(error: Error): ErrorStateKind {
   if (error instanceof ApiError) {
     if (error.status === 0) {
       return 'network';
     }
-    if (error.status === MAINTENANCE_STATUS) {
+    if (error.status === MAINTENANCE_STATUS && error.code === MAINTENANCE_CODE) {
       return 'maintenance';
     }
   }
