@@ -11,7 +11,15 @@ from datetime import date
 from typing import Any
 
 from oinkoink_ai.judgment.contract import DetailRequest, NoticeAnswers, NoticeMemberAnswers
-from oinkoink_ai.judgment.values import Known, Missing, NotApplicable, Unjudgeable, Unknown, Value
+from oinkoink_ai.judgment.values import (
+    Known,
+    Missing,
+    NotApplicable,
+    Unjudgeable,
+    Unknown,
+    Value,
+    to_date,
+)
 from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.codes import NoticeDateCertainty
 from oinkoink_ai.schema.models import HouseholdScope, LookupTable, NoticeVersion, RecruitUnit
@@ -34,6 +42,8 @@ UNSUPPORTED_FIELD_PREFIX = "UNSUPPORTED|"
 # 사람마다 다시 묻지 않게 이 답으로 정한다(-460)
 HOUSEHOLD_HOUSE_FIELD = "household_member_owns_house"
 _HOUSE_FIELD = "owns_house"
+# 태아 행. 아직 태어나지 않아 묻지 않는다(-416)
+_FETUS_FACTS = {"owns_house": False, "monthly_income": 0, "total_assets": 0, "car_value": 0}
 
 
 def apply_notice_answers(request: DetailRequest) -> DetailRequest:
@@ -205,7 +215,7 @@ class JudgmentContext:
             Subject(
                 m.member_id,
                 m.relation,
-                m.facts,
+                self._read_member_facts(m.relation, m.facts),
                 tuple(m.unknown_fields),
                 tuple(m.not_applicable_fields),
                 house_fallback=house if m.facts.get("is_resident_together") is True else None,
@@ -216,6 +226,14 @@ class JudgmentContext:
         if spouse is not None and all(s.relation != "SPOUSE" for s in subjects):
             subjects.append(spouse)
         return subjects
+
+    def _read_member_facts(self, relation: str, facts: dict[str, Any]) -> dict[str, Any]:
+        """자녀 행의 `is_fetus`는 출생일로 계산한다(-416). 요청에 값이 있으면 그 값이 먼저다."""
+        born = to_date(facts.get("birth_date")) if relation == "CHILD" else None
+        if born is None:
+            return facts
+        is_fetus = born > self.judge_date
+        return {"is_fetus": is_fetus, **(_FETUS_FACTS if is_fetus else {}), **facts}
 
     def read_household_house(self) -> Value | None:
         """5-2 답을 주택 칸 값으로. 「아니요」면 없음, 모름·미입력이면 그 상태이고 빠진 칸은 5-2다.

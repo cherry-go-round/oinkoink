@@ -117,3 +117,29 @@ def test_catalog_names_are_left_alone() -> None:
     sample["rule"][0]["condition"] = is_true("is_university_student")
     extraction = ExtractionResult.model_validate(sample)
     assert replace_legacy_rule_fields(extraction).rule[0] is extraction.rule[0]
+
+
+def test_benefit_and_disabled_fields_become_list_comparison() -> None:
+    """본인 수급·장애 예/아니오 → 목록 칸 포함 비교(-416)."""
+    benefit = convert(cmp({"user": "is_education_benefit"}, "==", {"const": True}))
+    assert benefit == {"contains": {"user": "recipient_benefit_types"}, "any_of": ["EDUCATION"]}
+    disabled = convert(cmp({"user": "is_disabled"}, "==", {"const": True}))
+    assert disabled == {"contains": {"user": "registered_disabled_relations"}, "any_of": ["SELF"]}
+    negated = convert(cmp({"user": "is_housing_benefit"}, "==", {"const": False}))
+    assert negated == {
+        "not": {"contains": {"user": "recipient_benefit_types"}, "any_of": ["HOUSING"]}
+    }
+
+
+def test_income_base_reads_workplace() -> None:
+    converted = convert(cmp({"user": "income_base_sigungu"}, "==", {"const": "x"}))
+    assert converted["left"] == {"user": "workplace_sigungu"}
+
+
+def test_member_benefit_stays_unsupported() -> None:
+    """세대원 수급은 사람별 칸이 없어 재추출로 푼다(-416 열린 질문 3)."""
+    where = cmp({"member": "is_basic_livelihood"}, "==", {"const": True})
+    converted = convert({"quantify": "any", "scope": "HS-M08-parents", "where": where})
+    assert converted["where"]["left"] == {
+        "member": f"{UNSUPPORTED_FIELD_PREFIX}is_basic_livelihood"
+    }

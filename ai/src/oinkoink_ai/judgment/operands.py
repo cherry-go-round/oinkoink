@@ -7,10 +7,10 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
 from typing import Any
 
 from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
+from oinkoink_ai.judgment.derived import read_user_field
 from oinkoink_ai.judgment.household import list_scope_members
 from oinkoink_ai.judgment.values import (
     Known,
@@ -19,6 +19,7 @@ from oinkoink_ai.judgment.values import (
     Unjudgeable,
     Value,
     merge_values,
+    to_date,
 )
 from oinkoink_ai.schema.expr import (
     AggOperand,
@@ -45,7 +46,7 @@ UNIT_ATTRS = ("sido", "sigungu", "gu", "unit_kind", "name", "criteria_group")
 def resolve_operand(operand: Operand, ctx: JudgmentContext) -> Value:
     match operand:
         case UserOperand(user=name):
-            return ctx.self_subject.get_fact(name)
+            return read_user_field(name, ctx)
         case MemberOperand(member=name):
             # 세대원 값은 한정자·세대범위 구성원 조건 안에서만 읽는다
             if ctx.current_member is None:
@@ -168,20 +169,6 @@ def _resolve_date_diff(operand: DateDiffOperand, ctx: JudgmentContext) -> Value:
     if diff.unit == "months":
         return Known(months, "months")
     return Known(months // 12, "years")
-
-
-def to_date(value: Any) -> date | None:
-    """날짜 값이면 date, 아니면 None. 사용자 칸은 ISO 문자열("1998-05-10")로 온다."""
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    if isinstance(value, str):
-        try:
-            return date.fromisoformat(value)
-        except ValueError:
-            return None
-    return None
 
 
 def _is_number(value: Any) -> bool:
