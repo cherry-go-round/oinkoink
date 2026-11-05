@@ -171,7 +171,8 @@ fe-web-export:
     # Gradle 의존성을 프로젝트 폴더 안에 받아야 cache로 재사용된다 (기본 위치 ~/.gradle은 job마다 사라짐)
     GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home
     # Gradle 데몬은 다음 빌드를 위해 뒤에 남는데, CI 컨테이너는 끝나면 버려지므로 메모리만 차지한다
-    GRADLE_OPTS: -Dorg.gradle.daemon=false
+    # caching: job끼리 컴파일 결과를 재사용한다. 저장 위치(.gradle-home/caches)가 아래 cache 경로에 들어 있다(S15P31A303-457)
+    GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.caching=true
   cache:
     key:
       files: [backend/gradle/wrapper/gradle-wrapper.properties]
