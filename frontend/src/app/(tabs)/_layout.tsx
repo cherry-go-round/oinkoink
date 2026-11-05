@@ -21,15 +21,25 @@ const TAB_HREFS: Record<BottomNavigationTab, Href> = {
 /**
  * 하단 탭 4개(홈·공고·신청 관리·내 정보). 공고 상세·원문 뷰어처럼 탭 밖 화면은 루트 Stack에 있어
  * 들어가면 탭 바가 가려진다.
+ * 직접 만든 탭 바라서 React Navigation 기본 탭 바처럼 `tabPress`를 직접 보낸다. 화면은 이 이벤트로
+ * 「보고 있는 탭을 다시 눌렀다」를 알고 맨 위로 올리거나 새로 받는다(공고 목록).
  */
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={({ state }) => (
+      tabBar={({ state, navigation }) => (
         <BottomNavigation
           activeTab={ROUTE_TABS[state.routes[state.index].name] ?? 'home'}
-          onTabPress={(tab) => router.navigate(TAB_HREFS[tab])}
+          onTabPress={(tab) => {
+            const route = state.routes.find((item) => ROUTE_TABS[item.name] === tab);
+            const event =
+              route &&
+              navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!event?.defaultPrevented) {
+              router.navigate(TAB_HREFS[tab]);
+            }
+          }}
         />
       )}
     >

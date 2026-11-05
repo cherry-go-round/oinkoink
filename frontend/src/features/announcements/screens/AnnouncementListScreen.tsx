@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useNavigation, useScrollToTop } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -23,7 +23,7 @@ import { useNoticeList } from '../hooks/useNoticeList';
 import { SORT_LABELS, STATUS_TAB_LABELS } from '../labels';
 import { initialFilters } from '../mocks';
 import { getAsOfDate } from '../receipt';
-import type { AnnouncementFilters, AnnouncementStatusTab } from '../types';
+import type { AnnouncementFilters, AnnouncementStatusTab, NoticeListItem } from '../types';
 
 interface AnnouncementListScreenProps {
   /** 지금 탭. 라우트 파라미터가 원본이라 홈에서 다른 칸을 눌러 들어와도 그 탭이 된다. */
@@ -50,7 +50,23 @@ export function AnnouncementListScreen({
 
   // 저장된 관심 지역을 읽기 전·읽지 못했을 때는 부르지 않는다.
   const noticeList = useNoticeList(statusTab, interestRegions.regions === null ? null : filters);
-  const { response } = noticeList;
+  const { response, refresh } = noticeList;
+
+  // 공고 탭에서 하단 「공고」를 다시 누르면 맨 위로 올리고(useScrollToTop) 첫 쪽부터 새로 받는다.
+  // 다른 탭에서 돌아올 때는 보던 목록을 그대로 둔다.
+  const listRef = useRef<FlatList<NoticeListItem>>(null);
+  useScrollToTop(listRef);
+  const navigation = useNavigation();
+  useEffect(
+    () =>
+      // 기본 내비게이션 타입에는 탭 이벤트가 없어 이름만 맞춘다. 탭 레이아웃이 tabPress를 보낸다.
+      navigation.addListener('tabPress' as never, () => {
+        if (navigation.isFocused()) {
+          refresh();
+        }
+      }),
+    [navigation, refresh],
+  );
 
   function handleFilterApply(nextFilters: AnnouncementFilters) {
     setDetailFilters(nextFilters);
@@ -98,6 +114,7 @@ export function AnnouncementListScreen({
       <StatusTabs activeTab={statusTab} onTabChange={onStatusTabChange} />
 
       <FlatList
+        ref={listRef}
         style={styles.scroll}
         contentContainerStyle={styles.listBody}
         data={noticeList.items}
