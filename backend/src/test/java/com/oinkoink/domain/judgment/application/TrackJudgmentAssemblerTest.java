@@ -110,7 +110,7 @@ class TrackJudgmentAssemblerTest {
     void eligibleWithoutHigherNeedsInputRankHasNoHint() {
         // 2순위가 확인 필요(부모 소득 "모름")면 다른 순위 안내를 내지 않는다
         Track track = track("ELIGIBLE", new Rank("RANKED", 3, List.of("R-10"), List.of()), List.of("R-10"),
-            List.of(), List.of(askField(new ScopeUnit("RANK", 2), "MEMBER_FIELD", "monthly_income", "M1", null)),
+            List.of(), List.of(askField(new ScopeUnit("RANK", 2), "MEMBER_FIELD", "monthly_income", "M1")),
             null, List.of(new ScopeUnitResult(new ScopeUnit("RANK", 2), "NEEDS_REVIEW", "USER_UNKNOWN"),
                 new ScopeUnitResult(new ScopeUnit("RANK", 3), "ELIGIBLE", null)));
 
@@ -123,8 +123,8 @@ class TrackJudgmentAssemblerTest {
     @Test
     void hintUsesHighestNeedsInputRankOnly() {
         Track track = track("ELIGIBLE", new Rank("RANKED", 3, List.of(), List.of()), List.of(), List.of(),
-            List.of(askField(new ScopeUnit("RANK", 1), "FIELD", "is_basic_livelihood", null, null),
-                askField(new ScopeUnit("RANK", 2), "FIELD", "monthly_income", null, null)),
+            List.of(askField(new ScopeUnit("RANK", 1), "FIELD", "is_basic_livelihood", null),
+                askField(new ScopeUnit("RANK", 2), "FIELD", "monthly_income", null)),
             null, List.of(new ScopeUnitResult(new ScopeUnit("RANK", 1), "NEEDS_INPUT", "FIELD_MISSING"),
                 new ScopeUnitResult(new ScopeUnit("RANK", 2), "NEEDS_INPUT", "FIELD_MISSING")));
 
@@ -134,16 +134,14 @@ class TrackJudgmentAssemblerTest {
     }
 
     @Test
-    void unknownFieldFallsBackToQuestionThenKey() {
+    void unknownFieldFallsBackToKey() {
         Map<String, String> relations = Map.of("M1", "PARENT");
 
-        assertThat(AskFieldLabeler.label(askField(null, "FIELD", "pet_count", null, "반려동물 수"), relations))
-            .isEqualTo("반려동물 수");
-        assertThat(AskFieldLabeler.label(askField(null, "FIELD", "pet_count", null, null), relations))
+        assertThat(AskFieldLabeler.label(askField(null, "FIELD", "pet_count", null), relations))
             .isEqualTo("pet_count");
-        assertThat(AskFieldLabeler.label(askField(null, "MEMBER_FIELD", "total_asset", "M1", null), relations))
+        assertThat(AskFieldLabeler.label(askField(null, "MEMBER_FIELD", "total_asset", "M1"), relations))
             .isEqualTo("부모 자산");
-        assertThat(AskFieldLabeler.label(askField(null, "MEMBER_FIELD", "total_asset", "M9", null), relations))
+        assertThat(AskFieldLabeler.label(askField(null, "MEMBER_FIELD", "total_asset", "M9"), relations))
             .isEqualTo("세대원 자산");
     }
 
@@ -164,7 +162,7 @@ class TrackJudgmentAssemblerTest {
     private static Track track(String result, Rank rank, List<String> decisive, List<Condition> conditions,
         List<AskField> fieldsToAsk, String mainReason, List<ScopeUnitResult> scopeUnits) {
         return new Track("AT-1", null, result, null, mainReason, decisive, scopeUnits, List.of(), conditions,
-            fieldsToAsk, rank, null, null);
+            fieldsToAsk, rank, null, null, List.of());
     }
 
     private static Condition condition(String ruleId, ScopeUnit scopeUnit, String result, String subjectLabel,
@@ -174,9 +172,8 @@ class TrackJudgmentAssemblerTest {
             new Display(subjectLabel, sourceLabel, "SELF", null, null, null, null, null, null, null));
     }
 
-    private static AskField askField(ScopeUnit scopeUnit, String kind, String field, String memberId,
-        String question) {
-        return new AskField(1, "RANK", kind, field, memberId, null, question, null, null, List.of(), scopeUnit);
+    private static AskField askField(ScopeUnit scopeUnit, String kind, String field, String memberId) {
+        return new AskField(1, "RANK", kind, field, memberId, List.of(), scopeUnit);
     }
 
     private static TrackJudgment findTrack(List<TrackJudgment> tracks, String applyTrackId) {

@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import Any
 
+from oinkoink_ai.judgment.classify import JUDGE, RuleClass, RuleClassification, classify_rule
 from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
 from oinkoink_ai.judgment.contract import REASON_SIDE, ConditionResult, ReasonCode, Tag
 from oinkoink_ai.judgment.household import list_scope_members
@@ -86,6 +87,12 @@ class RuleEvaluation:
     counted: bool
     # 모름 때문에 확인 필요가 된 칸(-414 D4)
     unknown_fields: tuple[str, ...] = ()
+    # 카탈로그 분류(-392). 직접 확인(결격)이면 계산하지 않고 종합에서 뺀다
+    classification: RuleClassification = JUDGE
+
+    @property
+    def is_direct_check(self) -> bool:
+        return self.classification.kind == RuleClass.DIRECT_CHECK
 
     @property
     def rule_id(self) -> str:
@@ -231,13 +238,43 @@ def _is_same_kind(a: Any, b: Any) -> bool:
 
 
 def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
-    """규칙 1개. 조건식 계산 → 해당 없음(D5) → 효과(233) → 규칙 상태 덮기(D10)·기준일(D7)
-    → 확정도(D12).
+    """규칙 1개. 카탈로그 분류(-392) → 조건식 계산 → 해당 없음(D5) → 효과(233) → 규칙 상태
+    덮기(D10)·기준일(D7) → 확정도(D12).
 
     결과는 효과를 반영한 요건 통과 여부다(233). MET = 이 규칙으로 막히지 않음, NOT_MET = 막힘.
     금지 효과(CANNOT_APPLY·VOID)는 조건이 참이면 NOT_MET이다. 확정도 덮기는 그 뒤의 MET에 건다.
+
+    직접 확인(결격) 규칙은 계산하지 않고 종합에서 뺀 확인 필요(사유 DIRECT_CHECK)로, 절차·기업
+    규칙은 판정 대상이 아니라 해당 없음으로 둔다(경로 평가에서 뺀다, D4). 확인 필요 분류(검토 후보·
+    카탈로그 밖 칸·섞인 규칙)는 판정 불가로 계산한다.
     """
-    outcome = _evaluate_condition(rule, ctx)
+    classification = classify_rule(rule, list_field_refs(rule.condition))
+    if classification.kind == RuleClass.DIRECT_CHECK:
+        return RuleEvaluation(
+            rule=rule,
+            result="NEEDS_REVIEW",
+            reasons=("DIRECT_CHECK",),
+            main_reason="DIRECT_CHECK",
+            missing_fields=(),
+            tags=(),
+            counted=False,
+            classification=classification,
+        )
+    if classification.kind == RuleClass.EXCLUDED:
+        return RuleEvaluation(
+            rule=rule,
+            result="NOT_APPLICABLE",
+            reasons=(),
+            main_reason=None,
+            missing_fields=(),
+            tags=(),
+            counted=False,
+            classification=classification,
+        )
+    if classification.kind == RuleClass.UNSUPPORTED:
+        outcome = UNSUPPORTED
+    else:
+        outcome = _evaluate_condition(rule, ctx)
     if _is_not_applicable(rule, ctx):
         outcome = Outcome("NOT_APPLICABLE")
     if rule.effect.kind in _BLOCKING_EFFECTS:
@@ -269,11 +306,8 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
         outcome = Outcome("NEEDS_REVIEW", ("CLAUSE_UNCERTAIN",))
 
     tags: list[Tag] = []
-    if outcome.result in DECIDED:
-        if rule.method == JudgmentMethod.SELF_CHECK:
-            tags.append("SELF_ANSWER")
-        elif rule.fact_source == FactSource.PUBLIC_RECORD:
-            tags.append("INPUT_BASED")
+    if outcome.result in DECIDED and rule.fact_source == FactSource.PUBLIC_RECORD:
+        tags.append("INPUT_BASED")
     if uses_apply_date:
         tags.append("TODAY_APPLY")
 
@@ -286,29 +320,15 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
         unknown_fields=outcome.unknown_fields,
         tags=tuple(tags),
         counted=rule.grade == Grade.REQUIRED and rule.stage not in _UNCOUNTED_STAGES,
+        classification=classification,
     )
 
 
 def _evaluate_condition(rule: Rule, ctx: JudgmentContext) -> Outcome:
-    if rule.method == JudgmentMethod.SELF_CHECK:
-        return _evaluate_self_check(rule, ctx)
-    if rule.condition is None:
+    """자가 확인 규칙은 분류에서 직접 확인·확인 필요로 갈린다(-392). 조건식이 없으면 판정 불가."""
+    if rule.method == JudgmentMethod.SELF_CHECK or rule.condition is None:
         return UNSUPPORTED
     return evaluate_expr(rule.condition, ctx)
-
-
-def _evaluate_self_check(rule: Rule, ctx: JudgmentContext) -> Outcome:
-    """본인확인 질문의 답. 1차는 예/아니오 답만 판정하고 선택형(CHOICE)은 판정 불가다.
-
-    예 = 질문 문장이 사실이다 = 규칙 조건이 참(233). 통과 여부는 효과가 정한다(`evaluate_rule`).
-    """
-    answer = ctx.request.self_check_answers.get(rule.rule_id)
-    if answer is None:
-        return Outcome("NEEDS_INPUT", ("ANSWER_MISSING",))
-    if rule.self_check_answer_type not in (None, "YES_NO"):
-        return UNSUPPORTED
-    by_answer = {"YES": MET, "NO": NOT_MET, "UNKNOWN": Outcome("NEEDS_REVIEW", ("USER_UNKNOWN",))}
-    return by_answer.get(answer, UNSUPPORTED)
 
 
 def _check_base_date(rule: Rule, ctx: JudgmentContext) -> tuple[ReasonCode | None, bool]:
@@ -406,6 +426,21 @@ def uses_points_selected(expr: Expr | None) -> bool:
     )
 
 
+def list_field_refs(expr: Expr | None) -> list[tuple[str, str]]:
+    """조건식이 읽는 사람 칸: (`user`·`member`, 칸 이름). 규칙 분류(-392)에 쓴다.
+    합계(`agg`)는 세대원 칸이다."""
+    if expr is None:
+        return []
+    refs: list[tuple[str, str]] = []
+    for item, _ in _iter_operands(expr, None):
+        match item:
+            case UserOperand(user=name):
+                refs.append(("user", name))
+            case MemberOperand(member=name) | AggOperand(member=name):
+                refs.append(("member", name))
+    return list(dict.fromkeys(refs))
+
+
 def list_used_fields(expr: Expr) -> list[str]:
     """조건식이 읽는 사람 칸 이름(본인·세대원). 경로 식별의 `used_fields`(D22)에 쓴다."""
     names = [name for item, _ in _iter_operands(expr, None) for name in _read_field_names(item)]
@@ -434,8 +469,13 @@ def list_track_rules(ctx: JudgmentContext, apply_track_id: str) -> list[Rule]:
 
 
 def evaluate_track_rules(ctx: JudgmentContext, apply_track_id: str) -> list[RuleEvaluation]:
-    """경로의 규칙을 모두 평가하고 같은 충돌 묶음(conflict_group)끼리 맞춘다(D7·D11)."""
-    evaluations = [evaluate_rule(r, ctx) for r in list_track_rules(ctx, apply_track_id)]
+    """경로의 규칙을 모두 평가하고 같은 충돌 묶음(conflict_group)끼리 맞춘다(D7·D11).
+    절차·기업 규칙은 판정 대상이 아니라 뺀다(-392 D4)."""
+    evaluations = [
+        e
+        for e in (evaluate_rule(r, ctx) for r in list_track_rules(ctx, apply_track_id))
+        if e.classification.kind != RuleClass.EXCLUDED
+    ]
     groups: dict[str, list[int]] = {}
     for i, e in enumerate(evaluations):
         if e.rule.conflict_group is not None:

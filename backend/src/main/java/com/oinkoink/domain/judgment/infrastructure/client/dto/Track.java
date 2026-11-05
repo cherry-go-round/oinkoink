@@ -18,5 +18,7 @@ public record Track(
     List<AskField> fieldsToAsk,
     Rank rank,
     Points points,
-    Documents documents) {
+    Documents documents,
+    // 직접 확인할 사항(-392). 칸이 없던 기록은 null
+    List<CheckGuide> checkGuides) {
 }

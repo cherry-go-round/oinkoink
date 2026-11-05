@@ -10,6 +10,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator.ReuseKeySource;
 
@@ -76,7 +77,7 @@ class ReuseKeyCalculatorTest {
 
     private static JudgmentDetailRequest request(String requestId, LocalDate judgeDate, Map<String, Object> facts) {
         return new JudgmentDetailRequest(requestId, judgeDate, "NV-M08-1", "AT-M08-youth-general", null, List.of(),
-            List.of(), Map.of(), Map.of("R-M08-04", "YES"), new Person(7, facts, List.of(), List.of(), List.of(), null),
+            List.of(), Map.of(), NoticeAnswers.empty(), new Person(7, facts, List.of(), List.of(), List.of(), null),
             null);
     }
 

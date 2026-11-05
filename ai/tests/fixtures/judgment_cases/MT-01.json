@@ -164,10 +164,6 @@
       }
     },
     "notice_version_id": "NV-SH428-1",
-    "self_check_answers": {
-      "R-SH428-12": "YES",
-      "R-SH428-16": "YES"
-    },
     "my_apply_track_id": "AT-SH428-university-general"
   },
   "expected": {
@@ -188,7 +184,7 @@
       ]
     },
     "notice": {
-      "result": "ELIGIBLE",
+      "result": "NEEDS_INPUT",
       "eligible_count": 0,
       "total_count": 1,
       "best_apply_track_id": "AT-SH428-youth-general"
@@ -513,12 +509,12 @@
             "C-c8036b71-0082"
           ]
         },
-        "result": "ELIGIBLE",
+        "result": "NEEDS_INPUT",
         "best_scope_unit": {
           "kind": "RANK",
-          "value": 1
+          "value": 2
         },
-        "main_reason": null,
+        "main_reason": "FIELD_MISSING",
         "decisive_rule_ids": [
           "R-SH428-17"
         ],
@@ -528,8 +524,8 @@
               "kind": "RANK",
               "value": 1
             },
-            "result": "ELIGIBLE",
-            "main_reason": null
+            "result": "NEEDS_REVIEW",
+            "main_reason": "UNSUPPORTED"
           },
           {
             "scope_unit": {
@@ -551,11 +547,11 @@
         "units": [
           {
             "recruit_unit_id": "RU-SH428-dh-honorhills",
-            "result": "ELIGIBLE"
+            "result": "NEEDS_INPUT"
           },
           {
             "recruit_unit_id": "RU-SH428-gangdong-11",
-            "result": "ELIGIBLE"
+            "result": "NEEDS_INPUT"
           }
         ],
         "conditions": [
@@ -614,12 +610,12 @@
             "stage": "APPLY",
             "grade": "REQUIRED",
             "counted": true,
-            "result": "MET",
-            "reasons": [],
-            "main_reason": null,
-            "tags": [
-              "SELF_ANSWER"
+            "result": "NEEDS_REVIEW",
+            "reasons": [
+              "UNSUPPORTED"
             ],
+            "main_reason": "UNSUPPORTED",
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-c8036b71-0193",
@@ -738,12 +734,12 @@
             "stage": "MOVE_IN",
             "grade": "REQUIRED",
             "counted": true,
-            "result": "MET",
-            "reasons": [],
-            "main_reason": null,
-            "tags": [
-              "SELF_ANSWER"
+            "result": "NEEDS_REVIEW",
+            "reasons": [
+              "UNSUPPORTED"
             ],
+            "main_reason": "UNSUPPORTED",
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-c8036b71-0193",
@@ -836,17 +832,27 @@
             }
           }
         ],
-        "fields_to_ask": [],
+        "fields_to_ask": [
+          {
+            "order": 1,
+            "purpose": "RANK",
+            "kind": "FIELD",
+            "field": "residence_sigungu",
+            "member_id": null,
+            "for_rule_ids": [
+              "R-SH428-18"
+            ],
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            }
+          }
+        ],
         "rank": {
-          "state": "RANKED",
-          "value": 1,
-          "basis_rule_ids": [
-            "R-SH428-17"
-          ],
-          "evidence_clause_ids": [
-            "C-c8036b71-0203",
-            "C-c8036b71-0204"
-          ]
+          "state": "UNDETERMINED",
+          "value": null,
+          "basis_rule_ids": [],
+          "evidence_clause_ids": []
         }
       },
       {

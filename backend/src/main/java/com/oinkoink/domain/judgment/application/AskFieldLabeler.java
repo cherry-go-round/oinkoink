@@ -8,7 +8,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.AskField;
  * 물을 칸의 화면 이름(-280). 예: 부모(M1·M2)의 {@code monthly_income} → "부모 소득".
  *
  * <p>칸 이름은 AI 쪽 임시 칸 목록({@code ai/src/oinkoink_ai/extract/columns.py})의 뜻을 짧게 줄였다.
- * 사용자·프로필 칸 정의(U1)가 정해지면 그 이름으로 바꾼다. 목록에 없는 칸은 질문 문구, 그것도 없으면 칸 키를 쓴다.
+ * 사용자·프로필 칸 정의(U1)가 정해지면 그 이름으로 바꾼다. 목록에 없는 칸은 칸 키를 쓴다.
  */
 final class AskFieldLabeler {
 
@@ -64,9 +64,7 @@ final class AskFieldLabeler {
     static String label(AskField field, Map<String, String> relations) {
         String fieldLabel = field.field() == null ? null : FIELDS.get(field.field());
         if (fieldLabel == null) {
-            if (field.question() != null && !field.question().isBlank()) {
-                return field.question();
-            }
+            // 자가 확인 질문 문구는 없어졌다(-392). 이름표가 없는 칸은 칸 키를 쓴다
             return field.field() == null ? field.kind() : field.field();
         }
         if (!"MEMBER_FIELD".equals(field.kind()) || field.memberId() == null) {

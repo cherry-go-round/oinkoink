@@ -20,15 +20,24 @@ from oinkoink_ai.judgment import (
     NoticeBundle,
     judge,
 )
-from oinkoink_ai.judgment.contract import Condition, Track
-from oinkoink_ai.judgment.engine import build_batch_item
+from oinkoink_ai.judgment.context import apply_notice_answers
+from oinkoink_ai.judgment.contract import BatchRequest, Condition, Track
+from oinkoink_ai.judgment.engine import build_batch_item, create_detail_request
 from oinkoink_ai.schema import SCHEMA_VERSION, ExtractionResult
 
 TESTS_DIR = Path(__file__).parents[1]
 CASE_DIR = TESTS_DIR / "fixtures" / "judgment_cases"
 SAMPLE_DIR = TESTS_DIR / "fixtures" / "extraction_samples"
 CASE_PATHS = sorted(CASE_DIR.glob("*.json"))
-TRACK_KEYS = ("result", "best_scope_unit", "main_reason", "scope_units", "fields_to_ask", "rank")
+TRACK_KEYS = (
+    "result",
+    "best_scope_unit",
+    "main_reason",
+    "scope_units",
+    "fields_to_ask",
+    "rank",
+    "check_guides",
+)
 IDENTIFICATION_KEYS = {"id_status", "used_fields", "missing_fields", "evidence_clause_ids"}
 CONDITION_KEYS = (
     "result",
@@ -301,21 +310,31 @@ def test_my_apply_track_wins_tie() -> None:
     assert response.notice.best_apply_track_id == UNIVERSITY
 
 
-def test_self_check_without_answer_is_asked() -> None:
-    response = run_case(MT_02, self_check_answers={})
-    asks = [a for a in find_track(response, YOUTH).fields_to_ask if a.kind == "SELF_CHECK"]
+def test_self_check_rules_are_not_asked() -> None:
+    """자가 확인 질문은 없어졌다(-392). 통과 조건형 자가 확인 규칙(SH 소득 업무 기간 등)은 묻지 않고
+    확인 필요(UNSUPPORTED)다(D1)."""
+    track = find_track(run_case(MT_02), YOUTH)
 
-    assert [(a.rule_id, a.purpose, a.field, a.for_rule_ids) for a in asks] == [
-        ("R-SH428-12", "ELIGIBILITY", None, ["R-SH428-12"]),
-        ("R-SH428-16", "ELIGIBILITY", None, ["R-SH428-16"]),
-    ]
-    assert all(a.question for a in asks)
+    assert all(
+        a.kind in ("FIELD", "MEMBER_FIELD", "SELECTED", "HISTORY") for a in track.fields_to_ask
+    )
+    for rule_id in ("R-SH428-12", "R-SH428-16"):
+        condition = find_condition(track, rule_id)
+        assert (condition.result, condition.reasons, condition.counted) == (
+            "NEEDS_REVIEW",
+            ["UNSUPPORTED"],
+            True,
+        )
+    assert track.check_guides == []
 
 
 def test_eligible_track_does_not_ask_lower_ranks() -> None:
     """지원 가능한 묶음보다 낮은 순위 묶음의 칸은 묻지 않는다(D15). MT-01 청년은 1순위 지원 가능이고
-    2순위 규칙에 빠진 칸이 있다."""
-    track = find_track(run_case(load_json(CASE_DIR / "MT-01.json")), YOUTH)
+    2순위 규칙에 빠진 칸이 있다. 1순위를 막는 통과 조건형 자가 확인 규칙(-392 D1)은 뺀다."""
+    case = load_json(CASE_DIR / "MT-01.json")
+    sample = build_case_input(case)
+    sample["rule"] = [r for r in sample["rule"] if r["method"] != "SELF_CHECK"]
+    track = find_track(run_case(case, sample), YOUTH)
     assert find_condition(track, "R-SH428-18").result == "NEEDS_INPUT"
     assert track.fields_to_ask == []
 
@@ -499,3 +518,113 @@ def test_condition_carries_topic_code_of_rule() -> None:
 
     assert conditions
     assert {c.topic_code for c in conditions} == {"HOUSING"}
+
+
+# ---- 직접 확인할 사항·공고 답(-392) ------------------------------------------
+
+
+def test_check_guides_from_disqualification_rule_and_old_self_check() -> None:
+    """경로의 직접 확인할 사항은 결격 칼럼 규칙(칼럼 키·이름)과 재추출 전 막는 자가 확인 규칙
+    (칼럼 없음)이다. 둘 다 종합에서 빠져 경로 결과는 그대로다."""
+    sample = jeju_sample()
+    rule = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-02")
+    banned = copy.deepcopy(rule) | {
+        "rule_id": "R-M08-95",
+        "source_order": 95,
+        "effect": {"kind": "CANNOT_APPLY"},
+        "condition": {
+            "cmp": "==",
+            "left": {"user": "is_resident_registration_active"},
+            "right": {"const": False},
+        },
+    }
+    sample["rule"].append(banned)
+    before = find_track(run_case(U4_01), JEJU_TRACK)
+    track = find_track(run_case(U4_01, sample), JEJU_TRACK)
+
+    assert [(g.rule_id, [c.key for c in g.columns]) for g in track.check_guides] == [
+        ("R-M08-04", []),
+        ("R-M08-95", ["is_resident_registration_active"]),
+    ]
+    assert track.check_guides[1].columns[0].name == "주민등록 말소·거주불명 여부"
+    assert track.check_guides[1].evidence_clause_ids == rule["evidence_clause_ids"]
+    condition = find_condition(track, "R-M08-95")
+    assert (condition.result, condition.reasons, condition.counted) == (
+        "NEEDS_REVIEW",
+        ["DIRECT_CHECK"],
+        False,
+    )
+    assert (track.result, track.best_scope_unit) == (before.result, before.best_scope_unit)
+    assert all(a.field != "is_resident_registration_active" for a in track.fields_to_ask)
+
+
+def test_notice_answers_override_person_for_this_notice() -> None:
+    """공고 전용 답(D3)은 이 공고 판정에서만 사람 스냅샷 위에 덮는다. 같은 칸이면 공고 답이 앞서고,
+    공고에서 모름이면 프로필 값을 뺀다. 세대원 답은 같은 member_id에 덮는다."""
+    answers = {
+        "facts": {"owns_house": True},
+        "unknown_fields": ["subscription_payment_count"],
+        "members": [{"member_id": "M1", "facts": {"owns_house": True}}],
+    }
+    request = DetailRequest.model_validate(U4_01["request"] | {"notice_answers": answers})
+    person = apply_notice_answers(request).person
+    assert person.facts["owns_house"] is True
+    assert "subscription_payment_count" not in person.facts
+    assert "subscription_payment_count" in person.unknown_fields
+    assert next(m for m in person.members if m.member_id == "M1").facts["owns_house"] is True
+    # 요청 자체는 바뀌지 않는다
+    assert request.person.facts["owns_house"] is False
+
+    track = find_track(run_case(U4_01, notice_answers=answers), JEJU_TRACK)
+    assert track.result == "INELIGIBLE"
+
+
+def test_notice_specific_rank_rule_is_asked_then_judged_with_notice_answer() -> None:
+    """공고 전용 칼럼 규칙도 판정한다. 값이 비면 물을 칸(순위 규칙이면 목적 RANK)이고, 그 공고의
+    답이 오면 그 값으로 판정한다."""
+    sample = jeju_sample()
+    rule = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-06")
+    rule["condition"] = {
+        "cmp": "==",
+        "left": {"user": "is_industrial_complex_worker"},
+        "right": {"const": True},
+    }
+
+    asked = find_track(run_case(U4_01, sample), JEJU_TRACK)
+    ask = next(a for a in asked.fields_to_ask if a.field == "is_industrial_complex_worker")
+    assert (ask.purpose, ask.kind, ask.scope_unit.kind, ask.scope_unit.value) == (
+        "RANK",
+        "FIELD",
+        "RANK",
+        1,
+    )
+    assert find_condition(asked, "R-M08-06").result == "NEEDS_INPUT"
+
+    answers = {"facts": {"is_industrial_complex_worker": True}}
+    judged = find_track(run_case(U4_01, sample, notice_answers=answers), JEJU_TRACK)
+    assert find_condition(judged, "R-M08-06").result == "MET"
+    assert all(a.field != "is_industrial_complex_worker" for a in judged.fields_to_ask)
+
+
+def test_batch_items_carry_their_own_notice_answers() -> None:
+    """묶음 요청은 사람 스냅샷이 하나지만 공고 답은 공고(items[])마다 다르다(D3)."""
+    batch = BatchRequest.model_validate(
+        {
+            "request_id": "B-1",
+            "judge_date": U4_01["request"]["judge_date"],
+            "person": U4_01["request"]["person"],
+            "items": [
+                {"notice_version_id": "NV-M08-1"},
+                {
+                    "notice_version_id": "NV-M08-1",
+                    "notice_answers": {"facts": {"owns_house": True}},
+                },
+            ],
+        }
+    )
+    extraction = ExtractionResult.model_validate(build_case_input(U4_01))
+    results = [
+        judge(NoticeBundle.create(extraction), create_detail_request(batch, item))
+        for item in batch.items
+    ]
+    assert [r.notice.result for r in results] == ["ELIGIBLE", "INELIGIBLE"]

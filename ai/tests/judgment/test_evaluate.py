@@ -336,13 +336,27 @@ def test_unresolved_rule_keeps_no_evidence() -> None:
     assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("NO_EVIDENCE",))
 
 
-def test_self_check_answers() -> None:
-    rule = Rule.model_validate(_jeju_rule("R-M08-04"))
-    assert evaluate_rule(rule, make_context()).tags == ("SELF_ANSWER",)
-    e = evaluate_rule(rule, make_context(extra={"self_check_answers": {}}))
-    assert (e.result, e.reasons) == ("NEEDS_INPUT", ("ANSWER_MISSING",))
-    e = evaluate_rule(rule, make_context(extra={"self_check_answers": {"R-M08-04": "NO"}}))
-    assert e.result == "NOT_MET"
+@pytest.mark.parametrize("kind", ["CANNOT_APPLY", "VOID"])
+def test_blocking_self_check_is_direct_check(kind: str) -> None:
+    """재추출 전 막는 자가 확인 규칙(외국인입니까? 등)은 직접 확인할 사항이다(-392 D1).
+    계산하지 않고 종합에서 뺀다. 칼럼이 없다."""
+    rule = Rule.model_validate(_jeju_rule("R-M08-04", effect=_effect(kind)))
+    e = evaluate_rule(rule, make_context())
+    assert (e.result, e.reasons, e.counted, e.is_direct_check) == (
+        "NEEDS_REVIEW",
+        ("DIRECT_CHECK",),
+        False,
+        True,
+    )
+    assert e.classification.columns == ()
+
+
+def test_passing_self_check_is_unsupported() -> None:
+    """통과 조건형 자가 확인 규칙(성년자입니까? 등)은 질문 없이 충족을 가정할 수 없어
+    확인 필요다(D1)."""
+    rule = Rule.model_validate(_jeju_rule("R-M08-04", effect=_effect("ELIGIBLE")))
+    e = evaluate_rule(rule, make_context())
+    assert (e.result, e.reasons, e.counted) == ("NEEDS_REVIEW", ("UNSUPPORTED",), True)
 
 
 # ---- 효과·칸 읽기(233) ------------------------------------------------------
@@ -350,10 +364,6 @@ def test_self_check_answers() -> None:
 
 def _effect(kind: str) -> dict:
     return {"kind": kind, "value": None, "formula": None}
-
-
-def _answer(value: str, rule_id: str = "R-M08-04") -> JudgmentContext:
-    return make_context(extra={"self_check_answers": {rule_id: value}})
 
 
 @pytest.mark.parametrize("kind", ["CANNOT_APPLY", "VOID"])
@@ -368,41 +378,35 @@ def test_blocking_effect_turns_true_condition_into_not_met(kind: str) -> None:
     assert evaluate_rule(rule, make_context(facts={})).result == "NEEDS_INPUT"
 
 
-def test_self_check_yes_means_question_is_true() -> None:
-    """예 = 질문 문장이 사실 = 조건 참. "외국인입니까?"(신청 불가)는 아니오면 통과, 예면 막힘."""
-    question = "신청자 본인은 외국인입니까?"
-    rule = Rule.model_validate(
-        _jeju_rule("R-M08-04", effect=_effect("CANNOT_APPLY"), self_check_question=question)
-    )
-    assert evaluate_rule(rule, _answer("NO")).result == "MET"
-    assert evaluate_rule(rule, _answer("YES")).result == "NOT_MET"
-    e = evaluate_rule(rule, _answer("UNKNOWN"))
-    assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("USER_UNKNOWN",))
-
-
 def test_certainty_overlay_applies_after_effect() -> None:
     """확정도 NEEDS_REVIEW 금지 규칙은 통과(MET)를 확인 필요로 덮고 막힘은 그대로 둔다(D12)."""
+    married = cmp(user("is_married_or_engaged"), "==", const(True))
     rule = Rule.model_validate(
-        _jeju_rule("R-M08-04", effect=_effect("CANNOT_APPLY"), certainty="NEEDS_REVIEW")
+        _jeju_rule(
+            "R-M08-02", effect=_effect("CANNOT_APPLY"), certainty="NEEDS_REVIEW", condition=married
+        )
     )
-    e = evaluate_rule(rule, _answer("NO"))
+    e = evaluate_rule(rule, make_context(facts={"is_married_or_engaged": False}))
     assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("CLAUSE_UNCERTAIN",))
-    assert evaluate_rule(rule, _answer("YES")).result == "NOT_MET"
+    assert (
+        evaluate_rule(rule, make_context(facts={"is_married_or_engaged": True})).result == "NOT_MET"
+    )
 
 
 def test_conflict_group_compares_results_after_effect() -> None:
-    """통과 조건 "외국인이 아닙니까?" 예와 신청 불가 "외국인입니까?" 아니오는 같은 결과다(D11)."""
+    """통과 조건 「미혼」(참)과 신청 불가 「기혼」(거짓)은 같은 결과(MET)다(D11)."""
     sample = build_case_input(BASE_CASE)
-    allowed = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-04")
+    allowed = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-02")
     allowed["conflict_group"] = "CG-1"
+    allowed["condition"] = cmp(user("is_married_or_engaged"), "==", const(False))
     banned = copy.deepcopy(allowed) | {
         "rule_id": "R-M08-91",
         "source_order": 91,
         "effect": _effect("CANNOT_APPLY"),
+        "condition": cmp(user("is_married_or_engaged"), "==", const(True)),
     }
     sample["rule"].append(banned)
-    answers = {"R-M08-04": "YES", "R-M08-91": "NO"}
-    ctx = make_context(sample=sample, extra={"self_check_answers": answers})
+    ctx = make_context(sample=sample, facts={"is_married_or_engaged": False})
     pair = [
         e
         for e in evaluate_track_rules(ctx, allowed["apply_track_id"])
@@ -454,27 +458,27 @@ def test_renew_rule_is_not_counted() -> None:
 
 
 def test_conflict_with_missing_answer_waits_for_input() -> None:
-    """익산 무주택 완화(448): 소유자라도 완화 질문에 답하기 전에는 탈락시키지 않는다."""
+    """익산 무주택 완화(448): 소유자라도 완화 조건의 칸을 받기 전에는 탈락시키지 않는다."""
     sample = build_case_input(BASE_CASE)
-    relaxed = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-04")
+    relaxed = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-02")
     relaxed["conflict_group"] = "CG-1"
+    relaxed["condition"] = cmp(user("has_children"), "==", const(True))
     owner = copy.deepcopy(next(r for r in sample["rule"] if r["rule_id"] == "R-M08-03"))
     owner |= {"rule_id": "R-M08-90", "source_order": 90, "conflict_group": "CG-1"}
     owner["condition"] = FALSE
     sample["rule"].append(owner)
     track = relaxed["apply_track_id"]
 
-    def pair(answers: dict[str, str]) -> list:
-        extra = {"self_check_answers": answers}
-        evaluations = evaluate_track_rules(make_context(sample=sample, extra=extra), track)
+    def pair(facts: dict[str, bool]) -> list:
+        evaluations = evaluate_track_rules(make_context(sample=sample, facts=facts), track)
         return [e for e in evaluations if e.rule.conflict_group == "CG-1"]
 
     waiting = pair({})
     assert [e.result for e in waiting] == ["NEEDS_INPUT", "NEEDS_INPUT"]
     assert waiting[1].reasons == waiting[0].reasons
-    # 답을 받으면 지금 규칙대로 풀린다
-    assert {e.result for e in pair({"R-M08-04": "NO"})} == {"NOT_MET"}
-    assert {e.reasons for e in pair({"R-M08-04": "YES"})} == {("CLAUSE_CONFLICT",)}
+    # 칸을 받으면 지금 규칙대로 풀린다
+    assert {e.result for e in pair({"has_children": False})} == {"NOT_MET"}
+    assert {e.reasons for e in pair({"has_children": True})} == {("CLAUSE_CONFLICT",)}
 
 
 def test_conflict_with_different_results_needs_review() -> None:
@@ -629,3 +633,71 @@ def test_resident_together_condition_splits_rows() -> None:
     count = cmp({"derived": "household_size", "scope": "HS-T"}, "==", const(1))
     assert run(count, scoped_context([("PARENT", RESIDENT)], people=people))[0] == "MET"
     assert run(count, scoped_context([("PARENT", None)], people=people))[0] == "NOT_MET"
+
+
+# ---- 카탈로그 분류(-392) -----------------------------------------------------
+
+
+def _classified(condition: dict) -> Any:
+    rule = Rule.model_validate(_jeju_rule("R-M08-02", condition=condition))
+    return evaluate_rule(rule, make_context())
+
+
+def test_disqualification_rule_is_direct_check() -> None:
+    """결격 칼럼만 읽는 규칙은 계산하지 않고 종합에서 뺀다. 칼럼 키·카탈로그 이름을 단다."""
+    e = _classified(cmp(user("nationality_status"), "==", const("FOREIGNER")))
+    assert (e.result, e.reasons, e.counted, e.is_direct_check) == (
+        "NEEDS_REVIEW",
+        ("DIRECT_CHECK",),
+        False,
+        True,
+    )
+    assert [(c.key, c.name) for c in e.classification.columns] == [
+        ("nationality_status", "국적·거주 신분")
+    ]
+
+
+def test_mixed_review_and_unknown_fields_are_unsupported() -> None:
+    """결격과 계산할 칸이 섞이거나, 검토 후보·카탈로그에 없는 본인 칸이면 확인 필요(묻지 않음)."""
+    mixed = {
+        "all": [
+            cmp(user("nationality_status"), "==", const("KOREAN")),
+            cmp(user("owns_house"), "==", const(False)),
+        ]
+    }
+    for condition in (
+        mixed,
+        cmp(user("dependent_siblings"), ">=", const(1)),
+        cmp(user("not_in_catalog"), "==", const(True)),
+    ):
+        e = _classified(condition)
+        assert (e.result, e.reasons, e.counted) == ("NEEDS_REVIEW", ("UNSUPPORTED",), True)
+        assert e.missing_fields == ()
+
+
+def test_procedure_and_company_rules_are_excluded() -> None:
+    """절차·기업 칼럼 규칙은 판정 대상이 아니라 경로 조건 목록에서 빠진다(D4)."""
+    e = _classified(cmp(user("has_duplicate_application"), "==", const(True)))
+    assert (e.result, e.counted) == ("NOT_APPLICABLE", False)
+
+    sample = build_catalog_sample()
+    rule = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-02")
+    rule["condition"] = cmp(user("company_size_type"), "==", const("SME"))
+    evaluations = evaluate_track_rules(make_context(sample=sample), rule["apply_track_id"])
+    assert "R-M08-02" not in [e.rule_id for e in evaluations]
+
+
+def test_member_fields_follow_person_columns() -> None:
+    """세대원 칸은 사람 행 칼럼이면 그 분류, 카탈로그에 사람별 칸이 없으면(세대원 소득 등) 계산한다
+    (D5)."""
+    born = {
+        "quantify": "any",
+        "scope": "HS-M08-parents",
+        "where": cmp({"member": "birth_date"}, "<=", const("1970-01-01")),
+    }
+    income = cmp(
+        {"agg": "sum", "member": "monthly_income", "scope": "HS-M08-parents"}, "<=", const(1)
+    )
+    for condition in (born, income):
+        assert not _classified(condition).is_direct_check
+        assert _classified(condition).reasons != ("UNSUPPORTED",)

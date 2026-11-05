@@ -13,7 +13,6 @@ final class JudgmentPhrases {
 
     private static final Map<String, String> REASONS = Map.ofEntries(
         Map.entry("FIELD_MISSING", "정보를 입력하면 확인할 수 있어요"),
-        Map.entry("ANSWER_MISSING", "질문에 답하면 확인할 수 있어요"),
         Map.entry("HISTORY_NOT_SET", "신청 이력이 있는지 알려 주세요"),
         Map.entry("USER_UNKNOWN", "확인 후 입력해 주세요"),
         Map.entry("CLAUSE_CONFLICT", "공고문에 서로 다른 기준이 있어요"),

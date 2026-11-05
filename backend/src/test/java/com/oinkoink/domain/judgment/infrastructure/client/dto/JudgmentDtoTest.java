@@ -84,7 +84,7 @@ class JudgmentDtoTest {
 
         assertThat(request.judgeDate()).isEqualTo(LocalDate.of(2026, 10, 27));
         assertThat(request.noticeVersionId()).isEqualTo("NV-M08-1");
-        assertThat(request.selfCheckAnswers()).containsEntry("R-M08-04", "YES");
+        assertThat(request.noticeAnswers()).isNull();
         assertThat(request.person().facts()).containsEntry("monthly_income", 2800000);
         assertThat(request.person().members()).extracting(Member::relation).containsExactly("PARENT", "PARENT");
         assertThat(request.person().history().state()).isEqualTo("NONE");
@@ -134,6 +134,27 @@ class JudgmentDtoTest {
         assertRoundTrip(documents, Documents.class);
         Documents read = mapper.treeToValue(documents, Documents.class);
         assertThat(read.items().getLast().missingFields()).containsExactly("is_disabled");
+    }
+
+    @Test
+    void noticeAnswersAndCheckGuidesRoundTrip() {
+        // 공고 전용 답(-392 D3)과 직접 확인할 사항(-392)
+        JsonNode notice = mapper.readTree("""
+            {"notice_version_id": "NV-1", "notice_answers": {
+              "facts": {"district_residence_periods": [12, 30]}, "unknown_fields": [], "not_applicable_fields": [],
+              "members": [{"member_id": "31", "facts": {"is_enrolled_seoha_elementary": true},
+                "unknown_fields": [], "not_applicable_fields": []}]}}
+            """);
+        JsonNode guide = mapper.readTree("""
+            {"rule_id": "R-1", "stage": "APPLY", "columns": [{"key": "nationality_status", "name": "국적·거주 신분"}],
+             "evidence_clause_ids": ["C-1"]}
+            """);
+
+        assertRoundTrip(notice, NoticeContext.class);
+        assertRoundTrip(guide, CheckGuide.class);
+        NoticeContext read = mapper.treeToValue(notice, NoticeContext.class);
+        assertThat(read.noticeAnswers().members().getFirst().facts())
+            .containsEntry("is_enrolled_seoha_elementary", true);
     }
 
     @Test

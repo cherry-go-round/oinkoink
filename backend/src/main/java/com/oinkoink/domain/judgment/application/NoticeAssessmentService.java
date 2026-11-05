@@ -19,7 +19,6 @@ import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentResult;
-import com.oinkoink.domain.judgment.infrastructure.client.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
@@ -160,7 +159,7 @@ public class NoticeAssessmentService {
         String myTrackId = targetReader.findMyTrackId(member.get().memberId(), version.noticeId()).orElse(null);
         NoticeContext context = requestFactory.createNoticeContext(version.sourceNoticeVersionId(), myTrackId);
         JudgmentDetailRequest request = requestFactory.createDetailRequest(UUID.randomUUID().toString(),
-            profile.get(), context, NoticeAnswers.empty());
+            profile.get(), context);
         return new Ready(version, notice, member.get(), myTrackId, request);
     }
 

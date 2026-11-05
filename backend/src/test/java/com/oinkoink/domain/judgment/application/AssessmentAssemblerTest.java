@@ -175,7 +175,7 @@ class AssessmentAssemblerTest {
 
     private static Track track(String trackId, String result, Identification identification, List<UnitResult> units) {
         return new Track(trackId, identification, result, null, null, List.of(), List.of(), units, List.of(),
-            List.of(), new Rank("RANKED", 3, List.of(), List.of()), null, null);
+            List.of(), new Rank("RANKED", 3, List.of(), List.of()), null, null, List.of());
     }
 
     private static Identification identification(String idStatus, Display display) {

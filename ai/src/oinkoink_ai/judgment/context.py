@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
-from oinkoink_ai.judgment.contract import DetailRequest
+from oinkoink_ai.judgment.contract import DetailRequest, NoticeAnswers, NoticeMemberAnswers
 from oinkoink_ai.judgment.values import Known, Missing, NotApplicable, Unjudgeable, Unknown, Value
 from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.codes import NoticeDateCertainty
@@ -30,6 +30,76 @@ _SPOUSE_FIELD_PREFIX = "spouse_"
 # 엔진이 읽지 못하는 칸 이름 앞붙이. 옛 이름 규칙에서 카탈로그에 대응 칸이 없는 칸이다
 # (`legacy_fields.py`, -414 D1). 이 칸을 읽는 비교는 판정 불가다
 UNSUPPORTED_FIELD_PREFIX = "UNSUPPORTED|"
+
+
+def apply_notice_answers(request: DetailRequest) -> DetailRequest:
+    """이 공고의 공고 전용 답(`notice_answers`, -392 D3)을 사람 스냅샷 위에 덮은 요청.
+
+    같은 칸이면 공고 답이 앞선다. 답한 칸은 프로필의 모름·해당 없음에서 빼고, 공고에서 모름·해당
+    없음이면 프로필 값을 뺀다. 세대원(자녀) 답은 같은 `member_id`에 덮고, 요청에 없는 세대원 답은
+    버린다. 답이 없으면 요청을 그대로 돌려준다.
+    """
+    answers = request.notice_answers
+    if answers == NoticeAnswers():
+        return request
+    person = request.person
+    facts, unknown, not_applicable = _overlay(
+        person.facts, person.unknown_fields, person.not_applicable_fields, answers
+    )
+    by_member = {m.member_id: m for m in answers.members}
+    members = []
+    for member in person.members:
+        found = by_member.get(member.member_id)
+        if found is None:
+            members.append(member)
+            continue
+        m_facts, m_unknown, m_not_applicable = _overlay(
+            member.facts, member.unknown_fields, member.not_applicable_fields, found
+        )
+        members.append(
+            member.model_copy(
+                update={
+                    "facts": m_facts,
+                    "unknown_fields": m_unknown,
+                    "not_applicable_fields": m_not_applicable,
+                }
+            )
+        )
+    new_person = person.model_copy(
+        update={
+            "facts": facts,
+            "unknown_fields": unknown,
+            "not_applicable_fields": not_applicable,
+            "members": members,
+        }
+    )
+    return request.model_copy(update={"person": new_person})
+
+
+def _overlay(
+    facts: dict[str, Any],
+    unknown: list[str],
+    not_applicable: list[str],
+    answers: NoticeAnswers | NoticeMemberAnswers,
+) -> tuple[dict[str, Any], list[str], list[str]]:
+    out = dict(facts)
+    unknown_out = list(unknown)
+    na_out = list(not_applicable)
+    for key, value in answers.facts.items():
+        if value is None:
+            continue
+        out[key] = value
+        unknown_out = [k for k in unknown_out if k != key]
+        na_out = [k for k in na_out if k != key]
+    for key in answers.unknown_fields:
+        out.pop(key, None)
+        na_out = [k for k in na_out if k != key]
+        unknown_out.append(key)
+    for key in answers.not_applicable_fields:
+        out.pop(key, None)
+        unknown_out = [k for k in unknown_out if k != key]
+        na_out.append(key)
+    return out, list(dict.fromkeys(unknown_out)), list(dict.fromkeys(na_out))
 
 
 @dataclass(frozen=True)

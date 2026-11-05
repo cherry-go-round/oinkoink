@@ -48,10 +48,7 @@
         "state": "NONE"
       }
     },
-    "notice_version_id": "NV-M08-1",
-    "self_check_answers": {
-      "R-M08-04": "YES"
-    }
+    "notice_version_id": "NV-M08-1"
   },
   "expected": {
     "status": "JUDGED",
@@ -203,13 +200,13 @@
             "scope_unit": null,
             "stage": "APPLY",
             "grade": "REQUIRED",
-            "counted": true,
-            "result": "MET",
-            "reasons": [],
-            "main_reason": null,
-            "tags": [
-              "SELF_ANSWER"
+            "counted": false,
+            "result": "NEEDS_REVIEW",
+            "reasons": [
+              "DIRECT_CHECK"
             ],
+            "main_reason": "DIRECT_CHECK",
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-b40127b8-0027"
@@ -369,7 +366,17 @@
           "value": null,
           "basis_rule_ids": [],
           "evidence_clause_ids": []
-        }
+        },
+        "check_guides": [
+          {
+            "rule_id": "R-M08-04",
+            "stage": "APPLY",
+            "columns": [],
+            "evidence_clause_ids": [
+              "C-b40127b8-0027"
+            ]
+          }
+        ]
       }
     ],
     "fields_to_ask": []

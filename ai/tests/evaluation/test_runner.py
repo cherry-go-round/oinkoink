@@ -8,16 +8,12 @@ U4 정답(182) 중 샘플을 그대로 쓰는 제주 7건을 평가셋 케이스
 import copy
 import json
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from oinkoink_ai.evaluation import MIN_CASES, decide_judgment_open, run_evaluation
 from oinkoink_ai.evaluation.__main__ import main
-from oinkoink_ai.evaluation.runner import resolve_case_answers, score_case
-from oinkoink_ai.schema import ExtractionResult
-from oinkoink_ai.schema.codes import JudgmentMethod
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 PRODUCT = "LH|PURCHASE|청년매입임대"
@@ -88,17 +84,6 @@ def eval_dir(tmp_path: Path) -> Path:
         (root / "cases" / "jeju" / f"{case['case_id']}.json").write_text(
             json.dumps(case, ensure_ascii=False), encoding="utf-8"
         )
-    (root / "self_checks").mkdir()
-    answers = {
-        "R-M08-04": {
-            "question": "외국인이 아니거나 재외국민 주민등록신고자입니까?",
-            "answer": "YES",
-        }
-    }
-    (root / "self_checks" / "NV-M08-1.json").write_text(
-        json.dumps({"notice_version_id": "NV-M08-1", "answers": answers}, ensure_ascii=False),
-        encoding="utf-8",
-    )
     return root
 
 
@@ -197,63 +182,3 @@ def test_main_writes_report(
     assert report["products"][PRODUCT]["passed"]
     assert report["run_id"].startswith("eval-")
     assert f"합격 {PRODUCT}" in capsys.readouterr().out
-
-
-def _self_check(rule_id: str, topic: str | None, question: str, key: str = "A|B|APPLY|X") -> Any:
-    return SimpleNamespace(
-        rule_id=rule_id,
-        method=JudgmentMethod.SELF_CHECK,
-        topic_code=topic,
-        natural_key=key,
-        self_check_question=question,
-    )
-
-
-def _resolve(answers: dict[str, str], *rules: Any) -> dict[str, str]:
-    case = {"case_id": "C-1", "self_check_answers": answers}
-    return resolve_case_answers(case, SimpleNamespace(rule=list(rules)))
-
-
-def test_case_answer_applies_to_rules_of_topic() -> None:
-    rules = [_self_check("R-1", "OTHER_A", "질문"), _self_check("R-2", "OTHER_B", "다른 질문")]
-
-    assert _resolve({"OTHER_A": "NO"}, *rules) == {"R-1": "NO"}
-
-
-def test_case_answer_covers_copies_with_same_question() -> None:
-    rules = [_self_check("R-1", "OTHER_A", "질문"), _self_check("R-2", "OTHER_A", " 질문 ")]
-
-    assert _resolve({"OTHER_A": "YES"}, *rules) == {"R-1": "YES", "R-2": "YES"}
-
-
-def test_case_answer_reads_topic_from_old_natural_key() -> None:
-    rule = _self_check("R-1", None, "질문", key="A|B|APPLY|OTHER_A")
-
-    assert _resolve({"OTHER_A": "YES"}, rule) == {"R-1": "YES"}
-
-
-def test_case_answer_with_different_questions_is_error() -> None:
-    rules = [_self_check("R-1", "OTHER_A", "질문"), _self_check("R-2", "OTHER_A", "다른 질문")]
-
-    with pytest.raises(ValueError, match="C-1 topic OTHER_A: 질문 문장이 다른"):
-        _resolve({"OTHER_A": "YES"}, *rules)
-
-
-def test_case_answer_without_rule_is_error() -> None:
-    with pytest.raises(ValueError, match="C-1 topic OTHER_A: 맞는 자가 확인 규칙이 없다"):
-        _resolve({"OTHER_A": "YES"}, _self_check("R-1", "OTHER_B", "질문"))
-
-
-def test_case_without_answers_resolves_nothing() -> None:
-    assert resolve_case_answers({"case_id": "C-1"}, SimpleNamespace(rule=[])) == {}
-
-
-def test_case_answer_error_stops_scoring() -> None:
-    """처리 실패로 세지 않고 멈춘다(363)."""
-    extraction = ExtractionResult.model_validate(
-        _load(FIXTURES / "extraction_samples" / "jeju-youth-purchase.json")
-    )
-    case = {"case_id": "C-1", "self_check_answers": {"OTHER_NOPE": "YES"}}
-
-    with pytest.raises(ValueError, match="맞는 자가 확인 규칙이 없다"):
-        score_case(case, extraction, {})

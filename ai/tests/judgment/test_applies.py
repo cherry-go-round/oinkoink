@@ -130,8 +130,10 @@ def test_unknown_keys_are_not_listed() -> None:
 
 
 def youth_sample_with_unit_rule(attr: str = "name", value: str | None = None) -> dict:
-    """행복주택 청년 경로에 「모집단위 칸 == 첫 모집단위 값」 필수 규칙을 붙인다."""
+    """행복주택 청년 경로에 「모집단위 칸 == 첫 모집단위 값」 필수 규칙을 붙인다. 통과 조건형
+    자가 확인 규칙은 -392에서 확인 필요가 되므로(D1), 청년 경로가 지원 가능하도록 여기서는 뺀다."""
     sample = build_case_input(MT_01)
+    sample["rule"] = [r for r in sample["rule"] if r["method"] != "SELF_CHECK"]
     first = next(u for u in sample["recruit_unit"] if u["recruit_unit_id"] == UNITS[0])
     base = next(
         r

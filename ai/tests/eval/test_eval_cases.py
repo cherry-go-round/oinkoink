@@ -9,7 +9,6 @@ from oinkoink_ai.judgment.contract import OverallResult, Person, ReasonCode
 from oinkoink_ai.schema.codes import ApplicantType, SupplyClass
 
 CASES_DIR = Path(__file__).parents[2] / "eval" / "cases"
-SELF_CHECKS_DIR = Path(__file__).parents[2] / "eval" / "self_checks"
 PRODUCTS = {
     "lh-youth-purchase": ("LH|PURCHASE|청년매입임대", "NV-M08-1", "LYP-"),
     "sh-happy": ("SH|HAPPY|행복주택", "NV-SH428-1", "SHH-"),
@@ -44,16 +43,6 @@ def test_every_product_has_cases() -> None:
     assert all(count >= 8 for count in counts.values()), counts
 
 
-@pytest.mark.parametrize("notice_version_id", sorted({v for _, v, _ in PRODUCTS.values()}))
-def test_self_check_answers_file(notice_version_id: str) -> None:
-    """공고마다 사실대로 답 파일이 있다. 답은 예·아니오·모름, 질문 원문을 같이 적는다(233)."""
-    data = json.loads((SELF_CHECKS_DIR / f"{notice_version_id}.json").read_text(encoding="utf-8"))
-    assert data["notice_version_id"] == notice_version_id
-    for item in data["answers"].values():
-        assert item["question"]
-        assert item["answer"] in {"YES", "NO", "UNKNOWN"}
-
-
 def test_case_ids_are_unique() -> None:
     ids = [case["case_id"] for _, case in CASES]
     assert len(ids) == len(set(ids))
@@ -65,7 +54,7 @@ def test_case_shape(product: str, case: dict) -> None:
     assert case["case_id"].startswith(prefix)
     assert case["product_key"] == product_key
     assert case["notice_version_id"] == notice_version_id
-    assert "self_check_default" not in case, "자가 확인 답은 self_checks 파일에 둔다(233)"
+    assert "self_check_answers" not in case, "자가 확인 답은 없어졌다(-392)"
     assert case["trap"] in TRAPS
     Person.model_validate(case["person"])
 

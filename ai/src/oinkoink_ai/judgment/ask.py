@@ -22,7 +22,6 @@ from oinkoink_ai.judgment.contract import (
 )
 from oinkoink_ai.judgment.contract import ScopeUnit as ContractScopeUnit
 from oinkoink_ai.judgment.evaluate import RuleEvaluation
-from oinkoink_ai.schema.codes import JudgmentMethod
 from oinkoink_ai.schema.expr import SelectedOperand
 from oinkoink_ai.schema.models import ScopeUnit
 
@@ -33,7 +32,7 @@ _SELECTED_KEYS = set(get_args(SelectedOperand.model_fields["selected"].annotatio
 
 @dataclass
 class _Ask:
-    """칸 하나를 모으는 중간 모양. 같은 칸(kind·field·member_id·rule_id)은 하나로 합친다."""
+    """칸 하나를 모으는 중간 모양. 같은 칸(kind·field·member_id)은 하나로 합친다."""
 
     purpose: AskPurpose
     kind: str
@@ -45,9 +44,8 @@ class _Ask:
     apply_track_ids: list[str] = dataclasses.field(default_factory=list)
 
     @property
-    def key(self) -> tuple[str, str | None, str | None, str | None]:
-        rule_id = self.evaluation.rule_id if self.kind == "SELF_CHECK" and self.evaluation else None
-        return (self.kind, self.field, self.member_id, rule_id)
+    def key(self) -> tuple[str, str | None, str | None]:
+        return (self.kind, self.field, self.member_id)
 
     def merge(self, other: _Ask) -> None:
         self.for_rule_ids = list(dict.fromkeys(self.for_rule_ids + other.for_rule_ids))
@@ -60,7 +58,7 @@ class _Ask:
         top = None
         if units and None not in units:
             top = min(units, key=lambda u: u.value if isinstance(u.value, int) else 1 << 30)
-        data: dict = {
+        return {
             "order": order,
             "purpose": self.purpose,
             "kind": self.kind,
@@ -69,15 +67,6 @@ class _Ask:
             "for_rule_ids": self.for_rule_ids,
             "scope_unit": ContractScopeUnit(**top.model_dump(mode="json")) if top else None,
         }
-        if self.kind == "SELF_CHECK" and self.evaluation is not None:
-            rule = self.evaluation.rule
-            data |= {
-                "rule_id": rule.rule_id,
-                "question": rule.self_check_question,
-                "answer_type": rule.self_check_answer_type,
-                "options": rule.self_check_options,
-            }
-        return data
 
 
 @dataclass
@@ -111,12 +100,6 @@ def list_track_asks(
         for e in sorted(points_evaluations or [], key=lambda e: e.rule.source_order)
     ]
     for evaluation, unit, purpose in asked:
-        if evaluation.rule.method == JudgmentMethod.SELF_CHECK:
-            ask = _Ask(purpose, "SELF_CHECK", evaluation=evaluation)
-            ask.for_rule_ids, ask.scope_units = [evaluation.rule_id], [unit]
-            ask.apply_track_ids = [apply_track_id]
-            asks.append(ask)
-            continue
         for label in evaluation.missing_fields:
             asks.append(_build_field_ask(purpose, label, evaluation, apply_track_id, unit))
     return TrackAsks(apply_track_id, identification, _merge_asks(asks))

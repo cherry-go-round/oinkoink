@@ -17,6 +17,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentBatchRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeContext;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 
@@ -35,37 +36,29 @@ class JudgmentRequestFactoryTest {
         List.of());
 
     @Test
-    void noticeAnswerOverridesProfileValue() {
-        ProfileSnapshot profile = profile(Map.of("monthly_income", 2800000, "is_married", false), Set.of());
-        NoticeAnswers answers = new NoticeAnswers(Map.of("monthly_income", 3000000), Set.of());
+    void personIsProfileWithoutMixingStates() {
+        // 칸 하나는 값·모름·해당 없음 중 한 곳에만 간다. 공고 답을 덮는 것은 엔진이다(-392 D3)
+        Map<String, Object> facts = new HashMap<>();
+        facts.put("applicant_monthly_income", 2800000);
+        facts.put("subscription_payment_count", 3);
+        ProfileSnapshot profile = new ProfileSnapshot(7, facts, Set.of("subscription_payment_count"),
+            Set.of("marriage_date"), List.of(parent), new History("NONE", List.of()));
 
-        Person person = factory.createPerson(profile, answers);
+        Person person = factory.createPerson(profile);
 
-        assertThat(person.facts()).containsExactlyInAnyOrderEntriesOf(
-            Map.of("monthly_income", 3000000, "is_married", false));
-        assertThat(person.unknownFields()).isEmpty();
+        assertThat(person.facts()).containsExactly(Map.entry("applicant_monthly_income", 2800000));
+        assertThat(person.unknownFields()).containsExactly("subscription_payment_count");
+        assertThat(person.notApplicableFields()).containsExactly("marriage_date");
+        assertThat(person.members()).containsExactly(parent);
     }
 
     @Test
-    void noticeAnswerClearsProfileUnknown() {
-        ProfileSnapshot profile = profile(Map.of(), Set.of("total_asset"));
-        NoticeAnswers answers = new NoticeAnswers(Map.of("total_asset", 50000000), Set.of());
+    void noticeContextHasMyTrackAndEmptyAnswers() {
+        NoticeContext notice = factory.createNoticeContext("NV-1", "AT-1");
 
-        Person person = factory.createPerson(profile, answers);
-
-        assertThat(person.facts()).containsEntry("total_asset", 50000000);
-        assertThat(person.unknownFields()).isEmpty();
-    }
-
-    @Test
-    void noticeUnknownRemovesProfileValue() {
-        ProfileSnapshot profile = profile(Map.of("car_value", 0), Set.of());
-        NoticeAnswers answers = new NoticeAnswers(Map.of(), Set.of("car_value"));
-
-        Person person = factory.createPerson(profile, answers);
-
-        assertThat(person.facts()).doesNotContainKey("car_value");
-        assertThat(person.unknownFields()).containsExactly("car_value");
+        assertThat(notice.myApplyTrackId()).isEqualTo("AT-1");
+        assertThat(notice.applicationStatus()).isNull();
+        assertThat(notice.noticeAnswers()).isEqualTo(NoticeAnswers.empty());
     }
 
     @Test
@@ -75,7 +68,7 @@ class JudgmentRequestFactoryTest {
         facts.put("monthly_income", null);
         ProfileSnapshot profile = profile(facts, Set.of());
 
-        Person person = factory.createPerson(profile, NoticeAnswers.empty());
+        Person person = factory.createPerson(profile);
 
         assertThat(person.facts()).containsExactly(Map.entry("car_value", 0));
         assertThat(person.unknownFields()).isEmpty();
@@ -83,18 +76,21 @@ class JudgmentRequestFactoryTest {
 
     @Test
     void detailRequestCarriesNoticeFieldsAndSeoulDate() {
+        NoticeAnswers answers = new NoticeAnswers(Map.of("is_industrial_complex_worker", true), List.of(),
+            List.of(), List.of());
         NoticeContext notice = new NoticeContext("NV-M08-1", "AT-M08-youth-general", null, List.of(),
-            List.of("POINTS_SUBSCRIPTION"), Map.of("rank", "2"), Map.of("R-M08-04", "YES"));
+            List.of("POINTS_SUBSCRIPTION"), Map.of("rank", "2"), answers);
 
-        JudgmentDetailRequest request = factory.createDetailRequest("REQ-1", profile(Map.of(), Set.of()), notice,
-            NoticeAnswers.empty());
+        JudgmentDetailRequest request = factory.createDetailRequest("REQ-1", profile(Map.of(), Set.of()), notice);
 
         assertThat(request.judgeDate()).isEqualTo(LocalDate.of(2026, 10, 29));
         assertThat(request.noticeVersionId()).isEqualTo("NV-M08-1");
         assertThat(request.myApplyTrackId()).isEqualTo("AT-M08-youth-general");
         assertThat(request.selected()).containsEntry("rank", "2");
         assertThat(request.pointsSelected()).containsExactly("POINTS_SUBSCRIPTION");
-        assertThat(request.selfCheckAnswers()).containsEntry("R-M08-04", "YES");
+        // 공고 전용 답은 사람 스냅샷에 섞지 않고 공고별 칸으로 보낸다(-392 D3)
+        assertThat(request.noticeAnswers()).isEqualTo(answers);
+        assertThat(request.person().facts()).doesNotContainKey("is_industrial_complex_worker");
         assertThat(request.person().members()).containsExactly(parent);
         assertThat(request.person().profileVersion()).isEqualTo(7);
     }
@@ -112,20 +108,6 @@ class JudgmentRequestFactoryTest {
         assertThat(request.items()).isEqualTo(notices);
         assertThat(request.person().facts()).containsExactly(Map.entry("monthly_income", 2800000));
         assertThat(request.person().unknownFields()).containsExactly("total_asset");
-    }
-
-    @Test
-    void notApplicableIsKeptUnlessThisNoticeAnswers() {
-        ProfileSnapshot profile = new ProfileSnapshot(7, Map.of("is_married_or_engaged", false), Set.of(),
-            Set.of("marriage_date", "is_engaged"), List.of(), new History("NONE", List.of()));
-        NoticeAnswers answers = new NoticeAnswers(Map.of("is_engaged", true), Set.of());
-
-        Person person = factory.createPerson(profile, answers);
-
-        // 해당 없음은 미입력·모름과 따로 간다. 이 공고에서 답한 칸은 해당 없음에서 뺀다
-        assertThat(person.notApplicableFields()).containsExactly("marriage_date");
-        assertThat(person.facts()).containsEntry("is_engaged", true).doesNotContainKey("marriage_date");
-        assertThat(person.unknownFields()).isEmpty();
     }
 
     private ProfileSnapshot profile(Map<String, Object> facts, Set<String> unknownFields) {

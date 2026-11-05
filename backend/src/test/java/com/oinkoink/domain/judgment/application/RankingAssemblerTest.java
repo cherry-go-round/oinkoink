@@ -18,6 +18,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Display;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnitResult;
@@ -83,7 +84,7 @@ class RankingAssemblerTest {
     private static Track track(com.oinkoink.domain.judgment.infrastructure.client.dto.Rank rank,
         List<ScopeUnitResult> units, List<AskField> asks, List<Condition> conditions) {
         return new Track("AT-1", null, "ELIGIBLE", new ScopeUnit("RANK", 3), null, List.of(), units, List.of(),
-            conditions, asks, rank, null, null);
+            conditions, asks, rank, null, null, List.of());
     }
 
     private static ScopeUnitResult unit(int rank, String result) {
@@ -91,8 +92,7 @@ class RankingAssemblerTest {
     }
 
     private static AskField ask(String purpose, String kind, String field, String memberId, int rank) {
-        return new AskField(1, purpose, kind, field, memberId, null, null, null, null, List.of("R-1"),
-            new ScopeUnit("RANK", rank));
+        return new AskField(1, purpose, kind, field, memberId, List.of("R-1"), new ScopeUnit("RANK", rank));
     }
 
     private static Condition condition(String ruleId, String topicCode, String sourceLabel) {
@@ -106,6 +106,6 @@ class RankingAssemblerTest {
         Person person = new Person(7, Map.of(), List.of(), List.of(), List.of(members),
             new History("NONE", List.of()));
         return new JudgmentDetailRequest("req-1", LocalDate.of(2026, 10, 2), "NV-1", null, null, List.of(),
-            List.of(), Map.of(), Map.of(), person, null);
+            List.of(), Map.of(), NoticeAnswers.empty(), person, null);
     }
 }

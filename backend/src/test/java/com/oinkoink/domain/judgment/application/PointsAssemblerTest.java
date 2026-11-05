@@ -16,6 +16,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAnswers;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.PointItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
@@ -139,13 +140,13 @@ class PointsAssemblerTest {
 
     private static Track track(com.oinkoink.domain.judgment.infrastructure.client.dto.Points points) {
         return new Track("AT-M08-youth-general", null, "ELIGIBLE", new ScopeUnit("RANK", 2), null, List.of(),
-            List.of(), List.of(), List.of(), List.of(), null, points, null);
+            List.of(), List.of(), List.of(), List.of(), null, points, null, List.of());
     }
 
     private static JudgmentDetailRequest request(Member... members) {
         Person person = new Person(7, Map.of(), List.of(), List.of(), List.of(members),
             new History("NONE", List.of()));
         return new JudgmentDetailRequest("req-1", LocalDate.of(2026, 10, 2), "NV-1", null, null, List.of(),
-            List.of(), Map.of(), Map.of(), person, null);
+            List.of(), Map.of(), NoticeAnswers.empty(), person, null);
     }
 }

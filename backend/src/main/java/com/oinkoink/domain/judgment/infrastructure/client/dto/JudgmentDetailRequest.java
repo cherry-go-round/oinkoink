@@ -16,7 +16,7 @@ public record JudgmentDetailRequest(
     List<String> submittedDocStages,
     List<String> pointsSelected,
     Map<String, String> selected,
-    Map<String, String> selfCheckAnswers,
+    NoticeAnswers noticeAnswers,
     Person person,
     Boolean wantTrace) {
 }

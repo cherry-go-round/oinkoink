@@ -43,12 +43,12 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 ## 요청 스냅샷 (-270 D27)
 
-`JudgmentRequestFactory`는 저장소를 읽지 않는다. 호출하는 쪽이 프로필(`ProfileSnapshot`)과 이 공고에서 답한 값(`NoticeAnswers`)을 넘긴다.
+`JudgmentRequestFactory`는 저장소를 읽지 않는다. 호출하는 쪽이 프로필(`ProfileSnapshot`)과 공고 선택값(`NoticeContext`)을 넘긴다.
 
-- facts = 프로필 값 + 이 공고 답. 같은 키면 공고 값이 앞선다
-- 값 있음 / 모름(`unknown_fields`) / 해당 없음(`not_applicable_fields`, -414) / 미입력(키 없음)을 섞지 않는다. 0은 값이다
+- `person` = 프로필 그대로. 값 있음 / 모름(`unknown_fields`) / 해당 없음(`not_applicable_fields`, -414) / 미입력(키 없음)을 섞지 않는다. 0은 값이다
 - 세대원은 사람별 `members`. 신청자 유형 값은 보내지 않는다
-- 묶음은 사람 스냅샷이 하나라 공고마다 답한 사실값을 넣지 않는다
+- 이 공고에서 답한 공고 전용 칸은 공고 칸 `notice_answers`(`NoticeAnswers`: facts·unknown_fields·not_applicable_fields·세대원별 members, -392 D3)로 보낸다. 엔진이 그 공고 판정에서만 사람 스냅샷 위에 덮어 읽는다. 상세는 요청 칸, 묶음은 `items[]`마다다. 저장 API(-309) 전에는 빈 값이다
+- 자가 확인 답(`self_check_answers`)은 없어졌다(-392). 결격 규칙은 엔진이 경로별 `check_guides[]`(직접 확인할 사항)로 낸다
 - `judge_date`는 서울 날짜
 
 ## 회원 프로필 → 판정 요청 (-402)
