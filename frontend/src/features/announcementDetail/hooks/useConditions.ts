@@ -1,11 +1,17 @@
-import { useKeyedRequest } from '@/hooks/useKeyedRequest';
+import { useQuery } from '@tanstack/react-query';
+
+import { getRequestState } from '@/api/queryState';
 
 import { getConditions } from '../api';
 import type { MockAnalysisScenarioKey } from '../mocks';
+import { noticeDetailKeys } from '../queryKeys';
 
-/** 보는 경로의 조건별 판정(A3). 경로(assessmentId)가 바뀌면 다시 부른다. */
+/** 보는 경로의 조건별 판정(A3). 경로(assessmentId)가 바뀌면 다시 부르고, 경로가 없으면 부르지 않는다. */
 export function useConditions(assessmentId: string | null, scenario: MockAnalysisScenarioKey) {
-  return useKeyedRequest(assessmentId && `${assessmentId}|${scenario}`, () =>
-    getConditions(assessmentId!, scenario),
-  );
+  const query = useQuery({
+    queryKey: noticeDetailKeys.conditions(assessmentId, scenario),
+    queryFn: () => getConditions(assessmentId!, scenario),
+    enabled: assessmentId !== null,
+  });
+  return getRequestState(query);
 }
