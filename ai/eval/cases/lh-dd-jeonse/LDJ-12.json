@@ -8,7 +8,9 @@
     "profile_version": 1,
     "facts": {
       "birth_date": "1993-08-15",
-      "has_co_registered_members": false
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
     },
     "unknown_fields": [],
     "members": [],

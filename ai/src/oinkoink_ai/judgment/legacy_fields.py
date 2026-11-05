@@ -25,6 +25,7 @@ from oinkoink_ai.schema.expr import (
     AnyNode,
     CmpNode,
     ConstOperand,
+    ContainsNode,
     Expr,
     InNode,
     MemberOperand,
@@ -46,6 +47,9 @@ USER_RENAMES = {
     "is_basic_livelihood": "is_basic_livelihood_recipient",
     "is_near_poverty": "is_near_poor",
     "single_parent_certified": "is_single_parent_support_target",
+    # 소득근거지는 근무지 칸으로 읽는다(-416, 11/05 지영 결정)
+    "income_base_sido": "workplace_sido",
+    "income_base_sigungu": "workplace_sigungu",
 }
 # 세대원 칸(세대원 행 칼럼, -455·-456): 이름만 바뀐 것. `monthly_income`·`car_value`·`owns_house`·
 # `birth_date`는 이름이 같다
@@ -75,8 +79,6 @@ USER_UNSUPPORTED = frozenset(
         "is_housing_benefit",
         "is_education_benefit",
         "is_disabled",
-        "income_base_sido",
-        "income_base_sigungu",
     }
 )
 MEMBER_UNSUPPORTED = frozenset(
@@ -93,6 +95,12 @@ MEMBER_UNSUPPORTED = frozenset(
         "is_disabled",
     }
 )
+# 본인 수급·장애 예/아니오 → 목록 칸 포함 비교(-416). 그 밖의 꼴은 판정 불가로 둔다
+LIST_FIELDS = {
+    "is_education_benefit": ("recipient_benefit_types", "EDUCATION"),
+    "is_housing_benefit": ("recipient_benefit_types", "HOUSING"),
+    "is_disabled": ("registered_disabled_relations", "SELF"),
+}
 _EQUALITY = ("==", "!=")
 
 
@@ -172,6 +180,10 @@ def _replace_structural(node: CmpNode | InNode) -> Expr | None:
         return None
     name, const = pair
     wanted = node.cmp == "=="
+    if name in LIST_FIELDS and isinstance(const, bool):
+        field, code = LIST_FIELDS[name]
+        contains = ContainsNode(contains=UserOperand(user=field), any_of=[code])
+        return contains if const == wanted else NotNode(not_=contains)
     if name == "study_work_status" and const in STUDY_WORK_FIELDS:
         return _build_is_true(STUDY_WORK_FIELDS[str(const)], wanted)
     if name == "family_type":

@@ -765,6 +765,29 @@
         }
       ]
     },
+    "ContainsNode": {
+      "additionalProperties": false,
+      "description": "목록 칸 포함. {\"contains\": operand, \"any_of\": [코드, …]} 코드가 하나라도 있으면 참(-416).\n\n`in`은 값 하나가 상수 목록 안에 있는지 본다. 이 노드는 그 반대로 사용자 목록 안의 코드를 본다.",
+      "properties": {
+        "contains": {
+          "$ref": "#/$defs/Operand"
+        },
+        "any_of": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Any Of",
+          "type": "array"
+        }
+      },
+      "required": [
+        "contains",
+        "any_of"
+      ],
+      "title": "ContainsNode",
+      "type": "object"
+    },
     "ContextOperand": {
       "additionalProperties": false,
       "description": "판정 맥락 값. {\"context\": \"apply_date\"} = 판정하는 날(KST)(결정 60).",
@@ -1809,6 +1832,9 @@
         },
         {
           "$ref": "#/$defs/InNode"
+        },
+        {
+          "$ref": "#/$defs/ContainsNode"
         },
         {
           "$ref": "#/$defs/QuantifyNode"

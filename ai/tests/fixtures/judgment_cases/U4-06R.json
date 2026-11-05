@@ -363,6 +363,17 @@
             "order": 1,
             "purpose": "POINTS",
             "kind": "FIELD",
+            "field": "registered_disabled_relations",
+            "member_id": null,
+            "for_rule_ids": [
+              "R-M08-13"
+            ],
+            "scope_unit": null
+          },
+          {
+            "order": 2,
+            "purpose": "POINTS",
+            "kind": "FIELD",
             "field": "subscription_payment_count",
             "member_id": null,
             "for_rule_ids": [
@@ -400,6 +411,20 @@
     "fields_to_ask": [
       {
         "order": 1,
+        "purpose": "POINTS",
+        "kind": "FIELD",
+        "field": "registered_disabled_relations",
+        "member_id": null,
+        "for_rule_ids": [
+          "R-M08-13"
+        ],
+        "scope_unit": null,
+        "apply_track_ids": [
+          "AT-M08-youth-general"
+        ]
+      },
+      {
+        "order": 2,
         "purpose": "POINTS",
         "kind": "FIELD",
         "field": "subscription_payment_count",

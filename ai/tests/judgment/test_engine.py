@@ -293,6 +293,7 @@ def test_my_apply_track_narrows_notice_asks_only() -> None:
     assert [(a.field, a.apply_track_ids) for a in response.fields_to_ask] == [
         ("applicant_monthly_income", [YOUTH]),
         ("residence_sigungu", [YOUTH]),
+        ("workplace_sigungu", [YOUTH]),
     ]
     assert response.notice.model_dump(include={"total_count", "best_apply_track_id"}) == {
         "total_count": 2,

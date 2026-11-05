@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any
 
 from oinkoink_ai.judgment.contract import REASON_SIDE, ConditionResult, ReasonCode
@@ -93,3 +94,17 @@ def pick_main_reason(reasons: tuple[ReasonCode, ...]) -> ReasonCode | None:
 def dedupe[T](items: list[T] | tuple[T, ...]) -> tuple[T, ...]:
     """순서를 지키며 중복을 뺀다."""
     return tuple(dict.fromkeys(items))
+
+
+def to_date(value: Any) -> date | None:
+    """날짜 값이면 date, 아니면 None. 사용자 칸은 ISO 문자열("1998-05-10")로 온다."""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            return None
+    return None

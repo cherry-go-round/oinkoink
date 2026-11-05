@@ -43,6 +43,7 @@ from oinkoink_ai.schema.expr import (
     BetweenNode,
     CmpNode,
     ConstOperand,
+    ContainsNode,
     ContextOperand,
     DateDiffOperand,
     DerivedOperand,
@@ -126,6 +127,8 @@ def evaluate_expr(expr: Expr, ctx: JudgmentContext) -> Outcome:
                 [resolve_operand(target, ctx)],
                 lambda x: any(_is_same_kind(x, c) and x == c for c in choices),
             )
+        case ContainsNode(contains=target, any_of=codes):
+            return _check_contains(resolve_operand(target, ctx), codes)
         case QuantifyNode():
             return _evaluate_quantify(expr, ctx)
     return UNSUPPORTED
@@ -176,6 +179,15 @@ def _evaluate_quantify(node: QuantifyNode, ctx: JudgmentContext) -> Outcome:
             return build_value_outcome(Unjudgeable("UNSUPPORTED"))
         return MET if node.quantify == "all" else NOT_MET
     return _combine(outcomes, order)
+
+
+def _check_contains(value: Value, codes: list[str]) -> Outcome:
+    """목록에 코드가 하나라도 있으면 MET. 빈 목록은 NOT_MET이다(-416). 목록이 아니면 판정 불가."""
+    if not isinstance(value, Known):
+        return build_value_outcome(value)
+    if not isinstance(value.value, list | tuple):
+        return UNSUPPORTED
+    return MET if set(codes) & set(value.value) else NOT_MET
 
 
 def _check_values(values: list[Value], check: Any) -> Outcome:
@@ -401,7 +413,7 @@ def _iter_operands(
         case BetweenNode(between=target, min=low, max=high):
             for o in (target, low, high):
                 yield from _iter_operands(o, scope)
-        case InNode(in_=target):
+        case InNode(in_=target) | ContainsNode(contains=target):
             yield from _iter_operands(target, scope)
         case LookupOperand(key=key):
             yield expr, scope

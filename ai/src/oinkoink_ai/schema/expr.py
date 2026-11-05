@@ -50,7 +50,7 @@ _OPERAND_TAGS = (
     "user",
     "member",
 )
-_NODE_TAGS = ("all", "any", "not", "cmp", "between", "in", "quantify")
+_NODE_TAGS = ("all", "any", "not", "cmp", "between", "in", "contains", "quantify")
 
 
 def _find_operand_tag(value: Any) -> str | None:
@@ -235,6 +235,17 @@ class InNode(SchemaModel):
     set: list[ConstValue] = Field(min_length=1)
 
 
+class ContainsNode(SchemaModel):
+    """목록 칸 포함. {"contains": operand, "any_of": [코드, …]} 코드가 하나라도 있으면 참(-416).
+
+    `in`은 값 하나가 상수 목록 안에 있는지 본다. 이 노드는 그 반대로 사용자 목록 안의 코드를 본다.
+    """
+
+    TAG: ClassVar[str] = "contains"
+    contains: Operand
+    any_of: list[str] = Field(min_length=1)
+
+
 class QuantifyNode(SchemaModel):
     """한정자(세대원 전원·하나라도). {"quantify": "all", "scope": …, "where": expr}"""
 
@@ -251,6 +262,7 @@ type Expr = Annotated[
     | Annotated[CmpNode, Tag("cmp")]
     | Annotated[BetweenNode, Tag("between")]
     | Annotated[InNode, Tag("in")]
+    | Annotated[ContainsNode, Tag("contains")]
     | Annotated[QuantifyNode, Tag("quantify")],
     Discriminator(_find_node_tag),
 ]

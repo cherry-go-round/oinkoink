@@ -172,6 +172,30 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | 1.0.1 | 2-4 7개를 `ON_DEMAND`·`member_profile_extra`로 옮기고 `DECIMAL` 타입을 더함(속성 변경) | S15P31A303-446 |
 | 1.0.2 | 2절·공고 전용 코드 칼럼 12개에 선택지 초안·화면 문구를 넣고 `option_labels` 칸을 더함. 「해당 없음」을 `NONE` 코드·빈 목록 특수 답(`ANSWERED`)으로 둠. 2-4 7개를 검토 후보로 되돌림(저장 위치는 유지)(속성 변경) | S15P31A303-447 |
 
+## 계산 칼럼 처리
+
+판정 엔진이 `judgment/derived.py`에서 처리한다(S15P31A303-416). 재료가 비면 재료 칼럼을 묻고, 모름이면 확인 필요다.
+
+| 묶음 | 칼럼 | 처리 |
+| --- | --- | --- |
+| 세대범위로 판정, 계산하지 않음 | `household_monthly_income`, `household_total_assets`, `household_car_value`, `parents_monthly_income`, `parents_total_assets`, `parents_car_value`, `is_homeless_household_member`, `parents_are_homeless` | 사람별 값을 엔진이 세대범위로 합친다. 이 칼럼을 읽는 규칙은 묻지 않고 확인 필요다 |
+| 재료 없음, 계산하지 않음 | `is_senior_parent_support`, `senior_parent_birth_date`, `senior_parent_is_household_head`, `senior_parent_homeless_status`, `youth_type`, `household_head_relationship`, `is_permanent_rental_contract_holder`, `spouse_has_subscription_account`, `is_senior_or_disabled_for_barrier_free`, `is_current_lh_tenant_in_same_type`, `has_existing_public_rental_contract`, `previous_same_type_contract_count`, `prior_happy_housing_residence_months`, `industrial_complex_workplace_sigungu` | 묻지 않고 확인 필요다. 재료 칸이 정해지면 옮긴다 |
+
+카탈로그에 식이 없어 엔진에 둔 식:
+
+| 칼럼 | 식 |
+| --- | --- |
+| `is_basic_livelihood_recipient` | `welfare_qualifications`에 LIVELIHOOD·MEDICAL·HOUSING 중 하나 |
+| `is_single_parent` | 미혼이고 자녀 있음 |
+| `is_expecting_marriage` | `is_engaged` |
+| `is_pregnant` | 자녀 행에 태아 있음 |
+| `lives_with_parents` | `co_registered_relations`에 PARENT |
+| `is_living_alone` | `household_size` = 1 |
+| `spouse_registered_separately` | 기혼인데 `co_registered_relations`에 SPOUSE 없음 |
+| `workplace_in_housing_region` | 근무지가 그 모집단위(없으면 공고 모집단위 중 하나)의 지역 안 |
+
+근무지 칸은 소득근거지로도 쓴다. 옛 칸 `income_base_*`를 이 칸으로 읽고, 사업장 소재지도 근무지로 본다.
+
 ## 임시 목록(`extract/columns.py`) → 카탈로그
 
 추출 지시가 지금 쓰는 임시 목록(본인 27·세대원 17·파생 1)과 카탈로그의 대응이다. 추출 쪽 교체(-415)와 엔진 입력 키 전환(-414)이 이 표를 쓴다.
