@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SheetModal } from '@/components/SheetModal';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -24,28 +25,19 @@ export function BottomSheet({ title, onClose, children }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
+    <SheetModal
+      onClose={onClose}
+      backdropLabel={`${title} 닫기`}
+      sheetStyle={[styles.sheet, { paddingBottom: SHEET_BOTTOM_PADDING + insets.bottom }]}
     >
-      <Pressable accessibilityLabel={`${title} 닫기`} style={styles.overlay} onPress={onClose} />
-      <View style={[styles.sheet, { paddingBottom: SHEET_BOTTOM_PADDING + insets.bottom }]}>
-        <View style={styles.handle} />
-        <Text style={styles.title}>{title}</Text>
-        {children}
-      </View>
-    </Modal>
+      <View style={styles.handle} />
+      <Text style={styles.title}>{title}</Text>
+      {children}
+    </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.overlay,
-  },
   sheet: {
     position: 'absolute',
     left: 0,

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
+import { SheetModal } from '@/components/SheetModal';
 import { getFileAccess } from '@/features/announcementDetail/api';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -85,140 +85,134 @@ export function EvidenceSheet({
   }
 
   return (
-    <Modal
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
+    <SheetModal
+      onClose={onClose}
+      backdropLabel="근거 시트 닫기"
+      sheetStyle={[styles.sheet, { paddingBottom: spacing[24] + insets.bottom }]}
     >
-      <Pressable accessibilityLabel="근거 시트 닫기" style={styles.overlay} onPress={onClose} />
-      <View style={[styles.sheet, { paddingBottom: spacing[24] + insets.bottom }]}>
-        <View style={styles.handleRow}>
-          <View style={styles.handle} />
-        </View>
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.head}>
-            {items.length > 0 && (
-              <Text style={styles.caption}>
-                {isMultiple ? `근거 ${items.length}개` : `근거 1 / 1`}
-              </Text>
-            )}
-            <View style={styles.titleRow}>
-              <Text style={styles.title}>{subject.title}</Text>
-              {subject.result && <Badge {...getResultBadge(subject.result)} />}
-            </View>
-          </View>
-
-          {isLoading && (
-            <View style={styles.loading}>
-              <ActivityIndicator color={colors.textAccent} />
-            </View>
-          )}
-
-          {isFailed && evidences.error && (
-            <ErrorState size="inline" error={evidences.error} onRetryPress={evidences.reload} />
-          )}
-
-          {isEmpty && (
-            <View style={styles.notice}>
-              <Text style={styles.noticeText}>공고문에서 이 기준의 근거를 찾지 못했어요.</Text>
-            </View>
-          )}
-
-          {isMultiple && summary && (
-            <View style={styles.notice}>
-              <Text style={styles.noticeTitle}>{summary.title}</Text>
-              <Text style={styles.noticeText}>{summary.description}</Text>
-            </View>
-          )}
-
-          {isMultiple &&
-            items.map((item, index) => {
-              const isSelected = item.evidenceId === selectedItem?.evidenceId;
-              return (
-                <Pressable
-                  key={item.evidenceId}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: isSelected }}
-                  onPress={() => setSelectedId(item.evidenceId)}
-                  style={[styles.choice, isSelected && styles.selectedChoice]}
-                >
-                  <View style={styles.choiceHeader}>
-                    <Text style={styles.choiceTitle}>
-                      {ITEM_LETTERS[index] ?? index + 1} · {getEvidenceSourceLabel(item)}
-                    </Text>
-                    {isSelected && (
-                      <Image
-                        source={require('@/assets/icons/evidence-selected-check.svg')}
-                        style={styles.checkIcon}
-                      />
-                    )}
-                  </View>
-                  <EvidenceQuoteText quote={item.quote} style={styles.choiceQuote} />
-                </Pressable>
-              );
-            })}
-
-          {!isMultiple && selectedItem && displayMode === 'unknown' && (
-            <View style={styles.notice}>
-              <Text style={styles.noticeText}>
-                이 문장은 공고문 안 위치를 찾지 못했어요.{'\n'}형광펜 대신 원문을 그대로 보여
-                드려요.
-              </Text>
-            </View>
-          )}
-
-          {!isMultiple && selectedItem && displayMode === 'sheetRow' && (
-            <SheetRowCard
-              item={selectedItem}
-              onDownloadPress={() => handleExternalOpen(selectedItem)}
-            />
-          )}
-
-          {!isMultiple && selectedItem && displayMode !== 'sheetRow' && (
-            <EvidenceQuoteCard item={selectedItem} />
-          )}
-
-          {externalOpenError !== null && <Text style={styles.errorText}>{externalOpenError}</Text>}
-        </ScrollView>
-
-        {selectedItem && canOpenInViewer(selectedItem) && (
-          <View style={styles.buttons}>
-            <Button
-              label={displayMode === 'unknown' ? '공고 원문 보기' : '공고문에서 보기'}
-              variant={displayMode === 'unknown' ? 'light' : 'dark'}
-              onPress={() => onOpenDocument(selectedItem)}
-            />
-          </View>
-        )}
-
-        {selectedItem && !canOpenInViewer(selectedItem) && displayMode !== 'sheetRow' && (
-          <View style={styles.buttons}>
-            <Button
-              label="원문 파일 열기"
-              variant="light"
-              onPress={() => handleExternalOpen(selectedItem)}
-            />
-          </View>
-        )}
-
-        {isEmpty && onNoticeOpen && (
-          <View style={styles.buttons}>
-            <Button label="공고 원문 보기" variant="light" onPress={onNoticeOpen} />
-          </View>
-        )}
+      <View style={styles.handleRow}>
+        <View style={styles.handle} />
       </View>
-    </Modal>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.head}>
+          {items.length > 0 && (
+            <Text style={styles.caption}>
+              {isMultiple ? `근거 ${items.length}개` : `근거 1 / 1`}
+            </Text>
+          )}
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>{subject.title}</Text>
+            {subject.result && <Badge {...getResultBadge(subject.result)} />}
+          </View>
+        </View>
+
+        {isLoading && (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.textAccent} />
+          </View>
+        )}
+
+        {isFailed && evidences.error && (
+          <ErrorState size="inline" error={evidences.error} onRetryPress={evidences.reload} />
+        )}
+
+        {isEmpty && (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>공고문에서 이 기준의 근거를 찾지 못했어요.</Text>
+          </View>
+        )}
+
+        {isMultiple && summary && (
+          <View style={styles.notice}>
+            <Text style={styles.noticeTitle}>{summary.title}</Text>
+            <Text style={styles.noticeText}>{summary.description}</Text>
+          </View>
+        )}
+
+        {isMultiple &&
+          items.map((item, index) => {
+            const isSelected = item.evidenceId === selectedItem?.evidenceId;
+            return (
+              <Pressable
+                key={item.evidenceId}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: isSelected }}
+                onPress={() => setSelectedId(item.evidenceId)}
+                style={[styles.choice, isSelected && styles.selectedChoice]}
+              >
+                <View style={styles.choiceHeader}>
+                  <Text style={styles.choiceTitle}>
+                    {ITEM_LETTERS[index] ?? index + 1} · {getEvidenceSourceLabel(item)}
+                  </Text>
+                  {isSelected && (
+                    <Image
+                      source={require('@/assets/icons/evidence-selected-check.svg')}
+                      style={styles.checkIcon}
+                    />
+                  )}
+                </View>
+                <EvidenceQuoteText quote={item.quote} style={styles.choiceQuote} />
+              </Pressable>
+            );
+          })}
+
+        {!isMultiple && selectedItem && displayMode === 'unknown' && (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>
+              이 문장은 공고문 안 위치를 찾지 못했어요.{'\n'}형광펜 대신 원문을 그대로 보여 드려요.
+            </Text>
+          </View>
+        )}
+
+        {!isMultiple && selectedItem && displayMode === 'sheetRow' && (
+          <SheetRowCard
+            item={selectedItem}
+            onDownloadPress={() => handleExternalOpen(selectedItem)}
+          />
+        )}
+
+        {!isMultiple && selectedItem && displayMode !== 'sheetRow' && (
+          <EvidenceQuoteCard item={selectedItem} />
+        )}
+
+        {externalOpenError !== null && <Text style={styles.errorText}>{externalOpenError}</Text>}
+      </ScrollView>
+
+      {selectedItem && canOpenInViewer(selectedItem) && (
+        <View style={styles.buttons}>
+          <Button
+            label={displayMode === 'unknown' ? '공고 원문 보기' : '공고문에서 보기'}
+            variant={displayMode === 'unknown' ? 'light' : 'dark'}
+            onPress={() => onOpenDocument(selectedItem)}
+          />
+        </View>
+      )}
+
+      {selectedItem && !canOpenInViewer(selectedItem) && displayMode !== 'sheetRow' && (
+        <View style={styles.buttons}>
+          <Button
+            label="원문 파일 열기"
+            variant="light"
+            onPress={() => handleExternalOpen(selectedItem)}
+          />
+        </View>
+      )}
+
+      {isEmpty && onNoticeOpen && (
+        <View style={styles.buttons}>
+          <Button label="공고 원문 보기" variant="light" onPress={onNoticeOpen} />
+        </View>
+      )}
+    </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-  },
   sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     maxHeight: '85%',
     paddingTop: spacing[8],
     paddingHorizontal: spacing[20],

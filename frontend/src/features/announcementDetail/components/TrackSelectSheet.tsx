@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { SheetModal } from '@/components/SheetModal';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -63,69 +64,70 @@ export function TrackSelectSheet({
     draftTrackId === null || (mode === 'change' && draftTrackId === initialTrackId);
 
   return (
-    <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable accessibilityLabel="닫기" style={styles.overlay} onPress={onClose} />
-      <View style={[styles.sheet, { paddingBottom: spacing[24] + insets.bottom }]}>
-        <View style={styles.handle} />
-        <View style={styles.header}>
-          <Text style={styles.title}>{copy.title}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="닫기"
-            hitSlop={spacing[8]}
-            onPress={onClose}
-            style={styles.closeButton}
-          >
-            <Text style={styles.closeLabel}>×</Text>
-          </Pressable>
-        </View>
-        <Text style={styles.description}>{getDescription(mode, removedTrackName)}</Text>
-        <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-          {tracks.map((track) => {
-            const isSelected = track.trackId === draftTrackId;
-            return (
-              <Pressable
-                key={track.trackId}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: isSelected }}
-                onPress={() => setDraftTrackId(track.trackId)}
-                style={[styles.row, isSelected && styles.selectedRow]}
-              >
-                <Image
-                  source={
-                    isSelected
-                      ? require('@/assets/icons/choice-on.svg')
-                      : require('@/assets/icons/choice-off.svg')
-                  }
-                  style={styles.radio}
-                />
-                <View style={styles.rowCopy}>
-                  <Text style={styles.rowName}>{getTrackName(track)}</Text>
-                  <Text style={styles.rowSummary}>{getTrackRowSummary(track)}</Text>
-                </View>
-                {track.trackId === recommendedTrackId ? (
-                  <Text style={styles.recommended}>추천</Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-        <Button
-          label={copy.button}
-          size="medium"
-          isDisabled={isConfirmDisabled}
-          onPress={() => draftTrackId && onConfirm(draftTrackId)}
-        />
-      </View>
-    </Modal>
+    <SheetModal
+      onClose={onClose}
+      backdropLabel="닫기"
+      sheetStyle={[styles.sheet, { paddingBottom: spacing[24] + insets.bottom }]}
+    >
+      {(close) => (
+        <>
+          <View style={styles.handle} />
+          <View style={styles.header}>
+            <Text style={styles.title}>{copy.title}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="닫기"
+              hitSlop={spacing[8]}
+              onPress={close}
+              style={styles.closeButton}
+            >
+              <Text style={styles.closeLabel}>×</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.description}>{getDescription(mode, removedTrackName)}</Text>
+          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+            {tracks.map((track) => {
+              const isSelected = track.trackId === draftTrackId;
+              return (
+                <Pressable
+                  key={track.trackId}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isSelected }}
+                  onPress={() => setDraftTrackId(track.trackId)}
+                  style={[styles.row, isSelected && styles.selectedRow]}
+                >
+                  <Image
+                    source={
+                      isSelected
+                        ? require('@/assets/icons/choice-on.svg')
+                        : require('@/assets/icons/choice-off.svg')
+                    }
+                    style={styles.radio}
+                  />
+                  <View style={styles.rowCopy}>
+                    <Text style={styles.rowName}>{getTrackName(track)}</Text>
+                    <Text style={styles.rowSummary}>{getTrackRowSummary(track)}</Text>
+                  </View>
+                  {track.trackId === recommendedTrackId ? (
+                    <Text style={styles.recommended}>추천</Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <Button
+            label={copy.button}
+            size="medium"
+            isDisabled={isConfirmDisabled}
+            onPress={() => draftTrackId && onConfirm(draftTrackId)}
+          />
+        </>
+      )}
+    </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-  },
   sheet: {
     position: 'absolute',
     left: 0,
