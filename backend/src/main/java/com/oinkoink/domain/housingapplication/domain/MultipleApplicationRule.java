@@ -26,7 +26,13 @@ public final class MultipleApplicationRule {
     /** 날짜는 확정된 날짜만 전달한다. 미정·개별 안내·시작점 충돌은 null이다. */
     public record Restriction(Set<String> codes, List<String> productKeys, boolean validated,
         boolean conflict, @Nullable LocalDate announcement, @Nullable LocalDate waitlistEnd,
-        List<String> evidenceClauseIds) { }
+        List<String> evidenceClauseIds, boolean documentEndRelease, boolean regionalScope) {
+        public Restriction(Set<String> codes, List<String> productKeys, boolean validated,
+            boolean conflict, @Nullable LocalDate announcement, @Nullable LocalDate waitlistEnd,
+            List<String> evidenceClauseIds) {
+            this(codes, productKeys, validated, conflict, announcement, waitlistEnd, evidenceClauseIds, false, false);
+        }
+    }
 
     /** 근거는 새 공고가 아닌 기존 신청 공고의 조항이다. 빈 결과는 제한 없음의 확정이 아니다. */
     public record Guidance(String restrictionCode, Label label, String message, String sourceNoticeId,
@@ -48,7 +54,8 @@ public final class MultipleApplicationRule {
         LocalDate end = hold ? restriction.waitlistEnd() : restriction.announcement();
         if (end != null && today.isAfter(end)) {
             String message = hold ? "예비자 지위가 끝났을 수 있어요 · 상태 등록"
-                : "발표가 났을 수 있어요 · 결과 등록";
+                : restriction.documentEndRelease() ? "서류제출 기간이 끝났을 수 있어요 · 상태 등록"
+                    : "발표가 났을 수 있어요 · 결과 등록";
             return List.of(new Guidance(code, Label.STATUS_CHECK, message, noticeId,
                 restriction.evidenceClauseIds()));
         }
@@ -58,10 +65,11 @@ public final class MultipleApplicationRule {
                 noticeId, restriction.evidenceClauseIds()));
         }
         boolean future = !hold && !record.submitted() && procedure != Procedure.DOCS_AT_APPLY;
+        String event = restriction.documentEndRelease() ? "서류제출 종료" : "발표";
         String until = hold ? "계약하거나 지위가 끝날 때까지"
-            : (end == null ? "발표 때까지" : MONTH_DAY.format(end) + " 발표까지");
+            : (end == null ? event + " 때까지" : MONTH_DAY.format(end) + " " + event + "까지");
         String message;
-        if (restriction.conflict()) {
+        if (restriction.conflict() || restriction.regionalScope()) {
             message = record.title() + (future ? "에 서류를 내면 " : " 공고 규정에 따라 ")
                 + until + " 이 공고의 신청이 제한될 수 있어요";
         } else if (future) {

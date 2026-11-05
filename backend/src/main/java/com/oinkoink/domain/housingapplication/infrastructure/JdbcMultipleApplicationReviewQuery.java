@@ -42,7 +42,8 @@ public class JdbcMultipleApplicationReviewQuery implements MultipleApplicationRe
         }
         return jdbc.sql("""
             select a.housing_application_record_id, a.current_status, n.service_notice_id,
-                   coalesce(v.payload_json->>'title', n.title) as title,
+                   coalesce(v.payload_json->>'title', n.title) as title, m.supply_type_name,
+                   loc.province_name,
                    coalesce(v.payload_json->>'product_key', m.supply_type_key) as product,
                    v.notice_version_id, v.source_notice_version_id, v.rule_revision,
                    v.payload_json->>'schedule_pattern' as procedure,
@@ -57,6 +58,15 @@ public class JdbcMultipleApplicationReviewQuery implements MultipleApplicationRe
                 and r.rule_revision=v.rule_revision and r.published_at is not null
             left join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
             left join housing.housing_application_category c on c.apply_track_id=a.apply_track_id
+            left join lateral (
+                select case when count(distinct region.province_name)=1
+                    and bool_and(coalesce(link.region_scope='REGIONAL', false))
+                    then min(region.province_name) end as province_name
+                from housing.recruitment_unit unit
+                left join housing.recruitment_unit_region link on link.recruit_unit_id=unit.recruit_unit_id
+                left join housing.region region on region.region_code=link.region_code
+                where unit.notice_version_id=v.notice_version_id and unit.rule_revision=v.rule_revision
+            ) loc on true
             where a.member_id=:member and a.housing_application_record_id in (:ids)
                 and a.registration_kind='LINKED' and not a.is_completed and a.termination_reason is null
                 and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
@@ -81,7 +91,8 @@ public class JdbcMultipleApplicationReviewQuery implements MultipleApplicationRe
         long version = rs.getLong("notice_version_id");
         int revision = rs.getInt("rule_revision");
         var record = new MultipleApplicationRule.Record(rs.getString("service_notice_id"),
-            rs.getString("title"), rs.getString("product"), ApplicationStatus.valueOf(rs.getString("current_status")),
+            shortName(rs.getString("title"), rs.getString("province_name"), rs.getString("supply_type_name")),
+            rs.getString("product"), ApplicationStatus.valueOf(rs.getString("current_status")),
             false, null, rs.getBoolean("submitted"));
         List<DatedEvent> schedule = findSchedule(version, revision, rs.getString("track"));
         JsonNode supporting = mapper.readTree(rs.getString("supporting_objects_json"));
@@ -100,13 +111,16 @@ public class JdbcMultipleApplicationReviewQuery implements MultipleApplicationRe
             """).param("version", version).param("revision", revision).query((rs, row) -> {
                 JsonNode payload = mapper.readTree(rs.getString("payload_json"));
                 String restrictionId = rs.getString("source_duplicate_restriction_id");
+                boolean documentEnd = hasDocumentEndRelease(payload);
                 var rule = new MultipleApplicationRule.Restriction(
                     Set.copyOf(strings(mapper.readTree(rs.getString("restriction_codes_json")))),
                     strings(mapper.readTree(rs.getString("same_type_supply_keys_json"))),
                     "PASSED".equals(payload.path("validation_status").asString("")),
                     payload.path("source_conflict").asBoolean(false),
-                    uniqueDate(schedule, "WINNER_ANNOUNCE"), waitlistEnd(payload, supporting, schedule),
-                    findEvidence(version, revision, restrictionId));
+                    uniqueDate(schedule, documentEnd ? "DOC_SUBMIT" : "WINNER_ANNOUNCE", documentEnd),
+                    waitlistEnd(payload, supporting, schedule),
+                    findEvidence(version, revision, restrictionId), documentEnd,
+                    !payload.path("region_scope").asString("").isBlank());
                 return new SourceRestriction(restrictionId, rule);
             }).list();
     }
@@ -125,30 +139,51 @@ public class JdbcMultipleApplicationReviewQuery implements MultipleApplicationRe
 
     private List<DatedEvent> findSchedule(long version, int revision, @Nullable String track) {
         return jdbc.sql("""
-            select s.event, s.date_status, s.date_value
+            select s.event, s.date_status, s.date_value, s.end_date_value
             from housing.notice_schedule s
             left join housing.housing_application_category c on c.apply_track_id=s.apply_track_id
             where s.notice_version_id=:version and s.rule_revision=:revision
               and (s.apply_track_id is null or c.source_apply_track_id=:track)
             """).param("version", version).param("revision", revision).param("track", track)
             .query((rs, row) -> new DatedEvent(rs.getString("event"), rs.getString("date_status"),
-                rs.getObject("date_value", LocalDate.class))).list();
+                rs.getObject("date_value", LocalDate.class), rs.getObject("end_date_value", LocalDate.class))).list();
     }
 
     /** 서로 다른 날짜나 미정 일정이 섞이면 임의의 날짜를 선택하지 않는다. */
     private static @Nullable LocalDate uniqueDate(List<DatedEvent> schedule, String event) {
+        return uniqueDate(schedule, event, false);
+    }
+
+    private static @Nullable LocalDate uniqueDate(List<DatedEvent> schedule, String event, boolean useEnd) {
         Set<LocalDate> dates = new HashSet<>();
         for (var item : schedule) {
             if (!event.equals(item.event())) {
                 continue;
             }
-            LocalDate date = item.date();
+            LocalDate date = useEnd && item.endDate() != null ? item.endDate() : item.date();
             if (!"FIXED".equals(item.dateStatus()) || date == null) {
                 return null;
             }
             dates.add(date);
         }
         return dates.size() == 1 ? dates.iterator().next() : null;
+    }
+
+    private static boolean hasDocumentEndRelease(JsonNode payload) {
+        for (JsonNode release : payload.path("release_events")) {
+            if ("DOC_SUBMITTED".equals(release.path("restriction_code").asString(""))
+                && "DOC_SUBMIT_END".equals(release.path("event").asString(""))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String shortName(String title, @Nullable String province, @Nullable String supplyTypeName) {
+        if (province == null || province.isBlank() || supplyTypeName == null || supplyTypeName.isBlank()) {
+            return title;
+        }
+        return province + " " + supplyTypeName;
     }
 
     private static @Nullable LocalDate waitlistEnd(JsonNode restriction, JsonNode supporting,
@@ -200,5 +235,6 @@ public class JdbcMultipleApplicationReviewQuery implements MultipleApplicationRe
         return List.copyOf(values);
     }
 
-    private record DatedEvent(String event, String dateStatus, @Nullable LocalDate date) { }
+    private record DatedEvent(String event, String dateStatus, @Nullable LocalDate date,
+        @Nullable LocalDate endDate) { }
 }
