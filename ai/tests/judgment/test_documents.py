@@ -35,9 +35,10 @@ def jeju_sample() -> dict:
 
 
 # 카탈로그에는 사람별 장애·부모 수급 칸이 없어 이 조건은 판정 불가가 된다(-414 D1-2). 가점·서류
-# 동작을 보는 이 테스트는 그 조건을 시험용 칸 이름으로 바꾸고, 옛 칸(`alive` 등)을 읽는 세대범위
-# 구성원 조건은 뺀다(부모는 늘 세대에 든다)
-TEST_USER_FIELDS = {"is_disabled": "test_is_disabled"}
+# 동작을 보는 이 테스트는 본인 장애를 카탈로그 칸 `is_severely_disabled_employment_act`(중증장애인
+# 확인)로, 세대원 칸은 시험용 이름으로 바꾼다. 카탈로그에 없는 본인 칸은 확인 필요라(-392) 본인 칸은
+# 카탈로그 키여야 한다. 옛 칸(`alive` 등)을 읽는 세대범위 구성원 조건은 뺀다(부모는 늘 세대에 든다)
+TEST_USER_FIELDS = {"is_disabled": "is_severely_disabled_employment_act"}
 TEST_MEMBER_FIELDS = {
     "is_disabled": "test_is_disabled",
     "is_basic_livelihood": "test_is_basic_livelihood",
@@ -104,7 +105,7 @@ def test_jeju_default_documents() -> None:
         "DR-M08-02": ("REQUIRED", None, []),
         "DR-M08-03": ("REQUIRED", None, []),
         "DR-M08-04": ("CHECK_NEEDED", "INFO_MISSING", ["subscription_payment_count"]),
-        "DR-M08-05": ("CHECK_NEEDED", "INFO_MISSING", ["test_is_disabled"]),
+        "DR-M08-05": ("CHECK_NEEDED", "INFO_MISSING", ["is_severely_disabled_employment_act"]),
     }
     assert not any(i.preview or i.member_id for i in documents.items)
 
@@ -116,7 +117,8 @@ def test_points_proof_document_follows_points_result() -> None:
     sample = jeju_sample()
 
     scored = run_documents(
-        sample, facts={"subscription_payment_count": 30, "test_is_disabled": True}
+        sample,
+        facts={"subscription_payment_count": 30, "is_severely_disabled_employment_act": True},
     )
     not_met = run_documents(sample, facts={"subscription_payment_count": 3})
     unknown = run_documents(sample)
@@ -140,7 +142,6 @@ def test_household_member_condition() -> None:
     """정답 3: 청년 전세임대. 부모 한 명이 수급자면 수급자 증명서가 필요하다."""
     sample = use_test_fields(copy.deepcopy(load_json(SAMPLE_DIR / "youth-jeonse.json")))
     case = copy.deepcopy(U4_01)
-    case["request"]["self_check_answers"] = {}
     # 세대범위에 본인도 들어서 본인 칸도 같은 이름으로 읽는다
     case["request"]["person"]["facts"]["test_is_basic_livelihood"] = False
     for member in case["request"]["person"]["members"]:
@@ -235,8 +236,10 @@ def test_doc_state_reads_other_document() -> None:
     }
     find_doc(sample, "DR-M08-03")["condition"] = depends_on_disability
 
-    disabled = decisions(run_documents(sample, facts={"test_is_disabled": True}))
-    not_disabled = decisions(run_documents(sample, facts={"test_is_disabled": False}))
+    disabled = decisions(run_documents(sample, facts={"is_severely_disabled_employment_act": True}))
+    not_disabled = decisions(
+        run_documents(sample, facts={"is_severely_disabled_employment_act": False})
+    )
     find_doc(sample, "DR-M08-05")["condition"] = {
         "cmp": "==",
         "left": {"doc_state": "DR-M08-03"},

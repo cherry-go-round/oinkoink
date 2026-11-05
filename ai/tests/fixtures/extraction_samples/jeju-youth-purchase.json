@@ -698,11 +698,11 @@
         "notice": "notice_date"
       },
       "effect": {
-        "kind": "ELIGIBLE"
+        "kind": "CANNOT_APPLY"
       },
       "grade": "REQUIRED",
       "method": "SELF_CHECK",
-      "self_check_question": "외국인이 아니거나, 재외국민 주민등록신고자입니까?",
+      "self_check_question": "외국인입니까? (재외국민으로 주민등록 신고를 한 사람은 해당하지 않습니다)",
       "certainty": "CONFIRMED",
       "fact_source": "USER_INPUT",
       "validation_status": "PASSED",

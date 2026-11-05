@@ -25,6 +25,7 @@ CASE_NAME = re.compile(r"U4-\d{2}R?|MT-\d{2}")
 # 경로·공고 대표를 고를 때의 순서(앞이 좋다). 같으면 높은 순위(작은 값)를 고른다
 RESULT_ORDER = ["ELIGIBLE", "NEEDS_INPUT", "NEEDS_REVIEW", "INELIGIBLE"]
 DECIDED = ("MET", "NOT_MET")
+BLOCKING = ("CANNOT_APPLY", "VOID")
 
 
 def load_json(path: Path) -> dict:
@@ -175,18 +176,25 @@ def test_case_conditions_match_rules(case: dict) -> None:
             if r.get("apply_track_id") in (None, t["apply_track_id"]) and r["grade"] == "REQUIRED"
         }
         assert {c["rule_id"] for c in t["conditions"]} == required
+        guide_ids = [g["rule_id"] for g in t.get("check_guides", [])]
         for c in t["conditions"]:
             rule = rules[c["rule_id"]]
             for key in ("scope_unit", "stage", "grade", "evidence_clause_ids", "conflict_group"):
                 assert c[key] == rule.get(key), (c["rule_id"], key)
-            assert c["counted"] == (rule["grade"] == "REQUIRED"), c["rule_id"]
+            # 재추출 전 막는 자가 확인 규칙은 직접 확인할 사항: 종합에서 빼고 check_guides에 싣는다
+            # (-392 D1·D7). 이 샘플들에는 결격 칼럼 규칙이 없다
+            direct = rule["method"] == "SELF_CHECK" and rule["effect"]["kind"] in BLOCKING
+            assert c["counted"] == (rule["grade"] == "REQUIRED" and not direct), c["rule_id"]
+            assert (c["rule_id"] in guide_ids) == direct, c["rule_id"]
+            if direct:
+                assert (c["result"], c["reasons"]) == ("NEEDS_REVIEW", ["DIRECT_CHECK"])
             if rule["validation_status"] == "UNRESOLVED":
                 assert c["result"] == "NEEDS_REVIEW", c["rule_id"]
                 assert set(rule["failure_reasons"]) <= set(c["reasons"]), c["rule_id"]
             if c["result"] in DECIDED:
                 assert not c["reasons"] and not c["missing_fields"], c["rule_id"]
-                if rule["method"] == "SELF_CHECK":
-                    assert "SELF_ANSWER" in c["tags"], c["rule_id"]
+                # 자가 확인 답은 없어졌다(-392). 자가 확인 규칙은 판정되지 않는다
+                assert rule["method"] != "SELF_CHECK", c["rule_id"]
             # 입력 기준 태그는 공적 자료로 확인할 사실을 사용자 입력으로 판정했을 때만(-270 Q3)
             input_based = (
                 c["result"] in DECIDED

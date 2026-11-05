@@ -21,7 +21,6 @@ ConditionResult = Literal["MET", "NOT_MET", "NEEDS_INPUT", "NEEDS_REVIEW", "NOT_
 OverallResult = Literal["ELIGIBLE", "INELIGIBLE", "NEEDS_INPUT", "NEEDS_REVIEW"]
 ReasonCode = Literal[
     "FIELD_MISSING",
-    "ANSWER_MISSING",
     "HISTORY_NOT_SET",
     "USER_UNKNOWN",
     "CLAUSE_CONFLICT",
@@ -34,11 +33,12 @@ ReasonCode = Literal[
     "SCHEMA_INVALID",
     "UNSUPPORTED",
     "EXTERNAL_DEPENDENCY",
+    # 결격 칼럼 규칙·재추출 전 막는 자가 확인 규칙: 계산하지 않고 직접 확인할 사항으로 낸다(-392)
+    "DIRECT_CHECK",
 ]
 # 대표 사유 우선순위: 사용자 쪽 > 공고 원문 쪽 > 시스템 쪽 (EVD-01)
 REASON_SIDE = {
     "FIELD_MISSING": 0,
-    "ANSWER_MISSING": 0,
     "HISTORY_NOT_SET": 0,
     "USER_UNKNOWN": 0,
     "CLAUSE_CONFLICT": 1,
@@ -49,9 +49,10 @@ REASON_SIDE = {
     "SCHEMA_INVALID": 2,
     "UNSUPPORTED": 2,
     "EXTERNAL_DEPENDENCY": 2,
+    "DIRECT_CHECK": 1,
 }
 # 임시 코드 (「0 용어·ID」에 코드가 생기면 바꾼다)
-Tag = Literal["INPUT_BASED", "ALL_CASES_SAME", "CONFLICT_SAME_RESULT", "SELF_ANSWER", "TODAY_APPLY"]
+Tag = Literal["INPUT_BASED", "ALL_CASES_SAME", "CONFLICT_SAME_RESULT", "TODAY_APPLY"]
 # 뒤 셋은 세대원 행(`member_household_person.relation`)의 카탈로그 관계 코드다(-414 D3). 세대범위를
 # 맞출 때는 HOUSEHOLD_MEMBER로 본다(`household.py`)
 MemberRelation = Literal[
@@ -120,6 +121,26 @@ class Person(Model):
     history: History
 
 
+class NoticeMemberAnswers(Model):
+    """이 공고에서 답한 세대원(자녀) 한 사람의 공고 전용 칸. `member_id`는 요청 세대원 id다."""
+
+    member_id: str
+    facts: dict[str, Any] = {}
+    unknown_fields: list[str] = []
+    not_applicable_fields: list[str] = []
+
+
+class NoticeAnswers(Model):
+    """이 공고에서 답한 공고 전용 칸(-392 D3). 사람 스냅샷(`Person`)과 같은 꼴이고, 이 공고를
+    판정할 때만 사람 스냅샷 위에 덮어 읽는다. 값 타입은 칸 타입 그대로다(불·정수·문자·날짜·목록).
+    저장은 회원·공고 버전·규칙 id별 답(-309)이고, 칸 이름으로 바꿔 싣는 것은 BE다."""
+
+    facts: dict[str, Any] = {}
+    unknown_fields: list[str] = []
+    not_applicable_fields: list[str] = []
+    members: list[NoticeMemberAnswers] = []
+
+
 class NoticeContext(Model):
     """공고별 칸. 상세 요청은 맨 위에, 묶음 요청은 items[] 안에 둔다."""
 
@@ -132,9 +153,8 @@ class NoticeContext(Model):
     points_selected: list[str] = []
     # 신청 선택값(주택형·모집단위·공급유형 등). 신청 순위는 키 "rank"로 보낸다(-270 C4)
     selected: dict[str, str] = {}
-    # {규칙 id: YES·NO·UNKNOWN}. YES = 질문 문장이 사실이다 = 규칙 조건이 참(233).
-    # 통과 여부는 엔진이 효과로 정한다("외국인입니까?"(CANNOT_APPLY)에 YES면 막힘)
-    self_check_answers: dict[str, str] = {}
+    # 이 공고의 공고 전용 칸 답(-392 D3). 자가 확인 답(`self_check_answers`)을 대신한다
+    notice_answers: NoticeAnswers = NoticeAnswers()
 
 
 class DetailRequest(NoticeContext):
@@ -284,13 +304,9 @@ class Condition(Model):
 class AskField(Model):
     order: int
     purpose: AskPurpose
-    kind: Literal["FIELD", "MEMBER_FIELD", "SELF_CHECK", "SELECTED", "HISTORY"]
+    kind: Literal["FIELD", "MEMBER_FIELD", "SELECTED", "HISTORY"]
     field: str | None = None
     member_id: str | None = None
-    rule_id: str | None = None
-    question: str | None = None
-    answer_type: Literal["YES_NO", "CHOICE"] | None = None
-    options: list[str] | None = None
     for_rule_ids: list[str] = []
     scope_unit: ScopeUnit | None = None
 
@@ -371,6 +387,25 @@ class Documents(Model):
     items: list[DocItem]
 
 
+class CheckColumn(Model):
+    key: str
+    # 카탈로그 이름(고정 이름, AI가 만든 문장이 아니다)
+    name: str
+
+
+class CheckGuide(Model):
+    """자동 판정에 넣지 않은 신청 제한 조건(-392). 결격 칼럼 규칙과, 재추출 전 막는 효과의
+    자가 확인 규칙(D1)이다. 종합에서 빠지고(counted false) 화면은 직접 확인할 사항으로 보인다.
+    안내 문장은 만들지 않는다(D2). 칼럼과 근거 조항만 낸다."""
+
+    rule_id: str
+    stage: str
+    scope_unit: ScopeUnit | None = None
+    # 결격 칼럼. 옛 자가 확인 규칙은 칼럼이 없어 비어 있다
+    columns: list[CheckColumn] = []
+    evidence_clause_ids: list[str] = Field(min_length=1)
+
+
 class Track(Model):
     apply_track_id: str
     identification: Identification
@@ -385,6 +420,7 @@ class Track(Model):
     rank: Rank | None = None
     points: Points | None = None
     documents: Documents | None = None
+    check_guides: list[CheckGuide] = []
 
 
 class Applies(Model):

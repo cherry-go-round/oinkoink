@@ -1,8 +1,9 @@
 """평가 실행기(171): 평가셋을 추출 결과 + 판정 엔진으로 채점하고 상품별 판정 개방 합격 여부를 낸다.
 
-입력은 평가셋 폴더(`ai/eval`의 `cases/`·`self_checks/`)와 추출 결과(`extraction-result.json`)다.
-채점 칸·지표는 232 평가셋, 자가 확인 답은 233, 합격 기준은 AI 평가 계획 v1.3 임시 합격선을
-171에서 다듬은 것이다(`ai/eval/README.md` "판정 개방" 절). 판정 엔진은 import만 한다.
+입력은 평가셋 폴더(`ai/eval`의 `cases/`)와 추출 결과(`extraction-result.json`)다.
+채점 칸·지표는 232 평가셋, 합격 기준은 AI 평가 계획 v1.3 임시 합격선을 171에서 다듬은 것이다
+(`ai/eval/README.md` "판정 개방" 절). 판정 엔진은 import만 한다. 자가 확인 답(233)은 -392에서
+없어졌다(자가 확인 규칙은 엔진이 직접 확인·확인 필요로 낸다).
 """
 
 from __future__ import annotations
@@ -17,7 +18,6 @@ from typing import Any
 from oinkoink_ai.judgment import ENGINE_VERSION, NoticeBundle, judge
 from oinkoink_ai.judgment.contract import DetailRequest, DetailResponse, Track
 from oinkoink_ai.schema import ExtractionResult
-from oinkoink_ai.schema.codes import JudgmentMethod
 
 # ai/eval (src/oinkoink_ai/evaluation/runner.py 기준). 이미지에는 없다(.dockerignore)
 DEFAULT_EVAL_DIR = Path(__file__).parents[3] / "eval"
@@ -40,14 +40,7 @@ def run_evaluation(
     """평가 한 번. 보고서(실행 id·공고 버전·상품별 지표와 합격 여부·케이스별 채점)를 돌려준다."""
     extractions = load_extractions(extraction_dir)
     cases = [c for c in list_cases(eval_dir) if product_key in (None, c["product_key"])]
-    rows = [
-        score_case(
-            case,
-            extractions.get(case["notice_version_id"]),
-            load_self_check_answers(eval_dir, case["notice_version_id"]),
-        )
-        for case in cases
-    ]
+    rows = [score_case(case, extractions.get(case["notice_version_id"])) for case in cases]
     stats = summarize_scores(cases, rows)
     products: dict[str, Any] = {}
     for key, counts in stats.items():
@@ -112,43 +105,6 @@ def list_cases(eval_dir: Path) -> list[dict[str, Any]]:
     ]
 
 
-def load_self_check_answers(eval_dir: Path, notice_version_id: str) -> dict[str, str]:
-    """사실대로 답 파일(233)의 {규칙 id: 답}. 파일이 없으면 답하지 않아 엔진이 물을 칸으로 낸다."""
-    path = eval_dir / "self_checks" / f"{notice_version_id}.json"
-    if not path.exists():
-        return {}
-    answers = json.loads(path.read_text(encoding="utf-8"))["answers"]
-    return {rule_id: item["answer"] for rule_id, item in answers.items()}
-
-
-def resolve_case_answers(case: dict[str, Any], extraction: ExtractionResult) -> dict[str, str]:
-    """케이스의 {topic_code: 답}을 자가 확인 규칙 id로 푼다(363). 공고 답 위에 덮어쓴다.
-
-    경로마다 복제되어 질문 문장이 같은 규칙에는 모두 적용한다. 맞는 규칙이 없거나 질문 문장이
-    다르면 평가셋을 고쳐야 하므로 처리 실패로 세지 않고 멈춘다.
-    """
-    resolved: dict[str, str] = {}
-    for topic, answer in (case.get("self_check_answers") or {}).items():
-        rules = [
-            rule
-            for rule in extraction.rule
-            if rule.method == JudgmentMethod.SELF_CHECK and _find_topic(rule) == topic
-        ]
-        where = f"{case['case_id']} topic {topic}"
-        if not rules:
-            raise ValueError(f"{where}: 맞는 자가 확인 규칙이 없다")
-        questions = sorted({(rule.self_check_question or "").strip() for rule in rules})
-        if len(questions) > 1:
-            raise ValueError(f"{where}: 질문 문장이 다른 규칙이 있다 {questions}")
-        resolved |= {rule.rule_id: answer for rule in rules}
-    return resolved
-
-
-def _find_topic(rule: Any) -> str:
-    """칸이 생기기 전에 저장한 규칙은 natural_key 마지막 조각이다."""
-    return rule.topic_code or rule.natural_key.rsplit("|", 1)[-1]
-
-
 def _describe_extraction(extraction: ExtractionResult) -> dict[str, Any]:
     return {
         "rule_count": len(extraction.rule),
@@ -159,22 +115,18 @@ def _describe_extraction(extraction: ExtractionResult) -> dict[str, Any]:
 # ---- 채점 --------------------------------------------------------------------
 
 
-def score_case(
-    case: dict[str, Any], extraction: ExtractionResult | None, answers: dict[str, str]
-) -> dict[str, Any]:
+def score_case(case: dict[str, Any], extraction: ExtractionResult | None) -> dict[str, Any]:
     """케이스 하나를 판정하고 정답 칸과 비교한다. 비교하지 않는 칸(None)은 건너뛴다."""
     row: dict[str, Any] = {"case_id": case["case_id"], "trap": case.get("trap"), "diffs": []}
     if extraction is None:
         row["failed"] = "추출 결과 없음"
         return row
-    case_answers = resolve_case_answers(case, extraction)
     request = DetailRequest.model_validate(
         {
             "request_id": f"eval-{case['case_id']}",
             "judge_date": case["judge_date"],
             "person": case["person"],
             "notice_version_id": case["notice_version_id"],
-            "self_check_answers": answers | case_answers,
         }
     )
     try:

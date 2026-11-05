@@ -34,9 +34,10 @@ def jeju_sample() -> dict:
 
 
 # 카탈로그에는 사람별 장애·부모 수급 칸이 없어 이 조건은 판정 불가가 된다(-414 D1-2). 가점·서류
-# 동작을 보는 이 테스트는 그 조건을 시험용 칸 이름으로 바꾸고, 옛 칸(`alive` 등)을 읽는 세대범위
-# 구성원 조건은 뺀다(부모는 늘 세대에 든다)
-TEST_USER_FIELDS = {"is_disabled": "test_is_disabled"}
+# 동작을 보는 이 테스트는 본인 장애를 카탈로그 칸 `is_severely_disabled_employment_act`(중증장애인
+# 확인)로, 세대원 칸은 시험용 이름으로 바꾼다. 카탈로그에 없는 본인 칸은 확인 필요라(-392) 본인 칸은
+# 카탈로그 키여야 한다. 옛 칸(`alive` 등)을 읽는 세대범위 구성원 조건은 뺀다(부모는 늘 세대에 든다)
+TEST_USER_FIELDS = {"is_disabled": "is_severely_disabled_employment_act"}
 TEST_MEMBER_FIELDS = {
     "is_disabled": "test_is_disabled",
     "is_basic_livelihood": "test_is_basic_livelihood",
@@ -91,7 +92,7 @@ def by_code(points: Points | None) -> dict[str, PointItem]:
     return {i.item_code: i for i in points.items}
 
 
-ALL_FACTS = {"subscription_payment_count": 30, "test_is_disabled": False}
+ALL_FACTS = {"subscription_payment_count": 30, "is_severely_disabled_employment_act": False}
 ALL_PARENTS = {"owns_house": False, "test_is_disabled": False}
 
 
@@ -138,7 +139,9 @@ def test_points_all_known() -> None:
 
 def test_points_missing_subscription_count_is_asked() -> None:
     """정답 2: 청약 납입 횟수를 모름(미입력) → ⑤ UNDETERMINED, 물을 칸 ④로 묻는다."""
-    points, track, response = run_points(facts={"test_is_disabled": False}, parents=ALL_PARENTS)
+    points, track, response = run_points(
+        facts={"is_severely_disabled_employment_act": False}, parents=ALL_PARENTS
+    )
     subscription = by_code(points)["POINTS_SUBSCRIPTION"]
 
     assert (subscription.state, subscription.points, subscription.max_points) == (
@@ -211,7 +214,7 @@ def test_points_exclusive_group_counts_only_the_highest() -> None:
     for rule in sample["rule"]:
         if rule.get("points_item") in ("POINTS_DISABLED_SELF", "POINTS_DISABLED_PARENT"):
             rule["points_exclusive_group"] = "③ 장애"
-    facts = ALL_FACTS | {"test_is_disabled": True}
+    facts = ALL_FACTS | {"is_severely_disabled_employment_act": True}
     parents = ALL_PARENTS | {"test_is_disabled": True}
     plain, _, _ = run_points(facts=facts, parents=parents)
     grouped, _, _ = run_points(sample=sample, facts=facts, parents=parents)
@@ -239,7 +242,7 @@ def test_points_max_combination_and_subtraction() -> None:
         "source_order": 999,
     }
     sample["rule"].append(penalty)
-    facts = ALL_FACTS | {"test_is_disabled": True}
+    facts = ALL_FACTS | {"is_severely_disabled_employment_act": True}
     points, _, _ = run_points(sample=sample, facts=facts, parents=ALL_PARENTS)
     penalty_item = by_code(points)["POINTS_PENALTY"]
 

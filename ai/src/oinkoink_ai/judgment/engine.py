@@ -25,11 +25,13 @@ from oinkoink_ai.judgment.combine import (
     list_track_recruit_unit_ids,
     pick_best_track_id,
 )
-from oinkoink_ai.judgment.context import JudgmentContext
+from oinkoink_ai.judgment.context import JudgmentContext, apply_notice_answers
 from oinkoink_ai.judgment.contract import (
     BaseDate,
     BatchItem,
     BatchRequest,
+    CheckColumn,
+    CheckGuide,
     DetailRequest,
     DetailResponse,
     Judged,
@@ -60,7 +62,7 @@ from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-ENGINE_VERSION = "0.5.1"
+ENGINE_VERSION = "0.6.0"
 
 
 @dataclass(frozen=True)
@@ -89,7 +91,8 @@ def judge(bundle: NoticeBundle, request: DetailRequest) -> DetailResponse:
         raise ValueError(f"{bundle.head.notice_version_id}: 아는 스키마 버전인데 추출 결과가 없다")
     # 옛 칸 이름 규칙을 카탈로그 이름으로 읽는다(-414 D1, 임시). 요청은 카탈로그 이름만 온다(-402)
     extraction = replace_legacy_rule_fields(bundle.extraction)
-    ctx = JudgmentContext.create(extraction, request)
+    # 이 공고의 공고 전용 답을 사람 스냅샷 위에 덮어 읽는다(-392 D3). 상세·묶음 모두 이 길이다
+    ctx = JudgmentContext.create(extraction, apply_notice_answers(request))
     track_ids = [t.apply_track_id for t in extraction.apply_track]
     # 이 공고 버전에 없는 경로 id면 지정 없음으로 계산한다(D30)
     my_track_id = request.my_apply_track_id if request.my_apply_track_id in track_ids else None
@@ -186,6 +189,7 @@ def _judge_track(ctx: JudgmentContext, apply_track: ApplyTrack) -> _TrackJudgmen
         rank=rank,
         points=points.points,
         documents=build_documents(ctx, track_id, result, points.points),
+        check_guides=_build_check_guides(evaluations),
     )
     # 판정 기준일(EVD-04)에는 가점 규칙의 기준일도 든다
     return _TrackJudgment(track, result, asks, evaluations + points.evaluations)
@@ -226,6 +230,23 @@ def _list_unit_results(
         UnitResult(recruit_unit_id=j.recruit_unit_id, result=j.result.result)
         for j in judgments
         if j.recruit_unit_id
+    ]
+
+
+def _build_check_guides(evaluations: list[RuleEvaluation]) -> list[CheckGuide]:
+    """직접 확인할 사항(-392). 결격 칼럼 규칙과 재추출 전 막는 자가 확인 규칙(D1), 원문 순서."""
+    guides = [e for e in evaluations if e.is_direct_check]
+    return [
+        CheckGuide(
+            rule_id=e.rule_id,
+            stage=e.rule.stage.value,
+            scope_unit=_to_contract_unit(e.rule.scope_unit),
+            columns=[
+                CheckColumn(key=c.key, name=c.name or c.key) for c in e.classification.columns
+            ],
+            evidence_clause_ids=list(e.rule.evidence_clause_ids),
+        )
+        for e in sorted(guides, key=lambda e: e.rule.source_order)
     ]
 
 

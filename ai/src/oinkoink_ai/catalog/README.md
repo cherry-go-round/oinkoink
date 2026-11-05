@@ -161,7 +161,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
    - 칼럼 추가·삭제·이름 변경: 가운데 자리
    - 속성만 변경: 끝자리
 3. `uv run python -m oinkoink_ai.catalog.export`로 BE 복사본을 다시 만들고 같이 커밋한다. `tests/catalog/test_column_catalog.py`가 둘이 다르면 실패한다. BE는 이 복사본으로 프로필 칼럼 명단(`ProfileCatalog`)을 만든다.
-4. 판정 엔진은 카탈로그 식별자로 사실값을 읽는다(-414). 판정에 영향을 주는 변경(이름·타입·선택지 코드)이면 `judgment/engine.py`의 `ENGINE_VERSION`과 BE 설정 `oinkoink.judgment.engine-version`을 같이 올린다. BE 판정 기록 재사용 키에 엔진 버전이 들어가므로 기존 기록 재사용이 풀린다.
+4. 판정 엔진은 카탈로그 식별자로 사실값을 읽고(-414), 규칙이 읽는 칸의 분류로 규칙을 가른다(-392, `judgment/classify.py`: 결격 = 직접 확인할 사항, 절차·기업 = 판정 제외, 검토 후보·카탈로그에 없는 칸 = 확인 필요). 판정에 영향을 주는 변경(이름·타입·선택지 코드·분류)이면 `judgment/engine.py`의 `ENGINE_VERSION`과 BE 설정 `oinkoink.judgment.engine-version`을 같이 올린다. BE 판정 기록 재사용 키에 엔진 버전이 들어가므로 기존 기록 재사용이 풀린다.
 5. 본인 표(`member_profile_*`)의 칼럼을 더하거나 이름·타입·표를 바꾸면 B1 DB 칼럼(-281 프로필 표)도 같은 MR에서 새 마이그레이션으로 맞춘다. BE는 서버가 켜질 때 복사본으로 명단을 만들므로, DB에 없는 칼럼이 명단에 있으면 BE `MemberProfileMigrationTest`가 실패한다.
 
 ## 버전 이력
