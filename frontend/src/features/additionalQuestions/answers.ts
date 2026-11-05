@@ -44,10 +44,6 @@ function getNotApplicableOption(field: QuestionField) {
   return field.options.find((option) => option.answerState === 'NOT_APPLICABLE');
 }
 
-function findRegionCode(fullName: string): string | null {
-  return regionEntries.find((entry) => entry.fullName === fullName)?.code ?? null;
-}
-
 function getDraftFromAnswer(
   question: AdditionalQuestion,
   answer: QuestionAnswer,
@@ -66,8 +62,6 @@ function getDraftFromAnswer(
   switch (question.inputType) {
     case 'DATE':
       return typeof answer.value === 'string' ? formatDotDate(answer.value) : undefined;
-    case 'REGION':
-      return typeof answer.value === 'string' ? findRegionCode(answer.value) : undefined;
     default:
       return answer.value;
   }
@@ -162,10 +156,7 @@ function getRegionValue(field: QuestionField, code: AnswerValue | undefined): st
   if (!entry) {
     return null;
   }
-  if (field.regionLevel === 'SIDO') {
-    return regionEntries.find((item) => item.code === entry.provinceCode)?.fullName ?? null;
-  }
-  return entry.fullName;
+  return field.regionLevel === 'SIDO' ? entry.provinceCode : entry.code;
 }
 
 function isNotApplicableValue(field: QuestionField, value: AnswerValue | undefined): boolean {

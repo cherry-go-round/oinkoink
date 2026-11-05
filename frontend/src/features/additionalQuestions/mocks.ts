@@ -25,6 +25,15 @@ const YOUTH_TRACKS = ['track-priority-youth', 'track-general-youth'];
 // 저장 실패 상태를 보기 위한 질문. 처음 저장만 실패한다.
 const FAILS_ONCE_QUESTION_ID = 'Q12-9';
 
+// 서버의 카드 순서(HouseholdMember.RELATION_ORDER)와 같다.
+const MEMBER_RELATION_ORDER = [
+  'PARENT',
+  'GRANDPARENT',
+  'SPOUSE_PARENT_OR_GRANDPARENT',
+  'GRANDCHILD',
+  'OTHER',
+];
+
 const SELF: QuestionSubject = { subjectId: 'SELF', relation: 'SELF', label: '본인', child: null };
 
 function createField(fieldKey: string, overrides: Partial<QuestionField> = {}): QuestionField {
@@ -418,6 +427,17 @@ function findFollowUpQuestion(
   return null;
 }
 
+/** 입구 카드 목록의 질문이면 서버처럼 남은 질문을 준다. 개발용 전체 질문은 처음 목록을 이어 묻도록 null이다. */
+function listRemainingQuestionIds(questionId: string): string[] | null {
+  const questions = listAllQuestions().map(applySavedAnswers);
+  if (!questions.some((question) => question.questionId === questionId)) {
+    return null;
+  }
+  return questions
+    .filter((question) => question.questionId !== questionId && isQuestionOpen(question, false))
+    .map((question) => question.questionId);
+}
+
 export function saveMockAnswer(questionId: string, body: SaveAnswerRequest): SaveAnswerResponse {
   if (questionId === FAILS_ONCE_QUESTION_ID && !hasFailedOnce) {
     hasFailedOnce = true;
@@ -429,6 +449,7 @@ export function saveMockAnswer(questionId: string, body: SaveAnswerRequest): Sav
   return {
     savedQuestionId: questionId,
     followUpQuestion: findFollowUpQuestion(findCatalogQuestion(questionId), body),
+    remainingQuestionIds: listRemainingQuestionIds(questionId),
   };
 }
 
@@ -437,19 +458,35 @@ function getMemberFields(body: HouseholdMemberRequest) {
     relation: body.relation,
     birthDate: body.birthDate,
     isResidentTogether: body.isResidentTogether,
-    isComplete: body.birthDate.value !== null && body.isResidentTogether.value !== null,
+    isComplete: true,
   };
 }
 
+function compareMembers(left: HouseholdMember, right: HouseholdMember): number {
+  return (
+    MEMBER_RELATION_ORDER.indexOf(left.relation) - MEMBER_RELATION_ORDER.indexOf(right.relation) ||
+    Number(left.origin === 'MANUAL') - Number(right.origin === 'MANUAL')
+  );
+}
+
+/** 서버처럼 관계 순서, 온보딩 카드, 따로 사는 가족 순서로 세우고 번호를 다시 매긴다. */
 function relabelMembers(nextMembers: HouseholdMember[]): HouseholdMember[] {
   const counts = new Map<string, number>();
-  return nextMembers.map((member) => {
+  return [...nextMembers].sort(compareMembers).map((member) => {
     const ordinal = (counts.get(member.relation) ?? 0) + 1;
     counts.set(member.relation, ordinal);
     const relationLabel =
-      member.relation === 'OTHER' ? '가족' : MEMBER_RELATION_LABELS[member.relation];
+      member.relation === 'OTHER' ? '그 외 사람' : MEMBER_RELATION_LABELS[member.relation];
     return { ...member, ordinal, label: `${relationLabel} ${ordinal}` };
   });
+}
+
+function getMockMember(memberId: string): HouseholdMember {
+  const member = members.find((candidate) => candidate.memberId === memberId);
+  if (!member) {
+    throw new ApiError(404, 'MEMBER_NOT_FOUND', '세대원을 찾지 못했습니다.');
+  }
+  return member;
 }
 
 export function addMockHouseholdMember(body: HouseholdMemberRequest): HouseholdMembersResponse {
@@ -470,13 +507,19 @@ export function updateMockHouseholdMember(
   memberId: string,
   body: HouseholdMemberRequest,
 ): HouseholdMembersResponse {
-  members = members.map((member) =>
-    member.memberId === memberId ? { ...member, ...getMemberFields(body) } : member,
+  getMockMember(memberId);
+  members = relabelMembers(
+    members.map((member) =>
+      member.memberId === memberId ? { ...member, ...getMemberFields(body) } : member,
+    ),
   );
   return { members };
 }
 
 export function deleteMockHouseholdMember(memberId: string): HouseholdMembersResponse {
+  if (!getMockMember(memberId).deletable) {
+    throw new ApiError(409, 'MEMBER_NOT_DELETABLE', '온보딩에서 입력한 세대원은 지울 수 없습니다.');
+  }
   members = relabelMembers(members.filter((member) => member.memberId !== memberId));
   return { members };
 }

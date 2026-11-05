@@ -38,7 +38,9 @@ export function AdditionalQuestionEntryCard({
             <Text style={styles.rowName} numberOfLines={1}>
               {question.label}
             </Text>
-            <Text style={styles.rowTag}>{PURPOSE_TAGS[question.purpose]}</Text>
+            {question.purpose ? (
+              <Text style={styles.rowTag}>{PURPOSE_TAGS[question.purpose]}</Text>
+            ) : null}
           </View>
         ))}
       </View>

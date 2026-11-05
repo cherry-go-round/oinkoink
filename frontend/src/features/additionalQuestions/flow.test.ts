@@ -16,6 +16,35 @@ function createQuestion(
 }
 
 describe('moveToNextQuestion', () => {
+  it('다시 판정해 남은 질문만 이어 묻는다', () => {
+    const queue = createQuestionQueue(['Q1', 'Q2', 'Q3'].map((id) => createQuestion(id)));
+
+    const next = moveToNextQuestion(queue, null, ['Q3']);
+
+    expect(next?.questions.map((question) => question.questionId)).toEqual(['Q1', 'Q3']);
+    expect(next && getCurrentQuestion(next).questionId).toBe('Q3');
+  });
+
+  it('남은 질문이 비어 있으면 끝낸다', () => {
+    const queue = createQuestionQueue(['Q1', 'Q2'].map((id) => createQuestion(id)));
+
+    expect(moveToNextQuestion(queue, null, [])).toBeNull();
+  });
+
+  it('남은 질문 목록에 없어도 뒤 질문은 이어 묻는다', () => {
+    const queue = createQuestionQueue(['Q1', 'Q2'].map((id) => createQuestion(id)));
+
+    const next = moveToNextQuestion(queue, createQuestion('Q1-1'), []);
+
+    expect(next?.questions.map((question) => question.questionId)).toEqual(['Q1', 'Q1-1']);
+  });
+
+  it('판정하지 못해 null이면 처음 목록을 이어 묻는다', () => {
+    const queue = createQuestionQueue(['Q1', 'Q2'].map((id) => createQuestion(id)));
+
+    expect(moveToNextQuestion(queue, null, null)?.questions).toHaveLength(2);
+  });
+
   it('뒤 질문이 없으면 다음 질문으로 간다', () => {
     const queue = createQuestionQueue([createQuestion('Q1'), createQuestion('Q2')]);
 
