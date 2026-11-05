@@ -54,6 +54,7 @@ DB 마이그레이션과 의존성 변경은 없다. FE 코드는 고치지 않�
 | `.\gradlew.bat compileTestJava checkstyleMain checkstyleTest` 구현 후 | 오류 출력 없음 |
 | `.\gradlew.bat build` | 성공. 테스트 989개 통과, 실패·건너뜀 0. NullAway·Checkstyle·`DependencyRulesTest` 포함 |
 | `.\gradlew.bat test --tests "*MultipleApplication*" --tests "*OpenApiDocumentationTest"` 예시 문자열 수정 후 | 결과 파일 기준 실패 0 |
+| `.gradlew.bat build` `cda1231` rebase 후 | 성공. 테스트 1062개 통과, 실패·건너뜀 0 |
 | `git diff --check` | 문제 없음 |
 
 - 티켓 시나리오는 `MultipleApplicationNoticeIntegrationTest` 9개가 Testcontainers PostgreSQL에서 검증한다. 제출 전/후·미선정·예비·발표일 경과(KST 경계)·정정 날짜·다건 권한·동일 유형·홈 연결·실패 시 카드 유지를 포함한다.
@@ -72,9 +73,9 @@ DB 마이그레이션과 의존성 변경은 없다. FE 코드는 고치지 않�
 | 계약·회귀 | 7 | B14·B15 `message` 없음, A8 근거 열림, B2·B3 회귀, 없는 기록 404, OpenAPI |
 | 대조 오류 | 4 | 제한 테이블을 임시로 숨겨 B15·B14 500, B1 200과 카드 유지·안내 `null`, 복구 후 정상 |
 
-- curl의 공고·제한 조항·상태는 픽스처 값이다. 예비자 유지기간 경과는 curl에서 재현하지 않았고 단위·통합 테스트로 확인했다. curl은 rebase 전 코드 기준이다.
+- curl의 공고·제한 조항·상태는 픽스처 값이다. 예비자 유지기간 경과는 curl에서 재현하지 않았고 단위·통합 테스트로 확인했다.
 - FE 코드를 바꾸지 않아 FE 검사는 생략했다.
-- 최신 기준 브랜치 반영 여부: 미반영. `origin/develop`이 분기점보다 32커밋 앞서 있다. 미커밋 변경에 임시 커밋을 만들지 않고 커밋 승인 후 rebase한다. develop의 `OpenApiDocumentationTest` 경로 수가 43이므로 rebase 때 44로 맞춘다. 충돌 예상 파일은 이 테스트, API 명세, ADR 목록이다. 위 검사는 rebase 전 결과다.
+- 최신 기준 브랜치 반영 여부: `origin/develop` `cda1231`로 rebase했다. 충돌은 `OpenApiDocumentationTest` 경로 수(48)와 ADR 목록이었다. 빌드와 달리 curl 46건은 rebase 전 코드 기준이다.
 
 ## 5. 남은 것·위험
 
@@ -85,4 +86,4 @@ DB 마이그레이션과 의존성 변경은 없다. FE 코드는 고치지 않�
 - API 명세 원본 Notion 반영 담당은 377과 같이 미정이다.
 - 메인 체크아웃의 미커밋 `docs/api/S15P31A303-375-frontend-handoff.md`에 "376 연결 전이어서 null"과 `{ "message": "..." }` 설명이 남아 있다. 사용자 파일이라 고치지 않았다.
 - `schedule_pattern` 미추출로 `DOCS_AT_APPLY` 예외가 적용되지 않을 수 있는 188의 데이터 한계는 그대로다.
-- 전달 상태: 미커밋·미push·MR 미생성.
+- 전달 상태: 로컬 커밋 후 push·MR 생성. 리뷰·머지 전이다.
