@@ -27,6 +27,10 @@ domain/
 
 ## 계층별 위치
 
+`housingapplication`의 중복신청 공통 대조(-188)는 `MultipleApplicationRule`(순수 규칙),
+`MultipleApplicationReviewService`(공개 application 계약), `JdbcMultipleApplicationReviewQuery`(본인 기록·현재 공개 조항 조회)로 구성한다.
+카드·공고 상세 HTTP API 연결은 376·377에서 한다. [계약과 데이터 한계](../../../../../../../docs/api/S15P31A303-188-duplicate-application-contract.md)를 참고한다.
+
 - Controller·HTTP 입력 검증은 `presentation`에 둔다.
 - 업무 실행 순서와 공개 사용 사례는 `application`에 둔다. 현재 판정 모듈의 결과 DTO는 `application/dto/response`, 화면용 조립 코드는 application 협력 클래스로 제공한다.
 - 애그리거트·Entity·VO는 내부 `domain` 계층에 둔다. JPA 매핑 유지 등 적용 예외는 AGENTS를 따른다.
