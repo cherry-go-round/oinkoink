@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
  *     <tr><td>type</td><td>{@code value.type}. STRING·ENUM은 TEXT, ENUM_LIST는 CODES, MAP은 COUNTS</td></tr>
  *     <tr><td>step</td><td>절 {@code n/8}이면 n, 그 밖은 0</td></tr>
  *     <tr><td>skippable</td><td>{@code skip}이 NOT_ALLOWED일 때만 false. 2절처럼 없으면 true</td></tr>
- *     <tr><td>codes</td><td>ENUM_LIST의 {@code value.options}. 없으면 빈 목록(검사하지 않음)</td></tr>
+ *     <tr><td>codes</td><td>ENUM·ENUM_LIST의 {@code value.options}. 없으면 빈 목록(검사하지 않음)</td></tr>
  *     <tr><td>hasAsOf</td><td>{@code as_of_date}</td></tr>
  * </table>
  */
@@ -63,6 +64,9 @@ public final class ColumnCatalogFileReader {
         "ENUM", ProfileValueType.TEXT,
         "ENUM_LIST", ProfileValueType.CODES,
         "MAP", ProfileValueType.COUNTS);
+
+    /** 선택지({@code value.options})를 허용 코드로 읽는 카탈로그 타입 */
+    private static final Set<String> CODE_TYPES = Set.of("ENUM", "ENUM_LIST");
 
     private static final JsonMapper MAPPER = JsonMapper.builder()
         .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
@@ -138,7 +142,8 @@ public final class ColumnCatalogFileReader {
         if (type == null) {
             throw invalid(key, "모르는 타입 " + value.type());
         }
-        List<String> codes = type == ProfileValueType.CODES && value.options() != null
+        // 코드 하나(ENUM)는 TEXT로 저장하지만 허용 코드는 같이 읽는다(-447). 자유 글자(STRING)는 선택지가 없다
+        List<String> codes = CODE_TYPES.contains(value.type()) && value.options() != null
             ? List.copyOf(value.options())
             : List.of();
         return new ProfileField(
@@ -198,7 +203,7 @@ public final class ColumnCatalogFileReader {
     }
 
     /**
-     * @param options ENUM·ENUM_LIST 코드. 확정 전이면 없다
+     * @param options ENUM·ENUM_LIST 코드. 선택지를 아직 정하지 못했으면 없다. 화면 문구({@code option_labels})는 읽지 않는다
      */
     record ValueSpec(String type, @Nullable List<String> options) {
     }

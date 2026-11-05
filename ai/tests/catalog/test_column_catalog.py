@@ -19,7 +19,7 @@ from oinkoink_ai.catalog.models import AnswerState, Comparison, StorageTable, Va
 def test_catalog_loads_without_problems() -> None:
     catalog = get_column_catalog()
 
-    assert catalog.catalog_version == "1.0.1"
+    assert catalog.catalog_version == "1.0.2"
     assert len(catalog.columns) == 200
 
 
@@ -50,8 +50,10 @@ def test_storage_counts_match_b1() -> None:
 
 
 def test_review_candidates_follow_profile_tables() -> None:
-    # 확정본 2-4 후보 7개는 -281이 member_profile_extra에 저장한다. 타입은 -281 마이그레이션과 같다
-    columns = [c for c in get_column_catalog().columns if c.section == "2-4"]
+    # 확정본 2-4 후보 7개는 묻지 않는 검토 후보다(-447에서 -446의 ON_DEMAND 이동을 되돌림).
+    # -281이 member_profile_extra에 칼럼을 만들었으므로 저장 위치·타입은 마이그레이션과 같게 남긴다
+    catalog = get_column_catalog()
+    columns = [c for c in catalog.columns if c.section == "2-4"]
 
     assert {c.key: c.value.type for c in columns} == {
         "rent_to_income_ratio": ValueType.DECIMAL,
@@ -63,9 +65,13 @@ def test_review_candidates_follow_profile_tables() -> None:
         "household_real_estate_value": ValueType.LONG,
     }
     for column in columns:
-        assert column.category == Category.ON_DEMAND
+        assert column.category == Category.REVIEW_CANDIDATE
         assert column.storage.table == StorageTable.MEMBER_PROFILE_EXTRA
         assert column.storage.column == column.key
+    # 필요할 때 받는 정보는 2-1·2-2·2-3의 83개다
+    assert len(catalog.list_columns(Category.ON_DEMAND)) == 83
+    # 묻지 않으므로 선택지를 정하지 않는다(초안은 -447 결과 문서)
+    assert catalog.get_column("parents_family_status").value.options is None
 
 
 def test_onboarding_conditions_follow_catalog_text() -> None:
@@ -120,10 +126,79 @@ def test_onboarding_derived_columns_have_inputs() -> None:
     }
 
 
+ONBOARDING_CODE_COLUMNS = {
+    "co_registered_relations",
+    "welfare_qualifications",
+    "registered_disabled_relations",
+}
+# 선택지 구분을 정할 공고문 내용이 개발 DB 9건·저장소 표본에 없어 비워 둔 코드 칼럼(-447 결과 문서)
+EMPTY_OPTIONS = {
+    "national_merit_mpva_rank",
+    "non_housing_residence_type",
+    "vulnerable_housing_type",
+    "long_jeonse_minus_exception",
+    "joblink_identity_type",
+    "redevelopment_priority_rank",
+}
+
+
+def test_code_column_options_have_labels() -> None:
+    code_columns = [
+        c
+        for c in get_column_catalog().columns
+        if c.value and c.value.type in (ValueType.ENUM, ValueType.ENUM_LIST)
+    ]
+    # 묻는 2절·공고 전용 코드 칼럼. 검토 후보 parents_family_status는 묻지 않아 빠진다
+    asked = (Category.ON_DEMAND, Category.NOTICE_SPECIFIC)
+    drafts = [c for c in code_columns if c.category in asked]
+
+    assert len(drafts) == 18
+    assert {c.key for c in code_columns} - {c.key for c in drafts} == ONBOARDING_CODE_COLUMNS | {
+        "parents_family_status"
+    }
+    for column in drafts:
+        # 초안은 확인 전이라 값 형식이 제안값이다
+        assert "value" in column.unconfirmed, column.key
+        if column.value.options:
+            assert tuple(column.value.option_labels) == column.value.options, column.key
+    assert {c.key for c in drafts if not c.value.options} == EMPTY_OPTIONS
+
+
+def test_none_answer_is_answered() -> None:
+    # 「해당 없음」은 대상은 있고 해당 속성이 없다는 답이라 ANSWERED다(-270 D5, -447).
+    # 하나 고르는 칼럼은 코드 NONE, 여러 개 고르는 칼럼은 빈 목록 특수 답으로 둔다
+    catalog = get_column_catalog()
+    single = {
+        c.key for c in catalog.columns if c.value and c.value.options and "NONE" in c.value.options
+    }
+
+    assert single == {
+        "rental_move_reason",
+        "national_merit_injury_grade",
+        "minor_head_exception_type",
+        "long_term_care_grade",
+    }
+    for key in single:
+        column = catalog.get_column(key)
+        assert column.value.type == ValueType.ENUM
+        assert column.value.option_labels["NONE"] == "해당 없음"
+    none_answer = catalog.get_column("parents_recipient_status").special_answers[0]
+    assert (none_answer.label, none_answer.value, none_answer.state) == (
+        "해당 없음",
+        (),
+        AnswerState.ANSWERED,
+    )
+
+
 def test_proposals_are_marked_unconfirmed() -> None:
-    # 확정본에 타입이 없는 2절·공고 전용 칼럼은 값 형식이 제안값이다
+    # 확정본에 타입이 없는 2절·공고 전용 칼럼은 값 형식이 제안값이다(2-4 검토 후보는 -281 DB 타입)
+    proposed_categories = (
+        Category.ON_DEMAND,
+        Category.REVIEW_CANDIDATE,
+        Category.NOTICE_SPECIFIC,
+    )
     for column in get_column_catalog().columns:
-        proposed = column.category in (Category.ON_DEMAND, Category.NOTICE_SPECIFIC)
+        proposed = column.category in proposed_categories
         assert ("value" in column.unconfirmed) == proposed, column.key
 
 
@@ -164,6 +239,25 @@ def _find(columns: list[dict[str, Any]], key: str) -> dict[str, Any]:
                 storage={"table": "member_profile_basic", "column": "nationality_status"}
             ),
             "저장 위치가 있다",
+        ),
+        (
+            lambda cs: _find(cs, "disability_severity")["value"].update(
+                options=["SEVERE", "not_severe"],
+                option_labels={"SEVERE": "심한", "not_severe": "심하지 않은"},
+            ),
+            "대문자 SNAKE_CASE",
+        ),
+        (
+            lambda cs: _find(cs, "disability_severity")["value"].update(
+                option_labels={"SEVERE": "장애의 정도가 심한 장애인"}
+            ),
+            "선택지 문구의 키",
+        ),
+        (
+            lambda cs: _find(cs, "parents_recipient_status")["special_answers"][0].update(
+                value=["NONE"]
+            ),
+            "선택지에 없다",
         ),
     ],
 )

@@ -1,6 +1,6 @@
 {
   "generated_from": "ai/src/oinkoink_ai/catalog/column_catalog.json",
-  "catalog_version": "1.0.1",
+  "catalog_version": "1.0.2",
   "source": "노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본(온보딩 8단계 최종안 v2)",
   "columns": [
     {
@@ -960,7 +960,15 @@
       "group": "장애·학업·취업",
       "subject": "SELF",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "SEVERE",
+          "NOT_SEVERE"
+        ],
+        "option_labels": {
+          "SEVERE": "장애의 정도가 심한 장애인",
+          "NOT_SEVERE": "장애의 정도가 심하지 않은 장애인"
+        }
       },
       "storage": {
         "table": "member_profile_extra",
@@ -978,7 +986,19 @@
       "group": "장애·학업·취업",
       "subject": "SPOUSE",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "INTELLECTUAL",
+          "MENTAL",
+          "SEVERE_BRAIN_LESION",
+          "OTHER"
+        ],
+        "option_labels": {
+          "INTELLECTUAL": "지적장애",
+          "MENTAL": "정신장애",
+          "SEVERE_BRAIN_LESION": "장애의 정도가 심한 뇌병변장애",
+          "OTHER": "그 밖의 장애"
+        }
       },
       "storage": {
         "table": "member_profile_extra",
@@ -1053,14 +1073,32 @@
       "group": "부모",
       "subject": "PARENT",
       "value": {
-        "type": "ENUM_LIST"
+        "type": "ENUM_LIST",
+        "options": [
+          "RECIPIENT",
+          "NEAR_POOR",
+          "SINGLE_PARENT"
+        ],
+        "option_labels": {
+          "RECIPIENT": "수급자",
+          "NEAR_POOR": "차상위계층",
+          "SINGLE_PARENT": "지원대상 한부모가족"
+        }
       },
       "storage": {
         "table": "member_profile_extra",
         "column": "parents_recipient_status"
       },
+      "special_answers": [
+        {
+          "label": "해당 없음",
+          "value": [],
+          "state": "ANSWERED"
+        }
+      ],
       "unconfirmed": [
-        "value"
+        "value",
+        "special_answers"
       ]
     },
     {
@@ -1071,7 +1109,19 @@
       "group": "부모",
       "subject": "PARENT",
       "value": {
-        "type": "ENUM_LIST"
+        "type": "ENUM_LIST",
+        "options": [
+          "LIVELIHOOD",
+          "MEDICAL",
+          "HOUSING",
+          "EDUCATION"
+        ],
+        "option_labels": {
+          "LIVELIHOOD": "생계급여",
+          "MEDICAL": "의료급여",
+          "HOUSING": "주거급여",
+          "EDUCATION": "교육급여"
+        }
       },
       "storage": {
         "table": "member_profile_extra",
@@ -1258,7 +1308,19 @@
       "group": "청약통장",
       "subject": "SELF",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "COMPREHENSIVE_SAVINGS",
+          "SUBSCRIPTION_SAVINGS",
+          "SUBSCRIPTION_DEPOSIT",
+          "SUBSCRIPTION_INSTALLMENT"
+        ],
+        "option_labels": {
+          "COMPREHENSIVE_SAVINGS": "주택청약종합저축",
+          "SUBSCRIPTION_SAVINGS": "청약저축",
+          "SUBSCRIPTION_DEPOSIT": "청약예금",
+          "SUBSCRIPTION_INSTALLMENT": "청약부금"
+        }
       },
       "storage": {
         "table": "member_profile_extra",
@@ -1373,7 +1435,25 @@
       "group": "보훈",
       "subject": "SELF",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "NATIONAL_MERIT",
+          "VETERANS_COMPENSATION",
+          "MAY_18_MERIT",
+          "SPECIAL_MISSION_MERIT",
+          "MILITARY_POLICE_EQUIVALENT",
+          "WAR_VETERAN",
+          "AGENT_ORANGE"
+        ],
+        "option_labels": {
+          "NATIONAL_MERIT": "국가유공자",
+          "VETERANS_COMPENSATION": "보훈보상대상자",
+          "MAY_18_MERIT": "5·18민주유공자",
+          "SPECIAL_MISSION_MERIT": "특수임무유공자",
+          "MILITARY_POLICE_EQUIVALENT": "국가유공자에 준하는 군경",
+          "WAR_VETERAN": "참전유공자",
+          "AGENT_ORANGE": "고엽제후유의증환자"
+        }
       },
       "storage": {
         "table": "member_profile_checklist",
@@ -1397,7 +1477,27 @@
       "group": "보훈",
       "subject": "SELF",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "GRADE_1",
+          "GRADE_2",
+          "GRADE_3",
+          "GRADE_4",
+          "GRADE_5",
+          "GRADE_6",
+          "GRADE_7",
+          "NONE"
+        ],
+        "option_labels": {
+          "GRADE_1": "상이 1급",
+          "GRADE_2": "상이 2급",
+          "GRADE_3": "상이 3급",
+          "GRADE_4": "상이 4급",
+          "GRADE_5": "상이 5급",
+          "GRADE_6": "상이 6급",
+          "GRADE_7": "상이 7급",
+          "NONE": "해당 없음"
+        }
       },
       "storage": {
         "table": "member_profile_checklist",
@@ -1746,7 +1846,19 @@
       "group": "시설 퇴소·아동 보호",
       "subject": "SELF",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "HAS_CHILD",
+          "SUPPORTS_SIBLINGS",
+          "FOREIGN_PARENT_SINGLE_PARENT",
+          "NONE"
+        ],
+        "option_labels": {
+          "HAS_CHILD": "자녀가 있는 미성년 세대주",
+          "SUPPORTS_SIBLINGS": "직계존속의 사망·실종선고·행방불명 등으로 형제자매를 부양하는 미성년 세대주",
+          "FOREIGN_PARENT_SINGLE_PARENT": "부 또는 모가 외국인인 한부모가족의 미성년 자녀(내국인) 세대주",
+          "NONE": "해당 없음"
+        }
       },
       "storage": {
         "table": "member_profile_checklist",
@@ -2233,7 +2345,25 @@
       "group": "장애·돌봄·기타",
       "subject": "SELF",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "GRADE_1",
+          "GRADE_2",
+          "GRADE_3",
+          "GRADE_4",
+          "GRADE_5",
+          "COGNITIVE_SUPPORT",
+          "NONE"
+        ],
+        "option_labels": {
+          "GRADE_1": "1등급",
+          "GRADE_2": "2등급",
+          "GRADE_3": "3등급",
+          "GRADE_4": "4등급",
+          "GRADE_5": "5등급",
+          "COGNITIVE_SUPPORT": "인지지원등급",
+          "NONE": "해당 없음"
+        }
       },
       "storage": {
         "table": "member_profile_checklist",
@@ -2391,7 +2521,21 @@
       "section": "2-3",
       "subject": "SELF",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "CHILDBIRTH",
+          "ELDERLY_PARENT_SUPPORT",
+          "HOUSEHOLD_MEMBER_DEATH",
+          "OTHER_HOUSEHOLD_CHANGE",
+          "NONE"
+        ],
+        "option_labels": {
+          "CHILDBIRTH": "출산",
+          "ELDERLY_PARENT_SUPPORT": "노부모 부양",
+          "HOUSEHOLD_MEMBER_DEATH": "가구원 사망",
+          "OTHER_HOUSEHOLD_CHANGE": "그 밖의 사유로 가구원 수가 바뀜",
+          "NONE": "해당 없음"
+        }
       },
       "storage": {
         "table": "member_profile_extra",
@@ -2425,7 +2569,27 @@
       "section": "2-3",
       "subject": "SELF",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "UNIVERSITY",
+          "JUNIOR_COLLEGE",
+          "TECHNICAL_SCHOOL",
+          "POLYTECHNIC",
+          "REMOTE_UNIVERSITY",
+          "CORPORATE_UNIVERSITY",
+          "GRADUATE_SCHOOL",
+          "CREDIT_BANK"
+        ],
+        "option_labels": {
+          "UNIVERSITY": "대학(산업대학·교육대학·기술대학 포함)",
+          "JUNIOR_COLLEGE": "전문대학",
+          "TECHNICAL_SCHOOL": "전공대학(평생교육법 고등기술학교)",
+          "POLYTECHNIC": "기능대학",
+          "REMOTE_UNIVERSITY": "원격대학(방송통신대학·사이버대학 등)",
+          "CORPORATE_UNIVERSITY": "사내대학",
+          "GRADUATE_SCHOOL": "대학원·대학원대학",
+          "CREDIT_BANK": "학점은행제"
+        }
       },
       "storage": {
         "table": "member_profile_extra",
@@ -2448,7 +2612,35 @@
       "section": "2-3",
       "subject": "SELF",
       "value": {
-        "type": "ENUM"
+        "type": "ENUM",
+        "options": [
+          "HIGH_SCHOOL",
+          "UNIVERSITY",
+          "JUNIOR_COLLEGE",
+          "TECHNICAL_SCHOOL",
+          "POLYTECHNIC",
+          "REMOTE_UNIVERSITY",
+          "CORPORATE_UNIVERSITY",
+          "GRADUATE_SCHOOL",
+          "CREDIT_BANK",
+          "FOREIGN_UNIVERSITY",
+          "FOREIGN_HIGH_SCHOOL",
+          "MIDDLE_SCHOOL"
+        ],
+        "option_labels": {
+          "HIGH_SCHOOL": "고등학교·고등기술학교(방송통신·특수·대안학교, 고졸 검정고시 포함)",
+          "UNIVERSITY": "대학(산업대학·교육대학·기술대학 포함)",
+          "JUNIOR_COLLEGE": "전문대학",
+          "TECHNICAL_SCHOOL": "전공대학(평생교육법 고등기술학교)",
+          "POLYTECHNIC": "기능대학",
+          "REMOTE_UNIVERSITY": "원격대학(방송통신대학·사이버대학 등)",
+          "CORPORATE_UNIVERSITY": "사내대학",
+          "GRADUATE_SCHOOL": "대학원·대학원대학",
+          "CREDIT_BANK": "학점은행제",
+          "FOREIGN_UNIVERSITY": "해외 대학",
+          "FOREIGN_HIGH_SCHOOL": "해외 고등학교",
+          "MIDDLE_SCHOOL": "중학교"
+        }
       },
       "storage": {
         "table": "member_profile_extra",
@@ -2490,7 +2682,7 @@
     {
       "key": "rent_to_income_ratio",
       "name": "소득 대비 임차료 비율",
-      "category": "ON_DEMAND",
+      "category": "REVIEW_CANDIDATE",
       "section": "2-4",
       "subject": "SELF",
       "value": {
@@ -2500,7 +2692,7 @@
         "table": "member_profile_extra",
         "column": "rent_to_income_ratio"
       },
-      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
       "unconfirmed": [
         "value"
       ]
@@ -2508,7 +2700,7 @@
     {
       "key": "dependent_siblings",
       "name": "같은 등본의 형제·자매",
-      "category": "ON_DEMAND",
+      "category": "REVIEW_CANDIDATE",
       "section": "2-4",
       "subject": "HOUSEHOLD_MEMBER",
       "value": {
@@ -2519,7 +2711,7 @@
         "table": "member_profile_extra",
         "column": "dependent_siblings"
       },
-      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
       "unconfirmed": [
         "value"
       ]
@@ -2527,7 +2719,7 @@
     {
       "key": "household_income_recognized_amount",
       "name": "세대 소득인정액",
-      "category": "ON_DEMAND",
+      "category": "REVIEW_CANDIDATE",
       "section": "2-4",
       "subject": "HOUSEHOLD_MEMBER",
       "value": {
@@ -2538,7 +2730,7 @@
         "table": "member_profile_extra",
         "column": "household_income_recognized_amount"
       },
-      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
       "unconfirmed": [
         "value"
       ]
@@ -2546,7 +2738,7 @@
     {
       "key": "income_work_period",
       "name": "소득 있는 업무 종사기간",
-      "category": "ON_DEMAND",
+      "category": "REVIEW_CANDIDATE",
       "section": "2-4",
       "subject": "SELF",
       "value": {
@@ -2557,7 +2749,7 @@
         "table": "member_profile_extra",
         "column": "income_work_period"
       },
-      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
       "unconfirmed": [
         "value"
       ]
@@ -2565,7 +2757,7 @@
     {
       "key": "parents_family_status",
       "name": "부모 생존·혼인 관계",
-      "category": "ON_DEMAND",
+      "category": "REVIEW_CANDIDATE",
       "section": "2-4",
       "subject": "PARENT",
       "value": {
@@ -2575,7 +2767,7 @@
         "table": "member_profile_extra",
         "column": "parents_family_status"
       },
-      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
       "unconfirmed": [
         "value"
       ]
@@ -2583,7 +2775,7 @@
     {
       "key": "is_private_rental_lessee",
       "name": "민간임대 전·월세 임차 여부",
-      "category": "ON_DEMAND",
+      "category": "REVIEW_CANDIDATE",
       "section": "2-4",
       "subject": "SELF",
       "value": {
@@ -2593,7 +2785,7 @@
         "table": "member_profile_extra",
         "column": "is_private_rental_lessee"
       },
-      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
       "unconfirmed": [
         "value"
       ]
@@ -2601,7 +2793,7 @@
     {
       "key": "household_real_estate_value",
       "name": "세대 부동산가액",
-      "category": "ON_DEMAND",
+      "category": "REVIEW_CANDIDATE",
       "section": "2-4",
       "subject": "HOUSEHOLD_MEMBER",
       "value": {
@@ -2612,7 +2804,7 @@
         "table": "member_profile_extra",
         "column": "household_real_estate_value"
       },
-      "note": "확정본은 2-4 검토 후보. -281이 확정으로 보고 member_profile_extra에 저장해 필요할 때 받는 정보로 옮김",
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
       "unconfirmed": [
         "value"
       ]

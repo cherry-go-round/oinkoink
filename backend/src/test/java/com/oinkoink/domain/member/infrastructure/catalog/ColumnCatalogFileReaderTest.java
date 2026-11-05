@@ -56,8 +56,15 @@ class ColumnCatalogFileReaderTest {
             "SPOUSE", "CHILD", "PARENT", "GRANDPARENT", "SPOUSE_PARENT_OR_GRANDPARENT", "GRANDCHILD", "OTHER");
         assertThat(catalog.getField("welfare_qualifications").codes()).hasSize(7);
         assertThat(catalog.getField("registered_disabled_relations").codes()).hasSize(7);
-        // 선택지가 확정되지 않은 코드 칼럼은 아직 검사하지 않는다(-447)
-        assertThat(catalog.getField("parents_recipient_status").codes()).isEmpty();
+        // 2절 선택지 초안(-447): 목록은 CODES, 코드 하나(ENUM)는 TEXT로 저장하면서 허용 코드를 같이 읽는다
+        assertThat(catalog.getField("parents_recipient_status").codes())
+            .containsExactly("RECIPIENT", "NEAR_POOR", "SINGLE_PARENT");
+        ProfileField severity = catalog.getField("disability_severity");
+        assertThat(severity.type()).isEqualTo(ProfileValueType.TEXT);
+        assertThat(severity.codes()).containsExactly("SEVERE", "NOT_SEVERE");
+        // 선택지를 아직 정하지 못한 코드 칼럼과 자유 글자(STRING)는 검사하지 않는다
+        assertThat(catalog.getField("vulnerable_housing_type").codes()).isEmpty();
+        assertThat(catalog.getField("residence_sido").codes()).isEmpty();
 
         assertThat(catalog.findFields().stream().filter(ProfileField::hasAsOf).map(ProfileField::key)).containsExactly(
             "spouse_monthly_income", "applicant_monthly_income", "applicant_total_assets", "applicant_car_value");

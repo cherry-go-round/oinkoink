@@ -175,7 +175,8 @@ public final class OnboardingProfile {
             case INTEGER -> ProfileAnswer.answered(requireNonNegative(key, requireType(key, value, Integer.class)));
             case DECIMAL -> ProfileAnswer.answered(
                 requireNonNegative(key, requireType(key, value, BigDecimal.class)).stripTrailingZeros());
-            case TEXT -> ProfileAnswer.answered(requireText(key, requireType(key, value, String.class)));
+            case TEXT -> ProfileAnswer.answered(
+                requireAllowedCode(field, requireText(key, requireType(key, value, String.class))));
             case CODES -> normalizeCodes(field, value);
             case COUNTS -> normalizeCounts(key, value);
         };
@@ -186,8 +187,8 @@ public final class OnboardingProfile {
         List<?> raw = requireType(field.key(), value, List.class);
         List<String> codes = new ArrayList<>();
         for (Object item : raw) {
-            if (!(item instanceof String code) || (!field.codes().isEmpty() && !field.codes().contains(code))) {
-                throw InvalidProfileAnswerException.invalid("허용하지 않는 코드입니다: " + field.key() + "=" + item);
+            if (!(item instanceof String code) || !field.allowsCode(code)) {
+                throw notAllowedCode(field, item);
             }
             if (!codes.contains(code)) {
                 codes.add(code);
@@ -340,6 +341,18 @@ public final class OnboardingProfile {
             throw InvalidProfileAnswerException.invalid("1~128자로 입력해 주세요: " + key);
         }
         return text;
+    }
+
+    // 코드 하나짜리(카탈로그 ENUM)는 허용 코드가 있으면 그중 하나여야 한다. 자유 글자(STRING)는 허용 코드가 없다
+    private static String requireAllowedCode(ProfileField field, String text) {
+        if (!field.allowsCode(text)) {
+            throw notAllowedCode(field, text);
+        }
+        return text;
+    }
+
+    private static InvalidProfileAnswerException notAllowedCode(ProfileField field, Object code) {
+        return InvalidProfileAnswerException.invalid("허용하지 않는 코드입니다: " + field.key() + "=" + code);
     }
 
     private enum Visibility { SHOWN, HIDDEN, SKIPPED, PENDING }

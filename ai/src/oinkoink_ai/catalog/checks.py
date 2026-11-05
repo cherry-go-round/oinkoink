@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Iterator
 
@@ -20,7 +21,7 @@ from oinkoink_ai.catalog.models import (
 
 SECTIONS_BY_CATEGORY: dict[Category, frozenset[str]] = {
     Category.ONBOARDING: frozenset(f"{n}/8" for n in range(1, 9)),
-    Category.ON_DEMAND: frozenset({"2-1", "2-2", "2-3", "2-4"}),
+    Category.ON_DEMAND: frozenset({"2-1", "2-2", "2-3"}),
     Category.REVIEW_CANDIDATE: frozenset({"2-4"}),
     Category.NOTICE_SPECIFIC: frozenset({"3"}),
     Category.DISQUALIFICATION: frozenset({"4"}),
@@ -32,6 +33,9 @@ SECTIONS_BY_CATEGORY: dict[Category, frozenset[str]] = {
 
 # 묻고 저장하는 분류. 이름·값 형식·대상·저장 위치가 있어야 한다
 ASKED_CATEGORIES = frozenset({Category.ONBOARDING, Category.ON_DEMAND, Category.NOTICE_SPECIFIC})
+# 저장 위치를 둘 수 있는 분류. 검토 후보(2-4)는 묻지 않지만
+# -281이 만든 DB 칼럼이 있어 위치를 남긴다(-447)
+STORED_CATEGORIES = ASKED_CATEGORIES | {Category.REVIEW_CANDIDATE}
 
 # 본인 1:1 표. 칼럼 이름 = key(B1 4.1)
 PROFILE_TABLES = frozenset(
@@ -47,6 +51,7 @@ CHILD_COLUMN_ALIASES = {"child_birth_date": "birth_date"}
 
 CHILD_PREFIX = "children[]."
 CODE_TYPES = frozenset({ValueType.ENUM, ValueType.ENUM_LIST})
+CODE_PATTERN = re.compile(r"[A-Z][A-Z0-9_]*")
 # unconfirmed에 적을 수 있는 속성. 식별·분류 칸은 확정본에서 온다
 UNCONFIRMABLE = frozenset(CatalogColumn.model_fields) - {"key", "category", "section"}
 
@@ -73,11 +78,12 @@ def _list_column_problems(column: CatalogColumn, by_key: dict[str, CatalogColumn
     for name in ("name", "value", "subject", "storage"):
         if asked and getattr(column, name) is None:
             problems.append(f"묻는 칼럼인데 {name}이 없다")
-    if not asked and column.storage is not None:
+    if column.category not in STORED_CATEGORIES and column.storage is not None:
         problems.append("묻지 않는 칼럼인데 저장 위치가 있다")
     if (column.question is not None or column.skip is not None) and not asked:
         problems.append("묻지 않는 칼럼인데 질문·넘어가기가 있다")
     problems += _list_value_problems(column)
+    problems += _list_option_problems(column)
     problems += _list_storage_problems(column)
     if column.shown_when is not None:
         problems += _list_condition_problems(column.shown_when, by_key)
@@ -101,6 +107,32 @@ def _list_value_problems(column: CatalogColumn) -> list[str]:
         problems.append("MAP 키는 MAP 칼럼에만, MAP 칼럼에는 반드시 둔다")
     if column.as_of_date and value.type != ValueType.LONG:
         problems.append("입력일 칼럼은 금액(LONG)에만 둔다")
+    return problems
+
+
+def _list_option_problems(column: CatalogColumn) -> list[str]:
+    """선택지 코드 모양과 문구 키. 코드는 DB 허용 값 CHECK와 공고 규칙 비교에 그대로 쓴다(-447)."""
+    value = column.value
+    options = value.options if value else None
+    problems: list[str] = []
+    if options is not None:
+        bad = [code for code in options if not CODE_PATTERN.fullmatch(code)]
+        if bad:
+            problems.append(f"선택지 코드는 대문자 SNAKE_CASE로 쓴다: {bad}")
+        if len(set(options)) != len(options):
+            problems.append("선택지 코드가 겹친다")
+    labels = value.option_labels if value else None
+    if labels is not None and tuple(labels) != options:
+        problems.append("선택지 문구의 키는 선택지 코드와 같은 순서로 둔다")
+    if value is not None and value.type in CODE_TYPES:
+        # 특수 답(「해당 없음」 = 빈 목록 등)도 저장 값이라 허용 코드 안에 있어야 한다
+        for answer in column.special_answers:
+            if answer.value is None:
+                continue
+            codes = answer.value if isinstance(answer.value, tuple) else (answer.value,)
+            unknown = sorted({str(code) for code in codes} - set(options or ()))
+            if unknown:
+                problems.append(f"특수 답 「{answer.label}」의 코드 {unknown}가 선택지에 없다")
     return problems
 
 
