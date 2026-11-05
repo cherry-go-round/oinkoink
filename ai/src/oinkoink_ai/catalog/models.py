@@ -96,6 +96,9 @@ class ValueSpec(CatalogModel):
     # 코드 → 화면 문구. 키는 options와 같은 순서다. 온보딩 3개는 문구가 FE에 있어 비어 있다
     option_labels: dict[str, str] | None = None
     map_keys: tuple[str, ...] | None = None  # MAP 키
+    # LIST 항목 하나의 칸 → 타입(공고 전용 기간 목록 등, -454).
+    # 사람 목록은 사람 행 칼럼이라 두지 않는다
+    item_fields: dict[str, ValueType] | None = None
 
 
 class StorageTable(StrEnum):
@@ -153,8 +156,12 @@ class AnswerState(StrEnum):
 
 class ConditionOp(StrEnum):
     EQ = "EQ"
+    GT = "GT"  # 숫자가 값보다 큼(6-1 소득 있음 = 월소득 > 0, -454)
     CONTAINS_ANY = "CONTAINS_ANY"  # 목록 칼럼에 값 중 하나라도 있음
     NOT_AFTER_TODAY = "NOT_AFTER_TODAY"  # 날짜가 오늘이거나 그 전(출생한 자녀)
+    # 지역 칼럼이 판정 중인 공고의 지역과 같음. value는 SIDO·SIGUNGU(비교 단계, -454).
+    # 거르는 구현은 -309
+    EQ_NOTICE_REGION = "EQ_NOTICE_REGION"
 
 
 type ConditionValue = bool | int | str | tuple[str, ...]
@@ -215,10 +222,100 @@ class CatalogColumn(CatalogModel):
         return AUTO_JUDGMENT_BY_CATEGORY[self.category]
 
 
+class InputType(StrEnum):
+    """추가 질문 입력 형식(명세 A22 `inputType`). 칼럼 타입 대응은 `checks.INPUT_VALUE_TYPES`."""
+
+    DATE = "DATE"
+    NUMBER = "NUMBER"
+    YES_NO = "YES_NO"
+    SINGLE_CHOICE = "SINGLE_CHOICE"
+    MULTI_CHOICE = "MULTI_CHOICE"
+    REGION = "REGION"  # 시·도 뒤 시·군·구. 칸마다 지역 이름 문자열
+    LIST = "LIST"  # 사람·기간 카드 목록
+    AMOUNT = "AMOUNT"  # 원 단위 금액
+
+
+class QuestionTarget(StrEnum):
+    """질문 대상(명세 A22 `target`). 칼럼이 있으면 칼럼 `subject`와 같다. HOUSEHOLD는 세대 전체."""
+
+    SELF = "SELF"
+    SPOUSE = "SPOUSE"
+    PARENT = "PARENT"
+    CHILD = "CHILD"
+    HOUSEHOLD_MEMBER = "HOUSEHOLD_MEMBER"
+    HOUSEHOLD = "HOUSEHOLD"
+
+
+class SaveScope(StrEnum):
+    PROFILE = "PROFILE"  # 프로필·세대원에 저장해 다른 공고에서 다시 쓴다
+    NOTICE_ONLY = "NOTICE_ONLY"  # 그 공고 버전에만 쓴다(공고 전용 칼럼)
+
+
+class RegionLevel(StrEnum):
+    SIDO = "SIDO"
+    SIGUNGU = "SIGUNGU"
+
+
+class QuickValue(CatalogModel):
+    """칸 아래 빠른 값 칩(예: 「소득 없음」 = 0)."""
+
+    label: str
+    value: int
+
+
+class QuestionField(CatalogModel):
+    """질문 시트의 입력 칸 하나(명세 A22 `fields[]`). 선택지는 칼럼 `value.options`를 쓴다."""
+
+    key: str | None = None  # 칼럼 key. 칼럼 대기 질문(Q22)은 없다
+    label: str | None = None
+    unit: str | None = None  # 화면 단위(원·회·개월·일·순위)
+    placeholder: str | None = None
+    region_level: RegionLevel | None = None
+    quick_values: tuple[QuickValue, ...] = ()
+
+
+class QuestionGate(CatalogModel):
+    """선행 질문: 이 답이면 뒤 질문을 연다(명세 「선행 질문」)."""
+
+    opens_on: tuple[bool | str, ...] = Field(min_length=1)  # 예/아니오면 true, 선택이면 코드
+    dependents: tuple[str, ...] = Field(min_length=1)  # 뒤 질문 코드
+
+
+class CatalogQuestion(CatalogModel):
+    """추가 질문 하나(-454). Figma 프레임 코드가 질문 코드다.
+
+    사람별 질문은 API에서 `{코드}:{memberId}`로 조립한다.
+
+    - `field_keys`가 비어 있으면 칼럼 없는 선행 질문(…p, 저장하지 않음)이거나
+      칼럼 대기 질문(`pending`)이다
+    - 제목·이유의 `{공고 시·군}` 같은 자리는 BE가 실제 값으로 바꾼다(`checks.PLACEHOLDERS`)
+    """
+
+    code: str
+    field_keys: tuple[str, ...] = ()
+    label: str
+    title: str
+    separate_title: str | None = None  # 따로 사는 가족에게 한 분씩 물을 때의 제목(Q22)
+    reason: str
+    term_help: str | None = None
+    target: QuestionTarget
+    save_scope: SaveScope
+    allow_unknown: bool
+    check_guide: str | None = None  # 「어디서 확인하나요?」
+    input_type: InputType
+    fields: tuple[QuestionField, ...] = ()  # 비어 있으면 field_keys마다 기본 칸
+    pending_field: QuestionField | None = None  # 칼럼 대기 질문의 칸 속성(단위·빠른 값)
+    shown_when: Condition | None = None
+    gate: QuestionGate | None = None
+    gate_of: str | None = None  # 이 질문을 여는 선행 질문 코드
+    pending: str | None = None  # 칼럼이 아직 없어 내리지 않는 질문. 칼럼을 만들 티켓
+
+
 class ColumnCatalog(CatalogModel):
     catalog_version: str
     source: str
     columns: tuple[CatalogColumn, ...]
+    questions: tuple[CatalogQuestion, ...] = ()
 
     def get_column(self, key: str) -> CatalogColumn:
         """key로 칼럼 하나. 없으면 KeyError."""

@@ -130,6 +130,9 @@ class MemberProfileMigrationTest {
         assertThat(updated).as("「해당 없음」 빈 배열 + NOT_APPLICABLE").isEqualTo(1);
     }
 
+    private static final Set<String> PROPOSED_CODE_COLUMNS =
+        Set.of("non_housing_residence_type", "vulnerable_housing_type");
+
     @Test
     void codeColumnsAcceptOnlyCatalogCodes() {
         // 추가 정보·체크리스트 코드 칼럼은 카탈로그 선택지와 같은 허용 값 CHECK가 있다(-447)
@@ -139,6 +142,8 @@ class MemberProfileMigrationTest {
                 .param("id", memberId).update();
             catalog.findFields(section).stream().filter(field -> !field.codes().isEmpty()).forEach(codeFields::add);
         }
+        // 추가 질문 엑셀로 선택지를 제안한 두 칼럼(-454)은 값 확정 전이라 DB 허용 값 CHECK가 없다
+        codeFields.removeIf(field -> PROPOSED_CODE_COLUMNS.contains(field.key()));
         assertThat(codeFields).as("선택지를 확정한 코드 칼럼").hasSize(12);
 
         for (ProfileField field : codeFields) {

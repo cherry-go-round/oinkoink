@@ -60,6 +60,8 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `EQ` | 값이 같음 | 「3-1 = 네」 → `{"column": "is_married_or_engaged", "op": "EQ", "value": true}` |
 | `CONTAINS_ANY` | 목록 칼럼에 코드 하나라도 있음 | 「1-4-1에서 『그 외 사람』 말고 다른 관계를 하나 이상 선택」 |
 | `NOT_AFTER_TODAY` | 날짜가 오늘이거나 그 전 | 「출생한 자녀일 때만」 |
+| `GT` | 숫자가 값보다 큼(-454) | 「6-1 소득 있음」 → `{"column": "applicant_monthly_income", "op": "GT", "value": 0}` |
+| `EQ_NOTICE_REGION` | 지역 칼럼이 판정 중인 공고 지역과 같음. 값은 `SIDO`·`SIGUNGU`(-454) | 「온보딩 거주지가 공고 시·군과 같을 때」 → `{"column": "residence_sigungu", "op": "EQ_NOTICE_REGION", "value": "SIGUNGU"}` |
 
 조건이 맞지 않으면 그 칼럼은 `NOT_APPLICABLE`, 앞 질문을 넘어가면 `UNKNOWN`이다. 앞 답이 바뀔 때 후속 상태를 다시 계산하는 규칙은 B1 인계서 4.5. 구현은 온보딩이 -281 `OnboardingProfile`, 추가 정보·체크리스트가 S15P31A303-309다.
 
@@ -154,6 +156,19 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `is_private_rental_lessee` | `BOOL` | `boolean` |
 | `household_real_estate_value` | `LONG`(원) | `bigint` |
 
+## 추가 질문 (`questions[]`, -454)
+
+공고 판정에 정보가 더 필요할 때 묻는 추가 질문 113개다(명세 A22). 칼럼 목록 옆에 따로 두고 질문마다 `field_keys`로 칼럼을 가리킨다. 질문 하나에 칼럼 둘(시·도+시·군·구)이 있거나, 칼럼 없는 선행 질문이 있어서다.
+
+- 원본: 은진님 엑셀 「추가질문_화면_목록」(질문 ↔ 칼럼, 자리 표시자 제목, 표시 조건, 대상, 모름 허용, 저장 범위, 용어 설명)과 FE -201 `mockCatalog.json`(Figma `1133:3611` 최종 문구: 질문 코드, 짧은 이름, 이유 문구, 어디서 확인, 빠른 값, 선행 관계). 선택지는 칼럼 `value.options`·`option_labels`를 쓴다. 대응표와 두 원본이 다른 곳은 -454 결과 문서에 있다.
+- 질문 코드는 Figma 프레임 코드다(`Q06-1`, 선행은 `Q06-1p`). 사람별 질문 ID(`Q22-1:31`)는 API가 조립한다.
+- 개수: 칼럼 있는 질문 90, 칼럼 없는 선행 …p 9, 칼럼 대기 Q22 14(사람별 소득·자산·자동차·주택, `pending: S15P31A303-456`). 2-4 검토 후보 7개 질문은 없다(묻지 않음).
+- `input_type` ↔ 칼럼 타입: `DATE`↔DATE, `NUMBER`↔INT, `YES_NO`↔BOOL, `SINGLE_CHOICE`↔ENUM, `MULTI_CHOICE`↔ENUM_LIST, `REGION`↔STRING(시·도·시·군·구 이름), `LIST`↔LIST, `AMOUNT`↔LONG(`checks.INPUT_VALUE_TYPES`).
+- `shown_when`은 프로필만으로 판단되는 조건이다. 「판정에 필요할 때」처럼 공고 규칙이 정하는 조건은 적지 않는다(엔진이 물을 칸으로 낼 때만 나온다). 질문의 조건은 첫 칼럼의 노출 조건과 같다(검사).
+- 제목·이유의 자리 표시자는 `{공고 시·군}`·`{시·도}`·`{공고 지역}`·`{부모}`·`{세대원}`·`{판정 조건}`만 쓴다. BE가 실제 값으로 바꾼다.
+- 선행(`gate`): `opens_on`(예/아니오면 `true`, 선택이면 코드)과 `dependents`. 뒤 질문은 `gate_of`로 선행을 가리킨다. 칼럼 없는 …p는 저장하지 않는다.
+- 검사(`checks.list_question_problems`): 질문 코드 중복, 칼럼 존재·분류(ON_DEMAND·NOTICE_SPECIFIC만), 입력 형식 ↔ 타입, 고르기 질문의 선택지·문구, 저장 범위(공고 전용 ↔ `NOTICE_ONLY`), 대상(칼럼 `subject`), 지역 칸, 선행 짝, 표시 조건, 자리 표시자, 묻는 칼럼마다 질문이 있는지.
+
 ## 고치는 순서
 
 1. 노션 확정본이 바뀌면 `column_catalog.json`을 고친다.
@@ -171,6 +186,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | 1.0.0 | 확정본 200개를 데이터 파일로 옮김 | S15P31A303-413 |
 | 1.0.1 | 2-4 7개를 `ON_DEMAND`·`member_profile_extra`로 옮기고 `DECIMAL` 타입을 더함(속성 변경) | S15P31A303-446 |
 | 1.0.2 | 2절·공고 전용 코드 칼럼 12개에 선택지 초안·화면 문구를 넣고 `option_labels` 칸을 더함. 「해당 없음」을 `NONE` 코드·빈 목록 특수 답(`ANSWERED`)으로 둠. 2-4 7개를 검토 후보로 되돌림(저장 위치는 유지)(속성 변경) | S15P31A303-447 |
+| 1.1.0 | 추가 질문 113개(`questions[]`)를 더함. 노출 조건에 `GT`·`EQ_NOTICE_REGION`, LIST 항목 칸 `item_fields`를 더함. 질문 형식에 맞춰 `district_residence_periods`(LIST 기간 목록)·`national_merit_mpva_rank`(INT)·`long_jeonse_minus_exception`(BOOL) 타입을 바꾸고, 선택지가 없던 코드 칼럼 4개에 엑셀 선택지로 코드를 제안함(제안값). 질문 표시 조건을 칼럼 노출 조건에도 적음 | S15P31A303-454 |
 
 ## 계산 칼럼 처리
 

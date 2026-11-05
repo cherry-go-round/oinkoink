@@ -9,12 +9,16 @@ from collections.abc import Iterator
 from oinkoink_ai.catalog.models import (
     AllOf,
     CatalogColumn,
+    CatalogQuestion,
     Category,
     ColumnCatalog,
     Comparison,
     Condition,
     ConditionOp,
+    InputType,
     PersonType,
+    RegionLevel,
+    SaveScope,
     StorageTable,
     ValueType,
 )
@@ -50,6 +54,7 @@ PROFILE_TABLES = frozenset(
 CHILD_COLUMN_ALIASES = {"child_birth_date": "birth_date"}
 
 CHILD_PREFIX = "children[]."
+NUMBER_TYPES = frozenset({ValueType.INT, ValueType.LONG, ValueType.DECIMAL})
 CODE_TYPES = frozenset({ValueType.ENUM, ValueType.ENUM_LIST})
 CODE_PATTERN = re.compile(r"[A-Z][A-Z0-9_]*")
 # unconfirmed에 적을 수 있는 속성. 식별·분류 칸은 확정본에서 온다
@@ -62,6 +67,7 @@ def list_catalog_problems(catalog: ColumnCatalog) -> list[str]:
     by_key = {c.key: c for c in catalog.columns}
     for column in catalog.columns:
         problems += [f"{column.key}: {p}" for p in _list_column_problems(column, by_key)]
+    problems += list_question_problems(catalog)
     return problems
 
 
@@ -199,6 +205,14 @@ def _list_comparison_problems(comparison: Comparison, target: CatalogColumn) -> 
         if value_type == ValueType.BOOL and not isinstance(comparison.value, bool):
             return [f"{target.key}는 BOOL이라 EQ 값도 true·false여야 한다"]
         return []
+    if comparison.op == ConditionOp.GT:
+        if value_type not in NUMBER_TYPES or not isinstance(comparison.value, int):
+            return [f"GT는 숫자 칼럼과 정수 값에 쓴다({target.key})"]
+        return []
+    if comparison.op == ConditionOp.EQ_NOTICE_REGION:
+        if value_type != ValueType.STRING or comparison.value not in tuple(RegionLevel):
+            return [f"EQ_NOTICE_REGION은 지역 칼럼과 SIDO·SIGUNGU에 쓴다({target.key})"]
+        return []
     if comparison.op == ConditionOp.CONTAINS_ANY:
         options = target.value.options if target.value else None
         if value_type not in CODE_TYPES or not isinstance(comparison.value, tuple):
@@ -236,4 +250,164 @@ def _list_reference_problems(column: CatalogColumn, by_key: dict[str, CatalogCol
     unknown = set(column.unconfirmed) - UNCONFIRMABLE
     if unknown:
         problems.append(f"unconfirmed에 모르는 속성 {sorted(unknown)}")
+    return problems
+
+
+# ---- 추가 질문(-454) ----------------------------------------------------------------------------
+
+# 질문 입력 형식 → 받을 수 있는 칼럼 타입(명세 A23 「value 모양」)
+INPUT_VALUE_TYPES: dict[InputType, frozenset[ValueType]] = {
+    InputType.DATE: frozenset({ValueType.DATE}),
+    InputType.NUMBER: frozenset({ValueType.INT}),
+    InputType.YES_NO: frozenset({ValueType.BOOL}),
+    InputType.SINGLE_CHOICE: frozenset({ValueType.ENUM}),
+    InputType.MULTI_CHOICE: frozenset({ValueType.ENUM_LIST}),
+    InputType.REGION: frozenset({ValueType.STRING}),
+    InputType.LIST: frozenset({ValueType.LIST}),
+    InputType.AMOUNT: frozenset({ValueType.LONG}),
+}
+# 추가 질문으로 묻는 분류. 검토 후보(2-4)·결격·계산·절차·기업에는 질문이 없어야 한다
+QUESTIONED_CATEGORIES = frozenset({Category.ON_DEMAND, Category.NOTICE_SPECIFIC})
+# BE가 실제 값으로 바꾸는 자리(-454 티켓 20번)
+PLACEHOLDERS = frozenset(
+    {"{공고 시·군}", "{시·도}", "{공고 지역}", "{부모}", "{세대원}", "{판정 조건}"}
+)
+QUESTION_CODE_PATTERN = re.compile(r"Q\d{2}-\d{1,2}p?")
+PLACEHOLDER_PATTERN = re.compile(r"\{[^}]*\}")
+
+
+def list_question_problems(catalog: ColumnCatalog) -> list[str]:
+    """질문 사이·질문과 칼럼 사이 문제. 묻는 칼럼마다 질문이 있는지도 본다."""
+    by_key = {c.key: c for c in catalog.columns}
+    by_code = {q.code: q for q in catalog.questions}
+    counts = Counter(q.code for q in catalog.questions)
+    problems = [f"질문 {code}가 {n}번 나온다" for code, n in counts.items() if n > 1]
+    for question in catalog.questions:
+        problems += [
+            f"{question.code}: {p}" for p in _list_one_question_problems(question, by_key, by_code)
+        ]
+    if catalog.questions:
+        covered = {key for q in catalog.questions for key in q.field_keys}
+        problems += [
+            f"{c.key}: 묻는 칼럼인데 질문이 없다"
+            for c in catalog.columns
+            if c.category in QUESTIONED_CATEGORIES and c.key not in covered
+        ]
+    return problems
+
+
+def _list_one_question_problems(
+    question: CatalogQuestion,
+    by_key: dict[str, CatalogColumn],
+    by_code: dict[str, CatalogQuestion],
+) -> list[str]:
+    problems: list[str] = []
+    if not QUESTION_CODE_PATTERN.fullmatch(question.code):
+        problems.append("질문 코드는 Figma 프레임 코드 모양(Q06-1, Q06-1p)이다")
+    is_gate_frame = question.code.endswith("p")
+    if not question.field_keys and not is_gate_frame and question.pending is None:
+        problems.append("칼럼이 없는 질문은 선행(…p)이거나 칼럼 대기(pending)여야 한다")
+    if question.field_keys and (is_gate_frame or question.pending is not None):
+        problems.append("선행(…p)·칼럼 대기 질문에는 칼럼을 두지 않는다")
+    if is_gate_frame and question.gate is None:
+        problems.append("선행(…p) 질문인데 gate가 없다")
+    columns: list[CatalogColumn] = []
+    for key in question.field_keys:
+        column = by_key.get(key)
+        if column is None:
+            problems.append(f"칼럼 {key}가 카탈로그에 없다")
+        elif column.category not in QUESTIONED_CATEGORIES:
+            problems.append(f"칼럼 {key}는 {column.category}라 묻지 않는다")
+        else:
+            columns.append(column)
+    problems += _list_input_type_problems(question, columns)
+    problems += _list_question_scope_problems(question, columns)
+    problems += _list_field_problems(question)
+    problems += _list_gate_problems(question, by_code, columns)
+    if question.shown_when is not None:
+        problems += _list_condition_problems(question.shown_when, by_key)
+    # 질문 표시 조건과 첫 칼럼의 노출 조건은 같아야 한다.
+    # 둘째 칸 시·군·구는 시·도를 고른 뒤라 보지 않는다
+    if columns and question.gate_of is None and columns[0].shown_when != question.shown_when:
+        problems.append(f"표시 조건이 칼럼 {columns[0].key}의 노출 조건과 다르다")
+    for text in (question.title, question.reason, question.separate_title or ""):
+        unknown = set(PLACEHOLDER_PATTERN.findall(text)) - PLACEHOLDERS
+        if unknown:
+            problems.append(f"모르는 자리 표시자 {sorted(unknown)}")
+    return problems
+
+
+def _list_input_type_problems(question: CatalogQuestion, columns: list[CatalogColumn]) -> list[str]:
+    allowed = INPUT_VALUE_TYPES[question.input_type]
+    problems: list[str] = []
+    for column in columns:
+        value = column.value
+        if value is None or value.type not in allowed:
+            got = value.type if value else None
+            problems.append(f"입력 형식 {question.input_type}로 {column.key}({got})를 받을 수 없다")
+        elif question.input_type in (InputType.SINGLE_CHOICE, InputType.MULTI_CHOICE) and not (
+            value.options and value.option_labels
+        ):
+            problems.append(f"고르기 질문인데 {column.key}에 선택지·문구가 없다")
+    if len(columns) > 1 and question.input_type != InputType.REGION:
+        problems.append("칼럼 둘 이상은 지역(시·도+시·군·구) 질문만 받는다")
+    if question.code.endswith("p") and question.input_type != InputType.YES_NO:
+        problems.append("칼럼 없는 선행(…p)은 예/아니오다")
+    return problems
+
+
+def _list_question_scope_problems(
+    question: CatalogQuestion, columns: list[CatalogColumn]
+) -> list[str]:
+    problems: list[str] = []
+    for column in columns:
+        notice_only = column.category == Category.NOTICE_SPECIFIC
+        expected = SaveScope.NOTICE_ONLY if notice_only else SaveScope.PROFILE
+        if question.save_scope != expected:
+            problems.append(f"{column.key}는 저장 범위가 {expected}다")
+    if columns and columns[0].subject is not None and question.target != columns[0].subject:
+        problems.append(f"대상은 칼럼 subject({columns[0].subject})와 같다")
+    return problems
+
+
+def _list_field_problems(question: CatalogQuestion) -> list[str]:
+    if not question.fields:
+        return []
+    problems: list[str] = []
+    if tuple(f.key for f in question.fields) != question.field_keys:
+        problems.append("fields의 key는 field_keys와 같은 순서로 둔다")
+    for field in question.fields:
+        if (field.region_level is not None) != (question.input_type == InputType.REGION):
+            problems.append(
+                "지역 단계(region_level)는 지역 질문의 칸에만, 지역 질문 칸에는 반드시 둔다"
+            )
+    return problems
+
+
+def _list_gate_problems(
+    question: CatalogQuestion,
+    by_code: dict[str, CatalogQuestion],
+    columns: list[CatalogColumn],
+) -> list[str]:
+    problems: list[str] = []
+    gate = question.gate
+    if gate is not None:
+        for code in gate.dependents:
+            dependent = by_code.get(code)
+            if dependent is None:
+                problems.append(f"뒤 질문 {code}가 없다")
+            elif dependent.gate_of != question.code:
+                problems.append(f"뒤 질문 {code}의 gate_of가 {question.code}가 아니다")
+        if question.input_type == InputType.YES_NO:
+            if any(not isinstance(v, bool) for v in gate.opens_on):
+                problems.append("예/아니오 선행의 opens_on은 true·false다")
+        else:
+            value = columns[0].value if columns else None
+            unknown = {str(v) for v in gate.opens_on} - set(value.options or () if value else ())
+            if unknown:
+                problems.append(f"opens_on {sorted(unknown)}가 선택지에 없다")
+    if question.gate_of is not None:
+        opener = by_code.get(question.gate_of)
+        if opener is None or opener.gate is None or question.code not in opener.gate.dependents:
+            problems.append(f"선행 {question.gate_of}의 뒤 질문 목록에 없다")
     return problems
