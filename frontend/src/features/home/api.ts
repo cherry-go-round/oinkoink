@@ -16,7 +16,7 @@ import type {
   SchedulePoint,
 } from './types';
 
-/** A20 「내게 맞는 공고」 두 칸. regionCodes가 비면 전국. */
+/** A20 「내게 맞는 공고」 세 칸(접수 전·접수 중·접수 마감). regionCodes가 비면 전국. */
 export function getHomeNoticeCounts(regionCodes: string[]): Promise<AnnouncementSummary> {
   return requestApi<AnnouncementSummary>('GET', '/me/home/notice-counts', {
     query: { region: regionCodes },

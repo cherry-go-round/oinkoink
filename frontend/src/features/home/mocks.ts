@@ -11,7 +11,11 @@ import type { AnnouncementSummary, HomeApplicationsResponse, HomeScheduleRespons
 export const MOCK_TODAY: DateKey = '2026-10-28';
 
 /** A20 mock 응답. */
-export const mockNoticeCounts: AnnouncementSummary = { upcomingCount: 5, openCount: 12 };
+export const mockNoticeCounts: AnnouncementSummary = {
+  upcomingCount: 5,
+  openCount: 12,
+  closedCount: 3,
+};
 
 const MOCK_AS_OF = '2026-10-28T09:30:00+09:00';
 

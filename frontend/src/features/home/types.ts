@@ -41,6 +41,7 @@ export interface RegionOption {
 export interface AnnouncementSummary {
   upcomingCount: number; // 접수 예정(UPCOMING) → 화면 「접수 전」
   openCount: number; // 접수 중(OPEN)
+  closedCount: number; // 마감(CLOSED). 마감 후 30일 안의 공고만 센다 → 화면 「접수 마감」
 }
 
 /** 공고 일정 달력의 일정 하나. */
