@@ -282,6 +282,34 @@ def test_value_outside_options_becomes_unsupported(bundle) -> None:
     assert {r.method for r in converted.rules} == {JudgmentMethod.UNSUPPORTED}
 
 
+def _contains_rule(condition: dict):
+    return _rule(condition_json=json.dumps(condition), household_scope_key="")
+
+
+def test_contains_on_list_column_stays_engine(bundle) -> None:
+    good = {"contains": {"user": "recipient_benefit_types"}, "any_of": ["HOUSING"]}
+    converted = convert_extraction(_extraction(_contains_rule(good)), bundle, notice_version_id=NV)
+    assert not converted.failures
+    assert converted.rules[0].method == JudgmentMethod.ENGINE
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        {"contains": {"user": "recipient_benefit_types"}, "any_of": ["NO_CODE"]},
+        {"contains": {"user": "owns_house"}, "any_of": ["X"]},
+        {"cmp": "==", "left": {"user": "recipient_benefit_types"}, "right": {"const": "HOUSING"}},
+        {"in": {"user": "registered_disabled_relations"}, "set": ["SELF"]},
+    ],
+)
+def test_wrong_list_comparison_becomes_unsupported(bundle, condition: dict) -> None:
+    converted = convert_extraction(
+        _extraction(_contains_rule(condition)), bundle, notice_version_id=NV
+    )
+    assert [f.reason for f in converted.failures] == [UNKNOWN_COLUMN]
+    assert converted.rules[0].method == JudgmentMethod.UNSUPPORTED
+
+
 def test_self_check_output_becomes_unsupported(bundle) -> None:
     """자가 확인은 없앴다(-392). LLM이 그래도 내면 질문 없이 미등록이다."""
     rule = _rule(

@@ -23,6 +23,7 @@ from oinkoink_ai.extract.bundles import Bundle
 from oinkoink_ai.extract.columns import (
     COLUMN_OPTIONS,
     DERIVED_VALUES,
+    LIST_COLUMNS,
     MEMBER_COLUMNS,
     USER_COLUMNS,
 )
@@ -460,14 +461,20 @@ class _Converter:
 
 
 def _list_option_problems(node: dict[str, Any]) -> list[str]:
-    """코드 칸을 선택지 밖 값과 비교하는 식을 찾는다(cmp·in)."""
+    """코드 칸을 선택지 밖 값과 비교하는 식과 목록 칸을 잘못 비교하는 식을 찾는다."""
     if "cmp" in node:
         operand, values = node.get("left"), [(node.get("right") or {}).get("const")]
     elif "in" in node:
         operand, values = node.get("in"), node.get("set") or []
+    elif "contains" in node:
+        operand, values = node.get("contains"), node.get("any_of") or []
     else:
         return []
     name = operand.get("user") if isinstance(operand, dict) else None
+    if name in LIST_COLUMNS and "contains" not in node:
+        return [f"목록 칸 {name}은 contains로 비교한다 {_COLUMN_HINT}"]
+    if "contains" in node and name not in LIST_COLUMNS:
+        return [f"{name}은 목록 칸이 아니다 {_COLUMN_HINT}"]
     options = COLUMN_OPTIONS.get(name) if isinstance(name, str) else None
     if options is None:
         return []

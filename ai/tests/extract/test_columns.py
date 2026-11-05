@@ -11,12 +11,14 @@ from oinkoink_ai.catalog.models import ValueType
 from oinkoink_ai.extract.columns import (
     COLUMN_OPTIONS,
     DISQUALIFICATION_COLUMNS,
+    LIST_COLUMNS,
     MEMBER_COLUMNS,
     MEMBER_RELATIONS,
     USER_COLUMNS,
 )
 from oinkoink_ai.extract.llm_models import CODE_FIELDS, DOC_CODE_FIELDS, list_code_values
 from oinkoink_ai.extract.prompts import build_doc_system_prompt, build_system_prompt
+from oinkoink_ai.judgment.derived import HOUSEHOLD_TOTAL_COLUMNS, NO_MATERIAL_COLUMNS
 from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
 from oinkoink_ai.schema import ExtractionResult
 
@@ -59,7 +61,11 @@ def test_categories_not_judged_are_left_out(category: Category) -> None:
 def test_list_values_and_empty_options_are_left_out() -> None:
     """비교는 값 하나끼리만 한다. 선택지가 없는 코드 칸은 값을 지어내게 된다."""
     values = [CATALOG[k].value for k in USER_COLUMNS if CATALOG[k].value]
-    assert not [v for v in values if v.type in (ValueType.ENUM_LIST, ValueType.MAP, ValueType.LIST)]
+    assert not [v for v in values if v.type in (ValueType.MAP, ValueType.LIST)]
+    lists = {
+        k for k in USER_COLUMNS if CATALOG[k].value and CATALOG[k].value.type == ValueType.ENUM_LIST
+    }
+    assert lists <= LIST_COLUMNS and lists
     assert not [v for v in values if v.type == ValueType.ENUM and not v.options]
     assert "national_merit_mpva_rank" not in USER_COLUMNS
     assert not [k for k in USER_COLUMNS if k.startswith("children[")]
@@ -91,6 +97,24 @@ def test_household_conditions_use_scope_only() -> None:
         assert key not in USER_COLUMNS
     assert "항상 세대범위로 씁니다" in build_system_prompt()
     assert "is_fetus" in MEMBER_COLUMNS
+
+
+def test_columns_without_material_go_to_unsupported() -> None:
+    """재료가 없어 계산하지 않는 칸은 써도 항상 확인 필요다(S15P31A303-416)."""
+    assert not set(USER_COLUMNS) & NO_MATERIAL_COLUMNS
+    assert not set(USER_COLUMNS) & HOUSEHOLD_TOTAL_COLUMNS
+
+
+def test_list_columns_are_offered_with_codes() -> None:
+    assert LIST_COLUMNS <= set(USER_COLUMNS)
+    assert "HOUSING" in USER_COLUMNS["recipient_benefit_types"]
+    assert COLUMN_OPTIONS["recipient_benefit_types"] == (
+        "LIVELIHOOD",
+        "MEDICAL",
+        "HOUSING",
+        "EDUCATION",
+    )
+    assert '"contains"' in build_system_prompt()
 
 
 def test_disqualification_columns_match_catalog() -> None:

@@ -7,6 +7,7 @@ AI는 이 목록 밖의 컬럼을 만들지 않는다. 목록에 없는 조건�
 
 from oinkoink_ai.catalog import Category, get_column_catalog
 from oinkoink_ai.catalog.models import CatalogColumn, ValueType
+from oinkoink_ai.judgment.derived import HOUSEHOLD_TOTAL_COLUMNS, NO_MATERIAL_COLUMNS
 
 _USED_CATEGORIES = frozenset(
     {
@@ -18,25 +19,25 @@ _USED_CATEGORIES = frozenset(
         Category.WORKPLACE_DERIVED,
     }
 )
-# 조건식 비교는 값 하나끼리만 한다. 목록 포함 비교는 S15P31A303-416이 더한다
+# 값 하나로 비교하지 못하는 칸. 목록은 아래 `_LIST_COLUMNS`만 `contains`로 쓴다
 _NOT_SINGLE_VALUE = frozenset({ValueType.ENUM_LIST, ValueType.MAP, ValueType.LIST})
-_EXCLUDED_KEYS = frozenset(
+# `recipient_benefit_types`는 계산 칸이라 카탈로그에 선택지가 없다(`judgment/derived.py`)
+_BENEFIT_OPTIONS = ("LIVELIHOOD", "MEDICAL", "HOUSING", "EDUCATION")
+_LIST_COLUMNS = frozenset(
     {
-        # 무주택·소득·자산·자동차는 세대범위로만 쓴다. 5-2 답은 엔진이 채운다(S15P31A303-460)
-        "household_member_owns_house",
-        "is_homeless_household_member",
-        "household_monthly_income",
-        "household_total_assets",
-        "household_car_value",
-        "parents_monthly_income",
-        "parents_total_assets",
-        "parents_car_value",
-        "parents_are_homeless",
-        "senior_parent_homeless_status",
-        # 값 형식이 정해지지 않았거나 목록인 계산 칸
-        "youth_type",
-        "household_head_relationship",
         "recipient_benefit_types",
+        "registered_disabled_relations",
+        "parents_recipient_status",
+        "parents_recipient_benefit_types",
+    }
+)
+# 세대 합계는 세대범위로, 재료 없는 칸은 미등록으로 간다(S15P31A303-416·S15P31A303-460)
+_EXCLUDED_KEYS = (
+    HOUSEHOLD_TOTAL_COLUMNS
+    | NO_MATERIAL_COLUMNS
+    | {
+        # 5-2 답은 엔진이 세대원 주택으로 채운다
+        "household_member_owns_house",
         # 조건식에서는 파생값 {"derived": "household_size", "scope": …}로 쓴다
         "household_size",
     }
@@ -49,6 +50,8 @@ def _is_user_column(column: CatalogColumn) -> bool:
         return False
     if column.key.startswith("children["):
         return False
+    if column.key in _LIST_COLUMNS:
+        return True
     value = column.value
     if value is None:  # 계산 칸은 값 형식이 비어 있다
         return True
@@ -74,7 +77,9 @@ _CATALOG_COLUMNS = get_column_catalog().columns
 _USER_CATALOG_COLUMNS = tuple(c for c in _CATALOG_COLUMNS if _is_user_column(c))
 
 # 이름 → 뜻. 값 목록이 있는 컬럼은 뜻에 대문자 코드로 적는다
-USER_COLUMNS: dict[str, str] = {c.key: _describe_column(c) for c in _USER_CATALOG_COLUMNS}
+USER_COLUMNS: dict[str, str] = {c.key: _describe_column(c) for c in _USER_CATALOG_COLUMNS} | {
+    "recipient_benefit_types": f"본인 수급 급여 목록({'·'.join(_BENEFIT_OPTIONS)})",
+}
 
 # 세대원 행(`member_household_person`) 칼럼. 판정 요청 `members[]`의 칸 이름과 같다(S15P31A303-414)
 MEMBER_COLUMNS: dict[str, str] = {
@@ -104,5 +109,7 @@ DISQUALIFICATION_COLUMNS = frozenset(
 # 코드 칸의 선택지. 조건식 값이 이 밖이면 그 규칙은 미등록이다
 COLUMN_OPTIONS: dict[str, tuple[str, ...]] = {
     c.key: c.value.options for c in _USER_CATALOG_COLUMNS if c.value and c.value.options
-}
+} | {"recipient_benefit_types": _BENEFIT_OPTIONS}
+# 값이 목록인 칸. `contains`로만 비교한다
+LIST_COLUMNS = _LIST_COLUMNS
 MEMBER_RELATIONS = ("SELF", "SPOUSE", "PARENT", "CHILD", "HOUSEHOLD_MEMBER", "OTHER")

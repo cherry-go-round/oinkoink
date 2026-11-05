@@ -29,6 +29,8 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 398-v2: points_selected는 원문이 "배점을 받으려는"을 명시할 때만(제주 수급자 증명서·SH 가점 확인 서류가 넓게 묶임).
 415-v1: 칼럼을 카탈로그로 교체. 자가 확인 폐지(칼럼 밖 조건은 미등록), 결격 칼럼 분리, 같은 등본·소득근거지·수급 칸 지시.
 415-v2: 세대의 무주택·소득·자산·자동차는 세대범위로만, 태아는 CHILD 세대범위의 is_fetus(11/05 지영 결정, 460).
+415-v3: 목록 칸은 contains(416). 주거·교육급여, 부모 수급, 등록 장애를 칸으로 씀. 재료 없는 계산 칸은 뺌.
+415-v4: 「세대구성원 전원」의 직계존비속에는 같은 등본 조건을 넣음(따로 사는 가족 행이 합산되지 않게, 익산 B11).
 """
 
 import json
@@ -54,7 +56,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "415-v2"
+PROMPT_VERSION = "415-v4"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -116,7 +118,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   세대범위 구성원을 정하는 각주·참조 조항(예: "부모의 범위는 Q&A 참조")은 그 세대범위와, 그 세대범위를 쓰는 모든 규칙의 근거에 넣습니다.
 - 세대범위 members 는 관계를 하나씩 적습니다. "세대구성원 전원"이면 공고가 정의한 세대구성원의 관계(SELF·SPOUSE·PARENT·CHILD 등)를 모두 적고 신청자 본인은 SELF 입니다.
   HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는 그 밖의 세대원일 때만 씁니다. 배우자는 SPOUSE 입니다. 계부모·조부모·손자녀를 따로 가르는 코드는 없습니다.
-- 참조가 정한 구성원 조건은 세대원 컬럼으로 씁니다. 「같은 주민등록표 세대원만」이면 구성원 조건에 {"member": "is_resident_together"} == true 를 넣습니다. 컬럼이 없어 표현하지 못한 조건(부모 생존·이혼, 분가 전 동거 등)은 unextracted 에 적습니다.
+- 참조가 정한 구성원 조건은 세대원 컬럼으로 씁니다. 「같은 주민등록표 세대원만」이면 구성원 조건에 {"member": "is_resident_together"} == true 를 넣습니다. 「세대구성원 전원」처럼 세대를 말하면 원문이 따로 정하지 않는 한 PARENT·CHILD·HOUSEHOLD_MEMBER 에 같은 조건을 넣습니다(따로 사는 가족은 세대구성원이 아닙니다). 「본인과 부모」처럼 세대가 아니라 사람을 말하면 넣지 않습니다. 컬럼이 없어 표현하지 못한 조건(부모 생존·이혼, 분가 전 동거 등)은 unextracted 에 적습니다.
   certainty="NEEDS_REVIEW" 는 표현하지 못한 조건 때문에 규칙이 통과로 나와도 실제로는 통과가 아닐 수 있을 때만 둡니다.
   요건(ELIGIBLE·순위 부여)은 condition_json 이 참일 때가 통과이므로, 참이어도 실제로는 거짓일 수 있을 때입니다(예: 표현 못 한 추가 요건, 소득을 합산할 구성원이 그 조건으로 늘어남).
   금지(CANNOT_APPLY·VOID)는 condition_json 이 거짓일 때가 통과이므로, 거짓이어도 실제로는 참일 수 있을 때입니다(예: "세대원 중 주택 소유자는 신청 불가"인데 조건식이 본인 소유만 봄).
@@ -153,7 +155,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   시·도 이름을 시·군·구 칸의 목록에 넣지 않습니다. 원문이 "거주지 또는 소득근거지"이면 두 칸을 모두 any 로 묶습니다.
   원문·서류로만 확인할 수 있어 사용자가 답할 수 없으면 method="UNSUPPORTED" 로 두고 condition_json 에는 표현할 수 있는 만큼 씁니다.
 - 수급자 조건은 원문 범위에 맞는 칸을 고릅니다. 생계·의료·주거급여는 is_basic_livelihood_recipient, 차상위는 is_near_poor, 지원대상 한부모는 is_single_parent_support_target, 세대 안 등록 장애인은 household_has_registered_disabled 입니다.
-  is_basic_livelihood_recipient 를 원문보다 넓게 쓰지 않습니다. 주거급여만·교육급여까지인 조건, 부모·세대원의 수급, 본인만의 장애처럼 맞는 칸이 없으면 method="UNSUPPORTED" 입니다.
+  is_basic_livelihood_recipient 를 원문보다 넓게 쓰지 않습니다. 목록 칸은 contains 로 씁니다: 주거급여만·교육급여는 recipient_benefit_types(HOUSING·EDUCATION), 부모의 수급·차상위·한부모는 parents_recipient_status(RECIPIENT·NEAR_POOR·SINGLE_PARENT), 부모의 급여 종류는 parents_recipient_benefit_types, 등록 장애는 registered_disabled_relations(본인은 SELF) 입니다.
+  부모 외 세대원의 수급처럼 맞는 칸이 없으면 method="UNSUPPORTED" 입니다.
 - 다른 신청·선정·계약 상태와 대조하는 중복신청 제한(예: "서류제출 완료 시 동일 유형 타 공고 신청 불가", "예비자 지위 유지 중 신청 불가")은
   규칙으로 뽑지 않고 unextracted 에 "[조항 id] … — 중복 제한(230)" 으로 적습니다. 괄호 속 "선정자는 계약 후 / 예비자 지위 종료 후"도 별도 제한입니다.
   다만 과거 계약·당첨 사실 자체가 신청 자격이면(예: "공공임대 계약 중인 자 신청 불가") 규칙입니다.
@@ -171,7 +174,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 비교: {"cmp": "<=", "left": 피연산자, "right": 피연산자}  (==, !=, <, <=, >, >=)
 - 범위: {"between": 피연산자, "min": 피연산자, "max": 피연산자}  (양 끝 포함)
   원문이 "미만"·"초과"이면 between 으로 바꾸지 말고 cmp "<"·">" 를 all 로 묶습니다. 경계 숫자를 ±1 해서 바꾸지 않습니다("12회 이상 24회 미만" → >= 12 그리고 < 24).
-- 포함: {"in": 피연산자, "set": [값, …]}
+- 포함: {"in": 피연산자, "set": [값, …]}  (값 하나가 목록 안에 있는지)
+- 목록 포함: {"contains": {"user": 목록 칸}, "any_of": [코드, …]}  (사용자 목록에 코드가 하나라도 있으면 참. 목록 칸은 이것으로만 비교합니다)
 - 한정자: {"quantify": "all"|"any", "scope": 세대범위 키, "where": 식}  (where 안에서는 {"member": 세대원 컬럼})
 피연산자
 - {"user": 사용자 컬럼} · {"member": 세대원 컬럼}(한정자 안)
