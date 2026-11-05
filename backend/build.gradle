@@ -65,6 +65,9 @@ dependencies {
   // 테스트용 PostgreSQL(Testcontainers). 테스트와 로컬 실행(bootTestRun)에서만 쓴다
   testImplementation 'org.springframework.boot:spring-boot-testcontainers'
   testImplementation 'org.testcontainers:testcontainers-postgresql'
+  // 모듈·계층 의존 규칙 테스트(S15P31A303-426). 이 저장소의 JUnit이 6이라 junit5가 아닌 junit6 모듈을 쓴다.
+  // 버전은 BOM이 관리하지 않으므로 명시한다
+  testImplementation 'com.tngtech.archunit:archunit-junit6:1.5.1'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -96,4 +99,11 @@ tasks.named('test') {
   // 모든 테스트가 src/test/resources/application-test.yml을 쓰게 한다.
   // 테스트 클래스마다 @ActiveProfiles("test")를 붙이다 빠뜨리면 실제 설정으로 테스트가 돌 수 있다
   systemProperty 'spring.profiles.active', 'test'
+  // 의존 규칙의 동결 목록(config/archunit)을 현재 위반으로 다시 적을 때만 -PrefreezeArchRules를 붙인다.
+  // 평소에는 archunit.properties 설정대로 목록이 바뀌지 않는다(README "의존 규칙 테스트")
+  if (project.hasProperty('refreezeArchRules')) {
+    systemProperty 'archunit.freeze.refreeze', 'true'
+    systemProperty 'archunit.freeze.store.default.allowStoreCreation', 'true'
+    systemProperty 'archunit.freeze.store.default.allowStoreUpdate', 'true'
+  }
 }
