@@ -371,6 +371,18 @@ def test_build_notice_source_filters_parse_inputs() -> None:
     assert source.extra_documents[1].document_id.startswith("DOC-URL-")
 
 
+def test_build_notice_source_uses_kst_date_without_posted_on() -> None:
+    # UTC 20:00은 KST로 다음 날 05:00(매일 배치 시각)이다
+    notice = CollectedNotice(
+        Agency.LH, JEJU_ID, "청년 매입임대", None, None,
+        datetime(2026, 10, 30, 20, 0, tzinfo=UTC), CollectStatus.COMPLETE, [],
+    )  # fmt: skip
+
+    source = build_notice_source(notice, MAPPINGS[0], {}.__getitem__)
+
+    assert source.posted_on == date(2026, 10, 31)
+
+
 @pytest.mark.db
 def test_batch_saves_rows_and_skips_next_time(conn) -> None:
     """실제 DB: 매핑(-297 시드)으로 분류하고 공고·문서·수집시도를 저장, 두 번째 배치는 건너뛴다."""
