@@ -1,0 +1,109 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { colors } from '@/theme/colors';
+import { fineSpacing, spacing } from '@/theme/spacing';
+import { textStyles } from '@/theme/typography';
+
+import type { RecruitUnit, RecruitUnitsResponse } from '../../types';
+import { HousingUnitCard } from './HousingUnitCard';
+
+interface HousingTabProps {
+  list: RecruitUnitsResponse;
+  /** 기준이 되는 신청 유형 이름. 예: '청년'. 모르면 null */
+  applicantTypeLabel: string | null;
+  onUnitPress: (recruitUnitId: string) => void;
+}
+
+interface UnitGroup {
+  /** 모집 구분 이름. 공고가 나누지 않았으면 null */
+  name: string | null;
+  units: RecruitUnit[];
+}
+
+/** 모집 구분별로 묶는다. 순서는 서버가 준 단지 순서에서 처음 나온 구분 순서다. */
+function groupByRecruitGroup(units: RecruitUnit[]): UnitGroup[] {
+  const groups: (UnitGroup & { id: string | null })[] = [];
+  for (const unit of units) {
+    const id = unit.recruitGroup?.id ?? null;
+    const group = groups.find((candidate) => candidate.id === id);
+    if (group) {
+      group.units.push(unit);
+    } else {
+      groups.push({ id, name: unit.recruitGroup?.name ?? null, units: [unit] });
+    }
+  }
+  return groups;
+}
+
+/**
+ * 주택 탭(Figma `385:167`·`391:450`, A15). 보는 신청 유형에 배정된 주택(모집단위) 목록.
+ * 모집 구분(예: 재공급)이 있으면 구분별 소제목 아래에 묶는다. 지도 보기는 1차 범위 밖이라 목록만 보여 준다(11/02 결정).
+ */
+export function HousingTab({ list, applicantTypeLabel, onUnitPress }: HousingTabProps) {
+  const basisText = `전체 ${list.totalUnitCount}곳 중 ${applicantTypeLabel ?? '전체'} 기준`;
+  const groups = groupByRecruitGroup(list.units);
+  const hasGroupNames = groups.some((group) => group.name !== null);
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.title}>{`내가 신청할 수 있는 주택 ${list.units.length}곳`}</Text>
+        <Text style={styles.basis}>{basisText}</Text>
+      </View>
+      {list.units.length === 0 ? (
+        <Text style={styles.empty}>현재 선택한 신청 유형에 배정된 주택이 없어요.</Text>
+      ) : (
+        groups.map((group) => (
+          <View key={group.name ?? 'none'} style={styles.group}>
+            {hasGroupNames ? (
+              <Text
+                style={styles.groupTitle}
+              >{`${group.name ?? '기타'} ${group.units.length}곳`}</Text>
+            ) : null}
+            <View style={styles.list}>
+              {group.units.map((unit) => (
+                <HousingUnitCard
+                  key={unit.recruitUnitId}
+                  unit={unit}
+                  supplyFrame={list.supplyFrame}
+                  onPress={() => onUnitPress(unit.recruitUnitId)}
+                />
+              ))}
+            </View>
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: spacing[20],
+  },
+  header: {
+    gap: fineSpacing[2],
+  },
+  title: {
+    ...textStyles.title18Bold,
+    color: colors.textPrimary,
+  },
+  basis: {
+    ...textStyles.caption12Regular,
+    color: colors.textSecondary,
+  },
+  group: {
+    gap: spacing[8],
+  },
+  groupTitle: {
+    ...textStyles.body14Bold,
+    color: colors.textPrimary,
+  },
+  list: {
+    gap: spacing[12],
+  },
+  empty: {
+    ...textStyles.body14Regular,
+    color: colors.textSecondary,
+  },
+});

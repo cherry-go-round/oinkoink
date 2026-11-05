@@ -1,0 +1,6052 @@
+{
+  "generated_from": "ai/src/oinkoink_ai/catalog/column_catalog.json",
+  "catalog_version": "1.2.0",
+  "source": "노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본(온보딩 8단계 최종안 v2)",
+  "columns": [
+    {
+      "key": "birth_date",
+      "name": "생년월일",
+      "category": "ONBOARDING",
+      "section": "1/8",
+      "group": "기본 정보",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "birth_date"
+      },
+      "question": {
+        "number": "1-1",
+        "label": "생년월일"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "residence_sido",
+      "name": "주민등록상 거주지",
+      "category": "ONBOARDING",
+      "section": "1/8",
+      "group": "기본 정보",
+      "subject": "SELF",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "residence_sido"
+      },
+      "question": {
+        "number": "1-2",
+        "label": "주민등록상 거주지"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "residence_sigungu",
+      "name": "주민등록상 거주지",
+      "category": "ONBOARDING",
+      "section": "1/8",
+      "group": "기본 정보",
+      "subject": "SELF",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "residence_sigungu"
+      },
+      "question": {
+        "number": "1-2",
+        "label": "주민등록상 거주지"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "residence_move_in_date",
+      "name": "현재 주소 전입일",
+      "category": "ONBOARDING",
+      "section": "1/8",
+      "group": "기본 정보",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "residence_move_in_date"
+      },
+      "question": {
+        "number": "1-3",
+        "label": "현재 주소 전입일"
+      },
+      "skip": "ALLOWED",
+      "note": "현재 주소 전입일. 시·군 연속거주 시작일(residence_start_date)과 다르며, 연속거주 시작일은 필요한 공고에서 추가로 받는다"
+    },
+    {
+      "key": "has_co_registered_members",
+      "name": "등본에 함께 등록된 사람",
+      "category": "ONBOARDING",
+      "section": "1/8",
+      "group": "기본 정보",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "has_co_registered_members"
+      },
+      "question": {
+        "number": "1-4",
+        "label": "등본에 함께 등록된 사람"
+      },
+      "skip": "ALLOWED"
+    },
+    {
+      "key": "co_registered_relations",
+      "name": "함께 등록된 관계",
+      "category": "ONBOARDING",
+      "section": "1/8",
+      "group": "기본 정보",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "ENUM_LIST",
+        "options": [
+          "SPOUSE",
+          "CHILD",
+          "PARENT",
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT",
+          "GRANDCHILD",
+          "OTHER"
+        ]
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "co_registered_relations"
+      },
+      "question": {
+        "number": "1-4-1",
+        "label": "함께 등록된 관계"
+      },
+      "skip": "ALLOWED",
+      "shown_when": {
+        "column": "has_co_registered_members",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "key": "co_registered_counts",
+      "name": "관계별 인원",
+      "category": "ONBOARDING",
+      "section": "1/8",
+      "group": "기본 정보",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "MAP",
+        "map_keys": [
+          "PARENT",
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT",
+          "GRANDCHILD"
+        ],
+        "unit": "PERSONS"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "map_columns": {
+          "PARENT": "parent_count",
+          "GRANDPARENT": "grandparent_count",
+          "SPOUSE_PARENT_OR_GRANDPARENT": "spouse_parent_or_grandparent_count",
+          "GRANDCHILD": "grandchild_count"
+        }
+      },
+      "question": {
+        "number": "1-4-2",
+        "label": "관계별 인원"
+      },
+      "skip": "ALLOWED",
+      "shown_when": {
+        "column": "co_registered_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SPOUSE",
+          "CHILD",
+          "PARENT",
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT",
+          "GRANDCHILD"
+        ]
+      },
+      "note": "배우자는 항상 1명이라 묻지 않는다. 자녀 수는 4/8 자녀 목록에서 센다"
+    },
+    {
+      "key": "is_household_head",
+      "name": "세대주·세대원",
+      "category": "ONBOARDING",
+      "section": "1/8",
+      "group": "기본 정보",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "is_household_head"
+      },
+      "question": {
+        "number": "1-5",
+        "label": "세대주·세대원"
+      },
+      "skip": "ALLOWED"
+    },
+    {
+      "key": "is_university_student",
+      "name": "대학생 여부",
+      "category": "ONBOARDING",
+      "section": "2/8",
+      "group": "학업·취업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "is_university_student"
+      },
+      "question": {
+        "number": "2-1",
+        "label": "대학생 여부"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "is_job_seeker",
+      "name": "취업 준비 여부",
+      "category": "ONBOARDING",
+      "section": "2/8",
+      "group": "학업·취업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "is_job_seeker"
+      },
+      "question": {
+        "number": "2-2",
+        "label": "취업 준비 여부"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "graduation_date",
+      "name": "최종 졸업·중퇴일",
+      "category": "ONBOARDING",
+      "section": "2/8",
+      "group": "학업·취업",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "graduation_date"
+      },
+      "question": {
+        "number": "2-2-1",
+        "label": "최종 졸업·중퇴일"
+      },
+      "skip": "ALLOWED",
+      "shown_when": {
+        "column": "is_job_seeker",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "key": "is_married_or_engaged",
+      "name": "결혼했거나 결혼 예정",
+      "category": "ONBOARDING",
+      "section": "3/8",
+      "group": "혼인",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "is_married_or_engaged"
+      },
+      "question": {
+        "number": "3-1",
+        "label": "결혼했거나 결혼 예정"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "marriage_date",
+      "name": "혼인신고일",
+      "category": "ONBOARDING",
+      "section": "3/8",
+      "group": "혼인",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "marriage_date"
+      },
+      "question": {
+        "number": "3-1-1",
+        "label": "혼인신고일"
+      },
+      "skip": "ALLOWED",
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "key": "is_engaged",
+      "name": "아직 혼인신고 전이에요",
+      "category": "ONBOARDING",
+      "section": "3/8",
+      "group": "혼인",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "is_engaged"
+      },
+      "question": {
+        "number": "3-1-1",
+        "label": "아직 혼인신고 전이에요"
+      },
+      "skip": "ALLOWED",
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      },
+      "special_answers": [
+        {
+          "label": "아직 혼인신고 전이에요",
+          "value": true,
+          "state": "ANSWERED",
+          "sets_states": {
+            "marriage_date": "NOT_APPLICABLE"
+          }
+        }
+      ]
+    },
+    {
+      "key": "spouse_has_income",
+      "name": "배우자 소득 여부",
+      "category": "ONBOARDING",
+      "section": "3/8",
+      "group": "혼인",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "spouse_has_income"
+      },
+      "question": {
+        "number": "3-1-2",
+        "label": "배우자 소득 여부"
+      },
+      "skip": "ALLOWED",
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "key": "spouse_monthly_income",
+      "name": "배우자 세전 월평균 소득",
+      "category": "ONBOARDING",
+      "section": "3/8",
+      "group": "혼인",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "spouse_monthly_income"
+      },
+      "question": {
+        "number": "3-1-3",
+        "label": "배우자 세전 월평균 소득"
+      },
+      "skip": "ALLOWED",
+      "shown_when": {
+        "column": "spouse_has_income",
+        "op": "EQ",
+        "value": true
+      },
+      "as_of_date": true
+    },
+    {
+      "key": "has_children",
+      "name": "자녀 여부(태아 포함)",
+      "category": "ONBOARDING",
+      "section": "4/8",
+      "group": "자녀",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "has_children"
+      },
+      "question": {
+        "number": "4-1",
+        "label": "자녀 여부(태아 포함)"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "children[]",
+      "name": "자녀 목록",
+      "category": "ONBOARDING",
+      "section": "4/8",
+      "group": "자녀",
+      "subject": "CHILD",
+      "value": {
+        "type": "LIST"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "person_type": "CHILD"
+      },
+      "question": {
+        "number": "4-1-1",
+        "label": "자녀 목록"
+      },
+      "skip": "NOT_ALLOWED",
+      "shown_when": {
+        "column": "has_children",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "key": "children[].child_birth_date",
+      "name": "자녀 추가 시트",
+      "category": "ONBOARDING",
+      "section": "4/8",
+      "group": "자녀",
+      "subject": "CHILD",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "birth_date",
+        "person_type": "CHILD"
+      },
+      "question": {
+        "number": "4-1-1a",
+        "label": "자녀 추가 시트"
+      },
+      "skip": "NOT_ALLOWED",
+      "shown_when": {
+        "column": "has_children",
+        "op": "EQ",
+        "value": true
+      },
+      "note": "생년월일이나 출산 예정일"
+    },
+    {
+      "key": "children[].is_resident_together",
+      "name": "같은 세대 여부",
+      "category": "ONBOARDING",
+      "section": "4/8",
+      "group": "자녀",
+      "subject": "CHILD",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "is_resident_together",
+        "person_type": "CHILD"
+      },
+      "question": {
+        "number": "4-1-1a",
+        "label": "같은 세대 여부"
+      },
+      "skip": "NOT_ALLOWED",
+      "shown_when": {
+        "all": [
+          {
+            "column": "has_children",
+            "op": "EQ",
+            "value": true
+          },
+          {
+            "column": "children[].child_birth_date",
+            "op": "NOT_AFTER_TODAY"
+          }
+        ]
+      }
+    },
+    {
+      "key": "owns_house",
+      "name": "본인 명의 주택",
+      "category": "ONBOARDING",
+      "section": "5/8",
+      "group": "주택",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "owns_house"
+      },
+      "question": {
+        "number": "5-1",
+        "label": "본인 명의 주택"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "household_member_owns_house",
+      "name": "본인 외 세대구성원 주택",
+      "category": "ONBOARDING",
+      "section": "5/8",
+      "group": "주택",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "household_member_owns_house"
+      },
+      "question": {
+        "number": "5-2",
+        "label": "본인 외 세대구성원 주택"
+      },
+      "skip": "ALLOWED",
+      "shown_when": {
+        "any": [
+          {
+            "column": "has_co_registered_members",
+            "op": "EQ",
+            "value": true
+          },
+          {
+            "column": "is_married_or_engaged",
+            "op": "EQ",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "applicant_monthly_income",
+      "name": "본인 세전 월평균 소득",
+      "category": "ONBOARDING",
+      "section": "6/8",
+      "group": "소득·자산",
+      "subject": "SELF",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "applicant_monthly_income"
+      },
+      "question": {
+        "number": "6-1",
+        "label": "본인 세전 월평균 소득"
+      },
+      "skip": "ALLOWED",
+      "special_answers": [
+        {
+          "label": "소득 없음",
+          "value": 0,
+          "state": "ANSWERED"
+        }
+      ],
+      "as_of_date": true
+    },
+    {
+      "key": "applicant_total_assets",
+      "name": "본인 명의 총자산",
+      "category": "ONBOARDING",
+      "section": "6/8",
+      "group": "소득·자산",
+      "subject": "SELF",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "applicant_total_assets"
+      },
+      "question": {
+        "number": "6-2",
+        "label": "본인 명의 총자산"
+      },
+      "skip": "ALLOWED",
+      "as_of_date": true
+    },
+    {
+      "key": "owns_car",
+      "name": "본인 명의 자동차",
+      "category": "ONBOARDING",
+      "section": "6/8",
+      "group": "소득·자산",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "owns_car"
+      },
+      "question": {
+        "number": "6-3",
+        "label": "본인 명의 자동차"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "applicant_car_value",
+      "name": "자동차가액",
+      "category": "ONBOARDING",
+      "section": "6/8",
+      "group": "소득·자산",
+      "subject": "SELF",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "applicant_car_value"
+      },
+      "question": {
+        "number": "6-3-1",
+        "label": "자동차가액"
+      },
+      "skip": "ALLOWED",
+      "shown_when": {
+        "column": "owns_car",
+        "op": "EQ",
+        "value": true
+      },
+      "as_of_date": true
+    },
+    {
+      "key": "welfare_qualifications",
+      "name": "복지 자격",
+      "category": "ONBOARDING",
+      "section": "7/8",
+      "group": "복지·우선공급",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM_LIST",
+        "options": [
+          "LIVELIHOOD",
+          "MEDICAL",
+          "HOUSING",
+          "EDUCATION",
+          "NEAR_POOR",
+          "SINGLE_PARENT",
+          "OTHER"
+        ]
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "welfare_qualifications"
+      },
+      "question": {
+        "number": "7-1",
+        "label": "복지 자격"
+      },
+      "skip": "ALLOWED",
+      "special_answers": [
+        {
+          "label": "해당 없음",
+          "value": [],
+          "state": "NOT_APPLICABLE"
+        }
+      ]
+    },
+    {
+      "key": "registered_disabled_relations",
+      "name": "등록 장애인",
+      "category": "ONBOARDING",
+      "section": "7/8",
+      "group": "복지·우선공급",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "ENUM_LIST",
+        "options": [
+          "SELF",
+          "SPOUSE",
+          "CHILD",
+          "PARENT",
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT",
+          "GRANDCHILD"
+        ]
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "registered_disabled_relations"
+      },
+      "question": {
+        "number": "7-2",
+        "label": "등록 장애인"
+      },
+      "skip": "ALLOWED",
+      "special_answers": [
+        {
+          "label": "없음",
+          "value": [],
+          "state": "ANSWERED"
+        }
+      ]
+    },
+    {
+      "key": "has_subscription_account",
+      "name": "청약통장 보유",
+      "category": "ONBOARDING",
+      "section": "8/8",
+      "group": "청약",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "has_subscription_account"
+      },
+      "question": {
+        "number": "8-1",
+        "label": "청약통장 보유"
+      },
+      "skip": "NOT_ALLOWED"
+    },
+    {
+      "key": "subscription_join_date",
+      "name": "가입일",
+      "category": "ONBOARDING",
+      "section": "8/8",
+      "group": "청약",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "subscription_join_date"
+      },
+      "question": {
+        "number": "8-1-1",
+        "label": "가입일"
+      },
+      "skip": "PER_FIELD",
+      "shown_when": {
+        "column": "has_subscription_account",
+        "op": "EQ",
+        "value": true
+      },
+      "note": "8-1-1에서 비워 둔 칸은 그 칼럼만 UNKNOWN"
+    },
+    {
+      "key": "subscription_payment_count",
+      "name": "인정 납입 횟수",
+      "category": "ONBOARDING",
+      "section": "8/8",
+      "group": "청약",
+      "subject": "SELF",
+      "value": {
+        "type": "INT",
+        "unit": "COUNT"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "subscription_payment_count"
+      },
+      "question": {
+        "number": "8-1-1",
+        "label": "인정 납입 횟수"
+      },
+      "skip": "PER_FIELD",
+      "shown_when": {
+        "column": "has_subscription_account",
+        "op": "EQ",
+        "value": true
+      },
+      "note": "8-1-1에서 비워 둔 칸은 그 칼럼만 UNKNOWN"
+    },
+    {
+      "key": "subscription_payment_amount",
+      "name": "인정 납입금액",
+      "category": "ONBOARDING",
+      "section": "8/8",
+      "group": "청약",
+      "subject": "SELF",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_basic",
+        "column": "subscription_payment_amount"
+      },
+      "question": {
+        "number": "8-1-1",
+        "label": "인정 납입금액"
+      },
+      "skip": "PER_FIELD",
+      "shown_when": {
+        "column": "has_subscription_account",
+        "op": "EQ",
+        "value": true
+      },
+      "note": "8-1-1에서 비워 둔 칸은 그 칼럼만 UNKNOWN"
+    },
+    {
+      "key": "residence_start_date",
+      "name": "현 시·군 연속거주 시작일",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "거주·세대·주택",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "residence_start_date"
+      },
+      "note": "온보딩의 residence_move_in_date와 별개",
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ],
+      "shown_when": {
+        "column": "residence_sigungu",
+        "op": "EQ_NOTICE_REGION",
+        "value": "SIGUNGU"
+      }
+    },
+    {
+      "key": "sido_residence_start_date",
+      "name": "시·도 연속거주 시작일",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "거주·세대·주택",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "sido_residence_start_date"
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ],
+      "shown_when": {
+        "column": "residence_sido",
+        "op": "EQ_NOTICE_REGION",
+        "value": "SIDO"
+      }
+    },
+    {
+      "key": "household_members",
+      "name": "세대구성원별 생년월일·동일등본 여부",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "거주·세대·주택",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LIST"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "person_type": "MEMBER"
+      },
+      "shown_when": {
+        "column": "has_co_registered_members",
+        "op": "EQ",
+        "value": true
+      },
+      "note": "관계·인원은 온보딩 co_registered_relations·co_registered_counts에서 받음",
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "spouse_owns_house",
+      "name": "배우자 주택 소유 여부",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "거주·세대·주택",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "spouse_owns_house"
+      },
+      "shown_when": {
+        "all": [
+          {
+            "column": "is_married_or_engaged",
+            "op": "EQ",
+            "value": true
+          },
+          {
+            "column": "household_member_owns_house",
+            "op": "EQ",
+            "value": true
+          }
+        ]
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "household_members[].monthly_income",
+      "name": "세대원 세전 월평균 소득",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "monthly_income",
+        "person_type": "MEMBER"
+      },
+      "note": "따로 사는 가족(같은 등본 「아니요」) 한 사람의 값이다. 같은 등본 행은 묶음 칼럼 co_registered_*에 합쳐서 받는다(S15P31A303-456).",
+      "as_of_date": true,
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "household_members[].total_assets",
+      "name": "세대원 총자산",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "total_assets",
+        "person_type": "MEMBER"
+      },
+      "note": "따로 사는 가족(같은 등본 「아니요」) 한 사람의 값이다. 같은 등본 행은 묶음 칼럼 co_registered_*에 합쳐서 받는다(S15P31A303-456).",
+      "as_of_date": true,
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "household_members[].car_value",
+      "name": "세대원 자동차가액",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "car_value",
+        "person_type": "MEMBER"
+      },
+      "note": "따로 사는 가족(같은 등본 「아니요」) 한 사람의 값이다. 같은 등본 행은 묶음 칼럼 co_registered_*에 합쳐서 받는다(S15P31A303-456). 여러 대면 가장 비싼 차 기준이다.",
+      "as_of_date": true,
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "household_members[].owns_house",
+      "name": "세대원 주택 소유 여부",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "owns_house",
+        "person_type": "MEMBER"
+      },
+      "note": "따로 사는 가족(같은 등본 「아니요」) 한 사람의 값이다. 같은 등본 행은 묶음 칼럼 co_registered_*에 합쳐서 받는다(S15P31A303-456). 따로 사는 가족은 늘 묻는다. 같은 등본 행과 배우자의 주택은 온보딩 5-2 「본인 외 세대구성원 주택」이 「아니요」면 엔진이 없음으로 채우고, 「예」일 때만 묶음 칼럼으로 묻는다(S15P31A303-460).",
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "spouse_total_assets",
+      "name": "배우자 총자산",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "spouse_total_assets"
+      },
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      },
+      "as_of_date": true,
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "spouse_car_value",
+      "name": "배우자 자동차가액",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "spouse_car_value"
+      },
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      },
+      "as_of_date": true,
+      "note": "추가 질문 Q22-7p 「배우자 자동차 유무」가 「아니요」면 해당 없음이다. 여러 대면 가장 비싼 차 기준이다.",
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "co_registered_parents_monthly_income",
+      "name": "같은 등본 부모 세전 월평균 소득 합계",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "PARENT",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "co_registered_parents_monthly_income"
+      },
+      "shown_when": {
+        "column": "co_registered_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "PARENT"
+        ]
+      },
+      "note": "같은 등본 부모(온보딩 인원으로 만든 행 등 같은 등본 「예」인 PARENT 행)를 몇 분이든 합친 값이다. 엔진이 이 값을 부모 묶음 한 사람으로 읽는다(S15P31A303-456).",
+      "as_of_date": true,
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "co_registered_parents_total_assets",
+      "name": "같은 등본 부모 총자산 합계",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "PARENT",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "co_registered_parents_total_assets"
+      },
+      "shown_when": {
+        "column": "co_registered_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "PARENT"
+        ]
+      },
+      "note": "같은 등본 부모(온보딩 인원으로 만든 행 등 같은 등본 「예」인 PARENT 행)를 몇 분이든 합친 값이다. 엔진이 이 값을 부모 묶음 한 사람으로 읽는다(S15P31A303-456).",
+      "as_of_date": true,
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "co_registered_parents_car_value",
+      "name": "같은 등본 부모 자동차가액",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "PARENT",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "co_registered_parents_car_value"
+      },
+      "shown_when": {
+        "column": "co_registered_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "PARENT"
+        ]
+      },
+      "note": "같은 등본 부모(온보딩 인원으로 만든 행 등 같은 등본 「예」인 PARENT 행)를 몇 분이든 합친 값이다. 엔진이 이 값을 부모 묶음 한 사람으로 읽는다(S15P31A303-456). 여러 대면 가장 비싼 차 기준이다.",
+      "as_of_date": true,
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "co_registered_parents_owns_house",
+      "name": "같은 등본 부모 중 주택 소유자 있음",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "PARENT",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "co_registered_parents_owns_house"
+      },
+      "shown_when": {
+        "all": [
+          {
+            "column": "co_registered_relations",
+            "op": "CONTAINS_ANY",
+            "value": [
+              "PARENT"
+            ]
+          },
+          {
+            "column": "household_member_owns_house",
+            "op": "EQ",
+            "value": true
+          }
+        ]
+      },
+      "note": "같은 등본 부모(온보딩 인원으로 만든 행 등 같은 등본 「예」인 PARENT 행)를 몇 분이든 합친 값이다. 엔진이 이 값을 부모 묶음 한 사람으로 읽는다(S15P31A303-456). 온보딩 5-2가 「예」일 때만 묻는다. 「아니요」면 엔진이 없음으로 채운다(S15P31A303-460).",
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "co_registered_members_monthly_income",
+      "name": "같은 등본 세대원(부모 제외) 세전 월평균 소득 합계",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "co_registered_members_monthly_income"
+      },
+      "shown_when": {
+        "column": "co_registered_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT",
+          "GRANDCHILD"
+        ]
+      },
+      "note": "같은 등본 세대원 중 부모·배우자·자녀를 뺀 사람(조부모·배우자의 부모·조부모·손자녀)을 몇 분이든 합친 값이다. 엔진이 이 값을 세대원 묶음 한 사람으로 읽는다(S15P31A303-456).",
+      "as_of_date": true,
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "co_registered_members_total_assets",
+      "name": "같은 등본 세대원(부모 제외) 총자산 합계",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "co_registered_members_total_assets"
+      },
+      "shown_when": {
+        "column": "co_registered_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT",
+          "GRANDCHILD"
+        ]
+      },
+      "note": "같은 등본 세대원 중 부모·배우자·자녀를 뺀 사람(조부모·배우자의 부모·조부모·손자녀)을 몇 분이든 합친 값이다. 엔진이 이 값을 세대원 묶음 한 사람으로 읽는다(S15P31A303-456).",
+      "as_of_date": true,
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "co_registered_members_car_value",
+      "name": "같은 등본 세대원(부모 제외) 자동차가액",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "co_registered_members_car_value"
+      },
+      "shown_when": {
+        "column": "co_registered_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT",
+          "GRANDCHILD"
+        ]
+      },
+      "note": "같은 등본 세대원 중 부모·배우자·자녀를 뺀 사람(조부모·배우자의 부모·조부모·손자녀)을 몇 분이든 합친 값이다. 엔진이 이 값을 세대원 묶음 한 사람으로 읽는다(S15P31A303-456). 여러 대면 가장 비싼 차 기준이다.",
+      "as_of_date": true,
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "co_registered_members_owns_house",
+      "name": "같은 등본 세대원(부모 제외) 중 주택 소유자 있음",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "소득·자산",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "co_registered_members_owns_house"
+      },
+      "shown_when": {
+        "all": [
+          {
+            "column": "co_registered_relations",
+            "op": "CONTAINS_ANY",
+            "value": [
+              "GRANDPARENT",
+              "SPOUSE_PARENT_OR_GRANDPARENT",
+              "GRANDCHILD"
+            ]
+          },
+          {
+            "column": "household_member_owns_house",
+            "op": "EQ",
+            "value": true
+          }
+        ]
+      },
+      "note": "같은 등본 세대원 중 부모·배우자·자녀를 뺀 사람(조부모·배우자의 부모·조부모·손자녀)을 몇 분이든 합친 값이다. 엔진이 이 값을 세대원 묶음 한 사람으로 읽는다(S15P31A303-456). 온보딩 5-2가 「예」일 때만 묻는다. 「아니요」면 엔진이 없음으로 채운다(S15P31A303-460).",
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "supported_ascendant_owns_house",
+      "name": "부양하는 직계존속과 그 배우자의 주택 소유 여부",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "거주·세대·주택",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "supported_ascendant_owns_house"
+      },
+      "note": "직계존속이나 그 배우자 중 한 분이라도 주택이 있으면 true다. 직계존속의 배우자가 등본에 없어도 이 칸으로 받는다(S15P31A303-456).",
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "last_house_disposal_date",
+      "name": "본인·배우자 주택 처분일",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "거주·세대·주택",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "last_house_disposal_date"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "senior_parent_support_start_date",
+      "name": "직계존속 부양 시작일",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "거주·세대·주택",
+      "subject": "PARENT",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "senior_parent_support_start_date"
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ],
+      "shown_when": {
+        "column": "co_registered_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "PARENT",
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT"
+        ]
+      }
+    },
+    {
+      "key": "disability_severity",
+      "name": "장애 정도",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "장애·학업·취업",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "SEVERE",
+          "NOT_SEVERE"
+        ],
+        "option_labels": {
+          "SEVERE": "장애의 정도가 심한 장애인",
+          "NOT_SEVERE": "장애의 정도가 심하지 않은 장애인"
+        }
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "disability_severity"
+      },
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SELF"
+        ]
+      },
+      "unconfirmed": [
+        "shown_when"
+      ]
+    },
+    {
+      "key": "spouse_disability_type",
+      "name": "배우자 장애 유형",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "장애·학업·취업",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "INTELLECTUAL",
+          "MENTAL",
+          "SEVERE_BRAIN_LESION",
+          "OTHER"
+        ],
+        "option_labels": {
+          "INTELLECTUAL": "지적장애",
+          "MENTAL": "정신장애",
+          "SEVERE_BRAIN_LESION": "장애의 정도가 심한 뇌병변장애",
+          "OTHER": "그 밖의 장애"
+        }
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "spouse_disability_type"
+      },
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SPOUSE"
+        ]
+      },
+      "note": "장애 여부는 온보딩 registered_disabled_relations에서 받음",
+      "unconfirmed": [
+        "shown_when"
+      ]
+    },
+    {
+      "key": "university_location_sido",
+      "name": "대학 소재 시·도",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "장애·학업·취업",
+      "subject": "SELF",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "university_location_sido"
+      },
+      "shown_when": {
+        "column": "is_university_student",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "university_location_sigungu",
+      "name": "대학 소재 시·군·구",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "장애·학업·취업",
+      "subject": "SELF",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "university_location_sigungu"
+      },
+      "shown_when": {
+        "column": "is_university_student",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "parents_recipient_status",
+      "name": "부모 수급·차상위·한부모 자격",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "부모",
+      "subject": "PARENT",
+      "value": {
+        "type": "ENUM_LIST",
+        "options": [
+          "RECIPIENT",
+          "NEAR_POOR",
+          "SINGLE_PARENT"
+        ],
+        "option_labels": {
+          "RECIPIENT": "수급자",
+          "NEAR_POOR": "차상위계층",
+          "SINGLE_PARENT": "지원대상 한부모가족"
+        }
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "parents_recipient_status"
+      },
+      "special_answers": [
+        {
+          "label": "해당 없음",
+          "value": [],
+          "state": "ANSWERED"
+        }
+      ]
+    },
+    {
+      "key": "parents_recipient_benefit_types",
+      "name": "부모 수급 급여 종류",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "부모",
+      "subject": "PARENT",
+      "value": {
+        "type": "ENUM_LIST",
+        "options": [
+          "LIVELIHOOD",
+          "MEDICAL",
+          "HOUSING",
+          "EDUCATION"
+        ],
+        "option_labels": {
+          "LIVELIHOOD": "생계급여",
+          "MEDICAL": "의료급여",
+          "HOUSING": "주거급여",
+          "EDUCATION": "교육급여"
+        }
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "parents_recipient_benefit_types"
+      }
+    },
+    {
+      "key": "parents_residence_sido",
+      "name": "부모 거주 시·도",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "부모",
+      "subject": "PARENT",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "parents_residence_sido"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "parents_residence_sigungu",
+      "name": "부모 거주 시·군·구",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "부모",
+      "subject": "PARENT",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "parents_residence_sigungu"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "spouse_subscription_payment_count",
+      "name": "배우자 청약통장 납입 인정 회차",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "배우자·근무지",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "INT",
+        "unit": "COUNT"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "spouse_subscription_payment_count"
+      },
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "spouse_residence_sigungu",
+      "name": "배우자 거주 시·군·구",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "배우자·근무지",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "spouse_residence_sigungu"
+      },
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "spouse_workplace_sigungu",
+      "name": "배우자 근무지 시·군·구",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "배우자·근무지",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "spouse_workplace_sigungu"
+      },
+      "shown_when": {
+        "all": [
+          {
+            "column": "is_married_or_engaged",
+            "op": "EQ",
+            "value": true
+          },
+          {
+            "column": "spouse_has_income",
+            "op": "EQ",
+            "value": true
+          }
+        ]
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "spouse_residence_start_date",
+      "name": "배우자 연속거주 시작일",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "배우자·근무지",
+      "subject": "SPOUSE",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "spouse_residence_start_date"
+      },
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "workplace_sido",
+      "name": "본인 근무지 시·도",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "배우자·근무지",
+      "subject": "SELF",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "workplace_sido"
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ],
+      "shown_when": {
+        "column": "applicant_monthly_income",
+        "op": "GT",
+        "value": 0
+      }
+    },
+    {
+      "key": "workplace_sigungu",
+      "name": "본인 근무지 시·군·구",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "배우자·근무지",
+      "subject": "SELF",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "workplace_sigungu"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "subscription_account_type",
+      "name": "청약통장 종류",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "청약통장",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "COMPREHENSIVE_SAVINGS",
+          "SUBSCRIPTION_SAVINGS",
+          "SUBSCRIPTION_DEPOSIT",
+          "SUBSCRIPTION_INSTALLMENT"
+        ],
+        "option_labels": {
+          "COMPREHENSIVE_SAVINGS": "주택청약종합저축",
+          "SUBSCRIPTION_SAVINGS": "청약저축",
+          "SUBSCRIPTION_DEPOSIT": "청약예금",
+          "SUBSCRIPTION_INSTALLMENT": "청약부금"
+        }
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "subscription_account_type"
+      },
+      "shown_when": {
+        "column": "has_subscription_account",
+        "op": "EQ",
+        "value": true
+      },
+      "note": "온보딩에서 내려옴",
+      "unconfirmed": [
+        "shown_when"
+      ]
+    },
+    {
+      "key": "existing_same_type_contract_sigungu",
+      "name": "기존 동일 유형 공공임대 지역",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "공공임대 이력",
+      "subject": "SELF",
+      "value": {
+        "type": "STRING"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "existing_same_type_contract_sigungu"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "last_national_rental_contract_date",
+      "name": "최근 국민임대 계약일",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "공공임대 이력",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "last_national_rental_contract_date"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "last_long_jeonse_contract_date",
+      "name": "최근 GH 장기전세 계약일",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "공공임대 이력",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "last_long_jeonse_contract_date"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "last_gh_integrated_rental_contract_date",
+      "name": "최근 GH 통합공공임대 계약일",
+      "category": "ON_DEMAND",
+      "section": "2-1",
+      "group": "공공임대 이력",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "last_gh_integrated_rental_contract_date"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_national_merit",
+      "name": "국가유공자 등 해당 여부",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "보훈",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_national_merit"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "national_merit_category",
+      "name": "국가유공자 등 구분",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "보훈",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "NATIONAL_MERIT",
+          "VETERANS_COMPENSATION",
+          "MAY_18_MERIT",
+          "SPECIAL_MISSION_MERIT",
+          "MILITARY_POLICE_EQUIVALENT",
+          "WAR_VETERAN",
+          "AGENT_ORANGE"
+        ],
+        "option_labels": {
+          "NATIONAL_MERIT": "국가유공자",
+          "VETERANS_COMPENSATION": "보훈보상대상자",
+          "MAY_18_MERIT": "5·18민주유공자",
+          "SPECIAL_MISSION_MERIT": "특수임무유공자",
+          "MILITARY_POLICE_EQUIVALENT": "국가유공자에 준하는 군경",
+          "WAR_VETERAN": "참전유공자",
+          "AGENT_ORANGE": "고엽제후유의증환자"
+        }
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "national_merit_category"
+      },
+      "shown_when": {
+        "column": "is_national_merit",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "shown_when"
+      ]
+    },
+    {
+      "key": "national_merit_injury_grade",
+      "name": "상이·장해 등급",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "보훈",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "GRADE_1",
+          "GRADE_2",
+          "GRADE_3",
+          "GRADE_4",
+          "GRADE_5",
+          "GRADE_6",
+          "GRADE_7",
+          "NONE"
+        ],
+        "option_labels": {
+          "GRADE_1": "상이 1급",
+          "GRADE_2": "상이 2급",
+          "GRADE_3": "상이 3급",
+          "GRADE_4": "상이 4급",
+          "GRADE_5": "상이 5급",
+          "GRADE_6": "상이 6급",
+          "GRADE_7": "상이 7급",
+          "NONE": "해당 없음"
+        }
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "national_merit_injury_grade"
+      },
+      "shown_when": {
+        "column": "is_national_merit",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "shown_when"
+      ]
+    },
+    {
+      "key": "national_merit_mpva_rank",
+      "name": "국가보훈부 통보 순위",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "보훈",
+      "subject": "SELF",
+      "value": {
+        "type": "INT"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "national_merit_mpva_rank"
+      },
+      "shown_when": {
+        "column": "is_national_merit",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "is_independence_merit",
+      "name": "독립유공자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "보훈",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_independence_merit"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_returned_pow",
+      "name": "등록포로",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "보훈",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_returned_pow"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_long_term_discharged_veteran",
+      "name": "장기복무 제대군인",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "보훈",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_long_term_discharged_veteran"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_injured_discharged_veteran",
+      "name": "군 복무 중 부상 제대군인",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "보훈",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_injured_discharged_veteran"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_comfort_woman_victim",
+      "name": "일본군위안부 피해자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "피해자",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_comfort_woman_victim"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_abductee_victim",
+      "name": "납북피해자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "피해자",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_abductee_victim"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_crime_victim",
+      "name": "범죄피해자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "피해자",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_crime_victim"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_sexual_violence_victim",
+      "name": "성폭력피해자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "피해자",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_sexual_violence_victim"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_domestic_violence_victim",
+      "name": "가정폭력 피해자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "피해자",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_domestic_violence_victim"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_child_welfare_facility_leaver",
+      "name": "아동복지시설 퇴소자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "시설 퇴소·아동 보호",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_child_welfare_facility_leaver"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "child_welfare_facility_leave_date",
+      "name": "보호종료·시설 퇴소일",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "시설 퇴소·아동 보호",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "child_welfare_facility_leave_date"
+      },
+      "shown_when": {
+        "column": "is_child_welfare_facility_leaver",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "is_youth_welfare_facility_leaver",
+      "name": "청소년쉼터 퇴소자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "시설 퇴소·아동 보호",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_youth_welfare_facility_leaver"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "youth_welfare_facility_stay_months",
+      "name": "청소년쉼터 이용기간",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "시설 퇴소·아동 보호",
+      "subject": "SELF",
+      "value": {
+        "type": "INT",
+        "unit": "MONTHS"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "youth_welfare_facility_stay_months"
+      },
+      "shown_when": {
+        "column": "is_youth_welfare_facility_leaver",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "is_child_headed_household",
+      "name": "소년소녀가장",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "시설 퇴소·아동 보호",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_child_headed_household"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_foster_care_family",
+      "name": "아동위탁가정",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "시설 퇴소·아동 보호",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_foster_care_family"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_grandparent_headed_family",
+      "name": "조손가정",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "시설 퇴소·아동 보호",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_grandparent_headed_family"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "minor_head_exception_type",
+      "name": "미성년 세대주 예외 유형",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "시설 퇴소·아동 보호",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "HAS_CHILD",
+          "SUPPORTS_SIBLINGS",
+          "FOREIGN_PARENT_SINGLE_PARENT",
+          "NONE"
+        ],
+        "option_labels": {
+          "HAS_CHILD": "자녀가 있는 미성년 세대주",
+          "SUPPORTS_SIBLINGS": "직계존속의 사망·실종선고·행방불명 등으로 형제자매를 부양하는 미성년 세대주",
+          "FOREIGN_PARENT_SINGLE_PARENT": "부 또는 모가 외국인인 한부모가족의 미성년 자녀(내국인) 세대주",
+          "NONE": "해당 없음"
+        }
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "minor_head_exception_type"
+      }
+    },
+    {
+      "key": "has_housing_vulnerable_certificate",
+      "name": "주거취약계층 확인서",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "주거취약·철거 이주",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "has_housing_vulnerable_certificate"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_vinyl_house_resident",
+      "name": "비닐간이공작물 거주자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "주거취약·철거 이주",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_vinyl_house_resident"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "non_housing_residence_type",
+      "name": "비주택 거주 유형",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "주거취약·철거 이주",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "JJOKBANG",
+          "GOSIWON",
+          "INN",
+          "HOMELESS_FACILITY",
+          "CONTAINER_OR_HUT",
+          "PC_OR_COMIC_ROOM",
+          "BASEMENT",
+          "OTHER"
+        ],
+        "option_labels": {
+          "JJOKBANG": "쪽방",
+          "GOSIWON": "고시원",
+          "INN": "여인숙",
+          "HOMELESS_FACILITY": "노숙인시설",
+          "CONTAINER_OR_HUT": "컨테이너·움막",
+          "PC_OR_COMIC_ROOM": "PC방·만화방",
+          "BASEMENT": "지하층",
+          "OTHER": "그 외"
+        }
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "non_housing_residence_type"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "vulnerable_housing_type",
+      "name": "주거취약 거처 유형",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "주거취약·철거 이주",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "JJOKBANG",
+          "GOSIWON",
+          "BASEMENT",
+          "VINYL_HOUSE",
+          "OTHER"
+        ],
+        "option_labels": {
+          "JJOKBANG": "쪽방",
+          "GOSIWON": "고시원",
+          "BASEMENT": "지하층",
+          "VINYL_HOUSE": "비닐하우스",
+          "OTHER": "그 외"
+        }
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "vulnerable_housing_type"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "vulnerable_housing_start_date",
+      "name": "주거취약 거처 거주 시작일",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "주거취약·철거 이주",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "vulnerable_housing_start_date"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_demolition_or_disaster_relocatee",
+      "name": "철거지역·재해 이주자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "주거취약·철거 이주",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_demolition_or_disaster_relocatee"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_unlicensed_building_tenant_compensated",
+      "name": "무허가건축물 세입자 보상",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "주거취약·철거 이주",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_unlicensed_building_tenant_compensated"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_permanent_rental_disqualified_leaver",
+      "name": "영구임대 자격상실 퇴거자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "주거취약·철거 이주",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_permanent_rental_disqualified_leaver"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_permanent_rental_need_recognized",
+      "name": "영구임대 입주 필요 인정자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "주거취약·철거 이주",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_permanent_rental_need_recognized"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_sme_worker",
+      "name": "중소기업 근로자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_sme_worker"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_sme_manufacturing_worker",
+      "name": "중소기업 제조업체 근로자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_sme_manufacturing_worker"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "sme_employment_months",
+      "name": "중소기업 근무기간",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "INT",
+        "unit": "MONTHS"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "sme_employment_months"
+      },
+      "shown_when": {
+        "column": "is_sme_worker",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "has_sme_long_tenure_certificate",
+      "name": "중소기업 장기근속 확인서",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "has_sme_long_tenure_certificate"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_non_regular_worker",
+      "name": "비정규직 근로자 우선공급 대상",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_non_regular_worker"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_construction_worker_1yr",
+      "name": "건설근로자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_construction_worker_1yr"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "construction_mutual_aid_period",
+      "name": "건설근로자 퇴직공제 적립기간",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "INT"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "construction_mutual_aid_period"
+      },
+      "shown_when": {
+        "column": "is_construction_worker_1yr",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "construction_daily_worker_insured_period",
+      "name": "건설일용근로자 고용보험 기간",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "INT"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "construction_daily_worker_insured_period"
+      },
+      "shown_when": {
+        "column": "is_construction_worker_1yr",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "is_artist",
+      "name": "예술인",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_artist"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_germany_dispatched_worker",
+      "name": "파독근로자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_germany_dispatched_worker"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_coal_miner",
+      "name": "탄광근로자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_coal_miner"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_unemployment_benefit_eligible",
+      "name": "구직급여 수급자격 인정",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_unemployment_benefit_eligible"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "retirement_date",
+      "name": "최종 퇴직일",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
+      "subject": "SELF",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "retirement_date"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_severely_disabled_employment_act",
+      "name": "중증장애인 확인",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "장애·돌봄·기타",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_severely_disabled_employment_act"
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ],
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SELF"
+        ]
+      }
+    },
+    {
+      "key": "household_has_wheelchair_user",
+      "name": "세대 내 휠체어 사용자",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "장애·돌봄·기타",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "household_has_wheelchair_user"
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ],
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SELF",
+          "SPOUSE",
+          "CHILD",
+          "PARENT",
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT",
+          "GRANDCHILD"
+        ]
+      }
+    },
+    {
+      "key": "resides_in_disability_facility",
+      "name": "장애인 거주시설 입소",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "장애·돌봄·기타",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "resides_in_disability_facility"
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ],
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SELF"
+        ]
+      }
+    },
+    {
+      "key": "long_term_care_grade",
+      "name": "노인장기요양 등급",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "장애·돌봄·기타",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "GRADE_1",
+          "GRADE_2",
+          "GRADE_3",
+          "GRADE_4",
+          "GRADE_5",
+          "COGNITIVE_SUPPORT",
+          "NONE"
+        ],
+        "option_labels": {
+          "GRADE_1": "1등급",
+          "GRADE_2": "2등급",
+          "GRADE_3": "3등급",
+          "GRADE_4": "4등급",
+          "GRADE_5": "5등급",
+          "COGNITIVE_SUPPORT": "인지지원등급",
+          "NONE": "해당 없음"
+        }
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "long_term_care_grade"
+      }
+    },
+    {
+      "key": "is_north_korean_defector",
+      "name": "북한이탈주민",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "장애·돌봄·기타",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_north_korean_defector"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_long_term_overseas_korean_returnee",
+      "name": "장기 해외거주 후 영구귀국 재외동포",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "장애·돌봄·기타",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_checklist",
+        "column": "is_long_term_overseas_korean_returnee"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "children[].is_adopted",
+      "name": "입양 여부",
+      "category": "ON_DEMAND",
+      "section": "2-3",
+      "subject": "CHILD",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "is_adopted",
+        "person_type": "CHILD"
+      },
+      "shown_when": {
+        "column": "has_children",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "children[].adoption_date",
+      "name": "입양일",
+      "category": "ON_DEMAND",
+      "section": "2-3",
+      "subject": "CHILD",
+      "value": {
+        "type": "DATE"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "adoption_date",
+        "person_type": "CHILD"
+      },
+      "shown_when": {
+        "all": [
+          {
+            "column": "has_children",
+            "op": "EQ",
+            "value": true
+          },
+          {
+            "column": "children[].is_adopted",
+            "op": "EQ",
+            "value": true
+          }
+        ]
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "children[].is_from_previous_marriage",
+      "name": "이전 혼인 자녀 여부",
+      "category": "ON_DEMAND",
+      "section": "2-3",
+      "subject": "CHILD",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "is_from_previous_marriage",
+        "person_type": "CHILD"
+      },
+      "shown_when": {
+        "column": "has_children",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "children[].is_legitimated_out_of_wedlock",
+      "name": "혼인 중 출생자 인정 여부",
+      "category": "ON_DEMAND",
+      "section": "2-3",
+      "subject": "CHILD",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_household_person",
+        "column": "is_legitimated_out_of_wedlock",
+        "person_type": "CHILD"
+      },
+      "shown_when": {
+        "column": "has_children",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "rental_move_reason",
+      "name": "감점 배제 사유",
+      "category": "ON_DEMAND",
+      "section": "2-3",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "CHILDBIRTH",
+          "ELDERLY_PARENT_SUPPORT",
+          "HOUSEHOLD_MEMBER_DEATH",
+          "OTHER_HOUSEHOLD_CHANGE",
+          "NONE"
+        ],
+        "option_labels": {
+          "CHILDBIRTH": "출산",
+          "ELDERLY_PARENT_SUPPORT": "노부모 부양",
+          "HOUSEHOLD_MEMBER_DEATH": "가구원 사망",
+          "OTHER_HOUSEHOLD_CHANGE": "그 밖의 사유로 가구원 수가 바뀜",
+          "NONE": "해당 없음"
+        }
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "rental_move_reason"
+      }
+    },
+    {
+      "key": "long_jeonse_minus_exception",
+      "name": "재당첨 감점 예외",
+      "category": "ON_DEMAND",
+      "section": "2-3",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "long_jeonse_minus_exception"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "university_school_type",
+      "name": "대학 유형",
+      "category": "ON_DEMAND",
+      "section": "2-3",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "UNIVERSITY",
+          "JUNIOR_COLLEGE",
+          "TECHNICAL_SCHOOL",
+          "POLYTECHNIC",
+          "REMOTE_UNIVERSITY",
+          "CORPORATE_UNIVERSITY",
+          "GRADUATE_SCHOOL",
+          "CREDIT_BANK"
+        ],
+        "option_labels": {
+          "UNIVERSITY": "대학(산업대학·교육대학·기술대학 포함)",
+          "JUNIOR_COLLEGE": "전문대학",
+          "TECHNICAL_SCHOOL": "전공대학(평생교육법 고등기술학교)",
+          "POLYTECHNIC": "기능대학",
+          "REMOTE_UNIVERSITY": "원격대학(방송통신대학·사이버대학 등)",
+          "CORPORATE_UNIVERSITY": "사내대학",
+          "GRADUATE_SCHOOL": "대학원·대학원대학",
+          "CREDIT_BANK": "학점은행제"
+        }
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "university_school_type"
+      },
+      "shown_when": {
+        "column": "is_university_student",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "shown_when"
+      ]
+    },
+    {
+      "key": "last_school_type",
+      "name": "최종 졸업·중퇴 학교 유형",
+      "category": "ON_DEMAND",
+      "section": "2-3",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "HIGH_SCHOOL",
+          "UNIVERSITY",
+          "JUNIOR_COLLEGE",
+          "TECHNICAL_SCHOOL",
+          "POLYTECHNIC",
+          "REMOTE_UNIVERSITY",
+          "CORPORATE_UNIVERSITY",
+          "GRADUATE_SCHOOL",
+          "CREDIT_BANK",
+          "FOREIGN_UNIVERSITY",
+          "FOREIGN_HIGH_SCHOOL",
+          "MIDDLE_SCHOOL"
+        ],
+        "option_labels": {
+          "HIGH_SCHOOL": "고등학교·고등기술학교(방송통신·특수·대안학교, 고졸 검정고시 포함)",
+          "UNIVERSITY": "대학(산업대학·교육대학·기술대학 포함)",
+          "JUNIOR_COLLEGE": "전문대학",
+          "TECHNICAL_SCHOOL": "전공대학(평생교육법 고등기술학교)",
+          "POLYTECHNIC": "기능대학",
+          "REMOTE_UNIVERSITY": "원격대학(방송통신대학·사이버대학 등)",
+          "CORPORATE_UNIVERSITY": "사내대학",
+          "GRADUATE_SCHOOL": "대학원·대학원대학",
+          "CREDIT_BANK": "학점은행제",
+          "FOREIGN_UNIVERSITY": "해외 대학",
+          "FOREIGN_HIGH_SCHOOL": "해외 고등학교",
+          "MIDDLE_SCHOOL": "중학교"
+        }
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "last_school_type"
+      },
+      "shown_when": {
+        "column": "is_job_seeker",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "shown_when"
+      ]
+    },
+    {
+      "key": "subscription_account_used_for_winning",
+      "name": "청약통장 사용 당첨 이력",
+      "category": "ON_DEMAND",
+      "section": "2-3",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "subscription_account_used_for_winning"
+      },
+      "shown_when": {
+        "column": "has_subscription_account",
+        "op": "EQ",
+        "value": true
+      },
+      "unconfirmed": [
+        "value",
+        "shown_when"
+      ]
+    },
+    {
+      "key": "rent_to_income_ratio",
+      "name": "소득 대비 임차료 비율",
+      "category": "REVIEW_CANDIDATE",
+      "section": "2-4",
+      "subject": "SELF",
+      "value": {
+        "type": "DECIMAL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "rent_to_income_ratio"
+      },
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "dependent_siblings",
+      "name": "같은 등본의 형제·자매",
+      "category": "REVIEW_CANDIDATE",
+      "section": "2-4",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "INT",
+        "unit": "PERSONS"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "dependent_siblings"
+      },
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "household_income_recognized_amount",
+      "name": "세대 소득인정액",
+      "category": "REVIEW_CANDIDATE",
+      "section": "2-4",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "household_income_recognized_amount"
+      },
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "income_work_period",
+      "name": "소득 있는 업무 종사기간",
+      "category": "REVIEW_CANDIDATE",
+      "section": "2-4",
+      "subject": "SELF",
+      "value": {
+        "type": "INT",
+        "unit": "MONTHS"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "income_work_period"
+      },
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "parents_family_status",
+      "name": "부모 생존·혼인 관계",
+      "category": "REVIEW_CANDIDATE",
+      "section": "2-4",
+      "subject": "PARENT",
+      "value": {
+        "type": "ENUM"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "parents_family_status"
+      },
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_private_rental_lessee",
+      "name": "민간임대 전·월세 임차 여부",
+      "category": "REVIEW_CANDIDATE",
+      "section": "2-4",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "is_private_rental_lessee"
+      },
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "household_real_estate_value",
+      "name": "세대 부동산가액",
+      "category": "REVIEW_CANDIDATE",
+      "section": "2-4",
+      "subject": "HOUSEHOLD_MEMBER",
+      "value": {
+        "type": "LONG",
+        "unit": "KRW"
+      },
+      "storage": {
+        "table": "member_profile_extra",
+        "column": "household_real_estate_value"
+      },
+      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "children[].is_enrolled_seoha_elementary",
+      "name": "서하초 재학 여부",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "CHILD",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_sh_low_income_newlywed_designated",
+      "name": "SH 저소득 근로신혼부부 지정공급 재계약자",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "joblink_identity_type",
+      "name": "일자리연계형 신분요건",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "YOUTH",
+          "NEWLYWED",
+          "SINGLE_PARENT",
+          "LONG_TENURE_WORKER"
+        ],
+        "option_labels": {
+          "YOUTH": "청년",
+          "NEWLYWED": "신혼부부",
+          "SINGLE_PARENT": "한부모가족",
+          "LONG_TENURE_WORKER": "장기근속자"
+        }
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "willing_to_join_support_programs",
+      "name": "센터 지원사업 참여·자립 의지",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "redevelopment_priority_rank",
+      "name": "안양 냉천지구 우선공급 순위",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "SELF",
+      "value": {
+        "type": "ENUM",
+        "options": [
+          "RANK_1",
+          "RANK_2",
+          "NONE"
+        ],
+        "option_labels": {
+          "RANK_1": "1순위(구역 내 세입자)",
+          "RANK_2": "2순위(분양 권리를 포기한 토지등소유자)",
+          "NONE": "해당 없음"
+        }
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "district_residence_periods",
+      "name": "안양 냉천지구 내 거주기간",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "SELF",
+      "value": {
+        "type": "LIST",
+        "item_fields": {
+          "start_date": "DATE",
+          "end_date": "DATE"
+        }
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_heir_of_deceased_priority_target",
+      "name": "사망 우선공급 대상자 지정 상속인",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_industrial_complex_worker",
+      "name": "산업단지 입주기업·기관 재직 여부",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "is_non_affiliated_worker_1yr",
+      "name": "비소속 근무자의 1년 이상 근무 여부",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "has_received_priority_supply_elsewhere",
+      "name": "다른 지역 우선공급 수혜 이력",
+      "category": "NOTICE_SPECIFIC",
+      "section": "3",
+      "subject": "SELF",
+      "value": {
+        "type": "BOOL"
+      },
+      "storage": {
+        "table": "notice_specific_response"
+      },
+      "unconfirmed": [
+        "value"
+      ]
+    },
+    {
+      "key": "nationality_status",
+      "name": "국적·거주 신분",
+      "category": "DISQUALIFICATION",
+      "section": "4",
+      "subject": "SELF"
+    },
+    {
+      "key": "is_resident_registration_active",
+      "name": "주민등록 말소·거주불명 여부",
+      "category": "DISQUALIFICATION",
+      "section": "4",
+      "subject": "SELF"
+    },
+    {
+      "key": "spouse_is_unregistered_foreigner_or_overseas_korean",
+      "name": "배우자 미등록 외국인·재외국민 여부",
+      "category": "DISQUALIFICATION",
+      "section": "4",
+      "subject": "SPOUSE"
+    },
+    {
+      "key": "has_illegal_sublease_record",
+      "name": "공공임대 불법 양도·전대 이력",
+      "category": "DISQUALIFICATION",
+      "section": "4",
+      "subject": "SELF"
+    },
+    {
+      "key": "household_has_illegal_sublease_within4_years",
+      "name": "세대원 불법 양도·전대 적발 4년 미경과",
+      "category": "DISQUALIFICATION",
+      "section": "4",
+      "subject": "HOUSEHOLD_MEMBER"
+    },
+    {
+      "key": "illegal_sublease_detected_date",
+      "name": "불법 양도·전대 적발일",
+      "category": "DISQUALIFICATION",
+      "section": "4",
+      "subject": "SELF"
+    },
+    {
+      "key": "parents_are_public_rental_tenants",
+      "name": "부모 공공임대 당첨·계약 여부",
+      "category": "DISQUALIFICATION",
+      "section": "4",
+      "subject": "PARENT"
+    },
+    {
+      "key": "is_currently_public_rental_tenant",
+      "name": "현재 공공임대 거주 여부",
+      "category": "DISQUALIFICATION",
+      "section": "4",
+      "subject": "SELF"
+    },
+    {
+      "key": "is_reserve_tenant_same_type",
+      "name": "동일 유형 공공임대 예비입주자 여부",
+      "category": "DISQUALIFICATION",
+      "section": "4",
+      "subject": "SELF"
+    },
+    {
+      "key": "is_expecting_marriage",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "is_homeless_household_member",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "is_pregnant",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "is_senior_parent_support",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "senior_parent_birth_date",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "PARENT"
+    },
+    {
+      "key": "senior_parent_is_household_head",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "PARENT"
+    },
+    {
+      "key": "household_monthly_income",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "HOUSEHOLD_MEMBER"
+    },
+    {
+      "key": "parents_monthly_income",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "PARENT"
+    },
+    {
+      "key": "household_total_assets",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "HOUSEHOLD_MEMBER"
+    },
+    {
+      "key": "household_car_value",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "HOUSEHOLD_MEMBER"
+    },
+    {
+      "key": "parents_total_assets",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "PARENT"
+    },
+    {
+      "key": "parents_car_value",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "PARENT"
+    },
+    {
+      "key": "is_basic_livelihood_recipient",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "youth_type",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "lives_with_parents",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "parents_are_homeless",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "PARENT"
+    },
+    {
+      "key": "senior_parent_homeless_status",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "PARENT"
+    },
+    {
+      "key": "is_permanent_rental_contract_holder",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "spouse_has_subscription_account",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SPOUSE"
+    },
+    {
+      "key": "is_single_parent",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "is_living_alone",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "is_senior_or_disabled_for_barrier_free",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "household_head_relationship",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "HOUSEHOLD_MEMBER"
+    },
+    {
+      "key": "is_current_lh_tenant_in_same_type",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "has_existing_public_rental_contract",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "previous_same_type_contract_count",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "prior_happy_housing_residence_months",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SELF"
+    },
+    {
+      "key": "spouse_registered_separately",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SPOUSE"
+    },
+    {
+      "key": "has_dual_income",
+      "category": "DERIVED",
+      "section": "5-1",
+      "group": "온보딩 최종안으로 계산으로 내려온 값",
+      "subject": "SELF",
+      "derived_from": {
+        "inputs": [
+          "applicant_monthly_income",
+          "spouse_monthly_income"
+        ],
+        "formula": "applicant_monthly_income > 0 그리고 spouse_monthly_income > 0"
+      }
+    },
+    {
+      "key": "household_size",
+      "category": "DERIVED",
+      "section": "5-1",
+      "group": "온보딩 최종안으로 계산으로 내려온 값",
+      "subject": "HOUSEHOLD_MEMBER",
+      "derived_from": {
+        "inputs": [
+          "is_married_or_engaged",
+          "co_registered_counts",
+          "children[]"
+        ],
+        "formula": "본인 + 배우자 + co_registered_counts + children[] (태아 포함 여부는 공고 기준)"
+      }
+    },
+    {
+      "key": "children[].is_fetus",
+      "category": "DERIVED",
+      "section": "5-1",
+      "group": "온보딩 최종안으로 계산으로 내려온 값",
+      "subject": "CHILD",
+      "derived_from": {
+        "inputs": [
+          "children[].child_birth_date"
+        ],
+        "formula": "child_birth_date가 기준일보다 뒤"
+      }
+    },
+    {
+      "key": "subscription_join_period_months",
+      "category": "DERIVED",
+      "section": "5-1",
+      "group": "온보딩 최종안으로 계산으로 내려온 값",
+      "subject": "SELF",
+      "derived_from": {
+        "inputs": [
+          "subscription_join_date"
+        ],
+        "formula": "subscription_join_date + 기준일"
+      }
+    },
+    {
+      "key": "recipient_benefit_types",
+      "category": "DERIVED",
+      "section": "5-1",
+      "group": "온보딩 최종안으로 계산으로 내려온 값",
+      "subject": "SELF",
+      "derived_from": {
+        "inputs": [
+          "welfare_qualifications"
+        ],
+        "formula": "welfare_qualifications의 LIVELIHOOD·MEDICAL·HOUSING·EDUCATION"
+      }
+    },
+    {
+      "key": "is_near_poor",
+      "category": "DERIVED",
+      "section": "5-1",
+      "group": "온보딩 최종안으로 계산으로 내려온 값",
+      "subject": "SELF",
+      "derived_from": {
+        "inputs": [
+          "welfare_qualifications"
+        ],
+        "formula": "welfare_qualifications에 NEAR_POOR 포함"
+      }
+    },
+    {
+      "key": "is_single_parent_support_target",
+      "category": "DERIVED",
+      "section": "5-1",
+      "group": "온보딩 최종안으로 계산으로 내려온 값",
+      "subject": "SELF",
+      "derived_from": {
+        "inputs": [
+          "welfare_qualifications"
+        ],
+        "formula": "welfare_qualifications에 SINGLE_PARENT 포함"
+      }
+    },
+    {
+      "key": "household_has_registered_disabled",
+      "category": "DERIVED",
+      "section": "5-1",
+      "group": "온보딩 최종안으로 계산으로 내려온 값",
+      "subject": "HOUSEHOLD_MEMBER",
+      "derived_from": {
+        "inputs": [
+          "registered_disabled_relations"
+        ],
+        "formula": "registered_disabled_relations가 비어 있지 않음"
+      }
+    },
+    {
+      "key": "workplace_in_housing_region",
+      "category": "WORKPLACE_DERIVED",
+      "section": "5-2",
+      "subject": "SELF"
+    },
+    {
+      "key": "industrial_complex_workplace_sigungu",
+      "category": "WORKPLACE_DERIVED",
+      "section": "5-2",
+      "subject": "SELF"
+    },
+    {
+      "key": "injury_circumstance_statement",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "subscription_bank_name",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "preferred_rental_type_order",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "gender",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "has_housing_fund_loan",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "is_applicant_duplicate_in_other_announcement",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "household_member_also_applied",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "applied_other_newlywed_type_announcement",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "application_date",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "application_channel",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "financial_consent_all_members",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "consent_sensitive_info",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "has_duplicate_application",
+      "category": "PROCEDURE",
+      "section": "5-3"
+    },
+    {
+      "key": "company_size_type",
+      "category": "COMPANY",
+      "section": "5-4"
+    },
+    {
+      "key": "company_location_sigungu",
+      "category": "COMPANY",
+      "section": "5-4"
+    },
+    {
+      "key": "resident_is_domestic_employee",
+      "category": "COMPANY",
+      "section": "5-4"
+    },
+    {
+      "key": "company_has_tax_arrears",
+      "category": "COMPANY",
+      "section": "5-4"
+    },
+    {
+      "key": "company_industry_type",
+      "category": "COMPANY",
+      "section": "5-4"
+    },
+    {
+      "key": "company_is_foreign_or_representative_applicant",
+      "category": "COMPANY",
+      "section": "5-4"
+    },
+    {
+      "key": "resident_is_registered_ceo",
+      "category": "COMPANY",
+      "section": "5-4"
+    },
+    {
+      "key": "requested_unit_count",
+      "category": "COMPANY",
+      "section": "5-4"
+    }
+  ],
+  "questions": [
+    {
+      "code": "Q01-1",
+      "field_keys": [
+        "residence_start_date"
+      ],
+      "label": "연속거주 시작일",
+      "title": "{공고 시·군}에 계속 살기 시작한 날은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "주민등록표초본",
+      "input_type": "DATE",
+      "shown_when": {
+        "column": "residence_sigungu",
+        "op": "EQ_NOTICE_REGION",
+        "value": "SIGUNGU"
+      }
+    },
+    {
+      "code": "Q01-2",
+      "field_keys": [
+        "sido_residence_start_date"
+      ],
+      "label": "서울시 최종전입일",
+      "title": "{시·도}에 계속 살기 시작한 날은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "주민등록표초본",
+      "input_type": "DATE",
+      "shown_when": {
+        "column": "residence_sido",
+        "op": "EQ_NOTICE_REGION",
+        "value": "SIDO"
+      }
+    },
+    {
+      "code": "Q02-1",
+      "field_keys": [
+        "workplace_sido",
+        "workplace_sigungu"
+      ],
+      "label": "소득근거지",
+      "title": "소득이 발생하는 근무지는 어느 시·도인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "재직증명서",
+      "input_type": "REGION",
+      "fields": [
+        {
+          "key": "workplace_sido",
+          "label": "시·도",
+          "region_level": "SIDO"
+        },
+        {
+          "key": "workplace_sigungu",
+          "label": "시·군·구",
+          "region_level": "SIGUNGU"
+        }
+      ],
+      "shown_when": {
+        "column": "applicant_monthly_income",
+        "op": "GT",
+        "value": 0
+      }
+    },
+    {
+      "code": "Q03-1",
+      "field_keys": [
+        "university_location_sido",
+        "university_location_sigungu"
+      ],
+      "label": "대학",
+      "title": "다니는 학교(캠퍼스)는 어느 시·도에 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": false,
+      "check_guide": "재학증명서",
+      "input_type": "REGION",
+      "fields": [
+        {
+          "key": "university_location_sido",
+          "label": "시·도",
+          "region_level": "SIDO"
+        },
+        {
+          "key": "university_location_sigungu",
+          "label": "시·군·구",
+          "region_level": "SIGUNGU"
+        }
+      ],
+      "shown_when": {
+        "column": "is_university_student",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q03-2",
+      "field_keys": [
+        "university_school_type"
+      ],
+      "label": "대학 유형",
+      "title": "다니는 학교는 어떤 유형인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": false,
+      "check_guide": "재학증명서",
+      "input_type": "SINGLE_CHOICE",
+      "shown_when": {
+        "column": "is_university_student",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q04-2",
+      "field_keys": [
+        "last_school_type"
+      ],
+      "label": "최종 졸업·중퇴 학교 유형",
+      "title": "마지막으로 졸업·중퇴한 학교는 어떤 유형인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "졸업증명서",
+      "input_type": "SINGLE_CHOICE",
+      "shown_when": {
+        "column": "is_job_seeker",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q05-1",
+      "field_keys": [
+        "household_members"
+      ],
+      "label": "세대구성원 목록",
+      "title": "함께 확인할 가족을 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "HOUSEHOLD_MEMBER",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "LIST",
+      "shown_when": {
+        "column": "has_co_registered_members",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q06-1p",
+      "field_keys": [],
+      "label": "주택 처분 여부",
+      "title": "주택을 처분한 적이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q06-1"
+        ]
+      }
+    },
+    {
+      "code": "Q06-1",
+      "field_keys": [
+        "last_house_disposal_date"
+      ],
+      "label": "본인·배우자 최근 무주택자가 된 날",
+      "title": "주택을 마지막으로 처분한 날은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "DATE",
+      "gate_of": "Q06-1p"
+    },
+    {
+      "code": "Q07-1",
+      "field_keys": [
+        "senior_parent_support_start_date"
+      ],
+      "label": "직계존속 동일 등본 등재",
+      "title": "직계존속이 같은 등본에 함께 등재된 날은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "부모님·조부모님 등이에요. 배우자의 부모님도 포함해요.",
+      "target": "PARENT",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "주민등록표등본",
+      "input_type": "DATE",
+      "shown_when": {
+        "column": "co_registered_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "PARENT",
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT"
+        ]
+      }
+    },
+    {
+      "code": "Q08-1",
+      "field_keys": [
+        "disability_severity"
+      ],
+      "label": "장애 정도",
+      "title": "장애 정도를 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "장애인증명서",
+      "input_type": "SINGLE_CHOICE",
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SELF"
+        ]
+      }
+    },
+    {
+      "code": "Q08-2",
+      "field_keys": [
+        "is_severely_disabled_employment_act"
+      ],
+      "label": "중증장애인",
+      "title": "장애인고용촉진법상 중증장애인에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "「장애인고용촉진 및 직업재활법」의 중증장애인 확인서를 받을 수 있으면 해당해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "중증장애인 확인서",
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SELF"
+        ]
+      }
+    },
+    {
+      "code": "Q08-3",
+      "field_keys": [
+        "household_has_wheelchair_user"
+      ],
+      "label": "세대 내 휠체어 사용 장애인 유무",
+      "title": "세대에 휠체어를 사용하는 장애인이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "HOUSEHOLD_MEMBER",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SELF",
+          "SPOUSE",
+          "CHILD",
+          "PARENT",
+          "GRANDPARENT",
+          "SPOUSE_PARENT_OR_GRANDPARENT",
+          "GRANDCHILD"
+        ]
+      }
+    },
+    {
+      "code": "Q08-4",
+      "field_keys": [
+        "resides_in_disability_facility"
+      ],
+      "label": "서울시 운영 장애인 거주시설 입소 여부",
+      "title": "서울시 운영 장애인 거주시설에 입소해 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "시설장 추천서",
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SELF"
+        ]
+      }
+    },
+    {
+      "code": "Q09-1",
+      "field_keys": [
+        "spouse_owns_house"
+      ],
+      "label": "배우자 주택 소유",
+      "title": "배우자 명의의 주택이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "shown_when": {
+        "all": [
+          {
+            "column": "is_married_or_engaged",
+            "op": "EQ",
+            "value": true
+          },
+          {
+            "column": "household_member_owns_house",
+            "op": "EQ",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "code": "Q09-2",
+      "field_keys": [
+        "spouse_disability_type"
+      ],
+      "label": "배우자 장애 유형",
+      "title": "배우자의 장애 유형을 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "배우자 장애인등록증",
+      "input_type": "SINGLE_CHOICE",
+      "shown_when": {
+        "column": "registered_disabled_relations",
+        "op": "CONTAINS_ANY",
+        "value": [
+          "SPOUSE"
+        ]
+      }
+    },
+    {
+      "code": "Q09-3p",
+      "field_keys": [],
+      "label": "배우자 청약통장 유무",
+      "title": "배우자에게 청약통장이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "배우자 순위(가입)확인서",
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      },
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q09-3"
+        ]
+      }
+    },
+    {
+      "code": "Q09-3",
+      "field_keys": [
+        "spouse_subscription_payment_count"
+      ],
+      "label": "배우자 청약통장 납입 인정 회차",
+      "title": "배우자 청약통장의 납입 인정 횟수는 몇 회인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "배우자 순위(가입)확인서",
+      "input_type": "NUMBER",
+      "fields": [
+        {
+          "key": "spouse_subscription_payment_count",
+          "unit": "회"
+        }
+      ],
+      "gate_of": "Q09-3p"
+    },
+    {
+      "code": "Q09-4",
+      "field_keys": [
+        "spouse_residence_sigungu"
+      ],
+      "label": "",
+      "title": "(예비)배우자는 어느 시·군·구에 살고 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "REGION",
+      "fields": [
+        {
+          "key": "spouse_residence_sigungu",
+          "label": "시·군·구",
+          "region_level": "SIGUNGU"
+        }
+      ],
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q09-5",
+      "field_keys": [
+        "spouse_workplace_sigungu"
+      ],
+      "label": "",
+      "title": "(예비)배우자의 근무지는 어느 시·군·구인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "REGION",
+      "fields": [
+        {
+          "key": "spouse_workplace_sigungu",
+          "label": "시·군·구",
+          "region_level": "SIGUNGU"
+        }
+      ],
+      "shown_when": {
+        "all": [
+          {
+            "column": "is_married_or_engaged",
+            "op": "EQ",
+            "value": true
+          },
+          {
+            "column": "spouse_has_income",
+            "op": "EQ",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "code": "Q09-6p",
+      "field_keys": [],
+      "label": "배우자 공고 지역 거주 여부",
+      "title": "배우자가 {공고 지역}에 살고 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "배우자 주민등록표 초본",
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      },
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q09-6"
+        ]
+      }
+    },
+    {
+      "code": "Q09-6",
+      "field_keys": [
+        "spouse_residence_start_date"
+      ],
+      "label": "배우자 서울 연속거주 시작일",
+      "title": "배우자가 {공고 지역}에 계속 살기 시작한 날은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "배우자 주민등록표 초본",
+      "input_type": "DATE",
+      "gate_of": "Q09-6p"
+    },
+    {
+      "code": "Q10-2",
+      "field_keys": [
+        "parents_recipient_status"
+      ],
+      "label": "부모의 수급·차상위·한부모 자격",
+      "title": "부모님이 수급자나 차상위계층인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "PARENT",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "수급자 증명서",
+      "input_type": "MULTI_CHOICE",
+      "gate": {
+        "opens_on": [
+          "RECIPIENT"
+        ],
+        "dependents": [
+          "Q10-3"
+        ]
+      }
+    },
+    {
+      "code": "Q10-3",
+      "field_keys": [
+        "parents_recipient_benefit_types"
+      ],
+      "label": "부모 수급 급여 종류",
+      "title": "부모님이 받는 급여를 모두 골라주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "PARENT",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "수급자 증명서",
+      "input_type": "MULTI_CHOICE",
+      "gate_of": "Q10-2"
+    },
+    {
+      "code": "Q10-4",
+      "field_keys": [
+        "parents_residence_sido",
+        "parents_residence_sigungu"
+      ],
+      "label": "부모 거주 시·도",
+      "title": "부모님은 어느 시·도에 살고 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "PARENT",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "주민등록표등본",
+      "input_type": "REGION",
+      "fields": [
+        {
+          "key": "parents_residence_sido",
+          "label": "시·도",
+          "region_level": "SIDO"
+        },
+        {
+          "key": "parents_residence_sigungu",
+          "label": "시·군·구",
+          "region_level": "SIGUNGU"
+        }
+      ]
+    },
+    {
+      "code": "Q11-1p",
+      "field_keys": [],
+      "label": "같은 유형 주택 계약 여부",
+      "title": "같은 유형 주택을 계약 중인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q11-1"
+        ]
+      }
+    },
+    {
+      "code": "Q11-1",
+      "field_keys": [
+        "existing_same_type_contract_sigungu"
+      ],
+      "label": "기계약 주택 소재 시·군·구",
+      "title": "이미 계약한 같은 유형 주택은 어느 시·군·구에 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "REGION",
+      "fields": [
+        {
+          "key": "existing_same_type_contract_sigungu",
+          "label": "시·군·구",
+          "region_level": "SIGUNGU"
+        }
+      ],
+      "gate_of": "Q11-1p"
+    },
+    {
+      "code": "Q11-2p",
+      "field_keys": [],
+      "label": "국민임대 계약 여부",
+      "title": "국민임대를 계약한 적이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q11-2"
+        ]
+      }
+    },
+    {
+      "code": "Q11-2",
+      "field_keys": [
+        "last_national_rental_contract_date"
+      ],
+      "label": "과거 국민임대 계약일",
+      "title": "가장 최근 국민임대 계약일은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "DATE",
+      "gate_of": "Q11-2p"
+    },
+    {
+      "code": "Q11-3p",
+      "field_keys": [],
+      "label": "장기전세 계약 여부",
+      "title": "장기전세를 계약한 적이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q11-3"
+        ]
+      }
+    },
+    {
+      "code": "Q11-3",
+      "field_keys": [
+        "last_long_jeonse_contract_date"
+      ],
+      "label": "GH 장기전세주택 최근 계약일",
+      "title": "가장 최근 장기전세주택 계약일은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "DATE",
+      "gate_of": "Q11-3p"
+    },
+    {
+      "code": "Q11-4p",
+      "field_keys": [],
+      "label": "통합공공임대 계약 여부",
+      "title": "통합공공임대를 계약한 적이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q11-4"
+        ]
+      }
+    },
+    {
+      "code": "Q11-4",
+      "field_keys": [
+        "last_gh_integrated_rental_contract_date"
+      ],
+      "label": "",
+      "title": "가장 최근 통합공공임대 계약일은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "DATE",
+      "gate_of": "Q11-4p"
+    },
+    {
+      "code": "Q11-5",
+      "field_keys": [
+        "rental_move_reason"
+      ],
+      "label": "감점 배제 사유",
+      "title": "가족 수가 바뀌어 다른 면적으로 옮기나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "SINGLE_CHOICE"
+    },
+    {
+      "code": "Q11-6",
+      "field_keys": [
+        "long_jeonse_minus_exception"
+      ],
+      "label": "재당첨 감점 적용 예외 해당",
+      "title": "재당첨 감점 예외에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "결혼·출산·부모님 부양·사망으로 가족 수가 바뀌어 다른 면적으로 옮기는 경우예요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q11-7",
+      "field_keys": [
+        "subscription_account_used_for_winning"
+      ],
+      "label": "청약통장 사용 분양 당첨 이력",
+      "title": "청약통장을 사용해 분양에 당첨된 적이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "has_subscription_account",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q12-1",
+      "field_keys": [
+        "is_national_merit"
+      ],
+      "label": "국가유공자 등 해당 여부",
+      "title": "국가유공자나 보훈보상대상자 등에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q12-2",
+          "Q12-3"
+        ]
+      }
+    },
+    {
+      "code": "Q12-2",
+      "field_keys": [
+        "national_merit_category"
+      ],
+      "label": "국가유공자 등 구분",
+      "title": "국가유공자 등 구분을 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "SINGLE_CHOICE",
+      "gate_of": "Q12-1"
+    },
+    {
+      "code": "Q12-3",
+      "field_keys": [
+        "national_merit_injury_grade"
+      ],
+      "label": "국가유공자 등 상이·장해 등급",
+      "title": "부상·장해 등급을 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "SINGLE_CHOICE",
+      "gate_of": "Q12-1"
+    },
+    {
+      "code": "Q12-4",
+      "field_keys": [
+        "national_merit_mpva_rank"
+      ],
+      "label": "국가보훈부 통보 순위",
+      "title": "국가보훈부에서 통보받은 순위를 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "NUMBER",
+      "fields": [
+        {
+          "key": "national_merit_mpva_rank",
+          "unit": "순위"
+        }
+      ],
+      "shown_when": {
+        "column": "is_national_merit",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q12-5",
+      "field_keys": [
+        "is_independence_merit"
+      ],
+      "label": "독립유공자",
+      "title": "독립유공자에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q12-6",
+      "field_keys": [
+        "is_returned_pow"
+      ],
+      "label": "등록포로",
+      "title": "등록포로에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "국군포로 송환법에 따라 등록된 분이에요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "귀환용사증 사본",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q12-7",
+      "field_keys": [
+        "is_long_term_discharged_veteran"
+      ],
+      "label": "장기복무 제대군인",
+      "title": "장기복무 제대군인에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "국가보훈처가 우선공급 대상자로 통보한 경우예요. 공고에 따라 10년 이상 복무 기준을 써요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q12-8",
+      "field_keys": [
+        "is_injured_discharged_veteran"
+      ],
+      "label": "군 복무 중 부상 제대",
+      "title": "군 복무 중 부상으로 제대했나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "전·공상 심사결정서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q13-1",
+      "field_keys": [
+        "is_comfort_woman_victim"
+      ],
+      "label": "일본군위안부 피해자",
+      "title": "일본군위안부 피해자에 해당하나요?",
+      "reason": "말하고 싶지 않으면 닫아도 괜찮아요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "결정통지서 사본",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q13-2",
+      "field_keys": [
+        "is_abductee_victim"
+      ],
+      "label": "납북피해자",
+      "title": "납북피해자에 해당하나요?",
+      "reason": "말하고 싶지 않으면 닫아도 괜찮아요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "납북피해자 확인서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q13-3",
+      "field_keys": [
+        "is_crime_victim"
+      ],
+      "label": "범죄피해자",
+      "title": "범죄피해자에 해당하나요?",
+      "reason": "말하고 싶지 않으면 닫아도 괜찮아요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "범죄피해자 확인증",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q13-4",
+      "field_keys": [
+        "is_sexual_violence_victim"
+      ],
+      "label": "성폭력피해자",
+      "title": "성폭력피해자(보호가족 포함)에 해당하나요?",
+      "reason": "말하고 싶지 않으면 닫아도 괜찮아요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "입소확인서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q13-5",
+      "field_keys": [
+        "is_domestic_violence_victim"
+      ],
+      "label": "가정폭력 피해자",
+      "title": "가정폭력 피해자에 해당하나요?",
+      "reason": "말하고 싶지 않으면 닫아도 괜찮아요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q14-1",
+      "field_keys": [
+        "is_child_welfare_facility_leaver"
+      ],
+      "label": "아동복지시설 퇴소자",
+      "title": "아동복지시설에서 퇴소했나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "추천서",
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q14-2"
+        ]
+      }
+    },
+    {
+      "code": "Q14-2",
+      "field_keys": [
+        "child_welfare_facility_leave_date"
+      ],
+      "label": "보호종료·시설 퇴소일",
+      "title": "보호종료일 또는 시설 퇴소일은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "DATE",
+      "gate_of": "Q14-1"
+    },
+    {
+      "code": "Q14-3",
+      "field_keys": [
+        "is_youth_welfare_facility_leaver"
+      ],
+      "label": "청소년쉼터 퇴소자",
+      "title": "청소년쉼터에서 퇴소했거나 퇴소할 예정인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "청소년복지시설 퇴소 확인서",
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q14-4"
+        ]
+      }
+    },
+    {
+      "code": "Q14-4",
+      "field_keys": [
+        "youth_welfare_facility_stay_months"
+      ],
+      "label": "청소년쉼터 이용기간",
+      "title": "청소년쉼터를 이용한 기간은 얼마나 되나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "NUMBER",
+      "fields": [
+        {
+          "key": "youth_welfare_facility_stay_months",
+          "unit": "개월"
+        }
+      ],
+      "gate_of": "Q14-3"
+    },
+    {
+      "code": "Q14-5",
+      "field_keys": [
+        "is_child_headed_household"
+      ],
+      "label": "소년소녀가장",
+      "title": "소년소녀가장에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "시장·군수·구청장의 추천을 받은 경우예요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "시장·군수·구청장 추천서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q14-6",
+      "field_keys": [
+        "is_foster_care_family"
+      ],
+      "label": "아동위탁가정",
+      "title": "아동위탁가정에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "가정위탁으로 아이를 키우는 조부모·친인척이에요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "시장 등 추천서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q14-7",
+      "field_keys": [
+        "is_grandparent_headed_family"
+      ],
+      "label": "조손가정",
+      "title": "조손가정에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "손자·손녀를 키우는 가정이에요. 공고마다 기준이 달라요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "가족관계증명서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q14-8",
+      "field_keys": [
+        "minor_head_exception_type"
+      ],
+      "label": "미성년 세대주 예외 유형",
+      "title": "미성년 세대주 예외 중 해당하는 것을 골라주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": false,
+      "check_guide": "가족관계증명서",
+      "input_type": "SINGLE_CHOICE"
+    },
+    {
+      "code": "Q15-1",
+      "field_keys": [
+        "has_housing_vulnerable_certificate"
+      ],
+      "label": "주거취약계층 확인서",
+      "title": "주거취약계층 주거지원 대상자 확인서가 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "주거지원 대상자 확인서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q15-2",
+      "field_keys": [
+        "is_vinyl_house_resident"
+      ],
+      "label": "비닐간이공작물 거주자",
+      "title": "비닐간이공작물에 거주하고 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "비닐·부직포 등으로 지어 살림집으로 쓰는 간이공작물이에요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q15-3",
+      "field_keys": [
+        "is_demolition_or_disaster_relocatee"
+      ],
+      "label": "철거·재해 이주자",
+      "title": "철거지역·재해·위험건물 철거로 이주했나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q15-4",
+      "field_keys": [
+        "is_unlicensed_building_tenant_compensated"
+      ],
+      "label": "무허가건축물 세입자 보상",
+      "title": "무허가 건물 세입자로 이사 비용을 보상받았나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q15-5",
+      "field_keys": [
+        "is_permanent_rental_disqualified_leaver"
+      ],
+      "label": "영구임대 자격상실 퇴거자",
+      "title": "영구임대에 살다가 입주 자격을 잃어 나가야 하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "임대차계약서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q15-6",
+      "field_keys": [
+        "is_permanent_rental_need_recognized"
+      ],
+      "label": "영구임대 입주 필요 인정자",
+      "title": "장관이나 시·도지사에게 영구임대 입주가 필요하다고 인정받았나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q15-7p",
+      "field_keys": [],
+      "label": "비주택 거주 여부",
+      "title": "주택이 아닌 곳에 살고 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q15-7"
+        ]
+      }
+    },
+    {
+      "code": "Q15-7",
+      "field_keys": [
+        "non_housing_residence_type"
+      ],
+      "label": "비주택 거주 유형",
+      "title": "지금 살고 있는 곳의 유형을 골라주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "SINGLE_CHOICE",
+      "gate_of": "Q15-7p"
+    },
+    {
+      "code": "Q15-8p",
+      "field_keys": [],
+      "label": "주거취약 거처 거주 여부",
+      "title": "주거취약 거처에 살고 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q15-8",
+          "Q15-9"
+        ]
+      }
+    },
+    {
+      "code": "Q15-8",
+      "field_keys": [
+        "vulnerable_housing_type"
+      ],
+      "label": "주거취약 거처 유형",
+      "title": "주거취약 거처 유형을 골라주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "SINGLE_CHOICE",
+      "gate_of": "Q15-8p"
+    },
+    {
+      "code": "Q15-9",
+      "field_keys": [
+        "vulnerable_housing_start_date"
+      ],
+      "label": "주거취약 거처 거주 시작일",
+      "title": "그 거처에 살기 시작한 날은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "DATE",
+      "gate_of": "Q15-8p"
+    },
+    {
+      "code": "Q16-1",
+      "field_keys": [
+        "is_sme_worker"
+      ],
+      "label": "중소기업 근로자",
+      "title": "중소기업 근로자인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "우선공급 대상 확인서",
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q16-2"
+        ]
+      }
+    },
+    {
+      "code": "Q16-2",
+      "field_keys": [
+        "sme_employment_months"
+      ],
+      "label": "중소기업 근무기간",
+      "title": "중소기업 근무 기간은 얼마나 되나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "NUMBER",
+      "fields": [
+        {
+          "key": "sme_employment_months",
+          "unit": "개월"
+        }
+      ],
+      "gate_of": "Q16-1"
+    },
+    {
+      "code": "Q16-3",
+      "field_keys": [
+        "is_sme_manufacturing_worker"
+      ],
+      "label": "중소기업 제조업체 근로자",
+      "title": "중소기업 제조업체 근로자인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "중소기업확인서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q16-4",
+      "field_keys": [
+        "has_sme_long_tenure_certificate"
+      ],
+      "label": "중소기업 장기근속 확인서",
+      "title": "중소기업 장기근속 우선공급 확인서가 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "우선공급대상자 확인서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q16-5",
+      "field_keys": [
+        "is_non_regular_worker"
+      ],
+      "label": "비정규직 근로자",
+      "title": "비정규직 근로자 우선공급 대상인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "고용노동부 기준의 비정규직으로 우선공급 대상 확인서를 받은 경우예요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "우선공급 대상 확인서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q16-6",
+      "field_keys": [
+        "is_construction_worker_1yr"
+      ],
+      "label": "건설근로자",
+      "title": "건설근로자로 1년 이상 이력이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "퇴직공제부금을 1년(252일) 이상 적립했거나, 고용보험 이력이 1년 이상인 경우예요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "건설근로자 경력증명서",
+      "input_type": "YES_NO",
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q16-7",
+          "Q16-8"
+        ]
+      }
+    },
+    {
+      "code": "Q16-7",
+      "field_keys": [
+        "construction_mutual_aid_period"
+      ],
+      "label": "건설근로자 퇴직공제 적립기간",
+      "title": "건설근로자 퇴직공제금이 적립된 기간은 며칠인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "퇴직공제금적립내역서",
+      "input_type": "NUMBER",
+      "fields": [
+        {
+          "key": "construction_mutual_aid_period",
+          "unit": "일"
+        }
+      ],
+      "gate_of": "Q16-6"
+    },
+    {
+      "code": "Q16-8",
+      "field_keys": [
+        "construction_daily_worker_insured_period"
+      ],
+      "label": "건설일용근로자 고용보험 피보험 이력기간",
+      "title": "건설일용근로자 고용보험 가입 기간은 얼마나 되나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "고용보험 자격 이력 내역서",
+      "input_type": "NUMBER",
+      "fields": [
+        {
+          "key": "construction_daily_worker_insured_period",
+          "unit": "개월"
+        }
+      ],
+      "gate_of": "Q16-6"
+    },
+    {
+      "code": "Q16-9",
+      "field_keys": [
+        "is_artist"
+      ],
+      "label": "예술인",
+      "title": "예술활동증명이 있는 예술인인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "예술활동증명서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q16-10",
+      "field_keys": [
+        "is_germany_dispatched_worker"
+      ],
+      "label": "파독근로자",
+      "title": "1963~1977년에 독일에서 간호사·광부 등으로 일했나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "출입국사실증명서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q16-11",
+      "field_keys": [
+        "is_coal_miner"
+      ],
+      "label": "탄광근로자",
+      "title": "탄광에서 일했거나 탄광근로자의 유족인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "우선공급대상자 확인서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q17-1",
+      "field_keys": [
+        "is_unemployment_benefit_eligible"
+      ],
+      "label": "구직급여 수급자격 인정 여부",
+      "title": "실업급여(구직급여) 수급자격을 인정받았나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "고용보험 수급자격증",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q17-2",
+      "field_keys": [
+        "retirement_date"
+      ],
+      "label": "최종 퇴직일",
+      "title": "최종 퇴직일은 언제인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "퇴직증명서",
+      "input_type": "DATE"
+    },
+    {
+      "code": "Q18-1",
+      "field_keys": [
+        "is_north_korean_defector"
+      ],
+      "label": "북한이탈주민",
+      "title": "북한이탈주민에 해당하나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "북한이탈주민등록확인서",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q18-2",
+      "field_keys": [
+        "is_long_term_overseas_korean_returnee"
+      ],
+      "label": "장기 해외거주 영구귀국 재외동포",
+      "title": "해외에 15년 이상 거주한 뒤 영구귀국한 재외동포인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q18-3",
+      "field_keys": [
+        "long_term_care_grade"
+      ],
+      "label": "노인장기요양 등급",
+      "title": "노인장기요양 등급을 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "SINGLE_CHOICE"
+    },
+    {
+      "code": "Q19-1",
+      "field_keys": [
+        "children[].is_adopted"
+      ],
+      "label": "입양 여부",
+      "title": "입양한 자녀인가요?",
+      "reason": "자녀별로 확인해 주세요.",
+      "target": "CHILD",
+      "save_scope": "PROFILE",
+      "allow_unknown": false,
+      "check_guide": "가족관계증명서",
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "has_children",
+        "op": "EQ",
+        "value": true
+      },
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q19-2"
+        ]
+      }
+    },
+    {
+      "code": "Q19-2",
+      "field_keys": [
+        "children[].adoption_date"
+      ],
+      "label": "입양일",
+      "title": "입양일은 언제인가요?",
+      "reason": "자녀별로 확인해 주세요.",
+      "target": "CHILD",
+      "save_scope": "PROFILE",
+      "allow_unknown": false,
+      "check_guide": "가족관계증명서",
+      "input_type": "DATE",
+      "gate_of": "Q19-1"
+    },
+    {
+      "code": "Q19-3",
+      "field_keys": [
+        "children[].is_from_previous_marriage"
+      ],
+      "label": "이전 혼인 자녀 여부",
+      "title": "이전 혼인에서 얻은 자녀인가요?",
+      "reason": "자녀별로 확인해 주세요.",
+      "target": "CHILD",
+      "save_scope": "PROFILE",
+      "allow_unknown": false,
+      "check_guide": "가족관계증명서",
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "has_children",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q19-4",
+      "field_keys": [
+        "children[].is_legitimated_out_of_wedlock"
+      ],
+      "label": "혼인 중 출생자로 인정되는 혼인 외 출생자 여부",
+      "title": "혼인 중 출생자로 인정된 혼인 외 출생자인가요?",
+      "reason": "자녀별로 확인해 주세요.",
+      "term_help": "부모님이 혼인하기 전에 태어났고, 이후 부모님이 혼인한 미성년 자녀예요.",
+      "target": "CHILD",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "has_children",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q21-1",
+      "field_keys": [
+        "children[].is_enrolled_seoha_elementary"
+      ],
+      "label": "서하초 재학 여부",
+      "title": "서하초등학교에 재학 중인 자녀인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "CHILD",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q21-2",
+      "field_keys": [
+        "is_sh_low_income_newlywed_designated"
+      ],
+      "label": "SH 저소득 근로신혼부부 지정공급 재계약자",
+      "title": "SH 저소득 근로신혼부부 지정공급 재계약자인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q21-3",
+      "field_keys": [
+        "joblink_identity_type"
+      ],
+      "label": "일자리연계형 신분요건 유형",
+      "title": "이 공고에서 신청할 유형을 하나 골라주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": false,
+      "input_type": "SINGLE_CHOICE"
+    },
+    {
+      "code": "Q21-4",
+      "field_keys": [
+        "willing_to_join_support_programs"
+      ],
+      "label": "센터 지원사업 참여·자립 의지",
+      "title": "법률지원·상담 등 센터 지원사업에 참여할 의향이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": false,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q21-5",
+      "field_keys": [
+        "redevelopment_priority_rank"
+      ],
+      "label": "안양 냉천지구 관리처분계획상 우선공급 순위",
+      "title": "관리처분계획상 우선공급 순위를 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "이미 선정된 대상자만 신청할 수 있어요.",
+      "target": "SELF",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": true,
+      "input_type": "SINGLE_CHOICE"
+    },
+    {
+      "code": "Q21-6",
+      "field_keys": [
+        "district_residence_periods"
+      ],
+      "label": "안양 냉천지구 구역 내 거주기간",
+      "title": "구역 안에 거주한 기간을 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": true,
+      "check_guide": "주민등록표초본",
+      "input_type": "LIST"
+    },
+    {
+      "code": "Q21-7",
+      "field_keys": [
+        "is_heir_of_deceased_priority_target"
+      ],
+      "label": "사망한 우선공급 대상자의 지정 상속인 여부",
+      "title": "사망한 우선공급 대상자의 상속인으로 지정되었나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q21-8",
+      "field_keys": [
+        "is_industrial_complex_worker"
+      ],
+      "label": "산업단지 입주",
+      "title": "산업단지 입주(예정) 기업이나 교육연구기관에 재직 중인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q21-9",
+      "field_keys": [
+        "is_non_affiliated_worker_1yr"
+      ],
+      "label": "비소속 근무자의 1년 이상 근무",
+      "title": "이 기업 소속은 아니지만 1년 이상 일했거나 일할 예정인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q21-10",
+      "field_keys": [
+        "has_received_priority_supply_elsewhere"
+      ],
+      "label": "지구주민 우선공급 수혜 이력",
+      "title": "이번 지구주민 우선공급을 받았나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "NOTICE_ONLY",
+      "allow_unknown": true,
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q22-1",
+      "field_keys": [
+        "household_members[].monthly_income"
+      ],
+      "label": "부모 월소득",
+      "title": "같이 사는 부모님의 월평균 소득은 얼마인가요?",
+      "reason": "두 분이면 합쳐서 적어 주세요.",
+      "separate_title": "{부모}의 월평균 소득은 얼마인가요?",
+      "target": "PARENT",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "건강보험료 납부확인서",
+      "input_type": "AMOUNT",
+      "fields": [
+        {
+          "key": "household_members[].monthly_income",
+          "unit": "원",
+          "quick_values": [
+            {
+              "label": "소득 없음",
+              "value": 0
+            }
+          ]
+        }
+      ],
+      "together": {
+        "subject_id": "parents-together",
+        "field_keys": [
+          "co_registered_parents_monthly_income"
+        ]
+      }
+    },
+    {
+      "code": "Q22-2",
+      "field_keys": [
+        "household_members[].total_assets"
+      ],
+      "label": "부모 총자산",
+      "title": "같이 사는 부모님의 총자산은 얼마인가요?",
+      "reason": "두 분이면 합쳐서 적어 주세요.",
+      "separate_title": "{부모}의 총자산은 얼마인가요?",
+      "target": "PARENT",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "지방세 과세증명",
+      "input_type": "AMOUNT",
+      "fields": [
+        {
+          "key": "household_members[].total_assets",
+          "unit": "원"
+        }
+      ],
+      "together": {
+        "subject_id": "parents-together",
+        "field_keys": [
+          "co_registered_parents_total_assets"
+        ]
+      }
+    },
+    {
+      "code": "Q22-3p",
+      "field_keys": [],
+      "label": "부모 자동차 유무",
+      "title": "같이 사는 부모님 명의의 자동차가 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "separate_title": "{부모} 명의의 자동차가 있나요?",
+      "target": "PARENT",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "자동차등록증",
+      "input_type": "YES_NO",
+      "together": {
+        "subject_id": "parents-together",
+        "field_keys": []
+      },
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q22-3"
+        ]
+      }
+    },
+    {
+      "code": "Q22-3",
+      "field_keys": [
+        "household_members[].car_value"
+      ],
+      "label": "부모 자동차가액",
+      "title": "같이 사는 부모님의 자동차가액은 얼마인가요?",
+      "reason": "여러 대면 가장 비싼 차 기준으로 적어 주세요.",
+      "separate_title": "{부모}의 자동차가액은 얼마인가요?",
+      "target": "PARENT",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "자동차등록증",
+      "input_type": "AMOUNT",
+      "fields": [
+        {
+          "key": "household_members[].car_value",
+          "unit": "원"
+        }
+      ],
+      "together": {
+        "subject_id": "parents-together",
+        "field_keys": [
+          "co_registered_parents_car_value"
+        ]
+      },
+      "gate_of": "Q22-3p"
+    },
+    {
+      "code": "Q22-4",
+      "field_keys": [
+        "household_members[].owns_house"
+      ],
+      "label": "부모 주택 소유",
+      "title": "같이 사는 부모님 중 주택을 가진 분이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "separate_title": "{부모} 명의의 주택이 있나요?",
+      "target": "PARENT",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "정부24 주택소유확인",
+      "input_type": "YES_NO",
+      "together": {
+        "subject_id": "parents-together",
+        "field_keys": [
+          "co_registered_parents_owns_house"
+        ]
+      }
+    },
+    {
+      "code": "Q22-6",
+      "field_keys": [
+        "spouse_total_assets"
+      ],
+      "label": "배우자 총자산",
+      "title": "배우자의 총자산은 얼마인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "지방세 과세증명",
+      "input_type": "AMOUNT",
+      "fields": [
+        {
+          "key": "spouse_total_assets",
+          "unit": "원"
+        }
+      ],
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      }
+    },
+    {
+      "code": "Q22-7p",
+      "field_keys": [],
+      "label": "배우자 자동차 유무",
+      "title": "배우자 명의의 자동차가 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "자동차등록증",
+      "input_type": "YES_NO",
+      "shown_when": {
+        "column": "is_married_or_engaged",
+        "op": "EQ",
+        "value": true
+      },
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q22-7"
+        ]
+      }
+    },
+    {
+      "code": "Q22-7",
+      "field_keys": [
+        "spouse_car_value"
+      ],
+      "label": "배우자 자동차가액",
+      "title": "배우자의 자동차가액은 얼마인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SPOUSE",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "자동차등록증",
+      "input_type": "AMOUNT",
+      "fields": [
+        {
+          "key": "spouse_car_value",
+          "unit": "원"
+        }
+      ],
+      "gate_of": "Q22-7p"
+    },
+    {
+      "code": "Q22-8",
+      "field_keys": [
+        "household_members[].monthly_income"
+      ],
+      "label": "세대원 월소득",
+      "title": "같이 사는 다른 세대원의 월평균 소득은 얼마인가요?",
+      "reason": "부모님·배우자·자녀는 빼고, 여러 분이면 합쳐서 적어 주세요.",
+      "separate_title": "{세대원}의 월평균 소득은 얼마인가요?",
+      "target": "HOUSEHOLD_MEMBER",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "건강보험료 납부확인서",
+      "input_type": "AMOUNT",
+      "fields": [
+        {
+          "key": "household_members[].monthly_income",
+          "unit": "원",
+          "quick_values": [
+            {
+              "label": "소득 없음",
+              "value": 0
+            }
+          ]
+        }
+      ],
+      "together": {
+        "subject_id": "members-together",
+        "field_keys": [
+          "co_registered_members_monthly_income"
+        ]
+      }
+    },
+    {
+      "code": "Q22-9",
+      "field_keys": [
+        "household_members[].total_assets"
+      ],
+      "label": "세대원 총자산",
+      "title": "같이 사는 다른 세대원의 총자산은 얼마인가요?",
+      "reason": "부모님·배우자·자녀는 빼고, 여러 분이면 합쳐서 적어 주세요.",
+      "separate_title": "{세대원}의 총자산은 얼마인가요?",
+      "target": "HOUSEHOLD_MEMBER",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "지방세 과세증명",
+      "input_type": "AMOUNT",
+      "fields": [
+        {
+          "key": "household_members[].total_assets",
+          "unit": "원"
+        }
+      ],
+      "together": {
+        "subject_id": "members-together",
+        "field_keys": [
+          "co_registered_members_total_assets"
+        ]
+      }
+    },
+    {
+      "code": "Q22-10p",
+      "field_keys": [],
+      "label": "세대원 자동차 유무",
+      "title": "같이 사는 다른 세대원 명의의 자동차가 있나요?",
+      "reason": "부모님·배우자·자녀는 빼고 답해 주세요.",
+      "separate_title": "{세대원} 명의의 자동차가 있나요?",
+      "target": "HOUSEHOLD_MEMBER",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "자동차등록증",
+      "input_type": "YES_NO",
+      "together": {
+        "subject_id": "members-together",
+        "field_keys": []
+      },
+      "gate": {
+        "opens_on": [
+          true
+        ],
+        "dependents": [
+          "Q22-10"
+        ]
+      }
+    },
+    {
+      "code": "Q22-10",
+      "field_keys": [
+        "household_members[].car_value"
+      ],
+      "label": "세대원 자동차가액",
+      "title": "같이 사는 다른 세대원의 자동차가액은 얼마인가요?",
+      "reason": "여러 대면 가장 비싼 차 기준으로 적어 주세요.",
+      "separate_title": "{세대원}의 자동차가액은 얼마인가요?",
+      "target": "HOUSEHOLD_MEMBER",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "자동차등록증",
+      "input_type": "AMOUNT",
+      "fields": [
+        {
+          "key": "household_members[].car_value",
+          "unit": "원"
+        }
+      ],
+      "together": {
+        "subject_id": "members-together",
+        "field_keys": [
+          "co_registered_members_car_value"
+        ]
+      },
+      "gate_of": "Q22-10p"
+    },
+    {
+      "code": "Q22-11",
+      "field_keys": [
+        "household_members[].owns_house"
+      ],
+      "label": "세대원 주택 소유",
+      "title": "같이 사는 다른 세대원 중 주택을 가진 분이 있나요?",
+      "reason": "부모님·배우자·자녀는 빼고 답해 주세요.",
+      "separate_title": "{세대원} 명의의 주택이 있나요?",
+      "target": "HOUSEHOLD_MEMBER",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "정부24 주택소유확인",
+      "input_type": "YES_NO",
+      "together": {
+        "subject_id": "members-together",
+        "field_keys": [
+          "co_registered_members_owns_house"
+        ]
+      }
+    },
+    {
+      "code": "Q22-12",
+      "field_keys": [
+        "supported_ascendant_owns_house"
+      ],
+      "label": "직계존속 주택 소유",
+      "title": "부양하는 직계존속과 그 배우자 명의의 주택이 있나요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "HOUSEHOLD_MEMBER",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "정부24 주택소유확인",
+      "input_type": "YES_NO"
+    },
+    {
+      "code": "Q23-1",
+      "field_keys": [
+        "subscription_account_type"
+      ],
+      "label": "청약통장 종류",
+      "title": "청약통장 종류를 알려주세요",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "청약통장 순위확인서",
+      "input_type": "SINGLE_CHOICE",
+      "shown_when": {
+        "column": "has_subscription_account",
+        "op": "EQ",
+        "value": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "case_id": "LGP-02",
+  "product_key": "LH|PURCHASE|일반매입임대",
+  "notice_version_id": "NV-282-LH01-1",
+  "judge_date": "2026-10-12",
+  "title": "1인, 소득 300만(70% 이하)이지만 1순위 유형 아님 → 2순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1975-03-02",
+      "has_children": false,
+      "is_household_head": true,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 30000000,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 2,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "ELIGIBLE"
+        },
+        "expected_rank": 2,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "1순위는 수급자·차상위·한부모·장애인(소득 70% 이하)만. 소득 70% 이하라는 것만으로는 1순위가 아니다",
+      "pages": [
+        "공고문 p.4 세부 자격요건"
+      ]
+    },
+    {
+      "condition": "2순위: 1인 소득 300만 ≤ 100% 4,576,036원",
+      "pages": [
+        "공고문 p.4 소득보유기준"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

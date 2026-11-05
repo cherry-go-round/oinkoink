@@ -1,0 +1,87 @@
+{
+  "case_id": "LYJ-03",
+  "product_key": "LH|JEONSE_LEASE|청년전세임대",
+  "notice_version_id": "NV-YJ26-1",
+  "judge_date": "2026-11-02",
+  "title": "부모 차상위, 세대 분리(만 26세)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "has_children": false,
+      "owns_house": false,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_household_head": false,
+      "subscription_payment_count": 12,
+      "birth_date": "2000-02-02",
+      "applicant_monthly_income": 1500000,
+      "applicant_total_assets": 20000000,
+      "applicant_car_value": 0,
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 관악구",
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 2000000,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 2000000,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "1순위 차상위계층 가구의 청년. 가구 = 본인과 부모",
+      "pages": [
+        "공고문 p.2 4. 신청자격 및 순위"
+      ]
+    }
+  ],
+  "trap": null
+}

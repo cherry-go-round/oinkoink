@@ -1,0 +1,72 @@
+# 백엔드 아키텍처 결정 기록
+
+ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·결과를 기록한다. 현재 코드의 전체 명세나 작업 일지를 대신하지 않는다. [백엔드 AGENTS](../../AGENTS.md#adr-작성과-참조)의 적용 조건에 따라 아래 운영 규칙을 따른다.
+
+| 번호 | 결정 | 상태 | 날짜 |
+| --- | --- | --- | --- |
+| [0001](0001-python-judgment-client.md) | Python 판정 API에 구체 Client 직접 사용 | Accepted | 2026-10-30 |
+| [0002](0002-common-api-response-and-errors.md) | 공개 API 성공 응답을 Controller에서 명시적으로 래핑 | Accepted | 2026-10-31 |
+| [0003](0003-string-error-identifiers.md) | 오류 식별자는 문자열로 유지하고 별도 숫자 코드를 추가하지 않음 | Accepted | 2026-10-31 |
+| [0004](0004-jspecify-nullness-checking.md) | 표시한 패키지의 JSpecify 계약을 NullAway로 검사 | Accepted | 2026-10-31 |
+| [0005](0005-jwt-auth-and-refresh-token-storage.md) | JWT Access 토큰 + DB 저장 불투명 Refresh 토큰(기기별) | Accepted | 2026-11-01 |
+| [0006](0006-region-reference-and-link-storage.md) | 공통 지역 사전·모집단위 연결을 적재 트랜잭션에서 유지 | Accepted | 2026-11-02 |
+| [0007](0007-region-code-api-contract.md) | 홈 지역 필터는 공식 지역 코드로 전달 | Accepted | 2026-11-03 |
+| [0008](0008-application-status-and-completion.md) | 신청 진행 상태와 기록 완료의 분리 | Accepted | 2026-11-04 |
+| [0009](0009-member-profile-column-storage.md) | 회원 프로필을 카탈로그 항목별 칼럼으로 저장 | Accepted | 2026-11-04 |
+
+| [0010](0010-custom-task-ownership.md) | 직접 추가 할 일의 회원 소유권 | Accepted | 2026-11-05 |
+| [0011](0011-java-time-default-zone-check.md) | 시간대 없는 now()를 Error Prone으로 main·test에서 막음 | Accepted | 2026-11-05 |
+| [0012](0012-household-member-rows-from-onboarding-counts.md) | 세대원 행을 온보딩 관계별 인원으로 서버가 만든다 | Accepted | 2026-11-05 |
+
+## 운영 규칙
+
+- 대안을 비교해 중요한 설계 선택을 하거나 기존 결정을 바꾸면 `NNNN-영문-설명.md`에 한 결정씩 기록하고 목록을 갱신한다. 단순 파일 이동·클래스 목록·진행 상황은 README나 계획·결과 문서에 둔다.
+- 상태·날짜·관련 티켓, 배경·결정·대안과 이유·결과·재검토 조건을 적는다. 단점과 수용한 비용도 기록한다. 형식과 참고 자료는 아래 항목을 따른다.
+- 미확정 결정은 `Proposed`, 사용자에게 확인받은 결정은 `Accepted`로 기록한다. 거절은 `Rejected`, 후속 결정으로 대체되면 `Superseded`, 대안 없이 폐기되면 `Deprecated`로 표시한다. 문서 작성 자체를 결정 승인으로 간주하지 않는다.
+- 확정된 결정의 의미를 바꿀 때는 새 ADR을 작성한다. 이전 기록은 보존하고 상태·대체 링크를 갱신한다. 오탈자·깨진 링크 수정은 같은 문서에서 할 수 있다.
+- AGENTS에는 적용·참조 규칙을, ADR에는 선택의 배경과 근거를 둔다. 적용할 기록의 현재 상태와 대체 관계를 확인하고 `Proposed`를 확정 규칙으로 적용하지 않는다.
+
+## 작성 형식
+
+`NNNN-영문-설명.md`에 아래 항목을 작성한다. 번호는 순서대로 부여하고 재사용하지 않는다.
+
+```markdown
+# ADR NNNN: 결정 제목
+
+- 상태: Proposed
+- 날짜: YYYY-MM-DD
+- 관련 티켓: 티켓 링크
+- 대체 관계: 없음 또는 이전/후속 ADR 링크
+
+## 배경
+
+선택이 필요한 상황과 제약을 적는다.
+
+## 결정
+
+적용 범위와 선택한 방식을 적는다.
+
+## 검토한 대안과 이유
+
+실제로 검토한 대안과 선택 이유를 적는다.
+
+## 결과
+
+이점과 함께 결합·운영·유지보수 비용도 적는다.
+
+## 재검토 조건
+
+어떤 상황이 생기면 이 결정을 다시 검토할지 적는다.
+
+## 참고 자료
+
+판단에 사용한 자료를 연결한다. 없으면 이 항목은 생략한다.
+```
+
+## 형식과 운영의 근거
+
+- [Michael Nygard — Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions): 짧은 결정 단위의 기록, 배경·상태·결정·결과, 순차 번호와 대체 이력 보존을 참고했다.
+- [AWS — Architectural decision record process](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html): 구조·의존·계약에 영향을 주는 선택의 기록과 결정 상태 관리를 참고했다.
+- [AWS — Best practices](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/best-practices.html): 저장소에 기록을 모으고 문서 진입점에서 연결하는 방식을 참고했다.
+
+경로·번호 자릿수·세부 항목은 이 저장소의 운영 규칙이다. 위 자료의 별도 회의·승인 절차를 추가 도입하지 않으며 기존 저장소 승인 절차를 따른다.

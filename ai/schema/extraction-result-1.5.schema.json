@@ -1,0 +1,4833 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AcquireType": {
+      "enum": [
+        "NOTICE_FORM",
+        "POST_FORM",
+        "EXTERNAL_ISSUE",
+        "MYMY",
+        "ONLINE_SIGN",
+        "SELF"
+      ],
+      "title": "AcquireType",
+      "type": "string"
+    },
+    "Agency": {
+      "enum": [
+        "LH",
+        "SH",
+        "GH"
+      ],
+      "title": "Agency",
+      "type": "string"
+    },
+    "AggOperand": {
+      "additionalProperties": false,
+      "description": "값 집계. {\"agg\": \"sum\", \"member\": \"<세대원 컬럼>\", \"scope\": household_scope_id}",
+      "properties": {
+        "agg": {
+          "enum": [
+            "sum",
+            "max",
+            "min"
+          ],
+          "title": "Agg",
+          "type": "string"
+        },
+        "member": {
+          "title": "Member",
+          "type": "string"
+        },
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agg",
+        "member",
+        "scope"
+      ],
+      "title": "AggOperand",
+      "type": "object"
+    },
+    "AllNode": {
+      "additionalProperties": false,
+      "description": "AND. {\"all\": [expr, …]}",
+      "properties": {
+        "all": {
+          "items": {
+            "$ref": "#/$defs/Expr"
+          },
+          "minItems": 1,
+          "title": "All",
+          "type": "array"
+        }
+      },
+      "required": [
+        "all"
+      ],
+      "title": "AllNode",
+      "type": "object"
+    },
+    "AnyNode": {
+      "additionalProperties": false,
+      "description": "OR. {\"any\": [expr, …]}",
+      "properties": {
+        "any": {
+          "items": {
+            "$ref": "#/$defs/Expr"
+          },
+          "minItems": 1,
+          "title": "Any",
+          "type": "array"
+        }
+      },
+      "required": [
+        "any"
+      ],
+      "title": "AnyNode",
+      "type": "object"
+    },
+    "ApplicantType": {
+      "enum": [
+        "YOUTH",
+        "STUDENT",
+        "JOB_SEEKER",
+        "NEWLYWED",
+        "SINGLE_PARENT",
+        "ELDERLY",
+        "GENERAL",
+        "OTHER"
+      ],
+      "title": "ApplicantType",
+      "type": "string"
+    },
+    "ApplyTrack": {
+      "additionalProperties": false,
+      "description": "신청 경로(신청자 유형 × 공급구분 × 기준그룹).",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "apply_track_id": {
+          "pattern": "^AT-\\S+$",
+          "title": "Apply Track Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "applicant_type": {
+          "$ref": "#/$defs/ApplicantType"
+        },
+        "supply_class": {
+          "$ref": "#/$defs/SupplyClass"
+        },
+        "criteria_group": {
+          "title": "Criteria Group",
+          "type": "string"
+        },
+        "apply_unit": {
+          "$ref": "#/$defs/ApplyUnit"
+        },
+        "type_condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "apply_track_id",
+        "notice_version_id",
+        "applicant_type",
+        "supply_class",
+        "criteria_group",
+        "apply_unit",
+        "source_label",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "ApplyTrack",
+      "type": "object"
+    },
+    "ApplyUnit": {
+      "enum": [
+        "HOUSE_TYPE",
+        "RECRUIT_UNIT",
+        "HOUSE",
+        "NONE"
+      ],
+      "title": "ApplyUnit",
+      "type": "string"
+    },
+    "BetweenNode": {
+      "additionalProperties": false,
+      "description": "범위(양 끝 포함). {\"between\": operand, \"min\": operand, \"max\": operand}",
+      "properties": {
+        "between": {
+          "$ref": "#/$defs/Operand"
+        },
+        "min": {
+          "$ref": "#/$defs/Operand"
+        },
+        "max": {
+          "$ref": "#/$defs/Operand"
+        }
+      },
+      "required": [
+        "between",
+        "min",
+        "max"
+      ],
+      "title": "BetweenNode",
+      "type": "object"
+    },
+    "Certainty": {
+      "enum": [
+        "CONFIRMED",
+        "NEEDS_REVIEW"
+      ],
+      "title": "Certainty",
+      "type": "string"
+    },
+    "ChangeEvidence": {
+      "additionalProperties": false,
+      "description": "근거. 삭제 항목은 직전 버전 조항이라 버전 id를 같이 둔다.",
+      "properties": {
+        "version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Version Id",
+          "type": "string"
+        },
+        "clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "title": "Clause Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version_id",
+        "clause_ids"
+      ],
+      "title": "ChangeEvidence",
+      "type": "object"
+    },
+    "ChangeItem": {
+      "additionalProperties": false,
+      "properties": {
+        "item_kind": {
+          "$ref": "#/$defs/ChangeItemKind"
+        },
+        "object_kind": {
+          "title": "Object Kind",
+          "type": "string"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        },
+        "from_object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Object Id"
+        },
+        "to_object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Object Id"
+        },
+        "change": {
+          "$ref": "#/$defs/ChangeKind"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value_shown": {
+          "title": "Value Shown",
+          "type": "boolean"
+        },
+        "before": {
+          "default": null,
+          "title": "Before"
+        },
+        "after": {
+          "default": null,
+          "title": "After"
+        },
+        "changed_fields": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Changed Fields"
+        },
+        "recheck": {
+          "default": false,
+          "title": "Recheck",
+          "type": "boolean"
+        },
+        "affected_rule_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^R-\\S+$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Affected Rule Ids"
+        },
+        "evidence": {
+          "$ref": "#/$defs/ChangeEvidence"
+        }
+      },
+      "required": [
+        "item_kind",
+        "object_kind",
+        "natural_key",
+        "change",
+        "label",
+        "value_shown",
+        "evidence"
+      ],
+      "title": "ChangeItem",
+      "type": "object"
+    },
+    "ChangeItemKind": {
+      "enum": [
+        "SCHEDULE",
+        "RENT",
+        "SUPPLY",
+        "CONVERSION",
+        "ELIGIBILITY",
+        "DOC"
+      ],
+      "title": "ChangeItemKind",
+      "type": "string"
+    },
+    "ChangeKind": {
+      "enum": [
+        "ADDED",
+        "REMOVED",
+        "CHANGED"
+      ],
+      "title": "ChangeKind",
+      "type": "string"
+    },
+    "ChangeSummary": {
+      "additionalProperties": false,
+      "description": "정정 요약 1행 = 버전 쌍(직전 → 현재).",
+      "properties": {
+        "change_summary_id": {
+          "pattern": "^CS-\\S+$",
+          "title": "Change Summary Id",
+          "type": "string"
+        },
+        "notice_id": {
+          "title": "Notice Id",
+          "type": "string"
+        },
+        "from_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "From Version Id",
+          "type": "string"
+        },
+        "to_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "To Version Id",
+          "type": "string"
+        },
+        "from_rule_revision": {
+          "minimum": 0,
+          "title": "From Rule Revision",
+          "type": "integer"
+        },
+        "to_rule_revision": {
+          "minimum": 0,
+          "title": "To Rule Revision",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/ChangeSummaryStatus"
+        },
+        "changed_clause_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Changed Clause Count"
+        },
+        "counts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeSummaryCounts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "items": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ChangeItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "excluded_noise": {
+          "default": [],
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Excluded Noise",
+          "type": "array"
+        }
+      },
+      "required": [
+        "change_summary_id",
+        "notice_id",
+        "from_version_id",
+        "to_version_id",
+        "from_rule_revision",
+        "to_rule_revision",
+        "status"
+      ],
+      "title": "ChangeSummary",
+      "type": "object"
+    },
+    "ChangeSummaryCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "eligibility_changed": {
+          "default": 0,
+          "title": "Eligibility Changed",
+          "type": "integer"
+        },
+        "doc_added": {
+          "default": 0,
+          "title": "Doc Added",
+          "type": "integer"
+        },
+        "doc_removed": {
+          "default": 0,
+          "title": "Doc Removed",
+          "type": "integer"
+        },
+        "doc_changed": {
+          "default": 0,
+          "title": "Doc Changed",
+          "type": "integer"
+        }
+      },
+      "title": "ChangeSummaryCounts",
+      "type": "object"
+    },
+    "ChangeSummaryStatus": {
+      "description": "정정 요약(change_summary) 상태(3.2 P20).",
+      "enum": [
+        "NOT_COMPUTED",
+        "COMPUTED",
+        "NO_DIFF",
+        "FAILED"
+      ],
+      "title": "ChangeSummaryStatus",
+      "type": "string"
+    },
+    "Clause": {
+      "additionalProperties": false,
+      "description": "조항. Upstage 블록·재분할 항목·PDF 표 행·첨부 표의 행이 각각 1행이다.",
+      "properties": {
+        "clause_id": {
+          "pattern": "^C-\\S+$",
+          "title": "Clause Id",
+          "type": "string"
+        },
+        "document_id": {
+          "pattern": "^DOC-\\S+$",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "locator_kind": {
+          "$ref": "#/$defs/LocatorKind"
+        },
+        "page_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Index"
+        },
+        "printed_page": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Printed Page"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bbox"
+        },
+        "table_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Table Index"
+        },
+        "parent_clause_id": {
+          "anyOf": [
+            {
+              "pattern": "^C-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Clause Id"
+        },
+        "sheet_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sheet Name"
+        },
+        "row_index": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row Index"
+        },
+        "row_coord_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowCoordSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "section_path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Section Path",
+          "type": "array"
+        },
+        "clause_kind": {
+          "$ref": "#/$defs/ClauseKind"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "text_hash": {
+          "title": "Text Hash",
+          "type": "string"
+        },
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clause_id",
+        "document_id",
+        "locator_kind",
+        "text",
+        "section_path",
+        "clause_kind",
+        "topic",
+        "text_hash"
+      ],
+      "title": "Clause",
+      "type": "object"
+    },
+    "ClauseKind": {
+      "enum": [
+        "CONDITION",
+        "DATA",
+        "GUIDE"
+      ],
+      "title": "ClauseKind",
+      "type": "string"
+    },
+    "CmpNode": {
+      "additionalProperties": false,
+      "description": "비교. {\"cmp\": \"<=\", \"left\": operand, \"right\": operand}",
+      "properties": {
+        "cmp": {
+          "enum": [
+            "==",
+            "!=",
+            "<",
+            "<=",
+            ">",
+            ">="
+          ],
+          "title": "Cmp",
+          "type": "string"
+        },
+        "left": {
+          "$ref": "#/$defs/Operand"
+        },
+        "right": {
+          "$ref": "#/$defs/Operand"
+        }
+      },
+      "required": [
+        "cmp",
+        "left",
+        "right"
+      ],
+      "title": "CmpNode",
+      "type": "object"
+    },
+    "CollectStatus": {
+      "enum": [
+        "COMPLETE",
+        "ATTACHMENT_MISSING",
+        "DETAIL_FAILED"
+      ],
+      "title": "CollectStatus",
+      "type": "string"
+    },
+    "ConstOperand": {
+      "additionalProperties": false,
+      "description": "상수. unit은 숫자 값에만 붙인다.",
+      "properties": {
+        "const": {
+          "$ref": "#/$defs/ConstValue"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "enum": [
+                "KRW",
+                "KRW/month",
+                "percent",
+                "years",
+                "months",
+                "days"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        }
+      },
+      "required": [
+        "const"
+      ],
+      "title": "ConstOperand",
+      "type": "object"
+    },
+    "ConstValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "ContainsNode": {
+      "additionalProperties": false,
+      "description": "목록 칸 포함. {\"contains\": operand, \"any_of\": [코드, …]} 코드가 하나라도 있으면 참(-416).\n\n`in`은 값 하나가 상수 목록 안에 있는지 본다. 이 노드는 그 반대로 사용자 목록 안의 코드를 본다.",
+      "properties": {
+        "contains": {
+          "$ref": "#/$defs/Operand"
+        },
+        "any_of": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Any Of",
+          "type": "array"
+        }
+      },
+      "required": [
+        "contains",
+        "any_of"
+      ],
+      "title": "ContainsNode",
+      "type": "object"
+    },
+    "ContextOperand": {
+      "additionalProperties": false,
+      "description": "판정 맥락 값. {\"context\": \"apply_date\"} = 판정하는 날(KST)(결정 60).",
+      "properties": {
+        "context": {
+          "const": "apply_date",
+          "title": "Context",
+          "type": "string"
+        }
+      },
+      "required": [
+        "context"
+      ],
+      "title": "ContextOperand",
+      "type": "object"
+    },
+    "ConversionDirection": {
+      "enum": [
+        "DEPOSIT_INCREASE",
+        "DEPOSIT_DECREASE"
+      ],
+      "title": "ConversionDirection",
+      "type": "string"
+    },
+    "ConversionLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ConversionLimitKind"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "ConversionLimit",
+      "type": "object"
+    },
+    "ConversionLimitKind": {
+      "description": "전환 기준 limit.kind.",
+      "enum": [
+        "TABLE",
+        "RATIO_OF_RENT",
+        "MONTHS_OF_RENT",
+        "RATIO_OF_DEPOSIT"
+      ],
+      "title": "ConversionLimitKind",
+      "type": "string"
+    },
+    "ConversionRule": {
+      "additionalProperties": false,
+      "description": "전환 기준. 규정이 없는 공고는 만들지 않는다.",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "conversion_rule_id": {
+          "pattern": "^CV-\\S+$",
+          "title": "Conversion Rule Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "applies_to": {
+          "$ref": "#/$defs/ConversionTarget"
+        },
+        "applies_if": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "applies_if_key": {
+          "pattern": "^[^|]*$",
+          "title": "Applies If Key",
+          "type": "string"
+        },
+        "direction": {
+          "$ref": "#/$defs/ConversionDirection"
+        },
+        "annual_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annual Rate"
+        },
+        "step_amount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Amount"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConversionLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rent_floor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rent Floor"
+        },
+        "target_restriction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "formula_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula Text"
+        },
+        "rounding": {
+          "title": "Rounding",
+          "type": "string"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "conversion_rule_id",
+        "notice_version_id",
+        "applies_to",
+        "applies_if_key",
+        "direction",
+        "rounding",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "ConversionRule",
+      "type": "object"
+    },
+    "ConversionTarget": {
+      "additionalProperties": false,
+      "description": "전환 기준 applies_to. ref는 kind에 따라 공고 버전·모집단위 id 또는 주택형.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ConversionTargetKind"
+        },
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "title": "ConversionTarget",
+      "type": "object"
+    },
+    "ConversionTargetKind": {
+      "description": "전환 기준 applies_to.kind.",
+      "enum": [
+        "NOTICE",
+        "RECRUIT_UNIT",
+        "HOUSE_TYPE"
+      ],
+      "title": "ConversionTargetKind",
+      "type": "string"
+    },
+    "DateDiff": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Operand"
+        },
+        "to": {
+          "$ref": "#/$defs/Operand"
+        },
+        "unit": {
+          "enum": [
+            "years",
+            "months",
+            "days"
+          ],
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "unit"
+      ],
+      "title": "DateDiff",
+      "type": "object"
+    },
+    "DateDiffOperand": {
+      "additionalProperties": false,
+      "description": "날짜 차. {\"date_diff\": {\"from\": operand, \"to\": operand, \"unit\": \"years\"}}",
+      "properties": {
+        "date_diff": {
+          "$ref": "#/$defs/DateDiff"
+        }
+      },
+      "required": [
+        "date_diff"
+      ],
+      "title": "DateDiffOperand",
+      "type": "object"
+    },
+    "DateStatus": {
+      "enum": [
+        "FIXED",
+        "TBD",
+        "INDIVIDUAL_NOTICE"
+      ],
+      "title": "DateStatus",
+      "type": "string"
+    },
+    "DepositBreakdown": {
+      "additionalProperties": false,
+      "properties": {
+        "down_payment": {
+          "title": "Down Payment",
+          "type": "integer"
+        },
+        "balance": {
+          "title": "Balance",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "down_payment",
+        "balance"
+      ],
+      "title": "DepositBreakdown",
+      "type": "object"
+    },
+    "DerivedOperand": {
+      "additionalProperties": false,
+      "description": "파생값. {\"derived\": \"household_size\", \"scope\": household_scope_id}",
+      "properties": {
+        "derived": {
+          "title": "Derived",
+          "type": "string"
+        },
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "derived",
+        "scope"
+      ],
+      "title": "DerivedOperand",
+      "type": "object"
+    },
+    "DocRequirement": {
+      "additionalProperties": false,
+      "description": "서류요건. condition(required_if)을 비우면 모든 신청자.",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "doc_requirement_id": {
+          "pattern": "^DR-\\S+$",
+          "title": "Doc Requirement Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "apply_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Apply Track Id"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "requirement_group": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequirementGroup"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "exception": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "household_scope_id": {
+          "anyOf": [
+            {
+              "pattern": "^HS-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Household Scope Id"
+        },
+        "per_member": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Per Member"
+        },
+        "copies": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Copies"
+        },
+        "doc_stage": {
+          "$ref": "#/$defs/DocStage"
+        },
+        "supports_rule_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^R-\\S+$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supports Rule Ids"
+        },
+        "reason_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason Text"
+        },
+        "issue_anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IssueAnchor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "issue_window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IssueWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "issuer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issuer"
+        },
+        "acquire_types": {
+          "items": {
+            "$ref": "#/$defs/AcquireType"
+          },
+          "minItems": 1,
+          "title": "Acquire Types",
+          "type": "array"
+        },
+        "form_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "online_issue": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Online Issue"
+        },
+        "fill_rules": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fill Rules"
+        },
+        "submit_methods": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Submit Methods"
+        },
+        "disqualify_notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disqualify Notes"
+        },
+        "lead_time_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lead Time Note"
+        },
+        "lead_time_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lead Time Days"
+        },
+        "issue_notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issue Notes"
+        },
+        "method": {
+          "$ref": "#/$defs/JudgmentMethod"
+        },
+        "self_check_question": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Self Check Question"
+        },
+        "validation_status": {
+          "$ref": "#/$defs/ValidationStatus"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_requirement_id",
+        "notice_version_id",
+        "name",
+        "source_label",
+        "doc_stage",
+        "acquire_types",
+        "method",
+        "validation_status",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "DocRequirement",
+      "type": "object"
+    },
+    "DocStage": {
+      "description": "서류요건의 doc_stage.",
+      "enum": [
+        "APPLY",
+        "REVIEW",
+        "CONTRACT",
+        "AFTER_HOUSING"
+      ],
+      "title": "DocStage",
+      "type": "string"
+    },
+    "DocStateOperand": {
+      "additionalProperties": false,
+      "description": "서류 상태. {\"doc_state\": doc_requirement_id}",
+      "properties": {
+        "doc_state": {
+          "title": "Doc State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_state"
+      ],
+      "title": "DocStateOperand",
+      "type": "object"
+    },
+    "DocTableStatus": {
+      "enum": [
+        "PRESENT",
+        "ABSENT",
+        "EXTRACT_FAILED"
+      ],
+      "title": "DocTableStatus",
+      "type": "string"
+    },
+    "Document": {
+      "additionalProperties": false,
+      "description": "문서(파일 1개 = 1행).",
+      "properties": {
+        "document_id": {
+          "pattern": "^DOC-\\S+$",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "document_kind": {
+          "$ref": "#/$defs/DocumentKind"
+        },
+        "file_format": {
+          "$ref": "#/$defs/FileFormat"
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "source_category_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Category Label"
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        },
+        "s3_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "S3 Key"
+        },
+        "content_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Hash"
+        },
+        "page_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Count"
+        },
+        "parse_result_s3_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parse Result S3 Key"
+        },
+        "collected_at": {
+          "format": "date-time",
+          "title": "Collected At",
+          "type": "string"
+        },
+        "added_by_retry": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Added By Retry"
+        }
+      },
+      "required": [
+        "document_id",
+        "notice_version_id",
+        "document_kind",
+        "file_format",
+        "source_label",
+        "source_url",
+        "collected_at"
+      ],
+      "title": "Document",
+      "type": "object"
+    },
+    "DocumentKind": {
+      "enum": [
+        "NOTICE",
+        "APPENDIX",
+        "QNA",
+        "CHANGE_NOTE",
+        "HOUSE_LIST",
+        "FORM",
+        "OTHER"
+      ],
+      "title": "DocumentKind",
+      "type": "string"
+    },
+    "DuplicateRestriction": {
+      "additionalProperties": false,
+      "description": "중복 제한(중복신청·선정·계약 제한 조항 1개 = 1행). 판정 규칙이 아니라 대조용 값이다.",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "duplicate_restriction_id": {
+          "pattern": "^DX-\\S+$",
+          "title": "Duplicate Restriction Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "restriction_codes": {
+          "items": {
+            "$ref": "#/$defs/RestrictionCode"
+          },
+          "minItems": 1,
+          "title": "Restriction Codes",
+          "type": "array"
+        },
+        "same_type_source_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Same Type Source Text"
+        },
+        "same_type_product_keys": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Same Type Product Keys"
+        },
+        "compare_basis": {
+          "$ref": "#/$defs/RestrictionCompareBasis"
+        },
+        "release_events": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ReleaseEvent"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Release Events"
+        },
+        "waitlist_selection_method_id": {
+          "anyOf": [
+            {
+              "pattern": "^SM-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Waitlist Selection Method Id"
+        },
+        "region_scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region Scope"
+        },
+        "target": {
+          "$ref": "#/$defs/RestrictionTarget"
+        },
+        "source_conflict": {
+          "title": "Source Conflict",
+          "type": "boolean"
+        },
+        "validation_status": {
+          "$ref": "#/$defs/ValidationStatus"
+        },
+        "failure_reasons": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FailureReason"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Reasons"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "duplicate_restriction_id",
+        "notice_version_id",
+        "restriction_codes",
+        "compare_basis",
+        "target",
+        "source_conflict",
+        "validation_status",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "DuplicateRestriction",
+      "type": "object"
+    },
+    "Effect": {
+      "additionalProperties": false,
+      "description": "{kind, value} 또는 {kind, formula}.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/EffectKind"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "formula": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Effect",
+      "type": "object"
+    },
+    "EffectKind": {
+      "enum": [
+        "ELIGIBLE",
+        "CANNOT_APPLY",
+        "VOID",
+        "ASSIGN_RANK",
+        "ADD_POINTS",
+        "SUBTRACT_POINTS",
+        "NOT_SELECTABLE",
+        "OTHER"
+      ],
+      "title": "EffectKind",
+      "type": "string"
+    },
+    "Expr": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/AllNode"
+        },
+        {
+          "$ref": "#/$defs/AnyNode"
+        },
+        {
+          "$ref": "#/$defs/NotNode"
+        },
+        {
+          "$ref": "#/$defs/CmpNode"
+        },
+        {
+          "$ref": "#/$defs/BetweenNode"
+        },
+        {
+          "$ref": "#/$defs/InNode"
+        },
+        {
+          "$ref": "#/$defs/ContainsNode"
+        },
+        {
+          "$ref": "#/$defs/QuantifyNode"
+        }
+      ]
+    },
+    "FactSource": {
+      "enum": [
+        "USER_INPUT",
+        "PUBLIC_RECORD"
+      ],
+      "title": "FactSource",
+      "type": "string"
+    },
+    "FailureReason": {
+      "description": "검증 실패 사유. CLAUSE_CONFLICT는 판정 결과 사유라 여기에 없다(결정 63).",
+      "enum": [
+        "SCHEMA_INVALID",
+        "NO_EVIDENCE",
+        "REF_UNRESOLVED",
+        "UNSUPPORTED",
+        "EXTERNAL_DEPENDENCY"
+      ],
+      "title": "FailureReason",
+      "type": "string"
+    },
+    "FileFormat": {
+      "enum": [
+        "PDF",
+        "HWP",
+        "HWPX",
+        "XLS",
+        "XLSX",
+        "ZIP",
+        "OTHER"
+      ],
+      "title": "FileFormat",
+      "type": "string"
+    },
+    "FormRef": {
+      "additionalProperties": false,
+      "description": "{document_id, page_from, page_to} 또는 {document_id}.",
+      "properties": {
+        "document_id": {
+          "pattern": "^DOC-\\S+$",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "page_from": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page From"
+        },
+        "page_to": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page To"
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "title": "FormRef",
+      "type": "object"
+    },
+    "Grade": {
+      "enum": [
+        "REQUIRED",
+        "AUXILIARY"
+      ],
+      "title": "Grade",
+      "type": "string"
+    },
+    "GroupingBasis": {
+      "enum": [
+        "SOURCE_LINK",
+        "TITLE_KEYWORD",
+        "SAME_POST",
+        "NONE"
+      ],
+      "title": "GroupingBasis",
+      "type": "string"
+    },
+    "House": {
+      "additionalProperties": false,
+      "description": "주택(호별형).",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "house_id": {
+          "pattern": "^HO-\\S+$",
+          "title": "House Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "recruit_unit_id": {
+          "pattern": "^RU-\\S+$",
+          "title": "Recruit Unit Id",
+          "type": "string"
+        },
+        "address": {
+          "title": "Address",
+          "type": "string"
+        },
+        "building_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Building Name"
+        },
+        "dong": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dong"
+        },
+        "ho": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ho"
+        },
+        "exclusive_area_m2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exclusive Area M2"
+        },
+        "validation_status": {
+          "$ref": "#/$defs/ValidationStatus"
+        },
+        "failure_reasons": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FailureReason"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Reasons"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "house_id",
+        "notice_version_id",
+        "recruit_unit_id",
+        "address",
+        "validation_status",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "House",
+      "type": "object"
+    },
+    "HouseFixing": {
+      "enum": [
+        "AT_NOTICE",
+        "AFTER_RANK",
+        "USER_SEARCH"
+      ],
+      "title": "HouseFixing",
+      "type": "string"
+    },
+    "HouseholdItem": {
+      "description": "세대범위정의의 item.",
+      "enum": [
+        "INCOME",
+        "ASSET",
+        "HOUSING",
+        "COMMON"
+      ],
+      "title": "HouseholdItem",
+      "type": "string"
+    },
+    "HouseholdMember": {
+      "additionalProperties": false,
+      "description": "포함 구성원 규칙. condition은 세대원 한 사람에 대한 조건식이다.",
+      "properties": {
+        "relation": {
+          "$ref": "#/$defs/MemberRelation"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "relation"
+      ],
+      "title": "HouseholdMember",
+      "type": "object"
+    },
+    "HouseholdScope": {
+      "additionalProperties": false,
+      "description": "세대범위정의.",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "household_scope_id": {
+          "pattern": "^HS-\\S+$",
+          "title": "Household Scope Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "apply_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Apply Track Id"
+        },
+        "item": {
+          "$ref": "#/$defs/HouseholdItem"
+        },
+        "applies_when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/HouseholdMember"
+          },
+          "title": "Members",
+          "type": "array"
+        },
+        "exceptions": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exceptions"
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "household_scope_id",
+        "notice_version_id",
+        "item",
+        "members",
+        "source_label",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "HouseholdScope",
+      "type": "object"
+    },
+    "InNode": {
+      "additionalProperties": false,
+      "description": "포함. {\"in\": operand, \"set\": [값, …]}",
+      "properties": {
+        "in": {
+          "$ref": "#/$defs/Operand"
+        },
+        "set": {
+          "items": {
+            "$ref": "#/$defs/ConstValue"
+          },
+          "minItems": 1,
+          "title": "Set",
+          "type": "array"
+        }
+      },
+      "required": [
+        "in",
+        "set"
+      ],
+      "title": "InNode",
+      "type": "object"
+    },
+    "IssueAnchor": {
+      "enum": [
+        "NOTICE_DATE",
+        "APPLY_DATE",
+        "SUBMIT_DATE"
+      ],
+      "title": "IssueAnchor",
+      "type": "string"
+    },
+    "IssueWindow": {
+      "additionalProperties": false,
+      "description": "발급 기준. base_date = 정정공고 등이 밝힌 발급 기준 날짜(3.2 P23).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/IssueWindowKind"
+        },
+        "days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Days"
+        },
+        "base_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Date"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "IssueWindow",
+      "type": "object"
+    },
+    "IssueWindowKind": {
+      "description": "서류요건 issue_window.kind.",
+      "enum": [
+        "AFTER",
+        "WITHIN_DAYS"
+      ],
+      "title": "IssueWindowKind",
+      "type": "string"
+    },
+    "JudgmentMethod": {
+      "description": "규칙·서류요건의 method(판정방식).",
+      "enum": [
+        "ENGINE",
+        "SELF_CHECK",
+        "UNSUPPORTED"
+      ],
+      "title": "JudgmentMethod",
+      "type": "string"
+    },
+    "LeaseTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "initial_years": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initial Years"
+        },
+        "renewals": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Renewals"
+        },
+        "max_years": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Years"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "title": "LeaseTerm",
+      "type": "object"
+    },
+    "LegalType": {
+      "enum": [
+        "PERMANENT",
+        "NATIONAL",
+        "HAPPY",
+        "INTEGRATED",
+        "LONG_JEONSE",
+        "SALE_CONVERSION",
+        "PURCHASE",
+        "JEONSE_LEASE",
+        "PUBLIC_SUPPORTED_PRIVATE",
+        "LOCAL_PROGRAM",
+        "LEGACY_PUBLIC",
+        "UNMAPPED"
+      ],
+      "title": "LegalType",
+      "type": "string"
+    },
+    "LocatorKind": {
+      "enum": [
+        "PDF_BLOCK",
+        "PDF_TABLE_ROW",
+        "SHEET_ROW"
+      ],
+      "title": "LocatorKind",
+      "type": "string"
+    },
+    "LookupAxis": {
+      "additionalProperties": false,
+      "description": "예: {\"name\": \"household_size\", \"values\": [1, 2, 3]}",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "values"
+      ],
+      "title": "LookupAxis",
+      "type": "object"
+    },
+    "LookupOperand": {
+      "additionalProperties": false,
+      "description": "표 조회. {\"lookup\": lookup_table_id, \"key\": {\"<축 이름>\": operand}}",
+      "properties": {
+        "lookup": {
+          "title": "Lookup",
+          "type": "string"
+        },
+        "key": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Operand"
+          },
+          "title": "Key",
+          "type": "object"
+        }
+      },
+      "required": [
+        "lookup",
+        "key"
+      ],
+      "title": "LookupOperand",
+      "type": "object"
+    },
+    "LookupTable": {
+      "additionalProperties": false,
+      "description": "값참조표. 축이 둘 이상이면 cells 키를 축 순서대로 |로 잇는다(예: \"CAPITAL|1\").",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "lookup_table_id": {
+          "pattern": "^LT-\\S+$",
+          "title": "Lookup Table Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "table_kind": {
+          "$ref": "#/$defs/LookupTableKind"
+        },
+        "source_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Clause Ids",
+          "type": "array"
+        },
+        "axes": {
+          "items": {
+            "$ref": "#/$defs/LookupAxis"
+          },
+          "title": "Axes",
+          "type": "array"
+        },
+        "cells": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Cells",
+          "type": "object"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/LookupTableOrigin"
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lookup_table_id",
+        "notice_version_id",
+        "table_kind",
+        "source_clause_ids",
+        "axes",
+        "cells",
+        "unit",
+        "origin",
+        "source_label",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "LookupTable",
+      "type": "object"
+    },
+    "LookupTableKind": {
+      "enum": [
+        "INCOME_THRESHOLD",
+        "ASSET_THRESHOLD",
+        "POINTS",
+        "LIMIT",
+        "SUPPORT_LIMIT",
+        "SELF_PAYMENT",
+        "LEASE_INTEREST_RATE",
+        "OTHER"
+      ],
+      "title": "LookupTableKind",
+      "type": "string"
+    },
+    "LookupTableOrigin": {
+      "enum": [
+        "IN_NOTICE",
+        "EXTERNAL"
+      ],
+      "title": "LookupTableOrigin",
+      "type": "string"
+    },
+    "MarketRateRatio": {
+      "additionalProperties": false,
+      "description": "시세 대비 비율. 예: {\"min\": 0.4, \"max\": 0.5, \"source_text\": \"시중 시세 40~50%\"}",
+      "properties": {
+        "min": {
+          "title": "Min",
+          "type": "number"
+        },
+        "max": {
+          "title": "Max",
+          "type": "number"
+        },
+        "source_text": {
+          "title": "Source Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "min",
+        "max",
+        "source_text"
+      ],
+      "title": "MarketRateRatio",
+      "type": "object"
+    },
+    "MemberOperand": {
+      "additionalProperties": false,
+      "description": "세대원 값(한정자 안). {\"member\": \"<U1 세대원 컬럼>\"}",
+      "properties": {
+        "member": {
+          "title": "Member",
+          "type": "string"
+        }
+      },
+      "required": [
+        "member"
+      ],
+      "title": "MemberOperand",
+      "type": "object"
+    },
+    "MemberRelation": {
+      "description": "세대범위정의 members.relation.",
+      "enum": [
+        "SELF",
+        "SPOUSE",
+        "PARENT",
+        "STEP_PARENT",
+        "CHILD",
+        "HOUSEHOLD_MEMBER",
+        "OTHER"
+      ],
+      "title": "MemberRelation",
+      "type": "string"
+    },
+    "NotNode": {
+      "additionalProperties": false,
+      "description": "NOT. {\"not\": expr}",
+      "properties": {
+        "not": {
+          "$ref": "#/$defs/Expr"
+        }
+      },
+      "required": [
+        "not"
+      ],
+      "title": "NotNode",
+      "type": "object"
+    },
+    "NoticeAction": {
+      "additionalProperties": false,
+      "description": "공고 행동(공고가 안내하는 단계별 행동 1개 = 1행).",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "notice_action_id": {
+          "pattern": "^NA-\\S+$",
+          "title": "Notice Action Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "action_kind": {
+          "$ref": "#/$defs/NoticeActionKind"
+        },
+        "apply_status": {
+          "title": "Apply Status",
+          "type": "string"
+        },
+        "apply_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Apply Track Id"
+        },
+        "deadline_schedule_item_id": {
+          "anyOf": [
+            {
+              "pattern": "^SI-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deadline Schedule Item Id"
+        },
+        "method_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method Text"
+        },
+        "doc_requirement_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^DR-\\S+$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Doc Requirement Ids"
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "source_order": {
+          "title": "Source Order",
+          "type": "integer"
+        },
+        "validation_status": {
+          "$ref": "#/$defs/ValidationStatus"
+        },
+        "failure_reasons": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FailureReason"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Reasons"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "notice_action_id",
+        "notice_version_id",
+        "action_kind",
+        "apply_status",
+        "source_label",
+        "source_order",
+        "validation_status",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "NoticeAction",
+      "type": "object"
+    },
+    "NoticeActionKind": {
+      "enum": [
+        "DOC_SUBMIT",
+        "HOUSE_SELECT",
+        "CONTRACT_NOTICE",
+        "HOUSE_SEARCH",
+        "RIGHTS_ANALYSIS_REQUEST",
+        "MOVE_IN_WAIT_NOTICE",
+        "OTHER"
+      ],
+      "title": "NoticeActionKind",
+      "type": "string"
+    },
+    "NoticeDateCertainty": {
+      "enum": [
+        "CONFIRMED",
+        "NEEDS_REVIEW"
+      ],
+      "title": "NoticeDateCertainty",
+      "type": "string"
+    },
+    "NoticeOperand": {
+      "additionalProperties": false,
+      "description": "공고 값. {\"notice\": \"notice_date\"}",
+      "properties": {
+        "notice": {
+          "const": "notice_date",
+          "title": "Notice",
+          "type": "string"
+        }
+      },
+      "required": [
+        "notice"
+      ],
+      "title": "NoticeOperand",
+      "type": "object"
+    },
+    "NoticeVersion": {
+      "additionalProperties": false,
+      "description": "공고 버전.",
+      "properties": {
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "notice_id": {
+          "title": "Notice Id",
+          "type": "string"
+        },
+        "version_no": {
+          "minimum": 1,
+          "title": "Version No",
+          "type": "integer"
+        },
+        "previous_version_id": {
+          "anyOf": [
+            {
+              "pattern": "^NV-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Previous Version Id"
+        },
+        "is_current": {
+          "title": "Is Current",
+          "type": "boolean"
+        },
+        "agency": {
+          "$ref": "#/$defs/Agency"
+        },
+        "source_notice_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Notice Ids",
+          "type": "array"
+        },
+        "source_post_key": {
+          "title": "Source Post Key",
+          "type": "string"
+        },
+        "post_url": {
+          "title": "Post Url",
+          "type": "string"
+        },
+        "post_snapshot_s3_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Post Snapshot S3 Key"
+        },
+        "post_snapshot_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Post Snapshot Hash"
+        },
+        "post_status": {
+          "$ref": "#/$defs/PostStatus"
+        },
+        "grouping_basis": {
+          "$ref": "#/$defs/GroupingBasis"
+        },
+        "revision_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revision Reason"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "supply_frame": {
+          "$ref": "#/$defs/SupplyFrame"
+        },
+        "house_fixing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HouseFixing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "legal_type": {
+          "$ref": "#/$defs/LegalType"
+        },
+        "product_key": {
+          "title": "Product Key",
+          "type": "string"
+        },
+        "schedule_pattern": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SchedulePattern"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "doc_table_status": {
+          "$ref": "#/$defs/DocTableStatus"
+        },
+        "notice_date": {
+          "format": "date",
+          "title": "Notice Date",
+          "type": "string"
+        },
+        "notice_date_certainty": {
+          "$ref": "#/$defs/NoticeDateCertainty"
+        },
+        "collect_status": {
+          "$ref": "#/$defs/CollectStatus"
+        },
+        "processing_status": {
+          "$ref": "#/$defs/ProcessingStatus"
+        },
+        "processing_failure_detail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProcessingFailureDetail"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "is_revision": {
+          "title": "Is Revision",
+          "type": "boolean"
+        },
+        "waitlist_inherited_from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Waitlist Inherited From"
+        },
+        "schema_version": {
+          "const": "1.5",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "notice_version_id",
+        "notice_id",
+        "version_no",
+        "is_current",
+        "agency",
+        "source_notice_ids",
+        "source_post_key",
+        "post_url",
+        "post_status",
+        "grouping_basis",
+        "title",
+        "supply_frame",
+        "legal_type",
+        "product_key",
+        "doc_table_status",
+        "notice_date",
+        "notice_date_certainty",
+        "collect_status",
+        "processing_status",
+        "is_revision",
+        "schema_version"
+      ],
+      "title": "NoticeVersion",
+      "type": "object"
+    },
+    "Operand": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/UserOperand"
+        },
+        {
+          "$ref": "#/$defs/MemberOperand"
+        },
+        {
+          "$ref": "#/$defs/AggOperand"
+        },
+        {
+          "$ref": "#/$defs/DerivedOperand"
+        },
+        {
+          "$ref": "#/$defs/LookupOperand"
+        },
+        {
+          "$ref": "#/$defs/ConstOperand"
+        },
+        {
+          "$ref": "#/$defs/NoticeOperand"
+        },
+        {
+          "$ref": "#/$defs/ContextOperand"
+        },
+        {
+          "$ref": "#/$defs/UnitAttrOperand"
+        },
+        {
+          "$ref": "#/$defs/DateDiffOperand"
+        },
+        {
+          "$ref": "#/$defs/PointsSelectedOperand"
+        },
+        {
+          "$ref": "#/$defs/DocStateOperand"
+        },
+        {
+          "$ref": "#/$defs/SelectedOperand"
+        }
+      ]
+    },
+    "PeriodUnit": {
+      "enum": [
+        "DAYS",
+        "WEEKS",
+        "MONTHS",
+        "YEARS"
+      ],
+      "title": "PeriodUnit",
+      "type": "string"
+    },
+    "PointsSelectedOperand": {
+      "additionalProperties": false,
+      "description": "가점 선택. {\"points_selected\": \"<배점 항목 코드>\"}(결정 43).",
+      "properties": {
+        "points_selected": {
+          "title": "Points Selected",
+          "type": "string"
+        }
+      },
+      "required": [
+        "points_selected"
+      ],
+      "title": "PointsSelectedOperand",
+      "type": "object"
+    },
+    "PostStatus": {
+      "enum": [
+        "ACTIVE",
+        "SUPERSEDED",
+        "CANCELLED"
+      ],
+      "title": "PostStatus",
+      "type": "string"
+    },
+    "ProcessingFailureDetail": {
+      "enum": [
+        "ENCRYPTED_PDF",
+        "CONVERSION_FAILED",
+        "PARSE_FAILED",
+        "EXTRACT_FAILED"
+      ],
+      "title": "ProcessingFailureDetail",
+      "type": "string"
+    },
+    "ProcessingStatus": {
+      "enum": [
+        "COMPLETE",
+        "PARTIALLY_UNRESOLVED",
+        "FAILED"
+      ],
+      "title": "ProcessingStatus",
+      "type": "string"
+    },
+    "QuantifyNode": {
+      "additionalProperties": false,
+      "description": "한정자(세대원 전원·하나라도). {\"quantify\": \"all\", \"scope\": …, \"where\": expr}",
+      "properties": {
+        "quantify": {
+          "enum": [
+            "all",
+            "any"
+          ],
+          "title": "Quantify",
+          "type": "string"
+        },
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        },
+        "where": {
+          "$ref": "#/$defs/Expr"
+        }
+      },
+      "required": [
+        "quantify",
+        "scope",
+        "where"
+      ],
+      "title": "QuantifyNode",
+      "type": "object"
+    },
+    "RankMode": {
+      "enum": [
+        "FACT",
+        "APPLICANT_CHOICE"
+      ],
+      "title": "RankMode",
+      "type": "string"
+    },
+    "RecruitGroup": {
+      "additionalProperties": false,
+      "description": "모집 구분. 공고가 나눈 덩어리가 없으면 공고 전체 1개.",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "recruit_group_id": {
+          "pattern": "^RG-\\S+$",
+          "title": "Recruit Group Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "total_units": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Units"
+        },
+        "display_order": {
+          "title": "Display Order",
+          "type": "integer"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recruit_group_id",
+        "notice_version_id",
+        "name",
+        "display_order",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "RecruitGroup",
+      "type": "object"
+    },
+    "RecruitUnit": {
+      "additionalProperties": false,
+      "description": "모집단위(단지·주택군·지역).",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "recruit_unit_id": {
+          "pattern": "^RU-\\S+$",
+          "title": "Recruit Unit Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "recruit_group_id": {
+          "pattern": "^RG-\\S+$",
+          "title": "Recruit Group Id",
+          "type": "string"
+        },
+        "unit_kind": {
+          "$ref": "#/$defs/RecruitUnitKind"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sido": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sido"
+        },
+        "sigungu": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sigungu"
+        },
+        "gu": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gu"
+        },
+        "owner_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner Label"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "criteria_group": {
+          "title": "Criteria Group",
+          "type": "string"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recruit_unit_id",
+        "notice_version_id",
+        "recruit_group_id",
+        "unit_kind",
+        "name",
+        "criteria_group",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "RecruitUnit",
+      "type": "object"
+    },
+    "RecruitUnitKind": {
+      "enum": [
+        "COMPLEX",
+        "HOUSE_GROUP",
+        "REGION"
+      ],
+      "title": "RecruitUnitKind",
+      "type": "string"
+    },
+    "RelativePeriod": {
+      "additionalProperties": false,
+      "description": "상대 기간. 예: {\"anchor_event\": \"APPLY\", \"min_value\": 4, \"unit\": \"WEEKS\"}",
+      "properties": {
+        "anchor_event": {
+          "$ref": "#/$defs/ScheduleEvent"
+        },
+        "min_value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Value"
+        },
+        "max_value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Value"
+        },
+        "unit": {
+          "$ref": "#/$defs/PeriodUnit"
+        }
+      },
+      "required": [
+        "anchor_event",
+        "unit"
+      ],
+      "title": "RelativePeriod",
+      "type": "object"
+    },
+    "ReleaseEvent": {
+      "additionalProperties": false,
+      "description": "중복 제한 코드 1개의 해제 사건(3.2 P28). 해제 사건이 둘이면(계약 또는 예비 지위 종료) 2행.",
+      "properties": {
+        "restriction_code": {
+          "$ref": "#/$defs/RestrictionCode"
+        },
+        "event": {
+          "$ref": "#/$defs/RestrictionReleaseEvent"
+        }
+      },
+      "required": [
+        "restriction_code",
+        "event"
+      ],
+      "title": "ReleaseEvent",
+      "type": "object"
+    },
+    "RentAttachKind": {
+      "enum": [
+        "HOUSE_TYPE",
+        "HOUSE",
+        "RECRUIT_UNIT",
+        "NOTICE"
+      ],
+      "title": "RentAttachKind",
+      "type": "string"
+    },
+    "RentCondition": {
+      "additionalProperties": false,
+      "description": "임대조건 행.",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "rent_condition_id": {
+          "pattern": "^RC-\\S+$",
+          "title": "Rent Condition Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "attach_kind": {
+          "$ref": "#/$defs/RentAttachKind"
+        },
+        "recruit_unit_id": {
+          "anyOf": [
+            {
+              "pattern": "^RU-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recruit Unit Id"
+        },
+        "house_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "House Type"
+        },
+        "house_id": {
+          "anyOf": [
+            {
+              "pattern": "^HO-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "House Id"
+        },
+        "apply_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Apply Track Id"
+        },
+        "applies_if": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "applies_if_key": {
+          "pattern": "^[^|]*$",
+          "title": "Applies If Key",
+          "type": "string"
+        },
+        "rent_structure": {
+          "$ref": "#/$defs/RentStructure"
+        },
+        "exclusive_area_m2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exclusive Area M2"
+        },
+        "deposit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deposit"
+        },
+        "monthly_rent": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Monthly Rent"
+        },
+        "deposit_breakdown": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DepositBreakdown"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_conversion_deposit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Conversion Deposit"
+        },
+        "max_conversion_rent": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Conversion Rent"
+        },
+        "installment_initial": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Installment Initial"
+        },
+        "market_rate_ratio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MarketRateRatio"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lease_term": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeaseTerm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "value_status": {
+          "$ref": "#/$defs/ValueStatus"
+        },
+        "amount_basis_date": {
+          "format": "date",
+          "title": "Amount Basis Date",
+          "type": "string"
+        },
+        "amount_basis_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Amount Basis Note"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rent_condition_id",
+        "notice_version_id",
+        "attach_kind",
+        "applies_if_key",
+        "rent_structure",
+        "value_status",
+        "amount_basis_date",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "RentCondition",
+      "type": "object"
+    },
+    "RentStructure": {
+      "enum": [
+        "DEPOSIT_MONTHLY",
+        "JEONSE",
+        "INSTALLMENT",
+        "SUPPORT_LIMIT"
+      ],
+      "title": "RentStructure",
+      "type": "string"
+    },
+    "RequirementGroup": {
+      "enum": [
+        "COMMON",
+        "ELIGIBILITY",
+        "EXTRA",
+        "POST_SELECTION"
+      ],
+      "title": "RequirementGroup",
+      "type": "string"
+    },
+    "RestrictionCode": {
+      "enum": [
+        "DOC_SUBMITTED",
+        "RESERVE_HOLD",
+        "SAME_NOTICE_DATE",
+        "RESERVE_REPLACED",
+        "MOVE_IN_CLEAR"
+      ],
+      "title": "RestrictionCode",
+      "type": "string"
+    },
+    "RestrictionCompareBasis": {
+      "enum": [
+        "SAME_PRODUCT",
+        "SAME_LEGAL_TYPE",
+        "SAME_NOTICE_DATE_PRODUCT"
+      ],
+      "title": "RestrictionCompareBasis",
+      "type": "string"
+    },
+    "RestrictionReleaseEvent": {
+      "enum": [
+        "WINNER_ANNOUNCE",
+        "DOC_SUBMIT_END",
+        "CONTRACT",
+        "WAITLIST_END"
+      ],
+      "title": "RestrictionReleaseEvent",
+      "type": "string"
+    },
+    "RestrictionTarget": {
+      "enum": [
+        "SELF"
+      ],
+      "title": "RestrictionTarget",
+      "type": "string"
+    },
+    "RowCoordSource": {
+      "description": "표 행 조항의 좌표 출처(3.2 P26). WORDS = 단어 좌표로 맞춘 행, TABLE = 표 상자 + 행 번호.",
+      "enum": [
+        "WORDS",
+        "TABLE"
+      ],
+      "title": "RowCoordSource",
+      "type": "string"
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "description": "규칙. condition은 method = SELF_CHECK이면 비우고, 그 밖에는 필수다.",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "rule_id": {
+          "pattern": "^R-\\S+$",
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "apply_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Apply Track Id"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "stage": {
+          "$ref": "#/$defs/RuleStage"
+        },
+        "scope_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScopeUnit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "subject_label": {
+          "title": "Subject Label",
+          "type": "string"
+        },
+        "household_scope_id": {
+          "anyOf": [
+            {
+              "pattern": "^HS-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Household Scope Id"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "base_date": {
+          "$ref": "#/$defs/Operand"
+        },
+        "effect": {
+          "$ref": "#/$defs/Effect"
+        },
+        "grade": {
+          "$ref": "#/$defs/Grade"
+        },
+        "method": {
+          "$ref": "#/$defs/JudgmentMethod"
+        },
+        "self_check_question": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Self Check Question"
+        },
+        "self_check_answer_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SelfCheckAnswerType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "self_check_options": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Self Check Options"
+        },
+        "certainty": {
+          "$ref": "#/$defs/Certainty"
+        },
+        "conflict_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conflict Group"
+        },
+        "fact_source": {
+          "$ref": "#/$defs/FactSource"
+        },
+        "validation_status": {
+          "$ref": "#/$defs/ValidationStatus"
+        },
+        "failure_reasons": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FailureReason"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Reasons"
+        },
+        "points_item": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points Item"
+        },
+        "points_item_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points Item Label"
+        },
+        "points_exclusive_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points Exclusive Group"
+        },
+        "source_order": {
+          "title": "Source Order",
+          "type": "integer"
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "topic_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Topic Code"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "notice_version_id",
+        "evidence_clause_ids",
+        "stage",
+        "subject_label",
+        "base_date",
+        "effect",
+        "grade",
+        "method",
+        "certainty",
+        "fact_source",
+        "validation_status",
+        "source_order",
+        "source_label",
+        "natural_key"
+      ],
+      "title": "Rule",
+      "type": "object"
+    },
+    "RuleStage": {
+      "description": "규칙의 stage.",
+      "enum": [
+        "APPLY",
+        "VERIFY",
+        "SELECT",
+        "CONTRACT",
+        "MOVE_IN",
+        "SEARCH",
+        "RENEW",
+        "SALE_CONVERSION"
+      ],
+      "title": "RuleStage",
+      "type": "string"
+    },
+    "ScheduleEvent": {
+      "enum": [
+        "NOTICE",
+        "APPLY",
+        "DOC_TARGET_ANNOUNCE",
+        "DOC_SUBMIT",
+        "APPLICATION_DELETE_DEADLINE",
+        "WINNER_ANNOUNCE",
+        "CONTRACT",
+        "HOUSE_SEARCH_DEADLINE",
+        "MOVE_IN",
+        "OTHER"
+      ],
+      "title": "ScheduleEvent",
+      "type": "string"
+    },
+    "ScheduleItem": {
+      "additionalProperties": false,
+      "description": "일정. 원문에 없는 날짜를 만들지 않는다.",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "schedule_item_id": {
+          "pattern": "^SI-\\S+$",
+          "title": "Schedule Item Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "recruit_group_id": {
+          "anyOf": [
+            {
+              "pattern": "^RG-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recruit Group Id"
+        },
+        "event": {
+          "$ref": "#/$defs/ScheduleEvent"
+        },
+        "apply_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Apply Track Id"
+        },
+        "applies_if": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "applies_if_key": {
+          "pattern": "^[^|]*$",
+          "title": "Applies If Key",
+          "type": "string"
+        },
+        "date_status": {
+          "$ref": "#/$defs/DateStatus"
+        },
+        "starts_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Starts At"
+        },
+        "ends_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ends At"
+        },
+        "relative_period": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelativePeriod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "time_qualifier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeQualifier"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Text"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition"
+        },
+        "source_order": {
+          "title": "Source Order",
+          "type": "integer"
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schedule_item_id",
+        "notice_version_id",
+        "event",
+        "applies_if_key",
+        "date_status",
+        "source_order",
+        "source_label",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "ScheduleItem",
+      "type": "object"
+    },
+    "SchedulePattern": {
+      "enum": [
+        "DOCS_FIRST",
+        "WIN_FIRST",
+        "DOCS_AT_APPLY"
+      ],
+      "title": "SchedulePattern",
+      "type": "string"
+    },
+    "ScopeUnit": {
+      "additionalProperties": false,
+      "description": "적용단위. 예: {\"kind\": \"RANK\", \"value\": 2}",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ScopeUnitKind"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "ScopeUnit",
+      "type": "object"
+    },
+    "ScopeUnitKind": {
+      "enum": [
+        "RANK",
+        "TIER",
+        "OTHER"
+      ],
+      "title": "ScopeUnitKind",
+      "type": "string"
+    },
+    "SelectedOperand": {
+      "additionalProperties": false,
+      "description": "신청 선택값. 이 공고에서 고른 주택형·모집단위·공급유형.",
+      "properties": {
+        "selected": {
+          "enum": [
+            "house_type",
+            "recruit_unit",
+            "supply_class"
+          ],
+          "title": "Selected",
+          "type": "string"
+        }
+      },
+      "required": [
+        "selected"
+      ],
+      "title": "SelectedOperand",
+      "type": "object"
+    },
+    "SelectionMethod": {
+      "additionalProperties": false,
+      "description": "선정방식(신청 경로당 1행).",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "selection_method_id": {
+          "pattern": "^SM-\\S+$",
+          "title": "Selection Method Id",
+          "type": "string"
+        },
+        "apply_track_id": {
+          "pattern": "^AT-\\S+$",
+          "title": "Apply Track Id",
+          "type": "string"
+        },
+        "recruit_group_id": {
+          "anyOf": [
+            {
+              "pattern": "^RG-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recruit Group Id"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/SelectionStep"
+          },
+          "title": "Steps",
+          "type": "array"
+        },
+        "tie_breaker": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tie Breaker"
+        },
+        "priority_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Priority Ratio"
+        },
+        "shortfall_transfer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shortfall Transfer"
+        },
+        "rejected_transfer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rejected Transfer"
+        },
+        "shortfall_transfer_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shortfall Transfer Track Id"
+        },
+        "rejected_transfer_track_id": {
+          "anyOf": [
+            {
+              "pattern": "^AT-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rejected Transfer Track Id"
+        },
+        "rank_mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RankMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rank_changeable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rank Changeable"
+        },
+        "points_max": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points Max"
+        },
+        "effect_combination": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effect Combination"
+        },
+        "points_condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "waitlist_validity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WaitlistValidity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "selection_method_id",
+        "apply_track_id",
+        "steps",
+        "evidence_clause_ids"
+      ],
+      "title": "SelectionMethod",
+      "type": "object"
+    },
+    "SelectionStep": {
+      "description": "선정방식 steps. 목록 밖 값은 추출 변환에서 OTHER로 바꾼다(352).",
+      "enum": [
+        "ELIGIBILITY",
+        "PRIORITY",
+        "RANK",
+        "POINTS",
+        "LOTTERY",
+        "APPLY_ORDER",
+        "UNTIL_QUOTA",
+        "OTHER"
+      ],
+      "title": "SelectionStep",
+      "type": "string"
+    },
+    "SelfCheckAnswerType": {
+      "enum": [
+        "YES_NO",
+        "CHOICE"
+      ],
+      "title": "SelfCheckAnswerType",
+      "type": "string"
+    },
+    "SupplyAllocation": {
+      "additionalProperties": false,
+      "description": "공급 배정(모집단위 × 주택형 × 신청 경로 → 호수). 호수 0인 행은 만들지 않는다(P19).",
+      "properties": {
+        "rule_revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Rule Revision",
+          "type": "integer"
+        },
+        "supply_allocation_id": {
+          "pattern": "^SA-\\S+$",
+          "title": "Supply Allocation Id",
+          "type": "string"
+        },
+        "notice_version_id": {
+          "pattern": "^NV-\\S+$",
+          "title": "Notice Version Id",
+          "type": "string"
+        },
+        "recruit_unit_id": {
+          "anyOf": [
+            {
+              "pattern": "^RU-\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recruit Unit Id"
+        },
+        "house_type": {
+          "title": "House Type",
+          "type": "string"
+        },
+        "apply_track_id": {
+          "pattern": "^AT-\\S+$",
+          "title": "Apply Track Id",
+          "type": "string"
+        },
+        "units": {
+          "minimum": 1,
+          "title": "Units",
+          "type": "integer"
+        },
+        "waitlist_units": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Waitlist Units"
+        },
+        "allocation_group_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Allocation Group Id"
+        },
+        "evidence_clause_ids": {
+          "items": {
+            "pattern": "^C-\\S+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Clause Ids",
+          "type": "array"
+        },
+        "natural_key": {
+          "title": "Natural Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "supply_allocation_id",
+        "notice_version_id",
+        "house_type",
+        "apply_track_id",
+        "units",
+        "evidence_clause_ids",
+        "natural_key"
+      ],
+      "title": "SupplyAllocation",
+      "type": "object"
+    },
+    "SupplyClass": {
+      "enum": [
+        "PRIORITY",
+        "GENERAL",
+        "VULNERABLE",
+        "OTHER"
+      ],
+      "title": "SupplyClass",
+      "type": "string"
+    },
+    "SupplyFrame": {
+      "enum": [
+        "COMPLEX",
+        "UNIT",
+        "SEARCH",
+        "UNCLASSIFIED"
+      ],
+      "title": "SupplyFrame",
+      "type": "string"
+    },
+    "TimeQualifier": {
+      "description": "일정 시각의 단서. \"16시 이후\"면 AFTER, \"17시까지\"면 BEFORE.",
+      "enum": [
+        "AFTER",
+        "BEFORE"
+      ],
+      "title": "TimeQualifier",
+      "type": "string"
+    },
+    "UnitAttrOperand": {
+      "additionalProperties": false,
+      "description": "모집단위 속성. {\"unit_attr\": \"gu\"}",
+      "properties": {
+        "unit_attr": {
+          "title": "Unit Attr",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit_attr"
+      ],
+      "title": "UnitAttrOperand",
+      "type": "object"
+    },
+    "UserOperand": {
+      "additionalProperties": false,
+      "description": "사용자 값. {\"user\": \"<U1 컬럼>\"}",
+      "properties": {
+        "user": {
+          "title": "User",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user"
+      ],
+      "title": "UserOperand",
+      "type": "object"
+    },
+    "ValidationStatus": {
+      "enum": [
+        "PASSED",
+        "UNRESOLVED"
+      ],
+      "title": "ValidationStatus",
+      "type": "string"
+    },
+    "ValueStatus": {
+      "enum": [
+        "PRESENT",
+        "NOT_APPLICABLE",
+        "NOT_STATED",
+        "INDIVIDUAL_NOTICE",
+        "UNVERIFIED"
+      ],
+      "title": "ValueStatus",
+      "type": "string"
+    },
+    "WaitlistValidity": {
+      "additionalProperties": false,
+      "description": "예비자 유지기간. 예: {\"value\": 60, \"unit\": \"DAYS\", \"start_event\": \"WINNER_ANNOUNCE\"}",
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "integer"
+        },
+        "unit": {
+          "$ref": "#/$defs/PeriodUnit"
+        },
+        "start_event": {
+          "$ref": "#/$defs/ScheduleEvent"
+        }
+      },
+      "required": [
+        "value",
+        "unit",
+        "start_event"
+      ],
+      "title": "WaitlistValidity",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "공고 버전 1개의 추출 결과. 객체 사이 참조·숫자 원문 대조는 검증(227)이 한다.",
+  "properties": {
+    "notice_version": {
+      "items": {
+        "$ref": "#/$defs/NoticeVersion"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "title": "Notice Version",
+      "type": "array"
+    },
+    "document": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Document"
+      },
+      "title": "Document",
+      "type": "array"
+    },
+    "clause": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Clause"
+      },
+      "title": "Clause",
+      "type": "array"
+    },
+    "apply_track": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ApplyTrack"
+      },
+      "title": "Apply Track",
+      "type": "array"
+    },
+    "recruit_group": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RecruitGroup"
+      },
+      "title": "Recruit Group",
+      "type": "array"
+    },
+    "recruit_unit": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RecruitUnit"
+      },
+      "title": "Recruit Unit",
+      "type": "array"
+    },
+    "house": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/House"
+      },
+      "title": "House",
+      "type": "array"
+    },
+    "supply_allocation": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SupplyAllocation"
+      },
+      "title": "Supply Allocation",
+      "type": "array"
+    },
+    "rule": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Rule"
+      },
+      "title": "Rule",
+      "type": "array"
+    },
+    "selection_method": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SelectionMethod"
+      },
+      "title": "Selection Method",
+      "type": "array"
+    },
+    "household_scope": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/HouseholdScope"
+      },
+      "title": "Household Scope",
+      "type": "array"
+    },
+    "lookup_table": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/LookupTable"
+      },
+      "title": "Lookup Table",
+      "type": "array"
+    },
+    "rent_condition": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RentCondition"
+      },
+      "title": "Rent Condition",
+      "type": "array"
+    },
+    "conversion_rule": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ConversionRule"
+      },
+      "title": "Conversion Rule",
+      "type": "array"
+    },
+    "doc_requirement": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DocRequirement"
+      },
+      "title": "Doc Requirement",
+      "type": "array"
+    },
+    "schedule_item": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ScheduleItem"
+      },
+      "title": "Schedule Item",
+      "type": "array"
+    },
+    "notice_action": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/NoticeAction"
+      },
+      "title": "Notice Action",
+      "type": "array"
+    },
+    "duplicate_restriction": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DuplicateRestriction"
+      },
+      "title": "Duplicate Restriction",
+      "type": "array"
+    },
+    "change_summary": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ChangeSummary"
+      },
+      "title": "Change Summary",
+      "type": "array"
+    }
+  },
+  "required": [
+    "notice_version"
+  ],
+  "title": "ExtractionResult",
+  "type": "object"
+}

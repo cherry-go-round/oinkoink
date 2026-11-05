@@ -1,0 +1,194 @@
+package com.oinkoink.global.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+
+import com.oinkoink.support.TestcontainersConfiguration;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 실제 웹 서버에서 명세·Swagger 리소스와 문서에 표시한 업무 API의 응답을 확인한다.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = {"management.server.port=0", "springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true"})
+@Import(TestcontainersConfiguration.class)
+class OpenApiDocumentationTest {
+
+    @Value("${local.server.port}")
+    private int port;
+
+    private final JsonMapper mapper = JsonMapper.builder().build();
+
+    @Test
+    void generatedDocumentDescribesPublicApiContract() throws Exception {
+        HttpResponse<String> response = getResponse("/v3/api-docs");
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode document = mapper.readTree(response.body());
+        assertThat(document.path("servers").path(0).path("url").asString()).isEqualTo("/");
+        JsonNode paths = document.path("paths");
+        assertThat(paths.path("/api/me/custom-tasks").has("post")).isTrue();
+        assertThat(paths.path("/api/me/custom-tasks/{taskId}").has("delete")).isTrue();
+        assertThat(paths.path("/api/me/custom-tasks/{taskId}/completion").has("put")).isTrue();
+        // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)
+        // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
+        // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399) + 홈 신청(A22)
+        // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252) + 신청 기록 입력 정보(B9 -241)
+        // + 온보딩 저장·완료·내 프로필 3개(U1~U3 -281)
+        // + 내 신청 일정 달력(-254) + 공고 상세 중복신청 안내(B14 -377)
+        // + 세대원 추가·수정·삭제(경로 2개)·자녀 추가(A24~A27 -455) + 추가 질문 목록·답 저장(A22·A23 -309)
+        // + 아이디 회원가입·중복확인 2개(-470)
+        assertThat(paths.size()).isEqualTo(47);
+        assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions").path("get").path("summary")
+            .asString()).isEqualTo("추가 질문 목록(A22)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions/{questionId}/answer").has("put"))
+            .isTrue();
+        assertThat(paths.path("/api/me/household-members").path("post").path("summary").asString())
+            .isEqualTo("세대원 추가(A24)");
+        assertThat(paths.path("/api/me/household-members/{memberId}").has("put")).isTrue();
+        assertThat(paths.path("/api/me/household-members/{memberId}").has("delete")).isTrue();
+        assertThat(paths.path("/api/me/children").path("post").path("summary").asString()).isEqualTo("자녀 추가(A27)");
+        assertThat(paths.path("/api/me/preparation/schedules").has("get")).isTrue();
+        assertThat(paths.path("/api/members/me/onboarding/steps/{step}").path("put").path("summary").asString())
+            .isEqualTo("온보딩 단계 저장(U1)");
+        assertThat(paths.path("/api/members/me/onboarding/complete").path("post").path("summary").asString())
+            .isEqualTo("온보딩 완료(U2)");
+        assertThat(paths.path("/api/members/me/profile").path("get").path("summary").asString())
+            .isEqualTo("내 프로필(U3)");
+        assertThat(paths.path("/api/members/me/profile").path("get").path("parameters").toString())
+            .doesNotContain("memberId");
+        assertThat(paths.path("/api/me/notices/{noticeId}/housing-application-form").path("get").path("summary")
+            .asString())
+            .isEqualTo("신청 기록 입력 정보(B9)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/multiple-application-notices").path("get").path("summary")
+            .asString())
+            .isEqualTo("공고 상세 중복신청 안내(B14)");
+        assertThat(paths.path("/api/me/home/applications").path("get").path("summary").asString())
+            .isEqualTo("홈 신청 기록 카드(A22)");
+        assertThat(paths.path("/api/me/housing-applications/notice-search").path("get").path("summary").asString())
+            .isEqualTo("신청 기록용 공고 검색(B8)");
+        assertThat(paths.path("/api/me/housing-applications").path("get").path("summary").asString())
+            .isEqualTo("내 신청 목록(B2)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}").path("get").path("summary")
+            .asString()).isEqualTo("신청 상세(B3)");
+        for (String path : List.of("/api/me/housing-applications/notice-search", "/api/me/housing-applications",
+            "/api/me/housing-applications/{applicationId}", "/api/me/notices/{noticeId}/housing-application-form",
+            "/api/me/notices/{noticeId}/multiple-application-notices")) {
+            assertThat(paths.path(path).path("get").path("tags").toString()).isEqualTo("[\"신청 기록\"]");
+        }
+        assertThat(paths.path("/api/me/home/schedules").path("get").path("summary").asString())
+            .isEqualTo("홈 공고 일정(A21)");
+        assertThat(paths.path("/api/notices/{noticeId}/jeonse-estimate")
+            .path("get").path("summary").asString()).isEqualTo("전세임대 예상 금액(A19)");
+        assertThat(paths.path("/api/notices/{noticeId}/rent-conditions/{rentConditionId}/conversion")
+            .path("get").path("summary").asString()).isEqualTo("보증금 전환 예상 금액(A18)");
+        assertThat(paths.path("/api/files/{fileId}/access").path("get").path("summary").asString())
+            .isEqualTo("파일 열기(A9)");
+        assertThat(paths.path("/api/me/assessments/{assessmentId}/evidences").path("get").path("summary").asString())
+            .isEqualTo("내 판정 근거(A7)");
+        assertThat(paths.path("/api/notices/{noticeId}/selection-methods").path("get").path("summary").asString())
+            .isEqualTo("선정 방식(A5)");
+        JsonNode home = paths.path("/api/me/home/notice-counts").path("get");
+        assertThat(home.path("summary").asString()).isEqualTo("홈 공고 건수(A20)");
+        assertThat(home.path("parameters").toString()).contains("region").doesNotContain("memberId");
+        assertThat(document.path("components").path("schemas").path("HomeNoticeCountResponse")
+            .path("properties").toString())
+            .contains("upcomingCount", "openCount", "closedCount");
+        assertThat(home.has("requestBody")).isFalse();
+        assertThat(paths.path("/api/notices/{noticeId}/rent-conditions").path("get").path("summary").asString())
+            .isEqualTo("임대조건 표(A17)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/my-track").path("put").path("summary").asString())
+            .isEqualTo("내 신청 구분 지정(A6)");
+        assertThat(paths.path("/api/me/assessments/{assessmentId}/ranking").path("get").path("summary").asString())
+            .isEqualTo("선택 신청 구분의 순위·가점(A4)");
+        assertThat(paths.path("/api/me/assessments/{assessmentId}/conditions").path("get").path("summary").asString())
+            .isEqualTo("선택 신청 구분의 조건별 판정(A3)");
+        JsonNode assessment = paths.path("/api/me/notices/{noticeId}/assessment");
+        assertThat(assessment.path("get").path("summary").asString()).isEqualTo("공고의 내 판정 조회(A1)");
+        assertThat(assessment.path("post").path("summary").asString()).isEqualTo("공고의 내 판정 실행(A2)");
+        assertThat(assessment.path("get").path("responses").path("404").toString())
+            .contains("ASSESSMENT_NOT_FOUND", "NOTICE_NOT_FOUND");
+        assertThat(assessment.path("get").path("parameters").toString()).doesNotContain("memberId");
+        assertThat(paths.path("/api/notices").path("get").path("parameters").toString())
+            .contains("region", "receiptStatus", "regionUnknown", "result", "q", "size")
+            .doesNotContain("X-User-Id", "memberId", "includeClosed");
+        assertThat(paths.has("/api/notices/filter-options")).isTrue();
+        assertThat(paths.has("/api/notices/count")).isTrue();
+        assertThat(paths.path("/api/auth/kakao/authorize-url").path("get").path("summary").asString())
+            .isEqualTo("카카오 로그인 주소");
+        assertThat(paths.path("/api/auth/kakao/login").path("post").path("summary").asString())
+            .isEqualTo("카카오 로그인");
+        assertThat(paths.path("/api/auth/login").path("post").path("summary").asString())
+            .isEqualTo("아이디·비밀번호 로그인");
+        assertThat(paths.has("/api/auth/token/refresh")).isTrue();
+        assertThat(paths.has("/api/auth/logout")).isTrue();
+        assertThat(paths.path("/api/auth/signup").path("post").path("summary").asString()).isEqualTo("회원가입");
+        assertThat(paths.path("/api/auth/register").path("post").path("summary").asString())
+            .isEqualTo("아이디 회원가입");
+        assertThat(paths.path("/api/auth/login-id/available").path("get").path("summary").asString())
+            .isEqualTo("아이디 중복확인");
+        assertThat(paths.path("/api/members/me/term-agreements").path("get").path("parameters").toString())
+            .doesNotContain("memberId");
+        // 기존 판정 조회(-176)는 -355에서 지웠다
+        assertThat(paths.has("/api/notices/{noticeVersionId}/judgment")).isFalse();
+        JsonNode responses = assessment.path("get").path("responses");
+        assertThat(responses.path("200").path("content").path("application/json").path("schema").toString())
+            .contains("ApiResponseAssessmentResponse");
+        assertThat(responses.path("404").toString()).contains("ApiFailure");
+        assertThat(responses.path("401").toString()).contains("UNAUTHORIZED");
+        JsonNode schemas = document.path("components").path("schemas");
+        assertThat(schemas.path("ApiResponseAssessmentResponse").path("properties").path("data").toString())
+            .contains("AssessmentResponse");
+        assertThat(schemas.path("ApiFailure").path("properties").has("data")).isFalse();
+        assertThat(schemas.path("ApiError").path("properties").has("code")).isTrue();
+    }
+
+    @Test
+    void swaggerUiLoadsResourcesAndSameServerConfiguration() throws Exception {
+        HttpResponse<String> entry = getResponse("/swagger-ui.html");
+        assertThat(entry.statusCode()).isEqualTo(302);
+        assertThat(entry.headers().firstValue("location")).hasValue("/swagger-ui/index.html");
+        assertThat(getResponse("/swagger-ui/index.html").body()).contains("swagger-ui.css", "swagger-ui-bundle.js");
+        assertThat(getResponse("/swagger-ui/swagger-ui.css").statusCode()).isEqualTo(200);
+        assertThat(getResponse("/swagger-ui/swagger-ui-bundle.js").statusCode()).isEqualTo(200);
+        JsonNode config = mapper.readTree(getResponse("/v3/api-docs/swagger-config").body());
+        assertThat(config.path("url").asString()).isEqualTo("/v3/api-docs");
+    }
+
+    @Test
+    void documentedApiKeepsErrorEnvelopeWithoutToken() throws Exception {
+        // 성공 응답 모양은 NoticeAssessmentControllerTest가 본다. 여기서는 실제 서버의 인증 실패 공통 응답을 본다
+        HttpResponse<String> response = getResponse("/api/me/notices/N-M08/assessment");
+        assertThat(response.statusCode()).isEqualTo(401);
+        JsonNode body = mapper.readTree(response.body());
+        assertThat(body.path("success").asBoolean()).isFalse();
+        assertThat(body.path("error").path("code").asString()).isEqualTo("UNAUTHORIZED");
+        // 예전 공개 판정 조회 경로는 이제 없고, 공고 경로도 공개가 아니다
+        assertThat(getResponse("/api/notices/NV-M08-1/judgment").statusCode()).isEqualTo(401);
+        assertThat(getResponse("/api/me/notices/N-M08/multiple-application-notices").statusCode()).isEqualTo(401);
+    }
+
+    private HttpResponse<String> getResponse(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl() + path))
+            .timeout(Duration.ofSeconds(30)).GET().build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    private String baseUrl() {
+        return "http://localhost:" + port;
+    }
+}

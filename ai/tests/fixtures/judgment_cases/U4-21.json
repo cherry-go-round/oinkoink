@@ -1,0 +1,188 @@
+{
+  "case_id": "U4-21",
+  "title": "행복주택 청년: 생년월일 조항 충돌(1쪽·7쪽), 두 해석 모두 충족",
+  "u4_ref": "ELG-03 U4 테스트 21",
+  "note": "1쪽 1986.08.06.~2007.08.05 / 7쪽 1986.08.05∼2007.08.04. 1990년생은 둘 다 충족이라 MET + CONFLICT_SAME_RESULT(결정 63). 순위 규칙이 없는 작은 샘플이라 순위 묶음이 없다",
+  "base": "guri-namyangju-happy-housing",
+  "patch": {},
+  "request": {
+    "request_id": "case-U4-21",
+    "judge_date": "2026-08-10",
+    "person": {
+      "profile_version": 1,
+      "facts": {
+        "birth_date": "1990-03-15",
+        "owns_house": false,
+        "is_married_or_engaged": false,
+        "has_co_registered_members": false
+      },
+      "history": {
+        "state": "NONE"
+      }
+    },
+    "notice_version_id": "NV-GN519-1"
+  },
+  "expected": {
+    "status": "JUDGED",
+    "judged": {
+      "notice_version_id": "NV-GN519-1",
+      "rule_revision": 0,
+      "schema_version": "1.5",
+      "engine_version": "case-0",
+      "judge_date": "2026-08-10",
+      "profile_version": 1,
+      "uses_apply_date": false,
+      "base_dates": [
+        {
+          "kind": "NOTICE_DATE",
+          "date": "2026-08-05"
+        }
+      ]
+    },
+    "notice": {
+      "result": "ELIGIBLE",
+      "eligible_count": 4,
+      "total_count": 4,
+      "best_apply_track_id": "AT-GN519-youth-general"
+    },
+    "tracks": [
+      {
+        "apply_track_id": "AT-GN519-youth-general",
+        "identification": {
+          "id_status": "MATCH",
+          "evidence_clause_ids": [
+            "C-447f24b0-0011",
+            "C-447f24b0-0021",
+            "C-447f24b0-0023"
+          ]
+        },
+        "result": "ELIGIBLE",
+        "best_scope_unit": null,
+        "main_reason": null,
+        "decisive_rule_ids": [
+          "R-GN519-01",
+          "R-GN519-02",
+          "R-GN519-03",
+          "R-GN519-04"
+        ],
+        "scope_units": [],
+        "units": [
+          {
+            "recruit_unit_id": "RU-GN519-guri-sutaek",
+            "result": "ELIGIBLE"
+          },
+          {
+            "recruit_unit_id": "RU-GN519-byeollae-a24",
+            "result": "ELIGIBLE"
+          },
+          {
+            "recruit_unit_id": "RU-GN519-byeollae-a1-2",
+            "result": "ELIGIBLE"
+          },
+          {
+            "recruit_unit_id": "RU-GN519-geumgok",
+            "result": "ELIGIBLE"
+          }
+        ],
+        "conditions": [
+          {
+            "rule_id": "R-GN519-01",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-447f24b0-0023"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "신청자",
+              "source_label": "입주자모집공고일(2026.08.05) 현재 무주택자",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-GN519-02",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "CONFLICT_SAME_RESULT"
+            ],
+            "conflict_group": "CG-GN519-youth-age",
+            "evidence_clause_ids": [
+              "C-447f24b0-0011",
+              "C-447f24b0-0012"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "신청자",
+              "source_label": "청년: 19세 이상 39세 이하(1986.08.06.~2007.08.05) — 1쪽 요약",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-GN519-03",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "CONFLICT_SAME_RESULT"
+            ],
+            "conflict_group": "CG-GN519-youth-age",
+            "evidence_clause_ids": [
+              "C-447f24b0-0021",
+              "C-447f24b0-0023",
+              "C-447f24b0-0024"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "신청자",
+              "source_label": "(청년) 19세 이상 39세 이하(출생일 1986.08.05∼2007.08.04) — 7쪽 본문",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-GN519-04",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-447f24b0-0024"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "신청자",
+              "source_label": "혼인 중이 아닐 것",
+              "target": "SELF"
+            }
+          }
+        ],
+        "fields_to_ask": [],
+        "rank": null
+      }
+    ],
+    "fields_to_ask": []
+  }
+}

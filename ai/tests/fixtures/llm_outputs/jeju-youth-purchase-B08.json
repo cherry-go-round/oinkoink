@@ -1,0 +1,130 @@
+{
+  "bundle_id": "B08",
+  "section_path": [
+    "3 공급일정 및 신청방법 등"
+  ],
+  "model": "claude-sonnet-5-5",
+  "prompt_version": "230-v1",
+  "attempts": [
+    {
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 7178,
+        "output_tokens": 1047
+      },
+      "request_id": "req_011CgXvLCD6w1xdUzbdv2BqF",
+      "output": {
+        "recruit_units": [],
+        "supply_allocations": [],
+        "rent_conditions": [],
+        "schedule_items": [
+          {
+            "key": "S1",
+            "event": "APPLY",
+            "apply_track_label": "",
+            "applies_if_key": "ALL",
+            "date_status": "FIXED",
+            "starts_at": "2026-10-14T10:00",
+            "ends_at": "2026-10-15T16:00",
+            "relative_anchor_event": "",
+            "relative_min": "",
+            "relative_max": "",
+            "relative_unit": "",
+            "source_label": "청약신청",
+            "evidence_clause_ids": [
+              "C-b40127b8-0044-r001"
+            ]
+          },
+          {
+            "key": "S2",
+            "event": "DOC_TARGET_ANNOUNCE",
+            "apply_track_label": "",
+            "applies_if_key": "ALL",
+            "date_status": "FIXED",
+            "starts_at": "2026-10-19T16:00",
+            "ends_at": "",
+            "relative_anchor_event": "",
+            "relative_min": "",
+            "relative_max": "",
+            "relative_unit": "",
+            "source_label": "서류제출 대상자 발표",
+            "evidence_clause_ids": [
+              "C-b40127b8-0044-r002"
+            ]
+          },
+          {
+            "key": "S3",
+            "event": "DOC_SUBMIT",
+            "apply_track_label": "",
+            "applies_if_key": "ALL",
+            "date_status": "FIXED",
+            "starts_at": "2026-10-27T10:00",
+            "ends_at": "2026-10-28T16:00",
+            "relative_anchor_event": "",
+            "relative_min": "",
+            "relative_max": "",
+            "relative_unit": "",
+            "source_label": "대상자 서류제출",
+            "evidence_clause_ids": [
+              "C-b40127b8-0044-r003"
+            ]
+          },
+          {
+            "key": "S4",
+            "event": "WINNER_ANNOUNCE",
+            "apply_track_label": "",
+            "applies_if_key": "ALL",
+            "date_status": "FIXED",
+            "starts_at": "2026-12-14T16:00",
+            "ends_at": "",
+            "relative_anchor_event": "",
+            "relative_min": "",
+            "relative_max": "",
+            "relative_unit": "",
+            "source_label": "예비자 순번 발표",
+            "evidence_clause_ids": [
+              "C-b40127b8-0044-r005"
+            ]
+          },
+          {
+            "key": "S5",
+            "event": "CONTRACT",
+            "apply_track_label": "",
+            "applies_if_key": "ALL",
+            "date_status": "INDIVIDUAL_NOTICE",
+            "starts_at": "",
+            "ends_at": "",
+            "relative_anchor_event": "",
+            "relative_min": "",
+            "relative_max": "",
+            "relative_unit": "",
+            "source_label": "계약체결",
+            "evidence_clause_ids": [
+              "C-b40127b8-0044-r006"
+            ]
+          },
+          {
+            "key": "S6",
+            "event": "MOVE_IN",
+            "apply_track_label": "",
+            "applies_if_key": "ALL",
+            "date_status": "TBD",
+            "starts_at": "",
+            "ends_at": "",
+            "relative_anchor_event": "CONTRACT",
+            "relative_min": "",
+            "relative_max": "60",
+            "relative_unit": "DAYS",
+            "source_label": "입주는 계약체결일로부터 60일 이내",
+            "evidence_clause_ids": [
+              "C-b40127b8-0044-r006"
+            ]
+          }
+        ],
+        "unextracted": [
+          "[C-b40127b8-0044-r004] 자격검증 및 소명안내 개별 안내 (예비자 순번 발표 전) — 해당 event 값 없음, 날짜 미정"
+        ]
+      }
+    }
+  ]
+}

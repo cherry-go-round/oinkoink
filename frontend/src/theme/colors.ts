@@ -1,0 +1,55 @@
+// Figma '01 Foundations'의 색 변수. 화면 코드는 색상 코드 대신 이 이름을 쓴다.
+// 연노랑은 원문 형광펜(highlight*)에만 쓴다. 연초록·연빨강(status*Bg)은 판정 결과에만 쓴다.
+export const colors = {
+  textAccent: '#19244D', // color/text/accent · 행동·강조 남색
+  actionPressed: '#101936', // 남색 버튼 눌림
+  actionDisabled: '#F2F4F6', // color/action/disabled · 비활성 버튼 바탕
+  textPrimary: '#303844',
+  textSecondary: '#5E6774',
+  textDisabled: '#626B78', // color/text/disabled · 비활성 버튼 글자
+  textMuted: '#98A0AA', // 하단 탭 비활성 글자
+  iconInactive: '#8B929D', // color/icon/inactive · 검색창 아이콘·안내 문구
+  textInverse: '#FFFFFF',
+  bgInfo: '#EEF2F8', // color/bg/info · 하늘색(Mist). 사용자가 할 일이 있는 안내
+  bgSubtle: '#F7F8FA', // color/bg/subtle · 연회색. 읽기 전용 정보
+  surfaceSelected: '#EEF2F8', // color/surface/selected · 선택한 항목
+  blush: '#F4E5E8',
+  border: '#E1E5EC',
+  borderChoice: '#AAB7D0', // color/border/choice · 선택한 Choice Card 테두리
+  divider: '#E8EBF0',
+  tabTrack: '#E0E5ED', // 공고 목록 상태 탭의 비활성 밑줄(Figma `354:255`)
+  surface: '#FFFFFF',
+  overlay: 'rgba(0, 0, 0, 0.32)', // 시트 뒤 어두운 막
+  stepNeed: '#DCE6FF',
+  gaugePending: '#BCD1FA', // 순위·가점 막대 · 아직 확정되지 않은 칸(연파랑) // 선정 과정 점 · 할 일이 남은 단계(연파랑)
+  toastBackground: 'rgba(48, 56, 68, 0.94)', // 토스트 바탕(Figma `752:1629`)
+  statusSuccess: '#227552',
+  statusSuccessBg: '#EAF5EF',
+  statusError: '#BB3449',
+  statusErrorBg: '#FFF0F2',
+  // 원문 뷰어 형광펜 3색. color/bg/highlight(노랑)이 기본이고, 형광펜 색 선택 팝오버(`700:909`)에서 바꾼다.
+  highlightYellow: '#FFE97A',
+  highlightOrange: '#FFB35C',
+  highlightGreen: '#9EEB7A',
+} as const;
+
+// Brand / Blush to Mist · 홈 상단 240px에만 쓰는 그라데이션(166°, 8%→88%).
+// start·end는 375×240 영역에서 CSS 각도를 expo-linear-gradient 좌표로 옮긴 값이다.
+export const heroGradient = {
+  colors: [colors.blush, colors.bgInfo],
+  locations: [0.08, 0.88],
+  start: { x: 0.4, y: -0.15 },
+  end: { x: 0.6, y: 1.15 },
+} as const;
+
+// 진행 단계 수정 팝오버의 그림자(Figma 0 6 22 rgba(26,33,61,0.12)).
+export const popoverShadow = '0px 6px 22px 0px rgba(26, 33, 61, 0.12)';
+
+// 형광펜 색 선택 팝오버의 그림자(Figma 0 4 16 rgba(15,23,41,0.12)).
+export const menuShadow = '0px 4px 16px 0px rgba(15, 23, 41, 0.12)';
+
+// 원문 뷰어 아래 근거 시트의 그림자(Figma 0 -4 16 rgba(0,0,0,0.12)).
+export const sheetShadow = '0px -4px 16px 0px rgba(0, 0, 0, 0.12)';
+
+// 조건 줄의 작은 흰 [입력하기] 버튼 그림자(Figma 0 1 3 rgba(0,0,0,0.06)).
+export const inputButtonShadow = '0px 1px 3px 0px rgba(0, 0, 0, 0.06)';

@@ -1,0 +1,110 @@
+{
+  "case_id": "SHH-10",
+  "product_key": "SH|HAPPY|행복주택",
+  "notice_version_id": "NV-SH428-1",
+  "judge_date": "2026-09-09",
+  "title": "대학생 본인 자동차 보유 → 대학생 불가, 청년 1순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "has_children": false,
+      "owns_house": false,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_household_head": false,
+      "subscription_payment_count": 12,
+      "birth_date": "2004-06-06",
+      "applicant_monthly_income": 0,
+      "applicant_total_assets": 5000000,
+      "applicant_car_value": 5000000,
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 성북구",
+      "university_location_sido": "서울특별시",
+      "university_location_sigungu": "서울특별시 동대문구",
+      "is_university_student": true,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 3000000,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 2000000,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "대학생 ④ 자동차가액 산출대상 자동차를 소유하지 않을 것",
+      "pages": [
+        "공고문 p.24~25 4-2 대학생 계층",
+        "공고문 p.22~23 자산·자동차기준"
+      ]
+    },
+    {
+      "condition": "청년: 자동차 500만 ≤ 4,542만, 거주지 서울 → 1순위",
+      "pages": [
+        "공고문 p.26~28 4-3 청년 계층"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

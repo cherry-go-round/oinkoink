@@ -1,0 +1,508 @@
+package com.oinkoink.domain.notice.application;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+
+import com.oinkoink.domain.judgment.application.RentApplicabilityService;
+import com.oinkoink.domain.judgment.application.RentApplicabilityService.RentApplicability;
+import com.oinkoink.domain.notice.application.NoticeListResponse.Card;
+import com.oinkoink.domain.notice.application.NoticePageResponse.DateTime;
+import com.oinkoink.domain.notice.application.NoticeQuery.Allocation;
+import com.oinkoink.domain.notice.application.NoticeQuery.ConversionTarget;
+import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQuery.RecruitUnit;
+import com.oinkoink.domain.notice.application.NoticeQuery.RentCondition;
+import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
+import com.oinkoink.domain.notice.application.NoticeQuery.SupportingObjects;
+import com.oinkoink.domain.notice.application.RecruitUnitsResponse.Range;
+import com.oinkoink.domain.notice.application.RecruitUnitsResponse.RecruitGroup;
+import com.oinkoink.domain.notice.application.RecruitUnitsResponse.Unit;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.Condition;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.House;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.LookupTable;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.MaxConversion;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.Row;
+import com.oinkoink.domain.notice.application.RentConditionsResponse.Units;
+
+/**
+ * 공고 상세 공고 정보(A14 요약·A15 모집단위·A16 일정·A17 임대조건, -299). 항상 현재 공고 버전 기준이고, 판정이
+ * 실패·미지원이어도 공고 데이터는 그대로 내린다. 화면 문장은 FE가 만든다(코드·값만).
+ *
+ * <p>공개한 규칙 차수가 아직 없으면(분석 전) 공고 칸만 있고 모집단위·일정·임대조건은 빈 목록이다.
+ */
+@Service
+public class NoticeDetailService {
+
+    private static final DateTimeFormatter HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm");
+    private static final String SEARCH = "SEARCH";
+    private static final String UNIT = "UNIT";
+    private static final String PRESENT = "PRESENT";
+    private static final String EVERYONE = "ALL";
+
+    private final NoticeQuery noticeQuery;
+    private final NoticeListService noticeListService;
+    private final RentApplicabilityService rentApplicabilityService;
+    private final Clock clock;
+
+    public NoticeDetailService(NoticeQuery noticeQuery, NoticeListService noticeListService,
+        RentApplicabilityService rentApplicabilityService, Clock clock) {
+        this.noticeQuery = noticeQuery;
+        this.noticeListService = noticeListService;
+        this.rentApplicabilityService = rentApplicabilityService;
+        this.clock = clock;
+    }
+
+    /**
+     * A14. 접수 정보·제목·유형·호수·취소·정정은 A11 카드와 같은 계산(-353 목록 조회)을 쓴다.
+     *
+     * @throws NoticeDetailNotFoundException 없는 공고
+     */
+    public NoticeSummaryResponse getSummary(String noticeId) {
+        NoticeVersion version = findCurrentVersion(noticeId);
+        OffsetDateTime asOf = OffsetDateTime.now(clock);
+        Card card = noticeListService.findCard(noticeId, asOf.toLocalDateTime())
+            .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
+        return new NoticeSummaryResponse(
+            asOf,
+            noticeId,
+            version.noticeDate(),
+            card.title(),
+            card.agency(),
+            card.displayType(),
+            card.supplyTypeName(),
+            version.supplyFrame(),
+            card.details().totalUnits(),
+            NoticePageAssembler.receipt(card, asOf.toLocalDateTime()),
+            card.badges().contains("CANCELED"),
+            card.badges().contains("CORRECTED"),
+            version.sourceUrl(),
+            noticeQuery.findNoticeFileId(version.noticeVersionId()).orElse(null));
+    }
+
+    /**
+     * 신청 기록 화면(07-3 B9 -241)이 쓰는 공고 카드. 제목·기관·지역은 A11 카드와 같은 계산(-353 목록 조회)을 쓰고,
+     * 지역 요약은 B8 공고 검색(-406)과 같은 {@link NoticePageAssembler#summarizeRegions}다.
+     *
+     * @throws NoticeDetailNotFoundException 없는 공고
+     */
+    public NoticeCardResponse getNoticeCard(String noticeId) {
+        NoticeVersion version = findCurrentVersion(noticeId);
+        Card card = noticeListService.findCard(noticeId, OffsetDateTime.now(clock).toLocalDateTime())
+            .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
+        return new NoticeCardResponse(
+            noticeId,
+            card.title(),
+            card.agency(),
+            NoticePageAssembler.summarizeRegions(card.regions(), card.badges().contains("NATIONWIDE")),
+            version.noticeDate());
+    }
+
+    /**
+     * A15. 신청 구분을 주면 그 신청 구분 배정이 있는 모집단위만 내린다. 공고 단위 배정(모집단위 없음)은 모든 모집단위의
+     * 배정으로 본다(물색형).
+     *
+     * @throws NoticeDetailNotFoundException 없는 공고
+     */
+    public RecruitUnitsResponse getRecruitUnits(String noticeId, @Nullable String trackId) {
+        NoticeVersion version = findCurrentVersion(noticeId);
+        Integer revision = version.ruleRevision();
+        if (revision == null) {
+            return new RecruitUnitsResponse(noticeId, version.supplyFrame(), trackId, 0, List.of());
+        }
+        long versionId = version.noticeVersionId();
+        List<RecruitUnit> units = noticeQuery.findRecruitUnits(versionId, revision);
+        List<Allocation> allocations = noticeQuery.findAllocations(versionId, revision);
+        List<RentCondition> rents = noticeQuery.findRentConditions(versionId, revision);
+        SupportingObjects objects = noticeQuery.findSupportingObjects(versionId, revision);
+
+        RecruitUnitContext context = new RecruitUnitContext(version.supplyFrame(), trackId, allocations, rents,
+            recruitGroups(objects), SEARCH.equals(version.supplyFrame()) ? maxSupportLimit(objects) : null);
+        List<Unit> result = units.stream()
+            .filter(unit -> trackId == null || hasAllocation(allocations, trackId, unit.recruitUnitId()))
+            .map(unit -> toUnit(unit, context))
+            .toList();
+        return new RecruitUnitsResponse(noticeId, version.supplyFrame(), trackId, units.size(), result);
+    }
+
+    /**
+     * A16. 신청 구분을 주면 공고 공통 일정과 그 신청 구분 일정만 내린다.
+     *
+     * @throws NoticeDetailNotFoundException 없는 공고
+     */
+    public ScheduleResponse getSchedule(String noticeId, @Nullable String trackId) {
+        NoticeVersion version = findCurrentVersion(noticeId);
+        OffsetDateTime asOf = OffsetDateTime.now(clock);
+        Integer revision = version.ruleRevision();
+        if (revision == null) {
+            return new ScheduleResponse(asOf, noticeId, List.of());
+        }
+        long versionId = version.noticeVersionId();
+        Map<String, RecruitGroup> groups = recruitGroups(noticeQuery.findSupportingObjects(versionId, revision));
+        List<ScheduleResponse.Event> events = noticeQuery.findSchedule(versionId, revision).stream()
+            .filter(item -> trackId == null || item.trackId() == null || trackId.equals(item.trackId()))
+            .map(item -> toEvent(item, groups))
+            .toList();
+        return new ScheduleResponse(asOf, noticeId, events);
+    }
+
+    /**
+     * A17. 모집단위를 주면 그 모집단위 행과 공고 단위 행, 안 주면 공고의 모든 행을 내린다. 신청 구분을 주면 그 신청 구분
+     * 행과, 신청 구분을 가리지 않는 행 중 그 신청 구분 배정이 같은 모집단위에 있는 행(공고 단위 행은 늘)만 남긴다.
+     *
+     * @throws NoticeDetailNotFoundException 없는 공고
+     */
+    public RentConditionsResponse getRentConditions(long memberId, String noticeId, @Nullable String recruitUnitId,
+        @Nullable String trackId) {
+        NoticeVersion version = findCurrentVersion(noticeId);
+        Integer revision = version.ruleRevision();
+        if (revision == null) {
+            return new RentConditionsResponse(noticeId, version.noticeDate(), recruitUnitId, trackId,
+                version.supplyFrame(), List.of(), List.of());
+        }
+        long versionId = version.noticeVersionId();
+        List<Allocation> allocations = noticeQuery.findAllocations(versionId, revision);
+        SupportingObjects objects = noticeQuery.findSupportingObjects(versionId, revision);
+        Map<String, RecruitUnit> units = noticeQuery.findRecruitUnits(versionId, revision).stream()
+            .collect(Collectors.toMap(RecruitUnit::recruitUnitId, Function.identity()));
+        RentRowContext context = new RentRowContext(
+            version.sourceNoticeVersionId(),
+            trackId,
+            allocations,
+            units,
+            objects.conversionTargets(),
+            rentApplicabilityService.findRentApplicability(memberId, versionId, revision),
+            noticeQuery.countEvidence(versionId, revision, "rent_condition"));
+
+        List<Row> rows = noticeQuery.findRentConditions(versionId, revision).stream()
+            .filter(rent -> isInRecruitUnit(rent, recruitUnitId))
+            .filter(rent -> trackId == null || isForTrack(rent, trackId, allocations))
+            .map(rent -> toRow(rent, context))
+            .sorted(Comparator.comparingInt(NoticeDetailService::appliesOrder))
+            .toList();
+        List<LookupTable> tables = !SEARCH.equals(version.supplyFrame()) ? List.of()
+            : objects.lookupTables().stream()
+                .map(table -> new LookupTable(table.tableKind(), table.sourceLabel(), table.axes(), table.cells(),
+                    table.unit(), table.evidenceCount()))
+                .toList();
+        return new RentConditionsResponse(noticeId, version.noticeDate(), recruitUnitId, trackId,
+            version.supplyFrame(), rows, tables);
+    }
+
+    private NoticeVersion findCurrentVersion(String noticeId) {
+        return noticeQuery.findCurrentVersion(noticeId)
+            .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
+    }
+
+    /**
+     * 공고가 모집 구분을 나누지 않았으면(하나뿐이면) 화면에 보일 모집 구분이 없으므로 빈 맵이다.
+     */
+    private static Map<String, RecruitGroup> recruitGroups(SupportingObjects objects) {
+        if (objects.recruitGroups().size() < 2) {
+            return Map.of();
+        }
+        return objects.recruitGroups().stream().collect(Collectors.toMap(
+            NoticeQuery.RecruitGroup::recruitGroupId, group -> new RecruitGroup(group.recruitGroupId(), group.name()),
+            (first, second) -> first));
+    }
+
+    private static @Nullable Long maxSupportLimit(SupportingObjects objects) {
+        return objects.lookupTables().stream()
+            .filter(table -> "SUPPORT_LIMIT".equals(table.tableKind()) && "KRW".equals(table.unit()))
+            .flatMap(table -> table.cells().values().stream())
+            .filter(Number.class::isInstance)
+            .map(value -> ((Number)value).longValue())
+            .max(Long::compare)
+            .orElse(null);
+    }
+
+    // ---- A15
+
+    /**
+     * 모집단위 카드 조립에 같이 쓰는 값.
+     *
+     * @param trackId 요청 신청 구분. 주지 않았으면 null
+     * @param supportLimitMax 물색형 지원 한도 최댓값. 다른 형은 null
+     */
+    private record RecruitUnitContext(
+        @Nullable String supplyFrame,
+        @Nullable String trackId,
+        List<Allocation> allocations,
+        List<RentCondition> rents,
+        Map<String, RecruitGroup> groups,
+        @Nullable Long supportLimitMax) {
+    }
+
+    private static Unit toUnit(RecruitUnit unit, RecruitUnitContext context) {
+        String trackId = context.trackId();
+        List<Allocation> allocations = context.allocations().stream()
+            .filter(allocation -> unit.recruitUnitId().equals(allocation.recruitUnitId()))
+            .filter(allocation -> trackId == null || trackId.equals(allocation.trackId()))
+            .toList();
+        // 공고 단위 행(모집단위 없음)은 모든 모집단위에 적용된다
+        List<RentCondition> rents = context.rents().stream()
+            .filter(rent -> isInRecruitUnit(rent, unit.recruitUnitId()))
+            .filter(rent -> trackId == null || rent.attachment().trackId() == null
+                || trackId.equals(rent.attachment().trackId()))
+            .toList();
+        boolean showsAmounts = !SEARCH.equals(context.supplyFrame());
+        List<RentCondition> present = rents.stream()
+            .filter(rent -> PRESENT.equals(rent.amounts().valueStatus())).toList();
+        String groupId = unit.recruitGroupId();
+        return new Unit(
+            unit.recruitUnitId(),
+            groupId == null ? null : context.groups().get(groupId),
+            unit.unitKind(),
+            unit.name(),
+            regionLabel(unit.address()),
+            allocations.isEmpty() ? null : countUnits(allocations),
+            showsAmounts ? range(rents, rent -> rent.amounts().exclusiveAreaM2()) : null,
+            showsAmounts ? range(present, rent -> rent.amounts().deposit()) : null,
+            showsAmounts ? range(present, rent -> rent.amounts().monthlyRent()) : null,
+            rentStatus(rents),
+            isRentConditional(rents),
+            UNIT.equals(context.supplyFrame()) ? !unit.houses().isEmpty() : null,
+            context.supportLimitMax());
+    }
+
+    private static boolean hasAllocation(List<Allocation> allocations, String trackId, String recruitUnitId) {
+        return allocations.stream().anyMatch(allocation -> trackId.equals(allocation.trackId())
+            && (allocation.recruitUnitId() == null || recruitUnitId.equals(allocation.recruitUnitId())));
+    }
+
+    /**
+     * 같은 배정 묶음({@code allocation_group_id})은 여러 신청 구분이 나눠 쓰는 같은 물량이라 한 번만 센다
+     * (A11 목록의 호수 합과 같은 규칙).
+     */
+    private static int countUnits(List<Allocation> allocations) {
+        int ungrouped = allocations.stream()
+            .filter(allocation -> allocation.allocationGroupId() == null)
+            .mapToInt(Allocation::units)
+            .sum();
+        int grouped = allocations.stream()
+            .filter(allocation -> allocation.allocationGroupId() != null)
+            .collect(Collectors.toMap(Allocation::allocationGroupId, Allocation::units, Math::max))
+            .values().stream()
+            .mapToInt(Integer::intValue)
+            .sum();
+        return ungrouped + grouped;
+    }
+
+    private static @Nullable String regionLabel(NoticeQuery.Address address) {
+        String label = Stream.of(address.sido(), address.sigungu(), address.gu())
+            .filter(Objects::nonNull)
+            .distinct()
+            .collect(Collectors.joining(" "));
+        return label.isEmpty() ? null : label;
+    }
+
+    private static <T extends Comparable<T>> @Nullable Range<T> range(List<RentCondition> rents,
+        Function<RentCondition, @Nullable T> value) {
+        List<T> present = new ArrayList<>();
+        for (RentCondition rent : rents) {
+            T found = value.apply(rent);
+            if (found != null) {
+                present.add(found);
+            }
+        }
+        if (present.isEmpty()) {
+            return null;
+        }
+        return new Range<>(present.stream().min(Comparator.naturalOrder()).orElseThrow(),
+            present.stream().max(Comparator.naturalOrder()).orElseThrow());
+    }
+
+    /**
+     * PRESENT가 하나라도 있으면 PRESENT, 없으면 모두 같을 때 그 값, 섞이면 UNVERIFIED. 행이 없으면 null.
+     */
+    private static @Nullable String rentStatus(List<RentCondition> rents) {
+        List<String> statuses = rents.stream().map(rent -> rent.amounts().valueStatus()).distinct().toList();
+        if (statuses.isEmpty()) {
+            return null;
+        }
+        if (statuses.contains(PRESENT)) {
+            return PRESENT;
+        }
+        return statuses.size() == 1 ? statuses.getFirst() : "UNVERIFIED";
+    }
+
+    private static boolean isRentConditional(List<RentCondition> rents) {
+        return rents.stream()
+            .collect(Collectors.groupingBy(rent -> String.valueOf(rent.attachment().houseType()),
+                Collectors.mapping(RentCondition::appliesIfKey, Collectors.toSet())))
+            .values().stream()
+            .anyMatch(keys -> keys.size() > 1);
+    }
+
+    // ---- A16
+
+    private static ScheduleResponse.Event toEvent(ScheduleItem item, Map<String, RecruitGroup> groups) {
+        boolean fixed = "FIXED".equals(item.dateStatus());
+        String groupId = item.recruitGroupId();
+        return new ScheduleResponse.Event(
+            item.event(),
+            item.sourceLabel(),
+            item.trackId(),
+            groupId == null ? null : groups.get(groupId),
+            item.dateStatus(),
+            fixed ? dateTime(item.startDate(), item.startTime()) : null,
+            fixed ? dateTime(item.endDate(), item.endTime()) : null,
+            null,
+            null,
+            null);
+    }
+
+    private static @Nullable DateTime dateTime(@Nullable LocalDate date, @Nullable LocalTime time) {
+        if (date == null) {
+            return null;
+        }
+        return new DateTime(date, time == null ? null : time.format(HOUR_MINUTE));
+    }
+
+    // ---- A17
+
+    /**
+     * 임대조건 행 조립에 같이 쓰는 값.
+     *
+     * @param sourceNoticeVersionId 전환 기준이 공고 단위({@code applies_to.kind = NOTICE})일 때 비교할 공고 버전 id
+     * @param trackId 요청 신청 구분. 주지 않았으면 null
+     * @param units 모집단위 id → 모집단위(호별형 주택 찾기)
+     * @param applicability 임대조건 id → 내 해당 여부. 현재 버전 판정 기록이 없으면 빈 맵
+     * @param evidenceCounts 임대조건 id → 근거 수
+     */
+    private record RentRowContext(
+        String sourceNoticeVersionId,
+        @Nullable String trackId,
+        List<Allocation> allocations,
+        Map<String, RecruitUnit> units,
+        List<ConversionTarget> conversionTargets,
+        Map<String, RentApplicability> applicability,
+        Map<String, Integer> evidenceCounts) {
+    }
+
+    private static boolean isInRecruitUnit(RentCondition rent, @Nullable String recruitUnitId) {
+        String rowUnit = rent.attachment().recruitUnitId();
+        return recruitUnitId == null || rowUnit == null || recruitUnitId.equals(rowUnit);
+    }
+
+    private static boolean isForTrack(RentCondition rent, String trackId, List<Allocation> allocations) {
+        String rowTrack = rent.attachment().trackId();
+        if (rowTrack != null) {
+            return trackId.equals(rowTrack);
+        }
+        String rowUnit = rent.attachment().recruitUnitId();
+        return rowUnit == null || hasAllocation(allocations, trackId, rowUnit);
+    }
+
+    private static Row toRow(RentCondition rent, RentRowContext context) {
+        NoticeQuery.RentAttachment attachment = rent.attachment();
+        NoticeQuery.RentAmounts amounts = rent.amounts();
+        Long maxDeposit = amounts.maxConversionDeposit();
+        Long maxRent = amounts.maxConversionRent();
+        return new Row(
+            rent.rentConditionId(),
+            attachment.attachKind(),
+            attachment.houseType(),
+            findHouse(attachment, context.units()),
+            attachment.trackId(),
+            condition(rent, context.applicability()),
+            amounts.rentStructure(),
+            amounts.valueStatus(),
+            amounts.exclusiveAreaM2(),
+            amounts.deposit(),
+            amounts.monthlyRent(),
+            amounts.depositBreakdown(),
+            maxDeposit == null && maxRent == null ? null : new MaxConversion(maxDeposit, maxRent),
+            amounts.installmentInitial(),
+            amounts.marketRateRatio(),
+            amounts.leaseTerm(),
+            units(attachment, context),
+            rent.amountBasisDate(),
+            rent.amountBasisNote(),
+            PRESENT.equals(amounts.valueStatus()) && hasConversionRule(attachment, context),
+            context.evidenceCounts().getOrDefault(rent.rentConditionId(), 0));
+    }
+
+    private static @Nullable House findHouse(NoticeQuery.RentAttachment attachment, Map<String, RecruitUnit> units) {
+        String houseId = attachment.houseId();
+        String unitId = attachment.recruitUnitId();
+        if (houseId == null || unitId == null || !units.containsKey(unitId)) {
+            return null;
+        }
+        return units.get(unitId).houses().stream()
+            .filter(house -> houseId.equals(house.houseId()))
+            .map(house -> new House(house.houseId(), house.address(), house.buildingName(), house.dong(),
+                house.ho()))
+            .findFirst()
+            .orElse(null);
+    }
+
+    /**
+     * 전원 대상 행({@code applies_if_key = ALL})은 null. 판정 기록에 그 행이 없으면 해당 여부는 null(모름)이다.
+     */
+    private static @Nullable Condition condition(RentCondition rent, Map<String, RentApplicability> applicability) {
+        if (EVERYONE.equals(rent.appliesIfKey())) {
+            return null;
+        }
+        RentApplicability mine = applicability.get(rent.rentConditionId());
+        return mine == null
+            ? new Condition(rent.appliesIfKey(), null, List.of())
+            : new Condition(rent.appliesIfKey(), mine.appliesToMe(), mine.missingFields());
+    }
+
+    /**
+     * 같은 모집단위·같은 주택형 문자열의 배정만 잇는다. 주택형이 다르게 적혀 있으면 이을 수 없어 null이다.
+     */
+    private static @Nullable Units units(NoticeQuery.RentAttachment attachment, RentRowContext context) {
+        String houseType = attachment.houseType();
+        String unitId = attachment.recruitUnitId();
+        if (houseType == null || unitId == null) {
+            return null;
+        }
+        List<Allocation> matched = context.allocations().stream()
+            .filter(allocation -> unitId.equals(allocation.recruitUnitId())
+                && houseType.equals(allocation.houseType()))
+            .toList();
+        if (matched.isEmpty()) {
+            return null;
+        }
+        String trackId = context.trackId();
+        Integer track = trackId == null ? null : countUnits(matched.stream()
+            .filter(allocation -> trackId.equals(allocation.trackId())).toList());
+        return new Units(track, countUnits(matched));
+    }
+
+    private static boolean hasConversionRule(NoticeQuery.RentAttachment attachment, RentRowContext context) {
+        return context.conversionTargets().stream().anyMatch(target -> switch (target.kind()) {
+            case "NOTICE" -> target.ref().equals(context.sourceNoticeVersionId());
+            case "RECRUIT_UNIT" -> target.ref().equals(attachment.recruitUnitId());
+            case "HOUSE_TYPE" -> target.ref().equals(attachment.houseType());
+            default -> false;
+        });
+    }
+
+    /**
+     * 나에게 맞는 행 → 모름(판정 없음·UNKNOWN) → 맞지 않는 행. 같은 순서 안에서는 공고 표 순서(정렬이 안정적).
+     */
+    private static int appliesOrder(Row row) {
+        Condition condition = row.condition();
+        String applies = condition == null ? null : condition.appliesToMe();
+        if ("TRUE".equals(applies)) {
+            return 0;
+        }
+        return "FALSE".equals(applies) ? 2 : 1;
+    }
+}

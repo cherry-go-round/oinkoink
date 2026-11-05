@@ -1,0 +1,77 @@
+{
+  "case_id": "LGP-13",
+  "product_key": "LH|PURCHASE|일반매입임대",
+  "notice_version_id": "NV-282-LH01-1",
+  "judge_date": "2026-10-12",
+  "title": "교육급여만 받는 51세 세대주, 자녀와 2인 → 1순위(363)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1975-03-02",
+      "has_children": true,
+      "is_household_head": true,
+      "owns_house": false,
+      "applicant_monthly_income": 1500000,
+      "applicant_total_assets": 30000000,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "is_single_parent": true,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [
+        "EDUCATION"
+      ],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2012-06-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "ELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "1순위 수급자는 생계·주거·의료·교육급여(C-0027-r001). 교육급여만이어도 1순위. 2인 가구 소득 150만 ≤ 100%라 2순위도 충족",
+      "pages": [
+        "공고문 p.4 세부 자격요건"
+      ]
+    }
+  ],
+  "trap": null
+}

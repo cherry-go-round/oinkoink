@@ -1,0 +1,1038 @@
+{
+  "case_id": "MT-01",
+  "title": "행복주택 여러 경로: 청년 지원 가능, 대학생 해당 아님(내 신청 경로는 대학생)",
+  "u4_ref": "U4 표 밖. -270 D20·D22·D23·D30 (-272)",
+  "note": "patch: 샘플에 비어 있는 유형 구분 조건(-270 M6)을 대학생(재학·취업준비)·청년(생년월일) 경로에 넣고, 샘플에 없는 청년·대학생 공급 배정 3행을 테스트용으로 더했다. 청년 세대범위의 applies_when(세대주 여부)은 1차 판정 불가(-271)라 빼서 본인 + 같은 등본 세대원으로 본다. 내 신청 경로를 해당 아님인 대학생으로 지정해도 모든 경로를 판정하고(D30) 공고 대표는 더 좋은 청년이다(D23). n/m은 내 신청 경로(대학생, 모집단위 1개) 기준이다(D20). 규칙이 없는 8경로는 유형 구분 조건이 없어 NEED_NOTICE_CHECK, 검증된 규칙이 없어 NEEDS_REVIEW(NO_EVIDENCE, -272 열린 질문 4). 대학생 경로는 R-SH428-02·06이 확정 미충족이라 모든 묶음이 INELIGIBLE이고 묻는 칸이 없다",
+  "base": "happy-housing",
+  "patch": {
+    "apply_track": {
+      "replace": [
+        {
+          "notice_version_id": "NV-SH428-1",
+          "apply_track_id": "AT-SH428-university-general",
+          "applicant_type": "STUDENT",
+          "supply_class": "GENERAL",
+          "criteria_group": "DEFAULT",
+          "apply_unit": "HOUSE_TYPE",
+          "source_label": "대학생 계층 일반공급",
+          "natural_key": "STUDENT|GENERAL|DEFAULT",
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ],
+          "rule_revision": 0,
+          "type_condition": {
+            "in": {
+              "user": "study_work_status"
+            },
+            "set": [
+              "UNIVERSITY",
+              "JOB_SEEKER"
+            ]
+          }
+        },
+        {
+          "notice_version_id": "NV-SH428-1",
+          "apply_track_id": "AT-SH428-youth-general",
+          "applicant_type": "YOUTH",
+          "supply_class": "GENERAL",
+          "criteria_group": "DEFAULT",
+          "apply_unit": "HOUSE_TYPE",
+          "source_label": "청년 계층 일반공급",
+          "natural_key": "YOUTH|GENERAL|DEFAULT",
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ],
+          "rule_revision": 0,
+          "type_condition": {
+            "between": {
+              "user": "birth_date"
+            },
+            "min": {
+              "const": "1986-08-29"
+            },
+            "max": {
+              "const": "2007-08-28"
+            }
+          }
+        }
+      ]
+    },
+    "household_scope": {
+      "replace": [
+        {
+          "notice_version_id": "NV-SH428-1",
+          "household_scope_id": "HS-SH428-youth-household",
+          "apply_track_id": "AT-SH428-youth-general",
+          "item": "COMMON",
+          "members": [
+            {
+              "relation": "SELF",
+              "condition": null
+            },
+            {
+              "relation": "HOUSEHOLD_MEMBER",
+              "condition": {
+                "cmp": "==",
+                "left": {
+                  "member": "same_registry"
+                },
+                "right": {
+                  "const": true
+                }
+              }
+            }
+          ],
+          "exceptions": [
+            {
+              "source_label": "신청자가 세대원이면 본인만"
+            }
+          ],
+          "source_label": "청년 계층: 해당 세대(세대주면 무주택세대구성원 전원, 세대원이면 본인만)",
+          "evidence_clause_ids": [
+            "C-c8036b71-0141",
+            "C-c8036b71-0198",
+            "C-c8036b71-0126"
+          ],
+          "natural_key": "YOUTH|GENERAL|DEFAULT|COMMON|HOUSEHOLD_MEMBER,SELF",
+          "rule_revision": 0
+        }
+      ]
+    },
+    "supply_allocation": {
+      "add": [
+        {
+          "notice_version_id": "NV-SH428-1",
+          "supply_allocation_id": "SA-SH428-T1",
+          "recruit_unit_id": "RU-SH428-dh-honorhills",
+          "house_type": "49",
+          "apply_track_id": "AT-SH428-youth-general",
+          "units": 1,
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ],
+          "natural_key": "TEST|AT-SH428-youth-general|RU-SH428-dh-honorhills",
+          "rule_revision": 0
+        },
+        {
+          "notice_version_id": "NV-SH428-1",
+          "supply_allocation_id": "SA-SH428-T2",
+          "recruit_unit_id": "RU-SH428-gangdong-11",
+          "house_type": "29S",
+          "apply_track_id": "AT-SH428-youth-general",
+          "units": 1,
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ],
+          "natural_key": "TEST|AT-SH428-youth-general|RU-SH428-gangdong-11",
+          "rule_revision": 0
+        },
+        {
+          "notice_version_id": "NV-SH428-1",
+          "supply_allocation_id": "SA-SH428-T3",
+          "recruit_unit_id": "RU-SH428-dh-honorhills",
+          "house_type": "49",
+          "apply_track_id": "AT-SH428-university-general",
+          "units": 1,
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ],
+          "natural_key": "TEST|AT-SH428-university-general|RU-SH428-dh-honorhills",
+          "rule_revision": 0
+        }
+      ]
+    }
+  },
+  "request": {
+    "request_id": "case-MT-01",
+    "judge_date": "2026-09-01",
+    "person": {
+      "profile_version": 1,
+      "facts": {
+        "birth_date": "1998-05-10",
+        "owns_house": false,
+        "applicant_total_assets": 100000000,
+        "residence_sido": "서울특별시",
+        "applicant_monthly_income": 2800000,
+        "applicant_car_value": 20000000,
+        "is_university_student": false,
+        "is_job_seeker": false,
+        "is_married_or_engaged": false,
+        "has_co_registered_members": false
+      },
+      "members": [],
+      "history": {
+        "state": "NONE"
+      }
+    },
+    "notice_version_id": "NV-SH428-1",
+    "my_apply_track_id": "AT-SH428-university-general"
+  },
+  "expected": {
+    "status": "JUDGED",
+    "judged": {
+      "notice_version_id": "NV-SH428-1",
+      "rule_revision": 0,
+      "schema_version": "1.5",
+      "engine_version": "case-0",
+      "judge_date": "2026-09-01",
+      "profile_version": 1,
+      "uses_apply_date": false,
+      "base_dates": [
+        {
+          "kind": "NOTICE_DATE",
+          "date": "2026-08-28"
+        }
+      ]
+    },
+    "notice": {
+      "result": "NEEDS_INPUT",
+      "eligible_count": 0,
+      "total_count": 1,
+      "best_apply_track_id": "AT-SH428-youth-general"
+    },
+    "tracks": [
+      {
+        "apply_track_id": "AT-SH428-university-general",
+        "identification": {
+          "id_status": "NO_MATCH",
+          "used_fields": [
+            "is_university_student",
+            "is_job_seeker"
+          ],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "INELIGIBLE",
+        "best_scope_unit": null,
+        "main_reason": null,
+        "decisive_rule_ids": [
+          "R-SH428-02",
+          "R-SH428-06",
+          "R-SH428-07"
+        ],
+        "scope_units": [
+          {
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 1
+            },
+            "result": "INELIGIBLE",
+            "main_reason": null
+          },
+          {
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            },
+            "result": "INELIGIBLE",
+            "main_reason": null
+          },
+          {
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 3
+            },
+            "result": "INELIGIBLE",
+            "main_reason": null
+          }
+        ],
+        "units": [
+          {
+            "recruit_unit_id": "RU-SH428-dh-honorhills",
+            "result": "INELIGIBLE"
+          }
+        ],
+        "conditions": [
+          {
+            "rule_id": "R-SH428-01",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0166",
+              "C-c8036b71-0187"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "대학생·취업준비생",
+              "source_label": "공고일 현재 무주택자(세대 내 다른 구성원이 주택을 소유해도 신청 가능)",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-02",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NOT_MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0166",
+              "C-c8036b71-0167",
+              "C-c8036b71-0168"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "대학생·취업준비생",
+              "source_label": "①-㉮ 대학 재학(입·복학 예정, 수료 미졸업 포함) 또는 ①-㉯ 대학·고교 졸업·중퇴 2년 이내",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-03-u",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0166",
+              "C-c8036b71-0168"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "대학생·취업준비생",
+              "source_label": "② 혼인 중이 아닐 것",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-04",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0166",
+              "C-c8036b71-0168",
+              "C-c8036b71-0169",
+              "C-c8036b71-0170",
+              "C-c8036b71-0138",
+              "C-c8036b71-0141"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "대학생·취업준비생",
+              "source_label": "③ 본인 및 부모의 월평균소득 합계 100% 이하(1인 120%, 2인 110%)",
+              "target": "HOUSEHOLD"
+            }
+          },
+          {
+            "rule_id": "R-SH428-05",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0166",
+              "C-c8036b71-0170",
+              "C-c8036b71-0146"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "대학생·취업준비생",
+              "source_label": "④ 본인 총자산 10,800만원 이하",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-06",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NOT_MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0166",
+              "C-c8036b71-0170",
+              "C-c8036b71-0157"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "대학생·취업준비생",
+              "source_label": "④ 자동차가액 산출대상 자동차를 소유하지 않을 것",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-07",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 1
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NOT_MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0173",
+              "C-c8036b71-0174",
+              "C-c8036b71-0187"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "일반공급 1순위",
+              "source_label": "1순위: 서울 또는 연접지역가 거주지나 대학 소재지(취업준비생은 거주지만)",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-08",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NOT_MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0173",
+              "C-c8036b71-0174",
+              "C-c8036b71-0187"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "일반공급 2순위",
+              "source_label": "2순위: 1순위 외 경기 지역가 거주지나 대학 소재지(취업준비생은 거주지만)",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-09",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 3
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0173",
+              "C-c8036b71-0174"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "일반공급 3순위",
+              "source_label": "3순위: 1순위 및 2순위에 해당하지 않는 자",
+              "target": "SELF"
+            }
+          }
+        ],
+        "fields_to_ask": [],
+        "rank": {
+          "state": "NONE",
+          "value": null,
+          "basis_rule_ids": [],
+          "evidence_clause_ids": []
+        }
+      },
+      {
+        "apply_track_id": "AT-SH428-university-priority",
+        "identification": {
+          "id_status": "NEED_NOTICE_CHECK",
+          "used_fields": [],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "NEEDS_REVIEW",
+        "best_scope_unit": null,
+        "main_reason": "NO_EVIDENCE",
+        "decisive_rule_ids": [],
+        "scope_units": [],
+        "units": [],
+        "conditions": [],
+        "fields_to_ask": [],
+        "rank": null
+      },
+      {
+        "apply_track_id": "AT-SH428-youth-general",
+        "identification": {
+          "id_status": "MATCH",
+          "used_fields": [
+            "birth_date"
+          ],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "NEEDS_INPUT",
+        "best_scope_unit": {
+          "kind": "RANK",
+          "value": 2
+        },
+        "main_reason": "FIELD_MISSING",
+        "decisive_rule_ids": [
+          "R-SH428-17"
+        ],
+        "scope_units": [
+          {
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 1
+            },
+            "result": "NEEDS_REVIEW",
+            "main_reason": "UNSUPPORTED"
+          },
+          {
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            },
+            "result": "NEEDS_INPUT",
+            "main_reason": "FIELD_MISSING"
+          },
+          {
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 3
+            },
+            "result": "INELIGIBLE",
+            "main_reason": null
+          }
+        ],
+        "units": [
+          {
+            "recruit_unit_id": "RU-SH428-dh-honorhills",
+            "result": "NEEDS_INPUT"
+          },
+          {
+            "recruit_unit_id": "RU-SH428-gangdong-11",
+            "result": "NEEDS_INPUT"
+          }
+        ],
+        "conditions": [
+          {
+            "rule_id": "R-SH428-10",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0193",
+              "C-c8036b71-0187"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "청년 계층",
+              "source_label": "공고일 현재 무주택자",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-11",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0193",
+              "C-c8036b71-0194",
+              "C-c8036b71-0196",
+              "C-c8036b71-0197",
+              "C-c8036b71-0161"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "청년 계층",
+              "source_label": "①-㉮ 만 19세 이상 만 39세 이하(출생일 1986.8.29.~2007.8.28.)",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-12",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NEEDS_REVIEW",
+            "reasons": [
+              "UNSUPPORTED"
+            ],
+            "main_reason": "UNSUPPORTED",
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0193",
+              "C-c8036b71-0196",
+              "C-c8036b71-0197",
+              "C-c8036b71-0161"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "사회초년생",
+              "source_label": "①-㉯ 사회초년생: 종사 중·재취업준비생·예술인 중 하나이고 종사 기간 총 5년 이내(①-㉮ 대신)",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-13",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0193",
+              "C-c8036b71-0198"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "청년 계층",
+              "source_label": "② 혼인 중이 아닐 것",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-03",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0198",
+              "C-c8036b71-0199",
+              "C-c8036b71-0138",
+              "C-c8036b71-0141"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "청년 계층",
+              "source_label": "해당 세대(세대원이면 본인)의 월평균소득 100% 이하(1인 120%, 2인 110%)",
+              "target": "HOUSEHOLD"
+            }
+          },
+          {
+            "rule_id": "R-SH428-14",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0193",
+              "C-c8036b71-0200",
+              "C-c8036b71-0148"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "청년 계층",
+              "source_label": "④ 해당 세대 총자산 25,100만원 이하",
+              "target": "HOUSEHOLD"
+            }
+          },
+          {
+            "rule_id": "R-SH428-15",
+            "scope_unit": null,
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [
+              "INPUT_BASED"
+            ],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0193",
+              "C-c8036b71-0200",
+              "C-c8036b71-0157"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "청년 계층",
+              "source_label": "④ 자동차가액 4,542만원 이하",
+              "target": "HOUSEHOLD"
+            }
+          },
+          {
+            "rule_id": "R-SH428-16",
+            "scope_unit": null,
+            "stage": "MOVE_IN",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NEEDS_REVIEW",
+            "reasons": [
+              "UNSUPPORTED"
+            ],
+            "main_reason": "UNSUPPORTED",
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0193",
+              "C-c8036b71-0200"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "청년 계층",
+              "source_label": "⑤ 입주 전까지 주택청약종합저축 가입사실 증명",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-17",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 1
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0203",
+              "C-c8036b71-0204"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "일반공급 1순위",
+              "source_label": "1순위: 서울 또는 연접지역가 거주지나 소득근거지",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-18",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NEEDS_INPUT",
+            "reasons": [
+              "FIELD_MISSING"
+            ],
+            "main_reason": "FIELD_MISSING",
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0203",
+              "C-c8036b71-0204"
+            ],
+            "missing_fields": [
+              "residence_sigungu",
+              "workplace_sigungu"
+            ],
+            "display": {
+              "subject_label": "일반공급 2순위",
+              "source_label": "2순위: 1순위 외 경기 지역가 거주지나 소득근거지",
+              "target": "SELF"
+            }
+          },
+          {
+            "rule_id": "R-SH428-19",
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 3
+            },
+            "stage": "APPLY",
+            "grade": "REQUIRED",
+            "counted": true,
+            "result": "NOT_MET",
+            "reasons": [],
+            "main_reason": null,
+            "tags": [],
+            "conflict_group": null,
+            "evidence_clause_ids": [
+              "C-c8036b71-0203",
+              "C-c8036b71-0204"
+            ],
+            "missing_fields": [],
+            "display": {
+              "subject_label": "일반공급 3순위",
+              "source_label": "3순위: 1순위 및 2순위에 해당하지 않는 자",
+              "target": "SELF"
+            }
+          }
+        ],
+        "fields_to_ask": [
+          {
+            "order": 1,
+            "purpose": "RANK",
+            "kind": "FIELD",
+            "field": "residence_sigungu",
+            "member_id": null,
+            "for_rule_ids": [
+              "R-SH428-18"
+            ],
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            }
+          },
+          {
+            "order": 2,
+            "purpose": "RANK",
+            "kind": "FIELD",
+            "field": "workplace_sigungu",
+            "member_id": null,
+            "for_rule_ids": [
+              "R-SH428-18"
+            ],
+            "scope_unit": {
+              "kind": "RANK",
+              "value": 2
+            }
+          }
+        ],
+        "rank": {
+          "state": "UNDETERMINED",
+          "value": null,
+          "basis_rule_ids": [],
+          "evidence_clause_ids": []
+        }
+      },
+      {
+        "apply_track_id": "AT-SH428-youth-priority",
+        "identification": {
+          "id_status": "NEED_NOTICE_CHECK",
+          "used_fields": [],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "NEEDS_REVIEW",
+        "best_scope_unit": null,
+        "main_reason": "NO_EVIDENCE",
+        "decisive_rule_ids": [],
+        "scope_units": [],
+        "units": [],
+        "conditions": [],
+        "fields_to_ask": [],
+        "rank": null
+      },
+      {
+        "apply_track_id": "AT-SH428-newlywed-general",
+        "identification": {
+          "id_status": "NEED_NOTICE_CHECK",
+          "used_fields": [],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "NEEDS_REVIEW",
+        "best_scope_unit": null,
+        "main_reason": "NO_EVIDENCE",
+        "decisive_rule_ids": [],
+        "scope_units": [],
+        "units": [
+          {
+            "recruit_unit_id": "RU-SH428-dh-honorhills",
+            "result": "NEEDS_REVIEW"
+          }
+        ],
+        "conditions": [],
+        "fields_to_ask": [],
+        "rank": null
+      },
+      {
+        "apply_track_id": "AT-SH428-newlywed-priority",
+        "identification": {
+          "id_status": "NEED_NOTICE_CHECK",
+          "used_fields": [],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "NEEDS_REVIEW",
+        "best_scope_unit": null,
+        "main_reason": "NO_EVIDENCE",
+        "decisive_rule_ids": [],
+        "scope_units": [],
+        "units": [
+          {
+            "recruit_unit_id": "RU-SH428-dh-honorhills",
+            "result": "NEEDS_REVIEW"
+          }
+        ],
+        "conditions": [],
+        "fields_to_ask": [],
+        "rank": null
+      },
+      {
+        "apply_track_id": "AT-SH428-elderly-general",
+        "identification": {
+          "id_status": "NEED_NOTICE_CHECK",
+          "used_fields": [],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "NEEDS_REVIEW",
+        "best_scope_unit": null,
+        "main_reason": "NO_EVIDENCE",
+        "decisive_rule_ids": [],
+        "scope_units": [],
+        "units": [
+          {
+            "recruit_unit_id": "RU-SH428-gangdong-11",
+            "result": "NEEDS_REVIEW"
+          }
+        ],
+        "conditions": [],
+        "fields_to_ask": [],
+        "rank": null
+      },
+      {
+        "apply_track_id": "AT-SH428-elderly-priority",
+        "identification": {
+          "id_status": "NEED_NOTICE_CHECK",
+          "used_fields": [],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "NEEDS_REVIEW",
+        "best_scope_unit": null,
+        "main_reason": "NO_EVIDENCE",
+        "decisive_rule_ids": [],
+        "scope_units": [],
+        "units": [
+          {
+            "recruit_unit_id": "RU-SH428-gangdong-11",
+            "result": "NEEDS_REVIEW"
+          }
+        ],
+        "conditions": [],
+        "fields_to_ask": [],
+        "rank": null
+      },
+      {
+        "apply_track_id": "AT-SH428-housing-benefit-general",
+        "identification": {
+          "id_status": "NEED_NOTICE_CHECK",
+          "used_fields": [],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "NEEDS_REVIEW",
+        "best_scope_unit": null,
+        "main_reason": "NO_EVIDENCE",
+        "decisive_rule_ids": [],
+        "scope_units": [],
+        "units": [],
+        "conditions": [],
+        "fields_to_ask": [],
+        "rank": null
+      },
+      {
+        "apply_track_id": "AT-SH428-housing-benefit-priority",
+        "identification": {
+          "id_status": "NEED_NOTICE_CHECK",
+          "used_fields": [],
+          "missing_fields": [],
+          "evidence_clause_ids": [
+            "C-c8036b71-0082"
+          ]
+        },
+        "result": "NEEDS_REVIEW",
+        "best_scope_unit": null,
+        "main_reason": "NO_EVIDENCE",
+        "decisive_rule_ids": [],
+        "scope_units": [],
+        "units": [],
+        "conditions": [],
+        "fields_to_ask": [],
+        "rank": null
+      }
+    ],
+    "fields_to_ask": [],
+    "applies": []
+  }
+}

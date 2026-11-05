@@ -1,0 +1,107 @@
+"""평가셋(ai/eval/cases) 형식 검사. 정답이 맞는지는 사람이 원문과 대조한다(232)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from oinkoink_ai.judgment.contract import OverallResult, Person, ReasonCode
+from oinkoink_ai.schema.codes import ApplicantType, SupplyClass
+
+CASES_DIR = Path(__file__).parents[2] / "eval" / "cases"
+PRODUCTS = {
+    "lh-youth-purchase": ("LH|PURCHASE|청년매입임대", "NV-M08-1", "LYP-"),
+    "sh-happy": ("SH|HAPPY|행복주택", "NV-SH428-1", "SHH-"),
+    "lh-youth-jeonse": ("LH|JEONSE_LEASE|청년전세임대", "NV-YJ26-1", "LYJ-"),
+    # 170: 282에서 실제 추출한 LH 공고
+    "lh-general-purchase": ("LH|PURCHASE|일반매입임대", "NV-282-LH01-1", "LGP-"),
+    "lh-dd-jeonse": ("LH|JEONSE_LEASE|전세임대형든든주택", "NV-282-LH02-1", "LDJ-"),
+    "lh-national": ("LH|NATIONAL|국민임대", "NV-282-LH03-1", "LNR-"),
+}
+RESULTS = set(OverallResult.__args__)  # type: ignore[attr-defined]
+REASONS = set(ReasonCode.__args__)  # type: ignore[attr-defined]
+# U4 결합: 순위 묶음 중 가장 좋은 결과가 경로 결과, 같으면 높은 순위(작은 번호)
+ORDER = {"ELIGIBLE": 0, "NEEDS_INPUT": 1, "NEEDS_REVIEW": 2, "INELIGIBLE": 3}
+TRAPS = {None, "WRONG_ELIGIBLE", "SUM_ASSET"}
+
+
+def _load_cases() -> list[tuple[str, dict]]:
+    return [
+        (path.parent.name, json.loads(path.read_text(encoding="utf-8")))
+        for path in sorted(CASES_DIR.glob("*/*.json"))
+    ]
+
+
+CASES = _load_cases()
+
+
+def test_every_product_has_cases() -> None:
+    counts = {product: 0 for product in PRODUCTS}
+    for product, _ in CASES:
+        counts[product] += 1
+    assert set(counts) == set(PRODUCTS)
+    assert all(count >= 8 for count in counts.values()), counts
+
+
+def test_case_ids_are_unique() -> None:
+    ids = [case["case_id"] for _, case in CASES]
+    assert len(ids) == len(set(ids))
+
+
+@pytest.mark.parametrize(("product", "case"), CASES, ids=[c["case_id"] for _, c in CASES])
+def test_case_shape(product: str, case: dict) -> None:
+    product_key, notice_version_id, prefix = PRODUCTS[product]
+    assert case["case_id"].startswith(prefix)
+    assert case["product_key"] == product_key
+    assert case["notice_version_id"] == notice_version_id
+    assert "self_check_answers" not in case, "자가 확인 답은 없어졌다(-392)"
+    assert case["trap"] in TRAPS
+    Person.model_validate(case["person"])
+
+    expected = case["expected"]
+    assert expected["notice"]["result"] in RESULTS
+    for track in expected["tracks"]:
+        assert track["applicant_type"] in set(ApplicantType)
+        assert track["supply_class"] is None or track["supply_class"] in set(SupplyClass)
+        assert track["result"] in RESULTS
+        assert track["main_reason"] is None or track["main_reason"] in REASONS
+        _check_ranks(track)
+    # 공고 대표 결과는 경로 결과 중 가장 좋은 것
+    if expected["tracks"]:
+        best = min((t["result"] for t in expected["tracks"]), key=ORDER.__getitem__)
+        assert expected["notice"]["result"] == best
+
+    assert case["notes"], "결과를 가른 조건 메모가 있어야 한다"
+    assert all(note["condition"] and note["pages"] for note in case["notes"])
+
+
+@pytest.mark.parametrize(("product", "case"), CASES, ids=[c["case_id"] for _, c in CASES])
+def test_fields_to_ask_are_missing_in_person(product: str, case: dict) -> None:
+    person = case["person"]
+    for track in case["expected"]["tracks"]:
+        for field in track["fields_to_ask"] or []:
+            if field.startswith("PARENT."):
+                name = field.removeprefix("PARENT.")
+                parents = [m for m in person["members"] if m["relation"] == "PARENT"]
+                assert any(name not in m["facts"] for m in parents), field
+            else:
+                assert field not in person["facts"], field
+
+
+def _check_ranks(track: dict) -> None:
+    ranks = track["ranks"]
+    if ranks is None:
+        assert track["best_rank"] is None
+        return
+    assert all(value in RESULTS for value in ranks.values())
+    best_rank, best_result = min(
+        ((int(rank), result) for rank, result in ranks.items()),
+        key=lambda item: (ORDER[item[1]], item[0]),
+    )
+    assert track["result"] == best_result
+    if best_result == "INELIGIBLE":
+        assert track["best_rank"] is None
+    else:
+        assert track["best_rank"] == best_rank
+    if track["expected_rank"] is not None:
+        assert best_result == "ELIGIBLE" and track["expected_rank"] == best_rank

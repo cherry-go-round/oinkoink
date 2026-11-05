@@ -1,0 +1,111 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { colors } from '@/theme/colors';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
+import { textStyles } from '@/theme/typography';
+
+export interface EmptyStateAction {
+  label: string;
+  onPress: () => void;
+  /** primary: 남색 바탕, secondary: 흰 바탕·회색 테두리 */
+  variant?: 'primary' | 'secondary';
+}
+
+interface EmptyStateProps {
+  message: string;
+  /** 제목 아래 회색 설명 한 줄 */
+  description?: string;
+  actions?: EmptyStateAction[];
+  /** screen: 목록·상세 내용 자리(위 여백 큼), inline: 탭 안 */
+  size?: 'screen' | 'inline';
+}
+
+/**
+ * 목록이 비었거나 불러오지 못했을 때의 안내 문구와 버튼.
+ * Figma 공고 목록 빈 화면(`355:240`)·공통 오류·빈 화면(COM-04, `869:1273`).
+ */
+export function EmptyState({
+  message,
+  description,
+  actions = [],
+  size = 'screen',
+}: EmptyStateProps) {
+  return (
+    <View style={[styles.container, size === 'inline' && styles.inlineContainer]}>
+      <View style={styles.texts}>
+        <Text style={styles.message}>{message}</Text>
+        {description ? <Text style={styles.description}>{description}</Text> : null}
+      </View>
+      {actions.length > 0 && (
+        <View style={styles.actions}>
+          {actions.map((action) => {
+            const isSecondary = action.variant === 'secondary';
+            return (
+              <Pressable
+                key={action.label}
+                accessibilityRole="button"
+                onPress={action.onPress}
+                style={[styles.action, isSecondary && styles.secondaryAction]}
+              >
+                <Text style={[styles.actionLabel, isSecondary && styles.secondaryActionLabel]}>
+                  {action.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    alignItems: 'center',
+    gap: spacing[24],
+    paddingTop: sizes.emptyStateTopInset,
+  },
+  inlineContainer: {
+    // container의 paddingTop이 paddingVertical보다 우선하므로 위·아래를 따로 준다.
+    paddingTop: spacing[40],
+    paddingBottom: spacing[40],
+  },
+  texts: {
+    alignItems: 'center',
+    gap: fineSpacing[6],
+  },
+  message: {
+    ...textStyles.body16Bold,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  description: {
+    ...textStyles.body14Regular,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  actions: {
+    alignItems: 'center',
+    gap: spacing[8],
+  },
+  action: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: sizes.emptyActionWidth,
+    height: sizes.buttonMedium,
+    borderRadius: radius.full,
+    backgroundColor: colors.textAccent,
+  },
+  secondaryAction: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  actionLabel: {
+    ...textStyles.body14Bold,
+    color: colors.textInverse,
+  },
+  secondaryActionLabel: {
+    color: colors.textPrimary,
+  },
+});

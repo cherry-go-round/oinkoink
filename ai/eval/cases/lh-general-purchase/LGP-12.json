@@ -1,0 +1,48 @@
+{
+  "case_id": "LGP-12",
+  "product_key": "LH|PURCHASE|일반매입임대",
+  "notice_version_id": "NV-282-LH01-1",
+  "judge_date": "2026-10-12",
+  "title": "생년월일만 입력 → 정보 입력 필요",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1975-03-02",
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "NEEDS_INPUT"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "무주택·소득·1순위 유형을 모두 물어야 한다. 물을 칸 목록은 추출 모양에 따라 달라 채점하지 않는다",
+      "pages": [
+        "공고문 p.3 입주자격",
+        "공고문 p.4 세부 자격요건"
+      ]
+    }
+  ],
+  "trap": null
+}

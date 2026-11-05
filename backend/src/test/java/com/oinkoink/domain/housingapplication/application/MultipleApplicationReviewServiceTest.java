@@ -1,0 +1,86 @@
+package com.oinkoink.domain.housingapplication.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
+import com.oinkoink.support.TestClocks;
+
+class MultipleApplicationReviewServiceTest {
+    @Test
+    @DisplayName("377 공고 상세 정렬에 사용하는 중복 안내 라벨 선언 순서를 유지한다")
+    void keepsLabelOrderForNoticeDetail() {
+        assertThat(MultipleApplicationRule.Label.values()).containsExactly(
+            MultipleApplicationRule.Label.CURRENT_RESTRICTION,
+            MultipleApplicationRule.Label.FUTURE_IMPACT,
+            MultipleApplicationRule.Label.STATUS_CHECK);
+    }
+
+    @Test
+    @DisplayName("한국 시간으로 날짜 경과를 판단하고 원문 버전·차수·상품 범위를 전달한다")
+    void usesKoreanDateAndPreservesSourceVersionAndScopeForConsumers() {
+        var query = mock(MultipleApplicationReviewQuery.class);
+        var record = new MultipleApplicationRule.Record("jeju", "제주 청년매입", "youth",
+            ApplicationStatus.DOCUMENT_TARGET, false, null, true);
+        var restriction = new MultipleApplicationRule.Restriction(Set.of("DOC_SUBMITTED"),
+            List.of("youth", "newlywed"), true, false, LocalDate.of(2026, 12, 14), null, List.of("clause"));
+        when(query.findRecords(7, Set.of(10L))).thenReturn(List.of(
+            new MultipleApplicationReviewQuery.Context(10, "NV-jeju-2", 3, record, Procedure.DOCS_FIRST,
+                List.of(new MultipleApplicationReviewQuery.SourceRestriction("DR-1", restriction)))));
+        when(query.findProductKey("gyeonggi")).thenReturn(Optional.of("youth"));
+        var clock = TestClocks.fixedAt(Instant.parse("2026-12-14T15:01:00Z"));
+        var service = new MultipleApplicationReviewService(query, clock);
+
+        assertThat(service.findForNotice(7, Set.of(10L), "gyeonggi")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().message()).contains("결과 등록");
+            assertThat(result.sourceVersionId()).isEqualTo("NV-jeju-2");
+            assertThat(result.ruleRevision()).isEqualTo(3);
+            assertThat(result.productKeys()).containsExactly("youth", "newlywed");
+        });
+    }
+
+    @Test
+    @DisplayName("카드는 명시된 타 상품 범위를 안내하고 신규 공고의 상품 미확인은 안내하지 않는다")
+    void cardGuidanceDoesNotRequireSourceProductToBeInExplicitTargetList() {
+        var query = mock(MultipleApplicationReviewQuery.class);
+        var record = new MultipleApplicationRule.Record("jeju", "제주 청년매입", "youth",
+            ApplicationStatus.DOCUMENT_TARGET, false, null, false);
+        var restriction = new MultipleApplicationRule.Restriction(Set.of("DOC_SUBMITTED"),
+            List.of("newlywed"), true, false, null, null, List.of("clause"));
+        when(query.findRecords(7, Set.of(10L))).thenReturn(List.of(
+            new MultipleApplicationReviewQuery.Context(10, "NV-1", 0, record, Procedure.DOCS_FIRST,
+                List.of(new MultipleApplicationReviewQuery.SourceRestriction("DR-1", restriction)))));
+        var service = new MultipleApplicationReviewService(query, TestClocks.DEFAULT);
+        assertThat(service.findForRecords(7, Set.of(10L))).singleElement()
+            .satisfies(result -> assertThat(result.productKeys()).containsExactly("newlywed"));
+        assertThat(service.findForNotice(7, Set.of(10L), "unknown")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("같은 공고를 타 공고로 오인하여 중복신청 제한을 안내하지 않는다")
+    void sameNoticeIsNotTreatedAsAnotherApplicationNotice() {
+        var query = mock(MultipleApplicationReviewQuery.class);
+        var record = new MultipleApplicationRule.Record("jeju", "제주 청년매입", "youth",
+            ApplicationStatus.DOCUMENT_TARGET, false, null, true);
+        var restriction = new MultipleApplicationRule.Restriction(Set.of("DOC_SUBMITTED"), List.of(),
+            true, false, null, null, List.of("clause"));
+        when(query.findRecords(7, Set.of(10L))).thenReturn(List.of(
+            new MultipleApplicationReviewQuery.Context(10, "NV-1", 0, record, Procedure.DOCS_FIRST,
+                List.of(new MultipleApplicationReviewQuery.SourceRestriction("DR-1", restriction)))));
+        when(query.findProductKey("jeju")).thenReturn(Optional.of("youth"));
+        var service = new MultipleApplicationReviewService(query, TestClocks.DEFAULT);
+        assertThat(service.findForNotice(7, Set.of(10L), "jeju")).isEmpty();
+    }
+}

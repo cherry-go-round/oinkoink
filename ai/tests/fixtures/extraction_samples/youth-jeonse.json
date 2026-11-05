@@ -1,0 +1,1243 @@
+{
+  "notice_version": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "notice_id": "N-YJ26",
+      "version_no": 1,
+      "is_current": true,
+      "agency": "LH",
+      "source_notice_ids": [
+        "2015122300019376"
+      ],
+      "source_post_key": "LH:2015122300019376",
+      "post_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300019376",
+      "post_status": "ACTIVE",
+      "grouping_basis": "NONE",
+      "title": "2026년 청년 전세임대 1순위 입주자 수시모집",
+      "supply_frame": "SEARCH",
+      "house_fixing": "USER_SEARCH",
+      "legal_type": "JEONSE_LEASE",
+      "product_key": "LH|JEONSE_LEASE|청년전세임대",
+      "doc_table_status": "PRESENT",
+      "notice_date": "2026-02-24",
+      "notice_date_certainty": "CONFIRMED",
+      "collect_status": "COMPLETE",
+      "processing_status": "COMPLETE",
+      "is_revision": false,
+      "schema_version": "1.5",
+      "rule_revision": 0
+    }
+  ],
+  "document": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "document_id": "DOC-dddfd576015ad86f",
+      "document_kind": "NOTICE",
+      "file_format": "PDF",
+      "source_label": "[공고문]2026년청년전세임대1순위입주자수시모집(수정).pdf",
+      "source_category_label": "공고문",
+      "source_url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=68869885",
+      "s3_key": "sample/LH/2015122300019376/notice.pdf",
+      "content_hash": "dddfd576015ad86f9d7855010aa1d613e0c0c80b258409973937247f5eca61bb",
+      "page_count": 11,
+      "parse_result_s3_key": "sample/LH/2015122300019376/notice.upstage.json",
+      "collected_at": "2026-10-26T10:55:00+09:00"
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "document_id": "DOC-3796fd54af58ed5a",
+      "document_kind": "QNA",
+      "file_format": "HWP",
+      "source_label": "1.2026년청년전세임대1순위입주자수시모집QnA.hwp",
+      "source_category_label": "첨부파일",
+      "source_url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=65733877",
+      "s3_key": "sample/LH/2015122300019376/qna.hwp",
+      "content_hash": "3796fd54af58ed5ac1798517f49d7ae64d8966c7eb623a7f3fa73c3e81a7915a",
+      "parse_result_s3_key": "sample/LH/2015122300019376/qna.upstage.json",
+      "collected_at": "2026-10-26T10:55:00+09:00"
+    }
+  ],
+  "clause": [
+    {
+      "clause_id": "C-dddfd576-0018",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 1,
+      "bbox": [
+        0.0602,
+        0.094,
+        0.9261,
+        0.4155
+      ],
+      "text": "| 대상 | 대상 | 자격요건 |\n| --- | --- | --- |\n| 신청자격 | 신청자격 | • 신청일 현재 본인이 무주택자이면서 혼인 중이 아닌 대학생1), 취업준비생2), 19~39세3) 로 아래 1순위 유형 중 어느 하나에 해당하는 자 |\n| 순위 | 유형 | 세부 자격요건 |\n| 1순위 | 수급자 | • 「국민기초생활보장법」 제7조제1항제1~3호 생계 · 주거 · 의료급여 수급 가구의 청년 |\n| 1순위 | 한부모가족 | • 「한부모가족지원법시행규칙」 제3조의 규정에 따라 성평등가족부장관이 정하여 고시 하는 한부모가족 가구의 청년 |\n| 1순위 | 차상위계층 | • 「국민기초생활보장법」 제2조제10호에 따른 차상위계층 가구의 청년 |\n| 1) 대학생 : 2026년도 입 · 복학 예정이거나 재학 중인 19세 미만 대학생 · 39세 초과 대학생 * 단, 대학생은 본인의 대학 소재 지역 [특별시, 광역시, 도 지역] 및 연접 시 · 군으로만 신청 가능하며, 대학교 인정 기준은 아래 표 참고 2) 취업준비생 : 대학 또는 「초·중등교육법」 제2조제3항에 따른 고등·고등기술학교를 졸업하거나 중퇴한 후 2년 이내인 사람(졸업유예자 포함)으로서 직장에 재직 중이지 않은 19세 미만 또는 39세 초과 청년 3) 19~39세 : 19세 이상 39세 이하 청년 | 1) 대학생 : 2026년도 입 · 복학 예정이거나 재학 중인 19세 미만 대학생 · 39세 초과 대학생 * 단, 대학생은 본인의 대학 소재 지역 [특별시, 광역시, 도 지역] 및 연접 시 · 군으로만 신청 가능하며, 대학교 인정 기준은 아래 표 참고 2) 취업준비생 : 대학 또는 「초·중등교육법」 제2조제3항에 따른 고등·고등기술학교를 졸업하거나 중퇴한 후 2년 이내인 사람(졸업유예자 포함)으로서 직장에 재직 중이지 않은 19세 미만 또는 39세 초과 청년 3) 19~39세 : 19세 이상 39세 이하 청년 | 1) 대학생 : 2026년도 입 · 복학 예정이거나 재학 중인 19세 미만 대학생 · 39세 초과 대학생 * 단, 대학생은 본인의 대학 소재 지역 [특별시, 광역시, 도 지역] 및 연접 시 · 군으로만 신청 가능하며, 대학교 인정 기준은 아래 표 참고 2) 취업준비생 : 대학 또는 「초·중등교육법」 제2조제3항에 따른 고등·고등기술학교를 졸업하거나 중퇴한 후 2년 이내인 사람(졸업유예자 포함)으로서 직장에 재직 중이지 않은 19세 미만 또는 39세 초과 청년 3) 19~39세 : 19세 이상 39세 이하 청년 |\n",
+      "section_path": [
+        "4. 신청자격 및 순위"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "fc309dfa2147d5bb",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0057",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 4,
+      "bbox": [
+        0.0598,
+        0.1145,
+        0.9344,
+        0.2742
+      ],
+      "text": "| 구 분 | 구 분 | 지원한도액 | 지원한도액 | 지원한도액 |\n| --- | --- | --- | --- | --- |\n| 구 분 | 구 분 | 수도권 (서울, 경기, 인천) | 광역시 (세종시 포함) | 기타 도 지역 |\n| 단독형 | 1인 | 120백만원/호 | 95백만원/호 | 85백만원/호 |\n| 셰어형 | 2인 | 150백만원/호 | 120백만원/호 | 100백만원/호 |\n| 셰어형 | 3인 이상 | 200백만원/호 | 150백만원/호 | 120백만원/호 |\n",
+      "section_path": [
+        "8. 지원대상 주택 및 규모",
+        "■ 전세보증금 지원한도액"
+      ],
+      "clause_kind": "DATA",
+      "topic": "지원한도액",
+      "text_hash": "e1d7302ff0eddadd",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0009",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 0,
+      "bbox": [
+        0.0692,
+        0.6043,
+        0.274,
+        0.622
+      ],
+      "text": "1. 공급호수 : 7,000호",
+      "section_path": [
+        "1. 공급호수 : 7,000호"
+      ],
+      "clause_kind": "DATA",
+      "topic": "공급호수",
+      "text_hash": "fe29e1bf7dba6616",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0031",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 1,
+      "bbox": [
+        0.0643,
+        0.9003,
+        0.9327,
+        0.9455
+      ],
+      "text": "* 본 공고에서 말하는 ‘가구’는 본인과 부모를 의미함\n* 입주대상자 통보 후 계약 시까지 입주자격(무주택 + 수급자 · 한부모가족 · 차상위계층)을 필히 유지",
+      "section_path": [
+        "[고등‧고등기술학교 인정 기준]"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "ef85aa7ca9ddc74f",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0083",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 5,
+      "bbox": [
+        0.0617,
+        0.3616,
+        0.929,
+        0.4027
+      ],
+      "text": "| 지원보증금 규모 | 4천만원 이하 | 4천만원 초과~6천만원 이하 | 6천만원 초과 |\n| --- | --- | --- | --- |\n| 금리(연이율) | 1.2% | 1.7% | 2.2% |\n",
+      "section_path": [
+        "9. 임대조건 및 임대기간",
+        "■ 지원보증금 규모별 금리"
+      ],
+      "clause_kind": "DATA",
+      "topic": "임대조건·금리",
+      "text_hash": "b284904bbb500f8a",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0157",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 10,
+      "bbox": [
+        0.085,
+        0.1181,
+        0.9214,
+        0.1334
+      ],
+      "text": "세대구성원 전원을 대상으로 국가 및 지자체가 보유하고 있는 공적자료를 조회하여 신청일 이후 주택소유 여부를 확인",
+      "section_path": [
+        "￭ 확인방법"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "주택 소유 확인",
+      "text_hash": "c7f5d2a54278f8be",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0133",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 7,
+      "bbox": [
+        0.0733,
+        0.6419,
+        0.9344,
+        0.6807
+      ],
+      "text": "- 입주대상자로 선정된 사람은 계약 시까지 입주자격을 유지하여야 함(무주택·주택도시기금 기 대출\n여부 등 입주자격을 유지하지 못할 경우 지원 불가)",
+      "section_path": [
+        "10. 유의사항",
+        "■ 기타사항"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격 유지",
+      "text_hash": "d6049229a9903d64",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0040",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 2,
+      "bbox": [
+        0.0574,
+        0.3771,
+        0.5281,
+        0.3954
+      ],
+      "text": "■ 입주대상자 선정안내 : 신청일로부터 최소 4주 소요",
+      "section_path": [
+        "6. 입주대상자 선정 방법",
+        "■ 입주대상자 선정안내 : 신청일로부터 최소 4주 소요"
+      ],
+      "clause_kind": "DATA",
+      "topic": "일정",
+      "text_hash": "5c6e2f7d67db1057",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0148",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 8,
+      "bbox": [
+        0.0744,
+        0.3696,
+        0.7763,
+        0.3871
+      ],
+      "text": "- 2026년 공급호수 대비 입주신청 호수 초과(예정) 시 수시접수가 중단될 수 있음",
+      "section_path": [
+        "10. 유의사항",
+        "■ 기타사항"
+      ],
+      "clause_kind": "GUIDE",
+      "topic": "접수 중단",
+      "text_hash": "6a12f8d750c00cd6",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0081",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 5,
+      "bbox": [
+        0.0732,
+        0.284,
+        0.7943,
+        0.3237
+      ],
+      "text": "- 임대보증금 : 100만원\n- 월 임 대 료 : 전세보증금에서 임대보증금을 뺀 나머지 금액에 대한 연 1.2~2.2% 이자",
+      "section_path": [
+        "9. 임대조건 및 임대기간",
+        "■ 기본임대조건(입주자부담)"
+      ],
+      "clause_kind": "DATA",
+      "topic": "임대조건·금리",
+      "text_hash": "0891b26b0fae44c5",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0153",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 9,
+      "bbox": [
+        0.407,
+        0.6698,
+        0.5845,
+        0.6912
+      ],
+      "text": "2026. 02. 24.",
+      "section_path": [
+        "2026. 02. 24."
+      ],
+      "clause_kind": "DATA",
+      "topic": "공고일",
+      "text_hash": "c0a1a3c525499911",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0036",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 2,
+      "bbox": [
+        0.0584,
+        0.1924,
+        0.6271,
+        0.2098
+      ],
+      "text": "■ 신청기간 : 2026. 02. 24. (화) 10:00 ~ 2026. 12. 31. (목) 18:00",
+      "section_path": [
+        "[고등‧고등기술학교 인정 기준]",
+        "■ 신청절차"
+      ],
+      "clause_kind": "DATA",
+      "topic": "일정",
+      "text_hash": "8b096e1210aa5694",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0048",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 2,
+      "bbox": [
+        0.0642,
+        0.6938,
+        0.7289,
+        0.7115
+      ],
+      "text": "- 모든 발급서류는 신청일 기준 2주일 이내 발급분에 한함(열람용 제출 불가)",
+      "section_path": [
+        "7. 신청 시 제출서류",
+        "■ 첨부서류"
+      ],
+      "clause_kind": "DATA",
+      "topic": "서류 발급 기준",
+      "text_hash": "a69d0aa5d0aa412f",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-dddfd576-0053",
+      "document_id": "DOC-dddfd576015ad86f",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 3,
+      "bbox": [
+        0.0623,
+        0.0533,
+        0.932,
+        0.9394
+      ],
+      "text": "| 제출서류 | 제출서류 | 내용 | 발급처 |\n| --- | --- | --- | --- |\n| 공통 | 1. 주민등록표등본 * 주소변동을 제외한 모든 사항 공개 발급 | - 신청자 본인의 주민등록표등본 | 행정복지센터 |\n| 공통 | 2. 가족관계 증명서(상세) * 주민번호 공개 발급 | - 신청자 본인의 가족관계증명서 | 행정복지센터 |\n| 공통 | 3. 개인정보이용·제공 및 제3자 제공동의서 | - 신청자 본인과 부모의 자필 서명·날인 ※ 자필 서명 필수(타이핑 불가) | 첨부양식 |\n| 해당 시 제 출 | 4. 대학생 증명서류 (19세 미만, 39세 초과 대학생만 해당) | - 재학증명서(재학생) 또는 휴학증명서(또는 재적증명서) (주민번호 뒷자리 생략가능) - 신입생 : 합격통지서 또는 등록금 납부영수증 ※ 단, 입주대상자로 선정 시 추후 재학증명서 제출, 합격자 발표일이 신청일 이후인 경우 응시원서를 첨부하여 추후 합격통지서, 재학증명서 또는 등록금 납부영수증 제출 (주민번호 미기재 가능) - ‘26년 복학예정자 : 휴학증명서(또는 재적증명서), 복학확약각서(공사 첨부양식) (주민번호 뒷자리 생략가능) | 각 학교 발급양식 등 |\n| 해당 시 제 출 | 5. 수급자 증명서 | - 생계·주거·의료급여 수급자 증명서 | 행정복지센터 등 |\n| 해당 시 제 출 | 6. 한부모가족 증명서 | - 「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부 장관이 정하여 고시하는 보호대상 한부모가족 증명서 | 행정복지센터 등 |\n| 해당 시 제 출 | 7. 차상위계층 증명서 | - 차상위계층 확인서, 복지대상급여(변경)신청결과 통보서, 차상위 본인부담 경감 대상자 증명서, 장애수당대상자 확인서, 자활급여대상자 증명서(자활근로자 확인서), 장애아동수당대상자 확인서, 우선돌봄차상위 확인서 등 | 행정복지센터 등 |\n| 해당 시 제 출 | 8. 주민등록표초본 (본인, 부모) | - 신청자 본인이 30세 이상이면서 부모의 1순위 증명서를 제출하는 경우 - 신청자 본인과 부 또는 모의 주민등록이 분리된 경우 본인, 부모 각각의 초본 첨부 * 총 3부, 상세유형, 주민번호, 주소변동내역 공개발급 ※ 신청자의 등본에 1순위 자격자인 부 또는 모가 같이 등재되어 있는 경우 초본 제출 불필요 | 행정복지센터 등 |\n| 해당 시 제 출 | 9. 최종학교 졸업증명서 (19세 미만, 39세 초과 취업준비생 유형만 해당) | - 대학 또는 고등·고등기술학교 졸업증명서 - 중퇴자의 경우 대학 또는 고등·고등기술학교 제적증명서 - '26년 졸업예정자, 졸업유예자의 경우 졸업예정증명서 또는 수료증 - 검정고시 합격자의 경우 검정고시 합격증명서 | 각 학교 발급양식 등 |\n| 해당 시 제 출 | 10. 건강보험자격득실확인서 * 주민번호 공개 발급 (19세 미만, 39세 초과 취업준비생 유형만 해당) | - 건강보험 가입일로부터 신청일 현재까지의 자격득실내역이 전부 표기되도록 발급 | 건강보험공단 |\n",
+      "section_path": [
+        "7. 신청 시 제출서류",
+        "■ 첨부서류"
+      ],
+      "clause_kind": "DATA",
+      "topic": "서류",
+      "text_hash": "a58d6d08fdb31052",
+      "rule_revision": 0
+    }
+  ],
+  "apply_track": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "applicant_type": "YOUTH",
+      "supply_class": "GENERAL",
+      "criteria_group": "DEFAULT",
+      "apply_unit": "RECRUIT_UNIT",
+      "source_label": "청년(19~39세·대학생·취업준비생) 1순위",
+      "natural_key": "YOUTH|GENERAL|DEFAULT",
+      "evidence_clause_ids": [
+        "C-dddfd576-0018"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "recruit_group": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "recruit_group_id": "RG-YJ26-1",
+      "name": "전체",
+      "display_order": 1,
+      "evidence_clause_ids": [
+        "C-dddfd576-0009"
+      ],
+      "natural_key": "전체",
+      "rule_revision": 0
+    }
+  ],
+  "recruit_unit": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "recruit_group_id": "RG-YJ26-1",
+      "recruit_unit_id": "RU-YJ26-capital",
+      "unit_kind": "REGION",
+      "name": "수도권(서울, 경기, 인천)",
+      "criteria_group": "DEFAULT",
+      "natural_key": "CAPITAL|-",
+      "evidence_clause_ids": [
+        "C-dddfd576-0057"
+      ],
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "recruit_group_id": "RG-YJ26-1",
+      "recruit_unit_id": "RU-YJ26-metro",
+      "unit_kind": "REGION",
+      "name": "광역시(세종시 포함)",
+      "criteria_group": "DEFAULT",
+      "natural_key": "METRO|-",
+      "evidence_clause_ids": [
+        "C-dddfd576-0057"
+      ],
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "recruit_group_id": "RG-YJ26-1",
+      "recruit_unit_id": "RU-YJ26-province",
+      "unit_kind": "REGION",
+      "name": "기타 도 지역",
+      "criteria_group": "DEFAULT",
+      "natural_key": "PROVINCE|-",
+      "evidence_clause_ids": [
+        "C-dddfd576-0057"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "supply_allocation": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "supply_allocation_id": "SA-YJ26-all",
+      "house_type": "전체",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "units": 7000,
+      "evidence_clause_ids": [
+        "C-dddfd576-0009"
+      ],
+      "natural_key": "-|전체|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    }
+  ],
+  "rule": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rule_id": "R-YJ26-01",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "evidence_clause_ids": [
+        "C-dddfd576-0018",
+        "C-dddfd576-0157"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "owns_house_self"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "context": "apply_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
+      "source_label": "신청일 현재 본인 무주택",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|HOUSING",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rule_id": "R-YJ26-02",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "evidence_clause_ids": [
+        "C-dddfd576-0018"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "is_married"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "context": "apply_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 2,
+      "source_label": "혼인 중이 아닐 것",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|MARITAL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rule_id": "R-YJ26-03",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "evidence_clause_ids": [
+        "C-dddfd576-0018"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "any": [
+          {
+            "between": {
+              "date_diff": {
+                "from": {
+                  "user": "birth_date"
+                },
+                "to": {
+                  "notice": "notice_date"
+                },
+                "unit": "years"
+              }
+            },
+            "min": {
+              "const": 19,
+              "unit": "years"
+            },
+            "max": {
+              "const": 39,
+              "unit": "years"
+            }
+          },
+          {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "study_work_status"
+                },
+                "right": {
+                  "const": "UNIVERSITY"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "cmp": "<",
+                    "left": {
+                      "date_diff": {
+                        "from": {
+                          "user": "birth_date"
+                        },
+                        "to": {
+                          "notice": "notice_date"
+                        },
+                        "unit": "years"
+                      }
+                    },
+                    "right": {
+                      "const": 19,
+                      "unit": "years"
+                    }
+                  },
+                  {
+                    "cmp": ">",
+                    "left": {
+                      "date_diff": {
+                        "from": {
+                          "user": "birth_date"
+                        },
+                        "to": {
+                          "notice": "notice_date"
+                        },
+                        "unit": "years"
+                      }
+                    },
+                    "right": {
+                      "const": 39,
+                      "unit": "years"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "study_work_status"
+                },
+                "right": {
+                  "const": "JOB_SEEKER"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "cmp": "<",
+                    "left": {
+                      "date_diff": {
+                        "from": {
+                          "user": "birth_date"
+                        },
+                        "to": {
+                          "notice": "notice_date"
+                        },
+                        "unit": "years"
+                      }
+                    },
+                    "right": {
+                      "const": 19,
+                      "unit": "years"
+                    }
+                  },
+                  {
+                    "cmp": ">",
+                    "left": {
+                      "date_diff": {
+                        "from": {
+                          "user": "birth_date"
+                        },
+                        "to": {
+                          "notice": "notice_date"
+                        },
+                        "unit": "years"
+                      }
+                    },
+                    "right": {
+                      "const": 39,
+                      "unit": "years"
+                    }
+                  }
+                ]
+              },
+              {
+                "cmp": "<",
+                "left": {
+                  "date_diff": {
+                    "from": {
+                      "user": "graduation_or_dropout_date"
+                    },
+                    "to": {
+                      "notice": "notice_date"
+                    },
+                    "unit": "years"
+                  }
+                },
+                "right": {
+                  "const": 2,
+                  "unit": "years"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "base_date": {
+        "context": "apply_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 3,
+      "source_label": "19~39세, 또는 19세 미만·39세 초과 대학생, 또는 19세 미만·39세 초과 취업준비생(졸업·중퇴 2년 이내, 미재직)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|AGE",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rule_id": "R-YJ26-04",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "evidence_clause_ids": [
+        "C-dddfd576-0018"
+      ],
+      "stage": "APPLY",
+      "subject_label": "대학생 유형",
+      "base_date": {
+        "context": "apply_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "SELF_CHECK",
+      "self_check_question": "신청하는 지역이 다니는 대학의 소재 지역(특별시·광역시·도) 또는 그 연접 시·군입니까?",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 4,
+      "source_label": "대학생은 대학 소재 지역 및 연접 시·군으로만 신청 가능",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|RESIDENCE",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rule_id": "R-YJ26-05",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "evidence_clause_ids": [
+        "C-dddfd576-0018",
+        "C-dddfd576-0031"
+      ],
+      "stage": "APPLY",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 1
+      },
+      "subject_label": "1순위",
+      "household_scope_id": "HS-YJ26-self-parents",
+      "condition": {
+        "quantify": "any",
+        "scope": "HS-YJ26-self-parents",
+        "where": {
+          "cmp": "==",
+          "left": {
+            "member": "is_basic_livelihood"
+          },
+          "right": {
+            "const": true
+          }
+        }
+      },
+      "base_date": {
+        "context": "apply_date"
+      },
+      "effect": {
+        "kind": "ASSIGN_RANK",
+        "value": 1
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
+      "source_label": "생계·주거·의료급여 수급 가구의 청년",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|APPLY|WELFARE_BASIC",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rule_id": "R-YJ26-06",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "evidence_clause_ids": [
+        "C-dddfd576-0018",
+        "C-dddfd576-0031"
+      ],
+      "stage": "APPLY",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 1
+      },
+      "subject_label": "1순위",
+      "household_scope_id": "HS-YJ26-self-parents",
+      "condition": {
+        "quantify": "any",
+        "scope": "HS-YJ26-self-parents",
+        "where": {
+          "cmp": "==",
+          "left": {
+            "member": "single_parent_certified"
+          },
+          "right": {
+            "const": true
+          }
+        }
+      },
+      "base_date": {
+        "context": "apply_date"
+      },
+      "effect": {
+        "kind": "ASSIGN_RANK",
+        "value": 1
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 2,
+      "source_label": "한부모가족 가구의 청년",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|APPLY|WELFARE_SINGLE_PARENT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rule_id": "R-YJ26-07",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "evidence_clause_ids": [
+        "C-dddfd576-0018",
+        "C-dddfd576-0031"
+      ],
+      "stage": "APPLY",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 1
+      },
+      "subject_label": "1순위",
+      "household_scope_id": "HS-YJ26-self-parents",
+      "condition": {
+        "quantify": "any",
+        "scope": "HS-YJ26-self-parents",
+        "where": {
+          "cmp": "==",
+          "left": {
+            "member": "is_near_poverty"
+          },
+          "right": {
+            "const": true
+          }
+        }
+      },
+      "base_date": {
+        "context": "apply_date"
+      },
+      "effect": {
+        "kind": "ASSIGN_RANK",
+        "value": 1
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 3,
+      "source_label": "차상위계층 가구의 청년",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|APPLY|WELFARE_NEAR_POVERTY",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rule_id": "R-YJ26-08",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "evidence_clause_ids": [
+        "C-dddfd576-0031",
+        "C-dddfd576-0133"
+      ],
+      "stage": "CONTRACT",
+      "subject_label": "입주대상자",
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "SELF_CHECK",
+      "self_check_question": "계약 시까지 무주택이고 수급자·한부모가족·차상위계층 자격을 유지하고 있습니까?",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 5,
+      "source_label": "입주대상자 통보 후 계약 시까지 입주자격(무주택 + 1순위 자격) 유지",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|CONTRACT|OTHER",
+      "rule_revision": 0
+    }
+  ],
+  "selection_method": [
+    {
+      "selection_method_id": "SM-YJ26-youth",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "steps": [
+        "ELIGIBILITY",
+        "UNTIL_QUOTA"
+      ],
+      "rank_mode": "FACT",
+      "tie_breaker": "신청 순으로 자격 확인 후 선정(신청일로부터 최소 4주). 공급호수 초과(예정) 시 수시접수 중단",
+      "evidence_clause_ids": [
+        "C-dddfd576-0040",
+        "C-dddfd576-0148"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "household_scope": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "household_scope_id": "HS-YJ26-self-parents",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "item": "COMMON",
+      "members": [
+        {
+          "relation": "SELF",
+          "condition": null
+        },
+        {
+          "relation": "PARENT",
+          "condition": null
+        }
+      ],
+      "source_label": "본 공고에서 말하는 '가구'는 본인과 부모",
+      "evidence_clause_ids": [
+        "C-dddfd576-0031"
+      ],
+      "natural_key": "YOUTH|GENERAL|DEFAULT|COMMON|PARENT,SELF",
+      "rule_revision": 0
+    }
+  ],
+  "lookup_table": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "lookup_table_id": "LT-YJ26-support-limit",
+      "table_kind": "SUPPORT_LIMIT",
+      "source_clause_ids": [
+        "C-dddfd576-0057"
+      ],
+      "axes": [
+        {
+          "name": "region",
+          "values": [
+            "CAPITAL",
+            "METRO",
+            "PROVINCE"
+          ]
+        },
+        {
+          "name": "occupants",
+          "values": [
+            "1",
+            "2",
+            "3+"
+          ]
+        }
+      ],
+      "cells": {
+        "CAPITAL|1": 120000000,
+        "METRO|1": 95000000,
+        "PROVINCE|1": 85000000,
+        "CAPITAL|2": 150000000,
+        "METRO|2": 120000000,
+        "PROVINCE|2": 100000000,
+        "CAPITAL|3+": 200000000,
+        "METRO|3+": 150000000,
+        "PROVINCE|3+": 120000000
+      },
+      "unit": "KRW",
+      "origin": "IN_NOTICE",
+      "source_label": "전세보증금 지원한도액(단독형 1인, 셰어형 2인·3인 이상)",
+      "natural_key": "SUPPORT_LIMIT|YOUTH|GENERAL|DEFAULT",
+      "evidence_clause_ids": [
+        "C-dddfd576-0057"
+      ],
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "lookup_table_id": "LT-YJ26-interest",
+      "table_kind": "LEASE_INTEREST_RATE",
+      "source_clause_ids": [
+        "C-dddfd576-0083"
+      ],
+      "axes": [
+        {
+          "name": "support_amount",
+          "values": [
+            "<=40000000",
+            "40000000-60000000",
+            ">60000000"
+          ]
+        }
+      ],
+      "cells": {
+        "<=40000000": 1.2,
+        "40000000-60000000": 1.7,
+        ">60000000": 2.2
+      },
+      "unit": "percent",
+      "origin": "IN_NOTICE",
+      "source_label": "지원보증금 규모별 금리(연이율)",
+      "natural_key": "LEASE_INTEREST_RATE|YOUTH|GENERAL|DEFAULT",
+      "evidence_clause_ids": [
+        "C-dddfd576-0083"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "rent_condition": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rent_condition_id": "RC-YJ26-capital",
+      "attach_kind": "RECRUIT_UNIT",
+      "recruit_unit_id": "RU-YJ26-capital",
+      "applies_if_key": "ALL",
+      "rent_structure": "SUPPORT_LIMIT",
+      "deposit": 1000000,
+      "value_status": "PRESENT",
+      "amount_basis_date": "2026-02-24",
+      "amount_basis_note": "임대보증금 100만원. 월 임대료 = (전세보증금 - 임대보증금) × 연 1.2~2.2% ÷ 12. 지원한도·금리는 값참조표",
+      "evidence_clause_ids": [
+        "C-dddfd576-0057",
+        "C-dddfd576-0081",
+        "C-dddfd576-0083"
+      ],
+      "natural_key": "CAPITAL|-|ALL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rent_condition_id": "RC-YJ26-metro",
+      "attach_kind": "RECRUIT_UNIT",
+      "recruit_unit_id": "RU-YJ26-metro",
+      "applies_if_key": "ALL",
+      "rent_structure": "SUPPORT_LIMIT",
+      "deposit": 1000000,
+      "value_status": "PRESENT",
+      "amount_basis_date": "2026-02-24",
+      "amount_basis_note": "임대보증금 100만원. 월 임대료 = (전세보증금 - 임대보증금) × 연 1.2~2.2% ÷ 12. 지원한도·금리는 값참조표",
+      "evidence_clause_ids": [
+        "C-dddfd576-0057",
+        "C-dddfd576-0081",
+        "C-dddfd576-0083"
+      ],
+      "natural_key": "METRO|-|ALL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "rent_condition_id": "RC-YJ26-province",
+      "attach_kind": "RECRUIT_UNIT",
+      "recruit_unit_id": "RU-YJ26-province",
+      "applies_if_key": "ALL",
+      "rent_structure": "SUPPORT_LIMIT",
+      "deposit": 1000000,
+      "value_status": "PRESENT",
+      "amount_basis_date": "2026-02-24",
+      "amount_basis_note": "임대보증금 100만원. 월 임대료 = (전세보증금 - 임대보증금) × 연 1.2~2.2% ÷ 12. 지원한도·금리는 값참조표",
+      "evidence_clause_ids": [
+        "C-dddfd576-0057",
+        "C-dddfd576-0081",
+        "C-dddfd576-0083"
+      ],
+      "natural_key": "PROVINCE|-|ALL",
+      "rule_revision": 0
+    }
+  ],
+  "doc_requirement": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "doc_requirement_id": "DR-YJ26-01",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "name": "resident_registration_copy",
+      "source_label": "주민등록표등본",
+      "requirement_group": "COMMON",
+      "doc_stage": "APPLY",
+      "issue_anchor": "APPLY_DATE",
+      "issue_window": {
+        "kind": "WITHIN_DAYS",
+        "days": 14
+      },
+      "acquire_types": [
+        "EXTERNAL_ISSUE"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-dddfd576-0048",
+        "C-dddfd576-0053"
+      ],
+      "natural_key": "resident_registration_copy|APPLY|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "doc_requirement_id": "DR-YJ26-02",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "name": "family_relation_certificate",
+      "source_label": "가족관계 증명서(상세)",
+      "requirement_group": "COMMON",
+      "doc_stage": "APPLY",
+      "issue_anchor": "APPLY_DATE",
+      "issue_window": {
+        "kind": "WITHIN_DAYS",
+        "days": 14
+      },
+      "acquire_types": [
+        "EXTERNAL_ISSUE"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-dddfd576-0048",
+        "C-dddfd576-0053"
+      ],
+      "natural_key": "family_relation_certificate|APPLY|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "doc_requirement_id": "DR-YJ26-03",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "name": "privacy_consent_form",
+      "source_label": "개인정보이용·제공 및 제3자 제공동의서",
+      "requirement_group": "COMMON",
+      "doc_stage": "APPLY",
+      "issue_anchor": "APPLY_DATE",
+      "issue_window": {
+        "kind": "WITHIN_DAYS",
+        "days": 14
+      },
+      "acquire_types": [
+        "POST_FORM"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-dddfd576-0048",
+        "C-dddfd576-0053"
+      ],
+      "natural_key": "privacy_consent_form|APPLY|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "doc_requirement_id": "DR-YJ26-04",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "name": "basic_livelihood_certificate",
+      "source_label": "수급자 증명서",
+      "requirement_group": "ELIGIBILITY",
+      "condition": {
+        "quantify": "any",
+        "scope": "HS-YJ26-self-parents",
+        "where": {
+          "cmp": "==",
+          "left": {
+            "member": "is_basic_livelihood"
+          },
+          "right": {
+            "const": true
+          }
+        }
+      },
+      "household_scope_id": "HS-YJ26-self-parents",
+      "doc_stage": "APPLY",
+      "issue_anchor": "APPLY_DATE",
+      "issue_window": {
+        "kind": "WITHIN_DAYS",
+        "days": 14
+      },
+      "acquire_types": [
+        "EXTERNAL_ISSUE"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-dddfd576-0048",
+        "C-dddfd576-0053"
+      ],
+      "natural_key": "basic_livelihood_certificate|APPLY|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "doc_requirement_id": "DR-YJ26-05",
+      "apply_track_id": "AT-YJ26-youth-rank1",
+      "name": "university_enrollment_proof",
+      "source_label": "대학생 증명서류(재학·휴학증명서 등)",
+      "requirement_group": "ELIGIBILITY",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "study_work_status"
+        },
+        "right": {
+          "const": "UNIVERSITY"
+        }
+      },
+      "doc_stage": "APPLY",
+      "issue_anchor": "APPLY_DATE",
+      "issue_window": {
+        "kind": "WITHIN_DAYS",
+        "days": 14
+      },
+      "acquire_types": [
+        "EXTERNAL_ISSUE"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-dddfd576-0048",
+        "C-dddfd576-0053"
+      ],
+      "natural_key": "university_enrollment_proof|APPLY|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    }
+  ],
+  "schedule_item": [
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "schedule_item_id": "SI-YJ26-notice",
+      "event": "NOTICE",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
+      "starts_at": "2026-02-24",
+      "source_order": 1,
+      "source_label": "공고 2026. 02. 24.",
+      "evidence_clause_ids": [
+        "C-dddfd576-0153"
+      ],
+      "natural_key": "NOTICE|ALL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "schedule_item_id": "SI-YJ26-apply",
+      "event": "APPLY",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
+      "starts_at": "2026-02-24T10:00:00+09:00",
+      "ends_at": "2026-12-31T18:00:00+09:00",
+      "source_order": 2,
+      "source_label": "신청기간 2026. 02. 24.(화) 10:00 ~ 2026. 12. 31.(목) 18:00",
+      "evidence_clause_ids": [
+        "C-dddfd576-0036"
+      ],
+      "natural_key": "APPLY|ALL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "schedule_item_id": "SI-YJ26-winner",
+      "event": "WINNER_ANNOUNCE",
+      "applies_if_key": "ALL",
+      "date_status": "INDIVIDUAL_NOTICE",
+      "source_order": 3,
+      "source_label": "입주대상자 선정 안내: 신청일로부터 최소 4주 소요(SMS·e-mail)",
+      "evidence_clause_ids": [
+        "C-dddfd576-0040"
+      ],
+      "natural_key": "WINNER_ANNOUNCE|ALL",
+      "rule_revision": 0
+    }
+  ]
+}

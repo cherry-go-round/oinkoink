@@ -1,0 +1,319 @@
+// mock 모드에서 쓰는 경로별 응답. 백엔드 응답의 `data` 부분만 둔다(껍데기는 client가 씌운다).
+// 새 엔드포인트를 mock으로 쓰려면 JSON 파일(또는 응답을 만드는 함수)을 두고 아래 표에 한 줄 더한다.
+
+import {
+  applyMockAnswersToAnalysis,
+  findMockConditions,
+  findMockDepositConversion,
+  findMockFileAccess,
+  findMockNoticeFiles,
+  findMockRanking,
+  findMockRecruitUnits,
+  findMockRentConditions,
+  findMockSchedule,
+  findMockSummary,
+  mockAnalysisScenarios,
+} from '@/features/announcementDetail/mocks';
+import type { MyTrackRequest } from '@/features/announcementDetail/types';
+import {
+  DEFAULT_MOCK_SCENARIO,
+  findMockHomeSchedules,
+  mockNoticeCounts,
+  mockScenarios as mockHomeScenarios,
+} from '@/features/home/mocks';
+import {
+  countMockNotices,
+  findMockNoticeList,
+  mockNoticeFilterOptions,
+} from '@/features/announcements/mocks';
+import {
+  DEFAULT_MOCK_LOGIN_SCENARIO,
+  isMockLoginScenarioKey,
+  mockLoginScenarios,
+  mockTokens,
+} from '@/features/auth/mocks';
+import type { KakaoLoginRequest } from '@/features/auth/types';
+import {
+  addMockChild,
+  addMockHouseholdMember,
+  deleteMockHouseholdMember,
+  findMockAdditionalQuestions,
+  saveMockAnswer,
+  updateMockHouseholdMember,
+} from '@/features/additionalQuestions/mocks';
+import type {
+  ChildAddRequest,
+  HouseholdMemberRequest,
+  SaveAnswerRequest,
+} from '@/features/additionalQuestions/types';
+import {
+  findMockApplicationForm,
+  mockActiveRecords,
+  mockRecordCreated,
+  searchMockApplicationNotices,
+} from '@/features/applicationRecord/mocks';
+import { findMockEvidenceFileAccess, findMockEvidences } from '@/features/evidence/mocks';
+import {
+  completeMockOnboarding,
+  getMockProfile,
+  saveMockOnboardingStep,
+} from '@/features/onboarding/mocks';
+import type { OnboardingStepRequest } from '@/features/onboarding/profileMapping';
+import type { EvidenceSubjectType } from '@/features/evidence/types';
+
+import type { ApiQuery } from '../client';
+
+import selectionMethods from './selection-methods.json';
+
+type MockResponder = (params: Record<string, string>, body: unknown, query: ApiQuery) => unknown;
+
+interface MockRoute {
+  method: string;
+  /** `:이름` 자리는 아무 값이나 받는다. 예: /notices/:noticeId/selection-methods */
+  pattern: string;
+  /**
+   * 응답. 경로 값·요청 본문·쿼리마다 응답이 다르면 그 값을 받아 응답을 만드는 함수로 둔다.
+   * 함수는 Promise를 돌려주거나 `ApiError`를 던져 실패를 흉내 낼 수 있다.
+   */
+  data: unknown | MockResponder;
+}
+
+// 공고 상세 A1~A4·A6과 A9·A10·A14~A17은 화면 목 데이터(features/announcementDetail/mocks.ts)를 그대로 쓴다.
+// `:이름` 자리가 앞의 고정 경로(/notices/count 등)를 가리지 않도록 고정 경로를 먼저 둔다.
+const MOCK_ROUTES: MockRoute[] = [
+  // 인증. mock 모드에서는 카카오 화면을 열지 않고 인가 코드 자리에 목 시나리오 이름을 보낸다(features/auth/mocks.ts).
+  {
+    method: 'GET',
+    pattern: '/auth/kakao/authorize-url',
+    data: { url: 'https://kauth.kakao.com/oauth/authorize?response_type=code' },
+  },
+  {
+    method: 'POST',
+    pattern: '/auth/kakao/login',
+    data: (_params: Record<string, string>, body: unknown) => {
+      const { authorizationCode } = body as KakaoLoginRequest;
+      const scenario = isMockLoginScenarioKey(authorizationCode)
+        ? authorizationCode
+        : DEFAULT_MOCK_LOGIN_SCENARIO;
+      return mockLoginScenarios[scenario].response;
+    },
+  },
+  { method: 'POST', pattern: '/auth/login', data: mockLoginScenarios.member.response },
+  { method: 'POST', pattern: '/auth/signup', data: mockTokens },
+  { method: 'POST', pattern: '/auth/token/refresh', data: mockTokens },
+  // 로그아웃은 응답에 data가 없다. undefined는 "mock 없음"이라 null로 둔다.
+  { method: 'POST', pattern: '/auth/logout', data: null },
+  // 온보딩 U1~U3(features/onboarding/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
+  {
+    method: 'PUT',
+    pattern: '/members/me/onboarding/steps/:step',
+    data: ({ step }: Record<string, string>, body: unknown) =>
+      saveMockOnboardingStep(Number(step), body as OnboardingStepRequest),
+  },
+  {
+    method: 'POST',
+    pattern: '/members/me/onboarding/complete',
+    data: () => completeMockOnboarding(),
+  },
+  { method: 'GET', pattern: '/members/me/profile', data: () => getMockProfile() },
+  // 신청 기록 등록 B2·B8~B11(features/applicationRecord/mocks.ts). 기록은 저장하지 않는다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/notice-search',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      searchMockApplicationNotices(getQueryText(query, 'q') ?? ''),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/notices/:noticeId/housing-application-form',
+    data: ({ noticeId }: Record<string, string>) => findMockApplicationForm(noticeId),
+  },
+  { method: 'GET', pattern: '/me/housing-applications', data: mockActiveRecords },
+  { method: 'POST', pattern: '/me/housing-applications', data: mockRecordCreated },
+  { method: 'POST', pattern: '/me/housing-applications/manual', data: mockRecordCreated },
+  // 추가 질문 A22~A27(features/additionalQuestions/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
+  {
+    method: 'GET',
+    pattern: '/me/notices/:noticeId/additional-questions',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockAdditionalQuestions(query),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/notices/:noticeId/additional-questions/:questionId/answer',
+    data: ({ questionId }: Record<string, string>, body: unknown) =>
+      saveMockAnswer(questionId, body as SaveAnswerRequest),
+  },
+  {
+    method: 'POST',
+    pattern: '/me/household-members',
+    data: (_params: Record<string, string>, body: unknown) =>
+      addMockHouseholdMember(body as HouseholdMemberRequest),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/household-members/:memberId',
+    data: ({ memberId }: Record<string, string>, body: unknown) =>
+      updateMockHouseholdMember(memberId, body as HouseholdMemberRequest),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/household-members/:memberId',
+    data: ({ memberId }: Record<string, string>) => deleteMockHouseholdMember(memberId),
+  },
+  {
+    method: 'POST',
+    pattern: '/me/children',
+    data: (_params: Record<string, string>, body: unknown) => addMockChild(body as ChildAddRequest),
+  },
+  // 홈 A20~A22. 내 공고는 기본 시나리오로 답한다(다른 시나리오는 화면의 개발용 칩이 바로 쓴다).
+  { method: 'GET', pattern: '/me/home/notice-counts', data: mockNoticeCounts },
+  {
+    method: 'GET',
+    pattern: '/me/home/schedules',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockHomeSchedules(query),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/home/applications',
+    data: mockHomeScenarios[DEFAULT_MOCK_SCENARIO].response,
+  },
+  // 공고 목록 A11~A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
+  {
+    method: 'GET',
+    pattern: '/notices',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockNoticeList(query),
+  },
+  { method: 'GET', pattern: '/notices/filter-options', data: mockNoticeFilterOptions },
+  {
+    method: 'GET',
+    pattern: '/notices/count',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      countMockNotices(query),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId',
+    data: ({ noticeId }: Record<string, string>) => findMockSummary(noticeId),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/recruit-units',
+    data: ({ noticeId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockRecruitUnits(noticeId, getQueryText(query, 'trackId')),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/rent-conditions',
+    data: ({ noticeId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockRentConditions(
+        noticeId,
+        getQueryText(query, 'recruitUnitId'),
+        getQueryText(query, 'trackId'),
+      ),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/rent-conditions/:rentConditionId/conversion',
+    data: ({ rentConditionId }: Record<string, string>) =>
+      findMockDepositConversion(rentConditionId),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/files',
+    data: ({ noticeId }: Record<string, string>) => findMockNoticeFiles(noticeId),
+  },
+  {
+    method: 'GET',
+    pattern: '/files/:fileId/access',
+    // 공고문 PDF·근거 전용 파일은 근거 mock이, 나머지 첨부는 공고 정보 mock이 답한다.
+    data: async ({ fileId }: Record<string, string>) =>
+      (await findMockEvidenceFileAccess(fileId)) ?? findMockFileAccess(fileId),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/schedule',
+    data: ({ noticeId }: Record<string, string>) => findMockSchedule(noticeId),
+  },
+  { method: 'GET', pattern: '/notices/:noticeId/selection-methods', data: selectionMethods },
+  {
+    method: 'GET',
+    pattern: '/me/notices/:noticeId/assessment',
+    data: () => applyMockAnswersToAnalysis(mockAnalysisScenarios.ready.analysis),
+  },
+  {
+    method: 'POST',
+    pattern: '/me/notices/:noticeId/assessment',
+    data: () => applyMockAnswersToAnalysis(mockAnalysisScenarios.ready.analysis),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/assessments/:assessmentId/conditions',
+    data: ({ assessmentId }: Record<string, string>) => findMockConditions(assessmentId, 'ready'),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/assessments/:assessmentId/ranking',
+    data: ({ assessmentId }: Record<string, string>) => findMockRanking(assessmentId, 'ready'),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/notices/:noticeId/my-track',
+    data: (_params: Record<string, string>, body: unknown) => ({
+      trackId: (body as MyTrackRequest).trackId,
+      isMyTrack: true,
+    }),
+  },
+  // 근거 A7·A8·A9는 근거 목 데이터(features/evidence/mocks.ts)를 쓴다. 대상마다 근거 모양·실패가 다르다.
+  {
+    method: 'GET',
+    pattern: '/me/assessments/:assessmentId/evidences',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockEvidences(query.subjectType as EvidenceSubjectType, query.subjectId as string),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/evidences',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockEvidences(query.subjectType as EvidenceSubjectType, query.subjectId as string),
+  },
+];
+
+/** 쿼리의 문자열 값. 없으면 null */
+function getQueryText(query: ApiQuery, name: string): string | null {
+  const value = query[name];
+  return typeof value === 'string' ? value : null;
+}
+
+/** 경로에 맞는 mock 응답. 없으면 undefined. */
+export function findMockResponse(
+  method: string,
+  path: string,
+  body?: unknown,
+  query: ApiQuery = {},
+): unknown {
+  const pathParts = path.split('?')[0].split('/');
+  const route = MOCK_ROUTES.find((candidate) => {
+    const patternParts = candidate.pattern.split('/');
+    return (
+      candidate.method === method &&
+      patternParts.length === pathParts.length &&
+      patternParts.every((part, index) => part.startsWith(':') || part === pathParts[index])
+    );
+  });
+  if (!route) {
+    return undefined;
+  }
+  if (typeof route.data !== 'function') {
+    return route.data;
+  }
+  const params: Record<string, string> = {};
+  route.pattern.split('/').forEach((part, index) => {
+    if (part.startsWith(':')) {
+      params[part.slice(1)] = decodeURIComponent(pathParts[index]);
+    }
+  });
+  return (route.data as MockResponder)(params, body, query);
+}

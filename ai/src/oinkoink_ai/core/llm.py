@@ -1,0 +1,42 @@
+"""GMS를 거쳐 Claude를 부르는 클라이언트를 만든다. 프롬프트·구조화 출력 호출은 `extract/`(226).
+
+GMS 주소는 `<공통 주소>/<제공사 주소>` 꼴이다(예: `https://gms.ssafy.io/gmsapi/api.anthropic.com`).
+설정에는 공통 주소만 두고 제공사 경로는 여기서 붙인다. 공식 SDK에 그 주소를 `base_url`로 넘기고,
+키는 `x-api-key` 헤더로 보낸다(PoC poc_extract.py에서 확인한 방식). 재시도는 SDK가 한다:
+429·5xx·타임아웃·연결 오류만, `gms_max_retries`번.
+"""
+
+import anthropic
+import httpx2
+
+from oinkoink_ai.core.config import Settings, require_secret, require_value
+from oinkoink_ai.core.errors import ConfigError
+
+# 제공사 경로. OpenAI를 쓰게 되면 공통 주소에 "/api.openai.com/v1"을 붙인다(서버는 안 씀, 165)
+_ANTHROPIC_PATH = "/api.anthropic.com"
+
+
+def _build_anthropic_base_url(gms_base_url: str) -> str:
+    base = gms_base_url.strip().rstrip("/")
+    if "/api." in base:
+        raise ConfigError(
+            "GMS_BASE_URL에는 제공사 경로 없이 공통 주소만 넣는다 (예: https://gms.ssafy.io/gmsapi)"
+        )
+    return base + _ANTHROPIC_PATH
+
+
+def create_llm_client(
+    settings: Settings, *, http_client: httpx2.Client | None = None
+) -> anthropic.Anthropic:
+    """GMS용 Anthropic 클라이언트. 배치(worker)에서만 쓴다. 판정 API는 외부 호출을 하지 않는다."""
+    api_key = require_secret(settings.gms_api_key, "GMS_API_KEY")
+    base_url = _build_anthropic_base_url(require_value(settings.gms_base_url, "GMS_BASE_URL"))
+    return anthropic.Anthropic(
+        api_key=api_key,
+        base_url=base_url,
+        timeout=settings.gms_timeout_seconds,
+        max_retries=settings.gms_max_retries,
+        # GMS는 x-api-key만 받는다. 환경에 남은 Bearer 토큰이 섞여 나가지 않게 뺀다
+        default_headers={"x-api-key": api_key, "Authorization": anthropic.omit},
+        http_client=http_client,
+    )

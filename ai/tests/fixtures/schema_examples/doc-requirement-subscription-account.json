@@ -1,0 +1,19 @@
+{
+  "doc_requirement_id": "DR-0750-12",
+  "notice_version_id": "NV-0750-1",
+  "name": "subscription_account_rank_certificate",
+  "source_label": "청약통장 순위(가입) 확인서",
+  "requirement_group": "EXTRA",
+  "condition": {"cmp": "==", "left": {"points_selected": "POINTS_SUBSCRIPTION"}, "right": {"const": true}},
+  "doc_stage": "REVIEW",
+  "supports_rule_ids": ["R-0750-21"],
+  "issue_anchor": "NOTICE_DATE",
+  "issue_window": {"kind": "AFTER"},
+  "issuer": "가입은행, 청약홈",
+  "acquire_types": ["EXTERNAL_ISSUE"],
+  "issue_notes": "[기타임대주택용] 맞춤형임대주택 순위확인서",
+  "method": "ENGINE",
+  "validation_status": "PASSED",
+  "evidence_clause_ids": ["C-0750-071", "C-0750-092"],
+  "natural_key": "subscription_account_rank_certificate|REVIEW|COMMON"
+}

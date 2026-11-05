@@ -1,0 +1,110 @@
+spring:
+  application:
+    name: backend
+  # DB 접속 주소·계정(spring.datasource.*)은 여기에 쓰지 않는다.
+  # 개발 서버는 backend.env의 SPRING_DATASOURCE_*(infra/db/README.md), 테스트·bootTestRun은 Testcontainers가 넣는다
+  jpa:
+    hibernate:
+      # 테이블은 Flyway 마이그레이션(db/migration)만 만든다. Hibernate는 엔티티와 테이블이 맞는지 검사만 하고,
+      # 어긋나면 앱 시작에 실패한다(테스트·CI에서 바로 드러남)
+      ddl-auto: validate
+    # 기본값(true)은 요청이 끝날 때까지 DB 연결을 잡고 있고, 화면 단에서 모르는 사이 쿼리가 나간다.
+    # DB 조회는 서비스 계층 트랜잭션 안에서 끝낸다
+    open-in-view: false
+  flyway:
+    # 기본값은 이름 규칙(V<버전>__<설명>.sql)이 틀린 SQL 파일을 말없이 건너뛴다. 테이블이 안 생긴 채 머지되지 않도록 시작에 실패시킨다
+    validate-migration-naming: true
+
+management:
+  server:
+    # actuator는 앱 포트(8080)가 아니라 관리 포트(8090)에서만 열린다(S15P31A303-289).
+    # Nginx는 8080만 넘기므로 Nginx 설정을 바꿔도 지표가 외부에 나가지 않는다.
+    # 개발 서버는 8090을 서버 안(127.0.0.1)에만 공개하고 Prometheus가 수집한다(infra/monitoring/README.md)
+    port: 8090
+  endpoints:
+    web:
+      exposure:
+        # 상태 확인과 Prometheus 지표만 연다. 다른 엔드포인트는 내부 정보가 담겨 있어 필요할 때 따로 연다
+        include: health,prometheus
+  metrics:
+    tags:
+      # Grafana에서 다른 서비스 지표와 구분하는 이름
+      application: backend
+    distribution:
+      # 응답 시간을 구간별로 세어 Grafana에서 p95·p99를 계산한다
+      percentiles-histogram:
+        http.server.requests: true
+      # 구간 수를 줄이려고 관심 범위(5ms~10s)만 센다
+      minimum-expected-value:
+        http.server.requests: 5ms
+      maximum-expected-value:
+        http.server.requests: 10s
+
+springdoc:
+  # 문서는 현재 구현된 공개 업무 API만 포함한다. Actuator·문서 자체는 제외한다.
+  paths-to-match: /api/**
+  # Controller의 실제 반환 타입 스키마와 JSON 예시가 같은 미디어 타입에 표시되게 한다.
+  default-produces-media-type: application/json
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+    # 예제 API 주소 대신 이 서버의 API만 표시한다.
+    disable-swagger-default-url: true
+
+oinkoink:
+  judgment:
+    # Python 판정 API 주소(S15P31A303-274). 배포 환경은 JUDGMENT_API_BASE_URL로 넘긴다
+    base-url: ${JUDGMENT_API_BASE_URL:http://localhost:8000}
+    # 시간 상한은 판정 API 쪽 설정(judgment_*_timeout_seconds)과 같은 값이어야 한다(-249)
+    connect-timeout: 300ms
+    detail-timeout: 1500ms
+    batch-timeout: 3s
+    # 판정 API의 엔진 버전(ai judgment/engine.py ENGINE_VERSION과 같은 값, -236). 판정 기록 재사용 판단에만 쓴다.
+    # 엔진을 올리고 이 값을 안 바꾸면 기록을 재사용하지 못하고 매번 다시 판정한다(틀린 결과를 재사용하지는 않는다)
+    engine-version: ${JUDGMENT_ENGINE_VERSION:0.6.3}
+  notice-batch:
+    # 공고 수집 배치 스케줄러(S15P31A303-390). 켜는 순간 GMS·Upstage 크레딧을 쓰므로 기본은 끈다.
+    # 켜는 방법은 infra/deploy/README.md
+    enabled: ${NOTICE_BATCH_SCHEDULER_ENABLED:false}
+    # 서울 시각. 전날 올라온 공고가 아침 전에 들어온다
+    cron: ${NOTICE_BATCH_SCHEDULER_CRON:0 0 5 * * *}
+    # 판정 API와 같은 ai-api다
+    base-url: ${JUDGMENT_API_BASE_URL:http://localhost:8000}
+    connect-timeout: 300ms
+    # 행 하나를 넣고 바로 답하는 API다. 시간 초과 뒤 다시 보내도 같은 slot_key라 중복 실행되지 않는다
+    read-timeout: 3s
+    max-attempts: 3
+    retry-delay: 5s
+  files:
+    # 공고 파일 버킷(infra/s3/README.md). 개발 서버는 backend.env의 S3_BUCKET·AWS_*를 쓴다.
+    # 비면 서명하지 않고 A9가 「열 수 없음」+ 기관 원문 주소를 준다(로컬·테스트)
+    s3-bucket: ${S3_BUCKET:}
+    region: ${AWS_REGION:ap-northeast-2}
+    # 서명 URL 만료. 앱이 받아 바로 여는 데 쓰므로 짧게 둔다(-157 S3 확인 때 쓴 300초와 같다)
+    signed-url-ttl: 5m
+  auth:
+    # JWT 서명 비밀값(S15P31A303-166). HS256은 256비트 이상이어야 한다. 기본값 없이 환경 변수로만 주입한다.
+    # 비면 앱이 시작에 실패한다(비밀값을 코드·설정에 넣지 않기 위한 의도된 실패)
+    jwt-secret: ${JWT_SECRET}
+    # Access 토큰 수명. 짧게 두고 만료되면 Refresh 토큰으로 재발급한다
+    access-token-ttl: 30m
+    # Refresh 토큰 수명. 자동 로그인 유지(결정 44). 기기마다 별도 토큰을 둔다
+    refresh-token-ttl: 30d
+    # 가입용 임시 토큰 수명(신규 → 회원가입 -167에서 사용)
+    signup-token-ttl: 10m
+  kakao:
+    # 카카오 로그인(인가) 화면 주소. 서버가 이 주소로 인가 주소를 만들어 FE에 내려준다(S15P31A303-335)
+    authorize-uri: ${KAKAO_AUTHORIZE_URI:https://kauth.kakao.com/oauth/authorize}
+    # 카카오 OAuth 토큰 교환·사용자 조회 주소. 테스트는 가짜 서버로 덮어쓴다
+    token-uri: ${KAKAO_TOKEN_URI:https://kauth.kakao.com/oauth/token}
+    user-info-uri: ${KAKAO_USER_INFO_URI:https://kapi.kakao.com/v2/user/me}
+    # 카카오 앱 키. 기본값 없이 환경 변수로만 주입한다
+    client-id: ${KAKAO_CLIENT_ID}
+    # 보안 비밀(선택. 카카오 앱에서 ON일 때만 필요). 없으면 빈 값
+    client-secret: ${KAKAO_CLIENT_SECRET:}
+    # 카카오 콘솔에 등록한 Redirect URI(비밀값 아님). 인가 주소와 토큰 교환에 같은 값을 쓴다.
+    # 로그인 요청이 redirectUri를 보내면 그 값을 우선한다(로컬 웹 테스트용). 콘솔에 없는 주소면 카카오가 거부한다
+    redirect-uri: ${KAKAO_REDIRECT_URI:https://oinkoink.kr/auth/kakao/callback}
+    connect-timeout: 2s
+    read-timeout: 5s

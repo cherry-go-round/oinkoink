@@ -1,0 +1,36 @@
+package com.oinkoink.domain.housingapplication.application;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
+
+/** 홈과 신청 목록이 공유하는 회원별 신청 카드 원자료. */
+public interface ApplicationCardQuery {
+    List<Card> findActiveCards(long memberId);
+
+    /**
+     * 내 신청 목록(B2). 최근 등록순이다.
+     *
+     * @param scope 없으면 진행 중·종료 전체
+     * @param noticeId 서비스 공고 id. 주면 그 공고의 기록만
+     */
+    List<RecordedCard> findCards(long memberId, @Nullable ApplicationScope scope, @Nullable String noticeId);
+
+    /** 회원 본인의 기록 한 건(B3). 남의 기록이면 비어 있다. */
+    Optional<RecordedCard> findCard(long memberId, long applicationId);
+
+    record Card(long id, @Nullable String noticeId, @Nullable String agency, String title,
+        String status, @Nullable String applicantType, @Nullable String supplyClass,
+        @Nullable String trackId) { }
+
+    /**
+     * 카드 원자료에 종료 여부와 기록 정보를 더한 것.
+     *
+     * @param statusRecordedAt 지금은 기록의 마지막 수정 시각({@code updated_at})이다. 상태 변경 시각 칸이 없다
+     * @param manualUrl 직접 입력 기록의 공고 링크. 없으면 null
+     */
+    record RecordedCard(Card card, boolean completed, @Nullable String terminationReason,
+        OffsetDateTime statusRecordedAt, @Nullable String manualUrl) { }
+}

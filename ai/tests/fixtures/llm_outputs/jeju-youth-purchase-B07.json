@@ -1,0 +1,1005 @@
+{
+ "bundle_id": "B07",
+ "section_path": [
+  "2 입주자격 및 입주자 선정기준",
+  "■ 동일 순위 내 경합 시 우선순위 결정방법"
+ ],
+ "model": "claude-sonnet-5-5",
+ "prompt_version": "226-v1",
+ "attempts": [
+  {
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 11020,
+    "output_tokens": 10036
+   },
+   "request_id": "req_011CgUGtUv9RXG8RQFdW64EZ",
+   "output": {
+    "rules": [
+     {
+      "key": "tb_recipient_self",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r001",
+       "C-b40127b8-0041"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "1",
+      "subject_label": "수급자 등 여부 가: 본인이 수급자",
+      "topic_code": "TB_RECIPIENT_SELF",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"==\",\"left\":{\"user\":\"is_basic_livelihood\"},\"right\":{\"const\":true}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "동일 순위 내 경합 ① 가"
+     },
+     {
+      "key": "tb_recipient_parent",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r001",
+       "C-b40127b8-0041",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "1",
+      "subject_label": "수급자 등 여부 가: 본인이 아닌 경우 수급자인 부모와 동일 주민등록표 등재 또는 30세 미만",
+      "topic_code": "TB_RECIPIENT_PARENT",
+      "household_scope_key": "parent_common",
+      "condition_json": "{\"all\":[{\"quantify\":\"any\",\"scope\":\"parent_common\",\"where\":{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"relation\"},\"right\":{\"const\":\"PARENT\"}},{\"cmp\":\"==\",\"left\":{\"member\":\"is_basic_livelihood\"},\"right\":{\"const\":true}}]}},{\"any\":[{\"quantify\":\"any\",\"scope\":\"parent_common\",\"where\":{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}},{\"cmp\":\"<\",\"left\":{\"date_diff\":{\"from\":{\"user\":\"birth_date\"},\"to\":{\"notice\":\"notice_date\"},\"unit\":\"years\"}},\"right\":{\"const\":30,\"unit\":\"years\"}}]}]}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "동일 순위 내 경합 ① 가 (부모 수급자)"
+     },
+     {
+      "key": "tb_single_parent",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r001",
+       "C-b40127b8-0041"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "1",
+      "subject_label": "수급자 등 여부 나: 지원대상 한부모 가족",
+      "topic_code": "TB_SINGLE_PARENT",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"==\",\"left\":{\"user\":\"single_parent_certified\"},\"right\":{\"const\":true}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "동일 순위 내 경합 ① 나"
+     },
+     {
+      "key": "tb_parent_nohouse",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r002",
+       "C-b40127b8-0041",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "부모 무주택 여부",
+      "topic_code": "TB_PARENT_HOUSING",
+      "household_scope_key": "parent_housing",
+      "condition_json": "{\"quantify\":\"all\",\"scope\":\"parent_housing\",\"where\":{\"cmp\":\"==\",\"left\":{\"member\":\"owns_house\"},\"right\":{\"const\":false}}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "동일 순위 내 경합 ②"
+     },
+     {
+      "key": "tb_disabled_self",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r003",
+       "C-b40127b8-0041"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "장애 여부 가: 본인 장애인",
+      "topic_code": "TB_DISABLED_SELF",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"==\",\"left\":{\"user\":\"is_disabled\"},\"right\":{\"const\":true}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "동일 순위 내 경합 ③ 가"
+     },
+     {
+      "key": "tb_disabled_parent",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r003",
+       "C-b40127b8-0041",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "장애 여부 나: 부모 장애인",
+      "topic_code": "TB_DISABLED_PARENT",
+      "household_scope_key": "parent_common",
+      "condition_json": "{\"quantify\":\"any\",\"scope\":\"parent_common\",\"where\":{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"relation\"},\"right\":{\"const\":\"PARENT\"}},{\"cmp\":\"==\",\"left\":{\"member\":\"is_disabled\"},\"right\":{\"const\":true}}]}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "1",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "동일 순위 내 경합 ③ 나"
+     },
+     {
+      "key": "tb_income50_rank2",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r004",
+       "C-b40127b8-0041",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "2",
+      "subject_label": "소득수준 50% 이하 (2순위: 본인+부모 합산)",
+      "topic_code": "TB_INCOME50_RANK2",
+      "household_scope_key": "parent_income",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"agg\":\"sum\",\"member\":\"monthly_income\",\"scope\":\"parent_income\"},\"right\":{\"lookup\":\"income50_rank2\",\"key\":{\"household_size\":{\"derived\":\"household_size\",\"scope\":\"parent_income\"}}}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "동일 순위 내 경합 ④ (2순위)"
+     },
+     {
+      "key": "tb_income50_rank3",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r004",
+       "C-b40127b8-0041",
+       "C-b40127b8-0031-r003"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "3",
+      "subject_label": "소득수준 50% 이하 (3순위: 본인 소득)",
+      "topic_code": "TB_INCOME50_RANK3",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"user\":\"monthly_income\"},\"right\":{\"const\":2669354,\"unit\":\"KRW/month\"}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "동일 순위 내 경합 ④ (3순위)"
+     },
+     {
+      "key": "tb_sub_24",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r005",
+       "C-b40127b8-0041"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "청약저축/주택청약종합저축 납입 24회 이상",
+      "topic_code": "TB_SUBSCRIPTION_24",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\">=\",\"left\":{\"user\":\"subscription_payment_count\"},\"right\":{\"const\":24}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "USER_INPUT",
+      "source_label": "동일 순위 내 경합 ⑤ 가"
+     },
+     {
+      "key": "tb_sub_12",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r005",
+       "C-b40127b8-0041"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "청약저축/주택청약종합저축 납입 12회 이상 24회 미만",
+      "topic_code": "TB_SUBSCRIPTION_12",
+      "household_scope_key": "",
+      "condition_json": "{\"all\":[{\"cmp\":\">=\",\"left\":{\"user\":\"subscription_payment_count\"},\"right\":{\"const\":12}},{\"cmp\":\"<\",\"left\":{\"user\":\"subscription_payment_count\"},\"right\":{\"const\":24}}]}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "USER_INPUT",
+      "source_label": "동일 순위 내 경합 ⑤ 나"
+     },
+     {
+      "key": "tb_sub_6",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040-r005",
+       "C-b40127b8-0041"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "청약저축/주택청약종합저축 납입 6회 이상 12회 미만",
+      "topic_code": "TB_SUBSCRIPTION_6",
+      "household_scope_key": "",
+      "condition_json": "{\"all\":[{\"cmp\":\">=\",\"left\":{\"user\":\"subscription_payment_count\"},\"right\":{\"const\":6}},{\"cmp\":\"<\",\"left\":{\"user\":\"subscription_payment_count\"},\"right\":{\"const\":12}}]}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "1",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "USER_INPUT",
+      "source_label": "동일 순위 내 경합 ⑤ 다"
+     }
+    ],
+    "lookup_tables": [
+     {
+      "key": "income50_rank2",
+      "table_kind": "INCOME_THRESHOLD",
+      "variant_code": "",
+      "apply_track_label": "",
+      "source_clause_id": "C-b40127b8-0040",
+      "axes": [
+       {
+        "name": "household_size",
+        "values": [
+         "1",
+         "2",
+         "3"
+        ]
+       }
+      ],
+      "cells": [
+       {
+        "key": [
+         "1"
+        ],
+        "value": 2669354.0
+       },
+       {
+        "key": [
+         "2"
+        ],
+        "value": 3519762.0
+       },
+       {
+        "key": [
+         "3"
+        ],
+        "value": 4084215.0
+       }
+      ],
+      "unit": "KRW/month",
+      "origin": "IN_NOTICE",
+      "source_label": "소득수준 50% 이하 기준",
+      "evidence_clause_ids": [
+       "C-b40127b8-0040-r004"
+      ]
+     }
+    ],
+    "household_scopes": [
+     {
+      "key": "parent_income",
+      "apply_track_label": "",
+      "item": "INCOME",
+      "applies_when_json": "{\"cmp\":\"==\",\"left\":{\"context\":\"rank\"},\"right\":{\"const\":\"2\"}}",
+      "members": [
+       {
+        "relation": "SELF",
+        "condition_json": ""
+       },
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"parents_divorced\"},\"right\":{\"const\":false}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"lived_with_before_split\"},\"right\":{\"const\":true}}]}]}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}"
+       }
+      ],
+      "exceptions": [],
+      "source_label": "2순위 본인+부모 소득 합산",
+      "evidence_clause_ids": [
+       "C-b40127b8-0040-r004",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     },
+     {
+      "key": "parent_housing",
+      "apply_track_label": "",
+      "item": "HOUSING",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"parents_divorced\"},\"right\":{\"const\":false}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"lived_with_before_split\"},\"right\":{\"const\":true}}]}]}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}"
+       }
+      ],
+      "exceptions": [
+       "부모 사망 시 해당 부모 제외, 모두 사망 시 부모 없음(부모 무주택)"
+      ],
+      "source_label": "부모 무주택 판단 부모 범위",
+      "evidence_clause_ids": [
+       "C-b40127b8-0040-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     },
+     {
+      "key": "parent_common",
+      "apply_track_label": "",
+      "item": "COMMON",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"parents_divorced\"},\"right\":{\"const\":false}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"lived_with_before_split\"},\"right\":{\"const\":true}}]}]}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}"
+       }
+      ],
+      "exceptions": [
+       "부모 사망 시 해당 부모 제외"
+      ],
+      "source_label": "수급자·장애 판단 부모 범위",
+      "evidence_clause_ids": [
+       "C-b40127b8-0040-r001",
+       "C-b40127b8-0040-r003",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     }
+    ],
+    "unextracted": [
+     "[C-b40127b8-0038] 동일 순위 내 경합 시 우선순위 결정방법 제목 — 데이터(230)",
+     "[C-b40127b8-0039] 총점 높은 순 선정, 동일 점수 시 각 호 순서 적용, 경합 시 추첨 — 데이터(230)",
+     "[C-b40127b8-0041] 증빙서류 미제출 시 순위 및 가점 인정 불가 — 데이터(230)",
+     "[C-b40127b8-0040-r001] 교육급여 수급자 및 보장시설 수급자 포함 — 사용자 컬럼에 교육급여·시설 수급 구분 없어 표현 불가",
+     "[C-52279bd5-0005-r005] 부모 모두 본인과 세대분리된 경우 직전 함께 거주한 부 또는 모, 이혼 후 동일 세대 유지 시 모두 검증 — 세대원 컬럼으로 일부만 표현 가능",
+     "[C-52279bd5-0005-r008] 부모 비혼 시 이혼 기준 적용(혼인관계증명서·제적등본으로 확인) — 서류로만 확인 가능, 컬럼 없음",
+     "[C-52279bd5-0005-r007] 재혼 시 계부·계모는 주민등록등본 동일 등재 경우 한정 — 컬럼으로 단순화하여 표현",
+     "[C-b40127b8-0030] 소득·자산 기준 절 제목 — 데이터(230)",
+     "[C-b40127b8-0031-r001] 1순위 수급자 등 자격 확인 — 이 묶음 대상 아님(순위 자격은 다른 절)",
+     "[C-b40127b8-0040-r004] 순위별 소득기준 100% 자격 요건 — 이 묶음은 가점이므로 별도 규칙 없음"
+    ]
+   }
+  },
+  {
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 11103,
+    "output_tokens": 10253
+   },
+   "request_id": "req_011CgUGxUyySP9hqa2MZKQuE",
+   "output": {
+    "rules": [
+     {
+      "key": "b07_recipient_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r001",
+       "C-b40127b8-0032",
+       "C-b40127b8-0031-r001",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "1",
+      "subject_label": "수급자 등 가점(가)",
+      "topic_code": "WELFARE_BASIC",
+      "household_scope_key": "parent_common",
+      "condition_json": "{\"any\":[{\"cmp\":\"==\",\"left\":{\"user\":\"is_basic_livelihood\"},\"right\":{\"const\":true}},{\"all\":[{\"quantify\":\"any\",\"scope\":\"parent_common\",\"where\":{\"cmp\":\"==\",\"left\":{\"member\":\"is_basic_livelihood\"},\"right\":{\"const\":true}}},{\"any\":[{\"cmp\":\"<\",\"left\":{\"date_diff\":{\"from\":{\"user\":\"birth_date\"},\"to\":{\"notice\":\"notice_date\"},\"unit\":\"years\"}},\"right\":{\"const\":30,\"unit\":\"years\"}},{\"quantify\":\"any\",\"scope\":\"parent_common\",\"where\":{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"is_basic_livelihood\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}]}}]}]}]}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "① 수급자 등 여부 가"
+     },
+     {
+      "key": "b07_single_parent_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r001"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "1",
+      "subject_label": "지원대상 한부모 가족 가점(나)",
+      "topic_code": "SINGLE_PARENT",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"==\",\"left\":{\"user\":\"single_parent_certified\"},\"right\":{\"const\":true}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "① 수급자 등 여부 나"
+     },
+     {
+      "key": "b07_parent_nohouse_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "부모 무주택 가점",
+      "topic_code": "HOUSING_PARENT",
+      "household_scope_key": "parent_housing",
+      "condition_json": "{\"quantify\":\"all\",\"scope\":\"parent_housing\",\"where\":{\"cmp\":\"==\",\"left\":{\"member\":\"owns_house\"},\"right\":{\"const\":false}}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "② 부모 무주택 여부"
+     },
+     {
+      "key": "b07_disabled_self_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r003"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "본인 장애인 가점(가)",
+      "topic_code": "DISABLED_SELF",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"==\",\"left\":{\"user\":\"is_disabled\"},\"right\":{\"const\":true}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "③ 장애 여부 가"
+     },
+     {
+      "key": "b07_disabled_parent_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r003",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "부모 장애인 가점(나)",
+      "topic_code": "DISABLED_PARENT",
+      "household_scope_key": "parent_common",
+      "condition_json": "{\"quantify\":\"any\",\"scope\":\"parent_common\",\"where\":{\"cmp\":\"==\",\"left\":{\"member\":\"is_disabled\"},\"right\":{\"const\":true}}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "1",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "③ 장애 여부 나"
+     },
+     {
+      "key": "b07_income50_rank2_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r004",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "2",
+      "subject_label": "소득 50% 이하 가점(2순위, 본인+부모)",
+      "topic_code": "INCOME_50_RANK2",
+      "household_scope_key": "rank2_income_scope",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"agg\":\"sum\",\"member\":\"monthly_income\",\"scope\":\"rank2_income_scope\"},\"right\":{\"lookup\":\"income_50pct\",\"key\":{\"household_size\":{\"derived\":\"household_size\",\"scope\":\"rank2_income_scope\"}}}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "NEEDS_REVIEW",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "④ 소득수준 50% 이하"
+     },
+     {
+      "key": "b07_income50_rank3_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r004",
+       "C-b40127b8-0031-r003",
+       "C-b40127b8-0032"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "RANK",
+      "scope_unit_value": "3",
+      "subject_label": "소득 50% 이하 가점(3순위, 본인)",
+      "topic_code": "INCOME_50_RANK3",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\"<=\",\"left\":{\"user\":\"monthly_income\"},\"right\":{\"lookup\":\"income_50pct\",\"key\":{\"household_size\":{\"const\":1}}}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "PUBLIC_RECORD",
+      "source_label": "④ 소득수준 50% 이하"
+     },
+     {
+      "key": "b07_subscription_24_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r005"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "청약저축 납입 24회 이상(가)",
+      "topic_code": "POINTS_SUBSCRIPTION_24",
+      "household_scope_key": "",
+      "condition_json": "{\"cmp\":\">=\",\"left\":{\"user\":\"subscription_payment_count\"},\"right\":{\"const\":24}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "3",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "USER_INPUT",
+      "source_label": "⑤ 납입횟수 가"
+     },
+     {
+      "key": "b07_subscription_12_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r005"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "청약저축 납입 12회 이상 24회 미만(나)",
+      "topic_code": "POINTS_SUBSCRIPTION_12",
+      "household_scope_key": "",
+      "condition_json": "{\"between\":{\"user\":\"subscription_payment_count\"},\"min\":{\"const\":12},\"max\":{\"const\":23}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "2",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "USER_INPUT",
+      "source_label": "⑤ 납입횟수 나"
+     },
+     {
+      "key": "b07_subscription_6_points",
+      "apply_track_label": "",
+      "evidence_clause_ids": [
+       "C-b40127b8-0039",
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r005"
+      ],
+      "stage": "SELECT",
+      "scope_unit_kind": "NONE",
+      "scope_unit_value": "",
+      "subject_label": "청약저축 납입 6회 이상 12회 미만(다)",
+      "topic_code": "POINTS_SUBSCRIPTION_6",
+      "household_scope_key": "",
+      "condition_json": "{\"between\":{\"user\":\"subscription_payment_count\"},\"min\":{\"const\":6},\"max\":{\"const\":11}}",
+      "base_date_json": "{\"notice\":\"notice_date\"}",
+      "effect_kind": "ADD_POINTS",
+      "effect_value": "1",
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "self_check_question": "",
+      "certainty": "CONFIRMED",
+      "conflict_group": "",
+      "fact_source": "USER_INPUT",
+      "source_label": "⑤ 납입횟수 다"
+     }
+    ],
+    "lookup_tables": [
+     {
+      "key": "income_50pct",
+      "table_kind": "INCOME_THRESHOLD",
+      "variant_code": "RANK_INCOME_50PCT",
+      "apply_track_label": "",
+      "source_clause_id": "C-b40127b8-0040",
+      "axes": [
+       {
+        "name": "household_size",
+        "values": [
+         "1",
+         "2",
+         "3"
+        ]
+       }
+      ],
+      "cells": [
+       {
+        "key": [
+         "1"
+        ],
+        "value": 2669354.0
+       },
+       {
+        "key": [
+         "2"
+        ],
+        "value": 3519762.0
+       },
+       {
+        "key": [
+         "3"
+        ],
+        "value": 4084215.0
+       }
+      ],
+      "unit": "KRW/month",
+      "origin": "IN_NOTICE",
+      "source_label": "④ 소득수준 해당순위 소득기준 50% 이하",
+      "evidence_clause_ids": [
+       "C-b40127b8-0040",
+       "C-b40127b8-0040-r004"
+      ]
+     }
+    ],
+    "household_scopes": [
+     {
+      "key": "rank2_income_scope",
+      "apply_track_label": "",
+      "item": "INCOME",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "SELF",
+        "condition_json": ""
+       },
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"parents_divorced\"},\"right\":{\"const\":false}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"lived_with_before_split\"},\"right\":{\"const\":true}}]}]}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}"
+       }
+      ],
+      "exceptions": [],
+      "source_label": "2순위 본인과 부모 소득 합산",
+      "evidence_clause_ids": [
+       "C-b40127b8-0040-r004",
+       "C-b40127b8-0031-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     },
+     {
+      "key": "parent_common",
+      "apply_track_label": "",
+      "item": "COMMON",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"parents_divorced\"},\"right\":{\"const\":false}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"lived_with_before_split\"},\"right\":{\"const\":true}}]}]}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}"
+       }
+      ],
+      "exceptions": [],
+      "source_label": "부모 범위(수급자·장애 가점)",
+      "evidence_clause_ids": [
+       "C-b40127b8-0040-r001",
+       "C-b40127b8-0040-r003",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     },
+     {
+      "key": "parent_housing",
+      "apply_track_label": "",
+      "item": "HOUSING",
+      "applies_when_json": "",
+      "members": [
+       {
+        "relation": "PARENT",
+        "condition_json": "{\"all\":[{\"cmp\":\"==\",\"left\":{\"member\":\"alive\"},\"right\":{\"const\":true}},{\"any\":[{\"cmp\":\"==\",\"left\":{\"member\":\"parents_divorced\"},\"right\":{\"const\":false}},{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}},{\"cmp\":\"==\",\"left\":{\"member\":\"lived_with_before_split\"},\"right\":{\"const\":true}}]}]}"
+       },
+       {
+        "relation": "STEP_PARENT",
+        "condition_json": "{\"cmp\":\"==\",\"left\":{\"member\":\"same_registry\"},\"right\":{\"const\":true}}"
+       }
+      ],
+      "exceptions": [],
+      "source_label": "부모 범위(무주택 가점)",
+      "evidence_clause_ids": [
+       "C-b40127b8-0040-r002",
+       "C-b40127b8-0032",
+       "C-52279bd5-0003",
+       "C-52279bd5-0004",
+       "C-52279bd5-0005",
+       "C-52279bd5-0005-r001",
+       "C-52279bd5-0005-r002",
+       "C-52279bd5-0005-r003",
+       "C-52279bd5-0005-r004",
+       "C-52279bd5-0005-r005",
+       "C-52279bd5-0005-r006",
+       "C-52279bd5-0005-r007",
+       "C-52279bd5-0005-r008"
+      ]
+     }
+    ],
+    "unextracted": [
+     "[C-b40127b8-0038] 동일 순위 내 경합 시 우선순위 결정방법 제목 — 데이터(230)",
+     "[C-b40127b8-0039] 총점 높은 순 선정, 동일 점수 시 각 호 순서, 경합 시 추첨 — 데이터(230)",
+     "[C-b40127b8-0041] 증빙서류 미제출 시 순위 및 가점 인정 불가 — 데이터(230)",
+     "[C-b40127b8-0030] 소득·자산 기준 절 제목 — 데이터(230)",
+     "[C-b40127b8-0032] 신청 후 순위 변경 불가, 2순위 신청 시 부모 인적사항 필수 기입 — 데이터(230)",
+     "[C-52279bd5-0005-r006] 부모 이혼 후 사망 시 부모 없는 것으로 간주, [C-52279bd5-0005-r008] 부모 비혼 시 혼인·이혼 내역 확인 불가인 경우 이혼 기준 적용 — 부모 이혼·비혼 판단 컬럼이 일부 없어 부모 범위 근사 표현"
+    ]
+   }
+  }
+ ]
+}

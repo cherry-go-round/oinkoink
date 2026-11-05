@@ -1,0 +1,51 @@
+// 인증 API(백엔드 domain/member AuthApi). 경로 앞의 `/api`는 기본 주소에 들어 있다.
+// mock 모드면 client가 api/mocks의 응답을 돌려준다(로그인은 인가 코드 자리의 목 시나리오 이름으로 고른다).
+
+import { requestApi, requestApiWithoutData } from '@/api/client';
+
+import type {
+  KakaoAuthorizeUrlResponse,
+  KakaoLoginRequest,
+  KakaoLoginResponse,
+  PasswordLoginRequest,
+  PasswordLoginResponse,
+  SignupRequest,
+  TokenResponse,
+} from './types';
+
+/** 카카오 로그인(인가) 화면 주소를 받는다. REST API 키·Redirect URI는 서버가 넣는다. */
+export async function getKakaoAuthorizeUrl(): Promise<string> {
+  const response = await requestApi<KakaoAuthorizeUrlResponse>('GET', '/auth/kakao/authorize-url');
+  return response.url;
+}
+
+/** 카카오 인가 코드로 로그인한다. 신규 회원이면 가입용 토큰을 받는다. */
+export function loginWithKakao(request: KakaoLoginRequest): Promise<KakaoLoginResponse> {
+  return requestApi<KakaoLoginResponse>('POST', '/auth/kakao/login', { body: request });
+}
+
+/** 시연용 테스트 계정의 아이디·비밀번호로 로그인한다. 틀리면 401(LOGIN_FAILED). */
+export function loginWithPassword(request: PasswordLoginRequest): Promise<PasswordLoginResponse> {
+  return requestApi<PasswordLoginResponse>('POST', '/auth/login', { body: request });
+}
+
+/** Refresh 토큰으로 Access·Refresh 토큰을 다시 받는다(회전). */
+export function refreshTokens(refreshToken: string): Promise<TokenResponse> {
+  return requestApi<TokenResponse>('POST', '/auth/token/refresh', { body: { refreshToken } });
+}
+
+/** 이 기기의 Refresh 토큰을 폐기한다. 이미 없거나 폐기된 토큰이어도 성공한다. */
+export function logout(refreshToken: string): Promise<void> {
+  return requestApiWithoutData('POST', '/auth/logout', { body: { refreshToken } });
+}
+
+/** 약관 동의와 가입용 토큰으로 가입한다. 같은 카카오 계정이 이미 회원이면 그 회원의 토큰을 받는다. */
+export function signup(request: SignupRequest): Promise<TokenResponse> {
+  return requestApi<TokenResponse>('POST', '/auth/signup', { body: request });
+}
+
+/** 온보딩을 마쳤는지(U3 내 프로필의 onboardingCompleted). 앱을 다시 켤 때 온보딩으로 이어 보낼지 정한다. */
+export async function getOnboardingCompleted(): Promise<boolean> {
+  const profile = await requestApi<{ onboardingCompleted: boolean }>('GET', '/members/me/profile');
+  return profile.onboardingCompleted;
+}

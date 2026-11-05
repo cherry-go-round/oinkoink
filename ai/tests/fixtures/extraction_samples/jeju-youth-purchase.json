@@ -1,0 +1,2059 @@
+{
+  "notice_version": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "notice_id": "N-M08",
+      "version_no": 1,
+      "is_current": true,
+      "agency": "LH",
+      "source_notice_ids": [
+        "2015122300020842"
+      ],
+      "source_post_key": "LH:2015122300020842",
+      "post_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020842",
+      "post_status": "ACTIVE",
+      "grouping_basis": "NONE",
+      "title": "[제주지역본부-제주시] 청년 매입임대주택 예비입주자 모집 공고",
+      "supply_frame": "UNIT",
+      "house_fixing": "AFTER_RANK",
+      "legal_type": "PURCHASE",
+      "product_key": "LH|PURCHASE|청년매입임대",
+      "doc_table_status": "PRESENT",
+      "notice_date": "2026-10-02",
+      "notice_date_certainty": "CONFIRMED",
+      "collect_status": "COMPLETE",
+      "processing_status": "COMPLETE",
+      "is_revision": false,
+      "schema_version": "1.5",
+      "rule_revision": 0
+    }
+  ],
+  "document": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "document_kind": "NOTICE",
+      "file_format": "PDF",
+      "source_label": "20260930(제주지역본부-제주시)청년매입임대주택예비입주자모집공고문_MyMy서비스_260918(제주시-23호).pdf",
+      "source_category_label": "공고문(PDF)",
+      "source_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020842",
+      "s3_key": "sample/LH/2015122300020842/notice.pdf",
+      "content_hash": "b40127b8ea0f0d07bff154ad8c1ea41b3496fa59c449278bafe0e471aceae740",
+      "page_count": 29,
+      "parse_result_s3_key": "sample/LH/2015122300020842/notice.upstage.json",
+      "collected_at": "2026-10-26T10:55:00+09:00"
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "document_id": "DOC-52279bd57fac9b00",
+      "document_kind": "QNA",
+      "file_format": "HWPX",
+      "source_label": "20260930청년매입임대주택QnA260918(제주시-23호).hwpx",
+      "source_category_label": "기타 첨부파일",
+      "source_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020842",
+      "s3_key": "sample/LH/2015122300020842/qna.hwpx",
+      "content_hash": "52279bd57fac9b009ec67774aabccc643d4ddd7b5f7859a32fd79f5aaaf8ccf3",
+      "parse_result_s3_key": "sample/LH/2015122300020842/qna.upstage.json",
+      "collected_at": "2026-10-26T10:55:00+09:00"
+    }
+  ],
+  "clause": [
+    {
+      "clause_id": "C-b40127b8-0025",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 2,
+      "bbox": [
+        0.0726,
+        0.1452,
+        0.7419,
+        0.1633
+      ],
+      "text": "• 공고일 현재 무주택자인 미혼 청년으로서 소득 및 자산 기준을 충족하는,",
+      "section_path": [
+        "2 입주자격 및 입주자 선정기준",
+        "■ 입주자격"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "228e18562f42368b",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0026",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 2,
+      "bbox": [
+        0.0831,
+        0.1652,
+        0.8495,
+        0.2242
+      ],
+      "text": "① 19세 이상 39세 이하인 사람 (1986.10.03. ~ 2007.10.02. 출생자)\n② 대학교 재학생(입학·복학 예정자 포함)\n③ 취업준비생 (고등학교·대학교 등을 졸업·중퇴 후 2년 이내인 사람으로서 미취업자)",
+      "section_path": [
+        "2 입주자격 및 입주자 선정기준",
+        "■ 입주자격"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "fc2539ba13353772",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0008",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 0,
+      "bbox": [
+        0.0749,
+        0.5138,
+        0.9315,
+        0.7629
+      ],
+      "text": "• (모집단위) 신청은 시·군·구 내 주택군을 모집단위로 하고, 여러 개의 모집단위가 있는 경우 그중\n한 개의 모집단위를 선택하여 신청합니다.\n• (모집인원) 예비입주자 모집인원은 공급대상 주택의 5배수입니다.(지역, 주택군에 따라 조정 가능)\n• (공급방법) 모집단위별 예비입주자 순번(주택을 지정할 수 있는 순번) 발표 후 해당 모집단위 내 공급\n가능한 주택을 개방하고 순번에 따라 희망하는 주택을 지정하여 계약 체결하는 방식으로 공급합니다.\n• (예비입주자 자격) 예비입주자 자격은 모집단위별 예비입주자 순번 발표일로부터 60일간 유지되며,\n60일이 경과한 다음 날 예비입주자 지위가 소멸됩니다.\n• (입주지정기간) 계약체결 후 60일 이내에 입주를 완료하여야 합니다. 단, 일부 주택(100세대 이상\n공동주택)의 경우 입주지정기간이 계약체결일로부터 1개월 후로 부여될 수 있습니다.\n• (가전제품 등 비치) 냉장고, 전자레인지, 책걸상 등이 비치되어 있습니다. (주택별 여건에 따라 비치되는\n품목은 변경될 수 있습니다.)\n• (신청유의) 신청 내용이 사실과 다를 경우 부적격 처리, 당첨 취소 등 불이익이 있을 수 있으며,\n이로 인한 책임은 신청자 본인에게 있음을 유의하시어 공고문을 반드시 숙지하신 후 정확하게\n신청하여 주시기 바랍니다.",
+      "section_path": [],
+      "clause_kind": "GUIDE",
+      "topic": "모집단위",
+      "text_hash": "bc90a83835918ef5",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0016",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 1,
+      "bbox": [
+        0.0552,
+        0.1625,
+        0.3918,
+        0.1815
+      ],
+      "text": "■ 공급대상 주택 : 총 23호(제주시)",
+      "section_path": [
+        "1 공급개요",
+        "■ 공급대상 주택 : 총 23호(제주시)"
+      ],
+      "clause_kind": "DATA",
+      "topic": "공급호수",
+      "text_hash": "6fd14847d8a637d1",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0029",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 2,
+      "bbox": [
+        0.0579,
+        0.3254,
+        0.9449,
+        0.6557
+      ],
+      "text": "| 순위 | 순위 | 자격요건 |\n| --- | --- | --- |\n| 1순위 | 수급자 가구 | 「국민기초생활보장법」 제7조에 따른 생계·의료·주거급여 중 어느 하나에 해당 하는 급여를 받는 수급자 가구 * 신청자 본인이 수급자가 아닌 경우, 수급자인 부모와 동일 주민등록표에 등재되어 있어야 하며, 30세 미만인 경우에 한하여 수급자인 부모와 분리 거주 시에도 신청 가능 ** 시설에서 급여를 실시하는 보장시설 수급자도 신청 가능 |\n| 1순위 | 지원대상 한부모가족 | 「한부모가족 지원법 시행규칙」 제3조에 따라 여성가족부장관이 정하는 기준에 해당하는 한부모가족 * 신청자 본인이 한부모가족 지원대상자에 해당되어야 하며, 본인 이름으로 한부모가족 증명서 발급이 가능한 경우 신청 가능 |\n| 1순위 | 차상위계층 가구 | 「국민기초생활보장법」 제2조 제10호에 해당하는 차상위계층 가구 * 신청자 본인이 차상위계층이 아닌 경우, 차상위계층인 부모와 동일 주민등록표에 등재되어 있어야 하며, 30세 미만인 경우에 한하여 차상위계층인 부모와 분리 거주 시에도 신청 가능 |\n| 2순위 | 2순위 | 본인과 부모의 월평균 소득이 전년도 도시근로자 가구원수별 가구당 월평균소득의 100% 이하이고, 본인과 부모의 자산이 국민임대주택 자산기준을 충족하는 자 |\n| 3순위 | 3순위 | 본인의 월평균 소득이 전년도 도시근로자 1인 가구 월평균소득 100% 이하이고, 행복주택(청년) 자산기준을 충족하는 자 |\n",
+      "section_path": [
+        "2 입주자격 및 입주자 선정기준",
+        "■ 입주순위"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "6d0e8997a79a307f",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0032",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 2,
+      "bbox": [
+        0.0615,
+        0.8777,
+        0.9435,
+        0.933
+      ],
+      "text": "* 1인가구는 20%p, 2인가구는 10%p 가산 적용한 금액입니다.\n* 입주자격 검증 시 부모의 범위는 입주자모집공고문에 함께 첨부된 Q&A Ⅰ-1 참조하시기 바랍니다.\n* 신청 후 순위 변경은 불가하므로 신청 시 유의하시기 바랍니다. (2순위 신청 시 부모 인적사항 필수 기입)",
+      "section_path": [
+        "2 입주자격 및 입주자 선정기준",
+        "■ 소득 · 자산 기준"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "4d4c513fa74b64b7",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-52279bd5-0005",
+      "document_id": "DOC-52279bd57fac9b00",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 0,
+      "bbox": [
+        0.1065,
+        0.3007,
+        0.894,
+        0.7194
+      ],
+      "text": "| 구분 | 검증대상 부모 범위 | 비고 |\n| --- | --- | --- |\n| 부모 모두 계신 경우 | - 본인과 부모의 세대분리 여부와 상관없이 부모 모두 포함 |  |\n| 부 사망 | - 모 (세대분리 여부와 상관없이 포함) |  |\n| 모 사망 | - 부 (세대분리 여부와 상관없이 포함) |  |\n| 부모 사망 | - 없음 | 부모 무주택 |\n| 부모 이혼 | - 신청인 주민등록등본에 같이 등재되어 있는 부 또는 모 - 부모 모두 본인과 세대 분리된 경우에는 세대 분리 직전 함께 거주하던 부 또는 모 - 이혼 후에도 부모가 동일 세대를 유지하고 있을 시 부모 모두 검증 | 주민등록초본으로 최근에 함께 거주한 부모로 판단 |\n| 부모 이혼 후 사망 | - 부모 이혼 기준에 해당되는 부 또는 모 * 부모 이혼 기준에 해당되는 부 또는 모가 사망한 경우 부모가 없는 경우로 간주 | 부모 무주택 |\n| 부모 이혼(사망) 후 재혼 | - 부모 이혼 기준에 해당되는 부 또는 모와 계모 또는 계부 (계모 또는 계부는 신청자의 주민등록등본에 같이 등재되어 있는 경우에 한함) |  |\n| 부모 비혼 | - ‘부모 이혼’ 기준을 적용 (부모 혼인관계증명서와 제적등본에 부모의 혼인 및 이혼내역이 확인되지 않는 경우에 한함) | 가족관계증명서 상 부모 존재하지만 비혼인 경우 |\n",
+      "section_path": [
+        "1 청년 매입임대주택 신청 관련 부모 범위는?"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "부모 범위(Q&A Ⅰ-1)",
+      "text_hash": "246929bca841ccbc",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0031",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 2,
+      "bbox": [
+        0.058,
+        0.6997,
+        0.944,
+        0.8734
+      ],
+      "text": "| 순위 | 소득기준 | 자산기준 |\n| --- | --- | --- |\n| 1순위 | 수급자 등 자격 확인 | 수급자 등 자격 확인 |\n| 2순위 | 본인과 부모의 월평균소득이 전년도 도시근로자 가구원수별 가구당 월평균소득의 100% 이하 - (1인) 4,576,036원, (2인) 6,452,897원, (3인) 8,168,429원 | 국민임대주택 자산기준 충족 - 총자산 34,500만원 이하, 자동차 4,542만원 이하 |\n| 3순위 | 본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하 - (1인) 4,576,036원 | 행복주택(청년) 자산기준 충족 - 총자산 25,100만원 이하, 자동차 4,542만원 이하 |\n",
+      "section_path": [
+        "2 입주자격 및 입주자 선정기준",
+        "■ 소득 · 자산 기준"
+      ],
+      "clause_kind": "DATA",
+      "topic": "소득·자산 기준표",
+      "text_hash": "2c9b7c9a8801d97f",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0040",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 3,
+      "bbox": [
+        0.0576,
+        0.5475,
+        0.9403,
+        0.9176
+      ],
+      "text": "| 평가항목 | 평가요소 | 배점 |\n| --- | --- | --- |\n| ① 수급자 등 여부 * 1순위 자격 경합 시에만 적용 ** 시설에서 급여를 실시하는 보장시설 수급자 포함 | 가. 생계급여, 의료급여, 주거급여, 교육급여 수급자 중 하나에 해당하는 자 * 신청자 본인이 수급자가 아닌 경우에는 수급자인 부모와 동일 주민등록표에 등재되어 있거나 30세 미만인 경우에만 인정 나. 지원대상 한부모 가족 * 신청자 본인이 한부모가족 지원대상에 해당되어야 함 | 3점 3점 |\n| ② 부모 무주택 여부 | 부모 무주택 | 2점 |\n| ③ 장애 여부 | 가. 본인이 장애인인 경우 나. 부모가 장애인인 경우 | 2점 1점 |\n| ④ 소득수준이 소득기준 50% 이하 여부 * 2순위 또는 3순위 자격 경합 시에만 적용 * 2순위는 본인과 부모 소득 합산 기준, 3순위는 본인 소득 기준 | 소득수준이 해당순위 소득기준 50% 이하인 경우 - (1인) 2,669,354원, (2인) 3,519,762원, (3인) 4,084,215원 | 3점 |\n| ⑤ 청약저축 또는 주택청약종합저축 납입횟수 * 신청자 명의 통장의 인정회차 기준 | 가. 24회 이상 나. 12회 이상 24회 미만 다. 6회 이상 12회 미만 | 3점 2점 1점 |\n",
+      "section_path": [
+        "2 입주자격 및 입주자 선정기준",
+        "■ 동일 순위 내 경합 시 우선순위 결정방법"
+      ],
+      "clause_kind": "DATA",
+      "topic": "배점",
+      "text_hash": "94a73e4f149246a6",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0001",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 0,
+      "bbox": [
+        0.0757,
+        0.3309,
+        0.8853,
+        0.445
+      ],
+      "text": "• (기준일) 모집공고일은 2026.10.02(금)이며, 이는 입주자격 판단 기준일이 됩니다.\n• (중복신청 불가) 1인 1주택 신청하여야 하며, 중복 신청하는 경우 전부 무효처리됩니다.\n본 공고에 따라 신청하여 서류제출까지 완료한 경우, 예비입주자 순번 발표 시까지 동일 유형\n타 매입임대주택(청년, 신혼.신생아가구Ⅰ, Ⅱ, 든든전세) 공고의 신청이 불가합니다.\n(선정자는 계약체결 또는 예비자 지위 종료 후 / 미 선정자는 발표 후 신청 가능합니다.)",
+      "section_path": [],
+      "clause_kind": "DATA",
+      "topic": "기준일·중복신청",
+      "text_hash": "948eb1747b0e2e22",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0027",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 2,
+      "bbox": [
+        0.0721,
+        0.2319,
+        0.8291,
+        0.2862
+      ],
+      "text": "* ①에 해당되지 않는 사람만 ② 또는 ③으로 신청\n* 외국인은 신청 불가하며, 재외국민 거주자(재외국민 주민등록신고자)에 한하여 신청 가능\n* 부모가 주택을 소유한 경우에도 신청 가능",
+      "section_path": [
+        "2 입주자격 및 입주자 선정기준",
+        "■ 입주자격"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "81811b5bc883c219",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0044",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 4,
+      "bbox": [
+        0.0578,
+        0.1191,
+        0.94,
+        0.8923
+      ],
+      "text": "| 공급단계 | 일정 | 내용 |\n| --- | --- | --- |\n| 청약신청 | 10.14(수) ~ 10.15(목) (10:00~16:00) | • 청년 매입임대는 인터넷(https://apply.lh.or.kr) 또는 모바일 앱(LH청약플러스)으로 신청 가능합니다. * LH청약플러스→청약→임대주택→청약신청→매입임대/전세임대 • 공고내용을 숙지하신 후 신청자격, 소득 등 입력사항에 대하여 본인이 해당서류를 확인하시고 신청하시기 바랍니다. * 국세청 홈택스에서 소득조회 가능 (위임장 첨부 시 가족의 소득조회 가능) • 청약신청 기간 중 24시간 신청이 가능합니다. (단, 시작일과 마감일 제외) • 청약 시에는, 공동인증서(개인용) 또는 민간인증서(금융인증서, 네이버인증서, 토스인 증서, KB국민인증서 등) 발급을 신청접수 이전까지 미리 완료하여야 합니다. |\n| 서류제출 대상자 발표 | 10.19(월) (16:00 이후) | • LH청약플러스→청약→청약결과 확인→서류제출대상자 명단에서 확인 가능합니다. |\n| 대상자 서류제출 | 10.27(화) ~ 10.28(수) (10:00~16:00) | • 대상자로 선정되신 분은 서류제출 기한 내 해당 서류를 제출하여야 하며, 미제출 시 당첨자 및 예비입주자 선정에서 제외됩니다. • 지역본부에 따라 제출방법(온라인, 방문 제출)이 상이하오니, 서류제출 대상자 발표 시 별도 안내사항을 반드시 확인하시기 바랍니다. [ 온라인 방식 ] 으로 안내 받았을 시 : 시작일과 마감일 제외하고, 제출기간 중 24시간 제출이 가능합니다. (LH청약플러스→고객서비스→온라인 신청→온라인서류제출) |\n| 자격검증 및 소명안내 | 개별 안내 (예비자 순번 발표 전) | • 신청자격별 무주택, 소득, 자산기준 등을 충족하여야 하며 국토교통부 주택소유확인시 스템을 통하여 신청자의 주택소유 여부를 조회하고, 보건복지부 사회보장정보시스템을 통하여 본인+부모(또는 본인)의 소득을 조회하여 입주자격 충족 여부를 검증한 후 예비 입주자로 선정합니다. • 주택, 소득 등 전산검색 결과 부적격자로 판명된 자가 통보내용이 사실과 다르거나 이의가 있을 경우에는 소명기간 내에 객관적인 증명서류를 제출하여야 하며, 기한 내에 증명서류를 제출하지 아니한 자는 부적격 사유에 대하여 이의가 없는 것으로 간주되어 예비입주자 선정에서 제외됩니다. |\n| 예비자 순번 발표 | 12.14(월) (16:00 이후) | • 예비입주자 순번은 LH청약플러스→청약→청약결과확인→당첨/낙찰자조회에서 확인 가능하고 ARS(1661-7700)로도 확인할 수 있습니다. |\n| 계약체결 | 개별 안내 | • 예비입주자 순번 발표 후 선택 가능한 주택 및 주택열람에 관한 계약체결 안내문을 순차적으로 발송할 예정입니다. • 예비입주자 순번 발표 후 해당 동(건물)의 공급가능한 주택을 개방하고 순번에 따라 희망하는 주택을 지정하여 계약체결하는 방식으로 진행됩니다. * 단, 지역본부 사정에 따라 주택 개방이 불가할 수 있습니다. • 입주는 계약체결일로부터 60일 이내에 완료하여야 합니다. |\n",
+      "section_path": [
+        "3 공급일정 및 신청방법 등"
+      ],
+      "clause_kind": "DATA",
+      "topic": "일정",
+      "text_hash": "d9410c0b5b99f945",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-52279bd5-0007",
+      "document_id": "DOC-52279bd57fac9b00",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 0,
+      "bbox": [
+        0.1065,
+        0.7877,
+        0.9097,
+        0.9211
+      ],
+      "text": "ㅇ 「국민기초생활보장법 시행령」 제2조에 의거하여 신청자가 수급자*인 부모와\n동일 주민등록표에 등재되어 있거나 30세 미만(미혼)인 경우 1순위에 해당\n됩니다. (* 차상위계층도 동일)\n따라서 신청자가 수급자인 부모와 동일 주민등록표에 등재되어 있지 않은\n경우로서 30세 이상인 경우에는 부모가 수급자라 하더라도 1순위로 신청\n할 수 없습니다.",
+      "section_path": [
+        "1 청년 매입임대주택 신청 관련 부모 범위는?"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "fa9ea2a664b5ee30",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-52279bd5-0012",
+      "document_id": "DOC-52279bd57fac9b00",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 1,
+      "bbox": [
+        0.1055,
+        0.2382,
+        0.9078,
+        0.3062
+      ],
+      "text": "ㅇ 신청자 본인이 「한부모가족지원법」 제4조 및 제5조에 따른 한부모가족\n지원대상자여야 1순위로 신청이 가능합니다. 다만, 본인 이름으로 한부모\n가족 증명서 발급이 가능하면 1순위로 신청 가능합니다.",
+      "section_path": [
+        "1 청년 매입임대주택 신청 관련 부모 범위는?"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "07d0bcc4a8b35a03",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0036",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 3,
+      "bbox": [
+        0.058,
+        0.163,
+        0.9444,
+        0.3966
+      ],
+      "text": "| 구분 | 구분 | 산정방법 |\n| --- | --- | --- |\n| 소득 | 소득 | • 근로소득(상시, 일용, 자활, 공공일자리), 사업소득(도·소매업, 제조업, 농업 등), 재산소득(임대, 이자, 배당 등), 기타소득(국민연금, 퇴직연금, 실업급여 등) |\n| 총자산 | 부동산 | • 토지(공시지가), 건축물(공시가격) |\n| 총자산 | 자동차 | • 소득·자산 검증대상 가구원이 보유한 모든 자동차가액의 합산금액 |\n| 총자산 | 금융자산 | • 보통예금, 정기예금, 주식, 채권, 연금저축, 보험증권, 연금보험 등 |\n| 총자산 | 기타자산 | • 항공기, 선박, 주택·상가 임차보증금, 입목, 어업권, 회원권 등 |\n| 총자산 | 부채 | • 대출금, 임대보증금 |\n| 자동차 | 자동차 | • 소득·자산 검증대상 가구원이 보유하고 있는 자동차 중 가장 높은 차량가액 기준 |\n",
+      "section_path": [
+        "2 입주자격 및 입주자 선정기준",
+        "■ 소득 · 자산 산정방법"
+      ],
+      "clause_kind": "DATA",
+      "topic": "소득·자산 산정방법",
+      "text_hash": "1483989065c8fdbb",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0039",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 3,
+      "bbox": [
+        0.0694,
+        0.4747,
+        0.9385,
+        0.538
+      ],
+      "text": "• 아래의 배점을 합산하여 총점이 높은 순으로 입주대상자를 선정하되, 동일 점수인 경우\n다음 각 호의 순서에 따라 점수가 높은 순으로 입주대상자 선정(경합 발생 시 추첨으로\n우선순위 결정)",
+      "section_path": [
+        "2 입주자격 및 입주자 선정기준",
+        "■ 동일 순위 내 경합 시 우선순위 결정방법"
+      ],
+      "clause_kind": "GUIDE",
+      "topic": "경합 시 선정",
+      "text_hash": "ec0c77c4c6acbda6",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0061",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 7,
+      "bbox": [
+        0.0577,
+        0.468,
+        0.9402,
+        0.9454
+      ],
+      "text": "| 제출서류 | 내용 | MyMy 서비스 이용 | 발급처 |\n| --- | --- | --- | --- |\n| 부모 주민등록표등본 | • 신청자의 등본상 부모 모두 또는 부모 중 일방이 세대 분리된 경우 세대 분리된 부모의 주민등록표등본 제출 | X | 행정복지센터 |\n| 부 또는 모 혼인관계증명서 | • 부모 이혼 시에 한하여 제출 * (주의) 반드시 혼인관계증명서(상세)로 제출 * 혼인관계증명서 상 혼인내역 확인 불가 시 제적등본 제출 | X | 행정복지센터 |\n| 신청자, 부모 주민등록표초본 | • 이혼한 부모가 신청자의 주민등록표등본에 모두 미등재된 경우에 한해 신청자, 부모 모두의 초본 제출 * (주의) 과거 주소변동사항, 세대주 성명 및 관계 등이 전부 표기되도록 발급 * (주의) 신청자에 한하여 주민등록초본 MyMy서비스 이용 가능 | O (신청자만 가능) | 행정복지센터 |\n| 장애인 가구 | • 본인 또는 부모의 장애인증명서 또는 장애인등록증 사본 | O | 행정복지센터 |\n| 청약통장 순위(가입) 확인서 | • 청약저축 또는 주택청약종합저축 가입자 제출 • 가입은행 및 한국부동산원 청약홈(https://www.applyhome.co.kr)에서 발급 가능 (청약자격확인 - 청약통장순위확인서발급 - [기타임대주택용]맞춤형임대주택 순위확인서) ※ 발급기준일(모집공고일) : 2026.10.02 ※ 발급 관리번호 : 2026980215 • 주택청약종합저축 전환 신청자는 입주자모집공고일 전일까지 주택종합청약저축으로 전환가입이 완료되어야 해당 배점으로 청약 신청이 가능합니다. | X | 가입은행, 청약홈 |\n",
+      "section_path": [
+        "4 서류제출 대상자 접수서류 안내",
+        "■ 기타 제출서류 (아래 표에 해당하는 자만 제출)"
+      ],
+      "clause_kind": "DATA",
+      "topic": "서류",
+      "text_hash": "8be2075d69adcede",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0020",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 1,
+      "bbox": [
+        0.0585,
+        0.3849,
+        0.9309,
+        0.7391
+      ],
+      "text": "| 구분 | 내용 |\n| --- | --- |\n| 임대기간 | • 2년, 재계약 4회 가능(자격 충족 시 최장 10년 거주) - 입주 후 혼인한 경우 재계약 5회 추가연장 가능(자격 충족 시 최장 20년 거주) |\n| 임대조건 | • 시중 시세 40∼50% 수준의 임대료 및 임대보증금으로 입주 순위에 따라 차등 • 공급대상 주택별 임대조건은 첨부 “주택내역” 참조 <table><thead><tr><td>구분</td><td>1순위</td><td>2 · 3순위</td></tr></thead><tbody><tr><td>임대조건</td><td>시중 시세의 40% (임대보증금 100만원)</td><td>시중 시세의 50% (임대보증금 200만원)</td></tr></tbody></table> |\n| 임대보증금- 월임대료 전환 | • 임대보증금을 10만원 단위로 증액하여 월임대료를 낮출 수 있음 - (전환한도) 기본 월임대료의 최대 60%를 보증금으로 전환 가능 (단, 월임대료는 주택별 월임대료 하한기준액 이하로 낮아질 수 없음) - (증액 전환이율) 연 6% - (계산방법) 임대보증금 증액분 × 6% ÷ 12개월 = 월임대료 감소분 ☞ (예시) 임대보증금을 300만원 추가 납부할 경우 월임대료 15,000원 감소 |\n",
+      "section_path": [
+        "1 공급개요",
+        "■ 임대기간 및 임대조건"
+      ],
+      "clause_kind": "DATA",
+      "topic": "임대조건",
+      "text_hash": "60496a5e576fcb56",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0054",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 6,
+      "bbox": [
+        0.0578,
+        0.0892,
+        0.94,
+        0.4747
+      ],
+      "text": "| 제출서류 | 내용 | MyMy 서비스 이용 | 발급처 |\n| --- | --- | --- | --- |\n| 주민등록표등본 | • 신청자 본인의 주민등록표등본 제출 * (주의) 세대구성원과 세대주와의 관계, 전입일/변동일 사유, 세대 구성 사유, 세대구성원 이름 등이 전부 표기되도록 발급 • 신청자 본인의 주민등록이 거주불명·말소인 경우 신청 불가 | O | 행정복지센터 |\n| 가족관계증명서 | • 신청자 본인의 가족관계증명서 제출 (상세발급) | O | 행정복지센터 |\n| 개인정보 수집 · 이용 및 제3자 제공 동의서 | • (동의방법) 동의서 내용을 확인하고 아래 순위별 검증대상 전원이 서명 * (주의) 모든 동의란에 체크 필요 • (1순위‧3순위) 본인 또는 본인과 부모 서명(아래 참조) * 부모 무주택 배점 신청 또는 부모 관련 서류 제출 시 본인과 부모 서명, 그 외 본인 서명 (2순위) 본인과 부모 서명 | O | 신청자 작성 [양식 첨부] |\n| 본인 행정정보 제공요구서 (선택사항) | • (제출대상) 공공 마이데이터를 활용하여 서류를 제출을 희망하는 자(=MyMy서비스 이용 희망자) • (제출방법) 온라인(청약플러스) / 오프라인 두가지 방식 모두 가능 ※ (주의) 세대원은 전원이 본인 행정정보 제공 요구서를 제출 하는 경우(=공공마이데이터 활용 동의)에만 공공 마이데이터를 활용할 수 있습니다. | O | 신청자 작성 [양식 첨부] |\n",
+      "section_path": [
+        "4 서류제출 대상자 접수서류 안내",
+        "■ 공통 제출서류"
+      ],
+      "clause_kind": "DATA",
+      "topic": "서류",
+      "text_hash": "92abb4a8c604963b",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-b40127b8-0048",
+      "document_id": "DOC-b40127b8ea0f0d07",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 5,
+      "bbox": [
+        0.0731,
+        0.1228,
+        0.7849,
+        0.1386
+      ],
+      "text": "• 공고일(2026.10.02) 이후 발급한 서류만 인정되며, 제출하신 서류는 반환하지 않습니다.",
+      "section_path": [
+        "4 서류제출 대상자 접수서류 안내"
+      ],
+      "clause_kind": "DATA",
+      "topic": "서류 발급 기준일",
+      "text_hash": "5fc45cd49bdfccea",
+      "rule_revision": 0
+    }
+  ],
+  "apply_track": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "apply_track_id": "AT-M08-youth-general",
+      "applicant_type": "YOUTH",
+      "supply_class": "GENERAL",
+      "criteria_group": "DEFAULT",
+      "apply_unit": "RECRUIT_UNIT",
+      "source_label": "청년(19~39세)·대학생·취업준비생",
+      "natural_key": "YOUTH|GENERAL|DEFAULT",
+      "evidence_clause_ids": [
+        "C-b40127b8-0025",
+        "C-b40127b8-0026"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "recruit_group": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "recruit_group_id": "RG-M08-1",
+      "name": "전체",
+      "display_order": 1,
+      "evidence_clause_ids": [
+        "C-b40127b8-0016"
+      ],
+      "natural_key": "전체",
+      "rule_revision": 0
+    }
+  ],
+  "recruit_unit": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "recruit_group_id": "RG-M08-1",
+      "recruit_unit_id": "RU-M08-jeju-si",
+      "unit_kind": "HOUSE_GROUP",
+      "name": "제주시",
+      "sido": "제주특별자치도",
+      "sigungu": "제주시",
+      "criteria_group": "DEFAULT",
+      "natural_key": "제주시|제주시",
+      "evidence_clause_ids": [
+        "C-b40127b8-0008",
+        "C-b40127b8-0016"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "supply_allocation": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "supply_allocation_id": "SA-M08-jeju-si",
+      "recruit_unit_id": "RU-M08-jeju-si",
+      "house_type": "전체(주택내역 참조)",
+      "apply_track_id": "AT-M08-youth-general",
+      "units": 23,
+      "evidence_clause_ids": [
+        "C-b40127b8-0016"
+      ],
+      "natural_key": "제주시|제주시|전체|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    }
+  ],
+  "rule": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-01",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0001",
+        "C-b40127b8-0025",
+        "C-b40127b8-0027",
+        "C-b40127b8-0044"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "owns_house_self"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
+      "source_label": "공고일 현재 무주택자(부모가 주택을 소유해도 신청 가능)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|HOUSING",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-02",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0001",
+        "C-b40127b8-0025"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "is_married"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 2,
+      "source_label": "미혼",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|MARITAL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-03",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0026",
+        "C-b40127b8-0027"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "any": [
+          {
+            "between": {
+              "user": "birth_date"
+            },
+            "min": {
+              "const": "1986-10-03"
+            },
+            "max": {
+              "const": "2007-10-02"
+            }
+          },
+          {
+            "cmp": "==",
+            "left": {
+              "user": "study_work_status"
+            },
+            "right": {
+              "const": "UNIVERSITY"
+            }
+          },
+          {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "study_work_status"
+                },
+                "right": {
+                  "const": "JOB_SEEKER"
+                }
+              },
+              {
+                "cmp": "<",
+                "left": {
+                  "date_diff": {
+                    "from": {
+                      "user": "graduation_or_dropout_date"
+                    },
+                    "to": {
+                      "notice": "notice_date"
+                    },
+                    "unit": "years"
+                  }
+                },
+                "right": {
+                  "const": 2,
+                  "unit": "years"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 3,
+      "source_label": "① 19~39세(1986.10.03.~2007.10.02. 출생) 또는 ② 대학생(입·복학 예정 포함) 또는 ③ 졸업·중퇴 2년 이내 미취업 취업준비생",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|AGE",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-04",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0027"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "CANNOT_APPLY"
+      },
+      "grade": "REQUIRED",
+      "method": "SELF_CHECK",
+      "self_check_question": "외국인입니까? (재외국민으로 주민등록 신고를 한 사람은 해당하지 않습니다)",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 4,
+      "source_label": "외국인은 신청 불가(재외국민 주민등록신고자는 가능)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|OTHER",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-05",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0029",
+        "C-52279bd5-0007"
+      ],
+      "stage": "APPLY",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 1
+      },
+      "subject_label": "1순위 수급자 가구",
+      "household_scope_id": "HS-M08-parents",
+      "condition": {
+        "any": [
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_basic_livelihood"
+            },
+            "right": {
+              "const": true
+            }
+          },
+          {
+            "quantify": "any",
+            "scope": "HS-M08-parents",
+            "where": {
+              "all": [
+                {
+                  "cmp": "==",
+                  "left": {
+                    "member": "is_basic_livelihood"
+                  },
+                  "right": {
+                    "const": true
+                  }
+                },
+                {
+                  "any": [
+                    {
+                      "cmp": "==",
+                      "left": {
+                        "member": "same_registry"
+                      },
+                      "right": {
+                        "const": true
+                      }
+                    },
+                    {
+                      "cmp": "<",
+                      "left": {
+                        "date_diff": {
+                          "from": {
+                            "user": "birth_date"
+                          },
+                          "to": {
+                            "notice": "notice_date"
+                          },
+                          "unit": "years"
+                        }
+                      },
+                      "right": {
+                        "const": 30,
+                        "unit": "years"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ASSIGN_RANK",
+        "value": 1
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
+      "source_label": "생계·의료·주거급여 수급자 가구(본인이 아니면 수급자 부모와 동일 등본, 30세 미만은 분리 거주도 가능)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|APPLY|WELFARE_BASIC",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-06",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0029",
+        "C-52279bd5-0012"
+      ],
+      "stage": "APPLY",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 1
+      },
+      "subject_label": "1순위 지원대상 한부모가족",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "single_parent_certified"
+        },
+        "right": {
+          "const": true
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ASSIGN_RANK",
+        "value": 1
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 2,
+      "source_label": "본인이 한부모가족 지원대상자(본인 이름으로 증명서 발급 가능)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|APPLY|WELFARE_SINGLE_PARENT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-07",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0029"
+      ],
+      "stage": "APPLY",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 1
+      },
+      "subject_label": "1순위 차상위계층 가구",
+      "household_scope_id": "HS-M08-parents",
+      "condition": {
+        "any": [
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_near_poverty"
+            },
+            "right": {
+              "const": true
+            }
+          },
+          {
+            "quantify": "any",
+            "scope": "HS-M08-parents",
+            "where": {
+              "all": [
+                {
+                  "cmp": "==",
+                  "left": {
+                    "member": "is_near_poverty"
+                  },
+                  "right": {
+                    "const": true
+                  }
+                },
+                {
+                  "any": [
+                    {
+                      "cmp": "==",
+                      "left": {
+                        "member": "same_registry"
+                      },
+                      "right": {
+                        "const": true
+                      }
+                    },
+                    {
+                      "cmp": "<",
+                      "left": {
+                        "date_diff": {
+                          "from": {
+                            "user": "birth_date"
+                          },
+                          "to": {
+                            "notice": "notice_date"
+                          },
+                          "unit": "years"
+                        }
+                      },
+                      "right": {
+                        "const": 30,
+                        "unit": "years"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ASSIGN_RANK",
+        "value": 1
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 3,
+      "source_label": "차상위계층 가구(본인이 아니면 차상위 부모와 동일 등본, 30세 미만은 분리 거주도 가능)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|APPLY|WELFARE_NEAR_POVERTY",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-09",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0029",
+        "C-b40127b8-0031",
+        "C-b40127b8-0036",
+        "C-52279bd5-0005"
+      ],
+      "stage": "APPLY",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 2
+      },
+      "subject_label": "2순위 신청자",
+      "household_scope_id": "HS-M08-self-parents",
+      "condition": {
+        "all": [
+          {
+            "cmp": "<=",
+            "left": {
+              "agg": "sum",
+              "member": "monthly_income",
+              "scope": "HS-M08-self-parents"
+            },
+            "right": {
+              "lookup": "LT-M08-income100",
+              "key": {
+                "household_size": {
+                  "derived": "household_size",
+                  "scope": "HS-M08-self-parents"
+                }
+              }
+            }
+          },
+          {
+            "cmp": "<=",
+            "left": {
+              "agg": "sum",
+              "member": "total_asset",
+              "scope": "HS-M08-self-parents"
+            },
+            "right": {
+              "const": 345000000,
+              "unit": "KRW"
+            }
+          },
+          {
+            "cmp": "<=",
+            "left": {
+              "agg": "max",
+              "member": "car_value",
+              "scope": "HS-M08-self-parents"
+            },
+            "right": {
+              "const": 45420000,
+              "unit": "KRW"
+            }
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ASSIGN_RANK",
+        "value": 2
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
+      "source_label": "본인과 부모의 월평균소득 100% 이하, 자산 국민임대 기준(총자산 34,500만원·자동차 4,542만원 이하)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=2|APPLY|INCOME_ASSET",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-10",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0029",
+        "C-b40127b8-0031",
+        "C-b40127b8-0036"
+      ],
+      "stage": "APPLY",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 3
+      },
+      "subject_label": "3순위 신청자",
+      "condition": {
+        "all": [
+          {
+            "cmp": "<=",
+            "left": {
+              "user": "monthly_income"
+            },
+            "right": {
+              "lookup": "LT-M08-income100",
+              "key": {
+                "household_size": {
+                  "const": 1
+                }
+              }
+            }
+          },
+          {
+            "cmp": "<=",
+            "left": {
+              "user": "total_asset"
+            },
+            "right": {
+              "const": 251000000,
+              "unit": "KRW"
+            }
+          },
+          {
+            "cmp": "<=",
+            "left": {
+              "user": "car_value"
+            },
+            "right": {
+              "const": 45420000,
+              "unit": "KRW"
+            }
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ASSIGN_RANK",
+        "value": 3
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
+      "source_label": "본인 월평균소득 1인 가구 100% 이하, 행복주택(청년) 자산(총자산 25,100만원·자동차 4,542만원 이하)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=3|APPLY|INCOME_ASSET",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-11",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0039",
+        "C-b40127b8-0040"
+      ],
+      "stage": "SELECT",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 1
+      },
+      "subject_label": "1순위 경합 신청자",
+      "condition": {
+        "any": [
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_basic_livelihood"
+            },
+            "right": {
+              "const": true
+            }
+          },
+          {
+            "cmp": "==",
+            "left": {
+              "user": "single_parent_certified"
+            },
+            "right": {
+              "const": true
+            }
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ADD_POINTS",
+        "value": 3
+      },
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 4,
+      "source_label": "① 수급자·지원대상 한부모가족 3점(1순위 경합 시에만)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=1|SELECT|POINTS_WELFARE",
+      "rule_revision": 0,
+      "points_item": "POINTS_WELFARE",
+      "points_item_label": "① 수급자·지원대상 한부모가족 3점(1순위 경합 시에만)"
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-12",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0039",
+        "C-b40127b8-0040",
+        "C-52279bd5-0005"
+      ],
+      "stage": "SELECT",
+      "subject_label": "경합 신청자",
+      "household_scope_id": "HS-M08-parents",
+      "condition": {
+        "quantify": "all",
+        "scope": "HS-M08-parents",
+        "where": {
+          "cmp": "==",
+          "left": {
+            "member": "owns_house"
+          },
+          "right": {
+            "const": false
+          }
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ADD_POINTS",
+        "value": 2
+      },
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 5,
+      "source_label": "② 부모 무주택 2점",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_PARENT_HOUSE",
+      "rule_revision": 0,
+      "points_item": "POINTS_PARENT_HOUSE",
+      "points_item_label": "② 부모 무주택 2점"
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-13",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0039",
+        "C-b40127b8-0040"
+      ],
+      "stage": "SELECT",
+      "subject_label": "경합 신청자",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "is_disabled"
+        },
+        "right": {
+          "const": true
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ADD_POINTS",
+        "value": 2
+      },
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 6,
+      "source_label": "③-가 본인 장애인 2점",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_DISABLED_SELF",
+      "rule_revision": 0,
+      "points_item": "POINTS_DISABLED_SELF",
+      "points_item_label": "③-가 본인 장애인 2점"
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-14",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0039",
+        "C-b40127b8-0040"
+      ],
+      "stage": "SELECT",
+      "subject_label": "경합 신청자",
+      "household_scope_id": "HS-M08-parents",
+      "condition": {
+        "quantify": "any",
+        "scope": "HS-M08-parents",
+        "where": {
+          "cmp": "==",
+          "left": {
+            "member": "is_disabled"
+          },
+          "right": {
+            "const": true
+          }
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ADD_POINTS",
+        "value": 1
+      },
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 7,
+      "source_label": "③-나 부모 장애인 1점",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_DISABLED_PARENT",
+      "rule_revision": 0,
+      "points_item": "POINTS_DISABLED_PARENT",
+      "points_item_label": "③-나 부모 장애인 1점"
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-15",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0039",
+        "C-b40127b8-0040"
+      ],
+      "stage": "SELECT",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 2
+      },
+      "subject_label": "2순위 경합 신청자",
+      "household_scope_id": "HS-M08-self-parents",
+      "condition": {
+        "cmp": "<=",
+        "left": {
+          "agg": "sum",
+          "member": "monthly_income",
+          "scope": "HS-M08-self-parents"
+        },
+        "right": {
+          "lookup": "LT-M08-income50",
+          "key": {
+            "household_size": {
+              "derived": "household_size",
+              "scope": "HS-M08-self-parents"
+            }
+          }
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ADD_POINTS",
+        "value": 3
+      },
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 2,
+      "source_label": "④ 본인과 부모 소득 합산이 2순위 소득기준 50% 이하 3점",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=2|SELECT|POINTS_INCOME",
+      "rule_revision": 0,
+      "points_item": "POINTS_INCOME",
+      "points_item_label": "④ 본인과 부모 소득 합산이 2순위 소득기준 50% 이하 3점"
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-16",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0039",
+        "C-b40127b8-0040"
+      ],
+      "stage": "SELECT",
+      "scope_unit": {
+        "kind": "RANK",
+        "value": 3
+      },
+      "subject_label": "3순위 경합 신청자",
+      "condition": {
+        "cmp": "<=",
+        "left": {
+          "user": "monthly_income"
+        },
+        "right": {
+          "lookup": "LT-M08-income50",
+          "key": {
+            "household_size": {
+              "const": 1
+            }
+          }
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ADD_POINTS",
+        "value": 3
+      },
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 2,
+      "source_label": "④ 본인 소득이 3순위 소득기준 50% 이하 3점",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|RANK=3|SELECT|POINTS_INCOME",
+      "rule_revision": 0,
+      "points_item": "POINTS_INCOME",
+      "points_item_label": "④ 본인 소득이 3순위 소득기준 50% 이하 3점"
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-17",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0039",
+        "C-b40127b8-0040",
+        "C-b40127b8-0061"
+      ],
+      "stage": "SELECT",
+      "subject_label": "경합 신청자",
+      "condition": {
+        "cmp": ">=",
+        "left": {
+          "user": "subscription_payment_count"
+        },
+        "right": {
+          "const": 24
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ADD_POINTS",
+        "value": 3
+      },
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 8,
+      "source_label": "⑤ 청약저축·주택청약종합저축 납입 24회 이상 3점",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_SUBSCRIPTION_3",
+      "rule_revision": 0,
+      "points_item": "POINTS_SUBSCRIPTION",
+      "points_item_label": "⑤ 청약저축·주택청약종합저축 납입 24회 이상 3점"
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-18",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0039",
+        "C-b40127b8-0040",
+        "C-b40127b8-0061"
+      ],
+      "stage": "SELECT",
+      "subject_label": "경합 신청자",
+      "condition": {
+        "all": [
+          {
+            "cmp": ">=",
+            "left": {
+              "user": "subscription_payment_count"
+            },
+            "right": {
+              "const": 12
+            }
+          },
+          {
+            "cmp": "<",
+            "left": {
+              "user": "subscription_payment_count"
+            },
+            "right": {
+              "const": 24
+            }
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ADD_POINTS",
+        "value": 2
+      },
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 9,
+      "source_label": "⑤ 청약저축·주택청약종합저축 납입 12회 이상 24회 미만 2점",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_SUBSCRIPTION_2",
+      "rule_revision": 0,
+      "points_item": "POINTS_SUBSCRIPTION",
+      "points_item_label": "⑤ 청약저축·주택청약종합저축 납입 12회 이상 24회 미만 2점"
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rule_id": "R-M08-19",
+      "apply_track_id": "AT-M08-youth-general",
+      "evidence_clause_ids": [
+        "C-b40127b8-0039",
+        "C-b40127b8-0040",
+        "C-b40127b8-0061"
+      ],
+      "stage": "SELECT",
+      "subject_label": "경합 신청자",
+      "condition": {
+        "all": [
+          {
+            "cmp": ">=",
+            "left": {
+              "user": "subscription_payment_count"
+            },
+            "right": {
+              "const": 6
+            }
+          },
+          {
+            "cmp": "<",
+            "left": {
+              "user": "subscription_payment_count"
+            },
+            "right": {
+              "const": 12
+            }
+          }
+        ]
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ADD_POINTS",
+        "value": 1
+      },
+      "grade": "AUXILIARY",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 10,
+      "source_label": "⑤ 청약저축·주택청약종합저축 납입 6회 이상 12회 미만 1점",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_SUBSCRIPTION_1",
+      "rule_revision": 0,
+      "points_item": "POINTS_SUBSCRIPTION",
+      "points_item_label": "⑤ 청약저축·주택청약종합저축 납입 6회 이상 12회 미만 1점"
+    }
+  ],
+  "selection_method": [
+    {
+      "selection_method_id": "SM-M08-youth",
+      "apply_track_id": "AT-M08-youth-general",
+      "steps": [
+        "RANK",
+        "POINTS",
+        "LOTTERY"
+      ],
+      "rank_mode": "APPLICANT_CHOICE",
+      "rank_changeable": false,
+      "tie_breaker": "동일 점수면 배점 ①~⑤ 순서로 점수가 높은 순, 그래도 같으면 추첨",
+      "evidence_clause_ids": [
+        "C-b40127b8-0032",
+        "C-b40127b8-0039",
+        "C-b40127b8-0040"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "household_scope": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "household_scope_id": "HS-M08-self-parents",
+      "apply_track_id": "AT-M08-youth-general",
+      "item": "COMMON",
+      "members": [
+        {
+          "relation": "SELF",
+          "condition": null
+        },
+        {
+          "relation": "PARENT",
+          "condition": {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "member": "alive"
+                },
+                "right": {
+                  "const": true
+                }
+              },
+              {
+                "any": [
+                  {
+                    "cmp": "==",
+                    "left": {
+                      "member": "parents_divorced"
+                    },
+                    "right": {
+                      "const": false
+                    }
+                  },
+                  {
+                    "cmp": "==",
+                    "left": {
+                      "member": "same_registry"
+                    },
+                    "right": {
+                      "const": true
+                    }
+                  },
+                  {
+                    "cmp": "==",
+                    "left": {
+                      "member": "lived_with_before_split"
+                    },
+                    "right": {
+                      "const": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "relation": "STEP_PARENT",
+          "condition": {
+            "cmp": "==",
+            "left": {
+              "member": "same_registry"
+            },
+            "right": {
+              "const": true
+            }
+          }
+        }
+      ],
+      "exceptions": [
+        {
+          "source_label": "사망한 부·모는 제외(부모 모두 사망이면 부모 없음)"
+        }
+      ],
+      "source_label": "본인과 부모(Q&A Ⅰ-1): 부모 모두(세대분리 무관). 이혼·비혼이면 등본에 같이 등재된 부·모, 둘 다 세대분리면 분리 직전 함께 살던 부·모. 재혼이면 등본에 같이 등재된 계부·계모",
+      "evidence_clause_ids": [
+        "C-b40127b8-0029",
+        "C-b40127b8-0032",
+        "C-52279bd5-0005"
+      ],
+      "natural_key": "YOUTH|GENERAL|DEFAULT|COMMON|PARENT,SELF,STEP_PARENT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "household_scope_id": "HS-M08-parents",
+      "apply_track_id": "AT-M08-youth-general",
+      "item": "COMMON",
+      "members": [
+        {
+          "relation": "PARENT",
+          "condition": {
+            "all": [
+              {
+                "cmp": "==",
+                "left": {
+                  "member": "alive"
+                },
+                "right": {
+                  "const": true
+                }
+              },
+              {
+                "any": [
+                  {
+                    "cmp": "==",
+                    "left": {
+                      "member": "parents_divorced"
+                    },
+                    "right": {
+                      "const": false
+                    }
+                  },
+                  {
+                    "cmp": "==",
+                    "left": {
+                      "member": "same_registry"
+                    },
+                    "right": {
+                      "const": true
+                    }
+                  },
+                  {
+                    "cmp": "==",
+                    "left": {
+                      "member": "lived_with_before_split"
+                    },
+                    "right": {
+                      "const": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "relation": "STEP_PARENT",
+          "condition": {
+            "cmp": "==",
+            "left": {
+              "member": "same_registry"
+            },
+            "right": {
+              "const": true
+            }
+          }
+        }
+      ],
+      "source_label": "부모(Q&A Ⅰ-1 부모 범위)",
+      "evidence_clause_ids": [
+        "C-b40127b8-0032",
+        "C-52279bd5-0005"
+      ],
+      "natural_key": "YOUTH|GENERAL|DEFAULT|COMMON|PARENT,STEP_PARENT",
+      "rule_revision": 0
+    }
+  ],
+  "lookup_table": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "lookup_table_id": "LT-M08-income100",
+      "table_kind": "INCOME_THRESHOLD",
+      "source_clause_ids": [
+        "C-b40127b8-0031"
+      ],
+      "axes": [
+        {
+          "name": "household_size",
+          "values": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "cells": {
+        "1": 4576036,
+        "2": 6452897,
+        "3": 8168429
+      },
+      "unit": "KRW/month",
+      "origin": "IN_NOTICE",
+      "source_label": "2순위: 전년도 도시근로자 가구원수별 가구당 월평균소득의 100%(1인 +20%p, 2인 +10%p)",
+      "natural_key": "INCOME_THRESHOLD|YOUTH|GENERAL|DEFAULT|100PCT",
+      "evidence_clause_ids": [
+        "C-b40127b8-0031",
+        "C-b40127b8-0032"
+      ],
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "lookup_table_id": "LT-M08-income50",
+      "table_kind": "INCOME_THRESHOLD",
+      "source_clause_ids": [
+        "C-b40127b8-0040"
+      ],
+      "axes": [
+        {
+          "name": "household_size",
+          "values": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "cells": {
+        "1": 2669354,
+        "2": 3519762,
+        "3": 4084215
+      },
+      "unit": "KRW/month",
+      "origin": "IN_NOTICE",
+      "source_label": "배점 ④ 소득수준이 해당순위 소득기준 50% 이하",
+      "natural_key": "INCOME_THRESHOLD|YOUTH|GENERAL|DEFAULT|50PCT",
+      "evidence_clause_ids": [
+        "C-b40127b8-0040"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "rent_condition": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "rent_condition_id": "RC-M08-rank1",
+      "attach_kind": "NOTICE",
+      "apply_track_id": "AT-M08-youth-general",
+      "applies_if_key": "RANK=1",
+      "rent_structure": "DEPOSIT_MONTHLY",
+      "deposit": 1000000,
+      "value_status": "PRESENT",
+      "amount_basis_date": "2026-10-02",
+      "amount_basis_note": "1순위: 시중 시세의 40%, 임대보증금 100만원. 주택별 월임대료는 첨부 주택내역 참조",
+      "evidence_clause_ids": [
+        "C-b40127b8-0020"
+      ],
+      "natural_key": "COMMON|-|RANK=1",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "rent_condition_id": "RC-M08-rank23",
+      "attach_kind": "NOTICE",
+      "apply_track_id": "AT-M08-youth-general",
+      "applies_if_key": "RANK=2,3",
+      "rent_structure": "DEPOSIT_MONTHLY",
+      "deposit": 2000000,
+      "value_status": "PRESENT",
+      "amount_basis_date": "2026-10-02",
+      "amount_basis_note": "2·3순위: 시중 시세의 50%, 임대보증금 200만원. 주택별 월임대료는 첨부 주택내역 참조",
+      "evidence_clause_ids": [
+        "C-b40127b8-0020"
+      ],
+      "natural_key": "COMMON|-|RANK=2,3",
+      "rule_revision": 0
+    }
+  ],
+  "conversion_rule": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "conversion_rule_id": "CV-M08-deposit-up",
+      "applies_to": {
+        "kind": "NOTICE",
+        "ref": "NV-M08-1"
+      },
+      "applies_if_key": "ALL",
+      "direction": "DEPOSIT_INCREASE",
+      "annual_rate": 0.06,
+      "step_amount": 100000,
+      "limit": {
+        "kind": "RATIO_OF_RENT",
+        "value": 0.6
+      },
+      "formula_text": "임대보증금 증액분 × 6% ÷ 12개월 = 월임대료 감소분(월임대료는 주택별 하한기준액 이하로 낮아질 수 없음)",
+      "rounding": "FLOOR_WON",
+      "evidence_clause_ids": [
+        "C-b40127b8-0020"
+      ],
+      "natural_key": "NOTICE|DEPOSIT_INCREASE",
+      "rule_revision": 0
+    }
+  ],
+  "doc_requirement": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "doc_requirement_id": "DR-M08-01",
+      "apply_track_id": "AT-M08-youth-general",
+      "name": "resident_registration_copy",
+      "source_label": "주민등록표등본",
+      "requirement_group": "COMMON",
+      "doc_stage": "REVIEW",
+      "issue_anchor": "NOTICE_DATE",
+      "issue_window": {
+        "kind": "AFTER"
+      },
+      "acquire_types": [
+        "EXTERNAL_ISSUE",
+        "MYMY"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-b40127b8-0054",
+        "C-b40127b8-0048"
+      ],
+      "natural_key": "resident_registration_copy|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "doc_requirement_id": "DR-M08-02",
+      "apply_track_id": "AT-M08-youth-general",
+      "name": "family_relation_certificate",
+      "source_label": "가족관계증명서(상세)",
+      "requirement_group": "COMMON",
+      "doc_stage": "REVIEW",
+      "issue_anchor": "NOTICE_DATE",
+      "issue_window": {
+        "kind": "AFTER"
+      },
+      "acquire_types": [
+        "EXTERNAL_ISSUE",
+        "MYMY"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-b40127b8-0054",
+        "C-b40127b8-0048"
+      ],
+      "natural_key": "family_relation_certificate|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "doc_requirement_id": "DR-M08-03",
+      "apply_track_id": "AT-M08-youth-general",
+      "name": "privacy_consent_form",
+      "source_label": "개인정보 수집·이용 및 제3자 제공 동의서",
+      "requirement_group": "COMMON",
+      "doc_stage": "REVIEW",
+      "issue_anchor": "NOTICE_DATE",
+      "issue_window": {
+        "kind": "AFTER"
+      },
+      "acquire_types": [
+        "POST_FORM",
+        "ONLINE_SIGN"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-b40127b8-0054",
+        "C-b40127b8-0048"
+      ],
+      "natural_key": "privacy_consent_form|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "doc_requirement_id": "DR-M08-04",
+      "apply_track_id": "AT-M08-youth-general",
+      "name": "subscription_account_rank_certificate",
+      "source_label": "청약통장 순위(가입) 확인서",
+      "requirement_group": "EXTRA",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "points_selected": "POINTS_SUBSCRIPTION"
+        },
+        "right": {
+          "const": true
+        }
+      },
+      "doc_stage": "REVIEW",
+      "supports_rule_ids": [
+        "R-M08-17",
+        "R-M08-18",
+        "R-M08-19"
+      ],
+      "issue_anchor": "NOTICE_DATE",
+      "issue_window": {
+        "kind": "AFTER"
+      },
+      "acquire_types": [
+        "EXTERNAL_ISSUE"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-b40127b8-0061",
+        "C-b40127b8-0048"
+      ],
+      "natural_key": "subscription_account_rank_certificate|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "doc_requirement_id": "DR-M08-05",
+      "apply_track_id": "AT-M08-youth-general",
+      "name": "disability_certificate",
+      "source_label": "장애인증명서 또는 장애인등록증 사본",
+      "requirement_group": "EXTRA",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "is_disabled"
+        },
+        "right": {
+          "const": true
+        }
+      },
+      "doc_stage": "REVIEW",
+      "issue_anchor": "NOTICE_DATE",
+      "issue_window": {
+        "kind": "AFTER"
+      },
+      "acquire_types": [
+        "EXTERNAL_ISSUE",
+        "MYMY"
+      ],
+      "method": "ENGINE",
+      "validation_status": "PASSED",
+      "evidence_clause_ids": [
+        "C-b40127b8-0061",
+        "C-b40127b8-0048"
+      ],
+      "natural_key": "disability_certificate|REVIEW|YOUTH|GENERAL|DEFAULT",
+      "rule_revision": 0
+    }
+  ],
+  "schedule_item": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "schedule_item_id": "SI-M08-notice",
+      "event": "NOTICE",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
+      "starts_at": "2026-10-02",
+      "source_order": 1,
+      "source_label": "모집공고 10.02(금)",
+      "evidence_clause_ids": [
+        "C-b40127b8-0044",
+        "C-b40127b8-0001"
+      ],
+      "natural_key": "NOTICE|ALL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "schedule_item_id": "SI-M08-apply",
+      "event": "APPLY",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
+      "starts_at": "2026-10-14T10:00:00+09:00",
+      "ends_at": "2026-10-15T16:00:00+09:00",
+      "source_order": 2,
+      "source_label": "청약신청 10.14(수) ~ 10.15(목) 10:00~16:00",
+      "evidence_clause_ids": [
+        "C-b40127b8-0044"
+      ],
+      "natural_key": "APPLY|ALL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "schedule_item_id": "SI-M08-doc-target",
+      "event": "DOC_TARGET_ANNOUNCE",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
+      "starts_at": "2026-10-19T16:00:00+09:00",
+      "source_order": 3,
+      "source_label": "서류제출 대상자 발표 10.19(월) 16:00 이후",
+      "evidence_clause_ids": [
+        "C-b40127b8-0044"
+      ],
+      "natural_key": "DOC_TARGET_ANNOUNCE|ALL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "schedule_item_id": "SI-M08-doc-submit",
+      "event": "DOC_SUBMIT",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
+      "starts_at": "2026-10-27T10:00:00+09:00",
+      "ends_at": "2026-10-28T16:00:00+09:00",
+      "source_order": 4,
+      "source_label": "대상자 서류제출 10.27(화) ~ 10.28(수) 10:00~16:00",
+      "evidence_clause_ids": [
+        "C-b40127b8-0044"
+      ],
+      "natural_key": "DOC_SUBMIT|ALL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "schedule_item_id": "SI-M08-winner",
+      "event": "WINNER_ANNOUNCE",
+      "applies_if_key": "ALL",
+      "date_status": "FIXED",
+      "starts_at": "2026-12-14T16:00:00+09:00",
+      "source_order": 5,
+      "source_label": "예비자 순번 발표 12.14(월) 16:00 이후",
+      "evidence_clause_ids": [
+        "C-b40127b8-0044"
+      ],
+      "natural_key": "WINNER_ANNOUNCE|ALL",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-M08-1",
+      "schedule_item_id": "SI-M08-contract",
+      "event": "CONTRACT",
+      "applies_if_key": "ALL",
+      "date_status": "INDIVIDUAL_NOTICE",
+      "source_order": 6,
+      "source_label": "계약체결 개별 안내",
+      "evidence_clause_ids": [
+        "C-b40127b8-0044"
+      ],
+      "natural_key": "CONTRACT|ALL",
+      "rule_revision": 0
+    }
+  ]
+}

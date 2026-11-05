@@ -1,0 +1,79 @@
+# notice
+
+공고·현재 버전·활성 차수의 읽기 전용 목록과 공통 지역 필터(-353), 공고 상세 공고 정보 A14~A17(-299)을 제공한다.
+홈 전체 API(-247)는 별도 작업이다.
+
+| 위치 | 책임 |
+| --- | --- |
+| `presentation` | A11 목록·A12 선택지·A13 건수의 HTTP 계약, JWT 회원 식별, 입력 검증과 공통 응답 |
+| `application` | 목록 조립, -280 다건 판정 연결, 필터·페이지 순서, 홈에서 재사용할 지역 필터 계약 |
+| `domain` | 지역 선택·모집 상태·순위별 접수 기간 계산 |
+| `infrastructure` | 다중 관계별 집계 SQL과 목록 전용 조회 DTO. 원본·파생 데이터 모두 조회만 수행 |
+
+- API·지역 계약: [notice-list-api.md](../../../../../../../../docs/api/notice-list-api.md)
+- 지역 저장·적재 결정: [ADR 0006](../../../../../../../docs/adr/0006-region-reference-and-link-storage.md)
+- 지역 초기 데이터·권한: [migration README](../../../../../resources/db/migration/README.md)
+
+`NoticeListService.findNoticeVersionIdsByRegions`는 관심 지역 저장소를 직접 읽지 않는다.
+351이 저장한 선택값을 전달하고 247이 응답을 조립하도록 경계를 유지한다.
+지역 쓰기는 Flyway와 AI 적재 트랜잭션이 담당한다.
+
+결과 필터는 후보 전체에 판정을 적용한 다음 페이지를 만든다. 그 외 요청은 표시할 페이지의 공고만 다건 판정한다.
+공개 `NoticePageResponse`와 내부 `NoticeListResponse`의 구조 변환은 `NoticePageAssembler`가 담당한다.
+`applicantTypes` 배열과 추가 `applicantTypeChips`를 구별하며 원문에 없는 접수 시각을 만들지 않는다.
+현재 후보 집계·정렬은 메모리를 사용하므로 N+1 방지가 대량 데이터 성능 보장을 뜻하지는 않는다.
+
+## 공고 상세 (A14~A17 -299, A5 -357)
+
+`NoticeDetailApi`·`NoticeDetailController` → `NoticeDetailService`. 계약은 [판정·근거 API 명세](../../../../../../../../docs/api/notice-analysis-api.md) A14~A17 섹션이다.
+
+| 위치 | 책임 |
+| --- | --- |
+| `application/NoticeQuery` | 다른 모듈·서비스에 주는 ai 스키마 읽기 계약. 현재 버전·특정 버전·처리 상태, 모집단위·배정·일정·임대조건·보조 객체·근거 수 |
+| `infrastructure/JdbcNoticeQuery` | 위 계약의 SQL. 계약 칸은 각 행 `payload_json`·차수 `supporting_objects_json`에서 계약 record로 옮긴다. 읽기 전용 트랜잭션(backend 계정은 공고 테이블 SELECT만) |
+| `application/NoticeDetailService` | A14~A17 조립. 차수가 공개 전이면 공고 칸만 있고 목록은 빈 배열. 신청 기록 B9(-241)가 쓰는 공고 카드 `getNoticeCard`(제목·기관·지역은 A11 카드와 같은 계산) |
+| `NoticeTrackQuery` | 판정 모듈 A1·A2·A6용 최소 조회(-355·-358). 상세용과 따로 둔다 |
+
+- A14의 접수 정보·제목·호수·취소·정정은 목록과 어긋나지 않게 `NoticeListReader.findNotice`·`NoticeListService.findCard`·`NoticePageAssembler.receipt`(-353 계산)를 쓴다
+- A17 `appliesToMe`는 판정 모듈 공개 계약 `RentApplicabilityService`가 현재 버전 판정 기록의 `applies`를 읽어 준다
+- 판정 규칙(rule·selection_method·household_scope)과 판정용 기준표는 읽지 않는다. 화면용 기준표(지원 한도·본인 부담·임대료 금리)만
+- 테스트 데이터: `src/test/resources/notice/sample-notices.sql`(샘플 추출 JSON 3건의 실제 적재 결과). `ai/tests/fixtures/extraction_samples/export_backend_fixture.py`로 다시 만든다
+- A5 선정 방식(-357)은 같은 `NoticeDetailApi`·`NoticeDetailController` 아래 `NoticeSelectionService`가 조립한다. 차수 보조 객체 `selection_method`와 순위를 주는 규칙(`ASSIGN_RANK`)의 표시 칸만 읽는다(조건식은 읽지 않음)
+
+## 원문·근거 (A7~A10, -301)
+
+`NoticeEvidenceApi`·`NoticeEvidenceController`가 A10 첨부 목록·A9 파일 열기·A8 공고 근거를 맡는다. A7(내 판정 근거)은 판정 모듈 `AssessmentEvidenceService`가 판정 기록에서 근거 id를 고른 뒤 `NoticeEvidenceService.createEvidences`로 조립한다.
+
+| 위치 | 책임 |
+| --- | --- |
+| `application/NoticeEvidenceQuery`·`infrastructure/JdbcNoticeEvidenceQuery` | 문서(`notice_document`)·조항(`source_evidence`)·근거 연결(`evidence_link`) 읽기 |
+| `application/NoticeFileService` | A10·A9. 열기 방식 규칙(`openAction`)을 근거 조립과 같이 쓴다 |
+| `application/NoticeEvidenceService` | A8과 A7·A8 공통 근거 조립(역할·쪽 표시·섹션·위치 종류) |
+| `application/EvidenceClauseFilter` | 시트에 보여 줄 조항 고르기(제목뿐·갈린 표 행·포함 조항 빼기, 문서·쪽 순서). 저장 데이터는 바꾸지 않는다 |
+| `application/FileUrlSigner`·`infrastructure/S3FileUrlSigner`·`infrastructure/config/NoticeFileConfig` | S3 GET 서명 URL(AWS SDK v2 `S3Presigner`). 버킷·리전은 `oinkoink.files.*`, 키는 SDK가 `AWS_*` 환경 변수에서 읽는다. 버킷이 비면 서명하지 않는다 |
+
+## 홈 공고 건수(A20)
+
+GET /api/me/home/notice-counts는 로그인 후 지역 코드를 반복 쿼리로 받아 접수 전·접수 중·마감 건수를 반환한다. 각 건수는 A11과 같은 노출·접수 상태·지역 규칙을 적용한다.
+NoticeListService의 후보·지역·접수 상태 규칙을 재사용하며 판정을 호출하지 않는다. 지역 생략은 전국이고 A21·A22는 후속이다.
+
+## 신청 기록용 공고 검색(B8 -406)
+
+`ApplicationNoticeSearchApi`·`ApplicationNoticeSearchController` → `ApplicationNoticeSearchService`. `GET /api/me/housing-applications/notice-search`는 07-3 ①에서 예전에 신청한 공고를 찾는다.
+
+| 위치 | 책임 |
+| --- | --- |
+| `infrastructure/ApplicationNoticeSearchReader` | 전용 검색 SQL. A11과 달리 마감·취소 공고도 기간 제한 없이 읽고, 공고일 최신순(모르면 맨 뒤, 같으면 내부 id 역순)으로 SQL에서 페이지를 자른다. 검색 대상은 모든 공고 버전 제목·공급기관 코드와 정식 이름(LH·SH·GH 고정 대응)·현재 버전 지역명 |
+| `application/ApplicationNoticeSearchService` | 「[정정공고]」 접두어 제거, 지역 요약(`NoticePageAssembler.summarizeRegions`, A11과 같은 식), 기록 수 결합 |
+
+`recordedCount`는 housingapplication 공개 계약 `NoticeRecordCountQuery`로 센다. notice SQL은 신청 기록 테이블을 읽지 않는다.
+
+## 공고 수집 배치 호출(-390)
+
+공고 수집은 ai-worker가 한다. backend는 정한 시각에 요청만 보낸다.
+
+| 코드 | 내용 |
+| --- | --- |
+| `application/NoticeBatchScheduler` | 매일 정한 시각에 `DAILY:YYYY-MM-DD`(서울 날짜)로 요청하고 결과를 로그로 남긴다 |
+| `infrastructure/NoticeBatchClient` | `POST /internal/batches`. 202 접수, 200 이미 있음, 409 다른 배치 진행 중. 503·연결 실패·시간 초과만 다시 보낸다 |
+| `infrastructure/config/NoticeBatchSchedulerConfig`·`NoticeBatchProperties` | `oinkoink.notice-batch.*`. `enabled`가 `true`일 때만 등록한다(기본 꺼짐) |

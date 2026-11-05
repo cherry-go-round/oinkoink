@@ -1,0 +1,77 @@
+{
+  "case_id": "LNR-01",
+  "product_key": "LH|NATIONAL|국민임대",
+  "notice_version_id": "NV-282-LH03-1",
+  "judge_date": "2026-09-15",
+  "title": "68세 세대주, 성인 자녀 동거, 무주택, 기준 이하 → 지원 가능",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1958-04-01",
+      "has_children": true,
+      "is_household_head": true,
+      "owns_house": false,
+      "applicant_monthly_income": 1200000,
+      "applicant_total_assets": 100000000,
+      "applicant_car_value": 10000000,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "1990-05-05",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 2500000,
+          "total_assets": 20000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "OTHER",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "60세 이상(1966.09.07. 이전 출생) 무주택세대구성원",
+      "pages": [
+        "공고문 p.3 4. 신청자격"
+      ]
+    },
+    {
+      "condition": "2인 소득 120만 + 250만 = 370만 ≤ 4,693,016원, 총자산 1억2천만 ≤ 3억4,500만, 자동차 1천만 ≤ 4,542만",
+      "pages": [
+        "공고문 p.5 소득 및 자산보유 기준"
+      ]
+    }
+  ],
+  "trap": null
+}

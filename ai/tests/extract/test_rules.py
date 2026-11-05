@@ -1,0 +1,266 @@
+"""extract_rules: 가짜 LLM으로 재추출 횟수, 실패 이유 전달, 거절·외부 오류를 본다."""
+
+import json
+from types import SimpleNamespace
+
+import anthropic
+import httpx2
+import pytest
+
+from oinkoink_ai.core.config import Settings
+from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.extract import build_bundles, create_extract_client, extract_rules
+from oinkoink_ai.extract.convert import ObjectFailure
+from oinkoink_ai.extract.llm_models import LLMExtraction, LLMRule
+from oinkoink_ai.extract.prompts import build_system_prompt
+from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
+
+NV = "NV-TEST-1"
+MODEL = "claude-sonnet-5-5"
+
+
+@pytest.fixture
+def bundle(make_clause, make_document):
+    path = ["■ 입주자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 입주자격", path),
+        make_clause("C-aaaaaaaa-0002", "공고일 현재 무주택자. " + "가" * 300, path),
+    ]
+    return build_bundles(make_document(clauses))[0]
+
+
+def _output(*evidence: str) -> LLMExtraction:
+    rule = LLMRule(
+        key="R1",
+        apply_track_label="",
+        evidence_clause_ids=list(evidence or ["C-aaaaaaaa-0002"]),
+        stage="APPLY",
+        scope_unit_kind="NONE",
+        scope_unit_value="",
+        subject_label="신청자",
+        topic_code="HOUSING",
+        household_scope_key="",
+        condition_json=json.dumps(
+            {"cmp": "==", "left": {"user": "owns_house"}, "right": {"const": False}}
+        ),
+        base_date_json='{"notice": "notice_date"}',
+        effect_kind="ELIGIBLE",
+        effect_value="",
+        grade="REQUIRED",
+        method="ENGINE",
+        self_check_question="",
+        certainty="CONFIRMED",
+        conflict_group="",
+        fact_source="PUBLIC_RECORD",
+        source_label="무주택",
+    )
+    return LLMExtraction(rules=[rule], lookup_tables=[], household_scopes=[], unextracted=[])
+
+
+class FakeLLM:
+    """messages.parse만 흉내 낸다. 응답 목록을 차례로 돌려주고 받은 입력을 남긴다."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.contents: list[str] = []
+        self.messages = self
+
+    def parse(self, **kwargs):
+        self.contents.append(kwargs["messages"][0]["content"])
+        assert kwargs["output_format"] is LLMExtraction
+        assert kwargs["output_config"] == {"effort": "medium"}
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+def _reply(output: LLMExtraction | None, stop_reason: str = "end_turn"):
+    usage = SimpleNamespace(input_tokens=10000, output_tokens=5000)
+    return SimpleNamespace(
+        parsed_output=output, stop_reason=stop_reason, usage=usage, _request_id="req_1"
+    )
+
+
+def test_passes_on_first_attempt(bundle) -> None:
+    llm = FakeLLM(_reply(_output()))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+
+    assert len(llm.contents) == 1 and llm.contents[0] == bundle.text
+    assert [r.validation_status for r in result.rules] == [ValidationStatus.PASSED]
+    assert result.calls[0].est_credits == 700  # 10k × 20 + 5k × 100 (1k당)
+    assert result.calls[0].request_id == "req_1"
+
+
+def test_retries_once_with_failure_reasons(bundle) -> None:
+    llm = FakeLLM(_reply(_output("C-zzzzzzzz-0001")), _reply(_output()))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+
+    assert len(llm.contents) == 2
+    assert "앞 추출의 검증 실패" in llm.contents[1]
+    assert "R1 NO_EVIDENCE: 없는 근거 id ['C-zzzzzzzz-0001']" in llm.contents[1]
+    assert [r.validation_status for r in result.rules] == [ValidationStatus.PASSED]
+    assert not result.failures and [c.attempt for c in result.calls] == [1, 2]
+
+
+def test_second_failure_is_kept_as_unresolved_without_third_call(bundle) -> None:
+    def always_fail(converted, bundle):
+        return [ObjectFailure("R1", FailureReason.NO_EVIDENCE, "숫자가 원문에 없음")]
+
+    llm = FakeLLM(_reply(_output()), _reply(_output()))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, validate=always_fail)
+
+    assert len(llm.contents) == 2  # 1회만 다시 뽑는다
+    assert "R1 NO_EVIDENCE: 숫자가 원문에 없음" in llm.contents[1]
+    assert result.rules[0].validation_status == ValidationStatus.UNRESOLVED
+    assert result.rules[0].failure_reasons == [FailureReason.NO_EVIDENCE]
+
+
+@pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
+def test_refusal_or_cut_output_is_retried_then_missing(bundle, stop_reason) -> None:
+    llm = FakeLLM(_reply(None, stop_reason), _reply(None, stop_reason))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+
+    assert len(llm.contents) == 2
+    assert result.is_output_missing and not result.rules
+    assert result.failures[0].reason == FailureReason.SCHEMA_INVALID
+    assert stop_reason in result.failures[0].detail
+
+
+def test_first_output_is_kept_when_retry_has_no_output(bundle) -> None:
+    llm = FakeLLM(_reply(_output("C-aaaaaaaa-0002", "C-zzzzzzzz-0001")), _reply(None, "refusal"))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV)
+
+    assert not result.is_output_missing and len(result.calls) == 2
+    assert result.rules[0].failure_reasons == [FailureReason.NO_EVIDENCE]
+
+
+def _status_error(status: int) -> anthropic.APIStatusError:
+    response = httpx2.Response(
+        status, request=httpx2.Request("POST", "https://gms.test/v1/messages")
+    )
+    return anthropic.APIStatusError("요청 실패", response=response, body=None)
+
+
+def _timeout() -> anthropic.APITimeoutError:
+    return anthropic.APITimeoutError(request=httpx2.Request("POST", "https://gms.test"))
+
+
+@pytest.mark.parametrize(
+    ("status", "retryable", "calls"), [(429, True, 3), (529, True, 3), (400, False, 1)]
+)
+def test_api_status_error_becomes_external_service_error(bundle, status, retryable, calls) -> None:
+    llm = FakeLLM(*[_status_error(status)] * 3)
+
+    with pytest.raises(ExternalServiceError) as caught:
+        extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, wait_multiplier=0)
+    assert (caught.value.status_code, caught.value.retryable) == (status, retryable)
+    # 429·5xx는 max_attempts(3)번까지 다시 보내고, 400은 바로 올린다
+    assert len(llm.contents) == calls
+
+
+def test_temporary_error_then_success(bundle) -> None:
+    llm = FakeLLM(_status_error(503), _reply(_output()))
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, wait_multiplier=0)
+
+    assert len(llm.contents) == 2 and len(result.rules) == 1
+    assert len(result.calls) == 1  # 호출 기록은 묶음 시도 1번(1차 추출)
+
+
+def test_timeout_is_not_resent(bundle) -> None:
+    """타임아웃은 GMS가 처리 중일 수 있어 같은 요청을 다시 보내지 않는다(중복 과금 방지)."""
+    llm = FakeLLM(_timeout(), _reply(_output()))
+
+    with pytest.raises(ExternalServiceError) as caught:
+        extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, wait_multiplier=0)
+    assert caught.value.retryable and caught.value.status_code is None
+    assert len(llm.contents) == 1
+
+
+def test_first_result_is_kept_when_retry_call_fails(bundle) -> None:
+    """재추출 호출이 오류로 끝나도 이미 과금된 1차 결과를 버리지 않는다."""
+    llm = FakeLLM(_reply(_output("C-aaaaaaaa-0002", "C-zzzzzzzz-0001")), _timeout())
+    result = extract_rules(bundle, llm=llm, model=MODEL, notice_version_id=NV, wait_multiplier=0)
+
+    assert len(result.rules) == 1 and len(result.calls) == 1
+    assert result.rules[0].failure_reasons == [FailureReason.NO_EVIDENCE]
+    assert result.retry_error is not None and "APITimeoutError" in result.retry_error
+
+
+def test_extract_client_turns_off_sdk_retries() -> None:
+    settings = Settings(
+        gms_api_key="test-key-123456",
+        gms_base_url="https://gms.ssafy.io/gmsapi",
+        gms_max_retries=2,
+    )
+    client = create_extract_client(settings)
+
+    assert client.max_retries == 0
+    assert str(client.base_url).rstrip("/") == "https://gms.ssafy.io/gmsapi/api.anthropic.com"
+
+
+def test_condition_prompt_sets_unsupported_and_alternatives() -> None:
+    """-415: 칼럼 밖 조건은 미등록, 대안·예외는 규칙 하나, 확정도 기준(추출이 판정과 맞물린다)."""
+    system = build_system_prompt()
+
+    assert "SELF_CHECK" not in system
+    assert '{"any": [혼인 중, 예비신혼, 한부모]}' in system
+    assert "표현되는 대안만 조건으로 통과시키지 말고" in system
+    assert "질문을 만들지 않고 컬럼도 새로 만들지 않습니다" in system
+    assert "컬럼이 있는 사실" in system
+    assert "시·도 이름을 시·군·구 칸의 목록에 넣지 않습니다" in system
+    assert "세대범위를 쓴다는 이유만으로 NEEDS_REVIEW" in system
+    assert "OTHER_ENGAGED" in system
+
+
+def test_condition_prompt_keeps_relations_and_periods() -> None:
+    """304-v3(지영 답): 관계는 하나씩, N년 이내는 < N. 같은 등본은 구성원 조건이다(-414)."""
+    system = build_system_prompt()
+
+    assert '{"member": "is_resident_together"} == true' in system
+    assert "따로 사는 가족은 세대구성원이 아닙니다" in system
+    assert "STEP_PARENT" not in system
+    assert "HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는" in system
+    assert '"N년 이내"·"N개월 이내"·"N일 이내"는 cmp "<" N' in system
+    assert "연·월과 일수를 함께 적으면 연·월로" in system
+    assert "일수를 days 로" not in system
+
+
+def test_condition_prompt_sets_needs_review_by_passing() -> None:
+    """359: 엔진은 효과를 반영한 뒤의 통과에 확정도를 건다(D12). 금지 규칙은 거짓일 때가 통과다."""
+    system = build_system_prompt()
+
+    assert "규칙이 통과로 나와도 실제로는 통과가 아닐 수 있을 때만" in system
+    assert "참이어도 실제로는 거짓일 수 있을 때" in system
+    assert "거짓이어도 실제로는 참일 수 있을 때" in system
+    assert "세대원 중 주택 소유자는 신청 불가" in system
+    assert "요건에서 컬럼이 있는 사실의 범위가 원문보다 좁을 뿐이면" in system
+    assert "미성년 세대주에 형제자매 부양 포함" in system
+    assert "참·거짓을 실제로 바꿀 수 있을 때만" not in system
+
+
+def test_condition_prompt_skips_rules_from_general_sentence() -> None:
+    """359: 뒤의 요건을 가리키는 총칙 문장으로 규칙을 만들지 않는다(전북 B03 가짜 소득 규칙)."""
+    assert "뒤의 요건을 가리키기만 하는 총칙 문장" in build_system_prompt()
+
+
+def test_condition_prompt_picks_benefit_column_and_minor_exception() -> None:
+    """363·415: 수급 칸은 원문 범위에 맞게, 맞는 칸이 없으면 미등록, 미성년 예외는 조건식으로."""
+    system = build_system_prompt()
+
+    assert "생계·의료·주거급여는 is_basic_livelihood_recipient" in system
+    assert "주거급여만·교육급여는 recipient_benefit_types" in system
+    assert "부모 외 세대원의 수급처럼 맞는 칸이 없으면" in system
+    assert "미성년 예외만은 미등록으로 두지 않습니다" in system
+    assert "형제자매 부양 등 표현 못 한 예외는 unextracted" in system
+    assert "is_housing_benefit" not in system and "is_education_benefit" not in system
+
+
+def test_condition_prompt_settles_certainty_of_future_duty() -> None:
+    """337: 미래 이행 의무는 확정도 사유가 아님."""
+    system = build_system_prompt()
+
+    assert "공고일 뒤에 이행할 의무" in system
+    assert "행마다 값이 하나면 그 값이 기준" in system
+    assert 'topic_code="OTHER_ADULT"' in system
+    assert '{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}' in system

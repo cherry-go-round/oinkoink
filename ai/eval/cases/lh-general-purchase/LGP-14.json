@@ -1,0 +1,83 @@
+{
+  "case_id": "LGP-14",
+  "product_key": "LH|PURCHASE|일반매입임대",
+  "notice_version_id": "NV-282-LH01-1",
+  "judge_date": "2026-10-12",
+  "title": "17세·자녀 있음·세대주 미입력 → 정보 입력 필요(363)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "2009-05-01",
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 0,
+      "applicant_total_assets": 0,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1975-06-06",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 2500000,
+          "total_assets": 0,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1977-09-09",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 1000000,
+          "total_assets": 0,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "NEEDS_INPUT"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "미성년 예외는 세대주이고 자녀가 있을 때다. 자녀는 있고 세대주를 몰라 결과를 정할 수 없다. 물을 칸 목록은 추출 모양에 따라 달라 채점하지 않는다",
+      "pages": [
+        "공고문 p.3 입주자격"
+      ]
+    }
+  ],
+  "trap": null
+}

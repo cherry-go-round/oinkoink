@@ -1,0 +1,29 @@
+package com.oinkoink.domain.judgment.infrastructure.config;
+
+import java.time.Clock;
+
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
+import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
+
+/**
+ * 판정 API 클라이언트와 요청 조립기를 등록한다.
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(JudgmentClientProperties.class)
+public class JudgmentClientConfig {
+
+    @Bean
+    JudgmentClient judgmentClient(JudgmentClientProperties properties) {
+        return new JudgmentClient(properties);
+    }
+
+    @Bean
+    JudgmentRequestFactory judgmentRequestFactory(Clock clock) {
+        return new JudgmentRequestFactory(clock);
+    }
+
+}

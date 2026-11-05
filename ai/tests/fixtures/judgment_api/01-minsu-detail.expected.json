@@ -1,0 +1,31 @@
+{
+  "status": "JUDGED",
+  "notice": {
+    "result": "ELIGIBLE",
+    "eligible_count": 1,
+    "total_count": 1,
+    "best_apply_track_id": "AT-M08-youth-general"
+  },
+  "tracks": [
+    {
+      "apply_track_id": "AT-M08-youth-general",
+      "result": "ELIGIBLE",
+      "best_scope_unit": {
+        "kind": "RANK",
+        "value": 3
+      },
+      "rank": {
+        "state": "RANKED",
+        "value": 3,
+        "basis_rule_ids": [
+          "R-M08-10"
+        ],
+        "evidence_clause_ids": [
+          "C-b40127b8-0029",
+          "C-b40127b8-0031",
+          "C-b40127b8-0036"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+#
+#Thu Nov 05 11:17:43 KST 2026
+module\ 'notice'\ depends\ only\ on\ modules\ that\ come\ earlier\ in\ MODULE_ORDER=0be7c8c8-0c8f-449f-85a8-83dffe942fca

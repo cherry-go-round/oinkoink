@@ -1,0 +1,208 @@
+"""모집 대상 표 → 전용면적·모집호수(394). LLM 없이 표 칸을 읽는다.
+
+공고의 "모집대상 주택" 표는 안내로 분류되어 데이터 묶음에 들어가지 않는 일이 많고, 데이터 출력은
+grammar 크기 제한에 닿아 칸을 더할 수 없다. 값이 정해진 칸에 있는 숫자라 코드로 읽는다.
+
+- 조항 분류와 상관없이 머리글에 주택형 칸과 값 칸이 함께 있는 표만 읽는다.
+- 전용면적: 같은 단지·주택형 행의 값이 하나로 정해질 때만 임대조건에 넣는다.
+- 모집호수: 공급 배정이 없는 공고만 모집 구분에 넣는다. BE가 모집 구분 값을 공급 배정보다 먼저
+  읽고, 공급 배정이 있으면 이미 호수를 셀 수 있다. rowspan으로 여러 행이 나눠 쓰는 칸은 한 번만
+  센다.
+- 못 맞추면 비워 두고 표시를 남긴다. 추측하지 않는다.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from oinkoink_ai.extract.bundles import SourceDocument
+from oinkoink_ai.parse.tables import build_grid, build_header_labels
+from oinkoink_ai.schema.codes import RentAttachKind
+from oinkoink_ai.schema.models import RecruitGroup, RecruitUnit, RentCondition, SupplyAllocation
+
+_SPACE = re.compile(r"\s+")
+_TYPE_LABEL = re.compile(r"주택형|공급형|공급유형|주택구분|청약구분")
+_AREA_LABEL = re.compile(r"주거전용|전용면적")
+_COUNT_LABEL = re.compile(r"모집할예비자수|모집할입주자수|금회모집호수|모집호수|공급호수")
+_COUNT_TOTAL_LABEL = re.compile(r"(?:모집호수|공급호수)계$")
+_AREA_VALUE = re.compile(r"\d{1,3}(?:\.\d+)?")
+_COUNT_VALUE = re.compile(r"\d[\d,]*")
+_NO_COUNT = frozenset({"", "-", "–", "－"})
+_HOUSE_TYPE_SPLIT = re.compile(r"[\s,·/]+")
+_PARENTHESES = re.compile(r"\([^)]*\)")
+_MIN_AREA = 5.0
+_MAX_AREA = 300.0
+
+
+@dataclass
+class UnitTableValues:
+    rent_conditions: list[RentCondition]
+    recruit_groups: list[RecruitGroup]
+    marks: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class _Row:
+    clause_id: str
+    complex_name: str | None
+    house_types: frozenset[str]
+    area: float | None
+    count: int | None  # 이 행이 시작한 칸만 더한 값. 칸을 읽지 못하면 None
+
+
+def set_unit_table_values(
+    sources: Sequence[SourceDocument],
+    rent_conditions: Sequence[RentCondition],
+    recruit_groups: Sequence[RecruitGroup],
+    recruit_units: Sequence[RecruitUnit],
+    supply_allocations: Sequence[SupplyAllocation],
+) -> UnitTableValues:
+    """표에서 읽은 전용면적·모집호수를 임대조건·모집 구분에 넣는다."""
+    rows = _list_rows(sources)
+    names = {u.recruit_unit_id: _normalize(u.name) for u in recruit_units}
+    result = UnitTableValues(rent_conditions=[], recruit_groups=list(recruit_groups))
+    result.rent_conditions = [_set_area(rent, rows, names, result) for rent in rent_conditions]
+    if not supply_allocations:
+        result.recruit_groups = _set_total_units(recruit_groups, rows, result)
+    return result
+
+
+def _set_area(
+    rent: RentCondition, rows: list[_Row], names: dict[str | None, str], result: UnitTableValues
+) -> RentCondition:
+    if rent.attach_kind == RentAttachKind.NOTICE or not rent.house_type:
+        return rent
+    if rent.exclusive_area_m2 is not None:
+        return rent
+    unit_name = names.get(rent.recruit_unit_id)
+    matched: list[_Row] = []
+    plain = _PARENTHESES.sub("", rent.house_type).strip()  # "51A(주거약자형 포함)"
+    for house_type in _HOUSE_TYPE_SPLIT.split(plain):
+        found = [
+            r
+            for r in rows
+            if r.area is not None
+            and _normalize(house_type) in r.house_types
+            and _is_same_complex(r.complex_name, unit_name)
+        ]
+        if not found:
+            result.marks.append(f"P6b 면적 없음: {rent.rent_condition_id} {rent.house_type}")
+            return rent
+        matched += found
+    areas = {r.area for r in matched}
+    if len(areas) != 1:
+        result.marks.append(f"P6b 면적 여럿: {rent.rent_condition_id} {sorted(areas)}")
+        return rent
+    evidence = list(dict.fromkeys([*rent.evidence_clause_ids, *(r.clause_id for r in matched)]))
+    return rent.model_copy(
+        update={"exclusive_area_m2": areas.pop(), "evidence_clause_ids": evidence}
+    )
+
+
+def _set_total_units(
+    groups: Sequence[RecruitGroup], rows: list[_Row], result: UnitTableValues
+) -> list[RecruitGroup]:
+    counted = [r for r in rows if r.count is not None]
+    if len(groups) != 1 or groups[0].total_units is not None or not counted:
+        return list(groups)
+    if any(r.count is None and r.clause_id in {c.clause_id for c in counted} for r in rows):
+        result.marks.append("P6b 호수 못 읽음: 숫자가 아닌 칸이 있음")
+        return list(groups)
+    # 같은 단지·주택형이 여러 표에 나오면 요약표와 상세표일 수 있어 더하지 않는다
+    tables: dict[tuple[str | None, frozenset[str]], str] = {}
+    for row in counted:
+        key = (row.complex_name, row.house_types)
+        if tables.setdefault(key, row.clause_id) != row.clause_id:
+            result.marks.append(f"P6b 호수 겹침: {row.clause_id}")
+            return list(groups)
+    total = sum(r.count or 0 for r in counted)
+    if total <= 0:
+        return list(groups)
+    group = groups[0]
+    evidence = list(dict.fromkeys([*group.evidence_clause_ids, *(r.clause_id for r in counted)]))
+    return [group.model_copy(update={"total_units": total, "evidence_clause_ids": evidence})]
+
+
+def _list_rows(sources: Sequence[SourceDocument]) -> list[_Row]:
+    rows: list[_Row] = []
+    for source in sources:
+        for clause in source.clauses:
+            extra = source.extras.get(clause.clause_id)
+            if extra is not None and extra.html:
+                rows += _read_table(clause.clause_id, extra.html)
+    return rows
+
+
+def _read_table(clause_id: str, html: str) -> list[_Row]:
+    grid = build_grid(html)
+    labels = [_normalize(label) for label in build_header_labels(grid)]
+    type_columns = _find_columns(labels, _TYPE_LABEL)
+    area_columns = _find_columns(labels, _AREA_LABEL)
+    count_columns = _find_count_columns(labels)
+    if not type_columns or not (len(area_columns) == 1 or count_columns):
+        return []
+    complex_columns = [i for i, label in enumerate(labels) if "단지명" in label]
+    has_head = any(r.is_head for r in grid)
+    rows: list[_Row] = []
+    for position, grid_row in enumerate(grid):
+        if grid_row.is_head or (not has_head and position == 0):
+            continue
+        cells = grid_row.cells
+        if len(cells) != len(labels):
+            continue
+        house_types = frozenset(_normalize(cells[i]) for i in type_columns if cells[i])
+        if not house_types:  # 소계 행
+            continue
+        rows.append(
+            _Row(
+                clause_id=clause_id,
+                complex_name=_normalize(cells[complex_columns[0]]) if complex_columns else None,
+                house_types=house_types,
+                area=_read_area(cells[area_columns[0]]) if len(area_columns) == 1 else None,
+                count=_read_count(cells, grid_row.owns, count_columns),
+            )
+        )
+    return rows
+
+
+def _find_columns(labels: list[str], pattern: re.Pattern[str]) -> list[int]:
+    return [i for i, label in enumerate(labels) if pattern.search(label)]
+
+
+def _find_count_columns(labels: list[str]) -> list[int]:
+    """계 칸이 있으면 계만 읽는다. 없으면 우선·일반처럼 나뉜 칸을 모두 더한다."""
+    totals = _find_columns(labels, _COUNT_TOTAL_LABEL)
+    return totals or _find_columns(labels, _COUNT_LABEL)
+
+
+def _read_area(cell: str) -> float | None:
+    if not _AREA_VALUE.fullmatch(cell.strip()):
+        return None
+    area = float(cell)
+    return area if _MIN_AREA <= area <= _MAX_AREA else None
+
+
+def _read_count(cells: list[str], owns: list[bool], columns: list[int]) -> int | None:
+    if not columns:
+        return None
+    total = 0
+    for i in columns:
+        cell = cells[i].strip()
+        if not owns[i] or cell in _NO_COUNT:
+            continue
+        if not _COUNT_VALUE.fullmatch(cell):
+            return None
+        total += int(cell.replace(",", ""))
+    return total
+
+
+def _is_same_complex(row_name: str | None, unit_name: str | None) -> bool:
+    if row_name is None or unit_name is None:
+        return True
+    return row_name in unit_name or unit_name in row_name
+
+
+def _normalize(text: str) -> str:
+    return _SPACE.sub("", text)

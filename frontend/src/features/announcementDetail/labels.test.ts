@@ -1,0 +1,491 @@
+import {
+  findBaseConversionStepIndex,
+  formatAnnualRate,
+  formatManUnit,
+  formatWon,
+  formatWonRange,
+  getAreaText,
+  getComparisonText,
+  getConditionName,
+  getConversionChangeText,
+  getConversionRestrictionText,
+  getConversionRuleText,
+  getConversionStateText,
+  getMissingFieldsPhrase,
+  getNoticeFileSections,
+  getRankStepCopy,
+  getRentAmountText,
+  getRentConditionText,
+  getRentStatusText,
+  getScheduleDateText,
+  getScheduleDeadlineText,
+  listRentRowNotes,
+} from './labels';
+import type {
+  Comparison,
+  DepositConversionDirection,
+  DepositConversionResponse,
+  NoticeFile,
+  RankingResponse,
+  RentConditionRow,
+  ScheduleEvent,
+} from './types';
+
+/** 임대조건 행. 단지형 보증금·월세 행을 기본으로 필요한 칸만 바꾼다. */
+function createRentRow(overrides: Partial<RentConditionRow> = {}): RentConditionRow {
+  return {
+    rentConditionId: 'rc-test',
+    attachKind: 'HOUSE_TYPE',
+    houseType: '26A',
+    house: null,
+    trackId: null,
+    condition: null,
+    rentStructure: 'DEPOSIT_MONTHLY',
+    valueStatus: 'PRESENT',
+    exclusiveAreaM2: 26,
+    deposit: 31_200_000,
+    monthlyRent: 120_000,
+    depositBreakdown: null,
+    maxConversion: null,
+    installmentInitial: null,
+    marketRateRatio: null,
+    leaseTerm: null,
+    units: null,
+    amountBasisDate: null,
+    amountBasisNote: null,
+    conversionAvailable: false,
+    evidenceCount: 0,
+    ...overrides,
+  };
+}
+
+describe('금액·면적 표기', () => {
+  it.each([
+    [31_200_000, '3,120만'],
+    [42_000, '4만 2,000'],
+    [9_500, '9,500'],
+    [0, '0'],
+  ])('formatManUnit(%d) → %s', (amount, expected) => {
+    expect(formatManUnit(amount)).toBe(expected);
+  });
+
+  it.each([
+    [31_200_000, '3,120만 원'],
+    [10_000, '1만 원'],
+    [42_000, '4만 2,000원'],
+    [9_500, '9,500원'],
+    [0, '0원'],
+  ])('formatWon(%d) → %s', (amount, expected) => {
+    expect(formatWon(amount)).toBe(expected);
+  });
+
+  it('금액 범위는 단위를 끝에만 붙이고, 같으면 하나만 보인다', () => {
+    expect(formatWonRange({ min: 31_200_000, max: 53_400_000 })).toBe('3,120만~5,340만 원');
+    expect(formatWonRange({ min: 31_200_000, max: 31_200_000 })).toBe('3,120만 원');
+  });
+
+  it('전용면적은 소수 둘째 자리까지, 평은 반올림한다', () => {
+    expect(getAreaText(26)).toBe('전용 26㎡ · 약 8평');
+    expect(getAreaText(26.456)).toBe('전용 26.46㎡ · 약 8평');
+  });
+});
+
+describe('값 상태 문구', () => {
+  it.each([
+    ['PRESENT', null],
+    ['NOT_APPLICABLE', '해당 없음'],
+    ['NOT_STATED', '공고 미기재'],
+    ['INDIVIDUAL_NOTICE', '추후 개별 안내'],
+    ['UNVERIFIED', '확인 중'],
+  ] as const)('getRentStatusText(%s) → %s', (status, expected) => {
+    expect(getRentStatusText(status)).toBe(expected);
+  });
+
+  it('값이 있으면 금액을, 값이 없으면 상태 문구를 보인다', () => {
+    expect(getRentAmountText(createRentRow(), 'deposit')).toBe('3,120만 원');
+    expect(getRentAmountText(createRentRow(), 'monthlyRent')).toBe('12만 원');
+    expect(getRentAmountText(createRentRow({ valueStatus: 'NOT_STATED' }), 'deposit')).toBe(
+      '공고 미기재',
+    );
+  });
+
+  it('값이 있다는데 금액이 비면 전세 월세만 없음, 시세 비율이 있으면 그 표기, 그 밖은 확인 중', () => {
+    const jeonse = createRentRow({ rentStructure: 'JEONSE', monthlyRent: null });
+    expect(getRentAmountText(jeonse, 'monthlyRent')).toBe('없음');
+
+    const unitWithRatio = createRentRow({
+      monthlyRent: null,
+      marketRateRatio: { min: 0.4, max: 0.4, sourceText: '시중 시세의 40%' },
+    });
+    expect(getRentAmountText(unitWithRatio, 'deposit')).toBe('3,120만 원');
+    expect(getRentAmountText(unitWithRatio, 'monthlyRent')).toBe('시중 시세의 40%');
+
+    const unknown = createRentRow({ deposit: null, monthlyRent: null });
+    expect(getRentAmountText(unknown, 'deposit')).toBe('확인 중');
+    expect(getRentAmountText(unknown, 'monthlyRent')).toBe('확인 중');
+    expect(
+      getRentAmountText(createRentRow({ rentStructure: 'JEONSE', deposit: null }), 'deposit'),
+    ).toBe('확인 중');
+  });
+});
+
+describe('임대조건 안내 줄', () => {
+  it('금액을 확인하지 못한 칸이 있으면 미확인 안내를 붙인다', () => {
+    const row = createRentRow({
+      deposit: null,
+      monthlyRent: null,
+      amountBasisNote: '첨부 공급가능주택 목록 참조',
+    });
+    expect(listRentRowNotes(row)).toEqual([
+      '금액을 확인하지 못했어요. 공고문에서 확인해 주세요.',
+      '첨부 공급가능주택 목록 참조',
+    ]);
+  });
+
+  it('시세 비율을 금액 칸에 보였으면 안내 줄에서 빼고, 아니면 안내 줄에 둔다', () => {
+    const ratio = { min: 0.4, max: 0.4, sourceText: '시중 시세의 40%' };
+    expect(listRentRowNotes(createRentRow({ monthlyRent: null, marketRateRatio: ratio }))).toEqual(
+      [],
+    );
+    expect(listRentRowNotes(createRentRow({ marketRateRatio: ratio }))).toEqual([
+      '시중 시세의 40%',
+    ]);
+  });
+
+  it('값 상태 안내와 전세 월세 없음은 지금처럼 보인다', () => {
+    expect(listRentRowNotes(createRentRow({ valueStatus: 'NOT_STATED' }))).toEqual([
+      '공고문에 금액이 없어요. 공급기관에 확인해 주세요.',
+    ]);
+    expect(listRentRowNotes(createRentRow({ rentStructure: 'JEONSE', monthlyRent: null }))).toEqual(
+      [],
+    );
+  });
+});
+
+describe('보증금 전환(A18)', () => {
+  const increase: DepositConversionDirection = {
+    conversionRuleId: 'cr-up',
+    direction: 'DEPOSIT_INCREASE',
+    annualRate: 0.06,
+    stepAmount: 1_000_000,
+    limit: { kind: 'TABLE', value: 34_200_000 },
+    rentFloor: null,
+    restricted: false,
+    formulaText: null,
+    rounding: 'FLOOR_WON',
+    evidenceCount: 1,
+  };
+  const decrease: DepositConversionDirection = {
+    ...increase,
+    conversionRuleId: 'cr-down',
+    direction: 'DEPOSIT_DECREASE',
+    annualRate: 0.035,
+    restricted: true,
+  };
+  // 매입 기준: 300만 원 증액 → 월 15,000원 감소(명세 A18 검증 예)
+  const conversion: DepositConversionResponse = {
+    rentConditionId: 'rc-test',
+    houseType: '26A',
+    noticeDate: '2026-10-16',
+    state: 'AVAILABLE',
+    base: { deposit: 31_200_000, monthlyRent: 120_000 },
+    directions: [increase, decrease],
+    steps: [
+      { deposit: 30_200_000, monthlyRent: 122_916 },
+      { deposit: 31_200_000, monthlyRent: 120_000 },
+      { deposit: 32_200_000, monthlyRent: 115_000 },
+      { deposit: 33_200_000, monthlyRent: 110_000 },
+      { deposit: 34_200_000, monthlyRent: 105_000 },
+    ],
+  };
+
+  it('전환율은 방향별로, 단위는 같으면 한 번만 보인다', () => {
+    expect(formatAnnualRate(0.035)).toBe('3.5%');
+    expect(getConversionRuleText([increase, decrease])).toBe(
+      '증액 연 6.0% · 감액 연 3.5% · 100만 원 단위',
+    );
+    expect(getConversionRuleText([increase, { ...decrease, stepAmount: 500_000 }])).toBe(
+      '증액 연 6.0%(100만 원 단위) · 감액 연 3.5%(50만 원 단위)',
+    );
+  });
+
+  it('기본 단계에서는 한 단계 변화를, 옮기면 기본과의 차이를 보인다', () => {
+    const baseIndex = findBaseConversionStepIndex(conversion);
+    expect(baseIndex).toBe(1);
+    expect(getConversionChangeText(conversion, baseIndex)).toBe(
+      '100만 원 올리면 월 5,000원 줄어요',
+    );
+    expect(getConversionChangeText(conversion, 4)).toBe('기본보다 월 1만 5,000원 줄었어요');
+    expect(getConversionChangeText(conversion, 0)).toBe('기본보다 월 2,916원 늘었어요');
+  });
+
+  it('계산할 수 없는 상태는 상태별 문구, 대상 제한은 안내만 보인다', () => {
+    expect(getConversionStateText('AVAILABLE', '26A')).toBeNull();
+    expect(getConversionStateText('NO_RULE', '44B')).toBe('44B는 공고문에 전환 조건이 없어요.');
+    expect(getConversionStateText('RULE_INCOMPLETE', '51A')).toBe(
+      '전환 기준을 확인하지 못했어요. 공고문에서 확인해 주세요.',
+    );
+    expect(getConversionStateText('NO_BASE_AMOUNT', '55A')).toBe(
+      '공고 미기재 · 공급기관에 확인해 주세요.',
+    );
+    expect(getConversionRestrictionText(decrease)).toBe(
+      '보증금 감액 전환은 일부 대상만 할 수 있어요',
+    );
+  });
+});
+
+describe('조건 표기', () => {
+  it('적용 대상 조건 키를 문구로 바꾸고, 모르는 키는 뭉뚱그린다', () => {
+    expect(getRentConditionText({ key: 'RANK=2,3', appliesToMe: null, missingFields: [] })).toBe(
+      '2·3순위',
+    );
+    expect(getRentConditionText({ key: 'INCOME=NONE', appliesToMe: null, missingFields: [] })).toBe(
+      '소득이 없으면',
+    );
+    expect(getRentConditionText({ key: 'CAR=NONE', appliesToMe: null, missingFields: [] })).toBe(
+      '조건에 따라 다름',
+    );
+  });
+
+  it('조건 이름은 항목 코드 → 비교 칸 → 원문 대상 순서로 고른다', () => {
+    expect(
+      getConditionName({ itemCode: 'INCOME', subjectLabel: '월평균소득', comparison: null }),
+    ).toBe('소득');
+    expect(
+      getConditionName({ itemCode: 'OTHER_PET', subjectLabel: '반려동물', comparison: null }),
+    ).toBe('기타 반려동물');
+    expect(
+      getConditionName({
+        itemCode: null,
+        subjectLabel: '만 나이',
+        comparison: createComparison({ field: 'age' }),
+      }),
+    ).toBe('나이');
+    expect(getConditionName({ itemCode: null, subjectLabel: '만 나이', comparison: null })).toBe(
+      '만 나이',
+    );
+  });
+
+  it('상한을 넘으면 기준·내 정보·차이를 함께 보인다', () => {
+    expect(getComparisonText(createComparison(), '월평균소득 100% 이하')).toEqual({
+      noticeText: '월 348만 원 이하',
+      userText: '월 468만 원',
+      gapText: '기준보다 월 120만 원 많아요',
+    });
+  });
+
+  it('비교 재료가 없으면 원문 조건을 그대로 쓴다', () => {
+    expect(getComparisonText(null, '무주택세대구성원')).toEqual({
+      noticeText: '무주택세대구성원',
+      userText: null,
+      gapText: null,
+    });
+  });
+});
+
+describe('조사', () => {
+  it('받침이 있으면 을, 없으면 를을 붙인다', () => {
+    expect(getMissingFieldsPhrase([{ field: 'monthly_income', relation: 'PARENT' }])).toBe(
+      '부모 소득을 입력하면',
+    );
+    expect(getMissingFieldsPhrase([{ field: 'age', relation: null }])).toBe('나이를 입력하면');
+  });
+
+  it.each([
+    ['해당 지역 거주자', '해당 지역 거주자로 2순위예요.'],
+    ['무주택세대구성원', '무주택세대구성원으로 2순위예요.'],
+    ['서울', '서울로 2순위예요.'],
+  ])('순위 근거 「%s」 뒤에 으로/로를 맞게 붙인다', (sourceLabel, expected) => {
+    const rank: RankingResponse['rank'] = {
+      state: 'RANKED',
+      value: 2,
+      basisConditions: [{ conditionId: 'C1', itemCode: 'RESIDENCE', sourceLabel }],
+      pendingHigherRanks: [],
+      evidenceCount: 0,
+    };
+    expect(getRankStepCopy(rank, [], 3).description).toBe(expected);
+  });
+});
+
+describe('일정 문구', () => {
+  it('날짜가 확정이 아니면 원문을 쓰고, 원문이 없으면 기본 문구를 쓴다', () => {
+    expect(getScheduleDateText(createEvent({ dateStatus: 'TBD', start: null }))).toBe('추후 공지');
+    expect(
+      getScheduleDateText(
+        createEvent({
+          dateStatus: 'INDIVIDUAL_NOTICE',
+          start: null,
+          sourceText: '당첨자에게 문자 안내',
+        }),
+      ),
+    ).toBe('당첨자에게 문자 안내');
+    expect(getScheduleDateText(createEvent({ start: null }))).toBe('날짜 미확인');
+  });
+
+  it('확정 날짜는 기간과 원문 시각을 함께 보인다', () => {
+    expect(getScheduleDateText(createEvent())).toBe('2026.11.03 10:00 ~ 2026.11.07 17:00');
+    expect(
+      getScheduleDateText(
+        createEvent({
+          start: { date: '2026-11-03', time: '16:00' },
+          end: null,
+          timeQualifier: 'AFTER',
+        }),
+      ),
+    ).toBe('2026.11.03 16:00 이후');
+  });
+
+  it('접수 기간 안에서만 마감 안내를 만든다', () => {
+    expect(getScheduleDeadlineText(createEvent(), '2026-11-07')).toBe('오늘 17:00 마감');
+    expect(getScheduleDeadlineText(createEvent(), '2026-11-04')).toBe('마감 D-3');
+    expect(getScheduleDeadlineText(createEvent(), '2026-11-02')).toBeNull();
+    expect(getScheduleDeadlineText(createEvent(), '2026-11-08')).toBeNull();
+    expect(getScheduleDeadlineText(createEvent({ event: 'NOTICE' }), '2026-11-04')).toBeNull();
+  });
+});
+
+function createComparison(overrides: Partial<Comparison> = {}): Comparison {
+  return {
+    field: 'monthly_income',
+    aggregate: null,
+    threshold: { op: '<=', value: 3_480_000, unit: 'KRW/month', ref: null },
+    userValue: 4_680_000,
+    baseDate: null,
+    ...overrides,
+  };
+}
+
+function createEvent(overrides: Partial<ScheduleEvent> = {}): ScheduleEvent {
+  return {
+    event: 'APPLY',
+    sourceLabel: null,
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'FIXED',
+    start: { date: '2026-11-03', time: '10:00' },
+    end: { date: '2026-11-07', time: '17:00' },
+    timeQualifier: null,
+    sourceText: null,
+    condition: null,
+    ...overrides,
+  };
+}
+
+/** 첨부 한 줄(A10). 내려받기 양식을 기본으로 필요한 칸만 바꾼다. */
+function createNoticeFile(overrides: Partial<NoticeFile> = {}): NoticeFile {
+  return {
+    fileId: 'DOC-test',
+    kind: 'FORM',
+    format: 'HWPX',
+    categoryLabel: null,
+    fileName: '청약신청서.hwpx',
+    openAction: 'DOWNLOAD',
+    sourceUrl: 'https://example.com/form',
+    originalFile: null,
+    ...overrides,
+  };
+}
+
+/** 줄 문구에서 제목·설명·필수만 꺼낸다. */
+function pickRowCopy(rows: ReturnType<typeof getNoticeFileSections>['documents']) {
+  return rows.map(({ title, description, isRequired }) => ({ title, description, isRequired }));
+}
+
+describe('공고 정보 첨부 줄 문구', () => {
+  test('하나뿐인 종류는 종류 이름을 쓰고, 양식은 묶음으로 뺀다', () => {
+    const notice = createNoticeFile({
+      fileId: 'n',
+      kind: 'NOTICE',
+      format: 'PDF',
+      fileName: '공고문.pdf',
+      openAction: 'PDF_VIEWER',
+    });
+    const form = createNoticeFile({ fileId: 'f' });
+    const sections = getNoticeFileSections([form, notice], '2026-11-02');
+    expect(pickRowCopy(sections.documents)).toEqual([
+      { title: '공고문', description: 'PDF · 현재 버전 · 2026.11.02', isRequired: false },
+    ]);
+    expect(pickRowCopy(sections.forms)).toEqual([
+      { title: '1. 청약신청서', description: 'HWPX · 내려받기', isRequired: false },
+    ]);
+  });
+
+  test('같은 종류가 여럿이고 형식이 다르면 종류와 형식으로 구분한다', () => {
+    const pdf = createNoticeFile({
+      fileId: 'a',
+      kind: 'NOTICE',
+      format: 'PDF',
+      fileName: '입주자모집공고문.pdf',
+      openAction: 'PDF_VIEWER',
+    });
+    const hwpx = createNoticeFile({
+      fileId: 'b',
+      kind: 'NOTICE',
+      fileName: '입주자모집공고문.hwpx',
+    });
+    const { documents } = getNoticeFileSections([pdf, hwpx], null);
+    expect(pickRowCopy(documents)).toEqual([
+      { title: '공고문 PDF', description: '현재 버전', isRequired: false },
+      { title: '공고문 HWPX', description: '내려받기', isRequired: false },
+    ]);
+  });
+
+  test('같은 종류의 형식이 겹치면 정리한 파일명을 쓰고 설명 앞에 종류를 붙인다', () => {
+    const first = createNoticeFile({ fileId: 'a', kind: 'QNA', fileName: '[참고]Q&A 1차.hwpx' });
+    const second = createNoticeFile({ fileId: 'b', kind: 'QNA', fileName: 'Q&A 2차.hwpx' });
+    const { documents } = getNoticeFileSections([first, second], null);
+    expect(documents.map((row) => row.title)).toEqual(['Q&A 1차', 'Q&A 2차']);
+    expect(documents[1].description).toBe('Q&A · HWPX · 내려받기');
+  });
+
+  test('양식은 머리말을 떼고 그 번호와 필수를 쓴다', () => {
+    const forms = [
+      createNoticeFile({
+        fileId: 'a',
+        fileName: '[양식1-필수]개인정보수집이용및제3자제공동의서(개정).hwpx',
+      }),
+      createNoticeFile({ fileId: 'b', fileName: '[양식3-필수]자산보유사실확인서.hwpx' }),
+      createNoticeFile({ fileId: 'c', fileName: '[양식4-선택]확인서.hwpx' }),
+    ];
+    expect(pickRowCopy(getNoticeFileSections(forms, null).forms)).toEqual([
+      {
+        title: '1. 개인정보수집이용및제3자제공동의서(개정)',
+        description: 'HWPX · 내려받기',
+        isRequired: true,
+      },
+      { title: '3. 자산보유사실확인서', description: 'HWPX · 내려받기', isRequired: true },
+      { title: '4. 확인서', description: 'HWPX · 내려받기', isRequired: false },
+    ]);
+  });
+
+  test('번호가 없는 양식이 하나라도 있으면 받은 순서로 번호를 매긴다', () => {
+    const forms = [
+      createNoticeFile({ fileId: 'a', fileName: '[양식2]금융정보제공동의서.hwpx' }),
+      createNoticeFile({ fileId: 'b', fileName: '청약신청서.hwpx' }),
+    ];
+    expect(getNoticeFileSections(forms, null).forms.map((row) => row.title)).toEqual([
+      '1. 금융정보제공동의서',
+      '2. 청약신청서',
+    ]);
+  });
+
+  test('기타는 정리한 파일명을 쓰고 설명에 종류를 붙이지 않는다', () => {
+    const other = createNoticeFile({ kind: 'OTHER', fileName: '단지 카탈로그.pdf', format: 'PDF' });
+    expect(pickRowCopy(getNoticeFileSections([other], null).documents)).toEqual([
+      { title: '단지 카탈로그', description: 'PDF · 내려받기', isRequired: false },
+    ]);
+  });
+
+  test('파일명이 비었으면 기관 라벨 → 종류 이름으로 돌아간다', () => {
+    const form = createNoticeFile({ fileId: 'a', fileName: '' });
+    const other = createNoticeFile({
+      fileId: 'b',
+      kind: 'OTHER',
+      fileName: '',
+      categoryLabel: '기타 자료',
+    });
+    const sections = getNoticeFileSections([form, other], null);
+    expect(sections.forms[0].title).toBe('1. 양식');
+    expect(sections.documents[0].title).toBe('기타 자료');
+  });
+});

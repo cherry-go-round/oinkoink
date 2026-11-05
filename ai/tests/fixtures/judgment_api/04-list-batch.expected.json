@@ -1,0 +1,34 @@
+{
+  "request_id": "REQ-20261027-0004",
+  "results": [
+    {
+      "notice_version_id": "NV-M08-1",
+      "status": "JUDGED",
+      "notice": {
+        "result": "ELIGIBLE",
+        "eligible_count": 1,
+        "total_count": 1,
+        "best_apply_track_id": "AT-M08-youth-general"
+      },
+      "tracks_summary": [
+        {
+          "apply_track_id": "AT-M08-youth-general",
+          "result": "ELIGIBLE",
+          "id_status": "MATCH",
+          "best_scope_unit": {
+            "kind": "RANK",
+            "value": 3
+          }
+        }
+      ]
+    },
+    {
+      "notice_version_id": "NV-SH428-1",
+      "status": "NOT_READY"
+    },
+    {
+      "notice_version_id": "NV-YJ26-1",
+      "status": "NOT_SUPPORTED"
+    }
+  ]
+}

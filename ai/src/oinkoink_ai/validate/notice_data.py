@@ -1,0 +1,453 @@
+"""공고 단위 마무리(P6b)의 데이터 객체 부분(230). LLM을 다시 부르지 않는다.
+
+입력은 데이터 묶음 추출 결과(모집단위·공급 배정·임대조건·일정)와 조건 묶음이 낸 선정방식이다.
+- 모집단위: 묶음끼리 같은 natural_key(이름|시·군·구)를 하나로 합치고 근거를 합친다.
+  모집 구분은 P2c의 "전체"다. 하나도 못 뽑았으면 P2c의 "전체" 모집단위를 그대로 쓴다.
+- 경로: 표기를 P2c 경로로 맞춘다(`notice_finish.match_track`).
+  - 공급 배정은 경로가 필수다. 공통 표기면 경로마다 한 행씩 두고 같은 `allocation_group_id`로
+    묶는다(3.2 P33). 못 맞추면 버린다.
+  - 임대조건·일정은 못 맞추면 경로 없이(공고 공통) 둔다.
+- natural_key: 맞춘 모집단위·경로 키로 다시 만든다. 같은 키의 같은 내용은 합치고(근거 합침), 내용이
+  다르면 뒤의 것에 내용 해시를 붙인다(⑤와 같은 방식).
+- ④ 선정방식: 경로마다 1행. 공통 표기는 모든 경로에 준다. 같은 경로의 것은 단계를 원문 순서대로
+  합치고, 칸 값은 먼저 낸 것을 쓴다. 값이 다르면 처리 기록에 충돌로 남긴다.
+  우선공급 경로의 전환 원문은 같은 공급대상의 일반공급 경로 id로 잇는다(304).
+모든 판단은 `marks`에 남아 처리 기록(report.json)에 들어간다.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Any
+
+from pydantic import BaseModel
+
+from oinkoink_ai.extract.notice_prep import NoticePrep
+from oinkoink_ai.extract.rules import DataExtraction
+from oinkoink_ai.schema.codes import ScheduleEvent, SupplyClass, ValueStatus
+from oinkoink_ai.schema.models import (
+    ApplyTrack,
+    ConversionRule,
+    DocRequirement,
+    DuplicateRestriction,
+    NoticeAction,
+    RecruitUnit,
+    RentCondition,
+    ScheduleItem,
+    SelectionMethod,
+    SupplyAllocation,
+)
+from oinkoink_ai.validate.notice_finish import COMMON, match_track
+from oinkoink_ai.validate.track_conditions import find_same_group_general_track
+
+_ROW_ID = re.compile(r"-r\d+$")
+_CROWDED_SCHEDULES = 3  # 한 조항을 이만큼의 일정이 근거로 쓰면 가로 일정표로 본다
+_BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으로 낸 모집단위(793 "B24-2")
+_NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
+# 같은 내용인지 볼 때 빼는 칸(식별·근거·원문 표기·순서)
+_IDENTITY = {"natural_key", "evidence_clause_ids", "rule_revision", "source_label", "source_order"}
+_SCALARS = (
+    "tie_breaker",
+    "priority_ratio",
+    "shortfall_transfer",
+    "rejected_transfer",
+    "rank_mode",
+    "rank_changeable",
+    "points_max",
+    "waitlist_validity",
+)
+_TRANSFER_FIELDS = (
+    ("shortfall_transfer", "shortfall_transfer_track_id"),
+    ("rejected_transfer", "rejected_transfer_track_id"),
+)
+
+
+@dataclass
+class NoticeData:
+    recruit_units: list[RecruitUnit] = field(default_factory=list)
+    supply_allocations: list[SupplyAllocation] = field(default_factory=list)
+    rent_conditions: list[RentCondition] = field(default_factory=list)
+    schedule_items: list[ScheduleItem] = field(default_factory=list)
+    selection_methods: list[SelectionMethod] = field(default_factory=list)
+    doc_requirements: list[DocRequirement] = field(default_factory=list)  # notice_docs가 채운다
+    conversion_rules: list[ConversionRule] = field(default_factory=list)
+    duplicate_restrictions: list[DuplicateRestriction] = field(default_factory=list)
+    notice_actions: list[NoticeAction] = field(default_factory=list)
+    marks: list[str] = field(default_factory=list)
+
+
+def finish_notice_data(
+    extractions: Sequence[DataExtraction],
+    selections: Sequence[tuple[SelectionMethod, str]],
+    prep: NoticePrep,
+) -> NoticeData:
+    """`selections`: (조건 묶음이 낸 선정방식, 경로 표기)."""
+    report = NoticeData()
+    units, unit_ids = _merge_units(extractions, prep, report)
+    unit_keys = {u.recruit_unit_id: u.natural_key for u in units}
+    labels = {k: v for e in extractions for k, v in e.track_labels.items()}
+    finisher = _Finisher(prep, labels, unit_ids, unit_keys, report)
+
+    allocations = [a for e in extractions for a in finisher.finish_allocation(e.supply_allocations)]
+    rents = [finisher.finish_rent(r) for e in extractions for r in e.rent_conditions]
+    items = [finisher.finish_schedule(s) for e in extractions for s in e.schedule_items]
+    items = _pick_best_schedules(items, report)
+    items = [
+        item.model_copy(update={"source_order": n})
+        for n, item in enumerate(_merge_same_keys(items, "schedule_item_id", report), 1)
+    ]
+    report.recruit_units = units
+    report.supply_allocations = _merge_same_keys(allocations, "supply_allocation_id", report)
+    report.rent_conditions = _merge_same_keys(rents, "rent_condition_id", report)
+    report.schedule_items = items
+    report.selection_methods = _merge_selections(selections, prep, report)
+    return report
+
+
+def _merge_units(
+    extractions: Sequence[DataExtraction], prep: NoticePrep, report: NoticeData
+) -> tuple[list[RecruitUnit], dict[str, str]]:
+    """묶음별 임시 모집단위 → (공고 모집단위, 임시 id → 남긴 id)."""
+    group_id = prep.recruit_groups[0].recruit_group_id
+    # 모집단위 종류는 공급 틀로 정해진다(P2c, 호별 → 주택군·단지 → 단지·물색 → 지역)
+    unit_kind = prep.recruit_units[0].unit_kind
+    kept: dict[str, RecruitUnit] = {}
+    renamed: dict[str, str] = {}
+    for extraction in extractions:
+        for unit in extraction.recruit_units:
+            first = kept.get(unit.natural_key)
+            if first is None:
+                kept[unit.natural_key] = unit.model_copy(
+                    update={"recruit_group_id": group_id, "unit_kind": unit_kind}
+                )
+                renamed[unit.recruit_unit_id] = unit.recruit_unit_id
+                continue
+            evidence = list(dict.fromkeys([*first.evidence_clause_ids, *unit.evidence_clause_ids]))
+            kept[unit.natural_key] = first.model_copy(update={"evidence_clause_ids": evidence})
+            renamed[unit.recruit_unit_id] = first.recruit_unit_id
+            report.marks.append(f"P6b 모집단위 {unit.recruit_unit_id} → {first.recruit_unit_id}")
+    _drop_bundle_id_units(kept, renamed, report)
+    if not kept:
+        return list(prep.recruit_units), {}
+    return list(kept.values()), renamed
+
+
+def _drop_bundle_id_units(
+    kept: dict[str, RecruitUnit], renamed: dict[str, str], report: NoticeData
+) -> None:
+    """묶음 id가 이름인 모집단위를 빼고 그것을 가리키던 객체를 첫 모집단위로 옮긴다(408, 793).
+
+    공급 배정이 모집단위를 꼭 가리켜야 해서 옮긴다. 진짜 모집단위가 없으면 그대로 둔다.
+    """
+    wrong = [k for k, u in kept.items() if _BUNDLE_ID_NAME.fullmatch(u.name.strip())]
+    target = next((u for k, u in kept.items() if k not in wrong), None)
+    if target is None:
+        return
+    for key in wrong:
+        unit = kept.pop(key)
+        report.marks.append(
+            f"P6b 모집단위 이름이 묶음 id({unit.name}): {unit.recruit_unit_id} → "
+            f"{target.recruit_unit_id}"
+        )
+        for old, new in renamed.items():
+            if new == unit.recruit_unit_id:
+                renamed[old] = target.recruit_unit_id
+
+
+class _Finisher:
+    def __init__(
+        self,
+        prep: NoticePrep,
+        labels: dict[str, str],
+        unit_ids: dict[str, str],
+        unit_keys: dict[str, str],
+        report: NoticeData,
+    ):
+        self.prep = prep
+        self.labels = labels
+        self.unit_ids = unit_ids
+        self.unit_keys = unit_keys
+        self.report = report
+
+    def resolve_track(self, object_id: str) -> ApplyTrack | None | str:
+        return match_track(self.labels.get(object_id, ""), self.prep)
+
+    def resolve_unit(self, unit_id: str | None) -> tuple[str | None, str | None]:
+        """(남긴 모집단위 id, 그 natural_key). 모집단위가 없으면 (None, None)."""
+        if unit_id is None:
+            return None, None
+        kept = self.unit_ids.get(unit_id, unit_id)
+        return kept, self.unit_keys.get(kept)
+
+    def finish_allocation(self, allocations: list[SupplyAllocation]) -> list[SupplyAllocation]:
+        result = []
+        for allocation in allocations:
+            object_id = allocation.supply_allocation_id
+            track = self.resolve_track(object_id)
+            if isinstance(track, str):
+                self.report.marks.append(f"P6b {object_id}: 경로 '{track}'를 못 맞춰 버림")
+                continue
+            unit_id, unit_key = self.resolve_unit(allocation.recruit_unit_id)
+            tracks = [track] if track else self.prep.apply_tracks
+            group = object_id if len(tracks) > 1 else allocation.allocation_group_id
+            for n, each in enumerate(tracks, 1):
+                result.append(
+                    allocation.model_copy(
+                        update={
+                            "supply_allocation_id": object_id if n == 1 else f"{object_id}-{n}",
+                            "recruit_unit_id": unit_id,
+                            "apply_track_id": each.apply_track_id,
+                            "allocation_group_id": group,
+                            "natural_key": "|".join(
+                                [unit_key or "-", allocation.house_type, each.natural_key]
+                            ),
+                        }
+                    )
+                )
+        return result
+
+    def finish_rent(self, rent: RentCondition) -> RentCondition:
+        track = self.resolve_common_track(rent.rent_condition_id)
+        unit_id, unit_key = self.resolve_unit(rent.recruit_unit_id)
+        parts = [unit_key or COMMON, rent.house_type or "-", rent.applies_if_key]
+        return rent.model_copy(
+            update={
+                "recruit_unit_id": unit_id,
+                "apply_track_id": track.apply_track_id if track else None,
+                "natural_key": "|".join([*parts, *([track.natural_key] if track else [])]),
+            }
+        )
+
+    def finish_schedule(self, item: ScheduleItem) -> ScheduleItem:
+        track = self.resolve_common_track(item.schedule_item_id)
+        parts = [item.event.value, item.applies_if_key]
+        if item.event == ScheduleEvent.OTHER:
+            # 코드 없는 일정끼리 키가 같으면 한쪽이 버려진다(전북 "대상주택 게시"·"주택열람")
+            parts.append("".join(item.source_label.split()).replace("|", ""))
+        return item.model_copy(
+            update={
+                "apply_track_id": track.apply_track_id if track else None,
+                "natural_key": "|".join([*parts, *([track.natural_key] if track else [])]),
+            }
+        )
+
+    def resolve_common_track(self, object_id: str) -> ApplyTrack | None:
+        """경로 표기가 있으면 맞춘다. 경로가 1개뿐인 공고는 공통으로 둔다(모든 경로에 같다)."""
+        label = self.labels.get(object_id, "")
+        if len(self.prep.apply_tracks) == 1 or label.replace(" ", "").upper() in {"", COMMON}:
+            return None
+        track = match_track(label, self.prep)
+        if isinstance(track, str):
+            self.report.marks.append(f"P6b {object_id}: 경로 '{track}'를 못 맞춰 공통으로 둠")
+            return None
+        return track
+
+
+def _merge_same_keys[
+    T: (
+        SupplyAllocation,
+        RentCondition,
+        ScheduleItem,
+        DocRequirement,
+        ConversionRule,
+        DuplicateRestriction,
+        NoticeAction,
+    )
+](objects: list[T], id_field: str, report: NoticeData) -> list[T]:
+    """같은 natural_key: 내용이 같으면 앞의 것에 근거를 합치고, 다르면 뒤의 것에 해시를 붙인다."""
+    kept: list[T] = []
+    first_by_key: dict[str, int] = {}
+    for obj in objects:
+        key = obj.natural_key
+        if key not in first_by_key:
+            first_by_key[key] = len(kept)
+            kept.append(obj)
+            continue
+        i = first_by_key[key]
+        filled = _fill_missing(kept[i], obj, id_field)
+        if filled is not None:
+            evidence = list(dict.fromkeys([*kept[i].evidence_clause_ids, *obj.evidence_clause_ids]))
+            kept[i] = filled.model_copy(update={"evidence_clause_ids": evidence})
+            report.marks.append(f"P6b {getattr(obj, id_field)} → {getattr(kept[i], id_field)}")
+            continue
+        digest = hashlib.sha256(_body(obj, id_field).encode()).hexdigest()[:8]
+        report.marks.append(f"P6b⑤ {key}: 내용이 다른 같은 키라 {digest}를 붙임")
+        kept.append(obj.model_copy(update={"natural_key": f"{key}|{digest}"}))
+    return kept
+
+
+def _fill_missing[T: BaseModel](first: T, other: T, id_field: str) -> T | None:
+    """두 객체의 값이 부딪히지 않으면(한쪽만 있는 칸뿐이면) 칸을 채워 합친 것. 부딪히면 None.
+
+    같은 임대조건을 금리 절과 임대기간 절이 나눠 싣는다(230 청년 전세임대).
+    """
+    exclude = {id_field, *_IDENTITY}
+    a = first.model_dump(mode="json", exclude=exclude)
+    b = other.model_dump(mode="json", exclude=exclude)
+    merged: dict[str, Any] = {}
+    for name in a:
+        left, right = _unknown_as_none(name, a[name]), _unknown_as_none(name, b[name])
+        if name in _NOTES and left and right and left != right:
+            merged[name] = f"{left} / {right}"
+            continue
+        if left is not None and right is not None and left != right:
+            return None
+        merged[name] = left if left is not None else right if right is not None else a[name]
+    return first.model_validate({**first.model_dump(mode="json"), **merged})
+
+
+def _unknown_as_none(name: str, value: Any) -> Any:
+    """금액 상태 NOT_STATED(이 절에 금액이 없음)는 합칠 때 값이 없는 것으로 본다."""
+    return None if name == "value_status" and value == ValueStatus.NOT_STATED else value
+
+
+def _pick_best_schedules(items: list[ScheduleItem], report: NoticeData) -> list[ScheduleItem]:
+    """같은 일정(같은 natural_key)을 묶음 둘이 다르게 내면 하나만 쓴다.
+
+    공고 첫머리 일정 그림과 일정 표가 같은 일정을 함께 싣는다. 그림은 파싱 글자가 뒤섞여 날짜를
+    다른 일정에 붙이기 쉽다(230 제주 실측: 예비자 순번 발표 12.14를 11.02로 읽음).
+    일정 여럿이 한 조항에 몰린 가로 일정표는 칸이 밀리기 쉽다(SH 1쪽 표: 당첨자발표 1.29 → 2.10).
+    몰리지 않은 근거 → 표 행 근거 → 시각 있음 → 먼저 나온 것 순으로 고른다. 어느 쪽도 가릴 수 없으면
+    표 날짜를 쓰고 버린 후보를 처리 기록에 남긴다. 날짜가 같은 후보의 시각·단서는 살린다.
+    내용이 같으면 그대로 둔다(뒤에서 합친다).
+    """
+    cited = Counter(cid for item in items for cid in set(item.evidence_clause_ids))
+    groups: dict[str, list[ScheduleItem]] = {}
+    for item in items:
+        groups.setdefault(item.natural_key, []).append(item)
+    dropped: set[str] = set()
+    filled: dict[str, ScheduleItem] = {}
+    for key, group in groups.items():
+        if len({_body(i, "schedule_item_id") for i in group}) < 2:
+            continue
+        best = max(group, key=lambda item: _schedule_score(item, cited))
+        for item in group:
+            if item is not best:
+                dropped.add(item.schedule_item_id)
+                report.marks.append(
+                    f"P6b {key}: {item.schedule_item_id} 대신 {best.schedule_item_id}를 씀"
+                )
+        filled[best.schedule_item_id] = _fill_same_day(best, group)
+    return [
+        filled.get(item.schedule_item_id, item)
+        for item in items
+        if item.schedule_item_id not in dropped
+    ]
+
+
+def _schedule_score(item: ScheduleItem, cited: Counter[str]) -> tuple[bool, bool, bool]:
+    crowded = any(cited[cid] >= _CROWDED_SCHEDULES for cid in item.evidence_clause_ids)
+    from_row = any(_ROW_ID.search(cid) for cid in item.evidence_clause_ids)
+    has_time = any(isinstance(v, datetime) for v in (item.starts_at, item.ends_at))
+    return not crowded, from_row, has_time
+
+
+def _fill_same_day(best: ScheduleItem, group: list[ScheduleItem]) -> ScheduleItem:
+    """날짜가 같은 후보에만 있는 시각·단서·원문·조건을 고른 후보에 채운다(308340 16:00)."""
+    update: dict[str, Any] = {}
+    evidence = list(best.evidence_clause_ids)
+    for other in group:
+        if other is best or not _is_same_day(best, other):
+            continue
+        before = len(update)
+        for name in ("starts_at", "ends_at"):
+            mine, theirs = getattr(best, name), getattr(other, name)
+            if isinstance(theirs, datetime) and not isinstance(mine, datetime):
+                update.setdefault(name, theirs)
+        for name in ("time_qualifier", "source_text", "condition"):
+            if getattr(best, name) is None and getattr(other, name):
+                update.setdefault(name, getattr(other, name))
+        if len(update) > before:
+            evidence += other.evidence_clause_ids
+    if not update:
+        return best
+    return best.model_copy(update={**update, "evidence_clause_ids": list(dict.fromkeys(evidence))})
+
+
+def _is_same_day(a: ScheduleItem, b: ScheduleItem) -> bool:
+    return _day(a.starts_at) == _day(b.starts_at) and _day(a.ends_at) == _day(b.ends_at)
+
+
+def _day(value: date | datetime | None) -> date | None:
+    return value.date() if isinstance(value, datetime) else value
+
+
+def _body(obj: BaseModel, id_field: str) -> str:
+    data = obj.model_dump(mode="json", exclude={id_field, *_IDENTITY})
+    return json.dumps(data, sort_keys=True, ensure_ascii=False)
+
+
+def _merge_selections(
+    selections: Sequence[tuple[SelectionMethod, str]], prep: NoticePrep, report: NoticeData
+) -> list[SelectionMethod]:
+    merged: dict[str, dict[str, Any]] = {}
+    for method, label in selections:
+        track = match_track(label, prep)
+        if isinstance(track, str):
+            report.marks.append(f"P6b④ {method.selection_method_id}: 경로 '{track}'를 못 맞춰 버림")
+            continue
+        for each in [track] if track else prep.apply_tracks:
+            current = merged.get(each.apply_track_id)
+            values = method.model_dump(exclude={"selection_method_id", "apply_track_id"})
+            if current is None:
+                merged[each.apply_track_id] = values
+                continue
+            current["steps"] = list(dict.fromkeys([*current["steps"], *values["steps"]]))
+            current["evidence_clause_ids"] = list(
+                dict.fromkeys([*current["evidence_clause_ids"], *values["evidence_clause_ids"]])
+            )
+            for name in _SCALARS:
+                if current[name] is None:
+                    current[name] = values[name]
+                elif values[name] is not None and values[name] != current[name]:
+                    report.marks.append(
+                        f"P6b④ {each.apply_track_id} {name}: 묶음끼리 값이 다름(앞의 것을 씀)"
+                    )
+    return [
+        _link_transfers(
+            SelectionMethod(
+                selection_method_id=f"SM-{track_id.removeprefix('AT-')}",
+                apply_track_id=track_id,
+                **values,
+            ),
+            prep.apply_tracks,
+            report,
+        )
+        for track_id, values in merged.items()
+    ]
+
+
+def _link_transfers(
+    method: SelectionMethod, tracks: Sequence[ApplyTrack], report: NoticeData
+) -> SelectionMethod:
+    """전환 원문을 일반공급 경로 id로 잇는다. 못 찾으면 비워 두고 기록한다."""
+    track = next(t for t in tracks if t.apply_track_id == method.apply_track_id)
+    update: dict[str, str] = {}
+    for text_field, id_field in _TRANSFER_FIELDS:
+        text = getattr(method, text_field)
+        if text is None:
+            continue
+        target = _find_general_track(track, text, tracks)
+        if target is None:
+            report.marks.append(f"P6b④ {track.apply_track_id} {text_field}: 전환 경로를 못 찾음")
+        else:
+            update[id_field] = target.apply_track_id
+    return method.model_copy(update=update)
+
+
+def _find_general_track(
+    track: ApplyTrack, text: str, tracks: Sequence[ApplyTrack]
+) -> ApplyTrack | None:
+    """우선공급 경로이고 원문이 일반공급을 말할 때, 공급대상이 같은 일반공급 경로가 1개면 그 경로.
+
+    같은 조항의 "미달된 계층의 모집호수를 … 전환"은 경로 전환이 아니라 원문 낱말로 거른다.
+    """
+    if track.supply_class != SupplyClass.PRIORITY or "일반공급" not in text.replace(" ", ""):
+        return None
+    return find_same_group_general_track(track, tracks)

@@ -1,0 +1,432 @@
+{
+  "notice_version": [
+    {
+      "notice_version_id": "NV-GN519-1",
+      "notice_id": "N-GN519",
+      "version_no": 1,
+      "is_current": true,
+      "agency": "LH",
+      "source_notice_ids": [
+        "2015122300020519"
+      ],
+      "source_post_key": "LH:2015122300020519",
+      "post_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020519",
+      "post_status": "ACTIVE",
+      "grouping_basis": "NONE",
+      "title": "구리,남양주시 행복주택 입주자 모집",
+      "supply_frame": "COMPLEX",
+      "house_fixing": "AT_NOTICE",
+      "legal_type": "HAPPY",
+      "product_key": "LH|HAPPY|행복주택",
+      "doc_table_status": "PRESENT",
+      "notice_date": "2026-08-05",
+      "notice_date_certainty": "CONFIRMED",
+      "collect_status": "COMPLETE",
+      "processing_status": "COMPLETE",
+      "is_revision": false,
+      "schema_version": "1.5",
+      "rule_revision": 0
+    }
+  ],
+  "document": [
+    {
+      "notice_version_id": "NV-GN519-1",
+      "document_id": "DOC-447f24b01116d573",
+      "document_kind": "NOTICE",
+      "file_format": "PDF",
+      "source_label": "notice_26.08.05.pdf",
+      "source_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020519",
+      "s3_key": "sample/LH/2015122300020519/notice.pdf",
+      "content_hash": "447f24b01116d5737f84f989d1c8a466c9cceabd66a3cc37244f38d50c717c22",
+      "page_count": 34,
+      "parse_result_s3_key": "sample/LH/2015122300020519/notice.upstage.json",
+      "collected_at": "2026-10-27T09:03:00+09:00"
+    }
+  ],
+  "clause": [
+    {
+      "clause_id": "C-447f24b0-0002",
+      "document_id": "DOC-447f24b01116d573",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 0,
+      "bbox": [
+        0.174,
+        0.07,
+        0.8219,
+        0.1186
+      ],
+      "text": "구리,남양주시 행복주택 입주자 모집\n(입주자모집공고일 : 2026. 08. 05)",
+      "section_path": [
+        "구리,남양주시 행복주택 입주자 모집"
+      ],
+      "clause_kind": "GUIDE",
+      "topic": "공고",
+      "text_hash": "25516d8b75c36c55",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-447f24b0-0004",
+      "document_id": "DOC-447f24b01116d573",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 0,
+      "bbox": [
+        0.1,
+        0.1941,
+        0.819,
+        0.2644
+      ],
+      "text": "① 구리수택 행복주택 : 경기도 구리시 체육관로 74번길67 행복주택 394호\n② 남양주별내 A24BL 행복주택 : 경기도 남양주시 순화궁로 458-58 행복주택 872호\n③ 남양주별내 A1-2 행복주택리츠 : 경기도 남양주시 덕송3로 30 행복주택리츠 1,220호\n④ 남양주금곡 행복주택 : 경기도 남양주시 경춘로 899 행복주택 352호",
+      "section_path": [
+        "1. 건설위치"
+      ],
+      "clause_kind": "DATA",
+      "topic": "단지",
+      "text_hash": "299cd02d88cfa4ef",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-447f24b0-0011",
+      "document_id": "DOC-447f24b01116d573",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 0,
+      "bbox": [
+        0.1025,
+        0.8033,
+        0.2175,
+        0.8197
+      ],
+      "text": "② 청년 계층",
+      "section_path": [
+        "1. 건설위치",
+        "② 청년 계층"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "2972752890cd63c5",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-447f24b0-0012",
+      "document_id": "DOC-447f24b01116d573",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 0,
+      "bbox": [
+        0.1102,
+        0.8209,
+        0.9044,
+        0.9051
+      ],
+      "text": "- 청년 : 19세 이상 39세 이하인 사람(1986.08.06.~2007.08.05)\n- 사회초년생 : 소득이 있는 업무에 종사한 기간이 총 5년 이내이며, 아래의 하나에 해당하는 사람\n1) 소득이 있는 업무에 종사하는 사람\n2) 퇴직한 후 1년이 지나지 않은 사람으로서 구직급여 수급자격을 인정받은 사람\n3) 예술인",
+      "section_path": [
+        "1. 건설위치",
+        "② 청년 계층"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "70a6bd5512f7371c",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-447f24b0-0021",
+      "document_id": "DOC-447f24b01116d573",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 6,
+      "bbox": [
+        0.098,
+        0.6005,
+        0.241,
+        0.6199
+      ],
+      "text": "3-2. 청년 계층",
+      "section_path": [
+        "3-2. 청년 계층"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "2e78e6570c71c978",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-447f24b0-0023",
+      "document_id": "DOC-447f24b01116d573",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 6,
+      "bbox": [
+        0.0694,
+        0.6454,
+        0.9303,
+        0.6802
+      ],
+      "text": "입주자모집공고일(2026.08.05) 현재, 무주택자로서 아래의 요건(신청자 본인이 청년인 경우 ①-㉮와 ②～⑤를 충\n족하면 되고, 사회초년생의 경우 ①-㉯와 ②～⑤를 만족하면 됨)을 모두 갖춘 자",
+      "section_path": [
+        "3-2. 청년 계층",
+        "■ 공급대상자"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "2acb1bb9648f4bf7",
+      "rule_revision": 0
+    },
+    {
+      "clause_id": "C-447f24b0-0024",
+      "document_id": "DOC-447f24b01116d573",
+      "locator_kind": "PDF_BLOCK",
+      "page_index": 6,
+      "bbox": [
+        0.0804,
+        0.6882,
+        0.9247,
+        0.8207
+      ],
+      "text": "➀-㉮ (청년) 19세 이상 39세 이하인 자(출생일 1986.08.05∼2007.08.04)\n➀-㉯ (사회초년생) 아래 1), 2), 3) 중 하나에 해당하는 자로서, 소득이 있는 업무에 종사한 기간이 총 5년 이내인 자\n1) 소득이 있는 업무에 종사중인 자\n2) 퇴직한 후 1년이 지나지 않은 사람으로서 「고용보험법」 제43조에 따라 구직급여 수급자격을 인정받은 자\n3) 「예술인 복지법」제2조제2호에 따른 예술인\n② 혼인 중이 아닐 것\n③ 해당 세대의(주택공급신청자가 세대원인 경우 주택공급신청자 본인 기준) 월평균소득이 전년도 도시근로자\n가구원수별 가구당 월평균소득의 100퍼센트 이하",
+      "section_path": [
+        "3-2. 청년 계층",
+        "■ 공급대상자"
+      ],
+      "clause_kind": "CONDITION",
+      "topic": "자격",
+      "text_hash": "883d73c35e3e31d4",
+      "rule_revision": 0
+    }
+  ],
+  "apply_track": [
+    {
+      "notice_version_id": "NV-GN519-1",
+      "apply_track_id": "AT-GN519-youth-general",
+      "applicant_type": "YOUTH",
+      "supply_class": "GENERAL",
+      "criteria_group": "DEFAULT",
+      "apply_unit": "HOUSE_TYPE",
+      "source_label": "청년 계층(청년)",
+      "natural_key": "YOUTH|GENERAL|DEFAULT",
+      "evidence_clause_ids": [
+        "C-447f24b0-0011",
+        "C-447f24b0-0021",
+        "C-447f24b0-0023"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "recruit_group": [
+    {
+      "notice_version_id": "NV-GN519-1",
+      "recruit_group_id": "RG-GN519-1",
+      "name": "전체",
+      "display_order": 1,
+      "evidence_clause_ids": [
+        "C-447f24b0-0004"
+      ],
+      "natural_key": "전체",
+      "rule_revision": 0
+    }
+  ],
+  "recruit_unit": [
+    {
+      "notice_version_id": "NV-GN519-1",
+      "recruit_group_id": "RG-GN519-1",
+      "recruit_unit_id": "RU-GN519-guri-sutaek",
+      "unit_kind": "COMPLEX",
+      "name": "구리수택 행복주택",
+      "sido": "경기도",
+      "sigungu": "구리시",
+      "criteria_group": "DEFAULT",
+      "natural_key": "구리수택 행복주택|구리시",
+      "evidence_clause_ids": [
+        "C-447f24b0-0004"
+      ],
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-GN519-1",
+      "recruit_group_id": "RG-GN519-1",
+      "recruit_unit_id": "RU-GN519-byeollae-a24",
+      "unit_kind": "COMPLEX",
+      "name": "남양주별내 A24BL 행복주택",
+      "sido": "경기도",
+      "sigungu": "남양주시",
+      "criteria_group": "DEFAULT",
+      "natural_key": "남양주별내 A24BL 행복주택|남양주시",
+      "evidence_clause_ids": [
+        "C-447f24b0-0004"
+      ],
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-GN519-1",
+      "recruit_group_id": "RG-GN519-1",
+      "recruit_unit_id": "RU-GN519-byeollae-a1-2",
+      "unit_kind": "COMPLEX",
+      "name": "남양주별내 A1-2 행복주택리츠",
+      "sido": "경기도",
+      "sigungu": "남양주시",
+      "criteria_group": "DEFAULT",
+      "natural_key": "남양주별내 A1-2 행복주택리츠|남양주시",
+      "evidence_clause_ids": [
+        "C-447f24b0-0004"
+      ],
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-GN519-1",
+      "recruit_group_id": "RG-GN519-1",
+      "recruit_unit_id": "RU-GN519-geumgok",
+      "unit_kind": "COMPLEX",
+      "name": "남양주금곡 행복주택",
+      "sido": "경기도",
+      "sigungu": "남양주시",
+      "criteria_group": "DEFAULT",
+      "natural_key": "남양주금곡 행복주택|남양주시",
+      "evidence_clause_ids": [
+        "C-447f24b0-0004"
+      ],
+      "rule_revision": 0
+    }
+  ],
+  "rule": [
+    {
+      "notice_version_id": "NV-GN519-1",
+      "rule_id": "R-GN519-01",
+      "apply_track_id": "AT-GN519-youth-general",
+      "evidence_clause_ids": [
+        "C-447f24b0-0023"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "owns_house_self"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "PUBLIC_RECORD",
+      "validation_status": "PASSED",
+      "source_order": 1,
+      "source_label": "입주자모집공고일(2026.08.05) 현재 무주택자",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|HOUSING",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-GN519-1",
+      "rule_id": "R-GN519-02",
+      "apply_track_id": "AT-GN519-youth-general",
+      "evidence_clause_ids": [
+        "C-447f24b0-0011",
+        "C-447f24b0-0012"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "between": {
+          "user": "birth_date"
+        },
+        "min": {
+          "const": "1986-08-06"
+        },
+        "max": {
+          "const": "2007-08-05"
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "conflict_group": "CG-GN519-youth-age",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 2,
+      "source_label": "청년: 19세 이상 39세 이하(1986.08.06.~2007.08.05) — 1쪽 요약",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|AGE",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-GN519-1",
+      "rule_id": "R-GN519-03",
+      "apply_track_id": "AT-GN519-youth-general",
+      "evidence_clause_ids": [
+        "C-447f24b0-0021",
+        "C-447f24b0-0023",
+        "C-447f24b0-0024"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "between": {
+          "user": "birth_date"
+        },
+        "min": {
+          "const": "1986-08-05"
+        },
+        "max": {
+          "const": "2007-08-04"
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "conflict_group": "CG-GN519-youth-age",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 3,
+      "source_label": "(청년) 19세 이상 39세 이하(출생일 1986.08.05∼2007.08.04) — 7쪽 본문",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|AGE",
+      "rule_revision": 0
+    },
+    {
+      "notice_version_id": "NV-GN519-1",
+      "rule_id": "R-GN519-04",
+      "apply_track_id": "AT-GN519-youth-general",
+      "evidence_clause_ids": [
+        "C-447f24b0-0024"
+      ],
+      "stage": "APPLY",
+      "subject_label": "신청자",
+      "condition": {
+        "cmp": "==",
+        "left": {
+          "user": "is_married"
+        },
+        "right": {
+          "const": false
+        }
+      },
+      "base_date": {
+        "notice": "notice_date"
+      },
+      "effect": {
+        "kind": "ELIGIBLE"
+      },
+      "grade": "REQUIRED",
+      "method": "ENGINE",
+      "certainty": "CONFIRMED",
+      "fact_source": "USER_INPUT",
+      "validation_status": "PASSED",
+      "source_order": 4,
+      "source_label": "혼인 중이 아닐 것",
+      "natural_key": "YOUTH|GENERAL|DEFAULT|-|APPLY|MARITAL",
+      "rule_revision": 0
+    }
+  ]
+}

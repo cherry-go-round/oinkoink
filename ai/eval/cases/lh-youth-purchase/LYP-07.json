@@ -1,0 +1,95 @@
+{
+  "case_id": "LYP-07",
+  "product_key": "LH|PURCHASE|청년매입임대",
+  "notice_version_id": "NV-M08-1",
+  "judge_date": "2026-10-14",
+  "title": "나이 경계: 1986.10.03 출생(만 39세), 3순위 충족",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "has_children": false,
+      "owns_house": false,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_household_head": false,
+      "subscription_payment_count": 12,
+      "birth_date": "1986-10-03",
+      "applicant_monthly_income": 2500000,
+      "applicant_total_assets": 50000000,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 4000000,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 3000000,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 3,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "ELIGIBLE"
+        },
+        "expected_rank": 3,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "1986.10.03. 출생은 입주자격 ① 범위 안",
+      "pages": [
+        "공고문 p.3 입주자격"
+      ]
+    },
+    {
+      "condition": "2순위 소득 250만+400만+300만 = 950만 > 8,168,429, 3순위 소득 250만 ≤ 4,576,036",
+      "pages": [
+        "공고문 p.3 소득·자산 기준"
+      ]
+    }
+  ],
+  "trap": null
+}

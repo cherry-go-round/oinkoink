@@ -1,0 +1,108 @@
+{
+  "case_id": "LDJ-07",
+  "product_key": "LH|JEONSE_LEASE|전세임대형든든주택",
+  "notice_version_id": "NV-282-LH02-1",
+  "judge_date": "2026-05-04",
+  "title": "혼인 2005, 자녀 2명 중 1명이 19세 → 지원 불가",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1978-01-01",
+      "has_children": true,
+      "is_household_head": true,
+      "owns_house": false,
+      "applicant_monthly_income": 3500000,
+      "applicant_total_assets": 30000000,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "marriage_date": "2005-05-01",
+      "is_married_or_engaged": true,
+      "is_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1979-03-03",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 2500000,
+          "total_assets": 0,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2007-01-10",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M3",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2012-03-03",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "OTHER",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "INELIGIBLE"
+        },
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "다자녀는 「민법」상 19세 미만 자녀 2명 이상. 2007.1.10.생은 공고일에 19세라 미성년 자녀는 1명",
+      "pages": [
+        "공고문 p.2 4. 신청자격 및 순위"
+      ]
+    },
+    {
+      "condition": "혼인 7년 초과라 2순위도 아니다",
+      "pages": [
+        "공고문 p.2 4. 신청자격 및 순위"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

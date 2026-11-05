@@ -1,0 +1,95 @@
+# 개발 서버 모니터링 (서버·컨테이너 지표 + 백엔드 서비스 지표). 처음 설치는 README.md 순서대로 init.sh를 먼저 실행한다.
+#
+# 모두 host 네트워크 + 127.0.0.1에만 열어 외부 공개 포트가 늘지 않는다 (UFW·Docker 설정 변경 없음).
+# Grafana는 SSH 터널로만 접속한다.
+#   node-exporter 127.0.0.1:9100 / cAdvisor 127.0.0.1:8081 / Prometheus 127.0.0.1:9090 / Grafana 127.0.0.1:3000
+#   백엔드 지표는 백엔드 컨테이너가 연 127.0.0.1:8090/actuator/prometheus에서 수집한다 (infra/deploy/compose.yaml)
+name: oinkoink-monitoring
+
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    container_name: oinkoink-node-exporter
+    restart: unless-stopped
+    # 컨테이너 네트워크에서는 서버가 아니라 컨테이너 자신의 네트워크 사용량만 보이므로 host 네트워크로 띄운다
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=127.0.0.1:9100
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 64m
+
+  cadvisor:
+    # cAdvisor 이미지는 gcr.io에서 ghcr.io로 옮겨졌다
+    image: ghcr.io/google/cadvisor:v0.60.6
+    container_name: oinkoink-cadvisor
+    restart: unless-stopped
+    # 컨테이너 정보를 읽으려면 서버의 Docker·커널 정보에 접근해야 한다
+    privileged: true
+    devices:
+      - /dev/kmsg
+    command:
+      - --docker_only=true
+      # 기본 1초 주기는 cAdvisor 자체가 CPU를 많이 쓴다. Prometheus 수집 주기(15초)에 맞춘다
+      - --housekeeping_interval=15s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+    ports:
+      # 127.0.0.1을 명시 (서버 Docker 기본값도 127.0.0.1)
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    mem_limit: 256m
+
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    container_name: oinkoink-prometheus
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # 디스크를 채우지 않도록 15일 또는 5GB 중 먼저 닿는 쪽까지만 보관한다
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=5GB
+      - --web.listen-address=127.0.0.1:9090
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    environment:
+      TZ: Asia/Seoul
+    mem_limit: 512m
+
+  grafana:
+    image: grafana/grafana:13.2.4
+    container_name: oinkoink-grafana
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: Asia/Seoul
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: "3000"
+      GF_SECURITY_ADMIN_USER: admin
+      # init.sh가 만든 무작위 비밀번호. 없으면 실행을 멈춘다 (기본 비밀번호 admin으로 뜨지 않게)
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?init.sh를 먼저 실행해 .env를 만드세요}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    # 256MB에서는 시작 직후 230MB까지 올라 한계에 닿았다 (Grafana 13)
+    mem_limit: 512m
+
+volumes:
+  prometheus-data:
+  grafana-data:

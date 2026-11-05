@@ -1,0 +1,136 @@
+// 4/8 그리드 간격. 키가 곧 px 값이라 `spacing[16]`처럼 쓴다.
+export const spacing = {
+  4: 4,
+  8: 8,
+  12: 12,
+  16: 16,
+  20: 20,
+  24: 24,
+  32: 32,
+  40: 40,
+} as const;
+
+// Figma 컴포넌트 안쪽의 세부 간격. 그리드 밖 값이라 따로 둔다.
+export const fineSpacing = {
+  2: 2,
+  3: 3,
+  5: 5,
+  6: 6,
+  10: 10,
+  14: 14,
+} as const;
+
+// 모서리. Foundations 기준은 8·12·16·20·full이고, 나머지는 Figma 화면의 실제 값이다.
+export const radius = {
+  2: 2,
+  6: 6,
+  8: 8,
+  10: 10,
+  12: 12,
+  14: 14,
+  16: 16,
+  20: 20,
+  24: 24,
+  full: 999,
+} as const;
+
+// 컴포넌트 크기. Figma 프레임의 고정 크기를 이름으로 모은다.
+export const sizes = {
+  topAppBarHeight: 56,
+  iconButton: 36,
+  iconLarge: 22,
+  tabIcon: 21,
+  iconMedium: 16,
+  iconSmall: 14,
+  bottomNavigationHeight: 78,
+  bottomNavigationItemWidth: 72,
+  bottomNavigationItemHeight: 56,
+  buttonLarge: 56,
+  buttonMedium: 44,
+  chipHeight: 36,
+  searchFieldHeight: 48, // Figma Search Field `1291:78`
+  recentSearchChipHeight: 32,
+  searchFieldIcon: 20,
+  heroHeight: 160,
+  heroGradientHeight: 240,
+  heroCopyWidth: 180,
+  heroMascotLeft: 216,
+  heroMascotTop: 39,
+  heroMascotImage: 128,
+  surfaceMinHeight: 518,
+  interestRegionWidth: 135,
+  announcementStatHeight: 88,
+  calendarRowHeight: 28,
+  calendarDayHeight: 44,
+  calendarDayCircle: 30,
+  scheduleDot: 4,
+  selectedDateMinHeight: 58,
+  agencyLogoWidth: 32,
+  agencyLogoHeight: 22,
+  correctionBadgeHeight: 28,
+  progressBarHeight: 4,
+  celebrateMascot: 78,
+  buttonSheet: 52,
+  sheetTopOffset: 120,
+  searchIcon: 18,
+  searchBoxHeight: 48,
+  choiceDot: 20,
+  choiceRowHeight: 46,
+  choiceRowCompactHeight: 42,
+  regionChipHeight: 36,
+  provinceListWidth: 100,
+  closeButton: 28,
+  popoverWidth: 216,
+  statusTabHeight: 48,
+  statusTabIndicator: 2,
+  sheetChipHeight: 32,
+  emptyActionWidth: 180,
+  emptyStateTopInset: 96,
+  sheetResetButtonWidth: 104,
+  filterIconBarHeight: 1.6,
+  sheetHandleWidth: 36,
+  sheetHandleHeight: 4,
+  highlighterIcon: 20,
+  highlightColorBarWidth: 16,
+  highlightColorBarHeight: 3,
+  colorMenuWidth: 186,
+  colorMenuRowHeight: 40,
+  colorMenuRowWidth: 168,
+  // 원문 뷰어 근거 시트의 인용 카드 영역 최대 높이. 넘치면 시트 안에서 스크롤해 원문을 가리지 않게 한다.
+  evidencePanelBodyMaxHeight: 200,
+  // 공고 상세(02)
+  receiptStatusDot: 6,
+  analysisHeroMinHeight: 128,
+  analysisHeroMascot: 96,
+  detailTabHeight: 48,
+  comparisonLabelWidth: 56,
+  stepDot: 24,
+  stepDotIcon: 12,
+  stepLine: 2,
+  rowExpandIcon: 16,
+  gaugeHeight: 8,
+  scheduleMarker: 28, // 일정 타임라인 단계 점(Figma `430:528`)
+  lockIcon: 20,
+  housingImageWidth: 92, // 주택 탭 카드 대표 이미지 자리(Figma `385:221`)
+  housingImageHeight: 88,
+  housingIcon: 40,
+  housingHeroHeight: 200, // 주택 상세 대표 이미지 자리(Figma `396:294`)
+  housingHeroIcon: 64,
+  sliderThumb: 24, // 보증금 슬라이더(Figma `432:529`)
+  sliderTrack: 4,
+  sliderTouchHeight: 28,
+  sliderBaseTick: 10,
+  // 온보딩(Figma v3 `ON 1-1`~`ON 4-1-1a`)
+  choiceCardHeight: 160, // 예/아니요 Choice Card(`5:22`)
+  answerMascot: 92,
+  choiceCardCheck: 16,
+  checkbox: 24, // Selection Control 체크박스(`4:32`)
+  optionRowHeight: 56, // 온보딩 Choice Row
+  inputFieldHeight: 54, // Input Field(`4:45`) 입력칸
+  stepperWidth: 220, // Number Stepper(`5:28`)
+  stepperButton: 48,
+  amountEntryHeight: 56, // Amount Input 금액 밑줄형(`197:65`)
+  amountPrefixWidth: 22,
+  amountClear: 24,
+  amountUnderline: 2,
+} as const;

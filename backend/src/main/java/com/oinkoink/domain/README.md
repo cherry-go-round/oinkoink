@@ -1,0 +1,45 @@
+# domain — 업무 모듈
+
+업무별로 관련 코드를 모으고 모듈 안에 계층을 둔다. 배치·의존 규칙의 원본은 [백엔드 AGENTS](../../../../../../AGENTS.md)다. 업무 용어와 모델은 [용어사전](../../../../../../../docs/용어사전.md), [애그리거트 구조](../../../../../../docs/애그리거트구조.mmd)를 따른다.
+
+```text
+domain/
+├── member/              # 회원·프로필·입력 버전, 인증·계정 관리의 업무 측면
+├── notice/              # 공고·버전·분석 결과의 읽기 전용 조회
+├── judgment/            # 판정 API 연동·판정 기록·재사용
+└── housingapplication/  # 실제 신청 정보·제출자료 준비 체크·다음 행동
+```
+
+각 모듈의 기본 구성은 `presentation/`, `application/`, `domain/`, `infrastructure/`다. `housingapplication`은 사용 사례 계층인 `application`과 이름을 구분한다.
+
+## 책임과 구현 상태
+
+`preparation` 모듈(-379)은 직접 추가 CUSTOM의 CRUD·완료와 회원별 기한 범위 조회를 제공한다. `CustomTaskService`가 공개 application 계약이며 `housingapplication`의 공개 소유권 조회를 재사용한다. 서류·절차 구현은 이 모듈에 포함하지 않는다.
+
+| 모듈 | 담당 책임 | 주요 클래스 | 상태 |
+| --- | --- | --- | --- |
+| `member` | 회원·프로필·세대원 사실과 입력 버전, 회원 업무로서의 인증·가입·약관 동의·계정 삭제 | `Member`, `RefreshToken`, `MemberTermAgreement`, `TermType`, `AuthService`, `MemberSignupWriter`, `TermAgreementService`, `KakaoAuthClient`, `AuthController`, `MemberController`, 프로필(-281) `OnboardingProfile`·`ProfileCatalog`(domain/profile), `OnboardingService`·`ProfileQueryService`·`MemberInputVersionService`, 다른 모듈용 프로필 조회 `MemberProfileQuery`(-402), `MemberProfileRepository`, 세대원 행(-455, ADR 0012) `OnboardingMemberSlots`·`HouseholdMember`·`ChildListChange`(domain/profile)·`HouseholdMemberService`·`HouseholdMemberRepository`·`HouseholdController`, `ColumnCatalogFileReader`(infrastructure/catalog)·`ProfileCatalogConfig`, `ProfileController`, 추가 질문(-309) `QuestionCatalog`·`QuestionDefinition`·`ShownWhen`·`FollowUpStates`(domain/profile/question)·`QuestionCatalogFileReader`(infrastructure/catalog)·다른 모듈용 `ProfileAnswerWriter`·`QuestionAnswerConverter` | 카카오 로그인·JWT 인증(-166), 로그인 주소 발급(-335), 회원가입·약관 동의 저장·동의 내역 조회(-167), 시연용 아이디·비밀번호 로그인(-399), 온보딩 단계 저장·완료·내 프로필 조회와 입력 버전 공통 처리(-281, ADR 0009) 구현. 프로필 항목 명단 `ProfileCatalog`는 서버 시작 때 컬럼 카탈로그 파일(`resources/catalog/column-catalog.json`, ai 원본의 복사본)에서 만들어 주입한다(-446). 온보딩 관계별 인원으로 세대원 행 맞추기·세대원 카드·자녀 추가 API(A24~A27, -455) 구현. 추가 질문 정의 읽기·답 저장(-309, 판정 모듈 A23이 부름) 구현. 프로필 수정·항목 삭제·계정 삭제는 미구현 |
+| `notice` | 공고 목록·검색·6축 필터, 공통 지역 선택·홈 지역 필터, 공고 현재 버전·신청 구분 조회, 공고 상세(요약·모집단위·일정·임대조건·선정 방식), 첨부·파일 열기·근거 | `NoticeListService`, `NoticeListReader`, `RegionSelection`, `ReceiptStatus`, `NoticeTrackQuery`, `JdbcNoticeTrackQuery`, `NoticeDetailService`, `NoticeQuery`, `JdbcNoticeQuery` | 목록·지역(-353), 판정 A1·A2·A6용 최소 조회(-355·-358), 상세 A14~A17·ai 스키마 조회 계층(-299), 선정 방식 A5(-357), 첨부·파일·근거 A7~A10(-301) 구현. [상세](notice/README.md) |
+| `judgment` | Python 엔진 호출, 결과 조회·기록·재사용, 화면용 판정 결과 조립 | `NoticeAssessmentController`, `NoticeAssessmentService`, `NoticeJudgmentService`, `AssessmentRecord`, `JudgmentClient`, 추가 질문 A22·A23(-309) `AdditionalQuestionService`·`QuestionResolver` | 기존 기능 구현 있음. [상세 목록](judgment/README.md) |
+| `housingapplication` | 실제 신청 구분·대상·상태, 판정 기록 참조, 제출자료 준비 체크와 다음 행동 안내 | `HousingApplicationRecord`, `SubmissionMaterials`, `NextAction`을 중심으로 후속 기능에서 구체화 | 홈 일정용 진행 중 공고 ID 조회(-374), 홈 카드 조회·절차별 상태·완료 여부(-375), 공고 검색(B8)용 공고별 신청 기록 수 공개 계약 `NoticeRecordCountQuery`(-406). 내 신청 목록·상세(B2·B3, `MyApplicationService`), 홈·목록 공용 카드 조립(`ApplicationCardParts`), 신청 흐름·다음 일정 규칙(`ApplicationFlowRule`·`NextScheduleRule`)(-252). 신청 기록 입력 정보(B9, `HousingApplicationFormService`, -241). 등록·상태 변경·제출 기록 쓰기는 미구현 |
+
+미구현 행의 클래스 이름은 후속 구현의 후보이며 현재 존재하는 타입으로 import하지 않는다. README의 클래스 목록 때문에 빈 Java 클래스를 만들지 않는다.
+
+## 계층별 위치
+
+`housingapplication`의 중복신청 공통 대조(-188)는 `MultipleApplicationRule`(순수 규칙),
+`MultipleApplicationReviewService`(공개 application 계약), `JdbcMultipleApplicationReviewQuery`(본인 기록·현재 공개 조항 조회)로 구성한다.
+공고 상세 안내(B14 -377)는 `NoticeMultipleApplicationService`가 이 계약을 호출해 정렬·건수를 조립한다. 카드 HTTP API 연결은 376에서 한다. [계약과 데이터 한계](../../../../../../../docs/api/S15P31A303-188-duplicate-application-contract.md)를 참고한다.
+
+- Controller·HTTP 입력 검증은 `presentation`에 둔다.
+- 업무 실행 순서와 공개 사용 사례는 `application`에 둔다. 현재 판정 모듈의 결과 DTO는 `application/dto/response`, 화면용 조립 코드는 application 협력 클래스로 제공한다.
+- 애그리거트·Entity·VO는 내부 `domain` 계층에 둔다. JPA 매핑 유지 등 적용 예외는 AGENTS를 따른다.
+- DB 접근·외부 API 계약 DTO·클라이언트·전용 설정은 `infrastructure`에 둔다. 외부 판정 계약의 `Member` record는 `infrastructure/client/dto`의 타입이며 회원 업무의 Entity가 아니다.
+
+## 후속 구현의 담당 위치
+
+- AI 스키마의 읽기 전용 조회는 `notice/infrastructure`에서 구현하고 `notice/application` 계약으로 제공한다. 판정 모듈의 임시 `JudgmentTargetReader`를 공용 조회 계층으로 확대하지 않는다.
+- 판정 호출은 `judgment/application`에서 조율하고 Python API 호출·계약은 `judgment/infrastructure/client`가 담당한다. 계산 엔진을 Java에 새로 만들지 않는다.
+- 회원 입력 버전의 업무 소유자는 `member`다. 다른 업무의 변경과 버전 갱신을 연결하는 실제 트랜잭션·동시성 정책은 후속 기능에서 정한다. 이번 재배치는 현재 저장·재사용 정책을 바꾸지 않는다.
+- 제출자료는 준비 여부 체크, 다음 행동은 완료 체크 없는 안내다. 신청 기록은 판정이 없어도 존재할 수 있으며 관련 판정이 있으면 결과를 참조한다.
+- 일정·서류·중복신청·정정 반영이라는 기능명이 있다는 이유로 별도 애그리거트나 독립 모듈을 자동 생성하지 않는다. 공고의 기준 정보는 notice, 개인 신청의 상태·준비 정보는 housingapplication, 판정 결과는 judgment의 책임을 기준으로 배치한다.

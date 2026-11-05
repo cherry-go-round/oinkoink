@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>판정 엔진 단계별 설계</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Nanum+Myeongjo:wght@700;800&display=swap">
+<style>
+/* Layout: one reading column like a printed 공고문, numbered sections that follow the real order of the flow, diagrams in scrollable figures */
+:root{
+  --paper:#f4f6f3; --card:#ffffff; --code:#eceff0; --ink:#18212b; --muted:#5a6573; --line:#d6dbd5;
+  --accent:#0d6b5f; --accent-soft:#dcefea;
+  --java:#2c5597; --java-soft:#e3eaf7;
+  --ok:#2b7a31; --ok-soft:#e1f1df; --input:#9a5b00; --input-soft:#fbeed6;
+  --review:#5546a8; --review-soft:#ebe8fa; --no:#a8261e; --no-soft:#f8e2df; --na:#5f6670; --na-soft:#e9ecee;
+  --display:"Nanum Myeongjo","Noto Serif KR","AppleMyungjo",serif;
+  --body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#11161b; --card:#192028; --code:#202830; --ink:#e5e9ee; --muted:#9ba5b1; --line:#2b333d;
+  --accent:#55b9a9; --accent-soft:#15302b; --java:#91b1ec; --java-soft:#1b2638;
+  --ok:#7dc782; --ok-soft:#1b2d1d; --input:#e3a84e; --input-soft:#33270f;
+  --review:#aaa1f2; --review-soft:#252143; --no:#f08b84; --no-soft:#3a1d1b; --na:#a6adb6; --na-soft:#232a31;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#11161b; --card:#192028; --code:#202830; --ink:#e5e9ee; --muted:#9ba5b1; --line:#2b333d;
+  --accent:#55b9a9; --accent-soft:#15302b; --java:#91b1ec; --java-soft:#1b2638;
+  --ok:#7dc782; --ok-soft:#1b2d1d; --input:#e3a84e; --input-soft:#33270f;
+  --review:#aaa1f2; --review-soft:#252143; --no:#f08b84; --no-soft:#3a1d1b; --na:#a6adb6; --na-soft:#232a31;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.75;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+.wrap{max-width:900px;margin:0 auto;padding-block:40px 80px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(28px,5vw,40px);line-height:1.3;margin:6px 0 14px;text-wrap:balance}
+h2{font-family:var(--display);font-weight:800;font-size:clamp(22px,3.6vw,28px);line-height:1.35;margin:4px 0 10px;text-wrap:balance}
+h3{font-size:18px;font-weight:600;margin:0;line-height:1.45}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font-family:var(--mono);font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.eyebrow{font-size:13px;letter-spacing:.05em;color:var(--accent);font-weight:600}
+.lead{font-size:18px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+section{padding-block:44px;border-top:1px solid var(--line)}
+.secno{font-family:var(--mono);font-size:13px;color:var(--muted);letter-spacing:.04em}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:18px}
+.toc a{text-decoration:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.fig{overflow-x:auto;margin:14px 0}
+.fig svg{display:block;width:100%;min-width:540px;height:auto}
+.st{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 9px;border-radius:999px;white-space:nowrap;line-height:1.7}
+.st.ok{background:var(--ok-soft);color:var(--ok)} .st.input{background:var(--input-soft);color:var(--input)}
+.st.review{background:var(--review-soft);color:var(--review)} .st.no{background:var(--no-soft);color:var(--no)}
+.st.na{background:var(--na-soft);color:var(--na)} .st.acc{background:var(--accent-soft);color:var(--accent)}
+.st.java{background:var(--java-soft);color:var(--java)}
+.ex{font-family:var(--mono);font-size:13px;line-height:1.7;background:var(--code);border-radius:8px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
+.step{display:grid;gap:6px;padding-block:22px;border-bottom:1px dashed var(--line)}
+.step:last-child{border-bottom:0}
+.head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.num{font-family:var(--mono);font-weight:500;font-size:14px;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--ink);color:var(--paper);flex:none}
+.who{font-size:13px;color:var(--muted)}
+.tbl{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px;white-space:nowrap}
+tr.dim td{color:var(--muted)}
+.stage{display:grid;gap:10px;padding-block:26px;border-bottom:1px dashed var(--line)}
+.stage:last-child{border-bottom:0}
+.tag{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.tree,.tree ul{list-style:none;margin:0;padding:0}
+.tree ul{padding-left:20px;border-left:1px solid var(--line);margin:6px 0 6px 8px}
+.tree li{padding:4px 0}
+.row{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tracks{display:grid;grid-template-columns:minmax(90px,auto) 1fr 1fr;gap:6px;font-size:14px;min-width:420px}
+.tracks .h{font-size:13px;color:var(--muted);font-weight:600}
+.tracks .c{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.tracks .c.hit{border-color:var(--ok);background:var(--ok-soft)}
+.groups{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.group{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:6px;align-content:start}
+.group .rule{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.group .out{border-top:1px solid var(--line);padding-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600}
+.ladder{counter-reset:l;list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.ladder li{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.ladder li::before{counter-increment:l;content:counter(l);font-family:var(--mono);font-size:12px;color:var(--muted);min-width:14px}
+.qs{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.qs li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:15px}
+.qs li.out{color:var(--muted);text-decoration:line-through}
+.callout{border-left:3px solid var(--accent);padding:4px 0 4px 14px;margin:14px 0;border-radius:0}
+.ba{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+.hero-flow{display:grid;grid-template-columns:1fr auto 1fr auto 1.2fr;gap:10px;align-items:center;margin:22px 0 6px}
+.hero-flow .arrow{font-family:var(--mono);color:var(--muted);text-align:center}
+.hero-flow .eng{background:var(--accent);color:var(--paper);border-radius:10px;padding:14px;text-align:center;font-weight:600}
+.outs{display:grid;gap:6px}
+.outs div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px}
+@media (max-width:640px){.hero-flow{grid-template-columns:1fr}.hero-flow .arrow{transform:rotate(90deg)}}
+footer{border-top:1px solid var(--line);padding-top:24px;font-size:14px;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){a{transition:color .15s}}
+</style>
+<style>body{margin:0}</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">S15P31A303-270 · AI 파트 · 10/29 기준</div>
+  <h1>판정 엔진은 이렇게 동작합니다</h1>
+  <p class="lead">판정 엔진은 공고 규칙과 내 정보를 비교해 <strong>신청할 수 있는지</strong>, <strong>예상 순위와 가점</strong>을 계산합니다. 정보가 모자라면 무엇을 더 물어야 하는지도 함께 알려 줍니다.</p>
+  <p class="muted small">이 페이지는 설계 문서 <code>docs/plan/ai/S15P31A303-270-judgment-engine-design.md</code>를 그림으로 풀어 쓴 것입니다. 결정 번호(D·C·M)는 그 문서의 번호입니다.</p>
+
+  <div class="hero-flow" aria-label="공고 규칙과 내 정보가 판정 엔진을 거쳐 네 가지 결과가 되는 그림">
+    <div class="outs"><div><strong>공고 규칙</strong><br><span class="muted">자격·순위·배점표</span></div><div><strong>내 정보</strong><br><span class="muted">프로필 + 추가 답</span></div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="eng">판정 엔진<br><span style="font-weight:400;font-size:13px">Python 판정 API</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="outs">
+      <div>신청 가능 여부 <span class="st ok">지원 가능</span></div>
+      <div>예상 순위 <span class="st acc">3순위</span></div>
+      <div>예상 가점 <span class="st input">2점 + ?</span></div>
+      <div>더 물을 것 <span class="st java">질문 3개</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <div class="row"><strong>예시로 따라갈 사람과 공고</strong></div>
+    <dl class="kv" style="margin:8px 0 0">
+      <dt>민수</dt><dd>1998년생, 미혼, 직장인, 월소득 280만 원. 아버지·어머니와 따로 산다. 부모 소득과 청약통장 납입 회차는 아직 입력하지 않았다</dd>
+      <dt>공고</dt><dd>제주 청년 매입임대(신청 경로 1개: 청년·일반공급). 1~3순위가 있고 배점표 5항목, 순위 → 가점 → 추첨으로 뽑는다</dd>
+    </dl>
+  </div>
+
+  <nav class="toc" aria-label="목차">
+    <a href="#roles">1. 누가 무엇을 맡나</a>
+    <a href="#info">2. 사용자 정보</a>
+    <a href="#flow">3. 판정 한 번의 흐름</a>
+    <a href="#stages">4. 엔진 안의 단계</a>
+    <a href="#loop">5. 질문에 답하면</a>
+    <a href="#tracks">6. 신청 경로가 여럿인 공고</a>
+    <a href="#evidence">7. 사유와 근거</a>
+    <a href="#sprint">8. 이번 스프린트 요구사항</a>
+    <a href="#memo">9. 아직 정할 것</a>
+    <a href="#decisions">10. 새로 정한 결정</a>
+  </nav>
+</header>
+
+<section id="roles">
+  <div class="secno">1</div>
+  <h2>누가 무엇을 맡나</h2>
+  <p>앱은 Java하고만 이야기합니다. 계산은 Python이 하고, 사용자 정보는 Java가 받아 저장합니다. Python은 사용자 정보를 저장하지 않고, 매번 Java가 보내 준 정보로만 계산합니다.</p>
+  <div class="fig" data-on="" aria-label="앱, Java, Python, 필드 사전, 같은 DB 안의 사용자 쪽 테이블과 공고 규칙 쪽 테이블의 관계"></div>
+  <div class="grid">
+    <div class="card"><h3>앱</h3><p class="small" style="margin:6px 0 0">공고 상세 화면과 추가 질문 시트(02-1)를 보여 줍니다. 판정을 계산하지 않습니다.</p></div>
+    <div class="card"><h3 style="color:var(--java)">Java (BE)</h3><p class="small" style="margin:6px 0 0">사용자 정보를 저장하고, 질문을 만들고, 판정을 요청하고, 결과를 기록해 화면 문구로 바꿉니다.</p></div>
+    <div class="card"><h3 style="color:var(--accent)">Python 판정 API</h3><p class="small" style="margin:6px 0 0">공고 규칙을 읽어 계산하고, 결과와 더 물을 칸을 돌려줍니다. 아무것도 저장하지 않습니다.</p></div>
+    <div class="card"><h3>필드 사전</h3><p class="small" style="margin:6px 0 0">정보 이름 하나마다 질문 문구·입력 형태·모름 허용·저장 위치를 적은 표입니다. 아직 없어서 만들어야 합니다(M1).</p></div>
+  </div>
+  <p class="callout small">DB는 PostgreSQL 하나(<code>oinkoink</code>)입니다. 그림의 "사용자 쪽 테이블"과 "공고 규칙 쪽 테이블"은 같은 DB 안의 테이블을 누가 쓰고 읽는지로 나눈 것입니다. 판정 API는 공고 규칙 쪽만 읽고, 사용자 정보는 Java가 요청에 담아 보냅니다.</p>
+  <p class="callout small">개인정보는 Java와 판정 API 사이에서만 오갑니다. 공고문을 읽는 LLM 쪽(worker)에는 가지 않습니다.</p>
+</section>
+
+<section id="info">
+  <div class="secno">2</div>
+  <h2>사용자 정보는 세 군데에 나눠 저장합니다</h2>
+  <p>온보딩에서 기본 정보를 받고, 공고마다 순위·가점에 필요한 정보는 추가 질문으로 받습니다. 판정할 때는 Java가 이 셋을 한 장으로 합쳐 보냅니다(D27).</p>
+  <div class="grid">
+    <div class="card"><span class="st java">기본 프로필</span><p class="small" style="margin:8px 0 4px"><strong>온보딩</strong>에서 받음</p><p class="small muted" style="margin:0">생년월일, 소득, 자산, 자동차, 세대·부모 정보</p></div>
+    <div class="card"><span class="st java">추가 답 · 프로필</span><p class="small" style="margin:8px 0 4px"><strong>공고 상세 질문</strong>에서 받고 다른 공고에도 다시 씀</p><p class="small muted" style="margin:0">청약 납입 인정 회차, 지역별 최종 전입일, 장애 여부</p></div>
+    <div class="card"><span class="st acc">추가 답 · 이 공고만</span><p class="small" style="margin:8px 0 4px"><strong>공고 상세 질문</strong>에서 받고 이 공고에만 씀</p><p class="small muted" style="margin:0">신청할 주택형·모집단위·순위, 받으려는 배점 항목, 본인확인 답</p></div>
+  </div>
+  <h3 style="margin-top:22px">값은 세 가지 상태로 구분합니다</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>상태</th><th>뜻</th><th>판정에서</th></tr></thead>
+    <tbody>
+      <tr><td>값 있음</td><td>사용자가 값을 넣었다. 0원도 값이다</td><td>그대로 비교한다</td></tr>
+      <tr><td>모름</td><td>사용자가 "모름"을 골랐다</td><td>그 조건만 <span class="st review">확인 필요</span>. 다시 묻지 않는다</td></tr>
+      <tr><td>미입력</td><td>아직 안 넣었거나 건너뛰었다</td><td>그 조건은 <span class="st input">입력 필요</span>. 필요한 공고에서 묻는다</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="flow">
+  <div class="secno">3</div>
+  <h2>판정 한 번은 이렇게 흘러갑니다</h2>
+  <p>민수가 온보딩을 마치고 제주 청년 매입임대 상세를 여는 순간부터 따라갑니다. 진하게 보이는 칸과 화살표가 그 단계에서 일하는 곳입니다.</p>
+
+  <article class="step">
+    <div class="head"><span class="num">1</span><h3>온보딩: 기본 프로필 저장</h3><span class="who">앱 → Java → 사용자 쪽 테이블</span></div>
+    <div class="fig" data-on="app,java,udb,a1,a5"></div>
+    <p>온보딩에서 받은 정보를 Java가 프로필에 저장합니다. 이때는 판정하지 않습니다.</p>
+    <div class="ex">birth_date 1998-05-10 · monthly_income 2,800,000 · 본인 장애 없음
+부모 M1·M2: 주택 없음 · 장애 없음 · 월소득 미입력
+청약통장 납입 인정 회차: 미입력</div>
+  </article>
+
+  <article class="step">
+    <div class="head"><span class="num">2</span><h3>공고 상세 열기: 다시 쓸 결과가 있나</h3><span class="who">앱 → Java</span></div>
+    <div class="fig" data-on="app,java,udb,a1,a5"></div>
+    <p>Java가 저장된 판정을 다시 써도 되는지 봅니다. 열쇠는 <strong>공고 버전 + 규칙 차수 + 프로필 버전</strong>이고, 신청일 기준 규칙이 있으면 판정일도 들어갑니다. 열쇠가 같으면 저장된 결과를 바로 보여 줍니다.</p>
+    <div class="ex">처음 여는 공고 → 저장된 결과 없음 → 판정 요청</div>
+  </article>
+
+  <article class="step">
+    <div class="head"><span class="num">3</span><h3>판정 요청: 사용자 정보 한 장</h3><span class="who">Java → Python</span></div>
+    <div class="fig" data-on="java,py,a3"></div>
+    <p>Java가 사용자 정보를 통째로 보냅니다. 프로필과 이 공고 답을 합친 값, 세대원별 값, 신청 이력이 들어갑니다. 공고 내용은 보내지 않고 공고 버전 id만 보냅니다. Python은 사용자 쪽 테이블을 직접 읽지 않습니다.</p>
+    <div class="ex">POST /internal/judgments
+  notice_version_id: NV-M08-1      judge_date: 2026-10-20
+  person.facts: 프로필 + 이 공고 답 (같은 키면 이 공고 답이 앞섬)
+  person.members: [M1 아버지, M2 어머니]   person.unknown_fields: []
+  selected: {}   points_selected: []   self_check_answers: {R-M08-04: YES}</div>
+  </article>
+
+  <article class="step">
+    <div class="head"><span class="num">4</span><h3>계산: 자격 → 순위 → 가점 → 물을 칸</h3><span class="who">Python ↔ 공고 규칙 쪽 테이블</span></div>
+    <div class="fig" data-on="py,ndb,a6"></div>
+    <p>Python이 공고 규칙·세대범위·기준표·선정 방식을 읽고 4절의 0~7단계를 계산합니다. 아무것도 저장하지 않습니다.</p>
+    <div class="ex">1순위 지원 불가 · 2순위 입력 필요 · 3순위 지원 가능
+→ 예상 3순위 · 가점 2점 + ? · 물을 칸 3개</div>
+  </article>
+
+  <article class="step">
+    <div class="head"><span class="num">5</span><h3>결과 표시</h3><span class="who">Python → Java → 앱</span></div>
+    <div class="fig" data-on="py,java,app,a4,a2"></div>
+    <p>Java가 판정 기록을 남기고, 결과를 화면 문구로 바꿔 앱에 보냅니다.</p>
+    <div class="ex">지원 가능 (3순위) · 부모 소득을 입력하면 2순위 가능 여부 확인
+예상 가점 2점 + ?
+[질문 3개 답하고 계산하기]</div>
+  </article>
+
+  <article class="step">
+    <div class="head"><span class="num">6</span><h3>추가 질문: 한 번에 하나씩</h3><span class="who">앱 ↔ 필드 사전 ↔ Java</span></div>
+    <div class="fig" data-on="app,dict,java,udb,a7,a1,a5"></div>
+    <p>앱이 물을 칸 목록으로 질문 시트를 엽니다. 질문 문구와 입력 형태는 필드 사전에서 가져옵니다. 답은 프로필이나 이 공고만에 저장되고 프로필 버전이 올라갑니다(D28).</p>
+    <div class="ex">Q1 아버지 월평균소득           [2순위]  프로필 · 모름 가능
+Q2 어머니 월평균소득           [2순위]  프로필 · 모름 가능
+Q3 청약통장 납입 인정 회차     [가점]   프로필 · 모름 가능</div>
+  </article>
+
+  <article class="step">
+    <div class="head"><span class="num">7</span><h3>다시 판정: 질문이 줄어든다</h3><span class="who">Java → Python → Java</span></div>
+    <div class="fig" data-on="java,py,a3,a4"></div>
+    <p>프로필 버전이 바뀌었으니 3단계부터 다시 돕니다. 답 하나마다 다시 계산하기 때문에, 필요 없어진 질문은 저절로 빠집니다. 상세 판정은 0.5초 안에 끝내는 것이 목표라 이렇게 해도 됩니다.</p>
+    <div class="ex">아버지 300만 · 어머니 100만 입력 → 본인+부모 680만 ≤ 3인 기준 816만 → 2순위 지원 가능
+청약 14회 입력 → 가점 4점으로 확정</div>
+  </article>
+</section>
+
+<section id="stages">
+  <div class="secno">4</div>
+  <h2>엔진 안에서는 여덟 단계를 거칩니다</h2>
+  <p>신청 경로마다 1~6단계를 돌고, 7단계는 공고에 한 번만 합니다. 결과는 단순히 "가능 / 불가능"이 아니라 다섯 가지로 나눕니다.</p>
+  <div class="row" style="gap:6px;margin-bottom:6px">
+    <span class="st ok">충족 · 지원 가능</span><span class="st no">미충족 · 지원 불가</span><span class="st input">입력 필요</span><span class="st review">확인 필요</span><span class="st na">해당 없음</span>
+  </div>
+  <p class="small muted">입력 필요는 사용자가 값을 넣으면 풀리고, 확인 필요는 공고 원문을 봐야 풀립니다. 둘 다 지원 불가로 취급하지 않습니다.</p>
+
+  <article class="stage">
+    <div class="head"><span class="num">0</span><h3>걸러내기: 이 공고를 판정해도 되나</h3><span class="tag">gate.py · D17 · -273</span></div>
+    <p>사람 정보는 보지 않고 공고만 봅니다. 셋 중 하나라도 걸리면 계산하지 않고 끝냅니다.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>확인</th><th>걸리면</th><th>화면</th></tr></thead>
+      <tbody>
+        <tr><td>판정을 연 상품인가</td><td><code>NOT_SUPPORTED</code></td><td>분석 미지원 · 원문 보기</td></tr>
+        <tr><td>공개된 규칙이 있나</td><td><code>NOT_READY</code></td><td>분석 중</td></tr>
+        <tr><td>아는 스키마 버전인가</td><td>경로마다 <span class="st review">확인 필요</span></td><td>원문 보기. 에러가 아니다</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">제주 청년 매입임대는 셋 다 통과합니다.</p>
+  </article>
+
+  <article class="stage">
+    <div class="head"><span class="num">1</span><h3>경로 식별: 이 경로에 해당할 만한 사람인가</h3><span class="tag">identify.py · D22 · -272</span></div>
+    <p>한 공고 안에 "청년·일반공급", "신혼부부·우선공급"처럼 신청 경로가 여럿 있을 수 있습니다. 경로마다 유형을 나누는 조건(혼인·나이·학생·고령)만 보고 넷 중 하나를 붙입니다.</p>
+    <div class="row" style="gap:6px"><span class="st ok">해당 가능</span><span class="st na">해당 아님</span><span class="st input">정보 부족</span><span class="st review">공고 확인 필요</span></div>
+    <p class="small muted" style="margin-top:8px">예시: 민수가 SH 행복주택(경로 10개)을 열었을 때. 값은 설명용입니다.</p>
+    <div class="fig"><div class="tracks">
+      <div class="h"></div><div class="h">우선공급</div><div class="h">일반공급</div>
+      <div class="h">청년</div><div class="c hit"><span class="st ok">해당 가능</span></div><div class="c hit"><span class="st ok">해당 가능</span></div>
+      <div class="h">대학생</div><div class="c"><span class="st na">해당 아님</span> <span class="small muted">직장인</span></div><div class="c"><span class="st na">해당 아님</span></div>
+      <div class="h">신혼부부</div><div class="c"><span class="st na">해당 아님</span> <span class="small muted">미혼</span></div><div class="c"><span class="st na">해당 아님</span></div>
+      <div class="h">고령자</div><div class="c"><span class="st na">해당 아님</span> <span class="small muted">만 28세</span></div><div class="c"><span class="st na">해당 아님</span></div>
+      <div class="h">주거급여</div><div class="c"><span class="st na">해당 아님</span> <span class="small muted">수급자 아님</span></div><div class="c"><span class="st na">해당 아님</span></div>
+    </div></div>
+    <ul class="small" style="margin:0;padding-left:20px">
+      <li>화면은 해당 가능 경로를 위에 보여 주고, 나머지는 "해당하지 않는 경로 8개"로 접습니다. 펼쳐서 고를 수 있습니다.</li>
+      <li><strong>식별 결과와 상관없이 모든 경로를 끝까지 판정합니다.</strong> 해당 아님 경로를 골라도 결과를 보여 줘야 하기 때문입니다.</li>
+      <li>유형 조건이 비어 있으면 경로가 1개인 공고는 해당 가능, 여럿인 공고는 공고 확인 필요로 둡니다. 제주 청년 매입임대는 경로가 1개라 해당 가능입니다.</li>
+    </ul>
+  </article>
+
+  <article class="stage">
+    <div class="head"><span class="num">2</span><h3>조건 계산: 규칙 하나하나가 맞나</h3><span class="tag">evaluate.py 외 · D1~D12 · D18 · D29 · -271</span></div>
+    <p>그 경로의 규칙과 공고 공통 규칙만 씁니다(D29). 다른 경로의 규칙은 섞지 않습니다.</p>
+    <p>규칙마다 조건식이 나무 모양으로 들어 있습니다. 엔진은 아래에서 위로 계산합니다. 값이 하나라도 비면 <span class="st input">입력 필요</span>로 두고 어떤 칸이 비었는지 적어 둡니다. 이 기록이 6단계의 물을 칸이 됩니다.</p>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><strong>R-M08-09 · 2순위 소득·자산</strong><span class="st input">입력 필요</span></div>
+      <p class="small muted" style="margin:4px 0 8px">세대범위 "본인 + 부모" → 본인·아버지·어머니 3명 → 3인 기준표를 씁니다.</p>
+      <ul class="tree small">
+        <li><div class="row"><code>all</code> 셋 다 맞아야 함 <span class="st input">입력 필요</span></div>
+          <ul>
+            <li><div class="row">세 사람 월소득 합 ≤ 3인 기준 8,168,429원 <span class="st input">입력 필요</span> <span class="muted">아버지·어머니 소득 비어 있음</span></div></li>
+            <li><div class="row">세 사람 자산 합 3억 ≤ 3억 4,500만 <span class="st ok">충족</span></div></li>
+            <li><div class="row">가장 비싼 자동차 2,000만 ≤ 4,542만 <span class="st ok">충족</span></div></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    <p class="small" style="margin-top:12px">추출이 덜 끝난 규칙(참조 미해결·지원 안 함)은 계산이 맞아도 <span class="st review">확인 필요</span>로 냅니다. 본인확인 규칙은 계산하지 않고 사용자 답으로 정합니다.</p>
+    <p class="small">"모두 맞아야 함"에서 하나가 이미 <span class="st no">미충족</span>이면 다른 칸이 비어 있어도 결과가 안 바뀝니다. 그래서 빈 칸을 적지 않고 묻지도 않습니다. 예: 세대원 한 명의 주택 소유가 확인되면 나머지 세대원은 묻지 않습니다.</p>
+  </article>
+
+  <article class="stage">
+    <div class="head"><span class="num">3</span><h3>순위 묶음: 몇 순위로 될 수 있나</h3><span class="tag">combine.py · R1 · -272</span></div>
+    <p>같은 순위의 조건끼리는 <strong>하나만 맞으면</strong> 되고(OR), 그 결과와 공통 필수 조건은 <strong>모두 맞아야</strong> 합니다(AND).</p>
+    <div class="card small" style="margin-bottom:10px">
+      <div class="row"><strong>공통 필수</strong> 무주택 <span class="st ok">충족</span> 미혼 <span class="st ok">충족</span> 나이 <span class="st ok">충족</span> 외국인 아님(본인확인) <span class="st ok">충족</span></div>
+    </div>
+    <div class="groups">
+      <div class="group"><strong>1순위 · 하나만 맞으면</strong>
+        <div class="rule">수급자 가구 <span class="st no">미충족</span></div>
+        <div class="rule">지원대상 한부모 <span class="st no">미충족</span></div>
+        <div class="rule">차상위 가구 <span class="st no">미충족</span></div>
+        <div class="out">결과 <span class="st no">지원 불가</span></div></div>
+      <div class="group"><strong>2순위</strong>
+        <div class="rule">본인+부모 소득·자산 <span class="st input">입력 필요</span></div>
+        <div class="out">결과 <span class="st input">입력 필요</span></div></div>
+      <div class="group"><strong>3순위</strong>
+        <div class="rule">본인 소득·자산 <span class="st ok">충족</span></div>
+        <div class="out">결과 <span class="st ok">지원 가능</span></div></div>
+    </div>
+    <p class="small muted" style="margin-top:10px">묶음 안 결합 순서: 확정된 미충족이 하나라도 있으면 지원 불가 → 아니면 입력 필요 → 아니면 확인 필요 → 모두 충족·해당 없음이면 지원 가능.</p>
+  </article>
+
+  <article class="stage">
+    <div class="head"><span class="num">4</span><h3>경로 결과와 예상 순위</h3><span class="tag">combine.py · rank.py · D16 · D21 · -272</span></div>
+    <p>순위 묶음 중 가장 좋은 결과가 경로의 결과입니다. 민수는 <span class="st ok">지원 가능</span>, 예상 <strong>3순위</strong>(근거: 3순위 소득·자산 조건)이고, 2순위는 부모 소득을 넣으면 다시 봅니다.</p>
+    <p class="small">순위 칸은 위에서부터 처음 맞는 것으로 정합니다(D21).</p>
+    <ol class="ladder">
+      <li><span>경로가 지원 불가 → <strong>해당 없음</strong></span></li>
+      <li><span>경로에 순위 조건이 있음 → 지원 가능한 묶음의 순위, 없으면 <strong>순위 미확정</strong></span></li>
+      <li><span>공고에 선정 방식 정보가 없음 → 순위 칸을 비움</span></li>
+      <li><span>선정 방식에 순위 단계가 있는데 순위 조건이 없음 → <strong>순위 미확정</strong>(추출 누락일 수 있음)</span></li>
+      <li><span>추첨으로 뽑음 → 순위 칸 없이 <strong>추첨</strong> 안내</span></li>
+      <li><span>그 밖(선착순 등) → 순위 칸 없이 그 선정 방식 안내</span></li>
+    </ol>
+    <p class="small muted">순위·가점·추첨 같은 선정 방식 안내 문구(ELG-06)는 Java가 공고의 선정 방식 정보를 직접 읽어 만듭니다. 엔진은 순위와 가점만 냅니다(M14).</p>
+  </article>
+
+  <article class="stage">
+    <div class="head"><span class="num">5</span><h3>예상 가점: 항목별 점수와 부분 합계</h3><span class="tag">points.py · D25 · D26 · -275</span></div>
+    <p>선정 방식에 가점 단계가 있을 때만 계산합니다. 가점이 없는 공고에는 점수를 만들지 않습니다. 정보가 모자란 항목은 "?"로 두고 확정된 점수만 더합니다. 감점은 음수로 더합니다.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>배점 항목 (제주 청년 매입임대)</th><th>항목 만점</th><th>민수 (3순위 기준)</th><th>점수</th></tr></thead>
+      <tbody>
+        <tr class="dim"><td>① 수급자·한부모 (1순위 경합 시에만)</td><td>3</td><td><span class="st na">이번 순위 아님</span></td><td>—</td></tr>
+        <tr><td>② 부모 무주택</td><td>2</td><td><span class="st ok">충족</span></td><td>2</td></tr>
+        <tr><td>③ 본인 장애 · 부모 장애</td><td>2 · 1</td><td><span class="st no">미충족</span></td><td>0</td></tr>
+        <tr><td>④ 소득 50% 이하 (3순위는 본인 소득 266.9만 이하)</td><td>3</td><td><span class="st no">미충족</span> <span class="small muted">280만</span></td><td>0</td></tr>
+        <tr><td>⑤ 청약 납입 24회 3점 · 12회 2점 · 6회 1점</td><td>3</td><td><span class="st input">입력 필요</span></td><td>?</td></tr>
+        <tr><td colspan="3"><strong>합계</strong></td><td><strong>2점 + ?</strong></td></tr>
+      </tbody>
+    </table></div>
+    <ul class="small" style="margin:0;padding-left:20px">
+      <li><strong>순위가 붙은 항목</strong>(①, ④)은 기준 순위에서만 계산합니다. 기준 순위는 신청서에서 고른 순위 → 없으면 예상 순위입니다.</li>
+      <li><strong>구간이 나뉜 항목</strong>(⑤는 규칙 3개)은 한 항목으로 묶어 한 줄로 보여 줍니다. 항목 만점은 그중 가장 큰 점수(3점)입니다.</li>
+      <li><strong>총 만점</strong>은 공고에 적혀 있을 때만 냅니다. 이 샘플에는 없어서 비웁니다. 항목 만점 합(11점)을 "최대"로 쓸지는 화면에서 정합니다(M9).</li>
+      <li>증빙 서류가 있는 항목에는 "증빙: ○○ (미제출 시 불인정)"을 붙일 수 있게 서류 id를 함께 냅니다.</li>
+    </ul>
+  </article>
+
+  <article class="stage">
+    <div class="head"><span class="num">6</span><h3>물을 칸: 결과를 바꿀 수 있는 것만 묻기</h3><span class="tag">ask.py · D15 · D24 · -272(가점 칸 -275)</span></div>
+    <p>답해도 결과가 안 바뀌는 칸은 묻지 않습니다. 묻는 순서는 <strong>경로 식별 → 공통 자격 → 높은 순위 → 가점</strong>입니다.</p>
+    <ul class="qs">
+      <li><span class="st java">2순위</span> 아버지 월평균소득</li>
+      <li><span class="st java">2순위</span> 어머니 월평균소득</li>
+      <li><span class="st acc">가점</span> 청약통장 납입 인정 회차</li>
+      <li class="out"><span class="st na">빼기</span> 1순위 칸: 이미 미충족으로 확정</li>
+      <li class="out"><span class="st na">빼기</span> 확인 필요 조건의 칸: 답해도 원문을 봐야 함</li>
+      <li class="out"><span class="st na">빼기</span> 3순위보다 낮은 순위 칸: 이미 3순위로 지원 가능</li>
+    </ul>
+    <p class="small muted">질문 문구는 엔진이 만들지 않습니다. 엔진은 칸 이름·대상(본인 / 아버지 / 어머니)·목적(경로 식별 / 자격 / 순위 / 가점)·근거 규칙만 내고, 문구는 필드 사전으로 만듭니다. 본인확인 질문과 주택형 같은 선택지는 공고에만 있어서 엔진이 함께 냅니다.</p>
+  </article>
+
+  <article class="stage">
+    <div class="head"><span class="num">7</span><h3>공고 대표 결과: 목록 카드에 뭐라고 띄우나</h3><span class="tag">combine.py · D20 · D23 · -272</span></div>
+    <p>모든 경로 중 가장 좋은 결과가 공고 대표입니다(지원 가능 → 입력 필요 → 확인 필요 → 지원 불가 순). 같으면 내 신청 경로, 그다음 해당 가능 경로를 고릅니다. 모집단위가 여럿이면 "지원 가능 n / 전체 m"을 함께 냅니다.</p>
+    <div class="grid two">
+      <div class="card small"><strong>제주 청년 매입임대</strong><p style="margin:6px 0 0">경로 1개 → 대표 <span class="st ok">지원 가능</span>, 1 / 1. m이 1이면 화면에서 숫자를 생략합니다.</p></div>
+      <div class="card small"><strong>SH 행복주택 (예시 값)</strong><p style="margin:6px 0 0">청년·우선 <span class="st input">입력 필요</span>, 청년·일반 <span class="st ok">지원 가능</span> → 대표 <span class="st ok">지원 가능</span>(청년·일반)</p></div>
+    </div>
+  </article>
+</section>
+
+<section id="loop">
+  <div class="secno">5</div>
+  <h2>질문에 답하면 결과가 이렇게 바뀝니다</h2>
+  <p>민수가 질문 시트를 열고 하나씩 답합니다. 답 하나를 저장할 때마다 다시 판정합니다.</p>
+  <div class="ba">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><strong>답하기 전</strong><span class="st ok">지원 가능</span></div>
+      <dl class="kv" style="margin-top:8px">
+        <dt>예상 순위</dt><dd>3순위 · 2순위는 부모 소득 필요</dd>
+        <dt>예상 가점</dt><dd>2점 + ?</dd>
+        <dt>물을 칸</dt><dd>아버지 소득, 어머니 소득, 청약 회차</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><strong>세 질문에 답한 뒤</strong><span class="st ok">지원 가능</span></div>
+      <dl class="kv" style="margin-top:8px">
+        <dt>예상 순위</dt><dd><strong>2순위</strong> · 본인+부모 680만 ≤ 816만</dd>
+        <dt>예상 가점</dt><dd><strong>4점</strong> · ② 2점 + ⑤ 14회 2점, ④는 2순위 기준(본인+부모 408만 이하)이라 0점</dd>
+        <dt>물을 칸</dt><dd>없음</dd>
+      </dl>
+    </div>
+  </div>
+  <ol class="ladder" style="margin-top:16px">
+    <li><span>Q1 아버지 소득 300만 저장 → 다시 판정 → 어머니 소득이 아직 비어 2순위는 여전히 입력 필요</span></li>
+    <li><span>Q2 어머니 소득 100만 저장 → 다시 판정 → 2순위 지원 가능, 예상 순위 2순위로 올라감. 가점 기준 순위도 2순위로 바뀜</span></li>
+    <li><span>Q3 청약 14회 저장 → 다시 판정 → 가점 4점 확정, 물을 칸 없음</span></li>
+  </ol>
+  <p class="callout small">부모 소득은 "프로필"에 저장되므로, 부모 소득이 필요한 다른 공고를 열어도 다시 묻지 않습니다. "모름"을 고르면 그 조건만 확인 필요가 되고, 3순위처럼 이미 확정된 결과는 그대로 보입니다.</p>
+</section>
+
+<section id="tracks">
+  <div class="secno">6</div>
+  <h2>신청 경로가 여럿인 공고</h2>
+  <p>신청 경로는 <strong>신청자 유형 × 공급구분</strong>입니다. "청년·일반공급"과 "신혼부부·우선공급"은 서로 다른 경로이고, 경로마다 자격 규칙·순위·배점표·서류가 따로 있습니다. 엔진은 경로마다 따로 판정합니다.</p>
+  <div class="grid two">
+    <div class="card small">
+      <strong>경로로 나누는 것</strong>
+      <ul style="margin:6px 0 0;padding-left:18px">
+        <li>신청자 유형: 청년, 대학생, 신혼부부, 고령자 등</li>
+        <li>공급구분: 우선공급, 일반공급, 주거약자용</li>
+      </ul>
+    </div>
+    <div class="card small">
+      <strong>경로로 나누지 않는 것</strong>
+      <ul style="margin:6px 0 0;padding-left:18px">
+        <li>순위: 경로 안의 순위 묶음(4절 3단계)</li>
+        <li>소득 있음·없음처럼 임대조건만 바뀌는 것: 적용 대상 조건</li>
+        <li>우선공급 탈락 시 일반공급 자동 전환·미달 물량 전환: 선정 방식 안내에 씀</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:22px">예: 예비신혼인 청년이 행복주택을 열면</h3>
+  <p class="small">청년·일반과 신혼부부·일반이 둘 다 해당 가능입니다. 두 경로의 결과를 나란히 보여 주고, 공고 카드에는 더 좋은 쪽을 띄웁니다.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>물을 칸 합치기 (D24)</th><th>어떻게</th></tr></thead>
+    <tbody>
+      <tr><td>내 신청 경로를 정했을 때</td><td>그 경로의 칸만 묻는다</td></tr>
+      <tr><td>아직 안 정했을 때</td><td>해당 가능·정보 부족 경로의 칸을 합친다. 같은 칸(예: 본인 소득)은 한 번만 묻고 "청년·신혼에 쓰임"처럼 쓰이는 경로를 단다</td></tr>
+      <tr><td>해당 아님·공고 확인 필요 경로</td><td>그 경로의 칸은 묻지 않는다</td></tr>
+      <tr><td>식별이 정보 부족일 때</td><td>유형을 가르는 칸(예: 혼인 예정일)을 가장 먼저 묻는다</td></tr>
+    </tbody>
+  </table></div>
+  <h3 style="margin-top:22px">내 신청 경로 지정 (D30)</h3>
+  <div class="grid two">
+    <div class="card small"><strong>지정하면 바뀌는 것</strong>
+      <ul style="margin:6px 0 0;padding-left:18px">
+        <li>질문은 그 경로의 칸만 묻는다</li>
+        <li>모집단위 "n / m"은 그 경로 기준</li>
+        <li>서류 안내·신청 기록의 기본 경로가 된다</li>
+      </ul></div>
+    <div class="card small"><strong>지정해도 그대로인 것</strong>
+      <ul style="margin:6px 0 0;padding-left:18px">
+        <li>모든 경로를 계속 판정한다. 다른 경로 결과도 볼 수 있다</li>
+        <li>해당 아님 경로도 지정할 수 있다</li>
+        <li>정정으로 그 경로가 사라지면 엔진은 지정 없음으로 계산하고, Java가 지정을 풀고 다시 고르라고 안내한다</li>
+      </ul></div>
+  </div>
+  <p class="small muted" style="margin-top:12px">"같은 공고 안에서는 한 경로만 신청"이라는 제한은 1차에서 따로 경고하지 않고, 원문 규정을 공고 상세 유의사항에 보여 줍니다.</p>
+</section>
+
+<section id="evidence">
+  <div class="secno">7</div>
+  <h2>왜 이런 결과인지: 사유와 근거</h2>
+  <p>엔진은 문장을 쓰지 않습니다. 사유 문장에 들어갈 <strong>재료</strong>와 <strong>근거 조항 id</strong>만 내고, 문장은 Java가 정해진 틀로 만듭니다. 사용자가 볼 때 LLM이 새로 쓰는 일은 없습니다(D18).</p>
+
+  <div class="fig"><div style="display:grid;grid-template-columns:1fr auto 1fr auto 1.3fr;gap:10px;align-items:stretch;min-width:620px">
+    <div class="card small"><span class="st acc">엔진이 내는 재료</span>
+      <div class="ex" style="font-size:12px">3순위 신청자 · 충족
+본인 월소득 2,800,000
+  ≤ 4,576,036 원/월
+총자산 100,000,000
+  ≤ 251,000,000 원
+자동차 20,000,000
+  ≤ 45,420,000 원
+기준일 2026-10-02 (공고일)
+태그 입력 기준</div></div>
+    <div class="arrow muted" style="align-self:center" aria-hidden="true">→</div>
+    <div class="card small"><span class="st java">Java의 문장 틀</span>
+      <div class="ex" style="font-size:12px">{대상} {결과}
+— {항목} {값} (기준 {기준값} {비교})
+· {기준일} {기준일 종류} 기준
+· {태그}</div></div>
+    <div class="arrow muted" style="align-self:center" aria-hidden="true">→</div>
+    <div class="card small"><span class="st ok">화면 문장</span>
+      <p style="margin:8px 0 0">3순위 소득·자산 <strong>충족</strong> — 월평균 소득 280만 원(기준 457만 원 이하), 총자산 1억 원(기준 2억 5,100만 원 이하), 자동차 2,000만 원(기준 4,542만 원 이하) · 2026.10.02 공고일 기준 · <span class="st na">입력 기준</span></p></div>
+  </div></div>
+
+  <div class="tbl"><table>
+    <thead><tr><th>결과</th><th>화면 문장 예</th><th>쓰는 재료</th></tr></thead>
+    <tbody>
+      <tr><td><span class="st ok">충족</span></td><td>월평균 소득 280만 원 — 기준 350만 원 이하 충족</td><td>사용자 값, 기준값, 기준일</td></tr>
+      <tr><td><span class="st no">미충족</span></td><td>월평균 소득 400만 원 — 기준 350만 원 이하에 맞지 않음</td><td>사용자 값, 기준값, 기준일</td></tr>
+      <tr><td><span class="st input">입력 필요</span></td><td>소득을 입력하면 확인할 수 있어요</td><td>빠진 칸 → 필드 사전의 이름</td></tr>
+      <tr><td><span class="st review">확인 필요</span></td><td>공고문에 서로 다른 기준이 있어요</td><td>사유 코드 → 사유별 문장</td></tr>
+      <tr><td><span class="st na">해당 없음</span></td><td>현재 신청 경로에는 적용되지 않아요</td><td>결과만</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small muted">값이 둘 이상 비교되는 조건(위 예의 소득·자산·자동차)은 비교마다 재료를 따로 냅니다. 사용자 값은 비교에 쓴 값입니다. 만 나이나 세대 합계처럼 계산한 값을 그대로 냅니다.</p>
+
+  <h3 style="margin-top:22px">근거 보기를 누르면 (D31)</h3>
+  <p class="small">조건·경로 식별·예상 순위·가점 항목마다 근거 조항 id가 붙어 있습니다. 엔진은 id만 내고, Java·앱이 조항 표에서 문서와 위치를 찾아 보여 줍니다.</p>
+  <ol class="ladder">
+    <li><span>위치(좌표)를 알면 → PDF 그 쪽으로 이동해 문장·표 영역에 형광펜</span></li>
+    <li><span>좌표가 없으면 → 그 쪽과 원문 문구</span></li>
+    <li><span>쪽도 모르면 → 원문 문구와 문서 정보, "정확한 위치를 확인하지 못했어요"</span></li>
+    <li><span>엑셀 첨부의 행이면 → 파일명·시트·행 번호·행 내용 카드와 파일 내려받기</span></li>
+    <li><span>이전 공고 버전으로 낸 판정이면 → 그때의 PDF를 열고 "이전 공고 기준" 표시</span></li>
+  </ol>
+  <p class="small muted">쪽 이동은 0부터 세는 <code>page_index</code>로 하고, 화면에 쓰는 쪽 번호는 인쇄된 쪽 번호(<code>printed_page</code>)가 있으면 그것, 없으면 <code>page_index + 1</code>입니다. 근거가 여럿이면 모두 보여 줍니다.</p>
+
+  <h3 style="margin-top:22px">판정 적용 기준</h3>
+  <div class="grid two">
+    <div class="card small"><strong>화면에 보여 줌</strong><ul style="margin:6px 0 0;padding-left:18px"><li>어느 공고 버전 기준인지, 정정이 반영됐는지</li><li>판정 기준일</li><li>내 프로필 마지막 수정일</li></ul></div>
+    <div class="card small"><strong>화면에 보이지 않음</strong><ul style="margin:6px 0 0;padding-left:18px"><li>엔진 버전, 규칙 차수</li><li>입력 버전 id 같은 개발용 값</li></ul></div>
+  </div>
+</section>
+
+<section id="sprint">
+  <div class="secno">8</div>
+  <h2>이번 스프린트 요구사항과 맡는 곳</h2>
+  <p>요구사항 명세 4.3·4.5·4.6·4.8을 엔진이 맡는 것과 엔진 밖에서 맡는 것으로 나눴습니다. 항목별 대응표 전체는 설계 문서 8절에 있습니다.</p>
+  <div class="grid two">
+    <div class="card small"><strong>4.3 신청 경로 확인 (ELG-01)</strong>
+      <p style="margin:8px 0 2px"><span class="st acc">엔진</span></p>
+      <ul style="margin:0;padding-left:18px"><li>유형 조건만으로 4가지 상태(D22)</li><li>모든 경로를 끝까지 판정해 제안이 틀려도 자격에서 다시 확인</li><li>정보 부족이면 식별 칸을 먼저 묻고, 공고가 불명확하면 묻지 않고 근거 조항(D15·D24·D31)</li><li>내 신청 경로(D30)</li></ul>
+      <p style="margin:8px 0 2px"><span class="st java">엔진 밖</span></p>
+      <ul style="margin:0;padding-left:18px"><li>경로 화면, 내 경로 저장·정정 시 해제 안내(Java·FE)</li><li>유형 요건을 경로 규칙에도 넣기(추출, M15)</li></ul></div>
+    <div class="card small"><strong>4.5 자격 판정 (ELG-02·03·07, USR-04)</strong>
+      <p style="margin:8px 0 2px"><span class="st acc">엔진</span></p>
+      <ul style="margin:0;padding-left:18px"><li>그 경로와 공고 공통 규칙만(D29)</li><li>조건 5가지 결과, 순위 묶음 결합, 가장 좋은 결과</li><li>정보 부족·규칙 미해결·미지원은 지원 불가와 구분</li><li>기준일과 연·월·일 비교(D6·D7), 지난 판정에 현재 값 안 씀(D32)</li></ul>
+      <p style="margin:8px 0 2px"><span class="st java">엔진 밖</span></p>
+      <ul style="margin:0;padding-left:18px"><li>처리 실패 처리(-273), 입력 스냅샷 저장(Java)</li><li>지역별 전입일 문법(M3), 중복신청(M7)</li></ul></div>
+    <div class="card small"><strong>4.6 순위·가점·선정 방식 (ELG-04·05·06)</strong>
+      <p style="margin:8px 0 2px"><span class="st acc">엔진</span></p>
+      <ul style="margin:0;padding-left:18px"><li>예상 순위, 추첨·순위 단계 없음은 순위 칸 없음(D16·D21)</li><li>항목별 가점·부분 합계·감점(D25·D26)</li><li>미확정 항목의 입력 칸(C1·C3)</li></ul>
+      <p style="margin:8px 0 2px"><span class="st java">엔진 밖</span></p>
+      <ul style="margin:0;padding-left:18px"><li>선정 방식 안내는 Java가 직접 읽음(M14)</li><li>총점 표시(M9), 가점 일정(-275, M13)</li></ul></div>
+    <div class="card small"><strong>4.8 근거 (EVD-01~05)</strong>
+      <p style="margin:8px 0 2px"><span class="st acc">엔진</span></p>
+      <ul style="margin:0;padding-left:18px"><li>사유 문구 재료(D18), 표기 태그(D14)</li><li>근거 조항 id(D31), 판정 기준(공고 버전·기준일)</li></ul>
+      <p style="margin:8px 0 2px"><span class="st java">엔진 밖</span></p>
+      <ul style="margin:0;padding-left:18px"><li>문장 틀(Java), 쪽·형광펜·엑셀 행·이전 버전 PDF(Java·FE, M17)</li><li>규칙 근거에 세대범위·기준표 조항 넣기(추출, M16)</li></ul></div>
+  </div>
+</section>
+
+<section id="memo">
+  <div class="secno">9</div>
+  <h2>아직 정할 것</h2>
+  <p>설계는 아래를 추천안으로 정해 두고 진행합니다. 담당자가 확인해 주면 그대로 확정하거나 고칩니다.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>무엇</th><th>추천안</th><th>확인할 사람</th></tr></thead>
+    <tbody>
+      <tr><td>M1</td><td>필드 사전(사용자 정보 이름 목록)이 없다</td><td>이름 하나를 규칙·저장·질문에 같이 쓴다</td><td>U1 담당·재현</td></tr>
+      <tr><td>M2</td><td>온보딩은 부모 소득·자산을 합계로 받는데 규칙은 사람별로 본다</td><td>온보딩에서 부모를 사람별로 받는다</td><td>U1 담당·은진</td></tr>
+      <tr><td>M3</td><td>"이 공고 지역의 최종 전입일"을 고르는 문법이 없다(추가 질문 30건 중 12건이 씀)</td><td>지역 코드별로 값을 보내고 조건식에 지역 키를 단다</td><td>재현</td></tr>
+      <tr><td>M4</td><td>규칙에 배점 항목 코드 칸이 없다</td><td>칸을 추가한다. 그 전엔 규칙 키에서 만든다</td><td>재현</td></tr>
+      <tr><td>M5</td><td>판정 API 응답 모양을 조금 바꿔야 한다(C1~C4)</td><td>-272·-275에서 반영. Java DTO에 영향</td><td>재현·석호</td></tr>
+      <tr><td>M6</td><td>샘플에 경로 유형 조건이 비어 있고, 여러 경로 정답이 없다</td><td>추출이 채우는지 확인, 정답 2건은 지영이 만든다</td><td>재현·지영</td></tr>
+      <tr><td>M7</td><td>중복신청 대조는 담당·티켓이 없다</td><td>엔진 밖 별도 모듈·별도 티켓</td><td>재현·석호</td></tr>
+      <tr><td>M8</td><td>중복신청 카드 목업 문구가 기획과 다르다(제목, 제한 방향)</td><td>라벨 3종(지금 신청 불가 / 앞으로 영향 / 상태 확인)과 기획 문구</td><td>화면 담당</td></tr>
+      <tr><td>M9</td><td>공고에 총점이 없을 때 "최대 n점"을 어떻게 보여 주나</td><td>엔진은 항목 만점만 낸다. 합을 쓸지는 화면이 정한다</td><td>화면 담당</td></tr>
+      <tr><td>M10</td><td>스키마 문서는 ver1.4, 저장소 모델은 1.2</td><td>엔진은 저장소 모델 기준. 모델 갱신은 재현</td><td>재현</td></tr>
+      <tr><td>M11</td><td>내 신청 경로를 정해도 공고 대표가 다른 경로일 수 있다</td><td>기획대로 "전체 중 최선". 화면에서 내 경로를 따로 보여 줄지 확인</td><td>은진·화면 담당</td></tr>
+      <tr><td>M12</td><td>-272 할 일이 늘었다</td><td>스토리 포인트를 다시 본다</td><td>지영</td></tr>
+      <tr><td>M13</td><td>이번 스프린트에 가점이 들어오는데 -275는 다음 주 예정</td><td>-275 일정을 당길지 정한다</td><td>지영·팀</td></tr>
+      <tr><td>M14</td><td>선정 방식 안내를 누가 내나</td><td>Java가 선정 방식 정보를 직접 읽는다. 엔진은 순위·가점만</td><td>석호·재현</td></tr>
+      <tr><td>M15</td><td>경로 제안이 틀려도 걸러지려면 유형 요건이 경로 규칙에도 있어야 한다</td><td>추출이 규칙에도 넣는다</td><td>재현</td></tr>
+      <tr><td>M16</td><td>규칙 근거 조항에 세대범위·기준표 조항이 빠질 수 있다</td><td>추출이 규칙 근거에 함께 넣는다</td><td>재현</td></tr>
+      <tr><td>M17</td><td>Java가 조항 위치(쪽·좌표·시트·행)를 어디서 읽나</td><td>조항 표를 읽기 전용으로 읽는다</td><td>석호·재현</td></tr>
+      <tr><td>M18</td><td>지난 규칙 차수로 다시 계산할 수 없다</td><td>지난 판정은 기록을 보여 준다. 필요하면 요청에 칸을 더한다</td><td>지영·석호</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="decisions">
+  <div class="secno">10</div>
+  <h2>이번에 새로 정한 결정</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>번호</th><th>내용</th><th>티켓</th></tr></thead>
+    <tbody>
+      <tr><td>D7 수정</td><td>기준일 후보가 2개 이상이면 후보마다 계산해 같을 때만 그 결과. 하나라도 입력 필요면 입력 필요</td><td>-271</td></tr>
+      <tr><td>D13 수정</td><td>가점·감점 규칙은 조건 목록이 아니라 가점 칸으로 보낸다</td><td>-272</td></tr>
+      <tr><td>D15 확장</td><td>물을 칸 순서(식별 → 공통 → 높은 순위 → 가점)와 빼는 칸, 칸마다 목적 표시</td><td>-272</td></tr>
+      <tr><td>D18 수정</td><td>사유 문구 재료: 사용자 값·기준값·기준일·비교별 재료. 문장은 Java 틀</td><td>-272</td></tr>
+      <tr><td>D21</td><td>순위 단계가 없는 경로의 순위 칸(추첨, 순위 단계 없음, 비움)</td><td>-272</td></tr>
+      <tr><td>D22</td><td>경로 식별: 유형 조건으로 해당 가능 등 4값, 모든 경로를 끝까지 판정</td><td>-272</td></tr>
+      <tr><td>D23</td><td>여러 경로의 공고 대표 결과</td><td>-272</td></tr>
+      <tr><td>D24</td><td>여러 경로의 물을 칸 합치기</td><td>-272</td></tr>
+      <tr><td>D25</td><td>가점 계산(언제·순위별 항목·항목 상태·합계·증빙)</td><td>-275</td></tr>
+      <tr><td>D26</td><td>가점 항목 묶기와 항목 만점</td><td>-275</td></tr>
+      <tr><td>D27</td><td>Java가 보내는 사용자 정보 모양</td><td>-272·-274</td></tr>
+      <tr><td>D28</td><td>질문 만들기·답 저장·답마다 다시 판정</td><td>Java·앱</td></tr>
+      <tr><td>D29</td><td>경로에 적용되는 규칙: 그 경로 규칙 + 공고 공통 규칙</td><td>-272</td></tr>
+      <tr><td>D30</td><td>내 신청 경로: 판정 범위는 그대로, 질문·n/m·서류 기준만 바뀜</td><td>-272</td></tr>
+      <tr><td>D31</td><td>근거 조항 id: 조건·식별·순위·가점 항목마다</td><td>-272</td></tr>
+      <tr><td>D32</td><td>지난 판정에 현재 값을 쓰지 않음</td><td>-272·Java</td></tr>
+      <tr><td>C1~C4</td><td>응답 변경안: 물을 칸 목적, 공고 단위 물을 칸, 가점 항목 단위, 신청 순위 키</td><td>-272·-275</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>
+  <p>근거: 통합 기획안 ELG·USR·DUP·SYS, 결정 기록(결정 2·3·4·13·36·82·83), 공고 규칙 추출 결과 데이터 스키마 ver1.4, 판정 API 계약(-183), U4 판정 정답 10건. 예시 값 중 SH 행복주택 결과는 설명용입니다.</p>
+</footer>
+</div>
+
+<script>
+(function(){
+  var N={app:[40,30,'앱','02 상세 · 02-1 질문','n'],java:[255,30,'Java (BE)','받는 창구 · 저장','j'],py:[470,30,'Python 판정 API','계산만, 저장 안 함','p'],
+    dict:[40,150,'필드 사전','질문 문구 · 입력 형태','d'],udb:[255,150,'사용자 쪽 테이블','프로필 · 답 · 판정 기록','j'],ndb:[470,150,'공고 규칙 쪽 테이블','규칙 · 배점표 · 조항','p']};
+  var A={a1:[214,50,251,50],a2:[251,70,214,70],a3:[429,50,466,50],a4:[466,70,429,70],a5:[340,92,340,146,'b'],a6:[555,146,555,92],a7:[125,146,125,92,'d']};
+  var F={n:['var(--card)','var(--muted)'],j:['var(--java-soft)','var(--java)'],p:['var(--accent-soft)','var(--accent)'],d:['var(--card)','var(--muted)']};
+  var figs=document.querySelectorAll('.fig[data-on]');
+  figs.forEach(function(el,i){
+    var on=el.getAttribute('data-on'); var all=!on; var set=all?{}:on.split(',').reduce(function(o,k){o[k]=1;return o},{});
+    var id='ar'+i;
+    var s='<svg viewBox="0 0 680 250" role="img" aria-label="'+(el.getAttribute('aria-label')||'이 단계에서 일하는 곳')+'"><defs><marker id="'+id+'" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'+
+      '<rect x="245" y="134" width="405" height="104" rx="10" style="fill:none;stroke:var(--muted)" stroke-width="1" stroke-dasharray="4 4"/>'+
+      '<text x="447" y="230" text-anchor="middle" style="fill:var(--muted);font:400 12px var(--body)">같은 PostgreSQL DB (oinkoink) 하나</text>';
+    Object.keys(N).forEach(function(k){var n=N[k],f=F[n[4]],act=all||set[k];
+      s+='<g opacity="'+(act?1:0.22)+'"><rect x="'+n[0]+'" y="'+n[1]+'" width="170" height="62" rx="8" style="fill:'+f[0]+';stroke:'+f[1]+'" stroke-width="'+(act&&!all?1.6:1)+'"'+(n[4]==='d'?' stroke-dasharray="5 4"':'')+'/>'+
+        '<text x="'+(n[0]+85)+'" y="'+(n[1]+24)+'" text-anchor="middle" style="fill:var(--ink);font:600 14px var(--body)">'+n[2]+'</text>'+
+        '<text x="'+(n[0]+85)+'" y="'+(n[1]+45)+'" text-anchor="middle" style="fill:var(--muted);font:400 12px var(--body)">'+n[3]+'</text></g>';});
+    Object.keys(A).forEach(function(k){var a=A[k],act=all||set[k];
+      s+='<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+a[2]+'" y2="'+a[3]+'" style="stroke:'+(act&&!all?'var(--ink)':'var(--muted)')+'" stroke-width="'+(act&&!all?2:1.2)+'" opacity="'+(act?1:0.22)+'" marker-end="url(#'+id+')"'+(a[4]==='b'?' marker-start="url(#'+id+')"':'')+(a[4]==='d'?' stroke-dasharray="5 4"':'')+'/>';});
+    el.innerHTML=s+'</svg>';
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,469 @@
+"""재추출 대상 검사(P6 ①날짜 형식·③⑦⑧). PoC 154 `check`·`coverage`·`out_of_scope`를 옮겼다.
+
+`create_bundle_validator(documents)`가 돌려주는 함수를 worker(229)·테스트가
+226 `extract_rules(validate=...)`에 넘긴다. 실패가 있으면 그 묶음만 1회 재추출한다.
+- ③ 숫자·날짜가 근거 원문에 없음 → NO_EVIDENCE. 날짜 const가 ISO 형식이 아님 → SCHEMA_INVALID
+- 기간 「N년·N개월 이내」를 `<=`·`between`으로 씀(생년월일 밖 날짜의 기간) → SCHEMA_INVALID(-308)
+- 서류 자가 확인이 배점을 받을지 물음 → SCHEMA_INVALID(사용자가 고르지 않는다, -398)
+- ⑦ 본문 조항·항목을 근거로 쓴 객체도 unextracted 기록도 없음 → NOT_COVERED(사유 코드 아님)
+- ⑧ 계층 묶음인데 규칙의 신청 경로 표기가 다른 계층 → OUT_OF_SCOPE(사유 코드 아님)
+- 세대범위 구성원이 HOUSEHOLD_MEMBER뿐(본인 없음) → HOUSEHOLD_ONLY(사유 코드 아님)
+재추출 뒤에도 남은 것의 처리는 `finalize.validate_bundle_extraction`이 한다.
+"""
+
+import re
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from typing import Any
+
+from oinkoink_ai.extract.bundles import Bundle, SourceDocument
+from oinkoink_ai.extract.columns import DISQUALIFICATION_COLUMNS
+from oinkoink_ai.extract.convert import BUNDLE_TARGET, ConvertedBundle, ObjectFailure
+from oinkoink_ai.extract.convert_data import ConvertedData
+from oinkoink_ai.extract.convert_docs import ConvertedDocs
+from oinkoink_ai.extract.rules import DataValidator, DocValidator, Validator
+from oinkoink_ai.parse.document import ClauseExtra
+from oinkoink_ai.schema.codes import (
+    ConversionLimitKind,
+    FailureReason,
+    LocatorKind,
+    MemberRelation,
+)
+from oinkoink_ai.schema.models import Clause, LookupTable, Rule
+from oinkoink_ai.validate.numbers import (
+    SKIP_NUMBERS,
+    find_unit_note,
+    is_date_like,
+    is_iso_date,
+    list_const_numbers,
+    list_const_strings,
+    list_source_dates,
+    list_source_month_days,
+    list_source_numbers,
+)
+
+NOT_COVERED = "NOT_COVERED"
+OUT_OF_SCOPE = "OUT_OF_SCOPE"
+MISSING_SUPPLY = "MISSING_SUPPLY"
+HOUSEHOLD_ONLY = "HOUSEHOLD_ONLY"
+# 공급 호수 문장. "101동 1203호" 같은 주소는 앞에 총·공급·모집 낱말이 없어 걸리지 않는다
+_SUPPLY_COUNT = re.compile(r"(?:총|공급|모집)[^\n\d]{0,15}\d[\d,]*\s*(?:호|세대)")
+# 기간 「N년·N개월 이내」는 date_diff < N(만 N년이 되기 전)이다(-308). 나이는 생년월일에서 재고
+# 「만 39세 이하」처럼 <=가 맞아서 기간 검사에서 뺀다
+PERIOD_UNITS = ("years", "months")
+AGE_FIELDS = ("birth_date",)
+MIN_COVER_CHARS = 20  # 이보다 짧은 본문 조항("○ 일반공급" 같은 제목성 줄)은 빠뜨림 검사에서 뺀다
+# 계층 이름 → 그 계층 안의 신청 경로 이름. 묶음 경로에 계층이 하나 있으면 다른 계층 이름만 단 규칙을
+# 섞인 것으로 본다(PoC 154, SH B33 신혼부부 묶음의 대학생 배점 규칙)
+TIERS = {
+    "대학생": ("대학생", "취업준비생"),
+    "청년": ("청년", "사회초년생"),
+    "신혼부부": ("신혼부부", "한부모", "예비신혼"),
+    "고령자": ("고령자",),
+    "주거급여": ("주거급여",),
+}
+
+
+class ClauseIndex:
+    """여러 문서의 조항을 id로 찾는다(검증용)."""
+
+    def __init__(self, documents: Sequence[SourceDocument]):
+        self.clauses: dict[str, Clause] = {}
+        self.extras: dict[str, ClauseExtra] = {}
+        self.children: dict[str, list[str]] = {}
+        self.table_units: dict[str, int] = {}  # 표 조항 id → 바로 앞 "(단위 : 만원)" 조항의 배수
+        for document in documents:
+            before: Clause | None = None  # 문서 순서로 바로 앞 본문 조항
+            for clause in document.clauses:
+                self.clauses[clause.clause_id] = clause
+                self.extras[clause.clause_id] = document.extras.get(clause.clause_id, ClauseExtra())
+                if clause.parent_clause_id:
+                    self.children.setdefault(clause.parent_clause_id, []).append(clause.clause_id)
+                    continue
+                unit = find_unit_note(before.text) if before else None
+                is_table = clause.text.lstrip().startswith("|")
+                if unit and is_table and before.section_path == clause.section_path:
+                    self.table_units[clause.clause_id] = unit
+                before = clause
+
+    def list_clauses(
+        self, clause_ids: Iterable[str], *, with_children: bool = False
+    ) -> list[Clause]:
+        found: list[Clause] = []
+        for clause_id in dict.fromkeys(clause_ids):
+            ids = [clause_id, *self.children.get(clause_id, [])] if with_children else [clause_id]
+            found += [self.clauses[i] for i in ids if i in self.clauses]
+        return found
+
+    def list_rows(self, clause_id: str) -> list[str]:
+        return [
+            i
+            for i in self.children.get(clause_id, [])
+            if self.clauses[i].locator_kind == LocatorKind.PDF_TABLE_ROW
+        ]
+
+    def list_cover_targets(self, bundle: Bundle) -> list[tuple[str, list[str]]]:
+        """빠뜨림 검사 대상: (대상 id, 덮였다고 볼 id들).
+
+        재분할된 블록은 항목마다, 표는 블록 1개(블록이나 행 중 하나가 쓰이면 덮임)다.
+        """
+        targets: list[tuple[str, list[str]]] = []
+        for clause_id in bundle.clause_ids:
+            extra = self.extras.get(clause_id, ClauseExtra())
+            if extra.is_heading or extra.is_page_furniture:
+                continue
+            rows = self.list_rows(clause_id)
+            items = [i for i in self.children.get(clause_id, []) if i not in rows]
+            if items:
+                targets += [(item, [item]) for item in items]
+            elif len(self.clauses[clause_id].text.strip()) >= MIN_COVER_CHARS:
+                targets.append((clause_id, [clause_id, *rows]))
+        return targets
+
+
+def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
+    """묶음 검사 함수. 문서는 묶기(`build_bundles`)에 넣은 것과 같다(공고문 + Q&A·별표)."""
+    index = ClauseIndex(documents)
+
+    def validate(converted: ConvertedBundle, bundle: Bundle) -> list[ObjectFailure]:
+        return [
+            *validate_numbers(converted, index),
+            *validate_coverage(converted, bundle, index),
+            *validate_tiers(converted, bundle),
+            *validate_household_scopes(converted),
+            *validate_period_direction(converted),
+            *validate_disqualification_mix(converted),
+        ]
+
+    return validate
+
+
+def create_data_validator(documents: Sequence[SourceDocument]) -> DataValidator:
+    """데이터 묶음 검사 함수(230). 숫자·날짜 원문 대조만 한다(빠뜨림 검사는 하지 않는다)."""
+    index = ClauseIndex(documents)
+
+    def validate(converted: ConvertedData, bundle: Bundle) -> list[ObjectFailure]:
+        return [
+            *validate_data_values(converted, index),
+            *validate_supply_coverage(converted, bundle, index),
+        ]
+
+    return validate
+
+
+def create_doc_validator(documents: Sequence[SourceDocument]) -> DocValidator:
+    """서류·전환 기준 묶음 검사 함수(286). 숫자 원문 대조만 한다."""
+    index = ClauseIndex(documents)
+
+    def validate(converted: ConvertedDocs, bundle: Bundle) -> list[ObjectFailure]:
+        return validate_doc_values(converted, index)
+
+    return validate
+
+
+def validate_doc_values(converted: ConvertedDocs, index: ClauseIndex) -> list[ObjectFailure]:
+    """③ 서류의 일수와 전환 기준의 이율·단위·한도·하한이 근거 원문의 숫자에 있는지.
+
+    이율·비율은 소수로 저장하므로 원문 표기인 %로 바꿔 대조한다.
+    """
+    failures: list[ObjectFailure] = []
+    for doc in converted.doc_requirements:
+        window = doc.issue_window
+        amounts = {
+            "issue_window.days": window.days if window else None,
+            "lead_time_days": doc.lead_time_days,
+        }
+        failures += _check_amounts(doc.doc_requirement_id, amounts, doc.evidence_clause_ids, index)
+    for rule in converted.conversion_rules:
+        limit = rule.limit
+        amounts = {
+            "annual_rate": _to_percent(rule.annual_rate),
+            "step_amount": rule.step_amount,
+            "rent_floor": rule.rent_floor,
+        }
+        if limit is not None and limit.kind == ConversionLimitKind.MONTHS_OF_RENT:
+            amounts["limit"] = limit.value
+        elif limit is not None and limit.kind != ConversionLimitKind.TABLE:
+            amounts["limit"] = _to_percent(limit.value)
+        failures += _check_amounts(
+            rule.conversion_rule_id, amounts, rule.evidence_clause_ids, index
+        )
+    return failures
+
+
+def _to_percent(value: float | None) -> float | None:
+    return None if value is None else round(value * 100, 4)
+
+
+def validate_supply_coverage(
+    converted: ConvertedData, bundle: Bundle, index: ClauseIndex
+) -> list[ObjectFailure]:
+    """⑦ 묶음 본문에 공급 호수 문장("총 23호", "공급호수 1,484호")이 있는데 공급 배정이 하나도 없음.
+
+    230 제주: 지시가 "표에 나온 것만"이라 GPT·Haiku가 문장 속 호수를 뽑지 않았다. 재추출 지시에만
+    쓴다(MISSING_SUPPLY, 사유 코드 아님).
+    """
+    # 길어서 나눈 조각(B08-1)은 제목의 합계("임대 대상 : 1,330호")가 다른 조각 표의 합이라 안 본다.
+    # 230 SH: B08-1(제목 한 줄)에 재추출을 시켜 없는 모집단위를 지어냈다
+    if converted.supply_allocations or "-" in bundle.bundle_id:
+        return []
+    for clause in index.list_clauses(bundle.clause_ids, with_children=True):
+        match = _SUPPLY_COUNT.search(clause.text)
+        if match:
+            detail = f"[{clause.clause_id}] '{match.group(0)}'가 있는데 공급 배정이 없음"
+            return [ObjectFailure(BUNDLE_TARGET, MISSING_SUPPLY, detail)]
+    return []
+
+
+def validate_data_values(converted: ConvertedData, index: ClauseIndex) -> list[ObjectFailure]:
+    """③ 임대조건 금액·공급 호수가 근거 원문의 숫자에 있는지, 일정의 월·일이 원문에 있는지.
+
+    연도는 원문에 없는 일이 많아(일정표 "10.14(수)") 보지 않는다.
+    """
+    failures: list[ObjectFailure] = []
+    for rent in converted.rent_conditions:
+        breakdown = rent.deposit_breakdown
+        amounts = {
+            "deposit": rent.deposit,
+            "monthly_rent": rent.monthly_rent,
+            "down_payment": breakdown.down_payment if breakdown else None,
+            "balance": breakdown.balance if breakdown else None,
+            "max_conversion_deposit": rent.max_conversion_deposit,
+            "max_conversion_rent": rent.max_conversion_rent,
+        }
+        key = converted.keys.get(rent.rent_condition_id, rent.rent_condition_id)
+        failures += _check_amounts(key, amounts, rent.evidence_clause_ids, index)
+    for allocation in converted.supply_allocations:
+        amounts = {"units": allocation.units, "waitlist_units": allocation.waitlist_units}
+        key = converted.keys.get(allocation.supply_allocation_id, allocation.supply_allocation_id)
+        failures += _check_amounts(key, amounts, allocation.evidence_clause_ids, index)
+    for item in converted.schedule_items:
+        allowed = list_source_month_days(
+            index.list_clauses(item.evidence_clause_ids, with_children=True)
+        )
+        key = converted.keys.get(item.schedule_item_id, item.schedule_item_id)
+        for name in ("starts_at", "ends_at"):
+            value = getattr(item, name)
+            if value is not None and (value.month, value.day) not in allowed:
+                detail = f"{name} {value.isoformat()}의 월·일이 근거 원문에 없음"
+                failures.append(ObjectFailure(key, FailureReason.NO_EVIDENCE, detail))
+    return failures
+
+
+def _check_amounts(
+    key: str, amounts: dict[str, int | float | None], evidence: list[str], index: ClauseIndex
+) -> list[ObjectFailure]:
+    clauses = index.list_clauses(evidence, with_children=True)
+    allowed = list_source_numbers(clauses, index.table_units)
+    return [
+        ObjectFailure(key, FailureReason.NO_EVIDENCE, f"{name} {value}이 근거 원문에 없음")
+        for name, value in amounts.items()
+        if value is not None and value not in SKIP_NUMBERS and float(value) not in allowed
+    ]
+
+
+def validate_numbers(converted: ConvertedBundle, index: ClauseIndex) -> list[ObjectFailure]:
+    """③ 규칙 조건식·기준일의 숫자·날짜, 값참조표 칸 값이 근거 원문에 있는지."""
+    scope_evidence = {
+        s.household_scope_id: s.evidence_clause_ids for s in converted.household_scopes
+    }
+    failures: list[ObjectFailure] = []
+    for rule in converted.rules:
+        key = converted.keys.get(rule.rule_id, rule.rule_id)
+        evidence = [*rule.evidence_clause_ids, *scope_evidence.get(rule.household_scope_id, [])]
+        clauses = index.list_clauses(evidence)
+        failures += _check_rule_values(key, rule, clauses, index.table_units)
+    for table in converted.lookup_tables:
+        key = converted.keys.get(table.lookup_table_id, table.lookup_table_id)
+        failures += _check_table_cells(key, table, index)
+    return failures
+
+
+def validate_coverage(
+    converted: ConvertedBundle, bundle: Bundle, index: ClauseIndex
+) -> list[ObjectFailure]:
+    """⑦ 본문 조항·항목마다 근거로 쓴 객체나 unextracted 기록이 있어야 한다.
+
+    규칙을 빠뜨리면 그 조건 없이 '지원 가능'이 날 수 있어서 따로 본다.
+    """
+    used = list_used_clause_ids(
+        converted.rules, converted.lookup_tables, converted.household_scopes
+    )
+    mentioned = "\n".join(converted.unextracted)
+    failures = []
+    for target, cover_ids in index.list_cover_targets(bundle):
+        if any(i in used or i in mentioned for i in cover_ids):
+            continue
+        text = index.clauses[target].text.strip()[:60]
+        failures.append(
+            ObjectFailure(
+                target,
+                NOT_COVERED,
+                f"이 조항을 근거로 쓴 규칙·세대범위·값참조표도 unextracted 기록도 없음: {text}",
+            )
+        )
+    return failures
+
+
+def validate_tiers(converted: ConvertedBundle, bundle: Bundle) -> list[ObjectFailure]:
+    """⑧ 계층 묶음에 다른 계층 규칙이 섞였는지. 공통 절(계층 없는 묶음)은 보지 않는다."""
+    path = " ".join(bundle.section_path)
+    mine = [tier for tier in TIERS if tier in path]
+    if len(mine) != 1:
+        return []
+    own = TIERS[mine[0]]
+    others = [name for tier, names in TIERS.items() if tier != mine[0] for name in names]
+    failures = []
+    for rule in converted.rules:
+        label = converted.track_labels.get(rule.rule_id, "")
+        if any(n in label for n in others) and not any(n in label for n in own):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            detail = f"묶음은 {mine[0]} 계층인데 신청 경로가 '{label}'. 이 묶음 계층 규칙만 뽑는다"
+            failures.append(ObjectFailure(key, OUT_OF_SCOPE, detail))
+    return failures
+
+
+def validate_household_scopes(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """세대범위 구성원이 HOUSEHOLD_MEMBER뿐이면 관계를 나눠 다시 쓰게 한다(304).
+
+    엔진은 관계 글자를 그대로 맞춰 본인·배우자 값이 빠진다. 원문이 정말 "본인을 뺀 세대원"일 수
+    있어 재추출 지시에만 쓰고, 재추출 뒤에도 남으면 그대로 둔다.
+    """
+    failures = []
+    for scope in converted.household_scopes:
+        if {member.relation for member in scope.members} == {MemberRelation.HOUSEHOLD_MEMBER}:
+            key = converted.keys.get(scope.household_scope_id, scope.household_scope_id)
+            detail = (
+                "구성원이 HOUSEHOLD_MEMBER뿐이다. 공고 정의의 관계(SELF·SPOUSE·PARENT·CHILD 등)를 "
+                "하나씩 적는다. 원문이 본인을 뺀 세대원이면 그대로 둔다"
+            )
+            failures.append(ObjectFailure(key, HOUSEHOLD_ONLY, detail))
+    return failures
+
+
+def validate_period_direction(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """기간 「N년·N개월 이내」를 만 N년 되는 날까지 통과시키게 쓴 규칙(-308).
+
+    `date_diff`(years·months)를 `<=`로 비교하거나 `between`으로 위 끝을 포함하면, 공고 예시
+    「2019.4.22. 이후 혼인」(공고일 2026.4.21)과 달리 정확히 7년인 날도 통과한다(평가셋 LDJ-05).
+    생년월일에서 잰 나이는 뺀다. 원문이 정말 「N년 이하」라 재추출 뒤에도 남으면 UNRESOLVED가 되어
+    엔진이 「지원 가능」을 내지 않는다.
+    """
+    failures = []
+    detail = (
+        "기간 「N년·N개월 이내」는 date_diff < N으로 쓴다(만 N년이 되기 전). "
+        "<=·between이면 만 N년이 되는 날도 통과한다. "
+        "「N년 이상 M년 이내」는 >= N과 < M을 all로 묶는다"
+    )
+    for rule in converted.rules:
+        dumped = rule.model_dump(mode="json", by_alias=True)
+        if any(_is_inclusive_period(node) for node in _iter_nodes(dumped["condition"])):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def validate_disqualification_mix(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """결격 칸과 다른 칸을 한 규칙에 섞었는지(-392). 결격 칸은 판정에서 빠지므로 규칙을 나눈다."""
+    failures = []
+    for rule in converted.rules:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        names = {n["user"] for n in _iter_nodes(condition) if isinstance(n.get("user"), str)}
+        found = names & DISQUALIFICATION_COLUMNS
+        others = names - DISQUALIFICATION_COLUMNS
+        if found and others:
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            detail = f"결격 칸 {sorted(found)}과 다른 칸 {sorted(others)}이 섞임. 규칙을 나눈다"
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def _iter_nodes(tree: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(tree, dict):
+        yield tree
+        for value in tree.values():
+            yield from _iter_nodes(value)
+    elif isinstance(tree, list):
+        for value in tree:
+            yield from _iter_nodes(value)
+
+
+def _is_inclusive_period(node: dict[str, Any]) -> bool:
+    match node:
+        case {"cmp": "<=", "left": left}:
+            return _is_period(left)
+        case {"cmp": ">=", "right": right}:
+            return _is_period(right)
+        case {"between": target}:
+            return _is_period(target)
+    return False
+
+
+def _is_period(operand: Any) -> bool:
+    """생년월일 밖의 사람 날짜에서 잰 years·months 날짜 차."""
+    if not isinstance(operand, dict) or not isinstance(operand.get("date_diff"), dict):
+        return False
+    diff = operand["date_diff"]
+    start = diff.get("from")
+    if diff.get("unit") not in PERIOD_UNITS or not isinstance(start, dict):
+        return False
+    name = start.get("user") or start.get("member")
+    return isinstance(name, str) and name not in AGE_FIELDS
+
+
+def list_used_clause_ids(
+    rules: Iterable[Rule], tables: Iterable[LookupTable], scopes: Iterable
+) -> set[str]:
+    used: set[str] = set()
+    for rule in rules:
+        used.update(rule.evidence_clause_ids)
+    for scope in scopes:
+        used.update(scope.evidence_clause_ids)
+    for table in tables:
+        used.update(table.source_clause_ids)
+        used.update(table.evidence_clause_ids)
+    return used
+
+
+def _check_rule_values(
+    key: str, rule: Rule, clauses: list[Clause], table_units: Mapping[str, int]
+) -> list[ObjectFailure]:
+    dumped = rule.model_dump(mode="json", by_alias=True)
+    trees = [dumped["condition"], dumped["base_date"]]  # 본인확인 규칙은 condition이 None
+    numbers = list_source_numbers(clauses, table_units)
+    dates = list_source_dates(clauses)
+    failures = []
+    for tree in trees:
+        for value in list_const_numbers(tree):
+            if value in SKIP_NUMBERS or round(value, 4) in numbers:
+                continue
+            detail = f"숫자 {value:,} 이(가) 근거 원문에 없음(단위 환산 포함)"
+            failures.append(ObjectFailure(key, FailureReason.NO_EVIDENCE, detail))
+        for text in list_const_strings(tree):
+            if is_iso_date(text):
+                if text not in dates:
+                    detail = f"날짜 {text} 이(가) 근거 원문에 없음"
+                    failures.append(ObjectFailure(key, FailureReason.NO_EVIDENCE, detail))
+            elif is_date_like(text):
+                detail = f"날짜 {text} 은(는) YYYY-MM-DD로 쓴다"
+                failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def _check_table_cells(key: str, table: LookupTable, index: ClauseIndex) -> list[ObjectFailure]:
+    clauses = index.list_clauses(
+        [*table.source_clause_ids, *table.evidence_clause_ids], with_children=True
+    )
+    numbers = list_source_numbers(clauses, index.table_units)
+    missing = [
+        value
+        for value in table.cells.values()
+        if isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and value not in SKIP_NUMBERS
+        and round(value, 4) not in numbers
+    ]
+    if not missing:
+        return []
+    examples = ", ".join(f"{v:,}" for v in missing[:3])
+    detail = f"원문에 없는 칸 값 {len(missing)}개(예: {examples})"
+    return [ObjectFailure(key, FailureReason.NO_EVIDENCE, detail)]
