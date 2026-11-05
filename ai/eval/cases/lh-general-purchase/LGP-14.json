@@ -8,19 +8,15 @@
     "profile_version": 1,
     "facts": {
       "birth_date": "2009-05-01",
-      "family_type": "SINGLE",
-      "is_married": false,
       "has_children": true,
-      "owns_house_self": false,
-      "monthly_income": 0,
-      "total_asset": 0,
-      "car_value": 0,
-      "is_basic_livelihood": false,
-      "is_housing_benefit": false,
-      "is_education_benefit": false,
-      "is_near_poverty": false,
-      "single_parent_certified": false,
-      "is_disabled": false
+      "owns_house": false,
+      "applicant_monthly_income": 0,
+      "applicant_total_assets": 0,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false
     },
     "unknown_fields": [],
     "members": [
@@ -29,19 +25,11 @@
         "relation": "PARENT",
         "facts": {
           "birth_date": "1975-06-06",
-          "same_registry": true,
+          "is_resident_together": true,
           "owns_house": false,
-          "is_householder": true,
           "monthly_income": 2500000,
-          "total_asset": 0,
-          "car_value": 0,
-          "is_basic_livelihood": false,
-          "is_housing_benefit": false,
-          "is_education_benefit": false,
-          "is_near_poverty": false,
-          "single_parent_certified": false,
-          "is_disabled": false,
-          "alive": true
+          "total_assets": 0,
+          "car_value": 0
         },
         "unknown_fields": []
       },
@@ -50,19 +38,11 @@
         "relation": "PARENT",
         "facts": {
           "birth_date": "1977-09-09",
-          "same_registry": true,
+          "is_resident_together": true,
           "owns_house": false,
-          "is_householder": false,
           "monthly_income": 1000000,
-          "total_asset": 0,
-          "car_value": 0,
-          "is_basic_livelihood": false,
-          "is_housing_benefit": false,
-          "is_education_benefit": false,
-          "is_near_poverty": false,
-          "single_parent_certified": false,
-          "is_disabled": false,
-          "alive": true
+          "total_assets": 0,
+          "car_value": 0
         },
         "unknown_fields": []
       }

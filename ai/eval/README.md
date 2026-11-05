@@ -31,7 +31,7 @@ LH 3건의 경로는 `applicant_type`으로 가리킨다. 전북은 공고 제�
 | `case_id`, `title` | 케이스 id(`LYP-`·`SHH-`·`LYJ-`), 한 줄 설명 |
 | `product_key`, `notice_version_id` | 상품, 공고 버전 |
 | `judge_date` | 판정일(판정 API `judge_date`) |
-| `person` | 판정 계약 `Person` 그대로(`profile_version`·`facts`·`unknown_fields`·`members`·`history`) |
+| `person` | 판정 계약 `Person` 그대로(`profile_version`·`facts`·`unknown_fields`·`members`·`history`). 칸 이름은 카탈로그 식별자다(-414, 대응 칸이 없는 옛 칸은 지움) |
 | `expected.notice.result` | 공고 대표 결과 |
 | `expected.tracks[]` | 경로별 정답. 경로는 id 대신 `applicant_type` + `supply_class`(null이면 아무 공급구분)로 가리킨다 |
 | `notes[]` | 결과를 가른 조건과 근거 쪽. 채점하지 않는다(원문 대조·원인 찾기용) |
@@ -47,7 +47,7 @@ LH 3건의 경로는 `applicant_type`으로 가리킨다. 전북은 공고 제�
 | `ranks` | 순위 묶음별 결과 `{"1": …, "2": …}` |
 | `expected_rank` | 예상 순위(`rank.value`, ELIGIBLE일 때) |
 | `main_reason` | 대표 사유 코드 |
-| `fields_to_ask` | 물을 칸. 본인 칸은 이름, 세대원 칸은 `PARENT.monthly_income`처럼 관계 + 칸 이름(부모 2명이어도 한 번) |
+| `fields_to_ask` | 물을 칸. 본인 칸은 카탈로그 이름(`applicant_monthly_income`), 세대원 칸은 `PARENT.monthly_income`처럼 관계 + 세대원 행 칸 이름(부모 2명이어도 한 번) |
 
 결합 규칙은 U4를 따른다: 순위 묶음 중 가장 좋은 결과(ELIGIBLE > NEEDS_INPUT > NEEDS_REVIEW > INELIGIBLE, 같으면 높은 순위)가 경로 결과이고, 경로 중 가장 좋은 결과가 공고 대표 결과다. 형식 검사(`tests/eval/test_eval_cases.py`)가 이 계산을 다시 해 본다. 원문만으로 결과가 갈리지 않는 순위 묶음은 `ranks`에서 빼고 채점하지 않는다(SH 1순위 지역에도 해당하는 사람의 2순위: SHH-04 청년, SHH-08·09 대학생).
 
