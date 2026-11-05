@@ -113,7 +113,7 @@ frontend/
 │   ├── components/     # 도메인 무관 공통 UI
 │   ├── features/       # 도메인별 화면·훅·타입
 │   ├── api/            # HTTP 클라이언트·OpenAPI 타입
-│   ├── stores/         # zustand 전역 상태
+│   ├── stores/         # 상태를 어디에 두는지 안내(전역 상태 라이브러리 없음)
 │   ├── hooks/          # 도메인 무관 공통 훅
 │   ├── theme/          # 색·글꼴·간격 상수
 │   └── utils/          # 순수 함수
