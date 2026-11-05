@@ -48,6 +48,7 @@ from oinkoink_ai.schema.models import (
     NoticeAction,
     RecruitUnit,
     Rule,
+    ScheduleItem,
 )
 from oinkoink_ai.validate.notice_data import NoticeData, _Finisher, _merge_same_keys
 from oinkoink_ai.validate.notice_finish import COMMON
@@ -60,6 +61,7 @@ _ACTION_EVENTS = {
     NoticeActionKind.HOUSE_SEARCH: ScheduleEvent.HOUSE_SEARCH_DEADLINE,
     NoticeActionKind.MOVE_IN_WAIT_NOTICE: ScheduleEvent.MOVE_IN,
 }
+_APPLICANT = "신청자"  # LLM 공고 행동의 apply_status 기본값
 # 행동 종류 → 그 행동에서 내는 서류 단계(앞의 것이 있으면 그 단계만)
 _ACTION_STAGES = {
     NoticeActionKind.DOC_SUBMIT: (DocStage.REVIEW, DocStage.APPLY),
@@ -228,15 +230,28 @@ def _find_deadline(item: NoticeAction, track_id: str | None, report: NoticeData)
     event = _ACTION_EVENTS.get(item.action_kind)
     if event is None:
         return None
-    found = [
-        s.schedule_item_id
+    found = _list_action_schedules(event, track_id, report)
+    if (
+        not found
+        and item.action_kind == NoticeActionKind.DOC_SUBMIT
+        and item.apply_status == _APPLICANT
+    ):
+        # 신청할 때 서류를 함께 내는 공고(현장접수 김제·익산)는 따로 서류제출 일정이 없다
+        found = _list_action_schedules(ScheduleEvent.APPLY, track_id, report)
+    if len({(s.starts_at, s.ends_at) for s in found}) == 1:
+        return found[0].schedule_item_id  # 조건만 다르고 날짜가 같으면 어느 행이든 기한이 같다
+    report.marks.append(f"P6b⑦ {item.notice_action_id}: {event} 일정 {len(found)}개, 기한 안 이음")
+    return None
+
+
+def _list_action_schedules(
+    event: ScheduleEvent, track_id: str | None, report: NoticeData
+) -> list[ScheduleItem]:
+    return [
+        s
         for s in report.schedule_items
         if s.event == event and (track_id is None or s.apply_track_id in (None, track_id))
     ]
-    if len(found) == 1:
-        return found[0]
-    report.marks.append(f"P6b⑦ {item.notice_action_id}: {event} 일정 {len(found)}개, 기한 안 이음")
-    return None
 
 
 def _list_action_doc_ids(

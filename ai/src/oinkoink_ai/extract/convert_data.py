@@ -30,7 +30,7 @@ from oinkoink_ai.extract.llm_models import (
     LLMScheduleItem,
     LLMSupplyAllocation,
 )
-from oinkoink_ai.schema.codes import FailureReason
+from oinkoink_ai.schema.codes import FailureReason, TimeQualifier
 from oinkoink_ai.schema.models import RecruitUnit, RentCondition, ScheduleItem, SupplyAllocation
 
 PENDING_GROUP_ID = "RG-PENDING"
@@ -38,6 +38,24 @@ CRITERIA_DEFAULT = "DEFAULT"
 WHOLE_HOUSE_TYPE = "전체"
 ALWAYS = "ALL"
 _HAS_OFFSET = re.compile(r"(?:Z|[+-]\d{2}:?\d{2})$")
+_DATE_TIME = re.compile(r"^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})")
+
+
+def _find_time_qualifier(text: str, item: LLMScheduleItem) -> TimeQualifier | None:
+    """하루짜리 일정의 "9. 21.(월) 16시 이후"·"2027.01.21. 16:00 이후"를 입력 원문에서 찾는다."""
+    found = _DATE_TIME.match(item.starts_at.strip())
+    if found is None or item.ends_at.strip():
+        return None
+    month, day, hour, minute = (int(n) for n in found.groups())
+    clock = rf"0?{hour}\s*(?::\s*{minute:02d}|시(?:\s*{minute}\s*분)?)"
+    if minute == 0:
+        clock = rf"0?{hour}\s*(?::\s*00|시)"
+    mention = re.search(
+        rf"(?<!\d)0?{month}\s*[.월]\s*0?{day}(?!\d)\D{{0,16}}(?<!\d){clock}\s*(이후|까지)", text
+    )
+    if mention is None:
+        return None
+    return TimeQualifier.AFTER if mention.group(1) == "이후" else TimeQualifier.BEFORE
 
 
 @dataclass
@@ -196,7 +214,8 @@ class _DataConverter:
 
     def add_schedule_item(self, item: LLMScheduleItem, item_id: str, order: int) -> None:
         key = item.key
-        applies_if = item.applies_if_key.strip().replace("|", ",") or ALWAYS
+        # 구분자가 섞이면 같은 일정이 안 합쳐진다(308340 CHANNEL=ONLINE;RANK=1)
+        applies_if = re.sub(r"\s*[|;]\s*", ",", item.applies_if_key.strip()) or ALWAYS
         relative = None
         if item.relative_anchor_event.strip():
             relative = {
@@ -205,15 +224,23 @@ class _DataConverter:
                 "max_value": self.parse_int(key, item.relative_max, "relative_max"),
                 "unit": item.relative_unit,
             }
+        has_date = bool(item.starts_at.strip() or item.ends_at.strip())
         values = {
             "schedule_item_id": item_id,
             "notice_version_id": self.notice_version_id,
             "event": item.event,
             "applies_if_key": applies_if,
-            "date_status": item.date_status,
+            # 날짜 없는 FIXED는 확정 일정으로 쓸 수 없다("계약일부터 60일 이내"를 FIXED로 낸 사례)
+            "date_status": "TBD"
+            if item.date_status == "FIXED" and not has_date
+            else item.date_status,
             "starts_at": _with_kst(item.starts_at),
             "ends_at": _with_kst(item.ends_at),
             "relative_period": relative,
+            "time_qualifier": _find_time_qualifier(self.bundle.text, item),
+            # 날짜가 있으면 원문 문구가 시각 단서("16:00 이후")뿐이라 쓰지 않는다
+            "source_text": None if has_date else item.source_text.strip() or None,
+            "condition": item.condition.strip() or None,
             "source_order": order,
             "source_label": item.source_label,
             "evidence_clause_ids": self.filter_evidence(key, item.evidence_clause_ids),

@@ -72,6 +72,7 @@ from oinkoink_ai.schema.codes import (
     SelfCheckAnswerType,
     SupplyClass,
     SupplyFrame,
+    TimeQualifier,
     ValidationStatus,
     ValueStatus,
 )
@@ -678,6 +679,9 @@ class ScheduleItem(ExtractedModel):
     starts_at: DateOrDateTime | None = None
     ends_at: DateOrDateTime | None = None
     relative_period: RelativePeriod | None = None
+    time_qualifier: TimeQualifier | None = None  # 시각의 단서("16시 이후")
+    source_text: str | None = None  # 날짜가 아닌 일정 원문("추후 공지", "신청일로부터 4주")
+    condition: str | None = None  # 적용 조건 문장("서류제출 대상자로 선정된 경우에만 제출")
     source_order: int
     source_label: str
     evidence_clause_ids: EvidenceClauseIds

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from oinkoink_ai.schema.codes import DateStatus
+from oinkoink_ai.schema.codes import DateStatus, TimeQualifier
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.rows import (
     CHANGE_SUMMARY_SPEC,
@@ -321,3 +321,22 @@ def test_clause_from_earlier_revision_is_allowed() -> None:
     }
     rows = build_result_rows(result.model_copy(update={"notice_version": [version], **bumped}))
     assert rows.rule_revision == 1
+
+
+def test_schedule_extra_fields_stay_in_payload() -> None:
+    item = (
+        _load(JEJU)
+        .schedule_item[0]
+        .model_copy(
+            update={
+                "time_qualifier": TimeQualifier.AFTER,
+                "source_text": "추후 공지",
+                "condition": "대상자만",
+            }
+        )
+    )
+    row = build_object_row(OBJECT_SPECS_BY_NAME["schedule_item"], item)
+
+    payload = row.values["payload_json"]
+    assert payload["time_qualifier"] == "AFTER"
+    assert (payload["source_text"], payload["condition"]) == ("추후 공지", "대상자만")

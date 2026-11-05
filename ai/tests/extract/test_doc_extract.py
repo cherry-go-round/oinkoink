@@ -524,3 +524,11 @@ def test_question_asking_for_points_is_retried(make_clause, make_document, quest
     assert failure.reason == FailureReason.SCHEMA_INVALID
     assert validate(convert("태아를 배점의 부양가족수에 포함하려 하십니까?"), bundle) == []
     assert validate(convert("국가유공자 중 상이1~7급자에 해당합니까?"), bundle) == []
+
+
+def test_procedure_table_with_dates_is_read_as_schedule(make_clause, make_document) -> None:
+    """SH 절차도에만 "최종 당첨자 발표: 1. 29. 16시 이후"가 있다(411)."""
+    text = "| 서류심사 대상자 발표 |\n| 9. 21. 16시 |\n| 최종 당첨자 발표 |\n| 1. 29. 16시 | "
+    clause = make_clause("C-aaaaaaaa-0001", text + "가" * 400, ["소득·자산 심사업무 처리 절차도"])
+
+    assert "SCH-B01" in _ids(build_bundles(make_document([clause])))
