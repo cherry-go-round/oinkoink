@@ -12,7 +12,7 @@
 | 파일 | 내용 |
 | --- | --- |
 | `object_store.py` | `ObjectStore` 프로토콜(`has_object`·`get_object`·`save_object`), boto3 `S3ObjectStore`, 메모리 `MemoryObjectStore`, S3 키 만들기(`build_parse_result_key` 등). 키 규칙은 `infra/s3/README.md` "경로 규칙"(157). 지우기 동작은 없다(파일은 지우지 않는다) |
-| `db.py` | PostgreSQL 연결(`open_connection`, psycopg). `POSTGRES_*` 설정을 읽고 `search_path`를 `housing`으로 둔다 |
+| `db.py` | PostgreSQL 연결(`open_connection`, psycopg). `POSTGRES_*` 설정을 읽고 연결 상한을 2초로 두며(`POSTGRES_CONNECT_TIMEOUT_SECONDS`, 450) `search_path`를 `housing`으로 둔다 |
 | `rows.py` | `ExtractionResult` ↔ 테이블 행 변환. DB 없이 도는 순수 함수(`build_result_rows`, `build_extraction_result`). 객체 ↔ 테이블 칸 대응표(`OBJECT_SPECS`)가 여기 있다 |
 | `notice_store.py` | 공고 버전 1개 × 차수 1개 저장(`save_notice_revision`)과 되읽기(`get_extraction_result`) |
 | `bundle_store.py` | 판정 API용 공고 한 버전 번들 읽기(`find_notice_bundle`, 276). 공개된 현재 차수 + 매핑표 `judgment_enabled`. 읽기만 한다 |

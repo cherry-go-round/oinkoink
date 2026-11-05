@@ -26,6 +26,7 @@ def build_conninfo(settings: Settings) -> str:
         dbname=settings.postgres_db,
         user=settings.postgres_user,
         password=require_secret(settings.postgres_password, "POSTGRES_PASSWORD"),
+        connect_timeout=settings.postgres_connect_timeout_seconds,
         # 테이블 이름에 스키마를 붙이지 않아도 housing을 먼저 찾는다
         options=f"-c search_path={SCHEMA},public",
     )
