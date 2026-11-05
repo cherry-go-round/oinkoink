@@ -13,13 +13,12 @@ def test_question_counts() -> None:
     # (FE Figma 목록과 같음)
     questions = get_column_catalog().questions
     gates = [q for q in questions if q.code.endswith("p")]
-    pending = [q for q in questions if q.pending]
 
     assert len(questions) == 113
     assert len(gates) == 12
-    assert len(pending) == 14
-    assert {q.code.split("-")[0] for q in pending} == {"Q22"}
-    assert all(not q.field_keys for q in gates + pending)
+    # -456에서 Q22 칼럼을 만들어 칼럼 대기 질문이 없다
+    assert not [q for q in questions if q.pending]
+    assert all(not q.field_keys for q in gates)
     assert Counter(q.save_scope for q in questions)[SaveScope.NOTICE_ONLY] == 10
 
 
@@ -95,6 +94,54 @@ def test_choice_question_needs_options() -> None:
     problems = _problems(lambda d: _column(d, "university_school_type")["value"].pop("options"))
 
     assert any("Q03-2" in p for p in problems)
+
+
+def test_q22_person_and_together_columns() -> None:
+    # -456 D1: 따로 사는 가족은 세대원 행 칸, 같은 등본은 본인 표 묶음 칼럼
+    parents = _question("Q22-1")
+    assert parents.field_keys == ("household_members[].monthly_income",)
+    assert parents.together.subject_id == "parents-together"
+    assert parents.together.field_keys == ("co_registered_parents_monthly_income",)
+    members = _question("Q22-8")
+    assert members.field_keys == parents.field_keys
+    assert members.together.field_keys == ("co_registered_members_monthly_income",)
+    # D3: 같은 등본 세대원 주택도 묶음으로 묻는다(5-2 「예」일 때)
+    house = _question("Q22-11")
+    assert house.together.field_keys == ("co_registered_members_owns_house",)
+    assert house.separate_title == "{세대원} 명의의 주택이 있나요?"
+    column = get_column_catalog().get_column("co_registered_members_owns_house")
+    assert {"column": "household_member_owns_house", "op": "EQ", "value": True} in (
+        column.shown_when.model_dump()["all"]
+    )
+    # 선행은 칼럼이 없고 묶음만 표시한다
+    assert _question("Q22-3p").together.field_keys == ()
+    # 배우자는 본인 표, D4: 직계존속 주택은 회원 한 칸
+    assert _question("Q22-6").field_keys == ("spouse_total_assets",)
+    assert _question("Q22-7").field_keys == ("spouse_car_value",)
+    assert _question("Q22-6").together is None
+    assert _question("Q22-12").field_keys == ("supported_ascendant_owns_house",)
+
+
+def test_checks_catch_broken_together() -> None:
+    def break_question(data: dict) -> None:
+        _q(data, "Q22-1")["together"]["field_keys"] = ["co_registered_members_monthly_income"]
+        _q(data, "Q22-2")["together"]["field_keys"] = ["co_registered_parents_owns_house"]
+        _q(data, "Q22-6")["together"] = {"subject_id": "parents-together", "field_keys": []}
+
+    problems = _problems(break_question)
+
+    assert any("Q22-1" in p and "subject" in p for p in problems)
+    assert any("Q22-2" in p and "받을 수 없다" in p for p in problems)
+    assert any("Q22-6" in p and "부모·세대원 질문에만" in p for p in problems)
+    assert any("co_registered_parents_monthly_income: 묻는 칼럼인데" in p for p in problems)
+
+
+def test_member_column_only_for_parent_or_member_questions() -> None:
+    problems = _problems(
+        lambda d: _q(d, "Q22-6").update(field_keys=["household_members[].total_assets"], fields=[])
+    )
+
+    assert any("Q22-6" in p and "부모·세대원 질문만" in p for p in problems)
 
 
 def _question(code: str) -> Any:

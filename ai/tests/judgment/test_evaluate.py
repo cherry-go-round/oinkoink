@@ -249,17 +249,150 @@ def test_period_from_leap_day() -> None:
 
 
 def test_sum_lists_every_missing_member() -> None:
-    """합계에 빠진 세대원이 있으면 빠진 칸을 모두 적는다(D3 1차)."""
+    """합계에 빠진 세대원이 있으면 빠진 칸을 모두 적는다(D3 1차). 따로 사는 가족은 행 칸이다."""
     ctx = make_context(
         facts={"applicant_monthly_income": 1},
-        members=[parent("M1"), parent("M2", monthly_income=1)],
+        members=[separate_parent("M1"), separate_parent("M2", monthly_income=1)],
     )
-    expr = cmp(
-        {"agg": "sum", "member": "monthly_income", "scope": "HS-M08-self-parents"},
-        "<=",
-        const(10),
+    assert run(PARENT_INCOME_AT_MOST_10, _any_scope(ctx)) == (
+        "NEEDS_INPUT",
+        ("FIELD_MISSING",),
+        ("M1.monthly_income",),
     )
-    assert run(expr, ctx) == ("NEEDS_INPUT", ("FIELD_MISSING",), ("M1.monthly_income",))
+
+
+PARENT_INCOME_AT_MOST_10 = cmp(
+    {"agg": "sum", "member": "monthly_income", "scope": "HS-M08-self-parents"},
+    "<=",
+    const(10),
+)
+
+
+def separate_parent(member_id: str, **facts: Any) -> dict:
+    return {
+        "member_id": member_id,
+        "relation": "PARENT",
+        "facts": {"is_resident_together": False} | facts,
+    }
+
+
+def _any_scope(ctx: JudgmentContext) -> JudgmentContext:
+    """구성원 조건이 같은 등본만 보는 견본이라, 따로 사는 부모도 넣도록 조건을 뺀 맥락."""
+    sample = build_catalog_sample()
+    for scope in sample["household_scope"]:
+        for spec in scope["members"]:
+            spec.pop("condition", None)
+    return JudgmentContext.create(read_extraction(sample), ctx.request)
+
+
+def test_together_value_is_added_once() -> None:
+    """같은 등본 부모 둘은 묶음 값 하나로 한 번만 더한다(-456 D1)."""
+    two = [parent("M1"), parent("M2")]
+    ctx = make_context(
+        facts={"applicant_monthly_income": 4, "co_registered_parents_monthly_income": 6},
+        members=two,
+    )
+    assert run(PARENT_INCOME_AT_MOST_10, ctx)[0] == "MET"
+    ctx = make_context(
+        facts={"applicant_monthly_income": 5, "co_registered_parents_monthly_income": 6},
+        members=two,
+    )
+    assert run(PARENT_INCOME_AT_MOST_10, ctx)[0] == "NOT_MET"
+
+
+def test_together_missing_asks_group_field_once() -> None:
+    ctx = make_context(facts={"applicant_monthly_income": 1}, members=[parent("M1"), parent("M2")])
+    assert run(PARENT_INCOME_AT_MOST_10, ctx) == (
+        "NEEDS_INPUT",
+        ("FIELD_MISSING",),
+        ("co_registered_parents_monthly_income",),
+    )
+
+
+def test_separate_parent_adds_to_together_value() -> None:
+    ctx = make_context(
+        facts={"applicant_monthly_income": 0, "co_registered_parents_monthly_income": 6},
+        members=[parent("M1"), separate_parent("M2", monthly_income=4)],
+    )
+    assert run(PARENT_INCOME_AT_MOST_10, _any_scope(ctx))[0] == "MET"
+    ctx = make_context(
+        facts={"applicant_monthly_income": 0, "co_registered_parents_monthly_income": 6},
+        members=[parent("M1"), separate_parent("M2", monthly_income=5)],
+    )
+    assert run(PARENT_INCOME_AT_MOST_10, _any_scope(ctx))[0] == "NOT_MET"
+
+
+@pytest.mark.parametrize(("together", "result"), [(6, "NEEDS_REVIEW"), (0, "MET")])
+def test_scope_with_part_of_together_cannot_split(together: int, result: str) -> None:
+    """세대범위가 같은 등본 부모 중 일부만 넣으면 묶음 값을 나눌 수 없다. 0원이면 그대로 맞다."""
+    sample = build_catalog_sample()
+    older = cmp({"member": "birth_date"}, "<=", const("1960-01-01"))
+    for scope in sample["household_scope"]:
+        if scope["household_scope_id"] == "HS-M08-self-parents":
+            for spec in scope["members"]:
+                if spec["relation"] == "PARENT":
+                    spec["condition"] = {"all": [RESIDENT, older]}
+    ctx = make_context(
+        facts={"applicant_monthly_income": 1, "co_registered_parents_monthly_income": together},
+        members=[parent("M1", birth_date="1955-01-01"), parent("M2", birth_date="1965-01-01")],
+        sample=sample,
+    )
+    assert run(PARENT_INCOME_AT_MOST_10, ctx)[0] == result
+
+
+@pytest.mark.parametrize(
+    ("facts", "result", "missing"),
+    [
+        ({"household_member_owns_house": False}, "MET", ()),
+        (
+            {"household_member_owns_house": True},
+            "NEEDS_INPUT",
+            ("co_registered_parents_owns_house",),
+        ),
+        (
+            {"household_member_owns_house": True, "co_registered_parents_owns_house": True},
+            "NOT_MET",
+            (),
+        ),
+        (
+            {"household_member_owns_house": True, "co_registered_parents_owns_house": False},
+            "MET",
+            (),
+        ),
+    ],
+)
+def test_together_house_for_every_parent(facts: dict, result: str, missing: tuple) -> None:
+    """부모 묶음 주택: 5-2 「아니요」면 없음, 「예」면 묶음 칸을 묻는다(-456 D3, -460)."""
+    expr = {
+        "quantify": "all",
+        "scope": "HS-M08-self-parents",
+        "where": cmp({"member": "owns_house"}, "==", const(False)),
+    }
+    ctx = make_context(facts={"owns_house": False} | facts, members=[parent("M1"), parent("M2")])
+    outcome = run(expr, ctx)
+    assert (outcome[0], outcome[2]) == (result, missing)
+
+
+def test_together_amount_is_not_one_persons_value() -> None:
+    """한정자에서 금액은 한 사람 값이 아니라 판정 불가다. 부모 한 분이면 그 분 값이다."""
+    expr = {
+        "quantify": "all",
+        "scope": "HS-M08-self-parents",
+        "where": cmp({"member": "monthly_income"}, "<=", const(5)),
+    }
+    facts = {"applicant_monthly_income": 0, "co_registered_parents_monthly_income": 3}
+    assert run(expr, make_context(facts=facts, members=[parent("M1"), parent("M2")]))[0] == (
+        "NEEDS_REVIEW"
+    )
+    assert run(expr, make_context(facts=facts, members=[parent("M1")]))[0] == "MET"
+
+
+def test_own_row_value_wins_over_together() -> None:
+    ctx = make_context(
+        facts={"applicant_monthly_income": 1, "co_registered_parents_monthly_income": 100},
+        members=[parent("M1", monthly_income=2)],
+    )
+    assert run(PARENT_INCOME_AT_MOST_10, ctx)[0] == "MET"
 
 
 def test_member_condition_missing_makes_member_uncertain() -> None:

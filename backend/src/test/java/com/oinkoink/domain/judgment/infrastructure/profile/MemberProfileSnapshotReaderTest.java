@@ -94,9 +94,13 @@ class MemberProfileSnapshotReaderTest {
         long parentId = insertPerson(memberId, "MEMBER", "PARENT",
             "origin, ordinal, birth_date_state, is_resident_together, is_resident_together_state",
             "'ONBOARDING', 1, 'UNKNOWN', true, 'ANSWERED'");
+        // 따로 사는 가족은 소득·자산·자동차·주택도 행 칸이다(-456)
         long manualId = insertPerson(memberId, "MEMBER", "GRANDPARENT",
-            "origin, birth_date, birth_date_state, is_resident_together, is_resident_together_state",
-            "'MANUAL', date '1940-02-02', 'ANSWERED', false, 'ANSWERED'");
+            "origin, birth_date, birth_date_state, is_resident_together, is_resident_together_state, "
+                + "monthly_income, monthly_income_state, monthly_income_as_of, total_assets_state, "
+                + "car_value_state, owns_house, owns_house_state",
+            "'MANUAL', date '1940-02-02', 'ANSWERED', false, 'ANSWERED', "
+                + "1200000, 'ANSWERED', date '2026-11-05', 'UNKNOWN', 'NOT_APPLICABLE', false, 'ANSWERED'");
 
         ProfileSnapshot snapshot = reader.findSnapshot(memberId).orElseThrow();
 
@@ -104,9 +108,14 @@ class MemberProfileSnapshotReaderTest {
             tuple(String.valueOf(childId), "CHILD"),
             tuple(String.valueOf(parentId), "PARENT"),
             tuple(String.valueOf(manualId), "GRANDPARENT"));
-        assertThat(snapshot.members().get(2).facts()).containsOnly(
+        Member manual = snapshot.members().get(2);
+        assertThat(manual.facts()).containsOnly(
             Map.entry("birth_date", LocalDate.of(1940, 2, 2)),
-            Map.entry("is_resident_together", false));
+            Map.entry("is_resident_together", false),
+            Map.entry("monthly_income", 1200000L),
+            Map.entry("owns_house", false));
+        assertThat(manual.unknownFields()).containsExactly("total_assets");
+        assertThat(manual.notApplicableFields()).containsExactly("car_value");
         Member child = snapshot.members().get(0);
         assertThat(child.facts()).containsOnly(
             Map.entry("birth_date", LocalDate.of(2024, 3, 1)),

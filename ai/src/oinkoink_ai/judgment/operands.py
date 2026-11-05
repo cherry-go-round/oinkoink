@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
+from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext, Subject
 from oinkoink_ai.judgment.derived import read_user_field
 from oinkoink_ai.judgment.household import list_scope_members
 from oinkoink_ai.judgment.values import (
@@ -104,7 +104,7 @@ def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
         return members
     if operand.member.startswith(UNSUPPORTED_FIELD_PREFIX):  # 사람 수와 상관없이(-460)
         return UNSUPPORTED
-    read = [s.get_fact(operand.member) for s in members.included]
+    read = _read_scope_values(members.included, operand.member)
     values = [v for v in read if not isinstance(v, NotApplicable)]
     if read and not values and not members.uncertain:
         return merge_values(read) or UNSUPPORTED
@@ -119,6 +119,22 @@ def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
     if not numbers:
         return UNSUPPORTED
     return Known(max(numbers) if operand.agg == "max" else min(numbers))
+
+
+def _read_scope_values(subjects: tuple[Subject, ...], name: str) -> list[Value]:
+    """합계에 쓸 사람별 값. 같은 등본 묶음 값은 묶음마다 한 번만 넣는다(-456)."""
+    values: list[Value] = []
+    seen: set[str | None] = set()
+    for subject in subjects:
+        if not subject.reads_together(name):
+            values.append(subject.get_fact(name))
+            continue
+        assert subject.together is not None
+        if subject.together.member_id in seen:
+            continue
+        seen.add(subject.together.member_id)
+        values.append(subject.read_together_total(name))
+    return values
 
 
 def _resolve_derived(operand: DerivedOperand, ctx: JudgmentContext) -> Value:

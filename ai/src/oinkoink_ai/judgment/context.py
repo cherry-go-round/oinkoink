@@ -42,8 +42,33 @@ UNSUPPORTED_FIELD_PREFIX = "UNSUPPORTED|"
 # 사람마다 다시 묻지 않게 이 답으로 정한다(-460)
 HOUSEHOLD_HOUSE_FIELD = "household_member_owns_house"
 _HOUSE_FIELD = "owns_house"
+# 같은 등본 묶음(-456 D1·D2). 같은 등본 부모·세대원(부모 제외)은 몇 분이든 합쳐서 한 번 묻고
+# 본인 칸 `co_registered_parents_*`·`co_registered_members_*`에 둔다. 같은 등본 행은 이 칸을
+# 묶음 한 사람의 값으로 읽고, 합계에는 묶음을 한 번만 더한다. 따로 사는 가족은 행 칸이다
+TOGETHER_FIELDS = frozenset({"monthly_income", "total_assets", "car_value", "owns_house"})
+PARENTS_TOGETHER_ID = "parents-together"
+MEMBERS_TOGETHER_ID = "members-together"
+# 행 관계 → 묶음 id. 그 외 사람(OTHER)은 인원을 묻지 않아 묶지 않는다
+_TOGETHER_GROUPS = {
+    "PARENT": PARENTS_TOGETHER_ID,
+    "GRANDPARENT": MEMBERS_TOGETHER_ID,
+    "SPOUSE_PARENT_OR_GRANDPARENT": MEMBERS_TOGETHER_ID,
+    "GRANDCHILD": MEMBERS_TOGETHER_ID,
+}
+# 묶음 id → (묶음 관계, 본인 칸 앞붙이)
+_TOGETHER_SUBJECTS = {
+    PARENTS_TOGETHER_ID: ("PARENT", "co_registered_parents_"),
+    MEMBERS_TOGETHER_ID: ("HOUSEHOLD_MEMBER", "co_registered_members_"),
+}
 # 태아 행. 아직 태어나지 않아 묻지 않는다(-416)
 _FETUS_FACTS = {"owns_house": False, "monthly_income": 0, "total_assets": 0, "car_value": 0}
+
+
+def _find_together_group(member: Any) -> str | None:
+    """이 행이 드는 같은 등본 묶음 id. 같은 등본 「예」인 행만 묶는다(D2)."""
+    if member.facts.get("is_resident_together") is not True:
+        return None
+    return _TOGETHER_GROUPS.get(member.relation)
 
 
 def apply_notice_answers(request: DetailRequest) -> DetailRequest:
@@ -129,6 +154,30 @@ class Subject:
     field_prefix: str | None = None
     # 이 사람의 주택 답이 없을 때 쓰는 5-2 답(-460). None이면 사람별로 묻는다
     house_fallback: Value | None = None
+    # 같은 등본 묶음(-456). 이 행의 소득·자산·자동차·주택 답이 없으면 묶음 값을 읽는다
+    together: Subject | None = None
+    together_size: int = 0  # 묶음에 든 행 수
+    # 세대범위가 묶음 행 중 일부만 넣었는지. 묶음 값을 나눌 수 없어 판정 불가다
+    together_partial: bool = False
+
+    def reads_together(self, name: str) -> bool:
+        """이 칸을 묶음 값으로 읽는지. 행에 값·상태가 있으면 행이 먼저다."""
+        if self.together is None or name not in TOGETHER_FIELDS:
+            return False
+        answered = (
+            self.facts.get(name) is not None
+            or name in self.unknown_fields
+            or name in self.not_applicable_fields
+        )
+        return not answered
+
+    def read_together_total(self, name: str) -> Value:
+        """합계(`agg`)에 더할 묶음 값. 묶음마다 한 번만 부른다."""
+        assert self.together is not None
+        value = self.together.get_fact(name)
+        if self.together_partial and not _is_empty_value(value):
+            return Unjudgeable("UNSUPPORTED")
+        return value
 
     def get_fact(self, name: str) -> Value:
         """칸 값. 키가 없거나 None이면 빠짐, `unknown_fields`에 있으면 모름(결정 4, D27),
@@ -138,6 +187,8 @@ class Subject:
             return Known(self.relation)
         if name.startswith(UNSUPPORTED_FIELD_PREFIX):
             return Unjudgeable("UNSUPPORTED")
+        if self.reads_together(name):
+            return self._read_together_person(name)
         fallback = self.house_fallback if name == _HOUSE_FIELD else None
         if self.field_prefix is not None:
             name = self.field_prefix + name
@@ -155,6 +206,29 @@ class Subject:
         if value is not None:
             return Known(value)
         return fallback if fallback is not None else Missing((label,))
+
+    def _read_together_person(self, name: str) -> Value:
+        """한정자 등에서 이 사람 한 명의 값. 주택은 「묶음 중 가진 분 있음」이라 전원·하나라도에
+        그대로 쓴다. 금액은 여러 사람의 합이라 한 사람 값이 아니므로, 0·해당 없음(모두 없음)이
+        아니면 판정 불가다. 빠짐·모름은 그대로 두어 묶음 칸을 묻는다."""
+        assert self.together is not None
+        value = self.together.get_fact(name)
+        if not isinstance(value, Known) or _is_empty_value(value):
+            return value
+        if self.together_partial:
+            return Unjudgeable("UNSUPPORTED")
+        if name != _HOUSE_FIELD and self.together_size > 1:
+            return Unjudgeable("UNSUPPORTED")
+        return value
+
+
+def _is_empty_value(value: Value) -> bool:
+    """묶음 값이 「모두 없음」(주택 없음·0원·해당 없음)이라 일부 사람에게도 그대로 맞는지."""
+    if isinstance(value, NotApplicable):
+        return True
+    if not isinstance(value, Known):
+        return False
+    return value.value is False or (type(value.value) is int and value.value == 0)
 
 
 @dataclass(frozen=True)
@@ -211,6 +285,9 @@ class JudgmentContext:
         같은 등본 행의 주택은 5-2 답으로 정한다(-460). 따로 사는 가족은 사람별로 묻는다.
         """
         house = self.read_household_house()
+        members = self.request.person.members
+        groups = [_find_together_group(m) for m in members]
+        sizes = {g: groups.count(g) for g in groups if g is not None}
         subjects = [
             Subject(
                 m.member_id,
@@ -219,13 +296,29 @@ class JudgmentContext:
                 tuple(m.unknown_fields),
                 tuple(m.not_applicable_fields),
                 house_fallback=house if m.facts.get("is_resident_together") is True else None,
+                together=self._build_together_subject(group, house) if group else None,
+                together_size=sizes.get(group, 0) if group else 0,
             )
-            for m in self.request.person.members
+            for m, group in zip(members, groups, strict=True)
         ]
         spouse = self._find_spouse_subject()
         if spouse is not None and all(s.relation != "SPOUSE" for s in subjects):
             subjects.append(spouse)
         return subjects
+
+    def _build_together_subject(self, member_id: str, house: Value | None) -> Subject:
+        """같은 등본 묶음 한 사람. 칸은 본인 칸 `co_registered_*`이고 주택은 5-2로 채운다(-460)."""
+        group_relation, prefix = _TOGETHER_SUBJECTS[member_id]
+        person = self.request.person
+        return Subject(
+            member_id,
+            group_relation,
+            person.facts,
+            tuple(person.unknown_fields),
+            tuple(person.not_applicable_fields),
+            field_prefix=prefix,
+            house_fallback=house,
+        )
 
     def _read_member_facts(self, relation: str, facts: dict[str, Any]) -> dict[str, Any]:
         """자녀 행의 `is_fetus`는 출생일로 계산한다(-416). 요청에 값이 있으면 그 값이 먼저다."""

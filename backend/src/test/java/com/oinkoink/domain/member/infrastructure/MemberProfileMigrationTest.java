@@ -75,7 +75,8 @@ class MemberProfileMigrationTest {
         }
         assertThat(missing).as("카탈로그에 있는데 표에 없는 칼럼").isEmpty();
         assertThat(catalog.findFields(ProfileSection.BASIC)).hasSize(29);
-        assertThat(catalog.findFields(ProfileSection.EXTRA)).hasSize(36);
+        // 2-1·2-3 29 + 2-4 7 + 배우자·같은 등본 묶음·직계존속 주택 11(-456)
+        assertThat(catalog.findFields(ProfileSection.EXTRA)).hasSize(47);
         assertThat(catalog.findFields(ProfileSection.CHECKLIST)).hasSize(49);
     }
 
@@ -164,6 +165,25 @@ class MemberProfileMigrationTest {
                 is_adopted_state)
             values (:id, 'MEMBER', 'PARENT', 'MANUAL', true, 'ANSWERED')
             """);
+    }
+
+    @Test
+    void personFinancialRules() {
+        String insert = "insert into housing.member_household_person (member_id, person_type, relation, origin, ";
+        // 자녀 행에는 소득·자산·자동차·주택을 두지 않는다(엔진이 태아 값을 채운다)
+        assertRejected("insert into housing.member_household_person (member_id, person_type, owns_house, "
+            + "owns_house_state) values (:id, 'CHILD', false, 'ANSWERED')");
+        // 금액은 값-상태, 0 이상, 입력일이 맞아야 한다
+        assertRejected(insert + "monthly_income, monthly_income_state) values (:id, 'MEMBER', 'PARENT', 'MANUAL', "
+            + "1000, 'ANSWERED')");
+        assertRejected(insert + "car_value, car_value_state, car_value_as_of) values (:id, 'MEMBER', 'PARENT', "
+            + "'MANUAL', -1, 'ANSWERED', date '2026-11-05')");
+        assertRejected(insert + "total_assets_state) values (:id, 'MEMBER', 'PARENT', 'MANUAL', 'ANSWERED')");
+        int inserted = jdbcClient.sql(insert + """
+                monthly_income, monthly_income_state, monthly_income_as_of, owns_house, owns_house_state)
+                values (:id, 'MEMBER', 'PARENT', 'MANUAL', 2800000, 'ANSWERED', date '2026-11-05', false, 'ANSWERED')
+                """).param("id", memberId).update();
+        assertThat(inserted).as("따로 사는 부모 한 분의 소득·주택").isEqualTo(1);
     }
 
     @Test

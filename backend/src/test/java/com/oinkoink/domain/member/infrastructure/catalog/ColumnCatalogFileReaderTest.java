@@ -25,13 +25,16 @@ class ColumnCatalogFileReaderTest {
 
     @Test
     void readsOnlyProfileTableColumns() {
-        assertThat(catalog.findFields()).hasSize(114);
+        assertThat(catalog.findFields()).hasSize(125);
         assertThat(catalog.findFields(ProfileSection.BASIC)).hasSize(29);
-        assertThat(catalog.findFields(ProfileSection.EXTRA)).hasSize(36);
+        // 배우자·같은 등본 묶음·직계존속 주택 11칸(-456)
+        assertThat(catalog.findFields(ProfileSection.EXTRA)).hasSize(47);
         assertThat(catalog.findFields(ProfileSection.CHECKLIST)).hasSize(49);
         // 자녀(member_household_person)·계산 칼럼은 명단에 없다
         assertThat(catalog.findField("children[].child_birth_date")).isEmpty();
         assertThat(catalog.findField("household_size")).isEmpty();
+        assertThat(catalog.findField("household_members[].monthly_income")).isEmpty();
+        assertThat(catalog.findField("co_registered_parents_monthly_income")).isPresent();
     }
 
     @Test
@@ -71,7 +74,13 @@ class ColumnCatalogFileReaderTest {
         assertThat(catalog.getField("long_jeonse_minus_exception").type()).isEqualTo(ProfileValueType.BOOLEAN);
 
         assertThat(catalog.findFields().stream().filter(ProfileField::hasAsOf).map(ProfileField::key)).containsExactly(
-            "spouse_monthly_income", "applicant_monthly_income", "applicant_total_assets", "applicant_car_value");
+            "spouse_monthly_income", "applicant_monthly_income", "applicant_total_assets", "applicant_car_value",
+            // 배우자·같은 등본 묶음 금액(-456)
+            "spouse_total_assets", "spouse_car_value",
+            "co_registered_parents_monthly_income", "co_registered_parents_total_assets",
+            "co_registered_parents_car_value",
+            "co_registered_members_monthly_income", "co_registered_members_total_assets",
+            "co_registered_members_car_value");
         assertThat(catalog.getField("co_registered_counts").type()).isEqualTo(ProfileValueType.COUNTS);
         assertThat(catalog.getCountColumns()).containsExactly(
             Map.entry("PARENT", "parent_count"),
