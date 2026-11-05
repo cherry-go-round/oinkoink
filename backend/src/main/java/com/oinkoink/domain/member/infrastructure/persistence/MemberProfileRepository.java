@@ -7,6 +7,7 @@ import java.sql.Types;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -86,6 +87,72 @@ public class MemberProfileRepository {
         }
         JdbcClient.StatementSpec statement = jdbcClient.sql("update " + table + " set " + String.join(", ", assignments)
             + " where member_id = :memberId").param("memberId", memberId);
+        for (Map.Entry<String, SqlValue> entry : values.entrySet()) {
+            statement = statement.param(entry.getKey(), entry.getValue().value(), entry.getValue().sqlType());
+        }
+        statement.update();
+    }
+
+    /**
+     * 표 하나의 칸 몇 개만 바꾼다(추가 질문 답, -309). 행이 없으면 만든다. 출처 키는 더하고 뺀 뒤 중복 없이 둔다.
+     *
+     * @param answers 바꿀 칸만
+     * @param addedSourceKeys 공고 화면에서 답한 칸
+     * @param removedSourceKeys 값이 지워진 칸(NOT_ANSWERED로 되돌림)
+     */
+    public void updateAnswers(long memberId, ProfileSection section, Map<String, ProfileAnswer> answers,
+        Collection<String> addedSourceKeys, Collection<String> removedSourceKeys) {
+        String table = "housing." + section.getTableName();
+        jdbcClient.sql("insert into " + table + " (member_id) values (:memberId) on conflict (member_id) do nothing")
+            .param("memberId", memberId)
+            .update();
+        Map<String, SqlValue> values = new LinkedHashMap<>();
+        answers.forEach((key, answer) -> values.putAll(writeAnswer(catalog.getField(key), answer)));
+        updateRow(table, "member_id = :memberId", Map.of("memberId", memberId), values, addedSourceKeys,
+            removedSourceKeys);
+    }
+
+    /**
+     * 자녀·세대원 한 사람의 칸 몇 개만 바꾼다(-309). 남의 행이면 아무것도 바꾸지 않는다.
+     *
+     * @param answers 사람 칸 이름({@code monthly_income} 등) → 답
+     * @param addedSourceKeys 공고 화면에서 답한 칸(카탈로그 식별자)
+     * @param removedSourceKeys 값이 지워진 칸(카탈로그 식별자)
+     */
+    public void updatePersonAnswers(long memberId, long personId, Map<String, ProfileAnswer> answers,
+        Collection<String> addedSourceKeys, Collection<String> removedSourceKeys) {
+        Map<String, SqlValue> values = new LinkedHashMap<>();
+        answers.forEach((name, answer) -> {
+            ProfileValueType type = PERSON_COLUMNS.get(name);
+            if (type == null) {
+                throw new IllegalArgumentException("사람 행에 없는 칸: " + name);
+            }
+            values.put(name, new SqlValue(answer.value(), sqlType(type)));
+            values.put(name + "_state", new SqlValue(answer.state().name(), Types.VARCHAR));
+            if (type == ProfileValueType.LONG) {
+                values.put(name + "_as_of", new SqlValue(answer.asOf(), Types.DATE));
+            }
+        });
+        updateRow("housing.member_household_person", "member_id = :memberId and person_id = :personId",
+            Map.of("memberId", memberId, "personId", personId), values, addedSourceKeys, removedSourceKeys);
+    }
+
+    // 칼럼 이름은 카탈로그·고정 명단에서 온 값이다(요청 값이 아니다)
+    private void updateRow(String table, String where, Map<String, Object> keys, Map<String, SqlValue> values,
+        Collection<String> addedSourceKeys, Collection<String> removedSourceKeys) {
+        List<String> assignments = new ArrayList<>();
+        values.keySet().forEach(column -> assignments.add(column + " = :" + column));
+        assignments.add("""
+            notice_answered_keys = array(
+                select distinct key from unnest(notice_answered_keys || :addedKeys) as key
+                where key <> all(:removedKeys) order by key)""");
+        JdbcClient.StatementSpec statement = jdbcClient.sql("update " + table + " set "
+                + String.join(", ", assignments) + " where " + where)
+            .param("addedKeys", addedSourceKeys.toArray(String[]::new), Types.ARRAY)
+            .param("removedKeys", removedSourceKeys.toArray(String[]::new), Types.ARRAY);
+        for (Map.Entry<String, Object> key : keys.entrySet()) {
+            statement = statement.param(key.getKey(), key.getValue());
+        }
         for (Map.Entry<String, SqlValue> entry : values.entrySet()) {
             statement = statement.param(entry.getKey(), entry.getValue().value(), entry.getValue().sqlType());
         }
