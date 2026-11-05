@@ -69,6 +69,8 @@ _POINTS_EFFECTS = (EffectKind.ADD_POINTS, EffectKind.SUBTRACT_POINTS)
 _BLOCKING_EFFECTS = (EffectKind.CANNOT_APPLY, EffectKind.VOID)
 # 판정에서 뜻이 정해지지 않은 효과(233). 판정 불가로 덮는다
 _UNDEFINED_EFFECTS = (EffectKind.NOT_SELECTABLE, EffectKind.OTHER)
+# 신청 판정 종합에 넣지 않는 단계. 재계약 기준은 신청 시점 요건이 아니다(448)
+_UNCOUNTED_STAGES = (RuleStage.CONTRACT, RuleStage.RENEW)
 
 
 @dataclass(frozen=True)
@@ -277,7 +279,7 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
         main_reason=pick_main_reason(outcome.reasons),
         missing_fields=outcome.missing_fields,
         tags=tuple(tags),
-        counted=rule.grade == Grade.REQUIRED and rule.stage != RuleStage.CONTRACT,
+        counted=rule.grade == Grade.REQUIRED and rule.stage not in _UNCOUNTED_STAGES,
     )
 
 
@@ -438,15 +440,36 @@ def evaluate_track_rules(ctx: JudgmentContext, apply_track_id: str) -> list[Rule
     return evaluations
 
 
+def _wait_for_input(members: list[RuleEvaluation]) -> list[RuleEvaluation]:
+    """충돌 묶음에 입력 필요가 있으면 NOT_MET을 입력 필요로 맞춘다. 사유는 입력 필요 쪽을 쓴다."""
+    waiting = next((e for e in members if e.result == "NEEDS_INPUT"), None)
+    if waiting is None:
+        return members
+    return [
+        replace(
+            e,
+            result="NEEDS_INPUT",
+            reasons=waiting.reasons,
+            main_reason=waiting.main_reason,
+            missing_fields=(),
+            tags=tuple(t for t in e.tags if t == "TODAY_APPLY"),
+        )
+        if e.result == "NOT_MET"
+        else e
+        for e in members
+    ]
+
+
 def _resolve_conflict(members: list[RuleEvaluation]) -> list[RuleEvaluation]:
     """결과가 모두 같으면 CONFLICT_SAME_RESULT를 단다. 확정된 결과끼리 다르면 모두 NEEDS_REVIEW
     (기준일 후보 충돌이면 BASE_DATE_UNKNOWN, 아니면 CLAUSE_CONFLICT). 그 밖(입력 필요 등이 섞임)은
-    물어서 풀릴 수 있으니 그대로 둔다(-271 열린 질문 3)."""
+    물어서 풀릴 수 있으니 그대로 두되, NOT_MET이 답을 받기 전에 경로를 탈락시키지 않게
+    입력 필요로 맞춘다(-271 열린 질문 3, 448)."""
     results = {e.result for e in members}
     if len(results) == 1:
         return [replace(e, tags=(*e.tags, "CONFLICT_SAME_RESULT")) for e in members]
     if not set(DECIDED) <= results:
-        return members
+        return _wait_for_input(members)
     base_dates = {e.rule.base_date.model_dump_json() for e in members}
     reason: ReasonCode = "BASE_DATE_UNKNOWN" if len(base_dates) > 1 else "CLAUSE_CONFLICT"
     return [

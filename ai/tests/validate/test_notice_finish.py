@@ -11,13 +11,15 @@ from oinkoink_ai.schema.codes import (
     ApplicantType,
     ApplyUnit,
     Certainty,
+    EffectKind,
     FailureReason,
     JudgmentMethod,
     NoticeDateCertainty,
+    RuleStage,
     SupplyClass,
     ValidationStatus,
 )
-from oinkoink_ai.schema.models import ApplyTrack, HouseholdScope, Rule
+from oinkoink_ai.schema.models import ApplyTrack, Effect, HouseholdScope, Rule
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.validate.finalize import BundleValidation
 from oinkoink_ai.validate.notice_finish import match_track, validate_notice_extraction
@@ -417,6 +419,56 @@ SH_TRACKS = (
     _track(ApplicantType.NEWLYWED, SupplyClass.GENERAL, "(예비)신혼부부 · 한부모가족", 2),
     _track(ApplicantType.NEWLYWED, SupplyClass.PRIORITY, "(예비)신혼부부 · 한부모가족", 3),
 )
+
+
+IKSAN_TABLE = "소득요건 배제 | ( 345 )백만원 이하[총자산요건 배제] | 자동차 4,542만원 이하"
+GONGJU_TABLE = "| 소득 | 소득 | 배제 |\n| 자산 | 총자산가액 | 배제 |\n| 자동차가액 | 4,542만원 |"
+
+
+def _finish_requirements(sample: ExtractionResult, texts: dict[str, str], **changes) -> list[str]:
+    eligible = Effect(kind=EffectKind.ELIGIBLE)
+    plain = {"stage": RuleStage.APPLY, "scope_unit": None, "effect": eligible}
+    rules = [
+        _rule(
+            sample,
+            n,
+            f"COMMON|-|APPLY|{topic}",
+            rule_id=f"R-{topic}",
+            topic_code=topic,
+            evidence_clause_ids=["C-t-1"],
+            **(plain | changes),
+        )
+        for n, topic in enumerate(("INCOME", "ASSET", "CAR"))
+    ]
+    report = validate_notice_extraction(
+        [BundleValidation("B11", rules=rules)], {}, _prep(TWO_TRACKS[1]), clause_texts=texts
+    )
+    return sorted(r.rule_id for r in report.rules)
+
+
+@pytest.mark.parametrize("table", [IKSAN_TABLE, GONGJU_TABLE])
+def test_relaxed_notice_drops_excluded_income_and_asset(sample, table) -> None:
+    """익산·공주 표기(448): 소득·총자산은 빠지고 완화되지 않는 자동차는 남는다."""
+    texts = {"C-t-0": "국민임대주택 자격완화 모집", "C-t-1": table}
+    assert _finish_requirements(sample, texts) == ["R-CAR"]
+
+
+def test_excluded_words_without_relaxed_notice_keep_rules(sample) -> None:
+    assert _finish_requirements(sample, {"C-t-1": IKSAN_TABLE}) == ["R-ASSET", "R-CAR", "R-INCOME"]
+
+
+def test_relaxed_notice_without_exclusion_in_evidence_keeps_rules(sample) -> None:
+    texts = {"C-t-0": "자격완화 모집", "C-t-1": "소득 기준 100% 이하", "C-t-2": IKSAN_TABLE}
+    assert _finish_requirements(sample, texts) == ["R-ASSET", "R-CAR", "R-INCOME"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"stage": RuleStage.SELECT}, {"effect": Effect(kind=EffectKind.CANNOT_APPLY)}],
+)
+def test_excluded_words_only_drop_plain_eligible_rules(sample, changes) -> None:
+    texts = {"C-t-0": "자격완화 모집", "C-t-1": IKSAN_TABLE}
+    assert _finish_requirements(sample, texts, **changes) == ["R-ASSET", "R-CAR", "R-INCOME"]
 
 
 def _common_rule(sample: ExtractionResult, rule_id: str, topic: str, **changes) -> Rule:
