@@ -4,10 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -18,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
+import com.oinkoink.support.TestClocks;
 
 class MultipleApplicationReviewServiceTest {
     @Test
@@ -41,7 +40,7 @@ class MultipleApplicationReviewServiceTest {
             new MultipleApplicationReviewQuery.Context(10, "NV-jeju-2", 3, record, Procedure.DOCS_FIRST,
                 List.of(new MultipleApplicationReviewQuery.SourceRestriction("DR-1", restriction)))));
         when(query.findProductKey("gyeonggi")).thenReturn(Optional.of("youth"));
-        var clock = Clock.fixed(Instant.parse("2026-12-14T15:01:00Z"), ZoneOffset.UTC);
+        var clock = TestClocks.fixedAt(Instant.parse("2026-12-14T15:01:00Z"));
         var service = new MultipleApplicationReviewService(query, clock);
 
         assertThat(service.findForNotice(7, Set.of(10L), "gyeonggi")).singleElement().satisfies(result -> {
@@ -63,7 +62,7 @@ class MultipleApplicationReviewServiceTest {
         when(query.findRecords(7, Set.of(10L))).thenReturn(List.of(
             new MultipleApplicationReviewQuery.Context(10, "NV-1", 0, record, Procedure.DOCS_FIRST,
                 List.of(new MultipleApplicationReviewQuery.SourceRestriction("DR-1", restriction)))));
-        var service = new MultipleApplicationReviewService(query, Clock.systemUTC());
+        var service = new MultipleApplicationReviewService(query, TestClocks.DEFAULT);
         assertThat(service.findForRecords(7, Set.of(10L))).singleElement()
             .satisfies(result -> assertThat(result.productKeys()).containsExactly("newlywed"));
         assertThat(service.findForNotice(7, Set.of(10L), "unknown")).isEmpty();
@@ -81,7 +80,7 @@ class MultipleApplicationReviewServiceTest {
             new MultipleApplicationReviewQuery.Context(10, "NV-1", 0, record, Procedure.DOCS_FIRST,
                 List.of(new MultipleApplicationReviewQuery.SourceRestriction("DR-1", restriction)))));
         when(query.findProductKey("jeju")).thenReturn(Optional.of("youth"));
-        var service = new MultipleApplicationReviewService(query, Clock.systemUTC());
+        var service = new MultipleApplicationReviewService(query, TestClocks.DEFAULT);
         assertThat(service.findForNotice(7, Set.of(10L), "jeju")).isEmpty();
     }
 }

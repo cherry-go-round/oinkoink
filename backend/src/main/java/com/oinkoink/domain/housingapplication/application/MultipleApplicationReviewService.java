@@ -2,7 +2,6 @@ package com.oinkoink.domain.housingapplication.application;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -40,7 +39,7 @@ public class MultipleApplicationReviewService {
     }
 
     private List<Review> review(List<Context> contexts, @Nullable String target) {
-        LocalDate today = LocalDate.now(clock.withZone(ZoneId.of("Asia/Seoul")));
+        LocalDate today = LocalDate.now(clock);
         List<Review> results = new ArrayList<>();
         for (Context context : contexts) {
             for (var source : context.restrictions()) {

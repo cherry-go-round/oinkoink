@@ -2,10 +2,8 @@ package com.oinkoink.domain.housingapplication.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -29,6 +27,7 @@ import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Lab
 import com.oinkoink.domain.notice.application.EvidencesResponse;
 import com.oinkoink.domain.notice.application.NoticeEvidenceService;
 import com.oinkoink.domain.notice.application.NoticeQuery;
+import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -68,7 +67,7 @@ class NoticeMultipleApplicationIntegrationTest {
     @BeforeEach
     void setUp() {
         var reviews = new MultipleApplicationReviewService(reviewQuery,
-            Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC));
+            TestClocks.fixedAt(Instant.parse("2026-12-01T00:00:00Z")));
         service = new NoticeMultipleApplicationService(notices, cards, reviews);
         product(JEJU, """
             {"product_key":"LH:YOUTH","schedule_pattern":"DOCS_FIRST","title":"제주 청년매입"}
