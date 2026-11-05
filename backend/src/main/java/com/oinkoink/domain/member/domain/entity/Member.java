@@ -57,6 +57,18 @@ public class Member {
         this.sensitiveConsentedAt = sensitiveConsentedAt;
     }
 
+    /**
+     * 아이디·비밀번호로 가입한 회원(-470). 카카오 회원 번호가 없어 합성 식별자({@code credential:<UUID>})를 받는다.
+     * 아이디와 비밀번호 해시는 함께 설정한다(한쪽만 있으면 로그인할 수 없다). 프로필은 미등록으로 시작한다.
+     */
+    public static Member withCredentials(String kakaoSubject, String loginId, String passwordHash,
+        String sensitiveConsentVersion, OffsetDateTime sensitiveConsentedAt) {
+        Member member = new Member(kakaoSubject, sensitiveConsentVersion, sensitiveConsentedAt);
+        member.loginId = loginId;
+        member.passwordHash = passwordHash;
+        return member;
+    }
+
     public Long getMemberId() {
         return memberId;
     }
@@ -71,6 +83,10 @@ public class Member {
 
     public OffsetDateTime getSensitiveConsentedAt() {
         return sensitiveConsentedAt;
+    }
+
+    public String getLoginId() {
+        return loginId;
     }
 
     public String getPasswordHash() {

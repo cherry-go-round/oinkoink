@@ -49,7 +49,8 @@ class OpenApiDocumentationTest {
         // + 온보딩 저장·완료·내 프로필 3개(U1~U3 -281)
         // + 내 신청 일정 달력(-254) + 공고 상세 중복신청 안내(B14 -377)
         // + 세대원 추가·수정·삭제(경로 2개)·자녀 추가(A24~A27 -455) + 추가 질문 목록·답 저장(A22·A23 -309)
-        assertThat(paths.size()).isEqualTo(45);
+        // + 아이디 회원가입·중복확인 2개(-470)
+        assertThat(paths.size()).isEqualTo(47);
         assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions").path("get").path("summary")
             .asString()).isEqualTo("추가 질문 목록(A22)");
         assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions/{questionId}/answer").has("put"))
@@ -134,6 +135,10 @@ class OpenApiDocumentationTest {
         assertThat(paths.has("/api/auth/token/refresh")).isTrue();
         assertThat(paths.has("/api/auth/logout")).isTrue();
         assertThat(paths.path("/api/auth/signup").path("post").path("summary").asString()).isEqualTo("회원가입");
+        assertThat(paths.path("/api/auth/register").path("post").path("summary").asString())
+            .isEqualTo("아이디 회원가입");
+        assertThat(paths.path("/api/auth/login-id/available").path("get").path("summary").asString())
+            .isEqualTo("아이디 중복확인");
         assertThat(paths.path("/api/members/me/term-agreements").path("get").path("parameters").toString())
             .doesNotContain("memberId");
         // 기존 판정 조회(-176)는 -355에서 지웠다

@@ -43,4 +43,20 @@ public class MemberSignupWriter {
             termAgreementRepository.save(MemberTermAgreement.agree(member.getMemberId(), term, agreedAt)));
         return member;
     }
+
+    /**
+     * 아이디·비밀번호로 가입한 회원을 만들고 동의한 약관마다 현재 버전의 동의 내역을 남긴다(-470).
+     * 민감정보 동의는 회원 행에도 같은 버전·시각으로 남긴다.
+     *
+     * @throws org.springframework.dao.DataIntegrityViolationException 같은 아이디나 합성 식별자의 회원이 이미 있다
+     */
+    @Transactional
+    public Member createCredentialMember(String kakaoSubject, String loginId, String passwordHash,
+        Set<TermType> agreedTerms, OffsetDateTime agreedAt) {
+        Member member = memberRepository.save(Member.withCredentials(
+            kakaoSubject, loginId, passwordHash, TermType.SENSITIVE.getCurrentVersion(), agreedAt));
+        agreedTerms.forEach(term ->
+            termAgreementRepository.save(MemberTermAgreement.agree(member.getMemberId(), term, agreedAt)));
+        return member;
+    }
 }

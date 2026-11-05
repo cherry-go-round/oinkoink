@@ -11,6 +11,7 @@ import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.member.application.dto.request.CredentialSignupRequest;
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
 import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
@@ -25,6 +27,7 @@ import com.oinkoink.domain.member.application.dto.request.SignupRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
+import com.oinkoink.domain.member.application.dto.response.LoginIdAvailabilityResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
 import com.oinkoink.domain.member.domain.TermType;
 import com.oinkoink.domain.member.domain.entity.Member;
@@ -48,6 +51,7 @@ import io.jsonwebtoken.JwtException;
 public class AuthService {
 
     private static final int REFRESH_TOKEN_BYTES = 32;
+    private static final String CREDENTIAL_SUBJECT_PREFIX = "credential:";
 
     private final MemberRepository memberRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -124,6 +128,35 @@ public class AuthService {
     }
 
     /**
+     * 아이디·비밀번호로 회원을 만들고 Access·Refresh 토큰을 발급한다. 회원은 온보딩 미완료로 시작한다(-470).
+     *
+     * <p>카카오 회원 번호가 없으므로 합성 식별자({@code credential:<UUID>})를 kakao_subject에 넣는다.
+     * 필수 약관이 빠지면 아무것도 저장하지 않는다. 아이디가 이미 쓰이면(사전 확인 또는 UNIQUE 제약)
+     * {@link LoginIdDuplicatedException}이다. 아이디·비밀번호 형식은 presentation에서 검증한다.
+     */
+    public TokenResponse register(CredentialSignupRequest request) {
+        Set<TermType> agreedTerms = toTermTypes(request.agreedTermIds());
+        List<TermType> missingTerms = TermType.findMissingRequiredTerms(agreedTerms);
+        if (!missingTerms.isEmpty()) {
+            throw new RequiredTermsNotAgreedException(missingTerms);
+        }
+        if (memberRepository.existsByLoginId(request.loginId())) {
+            throw new LoginIdDuplicatedException();
+        }
+        Member member = createCredentialMember(request, agreedTerms);
+        String refreshToken = issueRefreshToken(member.getMemberId(), request.deviceId());
+        return new TokenResponse(jwtProvider.issueAccessToken(member.getMemberId()), refreshToken);
+    }
+
+    /**
+     * 아이디를 가입에 쓸 수 있는지 확인한다(-470). 입력 중 안내용이며, 가입 시 다시 검사한다. 형식은 presentation에서 검증한다.
+     */
+    @Transactional(readOnly = true)
+    public LoginIdAvailabilityResponse checkLoginIdAvailability(String loginId) {
+        return new LoginIdAvailabilityResponse(loginId, !memberRepository.existsByLoginId(loginId));
+    }
+
+    /**
      * Refresh 토큰으로 Access·Refresh 토큰을 재발급한다. 이전 Refresh 토큰은 폐기한다(회전).
      */
     @Transactional
@@ -179,6 +212,18 @@ public class AuthService {
         } catch (DataIntegrityViolationException exception) {
             // 같은 카카오 계정의 다른 가입 요청이 먼저 저장했다. 그 회원으로 이어 간다
             return memberRepository.findByKakaoSubject(kakaoSubject).orElseThrow(() -> exception);
+        }
+    }
+
+    private Member createCredentialMember(CredentialSignupRequest request, Set<TermType> agreedTerms) {
+        String kakaoSubject = CREDENTIAL_SUBJECT_PREFIX + UUID.randomUUID();
+        String passwordHash = passwordEncoder.encode(request.password());
+        try {
+            return memberSignupWriter.createCredentialMember(
+                kakaoSubject, request.loginId(), passwordHash, agreedTerms, OffsetDateTime.now(clock));
+        } catch (DataIntegrityViolationException exception) {
+            // 같은 아이디의 다른 가입 요청이 먼저 저장했다(UNIQUE 제약). 중복으로 알린다
+            throw new LoginIdDuplicatedException();
         }
     }
 

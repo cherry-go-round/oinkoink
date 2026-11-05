@@ -11,6 +11,7 @@ import com.oinkoink.domain.member.application.AuthProviderUnavailableException;
 import com.oinkoink.domain.member.application.InvalidRefreshTokenException;
 import com.oinkoink.domain.member.application.InvalidSignupTokenException;
 import com.oinkoink.domain.member.application.KakaoLoginFailedException;
+import com.oinkoink.domain.member.application.LoginIdDuplicatedException;
 import com.oinkoink.domain.member.application.PasswordLoginFailedException;
 import com.oinkoink.domain.member.application.RequiredTermsNotAgreedException;
 import com.oinkoink.domain.member.application.UnknownTermException;
@@ -40,6 +41,13 @@ public class AuthExceptionHandler {
         HttpServletRequest request) {
         return respond("LOGIN_FAILED", "아이디 또는 비밀번호가 일치하지 않습니다.",
             HttpStatus.UNAUTHORIZED, request, exception);
+    }
+
+    @ExceptionHandler(LoginIdDuplicatedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleLoginIdDuplicated(LoginIdDuplicatedException exception,
+        HttpServletRequest request) {
+        return respond("LOGIN_ID_DUPLICATED", "이미 사용 중인 아이디입니다.",
+            HttpStatus.CONFLICT, request, exception);
     }
 
     @ExceptionHandler(InvalidRefreshTokenException.class)

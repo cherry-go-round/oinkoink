@@ -3,7 +3,9 @@ package com.oinkoink.domain.member.presentation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 
+import com.oinkoink.domain.member.application.dto.request.CredentialSignupRequest;
 import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
 import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
@@ -11,6 +13,7 @@ import com.oinkoink.domain.member.application.dto.request.SignupRequest;
 import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
+import com.oinkoink.domain.member.application.dto.response.LoginIdAvailabilityResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
 import com.oinkoink.global.response.ApiResponse;
 
@@ -19,6 +22,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 
 /**
  * 인증의 HTTP 계약·입력 검증·문서. Controller는 이 계약의 실행만 구현한다. 모든 경로는 인증 없이 열린다.
@@ -66,6 +70,32 @@ public interface AuthApi {
         description = "가입용 토큰 무효·만료",
         content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
     ApiResponse<TokenResponse> signup(@Valid @RequestBody SignupRequest request);
+
+    @PostMapping("/api/auth/register")
+    @Operation(summary = "아이디 회원가입",
+        description = "아이디·비밀번호와 동의한 약관 id(service·privacy·sensitive)로 회원을 만들고 accessToken·refreshToken을 "
+            + "돌려준다. 가입 직후에는 온보딩 미완료다. 약관 버전·동의 시각은 서버가 정해 저장한다. "
+            + "아이디가 이미 쓰이면 409(LOGIN_ID_DUPLICATED), 아이디·비밀번호 형식이 틀리거나 비밀번호가 아이디와 같으면 "
+            + "400(VALIDATION_FAILED), 필수 약관이 빠지면 400(REQUIRED_TERMS_NOT_AGREED), 모르는 약관 id는 "
+            + "400(VALIDATION_FAILED)입니다.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+        description = "형식 오류·비밀번호와 아이디 동일·필수 약관 미동의·모르는 약관 id",
+        content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
+        description = "아이디 중복",
+        content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
+    ApiResponse<TokenResponse> register(@Valid @RequestBody CredentialSignupRequest request);
+
+    @GetMapping("/api/auth/login-id/available")
+    @Operation(summary = "아이디 중복확인",
+        description = "아이디를 가입에 쓸 수 있는지 확인한다. 입력 중 안내용이며 가입 때 서버가 다시 검사한다. "
+            + "available이 true면 사용 가능, false면 이미 쓰이는 아이디다. 아이디 형식이 올바르지 않으면 400(VALIDATION_FAILED)입니다.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+        description = "아이디 형식 오류",
+        content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
+    ApiResponse<LoginIdAvailabilityResponse> checkLoginIdAvailable(
+        @RequestParam @Pattern(regexp = CredentialSignupRequest.LOGIN_ID_PATTERN,
+            message = "아이디 형식이 올바르지 않습니다.") String loginId);
 
     @PostMapping("/api/auth/token/refresh")
     @Operation(summary = "토큰 재발급",
