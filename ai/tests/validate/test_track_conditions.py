@@ -12,7 +12,11 @@ from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.validate.track_conditions import derive_track_conditions
 
 SAMPLE = Path(__file__).parents[1] / "fixtures" / "extraction_samples" / "jeju-youth-purchase.json"
-SINGLE = {"cmp": "==", "left": {"user": "is_married"}, "right": {"const": False, "unit": None}}
+SINGLE = {
+    "cmp": "==",
+    "left": {"user": "is_married_or_engaged"},
+    "right": {"const": False, "unit": None},
+}
 ELDER = {
     "cmp": ">=",
     "left": {
@@ -24,7 +28,11 @@ ELDER = {
     },
     "right": {"const": 65, "unit": "years"},
 }
-INCOME = {"cmp": "<=", "left": {"user": "monthly_income"}, "right": {"const": 100, "unit": "KRW"}}
+INCOME = {
+    "cmp": "<=",
+    "left": {"user": "applicant_monthly_income"},
+    "right": {"const": 100, "unit": "KRW"},
+}
 GENERAL_SENTENCE = "공고일 현재 일반공급대상자의 요건을 모두 갖추고 아래 순위의 요건을 갖춘 자"
 
 

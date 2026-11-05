@@ -145,3 +145,68 @@ def make_clause():
 @pytest.fixture
 def make_document():
     return _make_document
+
+
+# 10/28 기록(fixtures/llm_outputs)의 임시 칼럼 목록(S15P31A303-415 전). 기록은 이 이름으로 답했다
+RECORDED_USER_COLUMNS = frozenset(
+    {
+        "birth_date",
+        "residence_sido",
+        "residence_sigungu",
+        "residence_start_date",
+        "income_base_sido",
+        "income_base_sigungu",
+        "family_type",
+        "is_married",
+        "marriage_date",
+        "dual_income",
+        "study_work_status",
+        "school_sido",
+        "school_sigungu",
+        "graduation_or_dropout_date",
+        "has_children",
+        "is_householder",
+        "owns_house_self",
+        "monthly_income",
+        "total_asset",
+        "car_value",
+        "is_basic_livelihood",
+        "is_housing_benefit",
+        "is_education_benefit",
+        "is_near_poverty",
+        "single_parent_certified",
+        "is_disabled",
+        "subscription_payment_count",
+    }
+)
+RECORDED_MEMBER_COLUMNS = frozenset(
+    {
+        "relation",
+        "birth_date",
+        "alive",
+        "same_registry",
+        "parents_divorced",
+        "lived_with_before_split",
+        "monthly_income",
+        "total_asset",
+        "car_value",
+        "owns_house",
+        "is_householder",
+        "is_basic_livelihood",
+        "is_housing_benefit",
+        "is_education_benefit",
+        "is_near_poverty",
+        "single_parent_certified",
+        "is_disabled",
+    }
+)
+
+
+@pytest.fixture(scope="module")
+def recorded_columns() -> Iterator[None]:
+    """기록된 LLM 응답을 재생하는 동안 변환 검사를 기록 당시 칼럼 목록으로 돌린다."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("oinkoink_ai.extract.convert.USER_COLUMNS", RECORDED_USER_COLUMNS)
+        patch.setattr("oinkoink_ai.extract.convert.MEMBER_COLUMNS", RECORDED_MEMBER_COLUMNS)
+        patch.setattr("oinkoink_ai.extract.convert.COLUMN_OPTIONS", {})
+        yield

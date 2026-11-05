@@ -582,7 +582,7 @@ def test_conflicting_common_rules_are_copied_together(sample) -> None:
 
 _SELF_NO_HOUSE = {
     "cmp": "==",
-    "left": {"user": "owns_house_self"},
+    "left": {"user": "owns_house"},
     "right": {"const": False, "unit": None},
 }
 
@@ -685,7 +685,7 @@ def test_house_owning_condition_is_not_combined(sample) -> None:
     """ "주택 소유" 조건은 무주택 합치기 대상이 아니다. 값이 다른 규칙은 그대로 충돌이다."""
     owns = {
         "cmp": "==",
-        "left": {"user": "owns_house_self"},
+        "left": {"user": "owns_house"},
         "right": {"const": True, "unit": None},
     }
     report = _finish(_variant(sample, "R-t-B01-01"), _variant(sample, "R-t-B02-01", condition=owns))

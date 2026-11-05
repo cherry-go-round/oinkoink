@@ -22,6 +22,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from oinkoink_ai.extract.columns import MEMBER_RELATIONS
 from oinkoink_ai.schema.codes import (
     AcquireType,
     Certainty,
@@ -74,13 +75,13 @@ class LLMRule(_Strict):
     subject_label: str  # 원문 대상. 예: "2순위 신청자"
     topic_code: str  # 조건이 보는 사실. 대문자 짧은 코드. 예: HOUSING, AGE, INCOME, POINTS_DISABLED
     household_scope_key: str  # 쓰는 세대범위 키. 없으면 ""
-    condition_json: str  # 조건식 JSON 문자열. method = SELF_CHECK면 ""
+    condition_json: str  # 조건식 JSON 문자열. 미등록이고 표현할 부분이 없으면 ""
     base_date_json: str  # 기준일 피연산자 JSON 문자열
     effect_kind: str
     effect_value: str  # 순위 "2", 가점 "3". 없으면 ""
     grade: str
     method: str
-    self_check_question: str  # SELF_CHECK일 때 예·아니오 질문. 아니면 ""
+    self_check_question: str  # 쓰지 않는다(-415). 항상 "". 옛 처리 기록을 재생하려고 칸은 둔다
     certainty: str
     conflict_group: str  # 같은 대상에 다른 기준이면 같은 이름. 없으면 ""
     fact_source: str
@@ -257,7 +258,7 @@ class LLMDocRequirement(_Strict):
     acquire_types: list[str]
     condition_json: str  # 낼 사람의 조건식. 모든 신청자이거나 ENGINE이 아니면 ""
     method: str
-    self_check_question: str  # SELF_CHECK일 때 예·아니오 질문. 아니면 ""
+    self_check_question: str  # 쓰지 않는다(-415). 항상 "". 옛 처리 기록을 재생하려고 칸은 둔다
     supports_topic_codes: list[str]  # 증빙하는 사실. P6b가 규칙 id로 푼다
     detail_json: str  # 아래 칸 중 원문에 있는 것만 담은 JSON 객체 문자열. 없으면 "{}"
     evidence_clause_ids: list[str]
@@ -377,20 +378,23 @@ class LLMNoticeActionExtraction(_Strict):
     notice_actions: list[LLMNoticeAction]
 
 
+# 자가 확인은 없앴다(S15P31A303-392·S15P31A303-415). 칼럼 밖 조건은 UNSUPPORTED다
+EXTRACTED_METHODS = (JudgmentMethod.ENGINE.value, JudgmentMethod.UNSUPPORTED.value)
+
 # 코드값 칸 → 허용 값. 지시문에 넣는다
 CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
     "rules.stage": RuleStage,
     "rules.scope_unit_kind": ("RANK", "TIER", "OTHER", "NONE"),
     "rules.effect_kind": EffectKind,
     "rules.grade": Grade,
-    "rules.method": JudgmentMethod,
+    "rules.method": EXTRACTED_METHODS,
     "rules.certainty": Certainty,
     "rules.fact_source": FactSource,
     "lookup_tables.table_kind": LookupTableKind,
     "lookup_tables.unit": ("KRW", "KRW/month", "percent", "points", "other"),
     "lookup_tables.origin": LookupTableOrigin,
     "household_scopes.item": HouseholdItem,
-    "household_scopes.members.relation": MemberRelation,
+    "household_scopes.members.relation": MEMBER_RELATIONS,
 }
 
 SELECTION_CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
@@ -416,7 +420,7 @@ DOC_CODE_FIELDS: dict[str, type[StrEnum] | tuple[str, ...]] = {
     "doc_requirements.subject": MemberRelation,
     "doc_requirements.doc_stage": DocStage,
     "doc_requirements.acquire_types": AcquireType,
-    "doc_requirements.method": JudgmentMethod,
+    "doc_requirements.method": EXTRACTED_METHODS,
     "detail_json.requirement_group": RequirementGroup,
     "detail_json.issue_anchor": IssueAnchor,
     "detail_json.issue_window.kind": IssueWindowKind,

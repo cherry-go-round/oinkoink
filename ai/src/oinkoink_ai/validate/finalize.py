@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from oinkoink_ai.extract.bundles import Bundle
-from oinkoink_ai.extract.convert import ObjectFailure
+from oinkoink_ai.extract.convert import ALWAYS_TRUE, ObjectFailure
 from oinkoink_ai.extract.rules import BundleExtraction
 from oinkoink_ai.schema.codes import (
     Certainty,
@@ -41,7 +41,6 @@ from oinkoink_ai.validate.checks import NOT_COVERED, OUT_OF_SCOPE, ClauseIndex
 SHRINK_MIN_RULES = 4
 SHRINK_RATIO = 0.5
 # 엔진이 늘 참으로 보는 조건. UNSUPPORTED 규칙은 condition이 필수라 이것을 둔다
-ALWAYS_TRUE = {"cmp": "==", "left": {"const": True}, "right": {"const": True}}
 _CELL_NUMBER = re.compile(r"\d[\d,.]*")
 _NUMERIC_CELL = re.compile(r"^[\d,.\s%원천만억()~\-]+$")
 _BLOCKING_EFFECTS = (EffectKind.CANNOT_APPLY, EffectKind.VOID)
@@ -267,7 +266,7 @@ def _is_no_house_condition(condition: dict[str, Any] | None) -> bool:
         return False
     if condition.get("quantify") == "all":
         return _is_false_compare(condition.get("where"), {"member": "owns_house"})
-    return _is_false_compare(condition, {"user": "owns_house_self"})
+    return _is_false_compare(condition, {"user": "owns_house"})
 
 
 def _is_false_compare(condition: dict[str, Any] | None, left: dict[str, str]) -> bool:

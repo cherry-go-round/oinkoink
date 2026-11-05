@@ -132,6 +132,9 @@ class _DocConverter:
     def add_doc(self, doc: LLMDocRequirement, doc_id: str) -> None:
         detail = self.load_detail(doc_id, doc.detail_json)
         method = doc.method.strip().upper()
+        if method == JudgmentMethod.SELF_CHECK:  # 자가 확인은 없앴다(-392)
+            method = JudgmentMethod.UNSUPPORTED
+            detail.setdefault("reason_text", doc.source_label)
         condition = None
         if method == JudgmentMethod.ENGINE and doc.condition_json.strip():
             condition = self.common.parse_expr(doc_id, doc.condition_json)
@@ -155,7 +158,6 @@ class _DocConverter:
             "doc_stage": stage,
             "acquire_types": [a.strip().upper() for a in doc.acquire_types if a.strip()],
             "method": method,
-            "self_check_question": doc.self_check_question.strip() or None,
             "validation_status": ValidationStatus.PASSED,
             "evidence_clause_ids": self.common.filter_evidence(doc_id, doc.evidence_clause_ids),
             "natural_key": "|".join([_remove_spaces(doc.name), subject, stage]),
