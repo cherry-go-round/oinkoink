@@ -627,7 +627,10 @@ def test_action_links_single_deadline_and_key_gets_track() -> None:
 
 def test_action_leaves_deadline_empty_when_ambiguous_or_missing() -> None:
     extraction = DocExtraction("ACTIONS", notice_actions=[_action()])
-    many = [_schedule("SI-1", "DOC_SUBMIT"), _schedule("SI-2", "DOC_SUBMIT")]
+    many = [
+        _schedule("SI-1", "DOC_SUBMIT"),
+        _schedule("SI-2", "DOC_SUBMIT").model_copy(update={"starts_at": date(2026, 9, 8)}),
+    ]
 
     ambiguous = _finish_with(extraction, schedules=many)
     missing = _finish_with(extraction, schedules=[_schedule("SI-3", "CONTRACT")])
@@ -687,3 +690,30 @@ def test_actions_are_merged_and_renumbered() -> None:
 
     assert [i.source_order for i in items] == [1, 2]
     assert items[0].evidence_clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0002"]
+
+
+def test_action_links_deadline_when_candidates_share_dates() -> None:
+    extraction = DocExtraction("ACTIONS", notice_actions=[_action()])
+    same = [_schedule("SI-1", "DOC_SUBMIT"), _schedule("SI-2", "DOC_SUBMIT")]
+    same[1] = same[1].model_copy(update={"applies_if_key": "CHANNEL=POSTAL"})
+
+    report = _finish_with(extraction, schedules=same)
+
+    assert same[0].starts_at == same[1].starts_at
+    assert report.notice_actions[0].deadline_schedule_item_id == "SI-1"
+
+
+def test_doc_submit_of_applicant_uses_apply_schedule() -> None:
+    """김제·익산은 현장접수 때 서류를 함께 내서 따로 서류제출 일정이 없다."""
+    applicant = DocExtraction("ACTIONS", notice_actions=[_action(apply_status="신청자")])
+    target = DocExtraction("ACTIONS", notice_actions=[_action()])
+    schedules = [_schedule("SI-1", "APPLY")]
+
+    assert (
+        _finish_with(applicant, schedules=schedules).notice_actions[0].deadline_schedule_item_id
+        == "SI-1"
+    )
+    assert (
+        _finish_with(target, schedules=schedules).notice_actions[0].deadline_schedule_item_id
+        is None
+    )

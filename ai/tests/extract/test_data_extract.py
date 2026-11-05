@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from oinkoink_ai.extract import extract_data_objects
-from oinkoink_ai.extract.convert_data import convert_data_extraction
+from oinkoink_ai.extract.convert_data import _find_time_qualifier, convert_data_extraction
 from oinkoink_ai.extract.llm_models import (
     LLMDataExtraction,
     LLMRecruitUnit,
@@ -274,3 +274,76 @@ def test_split_chunk_title_total_is_not_checked(jeju_bundles, jeju_documents, fi
     )
 
     assert validate_supply_coverage(converted, bundle, ClauseIndex(jeju_documents)) == []
+
+
+def test_schedule_extra_fields_and_key_separator(jeju_bundles, find_bundle) -> None:
+    bundle = find_bundle(jeju_bundles, SCHEDULE_TITLE)
+    item = _schedule(
+        date_status="INDIVIDUAL_NOTICE",
+        starts_at="",
+        ends_at="",
+        applies_if_key="CHANNEL=ONLINE;RANK=1",
+        source_text=" 추후 공지 ",
+        condition="서류제출 대상자로 선정된 경우에만 제출",
+    )
+    converted = convert_data_extraction(
+        _output(schedule_items=[item]), bundle, notice_version_id=NV, notice_date=NOTICE_DATE
+    )
+
+    [schedule] = converted.schedule_items
+    assert schedule.applies_if_key == "CHANNEL=ONLINE,RANK=1"
+    assert schedule.source_text == "추후 공지"
+    assert schedule.condition == "서류제출 대상자로 선정된 경우에만 제출"
+
+
+@pytest.mark.parametrize(
+    ("text", "starts_at", "ends_at", "expected"),
+    [
+        ("최종 당첨자 발표 | 2027. 1. 29.(금) 16시 이후", "2027-01-29T16:00", "", "AFTER"),
+        (
+            "예비입주자 당첨발표: 2027.01.21. 16:00 이후 주택관리공단",
+            "2027-01-21T16:00",
+            "",
+            "AFTER",
+        ),
+        ("서류제출 마감 11월 2일 17:00까지", "2026-11-02T17:00", "", "BEFORE"),
+        ("접수 11. 2. 10:00 ~ 11. 4. 17:00까지", "2026-11-02T10:00", "2026-11-04T17:00", None),
+        ("발표 1. 29. 16시", "2027-01-29T16:00", "", None),
+        ("다른 일정 2. 10. 16시 이후", "2027-01-29T16:00", "", None),
+        ("당첨자 발표 1. 29.", "2027-01-29", "", None),
+    ],
+)
+def test_time_qualifier_is_found_in_source_text(text, starts_at, ends_at, expected) -> None:
+    item = _schedule(starts_at=starts_at, ends_at=ends_at)
+
+    assert _find_time_qualifier(text, item) == expected
+
+
+def test_old_schedule_record_without_new_fields_is_replayed() -> None:
+    old = _schedule(starts_at="2026-10-14").model_dump(exclude={"source_text", "condition"})
+    item = LLMScheduleItem.model_validate(old)
+
+    assert (item.source_text, item.condition) == ("", "")
+    required = LLMScheduleItem.model_json_schema()["required"]
+    assert {"source_text", "condition"} <= set(required)  # 선택 칸이면 grammar가 커진다
+    assert "time_qualifier" not in LLMScheduleItem.model_fields
+
+
+def test_schedule_without_date_is_not_fixed_and_dated_has_no_source_text(
+    jeju_bundles, find_bundle
+) -> None:
+    bundle = find_bundle(jeju_bundles, SCHEDULE_TITLE)
+    undated = _schedule(
+        key="SI1", starts_at="", ends_at="", date_status="FIXED", source_text="계약일부터 60일 이내"
+    )
+    dated = _schedule(key="SI2", starts_at="2026-10-14", ends_at="", source_text="16:00 이후")
+    converted = convert_data_extraction(
+        _output(schedule_items=[undated, dated]),
+        bundle,
+        notice_version_id=NV,
+        notice_date=NOTICE_DATE,
+    )
+
+    first, second = converted.schedule_items
+    assert first.date_status == "TBD" and first.source_text == "계약일부터 60일 이내"
+    assert second.date_status == "FIXED" and second.source_text is None

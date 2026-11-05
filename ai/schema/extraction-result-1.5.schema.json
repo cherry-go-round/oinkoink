@@ -4109,6 +4109,41 @@
           ],
           "default": null
         },
+        "time_qualifier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeQualifier"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Text"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition"
+        },
         "source_order": {
           "title": "Source Order",
           "type": "integer"
@@ -4549,6 +4584,15 @@
         "UNCLASSIFIED"
       ],
       "title": "SupplyFrame",
+      "type": "string"
+    },
+    "TimeQualifier": {
+      "description": "일정 시각의 단서. \"16시 이후\"면 AFTER, \"17시까지\"면 BEFORE.",
+      "enum": [
+        "AFTER",
+        "BEFORE"
+      ],
+      "title": "TimeQualifier",
       "type": "string"
     },
     "UnitAttrOperand": {

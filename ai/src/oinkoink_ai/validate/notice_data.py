@@ -20,9 +20,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel
@@ -46,6 +47,7 @@ from oinkoink_ai.validate.notice_finish import COMMON, match_track
 from oinkoink_ai.validate.track_conditions import find_same_group_general_track
 
 _ROW_ID = re.compile(r"-r\d+$")
+_CROWDED_SCHEDULES = 3  # 한 조항을 이만큼의 일정이 근거로 쓰면 가로 일정표로 본다
 _BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으로 낸 모집단위(793 "B24-2")
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
 # 같은 내용인지 볼 때 빼는 칸(식별·근거·원문 표기·순서)
@@ -310,29 +312,70 @@ def _pick_best_schedules(items: list[ScheduleItem], report: NoticeData) -> list[
 
     공고 첫머리 일정 그림과 일정 표가 같은 일정을 함께 싣는다. 그림은 파싱 글자가 뒤섞여 날짜를
     다른 일정에 붙이기 쉽다(230 제주 실측: 예비자 순번 발표 12.14를 11.02로 읽음).
-    표 행 근거 → 시각 있음 → 먼저 나온 것 순으로 고른다. 내용이 같으면 그대로 둔다(뒤에서 합친다).
+    일정 여럿이 한 조항에 몰린 가로 일정표는 칸이 밀리기 쉽다(SH 1쪽 표: 당첨자발표 1.29 → 2.10).
+    몰리지 않은 근거 → 표 행 근거 → 시각 있음 → 먼저 나온 것 순으로 고른다. 어느 쪽도 가릴 수 없으면
+    표 날짜를 쓰고 버린 후보를 처리 기록에 남긴다. 날짜가 같은 후보의 시각·단서는 살린다.
+    내용이 같으면 그대로 둔다(뒤에서 합친다).
     """
+    cited = Counter(cid for item in items for cid in set(item.evidence_clause_ids))
     groups: dict[str, list[ScheduleItem]] = {}
     for item in items:
         groups.setdefault(item.natural_key, []).append(item)
     dropped: set[str] = set()
+    filled: dict[str, ScheduleItem] = {}
     for key, group in groups.items():
         if len({_body(i, "schedule_item_id") for i in group}) < 2:
             continue
-        best = max(group, key=_schedule_score)
+        best = max(group, key=lambda item: _schedule_score(item, cited))
         for item in group:
             if item is not best:
                 dropped.add(item.schedule_item_id)
                 report.marks.append(
                     f"P6b {key}: {item.schedule_item_id} 대신 {best.schedule_item_id}를 씀"
                 )
-    return [item for item in items if item.schedule_item_id not in dropped]
+        filled[best.schedule_item_id] = _fill_same_day(best, group)
+    return [
+        filled.get(item.schedule_item_id, item)
+        for item in items
+        if item.schedule_item_id not in dropped
+    ]
 
 
-def _schedule_score(item: ScheduleItem) -> tuple[bool, bool]:
+def _schedule_score(item: ScheduleItem, cited: Counter[str]) -> tuple[bool, bool, bool]:
+    crowded = any(cited[cid] >= _CROWDED_SCHEDULES for cid in item.evidence_clause_ids)
     from_row = any(_ROW_ID.search(cid) for cid in item.evidence_clause_ids)
     has_time = any(isinstance(v, datetime) for v in (item.starts_at, item.ends_at))
-    return from_row, has_time
+    return not crowded, from_row, has_time
+
+
+def _fill_same_day(best: ScheduleItem, group: list[ScheduleItem]) -> ScheduleItem:
+    """날짜가 같은 후보에만 있는 시각·단서·원문·조건을 고른 후보에 채운다(308340 16:00)."""
+    update: dict[str, Any] = {}
+    evidence = list(best.evidence_clause_ids)
+    for other in group:
+        if other is best or not _is_same_day(best, other):
+            continue
+        before = len(update)
+        for name in ("starts_at", "ends_at"):
+            mine, theirs = getattr(best, name), getattr(other, name)
+            if isinstance(theirs, datetime) and not isinstance(mine, datetime):
+                update.setdefault(name, theirs)
+        for name in ("time_qualifier", "source_text", "condition"):
+            if getattr(best, name) is None and getattr(other, name):
+                update.setdefault(name, getattr(other, name))
+        if len(update) > before:
+            evidence += other.evidence_clause_ids
+    if not update:
+        return best
+    return best.model_copy(update={**update, "evidence_clause_ids": list(dict.fromkeys(evidence))})
+
+
+def _is_same_day(a: ScheduleItem, b: ScheduleItem) -> bool:
+    return _day(a.starts_at) == _day(b.starts_at) and _day(a.ends_at) == _day(b.ends_at)
+
+
+def _day(value: date | datetime | None) -> date | None:
+    return value.date() if isinstance(value, datetime) else value
 
 
 def _body(obj: BaseModel, id_field: str) -> str:

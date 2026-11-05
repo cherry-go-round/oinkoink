@@ -108,7 +108,8 @@ _JEONSE = re.compile(
 # 조건 묶음 안의 일정 표(286). 전북 "■ 순위별 신청일정"은 "순위" 때문에 조건 묶음이 되어 일정을 못
 # 뽑았다. 분류를 바꾸면 규칙 묶음이 달라져 재생이 깨지므로 데이터 묶음을 하나 더 만든다
 SCHEDULE_BUNDLE_PREFIX = "SCH-"
-_SCHEDULE_TITLE = re.compile(r"일정")
+# SH "소득·자산 심사업무 처리 절차도"에만 "최종 당첨자 발표: 1. 29. 16시 이후"가 있다(411)
+_SCHEDULE_TITLE = re.compile(r"일정|절차")
 _DATE = re.compile(r"\d{1,2}\s*[.월]\s*\d{1,2}")
 _MIN_SCHEDULE_DATES = 2
 # 중복 제한·공고 행동 묶음(공고당 1개씩, 286). 동의서("중복입주 확인")와 서류 목록 절은 보지 않는다

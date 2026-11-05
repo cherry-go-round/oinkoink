@@ -307,6 +307,13 @@ class DateStatus(StrEnum):
     INDIVIDUAL_NOTICE = "INDIVIDUAL_NOTICE"
 
 
+class TimeQualifier(StrEnum):
+    """일정 시각의 단서. "16시 이후"면 AFTER, "17시까지"면 BEFORE."""
+
+    AFTER = "AFTER"
+    BEFORE = "BEFORE"
+
+
 class ScheduleEvent(StrEnum):
     NOTICE = "NOTICE"
     APPLY = "APPLY"

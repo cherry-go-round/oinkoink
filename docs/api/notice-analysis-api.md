@@ -2481,7 +2481,7 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
 ### BE 구현(-299)
 
 - 순서는 추출 `source_order`(공고 기재 순서)
-- `timeQualifier`·`sourceText`·`condition`: 추출 일정(`schedule_item`)에 해당 칸이 없어 늘 `null`이다. 「16:00 이후」·「추후 공지」 같은 원문은 `sourceLabel`에 있다. 적용 조건은 식(`applies_if`)·키(`applies_if_key`)로만 있어 문장으로 내리지 않는다
+- `timeQualifier`·`sourceText`·`condition`: BE가 읽기 전까지 `null`이다. 추출 일정에 칸을 더했다(-411). `notice_schedule.payload_json`의 `time_qualifier`(`AFTER`·`BEFORE`)·`source_text`·`condition`이고, 원문에 없거나 -411 이전 차수인 행에는 키가 없거나 `null`이다
 - `recruitGroup`: A15와 같은 규칙(모집 구분이 하나면 `null`)
 
 ---

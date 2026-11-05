@@ -11,6 +11,7 @@ from oinkoink_ai.schema.codes import (
     NoticeDateCertainty,
     RecruitUnitKind,
     SupplyClass,
+    TimeQualifier,
     ValueStatus,
 )
 from oinkoink_ai.schema.models import (
@@ -411,3 +412,74 @@ def test_general_track_transfer_text_is_not_linked_to_itself() -> None:
     [method] = data.selection_methods
     assert method.apply_track_id == YOUTH.apply_track_id
     assert method.rejected_transfer_track_id is None
+
+
+def _crowded_table(event: str, starts_at: date, n: int) -> ScheduleItem:
+    return _schedule(f"SI-a-B01-{n:02d}", event).model_copy(
+        update={"starts_at": starts_at, "evidence_clause_ids": ["C-aaaaaaaa-0007-r001"]}
+    )
+
+
+def test_single_row_wins_over_crowded_horizontal_table() -> None:
+    """SH428: 1쪽 가로 일정표는 칸이 밀려 당첨자발표가 2.10, 절차도 행에는 1.29 16시가 있다."""
+    table = [
+        _crowded_table("NOTICE", date(2026, 8, 28), 1),
+        _crowded_table("DOC_TARGET_ANNOUNCE", date(2026, 9, 21), 2),
+        _crowded_table("WINNER_ANNOUNCE", date(2027, 2, 10), 3),
+        _crowded_table("CONTRACT", date(2027, 2, 10), 4),
+    ]
+    procedure = _schedule("SI-a-SCH-01", "WINNER_ANNOUNCE").model_copy(
+        update={
+            "starts_at": datetime(2027, 1, 29, 16, 0),
+            "time_qualifier": TimeQualifier.AFTER,
+            "evidence_clause_ids": ["C-aaaaaaaa-0490-r001"],
+        }
+    )
+    extraction = DataExtraction(bundle_id="B01", schedule_items=[*table, procedure])
+    data = finish_notice_data([extraction], [], _prep(YOUTH))
+
+    winner = next(s for s in data.schedule_items if s.event == "WINNER_ANNOUNCE")
+    assert winner.schedule_item_id == "SI-a-SCH-01"
+    assert winner.starts_at == datetime(2027, 1, 29, 16, 0)
+    assert winner.time_qualifier == "AFTER"
+    assert next(s for s in data.schedule_items if s.event == "CONTRACT").starts_at == date(
+        2027, 2, 10
+    )
+    assert any("SI-a-B01-03 대신 SI-a-SCH-01를 씀" in m for m in data.marks)
+
+
+def test_undecidable_dates_keep_table_row_and_leave_mark() -> None:
+    sentence = _schedule("SI-a-B02-01", "WINNER_ANNOUNCE").model_copy(
+        update={"starts_at": date(2027, 1, 29)}
+    )
+    table = _schedule("SI-a-B08-01", "WINNER_ANNOUNCE").model_copy(
+        update={"starts_at": date(2027, 2, 10), "evidence_clause_ids": ["C-aaaaaaaa-0044-r005"]}
+    )
+    extraction = DataExtraction(bundle_id="B02", schedule_items=[sentence, table])
+    data = finish_notice_data([extraction], [], _prep(YOUTH))
+
+    [item] = data.schedule_items
+    assert item.starts_at == date(2027, 2, 10)
+    assert any("SI-a-B02-01 대신 SI-a-B08-01를 씀" in m for m in data.marks)
+
+
+def test_same_day_candidate_gives_time_to_table_row() -> None:
+    """308340: 표 행을 고르면서 16:00이 있는 후보를 버렸다. 날짜가 같으면 시각을 살린다."""
+    table = _schedule("SI-a-B01-01", "WINNER_ANNOUNCE").model_copy(
+        update={"starts_at": date(2027, 1, 29), "evidence_clause_ids": ["C-aaaaaaaa-0044-r005"]}
+    )
+    sentence = _schedule("SI-a-B46-01", "WINNER_ANNOUNCE").model_copy(
+        update={
+            "starts_at": datetime(2027, 1, 29, 16, 0),
+            "time_qualifier": TimeQualifier.AFTER,
+            "evidence_clause_ids": ["C-aaaaaaaa-0300"],
+        }
+    )
+    extraction = DataExtraction(bundle_id="B01", schedule_items=[table, sentence])
+    data = finish_notice_data([extraction], [], _prep(YOUTH))
+
+    [item] = data.schedule_items
+    assert item.schedule_item_id == "SI-a-B01-01"
+    assert item.starts_at == datetime(2027, 1, 29, 16, 0)
+    assert item.time_qualifier == "AFTER"
+    assert item.evidence_clause_ids == ["C-aaaaaaaa-0044-r005", "C-aaaaaaaa-0300"]

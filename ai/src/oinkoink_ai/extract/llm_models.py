@@ -18,8 +18,9 @@
 """
 
 from enum import StrEnum
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from oinkoink_ai.schema.codes import (
     AcquireType,
@@ -219,6 +220,18 @@ class LLMScheduleItem(_Strict):
     relative_unit: str
     source_label: str  # 원문 일정 표기
     evidence_clause_ids: list[str]
+    # 칸을 하나 더 넣으면 GMS가 "compiled grammar is too large"로 거절한다(411, 11/05 실측).
+    # 시각 단서("16시 이후")는 그래서 LLM에 묻지 않고 convert_data가 원문에서 찾는다
+    source_text: str  # 날짜가 아닌 일정 원문. 예: "추후 공지". 없으면 ""
+    condition: str  # 적용 조건 문장. 없으면 ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def fill_old_record(cls, data: Any) -> Any:
+        """이 칸이 없는 옛 처리 기록도 재생한다. 기본값을 두면 선택 칸이 되어 grammar가 커진다."""
+        if isinstance(data, dict):
+            return {"source_text": "", "condition": "", **data}
+        return data
 
 
 class LLMDataExtraction(_Strict):
