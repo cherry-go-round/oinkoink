@@ -8,7 +8,8 @@ import type { OnboardingStepRequest, ProfileItem, ProfileResponse } from './prof
 const items = new Map<string, ProfileItem>();
 const savedSteps = new Set<number>();
 let children: ProfileResponse['children'] = [];
-let isCompleted = false;
+// 기존 회원 mock이 앱을 다시 켤 때 온보딩으로 가지 않게, 단계를 하나라도 저장하기 전에는 완료로 둔다.
+let isCompleted = true;
 
 function findResumeStep(): number | null {
   for (let step = 1; step <= 8; step += 1) {
@@ -41,6 +42,7 @@ export function saveMockOnboardingStep(step: number, request: OnboardingStepRequ
     }));
   }
   savedSteps.add(step);
+  isCompleted = false;
   return getMockProfile();
 }
 
