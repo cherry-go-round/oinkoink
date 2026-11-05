@@ -24,19 +24,6 @@ export type HousingApplicationStatus =
   | 'CONTRACTED' // 계약 완료
   | 'UNKNOWN'; // 현재 상태 모름
 
-/** 관심 지역 하나. district가 null이면 그 시·도 전체. */
-export interface InterestRegion {
-  province: string; // '서울', '경기', 전국이면 '전국'
-  district: string | null; // '구리시'
-  code?: string; // 지역 사전의 5자리 코드. 전국은 없음
-}
-
-/** 관심 지역 선택 시트의 시·도와 그 아래 시·군·구 목록. */
-export interface RegionOption {
-  province: string;
-  districts: string[];
-}
-
 /** 내게 맞는 공고 두 칸(A20). */
 export interface AnnouncementSummary {
   upcomingCount: number; // 접수 예정(UPCOMING) → 화면 「접수 전」

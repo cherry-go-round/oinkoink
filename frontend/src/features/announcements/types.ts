@@ -1,8 +1,8 @@
 // 공고 목록 화면이 쓰는 데이터 타입. A11~A13(`docs/api/notice-analysis-api.md`) 응답 모양이다.
 // 서버(S15P31A303-353)가 생기기 전에는 mock 모드에서 mocks.ts가 같은 모양으로 채운다.
 
-import type { InterestRegion } from '@/features/home/types';
 import type { DateKey } from '@/utils/date';
+import type { InterestRegion } from '@/utils/region/types';
 
 /** 목록 탭. 홈의 '접수 전'·'접수 중' 칸이 같은 값을 `status` 파라미터로 넘긴다. */
 export type AnnouncementStatusTab = 'beforeReceipt' | 'receiving' | 'closed';

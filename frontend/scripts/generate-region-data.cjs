@@ -44,7 +44,7 @@ const output = {
   sourceMigrationSha256: crypto.createHash('sha256').update(content).digest('hex'),
   regions,
 };
-const destination = path.resolve(__dirname, '../src/features/home/regions.json');
+const destination = path.resolve(__dirname, '../src/utils/region/regions.json');
 const json = `${JSON.stringify(output, null, 2)}\n`;
 if (process.argv.includes('--check')) {
   if (JSON.stringify(JSON.parse(fs.readFileSync(destination, 'utf8'))) !== JSON.stringify(output)) {

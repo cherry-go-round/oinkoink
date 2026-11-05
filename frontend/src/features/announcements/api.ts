@@ -2,7 +2,7 @@
 // TODO(S15P31A303-353): 서버가 배포되면 mock을 끄고 실제 응답으로 확인한다.
 
 import { requestApi, type ApiQuery } from '@/api/client';
-import { toRegionCodes } from '@/features/home/regionCode';
+import { toRegionCodes } from '@/utils/region/regionCode';
 
 import type {
   AnnouncementFilters,

@@ -8,10 +8,14 @@ import { ChoiceRow } from '@/components/ChoiceRow';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-
-import { getRegionLabel, isSameRegion, NATIONWIDE, toggleRegionInSelection } from '../region';
-import { findRegionByLabel } from '../regionData';
-import type { InterestRegion, RegionOption } from '../types';
+import {
+  getRegionLabel,
+  isSameRegion,
+  NATIONWIDE,
+  toggleRegionInSelection,
+} from '@/utils/region/region';
+import { findRegionByLabel } from '@/utils/region/regionData';
+import type { InterestRegion, RegionOption } from '@/utils/region/types';
 
 interface InterestRegionSheetProps {
   regionOptions: RegionOption[];

@@ -3,10 +3,10 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { getRegionLabel } from '@/features/home/region';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { getRegionLabel } from '@/utils/region/region';
 
 import { clearDetailFilters, toggleValueInSelection } from '../filters';
 import { useNoticeCount } from '../hooks/useNoticeCount';

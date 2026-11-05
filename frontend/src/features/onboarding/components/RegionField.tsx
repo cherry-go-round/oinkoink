@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { regionEntries } from '@/features/home/regionData';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { regionEntries } from '@/utils/region/regionData';
 
 import { BottomSheet } from './BottomSheet';
 import { FieldBox, fieldTextStyle } from './FieldBox';

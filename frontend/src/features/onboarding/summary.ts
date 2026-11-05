@@ -1,6 +1,6 @@
 // 최종 확인(Figma `ON 9`) 영역별 요약 문구. 답에서만 만들고 화면 상태는 보지 않는다.
 
-import { findRegionByCode } from '@/features/home/regionData';
+import { findRegionByCode } from '@/utils/region/regionData';
 
 import { formatDotDate, isFutureDate } from './dates';
 import { formatManWon } from './format';
