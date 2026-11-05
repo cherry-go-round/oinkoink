@@ -67,7 +67,7 @@ def test_list_values_and_empty_options_are_left_out() -> None:
     }
     assert lists <= LIST_COLUMNS and lists
     assert not [v for v in values if v.type == ValueType.ENUM and not v.options]
-    assert "national_merit_mpva_rank" not in USER_COLUMNS
+    assert "parents_family_status" not in USER_COLUMNS
     assert not [k for k in USER_COLUMNS if k.startswith("children[")]
 
 
