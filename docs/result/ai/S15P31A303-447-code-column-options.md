@@ -1,4 +1,4 @@
-# S15P31A303-447 — 코드 칼럼 선택지 정하기와 DB 허용 값 CHECK (MR ① 초안)
+# S15P31A303-447 — 코드 칼럼 선택지 정하기와 DB 허용 값 CHECK
 
 ## 1. 머리말
 
@@ -12,7 +12,7 @@
   - BE는 코드 하나짜리(ENUM)도 허용 코드를 읽어 검사한다.
   - 근거는 카탈로그에 두지 않는다. 공고를 열 때 그 공고 규칙의 근거 조항으로 보여 준다.
   - 2-4 7개를 검토 후보로 되돌렸다. 저장 위치는 남겨 BE 명단은 114개 그대로다(D6). `parents_family_status`는 묻지 않아 이번 대상에서 뺐다.
-  - DB CHECK는 지영 확인 뒤 MR ②에서 건다.
+  - 선택지 12개를 지영 확인으로 확정하고, 같은 코드로 DB 허용 값 CHECK를 걸었다(마이그레이션 `V202611051105`). MR은 하나(!192)로 합쳤다(D4 수정).
 
 ## 2. 구조
 
@@ -24,10 +24,11 @@
 | `ai/src/oinkoink_ai/catalog/column_catalog.json` | 1.0.1 → 1.0.2. 12개 칼럼에 `options`·`option_labels`. 4개 칼럼에 `NONE`(해당 없음), `parents_recipient_status`에 빈 목록 특수 답. 2-4 7개 분류 `REVIEW_CANDIDATE`(저장 위치 유지) |
 | `ai/src/oinkoink_ai/catalog/README.md` | `option_labels` 칸, 「코드 칼럼 선택지」 규칙(근거가 어디서 오는지, 「해당 없음」 포함), 선택지를 비운 칼럼 표, 2-4 검토 후보 절, 버전 이력 |
 | `backend/src/main/resources/catalog/column-catalog.json` | export로 다시 만든 BE 복사본 |
+| `backend/src/main/resources/db/migration/V202611051105__add_profile_code_checks.sql` | 확정한 코드 칼럼 12개의 허용 값 CHECK(`ck_mpe__<칼럼>_codes` 8개, `ck_mpc__<칼럼>_codes` 4개)와 `COMMENT ON` |
 | `backend/.../member/infrastructure/catalog/ColumnCatalogFileReader.java` | `ENUM`의 `options`도 `ProfileField.codes`로 읽는다(타입은 `TEXT` 그대로) |
 | `backend/.../member/domain/profile/ProfileField.java` | `allowsCode(code)`: 허용 코드가 없으면 모두 받고, 있으면 그중 하나만 받는다 |
 | `backend/.../member/domain/profile/OnboardingProfile.java` | 목록 검사와 글자(`TEXT`) 검사가 같은 `allowsCode`를 쓴다 |
-| 테스트 | `test_column_catalog.py`(선택지를 채운·비운 칼럼, 해당 없음, 2-4 검토 후보·필요할 때 받는 정보 83개, 깨진 카탈로그 3종), `ColumnCatalogFileReaderTest`, `OnboardingProfileTest` |
+| 테스트 | `MemberProfileMigrationTest.codeColumnsAcceptOnlyCatalogCodes`(카탈로그 코드 전부 저장, 밖 코드 거부), `test_column_catalog.py`(선택지를 채운·비운 칼럼, 해당 없음, 2-4 검토 후보·필요할 때 받는 정보 83개, 깨진 카탈로그 3종), `ColumnCatalogFileReaderTest`, `OnboardingProfileTest` |
 
 ## 3. 코드
 
@@ -53,7 +54,7 @@
 
 ### 확인할 선택지 초안(18개 + D6에서 뺀 1개)
 
-지영님이 이 표를 보고 확인한다. 확인된 칼럼은 MR ②에서 `unconfirmed`의 `value`를 빼고 DB CHECK를 건다.
+11/05 지영님이 이 표와 아래 4가지를 추천안대로 확정했다. 선택지가 있는 12개는 `unconfirmed`에서 `value`를 뺐고 DB CHECK를 걸었다.
 
 | # | 칼럼 | 코드 → 문구 | 참고한 공고 |
 | --- | --- | --- | --- |
@@ -97,9 +98,9 @@ Jira 본문 「(11/05 추가)」(FE 추가 질문 API 초안 -417, 노션 「BE 
   - 그러면 「예외 없는 미성년 세대주는 신청 불가」나 「과거 계약 감점」이 빠진다.
 - 하나 고르는 칼럼 4개는 코드 `NONE`(문구 「해당 없음」)을 선택지 끝에 더했다.
   - 대상: `rental_move_reason`·`national_merit_injury_grade`·`minor_head_exception_type`·`long_term_care_grade`
-  - DB가 「`ANSWERED`면 값이 있다」를 검사해서 빈 값으로 저장할 수 없다. 그래서 `NONE`은 허용 코드이고 MR ②의 CHECK에도 들어간다.
+  - DB가 「`ANSWERED`면 값이 있다」를 검사해서 빈 값으로 저장할 수 없다. 그래서 `NONE`은 허용 코드이고 DB CHECK에도 들어간다.
 - 여러 개 고르는 `parents_recipient_status`(Q10-2)는 기존 `special_answers`에 `{label: 해당 없음, value: [], state: ANSWERED}`를 더했다.
-  - 온보딩 7-2 「없음」과 같은 모양이다. 초안이라 `unconfirmed`에 `special_answers`를 적었다.
+  - 온보딩 7-2 「없음」과 같은 모양이다. 처음에는 초안이라 `unconfirmed`에 `special_answers`를 적었고, 확정 뒤 뺐다.
 - `exclusive`는 칸을 두지 않았다. 특수 답은 값 전체를 정하므로 다른 선택지와 같이 고를 수 없다.
   - 질문 정의(-454)가 A22 `options[]`를 만들 때 특수 답은 `exclusive: true`, 일반 선택지는 `false`로 내린다.
 - 나머지 칼럼은 앞 질문이 거르거나(예: 청약통장이 있을 때만 통장 종류를 물음) 선택지 안에 이미 있다(`BOTH_LIVING`·`OTHER`). 선택지를 비운 6개는 채울 때 같이 정한다.
@@ -116,13 +117,34 @@ Jira 본문 「(11/05 추가)」(FE 추가 질문 API 초안 -417, 노션 「BE 
   - 결격·계산·절차·기업 칼럼에 저장 위치가 있으면 여전히 오류다(기존 깨진 카탈로그 테스트).
 - BE 칼럼 명단(`ProfileCatalog`)은 저장 위치로 만들어지므로 114개 그대로다. `ColumnCatalogFileReaderTest`(바꾸지 않음)가 확인한다.
 - `SECTIONS_BY_CATEGORY`의 `ON_DEMAND`는 -446 전처럼 2-1~2-3으로 되돌렸다.
-- `parents_family_status`는 묻지 않으므로 선택지를 지웠다. 그래서 이번 대상은 18개, MR ②의 DB CHECK 대상은 16개다. 위 표 10번의 초안은 다시 물을 때 쓴다.
+- `parents_family_status`는 묻지 않으므로 선택지를 지웠다. 그래서 이번 대상은 18개, DB CHECK 후보는 16개다(선택지를 비운 4개를 빼면 12개에 걸었다). 위 표 10번의 초안은 다시 물을 때 쓴다.
 - `dependent_siblings`는 정수(인원 수) 그대로다. 묻게 되면 숫자 하나로 묻는다(-454).
 - 7개 칼럼의 메모(`note`)를 「검토 후보라 아직 묻지 않는다. 저장 위치만 남긴다」로 고쳤다.
+
+### 확정과 DB 허용 값 CHECK(11/05)
+
+지영님이 선택지 표와 아래 4가지를 추천안대로 확정했다.
+
+| # | 무엇 | 확정 |
+| --- | --- | --- |
+| 1 | 공고문에 직접 안 적힌 `OTHER`(배우자 장애), `OTHER_HOUSEHOLD_CHANGE`(감점 배제) | 둔다 |
+| 2 | 국가유공자 「그 유족」 | 코드를 더하지 않는다. 따로 나눠야 하는 공고가 나오면 코드와 마이그레이션을 더한다 |
+| 3 | 5·18 신체장해등급·고엽제 장애등급 | 이번엔 상이 1~7급만 |
+| 4 | 부모 쪽 `SINGLE_PARENT` | 둔다. 판정에 쓸지는 공고 규칙이 정한다 |
+
+- 카탈로그: 선택지가 있는 12개의 `unconfirmed`에서 `value`를 뺐다. `parents_recipient_status`는 `special_answers`도 뺐다. 노출 조건 제안(`shown_when`)은 확인 대상이 아니라 남겼다. 버전은 머지 전이라 1.0.2 그대로다.
+- 마이그레이션 `V202611051105__add_profile_code_checks.sql`: 카탈로그 JSON에서 코드를 읽어 만들었다.
+  - 하나 고르는 칼럼: `CHECK (col IN (…))`
+  - 목록 칼럼: `CHECK (col <@ ARRAY[…]::text[])`
+  - 이름과 `COMMENT ON`은 온보딩 3개(`ck_mpb__…_codes`)와 같은 모양이다.
+  - 값이 NULL이면 CHECK를 통과하고, NULL과 상태의 관계는 -281의 값-상태 CHECK가 본다. 2절 저장 경로가 아직 없어 기존 값과 부딪힐 일은 없다.
+  - CHECK를 걸지 않은 것: 선택지를 비운 4개(`long_jeonse_minus_exception`·`national_merit_mpva_rank`·`non_housing_residence_type`·`vulnerable_housing_type`), 검토 후보 `parents_family_status`, 공고 전용 2개(DB 칼럼 아님).
+- 테스트 `MemberProfileMigrationTest.codeColumnsAcceptOnlyCatalogCodes`: BE 명단(카탈로그)에서 허용 코드가 있는 추가 정보·체크리스트 칼럼을 모아 12개인지 본다. 칼럼마다 카탈로그 코드를 모두 저장해 보고, 밖 코드(`NOT_A_CODE`)는 DB가 거부하는지 본다. 카탈로그와 마이그레이션이 어긋나면 이 테스트가 실패한다.
 
 ### 계획과 달라진 것
 
 - **근거 칸을 뺐다**(D3 수정). 계획서 D1·D3·할 일·검증을 고쳤다.
+- **MR을 하나로 합쳤다(D4 수정).** 처음에는 ① 초안과 ② 확정·CHECK로 나누려 했으나, 지영님이 한 번에 하기로 바꿔 MR !192에 이어서 올린다.
 - **「해당 없음」(D5)과 2-4 되돌리기(D6)를 더했다.** 처음 계획에 없던 결정이라 계획서에 D5·D6을 새로 적었다.
 - **6개 칼럼은 선택지를 비웠다.** 계획서는 19개 모두 채운다고 했다. 구분을 정할 공고문 내용 없이 코드를 지어내면 확인할 대상이 아니라 추측이 되기 때문이다.
   - 장기요양 등급만은 등급 이름이 정해져 있어(Jira 본문 예시와 같다) 넣었다.
@@ -149,27 +171,26 @@ Jira 본문 「(11/05 추가)」(FE 추가 질문 API 초안 -417, 노션 「BE 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
 | `uv run ruff check .` | 통과 |
-| `uv run ruff format --check .` | 통과(183 files already formatted) |
+| `uv run ruff format --check .` | 통과(185 files already formatted) |
 | `uv run python -m compileall -q src` | 통과 |
 | `uv run pytest tests/catalog -q` | 22 passed |
-| `uv run pytest -q` | 1069 passed, 38 skipped |
-| `.\gradlew.bat build`(checkstyle·NullAway·test, Docker 29.6.1) | BUILD SUCCESSFUL. 테스트 494개, 실패 0(테스트 결과 XML 합계). 바꾼 `ColumnCatalogFileReaderTest`·`OnboardingProfileTest` 포함. D6 뒤에도 명단 114개·표별 개수 테스트(`readsOnlyProfileTableColumns`) 통과 |
+| `uv run pytest -q` | 1081 passed, 38 skipped(develop 381df96 위) |
+| `.\gradlew.bat build`(checkstyle·NullAway·test, Docker 29.6.1, Testcontainers PostgreSQL) | BUILD SUCCESSFUL. 테스트 512개, 실패 0(테스트 결과 XML 합계). 새 `MemberProfileMigrationTest.codeColumnsAcceptOnlyCatalogCodes`(마이그레이션 V202611051105 적용 뒤 12개 칼럼의 카탈로그 코드 저장·밖 코드 거부), 명단 114개(`readsOnlyProfileTableColumns`) 포함 |
 | 근거 칸 | 카탈로그·BE 복사본에 `option_source`가 0건(`grep -c`) |
 
-- 생략·실행 불가 항목과 이유: DB CHECK 마이그레이션·`MemberProfileMigrationTest` 추가는 MR ②(확인 뒤) 범위라 이번에 하지 않았다.
-- 최신 기준 브랜치 반영 여부: 위 검사는 develop `b7fd483` 기준이다. 11/05 마지막 확인 때 develop은 `381df96`로 커밋 17개가 늘었다(-331 온보딩 저장 FE, -379 할 일 BE, -394 면적 단위 등). 이번에 바꾼 파일과 겹치는 파일은 없다. 커밋 뒤 rebase하고 ai pytest·BE build를 다시 돌린다.
+- 생략·실행 불가 항목과 이유: 없음. 마이그레이션은 Testcontainers(PostgreSQL)에서 Flyway로 적용해 `MemberProfileMigrationTest`로 확인했다. 개발 서버 DB에는 머지 뒤 배포 때 적용된다.
+- 최신 기준 브랜치 반영 여부: develop `381df96` 위로 rebase한 뒤 위 검사를 돌렸다. develop의 가장 늦은 마이그레이션은 `V202611051100`이라 이 파일(`V202611051105`)이 뒤에 온다.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준:
-  - 「확인 결과가 반영되고 확인된 칼럼은 `unconfirmed`에서 빠진다」: 지영 확인 뒤 MR ②.
-  - 「확인된 칼럼에 DB 허용 값 CHECK, 마이그레이션 테스트」: MR ②.
-  - 「코드 칼럼마다 선택지 초안」: 6개 칼럼은 구분을 정할 공고문이 없어 비어 있다. `parents_family_status`는 D6으로 대상에서 뺐다.
+  - 「코드 칼럼마다 선택지 초안」·「확인된 칼럼에 DB CHECK」: 6개 칼럼은 구분을 정할 공고문이 없어 선택지와 CHECK가 없다. `parents_family_status`는 D6으로 대상에서 뺐다.
   - 「리뷰와 develop Merge」: 사람 몫.
 - 남은 작업·위험:
   - 비운 6개는 공고문을 구하면 채울 수 있다.
-  - 확인 전 코드를 -309·-416·-415가 먼저 쓰면, 확인 때 코드가 바뀔 때 같이 고쳐야 한다.
-  - CHECK는 확인된 프로필 표 칼럼에만 건다(최대 16개). 비운 칼럼은 확인 대상에서 빠지므로 CHECK가 없는 채로 남는다.
+  - 비운 칼럼 4개(프로필 표)는 선택지를 채울 때 새 마이그레이션으로 CHECK를 더한다.
+  - 확정한 코드는 -309(저장)·-416(계산)·-415(추출 규칙)가 같이 쓴다. 코드를 바꾸면 카탈로그·마이그레이션·추출을 함께 고쳐야 한다.
+  - 마이그레이션은 머지 뒤 개발 서버 배포 때 적용된다. 이 파일보다 늦은 버전이 develop에 먼저 머지되면 버전을 다시 올려야 한다(db/migration/README.md).
   - 2-4 검토 후보를 다시 묻게 되면 분류를 `ON_DEMAND`로 바꾸고 `parents_family_status` 선택지(위 표 10번)를 넣는다.
   - 온보딩 7-1 `welfare_qualifications` 「해당 없음」은 카탈로그 확정본대로 `NOT_APPLICABLE`이라 D5와 다르다. 7-1은 이번 범위가 아니라 고치지 않았다. 엔진에서 같은 문제가 생기는지는 -414에서 본다.
 - 전달 상태: 커밋 전. 커밋·push·MR은 각각 승인이 필요하다.

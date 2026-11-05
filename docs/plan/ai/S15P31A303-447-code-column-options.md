@@ -107,8 +107,10 @@ DB CHECK는 확인 뒤에만 건다(티켓 결정). 확인은 지영님이 직�
 
 | 방법 | 판단 |
 | --- | --- |
-| **A. MR 두 개: ① 초안·문구 + BE 검사 연결, ② 확인 반영 + CHECK 마이그레이션 (추천)** | ①이 먼저 머지되면 -309·-416이 초안 코드로 진행할 수 있다. ②는 DB 변경이라 DB 담당(가은님) 리뷰를 따로 받기 쉽다 |
-| B. 확인까지 마치고 MR 하나 | 이력은 한 번이지만 확인이 끝날 때까지 -309·-416이 기다린다 |
+| A. MR 두 개: ① 초안·문구 + BE 검사 연결, ② 확인 반영 + CHECK 마이그레이션 | ①이 먼저 머지되면 -309·-416이 초안 코드로 진행할 수 있다. ②는 DB 변경이라 DB 담당(가은님) 리뷰를 따로 받기 쉽다 |
+| **B. 확인까지 마치고 MR 하나 (11/05 지영 결정으로 바꿈)** | 이력은 한 번이지만 확인이 끝날 때까지 -309·-416이 기다린다 |
+
+(11/05 수정) 처음에는 A로 정해 MR !192를 ① 초안으로 올렸다. 지영님이 「나눌 필요 없이 한 번에」로 바꿨다. 그래서 !192 브랜치에 확인 반영과 CHECK 마이그레이션 커밋을 이어서 올린다. 카탈로그 버전은 아직 머지 전이라 1.0.2 그대로 둔다.
 
 ### D5. 선택지 「해당 없음」 — 결정(11/05, 지영, 둘 다 A)
 
@@ -189,9 +191,13 @@ Jira 본문 「(11/05 추가)」(FE 추가 질문 API 초안 -417, 노션 「BE 
   - `OnboardingProfileTest`: 값 하나짜리 허용 밖 코드 거부
 - `docs/result/ai/S15P31A303-447-code-column-options.md`: 결과 문서와 확인 목록(칼럼별 코드·문구, 선택지를 비운 칼럼 따로).
 
-### MR ② 확인 반영(지영님 확인 뒤)
+### 확인 반영(지영님 확인 뒤, 같은 MR !192에 이어서)
 
-- `column_catalog.json`: 확인된 칼럼의 `unconfirmed`에서 `value`를 빼고, 확인 결과대로 고친다. 버전을 올리고 BE 복사본을 다시 만든다.
+(11/05) 지영님이 선택지 12개와 같이 정할 4가지(`OTHER`류 둠, 유족 코드 안 더함, 상이 1~7급만, 부모 `SINGLE_PARENT` 둠)를 추천안대로 확정했다. 마이그레이션 파일은 `V202611051105__add_profile_code_checks.sql`이다.
+
+- `column_catalog.json`: 확인된 칼럼의 `unconfirmed`에서 `value`를 빼고(특수 답도 확인되면 `special_answers`도 뺀다), 확인 결과대로 고친다. 버전은 1.0.2 그대로 두고 BE 복사본을 다시 만든다.
+- `test_column_catalog.py`: 「2절은 모두 `unconfirmed: value`」 검사를 「확인된 코드 칼럼은 빠진다」로 고친다.
+- CHECK 대상: 선택지가 있는 프로필 표 칼럼 12개. 비운 4개(`long_jeonse_minus_exception`·`national_merit_mpva_rank`·`non_housing_residence_type`·`vulnerable_housing_type`)와 공고 전용 2개는 걸지 않는다.
 - `backend/src/main/resources/db/migration/V<yyyyMMddHHmm>__add_profile_code_checks.sql`:
   - 확인된 프로필 표 칼럼에만 허용 값 CHECK를 건다.
     - 값 하나: `CHECK (col IN (…))`
