@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
@@ -12,6 +13,7 @@ import {
   getPointsItemValue,
   hasInputQuestions,
 } from '../../labels';
+import { createPointsRows, type PointsRow } from '../../pointsDisplay';
 import type { PointsItem, RankingResponse } from '../../types';
 import { DetailLine } from '../eligibility/ConditionDetails';
 import { ConditionRow } from '../eligibility/ConditionRow';
@@ -59,11 +61,11 @@ export function PointsStep({
       <View style={styles.body}>
         {copy.gauge ? <ScoreGauge {...copy.gauge} /> : null}
         <View style={styles.list}>
-          {points.items.map((item) => (
-            <PointsItemRow
-              key={item.itemId}
-              item={item}
-              onInputPress={() => onInputPress(item)}
+          {createPointsRows(points.items).map((row) => (
+            <PointsRowView
+              key={row.key}
+              row={row}
+              onInputPress={onInputPress}
               onEvidencePress={onEvidencePress}
             />
           ))}
@@ -73,27 +75,45 @@ export function PointsStep({
   );
 }
 
-function PointsItemRow({
-  item,
+const INITIAL_DOCUMENT_COUNT = 3;
+
+function PointsRowView({
+  row,
   onInputPress,
   onEvidencePress,
 }: {
-  item: PointsItem;
-  onInputPress: () => void;
+  row: PointsRow;
+  onInputPress: (item: PointsItem) => void;
   onEvidencePress: (target: EvidenceTarget) => void;
 }) {
+  const { leadItem: item } = row;
+  const caption = row.isExclusive ? '하나만 인정' : undefined;
+  const summary =
+    row.chips.length > 0 ? (
+      <View style={styles.chips}>
+        {row.chips.map((chip) => (
+          <Text key={chip.key} style={[styles.chip, chip.isActive && styles.activeChip]}>
+            {chip.text}
+          </Text>
+        ))}
+      </View>
+    ) : null;
+
   if (item.state === 'UNDETERMINED' && hasInputQuestions(item.linkAction)) {
     return (
       <ConditionRow
-        name={item.title}
-        trailing={<InputButton onPress={onInputPress} />}
-        onPress={onInputPress}
+        name={row.name}
+        caption={caption}
+        trailing={<InputButton onPress={() => onInputPress(item)} />}
+        summary={summary}
+        onPress={() => onInputPress(item)}
       />
     );
   }
   return (
     <ConditionRow
-      name={item.title}
+      name={row.name}
+      caption={caption}
       trailing={
         item.state === 'UNDETERMINED' ? (
           <Badge label="확인 필요" tone="info" />
@@ -101,18 +121,13 @@ function PointsItemRow({
           <Text style={styles.value}>{getPointsItemValue(item)}</Text>
         )
       }
+      summary={summary}
       details={
         <View style={styles.details}>
           {item.state === 'UNDETERMINED' ? (
-            <Text style={styles.reason}>
-              {item.missingFields.length > 0
-                ? `${getMissingFieldsPhrase(item.missingFields)} 점수를 알 수 있어요.`
-                : '공고문에서 배점을 확인해 주세요.'}
-            </Text>
+            <Text style={styles.reason}>{getUndeterminedReason(row)}</Text>
           ) : null}
-          {item.proofDocumentNames.length > 0 ? (
-            <DetailLine label="증빙 서류" value={item.proofDocumentNames.join(', ')} />
-          ) : null}
+          <ProofDocuments names={row.proofDocumentNames} />
           {item.evidenceCount > 0 ? (
             <Pressable
               accessibilityRole="link"
@@ -120,7 +135,7 @@ function PointsItemRow({
                 onEvidencePress({
                   subjectType: 'POINTS_ITEM',
                   subjectId: item.itemId,
-                  title: item.title,
+                  title: row.name,
                   result: null,
                 })
               }
@@ -132,6 +147,38 @@ function PointsItemRow({
         </View>
       }
     />
+  );
+}
+
+function getUndeterminedReason({ leadItem, chips }: PointsRow): string {
+  if (leadItem.missingFields.length > 0) {
+    return `${getMissingFieldsPhrase(leadItem.missingFields)} 점수를 알 수 있어요.`;
+  }
+  return chips.length > 0
+    ? '해당하는지 공고문에서 확인해 주세요.'
+    : '공고문에서 배점을 확인해 주세요.';
+}
+
+function ProofDocuments({ names }: { names: string[] }) {
+  const [isAllVisible, setIsAllVisible] = useState(false);
+  if (names.length === 0) {
+    return null;
+  }
+  const visibleNames = isAllVisible ? names : names.slice(0, INITIAL_DOCUMENT_COUNT);
+  const hiddenCount = names.length - visibleNames.length;
+  return (
+    <>
+      <DetailLine label="증빙 서류" value={visibleNames.join(', ')} />
+      {hiddenCount > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setIsAllVisible(true)}
+          hitSlop={spacing[8]}
+        >
+          <Text style={styles.more}>서류 {hiddenCount}개 더 보기</Text>
+        </Pressable>
+      ) : null}
+    </>
   );
 }
 
@@ -150,6 +197,29 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgSubtle,
   },
   value: {
+    ...textStyles.caption12Regular,
+    color: colors.textSecondary,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: fineSpacing[6],
+  },
+  chip: {
+    ...textStyles.caption12Regular,
+    paddingVertical: fineSpacing[2],
+    paddingHorizontal: fineSpacing[6],
+    borderRadius: radius[2],
+    overflow: 'hidden',
+    color: colors.textSecondary,
+    backgroundColor: colors.surface,
+  },
+  activeChip: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
+    backgroundColor: colors.bgInfo,
+  },
+  more: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },

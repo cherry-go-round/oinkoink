@@ -593,6 +593,11 @@ const RESIDENCE_PERIOD = createPointsItem({
   points: 3,
   maxPoints: 3,
   proofDocumentNames: ['주민등록표 초본'],
+  tiers: [
+    { label: '제주 계속거주 1년 이상 3년 미만', points: 1 },
+    { label: '제주 계속거주 3년 이상 5년 미만', points: 2 },
+    { label: '제주 계속거주 5년 이상', points: 3 },
+  ],
 });
 const HOUSEHOLD_INCOME = createPointsItem({
   itemId: 'income',
@@ -612,6 +617,11 @@ const SUBSCRIPTION_UNKNOWN = createPointsItem({
   missingFields: [{ field: 'subscription_payment_count', relation: null }],
   proofDocumentNames: ['청약통장 순위(가입) 확인서'],
   linkAction: { type: 'INPUT', questionIds: ['Q23-2'] },
+  tiers: [
+    { label: '청약저축 납입 6회 이상 12회 미만', points: 1 },
+    { label: '청약저축 납입 12회 이상 24회 미만', points: 2 },
+    { label: '청약저축 납입 24회 이상', points: 3 },
+  ],
 });
 
 const RESIDENCE_BASIS = [

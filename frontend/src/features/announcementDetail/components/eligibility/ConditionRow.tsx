@@ -12,6 +12,8 @@ interface ConditionRowProps {
   caption?: string;
   /** 오른쪽 배지·값·버튼 */
   trailing: ReactNode;
+  /** 접혀 있어도 줄 아래에 늘 보여 줄 내용(가점 구간 등) */
+  summary?: ReactNode;
   /** 펼쳤을 때 보여 줄 내용. 없거나 onPress가 있으면 펼치지 않는다 */
   details?: ReactNode;
   /** 줄을 누르면 펼치는 대신 실행할 동작([입력하기] 줄) */
@@ -28,6 +30,7 @@ export function ConditionRow({
   name,
   caption,
   trailing,
+  summary,
   details,
   onPress,
   isMuted = false,
@@ -50,11 +53,14 @@ export function ConditionRow({
 
   if (onPress) {
     return (
-      <View style={styles.row}>
-        <Pressable accessibilityRole="button" onPress={onPress} style={styles.namePressable}>
-          {nameColumn}
-        </Pressable>
-        <View style={styles.trailing}>{trailing}</View>
+      <View>
+        <View style={styles.row}>
+          <Pressable accessibilityRole="button" onPress={onPress} style={styles.namePressable}>
+            {nameColumn}
+          </Pressable>
+          <View style={styles.trailing}>{trailing}</View>
+        </View>
+        {summary ? <View style={styles.summary}>{summary}</View> : null}
       </View>
     );
   }
@@ -78,6 +84,7 @@ export function ConditionRow({
           ) : null}
         </View>
       </Pressable>
+      {summary ? <View style={styles.summary}>{summary}</View> : null}
       {isExpandable && isExpanded ? <View style={styles.details}>{details}</View> : null}
     </View>
   );
@@ -122,6 +129,9 @@ const styles = StyleSheet.create({
   },
   expandedIcon: {
     transform: [{ rotate: '180deg' }],
+  },
+  summary: {
+    paddingBottom: spacing[12],
   },
   details: {
     gap: fineSpacing[6],
