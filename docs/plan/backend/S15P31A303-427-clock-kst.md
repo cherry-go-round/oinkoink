@@ -52,6 +52,7 @@ UTC 테스트는 변경 전에도 통과한다(518개, 실패 0). 이 기준은 
 - `withZone` 호출과 시간대 상수 제거:
   - `domain/housingapplication/application/HomeApplicationsService.java`
   - `domain/housingapplication/application/MyApplicationService.java`
+  - `domain/housingapplication/application/MultipleApplicationReviewService.java` (S15P31A303-188 머지로 추가)
   - `domain/member/application/ProfileQueryService.java`
   - `domain/member/application/OnboardingService.java`
   - `domain/notice/application/HomeScheduleService.java`
@@ -81,6 +82,10 @@ UTC 테스트는 변경 전에도 통과한다(518개, 실패 0). 이 기준은 
   - `domain/judgment/infrastructure/client/JudgmentRequestFactoryTest.java`
   - `domain/notice/application/NoticeListServiceTest.java`
   - `domain/notice/infrastructure/S3FileUrlSignerTest.java`
+- S15P31A303-188 머지로 추가된 테스트의 UTC Clock을 `TestClocks`로 변경. 시점은 그대로 둔다:
+  - `domain/housingapplication/application/MultipleApplicationReviewServiceTest.java`
+  - `domain/housingapplication/infrastructure/MultipleApplicationReviewIntegrationTest.java`
+  - `domain/housingapplication/infrastructure/NoticeMultipleApplicationIntegrationTest.java`
 
 ### 빌드
 

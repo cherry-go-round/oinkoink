@@ -14,7 +14,7 @@
 | `global/config/ClockConfig` (신규) | `Clock.system(KST)` 빈. 애플리케이션의 유일한 `Clock` 빈이다 |
 | `global/util/TimeZones` (신규) | `KST`(`ZoneId`), `KST_ID`(`String`) 상수 |
 | `JudgmentClientConfig`, `NoticeBatchSchedulerConfig`, `SecurityConfig` | Clock을 각자 만들지 않고 공유 빈을 받는다 |
-| 서비스 8개 | `clock.withZone(...)`과 시간대 상수를 지웠다 |
+| 서비스 9개 | `clock.withZone(...)`과 시간대 상수를 지웠다. S15P31A303-188로 들어온 `MultipleApplicationReviewService`를 포함한다 |
 | `AuthService` | Clock을 주입받아 `OffsetDateTime.now(clock)`을 쓴다 |
 | `support/TestClocks` (신규, 테스트) | 단위 테스트와 시각 고정 테스트의 KST 고정 시계 |
 | `backend/build.gradle` | `JavaTimeDefaultTimeZone`을 main·test 컴파일에서 오류로 켠다 |
@@ -36,16 +36,17 @@
 | 명령·확인 방법 | 결과 |
 | --- | --- |
 | `./gradlew checkstyleMain checkstyleTest assemble` | 성공 |
-| `./gradlew test` | 성공. 526개, 실패 0, 건너뜀 0 |
-| `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC ./gradlew test --rerun-tasks` | 성공. 526개, 실패 0, 건너뜀 0. 로그 시각이 `Z`로 찍혀 UTC 적용을 확인 |
+| `./gradlew test` | 성공. 972개, 실패 0, 건너뜀 0 |
+| `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC ./gradlew test --rerun-tasks` | 성공. 972개, 실패 0, 건너뜀 0. 로그 시각이 `Z`로 찍혀 UTC 적용을 확인 |
 | main에 `LocalDate.now()` 임시 추가 후 `./gradlew compileJava` | `[JavaTimeDefaultTimeZone]` 오류로 실패. 임시 파일 삭제 |
 | test에 `LocalDate.now()` 임시 추가 후 `./gradlew compileTestJava` | `[JavaTimeDefaultTimeZone]` 오류로 실패. 임시 파일 삭제. NullAway 오류는 없음 |
 | `backend/src/main/java` 검색 | `ZoneId.of` 1건(`TimeZones`), `"Asia/Seoul"` 1건(`TimeZones`), `withZone` 0건, `Clock.system` 1건(`ClockConfig`), `Clock` 빈 메서드 1개, 인자 없는 `now()` 0건 |
 
 - `NoticeBatchSchedulerTest`의 `scheduled.zone()` 검증, `JwtProviderTest`, `SecurityConfigTest`, `AuthServiceTest`, `SignupIntegrationTest`는 전체 테스트에 포함되어 통과했다.
-- `Clock.systemUTC()`에서 고정 시계로 바꾼 단위 테스트 6곳도 통과했다.
+- `Clock.systemUTC()`에서 고정 시계로 바꾼 단위 테스트 6곳과 S15P31A303-188 테스트의 UTC Clock을 바꾼 곳도 통과했다. 188 테스트는 시점을 그대로 두어 KST 하루 경계 검증을 유지했다.
+- 임시 위반 확인은 188 반영 전에 실행했고, 검증 후 빌드 설정은 바뀌지 않았다.
 - 생략·실행 불가 항목과 이유: 없음
-- 최신 기준 브랜치 반영 여부: `origin/develop`(36af8ae) 기준으로 분기했고 검증 후 fetch 시점에도 같은 커밋이다.
+- 최신 기준 브랜치 반영 여부: `origin/develop`(dea5a38)으로 rebase한 뒤 위 검사·테스트를 다시 실행했다. 188·377이 포함된 상태이고, 실행 후 fetch에서도 같은 커밋이다.
 
 ## 5. 남은 것·위험
 
@@ -54,4 +55,4 @@
   - `LocalDate.now(zone)`처럼 Clock을 거치지 않는 호출은 검사로 막지 않고 `backend/AGENTS.md` 규칙으로만 다룬다.
   - 추가한 완료 기준(`now()` 금지)과 `S3FileUrlSigner` 정정은 Jira 본문에 없고 계획서에만 있다.
   - `build.gradle`을 바꾸는 공용 코드 변경이므로 Git 컨벤션에 따라 담당자 승인 후 머지한다.
-- 전달 상태: 미커밋, 미push, MR 없음.
+- 전달 상태: 미push, MR 없음.
