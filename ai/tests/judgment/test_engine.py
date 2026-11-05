@@ -179,6 +179,16 @@ def jeju_sample(**changes: Any) -> dict:
     return sample
 
 
+def catalog_sample(case: dict) -> dict:
+    """세대범위 구성원 조건을 뺀 샘플. 원래 조건의 옛 칸(`alive` 등)은 판정 불가라(-414 D1-2)
+    세대원 합계·기준표 재료를 볼 때 쓴다."""
+    sample = build_case_input(case)
+    for scope in sample["household_scope"]:
+        for spec in scope["members"]:
+            spec["condition"] = None
+    return sample
+
+
 def find_track(response: DetailResponse, track_id: str) -> Track:
     return next(t for t in response.tracks if t.apply_track_id == track_id)
 
@@ -213,8 +223,16 @@ def test_ineligible_track_rank_is_none() -> None:
 @pytest.mark.parametrize(
     ("type_condition", "id_status", "missing"),
     [
-        ({"cmp": "==", "left": {"user": "is_married"}, "right": {"const": False}}, "MATCH", []),
-        ({"cmp": "==", "left": {"user": "is_married"}, "right": {"const": True}}, "NO_MATCH", []),
+        (
+            {"cmp": "==", "left": {"user": "is_married_or_engaged"}, "right": {"const": False}},
+            "MATCH",
+            [],
+        ),
+        (
+            {"cmp": "==", "left": {"user": "is_married_or_engaged"}, "right": {"const": True}},
+            "NO_MATCH",
+            [],
+        ),
         (
             {"cmp": "==", "left": {"user": "no_such"}, "right": {"const": 1}},
             "NEED_USER_INFO",
@@ -264,9 +282,8 @@ def test_my_apply_track_narrows_notice_asks_only() -> None:
 
     assert len(response.tracks) == 10
     assert [(a.field, a.apply_track_ids) for a in response.fields_to_ask] == [
-        ("monthly_income", [YOUTH]),
+        ("applicant_monthly_income", [YOUTH]),
         ("residence_sigungu", [YOUTH]),
-        ("income_base_sigungu", [YOUTH]),
     ]
     assert response.notice.model_dump(include={"total_count", "best_apply_track_id"}) == {
         "total_count": 2,
@@ -319,7 +336,7 @@ def test_display_single_comparison() -> None:
 
 def test_display_parts_and_members() -> None:
     """합계 비교 여럿: 부분마다 사용자 값·기준값·결과, 빠진 합계는 사용자 값을 비운다."""
-    track = find_track(run_case(U4_08), JEJU_TRACK)
+    track = find_track(run_case(U4_08, catalog_sample(U4_08)), JEJU_TRACK)
     display = find_condition(track, "R-M08-09").display
 
     assert display.target == "HOUSEHOLD"
@@ -327,7 +344,7 @@ def test_display_parts_and_members() -> None:
     assert display.user_value is None and display.threshold is None
     assert [(p.field, p.agg, p.user_value, p.threshold.value, p.result) for p in display.parts] == [
         ("monthly_income", "sum", None, 8168429, "NEEDS_INPUT"),
-        ("total_asset", "sum", 300000000, 345000000, "MET"),
+        ("total_assets", "sum", 300000000, 345000000, "MET"),
         ("car_value", "max", 20000000, 45420000, "MET"),
     ]
     assert display.parts[0].threshold.unit == "KRW/month"
@@ -357,18 +374,18 @@ def test_display_single_comparison_field_and_in() -> None:
     """비교가 하나여도 대표 비교의 칸·집계를 싣는다(-284). 포함(in)은 값 목록이 기준값이다."""
     sample = jeju_sample()
     rule = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-01")
-    rule["condition"] = {"in": {"user": "study_work_status"}, "set": ["UNIVERSITY", "JOB_SEEKER"]}
+    rule["condition"] = {"in": {"user": "is_married_or_engaged"}, "set": [False]}
     track = find_track(run_case(U4_01, sample), JEJU_TRACK)
     display = find_condition(track, "R-M08-01").display
 
     assert (display.field, display.agg, display.user_value) == (
-        "study_work_status",
+        "is_married_or_engaged",
         None,
-        "EMPLOYED",
+        False,
     )
     assert display.threshold.model_dump() == {
         "op": "in",
-        "value": ["UNIVERSITY", "JOB_SEEKER"],
+        "value": [False],
         "unit": None,
         "ref": None,
     }
@@ -377,16 +394,16 @@ def test_display_single_comparison_field_and_in() -> None:
 def test_display_in_part() -> None:
     sample = jeju_sample()
     rule = next(r for r in sample["rule"] if r["rule_id"] == "R-M08-01")
-    single = {"in": {"user": "study_work_status"}, "set": ["UNIVERSITY"]}
+    single = {"in": {"user": "is_married_or_engaged"}, "set": [False]}
     rule["condition"] = {"all": [rule["condition"], single]}
     track = find_track(run_case(U4_01, sample), JEJU_TRACK)
     display = find_condition(track, "R-M08-01").display
 
     assert display.field is None and display.threshold is None
     assert [(p.field, p.threshold.op, p.threshold.value) for p in display.parts][1] == (
-        "study_work_status",
+        "is_married_or_engaged",
         "in",
-        ["UNIVERSITY"],
+        [False],
     )
 
 
@@ -394,7 +411,7 @@ def test_display_lookup_threshold_ref() -> None:
     """기준표에서 찾은 기준값은 표 id·축 값(판정에 쓴 값)·표 원문 이름을 단다(-284)."""
     sample = jeju_sample()
     table = next(t for t in sample["lookup_table"] if t["lookup_table_id"] == "LT-M08-income100")
-    track = find_track(run_case(U4_08), JEJU_TRACK)
+    track = find_track(run_case(U4_08, catalog_sample(U4_08)), JEJU_TRACK)
     parts = find_condition(track, "R-M08-09").display.parts
 
     assert parts[0].threshold.ref.model_dump() == {
@@ -418,26 +435,35 @@ def test_condition_topic_code() -> None:
 
 
 def test_identification_display() -> None:
-    """유형 구분 조건이 있으면 결과와 상관없이 재료를 싣는다(-284). NO_MATCH 카드는 이걸 쓴다."""
+    """유형 구분 조건이 있으면 결과와 상관없이 재료를 싣는다(-284). NO_MATCH 카드는 이걸 쓴다.
+    옛 `study_work_status in [UNIVERSITY, JOB_SEEKER]`는 카탈로그 예/아니오 칸 둘로 읽는다
+    (-414 D1)."""
     response = run_case(load_json(CASE_DIR / "MT-01.json"))
     no_match = find_track(response, UNIVERSITY).identification
     display = no_match.display
 
     assert no_match.id_status == "NO_MATCH"
     assert display.subject_label == display.source_label != ""
-    assert (display.target, display.field, display.user_value) == (
-        "SELF",
-        "study_work_status",
-        "EMPLOYED",
-    )
-    assert display.threshold.model_dump() == {
-        "op": "in",
-        "value": ["UNIVERSITY", "JOB_SEEKER"],
-        "unit": None,
-        "ref": None,
-    }
+    assert (display.target, display.field, display.threshold) == ("SELF", None, None)
+    assert [(p.field, p.user_value, p.threshold.op, p.threshold.value) for p in display.parts] == [
+        ("is_university_student", False, "==", True),
+        ("is_job_seeker", False, "==", True),
+    ]
     assert display.base_date == date(2026, 8, 28)  # 공고일
     assert find_track(response, YOUTH).identification.display.field == "birth_date"
+
+
+def test_condition_carries_unknown_fields() -> None:
+    """모름 칸은 조건 결과 `unknown_fields`로 나가고(-414 D4), 다시 묻지 않아 물을 칸에는 없다."""
+    person = copy.deepcopy(U4_01["request"]["person"])
+    person["facts"].pop("owns_house")
+    person["unknown_fields"] = ["owns_house"]
+    track = find_track(run_case(U4_01, person=person), JEJU_TRACK)
+
+    unknown = [c for c in track.conditions if c.unknown_fields]
+    assert unknown and all(c.unknown_fields == ["owns_house"] for c in unknown)
+    assert all(c.result == "NEEDS_REVIEW" and "USER_UNKNOWN" in c.reasons for c in unknown)
+    assert "owns_house" not in [a.field for a in track.fields_to_ask if a.kind == "FIELD"]
 
 
 def test_identification_display_empty_without_type_condition() -> None:

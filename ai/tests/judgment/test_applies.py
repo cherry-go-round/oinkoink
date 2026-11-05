@@ -75,15 +75,16 @@ def test_rank_key_follows_expected_or_selected_rank() -> None:
 
 
 def test_income_key_reads_my_monthly_income() -> None:
-    """행복주택 청년: 본인 월소득이 있으면 `INCOME=PRESENT`, 0이면 `INCOME=NONE`, 없거나 모르면
-    모름. 늘 적용(ALL) 행과 사람 조건이 아닌 일정 키(CHANNEL)는 싣지 않는다."""
+    """행복주택 청년: 본인 월소득(`applicant_monthly_income`, -414)이 있으면 `INCOME=PRESENT`,
+    0이면 `INCOME=NONE`, 없거나 모르면 모름. 늘 적용(ALL) 행과 사람 조건이 아닌 일정
+    키(CHANNEL)는 싣지 않는다."""
     with_income = run(MT_01)
     person = copy.deepcopy(MT_01["request"]["person"])
-    person["facts"]["monthly_income"] = 0
+    person["facts"]["applicant_monthly_income"] = 0
     no_income = run(MT_01, person=person)
-    person["facts"].pop("monthly_income")
+    person["facts"].pop("applicant_monthly_income")
     missing = run(MT_01, person=person)
-    person["unknown_fields"] = ["monthly_income"]
+    person["unknown_fields"] = ["applicant_monthly_income"]
     unknown = run(MT_01, person=person)
 
     assert applies_of(with_income) == {
@@ -91,8 +92,8 @@ def test_income_key_reads_my_monthly_income() -> None:
         "RC-SH428-03": ("FALSE", []),
     }
     assert applies_of(no_income)["RC-SH428-03"] == ("TRUE", [])
-    assert applies_of(missing)["RC-SH428-02"] == ("UNKNOWN", ["monthly_income"])
-    assert applies_of(unknown)["RC-SH428-02"] == ("UNKNOWN", ["monthly_income"])
+    assert applies_of(missing)["RC-SH428-02"] == ("UNKNOWN", ["applicant_monthly_income"])
+    assert applies_of(unknown)["RC-SH428-02"] == ("UNKNOWN", ["applicant_monthly_income"])
     assert {a.object for a in with_income.applies} == {"RENT_CONDITION"}
 
 
@@ -102,16 +103,16 @@ def test_condition_expression_comes_first() -> None:
     row = next(r for r in sample["rent_condition"] if r["rent_condition_id"] == "RC-M08-rank1")
     row["applies_if"] = {
         "cmp": ">=",
-        "left": {"user": "monthly_income"},
+        "left": {"user": "applicant_monthly_income"},
         "right": {"const": 2_000_000},
     }
     person = copy.deepcopy(U4_01["request"]["person"])
-    person["facts"].pop("monthly_income")
+    person["facts"].pop("applicant_monthly_income")
 
     assert applies_of(run(U4_01, sample))["RC-M08-rank1"] == ("TRUE", [])
     assert applies_of(run(U4_01, sample, person=person))["RC-M08-rank1"] == (
         "UNKNOWN",
-        ["monthly_income"],
+        ["applicant_monthly_income"],
     )
 
 

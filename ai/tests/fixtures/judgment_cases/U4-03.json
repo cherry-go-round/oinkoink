@@ -12,27 +12,23 @@
       "profile_version": 1,
       "facts": {
         "birth_date": "1986-03-01",
-        "owns_house_self": false,
-        "is_married": false,
-        "study_work_status": "EMPLOYED",
-        "total_asset": 100000000,
-        "car_value": 20000000,
-        "is_basic_livelihood": false,
-        "single_parent_certified": false,
-        "is_near_poverty": false
+        "owns_house": false,
+        "applicant_total_assets": 100000000,
+        "applicant_car_value": 20000000,
+        "is_basic_livelihood_recipient": false,
+        "is_single_parent_support_target": false,
+        "is_near_poor": false,
+        "is_university_student": false,
+        "is_job_seeker": false,
+        "is_married_or_engaged": false
       },
       "members": [
         {
           "member_id": "M1",
           "relation": "PARENT",
           "facts": {
-            "alive": true,
-            "parents_divorced": false,
-            "same_registry": false,
-            "lived_with_before_split": false,
-            "is_basic_livelihood": false,
-            "is_near_poverty": false,
-            "total_asset": 150000000,
+            "is_resident_together": false,
+            "total_assets": 150000000,
             "car_value": 10000000,
             "monthly_income": 4000000
           }
@@ -41,13 +37,8 @@
           "member_id": "M2",
           "relation": "PARENT",
           "facts": {
-            "alive": true,
-            "parents_divorced": false,
-            "same_registry": false,
-            "lived_with_before_split": false,
-            "is_basic_livelihood": false,
-            "is_near_poverty": false,
-            "total_asset": 50000000,
+            "is_resident_together": false,
+            "total_assets": 50000000,
             "car_value": 0,
             "monthly_income": 0
           }
@@ -99,7 +90,10 @@
         "best_scope_unit": null,
         "main_reason": null,
         "decisive_rule_ids": [
-          "R-M08-03"
+          "R-M08-03",
+          "R-M08-05",
+          "R-M08-06",
+          "R-M08-07"
         ],
         "scope_units": [
           {
@@ -330,7 +324,7 @@
               "C-52279bd5-0005"
             ],
             "missing_fields": [
-              "monthly_income"
+              "applicant_monthly_income"
             ],
             "display": {
               "subject_label": "2순위 신청자",
@@ -360,7 +354,7 @@
               "C-b40127b8-0036"
             ],
             "missing_fields": [
-              "monthly_income"
+              "applicant_monthly_income"
             ],
             "display": {
               "subject_label": "3순위 신청자",
@@ -371,7 +365,10 @@
         ],
         "fields_to_ask": [],
         "rank": {
-          "state": "NONE"
+          "state": "NONE",
+          "value": null,
+          "basis_rule_ids": [],
+          "evidence_clause_ids": []
         }
       }
     ],

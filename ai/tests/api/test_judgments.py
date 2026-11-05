@@ -100,6 +100,26 @@ def test_detail_examples_follow_contract(client: TestClient, name: str) -> None:
     assert body.judged.profile_version == request["person"]["profile_version"]
 
 
+def test_detail_accepts_catalog_states_and_relations(client: TestClient) -> None:
+    """해당 없음 칸(`not_applicable_fields`)과 세대원 행의 카탈로그 관계 코드를 받는다(-414)."""
+    request, _ = load_example("01-minsu-detail")
+    request["person"]["not_applicable_fields"] = ["last_house_disposal_date"]
+    request["person"]["members"].append(
+        {
+            "member_id": "P9",
+            "relation": "GRANDPARENT",
+            "facts": {},
+            "unknown_fields": [],
+            "not_applicable_fields": ["monthly_income"],
+        }
+    )
+
+    response = client.post(DETAIL, json=request)
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "JUDGED"
+
+
 def test_not_supported_example(client: TestClient) -> None:
     request, expected = load_example("03-not-supported")
 

@@ -149,13 +149,14 @@
       "profile_version": 1,
       "facts": {
         "birth_date": "1998-05-10",
-        "owns_house_self": false,
-        "is_married": false,
-        "total_asset": 100000000,
+        "owns_house": false,
+        "applicant_total_assets": 100000000,
         "residence_sido": "서울특별시",
-        "study_work_status": "EMPLOYED",
-        "monthly_income": 2800000,
-        "car_value": 20000000
+        "applicant_monthly_income": 2800000,
+        "applicant_car_value": 20000000,
+        "is_university_student": false,
+        "is_job_seeker": false,
+        "is_married_or_engaged": false
       },
       "members": [],
       "history": {
@@ -198,7 +199,8 @@
         "identification": {
           "id_status": "NO_MATCH",
           "used_fields": [
-            "study_work_status"
+            "is_university_student",
+            "is_job_seeker"
           ],
           "missing_fields": [],
           "evidence_clause_ids": [
@@ -210,7 +212,8 @@
         "main_reason": null,
         "decisive_rule_ids": [
           "R-SH428-02",
-          "R-SH428-06"
+          "R-SH428-06",
+          "R-SH428-07"
         ],
         "scope_units": [
           {
@@ -799,8 +802,7 @@
               "C-c8036b71-0204"
             ],
             "missing_fields": [
-              "residence_sigungu",
-              "income_base_sigungu"
+              "residence_sigungu"
             ],
             "display": {
               "subject_label": "일반공급 2순위",

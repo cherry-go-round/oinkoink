@@ -11,34 +11,59 @@ from datetime import date
 from typing import Any
 
 from oinkoink_ai.judgment.contract import DetailRequest
-from oinkoink_ai.judgment.values import Known, Missing, Unknown, Value
+from oinkoink_ai.judgment.values import Known, Missing, NotApplicable, Unjudgeable, Unknown, Value
 from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.codes import NoticeDateCertainty
 from oinkoink_ai.schema.models import HouseholdScope, LookupTable, NoticeVersion, RecruitUnit
 
-# 세대범위·한정자 안에서 본인을 세대원 칸 이름으로 읽을 때의 본인 칸(233). 나머지 칸은 이름이 같다
-_SELF_FIELDS = {"owns_house": "owns_house_self"}
+# 세대범위·한정자 안에서 본인을 세대원 칸 이름으로 읽을 때의 본인 칸(233, -414). 세대원 행 칼럼
+# (-456)과 본인 표 칼럼의 이름이 다른 것만 적는다. 나머지 칸(`owns_house`·`birth_date` …)은 같다
+_SELF_FIELDS = {
+    "monthly_income": "applicant_monthly_income",
+    "total_assets": "applicant_total_assets",
+    "car_value": "applicant_car_value",
+}
+# 배우자는 세대원 행이 없어 본인 칸 `spouse_*`로 사람 하나를 만든다(-414 D3). 세대원 칸 이름에
+# 이 앞붙이를 붙여 본인 칸을 읽는다(예: `monthly_income` → `spouse_monthly_income`)
+SPOUSE_MEMBER_ID = "SPOUSE"
+_SPOUSE_FIELD_PREFIX = "spouse_"
+# 엔진이 읽지 못하는 칸 이름 앞붙이. 옛 이름 규칙에서 카탈로그에 대응 칸이 없는 칸이다
+# (`legacy_fields.py`, -414 D1). 이 칸을 읽는 비교는 판정 불가다
+UNSUPPORTED_FIELD_PREFIX = "UNSUPPORTED|"
 
 
 @dataclass(frozen=True)
 class Subject:
-    """값을 읽을 사람. 본인은 member_id가 None이다."""
+    """값을 읽을 사람. 본인은 member_id가 None이다. 배우자처럼 본인 칸을 빌려 읽는 사람은
+    `field_prefix`가 있고, 칸 이름표도 본인 칸 이름이다(-414 D3)."""
 
     member_id: str | None
     relation: str
     facts: dict[str, Any]
     unknown_fields: tuple[str, ...] = ()
+    not_applicable_fields: tuple[str, ...] = ()
+    field_prefix: str | None = None
 
     def get_fact(self, name: str) -> Value:
-        """칸 값. 키가 없거나 None이면 빠짐, `unknown_fields`에 있으면 모름(결정 4, D27).
-        `relation`은 사실 칸이 아니라 계약의 관계 값이다(233)."""
+        """칸 값. 키가 없거나 None이면 빠짐, `unknown_fields`에 있으면 모름(결정 4, D27),
+        `not_applicable_fields`에 있으면 해당 없음(-414 D5). `relation`은 사실 칸이 아니라
+        계약의 관계 값이다(233)."""
         if name == "relation":
             return Known(self.relation)
-        if self.member_id is None:
+        if name.startswith(UNSUPPORTED_FIELD_PREFIX):
+            return Unjudgeable("UNSUPPORTED")
+        if self.field_prefix is not None:
+            name = self.field_prefix + name
+            label = name
+        elif self.member_id is None:
             name = _SELF_FIELDS.get(name, name)
-        label = name if self.member_id is None else f"{self.member_id}.{name}"
+            label = name
+        else:
+            label = f"{self.member_id}.{name}"
         if name in self.unknown_fields:
             return Unknown((label,))
+        if name in self.not_applicable_fields:
+            return NotApplicable((label,))
         value = self.facts.get(name)
         if value is None:
             return Missing((label,))
@@ -85,13 +110,45 @@ class JudgmentContext:
     @property
     def self_subject(self) -> Subject:
         person = self.request.person
-        return Subject(None, "SELF", person.facts, tuple(person.unknown_fields))
+        return Subject(
+            None,
+            "SELF",
+            person.facts,
+            tuple(person.unknown_fields),
+            tuple(person.not_applicable_fields),
+        )
 
     def list_member_subjects(self) -> list[Subject]:
-        return [
-            Subject(m.member_id, m.relation, m.facts, tuple(m.unknown_fields))
+        """세대원 행 사람들 + 배우자(-414 D3). 요청에 SPOUSE 세대원이 이미 있으면 그대로 쓴다."""
+        subjects = [
+            Subject(
+                m.member_id,
+                m.relation,
+                m.facts,
+                tuple(m.unknown_fields),
+                tuple(m.not_applicable_fields),
+            )
             for m in self.request.person.members
         ]
+        spouse = self._find_spouse_subject()
+        if spouse is not None and all(s.relation != "SPOUSE" for s in subjects):
+            subjects.append(spouse)
+        return subjects
+
+    def _find_spouse_subject(self) -> Subject | None:
+        """본인이 기혼·예비혼(`is_married_or_engaged` = true)일 때만 배우자를 만든다. 칸은 본인의
+        `spouse_*` 칸이다. 혼인 여부가 빠졌거나 모르면 만들지 않는다."""
+        person = self.request.person
+        if person.facts.get("is_married_or_engaged") is not True:
+            return None
+        return Subject(
+            SPOUSE_MEMBER_ID,
+            "SPOUSE",
+            person.facts,
+            tuple(person.unknown_fields),
+            tuple(person.not_applicable_fields),
+            field_prefix=_SPOUSE_FIELD_PREFIX,
+        )
 
     def find_scope(self, scope_id: str) -> HouseholdScope | None:
         return self._scopes.get(scope_id)

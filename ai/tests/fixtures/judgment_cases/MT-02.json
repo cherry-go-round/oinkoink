@@ -149,11 +149,11 @@
       "profile_version": 1,
       "facts": {
         "birth_date": "1998-05-10",
-        "owns_house_self": false,
-        "is_married": false,
-        "total_asset": 100000000,
+        "owns_house": false,
+        "applicant_total_assets": 100000000,
         "residence_sido": "서울특별시",
-        "car_value": 0
+        "applicant_car_value": 0,
+        "is_married_or_engaged": false
       },
       "members": [],
       "history": {
@@ -195,10 +195,12 @@
         "identification": {
           "id_status": "NEED_USER_INFO",
           "used_fields": [
-            "study_work_status"
+            "is_university_student",
+            "is_job_seeker"
           ],
           "missing_fields": [
-            "study_work_status"
+            "is_university_student",
+            "is_job_seeker"
           ],
           "evidence_clause_ids": [
             "C-c8036b71-0082"
@@ -291,8 +293,9 @@
               "C-c8036b71-0168"
             ],
             "missing_fields": [
-              "study_work_status",
-              "graduation_or_dropout_date"
+              "is_university_student",
+              "is_job_seeker",
+              "graduation_date"
             ],
             "display": {
               "subject_label": "대학생·취업준비생",
@@ -344,7 +347,7 @@
               "C-c8036b71-0141"
             ],
             "missing_fields": [
-              "monthly_income"
+              "applicant_monthly_income"
             ],
             "display": {
               "subject_label": "대학생·취업준비생",
@@ -424,7 +427,8 @@
               "C-c8036b71-0187"
             ],
             "missing_fields": [
-              "study_work_status"
+              "is_university_student",
+              "is_job_seeker"
             ],
             "display": {
               "subject_label": "일반공급 1순위",
@@ -454,9 +458,10 @@
               "C-c8036b71-0187"
             ],
             "missing_fields": [
-              "study_work_status",
+              "is_university_student",
               "residence_sigungu",
-              "school_sigungu"
+              "university_location_sigungu",
+              "is_job_seeker"
             ],
             "display": {
               "subject_label": "일반공급 2순위",
@@ -485,9 +490,10 @@
               "C-c8036b71-0174"
             ],
             "missing_fields": [
-              "study_work_status",
+              "is_university_student",
+              "is_job_seeker",
               "residence_sigungu",
-              "school_sigungu"
+              "university_location_sigungu"
             ],
             "display": {
               "subject_label": "일반공급 3순위",
@@ -501,7 +507,12 @@
             "order": 1,
             "purpose": "TRACK_ID",
             "kind": "FIELD",
-            "field": "study_work_status",
+            "field": "is_university_student",
+            "member_id": null,
+            "rule_id": null,
+            "question": null,
+            "answer_type": null,
+            "options": null,
             "for_rule_ids": [
               "R-SH428-02",
               "R-SH428-07",
@@ -512,11 +523,19 @@
           },
           {
             "order": 2,
-            "purpose": "ELIGIBILITY",
+            "purpose": "TRACK_ID",
             "kind": "FIELD",
-            "field": "graduation_or_dropout_date",
+            "field": "is_job_seeker",
+            "member_id": null,
+            "rule_id": null,
+            "question": null,
+            "answer_type": null,
+            "options": null,
             "for_rule_ids": [
-              "R-SH428-02"
+              "R-SH428-02",
+              "R-SH428-07",
+              "R-SH428-08",
+              "R-SH428-09"
             ],
             "scope_unit": null
           },
@@ -524,17 +543,42 @@
             "order": 3,
             "purpose": "ELIGIBILITY",
             "kind": "FIELD",
-            "field": "monthly_income",
+            "field": "graduation_date",
+            "member_id": null,
+            "rule_id": null,
+            "question": null,
+            "answer_type": null,
+            "options": null,
+            "for_rule_ids": [
+              "R-SH428-02"
+            ],
+            "scope_unit": null
+          },
+          {
+            "order": 4,
+            "purpose": "ELIGIBILITY",
+            "kind": "FIELD",
+            "field": "applicant_monthly_income",
+            "member_id": null,
+            "rule_id": null,
+            "question": null,
+            "answer_type": null,
+            "options": null,
             "for_rule_ids": [
               "R-SH428-04"
             ],
             "scope_unit": null
           },
           {
-            "order": 4,
+            "order": 5,
             "purpose": "RANK",
             "kind": "FIELD",
             "field": "residence_sigungu",
+            "member_id": null,
+            "rule_id": null,
+            "question": null,
+            "answer_type": null,
+            "options": null,
             "for_rule_ids": [
               "R-SH428-08",
               "R-SH428-09"
@@ -545,10 +589,15 @@
             }
           },
           {
-            "order": 5,
+            "order": 6,
             "purpose": "RANK",
             "kind": "FIELD",
-            "field": "school_sigungu",
+            "field": "university_location_sigungu",
+            "member_id": null,
+            "rule_id": null,
+            "question": null,
+            "answer_type": null,
+            "options": null,
             "for_rule_ids": [
               "R-SH428-08",
               "R-SH428-09"
@@ -761,7 +810,7 @@
               "C-c8036b71-0141"
             ],
             "missing_fields": [
-              "monthly_income"
+              "applicant_monthly_income"
             ],
             "display": {
               "subject_label": "청년 계층",
@@ -889,8 +938,7 @@
               "C-c8036b71-0204"
             ],
             "missing_fields": [
-              "residence_sigungu",
-              "income_base_sigungu"
+              "residence_sigungu"
             ],
             "display": {
               "subject_label": "일반공급 2순위",
@@ -929,7 +977,12 @@
             "order": 1,
             "purpose": "ELIGIBILITY",
             "kind": "FIELD",
-            "field": "monthly_income",
+            "field": "applicant_monthly_income",
+            "member_id": null,
+            "rule_id": null,
+            "question": null,
+            "answer_type": null,
+            "options": null,
             "for_rule_ids": [
               "R-SH428-03"
             ],
@@ -940,19 +993,11 @@
             "purpose": "RANK",
             "kind": "FIELD",
             "field": "residence_sigungu",
-            "for_rule_ids": [
-              "R-SH428-18"
-            ],
-            "scope_unit": {
-              "kind": "RANK",
-              "value": 2
-            }
-          },
-          {
-            "order": 3,
-            "purpose": "RANK",
-            "kind": "FIELD",
-            "field": "income_base_sigungu",
+            "member_id": null,
+            "rule_id": null,
+            "question": null,
+            "answer_type": null,
+            "options": null,
             "for_rule_ids": [
               "R-SH428-18"
             ],
@@ -1135,7 +1180,12 @@
         "order": 1,
         "purpose": "TRACK_ID",
         "kind": "FIELD",
-        "field": "study_work_status",
+        "field": "is_university_student",
+        "member_id": null,
+        "rule_id": null,
+        "question": null,
+        "answer_type": null,
+        "options": null,
         "for_rule_ids": [
           "R-SH428-02",
           "R-SH428-07",
@@ -1149,11 +1199,19 @@
       },
       {
         "order": 2,
-        "purpose": "ELIGIBILITY",
+        "purpose": "TRACK_ID",
         "kind": "FIELD",
-        "field": "graduation_or_dropout_date",
+        "field": "is_job_seeker",
+        "member_id": null,
+        "rule_id": null,
+        "question": null,
+        "answer_type": null,
+        "options": null,
         "for_rule_ids": [
-          "R-SH428-02"
+          "R-SH428-02",
+          "R-SH428-07",
+          "R-SH428-08",
+          "R-SH428-09"
         ],
         "scope_unit": null,
         "apply_track_ids": [
@@ -1164,7 +1222,30 @@
         "order": 3,
         "purpose": "ELIGIBILITY",
         "kind": "FIELD",
-        "field": "monthly_income",
+        "field": "graduation_date",
+        "member_id": null,
+        "rule_id": null,
+        "question": null,
+        "answer_type": null,
+        "options": null,
+        "for_rule_ids": [
+          "R-SH428-02"
+        ],
+        "scope_unit": null,
+        "apply_track_ids": [
+          "AT-SH428-university-general"
+        ]
+      },
+      {
+        "order": 4,
+        "purpose": "ELIGIBILITY",
+        "kind": "FIELD",
+        "field": "applicant_monthly_income",
+        "member_id": null,
+        "rule_id": null,
+        "question": null,
+        "answer_type": null,
+        "options": null,
         "for_rule_ids": [
           "R-SH428-04",
           "R-SH428-03"
@@ -1176,10 +1257,15 @@
         ]
       },
       {
-        "order": 4,
+        "order": 5,
         "purpose": "RANK",
         "kind": "FIELD",
         "field": "residence_sigungu",
+        "member_id": null,
+        "rule_id": null,
+        "question": null,
+        "answer_type": null,
+        "options": null,
         "for_rule_ids": [
           "R-SH428-08",
           "R-SH428-09",
@@ -1195,10 +1281,15 @@
         ]
       },
       {
-        "order": 5,
+        "order": 6,
         "purpose": "RANK",
         "kind": "FIELD",
-        "field": "school_sigungu",
+        "field": "university_location_sigungu",
+        "member_id": null,
+        "rule_id": null,
+        "question": null,
+        "answer_type": null,
+        "options": null,
         "for_rule_ids": [
           "R-SH428-08",
           "R-SH428-09"
@@ -1209,22 +1300,6 @@
         },
         "apply_track_ids": [
           "AT-SH428-university-general"
-        ]
-      },
-      {
-        "order": 6,
-        "purpose": "RANK",
-        "kind": "FIELD",
-        "field": "income_base_sigungu",
-        "for_rule_ids": [
-          "R-SH428-18"
-        ],
-        "scope_unit": {
-          "kind": "RANK",
-          "value": 2
-        },
-        "apply_track_ids": [
-          "AT-SH428-youth-general"
         ]
       }
     ],

@@ -156,7 +156,8 @@ def _build_field_ask(
     apply_track_id: str,
     unit: ScopeUnit | None = None,
 ) -> _Ask:
-    """빠진 칸 이름 → 칸. 세대원은 `M1.monthly_income` 꼴이다(182 README)."""
+    """빠진 칸 이름 → 칸. 세대원은 `M1.monthly_income` 꼴이다(182 README). 배우자는 본인 칸
+    (`spouse_monthly_income`)으로 온다(-414 D3)."""
     member_id, _, name = label.rpartition(".")
     if member_id:
         ask = _Ask(purpose, "MEMBER_FIELD", name, member_id)

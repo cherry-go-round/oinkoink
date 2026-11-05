@@ -52,8 +52,19 @@ REASON_SIDE = {
 }
 # 임시 코드 (「0 용어·ID」에 코드가 생기면 바꾼다)
 Tag = Literal["INPUT_BASED", "ALL_CASES_SAME", "CONFLICT_SAME_RESULT", "SELF_ANSWER", "TODAY_APPLY"]
+# 뒤 셋은 세대원 행(`member_household_person.relation`)의 카탈로그 관계 코드다(-414 D3). 세대범위를
+# 맞출 때는 HOUSEHOLD_MEMBER로 본다(`household.py`)
 MemberRelation = Literal[
-    "SELF", "SPOUSE", "PARENT", "STEP_PARENT", "CHILD", "HOUSEHOLD_MEMBER", "OTHER"
+    "SELF",
+    "SPOUSE",
+    "PARENT",
+    "STEP_PARENT",
+    "CHILD",
+    "HOUSEHOLD_MEMBER",
+    "OTHER",
+    "GRANDPARENT",
+    "SPOUSE_PARENT_OR_GRANDPARENT",
+    "GRANDCHILD",
 ]
 NoticeStatus = Literal["JUDGED", "NOT_SUPPORTED", "NOT_READY", "ERROR"]
 # 물을 칸을 묻는 까닭: 경로 식별 / 자격 / 순위 / 가점 (-270 C1)
@@ -75,10 +86,17 @@ class ScopeUnit(Model):
 
 
 class Member(Model):
+    """세대원 행 한 사람. 칸 이름은 세대원 행 칼럼 이름이다(카탈로그, -414).
+
+    값 있음은 `facts`, 모름은 `unknown_fields`, 해당 없음(앞 답 때문에 묻지 않음)은
+    `not_applicable_fields`, 미입력은 키 없음이다(-270 D27, -414 D5).
+    """
+
     member_id: str
     relation: MemberRelation
     facts: dict[str, Any]
     unknown_fields: list[str] = []
+    not_applicable_fields: list[str] = []
 
 
 class History(Model):
@@ -87,9 +105,17 @@ class History(Model):
 
 
 class Person(Model):
+    """본인 스냅샷. 칸 이름은 카탈로그 식별자다(-413·-414). 배우자는 행이 없어 본인 칸
+    `spouse_*`로 오고, 엔진이 사람 하나로 만든다(`context.py`, -414 D3).
+
+    값 있음 / 모름 / 해당 없음 / 미입력(키 없음)을 섞지 않는다. 0·`false`·빈 목록·선택지
+    「해당 없음」(`NONE`)은 값이다(-447 D5).
+    """
+
     profile_version: int
     facts: dict[str, Any]
     unknown_fields: list[str] = []
+    not_applicable_fields: list[str] = []
     members: list[Member] = []
     history: History
 
@@ -231,6 +257,9 @@ class Condition(Model):
     conflict_group: str | None = None
     evidence_clause_ids: list[str] = Field(min_length=1)
     missing_fields: list[str] = []
+    # 모름(USER_UNKNOWN) 때문에 확인 필요가 된 칸(-414 D4). 꼴은 `missing_fields`와 같다
+    # (본인 `칸`, 세대원 `member_id.칸`). 모름 칸은 다시 묻지 않아 물을 칸에는 없다
+    unknown_fields: list[str] = []
     display: Display
 
     @model_validator(mode="after")

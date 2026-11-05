@@ -14,6 +14,15 @@ from oinkoink_ai.judgment.values import Missing, Unjudgeable, Unknown
 
 type Uncertainty = Missing | Unknown | Unjudgeable
 
+# 세대원 행의 카탈로그 관계 코드 → 세대범위 관계(-414 D3). 추출 지시는 공고 정의의 관계로 적을
+# 수 없는 그 밖의 세대원을 HOUSEHOLD_MEMBER로 적는다. 같은 등본 여부는 여기서 거르지 않고
+# 세대범위의 구성원 조건(`is_resident_together`)이 가른다
+_SCOPE_RELATIONS = {
+    "GRANDPARENT": "HOUSEHOLD_MEMBER",
+    "SPOUSE_PARENT_OR_GRANDPARENT": "HOUSEHOLD_MEMBER",
+    "GRANDCHILD": "HOUSEHOLD_MEMBER",
+}
+
 
 @dataclass(frozen=True)
 class ScopeMembers:
@@ -39,7 +48,11 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
         if spec.relation == "SELF":
             candidates = [ctx.self_subject]
         else:
-            candidates = [s for s in ctx.list_member_subjects() if s.relation == spec.relation]
+            candidates = [
+                s
+                for s in ctx.list_member_subjects()
+                if _SCOPE_RELATIONS.get(s.relation, s.relation) == spec.relation
+            ]
         for subject in candidates:
             if spec.condition is None:
                 included.append(subject)
