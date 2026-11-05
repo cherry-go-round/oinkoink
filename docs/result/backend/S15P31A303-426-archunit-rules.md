@@ -11,7 +11,7 @@
 
 | 파일 | 내용 |
 | --- | --- |
-| `backend/build.gradle` | `archunit-junit6` 1.5.1 테스트 의존성 추가, 동결 목록을 다시 적는 옵션 `-PrefreezeArchRules` |
+| `backend/build.gradle` | `archunit-junit6` 1.5.1 테스트 의존성 추가, 동결 목록을 다시 적는 옵션 `-PrefreezeArchRules`, 동결 목록을 `test` 작업의 입력으로 선언 |
 | `backend/src/test/java/com/oinkoink/architecture/DependencyRulesTest.java` | 의존 규칙 테스트 5개 |
 | `backend/src/test/resources/archunit.properties` | 동결 목록 위치, 목록 자동 생성·자동 변경 금지 |
 | `backend/config/archunit/` | 동결 목록. `stored.rules`(규칙 이름과 파일의 대응)와 위반 79줄이 든 파일 하나 |
@@ -139,11 +139,13 @@ ArchUnit의 기본 설정은 사라진 위반을 목록에서 자동으로 지�
 | ADR 0011을 삭제하고 테스트 주석·문서의 참조를 고친 뒤 `./gradlew checkstyleTest test --tests "*DependencyRulesTest"` | 성공. 5건 실행, Checkstyle `test` 위반 0건. 이 변경은 주석과 문서뿐이라 전체 빌드는 다시 돌리지 않았다 |
 | README 정리 뒤 바꾼 문장의 근거를 코드에서 확인 | 일치. 오류 코드·HTTP 상태(`ErrorCode`, `global/security`), 응답 필드(`AssessmentResponse`), 예시 경로(`NoticeAssessmentApi`), 로그 형식(`ApiErrorLogger`), `package-info.java` 27개와 미표시 Entity·계약 DTO 패키지를 대조했다 |
 | README의 상대 링크와 다른 문서가 링크하는 제목 확인 | 상대 링크 14개가 모두 실제 파일을 가리키고, 링크된 제목 다섯 개가 그대로 있다. 문서만 바꿨으므로 Gradle 검사는 다시 돌리지 않았다 |
+| 동결 목록에만 줄을 하나 넣고 `./gradlew test --tests "*DependencyRulesTest"`(입력 선언 전) | `test`가 `UP-TO-DATE`로 건너뛰어져 성공으로 끝났다. 목록이 `test` 작업의 입력이 아니어서 Gradle이 이전 결과를 재사용했다. develop의 CI는 Gradle 빌드 캐시를 켜고 있어(S15P31A303-457) CI에서도 같은 일이 생길 수 있다 |
+| `build.gradle`에서 목록을 `test` 작업의 입력으로 선언한 뒤 같은 확인 | 목록만 바꿔도 `test`가 다시 실행되어 실패했다(`StoreUpdateFailedException`). 목록 디렉터리가 없을 때도 실행되어 실패했고(`StoreInitializationFailedException`), `-PrefreezeArchRules`로 다시 만들어졌다. 아무것도 바꾸지 않은 재실행은 그대로 `UP-TO-DATE`다. 입력 선언을 넣은 상태에서 `./gradlew build`도 성공했다(1분 53초, 테스트 518건 실패 0, Checkstyle 위반 0) |
 | `git diff --check`, 변경 파일 범위 확인 | 공백 오류 없음. 변경은 2절의 파일과 계획서·결과 문서뿐이고 제품 코드(`src/main`)는 바뀌지 않았다 |
 
 - 허용된 방향이 통과하는지는 기존 코드로 확인했다. `preparation` → `notice`, `judgment` → `notice` 등 순서에 맞는 참조가 있는 상태에서 테스트가 통과한다.
 - 생략·실행 불가 항목과 이유: Docker를 끈 상태에서 `DependencyRulesTest`만 도는지는 실행하지 않았다. 이 테스트는 Spring과 DB를 쓰지 않지만 이 PC는 Docker가 켜져 있었다. CI(`be-test`)에서의 실행은 MR 파이프라인에서 확인해야 한다.
-- 최신 기준 브랜치 반영 여부: `origin/develop` 381df96에서 분리했다. 위 표의 검증은 381df96 기준이다. 커밋 뒤 `origin/develop` cfe616b(23커밋 앞)로 rebase했고 충돌은 없었다. rebase한 상태에서 `./gradlew build`를 다시 실행해 성공했다(2분). 테스트 78개 묶음 518건 중 실패·오류·건너뜀 0건, `DependencyRulesTest` 5건, Checkstyle `main`·`test` 위반 0건이다. 동결 목록은 그대로 79줄이다.
+- 최신 기준 브랜치 반영 여부: `origin/develop` 381df96에서 분리했다. 위 표의 검증은 381df96 기준이다. 커밋 뒤 `origin/develop` cfe616b(23커밋 앞)로 rebase했고 충돌은 없었다. rebase한 상태에서 `./gradlew build`를 다시 실행해 성공했다(2분). 테스트 78개 묶음 518건 중 실패·오류·건너뜀 0건, `DependencyRulesTest` 5건, Checkstyle `main`·`test` 위반 0건이다. 동결 목록은 그대로 79줄이다. README 정리 커밋 뒤 `origin/develop` 6e8882b로 한 번 더 rebase했다. 그사이 들어온 5커밋은 CI 설정·프런트·문서뿐이고 `backend` 소스와 빌드 설정은 518건이 통과한 커밋과 같다. 이 rebase 뒤에는 `DependencyRulesTest`만 다시 실행했다.
 
 ## 5. 남은 것·위험
 
@@ -152,4 +154,4 @@ ArchUnit의 기본 설정은 사라진 위반을 목록에서 자동으로 지�
   - 동결한 79건은 그대로 남아 있다. 해소는 S15P31A303-443의 범위이며, 현재 443 티켓은 `notice` ↔ `judgment`만 다룬다. `notice` → `housingapplication` 6건과 S15P31A303-435의 처리는 Jira에서 정리해야 한다.
   - 동결된 참조가 든 클래스·메서드의 이름을 바꾸거나 옮기면 테스트가 실패하고 다시 동결이 필요하다. 다시 동결은 새 참조도 받아들이므로 목록 diff를 리뷰에서 확인해야 한다.
   - 화면 이름(Home) 정리는 하지 않았다. 계획서의 "하지 않을 것"에 담당 티켓을 적었고 Jira에는 아직 반영하지 않았다.
-- 전달 상태: 로컬 커밋까지 했다. push·MR은 하지 않았고 따로 허락이 필요하다.
+- 전달 상태: push했고 MR [!201](https://lab.ssafy.com/s15-final/S15P31A303/-/merge_requests/201)을 만들었다. 담당자는 홍석호, 리뷰어는 지정하지 않았다. 머지는 사람이 하며, 머지 전에는 Jira를 완료로 바꾸지 않는다.
