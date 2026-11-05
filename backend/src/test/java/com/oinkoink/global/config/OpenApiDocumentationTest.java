@@ -50,7 +50,8 @@ class OpenApiDocumentationTest {
         // + 내 신청 일정 달력(-254) + 공고 상세 중복신청 안내(B14 -377)
         // + 세대원 추가·수정·삭제(경로 2개)·자녀 추가(A24~A27 -455) + 추가 질문 목록·답 저장(A22·A23 -309)
         // + 아이디 회원가입·중복확인 2개(-470)
-        assertThat(paths.size()).isEqualTo(47);
+        // + 카드 중복신청 안내(B15 -376)
+        assertThat(paths.size()).isEqualTo(48);
         assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions").path("get").path("summary")
             .asString()).isEqualTo("추가 질문 목록(A22)");
         assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions/{questionId}/answer").has("put"))
@@ -75,6 +76,9 @@ class OpenApiDocumentationTest {
         assertThat(paths.path("/api/me/notices/{noticeId}/multiple-application-notices").path("get").path("summary")
             .asString())
             .isEqualTo("공고 상세 중복신청 안내(B14)");
+        assertThat(paths.path("/api/me/housing-applications/multiple-application-notices").path("get").path("summary")
+            .asString())
+            .isEqualTo("신청 기록 카드 중복신청 안내(B15)");
         assertThat(paths.path("/api/me/home/applications").path("get").path("summary").asString())
             .isEqualTo("홈 신청 기록 카드(A22)");
         assertThat(paths.path("/api/me/housing-applications/notice-search").path("get").path("summary").asString())

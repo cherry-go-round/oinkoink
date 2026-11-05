@@ -1,0 +1,46 @@
+package com.oinkoink.domain.housingapplication.application;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse.Item;
+
+/** 신청 기록 카드의 중복신청 안내(B15·B1). 대조는 188 공통 규칙이고 여기서는 대상 기록과 카드별 대표 안내를 정한다. */
+@Service
+@Transactional(readOnly = true)
+public class MultipleApplicationNoticeService implements MultipleApplicationNoticeQuery {
+    private final ApplicationCardQuery cards;
+    private final MultipleApplicationReviewService reviews;
+    private final MultipleApplicationNoticeAssembler assembler;
+
+    public MultipleApplicationNoticeService(ApplicationCardQuery cards, MultipleApplicationReviewService reviews,
+        MultipleApplicationNoticeAssembler assembler) {
+        this.cards = cards;
+        this.reviews = reviews;
+        this.assembler = assembler;
+    }
+
+    /** 대조 오류는 그대로 전달한다. 빈 목록은 제한 없음으로 읽힐 수 있어 실패를 대신하지 않는다. */
+    public MultipleApplicationNoticeResponse findActiveNotices(long memberId) {
+        Set<Long> ids = cards.findActiveCards(memberId).stream().map(Card::id).collect(Collectors.toSet());
+        if (ids.isEmpty()) {
+            return new MultipleApplicationNoticeResponse(0, List.of());
+        }
+        return assembler.toResponse(reviews.findForRecords(memberId, ids));
+    }
+
+    /** 카드에는 한 줄만 쓰므로 표시 순서가 가장 앞선 안내를 고른다. 없는 기록은 안내가 없거나 확인하지 못한 것이다. */
+    @Override
+    public Map<Long, Item> findNotices(long memberId, Set<Long> ids) {
+        return assembler.toResponse(reviews.findForRecords(memberId, ids)).items().stream()
+            .collect(Collectors.toMap(item -> Long.valueOf(item.applicationId()), Function.identity(),
+                (first, next) -> first));
+    }
+}
