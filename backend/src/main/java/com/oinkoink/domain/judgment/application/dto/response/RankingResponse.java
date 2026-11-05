@@ -65,6 +65,14 @@ public record RankingResponse(String assessmentId, Rank rank, @Nullable Points p
         List<MissingField> missingFields,
         List<String> proofDocumentNames,
         LinkAction linkAction,
-        int evidenceCount) {
+        int evidenceCount,
+        List<PointsTier> tiers,
+        @Nullable String exclusiveGroup) {
+    }
+
+    /**
+     * 가점 항목의 점수 구간 하나(-464). 감점은 {@code points}가 음수다.
+     */
+    public record PointsTier(String label, int points) {
     }
 }

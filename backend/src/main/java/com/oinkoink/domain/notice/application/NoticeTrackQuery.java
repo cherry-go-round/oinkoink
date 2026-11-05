@@ -58,6 +58,21 @@ public interface NoticeTrackQuery {
         List<String> docRequirementIds);
 
     /**
+     * 가점 규칙의 화면 재료(A4 구간, -464). 이름이나 점수가 없는 규칙과 없는 id는 빠진다.
+     *
+     * @param ruleIds 추출 계약의 규칙 id({@code R-…})
+     */
+    List<PointsRule> findPointsRules(long noticeVersionId, int ruleRevision, List<String> ruleIds);
+
+    /**
+     * @param label 규칙 원문 이름({@code payload_json.subject_label})
+     * @param points 배점. 감점 규칙은 음수다
+     * @param exclusiveGroup 하나만 인정하는 항목 묶음. 없으면 null
+     */
+    record PointsRule(String ruleId, String label, int points, @Nullable String exclusiveGroup) {
+    }
+
+    /**
      * @param noticeId 공고 내부 id
      * @param noticeVersionId 공고 버전 내부 id
      * @param sourceNoticeVersionId 추출 계약의 공고 버전 id(판정 요청에 쓰는 값)

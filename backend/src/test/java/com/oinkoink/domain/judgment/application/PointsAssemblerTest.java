@@ -12,6 +12,7 @@ import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition
 import com.oinkoink.domain.judgment.application.dto.response.LinkAction;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse.Points;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse.PointsItem;
+import com.oinkoink.domain.judgment.application.dto.response.RankingResponse.PointsTier;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
@@ -21,6 +22,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.PointItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.notice.application.NoticeTrackQuery.PointsRule;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -46,7 +48,7 @@ class PointsAssemblerTest {
         Track track = track(new com.oinkoink.domain.judgment.infrastructure.client.dto.Points(true,
             List.of(parentHouse, disabled, subscription), 2, null, true));
 
-        Points points = PointsAssembler.createPoints(track, REQUEST, DOC_LABELS);
+        Points points = PointsAssembler.createPoints(track, REQUEST, DOC_LABELS, Map.of());
 
         assertThat(points).isNotNull();
         assertThat(points.knownTotal()).isEqualTo(2);
@@ -55,7 +57,7 @@ class PointsAssemblerTest {
         assertThat(points.items()).extracting(PointsItem::itemId)
             .containsExactly("POINTS_PARENT_HOUSE", "POINTS_DISABLED_PARENT", "POINTS_SUBSCRIPTION");
         assertThat(points.items().getFirst()).isEqualTo(new PointsItem("POINTS_PARENT_HOUSE", "POINTS_PARENT_HOUSE",
-            "② 부모 무주택 2점", "SCORED", 2, 2, null, List.of(), List.of(), LinkAction.viewEvidence(), 1));
+            "② 부모 무주택 2점", "SCORED", 2, 2, null, List.of(), List.of(), LinkAction.viewEvidence(), 1, List.of(), null));
         // NOT_MET은 점수 0이 아니라 null(명세: SCORED일 때만 점수)
         assertThat(points.items().get(1).points()).isNull();
         assertThat(points.items().get(1).reasonCode()).isNull();
@@ -79,7 +81,7 @@ class PointsAssemblerTest {
         Track track = track(new com.oinkoink.domain.judgment.infrastructure.client.dto.Points(true,
             List.of(parentHouse), 0, 9, true));
 
-        Points points = PointsAssembler.createPoints(track, REQUEST, Map.of());
+        Points points = PointsAssembler.createPoints(track, REQUEST, Map.of(), Map.of());
 
         assertThat(points).isNotNull();
         assertThat(points.maxTotal()).isEqualTo(9);
@@ -107,7 +109,7 @@ class PointsAssemblerTest {
         JsonMapper mapper = JudgmentJsonMapper.create();
         var engine = mapper.readValue(json, com.oinkoink.domain.judgment.infrastructure.client.dto.Points.class);
 
-        Points points = PointsAssembler.createPoints(track(engine), REQUEST, DOC_LABELS);
+        Points points = PointsAssembler.createPoints(track(engine), REQUEST, DOC_LABELS, Map.of());
 
         assertThat(points).isNotNull();
         assertThat(points.knownTotal()).isEqualTo(2);
@@ -121,8 +123,8 @@ class PointsAssemblerTest {
         Track notApplicable = track(new com.oinkoink.domain.judgment.infrastructure.client.dto.Points(false,
             List.of(), null, null, null));
 
-        assertThat(PointsAssembler.createPoints(notApplicable, REQUEST, Map.of())).isNull();
-        assertThat(PointsAssembler.createPoints(track(null), REQUEST, Map.of())).isNull();
+        assertThat(PointsAssembler.createPoints(notApplicable, REQUEST, Map.of(), Map.of())).isNull();
+        assertThat(PointsAssembler.createPoints(track(null), REQUEST, Map.of(), Map.of())).isNull();
         assertThat(PointsAssembler.listProofDocIds(track(null))).isEmpty();
     }
 
@@ -136,6 +138,31 @@ class PointsAssemblerTest {
             List.of(first, second), 2, null, false));
 
         assertThat(PointsAssembler.listProofDocIds(track)).containsExactly("DR-1", "DR-2");
+    }
+
+    @Test
+    void tiersKeepRuleOrderAndSkipRulesOfOtherTracks() {
+        PointItem residence = new PointItem("POINTS_RESIDENCE", "배점기준 ①", 3, 3, "SCORED",
+            List.of("R-1", "R-2", "R-NONE"), List.of(), List.of(), null, List.of("C-1"), List.of());
+        PointItem prior = new PointItem("POINTS_PRIOR_CONTRACT", "배점기준 ⑦", null, 0, "UNDETERMINED",
+            List.of("R-3"), List.of(), List.of(), null, List.of("C-2"), List.of());
+        Track track = track(new com.oinkoink.domain.judgment.infrastructure.client.dto.Points(true,
+            List.of(residence, prior), 3, null, true));
+        Map<String, PointsRule> rules = Map.of(
+            "R-1", new PointsRule("R-1", "공주시 계속거주 1년 이상", 1, null),
+            "R-2", new PointsRule("R-2", "공주시 계속거주 5년 이상", 3, null),
+            "R-3", new PointsRule("R-3", "최근 1년 이내 계약 감점", -5, "배점기준 ⑦"),
+            "R-OTHER", new PointsRule("R-OTHER", "다른 경로 구간", 9, null));
+
+        Points points = PointsAssembler.createPoints(track, REQUEST, DOC_LABELS, rules);
+
+        assertThat(points.items().getFirst().tiers()).containsExactly(
+            new PointsTier("공주시 계속거주 1년 이상", 1), new PointsTier("공주시 계속거주 5년 이상", 3));
+        assertThat(points.items().getFirst().exclusiveGroup()).isNull();
+        assertThat(points.items().getLast().tiers()).containsExactly(new PointsTier("최근 1년 이내 계약 감점", -5));
+        assertThat(points.items().getLast().exclusiveGroup()).isEqualTo("배점기준 ⑦");
+        // 구간을 더해도 점수 칸은 엔진 값 그대로다
+        assertThat(points.items().getFirst().points()).isEqualTo(3);
     }
 
     private static Track track(com.oinkoink.domain.judgment.infrastructure.client.dto.Points points) {

@@ -9,9 +9,11 @@ import org.jspecify.annotations.Nullable;
 import com.oinkoink.domain.judgment.application.dto.response.LinkAction;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse.Points;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse.PointsItem;
+import com.oinkoink.domain.judgment.application.dto.response.RankingResponse.PointsTier;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.PointItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.notice.application.NoticeTrackQuery.PointsRule;
 
 /**
  * 판정 기록의 신청 구분 가점 → 명세 A4 {@code points}(-275). 문장은 만들지 않는다.
@@ -28,8 +30,10 @@ final class PointsAssembler {
      * 가점제가 없거나({@code applicable: false}) 엔진이 가점을 비웠으면(선정 방식 없음·지원 불가) null.
      *
      * @param docLabels 서류 요건 id → 공고 원문 이름
+     * @param pointsRules 규칙 id → 구간 재료. 없는 규칙은 구간에서 빠진다
      */
-    static @Nullable Points createPoints(Track track, JudgmentDetailRequest request, Map<String, String> docLabels) {
+    static @Nullable Points createPoints(Track track, JudgmentDetailRequest request, Map<String, String> docLabels,
+        Map<String, PointsRule> pointsRules) {
         var points = track.points();
         if (points == null || !points.applicable()) {
             return null;
@@ -40,19 +44,21 @@ final class PointsAssembler {
             points.totalKnown() == null ? 0 : points.totalKnown(),
             points.max(),
             (int) items.stream().filter(item -> UNDETERMINED.equals(item.state())).count(),
-            items.stream().map(item -> createItem(item, relations, docLabels)).toList());
+            items.stream().map(item -> createItem(item, relations, docLabels, pointsRules)).toList());
     }
 
     /**
      * 항목 id는 항목 코드다. 한 신청 구분에서 항목 코드는 하나라서다(순위별 규칙도 가점 기준 순위 하나만 남는다).
      */
     private static PointsItem createItem(PointItem item, Map<String, String> relations,
-        Map<String, String> docLabels) {
+        Map<String, String> docLabels, Map<String, PointsRule> pointsRules) {
         var missingFields = ConditionAssembler.splitMissingFields(orEmpty(item.missingFields()), relations)
             .stream()
             .distinct()
             .toList();
         boolean undetermined = UNDETERMINED.equals(item.state());
+        List<PointsRule> rules = orEmpty(item.ruleIds()).stream().map(pointsRules::get).filter(Objects::nonNull)
+            .toList();
         return new PointsItem(
             item.itemCode(),
             item.itemCode(),
@@ -64,7 +70,19 @@ final class PointsAssembler {
             missingFields,
             orEmpty(item.proofDocRequirementIds()).stream().map(docLabels::get).filter(Objects::nonNull).toList(),
             missingFields.isEmpty() ? LinkAction.viewEvidence() : LinkAction.input(),
-            orEmpty(item.evidenceClauseIds()).size());
+            orEmpty(item.evidenceClauseIds()).size(),
+            rules.stream().map(rule -> new PointsTier(rule.label(), rule.points())).distinct().toList(),
+            rules.stream().map(PointsRule::exclusiveGroup).filter(Objects::nonNull).findFirst().orElse(null));
+    }
+
+    static List<String> listRuleIds(Track track) {
+        if (track.points() == null) {
+            return List.of();
+        }
+        return orEmpty(track.points().items()).stream()
+            .flatMap(item -> orEmpty(item.ruleIds()).stream())
+            .distinct()
+            .toList();
     }
 
     static List<String> listProofDocIds(Track track) {
