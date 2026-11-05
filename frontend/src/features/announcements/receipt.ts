@@ -87,7 +87,7 @@ export function getNoticeBadges(notice: NoticeListItem, today: DateKey): NoticeB
 }
 
 /** 카드 지역 줄. 예: '서울 강서구 외 2곳', '전국'. 지역을 확인하지 못했으면 null */
-export function getRegionLine(notice: NoticeListItem): string | null {
+export function getRegionLine(notice: Pick<NoticeListItem, 'region'>): string | null {
   const { region } = notice;
   if (!region) {
     return null;
