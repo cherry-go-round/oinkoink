@@ -5,7 +5,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +19,8 @@ import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentResult;
+import com.oinkoink.domain.judgment.infrastructure.client.NoticeAnswers;
+import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeContext;
@@ -29,11 +30,8 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordR
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.TokenMember;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore;
-import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore.DevNoticeAnswers;
-import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore.DevProfile;
+import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery.CurrentNoticeVersion;
 
@@ -44,7 +42,8 @@ import com.oinkoink.domain.notice.application.NoticeTrackQuery.CurrentNoticeVers
  *     <li>A1 {@link #getAssessment}: 판정 API를 부르지 않는다. 재사용할 기록이 없으면 {@link AssessmentNotFoundException}</li>
  *     <li>A2 {@link #createAssessment}: 재사용할 기록이 있으면 그것을, 없으면 판정 API를 동기로 불러 JUDGED만 기록한다</li>
  * </ul>
- * 회원·프로필이 없으면 NOT_EVALUATED, 판정을 열지 않은 상품이면 NOT_SUPPORTED로 바로 답한다(-352).
+ * 회원이 없거나 온보딩을 마치지 않았으면 NOT_EVALUATED, 판정을 열지 않은 상품이면 NOT_SUPPORTED로 바로 답한다(-352, -402).
+ * 사람 스냅샷은 회원 저장 프로필(B1)에서 읽는다({@link MemberProfileSnapshotReader}).
  * 판정 API 호출 동안 DB 트랜잭션을 잡지 않는다.
  */
 @Service
@@ -53,11 +52,8 @@ public class NoticeAssessmentService {
     /** UPDATING일 때 다시 부를 간격(-352) */
     static final int RETRY_AFTER_SECONDS = 30;
 
-    // 개발용 프로필 파일 이름으로 쓰므로 경로 문자를 막는다(DevProfileStore)
-    private static final Pattern PROFILE_KEY = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
-
     private final NoticeTrackQuery noticeTrackQuery;
-    private final DevProfileStore profileStore;
+    private final MemberProfileSnapshotReader profileReader;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
     private final JudgmentTargetReader targetReader;
@@ -68,13 +64,13 @@ public class NoticeAssessmentService {
     /**
      * @param engineVersion 지금 판정 API가 쓰는 엔진 버전(Python {@code ENGINE_VERSION}과 같은 값). 재사용 판단에만 쓴다
      */
-    public NoticeAssessmentService(NoticeTrackQuery noticeTrackQuery, DevProfileStore profileStore,
+    public NoticeAssessmentService(NoticeTrackQuery noticeTrackQuery, MemberProfileSnapshotReader profileReader,
         JudgmentRequestFactory requestFactory, JudgmentClient judgmentClient, JudgmentTargetReader targetReader,
         AssessmentRecordRepository recordRepository, AssessmentRecordMapper recordMapper,
         ReuseKeyCalculator reuseKeyCalculator, Clock clock,
         @Value("${oinkoink.judgment.engine-version}") String engineVersion) {
         this.noticeTrackQuery = noticeTrackQuery;
-        this.profileStore = profileStore;
+        this.profileReader = profileReader;
         this.requestFactory = requestFactory;
         this.judgmentClient = judgmentClient;
         this.targetReader = targetReader;
@@ -146,16 +142,14 @@ public class NoticeAssessmentService {
 
     /**
      * 판정에 필요한 값을 모은다. 판정 전에 답이 정해지면(NOT_EVALUATED·NOT_SUPPORTED) {@link Answered}다.
+     * 회원이 없거나 온보딩을 마치지 않았으면 NOT_EVALUATED다(-402).
      */
     private Prepared prepare(long memberId, String noticeId) {
         CurrentNoticeVersion version = noticeTrackQuery.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeNotFoundException(noticeId));
-        Optional<TokenMember> tokenMember = targetReader.findMemberById(memberId);
-        Optional<DevProfile> profile = tokenMember
-            .map(TokenMember::kakaoSubject)
-            .filter(subject -> PROFILE_KEY.matcher(subject).matches())
-            .flatMap(profileStore::findProfile);
-        if (tokenMember.isEmpty() || profile.isEmpty()) {
+        Optional<JudgmentMember> member = targetReader.findMemberById(memberId);
+        Optional<ProfileSnapshot> profile = member.flatMap(found -> profileReader.findSnapshot(found.memberId()));
+        if (member.isEmpty() || profile.isEmpty()) {
             return new Answered(JudgmentStatus.NOT_EVALUATED);
         }
         JudgmentNoticeVersion notice = targetReader.findNoticeVersion(version.sourceNoticeVersionId())
@@ -163,26 +157,11 @@ public class NoticeAssessmentService {
         if (!notice.judgmentEnabled()) {
             return new Answered(JudgmentStatus.NOT_SUPPORTED);
         }
-        JudgmentMember member = tokenMember.get().member();
-        String myTrackId = targetReader.findMyTrackId(member.memberId(), version.noticeId()).orElse(null);
-        return new Ready(version, notice, member, myTrackId,
-            createRequest(profile.get(), member, version.sourceNoticeVersionId(), myTrackId));
-    }
-
-    /**
-     * 공고별 답은 개발용 프로필에서, 내 신청 구분은 지정 값(A6)이 있으면 그것을 쓴다.
-     */
-    private JudgmentDetailRequest createRequest(DevProfile profile, JudgmentMember member,
-        String sourceNoticeVersionId, @Nullable String myTrackId) {
-        DevNoticeAnswers answers = profile.findNoticeAnswers(sourceNoticeVersionId);
-        NoticeContext context = answers.toNoticeContext(sourceNoticeVersionId);
-        if (myTrackId != null) {
-            context = new NoticeContext(context.noticeVersionId(), myTrackId, context.applicationStatus(),
-                context.submittedDocStages(), context.pointsSelected(), context.selected(),
-                context.selfCheckAnswers());
-        }
-        return requestFactory.createDetailRequest(UUID.randomUUID().toString(),
-            AssessmentRecordReuse.createProfileSnapshot(profile, member), context, answers.toNoticeAnswers());
+        String myTrackId = targetReader.findMyTrackId(member.get().memberId(), version.noticeId()).orElse(null);
+        NoticeContext context = requestFactory.createNoticeContext(version.sourceNoticeVersionId(), myTrackId);
+        JudgmentDetailRequest request = requestFactory.createDetailRequest(UUID.randomUUID().toString(),
+            profile.get(), context, NoticeAnswers.empty());
+        return new Ready(version, notice, member.get(), myTrackId, request);
     }
 
     private Optional<AssessmentRecord> findReusableRecord(Ready target) {

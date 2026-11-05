@@ -1,6 +1,7 @@
 -- 판정 기록 테스트(-236) 픽스처. 테스트 트랜잭션 안에서 넣고 테스트가 끝나면 되돌린다.
 -- 제주 청년매입(-183 예시 01) 공고 하나에 버전 v1(NV-M08-1)·정정 v2(NV-M08-2), 각 버전의 공개된 규칙 차수 0,
--- 판정을 연 공급 유형 매핑, 회원 민수(kakao_subject = X-User-Id 'minsu', 입력 버전 7).
+-- 판정을 연 공급 유형 매핑, 회원 민수(kakao_subject 'minsu', 입력 버전 7)와 온보딩을 마치지 않은 회원 nobody.
+-- 민수의 프로필은 profile-fixture.sql이 넣는다.
 
 insert into housing.supply_type_mapping
     (supply_type_key, agency, legal_type, supply_type_name, display_type, supply_frame, judgment_enabled)
@@ -37,4 +38,5 @@ from housing.notice_version
 where source_notice_version_id in ('NV-M08-1', 'NV-M08-2');
 
 insert into housing.member (kakao_subject, input_version, sensitive_consent_version, sensitive_consented_at)
-values ('minsu', 7, 'test-v1', timestamptz '2026-10-20 09:00:00+09');
+values ('minsu', 7, 'test-v1', timestamptz '2026-10-20 09:00:00+09'),
+       ('nobody', 1, 'test-v1', timestamptz '2026-10-20 09:00:00+09');

@@ -29,7 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
 class PointsAssemblerTest {
 
     private static final JudgmentDetailRequest REQUEST = request(
-        new Member("M1", "PARENT", Map.of(), List.of()), new Member("M2", "PARENT", Map.of(), List.of()));
+        new Member("M1", "PARENT", Map.of(), List.of(), List.of()),
+        new Member("M2", "PARENT", Map.of(), List.of(), List.of()));
     private static final Map<String, String> DOC_LABELS = Map.of("DR-M08-04", "청약통장 순위(가입) 확인서");
 
     @Test
@@ -142,7 +143,8 @@ class PointsAssemblerTest {
     }
 
     private static JudgmentDetailRequest request(Member... members) {
-        Person person = new Person(7, Map.of(), List.of(), List.of(members), new History("NONE", List.of()));
+        Person person = new Person(7, Map.of(), List.of(), List.of(), List.of(members),
+            new History("NONE", List.of()));
         return new JudgmentDetailRequest("req-1", LocalDate.of(2026, 10, 2), "NV-1", null, null, List.of(),
             List.of(), Map.of(), Map.of(), person, null);
     }

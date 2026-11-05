@@ -18,5 +18,7 @@ public record Condition(
     String conflictGroup,
     List<String> evidenceClauseIds,
     List<String> missingFields,
+    // 모름 때문에 확인 필요(NEEDS_REVIEW, USER_UNKNOWN)가 된 칸(-414). 칸이 없던 기록은 null
+    List<String> unknownFields,
     Display display) {
 }

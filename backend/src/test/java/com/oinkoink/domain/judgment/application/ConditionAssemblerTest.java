@@ -37,7 +37,8 @@ class ConditionAssemblerTest {
     private static final LocalDate NOTICE_DATE = LocalDate.of(2026, 10, 2);
     private static final List<BaseDate> BASE_DATES = List.of(new BaseDate("NOTICE_DATE", NOTICE_DATE));
     private static final JudgmentDetailRequest REQUEST = request(
-        new Member("M1", "PARENT", Map.of(), List.of()), new Member("M2", "SPOUSE", Map.of(), List.of()));
+        new Member("M1", "PARENT", Map.of(), List.of(), List.of()),
+        new Member("M2", "SPOUSE", Map.of(), List.of(), List.of()));
 
     @Test
     void conditionCarriesCodesComparisonAndEvidenceCount() {
@@ -84,6 +85,15 @@ class ConditionAssemblerTest {
         assertThat(result.missingFields()).containsExactly(new MissingField("monthly_income", "PARENT"),
             new MissingField("monthly_income", null), new MissingField("X.car_value", null));
         assertThat(result.linkAction()).isEqualTo(LinkAction.input());
+    }
+
+    @Test
+    void spouseMadeByEngineReadsAsSpouse() {
+        // 배우자는 요청 members에 없고 엔진이 본인 칸 spouse_*로 만든다(-414 D3)
+        assertThat(ConditionAssembler.findRelations(REQUEST))
+            .containsEntry("M1", "PARENT")
+            .containsEntry("SPOUSE", "SPOUSE");
+        assertThat(ConditionAssembler.findRelations(null)).containsExactly(Map.entry("SPOUSE", "SPOUSE"));
     }
 
     @Test
@@ -139,7 +149,7 @@ class ConditionAssemblerTest {
         String mainReason, List<String> missingFields, Display display, String topicCode) {
         return new Condition(ruleId, topicCode, scopeUnit, null, stage, "REQUIRED", true, result,
             mainReason == null ? List.of() : List.of(mainReason), mainReason, List.of("INPUT_BASED"), null,
-            List.of("C-1", "C-2"), missingFields, display);
+            List.of("C-1", "C-2"), missingFields, null, display);
     }
 
     private static Track track(Condition... conditions) {
@@ -148,7 +158,8 @@ class ConditionAssemblerTest {
     }
 
     private static JudgmentDetailRequest request(Member... members) {
-        Person person = new Person(7, Map.of(), List.of(), List.of(members), new History("NONE", List.of()));
+        Person person = new Person(7, Map.of(), List.of(), List.of(), List.of(members),
+            new History("NONE", List.of()));
         return new JudgmentDetailRequest("req-1", NOTICE_DATE, "NV-1", null, null, List.of(), List.of(), Map.of(),
             Map.of(), person, null);
     }

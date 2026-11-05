@@ -87,6 +87,6 @@ class AssessmentEvidenceServiceTest {
 
     private static Condition condition(String ruleId, String stage, String... clauseIds) {
         return new Condition(ruleId, null, null, null, stage, null, true, "MET", List.of(), null, List.of(), null,
-            List.of(clauseIds), List.of(), null);
+            List.of(clauseIds), List.of(), null, null);
     }
 }

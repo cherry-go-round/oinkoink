@@ -10,7 +10,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
-import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Judged;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
@@ -21,7 +20,6 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator.ReuseKeySource;
-import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore.DevProfile;
 
 /**
  * 판정 기록 재사용·저장(-236). 기존 판정 조회({@link NoticeJudgmentService})와 A1·A2({@link NoticeAssessmentService})가
@@ -44,19 +42,6 @@ final class AssessmentRecordReuse {
         this.reuseKeyCalculator = reuseKeyCalculator;
         this.clock = clock;
         this.engineVersion = engineVersion;
-    }
-
-    /**
-     * 프로필 값은 개발용 프로필에서, 프로필 버전은 회원의 입력 버전에서 가져온다.
-     */
-    static ProfileSnapshot createProfileSnapshot(DevProfile profile, JudgmentMember member) {
-        ProfileSnapshot snapshot = profile.toProfileSnapshot();
-        return new ProfileSnapshot(
-            Math.toIntExact(member.inputVersion()),
-            snapshot.facts(),
-            snapshot.unknownFields(),
-            snapshot.members(),
-            snapshot.history());
     }
 
     /**

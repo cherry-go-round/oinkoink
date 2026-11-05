@@ -1,7 +1,7 @@
 -- 공고 판정 조회·실행(A1·A2, -355) 테스트 픽스처. 테스트 트랜잭션 안에서 넣고 테스트가 끝나면 되돌린다.
 -- 제주 청년매입 공고 N-A355 하나, 현재 버전 NV-A355-1, 규칙 차수 0(공개). 신청 구분 2개(청년 일반·대학생 우선),
--- 청년 일반에 공급 배정 2행(12호 + 11호). 판정을 연 공급 유형 매핑, 회원 민수(개발용 프로필 minsu)와
--- 프로필이 없는 회원 nobody. 추출 행은 공개한 차수에 넣을 수 없어(guard_extracted_row) 공개 전에 넣는다.
+-- 청년 일반에 공급 배정 2행(12호 + 11호). 판정을 연 공급 유형 매핑, 회원 민수(프로필은 profile-fixture.sql)와
+-- 온보딩을 마치지 않은 회원 nobody. 추출 행은 공개한 차수에 넣을 수 없어(guard_extracted_row) 공개 전에 넣는다.
 
 insert into housing.supply_type_mapping
     (supply_type_key, agency, legal_type, supply_type_name, display_type, supply_frame, judgment_enabled)

@@ -38,7 +38,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordM
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.DevProfileStore;
+import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -51,7 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Transactional
-@Sql("/judgment/assessment-fixture.sql")
+@Sql({"/judgment/assessment-fixture.sql", "/judgment/profile-fixture.sql"})
 class AssessmentConditionServiceTest {
 
     private static final String NOTICE = "N-A355";
@@ -66,6 +66,9 @@ class AssessmentConditionServiceTest {
 
     @Autowired
     private JudgmentTargetReader targetReader;
+
+    @Autowired
+    private MemberProfileSnapshotReader profileReader;
 
     @Autowired
     private AssessmentRecordRepository recordRepository;
@@ -85,7 +88,7 @@ class AssessmentConditionServiceTest {
     void setUp() throws IOException {
         JudgmentClient judgmentClient = mock(JudgmentClient.class);
         Clock clock = Clock.fixed(OCT_26, ZoneId.of("Asia/Seoul"));
-        assessmentService = new NoticeAssessmentService(noticeTrackQuery, new DevProfileStore(),
+        assessmentService = new NoticeAssessmentService(noticeTrackQuery, profileReader,
             new JudgmentRequestFactory(clock), judgmentClient, targetReader, recordRepository,
             new AssessmentRecordMapper(), new ReuseKeyCalculator(), clock, "0.1.0");
         when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.Success<>(readU4Response()));

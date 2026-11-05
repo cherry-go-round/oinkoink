@@ -19,6 +19,7 @@ import org.springframework.stereotype.Repository;
 
 import com.oinkoink.domain.member.domain.profile.AnswerState;
 import com.oinkoink.domain.member.domain.profile.ChildProfile;
+import com.oinkoink.domain.member.domain.profile.HouseholdPerson;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 import com.oinkoink.domain.member.domain.profile.ProfileCatalog;
 import com.oinkoink.domain.member.domain.profile.ProfileField;
@@ -31,6 +32,12 @@ import com.oinkoink.domain.member.domain.profile.ProfileValueType;
  */
 @Repository
 public class MemberProfileRepository {
+
+    /**
+     * {@code member_household_person}에서 사람마다 받는 칸과 자료형. 자녀 전용 칸(입양 등)은 세대원 행에서 비어 있다(DB CHECK).
+     * 카탈로그의 자녀·세대원 항목은 {@link ProfileCatalog}(본인 항목 명단)에 없어 여기서 정한다.
+     */
+    private static final Map<String, ProfileValueType> PERSON_COLUMNS = createPersonColumns();
 
     private final JdbcClient jdbcClient;
 
@@ -134,6 +141,38 @@ public class MemberProfileRepository {
             .optional();
     }
 
+    /**
+     * 자녀·세대원 행 전부(CHILD·MEMBER), 등록 순서. 사람마다 받는 칸({@link #PERSON_COLUMNS})의 값·상태를 담는다.
+     */
+    public List<HouseholdPerson> findHouseholdPersons(long memberId) {
+        return jdbcClient.sql("""
+                select * from housing.member_household_person
+                where member_id = :memberId
+                order by person_id
+                """)
+            .param("memberId", memberId)
+            .query((rs, rowNum) -> new HouseholdPerson(
+                rs.getLong("person_id"),
+                HouseholdPerson.Type.valueOf(rs.getString("person_type")),
+                rs.getString("relation"),
+                readPersonAnswers(rs)))
+            .list();
+    }
+
+    /** 판정 요청에 쓰는 회원 행 칼럼. 회원이 없으면 빈 결과다 */
+    public Optional<ProfileHeader> findProfileHeader(long memberId) {
+        return jdbcClient.sql("""
+                select profile_completed_at, input_version, history_awareness
+                from housing.member where member_id = :memberId
+                """)
+            .param("memberId", memberId)
+            .query((rs, rowNum) -> new ProfileHeader(
+                rs.getObject("profile_completed_at", OffsetDateTime.class),
+                rs.getLong("input_version"),
+                rs.getString("history_awareness")))
+            .optional();
+    }
+
     /** 온보딩 완료 시각을 처음 한 번만 기록한다. 이미 완료했으면 바꾸지 않는다 */
     public void saveOnboardingCompleted(long memberId) {
         jdbcClient.sql("""
@@ -153,6 +192,18 @@ public class MemberProfileRepository {
             answers.put(field.key(), new ProfileAnswer(state, value, asOf));
         }
         return answers;
+    }
+
+    private static Map<String, ProfileAnswer> readPersonAnswers(ResultSet rs) throws SQLException {
+        Map<String, ProfileAnswer> answers = new LinkedHashMap<>();
+        for (Map.Entry<String, ProfileValueType> column : PERSON_COLUMNS.entrySet()) {
+            AnswerState state = AnswerState.valueOf(rs.getString(column.getKey() + "_state"));
+            Object value = column.getValue() == ProfileValueType.DATE
+                ? rs.getObject(column.getKey(), LocalDate.class)
+                : rs.getObject(column.getKey(), Boolean.class);
+            answers.put(column.getKey(), new ProfileAnswer(state, value, null));
+        }
+        return Collections.unmodifiableMap(answers);
     }
 
     private @Nullable Object readValue(ResultSet rs, ProfileField field) throws SQLException {
@@ -180,6 +231,17 @@ public class MemberProfileRepository {
             counts.put(entry.getKey(), count);
         }
         return Collections.unmodifiableMap(counts);
+    }
+
+    private static Map<String, ProfileValueType> createPersonColumns() {
+        Map<String, ProfileValueType> columns = new LinkedHashMap<>();
+        columns.put("birth_date", ProfileValueType.DATE);
+        columns.put("is_resident_together", ProfileValueType.BOOLEAN);
+        columns.put("is_adopted", ProfileValueType.BOOLEAN);
+        columns.put("adoption_date", ProfileValueType.DATE);
+        columns.put("is_from_previous_marriage", ProfileValueType.BOOLEAN);
+        columns.put("is_legitimated_out_of_wedlock", ProfileValueType.BOOLEAN);
+        return Collections.unmodifiableMap(columns);
     }
 
     private static List<String> readTexts(Array array) throws SQLException {
@@ -242,6 +304,16 @@ public class MemberProfileRepository {
      * @param updatedAt 프로필 마지막 수정 시각
      */
     public record ProfileStatus(@Nullable OffsetDateTime completedAt, @Nullable OffsetDateTime updatedAt) {
+    }
+
+    /**
+     * 판정 요청에 쓰는 회원 행 칼럼.
+     *
+     * @param completedAt 온보딩 완료 시각. 미완료면 null
+     * @param inputVersion 회원 입력 버전. 판정 요청의 프로필 버전이다
+     * @param historyAwareness 과거 당첨·계약 이력 인지(NOT_SET·NONE·UNKNOWN·HAS_HISTORY)
+     */
+    public record ProfileHeader(@Nullable OffsetDateTime completedAt, long inputVersion, String historyAwareness) {
     }
 
     private record SqlValue(@Nullable Object value, int sqlType) {

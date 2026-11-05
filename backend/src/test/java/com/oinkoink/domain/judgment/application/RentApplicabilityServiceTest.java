@@ -47,7 +47,8 @@ class RentApplicabilityServiceTest {
                 new Applies("RENT_CONDITION", "RC-2", "UNKNOWN", List.of("M1.monthly_income", "car_value")),
                 new Applies("SCHEDULE_ITEM", "SI-1", "FALSE", List.of())),
             null));
-        when(mapper.readRequest(record)).thenReturn(request(new Member("M1", "PARENT", Map.of(), List.of())));
+        when(mapper.readRequest(record))
+            .thenReturn(request(new Member("M1", "PARENT", Map.of(), List.of(), List.of())));
 
         Map<String, RentApplicability> result = service.findRentApplicability(7L, 10L, 0);
 
@@ -94,7 +95,8 @@ class RentApplicabilityServiceTest {
     }
 
     private static JudgmentDetailRequest request(Member... members) {
-        Person person = new Person(7, Map.of(), List.of(), List.of(members), new History("NONE", List.of()));
+        Person person = new Person(7, Map.of(), List.of(), List.of(), List.of(members),
+            new History("NONE", List.of()));
         return new JudgmentDetailRequest("req-1", LocalDate.of(2026, 10, 2), "NV-1", null, null, List.of(),
             List.of(), Map.of(), Map.of(), person, null);
     }
