@@ -13,7 +13,6 @@ import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 
@@ -45,6 +44,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordR
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
+import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 import tools.jackson.databind.JsonNode;
@@ -408,7 +408,7 @@ class NoticeJudgmentRecordTest {
     }
 
     private NoticeJudgmentService serviceAt(Instant instant) {
-        Clock clock = Clock.fixed(instant, ZoneId.of("Asia/Seoul"));
+        Clock clock = TestClocks.fixedAt(instant);
         return new NoticeJudgmentService(profileReader, new JudgmentRequestFactory(clock), judgmentClient,
             targetReader, recordRepository, new AssessmentRecordMapper(), new ReuseKeyCalculator(), clock, "0.1.0");
     }

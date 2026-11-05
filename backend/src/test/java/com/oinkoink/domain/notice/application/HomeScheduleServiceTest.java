@@ -6,7 +6,6 @@ import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
@@ -20,6 +19,7 @@ import com.oinkoink.domain.housingapplication.application.ActiveApplicationNotic
 import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
 import com.oinkoink.domain.notice.infrastructure.NoticeCandidate;
 import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
+import com.oinkoink.support.TestClocks;
 
 class HomeScheduleServiceTest {
     private static final LocalDate DAY = LocalDate.of(2026, 11, 3);
@@ -43,7 +43,7 @@ class HomeScheduleServiceTest {
         var second = new ScheduleItem("s2", "DOC_SUBMIT", null, null, "FIXED", DAY.minusDays(1),
             null, null, null, "서류");
         when(query.findSchedule(20, 3)).thenReturn(List.of(first, second, first));
-        var service = new HomeScheduleService(reader, query, applications, Clock.systemUTC());
+        var service = new HomeScheduleService(reader, query, applications, TestClocks.DEFAULT);
         var result = service.findSchedules(7, DAY.minusDays(1), DAY, List.of());
         assertThat(result.events()).hasSize(2).extracting(HomeScheduleResponse.Event::date)
             .containsExactly(DAY.minusDays(1), DAY);
@@ -87,7 +87,7 @@ class HomeScheduleServiceTest {
         when(reader.findNotices(NoticeSearchQuery.empty())).thenReturn(List.of());
         when(applications.findNoticeIds(7)).thenReturn(Set.of());
         var service = new HomeScheduleService(reader, mock(NoticeQuery.class), applications,
-            Clock.fixed(DAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+            TestClocks.DEFAULT);
         var result = service.findSchedules(7, DAY, DAY.plusDays(30), List.of());
         assertThat(result.events()).isEmpty();
         assertThat(result.asOf().getOffset()).isEqualTo(ZoneOffset.ofHours(9));

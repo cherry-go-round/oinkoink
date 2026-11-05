@@ -39,6 +39,7 @@ import com.oinkoink.domain.member.infrastructure.persistence.MemberRepository;
 import com.oinkoink.domain.member.infrastructure.persistence.RefreshTokenRepository;
 import com.oinkoink.global.security.JwtProperties;
 import com.oinkoink.global.security.JwtProvider;
+import com.oinkoink.support.TestClocks;
 
 import io.jsonwebtoken.JwtException;
 
@@ -60,8 +61,9 @@ class AuthServiceTest {
 
     private final AuthService authService = new AuthService(
         memberRepository, refreshTokenRepository, memberSignupWriter, kakaoAuthClient, jwtProvider, jwtProperties,
-        passwordEncoder);
+        passwordEncoder, TestClocks.DEFAULT);
 
+    private static final OffsetDateTime NOW = OffsetDateTime.now(TestClocks.DEFAULT);
     private static final List<String> ALL_TERM_IDS = List.of("service", "privacy", "sensitive");
 
     @Test
@@ -109,7 +111,7 @@ class AuthServiceTest {
 
     @Test
     void refreshRotatesTokenAndRevokesOld() {
-        RefreshToken current = new RefreshToken(7L, "hash", "device-1", OffsetDateTime.now().plusDays(10));
+        RefreshToken current = new RefreshToken(7L, "hash", "device-1", NOW.plusDays(10));
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(current));
         when(jwtProvider.issueAccessToken(7L)).thenReturn("new-access");
 
@@ -127,8 +129,8 @@ class AuthServiceTest {
 
     @Test
     void refreshWithRevokedTokenFails() {
-        RefreshToken revoked = new RefreshToken(7L, "hash", null, OffsetDateTime.now().plusDays(10));
-        revoked.revoke(OffsetDateTime.now());
+        RefreshToken revoked = new RefreshToken(7L, "hash", null, NOW.plusDays(10));
+        revoked.revoke(NOW);
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(revoked));
 
         assertThatThrownBy(() -> authService.refresh(new TokenRefreshRequest("raw-refresh")))
@@ -138,7 +140,7 @@ class AuthServiceTest {
 
     @Test
     void refreshWithExpiredTokenFails() {
-        RefreshToken expired = new RefreshToken(7L, "hash", null, OffsetDateTime.now().minusDays(1));
+        RefreshToken expired = new RefreshToken(7L, "hash", null, NOW.minusDays(1));
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(expired));
 
         assertThatThrownBy(() -> authService.refresh(new TokenRefreshRequest("raw-refresh")))
@@ -155,7 +157,7 @@ class AuthServiceTest {
 
     @Test
     void logoutRevokesPresentedToken() {
-        RefreshToken token = new RefreshToken(7L, "hash", null, OffsetDateTime.now().plusDays(10));
+        RefreshToken token = new RefreshToken(7L, "hash", null, NOW.plusDays(10));
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
 
         authService.logout(new LogoutRequest("raw-refresh"));

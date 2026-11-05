@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneId;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +44,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.notice.application.NoticeTrackQuery;
+import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -91,7 +91,7 @@ class NoticeAssessmentServiceTest {
     @BeforeEach
     void setUp() {
         judgmentClient = mock(JudgmentClient.class);
-        Clock clock = Clock.fixed(OCT_26, ZoneId.of("Asia/Seoul"));
+        Clock clock = TestClocks.fixedAt(OCT_26);
         service = new NoticeAssessmentService(noticeTrackQuery, profileReader,
             new JudgmentRequestFactory(clock), judgmentClient, targetReader, recordRepository,
             new AssessmentRecordMapper(), new ReuseKeyCalculator(), clock, "0.1.0");

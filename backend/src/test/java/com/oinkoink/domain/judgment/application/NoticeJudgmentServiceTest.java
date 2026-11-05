@@ -15,7 +15,6 @@ import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,6 +58,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
+import com.oinkoink.support.TestClocks;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -81,7 +81,7 @@ class NoticeJudgmentServiceTest {
         Set.of("marriage_date"),
         List.of(new Member("31", "CHILD", Map.of("birth_date", LocalDate.of(2025, 3, 1)), List.of(), List.of())),
         new History("NOT_SET", List.of()));
-    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-30T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+    private static final Clock CLOCK = TestClocks.fixedAt(Instant.parse("2026-10-30T03:00:00Z"));
 
     private final JsonMapper mapper = JudgmentJsonMapper.create();
     private JudgmentClient judgmentClient;

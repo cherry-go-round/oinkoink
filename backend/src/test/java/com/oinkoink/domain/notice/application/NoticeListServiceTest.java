@@ -10,11 +10,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -37,13 +35,14 @@ import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.RegionCoverage;
 import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.SupplyClassification;
 import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
 import com.oinkoink.domain.notice.presentation.NoticeSearchRequest;
+import com.oinkoink.support.TestClocks;
 
 class NoticeListServiceTest {
 
     private final NoticeListReader reader = mock(NoticeListReader.class);
     private final NoticeJudgmentService judgments = mock(NoticeJudgmentService.class);
     private final NoticeListService service = new NoticeListService(reader, judgments,
-        Clock.fixed(Instant.parse("2026-11-02T03:00:00Z"), ZoneId.of("Asia/Seoul")));
+        TestClocks.fixedAt(Instant.parse("2026-11-02T03:00:00Z")));
 
     @Test
     void pagesTwentyAndFetchesOnlyOneBatchForVisibleCards() {

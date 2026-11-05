@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.EnumSet;
@@ -55,11 +56,12 @@ public class AuthService {
     private final JwtProvider jwtProvider;
     private final JwtProperties jwtProperties;
     private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthService(MemberRepository memberRepository, RefreshTokenRepository refreshTokenRepository,
         MemberSignupWriter memberSignupWriter, KakaoAuthClient kakaoAuthClient, JwtProvider jwtProvider,
-        JwtProperties jwtProperties, PasswordEncoder passwordEncoder) {
+        JwtProperties jwtProperties, PasswordEncoder passwordEncoder, Clock clock) {
         this.memberRepository = memberRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.memberSignupWriter = memberSignupWriter;
@@ -67,6 +69,7 @@ public class AuthService {
         this.jwtProvider = jwtProvider;
         this.jwtProperties = jwtProperties;
         this.passwordEncoder = passwordEncoder;
+        this.clock = clock;
     }
 
     /**
@@ -125,7 +128,7 @@ public class AuthService {
      */
     @Transactional
     public TokenResponse refresh(TokenRefreshRequest request) {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(clock);
         RefreshToken current = refreshTokenRepository.findByTokenHash(hash(request.refreshToken()))
             .filter(token -> token.isActive(now))
             .orElseThrow(InvalidRefreshTokenException::new);
@@ -140,7 +143,7 @@ public class AuthService {
     @Transactional
     public void logout(LogoutRequest request) {
         refreshTokenRepository.findByTokenHash(hash(request.refreshToken()))
-            .ifPresent(token -> token.revoke(OffsetDateTime.now()));
+            .ifPresent(token -> token.revoke(OffsetDateTime.now(clock)));
     }
 
     private String fetchKakaoSubject(KakaoLoginRequest request) {
@@ -172,7 +175,7 @@ public class AuthService {
 
     private Member createMember(String kakaoSubject, Set<TermType> agreedTerms) {
         try {
-            return memberSignupWriter.createMember(kakaoSubject, agreedTerms, OffsetDateTime.now());
+            return memberSignupWriter.createMember(kakaoSubject, agreedTerms, OffsetDateTime.now(clock));
         } catch (DataIntegrityViolationException exception) {
             // 같은 카카오 계정의 다른 가입 요청이 먼저 저장했다. 그 회원으로 이어 간다
             return memberRepository.findByKakaoSubject(kakaoSubject).orElseThrow(() -> exception);
@@ -189,7 +192,7 @@ public class AuthService {
         byte[] raw = new byte[REFRESH_TOKEN_BYTES];
         secureRandom.nextBytes(raw);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
-        OffsetDateTime expiresAt = OffsetDateTime.now().plus(jwtProperties.refreshTokenTtl());
+        OffsetDateTime expiresAt = OffsetDateTime.now(clock).plus(jwtProperties.refreshTokenTtl());
         refreshTokenRepository.save(new RefreshToken(memberId, hash(token), deviceId, expiresAt));
         return token;
     }

@@ -42,8 +42,8 @@ public class SecurityConfig {
     };
 
     @Bean
-    JwtProvider jwtProvider(JwtProperties properties) {
-        return new JwtProvider(properties, Clock.systemUTC());
+    JwtProvider jwtProvider(JwtProperties properties, Clock clock) {
+        return new JwtProvider(properties, clock);
     }
 
     /** 아이디·비밀번호 로그인(-399)의 비밀번호 해시 확인. 테스트 계정 해시는 BCrypt로 넣었다 */

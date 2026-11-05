@@ -26,8 +26,8 @@ public class NoticeBatchSchedulerConfig {
     }
 
     @Bean
-    NoticeBatchScheduler noticeBatchScheduler(NoticeBatchClient noticeBatchClient) {
-        return new NoticeBatchScheduler(noticeBatchClient, Clock.system(NoticeBatchScheduler.ZONE));
+    NoticeBatchScheduler noticeBatchScheduler(NoticeBatchClient noticeBatchClient, Clock clock) {
+        return new NoticeBatchScheduler(noticeBatchClient, clock);
     }
 
 }

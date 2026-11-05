@@ -12,6 +12,8 @@
 | `error/ApiError`, `InputError`, `ErrorCode` | 공개 오류 본문·입력 검증 사유·기술 오류 코드 |
 | `error/GlobalExceptionHandler` | Spring MVC 상태·헤더를 보존하는 기술 예외 처리와 예상하지 못한 오류 처리 |
 | `error/ApiErrorLogger` | HTTP 예외의 최종 로그. 4xx INFO·5xx ERROR, 라우트 패턴과 코드 기록 |
+| `config/ClockConfig` | 애플리케이션 전체가 쓰는 KST `Clock` 빈 |
+| `util/TimeZones` | 기준 시간대 상수 `KST`, 애너테이션용 `KST_ID` |
 
 업무 예외의 코드·변환은 업무 모듈의 presentation advice에 둔다. global에서 업무 모듈을 import하지 않는다. 응답 계약과 로그 정책은 [백엔드 README](../../../../../../README.md#공통-api-응답예외-처리), 결정 배경은 [ADR 0002](../../../../../../docs/adr/0002-common-api-response-and-errors.md)를 참고한다.
 

@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -48,7 +47,6 @@ import com.oinkoink.domain.notice.application.RentConditionsResponse.Units;
 @Service
 public class NoticeDetailService {
 
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm");
     private static final String SEARCH = "SEARCH";
     private static final String UNIT = "UNIT";
@@ -75,7 +73,7 @@ public class NoticeDetailService {
      */
     public NoticeSummaryResponse getSummary(String noticeId) {
         NoticeVersion version = findCurrentVersion(noticeId);
-        OffsetDateTime asOf = OffsetDateTime.now(clock.withZone(SEOUL));
+        OffsetDateTime asOf = OffsetDateTime.now(clock);
         Card card = noticeListService.findCard(noticeId, asOf.toLocalDateTime())
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         return new NoticeSummaryResponse(
@@ -103,7 +101,7 @@ public class NoticeDetailService {
      */
     public NoticeCardResponse getNoticeCard(String noticeId) {
         NoticeVersion version = findCurrentVersion(noticeId);
-        Card card = noticeListService.findCard(noticeId, OffsetDateTime.now(clock.withZone(SEOUL)).toLocalDateTime())
+        Card card = noticeListService.findCard(noticeId, OffsetDateTime.now(clock).toLocalDateTime())
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         return new NoticeCardResponse(
             noticeId,
@@ -147,7 +145,7 @@ public class NoticeDetailService {
      */
     public ScheduleResponse getSchedule(String noticeId, @Nullable String trackId) {
         NoticeVersion version = findCurrentVersion(noticeId);
-        OffsetDateTime asOf = OffsetDateTime.now(clock.withZone(SEOUL));
+        OffsetDateTime asOf = OffsetDateTime.now(clock);
         Integer revision = version.ruleRevision();
         if (revision == null) {
             return new ScheduleResponse(asOf, noticeId, List.of());

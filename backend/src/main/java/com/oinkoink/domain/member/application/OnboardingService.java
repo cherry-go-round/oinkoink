@@ -54,7 +54,7 @@ public class OnboardingService {
      */
     @Transactional
     public ProfileResponse saveOnboardingStep(long memberId, int step, OnboardingStepRequest request) {
-        LocalDate today = LocalDate.now(clock.withZone(ProfileQueryService.KST));
+        LocalDate today = LocalDate.now(clock);
         OnboardingProfile before = findOnboardingProfile(memberId);
         Map<String, ProfileAnswer> input = ProfileAnswerInputs.toAnswers(catalog, request.answers());
         OnboardingProfile after = before.applyStep(step, input, toChildren(request.children(), today), today);
