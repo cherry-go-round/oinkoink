@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -62,7 +63,22 @@ import {
   getTrackSummary,
 } from '../labels';
 import type { MockAnalysisScenarioKey } from '../mocks';
+import { findVisibleSection, type SectionTops } from '../sectionScroll';
 import type { LinkAction } from '../types';
+
+/** 탭으로 영역에 갔을 때 영역 시작과 위에 붙은 탭 사이 간격. */
+const SECTION_SCROLL_GAP = spacing[16];
+/** 고정 유형 바(위아래 8px + 변경 버튼 한 줄)를 아직 재지 못했을 때 쓰는 높이. */
+const STICKY_BAR_ESTIMATED_HEIGHT = 52;
+/** 탭으로 이동할 때 목표 위치에 '도착했다'고 보는 오차(px). */
+const ARRIVAL_TOLERANCE = 2;
+
+/** 누른 탭과 그 영역으로 가는 스크롤 목표. arrivedY는 도착한 위치(도착 전 null). */
+interface PressedTab {
+  tab: DetailTabKey;
+  targetY: number;
+  arrivedY: number | null;
+}
 
 interface AnnouncementDetailScreenProps {
   noticeId: string;
@@ -70,11 +86,20 @@ interface AnnouncementDetailScreenProps {
 
 /**
  * 공고 상세(02). Figma '06 최종 Wireframes' 섹션 `721:755`의 확정 화면.
- * 순서: 공고 요약 → 히어로 카드 → 탭 → 「내 분석」(신청 유형 → 선정 과정).
+ * 순서: 공고 요약 → 히어로 카드 → 탭 → 「내 분석」 → 주택 → 일정·서류 → 공고 정보.
+ * 네 영역을 한 스크롤에 이어 붙이고, 탭은 그 영역으로 가는 바로가기다(S15P31A303-463).
  */
 export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenProps) {
   const insets = useSafeAreaInsets();
-  const [activeTab, setActiveTab] = useState<DetailTabKey>('analysis');
+  const scrollRef = useRef<ScrollView>(null);
+  // 마지막 스크롤 위치. 탭을 누를 때 미끄러지던 스크롤을 그 자리에서 멈추는 데 쓴다.
+  const lastScrollYRef = useRef(0);
+  // 스크롤 위치로 고른 영역. 탭을 누르면 그 영역에 도착한 뒤 다시 움직일 때까지 누른 탭을 선택 상태로 둔다
+  // (마지막 영역이 짧아 맨 위까지 못 올라와도 누른 탭이 보이게).
+  const [visibleSection, setVisibleSection] = useState<DetailTabKey>('analysis');
+  const [pressedTab, setPressedTab] = useState<PressedTab | null>(null);
+  const activeTab = pressedTab?.tab ?? visibleSection;
+  const [sectionTops, setSectionTops] = useState<SectionTops>({});
   const [scenario, setScenario] = useState<MockAnalysisScenarioKey>('ready');
   const detail = useAnnouncementDetail(noticeId, scenario);
   const { summary, analysis, selectedTrack } = detail;
@@ -114,15 +139,92 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
   const [tabBodyTop, setTabBodyTop] = useState(0);
   const [trackCardBottom, setTrackCardBottom] = useState(0);
   const [isStickyBarVisible, setIsStickyBarVisible] = useState(false);
+  // 제자리 탭의 위치. 스크롤이 이 위치를 지나면 화면 위에 고정 탭을 띄운다.
+  const [tabsTop, setTabsTop] = useState(0);
+  const [isTabsStuck, setIsTabsStuck] = useState(false);
+  // 고정 유형 바 높이. 한 번 뜬 뒤 잰 값을 쓰고, 그 전에는 어림값을 쓴다.
+  const [stickyBarHeight, setStickyBarHeight] = useState(STICKY_BAR_ESTIMATED_HEIGHT);
+  const hasStickyBar = analysis?.assessmentState === 'JUDGED' && selectedTrack !== null;
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    const scrollY = event.nativeEvent.contentOffset.y;
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const scrollY = contentOffset.y;
+    lastScrollYRef.current = scrollY;
+    const isPastTabs = tabsTop > 0 && scrollY >= tabsTop;
+    if (isPastTabs !== isTabsStuck) {
+      setIsTabsStuck(isPastTabs);
+    }
     const isPastCard =
       trackCardBottom > 0 && scrollY + sizes.detailTabHeight > tabBodyTop + trackCardBottom;
     if (isPastCard !== isStickyBarVisible) {
       setIsStickyBarVisible(isPastCard);
     }
+    // 위에 붙은 탭 바로 아래를 기준선으로, 그 선을 지난 영역을 지금 보이는 영역으로 본다.
+    // 영역 위치는 tabBody 기준이라 기준선도 tabBody 기준으로 바꾼다.
+    const isAtBottom = scrollY + layoutMeasurement.height >= contentSize.height - 1;
+    const nextSection = findVisibleSection(
+      sectionTops,
+      scrollY +
+        sizes.detailTabHeight +
+        (isPastCard && hasStickyBar ? stickyBarHeight : 0) +
+        SECTION_SCROLL_GAP +
+        spacing[8] -
+        tabBodyTop,
+      isAtBottom,
+    );
+    if (nextSection !== visibleSection) {
+      setVisibleSection(nextSection);
+    }
+    updatePressedTab(scrollY, isAtBottom);
+  }
+
+  // 누른 탭 유지: 목표 위치(또는 맨 아래)에 도착하면 그 위치를 적어 두고, 거기서 움직이면 풀어 준다.
+  // 손으로 끌기(onScrollBeginDrag)가 없는 웹 휠 스크롤에서도 풀리게 하려는 것이다.
+  function updatePressedTab(scrollY: number, isAtBottom: boolean) {
+    if (pressedTab === null) {
+      return;
+    }
+    if (pressedTab.arrivedY === null) {
+      if (Math.abs(scrollY - pressedTab.targetY) <= ARRIVAL_TOLERANCE || isAtBottom) {
+        setPressedTab({ ...pressedTab, arrivedY: scrollY });
+      }
+    } else if (Math.abs(scrollY - pressedTab.arrivedY) > ARRIVAL_TOLERANCE) {
+      setPressedTab(null);
+    }
+  }
+
+  // 영역 시작 위치는 영역들을 감싼 칸(tabBody) 기준이라 스크롤 안 위치로 바꿔 둔다.
+  function handleSectionLayout(section: DetailTabKey, event: LayoutChangeEvent) {
+    const top = event.nativeEvent.layout.y;
+    setSectionTops((previous) =>
+      previous[section] === top ? previous : { ...previous, [section]: top },
+    );
+  }
+
+  // 탭 = 영역 바로가기. 영역 시작이 위에 붙은 탭 바로 아래에 오도록 스크롤한다.
+  function handleTabPress(tab: DetailTabKey) {
+    const top = sectionTops[tab];
+    if (top === undefined) {
+      return;
+    }
+    // 영역 제목이 탭에 붙지 않도록 탭 아래로 조금(16px) 띄운다.
+    // 내 분석 아래 영역에 도착하면 고정 유형 바도 떠 있으므로 그 높이만큼 더 띄운다.
+    const headerHeight =
+      sizes.detailTabHeight + (tab !== 'analysis' && hasStickyBar ? stickyBarHeight : 0);
+    const targetY = Math.max(0, tabBodyTop + top - headerHeight - SECTION_SCROLL_GAP);
+    setPressedTab({ tab, targetY, arrivedY: null });
+    // 스크롤이 아직 미끄러지는 중이면(안드로이드 관성) 이동 명령이 남은 관성에 덮여 제자리에 남는다.
+    // 지금 위치로 한 번 멈춘 뒤 다음 프레임에 목표로 움직인다.
+    scrollRef.current?.scrollTo({ y: lastScrollYRef.current, animated: false });
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: targetY, animated: true });
+    });
+  }
+
+  // 손으로 다시 끌기 시작하면 스크롤 위치로 탭을 고른다.
+  function handleScrollBeginDrag() {
+    setPressedTab(null);
   }
 
   function handleBackPress() {
@@ -396,44 +498,67 @@ export function AnnouncementDetailScreen({ noticeId }: AnnouncementDetailScreenP
           onRetryPress={handleSummaryRetryPress}
         />
       ) : (
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          stickyHeaderIndices={[3]}
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-        >
-          <AnnouncementSummarySection summary={summary} />
-          {/* 판정이 없어도 자리를 둬서 고정 탭(stickyHeaderIndices 3)의 순서를 지킨다. */}
-          <View>{analysis ? <AnalysisHeroCard copy={getHeroCopy(analysis)} /> : null}</View>
-          <View style={styles.switcher}>
-            <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={setScenario} />
-            {scenario === 'allQuestions' ? (
-              <MockQuestionGroupSwitcher onGroupPress={questionSheet.openQuestions} />
-            ) : null}
-          </View>
-          <View style={styles.tabs}>
-            <DetailTabs activeTab={activeTab} onTabChange={setActiveTab} />
-            {activeTab === 'analysis' && isAnalysisReady && isStickyBarVisible && selectedTrack ? (
-              <StickyTrackBar
-                trackName={getTrackName(selectedTrack)}
-                shortResult={shortResult}
-                onChangePress={detail.openChangeSheet}
-              />
-            ) : null}
-          </View>
-          <View
-            style={styles.tabBody}
-            onLayout={(event) => setTabBodyTop(event.nativeEvent.layout.y)}
+        <View style={styles.scrollArea}>
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={styles.scrollContent}
+            onScroll={handleScroll}
+            onScrollBeginDrag={handleScrollBeginDrag}
+            scrollEventThrottle={16}
           >
-            {activeTab === 'analysis'
-              ? analysisTabContent
-              : activeTab === 'notice'
-                ? noticeTabContent
-                : activeTab === 'schedule'
-                  ? scheduleTabContent
-                  : housingTabContent}
-          </View>
-        </ScrollView>
+            <AnnouncementSummarySection summary={summary} />
+            <View>{analysis ? <AnalysisHeroCard copy={getHeroCopy(analysis)} /> : null}</View>
+            <View style={styles.switcher}>
+              <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={setScenario} />
+              {scenario === 'allQuestions' ? (
+                <MockQuestionGroupSwitcher onGroupPress={questionSheet.openQuestions} />
+              ) : null}
+            </View>
+            {/* 제자리 탭. 스크롤이 이 위치를 지나면 아래 고정 탭이 화면 위에 대신 뜬다. */}
+            <View style={styles.tabs} onLayout={(event) => setTabsTop(event.nativeEvent.layout.y)}>
+              <DetailTabs activeTab={activeTab} onTabChange={handleTabPress} />
+            </View>
+            <View
+              style={styles.tabBody}
+              onLayout={(event) => setTabBodyTop(event.nativeEvent.layout.y)}
+            >
+              <View onLayout={(event) => handleSectionLayout('analysis', event)}>
+                {analysisTabContent}
+              </View>
+              <View style={styles.sectionDivider} />
+              <View onLayout={(event) => handleSectionLayout('houses', event)}>
+                {housingTabContent}
+              </View>
+              <View style={styles.sectionDivider} />
+              <View onLayout={(event) => handleSectionLayout('schedule', event)}>
+                {scheduleTabContent}
+              </View>
+              <View style={styles.sectionDivider} />
+              <View onLayout={(event) => handleSectionLayout('notice', event)}>
+                {noticeTabContent}
+              </View>
+            </View>
+          </ScrollView>
+          {/*
+          고정 탭은 스크롤 밖에 따로 띄운다. 스크롤 안(stickyHeaderIndices)에 두면 안드로이드에서
+          스크롤이 미끄러지는 동안 탭 터치를 스크롤이 '멈추기'로 가져가 탭이 눌리지 않는다.
+        */}
+          {isTabsStuck ? (
+            <View style={styles.stuckHeader}>
+              <DetailTabs activeTab={activeTab} onTabChange={handleTabPress} />
+              {/* 주택·일정도 고른 신청 유형 기준이라, 신청 유형 카드를 지나면 아래 영역에서도 계속 띄운다. */}
+              {isAnalysisReady && isStickyBarVisible && selectedTrack ? (
+                <View onLayout={(event) => setStickyBarHeight(event.nativeEvent.layout.height)}>
+                  <StickyTrackBar
+                    trackName={getTrackName(selectedTrack)}
+                    shortResult={shortResult}
+                    onChangePress={detail.openChangeSheet}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
       )}
 
       {summary ? (
@@ -566,12 +691,30 @@ const styles = StyleSheet.create({
     marginBottom: spacing[16],
     gap: spacing[8],
   },
+  scrollArea: {
+    flex: 1,
+  },
   tabs: {
+    backgroundColor: colors.surface,
+  },
+  // 스크롤 위에 겹쳐 띄우는 고정 탭(+ 신청 유형 바).
+  stuckHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     backgroundColor: colors.surface,
   },
   tabBody: {
     paddingHorizontal: spacing[20],
     paddingTop: spacing[24],
+  },
+  // 영역 사이 8px 회색 띠. 좌우 여백까지 꽉 채운다.
+  sectionDivider: {
+    height: spacing[8],
+    marginVertical: spacing[32],
+    marginHorizontal: -spacing[20],
+    backgroundColor: colors.bgSubtle,
   },
   analysisSections: {
     gap: spacing[32],
