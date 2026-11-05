@@ -5,10 +5,13 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import { queryClient } from '@/api/queryClient';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useAppStateFocus } from '@/hooks/useAppStateFocus';
 import { fontFamilies } from '@/theme/typography';
 
 // 폰트와 저장된 로그인 정보를 다 불러올 때까지 스플래시를 유지해 시스템 글꼴·엉뚱한 첫 화면이
@@ -16,11 +19,15 @@ import { fontFamilies } from '@/theme/typography';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useAppStateFocus();
+
   return (
-    <AuthProvider>
-      <RootNavigator />
-      <StatusBar style="auto" />
-    </AuthProvider>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <RootNavigator />
+        <StatusBar style="auto" />
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -47,6 +54,13 @@ function RootNavigator() {
       SplashScreen.hideAsync();
     }
   }, [isReady]);
+
+  // 로그아웃·세션 만료로 로그인 전이 되면 이전 회원의 서버 데이터를 지운다.
+  useEffect(() => {
+    if (status === 'signedOut') {
+      queryClient.clear();
+    }
+  }, [status]);
 
   if (!isReady) {
     return null;
