@@ -2,12 +2,12 @@
 
 상태를 어디에 두는지 정리한 안내다. 전역 상태 라이브러리(zustand 등)는 쓰지 않아서 지금 이 폴더에는 코드가 없다(-419에서 정함).
 
-| 상태                       | 두는 곳                                                     | 예                                                                                    |
-| -------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 한 화면 안의 상태          | 그 화면·컴포넌트의 `useState`·`useReducer`                  | 필터 시트, 온보딩 답변(`features/onboarding/hooks/useOnboardingAnswers.ts`)           |
-| 여러 화면이 함께 쓰는 상태 | React Context                                               | 로그인 세션(`features/auth/AuthProvider.tsx`)                                         |
-| 기기에 저장하는 값         | 저장 모듈(SecureStore, 웹은 localStorage)과 그 값을 읽는 훅 | Refresh 토큰(`api/tokenStorage.ts`), 관심 지역(`features/home/useInterestRegions.ts`) |
-| 서버 데이터                | react-query 또는 `features/<도메인>/hooks/`의 훅            | 아래 「서버 데이터」                                                                  |
+| 상태                       | 두는 곳                                                     | 예                                                                            |
+| -------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 한 화면 안의 상태          | 그 화면·컴포넌트의 `useState`·`useReducer`                  | 필터 시트, 온보딩 답변(`features/onboarding/hooks/useOnboardingAnswers.ts`)   |
+| 여러 화면이 함께 쓰는 상태 | React Context                                               | 로그인 세션(`features/auth/AuthProvider.tsx`)                                 |
+| 기기에 저장하는 값         | 저장 모듈(SecureStore, 웹은 localStorage)과 그 값을 읽는 훅 | Refresh 토큰(`api/tokenStorage.ts`), 관심 지역(`hooks/useInterestRegions.ts`) |
+| 서버 데이터                | react-query 또는 `features/<도메인>/hooks/`의 훅            | 아래 「서버 데이터」                                                          |
 
 ## 서버 데이터
 
