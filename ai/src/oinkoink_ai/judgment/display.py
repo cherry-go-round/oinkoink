@@ -17,7 +17,7 @@ from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentConte
 from oinkoink_ai.judgment.contract import Condition, Display, DisplayPart, Threshold, ThresholdRef
 from oinkoink_ai.judgment.contract import ScopeUnit as ContractScopeUnit
 from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_expr
-from oinkoink_ai.judgment.household import list_scope_members
+from oinkoink_ai.judgment.household import is_unlisted, list_scope_members
 from oinkoink_ai.judgment.operands import resolve_operand, to_date
 from oinkoink_ai.judgment.values import Known, Unjudgeable
 from oinkoink_ai.schema.expr import (
@@ -142,7 +142,7 @@ def _list_member_ids(rule: Rule, ctx: JudgmentContext) -> list[str]:
     if isinstance(members, Unjudgeable):
         return []
     subjects = list(members.included) + [s for s, _ in members.uncertain]
-    return [s.member_id for s in subjects if s.member_id is not None]
+    return [s.member_id for s in subjects if s.member_id is not None and not is_unlisted(s)]
 
 
 def _read_comparison(node: _Comparison, ctx: JudgmentContext) -> tuple[Any, Threshold]:
