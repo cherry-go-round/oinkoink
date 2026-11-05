@@ -134,6 +134,26 @@ def test_numbered_chapters_follow_number_order() -> None:
     assert blocks[7].section_path == ["5. 입주자 선정"]
 
 
+def test_long_chapter_measures_title_without_parentheses() -> None:
+    """408 793: 뒤 괄호가 긴 번호 장도 장이고, 괄호를 빼도 긴 번호 줄은 장이 아니다."""
+    chapter = "8. 신청서류 제출안내 ( 입주자모집공고일 2026.05.28 이후 발급한 서류에 한함 )"
+    body = (
+        "9. 신청자는 공고일 현재 무주택세대구성원이어야 하며 "
+        "소득과 자산 기준을 모두 충족하여야 합니다"
+    )
+    blocks = _blocks(
+        _element(0, 1, "heading1", "7. 입주자 선정방법"),
+        _element(1, 1, "paragraph", chapter),
+        _element(2, 1, "paragraph", "본문"),
+        _element(3, 1, "paragraph", body),
+    )
+
+    assert blocks[1].is_heading
+    assert blocks[2].section_path == [chapter]
+    assert not blocks[3].is_heading
+    assert blocks[3].section_path == [chapter]
+
+
 def test_plain_heading_keeps_chapter_and_items_nest() -> None:
     """408 793·308340: 기호 없는 큰 제목이 장을 덮지 않고 ①·(1)은 그 아래에 쌓인다."""
     blocks = _blocks(
@@ -289,6 +309,9 @@ def test_clause_kind_from_section_words() -> None:
     assert classify_clause_kind(["2 입주자격 및 입주자 선정기준", "■ 소득·자산 기준"]) == (
         ClauseKind.CONDITION
     )
+    assert classify_clause_kind(["5. 입주자 선정", "가. 일반공급(일반)"]) == ClauseKind.CONDITION
+    assert classify_clause_kind(["7. 입주자 선정방법", "■ 우선공급"]) == ClauseKind.CONDITION
+    assert classify_clause_kind(["6. 입주대상자 선정 방법"]) == ClauseKind.CONDITION
     assert classify_clause_kind(["1 공급개요", "■ 공급대상 주택"]) == ClauseKind.DATA
     assert classify_clause_kind(["5 계약 안내"]) == ClauseKind.GUIDE
     assert classify_clause_kind([]) == ClauseKind.GUIDE

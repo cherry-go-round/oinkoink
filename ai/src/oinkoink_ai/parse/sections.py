@@ -6,6 +6,7 @@ Upstage의 heading 분류는 같은 기호라도 들쭉날쭉해서 쓰지 않�
 
 번호 장은 번호 차례로 가른다(408). "5. 실종선고 절차가 진행 중인 사람"처럼 번호가 붙은 본문이
 많아서다. heading1은 앞 장 번호보다 작지 않으면, paragraph는 바로 다음 번호일 때만 장이다.
+번호 장의 길이는 뒤 괄호를 빼고 잰다.
 """
 
 import re
@@ -33,6 +34,7 @@ _HEADING_MAX_LEN = 40
 _NOTE_MARK = re.compile(r"^\s*[*＊※]")
 _NOT_HEADING = frozenset({"table", "header", "footer"})
 _CHAPTER_NUMBER = re.compile(r"^\s*(\d{1,2})\s*\.\s+\S")
+_TRAILING_PAREN = re.compile(r"\s*[(（].*$")
 
 
 def find_heading_level(block: Block) -> int | None:
@@ -81,7 +83,8 @@ def fill_section_paths(blocks: list[Block]) -> None:
 def _find_chapter_number(block: Block, chapter: int) -> int | None:
     first = _first_line(block.text)
     match = _CHAPTER_NUMBER.match(first)
-    if match is None or len(first) > _HEADING_MAX_LEN:
+    # 793 "8. 신청서류 제출안내 ( 입주자모집공고일 … 서류에 한함 )"처럼 뒤 괄호가 긴 장이 있다
+    if match is None or len(_TRAILING_PAREN.sub("", first)) > _HEADING_MAX_LEN:
         return None
     number = int(match.group(1))
     if block.category == "heading1" and number >= chapter:
