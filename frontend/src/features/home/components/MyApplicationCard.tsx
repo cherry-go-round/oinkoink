@@ -5,14 +5,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { formatMonthDotDay, getDayDiff, type DateKey } from '@/utils/date';
 
-import { getStepIndex, STATUS_FLOWS } from '../statusFlow';
+import { ALL_STATUS_OPTIONS, getStepIndex, STATUS_FLOWS, STATUS_LABELS } from '../statusFlow';
 import type {
   AgencyCode,
   HousingApplicationStatus,
   MyApplication,
-  NextSchedule,
   TerminationReason,
 } from '../types';
 import { ContractCompleteNotice } from './ContractCompleteNotice';
@@ -26,7 +24,6 @@ const AGENCY_LOGOS: Partial<Record<AgencyCode, number>> = {
 
 interface MyApplicationCardProps {
   application: MyApplication;
-  today: DateKey;
   /** 진행 단계 수정에서 고른 신청 상태 */
   onStatusChange: (applicationId: string, status: HousingApplicationStatus) => void;
   /** 진행 단계 수정에서 고른 미선정·취소·포기 */
@@ -35,10 +32,12 @@ interface MyApplicationCardProps {
   onArchive: (applicationId: string) => void;
 }
 
-/** 내 공고 카드. 공고명·정정 표시, 진행 단계, 다음 일정, 중복신청 안내 또는 계약 완료 안내. */
+/**
+ * 내 공고 카드. 공고명·정정 표시, 진행 단계, 중복신청 안내 또는 계약 완료 안내.
+ * 홈 카드에는 다음 일정을 넣지 않는다(명세 B1). 신청 상태 구성(statusFlow)이 없으면 진행 막대 대신 현재 상태 한 줄.
+ */
 export function MyApplicationCard({
   application,
-  today,
   onStatusChange,
   onTerminate,
   onArchive,
@@ -46,9 +45,14 @@ export function MyApplicationCard({
   const stepEditButtonRef = useRef<View>(null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
 
-  const agencyLogo = application.agency ? AGENCY_LOGOS[application.agency] : undefined;
-  const statusFlow = STATUS_FLOWS[application.statusFlow];
-  const currentStepIndex = getStepIndex(application.statusFlow, application.status);
+  // 직접 입력 기록은 기관을 글자로 입력하므로, 아는 코드일 때만 로고를 보인다.
+  const agencyLogo = application.agency
+    ? AGENCY_LOGOS[application.agency as AgencyCode]
+    : undefined;
+  const statusFlow = application.statusFlow ? STATUS_FLOWS[application.statusFlow] : null;
+  const currentStepIndex = application.statusFlow
+    ? getStepIndex(application.statusFlow, application.status)
+    : 0;
   const isContractCompleted = application.status === 'CONTRACTED';
 
   function handleStepEditPress() {
@@ -90,28 +94,29 @@ export function MyApplicationCard({
 
       <Text style={styles.summary}>{application.summary}</Text>
 
-      <View style={styles.steps}>
-        {statusFlow.steps.map((step, index) => {
-          const isReached = index <= currentStepIndex;
-          const isCurrent = index === currentStepIndex;
-          return (
-            <View key={step} style={styles.step}>
-              <View style={[styles.stepBar, isReached && styles.stepBarReached]} />
-              <Text style={isCurrent ? styles.currentStepLabel : styles.stepLabel}>{step}</Text>
-            </View>
-          );
-        })}
-      </View>
+      {statusFlow ? (
+        <View style={styles.steps}>
+          {statusFlow.steps.map((step, index) => {
+            const isReached = index <= currentStepIndex;
+            const isCurrent = index === currentStepIndex;
+            return (
+              <View key={step} style={styles.step}>
+                <View style={[styles.stepBar, isReached && styles.stepBarReached]} />
+                <Text style={isCurrent ? styles.currentStepLabel : styles.stepLabel}>{step}</Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <Text
+          style={styles.currentStatus}
+        >{`현재 상태 · ${STATUS_LABELS[application.status]}`}</Text>
+      )}
 
       {isContractCompleted ? (
         <ContractCompleteNotice onArchive={() => onArchive(application.id)} />
       ) : (
-        <View style={styles.scheduleRow}>
-          <Text style={styles.schedule}>
-            {application.nextSchedule === null
-              ? ''
-              : formatNextSchedule(application.nextSchedule, today)}
-          </Text>
+        <View style={styles.stepEditRow}>
           {/* TODO(S15P31A303-208): 신청 상태 변경 API가 생기면 고른 단계를 서버에 저장한다. */}
           <Pressable
             ref={stepEditButtonRef}
@@ -145,7 +150,7 @@ export function MyApplicationCard({
       {menuAnchor !== null && (
         <ProgressEditMenu
           anchor={menuAnchor}
-          options={statusFlow.options}
+          options={statusFlow?.options ?? ALL_STATUS_OPTIONS}
           selectedStatus={application.status}
           onStatusSelect={handleStatusSelect}
           onTerminate={handleTerminate}
@@ -154,16 +159,6 @@ export function MyApplicationCard({
       )}
     </View>
   );
-}
-
-/** 예: '서류 제출 마감 10.30 · D-2'. 미정이면 안내 문구 그대로. */
-function formatNextSchedule(schedule: NextSchedule, today: DateKey): string {
-  if (schedule.type === 'message') {
-    return schedule.message;
-  }
-  const dayDiff = getDayDiff(today, schedule.date);
-  const dDay = dayDiff === 0 ? 'D-day' : dayDiff > 0 ? `D-${dayDiff}` : `D+${-dayDiff}`;
-  return `${schedule.label} ${formatMonthDotDay(schedule.date)} · ${dDay}`;
 }
 
 const styles = StyleSheet.create({
@@ -231,15 +226,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.textAccent,
   },
-  scheduleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[8],
+  currentStatus: {
+    ...textStyles.caption12Medium,
+    color: colors.textSecondary,
   },
-  schedule: {
-    ...textStyles.caption12Bold,
-    flex: 1,
-    color: colors.textAccent,
+  // 다음 일정 줄을 뺀 뒤에도 버튼 위치는 그대로 오른쪽 끝.
+  stepEditRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
   },
   stepEditButton: {
     flexDirection: 'row',

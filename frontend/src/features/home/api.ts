@@ -1,4 +1,4 @@
-// 홈 API(A20~A22). 컴포넌트마다 따로 부르고, 응답을 화면용 타입으로 바꾼다.
+// 홈 API(A20·A21·B1). 컴포넌트마다 따로 부르고, 응답을 화면용 타입으로 바꾼다.
 // mock 모드에서는 api/mocks가 같은 모양으로 답한다.
 
 import { requestApi } from '@/api/client';
@@ -10,10 +10,8 @@ import { getAsOfDate } from '@/features/announcements/receipt';
 import type {
   AnnouncementSummary,
   HomeApplicationsResponse,
-  HomeNextScheduleResponse,
   HomeScheduleResponse,
   MyApplication,
-  NextSchedule,
   ScheduleEvent,
   SchedulePoint,
 } from './types';
@@ -65,46 +63,17 @@ export async function listHomeSchedules(
   };
 }
 
-/** 다음 일정이 없을 때 신청 상태로 만드는 안내(명세 A22 FE 표기). */
-function getStatusMessage(item: HomeApplicationsResponse['items'][number]): string | null {
-  if (item.statusFlow === 'HOUSING_SEARCH' && item.status === 'HOUSING_SELECTED') {
-    return '주택을 찾고 계약을 준비해요';
-  }
-  if (item.statusFlow === 'WAITLIST' && item.status === 'AWAITING_OCCUPANCY') {
-    return '계약 일정은 개별 안내예요';
-  }
-  return null;
-}
-
-function toNextSchedule(
-  schedule: HomeNextScheduleResponse | null,
-  item: HomeApplicationsResponse['items'][number],
-): NextSchedule | null {
-  if (schedule === null) {
-    const message = getStatusMessage(item);
-    return message ? { type: 'message', message } : null;
-  }
-  switch (schedule.dateStatus) {
-    case 'TBD':
-      return { type: 'message', message: '추후 공지' };
-    case 'INDIVIDUAL_NOTICE':
-      return { type: 'message', message: '개별 안내' };
-    case 'FIXED':
-      return schedule.date
-        ? {
-            type: 'dated',
-            label: getEventLabel(schedule.event, schedule.point, schedule.sourceLabel),
-            date: schedule.date,
-          }
-        : null;
-  }
-}
-
-/** 카드 요약 줄. 예: '청년 · 일반공급 · 예상 2순위'. 판정이 끝나고 순위가 있을 때만 예상 순위를 붙인다. */
+/**
+ * 카드 요약 줄. 예: '청년 · 일반공급 · 예상 2순위'. 판정이 끝나고 순위가 있을 때만 예상 순위를 붙인다
+ * (갱신·실패 중에는 이전 순위를 보이지 않는다). 공고를 연결하지 않은 직접 입력 기록은 '직접 입력'.
+ */
 function getSummary(item: HomeApplicationsResponse['items'][number]): string {
+  if (item.noticeId === null) {
+    return '직접 입력';
+  }
   const rank =
     item.assessment?.assessmentState === 'JUDGED' &&
-    item.assessment.rank.state === 'RANKED' &&
+    item.assessment.rank?.state === 'RANKED' &&
     item.assessment.rank.value !== null
       ? `예상 ${item.assessment.rank.value}순위`
       : null;
@@ -118,20 +87,18 @@ function getSummary(item: HomeApplicationsResponse['items'][number]): string {
 }
 
 export interface HomeApplications {
-  today: DateKey;
   items: MyApplication[];
 }
 
-/** A22 진행 중 신청 기록 카드. */
+/** B1 진행 중 신청 기록 카드. */
 export async function listHomeApplications(): Promise<HomeApplications> {
   const response = await requestApi<HomeApplicationsResponse>('GET', '/me/home/applications');
   return toHomeApplications(response);
 }
 
-/** A22 응답 → 카드. mock 시나리오도 같은 변환을 쓴다. */
+/** B1 응답 → 카드. mock 시나리오도 같은 변환을 쓴다. */
 export function toHomeApplications(response: HomeApplicationsResponse): HomeApplications {
   return {
-    today: getAsOfDate(response.asOf),
     items: response.items.map((item) => ({
       id: item.applicationId,
       announcementId: item.noticeId,
@@ -140,7 +107,6 @@ export function toHomeApplications(response: HomeApplicationsResponse): HomeAppl
       statusFlow: item.statusFlow,
       summary: getSummary(item),
       status: item.status,
-      nextSchedule: toNextSchedule(item.nextSchedule, item),
       isCorrected: item.corrected,
       multipleApplicationNotice: item.multipleApplicationNotice,
     })),

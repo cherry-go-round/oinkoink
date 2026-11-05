@@ -204,7 +204,6 @@ export function HomeScreen() {
           <MyApplicationCard
             key={application.id}
             application={application}
-            today={applications.today}
             onStatusChange={handleStatusChange}
             onTerminate={handleTerminate}
             onArchive={handleArchive}

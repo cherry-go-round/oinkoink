@@ -1,5 +1,6 @@
 // 신청 상태 구성(statusFlow)별 진행 막대와 진행 단계 수정 선택지. 서버는 statusFlow·status만 주고
-// 이름·순서는 FE가 이 표로 정한다(명세 A22). Figma 진행 단계 수정 팝오버(`325:92`·`325:124`·`325:156`) 기준.
+// 이름·순서는 FE가 이 표로 정한다(명세 B1·「Reference · 신청 관리 코드」). Figma 진행 단계 수정 팝오버(`325:92`·`325:124`·`325:156`) 기준.
+// 당첨 먼저(STANDARD_NO_DOC_TARGET)는 Figma에 없어 STANDARD에서 서류제출 대상만 뺐다.
 
 import type {
   HousingApplicationStatus,
@@ -24,6 +25,15 @@ export const STATUS_FLOWS: Record<StatusFlow, StatusFlowDefinition> = {
       { status: 'CONTRACTED', label: '계약 완료', stepIndex: 3 },
     ],
   },
+  STANDARD_NO_DOC_TARGET: {
+    steps: ['신청 완료', '당첨·예비', '계약 완료'],
+    options: [
+      { status: 'SUBMITTED', label: '신청 완료', stepIndex: 0 },
+      { status: 'SELECTED', label: '당첨', stepIndex: 1 },
+      { status: 'RESERVE', label: '예비입주자', stepIndex: 1 },
+      { status: 'CONTRACTED', label: '계약 완료', stepIndex: 2 },
+    ],
+  },
   HOUSING_SEARCH: {
     steps: ['신청 완료', '입주대상자 선정', '계약 완료'],
     options: [
@@ -32,15 +42,23 @@ export const STATUS_FLOWS: Record<StatusFlow, StatusFlowDefinition> = {
       { status: 'CONTRACTED', label: '계약 완료', stepIndex: 2 },
     ],
   },
-  WAITLIST: {
-    steps: ['신청 완료', '입주 대기', '계약 완료'],
-    options: [
-      { status: 'SUBMITTED', label: '신청 완료', stepIndex: 0 },
-      { status: 'AWAITING_OCCUPANCY', label: '입주 대기', stepIndex: 1 },
-      { status: 'CONTRACTED', label: '계약 완료', stepIndex: 2 },
-    ],
-  },
 };
+
+/** 신청 상태 이름. 진행 막대가 없는 카드(statusFlow null)의 현재 상태 줄에 쓴다. */
+export const STATUS_LABELS: Record<HousingApplicationStatus, string> = {
+  SUBMITTED: '신청 완료',
+  DOCUMENT_TARGET: '서류제출 대상',
+  SELECTED: '당첨',
+  RESERVE: '예비입주자',
+  HOUSING_SELECTED: '입주대상자 선정',
+  CONTRACTED: '계약 완료',
+  UNKNOWN: '현재 상태 모름',
+};
+
+/** statusFlow가 null(직접 입력·절차 미확인)일 때 진행 단계 수정 선택지. 명세: 위 상태 전부. */
+export const ALL_STATUS_OPTIONS: ProgressOption[] = (
+  ['SUBMITTED', 'DOCUMENT_TARGET', 'SELECTED', 'RESERVE', 'HOUSING_SELECTED', 'CONTRACTED'] as const
+).map((status) => ({ status, label: STATUS_LABELS[status], stepIndex: 0 }));
 
 /** 모든 구성에 공통인 종료 선택지. */
 export const TERMINATION_OPTIONS: { reason: TerminationReason; label: string }[] = [

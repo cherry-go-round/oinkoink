@@ -1,4 +1,4 @@
-// 홈 화면 목 데이터. Figma '06 최종 Wireframes' 홈 섹션의 상태를 A20~A22 응답 모양으로 옮겼다.
+// 홈 화면 목 데이터. Figma '06 최종 Wireframes' 홈 섹션의 상태를 A20·A21·B1 응답 모양으로 옮겼다.
 // mock 모드에서 api/mocks가 이 값으로 답하고, 실 API 모드에서는 쓰지 않는다.
 
 import type { DateKey } from '@/utils/date';
@@ -91,14 +91,6 @@ const complexApplication: MockApplication = {
     failureReason: null,
     rank: { state: 'RANKED', value: 2 },
   },
-  nextSchedule: {
-    event: 'DOC_SUBMIT',
-    point: 'END',
-    sourceLabel: '서류 제출',
-    dateStatus: 'FIXED',
-    date: '2026-10-30',
-    time: null,
-  },
   multipleApplicationNotice: { message: '서류 제출 시 다른 공고 신청이 제한될 수 있어요.' },
 };
 
@@ -113,40 +105,38 @@ const searchApplication: MockApplication = {
   applicantType: 'YOUTH',
   supplyClass: 'GENERAL',
   assessment: null,
-  nextSchedule: null,
   multipleApplicationNotice: null,
 };
 
-const waitlistApplication: MockApplication = {
-  applicationId: 'application-lh-permanent',
+/** 공고를 연결하지 않고 직접 입력한 기록. statusFlow·assessment가 없고 기관은 입력한 글자다. */
+const manualApplication: MockApplication = {
+  applicationId: 'application-manual-sh',
   noticeId: null,
-  agency: 'LH',
-  noticeTitle: '영구임대 대기자 모집',
+  agency: 'SH공사',
+  noticeTitle: '서울 행복주택 직접 입력',
   corrected: false,
-  statusFlow: 'WAITLIST',
-  status: 'AWAITING_OCCUPANCY',
+  statusFlow: null,
+  status: 'DOCUMENT_TARGET',
   applicantType: null,
   supplyClass: null,
   assessment: null,
-  nextSchedule: null,
   multipleApplicationNotice: null,
 };
 
 const contractCompletedApplication: MockApplication = {
   ...complexApplication,
   status: 'CONTRACTED',
-  nextSchedule: null,
   multipleApplicationNotice: null,
 };
 
 export type MockScenarioKey =
   | 'inProgressComplex'
   | 'inProgressSearch'
-  | 'inProgressWaitlist'
+  | 'inProgressManual'
   | 'contractCompleted'
   | 'noApplication';
 
-/** 내 공고(A22) 시나리오. 기본 시나리오는 api/mocks 경로가 답하고, 나머지는 화면이 바로 쓴다. */
+/** 내 공고(B1) 시나리오. 기본 시나리오는 api/mocks 경로가 답하고, 나머지는 화면이 바로 쓴다. */
 export const mockScenarios: Record<
   MockScenarioKey,
   { label: string; response: HomeApplicationsResponse }
@@ -159,9 +149,9 @@ export const mockScenarios: Record<
     label: '진행 중 · 물색형',
     response: { asOf: MOCK_AS_OF, items: [searchApplication] },
   },
-  inProgressWaitlist: {
-    label: '진행 중 · 대기자',
-    response: { asOf: MOCK_AS_OF, items: [waitlistApplication] },
+  inProgressManual: {
+    label: '진행 중 · 직접 입력',
+    response: { asOf: MOCK_AS_OF, items: [manualApplication] },
   },
   contractCompleted: {
     label: '계약 완료',
