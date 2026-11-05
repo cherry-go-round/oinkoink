@@ -19,31 +19,33 @@ from oinkoink_ai.catalog.models import AnswerState, Comparison, StorageTable, Va
 def test_catalog_loads_without_problems() -> None:
     catalog = get_column_catalog()
 
-    assert catalog.catalog_version == "1.1.0"
-    assert len(catalog.columns) == 200
+    assert catalog.catalog_version == "1.2.0"
+    # 확정본 200개 + 사람별·묶음·배우자 소득·자산·자동차·주택 15개(-456)
+    assert len(catalog.columns) == 215
 
 
 def test_section_counts_match_confirmed_catalog() -> None:
-    # 노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본의 절별 개수
+    # 노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본의 절별 개수. 2-1은 -456 15개를 더했다
     counts = Counter(c.section for c in get_column_catalog().columns)
     onboarding = sum(counts[f"{n}/8"] for n in range(1, 9))
 
     assert onboarding == 32
-    assert [counts[s] for s in ("2-1", "2-2", "2-3", "2-4")] == [25, 49, 9, 7]
+    assert [counts[s] for s in ("2-1", "2-2", "2-3", "2-4")] == [40, 49, 9, 7]
     assert [counts["3"], counts["4"]] == [10, 9]
     assert [counts[s] for s in ("5-1", "5-2", "5-3", "5-4")] == [36, 2, 13, 8]
 
 
 def test_storage_counts_match_b1() -> None:
-    # -281 프로필 표: basic 29 · extra 36(2-1·2-3 29 + 2-4 7) · checklist 49 · 자녀·세대원 8
+    # -281 프로필 표: basic 29 · extra 47(2-1·2-3 29 + 2-4 7 + -456 11) · checklist 49
+    # · 자녀·세대원 12(-456 세대원 칸 4)
     # · 공고 전용 10 · 저장 안 함 68(결격·계산·절차·기업)
     counts = Counter(c.storage.table if c.storage else None for c in get_column_catalog().columns)
 
     assert counts == {
         StorageTable.MEMBER_PROFILE_BASIC: 29,
-        StorageTable.MEMBER_PROFILE_EXTRA: 36,
+        StorageTable.MEMBER_PROFILE_EXTRA: 47,
         StorageTable.MEMBER_PROFILE_CHECKLIST: 49,
-        StorageTable.MEMBER_HOUSEHOLD_PERSON: 8,
+        StorageTable.MEMBER_HOUSEHOLD_PERSON: 12,
         StorageTable.NOTICE_SPECIFIC_RESPONSE: 10,
         None: 68,
     }
@@ -68,8 +70,8 @@ def test_review_candidates_follow_profile_tables() -> None:
         assert column.category == Category.REVIEW_CANDIDATE
         assert column.storage.table == StorageTable.MEMBER_PROFILE_EXTRA
         assert column.storage.column == column.key
-    # 필요할 때 받는 정보는 2-1·2-2·2-3의 83개다
-    assert len(catalog.list_columns(Category.ON_DEMAND)) == 83
+    # 필요할 때 받는 정보는 2-1·2-2·2-3의 83개 + -456 15개다
+    assert len(catalog.list_columns(Category.ON_DEMAND)) == 98
     # 묻지 않으므로 선택지를 정하지 않는다(초안은 -447 결과 문서)
     assert catalog.get_column("parents_family_status").value.options is None
 

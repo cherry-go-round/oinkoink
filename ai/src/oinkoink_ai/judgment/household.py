@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext, Subject
@@ -97,7 +97,27 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
                 else:
                     uncertain.append((subject, Unjudgeable(outcome.reasons[0])))
         uncertain += _list_unlisted_people(ctx, spec.relation, scope)
-    return ScopeMembers(tuple(included), tuple(uncertain))
+    return ScopeMembers(_mark_partial_together(ctx, included), tuple(uncertain))
+
+
+def _mark_partial_together(ctx: JudgmentContext, included: list[Subject]) -> tuple[Subject, ...]:
+    """같은 등본 묶음 행 중 일부만 범위에 들면 그 행에 표시한다(-456 D1). 묶음 값은 여러 사람의
+    합이라 일부 사람 몫으로 나눌 수 없다. 범위에 못 든 행(포함 여부 모름 포함)이 있으면 일부다."""
+    covered: dict[str, set[str | None]] = {}
+    for subject in ctx.list_member_subjects():
+        if subject.together is not None:
+            covered.setdefault(subject.together.member_id or "", set()).add(subject.member_id)
+    chosen: dict[str, set[str | None]] = {}
+    for subject in included:
+        if subject.together is not None:
+            chosen.setdefault(subject.together.member_id or "", set()).add(subject.member_id)
+    partial = {group for group, ids in chosen.items() if ids != covered.get(group, set())}
+    return tuple(
+        replace(s, together_partial=True)
+        if s.together is not None and (s.together.member_id or "") in partial
+        else s
+        for s in included
+    )
 
 
 def reads_unsupported_field(expr: Any) -> bool:

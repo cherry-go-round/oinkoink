@@ -116,7 +116,12 @@ def test_other_row_passes_when_condition_holds_either_way() -> None:
     ("answer", "result", "missing"),
     [
         ({"household_member_owns_house": False}, "MET", ()),
-        ({"household_member_owns_house": True}, "NEEDS_INPUT", ("1.owns_house",)),
+        # 같은 등본 행은 묶음 칸을 묻는다(-456 D3)
+        (
+            {"household_member_owns_house": True},
+            "NEEDS_INPUT",
+            ("co_registered_parents_owns_house",),
+        ),
         ({}, "NEEDS_INPUT", ("household_member_owns_house",)),
     ],
 )

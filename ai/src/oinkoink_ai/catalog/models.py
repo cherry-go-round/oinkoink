@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -281,6 +282,18 @@ class QuestionGate(CatalogModel):
     dependents: tuple[str, ...] = Field(min_length=1)  # 뒤 질문 코드
 
 
+class QuestionTogether(CatalogModel):
+    """같은 등본 묶음 질문(-456). 같은 등본 부모·세대원은 몇 분이든 합쳐서 한 번 묻고 본인 표의
+    묶음 칼럼에 저장한다. 따로 사는 가족은 `field_keys`(세대원 행 칼럼)로 한 분씩 묻는다.
+
+    - `subject_id`는 A22 `subjects[].subjectId`이고 질문 ID는 `{코드}:{subject_id}`다
+    - 칼럼 없는 선행(…p)은 `field_keys`가 비어 있다
+    """
+
+    subject_id: Literal["parents-together", "members-together"]
+    field_keys: tuple[str, ...] = ()
+
+
 class CatalogQuestion(CatalogModel):
     """추가 질문 하나(-454). Figma 프레임 코드가 질문 코드다.
 
@@ -304,6 +317,8 @@ class CatalogQuestion(CatalogModel):
     check_guide: str | None = None  # 「어디서 확인하나요?」
     input_type: InputType
     fields: tuple[QuestionField, ...] = ()  # 비어 있으면 field_keys마다 기본 칸
+    # 같은 등본 묶음으로 물을 때의 칼럼(Q22). 칸 속성(단위·빠른 값)은 `fields`를 같이 쓴다
+    together: QuestionTogether | None = None
     pending_field: QuestionField | None = None  # 칼럼 대기 질문의 칸 속성(단위·빠른 값)
     shown_when: Condition | None = None
     gate: QuestionGate | None = None

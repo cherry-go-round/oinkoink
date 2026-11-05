@@ -1,6 +1,6 @@
 # catalog
 
-컬럼 카탈로그. 사용자 정보 칼럼 200개를 언제 묻고, 어디에 저장하고, 판정에 어떻게 쓰는지 정한 기준 파일이다. 관련 기능: SYS·USR·ELG. 티켓: S15P31A303-413.
+컬럼 카탈로그. 사용자 정보 칼럼 215개(확정본 200 + -456 15)를 언제 묻고, 어디에 저장하고, 판정에 어떻게 쓰는지 정한 기준 파일이다. 관련 기능: SYS·USR·ELG. 티켓: S15P31A303-413.
 
 - 기준: 노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본(온보딩 8단계 최종안 v2). 노션은 사람이 읽는 원본이고, 코드는 이 폴더의 `column_catalog.json`을 기준으로 삼는다.
 - 저장 위치는 B1 결정을 따른다(`backend/docs/profile-storage-b1.md`). DB 칼럼 이름 = 카탈로그 `key`다(예외는 아래 「저장 위치」).
@@ -26,7 +26,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 | 파일 | 내용 |
 | --- | --- |
-| `column_catalog.json` | 원본. `catalog_version`·`source`·`columns`(200개) |
+| `column_catalog.json` | 원본. `catalog_version`·`source`·`columns`(215개)·`questions`(113개) |
 | `models.py` | 칸 모양. 모르는 칸은 거절한다 |
 | `checks.py` | `list_catalog_problems`: key 중복, 분류·절 대응, 노출 조건·계산 재료가 가리키는 칼럼, 선택지, B1 저장 칼럼 이름 |
 | `export.py` | BE 복사본(`backend/src/main/resources/catalog/column-catalog.json`) 만들기 |
@@ -162,7 +162,9 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 - 원본: 은진님 엑셀 「추가질문_화면_목록」(질문 ↔ 칼럼, 자리 표시자 제목, 표시 조건, 대상, 모름 허용, 저장 범위, 용어 설명)과 FE -201 `mockCatalog.json`(Figma `1133:3611` 최종 문구: 질문 코드, 짧은 이름, 이유 문구, 어디서 확인, 빠른 값, 선행 관계). 선택지는 칼럼 `value.options`·`option_labels`를 쓴다. 대응표와 두 원본이 다른 곳은 -454 결과 문서에 있다.
 - 질문 코드는 Figma 프레임 코드다(`Q06-1`, 선행은 `Q06-1p`). 사람별 질문 ID(`Q22-1:31`)는 API가 조립한다.
-- 개수: 칼럼 있는 질문 90, 칼럼 없는 선행 …p 9, 칼럼 대기 Q22 14(사람별 소득·자산·자동차·주택, `pending: S15P31A303-456`). 2-4 검토 후보 7개 질문은 없다(묻지 않음).
+- 개수: 칼럼 있는 질문 101, 칼럼 없는 선행 …p 12. 2-4 검토 후보 7개 질문은 없다(묻지 않음). 칼럼 대기(`pending`) 질문은 없다(-456에서 Q22 칼럼을 만듦).
+- 부모·세대원 소득·자산·자동차·주택(Q22, -456): 같은 등본 부모는 몇 분이든 합쳐서 한 번(`Q22-1:parents-together`), 같은 등본 세대원(부모·배우자·자녀 제외)도 한 번(`Q22-8:members-together`) 묻고 `together.field_keys`(본인 표 묶음 칼럼 `co_registered_parents_*`·`co_registered_members_*`)에 저장한다. 따로 사는 가족(같은 등본 「아니요」)은 한 분씩(`Q22-1:{person_id}`) 묻고 `field_keys`(세대원 행 칸 `household_members[].*`)에 저장한다. 묶음은 같은 등본 여부로 가른다. 엔진은 묶음 값을 묶음 한 사람으로 읽어 합계에 한 번만 더하고, 세대범위가 묶음 사람 중 일부만 넣으면 판정 불가다(`judgment/context.py`). 배우자는 본인 표 `spouse_*`, Q22-12는 회원 한 칸 `supported_ascendant_owns_house`다.
+- 주택(Q22-4·Q22-11): 같은 등본은 온보딩 5-2가 「예」일 때만 묶음으로 묻고, 「아니요」면 엔진이 없음으로 채운다(-460). 따로 사는 가족은 늘 묻는다.
 - `input_type` ↔ 칼럼 타입: `DATE`↔DATE, `NUMBER`↔INT, `YES_NO`↔BOOL, `SINGLE_CHOICE`↔ENUM, `MULTI_CHOICE`↔ENUM_LIST, `REGION`↔STRING(시·도·시·군·구 이름), `LIST`↔LIST, `AMOUNT`↔LONG(`checks.INPUT_VALUE_TYPES`).
 - `shown_when`은 프로필만으로 판단되는 조건이다. 「판정에 필요할 때」처럼 공고 규칙이 정하는 조건은 적지 않는다(엔진이 물을 칸으로 낼 때만 나온다). 질문의 조건은 첫 칼럼의 노출 조건과 같다(검사).
 - 제목·이유의 자리 표시자는 `{공고 시·군}`·`{시·도}`·`{공고 지역}`·`{부모}`·`{세대원}`·`{판정 조건}`만 쓴다. BE가 실제 값으로 바꾼다.
@@ -186,6 +188,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | 1.0.0 | 확정본 200개를 데이터 파일로 옮김 | S15P31A303-413 |
 | 1.0.1 | 2-4 7개를 `ON_DEMAND`·`member_profile_extra`로 옮기고 `DECIMAL` 타입을 더함(속성 변경) | S15P31A303-446 |
 | 1.0.2 | 2절·공고 전용 코드 칼럼 12개에 선택지 초안·화면 문구를 넣고 `option_labels` 칸을 더함. 「해당 없음」을 `NONE` 코드·빈 목록 특수 답(`ANSWERED`)으로 둠. 2-4 7개를 검토 후보로 되돌림(저장 위치는 유지)(속성 변경) | S15P31A303-447 |
+| 1.2.0 | 부모·배우자·세대원 소득·자산·자동차·주택 칼럼 15개를 더함: 세대원 행 칸 `household_members[].monthly_income`·`total_assets`·`car_value`·`owns_house`, 같은 등본 묶음 `co_registered_parents_*`·`co_registered_members_*` 8개, `spouse_total_assets`·`spouse_car_value`, `supported_ascendant_owns_house`. 질문에 묶음 칼럼 `together`를 더하고 Q22 14개의 `pending`을 지움 | S15P31A303-456 |
 | 1.1.0 | 추가 질문 113개(`questions[]`)를 더함. 노출 조건에 `GT`·`EQ_NOTICE_REGION`, LIST 항목 칸 `item_fields`를 더함. 질문 형식에 맞춰 `district_residence_periods`(LIST 기간 목록)·`national_merit_mpva_rank`(INT)·`long_jeonse_minus_exception`(BOOL) 타입을 바꾸고, 선택지가 없던 코드 칼럼 4개에 엑셀 선택지로 코드를 제안함(제안값). 질문 표시 조건을 칼럼 노출 조건에도 적음 | S15P31A303-454 |
 
 ## 계산 칼럼 처리
@@ -250,7 +253,7 @@ S15P31A303-415 전까지 추출 지시가 쓰던 임시 목록(본인 27·세대
 
 ### 세대원 17
 
-카탈로그는 세대원을 사람마다 묻지 않고, 배우자·부모 항목은 본인 칼럼이다. 사람 행이 있는 것은 자녀(`children[]`)와 공고에서 묻는 `household_members`뿐이다(엔진 `members[]` 연결은 -414).
+배우자 항목은 본인 칼럼이다. 사람 행이 있는 것은 자녀(`children[]`)와 세대원(`household_members`, 온보딩 인원·따로 사는 가족)이다(엔진 `members[]` 연결은 -414). 소득·자산·자동차·주택은 따로 사는 가족만 행 칸이고, 같은 등본 사람은 묶음 칼럼이다(-456).
 
 | 임시 | 카탈로그 | 관계 |
 | --- | --- | --- |
@@ -260,10 +263,10 @@ S15P31A303-415 전까지 추출 지시가 쓰던 임시 목록(본인 27·세대
 | `same_registry` | `children[].is_resident_together` · `household_members` 동일등본 여부 | 사람 종류별로 나뉨 |
 | `parents_divorced` | — | 없음(2-4 `parents_family_status`) |
 | `lived_with_before_split` | — | 카탈로그에 없음 |
-| `monthly_income` | `spouse_monthly_income` · `parents_monthly_income`(계산) | 배우자는 온보딩, 부모는 계산인데 재료가 없음 |
-| `total_asset` | `parents_total_assets`(계산) | 재료 없음. 배우자 자산 칼럼 없음 |
-| `car_value` | `parents_car_value`(계산) | 재료 없음 |
-| `owns_house` | `spouse_owns_house`(2-1) · `household_member_owns_house`(온보딩, 세대 전체 한 값) | 사람별 값이 아님 |
+| `monthly_income` | `spouse_monthly_income` · `household_members[].monthly_income` · `co_registered_parents_monthly_income`·`co_registered_members_monthly_income` | 배우자는 온보딩. 부모·세대원은 따로 사는 가족은 행, 같은 등본은 묶음(-456) |
+| `total_asset` | `spouse_total_assets` · `household_members[].total_assets` · `co_registered_*_total_assets` | 위와 같음 |
+| `car_value` | `spouse_car_value` · `household_members[].car_value` · `co_registered_*_car_value` | 위와 같음 |
+| `owns_house` | `spouse_owns_house`(2-1) · `household_members[].owns_house` · `co_registered_*_owns_house` · `household_member_owns_house`(온보딩 5-2) | 5-2 「아니요」면 같은 등본·배우자는 엔진이 없음으로 채움(-460) |
 | `is_householder` | `senior_parent_is_household_head`(계산) | 세대원별 칼럼 없음 |
 | `is_basic_livelihood` | `parents_recipient_status`(2-1) | 부모만 |
 | `is_housing_benefit` | `parents_recipient_benefit_types`(2-1) | 부모만 |

@@ -35,7 +35,8 @@ import com.oinkoink.domain.member.domain.profile.ProfileValueType;
 public class MemberProfileRepository {
 
     /**
-     * {@code member_household_person}에서 사람마다 받는 칸과 자료형. 자녀 전용 칸(입양 등)은 세대원 행에서 비어 있다(DB CHECK).
+     * {@code member_household_person}에서 사람마다 받는 칸과 자료형. 자녀 전용 칸(입양 등)은 세대원 행에서,
+     * 세대원 소득·자산·자동차·주택(-456)은 자녀 행에서 비어 있다(DB CHECK). 금액 칸은 입력일({@code _as_of})이 있다.
      * 카탈로그의 자녀·세대원 항목은 {@link ProfileCatalog}(본인 항목 명단)에 없어 여기서 정한다.
      */
     private static final Map<String, ProfileValueType> PERSON_COLUMNS = createPersonColumns();
@@ -218,11 +219,17 @@ public class MemberProfileRepository {
     private static Map<String, ProfileAnswer> readPersonAnswers(ResultSet rs) throws SQLException {
         Map<String, ProfileAnswer> answers = new LinkedHashMap<>();
         for (Map.Entry<String, ProfileValueType> column : PERSON_COLUMNS.entrySet()) {
-            AnswerState state = AnswerState.valueOf(rs.getString(column.getKey() + "_state"));
-            Object value = column.getValue() == ProfileValueType.DATE
-                ? rs.getObject(column.getKey(), LocalDate.class)
-                : rs.getObject(column.getKey(), Boolean.class);
-            answers.put(column.getKey(), new ProfileAnswer(state, value, null));
+            String name = column.getKey();
+            AnswerState state = AnswerState.valueOf(rs.getString(name + "_state"));
+            Object value = switch (column.getValue()) {
+                case DATE -> rs.getObject(name, LocalDate.class);
+                case LONG -> rs.getObject(name, Long.class);
+                default -> rs.getObject(name, Boolean.class);
+            };
+            LocalDate asOf = column.getValue() == ProfileValueType.LONG
+                ? rs.getObject(name + "_as_of", LocalDate.class)
+                : null;
+            answers.put(name, new ProfileAnswer(state, value, asOf));
         }
         return Collections.unmodifiableMap(answers);
     }
@@ -262,6 +269,11 @@ public class MemberProfileRepository {
         columns.put("adoption_date", ProfileValueType.DATE);
         columns.put("is_from_previous_marriage", ProfileValueType.BOOLEAN);
         columns.put("is_legitimated_out_of_wedlock", ProfileValueType.BOOLEAN);
+        // 따로 사는 가족의 소득·자산·자동차·주택(-456). 같은 등본 행은 본인 표 묶음 칸에 합쳐 받아 비어 있다
+        columns.put("monthly_income", ProfileValueType.LONG);
+        columns.put("total_assets", ProfileValueType.LONG);
+        columns.put("car_value", ProfileValueType.LONG);
+        columns.put("owns_house", ProfileValueType.BOOLEAN);
         return Collections.unmodifiableMap(columns);
     }
 

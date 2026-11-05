@@ -17,6 +17,7 @@ from oinkoink_ai.catalog.models import (
     ConditionOp,
     InputType,
     PersonType,
+    QuestionTarget,
     RegionLevel,
     SaveScope,
     StorageTable,
@@ -54,6 +55,10 @@ PROFILE_TABLES = frozenset(
 CHILD_COLUMN_ALIASES = {"child_birth_date": "birth_date"}
 
 CHILD_PREFIX = "children[]."
+# 세대원 행 하위 칸(-456). 같은 이름의 행 칼럼에 저장한다
+MEMBER_PREFIX = "household_members[]."
+# 세대원 행 칸을 묻는 질문의 대상. 따로 사는 부모와 그 밖의 세대원이 같은 칸을 쓴다
+MEMBER_COLUMN_TARGETS = frozenset({QuestionTarget.PARENT, QuestionTarget.HOUSEHOLD_MEMBER})
 NUMBER_TYPES = frozenset({ValueType.INT, ValueType.LONG, ValueType.DECIMAL})
 CODE_TYPES = frozenset({ValueType.ENUM, ValueType.ENUM_LIST})
 CODE_PATTERN = re.compile(r"[A-Z][A-Z0-9_]*")
@@ -179,8 +184,11 @@ def _list_person_storage_problems(column: CatalogColumn) -> list[str]:
         return [f"person_type은 {expected_type}여야 한다"]
     if key in ("children[]", "household_members"):
         return [] if storage.column is None else ["사람 행 자체에는 칼럼을 두지 않는다"]
+    if key.startswith(MEMBER_PREFIX):
+        name = key.removeprefix(MEMBER_PREFIX)
+        return [] if storage.column == name else [f"세대원 칸의 저장 칼럼은 {name}여야 한다"]
     if not key.startswith(CHILD_PREFIX):
-        return ["자녀·세대원 표의 칼럼은 children[] 하위 칸이어야 한다"]
+        return ["자녀·세대원 표의 칼럼은 children[]·household_members[] 하위 칸이어야 한다"]
     name = key.removeprefix(CHILD_PREFIX)
     expected = CHILD_COLUMN_ALIASES.get(name, name)
     if storage.column != expected:
@@ -287,13 +295,18 @@ def list_question_problems(catalog: ColumnCatalog) -> list[str]:
             f"{question.code}: {p}" for p in _list_one_question_problems(question, by_key, by_code)
         ]
     if catalog.questions:
-        covered = {key for q in catalog.questions for key in q.field_keys}
+        covered = {key for q in catalog.questions for key in _list_question_keys(q)}
         problems += [
             f"{c.key}: 묻는 칼럼인데 질문이 없다"
             for c in catalog.columns
             if c.category in QUESTIONED_CATEGORIES and c.key not in covered
         ]
     return problems
+
+
+def _list_question_keys(question: CatalogQuestion) -> tuple[str, ...]:
+    together = question.together.field_keys if question.together else ()
+    return question.field_keys + together
 
 
 def _list_one_question_problems(
@@ -324,6 +337,7 @@ def _list_one_question_problems(
     problems += _list_question_scope_problems(question, columns)
     problems += _list_field_problems(question)
     problems += _list_gate_problems(question, by_code, columns)
+    problems += _list_together_problems(question, by_key, columns)
     if question.shown_when is not None:
         problems += _list_condition_problems(question.shown_when, by_key)
     # 질문 표시 조건과 첫 칼럼의 노출 조건은 같아야 한다.
@@ -365,8 +379,49 @@ def _list_question_scope_problems(
         expected = SaveScope.NOTICE_ONLY if notice_only else SaveScope.PROFILE
         if question.save_scope != expected:
             problems.append(f"{column.key}는 저장 범위가 {expected}다")
-    if columns and columns[0].subject is not None and question.target != columns[0].subject:
+    if columns and columns[0].key.startswith(MEMBER_PREFIX):
+        if question.target not in MEMBER_COLUMN_TARGETS:
+            problems.append("세대원 행 칸은 부모·세대원 질문만 묻는다")
+    elif columns and columns[0].subject is not None and question.target != columns[0].subject:
         problems.append(f"대상은 칼럼 subject({columns[0].subject})와 같다")
+    return problems
+
+
+def _list_together_problems(
+    question: CatalogQuestion,
+    by_key: dict[str, CatalogColumn],
+    columns: list[CatalogColumn],
+) -> list[str]:
+    """같은 등본 묶음(-456): 따로 사는 가족 칸(세대원 행)과 짝인 본인 표 묶음 칼럼."""
+    together = question.together
+    if together is None:
+        return []
+    problems: list[str] = []
+    if question.target not in MEMBER_COLUMN_TARGETS:
+        problems.append("묶음 질문은 부모·세대원 질문에만 둔다")
+    if any(not c.key.startswith(MEMBER_PREFIX) for c in columns):
+        problems.append("묶음 질문의 field_keys는 세대원 행 칸(household_members[])이다")
+    if len(together.field_keys) != len(question.field_keys):
+        problems.append("묶음 칼럼은 field_keys와 같은 수다")
+    targets: list[CatalogColumn] = []
+    for key in together.field_keys:
+        column = by_key.get(key)
+        if column is None:
+            problems.append(f"묶음 칼럼 {key}가 카탈로그에 없다")
+        elif (
+            column.category != Category.ON_DEMAND
+            or column.storage is None
+            or (column.storage.table not in PROFILE_TABLES)
+        ):
+            problems.append(f"묶음 칼럼 {key}는 본인 표의 ON_DEMAND 칼럼이다")
+        else:
+            targets.append(column)
+            if column.subject != question.target:
+                problems.append(f"묶음 칼럼 {key}의 subject는 질문 대상과 같다")
+    problems += _list_input_type_problems(question, targets)
+    for target, column in zip(targets, columns, strict=False):
+        if target.value != column.value:
+            problems.append(f"묶음 칼럼 {target.key}의 값 형식이 {column.key}와 다르다")
     return problems
 
 
