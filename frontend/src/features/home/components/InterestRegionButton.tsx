@@ -4,9 +4,8 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-
-import { getRegionSummary } from '../region';
-import type { InterestRegion } from '../types';
+import { getRegionSummary } from '@/utils/region/region';
+import type { InterestRegion } from '@/utils/region/types';
 
 interface InterestRegionButtonProps {
   regions: InterestRegion[];

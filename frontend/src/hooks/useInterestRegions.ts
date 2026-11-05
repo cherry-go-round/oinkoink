@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
-import { decodeInterestRegions, encodeInterestRegions } from './interestRegions';
+import { decodeInterestRegions, encodeInterestRegions } from '@/utils/region/interestRegions';
+import type { InterestRegion } from '@/utils/region/types';
+
 import { readInterestRegions, writeInterestRegions } from './interestRegionStorage';
-import type { InterestRegion } from './types';
 
 export interface InterestRegionsState {
   /** 기기에 저장된 관심 지역. 읽는 중이거나 읽지 못했으면 null */

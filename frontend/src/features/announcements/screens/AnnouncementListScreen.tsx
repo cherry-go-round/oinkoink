@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState, type EmptyStateAction } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { InterestRegionSheet } from '@/features/home/components/InterestRegionSheet';
-import { regionOptions } from '@/features/home/regionData';
-import type { InterestRegion } from '@/features/home/types';
-import { useInterestRegions } from '@/features/home/useInterestRegions';
+import { InterestRegionSheet } from '@/components/InterestRegionSheet';
+import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { regionOptions } from '@/utils/region/regionData';
+import type { InterestRegion } from '@/utils/region/types';
 
 import { AnnouncementCard } from '../components/AnnouncementCard';
 import { FilterChips } from '../components/FilterChips';

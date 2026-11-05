@@ -10,11 +10,16 @@ import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { InterestRegionSheet } from '@/components/InterestRegionSheet';
+import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors, heroGradient } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { getWeekStart, shiftDate, type DateKey } from '@/utils/date';
+import { toRegionCodes } from '@/utils/region/regionCode';
+import { regionOptions } from '@/utils/region/regionData';
+import type { InterestRegion } from '@/utils/region/types';
 
 import {
   getHomeNoticeCounts,
@@ -30,16 +35,12 @@ import {
 import { HomeHero } from '../components/HomeHero';
 import { HomeTopBar } from '../components/HomeTopBar';
 import { InterestRegionButton } from '../components/InterestRegionButton';
-import { InterestRegionSheet } from '../components/InterestRegionSheet';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { MyApplicationCard } from '../components/MyApplicationCard';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
 import { DEFAULT_MOCK_SCENARIO, MOCK_TODAY, mockScenarios, type MockScenarioKey } from '../mocks';
 import { homeKeys } from '../queryKeys';
-import { toRegionCodes } from '../regionCode';
-import { regionOptions } from '../regionData';
-import type { HousingApplicationStatus, InterestRegion } from '../types';
-import { useInterestRegions } from '../useInterestRegions';
+import type { HousingApplicationStatus } from '../types';
 
 /** 한 번에 부르는 달력 기간. 이번 주 일요일부터 4주(명세 A21, 최대 31일). */
 const SCHEDULE_WINDOW_DAYS = 28;

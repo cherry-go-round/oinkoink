@@ -3,10 +3,10 @@
 // mock 모드에서 api/mocks가 아래 함수로 A11~A13 응답을 만든다. 서버(S15P31A303-353)가 생기면 쓰지 않는다.
 
 import type { ApiQuery } from '@/api/client';
-import { NATIONWIDE } from '@/features/home/region';
-import { findRegionByCode } from '@/features/home/regionData';
-import type { InterestRegion } from '@/features/home/types';
 import type { DateKey } from '@/utils/date';
+import { NATIONWIDE } from '@/utils/region/region';
+import { findRegionByCode } from '@/utils/region/regionData';
+import type { InterestRegion } from '@/utils/region/types';
 
 import type {
   AgencyCode,

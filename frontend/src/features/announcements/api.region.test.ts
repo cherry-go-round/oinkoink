@@ -1,6 +1,6 @@
 import { requestApi } from '@/api/client';
-import { findRegionByCode, nationwideRegion } from '@/features/home/regionData';
-import type { InterestRegion } from '@/features/home/types';
+import { findRegionByCode, nationwideRegion } from '@/utils/region/regionData';
+import type { InterestRegion } from '@/utils/region/types';
 
 import { countNotices, listNotices } from './api';
 import { findMockNoticeList, initialFilters } from './mocks';

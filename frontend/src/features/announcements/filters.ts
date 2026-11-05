@@ -1,6 +1,6 @@
 // 목록 필터를 다루는 화면용 함수. 거르기 자체는 서버(A11)가 한다(mock 모드는 mocks.ts).
 
-import type { InterestRegion } from '@/features/home/types';
+import type { InterestRegion } from '@/utils/region/types';
 
 import type { AnnouncementFilters } from './types';
 
