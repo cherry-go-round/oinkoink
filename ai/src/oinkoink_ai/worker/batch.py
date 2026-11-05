@@ -42,6 +42,7 @@ from oinkoink_ai.store.collect_store import (
 )
 from oinkoink_ai.store.jobs import BatchJob, finish_batch_job
 from oinkoink_ai.store.notice_store import save_notice_revision
+from oinkoink_ai.store.rows import KST
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
     PipelineDeps,
@@ -215,7 +216,7 @@ def build_notice_source(
         source_post_key=f"{agency}:{post_id}",
         post_url=notice.post_url or "",
         title=notice.title,
-        posted_on=notice.posted_on or notice.collected_at.date(),
+        posted_on=notice.posted_on or notice.collected_at.astimezone(KST).date(),
         collected_at=notice.collected_at,
         supply_frame=mapping.supply_frame,
         legal_type=mapping.legal_type,
