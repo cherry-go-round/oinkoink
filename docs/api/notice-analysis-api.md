@@ -3059,6 +3059,7 @@ GET /me/notices/{noticeId}/additional-questions
 - 값이 있거나 `NOT_APPLICABLE`인 칸은 나오지 않는다.
 - `UNKNOWN`인 칸은 기본 목록에 나오지 않고, `questionIds`로 부르면 나온다.
 - 뒤 질문이 있는 칸은 선행 답이 없으면 선행 질문이 대신 나온다.
+- 카탈로그 담당 칸(`questionCode`·`label`·`title`·`reason`·`termHelp`·`target`·`saveScope`·`allowUnknown`·`checkGuide`·`inputType`·`fields[]`·`flow`)의 원본은 카탈로그 1.1.0 `questions[]`(-454)다. 선택지(`options[]`)는 칼럼의 `options`·`option_labels`다. 사람별 Q22 14개는 칼럼이 생길 때까지(-456) `pending`이라 나오지 않는다. 표시 조건은 `shown_when`(공고 지역 비교 `EQ_NOTICE_REGION` 포함)이고, 「BE 확인 필요」 40번(대상이 아닌 사람에게 나오는 질문)은 연속거주 시작일·장애 칸에 조건을 달아 답했다. -454가 원본과 다르게 정한 것: Q10-2 부모 수급 자격은 칼럼이 목록이라 `MULTI_CHOICE`, Q11-6 재당첨 감점 예외는 `YES_NO`(칼럼 BOOL), Q12-4 통보 순위는 `NUMBER`(칼럼 INT), Q21-6 거주 기간은 `LIST`(항목 `start_date`·`end_date`).
 
 ### Request
 

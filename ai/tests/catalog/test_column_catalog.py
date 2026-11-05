@@ -19,7 +19,7 @@ from oinkoink_ai.catalog.models import AnswerState, Comparison, StorageTable, Va
 def test_catalog_loads_without_problems() -> None:
     catalog = get_column_catalog()
 
-    assert catalog.catalog_version == "1.0.2"
+    assert catalog.catalog_version == "1.1.0"
     assert len(catalog.columns) == 200
 
 
@@ -131,12 +131,11 @@ ONBOARDING_CODE_COLUMNS = {
     "welfare_qualifications",
     "registered_disabled_relations",
 }
-# 선택지 구분을 정할 공고문 내용이 개발 DB 9건·저장소 표본에 없어 비워 둔 코드 칼럼(-447 결과 문서)
-EMPTY_OPTIONS = {
-    "national_merit_mpva_rank",
+# -447이 비워 둔 코드 칼럼 6개 중 4개는 추가 질문 엑셀의 선택지로 코드를 제안했다(-454 D5, 제안값).
+# 나머지 2개는 질문이 숫자·예/아니오라 타입을 INT·BOOL로 바꿨다
+XLSX_PROPOSED_OPTIONS = {
     "non_housing_residence_type",
     "vulnerable_housing_type",
-    "long_jeonse_minus_exception",
     "joblink_identity_type",
     "redevelopment_priority_rank",
 }
@@ -152,18 +151,18 @@ def test_code_column_options_have_labels() -> None:
     asked = (Category.ON_DEMAND, Category.NOTICE_SPECIFIC)
     drafts = [c for c in code_columns if c.category in asked]
 
-    assert len(drafts) == 18
+    assert len(drafts) == 16
     assert {c.key for c in code_columns} - {c.key for c in drafts} == ONBOARDING_CODE_COLUMNS | {
         "parents_family_status"
     }
     for column in drafts:
-        # 선택지가 있는 칼럼은 지영 확인을 마쳐 확정이고(11/05), 비운 칼럼은 제안값으로 남는다
-        assert ("value" in column.unconfirmed) == (not column.value.options), column.key
-        if column.value.options:
-            assert tuple(column.value.option_labels) == column.value.options, column.key
-    assert {c.key for c in drafts if not c.value.options} == EMPTY_OPTIONS
+        # -447 선택지는 지영 확인을 마쳐 확정이고(11/05), 엑셀 초안 선택지는 제안값으로 남는다
+        proposed = column.key in XLSX_PROPOSED_OPTIONS
+        assert ("value" in column.unconfirmed) == proposed, column.key
+        assert tuple(column.value.option_labels) == column.value.options, column.key
+    assert all(c.value.options for c in drafts)
     # 확정한 칼럼은 모두 프로필 표 12개다. DB 허용 값 CHECK 대상이다(BE 마이그레이션 테스트)
-    confirmed = [c for c in drafts if c.value.options]
+    confirmed = [c for c in drafts if c.key not in XLSX_PROPOSED_OPTIONS]
     assert len(confirmed) == 12
     assert all(c.category == Category.ON_DEMAND for c in confirmed)
     assert (
@@ -185,6 +184,7 @@ def test_none_answer_is_answered() -> None:
         "national_merit_injury_grade",
         "minor_head_exception_type",
         "long_term_care_grade",
+        "redevelopment_priority_rank",
     }
     for key in single:
         column = catalog.get_column(key)
@@ -207,8 +207,10 @@ def test_proposals_are_marked_unconfirmed() -> None:
         Category.NOTICE_SPECIFIC,
     )
     for column in get_column_catalog().columns:
-        confirmed_codes = column.category == Category.ON_DEMAND and bool(
-            column.value and column.value.options
+        confirmed_codes = (
+            column.category == Category.ON_DEMAND
+            and bool(column.value and column.value.options)
+            and column.key not in XLSX_PROPOSED_OPTIONS
         )
         proposed = column.category in proposed_categories and not confirmed_codes
         assert ("value" in column.unconfirmed) == proposed, column.key

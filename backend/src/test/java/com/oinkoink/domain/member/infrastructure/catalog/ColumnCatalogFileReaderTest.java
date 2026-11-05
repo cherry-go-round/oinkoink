@@ -62,9 +62,13 @@ class ColumnCatalogFileReaderTest {
         ProfileField severity = catalog.getField("disability_severity");
         assertThat(severity.type()).isEqualTo(ProfileValueType.TEXT);
         assertThat(severity.codes()).containsExactly("SEVERE", "NOT_SEVERE");
-        // 선택지를 아직 정하지 못한 코드 칼럼과 자유 글자(STRING)는 검사하지 않는다
-        assertThat(catalog.getField("vulnerable_housing_type").codes()).isEmpty();
+        // 추가 질문 엑셀로 제안한 선택지도 허용 코드로 읽는다(-454). 자유 글자(STRING)는 검사하지 않는다
+        assertThat(catalog.getField("vulnerable_housing_type").codes())
+            .containsExactly("JJOKBANG", "GOSIWON", "BASEMENT", "VINYL_HOUSE", "OTHER");
         assertThat(catalog.getField("residence_sido").codes()).isEmpty();
+        // 질문 형식에 맞춰 바꾼 타입(-454 D5)
+        assertThat(catalog.getField("national_merit_mpva_rank").type()).isEqualTo(ProfileValueType.INTEGER);
+        assertThat(catalog.getField("long_jeonse_minus_exception").type()).isEqualTo(ProfileValueType.BOOLEAN);
 
         assertThat(catalog.findFields().stream().filter(ProfileField::hasAsOf).map(ProfileField::key)).containsExactly(
             "spouse_monthly_income", "applicant_monthly_income", "applicant_total_assets", "applicant_car_value");
