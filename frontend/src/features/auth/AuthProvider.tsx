@@ -18,7 +18,7 @@ export type AuthStatus = 'checking' | 'signedOut' | 'signedIn';
 
 export interface AuthContextValue {
   status: AuthStatus;
-  /** 로그인 직후 온보딩 첫 화면으로 보내야 하는지. 앱을 다시 켜면 Home으로 간다 */
+  /** 온보딩 화면으로 보내야 하는지. 앱을 다시 켜면 서버의 온보딩 완료 여부(U3)로 다시 정한다 */
   isOnboardingPending: boolean;
   /** 카카오 로그인 결과 신규 회원이라 약관 동의를 기다리는 가입용 토큰 */
   pendingSignupToken: string | null;
@@ -38,7 +38,7 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 
 /**
  * 로그인 상태를 앱 전체에 제공한다. 앱을 켜면 기기에 저장된 Refresh 토큰으로 토큰을 다시 받아
- * 로그인 상태를 되살린다. 쓰는 중에 Refresh 토큰까지 거절되면(api/client) 로그아웃 상태로 바꾼다.
+ * 로그인 상태를 되살리고, 온보딩을 마치지 않았으면 온보딩으로 이어 보낸다. 쓰는 중에 Refresh 토큰까지 거절되면(api/client) 로그아웃 상태로 바꾼다.
  * 화면 이동은 루트 레이아웃의 Stack.Protected가 이 상태를 보고 정한다.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -66,7 +66,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         const tokens = await authApi.refreshTokens(refreshToken);
         await saveTokens(tokens);
-        if (isActive) setStatus('signedIn');
+        const isOnboardingDone = await authApi.getOnboardingCompleted().catch(() => true);
+        if (isActive) {
+          // 확인에 실패하면 Home으로 들어간다. 온보딩은 다음 로그인 때 다시 열린다.
+          setIsOnboardingPending(!isOnboardingDone);
+          setStatus('signedIn');
+        }
       } catch (error) {
         if (isServerUnreachable(error)) {
           // 서버에 닿지 못했을 뿐이면 토큰을 두고 들어간다. 다음 요청의 401 재발급(api/client)이 이어받는다.

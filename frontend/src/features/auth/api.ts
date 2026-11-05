@@ -43,3 +43,9 @@ export function logout(refreshToken: string): Promise<void> {
 export function signup(request: SignupRequest): Promise<TokenResponse> {
   return requestApi<TokenResponse>('POST', '/auth/signup', { body: request });
 }
+
+/** 온보딩을 마쳤는지(U3 내 프로필의 onboardingCompleted). 앱을 다시 켤 때 온보딩으로 이어 보낼지 정한다. */
+export async function getOnboardingCompleted(): Promise<boolean> {
+  const profile = await requestApi<{ onboardingCompleted: boolean }>('GET', '/members/me/profile');
+  return profile.onboardingCompleted;
+}
