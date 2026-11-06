@@ -50,10 +50,11 @@
 | --- | --- |
 | `./gradlew build` (`backend/`, 1차) | 실패. `OpenApiDocumentationTest`의 전체 경로 수 기대값이 48인데 47이 됐다. A12 삭제로 생긴 차이라 기대값과 주석을 고쳤다 |
 | `./gradlew build` (2차) | 성공. Checkstyle·NullAway 컴파일·테스트 포함. 테스트 1062개, 실패·오류·건너뜀 0 |
+| rebase 후 `./gradlew build` 재실행 | 성공. 테스트 1062개, 실패·오류·건너뜀 0 |
 | 남은 참조 검색(`filter-options`·`findFilterChoices`·`NoticeFilterChoices`·`findFilterOptions`, `backend/src`·`docs/api`) | 삭제를 확인하는 테스트 2곳과 명세의 삭제 기록 2줄만 남음 |
 
 - 생략·실행 불가 항목과 이유: 실서버 배포 후 응답은 확인하지 못했다. 배포는 머지 뒤에 이뤄진다.
-- 최신 기준 브랜치 반영 여부: `origin/develop` 9a295fc 기준으로 검사했다. 검사 뒤 develop이 6fa8f9b로 8커밋 앞서 있다. BE 쪽 변경은 `application.yml` 하나이고 이 작업의 파일과 겹치지 않는다. 커밋 뒤 rebase하고 검사를 다시 한다.
+- 최신 기준 브랜치 반영 여부: 1·2차 검사는 `origin/develop` 9a295fc 기준이다. 커밋 뒤 `origin/develop` fe4f7e6에 rebase했고 충돌은 없었다. rebase 뒤 전체 검사를 다시 돌렸다.
 
 ## 5. 남은 것·위험
 
@@ -61,4 +62,4 @@
 - 남은 작업·위험:
   - 공개 API 삭제다. FE 외에 A12를 부르는 곳은 저장소에서 찾지 못했다. 저장소 밖의 호출자는 확인하지 못했다.
   - 코드 목록이 FE `labels.ts`와 BE 입력 검증에 따로 있다. 코드를 더할 때 양쪽과 A11 파라미터 표를 함께 고쳐야 한다.
-- 전달 상태: 미커밋. push·MR 전이다.
+- 전달 상태: 커밋했다. push·MR은 담당자 허락(11/06)을 받아 이 문서 커밋 뒤에 한다. 머지는 사람이 한다.
