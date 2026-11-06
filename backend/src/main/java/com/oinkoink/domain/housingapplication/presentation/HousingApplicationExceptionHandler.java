@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.oinkoink.domain.housingapplication.application.ApplicationNotClosedException;
+import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.ApplicationOptionNotAvailableException;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
@@ -43,6 +45,21 @@ public class HousingApplicationExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleOptionNotAvailable(
         ApplicationOptionNotAvailableException exception, HttpServletRequest request) {
         return respond(ApiError.of("OPTION_NOT_AVAILABLE", "공고 정정으로 없어진 선택지입니다."), HttpStatus.CONFLICT,
+            request, exception);
+    }
+
+    /** 다른 회원의 기록인지 드러내지 않도록 없는 기록과 같게 답한다(B3과 같음) */
+    @ExceptionHandler(ApplicationNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleApplicationNotFound(ApplicationNotFoundException exception,
+        HttpServletRequest request) {
+        return respond(ApiError.of("APPLICATION_NOT_FOUND", "신청 기록이 없습니다."), HttpStatus.NOT_FOUND, request,
+            exception);
+    }
+
+    @ExceptionHandler(ApplicationNotClosedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleApplicationNotClosed(ApplicationNotClosedException exception,
+        HttpServletRequest request) {
+        return respond(ApiError.of("APPLICATION_NOT_CLOSED", "종료한 기록만 지울 수 있습니다."), HttpStatus.CONFLICT,
             request, exception);
     }
 

@@ -101,6 +101,14 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - 응답(201)에 `completed`·`terminationReason`을 더했다. B10·B11 응답은 같은 모양이고, 해당하지 않는 칸은 `null`이다
 - 경로는 `/api/me/housing-applications`(B10)·`/api/me/housing-applications/manual`(B11)
 
+### 11/06 입력 내용 수정·앱 기록 삭제 구현 (-242)
+
+- B7·B12·B13을 구현했다. 과거 신청 상세는 B3이 이미 내린다(-252). B12·B13은 상태를 받지 않는다(상태는 B4)
+- B7은 `completed: true` 기록만 지운다. 진행 중이면 409 `APPLICATION_NOT_CLOSED`. 삭제 확인 문구는 FE 고정이다
+- B12는 공고 현재 버전의 B9 선택지로 검사하고 기록도 현재 버전·규칙 차수를 가리키게 바꾼다(「B8~B13 추가 확인」 답). 요청의 선정순위 칸 이름은 B10과 같이 `value`다
+- 종료 목록 기록을 판정 요청 `person.history.records`에 싣는다. 판정에서 쓰는 규칙은 판정 담당이 정한다. 그래서 회원 입력 버전은 종료 기록이 바뀔 때만 오른다: 종료 기록 등록(B10·B11에 사유)·종료 기록 수정(값이 바뀔 때)·삭제. 진행 중 기록 수정은 올리지 않는다. B4로 종료할 때 올리는 일은 -186 몫이다
+- 경로는 `PUT /api/me/housing-applications/{applicationId}/answers`(B12)·`…/manual-notice`(B13)·`DELETE /api/me/housing-applications/{applicationId}`(B7)
+
 ### 11/04 내 신청 목록·상세 구현 (-252)
 
 - B2·B3를 구현하며 -375 구현(ADR 0008)에 맞췄다. 종료는 `status: CLOSED`가 아니라 `completed: true`다. `status`는 종료한 기록도 마지막 진행 상태를 그대로 준다. `terminationReason`에 `CONTRACT_COMPLETED`는 없다. 계약 완료로 종료한 기록은 `completed: true` + `status: CONTRACTED` + 사유 `null`이다
@@ -3868,12 +3876,13 @@ FE 표기:
 
 ### B2~B13 구현 전 맞출 것
 
-B4~B13은 Notion 계약을 옮긴 것이고 아직 구현 전이다. -375가 먼저 구현되어 아래가 다르다. 구현 담당이 구현하면서 이 문서를 고친다. B1~B3은 구현에 맞췄다(-252).
+B4~B6은 Notion 계약을 옮긴 것이고 아직 구현 전이다. -375가 먼저 구현되어 아래가 다르다. 구현 담당이 구현하면서 이 문서를 고친다. B1~B3은 구현에 맞췄다(-252). B7·B10~B13도 구현에 맞췄다(-310·-242).
 
 | 항목 | 이 문서 | -375 구현(ADR 0008) | 담당 |
 | --- | --- | --- | --- |
 | 종료 표현 | B4의 `status: CLOSED` + `terminationReason` | `CLOSED` 없음. 완료 여부 `is_completed`와 종료 사유를 따로 저장. 읽기(B2·B3)는 `completed`로 맞춤(-252). B10·B11은 -310에서 맞춤 | `BE`(-186) |
 | 계약 완료를 종료로 옮기기 | `CLOSED` + `CONTRACT_COMPLETED` | 사유 없이 완료 처리. `status`는 `CONTRACTED` 유지 | `BE`(-186) |
+| 종료할 때 입력 버전 | 없음 | 종료 목록 기록은 판정 요청 `history.records`가 된다(-242). B4로 종료 목록에 넣거나 빼면 회원 입력 버전을 +1 한다 | `BE`(-186) |
 
 | 코드 | 값 |
 | --- | --- |
@@ -4284,7 +4293,7 @@ DELETE /me/housing-applications/{applicationId}
 
 ### 역할
 
-종료 상세의 「앱에서 기록 삭제」(APP-03). 삭제 확인은 FE가 먼저 받는다. 로그인 필요. BE 티켓은 -242.
+종료 상세의 「앱에서 기록 삭제」(APP-03). 삭제 확인은 FE가 먼저 받는다(문구 「앱 기록만 지워져요. 기관에 낸 신청이나 결과는 바뀌지 않아요」는 FE 고정). 로그인 필요. BE 티켓은 -242(구현).
 
 ### Response
 
@@ -4292,10 +4301,11 @@ DELETE /me/housing-applications/{applicationId}
 
 ### 규칙
 
-- 종료 기록(`CLOSED`)만 지울 수 있다. 진행 중 기록을 잘못 등록했으면 종료로 바꾼 뒤 지운다
-- 그 기록의 준비 항목·제출 기록·상태 확인 안내 숨김 설정도 함께 지운다(DB `ON DELETE CASCADE`)
-- 입력 버전을 +1 한다
-- 마지막 기록을 지워도 「신청한 적 없음」으로 해석하지 않는다
+- 종료 목록 기록(`completed: true`)만 지울 수 있다. 진행 중 기록을 잘못 등록했으면 종료로 바꾼 뒤 지운다
+- 그 기록의 준비 항목·제출 기록·상태 확인 안내 숨김 설정·사용자 할 일도 함께 지운다(DB `ON DELETE CASCADE`)
+- 입력 버전을 +1 한다. 종료 기록은 판정 요청 `history.records`에 들어가기 때문이다
+- 마지막 기록을 지워도 「신청한 적 없음」으로 해석하지 않는다. 회원의 이력 인지 값(`history_awareness`)과 다른 기록은 바꾸지 않는다
+- 중복신청 안내(B14·B15·카드)는 진행 중 기록만 대조하므로 지운 종료 기록은 원래 대조에 없다
 
 ### 오류
 
@@ -4316,7 +4326,7 @@ DELETE /me/housing-applications/{applicationId}
 | 상태 변경 선택지·진행 단계 칸 | `statusFlow` 표 |
 | 시트의 「서류 제출은 상세의 '제출했어요'로 기록해요」 | `statusFlow`가 `STANDARD`일 때만 |
 | 상태·종료 사유 라벨 | `status`·`terminationReason` |
-| 종료 상세 화면, 삭제 버튼 노출 | `CLOSED`면 종료 |
+| 종료 상세 화면, 삭제 버튼 노출 | `completed`면 종료 |
 | 시트의 선택값 | `CLOSED` + `CONTRACT_COMPLETED`는 「계약 완료」를 고른 상태로 연다. 고른 값이 그대로면 저장하지 않는다 |
 | 계약 완료 축하 안내·종료 버튼 | `status`가 `CONTRACTED` |
 | 종료 상세 「확인된 이력」 | `terminationReason`이 `CONTRACT_COMPLETED`면 「계약 완료 이력 있음 · 실제 계약일 미입력」, 그 밖은 칸을 표시하지 않음 |
@@ -4710,7 +4720,7 @@ POST /api/me/housing-applications
 | 신청 기록 저장(`source: LINKED`) | `BE/DB` |
 | 서류 선별·중복신청 검토·다음 행동이 다음 조회 때 최신 신청 기록으로 다시 계산되도록 변경 사실 기록(APP-01) | `BE` |
 
-Python 판정은 실행하지 않는다. 신청 기록은 아직 판정 입력 정보가 아니다(판정용 선택과 실제 신청 기록은 구분). 판정이 기록을 읽게 되면(-242) 그때 입력 버전 처리를 정한다.
+Python 판정은 실행하지 않는다. 진행 중 기록은 판정 입력 정보가 아니다(판정용 선택과 실제 신청 기록은 구분). 종료 목록 기록은 판정 요청 `history.records`에 실리므로(-242), `terminationReason`을 보낸 등록은 회원 입력 버전을 +1 한다. 진행 중 기록 등록은 올리지 않는다.
 
 ### 오류
 
@@ -4840,9 +4850,9 @@ PUT /me/housing-applications/{applicationId}/answers
 
 ### 역할
 
-신청 상세 「수정」과 과거 신청 상세 「입력 내용 수정」의 저장(APP-03). 공고 연결 기록의 신청자 유형·공급구분·선정순위를 고친다. 로그인 필요.
+신청 상세 「수정」과 과거 신청 상세 「입력 내용 수정」의 저장(APP-03). 공고 연결 기록의 신청자 유형·공급구분·선정순위를 고친다. 로그인 필요. BE 티켓은 -242(구현).
 
-수정 화면은 07-3 ②를 다시 쓴다. 들어올 때 B9를 부르고 B3 `answers`로 칸을 채운다. ③·④는 거치지 않는다.
+수정 화면은 07-3 ②를 다시 쓴다. 들어올 때 B9를 부르고 B3 `answers`로 칸을 채운다(선정순위는 `answers.priorityCategory.optionId`). ③·④는 거치지 않는다.
 
 ### Request — Body
 
@@ -4851,12 +4861,12 @@ PUT /me/housing-applications/{applicationId}/answers
   "answers": {
     "applicantType": { "answerState": "ANSWERED", "value": "YOUTH", "basis": "USER" },
     "supplyClass": { "answerState": "ANSWERED", "value": "GENERAL", "basis": "AUTO" },
-    "priorityCategory": { "answerState": "ANSWERED", "optionId": "track-youth:R-rank1-basic", "basis": "USER" }
+    "priorityCategory": { "answerState": "ANSWERED", "value": "track-youth:R-rank1-basic", "basis": "USER" }
   }
 }
 ```
 
-`answers`는 B10과 같다. 세 칸을 통째로 바꾼다.
+`answers`는 B10과 같다(선정순위 값 칸은 `value` = B9 `optionId`). 세 칸을 통째로 바꾸고, 보내지 않은 칸은 `NOT_PROVIDED`다.
 
 ### Response
 
@@ -4865,10 +4875,13 @@ PUT /me/housing-applications/{applicationId}/answers
 ### 규칙
 
 - `trackId`를 찾는 규칙, 기본값을 채우지 않는 규칙, 선정순위 검증은 B10과 같다
+- 검사는 공고 **현재 버전**의 B9 선택지로 한다. 기록의 공고 버전·규칙 차수·신청 구분도 현재 버전 값으로 바꾼다
 - 신청 상태는 받지 않는다. 상태는 B4로만 바꾼다
 - 공고는 바꾸지 않는다
 - 종료 기록도 고칠 수 있다
-- 값이 실제로 바뀌면 입력 버전을 +1 한다. 같은 값이면 성공으로 답하고 올리지 않는다
+- 저장한 값(칸별 답·공고 버전·규칙 차수·신청 구분)과 같으면 아무것도 바꾸지 않고 성공으로 답한다
+- 종료 목록 기록의 값이 바뀌면 입력 버전을 +1 한다(판정 요청 `history.records`). 진행 중 기록은 판정 입력이 아니라 올리지 않는다
+- 저장하면 B2·B3 `statusRecordedAt`(행 수정 시각)도 바뀐다
 - 저장할 때 판정·중복 대조를 돌리지 않는다. 다음 조회 때 최신 기록으로 다시 계산한다(B10과 같다)
 - A6 내 신청 구분을 바꾸지 않는다
 - 동시 수정은 B4처럼 마지막 저장을 따른다
@@ -4901,7 +4914,7 @@ PUT /me/housing-applications/{applicationId}/manual-notice
 
 ### 역할
 
-직접 입력 기록의 신청 상세 「수정」과 과거 신청 상세 「입력 내용 수정」의 저장(APP-03). 공고명·공급기관·링크를 고친다. 로그인 필요.
+직접 입력 기록의 신청 상세 「수정」과 과거 신청 상세 「입력 내용 수정」의 저장(APP-03). 공고명·공급기관·링크를 고친다. 로그인 필요. BE 티켓은 -242(구현).
 
 수정 화면은 직접 입력 1/2를 다시 쓰고 B3 `manualNotice`로 칸을 채운다. 현재 상태 칸은 보이지 않는다. 2/2는 거치지 않는다.
 
@@ -4926,7 +4939,8 @@ PUT /me/housing-applications/{applicationId}/manual-notice
 - 신청 상태는 받지 않는다. 상태는 B4로만 바꾼다
 - 공고에 연결하지 않는다
 - 종료 기록도 고칠 수 있다
-- 값이 실제로 바뀌면 입력 버전을 +1 한다. 같은 값이면 성공으로 답하고 올리지 않는다
+- 같은 값(앞뒤 공백 정리 뒤)이면 아무것도 바꾸지 않고 성공으로 답한다
+- 종료 목록 기록의 값이 바뀌면 입력 버전을 +1 한다. 진행 중 기록은 올리지 않는다(B12와 같다)
 - 동시 수정은 B4처럼 마지막 저장을 따른다
 
 ### 오류
@@ -5327,8 +5341,8 @@ B9 `statusFlow`로 고른다. 모든 흐름 끝에 종료 사유 3개와 「잘 
 | 어느 공고가 선정순위를 신청자가 고르는 공고인지 추출 데이터로 알 수 있는지 | `AI(추출)` · `BE` |
 | `suggested` 신청자 유형을 A1 판정 기록(`idStatus: MATCH`)에서 읽을 수 있는지 | `BE` |
 | 예비입주자만 뽑는 공고(제주)에서 `STANDARD`의 「당첨」을 숨길지 | `BE` |
-| 신청 기록이 판정 입력 정보가 아니라는 문장. 판정 요청의 `applicationStatus`와 공통 정책의 상태 조건 규칙과 맞는지 | `BE` |
-| B12로 신청 구분을 고칠 때 기록의 공고 버전·`rule_revision`도 현재 버전으로 바꿀지 | `BE` |
+| 신청 기록이 판정 입력 정보가 아니라는 문장. 판정 요청의 `applicationStatus`와 공통 정책의 상태 조건 규칙과 맞는지 | `BE` — 진행 중 기록은 판정 입력이 아니고, 종료 목록 기록만 `history.records`로 싣는다(-242) |
+| B12로 신청 구분을 고칠 때 기록의 공고 버전·`rule_revision`도 현재 버전으로 바꿀지 | `BE` — 바꾼다(-242). 검사도 현재 버전 선택지로 한다 |
 
 ---
 

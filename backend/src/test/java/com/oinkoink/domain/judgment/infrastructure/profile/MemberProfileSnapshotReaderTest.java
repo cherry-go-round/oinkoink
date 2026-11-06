@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import java.sql.Types;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -82,6 +83,33 @@ class MemberProfileSnapshotReaderTest {
         assertThat(snapshot.history().state()).isEqualTo("HAS");
         assertThat(snapshot.history().records()).isEmpty();
         assertThat(snapshot.members()).isEmpty();
+    }
+
+    /** 종료 목록 기록만 history.records가 된다(-242). 진행 중 기록은 판정 입력이 아니다 */
+    @Test
+    void closedApplicationsBecomeHistoryRecords() {
+        long memberId = createMember(true, "HAS_HISTORY");
+        String insert = """
+            insert into housing.housing_application_record
+                (member_id, registration_kind, manual_notice_name, manual_metadata_json, current_status,
+                 is_completed, termination_reason)
+            values (:id, 'MANUAL', :name, '{"agency": null, "url": null}'::jsonb, :status, :completed, :reason)
+            """;
+        jdbcClient.sql(insert).param("id", memberId).param("name", "지난 공고").param("status", "CONTRACTED")
+            .param("completed", true).param("reason", null, Types.VARCHAR).update();
+        jdbcClient.sql(insert).param("id", memberId).param("name", "진행 중 공고").param("status", "SUBMITTED")
+            .param("completed", false).param("reason", null, Types.VARCHAR).update();
+
+        ProfileSnapshot snapshot = reader.findSnapshot(memberId).orElseThrow();
+
+        assertThat(snapshot.history().state()).isEqualTo("HAS");
+        assertThat(snapshot.history().records()).singleElement().satisfies(record -> assertThat(record)
+            .containsEntry("source", "MANUAL")
+            .containsEntry("status", "CONTRACTED")
+            .containsEntry("termination_reason", null)
+            .containsEntry("notice_id", null)
+            .containsEntry("regions", List.of())
+            .containsKeys("application_id", "product_key", "recorded_at"));
     }
 
     @Test
