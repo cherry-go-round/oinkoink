@@ -40,12 +40,13 @@
 | `npm run format:check` | 성공 |
 | `npm run typecheck` | 성공 |
 | `npm test` | 성공. 33개 묶음, 479개 시험 통과 |
+| rebase 후 `npm run lint`·`format:check`·`typecheck`·`test` 재실행 | 모두 성공. 33개 묶음, 480개 시험 통과(늘어난 1개는 develop에서 들어온 시험) |
 | 남은 참조 검색(`filter-options`·`NoticeFilterOptions`·`useNoticeFilterOptions`·`filterOptions`·`mockNoticeFilterOptions`, `frontend/src`) | 없음 |
 | mock 모드 웹 실행(`expo start --web`) → 공고 탭 → 전체 필터 | 신청대상 6개, 공급유형 8개, 공급주체 3개가 보인다. 목 공고에 없는 취업준비생·영구임대·공공임대·장기전세도 보인다 |
 | 같은 화면에서 영구임대 선택 | 버튼이 「공고 0건 보기」로 바뀐다. 누르면 목록이 「접수 중 공고 0건」과 필터 초기화 안내를 보여 준다. 콘솔 오류 없음. `filter-options` 요청 없음 |
 
 - 생략·실행 불가 항목과 이유: 실서버 화면은 확인하지 못했다. 로그인과 배포가 필요하다. Android 기기 화면도 확인하지 않았고 웹 화면만 확인했다. FE 시험은 추가하지 않았다. 지운 코드만 있고 `FilterSheet`에는 전부터 시험이 없다.
-- 최신 기준 브랜치 반영 여부: `origin/develop` 9a295fc 기준으로 검사했다. 검사 뒤 develop이 6fa8f9b로 8커밋 앞서 있고, `frontend/src/api/mocks/index.ts`가 양쪽에서 바뀌었다(서로 다른 줄). 커밋 뒤 rebase하고 검사를 다시 한다.
+- 최신 기준 브랜치 반영 여부: 처음 검사는 `origin/develop` 9a295fc 기준이다. 커밋 뒤 `origin/develop` fe4f7e6에 rebase했고 충돌은 없었다. `frontend/src/api/mocks/index.ts`가 양쪽에서 바뀌었지만 서로 다른 줄이다. rebase 뒤 위 검사를 다시 돌렸다. mock 화면 확인은 rebase 전에 한 번 했고 다시 하지 않았다.
 
 ## 5. 남은 것·위험
 
@@ -54,4 +55,4 @@
   - SH·GH 공고가 노출 범위에 없으면 SH·GH를 골라도 0건이다. 데이터 문제라 이 작업의 범위가 아니다.
   - 같은 코드 목록이 FE `labels.ts`와 BE 입력 검증에 따로 있다. 코드를 더할 때 양쪽을 함께 고쳐야 한다.
   - 실서버 화면은 배포 뒤 사람이 확인해야 한다.
-- 전달 상태: 미커밋. push·MR 전이다.
+- 전달 상태: 커밋했다. push·MR은 담당자 허락(11/06)을 받아 이 문서 커밋 뒤에 한다. 머지는 사람이 한다.
