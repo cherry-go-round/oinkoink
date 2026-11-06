@@ -4,7 +4,7 @@
 
 - 티켓: https://ssafy.atlassian.net/browse/S15P31A303-404
 - 브랜치: `feat/S15P31A303-404-lh-happy-eval`
-- 크기: 보통. 평가셋 파일·README·형식 검사의 상품 목록만 바꾸고 판정·추출 코드는 바꾸지 않는다.
+- 크기: 보통. 평가셋 파일·README·형식 검사의 상품 목록을 바꾼다. 평가에서 찾은 엔진 문제 중 꼭 고칠 것 하나(`applies_when` 세대범위)만 고친다(11/06 재현님). 추출 코드는 바꾸지 않는다.
 - 완료 기준:
   - [ ] 평가할 공고를 고르고 고른 이유를 남긴다(경로가 여러 개인 공고 우선)
   - [ ] 선정 공고를 추출한다. 크레딧을 기록한다
@@ -46,6 +46,8 @@
 - `ai/eval/README.md`: 대상 표에 `cases/lh-happy/` 줄, 케이스 상태 표.
 - `ai/tests/eval/test_eval_cases.py`: 형식 검사의 상품 목록(`PRODUCTS`)에 `lh-happy` 한 줄.
 - 원문 대조표: 재현님이 사례마다 맞음·틀림을 고를 수 있게 사례·근거 조항·쪽을 표로 만든다(국민임대·든든주택 대조표와 같은 방식).
+- `ai/src/oinkoink_ai/judgment/household.py`: `applies_when`이 있는 세대범위를 조건이 맞을 때 쓴다. 칸이 빠졌거나 모르면 그 칸을 묻고, 거짓이면 전처럼 판정 불가다. 테스트는 `ai/tests/judgment/test_household_scope.py`.
+- 엔진 버전 0.6.4 → 0.6.5(`judgment/engine.py`, `backend/src/main/resources/application.yml`).
 - `docs/result/ai/S15P31A303-404-lh-happy-eval.md`.
 
 ## 검증 — 단계 → 확인 방법
@@ -53,11 +55,12 @@
 - 형식 → `uv run pytest tests/eval`(케이스 형식·결합 규칙 검사).
 - 평가 → 개발 DB 공개 차수를 읽기만 해서 `uv run python -m oinkoink_ai.evaluation --product "LH|HAPPY|행복주택"`.
 - 어긋난 건 → 사례마다 원인을 추출·엔진·케이스로 나누고, 고칠 것은 후속 티켓에 적는다.
-- 형식 검사 파일 한 줄 → `uv run ruff check`·`ruff format --check`.
+- 코드 → `uv run pytest`(`ai/`), `uv run ruff check .`·`ruff format --check .`.
+- 엔진 수정의 회귀 → 같은 공개 차수 사본으로 전 상품 평가를 다시 돌려 다른 상품 결과가 그대로인지 본다.
 
 ## 하지 않을 것
 
-- 재추출, PoC 공고 추출, 엔진·추출 코드 수정. 어긋난 원인이 코드면 후속 티켓으로 넘긴다.
+- 재추출, PoC 공고 추출, 추출 코드 수정, 위 한 건 밖의 엔진 수정. 그 밖의 원인은 후속 티켓으로 넘긴다.
 - 다른 상품 평가셋 수정.
 - 판정 개방 값 변경. 닫을지는 평가 결과를 보고 재현님·지영님이 정한다.
 
