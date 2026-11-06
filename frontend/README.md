@@ -89,7 +89,7 @@ npx eas-cli@latest build -p android --profile preview
 
 ## 테스트
 
-MR마다 CI의 `fe-test` job이 `npm test`를 실행하고, 실패하면 머지할 수 없다. 지금은 화면을 그리지 않는 순수 함수(문구·계산·API 응답 처리)만 테스트한다.
+MR마다 CI의 `fe-check` job이 lint·build 다음에 `npm test`를 실행하고(job 로그의 test 구역), 실패하면 머지할 수 없다. 지금은 화면을 그리지 않는 순수 함수(문구·계산·API 응답 처리)만 테스트한다.
 
 - 파일은 대상 파일 옆에 `<이름>.test.ts`로 둔다. 예: `features/announcements/receipt.ts` → `receipt.test.ts`
 - `src/app/` 아래에는 두지 않는다. Expo Router가 이 폴더의 파일을 화면(라우트)으로 읽는다.
