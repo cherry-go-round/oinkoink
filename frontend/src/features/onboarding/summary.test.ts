@@ -59,7 +59,7 @@ describe('최종 확인 요약', () => {
       '주택: 본인 보유 없음 · 세대원 보유 없음',
       '소득·자산: 월 250만원 · 총자산 8,000만원 · 자동차 없음',
       '복지·우선공급: 해당 없음 · 등록 장애인 없음',
-      '청약통장: 확인 전',
+      '청약통장: 입력 안 함',
     ]);
   });
 
@@ -71,7 +71,7 @@ describe('최종 확인 요약', () => {
     ).toEqual(['청약통장']);
   });
 
-  test('넘긴 값은 이름 + 확인 전, 소득 없음·예비부부·청약통장 빈 칸을 구분해 적는다', () => {
+  test('넘긴 값과 청약통장 빈 칸은 적지 않고, 소득 없음·예비부부는 구분해 적는다', () => {
     let answers = buildExampleAnswers();
     answers = updateAnswer(answers, 'moveInDate', { status: 'unknown' });
     answers = answered(answers, 'marriageRegistration', { kind: 'engaged' });
@@ -86,11 +86,13 @@ describe('최종 확인 요약', () => {
       listSummarySections(answers, TODAY).map((section) => [section.title, section]),
     );
 
-    expect(byTitle['기본 정보'].text).toContain('전입일 확인 전');
+    expect(byTitle['기본 정보'].text).toBe(
+      '1998.03.15 · 서울 강남구 · 배우자·자녀·부모 2명·조부모 1명과 등록 · 세대주',
+    );
     expect(byTitle['기본 정보'].hasUnknown).toBe(true);
     expect(byTitle['혼인'].text).toBe('예비부부 · 배우자 월 200만원');
     expect(byTitle['소득·자산'].text).toBe('소득 없음 · 총자산 8,000만원 · 자동차 없음');
-    expect(byTitle['청약통장'].text).toBe('2021.05.10 가입 · 24회 · 납입금액 확인 전');
+    expect(byTitle['청약통장'].text).toBe('2021.05.10 가입 · 24회');
     expect(byTitle['청약통장'].hasUnknown).toBe(true);
   });
 

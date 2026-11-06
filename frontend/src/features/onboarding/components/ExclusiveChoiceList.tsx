@@ -6,8 +6,10 @@ import { OptionRow } from './OptionRow';
 
 interface ExclusiveChoiceListProps<T extends string> {
   options: { value: T; label: string }[];
-  /** 다른 항목과 함께 고를 수 없는 마지막 항목 문구. 예: '해당 없음', '없음' */
+  /** 다른 항목과 함께 고를 수 없는 항목 문구. 예: '해당 없음', '없음' */
   noneLabel: string;
+  /** '해당 없음' 줄의 위치. 복지(7-1)는 대부분 해당 없음이라 맨 위에 둔다(-477). 기본은 맨 아래 */
+  nonePosition?: 'first' | 'last';
   /** 고른 항목. null이면 아직 아무것도 안 골랐고, 빈 목록이면 '해당 없음'을 고른 것이다. */
   value: T[] | null;
   onChange: (value: T[] | null) => void;
@@ -20,6 +22,7 @@ interface ExclusiveChoiceListProps<T extends string> {
 export function ExclusiveChoiceList<T extends string>({
   options,
   noneLabel,
+  nonePosition = 'last',
   value,
   onChange,
 }: ExclusiveChoiceListProps<T>) {
@@ -35,8 +38,18 @@ export function ExclusiveChoiceList<T extends string>({
     onChange(next.length > 0 ? next : null);
   }
 
+  const noneRow = (
+    <OptionRow
+      type="checkbox"
+      label={noneLabel}
+      isSelected={isNoneSelected}
+      onPress={() => onChange(isNoneSelected ? null : [])}
+    />
+  );
+
   return (
     <View style={styles.list}>
+      {nonePosition === 'first' && noneRow}
       {options.map((option) => (
         <OptionRow
           key={option.value}
@@ -46,12 +59,7 @@ export function ExclusiveChoiceList<T extends string>({
           onPress={() => handleToggle(option.value)}
         />
       ))}
-      <OptionRow
-        type="checkbox"
-        label={noneLabel}
-        isSelected={isNoneSelected}
-        onPress={() => onChange(isNoneSelected ? null : [])}
-      />
+      {nonePosition === 'last' && noneRow}
     </View>
   );
 }
