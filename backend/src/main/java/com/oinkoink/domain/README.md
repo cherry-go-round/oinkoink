@@ -32,7 +32,7 @@ domain/
 공고 상세 안내(B14 -377)는 `NoticeMultipleApplicationService`, 카드 안내(B15·B1 -376)는 `MultipleApplicationNoticeService`가 이 계약을 호출하고, `MultipleApplicationNoticeAssembler`가 정렬·건수·응답을 조립한다. 문장은 FE가 문형 코드와 값으로 만든다. [계약과 데이터 한계](../../../../../../../docs/api/S15P31A303-188-duplicate-application-contract.md)를 참고한다.
 
 - Controller·HTTP 입력 검증은 `presentation`에 둔다.
-- 업무 실행 순서와 공개 사용 사례는 `application`에 둔다. 현재 판정 모듈의 결과 DTO는 `application/dto/response`, 화면용 조립 코드는 application 협력 클래스로 제공한다.
+- 업무 실행 순서와 공개 사용 사례는 `application`에 둔다. 결과 DTO는 `application/dto/response`, 화면용 조립 코드는 application 협력 클래스로 제공한다. `presentation`과 `application`의 하위 패키지는 [백엔드 지침](../../../../../../AGENTS.md#계층-안의-하위-패키지)을 따르며, `preparation`부터 모듈별로 옮기고 있다(S15P31A303-436).
 - 애그리거트·Entity·VO는 내부 `domain` 계층에 둔다. JPA 매핑 유지 등 적용 예외는 AGENTS를 따른다.
 - DB 접근·외부 API 계약 DTO·클라이언트·전용 설정은 `infrastructure`에 둔다. 외부 판정 계약의 `Member` record는 `infrastructure/client/dto`의 타입이며 회원 업무의 Entity가 아니다.
 

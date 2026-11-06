@@ -39,7 +39,10 @@ class OpenApiDocumentationTest {
         JsonNode document = mapper.readTree(response.body());
         assertThat(document.path("servers").path(0).path("url").asString()).isEqualTo("/");
         JsonNode paths = document.path("paths");
-        assertThat(paths.path("/api/me/custom-tasks").has("post")).isTrue();
+        // 할 일 추가는 201만 문서에 나온다. 상태 코드를 ResponseEntity로 지정하므로 계약에 201을 적어 두었다(-436)
+        JsonNode createTaskResponses = paths.path("/api/me/custom-tasks").path("post").path("responses");
+        assertThat(createTaskResponses.propertyNames()).containsExactly("201");
+        assertThat(createTaskResponses.path("201").toString()).contains("ApiResponseCustomTask");
         assertThat(paths.path("/api/me/custom-tasks/{taskId}").has("delete")).isTrue();
         assertThat(paths.path("/api/me/custom-tasks/{taskId}/completion").has("put")).isTrue();
         // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)

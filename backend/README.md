@@ -73,13 +73,15 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
   OpenAPI와 Swagger UI를 모두 끈다. 개발 서버는 환경 파일 변경 후 컨테이너를 재생성한다.
 - 현재 개발 서버의 문서는 인증 없이 접근한다. Swagger UI는 같은 서버의 API를 호출한다.
 - `/api/**`의 공개 업무 API만 문서에 포함한다. Actuator는 문서 대상이 아니며 기존 관리 포트를 유지한다.
-- 문서 애너테이션이 요청 처리 코드를 가리는 API는 `presentation`의 `<대상>Api` 인터페이스로
-  HTTP 계약을 분리한다. Controller는 그 인터페이스를 구현하고 서비스 호출·응답 생성을 담당한다.
-  판정 조회·실행은 `NoticeAssessmentApi`와 `NoticeAssessmentController`를 참고한다.
+- Controller에는 문서 애너테이션을 달지 않는다. HTTP 계약은 `presentation/api`의 `<대상>Api` 인터페이스로
+  분리한다. Controller는 그 인터페이스를 구현하고 서비스 호출·응답 생성을 담당한다.
+  판정 조회·실행은 `NoticeAssessmentApi`와 `NoticeAssessmentController`를 참고한다. 아직 옮기지 않은 모듈의
+  `<대상>Api`·`<대상>Examples`는 `presentation`에 있고 S15P31A303-436에서 옮긴다
+  ([AGENTS "계층 안의 하위 패키지"](AGENTS.md#계층-안의-하위-패키지)).
 - API 인터페이스에 매핑(`@GetMapping` 등)·바인딩(`@RequestHeader`, `@PathVariable` 등)·입력 제약
   (`@Pattern`, `@Valid` 등)·반환 타입과 Swagger 설명을 함께 둔다. 구현체에는 중복하지 않는다.
   경로 변수·헤더 이름은 명시한다. DTO 자체의 Bean Validation은 DTO에 유지한다.
-- 긴 JSON 예시는 해당 `presentation` 패키지의 `<대상>Examples` 클래스에서 컴파일타임 문자열
+- 긴 JSON 예시는 해당 모듈 `presentation/api`의 `<대상>Examples` 클래스에서 컴파일타임 문자열
   상수로 관리하고 `@ExampleObject(value = ...)`에서 참조한다. 예시는 선언부에서 분리하되 내용은 유지한다.
   예시만을 위해 런타임 파일 로더나 API별 커스텀 애너테이션을 추가하지 않는다.
 - API마다 다른 응답·예시는 해당 업무 모듈에 둔다. 실제 반복되는 공통 응답이 생기면
@@ -230,6 +232,7 @@ code=ASSESSMENT_NOT_FOUND status=404 method=GET path=/api/me/notices/{noticeId}/
 | `src/test/java/.../support/FlywayMigrationTest.java` | 마이그레이션이 모두 적용되고 기록과 파일이 일치하는지 확인. 엔티티·테이블 불일치는 컨텍스트 시작에서 실패 |
 | `src/test/java/.../TestOinkoinkApplication.java` | 로컬 실행(`bootTestRun`) 진입점. 테스트용 PostgreSQL을 붙여 앱 실행 |
 | `src/test/java/.../architecture/DependencyRulesTest.java` | 모듈·계층 의존 규칙 검사(ArchUnit). 규칙은 [AGENTS "의존과 계약"](AGENTS.md#의존과-계약) |
+| `src/test/java/.../architecture/PackagePlacementRulesTest.java` | 계층 안의 하위 패키지와 타입 이름 검사(ArchUnit). 규칙은 [AGENTS "계층 안의 하위 패키지"](AGENTS.md#계층-안의-하위-패키지). 동결 목록을 쓰지 않는다 |
 
 - 테스트 DB는 테스트마다 새로 뜨고 끝나면 지워진다. 내 PC에 PostgreSQL을 설치하거나 `docker compose up`을 하지 않아도 된다.
 - 같은 설정을 쓰는 테스트끼리는 DB 컨테이너를 재사용해 한 번만 뜬다. 처음 실행은 이미지를 받느라 1~2분 걸린다.

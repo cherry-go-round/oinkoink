@@ -1,4 +1,4 @@
-package com.oinkoink.domain.preparation.application;
+package com.oinkoink.domain.preparation.application.dto.response;
 
 import java.time.LocalDate;
 import java.time.LocalTime;

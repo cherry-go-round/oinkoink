@@ -1,4 +1,4 @@
-package com.oinkoink.domain.preparation.application;
+package com.oinkoink.domain.preparation.application.exception;
 
 public class CustomTaskNotFoundException extends RuntimeException {
     public CustomTaskNotFoundException() {

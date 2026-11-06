@@ -17,9 +17,9 @@ import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.C
 import com.oinkoink.domain.notice.application.NoticeQuery;
 import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
-import com.oinkoink.domain.preparation.application.CustomTask;
 import com.oinkoink.domain.preparation.application.CustomTaskService;
 import com.oinkoink.domain.preparation.application.PreparationScheduleService;
+import com.oinkoink.domain.preparation.application.dto.response.CustomTask;
 import com.oinkoink.domain.preparation.domain.SchedulePoint;
 
 class PreparationScheduleTest {

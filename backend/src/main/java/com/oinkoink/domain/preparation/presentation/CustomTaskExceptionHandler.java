@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
-import com.oinkoink.domain.preparation.application.CustomTaskNotFoundException;
+import com.oinkoink.domain.preparation.application.exception.CustomTaskNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.response.ApiResponse;
 

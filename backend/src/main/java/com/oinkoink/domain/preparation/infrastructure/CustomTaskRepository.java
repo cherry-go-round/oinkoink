@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import com.oinkoink.domain.preparation.application.CustomTask;
+import com.oinkoink.domain.preparation.application.dto.response.CustomTask;
 import com.oinkoink.domain.preparation.domain.CustomTaskInput;
 
 @Repository

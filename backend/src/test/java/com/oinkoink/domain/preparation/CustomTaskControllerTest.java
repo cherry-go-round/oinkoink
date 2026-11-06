@@ -22,8 +22,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.preparation.application.CustomTask;
 import com.oinkoink.domain.preparation.application.CustomTaskService;
+import com.oinkoink.domain.preparation.application.dto.response.CustomTask;
 import com.oinkoink.domain.preparation.presentation.CustomTaskController;
 
 @WebMvcTest(CustomTaskController.class)

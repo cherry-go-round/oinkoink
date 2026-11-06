@@ -18,6 +18,9 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0011](0011-java-time-default-zone-check.md) | 시간대 없는 now()를 Error Prone으로 main·test에서 막음 | Accepted | 2026-11-05 |
 | [0012](0012-household-member-rows-from-onboarding-counts.md) | 세대원 행을 온보딩 관계별 인원으로 서버가 만든다 | Accepted | 2026-11-05 |
 | [0013](0013-multiple-application-wording-owner.md) | 중복신청 안내 문장은 FE가 문형 코드와 값으로 만듦 | Accepted | 2026-11-05 |
+| [0014](0014-request-dto-in-presentation.md) | 요청 DTO는 presentation에 두고 서비스에 넘기지 않는다 | Accepted | 2026-11-06 |
+| [0015](0015-query-repository-with-jdbc.md) | DB 읽기 전용 조회는 JdbcClient 기반 QueryRepository로 두고 interface로 제공한다 | Accepted | 2026-11-06 |
+| [0016](0016-response-dto-in-application.md) | 응답 타입은 application에만 두고 presentation에 따로 두지 않는다 | Accepted | 2026-11-06 |
 
 ## 운영 규칙
 
