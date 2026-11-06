@@ -11,7 +11,7 @@ const POPUP_BLOCKED_CODE = 'ERR_WEB_BROWSER_BLOCKED';
 /** 서버 오류 코드(BE AuthExceptionHandler) → 화면 문구. */
 const MESSAGE_BY_CODE: Record<string, string> = {
   LOGIN_FAILED: '아이디 또는 비밀번호가 맞지 않아요.',
-  // 아이디 가입(-467). 코드 이름은 BE 상세 계약 공유 전 가정값이다.
+  // 아이디 가입(-467). 코드 이름은 BE -470 AuthExceptionHandler와 같다.
   LOGIN_ID_DUPLICATED: '이미 쓰는 아이디예요. 다른 아이디를 입력해 주세요.',
   VALIDATION_FAILED: '아이디나 비밀번호가 규칙에 맞지 않아요. 안내를 확인해 주세요.',
   KAKAO_LOGIN_FAILED: '카카오 로그인에 실패했어요. 다시 시도해 주세요.',

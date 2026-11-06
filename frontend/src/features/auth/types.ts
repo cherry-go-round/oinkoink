@@ -57,7 +57,7 @@ export interface SignupRequest {
 
 /**
  * 아이디 가입 요청(-467). 응답은 `TokenResponse`다.
- * 경로·필드는 BE 상세 계약 공유 전 가정값이다(계획서 열린 질문 1). 계약이 오면 이 파일과 api.ts만 맞춘다.
+ * BE -470 `CredentialSignupRequest`와 필드가 같다.
  */
 export interface PasswordSignupRequest {
   loginId: string;
@@ -66,7 +66,7 @@ export interface PasswordSignupRequest {
   deviceId?: string;
 }
 
-/** 아이디 중복 확인 응답(-467, 가정값). */
+/** 아이디 중복 확인 응답(-467). BE `LoginIdAvailabilityResponse`는 loginId도 주지만 화면은 available만 쓴다. */
 export interface LoginIdAvailabilityResponse {
   available: boolean;
 }
