@@ -207,6 +207,7 @@ export function DocumentViewerScreen({
           itemCount={viewableItems.length}
           isCollapsed={isPanelCollapsed}
           onCollapsedChange={setIsPanelCollapsed}
+          onPreviousPress={() => setSelectedEvidenceId(viewableItems[itemIndex - 1]?.evidenceId)}
           onNextPress={() => setSelectedEvidenceId(viewableItems[itemIndex + 1]?.evidenceId)}
           onClosePress={handleBackPress}
         />
