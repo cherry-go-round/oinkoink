@@ -772,3 +772,31 @@ def test_priority_track_without_inherit_sentence_keeps_own_rules(sample) -> None
     priority = sorted(r.rule_id for r in report.rules if r.apply_track_id == "AT-T1-3")
 
     assert priority == ["R-t-B25-01", "R-t-B25-02"]
+
+
+JEONGSEON_TRACKS = (
+    _track(ApplicantType.STUDENT, SupplyClass.GENERAL, "대학생", 1),
+    _track(ApplicantType.YOUTH, SupplyClass.GENERAL, "청년", 2),
+    _track(ApplicantType.NEWLYWED, SupplyClass.GENERAL, "신혼부부·한부모가족", 3),
+)
+
+
+def test_empty_output_rules_follow_bundle_title(sample) -> None:
+    """494 정선 B14: 「재추출까지 출력 없음」 규칙은 LLM 경로 표기가 없다. 묶음 제목으로 맞춘다."""
+    empty = _rule(sample, 0, "UNSUPPORTED|C-b018eb68-0107", rule_id="R-t-B14-U01",
+                  method=JudgmentMethod.UNSUPPORTED)  # fmt: skip
+    hints = {
+        empty.rule_id: "3. 신청자격 및 입주자 선정방법 > ◎ 자산기준 가산 내용 > "
+        "3-3. 신혼부부·한부모가족 계층 > ■ 일반공급대상자"
+    }
+    assigned = validate_notice_extraction(
+        [BundleValidation("B14", rules=[empty])], {}, _prep(*JEONGSEON_TRACKS), hints
+    )
+    common = validate_notice_extraction(
+        [BundleValidation("B14", rules=[empty])], {}, _prep(*JEONGSEON_TRACKS)
+    )
+
+    [rule] = assigned.rules
+    assert rule.apply_track_id == "AT-T1-3"
+    assert rule.natural_key == "NEWLYWED|GENERAL|DEFAULT|UNSUPPORTED|C-b018eb68-0107"
+    assert common.rules[0].apply_track_id is None  # 제목을 모르면 지금처럼 공통

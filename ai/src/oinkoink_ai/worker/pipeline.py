@@ -395,6 +395,10 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             extraction, bundle, index, notice_version_id=version_id
         )
         validations.append(validation)
+        # 검증이 만든 UNSUPPORTED 규칙(출력 없음·⑦)은 LLM 경로 표기가 없어 묶음 제목으로 맞춘다(494)
+        track_hints.update(
+            dict.fromkeys(validation.added_rule_ids, " > ".join(bundle.section_path))
+        )
         report["bundles"].append(_describe_bundle(bundle.bundle_id, extraction, validation))
         _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, extraction)
 
