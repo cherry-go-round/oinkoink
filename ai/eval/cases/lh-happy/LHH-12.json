@@ -1,0 +1,143 @@
+{
+  "case_id": "LHH-12",
+  "product_key": "LH|HAPPY|행복주택",
+  "notice_version_id": "NV-LH-2015122300020995-1",
+  "judge_date": "2026-11-23",
+  "title": "같은 등본 어머니가 주택 소유 → 무주택세대구성원 아님, 신혼부부 불가",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1994-05-05",
+      "residence_sido": "강원특별자치도",
+      "residence_sigungu": "강원특별자치도 정선군",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 4000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": true,
+      "is_engaged": false,
+      "marriage_date": "2024-01-10",
+      "spouse_has_income": false,
+      "spouse_monthly_income": 0,
+      "spouse_residence_sigungu": "강원특별자치도 정선군",
+      "spouse_workplace_sigungu": "강원특별자치도 정선군",
+      "has_co_registered_members": true,
+      "co_registered_relations": [
+        "SPOUSE",
+        "PARENT"
+      ],
+      "co_registered_counts": {
+        "PARENT": 1
+      },
+      "household_member_owns_house": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 24,
+      "workplace_sido": "강원특별자치도",
+      "workplace_sigungu": "강원특별자치도 정선군",
+      "last_school_type": "UNIVERSITY"
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1994-02-02",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 30000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1960-03-03",
+          "is_resident_together": true,
+          "owns_house": true,
+          "monthly_income": 0,
+          "total_assets": 150000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "신혼부부는 무주택세대구성원. 같은 등본 직계존속(어머니)이 주택을 소유해 불가",
+      "pages": [
+        "공고문 p.3 세대구성원의 범위",
+        "공고문 p.8~11 3-3 신혼부부·한부모가족 계층"
+      ]
+    },
+    {
+      "condition": "소득 3인 400만 ≤ 8,168,429, 자산 2억3천만 ≤ 3억4,500만이라 주택 말고는 충족",
+      "pages": [
+        "공고문 p.8~11 3-3 신혼부부·한부모가족 계층"
+      ]
+    },
+    {
+      "condition": "혼인 중이라 대학생·청년 계층도 아님",
+      "pages": [
+        "공고문 p.5~6 3-1 대학생 계층",
+        "공고문 p.6~8 3-2 청년 계층"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

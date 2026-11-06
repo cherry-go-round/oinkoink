@@ -17,6 +17,7 @@
 | `cases/lh-general-purchase/` | `LH\|PURCHASE\|일반매입임대` | LH 전북 일반 매입임대 `NV-282-LH01-1`(공고일 2026.09.29, 9쪽) | 2026-10-12(1순위 접수 첫날) | 1·2순위 |
 | `cases/lh-dd-jeonse/` | `LH\|JEONSE_LEASE\|전세임대형든든주택` | LH 2026 전세임대형 든든주택 1·2순위 `NV-282-LH02-1`(공고일 2026.04.21, 10쪽) | 2026-05-04(신청 첫날) | 1순위 신생아·다자녀, 2순위 신혼·예비신혼 |
 | `cases/lh-national/` | `LH\|NATIONAL\|국민임대` | LH 김제하동 국민임대 예비입주자 `NV-282-LH03-1`(공고일 2026.09.07, 17쪽) | 2026-09-15(접수 첫날) | 60세 이상 신청자격(순위·배점 없음) |
+| `cases/lh-happy/` | `LH\|HAPPY\|행복주택` | LH 정선사북 행복주택 추가모집 `NV-LH-2015122300020995-1`(공고일 2026.11.04, 41쪽) | 2026-11-23(신청 접수 첫날) | 대학생·청년·신혼부부·한부모가족 일반공급, 1~3순위 |
 
 원문 파일은 `shim/2026-10-30/230-handoff/*/files/`(저장소 밖)에 있다. 230에서 추출한 공고와 같다. LH 3건(S15P31A303-170)은 -282에서 개발 서버로 처리한 공고이고, 원문은 개발 서버 `~/282-check/<공고>/files/notice.pdf`에 있다.
 
@@ -274,3 +275,24 @@ LH 3건 상태: 초안(Claude 작성, 170). 283 가상 사용자 13명(전북 B1
 | LNR-09 | 본인 무주택, 같은 등본 배우자 주택 소유 → 지원 불가 (함정) | 공고 INELIGIBLE<br>OTHER INELIGIBLE | 공고문 p.3 4. 신청자격 · 공고문 p.4 무주택세대구성원 |
 | LNR-10 | 51세 → 지원 불가 (함정) | 공고 INELIGIBLE<br>OTHER INELIGIBLE | 공고문 p.3 4. 신청자격 |
 | LNR-11 | 생년월일만 입력 → 정보 입력 필요 | 공고 NEEDS_INPUT<br>OTHER NEEDS_INPUT | 공고문 p.3 4. 신청자격 · 공고문 p.5 소득 및 자산보유 기준 |
+
+### 정선사북 행복주택 `NV-LH-2015122300020995-1` (404)
+
+상태: 초안(Claude 작성, 404). 공개 차수의 조항(파싱한 공고문 글)만 읽고 정답을 정했고, 추출 규칙은 정답을 쓴 뒤 어긋난 원인을 찾을 때만 봤다. 사람 원문 대조는 하지 않았다. 「N세 이하 자녀」는 만 나이, 출산자녀는 '23.3.28. 이후 출생(같은 등본)으로 셌다.
+
+| 케이스 | 상황 | 기대 결과 | 근거 |
+| --- | --- | --- | --- |
+| LHH-01 | 대학생 1순위(재학 대학 강릉 = 연접지역), 청년으로도 2순위(원주 거주) | 공고 ELIGIBLE<br>STUDENT ELIGIBLE 1순위<br>YOUTH ELIGIBLE 2순위<br>NEWLYWED INELIGIBLE | 공고문 p.5~6 3-1 대학생 계층 · 공고문 p.6~8 3-2 청년 계층 · 공고문 p.8~11 3-3 신혼부부·한부모가족 계층 |
+| LHH-02 | 대학생 소득 경계: 본인+부모 3인 소득 8,168,430원(1원 초과) → 대학생 불가, 청년 1순위 (함정) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위<br>NEWLYWED INELIGIBLE | 공고문 p.5~6 3-1 대학생 계층 · 공고문 p.6~8 3-2 청년 계층 |
+| LHH-03 | 대학생 자동차 소유(800만원) → 대학생 불가, 청년 1순위(태백 = 연접지역) (함정) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위<br>NEWLYWED INELIGIBLE | 공고문 p.5~6 3-1 대학생 계층 · 공고문 p.6~8 3-2 청년 계층 |
+| LHH-04 | 청년 1순위: 서울 거주, 소득 근거지 정선(단독세대주) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위<br>NEWLYWED INELIGIBLE | 공고문 p.6~8 3-2 청년 계층 · 공고문 p.5~6 3-1 대학생 계층 |
+| LHH-05 | 청년 나이 경계: 1986.11.04. 출생(공고일 만 40세), 소득 종사 15년 → 지원 불가 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE<br>NEWLYWED INELIGIBLE | 공고문 p.6~8 3-2 청년 계층 · 공고문 p.1 모집 대상 · 공고문 p.5~6 3-1 대학생 계층 · 공고문 p.8~11 3-3 신혼부부·한부모가족 계층 |
+| LHH-06 | 청년 세대주: 부모와 같은 등본, 세대 소득 합 850만 > 3인 100% → 지원 불가 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE<br>NEWLYWED INELIGIBLE | 공고문 p.6~8 3-2 청년 계층 · 공고문 p.5~6 3-1 대학생 계층 · 공고문 p.8~11 3-3 신혼부부·한부모가족 계층 |
+| LHH-07 | 신혼부부 맞벌이 2인: 소득 750만(130% 이하) → 1순위 | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE<br>NEWLYWED ELIGIBLE 1순위 | 공고문 p.8~11 3-3 신혼부부·한부모가족 계층 · 공고문 p.5~6 3-1 대학생 계층 · 공고문 p.6~8 3-2 청년 계층 |
+| LHH-08 | 혼인 7년 초과지만 6세 이하 자녀(2021.6.10.생) → 신혼부부 2순위(춘천 거주·근무) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE<br>NEWLYWED ELIGIBLE 2순위 | 공고문 p.8~11 3-3 신혼부부·한부모가족 계층 · 공고문 p.1 모집 대상 · 공고문 p.4 소득·자산기준 가산 내용 |
+| LHH-09 | 출생자녀 가산: 3인, 2024.8.15.생 자녀 1명, 소득 880만(100% 초과·110% 이하) → 1순위 | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE<br>NEWLYWED ELIGIBLE 1순위 | 공고문 p.4 소득·자산기준 가산 내용 · 공고문 p.8~11 3-3 신혼부부·한부모가족 계층 |
+| LHH-10 | 출생자녀 가산 없음: 자녀가 '23.3.28. 전(2022.5.1.) 출생, 소득 880만 > 3인 100% → 지원 불가 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE<br>NEWLYWED INELIGIBLE | 공고문 p.4 소득·자산기준 가산 내용 · 공고문 p.8~11 3-3 신혼부부·한부모가족 계층 · 공고문 p.5~6 3-1 대학생 계층 · 공고문 p.6~8 3-2 청년 계층 |
+| LHH-11 | 따로 사는 부모(주택 소유·고소득)는 신혼부부 세대범위가 아님 → 1순위(삼척 = 연접지역) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE<br>NEWLYWED ELIGIBLE 1순위 | 공고문 p.3 세대구성원의 범위 · 공고문 p.8~11 3-3 신혼부부·한부모가족 계층 |
+| LHH-12 | 같은 등본 어머니가 주택 소유 → 무주택세대구성원 아님, 신혼부부 불가 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE<br>NEWLYWED INELIGIBLE | 공고문 p.3 세대구성원의 범위 · 공고문 p.8~11 3-3 신혼부부·한부모가족 계층 · 공고문 p.5~6 3-1 대학생 계층 · 공고문 p.6~8 3-2 청년 계층 |
+| LHH-13 | 청년 세대원: 같은 등본 부모가 주택 소유해도 본인 무주택이면 1순위 | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위<br>NEWLYWED INELIGIBLE | 공고문 p.6~8 3-2 청년 계층 · 공고문 p.3 세대구성원의 범위 |
+| LHH-14 | 직장인 청년(대학 졸업, 취업준비 아님)은 대학생 계층이 아님 → 청년 1순위만 (함정) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위<br>NEWLYWED INELIGIBLE | 공고문 p.5~6 3-1 대학생 계층 · 공고문 p.1 모집 대상 · 공고문 p.6~8 3-2 청년 계층 |
