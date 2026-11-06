@@ -201,6 +201,17 @@ export function getConditionName(condition: NamedCondition): string {
   return itemLabel ?? fieldLabel ?? subjectLabel;
 }
 
+/**
+ * 순위 조건 줄 이름. 순위마다 같은 항목(예: 거주 지역)이 조건이면 이름만으로 구분되지 않아 순위를 앞에 붙인다(-479).
+ * 예: '1순위 · 거주 지역'. 순위가 없는 조건은 조건 이름만 쓴다.
+ */
+export function getRankConditionName(
+  condition: NamedCondition & Pick<EligibilityCondition, 'scope'>,
+): string {
+  const name = getConditionName(condition);
+  return condition.scope.rank !== null ? `${condition.scope.rank}순위 · ${name}` : name;
+}
+
 export interface ConditionComparisonText {
   noticeText: string;
   userText: string | null;
@@ -630,31 +641,25 @@ function getWaitlistText(method: SelectionMethodTrack): string | null {
     : null;
 }
 
-export type RankLadderCellState = 'mine' | 'mineEstimated' | 'pending' | 'empty';
-
 export interface RankStepCopy {
   state: StepState;
   result: string;
   isResultError: boolean;
   description: string | null;
-  /** 1~n순위 막대 칸 상태. 순위 단계가 없으면 빈 배열 */
-  ladder: RankLadderCellState[];
 }
 
 /**
- * 2단계 순위의 점·결과·설명·막대(Figma `760:1116`·`792:1195` B·G·H).
- * 순위 조건 입력이 남았으면 연파랑, 없으면 남색 ✓. 더 높은 순위를 확인 중이면 그 칸을 연파랑으로.
+ * 2단계 순위의 점·결과·설명(Figma `760:1116`·`792:1195` B·G·H).
+ * 순위 조건 입력이 남았으면 연파랑, 없으면 남색 ✓.
+ * 1~n순위 막대는 진행도처럼 읽혀 없앴다(-479, 11/06). 몇 순위까지 있는지는 조건 줄의 '<n>순위 · '로 보인다.
  */
 export function getRankStepCopy(
   rank: RankingResponse['rank'],
   rankConditions: EligibilityCondition[],
-  levelCount: number,
 ): RankStepCopy {
   const hasRankTodo = rankConditions.some((condition) => TODO_RESULTS.includes(condition.result));
-  const levels = Array.from({ length: levelCount }, (_, index) => index + 1);
 
   if (rank.state === 'RANKED' && rank.value !== null) {
-    const pendingRanks = rank.pendingHigherRanks.map((pending) => pending.rank);
     const firstPending = rank.pendingHigherRanks.slice().sort((a, b) => a.rank - b.rank)[0];
     const basis = rank.basisConditions[0]?.sourceLabel;
     return {
@@ -666,15 +671,6 @@ export function getRankStepCopy(
         : basis
           ? `${basis}${getDirectionalParticle(basis)} ${rank.value}순위예요.`
           : null,
-      ladder: levels.map((level) =>
-        level === rank.value
-          ? hasRankTodo || firstPending
-            ? 'mineEstimated'
-            : 'mine'
-          : pendingRanks.includes(level)
-            ? 'pending'
-            : 'empty',
-      ),
     };
   }
   if (rank.state === 'NONE') {
@@ -683,7 +679,6 @@ export function getRankStepCopy(
       result: '해당하는 순위가 없어요',
       isResultError: true,
       description: '순위 조건을 하나도 충족하지 않아요.',
-      ladder: [],
     };
   }
   // UNDETERMINED. LOTTERY·NO_RANK_STEP은 순위 단계를 만들지 않아 여기 오지 않는다.
@@ -696,7 +691,6 @@ export function getRankStepCopy(
       missingFields.length > 0
         ? `${getMissingFieldsPhrase(missingFields)} 순위를 알 수 있어요.`
         : '공고문에서 순위 조건을 확인해 주세요.',
-    ladder: levels.map(() => 'empty'),
   };
 }
 
