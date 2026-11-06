@@ -17,6 +17,12 @@ import {
   type DateKey,
 } from '@/utils/date';
 
+import {
+  createCalendarSelection,
+  findFirstEventDate,
+  getSelectedSchedule,
+  type CalendarSelection,
+} from '../calendarSelection';
 import type { ScheduleEvent } from '../types';
 
 interface ScheduleCalendarProps {
@@ -26,25 +32,28 @@ interface ScheduleCalendarProps {
   onWeekChange?: (weekStart: DateKey) => void;
 }
 
-/** 이번 주부터 보이는 주간 달력. 일정 있는 날은 점, 오늘은 남색 원. 날짜를 누르면 그날 일정이 아래에 보인다. */
+/**
+ * 이번 주부터 보이는 주간 달력. 일정 있는 날은 점, 오늘은 남색 원, 고른 날짜는 남색 외곽선.
+ * 날짜를 누르면 그날 일정이 아래에 보이고, 주를 넘겨도 다른 날짜를 누를 때까지 유지한다(-478).
+ */
 export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalendarProps) {
   const [weekStart, setWeekStart] = useState(() => getWeekStart(today));
-  // undefined면 아직 고르지 않아 그 주의 첫 일정 날짜를 보여 준다(일정이 늦게 와도 맞게).
-  // null이면 고른 날짜가 없어 아래 일정 칸을 숨긴다.
-  const [pickedDate, setPickedDate] = useState<DateKey | null | undefined>(undefined);
+  // null이면 아직 고르지 않아 보이는 주의 첫 일정 날짜를 보여 준다(일정이 늦게 와도 맞게).
+  const [selection, setSelection] = useState<CalendarSelection | null>(null);
   const firstDateFrom = weekStart === getWeekStart(today) ? today : weekStart;
-  const selectedDate =
-    pickedDate === undefined
-      ? (findFirstEventDate(events, weekStart, firstDateFrom) ?? null)
-      : pickedDate;
+  const autoDate = findFirstEventDate(events, weekStart, firstDateFrom);
+  const selected = getSelectedSchedule(selection, events, autoDate);
+  const selectedDate = selected?.date ?? null;
 
   const weekDates = listWeekDates(weekStart);
-  const selectedEvents = events.filter((event) => event.date === selectedDate);
 
   function handleWeekChange(offsetDays: number) {
     const nextWeekStart = shiftDate(weekStart, offsetDays);
     setWeekStart(nextWeekStart);
-    setPickedDate(undefined);
+    // 보이던 날짜가 있으면 그대로 두고, 아무 날짜도 없을 때만 새 주의 첫 일정 날짜를 보여 준다.
+    if (selection === null && selected !== null) {
+      setSelection(selected);
+    }
     onWeekChange?.(nextWeekStart);
   }
 
@@ -82,13 +91,14 @@ export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalend
         {weekDates.map((date) => {
           const hasEvent = events.some((event) => event.date === date);
           const isToday = date === today;
+          const isSelected = date === selectedDate;
           return (
             <Pressable
               key={date}
               accessibilityRole="button"
               accessibilityLabel={formatMonthDayWeekday(date)}
-              accessibilityState={{ selected: date === selectedDate }}
-              onPress={() => setPickedDate(date)}
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => setSelection(createCalendarSelection(date, events))}
               style={styles.day}
             >
               {hasEvent ? (
@@ -96,8 +106,20 @@ export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalend
               ) : (
                 <View style={styles.dot} />
               )}
-              <View style={[styles.dayCircle, isToday && styles.todayCircle]}>
-                <Text style={[styles.dayNumber, isToday && styles.todayNumber]}>
+              <View
+                style={[
+                  styles.dayCircle,
+                  isToday && styles.todayCircle,
+                  isSelected && !isToday && styles.selectedCircle,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.dayNumber,
+                    isToday && styles.todayNumber,
+                    isSelected && !isToday && styles.selectedNumber,
+                  ]}
+                >
                   {getDayOfMonth(date)}
                 </Text>
               </View>
@@ -106,10 +128,10 @@ export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalend
         })}
       </View>
 
-      {selectedDate !== null && selectedEvents.length > 0 && (
+      {selected !== null && selected.events.length > 0 && (
         <View style={styles.selectedDate}>
-          <Text style={styles.selectedDateLabel}>{formatMonthDayWeekday(selectedDate)}</Text>
-          {selectedEvents.map((event) => (
+          <Text style={styles.selectedDateLabel}>{formatMonthDayWeekday(selected.date)}</Text>
+          {selected.events.map((event) => (
             <Pressable
               key={event.id}
               accessibilityRole="link"
@@ -129,20 +151,6 @@ export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalend
       )}
     </View>
   );
-}
-
-/** 주 안에서 `from` 이후 첫 일정 날짜. 없으면 undefined. */
-function findFirstEventDate(
-  events: ScheduleEvent[],
-  weekStart: DateKey,
-  from: DateKey,
-): DateKey | undefined {
-  const weekEnd = shiftDate(weekStart, 6);
-  const dates = events
-    .map((event) => event.date)
-    .filter((date) => date >= from && date <= weekEnd)
-    .sort();
-  return dates[0];
 }
 
 const styles = StyleSheet.create({
@@ -201,12 +209,23 @@ const styles = StyleSheet.create({
   todayCircle: {
     backgroundColor: colors.textAccent,
   },
+  // 고른 날짜(오늘이 아닐 때). Figma 「홈 · 기본」 선택 칸 `297:26`.
+  // 회색 달력 바탕에서 bgInfo는 거의 안 보여 같은 계열의 연파랑(stepNeed)을 쓴다.
+  // Android는 radius.full만으로는 채운 원이 네모로 보일 때가 있어 지름의 절반을 쓴다.
+  selectedCircle: {
+    borderRadius: sizes.calendarDayCircle / 2,
+    backgroundColor: colors.stepNeed,
+  },
   dayNumber: {
     ...textStyles.body14Medium,
     color: colors.textPrimary,
   },
   todayNumber: {
     color: colors.textInverse,
+  },
+  selectedNumber: {
+    ...textStyles.body14Bold,
+    color: colors.textAccent,
   },
   selectedDate: {
     gap: fineSpacing[3],
