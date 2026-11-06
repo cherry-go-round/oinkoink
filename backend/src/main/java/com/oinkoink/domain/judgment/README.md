@@ -13,7 +13,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | `infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
 | `infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
 | `infrastructure/persistence/` | `AssessmentRecordRepository`, `JudgmentTargetReader`: 저장·조회. `MyTrackWriter`: 공고별 응답의 내 신청 구분 저장(A6). `NoticeAnswerRepository`: 같은 행 `answers_json`의 공고 전용 답 저장·읽기와 판정 요청 칸 변환(-309). `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
-| `infrastructure/profile/` | `MemberProfileSnapshotReader`: 회원 저장 프로필(B1, member 모듈 `MemberProfileQuery`) → 판정 요청 사람 스냅샷(-402) |
+| `infrastructure/profile/` | `MemberProfileSnapshotReader`: 회원 저장 프로필(B1, member 모듈 `MemberProfileQueryService`) → 판정 요청 사람 스냅샷(-402) |
 | `infrastructure/config/` | `JudgmentClientProperties`, `JudgmentClientConfig`: 판정 전용 설정과 Bean 등록 |
 
 설정은 이 모듈의 `infrastructure/config`에 있다. `oinkoink.judgment.*` prefix, Bean 이름과 서울 기준 시계는 유지한다. 공통 패키지로 옮길 필요가 없는 판정 전용 설정이다.
@@ -53,7 +53,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 ## 회원 프로필 → 판정 요청 (-402)
 
-`MemberProfileSnapshotReader`가 member 모듈의 공개 조회 `MemberProfileQuery.findCompletedProfile`로 회원 저장 프로필(ADR 0009, 표 3개 + 자녀·세대원 행)을 읽어 `ProfileSnapshot`을 만든다. 저장 방식(표 나눔·인원 4칸)은 member가 알고, 판정 요청 모양은 judgment가 안다. 개발용 파일(`DevProfileStore`, `dev/profiles/*.json`)은 -402에서 지웠다.
+`MemberProfileSnapshotReader`가 member 모듈의 공개 조회 `MemberProfileQueryService.findCompletedProfile`로 회원 저장 프로필(ADR 0009, 표 3개 + 자녀·세대원 행)을 읽어 `ProfileSnapshot`을 만든다. 저장 방식(표 나눔·인원 4칸)은 member가 알고, 판정 요청 모양은 judgment가 안다. 개발용 파일(`DevProfileStore`, `dev/profiles/*.json`)은 -402에서 지웠다.
 
 | 판정 요청 칸 | 출처 |
 | --- | --- |
