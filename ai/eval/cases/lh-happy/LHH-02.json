@@ -1,0 +1,128 @@
+{
+  "case_id": "LHH-02",
+  "product_key": "LH|HAPPY|행복주택",
+  "notice_version_id": "NV-LH-2015122300020995-1",
+  "judge_date": "2026-11-23",
+  "title": "대학생 소득 경계: 본인+부모 3인 소득 8,168,430원(1원 초과) → 대학생 불가, 청년 1순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "2004-06-06",
+      "residence_sido": "강원특별자치도",
+      "residence_sigungu": "강원특별자치도 정선군",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 0,
+      "applicant_total_assets": 5000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": true,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "HIGH_SCHOOL",
+      "university_school_type": "UNIVERSITY",
+      "university_location_sido": "강원특별자치도",
+      "university_location_sigungu": "강원특별자치도 춘천시"
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1970-05-05",
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 4668430,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1972-07-07",
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 3500000,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "workplace_sido",
+      "workplace_sigungu"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "대학생 ③ 본인+부모 월평균소득 합계 3인 100% 8,168,429원 이하. 8,168,430원은 1원 초과",
+      "pages": [
+        "공고문 p.5~6 3-1 대학생 계층"
+      ]
+    },
+    {
+      "condition": "청년: 단독세대주라 해당세대 = 본인, 소득 0 ≤ 1인 120%. 정선 거주 1순위",
+      "pages": [
+        "공고문 p.6~8 3-2 청년 계층"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}
