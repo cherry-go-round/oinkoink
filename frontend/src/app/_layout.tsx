@@ -2,7 +2,7 @@ import { NotoSansKR_400Regular } from '@expo-google-fonts/noto-sans-kr/400Regula
 import { NotoSansKR_500Medium } from '@expo-google-fonts/noto-sans-kr/500Medium';
 import { NotoSansKR_700Bold } from '@expo-google-fonts/noto-sans-kr/700Bold';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { queryClient } from '@/api/queryClient';
 import { LaunchSplash } from '@/components/LaunchSplash';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { KAKAO_CALLBACK_PATH } from '@/features/auth/kakaoAuthorization';
 import { useAppStateFocus } from '@/hooks/useAppStateFocus';
 import { fontFamilies } from '@/theme/typography';
 
@@ -51,7 +52,11 @@ function RootNavigator() {
   const isReady = isFontReady && status !== 'checking';
   const isSignedIn = status === 'signedIn';
   // 앱 안 스플래시는 등장 움직임과 준비가 모두 끝나 걷어 낼 때까지 화면 위에 둔다.
-  const [isLaunchSplashVisible, setIsLaunchSplashVisible] = useState(true);
+  // 카카오 로그인 콜백(웹)은 앱으로 결과를 넘기려고 Custom Tab 안에서 잠깐 거치는 페이지라 띄우지 않는다.
+  const pathname = usePathname();
+  const [isLaunchSplashVisible, setIsLaunchSplashVisible] = useState(
+    () => pathname !== `/${KAKAO_CALLBACK_PATH}`,
+  );
 
   // 로그아웃·세션 만료로 로그인 전이 되면 이전 회원의 서버 데이터를 지운다.
   useEffect(() => {
