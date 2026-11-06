@@ -9,7 +9,7 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.member.application.dto.request.OnboardingStepRequest.AnswerInput;
+import com.oinkoink.domain.member.application.dto.request.OnboardingStepServiceRequest.AnswerInput;
 import com.oinkoink.domain.member.domain.profile.AnswerState;
 import com.oinkoink.domain.member.domain.profile.InvalidProfileAnswerException;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;

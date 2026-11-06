@@ -22,11 +22,11 @@ import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileReposi
  * <p>프로필 표 3개(ADR 0009)의 칸과 자녀·세대원 행을 저장한 그대로(값·응답 상태) 돌려준다. 계산 항목은 저장하지 않아 없다.
  */
 @Service
-public class MemberProfileQuery {
+public class MemberProfileQueryService {
 
     private final MemberProfileRepository profileRepository;
 
-    public MemberProfileQuery(MemberProfileRepository profileRepository) {
+    public MemberProfileQueryService(MemberProfileRepository profileRepository) {
         this.profileRepository = profileRepository;
     }
 

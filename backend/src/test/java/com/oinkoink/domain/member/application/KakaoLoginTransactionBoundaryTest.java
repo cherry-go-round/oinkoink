@@ -15,7 +15,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
 import com.oinkoink.domain.member.infrastructure.client.KakaoAuthClient;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -44,7 +43,7 @@ class KakaoLoginTransactionBoundaryTest {
             return "kakao-txn-boundary-" + UUID.randomUUID();
         });
 
-        authService.kakaoLogin(new KakaoLoginRequest("code", null, null));
+        authService.kakaoLogin("code", null, null);
 
         assertThat(transactionActiveDuringKakaoCall.get())
             .as("카카오 호출은 트랜잭션 밖에서 실행되어 응답 대기 동안 DB 커넥션을 선점하지 않는다")

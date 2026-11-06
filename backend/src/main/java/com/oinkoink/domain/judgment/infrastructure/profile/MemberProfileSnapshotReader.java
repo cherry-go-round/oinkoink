@@ -15,13 +15,13 @@ import org.springframework.stereotype.Component;
 import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
-import com.oinkoink.domain.member.application.MemberProfileQuery;
-import com.oinkoink.domain.member.application.MemberProfileQuery.CompletedProfile;
+import com.oinkoink.domain.member.application.MemberProfileQueryService;
+import com.oinkoink.domain.member.application.MemberProfileQueryService.CompletedProfile;
 import com.oinkoink.domain.member.domain.profile.HouseholdPerson;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 
 /**
- * 회원 저장 프로필(B1, member 모듈 {@link MemberProfileQuery})을 판정 요청의 사람 스냅샷으로 바꾼다(-402).
+ * 회원 저장 프로필(B1, member 모듈 {@link MemberProfileQueryService})을 판정 요청의 사람 스냅샷으로 바꾼다(-402).
  *
  * <ul>
  *     <li>응답 상태: ANSWERED → facts, UNKNOWN → unknownFields, NOT_APPLICABLE → notApplicableFields,
@@ -40,11 +40,11 @@ public class MemberProfileSnapshotReader {
 
     private static final String CHILD_RELATION = "CHILD";
 
-    private final MemberProfileQuery profileQuery;
+    private final MemberProfileQueryService profileQuery;
 
     private final JdbcClient jdbcClient;
 
-    public MemberProfileSnapshotReader(MemberProfileQuery profileQuery, JdbcClient jdbcClient) {
+    public MemberProfileSnapshotReader(MemberProfileQueryService profileQuery, JdbcClient jdbcClient) {
         this.profileQuery = profileQuery;
         this.jdbcClient = jdbcClient;
     }

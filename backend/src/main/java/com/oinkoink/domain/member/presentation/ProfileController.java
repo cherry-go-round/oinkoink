@@ -4,8 +4,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.member.application.OnboardingService;
 import com.oinkoink.domain.member.application.ProfileQueryService;
-import com.oinkoink.domain.member.application.dto.request.OnboardingStepRequest;
 import com.oinkoink.domain.member.application.dto.response.ProfileResponse;
+import com.oinkoink.domain.member.presentation.api.ProfileApi;
+import com.oinkoink.domain.member.presentation.dto.OnboardingStepRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 /**
@@ -25,7 +26,7 @@ public class ProfileController implements ProfileApi {
 
     @Override
     public ApiResponse<ProfileResponse> saveOnboardingStep(Long memberId, int step, OnboardingStepRequest request) {
-        return ApiResponse.success(onboardingService.saveOnboardingStep(memberId, step, request));
+        return ApiResponse.success(onboardingService.saveOnboardingStep(memberId, step, request.toServiceRequest()));
     }
 
     @Override

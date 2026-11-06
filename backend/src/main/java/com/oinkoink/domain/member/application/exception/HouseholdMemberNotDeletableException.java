@@ -1,4 +1,6 @@
-package com.oinkoink.domain.member.application;
+package com.oinkoink.domain.member.application.exception;
+
+
 
 /**
  * 온보딩 인원으로 만든 세대원 카드는 지울 수 없다(명세 A26 {@code MEMBER_NOT_DELETABLE}). presentation에서 409로 변환한다.

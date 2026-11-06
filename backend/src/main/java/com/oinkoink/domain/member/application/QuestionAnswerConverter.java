@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
+import com.oinkoink.domain.member.application.exception.InvalidQuestionAnswerException;
 import com.oinkoink.domain.member.domain.profile.AnswerState;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;

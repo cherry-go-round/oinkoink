@@ -31,7 +31,7 @@ import com.oinkoink.domain.judgment.application.QuestionNotFoundException;
 import com.oinkoink.domain.judgment.application.dto.response.AdditionalQuestionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.AnswerSaveResponse;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
-import com.oinkoink.domain.member.application.InvalidQuestionAnswerException;
+import com.oinkoink.domain.member.application.exception.InvalidQuestionAnswerException;
 
 /**
  * A22·A23(-309)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.

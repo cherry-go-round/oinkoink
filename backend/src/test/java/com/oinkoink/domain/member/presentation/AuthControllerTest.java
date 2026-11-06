@@ -18,15 +18,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.member.application.AuthService;
-import com.oinkoink.domain.member.application.InvalidRefreshTokenException;
-import com.oinkoink.domain.member.application.InvalidSignupTokenException;
-import com.oinkoink.domain.member.application.KakaoLoginFailedException;
-import com.oinkoink.domain.member.application.PasswordLoginFailedException;
-import com.oinkoink.domain.member.application.RequiredTermsNotAgreedException;
-import com.oinkoink.domain.member.application.UnknownTermException;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
+import com.oinkoink.domain.member.application.exception.InvalidRefreshTokenException;
+import com.oinkoink.domain.member.application.exception.InvalidSignupTokenException;
+import com.oinkoink.domain.member.application.exception.KakaoLoginFailedException;
+import com.oinkoink.domain.member.application.exception.PasswordLoginFailedException;
+import com.oinkoink.domain.member.application.exception.RequiredTermsNotAgreedException;
+import com.oinkoink.domain.member.application.exception.UnknownTermException;
 import com.oinkoink.domain.member.domain.TermType;
 
 /**
@@ -55,7 +55,7 @@ class AuthControllerTest {
 
     @Test
     void existingUserLoginReturnsTokens() throws Exception {
-        when(authService.kakaoLogin(any()))
+        when(authService.kakaoLogin(any(), any(), any()))
             .thenReturn(KakaoLoginResponse.authenticated("access-1", "refresh-1", false));
 
         mockMvc.perform(post("/api/auth/kakao/login").contentType(MediaType.APPLICATION_JSON)
@@ -71,7 +71,7 @@ class AuthControllerTest {
 
     @Test
     void newUserLoginReturnsSignupToken() throws Exception {
-        when(authService.kakaoLogin(any())).thenReturn(KakaoLoginResponse.signupRequired("signup-1"));
+        when(authService.kakaoLogin(any(), any(), any())).thenReturn(KakaoLoginResponse.signupRequired("signup-1"));
 
         mockMvc.perform(post("/api/auth/kakao/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"authorizationCode\":\"code\"}"))
@@ -83,7 +83,7 @@ class AuthControllerTest {
 
     @Test
     void signupReturnsTokens() throws Exception {
-        when(authService.signup(any())).thenReturn(new TokenResponse("access-1", "refresh-1"));
+        when(authService.signup(any(), any(), any())).thenReturn(new TokenResponse("access-1", "refresh-1"));
 
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"signupToken\":\"signup-1\",\"agreedTermIds\":[\"service\",\"privacy\",\"sensitive\"]}"))
@@ -104,7 +104,7 @@ class AuthControllerTest {
 
     @Test
     void signupMissingRequiredTermIsBadRequest() throws Exception {
-        when(authService.signup(any()))
+        when(authService.signup(any(), any(), any()))
             .thenThrow(new RequiredTermsNotAgreedException(List.of(TermType.SENSITIVE)));
 
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
@@ -116,7 +116,7 @@ class AuthControllerTest {
 
     @Test
     void signupUnknownTermIsValidationError() throws Exception {
-        when(authService.signup(any())).thenThrow(new UnknownTermException("marketing"));
+        when(authService.signup(any(), any(), any())).thenThrow(new UnknownTermException("marketing"));
 
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"signupToken\":\"signup-1\",\"agreedTermIds\":[\"marketing\"]}"))
@@ -126,7 +126,8 @@ class AuthControllerTest {
 
     @Test
     void signupWithInvalidTokenIsUnauthorized() throws Exception {
-        when(authService.signup(any())).thenThrow(new InvalidSignupTokenException(new RuntimeException("만료")));
+        when(authService.signup(any(), any(), any()))
+            .thenThrow(new InvalidSignupTokenException(new RuntimeException("만료")));
 
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"signupToken\":\"expired\",\"agreedTermIds\":[\"service\",\"privacy\",\"sensitive\"]}"))
@@ -145,7 +146,7 @@ class AuthControllerTest {
 
     @Test
     void passwordLoginReturnsTokens() throws Exception {
-        when(authService.passwordLogin(any()))
+        when(authService.passwordLogin(any(), any(), any()))
             .thenReturn(KakaoLoginResponse.authenticated("access-1", "refresh-1", false));
 
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -168,7 +169,7 @@ class AuthControllerTest {
 
     @Test
     void passwordLoginFailureIsUnauthorized() throws Exception {
-        when(authService.passwordLogin(any())).thenThrow(new PasswordLoginFailedException());
+        when(authService.passwordLogin(any(), any(), any())).thenThrow(new PasswordLoginFailedException());
 
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"loginId\":\"qx001\",\"password\":\"wrong\"}"))
@@ -180,7 +181,7 @@ class AuthControllerTest {
 
     @Test
     void kakaoLoginFailureIsUnauthorized() throws Exception {
-        when(authService.kakaoLogin(any())).thenThrow(new KakaoLoginFailedException());
+        when(authService.kakaoLogin(any(), any(), any())).thenThrow(new KakaoLoginFailedException());
 
         mockMvc.perform(post("/api/auth/kakao/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"authorizationCode\":\"bad\"}"))

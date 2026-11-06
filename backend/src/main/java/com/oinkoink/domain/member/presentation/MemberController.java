@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.member.application.TermAgreementService;
 import com.oinkoink.domain.member.application.dto.response.TermAgreementResponse;
+import com.oinkoink.domain.member.presentation.api.MemberApi;
 import com.oinkoink.global.response.ApiResponse;
 
 /**

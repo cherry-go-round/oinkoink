@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.member.application.HouseholdMemberService;
-import com.oinkoink.domain.member.application.MemberProfileQuery;
-import com.oinkoink.domain.member.application.MemberProfileQuery.CompletedProfile;
+import com.oinkoink.domain.member.application.MemberProfileQueryService;
+import com.oinkoink.domain.member.application.MemberProfileQueryService.CompletedProfile;
 import com.oinkoink.domain.member.domain.profile.HouseholdPerson;
 import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
@@ -25,13 +25,13 @@ import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 class QuestionResolverFactory {
 
     private final QuestionCatalog questionCatalog;
-    private final MemberProfileQuery profileQuery;
+    private final MemberProfileQueryService profileQuery;
     private final HouseholdMemberService householdMemberService;
     private final NoticeAnswerRepository noticeAnswerRepository;
     private final NoticeTrackQueryRepository noticeTrackQuery;
     private final Clock clock;
 
-    QuestionResolverFactory(QuestionCatalog questionCatalog, MemberProfileQuery profileQuery,
+    QuestionResolverFactory(QuestionCatalog questionCatalog, MemberProfileQueryService profileQuery,
         HouseholdMemberService householdMemberService, NoticeAnswerRepository noticeAnswerRepository,
         NoticeTrackQueryRepository noticeTrackQuery, Clock clock) {
         this.questionCatalog = questionCatalog;

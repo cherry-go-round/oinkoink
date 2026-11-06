@@ -1,9 +1,10 @@
-package com.oinkoink.domain.member.application.dto.request;
+package com.oinkoink.domain.member.presentation.dto;
 
 import java.time.LocalDate;
 
 import org.jspecify.annotations.Nullable;
 
+import com.oinkoink.domain.member.application.dto.request.HouseholdMemberServiceRequest;
 import com.oinkoink.domain.member.domain.profile.AnswerState;
 
 import jakarta.validation.Valid;
@@ -21,6 +22,16 @@ public record HouseholdMemberRequest(
     @NotBlank String relation,
     @Nullable @Valid DateAnswer birthDate,
     @Nullable @Valid BooleanAnswer isResidentTogether) {
+
+    public HouseholdMemberServiceRequest toServiceRequest() {
+        return new HouseholdMemberServiceRequest(
+            relation,
+            birthDate == null ? null
+                : new HouseholdMemberServiceRequest.DateAnswer(birthDate.answerState(), birthDate.value()),
+            isResidentTogether == null ? null
+                : new HouseholdMemberServiceRequest.BooleanAnswer(
+                    isResidentTogether.answerState(), isResidentTogether.value()));
+    }
 
     /**
      * @param answerState ANSWERED 또는 UNKNOWN(잘 모르겠어요)

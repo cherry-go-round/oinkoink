@@ -3,16 +3,17 @@ package com.oinkoink.domain.member.presentation;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.member.application.AuthService;
-import com.oinkoink.domain.member.application.dto.request.CredentialSignupRequest;
-import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
-import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
-import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
-import com.oinkoink.domain.member.application.dto.request.SignupRequest;
-import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.LoginIdAvailabilityResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
+import com.oinkoink.domain.member.presentation.api.AuthApi;
+import com.oinkoink.domain.member.presentation.dto.CredentialSignupRequest;
+import com.oinkoink.domain.member.presentation.dto.KakaoLoginRequest;
+import com.oinkoink.domain.member.presentation.dto.LogoutRequest;
+import com.oinkoink.domain.member.presentation.dto.PasswordLoginRequest;
+import com.oinkoink.domain.member.presentation.dto.SignupRequest;
+import com.oinkoink.domain.member.presentation.dto.TokenRefreshRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 /**
@@ -34,22 +35,26 @@ public class AuthController implements AuthApi {
 
     @Override
     public ApiResponse<KakaoLoginResponse> kakaoLogin(KakaoLoginRequest request) {
-        return ApiResponse.success(authService.kakaoLogin(request));
+        return ApiResponse.success(
+            authService.kakaoLogin(request.authorizationCode(), request.redirectUri(), request.deviceId()));
     }
 
     @Override
     public ApiResponse<KakaoLoginResponse> passwordLogin(PasswordLoginRequest request) {
-        return ApiResponse.success(authService.passwordLogin(request));
+        return ApiResponse.success(
+            authService.passwordLogin(request.loginId(), request.password(), request.deviceId()));
     }
 
     @Override
     public ApiResponse<TokenResponse> signup(SignupRequest request) {
-        return ApiResponse.success(authService.signup(request));
+        return ApiResponse.success(
+            authService.signup(request.signupToken(), request.agreedTermIds(), request.deviceId()));
     }
 
     @Override
     public ApiResponse<TokenResponse> register(CredentialSignupRequest request) {
-        return ApiResponse.success(authService.register(request));
+        return ApiResponse.success(authService.register(
+            request.loginId(), request.password(), request.agreedTermIds(), request.deviceId()));
     }
 
     @Override
@@ -59,12 +64,12 @@ public class AuthController implements AuthApi {
 
     @Override
     public ApiResponse<TokenResponse> refresh(TokenRefreshRequest request) {
-        return ApiResponse.success(authService.refresh(request));
+        return ApiResponse.success(authService.refresh(request.refreshToken()));
     }
 
     @Override
     public ApiResponse<Void> logout(LogoutRequest request) {
-        authService.logout(request);
+        authService.logout(request.refreshToken());
         return ApiResponse.success(null);
     }
 }

@@ -6,15 +6,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.member.application.dto.request.ChildAddRequest;
-import com.oinkoink.domain.member.application.dto.request.HouseholdMemberRequest;
+import com.oinkoink.domain.member.application.dto.request.HouseholdMemberServiceRequest;
 import com.oinkoink.domain.member.application.dto.response.ChildrenResponse;
 import com.oinkoink.domain.member.application.dto.response.HouseholdMembersResponse;
 import com.oinkoink.domain.member.application.dto.response.HouseholdMembersResponse.FieldValue;
 import com.oinkoink.domain.member.application.dto.response.HouseholdMembersResponse.MemberCard;
+import com.oinkoink.domain.member.application.exception.HouseholdMemberNotDeletableException;
+import com.oinkoink.domain.member.application.exception.HouseholdMemberNotFoundException;
 import com.oinkoink.domain.member.domain.profile.ChildProfile;
 import com.oinkoink.domain.member.domain.profile.HouseholdMember;
 import com.oinkoink.domain.member.domain.profile.InvalidHouseholdMemberException;
@@ -84,7 +86,7 @@ public class HouseholdMemberService {
      * @throws InvalidHouseholdMemberException 받을 수 없는 관계·칸
      */
     @Transactional
-    public HouseholdMembersResponse createHouseholdMember(long memberId, HouseholdMemberRequest request) {
+    public HouseholdMembersResponse createHouseholdMember(long memberId, HouseholdMemberServiceRequest request) {
         String relation = requireAddableRelation(request.relation());
         memberRepository.saveManualMember(memberId, relation, toFields(request));
         inputVersionService.increaseInputVersion(memberId);
@@ -100,7 +102,7 @@ public class HouseholdMemberService {
      */
     @Transactional
     public HouseholdMembersResponse updateHouseholdMember(long memberId, String householdMemberId,
-        HouseholdMemberRequest request) {
+        HouseholdMemberServiceRequest request) {
         HouseholdMember member = getHouseholdMember(memberId, householdMemberId);
         HouseholdMember.Fields fields = toFields(request);
         String relation = request.relation();
@@ -147,12 +149,12 @@ public class HouseholdMemberService {
      * @throws InvalidHouseholdMemberException 출생한 자녀인데 같은 세대 여부가 없을 때
      */
     @Transactional
-    public ChildrenResponse addChild(long memberId, ChildAddRequest request) {
+    public ChildrenResponse addChild(long memberId, LocalDate birthDate, @Nullable Boolean isResidentTogether) {
         LocalDate today = LocalDate.now(clock);
-        if (!request.birthDate().isAfter(today) && request.isResidentTogether() == null) {
+        if (!birthDate.isAfter(today) && isResidentTogether == null) {
             throw new InvalidHouseholdMemberException("출생한 자녀는 같은 세대 여부가 필요합니다");
         }
-        ChildProfile child = ChildProfile.of(request.birthDate(), request.isResidentTogether(), today);
+        ChildProfile child = ChildProfile.of(birthDate, isResidentTogether, today);
         ProfileAnswer hasChildren = profileRepository.findSection(memberId, ProfileSection.BASIC)
             .map(StoredSection::answers)
             .map(answers -> answers.getOrDefault(HAS_CHILDREN, ProfileAnswer.notAnswered()))
@@ -205,9 +207,9 @@ public class HouseholdMemberService {
         throw new InvalidHouseholdMemberException("온보딩에서 입력한 세대원은 같은 등본 여부를 바꿀 수 없습니다");
     }
 
-    private static HouseholdMember.Fields toFields(HouseholdMemberRequest request) {
-        HouseholdMemberRequest.DateAnswer birthDate = request.birthDate();
-        HouseholdMemberRequest.BooleanAnswer resident = request.isResidentTogether();
+    private static HouseholdMember.Fields toFields(HouseholdMemberServiceRequest request) {
+        HouseholdMemberServiceRequest.DateAnswer birthDate = request.birthDate();
+        HouseholdMemberServiceRequest.BooleanAnswer resident = request.isResidentTogether();
         return HouseholdMember.Fields.of(
             birthDate == null ? null : birthDate.answerState(), birthDate == null ? null : birthDate.value(),
             resident == null ? null : resident.answerState(), resident == null ? null : resident.value());

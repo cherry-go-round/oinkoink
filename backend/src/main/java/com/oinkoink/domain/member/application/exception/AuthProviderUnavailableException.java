@@ -1,4 +1,6 @@
-package com.oinkoink.domain.member.application;
+package com.oinkoink.domain.member.application.exception;
+
+
 
 /**
  * 카카오 인증 서버에 닿지 못했거나 오류를 받았다(일시적 장애). 503으로 응답한다.

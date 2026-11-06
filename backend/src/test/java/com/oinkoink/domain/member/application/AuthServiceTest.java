@@ -22,14 +22,16 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
-import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
-import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
-import com.oinkoink.domain.member.application.dto.request.SignupRequest;
-import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.LoginStatus;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
+import com.oinkoink.domain.member.application.exception.AuthProviderUnavailableException;
+import com.oinkoink.domain.member.application.exception.InvalidRefreshTokenException;
+import com.oinkoink.domain.member.application.exception.InvalidSignupTokenException;
+import com.oinkoink.domain.member.application.exception.KakaoLoginFailedException;
+import com.oinkoink.domain.member.application.exception.PasswordLoginFailedException;
+import com.oinkoink.domain.member.application.exception.RequiredTermsNotAgreedException;
+import com.oinkoink.domain.member.application.exception.UnknownTermException;
 import com.oinkoink.domain.member.domain.TermType;
 import com.oinkoink.domain.member.domain.entity.Member;
 import com.oinkoink.domain.member.domain.entity.RefreshToken;
@@ -79,7 +81,7 @@ class AuthServiceTest {
         when(memberRepository.findByKakaoSubject("kakao-1")).thenReturn(Optional.empty());
         when(jwtProvider.issueSignupToken("kakao-1")).thenReturn("signup-token");
 
-        KakaoLoginResponse response = authService.kakaoLogin(new KakaoLoginRequest("code", null, null));
+        KakaoLoginResponse response = authService.kakaoLogin("code", null, null);
 
         assertThat(response.status()).isEqualTo(LoginStatus.SIGNUP_REQUIRED);
         assertThat(response.signupToken()).isEqualTo("signup-token");
@@ -96,7 +98,7 @@ class AuthServiceTest {
         when(memberRepository.findByKakaoSubject("kakao-1")).thenReturn(Optional.of(member));
         when(jwtProvider.issueAccessToken(7L)).thenReturn("access-token");
 
-        KakaoLoginResponse response = authService.kakaoLogin(new KakaoLoginRequest("code", null, "device-1"));
+        KakaoLoginResponse response = authService.kakaoLogin("code", null, "device-1");
 
         assertThat(response.status()).isEqualTo(LoginStatus.AUTHENTICATED);
         assertThat(response.accessToken()).isEqualTo("access-token");
@@ -115,7 +117,7 @@ class AuthServiceTest {
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(current));
         when(jwtProvider.issueAccessToken(7L)).thenReturn("new-access");
 
-        TokenResponse response = authService.refresh(new TokenRefreshRequest("raw-refresh"));
+        TokenResponse response = authService.refresh("raw-refresh");
 
         assertThat(response.accessToken()).isEqualTo("new-access");
         assertThat(response.refreshToken()).isNotBlank();
@@ -133,7 +135,7 @@ class AuthServiceTest {
         revoked.revoke(NOW);
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(revoked));
 
-        assertThatThrownBy(() -> authService.refresh(new TokenRefreshRequest("raw-refresh")))
+        assertThatThrownBy(() -> authService.refresh("raw-refresh"))
             .isInstanceOf(InvalidRefreshTokenException.class);
         verify(refreshTokenRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
@@ -143,7 +145,7 @@ class AuthServiceTest {
         RefreshToken expired = new RefreshToken(7L, "hash", null, NOW.minusDays(1));
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(expired));
 
-        assertThatThrownBy(() -> authService.refresh(new TokenRefreshRequest("raw-refresh")))
+        assertThatThrownBy(() -> authService.refresh("raw-refresh"))
             .isInstanceOf(InvalidRefreshTokenException.class);
     }
 
@@ -151,7 +153,7 @@ class AuthServiceTest {
     void refreshWithUnknownTokenFails() {
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authService.refresh(new TokenRefreshRequest("raw-refresh")))
+        assertThatThrownBy(() -> authService.refresh("raw-refresh"))
             .isInstanceOf(InvalidRefreshTokenException.class);
     }
 
@@ -160,7 +162,7 @@ class AuthServiceTest {
         RefreshToken token = new RefreshToken(7L, "hash", null, NOW.plusDays(10));
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
 
-        authService.logout(new LogoutRequest("raw-refresh"));
+        authService.logout("raw-refresh");
 
         assertThat(token.getRevokedAt()).isNotNull();
     }
@@ -169,7 +171,7 @@ class AuthServiceTest {
     void logoutWithUnknownTokenIsIdempotent() {
         when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
 
-        authService.logout(new LogoutRequest("raw-refresh"));
+        authService.logout("raw-refresh");
         // 예외 없이 성공한다
     }
 
@@ -181,7 +183,7 @@ class AuthServiceTest {
         when(memberSignupWriter.createMember(eq("kakao-1"), any(), any())).thenReturn(member);
         when(jwtProvider.issueAccessToken(7L)).thenReturn("access-token");
 
-        TokenResponse response = authService.signup(new SignupRequest("signup-token", ALL_TERM_IDS, "device-1"));
+        TokenResponse response = authService.signup("signup-token", ALL_TERM_IDS, "device-1");
 
         assertThat(response.accessToken()).isEqualTo("access-token");
         assertThat(response.refreshToken()).isNotBlank();
@@ -198,7 +200,7 @@ class AuthServiceTest {
         when(jwtProvider.parseKakaoSubject("signup-token")).thenReturn("kakao-1");
 
         assertThatThrownBy(() -> authService.signup(
-            new SignupRequest("signup-token", List.of("service", "privacy"), null)))
+            "signup-token", List.of("service", "privacy"), null))
             .isInstanceOf(RequiredTermsNotAgreedException.class);
         verify(memberSignupWriter, never()).createMember(any(), any(), any());
         verify(refreshTokenRepository, never()).save(any());
@@ -209,7 +211,7 @@ class AuthServiceTest {
         when(jwtProvider.parseKakaoSubject("signup-token")).thenReturn("kakao-1");
 
         assertThatThrownBy(() -> authService.signup(
-            new SignupRequest("signup-token", List.of("service", "privacy", "sensitive", "marketing"), null)))
+            "signup-token", List.of("service", "privacy", "sensitive", "marketing"), null))
             .isInstanceOf(UnknownTermException.class);
         verify(memberSignupWriter, never()).createMember(any(), any(), any());
     }
@@ -218,7 +220,7 @@ class AuthServiceTest {
     void signupWithInvalidTokenFails() {
         when(jwtProvider.parseKakaoSubject("bad-token")).thenThrow(new JwtException("만료"));
 
-        assertThatThrownBy(() -> authService.signup(new SignupRequest("bad-token", ALL_TERM_IDS, null)))
+        assertThatThrownBy(() -> authService.signup("bad-token", ALL_TERM_IDS, null))
             .isInstanceOf(InvalidSignupTokenException.class);
         verify(memberSignupWriter, never()).createMember(any(), any(), any());
     }
@@ -230,7 +232,7 @@ class AuthServiceTest {
         when(memberRepository.findByKakaoSubject("kakao-1")).thenReturn(Optional.of(member));
         when(jwtProvider.issueAccessToken(7L)).thenReturn("access-token");
 
-        TokenResponse response = authService.signup(new SignupRequest("signup-token", ALL_TERM_IDS, null));
+        TokenResponse response = authService.signup("signup-token", ALL_TERM_IDS, null);
 
         assertThat(response.accessToken()).isEqualTo("access-token");
         verify(memberSignupWriter, never()).createMember(any(), any(), any());
@@ -247,7 +249,7 @@ class AuthServiceTest {
             .thenThrow(new DataIntegrityViolationException("uq_member__kakao_subject"));
         when(jwtProvider.issueAccessToken(7L)).thenReturn("access-token");
 
-        TokenResponse response = authService.signup(new SignupRequest("signup-token", ALL_TERM_IDS, null));
+        TokenResponse response = authService.signup("signup-token", ALL_TERM_IDS, null);
 
         assertThat(response.accessToken()).isEqualTo("access-token");
     }
@@ -257,7 +259,7 @@ class AuthServiceTest {
         when(kakaoAuthClient.fetchKakaoSubject("bad", null))
             .thenThrow(new KakaoApiException(KakaoApiException.Reason.INVALID_GRANT, "거부"));
 
-        assertThatThrownBy(() -> authService.kakaoLogin(new KakaoLoginRequest("bad", null, null)))
+        assertThatThrownBy(() -> authService.kakaoLogin("bad", null, null))
             .isInstanceOf(KakaoLoginFailedException.class);
     }
 
@@ -266,7 +268,7 @@ class AuthServiceTest {
         when(kakaoAuthClient.fetchKakaoSubject("code", null))
             .thenThrow(new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "연결 실패"));
 
-        assertThatThrownBy(() -> authService.kakaoLogin(new KakaoLoginRequest("code", null, null)))
+        assertThatThrownBy(() -> authService.kakaoLogin("code", null, null))
             .isInstanceOf(AuthProviderUnavailableException.class);
     }
 
@@ -279,7 +281,7 @@ class AuthServiceTest {
         when(jwtProvider.issueAccessToken(7L)).thenReturn("access-token");
 
         KakaoLoginResponse response = authService.passwordLogin(
-            new PasswordLoginRequest("qx001", "right-password", "device-1"));
+            "qx001", "right-password", "device-1");
 
         assertThat(response.status()).isEqualTo(LoginStatus.AUTHENTICATED);
         assertThat(response.accessToken()).isEqualTo("access-token");
@@ -294,7 +296,7 @@ class AuthServiceTest {
         when(member.getPasswordHash()).thenReturn(passwordEncoder.encode("right-password"));
         when(memberRepository.findByLoginId("qx001")).thenReturn(Optional.of(member));
 
-        assertThatThrownBy(() -> authService.passwordLogin(new PasswordLoginRequest("qx001", "wrong", null)))
+        assertThatThrownBy(() -> authService.passwordLogin("qx001", "wrong", null))
             .isInstanceOf(PasswordLoginFailedException.class);
         verify(refreshTokenRepository, never()).save(any());
     }
@@ -303,7 +305,7 @@ class AuthServiceTest {
     void passwordLoginWithUnknownIdFails() {
         when(memberRepository.findByLoginId("nobody")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authService.passwordLogin(new PasswordLoginRequest("nobody", "any", null)))
+        assertThatThrownBy(() -> authService.passwordLogin("nobody", "any", null))
             .isInstanceOf(PasswordLoginFailedException.class);
         verify(refreshTokenRepository, never()).save(any());
     }
