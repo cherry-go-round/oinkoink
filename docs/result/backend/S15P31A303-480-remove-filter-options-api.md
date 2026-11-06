@@ -19,7 +19,7 @@
 | `backend/.../notice/README.md` | `presentation` 책임에서 「A12 선택지」 삭제 |
 | `backend/src/test/.../notice/application/NoticeListServiceTest.java` | A12 시험 1개 삭제 |
 | `backend/src/test/.../notice/infrastructure/NoticeListReaderTest.java` | A12 성공 확인을 「지운 경로는 404」 확인으로 바꿈. 인증 확인 목록에서 A12 경로 삭제 |
-| `backend/src/test/.../global/config/OpenApiDocumentationTest.java` | 문서에 A12 경로가 없음을 확인. 전체 경로 수 48 → 47 |
+| `backend/src/test/.../global/config/OpenApiDocumentationTest.java` | 문서에 A12 경로가 없음을 확인. 전체 경로 수를 하나 줄임(처음 48 → 47, -310이 들어온 뒤 49 → 48) |
 | `docs/api/notice-analysis-api.md` | 빠른 탐색 표·전체 Endpoint 목록·「A12 필터 선택지」 절 삭제. 변경 이력에 「11/06 A12 필터 선택지 삭제 (-480)」 추가 |
 | `docs/api/notice-list-api.md` | A12 행·설명 삭제. 삭제 사실을 머리말에 한 줄로 남김 |
 
@@ -55,6 +55,7 @@
 
 - 생략·실행 불가 항목과 이유: 실서버 배포 후 응답은 확인하지 못했다. 배포는 머지 뒤에 이뤄진다.
 - 최신 기준 브랜치 반영 여부: 1·2차 검사는 `origin/develop` 9a295fc 기준이다. 커밋 뒤 develop이 계속 앞서가 `origin/develop`에 세 번 rebase했다(fe4f7e6, 1c0ed39, c50f771). 1c0ed39 rebase에서 `docs/api/notice-analysis-api.md`의 변경 이력이 -493 항목과 같은 자리에 추가돼 충돌했고, 두 항목을 모두 남겼다. fe4f7e6과 1c0ed39 뒤에는 전체 검사를 다시 돌렸다. c50f771은 FE 파일과 문서만 바뀌어 BE 검사를 다시 돌리지 않았다.
+- MR을 연 뒤의 충돌: develop에 -310(신청 기록 등록)이 들어와 `OpenApiDocumentationTest`의 전체 경로 수 기대값이 양쪽에서 바뀌었다. `origin/develop` 1ff15cc에 다시 rebase하고, -310의 변경을 그대로 두고 기대값을 49에서 48로 고쳤다. rebase 뒤 `./gradlew build`는 성공했다(테스트 1089개, 실패·오류·건너뜀 0).
 
 ## 5. 남은 것·위험
 
