@@ -45,6 +45,7 @@ def judge(
     unknown: tuple[str, ...] = (),
     condition: dict | None = None,
     quantify: str = "all",
+    applies_when: dict | None = None,
 ):
     sample = _load("extraction_samples/jeju-youth-purchase.json")
     scope = copy.deepcopy(sample["household_scope"][0])
@@ -53,6 +54,7 @@ def judge(
         {"relation": r, **({"condition": condition} if condition and r != "SELF" else {})}
         for r in relations
     ]
+    scope["applies_when"] = applies_when
     sample["household_scope"] = [scope]
     request = _load("judgment_cases/U4-01.json")["request"]
     request["person"].update(
@@ -189,3 +191,25 @@ def test_parent_scope_without_parent_row_is_uncertain() -> None:
 def test_parent_scope_limited_to_same_registry_does_not_need_row() -> None:
     condition = {"cmp": "==", "left": {"member": "is_resident_together"}, "right": {"const": True}}
     assert judge(ALONE, relations=PARENT_SCOPE, condition=condition).result == "MET"
+
+
+HEAD = {"cmp": "==", "left": {"user": "is_household_head"}, "right": {"const": True}}
+
+
+def test_applies_when_met_uses_scope() -> None:
+    """세대주일 때 쓰는 범위(-404 정선 청년). 세대주면 범위를 그대로 쓴다."""
+    facts = REGISTERED | {"is_household_head": True}
+    rows = [row(owns_house=False, is_resident_together=True), row(member_id="2", owns_house=True)]
+    assert judge(facts, rows, applies_when=HEAD).result == "NOT_MET"
+
+
+def test_applies_when_false_is_unsupported() -> None:
+    """세대주가 아니면 이 범위를 쓰는 경우가 아니다. 다른 갈래가 쓸 범위라 판정 불가다."""
+    outcome = judge(REGISTERED | {"is_household_head": False}, applies_when=HEAD)
+    assert outcome.result == "NEEDS_REVIEW" and outcome.reasons == ("UNSUPPORTED",)
+
+
+def test_applies_when_missing_asks_the_field() -> None:
+    """세대주 여부가 빠졌으면 그 칸을 묻는다."""
+    outcome = judge(REGISTERED | {"owns_house": False}, applies_when=HEAD)
+    assert outcome.result == "NEEDS_INPUT" and outcome.missing_fields == ("is_household_head",)

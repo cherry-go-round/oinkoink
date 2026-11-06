@@ -2,7 +2,7 @@
 
 관계(SELF·PARENT …)로 사람을 고르고 구성원 조건을 조건식 해석기로 계산한다. 구성원 조건이
 빠짐·모름이면 그 사람은 "포함 여부 모름"으로 따로 둔다(D4). `exceptions`는 원문 메모라 읽지
-않고(예외는 규칙 조건식에 이미 들어 있다), `applies_when`은 1차에 다루지 않아 판정 불가다.
+않고(예외는 규칙 조건식에 이미 들어 있다), `applies_when`이 맞을 때만 범위를 쓴다(-404).
 
 온보딩 답보다 행이 모자라면 없는 사람을 포함 여부 모름으로 둔다(-460). 「행이 아직 없음」과
 「사람이 없음」을 가르기 위해서다. 한정자는 조건이 그 사람과 상관없이 통과하면 막지 않는다.
@@ -14,7 +14,14 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext, Subject
-from oinkoink_ai.judgment.values import Known, Missing, NotApplicable, Unjudgeable, Unknown
+from oinkoink_ai.judgment.values import (
+    Known,
+    Missing,
+    NotApplicable,
+    Outcome,
+    Unjudgeable,
+    Unknown,
+)
 from oinkoink_ai.schema.models import HouseholdScope
 
 type Uncertainty = Missing | Unknown | Unjudgeable
@@ -60,7 +67,9 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
     if scope is None:
         return Unjudgeable("REF_UNRESOLVED")
     if scope.applies_when is not None:
-        return Unjudgeable("UNSUPPORTED")
+        gate = evaluate_expr(scope.applies_when, ctx)
+        if gate.result != "MET":
+            return _explain_gate(gate)
 
     included: list[Subject] = []
     uncertain: list[tuple[Subject, Uncertainty]] = []
@@ -99,6 +108,19 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
         uncertain += _list_unlisted_people(ctx, spec.relation, scope)
     uncertain += _list_spouse_household(ctx, scope)
     return ScopeMembers(_mark_partial_together(ctx, included), tuple(uncertain))
+
+
+def _explain_gate(gate: Outcome) -> ScopeMembers | Unjudgeable:
+    """`applies_when`이 맞지 않을 때(-404). 조건 칸이 빠졌거나 모르면 그 칸으로 묻는다. 거짓이면
+    이 범위를 쓰는 경우가 아니라 판정 불가다. 다른 경우의 범위는 규칙 조건식의 다른 갈래가 쓴다."""
+    # 누가 드는지 모르니 값 없는 사람 하나를 포함 여부 모름으로 둔다.
+    # 본인 행을 쓰면 본인 값으로 조건이 통과해 버린다
+    unknown_people = Subject(f"{_UNLISTED_ID_PREFIX}SCOPE", "HOUSEHOLD_MEMBER", {})
+    if gate.result == "NEEDS_INPUT":
+        return ScopeMembers((), ((unknown_people, Missing(gate.missing_fields)),))
+    if gate.result == "NEEDS_REVIEW" and "USER_UNKNOWN" in gate.reasons:
+        return ScopeMembers((), ((unknown_people, Unknown(gate.unknown_fields)),))
+    return Unjudgeable("UNSUPPORTED")
 
 
 def _list_spouse_household(
