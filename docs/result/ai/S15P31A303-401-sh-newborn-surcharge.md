@@ -17,8 +17,11 @@
 | `ai/src/oinkoink_ai/judgment/household.py` | 세대 분리 배우자의 등본 사람(포함 여부 모름) |
 | `ai/src/oinkoink_ai/judgment/classify.py` | 막는 쪽 미등록 규칙은 직접 확인 |
 | `ai/src/oinkoink_ai/judgment/engine.py`, `backend/src/main/resources/application.yml` | 엔진 0.6.3 → 0.6.4 |
-| `ai/src/oinkoink_ai/extract/prompts.py` | 401-v1(출생자녀 가산), 401-v2(분리 배우자, 되풀이한 순위·무주택) |
-| `ai/tests/extract/test_bundles.py`, `test_rules.py`, `ai/tests/judgment/test_evaluate.py` | 시험 |
+| `ai/src/oinkoink_ai/extract/prompts.py` | 401-v1(출생자녀 가산), 401-v2(분리 배우자, 되풀이한 순위·무주택), 401-v3(부모 수급 + 같은 등본·30세 미만) |
+| `ai/src/oinkoink_ai/extract/rules.py` | 최대 출력 토큰 16,000 → 32,000, 형식 실패 호출 경고 |
+| `ai/src/oinkoink_ai/validate/notice_finish.py` | 우선공급 경로에 일반공급 자격 규칙 복제 |
+| `ai/eval/cases/`(62건) | 평가셋 칸 공백 채우기(아래) |
+| `ai/tests/extract/test_bundles.py`, `test_rules.py`, `ai/tests/judgment/test_evaluate.py`, `ai/tests/validate/test_notice_finish.py` | 시험 |
 
 ## 3. 코드
 
@@ -51,22 +54,41 @@
 - 머리말이 세대구성원 정의를 되풀이하면 무주택 규칙을 다시 만들지 않는다.
 - 혼인 7년은 지시의 기존 약속대로 `years < 7`이다(11/06 재현님 확인, 팀 약속).
 
+### 평가 뒤 더 고친 것 (11/06 오후)
+
+- **최대 출력 토큰:** SH B21·B23(청년·신혼 계층)이 16,000에서 잘려 형식 검사에서 떨어졌다. 응답이 없어 사용량도 남지 않았다. 32,000으로 늘렸고, 형식 실패 호출은 크레딧이 기록되지 않는다고 경고한다.
+- **우선공급 요건 복제:** 원문이 "일반공급대상자의 요건을 모두 갖추고"인데 우선공급 절 묶음에는 순위·배점만 있어, 소득을 넘는 청년이 청년 우선공급에서 지원 가능으로 나왔다(SH 잘못된 지원 가능 3). 공고 단위 마무리에서 같은 대상 일반공급의 자격 규칙을 우선공급 경로로 복제한다. 우선공급에 같은 topic 규칙이 있으면 그것을 쓰고, 순위·배점은 복제하지 않는다. LLM을 다시 부르지 않는다.
+- **지시 401-v3:** "수급자인 부모와 동일 등본, 30세 미만이면 분리 거주도 가능"을 미등록으로 두지 않고 부모 수급 칸·부모 행 같은 등본·나이로 조합한다(제주 청년매입 1순위).
+- **평가셋(62건):** 카탈로그(S15P31A303-414) 전에 만든 사람에게 새 규칙이 묻는 칸이 비어 있었다. 미혼자의 예비신혼 여부 「해당 없음」(56건), 청년전세 LYJ-10의 「수급 모름」을 온보딩 칸으로, 든든 자녀 행의 입양 여부, SH의 소득근거지를 근무지로·자동차 보유 여부(소득근거지가 없던 대학생·취업준비생은 근무지 해당 없음).
+
 ### 함수 네이밍
 
-- `_find_ref_subject`, `_resolve_ref_subject`, `_looks_like_title_line`, `_list_spouse_household`는 [함수 네이밍](../../conventions/ai/function-naming.md)을 따랐다.
+- `_find_ref_subject`, `_resolve_ref_subject`, `_looks_like_title_line`, `_list_spouse_household`, `_inherit_general_requirements`, `_topic_of`는 [함수 네이밍](../../conventions/ai/function-naming.md)을 따랐다.
 
 ## 4. 검증 결과
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `uv run pytest`(`ai/`) | 1431 passed, 38 skipped(DB 테스트) |
+| `uv run pytest`(`ai/`) | 1434 passed, 38 skipped(DB 테스트) |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 | `uv run python -m oinkoink_ai.schema.export` | 스키마 파일 갱신 |
 | `./gradlew test --tests '*Judgment*'`(`backend/`) | 93개 중 73 통과. 20개(`NoticeJudgmentRecordTest` 19, `NoticeAssessmentServiceTest` 1)는 Docker가 없어 Testcontainers가 DB를 띄우지 못함 |
 | SH 묶음 다시 만들기(0크레딧, `shim/2026-11-06/408-run/check_401_bundles.py`) | 절 이름 참조 21개 모두 가산 조항으로 풀림, 못 찾음 0 |
 | 정선·SH 재호출(S15P31A303-408, 401-v1·v2) | SH 참조 미해결 규칙 11 → 0, 출생자녀 2축 표 1개·`count` 10회. 정선 2축 표 3개·`count` 7회 |
-| 평가(S15P31A303-408 결과 문서) | 6개 상품 모두 지금 공개 차수와 같거나 나음, 잘못된 지원 가능 0 |
+| 평가(새 차수 9건, 엔진 0.6.4, `eval-20261106T010504Z`) | 아래 표. 잘못된 지원 가능 0 |
+| SH 기록 재생(0크레딧) | 우선공급 4개 경로에 일반공급 요건 16개 복제, 규칙 77 → 93 |
+| SH B21·B23·제주 B04 다시 부르기 | 4,232 + 1,327크레딧, 모두 정상 출력 |
 
+| 상품 | 지금 공개 차수 | 새 차수 |
+| --- | --- | --- |
+| 일반매입 | 14/14 | 14/14 합격 |
+| 국민임대 | 12/12 | 12/12 합격 |
+| 든든주택 | 8/13 | 12/13 |
+| 청년매입 | 7/13 | 11/13 |
+| 청년전세 | 4/10 | 5/10 |
+| SH 행복주택 | 12/27 | 16/27 |
+
+- 남은 어긋남은 대부분 칸이 없는 원문 조건 때문에 확인 필요로 나온 것이다: 청년전세 대학생·취업준비생 유형(대학 소재 지역·재직·입복학 예정), 든든 다자녀 「양육」, 청년매입 「본인과 부모」의 부모 생존·이혼, SH 사회초년생·이혼한 부모 소득. SH는 대학 소재지·배우자 거주지 답이 평가셋에 없다.
 - 생략·실행 불가 항목과 이유:
   - **신생아 가구 평가 사례:** 쓰지 않았다. 가산 표 값이 원문 비율과 맞는지는 보지 못했다.
   - **혼인 7년 표현과 SH 신혼·한부모 식별 조건:** 재호출 출력과 대조하지 않았다.
@@ -85,3 +107,5 @@
   - **지영님 크로스체크:** 분리 배우자 처리와 미등록 신청 제한의 직접 확인은 판정 정책이다. 엔진 계약에 `count`가 더해졌다.
   - **평가셋 기혼자:** 1-4 답에 배우자가 없으면 배우자가 세대 분리로 계산된다. 실제 회원 답도 같은 규칙이라, 온보딩에서 배우자를 1-4에 넣는지 FE·BE와 확인해야 한다.
   - **값참조표 축 0~5:** 출생자녀가 6명 이상이면 표 밖이라 판정 불가다.
+  - **우선공급 요건 복제:** 공고 안 어디든 "일반공급대상자의 요건을 모두 갖추고"가 있으면 모든 우선공급 경로에 복제한다. 우선공급이 완화 기준을 다른 topic 이름으로 적으면 두 기준이 함께 걸려 잘못된 지원 불가 쪽으로 틀린다.
+  - **실제 크레딧:** 형식 실패 호출(SH B21·B23 첫 실패)은 처리 기록에 남지 않아 기록 합계보다 더 썼다.
