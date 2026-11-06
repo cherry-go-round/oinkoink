@@ -6,16 +6,18 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { queryClient } from '@/api/queryClient';
+import { LaunchSplash } from '@/components/LaunchSplash';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAppStateFocus } from '@/hooks/useAppStateFocus';
 import { fontFamilies } from '@/theme/typography';
 
-// 폰트와 저장된 로그인 정보를 다 불러올 때까지 스플래시를 유지해 시스템 글꼴·엉뚱한 첫 화면이
-// 한 번 그려지는 것을 막는다.
+// OS 스플래시(흰 화면)는 앱 안 스플래시(LaunchSplash)가 처음 그려질 때 내린다. 둘 다 흰 바탕이라
+// 이음매가 보이지 않는다. 폰트와 저장된 로그인 정보를 다 불러올 때까지는 앱 안 스플래시가 화면을 덮어
+// 시스템 글꼴·엉뚱한 첫 화면이 한 번 그려지는 것을 막는다.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -48,12 +50,8 @@ function RootNavigator() {
   const isFontReady = isFontLoaded || fontError !== null;
   const isReady = isFontReady && status !== 'checking';
   const isSignedIn = status === 'signedIn';
-
-  useEffect(() => {
-    if (isReady) {
-      SplashScreen.hideAsync();
-    }
-  }, [isReady]);
+  // 앱 안 스플래시는 등장 움직임과 준비가 모두 끝나 걷어 낼 때까지 화면 위에 둔다.
+  const [isLaunchSplashVisible, setIsLaunchSplashVisible] = useState(true);
 
   // 로그아웃·세션 만료로 로그인 전이 되면 이전 회원의 서버 데이터를 지운다.
   useEffect(() => {
@@ -62,27 +60,35 @@ function RootNavigator() {
     }
   }, [status]);
 
-  if (!isReady) {
-    return null;
-  }
-
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!isSignedIn}>
-        <Stack.Screen name="(auth)" />
-      </Stack.Protected>
-      <Stack.Protected guard={isSignedIn && isOnboardingPending}>
-        <Stack.Screen name="onboarding/index" />
-      </Stack.Protected>
-      <Stack.Protected guard={isSignedIn}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="announcements/search" />
-        <Stack.Screen name="announcements/[id]" />
-        <Stack.Screen name="announcements/[id]/houses/[unitId]" />
-        <Stack.Screen name="documents/[documentId]" />
-        <Stack.Screen name="applications/new" />
-      </Stack.Protected>
-      <Stack.Screen name="auth/kakao/callback" />
-    </Stack>
+    <>
+      {isReady ? (
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Protected guard={!isSignedIn}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={isSignedIn && isOnboardingPending}>
+            <Stack.Screen name="onboarding/index" />
+          </Stack.Protected>
+          <Stack.Protected guard={isSignedIn}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="announcements/search" />
+            <Stack.Screen name="announcements/[id]" />
+            <Stack.Screen name="announcements/[id]/houses/[unitId]" />
+            <Stack.Screen name="documents/[documentId]" />
+            <Stack.Screen name="applications/new" />
+          </Stack.Protected>
+          <Stack.Screen name="auth/kakao/callback" />
+        </Stack>
+      ) : null}
+      {isLaunchSplashVisible ? (
+        <LaunchSplash
+          isFontReady={isFontReady}
+          isAppReady={isReady}
+          onLayout={() => SplashScreen.hideAsync()}
+          onFinish={() => setIsLaunchSplashVisible(false)}
+        />
+      ) : null}
+    </>
   );
 }
