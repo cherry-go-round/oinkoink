@@ -86,6 +86,8 @@ export function useAnnouncementDetail(
   // 판정 요청이 실패하면 이전 판정 결과를 대신 보여 주지 않는다(COM-04).
   const analysisResult = analysisQuery.isError ? null : (analysisQuery.data ?? null);
   const analysisUpdatedAt = analysisQuery.dataUpdatedAt;
+  // 다시 들어오면 캐시에 남은 예전 판정이 먼저 온다. 보는 유형은 이 화면이 열린 뒤 받은 판정으로만 정한다(-326).
+  const isAnalysisFetchedAfterMount = analysisQuery.isFetchedAfterMount;
   // 배열은 렌더마다 새로 만들어지므로 내용으로만 비교한다.
   const preferredKey = preferredApplicantTypes.join(',');
 
@@ -99,7 +101,10 @@ export function useAnnouncementDetail(
     const trackInit = trackInitRef.current;
     const { analysis } = analysisResult;
     const defaultTrackId = analysis.defaultTrack?.trackId ?? analysis.tracks[0]?.trackId ?? null;
-    if (!trackInit.isDone && analysisUpdatedAt >= trackInit.requestedAt) {
+    if (!trackInit.isDone) {
+      if (!isAnalysisFetchedAfterMount || analysisUpdatedAt < trackInit.requestedAt) {
+        return;
+      }
       const nextRemovedTrackName =
         analysisResult.removedMyTrackName ?? unavailableTrackNameRef.current;
       unavailableTrackNameRef.current = null;
@@ -122,7 +127,7 @@ export function useAnnouncementDetail(
     setSelectedTrackId((trackId) =>
       analysis.tracks.some((track) => track.trackId === trackId) ? trackId : defaultTrackId,
     );
-  }, [analysisResult, analysisUpdatedAt, scenario, preferredKey]);
+  }, [analysisResult, analysisUpdatedAt, isAnalysisFetchedAfterMount, scenario, preferredKey]);
 
   // 다시 부르는 동안에는 이전 요약을 그대로 둔다. 실패하면 비운다.
   const summary = summaryQuery.isError ? null : (summaryQuery.data ?? null);
