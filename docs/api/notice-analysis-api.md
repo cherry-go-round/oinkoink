@@ -147,6 +147,11 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - BE가 정하는 중인 항목은 「추가 질문 구현 전 맞출 것」에 있다.
 - 같은 등본 부모의 Q22는 몇 분이든 질문 한 건으로 묻는다(`Q22-1:parents-together`). 따로 사는 가족으로 더한 부모만 한 분씩 묻는다. 같은 등본 세대원(부모 제외)도 Q22-8·Q22-9·Q22-10p·Q22-10을 한 건으로 묻는다(`Q22-8:members-together`). A22·A23 모양은 그대로다. ID·저장 위치와 Q22-11은 -456에서 확정했다(위 항목).
 
+### 11/06 추출 값이 빌 때 (-493)
+
+- 추출 값이 빌 수 있는 칸과 그 뜻을 [Reference · 추출 값이 빌 때](#reference--추출-값이-빌-때)에 모았다. 응답 필드 설명의 `null` 처리는 바꾸지 않았다.
+- `schedule_pattern`을 AI가 채운다(서류 먼저·당첨 먼저·신청할 때 서류). 정하지 못하면 비운다. 신청 흐름 `statusFlow`는 지금처럼 일정 순서로 정한다.
+
 ---
 
 ## 담당 표기
@@ -477,6 +482,27 @@ GET /me/assessments/{청년 assessmentId}/ranking
 ```
 
 신청 구분을 바꿀 때마다 필요한 것만 읽는 A안이 FE 연동과 맞고, 저장 구조를 바꾸지 않아도 된다.
+
+---
+
+## Reference · 추출 값이 빌 때
+
+AI가 공고에서 값을 찾지 못하면 그 칸은 `null`(목록은 `[]`)이다. 0이나 빈 문자열로 채우지 않는다. 지금 스키마는 「원문에 없음」과 「AI가 못 찾음」을 구별하지 않는다. 그래서 BE·FE는 `null`을 「모름」으로 다루고, 그 줄을 생략하거나 「공고 확인」으로 둔다. 「개별 안내」처럼 원문이 값을 미룬 경우는 칸마다 따로 표시한다(예: 일정 `date_status`, 임대조건 `valueStatus`).
+
+11/06 공개 9건에서 빈 칸을 세면 다음과 같다. 다시 세는 방법은 `ai/src/oinkoink_ai/evaluation/empty_fields.py`에 있다.
+
+| 추출 칸 | 쓰는 곳 | 비는 경우 | 빈 수(9건) | 비었을 때 |
+| --- | --- | --- | --- | --- |
+| `recruit_unit.sido`·`sigungu` | 지역 필터(DB 지역 연결), 판정 근무지 | 원문이 「광역시」「기타 도」「전체」처럼 지역을 나열하지 않음 | 4/47·5/47 | 지역 연결 `UNKNOWN`, `region: null` |
+| `recruit_group.total_units` | A11·A14 `totalUnits` | 물색형·호별형은 총 호수가 없을 수 있음. 「총 n호」를 놓친 공고도 있음 | 6/9 | `supply_allocation.units` 합으로 대신 셈, 그것도 없으면 `null` |
+| `rent_condition.deposit`·`monthly_rent` | NTC-05 임대조건 | 전세임대(지원 한도)·매입임대(시세 비율)는 금액이 없음 | 6/61·9/61 | `null`, `valueStatus`로 사유 |
+| `rent_condition.exclusive_area_m2` | NTC-05, A15 모집단위 `areaRange` | 물색형·매입임대는 없음. 단지형 표의 면적 칸을 놓친 공고가 있음 | 16/61 | 면적 줄 생략 |
+| `rent_condition.lease_term` | NTC-05 | 공고 전체에 한 번만 적거나 계층별로 다름 | 47/61 | 생략 |
+| `rent_condition.market_rate_ratio` | NTC-05, A11 | 시세 비율을 말하지 않는 공고가 대부분 | 59/61 | 생략 |
+| `schedule_item.ends_at` | 일정·다음 일정 | 하루짜리 일정 | 20/44 | 시작 날짜만 표시 |
+| `selection_method.tie_breaker`·`waitlist_validity` | A14 선정방식, 중복신청 대조 | 원문에 없거나 「영구」「별도로 없음」처럼 기간이 아님 | 10/20·18/20 | 생략 |
+| `notice_version.schedule_pattern` | 중복신청 대조(188) | 물색형, 신청 방법마다 서류 시점이 다른 공고(현장은 접수 때, 인터넷은 대상자 발표 뒤) | 4/9(493 반영 뒤) | 대조가 절차 `UNKNOWN`으로 다룸. 신청 완료를 서류 제출로 보지 않음 |
+| `duplicate_restriction.release_events` | 중복신청 대조 | 해제 시점을 말하지 않는 제한(예비 지위 대체·입주 후 명부 제외) | 10/12 | 서류제출 종료로 풀리는 제한으로 보지 않음 |
 
 ---
 
@@ -3808,7 +3834,7 @@ B4~B13은 Notion 계약을 옮긴 것이고 아직 구현 전이다. -375가 먼
 
 #### 정하는 규칙
 
-BE가 공고의 `supply_frame`과 공고 일정(`notice_schedule`)으로 위에서부터 차례로 정한다. `schedule_pattern`은 스키마 칸만 있고 추출 코드가 채우지 않아서 쓰지 않는다. 스키마 문서도 비어 있으면 일정 순서로 정한다고 적었다(R4).
+BE가 공고의 `supply_frame`과 공고 일정(`notice_schedule`)으로 위에서부터 차례로 정한다. `schedule_pattern`은 11/06(-493)부터 AI가 채우지만 신청 방법마다 서류 시점이 다른 공고는 비어 있어, 신청 흐름은 지금처럼 일정 순서로 정한다. 스키마 문서도 비어 있으면 일정 순서로 정한다고 적었다(R4).
 
 | 순서 | 조건 | 결과 |
 | --- | --- | --- |
