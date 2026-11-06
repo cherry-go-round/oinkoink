@@ -13,6 +13,7 @@ import type {
   RecordAnswers,
   RecordField,
   RecordStatusChoice,
+  RecordStatusFields,
 } from './types';
 
 export type RecordStep =
@@ -195,6 +196,14 @@ export function isSameStatusChoice(
     return first.reason === second.reason;
   }
   return false;
+}
+
+/** ③ 선택 → B10·B11 상태 칸. 종료는 마지막 진행 상태를 묻지 않아 `UNKNOWN`과 사유로 보낸다. */
+export function getRecordStatusFields(choice: RecordStatusChoice): RecordStatusFields {
+  if (choice.kind === 'PROGRESS') {
+    return { status: choice.status, terminationReason: null };
+  }
+  return { status: 'UNKNOWN', terminationReason: choice.reason };
 }
 
 /** 공고 링크 형식. 비워 두면 괜찮고, 적었으면 http(s) 주소만 받는다(명세 B11). */

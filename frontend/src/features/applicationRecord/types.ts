@@ -88,11 +88,17 @@ export type RecordTerminationReason = 'NOT_SELECTED' | 'WITHDRAWN' | 'OTHER';
 
 /**
  * ③ 고른 현재 상태. 진행 중 상태와 종료를 나눠 들고 있는다.
- * 문서의 `status: CLOSED`와 -375 구현(`is_completed`)이 달라서, 요청으로 바꾸는 일은 -310 계약이 정해진 뒤 -207에서 한다.
+ * 요청에는 `getRecordStatusFields`로 B10·B11의 `status`·`terminationReason`으로 바꿔 보낸다.
  */
 export type RecordStatusChoice =
   | { kind: 'PROGRESS'; status: HousingApplicationStatus }
   | { kind: 'TERMINATED'; reason: RecordTerminationReason };
+
+/** B10·B11 요청의 상태 칸. 사유가 있으면 서버가 종료 목록 기록으로 저장한다. */
+export interface RecordStatusFields {
+  status: HousingApplicationStatus;
+  terminationReason: RecordTerminationReason | null;
+}
 
 /** 직접 입력 1/2에서 적는 값. */
 export interface ManualNoticeInput {

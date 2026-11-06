@@ -3,6 +3,7 @@ import {
   canLeaveManualInput,
   createInitialAnswers,
   findDuplicateRecords,
+  getRecordStatusFields,
   getStepProgress,
   isFieldEnabled,
   isItemsStepSkipped,
@@ -225,5 +226,21 @@ describe('재등록 확인', () => {
     });
 
     expect(findDuplicateRecords(records, 'mock-record-jeju', general)).toEqual([]);
+  });
+});
+
+describe('등록 요청의 상태 칸', () => {
+  it('진행 상태는 그대로 보내고 사유는 비운다', () => {
+    expect(getRecordStatusFields({ kind: 'PROGRESS', status: 'DOCUMENT_TARGET' })).toEqual({
+      status: 'DOCUMENT_TARGET',
+      terminationReason: null,
+    });
+  });
+
+  it('종료는 상태 모름과 사유로 보낸다', () => {
+    expect(getRecordStatusFields({ kind: 'TERMINATED', reason: 'NOT_SELECTED' })).toEqual({
+      status: 'UNKNOWN',
+      terminationReason: 'NOT_SELECTED',
+    });
   });
 });
