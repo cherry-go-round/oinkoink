@@ -94,4 +94,4 @@ V<yyyyMMddHHmm>__<설명>.sql
 
 ## 검사 실행
 
-`./gradlew test`가 빈 테스트용 PostgreSQL에 모든 마이그레이션을 적용하고 엔티티와 비교한다(`FlywayMigrationTest`, CI `be-test`). 머지된 파일을 고친 경우(체크섬 불일치)는 테스트 DB가 매번 새로 만들어져 테스트에서는 잡히지 않고 개발 서버 배포에서 실패한다.
+`./gradlew test`가 빈 테스트용 PostgreSQL에 모든 마이그레이션을 적용하고 엔티티와 비교한다(`FlywayMigrationTest`, CI `be-check`의 test 구역). 머지된 파일을 고친 경우(체크섬 불일치)는 테스트 DB가 매번 새로 만들어져 테스트에서는 잡히지 않고 개발 서버 배포에서 실패한다.

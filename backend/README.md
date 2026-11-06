@@ -101,12 +101,14 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
 
 ## 검사 명령
 
-| 명령 | 역할 | CI job |
+| 명령 | 역할 | CI (`be-check` job의 로그 구역) |
 | --- | --- | --- |
-| `./gradlew checkstyleMain checkstyleTest` | 코드 스타일 검사 (위반이 하나라도 있으면 실패) | `be-lint` |
-| `./gradlew assemble` | 빌드 (실행 jar 생성) | `be-build` |
-| `./gradlew test` | 테스트 | `be-test` |
+| `./gradlew checkstyleMain checkstyleTest` | 코드 스타일 검사 (위반이 하나라도 있으면 실패) | `lint` |
+| `./gradlew assemble` | 빌드 (실행 jar 생성) | `build` |
+| `./gradlew test` | 테스트 | `test` |
 | `./gradlew build` | 위 전부 | - |
+
+CI는 위 세 명령을 job 하나(`be-check`)에서 차례로 실행하고, 앞 명령이 실패하면 멈춘다(S15P31A303-475). 어느 명령에서 실패했는지는 job 로그의 접는 구역 이름으로 본다.
 
 커밋 전에 `./gradlew build`를 한 번 돌린다.
 

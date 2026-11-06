@@ -7,7 +7,7 @@ develop에 머지되면 CI 검사 통과 후 백엔드가 개발 서버에 자�
 ```
 develop에 머지 (push)
   ↓
-CI: lint → build → test                 검사용 Runner (docker executor)
+CI: be-check (lint → build → test)      검사용 Runner (docker executor)
   ↓ 모두 통과하면
 deploy-backend job                      배포용 Runner (shell executor, 서버에서 직접 실행)
   1. 지금 돌고 있는 이미지 기억 (되돌리기용)
@@ -196,7 +196,7 @@ sudo awk -F= '{ printf "%s 길이=%d\n", $1, length($2) }' /opt/oinkoink/env/bac
 ## 배포가 실패했을 때
 
 1. **GitLab 파이프라인**: develop 파이프라인에서 빨간 job을 연다.
-   - `be-lint`·`be-build`·`be-test`가 빨갛다 → 코드 문제. 배포는 시작되지 않았고 서버는 그대로다.
+   - `be-check`(또는 `fe-check`·`ai-check`)가 빨갛다 → 코드 문제. 배포는 시작되지 않았고 서버는 그대로다. job 로그의 접는 구역(lint·build·test) 중 어디서 멈췄는지 본다.
    - `deploy-backend`가 빨갛다 → 로그에서 어느 단계(`[1/5]`~`[5/5]`)에서 멈췄는지 본다.
 2. **상태 확인 실패(4단계)**: job 로그에 백엔드의 최근 로그 50줄이 찍히고, 이전 버전으로 자동으로 되돌린다. 되돌리기 성공 메시지가 있으면 서비스는 정상이다. 원인을 고쳐서 다시 머지한다.
 3. **서버에서 직접 확인** (MobaXterm):
@@ -239,7 +239,7 @@ AI 이미지 하나(`ai/Dockerfile`)로 컨테이너 두 개를 띄운다. 둘 �
 ```
 develop에 머지 (push, ai/ 등이 바뀌었을 때)
   ↓
-CI: ai-lint → ai-build → ai-test        검사용 Runner
+CI: ai-check (lint → build → test)      검사용 Runner
   ↓ 모두 통과하면
 deploy-ai job                           배포용 Runner (resource_group: dev-server)
   1. 지금 돌고 있는 이미지 기억 (되돌리기용)
@@ -251,7 +251,7 @@ deploy-ai job                           배포용 Runner (resource_group: dev-se
 ```
 
 - job은 **develop에 push됐고** 이미지에 들어가는 파일(`ai/src/`·`ai/pyproject.toml`·`ai/uv.lock`·`ai/.python-version`·`ai/README.md`·`ai/Dockerfile`·`ai/.dockerignore`)이나 `infra/deploy/deploy-ai.sh`·`infra/deploy/ai-compose.yaml`이 바뀌었을 때만 생긴다.
-  - `ai/tests/`·`ai/eval/`·`.gitlab-ci.yml`만 바뀐 머지에서는 생기지 않는다. ai-worker를 교체하면 돌고 있던 배치가 끊기기 때문이다(S15P31A303-388). 검사(`ai-lint`·`ai-build`·`ai-test`)는 그대로 돈다.
+  - `ai/tests/`·`ai/eval/`·`.gitlab-ci.yml`만 바뀐 머지에서는 생기지 않는다. ai-worker를 교체하면 돌고 있던 배치가 끊기기 때문이다(S15P31A303-388). 검사(`ai-check`)는 그대로 돈다.
   - `ai/Dockerfile`의 COPY 대상을 바꾸면 `.gitlab-ci.yml` `deploy-ai`의 `changes` 목록도 함께 바꾼다.
   - `.gitlab-ci.yml`의 `deploy-ai` 정의만 바꾼 머지는 자동 배포되지 않는다. 바로 반영해야 하면 서버에서 `bash infra/deploy/deploy-ai.sh`를 수동 실행한다.
 - GitLab **Operate → Environments → dev-ai**에 배포 기록이 남는다.
