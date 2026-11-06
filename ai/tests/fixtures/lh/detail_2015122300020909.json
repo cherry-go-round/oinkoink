@@ -53,5 +53,29 @@
         "SS_CODE": "Y"
       }
     ]
+  },
+  {
+    "dsSbd": [
+      {
+        "LGDN_ADR": "경상남도 양산시 물금읍 청운로 42(양산물금엘에이치천년나무아파트)",
+        "LGDN_DTL_ADR": "",
+        "HSH_CNT": "900",
+        "HTN_FMLA_DESC": "지역난방",
+        "LCC_NT_NM": "양산 물금LH천년나무",
+        "DDO_AR": "17.23~39.79",
+        "SPL_INF_GUD_FCTS": "",
+        "MVIN_XPC_YM": "2018.06"
+      },
+      {
+        "LGDN_ADR": "경상남도 양산시 동면 내송큰들로 94(양산사송LH 1단지)",
+        "LGDN_DTL_ADR": "",
+        "HSH_CNT": "200",
+        "HTN_FMLA_DESC": "지역난방",
+        "LCC_NT_NM": "양산사송 H-1BL 행복주택",
+        "DDO_AR": "16.37~36.2",
+        "SPL_INF_GUD_FCTS": "",
+        "MVIN_XPC_YM": "2022.10"
+      }
+    ]
   }
 ]

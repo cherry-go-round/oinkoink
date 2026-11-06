@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 from typing import Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -32,6 +32,7 @@ from oinkoink_ai.collect.models import (
     CollectedFile,
     CollectedNotice,
     CollectResult,
+    ComplexInfo,
     ListedNotice,
     NoticeDetail,
 )
@@ -156,7 +157,7 @@ def _collect_notice(
         else:
             files.append(_download_file(collector, store, listed, ref, attempts))
 
-    return _notice(listed, collected_at, _decide_collect_status(files), files)
+    return _notice(listed, collected_at, _decide_collect_status(files), files, detail.complexes)
 
 
 def _download_file(
@@ -281,6 +282,7 @@ def _notice(
     collected_at: datetime,
     status: CollectStatus,
     files: list[CollectedFile],
+    complexes: Sequence[ComplexInfo] = (),
 ) -> CollectedNotice:
     return CollectedNotice(
         agency=listed.agency,
@@ -292,6 +294,7 @@ def _notice(
         collect_status=status,
         files=files,
         listing=listed.listing,
+        complexes=list(complexes),
     )
 
 

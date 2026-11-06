@@ -8,9 +8,9 @@
 | --- | --- |
 | `base.py` | 어댑터 계약 `AgencyCollector`와 공통 흐름 `collect_notices(collector, store, start, end, skip=…)`. 형식 판정·문서 종류·S3 저장·수집상태·수집시도는 여기서 한다. `skip`이 참인 게시글(이미 저장한 공고, 294)은 상세·첨부를 받지 않는다 |
 | `attachments.py` | 앞 바이트로 실제 형식 판정(`detect_file_format`), HTML 응답 판정, 문서 종류 가르기(`classify_document_kind`), 라벨 불일치(`find_label_mismatch`) |
-| `models.py` | 결과 데이터(`ListedNotice`·`AttachmentRef`·`CollectedNotice`·`CollectedFile`·`CollectResult`)와 첨부 쓰임 `AttachmentUse` |
+| `models.py` | 결과 데이터(`ListedNotice`·`AttachmentRef`·`ComplexInfo`·`CollectedNotice`·`CollectedFile`·`CollectResult`)와 첨부 쓰임 `AttachmentUse` |
 | `lh_client.py` | `LHNoticeClient`: 공공데이터포털 LH 목록·상세 API와 LH 첨부 서버 호출(재시도·요청 간격·키 가림) |
-| `lh.py` | `LHCollector`: LH 어댑터. 목록 쪽 넘김, 상세 → 첨부 참조, LH 라벨로 쓰임 정하기, 이미지 뷰어 두 단계 |
+| `lh.py` | `LHCollector`: LH 어댑터. 목록 쪽 넘김, 상세 → 첨부 참조·단지 목록, LH 라벨로 쓰임 정하기, 이미지 뷰어 두 단계 |
 | `sh_client.py` | `SHNoticeClient`: SH 청약 게시판 목록·상세 HTML과 첨부 다운로드(`innoFD.do`, Referer) 호출. 처음 요청 전 `robots.txt` 확인, 재시도·요청 간격(295) |
 | `sh.py` | `SHCollector`: SH 어댑터. 주택임대 종류 코드(`splyTy`)마다 목록 쪽 넘김, 상세 스크립트 `initParam.downList`로 첨부 참조, 파일명으로 공고문 고르기(라벨 "공고문(PDF)"·"공고문(HWP)") |
 | `gh_client.py` | `GHNoticeClient`: GH 청약센터 목록·상세 HTML과 CDN 첨부 다운로드(`selectFileDown.do`, Referer) 호출. 처음 요청 전 두 호스트의 `robots.txt` 확인, 재시도·요청 간격(296) |
@@ -18,6 +18,12 @@
 | `products.py` | `classify_product`: 목록 유형 코드(LH `UPP_AIS_TP_CD`·`AIS_TP_CD`, SH `splyTy`, GH `bizTyNm`)로 공급 유형 매핑 후보를 고르고, 여럿이면 제목에 상품명이 든 행 하나(294). 못 고르면 None(UNCLASSIFIED) |
 
 어댑터는 세 가지만 한다: 목록 받기(`fetch_notices`), 상세·첨부 목록 받기(`fetch_detail`), 첨부 바이트 받기(`fetch_attachment`). 실패는 `ExternalServiceError`로 올린다.
+
+### LH 단지 목록 (504)
+
+- 상세 `dsSbd`의 단지마다 `ComplexInfo`(단지명·주소·상세주소·세대수·입주 예정월)를 `CollectedNotice.complexes`에 남긴다. 값은 원값 그대로이고 좌표는 없다. `--out` JSON에 함께 나온다.
+- 칸 이름이 공급정보 유형마다 다르다. 대부분 `LGDN_ADR`·`LGDN_DTL_ADR`·`LCC_NT_NM`·`HSH_CNT`이고, 분양전환(060)은 `LCT_ARA_ADR`·`LCT_ARA_DTL_ADR`·`BZDT_NM`·`SUM_TOT_HSH_CNT`다. 주소가 동까지만이고 번지·도로명이 상세 칸에 오는 경우가 있어(`경기도 구리시 갈매동` + `갈매중앙로25 (갈매6단지)`) 위치를 찾을 때는 두 칸을 합친다.
+- 매입·전세임대 상세에는 이 블록이 없다(10/24 녹화 37건). SH·GH는 빈 목록이다. DB에는 아직 저장하지 않는다.
 
 ### SH (295)
 
