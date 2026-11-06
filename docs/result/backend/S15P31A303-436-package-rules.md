@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: [S15P31A303-436](https://ssafy.atlassian.net/browse/S15P31A303-436)
-- 브랜치: `refactor/S15P31A303-436-package-rules` (`origin/develop` cda1231에서 분리)
+- 브랜치: `refactor/S15P31A303-436-package-rules` (`origin/develop` cda1231에서 분리, 커밋 뒤 6fa8f9b 위로 rebase)
 - 계획서: [docs/plan/backend/S15P31A303-436-package-rules.md](../../plan/backend/S15P31A303-436-package-rules.md)
 - 한 줄 요약: `presentation`과 `application`의 하위 패키지·타입 이름 규칙을 문서, ADR 3건, ArchUnit 검사 10개로 만들고 `preparation` 모듈에 적용했다. 공개 API의 OpenAPI 문서와 JSON 응답은 그대로다.
 
@@ -87,11 +87,12 @@ preparation/
 
 ## 4. 검증 결과
 
-모두 `origin/develop` cda1231 위의 작업 트리에서 실행했다.
+첫 행만 rebase 뒤(`origin/develop` 6fa8f9b 위)에 실행했다. 나머지는 rebase 전 `origin/develop` cda1231 위의 작업 트리에서 실행했고 rebase 뒤에 다시 하지 않았다.
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `./gradlew build` | 성공(4분 8초). 테스트 103개 묶음 1,056건 중 실패·오류·건너뜀 0건. Checkstyle `main`·`test` 위반 0건 |
+| rebase 뒤 `./gradlew build` | 성공(4분 14초). 테스트 106개 묶음 1,074건 중 실패·오류·건너뜀 0건. Checkstyle `main`·`test` 위반 0건. `PackagePlacementRulesTest` 11건, `DependencyRulesTest` 5건, `OpenApiDocumentationTest` 3건, `preparation` 테스트 17건이 여기에 들어 있다 |
+| rebase 전 `./gradlew build` | 성공(4분 8초). 테스트 103개 묶음 1,056건 중 실패·오류·건너뜀 0건. Checkstyle `main`·`test` 위반 0건 |
 | `./gradlew test --tests "*PackagePlacementRulesTest"` | 11건 통과(`APPLIED_MODULES`가 `preparation`일 때) |
 | `APPLIED_MODULES`를 나머지 네 모듈로 하나씩 바꿔 같은 명령 실행 | 네 모듈 모두 실패. 건수는 아래 표. 실행 뒤 목록을 `preparation`으로 되돌리고 파일이 원본과 같은지 `diff`로 확인했다 |
 | 기존 코드로 걸리지 않는 P1·P5·P10을 임시 클래스 4개로 확인 | 4건 모두 실패(P1, P5의 두 규칙, P10). 임시 클래스는 삭제했다 |
@@ -111,11 +112,12 @@ preparation/
 | `housingapplication` | 5 | 1 | 0 | 0 | 4 | 140 | 0 |
 
 - 생략·실행 불가 항목과 이유: 없음.
-- 최신 기준 브랜치 반영 여부: **아직 반영하지 않았다.** `origin/develop`은 9a295fc로 66커밋 앞에 있다. 미커밋 변경이 있어 rebase하지 않았다. 커밋 뒤 rebase하고 `./gradlew build`를 다시 실행해야 한다. develop과 겹치는 파일은 `backend/README.md`, `backend/docs/adr/README.md`, `backend/src/main/java/com/oinkoink/domain/README.md`, `OpenApiDocumentationTest` 네 개다. develop에 `housingapplication`의 새 API(`MultipleApplicationNotice*`)가 들어왔으므로 모든 모듈에 적용하는 P1·P10도 rebase 뒤에 다시 확인한다.
+- 최신 기준 브랜치 반영 여부: **반영했다.** 커밋 네 개를 만든 뒤 `origin/develop` 6fa8f9b(분리 지점보다 74커밋 뒤) 위로 rebase했다. 충돌은 `backend/docs/adr/README.md` 한 곳이었다. develop이 추가한 0013 행과 이 작업의 0014~0016 행이 같은 자리에 들어가서 생겼고, 네 행을 모두 남겼다. `backend/README.md`, `backend/src/main/java/com/oinkoink/domain/README.md`, `OpenApiDocumentationTest`는 자동으로 합쳐졌다. develop은 `preparation`, `architecture` 테스트, `backend/config/archunit/`을 바꾸지 않았다. develop에 들어온 `housingapplication`의 새 파일 5개(`MultipleApplicationNotice*`)를 포함해 모든 모듈에 적용하는 P1·P10이 rebase 뒤 빌드에서 통과했다.
+- rebase 뒤에 다시 하지 않은 확인: 모듈별 위반 건수, 임시 클래스 확인, `/v3/api-docs` 전후 비교. develop이 `preparation`을 바꾸지 않았고 이 작업이 `preparation` 밖의 API를 건드리지 않아 다시 하지 않았다. develop에 다른 모듈 코드가 들어왔으므로 아래 표의 건수는 지금과 다를 수 있다.
 
 ## 5. 남은 것·위험
 
-- 미충족 완료 기준: 이 MR의 기준은 모두 충족했다. 단 "전체 테스트 통과"는 rebase 전 기준이다. 티켓 전체로는 네 모듈(`notice`, `housingapplication`, `judgment`, `member`) 적용, 화면 이름 변경, MR 다섯 개 머지가 남아 있다.
+- 미충족 완료 기준: 이 MR의 기준은 모두 충족했다. 티켓 전체로는 네 모듈(`notice`, `housingapplication`, `judgment`, `member`) 적용, 화면 이름 변경, MR 다섯 개 머지가 남아 있다.
 - 남은 작업·위험:
   - 이름의 접미사로 검사하므로 접미사가 없는 타입은 걸리지 않는다. `CustomTask`는 결과 DTO지만 P2가 검사하지 않는다. application 루트에 둘 수 있는 타입의 종류도 검사하지 못한다.
   - "값이 적으면 Controller가 꺼내 넘긴다"의 기준과 화면 이름 규칙은 문서 규칙으로만 있다.
