@@ -6,9 +6,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -85,6 +87,19 @@ public class JdbcMultipleApplicationReviewQuery implements MultipleApplicationRe
             where n.service_notice_id=:id
                 and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
             """).param("id", noticeId).query(String.class).optional();
+    }
+
+    @Override
+    public Map<String, String> findProductNames(Set<String> productKeys) {
+        if (productKeys.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc.sql("""
+            select supply_type_key, supply_type_name from housing.supply_type_mapping
+            where supply_type_key in (:keys)
+            """).param("keys", productKeys)
+            .query((rs, row) -> Map.entry(rs.getString("supply_type_key"), rs.getString("supply_type_name")))
+            .list().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     private Context toContext(ResultSet rs) throws SQLException {

@@ -19,7 +19,9 @@ import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Gui
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Record;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Restriction;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 
 /** 기대값은 DUP-04 상태 표에서 작성한다. 구현의 activeCode 메서드를 기대값 계산에 사용하지 않는다. */
 class MultipleApplicationSpecificationTest {
@@ -140,8 +142,9 @@ class MultipleApplicationSpecificationTest {
         assertThat(result).singleElement().satisfies(guidance -> {
             assertThat(guidance.label()).isEqualTo(expected);
             if (offset > 0) {
-                assertThat(guidance.message()).isEqualTo(documents
-                    ? "발표가 났을 수 있어요 · 결과 등록" : "예비자 지위가 끝났을 수 있어요 · 상태 등록");
+                assertThat(guidance.wording()).isEqualTo(Wording.RESULT_CHECK);
+                assertThat(guidance.releaseEvent()).isEqualTo(documents
+                    ? ReleaseEvent.ANNOUNCEMENT : ReleaseEvent.STATUS_END);
             }
         });
     }
@@ -155,9 +158,10 @@ class MultipleApplicationSpecificationTest {
         assertThat(review(record(status, submitted), Procedure.DOCS_FIRST, rule, "LH:YOUTH", END.plusYears(1)))
             .singleElement().satisfies(guidance -> {
                 assertThat(guidance.label()).isEqualTo(expected);
-                assertThat(guidance.message()).contains(status.equals("DOCUMENT_TARGET")
-                    ? "발표 때까지" : "계약하거나 지위가 끝날 때까지");
-                assertThat(guidance.message()).doesNotContain("12.14", "02.12", "결과 등록", "상태 등록");
+                assertThat(guidance.releaseEvent()).isEqualTo(status.equals("DOCUMENT_TARGET")
+                    ? ReleaseEvent.ANNOUNCEMENT : ReleaseEvent.STATUS_END);
+                assertThat(guidance.releaseDate()).isNull();
+                assertThat(guidance.wording()).isNotEqualTo(Wording.RESULT_CHECK);
             });
     }
 
@@ -169,8 +173,9 @@ class MultipleApplicationSpecificationTest {
         assertThat(review(record(status, submitted), Procedure.DOCS_FIRST,
             restriction(BOTH, List.of(), true, true), "LH:YOUTH", ANNOUNCEMENT.minusDays(1)))
             .singleElement().satisfies(guidance -> {
-                assertThat(guidance.message()).contains("수 있어요")
-                    .doesNotContain("이 공고는 신청할 수 없어요", "신청할 수 없게 돼요");
+                assertThat(guidance.wording()).isEqualTo(status.equals("UNKNOWN") ? Wording.STATUS_UNKNOWN
+                    : status.equals("DOCUMENT_TARGET") && !submitted ? Wording.MAY_RESTRICT
+                        : Wording.MAY_BE_RESTRICTED);
                 assertThat(guidance.label()).isEqualTo(status.equals("UNKNOWN") ? Label.STATUS_CHECK
                     : status.equals("DOCUMENT_TARGET") && !submitted ? Label.FUTURE_IMPACT
                         : Label.CURRENT_RESTRICTION);

@@ -6,8 +6,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -19,6 +21,8 @@ import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.C
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Guidance;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeQuery;
 import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
@@ -30,8 +34,9 @@ class NoticeMultipleApplicationServiceTest {
     private final ApplicationCardQuery cards = mock(ApplicationCardQuery.class);
     private final NoticeQuery notices = mock(NoticeQuery.class);
     private final MultipleApplicationReviewService reviews = mock(MultipleApplicationReviewService.class);
+    private final MultipleApplicationReviewQuery query = mock(MultipleApplicationReviewQuery.class);
     private final NoticeMultipleApplicationService service =
-        new NoticeMultipleApplicationService(notices, cards, reviews);
+        new NoticeMultipleApplicationService(notices, cards, reviews, new MultipleApplicationNoticeAssembler(query));
 
     @BeforeEach
     void currentNotice() {
@@ -52,21 +57,32 @@ class NoticeMultipleApplicationServiceTest {
         var response = service.findNotices(MEMBER_ID, NOTICE_ID);
 
         assertThat(response.totalCount()).isEqualTo(5);
-        assertThat(response.items()).extracting(NoticeMultipleApplicationResponse.Item::restrictionId)
+        assertThat(response.items()).extracting(MultipleApplicationNoticeResponse.Item::restrictionId)
             .containsExactly("dup-y", "dup-z", "dup-b", "dup-a", "dup-c");
     }
 
     @Test
-    @DisplayName("안내 항목은 기록 ID 문자열·라벨·문장·기존 공고를 그대로 전달한다")
+    @DisplayName("안내 항목은 기록 ID 문자열·라벨·문형·값·기존 공고를 그대로 전달한다")
     void mapsReviewToResponseItem() {
         activeRecords(1024);
         when(reviews.findForNotice(MEMBER_ID, Set.of(1024L), NOTICE_ID)).thenReturn(List.of(
             review(1024, "dup-a", Label.FUTURE_IMPACT)));
+        when(query.findProductNames(Set.of("LH:YOUTH"))).thenReturn(Map.of("LH:YOUTH", "청년매입임대"));
 
         var item = service.findNotices(MEMBER_ID, NOTICE_ID).items().getFirst();
 
-        assertThat(item).isEqualTo(new NoticeMultipleApplicationResponse.Item("1024", "dup-a", "DOC_SUBMITTED",
-            Label.FUTURE_IMPACT, "안내 문장", "N-OLD"));
+        assertThat(item).isEqualTo(new MultipleApplicationNoticeResponse.Item(
+            "1024",
+            "dup-a",
+            "DOC_SUBMITTED",
+            Label.FUTURE_IMPACT,
+            Wording.WILL_RESTRICT,
+            "N-OLD",
+            "제주 청년매입",
+            ReleaseEvent.ANNOUNCEMENT,
+            LocalDate.of(2026, 12, 14),
+            false,
+            List.of("청년매입임대")));
     }
 
     @Test
@@ -110,6 +126,7 @@ class NoticeMultipleApplicationServiceTest {
 
     private static Review review(long applicationId, String restrictionId, Label label) {
         return new Review(applicationId, "NV-OLD", 1, restrictionId, List.of("LH:YOUTH"),
-            new Guidance("DOC_SUBMITTED", label, "안내 문장", "N-OLD", List.of("C-1")));
+            new Guidance("DOC_SUBMITTED", label, Wording.WILL_RESTRICT, ReleaseEvent.ANNOUNCEMENT,
+                LocalDate.of(2026, 12, 14), false, "N-OLD", "제주 청년매입", List.of("C-1")));
     }
 }

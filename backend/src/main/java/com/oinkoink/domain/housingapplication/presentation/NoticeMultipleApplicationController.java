@@ -2,7 +2,7 @@ package com.oinkoink.domain.housingapplication.presentation;
 
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse;
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationService;
 import com.oinkoink.global.response.ApiResponse;
 
@@ -17,7 +17,7 @@ public class NoticeMultipleApplicationController implements NoticeMultipleApplic
     }
 
     @Override
-    public ApiResponse<NoticeMultipleApplicationResponse> findNotices(Long memberId, String noticeId) {
+    public ApiResponse<MultipleApplicationNoticeResponse> findNotices(Long memberId, String noticeId) {
         return ApiResponse.success(service.findNotices(memberId, noticeId));
     }
 }
