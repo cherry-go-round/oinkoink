@@ -14,6 +14,8 @@
   (세대원 소득 등)은 카탈로그에 사람별 칸이 아직 없어(-456) 지금처럼 계산한다.
 - 재추출 전 자가 확인 규칙(D1): 칼럼이 없다. 효과가 막는 쪽(CANNOT_APPLY·VOID)이면 결격처럼
   직접 확인, 통과 조건이면 확인 필요다. -415 재추출 뒤 지운다.
+- 미등록 규칙(`method` UNSUPPORTED, -415): 칼럼 밖 조건이다. 막는 쪽이면 자가 확인과 같이 직접
+  확인이다. 통과 조건이면 지금처럼 계산한 뒤 확인 필요를 덧씌운다.
 - 옛 이름 변환이 판정 불가로 표시한 칸(`UNSUPPORTED|`)은 이미 계산에서 판정 불가라 분류에서 뺀다.
 """
 
@@ -66,6 +68,10 @@ def classify_rule(rule: Rule, field_refs: Iterable[tuple[str, str]]) -> RuleClas
         if rule.effect.kind in _BLOCKING_EFFECTS:
             return RuleClassification(RuleClass.DIRECT_CHECK)
         return RuleClassification(RuleClass.UNSUPPORTED)
+    # 415 뒤에는 칼럼 밖 조건이 자가 확인 대신 미등록(UNSUPPORTED)으로 나온다. 막는 쪽이면
+    # 옛 자가 확인과 같이 직접 확인할 사항이다(-408 재호출, 외국인 신청 불가 등)
+    if rule.method == JudgmentMethod.UNSUPPORTED and rule.effect.kind in _BLOCKING_EFFECTS:
+        return RuleClassification(RuleClass.DIRECT_CHECK)
 
     categories: set[Category | None] = set()
     disqualifications: list[CatalogColumn] = []

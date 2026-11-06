@@ -100,6 +100,8 @@ def test_conditions_match_u4_answers(path: Path) -> None:
 BASE_CASE = load_json(CASE_DIR / "U4-01.json")
 # 세대범위 구성원 조건을 카탈로그 칸으로 바꾼 샘플. 원래 조건의 옛 칸(`alive` 등)은 판정 불가다
 RESIDENT = {"cmp": "==", "left": {"member": "is_resident_together"}, "right": {"const": True}}
+# 미등록 규칙의 자리 조건(-415 ALWAYS_TRUE)
+ALWAYS = {"cmp": "==", "left": {"const": True}, "right": {"const": True}}
 
 
 def build_catalog_sample() -> dict:
@@ -768,6 +770,27 @@ def test_resident_together_condition_splits_rows() -> None:
     assert run(count, scoped_context([("PARENT", None)], people=people))[0] == "NOT_MET"
 
 
+def test_count_aggregation_counts_newborn_children() -> None:
+    """401: agg count는 세대범위에 든 사람 수다. 출생자녀는 구성원 조건이 기준일로 거르고,
+    태아는 출산 예정일이 기준일 뒤라 함께 센다. 포함 여부를 모르는 사람이 있으면 모른다."""
+    newborn = cmp({"member": "birth_date"}, ">=", const("2023-03-28"))
+    count = {"agg": "count", "member": "birth_date", "scope": "HS-T"}
+    people = [
+        {"member_id": "C1", "relation": "CHILD", "facts": {"birth_date": "2023-03-28"}},
+        {"member_id": "C2", "relation": "CHILD", "facts": {"birth_date": "2027-02-01"}},
+        {"member_id": "C3", "relation": "CHILD", "facts": {"birth_date": "2023-03-27"}},
+    ]
+    assert (
+        run(cmp(count, "==", const(2)), scoped_context([("CHILD", newborn)], people=people))[0]
+        == "MET"
+    )
+    older = scoped_context([("CHILD", newborn)], people=people[2:])
+    assert run(cmp(count, "==", const(0)), older)[0] == "MET"
+    no_date = [{"member_id": "C4", "relation": "CHILD", "facts": {}}]
+    missing = scoped_context([("CHILD", newborn)], people=no_date)
+    assert run(cmp(count, "==", const(0)), missing)[0] == "NEEDS_INPUT"
+
+
 # ---- 카탈로그 분류(-392) -----------------------------------------------------
 
 
@@ -834,3 +857,57 @@ def test_member_fields_follow_person_columns() -> None:
     for condition in (born, income):
         assert not _classified(condition).is_direct_check
         assert _classified(condition).reasons != ("UNSUPPORTED",)
+
+
+@pytest.mark.parametrize("kind", ["CANNOT_APPLY", "VOID"])
+def test_blocking_unsupported_rule_is_direct_check(kind: str) -> None:
+    """415 뒤 칼럼 밖 신청 제한은 미등록(UNSUPPORTED)으로 나온다. 막는 쪽이면 자가 확인처럼
+    직접 확인이고 종합에서 뺀다(-408 재호출, 김제 외국인 신청 불가)."""
+    rule = Rule.model_validate(
+        _jeju_rule("R-M08-04", method="UNSUPPORTED", effect=_effect(kind), condition=ALWAYS)
+    )
+    e = evaluate_rule(rule, make_context())
+    assert (e.result, e.reasons, e.counted, e.is_direct_check) == (
+        "NEEDS_REVIEW",
+        ("DIRECT_CHECK",),
+        False,
+        True,
+    )
+
+
+def test_passing_unsupported_rule_is_still_counted() -> None:
+    """통과 조건형 미등록 규칙은 지금처럼 확인 필요로 센다."""
+    rule = Rule.model_validate(
+        _jeju_rule("R-M08-04", method="UNSUPPORTED", effect=_effect("ELIGIBLE"), condition=ALWAYS)
+    )
+    e = evaluate_rule(rule, make_context())
+    assert e.counted and e.result == "NEEDS_REVIEW"
+
+
+def test_separated_spouse_household_is_uncertain() -> None:
+    """LH 세대구성원 정의는 세대 분리된 배우자의 등본 사람까지 넣는다. 행이 없어 배우자가 따로
+    등재돼 있으면 포함 여부 모름이다. 배우자가 같은 등본이거나 미혼이면 막지 않는다(-408)."""
+    members = [("SELF", None), ("SPOUSE", None), ("PARENT", RESIDENT), ("CHILD", RESIDENT)]
+    homeless = {
+        "quantify": "all",
+        "scope": "HS-T",
+        "where": cmp({"member": "owns_house"}, "==", const(False)),
+    }
+    married = {
+        "owns_house": False,
+        "is_married_or_engaged": True,
+        "spouse_owns_house": False,
+    }
+    together = married | {"has_co_registered_members": True, "co_registered_relations": ["SPOUSE"]}
+    assert run(homeless, scoped_context(members, facts=together, people=[]))[0] == "MET"
+    apart = married | {"has_co_registered_members": False}
+    assert run(homeless, scoped_context(members, facts=apart, people=[]))[0] == "NEEDS_REVIEW"
+    single = {
+        "owns_house": False,
+        "is_married_or_engaged": False,
+        "has_co_registered_members": False,
+    }
+    assert run(homeless, scoped_context(members, facts=single, people=[]))[0] == "MET"
+    # 「본인과 부모」처럼 같은 등본 조건이 없는 범위는 보지 않는다
+    plain = [("SELF", None), ("SPOUSE", None)]
+    assert run(homeless, scoped_context(plain, facts=apart, people=[]))[0] == "MET"
