@@ -16,6 +16,7 @@ import com.oinkoink.domain.housingapplication.application.MyApplicationDetailRes
 import com.oinkoink.domain.housingapplication.application.MyApplicationDetailResponse.Track;
 import com.oinkoink.domain.housingapplication.application.MyApplicationListResponse.Item;
 import com.oinkoink.domain.housingapplication.application.MyApplicationListResponse.NextSchedule;
+import com.oinkoink.domain.housingapplication.application.MyApplicationListResponse.PriorityCategory;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.NextScheduleRule;
 
@@ -63,7 +64,8 @@ public class MyApplicationService {
             : new Track(card.trackId(), card.applicantType(), card.supplyClass());
         var submitted = submissions.findSubmissions(card.id()).stream()
             .map(fact -> new Submission(fact.stage(), fact.submittedOn(), fact.recordedAt())).toList();
-        return new MyApplicationDetailResponse(applicationId, card.noticeId(), manualNotice, track, null, null,
+        return new MyApplicationDetailResponse(applicationId, card.noticeId(), manualNotice, track,
+            toPriorityCategory(recorded.answers()), recorded.answers(),
             recorded.completed() ? null : parts.findAssessment(memberId, card), parts.findNotice(card).flow(),
             recorded.completed(), card.status(), recorded.terminationReason(), recorded.statusRecordedAt(),
             submitted);
@@ -79,8 +81,17 @@ public class MyApplicationService {
             : null;
         return new Item(Long.toString(card.id()), card.noticeId(), card.agency(), card.title(),
             notice.corrected(), notice.flow(), recorded.completed(), card.status(), recorded.terminationReason(),
-            recorded.statusRecordedAt(), card.applicantType(), card.supplyClass(), null,
+            recorded.statusRecordedAt(), card.applicantType(), card.supplyClass(),
+            toPriorityCategory(recorded.answers()),
             active ? parts.findAssessment(memberId, card) : null, next);
+    }
+
+    private static @Nullable PriorityCategory toPriorityCategory(@Nullable ApplicationAnswers answers) {
+        if (answers == null) {
+            return null;
+        }
+        var priority = answers.priorityCategory();
+        return new PriorityCategory(priority.answerState().name(), priority.rank());
     }
 
     private static NextSchedule toNextSchedule(NextScheduleRule.NextSchedule schedule) {

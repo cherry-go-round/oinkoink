@@ -30,7 +30,8 @@ public interface ApplicationCardQuery {
      *
      * @param statusRecordedAt 지금은 기록의 마지막 수정 시각({@code updated_at})이다. 상태 변경 시각 칸이 없다
      * @param manualUrl 직접 입력 기록의 공고 링크. 없으면 null
+     * @param answers 등록 때 칸별 답. 직접 입력이거나 칸이 생기기 전(-310) 기록이면 null
      */
     record RecordedCard(Card card, boolean completed, @Nullable String terminationReason,
-        OffsetDateTime statusRecordedAt, @Nullable String manualUrl) { }
+        OffsetDateTime statusRecordedAt, @Nullable String manualUrl, @Nullable ApplicationAnswers answers) { }
 }

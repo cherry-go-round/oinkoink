@@ -3,7 +3,6 @@ package com.oinkoink.domain.housingapplication.application;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
@@ -15,7 +14,8 @@ import com.oinkoink.domain.housingapplication.application.MyApplicationListRespo
  *
  * @param manualNotice 직접 입력 기록이면 있다
  * @param track 기록한 신청 구분. 없으면 null
- * @param answers 등록·수정 때 저장한 칸별 값. 저장 칸이 생기기 전(-310)까지 null
+ * @param priorityCategory 등록 때 고른 선정순위. 칸별 답이 없는 기록이면 null
+ * @param answers 등록 때 저장한 칸별 값. 직접 입력이거나 칸이 생기기 전(-310) 기록이면 null
  * @param statusFlow 상태 칸은 목록(B2)과 같다
  */
 public record MyApplicationDetailResponse(
@@ -24,7 +24,7 @@ public record MyApplicationDetailResponse(
     @Nullable ManualNotice manualNotice,
     @Nullable Track track,
     @Nullable PriorityCategory priorityCategory,
-    @Nullable Map<String, Object> answers,
+    @Nullable ApplicationAnswers answers,
     @Nullable Assessment assessment,
     @Nullable String statusFlow,
     boolean completed,

@@ -15,7 +15,7 @@ public record MyApplicationListResponse(OffsetDateTime asOf, List<Item> items) {
      * @param completed 종료 목록에 속하는지. 계약 완료도 옮기기 전에는 false다
      * @param status 실제 진행 상태. 종료한 기록도 마지막 상태를 그대로 둔다
      * @param terminationReason 미선정·취소·기타 종료 사유. 계약 완료로 종료했거나 진행 중이면 null
-     * @param priorityCategory 등록 때 고른 선정순위. 저장 칸이 생기기 전(-310)까지 null
+     * @param priorityCategory 등록 때 고른 선정순위. 칸별 답이 없는 기록(직접 입력·-310 전 기록)이면 null
      * @param assessment 종료 기록·공고 미연결·신청 구분 미기록이면 null
      * @param nextSchedule 종료 기록·공고 미연결이거나 남은 일정이 없으면 null
      */
