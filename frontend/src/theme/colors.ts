@@ -27,6 +27,9 @@ export const colors = {
   statusSuccessBg: '#EAF5EF',
   statusError: '#BB3449',
   statusErrorBg: '#FFF0F2',
+  // 카카오 로그인 버튼(카카오 디자인 가이드: 컨테이너 #FEE500, 레이블 #000000 85%). 이 버튼에만 쓴다.
+  kakaoContainer: '#FEE500',
+  kakaoLabel: 'rgba(0, 0, 0, 0.85)',
   // 원문 뷰어 형광펜 3색. color/bg/highlight(노랑)이 기본이고, 형광펜 색 선택 팝오버(`700:909`)에서 바꾼다.
   highlightYellow: '#FFE97A',
   highlightOrange: '#FFB35C',
