@@ -153,7 +153,6 @@ export function JourneyArea({
             number={number}
             rank={ranking.rank}
             rankConditions={rankConditions}
-            levelCount={method?.rankLevels.length ?? 0}
             isLast={isLast}
             onInputPress={onConditionInputPress}
             onEvidencePress={onEvidencePress}

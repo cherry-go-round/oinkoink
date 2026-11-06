@@ -9,7 +9,7 @@ import { textStyles } from '@/theme/typography';
 import {
   getConditionBadge,
   getComparisonText,
-  getConditionName,
+  getRankConditionName,
   getRankStepCopy,
   hasInputQuestions,
 } from '../../labels';
@@ -18,31 +18,30 @@ import { ConditionDetails } from '../eligibility/ConditionDetails';
 import { ConditionRow } from '../eligibility/ConditionRow';
 import { InputButton } from '../InputButton';
 import { JourneyStep } from '../journey/JourneyStep';
-import { RankLadder } from '../journey/RankLadder';
 
 interface RankStepProps {
   number: number;
   rank: RankingResponse['rank'];
   /** A3의 순위 조건(scope RANK) */
   rankConditions: EligibilityCondition[];
-  /** A5 순위 수. 막대 칸 수 */
-  levelCount: number;
   isLast: boolean;
   onInputPress: (condition: EligibilityCondition) => void;
   onEvidencePress: (target: EvidenceTarget) => void;
 }
 
-/** 선정 과정 순위 단계(Figma `760:1116` 2단계, `792:1195` B·G·H). */
+/**
+ * 선정 과정 순위 단계(Figma `760:1116` 2단계, `792:1195` B·G·H).
+ * 1~n순위 막대는 없앴다(-479). 결과 줄·설명과 순위를 붙인 조건 줄로 보여 준다.
+ */
 export function RankStep({
   number,
   rank,
   rankConditions,
-  levelCount,
   isLast,
   onInputPress,
   onEvidencePress,
 }: RankStepProps) {
-  const copy = getRankStepCopy(rank, rankConditions, levelCount);
+  const copy = getRankStepCopy(rank, rankConditions);
   // 내 순위와 확인 중인 더 높은 순위의 조건만 보여 준다.
   const pendingRanks = rank.pendingHigherRanks.map((pending) => pending.rank);
   const visibleConditions = rankConditions.filter(
@@ -63,7 +62,6 @@ export function RankStep({
       isLast={isLast}
     >
       <View style={styles.body}>
-        {copy.ladder.length > 0 ? <RankLadder cells={copy.ladder} /> : null}
         {visibleConditions.length > 0 ? (
           <View style={styles.list}>
             {visibleConditions.map((condition) => {
@@ -71,7 +69,7 @@ export function RankStep({
                 return (
                   <ConditionRow
                     key={condition.conditionId}
-                    name={getConditionName(condition)}
+                    name={getRankConditionName(condition)}
                     trailing={<InputButton onPress={() => onInputPress(condition)} />}
                     onPress={() => onInputPress(condition)}
                   />
@@ -84,7 +82,7 @@ export function RankStep({
               return (
                 <ConditionRow
                   key={condition.conditionId}
-                  name={getConditionName(condition)}
+                  name={getRankConditionName(condition)}
                   trailing={
                     condition.result === 'MET' && userText ? (
                       <Text style={styles.value}>{userText}</Text>

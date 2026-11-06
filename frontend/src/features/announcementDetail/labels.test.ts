@@ -16,6 +16,7 @@ import {
   getConversionStateText,
   getMissingFieldsPhrase,
   getNoticeFileSections,
+  getRankConditionName,
   getRankStepCopy,
   getRentAmountText,
   getRentConditionText,
@@ -371,6 +372,16 @@ describe('조건 표기', () => {
     });
   });
 
+  it('순위 조건 이름은 순위를 앞에 붙이고, 순위가 없으면 조건 이름만 쓴다', () => {
+    const residence = { itemCode: 'RESIDENCE', subjectLabel: '거주지', comparison: null };
+    expect(getRankConditionName({ ...residence, scope: { kind: 'RANK', rank: 2 } })).toBe(
+      '2순위 · 거주 지역',
+    );
+    expect(getRankConditionName({ ...residence, scope: { kind: 'RANK', rank: null } })).toBe(
+      '거주 지역',
+    );
+  });
+
   it('상한을 넘으면 기준·내 정보·차이를 함께 보인다', () => {
     expect(getComparisonText(createComparison(), '월평균소득 100% 이하')).toEqual({
       noticeText: '월 348만 원 이하',
@@ -506,7 +517,7 @@ describe('조사', () => {
       pendingHigherRanks: [],
       evidenceCount: 0,
     };
-    expect(getRankStepCopy(rank, [], 3).description).toBe(expected);
+    expect(getRankStepCopy(rank, []).description).toBe(expected);
   });
 });
 
