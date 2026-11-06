@@ -3,11 +3,13 @@
 import type { AgencyCode } from '@/features/announcements/types';
 import { getDayDiff, type DateKey } from '@/utils/date';
 
+import { BOOLEAN_FIELD_COPY, FIELD_LABELS } from './conditionFields';
 import type {
   AnalysisResponse,
   AnalysisTrack,
   ApplicantType,
   Comparison,
+  ComparisonPart,
   ComparisonValue,
   ConditionResult,
   LinkAction,
@@ -107,32 +109,6 @@ export function getAutoTransferText(track: AnalysisTrack, tracks: AnalysisTrack[
   );
   return transferTrack ? `떨어지면 ${getTrackName(transferTrack)}으로 함께 신청돼요` : null;
 }
-
-// 비교한 사실 칸 → 화면 이름. 칸 이름은 U1 확정 전 임시안이라 모르는 칸은 원문 대상을 쓴다.
-const FIELD_LABELS: Record<string, string> = {
-  study_work_status: '학업 상태',
-  monthly_income: '소득',
-  applicant_monthly_income: '소득',
-  spouse_monthly_income: '배우자 소득',
-  co_registered_parents_monthly_income: '부모 소득',
-  co_registered_members_monthly_income: '세대원 소득',
-  total_asset: '자산',
-  total_assets: '자산',
-  applicant_total_assets: '자산',
-  spouse_total_assets: '배우자 자산',
-  co_registered_parents_total_assets: '부모 자산',
-  co_registered_members_total_assets: '세대원 자산',
-  car_value: '자동차',
-  applicant_car_value: '자동차',
-  spouse_car_value: '배우자 자동차',
-  co_registered_parents_car_value: '부모 자동차',
-  co_registered_members_car_value: '세대원 자동차',
-  birth_date: '나이',
-  age: '나이',
-  residence_move_in_date: '현재 거주지 전입일',
-  subscription_payment_count: '청약통장 납입 횟수',
-  residence_sido: '거주 지역',
-};
 
 // 코드 값 → 화면 표기.
 const VALUE_LABELS: Record<string, string> = {
@@ -245,6 +221,39 @@ export function getComparisonText(
     userText: comparison.userValue === null ? null : formatValue(comparison.userValue, comparison),
     gapText: getGapText(comparison),
   };
+}
+
+export interface ComparisonPartLine {
+  label: string;
+  value: string;
+}
+
+/** 여러 비교를 묶은 규칙의 한 줄. 이름표가 없는 칸은 칸 키 대신 '기타 기준'으로 쓴다. */
+export function getComparisonPartLine(
+  part: ComparisonPart,
+  sourceLabel: string,
+): ComparisonPartLine {
+  const { noticeText, userText } = getComparisonText(part, sourceLabel);
+  const isBoolean = getRequiredBoolean(part) !== null;
+  const notice =
+    isBoolean && !BOOLEAN_FIELD_COPY[part.field] ? `공고 기준 ${noticeText}` : noticeText;
+  const userPrefix = isBoolean ? '내 답변' : '내 정보';
+  return {
+    label: FIELD_LABELS[part.field] ?? '기타 기준',
+    value: userText ? `${notice} · ${userPrefix} ${userText}` : notice,
+  };
+}
+
+// 공고가 요구하는 예·아니요. 예·아니요 비교가 아니면 null
+function getRequiredBoolean(comparison: Comparison): boolean | null {
+  const { op, value } = comparison.threshold;
+  if (typeof value !== 'boolean') {
+    return null;
+  }
+  if (op === '==') {
+    return value;
+  }
+  return op === '!=' ? !value : null;
 }
 
 // 숫자 상한·하한을 넘었을 때만 차이를 만든다.
@@ -398,6 +407,14 @@ const OP_SUFFIX: Partial<Record<Comparison['threshold']['op'], string>> = {
 
 function formatThreshold(comparison: Comparison): string {
   const { op, value, ref } = comparison.threshold;
+  const requiredBoolean = getRequiredBoolean(comparison);
+  if (requiredBoolean !== null) {
+    const copy = BOOLEAN_FIELD_COPY[comparison.field];
+    if (copy) {
+      return requiredBoolean ? copy.requiredYes : copy.requiredNo;
+    }
+    return formatValue(requiredBoolean, comparison);
+  }
   // 기준표에서 찾은 값이면 원래 기준 이름을 앞에 쓴다. '소득기준(…100%) 이하 (348만 원)'
   if (ref && typeof value === 'number') {
     return `${ref.sourceLabel}${OP_SUFFIX[op] ?? ''} (${formatValue(value, comparison)})`;
@@ -419,6 +436,10 @@ function formatValue(value: ComparisonValue, comparison: Comparison): string {
     return formatNumber(value, comparison.threshold.unit);
   }
   if (typeof value === 'boolean') {
+    const copy = BOOLEAN_FIELD_COPY[comparison.field];
+    if (copy) {
+      return value ? copy.answerYes : copy.answerNo;
+    }
     return value ? '예' : '아니요';
   }
   return VALUE_LABELS[value] ?? value;
