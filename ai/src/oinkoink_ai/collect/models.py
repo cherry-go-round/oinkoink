@@ -49,8 +49,20 @@ class AttachmentRef:
 
 
 @dataclass(frozen=True)
+class ComplexInfo:
+    """기관 상세의 단지 한 곳(LH `dsSbd`, 504). 값은 기관 원값 그대로이고 좌표는 없다."""
+
+    name: str
+    address: str
+    detail_address: str  # 주소가 동까지만이면 번지·도로명이 여기 온다("갈매중앙로25 (갈매6단지)")
+    household_count: str
+    move_in_month: str  # 입주 예정월. 형식이 공고마다 다르다("2018.06", "2018년 11월")
+
+
+@dataclass(frozen=True)
 class NoticeDetail:
     attachments: list[AttachmentRef]
+    complexes: list[ComplexInfo] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -90,6 +102,7 @@ class CollectedNotice:
     collect_status: CollectStatus
     files: list[CollectedFile]
     listing: Mapping[str, Any] = field(default_factory=dict)
+    complexes: list[ComplexInfo] = field(default_factory=list)  # 기관 상세의 단지 목록(LH만)
 
 
 @dataclass(frozen=True)

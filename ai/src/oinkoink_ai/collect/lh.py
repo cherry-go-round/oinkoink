@@ -4,6 +4,9 @@
   "공고문(hwp)"·"정정공고문(HWP)"은 공고문 PDF가 없을 때만 받는다. 나머지는 받는다.
 - 단지 이미지(`dsSbdAhfl`, 주소 `lhImageView2.do`): 표시용으로 받는다. 주소가 HTML 뷰어라
   뷰어의 첫 `<img src>`로 한 번 더 요청한다(11/01 시험: 라벨 6종 모두 jpg).
+- 단지 정보(`dsSbd`): 단지명·주소·세대수·입주 예정월을 단지 목록으로 남긴다(504). 칸 이름이
+  공급정보 유형마다 다르다(대부분 `LGDN_ADR`·`LCC_NT_NM`, 분양전환 060은 `LCT_ARA_ADR`·`BZDT_NM`).
+  매입·전세임대 상세에는 이 블록이 없다.
 - 상세 요청에는 목록 행의 식별 코드를 그대로 넘긴다(`SPL_INF_TP_CD`가 비면 빈 응답).
 """
 
@@ -16,7 +19,13 @@ from typing import Any
 from urllib.parse import urljoin
 
 from oinkoink_ai.collect.lh_client import SERVICE, LHNoticeClient
-from oinkoink_ai.collect.models import AttachmentRef, AttachmentUse, ListedNotice, NoticeDetail
+from oinkoink_ai.collect.models import (
+    AttachmentRef,
+    AttachmentUse,
+    ComplexInfo,
+    ListedNotice,
+    NoticeDetail,
+)
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.schema.codes import Agency
 
@@ -67,7 +76,11 @@ class LHCollector:
         attachments = [_to_attachment(item) for item in _list_block_rows(blocks, "dsAhflInfo")] + [
             _to_image(item) for item in _list_block_rows(blocks, "dsSbdAhfl")
         ]
-        return NoticeDetail(attachments=[a for a in attachments if a is not None])
+        complexes = [_to_complex(row) for row in _list_block_rows(blocks, "dsSbd")]
+        return NoticeDetail(
+            attachments=[a for a in attachments if a is not None],
+            complexes=[c for c in complexes if c is not None],
+        )
 
     def fetch_attachment(self, ref: AttachmentRef) -> bytes:
         if ref.use is AttachmentUse.DISPLAY and "lhImageView" in ref.source_url:
@@ -121,6 +134,20 @@ def _to_image(item: dict[str, Any]) -> AttachmentRef | None:
         source_url=str(url),
         use=use,
     )
+
+
+def _to_complex(row: dict[str, Any]) -> ComplexInfo | None:
+    def text(*keys: str) -> str:
+        return next((str(row[k]).strip() for k in keys if str(row.get(k) or "").strip()), "")
+
+    complex_info = ComplexInfo(
+        name=text("LCC_NT_NM", "BZDT_NM"),
+        address=text("LGDN_ADR", "LCT_ARA_ADR"),
+        detail_address=text("LGDN_DTL_ADR", "LCT_ARA_DTL_ADR"),
+        household_count=text("HSH_CNT", "SUM_TOT_HSH_CNT"),
+        move_in_month=text("MVIN_XPC_YM"),
+    )
+    return complex_info if complex_info.name or complex_info.address else None
 
 
 def _decide_use(label: str | None) -> AttachmentUse:
