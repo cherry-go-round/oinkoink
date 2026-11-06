@@ -29,12 +29,12 @@
 
 | 위치 | 책임 |
 | --- | --- |
-| `application/NoticeQuery` | 다른 모듈·서비스에 주는 ai 스키마 읽기 계약. 현재 버전·특정 버전·처리 상태, 모집단위·배정·일정·임대조건·보조 객체·근거 수 |
-| `infrastructure/JdbcNoticeQuery` | 위 계약의 SQL. 계약 칸은 각 행 `payload_json`·차수 `supporting_objects_json`에서 계약 record로 옮긴다. 읽기 전용 트랜잭션(backend 계정은 공고 테이블 SELECT만) |
+| `application/NoticeQueryRepository` | 다른 모듈·서비스에 주는 ai 스키마 읽기 계약. 현재 버전·특정 버전·처리 상태, 모집단위·배정·일정·임대조건·보조 객체·근거 수 |
+| `infrastructure/JdbcNoticeQueryRepository` | 위 계약의 SQL. 계약 칸은 각 행 `payload_json`·차수 `supporting_objects_json`에서 계약 record로 옮긴다. 읽기 전용 트랜잭션(backend 계정은 공고 테이블 SELECT만) |
 | `application/NoticeDetailService` | A14~A17 조립. 차수가 공개 전이면 공고 칸만 있고 목록은 빈 배열. 신청 기록 B9(-241)가 쓰는 공고 카드 `getNoticeCard`(제목·기관·지역은 A11 카드와 같은 계산) |
-| `NoticeTrackQuery` | 판정 모듈 A1·A2·A6용 최소 조회(-355·-358). 상세용과 따로 둔다 |
+| `NoticeTrackQueryRepository` | 판정 모듈 A1·A2·A6용 최소 조회(-355·-358). 상세용과 따로 둔다 |
 
-- A14의 접수 정보·제목·호수·취소·정정은 목록과 어긋나지 않게 `NoticeListReader.findNotice`·`NoticeListService.findCard`·`NoticePageAssembler.receipt`(-353 계산)를 쓴다
+- A14의 접수 정보·제목·호수·취소·정정은 목록과 어긋나지 않게 `NoticeListQueryRepository.findNotice`·`NoticeListService.findCard`·`NoticePageAssembler.receipt`(-353 계산)를 쓴다
 - A17 `appliesToMe`는 판정 모듈 공개 계약 `RentApplicabilityService`가 현재 버전 판정 기록의 `applies`를 읽어 준다
 - 판정 규칙(rule·selection_method·household_scope)과 판정용 기준표는 읽지 않는다. 화면용 기준표(지원 한도·본인 부담·임대료 금리)만
 - 테스트 데이터: `src/test/resources/notice/sample-notices.sql`(샘플 추출 JSON 3건의 실제 적재 결과). `ai/tests/fixtures/extraction_samples/export_backend_fixture.py`로 다시 만든다
@@ -46,7 +46,7 @@
 
 | 위치 | 책임 |
 | --- | --- |
-| `application/NoticeEvidenceQuery`·`infrastructure/JdbcNoticeEvidenceQuery` | 문서(`notice_document`)·조항(`source_evidence`)·근거 연결(`evidence_link`) 읽기 |
+| `application/NoticeEvidenceQueryRepository`·`infrastructure/JdbcNoticeEvidenceQueryRepository` | 문서(`notice_document`)·조항(`source_evidence`)·근거 연결(`evidence_link`) 읽기 |
 | `application/NoticeFileService` | A10·A9. 열기 방식 규칙(`openAction`)을 근거 조립과 같이 쓴다 |
 | `application/NoticeEvidenceService` | A8과 A7·A8 공통 근거 조립(역할·쪽 표시·섹션·위치 종류) |
 | `application/EvidenceClauseFilter` | 시트에 보여 줄 조항 고르기(제목뿐·갈린 표 행·포함 조항 빼기, 문서·쪽 순서). 저장 데이터는 바꾸지 않는다 |
@@ -63,7 +63,7 @@ NoticeListService의 후보·지역·접수 상태 규칙을 재사용하며 판
 
 | 위치 | 책임 |
 | --- | --- |
-| `infrastructure/ApplicationNoticeSearchReader` | 전용 검색 SQL. A11과 달리 마감·취소 공고도 기간 제한 없이 읽고, 공고일 최신순(모르면 맨 뒤, 같으면 내부 id 역순)으로 SQL에서 페이지를 자른다. 검색 대상은 모든 공고 버전 제목·공급기관 코드와 정식 이름(LH·SH·GH 고정 대응)·현재 버전 지역명 |
+| `application/ApplicationNoticeSearchQueryRepository`·`infrastructure/JdbcApplicationNoticeSearchQueryRepository` | 전용 검색 계약과 SQL. A11과 달리 마감·취소 공고도 기간 제한 없이 읽고, 공고일 최신순(모르면 맨 뒤, 같으면 내부 id 역순)으로 SQL에서 페이지를 자른다. 검색 대상은 모든 공고 버전 제목·공급기관 코드와 정식 이름(LH·SH·GH 고정 대응)·현재 버전 지역명 |
 | `application/ApplicationNoticeSearchService` | 「[정정공고]」 접두어 제거, 지역 요약(`NoticePageAssembler.summarizeRegions`, A11과 같은 식), 기록 수 결합 |
 
 `recordedCount`는 housingapplication 공개 계약 `NoticeRecordCountQuery`로 센다. notice SQL은 신청 기록 테이블을 읽지 않는다.

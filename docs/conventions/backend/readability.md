@@ -107,8 +107,8 @@ return RegionSelection.matchesAny(codes, actualCodes, coverage.nationwide());
 
 실제 코드:
 
-- [NoticeCandidate](../../../backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeCandidate.java): 묶음과 Javadoc.
-- [NoticeListReader](../../../backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeListReader.java): SQL 컬럼의 묶음별 매핑.
+- [NoticeCandidate](../../../backend/src/main/java/com/oinkoink/domain/notice/application/NoticeCandidate.java): 묶음과 Javadoc.
+- [JdbcNoticeListQueryRepository](../../../backend/src/main/java/com/oinkoink/domain/notice/infrastructure/JdbcNoticeListQueryRepository.java): SQL 컬럼의 묶음별 매핑.
 - [NoticeListService](../../../backend/src/main/java/com/oinkoink/domain/notice/application/NoticeListService.java): 지역 필터·정렬·카드 조립의 사용부.
 - [NoticeListServiceTest](../../../backend/src/test/java/com/oinkoink/domain/notice/application/NoticeListServiceTest.java): 실제 생성 픽스처.
 
