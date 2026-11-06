@@ -133,7 +133,8 @@ export interface AnalysisTrack {
   supplyClass: SupplyClass;
   idStatus: IdStatus;
   result: TrackResult;
-  rank: RankSummary;
+  /** 순위 요약. 판정 엔진이 순위를 내지 않은 유형은 null로 온다(실서버 11/06 확인) */
+  rank: RankSummary | null;
   allocation: TrackAllocation | null;
   eligibleUnitCount: number;
   totalUnitCount: number;

@@ -392,7 +392,7 @@ export function AnnouncementDetailScreen({
     ) : null;
 
   const shortResult =
-    selectedTrack?.rank.state === 'RANKED' && selectedTrack.rank.value !== null
+    selectedTrack?.rank?.state === 'RANKED' && selectedTrack.rank.value !== null
       ? `예상 ${selectedTrack.rank.value}순위`
       : selectedTrack
         ? getTrackSummary(selectedTrack)

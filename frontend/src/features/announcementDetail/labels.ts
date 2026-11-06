@@ -66,7 +66,7 @@ export function getTrackName(track: AnalysisTrack): string {
 export function getTrackSummary(track: AnalysisTrack): string {
   switch (track.result) {
     case 'ELIGIBLE':
-      if (track.rank.state === 'RANKED' && track.rank.value !== null) {
+      if (track.rank?.state === 'RANKED' && track.rank.value !== null) {
         return `신청 가능 · 예상 ${track.rank.value}순위`;
       }
       return '신청 가능';
