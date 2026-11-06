@@ -66,7 +66,7 @@ const RESULT_ORDER: Record<TrackResult, number> = {
 
 /** 예상 순위가 있으면 그 순위(작을수록 좋음), 없으면 맨 뒤 */
 function getRankOrder(track: AnalysisTrack): number {
-  return track.rank.state === 'RANKED' && track.rank.value !== null
+  return track.rank?.state === 'RANKED' && track.rank.value !== null
     ? track.rank.value
     : Number.POSITIVE_INFINITY;
 }

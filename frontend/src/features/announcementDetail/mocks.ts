@@ -1433,7 +1433,7 @@ function applyMockAnswersToTrack(track: AnalysisTrack): AnalysisTrack {
     };
   }
   if (
-    track.rank.state === 'UNDETERMINED' &&
+    track.rank?.state === 'UNDETERMINED' &&
     track.idStatus === 'MATCH' &&
     areMockQuestionsAnswered(MOVE_IN_QUESTION_IDS)
   ) {

@@ -19,9 +19,11 @@ import {
   getRentStatusText,
   getScheduleDateText,
   getScheduleDeadlineText,
+  getTrackSummary,
   listRentRowNotes,
 } from './labels';
 import type {
+  AnalysisTrack,
   Comparison,
   DepositConversionDirection,
   DepositConversionResponse,
@@ -487,5 +489,17 @@ describe('공고 정보 첨부 줄 문구', () => {
     const sections = getNoticeFileSections([form, other], null);
     expect(sections.forms[0].title).toBe('1. 양식');
     expect(sections.documents[0].title).toBe('기타 자료');
+  });
+});
+
+describe('유형 한 줄 요약', () => {
+  test('신청 가능인데 순위 요약이 null이면 순위 없이 신청 가능만 보인다', () => {
+    const track = { result: 'ELIGIBLE', rank: null } as AnalysisTrack;
+    expect(getTrackSummary(track)).toBe('신청 가능');
+  });
+
+  test('예상 순위가 있으면 순위를 붙인다', () => {
+    const track = { result: 'ELIGIBLE', rank: { state: 'RANKED', value: 2 } } as AnalysisTrack;
+    expect(getTrackSummary(track)).toBe('신청 가능 · 예상 2순위');
   });
 });
