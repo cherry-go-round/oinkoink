@@ -10,7 +10,6 @@ import { getRegionLabel } from '@/utils/region/region';
 
 import { clearDetailFilters, toggleValueInSelection } from '../filters';
 import { useNoticeCount } from '../hooks/useNoticeCount';
-import { useNoticeFilterOptions } from '../hooks/useNoticeFilterOptions';
 import { AGENCY_LABELS, APPLICANT_TYPE_LABELS, SUPPLY_TYPE_LABELS } from '../labels';
 import type { AnnouncementFilters, AnnouncementStatusTab } from '../types';
 
@@ -25,7 +24,8 @@ interface FilterSheetProps {
 
 /**
  * 전체 필터 시트(Figma `358:111`·`358:279`). 열 때마다 새로 그려지므로 닫으면 고르던 내용은 버려진다.
- * '공고 n건 보기'를 눌러야 목록에 반영된다. 건수는 고를 때마다 A13으로, 선택지는 A12로 받는다.
+ * '공고 n건 보기'를 눌러야 목록에 반영된다. 건수는 고를 때마다 A13으로 받는다.
+ * 선택지는 labels의 전체 코드를 항상 보여 주고, 공고가 없는 값은 건수 0으로 알린다.
  */
 export function FilterSheet({
   statusTab,
@@ -37,8 +37,6 @@ export function FilterSheet({
   const insets = useSafeAreaInsets();
   const [draftFilters, setDraftFilters] = useState(initialFilters);
   const { data: count } = useNoticeCount(statusTab, draftFilters);
-  // 선택지를 못 받았으면 전체 코드를 보여 준다.
-  const options = useNoticeFilterOptions().data;
 
   const regionSummary = draftFilters.regions.map(getRegionLabel).join(' · ');
 
@@ -79,7 +77,6 @@ export function FilterSheet({
           <FilterGroup title="신청대상" description="여러 개 선택">
             <ChoiceChips
               labels={APPLICANT_TYPE_LABELS}
-              options={options?.applicantTypes}
               selected={draftFilters.applicantTypes}
               onToggle={(value) =>
                 setDraftFilters((previous) => ({
@@ -93,7 +90,6 @@ export function FilterSheet({
           <FilterGroup title="공급유형" description="여러 개 선택">
             <ChoiceChips
               labels={SUPPLY_TYPE_LABELS}
-              options={options?.displayTypes}
               selected={draftFilters.supplyTypes}
               onToggle={(value) =>
                 setDraftFilters((previous) => ({
@@ -107,7 +103,6 @@ export function FilterSheet({
           <FilterGroup title="공급주체" description="여러 개 선택">
             <ChoiceChips
               labels={AGENCY_LABELS}
-              options={options?.agencies}
               selected={draftFilters.agencies}
               onToggle={(value) =>
                 setDraftFilters((previous) => ({
@@ -159,24 +154,14 @@ function FilterGroup({ title, description, children }: FilterGroupProps) {
 }
 
 interface ChoiceChipsProps<T extends string> {
+  /** 코드 → 화면 문구. 선택지와 순서도 이 표를 따른다 */
   labels: Record<T, string>;
-  /** 서버가 준 선택지(공고가 있는 값만). 없으면 labels의 전체 코드 */
-  options?: readonly T[];
   selected: readonly T[];
   onToggle: (value: T) => void;
 }
 
-function ChoiceChips<T extends string>({
-  labels,
-  options,
-  selected,
-  onToggle,
-}: ChoiceChipsProps<T>) {
-  const allValues = Object.keys(labels) as T[];
-  // 이미 고른 값은 선택지에서 빠져도 끌 수 있게 남긴다.
-  const values = options
-    ? allValues.filter((value) => options.includes(value) || selected.includes(value))
-    : allValues;
+function ChoiceChips<T extends string>({ labels, selected, onToggle }: ChoiceChipsProps<T>) {
+  const values = Object.keys(labels) as T[];
 
   return (
     <View style={styles.chips}>

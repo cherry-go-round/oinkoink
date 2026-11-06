@@ -21,11 +21,7 @@ import {
   mockNoticeCounts,
   mockScenarios as mockHomeScenarios,
 } from '@/features/home/mocks';
-import {
-  countMockNotices,
-  findMockNoticeList,
-  mockNoticeFilterOptions,
-} from '@/features/announcements/mocks';
+import { countMockNotices, findMockNoticeList } from '@/features/announcements/mocks';
 import {
   DEFAULT_MOCK_LOGIN_SCENARIO,
   findMockLoginIdAvailability,
@@ -194,14 +190,13 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/home/applications',
     data: mockHomeScenarios[DEFAULT_MOCK_SCENARIO].response,
   },
-  // 공고 목록 A11~A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
+  // 공고 목록 A11·A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
   {
     method: 'GET',
     pattern: '/notices',
     data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
       findMockNoticeList(query),
   },
-  { method: 'GET', pattern: '/notices/filter-options', data: mockNoticeFilterOptions },
   {
     method: 'GET',
     pattern: '/notices/count',

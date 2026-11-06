@@ -111,13 +111,6 @@ export interface NoticeListResponse {
   items: NoticeListItem[];
 }
 
-/** A12 필터 선택지. 노출 범위 안에 공고가 있는 값만 온다. */
-export interface NoticeFilterOptions {
-  agencies: AgencyCode[];
-  displayTypes: SupplyDisplayType[];
-  applicantTypes: ApplicantTypeCode[];
-}
-
 /** A13 건수. */
 export interface NoticeCountResponse {
   totalCount: number;
