@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: [S15P31A303-436](https://ssafy.atlassian.net/browse/S15P31A303-436)
-- 브랜치: `refactor/S15P31A303-436-notice-package-rules` (!265의 끝 커밋 de71f1c에서 분리)
+- 브랜치: `refactor/S15P31A303-436-notice-package-rules` (!265의 끝 커밋 de71f1c에서 분리, 커밋 뒤 `origin/develop` efe6d47 위로 rebase)
 - 계획서: [docs/plan/backend/S15P31A303-436-notice-package-rules.md](../../plan/backend/S15P31A303-436-notice-package-rules.md)
 - 한 줄 요약: `notice` 모듈의 조회 계약 이름, application·presentation 하위 패키지를 규칙에 맞추고 검사의 적용 모듈에 `notice`를 넣었다. JSON 응답은 그대로이고 OpenAPI는 응답 클래스 이름을 바꾼 스키마 이름 두 개만 달라졌다.
 
@@ -96,7 +96,7 @@ notice/
 
 ## 4. 검증 결과
 
-모두 de71f1c 위의 작업 트리에서 실행했다.
+모두 rebase 전 de71f1c 위의 작업 트리에서 실행했다. rebase 뒤에는 `backend/` 내용이 같아 다시 실행하지 않았다(아래 "최신 기준 브랜치 반영 여부").
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
@@ -113,14 +113,14 @@ notice/
 | 고친 문서의 링크 대상 확인 | 가독성 문서의 두 링크 대상 파일이 있다 |
 
 - 생략·실행 불가 항목과 이유: 없음.
-- 최신 기준 브랜치 반영 여부: **아직 반영하지 않았다.** `origin/develop`은 efe6d47(!265 머지)로 7커밋 앞에 있다. 기준 커밋 de71f1c는 develop에 들어 있다. 미커밋 변경이 있어 rebase하지 않았다. 커밋 뒤 rebase하고 `./gradlew build`를 다시 실행해야 한다.
+- 최신 기준 브랜치 반영 여부: **반영했다.** 커밋 네 개를 만든 뒤 `origin/develop` efe6d47(!265 머지) 위로 rebase했고 충돌은 없었다. develop이 de71f1c 이후 바꾼 파일은 `docs/` 아래 문서 3개뿐이다. `backend/` 트리의 해시가 rebase 전후로 같아서(c16e794) 위 검사를 다시 실행하지 않았다.
 
 ## 5. 남은 것·위험
 
-- 미충족 완료 기준: 이 MR의 기준은 rebase 전 기준으로 모두 충족했다. 티켓 전체로는 세 모듈(`housingapplication`, `judgment`, `member`) 적용, `HomeApplications*` 이름 변경, MR 세 개가 남아 있다.
+- 미충족 완료 기준: 이 MR의 기준은 모두 충족했다. 티켓 전체로는 세 모듈(`housingapplication`, `judgment`, `member`) 적용, `HomeApplications*` 이름 변경, MR 세 개가 남아 있다.
 - 남은 작업·위험:
   - 조회 계약의 이름이 바뀌어 `notice`의 계약을 쓰는 진행 중 브랜치는 rebase할 때 import 충돌이 난다. 원격에 `feat/S15P31A303-242-application-record-edit-delete`가 새로 올라와 있다.
   - `*Query`·`*Reader` 이름을 막는 검사는 없다. 새로 그런 이름이 들어와도 테스트가 잡지 못한다.
   - 과거 계획서·결과 문서에는 옛 이름이 그대로 있다. 기록이라 고치지 않았다.
   - S15P31A303-434의 통합 대상 이름은 이제 `NoticeTrackQueryRepository`다(티켓 본문에 적어 둠).
-- 전달 상태: 커밋하지 않았다. 커밋·push·MR 모두 승인이 필요하다.
+- 전달 상태: 커밋 네 개를 만들고 rebase했다. push와 MR은 하지 않았고 승인이 필요하다. 머지는 사람이 한다.
