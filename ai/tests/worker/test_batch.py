@@ -87,9 +87,11 @@ BODIES = {
 }
 
 
-def _listed(post_id: str, title: str, upp: str = "13", ais: str = "26") -> ListedNotice:
+def _listed(
+    post_id: str, title: str, upp: str = "13", ais: str = "26", agency: Agency = Agency.LH
+) -> ListedNotice:
     return ListedNotice(
-        agency=Agency.LH,
+        agency=agency,
         source_notice_id=post_id,
         title=title,
         post_url=f"https://apply.lh.or.kr/x?panId={post_id}",
@@ -107,7 +109,8 @@ class FakeLHCollector:
     agency = Agency.LH
     list_url = "https://apis.example/lhLeaseNoticeInfo1"
 
-    def __init__(self, listings, details=None, *, list_error=None):
+    def __init__(self, listings, details=None, *, list_error=None, agency=Agency.LH):
+        self.agency = agency
         self.listings = listings
         self.details = details or {}
         self.list_error = list_error
@@ -237,9 +240,10 @@ def fake_store(monkeypatch: pytest.MonkeyPatch):
 
 
 def _run(collector, limits=None, deps=None):
+    """`collector`는 수집기 하나 또는 목록(기관 순서)."""
     return run_batch(
         _job(),
-        collectors=[collector],
+        collectors=collector if isinstance(collector, list) else [collector],
         connect=lambda: nullcontext(object()),
         deps=deps or _deps(),
         limits=limits or BatchLimits(),
@@ -323,6 +327,68 @@ def test_only_max_notices_get_details(fake_store, monkeypatch) -> None:
 
     assert len(collector.detail_calls) == 2 and summary["processed"] == 2
     assert summary["listed"] == 4 and summary["deferred_by_limit"] == 2
+
+
+def _agency_collectors(count: int) -> list[FakeLHCollector]:
+    """LH·SH·GH 가짜 수집기. 기관마다 후보 `count`건(상품은 테스트가 분류를 바꿔 정한다)."""
+    collectors = []
+    for agency in (Agency.LH, Agency.SH, Agency.GH):
+        listings = [
+            _listed(f"{agency}-{n}", f"청년 매입임대 {n}차", agency=agency) for n in range(count)
+        ]
+        details = {n.source_notice_id: JEJU_ATTACHMENTS[:2] for n in listings}
+        collectors.append(FakeLHCollector(listings, details, agency=agency))
+    return collectors
+
+
+def test_each_agency_gets_max_notices(fake_store, monkeypatch) -> None:
+    # 서버(11/05~11/07): 상한 1에 LH 후보 40건쯤 → LH 1건만 처리하고 SH·GH는 버려졌다
+    calls = []
+
+    def fake_run_notice(source, deps):
+        calls.append(source.notice_version_id)
+        return NoticeRunResult(RunStatus.DEFERRED)
+
+    monkeypatch.setattr(batch, "classify_product", lambda notice, mappings: MAPPINGS[0])
+    monkeypatch.setattr(batch, "run_notice", fake_run_notice)
+    lh, sh, gh = _agency_collectors(1)
+    lh.listings += [_listed(f"LH-{n}", f"청년 매입임대 {n}차") for n in range(1, 40)]
+    summary = _run([lh, sh, gh], BatchLimits(max_notices=1))
+
+    assert calls == ["NV-LH-LH-0-1", "NV-SH-SH-0-1", "NV-GH-GH-0-1"]
+    assert [len(c.detail_calls) for c in (lh, sh, gh)] == [1, 1, 1]  # 상한 밖 상세는 받지 않는다
+    assert summary["processed"] == 3 and summary["deferred_by_limit"] == 39
+
+
+def test_credit_share_passes_unused_credit_to_next_agency(fake_store, monkeypatch) -> None:
+    calls = []
+
+    def fake_run_notice(source, deps):
+        calls.append(source.notice_version_id)
+        return NoticeRunResult(RunStatus.DEFERRED, est_credits=30_000)
+
+    monkeypatch.setattr(batch, "classify_product", lambda notice, mappings: MAPPINGS[0])
+    monkeypatch.setattr(batch, "run_notice", fake_run_notice)
+    lh, sh, gh = _agency_collectors(2)
+    summary = _run([lh, sh, gh], BatchLimits(max_notices=2, credit_limit=90_000))
+
+    # 몫: LH 90,000/3 → SH 60,000/2 → GH 30,000/1. 기관마다 한 건 뒤 몫을 다 쓴다
+    assert calls == ["NV-LH-LH-0-1", "NV-SH-SH-0-1", "NV-GH-GH-0-1"]
+    assert summary["deferred_by_limit"] == 3 and summary["est_credits"] == 90_000
+
+
+def test_spent_batch_credit_skips_later_agency_details(fake_store, monkeypatch) -> None:
+    monkeypatch.setattr(batch, "classify_product", lambda notice, mappings: MAPPINGS[0])
+    monkeypatch.setattr(
+        batch,
+        "run_notice",
+        lambda source, deps: NoticeRunResult(RunStatus.DEFERRED, est_credits=60_000),
+    )
+    lh, sh, gh = _agency_collectors(1)
+    summary = _run([lh, sh, gh], BatchLimits(max_notices=1, credit_limit=60_000))
+
+    assert summary["processed"] == 1 and summary["deferred_by_limit"] == 2
+    assert sh.detail_calls == [] and gh.detail_calls == []
 
 
 def test_non_retryable_external_error_stops_the_batch(fake_store, monkeypatch) -> None:

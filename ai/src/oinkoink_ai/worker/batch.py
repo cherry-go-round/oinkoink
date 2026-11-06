@@ -1,14 +1,16 @@
 """배치 한 번의 흐름(294): 기관 수집 → 상품 분류 → 공고별 처리·저장 → 수집시도·요약.
 
-worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관 수집기 목록을 차례로 돌고, 지금은
-LH만 연결한다(SH·GH는 295·296이 수집기와 상품 분류 코드 칸을 더한다).
+worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관 수집기 목록(LH·SH·GH)을 차례로
+돈다.
 
 - 목록 단계에서 이미 저장한 게시글(기관·게시글 id)과 상품을 못 정한 게시글(UNCLASSIFIED)을 거르고,
-  남은 게시글 중 배치 처리 공고 수만큼만 상세·첨부를 받는다. 처리하지 않을 공고의 첨부를 매 배치
+  남은 게시글 중 기관 처리 공고 수만큼만 상세·첨부를 받는다. 처리하지 않을 공고의 첨부를 매 배치
   다시 받지 않게 하려는 것이다. 정정 감지는 별도 티켓이다.
 - 수집상태가 COMPLETE인 공고만 처리한다. 상세 실패·첨부 누락은 저장하지 않아 다음 배치가 다시
   받는다.
-- 배치 크레딧 상한을 넘으면 남은 공고는 처리하지 않는다(다음 배치가 다시 만난다).
+- 처리 공고 수는 기관마다 센다. 배치 크레딧은 기관마다 몫(남은 크레딧 ÷ 남은 기관 수)을 나눈다.
+  앞 기관이 덜 쓴 몫은 뒤 기관으로 넘어간다. 몫을 다 쓴 기관의 남은 공고는 처리하지 않는다(다음
+  배치가 다시 만난다). 크레딧은 공고를 시작하기 전에만 보므로 공고 한 건만큼 넘을 수 있다(503).
 - 공고 하나의 처리 오류는 그 공고만 실패로 세고 계속한다. 다시 보내도 같은 외부 오류(GMS·Upstage
   400·401 등)는 다른 공고도 같으므로 배치를 FAILED로 끝낸다. 목록 실패도 배치 FAILED다.
 - 공고 한 건 = DB 트랜잭션 한 개(저장은 `save_notice_revision`). 처리는 한 번에 한 공고씩
@@ -62,8 +64,8 @@ _PARSE_USES = (AttachmentUse.ANALYZE, AttachmentUse.NOTICE_FALLBACK)
 @dataclass(frozen=True)
 class BatchLimits:
     collect_days: int = 14  # 오늘 - collect_days ~ 오늘 게시 공고
-    max_notices: int = 5  # 배치당 처리 공고 수
-    credit_limit: int = 100_000  # 배치당 추정 크레딧
+    max_notices: int = 5  # 기관당 처리 공고 수(503)
+    credit_limit: int = 100_000  # 배치당 추정 크레딧. 기관마다 몫을 나눈다
 
 
 def run_batch(
@@ -80,17 +82,21 @@ def run_batch(
     credits = 0
     error: str | None = None
     start = today - timedelta(days=limits.collect_days)
-    for collector in collectors:
+    for index, collector in enumerate(collectors):
         with connect() as conn:
             saved = list_saved_source_notice_ids(conn, collector.agency)
             mappings = list_supply_type_mappings(conn, collector.agency)
+        # 기관 크레딧 몫 = 남은 크레딧 ÷ 남은 기관 수. 배치 누적이 credit_ceiling에 닿으면 멈춘다
+        share = max(limits.credit_limit - credits, 0) // (len(collectors) - index)
+        credit_ceiling = credits + share
+        processed_before = counts["processed"]
         before = counts["candidates"]
         result = collect_notices(
             collector,
             deps.store,
             start,
             today,
-            limit=limits.max_notices,
+            limit=limits.max_notices if credits < credit_ceiling else 0,
             skip=_create_listing_filter(saved, mappings, counts),
         )
         counts["listed"] += counts["candidates"] - before + len(result.skipped_notice_ids)
@@ -102,7 +108,11 @@ def run_batch(
         for notice in result.notices:
             if error is not None:
                 break
-            outcome = _decide_notice(notice, mappings, counts, credits, limits)
+            is_over_limit = (
+                counts["processed"] - processed_before >= limits.max_notices
+                or credits >= credit_ceiling
+            )
+            outcome = _decide_notice(notice, mappings, counts, is_over_limit)
             if outcome is None:
                 continue
             spent, saved_id, error = _process_notice(notice, outcome, connect, deps, counts)
@@ -153,8 +163,7 @@ def _decide_notice(
     notice: CollectedNotice,
     mappings: Sequence[SupplyTypeMapping],
     counts: Counter[str],
-    credits: int,
-    limits: BatchLimits,
+    is_over_limit: bool,
 ) -> SupplyTypeMapping | None:
     """처리할 공고면 상품 매핑을, 아니면 None(이유는 `counts`에 센다)."""
     if notice.collect_status is not CollectStatus.COMPLETE:
@@ -164,7 +173,7 @@ def _decide_notice(
     if mapping is None:  # 목록 단계에서 이미 걸렀다
         counts["unclassified"] += 1
         return None
-    if counts["processed"] >= limits.max_notices or credits >= limits.credit_limit:
+    if is_over_limit:  # 기관 처리 공고 수 또는 크레딧 몫을 다 썼다
         counts["deferred_by_limit"] += 1
         return None
     return mapping
