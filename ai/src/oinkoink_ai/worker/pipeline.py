@@ -48,6 +48,7 @@ from oinkoink_ai.extract.bundles import (
     DUPLICATE_BUNDLE_ID,
     JEONSE_BUNDLE_ID,
     SELECTION_BUNDLE_ID,
+    Bundle,
     relabel_clause_kinds,
 )
 from oinkoink_ai.extract.houses import HouseBuild, build_houses, list_house_rents
@@ -145,6 +146,7 @@ class NoticeSource:
 class RunStatus(StrEnum):
     SAVED = "SAVED"  # 저장함(FAILED 차수 포함)
     DEFERRED = "DEFERRED"  # 저장하지 않고 다음 배치로 미룸
+    DRY_RUN = "DRY_RUN"  # 묶음 나누기까지만 했다. GMS를 부르지 않았다(499 개발셋)
 
 
 @dataclass
@@ -184,6 +186,7 @@ class PipelineDeps:
     credit_per_page: int = 500
     credit_limit: int | None = None
     max_attempts: int = 3
+    dry_run: bool = False  # 참이면 묶음 나누기까지만 하고 묶음표를 처리 기록에 남긴다(499)
 
     def find_credit_limit(self, pages: int) -> int:
         if self.credit_limit is not None:
@@ -264,6 +267,10 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     track_lines = [f"{t.natural_key}: {t.source_label}" for t in prep.apply_tracks]
     credit_limit = deps.find_credit_limit(sum(r.page_count or 0 for _, r in parsed))
     report["credit_limit"] = credit_limit
+    if deps.dry_run:
+        report["tracks"] = track_lines
+        report["bundles"] = [_describe_dry_bundle(b) for b in bundles]
+        return NoticeRunResult(RunStatus.DRY_RUN, report=report)
 
     validations: list[BundleValidation] = []
     data_results: list[DataExtraction] = []
@@ -720,6 +727,23 @@ def _save_llm_record(
     store.save_object(
         key, json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8"), "application/json"
     )
+
+
+def _describe_dry_bundle(bundle: Bundle) -> dict[str, Any]:
+    """`dry_run` 묶음표 한 줄. 본문은 개발셋 문구 검사(499)가 읽는다."""
+    return {
+        "bundle_id": bundle.bundle_id,
+        "clause_kind": str(bundle.clause_kind),
+        "kind_basis": bundle.kind_basis,
+        "section_path": bundle.section_path,
+        "pages": bundle.page_indexes,
+        "clauses": len(bundle.clause_ids),
+        "attachments": len(bundle.attachments),
+        "unresolved_refs": len(bundle.unresolved_refs),
+        "chars": bundle.chars,
+        "skip_reason": bundle.skip_reason,
+        "text": bundle.text,
+    }
 
 
 def _describe_bundle(

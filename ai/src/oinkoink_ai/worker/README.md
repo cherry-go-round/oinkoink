@@ -53,6 +53,7 @@ uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --st
 - GMS 응답은 `--store-dir/llm-cache/`에 남는다(230). 지시나 묶음 본문을 고치고 다시 돌리면 바뀐 묶음만 과금된다.
 - `--s3`: 원본·파싱 응답·처리 기록을 실제 S3(`S3_BUCKET`)에 쓴다. 개발 서버 DB에 넣을 때 BE가 원문 파일(A9)을 열 수 있게 하려는 것이다. 실제 버킷에 쓰므로 실행 전에 확인을 받는다.
 - `--replay DIR`: GMS 대신 앞 실행의 처리 기록(`runs/…/llm/`)을 묶음 id로 재생한다(0크레딧). P2c·검증·P6b를 고친 뒤 결과만 다시 만들 때 쓴다. `--live SELECTION`처럼 지정한 묶음만 실제 GMS를 부른다(230: SH 선정방식만 새로). 기록이 없는 다른 묶음은 멈춘다.
+- `--dry-run`: 파싱 → 묶음 나누기까지만 하고 GMS를 부르지 않는다(499 개발셋). 묶음표(제목 경로·글자 수·본문)와 경로 목록을 `report.json`에 쓴다. `--save-db`·`--live`와 함께 쓰지 않는다.
 - `--credit-limit`: 이번 실행의 공고당 크레딧 상한. 주지 않으면 `GMS_NOTICE_CREDIT_BASE + GMS_NOTICE_CREDIT_PER_PAGE × 쪽수`(기본 2,000 + 500 × 쪽수)다.
 - `--out`에 `extraction-result.json`·`report.json`을 쓴다. `--save-db`면 `POSTGRES_*` DB에 저장한다.
 - 두 폴더는 Git에 올라가지 않는다(루트 `.gitignore`).
@@ -68,6 +69,7 @@ uv run --env-file .env python -m oinkoink_ai.worker collect-gh --from 2026-08-01
 - 공공데이터포털 LH 목록·상세 API와 LH 첨부 서버만 부른다(크레딧 없음). `DATA_GO_KR_KEY`가 필요하다.
 - 원본은 `--store-dir`(또는 `--s3`면 실제 S3)의 `raw/`에, 수집 결과(공고·첨부·수집시도)는 `--out` JSON에 쓴다. DB에는 쓰지 않는다(DB 저장은 배치 흐름 `serve`).
 - `--types`는 LH면 상위 유형 코드(기본 `06,13`), SH면 주택임대 종류 코드(기본 전체), GH면 분류 코드(`searchCate`, 기본 전체), `--limit`은 앞에서부터 상세·첨부를 받을 공고 수다. 목록이 실패하면 코드 3으로 끝난다.
+- `--ids`(쉼표)를 주면 목록은 기간으로 받고 그 게시글만 상세·첨부를 받는다(499 개발셋 표본). 나머지는 `skipped_notice_ids`에 남는다.
 - `collect-sh`는 SH 청약 게시판만 부르고 키가 필요 없다. 처음 요청 전에 `robots.txt`를 확인한다.
 - `collect-gh`는 GH 청약센터와 CDN만 부르고 키가 필요 없다. 처음 요청 전에 두 호스트의 `robots.txt`를 확인한다.
 

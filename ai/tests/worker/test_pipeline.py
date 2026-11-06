@@ -413,6 +413,18 @@ def test_temporary_gms_error_defers_without_saving() -> None:
     assert saved == []
 
 
+def test_dry_run_stops_after_bundles_without_gms() -> None:
+    llm = _FailsAt(_ReplayByBundle(), fail_at=1)  # 한 번이라도 부르면 미룸이 된다
+    saved = []
+    run = run_notice(_source(), _deps(llm=llm, save=saved.append, dry_run=True))
+
+    assert run.status == RunStatus.DRY_RUN and run.result is None
+    assert llm.calls == 0 and saved == []
+    bundles = run.report["bundles"]
+    assert bundles and all(b["text"] and b["chars"] == len(b["text"]) for b in bundles)
+    assert run.report["tracks"] and run.report["documents"][0]["pages"]
+
+
 class _FailsAt:
     """N번째 호출에서 일시 오류를 내는 GMS. 호출 수는 실제 과금 횟수다."""
 
