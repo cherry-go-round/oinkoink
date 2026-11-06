@@ -28,7 +28,9 @@
       "welfare_qualifications": [
         "SINGLE_PARENT"
       ],
-      "registered_disabled_relations": []
+      "registered_disabled_relations": [],
+      "parents_recipient_status": [],
+      "parents_recipient_benefit_types": []
     },
     "unknown_fields": [],
     "members": [

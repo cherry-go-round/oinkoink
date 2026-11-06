@@ -25,7 +25,13 @@
       "is_married_or_engaged": false,
       "has_co_registered_members": false,
       "welfare_qualifications": [],
-      "registered_disabled_relations": []
+      "registered_disabled_relations": [],
+      "parents_recipient_status": [
+        "RECIPIENT"
+      ],
+      "parents_recipient_benefit_types": [
+        "LIVELIHOOD"
+      ]
     },
     "unknown_fields": [],
     "members": [

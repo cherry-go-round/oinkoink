@@ -34,7 +34,7 @@
     },
     "tracks": [
       {
-        "applicant_type": "OTHER",
+        "applicant_type": "GENERAL",
         "supply_class": null,
         "result": "INELIGIBLE",
         "best_rank": null,
