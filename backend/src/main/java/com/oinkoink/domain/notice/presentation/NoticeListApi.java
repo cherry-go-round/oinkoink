@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 
 import com.oinkoink.domain.notice.application.HomeNoticeCountResponse;
 import com.oinkoink.domain.notice.application.NoticeCountResponse;
-import com.oinkoink.domain.notice.application.NoticeFilterChoices;
 import com.oinkoink.domain.notice.application.NoticePageResponse;
 import com.oinkoink.global.response.ApiResponse;
 
@@ -18,7 +17,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-/** 목록·선택지·건수의 HTTP 계약과 문서. 실행은 {@link NoticeListController}가 담당한다. */
+/** 목록·건수의 HTTP 계약과 문서. 실행은 {@link NoticeListController}가 담당한다. */
 @Tag(
     name = "공고 목록",
     description = "현재 공고 목록·검색·6축 필터"
@@ -61,13 +60,6 @@ public interface NoticeListApi {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 필요")
     ApiResponse<HomeNoticeCountResponse> countHomeNotices(
         @Valid @ParameterObject @ModelAttribute HomeNoticeCountRequest request);
-
-    @GetMapping("/api/notices/filter-options")
-    @Operation(
-        summary = "공고 필터 선택지 조회",
-        description = "노출 범위에 공고가 있는 기관·표시 유형·신청자 유형입니다."
-    )
-    ApiResponse<NoticeFilterChoices> findFilterOptions();
 
     @GetMapping("/api/notices/count")
     @Operation(

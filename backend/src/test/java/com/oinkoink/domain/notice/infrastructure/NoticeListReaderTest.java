@@ -148,9 +148,11 @@ class NoticeListReaderTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_NOTICE_FILTER"));
         }
         mvc.perform(get("/api/me/home/notice-counts")).andExpect(status().isUnauthorized());
+        // 지운 A12 경로(-480)는 공고 요약 A14의 noticeId로 읽혀 없는 공고가 된다. 예전 앱이 불러도 성공 응답은 없다
         mvc.perform(get("/api/notices/filter-options").header("Authorization", token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.data.displayTypes").isArray());
-        for (String path : List.of("/api/notices", "/api/notices/count", "/api/notices/filter-options")) {
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOTICE_NOT_FOUND"));
+        for (String path : List.of("/api/notices", "/api/notices/count")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
         }
     }
