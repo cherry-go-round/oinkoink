@@ -8,6 +8,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.oinkoink.domain.member.application.exception.InvalidQuestionAnswerException;
 import com.oinkoink.domain.member.domain.profile.AnswerState;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;

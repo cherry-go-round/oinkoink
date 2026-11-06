@@ -18,7 +18,7 @@ import com.oinkoink.domain.judgment.application.QuestionNotAvailableException;
 import com.oinkoink.domain.judgment.application.QuestionNotFoundException;
 import com.oinkoink.domain.judgment.application.TrackNotAvailableException;
 import com.oinkoink.domain.judgment.application.TrackNotFoundException;
-import com.oinkoink.domain.member.application.InvalidQuestionAnswerException;
+import com.oinkoink.domain.member.application.exception.InvalidQuestionAnswerException;
 import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
 import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectException;
 import com.oinkoink.global.error.ApiError;

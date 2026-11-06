@@ -34,7 +34,7 @@ class PackagePlacementRulesTest {
      * 하위 패키지 규칙을 적용한 모듈. S15P31A303-436의 MR마다 옮긴 모듈을 추가한다.
      * 다섯 모듈이 모두 들어오면 이 목록을 없애고 전체 모듈을 검사한다.
      */
-    private static final List<String> APPLIED_MODULES = List.of("preparation", "notice");
+    private static final List<String> APPLIED_MODULES = List.of("preparation", "notice", "member");
 
     /** 응답 필드의 문서 애너테이션도 여기에 걸린다. 응답 타입은 application에 있기 때문이다. */
     @ArchTest

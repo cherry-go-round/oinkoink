@@ -7,7 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.oinkoink.domain.member.application.OnboardingIncompleteException;
+import com.oinkoink.domain.member.application.exception.OnboardingIncompleteException;
 import com.oinkoink.domain.member.domain.profile.InvalidProfileAnswerException;
 import com.oinkoink.domain.member.domain.profile.OnboardingStepNotFoundException;
 import com.oinkoink.global.error.ApiError;

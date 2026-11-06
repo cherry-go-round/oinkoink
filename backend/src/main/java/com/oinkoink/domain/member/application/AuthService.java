@@ -19,16 +19,18 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.member.application.dto.request.CredentialSignupRequest;
-import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
-import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
-import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
-import com.oinkoink.domain.member.application.dto.request.SignupRequest;
-import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.LoginIdAvailabilityResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
+import com.oinkoink.domain.member.application.exception.AuthProviderUnavailableException;
+import com.oinkoink.domain.member.application.exception.InvalidRefreshTokenException;
+import com.oinkoink.domain.member.application.exception.InvalidSignupTokenException;
+import com.oinkoink.domain.member.application.exception.KakaoLoginFailedException;
+import com.oinkoink.domain.member.application.exception.LoginIdDuplicatedException;
+import com.oinkoink.domain.member.application.exception.PasswordLoginFailedException;
+import com.oinkoink.domain.member.application.exception.RequiredTermsNotAgreedException;
+import com.oinkoink.domain.member.application.exception.UnknownTermException;
 import com.oinkoink.domain.member.domain.TermType;
 import com.oinkoink.domain.member.domain.entity.Member;
 import com.oinkoink.domain.member.domain.entity.RefreshToken;
@@ -90,10 +92,11 @@ public class AuthService {
      * 메서드 트랜잭션이 있으면 그 호출을 기다리는 동안 커넥션을 선점한다. 기존 회원의 Refresh 토큰 저장은 단일 쓰기라
      * repository 트랜잭션으로 짧게 끝낸다({@link #signup}과 같은 방식).
      */
-    public KakaoLoginResponse kakaoLogin(KakaoLoginRequest request) {
-        String kakaoSubject = fetchKakaoSubject(request);
+    public KakaoLoginResponse kakaoLogin(String authorizationCode, @Nullable String redirectUri,
+        @Nullable String deviceId) {
+        String kakaoSubject = fetchKakaoSubject(authorizationCode, redirectUri);
         return memberRepository.findByKakaoSubject(kakaoSubject)
-            .map(member -> authenticatedResponse(member, request.deviceId()))
+            .map(member -> authenticatedResponse(member, deviceId))
             .orElseGet(() -> KakaoLoginResponse.signupRequired(jwtProvider.issueSignupToken(kakaoSubject)));
     }
 
@@ -103,11 +106,11 @@ public class AuthService {
      * @throws PasswordLoginFailedException 아이디가 없거나 비밀번호가 틀렸다(어느 쪽인지 구분하지 않는다)
      */
     @Transactional
-    public KakaoLoginResponse passwordLogin(PasswordLoginRequest request) {
-        Member member = memberRepository.findByLoginId(request.loginId())
-            .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
+    public KakaoLoginResponse passwordLogin(String loginId, String password, @Nullable String deviceId) {
+        Member member = memberRepository.findByLoginId(loginId)
+            .filter(found -> passwordEncoder.matches(password, found.getPasswordHash()))
             .orElseThrow(PasswordLoginFailedException::new);
-        return authenticatedResponse(member, request.deviceId());
+        return authenticatedResponse(member, deviceId);
     }
 
     /**
@@ -117,16 +120,16 @@ public class AuthService {
      * 새로 만들지 않고 기존 회원으로 토큰을 발급하며, 이미 남긴 동의 내역은 바꾸지 않는다.
      * 회원 저장은 {@link MemberSignupWriter}의 트랜잭션이고 Refresh 토큰 저장은 그 뒤에 따로 한다.
      */
-    public TokenResponse signup(SignupRequest request) {
-        String kakaoSubject = parseKakaoSubject(request.signupToken());
-        Set<TermType> agreedTerms = toTermTypes(request.agreedTermIds());
+    public TokenResponse signup(String signupToken, List<String> agreedTermIds, @Nullable String deviceId) {
+        String kakaoSubject = parseKakaoSubject(signupToken);
+        Set<TermType> agreedTerms = toTermTypes(agreedTermIds);
         List<TermType> missingTerms = TermType.findMissingRequiredTerms(agreedTerms);
         if (!missingTerms.isEmpty()) {
             throw new RequiredTermsNotAgreedException(missingTerms);
         }
         Member member = memberRepository.findByKakaoSubject(kakaoSubject)
             .orElseGet(() -> createMember(kakaoSubject, agreedTerms));
-        String refreshToken = issueRefreshToken(member.getMemberId(), request.deviceId());
+        String refreshToken = issueRefreshToken(member.getMemberId(), deviceId);
         return new TokenResponse(jwtProvider.issueAccessToken(member.getMemberId()), refreshToken);
     }
 
@@ -137,17 +140,18 @@ public class AuthService {
      * 필수 약관이 빠지면 아무것도 저장하지 않는다. 아이디가 이미 쓰이면(사전 확인 또는 UNIQUE 제약)
      * {@link LoginIdDuplicatedException}이다. 아이디·비밀번호 형식은 presentation에서 검증한다.
      */
-    public TokenResponse register(CredentialSignupRequest request) {
-        Set<TermType> agreedTerms = toTermTypes(request.agreedTermIds());
+    public TokenResponse register(String loginId, String password, List<String> agreedTermIds,
+        @Nullable String deviceId) {
+        Set<TermType> agreedTerms = toTermTypes(agreedTermIds);
         List<TermType> missingTerms = TermType.findMissingRequiredTerms(agreedTerms);
         if (!missingTerms.isEmpty()) {
             throw new RequiredTermsNotAgreedException(missingTerms);
         }
-        if (memberRepository.existsByLoginId(request.loginId())) {
+        if (memberRepository.existsByLoginId(loginId)) {
             throw new LoginIdDuplicatedException();
         }
-        Member member = createCredentialMember(request, agreedTerms);
-        String refreshToken = issueRefreshToken(member.getMemberId(), request.deviceId());
+        Member member = createCredentialMember(loginId, password, agreedTerms);
+        String refreshToken = issueRefreshToken(member.getMemberId(), deviceId);
         return new TokenResponse(jwtProvider.issueAccessToken(member.getMemberId()), refreshToken);
     }
 
@@ -163,28 +167,28 @@ public class AuthService {
      * Refresh 토큰으로 Access·Refresh 토큰을 재발급한다. 이전 Refresh 토큰은 폐기한다(회전).
      */
     @Transactional
-    public TokenResponse refresh(TokenRefreshRequest request) {
+    public TokenResponse refresh(String refreshToken) {
         OffsetDateTime now = OffsetDateTime.now(clock);
-        RefreshToken current = refreshTokenRepository.findByTokenHash(hash(request.refreshToken()))
+        RefreshToken current = refreshTokenRepository.findByTokenHash(hash(refreshToken))
             .filter(token -> token.isActive(now))
             .orElseThrow(InvalidRefreshTokenException::new);
         current.revoke(now);
-        String refreshToken = issueRefreshToken(current.getMemberId(), current.getDeviceId());
-        return new TokenResponse(jwtProvider.issueAccessToken(current.getMemberId()), refreshToken);
+        String newRefreshToken = issueRefreshToken(current.getMemberId(), current.getDeviceId());
+        return new TokenResponse(jwtProvider.issueAccessToken(current.getMemberId()), newRefreshToken);
     }
 
     /**
      * 로그아웃. 제시한 Refresh 토큰(해당 기기)을 폐기한다. 이미 없거나 폐기된 토큰이어도 성공으로 둔다(멱등).
      */
     @Transactional
-    public void logout(LogoutRequest request) {
-        refreshTokenRepository.findByTokenHash(hash(request.refreshToken()))
+    public void logout(String refreshToken) {
+        refreshTokenRepository.findByTokenHash(hash(refreshToken))
             .ifPresent(token -> token.revoke(OffsetDateTime.now(clock)));
     }
 
-    private String fetchKakaoSubject(KakaoLoginRequest request) {
+    private String fetchKakaoSubject(String authorizationCode, @Nullable String redirectUri) {
         try {
-            return kakaoAuthClient.fetchKakaoSubject(request.authorizationCode(), request.redirectUri());
+            return kakaoAuthClient.fetchKakaoSubject(authorizationCode, redirectUri);
         } catch (KakaoApiException exception) {
             if (exception.getReason() == KakaoApiException.Reason.INVALID_GRANT) {
                 throw new KakaoLoginFailedException();
@@ -218,12 +222,12 @@ public class AuthService {
         }
     }
 
-    private Member createCredentialMember(CredentialSignupRequest request, Set<TermType> agreedTerms) {
+    private Member createCredentialMember(String loginId, String password, Set<TermType> agreedTerms) {
         String kakaoSubject = CREDENTIAL_SUBJECT_PREFIX + UUID.randomUUID();
-        String passwordHash = passwordEncoder.encode(request.password());
+        String passwordHash = passwordEncoder.encode(password);
         try {
             return memberSignupWriter.createCredentialMember(
-                kakaoSubject, request.loginId(), passwordHash, agreedTerms, OffsetDateTime.now(clock));
+                kakaoSubject, loginId, passwordHash, agreedTerms, OffsetDateTime.now(clock));
         } catch (DataIntegrityViolationException exception) {
             // 같은 아이디의 다른 가입 요청이 먼저 저장했다(UNIQUE 제약). 중복으로 알린다
             throw new LoginIdDuplicatedException();

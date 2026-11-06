@@ -1,4 +1,6 @@
-package com.oinkoink.domain.member.application;
+package com.oinkoink.domain.member.application.exception;
+
+
 
 /**
  * 가입 요청에 서버가 모르는 약관 id가 있다. 입력 오류(400)로 응답한다.

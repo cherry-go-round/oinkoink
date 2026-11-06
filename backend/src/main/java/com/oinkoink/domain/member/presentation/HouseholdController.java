@@ -3,10 +3,11 @@ package com.oinkoink.domain.member.presentation;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.member.application.HouseholdMemberService;
-import com.oinkoink.domain.member.application.dto.request.ChildAddRequest;
-import com.oinkoink.domain.member.application.dto.request.HouseholdMemberRequest;
 import com.oinkoink.domain.member.application.dto.response.ChildrenResponse;
 import com.oinkoink.domain.member.application.dto.response.HouseholdMembersResponse;
+import com.oinkoink.domain.member.presentation.api.HouseholdApi;
+import com.oinkoink.domain.member.presentation.dto.ChildAddRequest;
+import com.oinkoink.domain.member.presentation.dto.HouseholdMemberRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 /**
@@ -23,13 +24,15 @@ public class HouseholdController implements HouseholdApi {
 
     @Override
     public ApiResponse<HouseholdMembersResponse> createHouseholdMember(Long memberId, HouseholdMemberRequest request) {
-        return ApiResponse.success(householdMemberService.createHouseholdMember(memberId, request));
+        return ApiResponse.success(
+            householdMemberService.createHouseholdMember(memberId, request.toServiceRequest()));
     }
 
     @Override
     public ApiResponse<HouseholdMembersResponse> updateHouseholdMember(Long memberId, String householdMemberId,
         HouseholdMemberRequest request) {
-        return ApiResponse.success(householdMemberService.updateHouseholdMember(memberId, householdMemberId, request));
+        return ApiResponse.success(
+            householdMemberService.updateHouseholdMember(memberId, householdMemberId, request.toServiceRequest()));
     }
 
     @Override
@@ -39,6 +42,7 @@ public class HouseholdController implements HouseholdApi {
 
     @Override
     public ApiResponse<ChildrenResponse> addChild(Long memberId, ChildAddRequest request) {
-        return ApiResponse.success(householdMemberService.addChild(memberId, request));
+        return ApiResponse.success(
+            householdMemberService.addChild(memberId, request.birthDate(), request.isResidentTogether()));
     }
 }

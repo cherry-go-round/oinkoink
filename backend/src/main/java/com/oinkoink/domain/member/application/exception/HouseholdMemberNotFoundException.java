@@ -1,4 +1,6 @@
-package com.oinkoink.domain.member.application;
+package com.oinkoink.domain.member.application.exception;
+
+
 
 /**
  * 없는 세대원이거나 본인 세대원이 아니다(명세 A25·A26 {@code MEMBER_NOT_FOUND}). presentation에서 404로 변환한다.

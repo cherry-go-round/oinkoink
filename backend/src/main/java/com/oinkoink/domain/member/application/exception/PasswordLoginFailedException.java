@@ -1,4 +1,6 @@
-package com.oinkoink.domain.member.application;
+package com.oinkoink.domain.member.application.exception;
+
+
 
 /**
  * 아이디가 없거나 비밀번호가 틀렸다. 어느 쪽이 틀렸는지 구분하지 않는다. 401로 응답한다.

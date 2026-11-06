@@ -1,10 +1,11 @@
-package com.oinkoink.domain.member.application.dto.request;
+package com.oinkoink.domain.member.presentation.dto;
 
 import java.time.LocalDate;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.oinkoink.domain.member.application.dto.request.OnboardingStepServiceRequest;
 import com.oinkoink.domain.member.domain.profile.AnswerState;
 
 import jakarta.validation.Valid;
@@ -21,6 +22,17 @@ import tools.jackson.databind.JsonNode;
 public record OnboardingStepRequest(
     @NotNull List<@NotNull @Valid AnswerInput> answers,
     @Nullable List<@NotNull @Valid ChildInput> children) {
+
+    public OnboardingStepServiceRequest toServiceRequest() {
+        return new OnboardingStepServiceRequest(
+            answers.stream()
+                .map(answer -> new OnboardingStepServiceRequest.AnswerInput(
+                    answer.key(), answer.state(), answer.value()))
+                .toList(),
+            children == null ? null : children.stream()
+                .map(child -> new OnboardingStepServiceRequest.ChildInput(child.birthDate(), child.residentTogether()))
+                .toList());
+    }
 
     /**
      * 질문 하나의 답.

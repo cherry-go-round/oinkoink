@@ -1,4 +1,6 @@
-package com.oinkoink.domain.member.application;
+package com.oinkoink.domain.member.application.exception;
+
+
 
 /**
  * 가입용 임시 토큰이 없거나 만료·위조되었거나 가입용이 아니다(Access 토큰 등). 401로 응답한다.

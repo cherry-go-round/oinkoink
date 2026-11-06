@@ -1,20 +1,20 @@
-package com.oinkoink.domain.member.presentation;
+package com.oinkoink.domain.member.presentation.api;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import com.oinkoink.domain.member.application.dto.request.CredentialSignupRequest;
-import com.oinkoink.domain.member.application.dto.request.KakaoLoginRequest;
-import com.oinkoink.domain.member.application.dto.request.LogoutRequest;
-import com.oinkoink.domain.member.application.dto.request.PasswordLoginRequest;
-import com.oinkoink.domain.member.application.dto.request.SignupRequest;
-import com.oinkoink.domain.member.application.dto.request.TokenRefreshRequest;
 import com.oinkoink.domain.member.application.dto.response.KakaoAuthorizeUrlResponse;
 import com.oinkoink.domain.member.application.dto.response.KakaoLoginResponse;
 import com.oinkoink.domain.member.application.dto.response.LoginIdAvailabilityResponse;
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
+import com.oinkoink.domain.member.presentation.dto.CredentialSignupRequest;
+import com.oinkoink.domain.member.presentation.dto.KakaoLoginRequest;
+import com.oinkoink.domain.member.presentation.dto.LogoutRequest;
+import com.oinkoink.domain.member.presentation.dto.PasswordLoginRequest;
+import com.oinkoink.domain.member.presentation.dto.SignupRequest;
+import com.oinkoink.domain.member.presentation.dto.TokenRefreshRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;

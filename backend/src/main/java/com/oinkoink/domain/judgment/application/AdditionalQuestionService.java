@@ -29,10 +29,10 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResp
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository.NoticeAnswerItem;
 import com.oinkoink.domain.member.application.HouseholdMemberService;
-import com.oinkoink.domain.member.application.InvalidQuestionAnswerException;
 import com.oinkoink.domain.member.application.ProfileAnswerWriter;
 import com.oinkoink.domain.member.application.ProfileAnswerWriter.AnswerWrite;
 import com.oinkoink.domain.member.application.QuestionAnswerConverter;
+import com.oinkoink.domain.member.application.exception.InvalidQuestionAnswerException;
 import com.oinkoink.domain.member.domain.profile.AnswerState;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;

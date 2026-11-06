@@ -1,4 +1,6 @@
-package com.oinkoink.domain.member.application;
+package com.oinkoink.domain.member.application.exception;
+
+
 
 /**
  * 아직 답하지 않은 온보딩 질문이 있어 완료할 수 없다(명세 U2 {@code ONBOARDING_INCOMPLETE}). presentation에서 409로 변환한다.

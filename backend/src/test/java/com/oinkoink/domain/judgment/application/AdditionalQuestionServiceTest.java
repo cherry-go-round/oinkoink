@@ -43,9 +43,9 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepos
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.member.application.HouseholdMemberService;
-import com.oinkoink.domain.member.application.InvalidQuestionAnswerException;
 import com.oinkoink.domain.member.application.ProfileAnswerWriter;
 import com.oinkoink.domain.member.application.QuestionAnswerConverter;
+import com.oinkoink.domain.member.application.exception.InvalidQuestionAnswerException;
 import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.support.TestClocks;

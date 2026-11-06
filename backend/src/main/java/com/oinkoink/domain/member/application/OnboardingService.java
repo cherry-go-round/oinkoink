@@ -11,9 +11,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.member.application.dto.request.OnboardingStepRequest;
-import com.oinkoink.domain.member.application.dto.request.OnboardingStepRequest.ChildInput;
+import com.oinkoink.domain.member.application.dto.request.OnboardingStepServiceRequest;
+import com.oinkoink.domain.member.application.dto.request.OnboardingStepServiceRequest.ChildInput;
 import com.oinkoink.domain.member.application.dto.response.ProfileResponse;
+import com.oinkoink.domain.member.application.exception.OnboardingIncompleteException;
 import com.oinkoink.domain.member.domain.profile.ChildListChange;
 import com.oinkoink.domain.member.domain.profile.ChildProfile;
 import com.oinkoink.domain.member.domain.profile.OnboardingProfile;
@@ -62,7 +63,7 @@ public class OnboardingService {
      * @param step 1~8
      */
     @Transactional
-    public ProfileResponse saveOnboardingStep(long memberId, int step, OnboardingStepRequest request) {
+    public ProfileResponse saveOnboardingStep(long memberId, int step, OnboardingStepServiceRequest request) {
         LocalDate today = LocalDate.now(clock);
         Map<Long, ChildProfile> storedChildren = findStoredChildren(memberId);
         OnboardingProfile before = findOnboardingProfile(memberId, storedChildren);

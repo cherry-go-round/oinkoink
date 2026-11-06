@@ -7,8 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.oinkoink.domain.member.application.HouseholdMemberNotDeletableException;
-import com.oinkoink.domain.member.application.HouseholdMemberNotFoundException;
+import com.oinkoink.domain.member.application.exception.HouseholdMemberNotDeletableException;
+import com.oinkoink.domain.member.application.exception.HouseholdMemberNotFoundException;
 import com.oinkoink.domain.member.domain.profile.InvalidHouseholdMemberException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
