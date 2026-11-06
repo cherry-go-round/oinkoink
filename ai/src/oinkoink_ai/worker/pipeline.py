@@ -54,6 +54,7 @@ from oinkoink_ai.extract.houses import HouseBuild, build_houses, list_house_rent
 from oinkoink_ai.extract.jeonse import ConvertedJeonse, set_jeonse_criteria
 from oinkoink_ai.extract.notice_prep import NoticeMeta, NoticePrep, build_notice_prep
 from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction, DocExtraction
+from oinkoink_ai.extract.schedule_pattern import build_schedule_pattern
 from oinkoink_ai.extract.unit_locations import set_unit_locations
 from oinkoink_ai.extract.unit_tables import set_unit_table_values
 from oinkoink_ai.parse.document import DocumentParseError, ParseResult, UpstageParser
@@ -72,6 +73,7 @@ from oinkoink_ai.schema.codes import (
     PostStatus,
     ProcessingFailureDetail,
     ProcessingStatus,
+    SchedulePattern,
     SupplyFrame,
     ValidationStatus,
 )
@@ -433,6 +435,13 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         clauses=all_clauses,
         prep=prep,
     )
+    pattern = build_schedule_pattern(
+        source.supply_frame,
+        notice_data.schedule_items,
+        notice_data.doc_requirements,
+        [clause.text for clause in all_clauses],
+    )
+    notice_data.marks += pattern.marks
     clauses = relabel_clause_kinds(all_clauses, bundles)
     house_build = build_houses(
         sources,
@@ -443,7 +452,16 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     )
     house_rents = list_house_rents(sources, house_build.houses, prep.notice_date)
     notice_data.rent_conditions += house_rents.rent_conditions
-    result = _build_result(source, documents, clauses, prep, finished, notice_data, house_build)
+    result = _build_result(
+        source,
+        documents,
+        clauses,
+        prep,
+        finished,
+        notice_data,
+        house_build,
+        pattern.schedule_pattern,
+    )
     report.update(
         house_list={
             "houses": len(house_build.houses),
@@ -529,6 +547,7 @@ def _build_result(
     finished: NoticeValidation,
     data: NoticeData,
     house_build: HouseBuild,
+    schedule_pattern: SchedulePattern | None,
 ) -> ExtractionResult:
     unresolved = any(r.validation_status == ValidationStatus.UNRESOLVED for r in finished.rules)
     status = ProcessingStatus.PARTIALLY_UNRESOLVED if unresolved else ProcessingStatus.COMPLETE
@@ -546,7 +565,7 @@ def _build_result(
         status=status,
         failure=failure,
         doc_table=DocTableStatus.PRESENT if has_doc_table else DocTableStatus.ABSENT,
-    )
+    ).model_copy(update={"schedule_pattern": schedule_pattern})
     return ExtractionResult(
         notice_version=[version],
         document=[*documents, *source.extra_documents],
