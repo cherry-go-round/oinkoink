@@ -85,6 +85,18 @@ public class HousingApplicationFormService {
             options);
     }
 
+    /**
+     * 등록(B10)이 고른 값을 검사할 공고 현재 버전과 선택지. 신청 구분·선정순위 선택지는 B9 응답과 같다.
+     *
+     * @throws NoticeDetailNotFoundException 없는 공고
+     */
+    FormChoices findChoices(String noticeId) {
+        NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
+            .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
+        NoticeData data = findNoticeData(version);
+        return new FormChoices(version, data.tracks(), toOptions(data.tracks(), data.rankRules()));
+    }
+
     private NoticeData findNoticeData(NoticeVersion version) {
         Integer revision = version.ruleRevision();
         if (revision == null) {
@@ -181,6 +193,9 @@ public class HousingApplicationFormService {
             return new Field(InputMode.SELECT, null, null);
         }
         return new Field(InputMode.PREFILLED, suggested, basis);
+    }
+
+    record FormChoices(NoticeVersion version, List<NoticeTrack> tracks, List<PriorityCategoryOption> options) {
     }
 
     /**

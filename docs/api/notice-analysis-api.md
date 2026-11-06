@@ -92,12 +92,21 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - 전체 단위 「신청한 적 없음 / 잘 모름」과 07-4를 뺐다. 공고 단위 「현재 상태 모름」은 `UNKNOWN`이다
 - 공고 상세의 기록 버튼은 B2 `noticeId`로 정한다. 직접 입력 기록의 공고 연결은 1차에서 빼고 표시를 「직접 입력」으로 바꿨다
 
+### 11/06 신청 기록 등록 구현 (-310)
+
+- B10·B11을 구현하며 -375(ADR 0008)에 맞췄다. 요청의 `status`는 진행 상태 7개만 받고 `CLOSED`는 없다. `terminationReason`을 보내면 종료 목록 기록(`completed: true`)이다. 「종료」만 고른 기록은 `status: UNKNOWN` + 사유로 보낸다. 계약 완료로 종료는 등록에서 받지 않는다(`CONTRACTED`로 등록 뒤 B4)
+- B10 선정순위 값 칸 이름을 FE에 맞춰 `optionId` → `value`로 바꿨다. 값은 그대로 B9 `optionId`다
+- 신청 구분(`trackId`)은 두 칸으로 하나로 정해지거나 고른 선정순위가 가리킬 때 저장한다. B9가 숨긴 칸(공고에 값이 하나뿐)은 미입력이어도 그 값으로 본다
+- 칸별 답을 `housing_application_record.answers_json`에 저장한다. B3 `answers`, B2·B3 `priorityCategory`가 이 값으로 채워진다. 응답의 선정순위 칸은 `{answerState, rank, conditionId, optionId, basis}`이고 빈 칸은 JSON에서 뺀다
+- 응답(201)에 `completed`·`terminationReason`을 더했다. B10·B11 응답은 같은 모양이고, 해당하지 않는 칸은 `null`이다
+- 경로는 `/api/me/housing-applications`(B10)·`/api/me/housing-applications/manual`(B11)
+
 ### 11/04 내 신청 목록·상세 구현 (-252)
 
 - B2·B3를 구현하며 -375 구현(ADR 0008)에 맞췄다. 종료는 `status: CLOSED`가 아니라 `completed: true`다. `status`는 종료한 기록도 마지막 진행 상태를 그대로 준다. `terminationReason`에 `CONTRACT_COMPLETED`는 없다. 계약 완료로 종료한 기록은 `completed: true` + `status: CONTRACTED` + 사유 `null`이다
 - `statusFlow`의 `STANDARD_NO_DOC_TARGET`을 BE에 넣었다. B1 홈 카드도 같은 규칙을 쓴다. 「DOC_SUBMIT이 WINNER_ANNOUNCE보다 앞」은 두 일정이 모두 확정 날짜면 시작 날짜로, 아니면 공고 기재 순서로 비교한다
 - B2 `nextSchedule` 규칙을 정했다(B2 「`nextSchedule` 규칙」)
-- 저장 칸이 없는 값: `statusRecordedAt`은 지금 기록의 마지막 수정 시각(`updated_at`)이다. `priorityCategory`·`answers`는 등록(B10, -310)이 저장을 만들 때까지 `null`이다
+- 저장 칸이 없는 값: `statusRecordedAt`은 지금 기록의 마지막 수정 시각(`updated_at`)이다. `priorityCategory`·`answers`는 등록(B10, -310)이 저장을 만들 때까지 `null`이다(-310에서 채움)
 - B4~B13의 `CLOSED` 표현은 쓰기 API(-186·-310) 구현 때 맞춘다
 
 ### 11/04 신청 기록 입력 정보 구현 (-241)
@@ -3811,7 +3820,7 @@ B4~B13은 Notion 계약을 옮긴 것이고 아직 구현 전이다. -375가 먼
 
 | 항목 | 이 문서 | -375 구현(ADR 0008) | 담당 |
 | --- | --- | --- | --- |
-| 종료 표현 | B4·B10·B11의 `status: CLOSED` + `terminationReason` | `CLOSED` 없음. 완료 여부 `is_completed`와 종료 사유를 따로 저장. 읽기(B2·B3)는 `completed`로 맞춤(-252) | `BE`(-186·-310) |
+| 종료 표현 | B4의 `status: CLOSED` + `terminationReason` | `CLOSED` 없음. 완료 여부 `is_completed`와 종료 사유를 따로 저장. 읽기(B2·B3)는 `completed`로 맞춤(-252). B10·B11은 -310에서 맞춤 | `BE`(-186) |
 | 계약 완료를 종료로 옮기기 | `CLOSED` + `CONTRACT_COMPLETED` | 사유 없이 완료 처리. `status`는 `CONTRACTED` 유지 | `BE`(-186) |
 
 | 코드 | 값 |
@@ -3935,7 +3944,7 @@ GET /me/housing-applications
 | `status` · `terminationReason` | `DB` | 신청 상태와 종료 사유. 종료한 기록도 `status`는 마지막 진행 상태다 |
 | `statusRecordedAt` | `DB` | 지금 상태를 앱에 기록한 시각 → 종료 카드 「2026.09.02 계약 완료로 기록」. 사건이 일어난 날이 아니다. 상태 변경 시각 칸이 없어 지금은 기록의 마지막 수정 시각(`updated_at`)이다. 상태가 아닌 칸을 고쳐도 바뀐다(-252) |
 | `applicantType` · `supplyClass` | `DB` | B1과 같다. 없으면 `null` |
-| `priorityCategory` | `DB` | 회원이 등록할 때 고른 선정순위(B10) `{answerState, rank}`. `answerState`는 `ANSWERED`·`UNKNOWN`·`NOT_PROVIDED`, `rank`는 `ANSWERED`일 때만 있다. 직접 입력이면 `null`. 예상 순위(`assessment.rank`)와 다르다. 저장 칸이 없어 B10(-310)이 저장을 만들 때까지 항상 `null`이다 |
+| `priorityCategory` | `DB` | 회원이 등록할 때 고른 선정순위(B10) `{answerState, rank}`. `answerState`는 `ANSWERED`·`UNKNOWN`·`NOT_PROVIDED`, `rank`는 `ANSWERED`일 때만 있다. 직접 입력이면 `null`. 예상 순위(`assessment.rank`)와 다르다. 칸별 답이 없는 기록(-310 전에 만든 기록)도 `null`이다 |
 | `assessment` | `AI·BE` | B1과 같다. 종료 기록·공고 미연결·신청 구분 미기록이면 `null` |
 | `nextSchedule` | `DB/BE` | 지금 신청 상태 다음의 공고 일정 하나(아래 규칙). `dateStatus`는 날짜 상태 `FIXED` · `TBD` · `INDIVIDUAL_NOTICE`, 확정이 아니면 `date`·`time`이 `null`. `time`은 `HH:mm`. 「다음 행동」(신청 상태별 할 일 안내)과 다르다. 종료 기록·공고 미연결이면 `null` |
 
@@ -4053,15 +4062,15 @@ GET /me/housing-applications/{applicationId}
 }
 ```
 
-`priorityCategory`·`answers`는 저장 칸이 없어 B10(-310)이 저장을 만들 때까지 `null`이다. 채워지면 모양은 아래와 같다.
+공고 연결 기록은 `priorityCategory`·`answers`가 B10에서 저장한 칸별 답으로 채워진다. 직접 입력 기록과 -310 전에 만든 기록은 `null`이다.
 
 ```json
 {
   "priorityCategory": { "answerState": "ANSWERED", "rank": 3 },
   "answers": {
-    "applicantType": { "answerState": "ANSWERED", "value": "YOUTH" },
-    "supplyClass": { "answerState": "ANSWERED", "value": "GENERAL" },
-    "priorityCategory": { "answerState": "ANSWERED", "rank": 3, "conditionId": "R-rank3", "optionId": "track-youth:R-rank3" }
+    "applicantType": { "answerState": "ANSWERED", "value": "YOUTH", "basis": "ASSESSMENT" },
+    "supplyClass": { "answerState": "UNKNOWN" },
+    "priorityCategory": { "answerState": "ANSWERED", "rank": 3, "conditionId": "R-rank3", "optionId": "track-youth:R-rank3", "basis": "USER" }
   }
 }
 ```
@@ -4072,7 +4081,7 @@ GET /me/housing-applications/{applicationId}
 | `manualNotice` | `DB` | 직접 입력 기록의 공고명·공급기관·링크. 공고 연결 기록이면 `null` |
 | `track` | `DB` | 기록한 신청 구분. 없으면 `null` |
 | `priorityCategory` | `DB` | B2와 같다 |
-| `answers` | `DB` | 등록·수정 때 저장한 칸별 값과 입력 상태. B10 응답과 같은 모양이고 선정순위에 `optionId`를 더한다. 수정 화면을 채운다. 직접 입력이면 `null` |
+| `answers` | `DB` | 등록·수정 때 저장한 칸별 값과 입력 상태. B10 응답 `answers`와 같은 모양이다. 수정 화면은 선정순위 `optionId`로 고른 값을 채운다. 직접 입력이면 `null` |
 | `assessment` | `AI·BE` | B2와 같다 |
 | `statusFlow` · `completed` · `status` · `terminationReason` · `statusRecordedAt` | `DB/BE` | B2와 같다 |
 | `submissions[]` | `DB` | 제출 기록(`document_submission_fact`). 서류 단계 순서(`APPLY`·`REVIEW`·`CONTRACT`·`AFTER_HOUSING`). 없으면 `[]` |
@@ -4556,7 +4565,7 @@ Body 없음.
 ### Endpoint
 
 ```javascript
-POST /me/housing-applications
+POST /api/me/housing-applications
 ```
 
 ### 역할
@@ -4575,7 +4584,7 @@ POST /me/housing-applications
   "answers": {
     "applicantType": { "answerState": "ANSWERED", "value": "YOUTH", "basis": "ASSESSMENT" },
     "supplyClass": { "answerState": "ANSWERED", "value": "GENERAL", "basis": "AUTO" },
-    "priorityCategory": { "answerState": "ANSWERED", "optionId": "track-youth:R-rank3", "basis": "USER" }
+    "priorityCategory": { "answerState": "ANSWERED", "value": "track-youth:R-rank3", "basis": "USER" }
   },
   "status": "SUBMITTED",
   "terminationReason": null
@@ -4594,18 +4603,20 @@ POST /me/housing-applications
 | `answers.{칸}.answerState` | enum | — | `ANSWERED` · `UNKNOWN` · `NOT_PROVIDED`. 칸을 보내지 않으면 `NOT_PROVIDED`로 본다 |
 | `answers.applicantType.value` | enum | `ANSWERED`일 때 | A1 신청자 유형 코드 |
 | `answers.supplyClass.value` | enum | `ANSWERED`일 때 | A1 공급구분 코드 |
-| `answers.priorityCategory.optionId` | string | `ANSWERED`일 때 | B9 `priorityCategoryOptions[].optionId` 그대로. FE는 해석하지 않는다 |
+| `answers.priorityCategory.value` | string | `ANSWERED`일 때 | B9 `priorityCategoryOptions[].optionId` 그대로. FE는 해석하지 않는다 |
 | `answers.{칸}.basis` | enum | `ANSWERED`일 때 | 값의 출처. `MY_TRACK`·`ASSESSMENT`(추천을 그대로 둠) · `AUTO`(선택지 1개) · `USER`(회원이 고르거나 바꿈) |
-| `status` | enum | 필수 | ③ 신청 상태. 「잘 모르겠어요」는 `UNKNOWN`(현재 상태 모름) |
-| `terminationReason` | enum | `CLOSED`일 때만 | `NOT_SELECTED` · `WITHDRAWN` · `OTHER`. 다른 상태에서는 보내지 않는다 |
+| `status` | enum | 필수 | ③ 신청 상태. 진행 상태 7개(`CLOSED` 없음). 「잘 모르겠어요」는 `UNKNOWN`(현재 상태 모름). 종료한 기록은 마지막 진행 상태, 모르면 `UNKNOWN` |
+| `terminationReason` | enum \| null | 선택 | `NOT_SELECTED` · `WITHDRAWN` · `OTHER`. 보내면 종료 목록 기록(`completed: true`)으로 저장한다. FE의 「종료 · 사유」 선택은 `status: UNKNOWN` + 사유로 보낸다 |
 
 규칙:
 
-- BE는 `UNKNOWN`·`NOT_PROVIDED` 칸을 기본값으로 채우지 않는다
-- 신청자 유형·공급구분이 모두 `ANSWERED`면 BE가 공고의 신청 구분에서 `trackId`를 찾아 저장한다. 하나라도 아니면 `trackId: null`
-- 선정순위 `optionId`의 `trackId`가 위에서 찾은 `trackId`와 다르면 400
+- BE는 `UNKNOWN`·`NOT_PROVIDED` 칸을 기본값으로 채우지 않는다. `UNKNOWN`·`NOT_PROVIDED` 칸에 `value`·`basis`가 있거나 `ANSWERED` 칸에 둘 중 하나가 없으면 400
+- 고른 값은 공고 현재 버전의 B9 `tracks`·`priorityCategoryOptions`로 검사한다. 답한 신청자 유형·공급구분을 가진 신청 구분이 없거나, 선정순위 `value`가 선택지에 없으면 409 `OPTION_NOT_AVAILABLE`
+- `trackId`는 신청자 유형·공급구분으로 하나로 정해질 때 저장한다. B9가 숨긴 칸(공고에 값이 하나뿐)은 `NOT_PROVIDED`여도 그 값으로 본다. `UNKNOWN` 칸은 정하지 않는다. 두 칸으로 정하지 못하면 고른 선정순위 선택지의 `trackId`를 쓴다. 정할 수 없으면 `trackId: null`
+- 선정순위 선택지의 신청 구분이 답한 신청자 유형·공급구분이나 위에서 찾은 `trackId`와 다르면 400
 - 같은 공고의 기록은 여러 건 허용한다. 공고와 신청 구분이 같은 기록이 이미 있으면 FE가 실수 저장인지 확인만 하고 막지 않는다
-- 기록은 A6 내 신청 구분을 바꾸지 않는다 `검토 필요`
+- 기록은 A6 내 신청 구분을 바꾸지 않는다
+- 기록은 등록 당시 값으로 남는다. 프로필이 바뀌어도 고치지 않고, 회원 입력 버전도 올리지 않는다
 
 ### Response — 201
 
@@ -4618,9 +4629,12 @@ POST /me/housing-applications
   "answers": {
     "applicantType": { "answerState": "ANSWERED", "value": "YOUTH" },
     "supplyClass": { "answerState": "ANSWERED", "value": "GENERAL" },
-    "priorityCategory": { "answerState": "ANSWERED", "rank": 3, "conditionId": "R-rank3" }
+    "priorityCategory": { "answerState": "ANSWERED", "rank": 3, "conditionId": "R-rank3", "optionId": "track-youth:R-rank3", "basis": "USER" }
   },
+  "manualNotice": null,
   "status": "SUBMITTED",
+  "completed": false,
+  "terminationReason": null,
   "createdAt": "2026-11-04T10:00:00+09:00"
 }
 ```
@@ -4631,8 +4645,10 @@ POST /me/housing-applications
 | `source` | `DB` | 항상 `LINKED`. 07 목록·07-6에서 연결 기록과 직접 입력 기록을 구분하는 값 |
 | `noticeId` | `DB` | 요청 그대로 |
 | `trackId` | `DB/BE` | 저장한 신청 구분. 정할 수 없으면 `null` |
-| `answers` | `DB/BE` | 저장한 칸별 값과 입력 상태. 선정순위는 `{rank, conditionId}`로 풀어 준다 |
+| `answers` | `DB/BE` | 저장한 칸별 값과 입력 상태. B3 `answers`와 같다. 선정순위는 `{rank, conditionId, optionId}`로 풀어 준다. 빈 칸은 JSON에서 뺀다 |
+| `manualNotice` | `DB` | 항상 `null` |
 | `status` | `DB` | 저장한 신청 상태 |
+| `completed` · `terminationReason` | `DB` | 종료 목록 기록인지와 사유. B2와 같다 |
 | `createdAt` | `DB` | 저장 시각(KST) |
 
 ### 저장 뒤 BE 처리
@@ -4642,13 +4658,15 @@ POST /me/housing-applications
 | 신청 기록 저장(`source: LINKED`) | `BE/DB` |
 | 서류 선별·중복신청 검토·다음 행동이 다음 조회 때 최신 신청 기록으로 다시 계산되도록 변경 사실 기록(APP-01) | `BE` |
 
-Python 판정은 실행하지 않는다. 신청 기록은 판정 입력 정보가 아니다(판정용 선택과 실제 신청 기록은 구분). `검토 필요`
+Python 판정은 실행하지 않는다. 신청 기록은 아직 판정 입력 정보가 아니다(판정용 선택과 실제 신청 기록은 구분). 판정이 기록을 읽게 되면(-242) 그때 입력 버전 처리를 정한다.
 
 ### 오류
 
 | HTTP | code | 경우 | FE |
 | --- | --- | --- | --- |
-| `400` | `VALIDATION_FAILED` | 필수 값 없음, 모르는 코드, `answerState`와 값 불일치, 선정순위와 신청 구분 불일치 | ②로 돌아감 |
+| `400` | `VALIDATION_FAILED` | 필수 값 없음, `answerState`와 값 불일치, 선정순위와 신청 구분 불일치 | ②로 돌아감 |
+| `400` | `MALFORMED_REQUEST` | JSON 형식 오류, 모르는 enum 코드(`status: CLOSED` 포함) | ②로 돌아감 |
+| `401` | `UNAUTHORIZED` | 로그인 필요 | 로그인 |
 | `404` | `NOTICE_NOT_FOUND` | 없는 공고 | ①로 돌아감 |
 | `409` | `OPTION_NOT_AVAILABLE` | 정정공고로 선택지가 사라짐 | B9를 다시 부르고 ②로 |
 | `5xx` | — | 저장 실패 | 입력값을 유지한 채 「다시 시도」(COM-04) |
@@ -4667,7 +4685,7 @@ Python 판정은 실행하지 않는다. 신청 기록은 판정 입력 정보�
 ### Endpoint
 
 ```javascript
-POST /me/housing-applications/manual
+POST /api/me/housing-applications/manual
 ```
 
 ### 역할
@@ -4692,9 +4710,9 @@ POST /me/housing-applications/manual
 | --- | --- | --- | --- | --- |
 | `name` | string | 필수 | 공고명 | 회원이 적은 공고명. DB `manual_notice_name`. 앞뒤 공백 제거, 빈 문자열이면 400 |
 | `status` | enum | 필수 | 현재 상태 | 신청 상태. 「잘 모르겠어요」는 `UNKNOWN` |
-| `terminationReason` | enum | `CLOSED`일 때만 | 현재 상태 | B10과 같다 |
-| `agency` | string \| null | 선택 | 공급기관 · 선택 | 자유 입력 문자열 그대로(코드로 바꾸지 않음). 비우면 `null` |
-| `url` | string \| null | 선택 | 공고 링크 · 선택 | 공고문 주소. http(s) 형식만. FE가 먼저 확인, BE도 형식이 틀리면 400 |
+| `terminationReason` | enum \| null | 선택 | 현재 상태 | B10과 같다. 보내면 종료 목록 기록 |
+| `agency` | string \| null | 선택 | 공급기관 · 선택 | 자유 입력 문자열(코드로 바꾸지 않음). 앞뒤 공백 제거, 비우면 `null`. 100자까지 |
+| `url` | string \| null | 선택 | 공고 링크 · 선택 | 공고문 주소. 호스트가 있는 http(s) 주소만. 비우면 `null`. FE가 먼저 확인, BE도 형식이 틀리면 400 |
 
 규칙:
 
@@ -4714,7 +4732,11 @@ POST /me/housing-applications/manual
     "agency": "LH",
     "url": null
   },
+  "trackId": null,
+  "answers": null,
   "status": "SUBMITTED",
+  "completed": false,
+  "terminationReason": null,
   "createdAt": "2026-11-04T10:00:00+09:00"
 }
 ```
@@ -4725,7 +4747,8 @@ POST /me/housing-applications/manual
 | `source` | `DB` | 항상 `MANUAL` |
 | `noticeId` | `DB` | 항상 `null` |
 | `manualNotice` | `DB` | 저장한 공고명·공급기관·링크. B3과 같은 이름 |
-| `status` | `DB` | 저장한 신청 상태 |
+| `trackId` · `answers` | `DB` | 항상 `null` |
+| `status` · `completed` · `terminationReason` | `DB` | B10과 같다 |
 | `createdAt` | `DB` | 저장 시각(KST) |
 
 ### 저장 뒤 BE 처리
@@ -4739,7 +4762,9 @@ POST /me/housing-applications/manual
 
 | HTTP | code | 경우 | FE |
 | --- | --- | --- | --- |
-| `400` | `VALIDATION_FAILED` | 공고명·현재 상태 없음, 모르는 상태 코드, 링크 형식 오류 | 1/2로 돌아감 |
+| `400` | `VALIDATION_FAILED` | 공고명·현재 상태 없음, 링크 형식 오류 | 1/2로 돌아감 |
+| `400` | `MALFORMED_REQUEST` | 모르는 상태 코드 | 1/2로 돌아감 |
+| `401` | `UNAUTHORIZED` | 로그인 필요 | 로그인 |
 | `5xx` | — | 저장 실패 | 입력값을 유지한 채 「다시 시도」(COM-04) |
 
 ### 화면·기획과 다르게 정한 것

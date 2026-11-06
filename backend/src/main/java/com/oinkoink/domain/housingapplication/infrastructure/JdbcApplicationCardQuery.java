@@ -10,8 +10,11 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.oinkoink.domain.housingapplication.application.ApplicationAnswers;
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
 import com.oinkoink.domain.housingapplication.application.ApplicationScope;
+
+import tools.jackson.databind.json.JsonMapper;
 
 @Repository
 public class JdbcApplicationCardQuery implements ApplicationCardQuery {
@@ -21,7 +24,7 @@ public class JdbcApplicationCardQuery implements ApplicationCardQuery {
                coalesce(v.payload_json ->> 'title', n.title, a.manual_notice_name) as title, a.current_status,
                c.applicant_type, c.supply_class, c.source_apply_track_id,
                a.is_completed, a.termination_reason, a.updated_at,
-               a.manual_metadata_json ->> 'url' as manual_url
+               a.manual_metadata_json ->> 'url' as manual_url, a.answers_json::text as answers_json
         from housing.housing_application_record a
         left join housing.notice n on n.notice_id = a.notice_id
         left join housing.notice_version v on v.notice_version_id = n.current_notice_version_id
@@ -31,9 +34,11 @@ public class JdbcApplicationCardQuery implements ApplicationCardQuery {
         " order by a.created_at desc, a.housing_application_record_id desc";
 
     private final JdbcClient jdbc;
+    private final JsonMapper mapper;
 
-    public JdbcApplicationCardQuery(JdbcClient jdbc) {
+    public JdbcApplicationCardQuery(JdbcClient jdbc, JsonMapper mapper) {
         this.jdbc = jdbc;
+        this.mapper = mapper;
     }
 
     @Override
@@ -75,8 +80,10 @@ public class JdbcApplicationCardQuery implements ApplicationCardQuery {
             rs.getString("source_apply_track_id"));
     }
 
-    private static RecordedCard toRecordedCard(ResultSet rs) throws SQLException {
+    private RecordedCard toRecordedCard(ResultSet rs) throws SQLException {
+        String answers = rs.getString("answers_json");
         return new RecordedCard(toCard(rs), rs.getBoolean("is_completed"), rs.getString("termination_reason"),
-            rs.getObject("updated_at", OffsetDateTime.class), rs.getString("manual_url"));
+            rs.getObject("updated_at", OffsetDateTime.class), rs.getString("manual_url"),
+            answers == null ? null : mapper.readValue(answers, ApplicationAnswers.class));
     }
 }

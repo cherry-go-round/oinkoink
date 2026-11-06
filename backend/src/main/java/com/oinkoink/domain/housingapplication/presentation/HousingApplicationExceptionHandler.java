@@ -7,9 +7,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.oinkoink.domain.housingapplication.application.ApplicationOptionNotAvailableException;
+import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
 import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
+import com.oinkoink.global.error.ErrorCode;
 import com.oinkoink.global.response.ApiResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,15 +21,34 @@ import jakarta.servlet.http.HttpServletRequest;
  * 신청 기록 API의 업무 예외를 HTTP 오류로 변환한다. 없는 공고는 판정·공고 상세 API와 같은 {@code NOTICE_NOT_FOUND}다.
  */
 @RestControllerAdvice(assignableTypes = {HousingApplicationFormController.class,
-    NoticeMultipleApplicationController.class})
+    NoticeMultipleApplicationController.class, HousingApplicationRecordController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class HousingApplicationExceptionHandler {
 
     @ExceptionHandler(NoticeDetailNotFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNoticeNotFound(NoticeDetailNotFoundException exception,
         HttpServletRequest request) {
-        ApiError error = ApiError.of("NOTICE_NOT_FOUND", "공고가 없습니다.");
-        ApiErrorLogger.logError(error, HttpStatus.NOT_FOUND.value(), request, exception);
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.failure(error));
+        return respond(ApiError.of("NOTICE_NOT_FOUND", "공고가 없습니다."), HttpStatus.NOT_FOUND, request, exception);
+    }
+
+    /** 오류 설명에는 보낸 값을 담지 않는다 */
+    @ExceptionHandler(InvalidApplicationRecordException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidRecord(InvalidApplicationRecordException exception,
+        HttpServletRequest request) {
+        return respond(ApiError.of(ErrorCode.VALIDATION_FAILED.name(), ErrorCode.VALIDATION_FAILED.getMessage()),
+            HttpStatus.BAD_REQUEST, request, exception);
+    }
+
+    @ExceptionHandler(ApplicationOptionNotAvailableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleOptionNotAvailable(
+        ApplicationOptionNotAvailableException exception, HttpServletRequest request) {
+        return respond(ApiError.of("OPTION_NOT_AVAILABLE", "공고 정정으로 없어진 선택지입니다."), HttpStatus.CONFLICT,
+            request, exception);
+    }
+
+    private static ResponseEntity<ApiResponse<Void>> respond(ApiError error, HttpStatus status,
+        HttpServletRequest request, Exception exception) {
+        ApiErrorLogger.logError(error, status.value(), request, exception);
+        return ResponseEntity.status(status).body(ApiResponse.failure(error));
     }
 }
