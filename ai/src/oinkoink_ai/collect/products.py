@@ -22,8 +22,9 @@ _CODE_FIELDS: dict[Agency, tuple[str, ...]] = {
     Agency.GH: ("bizTyNm",),  # 목록 행의 유형 이름(296). 숫자 코드는 일부 행에만 있다
 }
 # 코드만으로 상품을 정할 수 없는 값. SH 02 "국민공공임대" 필터에는 재개발임대·공공원룸 등이 섞인다
-# (11/03 2015년 이후 45건 중 27건, 373)
-_MIXED_CODES: dict[Agency, frozenset[str]] = {Agency.SH: frozenset({"02"})}
+# (11/03 2015년 이후 45건 중 27건, 373). 13 "도시형생활"에는 매입임대 공고와 원룸·협동조합주택 등이
+# 섞인다(11/07 최근 2년 19건 중 매입임대 8건, 307)
+_MIXED_CODES: dict[Agency, frozenset[str]] = {Agency.SH: frozenset({"02", "13"})}
 # 이름 비교 전에 지우는 글자: 공백·가운뎃점·괄호(매핑 키 정규화와 같다)와 "주택". 공고 제목은
 # "매입임대주택Ⅰ"처럼 상품명 사이에 "주택"을 넣는다(295, SH "신혼·신생아 매입임대주택Ⅰ")
 _NAME_NOISE = re.compile(r"[\s·•ㆍ()（）\[\]]|주택")
@@ -31,6 +32,9 @@ _NAME_NOISE = re.compile(r"[\s·•ㆍ()（）\[\]]|주택")
 # 아니다(373)
 _ARABIC_PRODUCT_NUMBER = re.compile(r"(?<=임대)[12](?![\d차호단])")
 _ROMAN_NUMBERS = {"1": "Ⅰ", "2": "Ⅱ"}
+# 상품 번호를 유형으로 앞에 쓴 제목("신혼 · 신생아 (Ⅰ유형) 전세임대", SH 302368). 번호를 상품명
+# 뒤로 옮긴다(307)
+_TYPE_PRODUCT_NUMBER = re.compile(r"([ⅠⅡ])유형(\w*?임대)")
 
 
 def classify_product(
@@ -56,7 +60,8 @@ def classify_product(
 
 def normalize_name(text: str) -> str:
     name = _NAME_NOISE.sub("", text)
-    return _ARABIC_PRODUCT_NUMBER.sub(lambda m: _ROMAN_NUMBERS[m.group()], name)
+    name = _ARABIC_PRODUCT_NUMBER.sub(lambda m: _ROMAN_NUMBERS[m.group()], name)
+    return _TYPE_PRODUCT_NUMBER.sub(r"\2\1", name)
 
 
 def _match_codes(source: dict[str, object], codes: dict[str, str]) -> bool:
