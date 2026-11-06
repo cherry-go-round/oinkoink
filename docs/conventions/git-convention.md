@@ -33,7 +33,7 @@ feat: [KEY-23] OAuth 로그인 구현
 
 1. Jira 티켓 → `진행 중`
 2. 작업 트리 확인 후 `develop` 최신화와 브랜치 생성. 예: `git switch develop`, `git pull --ff-only origin develop`, `git switch -c feat/KEY-23-oauth-login`. 명령은 순서대로 실행하고 실패 시 다음 단계로 넘어가지 않는다.
-3. 커밋 & push (작업 중이면 `Draft:` MR). AI는 각각 필요한 허락을 받는다.
+3. 커밋 & push (작업 중이면 `Draft:` MR). AI는 각각 필요한 허락을 받는다. 기능 브랜치는 push만으로는 CI가 돌지 않고 MR(Draft 포함)을 열어야 검사가 돈다(S15P31A303-474). MR 없이 검사하려면 GitLab 화면의 Run pipeline을 쓴다.
 4. MR 직전: `git fetch origin`, `git rebase origin/develop`, 로컬 검사 1회, 허락받은 push 순으로 실행한다. 동일 내용으로 최신 반영·검사를 마쳤으면 중복 실행하지 않는다. 내용 변경·실패 수정 시 영향받는 검사는 다시 한다.
 5. MR 제목 `[KEY-23] OAuth 로그인 구현`, 템플릿 채우기
 6. CI 통과 → 직접 머지, DB·공용 코드·CI 변경은 담당자 승인 후 (Merge commit, **Squash 체크 해제**)
