@@ -297,3 +297,13 @@ def test_condition_prompt_combines_parent_recipient_with_residence_and_age() -> 
 
     assert "부모 수급에 같이 사는지·나이 조건이 붙으면" in system
     assert '{"contains": {"user": "parents_recipient_status"}, "any_of": ["RECIPIENT"]}' in system
+
+
+def test_condition_prompt_gates_job_seeker_branch() -> None:
+    """494-v1: 졸업·최종 학교 유형 갈래에 is_job_seeker == true(정선 B10-02)."""
+    system = build_system_prompt()
+
+    assert (
+        "취업준비생 요건(졸업·중퇴 후 기간, 최종 학교 유형)을 쓰는 갈래에는 is_job_seeker == true"
+        in system
+    )
