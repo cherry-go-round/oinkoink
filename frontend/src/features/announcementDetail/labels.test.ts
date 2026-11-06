@@ -6,7 +6,9 @@ import {
   formatWonRange,
   getAreaText,
   getComparisonText,
+  getConditionBadge,
   getConditionName,
+  getConditionReason,
   getConversionChangeText,
   getConversionRestrictionText,
   getConversionRuleText,
@@ -25,6 +27,8 @@ import {
 import type {
   AnalysisTrack,
   Comparison,
+  EligibilityCondition,
+  MissingField,
   DepositConversionDirection,
   DepositConversionResponse,
   NoticeFile,
@@ -266,6 +270,103 @@ describe('조건 표기', () => {
     expect(getConditionName({ itemCode: null, subjectLabel: '만 나이', comparison: null })).toBe(
       '만 나이',
     );
+  });
+
+  describe('소득·자산·자동차 줄의 대상', () => {
+    const car = { itemCode: 'CAR', subjectLabel: '자동차가액', comparison: null };
+
+    it.each<[string, MissingField['relation'], string]>([
+      ['spouse_car_value', null, '배우자 자동차'],
+      ['co_registered_parents_car_value', null, '부모 자동차'],
+      ['co_registered_members_car_value', null, '세대원 자동차'],
+      ['car_value', 'PARENT', '부모 자동차'],
+    ])('빠진 칸 %s(%s)는 %s로 보인다', (field, relation, name) => {
+      expect(getConditionName({ ...car, missingFields: [{ field, relation }] })).toBe(name);
+    });
+
+    it('대상이 여럿이면 이어 쓰고 같은 이름은 한 번만 쓴다', () => {
+      expect(
+        getConditionName({
+          ...car,
+          missingFields: [
+            { field: 'spouse_car_value', relation: null },
+            { field: 'car_value', relation: 'PARENT' },
+            { field: 'co_registered_parents_car_value', relation: null },
+          ],
+        }),
+      ).toBe('배우자 자동차·부모 자동차');
+    });
+
+    it('소득·자산을 묶은 규칙은 항목 코드와 달라도 빠진 칸 이름을 쓴다', () => {
+      expect(
+        getConditionName({
+          itemCode: 'INCOME',
+          subjectLabel: '소득·자산',
+          comparison: null,
+          missingFields: [
+            { field: 'spouse_monthly_income', relation: null },
+            { field: 'co_registered_parents_total_assets', relation: null },
+            { field: 'spouse_car_value', relation: null },
+          ],
+        }),
+      ).toBe('배우자 소득·부모 자산·배우자 자동차');
+    });
+
+    it('본인 칸만 비었거나 빠진 칸이 없으면 항목 이름을 쓴다', () => {
+      expect(
+        getConditionName({
+          ...car,
+          missingFields: [{ field: 'applicant_car_value', relation: null }],
+        }),
+      ).toBe('자동차');
+      expect(getConditionName({ ...car, missingFields: [] })).toBe('자동차');
+    });
+
+    it('다른 항목과 이름을 모르는 칸은 그대로 둔다', () => {
+      const missingFields = [{ field: 'spouse_birth_date', relation: null }];
+      expect(getConditionName({ ...car, missingFields })).toBe('자동차');
+      expect(
+        getConditionName({
+          itemCode: 'AGE',
+          subjectLabel: '만 나이',
+          comparison: null,
+          missingFields: [{ field: 'spouse_car_value', relation: null }],
+        }),
+      ).toBe('나이');
+    });
+
+    it('사유 문구도 대상을 쓴다', () => {
+      expect(getMissingFieldsPhrase([{ field: 'spouse_car_value', relation: null }])).toBe(
+        '배우자 자동차를 입력하면',
+      );
+      expect(getMissingFieldsPhrase([{ field: 'total_assets', relation: 'PARENT' }])).toBe(
+        '부모 자산을 입력하면',
+      );
+    });
+  });
+
+  describe('물을 질문이 없는 입력 필요 줄', () => {
+    const condition = {
+      result: 'NEEDS_INPUT',
+      missingFields: [{ field: 'spouse_car_value', relation: null }],
+      linkAction: { type: 'INPUT', questionIds: [] },
+    } as unknown as EligibilityCondition;
+    const withQuestion = {
+      ...condition,
+      linkAction: { type: 'INPUT', questionIds: ['Q22-7p'] },
+    } as EligibilityCondition;
+
+    it('「미확인」 배지와 입력을 요구하지 않는 사유를 쓴다', () => {
+      expect(getConditionBadge(condition)).toEqual({ label: '미확인', tone: 'neutral' });
+      expect(getConditionReason(condition)).toBe('앱에서 따로 묻지 않는 정보예요.');
+    });
+
+    it('질문이 있으면 입력 문구를 쓰고, 다른 결과의 배지는 그대로다', () => {
+      expect(getConditionReason(withQuestion)).toBe('배우자 자동차를 입력하면 확인할 수 있어요.');
+      expect(
+        getConditionBadge({ ...condition, result: 'NOT_APPLICABLE' } as EligibilityCondition).label,
+      ).toBe('해당 없음');
+    });
   });
 
   it('상한을 넘으면 기준·내 정보·차이를 함께 보인다', () => {

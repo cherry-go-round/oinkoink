@@ -7,7 +7,7 @@ import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import {
-  CONDITION_BADGES,
+  getConditionBadge,
   getComparisonText,
   getConditionName,
   getRankStepCopy,
@@ -89,10 +89,7 @@ export function RankStep({
                     condition.result === 'MET' && userText ? (
                       <Text style={styles.value}>{userText}</Text>
                     ) : (
-                      <Badge
-                        label={CONDITION_BADGES[condition.result].label}
-                        tone={CONDITION_BADGES[condition.result].tone}
-                      />
+                      <Badge {...getConditionBadge(condition)} />
                     )
                   }
                   details={

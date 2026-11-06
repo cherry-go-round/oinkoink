@@ -7,7 +7,7 @@ import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import {
-  CONDITION_BADGES,
+  getConditionBadge,
   getConditionName,
   getEligibilityStepCopy,
   hasInputQuestions,
@@ -80,12 +80,7 @@ export function EligibilityStep({
                 key={condition.conditionId}
                 name={getConditionName(condition)}
                 isMuted={condition.result === 'NOT_APPLICABLE'}
-                trailing={
-                  <Badge
-                    label={CONDITION_BADGES[condition.result].label}
-                    tone={CONDITION_BADGES[condition.result].tone}
-                  />
-                }
+                trailing={<Badge {...getConditionBadge(condition)} />}
                 details={
                   <ConditionDetails condition={condition} onEvidencePress={onEvidencePress} />
                 }

@@ -112,7 +112,21 @@ export function getAutoTransferText(track: AnalysisTrack, tracks: AnalysisTrack[
 const FIELD_LABELS: Record<string, string> = {
   study_work_status: '학업 상태',
   monthly_income: '소득',
+  applicant_monthly_income: '소득',
+  spouse_monthly_income: '배우자 소득',
+  co_registered_parents_monthly_income: '부모 소득',
+  co_registered_members_monthly_income: '세대원 소득',
   total_asset: '자산',
+  total_assets: '자산',
+  applicant_total_assets: '자산',
+  spouse_total_assets: '배우자 자산',
+  co_registered_parents_total_assets: '부모 자산',
+  co_registered_members_total_assets: '세대원 자산',
+  car_value: '자동차',
+  applicant_car_value: '자동차',
+  spouse_car_value: '배우자 자동차',
+  co_registered_parents_car_value: '부모 자동차',
+  co_registered_members_car_value: '세대원 자동차',
   birth_date: '나이',
   age: '나이',
   residence_move_in_date: '현재 거주지 전입일',
@@ -161,17 +175,50 @@ const RELATION_LABELS: Record<string, string> = {
   OTHER: '가족',
 };
 
+// 사람마다 값을 받는 항목. 가족 칸이 비면 본인 정보를 다시 묻는 것처럼 보여 대상을 줄 이름에 쓴다.
+const PERSON_VALUE_ITEM_CODES = ['INCOME', 'ASSET', 'CAR', 'INCOME_ASSET'];
+// 배우자·같은 등본 가족은 관계 없이 본인 칸 이름으로 온다.
+const FAMILY_FIELD_PREFIXES = ['spouse_', 'co_registered_'];
+
 interface NamedCondition {
   itemCode?: string | null;
   subjectLabel: string;
   comparison: Comparison | null;
+  missingFields?: MissingField[];
 }
 
-/** 조건 이름. 항목 코드 → 비교 칸 → 원문 대상 순서로 고른다. OTHER_…는 '기타 ' + 원문 대상. */
+function isFamilyField({ field, relation }: MissingField): boolean {
+  return (
+    (Boolean(relation) && relation !== 'SELF') ||
+    FAMILY_FIELD_PREFIXES.some((prefix) => field.startsWith(prefix))
+  );
+}
+
+// 빠진 칸의 화면 이름. 모르는 칸은 '필요한 정보'로 쓴다.
+function listMissingFieldNames(missingFields: MissingField[]): string[] {
+  const names = missingFields.map((missing) => {
+    const fieldLabel = FIELD_LABELS[missing.field] ?? '필요한 정보';
+    const relationLabel =
+      missing.relation && missing.relation !== 'SELF' ? RELATION_LABELS[missing.relation] : null;
+    return relationLabel ? `${relationLabel} ${fieldLabel}` : fieldLabel;
+  });
+  return [...new Set(names)];
+}
+
+/**
+ * 조건 이름. 항목 코드 → 비교 칸 → 원문 대상 순서로 고른다. OTHER_…는 '기타 ' + 원문 대상.
+ * 소득·자산·자동차 줄에 가족 칸이 비었으면 '배우자 자동차'처럼 빠진 칸 이름을 쓴다.
+ */
 export function getConditionName(condition: NamedCondition): string {
-  const { itemCode, comparison, subjectLabel } = condition;
+  const { itemCode, comparison, subjectLabel, missingFields = [] } = condition;
   if (itemCode?.startsWith('OTHER_')) {
     return `기타 ${subjectLabel}`;
+  }
+  const familyFields = missingFields.filter(
+    (missing) => isFamilyField(missing) && FIELD_LABELS[missing.field],
+  );
+  if (itemCode && PERSON_VALUE_ITEM_CODES.includes(itemCode) && familyFields.length > 0) {
+    return listMissingFieldNames(familyFields).join('·');
   }
   const itemLabel = itemCode ? ITEM_CODE_LABELS[itemCode] : undefined;
   const fieldLabel = comparison ? FIELD_LABELS[comparison.field] : undefined;
@@ -219,15 +266,9 @@ function getGapText(comparison: Comparison): string | null {
 
 /** 빠진 정보 문장. '부모 소득을 입력하면' — 모르는 칸은 '필요한 정보'로 쓴다. */
 export function getMissingFieldsPhrase(missingFields: MissingField[]): string {
-  const names = missingFields.map((missing) => {
-    const fieldLabel = FIELD_LABELS[missing.field] ?? '필요한 정보';
-    const relationLabel =
-      missing.relation && missing.relation !== 'SELF' ? RELATION_LABELS[missing.relation] : null;
-    return relationLabel ? `${relationLabel} ${fieldLabel}` : fieldLabel;
-  });
-  const unique = [...new Set(names)];
-  const last = unique[unique.length - 1] ?? '필요한 정보';
-  return `${unique.join('·')}${hasFinalConsonant(last) ? '을' : '를'} 입력하면`;
+  const names = listMissingFieldNames(missingFields);
+  const last = names[names.length - 1] ?? '필요한 정보';
+  return `${names.join('·')}${hasFinalConsonant(last) ? '을' : '를'} 입력하면`;
 }
 
 // 받침이 있으면 '으로', 없거나 ㄹ 받침이면 '로'
@@ -252,7 +293,9 @@ export function getConditionReason(condition: EligibilityCondition): string | nu
         '공고 문장을 자동으로 정리하지 못했어요. 원문을 직접 확인해 주세요.'
       );
     case 'NEEDS_INPUT':
-      return `${getMissingFieldsPhrase(condition.missingFields)} 확인할 수 있어요.`;
+      return hasInputQuestions(condition.linkAction)
+        ? `${getMissingFieldsPhrase(condition.missingFields)} 확인할 수 있어요.`
+        : '앱에서 따로 묻지 않는 정보예요.';
     case 'NOT_APPLICABLE':
       return '이 유형에는 적용되지 않아요.';
     default:
@@ -260,7 +303,7 @@ export function getConditionReason(condition: EligibilityCondition): string | nu
   }
 }
 
-/** 추가 질문으로 이어지는 줄인지. 질문이 없어 `questionIds`가 비면 [입력하기] 없이 「정보 필요」로 둔다. */
+/** 추가 질문으로 이어지는 줄인지. 질문이 없어 `questionIds`가 비면 [입력하기] 없이 「미확인」으로 둔다. */
 export function hasInputQuestions(linkAction: LinkAction | null): boolean {
   return linkAction?.type === 'INPUT' && linkAction.questionIds.length > 0;
 }
@@ -276,6 +319,16 @@ export const CONDITION_BADGES: Record<
   NOT_APPLICABLE: { label: '해당 없음', tone: 'neutral' },
   MET: { label: '충족', tone: 'success' },
 };
+
+/** 조건 줄의 배지. 입력 필요인데 물을 질문이 없으면 입력할 곳이 없어 「미확인」으로 쓴다. */
+export function getConditionBadge(
+  condition: EligibilityCondition,
+): (typeof CONDITION_BADGES)[ConditionResult] {
+  if (condition.result === 'NEEDS_INPUT' && !hasInputQuestions(condition.linkAction)) {
+    return { label: '미확인', tone: 'neutral' };
+  }
+  return CONDITION_BADGES[condition.result];
+}
 
 export type StepState = 'done' | 'need' | 'fail' | 'off';
 
