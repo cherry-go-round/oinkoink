@@ -50,11 +50,11 @@
 | --- | --- |
 | `./gradlew build` (`backend/`, 1차) | 실패. `OpenApiDocumentationTest`의 전체 경로 수 기대값이 48인데 47이 됐다. A12 삭제로 생긴 차이라 기대값과 주석을 고쳤다 |
 | `./gradlew build` (2차) | 성공. Checkstyle·NullAway 컴파일·테스트 포함. 테스트 1062개, 실패·오류·건너뜀 0 |
-| rebase 후 `./gradlew build` 재실행 | 성공. 테스트 1062개, 실패·오류·건너뜀 0 |
+| rebase 후 `./gradlew build` 재실행 | 두 번 모두 성공. 마지막 실행(기준 1c0ed39)은 테스트 1073개, 실패·오류·건너뜀 0. 늘어난 테스트는 develop에서 들어왔다 |
 | 남은 참조 검색(`filter-options`·`findFilterChoices`·`NoticeFilterChoices`·`findFilterOptions`, `backend/src`·`docs/api`) | 삭제를 확인하는 테스트 2곳과 명세의 삭제 기록 2줄만 남음 |
 
 - 생략·실행 불가 항목과 이유: 실서버 배포 후 응답은 확인하지 못했다. 배포는 머지 뒤에 이뤄진다.
-- 최신 기준 브랜치 반영 여부: 1·2차 검사는 `origin/develop` 9a295fc 기준이다. 커밋 뒤 `origin/develop` fe4f7e6에 rebase했고 충돌은 없었다. rebase 뒤 전체 검사를 다시 돌렸다.
+- 최신 기준 브랜치 반영 여부: 1·2차 검사는 `origin/develop` 9a295fc 기준이다. 커밋 뒤 develop이 계속 앞서가 `origin/develop`에 세 번 rebase했다(fe4f7e6, 1c0ed39, c50f771). 1c0ed39 rebase에서 `docs/api/notice-analysis-api.md`의 변경 이력이 -493 항목과 같은 자리에 추가돼 충돌했고, 두 항목을 모두 남겼다. fe4f7e6과 1c0ed39 뒤에는 전체 검사를 다시 돌렸다. c50f771은 FE 파일과 문서만 바뀌어 BE 검사를 다시 돌리지 않았다.
 
 ## 5. 남은 것·위험
 
