@@ -15,11 +15,14 @@ import { requestKakaoAuthorizationCode } from '../kakaoAuthorization';
 import { DEFAULT_MOCK_LOGIN_SCENARIO, type MockLoginScenarioKey } from '../mocks';
 
 // Figma v3 `H0 시작 · v3`(`1326:5431`). 로고 이미지는 글자 둘레 여백을 잘라 낸 640×169이다.
-// 여백이 있던 원본(887×296)을 180px로 그렸을 때와 글자 크기가 같도록 130px로 둔다.
+// Figma의 로고 박스 180×60은 여백 있는 원본(887×296) 기준이라, 여백을 자른 이미지에서는 130px가 같은 글자 크기다.
 const LOGO_WIDTH = 130;
 const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 169) / 640);
 const BRAND_TOP_INSET = 150;
-const DIVIDER_TOP_GAP = 72;
+// 한 줄 소개와 로고 사이. 로고 여백을 잘라 내기 전 시안과 같은 거리(약 17px)가 되게 둔다.
+const TAGLINE_LOGO_GAP = 16;
+// 로고 이미지가 낮아진 만큼(60→34px) 더해 구분선 자리를 시안과 같게 둔다.
+const DIVIDER_TOP_GAP = 94;
 const BUTTON_ICON_SIZE = 18;
 
 /**
@@ -125,7 +128,7 @@ const styles = StyleSheet.create({
   },
   brand: {
     alignItems: 'center',
-    gap: spacing[8],
+    gap: TAGLINE_LOGO_GAP,
     paddingTop: BRAND_TOP_INSET,
   },
   tagline: {

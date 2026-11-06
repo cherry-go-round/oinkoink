@@ -13,7 +13,7 @@ import { colors } from '@/theme/colors';
 import { textStyles } from '@/theme/typography';
 
 // Figma `S0 스플래시 · v3`(`1326:5426`). 로고 이미지는 글자 둘레 여백을 잘라 낸 640×169이다.
-// 여백이 있던 원본(887×296)을 210px로 그렸을 때와 글자 크기가 같도록 152px로 둔다(-467).
+// Figma의 로고 박스 210px은 여백 있는 원본(887×296) 기준이라, 여백을 자른 이미지에서는 152px가 같은 글자 크기다(-467).
 const LOGO_WIDTH = 152;
 const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 169) / 640);
 const TAGLINE_GAP = 8;
