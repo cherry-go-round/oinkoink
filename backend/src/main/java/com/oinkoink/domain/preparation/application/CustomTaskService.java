@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
 import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
+import com.oinkoink.domain.preparation.application.dto.response.CustomTask;
+import com.oinkoink.domain.preparation.application.exception.CustomTaskNotFoundException;
 import com.oinkoink.domain.preparation.domain.CustomTaskInput;
 import com.oinkoink.domain.preparation.infrastructure.CustomTaskRepository;
 

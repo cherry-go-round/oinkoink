@@ -6,34 +6,29 @@ import java.time.format.DateTimeParseException;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.preparation.application.PreparationScheduleResponse;
 import com.oinkoink.domain.preparation.application.PreparationScheduleService;
+import com.oinkoink.domain.preparation.application.dto.response.PreparationScheduleResponse;
+import com.oinkoink.domain.preparation.presentation.api.PreparationScheduleApi;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.response.ApiResponse;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-
+/**
+ * 내 신청 일정 달력의 실행. HTTP 계약과 문서는 {@link PreparationScheduleApi}에서 관리한다.
+ */
 @RestController
-public class PreparationScheduleController {
+public class PreparationScheduleController implements PreparationScheduleApi {
     private final PreparationScheduleService service;
 
     public PreparationScheduleController(PreparationScheduleService service) {
         this.service = service;
     }
 
-    @GetMapping("/api/me/preparation/schedules")
-    @Operation(summary = "내 신청 일정 달력", description = "month(YYYY-MM) 또는 date(YYYY-MM-DD) 중 하나를 지정한다.")
-    public ApiResponse<PreparationScheduleResponse> findSchedules(
-        @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
-        @RequestParam(required = false) @Nullable String month,
-        @RequestParam(required = false) @Nullable String date) {
+    @Override
+    public ApiResponse<PreparationScheduleResponse> findSchedules(Long memberId, @Nullable String month,
+        @Nullable String date) {
         if ((month == null) == (date == null)) {
             throw new IllegalArgumentException("month 또는 date 중 하나를 지정해 주세요.");
         }

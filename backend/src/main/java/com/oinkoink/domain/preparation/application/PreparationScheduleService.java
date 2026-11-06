@@ -9,7 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
 import com.oinkoink.domain.notice.application.NoticeQuery;
-import com.oinkoink.domain.preparation.application.PreparationScheduleResponse.Event;
+import com.oinkoink.domain.preparation.application.dto.response.PreparationScheduleResponse;
+import com.oinkoink.domain.preparation.application.dto.response.PreparationScheduleResponse.Event;
 import com.oinkoink.domain.preparation.domain.SchedulePoint;
 
 @Service

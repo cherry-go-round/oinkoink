@@ -19,8 +19,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.preparation.application.PreparationScheduleResponse;
 import com.oinkoink.domain.preparation.application.PreparationScheduleService;
+import com.oinkoink.domain.preparation.application.dto.response.PreparationScheduleResponse;
 import com.oinkoink.domain.preparation.presentation.PreparationScheduleController;
 
 @WebMvcTest(PreparationScheduleController.class)
