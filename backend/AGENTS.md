@@ -31,6 +31,29 @@ com/oinkoink/
 
 실제 모듈·주요 클래스와 구현 여부는 [도메인 구조](src/main/java/com/oinkoink/domain/README.md), 업무 용어는 [용어사전](../docs/용어사전.md), 모델 구성은 [애그리거트 구조](docs/애그리거트구조.mmd)를 참고한다. 클래스 목록을 이 파일에 중복하지 않는다.
 
+### 계층 안의 하위 패키지
+
+`presentation`과 `application`은 아래 하위 패키지로 나눈다. [패키지 배치 테스트](src/test/java/com/oinkoink/architecture/PackagePlacementRulesTest.java)가 검사한다.
+
+| 위치 | 두는 것 |
+| --- | --- |
+| `presentation/` | Controller, 예외 핸들러 |
+| `presentation/api/` | `*Api`(HTTP 계약과 OpenAPI 문서), `*Examples` |
+| `presentation/dto/` | 요청 DTO(`*Request`) |
+| `application/` | 서비스, 조립 클래스, 조회 계약(`*QueryRepository` interface) |
+| `application/dto/request/` | 서비스 입력(`*ServiceRequest`) |
+| `application/dto/response/` | 사용 사례 결과 DTO(`*Response`) |
+| `application/exception/` | 업무 예외 |
+
+- 요청 DTO는 서비스에 넘기지 않는다. 값이 적으면 Controller가 꺼내 넘기고, 많으면 요청 DTO의 `toServiceRequest()`가 `*ServiceRequest`를 만들어 넘긴다. 중첩 타입도 함께 바꾼다. 근거는 [ADR 0014](docs/adr/0014-request-dto-in-presentation.md)이다.
+- `presentation`에 응답 타입을 두지 않는다. 서비스가 돌려준 `*Response`가 응답 본문이고 Controller는 `ApiResponse`로 감싸기만 한다. `application/dto/response`에는 Jackson 애너테이션을 허용한다. 근거는 [ADR 0016](docs/adr/0016-response-dto-in-application.md)다.
+- OpenAPI 애너테이션은 `presentation/api`와 `presentation/dto`에서만 쓴다. Controller와 예외 핸들러, `presentation` 밖의 계층에는 달지 않는다.
+- `@ResponseStatus`를 쓰지 않는다. 200이 아닌 응답은 `ResponseEntity`로 지정한다.
+- DB를 읽기만 하는 조회 객체는 `*QueryRepository`로 부른다. `application` 루트에 interface를 두고 `infrastructure`가 구현한다. 저장용 Repository는 대상이 아니다. 근거는 [ADR 0015](docs/adr/0015-query-repository-with-jdbc.md)다.
+- 타입 이름의 접미사와 화면 이름 규칙은 [네이밍 문서](../docs/conventions/backend/function-naming.md#7-타입-이름과-화면-이름)를 따른다.
+
+아직 옮기지 않은 모듈에서도 새 코드는 이 표를 따른다. 테스트는 적용 모듈 목록에 든 모듈만 검사하며, 목록은 S15P31A303-436이 끝나면 없앤다.
+
 ## 의존과 계약
 
 아래 네 가지 금지 규칙은 [의존 규칙 테스트](src/test/java/com/oinkoink/architecture/DependencyRulesTest.java)가 검사한다. 여기에 걸리지 않는 참조는 허용한다. 모듈 순서는 [애그리거트 구조](docs/애그리거트구조.mmd)의 참조 방향을 따른다.
@@ -48,7 +71,7 @@ com/oinkoink/
 
 - 업무 규칙은 domain에 두고 application은 흐름을 조율한다. JSON 변환·재시도·DB 매핑은 infrastructure에 둔다.
 - 공개 API의 URL·상태 코드·JSON 필드, 외부 API 계약 DTO의 이름·필드·반환 계약을 패키지 정리 때문에 바꾸지 않는다. 외부 계약 DTO를 공용 업무 Entity로 사용하지 않는다.
-- 현재 JPA Entity의 매핑 애너테이션은 허용한다. 순수 모델과 영속 모델의 분리는 별도 범위로 다루며 계층을 채우기 위한 모델·인터페이스를 만들지 않는다.
+- 현재 JPA Entity의 매핑 애너테이션은 허용한다. 순수 모델과 영속 모델의 분리는 별도 범위로 다루며 계층을 채우기 위한 모델·인터페이스를 만들지 않는다. 조회 계약(`*QueryRepository`)의 interface는 예외다.
 - 판정 모듈을 변경할 때는 [모듈 README의 호환성 규칙](src/main/java/com/oinkoink/domain/judgment/README.md#기존-계약의-호환성)을 읽고 따른다.
 
 ## 설정·공통 코드

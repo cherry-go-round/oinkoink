@@ -159,6 +159,28 @@ public interface ReportExportService {
 
 작업 접수와 실제 완료가 다른 경우에는 반환 타입과 Javadoc으로 완료 시점을 명시한다.
 
+## 7. 타입 이름과 화면 이름
+
+타입 이름의 접미사는 역할과 위치를 함께 나타낸다. 이 절은 Spring Data·Google·Azure 지침에서 온 것이 아니라 이 저장소의 적용 규칙이다. 위치와 근거는 [백엔드 지침의 하위 패키지 표](../../../backend/AGENTS.md#계층-안의-하위-패키지)를 따른다.
+
+| 접미사 | 뜻 | 위치 |
+| --- | --- | --- |
+| `*Request` | HTTP 요청 DTO | `presentation/dto` |
+| `*ServiceRequest` | 서비스 입력. 요청 DTO의 `toServiceRequest()`가 만든다 | `application/dto/request` |
+| `*Response` | 사용 사례 결과 DTO. 그대로 응답 본문이 된다 | `application/dto/response` |
+| `*QueryRepository` | DB를 읽기만 하는 조회 객체 | interface는 `application` 루트, 구현은 `infrastructure` |
+| `*Repository` | 저장용 Repository | `infrastructure` |
+| `*QueryService` | 조회 서비스. 한 업무의 조회와 변경 서비스를 나눌 때 조회 쪽에만 붙인다 | `application` 루트 |
+| `*Api` | HTTP 계약과 OpenAPI 문서를 담은 interface | `presentation/api` |
+| `*Examples` | OpenAPI 예시 문자열 상수 | `presentation/api` |
+
+- `application`에서 `Request`로 끝나는 타입은 모두 `ServiceRequest`로 끝난다. HTTP 요청 DTO와 이름으로 구분한다.
+- `presentation`에는 `Response`로 끝나는 타입을 두지 않는다.
+- 조회 계약의 구현은 기존처럼 `Jdbc`를 앞에 붙인다: `NoticeQueryRepository`의 구현은 `JdbcNoticeQueryRepository`.
+- 조회와 변경을 나누지 않은 서비스는 `*Service`로 둔다. 조회만 하는 서비스라도 짝이 되는 변경 서비스가 없으면 `*QueryService`로 바꾸지 않는다.
+
+`presentation` 밖(`application`·`domain`·`infrastructure`)의 타입과 메서드 이름에는 화면 이름(Home 등)을 쓰지 않는다. 어느 화면이 쓰는지가 아니라 하는 일로 이름을 짓는다. 예를 들어 홈 화면에 보여 줄 공고 건수를 세는 서비스라면 이름에 홈이 아니라 공고 건수를 쓴다. 화면이 바뀌거나 다른 화면이 같은 기능을 쓰면 이름이 틀리게 되기 때문이다. Controller와 `*Api`는 화면 단위로 나눌 수 있으므로 화면 이름을 써도 된다. 이 규칙은 테스트로 검사하지 않는다.
+
 ## 참고 및 적용 기준
 
 **우선순위:** Spring Data의 실제 메서드·쿼리 문법·반환 계약을 우선한다. Google·Azure 지침은 충돌하지 않는 이름·동작 원칙에 사용한다. Service의 필수 조회 구분 등 애플리케이션 선택은 Spring Data의 강제 규칙과 구분한다.
