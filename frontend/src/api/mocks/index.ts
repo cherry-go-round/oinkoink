@@ -102,10 +102,10 @@ const MOCK_ROUTES: MockRoute[] = [
   },
   { method: 'POST', pattern: '/auth/login', data: mockLoginScenarios.member.response },
   { method: 'POST', pattern: '/auth/signup', data: mockTokens },
-  // 아이디 가입·중복 확인(-467). BE 계약 공유 전 가정 경로다. qx001·qx15은 이미 쓰는 아이디로 응답한다.
+  // 아이디 가입·중복 확인(-467, BE -470). qx001·qx15은 이미 쓰는 아이디로 응답한다.
   {
     method: 'POST',
-    pattern: '/auth/signup/password',
+    pattern: '/auth/register',
     data: (_params: Record<string, string>, body: unknown) =>
       signupMockWithPassword(body as PasswordSignupRequest),
   },

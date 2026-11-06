@@ -48,13 +48,13 @@ export function signup(request: SignupRequest): Promise<TokenResponse> {
 
 /**
  * 아이디·비밀번호로 가입한다(-467). 아이디 중복 409, 형식 오류 400, 필수 약관 미동의 400.
- * 경로는 BE 상세 계약 공유 전 가정값이다.
+ * 경로는 BE -470의 `POST /api/auth/register`다.
  */
 export function signupWithPassword(request: PasswordSignupRequest): Promise<TokenResponse> {
-  return requestApi<TokenResponse>('POST', '/auth/signup/password', { body: request });
+  return requestApi<TokenResponse>('POST', '/auth/register', { body: request });
 }
 
-/** 아이디를 쓸 수 있는지(중복이 아닌지) 확인한다(-467). BE가 예시로 준 경로다. */
+/** 아이디를 쓸 수 있는지(중복이 아닌지) 확인한다(-467). 경로는 BE -470의 `GET /api/auth/login-id/available`다. */
 export async function getLoginIdAvailability(loginId: string): Promise<boolean> {
   const response = await requestApi<LoginIdAvailabilityResponse>(
     'GET',
