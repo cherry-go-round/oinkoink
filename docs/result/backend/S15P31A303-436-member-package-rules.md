@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: [S15P31A303-436](https://ssafy.atlassian.net/browse/S15P31A303-436)
-- 브랜치: `refactor/S15P31A303-436-member-package-rules` (!271의 끝 커밋 5616ce9에서 분리)
+- 브랜치: `refactor/S15P31A303-436-member-package-rules` (!271의 끝 커밋 5616ce9에서 분리, 커밋 뒤 `origin/develop` 56c3bfb 위로 rebase)
 - 계획서: [docs/plan/backend/S15P31A303-436-member-package-rules.md](../../plan/backend/S15P31A303-436-member-package-rules.md)
 - 한 줄 요약: `member` 모듈의 요청 DTO를 `presentation`으로 옮기고 서비스가 값이나 서비스 입력을 받게 바꿨다. 예외와 `*Api`도 하위 패키지로 옮기고 검사의 적용 모듈에 `member`를 넣었다. OpenAPI 문서와 JSON 응답은 그대로다.
 
@@ -81,11 +81,12 @@ member/
 
 ## 4. 검증 결과
 
-모두 5616ce9 위의 작업 트리에서 실행했다.
+첫 행만 rebase 뒤(`origin/develop` 56c3bfb 위)에 실행했다. 나머지는 rebase 전 5616ce9 위의 작업 트리에서 실행했고 rebase 뒤에 다시 하지 않았다.
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `./gradlew build` | 성공(2분 19초). 테스트 108개 묶음 1,089건 중 실패·오류·건너뜀 0건. Checkstyle `main`·`test` 위반 0건 |
+| rebase 뒤 `./gradlew build` | 성공(2분 15초). 테스트 112개 묶음 1,119건 중 실패·오류·건너뜀 0건. Checkstyle `main`·`test` 위반 0건. `PackagePlacementRulesTest` 11건, `DependencyRulesTest` 5건, `OpenApiDocumentationTest` 3건이 여기에 들어 있다 |
+| rebase 전 `./gradlew build` | 성공(2분 19초). 테스트 108개 묶음 1,089건 중 실패·오류·건너뜀 0건. Checkstyle `main`·`test` 위반 0건 |
 | `PackagePlacementRulesTest`(`APPLIED_MODULES`가 `preparation`, `notice`, `member`) | 11건 통과. 옮기기 전에는 P3 12건, P4 9건, P7 4건, P8 227건으로 실패했다 |
 | `DependencyRulesTest` | 5건 통과. `backend/config/archunit/`에 변경이 없다 |
 | `member` 테스트 18개 묶음 | 124건 통과 |
@@ -96,13 +97,14 @@ member/
 
 - 테스트 단언: 값은 고치지 않았다. 서비스 호출 20곳에서 `new …Request(인자)`를 인자만 남기도록 바꿨고, 스텁 9곳의 인자 수를 맞췄다.
 - 생략·실행 불가 항목과 이유: 없음.
-- 최신 기준 브랜치 반영 여부: **아직 반영하지 않았다.** `origin/develop`은 ce54768(!271 머지)로 1커밋 앞에 있다. 그 커밋은 이 브랜치의 기준인 5616ce9를 합친 머지 커밋이다. 미커밋 변경이 있어 rebase하지 않았다. 커밋 뒤 rebase하고, `backend/` 내용이 달라지면 빌드를 다시 실행한다.
+- 최신 기준 브랜치 반영 여부: **반영했다.** 커밋 네 개를 만든 뒤 `origin/develop` 56c3bfb 위로 rebase했고 충돌은 없었다. 그사이 develop에 !271(notice)과 S15P31A303-253(서류 확인 상태)이 머지됐다. S15P31A303-253이 `preparation`에 파일 23개를 더해 `backend/` 내용이 달라졌으므로 빌드를 다시 실행했다. 새 파일들은 하위 패키지 규칙을 따르고 있어 배치 검사가 그대로 통과했다.
+- rebase 뒤에 다시 하지 않은 확인: `/v3/api-docs` 전후 비교, 옮긴 파일 대조, 테스트 수 비교. S15P31A303-253은 `member`를 고치지 않았고 이 작업은 `member` 밖의 API를 건드리지 않아 다시 하지 않았다.
 
 ## 5. 남은 것·위험
 
-- 미충족 완료 기준: 이 MR의 기준은 rebase 전 기준으로 모두 충족했다. 티켓 전체로는 두 모듈(`housingapplication`, `judgment`) 적용, `HomeApplications*` 이름 변경, 적용 모듈 목록 제거, MR 두 개가 남아 있다.
+- 미충족 완료 기준: 이 MR의 기준은 모두 충족했다. 티켓 전체로는 두 모듈(`housingapplication`, `judgment`) 적용, `HomeApplications*` 이름 변경, 적용 모듈 목록 제거, MR 두 개가 남아 있다.
 - 남은 작업·위험:
   - !270(S15P31A303-242)이 `judgment`의 `MemberProfileSnapshotReader`를 고치고 있다. 이 MR은 같은 파일의 `MemberProfileQuery` import와 타입 이름을 바꿨다. 나중에 머지되는 쪽이 충돌을 풀어야 한다.
   - "값이 네 개 이하이면 꺼내 넘긴다"는 이 MR에서 잡은 기준이고 규칙 문서에는 숫자가 없다.
   - `housingapplication`에는 application에 요청 DTO 2개(`LinkedApplicationRequest`, `ManualApplicationRequest`)가 있고, 서비스가 구현하는 `MultipleApplicationNoticeQuery`가 있다. 그 MR의 계획서에서 정해야 한다.
-- 전달 상태: 커밋하지 않았다. 커밋·push·MR 모두 승인이 필요하다.
+- 전달 상태: 커밋 네 개를 만들고 rebase했다. 사용자 지시로 push와 MR 생성을 이어서 한다. 머지는 사람이 한다.
