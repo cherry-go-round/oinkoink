@@ -37,6 +37,7 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 401-v2: 분리 배우자 세대원까지 넣는 세대구성원 정의는 CONFIRMED(엔진이 분리 배우자를 확인 필요로),
     선정 순서·머리말이 되풀이한 순위·무주택은 규칙으로 만들지 않음(든든 2순위에 혼인 7년이 빠짐, 김제 B01).
 401-v3: 부모 수급에 같은 등본·30세 미만 조건이 붙으면 칸을 조합(제주 청년매입 1순위가 미등록이었음).
+494-v1: 취업준비생 갈래에 is_job_seeker == true(정선 B10-02, 후처리 ⑪도 같은 일을 한다).
 """
 
 import json
@@ -62,7 +63,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "401-v3"
+PROMPT_VERSION = "494-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -149,6 +150,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   기준일을 정한 문장이 다른 행·항목의 조건까지 묶으면(예: "신청일 현재 … 아래 유형 중 어느 하나에 해당하는 자") 그 조건으로 만든 규칙도 같은 기준일을 쓰고, 그 문장 조항 id 를 근거에 넣습니다.
   공고일은 이 묶음과 참조 어디에도 기준일이 없을 때만 씁니다.
 - 청년·신혼부부 같은 신청자 유형은 컬럼이 아닙니다. 유형 요건도 생년월일·혼인일 같은 사실 컬럼으로 씁니다.
+  취업준비생 요건(졸업·중퇴 후 기간, 최종 학교 유형)을 쓰는 갈래에는 is_job_seeker == true 를 함께 둡니다. graduation_date·last_school_type 은 취업준비생에게만 묻는 칸입니다.
   혼인 중은 is_married_or_engaged == true 그리고 is_engaged == false, 예비신혼부부는 is_engaged == true, 미혼은 is_married_or_engaged == false 입니다. 한부모는 is_single_parent 입니다.
 - 본인 값은 applicant_monthly_income·applicant_total_assets·applicant_car_value 처럼 사용자 컬럼으로 씁니다. 배우자 칸 하나만 보면 spouse_ 컬럼, 부모 묶음 값이면 parents_ 컬럼입니다. 세대범위의 사람별 값은 세대원 컬럼입니다.
   세대 전체나 여러 사람의 무주택·소득·자산·자동차 조건은 항상 세대범위로 씁니다(전원 무주택은 quantify, 합산은 agg). 본인만 보는 조건에만 본인 컬럼을 씁니다. 태아는 세대범위 CHILD 의 is_fetus 입니다.

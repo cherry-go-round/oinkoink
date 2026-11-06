@@ -777,10 +777,13 @@ class _Caller:
             raise _GMSError("APITimeoutError", None, retryable=True, resend=False) from None
         except anthropic.APIConnectionError as error:
             raise _GMSError(type(error).__name__, None, retryable=True) from None
-        except (ValidationError, json.JSONDecodeError):
-            # 출력이 형식에 맞지 않음(잘린 JSON 등). 응답이 없어 이 호출의 사용량은 기록되지 않는다
+        except (ValidationError, json.JSONDecodeError) as error:
+            # 출력이 형식에 맞지 않음(잘린 JSON 등). 응답이 없어 이 호출의 사용량은 기록되지 않는다.
+            # 다시 부르기 전에 원인을 볼 수 있게 예외 종류와 내용 앞부분을 남긴다(494 정선 B14)
             logger.warning(
-                "GMS 출력이 형식에 맞지 않음. 이 호출의 크레딧은 처리 기록에 남지 않는다"
+                "GMS 출력이 형식에 맞지 않음(%s): %s. 이 호출의 크레딧은 처리 기록에 남지 않는다",
+                type(error).__name__,
+                " ".join(str(error).split())[:500],
             )
             return None
 
