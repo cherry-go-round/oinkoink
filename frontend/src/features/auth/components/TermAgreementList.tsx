@@ -18,7 +18,7 @@ interface TermAgreementListProps {
 
 /**
  * 약관 동의 목록(Figma 초안 H2 `94:681`~`94:695`). 전체 동의는 모든 항목과 서로 맞물린다.
- * '보기'는 약관 본문 화면(지금은 준비 중)으로 간다.
+ * '보기'는 약관 본문 화면(TermScreen)으로 간다.
  */
 export function TermAgreementList({
   agreedTermIds,

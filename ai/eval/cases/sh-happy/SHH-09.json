@@ -27,7 +27,8 @@
       "is_married_or_engaged": false,
       "has_co_registered_members": false,
       "welfare_qualifications": [],
-      "registered_disabled_relations": []
+      "registered_disabled_relations": [],
+      "owns_car": false
     },
     "unknown_fields": [],
     "members": [
@@ -56,7 +57,12 @@
     ],
     "history": {
       "state": "NONE"
-    }
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "workplace_sido",
+      "workplace_sigungu"
+    ]
   },
   "expected": {
     "notice": {

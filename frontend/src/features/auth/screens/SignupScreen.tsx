@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,11 +23,14 @@ const CONTENT_TOP_PADDING = 26;
 
 /**
  * H2 회원가입 + 약관 동의(Figma 초안 `94:676`). 필수 약관에 모두 동의해야 가입할 수 있다.
- * - '시작하기'로 왔으면: 동의 → 카카오 로그인 → 신규면 가입, 이미 회원이면 그냥 로그인(동의는 쓰지 않음)
- * - '카카오로 로그인'에서 신규 회원으로 왔으면: 카카오 로그인은 끝났으므로 동의 → 바로 가입
+ * - 시작 화면 '카카오 로그인'에서 신규 회원으로 왔으면: 카카오 로그인은 끝났으므로 동의 → 바로 가입
+ * - 카카오 로그인 없이 열렸으면(웹 주소로 바로 등): 동의 → 카카오 로그인 → 신규면 가입, 이미 회원이면 그냥 로그인
+ * - 아이디 로그인(H1)의 '회원가입'으로 왔으면(`method=id`, -467): 동의 → 아이디 만들기(H3)로 간다
  * 버튼은 카카오 로그인 버튼이 아니라 일반 버튼이다(카카오 가이드는 레이블을 '카카오 로그인'으로만 허용).
  */
 export function SignupScreen() {
+  const { method } = useLocalSearchParams<{ method?: string }>();
+  const isIdSignup = method === 'id';
   const { pendingSignupToken, loginWithKakao, signup, cancelSignup } = useAuth();
   const [agreedTermIds, setAgreedTermIds] = useState<TermId[]>([]);
   // 신규 회원 시나리오가 기본이다. 가입 화면은 대부분 처음 쓰는 사람이 들어온다.
@@ -48,6 +51,10 @@ export function SignupScreen() {
   }
 
   async function handleSubmitPress() {
+    if (isIdSignup) {
+      router.push({ pathname: '/id-signup', params: { agreedTermIds: agreedTermIds.join(',') } });
+      return;
+    }
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
@@ -83,13 +90,17 @@ export function SignupScreen() {
           자격 판정에 필요한 개인정보와 소득·자산 정보를 안전하게 사용해요.
         </Text>
         <TermAgreementList agreedTermIds={agreedTermIds} onAgreedTermIdsChange={setAgreedTermIds} />
-        {isKakaoLoginDone ? null : (
+        {isKakaoLoginDone || isIdSignup ? null : (
           <MockScenarioSwitcher activeScenario={mockScenario} onScenarioChange={setMockScenario} />
         )}
       </ScrollView>
       <View style={styles.bottomCta}>
         {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
-        <Button label="동의하고 가입하기" onPress={handleSubmitPress} isDisabled={!canSubmit} />
+        <Button
+          label={isIdSignup ? '동의하고 다음' : '동의하고 가입하기'}
+          onPress={handleSubmitPress}
+          isDisabled={!canSubmit}
+        />
       </View>
     </SafeAreaView>
   );

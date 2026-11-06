@@ -6,7 +6,9 @@ export default function AuthLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="start" />
+      <Stack.Screen name="login" />
       <Stack.Screen name="signup" />
+      <Stack.Screen name="id-signup" />
       <Stack.Screen name="terms/[termId]" />
     </Stack>
   );

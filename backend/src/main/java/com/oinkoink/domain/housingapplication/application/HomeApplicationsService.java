@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
 import com.oinkoink.domain.housingapplication.application.HomeApplicationsResponse.Item;
-import com.oinkoink.domain.housingapplication.application.HomeApplicationsResponse.MultipleApplicationNotice;
 
 @Service
 public class HomeApplicationsService {
@@ -32,12 +31,12 @@ public class HomeApplicationsService {
     public HomeApplicationsResponse findApplications(long memberId) {
         var records = cards.findActiveCards(memberId);
         Set<Long> ids = records.stream().map(Card::id).collect(Collectors.toSet());
-        Map<Long, MultipleApplicationNotice> warnings = findWarnings(memberId, ids);
+        Map<Long, MultipleApplicationNoticeResponse.Item> warnings = findWarnings(memberId, ids);
         return new HomeApplicationsResponse(OffsetDateTime.now(clock),
             records.stream().map(card -> toItem(memberId, card, warnings.get(card.id()))).toList());
     }
 
-    private Map<Long, MultipleApplicationNotice> findWarnings(long memberId, Set<Long> ids) {
+    private Map<Long, MultipleApplicationNoticeResponse.Item> findWarnings(long memberId, Set<Long> ids) {
         var provider = noticeProvider.getIfAvailable();
         if (provider == null || ids.isEmpty()) {
             return Map.of();
@@ -49,7 +48,7 @@ public class HomeApplicationsService {
         }
     }
 
-    private Item toItem(long memberId, Card card, @Nullable MultipleApplicationNotice warning) {
+    private Item toItem(long memberId, Card card, MultipleApplicationNoticeResponse.@Nullable Item warning) {
         var notice = parts.findNotice(card);
         return new Item(Long.toString(card.id()), card.noticeId(), card.agency(), card.title(),
             notice.corrected(), notice.flow(), card.status(), card.applicantType(),

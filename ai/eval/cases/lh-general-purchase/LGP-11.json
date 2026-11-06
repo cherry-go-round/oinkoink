@@ -53,7 +53,10 @@
     ],
     "history": {
       "state": "NONE"
-    }
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
   },
   "expected": {
     "notice": {

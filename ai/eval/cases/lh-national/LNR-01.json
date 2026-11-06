@@ -40,7 +40,10 @@
     ],
     "history": {
       "state": "NONE"
-    }
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
   },
   "expected": {
     "notice": {
@@ -48,7 +51,7 @@
     },
     "tracks": [
       {
-        "applicant_type": "OTHER",
+        "applicant_type": "GENERAL",
         "supply_class": null,
         "result": "ELIGIBLE",
         "best_rank": null,

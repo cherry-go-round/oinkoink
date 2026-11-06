@@ -98,6 +98,37 @@ sudo gitlab-runner verify
 
 문제가 생기면 `sudo cp /etc/gitlab-runner/config.toml.bak /etc/gitlab-runner/config.toml` 후 다시 재시작한다. 바꾼 뒤 검사 job 2개가 동시에 도는 동안 `free -h`나 Grafana 메모리 그래프로 서버 여유를 확인한다.
 
+### 검사 Runner 캐시 공유
+
+검사용 Runner(`oinkoink-dev-server`)의 job 캐시(Gradle·npm·uv)는 서버 폴더 `/srv/gitlab-runner/cache`에 둔다(S15P31A303-474). 예전처럼 `volumes = ["/cache"]`(이름 없는 볼륨)이면 Runner가 동시 실행 칸마다 캐시 볼륨을 따로 만들어, 앞 job과 같은 칸에서 돌 때만 캐시가 맞았다(S15P31A303-457). 같은 폴더를 쓰면 어느 칸에서 돌아도 같은 캐시를 읽는다.
+
+| | 이름 없는 볼륨 `/cache` | 호스트 폴더 `/srv/gitlab-runner/cache:/cache` |
+| --- | --- | --- |
+| 칸끼리 | 칸마다 따로 | 같은 캐시 |
+| 서버에서 보기·지우기 | `docker volume`으로 찾아야 함 | 폴더로 바로 보임. GitLab의 Clear runner caches도 그대로 된다(키가 바뀜) |
+| 남는 분리 | develop·master(보호 브랜치) 캐시와 MR 캐시는 여전히 나뉜다(GitLab 기본값). MR이 develop 캐시를 바꾸지 못하게 하는 것이라 합치지 않는다 | 같음 |
+
+- 파트마다 캐시 키가 달라(`package-lock.json`·`gradle-wrapper.properties`·`uv.lock`), 같은 파일을 두 job이 동시에 쓰는 경우는 같은 파트의 job 두 개가 동시에 끝날 때뿐이다. 바꾼 뒤 job 로그의 `Restoring cache`·`Saving cache`에 오류가 없는지 본다.
+- 바꾼 직후 첫 job은 새 폴더에 캐시가 없어 한 번 느리다.
+
+새로 설치할 때는 `install-gitlab-runner.sh`가 이 폴더로 등록한다. 이미 등록된 서버에서는 직접 고친다(작업 중인 검사 job이 없을 때).
+
+```bash
+# 1. 폴더 만들기와 백업
+sudo mkdir -p /srv/gitlab-runner/cache
+sudo cp /etc/gitlab-runner/config.toml /etc/gitlab-runner/config.toml.bak
+# 2. name = "oinkoink-dev-server" 블록의 [runners.docker] 아래 volumes를
+#    volumes = ["/srv/gitlab-runner/cache:/cache"] 로 바꾼다 (배포용 Runner 블록은 건드리지 않는다)
+sudo nano /etc/gitlab-runner/config.toml
+# 3. 확인: 검사 Runner 블록에만 바뀐 volumes가 있어야 한다
+sudo grep -nE "name =|volumes" /etc/gitlab-runner/config.toml
+# 4. 재시작·연결 확인
+sudo gitlab-runner restart
+sudo gitlab-runner verify
+```
+
+문제가 생기면 `sudo cp /etc/gitlab-runner/config.toml.bak /etc/gitlab-runner/config.toml` 후 다시 재시작한다. 옛 이름 없는 캐시 볼륨(`runner-...-cache-...`)은 되돌릴 일이 없다고 확인한 뒤 `sudo docker volume ls`로 찾아 지운다.
+
 ### 검사 Runner 이미지 pull 정책
 
 검사용 Runner(`oinkoink-dev-server`)는 `pull_policy = ["if-not-present"]`다. 서버에 같은 이름의 이미지가 있으면 Docker Hub에 확인하지 않고 그대로 쓰고, 없을 때만 받는다(S15P31A303-370).

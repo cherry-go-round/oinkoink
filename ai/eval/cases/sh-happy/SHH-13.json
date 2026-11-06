@@ -28,13 +28,19 @@
       "welfare_qualifications": [
         "LIVELIHOOD"
       ],
-      "registered_disabled_relations": []
+      "registered_disabled_relations": [],
+      "workplace_sido": "서울특별시",
+      "workplace_sigungu": "서울특별시 마포구",
+      "owns_car": false
     },
     "unknown_fields": [],
     "members": [],
     "history": {
       "state": "NONE"
-    }
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
   },
   "expected": {
     "notice": {

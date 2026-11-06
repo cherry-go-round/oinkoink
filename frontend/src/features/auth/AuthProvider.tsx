@@ -24,10 +24,12 @@ export interface AuthContextValue {
   pendingSignupToken: string | null;
   /** 인가 코드로 로그인한다. 신규 회원이면 가입용 토큰을 보관하고 SIGNUP_REQUIRED를 돌려준다 */
   loginWithKakao: (authorizationCode: string) => Promise<LoginStatus>;
-  /** 시연용 테스트 계정의 아이디·비밀번호로 로그인한다. 틀리면 ApiError(LOGIN_FAILED)를 던진다 */
+  /** 아이디·비밀번호로 로그인한다. 틀리면 ApiError(LOGIN_FAILED)를 던진다 */
   loginWithPassword: (loginId: string, password: string) => Promise<void>;
   /** 보관한 가입용 토큰과 동의한 약관으로 가입하고 로그인 상태가 된다 */
   signup: (agreedTermIds: TermId[]) => Promise<void>;
+  /** 아이디·비밀번호와 동의한 약관으로 가입하고 온보딩 대기 상태로 로그인된다(-467) */
+  signupWithPassword: (loginId: string, password: string, agreedTermIds: TermId[]) => Promise<void>;
   /** 가입을 그만두고 보관한 가입용 토큰을 버린다 */
   cancelSignup: () => void;
   finishOnboarding: () => void;
@@ -131,6 +133,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('가입용 토큰이 없어요. 카카오 로그인부터 다시 해 주세요.');
     }
     const tokens = await authApi.signup({ signupToken, agreedTermIds });
+    await completeSignup(tokens);
+  }
+
+  async function signupWithPassword(
+    loginId: string,
+    password: string,
+    agreedTermIds: TermId[],
+  ): Promise<void> {
+    const tokens = await authApi.signupWithPassword({ loginId, password, agreedTermIds });
+    await completeSignup(tokens);
+  }
+
+  // 가입한 회원은 아직 프로필이 없으므로 온보딩부터 한다.
+  async function completeSignup(tokens: TokenResponse): Promise<void> {
     await saveTokens(tokens);
     updatePendingSignupToken(null);
     setIsOnboardingPending(true);
@@ -155,6 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loginWithKakao,
     loginWithPassword,
     signup,
+    signupWithPassword,
     cancelSignup: () => updatePendingSignupToken(null),
     finishOnboarding: () => setIsOnboardingPending(false),
     logout,

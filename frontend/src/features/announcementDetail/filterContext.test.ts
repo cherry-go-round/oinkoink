@@ -74,6 +74,14 @@ describe('먼저 보여 줄 유형', () => {
     expect(findPreferredTrack(tracks, ['STUDENT', 'YOUTH'])?.trackId).toBe('youth');
   });
 
+  test('순위 요약이 null인 유형도 순위 없음으로 보고 고른다', () => {
+    const withNullRank = [
+      { ...track('youth-null', 'YOUTH', 'ELIGIBLE'), rank: null },
+      track('youth-ranked', 'YOUTH', 'ELIGIBLE', 2),
+    ];
+    expect(findPreferredTrack(withNullRank, ['YOUTH'])?.trackId).toBe('youth-ranked');
+  });
+
   test('결과·순위가 같으면 서버가 준 순서다', () => {
     const same = [track('a', 'YOUTH', 'NEEDS_REVIEW'), track('b', 'NEWLYWED', 'NEEDS_REVIEW')];
     expect(findPreferredTrack(same, ['NEWLYWED', 'YOUTH'])?.trackId).toBe('a');

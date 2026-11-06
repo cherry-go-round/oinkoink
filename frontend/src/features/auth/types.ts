@@ -55,6 +55,22 @@ export interface SignupRequest {
   deviceId?: string;
 }
 
+/**
+ * 아이디 가입 요청(-467). 응답은 `TokenResponse`다.
+ * 경로·필드는 BE 상세 계약 공유 전 가정값이다(계획서 열린 질문 1). 계약이 오면 이 파일과 api.ts만 맞춘다.
+ */
+export interface PasswordSignupRequest {
+  loginId: string;
+  password: string;
+  agreedTermIds: TermId[];
+  deviceId?: string;
+}
+
+/** 아이디 중복 확인 응답(-467, 가정값). */
+export interface LoginIdAvailabilityResponse {
+  available: boolean;
+}
+
 /** 가입 화면의 약관 항목. */
 export type TermId = 'service' | 'privacy' | 'sensitive';
 

@@ -15,6 +15,9 @@ GITLAB_URL=https://lab.ssafy.com
 CONCURRENT=3
 # 검사 job 동시 실행 수. 개발 서버와 같은 EC2라 많이 돌리면 서비스가 느려지고, 스왑이 없어 메모리가 바닥나면 서비스 컨테이너가 죽는다 → 2개까지만
 CHECK_LIMIT=2
+# 검사 job 캐시(Gradle·npm·uv)를 두는 서버 폴더. 이름 없는 볼륨(/cache)은 동시 실행 칸마다 따로 생겨
+# 앞 job과 같은 칸에서 돌 때만 캐시가 맞았다 → 칸끼리 같은 폴더를 쓴다(S15P31A303-474, infra/deploy/README.md "검사 Runner 캐시 공유")
+CACHE_DIR=/srv/gitlab-runner/cache
 
 if [[ $EUID -ne 0 ]]; then
   echo "sudo로 실행해 주세요: sudo bash $0" >&2
@@ -54,6 +57,7 @@ else
   # pull policy if-not-present: 기본값 always는 job마다 이미지가 바뀌었는지 Docker Hub에 확인해 준비가 느리고(be-test 22초),
   #   Docker Hub가 느리거나 요청 제한에 걸리면 job이 실패한다. 서버에 있는 이미지를 쓰고, 새 버전은 사람이 받는다
   #   (infra/deploy/README.md "검사 Runner 이미지 pull 정책")
+  mkdir -p "$CACHE_DIR"
   gitlab-runner register --non-interactive \
     --url "$GITLAB_URL" \
     --token "$RUNNER_TOKEN" \
@@ -63,7 +67,7 @@ else
     --docker-image alpine:latest \
     --docker-privileged \
     --docker-pull-policy if-not-present \
-    --docker-volumes /cache
+    --docker-volumes "$CACHE_DIR:/cache"
   unset RUNNER_TOKEN
 fi
 

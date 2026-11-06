@@ -1,6 +1,6 @@
 import type { Term, TermId } from './types';
 
-// 가입 화면 약관 목록(Figma 초안 H2 `94:676`). 본문은 아직 없어 '보기'는 준비 중 화면으로 간다.
+// 가입 화면 약관 목록(Figma 초안 H2 `94:676`). '보기'의 본문은 termContents.ts에 있다(-469).
 export const TERMS: Term[] = [
   { id: 'service', title: '서비스 이용약관', isRequired: true },
   { id: 'privacy', title: '개인정보 수집·이용', isRequired: true },

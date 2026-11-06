@@ -20,9 +20,12 @@
       "marriage_date": "2005-05-01",
       "is_married_or_engaged": true,
       "is_engaged": false,
-      "has_co_registered_members": false,
+      "has_co_registered_members": true,
       "welfare_qualifications": [],
-      "registered_disabled_relations": []
+      "registered_disabled_relations": [],
+      "co_registered_relations": [
+        "SPOUSE"
+      ]
     },
     "unknown_fields": [],
     "members": [
@@ -48,9 +51,13 @@
           "owns_house": false,
           "monthly_income": 0,
           "total_assets": 0,
-          "car_value": 0
+          "car_value": 0,
+          "is_adopted": false
         },
-        "unknown_fields": []
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
       },
       {
         "member_id": "M3",
@@ -61,9 +68,13 @@
           "owns_house": false,
           "monthly_income": 0,
           "total_assets": 0,
-          "car_value": 0
+          "car_value": 0,
+          "is_adopted": false
         },
-        "unknown_fields": []
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
       }
     ],
     "history": {
@@ -76,7 +87,7 @@
     },
     "tracks": [
       {
-        "applicant_type": "OTHER",
+        "applicant_type": "GENERAL",
         "supply_class": null,
         "result": "INELIGIBLE",
         "best_rank": null,

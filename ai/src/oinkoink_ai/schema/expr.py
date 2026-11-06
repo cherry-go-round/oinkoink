@@ -76,10 +76,14 @@ class MemberOperand(SchemaModel):
 
 
 class AggOperand(SchemaModel):
-    """값 집계. {"agg": "sum", "member": "<세대원 컬럼>", "scope": household_scope_id}"""
+    """값 집계. {"agg": "sum", "member": "<세대원 컬럼>", "scope": household_scope_id}
+
+    `count`는 세대범위에 든 사람 수다(-401, 출생자녀 수). 거르는 일은 세대범위의 구성원 조건이
+    하고, `member`는 그 사람을 세는 데 쓰지 않는다.
+    """
 
     TAG: ClassVar[str] = "agg"
-    agg: Literal["sum", "max", "min"]
+    agg: Literal["sum", "max", "min", "count"]
     member: str
     scope: str
 

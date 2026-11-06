@@ -27,6 +27,8 @@ import com.oinkoink.domain.housingapplication.application.MultipleApplicationRev
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -140,7 +142,8 @@ class MultipleApplicationReviewIntegrationTest {
             TestClocks.fixedAt(Instant.parse("2030-01-01T00:00:00Z")));
         assertThat(future.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
-            assertThat(result.guidance().message()).contains("발표 때까지").doesNotContain("결과 등록", "2030");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESTRICTED);
+            assertThat(result.guidance().releaseDate()).isNull();
         });
     }
 
@@ -158,7 +161,7 @@ class MultipleApplicationReviewIntegrationTest {
             assertThat(result.ruleRevision()).isEqualTo(3);
             assertThat(result.restrictionId()).isEqualTo("active");
             assertThat(result.guidance().evidenceClauseIds()).containsExactly("active-clause");
-            assertThat(result.guidance().message()).contains("12.18").doesNotContain("12.14");
+            assertThat(result.guidance().releaseDate()).isEqualTo(LocalDate.of(2026, 12, 18));
         });
     }
 
@@ -167,7 +170,8 @@ class MultipleApplicationReviewIntegrationTest {
     void correctionVersionSwitch() {
         publishStandard("FIXED", LocalDate.of(2026, 12, 14));
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement()
-            .satisfies(result -> assertThat(result.guidance().message()).contains("12.14"));
+            .satisfies(result -> assertThat(result.guidance().releaseDate())
+                .isEqualTo(LocalDate.of(2026, 12, 14)));
         newVersion(998810, 2, "NV-corrected");
         revision(998810, 0, METHODS);
         restriction(998810, 0, "corrected", "PASSED", false, List.of("DOC_SUBMITTED"), List.of(), "SM-main");
@@ -177,7 +181,7 @@ class MultipleApplicationReviewIntegrationTest {
         newVersion(998811, 3, "NV-not-published");
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.sourceVersionId()).isEqualTo("NV-corrected");
-            assertThat(result.guidance().message()).contains("12.18").doesNotContain("12.14");
+            assertThat(result.guidance().releaseDate()).isEqualTo(LocalDate.of(2026, 12, 18));
             assertThat(result.guidance().evidenceClauseIds()).containsExactly("corrected-clause");
         });
     }
@@ -213,7 +217,7 @@ class MultipleApplicationReviewIntegrationTest {
             assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-M08");
             assertThat(result.guidance().evidenceClauseIds()).containsExactly(result.restrictionId() + "-clause");
             if (result.restrictionId().equals("conflict")) {
-                assertThat(result.guidance().message()).contains("수 있어요").doesNotContain("신청할 수 없어요");
+                assertThat(result.guidance().wording()).isEqualTo(Wording.MAY_BE_RESTRICTED);
             }
         });
     }
@@ -235,13 +239,13 @@ class MultipleApplicationReviewIntegrationTest {
             .satisfies(result -> {
                 assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
                 assertThat(result.guidance().evidenceClauseIds()).containsExactly("current-clause");
-                assertThat(result.guidance().message()).contains("12.14").doesNotContain("12.20");
+                assertThat(result.guidance().releaseDate()).isEqualTo(LocalDate.of(2026, 12, 14));
             });
         assertThat(results).filteredOn(result -> result.applicationId() == 990102).singleElement()
             .satisfies(result -> {
                 assertThat(result.guidance().label()).isEqualTo(Label.FUTURE_IMPACT);
                 assertThat(result.guidance().evidenceClauseIds()).containsExactly("other-source-clause");
-                assertThat(result.guidance().message()).contains("12.20").doesNotContain("12.14");
+                assertThat(result.guidance().releaseDate()).isEqualTo(LocalDate.of(2026, 12, 20));
             });
     }
 
@@ -276,7 +280,8 @@ class MultipleApplicationReviewIntegrationTest {
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement()
             .satisfies(result -> {
                 assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
-                assertThat(result.guidance().message()).contains("12.14").doesNotContain("결과 등록");
+                assertThat(result.guidance().wording()).isEqualTo(Wording.RESTRICTED);
+                assertThat(result.guidance().releaseDate()).isEqualTo(LocalDate.of(2026, 12, 14));
             });
     }
 
@@ -340,11 +345,10 @@ class MultipleApplicationReviewIntegrationTest {
             assertThat(context.restrictions()).singleElement().satisfies(source ->
                 assertThat(source.rule().waitlistEnd()).isNull()));
         assertThat(service.findForRecords(990001, IDS)).singleElement().satisfies(result -> {
-            assertThat(result.guidance().message()).contains("계약하거나 지위가 끝날 때까지")
-                .doesNotContain("지위가 끝났을 수 있어요");
-            if (scenario.equals("CONFLICT")) {
-                assertThat(result.guidance().message()).contains("수 있어요");
-            }
+            assertThat(result.guidance().releaseEvent()).isEqualTo(ReleaseEvent.STATUS_END);
+            assertThat(result.guidance().releaseDate()).isNull();
+            assertThat(result.guidance().wording()).isEqualTo(scenario.equals("CONFLICT")
+                ? Wording.MAY_BE_RESTRICTED : Wording.RESTRICTED);
         });
     }
 
@@ -412,13 +416,15 @@ class MultipleApplicationReviewIntegrationTest {
             """);
         activate(VERSION, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
-            assertThat(result.guidance().message()).contains("12.10", "서류제출").doesNotContain("12.18", "발표까지");
+            assertThat(result.guidance().releaseEvent()).isEqualTo(ReleaseEvent.DOC_SUBMIT_END);
+            assertThat(result.guidance().releaseDate()).isEqualTo(LocalDate.of(2026, 12, 10));
         });
         var after = new MultipleApplicationReviewService(query,
             TestClocks.fixedAt(Instant.parse("2026-12-11T00:00:00Z")));
         assertThat(after.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK);
-            assertThat(result.guidance().message()).contains("서류제출", "상태 등록").doesNotContain("발표");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESULT_CHECK);
+            assertThat(result.guidance().releaseEvent()).isEqualTo(ReleaseEvent.DOC_SUBMIT_END);
         });
     }
 
@@ -427,7 +433,10 @@ class MultipleApplicationReviewIntegrationTest {
     void absentReleaseEventFallsBackToAnnouncement() {
         publishStandard("FIXED", LocalDate.of(2026, 12, 14));
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement()
-            .satisfies(result -> assertThat(result.guidance().message()).contains("12.14", "발표"));
+            .satisfies(result -> {
+                assertThat(result.guidance().releaseEvent()).isEqualTo(ReleaseEvent.ANNOUNCEMENT);
+                assertThat(result.guidance().releaseDate()).isEqualTo(LocalDate.of(2026, 12, 14));
+            });
     }
 
     @Test
@@ -439,8 +448,8 @@ class MultipleApplicationReviewIntegrationTest {
         schedule(VERSION, 2, "winner", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 14), null);
         activate(VERSION, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
-            assertThat(result.guidance().message()).contains("수 있어요", "지역")
-                .doesNotContain("신청할 수 없어요");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.MAY_BE_RESTRICTED);
+            assertThat(result.guidance().regionCheckRequired()).isTrue();
             assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK);
         });
     }
@@ -467,7 +476,7 @@ class MultipleApplicationReviewIntegrationTest {
         schedule(VERSION, 2, "winner", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 14), null);
         activate(VERSION, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result ->
-            assertThat(result.guidance().message()).contains("제주 청년매입").doesNotContain("2026년 제주 지역"));
+            assertThat(result.guidance().sourceNoticeName()).isEqualTo("제주 청년매입"));
     }
 
     @Test
@@ -477,8 +486,8 @@ class MultipleApplicationReviewIntegrationTest {
             + "to_jsonb('2026년 제주 지역 청년 매입임대주택 입주자 모집 공고'::text)) where notice_version_id=900001");
         publishStandard("FIXED", LocalDate.of(2026, 12, 14));
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement()
-            .satisfies(result -> assertThat(result.guidance().message())
-                .contains("2026년 제주 지역 청년 매입임대주택 입주자 모집 공고"));
+            .satisfies(result -> assertThat(result.guidance().sourceNoticeName())
+                .isEqualTo("2026년 제주 지역 청년 매입임대주택 입주자 모집 공고"));
     }
 
     @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
@@ -494,8 +503,9 @@ class MultipleApplicationReviewIntegrationTest {
         activate(VERSION, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
-            assertThat(result.guidance().message()).contains("서류제출 종료 때까지")
-                .doesNotContain("발표", "결과 등록", "01.01");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESTRICTED);
+            assertThat(result.guidance().releaseEvent()).isEqualTo(ReleaseEvent.DOC_SUBMIT_END);
+            assertThat(result.guidance().releaseDate()).isNull();
         });
     }
 
@@ -509,8 +519,10 @@ class MultipleApplicationReviewIntegrationTest {
         schedule(VERSION, 2, "winner", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 14), null);
         schedule(VERSION, 2, "submit", "DOC_SUBMIT", "FIXED", LocalDate.of(2026, 12, 10), null);
         activate(VERSION, 2);
-        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result ->
-            assertThat(result.guidance().message()).contains("12.14", "발표").doesNotContain("12.10"));
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().releaseEvent()).isEqualTo(ReleaseEvent.ANNOUNCEMENT);
+            assertThat(result.guidance().releaseDate()).isEqualTo(LocalDate.of(2026, 12, 14));
+        });
     }
 
     @Test
@@ -524,7 +536,8 @@ class MultipleApplicationReviewIntegrationTest {
         jdbc.update("delete from housing.document_submission_fact where housing_application_record_id=990101");
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.FUTURE_IMPACT);
-            assertThat(result.guidance().message()).contains("수 있어요").doesNotContain("신청할 수 없게 돼요");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.MAY_RESTRICT);
+            assertThat(result.guidance().regionCheckRequired()).isTrue();
         });
     }
 
@@ -541,7 +554,8 @@ class MultipleApplicationReviewIntegrationTest {
             + "where housing_application_record_id=990101", status);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK);
-            assertThat(result.guidance().message()).contains("지역", "수 있어요");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.MAY_BE_RESTRICTED);
+            assertThat(result.guidance().regionCheckRequired()).isTrue();
         });
     }
 
@@ -571,7 +585,8 @@ class MultipleApplicationReviewIntegrationTest {
         schedule(VERSION, 2, "winner", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 14), null);
         activate(VERSION, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result ->
-            assertThat(result.guidance().message()).contains("2026년 제주 지역 청년 매입임대주택 입주자 모집 공고"));
+            assertThat(result.guidance().sourceNoticeName())
+                .isEqualTo("2026년 제주 지역 청년 매입임대주택 입주자 모집 공고"));
     }
 
     @Test
@@ -591,7 +606,7 @@ class MultipleApplicationReviewIntegrationTest {
             + "values(998903,'50000','REGIONAL')");
         activate(VERSION, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result ->
-            assertThat(result.guidance().message()).contains("하위 유형을 알 수 없는 원문 공고 제목"));
+            assertThat(result.guidance().sourceNoticeName()).isEqualTo("하위 유형을 알 수 없는 원문 공고 제목"));
     }
 
     private void assertBothLabels(Label expected) {

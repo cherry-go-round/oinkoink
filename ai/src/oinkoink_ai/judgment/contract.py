@@ -229,7 +229,7 @@ class Threshold(Model):
 
 class DisplayPart(Model):
     field: str
-    agg: Literal["sum", "max", "min"] | None = None
+    agg: Literal["sum", "max", "min", "count"] | None = None
     user_value: Any = None
     threshold: Threshold
     # 비교 하나의 참·거짓이다. 효과를 반영하지 않는다(규칙 결과 `Condition.result`와 다름)
@@ -242,7 +242,7 @@ class Display(Model):
     target: Literal["SELF", "HOUSEHOLD", "PARENTS", "MEMBER"]
     # 비교가 하나일 때 대표 비교의 사실 칸·집계(-284). 비교가 여럿이면 parts[]에만 있다
     field: str | None = None
-    agg: Literal["sum", "max", "min"] | None = None
+    agg: Literal["sum", "max", "min", "count"] | None = None
     user_value: Any = None
     threshold: Threshold | None = None
     base_date: date | None = None

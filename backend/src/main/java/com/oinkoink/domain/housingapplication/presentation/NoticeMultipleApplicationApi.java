@@ -4,7 +4,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
-import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationResponse;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,6 +25,7 @@ public interface NoticeMultipleApplicationApi {
     @Operation(
         summary = "공고 상세 중복신청 안내(B14)",
         description = "본인의 진행 중 기록을 이 공고와 대조한 안내 전체입니다. 지금 신청 불가가 먼저입니다. "
+            + "문장은 FE가 wording과 값으로 만듭니다. "
             + "빈 목록은 제한 없음의 확정이 아니며 판정 결과와 신청 버튼에 영향을 주지 않습니다. "
             + "근거는 sourceNoticeId·restrictionId로 A8 DUPLICATE_RESTRICTION을 엽니다."
     )
@@ -57,7 +58,7 @@ public interface NoticeMultipleApplicationApi {
             )
         )
     })
-    ApiResponse<NoticeMultipleApplicationResponse> findNotices(
+    ApiResponse<MultipleApplicationNoticeResponse> findNotices(
         @Parameter(hidden = true)
         @AuthenticationPrincipal
         Long memberId,

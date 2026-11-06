@@ -28,11 +28,13 @@ import {
 } from '@/features/announcements/mocks';
 import {
   DEFAULT_MOCK_LOGIN_SCENARIO,
+  findMockLoginIdAvailability,
   isMockLoginScenarioKey,
   mockLoginScenarios,
   mockTokens,
+  signupMockWithPassword,
 } from '@/features/auth/mocks';
-import type { KakaoLoginRequest } from '@/features/auth/types';
+import type { KakaoLoginRequest, PasswordSignupRequest } from '@/features/auth/types';
 import {
   addMockChild,
   addMockHouseholdMember,
@@ -100,6 +102,19 @@ const MOCK_ROUTES: MockRoute[] = [
   },
   { method: 'POST', pattern: '/auth/login', data: mockLoginScenarios.member.response },
   { method: 'POST', pattern: '/auth/signup', data: mockTokens },
+  // 아이디 가입·중복 확인(-467). BE 계약 공유 전 가정 경로다. qx001·qx15은 이미 쓰는 아이디로 응답한다.
+  {
+    method: 'POST',
+    pattern: '/auth/signup/password',
+    data: (_params: Record<string, string>, body: unknown) =>
+      signupMockWithPassword(body as PasswordSignupRequest),
+  },
+  {
+    method: 'GET',
+    pattern: '/auth/login-id/available',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockLoginIdAvailability(getQueryText(query, 'loginId') ?? ''),
+  },
   { method: 'POST', pattern: '/auth/token/refresh', data: mockTokens },
   // 로그아웃은 응답에 data가 없다. undefined는 "mock 없음"이라 null로 둔다.
   { method: 'POST', pattern: '/auth/logout', data: null },

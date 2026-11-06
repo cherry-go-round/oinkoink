@@ -21,27 +21,11 @@ export interface SummarySection {
   hasUnknown: boolean;
 }
 
-/** 넘긴 질문을 요약에 적을 때 쓰는 이름. 예: '전입일 확인 전' */
-const UNKNOWN_LABELS: Partial<Record<QuestionId, string>> = {
-  moveInDate: '전입일',
-  hasHouseholdMembers: '함께 등록된 사람',
-  householdRelations: '함께 등록된 사람',
-  householdCounts: '인원',
-  householdRole: '세대주 여부',
-  lastSchoolEndDate: '졸업·중퇴일',
-  marriageRegistration: '혼인신고일',
-  spouseHasIncome: '배우자 소득',
-  spouseMonthlyIncome: '배우자 소득',
-  householdOwnsHouse: '세대원 주택',
-  monthlyIncome: '소득',
-  totalAssets: '총자산',
-  carValue: '자동차가액',
-  welfareStatuses: '복지 자격',
-  disabledMembers: '등록 장애인',
-  // 청약통장 영역은 넘기면 영역 전체가 '확인 전'이라 이름을 붙이지 않는다.
-};
-
-const UNKNOWN_TEXT = '확인 전';
+/**
+ * 영역의 질문을 모두 넘겨 적을 값이 없을 때의 문구.
+ * 넘긴 질문은 요약에 적지 않는다(-477, 11/06). 넘긴 게 있다는 것은 최종 확인 아래 안내 카드로 알린다.
+ */
+const EMPTY_SECTION_TEXT = '입력 안 함';
 
 /** 받침이 있으면 '과', 없으면 '와'. 예: '부모 2명과', '배우자와' */
 function withAnd(word: string): string {
@@ -50,14 +34,14 @@ function withAnd(word: string): string {
   return `${word}${hasFinal ? '과' : '와'}`;
 }
 
-/** 요약을 만드는 동안 '확인 전' 여부를 함께 모은다. */
+/** 요약을 만드는 동안 넘긴 질문이 있는지 함께 모은다. */
 class SectionBuilder {
   parts: string[] = [];
   hasUnknown = false;
 
   constructor(private readonly answers: OnboardingAnswers) {}
 
-  /** 답한 값이면 format으로 한 조각을 더하고, 넘긴 값이면 '<이름> 확인 전'을 더한다. 묻지 않은 값은 건너뛴다. */
+  /** 답한 값이면 format으로 한 조각을 더한다. 넘긴 값은 적지 않고 표시만 해 둔다. 묻지 않은 값은 건너뛴다. */
   add<K extends QuestionId>(id: K, format: (value: OnboardingValues[K]) => string | null) {
     const answer = this.answers[id] as Answer<OnboardingValues[K]> | undefined;
     if (answer?.status === 'answered') {
@@ -67,10 +51,6 @@ class SectionBuilder {
       }
     } else if (answer?.status === 'unknown') {
       this.hasUnknown = true;
-      const label = UNKNOWN_LABELS[id];
-      if (label !== undefined && !this.parts.includes(`${label} ${UNKNOWN_TEXT}`)) {
-        this.parts.push(`${label} ${UNKNOWN_TEXT}`);
-      }
     }
   }
 
@@ -78,7 +58,7 @@ class SectionBuilder {
     return {
       step,
       title,
-      text: this.parts.length > 0 ? this.parts.join(' · ') : UNKNOWN_TEXT,
+      text: this.parts.length > 0 ? this.parts.join(' · ') : EMPTY_SECTION_TEXT,
       hasUnknown: this.hasUnknown || this.parts.length === 0,
     };
   }
@@ -179,21 +159,16 @@ function summarizeSubscription(answers: OnboardingAnswers): SummarySection {
   const section = new SectionBuilder(answers);
   section.add('hasSubscription', (hasAccount) => (hasAccount ? null : '없음'));
   section.add('subscription', (account) => {
+    // 비운 칸은 적지 않는다. 모두 비웠으면 영역 문구('입력 안 함')로 둔다.
     const parts = [
-      account.joinDate === null
-        ? `가입일 ${UNKNOWN_TEXT}`
-        : `${formatDotDate(account.joinDate)} 가입`,
-      account.paymentCount === null ? `납입 횟수 ${UNKNOWN_TEXT}` : `${account.paymentCount}회`,
-      account.paymentAmount === null
-        ? `납입금액 ${UNKNOWN_TEXT}`
-        : formatManWon(account.paymentAmount),
-    ];
+      account.joinDate === null ? null : `${formatDotDate(account.joinDate)} 가입`,
+      account.paymentCount === null ? null : `${account.paymentCount}회`,
+      account.paymentAmount === null ? null : formatManWon(account.paymentAmount),
+    ].filter((part): part is string => part !== null);
     if (Object.values(account).some((value) => value === null)) {
       section.hasUnknown = true;
     }
-    return Object.values(account).every((value) => value === null)
-      ? UNKNOWN_TEXT
-      : parts.join(' · ');
+    return parts.length > 0 ? parts.join(' · ') : null;
   });
   return section.build(8, '청약통장');
 }

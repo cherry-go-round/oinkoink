@@ -106,6 +106,11 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 
 ---
 
+### 11/05 카드 중복신청 안내와 문장 위치 (-376)
+
+- B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
+- 중복신청 안내도 「화면 문장은 FE가 생성한다」를 따른다. B1 `multipleApplicationNotice`와 B14 `items[]`에서 `message`를 지우고 문형 코드 `wording`과 값을 내린다. 같은 판단이라도 02와 카드의 문장이 다르기 때문이다(ADR 0013)
+
 ### 11/05 공고 상세 중복신청 안내 (-377)
 
 - B14를 더했다. A14는 `notice` 모듈이라 신청 기록을 참조할 수 없고 대조 실패가 공고 상세를 막으면 안 되어 별도 호출로 뒀다
@@ -190,7 +195,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | **추가 질문** | 질문 목록·답 저장·세대원 카드·자녀 추가 (초안) | `A22` · `A23` · `A24` · `A25` · `A26` · `A27` |
 | **근거·원문** | 판정 근거·공고 근거·파일 | `A7` · `A8` · `A9` · `A10` |
 | **임대조건·계산** | 임대조건·보증금 전환·전세임대 예상 금액 | `A17` · `A18` · `A19` |
-| **신청 관리** | 목록·상세·상태 변경·제출 기록·기록 삭제 | `B2` · `B3` · `B4` · `B5` · `B6` · `B7` |
+| **신청 관리** | 목록·상세·상태 변경·제출 기록·기록 삭제·중복신청 안내 | `B2` · `B3` · `B4` · `B5` · `B6` · `B7` · `B15` |
 | **신청 기록 등록** | 공고 검색·입력 정보·공고 연결 등록·직접 입력 등록·입력 내용 수정 | `B8` · `B9` · `B10` · `B11` · `B12` · `B13` |
 | **내 프로필** | 온보딩 단계 저장·완료·내 프로필 | `U1` · `U2` · `U3` |
 
@@ -239,6 +244,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | B12 | `PUT` | `/me/housing-applications/{applicationId}/answers` | 입력 내용 수정 — 공고 연결 (APP-03) |
 | B13 | `PUT` | `/me/housing-applications/{applicationId}/manual-notice` | 입력 내용 수정 — 직접 입력 (APP-03) |
 | B14 | `GET` | `/me/notices/{noticeId}/multiple-application-notices` | 공고 상세 중복신청 안내 (DUP-01) |
+| B15 | `GET` | `/me/housing-applications/multiple-application-notices` | 신청 기록 카드 중복신청 안내 (DUP-01) |
 | U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
 | U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
@@ -330,9 +336,10 @@ A5/A8 = 공고 데이터
 | 상세의 기록 정보 | `B3` | 진입·`B4`·`B5`·`B6`·`B12`·`B13` 성공 후 |
 | 상세의 공고 정보 | `A14` | 진입. `noticeId`가 `null`이면 부르지 않고 B3 `manualNotice`를 쓴다 |
 | 공고 상세의 기록 버튼 | `B2`(`noticeId`) | 공고 상세 진입·화면 복귀 |
+| 목록·상세의 중복신청 안내 줄 | `B15` | 목록·상세와 같은 때. 실패해도 줄만 숨긴다 |
 
 - S2 단계 API는 B번호를 쓴다. B는 단계 이름 S2-B와 다르다
-- 서류 준비 n/m·제출자료(S2-D), 다음 행동·일정 계산(S2-C), 중복신청 안내(S2-B)는 이 범위가 아니다
+- 서류 준비 n/m·제출자료(S2-D), 다음 행동·일정 계산(S2-C)은 이 범위가 아니다
 
 ### 등록 호출 흐름
 
@@ -3602,7 +3609,7 @@ POST /me/children
 2. 순서는 엔진 `order`다.
 3. 뒤 질문의 선행이 아직 답이 없으면 뒤 질문 대신 선행 ID를 넣는다.
 4. 값은 A22 `questionId`와 같아야 한다.
-5. 카탈로그 질문이 없는 칸은 빠진다. 다 빠지면 `{ "type": "INPUT", "questionIds": [] }`이고, FE는 `입력하기` 없이 「정보 필요」로 보여 준다.
+5. 카탈로그 질문이 없는 칸과 A22가 주지 않는 칸(엔진이 결과를 바꿀 수 없다고 물을 칸에서 뺀 칸)은 빠진다. 다 빠지면 `{ "type": "INPUT", "questionIds": [] }`이고, FE는 `입력하기` 없이 「미확인」으로 보여 준다(-481).
 6. 모름 조건은 모름으로 답한 칸의 질문을 넣는다. 칸 이름은 엔진이 낸다(-414).
 
 A3 `checkGuide`는 첫 질문의 `checkGuide`다(-309). 질문이 없으면 `null`이다.
@@ -3687,7 +3694,17 @@ GET /me/home/applications
         "rank": { "state": "RANKED", "value": 2 }
       },
       "multipleApplicationNotice": {
-        "message": "서류 제출 시 다른 공고 신청이 제한될 수 있어요."
+        "applicationId": "1024",
+        "restrictionId": "DX-M08-01",
+        "restrictionCode": "DOC_SUBMITTED",
+        "label": "CURRENT_RESTRICTION",
+        "wording": "RESTRICTED",
+        "sourceNoticeId": "N-M08",
+        "sourceNoticeName": "제주 청년매입",
+        "releaseEvent": "ANNOUNCEMENT",
+        "releaseDate": "2026-12-14",
+        "regionCheckRequired": false,
+        "sameTypeNames": ["청년 매입임대", "든든전세주택"]
       }
     }
   ]
@@ -3706,7 +3723,7 @@ GET /me/home/applications
 | `status` | `DB` | 신청 상태(`housing_application_record.current_status`). 아래 대응표 |
 | `applicantType` · `supplyClass` | `DB` | 회원이 기록한 신청 구분의 신청자 유형·공급구분(A1 `tracks[]`와 같은 코드) → 카드 요약 줄 「청년 · 일반공급」. 신청 구분을 아직 기록하지 않았으면 둘 다 `null` |
 | `assessment` | `AI·BE` | 그 신청 구분의 판정 기록 요약. `assessmentState`·`failureReason`은 A11 `items[].assessment`, `rank`는 A1 `tracks[].rank`와 같으며 없을 수 있다. `JUDGED`이고 `rank.value`가 있을 때만 FE가 예상 순위 「예상 2순위」를 붙인다. 신청 구분이 없으면 `null` |
-| `multipleApplicationNotice` | `BE` | 중복신청 검토 결과 한 줄 `{message}`. 없거나 확인 실패면 `null`. 공개 application 계약은 375에서 정의하고 실제 구현·연결은 376에서 담당한다 |
+| `multipleApplicationNotice` | `BE` | 이 기록의 중복신청 안내 한 건. 모양은 B14 `items[]`와 같고 여러 건이면 B14 정렬의 첫 항목이다. 없거나 확인 실패면 `null`이며 카드는 유지한다(-376) |
 
 FE 표기:
 
@@ -4845,8 +4862,13 @@ A14와 분리한 호출이다. 대조가 실패해도 공고 상세 상단·하�
       "restrictionId": "DX-M08-01",
       "restrictionCode": "DOC_SUBMITTED",
       "label": "CURRENT_RESTRICTION",
-      "message": "제주 청년 매입임대 때문에 11.20 발표까지 이 공고는 신청할 수 없어요",
-      "sourceNoticeId": "N-M08"
+      "wording": "RESTRICTED",
+      "sourceNoticeId": "N-M08",
+      "sourceNoticeName": "제주 청년매입",
+      "releaseEvent": "ANNOUNCEMENT",
+      "releaseDate": "2026-12-14",
+      "regionCheckRequired": false,
+      "sameTypeNames": ["청년 매입임대", "든든전세주택"]
     }
   ]
 }
@@ -4860,8 +4882,30 @@ A14와 분리한 호출이다. 대조가 실패해도 공고 상세 상단·하�
 | `restrictionId` | `DB` | 기존 공고의 제한 조항 추출 ID. A8 `subjectId`로 쓴다 |
 | `restrictionCode` | `DB` | `DOC_SUBMITTED` · `RESERVE_HOLD` |
 | `label` | `BE` | `CURRENT_RESTRICTION`(지금 신청 불가) · `FUTURE_IMPACT`(앞으로 영향) · `STATUS_CHECK`(상태 확인) |
-| `message` | `BE` | -188 고정 문형으로 만든 문장. 「화면 문장은 FE가 생성한다」의 예외이며 B1 `multipleApplicationNotice.message`와 같다 |
+| `wording` | `BE` | 문형 코드. 아래 「중복신청 안내의 문형 코드」 참고. FE가 이 코드와 값으로 화면 문장을 만든다 |
 | `sourceNoticeId` | `DB` | 제한 조항이 있는 기존 공고. 지금 보는 공고가 아니다 |
+| `sourceNoticeName` | `BE` | 기존 공고의 짧은 이름(지역 + 공급유형명). 재료가 없으면 원문 공고명 |
+| `releaseEvent` | `BE` | 제한이 풀리는 기준. `ANNOUNCEMENT`(발표) · `DOC_SUBMIT_END`(서류제출 종료) · `STATUS_END`(계약 또는 예비자 지위 종료) |
+| `releaseDate` | `DB` | 확정된 해제 날짜. 미정·개별 안내면 `null`이고 FE는 날짜 없이 「발표 때까지」처럼 쓴다. `STATUS_END`는 예비자 유지기간 종료일이며 문장에는 쓰지 않는다 |
+| `regionCheckRequired` | `BE` | 조항에 지역 범위가 있어 적용 지역 확인 문구를 덧붙인다 |
+| `sameTypeNames` | `BE` | 비교 범위의 공급유형 표시명. 카드의 범위 줄에 쓰고 02에는 표시하지 않는다. 표시명을 못 찾는 유형이 있으면 범위를 줄여 보이지 않도록 `[]`이고 범위 줄을 숨긴다 |
+
+### 중복신청 안내의 문형 코드
+
+BE는 어떤 문형인지까지 판단하고 문장은 FE가 화면 문맥에 맞게 만든다(B1·B14·B15 공통). 모르는 코드를 받으면 안내 줄만 숨기고 제한이 없다는 문구를 만들지 않는다.
+
+| `wording` | 뜻 | 02 예 |
+| --- | --- | --- |
+| `WILL_RESTRICT` | 서류를 내면 제한된다 | 제주 청년매입에 서류를 내면 12.14 발표까지 이 공고는 신청할 수 없게 돼요 |
+| `MAY_RESTRICT` | 서류를 내면 제한될 수 있다(원문 충돌·지역 범위) | 제주 청년매입에 서류를 내면 12.14 발표까지 이 공고의 신청이 제한될 수 있어요 |
+| `RESTRICTED` | 지금 제한된다 | 제주 청년매입 때문에 12.14 발표까지 이 공고는 신청할 수 없어요 |
+| `MAY_BE_RESTRICTED` | 지금 제한될 수 있다(원문 충돌·지역 범위) | 제주 청년매입 공고 규정에 따라 12.14 발표까지 이 공고의 신청이 제한될 수 있어요 |
+| `STATUS_UNKNOWN` | 상태 모름. 상태 등록을 요청한다 | 제주 청년매입에 서류를 냈거나 예비·당첨 상태라면 신청이 제한될 수 있어요 · 상태 등록하기 |
+| `RESULT_CHECK` | 해제 날짜가 지났다. 결과·상태 등록을 요청한다 | `releaseEvent`별로 발표가 났을 수 있어요 · 결과 등록 / 서류제출 기간이 끝났을 수 있어요 · 상태 등록 / 예비자 지위가 끝났을 수 있어요 · 상태 등록 |
+
+`regionCheckRequired`가 `true`면 「적용 지역을 확인해 주세요」를 덧붙인다. 위 예는 188 구현 때의 02 문장이고 최종 카피는 화면 작업에서 정한다.
+
+### 정렬·근거
 
 정렬: `CURRENT_RESTRICTION` → `FUTURE_IMPACT` → `STATUS_CHECK`. 같은 라벨은 `applicationId`가 큰 기록 먼저, 그다음 `restrictionId` 오름차순이다. 한 기록이 조항 두 개에 걸리면 근거가 다르므로 두 줄이다.
 
@@ -4882,6 +4926,62 @@ A14와 분리한 호출이다. 대조가 실패해도 공고 상세 상단·하�
 | 확인 사항 | 담당 |
 | --- | --- |
 | 대조 오류 시 줄을 숨기는 FE 처리 | `FE`(-333) |
+| 문형 코드로 02 문장 만들기 | `FE`(-333) |
+
+## B15 신청 기록 카드 중복신청 안내
+
+### Endpoint
+
+```javascript
+GET /me/housing-applications/multiple-application-notices
+```
+
+### 역할
+
+07 목록과 07-6 상세 카드의 중복신청 안내 줄(DUP-01). 그 신청 때문에 생기는 제한을 알린다. 본인의 진행 중 기록 전체를 한 번에 계산하며 파라미터는 없다. 로그인 필요. BE 티켓은 -376, 후속 FE는 -333이다.
+
+B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영향을 주지 않는다. 판정 결과와 신청 버튼을 바꾸지 않으며 결과를 저장하지 않는다. 홈은 이 API를 부르지 않고 B1 `multipleApplicationNotice`를 쓴다.
+
+### Response
+
+모양·문형 코드·정렬은 B14와 같다. 07은 `applicationId`로 카드에 나눠 붙이고, 07-6은 자기 기록의 항목만 쓴다. 카드에는 기록별 첫 항목을 한 줄로 표시한다.
+
+```json
+{
+  "totalCount": 1,
+  "items": [
+    {
+      "applicationId": "1024",
+      "restrictionId": "DX-M08-01",
+      "restrictionCode": "DOC_SUBMITTED",
+      "label": "CURRENT_RESTRICTION",
+      "wording": "RESTRICTED",
+      "sourceNoticeId": "N-M08",
+      "sourceNoticeName": "제주 청년매입",
+      "releaseEvent": "ANNOUNCEMENT",
+      "releaseDate": "2026-12-14",
+      "regionCheckRequired": false,
+      "sameTypeNames": ["청년 매입임대", "든든전세주택"]
+    }
+  ]
+}
+```
+
+### 빈 값·상태
+
+| 경우 | 응답 | FE |
+| --- | --- | --- |
+| 안내 없음 | 200, `totalCount: 0`, `items: []` | 줄 없음. 제한이 없다는 뜻이 아니므로 그런 문구를 만들지 않는다 |
+| 직접 입력·종료 기록 | 항목 없음 | 줄 없음. 종료 상세에서도 표시하지 않는다 |
+| 미인증 | 401 `UNAUTHORIZED` | 공통 처리 |
+| 대조 오류 | 공통 5xx | 안내 줄만 숨기고 목록·상세는 유지한다 |
+
+### B15 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 문형 코드로 카드 문장 만들기, 범위 줄(`sameTypeNames`) 표시 | `FE`(-333) |
+| 「서류제출 마감 전 신청서 삭제 시 해제」를 `DOC_SUBMITTED` 카드에 넣을지 | `FE`(-333) |
 
 ---
 
