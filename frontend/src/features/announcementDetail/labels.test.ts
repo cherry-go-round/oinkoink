@@ -14,6 +14,8 @@ import {
   getConversionRestrictionText,
   getConversionRuleText,
   getConversionStateText,
+  getDisplayComparison,
+  getEligibilityStepCopy,
   getMissingFieldsPhrase,
   getNoticeFileSections,
   getRankConditionName,
@@ -24,6 +26,8 @@ import {
   getScheduleDateText,
   getScheduleDeadlineText,
   getTrackSummary,
+  hasInputQuestions,
+  isDirectCheckCondition,
   listRentRowNotes,
 } from './labels';
 import type {
@@ -380,6 +384,120 @@ describe('조건 표기', () => {
     expect(getRankConditionName({ ...residence, scope: { kind: 'RANK', rank: null } })).toBe(
       '거주 지역',
     );
+  });
+
+  describe('확인 필요 사유', () => {
+    function createReviewCondition(
+      reasonCode: string | null,
+      checkGuide: EligibilityCondition['checkGuide'] = null,
+    ): EligibilityCondition {
+      return {
+        result: 'NEEDS_REVIEW',
+        reasonCode,
+        checkGuide,
+        linkAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
+      } as unknown as EligibilityCondition;
+    }
+
+    it.each([
+      ['HISTORY_NOT_SET', '신청 이력이 있는지 알려 주세요'],
+      ['USER_UNKNOWN', '확인 후 입력해 주세요'],
+      ['CLAUSE_CONFLICT', '공고문에 서로 다른 기준이 있어요'],
+      ['CLAUSE_UNCERTAIN', '공고문 해석이 확실하지 않아 원문 확인이 필요해요'],
+      ['REF_UNRESOLVED', '공고문의 별표·Q&A를 직접 확인해 주세요'],
+      ['NO_EVIDENCE', '공고문에서 이 기준을 찾지 못했어요'],
+      ['BASE_DATE_UNKNOWN', '공고문에 기준일이 나와 있지 않아요'],
+      ['SCHEMA_INVALID', '이 조건은 자동으로 확인하지 못했어요'],
+      ['UNSUPPORTED', '이 조건은 자동으로 확인하지 못했어요'],
+      ['EXTERNAL_DEPENDENCY', 'LH 심사 단계에서 확인되는 조건이에요'],
+    ])('%s는 명세 표의 문구를 쓴다', (reasonCode, text) => {
+      expect(getConditionReason(createReviewCondition(reasonCode))).toBe(text);
+    });
+
+    it('모르는 코드와 코드가 없는 줄은 기본 문구를 쓴다', () => {
+      const fallback = '공고문 또는 기관 확인이 필요해요';
+      expect(getConditionReason(createReviewCondition('NEW_CODE'))).toBe(fallback);
+      expect(getConditionReason(createReviewCondition(null))).toBe(fallback);
+    });
+
+    it('질문 도움말이 있으면 사유 문구보다 먼저 쓴다', () => {
+      const condition = createReviewCondition('UNSUPPORTED', { text: '도움말', url: null });
+      expect(getConditionReason(condition)).toBe('도움말');
+    });
+
+    it('직접 확인 조건은 전용 안내를 쓴다', () => {
+      const condition = createReviewCondition('DIRECT_CHECK');
+      expect(isDirectCheckCondition(condition)).toBe(true);
+      expect(getConditionReason(condition)).toBe(
+        '해당하면 신청이 제한될 수 있어요. 앱에서는 판정하지 않으니 공고문에서 확인해 주세요.',
+      );
+    });
+
+    it('모름으로 답한 줄은 직접 확인이 아니라 입력 줄로 남는다', () => {
+      const condition = {
+        ...createReviewCondition('USER_UNKNOWN'),
+        linkAction: { type: 'INPUT', questionIds: ['Q22-7p'] },
+      } as EligibilityCondition;
+      expect(isDirectCheckCondition(condition)).toBe(false);
+      expect(hasInputQuestions(condition.linkAction)).toBe(true);
+    });
+
+    it('직접 확인 조건과 비교 칸이 없는 줄은 비교값 대신 원문을 쓴다', () => {
+      const comparison = createComparison();
+      const directCheck = { ...createReviewCondition('DIRECT_CHECK'), comparison };
+      const noField = {
+        ...createReviewCondition('UNSUPPORTED'),
+        comparison: { ...comparison, field: null },
+      } as unknown as EligibilityCondition;
+      const review = { ...createReviewCondition('CLAUSE_UNCERTAIN'), comparison };
+
+      expect(getDisplayComparison(directCheck)).toBeNull();
+      expect(getDisplayComparison(noField)).toBeNull();
+      expect(getDisplayComparison(review)).toBe(comparison);
+    });
+
+    it('다른 사유의 확인 필요는 배지를 그대로 쓴다', () => {
+      const condition = createReviewCondition('UNSUPPORTED');
+      expect(isDirectCheckCondition(condition)).toBe(false);
+      expect(getConditionBadge(condition).label).toBe('확인 필요');
+    });
+
+    describe('1단계 개수와 상태', () => {
+      const directCheck = createReviewCondition('DIRECT_CHECK');
+      const review = createReviewCondition('UNSUPPORTED');
+      const met = { result: 'MET', reasonCode: null } as unknown as EligibilityCondition;
+
+      it('직접 확인만 남은 지원 가능은 완료로 두고 모두 충족했다고 말하지 않는다', () => {
+        expect(getEligibilityStepCopy('ELIGIBLE', [met, directCheck, directCheck])).toMatchObject({
+          state: 'done',
+          description: '자동으로 확인한 조건은 모두 충족했어요',
+        });
+      });
+
+      it('다른 확인 필요가 섞이면 그 개수만 센다', () => {
+        expect(getEligibilityStepCopy('ELIGIBLE', [directCheck, review, met])).toMatchObject({
+          state: 'need',
+          description: '확인할 조건이 1개 있어요',
+        });
+      });
+
+      it('순위에서만 막혀도 직접 확인이 남으면 같은 문구를 쓴다', () => {
+        expect(getEligibilityStepCopy('INELIGIBLE', [met, directCheck])).toMatchObject({
+          state: 'done',
+          result: '신청 자격은 충족해요',
+          description: '자동으로 확인한 조건은 모두 충족했어요',
+        });
+      });
+
+      it('직접 확인이 없으면 기존 문구를 쓴다', () => {
+        expect(getEligibilityStepCopy('ELIGIBLE', [met]).description).toBe(
+          '모든 조건을 충족했어요',
+        );
+        expect(getEligibilityStepCopy('INELIGIBLE', [met]).description).toBe(
+          '모든 공통 조건을 충족했어요',
+        );
+      });
+    });
   });
 
   it('상한을 넘으면 기준·내 정보·차이를 함께 보인다', () => {

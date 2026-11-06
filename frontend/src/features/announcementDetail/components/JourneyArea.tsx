@@ -7,7 +7,7 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getPlainStepCopy, STEP_NAMES } from '../labels';
+import { getPlainStepCopy, isDirectCheckCondition, STEP_NAMES } from '../labels';
 import type {
   AnalysisTrack,
   ConditionsResponse,
@@ -66,8 +66,11 @@ export function JourneyArea({
 }: JourneyAreaProps) {
   const commonConditions =
     conditions?.conditions.filter((condition) => condition.scope.kind === 'COMMON') ?? [];
+  // 직접 확인 조건은 1단계 목록이 모아 보여 준다.
   const rankConditions =
-    conditions?.conditions.filter((condition) => condition.scope.kind === 'RANK') ?? [];
+    conditions?.conditions.filter(
+      (condition) => condition.scope.kind === 'RANK' && !isDirectCheckCondition(condition),
+    ) ?? [];
   // 1단계에서 막혔는지: 해당 유형이 아니거나, 공통 조건 미충족으로 신청 불가
   let isBlocked =
     track.idStatus !== 'MATCH' ||

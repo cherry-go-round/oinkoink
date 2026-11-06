@@ -10,6 +10,8 @@ import {
   getComparisonText,
   getConditionName,
   getConditionReason,
+  getDisplayComparison,
+  isDirectCheckCondition,
 } from '../../labels';
 import type { EligibilityCondition } from '../../types';
 
@@ -20,14 +22,16 @@ interface ConditionDetailsProps {
 
 /** 조건 줄을 펼쳤을 때: 공고 기준·내 정보·차이·사유 한 줄·공고문에서 보기(근거 시트). */
 export function ConditionDetails({ condition, onEvidencePress }: ConditionDetailsProps) {
-  const comparison = getComparisonText(condition.comparison, condition.sourceLabel);
+  const comparison = getComparisonText(getDisplayComparison(condition), condition.sourceLabel);
+  const isDirectCheck = isDirectCheckCondition(condition);
+  const parts = isDirectCheck ? [] : condition.parts;
   const reason = getConditionReason(condition);
 
   return (
     <View style={styles.container}>
-      {condition.parts.length > 0 ? (
+      {parts.length > 0 ? (
         // 소득·자산처럼 비교를 여러 개 묶은 규칙은 비교마다 한 줄씩 보여 준다.
-        condition.parts.map((part) => {
+        parts.map((part) => {
           const line = getComparisonPartLine(part, condition.sourceLabel);
           return <DetailLine key={part.field} label={line.label} value={line.value} />;
         })
@@ -49,7 +53,8 @@ export function ConditionDetails({ condition, onEvidencePress }: ConditionDetail
               subjectType: 'CONDITION',
               subjectId: condition.conditionId,
               title: getConditionName(condition),
-              result: condition.result,
+              // 직접 확인 조건은 판정 대상이 아니라 근거 시트에도 결과 배지를 달지 않는다.
+              result: isDirectCheck ? null : condition.result,
             })
           }
           hitSlop={spacing[8]}

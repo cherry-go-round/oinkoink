@@ -197,7 +197,7 @@ export interface EligibilityCondition {
   sourceLabel: string;
   target: string;
   result: ConditionResult;
-  /** 사유 문구 틀 코드. TODO(백엔드 질문): 값 목록이 정해지면 문구 틀을 붙인다 */
+  /** 사유 코드(명세 `reasonCode` 표). 새 코드가 올 수 있어 문자열로 받고, 모르면 기본 문구를 쓴다 */
   reasonCode: string | null;
   comparison: Comparison | null;
   parts: ComparisonPart[];
