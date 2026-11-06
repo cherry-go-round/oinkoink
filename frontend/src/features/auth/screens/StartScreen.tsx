@@ -14,9 +14,10 @@ import { useAuth } from '../hooks/useAuth';
 import { requestKakaoAuthorizationCode } from '../kakaoAuthorization';
 import { DEFAULT_MOCK_LOGIN_SCENARIO, type MockLoginScenarioKey } from '../mocks';
 
-// Figma v3 `H0 시작 · v3`(`1326:5431`). 로고 원본은 887×296이다.
-const LOGO_WIDTH = 180;
-const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 296) / 887);
+// Figma v3 `H0 시작 · v3`(`1326:5431`). 로고 이미지는 글자 둘레 여백을 잘라 낸 640×169이다.
+// 여백이 있던 원본(887×296)을 180px로 그렸을 때와 글자 크기가 같도록 130px로 둔다.
+const LOGO_WIDTH = 130;
+const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 169) / 640);
 const BRAND_TOP_INSET = 150;
 const DIVIDER_TOP_GAP = 72;
 const BUTTON_ICON_SIZE = 18;
@@ -124,7 +125,7 @@ const styles = StyleSheet.create({
   },
   brand: {
     alignItems: 'center',
-    gap: spacing[12],
+    gap: spacing[8],
     paddingTop: BRAND_TOP_INSET,
   },
   tagline: {
