@@ -1,4 +1,4 @@
-// 공고 목록 API(A11~A13). mock 모드에서는 같은 모양의 목 응답이 온다(api/mocks).
+// 공고 목록 API(A11·A13). mock 모드에서는 같은 모양의 목 응답이 온다(api/mocks).
 // TODO(S15P31A303-353): 서버가 배포되면 mock을 끄고 실제 응답으로 확인한다.
 
 import { requestApi, type ApiQuery } from '@/api/client';
@@ -8,7 +8,6 @@ import type {
   AnnouncementFilters,
   AnnouncementStatusTab,
   NoticeCountResponse,
-  NoticeFilterOptions,
   NoticeListResponse,
   ReceiptStatus,
 } from './types';
@@ -46,11 +45,6 @@ export function listNotices(
   return requestApi<NoticeListResponse>('GET', '/notices', {
     query: { ...buildNoticeQuery(statusTab, filters), page, size: NOTICE_PAGE_SIZE },
   });
-}
-
-/** A12 필터 선택지. */
-export function getNoticeFilterOptions(): Promise<NoticeFilterOptions> {
-  return requestApi<NoticeFilterOptions>('GET', '/notices/filter-options');
 }
 
 /** 검색은 필터·관심 지역 없이 접수 상태와 검색어만으로 찾는다(-327 검색 화면). */

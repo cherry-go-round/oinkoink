@@ -16,6 +16,4 @@ export const noticeKeys = {
   /** A13 검색 화면 상태 탭의 건수 */
   searchCount: (statusTab: AnnouncementStatusTab, keyword: string) =>
     ['notices', 'searchCount', statusTab, keyword] as const,
-  /** A12 필터 선택지 */
-  filterOptions: () => ['notices', 'filterOptions'] as const,
 };

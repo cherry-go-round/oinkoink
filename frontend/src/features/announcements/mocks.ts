@@ -1,6 +1,6 @@
 // 공고 목록 목 데이터. Figma '06 최종 Wireframes' 공고 목록 모음(`349:109`)의 카드를 A11 응답 모양으로 옮겼다.
 // 기준 시각은 2026-10-28 09:30(홈 목 데이터와 같은 날). 배지는 화면이 이 시각으로 계산한다.
-// mock 모드에서 api/mocks가 아래 함수로 A11~A13 응답을 만든다. 서버(S15P31A303-353)가 생기면 쓰지 않는다.
+// mock 모드에서 api/mocks가 아래 함수로 A11·A13 응답을 만든다. 서버(S15P31A303-353)가 생기면 쓰지 않는다.
 
 import type { ApiQuery } from '@/api/client';
 import type { DateKey } from '@/utils/date';
@@ -13,7 +13,6 @@ import type {
   AnnouncementFilters,
   ApplicantTypeCode,
   NoticeCountResponse,
-  NoticeFilterOptions,
   NoticeListItem,
   NoticeListResponse,
   NoticeReceipt,
@@ -390,36 +389,3 @@ export function findMockNoticeList(query: ApiQuery): NoticeListResponse {
 export function countMockNotices(query: ApiQuery): NoticeCountResponse {
   return { totalCount: filterMockNotices(query).length };
 }
-
-const ALL_AGENCIES: AgencyCode[] = ['LH', 'SH', 'GH'];
-const ALL_DISPLAY_TYPES: SupplyDisplayType[] = [
-  'NATIONAL',
-  'PERMANENT',
-  'HAPPY',
-  'INTEGRATED',
-  'PURCHASE',
-  'JEONSE_LEASE',
-  'PUBLIC',
-  'LONG_JEONSE',
-];
-const ALL_APPLICANT_TYPES: ApplicantTypeCode[] = [
-  'YOUTH',
-  'STUDENT',
-  'JOB_SEEKER',
-  'NEWLYWED',
-  'SINGLE_PARENT',
-  'ELDERLY',
-];
-
-/** A12 mock 응답. 서버처럼 목 공고가 1건 이상 있는 값만 고정 순서로 준다. */
-export const mockNoticeFilterOptions: NoticeFilterOptions = {
-  agencies: ALL_AGENCIES.filter((agency) =>
-    MOCK_NOTICES.some(({ item }) => item.agency === agency),
-  ),
-  displayTypes: ALL_DISPLAY_TYPES.filter((type) =>
-    MOCK_NOTICES.some(({ item }) => item.displayType === type),
-  ),
-  applicantTypes: ALL_APPLICANT_TYPES.filter((type) =>
-    MOCK_NOTICES.some(({ item }) => item.applicantTypes.includes(type)),
-  ),
-};
