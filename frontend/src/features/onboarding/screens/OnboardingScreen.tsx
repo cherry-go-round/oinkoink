@@ -97,6 +97,7 @@ export function OnboardingScreen() {
       question={getQuestion(onboarding.currentScreenId)}
       answers={onboarding.answers}
       today={today}
+      editingStep={onboarding.editingStep}
       canGoBack={onboarding.canGoBack}
       isSaving={onboarding.isSaving}
       saveError={onboarding.saveError}
@@ -112,6 +113,8 @@ interface QuestionScreenProps {
   question: Question;
   answers: OnboardingAnswers;
   today: string;
+  /** 최종 확인에서 '수정'으로 고치는 중인 단계. 아니면 null */
+  editingStep: number | null;
   canGoBack: boolean;
   /** 단계 저장 중이면 버튼을 막는다. */
   isSaving: boolean;
@@ -128,6 +131,7 @@ function QuestionScreen({
   question,
   answers,
   today,
+  editingStep,
   canGoBack,
   isSaving,
   saveError,
@@ -146,8 +150,9 @@ function QuestionScreen({
 
   return (
     <OnboardingFrame
-      stepLabel={`${question.step} / ${STEP_COUNT} · ${STEP_LABELS[question.step]}`}
+      stepLabel={`${question.step} / ${STEP_COUNT} · ${STEP_LABELS[question.step]}${editingStep !== null ? ' · 수정 중' : ''}`}
       step={question.step}
+      editingStep={editingStep}
       title={question.title}
       description={question.description}
       canGoBack={canGoBack}
@@ -205,6 +210,8 @@ function ContinueLaterLink({ onPress }: { onPress: () => void }) {
 interface OnboardingFrameProps {
   stepLabel: string;
   step: number;
+  /** 최종 확인에서 '수정'으로 고치는 중인 단계. 아니면 null(최종 확인 화면도 null) */
+  editingStep?: number | null;
   title: string;
   description: string;
   canGoBack: boolean;
@@ -218,6 +225,7 @@ interface OnboardingFrameProps {
 function OnboardingFrame({
   stepLabel,
   step,
+  editingStep = null,
   title,
   description,
   canGoBack,
@@ -246,7 +254,7 @@ function OnboardingFrame({
         <View style={styles.backButton} />
       </View>
       <View style={styles.progress}>
-        <OnboardingProgress step={step} stepCount={STEP_COUNT} />
+        <OnboardingProgress step={step} stepCount={STEP_COUNT} editingStep={editingStep} />
       </View>
 
       <KeyboardAvoidingView

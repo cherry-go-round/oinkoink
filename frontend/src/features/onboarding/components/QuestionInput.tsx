@@ -155,6 +155,7 @@ export function QuestionInput({ question, answers, today, onValueChange }: Quest
         <ChoiceListInput
           options={WELFARE_OPTIONS}
           noneLabel="해당 없음"
+          nonePosition="first"
           initial={initial as WelfareStatus[] | null}
           onValueChange={onValueChange}
         />
@@ -454,15 +455,21 @@ function IncomeInput({
 function ChoiceListInput<T extends string>({
   options,
   noneLabel,
+  nonePosition,
   initial,
   onValueChange,
-}: InputProps<T[] | null> & { options: { value: T; label: string }[]; noneLabel: string }) {
+}: InputProps<T[] | null> & {
+  options: { value: T; label: string }[];
+  noneLabel: string;
+  nonePosition?: 'first' | 'last';
+}) {
   const [value, setValue] = useState(initial);
 
   return (
     <ExclusiveChoiceList
       options={options}
       noneLabel={noneLabel}
+      nonePosition={nonePosition}
       value={value}
       onChange={(next) => {
         setValue(next);

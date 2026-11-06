@@ -7,10 +7,11 @@ import { textStyles } from '@/theme/typography';
 import type { SummarySection } from '../summary';
 import { InfoCard } from './InfoCard';
 
-// Figma 확인 목록 테두리(#E5E7EB)·줄 구분선(#EEEFF1)과 '확인 전' 글자색(#B54708). 최종 확인에서만 쓴다.
+// Figma 확인 목록 테두리(#E5E7EB)·줄 구분선(#EEEFF1). 최종 확인에서만 쓴다.
+// 넘긴 질문은 요약에 적지 않고 모든 줄을 같은 회색으로 둔다. 줄 전체 주황(#B54708)은 경고처럼 보여 뺐다(-477).
+// 넘긴 질문이 있다는 것은 아래 안내 카드로 알린다.
 const LIST_BORDER = '#E5E7EB';
 const ROW_DIVIDER = '#EEEFF1';
-const UNKNOWN_TEXT_COLOR = '#B54708';
 
 interface ReviewSummaryProps {
   sections: SummarySection[];
@@ -31,9 +32,7 @@ export function ReviewSummary({ sections, onEditPress }: ReviewSummaryProps) {
           >
             <View style={styles.rowText}>
               <Text style={styles.rowTitle}>{section.title}</Text>
-              <Text style={[styles.rowSummary, section.hasUnknown && styles.unknownSummary]}>
-                {section.text}
-              </Text>
+              <Text style={styles.rowSummary}>{section.text}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -86,9 +85,6 @@ const styles = StyleSheet.create({
   rowSummary: {
     ...textStyles.body13Regular,
     color: colors.textSecondary,
-  },
-  unknownSummary: {
-    color: UNKNOWN_TEXT_COLOR,
   },
   edit: {
     ...textStyles.body13Bold,

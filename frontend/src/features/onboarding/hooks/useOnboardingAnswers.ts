@@ -216,6 +216,8 @@ export function useOnboardingAnswers() {
     canContinueLater: saveFailureCount >= SAVE_FAILURES_BEFORE_LEAVE,
     answers: state.answers,
     currentScreenId,
+    /** 최종 확인에서 '수정'으로 고치는 중인 단계. 아니면 null */
+    editingStep: state.editingStep,
     canGoBack: state.history.length > 1,
     submitAnswer,
     complete,
