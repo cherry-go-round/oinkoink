@@ -22,6 +22,7 @@ interface EvidencePanelProps {
   itemCount: number;
   isCollapsed: boolean;
   onCollapsedChange: (isCollapsed: boolean) => void;
+  onPreviousPress: () => void;
   onNextPress: () => void;
   onClosePress: () => void;
 }
@@ -38,11 +39,13 @@ export function EvidencePanel({
   itemCount,
   isCollapsed,
   onCollapsedChange,
+  onPreviousPress,
   onNextPress,
   onClosePress,
 }: EvidencePanelProps) {
   const insets = useSafeAreaInsets();
   const isLocationUnknown = getEvidenceDisplayMode(item) === 'unknown';
+  const hasPrevious = itemIndex > 0;
   const hasNext = itemIndex < itemCount - 1;
 
   const panResponder = useMemo(
@@ -88,6 +91,16 @@ export function EvidencePanel({
             <EvidenceQuoteCard item={item} />
           </ScrollView>
           <View style={styles.links}>
+            {hasPrevious && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onPreviousPress}
+                hitSlop={spacing[8]}
+                style={styles.previousLink}
+              >
+                <Text style={styles.link}>‹ 이전 근거</Text>
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               onPress={hasNext ? onNextPress : onClosePress}
@@ -148,6 +161,10 @@ const styles = StyleSheet.create({
   links: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+  },
+  // 이전 링크는 왼쪽 끝, 다음·닫기는 지금처럼 오른쪽 끝에 둔다.
+  previousLink: {
+    marginRight: 'auto',
   },
   link: {
     ...textStyles.caption12Bold,
