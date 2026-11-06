@@ -206,6 +206,56 @@ def test_appendix_document_resolves_reference(make_clause, make_document) -> Non
     assert not bundle.unresolved_refs
 
 
+def _surcharge_notice(make_clause, ref_text: str) -> list:
+    """401: SH 행복주택 꼴. 앞쪽 가산 조항과, 그것을 절 이름으로만 가리키는 자격 조항."""
+    overview = ["■ 공급개요"]
+    criteria = ["4 신청자격", "○ 일반공급"]
+    return [
+        make_clause("C-aaaaaaaa-0001", "출생자녀 소득 및 자산 요건 가산 적용", overview),
+        make_clause(
+            "C-aaaaaaaa-0002", "◦ 2023년 3월 28일 이후 출생자녀가 있으면 가산합니다.", overview
+        ),
+        make_clause("C-aaaaaaaa-0003", "| 출생 자녀수 | 가산비율 |\n| 1명 | 10%p |", overview),
+        make_clause(
+            "C-aaaaaaaa-0004", "* 2023년 3월 27일 이전 출생자녀만 있으면 가산 없음", overview
+        ),
+        make_clause("C-aaaaaaaa-0005", "2세 미만의 자녀 요건 제출 서류", overview),
+        make_clause("C-aaaaaaaa-0006", "제출 서류를 안내합니다. " + "가" * 300, overview),
+        make_clause(
+            "C-aaaaaaaa-0010",
+            "① 해당 세대의 월평균소득이 100퍼센트 이하일 것\n"
+            + ref_text
+            + "\n"
+            + "무주택 요건 " * 40,
+            criteria,
+        ),
+    ]
+
+
+def test_section_name_ref_falls_back_to_subject_line(make_clause, make_document) -> None:
+    """401: 절 이름으로 못 찾으면 주제 문구 줄과 그 아래 다음 제목 줄 전까지를 붙인다."""
+    ref = (
+        "※ 출생자녀 소득 및 자산 요건 가산 적용은 공고문(4.신청자격 및 입주자 선정 방법)을"
+        " 참고하시기 바랍니다."
+    )
+    bundles = build_bundles(make_document(_surcharge_notice(make_clause, ref)))
+    bundle = next(b for b in bundles if "C-aaaaaaaa-0010" in b.clause_ids)
+
+    attached = [a for a in bundle.attachments if "주제" in a.reason]
+    assert [a.clause_id for a in attached] == [f"C-aaaaaaaa-000{n}" for n in range(1, 5)]
+    assert "출생자녀 소득 및 자산 요건 가산 적용" in attached[0].reason
+    assert not [r for r in bundle.unresolved_refs if r.kind == "절 이름"]
+
+
+def test_section_name_ref_without_subject_line_stays_unresolved(make_clause, make_document) -> None:
+    ref = "※ 장애인 가산 적용은 공고문(4.신청자격 및 입주자 선정 방법)을 참고하시기 바랍니다."
+    bundles = build_bundles(make_document(_surcharge_notice(make_clause, ref)))
+    bundle = next(b for b in bundles if "C-aaaaaaaa-0010" in b.clause_ids)
+
+    assert not [a for a in bundle.attachments if "주제" in a.reason]
+    assert [r.kind for r in bundle.unresolved_refs] == ["절 이름"]
+
+
 def test_procedural_sentence_does_not_lift_guide_bundle(make_clause, make_document) -> None:
     """서류 제출·통보 절차 문장은 금지 문형이 있어도 조건으로 올리지 않는다(229 제주 B18·B19)."""
     path = ["• 상세"]

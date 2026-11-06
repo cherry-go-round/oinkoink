@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext, Subject
-from oinkoink_ai.judgment.values import Missing, Unjudgeable, Unknown
+from oinkoink_ai.judgment.values import Known, Missing, NotApplicable, Unjudgeable, Unknown
 from oinkoink_ai.schema.models import HouseholdScope
 
 type Uncertainty = Missing | Unknown | Unjudgeable
@@ -97,7 +97,33 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
                 else:
                     uncertain.append((subject, Unjudgeable(outcome.reasons[0])))
         uncertain += _list_unlisted_people(ctx, spec.relation, scope)
+    uncertain += _list_spouse_household(ctx, scope)
     return ScopeMembers(_mark_partial_together(ctx, included), tuple(uncertain))
+
+
+def _list_spouse_household(
+    ctx: JudgmentContext, scope: HouseholdScope
+) -> list[tuple[Subject, Uncertainty]]:
+    """세대 분리된 배우자의 등본에 있는 사람(-408). LH 세대구성원 정의는 이들을 넣지만 행이 없다.
+
+    배우자가 따로 등재돼 있으면 그 등본의 사람을 모르니 포함 여부 모름이다. 배우자는 조건 없이,
+    직계존비속은 같은 등본 조건으로 적은 세대구성원 범위에서만 본다. 「본인과 부모」 범위는 아니다.
+    """
+    from oinkoink_ai.judgment.derived import read_user_field  # derived가 이 모듈을 쓴다
+
+    spouse = [s for s in scope.members if s.relation == "SPOUSE"]
+    if not spouse or spouse[0].condition is not None:
+        return []
+    conditions = [s.condition.model_dump_json(by_alias=True) for s in scope.members if s.condition]
+    if not any("is_resident_together" in condition for condition in conditions):
+        return []
+    separate = read_user_field("spouse_registered_separately", ctx)
+    if isinstance(separate, Known) and separate.value is not True:
+        return []
+    if isinstance(separate, NotApplicable):
+        return []
+    why: Uncertainty = Unknown(()) if isinstance(separate, Known) else separate
+    return [(Subject(f"{_UNLISTED_ID_PREFIX}SPOUSE_HOUSEHOLD", "HOUSEHOLD_MEMBER", {}), why)]
 
 
 def _mark_partial_together(ctx: JudgmentContext, included: list[Subject]) -> tuple[Subject, ...]:

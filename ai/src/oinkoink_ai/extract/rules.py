@@ -100,7 +100,9 @@ from oinkoink_ai.schema.models import (
 
 logger = logging.getLogger(__name__)
 
-MAX_TOKENS = 16000
+# 출생자녀 가산처럼 칸이 많은 값참조표를 내는 묶음이 16,000에서 잘렸다(-401, SH B21·B23).
+# 잘린 JSON은 형식 검사에서 떨어지고 사용량이 남지 않는다
+MAX_TOKENS = 32000
 EFFORT = "medium"
 # GMS 크레딧(1k 토큰당 입력, 출력). 10/30 GMS 호출별 크레딧과 토큰으로 맞췄다: Sonnet·GPT 6.1 sol은
 # 20/100, Opus 5.5는 40/200(호출 9~11회가 소수점까지 맞음). 출력이 입력의 5배다.
@@ -776,7 +778,11 @@ class _Caller:
         except anthropic.APIConnectionError as error:
             raise _GMSError(type(error).__name__, None, retryable=True) from None
         except (ValidationError, json.JSONDecodeError):
-            return None  # 출력이 형식에 맞지 않음(잘린 JSON 등)
+            # 출력이 형식에 맞지 않음(잘린 JSON 등). 응답이 없어 이 호출의 사용량은 기록되지 않는다
+            logger.warning(
+                "GMS 출력이 형식에 맞지 않음. 이 호출의 크레딧은 처리 기록에 남지 않는다"
+            )
+            return None
 
 
 def _is_resendable(error: BaseException) -> bool:

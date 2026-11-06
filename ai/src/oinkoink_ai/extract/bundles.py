@@ -161,6 +161,11 @@ _COLLECTED_BASES = (
 _QNA_QUESTION = re.compile(r"^\s*(\d{1,2})\s+\S")  # Q&A 질문 머리 "1 청년 매입임대주택 …"
 _NOTE_MARK = re.compile(r"^\s*[*＊※]")
 _TITLE_NOISE = re.compile(r"^[\s○◯■□▷▶•ㆍ·\-\d.)]+|[\s·ㆍ:]")
+# 「X은 공고문(절 이름)을 참고」의 X(-401). 줄 머리 표시(※·*·•·◦) 뒤에서 시작한다
+_REF_SUBJECT = re.compile(r"(?:^|[※*＊•◦]\s*)([^※*＊•◦.\n]{4,40}?)\s*(?:은|는)\s*공고문\s*\(")
+_SUBJECT_TITLE_MAX = 40
+# 주제 줄 아래에서 붙일 블록 수 상한. 넘으면 그 앞까지만 붙인다
+_SUBJECT_MAX_BLOCKS = 8
 
 
 @dataclass(frozen=True)
@@ -642,8 +647,13 @@ def _attach_references(
     for source_id in [*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)]:
         for kind, target in _find_explicit_refs(index.clauses[source_id].text):
             found, why = _resolve_ref(kind, target, index, titles, notice_kind)
+            reason = f"명시 참조 {kind} {target}"
+            subject = _find_ref_subject(index.clauses[source_id].text) if kind == "절 이름" else ""
+            if not found and subject:
+                found = _resolve_ref_subject(subject, index, notice_kind)
+                reason = f"명시 참조 {kind} {target}의 주제「{subject}」"
             for cid in found:
-                add(cid, f"명시 참조 {kind} {target}")
+                add(cid, reason)
             if not found:
                 bundle.unresolved_refs.append(UnresolvedRef(kind, target, why, source_id))
     sources = {*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)}
@@ -652,6 +662,52 @@ def _attach_references(
         for clause_id, clause in index.clauses.items()
         if (clause_id in sources or clause.parent_clause_id in sources)
         and _cites_law_appendix(clause.text)
+    )
+
+
+def _find_ref_subject(text: str) -> str:
+    """「X은 공고문(절 이름)을 참고」의 X. 절 이름으로 못 찾을 때 X로 조항을 찾는다(-401)."""
+    for line in text.splitlines():
+        match = _REF_SUBJECT.search(line)
+        if match:
+            return match.group(1).strip()
+    return ""
+
+
+def _resolve_ref_subject(subject: str, index: _Index, notice_kind: DocumentKind) -> list[str]:
+    """주제 문구와 같은 짧은 줄과, 같은 절에서 그 뒤 다음 제목 줄 전까지의 블록(-401).
+
+    SH 행복주택은 계층마다 "출생자녀 소득 및 자산 요건 가산 적용은 공고문(4.신청자격 …)을
+    참고"라고만 적고, 가산 표는 앞쪽 「출생자녀 소득 및 자산 요건 가산 적용」 줄 아래에 있다.
+    절 전체를 붙이지 않아 묶음 입력이 크게 늘지 않는다.
+    """
+    name = _normalize_title(subject)
+    blocks = index.list_blocks(notice_kind)
+    for i, clause in enumerate(blocks):
+        if len(clause.text) > _SUBJECT_TITLE_MAX or _normalize_title(clause.text) != name:
+            continue
+        found = [clause.clause_id]
+        for following in blocks[i + 1 :]:
+            if (
+                following.section_path != clause.section_path
+                or len(found) >= _SUBJECT_MAX_BLOCKS
+                or _looks_like_title_line(following.text)
+            ):
+                break
+            found.append(following.clause_id)
+        return found
+    return []
+
+
+def _looks_like_title_line(text: str) -> bool:
+    """짧은 한 줄이고 문장으로 끝나지 않으며 표가 아니면 제목 줄로 본다."""
+    stripped = text.strip()
+    return (
+        len(stripped) <= _SUBJECT_TITLE_MAX
+        and "\n" not in stripped
+        and "|" not in stripped
+        and not _NOTE_MARK.match(stripped)
+        and not stripped.endswith(("다.", "다", "."))
     )
 
 

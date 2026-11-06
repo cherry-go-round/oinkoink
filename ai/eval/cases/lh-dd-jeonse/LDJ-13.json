@@ -51,9 +51,13 @@
           "owns_house": false,
           "monthly_income": 0,
           "total_assets": 0,
-          "car_value": 0
+          "car_value": 0,
+          "is_adopted": false
         },
-        "unknown_fields": []
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
       }
     ],
     "history": {

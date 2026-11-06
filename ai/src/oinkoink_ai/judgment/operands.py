@@ -104,6 +104,8 @@ def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
         return members
     if operand.member.startswith(UNSUPPORTED_FIELD_PREFIX):  # 사람 수와 상관없이(-460)
         return UNSUPPORTED
+    if operand.agg == "count":  # 범위에 든 사람 수. 포함 여부를 모르는 사람이 있으면 모른다
+        return merge_values([u for _, u in members.uncertain]) or Known(len(members.included))
     read = _read_scope_values(members.included, operand.member)
     values = [v for v in read if not isinstance(v, NotApplicable)]
     if read and not values and not members.uncertain:

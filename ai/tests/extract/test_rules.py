@@ -269,3 +269,31 @@ def test_condition_prompt_settles_certainty_of_future_duty() -> None:
     assert "행마다 값이 하나면 그 값이 기준" in system
     assert 'topic_code="OTHER_ADULT"' in system
     assert '{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}' in system
+
+
+def test_condition_prompt_counts_newborn_children_for_surcharge() -> None:
+    """401: 출생자녀 가산은 출생자녀 세대범위와 agg count를 축으로 한 값참조표로 쓴다."""
+    system = build_system_prompt()
+
+    assert '{"agg": "count", "member": "birth_date", "scope": 세대범위 키}' in system
+    assert "출생자녀 세대범위를 따로 둡니다" in system
+    assert "출생자녀 수 축 값은 0부터 5까지" in system
+    assert '원문이 "7년(2,555일)"처럼 연·월과 일수를 함께 적으면 연·월로 씁니다' in system
+
+
+def test_condition_prompt_skips_repeated_ranks_and_trusts_spouse_household() -> None:
+    """401-v2: 선정 순서가 되풀이한 순위는 규칙으로 만들지 않는다. 분리 배우자 세대원까지 넣는
+    세대구성원 정의는 엔진이 다루므로 그 까닭만으로 확인 필요로 두지 않는다."""
+    system = build_system_prompt()
+
+    assert "순위 유형 이름만 다시 나열하면" in system
+    assert "무주택 규칙을 다시 만들지 않습니다" in system
+    assert "이 까닭만으로 NEEDS_REVIEW 로 두지 않습니다" in system
+
+
+def test_condition_prompt_combines_parent_recipient_with_residence_and_age() -> None:
+    """401-v3: 부모 수급 + 같은 등본 또는 30세 미만은 미등록으로 두지 않고 칸을 조합한다."""
+    system = build_system_prompt()
+
+    assert "부모 수급에 같이 사는지·나이 조건이 붙으면" in system
+    assert '{"contains": {"user": "parents_recipient_status"}, "any_of": ["RECIPIENT"]}' in system

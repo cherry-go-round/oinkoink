@@ -33,6 +33,10 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 415-v4: 「세대구성원 전원」의 직계존비속에는 같은 등본 조건을 넣음(따로 사는 가족 행이 합산되지 않게, 익산 B11).
 408-v1: 교육급여를 함께 나열한 수급은 recipient_benefit_types contains, 세대구성원 정의를 쓰는 모든 세대범위의
     직계존비속에 같은 등본 조건, SELF·세대 분리 배우자에는 조건 없음(전북 일반매입 재호출).
+401-v1: 출생자녀 가산은 출생자녀 세대범위와 agg count를 축으로 한 값참조표(SH·정선 행복주택).
+401-v2: 분리 배우자 세대원까지 넣는 세대구성원 정의는 CONFIRMED(엔진이 분리 배우자를 확인 필요로),
+    선정 순서·머리말이 되풀이한 순위·무주택은 규칙으로 만들지 않음(든든 2순위에 혼인 7년이 빠짐, 김제 B01).
+401-v3: 부모 수급에 같은 등본·30세 미만 조건이 붙으면 칸을 조합(제주 청년매입 1순위가 미등록이었음).
 """
 
 import json
@@ -58,7 +62,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "408-v1"
+PROMPT_VERSION = "401-v3"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -113,6 +117,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 순위·자격 조건은 그 조건을 정한 절(입주자격·입주순위 등)에서 규칙으로 만듭니다. 이 묶음이 산정방법·기준 설명 절(예: 소득·자산 산정방법)이면
   다른 절이 정한 순위·자격 조건을 다시 만들지 않고, 이 절에만 있는 조건(예외·추가 요건)만 규칙으로 냅니다. 누구 값을 합치는지·기준표는 household_scopes·lookup_tables 로 냅니다.
   "아래의 세부 자격요건 및 소득 기준을 충족하는 자"처럼 뒤의 요건을 가리키기만 하는 총칙 문장은 그 요건의 규칙을 만들지 않습니다. 그 요건은 세부 요건을 정한 절에서 만들고, 이 문장은 unextracted 에 적습니다.
+  선정 방법·유의사항 절이 순위 유형 이름만 다시 나열하면(예: "경쟁이 있을 경우 ① 1순위: 신생아가구, 다자녀가구 ② 2순위: 신혼부부, 예비신혼부부") 순위 규칙을 만들지 않습니다. 세부 요건(혼인 7년 이내 등)이 빠진 순위 규칙이 생겨 요건을 못 갖춘 사람이 순위를 받습니다. 이 문장은 unextracted 에 적습니다.
+  무주택 요건도 같습니다. 공고 머리말·유의사항이 세대구성원 정의를 되풀이하면 무주택 규칙을 다시 만들지 않습니다.
 - 표로 된 기준값(가구원수별 소득 기준 등)은 lookup_tables 로, 누구 값을 합치는지(본인+부모 등)는 household_scopes 로 뽑습니다.
   lookup_tables 의 source_clause_id 는 표 id(…-r 이 붙지 않은 것)입니다. 셀 값은 원 단위(금액)·점수 그대로이고 unit 으로 단위를 적습니다.
   lookup_tables 의 source_label 은 화면에 나가는 표의 원문 이름입니다. "이 묶음에 기준표 없음"·"단위: 만원, 원 환산" 같은 추출 메모를 덧붙이지 않습니다.
@@ -122,7 +128,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   HOUSEHOLD_MEMBER 는 공고 정의의 관계로 적을 수 없는 그 밖의 세대원일 때만 씁니다. 배우자는 SPOUSE 입니다. 계부모·조부모·손자녀를 따로 가르는 코드는 없습니다.
 - 참조가 정한 구성원 조건은 세대원 컬럼으로 씁니다. 「같은 주민등록표 세대원만」이면 구성원 조건에 {"member": "is_resident_together"} == true 를 넣습니다. 「세대구성원 전원」처럼 세대를 말하면 원문이 따로 정하지 않는 한 PARENT·CHILD·HOUSEHOLD_MEMBER 에 같은 조건을 넣습니다(따로 사는 가족은 세대구성원이 아닙니다). 「본인과 부모」처럼 세대가 아니라 사람을 말하면 넣지 않습니다.
   공고가 세대구성원을 표·각주로 정의하고 직계존비속을 「주민등록표등본에 등재된 사람에 한함」으로 정하면, 그 정의를 쓰는 모든 세대범위(무주택·소득·자산·자동차)의 PARENT·CHILD·HOUSEHOLD_MEMBER 에 빠짐없이 같은 등본 조건을 넣습니다.
-  SELF 에는 구성원 조건을 넣지 않습니다. SPOUSE 에는 원문이 배우자도 같은 등본으로 한정할 때만 넣습니다(「세대 분리된 배우자 포함」이면 넣지 않습니다). 컬럼이 없어 표현하지 못한 조건(부모 생존·이혼, 분가 전 동거 등)은 unextracted 에 적습니다.
+  SELF 에는 구성원 조건을 넣지 않습니다. SPOUSE 에는 원문이 배우자도 같은 등본으로 한정할 때만 넣습니다(「세대 분리된 배우자 포함」이면 넣지 않습니다).
+  「세대 분리된 배우자의 주민등록표등본에 등재된 직계존비속(그 세대원)」까지 넣는 정의도 위처럼 쓰고 certainty="CONFIRMED" 입니다. 배우자가 따로 등재된 사람은 엔진이 확인 필요로 냅니다. 이 까닭만으로 NEEDS_REVIEW 로 두지 않습니다. 컬럼이 없어 표현하지 못한 조건(부모 생존·이혼, 분가 전 동거 등)은 unextracted 에 적습니다.
   certainty="NEEDS_REVIEW" 는 표현하지 못한 조건 때문에 규칙이 통과로 나와도 실제로는 통과가 아닐 수 있을 때만 둡니다.
   요건(ELIGIBLE·순위 부여)은 condition_json 이 참일 때가 통과이므로, 참이어도 실제로는 거짓일 수 있을 때입니다(예: 표현 못 한 추가 요건, 소득을 합산할 구성원이 그 조건으로 늘어남).
   금지(CANNOT_APPLY·VOID)는 condition_json 이 거짓일 때가 통과이므로, 거짓이어도 실제로는 참일 수 있을 때입니다(예: "세대원 중 주택 소유자는 신청 불가"인데 조건식이 본인 소유만 봄).
@@ -145,6 +152,10 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   혼인 중은 is_married_or_engaged == true 그리고 is_engaged == false, 예비신혼부부는 is_engaged == true, 미혼은 is_married_or_engaged == false 입니다. 한부모는 is_single_parent 입니다.
 - 본인 값은 applicant_monthly_income·applicant_total_assets·applicant_car_value 처럼 사용자 컬럼으로 씁니다. 배우자 칸 하나만 보면 spouse_ 컬럼, 부모 묶음 값이면 parents_ 컬럼입니다. 세대범위의 사람별 값은 세대원 컬럼입니다.
   세대 전체나 여러 사람의 무주택·소득·자산·자동차 조건은 항상 세대범위로 씁니다(전원 무주택은 quantify, 합산은 agg). 본인만 보는 조건에만 본인 컬럼을 씁니다. 태아는 세대범위 CHILD 의 is_fetus 입니다.
+- 출생자녀 수에 따른 소득·자산 가산(예: "2023년 3월 28일 이후 출생자녀(태아 포함) 1명 10%p, 2명 이상 20%p")은 출생자녀 세대범위를 따로 둡니다.
+  members 는 CHILD 하나이고 구성원 조건은 {"member": "birth_date"} >= 기준일(const "YYYY-MM-DD") 입니다. 원문이 등본을 한정하면 같은 등본 조건도 all 로 넣습니다. 태아는 출산 예정일이 기준일 뒤라 따로 넣지 않습니다.
+  소득·자산 기준표는 가구원 수 축과 출생자녀 수 축을 함께 둔 lookup_tables 로 만들고, 출생자녀 수 축 키는 {"agg": "count", "member": "birth_date", "scope": 출생자녀 세대범위} 입니다.
+  출생자녀 수 축 값은 0부터 5까지 적고 "2명 이상"이면 2~5 칸에 같은 값을 넣습니다. 원문이 비율만 주면 가산 전 기준에 비율을 더해 칸 값을 계산합니다. 손자녀 제외, 기존 미성년 자녀 합산처럼 표현하지 못한 조건은 unextracted 에 적습니다.
   코드 칸의 값은 뜻 칸에 적힌 대문자 코드만 씁니다. 목록에 없는 코드를 만들지 않습니다.
 - 공적 자료로 확인되는 값(소득·자산·주택 소유·수급 등)은 fact_source="PUBLIC_RECORD", 사용자 답에만 기대면 "USER_INPUT" 입니다.
 - 조항끼리 같은 대상에 다른 기준을 말하면 하나를 고르지 말고 두 해석을 모두 규칙으로 두고 같은 conflict_group 과 certainty="NEEDS_REVIEW" 를 줍니다.
@@ -161,6 +172,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 수급자 조건은 원문 범위에 맞는 칸을 고릅니다. 생계·의료·주거급여는 is_basic_livelihood_recipient, 차상위는 is_near_poor, 지원대상 한부모는 is_single_parent_support_target, 세대 안 등록 장애인은 household_has_registered_disabled 입니다.
   is_basic_livelihood_recipient 를 원문보다 넓게 쓰지 않습니다. 원문이 교육급여를 함께 나열하면(예: "생계·의료·주거·교육급여 수급자") is_basic_livelihood_recipient 하나로 쓰지 않고 {"contains": {"user": "recipient_benefit_types"}, "any_of": [나열한 급여 코드 모두]} 로 씁니다. 목록 칸은 contains 로 씁니다: 주거급여만·교육급여는 recipient_benefit_types(HOUSING·EDUCATION), 부모의 수급·차상위·한부모는 parents_recipient_status(RECIPIENT·NEAR_POOR·SINGLE_PARENT), 부모의 급여 종류는 parents_recipient_benefit_types, 등록 장애는 registered_disabled_relations(본인은 SELF) 입니다.
   부모 외 세대원의 수급처럼 맞는 칸이 없으면 method="UNSUPPORTED" 입니다.
+  부모 수급에 같이 사는지·나이 조건이 붙으면(예: "수급자인 부모와 동일 주민등록표에 등재, 30세 미만이면 분리 거주도 가능") 미등록으로 두지 않고 칸을 조합합니다:
+  {"all": [{"contains": {"user": "parents_recipient_status"}, "any_of": ["RECIPIENT"]}, {"any": [{"quantify": "any", "scope": 부모 세대범위, "where": {"member": "is_resident_together"} == true}, 나이 < 30]}]}. 부모 세대범위는 members 가 PARENT 하나입니다. 보장시설 수급자처럼 표현하지 못한 부분은 unextracted 에 적습니다.
 - 다른 신청·선정·계약 상태와 대조하는 중복신청 제한(예: "서류제출 완료 시 동일 유형 타 공고 신청 불가", "예비자 지위 유지 중 신청 불가")은
   규칙으로 뽑지 않고 unextracted 에 "[조항 id] … — 중복 제한(230)" 으로 적습니다. 괄호 속 "선정자는 계약 후 / 예비자 지위 종료 후"도 별도 제한입니다.
   다만 과거 계약·당첨 사실 자체가 신청 자격이면(예: "공공임대 계약 중인 자 신청 불가") 규칙입니다.
@@ -184,6 +197,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 피연산자
 - {"user": 사용자 컬럼} · {"member": 세대원 컬럼}(한정자 안)
 - {"agg": "sum"|"max"|"min", "member": 세대원 컬럼, "scope": 세대범위 키}
+- {"agg": "count", "member": "birth_date", "scope": 세대범위 키}  (세대범위에 든 사람 수. 누구를 셀지는 세대범위의 구성원 조건이 정합니다)
 - {"derived": 파생값, "scope": 세대범위 키}
 - {"lookup": 값참조표 키, "key": {"축 이름": 피연산자}}
 - {"const": 값, "unit": "KRW"|"KRW/month"|"percent"|"years"|"months"|"days"}  (unit 은 숫자 값에만. 참·거짓·문자·날짜 값에는 unit 을 쓰지 않습니다. 날짜는 "YYYY-MM-DD")

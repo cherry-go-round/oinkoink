@@ -30,7 +30,10 @@
       "registered_disabled_relations": [],
       "co_registered_relations": [
         "SPOUSE"
-      ]
+      ],
+      "workplace_sido": "서울특별시",
+      "workplace_sigungu": "서울특별시 마포구",
+      "owns_car": false
     },
     "unknown_fields": [],
     "members": [],
