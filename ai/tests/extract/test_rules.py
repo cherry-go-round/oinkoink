@@ -289,3 +289,11 @@ def test_condition_prompt_skips_repeated_ranks_and_trusts_spouse_household() -> 
     assert "순위 유형 이름만 다시 나열하면" in system
     assert "무주택 규칙을 다시 만들지 않습니다" in system
     assert "이 까닭만으로 NEEDS_REVIEW 로 두지 않습니다" in system
+
+
+def test_condition_prompt_combines_parent_recipient_with_residence_and_age() -> None:
+    """401-v3: 부모 수급 + 같은 등본 또는 30세 미만은 미등록으로 두지 않고 칸을 조합한다."""
+    system = build_system_prompt()
+
+    assert "부모 수급에 같이 사는지·나이 조건이 붙으면" in system
+    assert '{"contains": {"user": "parents_recipient_status"}, "any_of": ["RECIPIENT"]}' in system

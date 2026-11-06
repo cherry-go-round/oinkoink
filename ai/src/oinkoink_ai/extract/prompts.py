@@ -36,6 +36,7 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 401-v1: 출생자녀 가산은 출생자녀 세대범위와 agg count를 축으로 한 값참조표(SH·정선 행복주택).
 401-v2: 분리 배우자 세대원까지 넣는 세대구성원 정의는 CONFIRMED(엔진이 분리 배우자를 확인 필요로),
     선정 순서·머리말이 되풀이한 순위·무주택은 규칙으로 만들지 않음(든든 2순위에 혼인 7년이 빠짐, 김제 B01).
+401-v3: 부모 수급에 같은 등본·30세 미만 조건이 붙으면 칸을 조합(제주 청년매입 1순위가 미등록이었음).
 """
 
 import json
@@ -61,7 +62,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "401-v2"
+PROMPT_VERSION = "401-v3"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -171,6 +172,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 수급자 조건은 원문 범위에 맞는 칸을 고릅니다. 생계·의료·주거급여는 is_basic_livelihood_recipient, 차상위는 is_near_poor, 지원대상 한부모는 is_single_parent_support_target, 세대 안 등록 장애인은 household_has_registered_disabled 입니다.
   is_basic_livelihood_recipient 를 원문보다 넓게 쓰지 않습니다. 원문이 교육급여를 함께 나열하면(예: "생계·의료·주거·교육급여 수급자") is_basic_livelihood_recipient 하나로 쓰지 않고 {"contains": {"user": "recipient_benefit_types"}, "any_of": [나열한 급여 코드 모두]} 로 씁니다. 목록 칸은 contains 로 씁니다: 주거급여만·교육급여는 recipient_benefit_types(HOUSING·EDUCATION), 부모의 수급·차상위·한부모는 parents_recipient_status(RECIPIENT·NEAR_POOR·SINGLE_PARENT), 부모의 급여 종류는 parents_recipient_benefit_types, 등록 장애는 registered_disabled_relations(본인은 SELF) 입니다.
   부모 외 세대원의 수급처럼 맞는 칸이 없으면 method="UNSUPPORTED" 입니다.
+  부모 수급에 같이 사는지·나이 조건이 붙으면(예: "수급자인 부모와 동일 주민등록표에 등재, 30세 미만이면 분리 거주도 가능") 미등록으로 두지 않고 칸을 조합합니다:
+  {"all": [{"contains": {"user": "parents_recipient_status"}, "any_of": ["RECIPIENT"]}, {"any": [{"quantify": "any", "scope": 부모 세대범위, "where": {"member": "is_resident_together"} == true}, 나이 < 30]}]}. 부모 세대범위는 members 가 PARENT 하나입니다. 보장시설 수급자처럼 표현하지 못한 부분은 unextracted 에 적습니다.
 - 다른 신청·선정·계약 상태와 대조하는 중복신청 제한(예: "서류제출 완료 시 동일 유형 타 공고 신청 불가", "예비자 지위 유지 중 신청 불가")은
   규칙으로 뽑지 않고 unextracted 에 "[조항 id] … — 중복 제한(230)" 으로 적습니다. 괄호 속 "선정자는 계약 후 / 예비자 지위 종료 후"도 별도 제한입니다.
   다만 과거 계약·당첨 사실 자체가 신청 자격이면(예: "공공임대 계약 중인 자 신청 불가") 규칙입니다.
