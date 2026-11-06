@@ -726,3 +726,49 @@ def test_eligible_self_checks_are_still_a_conflict(sample) -> None:
     )
 
     assert {r.conflict_group for r in report.rules} == {"CG-N-01"}
+
+
+INHERIT_TEXT = {
+    "C-x-0206": "공고일 현재 일반공급대상자의 요건을 모두 갖추고 아래 1순위의 요건을 갖춘 자"
+}
+
+
+def _tier_rules(sample: ExtractionResult) -> list[Rule]:
+    """신혼부부 일반공급의 소득·무주택 요건과 우선공급의 무주택 요건·순위."""
+    return [
+        _rule(sample, 0, "(예비)신혼부부|-|APPLY|INCOME", rule_id="R-t-B23-01"),
+        _rule(sample, 0, "(예비)신혼부부|-|APPLY|HOUSING", rule_id="R-t-B23-02"),
+        _rule(sample, 0, "NEWLYWED|PRIORITY|DEFAULT|-|APPLY|HOUSING", rule_id="R-t-B25-01"),
+        _rule(sample, 4, "NEWLYWED|PRIORITY|DEFAULT|RANK=1|APPLY|RESIDENCE", rule_id="R-t-B25-02"),
+    ]
+
+
+def _finish_tiers(sample: ExtractionResult, texts: dict[str, str]):
+    rules = _tier_rules(sample)
+    labels = {
+        "R-t-B23-01": "NEWLYWED|GENERAL|DEFAULT",
+        "R-t-B23-02": "NEWLYWED|GENERAL|DEFAULT",
+        "R-t-B25-01": "NEWLYWED|PRIORITY|DEFAULT",
+        "R-t-B25-02": "NEWLYWED|PRIORITY|DEFAULT",
+    }
+    return validate_notice_extraction(
+        [BundleValidation("B23", rules=rules)], labels, _prep(*SH_TRACKS), clause_texts=texts
+    )
+
+
+def test_priority_track_inherits_general_requirements(sample) -> None:
+    """408: "일반공급대상자의 요건을 모두 갖추고"면 일반공급 자격 규칙을 우선공급에 복제한다.
+    우선공급에 같은 topic(무주택) 규칙이 있으면 복제하지 않는다. 순위 규칙은 복제하지 않는다."""
+    report = _finish_tiers(sample, INHERIT_TEXT)
+    priority = sorted(r.rule_id for r in report.rules if r.apply_track_id == "AT-T1-3")
+
+    assert priority == ["R-t-B23-01-P", "R-t-B25-01", "R-t-B25-02"]
+    copied = next(r for r in report.rules if r.rule_id == "R-t-B23-01-P")
+    assert copied.natural_key == "NEWLYWED|PRIORITY|DEFAULT|-|APPLY|INCOME"
+
+
+def test_priority_track_without_inherit_sentence_keeps_own_rules(sample) -> None:
+    report = _finish_tiers(sample, {"C-x-0206": "아래 1순위의 요건을 갖춘 자"})
+    priority = sorted(r.rule_id for r in report.rules if r.apply_track_id == "AT-T1-3")
+
+    assert priority == ["R-t-B25-01", "R-t-B25-02"]

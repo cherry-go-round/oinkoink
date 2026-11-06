@@ -16,6 +16,8 @@
 - ⑤ natural_key 중복: 세대범위·값참조표가 묶음끼리 같은 키를 내면 뒤의 것에 내용 해시를
   붙여 나눈다(convert와 같은 방식). 규칙은 ②에서 합치거나 충돌로 묶여 남지 않는다.
 - 경로 식별 조건: 합친 규칙에서 `type_condition`을 유도한다(`track_conditions`, 336).
+- 우선공급 요건: 원문이 "일반공급대상자의 요건을 모두 갖추고"이면 같은 대상 일반공급의 자격 규칙을
+  우선공급 경로에 복제한다(408). 우선공급에 같은 topic 규칙이 있으면 그것을 쓴다.
 - 요건 배제: 자격완화 공고가 배제한 소득·총자산 요건을 신청 자격 규칙에서 뺀다(448).
 - 배점 중복: 한 배점표 항목이 코드 여럿으로 나뉘고 근거가 "중복 대상은 하나만 인정"이면 규칙에
   같은 `points_exclusive_group`을 넣는다(396).
@@ -41,6 +43,7 @@ from oinkoink_ai.schema.codes import (
     JudgmentMethod,
     RuleStage,
     ScopeUnitKind,
+    SupplyClass,
     ValidationStatus,
 )
 from oinkoink_ai.schema.models import ApplyTrack, HouseholdScope, LookupTable, Rule
@@ -109,6 +112,7 @@ def validate_notice_extraction(
         prep.apply_tracks, rules, clause_texts or {}
     )
     rules = _split_common_rules(rules, prep, report)
+    rules = _inherit_general_requirements(rules, prep, clause_texts or {}, report)
 
     scopes, rules = _merge_same_objects(
         scopes, rules, report, id_field="household_scope_id", label="세대범위"
@@ -439,6 +443,64 @@ def _split_common_rules(
             f"P6b① {rule.rule_id}: 공통 {topic}은 자기 규칙이 있는 경로에서 빼고 복제({kept})"
         )
     return result
+
+
+# 「우선공급: 일반공급대상자의 요건을 모두 갖추고 …」(SH 행복주택, GH 763)
+_INHERITS_GENERAL = re.compile(
+    r"일반\s*공급\s*(?:대상자|신청자)?\s*의?\s*(?:신청\s*)?(?:요건|자격)을?\s*모두\s*갖"
+)
+
+
+def _inherit_general_requirements(
+    rules: list[Rule], prep: NoticePrep, clause_texts: Mapping[str, str], report: NoticeValidation
+) -> list[Rule]:
+    """우선공급이 일반공급 요건을 모두 갖추라고 하면, 같은 대상의 일반공급 자격 규칙을 우선공급
+    경로에 복제한다(-408 재호출). 묶음이 계층 절마다 나뉘어 우선공급 절에는 순위·배점만 남고
+    소득·자산 같은 요건이 빠졌다. 우선공급에 같은 topic의 자기 규칙이 있으면 그것을 쓴다.
+    """
+    if not any(_INHERITS_GENERAL.search(text) for text in clause_texts.values()):
+        return rules
+    by_type = {
+        t.applicant_type: t for t in prep.apply_tracks if t.supply_class == SupplyClass.GENERAL
+    }
+    own_topics: dict[str, set[str]] = {}
+    for rule in rules:
+        if rule.apply_track_id and _is_plain_apply_rule(rule):
+            own_topics.setdefault(rule.apply_track_id, set()).add(_topic_of(rule))
+    copies: list[Rule] = []
+    for track in prep.apply_tracks:
+        general = by_type.get(track.applicant_type)
+        if track.supply_class != SupplyClass.PRIORITY or general is None:
+            continue
+        own = own_topics.get(track.apply_track_id, set())
+        inherited = [
+            r
+            for r in rules
+            if r.apply_track_id == general.apply_track_id
+            and _is_plain_apply_rule(r)
+            and _topic_of(r) not in own
+        ]
+        for rule in inherited:
+            rest = rule.natural_key.removeprefix(f"{general.natural_key}|")
+            copies.append(
+                rule.model_copy(
+                    update={
+                        "rule_id": f"{rule.rule_id}-P",
+                        "apply_track_id": track.apply_track_id,
+                        "natural_key": f"{track.natural_key}|{rest}",
+                    }
+                )
+            )
+        if inherited:
+            topics = ", ".join(sorted({_topic_of(r) for r in inherited}))
+            report.marks.append(
+                f"P6b 우선공급 {track.natural_key}: 일반공급 요건 {len(inherited)}개 복제({topics})"
+            )
+    return rules + copies
+
+
+def _topic_of(rule: Rule) -> str:
+    return rule.natural_key.rpartition("|")[2]
 
 
 def _is_plain_apply_rule(rule: Rule) -> bool:
