@@ -47,8 +47,7 @@ FE-BE API 명세에는 서류 화면 API가 없었다(「11/03 서류 선별」 
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `./gradlew build` | 성공. 테스트 1,118개 통과, 실패 0(checkstyle·NullAway·ArchUnit 포함) |
-| `./gradlew checkstyleTest test --tests '...DocumentCheckIntegrationTest'` | 성공. 401 테스트를 더한 뒤 13개 통과 |
+| `./gradlew build` | rebase 뒤 성공. 테스트 1,119개 통과, 실패 0(checkstyle·NullAway·ArchUnit 포함) |
 | `./gradlew bootTestRun` + curl 22건 | 실제 서버·로그인 토큰으로 확인. 정상 8건 200, 오류 12건이 명세의 상태·코드와 일치, 제출 후 저장 2건 409. 서버 로그 ERROR 0건 |
 | curl 동시 첫 저장 8건 | 8건 모두 200, 행은 1개 |
 | 다시 로그인한 토큰으로 저장 후 DB 조회 | 앞선 토큰으로 저장한 행이 커밋되어 남아 있고, 새 토큰의 저장도 200 |
@@ -72,7 +71,7 @@ FE-BE API 명세에는 서류 화면 API가 없었다(「11/03 서류 선별」 
   - B5·체크 동시 저장은 재현하지 않았다. 트리거 경로는 서비스를 건너뛰어 저장소를 직접 호출해 확인했다.
   - 테스트와 `bootTestRun`은 `backend` 역할이 아닌 테스트 계정으로 실행한다. 쓰는 테이블의 권한은 마이그레이션의 GRANT로 확인했다.
   - curl 데이터는 테스트 샘플 공고다. 실제 수집 공고로는 확인하지 않았다.
-- 최신 기준 브랜치 반영 여부: 미반영. `efe6d47` 기준이고, 그 뒤 develop에 -436 notice 패키지 변경이 머지됐다. 규칙 차이를 비교했을 때 이번 코드와 충돌하는 규칙은 없었다. 커밋 뒤 rebase하고 전체 검사를 다시 한다.
+- 최신 기준 브랜치 반영 여부: `origin/develop`(`ce54768`)에 충돌 없이 rebase했고, 그 상태에서 `./gradlew build`를 다시 실행했다. curl 확인은 rebase 전 코드로 했다. rebase로 들어온 변경은 -436 notice 패키지 정리다.
 
 ## 5. 남은 것·위험
 
@@ -83,4 +82,4 @@ FE-BE API 명세에는 서류 화면 API가 없었다(「11/03 서류 선별」 
   - B5와 첫 체크 저장이 동시에 일어나면 제출 단계에 체크 행이 남을 수 있다. 막으려면 트리거 변경과 DB 담당 승인이 필요하다.
   - 트리거 문구로 제출 거부를 판별하므로 문구를 바꾸면 500이 된다. `triggerRejectionAfterTheServiceCheckIsTheSameFailure`가 이를 잡는다.
   - 용어사전의 `제출자료`·`서류 제출` 정의가 PRE-05와 다르다. 별도로 고친다.
-- 전달 상태: 미커밋, 미push, MR 없음. Jira는 `진행 중`이다.
+- 전달 상태: 로컬 커밋 완료, 미push, MR 없음. Jira는 `진행 중`이다.
