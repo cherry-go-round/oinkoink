@@ -5,11 +5,12 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.notice.application.EvidencesResponse;
-import com.oinkoink.domain.notice.application.FileAccessResponse;
 import com.oinkoink.domain.notice.application.NoticeEvidenceService;
 import com.oinkoink.domain.notice.application.NoticeFileService;
-import com.oinkoink.domain.notice.application.NoticeFilesResponse;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
+import com.oinkoink.domain.notice.application.dto.response.FileAccessResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse;
+import com.oinkoink.domain.notice.presentation.api.NoticeEvidenceApi;
 import com.oinkoink.global.response.ApiResponse;
 
 /**

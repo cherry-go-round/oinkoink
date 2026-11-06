@@ -14,8 +14,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.notice.application.EvidencesResponse.Item;
-import com.oinkoink.domain.notice.application.NoticeFilesResponse.FileItem;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse.Item;
+import com.oinkoink.domain.notice.application.dto.response.FileAccessResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse.FileItem;
+import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
+import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectException;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.application.exception.NoticeFileNotFoundException;
 import com.oinkoink.domain.notice.domain.ConversionDirection;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -42,7 +49,7 @@ class NoticeEvidenceServiceTest {
     private JdbcClient jdbcClient;
 
     @Autowired
-    private NoticeQuery noticeQuery;
+    private NoticeQueryRepository noticeQuery;
 
     @Test
     void conversionRulesReadSupportingJsonAndLinkCurrentNoticeEvidence() {

@@ -23,16 +23,16 @@ import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Gui
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
-import com.oinkoink.domain.notice.application.NoticeQuery;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 class NoticeMultipleApplicationServiceTest {
     private static final long MEMBER_ID = 7;
     private static final String NOTICE_ID = "N-NEW";
 
     private final ApplicationCardQuery cards = mock(ApplicationCardQuery.class);
-    private final NoticeQuery notices = mock(NoticeQuery.class);
+    private final NoticeQueryRepository notices = mock(NoticeQueryRepository.class);
     private final MultipleApplicationReviewService reviews = mock(MultipleApplicationReviewService.class);
     private final MultipleApplicationReviewQuery query = mock(MultipleApplicationReviewQuery.class);
     private final NoticeMultipleApplicationService service =

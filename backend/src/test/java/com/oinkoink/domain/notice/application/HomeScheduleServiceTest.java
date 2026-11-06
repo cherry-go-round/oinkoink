@@ -16,9 +16,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.housingapplication.application.ActiveApplicationNoticeQuery;
-import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
-import com.oinkoink.domain.notice.infrastructure.NoticeCandidate;
-import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
+import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
+import com.oinkoink.domain.notice.application.dto.response.HomeScheduleResponse;
+import com.oinkoink.domain.notice.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.support.TestClocks;
 
 class HomeScheduleServiceTest {
@@ -26,8 +27,8 @@ class HomeScheduleServiceTest {
 
     @Test
     void currentRevisionSchedulesAreSortedDeduplicatedWithoutLosingDifferentSourceItems() {
-        var reader = mock(NoticeListReader.class);
-        var query = mock(NoticeQuery.class);
+        var reader = mock(NoticeListQueryRepository.class);
+        var query = mock(NoticeQueryRepository.class);
         var applications = mock(ActiveApplicationNoticeQuery.class);
         var candidate = mock(NoticeCandidate.class, RETURNS_DEEP_STUBS);
         when(candidate.noticeId()).thenReturn("n");
@@ -35,9 +36,9 @@ class HomeScheduleServiceTest {
         when(candidate.regionCoverage().regions()).thenReturn(List.of());
         when(candidate.recruitment().periods()).thenReturn(List.of());
         when(reader.findRegions()).thenReturn(List.of());
-        when(reader.findNotices(NoticeSearchQuery.empty())).thenReturn(List.of(candidate));
+        when(reader.findNotices(NoticeSearchServiceRequest.empty())).thenReturn(List.of(candidate));
         when(applications.findNoticeIds(7)).thenReturn(Set.of(1L));
-        when(query.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQuery.NoticeVersion(
+        when(query.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQueryRepository.NoticeVersion(
             1, "n", "url", 20, "v2", 2, DAY, 3, "COMPLETE", "ACTIVE", "COMPLETE", "UNIT")));
         var first = new ScheduleItem("s1", "DOC_SUBMIT", null, null, "FIXED", DAY, null, null, null, "서류");
         var second = new ScheduleItem("s2", "DOC_SUBMIT", null, null, "FIXED", DAY.minusDays(1),
@@ -81,12 +82,12 @@ class HomeScheduleServiceTest {
 
     @Test
     void validatesThirtyOneInclusiveDaysAndReturnsKstEmptyResult() {
-        var reader = mock(NoticeListReader.class);
+        var reader = mock(NoticeListQueryRepository.class);
         var applications = mock(ActiveApplicationNoticeQuery.class);
         when(reader.findRegions()).thenReturn(List.of());
-        when(reader.findNotices(NoticeSearchQuery.empty())).thenReturn(List.of());
+        when(reader.findNotices(NoticeSearchServiceRequest.empty())).thenReturn(List.of());
         when(applications.findNoticeIds(7)).thenReturn(Set.of());
-        var service = new HomeScheduleService(reader, mock(NoticeQuery.class), applications,
+        var service = new HomeScheduleService(reader, mock(NoticeQueryRepository.class), applications,
             TestClocks.DEFAULT);
         var result = service.findSchedules(7, DAY, DAY.plusDays(30), List.of());
         assertThat(result.events()).isEmpty();

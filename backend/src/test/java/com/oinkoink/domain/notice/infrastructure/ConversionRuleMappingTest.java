@@ -21,7 +21,7 @@ class ConversionRuleMappingTest {
 
     @Test
     void readsEnumFieldsAndNumericLimitBeforeCreatingDomainRule() {
-        DepositConversionRule rule = JdbcNoticeQuery.toConversionRule(mapper.readTree("""
+        DepositConversionRule rule = JdbcNoticeQueryRepository.toConversionRule(mapper.readTree("""
             {"direction":"DEPOSIT_DECREASE","applies_to":{"kind":"HOUSE_TYPE","ref":"26A"},
              "limit":{"kind":"RATIO_OF_DEPOSIT","value":0.5},"rounding":"ROUND_WON"}
             """));
@@ -38,7 +38,7 @@ class ConversionRuleMappingTest {
 
     @Test
     void unknownCodesArePreservedAsUnsupportedRatherThanFailingLookup() {
-        DepositConversionRule rule = JdbcNoticeQuery.toConversionRule(mapper.readTree("""
+        DepositConversionRule rule = JdbcNoticeQueryRepository.toConversionRule(mapper.readTree("""
             {"direction":"FUTURE_DIRECTION","applies_to":{"kind":"FUTURE_TARGET"},
              "limit":{"kind":"FUTURE_LIMIT","value":"unresolved"},"rounding":"10원 미만 절사"}
             """));
@@ -51,10 +51,10 @@ class ConversionRuleMappingTest {
 
     @Test
     void absentAndUnstatedRoundingKeepTheExistingFloorDefault() {
-        assertThat(JdbcNoticeQuery.toConversionRule(mapper.readTree("{}")).rounding().policy())
+        assertThat(JdbcNoticeQueryRepository.toConversionRule(mapper.readTree("{}")).rounding().policy())
             .isEqualTo(RoundingPolicy.FLOOR_WON);
         for (String value : new String[] {"null", "13", "\"\"", "\"NOT_STATED\""}) {
-            DepositConversionRule rule = JdbcNoticeQuery.toConversionRule(
+            DepositConversionRule rule = JdbcNoticeQueryRepository.toConversionRule(
                 mapper.readTree("{\"rounding\":" + value + "}"));
             assertThat(rule.direction()).isEqualTo(ConversionDirection.UNSUPPORTED);
             assertThat(rule.rounding().policy()).isEqualTo(RoundingPolicy.FLOOR_WON);

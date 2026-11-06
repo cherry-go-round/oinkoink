@@ -19,13 +19,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.notice.application.EvidenceSubjectNotFoundException;
-import com.oinkoink.domain.notice.application.EvidencesResponse;
-import com.oinkoink.domain.notice.application.FileAccessResponse;
-import com.oinkoink.domain.notice.application.InvalidEvidenceSubjectException;
 import com.oinkoink.domain.notice.application.NoticeEvidenceService;
-import com.oinkoink.domain.notice.application.NoticeFileNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeFileService;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
+import com.oinkoink.domain.notice.application.dto.response.FileAccessResponse;
+import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
+import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectException;
+import com.oinkoink.domain.notice.application.exception.NoticeFileNotFoundException;
 
 /**
  * A8·A9·A10(-301)의 주소·쿼리 이름·오류 코드·JSON 모양. 웹 계층만 띄운다.

@@ -12,7 +12,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
 
 /** 공개 차수의 evidence_link는 테스트에서 추가할 수 없어 조회 계약을 대역으로 본다. 실제 DB 경로는 377 통합 테스트가 본다. */
 class NoticeEvidenceDuplicateRestrictionTest {
@@ -20,10 +21,10 @@ class NoticeEvidenceDuplicateRestrictionTest {
     private static final long VERSION_ID = 10;
     private static final int REVISION = 2;
 
-    private final NoticeQuery notices = mock(NoticeQuery.class);
-    private final NoticeEvidenceQuery evidences = mock(NoticeEvidenceQuery.class);
+    private final NoticeQueryRepository notices = mock(NoticeQueryRepository.class);
+    private final NoticeEvidenceQueryRepository evidences = mock(NoticeEvidenceQueryRepository.class);
     private final NoticeEvidenceService service =
-        new NoticeEvidenceService(notices, mock(NoticeTrackQuery.class), evidences);
+        new NoticeEvidenceService(notices, mock(NoticeTrackQueryRepository.class), evidences);
 
     @BeforeEach
     void currentVersion() {

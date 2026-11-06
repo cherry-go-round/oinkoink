@@ -44,7 +44,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -69,7 +69,7 @@ class NoticeAssessmentServiceTest {
     private final JsonMapper mapper = JudgmentJsonMapper.create();
 
     @Autowired
-    private NoticeTrackQuery noticeTrackQuery;
+    private NoticeTrackQueryRepository noticeTrackQuery;
 
     @Autowired
     private NoticeAnswerRepository noticeAnswerRepository;
@@ -248,13 +248,15 @@ class NoticeAssessmentServiceTest {
     void tracksOfNoticeAreReadFromCurrentVersion() {
         assertThat(noticeTrackQuery.findCurrentVersion(NOTICE))
             .get()
-            .extracting(NoticeTrackQuery.CurrentNoticeVersion::sourceNoticeVersionId)
+            .extracting(NoticeTrackQueryRepository.CurrentNoticeVersion::sourceNoticeVersionId)
             .isEqualTo(VERSION);
         long versionId = noticeTrackQuery.findCurrentVersion(NOTICE).orElseThrow().noticeVersionId();
         assertThat(noticeTrackQuery.findTracks(versionId, 0))
-            .extracting(NoticeTrackQuery.NoticeTrack::trackId, NoticeTrackQuery.NoticeTrack::allocation)
+            .extracting(NoticeTrackQueryRepository.NoticeTrack::trackId,
+                NoticeTrackQueryRepository.NoticeTrack::allocation)
             .containsExactly(
-                org.assertj.core.groups.Tuple.tuple(YOUTH, new NoticeTrackQuery.TrackAllocation("HOUSE", 2, 23)),
+                org.assertj.core.groups.Tuple.tuple(YOUTH,
+                    new NoticeTrackQueryRepository.TrackAllocation("HOUSE", 2, 23)),
                 org.assertj.core.groups.Tuple.tuple(STUDENT, null));
         assertThat(noticeTrackQuery.isAnalysisFailed(versionId)).isFalse();
     }

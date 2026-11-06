@@ -13,8 +13,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.notice.application.SelectionMethodsResponse.RankLevel;
-import com.oinkoink.domain.notice.application.SelectionMethodsResponse.Track;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse.RankLevel;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse.Track;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**

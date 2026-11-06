@@ -3,17 +3,18 @@ package com.oinkoink.domain.notice.presentation;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.notice.application.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.DepositConversionService;
-import com.oinkoink.domain.notice.application.JeonseEstimateResponse;
 import com.oinkoink.domain.notice.application.JeonseEstimateService;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
 import com.oinkoink.domain.notice.application.NoticeSelectionService;
-import com.oinkoink.domain.notice.application.NoticeSummaryResponse;
-import com.oinkoink.domain.notice.application.RecruitUnitsResponse;
-import com.oinkoink.domain.notice.application.RentConditionsResponse;
-import com.oinkoink.domain.notice.application.ScheduleResponse;
-import com.oinkoink.domain.notice.application.SelectionMethodsResponse;
+import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse;
+import com.oinkoink.domain.notice.application.dto.response.JeonseEstimateResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeSummaryResponse;
+import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
+import com.oinkoink.domain.notice.application.dto.response.ScheduleResponse;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse;
+import com.oinkoink.domain.notice.presentation.api.NoticeDetailApi;
 import com.oinkoink.global.response.ApiResponse;
 
 /**

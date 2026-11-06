@@ -22,7 +22,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.PointItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.PointsRule;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.PointsRule;
 
 import tools.jackson.databind.json.JsonMapper;
 

@@ -13,12 +13,16 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.notice.application.NoticePageResponse.DateTime;
-import com.oinkoink.domain.notice.application.RecruitUnitsResponse.Range;
-import com.oinkoink.domain.notice.application.RecruitUnitsResponse.Unit;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.Row;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.Units;
-import com.oinkoink.domain.notice.application.ScheduleResponse.Event;
+import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.DateTime;
+import com.oinkoink.domain.notice.application.dto.response.NoticeSummaryResponse;
+import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse;
+import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.Range;
+import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.Unit;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Row;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Units;
+import com.oinkoink.domain.notice.application.dto.response.ScheduleResponse.Event;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**

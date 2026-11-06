@@ -23,7 +23,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Identification;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.UnitResult;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
 
 /**
  * 판정 응답 + 공고 신청 구분 → 명세 A1·A2 {@code tracks[]}·{@code defaultTrack}(-355). 문장은 만들지 않는다.

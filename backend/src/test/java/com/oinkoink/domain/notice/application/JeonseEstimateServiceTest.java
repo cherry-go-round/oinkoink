@@ -14,6 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /** 기존 적재 샘플로 조회와 기준 누락을 검증하고, 절사 기재를 추가한 가상 데이터로 계산을 검증한다. */
@@ -27,7 +28,7 @@ class JeonseEstimateServiceTest {
     private JeonseEstimateService service;
 
     @MockitoSpyBean
-    private NoticeQuery query;
+    private NoticeQueryRepository query;
 
     @Test
     void readsExistingTablesTrackRegionAndMissingRounding() {
@@ -42,9 +43,9 @@ class JeonseEstimateServiceTest {
 
     @Test
     void calculatesFromExistingSchemaWithExplicitRoundingAndDeduplicatesEvidence() {
-        NoticeQuery.RentCondition row = query.findJeonseRentConditions(900003, 0, "CAPITAL").getFirst();
-        NoticeQuery.RentCondition withRounding = new NoticeQuery.RentCondition(row.rentConditionId(),
-            row.attachment(), row.appliesIfKey(), row.amounts(), row.amountBasisDate(),
+        NoticeQueryRepository.RentCondition row = query.findJeonseRentConditions(900003, 0, "CAPITAL").getFirst();
+        NoticeQueryRepository.RentCondition withRounding = new NoticeQueryRepository.RentCondition(
+            row.rentConditionId(), row.attachment(), row.appliesIfKey(), row.amounts(), row.amountBasisDate(),
             row.amountBasisNote() + ". 10원 미만 절사");
         doReturn(List.of(withRounding)).when(query).findJeonseRentConditions(900003, 0, "CAPITAL");
         var result = service.getEstimate("N-YJ26", "AT-YJ26-youth-rank1", "CAPITAL", 1, 50000000);

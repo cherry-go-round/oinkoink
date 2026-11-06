@@ -13,7 +13,7 @@ import com.oinkoink.domain.judgment.application.dto.response.RankingResponse.Poi
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailRequest;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.PointItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.PointsRule;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.PointsRule;
 
 /**
  * 판정 기록의 신청 구분 가점 → 명세 A4 {@code points}(-275). 문장은 만들지 않는다.

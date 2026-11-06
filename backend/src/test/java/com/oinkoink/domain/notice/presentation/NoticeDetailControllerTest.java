@@ -19,17 +19,17 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.notice.application.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.DepositConversionService;
-import com.oinkoink.domain.notice.application.JeonseEstimateResponse;
 import com.oinkoink.domain.notice.application.JeonseEstimateService;
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
 import com.oinkoink.domain.notice.application.NoticeSelectionService;
-import com.oinkoink.domain.notice.application.RentConditionsResponse;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.Condition;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.Row;
-import com.oinkoink.domain.notice.application.SelectionMethodsResponse;
+import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse;
+import com.oinkoink.domain.notice.application.dto.response.JeonseEstimateResponse;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Condition;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Row;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
  * A14~A17(-299)의 주소·쿼리 이름·오류 코드·JSON 모양. 웹 계층만 띄운다.
@@ -89,7 +89,7 @@ class NoticeDetailControllerTest {
     @Test
     void missingConversionRowReturnsNotFound() throws Exception {
         when(conversionService.getConversion("N-M08", "RC-other")).thenThrow(
-            new com.oinkoink.domain.notice.application.RentConditionNotFoundException("RC-other"));
+            new com.oinkoink.domain.notice.application.exception.RentConditionNotFoundException("RC-other"));
         mockMvc.perform(get("/api/notices/N-M08/rent-conditions/RC-other/conversion"))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value("RENT_CONDITION_NOT_FOUND"));

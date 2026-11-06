@@ -10,12 +10,13 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQuery.RankRule;
-import com.oinkoink.domain.notice.application.NoticeQuery.SelectionMethod;
-import com.oinkoink.domain.notice.application.NoticeQuery.WaitlistValidity;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
-import com.oinkoink.domain.notice.application.SelectionMethodsResponse.Track;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RankRule;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.SelectionMethod;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.WaitlistValidity;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse.Track;
 
 /**
  * 샘플에 없는 A5 규칙(-357): 목록 밖 단계 → OTHER, 예비입주자 기간, 전환 대상이 같은 버전에 있을 때만 내림.
@@ -24,8 +25,8 @@ class NoticeSelectionRulesTest {
 
     private static final long VERSION_ID = 10L;
 
-    private final NoticeQuery noticeQuery = mock(NoticeQuery.class);
-    private final NoticeTrackQuery trackQuery = mock(NoticeTrackQuery.class);
+    private final NoticeQueryRepository noticeQuery = mock(NoticeQueryRepository.class);
+    private final NoticeTrackQueryRepository trackQuery = mock(NoticeTrackQueryRepository.class);
     private final NoticeSelectionService service = new NoticeSelectionService(noticeQuery, trackQuery);
 
     @Test

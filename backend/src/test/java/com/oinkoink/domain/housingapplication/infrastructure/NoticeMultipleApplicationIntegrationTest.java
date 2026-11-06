@@ -26,9 +26,9 @@ import com.oinkoink.domain.housingapplication.application.MultipleApplicationRev
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationService;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
-import com.oinkoink.domain.notice.application.EvidencesResponse;
 import com.oinkoink.domain.notice.application.NoticeEvidenceService;
-import com.oinkoink.domain.notice.application.NoticeQuery;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -56,7 +56,7 @@ class NoticeMultipleApplicationIntegrationTest {
     private ApplicationCardQuery cards;
 
     @Autowired
-    private NoticeQuery notices;
+    private NoticeQueryRepository notices;
 
     @Autowired
     private NoticeEvidenceService evidences;

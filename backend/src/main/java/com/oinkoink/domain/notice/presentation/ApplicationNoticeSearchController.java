@@ -2,8 +2,10 @@ package com.oinkoink.domain.notice.presentation;
 
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.notice.application.ApplicationNoticeSearchResponse;
 import com.oinkoink.domain.notice.application.ApplicationNoticeSearchService;
+import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse;
+import com.oinkoink.domain.notice.presentation.api.ApplicationNoticeSearchApi;
+import com.oinkoink.domain.notice.presentation.dto.ApplicationNoticeSearchRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 @RestController

@@ -14,10 +14,13 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQuery.RentAmounts;
-import com.oinkoink.domain.notice.application.NoticeQuery.RentAttachment;
-import com.oinkoink.domain.notice.application.NoticeQuery.RentCondition;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentAmounts;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentAttachment;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentCondition;
+import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.application.exception.RentConditionNotFoundException;
 import com.oinkoink.domain.notice.domain.ConversionDirection;
 import com.oinkoink.domain.notice.domain.DepositConversionRule;
 import com.oinkoink.domain.notice.domain.DepositConversionRule.Limit;
@@ -29,7 +32,7 @@ import com.oinkoink.domain.notice.domain.DepositConversionRule.TargetKind;
 
 class DepositConversionServiceTest {
 
-    private final NoticeQuery query = mock(NoticeQuery.class);
+    private final NoticeQueryRepository query = mock(NoticeQueryRepository.class);
     private final DepositConversionService service = new DepositConversionService(query);
 
     @Test

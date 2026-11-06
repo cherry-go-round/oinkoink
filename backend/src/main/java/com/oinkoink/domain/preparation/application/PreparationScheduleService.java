@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
-import com.oinkoink.domain.notice.application.NoticeQuery;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 import com.oinkoink.domain.preparation.application.dto.response.PreparationScheduleResponse;
 import com.oinkoink.domain.preparation.application.dto.response.PreparationScheduleResponse.Event;
 import com.oinkoink.domain.preparation.domain.SchedulePoint;
@@ -17,10 +17,11 @@ import com.oinkoink.domain.preparation.domain.SchedulePoint;
 @Transactional(readOnly = true)
 public class PreparationScheduleService {
     private final ApplicationCardQuery applications;
-    private final NoticeQuery notices;
+    private final NoticeQueryRepository notices;
     private final CustomTaskService tasks;
 
-    public PreparationScheduleService(ApplicationCardQuery applications, NoticeQuery notices, CustomTaskService tasks) {
+    public PreparationScheduleService(ApplicationCardQuery applications, NoticeQueryRepository notices,
+        CustomTaskService tasks) {
         this.applications = applications;
         this.notices = notices;
         this.tasks = tasks;

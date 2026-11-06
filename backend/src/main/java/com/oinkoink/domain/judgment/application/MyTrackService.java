@@ -9,9 +9,9 @@ import com.oinkoink.domain.judgment.application.dto.response.MyTrackResponse;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.MyTrackWriter;
 import com.oinkoink.domain.judgment.infrastructure.persistence.MyTrackWriter.MyTrackSelection;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.CurrentNoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.TrackKey;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.CurrentNoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.TrackKey;
 
 /**
  * 내 신청 구분 지정(A6 -358, 명세 A6). 판정 API를 부르지 않는다.
@@ -23,11 +23,11 @@ import com.oinkoink.domain.notice.application.NoticeTrackQuery.TrackKey;
 @Service
 public class MyTrackService {
 
-    private final NoticeTrackQuery noticeTrackQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
     private final JudgmentTargetReader targetReader;
     private final MyTrackWriter myTrackWriter;
 
-    public MyTrackService(NoticeTrackQuery noticeTrackQuery, JudgmentTargetReader targetReader,
+    public MyTrackService(NoticeTrackQueryRepository noticeTrackQuery, JudgmentTargetReader targetReader,
         MyTrackWriter myTrackWriter) {
         this.noticeTrackQuery = noticeTrackQuery;
         this.targetReader = targetReader;

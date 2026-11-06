@@ -20,7 +20,7 @@ import com.oinkoink.domain.member.domain.profile.HouseholdPerson;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;
 import com.oinkoink.domain.member.infrastructure.catalog.QuestionCatalogFileReader;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeRegion;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeRegion;
 
 /**
  * 물을 칸 → 질문 인스턴스 규칙(-309 「질문 만들기 규칙」). 카탈로그는 실제 BE 복사본이다.

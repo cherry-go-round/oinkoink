@@ -6,9 +6,9 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.EvidenceClause;
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.Locator;
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.NoticeFile;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.EvidenceClause;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.Locator;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.NoticeFile;
 
 class EvidenceClauseFilterTest {
 

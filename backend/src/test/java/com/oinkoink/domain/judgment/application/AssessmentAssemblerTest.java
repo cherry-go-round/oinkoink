@@ -25,8 +25,8 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Threshold;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ThresholdRef;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.UnitResult;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.TrackAllocation;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.TrackAllocation;
 
 /**
  * 명세 A1·A2 tracks[]·defaultTrack 조립과 공통 비교 모델 변환(-355).

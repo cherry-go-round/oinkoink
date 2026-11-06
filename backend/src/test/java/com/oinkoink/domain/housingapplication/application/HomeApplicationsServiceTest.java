@@ -20,15 +20,15 @@ import com.oinkoink.domain.judgment.application.dto.response.AssessmentTrack;
 import com.oinkoink.domain.judgment.application.dto.response.Freshness;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.application.dto.response.TrackResult;
-import com.oinkoink.domain.notice.application.NoticeQuery;
-import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.support.TestClocks;
 
 class HomeApplicationsServiceTest {
     @Test
     void selectsRankOnlyForRecordedTrack() {
         var cards = mock(ApplicationCardQuery.class);
-        var notices = mock(NoticeQuery.class);
+        var notices = mock(NoticeQueryRepository.class);
         var assessments = mock(NoticeAssessmentService.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<MultipleApplicationNoticeQuery> provider = mock(ObjectProvider.class);
@@ -52,7 +52,7 @@ class HomeApplicationsServiceTest {
     @Test
     void keepsCardsWhenWarningFailsAndDoesNotExposePreviousAssessment() {
         var cards = mock(ApplicationCardQuery.class);
-        var notices = mock(NoticeQuery.class);
+        var notices = mock(NoticeQueryRepository.class);
         var assessments = mock(NoticeAssessmentService.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<MultipleApplicationNoticeQuery> provider = mock(ObjectProvider.class);
@@ -62,7 +62,7 @@ class HomeApplicationsServiceTest {
         when(cards.findActiveCards(7)).thenReturn(List.of(
             new Card(2, "n", "LH", "공고", "SUBMITTED", "YOUTH", "GENERAL", "track"),
             new Card(1, null, null, "직접 입력", "UNKNOWN", null, null, null)));
-        when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQuery.NoticeVersion(
+        when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQueryRepository.NoticeVersion(
             10, "n", "url", 20, "v2", 2, null, null, "COMPLETE", "ACTIVE", "COMPLETE", "UNIT")));
         when(assessments.getAssessment(7, "n")).thenReturn(AssessmentResponse.withoutResult(JudgmentStatus.UPDATING));
         var service = new HomeApplicationsService(cards, new ApplicationCardParts(notices, assessments), provider,
@@ -82,12 +82,12 @@ class HomeApplicationsServiceTest {
     @Test
     void winnerFirstNoticeUsesFlowWithoutDocumentTarget() {
         var cards = mock(ApplicationCardQuery.class);
-        var notices = mock(NoticeQuery.class);
+        var notices = mock(NoticeQueryRepository.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<MultipleApplicationNoticeQuery> provider = mock(ObjectProvider.class);
         when(cards.findActiveCards(7)).thenReturn(List.of(
             new Card(1, "n", "SH", "공고", "SUBMITTED", null, null, null)));
-        when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQuery.NoticeVersion(
+        when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQueryRepository.NoticeVersion(
             10, "n", "url", 20, "v1", 1, null, 0, "COMPLETE", "ACTIVE", "COMPLETE", "COMPLEX")));
         when(notices.findSchedule(20, 0)).thenReturn(List.of(
             new ScheduleItem("w", "WINNER_ANNOUNCE", null, null, "FIXED", LocalDate.of(2027, 1, 29), null,

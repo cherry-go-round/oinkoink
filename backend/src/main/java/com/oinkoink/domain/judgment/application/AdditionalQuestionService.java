@@ -39,8 +39,8 @@ import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;
 import com.oinkoink.domain.member.domain.profile.question.QuestionColumn;
 import com.oinkoink.domain.member.domain.profile.question.QuestionDefinition;
 import com.oinkoink.domain.member.domain.profile.question.SaveScope;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.CurrentNoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.CurrentNoticeVersion;
 
 import tools.jackson.databind.JsonNode;
 
@@ -68,14 +68,14 @@ public class AdditionalQuestionService {
     private final QuestionAnswerConverter answerConverter;
     private final ProfileAnswerWriter profileAnswerWriter;
     private final NoticeAnswerRepository noticeAnswerRepository;
-    private final NoticeTrackQuery noticeTrackQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
     private final HouseholdMemberService householdMemberService;
     private final Clock clock;
 
     public AdditionalQuestionService(NoticeAssessmentService assessmentService, QuestionResolverFactory resolverFactory,
         QuestionCatalog questionCatalog, QuestionAnswerConverter answerConverter,
         ProfileAnswerWriter profileAnswerWriter, NoticeAnswerRepository noticeAnswerRepository,
-        NoticeTrackQuery noticeTrackQuery, HouseholdMemberService householdMemberService, Clock clock) {
+        NoticeTrackQueryRepository noticeTrackQuery, HouseholdMemberService householdMemberService, Clock clock) {
         this.assessmentService = assessmentService;
         this.resolverFactory = resolverFactory;
         this.questionCatalog = questionCatalog;

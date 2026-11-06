@@ -27,10 +27,10 @@ import com.oinkoink.domain.housingapplication.application.HousingApplicationForm
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.SuggestedBasis;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.Track;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormService;
-import com.oinkoink.domain.notice.application.NoticeCardResponse;
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
-import com.oinkoink.domain.notice.application.NoticePageResponse.Region;
-import com.oinkoink.domain.notice.application.NoticePageResponse.RegionSummary;
+import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.Region;
+import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.RegionSummary;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
  * B9(-241)의 주소·응답 JSON 이름·오류 코드를 본다. DB 없이 웹 계층만 띄운다.

@@ -26,14 +26,14 @@ import com.oinkoink.domain.judgment.application.dto.response.AssessmentResponse;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentTrack;
 import com.oinkoink.domain.judgment.application.dto.response.Freshness;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
-import com.oinkoink.domain.notice.application.NoticeCardResponse;
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
-import com.oinkoink.domain.notice.application.NoticeQuery;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQuery.RankRule;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RankRule;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
+import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
  * 신청 기록 입력 정보(명세 B9, -241). 07-3 ② 진입 때 한 번 부른다. 판정을 실행하지 않고 공고 데이터·내 신청 구분(A6)·
@@ -44,13 +44,13 @@ public class HousingApplicationFormService {
 
     private static final String MATCH = "MATCH";
 
-    private final NoticeQuery noticeQuery;
-    private final NoticeTrackQuery noticeTrackQuery;
+    private final NoticeQueryRepository noticeQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
     private final NoticeDetailService noticeDetailService;
     private final MyTrackService myTrackService;
     private final NoticeAssessmentService assessmentService;
 
-    public HousingApplicationFormService(NoticeQuery noticeQuery, NoticeTrackQuery noticeTrackQuery,
+    public HousingApplicationFormService(NoticeQueryRepository noticeQuery, NoticeTrackQueryRepository noticeTrackQuery,
         NoticeDetailService noticeDetailService, MyTrackService myTrackService,
         NoticeAssessmentService assessmentService) {
         this.noticeQuery = noticeQuery;

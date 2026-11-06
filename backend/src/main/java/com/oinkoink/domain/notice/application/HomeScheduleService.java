@@ -18,22 +18,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ActiveApplicationNoticeQuery;
-import com.oinkoink.domain.notice.application.HomeScheduleResponse.Event;
-import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
+import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
+import com.oinkoink.domain.notice.application.dto.response.HomeScheduleResponse;
+import com.oinkoink.domain.notice.application.dto.response.HomeScheduleResponse.Event;
+import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse;
+import com.oinkoink.domain.notice.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.domain.ReceiptStatus;
 import com.oinkoink.domain.notice.domain.RecruitmentStatus;
 import com.oinkoink.domain.notice.domain.RegionSelection;
-import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
 
 @Service
 @Transactional(readOnly = true)
 public class HomeScheduleService {
-    private final NoticeListReader reader;
-    private final NoticeQuery query;
+    private final NoticeListQueryRepository reader;
+    private final NoticeQueryRepository query;
     private final ActiveApplicationNoticeQuery applications;
     private final Clock clock;
 
-    public HomeScheduleService(NoticeListReader reader, NoticeQuery query,
+    public HomeScheduleService(NoticeListQueryRepository reader, NoticeQueryRepository query,
         ActiveApplicationNoticeQuery applications, Clock clock) {
         this.reader = reader;
         this.query = query;
@@ -53,7 +56,7 @@ public class HomeScheduleService {
         OffsetDateTime asOf = OffsetDateTime.now(clock);
         Set<Long> mine = applications.findNoticeIds(memberId);
         List<Event> events = new ArrayList<>();
-        for (var candidate : reader.findNotices(NoticeSearchQuery.empty())) {
+        for (var candidate : reader.findNotices(NoticeSearchServiceRequest.empty())) {
             var version = query.findCurrentVersion(candidate.noticeId()).orElse(null);
             if (version == null) {
                 continue;

@@ -27,10 +27,10 @@ import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.domain.TerminationReason;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.TrackKey;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.TrackKey;
 import com.oinkoink.support.TestClocks;
 
 /**
@@ -52,7 +52,7 @@ class HousingApplicationRecordRulesTest {
         new PriorityCategoryOption("AT-ng:R-2", "AT-ng", 2, "R-2", "RESIDENCE", "신혼부부 2순위");
 
     private final HousingApplicationFormService formService = mock(HousingApplicationFormService.class);
-    private final NoticeTrackQuery trackQuery = mock(NoticeTrackQuery.class);
+    private final NoticeTrackQueryRepository trackQuery = mock(NoticeTrackQueryRepository.class);
     private final ApplicationRecordWriter writer = mock(ApplicationRecordWriter.class);
     private final HousingApplicationRecordService service =
         new HousingApplicationRecordService(formService, trackQuery, writer, TestClocks.DEFAULT);

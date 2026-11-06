@@ -12,8 +12,8 @@ import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse.
 import com.oinkoink.domain.judgment.infrastructure.client.dto.BaseDate;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Judged;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeVersionDates;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeVersionDates;
 
 /**
  * 선택 신청 구분의 조건별 판정(A3, -251, 명세 A3). 저장된 판정 기록만 읽고 판정 API를 부르지 않는다.
@@ -22,11 +22,11 @@ import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeVersionDate
 public class AssessmentConditionService {
 
     private final AssessmentRecordLookup recordLookup;
-    private final NoticeTrackQuery noticeTrackQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
     private final JudgmentTargetReader targetReader;
     private final QuestionResolverFactory questionResolverFactory;
 
-    public AssessmentConditionService(AssessmentRecordLookup recordLookup, NoticeTrackQuery noticeTrackQuery,
+    public AssessmentConditionService(AssessmentRecordLookup recordLookup, NoticeTrackQueryRepository noticeTrackQuery,
         JudgmentTargetReader targetReader, QuestionResolverFactory questionResolverFactory) {
         this.recordLookup = recordLookup;
         this.noticeTrackQuery = noticeTrackQuery;

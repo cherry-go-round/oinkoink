@@ -5,15 +5,19 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
-import com.oinkoink.domain.notice.application.EvidencesResponse.Document;
-import com.oinkoink.domain.notice.application.EvidencesResponse.Item;
-import com.oinkoink.domain.notice.application.EvidencesResponse.Location;
-import com.oinkoink.domain.notice.application.EvidencesResponse.Sheet;
-import com.oinkoink.domain.notice.application.EvidencesResponse.Table;
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.EvidenceClause;
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.Locator;
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.NoticeFile;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.EvidenceClause;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.Locator;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.NoticeFile;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse.Document;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse.Item;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse.Location;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse.Sheet;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse.Table;
+import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
+import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectException;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
  * 근거 조항을 명세 A7 / A8 공통 모양으로 조립한다(-301). A8(공고 근거)은 여기서, A7(내 판정 근거)은 판정 모듈이
@@ -22,12 +26,12 @@ import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
 @Service
 public class NoticeEvidenceService {
 
-    private final NoticeQuery noticeQuery;
-    private final NoticeTrackQuery noticeTrackQuery;
-    private final NoticeEvidenceQuery evidenceQuery;
+    private final NoticeQueryRepository noticeQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeEvidenceQueryRepository evidenceQuery;
 
-    public NoticeEvidenceService(NoticeQuery noticeQuery, NoticeTrackQuery noticeTrackQuery,
-        NoticeEvidenceQuery evidenceQuery) {
+    public NoticeEvidenceService(NoticeQueryRepository noticeQuery, NoticeTrackQueryRepository noticeTrackQuery,
+        NoticeEvidenceQueryRepository evidenceQuery) {
         this.noticeQuery = noticeQuery;
         this.noticeTrackQuery = noticeTrackQuery;
         this.evidenceQuery = evidenceQuery;

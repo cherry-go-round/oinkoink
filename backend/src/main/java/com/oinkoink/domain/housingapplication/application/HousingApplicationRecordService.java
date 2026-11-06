@@ -26,11 +26,11 @@ import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordExc
 import com.oinkoink.domain.housingapplication.domain.RecordAnswer;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.domain.TerminationReason;
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.TrackKey;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.TrackKey;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
  * 신청 기록 등록(명세 B10 공고 연결·B11 직접 입력, -310). 판정을 실행하지 않고 회원 입력 버전도 올리지 않는다. 기록은 등록
@@ -45,12 +45,12 @@ public class HousingApplicationRecordService {
     private static final Answers NO_ANSWERS = new Answers(null, null, null);
 
     private final HousingApplicationFormService formService;
-    private final NoticeTrackQuery noticeTrackQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
     private final ApplicationRecordWriter writer;
     private final Clock clock;
 
-    HousingApplicationRecordService(HousingApplicationFormService formService, NoticeTrackQuery noticeTrackQuery,
-        ApplicationRecordWriter writer, Clock clock) {
+    HousingApplicationRecordService(HousingApplicationFormService formService,
+        NoticeTrackQueryRepository noticeTrackQuery, ApplicationRecordWriter writer, Clock clock) {
         this.formService = formService;
         this.noticeTrackQuery = noticeTrackQuery;
         this.writer = writer;

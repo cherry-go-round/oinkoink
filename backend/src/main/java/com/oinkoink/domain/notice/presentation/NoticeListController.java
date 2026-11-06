@@ -2,10 +2,13 @@ package com.oinkoink.domain.notice.presentation;
 
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.notice.application.HomeNoticeCountResponse;
-import com.oinkoink.domain.notice.application.NoticeCountResponse;
 import com.oinkoink.domain.notice.application.NoticeListService;
-import com.oinkoink.domain.notice.application.NoticePageResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeCountResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeStatusCountResponse;
+import com.oinkoink.domain.notice.presentation.api.NoticeListApi;
+import com.oinkoink.domain.notice.presentation.dto.HomeNoticeCountRequest;
+import com.oinkoink.domain.notice.presentation.dto.NoticeSearchRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 @RestController
@@ -19,16 +22,16 @@ public class NoticeListController implements NoticeListApi {
 
     @Override
     public ApiResponse<NoticePageResponse> findNotices(NoticeSearchRequest request, Long memberId) {
-        return ApiResponse.success(service.findPage(request.toQuery(), memberId));
+        return ApiResponse.success(service.findPage(request.toServiceRequest(), memberId));
     }
 
     @Override
-    public ApiResponse<HomeNoticeCountResponse> countHomeNotices(HomeNoticeCountRequest request) {
-        return ApiResponse.success(service.countHomeNotices(request.regions()));
+    public ApiResponse<NoticeStatusCountResponse> countHomeNotices(HomeNoticeCountRequest request) {
+        return ApiResponse.success(service.countNoticesByStatus(request.regions()));
     }
 
     @Override
     public ApiResponse<NoticeCountResponse> countNotices(NoticeSearchRequest request, Long memberId) {
-        return ApiResponse.success(service.countNotices(request.toQuery(), memberId));
+        return ApiResponse.success(service.countNotices(request.toServiceRequest(), memberId));
     }
 }

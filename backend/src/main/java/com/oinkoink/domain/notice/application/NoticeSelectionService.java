@@ -9,12 +9,14 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQuery.RankRule;
-import com.oinkoink.domain.notice.application.NoticeQuery.SelectionMethod;
-import com.oinkoink.domain.notice.application.SelectionMethodsResponse.RankLevel;
-import com.oinkoink.domain.notice.application.SelectionMethodsResponse.Track;
-import com.oinkoink.domain.notice.application.SelectionMethodsResponse.WaitlistValidity;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RankRule;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.SelectionMethod;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse.RankLevel;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse.Track;
+import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsResponse.WaitlistValidity;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
  * 공고의 선정 방식(A5, -357). 현재 공고 버전의 추출 {@code selection_method}를 신청 구분별로 내린다. 판정 API를 부르지
@@ -27,10 +29,10 @@ public class NoticeSelectionService {
     private static final Set<String> STEP_CODES = Set.of("ELIGIBILITY", "PRIORITY", "RANK", "POINTS", "LOTTERY",
         "APPLY_ORDER", "UNTIL_QUOTA", "OTHER");
 
-    private final NoticeQuery noticeQuery;
-    private final NoticeTrackQuery noticeTrackQuery;
+    private final NoticeQueryRepository noticeQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
 
-    public NoticeSelectionService(NoticeQuery noticeQuery, NoticeTrackQuery noticeTrackQuery) {
+    public NoticeSelectionService(NoticeQueryRepository noticeQuery, NoticeTrackQueryRepository noticeTrackQuery) {
         this.noticeQuery = noticeQuery;
         this.noticeTrackQuery = noticeTrackQuery;
     }
@@ -50,7 +52,7 @@ public class NoticeSelectionService {
             .filter(rule -> rule.trackId() != null)
             .collect(Collectors.groupingBy(rule -> Objects.requireNonNull(rule.trackId())));
         Set<String> trackIds = noticeTrackQuery.findTracks(versionId, revision).stream()
-            .map(NoticeTrackQuery.NoticeTrack::trackId)
+            .map(NoticeTrackQueryRepository.NoticeTrack::trackId)
             .collect(Collectors.toSet());
         List<Track> tracks = noticeQuery.findSelectionMethods(versionId, revision).stream()
             .map(method -> toTrack(method, rulesByTrack.getOrDefault(method.trackId(), List.of()), trackIds))
@@ -62,7 +64,7 @@ public class NoticeSelectionService {
      * @param trackIds 같은 공고 버전·차수의 신청 구분 id. 전환 대상이 이 안에 있을 때만 내린다
      */
     private static Track toTrack(SelectionMethod method, List<RankRule> rules, Set<String> trackIds) {
-        NoticeQuery.WaitlistValidity validity = method.waitlistValidity();
+        NoticeQueryRepository.WaitlistValidity validity = method.waitlistValidity();
         String shortfall = method.shortfallTransferTrackId();
         return new Track(
             method.trackId(),
