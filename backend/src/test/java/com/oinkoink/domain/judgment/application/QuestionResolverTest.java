@@ -83,6 +83,17 @@ class QuestionResolverTest {
     }
 
     @Test
+    void fieldsEngineDoesNotAskHaveNoQuestionIds() {
+        // 빠진 칸이어도 엔진이 묻지 않으면(결과를 바꿀 수 없는 칸) A22가 주지 않으므로 연결하지 않는다(-481)
+        QuestionResolver resolver = resolver(Map.of("is_married_or_engaged", ProfileAnswer.answered(true)), List.of(),
+            List.of(), response(List.of(ask(1, "residence_start_date")), List.of()));
+
+        assertThat(resolver.findQuestionIds(List.of("spouse_car_value"))).isEmpty();
+        assertThat(resolver.findQuestionIds(List.of("spouse_car_value", "residence_start_date")))
+            .containsExactly("Q01-1");
+    }
+
+    @Test
     void placeholdersUseNoticeRegionAndConditionLabel() {
         NoticeRegion region = new NoticeRegion("41150", "41000", null, "경기도 의정부시", "경기도", "의정부시");
         Condition condition = condition("R-1", List.of());

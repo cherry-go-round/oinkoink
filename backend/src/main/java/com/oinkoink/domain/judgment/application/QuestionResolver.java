@@ -64,6 +64,7 @@ final class QuestionResolver {
     private final List<NoticeRegion> regions;
     private final LocalDate today;
     private final JudgmentDetailResponse response;
+    private @Nullable Set<String> askableQuestionIds;
 
     /**
      * @param personLabels 자녀·세대원 행 id → 화면 이름(「부모 1」·「자녀 2」)
@@ -124,9 +125,11 @@ final class QuestionResolver {
     }
 
     /**
-     * 엔진 칸 이름(빠진 칸·모름 칸) → 질문 ID, 엔진 순서(-309 linkAction 규칙). 질문이 없는 칸은 빠진다.
+     * 엔진 칸 이름(빠진 칸·모름 칸) → 질문 ID, 엔진 순서(-309 linkAction 규칙). 질문이 없는 칸과
+     * 엔진이 묻지 않는 칸(결과를 바꿀 수 없는 칸)은 빠진다. A22가 주지 않는 질문을 연결하면 눌러도 질문이 없다(-481).
      */
     List<String> findQuestionIds(List<String> labels) {
+        Set<String> askable = findAskableQuestionIds();
         Map<String, Integer> orders = new LinkedHashMap<>();
         for (NoticeAskField ask : response.fieldsToAsk() == null ? List.<NoticeAskField>of() : response.fieldsToAsk()) {
             if (ask.field() != null) {
@@ -135,13 +138,25 @@ final class QuestionResolver {
         }
         Map<String, Integer> ids = new LinkedHashMap<>();
         for (String label : labels) {
-            resolve(label, true).ifPresent(target -> ids.merge(target.questionId(),
-                orders.getOrDefault(label, Integer.MAX_VALUE), Math::min));
+            resolve(label, true)
+                .filter(target -> askable.contains(target.questionId()))
+                .ifPresent(target -> ids.merge(target.questionId(),
+                    orders.getOrDefault(label, Integer.MAX_VALUE), Math::min));
         }
         return ids.entrySet().stream()
             .sorted(Map.Entry.comparingByValue())
             .map(Map.Entry::getKey)
             .toList();
+    }
+
+    // A22가 questionIds로 줄 수 있는 질문. 조건마다 부르므로 한 번만 만든다
+    private Set<String> findAskableQuestionIds() {
+        if (askableQuestionIds == null) {
+            askableQuestionIds = listQuestions(true).stream()
+                .map(QuestionInstance::questionId)
+                .collect(Collectors.toUnmodifiableSet());
+        }
+        return askableQuestionIds;
     }
 
     /** 경로의 물을 칸 중 목적이 같은 칸의 질문 ID(A1 경로 식별 NEED_USER_INFO) */
