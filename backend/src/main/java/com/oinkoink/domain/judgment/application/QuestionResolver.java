@@ -29,7 +29,7 @@ import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;
 import com.oinkoink.domain.member.domain.profile.question.QuestionDefinition;
 import com.oinkoink.domain.member.domain.profile.question.SaveScope;
 import com.oinkoink.domain.member.domain.profile.question.ShownWhen;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeRegion;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeRegion;
 
 /**
  * 판정 기록의 물을 칸 → 추가 질문 인스턴스(-309 「질문 만들기 규칙」). A22·A23과 A1·A3·A4의 {@code linkAction}이 같이 써서

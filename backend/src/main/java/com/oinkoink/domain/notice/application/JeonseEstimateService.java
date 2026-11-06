@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.notice.application.dto.response.JeonseEstimateResponse;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.domain.JeonseEstimateCalculator;
 import com.oinkoink.domain.notice.domain.JeonseEstimateCalculator.Input;
 import com.oinkoink.domain.notice.domain.JeonseTable;
@@ -14,15 +16,15 @@ import com.oinkoink.domain.notice.domain.JeonseTable;
 @Transactional(readOnly = true)
 public class JeonseEstimateService {
 
-    private final NoticeQuery query;
+    private final NoticeQueryRepository query;
 
-    public JeonseEstimateService(NoticeQuery query) {
+    public JeonseEstimateService(NoticeQueryRepository query) {
         this.query = query;
     }
 
     public JeonseEstimateResponse getEstimate(String noticeId, String trackId, String regionClass,
         int householdSize, long jeonseAmount) {
-        NoticeQuery.NoticeVersion version = query.findCurrentVersion(noticeId)
+        NoticeQueryRepository.NoticeVersion version = query.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         Integer revision = version.ruleRevision();
         if (revision == null || !"SEARCH".equals(version.supplyFrame())) {
@@ -36,7 +38,7 @@ public class JeonseEstimateService {
         List<JeonseTable> tables = query.findJeonseTables(version.noticeVersionId(), revision).stream()
             .filter(table -> table.naturalKey().startsWith(table.kind() + path + "|")
                 || table.naturalKey().equals(table.kind() + path)).toList();
-        List<NoticeQuery.RentCondition> rows = query.findJeonseRentConditions(
+        List<NoticeQueryRepository.RentCondition> rows = query.findJeonseRentConditions(
                 version.noticeVersionId(), revision, regionClass).stream()
             .filter(row -> "SUPPORT_LIMIT".equals(row.amounts().rentStructure()))
             .filter(row -> "PRESENT".equals(row.amounts().valueStatus()))
@@ -46,7 +48,7 @@ public class JeonseEstimateService {
         if (rows.size() != 1) {
             return JeonseEstimateResponse.missing();
         }
-        NoticeQuery.RentCondition row = rows.getFirst();
+        NoticeQueryRepository.RentCondition row = rows.getFirst();
         Long deposit = row.amounts().deposit();
         String basis = row.amountBasisNote();
         if (deposit == null || basis == null) {

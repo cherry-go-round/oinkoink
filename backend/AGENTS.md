@@ -40,7 +40,7 @@ com/oinkoink/
 | `presentation/` | Controller, 예외 핸들러 |
 | `presentation/api/` | `*Api`(HTTP 계약과 OpenAPI 문서), `*Examples` |
 | `presentation/dto/` | 요청 DTO(`*Request`) |
-| `application/` | 서비스, 조립 클래스, 조회 계약(`*QueryRepository` interface) |
+| `application/` | 서비스, 조립 클래스, 조회 계약(`*QueryRepository` interface)과 그 결과 타입 |
 | `application/dto/request/` | 서비스 입력(`*ServiceRequest`) |
 | `application/dto/response/` | 사용 사례 결과 DTO(`*Response`) |
 | `application/exception/` | 업무 예외 |
@@ -49,7 +49,7 @@ com/oinkoink/
 - `presentation`에 응답 타입을 두지 않는다. 서비스가 돌려준 `*Response`가 응답 본문이고 Controller는 `ApiResponse`로 감싸기만 한다. `application/dto/response`에는 Jackson 애너테이션을 허용한다. 근거는 [ADR 0016](docs/adr/0016-response-dto-in-application.md)다.
 - OpenAPI 애너테이션은 `presentation/api`와 `presentation/dto`에서만 쓴다. Controller와 예외 핸들러, `presentation` 밖의 계층에는 달지 않는다.
 - `@ResponseStatus`를 쓰지 않는다. 200이 아닌 응답은 `ResponseEntity`로 지정한다.
-- DB를 읽기만 하는 조회 객체는 `*QueryRepository`로 부른다. `application` 루트에 interface를 두고 `infrastructure`가 구현한다. 저장용 Repository는 대상이 아니다. 근거는 [ADR 0015](docs/adr/0015-query-repository-with-jdbc.md)다.
+- DB를 읽기만 하는 조회 객체는 `*QueryRepository`로 부른다. `application` 루트에 interface를 두고 `infrastructure`가 구현한다. 조회 결과 타입은 계약 안에 중첩 record로 두거나 계약 옆에 별도 파일로 둔다. 저장용 Repository는 대상이 아니다. 근거는 [ADR 0015](docs/adr/0015-query-repository-with-jdbc.md)다.
 - 타입 이름의 접미사와 화면 이름 규칙은 [네이밍 문서](../docs/conventions/backend/function-naming.md#7-타입-이름과-화면-이름)를 따른다.
 
 아직 옮기지 않은 모듈에서도 새 코드는 이 표를 따른다. 테스트는 적용 모듈 목록에 든 모듈만 검사하며, 목록은 S15P31A303-436이 끝나면 없앤다.

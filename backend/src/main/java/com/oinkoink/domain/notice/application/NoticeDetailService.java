@@ -19,24 +19,30 @@ import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.judgment.application.RentApplicabilityService;
 import com.oinkoink.domain.judgment.application.RentApplicabilityService.RentApplicability;
-import com.oinkoink.domain.notice.application.NoticeListResponse.Card;
-import com.oinkoink.domain.notice.application.NoticePageResponse.DateTime;
-import com.oinkoink.domain.notice.application.NoticeQuery.Allocation;
-import com.oinkoink.domain.notice.application.NoticeQuery.ConversionTarget;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQuery.RecruitUnit;
-import com.oinkoink.domain.notice.application.NoticeQuery.RentCondition;
-import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
-import com.oinkoink.domain.notice.application.NoticeQuery.SupportingObjects;
-import com.oinkoink.domain.notice.application.RecruitUnitsResponse.Range;
-import com.oinkoink.domain.notice.application.RecruitUnitsResponse.RecruitGroup;
-import com.oinkoink.domain.notice.application.RecruitUnitsResponse.Unit;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.Condition;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.House;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.LookupTable;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.MaxConversion;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.Row;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.Units;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.Allocation;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.ConversionTarget;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RecruitUnit;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentCondition;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.SupportingObjects;
+import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.Card;
+import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.DateTime;
+import com.oinkoink.domain.notice.application.dto.response.NoticeSummaryResponse;
+import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse;
+import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.Range;
+import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.RecruitGroup;
+import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.Unit;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Condition;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.House;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.LookupTable;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.MaxConversion;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Row;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Units;
+import com.oinkoink.domain.notice.application.dto.response.ScheduleResponse;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
  * 공고 상세 공고 정보(A14 요약·A15 모집단위·A16 일정·A17 임대조건, -299). 항상 현재 공고 버전 기준이고, 판정이
@@ -53,12 +59,12 @@ public class NoticeDetailService {
     private static final String PRESENT = "PRESENT";
     private static final String EVERYONE = "ALL";
 
-    private final NoticeQuery noticeQuery;
+    private final NoticeQueryRepository noticeQuery;
     private final NoticeListService noticeListService;
     private final RentApplicabilityService rentApplicabilityService;
     private final Clock clock;
 
-    public NoticeDetailService(NoticeQuery noticeQuery, NoticeListService noticeListService,
+    public NoticeDetailService(NoticeQueryRepository noticeQuery, NoticeListService noticeListService,
         RentApplicabilityService rentApplicabilityService, Clock clock) {
         this.noticeQuery = noticeQuery;
         this.noticeListService = noticeListService;
@@ -215,7 +221,8 @@ public class NoticeDetailService {
             return Map.of();
         }
         return objects.recruitGroups().stream().collect(Collectors.toMap(
-            NoticeQuery.RecruitGroup::recruitGroupId, group -> new RecruitGroup(group.recruitGroupId(), group.name()),
+            NoticeQueryRepository.RecruitGroup::recruitGroupId,
+            group -> new RecruitGroup(group.recruitGroupId(), group.name()),
             (first, second) -> first));
     }
 
@@ -301,7 +308,7 @@ public class NoticeDetailService {
         return ungrouped + grouped;
     }
 
-    private static @Nullable String regionLabel(NoticeQuery.Address address) {
+    private static @Nullable String regionLabel(NoticeQueryRepository.Address address) {
         String label = Stream.of(address.sido(), address.sigungu(), address.gu())
             .filter(Objects::nonNull)
             .distinct()
@@ -408,8 +415,8 @@ public class NoticeDetailService {
     }
 
     private static Row toRow(RentCondition rent, RentRowContext context) {
-        NoticeQuery.RentAttachment attachment = rent.attachment();
-        NoticeQuery.RentAmounts amounts = rent.amounts();
+        NoticeQueryRepository.RentAttachment attachment = rent.attachment();
+        NoticeQueryRepository.RentAmounts amounts = rent.amounts();
         Long maxDeposit = amounts.maxConversionDeposit();
         Long maxRent = amounts.maxConversionRent();
         return new Row(
@@ -436,7 +443,8 @@ public class NoticeDetailService {
             context.evidenceCounts().getOrDefault(rent.rentConditionId(), 0));
     }
 
-    private static @Nullable House findHouse(NoticeQuery.RentAttachment attachment, Map<String, RecruitUnit> units) {
+    private static @Nullable House findHouse(NoticeQueryRepository.RentAttachment attachment,
+        Map<String, RecruitUnit> units) {
         String houseId = attachment.houseId();
         String unitId = attachment.recruitUnitId();
         if (houseId == null || unitId == null || !units.containsKey(unitId)) {
@@ -466,7 +474,7 @@ public class NoticeDetailService {
     /**
      * 같은 모집단위·같은 주택형 문자열의 배정만 잇는다. 주택형이 다르게 적혀 있으면 이을 수 없어 null이다.
      */
-    private static @Nullable Units units(NoticeQuery.RentAttachment attachment, RentRowContext context) {
+    private static @Nullable Units units(NoticeQueryRepository.RentAttachment attachment, RentRowContext context) {
         String houseType = attachment.houseType();
         String unitId = attachment.recruitUnitId();
         if (houseType == null || unitId == null) {
@@ -485,7 +493,7 @@ public class NoticeDetailService {
         return new Units(track, countUnits(matched));
     }
 
-    private static boolean hasConversionRule(NoticeQuery.RentAttachment attachment, RentRowContext context) {
+    private static boolean hasConversionRule(NoticeQueryRepository.RentAttachment attachment, RentRowContext context) {
         return context.conversionTargets().stream().anyMatch(target -> switch (target.kind()) {
             case "NOTICE" -> target.ref().equals(context.sourceNoticeVersionId());
             case "RECRUIT_UNIT" -> target.ref().equals(attachment.recruitUnitId());

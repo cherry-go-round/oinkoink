@@ -10,10 +10,10 @@ import com.oinkoink.domain.judgment.application.AssessmentRecordLookup.FoundAsse
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Condition;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.PointItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
-import com.oinkoink.domain.notice.application.EvidenceSubjectNotFoundException;
-import com.oinkoink.domain.notice.application.EvidencesResponse;
-import com.oinkoink.domain.notice.application.InvalidEvidenceSubjectException;
 import com.oinkoink.domain.notice.application.NoticeEvidenceService;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
+import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
+import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectException;
 
 /**
  * 내 판정 근거(A7, -301, 명세 A7). 판정 기록의 그 신청 구분에서 판정에 쓴 근거 조항 id를 고르고, 조항·파일 조립은 공고

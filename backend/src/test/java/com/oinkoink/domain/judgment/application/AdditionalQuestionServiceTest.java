@@ -47,7 +47,7 @@ import com.oinkoink.domain.member.application.InvalidQuestionAnswerException;
 import com.oinkoink.domain.member.application.ProfileAnswerWriter;
 import com.oinkoink.domain.member.application.QuestionAnswerConverter;
 import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -73,7 +73,7 @@ class AdditionalQuestionServiceTest {
     private final JsonMapper mapper = JudgmentJsonMapper.create();
 
     @Autowired
-    private NoticeTrackQuery noticeTrackQuery;
+    private NoticeTrackQueryRepository noticeTrackQuery;
     @Autowired
     private JudgmentTargetReader targetReader;
     @Autowired

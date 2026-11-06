@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.oinkoink.domain.judgment.application.AssessmentId;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
-import com.oinkoink.domain.notice.application.EvidencesResponse;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;

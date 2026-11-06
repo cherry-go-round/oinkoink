@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.judgment.application.AssessmentRecordLookup.FoundAssessment;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.PointsRule;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.PointsRule;
 
 /**
  * 선택 신청 구분의 예상 순위·가점(A4, -356·-275, 명세 A4). 저장된 판정 기록만 읽고 판정 API를 부르지 않는다.
@@ -21,10 +21,10 @@ import com.oinkoink.domain.notice.application.NoticeTrackQuery.PointsRule;
 public class AssessmentRankingService {
 
     private final AssessmentRecordLookup recordLookup;
-    private final NoticeTrackQuery noticeTrackQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
     private final QuestionResolverFactory questionResolverFactory;
 
-    public AssessmentRankingService(AssessmentRecordLookup recordLookup, NoticeTrackQuery noticeTrackQuery,
+    public AssessmentRankingService(AssessmentRecordLookup recordLookup, NoticeTrackQueryRepository noticeTrackQuery,
         QuestionResolverFactory questionResolverFactory) {
         this.recordLookup = recordLookup;
         this.noticeTrackQuery = noticeTrackQuery;

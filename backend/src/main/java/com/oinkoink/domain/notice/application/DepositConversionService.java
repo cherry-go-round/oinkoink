@@ -9,9 +9,12 @@ import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
-import com.oinkoink.domain.notice.application.DepositConversionResponse.Direction;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQuery.RentCondition;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentCondition;
+import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse;
+import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse.Direction;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.application.exception.RentConditionNotFoundException;
 import com.oinkoink.domain.notice.domain.ConversionDirection;
 import com.oinkoink.domain.notice.domain.DepositConversionCalculator;
 import com.oinkoink.domain.notice.domain.DepositConversionCalculator.Base;
@@ -23,9 +26,9 @@ import com.oinkoink.domain.notice.domain.DepositConversionRule.LimitKind;
 @Service
 public class DepositConversionService {
 
-    private final NoticeQuery query;
+    private final NoticeQueryRepository query;
 
-    public DepositConversionService(NoticeQuery query) {
+    public DepositConversionService(NoticeQueryRepository query) {
         this.query = query;
     }
 

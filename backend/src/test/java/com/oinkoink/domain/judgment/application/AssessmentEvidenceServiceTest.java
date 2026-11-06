@@ -20,10 +20,10 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.PointItem;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Points;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Rank;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
-import com.oinkoink.domain.notice.application.EvidenceSubjectNotFoundException;
-import com.oinkoink.domain.notice.application.EvidencesResponse;
-import com.oinkoink.domain.notice.application.InvalidEvidenceSubjectException;
 import com.oinkoink.domain.notice.application.NoticeEvidenceService;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
+import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
+import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectException;
 
 /**
  * A7(-301): 판정 기록의 신청 구분에서 대상 종류별로 근거 조항 id를 고른다. 조항 조립은 가짜다.

@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationOptionNotAvailableException;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
 import com.oinkoink.global.error.ErrorCode;

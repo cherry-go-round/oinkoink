@@ -25,11 +25,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.notice.application.InvalidNoticeFilterException;
-import com.oinkoink.domain.notice.application.NoticeCountResponse;
 import com.oinkoink.domain.notice.application.NoticeListService;
-import com.oinkoink.domain.notice.application.NoticePageResponse;
-import com.oinkoink.domain.notice.application.NoticeSearchQuery;
+import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
+import com.oinkoink.domain.notice.application.dto.response.NoticeCountResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse;
+import com.oinkoink.domain.notice.application.exception.InvalidNoticeFilterException;
 
 @WebMvcTest(NoticeListController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -49,7 +49,7 @@ class NoticeListControllerTest {
                 .header("X-User-Id", "other-member"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.data.items").isArray());
-        ArgumentCaptor<NoticeSearchQuery> query = ArgumentCaptor.forClass(NoticeSearchQuery.class);
+        ArgumentCaptor<NoticeSearchServiceRequest> query = ArgumentCaptor.forClass(NoticeSearchServiceRequest.class);
         verify(service).findPage(query.capture(), eq(7L));
         assertThat(query.getValue().regions()).containsExactly("서울 강남구", "경기 구리시");
         assertThat(query.getValue().statuses()).containsExactly("RECEIVING");
@@ -84,7 +84,7 @@ class NoticeListControllerTest {
         when(service.countNotices(any(), eq(7L))).thenReturn(new NoticeCountResponse(24));
         mvc.perform(get("/api/notices/count").param("receiptStatus", "CLOSED").param("result", "NO_RESULT"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalCount").value(24));
-        ArgumentCaptor<NoticeSearchQuery> query = ArgumentCaptor.forClass(NoticeSearchQuery.class);
+        ArgumentCaptor<NoticeSearchServiceRequest> query = ArgumentCaptor.forClass(NoticeSearchServiceRequest.class);
         verify(service).countNotices(query.capture(), eq(7L));
         assertThat(query.getValue().results()).containsExactly("NO_RESULT");
         assertThat(query.getValue().includeClosed()).isTrue();

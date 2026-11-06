@@ -39,7 +39,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -63,7 +63,7 @@ class AssessmentConditionServiceTest {
     private final JsonMapper mapper = JudgmentJsonMapper.create();
 
     @Autowired
-    private NoticeTrackQuery noticeTrackQuery;
+    private NoticeTrackQueryRepository noticeTrackQuery;
 
     @Autowired
     private NoticeAnswerRepository noticeAnswerRepository;

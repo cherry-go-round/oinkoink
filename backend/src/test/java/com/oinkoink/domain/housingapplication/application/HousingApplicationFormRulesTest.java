@@ -27,14 +27,14 @@ import com.oinkoink.domain.judgment.application.dto.response.AssessmentTrack;
 import com.oinkoink.domain.judgment.application.dto.response.Freshness;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.application.dto.response.TrackResult;
-import com.oinkoink.domain.notice.application.NoticeCardResponse;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
-import com.oinkoink.domain.notice.application.NoticeQuery;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQuery.RankRule;
-import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.NoticeTrack;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RankRule;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
+import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
 
 /**
  * 샘플에 없는 B9(-241) 분기: 판정 추천(MATCH 하나·여럿·기록 없음·판정 전), 지금 버전에 없는 내 신청 구분, 분석 전 공고,
@@ -50,8 +50,8 @@ class HousingApplicationFormRulesTest {
     private static final Field SELECT = new Field(InputMode.SELECT, null, null);
     private static final Field HIDDEN = new Field(InputMode.HIDDEN, null, null);
 
-    private final NoticeQuery noticeQuery = mock(NoticeQuery.class);
-    private final NoticeTrackQuery trackQuery = mock(NoticeTrackQuery.class);
+    private final NoticeQueryRepository noticeQuery = mock(NoticeQueryRepository.class);
+    private final NoticeTrackQueryRepository trackQuery = mock(NoticeTrackQueryRepository.class);
     private final NoticeDetailService detailService = mock(NoticeDetailService.class);
     private final MyTrackService myTrackService = mock(MyTrackService.class);
     private final NoticeAssessmentService assessmentService = mock(NoticeAssessmentService.class);

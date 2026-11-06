@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.EvidenceClause;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.EvidenceClause;
 
 /**
  * 근거 시트에 보여 줄 조항을 고른다(-464). 제목뿐인 조항, 쪽이 넘어가며 갈린 표 행, 다른 근거에 통째로 들어 있는 조항을 빼고

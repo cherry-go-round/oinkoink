@@ -27,7 +27,7 @@ import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicat
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 @WebMvcTest(NoticeMultipleApplicationController.class)
 @AutoConfigureMockMvc(addFilters = false)

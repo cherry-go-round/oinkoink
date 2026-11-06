@@ -16,7 +16,7 @@ import com.oinkoink.domain.member.application.MemberProfileQuery;
 import com.oinkoink.domain.member.application.MemberProfileQuery.CompletedProfile;
 import com.oinkoink.domain.member.domain.profile.HouseholdPerson;
 import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 
 /**
  * {@link QuestionResolver}에 필요한 값(저장 프로필·세대원 이름·공고 전용 답·공고 지역)을 모은다(-309).
@@ -28,12 +28,12 @@ class QuestionResolverFactory {
     private final MemberProfileQuery profileQuery;
     private final HouseholdMemberService householdMemberService;
     private final NoticeAnswerRepository noticeAnswerRepository;
-    private final NoticeTrackQuery noticeTrackQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
     private final Clock clock;
 
     QuestionResolverFactory(QuestionCatalog questionCatalog, MemberProfileQuery profileQuery,
         HouseholdMemberService householdMemberService, NoticeAnswerRepository noticeAnswerRepository,
-        NoticeTrackQuery noticeTrackQuery, Clock clock) {
+        NoticeTrackQueryRepository noticeTrackQuery, Clock clock) {
         this.questionCatalog = questionCatalog;
         this.profileQuery = profileQuery;
         this.householdMemberService = householdMemberService;

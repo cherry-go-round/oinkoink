@@ -14,12 +14,12 @@ import org.junit.jupiter.api.Test;
 import com.oinkoink.domain.judgment.application.RentApplicabilityService;
 import com.oinkoink.domain.judgment.application.RentApplicabilityService.RentApplicability;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.MissingField;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQuery.RentAmounts;
-import com.oinkoink.domain.notice.application.NoticeQuery.RentAttachment;
-import com.oinkoink.domain.notice.application.NoticeQuery.RentCondition;
-import com.oinkoink.domain.notice.application.NoticeQuery.SupportingObjects;
-import com.oinkoink.domain.notice.application.RentConditionsResponse.Row;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentAmounts;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentAttachment;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentCondition;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.SupportingObjects;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Row;
 import com.oinkoink.support.TestClocks;
 
 /**
@@ -30,7 +30,7 @@ class NoticeDetailRentOrderTest {
     private static final long MEMBER_ID = 7L;
     private static final long VERSION_ID = 10L;
 
-    private final NoticeQuery noticeQuery = mock(NoticeQuery.class);
+    private final NoticeQueryRepository noticeQuery = mock(NoticeQueryRepository.class);
     private final RentApplicabilityService applicabilityService = mock(RentApplicabilityService.class);
     private final NoticeDetailService service = new NoticeDetailService(noticeQuery, mock(NoticeListService.class),
         applicabilityService, TestClocks.DEFAULT);

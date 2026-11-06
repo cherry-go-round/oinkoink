@@ -35,8 +35,8 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery;
-import com.oinkoink.domain.notice.application.NoticeTrackQuery.CurrentNoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.CurrentNoticeVersion;
 
 /**
  * 공고 상세 「내 분석」의 판정 조회(A1)·실행(A2)(-355, 명세 A1·A2). 판정 기록 재사용·저장 규칙은 -236과 같다.
@@ -55,7 +55,7 @@ public class NoticeAssessmentService {
     /** UPDATING일 때 다시 부를 간격(-352) */
     static final int RETRY_AFTER_SECONDS = 30;
 
-    private final NoticeTrackQuery noticeTrackQuery;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
     private final MemberProfileSnapshotReader profileReader;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
@@ -69,7 +69,8 @@ public class NoticeAssessmentService {
     /**
      * @param engineVersion 지금 판정 API가 쓰는 엔진 버전(Python {@code ENGINE_VERSION}과 같은 값). 재사용 판단에만 쓴다
      */
-    public NoticeAssessmentService(NoticeTrackQuery noticeTrackQuery, MemberProfileSnapshotReader profileReader,
+    public NoticeAssessmentService(NoticeTrackQueryRepository noticeTrackQuery,
+        MemberProfileSnapshotReader profileReader,
         JudgmentRequestFactory requestFactory, JudgmentClient judgmentClient, JudgmentTargetReader targetReader,
         AssessmentRecordRepository recordRepository, AssessmentRecordMapper recordMapper,
         ReuseKeyCalculator reuseKeyCalculator, NoticeAnswerRepository noticeAnswerRepository,

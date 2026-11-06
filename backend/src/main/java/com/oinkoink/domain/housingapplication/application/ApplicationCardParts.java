@@ -14,16 +14,16 @@ import com.oinkoink.domain.housingapplication.domain.ScheduleEntry;
 import com.oinkoink.domain.judgment.application.AssessmentNotFoundException;
 import com.oinkoink.domain.judgment.application.NoticeAssessmentService;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
-import com.oinkoink.domain.notice.application.NoticeQuery;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 
 /** 홈(B1)과 내 신청(B2·B3)이 같은 규칙으로 채우는 카드 칸: 공고 현재 버전·신청 흐름·판정 요약. */
 @Component
 class ApplicationCardParts {
-    private final NoticeQuery notices;
+    private final NoticeQueryRepository notices;
     private final NoticeAssessmentService assessments;
 
-    ApplicationCardParts(NoticeQuery notices, NoticeAssessmentService assessments) {
+    ApplicationCardParts(NoticeQueryRepository notices, NoticeAssessmentService assessments) {
         this.notices = notices;
         this.assessments = assessments;
     }

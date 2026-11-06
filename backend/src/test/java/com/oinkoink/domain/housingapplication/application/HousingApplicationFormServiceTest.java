@@ -19,7 +19,7 @@ import com.oinkoink.domain.housingapplication.application.HousingApplicationForm
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.SuggestedBasis;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.Track;
 import com.oinkoink.domain.judgment.application.MyTrackService;
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**

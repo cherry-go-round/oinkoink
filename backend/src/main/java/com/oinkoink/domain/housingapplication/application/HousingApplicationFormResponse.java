@@ -4,7 +4,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.notice.application.NoticeCardResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
 
 /**
  * 신청 기록 입력 정보(명세 B9, -241). 07-3 ②의 칸·선택지·추천값과 ③에 쓸 신청 상태 구성이다. 화면 문장은 FE가 만든다.

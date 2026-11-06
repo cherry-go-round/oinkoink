@@ -115,7 +115,7 @@ class OpenApiDocumentationTest {
         JsonNode home = paths.path("/api/me/home/notice-counts").path("get");
         assertThat(home.path("summary").asString()).isEqualTo("홈 공고 건수(A20)");
         assertThat(home.path("parameters").toString()).contains("region").doesNotContain("memberId");
-        assertThat(document.path("components").path("schemas").path("HomeNoticeCountResponse")
+        assertThat(document.path("components").path("schemas").path("NoticeStatusCountResponse")
             .path("properties").toString())
             .contains("upcomingCount", "openCount", "closedCount");
         assertThat(home.has("requestBody")).isFalse();

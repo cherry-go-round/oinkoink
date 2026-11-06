@@ -7,7 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.oinkoink.domain.notice.application.InvalidNoticeFilterException;
+import com.oinkoink.domain.notice.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
 import com.oinkoink.global.response.ApiResponse;

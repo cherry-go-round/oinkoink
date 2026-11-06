@@ -74,7 +74,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 `GET`·`POST /api/me/notices/{noticeId}/assessment`. 공고 상세 「내 분석」 첫 진입에 FE가 부른다. 계약 원본은 [판정·근거 API 명세](../../../../../../../../docs/api/notice-analysis-api.md) A1·A2이고, 화면 문장은 FE가 만든다(코드·비교 재료만 내린다).
 
 - 인증: JWT. 회원은 토큰의 회원 id다. 사람 스냅샷은 회원 저장 프로필에서 만든다(아래 「회원 프로필 → 판정 요청」)
-- `noticeId` = `notice.service_notice_id`, 판정에 쓰는 버전은 `notice.current_notice_version_id`(비어 있으면 버전 번호가 가장 큰 버전). 공고·신청 구분·공급 배정은 `notice` 모듈의 `NoticeTrackQuery`로 읽는다
+- `noticeId` = `notice.service_notice_id`, 판정에 쓰는 버전은 `notice.current_notice_version_id`(비어 있으면 버전 번호가 가장 큰 버전). 공고·신청 구분·공급 배정은 `notice` 모듈의 `NoticeTrackQueryRepository`로 읽는다
 - A1(GET)은 판정 API를 부르지 않는다. 재사용할 기록이 없으면 404 `ASSESSMENT_NOT_FOUND`, 화면은 A2로 판정한다
 - A2(POST)는 재사용할 기록이 있으면 그것을, 없으면 판정 API를 동기로 부른다. 같은 기준 동시 POST의 중복 기록은 허용한다(-352)
 - 회원 없음·온보딩 미완료(`member.profile_completed_at` 없음) → 200 `NOT_EVALUATED`, 판정을 열지 않은 상품 → 200 `NOT_SUPPORTED`(A1·A2 모두 판정 API 없이)
@@ -105,7 +105,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 - `rank.state`·`value`: 기록의 신청 구분 순위. `value`는 RANKED일 때만. 기록에 순위가 없으면 `NO_RANK_STEP`
 - `basisConditions`: `rank.basis_rule_ids`를 같은 신청 구분 조건에서 찾은 `{conditionId, itemCode, sourceLabel}`. 조건에 없는 규칙 id는 뺀다
 - `pendingHigherRanks`: `scope_units` 중 NEEDS_INPUT인 RANK 묶음 가운데 지금 순위보다 높은 것(순위 미정이면 전부). 묶음마다 `fields_to_ask`의 purpose RANK·같은 순위 칸(`FIELD`·`MEMBER_FIELD`)을 `{field, relation}`으로
-- `points`(-275, `PointsAssembler`): 판정 응답 가점이 없거나 `applicable: false`면 null. 항목 id = 항목 코드, 점수는 SCORED일 때만, `reasonCode`는 UNDETERMINED의 대표 사유, `missingFields`는 A3과 같은 관계 규칙(같은 칸은 하나로), 빠진 칸이 있으면 `linkAction` INPUT. `proofDocumentNames`는 기록의 공고 버전·차수 서류 요건의 원문 이름(`NoticeTrackQuery.findDocRequirementLabels`, `payload_json.source_label`)
+- `points`(-275, `PointsAssembler`): 판정 응답 가점이 없거나 `applicable: false`면 null. 항목 id = 항목 코드, 점수는 SCORED일 때만, `reasonCode`는 UNDETERMINED의 대표 사유, `missingFields`는 A3과 같은 관계 규칙(같은 칸은 하나로), 빠진 칸이 있으면 `linkAction` INPUT. `proofDocumentNames`는 기록의 공고 버전·차수 서류 요건의 원문 이름(`NoticeTrackQueryRepository.findDocRequirementLabels`, `payload_json.source_label`)
 
 ## 내 판정 근거 API (A7, -301)
 
@@ -115,7 +115,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 `PUT /api/me/notices/{noticeId}/my-track`, 본문 `{"trackId": ...}`, 응답 `{trackId, isMyTrack: true}`. 계약은 명세 A6. 판정 API를 부르지 않는다.
 
-- 공고의 현재 버전·그 버전의 지금 규칙 차수(`notice_version.rule_revision`)에 있는 신청 구분만 저장한다. 찾기는 `notice` 모듈 `NoticeTrackQuery.findCurrentTrack`
+- 공고의 현재 버전·그 버전의 지금 규칙 차수(`notice_version.rule_revision`)에 있는 신청 구분만 저장한다. 찾기는 `notice` 모듈 `NoticeTrackQueryRepository.findCurrentTrack`
 - 지금 버전에 없고 같은 공고의 다른 버전·차수에 있었으면 409 `TRACK_NOT_AVAILABLE`, 어디에도 없으면 404 `NOTICE_NOT_FOUND`(메시지 "공고에 없는 신청 구분입니다.", 명세 오류 코드를 늘리지 않음)
 - 저장: `notice_specific_response`(회원·공고당 한 행)에 upsert. 신청 구분과 그 기준 버전·차수만 덮어쓰고 답(`answers_json`) 등은 그대로 둔다. 행이 없으면 `answers_json = {}`로 만든다
 - `NO_MATCH`도 저장한다(경고는 FE). `If-Match` 없음, 마지막 저장을 따른다(-352)

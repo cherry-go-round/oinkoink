@@ -8,19 +8,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
-import com.oinkoink.domain.notice.application.NoticeQuery;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /** 공고 상세 중복신청 안내(B14). 대조는 188 공통 규칙이고 여기서는 대상 기록을 정한다. */
 @Service
 @Transactional(readOnly = true)
 public class NoticeMultipleApplicationService {
-    private final NoticeQuery noticeQuery;
+    private final NoticeQueryRepository noticeQuery;
     private final ApplicationCardQuery cards;
     private final MultipleApplicationReviewService reviews;
     private final MultipleApplicationNoticeAssembler assembler;
 
-    public NoticeMultipleApplicationService(NoticeQuery noticeQuery, ApplicationCardQuery cards,
+    public NoticeMultipleApplicationService(NoticeQueryRepository noticeQuery, ApplicationCardQuery cards,
         MultipleApplicationReviewService reviews, MultipleApplicationNoticeAssembler assembler) {
         this.noticeQuery = noticeQuery;
         this.cards = cards;

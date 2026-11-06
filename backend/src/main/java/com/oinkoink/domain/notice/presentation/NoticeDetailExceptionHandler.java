@@ -7,8 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.oinkoink.domain.notice.application.NoticeDetailNotFoundException;
-import com.oinkoink.domain.notice.application.RentConditionNotFoundException;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.application.exception.RentConditionNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
 import com.oinkoink.global.response.ApiResponse;

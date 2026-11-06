@@ -24,22 +24,25 @@ import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
-import com.oinkoink.domain.notice.application.NoticeListResponse.Amounts;
-import com.oinkoink.domain.notice.application.NoticeListResponse.Region;
+import com.oinkoink.domain.notice.application.NoticeCandidate.Analysis;
+import com.oinkoink.domain.notice.application.NoticeCandidate.Publication;
+import com.oinkoink.domain.notice.application.NoticeCandidate.Recruitment;
+import com.oinkoink.domain.notice.application.NoticeCandidate.RegionCoverage;
+import com.oinkoink.domain.notice.application.NoticeCandidate.SupplyClassification;
+import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
+import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.Amounts;
+import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.Region;
+import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeStatusCountResponse;
+import com.oinkoink.domain.notice.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.domain.ReceiptPeriod;
-import com.oinkoink.domain.notice.infrastructure.NoticeCandidate;
-import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Analysis;
-import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Publication;
-import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.Recruitment;
-import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.RegionCoverage;
-import com.oinkoink.domain.notice.infrastructure.NoticeCandidate.SupplyClassification;
-import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
-import com.oinkoink.domain.notice.presentation.NoticeSearchRequest;
+import com.oinkoink.domain.notice.presentation.dto.NoticeSearchRequest;
 import com.oinkoink.support.TestClocks;
 
 class NoticeListServiceTest {
 
-    private final NoticeListReader reader = mock(NoticeListReader.class);
+    private final NoticeListQueryRepository reader = mock(NoticeListQueryRepository.class);
     private final NoticeJudgmentService judgments = mock(NoticeJudgmentService.class);
     private final NoticeListService service = new NoticeListService(reader, judgments,
         TestClocks.fixedAt(Instant.parse("2026-11-02T03:00:00Z")));
@@ -50,11 +53,11 @@ class NoticeListServiceTest {
             .toList();
         when(reader.findNotices(any())).thenReturn(notices);
         when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of());
-        NoticeListResponse response = service.findNotices(NoticeSearchQuery.empty(), 1L);
+        NoticeListResponse response = service.findNotices(NoticeSearchServiceRequest.empty(), 1L);
         assertThat(response.items()).hasSize(20);
         assertThat(response.totalElements()).isEqualTo(45);
         assertThat(response.hasNext()).isTrue();
-        verify(reader).findNotices(NoticeSearchQuery.empty());
+        verify(reader).findNotices(NoticeSearchServiceRequest.empty());
         verify(judgments).findNoticeJudgmentSummaries(1L,
             response.items().stream().map(NoticeListResponse.Card::noticeVersionId).toList());
     }
@@ -120,14 +123,15 @@ class NoticeListServiceTest {
         when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of(
             NoticeJudgmentSummary.failed("VA", JudgmentFailureReason.CONNECTION),
             NoticeJudgmentSummary.withoutResult("VB", JudgmentStatus.NOT_SUPPORTED)));
-        assertThat(service.findNotices(NoticeSearchQuery.empty(), 1L).judgmentAvailability()).isEqualTo("FAILED");
+        assertThat(service.findNotices(NoticeSearchServiceRequest.empty(), 1L).judgmentAvailability())
+            .isEqualTo("FAILED");
     }
 
     @Test
     void closedWindowUsesKstCalendarDaysAndDefaultHidesClosed() {
         when(reader.findNotices(any())).thenReturn(List.of(notice("border", "2026-10-03T09:00"),
             notice("old", "2026-10-02T23:59"), notice("open", "2026-11-10T18:00")));
-        assertThat(service.findNotices(NoticeSearchQuery.empty(), null).items())
+        assertThat(service.findNotices(NoticeSearchServiceRequest.empty(), null).items())
             .extracting(NoticeListResponse.Card::noticeId).containsExactly("open");
         assertThat(service.findNotices(query(List.of(), true), null).items())
             .extracting(NoticeListResponse.Card::noticeId).containsExactly("open", "border");
@@ -145,7 +149,7 @@ class NoticeListServiceTest {
                 new TrackSummary("young-1", "INELIGIBLE", null, "MATCH"),
                 new TrackSummary("young-2", "INELIGIBLE", null, "NO_MATCH"),
                 new TrackSummary("couple", "ELIGIBLE", null, "NO_MATCH")))));
-        List<NoticeListResponse.ApplicantChip> chips = service.findNotices(NoticeSearchQuery.empty(), 1L)
+        List<NoticeListResponse.ApplicantChip> chips = service.findNotices(NoticeSearchServiceRequest.empty(), 1L)
             .items().getFirst().applicantTypes();
         assertThat(chips).hasSize(2);
         assertThat(chips.stream().filter(chip -> chip.code().equals("YOUTH")).findFirst().orElseThrow().matchesUser())
@@ -156,8 +160,8 @@ class NoticeListServiceTest {
         assertThat(chips).allMatch(chip -> !chip.selected());
     }
 
-    private static NoticeSearchQuery query(List<String> results, boolean includeClosed) {
-        return new NoticeSearchQuery("", List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+    private static NoticeSearchServiceRequest query(List<String> results, boolean includeClosed) {
+        return new NoticeSearchServiceRequest("", List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
             results, includeClosed, 0);
     }
 
@@ -170,7 +174,7 @@ class NoticeListServiceTest {
             NoticeJudgmentSummary.judged("VA", new NoticeResult("INELIGIBLE", 0, 2, "young"), List.of(
                 new TrackSummary("young", "INELIGIBLE",
                     new com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit("RANK", 3), "MATCH")))));
-        NoticePageResponse response = service.findPage(NoticeSearchQuery.empty(), 1L);
+        NoticePageResponse response = service.findPage(NoticeSearchServiceRequest.empty(), 1L);
         assertThat(response.asOf().toString()).isEqualTo("2026-11-02T12:00+09:00");
         assertThat(response.totalCount()).isEqualTo(1);
         assertThat(response.items()).singleElement().satisfies(card -> {
@@ -188,7 +192,7 @@ class NoticeListServiceTest {
     void countWithoutResultDoesNotCallJudgmentAndAgreesWithPage() {
         when(reader.findRegionCodes(List.of())).thenReturn(List.of());
         when(reader.findNotices(any())).thenReturn(List.of(notice("A", "2026-11-10T18:00")));
-        assertThat(service.countNotices(NoticeSearchQuery.empty(), 1L).totalCount()).isEqualTo(1);
+        assertThat(service.countNotices(NoticeSearchServiceRequest.empty(), 1L).totalCount()).isEqualTo(1);
         verifyNoInteractions(judgments);
     }
 
@@ -222,7 +226,7 @@ class NoticeListServiceTest {
             open.recruitment(),
             open.analysis());
         when(reader.findNotices(any())).thenReturn(List.of(canceled));
-        assertThat(service.findNotices(NoticeSearchQuery.empty(), null).items()).isEmpty();
+        assertThat(service.findNotices(NoticeSearchServiceRequest.empty(), null).items()).isEmpty();
         assertThat(service.findNotices(query(List.of(), true), null).items()).singleElement()
             .extracting(card -> card.receipt().status().name()).isEqualTo("CLOSED");
     }
@@ -249,7 +253,7 @@ class NoticeListServiceTest {
             base.analysis());
         when(reader.findRegionCodes(List.of())).thenReturn(List.of());
         when(reader.findNotices(any())).thenReturn(List.of(notice));
-        NoticePageResponse.Receipt receipt = service.findPage(NoticeSearchQuery.empty(), 1L)
+        NoticePageResponse.Receipt receipt = service.findPage(NoticeSearchServiceRequest.empty(), 1L)
             .items().getFirst().receipt();
         assertThat(receipt.rounds()).extracting(NoticePageResponse.Round::sourceLabel)
             .containsExactly("1순위 청약접수", "2순위 청약접수");
@@ -261,14 +265,15 @@ class NoticeListServiceTest {
     void homeCountsMatchListWithoutJudgmentAtReceiptEndBoundary() {
         when(reader.findNotices(any())).thenReturn(List.of(notice("open", "2026-11-10T18:00"),
             notice("closed", "2026-11-02T12:00")));
-        HomeNoticeCountResponse counts = service.countHomeNotices(List.of());
-        assertThat(counts).isEqualTo(new HomeNoticeCountResponse(0, 1, 1));
+        NoticeStatusCountResponse counts = service.countNoticesByStatus(List.of());
+        assertThat(counts).isEqualTo(new NoticeStatusCountResponse(0, 1, 1));
         verifyNoInteractions(judgments);
         assertThat(service.countNotices(new NoticeSearchRequest(
-            List.of("OPEN"), null, null, null, null, null, null, null, null, null).toQuery(), 1L).totalCount())
+            List.of("OPEN"), null, null, null, null, null, null, null, null, null).toServiceRequest(), 1L).totalCount())
             .isEqualTo(counts.openCount());
         assertThat(service.countNotices(new NoticeSearchRequest(
-            List.of("CLOSED"), null, null, null, null, null, null, null, null, null).toQuery(), 1L).totalCount())
+            List.of("CLOSED"), null, null, null, null, null, null, null, null, null).toServiceRequest(), 1L)
+            .totalCount())
             .isEqualTo(counts.closedCount());
     }
 
@@ -286,9 +291,9 @@ class NoticeListServiceTest {
             new NoticeRegionOption("41110", "41000", null, "경기", "수원시")));
         for (List<String> regions : List.of(List.<String>of(), List.of("11680"), List.of("41110"),
             List.of("11680", "41110", "11680"))) {
-            HomeNoticeCountResponse counts = service.countHomeNotices(regions);
-            NoticeSearchQuery closed = new NoticeSearchQuery("", List.of(), List.of(), List.of(), regions,
-                List.of("CLOSED"), List.of(), List.of(), true, 0);
+            NoticeStatusCountResponse counts = service.countNoticesByStatus(regions);
+            NoticeSearchServiceRequest closed = new NoticeSearchServiceRequest("", List.of(), List.of(), List.of(),
+                regions, List.of("CLOSED"), List.of(), List.of(), true, 0);
             assertThat(counts.closedCount()).isEqualTo(service.findNotices(closed, null).totalElements());
             assertThat(counts.closedCount()).isEqualTo(regions.equals(List.of("41110")) ? 1 : 2);
             assertThat(counts.openCount()).isEqualTo(regions.equals(List.of("41110")) ? 0 : 1);
@@ -317,26 +322,26 @@ class NoticeListServiceTest {
                 original.publication(), original.regionCoverage(), unknown, original.analysis()),
             new NoticeCandidate("starting", "starting-v", original.title(), original.agency(), original.supply(),
                 original.publication(), original.regionCoverage(), starting, original.analysis())));
-        assertThat(service.countHomeNotices(List.of())).isEqualTo(new HomeNoticeCountResponse(2, 1, 0));
+        assertThat(service.countNoticesByStatus(List.of())).isEqualTo(new NoticeStatusCountResponse(2, 1, 0));
         verifyNoInteractions(judgments);
     }
 
     @Test
     void homeReturnsZerosForEmptyAndPropagatesReadFailure() {
         when(reader.findNotices(any())).thenReturn(List.of());
-        assertThat(service.countHomeNotices(List.of())).isEqualTo(new HomeNoticeCountResponse(0, 0, 0));
+        assertThat(service.countNoticesByStatus(List.of())).isEqualTo(new NoticeStatusCountResponse(0, 0, 0));
         when(reader.findNotices(any())).thenThrow(new IllegalStateException("database unavailable"));
-        assertThatThrownBy(() -> service.countHomeNotices(List.of()))
+        assertThatThrownBy(() -> service.countNoticesByStatus(List.of()))
             .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(judgments);
     }
 
     @Test
     void homeRejectsNamesAndUnregisteredCodes() {
-        assertThatThrownBy(() -> service.countHomeNotices(List.of("서울")))
+        assertThatThrownBy(() -> service.countNoticesByStatus(List.of("서울")))
             .isInstanceOf(InvalidNoticeFilterException.class);
         when(reader.findRegions()).thenReturn(List.of());
-        assertThatThrownBy(() -> service.countHomeNotices(List.of("99999")))
+        assertThatThrownBy(() -> service.countNoticesByStatus(List.of("99999")))
             .isInstanceOf(InvalidNoticeFilterException.class);
         verifyNoInteractions(judgments);
     }

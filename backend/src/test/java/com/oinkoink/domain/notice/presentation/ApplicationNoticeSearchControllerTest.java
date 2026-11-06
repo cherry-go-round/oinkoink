@@ -27,11 +27,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.notice.application.ApplicationNoticeSearchResponse;
-import com.oinkoink.domain.notice.application.ApplicationNoticeSearchResponse.Item;
 import com.oinkoink.domain.notice.application.ApplicationNoticeSearchService;
-import com.oinkoink.domain.notice.application.NoticePageResponse.Region;
-import com.oinkoink.domain.notice.application.NoticePageResponse.RegionSummary;
+import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse;
+import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse.Item;
+import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.Region;
+import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.RegionSummary;
 
 @WebMvcTest(ApplicationNoticeSearchController.class)
 @AutoConfigureMockMvc(addFilters = false)

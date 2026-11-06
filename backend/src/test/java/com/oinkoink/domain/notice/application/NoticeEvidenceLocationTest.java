@@ -10,11 +10,12 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.notice.application.EvidencesResponse.Item;
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.EvidenceClause;
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.Locator;
-import com.oinkoink.domain.notice.application.NoticeEvidenceQuery.NoticeFile;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.EvidenceClause;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.Locator;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.NoticeFile;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse.Item;
 
 /**
  * 샘플에 없는 근거 위치·역할·이전 버전(-301): 표 행, 엑셀 행, 좌표 없는 쪽, 별표 문서, 인쇄 쪽 번호, 받지 않은 파일.
@@ -23,10 +24,10 @@ class NoticeEvidenceLocationTest {
 
     private static final long OLD_VERSION = 10L;
 
-    private final NoticeQuery noticeQuery = mock(NoticeQuery.class);
-    private final NoticeEvidenceQuery evidenceQuery = mock(NoticeEvidenceQuery.class);
+    private final NoticeQueryRepository noticeQuery = mock(NoticeQueryRepository.class);
+    private final NoticeEvidenceQueryRepository evidenceQuery = mock(NoticeEvidenceQueryRepository.class);
     private final NoticeEvidenceService service = new NoticeEvidenceService(noticeQuery,
-        mock(NoticeTrackQuery.class), evidenceQuery);
+        mock(NoticeTrackQueryRepository.class), evidenceQuery);
 
     @Test
     void locatorKindsBecomeSpecLocationsAndOldVersionIsPrevious() {

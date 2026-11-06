@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
 import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
-import com.oinkoink.domain.notice.application.NoticeQuery;
-import com.oinkoink.domain.notice.application.NoticeQuery.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQuery.ScheduleItem;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.preparation.application.CustomTaskService;
 import com.oinkoink.domain.preparation.application.PreparationScheduleService;
 import com.oinkoink.domain.preparation.application.dto.response.CustomTask;
@@ -41,7 +41,7 @@ class PreparationScheduleTest {
     @Test
     void currentRevisionAndOwnedTasksAreCombinedWithoutDuplicatesOrWrites() {
         var cards = mock(ApplicationCardQuery.class);
-        var notices = mock(NoticeQuery.class);
+        var notices = mock(NoticeQueryRepository.class);
         var tasks = mock(CustomTaskService.class);
         var card = new Card(1, "n", "LH", "공고", "SUBMITTED", null, null, "t");
         when(cards.findActiveCards(7)).thenReturn(List.of(card, card));
@@ -66,7 +66,7 @@ class PreparationScheduleTest {
     @Test
     void cancelledNoticeDoesNotHideCustomTasks() {
         var cards = mock(ApplicationCardQuery.class);
-        var notices = mock(NoticeQuery.class);
+        var notices = mock(NoticeQueryRepository.class);
         var tasks = mock(CustomTaskService.class);
         when(cards.findActiveCards(7)).thenReturn(List.of(
             new Card(1, "n", null, "취소", "SUBMITTED", null, null, null)));

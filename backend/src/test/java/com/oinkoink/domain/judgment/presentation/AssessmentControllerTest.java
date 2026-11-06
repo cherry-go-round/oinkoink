@@ -28,9 +28,9 @@ import com.oinkoink.domain.judgment.application.dto.response.Comparison;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.LinkAction;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
-import com.oinkoink.domain.notice.application.EvidenceSubjectNotFoundException;
-import com.oinkoink.domain.notice.application.EvidencesResponse;
-import com.oinkoink.domain.notice.application.InvalidEvidenceSubjectException;
+import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
+import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
+import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectException;
 
 /**
  * A3(-251)·A4(-356)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
