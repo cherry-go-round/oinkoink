@@ -5,6 +5,7 @@ import {
   formatWon,
   formatWonRange,
   getAreaText,
+  getComparisonPartLine,
   getComparisonText,
   getConditionBadge,
   getConditionName,
@@ -27,6 +28,7 @@ import {
 import type {
   AnalysisTrack,
   Comparison,
+  ComparisonPart,
   EligibilityCondition,
   MissingField,
   DepositConversionDirection,
@@ -383,6 +385,104 @@ describe('조건 표기', () => {
       userText: null,
       gapText: null,
     });
+  });
+});
+
+describe('예·아니요 비교 문구', () => {
+  function createBooleanComparison(
+    field: string,
+    userValue: boolean | null = true,
+    op: Comparison['threshold']['op'] = '==',
+    value = false,
+  ): Comparison {
+    return createComparison({
+      field,
+      threshold: { op, value, unit: null, ref: null },
+      userValue,
+    });
+  }
+
+  it('칸별 문구로 공고 기준과 내 답을 쓴다', () => {
+    expect(getComparisonText(createBooleanComparison('owns_house'), '무주택')).toMatchObject({
+      noticeText: '없어야 해요',
+      userText: '있음',
+    });
+    expect(
+      getComparisonText(createBooleanComparison('is_near_poor', false, '==', true), '차상위'),
+    ).toMatchObject({ noticeText: '해당해야 해요', userText: '해당 아님' });
+    expect(
+      getComparisonText(createBooleanComparison('is_household_head', false, '==', true), '세대주'),
+    ).toMatchObject({ noticeText: '세대주여야 해요', userText: '세대원' });
+  });
+
+  it('!= 비교는 뒤집어서 쓴다', () => {
+    expect(
+      getComparisonText(createBooleanComparison('owns_house', false, '!=', true), '무주택'),
+    ).toMatchObject({ noticeText: '없어야 해요', userText: '없음' });
+    expect(
+      getComparisonText(createBooleanComparison('new_flag', false, '!=', true), '원문'),
+    ).toMatchObject({ noticeText: '아니요', userText: '아니요' });
+  });
+
+  it('문구표에 없는 칸은 예·아니요를 쓴다', () => {
+    expect(getComparisonText(createBooleanComparison('new_flag'), '원문')).toMatchObject({
+      noticeText: '아니요',
+      userText: '예',
+    });
+  });
+});
+
+describe('묶은 규칙의 비교 줄', () => {
+  function createPart(overrides: Partial<Comparison>): ComparisonPart {
+    return { ...createComparison(overrides), result: 'MET' };
+  }
+  const booleanThreshold = { op: '==', value: false, unit: null, ref: null } as const;
+
+  it('칸 이름과 칸별 문구를 쓴다', () => {
+    const part = createPart({
+      field: 'owns_house',
+      threshold: booleanThreshold,
+      userValue: true,
+    });
+    expect(getComparisonPartLine(part, '무주택')).toEqual({
+      label: '주택 소유',
+      value: '없어야 해요 · 내 답변 있음',
+    });
+  });
+
+  it('내 값이 없으면 공고 기준만 쓴다', () => {
+    const part = createPart({
+      field: 'owns_house',
+      threshold: booleanThreshold,
+      userValue: null,
+    });
+    expect(getComparisonPartLine(part, '무주택').value).toBe('없어야 해요');
+  });
+
+  it('이름표가 없는 칸은 칸 키를 보이지 않는다', () => {
+    const part = createPart({
+      field: 'new_flag',
+      threshold: booleanThreshold,
+      userValue: true,
+    });
+    expect(getComparisonPartLine(part, '원문')).toEqual({
+      label: '기타 기준',
+      value: '공고 기준 아니요 · 내 답변 예',
+    });
+  });
+
+  it('숫자 줄은 내 값을 내 정보로 쓴다', () => {
+    const part = createPart({ field: 'applicant_monthly_income' });
+    expect(getComparisonPartLine(part, '소득')).toEqual({
+      label: '소득',
+      value: '월 348만 원 이하 · 내 정보 월 468만 원',
+    });
+  });
+
+  it('칸 이름을 더한 주택 칸을 빠진 정보 문장에 쓴다', () => {
+    expect(getMissingFieldsPhrase([{ field: 'owns_house', relation: 'PARENT' }])).toBe(
+      '부모 주택 소유를 입력하면',
+    );
   });
 });
 
