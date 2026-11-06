@@ -12,10 +12,11 @@ import {
 import { colors } from '@/theme/colors';
 import { textStyles } from '@/theme/typography';
 
-// Figma `S0 스플래시 · v3`(`1326:5426`). 로고 원본은 887×296이다.
-const LOGO_WIDTH = 210;
-const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 296) / 887);
-const TAGLINE_GAP = 4;
+// Figma `S0 스플래시 · v3`(`1326:5426`). 로고 이미지는 글자 둘레 여백을 잘라 낸 640×169이다.
+// Figma의 로고 박스 210px은 여백 있는 원본(887×296) 기준이라, 여백을 자른 이미지에서는 152px가 같은 글자 크기다(-467).
+const LOGO_WIDTH = 152;
+const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 169) / 640);
+const TAGLINE_GAP = 8;
 
 // 움직임(-468): 로고가 0.6배·투명에서 1.08배로 커지며 나타나고(0~450ms) 1.0배로 자리 잡는다(450~700ms).
 // 한 줄 소개는 450ms부터 흐리게 나타난다. 글꼴이 늦게 오면 온 뒤에 나타난다(웹은 글꼴 불러오기가 느리다).

@@ -7,8 +7,10 @@ import type {
   KakaoAuthorizeUrlResponse,
   KakaoLoginRequest,
   KakaoLoginResponse,
+  LoginIdAvailabilityResponse,
   PasswordLoginRequest,
   PasswordLoginResponse,
+  PasswordSignupRequest,
   SignupRequest,
   TokenResponse,
 } from './types';
@@ -24,7 +26,7 @@ export function loginWithKakao(request: KakaoLoginRequest): Promise<KakaoLoginRe
   return requestApi<KakaoLoginResponse>('POST', '/auth/kakao/login', { body: request });
 }
 
-/** 시연용 테스트 계정의 아이디·비밀번호로 로그인한다. 틀리면 401(LOGIN_FAILED). */
+/** 아이디·비밀번호로 로그인한다. 틀리면 401(LOGIN_FAILED). */
 export function loginWithPassword(request: PasswordLoginRequest): Promise<PasswordLoginResponse> {
   return requestApi<PasswordLoginResponse>('POST', '/auth/login', { body: request });
 }
@@ -42,6 +44,24 @@ export function logout(refreshToken: string): Promise<void> {
 /** 약관 동의와 가입용 토큰으로 가입한다. 같은 카카오 계정이 이미 회원이면 그 회원의 토큰을 받는다. */
 export function signup(request: SignupRequest): Promise<TokenResponse> {
   return requestApi<TokenResponse>('POST', '/auth/signup', { body: request });
+}
+
+/**
+ * 아이디·비밀번호로 가입한다(-467). 아이디 중복 409, 형식 오류 400, 필수 약관 미동의 400.
+ * 경로는 BE 상세 계약 공유 전 가정값이다.
+ */
+export function signupWithPassword(request: PasswordSignupRequest): Promise<TokenResponse> {
+  return requestApi<TokenResponse>('POST', '/auth/signup/password', { body: request });
+}
+
+/** 아이디를 쓸 수 있는지(중복이 아닌지) 확인한다(-467). BE가 예시로 준 경로다. */
+export async function getLoginIdAvailability(loginId: string): Promise<boolean> {
+  const response = await requestApi<LoginIdAvailabilityResponse>(
+    'GET',
+    '/auth/login-id/available',
+    { query: { loginId } },
+  );
+  return response.available;
 }
 
 /** 온보딩을 마쳤는지(U3 내 프로필의 onboardingCompleted). 앱을 다시 켤 때 온보딩으로 이어 보낼지 정한다. */
