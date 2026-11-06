@@ -95,7 +95,8 @@ class Settings(BaseSettings):
 
     # ai-worker가 대기 배치를 보는 간격(초)
     worker_poll_seconds: float = 30.0
-    # 배치 흐름(294): 오늘 - 일수 ~ 오늘 게시 공고를 받고, 배치당 처리 공고 수·추정 크레딧 상한
+    # 배치 흐름(294): 오늘 - 일수 ~ 오늘 게시 공고를 받고, 기관당 처리 공고 수(503)·배치당 추정
+    # 크레딧 상한(기관마다 몫을 나눈다)
     batch_collect_days: int = 14
     batch_max_notices: int = 5
     batch_credit_limit: int = 100_000
