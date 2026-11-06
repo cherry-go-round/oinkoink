@@ -193,16 +193,6 @@ class NoticeListServiceTest {
     }
 
     @Test
-    void filterChoicesExcludeOldClosedNoticesAndPreserveApplicantOrder() {
-        when(reader.findNotices(any())).thenReturn(List.of(notice("old", "2026-10-01T18:00", List.of(
-            new NoticeCandidate.Applicant("old", "STUDENT", "대학생"))),
-            notice("current", "2026-11-10T18:00", List.of(
-                new NoticeCandidate.Applicant("new", "NEWLYWED", "신혼부부"),
-                new NoticeCandidate.Applicant("youth", "YOUTH", "청년")))));
-        assertThat(service.findFilterChoices().applicantTypes()).containsExactly("YOUTH", "NEWLYWED");
-    }
-
-    @Test
     void publicRequestFailureHasNoResultAndDisablesFilterOnlyWhenWholeRequestFails() {
         when(reader.findRegionCodes(List.of())).thenReturn(List.of());
         when(reader.findNotices(any())).thenReturn(List.of(notice("A", "2026-11-10T18:00")));

@@ -45,7 +45,8 @@ class OpenApiDocumentationTest {
         assertThat(createTaskResponses.path("201").toString()).contains("ApiResponseCustomTask");
         assertThat(paths.path("/api/me/custom-tasks/{taskId}").has("delete")).isTrue();
         assertThat(paths.path("/api/me/custom-tasks/{taskId}/completion").has("put")).isTrue();
-        // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)
+        // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개
+        // + 목록·건수 2개(-353. 선택지 A12는 -480에서 지움)
         // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
         // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399) + 홈 신청(A22)
         // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252) + 신청 기록 입력 정보(B9 -241)
@@ -54,7 +55,7 @@ class OpenApiDocumentationTest {
         // + 세대원 추가·수정·삭제(경로 2개)·자녀 추가(A24~A27 -455) + 추가 질문 목록·답 저장(A22·A23 -309)
         // + 아이디 회원가입·중복확인 2개(-470)
         // + 카드 중복신청 안내(B15 -376) + 직접 입력 등록(B11 -310, B10은 B2와 같은 경로)
-        assertThat(paths.size()).isEqualTo(49);
+        assertThat(paths.size()).isEqualTo(48);
         assertThat(paths.path("/api/me/housing-applications").path("post").path("summary").asString())
             .isEqualTo("신청 기록 등록 — 공고 연결(B10)");
         assertThat(paths.path("/api/me/housing-applications/manual").path("post").path("summary").asString())
@@ -135,7 +136,8 @@ class OpenApiDocumentationTest {
         assertThat(paths.path("/api/notices").path("get").path("parameters").toString())
             .contains("region", "receiptStatus", "regionUnknown", "result", "q", "size")
             .doesNotContain("X-User-Id", "memberId", "includeClosed");
-        assertThat(paths.has("/api/notices/filter-options")).isTrue();
+        // 필터 선택지 A12는 -480에서 지웠다
+        assertThat(paths.has("/api/notices/filter-options")).isFalse();
         assertThat(paths.has("/api/notices/count")).isTrue();
         assertThat(paths.path("/api/auth/kakao/authorize-url").path("get").path("summary").asString())
             .isEqualTo("카카오 로그인 주소");

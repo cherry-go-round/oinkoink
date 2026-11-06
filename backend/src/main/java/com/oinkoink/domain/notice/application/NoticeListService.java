@@ -41,16 +41,16 @@ import com.oinkoink.domain.notice.infrastructure.NoticeListReader;
 public class NoticeListService {
 
     private static final int PAGE_SIZE = 20;
-    private static final List<String> DISPLAY_TYPES = List.of("NATIONAL", "PERMANENT", "HAPPY", "INTEGRATED",
-        "PURCHASE", "JEONSE_LEASE", "PUBLIC", "LONG_JEONSE");
     private static final List<String> RESULTS = List.of("ELIGIBLE", "INELIGIBLE", "NEEDS_INPUT", "NEEDS_REVIEW",
         "NO_RESULT");
-    private static final Set<String> DISPLAY_TYPE_CODES = Set.copyOf(DISPLAY_TYPES);
+    /** 필터로 받는 표시 유형. 화면의 선택지 목록은 FE가 갖고 있어, 코드를 더하면 FE의 목록도 함께 고친다. */
+    private static final Set<String> DISPLAY_TYPE_CODES = Set.of("NATIONAL", "PERMANENT", "HAPPY", "INTEGRATED",
+        "PURCHASE", "JEONSE_LEASE", "PUBLIC", "LONG_JEONSE");
     private static final Set<String> RESULT_CODES = Set.copyOf(RESULTS);
     private static final Set<String> STATUS_CODES = Set.copyOf(statusValues());
-    private static final List<String> APPLICANT_ORDER = List.of("YOUTH", "STUDENT", "JOB_SEEKER", "NEWLYWED",
+    /** 필터로 받는 신청자 유형. GENERAL·OTHER는 필터 대상이 아니다. */
+    private static final Set<String> APPLICANTS = Set.of("YOUTH", "STUDENT", "JOB_SEEKER", "NEWLYWED",
         "SINGLE_PARENT", "ELDERLY");
-    private static final Set<String> APPLICANTS = Set.copyOf(APPLICANT_ORDER);
 
     private final NoticeListReader reader;
     private final NoticeJudgmentService judgmentService;
@@ -92,19 +92,6 @@ public class NoticeListService {
         long open = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.RECEIVING).count();
         long closed = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.CLOSED).count();
         return new HomeNoticeCountResponse(upcoming, open, closed);
-    }
-
-    public NoticeFilterChoices findFilterChoices() {
-        NoticeSearchQuery all = new NoticeSearchQuery("", List.of(), List.of(), List.of(), List.of(), List.of(),
-            List.of(), List.of(), true, 0);
-        List<Row> rows = findRows(all, LocalDateTime.now(clock));
-        List<@Nullable String> displayTypes = rows.stream()
-            .<@Nullable String>map(row -> row.notice().supply().displayType()).toList();
-        List<String> applicants = rows.stream().flatMap(row -> row.notice().recruitment().applicants().stream())
-            .map(NoticeCandidate.Applicant::code).toList();
-        return new NoticeFilterChoices(rows.stream().map(row -> row.notice().agency()).distinct().sorted().toList(),
-            DISPLAY_TYPES.stream().filter(displayTypes::contains).toList(),
-            APPLICANT_ORDER.stream().filter(applicants::contains).toList());
     }
 
     public NoticeListResponse findNotices(NoticeSearchQuery query, @Nullable Long userId) {

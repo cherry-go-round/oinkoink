@@ -4,7 +4,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.notice.application.HomeNoticeCountResponse;
 import com.oinkoink.domain.notice.application.NoticeCountResponse;
-import com.oinkoink.domain.notice.application.NoticeFilterChoices;
 import com.oinkoink.domain.notice.application.NoticeListService;
 import com.oinkoink.domain.notice.application.NoticePageResponse;
 import com.oinkoink.global.response.ApiResponse;
@@ -26,11 +25,6 @@ public class NoticeListController implements NoticeListApi {
     @Override
     public ApiResponse<HomeNoticeCountResponse> countHomeNotices(HomeNoticeCountRequest request) {
         return ApiResponse.success(service.countHomeNotices(request.regions()));
-    }
-
-    @Override
-    public ApiResponse<NoticeFilterChoices> findFilterOptions() {
-        return ApiResponse.success(service.findFilterChoices());
     }
 
     @Override
