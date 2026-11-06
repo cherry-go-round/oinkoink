@@ -14,7 +14,7 @@ domain/
 
 ## 책임과 구현 상태
 
-`preparation` 모듈(-379)은 직접 추가 CUSTOM의 CRUD·완료와 회원별 기한 범위 조회를 제공한다. `CustomTaskService`가 공개 application 계약이며 `housingapplication`의 공개 소유권 조회를 재사용한다. 서류·절차 구현은 이 모듈에 포함하지 않는다.
+`preparation` 모듈(-379)은 직접 추가 CUSTOM의 CRUD·완료와 회원별 기한 범위 조회를 제공한다. `CustomTaskService`가 공개 application 계약이며 `housingapplication`의 공개 소유권 조회를 재사용한다. 서류 체크 저장(-253)은 `DocumentCheckService`가 맡고, 서류 목록·진행률은 `DocumentCheckQueryRepository`로 현재 체크 값을 읽는다. 공고 절차 항목은 이 모듈에 포함하지 않는다.
 
 | 모듈 | 담당 책임 | 주요 클래스 | 상태 |
 | --- | --- | --- | --- |

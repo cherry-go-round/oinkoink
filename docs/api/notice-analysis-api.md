@@ -115,6 +115,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 
 ---
 
+### 11/06 서류 체크 저장 (-253)
+
+- B16을 더했다. 서류 체크 한 항목의 준비 상태·발급일을 저장한다. 진행률은 -382, 단계·경로·정정에 따른 재조정은 -378이다
+- 체크 항목 식별자는 `requirementId`·`stage`·`targetKey`다. -187 서류 목록이 같은 값과 현재 체크 값을 내려야 한다
+- 「신청일 기준」 기간은 실제 신청일 칸이 없어 저장 시점의 오늘(KST)로 판단한다
+
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
@@ -265,6 +271,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | B13 | `PUT` | `/me/housing-applications/{applicationId}/manual-notice` | 입력 내용 수정 — 직접 입력 (APP-03) |
 | B14 | `GET` | `/me/notices/{noticeId}/multiple-application-notices` | 공고 상세 중복신청 안내 (DUP-01) |
 | B15 | `GET` | `/me/housing-applications/multiple-application-notices` | 신청 기록 카드 중복신청 안내 (DUP-01) |
+| B16 | `PUT` | `/me/housing-applications/{applicationId}/document-checks` | 서류 체크 저장 (PRE-05) |
 | U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
 | U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
@@ -5010,6 +5017,83 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 | --- | --- |
 | 문형 코드로 카드 문장 만들기, 범위 줄(`sameTypeNames`) 표시 | `FE`(-333) |
 | 「서류제출 마감 전 신청서 삭제 시 해제」를 `DOC_SUBMITTED` 카드에 넣을지 | `FE`(-333) |
+
+---
+
+## B16 서류 체크 저장
+
+### Endpoint
+
+`PUT /api/me/housing-applications/{applicationId}/document-checks`
+
+서류 체크(10)의 한 항목을 저장한다. 체크 항목은 신청 기록 × 서류 요건 × 단계 × 사람이다. 처음 저장하면 항목을 만들고, 다시 보내면 `state`·`issuedOn`을 통째로 바꾼다. 저장한 적 없는 항목은 미준비로 본다.
+
+### 요청
+
+```json
+{
+  "requirementId": "DR-M08-04",
+  "stage": "REVIEW",
+  "targetKey": "SELF",
+  "state": "PREPARED",
+  "issuedOn": "2026-10-01"
+}
+```
+
+| 필드 | 필수 | 설명 |
+| --- | --- | --- |
+| `requirementId` | O | 서류 요건 id(`source_doc_requirement_id`). 재추출에도 유지된다. 최대 128자 |
+| `stage` | O | 서류 단계. `APPLY`·`REVIEW`·`CONTRACT`·`AFTER_HOUSING` |
+| `targetKey` | O | 준비하는 사람. `SELF` 본인, `PERSON:{세대원 id}`, `HOUSEHOLD` 가구원 정보가 없어 「세대원 수만큼」 한 항목일 때 |
+| `state` | O | `UNPREPARED` 미준비, `PREPARED` 준비 완료, `REPLACED_BY_MYMY` MyMy로 대체 |
+| `issuedOn` | - | 실제 발급일. 모르면 `null` |
+
+### 응답
+
+```json
+{
+  "requirementId": "DR-M08-04",
+  "stage": "REVIEW",
+  "targetKey": "SELF",
+  "state": "PREPARED",
+  "issuedOn": "2026-10-01",
+  "warnings": ["ISSUED_BEFORE_NOTICE_DATE"]
+}
+```
+
+`warnings`는 저장을 막지 않는다. 없으면 `[]`이고 문장은 FE가 만든다. 모르는 코드는 표시하지 않는다.
+
+| 코드 | 언제 | 경고 없음 |
+| --- | --- | --- |
+| `ISSUED_BEFORE_NOTICE_DATE` | 기준이 `NOTICE_DATE` + `AFTER`이고 발급일이 기준일보다 이름. 기준일은 `issue_window.base_date`, 없으면 공고일 | 기준일 당일 |
+| `ISSUE_WINDOW_EXCEEDED` | 기준이 `APPLY_DATE`·`SUBMIT_DATE` + `WITHIN_DAYS`이고 오늘(KST)까지 `days`일을 넘김 | 정확히 `days`일째 |
+
+발급일이 없거나 기준이 미기재거나, 공고일이 없거나 `NEEDS_REVIEW`면 경고하지 않는다.
+
+### 오류
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | 필수값 누락, `targetKey` 형식 오류, 본인의 세대원이 아닌 `PERSON` |
+| `400` | `MALFORMED_REQUEST` | 본문을 읽을 수 없음. 허용하지 않는 `stage`·`state`, 날짜 형식 오류 |
+| `401` | `UNAUTHORIZED` | 로그인 필요 |
+| `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님. 숫자가 아닌 `applicationId`도 같다 |
+| `404` | `DOCUMENT_REQUIREMENT_NOT_FOUND` | 공고의 현재 판본·규칙 차수에 그 요건·단계가 없음. 직접 입력 기록도 같다 |
+| `409` | `APPLICATION_CLOSED` | 종료 목록의 기록. 체크 기록은 열람만 한다 |
+| `409` | `DOCUMENT_STAGE_SUBMITTED` | 그 단계에 제출 기록이 있음. 읽기 전용이다 |
+| `409` | `MYMY_NOT_AVAILABLE` | 공고 서류표에 MyMy 대체 가능 표시가 없는 서류 |
+
+### BE 구현(-253)
+
+- 준비했다고 다시 저장하면 `needs_reconfirmation`을 내린다. 미준비로 저장하면 값을 유지한다
+- 현재 단계가 아닌 단계, 선별 결과가 불필요인 요건의 저장은 막지 않는다. 단계 매핑과 선별 결과는 -187에 있다
+
+### B16 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 서류 목록 응답에 `requirementId`·`stage`·`targetKey`와 현재 체크 값 내리기 | `BE`(-187) |
+| 저장 실패 시 체크 되돌리기, 경고 코드로 문장 만들기 | `FE`(-334) |
 
 ---
 
