@@ -3,13 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { kakaoMapJsKey } from '@/api/config';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { listLocatedComplexes } from '../../complexMap';
-import { getNearbySummaryText } from '../../labels';
 import type { NoticeComplex } from '../../types';
 import { ComplexMap } from './ComplexMap';
+import { ComplexNearbyCard } from './ComplexNearbyCard';
 
 interface ComplexLocationSectionProps {
   /** A28 단지 목록. 비어 있으면 이 칸을 그리지 않는다 */
@@ -30,38 +30,17 @@ export function ComplexLocationSection({ complexes }: ComplexLocationSectionProp
       <Text style={styles.title}>{`단지 위치 ${complexes.length}곳`}</Text>
       {located.length > 0 ? <ComplexMap complexes={located} /> : null}
       {complexes.map((complex, index) => (
-        <View key={`${complex.name ?? ''}-${index}`} style={styles.card}>
-          <Text style={styles.name}>{complex.name ?? complex.address ?? '단지'}</Text>
-          {complex.address ? <Text style={styles.meta}>{complex.address}</Text> : null}
-          {complex.householdCount != null || complex.moveInMonth ? (
-            <Text style={styles.meta}>
-              {[
-                complex.householdCount != null ? `${complex.householdCount}세대` : null,
-                complex.moveInMonth ? `입주 ${complex.moveInMonth}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
-          ) : null}
-          {complex.nearby ? (
-            <View style={styles.nearby}>
-              {complex.nearby.categories.map((category) => (
-                <View key={category.code} style={styles.nearbyRow}>
-                  <Text style={styles.nearbyLabel}>{category.label}</Text>
-                  <Text style={styles.nearbyValue}>{getNearbySummaryText(category)}</Text>
-                </View>
-              ))}
-            </View>
-          ) : complex.latitude == null ? (
-            <Text style={styles.meta}>위치를 찾지 못했어요.</Text>
-          ) : null}
-        </View>
+        <ComplexNearbyCard key={`${complex.name ?? ''}-${index}`} complex={complex} />
       ))}
-      <Text style={styles.source}>
-        {`반경 1km 안 시설 · 지도 ${kakaoMapJsKey ? '카카오' : '© OpenStreetMap'} · 시설 정보 카카오 · 단지 이름은 기관 기준이에요`}
-      </Text>
+      <Text style={styles.source}>{getComplexSourceText()}</Text>
     </View>
   );
+}
+
+/** 지도·시설 출처 안내 한 줄. 주택 상세에서도 쓴다. */
+export function getComplexSourceText(): string {
+  const map = kakaoMapJsKey ? '카카오' : '© OpenStreetMap';
+  return `지도 ${map} · 시설 정보 카카오 · 단지 이름은 기관 기준이에요`;
 }
 
 const styles = StyleSheet.create({
@@ -72,38 +51,8 @@ const styles = StyleSheet.create({
     ...textStyles.body14Bold,
     color: colors.textPrimary,
   },
-  card: {
-    gap: fineSpacing[2],
-    padding: spacing[12],
-    borderRadius: radius[12],
-    backgroundColor: colors.bgSubtle,
-  },
-  name: {
-    ...textStyles.body14Bold,
-    color: colors.textPrimary,
-  },
-  meta: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
-  },
-  nearby: {
-    marginTop: spacing[8],
-    gap: fineSpacing[2],
-  },
-  nearbyRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  nearbyLabel: {
-    ...textStyles.caption12Medium,
-    color: colors.textPrimary,
-  },
-  nearbyValue: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
-  },
   source: {
     ...textStyles.caption12Regular,
-    color: colors.textSecondary,
+    color: colors.textMuted,
   },
 });

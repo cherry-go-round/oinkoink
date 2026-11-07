@@ -1,5 +1,5 @@
-import { getComplexMapHtml, listLocatedComplexes } from './complexMap';
-import { getNearbySummaryText } from './labels';
+import { findComplexForUnit, getComplexMapHtml, listLocatedComplexes } from './complexMap';
+import { formatDistance } from './labels';
 import type { NoticeComplex } from './types';
 
 const STATION = { name: '논현역', distanceM: 246, latitude: 37.4009, longitude: 126.7221 };
@@ -25,7 +25,7 @@ describe('listLocatedComplexes', () => {
         latitude: 37.4007,
         longitude: 126.7246,
         radiusM: 1000,
-        places: [{ label: '지하철역', ...STATION }],
+        places: [{ code: 'SW8', label: '지하철역', ...STATION }],
       },
     ]);
   });
@@ -65,13 +65,30 @@ describe('getComplexMapHtml', () => {
   });
 });
 
-describe('getNearbySummaryText', () => {
-  it('개수와 가장 가까운 곳의 거리를 적는다', () => {
-    expect(
-      getNearbySummaryText({ code: 'SW8', label: '지하철역', count: 3, places: [STATION] }),
-    ).toBe('3곳 · 가장 가까운 곳 246m');
-    expect(getNearbySummaryText({ code: 'MT1', label: '대형마트', count: 0, places: [] })).toBe(
-      '없음',
-    );
+describe('findComplexForUnit', () => {
+  const guri: NoticeComplex = { name: '구리갈매(09,보금4) S1' };
+  const dasan: NoticeComplex = { name: '다산 진건 A1 행복주택' };
+
+  it('상품·블록 표기를 빼고 지명이 맞는 단지 하나를 고른다', () => {
+    expect(findComplexForUnit([guri, dasan], '구리갈매역세권 A-1블록')).toBe(guri);
+  });
+
+  it('여럿이 맞거나 하나도 안 맞으면 고르지 않는다', () => {
+    const guri2: NoticeComplex = { name: '구리갈매 S2' };
+
+    expect(findComplexForUnit([guri, guri2], '구리갈매역세권 A-1블록')).toBeNull();
+    expect(findComplexForUnit([guri, dasan], '수원광교 행복주택')).toBeNull();
+  });
+
+  it('공고의 단지가 하나뿐이면 이름이 달라도 그 단지다', () => {
+    expect(findComplexForUnit([guri], '행복주택')).toBe(guri);
+  });
+});
+
+describe('formatDistance', () => {
+  it('1km 미만은 m, 이상은 km로 적는다', () => {
+    expect(formatDistance(624)).toBe('624m');
+    expect(formatDistance(1000)).toBe('1km');
+    expect(formatDistance(1250)).toBe('1.3km');
   });
 });

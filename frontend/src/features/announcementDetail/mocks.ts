@@ -1089,41 +1089,64 @@ export function findMockRecruitUnits(
   };
 }
 
-/** A28 단지 위치. 504 PoC에서 실제로 구한 양산 행복주택 두 단지(시설은 종류별 가장 가까운 곳만). */
+/**
+ * A28 단지 위치. 504 PoC에서 실제로 구한 LH 구리갈매 S1 단지 값이다(시설은 종류별 가까운 3곳까지).
+ * 모집단위 목(구리갈매역세권 A-1블록)과 이름이 맞아 주택 상세에도 지도가 보인다.
+ */
 export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
   return {
     noticeId,
     complexes: [
       {
-        name: '양산 물금LH천년나무',
-        address: '경상남도 양산시 물금읍 청운로 42',
-        latitude: 35.3074,
-        longitude: 128.9919,
-        householdCount: 900,
-        moveInMonth: '2018.06',
+        name: '구리갈매(09,보금4) S1',
+        address: '경기도 구리시 갈매중앙로 25',
+        latitude: 37.6263,
+        longitude: 127.113,
+        householdCount: 481,
+        moveInMonth: '2018년 11월',
         nearby: {
           radiusM: 1000,
           categories: [
-            { code: 'SW8', label: '지하철역', count: 0, places: [] },
+            {
+              code: 'SW8',
+              label: '지하철역',
+              count: 1,
+              places: [
+                { name: '갈매역 경춘선', distanceM: 879, latitude: 37.6341, longitude: 127.1148 },
+              ],
+            },
             {
               code: 'MT1',
               label: '대형마트',
-              count: 4,
+              count: 2,
               places: [
                 {
-                  name: '물금농협하나로마트 본점',
-                  distanceM: 624,
-                  latitude: 35.31,
-                  longitude: 128.9858,
+                  name: 'GS더프레시 구리갈매점',
+                  distanceM: 183,
+                  latitude: 37.6271,
+                  longitude: 127.1148,
+                },
+                {
+                  name: '노브랜드 구리갈매점',
+                  distanceM: 881,
+                  latitude: 37.6331,
+                  longitude: 127.118,
                 },
               ],
             },
             {
               code: 'HP8',
               label: '병원',
-              count: 15,
+              count: 26,
               places: [
-                { name: '서리단내과의원', distanceM: 369, latitude: 35.3088, longitude: 128.9883 },
+                {
+                  name: '서울이나랑치과의원',
+                  distanceM: 80,
+                  latitude: 37.6256,
+                  longitude: 127.1127,
+                },
+                { name: '갈매우리내과의원', distanceM: 116, latitude: 37.626, longitude: 127.1117 },
+                { name: '보드미동물병원', distanceM: 584, latitude: 37.6308, longitude: 127.1164 },
               ],
             },
             {
@@ -1131,80 +1154,28 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
               label: '학교',
               count: 5,
               places: [
-                { name: '물금동아중학교', distanceM: 215, latitude: 35.3088, longitude: 128.9935 },
+                { name: '갈매초등학교', distanceM: 363, latitude: 37.6284, longitude: 127.1161 },
+                { name: '갈매고등학교', distanceM: 419, latitude: 37.6272, longitude: 127.1176 },
+                { name: '갈매중학교', distanceM: 807, latitude: 37.6309, longitude: 127.12 },
               ],
             },
             {
               code: 'PS3',
               label: '어린이집·유치원',
-              count: 28,
+              count: 18,
               places: [
+                { name: '새봄어린이집', distanceM: 2, latitude: 37.6263, longitude: 127.113 },
                 {
-                  name: '시립행복주택어린이집',
-                  distanceM: 76,
-                  latitude: 35.3068,
-                  longitude: 128.9915,
+                  name: '시립 갈매스위첸어린이집',
+                  distanceM: 69,
+                  latitude: 37.6269,
+                  longitude: 127.1127,
                 },
-              ],
-            },
-          ],
-        },
-      },
-      {
-        name: '양산사송 H-1BL 행복주택',
-        address: '경상남도 양산시 동면 내송큰들로 94',
-        latitude: 35.3226,
-        longitude: 129.0705,
-        householdCount: 200,
-        moveInMonth: '2022.10',
-        nearby: {
-          radiusM: 1000,
-          categories: [
-            { code: 'SW8', label: '지하철역', count: 0, places: [] },
-            {
-              code: 'MT1',
-              label: '대형마트',
-              count: 2,
-              places: [
                 {
-                  name: '롯데슈퍼프레시 양산사송점',
-                  distanceM: 223,
-                  latitude: 35.3206,
-                  longitude: 129.0701,
-                },
-              ],
-            },
-            {
-              code: 'HP8',
-              label: '병원',
-              count: 11,
-              places: [
-                {
-                  name: '진소아청소년과의원',
-                  distanceM: 510,
-                  latitude: 35.3185,
-                  longitude: 129.068,
-                },
-              ],
-            },
-            {
-              code: 'SC4',
-              label: '학교',
-              count: 2,
-              places: [
-                { name: '동면초등학교', distanceM: 287, latitude: 35.3207, longitude: 129.0684 },
-              ],
-            },
-            {
-              code: 'PS3',
-              label: '어린이집·유치원',
-              count: 11,
-              places: [
-                {
-                  name: '시립펠리시티라온어린이집',
-                  distanceM: 88,
-                  latitude: 35.3218,
-                  longitude: 129.0702,
+                  name: '사랑나눔어린이집',
+                  distanceM: 180,
+                  latitude: 37.6247,
+                  longitude: 127.1135,
                 },
               ],
             },

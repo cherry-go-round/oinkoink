@@ -18,7 +18,6 @@ import type {
   DepositConversionState,
   EligibilityCondition,
   MissingField,
-  NearbyCategory,
   NoticeFile,
   RankingResponse,
   RentCondition,
@@ -1277,11 +1276,11 @@ export function getConversionChangeText(
     : `기본보다 월 ${formatWon(rentDiff)} 늘었어요`;
 }
 
-/** 단지 생활시설 한 줄(A28). 예: '3곳 · 가장 가까운 곳 246m', 반경 안에 없으면 '없음'. */
-export function getNearbySummaryText(category: NearbyCategory): string {
-  const nearest = category.places[0];
-  if (category.count === 0 || !nearest) {
-    return '없음';
+/** 단지 생활시설 거리(A28). 1km 미만은 m, 이상은 소수 한 자리 km. 예: 624 → '624m', 1000 → '1km' */
+export function formatDistance(meters: number): string {
+  if (meters < 1000) {
+    return `${Math.round(meters)}m`;
   }
-  return `${category.count}곳 · 가장 가까운 곳 ${nearest.distanceM}m`;
+  const km = Math.round(meters / 100) / 10;
+  return `${km}km`;
 }

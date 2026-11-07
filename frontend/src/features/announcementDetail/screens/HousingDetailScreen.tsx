@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,11 +13,16 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { findComplexForUnit, listLocatedComplexes } from '../complexMap';
+import { getComplexSourceText } from '../components/housing/ComplexLocationSection';
+import { ComplexMap } from '../components/housing/ComplexMap';
+import { ComplexNearbyCard } from '../components/housing/ComplexNearbyCard';
 import { DepositConversionCard } from '../components/housing/DepositConversionCard';
 import { HouseTypeCard } from '../components/housing/HouseTypeCard';
 import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
 import { useDepositConversions } from '../hooks/useDepositConversions';
 import { useHousingUnit } from '../hooks/useHousingUnit';
+import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
 import type { DepositConversionDirection, HousingUnitDetail, RentConditionRow } from '../types';
 
@@ -60,8 +65,8 @@ function getSupplyInfoRows(
 }
 
 /**
- * 주택 상세(Figma `396:285`). 대표 이미지 자리 → 이름·지역 → 주택형별 임대 조건 → 보증금 전환 → 공급 정보.
- * 위치 지도·평면도는 1차 범위 밖이라 두지 않는다(11/02 결정). 임대조건 행의 공고문 근거는 A8 `RENT_CONDITION`으로 연다.
+ * 주택 상세(Figma `396:285`). 대표 이미지 자리 → 이름·지역 → 위치·주변 시설 → 주택형별 임대 조건 → 보증금 전환 →
+ * 공급 정보. 위치는 이 모집단위에 맞는 기관 단지(A28)가 하나로 정해질 때만 보인다(-505). 평면도는 데이터가 없어 두지 않는다. 임대조건 행의 공고문 근거는 A8 `RENT_CONDITION`으로 연다.
  */
 export function HousingDetailScreen({
   noticeId,
@@ -70,6 +75,20 @@ export function HousingDetailScreen({
   applicantTypeLabel,
 }: HousingDetailScreenProps) {
   const { data: detail, error, reload } = useHousingUnit(noticeId, recruitUnitId, trackId);
+  // 위치(A28)는 부가 정보라 실패하면 칸만 뺀다. 주택 탭에서 이미 받았으면 다시 부르지 않는다.
+  const complexesRequest = useNoticeComplexes(noticeId);
+  const unitName = detail?.unit?.name ?? null;
+  const unitComplex = useMemo(
+    () =>
+      unitName && complexesRequest.data
+        ? findComplexForUnit(complexesRequest.data.complexes, unitName)
+        : null,
+    [unitName, complexesRequest.data],
+  );
+  const locatedComplexes = useMemo(
+    () => (unitComplex ? listLocatedComplexes([unitComplex]) : []),
+    [unitComplex],
+  );
   // 보증금 전환(A18). 전환 가능한 행이 있을 때만, 임대 조건 표와 따로 부른다(실패해도 표는 보인다).
   const hasConvertibleRow =
     detail?.rentConditions.rows.some((row) => row.conversionAvailable) ?? false;
@@ -151,6 +170,15 @@ export function HousingDetailScreen({
               <Text style={styles.noticeLink}>{`${summary.title} ›`}</Text>
             </Pressable>
           </View>
+
+          {unitComplex ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>위치·주변 시설</Text>
+              {locatedComplexes.length > 0 ? <ComplexMap complexes={locatedComplexes} /> : null}
+              <ComplexNearbyCard complex={unitComplex} />
+              <Text style={styles.sectionSubtitle}>{getComplexSourceText()}</Text>
+            </View>
+          ) : null}
 
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
