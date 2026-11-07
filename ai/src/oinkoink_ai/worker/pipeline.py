@@ -53,7 +53,13 @@ from oinkoink_ai.extract.bundles import (
 )
 from oinkoink_ai.extract.houses import HouseBuild, build_houses, list_house_rents
 from oinkoink_ai.extract.jeonse import ConvertedJeonse, set_jeonse_criteria
-from oinkoink_ai.extract.notice_prep import NoticeMeta, NoticePrep, build_notice_prep
+from oinkoink_ai.extract.notice_prep import (
+    MIN_MISSING_TIERS,
+    NoticeMeta,
+    NoticePrep,
+    build_notice_prep,
+    list_missing_tiers,
+)
 from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction, DocExtraction
 from oinkoink_ai.extract.schedule_pattern import build_schedule_pattern
 from oinkoink_ai.extract.unit_locations import set_unit_locations
@@ -259,6 +265,13 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
 
     meta = NoticeMeta(version_id, source.title, source.posted_on, source.supply_frame)
     prep = build_notice_prep(notice, meta)
+    missing = list_missing_tiers(notice.clauses, prep.apply_tracks)
+    report["missing_tiers"] = missing
+    if len(missing) >= MIN_MISSING_TIERS and not deps.dry_run:
+        # 원문 계층이 경로로 잡히지 않았다. 추출하면 계층별 요건이 한 경로에 AND로 걸려 잘못된
+        # 지원 불가가 공개된다. GMS를 부르기 전에 멈춘다(510, 제목 판정 511 뒤 재처리)
+        logger.warning("%s 경로 붕괴(없는 계층 %s), 추출하지 않음", version_id, missing)
+        return _save_failed(source, documents, ProcessingFailureDetail.EXTRACT_FAILED, report, deps)
     bundles = build_bundles(notice, related, supply_frame=source.supply_frame)
     validate = create_bundle_validator(sources)
     validate_data = create_data_validator(sources)
@@ -657,7 +670,7 @@ def _save_failed(
     report: dict[str, Any],
     deps: PipelineDeps,
 ) -> NoticeRunResult:
-    """공고문을 조항으로 만들지 못했다: 문서만 든 FAILED 차수(공개하지 않음)."""
+    """공고문을 조항으로 만들지 못했거나 경로가 무너졌다: 문서만 든 FAILED 차수(공개하지 않음)."""
     version = _build_version(
         source,
         notice_date=source.posted_on,

@@ -29,6 +29,10 @@ logger = logging.getLogger(__name__)
 
 MAX_PAGES = 5
 MIN_CHARS = 300  # 이보다 짧은 묶음은 바로 뒤 형제 묶음에 합친다
+# 공급구분·계층 아래 항목 제목(①·가.·n-n·(n))은 짧아도 다음 항목 형제에 합치지 않는다(510 793
+# "우선공급 > ③ 고령자"가 "④ 일반"에 붙었다). 유의사항 장의 "가. 청력을 잃은 사람"은 그대로 합친다
+_ITEM_TITLE = re.compile(r"^\s*(?:[①-⑳]|[가-하]\s*\.|\d+\s*-\s*\d+|\(\s*\d+\s*\))")
+_TRACK_PARENT = re.compile(r"우선\s*공급|일반\s*공급|주거\s*약자|계층")
 _FOOTNOTE_TOP = 0.8  # 쪽 아래 이 높이 밑에서 시작하는 *·※ 블록을 그 쪽의 각주로 본다
 
 # 안내 묶음을 조건으로 올리는 금지 문형(P3 ②). 신청·자격에 걸리는 문형만 본다(229).
@@ -55,7 +59,14 @@ _CRITERIA_LINKS = [
     (re.compile(r"총\s*자산|자산\s*가액|자동차\s*가액|자산\s*기준"), re.compile(r"자산기준")),
     (re.compile(r"배점|가점"), re.compile(r"배점")),
 ]
-_DEFINITION = re.compile(r"[‘'\"“]?([가-힣A-Za-z]{2,12})[’'\"”]?\s*(?:이)?란\s")
+# 공통 기준 절에서 뺄 제목: 갱신 할증 장의 "소득기준 초과"·"자산기준 초과"(510 793·992)
+_NOT_CRITERIA_TITLE = re.compile(r"초과|갱신|할증")
+# 용어는 짧게 잡는다. 길게 잡으면 "주택이란"의 용어가 "주택이"가 된다(510: 72개 공고 194묶음)
+_DEFINITION = re.compile(r"[‘'\"“]?([가-힣A-Za-z]{2,12}?)[’'\"”]?\s*(?:이)?란\s")
+# 정의 문장이 이보다 긴 조항에 있으면 붙이지 않는다(510). 재산 항목 표 전체(9천 자)·서식 동의서(3천
+# 자)를 막는다. ※ 주석 여러 줄 조항(SH428 「'해당 세대'란」 약 1천 자)은 붙인다. 표는 더 짧게 자른다
+_DEFINITION_MAX_CHARS = 3000
+_DEFINITION_TABLE_MAX_CHARS = 800
 _DEFINITION_IS = re.compile(
     r"[*＊※·\s]*([가-힣]{2,8}(?:\s?수)?)는\s.{0,40}?(?:포함하여\s*산정|말합니다|을\s*말한다)"
 )
@@ -266,6 +277,7 @@ def build_bundles(
     index = _Index([notice, *related])
     units = _merge_short_units(_list_units(index.list_blocks(notice.document_kind)))
     titles = _index_titles(index, notice.document_kind)
+    title_runs = _index_title_runs(index, notice.document_kind)
     definitions = _list_definitions(index, notice.document_kind)
     bundles = []
     for n, unit in enumerate(units, 1):
@@ -279,7 +291,9 @@ def build_bundles(
             page_indexes=sorted({c.page_index for c in unit.clauses if c.page_index is not None}),
             clause_ids=[c.clause_id for c in unit.clauses],
         )
-        _attach_references(bundle, index, titles, definitions, own_text, notice.document_kind)
+        _attach_references(
+            bundle, index, titles, title_runs, definitions, own_text, notice.document_kind
+        )
         bundles.append(bundle)
     _mark_skips(bundles, titles)
     _promote_schedule_guides(bundles, index)
@@ -550,11 +564,27 @@ def _merge_short_units(units: list[_Unit]) -> list[_Unit]:
         pending = []
         following = units[i + 1] if i + 1 < len(units) else None
         parent = unit.key[:-1]
-        if unit.chars < MIN_CHARS and following and following.key[: len(parent)] == parent:
+        if (
+            unit.chars < MIN_CHARS
+            and following
+            and following.key[: len(parent)] == parent
+            and not _is_sibling_item(unit, following)
+        ):
             pending = unit.clauses
             continue
         merged.append(unit)
     return merged
+
+
+def _is_sibling_item(unit: _Unit, following: _Unit) -> bool:
+    """공급구분·계층 아래 같은 단계의 항목(①·가.·n-n·(n))이다. 경로가 달라 합치면 안 된다."""
+    return (
+        bool(unit.key and following.key)
+        and len(unit.key) == len(following.key)
+        and any(_TRACK_PARENT.search(title) for title in unit.key[:-1])
+        and bool(_ITEM_TITLE.match(unit.key[-1]))
+        and bool(_ITEM_TITLE.match(following.key[-1]))
+    )
 
 
 def _classify(section_path: list[str], own_text: str) -> tuple[ClauseKind, str]:
@@ -589,6 +619,59 @@ def _index_titles(index: _Index, notice_kind: DocumentKind) -> dict[str, list[st
     return titles
 
 
+@dataclass(frozen=True)
+class _TitleRun:
+    """같은 제목 아래 연속한 공고문 블록. 같은 제목이 다시 나오면 다른 구간이다."""
+
+    parent: tuple[str, ...]  # 그 제목 위 경로
+    start: int  # 읽기 순서 위치
+    end: int
+    clause_ids: tuple[str, ...]
+
+
+def _index_title_runs(index: _Index, notice_kind: DocumentKind) -> dict[str, list[_TitleRun]]:
+    """제목 글 → 그 제목 아래 연속 구간들(510). 992는 우선·일반에 같은 「신청가능 소득ㆍ자산기준」이
+    있고, 960·298109는 계층마다 「배점」이 있다. 제목 글로만 묶으면 모두 한 기준이 된다."""
+    open_runs: dict[str, list[str]] = {}
+    started: dict[str, tuple[tuple[str, ...], int]] = {}
+    runs: dict[str, list[_TitleRun]] = {}
+
+    def close(title: str, end: int) -> None:
+        parent, start = started.pop(title)
+        runs.setdefault(title, []).append(
+            _TitleRun(parent, start, end, tuple(open_runs.pop(title)))
+        )
+
+    blocks = index.list_blocks(notice_kind)
+    for position, clause in enumerate(blocks):
+        path = clause.section_path
+        for title in [t for t in open_runs if t not in path]:
+            close(title, position - 1)
+        for depth, title in enumerate(path):
+            if title not in open_runs:
+                open_runs[title] = []
+                started[title] = (tuple(path[:depth]), position)
+            open_runs[title].append(clause.clause_id)
+    for title in list(open_runs):
+        close(title, len(blocks) - 1)
+    return runs
+
+
+def _find_nearest_run(runs: list[_TitleRun], path: list[str], position: int) -> _TitleRun:
+    """묶음과 위 경로가 가장 많이 겹치는 구간, 같으면 읽기 순서로 가장 가까운 구간."""
+
+    def shared(run: _TitleRun) -> int:
+        return next(
+            (i for i, (a, b) in enumerate(zip(run.parent, path, strict=False)) if a != b),
+            min(len(run.parent), len(path)),
+        )
+
+    def distance(run: _TitleRun) -> int:
+        return max(run.start - position, position - run.end, 0)
+
+    return min(runs, key=lambda r: (-shared(r), distance(r)))
+
+
 def _list_definitions(index: _Index, notice_kind: DocumentKind) -> list[tuple[str, str]]:
     """정의 문장: (용어, 출처 조항 id). 재분할 항목에 있으면 항목 id."""
     sources = []
@@ -600,20 +683,27 @@ def _list_definitions(index: _Index, notice_kind: DocumentKind) -> list[tuple[st
         for line in re.split(r"\n|(?=※)|(?=＊)", text):
             for pattern in (_DEFINITION, _DEFINITION_IS):
                 match = pattern.search(line)
-                if match:
+                if match and _is_short_definition_source(text):
                     definitions.append((match.group(1).replace(" ", ""), source_id))
     return definitions
+
+
+def _is_short_definition_source(text: str) -> bool:
+    limit = _DEFINITION_TABLE_MAX_CHARS if "|" in text else _DEFINITION_MAX_CHARS
+    return len(text) <= limit
 
 
 def _attach_references(
     bundle: Bundle,
     index: _Index,
     titles: dict[str, list[str]],
+    title_runs: dict[str, list[_TitleRun]],
     definitions: list[tuple[str, str]],
     own_text: str,
     notice_kind: DocumentKind,
 ) -> None:
     own = set(bundle.clause_ids)
+    positions = {c.clause_id: i for i, c in enumerate(index.list_blocks(notice_kind))}
 
     def add(clause_id: str, reason: str) -> None:
         top = index.clauses[clause_id].parent_clause_id or clause_id
@@ -622,13 +712,21 @@ def _attach_references(
         bundle.attachments.append(Attachment(clause_id, reason))
 
     if bundle.clause_kind == ClauseKind.CONDITION:
+        # 금지 문형으로 올린 안내 절에는 기준 절을 붙이지 않는다(510). 같은 제목이 여러 번 나오면
+        # 경로가 가장 많이 겹치고 가까운 구간 하나만 붙인다(992 우선·일반 기준, 960 계층별 배점)
+        position = positions.get(bundle.clause_ids[0], 0)
         for trigger, heading in _CRITERIA_LINKS:
-            if not trigger.search(own_text):
+            if bundle.kind_basis == "PROHIBITION" or not trigger.search(own_text):
                 continue
-            for title, ids in titles.items():
-                if heading.search(_normalize_title(title)) and not own & set(ids):
-                    for cid in ids:
-                        add(cid, f"공통 기준 절「{title}」")
+            for title, runs in title_runs.items():
+                name = _normalize_title(title)
+                if not heading.search(name) or _NOT_CRITERIA_TITLE.search(name):
+                    continue
+                run = _find_nearest_run(runs, bundle.section_path, position)
+                if own & set(run.clause_ids):
+                    continue
+                for cid in run.clause_ids:
+                    add(cid, f"공통 기준 절「{title}」")
         flat = re.sub(r"\s+", "", own_text)
         for term, source_id in definitions:
             if term in flat:

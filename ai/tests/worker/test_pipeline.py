@@ -30,6 +30,7 @@ from oinkoink_ai.schema.codes import (
     SupplyFrame,
 )
 from oinkoink_ai.store.object_store import MemoryObjectStore
+from oinkoink_ai.worker import pipeline
 from oinkoink_ai.worker.llm_cache import SERVER_CACHE_PREFIX, CachedLLM
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
@@ -423,6 +424,18 @@ def test_dry_run_stops_after_bundles_without_gms() -> None:
     bundles = run.report["bundles"]
     assert bundles and all(b["text"] and b["chars"] == len(b["text"]) for b in bundles)
     assert run.report["tracks"] and run.report["documents"][0]["pages"]
+
+
+def test_collapsed_tracks_fail_before_gms(monkeypatch) -> None:
+    """510: 원문 계층이 경로로 잡히지 않으면 GMS를 부르지 않고 FAILED 차수(공개 안 함)로 둔다."""
+    monkeypatch.setattr(pipeline, "list_missing_tiers", lambda *_: ["ELDERLY", "YOUTH"])
+    llm = _FailsAt(_ReplayByBundle(), fail_at=1)
+    saved = []
+    run = run_notice(_source(), _deps(llm=llm, save=saved.append))
+
+    assert llm.calls == 0 and saved == [run.result]
+    assert run.result.notice_version[0].processing_status == ProcessingStatus.FAILED
+    assert run.reason == "EXTRACT_FAILED" and run.report["missing_tiers"] == ["ELDERLY", "YOUTH"]
 
 
 class _FailsAt:
