@@ -125,7 +125,8 @@ export function findComplexForUnit(
 
 /**
  * 지도 HTML. 단지는 집 아이콘이 든 남색 이름표 핀, 생활시설은 종류 아이콘이 든 색 원, 반경은 옅은 원이다.
- * 단지와 시설이 다 보이게 범위를 맞춘다(시설이 없으면 반경 원). `kakaoMapKey`가 있으면 카카오 지도, 없으면 OSM이다.
+ * 단지와 시설이 다 보이게 범위를 맞춘다(시설이 없으면 반경 원). 단지가 멀리 떨어져 크게 축소되면 시설은 숨기고,
+ * 확대하면 다시 보인다. `kakaoMapKey`가 있으면 카카오 지도, 없으면 OSM이다.
  * `</script>`가 데이터에 섞여도 스크립트가 끊기지 않게 `<`를 바꿔 넣는다.
  */
 export function getComplexMapHtml(
@@ -139,6 +140,9 @@ export function getComplexMapHtml(
   var complexes = ${data};
   var placeColors = ${placeColors};
   var iconPaths = ${iconPaths};
+  // 이보다 멀리 보면 시설을 숨긴다. 카카오 레벨 6·OSM 줌 13 ≈ 한 화면에 구 하나 정도
+  var FAR_KAKAO_LEVEL = 6;
+  var FAR_OSM_ZOOM = 13;
   function icon(code, color) {
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
@@ -196,7 +200,8 @@ const MAP_HEAD = `<meta charset="utf-8">
 <style>
   html, body, #map { margin: 0; height: 100%; background: ${colors.bgSubtle}; }
   body { font: 600 12px/18px -apple-system, 'Pretendard', 'Apple SD Gothic Neo', sans-serif; }
-  .complex-pin { position: relative; display: flex; align-items: center; gap: 6px;
+  /* Leaflet은 마커를 폭 0인 상자에 넣어서, 이름표 폭을 글자 길이로 고정한다 */
+  .complex-pin { position: relative; display: flex; width: max-content; align-items: center; gap: 6px;
     transform: translate(-50%, calc(-100% - 9px)); padding: 3px 12px 3px 3px; border-radius: 999px;
     background: ${colors.textAccent}; color: ${colors.textInverse}; white-space: nowrap;
     border: 2px solid ${colors.surface}; box-shadow: 0 4px 12px rgba(25, 36, 77, 0.28); }
@@ -210,9 +215,12 @@ const MAP_HEAD = `<meta charset="utf-8">
     transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22); cursor: pointer; }
   .place-dot svg { width: 11px; height: 11px; }
   .place-label { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+    width: max-content;
     padding: 3px 8px; border-radius: 8px; background: ${colors.surface}; color: ${colors.textPrimary};
     white-space: nowrap; box-shadow: 0 2px 8px rgba(15, 23, 41, 0.16); }
   .place-dot:hover .place-label, .place-dot.open .place-label { display: block; }
+  /* 멀리 볼 때(단지 여러 곳이 멀리 떨어져 크게 축소됨)는 시설을 숨기고 단지 핀만 보인다 */
+  body.far .place-dot { display: none; }
 </style>`;
 
 function getKakaoMapHtml(script: string, kakaoMapKey: string): string {
@@ -252,9 +260,14 @@ ${MAP_HEAD}
         map.setBounds(bounds, 32, 16, 16, 16);
       }
     }
+    function updateFar() {
+      document.body.classList.toggle('far', map.getLevel() > FAR_KAKAO_LEVEL);
+    }
+    kakao.maps.event.addListener(map, 'zoom_changed', updateFar);
     fit();
     setTimeout(fit, 300);
     window.addEventListener('resize', fit);
+    updateFar();
   });
 </script>
 </body>
@@ -301,9 +314,14 @@ ${MAP_HEAD}
       map.fitBounds(bounds, { paddingTopLeft: [16, 32], paddingBottomRight: [16, 16] });
     }
   }
+  function updateFar() {
+    document.body.classList.toggle('far', map.getZoom() < FAR_OSM_ZOOM);
+  }
+  map.on('zoomend', updateFar);
   fit();
   setTimeout(fit, 300);
   window.addEventListener('resize', fit);
+  updateFar();
 </script>
 </body>
 </html>`;
