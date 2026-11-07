@@ -1,0 +1,44 @@
+import { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+
+import { colors } from '@/theme/colors';
+import { radius } from '@/theme/spacing';
+
+import { getComplexMapHtml, type LocatedComplex } from '../../complexMap';
+
+export interface ComplexMapProps {
+  complexes: LocatedComplex[];
+}
+
+// OSM 타일 서버는 출처(Referer)가 없는 요청을 막을 수 있어 앱 주소를 기준 주소로 준다.
+const MAP_BASE_URL = 'https://oinkoink.kr/';
+
+/** 단지 지도(앱). WebView 안의 Leaflet이 OSM 타일에 단지와 생활시설을 그린다. 보기만 한다. */
+export function ComplexMap({ complexes }: ComplexMapProps) {
+  const html = useMemo(() => getComplexMapHtml(complexes), [complexes]);
+  return (
+    <View style={styles.frame}>
+      <WebView
+        originWhitelist={['*']}
+        source={{ html, baseUrl: MAP_BASE_URL }}
+        style={styles.map}
+        nestedScrollEnabled
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: {
+    height: 220,
+    borderRadius: radius[12],
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  map: {
+    flex: 1,
+    backgroundColor: colors.bgSubtle,
+  },
+});

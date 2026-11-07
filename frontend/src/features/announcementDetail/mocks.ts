@@ -15,6 +15,7 @@ import type {
   FileAccessResponse,
   LinkAction,
   NoticeDocumentPreview,
+  NoticeComplexesResponse,
   NoticeFilesResponse,
   NoticeSummaryResponse,
   PointsItem,
@@ -1085,6 +1086,132 @@ export function findMockRecruitUnits(
     trackId,
     totalUnitCount: 4,
     units: trackId === NO_UNIT_TRACK_ID ? [] : RECRUIT_UNITS,
+  };
+}
+
+/** A28 단지 위치. 504 PoC에서 실제로 구한 양산 행복주택 두 단지(시설은 종류별 가장 가까운 곳만). */
+export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
+  return {
+    noticeId,
+    complexes: [
+      {
+        name: '양산 물금LH천년나무',
+        address: '경상남도 양산시 물금읍 청운로 42',
+        latitude: 35.3074,
+        longitude: 128.9919,
+        householdCount: 900,
+        moveInMonth: '2018.06',
+        nearby: {
+          radiusM: 1000,
+          categories: [
+            { code: 'SW8', label: '지하철역', count: 0, places: [] },
+            {
+              code: 'MT1',
+              label: '대형마트',
+              count: 4,
+              places: [
+                {
+                  name: '물금농협하나로마트 본점',
+                  distanceM: 624,
+                  latitude: 35.31,
+                  longitude: 128.9858,
+                },
+              ],
+            },
+            {
+              code: 'HP8',
+              label: '병원',
+              count: 15,
+              places: [
+                { name: '서리단내과의원', distanceM: 369, latitude: 35.3088, longitude: 128.9883 },
+              ],
+            },
+            {
+              code: 'SC4',
+              label: '학교',
+              count: 5,
+              places: [
+                { name: '물금동아중학교', distanceM: 215, latitude: 35.3088, longitude: 128.9935 },
+              ],
+            },
+            {
+              code: 'PS3',
+              label: '어린이집·유치원',
+              count: 28,
+              places: [
+                {
+                  name: '시립행복주택어린이집',
+                  distanceM: 76,
+                  latitude: 35.3068,
+                  longitude: 128.9915,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        name: '양산사송 H-1BL 행복주택',
+        address: '경상남도 양산시 동면 내송큰들로 94',
+        latitude: 35.3226,
+        longitude: 129.0705,
+        householdCount: 200,
+        moveInMonth: '2022.10',
+        nearby: {
+          radiusM: 1000,
+          categories: [
+            { code: 'SW8', label: '지하철역', count: 0, places: [] },
+            {
+              code: 'MT1',
+              label: '대형마트',
+              count: 2,
+              places: [
+                {
+                  name: '롯데슈퍼프레시 양산사송점',
+                  distanceM: 223,
+                  latitude: 35.3206,
+                  longitude: 129.0701,
+                },
+              ],
+            },
+            {
+              code: 'HP8',
+              label: '병원',
+              count: 11,
+              places: [
+                {
+                  name: '진소아청소년과의원',
+                  distanceM: 510,
+                  latitude: 35.3185,
+                  longitude: 129.068,
+                },
+              ],
+            },
+            {
+              code: 'SC4',
+              label: '학교',
+              count: 2,
+              places: [
+                { name: '동면초등학교', distanceM: 287, latitude: 35.3207, longitude: 129.0684 },
+              ],
+            },
+            {
+              code: 'PS3',
+              label: '어린이집·유치원',
+              count: 11,
+              places: [
+                {
+                  name: '시립펠리시티라온어린이집',
+                  distanceM: 88,
+                  latitude: 35.3218,
+                  longitude: 129.0702,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
   };
 }
 

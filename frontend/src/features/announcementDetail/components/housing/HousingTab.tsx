@@ -4,7 +4,8 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import type { RecruitUnit, RecruitUnitsResponse } from '../../types';
+import type { NoticeComplex, RecruitUnit, RecruitUnitsResponse } from '../../types';
+import { ComplexLocationSection } from './ComplexLocationSection';
 import { HousingUnitCard } from './HousingUnitCard';
 
 interface HousingTabProps {
@@ -12,6 +13,8 @@ interface HousingTabProps {
   /** 기준이 되는 신청 유형 이름. 예: '청년'. 모르면 null */
   applicantTypeLabel: string | null;
   onUnitPress: (recruitUnitId: string) => void;
+  /** A28 단지 위치. 단지 목록이 없거나 아직 못 받았으면 빈 배열 */
+  complexes: NoticeComplex[];
 }
 
 interface UnitGroup {
@@ -37,9 +40,10 @@ function groupByRecruitGroup(units: RecruitUnit[]): UnitGroup[] {
 
 /**
  * 주택 탭(Figma `385:167`·`391:450`, A15). 보는 신청 유형에 배정된 주택(모집단위) 목록.
- * 모집 구분(예: 재공급)이 있으면 구분별 소제목 아래에 묶는다. 지도 보기는 1차 범위 밖이라 목록만 보여 준다(11/02 결정).
+ * 모집 구분(예: 재공급)이 있으면 구분별 소제목 아래에 묶는다. 기관이 단지 위치를 주는 공고는 목록 위에
+ * 단지 지도와 생활시설을 보여 준다(A28, -505).
  */
-export function HousingTab({ list, applicantTypeLabel, onUnitPress }: HousingTabProps) {
+export function HousingTab({ list, applicantTypeLabel, onUnitPress, complexes }: HousingTabProps) {
   const basisText = `전체 ${list.totalUnitCount}곳 중 ${applicantTypeLabel ?? '전체'} 기준`;
   const groups = groupByRecruitGroup(list.units);
   const hasGroupNames = groups.some((group) => group.name !== null);
@@ -50,6 +54,7 @@ export function HousingTab({ list, applicantTypeLabel, onUnitPress }: HousingTab
         <Text style={styles.title}>{`내가 신청할 수 있는 주택 ${list.units.length}곳`}</Text>
         <Text style={styles.basis}>{basisText}</Text>
       </View>
+      <ComplexLocationSection complexes={complexes} />
       {list.units.length === 0 ? (
         <Text style={styles.empty}>현재 선택한 신청 유형에 배정된 주택이 없어요.</Text>
       ) : (
