@@ -3734,6 +3734,32 @@
       "subject": "SPOUSE"
     },
     {
+      "key": "spouse_residence_sido",
+      "name": "배우자 거주 시·도",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SPOUSE",
+      "derived_from": {
+        "inputs": [
+          "spouse_residence_sigungu"
+        ],
+        "formula": "배우자 거주 시·군·구의 시·도 부분(「강원특별자치도 정선군」 → 「강원특별자치도」)"
+      }
+    },
+    {
+      "key": "spouse_workplace_sido",
+      "name": "배우자 근무지 시·도",
+      "category": "DERIVED",
+      "section": "5-1",
+      "subject": "SPOUSE",
+      "derived_from": {
+        "inputs": [
+          "spouse_workplace_sigungu"
+        ],
+        "formula": "배우자 근무지 시·군·구의 시·도 부분(「강원특별자치도 정선군」 → 「강원특별자치도」)"
+      }
+    },
+    {
       "key": "has_dual_income",
       "category": "DERIVED",
       "section": "5-1",

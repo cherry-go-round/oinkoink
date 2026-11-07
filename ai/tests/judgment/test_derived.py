@@ -69,7 +69,7 @@ def run(expr: dict, ctx: JudgmentContext):
 
 
 def test_every_derived_column_is_decided() -> None:
-    """카탈로그 계산 칼럼 38개가 계산·세대범위·재료 없음 중 하나로 빠짐없이 정해져 있다."""
+    """카탈로그 계산 칼럼 40개가 계산·세대범위·재료 없음 중 하나로 빠짐없이 정해져 있다(501 +2)."""
     catalog = get_column_catalog()
     derived = {
         c.key
@@ -77,7 +77,7 @@ def test_every_derived_column_is_decided() -> None:
         if c.category in (Category.DERIVED, Category.WORKPLACE_DERIVED)
     }
     decided = COMPUTED_COLUMNS | HOUSEHOLD_TOTAL_COLUMNS | NO_MATERIAL_COLUMNS
-    assert decided == derived and len(derived) == 38
+    assert decided == derived and len(derived) == 40
     assert len(HOUSEHOLD_TOTAL_COLUMNS) == 8
     assert not COMPUTED_COLUMNS & NO_MATERIAL_COLUMNS
 
@@ -223,6 +223,16 @@ def test_workplace_region() -> None:
 
 def _child(birth: str, **facts: Any) -> dict:
     return {"member_id": "c1", "relation": "CHILD", "facts": {"birth_date": birth} | facts}
+
+
+def test_spouse_sido_comes_from_sigungu() -> None:
+    """배우자는 시·도를 묻지 않는다. 시·군·구 값의 앞부분이 시·도다(501 정선 신혼부부 2순위)."""
+    facts = {"spouse_residence_sigungu": "강원특별자치도 정선군"}
+
+    assert read("spouse_residence_sido", facts) == Known("강원특별자치도")
+    assert isinstance(read("spouse_workplace_sido", unknown=("spouse_workplace_sigungu",)), Unknown)
+    rank2 = {"in": {"user": "spouse_residence_sido"}, "set": ["강원특별자치도"]}
+    assert run(rank2, context(facts)).result == "MET"
 
 
 def test_is_fetus_comes_from_birth_date() -> None:

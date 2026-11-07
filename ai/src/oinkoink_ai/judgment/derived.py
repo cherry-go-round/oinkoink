@@ -227,6 +227,15 @@ def _is_in_unit(sido: Any, sigungu: Any, unit_sido: str | None, unit_sigungu: st
     return str(sigungu) == unit_sigungu or str(sigungu).endswith(f" {unit_sigungu}")
 
 
+def _compute_sido_of(ctx: JudgmentContext, sigungu_key: str) -> Value:
+    """시·군·구 값(「강원특별자치도 정선군」)의 시·도 부분. 배우자는 시·도 칸을 묻지 않는다(501)."""
+    sigungu = _read(ctx, sigungu_key)
+    if not isinstance(sigungu, Known):
+        return sigungu
+    sido = str(sigungu.value).strip().split(" ", 1)[0]
+    return Known(sido) if sido else Unjudgeable("NO_EVIDENCE")
+
+
 _COMPUTE: dict[str, Callable[[JudgmentContext], Value]] = {
     "has_dual_income": _compute_has_dual_income,
     "household_size": _compute_household_size,
@@ -253,6 +262,8 @@ _COMPUTE: dict[str, Callable[[JudgmentContext], Value]] = {
     "is_living_alone": _compute_living_alone,
     "spouse_registered_separately": _compute_spouse_separate,
     "workplace_in_housing_region": _compute_workplace_in_region,
+    "spouse_residence_sido": lambda ctx: _compute_sido_of(ctx, "spouse_residence_sigungu"),
+    "spouse_workplace_sido": lambda ctx: _compute_sido_of(ctx, "spouse_workplace_sigungu"),
 }
 # 세대원 칸 `is_fetus`는 `context.py`가 행마다 계산한다
 COMPUTED_COLUMNS = frozenset(_COMPUTE) | {"children[].is_fetus"}
