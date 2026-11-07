@@ -9,6 +9,7 @@ import httpx2
 import pytest
 
 from oinkoink_ai.collect import GHCollector, GHNoticeClient, collect_notices
+from oinkoink_ai.collect.base import recheck_notice
 from oinkoink_ai.collect.gh import decide_attachment_use, parse_attachments
 from oinkoink_ai.collect.models import AttachmentUse, ListedNotice
 from oinkoink_ai.core.errors import ExternalServiceError
@@ -443,3 +444,25 @@ def test_retries_server_error_but_not_not_found(make_settings) -> None:
 )
 def test_decide_attachment_use(name: str, expected) -> None:
     assert decide_attachment_use(name) == expected
+
+
+def _recheck_685(make_settings, fake_gh: FakeGH, known: set[str]):
+    with _client(make_settings, fake_gh) as client:
+        return recheck_notice(
+            GHCollector(client), MemoryObjectStore(), _listed("685", "05", "장기전세"),
+            frozenset(known), [], download=False,
+        )  # fmt: skip
+
+
+def test_recheck_compares_attachment_urls_with_update_time(make_settings, fake_gh) -> None:
+    """GH는 같은 글에 정정 파일을 더한다(685: 다른 첨부는 v=20250203…, 하나만 v=20250210…, 366)."""
+    with _client(make_settings, fake_gh) as client:
+        detail = GHCollector(client).fetch_detail(_listed("685", "05", "장기전세"))
+    urls = {ref.source_url: ref.source_label for ref in detail.attachments}
+    assert all("&v=" in url for url in urls)
+    later = [url for url in urls if url.endswith("v=20250210141218")]
+    assert len(later) == 1
+
+    assert not _recheck_685(make_settings, fake_gh, set(urls)).changed
+    before_fix = _recheck_685(make_settings, fake_gh, set(urls) - set(later))
+    assert before_fix.changed and before_fix.changed_labels == (urls[later[0]],)

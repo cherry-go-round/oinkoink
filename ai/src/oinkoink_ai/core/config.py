@@ -114,6 +114,8 @@ class Settings(BaseSettings):
     batch_collect_days: int = 14
     batch_max_notices: int = 5
     batch_credit_limit: int = 100_000
+    # 기관당 다시 볼 저장 공고 수(GH, 상세만 받아 첨부를 비교, 크레딧 없음, 366)
+    batch_recheck_limit: int = 20
 
     log_level: str = "INFO"
 
