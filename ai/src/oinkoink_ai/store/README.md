@@ -15,7 +15,7 @@
 | `db.py` | PostgreSQL 연결(`open_connection`, psycopg). `POSTGRES_*` 설정을 읽고 연결 상한을 2초로 두며(`POSTGRES_CONNECT_TIMEOUT_SECONDS`, 450) `search_path`를 `housing`으로 둔다 |
 | `rows.py` | `ExtractionResult` ↔ 테이블 행 변환. DB 없이 도는 순수 함수(`build_result_rows`, `build_extraction_result`). 객체 ↔ 테이블 칸 대응표(`OBJECT_SPECS`)가 여기 있다 |
 | `notice_store.py` | 공고 버전 1개 × 차수 1개 저장(`save_notice_revision`)과 되읽기(`get_extraction_result`) |
-| `bundle_store.py` | 판정 API용 공고 한 버전 번들 읽기(`find_notice_bundle`, 276). 공개된 현재 차수 + 매핑표 `judgment_enabled`. 읽기만 한다 |
+| `bundle_store.py` | 판정 API용 공고 한 버전 번들 읽기(`find_notice_bundle`, 276). 공개된 현재 차수 + 매핑표 `judgment_enabled`. 읽기만 한다. 판정용으로 조항·문서를 빼고 읽고, 옛 칸 이름을 한 번 바꿔 추출 결과 캐시(`ExtractionCache`)에 담는다(364). 캐시 키는 공고 버전 행 md5·공고의 현재 버전·차수 공개 시각이라 재저장·새 차수 공개 뒤에는 새로 읽는다. 판정 개방·공개 여부는 요청마다 읽는다 |
 | `jobs.py` | 배치 작업 넣기·가져가기·끝내기(`create_batch_job`, `start_next_batch_job`, `finish_batch_job`), 배치 API 접수(`create_batch_job_if_idle`: 같은 slot_key는 기존 행, 진행 중 배치가 있으면 `BatchJobBusyError`). 실행 흐름은 `worker/batch.py`(294) |
 | `collect_store.py` | 수집시도 한 건 더하기(`append_collect_attempt`), 공급 유형 매핑 읽기(`list_supply_type_mappings`), 이미 저장한 게시글 id(`list_saved_source_notice_ids`). 수집 흐름은 `collect/`(279), 배치 흐름은 `worker/batch.py`(294) |
 
@@ -61,4 +61,4 @@
 
 - `tests/store/test_rows.py`: DB 없이 샘플 4개를 행으로 바꿨다가 되돌려 원본과 같은지 본다. payload에 컬럼 칸이 섞이지 않는지도 본다.
 - `tests/store/test_notice_store_db.py`(`-m db`): 실제 PostgreSQL에 마이그레이션을 올리고 저장·되읽기·재추출·정정·실패 롤백·배치·수집시도를 본다. `TEST_DATABASE_URL`이 없으면 건너뛴다. 실행 방법은 파일 머리말에 있다.
-- `tests/store/test_bundle_store_db.py`(`-m db`): 판정 DB 로더. 없는 버전·매핑 없음·판정 미개방·미공개·현재 공개 차수·모르는 스키마 버전을 본다. DB 픽스처(`database_url`·`conn`)는 `tests/conftest.py`에 있다.
+- `tests/store/test_bundle_store_db.py`(`-m db`): 판정 DB 로더. 없는 버전·매핑 없음·판정 미개방·미공개·현재 공개 차수·모르는 스키마 버전, 판정용 읽기와 캐시(364)를 본다. DB 픽스처(`database_url`·`conn`)는 `tests/conftest.py`에 있다.

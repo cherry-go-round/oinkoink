@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
 from oinkoink_ai.schema import ExtractionResult
 
 
@@ -26,6 +27,8 @@ class NoticeHead:
 @dataclass(frozen=True)
 class NoticeBundle:
     """`extraction`은 아는 스키마 버전일 때만 채운다. 판정 미지원·규칙 미공개면 비워도 된다.
+    옛 칸 이름 규칙은 `replace_legacy_rule_fields`로 바꾼 뒤 넣는다(`create`가 바꾼다). 판정마다
+    추출 결과 전체를 다시 훑지 않게 번들을 만들 때 한 번만 바꾼다(-364).
 
     `judgment_enabled`(매핑표)와 `has_published_revision`(공개된 규칙 차수)은 0단계 걸러내기가
     읽는다(-273). 최종 판단은 Python이 하고, Java(-236)는 재사용 판단에만 읽는다.
@@ -51,4 +54,5 @@ class NoticeBundle:
             schema_version=notice_version.schema_version,
             apply_track_ids=tuple(t.apply_track_id for t in extraction.apply_track),
         )
-        return cls(head, extraction, judgment_enabled, has_published_revision)
+        converted = replace_legacy_rule_fields(extraction)
+        return cls(head, converted, judgment_enabled, has_published_revision)
