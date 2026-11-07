@@ -424,3 +424,155 @@ def test_short_item_does_not_merge_into_next_item(make_clause, make_document) ->
         ["C-aaaaaaaa-0002"],
         ["C-aaaaaaaa-0003", "C-aaaaaaaa-0004"],
     ]
+
+
+# ---- 512 안내·서식 묶음, 금지 문형 발췌, 참조, 일정·서류 ----
+
+_FILLER = "가" * 400
+
+
+@pytest.mark.parametrize(
+    ("path", "kind"),
+    [
+        (["4. 신청자격", "■ 소득·자산 산정방법"], ClauseKind.GUIDE),
+        (["12. 사회보장정보시스템 제공 소득 ・ 자산 항목 설명 및 자료 출처"], ClauseKind.GUIDE),
+        (["5. 공급일정 및 세부절차", "■ 금융자산 조회 안내"], ClauseKind.GUIDE),
+        (["13. 문의처", "[ 별지 5] 기타 자산 · 부채 보유사실 확인서"], ClauseKind.GUIDE),
+        # 무주택 예외가 든 산정 기준일, 산정방법 장 아래 기준표, 서류 목록은 그대로다
+        (["[주택 및 분양권등]", "■ 무주택(분양권 등 포함)기간 산정 기준일"], ClauseKind.CONDITION),
+        (["자산보유기준 및 산정방법", "■ 자산보유기준"], ClauseKind.CONDITION),
+        (["6. 신청서류", "■ 신청자격 확인서류"], ClauseKind.CONDITION),
+    ],
+)
+def test_guide_titles_are_not_condition(make_clause, make_document, path, kind) -> None:
+    bundle = build_bundles(make_document([make_clause("C-aaaaaaaa-0001", _FILLER, path)]))[0]
+
+    assert bundle.clause_kind == kind
+
+
+def test_spaced_form_title_is_not_lifted_by_prohibition(make_clause, make_document) -> None:
+    """띄어 쓴 서식 제목(「확 약 서」)은 금지 문형이 있어도 조건으로 올리지 않는다(512 김제)."""
+    text = "중복 신청하는 경우 전부 무효 처리됨을 확인합니다. " + _FILLER
+    clauses = [make_clause("C-aaaaaaaa-0001", text, ["17. 기타", "확 약 서"])]
+
+    assert build_bundles(make_document(clauses))[0].clause_kind == ClauseKind.GUIDE
+
+
+def test_short_rule_does_not_merge_into_guide_title(make_clause, make_document) -> None:
+    """962: 짧은 「불법전대자 입주자격 제한」이 「산정방법」 묶음에 합쳐져 조건으로 남았다."""
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001",
+            "불법전대로 적발된 후 4년이 지나지 않은 사람은 입주자격이 없습니다.",
+            ["4. 신청자격", "■ 불법전대자 입주자격 제한"],
+        ),
+        make_clause("C-aaaaaaaa-0002", _FILLER, ["4. 신청자격", "■ 소득․자산 산정방법"]),
+    ]
+    bundles = build_bundles(make_document(clauses))
+
+    assert [(b.clause_ids, b.clause_kind) for b in bundles] == [
+        (["C-aaaaaaaa-0001"], ClauseKind.CONDITION),
+        (["C-aaaaaaaa-0002"], ClauseKind.GUIDE),
+    ]
+
+
+def test_prohibition_bundle_sends_only_hit_sentences(make_clause, make_document) -> None:
+    text = (
+        "주택소유 판정은 규칙에 따릅니다. 인터넷 신청방법을 확인하시기 바랍니다. "
+        "중복 신청하는 경우 전부 무효처리 합니다. 배우자 세대분리는 입주가 불가합니다. "
+        "주차는 세대당 1대입니다.\n• 관리비는 별도로 냅니다. " + "기타 안내입니다. " * 30
+    )
+    bundle = build_bundles(
+        make_document([make_clause("C-aaaaaaaa-0001", text, ["11. 공통 유의사항"])])
+    )[0]
+
+    assert bundle.kind_basis == "PROHIBITION"
+    assert "[C-aaaaaaaa-0001 · 1쪽] 인터넷 신청방법을" in bundle.text
+    assert "무효처리 합니다. 배우자 세대분리는" in bundle.text
+    assert "주택소유 판정" not in bundle.text and "관리비" not in bundle.text
+    assert bundle.chars < 400
+
+
+def test_untitled_notice_head_is_not_excerpted(make_clause, make_document) -> None:
+    """김제 공고 머리: "60세 이상 신청 접수 가능"이 여기에만 있다(512 실제 호출에서 빠졌다)."""
+    text = "60세 이상 신청 접수 가능합니다. 중복 신청하는 경우 전부 무효처리 합니다. " + _FILLER
+    bundle = build_bundles(make_document([make_clause("C-aaaaaaaa-0001", text, [])]))[0]
+
+    assert bundle.kind_basis == "PROHIBITION"
+    assert "60세 이상" in bundle.text and _FILLER in bundle.text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "｢공공주택특별법 시행규칙｣ 별표5에 따른 장애인",  # 반각 괄호(512 LH 916)
+        "「주택공급에 관한 규칙」 별표5의2, 별표6의4에 따른 가점",  # 이어 적은 법령 별표
+        "목차 ⋯ 3\n<별표1> 주택소유여부 판정기준 ……… 52",  # 목차 줄
+        "| [ 붙임 4] 거주 예정 근로자 명단 |",  # 표 칸의 자기 제목(GH 811)
+        "첨부된 Q&A를 참고하시기 바랍니다.",  # 번호 없는 Q&A
+    ],
+)
+def test_512_false_refs_are_not_refs(make_clause, make_document, text: str) -> None:
+    clauses = [make_clause("C-aaaaaaaa-0001", text + " " + _FILLER, ["■ 자격"])]
+
+    assert not build_bundles(make_document(clauses))[0].unresolved_refs
+
+
+def test_appendix_mark_block_resolves_by_page(make_clause, make_document) -> None:
+    """제목으로 안 잡힌 「[별표 2]」 표시가 있는 쪽을 붙인다. 붙임 서식은 찾기만 한다."""
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001", "주택소유는 [별표 2] 참고. 각서(붙임 3) 제출. " + _FILLER, ["■ 자격"]
+        ),
+        make_clause("C-aaaaaaaa-0002", "| 구분 | 판정 |", ["14. 기타"], page_index=5),
+        make_clause("C-aaaaaaaa-0003", "[별표 2] 주택소유 판정기준", ["14. 기타"], page_index=5),
+        make_clause("C-aaaaaaaa-0004", "붙임 3 각서", ["14. 기타"], page_index=6),
+        make_clause("C-aaaaaaaa-0005", "본인은 위 내용을 확인합니다.", ["14. 기타"], page_index=6),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert [a.clause_id for a in bundle.attachments] == ["C-aaaaaaaa-0002", "C-aaaaaaaa-0003"]
+    assert not bundle.unresolved_refs
+
+
+def test_page_range_ref_attaches_short_range_only(make_clause, make_document) -> None:
+    pages = [
+        make_clause(f"C-aaaaaaaa-{n:04d}", f"{n}쪽 본문", ["9. 기준"], page_index=n).model_copy(
+            update={"printed_page": str(n)}
+        )
+        for n in range(20, 30)
+    ]
+    ask = make_clause("C-aaaaaaaa-0001", "공고문 25~27쪽과 20~29쪽 참고. " + _FILLER, ["■ 자격"])
+    bundle = build_bundles(make_document([ask, *pages]))[0]
+
+    attached = [a.clause_id for a in bundle.attachments]
+    assert attached == ["C-aaaaaaaa-0025", "C-aaaaaaaa-0026", "C-aaaaaaaa-0027", "C-aaaaaaaa-0029"]
+
+
+def test_rank_schedules_under_schedule_chapter_make_one_data_bundle(
+    make_clause, make_document
+) -> None:
+    """SH 303557: 순위별 묶음이 조건이라 일정이 안 뽑혔다. 3순위 묶음엔 날짜가 없다."""
+    chapter = "01 | 공급 일정"
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001", "05.15 10:00 접수 " + _FILLER, [chapter, "□ 일반공급 2순위"]
+        ),
+        make_clause("C-aaaaaaaa-0002", "인터넷 청약 " + _FILLER, [chapter, "□ 일반공급 3순위"]),
+        make_clause(
+            "C-aaaaaaaa-0003", "05.18 10:00 접수 " + _FILLER, [chapter, "□ 일반공급 4순위"]
+        ),
+    ]
+    schedules = [b for b in build_bundles(make_document(clauses)) if b.bundle_id.startswith("SCH-")]
+
+    assert [(b.bundle_id, b.section_path, b.clause_ids) for b in schedules] == [
+        ("SCH-B01", [chapter], ["C-aaaaaaaa-0001", "C-aaaaaaaa-0002", "C-aaaaaaaa-0003"])
+    ]
+
+
+def test_basic_documents_table_makes_doc_bundle(make_clause, make_document) -> None:
+    """GH 780 「■ 기본서류」 표(512)."""
+    text = "신분증, 주민등록표등본, 가족관계증명서, 혼인관계증명서를 제출합니다. " + _FILLER
+    clauses = [make_clause("C-aaaaaaaa-0001", text, ["8. 제출서류 안내", "■ 기본서류"])]
+
+    assert "DOC-B01" in {b.bundle_id for b in build_bundles(make_document(clauses))}

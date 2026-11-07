@@ -280,7 +280,10 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     validate_docs = create_doc_validator(sources)
     index = ClauseIndex(sources)
     track_lines = [f"{t.natural_key}: {t.source_label}" for t in prep.apply_tracks]
-    credit_limit = deps.find_credit_limit(sum(r.page_count or 0 for _, r in parsed))
+    # 주택목록 PDF는 주택을 읽지 못해(514) 크레딧 상한 쪽수에 넣지 않는다(512: SH 299476 38쪽)
+    credit_limit = deps.find_credit_limit(
+        sum(r.page_count or 0 for d, r in parsed if d.document_kind != DocumentKind.HOUSE_LIST)
+    )
     report["credit_limit"] = credit_limit
     if deps.dry_run:
         report["tracks"] = track_lines
