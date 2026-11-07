@@ -317,3 +317,135 @@ def test_clause_kind_from_section_words() -> None:
     assert classify_clause_kind([]) == ClauseKind.GUIDE
     # 둘 다 있으면 조건 쪽(보수적)
     assert classify_clause_kind(["임대조건", "순위별 자격"]) == ClauseKind.CONDITION
+
+
+def test_bare_number_bar_and_roman_chapters() -> None:
+    """511: 점 없는 번호(SH 행복), 「NN |」(SH 장기전세), 로마숫자(LH 10년)도 장이다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "4 신청자격 및 소득·자산 기준"),
+        _element(1, 1, "paragraph", "본문"),
+        _element(2, 2, "paragraph", "05 | 입주자 선정"),
+        _element(3, 2, "paragraph", "본문"),
+        _element(4, 3, "heading1", "Ⅱ 신청자격 및 예비입주자 선정방법"),
+        _element(5, 3, "paragraph", "본문"),
+    )
+
+    assert blocks[1].section_path == ["4 신청자격 및 소득·자산 기준"]
+    assert blocks[3].section_path == ["05 | 입주자 선정"]
+    # 로마숫자 Ⅱ는 2번 장이라 앞 장(5)보다 작아 장이 아니다. 기호 없는 큰 제목으로 남는다
+    assert blocks[5].section_path == ["05 | 입주자 선정", "Ⅱ 신청자격 및 예비입주자 선정방법"]
+
+
+def test_roman_chapters_in_order() -> None:
+    blocks = _blocks(
+        _element(0, 1, "heading1", "Ⅰ 공급규모 및 공급대상"),
+        _element(1, 1, "heading1", "주택소유 판정"),
+        _element(2, 2, "heading1", "Ⅱ 신청자격 및 예비입주자 선정방법"),
+        _element(3, 2, "paragraph", "본문"),
+    )
+
+    assert blocks[1].section_path == ["Ⅰ 공급규모 및 공급대상", "주택소유 판정"]
+    assert blocks[3].section_path == ["Ⅱ 신청자격 및 예비입주자 선정방법"]
+
+
+def test_sentence_and_bullet_headings_are_not_titles() -> None:
+    """511: 글머리 줄·문장·날짜·서식 낱말·항목 요건 줄은 heading으로 와도 제목이 아니다."""
+    chapter = "5. 기본 입주자격"
+    blocks = _blocks(
+        _element(0, 1, "heading1", chapter),
+        _element(1, 1, "heading1", "■ 주택소유여부 판정 기준"),
+        _element(2, 1, "heading1", "- 분양권등의 경우"),
+        _element(3, 1, "heading1", "○ 외국인은 신청할 수 없습니다."),
+        _element(4, 1, "heading1", "(3) 혼인 중이 아닐 것"),
+        _element(5, 1, "heading1", "① 신혼부부 맞벌이 우대비율 : 30%p 가산"),
+        _element(6, 1, "heading1", "2026. 10. 28."),
+        _element(7, 1, "heading1", "위 임 장"),
+        _element(8, 1, "heading1", "행복주택이 위치하는 과천시에 거주하거나 소득 근거지인 자"),
+        _element(9, 1, "paragraph", "본문"),
+    )
+
+    assert [b.is_heading for b in blocks[2:9]] == [False] * 7
+    assert blocks[9].section_path == [chapter, "■ 주택소유여부 판정 기준"]
+
+
+def test_case_subtitle_stays_title() -> None:
+    """「~경우」로 끝나는 소제목은 문장 규칙에 걸리지 않는다(408 786)."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "3. 입주자 선정"),
+        _element(1, 1, "heading1", "위 순위 내에서 경쟁이 있을 경우"),
+        _element(2, 1, "paragraph", "본문"),
+    )
+
+    assert blocks[2].section_path == ["3. 입주자 선정", "위 순위 내에서 경쟁이 있을 경우"]
+
+
+def test_new_symbol_levels() -> None:
+    """511: ￭·ㅇ·◎는 ■ 단계, ➜는 항목 단계, 【…】는 가장 아래 단계다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "1. 공급대상"),
+        _element(1, 1, "paragraph", "➜ 소득기준 및 신청순위"),
+        _element(2, 1, "paragraph", "￭ 주택의 범위"),
+        _element(3, 1, "paragraph", "【46A】 구간별 임대조건"),
+        _element(4, 1, "paragraph", "본문"),
+        _element(5, 1, "paragraph", "◎ 자산기준 가산 내용"),
+        _element(6, 1, "paragraph", "본문"),
+    )
+
+    assert blocks[4].section_path == [
+        "1. 공급대상",
+        "➜ 소득기준 및 신청순위",
+        "￭ 주택의 범위",
+        "【46A】 구간별 임대조건",
+    ]
+    assert blocks[6].section_path == [
+        "1. 공급대상",
+        "➜ 소득기준 및 신청순위",
+        "◎ 자산기준 가산 내용",
+    ]
+
+
+def test_plain_title_levels_follow_axis_and_tier() -> None:
+    """511 992: 공급구분 큰 제목 아래 기호 없는 대상 제목은 계층 단계다. 960: 계층 제목이 열린 뒤의
+    다른 큰 제목은 그 계층 아래로 간다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "5. 입주자격 구분별 신청자격"),
+        _element(1, 1, "heading1", "우선공급"),
+        _element(2, 1, "heading1", "청년"),
+        _element(3, 1, "paragraph", "청년 요건"),
+        _element(4, 1, "heading1", "일반공급"),
+        _element(5, 1, "heading1", "고령자"),
+        _element(6, 1, "paragraph", "고령자 요건"),
+        _element(7, 2, "heading1", "6. 신청자격"),
+        _element(8, 2, "heading1", "3-1. 대학생 계층"),
+        _element(9, 2, "heading1", "자산기준 가산 내용"),
+        _element(10, 2, "paragraph", "본문"),
+    )
+
+    assert blocks[3].section_path == ["5. 입주자격 구분별 신청자격", "우선공급", "청년"]
+    assert blocks[6].section_path == ["5. 입주자격 구분별 신청자격", "일반공급", "고령자"]
+    assert blocks[10].section_path == ["6. 신청자격", "3-1. 대학생 계층", "자산기준 가산 내용"]
+
+
+def test_tier_title_measures_without_unit_list() -> None:
+    """511 788: 계층 제목은 뒤 단지 목록 괄호를 빼고 길이를 잰다. 세 단계 번호도 계층이다."""
+    tier = "3-2-1. 청년 ( 수원광교 , 안양관양 , 화성동탄 , 하남미사 , 수원영통 )"
+    blocks = _blocks(
+        _element(0, 1, "heading1", "3. 신청자격"),
+        _element(1, 1, "paragraph", tier),
+        _element(2, 1, "paragraph", "본문"),
+    )
+
+    assert blocks[2].section_path == ["3. 신청자격", tier]
+
+
+def test_case_line_and_form_date_are_not_chapters() -> None:
+    """511: 「N. …인 경우」 줄(SH 행복)과 서식 날짜 칸 「20 년 월 일」(익산)은 장이 아니다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "1. 공급일정"),
+        _element(1, 1, "heading1", "2. 서울리츠1호 또는 서울리츠2호 소유의 행복주택인 경우"),
+        _element(2, 1, "heading1", "20 년 월 일"),
+        _element(3, 1, "paragraph", "본문"),
+    )
+
+    assert blocks[1].section_path[0] == "1. 공급일정"
+    assert not blocks[2].is_heading

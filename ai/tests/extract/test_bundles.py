@@ -60,7 +60,8 @@ def test_data_bundles_extract_only_schedule_rent_supply(jeju_bundles) -> None:
     schedule = next(b for b in jeju_bundles if b.section_path[-1:] == ["■ 모집일정"])
     rent = next(b for b in jeju_bundles if b.section_path[-1:] == ["■ 임대기간 및 임대조건"])
     docs = next(b for b in jeju_bundles if b.section_path[-1:] == ["■ 공통 제출서류"])
-    online = next(b for b in jeju_bundles if "온라인" in " ".join(b.section_path))
+    # 「■ 온라인 … 서류제출 방법」(300자 미만)은 뒤 형제 「✔ 서류제출 유의사항」에 합쳐진다(511)
+    online = next(b for b in jeju_bundles if "C-b40127b8-0065" in b.clause_ids)
 
     assert schedule.clause_kind == ClauseKind.DATA and schedule.is_extract_target
     assert rent.clause_kind == ClauseKind.DATA and rent.is_extract_target

@@ -212,9 +212,13 @@ def test_raw_files_and_report_go_to_object_store(jeju_run) -> None:
 
 
 def test_guide_bundles_are_not_extracted(jeju_run) -> None:
-    """개인정보 동의서·서류 접수 유의사항은 조건으로 올리지 않는다(229 금지 문형 좁히기)."""
+    """개인정보 동의서·서류 접수 유의사항은 조건으로 올리지 않는다(229 금지 문형 좁히기).
+
+    511부터 「4 서류제출 대상자 접수서류 안내」를 장으로 잡아 「■ 온라인 … 서류제출 방법」이
+    「✔ 서류제출 유의사항」(B12)에 합쳐지고 뒤 묶음 번호가 하나씩 당겨졌다(「5 기타 유의사항」 B14).
+    """
     bundle_ids = {b["bundle_id"] for b in jeju_run[0].report["bundles"]}
-    assert not bundle_ids & {"B09", "B13", "B14", "B21", "B22", "B23"}
+    assert not bundle_ids & {"B09", "B12", "B13", "B20", "B21", "B22"}
     # 서류 제출·통보 절차 문장으로만 올라오던 주택 범위·자산 산정 상세도 뺀다
     assert not bundle_ids & {"B18", "B19"}
     # 조건 5개 + 데이터 3개(모집일정·임대조건·공급일정) + 선정방식
@@ -224,7 +228,7 @@ def test_guide_bundles_are_not_extracted(jeju_run) -> None:
         "B04",
         "B06",
         "B07",
-        "B15",
+        "B14",
         "B02",
         "B03",
         "B08",

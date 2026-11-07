@@ -271,3 +271,45 @@ def test_no_missing_tiers_when_tracks_cover_tiers(make_clause, make_document) ->
     prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
 
     assert list_missing_tiers(clauses, prep.apply_tracks) == []
+
+
+def test_unmarked_targets_under_supply_axis_are_tracks(make_clause, make_document) -> None:
+    """511 992: 「우선공급 > 청년」처럼 공급구분 아래 기호 없는 대상 제목도 경로 항목이다."""
+    chapter = "5. 입주자격 구분별 신청자격"
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "청년", [chapter, "우선공급", "청년"]),
+        make_clause("C-aaaaaaaa-0002", "신혼", [chapter, "우선공급", "신혼부부ㆍ한부모가족"]),
+        make_clause("C-aaaaaaaa-0003", "청년", [chapter, "일반공급", "청년"]),
+        make_clause("C-aaaaaaaa-0004", "고령자", [chapter, "일반공급", "고령자"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("통합공공임대 입주자 모집"))
+
+    assert [t.natural_key for t in prep.apply_tracks] == [
+        "YOUTH|PRIORITY|DEFAULT",
+        "NEWLYWED|PRIORITY|DEFAULT",
+        "YOUTH|GENERAL|DEFAULT",
+        "ELDERLY|GENERAL|DEFAULT",
+    ]
+
+
+def test_vulnerable_tier_keeps_supply_and_drops_unit_list(make_clause, make_document) -> None:
+    """511 788: 「청년 ( 주거약자 )」 아래 일반공급대상자는 주거약자 경로다. 단지 목록은 지운다."""
+    path = ["3. 신청자격"]
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001",
+            "청년",
+            [*path, "3-2-1. 청년 ( 수원광교 , 안양관양 )", "■ 일반공급대상자"],
+        ),
+        make_clause(
+            "C-aaaaaaaa-0002",
+            "청년 주거약자",
+            [*path, "3-2-2. 청년 ( 주거약자 )( 광교원천 , 수원당수 )", "■ 일반공급대상자"],
+        ),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("경기행복주택 입주자 모집"))
+
+    assert [(t.natural_key, t.source_label) for t in prep.apply_tracks] == [
+        ("YOUTH|GENERAL|DEFAULT", "청년"),
+        ("YOUTH|VULNERABLE|DEFAULT", "청년 ( 주거약자 )"),
+    ]
