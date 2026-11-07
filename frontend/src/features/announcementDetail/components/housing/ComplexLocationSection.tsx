@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { kakaoMapJsKey } from '@/api/config';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -57,7 +58,7 @@ export function ComplexLocationSection({ complexes }: ComplexLocationSectionProp
         </View>
       ))}
       <Text style={styles.source}>
-        {'반경 1km 안 시설 · 지도 © OpenStreetMap · 시설 정보 카카오 · 단지 이름은 기관 기준이에요'}
+        {`반경 1km 안 시설 · 지도 ${kakaoMapJsKey ? '카카오' : '© OpenStreetMap'} · 시설 정보 카카오 · 단지 이름은 기관 기준이에요`}
       </Text>
     </View>
   );

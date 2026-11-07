@@ -42,6 +42,18 @@ describe('listLocatedComplexes', () => {
 });
 
 describe('getComplexMapHtml', () => {
+  const complex = { name: '단지', latitude: 1, longitude: 2, radiusM: 1000, places: [] };
+
+  it('카카오 키가 있으면 카카오 지도 SDK, 없으면 OSM 타일을 쓴다', () => {
+    const kakao = getComplexMapHtml([complex], 'js-key');
+    const osm = getComplexMapHtml([complex]);
+
+    expect(kakao).toContain('dapi.kakao.com/v2/maps/sdk.js?appkey=js-key&autoload=false');
+    expect(kakao).not.toContain('tile.openstreetmap.org');
+    expect(osm).toContain('tile.openstreetmap.org');
+    expect(osm).not.toContain('dapi.kakao.com');
+  });
+
   it('데이터 안의 </script>가 스크립트를 끊지 않는다', () => {
     const html = getComplexMapHtml([
       { name: '</script><b>x', latitude: 1, longitude: 2, radiusM: null, places: [] },
