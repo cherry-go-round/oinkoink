@@ -22,6 +22,7 @@ _NUMBER_SPACE = re.compile(r"(?<![\d,])(\d{1,3}) ,(?=\d{3}(?!\d))")
 # 다음 쪽 표가 빈 <thead>로 와서 첫 데이터 행이 머리행이 됐다(512 LH 897 소득·자산 표: 열 수가
 # 같은 이어짐 67개 공고 265건). 열 수가 다른 이어짐(앞 쪽 rowspan 열이 빠짐)은 514에서 본다
 _JOIN_NO_HEAD = "머리행 없음·열 수 같음"
+_ORDINAL_CELL = re.compile(r"^\s*(?:제\s*)?\d\s*순위\s*$")
 
 
 @dataclass
@@ -192,11 +193,13 @@ def build_table_rows(groups: list[TableGroup]) -> list[TableRow]:
     for group in groups:
         first = group.parts[0].rows
         has_head = any(r.is_head for r in first)
-        header = build_header_labels(first)
+        first_is_data = not has_head and _starts_with_ordinal_rows(first)
+        header = [] if first_is_data else build_header_labels(first)
         row_index = 0
         for part_no, part in enumerate(group.parts):
             for k, grid_row in enumerate(part.rows):
-                if grid_row.is_head or (not has_head and part_no == 0 and k == 0):
+                skip_first = not has_head and not first_is_data and part_no == 0 and k == 0
+                if grid_row.is_head or skip_first:
                     continue
                 row_index += 1
                 labels = header + [""] * max(0, len(grid_row.cells) - len(header))
@@ -215,6 +218,15 @@ def build_table_rows(groups: list[TableGroup]) -> list[TableRow]:
                     )
                 )
     return rows
+
+
+def _starts_with_ordinal_rows(rows: list[GridRow]) -> bool:
+    """머리행 없이 「1순위 | 조건」 행으로 시작하는 표(501 행복주택 순위 표, 개발셋 15개 공고).
+
+    첫 행을 머리글로 쓰면 「1순위: 2순위 | (1순위 조건): (2순위 조건)」으로 틀어진다. 첫 행과 둘째
+    행의 첫 칸이 둘 다 「N순위」면 첫 행도 데이터다.
+    """
+    return len(rows) >= 2 and all(r.cells and _ORDINAL_CELL.match(r.cells[0]) for r in rows[:2])
 
 
 def _join_reason(

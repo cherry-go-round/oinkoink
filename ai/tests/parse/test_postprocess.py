@@ -366,6 +366,25 @@ def test_headless_continuation_joins_and_drops_repeated_head() -> None:
     assert len([r for r in rows if r.group is groups[1]]) == 6  # 반복 머리행은 행 조항이 아니다
 
 
+def test_rank_table_without_head_keeps_first_row() -> None:
+    """머리행 없는 순위 표(501 정선 B12): 첫 행 「1순위 | …」도 데이터 행이다."""
+    blocks = _blocks(
+        _element(
+            0,
+            1,
+            "table",
+            "",
+            html="<table><tr><td>1순위</td><td>정선군 거주</td></tr>"
+            "<tr><td>2순위</td><td>강원 거주</td></tr>"
+            "<tr><td>3순위</td><td>그 밖</td></tr></table>",
+        ),
+    )
+
+    rows = build_table_rows(group_tables(blocks))
+
+    assert [r.text for r in rows] == ["1순위 | 정선군 거주", "2순위 | 강원 거주", "3순위 | 그 밖"]
+
+
 def test_table_cell_drops_space_before_thousands_comma() -> None:
     """「1 ,282,119」(512 LH 992). 쉼표 뒤 공백 목록·칸이 합쳐진 숫자는 그대로 둔다."""
     grid = build_grid(
