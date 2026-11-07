@@ -123,6 +123,9 @@ class DbRolePermissionTest {
         expected.put("region", Map.of("backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT")));
         expected.put("recruitment_unit_region", Map.of(
             "backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT", "INSERT")));
+        // 공고 단지 위치(S15P31A303-505): ai_worker가 쓰고 다시 구할 때 덮어씀, backend는 읽기만
+        expected.put("notice_complex", Map.of(
+            "backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT", "INSERT", "UPDATE")));
         return expected;
     }
 
