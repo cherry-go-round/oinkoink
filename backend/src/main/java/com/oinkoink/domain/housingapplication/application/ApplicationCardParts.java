@@ -72,7 +72,7 @@ class ApplicationCardParts {
      */
     record CardNotice(@Nullable NoticeVersion version, List<ScheduleEntry> schedule) {
         boolean corrected() {
-            return version != null && version.versionNo() > 1;
+            return version != null && version.corrected();
         }
 
         @Nullable String flow() {

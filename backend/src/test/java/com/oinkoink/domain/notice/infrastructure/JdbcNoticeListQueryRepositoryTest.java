@@ -298,6 +298,21 @@ class JdbcNoticeListQueryRepositoryTest {
     }
 
     @Test
+    void firstVersionMarkedAsRevisionIsCorrected() {
+        long version = createNotice();
+        assertThat(reader.findNotices(NoticeSearchServiceRequest.empty())).singleElement()
+            .satisfies(notice -> assertThat(notice.publication().corrected()).isFalse());
+
+        // 원공고를 못 찾은 정정 글: AI가 버전 1에 정정 여부를 남긴다(S15P31A303-368)
+        jdbc.sql("""
+                update housing.notice_version set payload_json = payload_json || '{"is_revision":true}'
+                where notice_version_id=:id
+                """).param("id", version).update();
+        assertThat(reader.findNotices(NoticeSearchServiceRequest.empty())).singleElement()
+            .satisfies(notice -> assertThat(notice.publication().corrected()).isTrue());
+    }
+
+    @Test
     void regionalAndNationwideLinksAreIdempotentAndDoNotInventNationwide() {
         long version = createNotice();
         addUnit(version, "nation", "{\"sido\":\"전국\"}");

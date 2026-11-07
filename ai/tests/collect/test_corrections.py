@@ -1,11 +1,15 @@
-"""정정·취소 게시글 제목 규칙(367)."""
+"""정정·취소 게시글 제목 규칙(367·368)."""
+
+from datetime import date
 
 import pytest
 
 from oinkoink_ai.collect.corrections import (
     PostKind,
     find_original,
+    is_same_notice,
     normalize_notice_name,
+    read_notice_date,
     read_post_kind,
 )
 
@@ -72,3 +76,84 @@ def test_find_original_gives_up_when_two_match() -> None:
     candidates = [("A", ORIGINAL, PRODUCT), ("B", f"[정정공고]{ORIGINAL}", PRODUCT)]
     assert find_original(normalize_notice_name(ORIGINAL), PRODUCT, candidates) is None
     assert find_original(normalize_notice_name(ORIGINAL), PRODUCT, []) is None
+
+
+# ---- SH 제목(368, 307 때 받은 2024-11~2026-11 게시판 목록) ----
+
+
+@pytest.mark.parametrize(
+    ("title", "kind"),
+    [
+        ("[정정] 2025년 1차 행복주택 입주자 모집공고 (2025. 4. 25. 공고)", PostKind.CORRECTION),
+        ("[정정]2025년 3차 행복주택 입주자 모집공고(2025.12.31.공고)", PostKind.CORRECTION),
+        ("[수정] 2026년 사당동 공공원룸 잔여세대 입주자모집공고(26. 1.30.)", PostKind.CORRECTION),
+        ("(수정) 2026년 2차 장기미임대 매입임대주택 입주자모집공고(2026. 8. 28.)",
+         PostKind.CORRECTION),
+        ("[정정_배점표 등 수정] 2025년 미리내집 연계형 공공한옥 입주자 모집공고(2025. 12. 30.)",
+         PostKind.CORRECTION),
+        ("[재정정_배점표및24년출생자녀등수정]2025년 제2-1차 미리내집(신혼신생아 매입임대주택2) "
+         "입주자모집정정공고", PostKind.CORRECTION),
+        ("2025년 1차 청년 매입임대주택 입주자모집공고(2025. 6. 27.) (수정)", PostKind.CORRECTION),
+        ("2025년 창동 아우르네빌리지 입주자 모집공고(일자리연계형 지원주택, 2025. 2. 21. 공고) "
+         ": 신청기간 연장", PostKind.CORRECTION),
+        ("2026년 1차 일반주택형 미리내집(신혼신생아매입임대주택Ⅱ) 입주자 모집공고(2026.08.14.) "
+         "주택정보 추가", PostKind.MARKED),
+        ("[변경] 2026년 국민임대주택 입주자 모집공고", PostKind.MARKED),
+        ("[취소] 2026년 국민임대주택 입주자 모집공고", PostKind.CANCELLATION),
+        # 공고명 안의 낱말은 표시가 아니다
+        ("2026년 수정구 행복주택 입주자 모집공고", PostKind.ORIGINAL),
+        ("2026년 여수수정 공공임대 수정계약 안내", PostKind.ORIGINAL),
+        ("2026년 2차 희망하우징(공공기숙사) 입주자 모집공고(2026. 9. 17.)", PostKind.ORIGINAL),
+    ],
+)  # fmt: skip
+def test_read_post_kind_sh(title: str, kind: PostKind) -> None:
+    assert read_post_kind(title) is kind
+
+
+@pytest.mark.parametrize(
+    ("correction", "original"),
+    [
+        ("[수정] 2026년 사당동 공공원룸 잔여세대 입주자모집공고(26. 1.30.)",
+         "2026년 사당동 공공원룸 잔여세대 입주자모집공고(26. 1.30.)"),
+        ("(수정) 2026년 1~2인가구를 위한 도시형생활주택(건설형원룸) 잔여세대 입주자 모집공고"
+         "(26. 8. 5.)",
+         "2026년 1~2인가구를 위한 도시형생활주택(건설형원룸) 잔여세대 입주자 모집공고(26. 8. 5.)"),
+        ("[재정정_배점표및24년출생자녀등수정]2025년 제2-1차 미리내집(신혼신생아 매입임대주택2) "
+         "입주자모집정정공고", "2025년 제2-1차 미리내집(신혼신생아 매입임대주택2) 입주자모집공고"),
+        ("2025년 창동 아우르네빌리지 입주자 모집공고(일자리연계형 지원주택, 2025. 2. 21. 공고) "
+         ": 신청기간 연장", "2025년 창동 아우르네빌리지 입주자 모집공고(일자리연계형 지원주택, "
+         "2025. 2. 21. 공고)"),
+        ("2025년 1차 청년 매입임대주택 입주자모집공고(2025. 6. 27.) (수정)",
+         "2025년 1차 청년 매입임대주택 입주자모집공고(2025.06.27)"),
+    ],
+)  # fmt: skip
+def test_sh_correction_matches_its_original(correction: str, original: str) -> None:
+    assert is_same_notice(correction, original)
+    assert find_original(correction, PRODUCT, [("A", original, PRODUCT)]) == "A"
+
+
+@pytest.mark.parametrize(
+    ("correction", "other"),
+    [
+        # 차수가 다르다(SH 310107 · 301759)
+        ("(수정) 2026년 2차 장기미임대 매입임대주택 입주자모집공고(2026. 8. 28.)",
+         "2026년 1차 장기미임대 매입임대주택 입주자모집공고(2026.02.27.)"),
+        # 이름이 같아도 공고일이 다르다(다른 해의 같은 이름 잔여세대 공고)
+        ("[수정] 사당동 공공원룸 잔여세대 입주자모집공고(26. 1.30.)",
+         "사당동 공공원룸 잔여세대 입주자모집공고(25. 6.26.)"),
+        # 동네 이름이 다르다
+        ("[수정] 2026년 화곡동 청년 협동조합주택 잔여세대 입주자 모집공고(2026. 6. 24.)",
+         "2026년 가양동 육아 협동조합주택 잔여세대 입주자 모집공고(2026. 6. 24.)"),
+    ],
+)  # fmt: skip
+def test_sh_correction_does_not_match_other_notice(correction: str, other: str) -> None:
+    assert not is_same_notice(correction, other)
+    assert find_original(correction, PRODUCT, [("A", other, PRODUCT)]) is None
+
+
+def test_read_notice_date() -> None:
+    assert read_notice_date("모집공고(26. 1.30.)") == date(2026, 1, 30)
+    assert read_notice_date("모집공고 (2025. 4. 25. 공고)") == date(2025, 4, 25)
+    assert read_notice_date("모집공고(2025.12.31.공고)") == date(2025, 12, 31)
+    assert read_notice_date("2026년 1차 모집공고") is None
+    assert read_notice_date("모집공고(2026.13.40)") is None

@@ -409,7 +409,58 @@ def test_correction_without_saved_original_is_a_new_notice(fake_store, monkeypat
     [source] = sources
     assert (source.notice_version_id, source.version_no) == (f"NV-LH-{CORRECTION_ID}-1", 1)
     assert source.grouping_basis is GroupingBasis.NONE and source.previous_version_id is None
+    # 묶지 못해도 정정 여부는 남긴다(368 D4)
+    assert (source.is_revision, source.revision_reason) == (True, CORRECTION.title)
     assert fake_store.post_statuses == [] and "linked_corrections" not in summary
+    assert summary["unlinked_corrections"] == 1
+
+
+def test_original_is_not_marked_as_revision(fake_store, monkeypatch) -> None:
+    sources = _record_sources(monkeypatch)
+    _run(FakeLHCollector([ORIGINAL], {ORIGINAL_ID: JEJU_ATTACHMENTS[:2]}))
+    [source] = sources
+    assert (source.is_revision, source.revision_reason) == (False, None)
+
+
+# SH 모양 제목(368). 제목 규칙은 기관과 상관없어 LH 가짜 수집기로 본다
+SH_NAME = "2026년 일반 매입임대주택 잔여세대 입주자모집공고"
+SH_SAVED = replace(SAVED_ORIGINAL, title=f"{SH_NAME}(26. 1.30.)")
+
+
+def test_sh_style_correction_with_same_notice_date_is_linked(fake_store, monkeypatch) -> None:
+    fake_store.saved_notices.append(SH_SAVED)
+    sources = _record_sources(monkeypatch)
+    fixed = _listed(CORRECTION_ID, f"[수정] {SH_NAME}(26. 1.30.)")
+    summary = _run(FakeLHCollector([fixed], {CORRECTION_ID: JEJU_ATTACHMENTS[:2]}))
+
+    [source] = sources
+    assert source.notice_version_id == f"NV-LH-{ORIGINAL_ID}-2" and source.is_revision
+    assert summary["linked_corrections"] == 1
+
+
+def test_sh_style_correction_with_other_notice_date_is_new(fake_store, monkeypatch) -> None:
+    fake_store.saved_notices.append(SH_SAVED)
+    sources = _record_sources(monkeypatch)
+    fixed = _listed(CORRECTION_ID, f"(수정) {SH_NAME}(26. 6.26.)")
+    summary = _run(FakeLHCollector([fixed], {CORRECTION_ID: JEJU_ATTACHMENTS[:2]}))
+
+    [source] = sources
+    assert source.notice_version_id == f"NV-LH-{CORRECTION_ID}-1" and source.is_revision
+    assert fake_store.post_statuses == [] and summary["unlinked_corrections"] == 1
+
+
+def test_weak_mark_is_not_linked_but_marked(fake_store, monkeypatch) -> None:
+    """「주택정보 추가」는 약한 표시라 원공고가 있어도 묶지 않고 정정 여부만 남긴다(368 D1)."""
+    fake_store.saved_notices.append(SH_SAVED)
+    sources = _record_sources(monkeypatch)
+    marked = _listed(CORRECTION_ID, f"{SH_NAME}(26. 1.30.) 주택정보 추가")
+    collector = FakeLHCollector([marked], {CORRECTION_ID: JEJU_ATTACHMENTS[:2]})
+    _run(collector)
+
+    [source] = sources
+    assert source.notice_version_id == f"NV-LH-{CORRECTION_ID}-1"
+    assert (source.is_revision, source.revision_reason) == (True, marked.title)
+    assert fake_store.post_statuses == []
 
 
 def test_original_listed_with_its_correction_is_not_processed(fake_store, monkeypatch) -> None:
@@ -647,6 +698,7 @@ def test_batch_saves_correction_as_next_version(conn) -> None:
     versions = conn.execute(
         "SELECT v.source_notice_version_id AS id, v.version_no, v.post_status, v.source_notice_id,"
         " v.payload_json->>'grouping_basis' AS basis,"
+        " (v.payload_json->>'is_revision')::boolean AS is_revision,"
         " n.current_notice_version_id = v.notice_version_id AS is_current"
         " FROM notice_version v JOIN notice n USING (notice_id)"
         " WHERE n.original_source_notice_id = %s ORDER BY v.version_no",
@@ -654,10 +706,24 @@ def test_batch_saves_correction_as_next_version(conn) -> None:
     ).fetchall()
     assert versions == [
         {"id": f"NV-LH-{ORIGINAL_ID}-1", "version_no": 1, "post_status": "SUPERSEDED",
-         "source_notice_id": f"LH:{ORIGINAL_ID}", "basis": "NONE", "is_current": False},
+         "source_notice_id": f"LH:{ORIGINAL_ID}", "basis": "NONE", "is_revision": False,
+         "is_current": False},
         {"id": f"NV-LH-{ORIGINAL_ID}-2", "version_no": 2, "post_status": "ACTIVE",
-         "source_notice_id": f"LH:{CORRECTION_ID}", "basis": "TITLE_KEYWORD", "is_current": True},
+         "source_notice_id": f"LH:{CORRECTION_ID}", "basis": "TITLE_KEYWORD",
+         "is_revision": True, "is_current": True},
     ]  # fmt: skip
+
+    # 원공고를 못 찾은 정정 글(368 D4): 새 공고 버전 1이지만 정정 여부를 남긴다
+    lone_id = "2015122300020977"
+    lone = _listed(lone_id, "[정정공고][부산울산지역본부] 일반 매입임대주택 입주자 모집 공고")
+    _run_db_batch(conn, FakeLHCollector([lone], {lone_id: JEJU_ATTACHMENTS}), "S-2b")
+    marked = conn.execute(
+        "SELECT v.version_no, (v.payload_json->>'is_revision')::boolean AS is_revision,"
+        " v.payload_json->>'revision_reason' AS reason FROM notice_version v"
+        " WHERE v.source_notice_version_id = %s",
+        (f"NV-LH-{lone_id}-1",),
+    ).fetchone()
+    assert marked == {"version_no": 1, "is_revision": True, "reason": lone.title}
     assert conn.execute(
         "SELECT count(*) AS n FROM notice WHERE original_source_notice_id = %s", (CORRECTION_ID,)
     ).fetchone() == {"n": 0}

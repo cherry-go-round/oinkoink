@@ -139,6 +139,8 @@ class NoticeSource:
     version_no: int = 1
     previous_version_id: str | None = None
     revision_reason: str | None = None
+    # 정정 여부. 없으면 `version_no > 1`이다. 원공고를 못 찾은 정정 글은 버전 1이어도 참이다(368)
+    is_revision: bool | None = None
     post_snapshot_hash: str | None = None
     post_status: PostStatus = PostStatus.ACTIVE
     grouping_basis: GroupingBasis = GroupingBasis.NONE
@@ -657,7 +659,7 @@ def _build_version(
         collect_status=source.collect_status,
         processing_status=status,
         processing_failure_detail=failure,
-        is_revision=source.version_no > 1,
+        is_revision=source.version_no > 1 if source.is_revision is None else source.is_revision,
         schema_version=SCHEMA_VERSION,
         rule_revision=source.rule_revision,
     )

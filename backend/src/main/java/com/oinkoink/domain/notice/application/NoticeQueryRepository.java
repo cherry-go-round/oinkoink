@@ -99,6 +99,8 @@ public interface NoticeQueryRepository {
      * @param processingStatus 지금 차수(없으면 가장 최근 차수)의 처리 상태 COMPLETE·PARTIALLY_UNRESOLVED·FAILED.
      *     처리 기록이 없으면 null
      * @param supplyFrame 공급 틀 COMPLEX·UNIT·SEARCH({@code supply_type_mapping.supply_frame}). 미매핑이면 null
+     * @param revision AI가 정정 글로 표시한 버전({@code payload_json.is_revision}). 원공고를 못 찾은 정정 글은
+     *     버전 번호가 1이어도 true다(S15P31A303-368)
      */
     record NoticeVersion(
         long noticeId,
@@ -112,7 +114,22 @@ public interface NoticeQueryRepository {
         String collectStatus,
         String postStatus,
         @Nullable String processingStatus,
-        @Nullable String supplyFrame) {
+        @Nullable String supplyFrame,
+        boolean revision) {
+
+        /** 정정 표시가 없는 버전(정정 여부는 버전 번호로만 정한다). */
+        public NoticeVersion(long noticeId, String serviceNoticeId, String sourceUrl, long noticeVersionId,
+            String sourceNoticeVersionId, int versionNo, @Nullable LocalDate noticeDate,
+            @Nullable Integer ruleRevision, String collectStatus, String postStatus,
+            @Nullable String processingStatus, @Nullable String supplyFrame) {
+            this(noticeId, serviceNoticeId, sourceUrl, noticeVersionId, sourceNoticeVersionId, versionNo,
+                noticeDate, ruleRevision, collectStatus, postStatus, processingStatus, supplyFrame, false);
+        }
+
+        /** 정정 공고인지. 이전 버전이 있거나 AI가 정정 글로 표시했다. */
+        public boolean corrected() {
+            return versionNo > 1 || revision;
+        }
     }
 
     /**

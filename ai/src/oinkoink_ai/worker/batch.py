@@ -6,10 +6,10 @@ worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관
 - 목록 단계에서 이미 저장한 게시글(기관·게시글 id)과 상품을 못 정한 게시글(UNCLASSIFIED)을 거르고,
   남은 게시글 중 기관 처리 공고 수만큼만 상세·첨부를 받는다. 처리하지 않을 공고의 첨부를 매 배치
   다시 받지 않게 하려는 것이다.
-- 정정 게시글(제목 맨 앞 `[정정공고]`)은 공고명·상품이 같은 저장 공고가 하나뿐이면 그 공고의 새
-  버전으로 저장하고, 이전 버전은 SUPERSEDED로 바꾼다. 못 찾으면 새 공고로 저장한다. 같은 목록에
-  정정·취소 글이 있는 원공고는 처리하지 않는다. 취소 게시글은 처리하지 않고 저장된 원공고를
-  CANCELLED로 바꾼다(367, `collect/corrections.py`). SH·GH 정정은 368·366이다.
+- 정정 게시글(LH `[정정공고]`, SH `[수정]` 등)은 공고명·상품이 같은 저장 공고가 하나뿐이면
+  그 공고의 새 버전으로 저장하고, 이전 버전은 SUPERSEDED로 바꾼다. 못 찾으면 새 공고로 저장하고
+  정정 여부를 남긴다. 같은 목록에 정정·취소 글이 있는 원공고는 처리하지 않는다. 취소 게시글은
+  처리하지 않고 저장된 원공고를 CANCELLED로 바꾼다(367·368, `collect/corrections.py`).
 - 수집상태가 COMPLETE인 공고만 처리한다. 상세 실패·첨부 누락은 저장하지 않아 다음 배치가 다시
   받는다.
 - 처리 공고 수는 기관마다 센다. 배치 크레딧은 기관마다 몫(남은 크레딧 ÷ 남은 기관 수)을 나눈다.
@@ -41,7 +41,7 @@ from oinkoink_ai.collect.attachments import guess_file_format
 from oinkoink_ai.collect.corrections import (
     PostKind,
     find_original,
-    normalize_notice_name,
+    is_same_notice,
     read_post_kind,
 )
 from oinkoink_ai.collect.models import AttachmentUse, ListedNotice
@@ -83,6 +83,8 @@ type OpenConnection = Callable[[], AbstractContextManager[psycopg.Connection]]
 
 # 파싱하는 첨부. 양식(FORM)은 받지만 파싱하지 않는다(완료 기준)
 _PARSE_USES = (AttachmentUse.ANALYZE, AttachmentUse.NOTICE_FALLBACK)
+# 정정 여부를 남기는 게시글(368 D4). 취소 글은 처리하지 않는다
+_REVISION_KINDS = (PostKind.CORRECTION, PostKind.MARKED)
 # 공고 버전 id 끝의 버전 번호(`NV-LH-…-1`의 `-1`)
 _VERSION_SUFFIX = re.compile(r"-\d+$")
 
@@ -193,30 +195,32 @@ def _save_complexes(
 
 
 class CorrectionLinks:
-    """기관 하나의 정정·취소 게시글과 원공고(367). 배치가 기관마다 만든다."""
+    """기관 하나의 정정·취소 게시글과 원공고(367·368). 배치가 기관마다 만든다."""
 
     def __init__(self, saved: Sequence[SavedNotice], mappings: Sequence[SupplyTypeMapping]):
         self._saved = list(saved)
         self._mappings = mappings
-        # 같은 목록의 정정·취소 글이 가리키는 (공고명, 상품). 이 원공고는 처리하지 않는다
-        self._replaced: set[tuple[str, str]] = set()
+        # 같은 목록의 정정·취소 글(상품 키 → 제목). 이 글이 가리키는 원공고는 처리하지 않는다
+        self._replacing: dict[str, list[str]] = {}
         self.cancellations: list[ListedNotice] = []
 
     def read_listings(self, listings: Sequence[ListedNotice]) -> None:
         for listed in listings:
             mapping = classify_product(listed, self._mappings)
-            if mapping is not None and read_post_kind(listed.title) is not PostKind.ORIGINAL:
-                self._replaced.add((normalize_notice_name(listed.title), mapping.supply_type_key))
+            kind = read_post_kind(listed.title)
+            if mapping is not None and kind in (PostKind.CORRECTION, PostKind.CANCELLATION):
+                self._replacing.setdefault(mapping.supply_type_key, []).append(listed.title)
 
     def is_replaced(self, listed: ListedNotice, product_key: str) -> bool:
         """같은 목록에 이 원공고의 정정·취소 글이 있다."""
-        is_original = read_post_kind(listed.title) is PostKind.ORIGINAL
-        return is_original and (normalize_notice_name(listed.title), product_key) in self._replaced
+        if read_post_kind(listed.title) is not PostKind.ORIGINAL:
+            return False
+        return any(is_same_notice(listed.title, t) for t in self._replacing.get(product_key, []))
 
     def find_saved_original(self, title: str, product_key: str) -> SavedNotice | None:
         """정정·취소 글의 저장된 원공고. 후보가 없거나 둘 이상이면 None."""
         candidates = [(i, s.title, s.product_key or "") for i, s in enumerate(self._saved)]
-        found = find_original(normalize_notice_name(title), product_key, candidates)
+        found = find_original(title, product_key, candidates)
         return None if found is None else self._saved[found]
 
     def list_cancelled_originals(self) -> list[tuple[ListedNotice, SavedNotice]]:
@@ -314,9 +318,12 @@ def _process_notice(
 ) -> tuple[int, str | None, str | None]:
     """(추정 크레딧, 저장한 공고 버전 id, 배치를 멈출 오류)."""
     original = None
-    if read_post_kind(notice.title) is PostKind.CORRECTION:
+    kind = read_post_kind(notice.title)
+    if kind is PostKind.CORRECTION:
         original = links.find_saved_original(notice.title, mapping.supply_type_key)
     source = build_notice_source(notice, mapping, deps.store.get_object, original=original)
+    if original is None and kind is not PostKind.ORIGINAL:  # 묶지 못한 정정·약한 표시(368 D4)
+        counts["unlinked_corrections"] += 1
     counts["processed"] += 1
     try:
         with connect() as conn:
@@ -352,9 +359,12 @@ def build_notice_source(
     """수집한 공고 → 파이프라인 입력. 식별값은 기관·게시글 id로 만든다(버전 1).
 
     `original`(정정 글의 원공고, 367)이 있으면 그 공고의 다음 버전이다. 버전 id는 원공고 현재 버전
-    id의 끝 번호를 바꾼 것이고, 정정 게시글 id는 버전의 `source_post_key`에 남는다.
+    id의 끝 번호를 바꾼 것이고, 정정 게시글 id는 버전의 `source_post_key`에 남는다. 원공고를 못
+    찾은 정정 글·약한 표시 글은 버전 1이지만 정정 여부(`is_revision`·`revision_reason`)를
+    남긴다(368).
     """
     agency, post_id = notice.agency, notice.source_notice_id
+    is_revision = original is not None or read_post_kind(notice.title) in _REVISION_KINDS
     notice_id, version_no, source_ids = f"N-{agency}-{post_id}", 1, [post_id]
     version_id = f"NV-{agency}-{post_id}-1"
     if original is not None:
@@ -380,7 +390,8 @@ def build_notice_source(
         extra_documents=_build_extra_documents(notice, version_id),
         version_no=version_no,
         previous_version_id=original.current_version_id if original else None,
-        revision_reason=notice.title if original else None,
+        revision_reason=notice.title if is_revision else None,
+        is_revision=is_revision,
         grouping_basis=GroupingBasis.TITLE_KEYWORD if original else GroupingBasis.NONE,
     )
 
