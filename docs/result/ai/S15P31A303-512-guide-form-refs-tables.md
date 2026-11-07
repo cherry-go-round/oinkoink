@@ -70,7 +70,7 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `ai/`에서 `uv run pytest` | 1605 passed, 45 skipped(DB 테스트) |
+| `ai/`에서 `uv run pytest` | 1626 passed, 46 skipped(DB 테스트). rebase 뒤 `origin/develop`(`ebf78aa`) 위에서 돌림 |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 | 개발셋 100건 `run-local --dry-run`(로컬 파싱 응답, Upstage 0회) | 아래 표 |
 | 평가셋 9건 dry-run | 조건 입력 −22.9%, 금지 문형 묶음 −76.7%, 미해결 3 → 0 |
@@ -126,7 +126,7 @@
 
 ### 최신 기준 브랜치 반영 여부
 
-`origin/develop`(`5e8d0a4`)에서 브랜치를 만들었다. 그 뒤 develop에 367(LH 정정 공고)과 505 수정이 들어왔다(`ebf78aa`). 겹치는 파일은 `worker/README.md`뿐이다. 커밋 뒤 rebase하고 테스트를 다시 돌린다.
+`origin/develop`(`5e8d0a4`)에서 브랜치를 만들었다. 그 뒤 develop에 367(LH 정정 공고)과 505 수정이 들어왔다(`ebf78aa`). 겹치는 파일은 `worker/README.md`뿐이다. `origin/develop`(`ebf78aa`)으로 rebase했고 충돌은 없었다. rebase 뒤 테스트·린트를 다시 돌려 통과했다.
 
 ## 5. 남은 것·위험
 
