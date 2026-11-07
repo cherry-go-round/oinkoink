@@ -38,6 +38,9 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
     선정 순서·머리말이 되풀이한 순위·무주택은 규칙으로 만들지 않음(든든 2순위에 혼인 7년이 빠짐, 김제 B01).
 401-v3: 부모 수급에 같은 등본·30세 미만 조건이 붙으면 칸을 조합(제주 청년매입 1순위가 미등록이었음).
 494-v1: 취업준비생 갈래에 is_job_seeker == true(정선 B10-02, 후처리 ⑪도 같은 일을 한다).
+501-v1: 순위 규칙은 본문의 순위 표·문장에서만(참조 순위 표 금지, 정선 B14), 「앞 순위에 해당하지
+않는 자」는 not(any(앞 순위 조건)), 예비배우자는 배우자 칸·배우자 시·도는 계산 칸, 판정 불가
+배점·요건은 미추출이 아니라 UNSUPPORTED 규칙(공주 육아 지원, 김제 배우자 세대분리 중복입주).
 """
 
 import json
@@ -63,7 +66,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "494-v1"
+PROMPT_VERSION = "501-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -96,6 +99,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 할 일
 - 이 묶음의 자격·순위·가점·감점 조건을 규칙(rules)으로 뽑습니다. "같이 넣는 참조"는 이 묶음 대상의 조건을 완성하는 근거·기준값으로 씁니다.
   참조에만 적힌 조건이라도 이 묶음의 대상(순위·계층)에 걸리면 규칙으로 뽑고, 다른 대상의 것은 뽑지 않습니다.
+  다만 순위 부여 규칙(ASSIGN_RANK)은 순위 표·순위 문장이 이 묶음 본문에 있을 때만 만듭니다. 참조로 붙은 순위 표로는 만들지 않습니다(그 표가 있는 묶음이 만듭니다).
+  이 예외는 순위 부여 규칙에만 해당합니다. 참조로 붙은 배점표(가점·감점)·기준표의 규칙은 지금처럼 이 묶음 대상에 맞으면 뽑습니다.
   참조 표에 여러 계층(대학생·청년·신혼부부·고령자 등)이 같이 있으면 이 묶음 제목의 계층 것만 씁니다.
 - 규칙은 "condition_json 이 참이면 effect_kind 가 일어난다"로 읽힙니다. 자격 요건은 요건을 갖춘 상태를 조건으로 쓰고 effect_kind="ELIGIBLE" 입니다
   (예: 무주택 요건 → 조건 owns_house == false, ELIGIBLE). CANNOT_APPLY·VOID 는 원문이 "~하면 신청 불가·무효"라고 할 때만, 그 금지 상태를 조건으로 씁니다.
@@ -106,6 +111,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   원문이 "다음 중 하나"로 나열한 유형(수급자·한부모·차상위 등)만 유형마다 순위 규칙을 나눕니다.
   예: "2순위: 본인과 부모의 월평균소득 100% 이하, 자산 3억4,500만원 이하, 자동차 4,542만원 이하" → 순위 2 규칙 하나, 조건 {"all": [소득, 자산, 자동차]}, topic_code="INCOME".
   예: "1순위: 수급자, 한부모가족, 차상위계층 중 하나" → 순위 1 규칙 셋(WELFARE_BASIC·WELFARE_SINGLE_PARENT·WELFARE_NEAR_POVERTY).
+  "제1,2순위에 해당되지 않는 자", "1순위에 해당되지 않는 강원특별자치도 거주자"처럼 앞 순위를 빼는 순위는 표현할 수 있습니다. 앞 순위 조건을 그대로 {"not": {"any": [앞 순위 조건들]}} 로 쓰고(필요하면 all 로 이 순위 조건과 묶음) method="ENGINE" 입니다.
+  예: "3순위: 제1,2순위에 해당되지 않는 자" → 조건 {"not": {"any": [1순위 조건, 2순위 조건]}}, ASSIGN_RANK 3.
 - 원칙과 예외, "㉮ 또는 ㉯"처럼 그중 하나면 되는 자격은 순위가 없어도 규칙 하나입니다. 순위 부여가 아닌 규칙은 모두 함께 충족해야 하므로 대안·예외를 규칙으로 나누면 대안을 전부 요구하게 됩니다.
   대안이 모두 컬럼으로 표현되면 condition_json 에 {"any": [...]} 로 묶고, 한 대안 안에서 모두 갖춰야 하는 요건은 그 안에서 all 로 묶습니다.
   예: "혼인 중인 자, 예비신혼부부, 한부모 중 하나" → 규칙 하나, 조건 {"any": [혼인 중, 예비신혼, 한부모]}.
@@ -163,6 +170,9 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 조항끼리 같은 대상에 다른 기준을 말하면 하나를 고르지 말고 두 해석을 모두 규칙으로 두고 같은 conflict_group 과 certainty="NEEDS_REVIEW" 를 줍니다.
   대상이 다른 규칙(1순위와 2순위, 신혼부부와 예비신혼부부, 신청자 본인과 배우자)은 충돌이 아닙니다.
 - 컬럼 목록에 없는 사실이 필요하면 질문을 만들지 않고 컬럼도 새로 만들지 않습니다. method="UNSUPPORTED", certainty="NEEDS_REVIEW" 로 두고, 표현할 수 있는 부분이 없으면 condition_json 은 "" 입니다. self_check_question 은 항상 "" 입니다.
+  배점 항목·자격 요건·금지는 표현할 칸이 없어도 unextracted 에만 적지 않고 이 UNSUPPORTED 규칙으로 남깁니다(화면 「확인 필요」에 나와야 합니다).
+  같은 공고 안의 "1세대 1주택 신청, 중복 신청 시 전부 무효"와 다른 공고와의 중복 제한은 규칙이 아닙니다. 지금처럼 unextracted 에 "중복 제한(230)"으로 적습니다.
+  예: "⑤ 부모·자녀간 육아 지원세대(동일단지) 3점" → ADD_POINTS 3, method="UNSUPPORTED". 예: "배우자 세대분리는 중복입주로서 입주 불가"(배우자가 이미 임차인인 경우) → CANNOT_APPLY, method="UNSUPPORTED".
   원문의 요건·금지 방향은 effect_kind 에 그대로 씁니다. 금지 상황은 금지 상태를 조건으로 하고 CANNOT_APPLY 입니다.
 - 결격 컬럼({disqualification_columns})은 묻지 않고 신청자가 직접 확인하는 칸입니다. 결격 컬럼을 쓰는 규칙은 그 조건만 담고, 다른 컬럼과 한 조건식에 섞지 않습니다. 원문이 한 문장으로 묶어도 규칙을 나눕니다.
   예: "불법양도·전대로 적발된 후 4년이 지나지 않은 세대원이 있으면 신청 불가" → 조건 household_has_illegal_sublease_within4_years == true, CANNOT_APPLY.
@@ -170,6 +180,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   기준표가 있고 가구원수로 값을 찾을 수 있으면 UNSUPPORTED 가 아닙니다. 머리글에 비율이 여럿(70%·80%·90%)이어도 행마다 값이 하나면 그 값이 기준입니다.
 - 거주지·소득근거지 조건은 칸을 나눠 씁니다. 시·도는 residence_sido·workplace_sido, 시·군·구는 residence_sigungu·workplace_sigungu 이고(소득근거지는 근무지 칸입니다), 시·군·구 칸의 값은 "경기도 의정부시"처럼 시·도를 붙인 이름입니다.
   시·도 이름을 시·군·구 칸의 목록에 넣지 않습니다. 원문이 "거주지 또는 소득근거지"이면 두 칸을 모두 any 로 묶습니다.
+  배우자는 spouse_residence_sigungu·spouse_workplace_sigungu(시·군·구), spouse_residence_sido·spouse_workplace_sido(시·도) 입니다. 예비신혼부부의 예비배우자도 배우자 칸으로 쓰고, 대표신청자는 신청자 본인 칸입니다.
+  예: "신청자 본인 또는 배우자(예비신혼부부는 대표신청자 또는 예비배우자)가 강원특별자치도 거주" → {"any": [residence_sido 에 "강원특별자치도", spouse_residence_sido 에 "강원특별자치도"]}.
   원문·서류로만 확인할 수 있어 사용자가 답할 수 없으면 method="UNSUPPORTED" 로 두고 condition_json 에는 표현할 수 있는 만큼 씁니다.
 - 수급자 조건은 원문 범위에 맞는 칸을 고릅니다. 생계·의료·주거급여는 is_basic_livelihood_recipient, 차상위는 is_near_poor, 지원대상 한부모는 is_single_parent_support_target, 세대 안 등록 장애인은 household_has_registered_disabled 입니다.
   is_basic_livelihood_recipient 를 원문보다 넓게 쓰지 않습니다. 원문이 교육급여를 함께 나열하면(예: "생계·의료·주거·교육급여 수급자") is_basic_livelihood_recipient 하나로 쓰지 않고 {"contains": {"user": "recipient_benefit_types"}, "any_of": [나열한 급여 코드 모두]} 로 씁니다. 목록 칸은 contains 로 씁니다: 주거급여만·교육급여는 recipient_benefit_types(HOUSING·EDUCATION), 부모의 수급·차상위·한부모는 parents_recipient_status(RECIPIENT·NEAR_POOR·SINGLE_PARENT), 부모의 급여 종류는 parents_recipient_benefit_types, 등록 장애는 registered_disabled_relations(본인은 SELF) 입니다.

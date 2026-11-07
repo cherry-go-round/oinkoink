@@ -307,3 +307,23 @@ def test_condition_prompt_gates_job_seeker_branch() -> None:
         "취업준비생 요건(졸업·중퇴 후 기간, 최종 학교 유형)을 쓰는 갈래에는 is_job_seeker == true"
         in system
     )
+
+
+def test_condition_prompt_handles_rank_source_rest_rank_and_spouse() -> None:
+    """501-v1: 참조 순위 표 금지, 「앞 순위에 해당하지 않는 자」, 예비배우자·배우자 시·도(정선)."""
+    system = build_system_prompt()
+
+    assert "참조로 붙은 순위 표로는 만들지 않습니다" in system
+    assert "이 예외는 순위 부여 규칙에만 해당합니다" in system  # 공주 배점이 빠졌다
+    assert '{"not": {"any": [앞 순위 조건들]}}' in system
+    assert "예비신혼부부의 예비배우자도 배우자 칸으로" in system
+    assert "spouse_residence_sido" in system
+
+
+def test_condition_prompt_keeps_unjudgeable_points_as_unsupported_rules() -> None:
+    """501-v1: 칸이 없는 배점·요건도 미추출이 아니라 UNSUPPORTED 규칙(512 표본 공주·김제)."""
+    system = build_system_prompt()
+
+    assert "unextracted 에만 적지 않고 이 UNSUPPORTED 규칙으로 남깁니다" in system
+    assert "배우자 세대분리는 중복입주로서 입주 불가" in system
+    assert '중복 신청 시 전부 무효"와 다른 공고와의 중복 제한은 규칙이 아닙니다' in system
