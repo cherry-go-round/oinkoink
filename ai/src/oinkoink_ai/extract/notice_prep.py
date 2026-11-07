@@ -64,6 +64,8 @@ _TIER_NUMBER = re.compile(r"^[\s\d\-.)○◯■▷▶•①-⑳《〈<]+")
 _NOT_TIER_WORDS = ("서류", "가점", "배점")  # "■ 사회취약계층 입증서류", "○ 사회취약계층 가점사항"
 # 괄호 안은 계층 이름이 아니다: "■ 등기우편 신청 시 (65세 이상 고령자 등 정보취약계층)"(510 918)
 _PAREN = re.compile(r"\([^()]*\)?|（[^（）]*）?")
+# 계층 이름 뒤 단지 목록 괄호(쉼표가 든 것). "(예비)"·"( 주거약자 )"는 남긴다(511 788)
+_UNIT_LIST = re.compile(r"\s*[(（][^()（）]*,[^()（）]*(?:[)）]|$)")
 # 신청 방법 제목은 대상 낱말이 있어도 계층이 아니다
 _METHOD_TITLE = re.compile(r"신청\s*시|우편|접수|방문")
 # 경로 붕괴 검사(510): 조항 글의 "n-n(-n). 대상" 줄. 괄호 앞까지만 본다(788 "3-1. 대학 생 ( …")
@@ -245,6 +247,9 @@ def _list_tier_tracks(
         supply = SupplyClass.GENERAL
         for title in clause.section_path:
             supply = _find_supply(title) or supply
+        if SupplyClass.VULNERABLE == _find_supply(label):
+            # "청년 ( 주거약자 )" 아래 "■ 일반공급대상자"는 주거약자 경로다(511 788)
+            supply = SupplyClass.VULNERABLE
         found.setdefault((label, supply), []).append(clause.clause_id)
     return _to_candidates(found)
 
@@ -287,7 +292,13 @@ def _is_axis_title(title: str) -> bool:
 
 
 def _is_axis_item(title: str) -> bool:
-    return bool(_AXIS_MARK.match(title)) and not _NOT_AXIS_ITEM.search(title)
+    if _AXIS_MARK.match(title):
+        return not _NOT_AXIS_ITEM.search(title)
+    # 기호 없는 짧은 대상 제목도 항목이다(511 992 "우선공급 > 청년", "일반공급 > 고령자")
+    name = title.strip()
+    return len(name.replace(" ", "")) <= _SHORT_TIER_TITLE and (
+        _find_applicant(name)[1] != ApplicantType.OTHER
+    )
 
 
 def _find_supply(title: str) -> SupplyClass | None:
@@ -322,7 +333,7 @@ def _find_tier(title: str) -> str | None:
     if any(word in bare for word in _NOT_TIER_WORDS) or _METHOD_TITLE.search(bare):
         return None
     if _TIER.search(bare) and (match := _TIER.search(title)):
-        label = _TIER_NUMBER.sub("", match.group(1)).strip()
+        label = _UNIT_LIST.sub("", _TIER_NUMBER.sub("", match.group(1))).strip()
         # "■ 공급계층 재청약 가능", 띄어 쓴 "■ 공 급계층"(510 788)
         return label if label and "공급" not in label.replace(" ", "") else None
     match, bare_match = _NUMBERED_TIER.match(title), _NUMBERED_TIER.match(bare)
@@ -332,7 +343,8 @@ def _find_tier(title: str) -> str | None:
     if "자격" in name or "공급" in name.replace(" ", ""):
         return None
     _, applicant = _find_applicant(name)
-    return match.group(1) if applicant != ApplicantType.OTHER or "수급자" in name else None
+    label = _UNIT_LIST.sub("", match.group(1)).strip()
+    return label if applicant != ApplicantType.OTHER or "수급자" in name else None
 
 
 def list_missing_tiers(clauses: list[Clause], tracks: list[ApplyTrack]) -> list[str]:
