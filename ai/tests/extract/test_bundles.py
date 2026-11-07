@@ -332,3 +332,94 @@ def test_income_holding_criteria_section_is_reference_only(make_clause, make_doc
     assert "C-aaaaaaaa-0004" in {a.clause_id for a in rule.attachments}
     assert not criteria.is_extract_target
     assert criteria.skip_reason.startswith("공통 기준 절")
+
+
+def test_criteria_attaches_nearest_same_title_run(make_clause, make_document) -> None:
+    """510 992: 우선·일반에 같은 기준 제목이 있으면 묶음과 가까운 구간 하나만 붙인다."""
+    title = "■ 신청가능 소득ㆍ자산기준"
+    chapter = "5 신청자격"
+    first, second = [chapter, "우선공급", title], [chapter, "일반공급", title]
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001", "월평균소득 기준을 충족할 것. " + "가" * 300, [chapter, "우선공급"]
+        ),
+        make_clause("C-aaaaaaaa-0002", "| 우선 | 100% |" + " " * 300, first),
+        make_clause(
+            "C-aaaaaaaa-0003", "월평균소득 기준을 충족할 것. " + "나" * 300, [chapter, "일반공급"]
+        ),
+        make_clause("C-aaaaaaaa-0004", "| 일반 | 150% |" + " " * 300, second),
+    ]
+    bundles = build_bundles(make_document(clauses))
+    priority = next(b for b in bundles if "C-aaaaaaaa-0001" in b.clause_ids)
+    general = next(b for b in bundles if "C-aaaaaaaa-0003" in b.clause_ids)
+
+    assert {a.clause_id for a in priority.attachments} == {"C-aaaaaaaa-0002"}
+    assert {a.clause_id for a in general.attachments} == {"C-aaaaaaaa-0004"}
+
+
+def test_criteria_skips_renewal_titles_and_prohibition_bundles(make_clause, make_document) -> None:
+    """510: 갱신 할증 「자산기준 초과」는 기준 절이 아니다. 금지 문형 묶음에는 붙이지 않는다."""
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "총자산 기준을 충족할 것. " + "가" * 300, ["3 신청자격"]),
+        make_clause("C-aaaaaaaa-0002", "| 자산 | 3.45억 |" + " " * 300, ["■ 자산기준"]),
+        make_clause(
+            "C-aaaaaaaa-0003", "갱신 시 20% 할증" + " " * 300, ["15 갱신", "■ 자산기준 초과"]
+        ),
+        make_clause(
+            "C-aaaaaaaa-0004",
+            "총자산 기준을 넘으면 신청할 수 없습니다. " + "다" * 300,
+            ["12 유의사항"],
+        ),
+    ]
+    bundles = build_bundles(make_document(clauses))
+    rule = next(b for b in bundles if "C-aaaaaaaa-0001" in b.clause_ids)
+    guide = next(b for b in bundles if "C-aaaaaaaa-0004" in b.clause_ids)
+
+    assert {a.clause_id for a in rule.attachments} == {"C-aaaaaaaa-0002"}
+    assert guide.kind_basis == "PROHIBITION" and not guide.attachments
+
+
+def test_definition_term_drops_particle_and_long_source(make_clause, make_document) -> None:
+    """510: 「주택이란」의 용어는 「주택」이다. 긴 표 안의 정의는 붙이지 않는다."""
+    path = ["3 신청자격"]
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001", "무주택세대구성원일 것. 주택을 소유하지 않을 것. " + "가" * 300, path
+        ),
+        make_clause(
+            "C-aaaaaaaa-0002",
+            "무주택세대구성원이란 세대구성원 전원이 주택을 소유하지 않은 세대",
+            ["※ 용어"],
+        ),
+        make_clause(
+            "C-aaaaaaaa-0003",
+            "주택이란 건축물대장상 주택 " + "| 항목 | 금액 |" * 120,
+            ["■ 재산 항목"],
+        ),
+    ]
+    bundles = build_bundles(make_document(clauses))
+    rule = next(b for b in bundles if "C-aaaaaaaa-0001" in b.clause_ids)
+    reasons = {a.clause_id: a.reason for a in rule.attachments}
+
+    assert reasons.get("C-aaaaaaaa-0002") == "정의「무주택세대구성원」"
+    assert "C-aaaaaaaa-0003" not in reasons
+
+
+def test_short_item_does_not_merge_into_next_item(make_clause, make_document) -> None:
+    """510 793: 공급구분 아래 짧은 「③ 고령자」를 다음 항목 「④ 일반」에 합치지 않는다.
+    유의사항 장의 짧은 「가.」 항목은 지금처럼 다음 형제에 합친다."""
+    track = ["6 입주자격", "우선공급"]
+    guide = ["11 유의사항", "4. 청각장애인"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "65세 이상일 것", [*track, "③ 고령자"]),
+        make_clause("C-aaaaaaaa-0002", "무주택세대구성원일 것. " + "가" * 300, [*track, "④ 일반"]),
+        make_clause("C-aaaaaaaa-0003", "청력을 잃은 사람", [*guide, "가. 청력"]),
+        make_clause("C-aaaaaaaa-0004", "평형기능 장애. " + "나" * 300, [*guide, "나. 평형"]),
+    ]
+    bundles = build_bundles(make_document(clauses))
+
+    assert [b.clause_ids for b in bundles] == [
+        ["C-aaaaaaaa-0001"],
+        ["C-aaaaaaaa-0002"],
+        ["C-aaaaaaaa-0003", "C-aaaaaaaa-0004"],
+    ]
