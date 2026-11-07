@@ -8,6 +8,7 @@ import { colors } from '@/theme/colors';
 import { radius } from '@/theme/spacing';
 
 import { addChild } from '../api';
+import { canAnswerUnknown } from '../unknownPolicy';
 import {
   buildQuestionAnswers,
   createQuestionDraft,
@@ -133,7 +134,7 @@ function FieldsQuestion({ question, eyebrow, sheet, onClose }: QuestionContentPr
       isPrimaryDisabled={!isDraftReady(question, draft)}
       isSaving={sheet.isSaving}
       bottomAction={
-        question.allowUnknown
+        canAnswerUnknown(question.questionCode, question.allowUnknown)
           ? { label: '잘 모르겠어요, 넘어갈게요', onPress: sheet.skipQuestion }
           : null
       }

@@ -58,6 +58,8 @@ import {
   saveMockOnboardingStep,
 } from '@/features/onboarding/mocks';
 import type { OnboardingStepRequest } from '@/features/onboarding/profileMapping';
+import { saveMockProfileSection } from '@/features/profile/mocks';
+import type { SaveProfileSectionRequest } from '@/features/profile/types';
 import type { EvidenceSubjectType } from '@/features/evidence/types';
 
 import type { ApiQuery } from '../client';
@@ -128,6 +130,13 @@ const MOCK_ROUTES: MockRoute[] = [
     data: () => completeMockOnboarding(),
   },
   { method: 'GET', pattern: '/members/me/profile', data: () => getMockProfile() },
+  // 내 정보 영역 저장(features/profile/mocks.ts). -244 계약 전 가정 경로다.
+  {
+    method: 'PUT',
+    pattern: '/members/me/profile/steps/:step',
+    data: ({ step }: Record<string, string>, body: unknown) =>
+      saveMockProfileSection(Number(step), body as SaveProfileSectionRequest),
+  },
   // 신청 기록 등록 B2·B8~B11(features/applicationRecord/mocks.ts). 기록은 저장하지 않는다.
   {
     method: 'GET',
