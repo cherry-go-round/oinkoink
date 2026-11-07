@@ -56,6 +56,7 @@ class TableRow:
     row_index: int
     cells: list[str]
     text: str
+    grid_index: int  # part.rows 안의 위치(머리행 포함). 행 상자를 짝짓는다(269)
 
 
 class _RowParser(HTMLParser):
@@ -215,6 +216,7 @@ def build_table_rows(groups: list[TableGroup]) -> list[TableRow]:
                         row_index=row_index,
                         cells=grid_row.cells,
                         text=text,
+                        grid_index=k,
                     )
                 )
     return rows

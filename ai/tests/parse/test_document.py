@@ -182,3 +182,27 @@ def test_upstage_error_is_raised_as_is_and_nothing_is_saved() -> None:
 
     assert error.value.status_code == 402  # 배치를 멈출지는 worker가 상태 코드로 정한다
     assert store.objects == {}
+
+
+def test_pdf_bytes_reach_postprocess_only_for_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
+    """표 행 괘선(269)은 PDF 원본에서 읽는다. HWP·HWPX는 넘기지 않는다."""
+    seen: list[bytes | None] = []
+
+    def fake_build(response, document_id, content_hash, *, pdf=None):  # noqa: ANN001, ANN202
+        seen.append(pdf)
+        return [], {}
+
+    monkeypatch.setattr(document_module, "build_clauses", fake_build)
+    content = _pdf(1)
+    parse_document(_document(content), content, upstage=FakeUpstage(), store=MemoryObjectStore())
+
+    hwpx = b"PK\x03\x04 fake hwpx"
+    doc = _document(hwpx).model_copy(update={"file_format": FileFormat.HWPX})
+    one_page = {"usage": {"pages": 1}, "elements": []}
+
+    class HwpxUpstage:
+        def fetch_parse_result(self, file_name: str, content: bytes, form: dict[str, str]):
+            return one_page
+
+    parse_document(doc, hwpx, upstage=HwpxUpstage(), store=MemoryObjectStore())
+    assert seen == [content, None]

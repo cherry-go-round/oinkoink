@@ -15,6 +15,14 @@ _HEADER_NUMBER = re.compile(r"^\s*(\d{1,3})\b|\b(\d{1,3})\s*$")
 _BAR_PAGE = re.compile(r"^\s*(\d{1,3})\s*\||\|\s*(\d{1,3})\s*$")
 
 
+@dataclass(frozen=True)
+class Word:
+    """요소 안 단어 1개(Upstage `words`, 읽기 순서). 표 행·항목 좌표(269)에 쓴다."""
+
+    text: str
+    bbox: list[float]
+
+
 @dataclass
 class Block:
     """후처리 중의 Upstage 요소 1개. 끝나면 스키마 Clause(PDF_BLOCK)가 된다."""
@@ -29,6 +37,7 @@ class Block:
     printed_page: str | None = None
     section_path: list[str] = field(default_factory=list)
     is_heading: bool = False
+    words: list[Word] = field(default_factory=list)
 
     @property
     def is_page_furniture(self) -> bool:
@@ -63,9 +72,25 @@ def build_blocks(response: dict[str, Any]) -> list[Block]:
                 bbox=build_bbox(element.get("coordinates")),
                 text=content.get("text") or "",
                 html=content.get("html") or "",
+                words=_build_words(element.get("words")),
             )
         )
     return blocks
+
+
+def _build_words(raw: Any) -> list[Word]:
+    """`words`가 없거나(옵션 끔·HWP) 모양이 다른 단어는 버린다."""
+    words: list[Word] = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+            continue
+        try:
+            bbox = build_bbox(item.get("coordinates"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if bbox:
+            words.append(Word(text=item["text"], bbox=bbox))
+    return words
 
 
 def fill_printed_pages(blocks: list[Block]) -> None:
