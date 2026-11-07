@@ -193,6 +193,7 @@ def summarize_dry_run(report: Mapping[str, Any]) -> dict[str, Any]:
         "pages": pages,
         "failed_documents": [d["failure"] for d in failed],
         "tracks": len(report.get("tracks", [])),
+        "missing_tiers": report.get("missing_tiers", []),  # 510 경로 붕괴 검사
         "bundles": len(report["bundles"]),
         "extract_bundles": len(targets),
         "large_bundles": sum(b["large"] for b in bundles),
