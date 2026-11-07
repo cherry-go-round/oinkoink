@@ -7,6 +7,7 @@
 
 import json
 import os
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 
 from oinkoink_ai.extract import SourceDocument, build_bundles
+from oinkoink_ai.extract import bundles as bundles_module
 from oinkoink_ai.parse import build_clauses
 from oinkoink_ai.parse.document import ClauseExtra
 from oinkoink_ai.schema.codes import ClauseKind, DocumentKind, LocatorKind
@@ -83,6 +85,19 @@ def jeju_qna() -> SourceDocument:
 @pytest.fixture(scope="session")
 def jeju_bundles(jeju_notice, jeju_qna):
     return build_bundles(jeju_notice, [jeju_qna])
+
+
+@pytest.fixture(scope="session")
+def jeju_bundles_226(jeju_notice, jeju_qna):
+    """226 기록(10/28)을 받은 때의 분류로 묶는다.
+
+    512부터 「■ 소득 · 자산 산정방법」(B06)은 안내 묶음이라 기준표 참조가 붙지 않는다. 11/06 기록
+    (408·493)에서 이 묶음의 규칙은 0개이고 소득·자산 규칙은 B04가 뽑는다. 기록된 출력의 변환·검증
+    경로를 보려고 그때처럼 조건 묶음으로 둔다.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(bundles_module, "_CALC_TITLE", re.compile(r"(?!)"))
+        return build_bundles(jeju_notice, [jeju_qna])
 
 
 @pytest.fixture(scope="session")

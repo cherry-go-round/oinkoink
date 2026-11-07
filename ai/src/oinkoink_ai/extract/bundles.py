@@ -4,7 +4,8 @@
 - 단위: 기호 2단계(SH ○, LH ■)까지를 경계로 한 제목 아래 글. 5쪽을 넘으면 쪼개고, 300자 미만
   조각은 바로 뒤 형제 묶음에 합친다.
 - 분류: 제목 경로 낱말(P3 ①). 안내로 나뉜 묶음에 금지 문형이 있으면 조건으로 올린다(P3 ②).
-  저가 모델 걸러 올리기는 아직 하지 않는다.
+  저가 모델 걸러 올리기는 아직 하지 않는다. 서식·항목 설명·조회 안내·산정방법 제목은 조건
+  낱말이 있어도 안내이고, 금지 문형으로 올린 묶음은 걸린 문장과 앞뒤만 넣는다(512).
 - 참조(조건 묶음만): 공통 기준 절, 용어 정의, 같은 쪽 각주, 명시 참조(별표·붙임·Q&A·○쪽·
   "공고문(절 이름) 참고"). 데이터·안내 묶음에는 명시 참조만 붙인다. 못 찾은 명시 참조는
   `unresolved_refs`로 남기고, 그 말이 나온 조항을 근거로 쓴 규칙이 REF_UNRESOLVED가 된다.
@@ -43,16 +44,36 @@ _PROHIBITION = re.compile(
     r"|중복\s*신청|당첨\s*(?:취소|무효)|부적격|무효\s*처리"
     r"|(?:대상|범위|자격)에서\s*제외"
 )
-# 동의서·서식 절은 금지 문형이 있어도 올리지 않는다(동의 거부 시 불이익 안내는 판정 규칙이 아니다)
-_FORM_TITLE = re.compile(r"개인정보|민감정보|제\s*3\s*자\s*제공|동의서|동의\s*여부|서식|각서")
+# 동의서·서식 절은 금지 문형이 있어도 올리지 않는다(동의 거부 시 불이익 안내는 판정 규칙이 아니다).
+# 제목 낱말("자산")로 조건이 된 서식("[별지5] 기타 자산·부채 보유사실 확인서")도 안내로 돌린다(512).
+# 띄어 쓴 서식 제목("확 약 서", "위 임 장")은 빈칸을 지우고 본다. "확인서류"는 서류 목록이다
+_FORM_TITLE = re.compile(
+    r"개인정보|민감정보|제3자제공|동의서|동의여부|서식|각서|별지|확인서(?!류)|위임장|확약서|서약서"
+)
+# 조건 낱말이 있어도 안내로 돌리는 제목(512). 항목 설명·자료 출처·조회 안내는 경로 어디에 있어도,
+# 산정방법은 마지막 제목만 본다("자산보유기준 및 산정방법 > ■ 자산보유기준"은 기준표다).
+# 499 개발셋 조건 입력의 약 30%였고, 기존 기록 29묶음에서 규칙 5개가 나왔는데 모두 합쳐 들어온
+# 절(962 자동차가액 기준)이거나 되풀이였다. "무주택기간 산정 기준일"(무주택 예외)은 잡지 않는다
+_GUIDE_TITLE = re.compile(r"항목\s*설명|자료\s*출처|조회\s*(?:안내|방법|절차)")
+_CALC_TITLE = re.compile(
+    r"^[^가-힣]*(?:(?:소득|자산|재산|자동차\s*가액)[^>]{0,16})?산정\s*(?:방법|방식)\s*$"
+)
+_BLANK = re.compile(r"\s+")
 # 금지 문형이 있어도 서류 제출·통보·동의 절차를 말하는 문장이면 판정 규칙이 아니다
 # (서류요건·안내, 230). 229 제주 실측: "부적격자로 통보받은 날부터…"(주택 범위), "동의서를
 # 제출하지 않으면 신청이 불가"(자산 산정 상세) 두 문장 때문에 규칙 0개 묶음 2개가 올라와
 # 공고 크레딧의 35%를 썼다
-_PROCEDURAL = re.compile(r"제출|통보|서류|동의|첨부|발급")
+# 「부적격 사유에 대한 소명의무는 신청자에게」도 절차다(512: 안내로 돌린 산정방법 묶음이 이 문장
+# 하나로 다시 올라왔다)
+_PROCEDURAL = re.compile(r"제출|통보|서류|동의|첨부|발급|소명")
 # 문장 경계: "~다.", 글머리표, 조항 경계([C-… 줄).
 # 조항 안의 줄바꿈은 문장 중간일 수 있어 끊지 않는다
 _SENTENCE_END = re.compile(r"(?<=다\.)\s*|•|\n(?=\[C-)")
+# 금지 문형으로 올린 묶음은 걸린 문장과 앞뒤 한 문장만 넣는다(512: 255묶음 102만 → 14만 자).
+# 조항 id 줄은 남겨 근거를 그대로 쓴다. 글머리표는 문장 머리로 남긴다
+_EXCERPT_SPLIT = re.compile(r"(?<=다\.)\s+|\s+(?=[•※])|\n")
+_EXCERPT_CONTEXT = 1
+_LINE_HEAD = re.compile(r"^(\s*\[[^\]]+\]\s?)(.*)$", re.DOTALL)
 # 공통 기준 절: (묶음 글에 이 말이 나오면, 제목이 이 꼴인 절을 붙인다). 제목은 기호를 지우고 본다
 _CRITERIA_LINKS = [
     (re.compile(r"월평균\s*소득|소득\s*기준"), re.compile(r"소득(?:자산|보유)?기준")),
@@ -72,17 +93,32 @@ _DEFINITION_IS = re.compile(
 )
 _ROMAN = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ"
 _APPENDIX = re.compile(r"별표\s*(\d+)")
+# 별표·붙임 번호. "붙임1~4"처럼 범위면 번호마다 참조로 본다(512)
+_APPENDIX_REF = re.compile(r"(별표|붙임)\s*(\d+)(?:\s*[~∼～]\s*(\d+))?")
+_MAX_APPENDIX_RANGE = 15
 _REF_PATTERNS = [
-    (_APPENDIX, "별표"),
-    (re.compile(r"붙임\s*(\d+)"), "붙임"),
-    (re.compile(rf"(?:Q\s*&\s*A|질의\s*응답)(?:\s*([{_ROMAN}]+\s*-\s*\d+))?"), "Q&A"),
-    (re.compile(r"(\d{1,3})\s*쪽"), "쪽"),
+    # 번호 없는 "첨부된 Q&A를 참고"는 찾아 붙일 곳이 없어 참조로 보지 않는다(512 LH 7행)
+    (re.compile(rf"(?:Q\s*&\s*A|질의\s*응답)\s*([{_ROMAN}]+\s*-\s*\d+)"), "Q&A"),
+    # "20~25쪽"은 범위 전체를 찾는다(512). 끝 쪽만 잡으면 앞쪽 내용이 빠졌다
+    (re.compile(r"(?:(\d{1,3})\s*[~∼～]\s*)?(\d{1,3})\s*쪽"), "쪽"),
     (re.compile(r"공고문\s*\(([^)]{2,40})\)\s*(?:을|를)?\s*참고"), "절 이름"),
 ]
-# 공고문 안에서 찾을 수 없는 별표(341): 「공공주택 특별법 시행규칙」 별표3처럼 법령을 가리키는 말
-_LAW_BEFORE_APPENDIX = re.compile(r"(?:」|시행령|시행규칙|특별법|법률)\s*[\[(]?\s*$")
-# 조항이 별표·붙임 자신의 제목으로 시작할 때 그 앞에 오는 글자(341): "[붙임1] 주택 소유여부…"
-_APPENDIX_MARK_BEFORE = re.compile(r"^[\s\[(<〈【]*$")
+_MAX_PAGE_RANGE = 3  # 넘으면 끝 쪽만 붙인다(512: 6쪽이면 308340 한 공고에 12만 자가 붙었다)
+# 공고문 안에서 찾을 수 없는 별표(341): 「공공주택 특별법 시행규칙」 별표3처럼 법령을 가리키는 말.
+# 반각 "｣"·"규칙"·"지침"·"제1조의2," 뒤 별표도 법령이다(512 LH 916·917·958·1017 26행)
+_LAW_BEFORE_APPENDIX = re.compile(
+    r"(?:[」｣]|시행령|시행\s*규칙|규칙|특별법|법률|지침|제\s*\d+\s*조(?:의\s*\d+)?\s*,)\s*[\[(]?\s*$"
+)
+# 법령 별표 바로 뒤에 이어 적은 별표("별표5의2, 별표6의4", 512 LH 993)
+_APPENDIX_CHAIN = re.compile(r"^(?:의\s*\d+)?\s*(?:,|및|와|과)\s*$")
+# 조항이 별표·붙임 자신의 제목으로 시작할 때 그 앞에 오는 글자(341): "[붙임1] 주택 소유여부…".
+# 같은 줄 앞부분만 본다. 목차 줄과 표 칸("| [ 붙임 4] …")도 자기 제목이다(512 40행)
+_APPENDIX_MARK_BEFORE = re.compile(r"^[\s|\[(<〈【]*$")
+# 별표·붙임 표시가 제목으로 안 잡혔을 때 찾는 표시 블록(512 SH 303557 「별표1」은 표 뒤에 읽힘)
+_APPENDIX_START = re.compile(r"^[\s|\[(<〈【]*(?:별표|붙임)\s*\d")
+_TOC_LINE = re.compile(r"[.·…]{3,}\s*\d+\s*$")
+# 붙임은 빈 서식이라(최대 6천 자) 찾으면 해소한 것으로만 두고 붙이지 않는다(512)
+_NOT_ATTACHED = "찾았으나 서식 붙임이라 붙이지 않음"
 # 위 꼴이라도 뒤에 이 말이 오면 다른 별표·붙임을 가리키는 문장이다: "별표 3의 기준을 따릅니다"
 _APPENDIX_REF_AFTER = re.compile(r"^[\s\])>〉】]*(?:의|에|을|를|와|과|및|참고|참조)")
 # 데이터 묶음 중 뽑는 절(230): 일정·임대조건·공급. 서류 절은 S15P31A303-286이 뽑는다
@@ -94,7 +130,10 @@ _DOC_TITLE = re.compile(r"서류|별표")
 _DOC_LIST_TITLE = re.compile(r"(?:제출|구비|첨부|입증|접수|기본|신청|심사)\s*서류")
 # 안내로 분류된 서류 표(전북 "본인 확인서류", 김제 "계약체결 시 구비(제출)서류", SH "공통 제출").
 # 안내 절은 "서류제출 방법"처럼 제목이 비슷한 것이 많아 서류 이름이 여럿 나올 때만 본다
-_DOC_GUIDE_TITLE = re.compile(r"구비|제출\s*서류|확인\s*서류|공통\s*제출|방문")
+_DOC_GUIDE_TITLE = re.compile(
+    r"구비|제출\s*서류|확인\s*서류|공통\s*제출|방문"
+    r"|(?:기본|추가|공통|보완|입증|준비|증빙)\s*서류"  # GH 780 「■ 기본서류」 표 26행(512)
+)
 _DOC_NAME = re.compile(r"신분증|인감|위임장|등본|증명서|확인서")
 _MIN_DOC_NAMES = 3
 DOC_BUNDLE_PREFIX = "DOC-"
@@ -122,6 +161,7 @@ SCHEDULE_BUNDLE_PREFIX = "SCH-"
 # SH "소득·자산 심사업무 처리 절차도"에만 "최종 당첨자 발표: 1. 29. 16시 이후"가 있다(411)
 _SCHEDULE_TITLE = re.compile(r"일정|절차")
 _DATE = re.compile(r"\d{1,2}\s*[.월]\s*\d{1,2}")
+_RANK_TITLE = re.compile(r"\d\s*순위")
 _MIN_SCHEDULE_DATES = 2
 # 중복 제한·공고 행동 묶음(공고당 1개씩, 286). 동의서("중복입주 확인")와 서류 목록 절은 보지 않는다
 DUPLICATE_BUNDLE_ID = "DUPLICATE"
@@ -375,27 +415,60 @@ def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | No
 
 
 def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle]:
-    """제목이 일정이고 날짜가 있는 조건 묶음을 데이터 묶음으로도 만든다."""
-    result = []
+    """제목이 일정이고 날짜가 있는 조건 묶음을 데이터 묶음으로도 만든다.
+
+    일정 장 아래 순위별 묶음("01 | 공급 일정 > □ 일반공급 2순위")은 이어진 것끼리 하나로 모은다
+    (512 SH 303557·309467). 쪽 배치 탓에 날짜가 순위 묶음과 어긋나(3순위 묶음엔 날짜가 없다)
+    날짜는 모은 글로 센다.
+    """
+    groups: list[list[Bundle]] = []
     for bundle in bundles:
         if bundle.clause_kind != ClauseKind.CONDITION or not bundle.section_path:
             continue
-        if not _SCHEDULE_TITLE.search(bundle.section_path[-1]):
-            continue
-        text = "\n".join(index.clauses[i].text for i in _list_own_ids(bundle, index))
+        if _SCHEDULE_TITLE.search(bundle.section_path[-1]):
+            groups.append([bundle])
+        elif _is_rank_schedule(bundle):
+            previous = groups[-1] if groups else None
+            if (
+                previous
+                and _is_rank_schedule(previous[-1])
+                and previous[-1].section_path[:-1] == bundle.section_path[:-1]
+                and bundles.index(previous[-1]) + 1 == bundles.index(bundle)
+            ):
+                previous.append(bundle)
+            else:
+                groups.append([bundle])
+    result = []
+    for group in groups:
+        first = group[0]
+        clause_ids = [cid for bundle in group for cid in bundle.clause_ids]
+        text = "\n".join(
+            index.clauses[i].text for cid in clause_ids for i in index.list_descendant_ids(cid)
+        )
         if len(_DATE.findall(text)) < _MIN_SCHEDULE_DATES:
             continue
         result.append(
             replace(
-                bundle,
-                bundle_id=f"{SCHEDULE_BUNDLE_PREFIX}{bundle.bundle_id}",
+                first,
+                bundle_id=f"{SCHEDULE_BUNDLE_PREFIX}{first.bundle_id}",
                 clause_kind=ClauseKind.DATA,
                 kind_basis=SCHEDULE_BUNDLE_PREFIX,
+                section_path=first.section_path if len(group) == 1 else first.section_path[:-1],
+                page_indexes=sorted({p for bundle in group for p in bundle.page_indexes}),
+                clause_ids=clause_ids,
                 attachments=[],
                 unresolved_refs=[],
             )
         )
     return result
+
+
+def _is_rank_schedule(bundle: Bundle) -> bool:
+    """일정 장 아래 "N순위" 절. 제목 낱말 "순위" 때문에 조건 묶음이 됐다."""
+    return bool(
+        _RANK_TITLE.search(bundle.section_path[-1])
+        and any(_SCHEDULE_TITLE.search(title) for title in bundle.section_path[:-1])
+    )
 
 
 def _build_doc_bundles(
@@ -441,7 +514,7 @@ def _is_doc_list(bundle: Bundle, index: _Index) -> bool:
         return bool(_DOC_LIST_TITLE.search(bundle.section_path[-1]))
     if bundle.clause_kind == ClauseKind.GUIDE and bundle.section_path:
         last = bundle.section_path[-1]
-        if _FORM_TITLE.search(last) or not _DOC_GUIDE_TITLE.search(last):
+        if _is_form_title(last) or not _DOC_GUIDE_TITLE.search(last):
             return False
         text = "\n".join(index.clauses[i].text for i in _list_own_ids(bundle, index))
         return len(_DOC_NAME.findall(text)) >= _MIN_DOC_NAMES
@@ -470,7 +543,9 @@ def _build_collected_bundle(
         for group in groups:
             for clause in group:
                 path = " ".join(clause.section_path)
-                if skip_forms and (_FORM_TITLE.search(path) or _DOC_LIST_TITLE.search(path)):
+                if skip_forms and (
+                    _is_form_path(clause.section_path) or _DOC_LIST_TITLE.search(path)
+                ):
                     continue
                 ids = index.list_descendant_ids(clause.clause_id)
                 text = "\n".join(index.clauses[i].text for i in ids)
@@ -569,6 +644,7 @@ def _merge_short_units(units: list[_Unit]) -> list[_Unit]:
             and following
             and following.key[: len(parent)] == parent
             and not _is_sibling_item(unit, following)
+            and not (_is_guide_path(following.key) and not _is_guide_path(unit.key))
         ):
             pending = unit.clauses
             continue
@@ -589,18 +665,34 @@ def _is_sibling_item(unit: _Unit, following: _Unit) -> bool:
 
 def _classify(section_path: list[str], own_text: str) -> tuple[ClauseKind, str]:
     kind = classify_clause_kind(section_path)
-    is_form = any(_FORM_TITLE.search(title) for title in section_path)
+    is_form = _is_form_path(section_path)
+    if kind == ClauseKind.CONDITION and _is_guide_path(section_path):
+        kind = ClauseKind.GUIDE
     if kind == ClauseKind.GUIDE and not is_form and _has_prohibition(own_text):
         return ClauseKind.CONDITION, "PROHIBITION"
     return kind, "TITLE_WORDS"
 
 
+def _is_form_title(title: str) -> bool:
+    return bool(_FORM_TITLE.search(_BLANK.sub("", title)))
+
+
+def _is_form_path(section_path: Sequence[str]) -> bool:
+    return any(_is_form_title(title) for title in section_path)
+
+
+def _is_guide_path(section_path: Sequence[str]) -> bool:
+    """규칙이 거의 없는 안내 제목(서식·항목 설명·조회 안내·산정방법) 아래 절인지(512)."""
+    return (
+        _is_form_path(section_path)
+        or any(_GUIDE_TITLE.search(title) for title in section_path)
+        or bool(section_path and _CALC_TITLE.search(_normalize_title(section_path[-1])))
+    )
+
+
 def _has_prohibition(text: str) -> bool:
     """신청·자격을 막는 문장이 하나라도 있는지. 절차(제출·통보·동의) 문장은 세지 않는다."""
-    return any(
-        _PROHIBITION.search(sentence) and not _PROCEDURAL.search(sentence)
-        for sentence in _SENTENCE_END.split(text)
-    )
+    return any(_is_prohibition(sentence) for sentence in _SENTENCE_END.split(text))
 
 
 # 참조
@@ -750,8 +842,9 @@ def _attach_references(
             if not found and subject:
                 found = _resolve_ref_subject(subject, index, notice_kind)
                 reason = f"명시 참조 {kind} {target}의 주제「{subject}」"
-            for cid in found:
-                add(cid, reason)
+            if why != _NOT_ATTACHED:
+                for cid in found:
+                    add(cid, reason)
             if not found:
                 bundle.unresolved_refs.append(UnresolvedRef(kind, target, why, source_id))
     sources = {*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)}
@@ -814,24 +907,43 @@ def _cites_law_appendix(text: str) -> bool:
 
 
 def _find_explicit_refs(text: str) -> list[tuple[str, str]]:
-    refs = []
+    refs: list[tuple[str, str]] = []
+
+    def push(kind: str, target: str) -> None:
+        if (kind, target) not in refs:
+            refs.append((kind, target))
+
+    law_end: int | None = None  # 바로 앞 법령 별표가 끝난 곳
+    for match in _APPENDIX_REF.finditer(text):
+        kind, before, after = match.group(1), text[: match.start()], text[match.end() :]
+        chained = (
+            kind == "별표"
+            and law_end is not None
+            and bool(_APPENDIX_CHAIN.match(text[law_end : match.start()]))
+        )
+        if _LAW_BEFORE_APPENDIX.search(before) or chained:
+            law_end = match.end()
+            continue
+        if _is_own_appendix_title(before, after):
+            continue
+        low = int(match.group(2))
+        high = int(match.group(3) or low)
+        for n in range(low, high + 1) if 0 <= high - low < _MAX_APPENDIX_RANGE else [low]:
+            push(kind, str(n))
     for pattern, kind in _REF_PATTERNS:
         for match in pattern.finditer(text):
-            if kind in ("별표", "붙임") and _is_not_notice_appendix_ref(
-                text[: match.start()], text[match.end() :]
-            ):
-                continue
-            target = re.sub(r"\s+", "", match.group(1)) if match.group(1) else ""
-            if (kind, target) not in refs:
-                refs.append((kind, target))
+            if kind == "쪽":
+                low, high = match.group(1), match.group(2)
+                push(kind, f"{low}~{high}" if low else high)
+            else:
+                push(kind, re.sub(r"\s+", "", match.group(1)))
     return refs
 
 
-def _is_not_notice_appendix_ref(before: str, after: str) -> bool:
-    """법령의 별표이거나 그 조항 자신의 제목이면 공고문 안에서 찾을 참조가 아니다."""
-    if _LAW_BEFORE_APPENDIX.search(before):
-        return True
-    return bool(_APPENDIX_MARK_BEFORE.match(before) and not _APPENDIX_REF_AFTER.match(after))
+def _is_own_appendix_title(before: str, after: str) -> bool:
+    """줄 머리의 별표·붙임 표시(조항 자신·목차·표 칸의 제목)면 공고문 안에서 찾을 참조가 아니다."""
+    line = before[before.rfind("\n") + 1 :]
+    return bool(_APPENDIX_MARK_BEFORE.match(line) and not _APPENDIX_REF_AFTER.match(after))
 
 
 def _resolve_ref(
@@ -839,7 +951,7 @@ def _resolve_ref(
 ) -> tuple[list[str], str]:
     """참조 → 붙일 조항 id. 못 찾으면 ([], 이유)."""
     if kind in ("별표", "붙임"):
-        return _resolve_appendix(kind, target, index, titles)
+        return _resolve_appendix(kind, target, index, titles, notice_kind)
     if kind == "Q&A":
         qna = index.list_blocks(DocumentKind.QNA)
         if not qna:
@@ -849,10 +961,14 @@ def _resolve_ref(
         found = _resolve_qna(qna, target)
         return found, "" if found else "Q&A에서 그 번호를 못 찾음"
     if kind == "쪽":
+        low, _, high = target.rpartition("~")
+        pages = {high}
+        if low and 0 <= int(high) - int(low) < _MAX_PAGE_RANGE:
+            pages = {str(p) for p in range(int(low), int(high) + 1)}
         found = [
             c.clause_id
             for c in index.list_blocks(notice_kind)
-            if c.printed_page == target and not index.extras[c.clause_id].is_heading
+            if c.printed_page in pages and not index.extras[c.clause_id].is_heading
         ]
         return found, "" if found else "그 쪽 번호를 못 찾음"
     name = _normalize_title(target)[:6]
@@ -863,9 +979,13 @@ def _resolve_ref(
 
 
 def _resolve_appendix(
-    kind: str, target: str, index: _Index, titles: dict[str, list[str]]
+    kind: str,
+    target: str,
+    index: _Index,
+    titles: dict[str, list[str]],
+    notice_kind: DocumentKind,
 ) -> tuple[list[str], str]:
-    """별표 n·붙임 n: 같은 문서의 "별표 n" 제목 → 첨부 APPENDIX 문서 순서로 찾는다."""
+    """별표 n·붙임 n: 같은 문서의 "별표 n" 제목 → 첨부 APPENDIX 문서 → 표시 블록 순서로 찾는다."""
     mark = re.compile(rf"{kind}\s*{target}(?!\d)")
     for title, ids in titles.items():
         if mark.search(title):
@@ -873,7 +993,47 @@ def _resolve_appendix(
     for blocks in index.blocks.get(DocumentKind.APPENDIX, []):
         if any(mark.search(c.text) for c in blocks[:3]):
             return [c.clause_id for c in blocks], ""
+    found = _find_appendix_page(kind, target, index, notice_kind)
+    if found:
+        return found, _NOT_ATTACHED if kind == "붙임" else ""
     return [], f"{kind} {target}을(를) 공고문 제목·첨부 문서에서 못 찾음"
+
+
+def _find_appendix_page(
+    kind: str, target: str, index: _Index, notice_kind: DocumentKind
+) -> list[str]:
+    """첫 줄이 "[별표 n]"인 본문·쪽 머리 블록이 있는 쪽의 블록(512).
+
+    SH 303557은 「별표1」 표시 블록이 표보다 뒤에 읽혀 제목으로 안 잡혔다. 표시 다음부터 붙이면
+    3글자만 붙어, 같은 쪽 블록을 붙인다. 같은 쪽에 다른 별표·붙임 표시가 있으면 그 앞뒤에서 자른다.
+    """
+    mark = re.compile(rf"^[\s|\[(<〈【]*{kind}\s*{target}(?!\d)")
+    blocks = [b for b in index.list_blocks(notice_kind) if b.text.strip()]
+    if not blocks:
+        return []
+    document_id = blocks[0].document_id
+    candidates = [
+        *blocks,
+        *(
+            c
+            for cid, c in index.clauses.items()
+            if index.extras[cid].is_page_furniture and c.document_id == document_id
+        ),
+    ]
+    for clause in candidates:
+        first = clause.text.strip().split("\n", 1)[0]
+        match = mark.match(first)
+        if not match or _TOC_LINE.search(first) or _APPENDIX_REF_AFTER.match(first[match.end() :]):
+            continue
+        same = [b for b in blocks if b.page_index == clause.page_index]
+        if clause in same:
+            k = same.index(clause)
+            starts = [j for j, b in enumerate(same) if _APPENDIX_START.match(b.text.strip())]
+            low = max([j for j in starts if j < k], default=-1) + 1
+            high = min([j for j in starts if j > k], default=len(same))
+            same = same[low:high]
+        return [b.clause_id for b in same]
+    return []
 
 
 def _resolve_qna(qna: list[Clause], target: str) -> list[str]:
@@ -986,8 +1146,15 @@ def _mark_skips(bundles: list[Bundle], titles: dict[str, list[str]]) -> None:
 def _render_bundle(bundle: Bundle, index: _Index) -> str:
     pages = ", ".join(str(p + 1) for p in bundle.page_indexes)
     lines = [f"## {bundle.bundle_id} {' > '.join(bundle.section_path)} (쪽 {pages})"]
-    for cid in bundle.clause_ids:
-        lines += _render_clause(cid, index, indent="")
+    body = [line for cid in bundle.clause_ids for line in _render_clause(cid, index, indent="")]
+    # 제목 없는 공고 머리는 공고 요약이라 요건이 있다(512 김제: "60세 이상 신청 가능"이 여기에만
+    # 있어 발췌하자 연령 규칙이 빠졌다). 그대로 넣는다
+    if bundle.kind_basis == "PROHIBITION" and bundle.section_path:
+        excerpt = _excerpt_prohibitions(body)
+        if excerpt:
+            lines.append("(신청을 막는 문장과 그 앞뒤 문장만 옮김)")
+            body = excerpt
+    lines += body
     if bundle.attachments:
         lines.append("### 같이 넣는 참조")
         for attachment in bundle.attachments:
@@ -998,6 +1165,37 @@ def _render_bundle(bundle: Bundle, index: _Index) -> str:
             f"- 참조 미해결: {ref.kind} {ref.target} ({ref.reason}) — {ref.from_clause_id}"
         )
     return "\n".join(lines)
+
+
+def _excerpt_prohibitions(lines: list[str]) -> list[str]:
+    """줄마다 금지 문장과 앞뒤 한 문장만 남긴다. 걸린 행이 없는 표 머리 줄은 뺀다."""
+    kept: list[str] = []
+    table_head: str | None = None
+    for line in lines:
+        match = _LINE_HEAD.match(line)
+        head, text = (match.group(1), match.group(2)) if match else ("", line)
+        if line.endswith("· 표]"):
+            table_head = line
+            continue
+        sentences = [s for s in _EXCERPT_SPLIT.split(text) if s.strip()]
+        hits = [i for i, s in enumerate(sentences) if _is_prohibition(s)]
+        picked = sorted(
+            {j for i in hits for j in range(i - _EXCERPT_CONTEXT, i + _EXCERPT_CONTEXT + 1)}
+            & set(range(len(sentences)))
+        )
+        if not picked:
+            continue
+        if table_head is not None and line.startswith(" "):
+            kept.append(table_head)
+            table_head = None
+        elif not line.startswith(" "):
+            table_head = None
+        kept.append(head + " ".join(sentences[j].strip() for j in picked))
+    return kept
+
+
+def _is_prohibition(sentence: str) -> bool:
+    return bool(_PROHIBITION.search(sentence)) and not _PROCEDURAL.search(sentence)
 
 
 def _render_clause(clause_id: str, index: _Index, *, indent: str) -> list[str]:

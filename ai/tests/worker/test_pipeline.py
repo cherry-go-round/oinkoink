@@ -207,7 +207,7 @@ def test_raw_files_and_report_go_to_object_store(jeju_run) -> None:
         assert f"raw/{hashlib.sha256(content).hexdigest()}." in "\n".join(keys)
     report = json.loads(deps.store.objects[f"runs/{NV}/0/report.json"])
     assert report["processing_status"] == "PARTIALLY_UNRESOLVED"
-    assert {b["bundle_id"] for b in report["bundles"]} >= {"B04", "B06", "B07"}
+    assert {b["bundle_id"] for b in report["bundles"]} >= {"B04", "B07"}
     assert report["est_credits"] == run.est_credits > 0
 
 
@@ -221,12 +221,13 @@ def test_guide_bundles_are_not_extracted(jeju_run) -> None:
     assert not bundle_ids & {"B09", "B12", "B13", "B20", "B21", "B22"}
     # 서류 제출·통보 절차 문장으로만 올라오던 주택 범위·자산 산정 상세도 뺀다
     assert not bundle_ids & {"B18", "B19"}
-    # 조건 5개 + 데이터 3개(모집일정·임대조건·공급일정) + 선정방식
+    # 512부터 「■ 소득 · 자산 산정방법」(B06)은 안내다. 11/06 기록에서 규칙 0개였다
+    assert "B06" not in bundle_ids
+    # 조건 4개 + 데이터 3개(모집일정·임대조건·공급일정) + 선정방식
     # + 서류 절 2개 + 전환 기준·중복 제한·공고 행동(286)
     assert bundle_ids == {
         "B01",
         "B04",
-        "B06",
         "B07",
         "B14",
         "B02",

@@ -42,8 +42,8 @@ class ReplayLLM:
 
 
 @pytest.fixture(scope="module")
-def results(jeju_bundles, recorded_columns):
-    by_id = {b.bundle_id: b for b in jeju_bundles}
+def results(jeju_bundles_226, recorded_columns):
+    by_id = {b.bundle_id: b for b in jeju_bundles_226}
     out = {}
     for path in BUNDLE_FILES:
         record = json.loads(path.read_text("utf-8"))
