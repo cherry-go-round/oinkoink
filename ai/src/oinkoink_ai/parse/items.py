@@ -3,13 +3,14 @@
 목록·문단 블록의 줄을 ①②·㉮㉯·"①-㉮" 기호로 다시 자른다. Upstage 요소 경계는 번호 항목과
 맞지 않아서, 딸린 `*`·※ 줄이 **다음** 항목과 한 요소로 묶여 오는 일이 많다. 그래서 `*`·※ 줄은
 바로 **앞** 항목에 붙인다. 표·제목이 끼거나 쪽이 바뀌면 앞 항목에 붙이지 않는다.
-항목 좌표는 원래 요소 상자다(줄 단위 좌표는 words가 필요해 후속 작업).
+항목 좌표는 항목 줄의 단어(Upstage `words`)를 감싼 상자다. 단어로 못 찾으면 요소 상자다(269).
 """
 
 import re
 from dataclasses import dataclass, field
 
 from oinkoink_ai.parse.blocks import Block
+from oinkoink_ai.parse.coords import build_words_bbox
 
 _CIRCLED_NUM = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 _CIRCLED_KO = "".join(chr(c) for c in range(0x326E, 0x327C))  # ㉮~㉻
@@ -29,6 +30,7 @@ class Item:
     lines: list[str]
     notes: list[str] = field(default_factory=list)
     blocks: list[Block] = field(default_factory=list)
+    source_lines: list[tuple[Block, str]] = field(default_factory=list)  # 줄과 그 줄이 있던 요소
 
     @property
     def text(self) -> str:
@@ -59,13 +61,16 @@ def split_items(blocks: list[Block]) -> list[Item]:
                     section_path=list(block.section_path),
                     lines=[line],
                     blocks=[block],
+                    source_lines=[(block, line)],
                 )
                 items.append(current)
             elif _NOTE_MARK.match(line) and current is not None:
                 current.notes.append(line)
+                current.source_lines.append((block, line))
                 if block not in current.blocks:
                     current.blocks.append(block)
             elif current is not None and block in current.blocks:
+                current.source_lines.append((block, line))
                 # 같은 요소 안에서 줄이 바뀐 이어지는 글. *·※ 줄 다음이면 그 주석의 이어지는 글이다
                 if current.notes:
                     current.notes[-1] += " " + line
@@ -77,7 +82,14 @@ def split_items(blocks: list[Block]) -> list[Item]:
 
 
 def build_item_bbox(item: Item) -> list[float] | None:
-    """항목이 걸친 요소 상자들을 감싸는 상자. 모두 같은 쪽이다(쪽이 바뀌면 항목이 끊긴다)."""
+    """항목 줄의 단어를 감싼 상자. 단어로 못 찾으면 항목이 걸친 요소 상자들을 감싼 상자.
+
+    모두 같은 쪽이다(쪽이 바뀌면 항목이 끊긴다).
+    """
+    if all(b.words for b in item.blocks):
+        words_bbox = build_words_bbox([(b.words, line) for b, line in item.source_lines])
+        if words_bbox:
+            return words_bbox
     boxes = [b.bbox for b in item.blocks if b.bbox]
     if not boxes:
         return None
