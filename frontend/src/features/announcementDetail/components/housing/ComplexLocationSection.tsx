@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { kakaoMapJsKey } from '@/api/config';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -32,15 +31,8 @@ export function ComplexLocationSection({ complexes }: ComplexLocationSectionProp
       {complexes.map((complex, index) => (
         <ComplexNearbyCard key={`${complex.name ?? ''}-${index}`} complex={complex} />
       ))}
-      <Text style={styles.source}>{getComplexSourceText()}</Text>
     </View>
   );
-}
-
-/** 지도·시설 출처 안내 한 줄. 주택 상세에서도 쓴다. */
-export function getComplexSourceText(): string {
-  const map = kakaoMapJsKey ? '카카오' : '© OpenStreetMap';
-  return `지도 ${map} · 시설 정보 카카오 · 단지 이름은 기관 기준이에요`;
 }
 
 const styles = StyleSheet.create({
@@ -50,9 +42,5 @@ const styles = StyleSheet.create({
   title: {
     ...textStyles.body14Bold,
     color: colors.textPrimary,
-  },
-  source: {
-    ...textStyles.caption12Regular,
-    color: colors.textMuted,
   },
 });

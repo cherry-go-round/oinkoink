@@ -14,7 +14,6 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { findComplexForUnit, listLocatedComplexes } from '../complexMap';
-import { getComplexSourceText } from '../components/housing/ComplexLocationSection';
 import { ComplexMap } from '../components/housing/ComplexMap';
 import { ComplexNearbyCard } from '../components/housing/ComplexNearbyCard';
 import { DepositConversionCard } from '../components/housing/DepositConversionCard';
@@ -176,7 +175,6 @@ export function HousingDetailScreen({
               <Text style={styles.sectionTitle}>위치·주변 시설</Text>
               {locatedComplexes.length > 0 ? <ComplexMap complexes={locatedComplexes} /> : null}
               <ComplexNearbyCard complex={unitComplex} />
-              <Text style={styles.sectionSubtitle}>{getComplexSourceText()}</Text>
             </View>
           ) : null}
 

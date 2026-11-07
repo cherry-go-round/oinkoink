@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
@@ -16,9 +17,11 @@ interface ComplexNearbyCardProps {
 
 /**
  * 단지 하나의 주소·세대수와 반경 1km 생활시설(A28). 시설 줄의 색 점은 지도 점과 같은 색이고, 가장 가까운 곳의
- * 거리는 둥근 칩으로 보인다. 반경 안에 없으면 「없음」이다.
+ * 거리는 둥근 칩으로 보인다. 반경 안에 없으면 「없음」이다. 이름 줄을 누르면 시설 목록을 접고 편다(처음엔 펼침).
  */
 export function ComplexNearbyCard({ complex, showTitle = true }: ComplexNearbyCardProps) {
+  const [isOpen, setIsOpen] = useState(true);
+  const canToggle = showTitle && complex.nearby != null;
   const meta = [
     complex.householdCount != null ? `${complex.householdCount.toLocaleString()}세대` : null,
     complex.moveInMonth ? `입주 ${complex.moveInMonth}` : null,
@@ -28,13 +31,22 @@ export function ComplexNearbyCard({ complex, showTitle = true }: ComplexNearbyCa
   return (
     <View style={styles.card}>
       {showTitle ? (
-        <View style={styles.header}>
-          <Text style={styles.name}>{complex.name ?? complex.address ?? '단지'}</Text>
-          {complex.address ? <Text style={styles.meta}>{complex.address}</Text> : null}
-        </View>
+        <Pressable
+          accessibilityRole={canToggle ? 'button' : undefined}
+          accessibilityState={canToggle ? { expanded: isOpen } : undefined}
+          disabled={!canToggle}
+          onPress={() => setIsOpen((open) => !open)}
+          style={styles.header}
+        >
+          <View style={styles.headerText}>
+            <Text style={styles.name}>{complex.name ?? complex.address ?? '단지'}</Text>
+            {complex.address ? <Text style={styles.meta}>{complex.address}</Text> : null}
+          </View>
+          {canToggle ? <Text style={styles.chevron}>{isOpen ? '⌃' : '⌄'}</Text> : null}
+        </Pressable>
       ) : null}
       {meta ? <Text style={styles.meta}>{meta}</Text> : null}
-      {complex.nearby ? (
+      {complex.nearby && !isOpen ? null : complex.nearby ? (
         <View style={styles.nearby}>
           <Text style={styles.nearbyTitle}>{`반경 ${formatDistance(complex.nearby.radiusM)}`}</Text>
           {complex.nearby.categories.map((category) => (
@@ -76,7 +88,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgSubtle,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing[8],
+  },
+  headerText: {
+    flex: 1,
     gap: fineSpacing[2],
+  },
+  chevron: {
+    ...textStyles.body14Bold,
+    color: colors.textSecondary,
   },
   name: {
     ...textStyles.body14Bold,
