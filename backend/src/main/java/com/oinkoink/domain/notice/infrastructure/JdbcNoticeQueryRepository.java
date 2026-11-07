@@ -49,6 +49,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
         select n.notice_id, n.service_notice_id, n.source_url,
                nv.notice_version_id, nv.source_notice_version_id, nv.version_no,
                nv.notice_date, nv.rule_revision, nv.collect_status, nv.post_status, m.supply_frame,
+               coalesce((nv.payload_json->>'is_revision')::boolean, false) as is_revision,
                (select r.processing_status from housing.notice_revision r
                 where r.notice_version_id = nv.notice_version_id
                 order by (r.rule_revision = nv.rule_revision) desc nulls last, r.rule_revision desc
@@ -442,7 +443,8 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             rs.getString("collect_status"),
             rs.getString("post_status"),
             rs.getString("processing_status"),
-            rs.getString("supply_frame"));
+            rs.getString("supply_frame"),
+            rs.getBoolean("is_revision"));
     }
 
     private RentCondition toRentCondition(ResultSet rs) throws SQLException {

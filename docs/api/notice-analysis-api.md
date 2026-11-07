@@ -2205,7 +2205,7 @@ GET /notices
 | `receipt.rounds[]` | `DB/BE` | 접수(`APPLY`) 일정 행이 여러 개일 때만. `{applyTrackId, sourceLabel, start, end, status}`. `sourceLabel`은 일정 원문 표기(예: 「1순위 접수」). 일정 행에 순위 칸이 없어 순위는 원문 표기로 보인다. 하나면 빈 배열 |
 | `firstComeFirstServed` | `DB` | 선착순 배지 |
 | `canceled` | `DB` | 취소공고 → 「공고 취소」 |
-| `corrected` | `DB` | 정정 버전이 있음(`version_no` > 1) → 「정정」. 정정 묶기(CHG·SYS-03)가 미뤄져 당분간 `false` |
+| `corrected` | `DB` | 정정 공고 → 「정정」. 원공고의 새 버전으로 묶였거나(`version_no` > 1, LH·SH 제목 정정 묶기 S15P31A303-367·368), 원공고를 못 찾아 버전 1이어도 AI가 정정 글로 표시했다(`payload_json.is_revision`) |
 | `applicantTypes` | `DB` | 공고 신청 구분의 신청자 유형 합집합(`GENERAL` · `OTHER` 제외) |
 | `totalUnits` | `DB/BE` | 현재 버전 공급 호수 합. 추출 `recruit_group.total_units` 합, 없으면 `supply_allocation.units` 합(같은 `allocation_group_id`는 한 번만). 셀 수 없으면 `null` → FE 「총 n호」 |
 | `assessment` | `AI·BE` | 판정 배지. 아래 참고 |

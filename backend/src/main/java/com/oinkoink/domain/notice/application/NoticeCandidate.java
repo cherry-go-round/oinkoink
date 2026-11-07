@@ -47,7 +47,7 @@ public record NoticeCandidate(
      *
      * @param firstNoticeDate 최초 버전의 공고일. 정정 여부와 무관한 보조 정렬 기준이며 미확인이면 null
      * @param noticeDate 현재 버전의 공고일. 금액 기준일 표시에도 사용하며 미확인이면 null
-     * @param corrected 현재 버전 번호가 1보다 크면 true
+     * @param corrected 현재 버전 번호가 1보다 크거나 AI가 정정 글로 표시했으면 true(S15P31A303-368)
      * @param canceled 현재 버전의 게시 상태가 취소이면 true
      */
     public record Publication(
