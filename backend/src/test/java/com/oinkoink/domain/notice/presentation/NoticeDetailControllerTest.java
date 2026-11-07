@@ -21,10 +21,12 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.notice.application.DepositConversionService;
 import com.oinkoink.domain.notice.application.JeonseEstimateService;
+import com.oinkoink.domain.notice.application.NoticeComplexService;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
 import com.oinkoink.domain.notice.application.NoticeSelectionService;
 import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.dto.response.JeonseEstimateResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeComplexesResponse;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Condition;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Row;
@@ -32,7 +34,7 @@ import com.oinkoink.domain.notice.application.dto.response.SelectionMethodsRespo
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
- * A14~A17(-299)의 주소·쿼리 이름·오류 코드·JSON 모양. 웹 계층만 띄운다.
+ * A14~A17(-299)·A28(-505)의 주소·쿼리 이름·오류 코드·JSON 모양. 웹 계층만 띄운다.
  */
 @WebMvcTest(NoticeDetailController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -54,6 +56,9 @@ class NoticeDetailControllerTest {
 
     @MockitoBean
     private JeonseEstimateService jeonseService;
+
+    @MockitoBean
+    private NoticeComplexService complexService;
 
     @Test
     void jeonsePassesQueriesAndWrapsMissingCriteria() throws Exception {
@@ -136,6 +141,34 @@ class NoticeDetailControllerTest {
             .andExpect(jsonPath("$.data.tracks[0].rankLevels[0].labels[0]").value("1순위"))
             .andExpect(jsonPath("$.data.tracks[0].waitlistValidity").doesNotExist())
             .andExpect(jsonPath("$.data.tracks[0].evidenceCount").value(2));
+    }
+
+    @Test
+    void complexesKeepNearbyShapeAndOmitMissingCoordinates() throws Exception {
+        NoticeComplexesResponse.Place station = new NoticeComplexesResponse.Place("논현역", 246, 37.40, 126.72);
+        NoticeComplexesResponse.Nearby nearby = new NoticeComplexesResponse.Nearby(1000,
+            List.of(new NoticeComplexesResponse.Category("SW8", "지하철역", 1, List.of(station))));
+        when(complexService.getComplexes("N-LH-1")).thenReturn(new NoticeComplexesResponse("N-LH-1", List.of(
+            new NoticeComplexesResponse.Complex("인천논현3단지", "인천광역시 남동구 논현로 45", 37.4, 126.72, 1094,
+                "2006.04", nearby),
+            new NoticeComplexesResponse.Complex("찾지 못한 단지", null, null, null, null, null, null))));
+
+        mockMvc.perform(get("/api/notices/{noticeId}/complexes", "N-LH-1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.complexes[0].latitude").value(37.4))
+            .andExpect(jsonPath("$.data.complexes[0].nearby.radiusM").value(1000))
+            .andExpect(jsonPath("$.data.complexes[0].nearby.categories[0].places[0].distanceM").value(246))
+            .andExpect(jsonPath("$.data.complexes[1].latitude").doesNotExist())
+            .andExpect(jsonPath("$.data.complexes[1].nearby").doesNotExist());
+    }
+
+    @Test
+    void complexesOfUnknownNoticeAreNotFound() throws Exception {
+        when(complexService.getComplexes("N-NONE")).thenThrow(new NoticeDetailNotFoundException("N-NONE"));
+
+        mockMvc.perform(get("/api/notices/{noticeId}/complexes", "N-NONE"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOTICE_NOT_FOUND"));
     }
 
     @Test

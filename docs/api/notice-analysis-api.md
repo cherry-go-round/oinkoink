@@ -176,6 +176,13 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 
 ---
 
+### 11/07 단지 위치·생활환경 (-505)
+
+- A28 `GET /notices/{noticeId}/complexes`를 더했다. 주택 탭 지도용 기관 단지 목록(이름·주소·좌표·세대수·입주 예정월)과 반경 1km 생활시설 요약이다.
+- 단지 목록은 LH 공고 상세 API의 단지 정보에서 온다. 매입·전세임대와 SH·GH 공고는 지금 빈 목록이다(-506·-507).
+- 좌표·주변 시설은 AI 배치가 미리 구해 저장한다. BE는 외부 API를 부르지 않는다. 지도 타일은 FE가 OSM으로 그린다.
+- A15 모집단위와는 아직 잇지 않는다. 기관 단지명과 추출 모집단위 이름이 다르다.
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -217,7 +224,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | --- | --- | --- |
 | **홈** | 내게 맞는 공고 건수·공고 일정·내 공고 | `A20` · `A21` · `B1` |
 | **공고 탐색** | 목록·검색·필터 | `A11` · `A13` |
-| **공고 상세** | 기본 정보·모집단위·일정·중복신청 안내 | `A14` · `A15` · `A16` · `B14` |
+| **공고 상세** | 기본 정보·모집단위·단지 위치·일정·중복신청 안내 | `A14` · `A15` · `A28` · `A16` · `B14` |
 | **내 분석** | 판정 조회·실행·조건·순위·신청 구분 | `A1` · `A2` · `A3` · `A4` · `A5` · `A6` |
 | **추가 질문** | 질문 목록·답 저장·세대원 카드·자녀 추가 (초안) | `A22` · `A23` · `A24` · `A25` · `A26` · `A27` |
 | **근거·원문** | 판정 근거·공고 근거·파일 | `A7` · `A8` · `A9` · `A10` |
@@ -256,6 +263,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | A25 | `PUT` | `/me/household-members/{memberId}` | 세대원 수정 (USR-06, 초안) |
 | A26 | `DELETE` | `/me/household-members/{memberId}` | 세대원 삭제 (USR-06, 초안) |
 | A27 | `POST` | `/me/children` | 자녀 추가 (USR-06, 초안) |
+| A28 | `GET` | `/notices/{noticeId}/complexes` | 주택 탭 단지 위치·생활환경 (FUT-03·09~12, -505) |
 | B1 | `GET` | `/me/home/applications` | 홈 「내 공고」 진행 중 신청 기록 카드 (APP-05·DUP-01) |
 | B2 | `GET` | `/me/housing-applications` | 내 신청 목록 (APP-05) |
 | B3 | `GET` | `/me/housing-applications/{applicationId}` | 신청 상세·종료 상세 (APP-02·03) |
@@ -2448,7 +2456,7 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
 | 호별형·물색형 카드 디자인(칸은 위에 열어 둠) | 디자인 |
 | `unit_kind` 값 목록 | `AI(추출)` |
 
-지도 좌표는 넣지 않는다(지도는 2차).
+지도 좌표는 넣지 않는다. 단지 지도는 A28(-505)이 따로 준다.
 
 ### BE 구현(-299)
 
@@ -2704,7 +2712,7 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
 | 모집호수 | 「청년 30호 · 전체 40호」 | 단지형 「공급 세대수(계층별 호수)」 | `units {track, total}` |
 | 적용 대상 조건 표기 | — | 「소득 있으면 / 없으면」 | 조건 원문 칸이 없어 `applies_if_key`를 FE가 표기로 바꾼다 |
 | 공급 정보(최대 거주기간·입주 예정·전체 모집호수) | 주택 상세 표 | — | 최대 거주기간 = `leaseTerm`, 입주 예정 = A16 `MOVE_IN`, 전체 모집호수 = A15 `houseCount` |
-| 평면도·위치 지도 | 있음 | 지도 2차, 평면도 데이터 없음 | 넣지 않음(-198) |
+| 평면도·위치 지도 | 있음 | 지도 2차, 평면도 데이터 없음 | 넣지 않음(-198). 단지 위치 지도는 주택 탭 A28(-505) |
 
 ### A17 추가 확인
 
@@ -3674,6 +3682,66 @@ A3 `checkGuide`는 첫 질문의 `checkGuide`다(-309). 질문이 없으면 `nul
 - 로그에는 질문 ID·칼럼 키만 남기고 답 값은 남기지 않는다(18번).
 
 ---
+
+## A28 단지 위치·생활환경
+
+### Endpoint
+
+```javascript
+GET /notices/{noticeId}/complexes
+```
+
+### 역할
+
+주택 탭의 단지 지도와 단지별 생활시설 요약(FUT-03·09~12, 개발 순서 S4-B). 현재 공고 버전의 기관 단지 목록을 기관 순서대로 준다. 로그인 필요.
+
+### Response
+
+```json
+{
+  "noticeId": "N-LH-2015122300020987",
+  "complexes": [
+    {
+      "name": "인천논현3단지",
+      "address": "인천광역시 남동구 논현로 45",
+      "latitude": 37.4007,
+      "longitude": 126.7246,
+      "householdCount": 1094,
+      "moveInMonth": "2006.04",
+      "nearby": {
+        "radiusM": 1000,
+        "categories": [
+          {
+            "code": "SW8",
+            "label": "지하철역",
+            "count": 1,
+            "places": [
+              { "name": "논현역 수인분당선", "distanceM": 246, "latitude": 37.4009, "longitude": 126.7221 }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+| 필드 | 출처 | 설명 |
+| --- | --- | --- |
+| `complexes` | `DB` | `notice_complex`. 단지 목록을 주지 않는 공고(매입·전세임대, SH·GH)는 빈 배열 |
+| `name` | `DB` | 기관이 준 단지명. A15 `name`과 다를 수 있다. 없으면 생략 |
+| `address` | `DB` | 표준 도로명주소. 찾지 못했으면 기관 원문 주소(상세주소를 이음). 둘 다 없으면 생략 |
+| `latitude`·`longitude` | `AI` | WGS84 좌표. 위치를 찾지 못했으면 둘 다 생략 |
+| `householdCount` | `DB` | 기관이 준 총세대수. 모르면 생략 |
+| `moveInMonth` | `DB` | 입주 예정월 원값. 형식이 공고마다 다르다(`2018.06`, `2018년 11월`) |
+| `nearby` | `AI` | 반경 생활시설. 구하지 않았으면 생략 |
+| `nearby.categories[]` | `AI` | 지하철역 `SW8`·대형마트 `MT1`·병원 `HP8`·학교 `SC4`·어린이집·유치원 `PS3` 순서. `count`는 반경 안 전체 개수, `places`는 가까운 순 최대 5곳 |
+
+### BE 구현(-505)
+
+- `NoticeDetailApi`·`NoticeDetailController` 아래 `NoticeComplexService`가 `NoticeComplexQueryRepository`로 `notice_complex`를 읽는다. 없는 공고는 A14와 같은 404 `NOTICE_NOT_FOUND`다.
+- 좌표·주변 시설은 AI 배치(이미 저장한 공고는 `fill-complexes`)가 도로명주소 검색·VWorld·카카오 로컬로 미리 구한다. BE는 외부 API를 부르지 않는다.
+- 단지 행은 규칙 차수와 무관하다. 재추출해도 그대로다.
 
 ## B1 홈 신청 기록 카드
 
