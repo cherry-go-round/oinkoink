@@ -172,6 +172,21 @@ def test_judge_matches_answers(path: Path) -> None:
         pytest.fail("\n".join(diffs), pytrace=False)
 
 
+@pytest.mark.parametrize("path", CASE_PATHS, ids=[p.stem for p in CASE_PATHS])
+def test_judge_leaves_extraction_unchanged(path: Path) -> None:
+    """판정 API는 캐시한 추출 결과 하나를 여러 요청이 같이 읽는다(-364). 판정이 바꾸면 안 된다."""
+    case = load_json(path)
+    extraction = ExtractionResult.model_validate(build_case_input(case))
+    before = extraction.model_dump(mode="json")
+    request = DetailRequest.model_validate(case["request"])
+
+    first = judge(NoticeBundle.create(extraction), request)
+    second = judge(NoticeBundle.create(extraction), request)
+
+    assert extraction.model_dump(mode="json") == before
+    assert first == second
+
+
 # ---- 단위 케이스 ----------------------------------------------------------
 # 제주 청년매입(U4-01, 경로 1개)과 행복주택(MT-02, 경로 10개)을 바탕으로 입력만 바꿔 본다
 

@@ -94,11 +94,16 @@ def save_notice_revision(
 
 
 def get_extraction_result(
-    conn: psycopg.Connection, notice_version_id: str, rule_revision: int | None = None
+    conn: psycopg.Connection,
+    notice_version_id: str,
+    rule_revision: int | None = None,
+    *,
+    with_sources: bool = True,
 ) -> ExtractionResult:
     """저장한 차수를 추출 결과로 되읽는다. 차수를 안 주면 공개된 현재 차수다.
 
     없으면 `NoticeRevisionNotFoundError`. 문서는 버전 단위라 이후 차수에서 더한 문서도 함께 나온다.
+    `with_sources=False`면 문서·조항을 읽지 않는다(판정용, -364). 객체의 근거 조항 id는 그대로다.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -131,10 +136,12 @@ def get_extraction_result(
             "notice": {version["notice_id"]: version["service_notice_id"]},
             "notice_version": {internal_id: notice_version_id},
         }
-        documents = _select_rows(cur, DOCUMENT_SPEC, internal_id, None, source_ids)
-        clauses = _select_rows(
-            cur, CLAUSE_SPEC, internal_id, None, source_ids, max_revision=revision
-        )
+        documents, clauses = [], []
+        if with_sources:
+            documents = _select_rows(cur, DOCUMENT_SPEC, internal_id, None, source_ids)
+            clauses = _select_rows(
+                cur, CLAUSE_SPEC, internal_id, None, source_ids, max_revision=revision
+            )
         objects = {
             spec.object_name: _select_rows(cur, spec, internal_id, revision, source_ids)
             for spec in OBJECT_SPECS

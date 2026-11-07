@@ -92,6 +92,8 @@ class Settings(BaseSettings):
     judgment_detail_timeout_seconds: float = 1.5
     judgment_batch_timeout_seconds: float = 3.0
     judgment_max_concurrency: int = 4
+    # 워커 프로세스마다 담아 두는 공개 차수 추출 결과 수(-364). 0이면 캐시를 쓰지 않는다
+    judgment_bundle_cache_size: int = 32
 
     # ai-worker가 대기 배치를 보는 간격(초)
     worker_poll_seconds: float = 30.0
