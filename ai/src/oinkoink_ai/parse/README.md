@@ -22,7 +22,7 @@ result = parse_document(document, content, upstage=upstage_client, store=object_
 | `document.py` | `parse_document`: 해시 재사용 → Upstage(PDF는 100쪽 넘으면 나눠 보내고 쪽을 되돌림, HWP·HWPX는 원본 그대로 1번, 229) → 응답·호출 기록 S3 저장 → `build_clauses`. 그 밖의 형식은 PARSE_FAILED | P0 ②, P1 |
 | `pdf.py` | 쪽 수·열람 암호 확인(권한 제한 PDF는 빈 암호로 열고 진행. AES는 `cryptography` 필요, 359), 쪽 나누기 | P0 ③, P1 |
 | `blocks.py` | 응답 요소 → 블록(쪽 0부터, 좌표 `[x0, y0, x1, y1]` 0~1), 인쇄 쪽(header·footer, 2-up은 반쪽별) | P2 ①② |
-| `sections.py` | 제목 기호(번호 장 > 기호 없는 큰 제목 > `4-2` > `가.`·`①` > `(1)` > ○·■ > ▷·▶)로 section_path. 번호 장은 번호 차례로 가른다(408). 길이는 뒤 괄호를 빼고 잰다. Upstage heading 분류는 쓰지 않는다 | P2 ③ |
+| `sections.py` | 제목 기호(번호 장 > 기호 없는 큰 제목 > `4-2`·`3-2-1.` > `가.`·`①`·`➜` > `(1)` > ○·■·￭·ㅇ·◎ > ▷·▶·【…】)로 section_path. 번호 장은 번호 차례로 가른다(408). 점 없는 번호 「4 신청자격」, 「04 \| …」, 로마숫자도 장이다(511). 장 길이는 뒤 괄호·콜론 뒤를, 계층 제목은 뒤 단지 목록 괄호를 빼고 잰다. 글머리 줄(「- …」)·문장(「…니다.」)·날짜·서식 낱말·법령 조문·요건 항목 줄은 heading으로 와도 제목이 아니다(511). 공급구분 큰 제목(「우선공급」) 아래 기호 없는 제목은 계층 단계, 계층이 열린 뒤 다른 큰 제목은 가장 아래 단계다. Upstage heading 분류는 쓰지 않는다 | P2 ③ |
 | `items.py` | 번호 항목 재분할(①②·㉮㉯, `*`·※는 앞 항목에) | P2 ④ |
 | `tables.py` | 표 html → 칸 격자(rowspan·colspan), 쪽 넘는 표 잇기, 행 조항 글 | P2 ⑤ |
 | `text_hash.py` | 공백·"- 12 -" 꼴 쪽 번호만 지운 원문 해시 | P2 ⑦ |
