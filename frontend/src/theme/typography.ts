@@ -3,9 +3,9 @@ import type { TextStyle } from 'react-native';
 // Android는 커스텀 폰트에 fontWeight를 적용하지 않으므로 굵기마다 다른 fontFamily를 쓴다.
 // 이름은 src/app/_layout.tsx의 useFonts 키와 같다.
 export const fontFamilies = {
-  regular: 'NotoSansKR_400Regular',
-  medium: 'NotoSansKR_500Medium',
-  bold: 'NotoSansKR_700Bold',
+  regular: 'Pretendard-Regular',
+  medium: 'Pretendard-Medium',
+  bold: 'Pretendard-Bold',
 } as const;
 
 // Figma 자간 -1%를 글자 크기에 맞춰 px로 바꾼다.
