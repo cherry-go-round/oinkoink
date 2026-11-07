@@ -800,3 +800,46 @@ def test_empty_output_rules_follow_bundle_title(sample) -> None:
     assert rule.apply_track_id == "AT-T1-3"
     assert rule.natural_key == "NEWLYWED|GENERAL|DEFAULT|UNSUPPORTED|C-b018eb68-0107"
     assert common.rules[0].apply_track_id is None  # 제목을 모르면 지금처럼 공통
+
+
+def _rank_rules(sample, evidence_b06: list[str], evidence_b07: list[str]) -> list[Rule]:
+    first = _rule(sample, 4, "청년|RANK=1|SELECT|RESIDENCE", evidence_clause_ids=evidence_b06)
+    second = _rule(
+        sample,
+        5,
+        "청년|RANK=1|SELECT|RESIDENCE",
+        rule_id="R-t-B07-01",
+        evidence_clause_ids=evidence_b07,
+    )
+    return [first, second]
+
+
+def test_rank_rule_from_borrowed_rank_table_is_dropped(sample) -> None:
+    """494 정선: 요건 묶음(B07)이 순위 묶음(B06)의 표를 참조로 받아 같은 순위를 또 냈다(501).
+
+    순위 묶음이 같은 순위를 냈으면 참조 쪽 규칙을 버려 충돌 묶음이 생기지 않는다.
+    """
+    first, second = _rank_rules(sample, ["C-x-0126-r001"], ["C-x-0126-r001"])
+    report = validate_notice_extraction(
+        [BundleValidation("B06", rules=[first]), BundleValidation("B07", rules=[second])],
+        {},
+        _prep(TWO_TRACKS[1]),
+        own_clause_ids={"B06": frozenset({"C-x-0126", "C-x-0126-r001"}), "B07": frozenset()},
+    )
+
+    assert [r.rule_id for r in report.rules] == [first.rule_id]
+    assert report.rules[0].conflict_group is None
+    assert second.rule_id in report.dropped_rule_ids
+
+
+def test_rank_rule_with_own_evidence_stays_a_conflict(sample) -> None:
+    """근거가 자기 본문에도 있으면 버리지 않는다. 뜻이 다르면 지금처럼 충돌이다."""
+    first, second = _rank_rules(sample, ["C-x-0126-r001"], ["C-x-0200", "C-x-0126-r001"])
+    report = validate_notice_extraction(
+        [BundleValidation("B06", rules=[first]), BundleValidation("B07", rules=[second])],
+        {},
+        _prep(TWO_TRACKS[1]),
+        own_clause_ids={"B06": frozenset({"C-x-0126-r001"}), "B07": frozenset({"C-x-0200"})},
+    )
+
+    assert {r.conflict_group for r in report.rules} == {"CG-N-01"}

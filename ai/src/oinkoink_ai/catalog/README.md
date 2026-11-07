@@ -1,6 +1,6 @@
 # catalog
 
-컬럼 카탈로그. 사용자 정보 칼럼 215개(확정본 200 + -456 15)를 언제 묻고, 어디에 저장하고, 판정에 어떻게 쓰는지 정한 기준 파일이다. 관련 기능: SYS·USR·ELG. 티켓: S15P31A303-413.
+컬럼 카탈로그. 사용자 정보 칼럼 217개(확정본 200 + -456 15 + 501 계산 2)를 언제 묻고, 어디에 저장하고, 판정에 어떻게 쓰는지 정한 기준 파일이다. 관련 기능: SYS·USR·ELG. 티켓: S15P31A303-413.
 
 - 기준: 노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본(온보딩 8단계 최종안 v2). 노션은 사람이 읽는 원본이고, 코드는 이 폴더의 `column_catalog.json`을 기준으로 삼는다.
 - 저장 위치는 B1 결정을 따른다(`backend/docs/profile-storage-b1.md`). DB 칼럼 이름 = 카탈로그 `key`다(예외는 아래 「저장 위치」).
@@ -26,7 +26,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 | 파일 | 내용 |
 | --- | --- |
-| `column_catalog.json` | 원본. `catalog_version`·`source`·`columns`(215개)·`questions`(113개) |
+| `column_catalog.json` | 원본. `catalog_version`·`source`·`columns`(217개)·`questions`(113개) |
 | `models.py` | 칸 모양. 모르는 칸은 거절한다 |
 | `checks.py` | `list_catalog_problems`: key 중복, 분류·절 대응, 노출 조건·계산 재료가 가리키는 칼럼, 선택지, B1 저장 칼럼 이름 |
 | `export.py` | BE 복사본(`backend/src/main/resources/catalog/column-catalog.json`) 만들기 |
@@ -212,6 +212,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `is_living_alone` | `household_size` = 1 |
 | `spouse_registered_separately` | 기혼인데 `co_registered_relations`에 SPOUSE 없음 |
 | `workplace_in_housing_region` | 근무지가 그 모집단위(없으면 공고 모집단위 중 하나)의 지역 안 |
+| `spouse_residence_sido`·`spouse_workplace_sido` | 배우자 거주·근무지 시·군·구 값의 시·도 부분(501). 배우자는 시·도를 묻지 않는다. 온보딩 질문은 늘지 않는다 |
 
 근무지 칸은 소득근거지로도 쓴다. 옛 칸 `income_base_*`를 이 칸으로 읽고, 사업장 소재지도 근무지로 본다.
 
