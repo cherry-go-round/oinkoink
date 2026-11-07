@@ -2,7 +2,8 @@
 
 Upstage의 여러 쪽 표 병합 옵션은 효과가 없어서(149 B2) 이 코드가 잇는다. 앞 표가 그 쪽의 마지막
 요소이고 다음 쪽 첫 요소가 표일 때만 본다. 머리행 유사도 0.8 이상이거나, 다음 쪽 표의 본문이
-3행 이하면 앞 표에 이어 붙인다. 응답 html은 신뢰하지 않는 데이터라 글자만 읽는다(실행하지 않음).
+3행 이하거나, 다음 쪽 표에 머리행이 없고 열 수가 같으면(512) 앞 표에 이어 붙인다.
+응답 html은 신뢰하지 않는 데이터라 글자만 읽는다(실행하지 않음).
 """
 
 import re
@@ -15,6 +16,12 @@ from oinkoink_ai.parse.blocks import Block
 HEAD_SIMILARITY = 0.8  # 같은 머리행을 쪽마다 조금씩 다르게 읽는다("공급 / 구분" vs "공급 구분")
 SHORT_TABLE_ROWS = 3
 _SPACE = re.compile(r"\s+")
+# 숫자 안 쉼표 앞 공백("1 ,282,119", 512 LH 992). 글자층은 "1,282,119"다. 목록 "101,104, 105"와
+# 칸이 합쳐진 "7 35,568,889"는 쉼표 뒤·숫자 사이 공백이라 건드리지 않는다
+_NUMBER_SPACE = re.compile(r"(?<![\d,])(\d{1,3}) ,(?=\d{3}(?!\d))")
+# 다음 쪽 표가 빈 <thead>로 와서 첫 데이터 행이 머리행이 됐다(512 LH 897 소득·자산 표: 열 수가
+# 같은 이어짐 67개 공고 265건). 열 수가 다른 이어짐(앞 쪽 rowspan 열이 빠짐)은 514에서 본다
+_JOIN_NO_HEAD = "머리행 없음·열 수 같음"
 
 
 @dataclass
@@ -93,7 +100,7 @@ class _RowParser(HTMLParser):
             and self.cell is not None
             and self.row is not None
         ):
-            text = _SPACE.sub(" ", "".join(self.cell)).strip()
+            text = _NUMBER_SPACE.sub(r"\1,", _SPACE.sub(" ", "".join(self.cell)).strip())
             self.row.append((text, *self.span))
             self.cell = None
         elif self.depth == 1 and tag == "tr" and self.row is not None:
@@ -166,6 +173,8 @@ def group_tables(blocks: list[Block]) -> list[TableGroup]:
         part = TablePart(block=block, rows=build_grid(block.html))
         reason = _join_reason(body, i, part, previous)
         if reason and groups:
+            if reason == _JOIN_NO_HEAD:
+                _mark_repeated_head(part, groups[-1].parts[0].rows)
             groups[-1].parts.append(part)
             groups[-1].join_reasons.append(reason)
         else:
@@ -228,7 +237,23 @@ def _join_reason(
         return "머리행 같음"
     if len([r for r in part.rows if not r.is_head]) <= SHORT_TABLE_ROWS:
         return "다음 쪽 첫 요소가 짧은 표"
+    if not has_head and _count_columns(part.rows) == _count_columns(prev_part.rows):
+        return _JOIN_NO_HEAD
     return None
+
+
+def _count_columns(rows: list[GridRow]) -> int:
+    return max((len(r.cells) for r in rows), default=0)
+
+
+def _mark_repeated_head(part: TablePart, first_rows: list[GridRow]) -> None:
+    """thead 없이 tbody 첫 행에 머리행을 다시 적은 표(LH 995)는 그 행을 머리행으로 돌린다."""
+    if not part.rows:
+        return
+    header = _SPACE.sub("", "".join(build_header_labels(first_rows)))
+    first = _SPACE.sub("", "".join(part.rows[0].cells))
+    if SequenceMatcher(None, header, first).ratio() >= HEAD_SIMILARITY:
+        part.rows[0].is_head = True
 
 
 def _head_similarity(a: list[GridRow], b: list[GridRow]) -> float:

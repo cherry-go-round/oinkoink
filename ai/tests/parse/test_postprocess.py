@@ -66,6 +66,18 @@ def test_printed_page_from_footer_and_header() -> None:
     assert [b.printed_page for b in blocks] == ["7", "7", "8", "8", None]
 
 
+def test_printed_page_from_bar_footer() -> None:
+    """SH 장기전세 쪽 꼬리 "www.i-sh.co.kr | 5", "6 | 서울주택도시개발공사"(512 303557)."""
+    blocks = _blocks(
+        _element(0, 1, "paragraph", "본문"),
+        _element(1, 1, "footer", "www.i-sh.co.kr | 5", (0.6, 0.95, 0.9, 0.97)),
+        _element(2, 2, "footer", "6 | 서울주택도시개발공사", (0.1, 0.95, 0.4, 0.97)),
+        _element(3, 2, "paragraph", "본문"),
+    )
+
+    assert [b.printed_page for b in blocks] == ["5", "5", "6", "6"]
+
+
 def test_printed_page_two_up_uses_half() -> None:
     blocks = _blocks(
         _element(0, 1, "footer", "22", (0.2, 0.95, 0.25, 0.97)),
@@ -300,6 +312,67 @@ def test_tables_join_across_pages_and_make_rows() -> None:
         (1, 2, "순위: 2순위 | 자격: 부모 소득"),
         (2, 1, "a: b"),  # 머리행(thead)이 없는 표는 첫 행을 머리글로 보고 행 조항에서 뺀다
     ]
+
+
+def test_headless_continuation_joins_and_drops_repeated_head() -> None:
+    """다음 쪽 표가 빈 thead면 열 수가 같을 때 잇는다(512 LH 897). 반복 머리행은 뺀다(LH 995)."""
+    head = "<thead><tr><th>구분</th><th>소득</th></tr></thead>"
+    blocks = _blocks(
+        _element(
+            0,
+            1,
+            "table",
+            "",
+            html=f"<table>{head}<tbody><tr><td>1인</td><td>90%</td></tr></tbody></table>",
+        ),
+        _element(
+            1,
+            2,
+            "table",
+            "",
+            html="<table><thead></thead><tbody>"
+            + "".join(f"<tr><td>{n}인</td><td>80%</td></tr>" for n in range(2, 7))
+            + "</tbody></table>",
+        ),
+        _element(2, 2, "paragraph", "끝"),
+        _element(3, 3, "paragraph", "다음 표"),
+        _element(
+            4,
+            3,
+            "table",
+            "",
+            html=f"<table>{head}<tbody><tr><td>1인</td><td>1,0</td></tr></tbody></table>",
+        ),
+        _element(
+            5,
+            4,
+            "table",
+            "",
+            html="<table><tbody><tr><td>구분</td><td>소득</td></tr>"
+            + "".join(f"<tr><td>{n}인</td><td>2,0</td></tr>" for n in range(2, 7))
+            + "</tbody></table>",
+        ),
+    )
+
+    groups = group_tables(blocks)
+    rows = build_table_rows(groups)
+
+    assert [len(g.parts) for g in groups] == [2, 2]
+    assert groups[0].join_reasons == ["머리행 없음·열 수 같음"]
+    assert [r.text for r in rows if r.group is groups[0]][:2] == [
+        "구분: 1인 | 소득: 90%",
+        "구분: 2인 | 소득: 80%",  # 예전에는 이 행이 머리글이 되어 사라졌다
+    ]
+    assert len([r for r in rows if r.group is groups[1]]) == 6  # 반복 머리행은 행 조항이 아니다
+
+
+def test_table_cell_drops_space_before_thousands_comma() -> None:
+    """「1 ,282,119」(512 LH 992). 쉼표 뒤 공백 목록·칸이 합쳐진 숫자는 그대로 둔다."""
+    grid = build_grid(
+        "<table><tr><td>1 ,282,119</td><td>101,104, 105</td><td>7 35,568,889</td></tr></table>"
+    )
+
+    assert grid[0].cells == ["1,282,119", "101,104, 105", "7 35,568,889"]
 
 
 # ---- 조항 종류 ----

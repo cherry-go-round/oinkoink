@@ -10,6 +10,9 @@ PAGE_FURNITURE = frozenset({"header", "footer"})
 _PAGE_MARK = re.compile(r"^\s*[-–—]\s*(\d{1,3})\s*[-–—]\s*$|^\s*(\d{1,3})\s*$")
 # 쪽 머리 앞·뒤 숫자(SH "23 Ⅰ. 공급개요")
 _HEADER_NUMBER = re.compile(r"^\s*(\d{1,3})\b|\b(\d{1,3})\s*$")
+# 「|」로 나눈 쪽 꼬리(SH 장기전세 "www.i-sh.co.kr | 5", "6 | 서울주택도시개발공사"). 못 읽으면 그
+# 공고의 인쇄 쪽이 모두 비어 "공고문 29쪽" 참조가 풀리지 않았다(512: 4개 공고 103행)
+_BAR_PAGE = re.compile(r"^\s*(\d{1,3})\s*\||\|\s*(\d{1,3})\s*$")
 
 
 @dataclass
@@ -91,7 +94,7 @@ def _page_number(block: Block) -> int | None:
     if not block.is_page_furniture:
         return None
     text = block.text.strip()
-    match = _PAGE_MARK.match(text)
+    match = _PAGE_MARK.match(text) or _BAR_PAGE.search(text)
     if not match and block.category == "header":
         match = _HEADER_NUMBER.search(text)
     return int(match.group(1) or match.group(2)) if match else None
