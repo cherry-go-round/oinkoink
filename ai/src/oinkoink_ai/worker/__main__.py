@@ -12,11 +12,15 @@
   `--s3`면 실제 S3(`S3_BUCKET`)에 쓴다(개발 서버 DB에 넣을 때, 230). `--save-db`면
   `POSTGRES_*` DB에 저장한다. GMS 응답은 `--store-dir/llm-cache/`에 두고 같은 요청이면 다시
   쓴다(`llm_cache.py`). 공고당 크레딧 상한은 `--credit-limit`로 이번 실행만 바꿀 수 있다.
+  `--dry-run`이면 파싱 → 묶음 나누기까지만 하고 GMS를 부르지 않는다. 묶음표는 `report.json`에
+  남는다(499 개발셋).
 - `collect-lh --from YYYY-MM-DD --to YYYY-MM-DD`: LH 공고를 받아 원본을 `--store-dir` 폴더
   (`--s3`면 실제 S3)의 `raw/`에 두고 수집 결과를 `--out` JSON에 쓴다(279). 공공데이터포털·LH
   첨부 서버만 부르고 DB에는 쓰지 않는다. 손으로 실제 API를 확인할 때 쓴다.
 - `collect-sh --from … --to …`: SH 청약 게시판으로 같은 일을 한다(295). 키는 필요 없다.
 - `collect-gh --from … --to …`: GH 청약센터로 같은 일을 한다(296). 키는 필요 없다.
+- `collect-*`에 `--ids`(게시글 id 쉼표)를 주면 목록은 기간으로 받고 그 게시글만 상세·첨부를
+  받는다(499 개발셋 표본).
 """
 
 from __future__ import annotations
@@ -210,11 +214,12 @@ def run_local(
     credit_limit: int | None = None,
     replay_dir: Path | None = None,
     live_bundles: frozenset[str] = frozenset(),
+    dry_run: bool = False,
 ) -> int:
     """목록 파일의 공고 1건을 실제 Upstage·GMS로 처리하고 결과를 `out_dir`에 쓴다.
 
     `replay_dir`를 주면 GMS 대신 그 폴더의 처리 기록을 재생한다(`llm_cache.RecordedLLM`).
-    `live_bundles`의 묶음만 실제 GMS를 부른다.
+    `live_bundles`의 묶음만 실제 GMS를 부른다. `dry_run`이면 묶음 나누기까지만 한다(GMS 0).
     """
     source = load_manifest(manifest_path)
     store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
@@ -234,6 +239,7 @@ def run_local(
             credit_per_page=settings.gms_notice_credit_per_page,
             credit_limit=credit_limit,
             max_attempts=settings.gms_retry_attempts,
+            dry_run=dry_run,
         )
         if save_db:
             with open_connection(settings) as conn:
@@ -258,7 +264,7 @@ def run_local(
         llm.reused,
         run.saved,
     )
-    return 0 if run.status == "SAVED" else 3
+    return 0 if run.status in ("SAVED", "DRY_RUN") else 3
 
 
 def list_sh_supply_types(settings: Settings) -> tuple[str, ...]:
@@ -278,24 +284,25 @@ def run_collect(
     out_path: Path,
     use_s3: bool = False,
     limit: int | None = None,
+    ids: Sequence[str] = (),
 ) -> int:
     """기관 공고를 받아 원본을 저장소 `raw/`에 두고 수집 결과를 `out_path`에 쓴다. DB는 안 쓴다.
 
     `types`는 LH면 상위 유형 코드, SH면 주택임대 종류 코드, GH면 분류 코드(비우면 전체)다.
+    `ids`를 주면 그 게시글만 상세·첨부를 받는다.
     """
+    wanted = frozenset(ids)
     store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
     with ExitStack() as stack:
-        collector: AgencyCollector
-        if agency is Agency.SH:
-            client = stack.enter_context(SHNoticeClient(settings))
-            collector = SHCollector(client, supply_types=types)
-        elif agency is Agency.GH:
-            gh_client = stack.enter_context(GHNoticeClient(settings))
-            collector = GHCollector(gh_client, categories=types)
-        else:
-            lh_client = stack.enter_context(LHNoticeClient(settings))
-            collector = LHCollector(lh_client, upp_types=types)
-        result = collect_notices(collector, store, start, end, limit=limit)
+        collector = create_collector(agency, settings, stack, types)
+        result = collect_notices(
+            collector,
+            store,
+            start,
+            end,
+            limit=limit,
+            skip=(lambda listed: listed.source_notice_id not in wanted) if wanted else None,
+        )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(
@@ -312,6 +319,17 @@ def run_collect(
         out_path,
     )
     return 3 if result.is_list_failed else 0
+
+
+def create_collector(
+    agency: Agency, settings: Settings, stack: ExitStack, types: Sequence[str]
+) -> AgencyCollector:
+    """기관 수집기. HTTP 클라이언트는 `stack`이 닫는다. `types`는 `run_collect`와 같다."""
+    if agency is Agency.SH:
+        return SHCollector(stack.enter_context(SHNoticeClient(settings)), supply_types=types)
+    if agency is Agency.GH:
+        return GHCollector(stack.enter_context(GHNoticeClient(settings)), categories=types)
+    return LHCollector(stack.enter_context(LHNoticeClient(settings)), upp_types=types)
 
 
 def load_manifest(path: Path) -> NoticeSource:
@@ -363,6 +381,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--replay", type=Path, help="GMS 대신 이 폴더의 처리 기록(runs/…/llm/)을 재생한다"
     )
     local.add_argument(
+        "--dry-run", action="store_true", help="묶음 나누기까지만 한다(GMS를 부르지 않음)"
+    )
+    local.add_argument(
         "--live",
         default="",
         help="--replay와 함께: 실제 GMS로 부를 묶음 id(쉼표로 구분). 예: SELECTION",
@@ -381,12 +402,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         collect.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
         collect.add_argument("--types", default=default_types, help=types_help)
         collect.add_argument("--limit", type=int, help="앞에서부터 이만큼만 상세·첨부를 받는다")
+        collect.add_argument("--ids", default="", help="이 게시글 id(쉼표)만 상세·첨부를 받는다")
         collect.add_argument("--store-dir", type=Path, default=Path(".local-store"))
         collect.add_argument("--out", type=Path, default=Path(f".local-runs/{name}.json"))
         collect.add_argument("--s3", action="store_true", help="원본을 실제 S3에 쓴다")
     args = parser.parse_args(argv)
     if args.command == "run-local" and args.live and args.replay is None:
         parser.error("--live는 --replay와 함께 쓴다")
+    if args.command == "run-local" and args.dry_run and (args.save_db or args.live):
+        parser.error("--dry-run은 --save-db·--live와 함께 쓰지 않는다")
 
     settings = get_settings()
     configure_logging(settings.log_level, settings.list_secret_values())
@@ -401,6 +425,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             out_path=args.out,
             use_s3=args.s3,
             limit=args.limit,
+            ids=[i for i in args.ids.split(",") if i],
         )
     if args.command == "run-local":
         return run_local(
@@ -413,6 +438,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             credit_limit=args.credit_limit,
             replay_dir=args.replay,
             live_bundles=frozenset(filter(None, args.live.split(","))),
+            dry_run=args.dry_run,
         )
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):

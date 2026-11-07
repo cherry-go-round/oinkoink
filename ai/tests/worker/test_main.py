@@ -3,14 +3,16 @@
 import json
 import threading
 from contextlib import nullcontext
+from datetime import date
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import psycopg
 import pytest
 
+from oinkoink_ai.collect.models import ListedNotice, NoticeDetail
 from oinkoink_ai.core.config import Settings
-from oinkoink_ai.schema.codes import DocumentKind, FileFormat
+from oinkoink_ai.schema.codes import Agency, DocumentKind, FileFormat
 from oinkoink_ai.store.jobs import (
     INTERRUPTED_ERROR,
     BatchJobKind,
@@ -23,6 +25,7 @@ from oinkoink_ai.worker.__main__ import (
     EXIT_DB,
     list_missing_settings,
     load_manifest,
+    run_collect,
     serve,
 )
 
@@ -206,3 +209,37 @@ def test_load_manifest(tmp_path: Path) -> None:
         FileFormat.PDF,
         b"%PDF-test",
     )
+
+
+class _TwoNotices:
+    """목록 2건짜리 가짜 수집기. 상세를 받은 게시글을 센다."""
+
+    agency = Agency.GH
+    list_url = "https://gh/list"
+
+    def __init__(self):
+        self.details: list[str] = []
+
+    def fetch_notices(self, start, end):
+        return [ListedNotice(Agency.GH, i, f"공고 {i}", None, start) for i in ("1", "2")]
+
+    def fetch_detail(self, notice):
+        self.details.append(notice.source_notice_id)
+        return NoticeDetail(attachments=[])
+
+    def fetch_attachment(self, ref):
+        raise AssertionError("첨부가 없다")
+
+
+def test_collect_ids_fetches_only_those_posts(tmp_path: Path, monkeypatch) -> None:
+    fake = _TwoNotices()
+    monkeypatch.setattr("oinkoink_ai.worker.__main__.create_collector", lambda *_: fake)
+    out = tmp_path / "out.json"
+
+    run_collect(Agency.GH, date(2026, 11, 1), date(2026, 11, 7), settings=_settings(),
+                types=[], store_dir=tmp_path, out_path=out, ids=["2"])  # fmt: skip
+
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert fake.details == ["2"]
+    assert [n["source_notice_id"] for n in data["notices"]] == ["2"]
+    assert data["skipped_notice_ids"] == ["1"]
