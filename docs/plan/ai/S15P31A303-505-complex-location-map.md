@@ -46,8 +46,8 @@
 | 이미 저장한 공고 | worker 명령 `fill-complexes`: DB의 LH 공고마다 상세 API를 다시 불러 단지 목록을 받고 같은 저장을 한다. 이미 좌표가 있으면 건너뛴다 | 배치는 저장한 공고를 다시 받지 않는다(294). 개발 서버 공고 14건을 채워야 화면에서 보인다 |
 | 모집단위와 맞추기 | **이번에는 맞추지 않는다.** 화면은 공고 단위 「단지 위치」로 보여 준다. 단지가 하나고 단지형 모집단위가 하나면 같은 단지로 본다는 규칙만 결과 문서에 적고, 화면 연결은 후속으로 남긴다 | 이름이 기관 API와 추출에서 다르다(`인천논현 2단지 국민임대` 대 추출 이름). 잘못 맞추면 엉뚱한 위치를 보여 준다 |
 | BE API | 새 엔드포인트 `GET /api/notices/{noticeId}/complexes`(A28. A19는 전세임대 예상 금액이 이미 써서 다음 빈 번호). 현재 공개 버전의 단지 목록(이름·도로명·위경도·세대수·입주 예정월·주변 시설 요약)을 준다. 단지가 없으면 빈 목록 | A15를 바꾸지 않아 기존 화면에 영향이 없다 |
-| FE 화면 | 주택 탭 머리글 아래 「단지 위치」 칸. 단지 목록 + 지도 + 단지별 주변 시설 표(1km 안 개수·가장 가까운 곳). **지도는 OSM 타일 + Leaflet**(11/07 결정)이다. 앱은 `react-native-webview`, 웹은 iframe으로 같은 HTML을 띄운다. 키가 필요 없다 | 새 지도 라이브러리를 들이지 않는다. 504 시안과 같은 구성이다 |
-| 키 | 서버 ai-worker env에 `JUSO_API_KEY`·`VWORLD_API_KEY`·`KAKAO_REST_API_KEY`를 둔다. FE에는 키가 없다. VWorld 키는 서비스 URL을 서버 도메인으로 다시 받아야 할 수 있다 | 인프라(가은님)에게 env 추가를 요청한다 |
+| FE 화면 | 주택 탭 머리글 아래 「단지 위치」 칸. 단지 목록 + 지도 + 단지별 주변 시설 표(1km 안 개수·가장 가까운 곳). **지도는 카카오 지도 Web SDK, 키가 없으면 OSM 타일 + Leaflet**(11/07 결정: 처음 OSM으로 정했다가 화면을 보고 카카오로 바꿈. 상업 이용 제한 없음, 지도 인증 1회만 한도에 셈). 앱은 `react-native-webview`, 웹은 iframe으로 같은 HTML을 띄운다. JavaScript 키(공개용)는 `EXPO_PUBLIC_KAKAO_MAP_JS_KEY`, 카카오 콘솔 Web 도메인 `https://oinkoink.kr`·`http://localhost:8081` | 새 지도 라이브러리를 들이지 않는다. 504 시안과 같은 구성이다 |
+| 키 | 서버 ai-worker env에 `JUSO_API_KEY`·`VWORLD_API_KEY`·`KAKAO_REST_API_KEY`를 둔다. FE에는 카카오 지도 JavaScript 키만 둔다(로컬 `.env`, 빌드는 EAS 환경 변수). VWorld 키는 서비스 URL을 서버 도메인으로 다시 받아야 할 수 있다 | 인프라(가은님)에게 env 추가를 요청한다 |
 | 담당 | ① AI(지오코딩·시설·배치·`fill-complexes`) ② DB 마이그레이션 ③ BE A28 ④ FE 주택 탭 지도를 모두 이 티켓에서 재현님(AI)이 한다(11/07 결정). DB·BE는 석호님, FE는 FE 담당의 리뷰를 받는다 | 발표(11/18) 일정 |
 | BE 규칙 | BE는 리팩터링 중이다(S15P31A303-424, 436 진행 중). 새 코드는 `backend/AGENTS.md`의 하위 패키지 표(`presentation/api`의 `*Api`·`*Examples`, `application/dto/response`의 `*Response`, `application` 루트의 `*QueryRepository`와 `infrastructure`의 `Jdbc*` 구현), 의존 규칙, `@NullMarked`, `docs/conventions/backend/readability.md`(Javadoc·한 줄 한 인자)·`function-naming.md`를 따른다. 공통 응답은 아직 `ApiResponse`다(430 이름 변경 전). 리팩터링 MR과 겹치지 않게 notice 모듈의 기존 파일은 꼭 필요한 곳만 고친다 | 리뷰 부담과 충돌을 줄인다 |
 
@@ -89,4 +89,4 @@
 
 ## 열린 질문
 
-없음. 11/07 결정: 담당은 전부 재현님(AI), 지도는 OSM, 주변 시설은 AI 배치가 미리 구함, 모집단위와 잇기는 후속.
+없음. 11/07 결정: 담당은 전부 재현님(AI), 지도는 카카오(키 없으면 OSM), 주변 시설은 AI 배치가 미리 구함, 모집단위와 잇기는 후속.
