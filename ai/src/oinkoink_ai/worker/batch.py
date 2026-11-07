@@ -5,7 +5,11 @@ worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관
 
 - 목록 단계에서 이미 저장한 게시글(기관·게시글 id)과 상품을 못 정한 게시글(UNCLASSIFIED)을 거르고,
   남은 게시글 중 기관 처리 공고 수만큼만 상세·첨부를 받는다. 처리하지 않을 공고의 첨부를 매 배치
-  다시 받지 않게 하려는 것이다. 정정 감지는 별도 티켓이다.
+  다시 받지 않게 하려는 것이다.
+- 정정 게시글(제목 맨 앞 `[정정공고]`)은 공고명·상품이 같은 저장 공고가 하나뿐이면 그 공고의 새
+  버전으로 저장하고, 이전 버전은 SUPERSEDED로 바꾼다. 못 찾으면 새 공고로 저장한다. 같은 목록에
+  정정·취소 글이 있는 원공고는 처리하지 않는다. 취소 게시글은 처리하지 않고 저장된 원공고를
+  CANCELLED로 바꾼다(367, `collect/corrections.py`). SH·GH 정정은 368·366이다.
 - 수집상태가 COMPLETE인 공고만 처리한다. 상세 실패·첨부 누락은 저장하지 않아 다음 배치가 다시
   받는다.
 - 처리 공고 수는 기관마다 센다. 배치 크레딧은 기관마다 몫(남은 크레딧 ÷ 남은 기관 수)을 나눈다.
@@ -23,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
@@ -33,17 +38,32 @@ import psycopg
 
 from oinkoink_ai.collect import AgencyCollector, CollectedFile, CollectedNotice, collect_notices
 from oinkoink_ai.collect.attachments import guess_file_format
+from oinkoink_ai.collect.corrections import (
+    PostKind,
+    find_original,
+    normalize_notice_name,
+    read_post_kind,
+)
 from oinkoink_ai.collect.models import AttachmentUse, ListedNotice
 from oinkoink_ai.collect.products import classify_product
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.geo.client import GeoClient
-from oinkoink_ai.schema.codes import CollectStatus, DocumentKind, FileFormat
+from oinkoink_ai.schema.codes import (
+    CollectStatus,
+    DocumentKind,
+    FileFormat,
+    GroupingBasis,
+    PostStatus,
+)
 from oinkoink_ai.schema.models import Document
 from oinkoink_ai.store.collect_store import (
+    SavedNotice,
     SupplyTypeMapping,
     append_collect_attempt,
+    list_saved_notices,
     list_saved_source_notice_ids,
     list_supply_type_mappings,
+    update_post_status,
 )
 from oinkoink_ai.store.jobs import BatchJob, finish_batch_job
 from oinkoink_ai.store.notice_store import save_notice_revision
@@ -63,6 +83,8 @@ type OpenConnection = Callable[[], AbstractContextManager[psycopg.Connection]]
 
 # 파싱하는 첨부. 양식(FORM)은 받지만 파싱하지 않는다(완료 기준)
 _PARSE_USES = (AttachmentUse.ANALYZE, AttachmentUse.NOTICE_FALLBACK)
+# 공고 버전 id 끝의 버전 번호(`NV-LH-…-1`의 `-1`)
+_VERSION_SUFFIX = re.compile(r"-\d+$")
 
 
 @dataclass(frozen=True)
@@ -94,6 +116,7 @@ def run_batch(
         with connect() as conn:
             saved = list_saved_source_notice_ids(conn, collector.agency)
             mappings = list_supply_type_mappings(conn, collector.agency)
+            links = CorrectionLinks(list_saved_notices(conn, collector.agency), mappings)
         # 기관 크레딧 몫 = 남은 크레딧 ÷ 남은 기관 수. 배치 누적이 credit_ceiling에 닿으면 멈춘다
         share = max(limits.credit_limit - credits, 0) // (len(collectors) - index)
         credit_ceiling = credits + share
@@ -105,13 +128,15 @@ def run_batch(
             start,
             today,
             limit=limits.max_notices if credits < credit_ceiling else 0,
-            skip=_create_listing_filter(saved, mappings, counts),
+            skip=_create_listing_filter(saved, mappings, counts, links),
+            on_listed=links.read_listings,
         )
         counts["listed"] += counts["candidates"] - before + len(result.skipped_notice_ids)
         # 처리 공고 수 상한으로 상세를 받지 않은 게시글(다음 배치가 다시 만난다)
         counts["deferred_by_limit"] += counts["candidates"] - before - len(result.notices)
         if result.is_list_failed:
             error = f"{collector.agency} 목록 수집 실패"
+        _mark_cancelled(links, connect, counts)
         version_ids: dict[str, str] = {}
         for notice in result.notices:
             if error is not None:
@@ -123,7 +148,7 @@ def run_batch(
             outcome = _decide_notice(notice, mappings, counts, is_over_limit)
             if outcome is None:
                 continue
-            spent, saved_id, error = _process_notice(notice, outcome, connect, deps, counts)
+            spent, saved_id, error = _process_notice(notice, outcome, connect, deps, counts, links)
             credits += spent
             if saved_id is not None:
                 version_ids[notice.source_notice_id] = saved_id
@@ -167,8 +192,58 @@ def _save_complexes(
     counts["complexes_located"] += found["located"]
 
 
+class CorrectionLinks:
+    """기관 하나의 정정·취소 게시글과 원공고(367). 배치가 기관마다 만든다."""
+
+    def __init__(self, saved: Sequence[SavedNotice], mappings: Sequence[SupplyTypeMapping]):
+        self._saved = list(saved)
+        self._mappings = mappings
+        # 같은 목록의 정정·취소 글이 가리키는 (공고명, 상품). 이 원공고는 처리하지 않는다
+        self._replaced: set[tuple[str, str]] = set()
+        self.cancellations: list[ListedNotice] = []
+
+    def read_listings(self, listings: Sequence[ListedNotice]) -> None:
+        for listed in listings:
+            mapping = classify_product(listed, self._mappings)
+            if mapping is not None and read_post_kind(listed.title) is not PostKind.ORIGINAL:
+                self._replaced.add((normalize_notice_name(listed.title), mapping.supply_type_key))
+
+    def is_replaced(self, listed: ListedNotice, product_key: str) -> bool:
+        """같은 목록에 이 원공고의 정정·취소 글이 있다."""
+        is_original = read_post_kind(listed.title) is PostKind.ORIGINAL
+        return is_original and (normalize_notice_name(listed.title), product_key) in self._replaced
+
+    def find_saved_original(self, title: str, product_key: str) -> SavedNotice | None:
+        """정정·취소 글의 저장된 원공고. 후보가 없거나 둘 이상이면 None."""
+        candidates = [(i, s.title, s.product_key or "") for i, s in enumerate(self._saved)]
+        found = find_original(normalize_notice_name(title), product_key, candidates)
+        return None if found is None else self._saved[found]
+
+    def list_cancelled_originals(self) -> list[tuple[ListedNotice, SavedNotice]]:
+        """목록의 취소 글과 그 저장된 원공고. 원공고를 못 찾은 취소 글은 뺀다."""
+        found = []
+        for listed in self.cancellations:
+            mapping = classify_product(listed, self._mappings)
+            if mapping is None:
+                continue
+            original = self.find_saved_original(listed.title, mapping.supply_type_key)
+            if original is not None:
+                found.append((listed, original))
+        return found
+
+    def record_new_version(self, original: SavedNotice, version_id: str) -> None:
+        """같은 배치의 다음 정정 글이 이 버전 뒤에 붙도록 원공고의 현재 버전을 바꿔 둔다."""
+        index = self._saved.index(original)
+        self._saved[index] = replace(
+            original, current_version_id=version_id, max_version_no=original.max_version_no + 1
+        )
+
+
 def _create_listing_filter(
-    saved: set[str], mappings: Sequence[SupplyTypeMapping], counts: Counter[str]
+    saved: set[str],
+    mappings: Sequence[SupplyTypeMapping],
+    counts: Counter[str],
+    links: CorrectionLinks,
 ) -> Callable[[ListedNotice], bool]:
     """목록 단계에서 거를 게시글(참이면 상세·첨부를 받지 않음). 거른 이유를 `counts`에 센다."""
 
@@ -176,15 +251,37 @@ def _create_listing_filter(
         if listed.source_notice_id in saved:
             counts["skipped_saved"] += 1
             return True
-        if classify_product(listed, mappings) is None:
+        mapping = classify_product(listed, mappings)
+        if mapping is None:
             counts["unclassified"] += 1
             logger.info("%s %s 상품 미분류: %s", listed.agency, listed.source_notice_id,
                         listed.title)  # fmt: skip
+            return True
+        if read_post_kind(listed.title) is PostKind.CANCELLATION:  # 추출할 규칙이 없다
+            counts["skipped_cancelled"] += 1
+            links.cancellations.append(listed)
+            return True
+        if links.is_replaced(listed, mapping.supply_type_key):
+            counts["skipped_superseded"] += 1
+            logger.info("%s %s 같은 목록에 정정·취소 글이 있어 건너뛴다: %s", listed.agency,
+                        listed.source_notice_id, listed.title)  # fmt: skip
             return True
         counts["candidates"] += 1
         return False
 
     return skip
+
+
+def _mark_cancelled(links: CorrectionLinks, connect: OpenConnection, counts: Counter[str]) -> None:
+    """취소 글의 저장된 원공고 현재 버전을 CANCELLED로 바꾼다. 못 찾으면 그대로 둔다."""
+    for listed, original in links.list_cancelled_originals():
+        if original.current_post_status is PostStatus.CANCELLED:
+            continue
+        with connect() as conn:
+            update_post_status(conn, original.current_version_id, PostStatus.CANCELLED)
+        counts["cancelled"] += 1
+        logger.info("%s 취소 글 %s로 %s를 CANCELLED로 바꿨다", listed.agency,
+                    listed.source_notice_id, original.current_version_id)  # fmt: skip
 
 
 def _decide_notice(
@@ -213,13 +310,19 @@ def _process_notice(
     connect: OpenConnection,
     deps: PipelineDeps,
     counts: Counter[str],
+    links: CorrectionLinks,
 ) -> tuple[int, str | None, str | None]:
     """(추정 크레딧, 저장한 공고 버전 id, 배치를 멈출 오류)."""
-    source = build_notice_source(notice, mapping, deps.store.get_object)
+    original = None
+    if read_post_kind(notice.title) is PostKind.CORRECTION:
+        original = links.find_saved_original(notice.title, mapping.supply_type_key)
+    source = build_notice_source(notice, mapping, deps.store.get_object, original=original)
     counts["processed"] += 1
     try:
         with connect() as conn:
             run = run_notice(source, replace(deps, save=lambda r: save_notice_revision(conn, r)))
+            if original is not None and run.status is RunStatus.SAVED:
+                update_post_status(conn, original.current_version_id, PostStatus.SUPERSEDED)
     except ExternalServiceError as error:  # 다시 보내도 같은 외부 오류
         counts["failed"] += 1
         logger.error("%s 외부 오류로 배치를 멈춘다: %s", source.notice_version_id, error)
@@ -233,6 +336,9 @@ def _process_notice(
         return run.est_credits, None, None
     status = run.result.notice_version[0].processing_status if run.result else None
     counts[f"saved_{str(status).lower()}"] += 1
+    if original is not None and run.status is RunStatus.SAVED:
+        counts["linked_corrections"] += 1
+        links.record_new_version(original, source.notice_version_id)
     return run.est_credits, source.notice_version_id, None
 
 
@@ -240,16 +346,27 @@ def build_notice_source(
     notice: CollectedNotice,
     mapping: SupplyTypeMapping,
     read_object: Callable[[str], bytes],
+    *,
+    original: SavedNotice | None = None,
 ) -> NoticeSource:
-    """수집한 공고 → 파이프라인 입력. 식별값은 기관·게시글 id로 만든다(정정 묶기 전, 버전 1)."""
+    """수집한 공고 → 파이프라인 입력. 식별값은 기관·게시글 id로 만든다(버전 1).
+
+    `original`(정정 글의 원공고, 367)이 있으면 그 공고의 다음 버전이다. 버전 id는 원공고 현재 버전
+    id의 끝 번호를 바꾼 것이고, 정정 게시글 id는 버전의 `source_post_key`에 남는다.
+    """
     agency, post_id = notice.agency, notice.source_notice_id
+    notice_id, version_no, source_ids = f"N-{agency}-{post_id}", 1, [post_id]
     version_id = f"NV-{agency}-{post_id}-1"
+    if original is not None:
+        notice_id, version_no = original.service_notice_id, original.max_version_no + 1
+        source_ids = [original.original_source_notice_id, post_id]
+        version_id = f"{_VERSION_SUFFIX.sub('', original.current_version_id)}-{version_no}"
     parsed = [f for f in notice.files if _is_parsed(f)]
     return NoticeSource(
-        notice_id=f"N-{agency}-{post_id}",
+        notice_id=notice_id,
         notice_version_id=version_id,
         agency=agency,
-        source_notice_ids=[post_id],
+        source_notice_ids=source_ids,
         source_post_key=f"{agency}:{post_id}",
         post_url=notice.post_url or "",
         title=notice.title,
@@ -261,6 +378,10 @@ def build_notice_source(
         files=[_build_source_file(f, read_object) for f in parsed],
         collect_status=notice.collect_status,
         extra_documents=_build_extra_documents(notice, version_id),
+        version_no=version_no,
+        previous_version_id=original.current_version_id if original else None,
+        revision_reason=notice.title if original else None,
+        grouping_basis=GroupingBasis.TITLE_KEYWORD if original else GroupingBasis.NONE,
     )
 
 

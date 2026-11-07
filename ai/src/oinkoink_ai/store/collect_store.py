@@ -1,7 +1,8 @@
 """수집시도(collect_attempt) 기록. 목록·상세·첨부를 받을 때마다 한 행을 더한다(LH 수집기 279).
 
 실패도 남겨 다음 배치가 다시 시도하고 운영 지표로 본다. 수집 흐름 자체는 `collect/`(279)다.
-배치 흐름(294)이 읽는 공급 유형 매핑·저장한 게시글 id도 여기 둔다.
+배치 흐름(294)이 읽는 공급 유형 매핑·저장한 게시글 id와 정정 묶기(367)가 쓰는 저장 공고도 여기
+둔다.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from oinkoink_ai.schema.codes import (
     CollectAttemptResult,
     CollectTarget,
     LegalType,
+    PostStatus,
     SupplyFrame,
 )
 
@@ -104,9 +106,75 @@ def list_supply_type_mappings(conn: psycopg.Connection, agency: Agency) -> list[
 
 
 def list_saved_source_notice_ids(conn: psycopg.Connection, agency: Agency) -> set[str]:
-    """이미 저장한 공고의 기관 게시글 id. 배치는 이 게시글의 상세·첨부를 다시 받지 않는다(294)."""
+    """이미 저장한 기관 게시글 id. 배치는 이 게시글의 상세·첨부를 다시 받지 않는다(294).
+
+    원공고의 게시글과, 원공고의 새 버전으로 저장한 정정 게시글(버전의 `기관:게시글 id`, 367)이다.
+    """
     with conn.cursor(row_factory=tuple_row) as cur:
         cur.execute(
-            "SELECT original_source_notice_id FROM notice WHERE agency = %s", (str(agency),)
+            "SELECT original_source_notice_id FROM notice WHERE agency = %s"
+            " UNION SELECT split_part(v.source_notice_id, ':', 2) FROM notice_version v"
+            " JOIN notice n ON n.notice_id = v.notice_id"
+            " WHERE n.agency = %s AND v.source_notice_id LIKE %s",
+            (str(agency), str(agency), f"{agency}:%"),
         )
-        return {row[0] for row in cur.fetchall()}
+        return {row[0] for row in cur.fetchall() if row[0]}
+
+
+@dataclass(frozen=True)
+class SavedNotice:
+    """정정 게시글의 원공고 후보(367). 버전 id는 계약 id(NV-…)다."""
+
+    service_notice_id: str
+    original_source_notice_id: str
+    title: str  # 처음 저장한 판본의 제목
+    product_key: str | None
+    current_version_id: str
+    current_post_status: PostStatus
+    max_version_no: int
+
+
+def list_saved_notices(conn: psycopg.Connection, agency: Agency) -> list[SavedNotice]:
+    """기관의 저장 공고와 현재 버전. 상품 키는 매핑이 없으면 현재 버전의 `product_key`다."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT n.service_notice_id, n.original_source_notice_id, n.title,
+                   COALESCE(m.supply_type_key, v.payload_json->>'product_key') AS product_key,
+                   v.source_notice_version_id AS current_version_id, v.post_status,
+                   (SELECT max(version_no) FROM notice_version a WHERE a.notice_id = n.notice_id)
+                       AS max_version_no
+            FROM notice n
+            JOIN notice_version v ON v.notice_version_id = n.current_notice_version_id
+            LEFT JOIN supply_type_mapping m ON m.supply_type_mapping_id = n.supply_type_mapping_id
+            WHERE n.agency = %s
+            ORDER BY n.notice_id
+            """,
+            (str(agency),),
+        )
+        rows = cur.fetchall()
+    return [
+        SavedNotice(
+            service_notice_id=row["service_notice_id"],
+            original_source_notice_id=row["original_source_notice_id"],
+            title=row["title"],
+            product_key=row["product_key"],
+            current_version_id=row["current_version_id"],
+            current_post_status=PostStatus(row["post_status"]),
+            max_version_no=row["max_version_no"],
+        )
+        for row in rows
+    ]
+
+
+def update_post_status(
+    conn: psycopg.Connection, notice_version_id: str, status: PostStatus
+) -> None:
+    """공고 버전의 게시 상태(정정되면 SUPERSEDED, 취소되면 CANCELLED, 367). 계약 id로 찾는다."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE notice_version SET post_status = %s WHERE source_notice_version_id = %s",
+            (str(status), notice_version_id),
+        )
+        if cur.rowcount != 1:
+            raise LookupError(f"공고 버전 {notice_version_id}")
