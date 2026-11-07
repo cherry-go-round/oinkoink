@@ -44,7 +44,7 @@
 | 실패 | 지오코딩·시설 조회가 실패해도 공고 저장은 끝까지 간다. 좌표 없이 행을 남기고 출처 칸에 실패를 적는다. 키가 비어 있으면 이 단계를 건너뛴다 | 완료 기준 |
 | 배치 위치 | `run_batch`가 공고를 저장(`_process_notice`)한 뒤 그 공고의 `complexes`로 단지 저장을 부른다. 같은 트랜잭션이 아니라 따로 커밋한다 | 외부 API 실패가 규칙 저장을 되돌리지 않게 한다 |
 | 이미 저장한 공고 | worker 명령 `fill-complexes`: DB의 LH 공고마다 상세 API를 다시 불러 단지 목록을 받고 같은 저장을 한다. 이미 좌표가 있으면 건너뛴다 | 배치는 저장한 공고를 다시 받지 않는다(294). 개발 서버 공고 14건을 채워야 화면에서 보인다 |
-| 모집단위와 맞추기 | **이번에는 맞추지 않는다.** 화면은 공고 단위 「단지 위치」로 보여 준다. 단지가 하나고 단지형 모집단위가 하나면 같은 단지로 본다는 규칙만 결과 문서에 적고, 화면 연결은 후속으로 남긴다 | 이름이 기관 API와 추출에서 다르다(`인천논현 2단지 국민임대` 대 추출 이름). 잘못 맞추면 엉뚱한 위치를 보여 준다 |
+| 모집단위와 맞추기 | **서버는 잇지 않고, FE 주택 상세에서만 이름으로 하나를 고른다**(11/07 추가). 상품·블록 표기를 뺀 지명이 서로 포함되는 단지가 딱 하나이거나, 공고의 단지가 하나뿐일 때만 그 단지의 지도·시설을 보인다. 여럿이 맞거나 하나도 안 맞으면 보이지 않는다 | 기관 단지명과 추출 이름이 다르다(`구리갈매(09,보금4) S1` 대 `구리갈매역세권 A-1블록`). 잘못 맞추면 엉뚱한 위치를 보여 주므로 고를 수 없으면 뺀다 |
 | BE API | 새 엔드포인트 `GET /api/notices/{noticeId}/complexes`(A28. A19는 전세임대 예상 금액이 이미 써서 다음 빈 번호). 현재 공개 버전의 단지 목록(이름·도로명·위경도·세대수·입주 예정월·주변 시설 요약)을 준다. 단지가 없으면 빈 목록 | A15를 바꾸지 않아 기존 화면에 영향이 없다 |
 | FE 화면 | 주택 탭 머리글 아래 「단지 위치」 칸. 단지 목록 + 지도 + 단지별 주변 시설 표(1km 안 개수·가장 가까운 곳). **지도는 카카오 지도 Web SDK, 키가 없으면 OSM 타일 + Leaflet**(11/07 결정: 처음 OSM으로 정했다가 화면을 보고 카카오로 바꿈. 상업 이용 제한 없음, 지도 인증 1회만 한도에 셈). 앱은 `react-native-webview`, 웹은 iframe으로 같은 HTML을 띄운다. JavaScript 키(공개용)는 `EXPO_PUBLIC_KAKAO_MAP_JS_KEY`, 카카오 콘솔 Web 도메인 `https://oinkoink.kr`·`http://localhost:8081` | 새 지도 라이브러리를 들이지 않는다. 504 시안과 같은 구성이다 |
 | 키 | 서버 ai-worker env에 `JUSO_API_KEY`·`VWORLD_API_KEY`·`KAKAO_REST_API_KEY`를 둔다. FE에는 카카오 지도 JavaScript 키만 둔다(로컬 `.env`, 빌드는 EAS 환경 변수). VWorld 키는 서비스 URL을 서버 도메인으로 다시 받아야 할 수 있다 | 인프라(가은님)에게 env 추가를 요청한다 |
@@ -70,7 +70,7 @@
   - `NoticeComplexesResponse`(새), 테스트
 - ④ FE (`frontend/src/features/announcementDetail/`)
   - `api.ts`·`types.ts`·`mocks.ts`: A28
-  - `components/housing/ComplexMap.tsx`(새, Leaflet HTML을 WebView·iframe으로), `HousingTab.tsx`(「1차 범위 밖」 주석 정리)
+  - `components/housing/ComplexMap.tsx`(새, 지도 HTML을 WebView·iframe으로), `ComplexNearbyCard.tsx`(새, 시설 카드), `HousingTab.tsx`(「1차 범위 밖」 주석 정리), `screens/HousingDetailScreen.tsx`(맞는 단지가 있으면 위치·주변 시설)
 - 문서: `docs/api/notice-analysis-api.md` A28 절, A15의 「지도는 2차」 문장 갱신, 결과 문서
 
 ## 검증 — 단계 → 확인 방법

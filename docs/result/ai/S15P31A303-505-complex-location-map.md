@@ -22,7 +22,7 @@
 | BE | `NoticeComplexQueryRepository`·`JdbcNoticeComplexQueryRepository`·`NoticeComplexService`·`NoticeComplexesResponse`(새) | 현재 공고 버전의 단지 읽기와 응답 조립 |
 | BE | `NoticeDetailApi`·`NoticeDetailController`·`NoticeDetailExamples` | A28 `GET /api/notices/{noticeId}/complexes` |
 | FE | `features/announcementDetail/complexMap.ts`(새), `components/housing/ComplexMap.tsx`·`ComplexMap.web.tsx`·`ComplexLocationSection.tsx`(새), `src/api/config.ts`·`frontend/.env.example` | 카카오 지도(키 없으면 Leaflet·OSM) HTML(앱 WebView·웹 iframe), 단지 위치 칸, 카카오 지도 키 설정 |
-| FE | `types.ts`·`api.ts`·`queryKeys.ts`·`hooks/useNoticeComplexes.ts`(새)·`labels.ts`·`mocks.ts`·`api/mocks/index.ts`·`HousingTab.tsx`·`AnnouncementDetailScreen.tsx` | A28 호출·목 데이터·주택 탭 연결 |
+| FE | `types.ts`·`api.ts`·`queryKeys.ts`·`hooks/useNoticeComplexes.ts`(새)·`labels.ts`·`mocks.ts`·`api/mocks/index.ts`·`HousingTab.tsx`·`AnnouncementDetailScreen.tsx`·`HousingDetailScreen.tsx`, `components/housing/ComplexNearbyCard.tsx`(새) | A28 호출·목 데이터·주택 탭과 주택 상세 연결, 시설 카드 |
 | 문서 | `docs/api/notice-analysis-api.md` | A28 절·목록·변경 이력, A15·A17의 「지도는 2차」 문장 갱신 |
 | 테스트 | AI `tests/geo/`(새)·`tests/store/test_complex_store_db.py`(새)·`tests/worker/test_batch.py`, BE `NoticeComplexServiceTest`·`JdbcNoticeComplexQueryRepositoryTest`(새)·`NoticeDetailControllerTest`·`OpenApiDocumentationTest`(경로 수), FE `complexMap.test.ts`(새) | 아래 4절 |
 
@@ -71,6 +71,17 @@
   - 카카오 지도는 콘솔에 등록한 Web 도메인에서만 열린다. 앱 WebView는 기준 주소를 `https://oinkoink.kr/`로 준다(OSM 타일 정책에도 맞다).
   - 탭이 숨겨진 채 그려지면 지도 크기가 0이라 범위가 틀어져서, 크기가 정해진 뒤와 창 크기가 바뀔 때 범위를 다시 맞춘다.
 - A28 요청이 실패해도 주택 목록은 그대로 보이고 이 칸만 빠진다(부가 정보).
+- 디자인(11/07 화면 확인 뒤 다듬음)
+  - 지도 마커는 두 지도 모두 같은 HTML이다. 단지는 남색(`textAccent`) 이름표 핀, 시설은 종류별 색 점(흰 테두리), 반경은 `bgInfo` 원이다.
+  - 모든 단지의 1km 원이 다 들어오게 범위를 맞춘다.
+  - 시설 줄은 지도와 같은 색 점 + 이름, 오른쪽에 「N곳」과 가장 가까운 거리 칩(`bgInfo` 바탕, `textAccent` 글자)이다. 반경 안에 없으면 「없음」이다.
+- 주택 상세(모집단위 카드를 눌러 들어간 화면)에도 「위치·주변 시설」을 보인다.
+  - 서버는 모집단위와 단지를 잇지 않으므로 FE가 이름으로 하나를 고른다(`findComplexForUnit`).
+    - 상품·블록 표기(행복주택·국민임대·블록·단지·역세권, 괄호·영문·숫자)를 뺀 지명이 서로 포함되는 단지가 딱 하나면 그 단지다.
+    - 하나도 안 맞는데 공고의 단지가 하나뿐이어도 그 단지다.
+    - 여럿이 맞거나 고를 수 없으면 칸을 그리지 않는다.
+  - 예: `구리갈매역세권 A-1블록` → `구리갈매(09,보금4) S1`.
+- 목 데이터는 504에서 실제로 구한 LH 구리갈매 S1 단지 값(시설은 종류별 가까운 3곳)이다. 목 모집단위 「구리갈매역세권 A-1블록」과 맞아 주택 상세에도 지도가 보인다.
 - 목 데이터는 504 PoC에서 실제로 구한 양산 행복주택 두 단지 값이다.
 
 ### 가독성 검토 (BE)
@@ -88,9 +99,9 @@
 | `ai/`에서 `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 | `backend/`에서 `./gradlew build`(checkstyle·NullAway 컴파일·전체 테스트, Testcontainers) | 성공. 테스트 1127개 통과. 처음에는 `OpenApiDocumentationTest`의 경로 수(49)가 A28로 50이 되어 실패했고, 수와 A28 요약을 확인하도록 고쳤다 |
 | `backend/`에서 `./gradlew test --tests '*NoticeComplex*' --tests '*NoticeDetailControllerTest' --tests '*DbRolePermissionTest' --tests 'com.oinkoink.architecture.*'` | 37개 통과(서비스 3, 조회 3, 컨트롤러 10, 권한 5, 패키지 배치·의존 규칙 16) |
-| `frontend/`에서 `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` | 통과. 테스트 505개 |
+| `frontend/`에서 `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` | 통과. 테스트 508개 |
 | 실제 경로(로컬 테스트 DB + 실제 도로명주소·VWorld·카카오) | 제주 샘플 공고에 양산·구리갈매 두 단지를 `update_notice_complexes`로 저장했다. 1회차 2곳 모두 `LOCATED`, 주변 시설 5종. 2회차는 2곳 모두 DB 재사용으로 외부 호출 0 |
-| FE 웹(목 데이터, `EXPO_PUBLIC_USE_MOCK=true`, 개발용 로그인, `localhost:8081`) | 주택 탭에 「단지 위치 2곳」, 카카오 지도(핀·이름표·반경·시설 점), 단지별 시설 표가 보였다. 키를 비우면 OSM 지도로 같은 화면이 나왔다. 콘솔 오류 없음 |
+| FE 웹(목 데이터, `EXPO_PUBLIC_USE_MOCK=true`, 개발용 로그인, `localhost:8081`) | 주택 탭에 「단지 위치 2곳」, 카카오 지도(핀·이름표·반경·시설 점), 단지별 시설 표가 보였다. 키를 비우면 OSM 지도로 같은 화면이 나왔다. 신규 공급 「구리갈매역세권 A-1블록」 주택 상세에 위치·주변 시설이 보였다. 콘솔 오류 없음 |
 
 - 생략·실행 불가 항목과 이유
   - **개발 서버 흐름은 아직이다.** BE 배포로 마이그레이션 적용 → 서버 ai-worker env에 키 3개 → `fill-complexes` → 앱(실 API)에서 확인. 머지·배포 뒤 재현님이 한다.
