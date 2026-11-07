@@ -10,6 +10,10 @@ worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관
   그 공고의 새 버전으로 저장하고, 이전 버전은 SUPERSEDED로 바꾼다. 못 찾으면 새 공고로 저장하고
   정정 여부를 남긴다. 같은 목록에 정정·취소 글이 있는 원공고는 처리하지 않는다. 취소 게시글은
   처리하지 않고 저장된 원공고를 CANCELLED로 바꾼다(367·368, `collect/corrections.py`).
+- GH는 같은 글의 첨부를 바꿔 끼워 정정한다. GH 차례 맨 앞에 저장한 공고 중 접수 마감 전인 것을
+  최대 `recheck_limit`건 상세만 다시 받아(크레딧 없음) 첨부 주소(`v=` 갱신 시각 포함)를 비교한다.
+  바뀌었으면 첨부를 받아 같은 공고의 새 버전(SAME_POST)으로 처리한다. 처리는 기관 상한 안에서
+  새 글보다 먼저 하고, 몫이 없으면 `recollect_deferred`로 세고 다음 배치가 다시 찾는다(366).
 - 수집상태가 COMPLETE인 공고만 처리한다. 상세 실패·첨부 누락은 저장하지 않아 다음 배치가 다시
   받는다.
 - 처리 공고 수는 기관마다 센다. 배치 크레딧은 기관마다 몫(남은 크레딧 ÷ 남은 기관 수)을 나눈다.
@@ -33,11 +37,13 @@ from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from urllib.parse import parse_qsl, urlsplit
 
 import psycopg
 
 from oinkoink_ai.collect import AgencyCollector, CollectedFile, CollectedNotice, collect_notices
 from oinkoink_ai.collect.attachments import guess_file_format
+from oinkoink_ai.collect.base import recheck_notice
 from oinkoink_ai.collect.corrections import (
     PostKind,
     find_original,
@@ -49,6 +55,7 @@ from oinkoink_ai.collect.products import classify_product
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.geo.client import GeoClient
 from oinkoink_ai.schema.codes import (
+    Agency,
     CollectStatus,
     DocumentKind,
     FileFormat,
@@ -57,9 +64,12 @@ from oinkoink_ai.schema.codes import (
 )
 from oinkoink_ai.schema.models import Document
 from oinkoink_ai.store.collect_store import (
+    CollectAttempt,
+    RecheckNotice,
     SavedNotice,
     SupplyTypeMapping,
     append_collect_attempt,
+    list_recheck_notices,
     list_saved_notices,
     list_saved_source_notice_ids,
     list_supply_type_mappings,
@@ -85,6 +95,8 @@ type OpenConnection = Callable[[], AbstractContextManager[psycopg.Connection]]
 _PARSE_USES = (AttachmentUse.ANALYZE, AttachmentUse.NOTICE_FALLBACK)
 # 정정 여부를 남기는 게시글(368 D4). 취소 글은 처리하지 않는다
 _REVISION_KINDS = (PostKind.CORRECTION, PostKind.MARKED)
+# 같은 글을 고쳐 쓰는 기관. 저장한 공고를 다시 본다(366)
+_RECHECK_AGENCIES = frozenset({Agency.GH})
 # 공고 버전 id 끝의 버전 번호(`NV-LH-…-1`의 `-1`)
 _VERSION_SUFFIX = re.compile(r"-\d+$")
 
@@ -94,6 +106,7 @@ class BatchLimits:
     collect_days: int = 14  # 오늘 - collect_days ~ 오늘 게시 공고
     max_notices: int = 5  # 기관당 처리 공고 수(503)
     credit_limit: int = 100_000  # 배치당 추정 크레딧. 기관마다 몫을 나눈다
+    recheck_limit: int = 20  # 기관당 다시 볼 저장 공고 수(상세만, 크레딧 없음, 366)
 
 
 def run_batch(
@@ -123,13 +136,33 @@ def run_batch(
         share = max(limits.credit_limit - credits, 0) // (len(collectors) - index)
         credit_ceiling = credits + share
         processed_before = counts["processed"]
+        version_ids: dict[str, str] = {}
+        recheck_attempts: list[CollectAttempt] = []
+        if collector.agency in _RECHECK_AGENCIES and limits.recheck_limit > 0:
+            with connect() as conn:
+                targets = list_recheck_notices(conn, collector.agency, today, limits.recheck_limit)
+            for target in targets:
+                if error is not None:
+                    break
+                has_room = (
+                    counts["processed"] - processed_before < limits.max_notices
+                    and credits < credit_ceiling
+                )
+                spent, saved_id, error = _recheck_saved_notice(
+                    collector, target, mappings, connect, deps, counts, links, recheck_attempts,
+                    has_room=has_room,
+                )  # fmt: skip
+                credits += spent
+                if saved_id is not None:
+                    version_ids[target.saved.original_source_notice_id] = saved_id
+        room = max(limits.max_notices - (counts["processed"] - processed_before), 0)
         before = counts["candidates"]
         result = collect_notices(
             collector,
             deps.store,
             start,
             today,
-            limit=limits.max_notices if credits < credit_ceiling else 0,
+            limit=room if credits < credit_ceiling else 0,
             skip=_create_listing_filter(saved, mappings, counts, links),
             on_listed=links.read_listings,
         )
@@ -139,7 +172,6 @@ def run_batch(
         if result.is_list_failed:
             error = f"{collector.agency} 목록 수집 실패"
         _mark_cancelled(links, connect, counts)
-        version_ids: dict[str, str] = {}
         for notice in result.notices:
             if error is not None:
                 break
@@ -156,7 +188,7 @@ def run_batch(
                 version_ids[notice.source_notice_id] = saved_id
                 _save_complexes(notice, saved_id, connect, geo, counts)
         with connect() as conn:
-            for attempt in result.attempts:
+            for attempt in [*recheck_attempts, *result.attempts]:
                 append_collect_attempt(
                     conn,
                     replace(
@@ -237,6 +269,8 @@ class CorrectionLinks:
 
     def record_new_version(self, original: SavedNotice, version_id: str) -> None:
         """같은 배치의 다음 정정 글이 이 버전 뒤에 붙도록 원공고의 현재 버전을 바꿔 둔다."""
+        if original not in self._saved:  # 다시 보기로 찾은 공고(366)는 목록 정정과 상관없다
+            return
         index = self._saved.index(original)
         self._saved[index] = replace(
             original, current_version_id=version_id, max_version_no=original.max_version_no + 1
@@ -308,6 +342,55 @@ def _decide_notice(
     return mapping
 
 
+def _recheck_saved_notice(
+    collector: AgencyCollector,
+    target: RecheckNotice,
+    mappings: Sequence[SupplyTypeMapping],
+    connect: OpenConnection,
+    deps: PipelineDeps,
+    counts: Counter[str],
+    links: CorrectionLinks,
+    attempts: list[CollectAttempt],
+    *,
+    has_room: bool,
+) -> tuple[int, str | None, str | None]:
+    """저장한 공고 하나를 다시 본다(366). 첨부가 바뀌었고 몫이 있으면 새 버전으로 처리한다."""
+    mapping = next((m for m in mappings if m.supply_type_key == target.saved.product_key), None)
+    if mapping is None:  # 매핑이 사라진 상품. 처리할 수 없다
+        counts["recheck_unmapped"] += 1
+        return 0, None, None
+    post_id = target.saved.original_source_notice_id
+    listed = ListedNotice(
+        agency=collector.agency,
+        source_notice_id=post_id,
+        title=target.title,
+        post_url=target.post_url,
+        posted_on=None,
+        listing=dict(parse_qsl(urlsplit(target.post_url).query)),
+    )
+    counts["rechecked"] += 1
+    outcome = recheck_notice(
+        collector, deps.store, listed, target.document_urls, attempts, download=has_room
+    )
+    if outcome.failed:
+        counts["recheck_failed"] += 1
+        return 0, None, None
+    if not outcome.changed:
+        return 0, None, None
+    labels = "·".join(outcome.changed_labels)
+    logger.info("%s %s 첨부가 바뀌었다: %s", collector.agency, post_id, labels or "(빠진 첨부)")
+    if outcome.notice is None:  # 기관 처리 몫이 없다. 다음 배치가 다시 찾는다
+        counts["recollect_deferred"] += 1
+        return 0, None, None
+    if outcome.notice.collect_status is not CollectStatus.COMPLETE:
+        counts[f"collect_{outcome.notice.collect_status.lower()}"] += 1
+        return 0, None, None
+    counts["recollected"] += 1
+    reason = f"첨부 갱신: {labels}" if labels else "첨부 갱신"
+    same_post = (target.saved, reason)
+    return _process_notice(outcome.notice, mapping, connect, deps, counts, links, same_post)
+
+
 def _process_notice(
     notice: CollectedNotice,
     mapping: SupplyTypeMapping,
@@ -315,13 +398,21 @@ def _process_notice(
     deps: PipelineDeps,
     counts: Counter[str],
     links: CorrectionLinks,
+    same_post: tuple[SavedNotice, str] | None = None,
 ) -> tuple[int, str | None, str | None]:
-    """(추정 크레딧, 저장한 공고 버전 id, 배치를 멈출 오류)."""
-    original = None
+    """(추정 크레딧, 저장한 공고 버전 id, 배치를 멈출 오류).
+
+    `same_post`(같은 글 다시 받기의 원공고·사유, 366)면 그 공고의 다음 버전(SAME_POST)이다.
+    """
+    original, basis, reason = None, GroupingBasis.TITLE_KEYWORD, None
     kind = read_post_kind(notice.title)
-    if kind is PostKind.CORRECTION:
+    if same_post is not None:
+        (original, reason), basis = same_post, GroupingBasis.SAME_POST
+    elif kind is PostKind.CORRECTION:
         original = links.find_saved_original(notice.title, mapping.supply_type_key)
-    source = build_notice_source(notice, mapping, deps.store.get_object, original=original)
+    source = build_notice_source(
+        notice, mapping, deps.store.get_object, original=original, basis=basis, reason=reason
+    )
     if original is None and kind is not PostKind.ORIGINAL:  # 묶지 못한 정정·약한 표시(368 D4)
         counts["unlinked_corrections"] += 1
     counts["processed"] += 1
@@ -355,13 +446,15 @@ def build_notice_source(
     read_object: Callable[[str], bytes],
     *,
     original: SavedNotice | None = None,
+    basis: GroupingBasis = GroupingBasis.TITLE_KEYWORD,
+    reason: str | None = None,
 ) -> NoticeSource:
     """수집한 공고 → 파이프라인 입력. 식별값은 기관·게시글 id로 만든다(버전 1).
 
     `original`(정정 글의 원공고, 367)이 있으면 그 공고의 다음 버전이다. 버전 id는 원공고 현재 버전
     id의 끝 번호를 바꾼 것이고, 정정 게시글 id는 버전의 `source_post_key`에 남는다. 원공고를 못
     찾은 정정 글·약한 표시 글은 버전 1이지만 정정 여부(`is_revision`·`revision_reason`)를
-    남긴다(368).
+    남긴다(368). 같은 글을 다시 받은 새 버전(366)은 `basis`·`reason`을 넘긴다.
     """
     agency, post_id = notice.agency, notice.source_notice_id
     is_revision = original is not None or read_post_kind(notice.title) in _REVISION_KINDS
@@ -369,7 +462,7 @@ def build_notice_source(
     version_id = f"NV-{agency}-{post_id}-1"
     if original is not None:
         notice_id, version_no = original.service_notice_id, original.max_version_no + 1
-        source_ids = [original.original_source_notice_id, post_id]
+        source_ids = list(dict.fromkeys([original.original_source_notice_id, post_id]))
         version_id = f"{_VERSION_SUFFIX.sub('', original.current_version_id)}-{version_no}"
     parsed = [f for f in notice.files if _is_parsed(f)]
     return NoticeSource(
@@ -390,9 +483,9 @@ def build_notice_source(
         extra_documents=_build_extra_documents(notice, version_id),
         version_no=version_no,
         previous_version_id=original.current_version_id if original else None,
-        revision_reason=notice.title if is_revision else None,
+        revision_reason=(reason or notice.title) if is_revision else None,
         is_revision=is_revision,
-        grouping_basis=GroupingBasis.TITLE_KEYWORD if original else GroupingBasis.NONE,
+        grouping_basis=basis if original else GroupingBasis.NONE,
     )
 
 

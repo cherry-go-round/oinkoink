@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
-from oinkoink_ai.collect.base import collect_notices
+from oinkoink_ai.collect.base import collect_notices, recheck_notice
 from oinkoink_ai.collect.models import AttachmentRef, AttachmentUse, ListedNotice, NoticeDetail
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.schema.codes import (
@@ -230,3 +230,53 @@ def test_list_failure_returns_attempt_only() -> None:
     assert result.notices == []
     assert result.is_list_failed
     assert result.attempts[0].reason == "sh: HTTP 500"
+
+
+# ---- 저장한 게시글 다시 보기(366) ----
+
+LISTED = ListedNotice(Agency.GH, "685", "정정 장기전세", "https://fake/post/685", None)
+
+
+def _recheck(collector: FakeCollector, known: set[str], *, download: bool = True):
+    attempts: list = []
+    outcome = recheck_notice(
+        collector, MemoryObjectStore(), LISTED, frozenset(known), attempts,
+        download=download, now=lambda: NOW,
+    )  # fmt: skip
+    return outcome, attempts
+
+
+def test_recheck_unchanged_fetches_detail_only() -> None:
+    collector = FakeCollector([_ref("모집공고문.pdf", "공고문")], {"모집공고문.pdf": PDF})
+    outcome, attempts = _recheck(collector, {"https://f/모집공고문.pdf"})
+
+    assert (outcome.changed, outcome.failed, outcome.notice) == (False, False, None)
+    assert collector.fetched == []
+    assert [a.target for a in attempts] == [CollectTarget.DETAIL]
+
+
+def test_recheck_changed_downloads_and_names_new_files() -> None:
+    collector = FakeCollector(
+        [_ref("모집공고문.pdf", "공고문"), _ref("정정공고문.pdf", "공고문")],
+        {"모집공고문.pdf": PDF, "정정공고문.pdf": PDF},
+    )
+    outcome, _ = _recheck(collector, {"https://f/모집공고문.pdf"})
+
+    assert outcome.changed and outcome.changed_labels == ("정정공고문.pdf",)
+    assert outcome.notice is not None and outcome.notice.collect_status is CollectStatus.COMPLETE
+    assert sorted(collector.fetched) == ["모집공고문.pdf", "정정공고문.pdf"]
+
+
+def test_recheck_changed_without_room_does_not_download() -> None:
+    collector = FakeCollector([_ref("정정공고문.pdf", "공고문")], {"정정공고문.pdf": PDF})
+    outcome, _ = _recheck(collector, {"https://f/모집공고문.pdf"}, download=False)
+
+    assert outcome.changed and outcome.notice is None and collector.fetched == []
+
+
+def test_recheck_detail_failure() -> None:
+    collector = FakeCollector([], {}, detail_error=_server_error())
+    outcome, attempts = _recheck(collector, set())
+
+    assert outcome.failed and not outcome.changed
+    assert attempts[0].result is CollectAttemptResult.FAILED

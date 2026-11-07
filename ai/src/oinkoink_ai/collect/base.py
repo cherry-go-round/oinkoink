@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -140,7 +141,61 @@ def _collect_notice(
         attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url, error))
         return _notice(listed, collected_at, CollectStatus.DETAIL_FAILED, [])
     attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url))
+    return _collect_files(collector, store, listed, detail, attempts, collected_at)
 
+
+@dataclass(frozen=True)
+class RecheckOutcome:
+    """저장한 게시글을 다시 본 결과(366). `changed`면 첨부 주소 목록이 저장 때와 다르다."""
+
+    failed: bool = False
+    changed: bool = False
+    changed_labels: tuple[str, ...] = ()  # 저장 때 없던 주소의 첨부 이름
+    notice: CollectedNotice | None = None  # 바뀌었고 `download`였으면 첨부까지 받은 공고
+
+
+def recheck_notice(
+    collector: AgencyCollector,
+    store: ObjectStore,
+    listed: ListedNotice,
+    known_urls: frozenset[str],
+    attempts: list[CollectAttempt],
+    *,
+    download: bool,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> RecheckOutcome:
+    """저장한 게시글의 상세만 다시 받아 첨부 주소(GH는 `v=` 갱신 시각 포함)를 비교한다.
+
+    같으면 첨부를 받지 않는다. 다르고 `download`면 첨부까지 받아 `notice`로 돌려준다.
+    """
+    collected_at = now()
+    try:
+        detail = collector.fetch_detail(listed)
+    except ExternalServiceError as error:
+        logger.warning(
+            "%s %s 다시 보기 상세 실패: %s", listed.agency, listed.source_notice_id, error
+        )
+        attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url, error))
+        return RecheckOutcome(failed=True)
+    attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url))
+    current = {ref.source_url: ref.source_label for ref in detail.attachments}
+    if set(current) == known_urls:
+        return RecheckOutcome()
+    added = tuple(label for url, label in current.items() if url not in known_urls)
+    if not download:
+        return RecheckOutcome(changed=True, changed_labels=added)
+    notice = _collect_files(collector, store, listed, detail, attempts, collected_at)
+    return RecheckOutcome(changed=True, changed_labels=added, notice=notice)
+
+
+def _collect_files(
+    collector: AgencyCollector,
+    store: ObjectStore,
+    listed: ListedNotice,
+    detail: NoticeDetail,
+    attempts: list[CollectAttempt],
+    collected_at: datetime,
+) -> CollectedNotice:
     files: list[CollectedFile] = []
     fallbacks: list[AttachmentRef] = []
     for ref in detail.attachments:

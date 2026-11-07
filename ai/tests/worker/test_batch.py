@@ -40,7 +40,12 @@ from oinkoink_ai.schema.codes import (
     PostStatus,
     SupplyFrame,
 )
-from oinkoink_ai.store.collect_store import SavedNotice, SupplyTypeMapping
+from oinkoink_ai.store.collect_store import (
+    RecheckNotice,
+    SavedNotice,
+    SupplyTypeMapping,
+    list_recheck_notices,
+)
 from oinkoink_ai.store.jobs import (
     BatchJob,
     BatchJobKind,
@@ -231,7 +236,16 @@ def _job(batch_job_id: int = 7) -> BatchJob:
 def fake_store(monkeypatch: pytest.MonkeyPatch):
     """DB 없이: 저장한 게시글·공고·매핑을 주고, 수집시도·배치 끝·공고 저장·게시 상태를 기록한다."""
     recorded = SimpleNamespace(
-        saved_ids=set(), saved_notices=[], attempts=[], finished=[], saved=[], post_statuses=[]
+        saved_ids=set(),
+        saved_notices=[],
+        rechecks=[],
+        attempts=[],
+        finished=[],
+        saved=[],
+        post_statuses=[],
+    )
+    monkeypatch.setattr(
+        batch, "list_recheck_notices", lambda c, a, today, limit: recorded.rechecks[:limit]
     )
     monkeypatch.setattr(batch, "list_saved_source_notice_ids", lambda c, a: recorded.saved_ids)
     monkeypatch.setattr(batch, "list_saved_notices", lambda c, a: recorded.saved_notices)
@@ -497,6 +511,80 @@ def test_cancellation_leaves_already_cancelled_or_missing_original(fake_store) -
     assert fake_store.post_statuses == [] and summary["skipped_cancelled"] == 1
 
 
+# ---- GH 같은 글 다시 보기(366) ----
+
+GH_ID = "685"
+GH_SAVED = replace(
+    SAVED_ORIGINAL,
+    service_notice_id=f"N-GH-{GH_ID}",
+    original_source_notice_id=GH_ID,
+    current_version_id=f"NV-GH-{GH_ID}-1",
+)
+GH_URL = "https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseInfoView.do?pbancNo=685"
+GH_URLS = frozenset(ref.source_url for ref in JEJU_ATTACHMENTS[:2])
+FIXED_NOTICE = AttachmentRef("정정 공고문.pdf", "공고문(PDF)", "https://lh/f/notice-v2")
+
+
+def _gh_recheck(urls: frozenset[str] = GH_URLS) -> RecheckNotice:
+    return RecheckNotice(saved=GH_SAVED, post_url=GH_URL, title="녹화 글", document_urls=urls)
+
+
+def test_unchanged_saved_gh_notice_is_only_looked_at(fake_store, monkeypatch) -> None:
+    fake_store.rechecks.append(_gh_recheck())
+    sources = _record_sources(monkeypatch)
+    collector = FakeLHCollector([], {GH_ID: JEJU_ATTACHMENTS[:2]}, agency=Agency.GH)
+    summary = _run(collector)
+
+    assert collector.detail_calls == [GH_ID] and sources == []
+    assert summary["rechecked"] == 1 and "recollected" not in summary
+    [attempt] = [a for a in fake_store.attempts if a.source_notice_id == GH_ID]  # 상세 한 번
+    assert attempt.notice_version_id is None
+
+
+def test_changed_saved_gh_notice_is_next_version_before_new_posts(fake_store, monkeypatch) -> None:
+    monkeypatch.setitem(BODIES, FIXED_NOTICE.source_url, NOTICE_PDF)
+    fake_store.rechecks.append(_gh_recheck())
+    sources = _record_sources(monkeypatch)
+    gh_happy = SupplyTypeMapping(
+        "GH|HAPPY|경기행복주택", LegalType.HAPPY, "경기행복주택", SupplyFrame.COMPLEX,
+        [{"bizTyNm": "행복주택"}],
+    )  # fmt: skip
+    monkeypatch.setattr(batch, "list_supply_type_mappings", lambda c, a: [*MAPPINGS, gh_happy])
+    new_post = ListedNotice(
+        Agency.GH, "777", "행복주택 모집", None, date(2026, 10, 20), {"bizTyNm": "행복주택"}
+    )
+    details = {GH_ID: [*JEJU_ATTACHMENTS[:2], FIXED_NOTICE], "777": JEJU_ATTACHMENTS[:2]}
+    collector = FakeLHCollector([new_post], details, agency=Agency.GH)
+    summary = _run(collector, BatchLimits(max_notices=1))
+
+    [source] = sources  # 상한 1건을 정정 글이 먼저 쓴다
+    assert (source.notice_id, source.notice_version_id) == (f"N-GH-{GH_ID}", f"NV-GH-{GH_ID}-2")
+    assert source.grouping_basis is GroupingBasis.SAME_POST
+    assert source.revision_reason == "첨부 갱신: 정정 공고문.pdf"
+    assert source.source_notice_ids == [GH_ID] and source.source_post_key == f"GH:{GH_ID}"
+    assert fake_store.post_statuses == [(f"NV-GH-{GH_ID}-1", PostStatus.SUPERSEDED)]
+    assert summary["recollected"] == 1 and summary["deferred_by_limit"] == 1
+    assert collector.detail_calls == [GH_ID]  # 새 글은 상세도 받지 않았다
+
+
+def test_changed_gh_notice_without_room_is_deferred(fake_store, monkeypatch) -> None:
+    fake_store.rechecks.append(_gh_recheck())
+    sources = _record_sources(monkeypatch)
+    details = {GH_ID: [*JEJU_ATTACHMENTS[:2], FIXED_NOTICE]}
+    collector = FakeLHCollector([], details, agency=Agency.GH)
+    summary = _run(collector, BatchLimits(max_notices=0))
+
+    assert sources == [] and summary["recollect_deferred"] == 1
+    assert fake_store.post_statuses == []
+
+
+def test_other_agencies_are_not_rechecked(fake_store, monkeypatch) -> None:
+    fake_store.rechecks.append(_gh_recheck())
+    collector = FakeLHCollector([], {GH_ID: JEJU_ATTACHMENTS[:2]})  # LH
+    summary = _run(collector)
+    assert collector.detail_calls == [] and "rechecked" not in summary
+
+
 def _agency_collectors(count: int) -> list[FakeLHCollector]:
     """LH·SH·GH 가짜 수집기. 기관마다 후보 `count`건(상품은 테스트가 분류를 바꿔 정한다)."""
     collectors = []
@@ -674,7 +762,7 @@ def test_batch_saves_rows_and_skips_next_time(conn) -> None:
     assert second["skipped_saved"] == 1 and collector.detail_calls == []
 
 
-def _run_db_batch(conn, collector, slot: str) -> dict[str, object]:
+def _run_db_batch(conn, collector, slot: str, today: date = TODAY) -> dict[str, object]:
     create_batch_job(conn, BatchJobKind.DAILY, slot)
     return run_batch(
         start_next_batch_job(conn),
@@ -682,7 +770,7 @@ def _run_db_batch(conn, collector, slot: str) -> dict[str, object]:
         connect=lambda: nullcontext(conn),
         deps=_deps(),
         limits=BatchLimits(),
-        today=TODAY,
+        today=today,
     )
 
 
@@ -739,6 +827,45 @@ def test_batch_saves_correction_as_next_version(conn) -> None:
         (f"NV-LH-{ORIGINAL_ID}-2",),
     ).fetchone()
     assert status == {"post_status": "CANCELLED"}
+
+
+@pytest.mark.db
+def test_batch_rechecks_saved_gh_notice(conn) -> None:
+    """실제 DB(366): GH 공고 저장 → 첨부가 같으면 보기만 → 첨부가 바뀌면 같은 공고의 버전 2."""
+    gh = ListedNotice(
+        Agency.GH, GH_ID, "화성동탄2 행복주택 입주자 모집공고", GH_URL, date(2026, 10, 20),
+        {"bizTyNm": "행복주택", "pbancNo": GH_ID},
+    )  # fmt: skip
+    _run_db_batch(conn, FakeLHCollector([gh], {GH_ID: JEJU_ATTACHMENTS}, agency=Agency.GH), "G-1")
+    # 공개한 추출 행(일정)은 고칠 수 없어, 녹화 처리 기록의 접수 마감보다 이른 날로 다시 본다
+    recheck_day = date(2026, 9, 1)
+    [target] = list_recheck_notices(conn, Agency.GH, recheck_day, 20)
+    assert list_recheck_notices(conn, Agency.GH, date(2027, 6, 1), 20) == []  # 마감 지남
+    assert target.document_urls == {ref.source_url for ref in JEJU_ATTACHMENTS}
+    assert (target.post_url, target.saved.current_version_id) == (GH_URL, f"NV-GH-{GH_ID}-1")
+
+    same = FakeLHCollector([], {GH_ID: JEJU_ATTACHMENTS}, agency=Agency.GH)
+    looked = _run_db_batch(conn, same, "G-2", recheck_day)
+    assert looked["rechecked"] == 1 and "recollected" not in looked
+
+    added = AttachmentRef("정정 신구대조표.pdf", None, "https://lh/f/diff", AttachmentUse.LINK_ONLY)
+    changed = FakeLHCollector([], {GH_ID: [*JEJU_ATTACHMENTS, added]}, agency=Agency.GH)
+    fixed = _run_db_batch(conn, changed, "G-3", recheck_day)
+    assert fixed["recollected"] == 1
+    versions = conn.execute(
+        "SELECT v.version_no, v.post_status, v.payload_json->>'grouping_basis' AS basis,"
+        " v.payload_json->>'revision_reason' AS reason,"
+        " n.current_notice_version_id = v.notice_version_id AS is_current"
+        " FROM notice_version v JOIN notice n USING (notice_id)"
+        " WHERE n.original_source_notice_id = %s ORDER BY v.version_no",
+        (GH_ID,),
+    ).fetchall()
+    assert versions == [
+        {"version_no": 1, "post_status": "SUPERSEDED", "basis": "NONE", "reason": None,
+         "is_current": False},
+        {"version_no": 2, "post_status": "ACTIVE", "basis": "SAME_POST",
+         "reason": "첨부 갱신: 정정 신구대조표.pdf", "is_current": True},
+    ]  # fmt: skip
 
 
 class ComplexLHCollector(FakeLHCollector):

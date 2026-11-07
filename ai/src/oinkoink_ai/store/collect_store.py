@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 import psycopg
@@ -178,3 +179,72 @@ def update_post_status(
         )
         if cur.rowcount != 1:
             raise LookupError(f"공고 버전 {notice_version_id}")
+
+
+@dataclass(frozen=True)
+class RecheckNotice:
+    """다시 볼 저장 공고(366): 원공고 정보, 게시글 주소·현재 제목, 현재 버전 문서 주소."""
+
+    saved: SavedNotice
+    post_url: str
+    title: str
+    document_urls: frozenset[str]
+
+
+def list_recheck_notices(
+    conn: psycopg.Connection, agency: Agency, today: date, limit: int, *, recent_days: int = 60
+) -> list[RecheckNotice]:
+    """다시 볼 저장 공고: 현재 버전이 ACTIVE이고 접수 마감 전(일정이 없으면 공고일
+    `recent_days`일 안). 마지막 상세 수집시도가 오래된 것부터 `limit`건."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT n.service_notice_id, n.original_source_notice_id, n.title AS first_title,
+                   COALESCE(m.supply_type_key, v.payload_json->>'product_key') AS product_key,
+                   v.source_notice_version_id AS current_version_id, v.post_status,
+                   (SELECT max(version_no) FROM notice_version a WHERE a.notice_id = n.notice_id)
+                       AS max_version_no,
+                   COALESCE(v.payload_json->>'post_url', n.source_url) AS post_url,
+                   COALESCE(v.payload_json->>'title', n.title) AS title,
+                   (SELECT array_agg(d.source_url) FROM notice_document d
+                     WHERE d.notice_version_id = v.notice_version_id) AS document_urls
+            FROM notice n
+            JOIN notice_version v ON v.notice_version_id = n.current_notice_version_id
+            LEFT JOIN supply_type_mapping m ON m.supply_type_mapping_id = n.supply_type_mapping_id
+            LEFT JOIN LATERAL (
+                SELECT max(s.end_date_value) AS apply_end FROM notice_schedule s
+                WHERE s.notice_version_id = v.notice_version_id
+                  AND s.rule_revision = v.rule_revision AND s.event = 'APPLY'
+            ) schedule ON true
+            LEFT JOIN LATERAL (
+                SELECT max(c.attempted_at) AS last_detail FROM collect_attempt c
+                WHERE c.agency = n.agency AND c.target = 'DETAIL'
+                  AND c.source_notice_id = n.original_source_notice_id
+            ) attempt ON true
+            WHERE n.agency = %(agency)s AND v.post_status = 'ACTIVE'
+              AND (schedule.apply_end >= %(today)s
+                   OR (schedule.apply_end IS NULL
+                       AND v.notice_date >= %(today)s::date - %(recent_days)s))
+            ORDER BY attempt.last_detail NULLS FIRST, n.notice_id
+            LIMIT %(limit)s
+            """,
+            {"agency": str(agency), "today": today, "recent_days": recent_days, "limit": limit},
+        )
+        rows = cur.fetchall()
+    return [
+        RecheckNotice(
+            saved=SavedNotice(
+                service_notice_id=row["service_notice_id"],
+                original_source_notice_id=row["original_source_notice_id"],
+                title=row["first_title"],
+                product_key=row["product_key"],
+                current_version_id=row["current_version_id"],
+                current_post_status=PostStatus(row["post_status"]),
+                max_version_no=row["max_version_no"],
+            ),
+            post_url=row["post_url"],
+            title=row["title"],
+            document_urls=frozenset(row["document_urls"] or ()),
+        )
+        for row in rows
+    ]

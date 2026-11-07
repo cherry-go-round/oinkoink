@@ -205,6 +205,7 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
                 collect_days=settings.batch_collect_days,
                 max_notices=settings.batch_max_notices,
                 credit_limit=settings.batch_credit_limit,
+                recheck_limit=settings.batch_recheck_limit,
             ),
             today=datetime.now(KST).date(),
             geo=geo,
