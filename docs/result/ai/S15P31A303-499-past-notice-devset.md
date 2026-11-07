@@ -56,7 +56,7 @@ Git 밖(`shim/devset/`)에 둔 것:
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `ai/`에서 `uv run pytest` | 1498 passed, 38 skipped(DB 테스트) |
+| `ai/`에서 `uv run pytest` | 1498 passed, 38 skipped(DB 테스트). rebase 뒤 1528 passed, 38 skipped |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 | `devset select … --latest LH=70,SH=15,GH=15` | LH 70(2026-10-15~11-06, 정정 22), SH 15(2025-12-26~2026-09-30, 정정 5), GH 15(2026-02-06~11-06, 정정 1). 로그에 LH 키가 없는 것을 확인 |
 | `devset collect` | 100/100건 `COMPLETE`. 표시용 첨부 2개만 실패(위치도 jpg HTTP 400, 팸플릿 이미지 아님). PDF 3,692쪽 |
@@ -173,7 +173,7 @@ Git 밖(`shim/devset/`)에 둔 것:
 
 ### 최신 기준 브랜치 반영 여부
 
-`origin/develop`(`f2bd845`)에서 브랜치를 만들었다. 그 뒤 develop에 503·307 등이 들어갔으므로 커밋 전에 rebase하고 다시 검사한다.
+`origin/develop`(`f2bd845`)에서 브랜치를 만들었다. 커밋 뒤 503·504·307이 들어온 `origin/develop`(`c6c2ac3`)으로 rebase했다(충돌 없음). rebase 뒤 `uv run pytest` 1528 passed, 38 skipped, `ruff check`·`ruff format --check` 통과.
 
 ## 5. 남은 것·위험
 
