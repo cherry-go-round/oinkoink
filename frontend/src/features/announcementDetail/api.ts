@@ -26,6 +26,7 @@ import type {
   HousingUnitDetail,
   MyTrackRequest,
   MyTrackResponse,
+  NoticeComplexesResponse,
   NoticeFilesResponse,
   NoticeInfo,
   NoticeSchedule,
@@ -58,6 +59,14 @@ export async function listHousingUnits(
     'GET',
     `/notices/${encodeURIComponent(noticeId)}/recruit-units`,
     { query: { trackId: trackId ?? undefined } },
+  );
+}
+
+/** 주택 탭 단지 위치·생활환경(A28 `GET /notices/{noticeId}/complexes`). 신청 구분과 상관없이 공고 단위다. */
+export async function listNoticeComplexes(noticeId: string): Promise<NoticeComplexesResponse> {
+  return requestApi<NoticeComplexesResponse>(
+    'GET',
+    `/notices/${encodeURIComponent(noticeId)}/complexes`,
   );
 }
 

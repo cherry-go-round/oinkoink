@@ -71,6 +71,18 @@ class Settings(BaseSettings):
     gh_timeout_seconds: float = 60.0
     gh_max_attempts: int = 3
 
+    # 단지 위치(505): 도로명주소 검색(행정안전부)·VWorld 지오코더로 좌표를, 카카오 로컬로 주변
+    # 시설을 구한다. 도로명주소·VWorld 키가 비면 위치를 찾지 않고, 카카오 키가 비면 시설만 뺀다
+    juso_api_key: SecretStr | None = None
+    juso_search_url: str = "https://business.juso.go.kr/addrlink/addrLinkApi.do"
+    vworld_api_key: SecretStr | None = None
+    vworld_address_url: str = "https://api.vworld.kr/req/address"
+    kakao_rest_api_key: SecretStr | None = None
+    kakao_category_url: str = "https://dapi.kakao.com/v2/local/search/category.json"
+    geo_request_interval_seconds: float = 0.2
+    geo_timeout_seconds: float = 15.0
+    geo_max_attempts: int = 3
+
     # PostgreSQL. 드라이버·연결은 228
     postgres_host: str = "localhost"
     postgres_port: int = 5432
@@ -114,6 +126,9 @@ class Settings(BaseSettings):
             self.postgres_password,
             self.aws_access_key_id,
             self.aws_secret_access_key,
+            self.juso_api_key,
+            self.vworld_api_key,
+            self.kakao_rest_api_key,
         )
         values = [s.get_secret_value() for s in secrets if s and s.get_secret_value()]
         # 공공데이터포털 키는 퍼센트 인코딩 형태와 푼 형태가 둘 다 쓰일 수 있다

@@ -1,0 +1,92 @@
+package com.oinkoink.domain.notice.infrastructure;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.oinkoink.domain.notice.application.NoticeComplexQueryRepository;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * {@link NoticeComplexQueryRepository}의 SQL 구현(-505). 주변 시설은 {@code nearby_json}(AI 배치가 쓴 snake_case
+ * JSON)을 계약 record로 옮긴다. 쓰지 않는다(backend 계정은 SELECT만).
+ */
+@Repository
+@Transactional(readOnly = true)
+public class JdbcNoticeComplexQueryRepository implements NoticeComplexQueryRepository {
+
+    private final JdbcClient jdbcClient;
+    private final JsonMapper mapper = JsonMapper.builder().build();
+
+    public JdbcNoticeComplexQueryRepository(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public List<NoticeComplex> findComplexes(long noticeVersionId) {
+        return jdbcClient.sql("""
+                select c.name,
+                       coalesce(c.road_address,
+                                nullif(btrim(concat_ws(' ', c.source_address, c.source_detail_address)), ''))
+                           as address,
+                       c.latitude, c.longitude, c.household_count, c.move_in_month,
+                       c.nearby_json::text as nearby_json
+                from housing.notice_complex c
+                where c.notice_version_id = :noticeVersionId
+                order by c.complex_order
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .query((rs, rowNum) -> toComplex(rs))
+            .list();
+    }
+
+    private NoticeComplex toComplex(ResultSet rs) throws SQLException {
+        Double latitude = rs.getObject("latitude", Double.class);
+        Double longitude = rs.getObject("longitude", Double.class);
+        Coordinates coordinates = latitude == null || longitude == null ? null : new Coordinates(latitude, longitude);
+        return new NoticeComplex(
+            rs.getString("name"),
+            rs.getString("address"),
+            coordinates,
+            rs.getObject("household_count", Integer.class),
+            rs.getString("move_in_month"),
+            readNearby(rs.getString("nearby_json")));
+    }
+
+    /** 빈 객체(구하지 않았거나 실패)면 null. */
+    private @Nullable Nearby readNearby(@Nullable String json) {
+        if (json == null) {
+            return null;
+        }
+        JsonNode root = mapper.readTree(json);
+        JsonNode categories = root.path("categories");
+        if (!categories.isArray() || categories.isEmpty()) {
+            return null;
+        }
+        List<NearbyCategory> result = new ArrayList<>();
+        for (JsonNode category : categories) {
+            List<NearbyPlace> places = new ArrayList<>();
+            for (JsonNode place : category.path("places")) {
+                places.add(new NearbyPlace(
+                    place.path("name").asString(""),
+                    place.path("distance_m").asInt(0),
+                    place.path("latitude").asDouble(),
+                    place.path("longitude").asDouble()));
+            }
+            result.add(new NearbyCategory(
+                category.path("code").asString(""),
+                category.path("label").asString(""),
+                category.path("count").asInt(places.size()),
+                List.copyOf(places)));
+        }
+        return new Nearby(root.path("radius_m").asInt(0), List.copyOf(result));
+    }
+}

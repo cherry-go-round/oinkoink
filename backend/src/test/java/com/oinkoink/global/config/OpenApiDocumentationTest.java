@@ -56,7 +56,9 @@ class OpenApiDocumentationTest {
         // + 아이디 회원가입·중복확인 2개(-470)
         // + 카드 중복신청 안내(B15 -376) + 직접 입력 등록(B11 -310, B10은 B2와 같은 경로)
         // + 서류 체크 저장(B16 -253)
-        assertThat(paths.size()).isEqualTo(49);
+        assertThat(paths.size()).isEqualTo(50);
+        assertThat(paths.path("/api/notices/{noticeId}/complexes").path("get").path("summary").asString())
+            .isEqualTo("단지 위치·생활환경(A28)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-checks").path("put")
             .path("summary").asString()).isEqualTo("서류 체크 저장(B16)");
         assertThat(paths.path("/api/me/housing-applications").path("post").path("summary").asString())

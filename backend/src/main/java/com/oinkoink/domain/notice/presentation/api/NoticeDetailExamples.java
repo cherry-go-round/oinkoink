@@ -54,6 +54,13 @@ final class NoticeDetailExamples {
         "shortfallTransferTrackId":null,"waitlistValidity":null,"evidenceCount":3}]}}
         """;
 
+    static final String COMPLEXES = """
+        {"success":true,"data":{"noticeId":"N-LH-2015122300020987","complexes":[{"name":"인천논현3단지",
+        "address":"인천광역시 남동구 논현로 45","latitude":37.4007,"longitude":126.7246,"householdCount":1094,
+        "moveInMonth":"2006.04","nearby":{"radiusM":1000,"categories":[{"code":"SW8","label":"지하철역","count":1,
+        "places":[{"name":"논현역 수인분당선","distanceM":246,"latitude":37.4009,"longitude":126.7221}]}]}}]}}
+        """;
+
     static final String NOTICE_NOT_FOUND = """
         {"success":false,"error":{"code":"NOTICE_NOT_FOUND","message":"공고가 없습니다."}}
         """;

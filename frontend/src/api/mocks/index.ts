@@ -3,6 +3,7 @@
 
 import {
   applyMockAnswersToAnalysis,
+  findMockComplexes,
   findMockConditions,
   findMockDepositConversion,
   findMockFileAccess,
@@ -213,6 +214,11 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/notices/:noticeId/recruit-units',
     data: ({ noticeId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
       findMockRecruitUnits(noticeId, getQueryText(query, 'trackId')),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/complexes',
+    data: ({ noticeId }: Record<string, string>) => findMockComplexes(noticeId),
   },
   {
     method: 'GET',

@@ -1275,3 +1275,12 @@ export function getConversionChangeText(
     ? `기본보다 월 ${formatWon(-rentDiff)} 줄었어요`
     : `기본보다 월 ${formatWon(rentDiff)} 늘었어요`;
 }
+
+/** 단지 생활시설 거리(A28). 1km 미만은 m, 이상은 소수 한 자리 km. 예: 624 → '624m', 1000 → '1km' */
+export function formatDistance(meters: number): string {
+  if (meters < 1000) {
+    return `${Math.round(meters)}m`;
+  }
+  const km = Math.round(meters / 100) / 10;
+  return `${km}km`;
+}

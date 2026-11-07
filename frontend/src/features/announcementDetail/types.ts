@@ -470,6 +470,43 @@ export interface RecruitUnit {
   supportLimitMax: number | null;
 }
 
+/** A28 단지 반경 생활시설 한 곳. */
+export interface NearbyPlace {
+  name: string;
+  distanceM: number;
+  latitude: number;
+  longitude: number;
+}
+
+/** A28 생활시설 종류 하나(카카오 카테고리). count는 반경 안 전체, places는 가까운 순 최대 5곳 */
+export interface NearbyCategory {
+  /** 예: 'SW8' 지하철역, 'MT1' 대형마트 */
+  code: string;
+  label: string;
+  count: number;
+  places: NearbyPlace[];
+}
+
+/** A28 단지 하나. 좌표·주변 시설은 배치가 미리 구한 값이고, 못 찾으면 서버가 칸을 뺀다. */
+export interface NoticeComplex {
+  /** 기관이 준 단지명. A15 모집단위 이름과 다를 수 있다 */
+  name?: string | null;
+  /** 표준 도로명주소. 못 찾았으면 기관 원문 주소 */
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  householdCount?: number | null;
+  /** 입주 예정월 원값. 형식이 공고마다 다르다 */
+  moveInMonth?: string | null;
+  nearby?: { radiusM: number; categories: NearbyCategory[] } | null;
+}
+
+/** A28 `GET /notices/{noticeId}/complexes` 응답. 단지 목록을 주지 않는 공고는 빈 배열이다. */
+export interface NoticeComplexesResponse {
+  noticeId: string;
+  complexes: NoticeComplex[];
+}
+
 /** A15 `GET /notices/{noticeId}/recruit-units?trackId=` 응답. trackId를 주면 그 신청 구분에 배정된 모집단위만 온다. */
 export interface RecruitUnitsResponse {
   noticeId: string;

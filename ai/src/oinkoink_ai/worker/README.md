@@ -73,6 +73,17 @@ uv run --env-file .env python -m oinkoink_ai.worker collect-gh --from 2026-08-01
 - `collect-sh`는 SH 청약 게시판만 부르고 키가 필요 없다. 처음 요청 전에 `robots.txt`를 확인한다.
 - `collect-gh`는 GH 청약센터와 CDN만 부르고 키가 필요 없다. 처음 요청 전에 두 호스트의 `robots.txt`를 확인한다.
 
+### `fill-complexes` (저장한 LH 공고의 단지 위치 채우기, 505)
+
+```bash
+uv run --env-file .env python -m oinkoink_ai.worker fill-complexes --from 2026-09-01 --to 2026-11-07
+```
+
+- DB에 저장된 LH 공고(현재 버전)만 고른다. 그 기간의 LH 목록을 받아 같은 게시글의 상세를 다시 받고, 단지 목록(`dsSbd`)으로 위치·주변 시설을 찾아 `notice_complex`에 저장한다. 첨부는 받지 않는다.
+- 배치(`serve`)는 공고를 저장한 뒤 같은 일을 한다(`worker/complexes.py`). 배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
+- `DATA_GO_KR_KEY`·`POSTGRES_*`가 필요하다. `JUSO_API_KEY`·`VWORLD_API_KEY`가 비면 단지는 위치 없이(`SKIPPED`) 저장하고, `KAKAO_REST_API_KEY`가 비면 주변 시설만 뺀다.
+- 같은 원문 주소의 좌표가 이미 DB에 있으면 외부 API를 다시 부르지 않는다. 다시 돌려도 행은 덮어쓴다.
+
 ## 공고 1건 순서 (`run_notice`)
 
 1. 원본 파일 → S3 `raw/{content_hash}.{확장자}`, 문서 행

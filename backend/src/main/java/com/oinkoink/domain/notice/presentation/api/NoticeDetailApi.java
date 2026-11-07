@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.dto.response.JeonseEstimateResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeComplexesResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeSummaryResponse;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
@@ -26,7 +27,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 
 /**
- * 공고 상세 공고 정보(A14~A17 -299, A5 -357)의 HTTP 계약·입력 검증·문서. 실행은 {@code NoticeDetailController}.
+ * 공고 상세 공고 정보(A14~A17 -299, A5 -357, A28 -505)의 HTTP 계약·입력 검증·문서. 실행은 {@code NoticeDetailController}.
  * 모두 로그인이 필요하고 현재 공고 버전 기준이다.
  */
 @Tag(
@@ -125,6 +126,42 @@ public interface NoticeDetailApi {
         @RequestParam(name = "trackId", required = false)
         @Pattern(regexp = ID_PATTERN)
         @Nullable String trackId
+    );
+
+    @GetMapping("/api/notices/{noticeId}/complexes")
+    @Operation(
+        summary = "단지 위치·생활환경(A28)",
+        description = "주택 탭 지도에 쓰는 기관 단지 목록입니다. 좌표와 반경 1km 생활시설은 배치가 미리 구해 둔 값입니다. "
+            + "단지 목록을 주지 않는 공고(매입·전세임대, SH·GH)는 빈 목록입니다. A15 모집단위와 이름이 다를 수 있습니다."
+    )
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "단지 목록",
+            useReturnTypeSchema = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(value = NoticeDetailExamples.COMPLEXES)
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "404",
+            description = "없는 공고",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = @ExampleObject(value = NoticeDetailExamples.NOTICE_NOT_FOUND)
+            )
+        )
+    })
+    ApiResponse<NoticeComplexesResponse> getComplexes(
+        @Parameter(
+            description = "공고 ID",
+            example = "N-LH-2015122300020987"
+        )
+        @PathVariable("noticeId")
+        @Pattern(regexp = ID_PATTERN)
+        String noticeId
     );
 
     @GetMapping("/api/notices/{noticeId}/schedule")

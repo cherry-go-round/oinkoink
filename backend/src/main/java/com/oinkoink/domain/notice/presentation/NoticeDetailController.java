@@ -5,10 +5,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.notice.application.DepositConversionService;
 import com.oinkoink.domain.notice.application.JeonseEstimateService;
+import com.oinkoink.domain.notice.application.NoticeComplexService;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
 import com.oinkoink.domain.notice.application.NoticeSelectionService;
 import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.dto.response.JeonseEstimateResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeComplexesResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeSummaryResponse;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
@@ -18,7 +20,7 @@ import com.oinkoink.domain.notice.presentation.api.NoticeDetailApi;
 import com.oinkoink.global.response.ApiResponse;
 
 /**
- * 공고 상세 공고 정보(A14~A17)와 선정 방식(A5)의 실행. HTTP 계약과 문서는 {@link NoticeDetailApi}에서 관리한다.
+ * 공고 상세 공고 정보(A14~A17)·단지 위치(A28)와 선정 방식(A5)의 실행. HTTP 계약과 문서는 {@link NoticeDetailApi}에서 관리한다.
  */
 @RestController
 public class NoticeDetailController implements NoticeDetailApi {
@@ -27,14 +29,17 @@ public class NoticeDetailController implements NoticeDetailApi {
     private final NoticeSelectionService noticeSelectionService;
     private final DepositConversionService conversionService;
     private final JeonseEstimateService jeonseService;
+    private final NoticeComplexService complexService;
 
     public NoticeDetailController(NoticeDetailService noticeDetailService,
         NoticeSelectionService noticeSelectionService,
-        DepositConversionService conversionService, JeonseEstimateService jeonseService) {
+        DepositConversionService conversionService, JeonseEstimateService jeonseService,
+        NoticeComplexService complexService) {
         this.noticeDetailService = noticeDetailService;
         this.noticeSelectionService = noticeSelectionService;
         this.conversionService = conversionService;
         this.jeonseService = jeonseService;
+        this.complexService = complexService;
     }
 
     @Override
@@ -52,6 +57,11 @@ public class NoticeDetailController implements NoticeDetailApi {
     @Override
     public ApiResponse<RecruitUnitsResponse> getRecruitUnits(String noticeId, @Nullable String trackId) {
         return ApiResponse.success(noticeDetailService.getRecruitUnits(noticeId, trackId));
+    }
+
+    @Override
+    public ApiResponse<NoticeComplexesResponse> getComplexes(String noticeId) {
+        return ApiResponse.success(complexService.getComplexes(noticeId));
     }
 
     @Override

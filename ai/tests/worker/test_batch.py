@@ -21,6 +21,7 @@ from oinkoink_ai.collect.models import (
     AttachmentUse,
     CollectedFile,
     CollectedNotice,
+    ComplexInfo,
     ListedNotice,
     NoticeDetail,
 )
@@ -504,3 +505,43 @@ def test_batch_saves_rows_and_skips_next_time(conn) -> None:
         today=TODAY,
     )
     assert second["skipped_saved"] == 1 and collector.detail_calls == []
+
+
+class ComplexLHCollector(FakeLHCollector):
+    """상세에 LH 단지 목록(505)을 붙인다."""
+
+    def fetch_detail(self, notice: ListedNotice) -> NoticeDetail:
+        detail = super().fetch_detail(notice)
+        return NoticeDetail(detail.attachments, [COMPLEX])
+
+
+COMPLEX = ComplexInfo(
+    "양산사송 H-1BL 행복주택", "경상남도 양산시 동면 내송큰들로 94", "", "200", ""
+)
+
+
+def test_saved_notice_complexes_are_located(fake_store, monkeypatch) -> None:
+    calls = []
+
+    def update(connect, geo, version_id, complexes):
+        calls.append((geo, version_id, complexes))
+        return Counter({"located": 1})
+
+    monkeypatch.setattr(batch, "update_notice_complexes", update)
+    summary = _run(ComplexLHCollector([JEJU], {JEJU_ID: JEJU_ATTACHMENTS}))
+
+    assert calls == [(None, f"NV-LH-{JEJU_ID}-1", [COMPLEX])]
+    assert summary["complexes"] == 1 and summary["complexes_located"] == 1
+
+
+def test_complex_failure_does_not_change_notice_result(fake_store, monkeypatch) -> None:
+    def update(connect, geo, version_id, complexes):
+        raise RuntimeError("DB 오류")
+
+    monkeypatch.setattr(batch, "update_notice_complexes", update)
+    summary = _run(ComplexLHCollector([JEJU], {JEJU_ID: JEJU_ATTACHMENTS}))
+
+    assert summary["complex_failed"] == 1
+    assert summary["saved_partially_unresolved"] == 1 and len(fake_store.saved) == 1
+    [(_, _, error)] = fake_store.finished
+    assert error is None

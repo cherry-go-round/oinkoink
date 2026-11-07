@@ -21,6 +21,9 @@
 - `collect-gh --from … --to …`: GH 청약센터로 같은 일을 한다(296). 키는 필요 없다.
 - `collect-*`에 `--ids`(게시글 id 쉼표)를 주면 목록은 기간으로 받고 그 게시글만 상세·첨부를
   받는다(499 개발셋 표본).
+- `fill-complexes --from … --to …`: 이미 저장한 LH 공고의 단지 위치를 채운다(505). 그 기간의 LH
+  목록·상세를 다시 받아 DB에 있는 게시글만 단지 목록을 꺼내고, 위치·주변 시설을 찾아 저장한다.
+  배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ import signal
 import sys
 import threading
 from collections.abc import Callable, Sequence
-from contextlib import AbstractContextManager, ExitStack
+from contextlib import AbstractContextManager, ExitStack, nullcontext
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -55,6 +58,7 @@ from oinkoink_ai.core.config import Settings, get_settings
 from oinkoink_ai.core.logging import configure_logging
 from oinkoink_ai.core.upstage import UpstageClient
 from oinkoink_ai.extract import create_extract_client
+from oinkoink_ai.geo.client import GeoClient, can_locate
 from oinkoink_ai.schema.codes import (
     Agency,
     DocumentKind,
@@ -64,6 +68,7 @@ from oinkoink_ai.schema.codes import (
     LegalType,
     SupplyFrame,
 )
+from oinkoink_ai.store.complex_store import list_current_notice_versions
 from oinkoink_ai.store.db import open_connection
 from oinkoink_ai.store.jobs import (
     BatchJob,
@@ -74,6 +79,7 @@ from oinkoink_ai.store.jobs import (
 from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
 from oinkoink_ai.worker.batch import BatchLimits, run_batch
+from oinkoink_ai.worker.complexes import update_notice_complexes
 from oinkoink_ai.worker.llm_cache import (
     LOCAL_CACHE_PREFIX,
     SERVER_CACHE_PREFIX,
@@ -174,6 +180,7 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
         SHNoticeClient(settings) as sh_client,
         GHNoticeClient(settings) as gh_client,
         UpstageClient(settings) as upstage,
+        _open_geo_client(settings) as geo,
     ):
         deps = PipelineDeps(
             store=store,
@@ -200,7 +207,40 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
                 credit_limit=settings.batch_credit_limit,
             ),
             today=datetime.now(KST).date(),
+            geo=geo,
         )
+
+
+def _open_geo_client(settings: Settings) -> AbstractContextManager[GeoClient | None]:
+    """도로명주소·VWorld 키가 있으면 위치 클라이언트, 없으면 None(단지는 위치 없이 저장)."""
+    if can_locate(settings):
+        return GeoClient(settings)
+    logger.warning("JUSO_API_KEY·VWORLD_API_KEY가 비어 단지 위치를 찾지 않는다")
+    return nullcontext(None)
+
+
+def run_fill_complexes(settings: Settings, start: date, end: date, connect: Connect) -> int:
+    """이미 저장한 LH 공고의 단지 위치를 채운다(505). 저장한 공고 수만큼 상세를 다시 받는다."""
+    with connect(settings) as conn:
+        saved = list_current_notice_versions(conn, Agency.LH)
+    with LHNoticeClient(settings) as lh_client, _open_geo_client(settings) as geo:
+        collector = LHCollector(lh_client)
+        listings = [n for n in collector.fetch_notices(start, end) if n.source_notice_id in saved]
+        logger.info(
+            "fill-complexes %s~%s: 저장한 LH 공고 %d건 중 %d건",
+            start,
+            end,
+            len(saved),
+            len(listings),
+        )
+        filled = 0
+        for listed in listings:
+            detail = collector.fetch_detail(listed)
+            version_id = saved[listed.source_notice_id]
+            update_notice_complexes(lambda: connect(settings), geo, version_id, detail.complexes)
+            filled += 1 if detail.complexes else 0
+    logger.info("fill-complexes: 단지가 있는 공고 %d건", filled)
+    return 0
 
 
 def run_local(
@@ -406,6 +446,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         collect.add_argument("--store-dir", type=Path, default=Path(".local-store"))
         collect.add_argument("--out", type=Path, default=Path(f".local-runs/{name}.json"))
         collect.add_argument("--s3", action="store_true", help="원본을 실제 S3에 쓴다")
+    fill = commands.add_parser("fill-complexes", help="저장한 LH 공고의 단지 위치 채우기(505)")
+    fill.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
+    fill.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
     args = parser.parse_args(argv)
     if args.command == "run-local" and args.live and args.replay is None:
         parser.error("--live는 --replay와 함께 쓴다")
@@ -427,6 +470,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             limit=args.limit,
             ids=[i for i in args.ids.split(",") if i],
         )
+    if args.command == "fill-complexes":
+        return run_fill_complexes(settings, args.start, args.end, open_connection)
     if args.command == "run-local":
         return run_local(
             args.manifest,

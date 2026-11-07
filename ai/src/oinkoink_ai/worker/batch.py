@@ -15,6 +15,8 @@ worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관
   400·401 등)는 다른 공고도 같으므로 배치를 FAILED로 끝낸다. 목록 실패도 배치 FAILED다.
 - 공고 한 건 = DB 트랜잭션 한 개(저장은 `save_notice_revision`). 처리는 한 번에 한 공고씩
   (병렬은 305).
+- 저장한 공고에 기관 단지 목록(LH)이 있으면 위치·주변 시설을 찾아 따로 저장한다(505). 이 단계의
+  오류는 공고 처리 결과를 바꾸지 않고 `complex_failed`로만 센다.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ from oinkoink_ai.collect.attachments import guess_file_format
 from oinkoink_ai.collect.models import AttachmentUse, ListedNotice
 from oinkoink_ai.collect.products import classify_product
 from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.geo.client import GeoClient
 from oinkoink_ai.schema.codes import CollectStatus, DocumentKind, FileFormat
 from oinkoink_ai.schema.models import Document
 from oinkoink_ai.store.collect_store import (
@@ -45,6 +48,7 @@ from oinkoink_ai.store.collect_store import (
 from oinkoink_ai.store.jobs import BatchJob, finish_batch_job
 from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.rows import KST
+from oinkoink_ai.worker.complexes import update_notice_complexes
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
     PipelineDeps,
@@ -76,8 +80,12 @@ def run_batch(
     deps: PipelineDeps,
     limits: BatchLimits,
     today: date,
+    geo: GeoClient | None = None,
 ) -> dict[str, object]:
-    """배치 하나를 끝까지 돌고 `batch_job`을 DONE·FAILED로 끝낸다. 요약을 돌려준다."""
+    """배치 하나를 끝까지 돌고 `batch_job`을 DONE·FAILED로 끝낸다. 요약을 돌려준다.
+
+    `geo`가 없으면 단지는 위치 없이(SKIPPED) 저장한다.
+    """
     counts: Counter[str] = Counter()
     credits = 0
     error: str | None = None
@@ -119,6 +127,7 @@ def run_batch(
             credits += spent
             if saved_id is not None:
                 version_ids[notice.source_notice_id] = saved_id
+                _save_complexes(notice, saved_id, connect, geo, counts)
         with connect() as conn:
             for attempt in result.attempts:
                 append_collect_attempt(
@@ -137,6 +146,25 @@ def run_batch(
         finish_batch_job(conn, job.batch_job_id, summary, error=error)
     logger.info("배치 %d 끝: %s error=%s", job.batch_job_id, summary, error)
     return summary
+
+
+def _save_complexes(
+    notice: CollectedNotice,
+    notice_version_id: str,
+    connect: OpenConnection,
+    geo: GeoClient | None,
+    counts: Counter[str],
+) -> None:
+    if not notice.complexes:
+        return
+    try:
+        found = update_notice_complexes(connect, geo, notice_version_id, notice.complexes)
+    except Exception as error:  # 단지 위치는 부가 정보라 공고 처리 결과를 바꾸지 않는다
+        counts["complex_failed"] += 1
+        logger.exception("%s 단지 저장 실패 (%s)", notice_version_id, type(error).__name__)
+        return
+    counts["complexes"] += len(notice.complexes)
+    counts["complexes_located"] += found["located"]
 
 
 def _create_listing_filter(
