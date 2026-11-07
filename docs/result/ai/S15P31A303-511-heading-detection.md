@@ -67,7 +67,7 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `ai/`에서 `uv run pytest` | 1562 passed, 43 skipped(DB 테스트) |
+| `ai/`에서 `uv run pytest` | 1582 passed, 45 skipped(DB 테스트). rebase 뒤 `origin/develop`(`a75ccb9`) 위에서 돌림 |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 | 개발셋 100건 `run-local --dry-run`(로컬 파싱 응답, Upstage 0회) | 아래 표 |
 | 평가셋 재생(묶음 번호가 그대로인 김제 LH03·일반매입 LH01) | 510 결과와 같다(규칙·경로·검증 상태 모두) |
@@ -128,7 +128,7 @@
 
 ### 최신 기준 브랜치 반영 여부
 
-`origin/develop`(`8f924fc`)에서 브랜치를 만들었다. 그 뒤 develop에 505(단지 지도)가 들어왔다(`a75ccb9`). 이 티켓 파일과 겹치는 것은 없다. 커밋 뒤 rebase하고 테스트를 다시 돌린다.
+`origin/develop`(`8f924fc`)에서 브랜치를 만들었다. 그 뒤 develop에 505(단지 지도)가 들어와 `origin/develop`(`a75ccb9`)으로 rebase했다. 이 티켓 파일과 겹치는 것은 없고, rebase 뒤 테스트·린트를 다시 돌려 통과했다.
 
 ## 5. 남은 것·위험
 
