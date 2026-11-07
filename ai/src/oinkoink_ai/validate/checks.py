@@ -132,6 +132,7 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
             *validate_household_scopes(converted),
             *validate_period_direction(converted),
             *validate_disqualification_mix(converted),
+            *validate_sigungu_values(converted),
         ]
 
     return validate
@@ -375,6 +376,37 @@ def validate_disqualification_mix(converted: ConvertedBundle) -> list[ObjectFail
             detail = f"결격 칸 {sorted(found)}과 다른 칸 {sorted(others)}이 섞임. 규칙을 나눈다"
             failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
     return failures
+
+
+def validate_sigungu_values(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """시·군·구 칸을 시·도 이름만으로 비교한 규칙(501 정선 B16 `spouse_residence_sigungu ==
+    "강원특별자치도"`). 사용자 값은 「강원특별자치도 정선군」이라 맞는 사람이 없다.
+
+    재추출 뒤에도 남으면 UNRESOLVED가 되어 엔진이 「지원 가능」을 내지 않는다.
+    """
+    detail = (
+        "시·군·구 칸(…_sigungu) 값은 「강원특별자치도 정선군」처럼 시·도를 붙인 시·군·구다. "
+        "시·도 조건은 시·도 칸(residence_sido·workplace_sido·spouse_residence_sido·"
+        "spouse_workplace_sido)으로 쓴다"
+    )
+    failures = []
+    for rule in converted.rules:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        if any(_has_bare_sido_value(node) for node in _iter_nodes(condition)):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def _has_bare_sido_value(node: dict[str, Any]) -> bool:
+    """`in`·`cmp`가 _sigungu 칸을 띄어쓰기 없는 값(시·도 이름)과 비교하는지."""
+    if isinstance(node.get("in"), dict) and str(node["in"].get("user", "")).endswith("_sigungu"):
+        values = node.get("set") or []
+    elif node.get("cmp") and str((node.get("left") or {}).get("user", "")).endswith("_sigungu"):
+        values = [(node.get("right") or {}).get("const")]
+    else:
+        return False
+    return any(isinstance(v, str) and v.strip() and " " not in v.strip() for v in values)
 
 
 def _iter_nodes(tree: Any) -> Iterator[dict[str, Any]]:

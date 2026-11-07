@@ -79,6 +79,7 @@ def validate_notice_extraction(
     prep: NoticePrep,
     track_hints: Mapping[str, str] | None = None,
     clause_texts: Mapping[str, str] | None = None,
+    own_clause_ids: Mapping[str, frozenset[str]] | None = None,
 ) -> NoticeValidation:
     """묶음 검증 결과들 → 공고 1건의 규칙·세대범위·값참조표.
 
@@ -86,6 +87,8 @@ def validate_notice_extraction(
     `track_hints`: 규칙 id → 그 규칙이 나온 묶음의 제목 경로. 표기만으로 경로를 못 맞추면
     표기와 제목을 함께 보고 다시 맞춘다(230: "고령자"만 적은 규칙 + "4-5 고령자 > ○ 우선공급").
     `clause_texts`: 조항 id → 본문. 우선공급 경로의 일반공급 요건 문장을 찾는다(336).
+    `own_clause_ids`: 묶음 id → 본문 조항 id(참조 제외). 참조로 받은 순위 표에서 나온 순위
+    규칙을 버린다(501).
     """
     report = NoticeValidation()
     rules = [rule for v in validations for rule in v.rules]
@@ -96,6 +99,7 @@ def validate_notice_extraction(
     rules = [_match_rule_track(rule, track_labels, prep, report, hints) for rule in rules]
     scopes = [_match_scope_track(scope, prep) for scope in scopes]
     rules = _drop_excluded_requirements(rules, clause_texts or {}, report)
+    rules = _drop_borrowed_rank_rules(validations, rules, own_clause_ids or {}, report)
 
     rules = merge_same_rules(
         rules,
@@ -284,6 +288,51 @@ def _drop_excluded_requirements(
         ):
             report.dropped_rule_ids.append(rule.rule_id)
             report.marks.append(f"P6b 요건 배제: {rule.rule_id} {rule.topic_code}")
+        else:
+            kept.append(rule)
+    return kept
+
+
+def _drop_borrowed_rank_rules(
+    validations: Sequence[BundleValidation],
+    rules: list[Rule],
+    own_clause_ids: Mapping[str, frozenset[str]],
+    report: NoticeValidation,
+) -> list[Rule]:
+    """참조로 받은 순위 표에서 다시 만든 순위 규칙을 버린다(501).
+
+    494 정선: 요건 묶음 B14가 「• 순위」 묶음 B16의 표를 참조로 받아 순위 규칙을 또 냈다. 둘이
+    같은 키라 충돌 묶음이 되어 신혼부부 경로가 「확인 필요」가 됐다. 순위 규칙의 근거가 모두 다른
+    묶음 본문이고, 그 묶음이 같은 경로·같은 순위 규칙을 냈을 때만 버린다(규칙이 사라지지 않게).
+    """
+    bundle_of = {rule.rule_id: v.bundle_id for v in validations for rule in v.rules}
+    ranks = {
+        (bundle_of.get(r.rule_id), r.apply_track_id, str(r.effect.value))
+        for r in rules
+        if r.effect.kind == EffectKind.ASSIGN_RANK
+    }
+    kept: list[Rule] = []
+    for rule in rules:
+        mine = bundle_of.get(rule.rule_id)
+        evidence = set(rule.evidence_clause_ids)
+        owners = [
+            bundle_id
+            for bundle_id, ids in own_clause_ids.items()
+            if bundle_id != mine and evidence & ids
+        ]
+        if (
+            rule.effect.kind == EffectKind.ASSIGN_RANK
+            and mine is not None
+            and not evidence & own_clause_ids.get(mine, frozenset())
+            and any(
+                (owner, rule.apply_track_id, str(rule.effect.value)) in ranks for owner in owners
+            )
+        ):
+            report.dropped_rule_ids.append(rule.rule_id)
+            where = ", ".join(owners)
+            report.marks.append(
+                f"P6b 참조 순위 버림: {rule.rule_id} 순위 {rule.effect.value}({where} 본문)"
+            )
         else:
             kept.append(rule)
     return kept

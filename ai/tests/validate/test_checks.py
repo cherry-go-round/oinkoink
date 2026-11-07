@@ -305,3 +305,37 @@ def test_disqualification_column_alone_passes(
 
     assert len(llm.contents) == 1
     assert report.rules[0].validation_status == ValidationStatus.PASSED
+
+
+def _sigungu_failures(case, make_rule, make_output, condition):
+    rule = make_rule(key="R5", topic_code="RESIDENCE", condition_json=json.dumps(condition))
+    failures = _check(case, make_output(make_rule(), rule))
+    return [(f.target_key, f.reason) for f in failures if "시·군·구 칸" in f.detail]
+
+
+def test_sigungu_column_with_sido_value_asks_retry(condition_case, make_rule, make_output) -> None:
+    """시·군·구 칸에 시·도 이름만 넣으면 재추출한다(501 정선 B16 「강원특별자치도」)."""
+    wrong = [
+        {
+            "cmp": "==",
+            "left": {"user": "spouse_residence_sigungu"},
+            "right": {"const": "강원특별자치도"},
+        },
+        {"in": {"user": "residence_sigungu"}, "set": ["강원특별자치도 정선군", "서울특별시"]},
+    ]
+    for condition in wrong:
+        assert _sigungu_failures(condition_case, make_rule, make_output, condition) == [
+            ("R5", FailureReason.SCHEMA_INVALID)
+        ], condition
+
+
+def test_sigungu_with_sido_prefix_and_sido_column_pass(
+    condition_case, make_rule, make_output
+) -> None:
+    passing = [
+        {"in": {"user": "spouse_residence_sigungu"}, "set": ["강원특별자치도 정선군"]},
+        {"in": {"user": "spouse_residence_sido"}, "set": ["강원특별자치도"]},
+        {"cmp": "==", "left": {"user": "residence_sido"}, "right": {"const": "강원특별자치도"}},
+    ]
+    for condition in passing:
+        assert _sigungu_failures(condition_case, make_rule, make_output, condition) == [], condition

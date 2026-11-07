@@ -433,6 +433,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         prep,
         track_hints,
         clause_texts={clause_id: clause.text for clause_id, clause in index.clauses.items()},
+        own_clause_ids={b.bundle_id: _list_own_clause_ids(b, index) for b in bundles},
     )
     notice_data = finish_notice_data(data_results, selections, prep)
     unit_places = set_unit_locations(sources, notice_data.recruit_units)
@@ -744,6 +745,13 @@ def _save_llm_record(
     key = f"runs/{source.notice_version_id}/{source.rule_revision}/llm/{bundle_id}.json"
     store.save_object(
         key, json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8"), "application/json"
+    )
+
+
+def _list_own_clause_ids(bundle: Bundle, index: ClauseIndex) -> frozenset[str]:
+    """묶음 본문 조항과 그 하위 항목·표 행 id(참조 제외). 참조 순위 규칙 버리기에 쓴다(501)."""
+    return frozenset(
+        cid for top in bundle.clause_ids for cid in [top, *index.children.get(top, [])]
     )
 
 
