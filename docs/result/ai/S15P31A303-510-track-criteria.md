@@ -62,7 +62,7 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `ai/`에서 `uv run pytest` | 1537 passed, 38 skipped(DB 테스트). 새 테스트 9개 |
+| `ai/`에서 `uv run pytest` | 1537 passed, 38 skipped(DB 테스트). 새 테스트 9개. rebase 뒤 1552 passed, 43 skipped |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 | 개발셋 100건 `run-local --dry-run`(로컬 파싱 응답 재사용) + `devset summarize` | 아래 표. 100건 모두 종료 코드 0. Upstage 호출 0(`parse upstage` 로그 0줄) |
 | 평가셋 9건 재생 비교(`develop` `4a2638f` worktree와 이 브랜치, 같은 기록) | 9건 모두 규칙 수·검증 상태·근거 조항·처리 상태가 같다. 평가 결과(`python -m oinkoink_ai.evaluation`) 사례가 모두 같다 |
@@ -101,7 +101,7 @@
 
 ### 최신 기준 브랜치 반영 여부
 
-`origin/develop`(`4a2638f`)에서 브랜치를 만들었다. 커밋 전에 최신 develop을 다시 확인한다.
+`origin/develop`(`4a2638f`)에서 브랜치를 만들었다. 커밋 뒤 364가 들어온 `origin/develop`(`0f0a087`)으로 rebase했다(겹치는 파일 없음, 충돌 없음). rebase 뒤 `uv run pytest` 1552 passed, 43 skipped, `ruff check`·`ruff format --check` 통과.
 
 ## 5. 남은 것·위험
 
