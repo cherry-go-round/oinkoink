@@ -69,9 +69,10 @@ const styles = StyleSheet.create({
     minWidth: spacing[40] * 2,
     paddingVertical: spacing[8],
   },
+  // 고른 버튼은 디자인 시스템의 행동 색(color/action/primary, navy/800)으로 저장 버튼과 같은 남색이다.
   selected: {
-    borderColor: colors.textPrimary,
-    backgroundColor: colors.textPrimary,
+    borderColor: colors.textAccent,
+    backgroundColor: colors.textAccent,
   },
   disabled: {
     opacity: 0.5,

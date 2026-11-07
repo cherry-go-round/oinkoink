@@ -1,0 +1,177 @@
+import { type Href, router } from 'expo-router';
+import { useRef, useState } from 'react';
+import {
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { isMockApi } from '@/api/config';
+import { ErrorState } from '@/components/ErrorState';
+import { getTodayDateKey } from '@/features/onboarding/dates';
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+
+import { ProfileSectionCard } from '../components/ProfileSectionCard';
+import { ProfileSectionTabs } from '../components/ProfileSectionTabs';
+import { ProfileTopBar } from '../components/ProfileTopBar';
+import { useMyProfile } from '../hooks/useMyProfile';
+import { listProfileSections } from '../profileRows';
+import { findVisibleStep, type SectionTops } from '../sectionScroll';
+
+const FIRST_STEP = 1;
+// 영역 제목이 탭에 붙지 않게 띄우는 간격
+const SECTION_SCROLL_GAP = spacing[16];
+const ARRIVAL_TOLERANCE = 2;
+
+interface PressedTab {
+  step: number;
+  targetY: number;
+  /** 목표에 도착한 위치. 아직 가는 중이면 null */
+  arrivedY: number | null;
+}
+
+/**
+ * 내 정보 조회(USR-02). 8개 영역을 한 스크롤에 잇고, 탭은 그 영역으로 가는 바로가기다.
+ * 스크롤하면 탭 밑줄이 따라간다. 동작은 공고 상세(-463)와 같다.
+ */
+export function ProfileInfoScreen() {
+  const profileRequest = useMyProfile();
+  const [today] = useState(() => getTodayDateKey());
+  const scrollRef = useRef<ScrollView>(null);
+  // 탭을 누를 때 미끄러지던 스크롤을 그 자리에서 멈추는 데 쓴다.
+  const lastScrollYRef = useRef(0);
+  const [sectionTops, setSectionTops] = useState<SectionTops>({});
+  const [visibleStep, setVisibleStep] = useState(FIRST_STEP);
+  // 누른 탭은 그 영역에 도착한 뒤 다시 움직일 때까지 선택 상태로 둔다(짧은 영역이 맨 위까지 못 올라와도 보이게).
+  const [pressedTab, setPressedTab] = useState<PressedTab | null>(null);
+  const activeStep = pressedTab?.step ?? visibleStep;
+
+  function handleBackPress() {
+    // 주소로 바로 들어온 경우(웹 새로고침 등)에는 돌아갈 화면이 없어 내 정보 탭으로 보낸다.
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/profile');
+    }
+  }
+
+  function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const scrollY = contentOffset.y;
+    lastScrollYRef.current = scrollY;
+    const isAtBottom = scrollY + layoutMeasurement.height >= contentSize.height - 1;
+    setVisibleStep(
+      findVisibleStep(
+        sectionTops,
+        scrollY + SECTION_SCROLL_GAP + spacing[8],
+        isAtBottom,
+        FIRST_STEP,
+      ),
+    );
+    updatePressedTab(scrollY, isAtBottom);
+  }
+
+  // 목표 위치(또는 맨 아래)에 도착하면 그 위치를 적어 두고, 거기서 움직이면 풀어 준다.
+  function updatePressedTab(scrollY: number, isAtBottom: boolean) {
+    if (pressedTab === null) {
+      return;
+    }
+    if (pressedTab.arrivedY === null) {
+      if (Math.abs(scrollY - pressedTab.targetY) <= ARRIVAL_TOLERANCE || isAtBottom) {
+        setPressedTab({ ...pressedTab, arrivedY: scrollY });
+      }
+    } else if (Math.abs(scrollY - pressedTab.arrivedY) > ARRIVAL_TOLERANCE) {
+      setPressedTab(null);
+    }
+  }
+
+  function handleSectionLayout(step: number, event: LayoutChangeEvent) {
+    const top = event.nativeEvent.layout.y;
+    setSectionTops((previous) =>
+      previous[step] === top ? previous : { ...previous, [step]: top },
+    );
+  }
+
+  function handleTabPress(step: number) {
+    const top = sectionTops[step];
+    if (top === undefined) {
+      return;
+    }
+    const targetY = Math.max(0, top - SECTION_SCROLL_GAP);
+    setPressedTab({ step, targetY, arrivedY: null });
+    // 스크롤이 미끄러지는 중이면(안드로이드 관성) 이동 명령이 덮이므로 한 번 멈춘 뒤 움직인다.
+    scrollRef.current?.scrollTo({ y: lastScrollYRef.current, animated: false });
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: targetY, animated: true });
+    });
+  }
+
+  if (profileRequest.error) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <ProfileTopBar title="내 정보" onBackPress={handleBackPress} />
+        <ErrorState error={profileRequest.error} onRetryPress={profileRequest.refetch} />
+      </SafeAreaView>
+    );
+  }
+
+  const sections = profileRequest.data ? listProfileSections(profileRequest.data, today) : [];
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ProfileTopBar
+        title="내 정보"
+        onBackPress={handleBackPress}
+        onSearchPress={() => router.push('/my-info/search' as Href)}
+      />
+      {sections.length > 0 ? (
+        <ProfileSectionTabs tabs={sections} activeStep={activeStep} onTabPress={handleTabPress} />
+      ) : null}
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.content}
+        scrollEventThrottle={16}
+        onScroll={handleScroll}
+        onScrollBeginDrag={() => setPressedTab(null)}
+      >
+        {sections.map((section) => (
+          <View key={section.step} onLayout={(event) => handleSectionLayout(section.step, event)}>
+            <ProfileSectionCard
+              section={section}
+              // 수정 저장은 -244·-323 뒤에 잇는다. 그 전에는 mock에서만 연다.
+              onEditPress={
+                isMockApi ? () => router.push(`/my-info/edit/${section.step}` as Href) : undefined
+              }
+              onRowPress={
+                isMockApi
+                  ? (rowId) =>
+                      router.push(
+                        `/my-info/edit/${section.step}?focus=${encodeURIComponent(rowId)}` as Href,
+                      )
+                  : undefined
+              }
+            />
+          </View>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.surface,
+  },
+  content: {
+    gap: spacing[24] + spacing[4],
+    paddingTop: spacing[20],
+    paddingBottom: spacing[32],
+    paddingHorizontal: spacing[20],
+  },
+});

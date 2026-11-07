@@ -13,6 +13,7 @@ import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { buildUnknownAnswers, getDateMessage } from '../answers';
+import { canAnswerUnknown } from '../unknownPolicy';
 import type { AdditionalQuestion, ListItem, SaveAnswerRequest } from '../types';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 import { QuestionSheetLayout } from './QuestionSheetLayout';
@@ -100,7 +101,7 @@ export function PeriodQuestion({
       isPrimaryDisabled={items.length === 0}
       isSaving={isSaving}
       bottomAction={
-        question.allowUnknown
+        canAnswerUnknown(question.questionCode, question.allowUnknown)
           ? {
               label: '잘 모르겠어요, 넘어갈게요',
               onPress: () => onSubmit(buildUnknownAnswers(question)),
