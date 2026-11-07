@@ -10,6 +10,7 @@ import json
 import zipfile
 from collections import Counter
 from contextlib import nullcontext
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,10 +35,12 @@ from oinkoink_ai.schema.codes import (
     CollectStatus,
     DocumentKind,
     FileFormat,
+    GroupingBasis,
     LegalType,
+    PostStatus,
     SupplyFrame,
 )
-from oinkoink_ai.store.collect_store import SupplyTypeMapping
+from oinkoink_ai.store.collect_store import SavedNotice, SupplyTypeMapping
 from oinkoink_ai.store.jobs import (
     BatchJob,
     BatchJobKind,
@@ -226,9 +229,15 @@ def _job(batch_job_id: int = 7) -> BatchJob:
 
 @pytest.fixture
 def fake_store(monkeypatch: pytest.MonkeyPatch):
-    """DB 없이: 저장한 게시글·매핑을 주고, 수집시도·배치 끝·공고 저장을 기록한다."""
-    recorded = SimpleNamespace(saved_ids=set(), attempts=[], finished=[], saved=[])
+    """DB 없이: 저장한 게시글·공고·매핑을 주고, 수집시도·배치 끝·공고 저장·게시 상태를 기록한다."""
+    recorded = SimpleNamespace(
+        saved_ids=set(), saved_notices=[], attempts=[], finished=[], saved=[], post_statuses=[]
+    )
     monkeypatch.setattr(batch, "list_saved_source_notice_ids", lambda c, a: recorded.saved_ids)
+    monkeypatch.setattr(batch, "list_saved_notices", lambda c, a: recorded.saved_notices)
+    monkeypatch.setattr(
+        batch, "update_post_status", lambda c, v, s: recorded.post_statuses.append((v, s))
+    )
     monkeypatch.setattr(batch, "list_supply_type_mappings", lambda c, a: MAPPINGS)
     monkeypatch.setattr(batch, "append_collect_attempt", lambda c, a: recorded.attempts.append(a))
     monkeypatch.setattr(
@@ -328,6 +337,113 @@ def test_only_max_notices_get_details(fake_store, monkeypatch) -> None:
 
     assert len(collector.detail_calls) == 2 and summary["processed"] == 2
     assert summary["listed"] == 4 and summary["deferred_by_limit"] == 2
+
+
+# ---- 정정·취소 게시글(367) ----
+
+ORIGINAL_ID, CORRECTION_ID = "2015122300020900", "2015122300020945"
+ORIGINAL_TITLE = "[인천지역본부] 일반 매입임대주택 입주자 모집 공고(인천,부천)"
+ORIGINAL = _listed(ORIGINAL_ID, ORIGINAL_TITLE)
+CORRECTION = _listed(CORRECTION_ID, f"[정정공고]{ORIGINAL_TITLE}")
+CANCELLATION = _listed("2015122300020999", f"[취소공고]{ORIGINAL_TITLE}")
+SAVED_ORIGINAL = SavedNotice(
+    service_notice_id=f"N-LH-{ORIGINAL_ID}",
+    original_source_notice_id=ORIGINAL_ID,
+    title=ORIGINAL_TITLE,
+    product_key="LH|PURCHASE|일반매입임대",
+    current_version_id=f"NV-LH-{ORIGINAL_ID}-1",
+    current_post_status=PostStatus.ACTIVE,
+    max_version_no=1,
+)
+
+
+def _record_sources(monkeypatch) -> list:
+    sources = []
+
+    def fake_run_notice(source, deps):
+        sources.append(source)
+        return NoticeRunResult(RunStatus.SAVED, est_credits=10)
+
+    monkeypatch.setattr(batch, "run_notice", fake_run_notice)
+    return sources
+
+
+def test_correction_becomes_next_version_of_saved_original(fake_store, monkeypatch) -> None:
+    fake_store.saved_notices.append(SAVED_ORIGINAL)
+    sources = _record_sources(monkeypatch)
+    summary = _run(FakeLHCollector([CORRECTION], {CORRECTION_ID: JEJU_ATTACHMENTS[:2]}))
+
+    [source] = sources
+    assert (source.notice_id, source.notice_version_id) == (
+        f"N-LH-{ORIGINAL_ID}",
+        f"NV-LH-{ORIGINAL_ID}-2",
+    )
+    assert (source.version_no, source.previous_version_id) == (2, f"NV-LH-{ORIGINAL_ID}-1")
+    assert source.grouping_basis is GroupingBasis.TITLE_KEYWORD
+    assert source.revision_reason == CORRECTION.title
+    assert source.source_notice_ids == [ORIGINAL_ID, CORRECTION_ID]
+    assert source.source_post_key == f"LH:{CORRECTION_ID}"
+    assert fake_store.post_statuses == [(f"NV-LH-{ORIGINAL_ID}-1", PostStatus.SUPERSEDED)]
+    assert summary["linked_corrections"] == 1
+
+
+def test_second_correction_in_one_batch_follows_the_first(fake_store, monkeypatch) -> None:
+    fake_store.saved_notices.append(SAVED_ORIGINAL)
+    sources = _record_sources(monkeypatch)
+    again = _listed("2015122300020950", f"[정정공고][정정공고]{ORIGINAL_TITLE}")
+    details = {n.source_notice_id: JEJU_ATTACHMENTS[:2] for n in (CORRECTION, again)}
+    _run(FakeLHCollector([CORRECTION, again], details))
+
+    assert [(s.notice_version_id, s.previous_version_id) for s in sources] == [
+        (f"NV-LH-{ORIGINAL_ID}-2", f"NV-LH-{ORIGINAL_ID}-1"),
+        (f"NV-LH-{ORIGINAL_ID}-3", f"NV-LH-{ORIGINAL_ID}-2"),
+    ]
+
+
+def test_correction_without_saved_original_is_a_new_notice(fake_store, monkeypatch) -> None:
+    other = replace(SAVED_ORIGINAL, product_key="LH|PURCHASE|청년매입임대")  # 상품이 다르다
+    fake_store.saved_notices.append(other)
+    sources = _record_sources(monkeypatch)
+    summary = _run(FakeLHCollector([CORRECTION], {CORRECTION_ID: JEJU_ATTACHMENTS[:2]}))
+
+    [source] = sources
+    assert (source.notice_version_id, source.version_no) == (f"NV-LH-{CORRECTION_ID}-1", 1)
+    assert source.grouping_basis is GroupingBasis.NONE and source.previous_version_id is None
+    assert fake_store.post_statuses == [] and "linked_corrections" not in summary
+
+
+def test_original_listed_with_its_correction_is_not_processed(fake_store, monkeypatch) -> None:
+    sources = _record_sources(monkeypatch)
+    details = {n.source_notice_id: JEJU_ATTACHMENTS[:2] for n in (ORIGINAL, CORRECTION)}
+    collector = FakeLHCollector([ORIGINAL, CORRECTION], details)
+    summary = _run(collector)
+
+    assert collector.detail_calls == [CORRECTION_ID]
+    assert [s.notice_version_id for s in sources] == [f"NV-LH-{CORRECTION_ID}-1"]
+    assert summary["skipped_superseded"] == 1 and summary["candidates"] == 1
+
+
+def test_cancellation_marks_saved_original_and_is_not_processed(fake_store, monkeypatch) -> None:
+    fake_store.saved_notices.append(SAVED_ORIGINAL)
+    sources = _record_sources(monkeypatch)
+    collector = FakeLHCollector([CANCELLATION], {CANCELLATION.source_notice_id: JEJU_ATTACHMENTS})
+    summary = _run(collector)
+
+    assert collector.detail_calls == [] and sources == []
+    assert fake_store.post_statuses == [(f"NV-LH-{ORIGINAL_ID}-1", PostStatus.CANCELLED)]
+    assert summary["skipped_cancelled"] == 1 and summary["cancelled"] == 1
+
+
+def test_cancellation_leaves_already_cancelled_or_missing_original(fake_store) -> None:
+    fake_store.saved_notices.append(
+        replace(SAVED_ORIGINAL, current_post_status=PostStatus.CANCELLED)
+    )
+    summary = _run(FakeLHCollector([CANCELLATION]))
+    assert fake_store.post_statuses == [] and "cancelled" not in summary
+
+    fake_store.saved_notices.clear()
+    summary = _run(FakeLHCollector([CANCELLATION]))
+    assert fake_store.post_statuses == [] and summary["skipped_cancelled"] == 1
 
 
 def _agency_collectors(count: int) -> list[FakeLHCollector]:
@@ -505,6 +621,58 @@ def test_batch_saves_rows_and_skips_next_time(conn) -> None:
         today=TODAY,
     )
     assert second["skipped_saved"] == 1 and collector.detail_calls == []
+
+
+def _run_db_batch(conn, collector, slot: str) -> dict[str, object]:
+    create_batch_job(conn, BatchJobKind.DAILY, slot)
+    return run_batch(
+        start_next_batch_job(conn),
+        collectors=[collector],
+        connect=lambda: nullcontext(conn),
+        deps=_deps(),
+        limits=BatchLimits(),
+        today=TODAY,
+    )
+
+
+@pytest.mark.db
+def test_batch_saves_correction_as_next_version(conn) -> None:
+    """실제 DB(367): 원공고 저장 뒤 정정 글은 같은 공고의 버전 2, 이전 버전은 SUPERSEDED, 다음
+    배치는 정정 글을 건너뛴다. 취소 글은 현재 버전을 CANCELLED로 바꾼다."""
+    _run_db_batch(conn, FakeLHCollector([ORIGINAL], {ORIGINAL_ID: JEJU_ATTACHMENTS}), "S-1")
+    collector = FakeLHCollector([CORRECTION], {CORRECTION_ID: JEJU_ATTACHMENTS})
+    summary = _run_db_batch(conn, collector, "S-2")
+
+    assert summary["linked_corrections"] == 1
+    versions = conn.execute(
+        "SELECT v.source_notice_version_id AS id, v.version_no, v.post_status, v.source_notice_id,"
+        " v.payload_json->>'grouping_basis' AS basis,"
+        " n.current_notice_version_id = v.notice_version_id AS is_current"
+        " FROM notice_version v JOIN notice n USING (notice_id)"
+        " WHERE n.original_source_notice_id = %s ORDER BY v.version_no",
+        (ORIGINAL_ID,),
+    ).fetchall()
+    assert versions == [
+        {"id": f"NV-LH-{ORIGINAL_ID}-1", "version_no": 1, "post_status": "SUPERSEDED",
+         "source_notice_id": f"LH:{ORIGINAL_ID}", "basis": "NONE", "is_current": False},
+        {"id": f"NV-LH-{ORIGINAL_ID}-2", "version_no": 2, "post_status": "ACTIVE",
+         "source_notice_id": f"LH:{CORRECTION_ID}", "basis": "TITLE_KEYWORD", "is_current": True},
+    ]  # fmt: skip
+    assert conn.execute(
+        "SELECT count(*) AS n FROM notice WHERE original_source_notice_id = %s", (CORRECTION_ID,)
+    ).fetchone() == {"n": 0}
+
+    collector.detail_calls.clear()
+    again = _run_db_batch(conn, collector, "S-3")
+    assert again["skipped_saved"] == 1 and collector.detail_calls == []
+
+    cancelled = _run_db_batch(conn, FakeLHCollector([CANCELLATION]), "S-4")
+    assert cancelled["cancelled"] == 1
+    status = conn.execute(
+        "SELECT post_status FROM notice_version WHERE source_notice_version_id = %s",
+        (f"NV-LH-{ORIGINAL_ID}-2",),
+    ).fetchone()
+    assert status == {"post_status": "CANCELLED"}
 
 
 class ComplexLHCollector(FakeLHCollector):
