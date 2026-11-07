@@ -24,6 +24,16 @@ export const PLACE_COLORS: Record<string, string> = {
 
 const PLACE_COLOR_FALLBACK = colors.textSecondary;
 
+// 마커 아이콘(Material Symbols 모양, 24×24, Apache 2.0). 흰색으로 칠해 색 원 안에 넣는다.
+const ICON_PATHS: Record<string, string> = {
+  HOME: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+  SW8: 'M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z',
+  MT1: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z',
+  HP8: 'M19 3H5c-1.1 0-1.99.9-1.99 2L3 19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z',
+  SC4: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3 1 9l11 6 9-4.91V17h2V9L12 3z',
+  PS3: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM8.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 17.5c-2.33 0-4.31-1.46-5.11-3.5h10.22c-.8 2.04-2.78 3.5-5.11 3.5z',
+};
+
 export function getPlaceColor(code: string): string {
   return PLACE_COLORS[code] ?? PLACE_COLOR_FALLBACK;
 }
@@ -114,8 +124,8 @@ export function findComplexForUnit(
 }
 
 /**
- * 지도 HTML. 단지는 남색 이름표 핀, 생활시설은 종류별 색 점, 반경은 옅은 원이다. 모든 단지의 반경 원이 다
- * 보이게 범위를 맞춘다. `kakaoMapKey`가 있으면 카카오 지도, 없으면 OSM이다.
+ * 지도 HTML. 단지는 집 아이콘이 든 남색 이름표 핀, 생활시설은 종류 아이콘이 든 색 원, 반경은 옅은 원이다.
+ * 단지와 시설이 다 보이게 범위를 맞춘다(시설이 없으면 반경 원). `kakaoMapKey`가 있으면 카카오 지도, 없으면 OSM이다.
  * `</script>`가 데이터에 섞여도 스크립트가 끊기지 않게 `<`를 바꿔 넣는다.
  */
 export function getComplexMapHtml(
@@ -124,27 +134,58 @@ export function getComplexMapHtml(
 ): string {
   const data = JSON.stringify(complexes).replace(/</g, '\\u003c');
   const placeColors = JSON.stringify(PLACE_COLORS);
+  const iconPaths = JSON.stringify(ICON_PATHS);
   const script = `
   var complexes = ${data};
   var placeColors = ${placeColors};
+  var iconPaths = ${iconPaths};
+  function icon(code, color) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', iconPaths[code] || '');
+    path.setAttribute('fill', color);
+    svg.appendChild(path);
+    return svg;
+  }
   function complexPin(c) {
     var pin = document.createElement('div');
     pin.className = 'complex-pin';
-    pin.textContent = c.name;
+    var badge = document.createElement('span');
+    badge.className = 'complex-icon';
+    badge.appendChild(icon('HOME', '${colors.textAccent}'));
+    var name = document.createElement('span');
+    name.textContent = c.name;
+    pin.appendChild(badge);
+    pin.appendChild(name);
     return pin;
   }
-  // 반경 원이 다 보이게 범위에 넣을 네 모서리(위도 1도 ≈ 111.32km)
-  function radiusCorners(c) {
+  // 지도 범위에 넣을 점. 시설이 있으면 단지와 시설만(가까이 보이게), 없으면 반경 원의 네 모서리
+  // (위도 1도 ≈ 111.32km)
+  function boundsPoints(c) {
+    if (c.places.length > 0) {
+      return c.places.map(function (p) { return [p.latitude, p.longitude]; });
+    }
     var r = c.radiusM || 0;
     var dLat = r / 111320;
     var dLng = r / (111320 * Math.cos(c.latitude * Math.PI / 180));
     return [[c.latitude - dLat, c.longitude - dLng], [c.latitude + dLat, c.longitude + dLng]];
   }
+  // 시설은 종류 아이콘이 든 색 원. 누르거나(앱) 마우스를 올리면(웹) 이름·거리 말풍선이 보인다
   function placeDot(p) {
     var dot = document.createElement('div');
     dot.className = 'place-dot';
     dot.style.background = placeColors[p.code] || '${PLACE_COLOR_FALLBACK}';
-    dot.title = p.label + ' · ' + p.name + ' · ' + p.distanceM + 'm';
+    dot.appendChild(icon(p.code, '${colors.surface}'));
+    var label = document.createElement('span');
+    label.className = 'place-label';
+    label.textContent = p.name + ' · ' + p.distanceM + 'm';
+    dot.appendChild(label);
+    dot.addEventListener('click', function (event) {
+      event.stopPropagation();
+      dot.classList.toggle('open');
+    });
     return dot;
   }`;
   return kakaoMapKey ? getKakaoMapHtml(script, kakaoMapKey) : getOsmMapHtml(script);
@@ -154,14 +195,24 @@ const MAP_HEAD = `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
   html, body, #map { margin: 0; height: 100%; background: ${colors.bgSubtle}; }
-  .complex-pin { position: relative; transform: translate(-50%, calc(-100% - 8px)); padding: 4px 10px;
-    border-radius: 999px; background: ${colors.textAccent}; color: ${colors.textInverse};
-    font: 600 12px/18px -apple-system, 'Pretendard', 'Apple SD Gothic Neo', sans-serif; white-space: nowrap;
-    box-shadow: 0 2px 6px rgba(25, 36, 77, 0.24); }
-  .complex-pin::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
-    border: 6px solid transparent; border-bottom: 0; border-top-color: ${colors.textAccent}; }
-  .place-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid ${colors.surface};
-    box-sizing: border-box; transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24); }
+  body { font: 600 12px/18px -apple-system, 'Pretendard', 'Apple SD Gothic Neo', sans-serif; }
+  .complex-pin { position: relative; display: flex; align-items: center; gap: 6px;
+    transform: translate(-50%, calc(-100% - 9px)); padding: 3px 12px 3px 3px; border-radius: 999px;
+    background: ${colors.textAccent}; color: ${colors.textInverse}; white-space: nowrap;
+    border: 2px solid ${colors.surface}; box-shadow: 0 4px 12px rgba(25, 36, 77, 0.28); }
+  .complex-pin::after { content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
+    border: 7px solid transparent; border-bottom: 0; border-top-color: ${colors.textAccent}; }
+  .complex-icon { display: flex; width: 22px; height: 22px; border-radius: 50%; background: ${colors.surface};
+    align-items: center; justify-content: center; }
+  .complex-icon svg { width: 15px; height: 15px; }
+  .place-dot { position: relative; display: flex; width: 20px; height: 20px; border-radius: 50%;
+    align-items: center; justify-content: center; border: 2px solid ${colors.surface}; box-sizing: border-box;
+    transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22); cursor: pointer; }
+  .place-dot svg { width: 11px; height: 11px; }
+  .place-label { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+    padding: 3px 8px; border-radius: 8px; background: ${colors.surface}; color: ${colors.textPrimary};
+    white-space: nowrap; box-shadow: 0 2px 8px rgba(15, 23, 41, 0.16); }
+  .place-dot:hover .place-label, .place-dot.open .place-label { display: block; }
 </style>`;
 
 function getKakaoMapHtml(script: string, kakaoMapKey: string): string {
@@ -181,7 +232,7 @@ ${MAP_HEAD}
     complexes.forEach(function (c) {
       var position = new kakao.maps.LatLng(c.latitude, c.longitude);
       bounds.extend(position);
-      radiusCorners(c).forEach(function (corner) {
+      boundsPoints(c).forEach(function (corner) {
         bounds.extend(new kakao.maps.LatLng(corner[0], corner[1]));
       });
       if (c.radiusM) {
@@ -190,7 +241,7 @@ ${MAP_HEAD}
       }
       c.places.forEach(function (p) {
         new kakao.maps.CustomOverlay({ map: map, position: new kakao.maps.LatLng(p.latitude, p.longitude),
-          content: placeDot(p), xAnchor: 0, yAnchor: 0 });
+          content: placeDot(p), xAnchor: 0, yAnchor: 0, clickable: true });
       });
       new kakao.maps.CustomOverlay({ map: map, position: position, content: complexPin(c), xAnchor: 0, yAnchor: 0, zIndex: 1 });
     });
@@ -232,7 +283,7 @@ ${MAP_HEAD}
   var bounds = [];
   complexes.forEach(function (c) {
     bounds.push([c.latitude, c.longitude]);
-    radiusCorners(c).forEach(function (corner) {
+    boundsPoints(c).forEach(function (corner) {
       bounds.push(corner);
     });
     if (c.radiusM) {

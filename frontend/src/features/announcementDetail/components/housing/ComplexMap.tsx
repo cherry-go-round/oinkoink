@@ -33,7 +33,7 @@ export function ComplexMap({ complexes }: ComplexMapProps) {
 
 const styles = StyleSheet.create({
   frame: {
-    height: 220,
+    height: 260,
     borderRadius: radius[12],
     overflow: 'hidden',
     borderWidth: 1,

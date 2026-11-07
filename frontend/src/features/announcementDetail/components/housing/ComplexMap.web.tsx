@@ -15,7 +15,7 @@ export function ComplexMap({ complexes }: ComplexMapProps) {
       title="단지 위치 지도"
       srcDoc={html}
       style={{
-        height: 220,
+        height: 260,
         width: '100%',
         border: `1px solid ${colors.border}`,
         borderRadius: radius[12],
