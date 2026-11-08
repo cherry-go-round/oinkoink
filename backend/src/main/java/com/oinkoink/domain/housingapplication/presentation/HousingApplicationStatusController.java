@@ -1,0 +1,39 @@
+package com.oinkoink.domain.housingapplication.presentation;
+
+import org.springframework.web.bind.annotation.RestController;
+
+import com.oinkoink.domain.housingapplication.application.HousingApplicationStatusService;
+import com.oinkoink.domain.housingapplication.application.StatusChangeRequest;
+import com.oinkoink.domain.housingapplication.domain.SubmissionStage;
+import com.oinkoink.global.response.ApiResponse;
+
+/**
+ * 신청 상태 변경(B4)·제출 기록(B5)·제출 취소(B6)의 실행. HTTP 계약과 문서는 {@link HousingApplicationStatusApi}에서 관리한다.
+ */
+@RestController
+public class HousingApplicationStatusController implements HousingApplicationStatusApi {
+
+    private final HousingApplicationStatusService service;
+
+    public HousingApplicationStatusController(HousingApplicationStatusService service) {
+        this.service = service;
+    }
+
+    @Override
+    public ApiResponse<Void> changeStatus(Long memberId, String applicationId, StatusChangeRequest request) {
+        service.changeStatus(memberId, applicationId, request);
+        return ApiResponse.success(null);
+    }
+
+    @Override
+    public ApiResponse<Void> recordSubmission(Long memberId, String applicationId, SubmissionStage stage) {
+        service.recordSubmission(memberId, applicationId, stage);
+        return ApiResponse.success(null);
+    }
+
+    @Override
+    public ApiResponse<Void> cancelSubmission(Long memberId, String applicationId, SubmissionStage stage) {
+        service.cancelSubmission(memberId, applicationId, stage);
+        return ApiResponse.success(null);
+    }
+}

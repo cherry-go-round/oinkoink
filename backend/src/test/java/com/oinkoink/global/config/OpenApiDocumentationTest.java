@@ -57,7 +57,8 @@ class OpenApiDocumentationTest {
         // + 카드 중복신청 안내(B15 -376) + 직접 입력 등록(B11 -310, B10은 B2와 같은 경로)
         // + 서류 체크 저장(B16 -253)
         // + 입력 내용 수정(B12·B13 -242, B7 삭제는 B3과 같은 경로)
-        assertThat(paths.size()).isEqualTo(52);
+        // + 상태 변경(B4)·제출 기록·제출 취소(B5·B6 한 경로) 2개(-186)
+        assertThat(paths.size()).isEqualTo(54);
         assertThat(paths.path("/api/notices/{noticeId}/complexes").path("get").path("summary").asString())
             .isEqualTo("단지 위치·생활환경(A28)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-checks").path("put")
@@ -72,6 +73,12 @@ class OpenApiDocumentationTest {
             .path("summary").asString()).isEqualTo("입력 내용 수정 — 직접 입력(B13)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}").path("delete").path("summary")
             .asString()).isEqualTo("앱 기록 삭제(B7)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/status").path("put").path("summary")
+            .asString()).isEqualTo("신청 상태 변경(B4)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/submissions/{stage}").has("put"))
+            .isTrue();
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/submissions/{stage}").has("delete"))
+            .isTrue();
         assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions").path("get").path("summary")
             .asString()).isEqualTo("추가 질문 목록(A22)");
         assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions/{questionId}/answer").has("put"))

@@ -109,6 +109,17 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - 종료 목록 기록을 판정 요청 `person.history.records`에 싣는다. 판정에서 쓰는 규칙은 판정 담당이 정한다. 그래서 회원 입력 버전은 종료 기록이 바뀔 때만 오른다: 종료 기록 등록(B10·B11에 사유)·종료 기록 수정(값이 바뀔 때)·삭제. 진행 중 기록 수정은 올리지 않는다. B4로 종료할 때 올리는 일은 -186 몫이다
 - 경로는 `PUT /api/me/housing-applications/{applicationId}/answers`(B12)·`…/manual-notice`(B13)·`DELETE /api/me/housing-applications/{applicationId}`(B7)
 
+### 11/08 신청 상태 변경·제출 기록 구현 (-186)
+
+- B4·B5·B6을 구현했다. 상태 변경은 등록·수정과 별도 서비스(`HousingApplicationStatusService`)에 두었다. 저장할 때 판정·중복 대조를 돌리지 않는다
+- B4의 `status`는 그 기록 절차의 진행 상태와 `CLOSED`를 받는다. `CLOSED`는 진행 상태로 저장하지 않고(-375/ADR 0008) `is_completed=true`와 종료 사유로 저장하며 진행 상태는 마지막 값을 둔다. `CONTRACT_COMPLETED`는 지금 상태가 `CONTRACTED`일 때만 받아 사유를 비우고 `CONTRACTED`를 둔다. 절차에 없는 상태나 `CONTRACTED`가 아닌데 `CONTRACT_COMPLETED`면 400 `STATUS_NOT_IN_FLOW`
+- 직접 입력·공급 틀 미상 기록은 절차를 `STANDARD`로 보아 상태를 검증한다(가장 넓은 선택지)
+- `SELECTED`·`RESERVE`·`HOUSING_SELECTED`로 바뀌면 `selection_facts_json`에, `CONTRACTED`로 바뀌면 `contract_facts_json`에 `{status, recordedAt}` 한 건을 더한다. 날짜·예비순번은 받지 않고 되돌릴 때 사실을 지우지 않는다
+- 입력 버전은 값이 실제로 바뀔 때만 +1 한다(B4 상태·완료·사유 변경, B5 새 제출, B6 제출 삭제). 같은 값·이미 있는 제출·없는 제출 삭제는 올리지 않는다
+- B5·B6은 `document_submission_fact`에 한 기록·한 단계 1건을 두고 지운다. 종료 기록(`completed: true`)이면 409 `APPLICATION_CLOSED`. `submitted_on`은 `null`로 두고 `recorded_at`은 DB 기본값이 남긴다
+- 티켓 2번(서류제출 마감 후 취소 1회 안내 문구)은 명세 v0.3의 B4 응답(`{success:true}`, `data` 없음)을 따라 넣지 않는다(결정 2026-11-08)
+- 경로는 `PUT /api/me/housing-applications/{applicationId}/status`(B4)·`…/submissions/{stage}`(B5)·`DELETE …/submissions/{stage}`(B6)
+
 ### 11/04 내 신청 목록·상세 구현 (-252)
 
 - B2·B3를 구현하며 -375 구현(ADR 0008)에 맞췄다. 종료는 `status: CLOSED`가 아니라 `completed: true`다. `status`는 종료한 기록도 마지막 진행 상태를 그대로 준다. `terminationReason`에 `CONTRACT_COMPLETED`는 없다. 계약 완료로 종료한 기록은 `completed: true` + `status: CONTRACTED` + 사유 `null`이다
