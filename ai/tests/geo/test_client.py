@@ -1,11 +1,11 @@
-"""도로명주소·VWorld·카카오 응답 해석과 오류·재시도(505). 실제 API를 부르지 않는다."""
+"""도로명주소·VWorld·카카오·버스 정류장 응답 해석과 오류·재시도(505·522). 실제 API는 안 부른다."""
 
 import httpx2
 import pytest
 
 from oinkoink_ai.core.config import Settings
 from oinkoink_ai.core.errors import ExternalServiceError
-from oinkoink_ai.geo.client import GeoClient, NearbyCategory, NearbyPlace, can_locate
+from oinkoink_ai.geo.client import BusStop, GeoClient, NearbyCategory, NearbyPlace, can_locate
 
 JUSO_URL = "https://juso.example/addrLinkApi.do"
 VWORLD_URL = "https://vworld.example/req/address"
@@ -13,6 +13,9 @@ KAKAO_URL = "https://kakao.example/category.json"
 JUSO_KEY = "fake-juso-key-0000"
 VWORLD_KEY = "fake-vworld-key-0000"
 KAKAO_KEY = "fake-kakao-key-0000"
+TAGO_URL = "https://tago.example/getCrdntPrxmtSttnList"
+SEOUL_URL = "http://seoul.example/getStationByPos"
+DATA_KEY = "fake-data-key/0000+"
 
 
 def _settings(**values: object) -> Settings:
@@ -23,6 +26,9 @@ def _settings(**values: object) -> Settings:
         "juso_search_url": JUSO_URL,
         "vworld_address_url": VWORLD_URL,
         "kakao_category_url": KAKAO_URL,
+        "tago_bus_stop_url": TAGO_URL,
+        "seoul_bus_stop_url": SEOUL_URL,
+        "data_go_kr_key": DATA_KEY,
         "geo_request_interval_seconds": 0,
     }
     return Settings(**{**defaults, **values})
@@ -123,3 +129,87 @@ def test_server_error_is_retried_then_raised() -> None:
 
     assert len(calls) == 2 and raised.value.retryable
     assert JUSO_KEY not in str(raised.value) and "addrLinkApi.do" in str(raised.value)
+
+
+def _tago(items: object, code: str = "00") -> dict:
+    return {
+        "response": {
+            "header": {"resultCode": code, "resultMsg": "NORMAL SERVICE."},
+            "body": {"items": items, "totalCount": 0},
+        }
+    }
+
+
+def test_tago_bus_stops_read_list_single_and_empty() -> None:
+    requests: list[httpx2.Request] = []
+    replies = [
+        _tago({"item": [{"nodenm": "김제시청", "gpslati": 35.8045, "gpslong": "126.8798"}]}),
+        _tago({"item": {"nodenm": "성산공원", "gpslati": "35.8022", "gpslong": 126.8805}}),
+        _tago(""),
+    ]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(200, json=replies[len(requests) - 1])
+
+    with _client(handler) as client:
+        found = [client.fetch_bus_stops(35.8, 126.88, seoul=False, radius_m=500) for _ in replies]
+
+    assert found == [
+        [BusStop("김제시청", 35.8045, 126.8798)],
+        [BusStop("성산공원", 35.8022, 126.8805)],
+        [],
+    ]
+    params = requests[0].url.params
+    assert params["serviceKey"] == DATA_KEY and params["gpsLati"] == "35.8"
+    assert str(requests[0].url).startswith(TAGO_URL)
+
+
+def test_seoul_bus_stops_use_radius_and_header_code() -> None:
+    requests: list[httpx2.Request] = []
+    replies = [
+        {
+            "msgHeader": {"headerCd": "0", "headerMsg": "정상"},
+            "msgBody": {
+                "itemList": [
+                    {"stationNm": "강동리엔파크11단지", "gpsY": "37.5536", "gpsX": "127.1798"}
+                ]
+            },
+        },
+        {
+            "msgHeader": {"headerCd": "4", "headerMsg": "결과가 없습니다."},
+            "msgBody": {"itemList": None},
+        },
+        {"msgHeader": {"headerCd": "7", "headerMsg": "인증 실패"}},
+    ]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(200, json=replies[len(requests) - 1])
+
+    with _client(handler) as client:
+        assert client.fetch_bus_stops(37.55, 127.18, seoul=True, radius_m=500) == [
+            BusStop("강동리엔파크11단지", 37.5536, 127.1798)
+        ]
+        assert client.fetch_bus_stops(37.0, 126.0, seoul=True, radius_m=500) == []
+        with pytest.raises(ExternalServiceError) as raised:
+            client.fetch_bus_stops(37.0, 126.0, seoul=True, radius_m=500)
+
+    assert "7" in str(raised.value) and DATA_KEY not in str(raised.value)
+    params = requests[0].url.params
+    assert (params["tmX"], params["tmY"], params["radius"]) == ("127.18", "37.55", "500")
+
+
+def test_bus_needs_data_key_and_encoded_key_is_decoded() -> None:
+    with _client(lambda _: httpx2.Response(500), data_go_kr_key=None) as client:
+        assert not client.has_bus
+    seen: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request.url.params["serviceKey"])
+        return httpx2.Response(200, json=_tago(""))
+
+    with _client(handler, data_go_kr_key="abc%2Bdef%3D%3D") as client:
+        assert client.has_bus
+        client.fetch_bus_stops(35.8, 126.88, seoul=False, radius_m=500)
+    assert seen == ["abc+def=="]

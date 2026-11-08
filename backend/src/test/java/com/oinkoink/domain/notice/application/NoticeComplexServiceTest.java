@@ -35,7 +35,7 @@ class NoticeComplexServiceTest {
     void mapsCoordinatesAndNearbyOfCurrentVersion() {
         when(noticeQuery.findCurrentVersion("N-LH-1")).thenReturn(Optional.of(version()));
         NearbyPlace station = new NearbyPlace("논현역", 246, 37.40, 126.72);
-        Nearby nearby = new Nearby(1000, List.of(new NearbyCategory("SW8", "지하철역", 1, List.of(station))));
+        Nearby nearby = new Nearby(1000, List.of(new NearbyCategory("SW8", "지하철역", null, 1, List.of(station))));
         when(complexQuery.findComplexes(VERSION_ID)).thenReturn(List.of(
             new NoticeComplex("인천논현3단지", "인천광역시 남동구 논현로 45", new Coordinates(37.4, 126.72), 1094,
                 "2006.04", nearby),

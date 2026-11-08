@@ -42,20 +42,22 @@ public interface NoticeComplexQueryRepository {
     }
 
     /**
-     * 좌표 반경의 생활시설 요약(카카오 로컬 카테고리 검색).
+     * 좌표 반경의 생활시설 요약(카카오 로컬 카테고리 검색, 버스 정류장은 TAGO·서울시 API).
      *
-     * @param radiusM 검색 반경(m)
-     * @param categories 시설 종류별 요약. 저장 순서(지하철역·대형마트·병원·학교·어린이집·유치원)대로
+     * @param radiusM 검색 반경(m). 종류에 따로 반경이 있으면 그 종류는 그 값이다
+     * @param categories 시설 종류별 요약. 저장 순서(화면 칩 순서)대로
      */
     record Nearby(int radiusM, List<NearbyCategory> categories) {
     }
 
     /**
-     * @param code 카카오 카테고리 그룹 코드(예: {@code SW8} 지하철역)
+     * @param code 카카오 카테고리 그룹 코드(예: {@code SW8} 지하철역). 버스 정류장은 {@code BUS}
+     * @param radiusM 이 종류만의 검색 반경(m). 없으면 {@link Nearby#radiusM()}을 쓴다(버스 정류장은 500)
      * @param count 반경 안 전체 개수. {@code places}보다 많을 수 있다
      * @param places 가까운 순 몇 곳
      */
-    record NearbyCategory(String code, String label, int count, List<NearbyPlace> places) {
+    record NearbyCategory(
+        String code, String label, @Nullable Integer radiusM, int count, List<NearbyPlace> places) {
     }
 
     record NearbyPlace(String name, int distanceM, double latitude, double longitude) {

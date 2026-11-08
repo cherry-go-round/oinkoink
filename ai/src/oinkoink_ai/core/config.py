@@ -90,6 +90,11 @@ class Settings(BaseSettings):
     vworld_address_url: str = "https://api.vworld.kr/req/address"
     kakao_rest_api_key: SecretStr | None = None
     kakao_category_url: str = "https://dapi.kakao.com/v2/local/search/category.json"
+    # 버스 정류장(522). 키는 data_go_kr_key. 서울시 API는 http만 열려 있다
+    tago_bus_stop_url: str = (
+        "https://apis.data.go.kr/1613000/BusSttnInfoInqireService/getCrdntPrxmtSttnList"
+    )
+    seoul_bus_stop_url: str = "http://ws.bus.go.kr/api/rest/stationinfo/getStationByPos"
     geo_request_interval_seconds: float = 0.2
     geo_timeout_seconds: float = 15.0
     geo_max_attempts: int = 3

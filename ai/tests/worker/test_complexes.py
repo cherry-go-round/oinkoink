@@ -27,6 +27,7 @@ CURRENT_NEARBY = {
 class FakeGeo:
     def __init__(self, *, nearby: bool = True, fail_at: float | None = None):
         self.has_nearby = nearby
+        self.has_bus = False
         self.fail_at = fail_at
         self.calls: list[tuple[float, str]] = []
 
@@ -125,3 +126,31 @@ def test_refresh_nearby_needs_kakao_key(monkeypatch: pytest.MonkeyPatch) -> None
     _patch_store(monkeypatch)
     with pytest.raises(ValueError, match="KAKAO_REST_API_KEY"):
         complexes.refresh_nearby(_fake_connect, FakeGeo(nearby=False))
+
+
+def test_refresh_nearby_adds_bus_when_not_checked_yet(monkeypatch: pytest.MonkeyPatch) -> None:
+    checked = {**CURRENT_NEARBY, "bus_checked": True}
+    rows = [
+        LocatedComplex(1, 37.1, 127.0, CURRENT_NEARBY, "경기도 구리시 갈매중앙로 25"),
+        LocatedComplex(2, 37.2, 127.0, checked, "서울특별시 강동구 고덕로98길 101"),
+    ]
+    saved = _patch_store(monkeypatch, rows=rows)
+    geo = BusGeo()
+
+    counts = complexes.refresh_nearby(_fake_connect, geo)
+
+    assert counts == Counter({"refreshed": 1, "current": 1})
+    ((row_id, nearby),) = saved["updates"]
+    assert row_id == 1 and nearby["bus_checked"] is True
+    assert geo.bus_calls == [False]
+
+
+class BusGeo(FakeGeo):
+    def __init__(self) -> None:
+        super().__init__()
+        self.has_bus = True
+        self.bus_calls: list[bool] = []
+
+    def fetch_bus_stops(self, latitude, longitude, *, seoul, radius_m):
+        self.bus_calls.append(seoul)
+        return []
