@@ -6,6 +6,7 @@
   허용하지 않는다(154: 181,600(천원) → 181,600,000 통과, 181,600·18,160,000 검출).
 - 글에 "천원"·"만원" 표기가 따로 있으면 단위 없는 숫자에 천원·만원 환산도 허용한다.
 - 표 바로 앞 조항이 "(단위 : 만원)"뿐이면 그 표와 행의 숫자에 환산값도 허용한다(359).
+- 기간 「N년」은 개월 수(N × 12)도 허용한다. 「총 5년 이내」를 개월 칸과 60으로 비교한다(495).
 - 날짜는 `YYYY.MM.DD`·`YYYY-MM-DD`·`YYYY. M. D.`·`YYYY년 M월 D일`을 ISO 날짜로 읽는다.
 """
 
@@ -37,6 +38,8 @@ _UNIT_MULT = {
 _LABEL_MULT = {"천원": 1000, "백만원": 1_000_000, "만원": 10000}
 _LOOSE = re.compile(r"천\s*원|만\s*원")
 _DATE = re.compile(r"(\d{4})\s*(?:[.\-/]|년)\s*(\d{1,2})\s*(?:[.\-/]|월)\s*(\d{1,2})")
+# 「5년 이내」·「7년」: 연도(4자리)·「N년 M월」 날짜는 빼고 1~2자리 햇수만 본다
+_YEARS = re.compile(r"(?<![\d.,])(\d{1,2})\s*년(?!\s*\d{1,2}\s*월)")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # 겹쳐 찾는다(앞을 보기만 함): "‘26. 12. 14."에서 (26, 12)를 버리고 (12, 14)도 본다
 _MONTH_DAY = re.compile(r"(?<!\d)(?=(\d{1,2})\s*(?:[.\-/]|월)\s*(\d{1,2})(?!\d))")
@@ -57,6 +60,7 @@ def list_source_numbers(
         is_row = clause.locator_kind in (LocatorKind.PDF_TABLE_ROW, LocatorKind.SHEET_ROW)
         numbers = _read_clause_numbers(clause.text, is_row=is_row)
         values |= numbers
+        values |= {float(int(m.group(1)) * 12) for m in _YEARS.finditer(clause.text)}
         mult = (table_units or {}).get(clause.parent_clause_id or clause.clause_id)
         if mult:
             values |= {_round(number * mult) for number in numbers}

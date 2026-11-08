@@ -29,7 +29,7 @@ class QuestionCatalogFileReaderTest {
 
     @Test
     void readsAllQuestionsWithGroupsAndGates() {
-        assertThat(CATALOG.findQuestions()).hasSize(113);
+        assertThat(CATALOG.findQuestions()).hasSize(114);
         QuestionDefinition parentIncome = CATALOG.findQuestion("Q22-1").orElseThrow();
         assertThat(parentIncome.together()).isNotNull();
         assertThat(parentIncome.together().fieldKeys()).containsExactly("co_registered_parents_monthly_income");

@@ -198,3 +198,45 @@ def test_priority_uses_own_rules_when_general_has_none(sample: ExtractionResult)
 
     assert _condition(tracks[2]) == SINGLE
     assert report[2]["inherited_from"] is None
+
+
+def _flag(field: str, value: bool) -> dict[str, Any]:
+    return {"cmp": "==", "left": {"user": field}, "right": {"const": value, "unit": None}}
+
+
+def test_newlywed_type_rule_is_used_and_child_age_rule_is_not(sample: ExtractionResult) -> None:
+    # 495-v1: 신혼부부·한부모 계층은 유형 규칙과 혼인 기간·자녀 나이 요건 규칙으로 나눈다
+    newlywed = _track(4, ApplicantType.NEWLYWED, SupplyClass.GENERAL)
+    married = {"all": [_flag("is_married_or_engaged", True), _flag("is_engaged", False)]}
+    applicant_type = {"any": [married, _flag("is_engaged", True), _flag("is_single_parent", True)]}
+    child_under_7 = {
+        "quantify": "any",
+        "scope": "HS-child",
+        "where": {
+            "cmp": "<=",
+            "left": {
+                "date_diff": {
+                    "from": {"member": "birth_date"},
+                    "to": {"notice": "notice_date"},
+                    "unit": "years",
+                }
+            },
+            "right": {"const": 6, "unit": "years"},
+        },
+    }
+    period = {
+        "any": [
+            _flag("is_engaged", True),
+            {"all": [married, child_under_7]},
+            {"all": [_flag("is_single_parent", True), child_under_7]},
+        ]
+    }
+    rules = [
+        _rule(sample, "R-1", newlywed.apply_track_id, applicant_type),
+        _rule(sample, "R-2", newlywed.apply_track_id, period),
+    ]
+
+    tracks, report = derive_track_conditions([YOUTH, newlywed], rules, TEXTS)
+
+    assert _condition(tracks[1]) == applicant_type
+    assert report[1]["rule_ids"] == ["R-1"]
