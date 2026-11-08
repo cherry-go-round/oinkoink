@@ -13,6 +13,7 @@
       "is_near_poor": false,
       "is_single_parent_support_target": false,
       "is_household_head": false,
+      "has_subscription_account": true,
       "subscription_payment_count": 12,
       "birth_date": "1997-07-07",
       "residence_sido": "서울특별시",
@@ -43,7 +44,7 @@
   },
   "expected": {
     "notice": {
-      "result": "INELIGIBLE"
+      "result": "NEEDS_INPUT"
     },
     "tracks": [
       {
@@ -65,6 +66,16 @@
         "expected_rank": null,
         "main_reason": null,
         "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
       }
     ]
   },
@@ -75,6 +86,12 @@
         "공고문 p.24~25 4-2 대학생 계층",
         "공고문 p.26~28 4-3 청년 계층",
         "공고문 p.7 계층 결격 예시"
+      ]
+    },
+    {
+      "condition": "혼인 중이면 신혼부부 계층은 신청할 수 있어 세대·소득 칸을 더 물어야 한다. 공고 대표는 지원 불가가 아니다(539)",
+      "pages": [
+        "공고문 p.27 4-4 (예비)신혼부부 · 한부모가족 계층"
       ]
     }
   ],

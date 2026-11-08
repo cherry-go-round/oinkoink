@@ -169,6 +169,12 @@ EOF
 
 상태: 초안(Claude 작성). Claude가 원문으로 다시 검토했고, 원문 기준을 엔진과 따로 코드로 옮겨 정답을 다시 계산해 모두 일치했다. 해석이 애매한 SH 2순위 3곳은 채점에서 뺐다. 사람 원문 대조는 하지 않았다(11/01 재현).
 
+SH 사례 빈칸 바로잡기(-539, 11/08):
+- 14개 모두에 `has_subscription_account: true`를 넣었다. 온보딩에서 건너뛸 수 없는 질문이고, 납입 횟수는 「있음」일 때만 묻는다.
+- SHH-11에는 `last_school_type: UNIVERSITY`를 넣었다.
+- SHH-13에는 `income_work_period: 360`(개월)을 넣었다. 청년 계층의 「소득업무 종사 5년 이내」에 걸리지 않게 하려는 것이다.
+- SHH-12는 공고 대표를 `NEEDS_INPUT`으로 바꾸고 신혼부부 일반 경로(`NEEDS_INPUT`)를 더했다. 혼인 중이면 신혼부부 계층은 가능하기 때문이다.
+
 기간 경계 케이스 LDJ-13·SHH-14(-308, 11/03)는 이웃 케이스(LDJ-06·SHH-11)에서 날짜 하나만 바꿨다. 「N년 이내」 = 만 N년이 되기 전(공고 예시 「2019.4.22. 이후 혼인」과 같은 계산). SHH-14의 졸업 기준일(공고일)은 원문 대조가 필요하다.
 
 ### 제주 청년매입 `NV-M08-1`
@@ -204,7 +210,7 @@ EOF
 | SHH-09 | 대학생 부모 소득 미입력 (함정) | 공고 ELIGIBLE<br>STUDENT NEEDS_INPUT 1순위 · 물을 칸 `PARENT.monthly_income` · FIELD_MISSING<br>YOUTH ELIGIBLE 2순위 | 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.24·26 순위 표 |
 | SHH-10 | 대학생 본인 자동차 보유 → 대학생 불가, 청년 1순위 (함정) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위 | 공고문 p.22~23 자산·자동차기준 · 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 |
 | SHH-11 | 취업준비생(졸업 2년 이내) 1순위, 청년으로도 1순위 | 공고 ELIGIBLE<br>STUDENT ELIGIBLE 1순위<br>YOUTH ELIGIBLE 1순위 | 공고문 p.21~22 소득기준 · 공고문 p.24~25 4-2 대학생 계층 |
-| SHH-12 | 혼인 중 → 두 계층 모두 불가 (함정) | 공고 INELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE | 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 · 공고문 p.7 계층 결격 예시 |
+| SHH-12 | 혼인 중 → 두 계층 모두 불가 (함정) | 공고 NEEDS_INPUT<br>STUDENT INELIGIBLE<br>YOUTH INELIGIBLE<br>NEWLYWED NEEDS_INPUT(539: 신혼부부 계층은 가능해 칸을 더 묻는다) | 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 · 공고문 p.7 계층 결격 예시 · 공고문 p.27 4-4 신혼부부 계층 |
 | SHH-14 | 취업준비생 졸업 2024-08-28(정확히 2년) → 대학생 계층 불가, 청년 1순위 (함정) | 공고 ELIGIBLE<br>STUDENT INELIGIBLE<br>YOUTH ELIGIBLE 1순위 | 공고문 p.24~25 4-2 대학생 계층 · 공고문 p.26~28 4-3 청년 계층 |
 
 ### 청년 전세임대 `NV-YJ26-1`
