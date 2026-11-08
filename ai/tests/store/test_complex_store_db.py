@@ -14,8 +14,10 @@ from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.complex_store import (
     find_complex_location,
     list_current_notice_versions,
+    list_located_complexes,
     parse_household_count,
     save_notice_complexes,
+    update_complex_nearby,
 )
 from oinkoink_ai.store.notice_store import save_notice_revision
 
@@ -67,3 +69,31 @@ def test_unknown_version_and_current_versions(conn: psycopg.Connection) -> None:
     version_id = _save_sample(conn)
     saved = list_current_notice_versions(conn, Agency.LH)
     assert version_id in saved.values()
+
+
+@pytest.mark.db
+def test_list_located_and_update_nearby_only(conn: psycopg.Connection) -> None:
+    version_id = _save_sample(conn)
+    located = ComplexLocation(LocateStatus.LOCATED, "도로명", "", 37.6, 127.1, NEARBY)
+    other = ComplexInfo("다른 단지", "주소", "", "", "")
+    save_notice_complexes(
+        conn, version_id, [GURI, other], [located, ComplexLocation(LocateStatus.NOT_FOUND)]
+    )
+    before = conn.execute(
+        "SELECT located_at FROM notice_complex WHERE complex_order = 0"
+    ).fetchone()
+
+    (row,) = list_located_complexes(conn)
+    assert (row.latitude, row.longitude, row.nearby) == (37.6, 127.1, NEARBY)
+    refreshed = {"radius_m": 1000, "categories": []}
+    update_complex_nearby(conn, row.notice_complex_id, refreshed)
+
+    after = conn.execute(
+        "SELECT nearby_json, latitude, road_address, located_at FROM notice_complex"
+        " WHERE complex_order = 0"
+    ).fetchone()
+    assert after["nearby_json"] == refreshed
+    assert (after["latitude"], after["road_address"]) == (37.6, "도로명")
+    assert before is not None and after["located_at"] == before["located_at"]
+    with pytest.raises(LookupError):
+        update_complex_nearby(conn, row.notice_complex_id + 100, refreshed)
