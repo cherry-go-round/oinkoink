@@ -1,0 +1,167 @@
+package com.oinkoink.domain.housingapplication.application;
+
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.Objects;
+import java.util.Set;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
+import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.RecordedCard;
+import com.oinkoink.domain.housingapplication.application.ApplicationStatusWriter.StatusFact;
+import com.oinkoink.domain.housingapplication.application.ApplicationStatusWriter.StatusUpdate;
+import com.oinkoink.domain.housingapplication.application.StatusChangeRequest.TargetStatus;
+import com.oinkoink.domain.housingapplication.application.StatusChangeRequest.TerminationReasonInput;
+import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
+import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
+import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
+import com.oinkoink.domain.housingapplication.domain.SubmissionStage;
+import com.oinkoink.domain.housingapplication.domain.TerminationReason;
+import com.oinkoink.domain.member.application.MemberInputVersionService;
+
+/**
+ * 신청 상태 변경(B4)과 제출 기록·제출 취소(B5·B6). 등록·수정·삭제({@link HousingApplicationRecordService})와 달리 상태와
+ * 제출 사실만 다룬다. 판정·중복 대조를 돌리지 않고, 값이 실제로 바뀔 때만 회원 입력 버전을 올린다.
+ *
+ * <p>종료는 {@code CLOSED} 상태로 저장하지 않는다(-375/ADR 0008). 진행 상태는 마지막 값을 두고 {@code is_completed}와
+ * 종료 사유로 종료를 표현한다. 계약 완료 종료는 {@code CONTRACTED}를 두고 사유를 비운다.
+ */
+@Service
+public class HousingApplicationStatusService {
+
+    private static final Set<ApplicationStatus> SELECTION_STATUSES = Set.of(ApplicationStatus.SELECTED,
+        ApplicationStatus.RESERVE, ApplicationStatus.HOUSING_SELECTED);
+
+    private final ApplicationCardQuery cards;
+    private final ApplicationCardParts parts;
+    private final ApplicationStatusWriter writer;
+    private final MemberInputVersionService inputVersionService;
+    private final Clock clock;
+
+    HousingApplicationStatusService(ApplicationCardQuery cards, ApplicationCardParts parts,
+        ApplicationStatusWriter writer, MemberInputVersionService inputVersionService, Clock clock) {
+        this.cards = cards;
+        this.parts = parts;
+        this.writer = writer;
+        this.inputVersionService = inputVersionService;
+        this.clock = clock;
+    }
+
+    /**
+     * 진행 상태를 바꾸거나 종료 목록으로 옮긴다(B4). 중간 단계를 건너뛸 수 있고 종료 기록도 받는다. 같은 값이면 저장하지 않고
+     * 성공으로 답한다.
+     *
+     * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
+     * @throws InvalidApplicationRecordException {@code CLOSED}인데 사유가 없거나, 진행 상태인데 사유를 보냄
+     * @throws StatusNotInFlowException 그 공고 절차에 없는 상태이거나 {@code CONTRACTED}가 아닌데 계약 완료 종료
+     */
+    @Transactional
+    public void changeStatus(long memberId, String applicationId, StatusChangeRequest request) {
+        RecordedCard recorded = getRecord(memberId, applicationId);
+        Card card = recorded.card();
+        ApplicationStatus current = ApplicationStatus.valueOf(card.status());
+        Target target = resolveTarget(applicationId, card, current, request);
+
+        boolean changed = target.status() != current || target.completed() != recorded.completed()
+            || !Objects.equals(target.terminationReason(), recorded.terminationReason());
+        if (!changed) {
+            return;
+        }
+
+        boolean enteredStatus = target.status() != current;
+        StatusFact selectionFact = enteredStatus && SELECTION_STATUSES.contains(target.status())
+            ? fact(target.status()) : null;
+        StatusFact contractFact = enteredStatus && target.status() == ApplicationStatus.CONTRACTED
+            ? fact(target.status()) : null;
+        writer.updateStatus(card.id(), new StatusUpdate(target.status().name(), target.completed(),
+            target.terminationReason(), selectionFact, contractFact));
+        inputVersionService.increaseInputVersion(memberId);
+    }
+
+    /**
+     * 「제출했어요」를 기록한다(B5). 이미 있으면 그대로 성공이고 입력 버전을 올리지 않는다.
+     *
+     * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
+     * @throws ApplicationClosedException 종료 목록 기록
+     */
+    @Transactional
+    public void recordSubmission(long memberId, String applicationId, SubmissionStage stage) {
+        RecordedCard recorded = getActiveRecord(memberId, applicationId);
+        if (writer.insertSubmission(recorded.card().id(), stage)) {
+            inputVersionService.increaseInputVersion(memberId);
+        }
+    }
+
+    /**
+     * 제출 기록을 되돌린다(B6). 기록이 없어도 성공이고 입력 버전을 올리지 않는다.
+     *
+     * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
+     * @throws ApplicationClosedException 종료 목록 기록
+     */
+    @Transactional
+    public void cancelSubmission(long memberId, String applicationId, SubmissionStage stage) {
+        RecordedCard recorded = getActiveRecord(memberId, applicationId);
+        if (writer.deleteSubmission(recorded.card().id(), stage)) {
+            inputVersionService.increaseInputVersion(memberId);
+        }
+    }
+
+    /** 저장할 진행 상태·완료 여부·종료 사유를 정한다. */
+    private Target resolveTarget(String applicationId, Card card, ApplicationStatus current,
+        StatusChangeRequest request) {
+        TerminationReasonInput reason = request.terminationReason();
+        if (request.status() == TargetStatus.CLOSED) {
+            if (reason == null) {
+                throw new InvalidApplicationRecordException("종료는 사유가 필요합니다.");
+            }
+            if (reason == TerminationReasonInput.CONTRACT_COMPLETED) {
+                if (current != ApplicationStatus.CONTRACTED) {
+                    throw new StatusNotInFlowException(applicationId);
+                }
+                return new Target(ApplicationStatus.CONTRACTED, true, null);
+            }
+            return new Target(current, true, TerminationReason.valueOf(reason.name()).name());
+        }
+        if (reason != null) {
+            throw new InvalidApplicationRecordException("진행 상태에는 종료 사유를 보내지 않습니다.");
+        }
+        ApplicationStatus status = ApplicationStatus.valueOf(request.status().name());
+        if (!decideFlow(card).allows(status)) {
+            throw new StatusNotInFlowException(applicationId);
+        }
+        return new Target(status, false, null);
+    }
+
+    /** 그 기록의 절차 선택지. 직접 입력이거나 공급 틀을 모르면 가장 넓은 {@link ApplicationFlow#STANDARD}로 본다. */
+    private ApplicationFlow decideFlow(Card card) {
+        ApplicationFlow flow = parts.findNotice(card).decideFlow();
+        return flow == null ? ApplicationFlow.STANDARD : flow;
+    }
+
+    private RecordedCard getActiveRecord(long memberId, String applicationId) {
+        RecordedCard recorded = getRecord(memberId, applicationId);
+        if (recorded.completed()) {
+            throw new ApplicationClosedException(applicationId);
+        }
+        return recorded;
+    }
+
+    /** 숫자가 아닌 id도 없는 기록으로 답한다(B3과 같음). */
+    private RecordedCard getRecord(long memberId, String applicationId) {
+        if (!applicationId.matches("[0-9]{1,18}")) {
+            throw new ApplicationNotFoundException(applicationId);
+        }
+        return cards.findCard(memberId, Long.parseLong(applicationId))
+            .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+
+    private StatusFact fact(ApplicationStatus status) {
+        return new StatusFact(status.name(), OffsetDateTime.now(clock));
+    }
+
+    private record Target(ApplicationStatus status, boolean completed, @Nullable String terminationReason) {
+    }
+}

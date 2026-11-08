@@ -76,11 +76,16 @@ class ApplicationCardParts {
         }
 
         @Nullable String flow() {
+            ApplicationFlow flow = decideFlow();
+            return flow == null ? null : flow.name();
+        }
+
+        /** 공급 틀·일정으로 정한 신청 흐름. 직접 입력이거나 공급 틀을 모르면 null. */
+        @Nullable ApplicationFlow decideFlow() {
             if (version == null) {
                 return null;
             }
-            ApplicationFlow flow = ApplicationFlowRule.decide(version.supplyFrame(), schedule);
-            return flow == null ? null : flow.name();
+            return ApplicationFlowRule.decide(version.supplyFrame(), schedule);
         }
     }
 }

@@ -7,9 +7,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.oinkoink.domain.housingapplication.application.ApplicationClosedException;
 import com.oinkoink.domain.housingapplication.application.ApplicationNotClosedException;
 import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.ApplicationOptionNotAvailableException;
+import com.oinkoink.domain.housingapplication.application.StatusNotInFlowException;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.global.error.ApiError;
@@ -23,7 +25,8 @@ import jakarta.servlet.http.HttpServletRequest;
  * 신청 기록 API의 업무 예외를 HTTP 오류로 변환한다. 없는 공고는 판정·공고 상세 API와 같은 {@code NOTICE_NOT_FOUND}다.
  */
 @RestControllerAdvice(assignableTypes = {HousingApplicationFormController.class,
-    NoticeMultipleApplicationController.class, HousingApplicationRecordController.class})
+    NoticeMultipleApplicationController.class, HousingApplicationRecordController.class,
+    HousingApplicationStatusController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class HousingApplicationExceptionHandler {
 
@@ -61,6 +64,20 @@ public class HousingApplicationExceptionHandler {
         HttpServletRequest request) {
         return respond(ApiError.of("APPLICATION_NOT_CLOSED", "종료한 기록만 지울 수 있습니다."), HttpStatus.CONFLICT,
             request, exception);
+    }
+
+    @ExceptionHandler(StatusNotInFlowException.class)
+    public ResponseEntity<ApiResponse<Void>> handleStatusNotInFlow(StatusNotInFlowException exception,
+        HttpServletRequest request) {
+        return respond(ApiError.of("STATUS_NOT_IN_FLOW", "그 공고 절차에 없는 상태입니다."), HttpStatus.BAD_REQUEST,
+            request, exception);
+    }
+
+    @ExceptionHandler(ApplicationClosedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleApplicationClosed(ApplicationClosedException exception,
+        HttpServletRequest request) {
+        return respond(ApiError.of("APPLICATION_CLOSED", "종료한 기록은 제출 기록을 바꿀 수 없습니다."),
+            HttpStatus.CONFLICT, request, exception);
     }
 
     private static ResponseEntity<ApiResponse<Void>> respond(ApiError error, HttpStatus status,
