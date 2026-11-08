@@ -13,9 +13,8 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { findComplexForUnit, listLocatedComplexes } from '../complexMap';
-import { ComplexMap } from '../components/housing/ComplexMap';
-import { ComplexNearbyCard } from '../components/housing/ComplexNearbyCard';
+import { findComplexForUnit } from '../complexMap';
+import { ComplexExplorer } from '../components/housing/ComplexExplorer';
 import { DepositConversionCard } from '../components/housing/DepositConversionCard';
 import { HouseTypeCard } from '../components/housing/HouseTypeCard';
 import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
@@ -84,10 +83,7 @@ export function HousingDetailScreen({
         : null,
     [unitName, complexesRequest.data],
   );
-  const locatedComplexes = useMemo(
-    () => (unitComplex ? listLocatedComplexes([unitComplex]) : []),
-    [unitComplex],
-  );
+  const unitComplexes = useMemo(() => (unitComplex ? [unitComplex] : []), [unitComplex]);
   // 보증금 전환(A18). 전환 가능한 행이 있을 때만, 임대 조건 표와 따로 부른다(실패해도 표는 보인다).
   const hasConvertibleRow =
     detail?.rentConditions.rows.some((row) => row.conversionAvailable) ?? false;
@@ -173,8 +169,7 @@ export function HousingDetailScreen({
           {unitComplex ? (
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>위치·주변 시설</Text>
-              {locatedComplexes.length > 0 ? <ComplexMap complexes={locatedComplexes} /> : null}
-              <ComplexNearbyCard complex={unitComplex} />
+              <ComplexExplorer complexes={unitComplexes} />
             </View>
           ) : null}
 

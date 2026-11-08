@@ -67,6 +67,32 @@ class NextScheduleRuleTest {
     void contractedHasNoNextSchedule() {
         var schedule = List.of(day("CONTRACT", null, "2026-12-01"));
         assertThat(NextScheduleRule.find(ApplicationStatus.CONTRACTED, null, schedule, TODAY)).isEmpty();
+        assertThat(NextScheduleRule.findCandidateEvents(ApplicationStatus.CONTRACTED)).isEmpty();
+    }
+
+    @Test
+    void upcomingWithStatusCandidatesMatchesFindAndCanSkipAnEvent() {
+        var schedule = List.of(
+            day("DOC_SUBMIT", null, "2026-11-10"),
+            day("WINNER_ANNOUNCE", null, "2026-11-20"));
+        var candidates = NextScheduleRule.findCandidateEvents(ApplicationStatus.DOCUMENT_TARGET);
+        assertThat(candidates).containsExactly("DOC_SUBMIT", "WINNER_ANNOUNCE");
+        assertThat(NextScheduleRule.findUpcoming(candidates, null, schedule, TODAY))
+            .isEqualTo(NextScheduleRule.find(ApplicationStatus.DOCUMENT_TARGET, null, schedule, TODAY));
+        assertThat(NextScheduleRule.findUpcoming(List.of("WINNER_ANNOUNCE"), null, schedule, TODAY)
+            .orElseThrow().event()).isEqualTo("WINNER_ANNOUNCE");
+    }
+
+    @Test
+    void displayOfOneEntryShowsPeriodEndAndNoDateWhenNotFixed() {
+        var period = NextScheduleRule.NextSchedule.of(new ScheduleEntry("CONTRACT", null, "FIXED",
+            LocalDate.of(2027, 2, 10), null, LocalDate.of(2027, 2, 16), null, "계약"));
+        assertThat(period.point()).isEqualTo("END");
+        assertThat(period.date()).isEqualTo(LocalDate.of(2027, 2, 16));
+        var individual = NextScheduleRule.NextSchedule.of(new ScheduleEntry("CONTRACT", null, "INDIVIDUAL_NOTICE",
+            null, null, null, null, "계약 개별 안내"));
+        assertThat(individual.date()).isNull();
+        assertThat(individual.point()).isNull();
     }
 
     private static ScheduleEntry day(String event, @Nullable String trackId, String date) {

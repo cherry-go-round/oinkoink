@@ -1090,8 +1090,9 @@ export function findMockRecruitUnits(
 }
 
 /**
- * A28 단지 위치. 504 PoC에서 실제로 구한 LH 구리갈매 S1 단지 값이다(시설은 종류별 가까운 3곳까지).
- * 모집단위 목(구리갈매역세권 A-1블록)과 이름이 맞아 주택 상세에도 지도가 보인다.
+ * A28 단지 위치. 구리갈매 S1(504 PoC)과 강동리엔파크 11단지의 실제 좌표와 카카오 주변 시설 10종(-520, 11/08에
+ * 받은 값, 종류별 가까운 3곳까지)이다. 단지가 둘이라 지도 핀으로 단지를 바꾸는 것을 볼 수 있다.
+ * 모집단위 목(구리갈매역세권 A-1블록)은 구리갈매와만 이름이 맞아 주택 상세에는 그 단지만 보인다.
  */
 export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
   return {
@@ -1112,7 +1113,12 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
               label: '지하철역',
               count: 1,
               places: [
-                { name: '갈매역 경춘선', distanceM: 879, latitude: 37.6341, longitude: 127.1148 },
+                {
+                  name: '갈매역 경춘선',
+                  distanceM: 876,
+                  latitude: 37.6341,
+                  longitude: 127.1148,
+                },
               ],
             },
             {
@@ -1122,15 +1128,65 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
               places: [
                 {
                   name: 'GS더프레시 구리갈매점',
-                  distanceM: 183,
+                  distanceM: 181,
                   latitude: 37.6271,
                   longitude: 127.1148,
                 },
                 {
                   name: '노브랜드 구리갈매점',
-                  distanceM: 881,
+                  distanceM: 878,
                   latitude: 37.6331,
                   longitude: 127.118,
+                },
+              ],
+            },
+            {
+              code: 'CS2',
+              label: '편의점',
+              count: 12,
+              places: [
+                {
+                  name: 'CU 갈매씨엠파크점',
+                  distanceM: 97,
+                  latitude: 37.6258,
+                  longitude: 127.1121,
+                },
+                {
+                  name: 'GS25 갈매6단지점',
+                  distanceM: 143,
+                  latitude: 37.6273,
+                  longitude: 127.1141,
+                },
+                {
+                  name: 'GS25 갈매더샵점',
+                  distanceM: 197,
+                  latitude: 37.6249,
+                  longitude: 127.1116,
+                },
+              ],
+            },
+            {
+              code: 'CE7',
+              label: '카페',
+              count: 47,
+              places: [
+                {
+                  name: '라비다커피',
+                  distanceM: 82,
+                  latitude: 37.6256,
+                  longitude: 127.1127,
+                },
+                {
+                  name: '메가MGC커피 갈매더샵점',
+                  distanceM: 93,
+                  latitude: 37.6256,
+                  longitude: 127.1125,
+                },
+                {
+                  name: '안드레아 커피컴퍼니',
+                  distanceM: 137,
+                  latitude: 37.6261,
+                  longitude: 127.1115,
                 },
               ],
             },
@@ -1141,12 +1197,97 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
               places: [
                 {
                   name: '서울이나랑치과의원',
-                  distanceM: 80,
+                  distanceM: 83,
                   latitude: 37.6256,
                   longitude: 127.1127,
                 },
-                { name: '갈매우리내과의원', distanceM: 116, latitude: 37.626, longitude: 127.1117 },
-                { name: '보드미동물병원', distanceM: 584, latitude: 37.6308, longitude: 127.1164 },
+                {
+                  name: '갈매우리내과의원',
+                  distanceM: 117,
+                  latitude: 37.626,
+                  longitude: 127.1117,
+                },
+                {
+                  name: '보드미동물병원',
+                  distanceM: 581,
+                  latitude: 37.6308,
+                  longitude: 127.1164,
+                },
+              ],
+            },
+            {
+              code: 'PM9',
+              label: '약국',
+              count: 6,
+              places: [
+                {
+                  name: '시티약국',
+                  distanceM: 111,
+                  latitude: 37.6259,
+                  longitude: 127.1118,
+                },
+                {
+                  name: '상쾌한약국',
+                  distanceM: 620,
+                  latitude: 37.6308,
+                  longitude: 127.1172,
+                },
+                {
+                  name: '갈매365약국',
+                  distanceM: 731,
+                  latitude: 37.632,
+                  longitude: 127.1172,
+                },
+              ],
+            },
+            {
+              code: 'BK9',
+              label: '은행',
+              count: 12,
+              places: [
+                {
+                  name: '하나은행365 CU갈매씨엠파크점 ATM',
+                  distanceM: 94,
+                  latitude: 37.6258,
+                  longitude: 127.1121,
+                },
+                {
+                  name: '하나은행365 국군복지단 태릉체력센터',
+                  distanceM: 572,
+                  latitude: 37.6304,
+                  longitude: 127.109,
+                },
+                {
+                  name: '우리은행 ATM',
+                  distanceM: 619,
+                  latitude: 37.6313,
+                  longitude: 127.1161,
+                },
+              ],
+            },
+            {
+              code: 'PO3',
+              label: '공공기관',
+              count: 3,
+              places: [
+                {
+                  name: '갈매동행정복지센터',
+                  distanceM: 709,
+                  latitude: 37.6314,
+                  longitude: 127.1178,
+                },
+                {
+                  name: '구리경찰서 갈매지구대',
+                  distanceM: 754,
+                  latitude: 37.6296,
+                  longitude: 127.1204,
+                },
+                {
+                  name: '갈매119안전센터',
+                  distanceM: 760,
+                  latitude: 37.6295,
+                  longitude: 127.1206,
+                },
               ],
             },
             {
@@ -1154,9 +1295,24 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
               label: '학교',
               count: 5,
               places: [
-                { name: '갈매초등학교', distanceM: 363, latitude: 37.6284, longitude: 127.1161 },
-                { name: '갈매고등학교', distanceM: 419, latitude: 37.6272, longitude: 127.1176 },
-                { name: '갈매중학교', distanceM: 807, latitude: 37.6309, longitude: 127.12 },
+                {
+                  name: '갈매초등학교',
+                  distanceM: 361,
+                  latitude: 37.6284,
+                  longitude: 127.1161,
+                },
+                {
+                  name: '갈매고등학교',
+                  distanceM: 418,
+                  latitude: 37.6272,
+                  longitude: 127.1176,
+                },
+                {
+                  name: '갈매중학교',
+                  distanceM: 805,
+                  latitude: 37.6309,
+                  longitude: 127.12,
+                },
               ],
             },
             {
@@ -1164,18 +1320,272 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
               label: '어린이집·유치원',
               count: 18,
               places: [
-                { name: '새봄어린이집', distanceM: 2, latitude: 37.6263, longitude: 127.113 },
+                {
+                  name: '새봄어린이집',
+                  distanceM: 4,
+                  latitude: 37.6263,
+                  longitude: 127.113,
+                },
                 {
                   name: '시립 갈매스위첸어린이집',
-                  distanceM: 69,
+                  distanceM: 66,
                   latitude: 37.6269,
                   longitude: 127.1127,
                 },
                 {
                   name: '사랑나눔어린이집',
-                  distanceM: 180,
+                  distanceM: 183,
                   latitude: 37.6247,
                   longitude: 127.1135,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        name: '강동리엔파크 11단지',
+        address: '서울특별시 강동구 고덕로98길 101',
+        latitude: 37.5535,
+        longitude: 127.1807,
+        nearby: {
+          radiusM: 1000,
+          categories: [
+            {
+              code: 'SW8',
+              label: '지하철역',
+              count: 1,
+              places: [
+                {
+                  name: '강일역 5호선',
+                  distanceM: 617,
+                  latitude: 37.5574,
+                  longitude: 127.1757,
+                },
+              ],
+            },
+            {
+              code: 'MT1',
+              label: '대형마트',
+              count: 3,
+              places: [
+                {
+                  name: '텃밭식자재마트 신미사점',
+                  distanceM: 355,
+                  latitude: 37.5531,
+                  longitude: 127.1847,
+                },
+                {
+                  name: 'GS더프레시 미사강변2점',
+                  distanceM: 583,
+                  latitude: 37.5576,
+                  longitude: 127.1849,
+                },
+                {
+                  name: '노브랜드 하남미사1점',
+                  distanceM: 713,
+                  latitude: 37.5568,
+                  longitude: 127.1876,
+                },
+              ],
+            },
+            {
+              code: 'CS2',
+              label: '편의점',
+              count: 30,
+              places: [
+                {
+                  name: 'CU 리엔파크본점',
+                  distanceM: 82,
+                  latitude: 37.5542,
+                  longitude: 127.1803,
+                },
+                {
+                  name: 'GS25 고덕어반브릿지',
+                  distanceM: 183,
+                  latitude: 37.5552,
+                  longitude: 127.1802,
+                },
+                {
+                  name: '신구24 강동리엔파크점',
+                  distanceM: 230,
+                  latitude: 37.5516,
+                  longitude: 127.1816,
+                },
+              ],
+            },
+            {
+              code: 'CE7',
+              label: '카페',
+              count: 109,
+              places: [
+                {
+                  name: '트리플에이커피 강동고덕점',
+                  distanceM: 95,
+                  latitude: 37.554,
+                  longitude: 127.1798,
+                },
+                {
+                  name: '더벤티 미사테스타타워점',
+                  distanceM: 161,
+                  latitude: 37.553,
+                  longitude: 127.1824,
+                },
+                {
+                  name: '서울형 키즈카페 강동구상일2동2호점',
+                  distanceM: 197,
+                  latitude: 37.5552,
+                  longitude: 127.1798,
+                },
+              ],
+            },
+            {
+              code: 'HP8',
+              label: '병원',
+              count: 53,
+              places: [
+                {
+                  name: '미사센텀의원',
+                  distanceM: 461,
+                  latitude: 37.5507,
+                  longitude: 127.1845,
+                },
+                {
+                  name: '미사센텀샘치과의원',
+                  distanceM: 470,
+                  latitude: 37.5507,
+                  longitude: 127.1846,
+                },
+                {
+                  name: '이룸동물의료센터',
+                  distanceM: 497,
+                  latitude: 37.5543,
+                  longitude: 127.1862,
+                },
+              ],
+            },
+            {
+              code: 'PM9',
+              label: '약국',
+              count: 16,
+              places: [
+                {
+                  name: '영동약국',
+                  distanceM: 491,
+                  latitude: 37.5502,
+                  longitude: 127.1843,
+                },
+                {
+                  name: '시온약국',
+                  distanceM: 500,
+                  latitude: 37.5544,
+                  longitude: 127.1862,
+                },
+                {
+                  name: '풍경채현담약국',
+                  distanceM: 522,
+                  latitude: 37.5573,
+                  longitude: 127.1843,
+                },
+              ],
+            },
+            {
+              code: 'BK9',
+              label: '은행',
+              count: 16,
+              places: [
+                {
+                  name: '롯데ATM 세븐일레븐 미사동원(CD)',
+                  distanceM: 299,
+                  latitude: 37.5551,
+                  longitude: 127.1834,
+                },
+                {
+                  name: '우체국365코너',
+                  distanceM: 422,
+                  latitude: 37.5533,
+                  longitude: 127.1854,
+                },
+                {
+                  name: 'IBK기업은행 하남센텀',
+                  distanceM: 461,
+                  latitude: 37.5507,
+                  longitude: 127.1845,
+                },
+              ],
+            },
+            {
+              code: 'PO3',
+              label: '공공기관',
+              count: 4,
+              places: [
+                {
+                  name: '상일2동주민센터',
+                  distanceM: 199,
+                  latitude: 37.5552,
+                  longitude: 127.1797,
+                },
+                {
+                  name: '강일119안전센터',
+                  distanceM: 430,
+                  latitude: 37.5573,
+                  longitude: 127.1797,
+                },
+                {
+                  name: '미사3동 행정복지센터',
+                  distanceM: 750,
+                  latitude: 37.5508,
+                  longitude: 127.1884,
+                },
+              ],
+            },
+            {
+              code: 'SC4',
+              label: '학교',
+              count: 7,
+              places: [
+                {
+                  name: '강솔초 강현캠퍼스 (2029년 3월 예정)',
+                  distanceM: 253,
+                  latitude: 37.5552,
+                  longitude: 127.1788,
+                },
+                {
+                  name: '한홀초등학교',
+                  distanceM: 536,
+                  latitude: 37.5565,
+                  longitude: 127.1855,
+                },
+                {
+                  name: '강명중학교',
+                  distanceM: 538,
+                  latitude: 37.5555,
+                  longitude: 127.1751,
+                },
+              ],
+            },
+            {
+              code: 'PS3',
+              label: '어린이집·유치원',
+              count: 40,
+              places: [
+                {
+                  name: '서울강현유치원',
+                  distanceM: 40,
+                  latitude: 37.5534,
+                  longitude: 127.1803,
+                },
+                {
+                  name: '구립해뜨는어린이집',
+                  distanceM: 82,
+                  latitude: 37.5543,
+                  longitude: 127.1805,
+                },
+                {
+                  name: '구립어반어린이집',
+                  distanceM: 158,
+                  latitude: 37.555,
+                  longitude: 127.1805,
                 },
               ],
             },

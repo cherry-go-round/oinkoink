@@ -2,6 +2,7 @@
 
 import json
 import threading
+from collections import Counter
 from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
@@ -26,6 +27,7 @@ from oinkoink_ai.worker.__main__ import (
     list_missing_settings,
     load_manifest,
     run_collect,
+    run_refresh_nearby,
     serve,
 )
 
@@ -243,3 +245,20 @@ def test_collect_ids_fetches_only_those_posts(tmp_path: Path, monkeypatch) -> No
     assert fake.details == ["2"]
     assert [n["source_notice_id"] for n in data["notices"]] == ["2"]
     assert data["skipped_notice_ids"] == ["1"]
+
+
+@pytest.mark.parametrize(
+    ("counts", "code"), [({"refreshed": 2}, 0), ({"refreshed": 1, "failed": 1}, 1)]
+)
+def test_refresh_nearby_exits_1_when_some_rows_failed(monkeypatch, counts, code) -> None:
+    seen = {}
+
+    def fake_refresh(connect, geo):
+        seen["has_nearby"] = geo.has_nearby
+        return Counter(counts)
+
+    monkeypatch.setattr("oinkoink_ai.worker.__main__.refresh_nearby", fake_refresh)
+    settings = _settings(juso_api_key="j", vworld_api_key="v", kakao_rest_api_key="k")
+
+    assert run_refresh_nearby(settings, lambda _: nullcontext()) == code
+    assert seen == {"has_nearby": True}

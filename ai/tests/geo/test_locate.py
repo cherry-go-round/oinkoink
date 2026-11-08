@@ -7,6 +7,7 @@ from oinkoink_ai.geo.locate import (
     NEARBY_CATEGORIES,
     LocateStatus,
     build_search_keywords,
+    is_nearby_current,
     locate_complex,
 )
 
@@ -102,3 +103,19 @@ def test_nearby_error_keeps_location() -> None:
     location = locate_complex(geo, GURI)
 
     assert location.status is LocateStatus.LOCATED and location.nearby == {}
+
+
+def test_nearby_categories_order_520() -> None:
+    assert [code for code, _ in NEARBY_CATEGORIES] == [
+        "SW8", "MT1", "CS2", "CE7", "HP8", "PM9", "BK9", "PO3", "SC4", "PS3",
+    ]  # fmt: skip
+
+
+def test_is_nearby_current_needs_every_category_in_order() -> None:
+    current = {"categories": [{"code": code} for code, _ in NEARBY_CATEGORIES]}
+    old = {"categories": [{"code": code} for code in ("SW8", "MT1", "HP8", "SC4", "PS3")]}
+
+    assert is_nearby_current(current)
+    assert not is_nearby_current(old)
+    assert not is_nearby_current({"categories": current["categories"][::-1]})
+    assert not is_nearby_current({})
