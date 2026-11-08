@@ -50,7 +50,7 @@ for bundle in (b for b in bundles if b.is_extract_target):
 | `unit_tables.py` | 모집 대상 표 → 임대조건 전용면적·모집 구분 호수(394). LLM을 부르지 않는다. 주거전용 머리글이 깨진 표는 면적 칸 합계 검산으로 찾는다(496). 못 맞추면 비워 두고 표시를 남긴다 | P6b |
 | `notice_lines.py` | 공고문 줄 → 모집 구분 총 호수(「공급현황 : 총 n호」 등)·임대조건 시세 비율(「시세 n%」가 한 값뿐일 때)(496). LLM을 부르지 않는다. 이미 있는 값은 그대로 두고, 값이 여럿이면 표시만 남긴다 | P6b |
 | `jeonse.py` | 물색형 금액 기준 출력 → `LookupTable`·임대조건 메모(395). A19 계산기가 읽는 모양으로 만든다 | P6b |
-| `rules.py` | `extract_rules`·`extract_data_objects`·`extract_selection_methods`·`extract_documents`·`extract_conversion_rules`·`extract_duplicate_restrictions`·`extract_notice_actions`: 호출 → 변환 → 검사 → 1회 재추출, 호출 기록(토큰·시간·추정 크레딧·request_id) | P5 |
+| `rules.py` | `extract_rules`·`extract_data_objects`·`extract_selection_methods`·`extract_documents`·`extract_conversion_rules`·`extract_duplicate_restrictions`·`extract_notice_actions`: 호출 → 변환 → 검사 → 1회 재추출, 호출 기록(토큰·캐시 토큰·시간·추정 크레딧·request_id). `estimate_credits`: 1시간 캐시 쓰기 2배·읽기 0.1배, Message Batch 0.5배(515) | P5 |
 
 - 임시 id: `R-{content_hash 8자}-{묶음 id}-{nn}`(LT·HS도 같다). 공고 단위 id와 참조 고치기는 저장(228).
 - 경로: 경로 키(또는 원문 표기)를 받고 `apply_track_id`는 비운다. P6b(`validate/notice_finish.py`)가 경로 id로 바꾸고 `natural_key`를 `경로 키|적용단위|stage|topic_code`로 다시 만든다. 데이터 객체·선정방식은 `validate/notice_data.py`가 같은 일을 한다.

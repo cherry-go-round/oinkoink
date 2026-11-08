@@ -368,3 +368,14 @@ def test_condition_prompt_writes_birth_age_and_child_count() -> None:
     assert '"N세 미만 자녀 M명 이상"(다자녀 등)도 컬럼이 없는 사실이 아닙니다' in system
     assert "세대원 갈래를 빼면 같은 등본 부모 소득까지 더해져" in system  # 정선 B10, LHH-13
     assert "세대원 갈래는 본인 기준이라 기준표의 가구원수 키도" in system
+
+
+def test_estimate_credits_with_cache_and_batch() -> None:
+    """1크레딧 = $0.0001. Haiku 1천 토큰당 1.0·5.0, 캐시 쓰기 2배·읽기 0.1배, 배치 0.5배(515)."""
+    from oinkoink_ai.extract.rules import estimate_credits
+
+    assert estimate_credits("claude-haiku-5-5", 10_000, 1_000) == 15
+    assert estimate_credits("claude-sonnet-5-5", 1_000, 100) == 30
+    assert estimate_credits("claude-sonnet-5-5", 100, 100, cache_write_tokens=18_000) == 732
+    assert estimate_credits("claude-sonnet-5-5", 100, 100, cache_read_tokens=18_000) == 48
+    assert estimate_credits("claude-sonnet-5-5", 1_000, 100, batch=True) == 15

@@ -9,6 +9,7 @@
 """
 
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import unquote
 
 from pydantic import SecretStr
@@ -39,6 +40,16 @@ class Settings(BaseSettings):
     # 다음 배치로 미룬다(229). 쪽수에 비례하게 둔다(230 실측: 쪽당 약 200~520, SH 64쪽 약 3.3만)
     gms_notice_credit_base: int = 2000
     gms_notice_credit_per_page: int = 500
+
+    # Claude API 직접 호출(515). `anthropic`이고 키가 있으면 서버 배치 추출을 Message Batches와
+    # 프롬프트 캐시로 한다. 키가 없으면 GMS로 동작한다. 배치는 회차마다 최대 대기 분까지 기다리고,
+    # 넘으면 취소하고 남은 요청을 바로 부른다
+    llm_provider: Literal["gms", "anthropic"] = "gms"
+    anthropic_api_key: SecretStr | None = None
+    anthropic_timeout_seconds: float = 300.0
+    anthropic_batch_poll_seconds: float = 30.0
+    anthropic_batch_wait_minutes: float = 30.0
+    anthropic_batch_max_rounds: int = 5
 
     # Upstage Document Parse
     upstage_api_key: SecretStr | None = None
@@ -123,6 +134,7 @@ class Settings(BaseSettings):
         """채워진 비밀값 목록. 로그 가림 필터가 쓴다."""
         secrets = (
             self.gms_api_key,
+            self.anthropic_api_key,
             self.upstage_api_key,
             self.data_go_kr_key,
             self.postgres_password,

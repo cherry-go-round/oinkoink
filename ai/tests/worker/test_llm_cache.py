@@ -79,7 +79,13 @@ def test_same_request_is_reused_with_zero_usage() -> None:
     [key] = store.objects
     assert key.startswith("llm/") and key.endswith(".json")
     record = json.loads(store.objects[key])
-    assert record["usage"] == {"input_tokens": 4000, "output_tokens": 800}  # 실제 과금 추적용
+    assert record["usage"] == {  # 실제 과금 추적용(캐시 토큰·배치 여부는 515)
+        "input_tokens": 4000,
+        "output_tokens": 800,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "batch": False,
+    }
 
 
 def test_new_instance_reuses_stored_record() -> None:

@@ -12,6 +12,10 @@
   다시 부르지 않는다.
 - 다시 보내도 같은 외부 오류(400·401 등)는 그대로 올린다. 배치를 멈출지는 배치 흐름이 정한다.
 - 저장(228)은 트랜잭션 1개라 중간에 실패하면 아무 행도 남지 않는다.
+- Claude API 직접 호출(515, `deps.batch`): 처리 전에 Message Batch 회차로 LLM 기록을 채우고
+  (`worker/llm_batch.py`), 평소처럼 한 번 더 돌려 기록을 읽는다. 회차 크레딧을 공고 크레딧에
+  더하고 처리 기록 `batch`에 남긴다. 크레딧이 떨어지면 그 공고부터 그날 처리를 GMS
+  (`deps.fallback_llm`)로 한다.
 처리 기록(묶음·호출·검증 보고)은 S3 `runs/{notice_version_id}/{rule_revision}/report.json`에 둔다.
 """
 
@@ -21,7 +25,7 @@ import hashlib
 import json
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
@@ -101,6 +105,7 @@ from oinkoink_ai.validate.finalize import BundleValidation
 from oinkoink_ai.validate.notice_data import NoticeData, finish_notice_data
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
+from oinkoink_ai.worker.llm_batch import BatchFiller, CollectingLLM, CreditExhaustedError
 
 logger = logging.getLogger(__name__)
 
@@ -196,6 +201,10 @@ class PipelineDeps:
     credit_limit: int | None = None
     max_attempts: int = 3
     dry_run: bool = False  # 참이면 묶음 나누기까지만 하고 묶음표를 처리 기록에 남긴다(499)
+    # Claude API 직접 호출(515). batch가 있으면 처리 전에 Message Batch 회차로 LLM 기록을 채운다.
+    # 크레딧이 떨어지면 llm을 fallback_llm(GMS)으로 바꾸고 batch를 끈다(그날 남은 공고도 GMS)
+    batch: BatchFiller | None = None
+    fallback_llm: Any = None
 
     def find_credit_limit(self, pages: int) -> int:
         if self.credit_limit is not None:
@@ -218,7 +227,16 @@ def run_notice(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     미룰 일시 오류는 DEFERRED로 돌려주고 예외로 올리지 않는다.
     """
     try:
-        return _run(source, deps)
+        if deps.batch is None or deps.dry_run:
+            return _run(source, deps)
+        return _run_with_batches(source, deps, deps.batch)
+    except CreditExhaustedError as error:
+        if deps.fallback_llm is None:
+            logger.warning("%s Claude API 크레딧 부족, GMS가 없어 미룸", source.notice_version_id)
+            return NoticeRunResult(RunStatus.DEFERRED, reason=f"크레딧 부족: {error}")
+        logger.warning("Claude API 크레딧 부족, 오늘 남은 처리는 GMS로 한다: %s", error)
+        deps.llm, deps.batch, deps.fallback_llm = deps.fallback_llm, None, None
+        return run_notice(source, deps)
     except CreditLimitExceededError as error:
         logger.warning("%s 크레딧 상한으로 미룸: %s", source.notice_version_id, error)
         return NoticeRunResult(RunStatus.DEFERRED, est_credits=error.spent, reason=str(error))
@@ -229,12 +247,55 @@ def run_notice(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         return NoticeRunResult(RunStatus.DEFERRED, reason=str(error))
 
 
-def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
+def _run_with_batches(
+    source: NoticeSource, deps: PipelineDeps, batch: BatchFiller
+) -> NoticeRunResult:
+    """Message Batch 회차로 LLM 기록을 채운 뒤 평소처럼 처리한다(515)."""
+
+    def collect(llm: CollectingLLM) -> int | None:
+        # 모으기는 저장·처리 기록을 남기지 않는다(마지막 실행이 남긴다)
+        dry = replace(deps, llm=llm, save=None, store=_ReadOnlyStore(deps.store), batch=None)
+        return _run(source, dry).report.get("credit_limit")
+
+    fill = batch.fill(collect)
+    if fill.is_over_limit:
+        message = f"배치 {fill.est_credits}/{fill.credit_limit}"
+        logger.warning("%s 크레딧 상한으로 미룸: %s", source.notice_version_id, message)
+        run = NoticeRunResult(RunStatus.DEFERRED, est_credits=fill.est_credits, reason=message)
+        run.report["batch"] = fill.to_report()
+        return run
+    # 처리 기록(report.json)에 회차를 함께 남긴다
+    run = _run(source, deps, batch_report=fill.to_report())
+    run.est_credits += fill.est_credits
+    return run
+
+
+class _ReadOnlyStore:
+    """읽기는 그대로, 쓰기는 버리는 저장소(모으기 회차용)."""
+
+    def __init__(self, store: ObjectStore):
+        self._store = store
+
+    def has_object(self, key: str) -> bool:
+        return self._store.has_object(key)
+
+    def get_object(self, key: str) -> bytes:
+        return self._store.get_object(key)
+
+    def save_object(self, key: str, body: bytes, content_type: str) -> None:
+        return None
+
+
+def _run(
+    source: NoticeSource, deps: PipelineDeps, *, batch_report: dict[str, Any] | None = None
+) -> NoticeRunResult:
     version_id = source.notice_version_id
     documents = [
         _save_raw(file, version_id, source.collected_at, deps.store) for file in source.files
     ]
     report: dict[str, Any] = {"notice_version_id": version_id, "documents": [], "bundles": []}
+    if batch_report is not None:
+        report["batch"] = batch_report
 
     parsed: list[tuple[Document, ParseResult]] = []
     for document, file in zip(documents, source.files, strict=True):
