@@ -3,7 +3,9 @@ package com.oinkoink.domain.member.presentation;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.member.application.OnboardingService;
+import com.oinkoink.domain.member.application.ProfileChangePreviewService;
 import com.oinkoink.domain.member.application.ProfileQueryService;
+import com.oinkoink.domain.member.application.dto.response.ProfileChangePreviewResponse;
 import com.oinkoink.domain.member.application.dto.response.ProfileResponse;
 import com.oinkoink.domain.member.presentation.api.ProfileApi;
 import com.oinkoink.domain.member.presentation.dto.OnboardingStepRequest;
@@ -19,9 +21,13 @@ public class ProfileController implements ProfileApi {
 
     private final ProfileQueryService profileQueryService;
 
-    public ProfileController(OnboardingService onboardingService, ProfileQueryService profileQueryService) {
+    private final ProfileChangePreviewService profileChangePreviewService;
+
+    public ProfileController(OnboardingService onboardingService, ProfileQueryService profileQueryService,
+        ProfileChangePreviewService profileChangePreviewService) {
         this.onboardingService = onboardingService;
         this.profileQueryService = profileQueryService;
+        this.profileChangePreviewService = profileChangePreviewService;
     }
 
     @Override
@@ -37,5 +43,17 @@ public class ProfileController implements ProfileApi {
     @Override
     public ApiResponse<ProfileResponse> getMyProfile(Long memberId) {
         return ApiResponse.success(profileQueryService.getProfile(memberId));
+    }
+
+    @Override
+    public ApiResponse<ProfileResponse> saveProfileStep(Long memberId, int step, OnboardingStepRequest request) {
+        return ApiResponse.success(onboardingService.saveOnboardingStep(memberId, step, request.toServiceRequest()));
+    }
+
+    @Override
+    public ApiResponse<ProfileChangePreviewResponse> previewProfileChange(Long memberId, int step,
+        OnboardingStepRequest request) {
+        return ApiResponse.success(
+            profileChangePreviewService.previewChange(memberId, step, request.toServiceRequest()));
     }
 }
