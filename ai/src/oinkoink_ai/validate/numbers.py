@@ -44,6 +44,9 @@ _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # 겹쳐 찾는다(앞을 보기만 함): "‘26. 12. 14."에서 (26, 12)를 버리고 (12, 14)도 본다
 _MONTH_DAY = re.compile(r"(?<!\d)(?=(\d{1,2})\s*(?:[.\-/]|월)\s*(\d{1,2})(?!\d))")
 _DATE_LIKE = re.compile(r"^\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}\s*일?\.?$")
+# 「성년자」·「미성년」은 민법 제4조의 만 19세다. 원문에 숫자가 없어도 19를 근거로 본다(539)
+_ADULT = re.compile(r"성년")
+ADULT_AGE = 19.0
 # 순위·플래그·가구원수로 흔한 값은 대조하지 않는다(PoC 154)
 SKIP_NUMBERS = frozenset({0, 1, 2, 3})
 
@@ -61,6 +64,8 @@ def list_source_numbers(
         numbers = _read_clause_numbers(clause.text, is_row=is_row)
         values |= numbers
         values |= {float(int(m.group(1)) * 12) for m in _YEARS.finditer(clause.text)}
+        if _ADULT.search(clause.text):
+            values.add(ADULT_AGE)
         mult = (table_units or {}).get(clause.parent_clause_id or clause.clause_id)
         if mult:
             values |= {_round(number * mult) for number in numbers}
