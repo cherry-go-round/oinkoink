@@ -1,7 +1,9 @@
 // 신청 기록 등록 B2·B8~B11. 공통 호출 함수를 거치므로 mock 모드면 mocks.ts가 답한다.
-// 실서버 연동은 -207에서 한다. 등록(B10·B11)은 BE -310 전이라 mock으로만 동작한다.
+// 등록(B10·B11)은 ③ 선택을 서버의 `status`·`terminationReason`으로 바꿔 보낸다(-310 계약).
 
 import { requestApi } from '@/api/client';
+
+import { getRecordStatusFields } from './flow';
 
 import type {
   ActiveRecordItem,
@@ -43,16 +45,25 @@ export async function listActiveRecords(): Promise<ActiveRecordItem[]> {
   return response.items;
 }
 
-// TODO(S15P31A303-207): 아래 두 함수의 본문을 -310에서 확정한 B10·B11 요청 모양으로 바꾼다.
-
 /** B10 공고 연결 등록. */
 export function createLinkedRecord(input: LinkedRecordInput): Promise<RecordCreatedResponse> {
-  return requestApi<RecordCreatedResponse>('POST', '/me/housing-applications', { body: input });
+  return requestApi<RecordCreatedResponse>('POST', '/me/housing-applications', {
+    body: {
+      noticeId: input.noticeId,
+      answers: input.answers,
+      ...getRecordStatusFields(input.statusChoice),
+    },
+  });
 }
 
 /** B11 직접 입력 등록. */
 export function createManualRecord(input: ManualRecordInput): Promise<RecordCreatedResponse> {
   return requestApi<RecordCreatedResponse>('POST', '/me/housing-applications/manual', {
-    body: input,
+    body: {
+      name: input.name,
+      agency: input.agency,
+      url: input.url,
+      ...getRecordStatusFields(input.statusChoice),
+    },
   });
 }
