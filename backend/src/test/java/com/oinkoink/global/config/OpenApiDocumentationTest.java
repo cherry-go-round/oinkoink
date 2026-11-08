@@ -58,7 +58,10 @@ class OpenApiDocumentationTest {
         // + 서류 체크 저장(B16 -253)
         // + 입력 내용 수정(B12·B13 -242, B7 삭제는 B3과 같은 경로)
         // + 상태 변경(B4)·제출 기록·제출 취소(B5·B6 한 경로) 2개(-186)
-        assertThat(paths.size()).isEqualTo(54);
+        // + 다음 할 일(B17 -243)
+        assertThat(paths.size()).isEqualTo(55);
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/next-tasks").path("get")
+            .path("summary").asString()).isEqualTo("다음 할 일(B17)");
         assertThat(paths.path("/api/notices/{noticeId}/complexes").path("get").path("summary").asString())
             .isEqualTo("단지 위치·생활환경(A28)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-checks").path("put")
