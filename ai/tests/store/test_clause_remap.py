@@ -87,3 +87,21 @@ def test_new_id_already_in_db_stops() -> None:
 
     with pytest.raises(ValueError, match="이미 있다"):
         remap_clause_ids(result, existing, revision=5)
+
+
+def test_rerun_after_load_gives_same_result() -> None:
+    """적재 뒤 verify(526). 같은 글이 원래 id와 새 id로 DB에 둘 있어도 적재 때와 같게 매긴다."""
+    existing = {"C-a-0001": "page", "C-a-0002": "h1", "C-a-0007": "blank", "C-a-0009": "x"}
+    result = _result(
+        _clause("C-a-0001", "h1"),  # 밀린 번호 → C-a-0002
+        _clause("C-a-0007", "x2"),  # 바뀐 글 → 새 id
+        _clause("C-a-0008", "blank"),  # DB의 C-a-0007과 같은 글, 그 id는 1단계에서 남지 않음
+        evidence=["C-a-0001", "C-a-0007", "C-a-0008"],
+    )
+    loaded, first = remap_clause_ids(result, existing, revision=4)
+    after_load = {**existing, **{c["clause_id"]: c["text_hash"] for c in loaded["clause"]}}
+
+    again, second = remap_clause_ids(result, after_load, revision=4)
+
+    assert again == loaded
+    assert (second.kept, second.reused, second.added) == (first.kept, first.reused, first.added)
