@@ -90,3 +90,83 @@ export interface HousingApplicationListResponse {
   asOf: string; // D-day 기준 시각(KST)
   items: HousingApplicationListItemResponse[];
 }
+
+// ---- API 응답·요청(B3·B4·B17) ----
+
+type Assessment = HousingApplicationListItemResponse['assessment'];
+type PriorityCategory = HousingApplicationListItemResponse['priorityCategory'];
+export type NextSchedule = NonNullable<HousingApplicationListItemResponse['nextSchedule']>;
+
+/** 서류 단계(B3 `submissions[].stage`). 5.2에서 FE는 REVIEW만 쓴다(명세 B5). */
+export type SubmissionStage = 'APPLY' | 'REVIEW' | 'CONTRACT' | 'AFTER_HOUSING';
+
+/** B3 신청 상세. 공고 정보는 없고 `noticeId`로 A14를 부른다. */
+export interface HousingApplicationDetailResponse {
+  applicationId: string;
+  noticeId: string | null;
+  /** 직접 입력 기록의 공고명·공급기관·링크. 공고 연결 기록이면 null */
+  manualNotice: { name: string; agency: string | null; url: string | null } | null;
+  track: { trackId: string; applicantType: ApplicantType; supplyClass: SupplyClass | null } | null;
+  priorityCategory: PriorityCategory;
+  assessment: Assessment;
+  statusFlow: StatusFlow | null;
+  completed: boolean;
+  status: HousingApplicationStatus;
+  terminationReason: ClosedReason | null;
+  statusRecordedAt: string;
+  submissions: { stage: SubmissionStage; submittedOn: string | null; recordedAt: string }[];
+}
+
+/** B4 요청. CLOSED일 때만 종료 사유를 보낸다. 계약 완료 종료는 `CONTRACT_COMPLETED`. */
+export type StatusChangeRequest =
+  | { status: HousingApplicationStatus }
+  | { status: 'CLOSED'; terminationReason: ClosedReason | 'CONTRACT_COMPLETED' };
+
+/** B17 상태 안내 코드. 문장은 FE가 만든다(nextTaskGuide.ts). */
+export type NextTaskGuideCode =
+  | 'WAIT_DOC_TARGET_ANNOUNCE'
+  | 'WAIT_RESULT_ANNOUNCE'
+  | 'SUBMIT_DOCUMENTS'
+  | 'SELECT_HOUSE_AND_CONTRACT'
+  | 'WAIT_RESERVE_TURN'
+  | 'SEARCH_HOUSE'
+  | 'CONTRACTED'
+  | 'REGISTER_STATUS'
+  | 'CLOSED';
+
+export interface NextTask {
+  taskKey: string;
+  /** NOTICE 공고 안내, CUSTOM 직접 추가 */
+  source: 'NOTICE' | 'CUSTOM';
+  actionKind: string | null;
+  title: string;
+  methodText: string | null;
+  due: Pick<NextSchedule, 'dateStatus' | 'point' | 'date' | 'time'> | null;
+  /** false면 기한·방법 자리에 「공고 원문에서 확인」 */
+  verified: boolean;
+  documentStage: SubmissionStage | null;
+  /** 지금 상태에서 할 공고 행동 */
+  current: boolean;
+  /** 서류 제출은 제출 기록, 직접 추가는 자기 완료 값. 그 밖의 공고 행동은 null */
+  completed: boolean | null;
+  taskId: string | null;
+  memo: string | null;
+}
+
+/** B17 다음 할 일. */
+export interface NextTasksResponse {
+  asOf: string;
+  applicationId: string;
+  noticeLinked: boolean;
+  status: HousingApplicationStatus;
+  statusFlow: StatusFlow | null;
+  guide: NextTaskGuideCode;
+  due: NextSchedule | null;
+  trackNeeded: boolean;
+  tasks: NextTask[];
+  /**
+   * B17에 없는 값. 서류 준비 n/m은 서류 API(-382)가 내린다. 그 전까지 mock만 채운다.
+   * TODO(S15P31A303-382): 서류 진행 API가 생기면 거기서 받는다.
+   */
+  documentProgress?: { prepared: number; total: number } | null;
+}

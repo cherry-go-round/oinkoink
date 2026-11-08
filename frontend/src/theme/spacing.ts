@@ -70,6 +70,7 @@ export const sizes = {
   correctionBadgeHeight: 28,
   progressBarHeight: 4,
   celebrateMascot: 78,
+  celebrationSheetMascot: 112, // 계약 완료 축하 시트 마스코트(Figma `1586:2674`)
   buttonSheet: 52,
   sheetTopOffset: 120,
   searchIcon: 18,

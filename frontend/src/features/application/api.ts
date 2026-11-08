@@ -1,6 +1,6 @@
 // 신청 관리 API(B2). 응답을 화면용 타입으로 바꾼다. mock 모드에서는 api/mocks가 같은 모양으로 답한다.
 
-import { requestApi } from '@/api/client';
+import { requestApi, requestApiWithoutData } from '@/api/client';
 import { getApplicantTypeLabel, getSupplyClassLabel } from '@/features/announcementDetail/labels';
 import { getAsOfDate } from '@/features/announcements/receipt';
 
@@ -8,8 +8,11 @@ import { getNextAction } from './nextAction';
 import type {
   ApplicationListItem,
   ApplicationScope,
+  HousingApplicationDetailResponse,
   HousingApplicationListItemResponse,
   HousingApplicationListResponse,
+  NextTasksResponse,
+  StatusChangeRequest,
 } from './types';
 
 /**
@@ -69,4 +72,38 @@ export function getHousingApplicationList(
   return requestApi<HousingApplicationListResponse>('GET', '/me/housing-applications', {
     query: { scope },
   });
+}
+
+function getApplicationPath(applicationId: string): string {
+  return `/me/housing-applications/${encodeURIComponent(applicationId)}`;
+}
+
+/** B3 신청 상세. 공고 정보는 `noticeId`로 A14를 따로 부른다. */
+export function getHousingApplicationDetail(
+  applicationId: string,
+): Promise<HousingApplicationDetailResponse> {
+  return requestApi<HousingApplicationDetailResponse>('GET', getApplicationPath(applicationId));
+}
+
+/** B17 다음 할 일. B4·B5·B6 뒤에 다시 부르면 새 상태 기준이 나온다. */
+export function getNextTasks(applicationId: string): Promise<NextTasksResponse> {
+  return requestApi<NextTasksResponse>('GET', `${getApplicationPath(applicationId)}/next-tasks`);
+}
+
+/** B4 신청 상태 변경. 응답에 data가 없다. */
+export function changeApplicationStatus(
+  applicationId: string,
+  body: StatusChangeRequest,
+): Promise<void> {
+  return requestApiWithoutData('PUT', `${getApplicationPath(applicationId)}/status`, { body });
+}
+
+/** B5 「제출했어요」. 5.2는 심사 단계(REVIEW)만 보낸다(명세 B5). */
+export function recordReviewSubmission(applicationId: string): Promise<void> {
+  return requestApiWithoutData('PUT', `${getApplicationPath(applicationId)}/submissions/REVIEW`);
+}
+
+/** B6 「제출 취소」. 앱 기록만 되돌린다. */
+export function cancelReviewSubmission(applicationId: string): Promise<void> {
+  return requestApiWithoutData('DELETE', `${getApplicationPath(applicationId)}/submissions/REVIEW`);
 }

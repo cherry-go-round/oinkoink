@@ -1,16 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { isMockApi } from '@/api/config';
 import type { HousingApplicationStatus, TerminationReason } from '@/utils/statusFlow';
 
-import { getHousingApplicationList, toApplicationList } from '../api';
-import { updateMockHousingApplication } from '../mocks';
+import { changeApplicationStatus, getHousingApplicationList, toApplicationList } from '../api';
 import { applicationKeys } from '../queryKeys';
-import type {
-  ApplicationScope,
-  HousingApplicationListItemResponse,
-  HousingApplicationListResponse,
-} from '../types';
+import type { ApplicationScope } from '../types';
 
 /** B2 한 탭의 목록. 응답은 그대로 캐시에 두고 카드 모양으로 바꿔 돌려준다. */
 export function useHousingApplications(scope: ApplicationScope) {
@@ -21,78 +15,72 @@ export function useHousingApplications(scope: ApplicationScope) {
   });
 }
 
+export type StatusEdit =
+  | { kind: 'status'; applicationId: string; status: HousingApplicationStatus }
+  | { kind: 'terminate'; applicationId: string; reason: TerminationReason };
+
 /**
- * 진행 단계 수정. 지금은 캐시와 mock 저장소만 고친다. TODO(S15P31A303-208): 신청 상태 변경(B4) 저장을 붙인다.
- * - 계약 완료·미선정·취소·포기는 종료로 옮긴다(11/08 Figma 시안 C: 저장하면 바로 종료 목록).
- * - 그 밖의 상태는 진행 중 카드의 상태만 바꾼다.
+ * 계약 완료는 B4를 두 번 부른다. 명세 B4는 `CONTRACTED`로 저장해도 종료하지 않고
+ * `CLOSED` + `CONTRACT_COMPLETED`로 따로 종료한다. 화면은 고르면 바로 종료로 옮긴다(Figma 시안 C).
  */
-export function useApplicationStatusEditor() {
+export async function saveStatusEdit(edit: StatusEdit): Promise<void> {
+  if (edit.kind === 'terminate') {
+    await changeApplicationStatus(edit.applicationId, {
+      status: 'CLOSED',
+      terminationReason: edit.reason,
+    });
+    return;
+  }
+  await changeApplicationStatus(edit.applicationId, { status: edit.status });
+  if (edit.status === 'CONTRACTED') {
+    await changeApplicationStatus(edit.applicationId, {
+      status: 'CLOSED',
+      terminationReason: 'CONTRACT_COMPLETED',
+    });
+  }
+}
+
+interface StatusEditorOptions {
+  /** 계약 완료로 종료한 뒤 부른다. 화면은 축하 시트를 띄운다. */
+  onContractCompleted?: (applicationId: string) => void;
+  /** 미선정·취소·포기로 종료한 뒤 부른다. 상세는 목록 종료 탭으로 돌아간다. */
+  onTerminated?: (applicationId: string) => void;
+}
+
+/**
+ * 진행 단계 수정 저장(B4). 목록 카드와 상세가 같이 쓴다.
+ * 저장하면 탭이 바뀔 수 있어 목록 두 탭·상세·다음 할 일을 모두 새로 받는다(명세 「신청 관리 호출 구성」).
+ */
+export function useApplicationStatusEditor({
+  onContractCompleted,
+  onTerminated,
+}: StatusEditorOptions = {}) {
   const queryClient = useQueryClient();
-
-  // 화면에 들어올 때마다 다시 부르므로(staleTime 0) mock 저장소에도 남겨야 수정한 값이 유지된다.
-  function saveMockChange(
-    applicationId: string,
-    change: Partial<HousingApplicationListItemResponse>,
-  ) {
-    if (isMockApi) {
-      updateMockHousingApplication(applicationId, change);
-    }
-  }
-
-  function moveToClosed(
-    applicationId: string,
-    change: Partial<Pick<HousingApplicationListItemResponse, 'status' | 'terminationReason'>>,
-  ) {
-    let moved: HousingApplicationListItemResponse | undefined;
-    queryClient.setQueryData<HousingApplicationListResponse>(
-      applicationKeys.list('ACTIVE'),
-      (previous) => {
-        if (!previous) {
-          return previous;
-        }
-        moved = previous.items.find((item) => item.applicationId === applicationId);
-        return {
-          ...previous,
-          items: previous.items.filter((item) => item.applicationId !== applicationId),
-        };
-      },
-    );
-    if (!moved) {
-      return;
-    }
-    const closedChange = { ...change, completed: true, nextSchedule: null };
-    saveMockChange(applicationId, closedChange);
-    const closedItem = { ...moved, ...closedChange };
-    queryClient.setQueryData<HousingApplicationListResponse>(
-      applicationKeys.list('CLOSED'),
-      (previous) => (previous ? { ...previous, items: [closedItem, ...previous.items] } : previous),
-    );
-  }
+  const mutation = useMutation({
+    mutationFn: saveStatusEdit,
+    onSuccess: async (_data, edit) => {
+      await queryClient.invalidateQueries({ queryKey: applicationKeys.all });
+      if (edit.kind === 'terminate') {
+        onTerminated?.(edit.applicationId);
+      } else if (edit.status === 'CONTRACTED') {
+        onContractCompleted?.(edit.applicationId);
+      }
+    },
+  });
 
   function changeStatus(applicationId: string, status: HousingApplicationStatus) {
-    if (status === 'CONTRACTED') {
-      moveToClosed(applicationId, { status, terminationReason: null });
-      return;
-    }
-    saveMockChange(applicationId, { status });
-    queryClient.setQueryData<HousingApplicationListResponse>(
-      applicationKeys.list('ACTIVE'),
-      (previous) =>
-        previous
-          ? {
-              ...previous,
-              items: previous.items.map((item) =>
-                item.applicationId === applicationId ? { ...item, status } : item,
-              ),
-            }
-          : previous,
-    );
+    mutation.mutate({ kind: 'status', applicationId, status });
   }
 
   function terminate(applicationId: string, reason: TerminationReason) {
-    // 종료한 기록도 status는 마지막 진행 상태로 둔다(명세 B2).
-    moveToClosed(applicationId, { terminationReason: reason });
+    mutation.mutate({ kind: 'terminate', applicationId, reason });
   }
 
-  return { changeStatus, terminate };
+  return {
+    changeStatus,
+    terminate,
+    isSaving: mutation.isPending,
+    /** 저장 실패. 다음 저장을 시작하면 지워진다 */
+    hasSaveError: mutation.isError,
+  };
 }

@@ -3,10 +3,18 @@
 
 import { ApiError } from '@/api/apiError';
 
+import type { HousingApplicationStatus } from '@/utils/statusFlow';
+
 import type {
   ApplicationScope,
+  HousingApplicationDetailResponse,
   HousingApplicationListItemResponse,
   HousingApplicationListResponse,
+  NextSchedule,
+  NextTask,
+  NextTaskGuideCode,
+  NextTasksResponse,
+  StatusChangeRequest,
 } from './types';
 
 /** mock 기준 시각. 서류 제출 마감(10.30)이 D-7이 되도록 맞췄다. */
@@ -225,25 +233,300 @@ export function findMockHousingApplications(
   return { asOf: MOCK_AS_OF, items };
 }
 
+/** 제출 기록(B5·B6). 기록 id → 기록한 시각. 5.2는 REVIEW 단계만 쓴다. */
+const reviewSubmissions = new Map<string, string>();
+
+function findMockItem(applicationId: string): HousingApplicationListItemResponse {
+  const item = mockItems.find((candidate) => candidate.applicationId === applicationId);
+  if (!item) {
+    throw new ApiError(404, 'APPLICATION_NOT_FOUND', '신청 기록을 찾을 수 없어요.');
+  }
+  return item;
+}
+
+function replaceMockItem(updated: HousingApplicationListItemResponse, wasCompleted: boolean) {
+  const others = mockItems.filter((item) => item.applicationId !== updated.applicationId);
+  if (updated.completed && !wasCompleted) {
+    // 종료로 바뀐 기록은 종료 목록 맨 앞에 온다.
+    mockItems = [
+      ...others.filter((item) => !item.completed),
+      updated,
+      ...others.filter((item) => item.completed),
+    ];
+    return;
+  }
+  mockItems = mockItems.map((item) =>
+    item.applicationId === updated.applicationId ? updated : item,
+  );
+}
+
+// ---- B17 다음 할 일 ----
+
+/** mock 공고 일정. 상태 안내마다 기한으로 고를 일정(명세 B17 「`due` 규칙」을 줄였다). */
+const MOCK_SCHEDULES: Partial<Record<NextTaskGuideCode, NextSchedule>> = {
+  WAIT_DOC_TARGET_ANNOUNCE: {
+    event: 'DOC_TARGET_ANNOUNCE',
+    point: null,
+    sourceLabel: '서류제출 대상자 발표',
+    dateStatus: 'INDIVIDUAL_NOTICE',
+    date: null,
+    time: null,
+  },
+  SUBMIT_DOCUMENTS: {
+    event: 'DOC_SUBMIT',
+    point: 'END',
+    sourceLabel: '서류 제출',
+    dateStatus: 'FIXED',
+    date: '2026-10-30',
+    time: '16:00',
+  },
+  WAIT_RESULT_ANNOUNCE: {
+    event: 'WINNER_ANNOUNCE',
+    point: null,
+    sourceLabel: '결과 발표',
+    dateStatus: 'FIXED',
+    date: '2026-12-14',
+    time: null,
+  },
+  SELECT_HOUSE_AND_CONTRACT: {
+    event: 'CONTRACT',
+    point: null,
+    sourceLabel: '계약',
+    dateStatus: 'TBD',
+    date: null,
+    time: null,
+  },
+  WAIT_RESERVE_TURN: {
+    event: 'CONTRACT',
+    point: null,
+    sourceLabel: '계약',
+    dateStatus: 'TBD',
+    date: null,
+    time: null,
+  },
+};
+
+/** 명세 B17 「상태별 안내」 표. */
+function getMockGuide(
+  item: HousingApplicationListItemResponse,
+  submitted: boolean,
+): NextTaskGuideCode {
+  if (item.completed) {
+    return 'CLOSED';
+  }
+  const guideByStatus: Record<HousingApplicationStatus, NextTaskGuideCode> = {
+    SUBMITTED: item.statusFlow === 'STANDARD' ? 'WAIT_DOC_TARGET_ANNOUNCE' : 'WAIT_RESULT_ANNOUNCE',
+    DOCUMENT_TARGET: submitted ? 'WAIT_RESULT_ANNOUNCE' : 'SUBMIT_DOCUMENTS',
+    SELECTED: 'SELECT_HOUSE_AND_CONTRACT',
+    RESERVE: 'WAIT_RESERVE_TURN',
+    HOUSING_SELECTED: 'SEARCH_HOUSE',
+    CONTRACTED: 'CONTRACTED',
+    UNKNOWN: 'REGISTER_STATUS',
+  };
+  return guideByStatus[item.status];
+}
+
+function createNoticeTask(
+  key: string,
+  actionKind: string,
+  title: string,
+  current: boolean,
+  overrides: Partial<NextTask> = {},
+): NextTask {
+  return {
+    taskKey: `NOTICE:${key}`,
+    source: 'NOTICE',
+    actionKind,
+    title,
+    methodText: null,
+    due: null,
+    verified: false,
+    documentStage: null,
+    current,
+    completed: null,
+    taskId: null,
+    memo: null,
+    ...overrides,
+  };
+}
+
+/** 공고 행동 목록. 지금 할 일이 앞에 온다(명세 B17 「`tasks[]` 규칙」). */
+function getMockNoticeTasks(guide: NextTaskGuideCode, submitted: boolean): NextTask[] {
+  const docSubmit = createNoticeTask(
+    'doc-submit',
+    'DOC_SUBMIT',
+    '서류제출대상자 서류 제출',
+    guide === 'SUBMIT_DOCUMENTS',
+    {
+      methodText: '청약플러스 온라인 제출',
+      due: { dateStatus: 'FIXED', point: 'END', date: '2026-10-30', time: '16:00' },
+      verified: true,
+      documentStage: 'REVIEW',
+      completed: submitted,
+    },
+  );
+  const houseSelect = createNoticeTask('house-select', 'HOUSE_SELECT', '동호 선택', false);
+  const contract = createNoticeTask('contract', 'CONTRACT_NOTICE', '계약', false);
+  if (guide === 'SELECT_HOUSE_AND_CONTRACT' || guide === 'WAIT_RESERVE_TURN') {
+    return [{ ...houseSelect, current: true }, { ...contract, current: true }, docSubmit];
+  }
+  if (guide === 'SEARCH_HOUSE') {
+    return [
+      createNoticeTask('house-search', 'HOUSE_SEARCH', '주택 물색', true),
+      createNoticeTask('rights-analysis', 'RIGHTS_ANALYSIS_REQUEST', '권리분석 요청', true),
+      { ...contract, current: true },
+    ];
+  }
+  if (guide === 'CONTRACTED' || guide === 'CLOSED' || guide === 'REGISTER_STATUS') {
+    return [];
+  }
+  return [docSubmit, houseSelect, contract];
+}
+
+/** 직접 추가 할 일. 첫 진행 중 기록에만 하나 둔다(-379 화면이 생기면 거기서 만든다). */
+const MOCK_CUSTOM_TASKS: Record<string, NextTask[]> = {
+  'mock-record-1': [
+    {
+      taskKey: 'CUSTOM:12',
+      source: 'CUSTOM',
+      actionKind: null,
+      title: '주민센터 들르기',
+      methodText: null,
+      due: { dateStatus: 'FIXED', point: null, date: '2026-10-27', time: null },
+      verified: true,
+      documentStage: null,
+      current: false,
+      completed: false,
+      taskId: '12',
+      memo: '등본 2부',
+    },
+  ],
+};
+
+/** B17. */
+export function findMockNextTasks(applicationId: string): NextTasksResponse {
+  const item = findMockItem(applicationId);
+  const submitted = reviewSubmissions.has(applicationId);
+  const guide = getMockGuide(item, submitted);
+  const noticeLinked = item.noticeId !== null;
+  const noticeTasks = noticeLinked ? getMockNoticeTasks(guide, submitted) : [];
+  const currentTasks = noticeTasks.filter((task) => task.current);
+  const otherTasks = noticeTasks.filter((task) => !task.current);
+  return {
+    asOf: MOCK_AS_OF,
+    applicationId,
+    noticeLinked,
+    status: item.status,
+    statusFlow: item.statusFlow,
+    guide,
+    due: noticeLinked ? (MOCK_SCHEDULES[guide] ?? null) : null,
+    trackNeeded: false,
+    tasks: [...currentTasks, ...(MOCK_CUSTOM_TASKS[applicationId] ?? []), ...otherTasks],
+    documentProgress: item.documentProgress ?? (noticeLinked ? { prepared: 0, total: 8 } : null),
+  };
+}
+
 /**
- * 진행 단계 수정을 mock 저장소에 남긴다. 종료로 바뀐 기록은 종료 목록 맨 앞에 온다.
- * TODO(S15P31A303-208): 신청 상태 변경(B4) mock 경로로 옮긴다.
+ * mock 신청 기록이 연결한 공고의 이름·유형. A14 mock(공고 상세)은 공고마다 같은 값을 내려서,
+ * 신청 상세 머리말이 목록과 같은 공고로 보이도록 이 값으로 덮는다.
  */
-export function updateMockHousingApplication(
+export function findMockLinkedNotice(
+  noticeId: string,
+): { title: string; supplyTypeName: string } | null {
+  const item = mockItems.find((candidate) => candidate.noticeId === noticeId);
+  if (!item) {
+    return null;
+  }
+  const supplyTypeName =
+    item.statusFlow === 'HOUSING_SEARCH'
+      ? '전세임대'
+      : item.noticeTitle.includes('행복')
+        ? '행복주택'
+        : '매입임대';
+  return { title: `${item.noticeTitle} 입주자 모집`, supplyTypeName };
+}
+
+// ---- B3·B4·B5·B6 ----
+
+/** B3. */
+export function findMockHousingApplicationDetail(
   applicationId: string,
-  change: Partial<HousingApplicationListItemResponse>,
-): void {
-  const previous = mockItems.find((item) => item.applicationId === applicationId);
-  if (!previous) {
-    return;
+): HousingApplicationDetailResponse {
+  if (activeScenario === 'error') {
+    throw new ApiError(0, 'NETWORK_ERROR', '인터넷에 연결되지 않았어요.');
   }
-  const updated = { ...previous, ...change };
-  const others = mockItems.filter((item) => item.applicationId !== applicationId);
-  if (updated.completed && !previous.completed) {
-    const activeItems = others.filter((item) => !item.completed);
-    const closedItems = others.filter((item) => item.completed);
-    mockItems = [...activeItems, updated, ...closedItems];
-    return;
+  const item = findMockItem(applicationId);
+  const recordedAt = reviewSubmissions.get(applicationId);
+  return {
+    applicationId: item.applicationId,
+    noticeId: item.noticeId,
+    manualNotice:
+      item.noticeId === null ? { name: item.noticeTitle, agency: item.agency, url: null } : null,
+    track:
+      item.noticeId !== null && item.applicantType
+        ? {
+            trackId: 'track-youth',
+            applicantType: item.applicantType,
+            supplyClass: item.supplyClass,
+          }
+        : null,
+    priorityCategory: item.priorityCategory,
+    assessment: item.assessment,
+    statusFlow: item.statusFlow,
+    completed: item.completed,
+    status: item.status,
+    terminationReason: item.terminationReason,
+    statusRecordedAt: item.statusRecordedAt,
+    submissions: recordedAt ? [{ stage: 'REVIEW', submittedOn: null, recordedAt }] : [],
+  };
+}
+
+/** B4. 계약 완료 종료는 지금 상태가 CONTRACTED일 때만 받는다(명세 B4 규칙). */
+export function changeMockApplicationStatus(
+  applicationId: string,
+  request: StatusChangeRequest,
+): null {
+  const item = findMockItem(applicationId);
+  let updated: HousingApplicationListItemResponse;
+  if (request.status === 'CLOSED') {
+    if (request.terminationReason === 'CONTRACT_COMPLETED' && item.status !== 'CONTRACTED') {
+      throw new ApiError(400, 'STATUS_NOT_IN_FLOW', '이 공고 절차에 없는 상태예요.');
+    }
+    updated = {
+      ...item,
+      completed: true,
+      terminationReason:
+        request.terminationReason === 'CONTRACT_COMPLETED' ? null : request.terminationReason,
+      nextSchedule: null,
+    };
+  } else {
+    const status = request.status;
+    const nextItem = { ...item, status, completed: false, terminationReason: null };
+    const guide = getMockGuide(nextItem, reviewSubmissions.has(applicationId));
+    updated = { ...nextItem, nextSchedule: item.noticeId ? (MOCK_SCHEDULES[guide] ?? null) : null };
   }
-  mockItems = mockItems.map((item) => (item.applicationId === applicationId ? updated : item));
+  replaceMockItem({ ...updated, statusRecordedAt: MOCK_AS_OF }, item.completed);
+  return null;
+}
+
+/** B5. 종료 기록이면 409. */
+export function recordMockSubmission(applicationId: string): null {
+  const item = findMockItem(applicationId);
+  if (item.completed) {
+    throw new ApiError(409, 'APPLICATION_CLOSED', '종료한 기록이에요.');
+  }
+  if (!reviewSubmissions.has(applicationId)) {
+    reviewSubmissions.set(applicationId, MOCK_AS_OF);
+  }
+  return null;
+}
+
+/** B6. 기록이 없어도 성공. */
+export function cancelMockSubmission(applicationId: string): null {
+  const item = findMockItem(applicationId);
+  if (item.completed) {
+    throw new ApiError(409, 'APPLICATION_CLOSED', '종료한 기록이에요.');
+  }
+  reviewSubmissions.delete(applicationId);
+  return null;
 }

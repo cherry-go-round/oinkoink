@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import { sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { ActiveApplicationCard } from '../components/ActiveApplicationCard';
+import { ContractCelebrationSheet } from '../components/ContractCelebrationSheet';
 import { ApplicationListEmpty } from '../components/ApplicationListEmpty';
 import { ApplicationTabs } from '../components/ApplicationTabs';
 import { ClosedApplicationCard } from '../components/ClosedApplicationCard';
@@ -35,10 +36,30 @@ import type { ApplicationScope } from '../types';
 export function ApplicationListScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const [scope, setScope] = useState<ApplicationScope>('ACTIVE');
+  // 상세에서 종료로 옮기면 `?scope=CLOSED`로 돌아와 종료 탭을 보인다.
+  const { scope: scopeParam } = useLocalSearchParams<{ scope?: string }>();
+  const [scope, setScope] = useState<ApplicationScope>(
+    scopeParam === 'CLOSED' ? 'CLOSED' : 'ACTIVE',
+  );
+  const [celebratedTitle, setCelebratedTitle] = useState<string | null>(null);
   const [scenario, setScenario] = useState<MockApplicationScenarioKey>(getMockApplicationScenario);
   const listQuery = useHousingApplications(scope);
-  const { changeStatus, terminate } = useApplicationStatusEditor();
+  const { changeStatus, terminate, hasSaveError } = useApplicationStatusEditor({
+    onContractCompleted: (applicationId) => {
+      const application = listQuery.data?.find((item) => item.id === applicationId);
+      setCelebratedTitle(application?.title ?? '이 공고');
+    },
+  });
+
+  // 상세에서 돌아올 때 받은 탭을 한 번만 쓰고 지운다. 다시 들어와도 사용자가 고른 탭을 유지한다.
+  useFocusEffect(
+    useCallback(() => {
+      if (scopeParam === 'CLOSED') {
+        setScope('CLOSED');
+        router.setParams({ scope: undefined });
+      }
+    }, [scopeParam]),
+  );
 
   // 탭에 다시 들어오면 새로 받는다. 진행 단계 수정은 아직 캐시만 고치므로 다시 받으면 mock 원래 값으로 돌아간다.
   useRefetchOnFocus(applicationKeys.all);
@@ -63,6 +84,9 @@ export function ApplicationListScreen() {
   } else {
     content = (
       <View style={styles.list}>
+        {hasSaveError && (
+          <Text style={styles.saveError}>저장하지 못했어요. 잠시 후 다시 시도해 주세요.</Text>
+        )}
         {scope === 'CLOSED' && (
           <Text style={styles.closedDescription}>
             계약을 마쳤거나 더 이상 진행하지 않는 신청이에요.
@@ -104,6 +128,15 @@ export function ApplicationListScreen() {
           <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={handleScenarioChange} />
         )}
       </ScrollView>
+      {celebratedTitle !== null && (
+        <ContractCelebrationSheet
+          noticeTitle={celebratedTitle}
+          onConfirm={() => {
+            setCelebratedTitle(null);
+            setScope('CLOSED');
+          }}
+        />
+      )}
     </View>
   );
 }
@@ -141,6 +174,10 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: spacing[12],
+  },
+  saveError: {
+    ...textStyles.caption12Bold,
+    color: colors.statusError,
   },
   closedDescription: {
     ...textStyles.caption12Regular,
