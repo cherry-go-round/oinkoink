@@ -147,3 +147,12 @@ def test_years_also_allow_months(make_clause) -> None:
     assert {5, 60} <= numbers
     dated = _numbers(make_clause, "2026년 11월 4일 공고, 2026.11.04")
     assert 2026 * 12 not in dated and 26 * 12 not in dated and 11 * 12 not in dated
+
+
+def test_adult_means_nineteen(make_clause) -> None:
+    """「성년자」는 민법상 만 19세다. 원문에 숫자가 없어도 19를 허용한다(539, SH 공고)."""
+    adult = _numbers(make_clause, "주택공급신청자는 성년자(자녀를 부양하는 미성년 세대주 포함)")
+    plain = _numbers(make_clause, "주택공급신청자는 무주택세대구성원")
+
+    assert 19 in adult
+    assert 19 not in plain
