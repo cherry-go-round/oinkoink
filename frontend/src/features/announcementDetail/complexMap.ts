@@ -1,7 +1,8 @@
 // 주택 탭·주택 상세의 단지 지도(ComplexMap)가 WebView·iframe에 띄우는 HTML과, 단지 목록을 다루는 함수.
 // 카카오 지도 JavaScript 키가 있으면 카카오 지도, 없으면 Leaflet + OSM 타일이다(로컬·목 데이터 확인용).
-// 데이터는 HTML 안에 넣고, 앱과 메시지를 주고받지 않는다(보기만 한다). 좌표가 없는 단지는 지도에서 빼고
-// 목록에만 보인다. 마커는 두 지도 모두 같은 HTML(남색 이름표 단지 핀, 종류별 색 점)이다.
+// 데이터는 HTML 안에 처음 한 번 넣는다. 고른 단지·시설 종류는 메시지로 주고받아 점만 다시 그린다(-520).
+// 지도 → 화면: 단지 핀을 누르면 그 단지 순번. 화면 → 지도: `getSelectPlacesScript`(앱)·`postMessage`(웹).
+// 좌표가 없는 단지는 지도에서 빠진다. 마커는 두 지도 모두 같은 HTML(이름표 단지 핀, 종류별 색 점)이다.
 
 import { colors } from '@/theme/colors';
 
@@ -20,6 +21,11 @@ export const PLACE_COLORS: Record<string, string> = {
   HP8: colors.statusError, // 병원
   SC4: colors.statusSuccess, // 학교
   PS3: '#8A5CC2', // 어린이집·유치원
+  CS2: '#13A89E', // 편의점
+  CE7: '#8D6E63', // 카페
+  PM9: '#D94C8A', // 약국
+  BK9: '#B08900', // 은행
+  PO3: '#546E7A', // 공공기관
 };
 
 const PLACE_COLOR_FALLBACK = colors.textSecondary;
@@ -32,6 +38,11 @@ const ICON_PATHS: Record<string, string> = {
   HP8: 'M19 3H5c-1.1 0-1.99.9-1.99 2L3 19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z',
   SC4: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3 1 9l11 6 9-4.91V17h2V9L12 3z',
   PS3: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM8.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 17.5c-2.33 0-4.31-1.46-5.11-3.5h10.22c-.8 2.04-2.78 3.5-5.11 3.5z',
+  CS2: 'M19 7V4H5v3H2v13h8v-4h4v4h8V7h-3zm-8 3H9v1h2v1H8V9h2V8H8V7h3v3zm5 2h-1v-2h-2V7h1v2h1V7h1v5z',
+  CE7: 'M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z',
+  PM9: 'M21 5h-2.64l1.14-3.14L17.15 1l-1.46 4H3v2l2 6-2 6v2h18v-2l-2-6 2-6V5zm-5 9h-3v3h-2v-3H8v-2h3V9h2v3h3v2z',
+  BK9: 'M4 10h3v7H4zm6.5 0h3v7h-3zM2 19h20v3H2zm15-9h3v7h-3zm-5-9L2 6v2h20V6z',
+  PO3: 'M15 11V5l-3-3-3 3v2H3v14h18V11h-6zm-8 8H5v-2h2v2zm0-4H5v-2h2v2zm0-4H5V9h2v2zm6 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V9h2v2zm0-4h-2V5h2v2zm6 12h-2v-2h2v2zm0-4h-2v-2h2v2z',
 };
 
 export function getPlaceColor(code: string): string {
@@ -40,6 +51,8 @@ export function getPlaceColor(code: string): string {
 
 /** 지도에 그릴 수 있는(좌표가 있는) 단지. */
 export interface LocatedComplex {
+  /** A28 단지 목록에서의 순번. 핀을 누르면 이 값을 화면에 보낸다 */
+  index: number;
   name: string;
   latitude: number;
   longitude: number;
@@ -56,13 +69,14 @@ export interface LocatedComplex {
 
 /** 좌표가 있는 단지만 지도용 모양으로 바꾼다. 이름이 없으면 주소를 쓴다. */
 export function listLocatedComplexes(complexes: readonly NoticeComplex[]): LocatedComplex[] {
-  return complexes.flatMap((complex) => {
+  return complexes.flatMap((complex, index) => {
     if (complex.latitude == null || complex.longitude == null) {
       return [];
     }
     const categories = complex.nearby?.categories ?? [];
     return [
       {
+        index,
         name: complex.name ?? complex.address ?? '단지',
         latitude: complex.latitude,
         longitude: complex.longitude,
@@ -123,26 +137,146 @@ export function findComplexForUnit(
   return matched.length === 0 && complexes.length === 1 ? complexes[0] : null;
 }
 
+/** 지도와 화면이 주고받는 메시지의 출처 표시. 다른 iframe·확장 프로그램의 메시지와 구별한다. */
+export const COMPLEX_MAP_MESSAGE_SOURCE = 'oinkoink-complex-map';
+
+/** 지도에 그릴 단지와 시설 종류. `complexIndex`는 `LocatedComplex.index`(A28 목록 순번)다. */
+export interface ComplexMapSelection {
+  complexIndex: number;
+  categoryCode: string;
+}
+
+/** 처음 고르는 칩. 주변 시설이 없으면 칩이 없어 아무 값이나 괜찮다. */
+const DEFAULT_CATEGORY_CODE = 'SW8';
+
 /**
- * 지도 HTML. 단지는 집 아이콘이 든 남색 이름표 핀, 생활시설은 종류 아이콘이 든 색 원, 반경은 옅은 원이다.
- * 단지와 시설이 다 보이게 범위를 맞춘다(시설이 없으면 반경 원). 단지가 멀리 떨어져 크게 축소되면 시설은 숨기고,
- * 확대하면 다시 보인다. `kakaoMapKey`가 있으면 카카오 지도, 없으면 OSM이다.
+ * 처음 고를 단지와 종류. 단지는 좌표가 있는 첫 단지(없으면 첫 단지), 종류는 그 단지의 첫 종류(지하철역)다.
+ */
+export function getInitialSelection(complexes: readonly NoticeComplex[]): ComplexMapSelection {
+  const located = complexes.findIndex((c) => c.latitude != null && c.longitude != null);
+  const complexIndex = Math.max(located, 0);
+  return {
+    complexIndex,
+    categoryCode: complexes[complexIndex]?.nearby?.categories[0]?.code ?? DEFAULT_CATEGORY_CODE,
+  };
+}
+
+/** 단지를 바꿨을 때 고른 종류가 그 단지에 없으면 첫 종류로 바꾼다. */
+export function keepCategoryCode(complex: NoticeComplex | undefined, categoryCode: string): string {
+  const categories = complex?.nearby?.categories ?? [];
+  return categories.some((c) => c.code === categoryCode)
+    ? categoryCode
+    : (categories[0]?.code ?? categoryCode);
+}
+
+/**
+ * 지도가 보낸 메시지(앱은 JSON 문자열, 웹은 객체)에서 누른 단지 순번. 우리 지도의 메시지가 아니면 null.
+ */
+export function parseComplexMapMessage(data: unknown): number | null {
+  let message: unknown = data;
+  if (typeof data === 'string') {
+    try {
+      message = JSON.parse(data);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof message !== 'object' || message === null) {
+    return null;
+  }
+  const { source, type, index } = message as Record<string, unknown>;
+  if (source !== COMPLEX_MAP_MESSAGE_SOURCE || type !== 'select-complex') {
+    return null;
+  }
+  return typeof index === 'number' && Number.isInteger(index) && index >= 0 ? index : null;
+}
+
+/** 앱 WebView에 넣는(`injectJavaScript`) 고르기 스크립트. 지도가 아직 안 떴으면 지도가 뜰 때 반영된다. */
+export function getSelectPlacesScript(selection: ComplexMapSelection): string {
+  const args = `${selection.complexIndex}, ${JSON.stringify(selection.categoryCode)}`;
+  return `window.selectPlaces && window.selectPlaces(${args}); true;`;
+}
+
+/** 웹 iframe에 보내는(`postMessage`) 고르기 메시지. */
+export function getSelectPlacesMessage(selection: ComplexMapSelection) {
+  return { source: COMPLEX_MAP_MESSAGE_SOURCE, type: 'select-places', ...selection };
+}
+
+/**
+ * 지도 HTML. 단지는 집 아이콘이 든 이름표 핀(고른 단지는 남색, 나머지는 흰색), 시설은 종류 아이콘이 든 색 원,
+ * 반경은 고른 단지의 옅은 원이다. 시설은 고른 단지의 고른 종류만 그린다.
+ * 처음에는 단지 핀 전부와 고른 단지의 반경이 보이게 맞춘다. 핀을 눌러 단지가 바뀌면 그 단지 반경으로 옮기고,
+ * 종류만 바뀌면 지도를 움직이지 않는다. 단지가 멀리 떨어져 크게 축소되면 시설은 숨긴다.
+ * `kakaoMapKey`가 있으면 카카오 지도, 없으면 OSM이다.
  * `</script>`가 데이터에 섞여도 스크립트가 끊기지 않게 `<`를 바꿔 넣는다.
  */
 export function getComplexMapHtml(
   complexes: readonly LocatedComplex[],
+  selection: ComplexMapSelection,
   kakaoMapKey: string | null = null,
 ): string {
   const data = JSON.stringify(complexes).replace(/</g, '\\u003c');
+  const initial = JSON.stringify(selection).replace(/</g, '\\u003c');
   const placeColors = JSON.stringify(PLACE_COLORS);
   const iconPaths = JSON.stringify(ICON_PATHS);
   const script = `
   var complexes = ${data};
+  var state = ${initial};
   var placeColors = ${placeColors};
   var iconPaths = ${iconPaths};
-  // 이보다 멀리 보면 시설을 숨긴다. 카카오 레벨 6·OSM 줌 13 ≈ 한 화면에 구 하나 정도
-  var FAR_KAKAO_LEVEL = 6;
-  var FAR_OSM_ZOOM = 13;
+  var MESSAGE_SOURCE = '${COMPLEX_MAP_MESSAGE_SOURCE}';
+  // 이보다 멀리 보면 시설을 숨긴다. 카카오 레벨 7·OSM 줌 12 ≈ 반경 1km 원이 겨우 들어오는 정도.
+  // 단지 하나의 반경에 맞추면 보이고, 멀리 떨어진 단지 여럿을 한 화면에 보면 숨는다
+  var FAR_KAKAO_LEVEL = 7;
+  var FAR_OSM_ZOOM = 12;
+  var pins = {};
+  // 지도가 뜨면 지도 종류별로 채운다. (단지가 바뀌었는지) → 점·반경 다시 그리기
+  var redraw = function () {};
+  window.selectPlaces = function (complexIndex, categoryCode) {
+    var moved = complexIndex !== state.complexIndex;
+    state = { complexIndex: complexIndex, categoryCode: categoryCode };
+    highlightPins();
+    redraw(moved);
+  };
+  window.addEventListener('message', function (event) {
+    var m = event.data;
+    if (m && m.source === MESSAGE_SOURCE && m.type === 'select-places') {
+      window.selectPlaces(m.complexIndex, m.categoryCode);
+    }
+  });
+  function notifyComplex(index) {
+    var message = { source: MESSAGE_SOURCE, type: 'select-complex', index: index };
+    if (window.ReactNativeWebView) {
+      window.ReactNativeWebView.postMessage(JSON.stringify(message));
+    } else if (window.parent !== window) {
+      window.parent.postMessage(message, '*');
+    }
+  }
+  function selectedComplex() {
+    for (var i = 0; i < complexes.length; i += 1) {
+      if (complexes[i].index === state.complexIndex) {
+        return complexes[i];
+      }
+    }
+    return null;
+  }
+  function selectedPlaces() {
+    var c = selectedComplex();
+    return c ? c.places.filter(function (p) { return p.code === state.categoryCode; }) : [];
+  }
+  // 반경 원의 네 모서리(위도 1도 ≈ 111.32km). 반경이 없으면 단지 점만
+  function radiusCorners(c) {
+    var r = c.radiusM || 0;
+    var dLat = r / 111320;
+    var dLng = r / (111320 * Math.cos(c.latitude * Math.PI / 180));
+    return [[c.latitude - dLat, c.longitude - dLng], [c.latitude + dLat, c.longitude + dLng]];
+  }
+  // 처음 범위: 단지 핀 전부 + 고른 단지의 반경
+  function initialBoundsPoints() {
+    var points = complexes.map(function (c) { return [c.latitude, c.longitude]; });
+    var c = selectedComplex();
+    return c ? points.concat(radiusCorners(c)) : points;
+  }
   function icon(code, color) {
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
@@ -163,18 +297,20 @@ export function getComplexMapHtml(
     name.textContent = c.name;
     pin.appendChild(badge);
     pin.appendChild(name);
+    pin.addEventListener('click', function (event) {
+      event.stopPropagation();
+      if (c.index !== state.complexIndex) {
+        window.selectPlaces(c.index, state.categoryCode);
+        notifyComplex(c.index);
+      }
+    });
+    pins[c.index] = pin;
     return pin;
   }
-  // 지도 범위에 넣을 점. 시설이 있으면 단지와 시설만(가까이 보이게), 없으면 반경 원의 네 모서리
-  // (위도 1도 ≈ 111.32km)
-  function boundsPoints(c) {
-    if (c.places.length > 0) {
-      return c.places.map(function (p) { return [p.latitude, p.longitude]; });
-    }
-    var r = c.radiusM || 0;
-    var dLat = r / 111320;
-    var dLng = r / (111320 * Math.cos(c.latitude * Math.PI / 180));
-    return [[c.latitude - dLat, c.longitude - dLng], [c.latitude + dLat, c.longitude + dLng]];
+  function highlightPins() {
+    Object.keys(pins).forEach(function (key) {
+      pins[key].classList.toggle('dim', Number(key) !== state.complexIndex);
+    });
   }
   // 시설은 종류 아이콘이 든 색 원. 누르거나(앱) 마우스를 올리면(웹) 이름·거리 말풍선이 보인다
   function placeDot(p) {
@@ -203,13 +339,18 @@ const MAP_HEAD = `<meta charset="utf-8">
   /* Leaflet은 마커를 폭 0인 상자에 넣어서, 이름표 폭을 글자 길이로 고정한다 */
   .complex-pin { position: relative; display: flex; width: max-content; align-items: center; gap: 6px;
     transform: translate(-50%, calc(-100% - 9px)); padding: 3px 12px 3px 3px; border-radius: 999px;
-    background: ${colors.textAccent}; color: ${colors.textInverse}; white-space: nowrap;
+    background: ${colors.textAccent}; color: ${colors.textInverse}; white-space: nowrap; cursor: pointer;
     border: 2px solid ${colors.surface}; box-shadow: 0 4px 12px rgba(25, 36, 77, 0.28); }
   .complex-pin::after { content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
     border: 7px solid transparent; border-bottom: 0; border-top-color: ${colors.textAccent}; }
   .complex-icon { display: flex; width: 22px; height: 22px; border-radius: 50%; background: ${colors.surface};
     align-items: center; justify-content: center; }
   .complex-icon svg { width: 15px; height: 15px; }
+  /* 고르지 않은 단지는 흰 이름표 */
+  .complex-pin.dim { background: ${colors.surface}; color: ${colors.textAccent}; border-color: ${colors.textAccent};
+    box-shadow: 0 2px 6px rgba(25, 36, 77, 0.18); }
+  .complex-pin.dim::after { border-top-color: ${colors.textAccent}; }
+  .complex-pin.dim .complex-icon { background: ${colors.bgInfo}; }
   .place-dot { position: relative; display: flex; width: 20px; height: 20px; border-radius: 50%;
     align-items: center; justify-content: center; border: 2px solid ${colors.surface}; box-sizing: border-box;
     transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22); cursor: pointer; }
@@ -236,28 +377,49 @@ ${MAP_HEAD}
 <script>${script}
   kakao.maps.load(function () {
     var map = new kakao.maps.Map(document.getElementById('map'), { center: new kakao.maps.LatLng(36.5, 127.8), level: 12 });
-    var bounds = new kakao.maps.LatLngBounds();
+    function latLngBounds(points) {
+      var bounds = new kakao.maps.LatLngBounds();
+      points.forEach(function (point) {
+        bounds.extend(new kakao.maps.LatLng(point[0], point[1]));
+      });
+      return bounds;
+    }
     complexes.forEach(function (c) {
-      var position = new kakao.maps.LatLng(c.latitude, c.longitude);
-      bounds.extend(position);
-      boundsPoints(c).forEach(function (corner) {
-        bounds.extend(new kakao.maps.LatLng(corner[0], corner[1]));
-      });
-      if (c.radiusM) {
-        new kakao.maps.Circle({ map: map, center: position, radius: c.radiusM, strokeWeight: 1,
-          strokeColor: '${colors.borderChoice}', strokeOpacity: 1, fillColor: '${colors.bgInfo}', fillOpacity: 0.4 });
-      }
-      c.places.forEach(function (p) {
-        new kakao.maps.CustomOverlay({ map: map, position: new kakao.maps.LatLng(p.latitude, p.longitude),
-          content: placeDot(p), xAnchor: 0, yAnchor: 0, clickable: true });
-      });
-      new kakao.maps.CustomOverlay({ map: map, position: position, content: complexPin(c), xAnchor: 0, yAnchor: 0, zIndex: 1 });
+      new kakao.maps.CustomOverlay({ map: map, position: new kakao.maps.LatLng(c.latitude, c.longitude),
+        content: complexPin(c), xAnchor: 0, yAnchor: 0, zIndex: 2, clickable: true });
     });
+    highlightPins();
+    var circle = null;
+    var dots = [];
+    redraw = function (moved) {
+      if (circle) {
+        circle.setMap(null);
+      }
+      dots.forEach(function (dot) { dot.setMap(null); });
+      dots = [];
+      var c = selectedComplex();
+      if (!c) {
+        return;
+      }
+      var center = new kakao.maps.LatLng(c.latitude, c.longitude);
+      circle = c.radiusM
+        ? new kakao.maps.Circle({ map: map, center: center, radius: c.radiusM, strokeWeight: 1,
+            strokeColor: '${colors.borderChoice}', strokeOpacity: 1, fillColor: '${colors.bgInfo}', fillOpacity: 0.4 })
+        : null;
+      dots = selectedPlaces().map(function (p) {
+        return new kakao.maps.CustomOverlay({ map: map, position: new kakao.maps.LatLng(p.latitude, p.longitude),
+          content: placeDot(p), xAnchor: 0, yAnchor: 0, zIndex: 1, clickable: true });
+      });
+      if (moved) {
+        map.setBounds(latLngBounds([[c.latitude, c.longitude]].concat(radiusCorners(c))), 32, 16, 16, 16);
+      }
+    };
+    redraw(false);
     // 탭이 숨겨진 채 그려지면 지도 크기가 0이라, 크기가 정해진 뒤(창 크기 변경 포함) 다시 맞춘다
     function fit() {
       map.relayout();
       if (complexes.length > 0) {
-        map.setBounds(bounds, 32, 16, 16, 16);
+        map.setBounds(latLngBounds(initialBoundsPoints()), 32, 16, 16, 16);
       }
     }
     function updateFar() {
@@ -293,25 +455,34 @@ ${MAP_HEAD}
   function htmlIcon(element) {
     return L.divIcon({ html: element, className: '', iconSize: [0, 0] });
   }
-  var bounds = [];
+  var padding = { paddingTopLeft: [16, 32], paddingBottomRight: [16, 16] };
   complexes.forEach(function (c) {
-    bounds.push([c.latitude, c.longitude]);
-    boundsPoints(c).forEach(function (corner) {
-      bounds.push(corner);
-    });
-    if (c.radiusM) {
-      L.circle([c.latitude, c.longitude], { radius: c.radiusM, color: '${colors.borderChoice}', weight: 1,
-        fillColor: '${colors.bgInfo}', fillOpacity: 0.4 }).addTo(map);
-    }
-    c.places.forEach(function (p) {
-      L.marker([p.latitude, p.longitude], { icon: htmlIcon(placeDot(p)) }).addTo(map);
-    });
     L.marker([c.latitude, c.longitude], { icon: htmlIcon(complexPin(c)), zIndexOffset: 1000 }).addTo(map);
   });
+  highlightPins();
+  var layer = L.layerGroup().addTo(map);
+  redraw = function (moved) {
+    layer.clearLayers();
+    var c = selectedComplex();
+    if (!c) {
+      return;
+    }
+    if (c.radiusM) {
+      L.circle([c.latitude, c.longitude], { radius: c.radiusM, color: '${colors.borderChoice}', weight: 1,
+        fillColor: '${colors.bgInfo}', fillOpacity: 0.4, interactive: false }).addTo(layer);
+    }
+    selectedPlaces().forEach(function (p) {
+      L.marker([p.latitude, p.longitude], { icon: htmlIcon(placeDot(p)) }).addTo(layer);
+    });
+    if (moved) {
+      map.fitBounds([[c.latitude, c.longitude]].concat(radiusCorners(c)), padding);
+    }
+  };
+  redraw(false);
   function fit() {
     map.invalidateSize();
-    if (bounds.length > 0) {
-      map.fitBounds(bounds, { paddingTopLeft: [16, 32], paddingBottomRight: [16, 16] });
+    if (complexes.length > 0) {
+      map.fitBounds(initialBoundsPoints(), padding);
     }
   }
   function updateFar() {

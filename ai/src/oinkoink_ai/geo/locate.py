@@ -3,7 +3,7 @@
 1. 검색어: 주소 + 상세주소(괄호 안 단지명은 뺀다). 못 찾으면 주소만으로 한 번 더.
 2. 도로명주소 검색으로 표준 도로명·지번을 받는다.
 3. VWorld로 도로명 → 지번 순서로 좌표를 찾는다. 표준 주소가 없으면 검색어로 찾아 본다.
-4. 좌표가 있고 카카오 키가 있으면 반경 1km 생활시설 5종을 구한다. 시설 실패는 위치를 버리지 않는다.
+4. 좌표가 있고 카카오 키가 있으면 반경 1km 생활시설 10종을 구한다. 시설 실패는 위치를 버리지 않는다.
 """
 
 from __future__ import annotations
@@ -20,11 +20,16 @@ from oinkoink_ai.geo.client import GeoClient
 
 logger = logging.getLogger(__name__)
 
-# (카카오 카테고리 그룹 코드, 화면 이름). 504 PoC와 같은 5종
+# (카카오 카테고리 그룹 코드, 화면 이름). 이 순서가 화면 칩 순서다. 505는 5종, 520에서 10종
 NEARBY_CATEGORIES = (
     ("SW8", "지하철역"),
     ("MT1", "대형마트"),
+    ("CS2", "편의점"),
+    ("CE7", "카페"),
     ("HP8", "병원"),
+    ("PM9", "약국"),
+    ("BK9", "은행"),
+    ("PO3", "공공기관"),
     ("SC4", "학교"),
     ("PS3", "어린이집·유치원"),
 )
@@ -83,7 +88,7 @@ def locate_complex(client: GeoClient | None, complex_info: ComplexInfo) -> Compl
 
 
 def list_nearby(client: GeoClient, latitude: float, longitude: float) -> dict[str, Any]:
-    """좌표 반경의 생활시설 5종 요약(DB `nearby_json` 모양)."""
+    """좌표 반경의 생활시설 요약(DB `nearby_json` 모양). 종류는 `NEARBY_CATEGORIES` 순서."""
     categories = []
     for code, label in NEARBY_CATEGORIES:
         found = client.fetch_nearby_places(
@@ -106,6 +111,15 @@ def list_nearby(client: GeoClient, latitude: float, longitude: float) -> dict[st
             }
         )
     return {"radius_m": NEARBY_RADIUS_M, "categories": categories}
+
+
+def is_nearby_current(nearby: dict[str, Any]) -> bool:
+    """저장한 주변 시설이 지금의 종류(`NEARBY_CATEGORIES`)를 모두 같은 순서로 가졌는지."""
+    categories = nearby.get("categories")
+    if not isinstance(categories, list):
+        return False
+    codes = [c.get("code") for c in categories if isinstance(c, dict)]
+    return codes == [code for code, _ in NEARBY_CATEGORIES]
 
 
 def build_search_keywords(complex_info: ComplexInfo) -> list[str]:

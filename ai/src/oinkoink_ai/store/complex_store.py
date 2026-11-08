@@ -2,13 +2,15 @@
 
 단지는 기관 API의 수집 값이라 규칙 차수와 무관하다. 같은 공고 버전·순서의 행은 다시 구할 때
 덮어쓴다. 같은 원문 주소의 좌표가 이미 있으면(다른 공고 버전이라도) 외부 API를 다시 부르지
-않고 그 값을 쓴다.
+않고 그 값을 쓴다. 주변 시설 종류가 늘면 좌표는 두고 시설만 고친다(520).
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
 
 import psycopg
 from psycopg.rows import dict_row, tuple_row
@@ -110,6 +112,51 @@ def save_notice_complexes(
                 ),
             )
     return len(complexes)
+
+
+@dataclass(frozen=True)
+class LocatedComplex:
+    """좌표를 찾은 단지 행 하나. 주변 시설만 다시 구할 때 쓴다(520)."""
+
+    notice_complex_id: int
+    latitude: float
+    longitude: float
+    nearby: dict[str, Any]
+
+
+def list_located_complexes(conn: psycopg.Connection) -> list[LocatedComplex]:
+    """좌표를 찾은(`LOCATED`) 단지 행 전부. id 순서."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT notice_complex_id, latitude, longitude, nearby_json
+            FROM notice_complex
+            WHERE locate_status = 'LOCATED'
+            ORDER BY notice_complex_id
+            """
+        )
+        return [
+            LocatedComplex(
+                row["notice_complex_id"],
+                row["latitude"],
+                row["longitude"],
+                row["nearby_json"] or {},
+            )
+            for row in cur.fetchall()
+        ]
+
+
+def update_complex_nearby(
+    conn: psycopg.Connection, notice_complex_id: int, nearby: dict[str, Any]
+) -> None:
+    """단지 행의 주변 시설만 바꾼다. 좌표·주소·`located_at`은 그대로 둔다."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE notice_complex SET nearby_json = %s WHERE notice_complex_id = %s",
+            (Jsonb(nearby), notice_complex_id),
+        )
+        if cur.rowcount != 1:
+            raise LookupError(f"단지 행 {notice_complex_id}이 없습니다")
 
 
 def list_current_notice_versions(conn: psycopg.Connection, agency: Agency) -> dict[str, str]:

@@ -24,6 +24,8 @@
 - `fill-complexes --from … --to …`: 이미 저장한 LH 공고의 단지 위치를 채운다(505). 그 기간의 LH
   목록·상세를 다시 받아 DB에 있는 게시글만 단지 목록을 꺼내고, 위치·주변 시설을 찾아 저장한다.
   배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
+- `refresh-nearby`: 이미 저장한 단지 행 중 주변 시설이 옛 종류인 행만 저장된 좌표로 시설을 다시
+  구한다(520). 카카오 로컬만 부르고 기관 API는 부르지 않아서 QA 공고 행도 고친다.
 """
 
 from __future__ import annotations
@@ -79,7 +81,7 @@ from oinkoink_ai.store.jobs import (
 from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
 from oinkoink_ai.worker.batch import BatchLimits, run_batch
-from oinkoink_ai.worker.complexes import update_notice_complexes
+from oinkoink_ai.worker.complexes import refresh_nearby, update_notice_complexes
 from oinkoink_ai.worker.llm_cache import (
     LOCAL_CACHE_PREFIX,
     SERVER_CACHE_PREFIX,
@@ -242,6 +244,13 @@ def run_fill_complexes(settings: Settings, start: date, end: date, connect: Conn
             filled += 1 if detail.complexes else 0
     logger.info("fill-complexes: 단지가 있는 공고 %d건", filled)
     return 0
+
+
+def run_refresh_nearby(settings: Settings, connect: Connect) -> int:
+    """주변 시설이 옛 종류인 단지 행을 다시 채운다(520). 실패한 행이 있으면 1."""
+    with GeoClient(settings) as geo:
+        counts = refresh_nearby(lambda: connect(settings), geo)
+    return 1 if counts["failed"] else 0
 
 
 def run_local(
@@ -450,6 +459,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     fill = commands.add_parser("fill-complexes", help="저장한 LH 공고의 단지 위치 채우기(505)")
     fill.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
     fill.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
+    commands.add_parser(
+        "refresh-nearby", help="저장한 단지의 주변 시설을 지금 종류로 다시 구하기(520)"
+    )
     args = parser.parse_args(argv)
     if args.command == "run-local" and args.live and args.replay is None:
         parser.error("--live는 --replay와 함께 쓴다")
@@ -473,6 +485,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     if args.command == "fill-complexes":
         return run_fill_complexes(settings, args.start, args.end, open_connection)
+    if args.command == "refresh-nearby":
+        return run_refresh_nearby(settings, open_connection)
     if args.command == "run-local":
         return run_local(
             args.manifest,

@@ -1,8 +1,12 @@
 """공고 단지 위치 채우기(505). 배치가 공고를 저장한 뒤, `fill-complexes`가 이미 저장한 공고에
 부른다.
 
-단지마다 같은 원문 주소의 위치가 DB에 있으면 그 값을 쓰고, 없을 때만 외부 API를 부른다. 외부 API
-오류는 단지 행의 상태(FAILED)로 남고 올리지 않는다. 규칙 저장과는 따로 커밋한다.
+단지마다 같은 원문 주소의 위치가 DB에 있으면 그 값을 쓰고, 없을 때만 외부 API를 부른다. 다시 쓰는
+위치의 주변 시설이 옛 종류면 시설만 다시 구한다(520). 외부 API 오류는 단지 행의 상태(FAILED)로
+남고 올리지 않는다. 규칙 저장과는 따로 커밋한다.
+
+`refresh_nearby`(`refresh-nearby`)는 이미 저장한 단지 행의 주변 시설을 저장된 좌표로 다시
+구한다(520).
 """
 
 from __future__ import annotations
@@ -11,13 +15,20 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
+from dataclasses import replace
 
 import psycopg
 
 from oinkoink_ai.collect.models import ComplexInfo
+from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.geo.client import GeoClient
-from oinkoink_ai.geo.locate import locate_complex
-from oinkoink_ai.store.complex_store import find_complex_location, save_notice_complexes
+from oinkoink_ai.geo.locate import ComplexLocation, is_nearby_current, list_nearby, locate_complex
+from oinkoink_ai.store.complex_store import (
+    find_complex_location,
+    list_located_complexes,
+    save_notice_complexes,
+    update_complex_nearby,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +51,7 @@ def update_notice_complexes(
     for info, known in zip(complexes, cached, strict=True):
         if known is not None:
             counts["reused"] += 1
-            locations.append(known)
+            locations.append(_with_current_nearby(geo, known, counts))
         else:
             locations.append(locate_complex(geo, info))
     with connect() as conn:
@@ -48,3 +59,47 @@ def update_notice_complexes(
     counts.update(str(location.status).lower() for location in locations)
     logger.info("%s 단지 %d곳: %s", notice_version_id, len(complexes), dict(counts))
     return counts
+
+
+def refresh_nearby(connect: OpenConnection, geo: GeoClient) -> Counter[str]:
+    """주변 시설이 옛 종류인 단지 행만 저장된 좌표로 시설을 다시 구한다. 좌표는 부르지 않는다.
+
+    행마다 따로 저장해서 중간에 실패해도 고친 행은 남는다. 결과는 `refreshed`·`current`(이미 지금
+    종류)·`failed` 개수다.
+    """
+    if not geo.has_nearby:
+        raise ValueError("카카오 키(KAKAO_REST_API_KEY)가 없어 주변 시설을 구할 수 없습니다")
+    counts: Counter[str] = Counter()
+    with connect() as conn:
+        rows = list_located_complexes(conn)
+    for row in rows:
+        if is_nearby_current(row.nearby):
+            counts["current"] += 1
+            continue
+        try:
+            nearby = list_nearby(geo, row.latitude, row.longitude)
+        except ExternalServiceError as error:
+            logger.warning("주변 시설 다시 구하기 실패 단지 %d: %s", row.notice_complex_id, error)
+            counts["failed"] += 1
+            continue
+        with connect() as conn:
+            update_complex_nearby(conn, row.notice_complex_id, nearby)
+        counts["refreshed"] += 1
+    logger.info("refresh-nearby 단지 %d곳: %s", len(rows), dict(counts))
+    return counts
+
+
+def _with_current_nearby(
+    geo: GeoClient | None, known: ComplexLocation, counts: Counter[str]
+) -> ComplexLocation:
+    """다시 쓰는 위치의 시설이 옛 종류면 좌표로 시설만 다시 구한다. 못 구하면 옛 시설 그대로."""
+    if geo is None or not geo.has_nearby or is_nearby_current(known.nearby):
+        return known
+    assert known.latitude is not None and known.longitude is not None
+    try:
+        nearby = list_nearby(geo, known.latitude, known.longitude)
+    except ExternalServiceError as error:
+        logger.warning("주변 시설 다시 구하기 실패: %s", error)
+        return known
+    counts["nearby_refreshed"] += 1
+    return replace(known, nearby=nearby)

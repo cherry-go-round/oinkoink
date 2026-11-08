@@ -1,0 +1,127 @@
+"""단지 위치 재사용 때 시설 다시 구하기와 `refresh_nearby`(520).
+
+DB 대신 가짜 연결과 저장 함수를 쓴다.
+"""
+
+from collections import Counter
+from contextlib import contextmanager
+from typing import Any
+
+import pytest
+
+from oinkoink_ai.collect.models import ComplexInfo
+from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.geo.client import NearbyCategory, NearbyPlace
+from oinkoink_ai.geo.locate import NEARBY_CATEGORIES, ComplexLocation, LocateStatus
+from oinkoink_ai.store.complex_store import LocatedComplex
+from oinkoink_ai.worker import complexes
+
+GURI = ComplexInfo("구리갈매 S1", "경기도 구리시 갈매동", "갈매중앙로25", "481", "")
+OLD_NEARBY = {"radius_m": 1000, "categories": [{"code": "SW8", "label": "지하철역", "count": 0}]}
+CURRENT_NEARBY = {
+    "radius_m": 1000,
+    "categories": [{"code": code, "label": label, "count": 0} for code, label in NEARBY_CATEGORIES],
+}
+
+
+class FakeGeo:
+    def __init__(self, *, nearby: bool = True, fail_at: float | None = None):
+        self.has_nearby = nearby
+        self.fail_at = fail_at
+        self.calls: list[tuple[float, str]] = []
+
+    def fetch_nearby_places(self, latitude, longitude, category, radius_m, size):
+        self.calls.append((latitude, category))
+        if latitude == self.fail_at:
+            raise ExternalServiceError("kakao", "카카오 오류", status_code=500, retryable=True)
+        return NearbyCategory(1, [NearbyPlace(f"{category} 시설", 100, latitude, longitude)])
+
+
+@contextmanager
+def _fake_connect():
+    yield object()
+
+
+def _patch_store(monkeypatch: pytest.MonkeyPatch, **values: Any) -> dict[str, list[Any]]:
+    saved: dict[str, list[Any]] = {"locations": [], "updates": []}
+    monkeypatch.setattr(complexes, "find_complex_location", lambda conn, a, d: values.get("known"))
+    monkeypatch.setattr(
+        complexes,
+        "save_notice_complexes",
+        lambda conn, version, infos, locations: saved["locations"].extend(locations),
+    )
+    monkeypatch.setattr(complexes, "list_located_complexes", lambda conn: values.get("rows", []))
+    monkeypatch.setattr(
+        complexes,
+        "update_complex_nearby",
+        lambda conn, row_id, nearby: saved["updates"].append((row_id, nearby)),
+    )
+    return saved
+
+
+def _codes(nearby: dict[str, Any]) -> list[str]:
+    return [c["code"] for c in nearby["categories"]]
+
+
+def test_reused_location_with_old_nearby_refreshes_only_nearby(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    known = ComplexLocation(LocateStatus.LOCATED, "도로명", "지번", 37.6, 127.1, OLD_NEARBY)
+    saved = _patch_store(monkeypatch, known=known)
+    geo = FakeGeo()
+
+    counts = complexes.update_notice_complexes(_fake_connect, geo, "NV-1", [GURI])
+
+    (location,) = saved["locations"]
+    assert (location.latitude, location.road_address) == (37.6, "도로명")
+    assert _codes(location.nearby) == [code for code, _ in NEARBY_CATEGORIES]
+    assert counts["reused"] == 1 and counts["nearby_refreshed"] == 1
+    assert len(geo.calls) == len(NEARBY_CATEGORIES)
+
+
+def test_reused_location_keeps_nearby_when_current_or_no_kakao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    current = ComplexLocation(LocateStatus.LOCATED, "", "", 37.6, 127.1, CURRENT_NEARBY)
+    saved = _patch_store(monkeypatch, known=current)
+    geo = FakeGeo()
+    complexes.update_notice_complexes(_fake_connect, geo, "NV-1", [GURI])
+    assert saved["locations"] == [current] and geo.calls == []
+
+    old = ComplexLocation(LocateStatus.LOCATED, "", "", 37.6, 127.1, OLD_NEARBY)
+    saved = _patch_store(monkeypatch, known=old)
+    complexes.update_notice_complexes(_fake_connect, FakeGeo(nearby=False), "NV-1", [GURI])
+    assert saved["locations"] == [old]
+
+
+def test_reused_location_keeps_old_nearby_on_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    old = ComplexLocation(LocateStatus.LOCATED, "", "", 37.6, 127.1, OLD_NEARBY)
+    saved = _patch_store(monkeypatch, known=old)
+
+    complexes.update_notice_complexes(_fake_connect, FakeGeo(fail_at=37.6), "NV-1", [GURI])
+
+    assert saved["locations"] == [old]
+
+
+def test_refresh_nearby_updates_only_old_rows_and_skips_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = [
+        LocatedComplex(1, 37.1, 127.0, OLD_NEARBY),
+        LocatedComplex(2, 37.2, 127.0, CURRENT_NEARBY),
+        LocatedComplex(3, 37.3, 127.0, OLD_NEARBY),
+        LocatedComplex(4, 37.4, 127.0, {}),
+    ]
+    saved = _patch_store(monkeypatch, rows=rows)
+
+    counts = complexes.refresh_nearby(_fake_connect, FakeGeo(fail_at=37.3))
+
+    assert counts == Counter({"refreshed": 2, "current": 1, "failed": 1})
+    assert [row_id for row_id, _ in saved["updates"]] == [1, 4]
+    assert _codes(saved["updates"][0][1]) == [code for code, _ in NEARBY_CATEGORIES]
+
+
+def test_refresh_nearby_needs_kakao_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_store(monkeypatch)
+    with pytest.raises(ValueError, match="KAKAO_REST_API_KEY"):
+        complexes.refresh_nearby(_fake_connect, FakeGeo(nearby=False))
