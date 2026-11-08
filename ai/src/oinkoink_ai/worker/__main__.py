@@ -84,7 +84,11 @@ from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
 from oinkoink_ai.worker.batch import BatchLimits, run_batch
 from oinkoink_ai.worker.complexes import refresh_nearby, update_notice_complexes
-from oinkoink_ai.worker.convert_pdf import backfill_converted_pdfs, convert_to_pdf
+from oinkoink_ai.worker.convert_pdf import (
+    backfill_converted_pdfs,
+    build_pdf_converter,
+    convert_to_pdf,
+)
 from oinkoink_ai.worker.llm_batch import BatchFiller, DirectLLM
 from oinkoink_ai.worker.llm_cache import (
     LOCAL_CACHE_PREFIX,
@@ -200,7 +204,7 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
             credit_base=settings.gms_notice_credit_base,
             credit_per_page=settings.gms_notice_credit_per_page,
             max_attempts=settings.gms_retry_attempts,
-            convert_pdf=convert_to_pdf,
+            convert_pdf=build_pdf_converter(store),
         )
         run_batch(
             job,

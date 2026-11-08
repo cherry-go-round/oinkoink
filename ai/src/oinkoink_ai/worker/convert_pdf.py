@@ -3,6 +3,10 @@
 앱 원문 뷰어는 PDF만 연다. LibreOffice 헤드리스와 HWP·HWPX 읽기 확장(H2Orestart)으로 바꿔
 `converted/{원본 content_hash}.pdf`에 한 번만 둔다. 문서 행은 원본 그대로이고 계약 칸
 `converted_s3_key`에 그 키를 남긴다(BE A9·A10이 읽는다). 바꾸지 못하면 칸을 비우고 처리를 계속한다.
+
+파이프라인에는 진짜 저장소를 쥔 변환 함수(`build_pdf_converter`)를 넘긴다. Claude API 배치의 회차
+모으기는 쓰기를 버리는 저장소로 돌고, LibreOffice PDF는 바꿀 때마다 바이트가 달라서, 저장하지 않으면
+회차마다 다시 바꾸고 Upstage 파싱도 다시 부른다(531).
 """
 
 from __future__ import annotations
@@ -33,6 +37,8 @@ logger = logging.getLogger(__name__)
 
 # (원본 바이트, 확장자) → PDF 바이트. 바꾸지 못하면 None
 type ConvertFn = Callable[[bytes, str], bytes | None]
+# (문서, 원본 바이트) → 저장해 둔 보기용 PDF. HWP·HWPX가 아니거나 바꾸지 못하면 None
+type PdfConverter = Callable[[Document, bytes], bytes | None]
 
 CONVERTED_FORMATS = frozenset({FileFormat.HWP, FileFormat.HWPX})
 _SOFFICE = "soffice"
@@ -58,11 +64,13 @@ def convert_to_pdf(content: bytes, extension: str) -> bytes | None:
         ]
         try:
             # soffice는 자식 프로세스를 띄우므로 시간이 넘으면 묶음째 끈다
+            # 앱 사용자에게는 홈이 없다. 임시 폴더를 홈으로 줘 dconf·글꼴 캐시 경고를 없앤다(531)
             process = subprocess.Popen(
                 command,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
+                env={**os.environ, "HOME": str(folder)},
             )
         except FileNotFoundError:
             logger.warning("PDF 변환 도구(soffice)가 없어 바꾸지 않는다")
@@ -99,6 +107,15 @@ def ensure_converted_pdf(
     return pdf
 
 
+def build_pdf_converter(store: ObjectStore, convert: ConvertFn = convert_to_pdf) -> PdfConverter:
+    """진짜 저장소를 쥔 변환 함수. 파이프라인 저장소가 쓰기를 버려도 PDF는 한 번 저장된다(531)."""
+
+    def converter(document: Document, content: bytes) -> bytes | None:
+        return ensure_converted_pdf(document, content, store, convert)
+
+    return converter
+
+
 def find_converted_key(document: Document) -> str | None:
     """바꿀 형식이면 보기용 PDF 키, 아니면 None."""
     if document.file_format not in CONVERTED_FORMATS or document.content_hash is None:
@@ -111,9 +128,9 @@ def with_converted_key(document: Document) -> Document:
 
 
 def attach_converted_pdfs(
-    documents: list[Document], store: ObjectStore, convert: ConvertFn
+    documents: list[Document], store: ObjectStore, converter: PdfConverter
 ) -> list[Document]:
-    """파싱하지 않는 첨부(양식·Q&A 등). 받아 둔 원본을 S3에서 읽어 바꾸고 키를 채운다."""
+    """파싱하지 않는 첨부(양식·Q&A 등). 받아 둔 원본을 `store`에서 읽어 바꾸고 키를 채운다."""
     attached = []
     for document in documents:
         if document.file_format in CONVERTED_FORMATS and document.s3_key is not None:
@@ -122,7 +139,7 @@ def attach_converted_pdfs(
             except ObjectNotFoundError:
                 logger.warning("%s 원본이 저장소에 없어 바꾸지 않는다", document.document_id)
                 content = None
-            if content is not None and ensure_converted_pdf(document, content, store, convert):
+            if content is not None and converter(document, content) is not None:
                 document = with_converted_key(document)
         attached.append(document)
     return attached

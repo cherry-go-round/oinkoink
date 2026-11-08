@@ -32,6 +32,7 @@ from oinkoink_ai.schema.codes import (
 from oinkoink_ai.schema.models import Document
 from oinkoink_ai.store.object_store import MemoryObjectStore
 from oinkoink_ai.worker import pipeline
+from oinkoink_ai.worker.convert_pdf import build_pdf_converter
 from oinkoink_ai.worker.llm_cache import SERVER_CACHE_PREFIX, CachedLLM
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
@@ -822,7 +823,9 @@ def test_hwpx_is_parsed_from_converted_pdf_and_keeps_its_row() -> None:
 
     store = MemoryObjectStore()
     source = _source(extra_documents=[_form_document(store)])
-    run = run_notice(source, _deps(parse=parse, store=store, convert_pdf=_convert))
+    run = run_notice(
+        source, _deps(parse=parse, store=store, convert_pdf=build_pdf_converter(store, _convert))
+    )
 
     documents = {d.document_kind: d for d in run.result.document}
     qna_hash = hashlib.sha256(b"qna-hwpx").hexdigest()
@@ -843,9 +846,39 @@ def test_failed_conversion_parses_the_original() -> None:
         seen.append((document.file_format, content))
         return _parse(document, content)
 
-    run = run_notice(_source(), _deps(parse=parse, convert_pdf=lambda content, extension: None))
+    store = MemoryObjectStore()
+    failing = build_pdf_converter(store, lambda content, extension: None)
+    run = run_notice(_source(), _deps(parse=parse, store=store, convert_pdf=failing))
 
     qna = next(d for d in run.result.document if d.document_kind == DocumentKind.QNA)
     assert (FileFormat.HWPX, b"qna-hwpx") in seen
     assert qna.converted_s3_key is None
     assert run.status == RunStatus.SAVED
+
+
+def test_collecting_rounds_save_the_pdf_once_to_the_real_store() -> None:
+    """Claude API 배치의 회차 모으기는 쓰기를 버리는 저장소로 돈다. 바꾼 PDF는 바이트가 매번
+    달라서, 진짜 저장소에 남기지 않으면 회차마다 다시 바꾸고 파싱도 다시 부른다(531)."""
+    calls = []
+    parsed_pdfs = []
+
+    def convert(content: bytes, extension: str) -> bytes | None:
+        calls.append(content)
+        return b"%PDF-qna-" + str(len(calls)).encode()  # 부를 때마다 다른 바이트
+
+    def parse(document, content):
+        if document.file_format == FileFormat.PDF and content.startswith(b"%PDF-qna"):
+            parsed_pdfs.append(content)
+            return _parse(document, b"qna-hwpx")
+        return _parse(document, content)
+
+    store = MemoryObjectStore()
+    converter = build_pdf_converter(store, convert)
+    collecting = _deps(parse=parse, store=pipeline._ReadOnlyStore(store), convert_pdf=converter)
+    final = _deps(parse=parse, store=store, convert_pdf=converter)
+
+    for deps in (collecting, collecting, final):
+        run_notice(_source(), deps)
+
+    assert calls == [b"qna-hwpx"]
+    assert parsed_pdfs == [b"%PDF-qna-1"] * 3
