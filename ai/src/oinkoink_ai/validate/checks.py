@@ -133,6 +133,8 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
             *validate_period_direction(converted),
             *validate_disqualification_mix(converted),
             *validate_sigungu_values(converted),
+            *validate_birth_date_compare(converted),
+            *validate_member_branch_size(converted),
         ]
 
     return validate
@@ -396,6 +398,73 @@ def validate_sigungu_values(converted: ConvertedBundle) -> list[ObjectFailure]:
             key = converted.keys.get(rule.rule_id, rule.rule_id)
             failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
     return failures
+
+
+def validate_birth_date_compare(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """신청자 생년월일을 날짜 상수와 한쪽으로 비교한 규칙(524 김제 B01 `날짜 <= birth_date`).
+
+    「1966.09.07. 이전 출생」(60세 이상)을 이후 출생으로 뒤집어 쓰기 쉽다. 나이는 date_diff로
+    쓰게 재추출한다. 세대원 생년월일(출생자녀 「2023.3.28 이후 출생」 등)은 날짜 비교가 맞아 뺀다.
+    재추출 뒤에도 남으면 UNRESOLVED가 되어 엔진이 「지원 가능」을 내지 않는다.
+    """
+    detail = (
+        "신청자 나이 요건은 생년월일을 날짜와 비교하지 않고 "
+        "date_diff(birth_date → 기준일, years)로 쓴다. 「1966.09.07. 이전 출생」 → 만 60세 이상"
+    )
+    failures = []
+    for rule in converted.rules:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        if any(_compares_birth_date(node) for node in _iter_nodes(condition)):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def validate_member_branch_size(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """세대원 갈래(`is_household_head == false`)가 기준표를 세대 가구원수로 찾는 규칙(524 정선 B10·
+    SH B20). 「신청자가 세대원인 경우 신청자 본인 기준」이면 가구원수는 1이다. 세대 인원으로
+    찾으면 같은 등본 부모 수만큼 기준이 올라가거나 표에 없는 칸이 되어 판정 불가가 된다.
+    """
+    detail = (
+        "세대원 갈래(is_household_head == false)는 본인 기준이라 기준표 가구원수 키를 "
+        '{"const": 1}로 쓴다. 세대범위 household_size를 쓰지 않는다'
+    )
+    failures = []
+    for rule in converted.rules:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        if any(_is_member_branch_with_size(node) for node in _iter_nodes(condition)):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def _is_member_branch_with_size(node: dict[str, Any]) -> bool:
+    """`all` 안에 `is_household_head == false`와 `derived household_size`가 함께 있는지."""
+    parts = node.get("all")
+    if not isinstance(parts, list):
+        return False
+    member_branch = any(
+        isinstance(p, dict)
+        and p.get("cmp") == "=="
+        and (p.get("left") or {}).get("user") == "is_household_head"
+        and (p.get("right") or {}).get("const") is False
+        for p in parts
+    )
+    return member_branch and any(n.get("derived") == "household_size" for n in _iter_nodes(parts))
+
+
+def _compares_birth_date(node: dict[str, Any]) -> bool:
+    """`cmp`가 신청자 birth_date를 날짜 상수와 한쪽으로 비교하는지. 「1986.10.03.~2007.10.02. 출생」
+    같은 `between`은 양 끝이 원문 그대로라 방향을 틀릴 수 없어 뺀다(제주 B04)."""
+    if not node.get("cmp"):
+        return False
+    operands = [node.get("left"), node.get("right")]
+    has_birth = any(isinstance(o, dict) and o.get("user") == "birth_date" for o in operands)
+    has_date = any(
+        isinstance(o, dict) and isinstance(o.get("const"), str) and is_iso_date(o["const"])
+        for o in operands
+    )
+    return has_birth and has_date
 
 
 def _has_bare_sido_value(node: dict[str, Any]) -> bool:

@@ -28,7 +28,7 @@ report.rules  # validation_status·failure_reasons·certainty가 붙은 규칙(�
 
 - 실패 사유 코드는 5개다: SCHEMA_INVALID · NO_EVIDENCE · REF_UNRESOLVED · UNSUPPORTED · EXTERNAL_DEPENDENCY. 조항 충돌(CLAUSE_CONFLICT)은 판정 결과 사유라 검증 실패가 아니다(결정 63). NOT_COVERED·OUT_OF_SCOPE·UNKNOWN_COLUMN은 재추출 지시에만 쓰고 객체에는 남기지 않는다.
 - 규칙 단위 격리: 실패한 규칙만 UNRESOLVED, 나머지는 PASSED.
-- 칸 이름 검사와 선택지 밖 값 검사는 변환(extract)이 한다. 문제가 그것뿐이면 미등록으로 바꾸고, 재추출 지시에 실패로 넣는다. 결격 칸과 다른 칸이 한 규칙에 섞이면 `checks.py`가 재추출하게 한다(S15P31A303-415). 시·군·구 칸을 시·도 이름만으로 비교해도 재추출한다(501).
+- 칸 이름 검사와 선택지 밖 값 검사는 변환(extract)이 한다. 문제가 그것뿐이면 미등록으로 바꾸고, 재추출 지시에 실패로 넣는다. 결격 칸과 다른 칸이 한 규칙에 섞이면 `checks.py`가 재추출하게 한다(S15P31A303-415). 시·군·구 칸을 시·도 이름만으로 비교해도 재추출한다(501). 신청자 생년월일을 날짜 상수와 한쪽으로 비교(`cmp`)하면 재추출한다. 나이는 date_diff로 쓴다. 양 끝이 다 적힌 출생일 범위(`between`)와 세대원 생년월일은 뺀다(524). 세대원 갈래(`is_household_head == false`)가 기준표를 세대 가구원수(`derived household_size`)로 찾아도 재추출한다. 본인 기준이라 가구원수는 1이다(524).
 - UNSUPPORTED 규칙(빠뜨림·출력 없음): condition = 항상 참(`{"cmp": "==", "left": {"const": true}, "right": {"const": true}}`), effect OTHER, UNRESOLVED(UNSUPPORTED), NEEDS_REVIEW, natural_key `UNSUPPORTED|{조항 id}`. 엔진은 이 조건을 NEEDS_REVIEW로 내려 '지원 가능'을 막는다. LLM이 unextracted에 이유를 적은 조항은 만들지 않는다.
 
 ## 두지 않는 것
