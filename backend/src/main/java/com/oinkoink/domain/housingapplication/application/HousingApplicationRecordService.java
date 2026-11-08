@@ -16,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationAnswers.Answer;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter.LinkedRecord;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter.LinkedUpdate;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter.ManualRecord;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter.StoredRecord;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.PriorityCategoryOption;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormService.FormChoices;
 import com.oinkoink.domain.housingapplication.application.LinkedApplicationRequest.Answers;
@@ -26,6 +28,7 @@ import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordExc
 import com.oinkoink.domain.housingapplication.domain.RecordAnswer;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.domain.TerminationReason;
+import com.oinkoink.domain.member.application.MemberInputVersionService;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
@@ -33,8 +36,9 @@ import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.TrackKe
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
- * 신청 기록 등록(명세 B10 공고 연결·B11 직접 입력, -310). 판정을 실행하지 않고 회원 입력 버전도 올리지 않는다. 기록은 등록
- * 당시 값으로 남고 프로필이 바뀌어도 고치지 않는다. 같은 공고의 기록을 여러 건 허용하고 A6 내 신청 구분은 바꾸지 않는다.
+ * 신청 기록 등록(명세 B10 공고 연결·B11 직접 입력, -310)·입력 내용 수정(B12·B13)·앱 기록 삭제(B7, -242). 판정을 실행하지
+ * 않는다. 회원 입력 버전은 판정 입력인 종료 목록 기록이 바뀔 때만 올린다. 기록은 등록 당시 값으로 남고 프로필이 바뀌어도 고치지
+ * 않는다. 같은 공고의 기록을 여러 건 허용하고 A6 내 신청 구분은 바꾸지 않는다. 상태는 여기서 바꾸지 않는다(B4).
  */
 @Service
 public class HousingApplicationRecordService {
@@ -47,13 +51,16 @@ public class HousingApplicationRecordService {
     private final HousingApplicationFormService formService;
     private final NoticeTrackQueryRepository noticeTrackQuery;
     private final ApplicationRecordWriter writer;
+    private final MemberInputVersionService inputVersionService;
     private final Clock clock;
 
     HousingApplicationRecordService(HousingApplicationFormService formService,
-        NoticeTrackQueryRepository noticeTrackQuery, ApplicationRecordWriter writer, Clock clock) {
+        NoticeTrackQueryRepository noticeTrackQuery, ApplicationRecordWriter writer,
+        MemberInputVersionService inputVersionService, Clock clock) {
         this.formService = formService;
         this.noticeTrackQuery = noticeTrackQuery;
         this.writer = writer;
+        this.inputVersionService = inputVersionService;
         this.clock = clock;
     }
 
@@ -68,8 +75,110 @@ public class HousingApplicationRecordService {
     @Transactional
     public ApplicationCreatedResponse createLinked(long memberId, LinkedApplicationRequest request) {
         String noticeId = request.noticeId();
+        LinkedAnswers linked = resolveAnswers(noticeId, request.answers());
+        NoticeVersion version = linked.version();
+
+        TerminationReason reason = request.terminationReason();
+        OffsetDateTime createdAt = OffsetDateTime.now(clock);
+        long id = writer.createLinked(new LinkedRecord(memberId, version.noticeId(), version.noticeVersionId(),
+            version.ruleRevision(), linked.applyTrackId(), linked.answers(), request.status().name(),
+            reason != null, name(reason), createdAt));
+        increaseInputVersionIfClosed(memberId, reason != null);
+        return new ApplicationCreatedResponse(Long.toString(id), LINKED, noticeId, linked.trackId(),
+            linked.answers(), null, request.status().name(), reason != null, name(reason), createdAt);
+    }
+
+    /**
+     * 공고명·공급기관·링크는 앞뒤 공백을 지운다. 빈 공급기관·링크는 null로 저장한다.
+     *
+     * @throws InvalidApplicationRecordException 빈 공고명이거나 http·https 링크가 아님
+     */
+    @Transactional
+    public ApplicationCreatedResponse createManual(long memberId, ManualApplicationRequest request) {
+        ManualNotice notice = toManualNotice(request.name(), request.agency(), request.url());
+
+        TerminationReason reason = request.terminationReason();
+        OffsetDateTime createdAt = OffsetDateTime.now(clock);
+        long id = writer.createManual(new ManualRecord(memberId, notice.name(), notice.agency(), notice.url(),
+            request.status().name(), reason != null, name(reason), createdAt));
+        increaseInputVersionIfClosed(memberId, reason != null);
+        return new ApplicationCreatedResponse(Long.toString(id), MANUAL, null, null, null, notice,
+            request.status().name(), reason != null, name(reason), createdAt);
+    }
+
+    /**
+     * 공고 연결 기록의 칸별 답을 통째로 바꾼다(B12). 검사는 등록(B10)과 같고 공고 현재 버전의 선택지로 한다. 기록도 공고
+     * 현재 버전·규칙 차수를 가리키게 바꾼다. 상태와 공고는 바꾸지 않는다. 저장한 값과 같으면 아무것도 바꾸지 않는다.
+     *
+     * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
+     * @throws InvalidApplicationRecordException 직접 입력 기록이거나 입력 상태와 값이 맞지 않음
+     * @throws ApplicationOptionNotAvailableException 고른 값이 공고 현재 버전의 선택지에 없음
+     */
+    @Transactional
+    public void replaceAnswers(long memberId, String applicationId, ApplicationAnswersRequest request) {
+        StoredRecord stored = getRecord(memberId, applicationId);
+        String noticeId = stored.noticeId();
+        if (noticeId == null) {
+            throw new InvalidApplicationRecordException("직접 입력 기록은 공고명·공급기관·링크로 고칩니다.");
+        }
+        LinkedAnswers linked = resolveAnswers(noticeId, request.answers());
+        NoticeVersion version = linked.version();
+        boolean unchanged = linked.answers().equals(stored.answers())
+            && Objects.equals(version.noticeVersionId(), stored.noticeVersionId())
+            && Objects.equals(version.ruleRevision(), stored.ruleRevision())
+            && Objects.equals(linked.applyTrackId(), stored.applyTrackId());
+        if (unchanged) {
+            return;
+        }
+        writer.updateLinked(stored.applicationId(), new LinkedUpdate(version.noticeVersionId(),
+            version.ruleRevision(), linked.applyTrackId(), linked.answers()));
+        increaseInputVersionIfClosed(memberId, stored.completed());
+    }
+
+    /**
+     * 직접 입력 기록의 공고명·공급기관·링크를 통째로 바꾼다(B13). 검사는 등록(B11)과 같다. 저장한 값과 같으면 아무것도 바꾸지
+     * 않는다.
+     *
+     * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
+     * @throws InvalidApplicationRecordException 공고 연결 기록, 빈 공고명, http·https가 아닌 링크
+     */
+    @Transactional
+    public void replaceManualNotice(long memberId, String applicationId, ManualNoticeRequest request) {
+        StoredRecord stored = getRecord(memberId, applicationId);
+        if (stored.manualNotice() == null) {
+            throw new InvalidApplicationRecordException("공고 연결 기록은 신청 항목으로 고칩니다.");
+        }
+        ManualNotice notice = toManualNotice(request.name(), request.agency(), request.url());
+        if (notice.equals(stored.manualNotice())) {
+            return;
+        }
+        writer.updateManual(stored.applicationId(), notice);
+        increaseInputVersionIfClosed(memberId, stored.completed());
+    }
+
+    /**
+     * 종료 목록 기록을 지운다(B7). 앱 기록만 지우며 「신청한 적 없음」으로 해석하지 않는다. 이력 인지 값이나 다른 기록은 바꾸지
+     * 않는다.
+     *
+     * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
+     * @throws ApplicationNotClosedException 진행 중 기록
+     */
+    @Transactional
+    public void deleteApplication(long memberId, String applicationId) {
+        StoredRecord stored = getRecord(memberId, applicationId);
+        if (!stored.completed()) {
+            throw new ApplicationNotClosedException(applicationId);
+        }
+        writer.delete(stored.applicationId());
+        inputVersionService.increaseInputVersion(memberId);
+    }
+
+    /**
+     * 칸별 답을 공고 현재 버전의 B9 선택지로 검사하고 저장할 값을 정한다(B10·B12).
+     */
+    private LinkedAnswers resolveAnswers(String noticeId, @Nullable Answers requested) {
         FormChoices choices = formService.findChoices(noticeId);
-        Answers answers = Objects.requireNonNullElse(request.answers(), NO_ANSWERS);
+        Answers answers = Objects.requireNonNullElse(requested, NO_ANSWERS);
         RecordAnswer applicantType = toAnswer(answers.applicantType());
         RecordAnswer supplyClass = toAnswer(answers.supplyClass());
         RecordAnswer priority = toAnswer(answers.priorityCategory());
@@ -82,40 +191,38 @@ public class HousingApplicationRecordService {
         Long applyTrackId = track == null ? null : findApplyTrackId(noticeId, version, track);
         ApplicationAnswers stored = new ApplicationAnswers(toStored(applicantType), toStored(supplyClass),
             toStored(priority, priorityChoice));
+        return new LinkedAnswers(version, track == null ? null : track.trackId(), applyTrackId, stored);
+    }
 
-        TerminationReason reason = request.terminationReason();
-        OffsetDateTime createdAt = OffsetDateTime.now(clock);
-        long id = writer.createLinked(new LinkedRecord(memberId, version.noticeId(), version.noticeVersionId(),
-            version.ruleRevision(), applyTrackId, stored, request.status().name(), reason != null, name(reason),
-            createdAt));
-        return new ApplicationCreatedResponse(Long.toString(id), LINKED, noticeId,
-            track == null ? null : track.trackId(), stored, null, request.status().name(), reason != null,
-            name(reason), createdAt);
+    /** 숫자가 아닌 id도 없는 기록으로 답한다(B3과 같음) */
+    private StoredRecord getRecord(long memberId, String applicationId) {
+        if (!applicationId.matches("[0-9]{1,18}")) {
+            throw new ApplicationNotFoundException(applicationId);
+        }
+        return writer.findRecord(memberId, Long.parseLong(applicationId))
+            .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 
     /**
-     * 공고명·공급기관·링크는 앞뒤 공백을 지운다. 빈 공급기관·링크는 null로 저장한다.
-     *
-     * @throws InvalidApplicationRecordException 빈 공고명이거나 http·https 링크가 아님
+     * 종료 목록 기록은 판정 요청의 과거 신청 기록(history.records)이 되므로 바뀌면 회원 입력 버전을 올린다. 진행 중 기록은
+     * 판정 입력이 아니라 올리지 않는다.
      */
-    @Transactional
-    public ApplicationCreatedResponse createManual(long memberId, ManualApplicationRequest request) {
-        String name = request.name().strip();
+    private void increaseInputVersionIfClosed(long memberId, boolean closed) {
+        if (closed) {
+            inputVersionService.increaseInputVersion(memberId);
+        }
+    }
+
+    private static ManualNotice toManualNotice(String rawName, @Nullable String rawAgency, @Nullable String rawUrl) {
+        String name = rawName.strip();
         if (name.isEmpty()) {
             throw new InvalidApplicationRecordException("공고명이 비었습니다.");
         }
-        String agency = blankToNull(request.agency());
-        String url = blankToNull(request.url());
+        String url = blankToNull(rawUrl);
         if (url != null && !isWebUrl(url)) {
             throw new InvalidApplicationRecordException("공고 링크는 http·https 주소여야 합니다.");
         }
-
-        TerminationReason reason = request.terminationReason();
-        OffsetDateTime createdAt = OffsetDateTime.now(clock);
-        long id = writer.createManual(new ManualRecord(memberId, name, agency, url, request.status().name(),
-            reason != null, name(reason), createdAt));
-        return new ApplicationCreatedResponse(Long.toString(id), MANUAL, null, null, null,
-            new ManualNotice(name, agency, url), request.status().name(), reason != null, name(reason), createdAt);
+        return new ManualNotice(name, blankToNull(rawAgency), url);
     }
 
     private static RecordAnswer toAnswer(@Nullable FieldAnswer answer) {
@@ -224,5 +331,15 @@ public class HousingApplicationRecordService {
 
     /** 고른 선정순위 선택지와 그 선택지의 신청 구분 */
     private record PriorityChoice(PriorityCategoryOption option, NoticeTrack track) {
+    }
+
+    /**
+     * 검사를 마친 칸별 답과 저장할 공고 버전·신청 구분.
+     *
+     * @param trackId 정한 신청 구분의 서비스 id. 정하지 못했으면 null
+     * @param applyTrackId 같은 신청 구분의 내부 id
+     */
+    private record LinkedAnswers(NoticeVersion version, @Nullable String trackId, @Nullable Long applyTrackId,
+        ApplicationAnswers answers) {
     }
 }

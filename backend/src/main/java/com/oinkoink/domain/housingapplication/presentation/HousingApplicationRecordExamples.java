@@ -1,7 +1,7 @@
 package com.oinkoink.domain.housingapplication.presentation;
 
 /**
- * 신청 기록 등록(B10·B11) 문서의 JSON 예시. 공고 연결 예시는 제주 청년매입 개발 샘플이다.
+ * 신청 기록 등록(B10·B11)·수정(B12·B13)·삭제(B7) 문서의 JSON 예시. 공고 연결 예시는 제주 청년매입 개발 샘플이다.
  */
 final class HousingApplicationRecordExamples {
 
@@ -28,6 +28,18 @@ final class HousingApplicationRecordExamples {
 
     static final String OPTION_NOT_AVAILABLE = """
         {"success":false,"error":{"code":"OPTION_NOT_AVAILABLE","message":"공고 정정으로 없어진 선택지입니다."}}
+        """;
+
+    static final String SUCCESS = """
+        {"success":true}
+        """;
+
+    static final String APPLICATION_NOT_FOUND = """
+        {"success":false,"error":{"code":"APPLICATION_NOT_FOUND","message":"신청 기록이 없습니다."}}
+        """;
+
+    static final String APPLICATION_NOT_CLOSED = """
+        {"success":false,"error":{"code":"APPLICATION_NOT_CLOSED","message":"종료한 기록만 지울 수 있습니다."}}
         """;
 
     private HousingApplicationRecordExamples() {
