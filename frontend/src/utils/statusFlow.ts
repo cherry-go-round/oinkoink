@@ -1,13 +1,36 @@
 // 신청 상태 구성(statusFlow)별 진행 막대와 진행 단계 수정 선택지. 서버는 statusFlow·status만 주고
-// 이름·순서는 FE가 이 표로 정한다(명세 B1·「Reference · 신청 관리 코드」). Figma 진행 단계 수정 팝오버(`325:92`·`325:124`·`325:156`) 기준.
+// 이름·순서는 FE가 이 표로 정한다(명세 B1·B2·「Reference · 신청 관리 코드」). Figma 진행 단계 수정 팝오버(`325:92`·`325:124`·`325:156`) 기준.
 // 당첨 먼저(STANDARD_NO_DOC_TARGET)는 Figma에 없어 STANDARD에서 서류제출 대상만 뺐다.
+// 홈 내 공고 카드와 신청 관리 목록이 같이 쓴다.
 
-import type {
-  HousingApplicationStatus,
-  ProgressOption,
-  StatusFlow,
-  TerminationReason,
-} from './types';
+/**
+ * 신청 상태 구성(B1·B2 `statusFlow`). 공고 절차마다 진행 막대·선택지가 다르다.
+ * 직접 입력·절차를 정하지 못한 기록은 null이고 진행 막대를 숨긴다.
+ */
+export type StatusFlow =
+  | 'STANDARD' // 단지형·호별형, 서류 먼저: 신청 완료 → 서류제출 대상 → 당첨·예비 → 계약 완료
+  | 'STANDARD_NO_DOC_TARGET' // 단지형·호별형, 당첨 먼저: 신청 완료 → 당첨·예비 → 계약 완료
+  | 'HOUSING_SEARCH'; // 물색형: 신청 완료 → 입주대상자 선정 → 계약 완료
+
+/** 신청 상태(용어사전 「신청 상태」 코드). 종료 여부(completed)는 따로 저장한다. */
+export type HousingApplicationStatus =
+  | 'SUBMITTED' // 신청 완료
+  | 'DOCUMENT_TARGET' // 서류제출 대상
+  | 'SELECTED' // 당첨
+  | 'RESERVE' // 예비입주자
+  | 'HOUSING_SELECTED' // 입주대상자 선정
+  | 'CONTRACTED' // 계약 완료
+  | 'UNKNOWN'; // 현재 상태 모름
+
+/** 진행 단계 수정 선택지. 당첨·예비입주자처럼 여러 선택지가 한 단계(stepIndex)를 가리킬 수 있다. */
+export interface ProgressOption {
+  status: HousingApplicationStatus;
+  label: string; // '서류제출 대상'
+  stepIndex: number; // 진행 막대 안의 위치
+}
+
+/** 진행 단계 수정에서 신청을 끝내는 종료 사유. 고르면 신청이 종료된다. */
+export type TerminationReason = 'NOT_SELECTED' | 'WITHDRAWN';
 
 interface StatusFlowDefinition {
   steps: string[]; // 진행 막대 아래 이름
