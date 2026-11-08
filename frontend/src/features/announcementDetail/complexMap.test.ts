@@ -1,4 +1,13 @@
-import { findComplexForUnit, getComplexMapHtml, listLocatedComplexes } from './complexMap';
+import {
+  findComplexForUnit,
+  getComplexMapHtml,
+  getInitialSelection,
+  getSelectPlacesMessage,
+  getSelectPlacesScript,
+  keepCategoryCode,
+  listLocatedComplexes,
+  parseComplexMapMessage,
+} from './complexMap';
 import { formatDistance } from './labels';
 import type { NoticeComplex } from './types';
 
@@ -19,8 +28,9 @@ describe('listLocatedComplexes', () => {
   it('좌표가 없는 단지는 지도에서 뺀다', () => {
     const missing: NoticeComplex = { name: '부산모라', address: '부산광역시 사상구 모라동 656-6' };
 
-    expect(listLocatedComplexes([LOCATED, missing])).toEqual([
+    expect(listLocatedComplexes([missing, LOCATED])).toEqual([
       {
+        index: 1,
         name: '인천논현3단지',
         latitude: 37.4007,
         longitude: 126.7246,
@@ -42,11 +52,12 @@ describe('listLocatedComplexes', () => {
 });
 
 describe('getComplexMapHtml', () => {
-  const complex = { name: '단지', latitude: 1, longitude: 2, radiusM: 1000, places: [] };
+  const complex = { index: 0, name: '단지', latitude: 1, longitude: 2, radiusM: 1000, places: [] };
+  const selection = { complexIndex: 0, categoryCode: 'SW8' };
 
   it('카카오 키가 있으면 카카오 지도 SDK, 없으면 OSM 타일을 쓴다', () => {
-    const kakao = getComplexMapHtml([complex], 'js-key');
-    const osm = getComplexMapHtml([complex]);
+    const kakao = getComplexMapHtml([complex], selection, 'js-key');
+    const osm = getComplexMapHtml([complex], selection);
 
     expect(kakao).toContain('dapi.kakao.com/v2/maps/sdk.js?appkey=js-key&autoload=false');
     expect(kakao).not.toContain('tile.openstreetmap.org');
@@ -54,14 +65,70 @@ describe('getComplexMapHtml', () => {
     expect(osm).not.toContain('dapi.kakao.com');
   });
 
+  it('처음 고른 단지·종류를 넣는다', () => {
+    const html = getComplexMapHtml([complex], { complexIndex: 0, categoryCode: 'CE7' });
+
+    expect(html).toContain('var state = {"complexIndex":0,"categoryCode":"CE7"};');
+  });
+
   it('데이터 안의 </script>가 스크립트를 끊지 않는다', () => {
-    const html = getComplexMapHtml([
-      { name: '</script><b>x', latitude: 1, longitude: 2, radiusM: null, places: [] },
-    ]);
+    const html = getComplexMapHtml(
+      [{ index: 0, name: '</script><b>x', latitude: 1, longitude: 2, radiusM: null, places: [] }],
+      selection,
+    );
 
     expect(html).not.toContain('</script><b>');
     expect(html).toContain('\\u003c/script>');
     expect(html).toContain('tile.openstreetmap.org');
+  });
+});
+
+describe('지도 메시지', () => {
+  it('우리 지도가 보낸 단지 순번만 읽는다(앱은 문자열, 웹은 객체)', () => {
+    const message = { source: 'oinkoink-complex-map', type: 'select-complex', index: 2 };
+
+    expect(parseComplexMapMessage(JSON.stringify(message))).toBe(2);
+    expect(parseComplexMapMessage(message)).toBe(2);
+    expect(parseComplexMapMessage({ ...message, source: 'other' })).toBeNull();
+    expect(parseComplexMapMessage({ ...message, index: -1 })).toBeNull();
+    expect(parseComplexMapMessage('not json')).toBeNull();
+    expect(parseComplexMapMessage(null)).toBeNull();
+  });
+
+  it('지도에 고른 값을 넣는 스크립트와 메시지', () => {
+    const selection = { complexIndex: 1, categoryCode: 'PM9' };
+
+    expect(getSelectPlacesScript(selection)).toBe(
+      'window.selectPlaces && window.selectPlaces(1, "PM9"); true;',
+    );
+    expect(getSelectPlacesMessage(selection)).toEqual({
+      source: 'oinkoink-complex-map',
+      type: 'select-places',
+      complexIndex: 1,
+      categoryCode: 'PM9',
+    });
+  });
+});
+
+describe('처음 고르기·종류 유지', () => {
+  const cafe = { code: 'CE7', label: '카페', count: 0, places: [] };
+
+  it('좌표가 있는 첫 단지의 첫 종류를 고른다', () => {
+    const missing: NoticeComplex = { name: '부산모라' };
+
+    expect(getInitialSelection([missing, LOCATED])).toEqual({
+      complexIndex: 1,
+      categoryCode: 'SW8',
+    });
+    expect(getInitialSelection([missing])).toEqual({ complexIndex: 0, categoryCode: 'SW8' });
+  });
+
+  it('바꾼 단지에 고른 종류가 없으면 첫 종류로 바꾼다', () => {
+    const cafeOnly: NoticeComplex = { ...LOCATED, nearby: { radiusM: 1000, categories: [cafe] } };
+
+    expect(keepCategoryCode(LOCATED, 'SW8')).toBe('SW8');
+    expect(keepCategoryCode(cafeOnly, 'SW8')).toBe('CE7');
+    expect(keepCategoryCode(undefined, 'SW8')).toBe('SW8');
   });
 });
 
