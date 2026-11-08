@@ -139,3 +139,11 @@ def test_table_unit_applies_to_table_and_rows(make_clause) -> None:
     assert 345_000_000 in list_source_numbers([table], units)
     assert 379_000_000 in list_source_numbers([row], units)
     assert 345_000_000 not in list_source_numbers([table])
+
+
+def test_years_also_allow_months(make_clause) -> None:
+    """「총 5년 이내」를 개월 칸과 60으로 비교한다(495). 날짜의 연도는 아니다."""
+    numbers = _numbers(make_clause, "소득이 있는 업무에 종사한 기간이 총 5년 이내인 자")
+    assert {5, 60} <= numbers
+    dated = _numbers(make_clause, "2026년 11월 4일 공고, 2026.11.04")
+    assert 2026 * 12 not in dated and 26 * 12 not in dated and 11 * 12 not in dated
