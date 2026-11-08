@@ -8,14 +8,17 @@ import { textStyles } from '@/theme/typography';
 interface DeleteConfirmDialogProps {
   title: string;
   description: string;
+  /** 설명 아래 작은 안내 한 줄. 신청 기록 삭제는 「마지막 기록이면 빈 목록이 보여요…」를 둔다 */
+  note?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-/** 목록 항목 삭제 확인 창(Figma `1169:4895`). */
+/** 삭제 확인 창(Figma `1169:4895`). 추가 질문 목록 항목과 신청 기록 삭제(`986:2323`)가 같이 쓴다. */
 export function DeleteConfirmDialog({
   title,
   description,
+  note,
   onConfirm,
   onCancel,
 }: DeleteConfirmDialogProps) {
@@ -26,6 +29,7 @@ export function DeleteConfirmDialog({
         <View style={styles.dialog}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.description}>{description}</Text>
+          {note && <Text style={styles.note}>{note}</Text>}
           <View style={styles.buttons}>
             <View style={styles.button}>
               <Button label="취소" variant="light" size="medium" onPress={onCancel} />
@@ -64,6 +68,10 @@ const styles = StyleSheet.create({
   },
   description: {
     ...textStyles.body14Regular,
+    color: colors.textSecondary,
+  },
+  note: {
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
   buttons: {

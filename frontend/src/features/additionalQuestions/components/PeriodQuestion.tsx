@@ -15,7 +15,7 @@ import { textStyles } from '@/theme/typography';
 import { buildUnknownAnswers, getDateMessage } from '../answers';
 import { canAnswerUnknown } from '../unknownPolicy';
 import type { AdditionalQuestion, ListItem, SaveAnswerRequest } from '../types';
-import { DeleteConfirmDialog } from './DeleteConfirmDialog';
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { QuestionSheetLayout } from './QuestionSheetLayout';
 
 type PeriodList = Extract<AdditionalQuestion['list'], { kind: 'PERIOD' }>;
