@@ -339,3 +339,21 @@ def test_condition_prompt_splits_newlywed_type_and_youth_alternatives() -> None:
     assert '{"member": "is_fetus"} == true' in system
     assert "income_work_period <= 60(months)" in system
     assert "income_work_period" in system  # 필요할 때 받는 정보로 옮겨 컬럼 목록에 들어간다
+
+
+def test_condition_prompt_keeps_priority_supply_order_out_of_eligibility() -> None:
+    """409-v1: 접수 안내 절의 선순위 대상은 규칙이 아니고, 선순위·후순위는 자격이 아니다(308340)."""
+    system = build_system_prompt()
+
+    assert "선순위·후순위 접수 대상을 다시 적은 것도 같습니다" in system
+    assert "청약 24회 이상 등)을 ELIGIBLE 규칙으로 만들지 않습니다" in system
+    assert '"공급 순서 — 선순위: …"' in system
+
+
+def test_condition_prompt_turns_prohibitions_into_disqualification_rules() -> None:
+    """409-v1: 외국인·배우자 자격검증 불가는 미추출이 아니라 결격 컬럼 규칙(338 ⑨)."""
+    system = build_system_prompt()
+
+    assert "금지 문장을 unextracted 에만 두지 않고 결격 컬럼 규칙으로 만듭니다" in system
+    assert 'nationality_status == "FOREIGNER", CANNOT_APPLY' in system
+    assert "spouse_is_unregistered_foreigner_or_overseas_korean == true, CANNOT_APPLY" in system
