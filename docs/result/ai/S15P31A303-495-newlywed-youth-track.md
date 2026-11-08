@@ -63,7 +63,7 @@
 | --- | --- |
 | `ai/`에서 `uv run pytest` | 1680 passed, 47 skipped(DB 테스트) |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
-| `backend/`에서 `./gradlew test --tests '*ColumnCatalogFileReaderTest' --tests '*AdditionalQuestionServiceTest'` | 5 passed, 10 passed(BE 전체 테스트는 돌리지 않음) |
+| `backend/`에서 `./gradlew checkstyleMain checkstyleTest test` | 1131 passed. 처음에는 카탈로그 테스트 두 개만 돌려, 질문 개수를 113으로 둔 `QuestionCatalogFileReaderTest`를 놓쳤다(MR CI에서 실패). 114로 고친 뒤 BE 전체를 돌렸다 |
 | `--live` 표본 | 아래 표, 합계 약 16,122크레딧 |
 
 ### `--live` 표본
