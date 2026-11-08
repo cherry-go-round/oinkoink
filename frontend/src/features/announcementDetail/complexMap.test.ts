@@ -35,9 +35,20 @@ describe('listLocatedComplexes', () => {
         latitude: 37.4007,
         longitude: 126.7246,
         radiusM: 1000,
+        categoryRadiusM: {},
         places: [{ code: 'SW8', label: '지하철역', ...STATION }],
       },
     ]);
+  });
+
+  it('반경이 따로 있는 종류(버스 정류장 500m)는 종류별 반경으로 남긴다', () => {
+    const bus = { code: 'BUS', label: '버스 정류장', radiusM: 500, count: 1, places: [STATION] };
+    const [complex] = listLocatedComplexes([
+      { ...LOCATED, nearby: { radiusM: 1000, categories: [...LOCATED.nearby!.categories, bus] } },
+    ]);
+
+    expect(complex.radiusM).toBe(1000);
+    expect(complex.categoryRadiusM).toEqual({ BUS: 500 });
   });
 
   it('이름이 없으면 주소를 쓰고, 주변 시설이 없으면 반경도 없다', () => {
@@ -52,7 +63,15 @@ describe('listLocatedComplexes', () => {
 });
 
 describe('getComplexMapHtml', () => {
-  const complex = { index: 0, name: '단지', latitude: 1, longitude: 2, radiusM: 1000, places: [] };
+  const complex = {
+    index: 0,
+    name: '단지',
+    latitude: 1,
+    longitude: 2,
+    radiusM: 1000,
+    categoryRadiusM: {},
+    places: [],
+  };
   const selection = { complexIndex: 0, categoryCode: 'SW8' };
 
   it('카카오 키가 있으면 카카오 지도 SDK, 없으면 OSM 타일을 쓴다', () => {
@@ -73,7 +92,17 @@ describe('getComplexMapHtml', () => {
 
   it('데이터 안의 </script>가 스크립트를 끊지 않는다', () => {
     const html = getComplexMapHtml(
-      [{ index: 0, name: '</script><b>x', latitude: 1, longitude: 2, radiusM: null, places: [] }],
+      [
+        {
+          index: 0,
+          name: '</script><b>x',
+          latitude: 1,
+          longitude: 2,
+          radiusM: null,
+          categoryRadiusM: {},
+          places: [],
+        },
+      ],
       selection,
     );
 

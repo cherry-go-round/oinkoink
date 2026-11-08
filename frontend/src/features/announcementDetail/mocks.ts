@@ -1092,6 +1092,7 @@ export function findMockRecruitUnits(
 /**
  * A28 단지 위치. 구리갈매 S1(504 PoC)과 강동리엔파크 11단지의 실제 좌표와 카카오 주변 시설 10종(-520, 11/08에
  * 받은 값, 종류별 가까운 3곳까지)이다. 단지가 둘이라 지도 핀으로 단지를 바꾸는 것을 볼 수 있다.
+ * 버스 정류장(반경 500m)은 구리갈매가 TAGO, 강동리엔파크가 서울시 API에서 받은 값이다(-522).
  * 모집단위 목(구리갈매역세권 A-1블록)은 구리갈매와만 이름이 맞아 주택 상세에는 그 단지만 보인다.
  */
 export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
@@ -1118,6 +1119,32 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
                   distanceM: 876,
                   latitude: 37.6341,
                   longitude: 127.1148,
+                },
+              ],
+            },
+            {
+              code: 'BUS',
+              label: '버스 정류장',
+              radiusM: 500,
+              count: 13,
+              places: [
+                {
+                  name: '갈매순환삼거리.갈매6단지',
+                  distanceM: 39,
+                  latitude: 37.626,
+                  longitude: 127.1133,
+                },
+                {
+                  name: '갈매순환삼거리.푸르지오정문',
+                  distanceM: 71,
+                  latitude: 37.6257,
+                  longitude: 127.1134,
+                },
+                {
+                  name: '갈매더샵아파트.갈매6단지',
+                  distanceM: 105,
+                  latitude: 37.6255,
+                  longitude: 127.1123,
                 },
               ],
             },
@@ -1361,6 +1388,32 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
                   distanceM: 617,
                   latitude: 37.5574,
                   longitude: 127.1757,
+                },
+              ],
+            },
+            {
+              code: 'BUS',
+              label: '버스 정류장',
+              radiusM: 500,
+              count: 8,
+              places: [
+                {
+                  name: '강동리엔파크11단지',
+                  distanceM: 77,
+                  latitude: 37.5536,
+                  longitude: 127.1798,
+                },
+                {
+                  name: '미사강변동원로얄듀크.고덕어반브릿지.리엔11단지',
+                  distanceM: 153,
+                  latitude: 37.5547,
+                  longitude: 127.1816,
+                },
+                {
+                  name: '미사강변더샵센트럴포레.동원로얄듀크',
+                  distanceM: 243,
+                  latitude: 37.5533,
+                  longitude: 127.1834,
                 },
               ],
             },

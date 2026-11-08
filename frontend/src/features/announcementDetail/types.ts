@@ -483,6 +483,8 @@ export interface NearbyCategory {
   /** 예: 'SW8' 지하철역, 'MT1' 대형마트 */
   code: string;
   label: string;
+  /** 이 종류만의 반경(m). 없으면 단지 `nearby.radiusM`이다. 버스 정류장은 500 (-522) */
+  radiusM?: number | null;
   count: number;
   places: NearbyPlace[];
 }

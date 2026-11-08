@@ -26,6 +26,7 @@ export const PLACE_COLORS: Record<string, string> = {
   PM9: '#D94C8A', // 약국
   BK9: '#B08900', // 은행
   PO3: '#546E7A', // 공공기관
+  BUS: '#5C940D', // 버스 정류장(-522)
 };
 
 const PLACE_COLOR_FALLBACK = colors.textSecondary;
@@ -39,6 +40,7 @@ const ICON_PATHS: Record<string, string> = {
   SC4: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3 1 9l11 6 9-4.91V17h2V9L12 3z',
   PS3: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM8.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 17.5c-2.33 0-4.31-1.46-5.11-3.5h10.22c-.8 2.04-2.78 3.5-5.11 3.5z',
   CS2: 'M19 7V4H5v3H2v13h8v-4h4v4h8V7h-3zm-8 3H9v1h2v1H8V9h2V8H8V7h3v3zm5 2h-1v-2h-2V7h1v2h1V7h1v5z',
+  BUS: 'M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z',
   CE7: 'M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z',
   PM9: 'M21 5h-2.64l1.14-3.14L17.15 1l-1.46 4H3v2l2 6-2 6v2h18v-2l-2-6 2-6V5zm-5 9h-3v3h-2v-3H8v-2h3V9h2v3h3v2z',
   BK9: 'M4 10h3v7H4zm6.5 0h3v7h-3zM2 19h20v3H2zm15-9h3v7h-3zm-5-9L2 6v2h20V6z',
@@ -57,6 +59,8 @@ export interface LocatedComplex {
   latitude: number;
   longitude: number;
   radiusM: number | null;
+  /** 단지 반경과 다른 종류의 반경(m). 버스 정류장 500 (-522) */
+  categoryRadiusM: Record<string, number>;
   places: {
     code: string;
     label: string;
@@ -81,6 +85,11 @@ export function listLocatedComplexes(complexes: readonly NoticeComplex[]): Locat
         latitude: complex.latitude,
         longitude: complex.longitude,
         radiusM: complex.nearby?.radiusM ?? null,
+        categoryRadiusM: Object.fromEntries(
+          categories.flatMap((category) =>
+            category.radiusM != null ? [[category.code, category.radiusM]] : [],
+          ),
+        ),
         places: categories.flatMap((category) =>
           category.places.map((place) => ({
             code: category.code,
@@ -265,8 +274,12 @@ export function getComplexMapHtml(
     return c ? c.places.filter(function (p) { return p.code === state.categoryCode; }) : [];
   }
   // 반경 원의 네 모서리(위도 1도 ≈ 111.32km). 반경이 없으면 단지 점만
+  // 고른 종류의 반경. 종류에 따로 없으면 단지 반경(버스 정류장은 500m)
+  function selectedRadius(c) {
+    return c.categoryRadiusM[state.categoryCode] || c.radiusM || 0;
+  }
   function radiusCorners(c) {
-    var r = c.radiusM || 0;
+    var r = selectedRadius(c);
     var dLat = r / 111320;
     var dLng = r / (111320 * Math.cos(c.latitude * Math.PI / 180));
     return [[c.latitude - dLat, c.longitude - dLng], [c.latitude + dLat, c.longitude + dLng]];
@@ -402,8 +415,8 @@ ${MAP_HEAD}
         return;
       }
       var center = new kakao.maps.LatLng(c.latitude, c.longitude);
-      circle = c.radiusM
-        ? new kakao.maps.Circle({ map: map, center: center, radius: c.radiusM, strokeWeight: 1,
+      circle = selectedRadius(c)
+        ? new kakao.maps.Circle({ map: map, center: center, radius: selectedRadius(c), strokeWeight: 1,
             strokeColor: '${colors.borderChoice}', strokeOpacity: 1, fillColor: '${colors.bgInfo}', fillOpacity: 0.4 })
         : null;
       dots = selectedPlaces().map(function (p) {
@@ -467,8 +480,8 @@ ${MAP_HEAD}
     if (!c) {
       return;
     }
-    if (c.radiusM) {
-      L.circle([c.latitude, c.longitude], { radius: c.radiusM, color: '${colors.borderChoice}', weight: 1,
+    if (selectedRadius(c)) {
+      L.circle([c.latitude, c.longitude], { radius: selectedRadius(c), color: '${colors.borderChoice}', weight: 1,
         fillColor: '${colors.bgInfo}', fillOpacity: 0.4, interactive: false }).addTo(layer);
     }
     selectedPlaces().forEach(function (p) {
