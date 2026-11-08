@@ -105,12 +105,7 @@ from oinkoink_ai.validate.finalize import BundleValidation
 from oinkoink_ai.validate.notice_data import NoticeData, finish_notice_data
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
-from oinkoink_ai.worker.convert_pdf import (
-    ConvertFn,
-    attach_converted_pdfs,
-    ensure_converted_pdf,
-    with_converted_key,
-)
+from oinkoink_ai.worker.convert_pdf import PdfConverter, attach_converted_pdfs, with_converted_key
 from oinkoink_ai.worker.llm_batch import BatchFiller, CollectingLLM, CreditExhaustedError
 
 logger = logging.getLogger(__name__)
@@ -211,8 +206,9 @@ class PipelineDeps:
     # 크레딧이 떨어지면 llm을 fallback_llm(GMS)으로 바꾸고 batch를 끈다(그날 남은 공고도 GMS)
     batch: BatchFiller | None = None
     fallback_llm: Any = None
-    # HWP·HWPX를 보기용 PDF로 바꾸는 함수(523). 서버 배치만 넘긴다. 없으면 원본을 그대로 파싱한다
-    convert_pdf: ConvertFn | None = None
+    # HWP·HWPX를 보기용 PDF로 바꾸는 함수(523). 서버 배치만 넘긴다. 없으면 원본을 그대로 파싱한다.
+    # 진짜 저장소를 쥔 함수라 회차 모으기(쓰기를 버리는 저장소)에서도 PDF가 남는다(531)
+    convert_pdf: PdfConverter | None = None
 
     def find_credit_limit(self, pages: int) -> int:
         if self.credit_limit is not None:
@@ -310,7 +306,7 @@ def _run(
             ),
         )
         for index, (document, file) in enumerate(zip(documents, source.files, strict=True)):
-            pdf = ensure_converted_pdf(document, file.content, deps.store, deps.convert_pdf)
+            pdf = deps.convert_pdf(document, file.content)
             if pdf is not None:
                 converted[document.document_id] = pdf
                 documents[index] = with_converted_key(document)

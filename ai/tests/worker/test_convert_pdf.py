@@ -12,6 +12,7 @@ from oinkoink_ai.worker import convert_pdf
 from oinkoink_ai.worker.convert_pdf import (
     attach_converted_pdfs,
     backfill_converted_pdfs,
+    build_pdf_converter,
     convert_to_pdf,
     ensure_converted_pdf,
 )
@@ -72,11 +73,14 @@ def test_extra_documents_get_the_key_only_when_converted() -> None:
     store.save_object(hwpx.s3_key, b"hwpx", "application/octet-stream")
     not_collected = _document(b"catalog", FileFormat.HWPX, s3_key=False)
 
-    attached = attach_converted_pdfs([hwpx, xlsx, not_collected], store, _Converter())
+    attached = attach_converted_pdfs(
+        [hwpx, xlsx, not_collected], store, build_pdf_converter(store, _Converter())
+    )
     fresh = MemoryObjectStore()
     fresh.save_object(hwpx.s3_key, b"hwpx", "application/octet-stream")
-    failed = attach_converted_pdfs([hwpx], fresh, _Converter(None))
-    missing_raw = attach_converted_pdfs([hwpx], MemoryObjectStore(), _Converter())
+    failed = attach_converted_pdfs([hwpx], fresh, build_pdf_converter(fresh, _Converter(None)))
+    empty = MemoryObjectStore()
+    missing_raw = attach_converted_pdfs([hwpx], empty, build_pdf_converter(empty, _Converter()))
 
     assert attached[0].converted_s3_key == f"converted/{hwpx.content_hash}.pdf"
     assert attached[1].converted_s3_key is None and attached[2].converted_s3_key is None
