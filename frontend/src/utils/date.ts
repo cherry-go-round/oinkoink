@@ -49,6 +49,11 @@ export function formatMonthDotDay(dateKey: DateKey): string {
   return dateKey.slice(5).replace('-', '.');
 }
 
+/** MM.DD (요일). 예: '10.30 (금)' */
+export function formatMonthDotDayWeekday(dateKey: DateKey): string {
+  return `${formatMonthDotDay(dateKey)} (${WEEKDAY_LABELS[parseDateKey(dateKey).getUTCDay()]})`;
+}
+
 /** 예: '10월 25일 – 31일', 달이 바뀌면 '10월 29일 – 11월 4일' */
 export function formatWeekRange(weekStart: DateKey): string {
   const start = parseDateKey(weekStart);

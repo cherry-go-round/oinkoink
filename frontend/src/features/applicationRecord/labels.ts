@@ -3,7 +3,7 @@
 import { getApplicantTypeLabel, getSupplyClassLabel } from '@/features/announcementDetail/labels';
 import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
 import { getRegionLine } from '@/features/announcements/receipt';
-import { STATUS_LABELS } from '@/features/home/statusFlow';
+import { STATUS_LABELS } from '@/utils/statusFlow';
 
 import type {
   ApplicationFormResponse,

@@ -5,8 +5,12 @@ import { ChoiceRow } from '@/components/ChoiceRow';
 import { colors, popoverShadow } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 
-import { TERMINATION_OPTIONS } from '../statusFlow';
-import type { HousingApplicationStatus, ProgressOption, TerminationReason } from '../types';
+import {
+  TERMINATION_OPTIONS,
+  type HousingApplicationStatus,
+  type ProgressOption,
+  type TerminationReason,
+} from '@/utils/statusFlow';
 
 /** 진행 단계 수정 버튼의 화면 위치. measureInWindow 결과. */
 export interface MenuAnchor {

@@ -6,7 +6,7 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { ALL_STATUS_OPTIONS, getStepIndex, STATUS_FLOWS, STATUS_LABELS } from '../statusFlow';
+import { ALL_STATUS_OPTIONS, getStepIndex, STATUS_FLOWS, STATUS_LABELS } from '@/utils/statusFlow';
 import type {
   AgencyCode,
   HousingApplicationStatus,
@@ -14,7 +14,7 @@ import type {
   TerminationReason,
 } from '../types';
 import { ContractCompleteNotice } from './ContractCompleteNotice';
-import { ProgressEditMenu, type MenuAnchor } from './ProgressEditMenu';
+import { ProgressEditMenu, type MenuAnchor } from '@/components/ProgressEditMenu';
 
 // Figma '01 Foundations'의 기관 로고 중 홈 디자인에 쓰인 LH만 내려받았다.
 // TODO: SH·GH·iH 공고가 목 데이터에 들어오면 Figma `323:2`에서 로고를 내려받아 추가한다.

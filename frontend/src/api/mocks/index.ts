@@ -16,6 +16,8 @@ import {
   mockAnalysisScenarios,
 } from '@/features/announcementDetail/mocks';
 import type { MyTrackRequest } from '@/features/announcementDetail/types';
+import { findMockHousingApplications } from '@/features/application/mocks';
+import type { ApplicationScope } from '@/features/application/types';
 import {
   DEFAULT_MOCK_SCENARIO,
   findMockHomeSchedules,
@@ -47,7 +49,6 @@ import type {
 } from '@/features/additionalQuestions/types';
 import {
   findMockApplicationForm,
-  mockActiveRecords,
   mockRecordCreated,
   searchMockApplicationNotices,
 } from '@/features/applicationRecord/mocks';
@@ -149,7 +150,13 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/notices/:noticeId/housing-application-form',
     data: ({ noticeId }: Record<string, string>) => findMockApplicationForm(noticeId),
   },
-  { method: 'GET', pattern: '/me/housing-applications', data: mockActiveRecords },
+  // 신청 관리 목록 B2(features/application/mocks.ts). 등록 화면의 중복 확인도 같은 진행 중 목록을 본다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockHousingApplications(toApplicationScope(getQueryText(query, 'scope'))),
+  },
   { method: 'POST', pattern: '/me/housing-applications', data: mockRecordCreated },
   { method: 'POST', pattern: '/me/housing-applications/manual', data: mockRecordCreated },
   // 추가 질문 A22~A27(features/additionalQuestions/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
@@ -307,6 +314,11 @@ const MOCK_ROUTES: MockRoute[] = [
 ];
 
 /** 쿼리의 문자열 값. 없으면 null */
+/** B2 `scope` 쿼리. 모르는 값이면 전체로 본다. */
+function toApplicationScope(value: string | null): ApplicationScope | null {
+  return value === 'ACTIVE' || value === 'CLOSED' ? value : null;
+}
+
 function getQueryText(query: ApiQuery, name: string): string | null {
   const value = query[name];
   return typeof value === 'string' ? value : null;

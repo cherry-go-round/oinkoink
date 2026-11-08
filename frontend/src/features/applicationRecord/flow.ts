@@ -1,7 +1,7 @@
 // 신청 기록 등록의 화면 규칙. 칸 표시·자동 선택·단계 수·③ 선택지는 명세 B9와 Figma 「07-3 ② 분기」를 따른다.
 
 import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
-import { ALL_STATUS_OPTIONS, STATUS_FLOWS } from '@/features/home/statusFlow';
+import { ALL_STATUS_OPTIONS, STATUS_FLOWS } from '@/utils/statusFlow';
 import type { StatusFlow } from '@/features/home/types';
 
 import type {
