@@ -38,7 +38,26 @@ public final class NextScheduleRule {
      */
     public static Optional<NextSchedule> find(ApplicationStatus status, @Nullable String trackId,
         List<ScheduleEntry> schedule, LocalDate today) {
-        for (String event : CANDIDATES.getOrDefault(status, List.of())) {
+        return findUpcoming(findCandidateEvents(status), trackId, schedule, today);
+    }
+
+    /** 상태마다 보는 후보 일정 종류. 앞에 있는 것부터 본다. 계약 완료는 빈 목록이다. */
+    public static List<String> findCandidateEvents(ApplicationStatus status) {
+        return CANDIDATES.getOrDefault(status, List.of());
+    }
+
+    /**
+     * 후보 일정 종류를 앞에서부터 보고, 아직 지나지 않은 첫 일정을 고른다. 다음 할 일(B17)이 제출 기록에 맞춰 후보를 바꿀 때
+     * 쓴다. 후보가 같으면 {@link #find}와 같은 일정을 고른다.
+     *
+     * @param events 후보 일정 종류. 앞에 있을수록 먼저 본다
+     * @param trackId 기록한 신청 구분. 없으면 공통 일정만 본다
+     * @param schedule 공고 현재 버전의 일정 전체. 공고 기재 순서대로
+     * @param today 오늘(KST)
+     */
+    public static Optional<NextSchedule> findUpcoming(List<String> events, @Nullable String trackId,
+        List<ScheduleEntry> schedule, LocalDate today) {
+        for (String event : events) {
             for (ScheduleEntry entry : schedule) {
                 boolean applies = entry.trackId() == null || Objects.equals(entry.trackId(), trackId);
                 if (entry.event().equals(event) && applies && !entry.passed(today)) {
@@ -63,7 +82,8 @@ public final class NextScheduleRule {
         @Nullable LocalDate date,
         @Nullable LocalTime time) {
 
-        static NextSchedule of(ScheduleEntry entry) {
+        /** 일정 한 건의 표시 재료. 기간 일정이면 끝 날짜를 보이고, 확정 날짜가 아니면 날짜·시각을 만들지 않는다. */
+        public static NextSchedule of(ScheduleEntry entry) {
             if (!entry.fixed()) {
                 return new NextSchedule(entry.event(), null, entry.sourceLabel(), entry.dateStatus(), null, null);
             }

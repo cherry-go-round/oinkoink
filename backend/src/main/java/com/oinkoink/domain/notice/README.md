@@ -33,6 +33,7 @@
 | `infrastructure/JdbcNoticeQueryRepository` | 위 계약의 SQL. 계약 칸은 각 행 `payload_json`·차수 `supporting_objects_json`에서 계약 record로 옮긴다. 읽기 전용 트랜잭션(backend 계정은 공고 테이블 SELECT만) |
 | `application/NoticeDetailService` | A14~A17 조립. 차수가 공개 전이면 공고 칸만 있고 목록은 빈 배열. 신청 기록 B9(-241)가 쓰는 공고 카드 `getNoticeCard`(제목·기관·지역은 A11 카드와 같은 계산) |
 | `NoticeTrackQueryRepository` | 판정 모듈 A1·A2·A6용 최소 조회(-355·-358). 상세용과 따로 둔다 |
+| `application/NoticeActionQueryRepository`·`infrastructure/JdbcNoticeActionQueryRepository` | 준비 모듈의 다음 할 일(B17, -243)용 공고 행동(`procedure_guidance`) 읽기. 기재 순서, 신청 구분·기한 일정의 외부 id, `payload_json`의 검증 결과 |
 
 - A14의 접수 정보·제목·호수·취소·정정은 목록과 어긋나지 않게 `NoticeListQueryRepository.findNotice`·`NoticeListService.findCard`·`NoticePageAssembler.receipt`(-353 계산)를 쓴다
 - A17 `appliesToMe`는 판정 모듈 공개 계약 `RentApplicabilityService`가 현재 버전 판정 기록의 `applies`를 읽어 준다
