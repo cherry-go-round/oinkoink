@@ -327,3 +327,15 @@ def test_condition_prompt_keeps_unjudgeable_points_as_unsupported_rules() -> Non
     assert "unextracted 에만 적지 않고 이 UNSUPPORTED 규칙으로 남깁니다" in system
     assert "배우자 세대분리는 중복입주로서 입주 불가" in system
     assert '중복 신청 시 전부 무효"와 다른 공고와의 중복 제한은 규칙이 아닙니다' in system
+
+
+def test_condition_prompt_splits_newlywed_type_and_youth_alternatives() -> None:
+    """495-v1: 신혼부부·한부모 유형 규칙과 요건 규칙 나누기, 자녀 나이 quantify, 사회초년생 대안."""
+    system = build_system_prompt()
+
+    assert "신혼부부·한부모가족 계층의 자격은 규칙 두 개로 나눕니다" in system
+    assert 'topic_code="OTHER_NEWLYWED_PERIOD"' in system
+    assert '"N세 이하 자녀"는 컬럼이 없는 사실이 아닙니다' in system
+    assert '{"member": "is_fetus"} == true' in system
+    assert "income_work_period <= 60(months)" in system
+    assert "income_work_period" in system  # 필요할 때 받는 정보로 옮겨 컬럼 목록에 들어간다

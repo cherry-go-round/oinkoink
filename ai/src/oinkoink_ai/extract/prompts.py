@@ -41,6 +41,8 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 501-v1: 순위 규칙은 본문의 순위 표·문장에서만(참조 순위 표 금지, 정선 B14), 「앞 순위에 해당하지
 않는 자」는 not(any(앞 순위 조건)), 예비배우자는 배우자 칸·배우자 시·도는 계산 칸, 판정 불가
 배점·요건은 미추출이 아니라 UNSUPPORTED 규칙(공주 육아 지원, 김제 배우자 세대분리 중복입주).
+495-v1: 신혼부부·한부모 계층은 유형 규칙(경로 식별)과 혼인 기간·자녀 나이 요건 규칙으로 나눔. 「N세 이하
+자녀」는 자녀 세대범위 quantify, 청년은 any(나이, 사회초년생)(정선 B10·B12, 404 원인 2·4).
 """
 
 import json
@@ -66,7 +68,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "501-v1"
+PROMPT_VERSION = "495-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -159,6 +161,17 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 청년·신혼부부 같은 신청자 유형은 컬럼이 아닙니다. 유형 요건도 생년월일·혼인일 같은 사실 컬럼으로 씁니다.
   취업준비생 요건(졸업·중퇴 후 기간, 최종 학교 유형)을 쓰는 갈래에는 is_job_seeker == true 를 함께 둡니다. graduation_date·last_school_type 은 취업준비생에게만 묻는 칸입니다.
   혼인 중은 is_married_or_engaged == true 그리고 is_engaged == false, 예비신혼부부는 is_engaged == true, 미혼은 is_married_or_engaged == false 입니다. 한부모는 is_single_parent 입니다.
+- 신혼부부·한부모가족 계층의 자격은 규칙 두 개로 나눕니다. 엔진은 유형 규칙으로 이 경로가 신청자의 경로인지 가립니다.
+  유형 규칙은 혼인 중·예비신혼부부·한부모 칸만 읽고 topic_code="MARITAL" 입니다. 혼인 기간·자녀 나이 요건은 요건 규칙에 쓰고 topic_code="OTHER_NEWLYWED_PERIOD" 입니다. 둘 다 method="ENGINE" 입니다.
+  예: "혼인 7년 이내 또는 6세 이하 자녀를 둔 신혼부부, 예비신혼부부, 6세 이하 자녀를 둔 한부모가족" → 유형 규칙 {"any": [혼인 중, 예비신혼, 한부모]},
+  요건 규칙 {"any": [예비신혼, {"all": [혼인 중, {"any": [혼인 7년 이내, 6세 이하 자녀]}]}, {"all": [한부모, 6세 이하 자녀]}]}.
+  "N세 이하 자녀"는 컬럼이 없는 사실이 아닙니다. 자녀 세대범위(members 는 CHILD 하나, 원문이 등본을 한정하면 같은 등본 조건)를 두고
+  {"quantify": "any", "scope": 자녀 세대범위, "where": {"cmp": "<=", "left": {"date_diff": {"from": {"member": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": N, "unit": "years"}}} 로 씁니다.
+  원문이 태아를 포함하면 where 를 {"any": [나이 조건, {"member": "is_fetus"} == true]} 로 둡니다.
+- 청년 계층의 "㉮ 19세 이상 39세 이하 또는 ㉯ 사회초년생"은 규칙 하나 {"any": [나이 조건, 사회초년생 조건]}, method="ENGINE", topic_code="AGE" 입니다.
+  사회초년생은 원문의 갈래대로 쓰고, "소득 있는 업무에 종사 중이거나, 퇴직 후 1년이 지나지 않은 구직급여 수급자격자이거나, 예술인으로서 소득 있는 업무에 종사한 기간이 총 5년 이내"면
+  {"all": [{"any": [applicant_monthly_income > 0, {"all": [is_unemployment_benefit_eligible == true, date_diff(retirement_date → 기준일, years) < 1]}, is_artist == true]}, income_work_period <= 60(months)]} 입니다.
+  재학 중·병역 근무 기간을 빼는 것처럼 칸 값으로 나타내지 못하는 산정 방법은 unextracted 에 적습니다.
 - 본인 값은 applicant_monthly_income·applicant_total_assets·applicant_car_value 처럼 사용자 컬럼으로 씁니다. 배우자 칸 하나만 보면 spouse_ 컬럼, 부모 묶음 값이면 parents_ 컬럼입니다. 세대범위의 사람별 값은 세대원 컬럼입니다.
   세대 전체나 여러 사람의 무주택·소득·자산·자동차 조건은 항상 세대범위로 씁니다(전원 무주택은 quantify, 합산은 agg). 본인만 보는 조건에만 본인 컬럼을 씁니다. 태아는 세대범위 CHILD 의 is_fetus 입니다.
 - 출생자녀 수에 따른 소득·자산 가산(예: "2023년 3월 28일 이후 출생자녀(태아 포함) 1명 10%p, 2명 이상 20%p")은 출생자녀 세대범위를 따로 둡니다.
