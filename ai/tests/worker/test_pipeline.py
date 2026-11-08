@@ -673,3 +673,118 @@ def test_llm_outputs_are_recorded_like_fixtures(jeju_run) -> None:
     # 229 이전 fixture에는 뒤에 생긴 칸(선정방식 등)이 없어 모델로 기본값을 채워 비교한다
     expected = LLMExtraction.model_validate(fixture["attempts"][0]["output"])
     assert record["attempts"][0]["output"] == expected.model_dump(mode="json")
+
+
+# ---- Claude API 직접 호출: Message Batch 회차(515) ----
+
+
+class _BatchesFromReplay:
+    """`client.messages.batches` 가짜. 배치 요청을 제주 기록(`_ReplayByBundle`)으로 답한다."""
+
+    def __init__(self, kwargs_of: dict[int, dict]):
+        self.replay = _ReplayByBundle()
+        self.kwargs_of = kwargs_of
+        self.created: list[int] = []
+        self._results: dict[str, list] = {}
+
+    def create(self, requests):
+        batch_id = f"msgbatch_{len(self.created) + 1}"
+        self.created.append(len(requests))
+        results = []
+        for request in requests:
+            response = self.replay.parse(**self.kwargs_of[id(request["params"])])
+            output = response.parsed_output
+            text = json.dumps(output.model_dump(mode="json")) if output is not None else ""
+            message = SimpleNamespace(
+                id=f"msg_{len(results)}",
+                stop_reason=response.stop_reason,
+                usage=SimpleNamespace(
+                    input_tokens=response.usage.input_tokens,
+                    output_tokens=response.usage.output_tokens,
+                    cache_creation_input_tokens=0,
+                    cache_read_input_tokens=0,
+                ),
+                content=[SimpleNamespace(type="text", text=text)],
+            )
+            results.append(
+                SimpleNamespace(
+                    custom_id=request["custom_id"],
+                    result=SimpleNamespace(type="succeeded", message=message),
+                )
+            )
+        self._results[batch_id] = results
+        return SimpleNamespace(id=batch_id, processing_status="ended")
+
+    def results(self, batch_id):
+        return iter(self._results[batch_id])
+
+
+def _batch_deps(monkeypatch, **changes):
+    from oinkoink_ai.worker import llm_batch
+
+    kwargs_of: dict[int, dict] = {}
+    build = llm_batch.build_batch_params
+
+    def remember(kwargs):
+        params = build(kwargs)
+        kwargs_of[id(params)] = kwargs
+        return params
+
+    monkeypatch.setattr(llm_batch, "build_batch_params", remember)
+    store = MemoryObjectStore()
+    batches = _BatchesFromReplay(kwargs_of)
+    client = SimpleNamespace(messages=SimpleNamespace(batches=batches))
+    filler = llm_batch.BatchFiller(client, store, SERVER_CACHE_PREFIX, sleep=lambda _: None)
+    direct = SimpleNamespace(messages=SimpleNamespace(parse=_ReplayByBundle().parse))
+    deps = _deps(
+        store=store,
+        llm=CachedLLM(llm_batch.DirectLLM(direct), store, SERVER_CACHE_PREFIX),
+        batch=filler,
+        **changes,
+    )
+    return deps, batches
+
+
+def test_batch_rounds_give_the_same_result_as_direct_calls(jeju_run, monkeypatch) -> None:
+    expected, _ = jeju_run
+    deps, batches = _batch_deps(monkeypatch)
+
+    run = run_notice(_source(), deps)
+
+    assert run.status == RunStatus.SAVED
+    assert batches.created and run.report["batch"]["stopped"] == "새 요청 없음"
+    assert len(run.result.rule) == len(expected.result.rule)
+    assert run.result.model_dump(exclude={"notice_version"}) == expected.result.model_dump(
+        exclude={"notice_version"}
+    )
+    # 마지막 실행은 모두 기록을 읽어 0크레딧, 공고 크레딧은 배치 회차 몫(0.5배)이다
+    assert run.est_credits == run.report["batch"]["est_credits"] > 0
+    assert run.est_credits < expected.est_credits
+
+
+def test_credit_exhaustion_switches_to_gms(monkeypatch) -> None:
+    from oinkoink_ai.worker.llm_batch import CreditExhaustedError
+
+    gms = _ReplayByBundle()
+    deps, _ = _batch_deps(monkeypatch, fallback_llm=gms)
+
+    def broke(collect):
+        raise CreditExhaustedError("credit balance is too low")
+
+    monkeypatch.setattr(deps.batch, "fill", broke)
+    run = run_notice(_source(), deps)
+
+    assert run.status == RunStatus.SAVED and gms.calls > 0
+    assert deps.llm is gms and deps.batch is None  # 그날 남은 공고도 GMS
+
+
+def test_credit_exhaustion_without_gms_defers(monkeypatch) -> None:
+    from oinkoink_ai.worker.llm_batch import CreditExhaustedError
+
+    deps, _ = _batch_deps(monkeypatch)
+
+    def broke(collect):
+        raise CreditExhaustedError("credit balance is too low")
+
+    monkeypatch.setattr(deps.batch, "fill", broke)
+    assert run_notice(_source(), deps).status == RunStatus.DEFERRED
