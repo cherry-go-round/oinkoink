@@ -493,6 +493,33 @@ def test_prohibition_bundle_sends_only_hit_sentences(make_clause, make_document)
     assert bundle.chars < 400
 
 
+def test_form_instruction_line_does_not_lift_or_enter_excerpt(make_clause, make_document) -> None:
+    """서식 작성요령의 「입주자격에서 탈락될 수 있습니다」는 조건이 아니다(524 전북 B18)."""
+    form = (
+        "<작성요령 및 유의사항> 1. 무주택여부는 세대구성원 전원을 대상으로 적용합니다. "
+        "2. 조회결과 부적격자로 판명될 경우 입주자격에서 탈락될 수 있습니다."
+    )
+    only_form = build_bundles(
+        make_document([make_clause("C-aaaaaaaa-0001", form + "가" * 300, ["■ 유의사항"])])
+    )[0]
+    mixed = build_bundles(
+        make_document(
+            [
+                make_clause("C-aaaaaaaa-0001", form, ["■ 유의사항"]),
+                make_clause(
+                    "C-aaaaaaaa-0002",
+                    "외국인은 신청할 수 없습니다. " + "기타 안내입니다. " * 30,
+                    ["■ 유의사항"],
+                ),
+            ]
+        )
+    )[0]
+
+    assert only_form.kind_basis != "PROHIBITION"
+    assert mixed.kind_basis == "PROHIBITION"
+    assert "외국인은 신청할 수 없습니다" in mixed.text and "작성요령" not in mixed.text
+
+
 def test_untitled_notice_head_is_not_excerpted(make_clause, make_document) -> None:
     """김제 공고 머리: "60세 이상 신청 접수 가능"이 여기에만 있다(512 실제 호출에서 빠졌다)."""
     text = "60세 이상 신청 접수 가능합니다. 중복 신청하는 경우 전부 무효처리 합니다. " + _FILLER

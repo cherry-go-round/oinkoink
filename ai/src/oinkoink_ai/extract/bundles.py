@@ -66,6 +66,9 @@ _BLANK = re.compile(r"\s+")
 # 「부적격 사유에 대한 소명의무는 신청자에게」도 절차다(512: 안내로 돌린 산정방법 묶음이 이 문장
 # 하나로 다시 올라왔다)
 _PROCEDURAL = re.compile(r"제출|통보|서류|동의|첨부|발급|소명")
+# 서식(신청서·현황표)의 작성요령·서명 줄은 금지 문형이 있어도 조건이 아니다(524 전북: 「주택 및 자산
+# 현황」 작성요령의 「입주자격에서 탈락될 수 있습니다」가 안내 절을 조건 묶음으로 올렸다)
+_FORM_LINE = re.compile(r"작성\s*요령|기재\s*요령|작성\s*방법|\(\s*서\s*명|\(\s*인\s*\)")
 # 문장 경계: "~다.", 글머리표, 조항 경계([C-… 줄).
 # 조항 안의 줄바꿈은 문장 중간일 수 있어 끊지 않는다
 _SENTENCE_END = re.compile(r"(?<=다\.)\s*|•|\n(?=\[C-)")
@@ -691,7 +694,8 @@ def _is_guide_path(section_path: Sequence[str]) -> bool:
 
 
 def _has_prohibition(text: str) -> bool:
-    """신청·자격을 막는 문장이 하나라도 있는지. 절차(제출·통보·동의) 문장은 세지 않는다."""
+    """신청·자격을 막는 문장이 하나라도 있는지. 절차(제출·통보·동의) 문장·서식 줄은 세지 않는다."""
+    text = "\n".join(line for line in text.split("\n") if not _FORM_LINE.search(line))
     return any(_is_prohibition(sentence) for sentence in _SENTENCE_END.split(text))
 
 
@@ -1176,6 +1180,8 @@ def _excerpt_prohibitions(lines: list[str]) -> list[str]:
         head, text = (match.group(1), match.group(2)) if match else ("", line)
         if line.endswith("· 표]"):
             table_head = line
+            continue
+        if _FORM_LINE.search(text):
             continue
         sentences = [s for s in _EXCERPT_SPLIT.split(text) if s.strip()]
         hits = [i for i, s in enumerate(sentences) if _is_prohibition(s)]
