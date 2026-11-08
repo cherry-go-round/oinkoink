@@ -1,6 +1,3 @@
-import { NotoSansKR_400Regular } from '@expo-google-fonts/noto-sans-kr/400Regular';
-import { NotoSansKR_500Medium } from '@expo-google-fonts/noto-sans-kr/500Medium';
-import { NotoSansKR_700Bold } from '@expo-google-fonts/noto-sans-kr/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -44,9 +41,9 @@ export default function RootLayout() {
 function RootNavigator() {
   const { status, isOnboardingPending } = useAuth();
   const [isFontLoaded, fontError] = useFonts({
-    [fontFamilies.regular]: NotoSansKR_400Regular,
-    [fontFamilies.medium]: NotoSansKR_500Medium,
-    [fontFamilies.bold]: NotoSansKR_700Bold,
+    [fontFamilies.regular]: require('@/assets/fonts/Pretendard-Regular.otf'),
+    [fontFamilies.medium]: require('@/assets/fonts/Pretendard-Medium.otf'),
+    [fontFamilies.bold]: require('@/assets/fonts/Pretendard-Bold.otf'),
   });
   const isFontReady = isFontLoaded || fontError !== null;
   const isReady = isFontReady && status !== 'checking';
@@ -82,6 +79,10 @@ function RootNavigator() {
             <Stack.Screen name="announcements/[id]/houses/[unitId]" />
             <Stack.Screen name="documents/[documentId]" />
             <Stack.Screen name="applications/new" />
+            <Stack.Screen name="my-info/index" />
+            <Stack.Screen name="my-info/search" />
+            <Stack.Screen name="my-info/edit/[step]" />
+            <Stack.Screen name="my-info/terms/[termId]" />
           </Stack.Protected>
           <Stack.Screen name="auth/kakao/callback" />
         </Stack>
