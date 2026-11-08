@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -9,7 +10,6 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import {
   ALL_STATUS_OPTIONS,
-  getStepIndex,
   STATUS_FLOWS,
   STATUS_LABELS,
   type HousingApplicationStatus,
@@ -18,6 +18,7 @@ import {
 
 import type { ApplicationListItem, NextAction } from '../types';
 import { AgencyLogo } from './AgencyLogo';
+import { StatusSteps } from './StatusSteps';
 
 interface ActiveApplicationCardProps {
   application: ApplicationListItem;
@@ -53,12 +54,13 @@ export function ActiveApplicationCard({
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
 
   const statusFlow = application.statusFlow ? STATUS_FLOWS[application.statusFlow] : null;
-  const currentStepIndex = application.statusFlow
-    ? getStepIndex(application.statusFlow, application.status)
-    : 0;
   const isUnknown = application.status === 'UNKNOWN';
   const nextAction = application.nextAction;
   const dueLine = nextAction ? getDueLine(nextAction) : null;
+
+  function openDetail() {
+    router.push(`/applications/${application.id}`);
+  }
 
   function openMenu() {
     editButtonRef.current?.measureInWindow((x, y, width, height) => {
@@ -76,12 +78,19 @@ export function ActiveApplicationCard({
     onTerminate(application.id, reason);
   }
 
-  // TODO(S15P31A303-208): 카드를 누르면 신청 상세(07-6)로 간다.
   return (
-    <View style={styles.container}>
+    // 카드 어디를 눌러도 상세로 간다. 안에 「수정」 같은 버튼이 있어 카드 자체는 접근성 요소로 묶지 않고
+    // (묶으면 안쪽 버튼을 화면 낭독기가 못 찾고, 웹에서는 button 안에 button이 된다) 공고명을 링크로 둔다.
+    <Pressable accessible={false} onPress={openDetail} style={styles.container}>
       <View style={styles.titleRow}>
         <AgencyLogo agency={application.agency} />
-        <Text style={styles.title} numberOfLines={1}>
+        <Text
+          accessibilityRole="link"
+          accessibilityHint="신청 상세로 이동"
+          onPress={openDetail}
+          style={styles.title}
+          numberOfLines={1}
+        >
           {application.title}
         </Text>
         {application.isCorrected && <Badge label="정정" tone="error" />}
@@ -111,19 +120,8 @@ export function ActiveApplicationCard({
         </Pressable>
       </View>
 
-      {statusFlow && (
-        <View style={styles.steps}>
-          {statusFlow.steps.map((step, index) => {
-            const isReached = !isUnknown && index <= currentStepIndex;
-            const isCurrent = !isUnknown && index === currentStepIndex;
-            return (
-              <View key={step} style={styles.step}>
-                <View style={[styles.stepBar, isReached && styles.stepBarReached]} />
-                <Text style={isCurrent ? styles.currentStepLabel : styles.stepLabel}>{step}</Text>
-              </View>
-            );
-          })}
-        </View>
+      {application.statusFlow && (
+        <StatusSteps statusFlow={application.statusFlow} status={application.status} />
       )}
 
       {nextAction && (
@@ -185,7 +183,7 @@ export function ActiveApplicationCard({
           onClose={() => setMenuAnchor(null)}
         />
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -234,32 +232,6 @@ const styles = StyleSheet.create({
   editIcon: {
     width: sizes.iconSmall,
     height: sizes.iconSmall,
-  },
-  steps: {
-    flexDirection: 'row',
-    gap: spacing[4],
-  },
-  step: {
-    flex: 1,
-    gap: fineSpacing[6],
-  },
-  stepBar: {
-    height: sizes.progressBarHeight,
-    borderRadius: radius[2],
-    backgroundColor: colors.border,
-  },
-  stepBarReached: {
-    backgroundColor: colors.textPrimary,
-  },
-  stepLabel: {
-    ...textStyles.caption11Medium,
-    textAlign: 'center',
-    color: colors.textSecondary,
-  },
-  currentStepLabel: {
-    ...textStyles.caption11Bold,
-    textAlign: 'center',
-    color: colors.textPrimary,
   },
   // 연회색(color/bg/subtle): 다음 할 일 상자
   nextAction: {

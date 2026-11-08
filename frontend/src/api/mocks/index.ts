@@ -16,8 +16,16 @@ import {
   mockAnalysisScenarios,
 } from '@/features/announcementDetail/mocks';
 import type { MyTrackRequest } from '@/features/announcementDetail/types';
-import { findMockHousingApplications } from '@/features/application/mocks';
-import type { ApplicationScope } from '@/features/application/types';
+import {
+  cancelMockSubmission,
+  changeMockApplicationStatus,
+  findMockHousingApplicationDetail,
+  findMockHousingApplications,
+  findMockLinkedNotice,
+  findMockNextTasks,
+  recordMockSubmission,
+} from '@/features/application/mocks';
+import type { ApplicationScope, StatusChangeRequest } from '@/features/application/types';
 import {
   DEFAULT_MOCK_SCENARIO,
   findMockHomeSchedules,
@@ -157,6 +165,34 @@ const MOCK_ROUTES: MockRoute[] = [
     data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
       findMockHousingApplications(toApplicationScope(getQueryText(query, 'scope'))),
   },
+  // 신청 상세 B3·B17과 상태 변경·제출 기록 B4~B6. 목록과 같은 mock 저장소를 고친다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId',
+    data: ({ applicationId }: Record<string, string>) =>
+      findMockHousingApplicationDetail(applicationId),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId/next-tasks',
+    data: ({ applicationId }: Record<string, string>) => findMockNextTasks(applicationId),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/housing-applications/:applicationId/status',
+    data: ({ applicationId }: Record<string, string>, body: unknown) =>
+      changeMockApplicationStatus(applicationId, body as StatusChangeRequest),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/housing-applications/:applicationId/submissions/:stage',
+    data: ({ applicationId }: Record<string, string>) => recordMockSubmission(applicationId),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/housing-applications/:applicationId/submissions/:stage',
+    data: ({ applicationId }: Record<string, string>) => cancelMockSubmission(applicationId),
+  },
   { method: 'POST', pattern: '/me/housing-applications', data: mockRecordCreated },
   { method: 'POST', pattern: '/me/housing-applications/manual', data: mockRecordCreated },
   // 추가 질문 A22~A27(features/additionalQuestions/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
@@ -223,7 +259,11 @@ const MOCK_ROUTES: MockRoute[] = [
   {
     method: 'GET',
     pattern: '/notices/:noticeId',
-    data: ({ noticeId }: Record<string, string>) => findMockSummary(noticeId),
+    // 신청 관리 mock 기록이 연결한 공고면 이름·유형을 그 기록에 맞춘다.
+    data: ({ noticeId }: Record<string, string>) => ({
+      ...findMockSummary(noticeId),
+      ...findMockLinkedNotice(noticeId),
+    }),
   },
   {
     method: 'GET',

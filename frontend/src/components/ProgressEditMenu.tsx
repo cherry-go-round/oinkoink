@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Modal, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 
 import { ChoiceRow } from '@/components/ChoiceRow';
 import { colors, popoverShadow } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
+import { textStyles } from '@/theme/typography';
 
 import {
   TERMINATION_OPTIONS,
@@ -32,7 +33,12 @@ interface ProgressEditMenuProps {
   /** 미선정·취소·포기 */
   onTerminate: (reason: TerminationReason) => void;
   onClose: () => void;
+  /** 선택지 아래 한 줄 안내. 신청 상세는 「잘못 고른 상태는 그냥 바꾸면 돼요」를 둔다 */
+  footnote?: string;
 }
+
+/** 안내 한 줄의 높이(위 여백 + 두 줄). 팝오버를 위로 띄울지 정할 때 쓴다. */
+const FOOTNOTE_HEIGHT = spacing[8] + (textStyles.caption12Regular.lineHeight ?? 0) * 2;
 
 /**
  * 진행 단계 수정 팝오버(Figma `325:92` 등). 버튼 아래 오른쪽 끝에 맞춰 뜨고,
@@ -45,11 +51,13 @@ export function ProgressEditMenu({
   onStatusSelect,
   onTerminate,
   onClose,
+  footnote,
 }: ProgressEditMenuProps) {
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
 
   const rowCount = options.length + TERMINATION_OPTIONS.length;
-  const menuHeight = spacing[8] * 2 + rowCount * sizes.choiceRowCompactHeight + 1;
+  const menuHeight =
+    spacing[8] * 2 + rowCount * sizes.choiceRowCompactHeight + 1 + (footnote ? FOOTNOTE_HEIGHT : 0);
   const anchorTop = anchor.y + ANDROID_WINDOW_OFFSET;
   const belowTop = anchorTop + anchor.height + spacing[4];
   const top =
@@ -87,6 +95,7 @@ export function ProgressEditMenu({
               onPress={() => onTerminate(option.reason)}
             />
           ))}
+          {footnote && <Text style={styles.footnote}>{footnote}</Text>}
         </View>
       )}
     </Modal>
@@ -105,5 +114,11 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: colors.divider,
+  },
+  footnote: {
+    ...textStyles.caption12Regular,
+    paddingTop: spacing[8],
+    paddingHorizontal: spacing[8],
+    color: colors.textSecondary,
   },
 });
