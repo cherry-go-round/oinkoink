@@ -110,6 +110,7 @@ class EvidenceClauseFilterTest {
     }
 
     private static NoticeFile file(String fileId) {
-        return new NoticeFile(fileId, "NOTICE", "PDF", null, fileId + ".pdf", "raw/a.pdf", "https://example.test");
+        return new NoticeFile(fileId, "NOTICE", "PDF", null, fileId + ".pdf", "raw/a.pdf", null,
+            "https://example.test");
     }
 }

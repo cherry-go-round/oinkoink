@@ -37,6 +37,22 @@ RUN uv sync --frozen --no-dev --no-editable
 # 가상환경이 이 경로의 Python을 가리키므로 빌드 단계와 같은 이미지를 쓴다. uv·소스·테스트는 넘어오지 않는다
 FROM python:3.12.15-slim-trixie
 
+# HWP·HWPX 첨부를 보기용 PDF로 바꾸는 도구(523). 코드보다 먼저 두어 이 층(약 700MB)은 버전이 바뀌어도
+# 다시 쌓이지 않는다. LibreOffice Writer(MPL) + Java(H2Orestart가 Java 확장) + 한글 글꼴.
+# fonts-noto-cjk는 나눔에 없는 기호(반각 가운뎃점 U+FF65 등)를 채운다.
+# H2Orestart(HWP·HWPX 읽기 확장, GPLv3)는 우리 코드와 링크하지 않고 soffice가 읽기만 한다
+ARG H2ORESTART_VERSION=0.8.0
+ARG H2ORESTART_SHA256=f36c19fa6b7dff1cf34114d926bdc088e6bcfa7fdc93d67eaafd3f572be1d62c
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libreoffice-writer-nogui libreoffice-java-common default-jre-headless \
+        fonts-nanum fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ebandal/H2Orestart/releases/download/v${H2ORESTART_VERSION}/H2Orestart.oxt', '/tmp/H2Orestart.oxt')" \
+    && echo "${H2ORESTART_SHA256}  /tmp/H2Orestart.oxt" | sha256sum -c - \
+    && unopkg add --shared /tmp/H2Orestart.oxt \
+    && rm -f /tmp/H2Orestart.oxt
+
 # root로 실행하면 컨테이너가 뚫렸을 때 피해가 커지므로 전용 사용자로 실행한다
 # uid·gid는 서버에 없는 10001로 고정한다. 자동 배정(999)은 서버의 gitlab-runner와 겹쳐 탈출 시 같은 사용자로 취급된다
 RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app

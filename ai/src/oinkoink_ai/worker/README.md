@@ -13,8 +13,9 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 
 | 파일 | 내용 |
 | --- | --- |
-| `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST \| collect-lh … \| collect-sh …]` |
+| `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST \| collect-lh … \| collect-sh … \| convert-pdf …]` |
 | `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(배치 흐름이 수집 결과로 만든다). `extra_documents`(양식·단지 이미지·카탈로그)는 파싱하지 않고 문서 행으로만 저장한다 |
+| `convert_pdf.py` | HWP·HWPX를 보기용 PDF로 바꾸기(523). `convert_to_pdf`는 `soffice`(LibreOffice + H2Orestart, ai 이미지에 있음)를 파일마다 새 임시 프로필로, 120초 제한으로 실행한다. 바꾼 PDF는 S3 `converted/{원본 content_hash}.pdf`에 한 번만 두고 문서 계약 칸 `converted_s3_key`에 남긴다(BE A9·A10이 읽는다). 바꾸지 못하면 칸을 비우고 처리를 계속한다. `backfill_converted_pdfs`는 일회성 `convert-pdf` |
 | `batch.py` | `run_batch(job, …)`: 배치 한 번(294). 기관 수집 → 상품 분류 → 공고별 `run_notice` → 수집시도·요약 → `finish_batch_job`. 아래 "배치 흐름" |
 | `llm_cache.py` | GMS 응답 기록(230, 360). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다. serve는 S3 `llm/`, `run-local`은 `--store-dir/llm-cache/`. 기록 키는 지시문 글만 보고, 사용량에 캐시 토큰·배치 여부를 남긴다(515) |
 | `llm_batch.py` | Claude API 직접 호출(515). `LLM_PROVIDER=anthropic`이고 `ANTHROPIC_API_KEY`가 있으면 공고마다 Message Batch 회차로 `llm_cache` 기록을 채운다: 저장 없이 파이프라인을 돌려 기록에 없는 요청을 모으고(재추출·서류처럼 앞 결과가 필요한 요청은 다음 회차), 배치(50% 할인)로 보내 결과를 기록한다. 지시문에는 1시간 프롬프트 캐시를 붙인다. 회차마다 최대 `ANTHROPIC_BATCH_WAIT_MINUTES`(30) 기다리고 넘으면 취소해 끝난 결과만 쓴다. 기록하지 못한 요청은 마지막 실행에서 바로 부른다. 크레딧이 떨어지면 그날 남은 처리를 GMS로 한다 |
@@ -88,10 +89,22 @@ uv run --env-file .env python -m oinkoink_ai.worker fill-complexes --from 2026-0
 - `DATA_GO_KR_KEY`·`POSTGRES_*`가 필요하다. `JUSO_API_KEY`·`VWORLD_API_KEY`가 비면 단지는 위치 없이(`SKIPPED`) 저장하고, `KAKAO_REST_API_KEY`가 비면 주변 시설만 뺀다.
 - 같은 원문 주소의 좌표가 이미 DB에 있으면 외부 API를 다시 부르지 않는다. 다시 돌려도 행은 덮어쓴다.
 
+### `convert-pdf` (저장한 HWP·HWPX 첨부를 보기용 PDF로 바꾸기, 523)
+
+```bash
+python -m oinkoink_ai.worker convert-pdf          # 대상 파일·문서 행 수만 센다
+python -m oinkoink_ai.worker convert-pdf --apply  # 바꿔서 S3에 두고 문서 행에 남긴다
+```
+
+- `soffice`가 있는 ai 이미지 안에서 돌린다(로컬 macOS의 LibreOffice에는 HWP 확장이 없다). `POSTGRES_*`·S3 설정이 필요하다.
+- 받아 둔 HWP·HWPX(`s3_key` 있음) 중 `payload_json.converted_s3_key`가 없는 문서를 원본 해시별로 한 번 바꾸고, 같은 해시의 문서 행에 키를 더한다. 원본 칸(`s3_key`·`content_hash`)은 건드리지 않는다.
+- 파일마다 커밋한다. 이미 남긴 문서는 건너뛰므로 다시 돌려도 된다. 바꾸지 못한 파일이 있으면 종료 코드 1이다.
+- 배치(`serve`)는 새로 처리하는 공고에서 같은 일을 한다. 이 명령은 523 전에 저장한 공고용이다. 이미 적재한 결과를 다시 적재하면(`payload_json`을 다시 씀) 키가 빠질 수 있어 이 명령을 다시 돌린다.
+
 ## 공고 1건 순서 (`run_notice`)
 
 1. 원본 파일 → S3 `raw/{content_hash}.{확장자}`, 문서 행
-2. 파싱(`parse/`): PDF는 쪽 상한으로 나누고, HWP·HWPX는 원본을 그대로 Upstage에 보낸다. 같은 파일·옵션의 응답이 S3에 있으면 다시 부르지 않는다.
+2. 파싱(`parse/`): PDF는 쪽 상한으로 나눈다. HWP·HWPX는 서버 배치에서 보기용 PDF로 바꿔(523) 그 PDF를 보낸다. 근거 좌표가 앱 뷰어의 PDF와 맞는다. 바꾸지 못했거나 `run-local`이면 원본을 그대로 보낸다. 같은 파일·옵션의 응답이 S3에 있으면 다시 부르지 않는다.
 3. P2c 공고 단위 준비(`extract/notice_prep.py`): 공고일, 신청 경로·모집 구분·모집단위
 4. 묶기(`extract/bundles.py`), 추출 대상 묶음마다 추출(경로 목록을 입력에 붙임). 서류 묶음은 맨 뒤에 돌려 이 공고의 배점 항목을 입력에 붙인다(398)
    - 조건 묶음: `extract_rules` → 묶음 검증(`validate_bundle_extraction`)

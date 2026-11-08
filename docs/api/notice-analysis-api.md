@@ -134,6 +134,12 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - 정정 건은 B18에 없다. FE가 정정 API와 합친다(「홈 호출 구성」)
 - 확인 건 키는 `상태:일정 종류`이고 날짜가 없다. 정정으로 날짜만 바뀌면 숨김이 유지된다
 
+### 11/08 HWP·HWPX 보기용 PDF (-523)
+
+- A10: HWP·HWPX를 보기용 PDF로 바꿨으면 그 줄은 `format: PDF`, `openAction: PDF_VIEWER`다. `fileId`는 원래 문서 id 그대로라 A7·A8 근거도 같은 PDF를 연다. 원본은 `originalFile`(`<문서 id>-original`, `DOWNLOAD`)에 둔다. FE는 바꿀 것이 없다
+- A9: `<문서 id>`는 보기용 PDF가 있으면 그것을, `<문서 id>-original`은 원본을 서명한다
+- 바꾸지 못한 파일(변환 실패, ZIP 안 양식 등)은 지금처럼 그 줄이 `DOWNLOAD`다
+
 ### 11/04 내 신청 목록·상세 구현 (-252)
 
 - B2·B3를 구현하며 -375 구현(ADR 0008)에 맞췄다. 종료는 `status: CLOSED`가 아니라 `completed: true`다. `status`는 종료한 기록도 마지막 진행 상태를 그대로 준다. `terminationReason`에 `CONTRACT_COMPLETED`는 없다. 계약 완료로 종료한 기록은 `completed: true` + `status: CONTRACTED` + 사유 `null`이다
@@ -1901,6 +1907,7 @@ A10에서 `openAction`이 `PDF_VIEWER`·`DOWNLOAD`인 파일만 A9를 부른다.
 
 - `fileId`는 문서 id(`DOC-{내용 해시 앞 16자}`). 같은 파일이 여러 공고 버전에 있으면 같은 id라 가장 최근 문서 행으로 서명한다. 없는 id는 `404 FILE_NOT_FOUND`
 - 서명은 backend 키(`raw/`·`converted/` 읽기만)로 계산만 하고 S3를 부르지 않는다. 버킷 설정(`S3_BUCKET`)이 없으면 `SIGNING_UNAVAILABLE`
+- HWP·HWPX를 바꾼 보기용 PDF(`notice_document.payload_json.converted_s3_key`, -523)가 있으면 문서 id는 그 PDF(`PDF_VIEWER`)에 서명한다. `<문서 id>-original`은 원본(`s3_key`, `DOWNLOAD`)에 서명한다. 보기용 PDF가 없는 문서의 `-original`은 `404 FILE_NOT_FOUND`
 - 열람 암호 PDF는 문서 행에 표시가 없어 아직 구별하지 못한다(`available: true`로 나가고 뷰어에서 열리지 않음)
 
 Python 판정과 관계 없음.
@@ -1981,8 +1988,8 @@ GET /notices/{noticeId}/files
 
 | 값 | 조건 | 예 |
 | --- | --- | --- |
-| `PDF_VIEWER` | 파일을 받았고(`s3_key` 있음) PDF | 공고문·별표·Q&A PDF |
-| `DOWNLOAD` | 파일을 받았고 PDF가 아님 | 주택목록 XLSX, 양식 HWP·HWPX·ZIP, PDF가 없는 공고문 HWP |
+| `PDF_VIEWER` | 파일을 받았고(`s3_key` 있음) PDF이거나, HWP·HWPX를 보기용 PDF로 바꿨음(-523) | 공고문·별표·Q&A PDF, 바꾼 Q&A·양식 HWPX |
+| `DOWNLOAD` | 파일을 받았고 PDF가 아니며 보기용 PDF도 없음 | 주택목록 XLSX, ZIP, 바꾸지 못한 HWP·HWPX |
 | `EXTERNAL_LINK` | 파일을 받지 않음(`s3_key` 없음) | 카탈로그, 받다 실패한 단지 이미지 |
 
 열람 암호 PDF처럼 뷰어에서 열 수 없는 파일은 A9가 열 수 없음을 알리고, FE는 “앱에서 열 수 없는 파일이에요” + `sourceUrl`을 보여 준다.
@@ -1991,7 +1998,7 @@ GET /notices/{noticeId}/files
 
 한 문서가 뷰어용 파일과 원본 파일로 나뉘면 한 줄로 주고 원본을 여기에 둔다. 근거 좌표는 뷰어용 PDF 기준이므로 A7·A8의 `fileId`는 항상 뷰어용 파일을 가리킨다.
 
-- HWP·HWPX 공고문을 PDF로 바꾼 경우: `fileId` = 바꾼 PDF, `originalFile` = 원본 HWP(`DOWNLOAD`). **변환은 다음에 구현한다.** 그전에는 `originalFile: null`이고, PDF가 없는 공고문 HWP는 그 줄 자체가 `DOWNLOAD`다
+- HWP·HWPX를 PDF로 바꾼 경우(-523, 공고문·Q&A·양식 모두): `fileId` = 원래 문서 id(보기용 PDF를 연다), `format: PDF`, `originalFile` = `{fileId: "<문서 id>-original", format: "HWPX", openAction: "DOWNLOAD", sourceUrl}`. 바꾸지 못했으면 `originalFile: null`이고 그 줄이 `DOWNLOAD`다
 - 공고문 PDF가 있어 받지 않은 공고문 HWP(LH는 두 파일을 함께 올리는 경우가 많다): 따로 줄을 만들지 않고 PDF 줄의 `originalFile`(`EXTERNAL_LINK`)로 붙이는 방향. 어느 PDF에 붙일지는 `검토 필요`
 
 ### A10 추가 확인
@@ -1999,7 +2006,7 @@ GET /notices/{noticeId}/files
 | 확인 사항 | 담당 |
 | --- | --- |
 | 단지 이미지·카탈로그는 문서 행에 첨부 쓰임이 남지 않아 `kind: OTHER`로 다른 기타 첨부와 함께 나온다. 1차는 그대로 목록에 둔다. 구분이 필요해지면 문서 행에 첨부 쓰임을 남긴다 | `AI(수집) + BE` |
-| HWP·HWPX 공고문 PDF 변환(변환 도구·바꾼 PDF 저장 위치). 다음 구현 | `AI(추출)` |
+| ~~HWP·HWPX 공고문 PDF 변환~~ → -523: LibreOffice + H2Orestart, `converted/{원본 해시}.pdf`, 문서 행 `payload_json.converted_s3_key` | `AI(추출)` |
 | 받지 않은 공고문 HWP를 어느 공고문 PDF의 `originalFile`로 붙일지 | `BE` (-301에서 정함) |
 | A9 응답 JSON. 「기존 NTC-API-07」 정의 위치(-125 결과 문서)와 서명 URL 만료 시간 | `BE` (-301에서 정함) |
 | 이전 버전 파일 목록은 정정 이력(CHG-03, -246)에서 다룬다. 이번 범위 밖 | — |
@@ -2007,7 +2014,7 @@ GET /notices/{noticeId}/files
 ### BE 구현(-301)
 
 - 현재 공고 버전 문서를 적재 순서(기관 첨부 순서)대로. `fileName` = 문서 `source_label`, `categoryLabel` = `source_category_label`
-- `originalFile`은 HWP→PDF 변환이 아직 없어 늘 `null`. 받지 않은 공고문 HWP를 공고문 PDF에 붙이는 일도 변환과 함께 정한다(지금은 각각 한 줄)
+- `originalFile`은 보기용 PDF로 바꾼 HWP·HWPX에만 있다(-523). 받지 않은 공고문 HWP를 공고문 PDF에 붙이는 일은 아직 하지 않는다(지금은 각각 한 줄)
 
 ---
 

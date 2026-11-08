@@ -304,6 +304,8 @@ class Document(SchemaModel):
     content_hash: str | None = None
     page_count: int | None = None
     parse_result_s3_key: str | None = None
+    # HWP·HWPX를 바꾼 보기용 PDF 키(`converted/…`, 523). 바꾸지 않았거나 실패하면 비어 있다
+    converted_s3_key: str | None = None
     collected_at: datetime
     added_by_retry: bool | None = None
 

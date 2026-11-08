@@ -91,6 +91,29 @@ class NoticeEvidenceServiceTest {
     }
 
     @Test
+    void convertedHwpxOpensInViewerAndKeepsOriginalForDownload() {
+        jdbcClient.sql("""
+                update housing.notice_document
+                set payload_json = payload_json || '{"converted_s3_key": "converted/q.pdf"}'::jsonb
+                where source_document_id = 'DOC-52279bd57fac9b00'
+                """).update();
+
+        FileItem qna = fileService.getFiles(JEJU).files().getLast();
+        FileAccessResponse original = fileService.getFileAccess("DOC-52279bd57fac9b00-original");
+
+        assertThat(qna.fileId()).isEqualTo("DOC-52279bd57fac9b00");
+        assertThat(qna.format()).isEqualTo("PDF");
+        assertThat(qna.openAction()).isEqualTo("PDF_VIEWER");
+        assertThat(qna.originalFile()).isNotNull();
+        assertThat(java.util.Objects.requireNonNull(qna.originalFile()).fileId())
+            .isEqualTo("DOC-52279bd57fac9b00-original");
+        assertThat(java.util.Objects.requireNonNull(qna.originalFile()).format()).isEqualTo("HWPX");
+        assertThat(java.util.Objects.requireNonNull(qna.originalFile()).openAction()).isEqualTo("DOWNLOAD");
+        assertThat(original.openAction()).isEqualTo("DOWNLOAD");
+        assertThat(original.unavailableReason()).isEqualTo("SIGNING_UNAVAILABLE");
+    }
+
+    @Test
     void fileAccessWithoutSigningSettingsFallsBackToSourceUrl() {
         // 테스트에는 S3 버킷 설정이 없다
         FileAccessResponse access = fileService.getFileAccess("DOC-b40127b8ea0f0d07");

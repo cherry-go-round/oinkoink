@@ -3,6 +3,7 @@ package com.oinkoink.domain.notice.application;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.notice.application.FileUrlSigner.SignedUrl;
@@ -11,14 +12,21 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersio
 import com.oinkoink.domain.notice.application.dto.response.FileAccessResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse.FileItem;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse.OriginalFile;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.exception.NoticeFileNotFoundException;
 
 /**
  * 공고 첨부 목록(A10)과 파일 열기(A9, -301). 판정 미지원·분석 실패 공고도 목록을 준다.
+ *
+ * <p>HWP·HWPX를 바꾼 보기용 PDF가 있으면(-523) 문서 id는 그 PDF를 열고, 원본은 {@code <문서 id>-original}로
+ * 내려받는다(A10 {@code originalFile}).
  */
 @Service
 public class NoticeFileService {
+
+    /** 보기용 PDF가 있는 문서의 원본 파일 id 접미사. 문서 id({@code DOC-…})와 겹치지 않는다. */
+    static final String ORIGINAL_SUFFIX = "-original";
 
     private final NoticeQueryRepository noticeQuery;
     private final NoticeEvidenceQueryRepository evidenceQuery;
@@ -43,12 +51,12 @@ public class NoticeFileService {
             .map(file -> new FileItem(
                 file.fileId(),
                 file.kind(),
-                file.format(),
+                file.viewerFormat(),
                 file.categoryLabel(),
                 file.fileName(),
                 openAction(file),
                 file.sourceUrl(),
-                null))
+                originalFile(file)))
             .toList();
         return new NoticeFilesResponse(noticeId, version.noticeDate(), files);
     }
@@ -59,16 +67,21 @@ public class NoticeFileService {
      * @throws NoticeFileNotFoundException 없는 문서 id
      */
     public FileAccessResponse getFileAccess(String fileId) {
-        NoticeFile file = evidenceQuery.findFile(fileId).orElseThrow(() -> new NoticeFileNotFoundException(fileId));
-        String objectKey = file.objectKey();
+        boolean original = fileId.endsWith(ORIGINAL_SUFFIX);
+        String documentId = original ? fileId.substring(0, fileId.length() - ORIGINAL_SUFFIX.length()) : fileId;
+        NoticeFile file = evidenceQuery.findFile(documentId)
+            .filter(found -> !original || found.convertedKey() != null)
+            .orElseThrow(() -> new NoticeFileNotFoundException(fileId));
+        String openAction = original ? "DOWNLOAD" : openAction(file);
+        String objectKey = original ? file.objectKey() : file.viewerKey();
         if (objectKey == null) {
-            return unavailable(file, "NOT_COLLECTED");
+            return unavailable(fileId, openAction, file, "NOT_COLLECTED");
         }
         Optional<SignedUrl> signed = fileUrlSigner.sign(objectKey);
         if (signed.isEmpty()) {
-            return unavailable(file, "SIGNING_UNAVAILABLE");
+            return unavailable(fileId, openAction, file, "SIGNING_UNAVAILABLE");
         }
-        return new FileAccessResponse(fileId, openAction(file), true, signed.get().url(), signed.get().expiresAt(),
+        return new FileAccessResponse(fileId, openAction, true, signed.get().url(), signed.get().expiresAt(),
             null, file.sourceUrl());
     }
 
@@ -79,10 +92,20 @@ public class NoticeFileService {
         if (file.objectKey() == null) {
             return "EXTERNAL_LINK";
         }
-        return "PDF".equals(file.format()) ? "PDF_VIEWER" : "DOWNLOAD";
+        return "PDF".equals(file.viewerFormat()) ? "PDF_VIEWER" : "DOWNLOAD";
     }
 
-    private static FileAccessResponse unavailable(NoticeFile file, String reason) {
-        return new FileAccessResponse(file.fileId(), openAction(file), false, null, null, reason, file.sourceUrl());
+    /**
+     * 명세 A10 {@code originalFile}: 보기용 PDF로 바꾼 문서의 원본(내려받기). 바꾸지 않았으면 null.
+     */
+    private static @Nullable OriginalFile originalFile(NoticeFile file) {
+        if (file.convertedKey() == null) {
+            return null;
+        }
+        return new OriginalFile(file.fileId() + ORIGINAL_SUFFIX, file.format(), "DOWNLOAD", file.sourceUrl());
+    }
+
+    private static FileAccessResponse unavailable(String fileId, String openAction, NoticeFile file, String reason) {
+        return new FileAccessResponse(fileId, openAction, false, null, null, reason, file.sourceUrl());
     }
 }

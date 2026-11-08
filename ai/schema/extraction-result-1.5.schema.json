@@ -1562,6 +1562,18 @@
           "default": null,
           "title": "Parse Result S3 Key"
         },
+        "converted_s3_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Converted S3 Key"
+        },
         "collected_at": {
           "format": "date-time",
           "title": "Collected At",
