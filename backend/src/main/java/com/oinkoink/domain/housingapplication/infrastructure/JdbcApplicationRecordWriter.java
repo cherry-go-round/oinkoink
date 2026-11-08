@@ -1,19 +1,25 @@
 package com.oinkoink.domain.housingapplication.infrastructure;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.oinkoink.domain.housingapplication.application.ApplicationAnswers;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter;
+import com.oinkoink.domain.housingapplication.application.MyApplicationDetailResponse.ManualNotice;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 신청 기록 행 INSERT(B10·B11). 칸별 답은 {@code answers_json}, 직접 입력의 공급기관·링크는 {@code manual_metadata_json}에
- * 둔다. 등록 시각을 {@code created_at}·{@code updated_at}에 같이 넣는다.
+ * 신청 기록 행 INSERT(B10·B11)·UPDATE(B12·B13)·DELETE(B7). 칸별 답은 {@code answers_json}, 직접 입력의 공급기관·링크는
+ * {@code manual_metadata_json}에 둔다. 등록 시각을 {@code created_at}·{@code updated_at}에 같이 넣는다. 수정 때
+ * {@code updated_at}은 DB 트리거가 바꾼다.
  */
 @Repository
 public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
@@ -58,10 +64,81 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
     }
 
     @Override
-    public long createManual(ManualRecord record) {
+    public Optional<StoredRecord> findRecord(long memberId, long applicationId) {
+        return jdbc.sql("""
+                select a.housing_application_record_id, n.service_notice_id, a.notice_version_id, a.rule_revision,
+                       a.apply_track_id, a.answers_json::text as answers, a.manual_notice_name,
+                       a.manual_metadata_json->>'agency' as agency, a.manual_metadata_json->>'url' as url,
+                       a.is_completed
+                from housing.housing_application_record a
+                left join housing.notice n on n.notice_id = a.notice_id
+                where a.member_id = :memberId and a.housing_application_record_id = :id
+                """)
+            .param("memberId", memberId)
+            .param("id", applicationId)
+            .query((rs, rowNum) -> toStoredRecord(rs))
+            .optional();
+    }
+
+    @Override
+    public void updateLinked(long applicationId, LinkedUpdate update) {
+        jdbc.sql("""
+                update housing.housing_application_record
+                set notice_version_id = :noticeVersionId, rule_revision = :ruleRevision,
+                    apply_track_id = :applyTrackId, answers_json = cast(:answers as jsonb)
+                where housing_application_record_id = :id
+                """)
+            .param("id", applicationId)
+            .param("noticeVersionId", update.noticeVersionId())
+            .param("ruleRevision", update.ruleRevision())
+            .param("applyTrackId", update.applyTrackId())
+            .param("answers", mapper.writeValueAsString(update.answers()))
+            .update();
+    }
+
+    @Override
+    public void updateManual(long applicationId, ManualNotice notice) {
+        jdbc.sql("""
+                update housing.housing_application_record
+                set manual_notice_name = :name, manual_metadata_json = cast(:metadata as jsonb)
+                where housing_application_record_id = :id
+                """)
+            .param("id", applicationId)
+            .param("name", notice.name())
+            .param("metadata", toManualMetadata(notice.agency(), notice.url()))
+            .update();
+    }
+
+    @Override
+    public void delete(long applicationId) {
+        jdbc.sql("delete from housing.housing_application_record where housing_application_record_id = :id")
+            .param("id", applicationId)
+            .update();
+    }
+
+    private StoredRecord toStoredRecord(ResultSet rs) throws SQLException {
+        String answers = rs.getString("answers");
+        String manualName = rs.getString("manual_notice_name");
+        return new StoredRecord(
+            rs.getLong("housing_application_record_id"),
+            rs.getString("service_notice_id"),
+            rs.getObject("notice_version_id", Long.class),
+            rs.getObject("rule_revision", Integer.class),
+            rs.getObject("apply_track_id", Long.class),
+            answers == null ? null : mapper.readValue(answers, ApplicationAnswers.class),
+            manualName == null ? null : new ManualNotice(manualName, rs.getString("agency"), rs.getString("url")),
+            rs.getBoolean("is_completed"));
+    }
+
+    private String toManualMetadata(@Nullable String agency, @Nullable String url) {
         Map<String, @Nullable String> metadata = new LinkedHashMap<>();
-        metadata.put("agency", record.agency());
-        metadata.put("url", record.url());
+        metadata.put("agency", agency);
+        metadata.put("url", url);
+        return mapper.writeValueAsString(metadata);
+    }
+
+    @Override
+    public long createManual(ManualRecord record) {
         return jdbc.sql(INSERT)
             .param("memberId", record.memberId())
             .param("kind", "MANUAL")
@@ -71,7 +148,7 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
             .param("applyTrackId", null)
             .param("answers", null)
             .param("manualName", record.name())
-            .param("manualMetadata", mapper.writeValueAsString(metadata))
+            .param("manualMetadata", toManualMetadata(record.agency(), record.url()))
             .param("status", record.status())
             .param("completed", record.completed())
             .param("terminationReason", record.terminationReason())

@@ -140,6 +140,7 @@ def test_lists_rows_with_category_region_and_raw_title(make_settings, fake_gh: F
         "deadline": "2026-10-28",
         "state": "접수마감",
     }
+    assert first.closes_on == date(2026, 10, 28) and first.is_closed  # deadline·state(518)
     assert first.post_url is not None
     assert first.post_url.startswith(f"{BASE}/sb/sr/sr7150/selectPbancDetailView.do?previewYn=N")
     assert "pbancNo=839" in first.post_url

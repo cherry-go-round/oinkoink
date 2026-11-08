@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
+import com.oinkoink.domain.judgment.application.ClosedApplicationQuery;
+import com.oinkoink.domain.judgment.application.ClosedApplicationQuery.ClosedApplication;
 import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
@@ -44,19 +46,23 @@ public class MemberProfileSnapshotReader {
 
     private final JdbcClient jdbcClient;
 
-    public MemberProfileSnapshotReader(MemberProfileQueryService profileQuery, JdbcClient jdbcClient) {
+    private final ClosedApplicationQuery closedApplicationQuery;
+
+    public MemberProfileSnapshotReader(MemberProfileQueryService profileQuery, JdbcClient jdbcClient,
+        ClosedApplicationQuery closedApplicationQuery) {
         this.profileQuery = profileQuery;
         this.jdbcClient = jdbcClient;
+        this.closedApplicationQuery = closedApplicationQuery;
     }
 
     /**
      * 온보딩을 마친 회원의 사람 스냅샷. 회원이 없거나 온보딩을 마치지 않았으면 빈 결과다(판정 전, NOT_EVALUATED).
      */
     public Optional<ProfileSnapshot> findSnapshot(long memberId) {
-        return profileQuery.findCompletedProfile(memberId).map(this::toSnapshot);
+        return profileQuery.findCompletedProfile(memberId).map(profile -> toSnapshot(memberId, profile));
     }
 
-    private ProfileSnapshot toSnapshot(CompletedProfile profile) {
+    private ProfileSnapshot toSnapshot(long memberId, CompletedProfile profile) {
         SplitAnswers self = split(profile.answers(), findRegionNames(profile.answers()));
         List<Member> members = profile.persons().stream().map(MemberProfileSnapshotReader::toMember).toList();
         return new ProfileSnapshot(
@@ -65,7 +71,30 @@ public class MemberProfileSnapshotReader {
             self.unknownFields(),
             self.notApplicableFields(),
             members,
-            new History(toHistoryState(profile.historyAwareness()), List.of()));
+            new History(toHistoryState(profile.historyAwareness()), findHistoryRecords(memberId)));
+    }
+
+    /**
+     * 종료 목록 기록 → history.records(-242). 칸 이름은 다른 판정 요청 칸처럼 snake_case이고, 엔진 계약은 칸을 정하지
+     * 않는다({@code list[dict]}). 지역은 프로필 지역 칸처럼 이름으로 보낸다
+     */
+    private List<Map<String, Object>> findHistoryRecords(long memberId) {
+        return closedApplicationQuery.findClosedApplications(memberId).stream()
+            .map(MemberProfileSnapshotReader::toHistoryRecord)
+            .toList();
+    }
+
+    private static Map<String, Object> toHistoryRecord(ClosedApplication application) {
+        Map<String, Object> record = new LinkedHashMap<>();
+        record.put("application_id", application.applicationId());
+        record.put("source", application.source());
+        record.put("notice_id", application.noticeId());
+        record.put("product_key", application.productKey());
+        record.put("regions", application.regions());
+        record.put("status", application.status());
+        record.put("termination_reason", application.terminationReason());
+        record.put("recorded_at", application.recordedAt().toString());
+        return record;
     }
 
     private static Member toMember(HouseholdPerson person) {
@@ -136,7 +165,7 @@ public class MemberProfileSnapshotReader {
         return key.endsWith("_sido") || key.endsWith("_sigungu");
     }
 
-    /** 회원 행의 이력 인지 값 → 판정 요청 history.state. 종료된 신청 기록(records)은 -242 전이라 비어 있다 */
+    /** 회원 행의 이력 인지 값 → 판정 요청 history.state. 종료 목록 기록을 지워도 이 값은 바뀌지 않는다 */
     private static String toHistoryState(String historyAwareness) {
         return "HAS_HISTORY".equals(historyAwareness) ? "HAS" : historyAwareness;
     }

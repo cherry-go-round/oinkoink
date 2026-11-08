@@ -6,7 +6,7 @@
 
 | 파일 | 내용 |
 | --- | --- |
-| `base.py` | 어댑터 계약 `AgencyCollector`와 공통 흐름 `collect_notices(collector, store, start, end, skip=…)`. 형식 판정·문서 종류·S3 저장·수집상태·수집시도는 여기서 한다. `skip`이 참인 게시글(이미 저장한 공고, 294)은 상세·첨부를 받지 않는다 |
+| `base.py` | 어댑터 계약 `AgencyCollector`와 공통 흐름 `collect_notices(collector, store, start, end, skip=…)`. 형식 판정·문서 종류·S3 저장·수집상태·수집시도는 여기서 한다. `skip`이 참인 게시글(이미 저장한 공고, 294)은 상세·첨부를 받지 않는다. `order`로 거른 뒤·`limit` 전에 순서를 정한다(518) |
 | `attachments.py` | 앞 바이트로 실제 형식 판정(`detect_file_format`), HTML 응답 판정, 문서 종류 가르기(`classify_document_kind`), 라벨 불일치(`find_label_mismatch`) |
 | `models.py` | 결과 데이터(`ListedNotice`·`AttachmentRef`·`ComplexInfo`·`CollectedNotice`·`CollectedFile`·`CollectResult`)와 첨부 쓰임 `AttachmentUse` |
 | `lh_client.py` | `LHNoticeClient`: 공공데이터포털 LH 목록·상세 API와 LH 첨부 서버 호출(재시도·요청 간격·키 가림) |
@@ -15,6 +15,7 @@
 | `sh.py` | `SHCollector`: SH 어댑터. 주택임대 종류 코드(`splyTy`)마다 목록 쪽 넘김, 상세 스크립트 `initParam.downList`로 첨부 참조, 파일명으로 공고문 고르기(라벨 "공고문(PDF)"·"공고문(HWP)") |
 | `gh_client.py` | `GHNoticeClient`: GH 청약센터 목록·상세 HTML과 CDN 첨부 다운로드(`selectFileDown.do`, Referer) 호출. 처음 요청 전 두 호스트의 `robots.txt` 확인, 재시도·요청 간격(296) |
 | `gh.py` | `GHCollector`: GH 어댑터. 목록 쪽 넘김과 기간 거르기, 상세 `selectFileDown.do` 링크로 첨부 참조, 파일명으로 쓰임 정하기 |
+| `ordering.py` | 배치 후보 처리 순서 `order_candidates`(518). 접수가 끝난 글(목록 상태 「마감」·지난 마감일) 맨 뒤, 정정 글 앞, 나머지 게시일 최신순. 마감일·상태는 목록 칸(LH `CLSG_DT`·`PAN_SS`, GH `deadline`·`state`)을 `ListedNotice.closes_on`·`is_closed`로 읽는다. SH 목록에는 없다 |
 | `products.py` | `classify_product`: 목록 유형 코드(LH `UPP_AIS_TP_CD`·`AIS_TP_CD`, SH `splyTy`, GH `bizTyNm`)로 공급 유형 매핑 후보를 고르고, 여럿이면 제목에 상품명이 든 행 하나(294). 못 고르면 None(UNCLASSIFIED) |
 
 어댑터는 세 가지만 한다: 목록 받기(`fetch_notices`), 상세·첨부 목록 받기(`fetch_detail`), 첨부 바이트 받기(`fetch_attachment`). 실패는 `ExternalServiceError`로 올린다.

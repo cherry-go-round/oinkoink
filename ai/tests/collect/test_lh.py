@@ -26,6 +26,21 @@ def _collect(make_settings, fake_lh: FakeLH, store: MemoryObjectStore | None = N
         )
 
 
+def test_list_reads_deadline_and_closed_state(make_settings, fake_lh: FakeLH) -> None:
+    """목록 `CLSG_DT`·`PAN_SS`를 마감일·「마감」 상태로 읽는다(518 처리 순서)."""
+    client = LHNoticeClient(
+        make_settings(),
+        http_client=httpx2.Client(transport=httpx2.MockTransport(fake_lh)),
+        sleep=lambda _: None,
+    )
+    with client:
+        listed = LHCollector(client, upp_types=["06"], page_size=2).fetch_notices(
+            date(2026, 10, 1), date(2026, 10, 31)
+        )
+    first = listed[0]
+    assert first.closes_on == date(2026, 11, 4) and not first.is_closed
+
+
 def _files(result, notice_id: str) -> dict[str, object]:
     notice = next(n for n in result.notices if n.source_notice_id == notice_id)
     return {f.source_label: f for f in notice.files}
