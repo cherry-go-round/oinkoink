@@ -127,6 +127,13 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - B17 `due`는 B2 `nextSchedule`과 같은 후보 규칙에 제출 기록을 더 본다. 그래서 「제출했어요」 뒤와 당첨 먼저 공고의 당첨 뒤에는 B2와 다를 수 있다(B17 「`due` 규칙」). B2를 맞출지는 -252 담당과 정한다
 - 화면 문장은 FE가 만든다. B17은 안내 코드 `guide`와 값만 내린다
 
+### 11/08 지난 일정의 상태 확인 건 (-313)
+
+- B18(상태 확인 건 목록)·B19(확인 건 숨김)를 더했다. 07-5 팝업과 홈 알림(종)의 「확인할 것」 목록용이다. 경로는 `GET /api/me/housing-applications/status-confirmations`·`PUT /api/me/housing-applications/{applicationId}/status-confirmations/hidden`
+- 확인 건은 저장하지 않고 조회할 때마다 상태·제출 기록·현재 공고 일정으로 계산한다. B4·B5로 답을 저장하면 다음 조회에서 그 건이 빠진다(B4·B5 규칙에 적음). `confirmation_preference.resolved_at`은 쓰지 않는다
+- 정정 건은 B18에 없다. FE가 정정 API와 합친다(「홈 호출 구성」)
+- 확인 건 키는 `상태:일정 종류`이고 날짜가 없다. 정정으로 날짜만 바뀌면 숨김이 유지된다
+
 ### 11/04 내 신청 목록·상세 구현 (-252)
 
 - B2·B3를 구현하며 -375 구현(ADR 0008)에 맞췄다. 종료는 `status: CLOSED`가 아니라 `completed: true`다. `status`는 종료한 기록도 마지막 진행 상태를 그대로 준다. `terminationReason`에 `CONTRACT_COMPLETED`는 없다. 계약 완료로 종료한 기록은 `completed: true` + `status: CONTRACTED` + 사유 `null`이다
@@ -313,6 +320,8 @@ API 이름은 용어사전의 뜻을 따른다.
 | B15 | `GET` | `/me/housing-applications/multiple-application-notices` | 신청 기록 카드 중복신청 안내 (DUP-01) |
 | B16 | `PUT` | `/me/housing-applications/{applicationId}/document-checks` | 서류 체크 저장 (PRE-05) |
 | B17 | `GET` | `/me/housing-applications/{applicationId}/next-tasks` | 신청 상세 다음 할 일 (PRE-01·04·06) |
+| B18 | `GET` | `/me/housing-applications/status-confirmations` | 지난 일정의 상태 확인 건 목록 (PRE-04·06) |
+| B19 | `PUT` | `/me/housing-applications/{applicationId}/status-confirmations/hidden` | 상태 확인 건 숨김 (PRE-04) |
 | U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
 | U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
@@ -389,7 +398,9 @@ A5/A8 = 공고 데이터
 | 「내게 맞는 공고」 접수 전·접수 중·마감 | `A20` | 홈 진입·탭 복귀·관심 지역 「적용」 후 |
 | 「공고 일정」 주간 달력 | `A21` | 위와 같음 + 다른 주로 넘길 때 |
 | 「내 공고」 | `B1` | 홈 진입·탭 복귀·신청 상태 변경(B4) 성공 후 |
+| 07-5 상태 확인 팝업·알림(종) 「확인할 것」 | `B18` + 정정 건 API | 앱 진입 때. 팝업에서 답(B4·B5)·숨김(B19)을 저장한 뒤. 정정 건 API는 아직 없다(-246) |
 
+- 07-5는 B18 `items`가 있을 때 한 번 띄운다. 여러 건이면 팝업 하나 → 확인 목록이다. 상태 확인 건과 정정 건은 FE가 한 목록으로 합친다. 한쪽 호출이 실패해도 다른 쪽은 보인다
 - 관심 지역은 서버에 저장하지 않고 FE가 기기에 저장한다. A20에는 5자리 지역 코드를 `region`으로 반복 전달한다. A21도 같은 5자리 지역 코드를 반복 전달한다. 전국이거나 관심 지역이 없으면 보내지 않는다(거르지 않음). 관심 지역 선택 목록은 동일 기준의 공식 법정동 자료를 FE 기기에 포함한다
 - 신청 상태 변경과 「종료 목록으로 옮기기」는 B4로 저장한다
 - -247의 「Home API 한 번 호출」 대신 다른 화면처럼 컴포넌트별로 나눴다
@@ -4235,7 +4246,7 @@ PUT /me/housing-applications/{applicationId}/status
 - 저장할 때 판정·중복 대조를 돌리지 않는다
 - 상태를 고쳐도 실제 해지·포기 기록을 만들지 않는다
 - `SELECTED`·`RESERVE`·`HOUSING_SELECTED`로 바꾸면 `selection_facts_json`에, `CONTRACTED`로 바꾸면 `contract_facts_json`에 사실을 남긴다. 계약일은 넣지 않는다. 진행 중 상태로 되돌릴 때 사실을 지울지는 화면에 쓰게 될 때 정한다
-- S2-C가 붙으면 이 신청의 상태 확인 안내(07-5)도 여기서 해소한다
+- 이 신청의 상태 확인 건(07-5, B18)은 저장 뒤 다음 B18 조회에서 해소된다. B18이 상태로 다시 계산하므로 B4가 따로 해소 기록을 남기지 않는다(-313)
 - 판정 요청의 `applicationStatus`에 이 값을 넣는다. 제출 기록은 `submittedDocStages`다. 지금은 임시 프로필 값이라 -186에서 잇는다
 
 ### 오류
@@ -4279,6 +4290,7 @@ PUT /me/housing-applications/{applicationId}/submissions/{stage}
 - 한 기록·한 단계에 1건이다. 이미 있으면 그대로 성공이고 입력 버전을 올리지 않는다
 - 새로 기록하면 입력 버전을 +1 한다
 - `submitted_on`은 `null`로 둔다. 기록 시각은 `recorded_at`에 남는다
+- 07-5 「제출했나요?」 확인 건(B18)은 저장 뒤 다음 B18 조회에서 해소된다. B6으로 취소하면 조건이 맞는 확인 건이 다시 생긴다(숨김 설정은 따른다, -313)
 
 ### 오류
 
@@ -5365,6 +5377,131 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | `guide` 코드로 문장 만들기, 첫 할 일을 「바로 다음 할 일」로 보이기, `verified: false` 처리 | `FE`(-324) |
 | B2 `nextSchedule`도 제출 기록을 볼지 | `BE`(-252) |
 | 공고 할 일 완료 체크 저장(`PROCEDURE`) 담당 티켓 | 미정 |
+
+---
+
+## B18 상태 확인 건 목록
+
+### Endpoint
+
+`GET /api/me/housing-applications/status-confirmations`
+
+### 역할
+
+07-5 상태 확인 팝업과 홈 알림(종)의 「확인할 것」(PRE-04·06, BE -313). 공고상 확정 일정이 지났는데 결과·제출을 기록하지 않은 진행 중 신청을 찾아 묻는다. 날짜가 지났다는 이유로 상태를 바꾸지 않는다(결정 1). 답은 FE가 `options`의 저장 방법대로 B4·B5로 저장하고, 다음 조회에서 그 건은 빠진다. 로그인 필요.
+
+정정 건은 이 목록에 없다. FE가 정정 API와 합친다(「홈 호출 구성」).
+
+### 응답
+
+```json
+{
+  "asOf": "2026-10-21T10:00:00+09:00",
+  "items": [
+    {
+      "confirmationKey": "SUBMITTED:DOC_TARGET_ANNOUNCE",
+      "applicationId": "1024",
+      "noticeId": "N-M08",
+      "title": "[제주지역본부-제주시] 청년 매입임대주택 예비입주자 모집 공고",
+      "status": "SUBMITTED",
+      "statusFlow": "STANDARD",
+      "schedule": { "event": "DOC_TARGET_ANNOUNCE", "sourceLabel": "서류제출 대상자 발표 10.19(월) 16:00 이후", "point": null, "date": "2026-10-19", "time": "16:00" },
+      "options": [
+        { "answer": "DOCUMENT_TARGET", "save": "STATUS", "status": "DOCUMENT_TARGET", "terminationReason": null, "stage": null },
+        { "answer": "NOT_SELECTED", "save": "STATUS", "status": "CLOSED", "terminationReason": "NOT_SELECTED", "stage": null },
+        { "answer": "NOT_YET", "save": "NONE", "status": null, "terminationReason": null, "stage": null }
+      ]
+    }
+  ]
+}
+```
+
+| 필드 | 설명 |
+| --- | --- |
+| `asOf` | 계산 기준 시각(KST) |
+| `items[]` | 지난 일정 날짜가 이른 순, 같으면 기록 id 순. 기록 하나에 최대 한 건. 숨긴 건은 없다. 없으면 `[]` |
+| `confirmationKey` | 기록 안에서 확인 건을 구별하는 키 `상태:일정 종류`. 날짜가 없어 정정으로 날짜만 바뀌어도 같다. B19에 그대로 보낸다 |
+| `status`·`statusFlow` | B3과 같다. `statusFlow`는 공급 틀을 모르면 `null` |
+| `schedule` | 지난 공고 일정. 기간이면 `point: END`와 끝 날짜. `time`은 원문에 있을 때만 |
+| `options[].answer` | 답 코드. 버튼 문장은 FE가 만든다 |
+| `options[].save` | `STATUS`(B4 본문 `{status, terminationReason}`) · `SUBMISSION`(B5 경로 `stage`) · `STATUS_SHEET`(07-1을 연다) · `NONE`(저장 안 함) |
+
+### 확인 건
+
+공고 현재 버전의 확정(`FIXED`) 일정만 본다. 그 기록에 적용되는 같은 종류 일정이 모두 지났을 때만 확인 건이 되고, 미정·개별 안내가 섞이면 만들지 않는다. 지났다 = 끝 날짜가 오늘(KST)보다 앞. 신청 구분 일정은 기록한 신청 구분과 같을 때만 보고, 신청 구분을 고르지 않았으면 공통 일정만 본다.
+
+| 상태·제출 기록 | 절차 | 지난 일정 | `confirmationKey` | 답(`answer` → 저장) |
+| --- | --- | --- | --- | --- |
+| `SUBMITTED` | `STANDARD` | `DOC_TARGET_ANNOUNCE` | `SUBMITTED:DOC_TARGET_ANNOUNCE` | `DOCUMENT_TARGET` → B4 / `NOT_SELECTED` → B4 `CLOSED`+`NOT_SELECTED` / `NOT_YET` |
+| `SUBMITTED` | `STANDARD_NO_DOC_TARGET` | `WINNER_ANNOUNCE` | `SUBMITTED:WINNER_ANNOUNCE` | `SELECTED` / `RESERVE` / `NOT_SELECTED` / `NOT_YET` |
+| `SUBMITTED` | `HOUSING_SEARCH` | `WINNER_ANNOUNCE` | `SUBMITTED:WINNER_ANNOUNCE` | `HOUSING_SELECTED` / `NOT_SELECTED` / `NOT_YET` |
+| `DOCUMENT_TARGET`, `REVIEW` 없음 | 모두 | `DOC_SUBMIT` | `DOCUMENT_TARGET:DOC_SUBMIT` | `SUBMITTED_DOCUMENTS` → B5 `REVIEW` / `NOT_SUBMITTED` → 07-1 / `NOT_YET` |
+| `DOCUMENT_TARGET`, `REVIEW` 있음 | 모두 | `WINNER_ANNOUNCE` | `DOCUMENT_TARGET:WINNER_ANNOUNCE` | `SELECTED` / `RESERVE` / `NOT_SELECTED` / `NOT_YET` |
+| `SELECTED`, `REVIEW` 없음 | `STANDARD_NO_DOC_TARGET` | `DOC_SUBMIT` | `SELECTED:DOC_SUBMIT` | `SUBMITTED_DOCUMENTS` → B5 `REVIEW` / `NOT_SUBMITTED` → 07-1 / `NOT_YET` (결정 67) |
+| `SELECTED`(위 행이 아닐 때) | 모두 | `CONTRACT` | `SELECTED:CONTRACT` | `CONTRACTED` → B4 / `NOT_YET` / `CHANGE_STATUS` → 07-1 |
+| `RESERVE` | 모두 | `CONTRACT` | `RESERVE:CONTRACT` | `CONTRACTED` → B4 / `NOT_YET` / `CHANGE_STATUS` → 07-1 |
+
+- 기록 하나에 여러 건이 해당하면 표에서 앞 행 하나만 준다. 답하면 상태가 바뀌어 다음 건은 다음 조회에 나온다
+- 종료 기록, 계약 완료, 상태 모름, 입주대상자 선정, 직접 입력, 취소된 공고, 공급 틀을 모르는 공고의 신청 완료는 확인 건이 없다
+- 당첨 먼저 공고의 당첨자 서류 마감은 공고 일정 `DOC_SUBMIT`을 쓴다(A16·B17과 같은 값)
+- 정정되면 현재 버전 일정으로 다시 계산하므로 연기된 옛 날짜로는 묻지 않는다
+- 대기자 모집(「입주 대기가 됐어요」)과 예비 소멸일은 다루지 않는다
+
+### 오류
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| `401` | `UNAUTHORIZED` | 로그인 필요 |
+
+---
+
+## B19 상태 확인 건 숨김
+
+### Endpoint
+
+`PUT /api/me/housing-applications/{applicationId}/status-confirmations/hidden`
+
+### 역할
+
+07-5에서 확인 건 하나를 「오늘 하루 보지 않기」·「다시 보지 않기」로 저장한다(PRE-04, BE -313). 상태는 바꾸지 않는다. 「그냥 닫기」는 저장하지 않고 다음 앱 진입 때 다시 보인다. 로그인 필요.
+
+### 요청
+
+```json
+{ "confirmationKey": "SUBMITTED:DOC_TARGET_ANNOUNCE", "hide": "TODAY" }
+```
+
+| 필드 | 필수 | 설명 |
+| --- | --- | --- |
+| `confirmationKey` | O | B18 `confirmationKey` 그대로. B18 「확인 건」 표의 키만 받는다 |
+| `hide` | O | `TODAY` 오늘(KST) 하루, 다음 날 다시 보인다 · `PERMANENT` 이 기록의 이 확인 건만 계속 숨긴다 |
+
+### 응답
+
+200 + `{ "success": true }`. FE는 B18을 다시 부르거나 그 건을 목록에서 뺀다.
+
+### 규칙
+
+- 기록 × 확인 건 키에 한 행이다(`confirmation_preference`). 오늘 숨김과 다시 보지 않기는 서로 지우지 않는다
+- 키에 날짜가 없어 정정으로 날짜만 바뀌면 숨김이 유지된다. 상태가 바뀐 뒤의 확인 건은 다른 키라 따로 숨긴다
+- 지금 B18 목록에 없는 키도 표에 있는 모양이면 저장한다
+- B7로 기록을 지우면 숨김 설정도 함께 지워진다(DB `ON DELETE CASCADE`)
+
+### 오류
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | `confirmationKey` 없음, 표에 없는 키, `hide` 없음 |
+| `400` | 공통 입력 오류 | 모르는 `hide` 값 |
+| `401` | `UNAUTHORIZED` | 로그인 필요 |
+| `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님. 숫자가 아닌 `applicationId`도 같다 |
+
+### B18·B19 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 답 코드로 버튼 문장 만들기, `save`대로 B4·B5 부르기·07-1 열기, 정정 건과 합치기 | `FE` |
+| 정정 건 목록 API | 미정(-246을 Jira에서 찾을 수 없음) |
 
 ---
 
