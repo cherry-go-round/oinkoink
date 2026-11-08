@@ -8,6 +8,9 @@
 2. 1에서 남지 않았고 DB에 같은 글이 하나뿐이며 그 DB id를 1에서 쓰지 않았으면 → 그 DB id(밀린 번호)
 3. 나머지 → 새 id `<원래 id>-n<차수>`(문서 해시 칸을 지킨다)
 
+같은 차수로 이미 적재한 뒤 다시 돌리면(verify) 0단계로 그때 붙인 새 id를 먼저 쓴다. 적재로 같은 글이
+DB에 두 번(원래 id·새 id) 생겨도 적재 때와 같은 결과가 나온다(526).
+
 결과 JSON 안에서 바뀐 id와 정확히 같은 문자열 값을 모두 바꾼다(근거 목록·부모 id·표 출처 등).
 조항 원문 글은 문자열 비교 대상이 아니라 바뀌지 않는다. DB는 읽기만 하는 쪽이 넘긴다.
 """
@@ -35,16 +38,32 @@ def remap_clause_ids(
 ) -> tuple[dict[str, Any], RemapReport]:
     """`existing`은 DB의 이 공고 버전 조항 {조항 id: text_hash}다. (새 결과, 보고)를 돌려준다."""
     clauses = result.get("clause") or []
-    by_hash = Counter(existing.values())
-    unique_ids = {h: cid for cid, h in existing.items() if by_hash[h] == 1}
+    # 0단계: 이 차수로 이미 적재했으면 새 id(`-n<차수>`)가 같은 글로 DB에 있다. 그 id를 먼저 쓰고,
+    # 「DB에 하나뿐」을 셀 때는 빼서 적재 전과 같은 결과가 나오게 한다(526, 적재 뒤 verify)
+    loaded = {}
+    for clause in clauses:
+        cid, text_hash = clause["clause_id"], clause["text_hash"]
+        fresh = f"{cid}-n{revision}"
+        if existing.get(cid) != text_hash and existing.get(fresh) == text_hash:
+            loaded[cid] = fresh
+    loaded_ids = set(loaded.values())
+    by_hash = Counter(h for cid, h in existing.items() if cid not in loaded_ids)
+    unique_ids = {
+        h: cid for cid, h in existing.items() if cid not in loaded_ids and by_hash[h] == 1
+    }
     report = RemapReport()
     # 1단계: 같은 id·같은 글은 그대로 두고, 그 id는 다른 조항이 가져가지 못하게 잡아 둔다
     taken = {c["clause_id"] for c in clauses if existing.get(c["clause_id"]) == c["text_hash"]}
+    taken |= loaded_ids
     new_ids = {c["clause_id"] for c in clauses}
     for clause in clauses:
         cid, text_hash = clause["clause_id"], clause["text_hash"]
         if existing.get(cid) == text_hash:
             report.kept += 1
+            continue
+        if cid in loaded:
+            report.mapping[cid] = loaded[cid]
+            report.added += 1
             continue
         target = unique_ids.get(text_hash)
         # 1단계에서 남지 않은 결과 조항은 모두 다른 id로 옮겨 가므로
