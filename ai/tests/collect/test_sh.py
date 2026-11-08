@@ -114,9 +114,19 @@ def test_pages_through_list_and_keeps_supply_type(make_settings, fake_sh: FakeSH
         "isRecrnoti": "Y",
         "notType1": "2",
         "splyTy": "04",
-        "srchFr": "2019-01-01",
+        "srchFr": "2018-12-02",  # 게시판 검색은 이른 숨은 날짜로 걸러 30일 앞당긴다(540)
         "srchTo": "2021-12-31",
     }
+
+
+def test_keeps_only_posts_whose_shown_date_is_in_range(make_settings, fake_sh: FakeSH) -> None:
+    # 녹화 목록 게시일: 2021-12-30·12-10·09-30·09-29·06-30… 기간 밖 글은 게시판이 줘도 뺀다(540)
+    with _client(make_settings, fake_sh) as client:
+        notices = SHCollector(client, supply_types=["04"]).fetch_notices(
+            date(2021, 9, 30), date(2021, 12, 10)
+        )
+
+    assert sorted(str(n.posted_on) for n in notices) == ["2021-09-30", "2021-12-10"]
 
 
 def test_happy_notice_goes_to_s3_with_notice_and_form(make_settings, fake_sh: FakeSH) -> None:

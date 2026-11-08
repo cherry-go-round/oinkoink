@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, timedelta
 from html import unescape
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -31,6 +31,9 @@ DEFAULT_SUPPLY_TYPES = (
     "02", "03", "04", "05", "06", "07", "10", "11", "12", "13", "14", "20", "22", "23",
 )  # fmt: skip
 _PAGE_SIZE = 10  # 게시판 한 쪽 건수(고정)
+# 게시판 날짜 검색(srchFr·srchTo)은 화면 게시일이 아니라 그보다 이른 숨은 날짜(작성일로 보임)로
+# 거른다. 11/08 표본에서 1~7일 일렀다. 시작일을 넉넉히 앞당겨 묻고 게시일로 다시 거른다(540)
+_SEARCH_LEAD_DAYS = 30
 
 _ROW = re.compile(r"<tr[^>]*>.*?</tr>", re.S)
 _CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
@@ -66,13 +69,18 @@ class SHCollector:
         self.list_url = client.list_url
 
     def fetch_notices(self, start: date, end: date) -> list[ListedNotice]:
-        """유형마다 쪽을 넘기며 "총 N"건만큼 받는다. 같은 게시글(seq)은 한 번만."""
+        """유형마다 쪽을 넘기며 "총 N"건만큼 받는다. 같은 게시글(seq)은 한 번만.
+
+        게시판 날짜 검색은 게시일보다 이른 숨은 날짜로 걸러서, 시작일을 `_SEARCH_LEAD_DAYS`일
+        앞당겨 묻고 화면 게시일이 [start, end]인 글만 남긴다. 게시일을 못 읽은 글은 남긴다(540).
+        """
         notices: dict[str, ListedNotice] = {}
+        search_start = start - timedelta(days=_SEARCH_LEAD_DAYS)
         for supply_type in self._supply_types:
             page = 1
             received = 0
             while True:
-                html = self._client.fetch_notice_list(start, end, supply_type, page)
+                html = self._client.fetch_notice_list(search_start, end, supply_type, page)
                 rows = parse_notice_rows(html)
                 for row in rows:
                     notice = self._to_listed_notice(row, supply_type)
@@ -81,7 +89,11 @@ class SHCollector:
                 if not rows or received >= parse_total(html) or len(rows) < _PAGE_SIZE:
                     break
                 page += 1
-        return list(notices.values())
+        return [
+            notice
+            for notice in notices.values()
+            if notice.posted_on is None or start <= notice.posted_on <= end
+        ]
 
     def fetch_detail(self, notice: ListedNotice) -> NoticeDetail:
         html = self._client.fetch_notice_detail(notice.source_notice_id)
