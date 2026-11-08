@@ -147,7 +147,7 @@ class NoticeDetailControllerTest {
     void complexesKeepNearbyShapeAndOmitMissingCoordinates() throws Exception {
         NoticeComplexesResponse.Place station = new NoticeComplexesResponse.Place("논현역", 246, 37.40, 126.72);
         NoticeComplexesResponse.Nearby nearby = new NoticeComplexesResponse.Nearby(1000,
-            List.of(new NoticeComplexesResponse.Category("SW8", "지하철역", 1, List.of(station))));
+            List.of(new NoticeComplexesResponse.Category("SW8", "지하철역", null, 1, List.of(station))));
         when(complexService.getComplexes("N-LH-1")).thenReturn(new NoticeComplexesResponse("N-LH-1", List.of(
             new NoticeComplexesResponse.Complex("인천논현3단지", "인천광역시 남동구 논현로 45", 37.4, 126.72, 1094,
                 "2006.04", nearby),

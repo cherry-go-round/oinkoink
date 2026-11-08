@@ -84,6 +84,7 @@ public class JdbcNoticeComplexQueryRepository implements NoticeComplexQueryRepos
             result.add(new NearbyCategory(
                 category.path("code").asString(""),
                 category.path("label").asString(""),
+                category.path("radius_m").isNumber() ? category.path("radius_m").asInt() : null,
                 category.path("count").asInt(places.size()),
                 List.copyOf(places)));
         }

@@ -31,18 +31,20 @@ public record NoticeComplexesResponse(String noticeId, List<Complex> complexes) 
     }
 
     /**
-     * @param radiusM 검색 반경(m)
-     * @param categories 지하철역·대형마트·병원·학교·어린이집·유치원 순서
+     * @param radiusM 검색 반경(m). 종류에 따로 반경이 있으면 그 종류는 그 값이다
+     * @param categories 화면 칩 순서(지하철역·버스 정류장·대형마트·편의점·카페·병원·약국·은행·공공기관·학교·어린이집·유치원)
      */
     public record Nearby(int radiusM, List<Category> categories) {
     }
 
     /**
-     * @param code 카카오 카테고리 그룹 코드(예: {@code SW8})
+     * @param code 카카오 카테고리 그룹 코드(예: {@code SW8}). 버스 정류장은 {@code BUS}
+     * @param radiusM 이 종류만의 검색 반경(m). null이면 {@link Nearby#radiusM()}이다(버스 정류장은 500)
      * @param count 반경 안 전체 개수. {@code places}보다 많을 수 있다
      * @param places 가까운 순 최대 5곳
      */
-    public record Category(String code, String label, int count, List<Place> places) {
+    public record Category(
+        String code, String label, @Nullable Integer radiusM, int count, List<Place> places) {
     }
 
     public record Place(String name, int distanceM, double latitude, double longitude) {

@@ -64,6 +64,7 @@ public class NoticeComplexService {
             .map(category -> new Category(
                 category.code(),
                 category.label(),
+                category.radiusM(),
                 category.count(),
                 category.places().stream()
                     .map(place -> new Place(place.name(), place.distanceM(), place.latitude(), place.longitude()))

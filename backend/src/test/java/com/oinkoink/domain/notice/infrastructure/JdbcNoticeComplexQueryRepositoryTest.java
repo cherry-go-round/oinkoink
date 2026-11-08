@@ -55,7 +55,10 @@ class JdbcNoticeComplexQueryRepositoryTest {
                     (:versionId, 0, '인천논현3단지', '인천광역시 남동구 논현로 45(논현동)', '', '인천광역시 남동구 논현로 45',
                      37.4, 126.72, 1094, '2006.04', 'LOCATED',
                      '{"radius_m":1000,"categories":[{"code":"SW8","label":"지하철역","count":3,
-                       "places":[{"name":"논현역","distance_m":246,"latitude":37.40,"longitude":126.72}]}]}')
+                       "places":[{"name":"논현역","distance_m":246,"latitude":37.40,"longitude":126.72}]},
+                       {"code":"BUS","label":"버스 정류장","radius_m":500,"count":7,
+                       "places":[{"name":"인천논현역앞","distance_m":31,"latitude":37.40,"longitude":126.72}]}],
+                       "bus_checked":true}')
                 """)
             .param("versionId", versionId)
             .update();
@@ -74,6 +77,9 @@ class JdbcNoticeComplexQueryRepositoryTest {
         assertThat(located.nearby().radiusM()).isEqualTo(1000);
         assertThat(located.nearby().categories().get(0).count()).isEqualTo(3);
         assertThat(located.nearby().categories().get(0).places().get(0).distanceM()).isEqualTo(246);
+        assertThat(located.nearby().categories().get(0).radiusM()).isNull();
+        assertThat(located.nearby().categories().get(1).code()).isEqualTo("BUS");
+        assertThat(located.nearby().categories().get(1).radiusM()).isEqualTo(500);
     }
 
     @Test
