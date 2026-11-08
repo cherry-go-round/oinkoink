@@ -7,7 +7,9 @@
   보고 이전 버전으로 되돌린다). 실행 중의 DB 오류는 기록만 하고 다음 차례에 다시 해 본다.
   종료 신호(SIGTERM·Ctrl+C)를 받으면 지금 하던 배치를 마치고 나간다. docker stop은 기본 10초 뒤
   강제 종료하므로 배치가 끊길 수 있고, 그 배치는 다음 시작 때 FAILED로 닫는다(391).
-- `run-local MANIFEST`: 로컬 파일로 공고 1건을 처리한다(229 제주 실행·개발 확인용).
+- `run-local MANIFEST [MANIFEST …]`: 로컬 파일로 공고를 처리한다(229 제주 실행·개발 확인용).
+  여럿이면 공고마다 `--out/{공고 버전 id}/`에 쓰고, `--provider anthropic`이면 서버 배치처럼
+  Message Batch 회차를 합쳐 채운다(529).
   실제 Upstage·GMS를 부른다(크레딧). 파싱 응답·원본·처리 기록은 `--store-dir` 폴더에 둔다.
   `--s3`면 실제 S3(`S3_BUCKET`)에 쓴다(개발 서버 DB에 넣을 때, 230). `--save-db`면
   `POSTGRES_*` DB에 저장한다. GMS 응답은 `--store-dir/llm-cache/`에 두고 같은 요청이면 다시
@@ -89,7 +91,7 @@ from oinkoink_ai.worker.convert_pdf import (
     build_pdf_converter,
     convert_to_pdf,
 )
-from oinkoink_ai.worker.llm_batch import BatchFiller, DirectLLM
+from oinkoink_ai.worker.llm_batch import BatchFill, BatchFiller, CreditExhaustedError, DirectLLM
 from oinkoink_ai.worker.llm_cache import (
     LOCAL_CACHE_PREFIX,
     SERVER_CACHE_PREFIX,
@@ -101,6 +103,7 @@ from oinkoink_ai.worker.pipeline import (
     PipelineDeps,
     SourceFile,
     build_upstage_parse,
+    fill_notice_batches,
     run_notice,
 )
 
@@ -220,6 +223,7 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
                 max_notices=settings.batch_max_notices,
                 credit_limit=settings.batch_credit_limit,
                 recheck_limit=settings.batch_recheck_limit,
+                notice_credit_estimate=settings.batch_notice_credit_estimate,
             ),
             today=datetime.now(KST).date(),
             geo=geo,
@@ -301,7 +305,7 @@ def run_refresh_nearby(settings: Settings, connect: Connect) -> int:
 
 
 def run_local(
-    manifest_path: Path,
+    manifest_paths: Sequence[Path],
     *,
     settings: Settings,
     store_dir: Path,
@@ -313,12 +317,14 @@ def run_local(
     live_bundles: frozenset[str] = frozenset(),
     dry_run: bool = False,
 ) -> int:
-    """목록 파일의 공고 1건을 실제 Upstage·GMS로 처리하고 결과를 `out_dir`에 쓴다.
+    """목록 파일의 공고를 실제 Upstage·GMS로 처리하고 결과를 `out_dir`에 쓴다.
 
     `replay_dir`를 주면 GMS 대신 그 폴더의 처리 기록을 재생한다(`llm_cache.RecordedLLM`).
     `live_bundles`의 묶음만 실제 GMS를 부른다. `dry_run`이면 묶음 나누기까지만 한다(GMS 0).
+    목록 파일이 여럿이면 공고마다 `out_dir/{공고 버전 id}/`에 쓰고, 직접 호출이면 서버 배치처럼
+    회차를 합쳐 채운다(529).
     """
-    source = load_manifest(manifest_path)
+    sources = [load_manifest(path) for path in manifest_paths]
     store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
     cached, batch, fallback = build_extract_llm(
         settings, FileObjectStore(store_dir), LOCAL_CACHE_PREFIX
@@ -341,30 +347,37 @@ def run_local(
             batch=batch,
             fallback_llm=fallback,
         )
-        if save_db:
-            with open_connection(settings) as conn:
+        fills: dict[str, BatchFill] = {}
+        if deps.batch is not None and not dry_run and len(sources) > 1:
+            builds = {s.notice_version_id: (lambda s=s: s) for s in sources}
+            try:
+                fills = fill_notice_batches(builds, deps, deps.batch)
+            except CreditExhaustedError as error:  # 공고마다 다시 부르며 GMS로 넘어간다
+                logger.warning("회차를 합쳐 채우지 못함(크레딧 부족): %s", error)
+        with open_connection(settings) if save_db else nullcontext() as conn:
+            if conn is not None:
                 deps.save = lambda result: save_notice_revision(conn, result)
-                run = run_notice(source, deps)
-        else:
-            run = run_notice(source, deps)
+            runs = [run_notice(s, deps, fill=fills.get(s.notice_version_id)) for s in sources]
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "report.json").write_text(
-        json.dumps(run.report, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
-    )
-    if run.result is not None:
-        (out_dir / "extraction-result.json").write_text(
-            run.result.model_dump_json(indent=2, by_alias=True), encoding="utf-8"
+    for source, run in zip(sources, runs, strict=True):
+        target = out_dir if len(sources) == 1 else out_dir / source.notice_version_id
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "report.json").write_text(
+            json.dumps(run.report, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
         )
-    logger.info(
-        "run-local %s: %s 추정 %d크레딧(기록 재사용 %d회) 저장=%s",
-        source.notice_version_id,
-        run.status,
-        run.est_credits,
-        llm.reused,
-        run.saved,
-    )
-    return 0 if run.status in ("SAVED", "DRY_RUN") else 3
+        if run.result is not None:
+            (target / "extraction-result.json").write_text(
+                run.result.model_dump_json(indent=2, by_alias=True), encoding="utf-8"
+            )
+        logger.info(
+            "run-local %s: %s 추정 %d크레딧 저장=%s",
+            source.notice_version_id,
+            run.status,
+            run.est_credits,
+            run.saved,
+        )
+    logger.info("run-local 기록 재사용 %d회", llm.reused)
+    return 0 if all(run.status in ("SAVED", "DRY_RUN") for run in runs) else 3
 
 
 def list_sh_supply_types(settings: Settings) -> tuple[str, ...]:
@@ -470,8 +483,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m oinkoink_ai.worker")
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("serve", help="대기 배치를 가져가며 계속 돈다(기본)")
-    local = commands.add_parser("run-local", help="로컬 파일로 공고 1건 처리(실제 Upstage·GMS)")
-    local.add_argument("manifest", type=Path)
+    local = commands.add_parser("run-local", help="로컬 파일로 공고 처리(실제 Upstage·GMS)")
+    local.add_argument("manifest", type=Path, nargs="+", help="목록 파일. 여럿이면 공고마다 처리")
     local.add_argument("--store-dir", type=Path, default=Path(".local-store"))
     local.add_argument("--out", type=Path, default=Path(".local-runs"))
     local.add_argument("--save-db", action="store_true")

@@ -15,7 +15,8 @@
 - Claude API 직접 호출(515, `deps.batch`): 처리 전에 Message Batch 회차로 LLM 기록을 채우고
   (`worker/llm_batch.py`), 평소처럼 한 번 더 돌려 기록을 읽는다. 회차 크레딧을 공고 크레딧에
   더하고 처리 기록 `batch`에 남긴다. 크레딧이 떨어지면 그 공고부터 그날 처리를 GMS
-  (`deps.fallback_llm`)로 한다.
+  (`deps.fallback_llm`)로 한다. 서버 배치는 공고 여러 건의 회차를 먼저 함께 채우고
+  (`fill_notice_batches`, 529) 공고마다 그 결과를 넘겨 처리한다(`run_notice(..., fill=)`).
 처리 기록(묶음·호출·검증 보고)은 S3 `runs/{notice_version_id}/{rule_revision}/report.json`에 둔다.
 """
 
@@ -24,7 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from enum import StrEnum
@@ -106,7 +107,12 @@ from oinkoink_ai.validate.notice_data import NoticeData, finish_notice_data
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
 from oinkoink_ai.worker.convert_pdf import PdfConverter, attach_converted_pdfs, with_converted_key
-from oinkoink_ai.worker.llm_batch import BatchFiller, CollectingLLM, CreditExhaustedError
+from oinkoink_ai.worker.llm_batch import (
+    BatchFill,
+    BatchFiller,
+    CollectingLLM,
+    CreditExhaustedError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -225,15 +231,21 @@ def build_upstage_parse(upstage: UpstageParser, store: ObjectStore) -> ParseFn:
     return parse
 
 
-def run_notice(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
+def run_notice(
+    source: NoticeSource, deps: PipelineDeps, *, fill: BatchFill | None = None
+) -> NoticeRunResult:
     """공고 버전 1개를 끝까지 처리한다.
 
-    미룰 일시 오류는 DEFERRED로 돌려주고 예외로 올리지 않는다.
+    미룰 일시 오류는 DEFERRED로 돌려주고 예외로 올리지 않는다. `fill`(`fill_notice_batches`로 미리
+    채운 이 공고의 결과)을 주면 회차를 다시 채우지 않는다.
     """
     try:
         if deps.batch is None or deps.dry_run:
-            return _run(source, deps)
-        return _run_with_batches(source, deps, deps.batch)
+            run = _run(source, deps)
+            if fill is not None:  # 회차를 채운 뒤 크레딧이 떨어져 GMS로 넘어갔다. 회차 몫도 센다
+                run.est_credits += fill.est_credits
+            return run
+        return _run_with_batches(source, deps, deps.batch, fill)
     except CreditExhaustedError as error:
         if deps.fallback_llm is None:
             logger.warning("%s Claude API 크레딧 부족, GMS가 없어 미룸", source.notice_version_id)
@@ -251,17 +263,32 @@ def run_notice(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         return NoticeRunResult(RunStatus.DEFERRED, reason=str(error))
 
 
+def fill_notice_batches(
+    sources: Mapping[str, Callable[[], NoticeSource]], deps: PipelineDeps, batch: BatchFiller
+) -> dict[str, BatchFill]:
+    """공고 여러 건의 LLM 기록을 회차를 합쳐 채운다(529). 이름 → 그 공고의 결과.
+
+    공고는 만드는 함수로 받는다. 모으기 회차마다 다시 만들어, 첨부를 한꺼번에 들고 있지 않는다.
+    """
+    collects = {
+        name: lambda llm, build=build: _collect(build(), deps, llm)
+        for name, build in sources.items()
+    }
+    return batch.fill_many(collects)
+
+
+def _collect(source: NoticeSource, deps: PipelineDeps, llm: CollectingLLM) -> int | None:
+    """모으기 1회. 저장·처리 기록을 남기지 않는다(마지막 실행이 남긴다). 공고 크레딧 상한을 준다."""
+    dry = replace(deps, llm=llm, save=None, store=_ReadOnlyStore(deps.store), batch=None)
+    return _run(source, dry).report.get("credit_limit")
+
+
 def _run_with_batches(
-    source: NoticeSource, deps: PipelineDeps, batch: BatchFiller
+    source: NoticeSource, deps: PipelineDeps, batch: BatchFiller, fill: BatchFill | None
 ) -> NoticeRunResult:
     """Message Batch 회차로 LLM 기록을 채운 뒤 평소처럼 처리한다(515)."""
-
-    def collect(llm: CollectingLLM) -> int | None:
-        # 모으기는 저장·처리 기록을 남기지 않는다(마지막 실행이 남긴다)
-        dry = replace(deps, llm=llm, save=None, store=_ReadOnlyStore(deps.store), batch=None)
-        return _run(source, dry).report.get("credit_limit")
-
-    fill = batch.fill(collect)
+    if fill is None:
+        fill = batch.fill(lambda llm: _collect(source, deps, llm))
     if fill.is_over_limit:
         message = f"배치 {fill.est_credits}/{fill.credit_limit}"
         logger.warning("%s 크레딧 상한으로 미룸: %s", source.notice_version_id, message)

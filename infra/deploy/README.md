@@ -232,7 +232,7 @@ AI 이미지 하나(`ai/Dockerfile`)로 컨테이너 두 개를 띄운다. 둘 �
 
 스케줄러는 기본으로 꺼져 있다(S15P31A303-390). **켜는 순간 매일 GMS·Upstage 크레딧을 쓴다.** 켤 때는 차례대로 한다.
 
-1. `ai-worker.env`의 배치 상한을 운영 값으로 맞춘다(`BATCH_MAX_NOTICES`, `BATCH_CREDIT_LIMIT`). 첫 실행용 `GMS_NOTICE_CREDIT_*`는 지운다. env 값은 컨테이너를 새로 만들어야 읽힌다.
+1. `ai-worker.env`의 배치 상한을 운영 값으로 맞춘다(`BATCH_MAX_NOTICES`, `BATCH_CREDIT_LIMIT`. Claude API 직접 호출이면 공고를 모을 때 미리 세는 `BATCH_NOTICE_CREDIT_ESTIMATE`, 기본 2,500, -529). 첫 실행용 `GMS_NOTICE_CREDIT_*`는 지운다. env 값은 컨테이너를 새로 만들어야 읽힌다.
 2. `backend.env`에 `NOTICE_BATCH_SCHEDULER_ENABLED=true`를 넣고 backend를 새로 만든다. 시각은 기본 매일 05:00(서울)이고 `NOTICE_BATCH_SCHEDULER_CRON`으로 바꾼다.
 3. 다음 날 `batch_job` 결과와 실제 차감액을 본다. 끄려면 값을 지우고 backend를 새로 만든다.
 
