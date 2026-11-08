@@ -214,8 +214,9 @@ export function getSelectPlacesMessage(selection: ComplexMapSelection) {
 /**
  * 지도 HTML. 단지는 집 아이콘이 든 이름표 핀(고른 단지는 남색, 나머지는 흰색), 시설은 종류 아이콘이 든 색 원,
  * 반경은 고른 단지의 옅은 원이다. 시설은 고른 단지의 고른 종류만 그린다.
- * 처음에는 단지 핀 전부와 고른 단지의 반경이 보이게 맞춘다. 핀을 눌러 단지가 바뀌면 그 단지 반경으로 옮기고,
- * 종류만 바뀌면 지도를 움직이지 않는다. 단지가 멀리 떨어져 크게 축소되면 시설은 숨긴다.
+ * 처음에는 단지 핀 전부와 고른 단지의 반경이 보이게 맞춘다. 핀이나 종류 칩으로 고른 값이 바뀌면 고른 단지의
+ * 반경(종류별 반경)에 다시 맞춘다. 시설 이름은 마우스를 올리거나 손가락을 대고 있는 동안만 단지 핀 위에 보인다.
+ * 단지가 멀리 떨어져 크게 축소되면 시설은 숨긴다.
  * `kakaoMapKey`가 있으면 카카오 지도, 없으면 OSM이다.
  * `</script>`가 데이터에 섞여도 스크립트가 끊기지 않게 `<`를 바꿔 넣는다.
  */
@@ -241,11 +242,12 @@ export function getComplexMapHtml(
   var pins = {};
   // 지도가 뜨면 지도 종류별로 채운다. (단지가 바뀌었는지) → 점·반경 다시 그리기
   var redraw = function () {};
+  // 단지나 종류가 바뀌면 고른 단지의 반경에 다시 맞춘다(같은 값이 다시 오면 그대로 둔다)
   window.selectPlaces = function (complexIndex, categoryCode) {
-    var moved = complexIndex !== state.complexIndex;
+    var changed = complexIndex !== state.complexIndex || categoryCode !== state.categoryCode;
     state = { complexIndex: complexIndex, categoryCode: categoryCode };
     highlightPins();
-    redraw(moved);
+    redraw(changed);
   };
   window.addEventListener('message', function (event) {
     var m = event.data;
@@ -325,7 +327,21 @@ export function getComplexMapHtml(
       pins[key].classList.toggle('dim', Number(key) !== state.complexIndex);
     });
   }
-  // 시설은 종류 아이콘이 든 색 원. 누르거나(앱) 마우스를 올리면(웹) 이름·거리 말풍선이 보인다
+  // 놓친 leave(지도 밖으로 빠르게 나감, 지도 끌기)가 있어도 이름이 남지 않게 한꺼번에 숨긴다
+  function hideAllLabels() {
+    var open = document.querySelectorAll('.place-dot.open');
+    for (var i = 0; i < open.length; i += 1) {
+      open[i].show(false);
+    }
+  }
+  document.documentElement.addEventListener('mouseleave', hideAllLabels);
+  document.addEventListener('pointerup', function (event) {
+    if (event.pointerType !== 'mouse') {
+      hideAllLabels();
+    }
+  });
+  // 시설은 종류 아이콘이 든 색 원. 마우스를 올리거나(웹) 손가락을 대고 있는 동안(앱)만 이름·거리 말풍선이
+  // 보이고, 그동안은 단지 핀보다 위로 올린다(dot.raise는 지도 종류별로 붙인다)
   function placeDot(p) {
     var dot = document.createElement('div');
     dot.className = 'place-dot';
@@ -335,9 +351,37 @@ export function getComplexMapHtml(
     label.className = 'place-label';
     label.textContent = p.name + ' · ' + p.distanceM + 'm';
     dot.appendChild(label);
-    dot.addEventListener('click', function (event) {
-      event.stopPropagation();
-      dot.classList.toggle('open');
+    dot.show = function (on) {
+      dot.classList.toggle('open', on);
+      if (dot.raise) {
+        dot.raise(on);
+      }
+    };
+    // 포인터 이벤트로 마우스와 손가락을 나눈다. 터치 뒤 브라우저가 따라 보내는 호환 마우스 이벤트
+    // (mouseenter)는 포인터 이벤트를 만들지 않아서, 손을 뗀 뒤 이름이 다시 켜지지 않는다
+    dot.addEventListener('pointerenter', function (event) {
+      if (event.pointerType === 'mouse') {
+        dot.show(true);
+      }
+    });
+    dot.addEventListener('pointerleave', function (event) {
+      if (event.pointerType === 'mouse') {
+        dot.show(false);
+      }
+    });
+    dot.addEventListener('pointerdown', function (event) {
+      if (event.pointerType !== 'mouse') {
+        hideAllLabels();
+        dot.show(true);
+      }
+    });
+    dot.addEventListener('pointerup', function (event) {
+      if (event.pointerType !== 'mouse') {
+        dot.show(false);
+      }
+    });
+    dot.addEventListener('pointercancel', function () {
+      dot.show(false);
     });
     return dot;
   }`;
@@ -372,7 +416,7 @@ const MAP_HEAD = `<meta charset="utf-8">
     width: max-content;
     padding: 3px 8px; border-radius: 8px; background: ${colors.surface}; color: ${colors.textPrimary};
     white-space: nowrap; box-shadow: 0 2px 8px rgba(15, 23, 41, 0.16); }
-  .place-dot:hover .place-label, .place-dot.open .place-label { display: block; }
+  .place-dot.open .place-label { display: block; }
   /* 멀리 볼 때(단지 여러 곳이 멀리 떨어져 크게 축소됨)는 시설을 숨기고 단지 핀만 보인다 */
   body.far .place-dot { display: none; }
 </style>`;
@@ -404,7 +448,7 @@ ${MAP_HEAD}
     highlightPins();
     var circle = null;
     var dots = [];
-    redraw = function (moved) {
+    redraw = function (refit) {
       if (circle) {
         circle.setMap(null);
       }
@@ -420,10 +464,13 @@ ${MAP_HEAD}
             strokeColor: '${colors.borderChoice}', strokeOpacity: 1, fillColor: '${colors.bgInfo}', fillOpacity: 0.4 })
         : null;
       dots = selectedPlaces().map(function (p) {
-        return new kakao.maps.CustomOverlay({ map: map, position: new kakao.maps.LatLng(p.latitude, p.longitude),
-          content: placeDot(p), xAnchor: 0, yAnchor: 0, zIndex: 1, clickable: true });
+        var dot = placeDot(p);
+        var overlay = new kakao.maps.CustomOverlay({ map: map, position: new kakao.maps.LatLng(p.latitude, p.longitude),
+          content: dot, xAnchor: 0, yAnchor: 0, zIndex: 1, clickable: true });
+        dot.raise = function (on) { overlay.setZIndex(on ? 3 : 1); };
+        return overlay;
       });
-      if (moved) {
+      if (refit) {
         map.setBounds(latLngBounds([[c.latitude, c.longitude]].concat(radiusCorners(c))), 32, 16, 16, 16);
       }
     };
@@ -474,7 +521,7 @@ ${MAP_HEAD}
   });
   highlightPins();
   var layer = L.layerGroup().addTo(map);
-  redraw = function (moved) {
+  redraw = function (refit) {
     layer.clearLayers();
     var c = selectedComplex();
     if (!c) {
@@ -485,9 +532,12 @@ ${MAP_HEAD}
         fillColor: '${colors.bgInfo}', fillOpacity: 0.4, interactive: false }).addTo(layer);
     }
     selectedPlaces().forEach(function (p) {
-      L.marker([p.latitude, p.longitude], { icon: htmlIcon(placeDot(p)) }).addTo(layer);
+      var dot = placeDot(p);
+      var marker = L.marker([p.latitude, p.longitude], { icon: htmlIcon(dot) }).addTo(layer);
+      // 단지 핀은 zIndexOffset 1000
+      dot.raise = function (on) { marker.setZIndexOffset(on ? 2000 : 0); };
     });
-    if (moved) {
+    if (refit) {
       map.fitBounds([[c.latitude, c.longitude]].concat(radiusCorners(c)), padding);
     }
   };
