@@ -29,6 +29,7 @@ from oinkoink_ai.schema.codes import (
     ProcessingStatus,
     SupplyFrame,
 )
+from oinkoink_ai.schema.models import Document
 from oinkoink_ai.store.object_store import MemoryObjectStore
 from oinkoink_ai.worker import pipeline
 from oinkoink_ai.worker.llm_cache import SERVER_CACHE_PREFIX, CachedLLM
@@ -788,3 +789,63 @@ def test_credit_exhaustion_without_gms_defers(monkeypatch) -> None:
 
     monkeypatch.setattr(deps.batch, "fill", broke)
     assert run_notice(_source(), deps).status == RunStatus.DEFERRED
+
+
+def _convert(content: bytes, extension: str) -> bytes | None:
+    return {b"qna-hwpx": b"%PDF-qna", b"form-hwpx": b"%PDF-form"}.get(content)
+
+
+def _form_document(store: MemoryObjectStore) -> Document:
+    """파싱하지 않는 양식 HWPX(523). 원본은 수집 때 S3에 들어가 있다."""
+    content_hash = hashlib.sha256(b"form-hwpx").hexdigest()
+    store.save_object(f"raw/{content_hash}.hwpx", b"form-hwpx", "application/octet-stream")
+    return Document(
+        document_id=f"DOC-{content_hash[:16]}",
+        notice_version_id=NV,
+        document_kind=DocumentKind.FORM,
+        file_format=FileFormat.HWPX,
+        source_label="양식.hwpx",
+        source_url="https://x/3",
+        s3_key=f"raw/{content_hash}.hwpx",
+        content_hash=content_hash,
+        collected_at=datetime.fromisoformat("2026-10-30T19:00:00+09:00"),
+    )
+
+
+def test_hwpx_is_parsed_from_converted_pdf_and_keeps_its_row() -> None:
+    """HWP·HWPX는 바꾼 PDF로 파싱하고(근거 좌표 = 뷰어 PDF), 문서 행은 원본 그대로 키만 더한다."""
+    seen = []
+
+    def parse(document, content):
+        seen.append((document.document_kind, document.file_format, content))
+        return _parse(document, b"qna-hwpx" if content == b"%PDF-qna" else content)
+
+    store = MemoryObjectStore()
+    source = _source(extra_documents=[_form_document(store)])
+    run = run_notice(source, _deps(parse=parse, store=store, convert_pdf=_convert))
+
+    documents = {d.document_kind: d for d in run.result.document}
+    qna_hash = hashlib.sha256(b"qna-hwpx").hexdigest()
+    assert (DocumentKind.QNA, FileFormat.PDF, b"%PDF-qna") in seen
+    assert documents[DocumentKind.QNA].file_format == FileFormat.HWPX
+    assert documents[DocumentKind.QNA].content_hash == qna_hash
+    assert documents[DocumentKind.QNA].converted_s3_key == f"converted/{qna_hash}.pdf"
+    assert store.get_object(f"converted/{qna_hash}.pdf") == b"%PDF-qna"
+    form = documents[DocumentKind.FORM]
+    assert form.converted_s3_key == f"converted/{form.content_hash}.pdf"
+    assert documents[DocumentKind.NOTICE].converted_s3_key is None
+
+
+def test_failed_conversion_parses_the_original() -> None:
+    seen = []
+
+    def parse(document, content):
+        seen.append((document.file_format, content))
+        return _parse(document, content)
+
+    run = run_notice(_source(), _deps(parse=parse, convert_pdf=lambda content, extension: None))
+
+    qna = next(d for d in run.result.document if d.document_kind == DocumentKind.QNA)
+    assert (FileFormat.HWPX, b"qna-hwpx") in seen
+    assert qna.converted_s3_key is None
+    assert run.status == RunStatus.SAVED

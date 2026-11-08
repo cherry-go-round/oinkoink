@@ -11,7 +11,7 @@
 
 | 파일 | 내용 |
 | --- | --- |
-| `object_store.py` | `ObjectStore` 프로토콜(`has_object`·`get_object`·`save_object`), boto3 `S3ObjectStore`, 메모리 `MemoryObjectStore`, S3 키 만들기(`build_parse_result_key` 등). 키 규칙은 `infra/s3/README.md` "경로 규칙"(157). 지우기 동작은 없다(파일은 지우지 않는다) |
+| `object_store.py` | `ObjectStore` 프로토콜(`has_object`·`get_object`·`save_object`), boto3 `S3ObjectStore`, 메모리 `MemoryObjectStore`, S3 키 만들기(`build_parse_result_key`, 보기용 PDF `build_converted_key` 등). 키 규칙은 `infra/s3/README.md` "경로 규칙"(157). 지우기 동작은 없다(파일은 지우지 않는다) |
 | `db.py` | PostgreSQL 연결(`open_connection`, psycopg). `POSTGRES_*` 설정을 읽고 연결 상한을 2초로 두며(`POSTGRES_CONNECT_TIMEOUT_SECONDS`, 450) `search_path`를 `housing`으로 둔다 |
 | `rows.py` | `ExtractionResult` ↔ 테이블 행 변환. DB 없이 도는 순수 함수(`build_result_rows`, `build_extraction_result`). 객체 ↔ 테이블 칸 대응표(`OBJECT_SPECS`)가 여기 있다 |
 | `notice_store.py` | 공고 버전 1개 × 차수 1개 저장(`save_notice_revision`)과 되읽기(`get_extraction_result`) |
@@ -19,6 +19,7 @@
 | `jobs.py` | 배치 작업 넣기·가져가기·끝내기(`create_batch_job`, `start_next_batch_job`, `finish_batch_job`), 배치 API 접수(`create_batch_job_if_idle`: 같은 slot_key는 기존 행, 진행 중 배치가 있으면 `BatchJobBusyError`). 실행 흐름은 `worker/batch.py`(294) |
 | `collect_store.py` | 수집시도 한 건 더하기(`append_collect_attempt`), 공급 유형 매핑 읽기(`list_supply_type_mappings`), 이미 저장한 게시글 id(`list_saved_source_notice_ids`). 수집 흐름은 `collect/`(279), 배치 흐름은 `worker/batch.py`(294) |
 | `clause_remap.py` | 재적재 때 조항 id 다시 매기기(`remap_clause_ids`, 525). DB 없이 도는 순수 함수다. 같은 id·같은 글은 그대로, 번호가 밀린 같은 글은 DB의 원래 id로, 바뀌었거나 새로 생긴 조항은 `<원래 id>-n<차수>`로 바꾸고 결과 전체의 참조를 같이 바꾼다. 파싱 후처리가 바뀐 뒤 다시 뽑은 공고를 같은 공고 버전에 새 차수로 넣을 때 쓴다(조항은 차수끼리 같이 쓰므로 같은 id의 글이 바뀌면 `save_notice_revision`이 막는다) |
+| `converted_documents.py` | 일회성 `convert-pdf`(523)용. 보기용 PDF 키가 없는 HWP·HWPX 원본(`list_unconverted_files`), 같은 해시 문서 행의 `payload_json`에 `converted_s3_key` 더하기(`mark_converted`) |
 | `complex_store.py` | 공고 단지 위치 `notice_complex`(505). 저장(`save_notice_complexes`, 같은 버전·순서는 덮어씀), 같은 원문 주소로 찾은 위치 재사용(`find_complex_location`), 기관 게시글 id → 현재 버전(`list_current_notice_versions`) |
 
 ## DB 테이블

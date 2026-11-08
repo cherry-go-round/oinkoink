@@ -47,6 +47,11 @@ def build_raw_key(content_hash: str, extension: str) -> str:
     return f"raw/{content_hash}.{extension}"
 
 
+def build_converted_key(content_hash: str) -> str:
+    """HWP·HWPX를 바꾼 보기용 PDF 키(523). 원본과 1:1이라 한 번만 바꾼다(infra/s3 README)."""
+    return f"converted/{content_hash}.pdf"
+
+
 def build_parse_result_key(content_hash: str, options_hash: str) -> str:
     """Upstage 파싱 응답 원본 키. 같은 파일·같은 옵션이면 같은 키라 다시 부르지 않는다."""
     return f"parsed/{content_hash}/{options_hash}.json"

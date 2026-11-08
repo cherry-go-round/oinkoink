@@ -84,6 +84,7 @@ from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
 from oinkoink_ai.worker.batch import BatchLimits, run_batch
 from oinkoink_ai.worker.complexes import refresh_nearby, update_notice_complexes
+from oinkoink_ai.worker.convert_pdf import backfill_converted_pdfs, convert_to_pdf
 from oinkoink_ai.worker.llm_batch import BatchFiller, DirectLLM
 from oinkoink_ai.worker.llm_cache import (
     LOCAL_CACHE_PREFIX,
@@ -199,6 +200,7 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
             credit_base=settings.gms_notice_credit_base,
             credit_per_page=settings.gms_notice_credit_per_page,
             max_attempts=settings.gms_retry_attempts,
+            convert_pdf=convert_to_pdf,
         )
         run_batch(
             job,
@@ -278,6 +280,13 @@ def run_fill_complexes(settings: Settings, start: date, end: date, connect: Conn
             filled += 1 if detail.complexes else 0
     logger.info("fill-complexes: 단지가 있는 공고 %d건", filled)
     return 0
+
+
+def run_convert_pdf(settings: Settings, connect: Connect, *, apply: bool) -> int:
+    """저장한 HWP·HWPX 첨부를 보기용 PDF로 바꾼다(523). 바꾸지 못한 파일이 있으면 1."""
+    store = S3ObjectStore(settings)
+    counts = backfill_converted_pdfs(lambda: connect(settings), store, convert_to_pdf, apply=apply)
+    return 1 if counts["failed"] else 0
 
 
 def run_refresh_nearby(settings: Settings, connect: Connect) -> int:
@@ -504,6 +513,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "refresh-nearby", help="저장한 단지의 주변 시설을 지금 종류로 다시 구하기(520)"
     )
+    convert = commands.add_parser(
+        "convert-pdf", help="저장한 HWP·HWPX 첨부를 보기용 PDF로 바꾸기(523). 기본은 대상만 센다"
+    )
+    convert.add_argument("--apply", action="store_true", help="실제로 바꾸고 문서 행에 남긴다")
     args = parser.parse_args(argv)
     if args.command == "run-local" and args.live and args.replay is None:
         parser.error("--live는 --replay와 함께 쓴다")
@@ -529,6 +542,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_fill_complexes(settings, args.start, args.end, open_connection)
     if args.command == "refresh-nearby":
         return run_refresh_nearby(settings, open_connection)
+    if args.command == "convert-pdf":
+        return run_convert_pdf(settings, open_connection, apply=args.apply)
     if args.command == "run-local":
         if args.provider:
             settings = settings.model_copy(update={"llm_provider": args.provider})
