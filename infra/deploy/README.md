@@ -267,6 +267,7 @@ sudo nano /opt/oinkoink/env/ai-worker.env
 #   DATA_GO_KR_KEY (LH 공고 API, 수집기 -279. 포털이 준 키 그대로)
 #   JUSO_API_KEY, VWORLD_API_KEY, KAKAO_REST_API_KEY (선택, 단지 위치 -505. 비면 위치를 구하지 않고 worker는 그대로 뜬다)
 #   LOG_LEVEL (선택, 기본 INFO), AWS_REGION (기본 ap-northeast-2)
+#   LLM_PROVIDER=anthropic, ANTHROPIC_API_KEY (선택, -515. 넣으면 추출을 Claude API Message Batch·프롬프트 캐시로 한다. 비면 GMS)
 
 # ai-api.env: POSTGRES_*(ai_api 계정)만. -158 서버 작업에서 만든다. 배치 트리거(-229)부터 쓴다
 

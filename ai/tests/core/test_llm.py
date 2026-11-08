@@ -4,7 +4,7 @@ import httpx2
 import pytest
 
 from oinkoink_ai.core.errors import ConfigError
-from oinkoink_ai.core.llm import create_llm_client
+from oinkoink_ai.core.llm import create_anthropic_client, create_llm_client
 
 FAKE_KEY = "test-gms-key-0000"
 FAKE_MESSAGE = {
@@ -75,3 +75,18 @@ def test_client_sends_only_x_api_key(make_settings, monkeypatch: pytest.MonkeyPa
     assert request.headers["x-api-key"] == FAKE_KEY
     assert "authorization" not in request.headers
     assert json.loads(request.read())["model"] == "claude-haiku-5-5"
+
+
+def test_direct_client_only_with_provider_and_key(make_settings) -> None:
+    """Claude API 직접 호출은 `anthropic` + 키일 때만(515). 키가 없으면 GMS로 동작한다."""
+    assert create_anthropic_client(make_settings(anthropic_api_key="sk-ant-test")) is None
+    assert create_anthropic_client(make_settings(llm_provider="anthropic")) is None
+    client = create_anthropic_client(
+        make_settings(llm_provider="anthropic", anthropic_api_key="sk-ant-test")
+    )
+    assert client is not None and client.max_retries == 0
+
+
+def test_anthropic_key_is_masked_in_logs(make_settings) -> None:
+    settings = make_settings(anthropic_api_key="sk-ant-secret")
+    assert "sk-ant-secret" in settings.list_secret_values()

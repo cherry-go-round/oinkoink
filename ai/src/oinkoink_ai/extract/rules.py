@@ -104,14 +104,37 @@ logger = logging.getLogger(__name__)
 # 잘린 JSON은 형식 검사에서 떨어지고 사용량이 남지 않는다
 MAX_TOKENS = 32000
 EFFORT = "medium"
-# GMS 크레딧(1k 토큰당 입력, 출력). 10/30 GMS 호출별 크레딧과 토큰으로 맞췄다: Sonnet·GPT 6.1 sol은
-# 20/100, Opus 5.5는 40/200(호출 9~11회가 소수점까지 맞음). 출력이 입력의 5배다.
-# Haiku는 호출별 값이 없어 공고 합계(743)로 맞춘 대략값이다. 실제 청구와 다를 수 있어 기록용이다
+# 크레딧(1k 토큰당 입력, 출력). 1크레딧 = $0.0001이고 GMS 크레딧은 Claude API 정가와 같다(10/30
+# 호출별 대조, 11/07 콘솔: Haiku 5.5 1천 토큰당 1.0·5.0, 515). 실제 청구와 다를 수 있어 기록용이다
 _CREDITS_PER_KTOK = {
     "claude-sonnet-5-5": (20, 100),
     "claude-opus-5-5": (40, 200),
-    "claude-haiku-5-5": (1.3, 6.6),
+    "claude-haiku-5-5": (1.0, 5.0),
 }
+# 프롬프트 캐시(515): 1시간 캐시 쓰기는 입력 단가의 2배, 읽기는 0.1배. Message Batches는 전부 0.5배.
+# GMS는 캐시 토큰도 입력 단가 그대로 센다(11/07 콘솔). GMS 호출에는 캐시 표시를 붙이지 않아 0이다
+CACHE_WRITE_RATE = 2.0
+CACHE_READ_RATE = 0.1
+BATCH_RATE = 0.5
+
+
+def estimate_credits(
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    *,
+    cache_write_tokens: int = 0,
+    cache_read_tokens: int = 0,
+    batch: bool = False,
+) -> int:
+    """추정 크레딧. 캐시 쓰기·읽기는 직접 호출(515)의 정가 배율로 센다."""
+    per_input, per_output = _CREDITS_PER_KTOK.get(model, (0, 0))
+    weighted_input = (
+        input_tokens + cache_write_tokens * CACHE_WRITE_RATE + cache_read_tokens * CACHE_READ_RATE
+    )
+    credits = (weighted_input * per_input + output_tokens * per_output) / 1000
+    return round(credits * (BATCH_RATE if batch else 1.0))
+
 
 type Validator = Callable[[ConvertedBundle, Bundle], list[ObjectFailure]]
 type DataValidator = Callable[[ConvertedData, Bundle], list[ObjectFailure]]
@@ -135,6 +158,9 @@ class LLMCallRecord:
     rule_count: int | None = None
     # 구조화 출력 원본(LLM 출력 JSON). 처리 기록 runs/와 fixture(llm_outputs/)에 남긴다(229)
     output: dict[str, Any] | None = None
+    # 프롬프트 캐시 토큰(515). 직접 호출만 0이 아니다
+    cache_creation_input_tokens: int = 0
+    cache_read_input_tokens: int = 0
 
 
 @dataclass
@@ -823,8 +849,15 @@ def _record_call(attempt: int, model: str, response: Any, seconds: float) -> LLM
     usage = getattr(response, "usage", None)
     input_tokens = getattr(usage, "input_tokens", 0) or 0
     output_tokens = getattr(usage, "output_tokens", 0) or 0
-    per_input, per_output = _CREDITS_PER_KTOK.get(model, (0, 0))
-    credits = round((input_tokens * per_input + output_tokens * per_output) / 1000)
+    cache_write = getattr(usage, "cache_creation_input_tokens", 0) or 0
+    cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
+    credits = estimate_credits(
+        model,
+        input_tokens,
+        output_tokens,
+        cache_write_tokens=cache_write,
+        cache_read_tokens=cache_read,
+    )
     return LLMCallRecord(
         attempt=attempt,
         model=model,
@@ -835,4 +868,6 @@ def _record_call(attempt: int, model: str, response: Any, seconds: float) -> LLM
         seconds=round(seconds, 1),
         est_credits=credits,
         request_id=getattr(response, "_request_id", None),
+        cache_creation_input_tokens=cache_write,
+        cache_read_input_tokens=cache_read,
     )

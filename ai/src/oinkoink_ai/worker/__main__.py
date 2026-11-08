@@ -57,6 +57,8 @@ from oinkoink_ai.collect import (
 )
 from oinkoink_ai.collect.sh import DEFAULT_SUPPLY_TYPES
 from oinkoink_ai.core.config import Settings, get_settings
+from oinkoink_ai.core.errors import ConfigError
+from oinkoink_ai.core.llm import create_anthropic_client
 from oinkoink_ai.core.logging import configure_logging
 from oinkoink_ai.core.upstage import UpstageClient
 from oinkoink_ai.extract import create_extract_client
@@ -82,6 +84,7 @@ from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
 from oinkoink_ai.worker.batch import BatchLimits, run_batch
 from oinkoink_ai.worker.complexes import refresh_nearby, update_notice_complexes
+from oinkoink_ai.worker.llm_batch import BatchFiller, DirectLLM
 from oinkoink_ai.worker.llm_cache import (
     LOCAL_CACHE_PREFIX,
     SERVER_CACHE_PREFIX,
@@ -184,10 +187,13 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
         UpstageClient(settings) as upstage,
         _open_geo_client(settings) as geo,
     ):
+        # 멈춘 공고를 다음 배치가 다시 해도 끝난 묶음은 다시 과금하지 않는다(360)
+        llm, batch, fallback = build_extract_llm(settings, store, SERVER_CACHE_PREFIX)
         deps = PipelineDeps(
             store=store,
-            # 멈춘 공고를 다음 배치가 다시 해도 끝난 묶음은 다시 과금하지 않는다(360)
-            llm=CachedLLM(create_extract_client(settings), store, SERVER_CACHE_PREFIX),
+            llm=llm,
+            batch=batch,
+            fallback_llm=fallback,
             model=settings.gms_extract_model,
             parse=build_upstage_parse(upstage, store),
             credit_base=settings.gms_notice_credit_base,
@@ -212,6 +218,34 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
             today=datetime.now(KST).date(),
             geo=geo,
         )
+
+
+def build_extract_llm(
+    settings: Settings, store: ObjectStore, prefix: str
+) -> tuple[Any, BatchFiller | None, Any]:
+    """추출 LLM, Message Batch 채우기, GMS 대체(515).
+
+    `LLM_PROVIDER=anthropic`이고 키가 있으면 Claude API 직접 호출(지시문 1시간 캐시)과 배치 회차를
+    쓴다. 크레딧이 떨어지면 파이프라인이 GMS 대체로 넘긴다. 아니면 지금처럼 GMS만 쓴다.
+    """
+    client = create_anthropic_client(settings)
+    try:
+        gms = CachedLLM(create_extract_client(settings), store, prefix)
+    except ConfigError:
+        if client is None:
+            raise
+        gms = None  # run-local을 직접 호출로만 돌린다(GMS 키 없음)
+    if client is None:
+        return gms, None, None
+    batch = BatchFiller(
+        client,
+        store,
+        prefix,
+        poll_seconds=settings.anthropic_batch_poll_seconds,
+        wait_seconds=settings.anthropic_batch_wait_minutes * 60,
+        max_rounds=settings.anthropic_batch_max_rounds,
+    )
+    return CachedLLM(DirectLLM(client), store, prefix), batch, gms
 
 
 def _open_geo_client(settings: Settings) -> AbstractContextManager[GeoClient | None]:
@@ -273,12 +307,13 @@ def run_local(
     """
     source = load_manifest(manifest_path)
     store: ObjectStore = S3ObjectStore(settings) if use_s3 else FileObjectStore(store_dir)
-    cached = CachedLLM(
-        create_extract_client(settings), FileObjectStore(store_dir), LOCAL_CACHE_PREFIX
+    cached, batch, fallback = build_extract_llm(
+        settings, FileObjectStore(store_dir), LOCAL_CACHE_PREFIX
     )
     llm: CachedLLM | RecordedLLM = cached
     if replay_dir is not None:
         llm = RecordedLLM(replay_dir, live=live_bundles, fallback=cached)
+        batch = fallback = None
     with UpstageClient(settings) as upstage:
         deps = PipelineDeps(
             store=store,
@@ -290,6 +325,8 @@ def run_local(
             credit_limit=credit_limit,
             max_attempts=settings.gms_retry_attempts,
             dry_run=dry_run,
+            batch=batch,
+            fallback_llm=fallback,
         )
         if save_db:
             with open_connection(settings) as conn:
@@ -434,6 +471,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--dry-run", action="store_true", help="묶음 나누기까지만 한다(GMS를 부르지 않음)"
     )
     local.add_argument(
+        "--provider",
+        choices=["gms", "anthropic"],
+        help="추출 호출처(기본 LLM_PROVIDER). anthropic이면 Message Batch·프롬프트 캐시(515, 과금)",
+    )
+    local.add_argument(
         "--live",
         default="",
         help="--replay와 함께: 실제 GMS로 부를 묶음 id(쉼표로 구분). 예: SELECTION",
@@ -488,6 +530,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "refresh-nearby":
         return run_refresh_nearby(settings, open_connection)
     if args.command == "run-local":
+        if args.provider:
+            settings = settings.model_copy(update={"llm_provider": args.provider})
         return run_local(
             args.manifest,
             settings=settings,

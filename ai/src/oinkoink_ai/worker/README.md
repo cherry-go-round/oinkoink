@@ -16,7 +16,8 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 | `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST \| collect-lh … \| collect-sh …]` |
 | `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(배치 흐름이 수집 결과로 만든다). `extra_documents`(양식·단지 이미지·카탈로그)는 파싱하지 않고 문서 행으로만 저장한다 |
 | `batch.py` | `run_batch(job, …)`: 배치 한 번(294). 기관 수집 → 상품 분류 → 공고별 `run_notice` → 수집시도·요약 → `finish_batch_job`. 아래 "배치 흐름" |
-| `llm_cache.py` | GMS 응답 기록(230, 360). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다. serve는 S3 `llm/`, `run-local`은 `--store-dir/llm-cache/` |
+| `llm_cache.py` | GMS 응답 기록(230, 360). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다. serve는 S3 `llm/`, `run-local`은 `--store-dir/llm-cache/`. 기록 키는 지시문 글만 보고, 사용량에 캐시 토큰·배치 여부를 남긴다(515) |
+| `llm_batch.py` | Claude API 직접 호출(515). `LLM_PROVIDER=anthropic`이고 `ANTHROPIC_API_KEY`가 있으면 공고마다 Message Batch 회차로 `llm_cache` 기록을 채운다: 저장 없이 파이프라인을 돌려 기록에 없는 요청을 모으고(재추출·서류처럼 앞 결과가 필요한 요청은 다음 회차), 배치(50% 할인)로 보내 결과를 기록한다. 지시문에는 1시간 프롬프트 캐시를 붙인다. 회차마다 최대 `ANTHROPIC_BATCH_WAIT_MINUTES`(30) 기다리고 넘으면 취소해 끝난 결과만 쓴다. 기록하지 못한 요청은 마지막 실행에서 바로 부른다. 크레딧이 떨어지면 그날 남은 처리를 GMS로 한다 |
 
 ### `serve` (기본, 컨테이너 명령)
 
@@ -55,6 +56,7 @@ uv run --env-file .env python -m oinkoink_ai.worker run-local manifest.json --st
 - GMS 응답은 `--store-dir/llm-cache/`에 남는다(230). 지시나 묶음 본문을 고치고 다시 돌리면 바뀐 묶음만 과금된다.
 - `--s3`: 원본·파싱 응답·처리 기록을 실제 S3(`S3_BUCKET`)에 쓴다. 개발 서버 DB에 넣을 때 BE가 원문 파일(A9)을 열 수 있게 하려는 것이다. 실제 버킷에 쓰므로 실행 전에 확인을 받는다.
 - `--replay DIR`: GMS 대신 앞 실행의 처리 기록(`runs/…/llm/`)을 묶음 id로 재생한다(0크레딧). P2c·검증·P6b를 고친 뒤 결과만 다시 만들 때 쓴다. `--live SELECTION`처럼 지정한 묶음만 실제 GMS를 부른다(230: SH 선정방식만 새로). 기록이 없는 다른 묶음은 멈춘다.
+- `--provider anthropic`: Claude API 직접 호출과 Message Batch 회차로 처리한다(515, `ANTHROPIC_API_KEY` 필요, 실제 과금). 처리 기록 `report.json`의 `batch`에 회차·배치 id·토큰(캐시 쓰기·읽기 포함)·추정 크레딧이 남는다. GMS 키가 없으면 직접 호출만 쓴다.
 - `--dry-run`: 파싱 → 묶음 나누기까지만 하고 GMS를 부르지 않는다(499 개발셋). 묶음표(제목 경로·글자 수·본문)와 경로 목록을 `report.json`에 쓴다. `--save-db`·`--live`와 함께 쓰지 않는다.
 - `--credit-limit`: 이번 실행의 공고당 크레딧 상한. 주지 않으면 `GMS_NOTICE_CREDIT_BASE + GMS_NOTICE_CREDIT_PER_PAGE × 쪽수`(기본 2,000 + 500 × 쪽수)다. 주택목록 문서 쪽은 세지 않는다(512, PDF 주택목록은 주택을 읽지 못한다. 514).
 - `--out`에 `extraction-result.json`·`report.json`을 쓴다. `--save-db`면 `POSTGRES_*` DB에 저장한다.
@@ -109,6 +111,8 @@ uv run --env-file .env python -m oinkoink_ai.worker fill-complexes --from 2026-0
 | 공고문이 아닌 문서 파싱 실패 | 그 문서만 빼고 계속한다. 그 문서를 가리키는 참조는 REF_UNRESOLVED |
 | 주택목록을 못 받거나 못 읽음, 주택을 모집단위에 못 이음(285) | 공고는 저장한다. 주택만 빠지고 `report.json`의 `house_list`·`documents`와 수집시도에 남는다 |
 | Upstage·GMS 일시 오류(재시도 뒤에도) | 저장하지 않고 DEFERRED. 다음 배치가 처음부터 다시 하되, 끝난 묶음은 S3 기록을 써서 다시 과금하지 않는다(360) |
+| Claude API 직접 호출(515): 배치가 대기 상한을 넘김·결과 실패 | 대기 상한이면 배치를 취소하고 끝난 결과만 기록한다. 실패한 요청은 다시 보내지 않고 마지막 실행에서 바로 부른다(할인 없음). 회차 크레딧이 공고 상한을 넘으면 DEFERRED |
+| Claude API 크레딧 부족(잔액 부족 400) | 경고를 남기고 그 공고부터 그날 남은 처리를 GMS로 한다. GMS가 없으면(run-local) DEFERRED |
 | GMS 응답 기록을 못 읽거나 못 씀 | 경고만 남긴다. 읽기 실패는 GMS를 부르고, 쓰기 실패는 응답을 그대로 쓴다. 공고는 실패하지 않는다 |
 | 공고당 크레딧 상한(기본 2,000 + 500 × 쪽수, `GMS_NOTICE_CREDIT_BASE`·`GMS_NOTICE_CREDIT_PER_PAGE`) 초과 | 다음 묶음을 부르기 전에 멈추고 DEFERRED. 이미 쓴 추정 크레딧은 결과에 남는다. 기록을 쓴 묶음은 세지 않아 상한은 실행 한 번에 새로 쓴 크레딧이다. 큰 공고는 배치마다 이어서 끝까지 가므로 합계는 상한을 넘을 수 있다 |
 | 다시 보내도 같은 외부 오류(400·401 등) | 그대로 올린다. 배치를 멈출지는 배치 흐름이 정한다 |
