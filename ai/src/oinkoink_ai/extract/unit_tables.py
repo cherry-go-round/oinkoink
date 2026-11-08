@@ -5,6 +5,10 @@ grammar 크기 제한에 닿아 칸을 더할 수 없다. 값이 정해진 칸�
 
 - 조항 분류와 상관없이 머리글에 주택형 칸과 값 칸이 함께 있는 표만 읽는다.
 - 전용면적: 같은 단지·주택형 행의 값이 하나로 정해질 때만 임대조건에 넣는다.
+- 머리글에 「면적」이 있는데 주거전용 칸을 하나로 못 찾으면(Upstage가 머리글을 뭉갬, 정선
+  「예 비 주거 자 전용」) 행마다 합계 검산으로 찾는다: 연속한 숫자 칸 중 앞 칸들의 합이 마지막
+  칸(합계)과 같으면 첫 칸이 주거전용이다(496). 이때 머리글과 칸 수가 달라도 면적 칸보다 왼쪽의
+  주택형·단지명 칸은 어긋나지 않아 읽는다. 호수는 칸 수가 맞는 행만 센다.
 - 모집호수: 공급 배정이 없는 공고만 모집 구분에 넣는다. BE가 모집 구분 값을 공급 배정보다 먼저
   읽고, 공급 배정이 있으면 이미 호수를 셀 수 있다. rowspan으로 여러 행이 나눠 쓰는 칸은 한 번만
   센다.
@@ -34,6 +38,12 @@ _HOUSE_TYPE_SPLIT = re.compile(r"[\s,·/]+")
 _PARENTHESES = re.compile(r"\([^)]*\)")
 _MIN_AREA = 5.0
 _MAX_AREA = 300.0
+_AREA_HEAD = "면적"
+# 합계 검산(496): 면적 칸은 주거전용·주거공용·기타공용(·주차장)·합계. 반올림 오차를 둔다
+_SUM_PARTS = range(3, 7)
+_SUM_TOLERANCE = 0.011
+_SUM_MIN_DECIMALS = 2  # 호수 칸(「8 · 8 · 16」)은 정수라 걸리지 않는다
+_SUM_NUMBER = re.compile(r"\d{1,4}(?:\.\d+)?")
 
 
 @dataclass
@@ -50,6 +60,7 @@ class _Row:
     house_types: frozenset[str]
     area: float | None
     count: int | None  # 이 행이 시작한 칸만 더한 값. 칸을 읽지 못하면 None
+    aligned: bool = True  # 칸 수가 머리글과 같다. 아니면 호수를 세지 않는다(496)
 
 
 def set_unit_table_values(
@@ -104,6 +115,7 @@ def _set_area(
 def _set_total_units(
     groups: Sequence[RecruitGroup], rows: list[_Row], result: UnitTableValues
 ) -> list[RecruitGroup]:
+    rows = [r for r in rows if r.aligned]
     counted = [r for r in rows if r.count is not None]
     if len(groups) != 1 or groups[0].total_units is not None or not counted:
         return list(groups)
@@ -141,27 +153,39 @@ def _read_table(clause_id: str, html: str) -> list[_Row]:
     type_columns = _find_columns(labels, _TYPE_LABEL)
     area_columns = _find_columns(labels, _AREA_LABEL)
     count_columns = _find_count_columns(labels)
-    if not type_columns or not (len(area_columns) == 1 or count_columns):
+    area_heads = [i for i, label in enumerate(labels) if _AREA_HEAD in label]
+    by_sum = len(area_columns) != 1 and bool(area_heads)
+    if not type_columns or not (len(area_columns) == 1 or count_columns or by_sum):
         return []
     complex_columns = [i for i, label in enumerate(labels) if "단지명" in label]
+    # 칸 수가 머리글과 달라도 면적 칸보다 왼쪽 칸은 어긋나지 않는다(머리글이 뭉개진 표, 496)
+    left_of_area = by_sum and max(type_columns + complex_columns[:1]) < area_heads[0]
     has_head = any(r.is_head for r in grid)
     rows: list[_Row] = []
     for position, grid_row in enumerate(grid):
         if grid_row.is_head or (not has_head and position == 0):
             continue
         cells = grid_row.cells
-        if len(cells) != len(labels):
+        aligned = len(cells) == len(labels)
+        if not aligned and not left_of_area:
             continue
-        house_types = frozenset(_normalize(cells[i]) for i in type_columns if cells[i])
+        house_types = frozenset(
+            _normalize(cells[i]) for i in type_columns if i < len(cells) and cells[i]
+        )
         if not house_types:  # 소계 행
             continue
+        if by_sum:
+            area = _find_area_by_sum(cells)
+        else:
+            area = _read_area(cells[area_columns[0]]) if len(area_columns) == 1 else None
         rows.append(
             _Row(
                 clause_id=clause_id,
                 complex_name=_normalize(cells[complex_columns[0]]) if complex_columns else None,
                 house_types=house_types,
-                area=_read_area(cells[area_columns[0]]) if len(area_columns) == 1 else None,
-                count=_read_count(cells, grid_row.owns, count_columns),
+                area=area,
+                count=_read_count(cells, grid_row.owns, count_columns) if aligned else None,
+                aligned=aligned,
             )
         )
     return rows
@@ -182,6 +206,26 @@ def _read_area(cell: str) -> float | None:
         return None
     area = float(cell)
     return area if _MIN_AREA <= area <= _MAX_AREA else None
+
+
+def _find_area_by_sum(cells: list[str]) -> float | None:
+    """앞 칸들의 합이 마지막 칸과 같은 연속 숫자 칸을 찾아 첫 칸(주거전용)을 돌려준다."""
+    values = [float(c) if _SUM_NUMBER.fullmatch(c.strip()) else None for c in cells]
+    for start in range(len(values)):
+        for size in _SUM_PARTS:
+            run = values[start : start + size]
+            if len(run) < size or any(v is None for v in run):
+                break
+            parts = [v for v in run if v is not None]
+            decimals = sum("." in c for c in cells[start : start + size])
+            if (
+                decimals >= _SUM_MIN_DECIMALS
+                and abs(sum(parts[:-1]) - parts[-1]) <= _SUM_TOLERANCE
+                and _MIN_AREA <= parts[0] <= _MAX_AREA
+                and parts[-1] > parts[0]
+            ):
+                return parts[0]
+    return None
 
 
 def _read_count(cells: list[str], owns: list[bool], columns: list[int]) -> int | None:

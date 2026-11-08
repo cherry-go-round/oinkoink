@@ -205,3 +205,39 @@ def test_table_without_type_column_is_ignored() -> None:
     )
     result = _set(_source(table), [], [_unit("단지")])
     assert result.recruit_groups[0].total_units is None
+
+
+# 정선(496): Upstage가 머리글을 뭉개 「주거전용」 칸이 없고(「예 비 주거 자 전용」) 머리글 칸 수가
+# 데이터 행보다 많다. 데이터 행은 주거전용·주거공용·기타공용·주차장·합계 순서다
+JEONGSEON = (
+    '<table><thead><tr><td rowspan="3">공급 형별</td><td rowspan="3">공급 대상</td>'
+    '<td rowspan="3">공 급 호 수</td><td rowspan="3">예 비 주거 자 전용</td>'
+    '<td rowspan="3" colspan="5">세대 당 계약면적(㎡)</td><td colspan="2">임대조건</td></tr>'
+    "<tr><td>주거 공용</td><td>합계</td></tr>"
+    "<tr><td>계</td><td>계약금</td><td>잔금</td><td>월 임대료</td></tr></thead><tbody>"
+    "<tr><td>31A</td><td>대학생</td><td>1</td><td>6</td><td>31.79</td><td>15.4425</td>"
+    "<td>4.7614</td><td>19.4014</td><td>71.3953</td><td>16,286,000</td><td>88,210</td></tr>"
+    "<tr><td>44A</td><td>신혼부부</td><td>29</td><td>10</td><td>44.77</td><td>21.1599</td>"
+    "<td>6.7056</td><td>27.3231</td><td>99.9586</td><td>25,600,000</td><td>120,000</td></tr>"
+    "</tbody></table>"
+)
+
+
+def test_broken_area_header_is_read_by_sum_check() -> None:
+    unit = _unit("정선사북")
+    result = _set(_source(JEONGSEON), [_rent("31A", unit, 1), _rent("44A", unit, 2)], [unit])
+    assert [r.exclusive_area_m2 for r in result.rent_conditions] == [31.79, 44.77]
+    # 머리글과 칸 수가 다른 행의 호수는 세지 않는다
+    assert result.recruit_groups[0].total_units is None
+
+
+def test_sum_check_skips_integer_counts() -> None:
+    """호수 칸 「8 · 8 · 16」은 합이 맞아도 면적이 아니다(SH 298109)."""
+    table = (
+        "<table><thead><tr><td>주택형</td><td>공급 면적</td><td>우선</td><td>일반</td>"
+        "<td>계</td></tr></thead><tbody>"
+        "<tr><td>41</td><td>-</td><td>8</td><td>8</td><td>16</td></tr></tbody></table>"
+    )
+    unit = _unit("단지")
+    result = _set(_source(table), [_rent("41", unit)], [unit])
+    assert result.rent_conditions[0].exclusive_area_m2 is None
