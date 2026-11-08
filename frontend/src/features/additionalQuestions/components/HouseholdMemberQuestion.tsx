@@ -31,7 +31,7 @@ import type {
   MemberRelation,
 } from '../types';
 import { ChoiceChips } from './ChoiceChips';
-import { DeleteConfirmDialog } from './DeleteConfirmDialog';
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { QuestionSheetLayout } from './QuestionSheetLayout';
 
 const RELATION_OPTIONS = (Object.entries(MEMBER_RELATION_LABELS) as [MemberRelation, string][]).map(

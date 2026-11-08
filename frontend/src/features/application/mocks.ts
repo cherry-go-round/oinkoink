@@ -530,3 +530,14 @@ export function cancelMockSubmission(applicationId: string): null {
   reviewSubmissions.delete(applicationId);
   return null;
 }
+
+/** B7. 종료 기록만 지운다. 제출 기록도 함께 지운다(명세 B7 「ON DELETE CASCADE」). */
+export function deleteMockHousingApplication(applicationId: string): null {
+  const item = findMockItem(applicationId);
+  if (!item.completed) {
+    throw new ApiError(409, 'APPLICATION_NOT_CLOSED', '진행 중인 기록은 지울 수 없어요.');
+  }
+  mockItems = mockItems.filter((candidate) => candidate.applicationId !== applicationId);
+  reviewSubmissions.delete(applicationId);
+  return null;
+}

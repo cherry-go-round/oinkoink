@@ -43,7 +43,7 @@ import { HousingTab } from '../components/housing/HousingTab';
 import { NoticeInfoTab, type NoticeFileTarget } from '../components/noticeInfo/NoticeInfoTab';
 import { ScheduleTab } from '../components/schedule/ScheduleTab';
 import { StickyTrackBar } from '../components/StickyTrackBar';
-import { Toast } from '../components/Toast';
+import { Toast } from '@/components/Toast';
 import { TrackCard } from '../components/TrackCard';
 import { TrackIdentificationBlock } from '../components/TrackIdentificationBlock';
 import { TrackSelectSheet } from '../components/TrackSelectSheet';

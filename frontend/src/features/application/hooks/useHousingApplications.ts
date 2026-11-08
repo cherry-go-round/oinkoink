@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { HousingApplicationStatus, TerminationReason } from '@/utils/statusFlow';
+import type { HousingApplicationStatus } from '@/utils/statusFlow';
 
 import { changeApplicationStatus, getHousingApplicationList, toApplicationList } from '../api';
 import { applicationKeys } from '../queryKeys';
-import type { ApplicationScope } from '../types';
+import type { ApplicationScope, ClosedReason } from '../types';
 
 /** B2 한 탭의 목록. 응답은 그대로 캐시에 두고 카드 모양으로 바꿔 돌려준다. */
 export function useHousingApplications(scope: ApplicationScope) {
@@ -17,7 +17,7 @@ export function useHousingApplications(scope: ApplicationScope) {
 
 export type StatusEdit =
   | { kind: 'status'; applicationId: string; status: HousingApplicationStatus }
-  | { kind: 'terminate'; applicationId: string; reason: TerminationReason };
+  | { kind: 'terminate'; applicationId: string; reason: ClosedReason };
 
 /**
  * 계약 완료는 B4를 두 번 부른다. 명세 B4는 `CONTRACTED`로 저장해도 종료하지 않고
@@ -72,7 +72,8 @@ export function useApplicationStatusEditor({
     mutation.mutate({ kind: 'status', applicationId, status });
   }
 
-  function terminate(applicationId: string, reason: TerminationReason) {
+  /** 미선정·취소·포기, 종료 기록에서는 「그 외 종료」(OTHER)도 */
+  function terminate(applicationId: string, reason: ClosedReason) {
     mutation.mutate({ kind: 'terminate', applicationId, reason });
   }
 

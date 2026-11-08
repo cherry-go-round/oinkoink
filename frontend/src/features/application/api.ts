@@ -107,3 +107,8 @@ export function recordReviewSubmission(applicationId: string): Promise<void> {
 export function cancelReviewSubmission(applicationId: string): Promise<void> {
   return requestApiWithoutData('DELETE', `${getApplicationPath(applicationId)}/submissions/REVIEW`);
 }
+
+/** B7 앱 기록 삭제. 종료 기록만 지울 수 있다(진행 중이면 409). 기관에 낸 신청은 바뀌지 않는다. */
+export function deleteHousingApplication(applicationId: string): Promise<void> {
+  return requestApiWithoutData('DELETE', getApplicationPath(applicationId));
+}

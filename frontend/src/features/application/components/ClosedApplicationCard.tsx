@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge, type BadgeTone } from '@/components/Badge';
 import { colors } from '@/theme/colors';
@@ -14,8 +15,8 @@ const CLOSED_BADGES: Record<ClosedReason, { label: string; tone: BadgeTone }> = 
   OTHER: { label: '종료', tone: 'neutral' },
 };
 
-/** 종료 카드 배지. 사유가 없으면 계약 완료로 끝난 기록이다. */
-function getClosedBadge(reason: ClosedReason | null): { label: string; tone: BadgeTone } {
+/** 종료 배지. 사유가 없으면 계약 완료로 끝난 기록이다. 종료 카드와 과거 신청 상세가 같이 쓴다. */
+export function getClosedBadge(reason: ClosedReason | null): { label: string; tone: BadgeTone } {
   return reason ? CLOSED_BADGES[reason] : { label: '계약 완료', tone: 'success' };
 }
 
@@ -30,18 +31,28 @@ interface ClosedApplicationCardProps {
 export function ClosedApplicationCard({ application }: ClosedApplicationCardProps) {
   const badge = getClosedBadge(application.closedReason);
 
-  // TODO(S15P31A303-209): 카드를 누르면 과거 신청 상세로 간다.
+  function openDetail() {
+    router.push(`/applications/${application.id}`);
+  }
+
+  // 카드 어디를 눌러도 과거 신청 상세로 간다. 진행 중 카드와 같이 공고명을 링크로 둔다.
   return (
-    <View style={styles.container}>
+    <Pressable accessible={false} onPress={openDetail} style={styles.container}>
       <View style={styles.titleRow}>
         <AgencyLogo agency={application.agency} />
-        <Text style={styles.title} numberOfLines={1}>
+        <Text
+          accessibilityRole="link"
+          accessibilityHint="과거 신청 상세로 이동"
+          onPress={openDetail}
+          style={styles.title}
+          numberOfLines={1}
+        >
           {application.title}
         </Text>
         <Badge label={badge.label} tone={badge.tone} />
       </View>
       <Text style={styles.summary}>{application.summary}</Text>
-    </View>
+    </Pressable>
   );
 }
 
