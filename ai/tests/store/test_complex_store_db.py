@@ -85,6 +85,7 @@ def test_list_located_and_update_nearby_only(conn: psycopg.Connection) -> None:
 
     (row,) = list_located_complexes(conn)
     assert (row.latitude, row.longitude, row.nearby) == (37.6, 127.1, NEARBY)
+    assert row.road_address == "도로명"
     refreshed = {"radius_m": 1000, "categories": []}
     update_complex_nearby(conn, row.notice_complex_id, refreshed)
 

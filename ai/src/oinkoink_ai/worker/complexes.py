@@ -73,11 +73,11 @@ def refresh_nearby(connect: OpenConnection, geo: GeoClient) -> Counter[str]:
     with connect() as conn:
         rows = list_located_complexes(conn)
     for row in rows:
-        if is_nearby_current(row.nearby):
+        if is_nearby_current(row.nearby, with_bus=geo.has_bus):
             counts["current"] += 1
             continue
         try:
-            nearby = list_nearby(geo, row.latitude, row.longitude)
+            nearby = list_nearby(geo, row.latitude, row.longitude, row.road_address)
         except ExternalServiceError as error:
             logger.warning("주변 시설 다시 구하기 실패 단지 %d: %s", row.notice_complex_id, error)
             counts["failed"] += 1
@@ -93,11 +93,11 @@ def _with_current_nearby(
     geo: GeoClient | None, known: ComplexLocation, counts: Counter[str]
 ) -> ComplexLocation:
     """다시 쓰는 위치의 시설이 옛 종류면 좌표로 시설만 다시 구한다. 못 구하면 옛 시설 그대로."""
-    if geo is None or not geo.has_nearby or is_nearby_current(known.nearby):
+    if geo is None or not geo.has_nearby or is_nearby_current(known.nearby, with_bus=geo.has_bus):
         return known
     assert known.latitude is not None and known.longitude is not None
     try:
-        nearby = list_nearby(geo, known.latitude, known.longitude)
+        nearby = list_nearby(geo, known.latitude, known.longitude, known.road_address)
     except ExternalServiceError as error:
         logger.warning("주변 시설 다시 구하기 실패: %s", error)
         return known

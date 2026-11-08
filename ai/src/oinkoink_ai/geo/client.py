@@ -1,10 +1,13 @@
-"""단지 위치(505)에 쓰는 외부 API 세 개. 응답에서 필요한 값만 꺼내 돌려준다.
+"""단지 위치(505)에 쓰는 외부 API. 응답에서 필요한 값만 꺼내 돌려준다.
 
 - 도로명주소 검색(행정안전부, juso.go.kr): 섞인 주소를 표준 도로명·지번으로 맞춘다. 좌표는
   주지 않는다. 행정구역이 바뀐 옛 주소도 찾도록 변동 주소를 포함한다(`hstryYn=Y`,
   덕산면 → 덕산읍).
 - VWorld 지오코더(국토교통부): 도로명 또는 지번 주소 → WGS84 좌표.
 - 카카오 로컬 카테고리 검색: 좌표 반경 안의 생활시설(가까운 순).
+- 버스 정류장(522): 서울은 서울시 정류소정보조회(`getStationByPos`), 그 밖은 국토교통부 TAGO
+  좌표기반근접정류소(`getCrdntPrxmtSttnList`, 반경 500m 고정). 둘 다 공공데이터포털 키를 쓴다.
+  서울시 API는 http 주소만 열려 있다.
 
 재시도는 429·5xx·타임아웃·연결 오류만(`geo_max_attempts`). 요청 사이에
 `geo_request_interval_seconds`를 쉰다. 인증키는 쿼리·헤더로만 보내고 예외 메시지에는 서비스
@@ -18,7 +21,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Self
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import httpx2
 from tenacity import (
@@ -45,6 +48,13 @@ class StandardAddress:
 class NearbyPlace:
     name: str
     distance_m: int
+    latitude: float
+    longitude: float
+
+
+@dataclass(frozen=True)
+class BusStop:
+    name: str
     latitude: float
     longitude: float
 
@@ -91,6 +101,13 @@ class GeoClient:
         self._juso_url = settings.juso_search_url
         self._vworld_url = settings.vworld_address_url
         self._kakao_url = settings.kakao_category_url
+        data_key = (
+            settings.data_go_kr_key.get_secret_value().strip() if settings.data_go_kr_key else ""
+        )
+        # LH 수집기와 같이, 인코딩된 키를 넣었으면 풀어서 보낸다(httpx가 다시 인코딩한다)
+        self._data_key = unquote(data_key) if "%" in data_key else data_key
+        self._tago_bus_url = settings.tago_bus_stop_url
+        self._seoul_bus_url = settings.seoul_bus_stop_url
         self._interval = settings.geo_request_interval_seconds
         self._max_attempts = settings.geo_max_attempts
         self._wait_multiplier = wait_multiplier
@@ -111,6 +128,85 @@ class GeoClient:
     @property
     def has_nearby(self) -> bool:
         return bool(self._kakao_key)
+
+    @property
+    def has_bus(self) -> bool:
+        return bool(self._data_key)
+
+    def fetch_bus_stops(
+        self, latitude: float, longitude: float, *, seoul: bool, radius_m: int
+    ) -> list[BusStop]:
+        """좌표 반경 안 버스 정류장(정류장 하나가 방향별로 따로 올 수 있다). 순서는 기관이 준 대로.
+
+        서울이면 서울시 API에 `radius_m`을 주고, 아니면 TAGO(반경 500m 고정)를 부른다.
+        """
+        if seoul:
+            return self._fetch_seoul_bus_stops(latitude, longitude, radius_m)
+        return self._fetch_tago_bus_stops(latitude, longitude)
+
+    def _fetch_tago_bus_stops(self, latitude: float, longitude: float) -> list[BusStop]:
+        data = self._get_json(
+            "tago",
+            self._tago_bus_url,
+            params={
+                "serviceKey": self._data_key,
+                "_type": "json",
+                "numOfRows": "100",
+                "gpsLati": str(latitude),
+                "gpsLong": str(longitude),
+            },
+        )
+        response = data.get("response") or {}
+        header = response.get("header") or {}
+        if header.get("resultCode") != "00":
+            raise ExternalServiceError(
+                "tago",
+                f"오류 {header.get('resultCode')} {header.get('resultMsg')}",
+                status_code=200,
+                retryable=False,
+            )
+        items = (response.get("body") or {}).get("items")
+        # 결과가 없으면 items가 빈 문자열, 하나면 item이 목록이 아닌 객체로 온다
+        rows = items.get("item") if isinstance(items, dict) else []
+        rows = rows if isinstance(rows, list) else [rows]
+        return [
+            BusStop(str(r.get("nodenm") or ""), float(r["gpslati"]), float(r["gpslong"]))
+            for r in rows
+            if isinstance(r, dict) and r.get("gpslati") and r.get("gpslong")
+        ]
+
+    def _fetch_seoul_bus_stops(
+        self, latitude: float, longitude: float, radius_m: int
+    ) -> list[BusStop]:
+        data = self._get_json(
+            "seoul-bus",
+            self._seoul_bus_url,
+            params={
+                "serviceKey": self._data_key,
+                "tmX": str(longitude),
+                "tmY": str(latitude),
+                "radius": str(radius_m),
+                "resultType": "json",
+            },
+        )
+        header = data.get("msgHeader") or {}
+        code = str(header.get("headerCd"))
+        # 0 정상, 4 결과 없음. 그 밖(키·인자 오류 등)은 HTTP 200이어도 실패다
+        if code == "4":
+            return []
+        if code != "0":
+            raise ExternalServiceError(
+                "seoul-bus",
+                f"오류 {code} {header.get('headerMsg')}",
+                status_code=200,
+                retryable=False,
+            )
+        rows = (data.get("msgBody") or {}).get("itemList") or []
+        return [
+            BusStop(str(r.get("stationNm") or ""), float(r["gpsY"]), float(r["gpsX"]))
+            for r in rows
+            if isinstance(r, dict) and r.get("gpsY") and r.get("gpsX")
+        ]
 
     def fetch_standard_address(self, keyword: str) -> StandardAddress | None:
         """검색어에 가장 맞는 주소 하나. 결과가 없으면 None."""

@@ -122,6 +122,7 @@ class LocatedComplex:
     latitude: float
     longitude: float
     nearby: dict[str, Any]
+    road_address: str | None = None  # 버스 정류장을 서울시 API로 찾을지 정한다(522)
 
 
 def list_located_complexes(conn: psycopg.Connection) -> list[LocatedComplex]:
@@ -129,7 +130,7 @@ def list_located_complexes(conn: psycopg.Connection) -> list[LocatedComplex]:
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
-            SELECT notice_complex_id, latitude, longitude, nearby_json
+            SELECT notice_complex_id, latitude, longitude, nearby_json, road_address
             FROM notice_complex
             WHERE locate_status = 'LOCATED'
             ORDER BY notice_complex_id
@@ -141,6 +142,7 @@ def list_located_complexes(conn: psycopg.Connection) -> list[LocatedComplex]:
                 row["latitude"],
                 row["longitude"],
                 row["nearby_json"] or {},
+                row["road_address"],
             )
             for row in cur.fetchall()
         ]
