@@ -6,6 +6,8 @@ worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관
 - 목록 단계에서 이미 저장한 게시글(기관·게시글 id)과 상품을 못 정한 게시글(UNCLASSIFIED)을 거르고,
   남은 게시글 중 기관 처리 공고 수만큼만 상세·첨부를 받는다. 처리하지 않을 공고의 첨부를 매 배치
   다시 받지 않게 하려는 것이다.
+- 남은 게시글의 처리 순서(518, `collect/ordering.py`): 접수가 끝난 글(목록 상태 「마감」·지난
+  마감일)은 맨 뒤, 정정 글은 앞, 나머지는 게시일 최신순. 처리 수가 모자라 새 공고를 먼저 처리한다.
 - 정정 게시글(LH `[정정공고]`, SH `[수정]` 등)은 공고명·상품이 같은 저장 공고가 하나뿐이면
   그 공고의 새 버전으로 저장하고, 이전 버전은 SUPERSEDED로 바꾼다. 못 찾으면 새 공고로 저장하고
   정정 여부를 남긴다. 같은 목록에 정정·취소 글이 있는 원공고는 처리하지 않는다. 취소 게시글은
@@ -37,6 +39,7 @@ from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from functools import partial
 from urllib.parse import parse_qsl, urlsplit
 
 import psycopg
@@ -51,6 +54,7 @@ from oinkoink_ai.collect.corrections import (
     read_post_kind,
 )
 from oinkoink_ai.collect.models import AttachmentUse, ListedNotice
+from oinkoink_ai.collect.ordering import order_candidates
 from oinkoink_ai.collect.products import classify_product
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.geo.client import GeoClient
@@ -165,6 +169,7 @@ def run_batch(
             limit=room if credits < credit_ceiling else 0,
             skip=_create_listing_filter(saved, mappings, counts, links),
             on_listed=links.read_listings,
+            order=partial(order_candidates, today=today),
         )
         counts["listed"] += counts["candidates"] - before + len(result.skipped_notice_ids)
         # 처리 공고 수 상한으로 상세를 받지 않은 게시글(다음 배치가 다시 만난다)

@@ -106,6 +106,8 @@ class GHCollector:
             post_url=self._client.detail_url_of(_detail_params(listing)),
             posted_on=_parse_date(row["date"]),
             listing=listing,
+            closes_on=_parse_date(row.get("deadline") or ""),
+            is_closed="마감" in (row.get("state") or ""),  # 「접수마감」·「마감」
         )
 
     def _to_attachment(self, item: dict[str, str]) -> AttachmentRef:

@@ -36,6 +36,9 @@ class ListedNotice:
     post_url: str | None
     posted_on: date | None
     listing: Mapping[str, Any] = field(default_factory=dict)  # 목록 행 원값(기관 필드 그대로)
+    # 목록에 적힌 접수 마감일과 「마감」 상태(518 처리 순서). 목록에 없으면(SH) None·False
+    closes_on: date | None = None
+    is_closed: bool = False
 
 
 @dataclass(frozen=True)
