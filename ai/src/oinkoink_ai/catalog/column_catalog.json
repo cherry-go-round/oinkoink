@@ -1,5 +1,5 @@
 {
-  "catalog_version": "1.2.0",
+  "catalog_version": "1.2.1",
   "source": "노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본(온보딩 8단계 최종안 v2)",
   "columns": [
     {
@@ -3244,8 +3244,9 @@
     {
       "key": "income_work_period",
       "name": "소득 있는 업무 종사기간",
-      "category": "REVIEW_CANDIDATE",
-      "section": "2-4",
+      "category": "ON_DEMAND",
+      "section": "2-2",
+      "group": "근로·직업",
       "subject": "SELF",
       "value": {
         "type": "INT",
@@ -3255,7 +3256,7 @@
         "table": "member_profile_extra",
         "column": "income_work_period"
       },
-      "note": "확정본 2-4 검토 후보라 아직 묻지 않는다. -281이 member_profile_extra에 칼럼을 만들어 저장 위치만 남긴다(-447에서 -446의 필요할 때 받는 정보 이동을 되돌림)",
+      "note": "확정본 2-4 검토 후보였다. 행복주택 청년 계층 사회초년생(종사 기간 총 5년 이내)을 판정하려고 필요할 때 묻는다(-495). 저장 위치는 -281이 만든 member_profile_extra 그대로다",
       "unconfirmed": [
         "value"
       ]
@@ -5448,6 +5449,27 @@
       "allow_unknown": true,
       "check_guide": "퇴직증명서",
       "input_type": "DATE"
+    },
+    {
+      "code": "Q17-3",
+      "field_keys": [
+        "income_work_period"
+      ],
+      "label": "소득 있는 업무 종사기간",
+      "title": "소득이 있는 일을 한 기간은 모두 몇 개월인가요?",
+      "reason": "{판정 조건}을 확인할 때 사용해요.",
+      "term_help": "근로·사업소득이 있었던 기간을 모두 더해요. 대학·고등학교 재학(휴학 포함) 중 일한 기간과 병역 대신 산업체 등에서 근무한 기간은 빼요.",
+      "target": "SELF",
+      "save_scope": "PROFILE",
+      "allow_unknown": true,
+      "check_guide": "국민연금 가입증명서, 건강보험 자격득실확인서",
+      "input_type": "NUMBER",
+      "fields": [
+        {
+          "key": "income_work_period",
+          "unit": "개월"
+        }
+      ]
     },
     {
       "code": "Q18-1",
