@@ -33,8 +33,9 @@ class NoticeEvidenceLocationTest {
     void locatorKindsBecomeSpecLocationsAndOldVersionIsPrevious() {
         when(noticeQuery.findVersion(OLD_VERSION)).thenReturn(Optional.of(version(OLD_VERSION)));
         when(noticeQuery.findCurrentVersion("N-1")).thenReturn(Optional.of(version(11L)));
-        NoticeFile pdf = new NoticeFile("DOC-1", "APPENDIX", "PDF", null, "별표.pdf", "raw/a.pdf", "https://x");
-        NoticeFile sheet = new NoticeFile("DOC-2", "HOUSE_LIST", "XLSX", "주택목록", "목록.xlsx", null, "https://y");
+        NoticeFile pdf = new NoticeFile("DOC-1", "APPENDIX", "PDF", null, "별표.pdf", "raw/a.pdf", null, "https://x");
+        NoticeFile sheet = new NoticeFile("DOC-2", "HOUSE_LIST", "XLSX", "주택목록", "목록.xlsx", null, null,
+            "https://y");
         List<String> ids = List.of("C-row", "C-sheet", "C-page");
         when(evidenceQuery.findClauses(OLD_VERSION, ids)).thenReturn(List.of(
             new EvidenceClause("C-row", pdf,

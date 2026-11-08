@@ -111,6 +111,7 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
             text(payload, "source_category_label"),
             Optional.ofNullable(text(payload, "source_label")).orElse(rs.getString("source_document_id")),
             rs.getString("s3_key"),
+            text(payload, "converted_s3_key"),
             rs.getString("source_url"));
     }
 

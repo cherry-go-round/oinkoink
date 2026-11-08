@@ -39,7 +39,8 @@ public interface NoticeEvidenceQueryRepository {
      * @param format 파일 형식 PDF·HWP·HWPX·XLS·XLSX·ZIP·OTHER
      * @param categoryLabel 기관이 첨부에 붙인 분류 라벨 원문. 없으면 null
      * @param fileName 원문 파일명
-     * @param objectKey 저장소 키. 파일을 받지 않았으면 null
+     * @param objectKey 원본 파일 저장소 키. 파일을 받지 않았으면 null
+     * @param convertedKey HWP·HWPX를 바꾼 보기용 PDF 키({@code payload_json.converted_s3_key}, -523). 없으면 null
      * @param sourceUrl 기관 원문 주소
      */
     record NoticeFile(
@@ -49,7 +50,22 @@ public interface NoticeEvidenceQueryRepository {
         @Nullable String categoryLabel,
         String fileName,
         @Nullable String objectKey,
+        @Nullable String convertedKey,
         String sourceUrl) {
+
+        /**
+         * 앱에서 여는 파일의 형식. 보기용 PDF가 있으면 PDF다.
+         */
+        public String viewerFormat() {
+            return convertedKey == null ? format : "PDF";
+        }
+
+        /**
+         * 앱에서 여는 파일의 저장소 키. 보기용 PDF가 있으면 그 키, 없으면 원본 키다.
+         */
+        public @Nullable String viewerKey() {
+            return convertedKey == null ? objectKey : convertedKey;
+        }
     }
 
     /**

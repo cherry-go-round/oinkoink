@@ -17,7 +17,8 @@ public record NoticeFilesResponse(String noticeId, @Nullable LocalDate noticeDat
      * @param categoryLabel 기관 분류 라벨 원문. 없으면 null
      * @param openAction PDF_VIEWER·DOWNLOAD·EXTERNAL_LINK
      * @param sourceUrl 기관 원문 주소
-     * @param originalFile 뷰어용 파일의 원본(HWP→PDF 변환 등). 변환이 아직 없어 늘 null
+     * @param format 앱에서 여는 파일의 형식. HWP·HWPX를 보기용 PDF로 바꿨으면 PDF
+     * @param originalFile 보기용 PDF로 바꾼 문서의 원본(HWP·HWPX, 내려받기, -523). 바꾸지 않았으면 null
      */
     public record FileItem(
         String fileId,

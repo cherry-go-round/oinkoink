@@ -127,7 +127,7 @@ public class NoticeEvidenceService {
         return new Item(
             clause.clauseId(),
             "APPENDIX".equals(file.kind()) ? "ANNEX" : "BODY",
-            new Document(file.fileId(), file.categoryLabel(), file.fileName(), file.kind(), file.format()),
+            new Document(file.fileId(), file.categoryLabel(), file.fileName(), file.kind(), file.viewerFormat()),
             pageLabel(clause.locator()),
             sections.isEmpty() ? null : sections.getLast(),
             clause.quote(),
