@@ -91,6 +91,7 @@ def collect_notices(
     limit: int | None = None,
     skip: Callable[[ListedNotice], bool] | None = None,
     on_listed: Callable[[Sequence[ListedNotice]], None] | None = None,
+    order: Callable[[Sequence[ListedNotice]], list[ListedNotice]] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> CollectResult:
     """기간 안 게시글을 모아 원본을 S3 `raw/`에 두고 결과를 돌려준다. DB에는 쓰지 않는다.
@@ -98,6 +99,7 @@ def collect_notices(
     공고 하나·첨부 하나가 실패해도 나머지는 계속한다. 목록부터 실패하면 공고 없이 수집시도만 남는다.
     `skip`이 참인 게시글(이미 저장한 공고, 294)은 상세·첨부를 받지 않는다. `limit`은 건너뛴 뒤
     센다. `on_listed`는 `skip` 전에 목록 전체를 한 번 받는다(같은 목록의 정정 글을 보려고, 367).
+    `order`는 거른 뒤·`limit`으로 자르기 전에 처리 순서를 정한다(518).
     """
     attempts: list[CollectAttempt] = []
     try:
@@ -112,6 +114,8 @@ def collect_notices(
     flags = [skip(n) if skip is not None else False for n in listings]
     skipped = [n.source_notice_id for n, flag in zip(listings, flags, strict=True) if flag]
     listings = [n for n, flag in zip(listings, flags, strict=True) if not flag]
+    if order is not None:
+        listings = order(listings)
     if limit is not None:
         listings = listings[:limit]
 

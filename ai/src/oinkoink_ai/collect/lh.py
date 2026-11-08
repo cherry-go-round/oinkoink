@@ -105,6 +105,8 @@ def _to_listed_notice(row: dict[str, Any]) -> ListedNotice:
         post_url=row.get("DTL_URL") or None,
         posted_on=_parse_dotted_date(row.get("PAN_NT_ST_DT")),
         listing=row,
+        closes_on=_parse_dotted_date(row.get("CLSG_DT")),
+        is_closed="마감" in str(row.get("PAN_SS") or ""),  # 「접수마감」
     )
 
 

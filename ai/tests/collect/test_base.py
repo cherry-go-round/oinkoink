@@ -69,6 +69,34 @@ def _collect(collector: FakeCollector, store: MemoryObjectStore | None = None):
     )
 
 
+def test_order_runs_after_skip_and_before_limit() -> None:
+    """순서 함수는 거른 뒤의 후보에만 적용되고, limit은 정한 순서의 앞에서 자른다(518)."""
+    collector = FakeCollector([_ref("공고문.pdf", "공고문(PDF)")], {"공고문.pdf": PDF})
+    listed = [
+        ListedNotice(Agency.SH, post_id, "공고", f"https://fake/post/{post_id}", date(2026, 10, 30))
+        for post_id in ("A", "B", "C")
+    ]
+    collector.fetch_notices = lambda start, end: listed  # type: ignore[method-assign]
+    seen: list[list[str]] = []
+
+    def reverse(items):  # noqa: ANN001, ANN202
+        seen.append([n.source_notice_id for n in items])
+        return list(reversed(items))
+
+    result = collect_notices(
+        collector,
+        MemoryObjectStore(),
+        date(2026, 10, 1),
+        date(2026, 10, 31),
+        limit=1,
+        skip=lambda n: n.source_notice_id == "C",
+        order=reverse,
+        now=lambda: NOW,
+    )
+    assert seen == [["A", "B"]]
+    assert [n.source_notice_id for n in result.notices] == ["B"]
+
+
 def _server_error() -> ExternalServiceError:
     return ExternalServiceError("sh", "HTTP 500", status_code=500, retryable=True)
 

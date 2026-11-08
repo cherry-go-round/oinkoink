@@ -353,6 +353,31 @@ def test_only_max_notices_get_details(fake_store, monkeypatch) -> None:
     assert summary["listed"] == 4 and summary["deferred_by_limit"] == 2
 
 
+def test_corrections_first_closed_last_then_newest(fake_store, monkeypatch) -> None:
+    """처리 몫 2건은 정정 글과 가장 새 글이 가져가고, 접수 끝난 글은 맨 뒤다(518)."""
+    monkeypatch.setattr(
+        batch, "run_notice", lambda source, deps: NoticeRunResult(RunStatus.DEFERRED)
+    )
+    newest = replace(_listed("20151223000110000", "청년 매입임대 새 글"), posted_on=TODAY)
+    closed = replace(
+        _listed("20151223000120000", "청년 매입임대 마감"), posted_on=TODAY, is_closed=True
+    )
+    older = replace(
+        _listed("20151223000130000", "청년 매입임대 지난 글"), posted_on=date(2026, 10, 20)
+    )
+    fix = replace(
+        _listed("20151223000140000", "[정정공고]청년 매입임대 다른 글"),
+        posted_on=date(2026, 10, 19),
+    )
+    listings = [closed, older, newest, fix]
+    collector = FakeLHCollector(
+        listings, {n.source_notice_id: JEJU_ATTACHMENTS[:2] for n in listings}
+    )
+    _run(collector, BatchLimits(max_notices=2))
+
+    assert collector.detail_calls == [fix.source_notice_id, newest.source_notice_id]
+
+
 # ---- 정정·취소 게시글(367) ----
 
 ORIGINAL_ID, CORRECTION_ID = "2015122300020900", "2015122300020945"
