@@ -281,6 +281,82 @@ def test_credit_limit_stops_rounds() -> None:
     assert fill.is_over_limit and fill.stopped == "크레딧 상한"
 
 
+# ---- 여러 공고 회차 합치기(529) ----
+
+
+def _notice(name: str, *bundles: str, limit: int = 100_000, fail: Exception | None = None):
+    """공고 `name`의 가짜 파이프라인. 본문에 공고 이름을 넣어 공고마다 요청 키가 다르다."""
+
+    def collect(llm) -> int:
+        if fail is not None:
+            raise fail
+        for bundle_id in bundles:
+            llm.messages.parse(**_kwargs(f"## {bundle_id} {name}"))
+        return limit
+
+    return collect
+
+
+def test_many_notices_share_one_batch_per_round() -> None:
+    batches = FakeBatches(_answer_ok)
+    fills = _filler(batches, MemoryObjectStore()).fill_many(
+        {"A": _notice("A", "B01", "DOC-B10"), "B": _notice("B", "B01", "B02")}
+    )
+
+    # 1회차 A·B의 규칙 묶음 3건, 2회차 A의 서류(B는 서류 없음), 3회차 새 요청 없음
+    assert [len(created) for created in batches.created] == [3, 1]
+    assert [r.requested for r in fills["A"].rounds] == [1, 1]
+    assert [r.requested for r in fills["B"].rounds] == [2]
+    assert fills["A"].rounds[0].batch_id == fills["B"].rounds[0].batch_id == "msgbatch_1"
+    # 크레딧은 요청을 모은 공고에 센다(요청 1건 15)
+    assert (fills["A"].est_credits, fills["B"].est_credits) == (30, 30)
+    assert fills["A"].stopped == fills["B"].stopped == "새 요청 없음"
+
+
+def test_same_request_is_sent_once() -> None:
+    batches = FakeBatches(_answer_ok)
+    same = _notice("같은본문", "B01")
+    fills = _filler(batches, MemoryObjectStore()).fill_many({"A": same, "B": same})
+
+    assert [len(created) for created in batches.created] == [1]
+    assert fills["A"].est_credits == 15 and fills["B"].rounds == []
+    assert fills["B"].stopped == "새 요청 없음"  # 2회차 모으기에서 기록을 읽는다
+
+
+def test_notice_over_its_credit_limit_leaves_the_rounds() -> None:
+    batches = FakeBatches(_answer_ok)
+    fills = _filler(batches, MemoryObjectStore()).fill_many(
+        {"A": _notice("A", "B01", "DOC-B10", limit=10), "B": _notice("B", "B01", "DOC-B10")}
+    )
+
+    assert fills["A"].is_over_limit and fills["A"].stopped == "크레딧 상한"
+    assert len(fills["A"].rounds) == 1  # A의 서류는 보내지 않는다
+    assert [r.requested for r in fills["B"].rounds] == [1, 1]
+    assert [len(created) for created in batches.created] == [2, 1]
+
+
+def test_collect_error_drops_only_that_notice() -> None:
+    error = RuntimeError("파싱 실패")
+    filler = _filler(FakeBatches(_answer_ok), MemoryObjectStore())
+    fills = filler.fill_many({"A": _notice("A", "B01", fail=error), "B": _notice("B", "B01")})
+
+    assert fills["A"].stopped == "모으기 실패" and fills["A"].collect_error is error
+    assert fills["B"].stopped == "새 요청 없음" and fills["B"].est_credits == 15
+    with pytest.raises(RuntimeError):  # 공고 1건이면 그대로 올린다(515와 같다)
+        filler.fill(_notice("A", "B01", fail=error))
+
+
+def test_wait_limit_stops_every_notice() -> None:
+    batches = FakeBatches(_answer_ok, polls_to_end=1000)
+    fills = _filler(batches, MemoryObjectStore(), poll_seconds=30, wait_seconds=60).fill_many(
+        {"A": _notice("A", "B01", "DOC-B10"), "B": _notice("B", "B01", "DOC-B10")}
+    )
+
+    assert batches.canceled == ["msgbatch_1"] and len(batches.created) == 1
+    assert fills["A"].stopped == fills["B"].stopped == "대기 상한"
+    assert fills["A"].rounds[0].canceled_for_wait and fills["B"].rounds[0].canceled_for_wait
+
+
 def _status_error(cls, status: int, message: str):
     request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages/batches")
     response = httpx2.Response(status, request=request)

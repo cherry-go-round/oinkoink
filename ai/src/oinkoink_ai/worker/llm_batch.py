@@ -1,7 +1,8 @@
 """Claude API 직접 호출: Message Batches로 LLM 응답 기록을 미리 채운다(515).
 
-파이프라인은 묶음마다 `messages.parse`를 차례로 부른다. 그 흐름은 그대로 두고, 공고 1건마다 아래를
-반복해 `CachedLLM` 기록(S3 `llm/`)을 채운다.
+파이프라인은 묶음마다 `messages.parse`를 차례로 부른다. 그 흐름은 그대로 두고, 아래를 반복해
+`CachedLLM` 기록(S3 `llm/`)을 채운다. 서버 배치는 그날 처리할 공고를 모두 한 회차에 넣는다
+(`fill_many`, 529). 회차를 기다리는 시간이 공고 수와 상관없이 회차 수만큼만 든다.
 
 1. 모으기: 파이프라인을 저장 없이 돌린다(`CollectingLLM`). 기록에 없는 요청은 부르지 않고 모은 뒤
    「출력 없음」을 돌려준다. 앞 결과에 기대는 요청은 모으지 않는다.
@@ -12,6 +13,13 @@
    같은 키·모양으로 기록한다. 회차마다 최대 `wait_seconds` 기다리고, 넘으면 배치를 취소해 끝난
    결과만 쓴다. 실패한 요청은 다시 모으지 않는다.
 3. 새로 모인 요청이 없거나, 한 회차에서 하나도 기록하지 못했거나, 회차 상한이면 멈춘다.
+
+여러 공고를 채울 때(529):
+- 모으기는 공고마다 따로 한다(공고마다 `CollectingLLM`). 서류 순서·재추출 대기는 공고별로 본다.
+- 모든 공고의 요청을 Batch 하나로 보낸다. 같은 요청 키는 한 번만 보내고 처음 모은 공고에 센다.
+- 크레딧은 요청을 모은 공고에 센다. 공고 크레딧 상한을 넘은 공고는 다음 회차부터 빠진다.
+- 한 회차에서 하나도 기록하지 못했거나 대기 상한으로 취소했으면 모든 공고가 멈춘다.
+- 한 공고의 모으기에서 예외가 나면 그 공고만 뺀다. 처리 때 같은 예외가 다시 난다.
 
 그다음 파이프라인을 평소처럼 돌리면 모두 기록을 읽는다. 기록에 없는 요청(배치 실패·취소·회차 상한)은
 그때 `DirectLLM`이 바로 부른다(할인 없음, 지시문 캐시는 적용).
@@ -27,7 +35,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from types import SimpleNamespace
 from typing import Any
@@ -56,6 +64,7 @@ SYSTEM_CACHE = {"type": "ephemeral", "ttl": "1h"}
 PENDING_STOP_REASON = "batch_pending"  # 모으기 회차의 가짜 응답(출력 없음)
 _CANCEL_WAIT_SECONDS = 600.0  # 취소 뒤 배치가 끝나기를 기다리는 시간
 _CREDIT_MESSAGE = "credit balance"  # 잔액 부족 400의 오류 글
+_ONE = "notice"  # `fill`(공고 1건)이 `fill_many`에 넘기는 이름
 
 
 class CreditExhaustedError(RuntimeError):
@@ -150,8 +159,9 @@ class BatchRound:
 class BatchFill:
     rounds: list[BatchRound] = field(default_factory=list)
     est_credits: int = 0
-    stopped: str = ""  # 멈춘 이유(새 요청 없음·기록 없음·회차 상한·크레딧 상한)
+    stopped: str = ""  # 멈춘 이유(새 요청 없음·기록 없음·회차 상한·크레딧 상한·모으기 실패)
     credit_limit: int | None = None
+    collect_error: Exception | None = field(default=None, repr=False)  # 모으기에서 난 예외
 
     @property
     def is_over_limit(self) -> bool:
@@ -169,7 +179,7 @@ type CollectRun = Callable[[CollectingLLM], int | None]  # 모으기 1회. 공�
 
 
 class BatchFiller:
-    """공고 1건의 LLM 기록을 Message Batch 회차로 채운다."""
+    """공고의 LLM 기록을 Message Batch 회차로 채운다. 여러 공고면 회차를 합친다(`fill_many`)."""
 
     def __init__(
         self,
@@ -193,70 +203,111 @@ class BatchFiller:
         self._clock = clock
 
     def fill(self, collect: CollectRun) -> BatchFill:
-        fill = BatchFill(stopped="회차 상한")
-        failed: set[str] = set()
-        for round_no in range(1, self._max_rounds + 1):
-            collector = CollectingLLM(self._store, self._prefix, skip=frozenset(failed))
-            fill.credit_limit = collect(collector)
-            if not collector.pending:
-                fill.stopped = "새 요청 없음"
-                break
-            batch_round, missing = self._run_round(round_no, list(collector.pending.values()))
-            failed |= missing
-            fill.rounds.append(batch_round)
-            fill.est_credits += batch_round.est_credits
-            logger.info(
-                "batch %d회차 %s: 요청 %d 기록 %d 실패 %d %.0f초 추정 %d크레딧",
-                round_no,
-                batch_round.batch_id,
-                batch_round.requested,
-                batch_round.recorded,
-                batch_round.failed,
-                batch_round.seconds,
-                batch_round.est_credits,
-            )
-            if fill.is_over_limit:
-                fill.stopped = "크레딧 상한"
-                break
-            if batch_round.recorded == 0 or batch_round.canceled_for_wait:
-                # 남은 요청은 마지막 실행에서 바로 부른다(같은 요청을 다시 기다리지 않는다)
-                fill.stopped = "대기 상한" if batch_round.canceled_for_wait else "기록 없음"
-                break
+        """공고 1건. 모으기에서 난 예외는 그대로 올린다."""
+        fill = self.fill_many({_ONE: collect})[_ONE]
+        if fill.collect_error is not None:
+            raise fill.collect_error
         return fill
 
+    def fill_many(self, collects: Mapping[str, CollectRun]) -> dict[str, BatchFill]:
+        """여러 공고를 회차마다 Batch 하나로 채운다(529). 공고 이름 → 그 공고의 결과."""
+        fills = {name: BatchFill(stopped="회차 상한") for name in collects}
+        failed: set[str] = set()  # 기록하지 못한 요청 키. 어느 공고도 다시 모으지 않는다
+        active = list(collects)
+        for round_no in range(1, self._max_rounds + 1):
+            pending: dict[str, tuple[str, PendingRequest]] = {}  # 요청 키 → (모은 공고, 요청)
+            for name in list(active):
+                fill = fills[name]
+                collector = CollectingLLM(self._store, self._prefix, skip=frozenset(failed))
+                try:
+                    fill.credit_limit = collects[name](collector)
+                except Exception as error:  # 이 공고만 뺀다. 처리 때 같은 예외가 다시 난다
+                    logger.warning("%s 모으기 실패, 회차에서 뺀다 (%s)", name, type(error).__name__)
+                    fill.stopped, fill.collect_error = "모으기 실패", error
+                    active.remove(name)
+                    continue
+                if not collector.pending:
+                    fill.stopped = "새 요청 없음"
+                    active.remove(name)
+                    continue
+                for key, request in collector.pending.items():
+                    pending.setdefault(key, (name, request))
+            if not pending:
+                break
+            rounds, missing = self._run_round(round_no, list(pending.values()))
+            failed |= missing
+            for name, batch_round in rounds.items():
+                fills[name].rounds.append(batch_round)
+                fills[name].est_credits += batch_round.est_credits
+            first = next(iter(rounds.values()))
+            logger.info(
+                "batch %d회차 %s: 공고 %d 요청 %d 기록 %d 실패 %d %.0f초 추정 %d크레딧",
+                round_no,
+                first.batch_id,
+                len(rounds),
+                len(pending),
+                sum(r.recorded for r in rounds.values()),
+                sum(r.failed for r in rounds.values()),
+                first.seconds,
+                sum(r.est_credits for r in rounds.values()),
+            )
+            if first.canceled_for_wait or all(r.recorded == 0 for r in rounds.values()):
+                # 남은 요청은 마지막 실행에서 바로 부른다(같은 요청을 다시 기다리지 않는다)
+                stopped = "대기 상한" if first.canceled_for_wait else "기록 없음"
+                for name in active:
+                    fills[name].stopped = stopped
+                break
+            for name in list(active):
+                if fills[name].is_over_limit:
+                    fills[name].stopped = "크레딧 상한"
+                    active.remove(name)
+        for name in active:  # 크레딧 상한은 기록 없음·대기 상한보다 먼저 남긴다
+            if fills[name].is_over_limit:
+                fills[name].stopped = "크레딧 상한"
+        return fills
+
     def _run_round(
-        self, round_no: int, pending: list[PendingRequest]
-    ) -> tuple[BatchRound, set[str]]:
-        """배치 1회. 기록하지 못한 요청 키를 함께 돌려준다."""
+        self, round_no: int, pending: list[tuple[str, PendingRequest]]
+    ) -> tuple[dict[str, BatchRound], set[str]]:
+        """배치 1회. 요청을 모은 공고별 회차 결과와 기록하지 못한 요청 키를 돌려준다."""
         started = self._clock()
         requests = [
-            {"custom_id": p.custom_id, "params": build_batch_params(p.kwargs)} for p in pending
+            {"custom_id": p.custom_id, "params": build_batch_params(p.kwargs)} for _, p in pending
         ]
         batch = self._call(lambda: self._client.messages.batches.create(requests=requests))
         batch_id = batch.id
-        batch_round = BatchRound(round_no, batch_id, len(pending))
+        rounds: dict[str, BatchRound] = {}
+        for name, _ in pending:
+            rounds.setdefault(name, BatchRound(round_no, batch_id, 0)).requested += 1
+        canceled = False
         deadline = started + self._wait_seconds
         while batch.processing_status != "ended":
-            if self._clock() >= deadline and not batch_round.canceled_for_wait:
+            if self._clock() >= deadline and not canceled:
                 logger.warning("batch %s 대기 상한, 취소하고 끝난 결과만 쓴다", batch_id)
                 self._call(lambda: self._client.messages.batches.cancel(batch_id))
-                batch_round.canceled_for_wait = True
+                canceled = True
                 deadline = self._clock() + _CANCEL_WAIT_SECONDS
             elif self._clock() >= deadline:
                 message = f"batch {batch_id} 취소 뒤에도 끝나지 않음"
                 raise ExternalServiceError(SERVICE, message, status_code=None, retryable=True)
             self._sleep(self._poll_seconds)
             batch = self._call(lambda: self._client.messages.batches.retrieve(batch_id))
-        by_id = {p.custom_id: p for p in pending}
+        by_id = {p.custom_id: (name, p) for name, p in pending}
         recorded: set[str] = set()
         for item in self._call(lambda: list(self._client.messages.batches.results(batch_id))):
-            request = by_id.get(item.custom_id)
-            if request is not None and self._store_result(request, item.result, batch_round):
+            if item.custom_id not in by_id:
+                continue
+            name, request = by_id[item.custom_id]
+            batch_round = rounds[name]
+            if self._store_result(request, item.result, batch_round):
                 recorded.add(request.key)
-        batch_round.recorded = len(recorded)
-        batch_round.failed = len(pending) - len(recorded)
-        batch_round.seconds = round(self._clock() - started, 1)
-        return batch_round, {p.key for p in pending} - recorded
+                batch_round.recorded += 1
+        seconds = round(self._clock() - started, 1)
+        for batch_round in rounds.values():
+            batch_round.failed = batch_round.requested - batch_round.recorded
+            batch_round.canceled_for_wait = canceled
+            batch_round.seconds = seconds
+        return rounds, {p.key for _, p in pending} - recorded
 
     def _store_result(self, request: PendingRequest, result: Any, batch_round: BatchRound) -> bool:
         if result.type != "succeeded":

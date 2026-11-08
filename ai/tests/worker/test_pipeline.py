@@ -8,6 +8,7 @@ DB 저장은 `-m db`(TEST_DATABASE_URL)일 때만 실제로 한다.
 
 import hashlib
 import json
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -762,6 +763,28 @@ def test_batch_rounds_give_the_same_result_as_direct_calls(jeju_run, monkeypatch
     # 마지막 실행은 모두 기록을 읽어 0크레딧, 공고 크레딧은 배치 회차 몫(0.5배)이다
     assert run.est_credits == run.report["batch"]["est_credits"] > 0
     assert run.est_credits < expected.est_credits
+
+
+def test_prefilled_batches_are_used_without_new_rounds(jeju_run, monkeypatch) -> None:
+    from oinkoink_ai.worker.pipeline import fill_notice_batches
+
+    expected, _ = jeju_run
+    deps, batches = _batch_deps(monkeypatch)
+    fills = fill_notice_batches({"a": _source, "b": _source}, deps, deps.batch)
+    rounds = len(batches.created)
+
+    run = run_notice(_source(), deps, fill=fills["a"])
+
+    assert len(batches.created) == rounds  # 회차를 다시 채우지 않는다
+    assert run.status == RunStatus.SAVED
+    assert run.result.model_dump(exclude={"notice_version"}) == expected.result.model_dump(
+        exclude={"notice_version"}
+    )
+    assert run.est_credits == fills["a"].est_credits > 0
+    assert fills["b"].rounds == []  # 같은 요청은 한 번만 보냈다
+    # 이 공고 상한을 넘은 결과면 다시 채우지 않고 미룬다
+    over = replace(fills["a"], credit_limit=1)
+    assert run_notice(_source(), deps, fill=over).status == RunStatus.DEFERRED
 
 
 def test_credit_exhaustion_switches_to_gms(monkeypatch) -> None:

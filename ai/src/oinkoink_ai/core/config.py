@@ -130,6 +130,9 @@ class Settings(BaseSettings):
     batch_collect_days: int = 14
     batch_max_notices: int = 5
     batch_credit_limit: int = 100_000
+    # Claude API 직접 호출(529): 회차를 합치려고 공고를 모을 때 기관 몫에 미리 세는 공고당 크레딧
+    # (515 실측 평균 약 2,100)
+    batch_notice_credit_estimate: int = 2500
     # 기관당 다시 볼 저장 공고 수(GH, 상세만 받아 첨부를 비교, 크레딧 없음, 366)
     batch_recheck_limit: int = 20
 

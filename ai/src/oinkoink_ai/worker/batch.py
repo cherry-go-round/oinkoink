@@ -23,8 +23,13 @@ worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관
   배치가 다시 만난다). 크레딧은 공고를 시작하기 전에만 보므로 공고 한 건만큼 넘을 수 있다(503).
 - 공고 하나의 처리 오류는 그 공고만 실패로 세고 계속한다. 다시 보내도 같은 외부 오류(GMS·Upstage
   400·401 등)는 다른 공고도 같으므로 배치를 FAILED로 끝낸다. 목록 실패도 배치 FAILED다.
-- 공고 한 건 = DB 트랜잭션 한 개(저장은 `save_notice_revision`). 처리는 한 번에 한 공고씩
-  (병렬은 305).
+- 공고 한 건 = DB 트랜잭션 한 개(저장은 `save_notice_revision`). 처리는 한 번에 한 공고씩.
+- Claude API 직접 호출(`deps.batch`, 529): 공고를 그 자리에서 처리하지 않고 처리 목록에 모은다.
+  세 기관을 다 돈 뒤 목록 전체의 Message Batch 회차를 한꺼번에 채우고(`fill_notice_batches`),
+  목록 순서대로 공고마다 처리·저장한다. 회차를 기다리는 시간이 공고 수와 상관없이 회차 수만큼만
+  든다. 실제 크레딧은 회차가 끝나야 알 수 있어, 모을 때는 공고마다 예상 크레딧
+  (`notice_credit_estimate`)으로 기관 몫을 센다. 수집시도는 처리 뒤에 남긴다. 회차 중 크레딧이
+  떨어지면 남은 목록을 GMS로 처리하며, 이때는 실제 크레딧으로 배치 상한을 본다.
 - 저장한 공고에 기관 단지 목록(LH)이 있으면 위치·주변 시설을 찾아 따로 저장한다(505). 이 단계의
   오류는 공고 처리 결과를 바꾸지 않고 `complex_failed`로만 센다.
 """
@@ -83,11 +88,13 @@ from oinkoink_ai.store.jobs import BatchJob, finish_batch_job
 from oinkoink_ai.store.notice_store import save_notice_revision
 from oinkoink_ai.store.rows import KST
 from oinkoink_ai.worker.complexes import update_notice_complexes
+from oinkoink_ai.worker.llm_batch import BatchFill, CreditExhaustedError
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
     PipelineDeps,
     RunStatus,
     SourceFile,
+    fill_notice_batches,
     run_notice,
 )
 
@@ -111,6 +118,25 @@ class BatchLimits:
     max_notices: int = 5  # 기관당 처리 공고 수(503)
     credit_limit: int = 100_000  # 배치당 추정 크레딧. 기관마다 몫을 나눈다
     recheck_limit: int = 20  # 기관당 다시 볼 저장 공고 수(상세만, 크레딧 없음, 366)
+    notice_credit_estimate: int = 2500  # 직접 호출(529): 공고를 모을 때 미리 세는 크레딧
+
+
+@dataclass(frozen=True)
+class _Work:
+    """처리할 공고 하나. `same_post`면 저장한 공고의 다음 버전(SAME_POST, 366)."""
+
+    notice: CollectedNotice
+    mapping: SupplyTypeMapping
+    same_post: tuple[SavedNotice, str] | None = None
+
+
+@dataclass(frozen=True)
+class _Queued:
+    """직접 호출(529)로 모아 둔 공고. 처리 뒤 그 기관의 수집시도 연결에 버전 id를 남긴다."""
+
+    work: _Work
+    links: CorrectionLinks
+    version_ids: dict[str, str]
 
 
 def run_batch(
@@ -128,9 +154,12 @@ def run_batch(
     `geo`가 없으면 단지는 위치 없이(SKIPPED) 저장한다.
     """
     counts: Counter[str] = Counter()
-    credits = 0
+    credits = 0  # 직접 호출이면 모을 때 미리 센 예상 크레딧
     error: str | None = None
     start = today - timedelta(days=limits.collect_days)
+    # 직접 호출이면 처리할 공고를 모았다가 회차를 합쳐 채운다(529). 수집시도도 처리 뒤에 남긴다
+    queue: list[_Queued] | None = [] if deps.batch is not None and not deps.dry_run else None
+    held_attempts: list[tuple[list[CollectAttempt], dict[str, str]]] = []
     for index, collector in enumerate(collectors):
         with connect() as conn:
             saved = list_saved_source_notice_ids(conn, collector.agency)
@@ -152,10 +181,15 @@ def run_batch(
                     counts["processed"] - processed_before < limits.max_notices
                     and credits < credit_ceiling
                 )
-                spent, saved_id, error = _recheck_saved_notice(
-                    collector, target, mappings, connect, deps, counts, links, recheck_attempts,
-                    has_room=has_room,
-                )  # fmt: skip
+                work = _recheck_saved_notice(
+                    collector, target, mappings, deps, counts, recheck_attempts, has_room=has_room
+                )
+                if work is None:
+                    continue
+                if queue is not None:
+                    credits += _enqueue(queue, _Queued(work, links, version_ids), counts, limits)
+                    continue
+                spent, saved_id, error = _process_notice(work, connect, deps, counts, links)
                 credits += spent
                 if saved_id is not None:
                     version_ids[target.saved.original_source_notice_id] = saved_id
@@ -187,29 +221,119 @@ def run_batch(
             outcome = _decide_notice(notice, mappings, counts, is_over_limit)
             if outcome is None:
                 continue
-            spent, saved_id, error = _process_notice(notice, outcome, connect, deps, counts, links)
+            work = _Work(notice, outcome)
+            if queue is not None:
+                credits += _enqueue(queue, _Queued(work, links, version_ids), counts, limits)
+                continue
+            spent, saved_id, error = _process_notice(work, connect, deps, counts, links)
             credits += spent
             if saved_id is not None:
                 version_ids[notice.source_notice_id] = saved_id
                 _save_complexes(notice, saved_id, connect, geo, counts)
-        with connect() as conn:
-            for attempt in [*recheck_attempts, *result.attempts]:
-                append_collect_attempt(
-                    conn,
-                    replace(
-                        attempt,
-                        batch_job_id=job.batch_job_id,
-                        notice_version_id=version_ids.get(attempt.source_notice_id or ""),
-                    ),
-                )
+        attempts = [*recheck_attempts, *result.attempts]
+        if queue is not None:
+            held_attempts.append((attempts, version_ids))
+        else:
+            _append_attempts(connect, job, attempts, version_ids)
         if error is not None:
             break
+    if queue is not None:
+        credits, queue_error = _process_queue(
+            queue, connect, deps, counts, geo, credit_limit=limits.credit_limit
+        )
+        error = error or queue_error
+        for attempts, version_ids in held_attempts:
+            _append_attempts(connect, job, attempts, version_ids)
 
     summary: dict[str, object] = {**counts, "est_credits": credits}
     with connect() as conn:
         finish_batch_job(conn, job.batch_job_id, summary, error=error)
     logger.info("배치 %d 끝: %s error=%s", job.batch_job_id, summary, error)
     return summary
+
+
+def _enqueue(
+    queue: list[_Queued], queued: _Queued, counts: Counter[str], limits: BatchLimits
+) -> int:
+    """처리 목록에 넣고 예상 크레딧을 돌려준다. 기관 처리 공고 수는 넣을 때 센다."""
+    counts["processed"] += 1
+    queue.append(queued)
+    return limits.notice_credit_estimate
+
+
+def _append_attempts(
+    connect: OpenConnection,
+    job: BatchJob,
+    attempts: Sequence[CollectAttempt],
+    version_ids: dict[str, str],
+) -> None:
+    with connect() as conn:
+        for attempt in attempts:
+            append_collect_attempt(
+                conn,
+                replace(
+                    attempt,
+                    batch_job_id=job.batch_job_id,
+                    notice_version_id=version_ids.get(attempt.source_notice_id or ""),
+                ),
+            )
+
+
+def _process_queue(
+    queue: Sequence[_Queued],
+    connect: OpenConnection,
+    deps: PipelineDeps,
+    counts: Counter[str],
+    geo: GeoClient | None,
+    *,
+    credit_limit: int,
+) -> tuple[int, str | None]:
+    """모은 공고의 회차를 한꺼번에 채우고 차례로 처리한다(529). (실제 추정 크레딧, 배치 오류)."""
+    if not queue or deps.batch is None:
+        return 0, None
+    logger.info("Claude API 직접 호출: 공고 %d건의 회차를 합쳐 채운다", len(queue))
+    sources = {
+        str(i): lambda q=q: _build_source(q.work, deps, q.links)[0] for i, q in enumerate(queue)
+    }
+    fills: dict[str, BatchFill] = {}
+    try:
+        fills = fill_notice_batches(sources, deps, deps.batch)
+    except CreditExhaustedError as exhausted:
+        if deps.fallback_llm is not None:
+            logger.warning("Claude API 크레딧 부족, 남은 공고는 GMS로 한다: %s", exhausted)
+            deps.llm, deps.batch, deps.fallback_llm = deps.fallback_llm, None, None
+        # GMS가 없으면 공고마다 다시 채우려다 크레딧 부족으로 미룬다(515와 같다)
+    except ExternalServiceError as failure:
+        if not failure.retryable:  # 다시 보내도 같다. 다른 공고도 같으므로 배치를 멈춘다
+            logger.error("Message Batch 회차 오류로 배치를 멈춘다: %s", failure)
+            return 0, f"Message Batch: {failure}"
+        logger.warning("Message Batch 회차 일시 오류, 모은 공고 %d건을 미룬다: %s",
+                       len(queue), failure)  # fmt: skip
+        counts["deferred"] += len(queue)
+        return 0, None
+    credits = 0
+    for i, queued in enumerate(queue):
+        fill = fills.get(str(i))
+        # GMS로 넘어갔으면 실제 크레딧으로 배치 상한을 본다(GMS는 공고당 크레딧이 훨씬 크다)
+        if fill is None and deps.batch is None and credits >= credit_limit:
+            counts["processed"] -= 1
+            counts["deferred_by_limit"] += 1
+            continue
+        spent, saved_id, error = _run_and_save(
+            queued.work, connect, deps, counts, queued.links, fill=fill
+        )
+        credits += spent
+        if error is not None:
+            return credits, error
+        if saved_id is None:
+            continue
+        work = queued.work
+        if work.same_post is not None:
+            queued.version_ids[work.same_post[0].original_source_notice_id] = saved_id
+        else:
+            queued.version_ids[work.notice.source_notice_id] = saved_id
+            _save_complexes(work.notice, saved_id, connect, geo, counts)
+    return credits, None
 
 
 def _save_complexes(
@@ -351,19 +475,17 @@ def _recheck_saved_notice(
     collector: AgencyCollector,
     target: RecheckNotice,
     mappings: Sequence[SupplyTypeMapping],
-    connect: OpenConnection,
     deps: PipelineDeps,
     counts: Counter[str],
-    links: CorrectionLinks,
     attempts: list[CollectAttempt],
     *,
     has_room: bool,
-) -> tuple[int, str | None, str | None]:
-    """저장한 공고 하나를 다시 본다(366). 첨부가 바뀌었고 몫이 있으면 새 버전으로 처리한다."""
+) -> _Work | None:
+    """저장한 공고 하나를 다시 본다(366). 첨부가 바뀌었고 몫이 있으면 새 버전으로 처리할 일."""
     mapping = next((m for m in mappings if m.supply_type_key == target.saved.product_key), None)
     if mapping is None:  # 매핑이 사라진 상품. 처리할 수 없다
         counts["recheck_unmapped"] += 1
-        return 0, None, None
+        return None
     post_id = target.saved.original_source_notice_id
     listed = ListedNotice(
         agency=collector.agency,
@@ -379,51 +501,77 @@ def _recheck_saved_notice(
     )
     if outcome.failed:
         counts["recheck_failed"] += 1
-        return 0, None, None
+        return None
     if not outcome.changed:
-        return 0, None, None
+        return None
     labels = "·".join(outcome.changed_labels)
     logger.info("%s %s 첨부가 바뀌었다: %s", collector.agency, post_id, labels or "(빠진 첨부)")
     if outcome.notice is None:  # 기관 처리 몫이 없다. 다음 배치가 다시 찾는다
         counts["recollect_deferred"] += 1
-        return 0, None, None
+        return None
     if outcome.notice.collect_status is not CollectStatus.COMPLETE:
         counts[f"collect_{outcome.notice.collect_status.lower()}"] += 1
-        return 0, None, None
+        return None
     counts["recollected"] += 1
     reason = f"첨부 갱신: {labels}" if labels else "첨부 갱신"
-    same_post = (target.saved, reason)
-    return _process_notice(outcome.notice, mapping, connect, deps, counts, links, same_post)
+    return _Work(outcome.notice, mapping, (target.saved, reason))
 
 
 def _process_notice(
-    notice: CollectedNotice,
-    mapping: SupplyTypeMapping,
+    work: _Work,
     connect: OpenConnection,
     deps: PipelineDeps,
     counts: Counter[str],
     links: CorrectionLinks,
-    same_post: tuple[SavedNotice, str] | None = None,
 ) -> tuple[int, str | None, str | None]:
-    """(추정 크레딧, 저장한 공고 버전 id, 배치를 멈출 오류).
-
-    `same_post`(같은 글 다시 받기의 원공고·사유, 366)면 그 공고의 다음 버전(SAME_POST)이다.
-    """
-    original, basis, reason = None, GroupingBasis.TITLE_KEYWORD, None
-    kind = read_post_kind(notice.title)
-    if same_post is not None:
-        (original, reason), basis = same_post, GroupingBasis.SAME_POST
-    elif kind is PostKind.CORRECTION:
-        original = links.find_saved_original(notice.title, mapping.supply_type_key)
-    source = build_notice_source(
-        notice, mapping, deps.store.get_object, original=original, basis=basis, reason=reason
-    )
-    if original is None and kind is not PostKind.ORIGINAL:  # 묶지 못한 정정·약한 표시(368 D4)
-        counts["unlinked_corrections"] += 1
+    """(추정 크레딧, 저장한 공고 버전 id, 배치를 멈출 오류)."""
     counts["processed"] += 1
+    return _run_and_save(work, connect, deps, counts, links)
+
+
+def _find_original(
+    work: _Work, links: CorrectionLinks
+) -> tuple[SavedNotice | None, GroupingBasis, str | None]:
+    """(원공고, 묶은 근거, 사유). `same_post`(같은 글 다시 받기, 366)면 그 공고의 다음 버전이다."""
+    if work.same_post is not None:
+        original, reason = work.same_post
+        return original, GroupingBasis.SAME_POST, reason
+    if read_post_kind(work.notice.title) is PostKind.CORRECTION:
+        original = links.find_saved_original(work.notice.title, work.mapping.supply_type_key)
+        return original, GroupingBasis.TITLE_KEYWORD, None
+    return None, GroupingBasis.TITLE_KEYWORD, None
+
+
+def _build_source(
+    work: _Work, deps: PipelineDeps, links: CorrectionLinks
+) -> tuple[NoticeSource, SavedNotice | None]:
+    """(처리할 공고의 입력, 원공고). 직접 호출 모으기(529)도 처리와 같은 입력을 쓴다."""
+    original, basis, reason = _find_original(work, links)
+    source = build_notice_source(
+        work.notice, work.mapping, deps.store.get_object, original=original, basis=basis,
+        reason=reason,
+    )  # fmt: skip
+    return source, original
+
+
+def _run_and_save(
+    work: _Work,
+    connect: OpenConnection,
+    deps: PipelineDeps,
+    counts: Counter[str],
+    links: CorrectionLinks,
+    *,
+    fill: BatchFill | None = None,
+) -> tuple[int, str | None, str | None]:
+    """공고 하나를 처리·저장한다. `fill`은 직접 호출로 미리 채운 회차 결과(529)."""
+    source, original = _build_source(work, deps, links)
+    if original is None and read_post_kind(work.notice.title) is not PostKind.ORIGINAL:
+        counts["unlinked_corrections"] += 1  # 묶지 못한 정정·약한 표시(368 D4)
     try:
         with connect() as conn:
-            run = run_notice(source, replace(deps, save=lambda r: save_notice_revision(conn, r)))
+            saving = replace(deps, save=lambda r: save_notice_revision(conn, r))
+            # 미리 채운 결과가 없으면 515처럼 공고 혼자 채운다
+            run = run_notice(source, saving, fill=fill) if fill else run_notice(source, saving)
             if original is not None and run.status is RunStatus.SAVED:
                 update_post_status(conn, original.current_version_id, PostStatus.SUPERSEDED)
     except ExternalServiceError as error:  # 다시 보내도 같은 외부 오류

@@ -56,6 +56,7 @@ from oinkoink_ai.store.jobs import (
 from oinkoink_ai.store.object_store import MemoryObjectStore
 from oinkoink_ai.worker import batch
 from oinkoink_ai.worker.batch import BatchLimits, build_notice_source, run_batch
+from oinkoink_ai.worker.llm_batch import BatchFill
 from oinkoink_ai.worker.pipeline import NoticeRunResult, PipelineDeps, RunStatus
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -684,6 +685,97 @@ def test_non_retryable_external_error_stops_the_batch(fake_store, monkeypatch) -
     [(_, _, error)] = fake_store.finished
     assert error is not None and error.startswith(f"NV-LH-{JEJU_ID}-1")
     assert summary["processed"] == 1 and summary["failed"] == 1
+
+
+# ---- Claude API 직접 호출: 세 기관 공고의 회차를 합친다(529) ----
+
+
+def _direct_batch(monkeypatch, *, fill_error: Exception | None = None, spent: int = 2100):
+    """직접 호출 배치. 회차 채우기·공고 처리를 가짜로 바꾸고 부른 기록을 돌려준다."""
+    seen = SimpleNamespace(fills=[], runs=[])
+
+    def fake_fill(sources, deps, filler):
+        seen.fills.append([build().notice_version_id for build in sources.values()])
+        if fill_error is not None:
+            raise fill_error
+        return {name: BatchFill(est_credits=1000) for name in sources}
+
+    def fake_run_notice(source, deps, fill=None):
+        seen.runs.append((source.notice_version_id, fill, deps.llm))
+        return NoticeRunResult(RunStatus.SAVED, est_credits=spent)
+
+    monkeypatch.setattr(batch, "classify_product", lambda notice, mappings: MAPPINGS[0])
+    monkeypatch.setattr(batch, "fill_notice_batches", fake_fill)
+    monkeypatch.setattr(batch, "run_notice", fake_run_notice)
+    return seen
+
+
+def _direct_deps(**changes) -> PipelineDeps:
+    return replace(_deps(), batch=SimpleNamespace(), **changes)
+
+
+def test_direct_call_fills_every_agency_in_one_go(fake_store, monkeypatch) -> None:
+    seen = _direct_batch(monkeypatch)
+    lh, sh, gh = _agency_collectors(2)
+    limits = BatchLimits(max_notices=2, credit_limit=30_000, notice_credit_estimate=2500)
+    summary = _run([lh, sh, gh], limits, deps=_direct_deps())
+
+    order = ["NV-LH-LH-0-1", "NV-LH-LH-1-1", "NV-SH-SH-0-1", "NV-SH-SH-1-1",
+             "NV-GH-GH-0-1", "NV-GH-GH-1-1"]  # fmt: skip
+    assert seen.fills == [order]  # 세 기관 공고를 회차 한 묶음으로
+    assert [version for version, _, _ in seen.runs] == order
+    assert all(fill is not None and fill.est_credits == 1000 for _, fill, _ in seen.runs)
+    assert summary["processed"] == 6 and summary["est_credits"] == 6 * 2100  # 실제 크레딧
+    # 수집시도는 처리 뒤에 남겨 저장한 버전 id가 붙는다
+    linked = {a.source_notice_id: a.notice_version_id for a in fake_store.attempts}
+    assert linked["LH-0"] == "NV-LH-LH-0-1" and linked["GH-1"] == "NV-GH-GH-1-1"
+
+
+def test_direct_call_shares_credit_by_estimate(fake_store, monkeypatch) -> None:
+    seen = _direct_batch(monkeypatch)
+    lh, sh, gh = _agency_collectors(2)
+    limits = BatchLimits(max_notices=2, credit_limit=30_000, notice_credit_estimate=10_000)
+    summary = _run([lh, sh, gh], limits, deps=_direct_deps())
+
+    # 몫 10,000씩, 예상 10,000이라 기관마다 한 건
+    assert seen.fills == [["NV-LH-LH-0-1", "NV-SH-SH-0-1", "NV-GH-GH-0-1"]]
+    assert summary["processed"] == 3 and summary["deferred_by_limit"] == 3
+
+
+def test_direct_call_out_of_credit_goes_to_gms_with_real_limit(fake_store, monkeypatch) -> None:
+    from oinkoink_ai.worker.llm_batch import CreditExhaustedError
+
+    seen = _direct_batch(
+        monkeypatch, fill_error=CreditExhaustedError("credit balance"), spent=20_000
+    )
+    gms = SimpleNamespace(name="gms")
+    deps = _direct_deps(fallback_llm=gms)
+    lh, sh, gh = _agency_collectors(2)
+    limits = BatchLimits(max_notices=2, credit_limit=30_000, notice_credit_estimate=2500)
+    summary = _run([lh, sh, gh], limits, deps=deps)
+
+    # GMS 단가로 20,000씩: 두 건 뒤 40,000 ≥ 30,000이라 나머지 네 건은 다음 배치
+    assert [(v, fill, llm) for v, fill, llm in seen.runs] == [
+        ("NV-LH-LH-0-1", None, gms),
+        ("NV-LH-LH-1-1", None, gms),
+    ]
+    assert deps.batch is None and deps.llm is gms
+    assert summary["processed"] == 2 and summary["deferred_by_limit"] == 4
+    assert summary["est_credits"] == 40_000
+
+
+def test_direct_call_round_errors(fake_store, monkeypatch) -> None:
+    retry = ExternalServiceError("Anthropic", "HTTP 529", status_code=529, retryable=True)
+    seen = _direct_batch(monkeypatch, fill_error=retry)
+    collectors = _agency_collectors(1)
+    summary = _run(collectors, BatchLimits(max_notices=1), deps=_direct_deps())
+    assert seen.runs == [] and summary["deferred"] == 3
+    assert fake_store.finished[-1][2] is None  # 일시 오류는 다음 배치에
+
+    denied = ExternalServiceError("Anthropic", "HTTP 401", status_code=401, retryable=False)
+    seen = _direct_batch(monkeypatch, fill_error=denied)
+    _run(_agency_collectors(1), BatchLimits(max_notices=1), deps=_direct_deps())
+    assert seen.runs == [] and fake_store.finished[-1][2].startswith("Message Batch")
 
 
 def test_list_failure_fails_the_batch(fake_store) -> None:
