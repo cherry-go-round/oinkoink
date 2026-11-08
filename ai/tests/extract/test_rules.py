@@ -357,3 +357,14 @@ def test_condition_prompt_turns_prohibitions_into_disqualification_rules() -> No
     assert "금지 문장을 unextracted 에만 두지 않고 결격 컬럼 규칙으로 만듭니다" in system
     assert 'nationality_status == "FOREIGNER", CANNOT_APPLY' in system
     assert "spouse_is_unregistered_foreigner_or_overseas_korean == true, CANNOT_APPLY" in system
+
+
+def test_condition_prompt_writes_birth_age_and_child_count() -> None:
+    """524-v1: 출생일 나이는 date_diff, 미성년 자녀 수는 agg count(김제 B01·든든 B04)."""
+    system = build_system_prompt()
+
+    assert "생년월일을 날짜와 한쪽으로 비교하지 않습니다" in system
+    assert '"1966.09.07. 이전 출생자(만 60세 이상)"' in system
+    assert '"N세 미만 자녀 M명 이상"(다자녀 등)도 컬럼이 없는 사실이 아닙니다' in system
+    assert "세대원 갈래를 빼면 같은 등본 부모 소득까지 더해져" in system  # 정선 B10, LHH-13
+    assert "세대원 갈래는 본인 기준이라 기준표의 가구원수 키도" in system

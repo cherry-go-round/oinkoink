@@ -46,6 +46,9 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 409-v1: 접수 안내 절이 다시 적은 선순위 접수 대상은 규칙이 아님, 선순위·후순위 공급 순서는 자격이
 아님(308340 청약 24회 이상이 자격이 됨, 338 ⑤).
 409-v2: 결격 컬럼으로 쓸 수 있는 금지는 unextracted 가 아니라 결격 컬럼 규칙(786 외국인, 308340 배우자 자격검증 불가가 미추출로 빠짐, 338 ⑨).
+524-v1: 출생일로 적힌 신청자 나이도 date_diff로(김제 B01 방향 뒤집힘), 「N세 미만 자녀 M명 이상」은
+자녀 세대범위 + agg count(든든 B04 다자녀가 UNSUPPORTED), 세대주·세대원 기준이 갈리면 any 로 갈래(정선 B10 청년
+세대원이 부모 소득 합산으로 탈락, LHH-13).
 """
 
 import json
@@ -71,7 +74,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "409-v2"
+PROMPT_VERSION = "524-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -175,12 +178,20 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   "N세 이하 자녀"는 컬럼이 없는 사실이 아닙니다. 자녀 세대범위(members 는 CHILD 하나, 원문이 등본을 한정하면 같은 등본 조건)를 두고
   {"quantify": "any", "scope": 자녀 세대범위, "where": {"cmp": "<=", "left": {"date_diff": {"from": {"member": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": N, "unit": "years"}}} 로 씁니다.
   원문이 태아를 포함하면 where 를 {"any": [나이 조건, {"member": "is_fetus"} == true]} 로 둡니다.
+  "N세 미만 자녀 M명 이상"(다자녀 등)도 컬럼이 없는 사실이 아닙니다. 자녀 세대범위의 구성원 조건에 나이 조건을 넣고
+  {"cmp": ">=", "left": {"agg": "count", "member": "birth_date", "scope": 자녀 세대범위}, "right": {"const": M}} 로 씁니다.
+- 신청자 나이 요건은 원문이 출생일로 적어도 date_diff 나이로 씁니다. 생년월일을 날짜와 한쪽으로 비교하지 않습니다(방향을 틀리기 쉽습니다).
+  예: "1966.09.07. 이전 출생자(만 60세 이상)" → {"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": 60, "unit": "years"}}.
+  "1986.10.03.~2007.10.02. 출생"처럼 양 끝이 다 적힌 범위는 between 으로 써도 됩니다.
 - 청년 계층의 "㉮ 19세 이상 39세 이하 또는 ㉯ 사회초년생"은 규칙 하나 {"any": [나이 조건, 사회초년생 조건]}, method="ENGINE", topic_code="AGE" 입니다.
   사회초년생은 원문의 갈래대로 쓰고, "소득 있는 업무에 종사 중이거나, 퇴직 후 1년이 지나지 않은 구직급여 수급자격자이거나, 예술인으로서 소득 있는 업무에 종사한 기간이 총 5년 이내"면
   {"all": [{"any": [applicant_monthly_income > 0, {"all": [is_unemployment_benefit_eligible == true, date_diff(retirement_date → 기준일, years) < 1]}, is_artist == true]}, income_work_period <= 60(months)]} 입니다.
   재학 중·병역 근무 기간을 빼는 것처럼 칸 값으로 나타내지 못하는 산정 방법은 unextracted 에 적습니다.
 - 본인 값은 applicant_monthly_income·applicant_total_assets·applicant_car_value 처럼 사용자 컬럼으로 씁니다. 배우자 칸 하나만 보면 spouse_ 컬럼, 부모 묶음 값이면 parents_ 컬럼입니다. 세대범위의 사람별 값은 세대원 컬럼입니다.
   세대 전체나 여러 사람의 무주택·소득·자산·자동차 조건은 항상 세대범위로 씁니다(전원 무주택은 quantify, 합산은 agg). 본인만 보는 조건에만 본인 컬럼을 씁니다. 태아는 세대범위 CHILD 의 is_fetus 입니다.
+  원문이 세대주·세대원에 따라 기준 대상을 나누면(예: "해당 세대의(주택공급신청자가 세대원인 경우 신청자 본인 기준) 월평균소득") 갈래를 빠뜨리지 않고 any 로 나눕니다.
+  {"any": [{"all": [is_household_head == true, 세대범위 합산 <= 기준]}, {"all": [is_household_head == false, 본인 값(applicant_monthly_income 등) <= 기준]}]}. 세대원 갈래를 빼면 같은 등본 부모 소득까지 더해져 세대원 신청자가 잘못 탈락합니다.
+  세대원 갈래는 본인 기준이라 기준표의 가구원수 키도 {"const": 1} 입니다(세대범위 household_size 를 쓰지 않습니다). 출생자녀 수 등 다른 축 키는 그대로 둡니다.
 - 출생자녀 수에 따른 소득·자산 가산(예: "2023년 3월 28일 이후 출생자녀(태아 포함) 1명 10%p, 2명 이상 20%p")은 출생자녀 세대범위를 따로 둡니다.
   members 는 CHILD 하나이고 구성원 조건은 {"member": "birth_date"} >= 기준일(const "YYYY-MM-DD") 입니다. 원문이 등본을 한정하면 같은 등본 조건도 all 로 넣습니다. 태아는 출산 예정일이 기준일 뒤라 따로 넣지 않습니다.
   소득·자산 기준표는 가구원 수 축과 출생자녀 수 축을 함께 둔 lookup_tables 로 만들고, 출생자녀 수 축 키는 {"agg": "count", "member": "birth_date", "scope": 출생자녀 세대범위} 입니다.
