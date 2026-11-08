@@ -28,13 +28,21 @@ const ANDROID_WINDOW_OFFSET = Platform.OS === 'android' ? (StatusBar.currentHeig
 interface ProgressEditMenuProps {
   anchor: MenuAnchor;
   options: ProgressOption[];
-  selectedStatus: HousingApplicationStatus;
+  /** 골라 둔 진행 상태. 종료 기록이면 null(계약 완료로 종료했으면 CONTRACTED) */
+  selectedStatus: HousingApplicationStatus | null;
+  /** 골라 둔 종료 사유. 종료 기록만 */
+  selectedReason?: TerminationReason | 'OTHER' | null;
   onStatusSelect: (status: HousingApplicationStatus) => void;
   /** 미선정·취소·포기 */
   onTerminate: (reason: TerminationReason) => void;
   onClose: () => void;
   /** 선택지 아래 한 줄 안내. 신청 상세는 「잘못 고른 상태는 그냥 바꾸면 돼요」를 둔다 */
   footnote?: string;
+  /**
+   * 종료 기록용 선택지(Figma `1060:3238`). 넘기면 「그 외 종료」와 「현재 상태 모름」 줄을 더한다.
+   * 홈·진행 중 상세는 넘기지 않는다.
+   */
+  onOtherClose?: () => void;
 }
 
 /** 안내 한 줄의 높이(위 여백 + 두 줄). 팝오버를 위로 띄울지 정할 때 쓴다. */
@@ -52,12 +60,20 @@ export function ProgressEditMenu({
   onTerminate,
   onClose,
   footnote,
+  selectedReason = null,
+  onOtherClose,
 }: ProgressEditMenuProps) {
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
 
-  const rowCount = options.length + TERMINATION_OPTIONS.length;
+  const hasClosedOptions = onOtherClose !== undefined;
+  // 종료 기록이면 「그 외 종료」·「현재 상태 모름」 두 줄과 구분선 하나가 더 있다.
+  const rowCount = options.length + TERMINATION_OPTIONS.length + (hasClosedOptions ? 2 : 0);
+  const dividerCount = hasClosedOptions ? 2 : 1;
   const menuHeight =
-    spacing[8] * 2 + rowCount * sizes.choiceRowCompactHeight + 1 + (footnote ? FOOTNOTE_HEIGHT : 0);
+    spacing[8] * 2 +
+    rowCount * sizes.choiceRowCompactHeight +
+    dividerCount +
+    (footnote ? FOOTNOTE_HEIGHT : 0);
   const anchorTop = anchor.y + ANDROID_WINDOW_OFFSET;
   const belowTop = anchorTop + anchor.height + spacing[4];
   const top =
@@ -91,10 +107,27 @@ export function ProgressEditMenu({
               key={option.reason}
               variant="menu"
               label={option.label}
-              isSelected={false}
+              isSelected={option.reason === selectedReason}
               onPress={() => onTerminate(option.reason)}
             />
           ))}
+          {hasClosedOptions && (
+            <>
+              <ChoiceRow
+                variant="menu"
+                label="그 외 종료"
+                isSelected={selectedReason === 'OTHER'}
+                onPress={onOtherClose}
+              />
+              <View style={styles.divider} />
+              <ChoiceRow
+                variant="menu"
+                label="현재 상태 모름"
+                isSelected={selectedStatus === 'UNKNOWN'}
+                onPress={() => onStatusSelect('UNKNOWN')}
+              />
+            </>
+          )}
           {footnote && <Text style={styles.footnote}>{footnote}</Text>}
         </View>
       )}

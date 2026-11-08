@@ -5,6 +5,7 @@ import { noticeDetailKeys } from '@/features/announcementDetail/queryKeys';
 
 import {
   cancelReviewSubmission,
+  deleteHousingApplication,
   getHousingApplicationDetail,
   getNextTasks,
   recordReviewSubmission,
@@ -46,5 +47,25 @@ export function useReviewSubmission(applicationId: string) {
     cancel: () => mutation.mutate(false),
     isSaving: mutation.isPending,
     hasSaveError: mutation.isError,
+  };
+}
+
+/** 「앱에서 기록 삭제」(B7). 성공하면 목록을 다시 받고 onDeleted를 부른다(화면은 종료 탭으로 간다). */
+export function useDeleteApplication(applicationId: string, onDeleted: () => void) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: () => deleteHousingApplication(applicationId),
+    onSuccess: () => {
+      // 지운 기록의 상세·다음 할 일은 다시 부르면 404라 지우고, 목록만 다시 받는다.
+      queryClient.removeQueries({ queryKey: applicationKeys.detail(applicationId) });
+      queryClient.removeQueries({ queryKey: applicationKeys.nextTasks(applicationId) });
+      onDeleted();
+      return queryClient.invalidateQueries({ queryKey: ['application', 'list'] });
+    },
+  });
+  return {
+    deleteRecord: () => mutation.mutate(),
+    isDeleting: mutation.isPending,
+    hasDeleteError: mutation.isError,
   };
 }

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isMockApi } from '@/api/config';
 import { ErrorState } from '@/components/ErrorState';
+import { Toast } from '@/components/Toast';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { sizes, spacing } from '@/theme/spacing';
@@ -37,7 +38,12 @@ export function ApplicationListScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   // 상세에서 종료로 옮기면 `?scope=CLOSED`로 돌아와 종료 탭을 보인다.
-  const { scope: scopeParam } = useLocalSearchParams<{ scope?: string }>();
+  const { scope: scopeParam, deleted: deletedParam } = useLocalSearchParams<{
+    scope?: string;
+    deleted?: string;
+  }>();
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const hideToast = useCallback(() => setToastMessage(null), []);
   const [scope, setScope] = useState<ApplicationScope>(
     scopeParam === 'CLOSED' ? 'CLOSED' : 'ACTIVE',
   );
@@ -58,7 +64,12 @@ export function ApplicationListScreen() {
         setScope('CLOSED');
         router.setParams({ scope: undefined });
       }
-    }, [scopeParam]),
+      // 과거 신청 상세에서 기록을 지우고 돌아왔다(명세 B7: 종료 목록으로 돌아가 토스트).
+      if (deletedParam === '1') {
+        setToastMessage('앱 기록을 삭제했어요.');
+        router.setParams({ deleted: undefined });
+      }
+    }, [scopeParam, deletedParam]),
   );
 
   // 탭에 다시 들어오면 새로 받는다. 진행 단계 수정은 아직 캐시만 고치므로 다시 받으면 mock 원래 값으로 돌아간다.
@@ -128,6 +139,9 @@ export function ApplicationListScreen() {
           <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={handleScenarioChange} />
         )}
       </ScrollView>
+      {toastMessage !== null && (
+        <Toast message={toastMessage} bottomOffset={spacing[16]} onHide={hideToast} />
+      )}
       {celebratedTitle !== null && (
         <ContractCelebrationSheet
           noticeTitle={celebratedTitle}

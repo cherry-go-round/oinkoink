@@ -1,6 +1,7 @@
 import {
   cancelMockSubmission,
   changeMockApplicationStatus,
+  deleteMockHousingApplication,
   findMockHousingApplicationDetail,
   findMockHousingApplications,
   findMockNextTasks,
@@ -50,5 +51,31 @@ describe('신청 상세 mock 흐름', () => {
       terminationReason: null,
     });
     expect(() => recordMockSubmission(id)).toThrow();
+  });
+
+  test('종료 기록에서 진행 상태를 고르면 진행 중으로 돌아간다(11/09 결정, BE 확인 전)', () => {
+    changeMockApplicationStatus(id, { status: 'SELECTED' });
+    expect(findMockHousingApplications('ACTIVE').items.map((item) => item.applicationId)).toContain(
+      id,
+    );
+    changeMockApplicationStatus(id, { status: 'CLOSED', terminationReason: 'OTHER' });
+    expect(findMockHousingApplicationDetail(id)).toMatchObject({
+      completed: true,
+      terminationReason: 'OTHER',
+    });
+  });
+});
+
+describe('앱 기록 삭제 B7 mock', () => {
+  test('진행 중 기록은 지우지 못한다', () => {
+    expect(() => deleteMockHousingApplication('mock-record-1')).toThrow();
+  });
+
+  test('종료 기록을 모두 지우면 종료 목록이 빈다', () => {
+    for (const item of findMockHousingApplications('CLOSED').items) {
+      deleteMockHousingApplication(item.applicationId);
+    }
+    expect(findMockHousingApplications('CLOSED').items).toEqual([]);
+    expect(findMockHousingApplications('ACTIVE').items.length).toBeGreaterThan(0);
   });
 });

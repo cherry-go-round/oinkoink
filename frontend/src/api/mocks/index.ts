@@ -19,6 +19,7 @@ import type { MyTrackRequest } from '@/features/announcementDetail/types';
 import {
   cancelMockSubmission,
   changeMockApplicationStatus,
+  deleteMockHousingApplication,
   findMockHousingApplicationDetail,
   findMockHousingApplications,
   findMockLinkedNotice,
@@ -171,6 +172,12 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/housing-applications/:applicationId',
     data: ({ applicationId }: Record<string, string>) =>
       findMockHousingApplicationDetail(applicationId),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/housing-applications/:applicationId',
+    data: ({ applicationId }: Record<string, string>) =>
+      deleteMockHousingApplication(applicationId),
   },
   {
     method: 'GET',
