@@ -53,6 +53,7 @@ from oinkoink_ai.extract.bundles import (
 )
 from oinkoink_ai.extract.houses import HouseBuild, build_houses, list_house_rents
 from oinkoink_ai.extract.jeonse import ConvertedJeonse, set_jeonse_criteria
+from oinkoink_ai.extract.notice_lines import set_notice_line_values
 from oinkoink_ai.extract.notice_prep import (
     MIN_MISSING_TIERS,
     NoticeMeta,
@@ -449,6 +450,10 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     notice_data.rent_conditions = unit_values.rent_conditions
     notice_data.marks += unit_values.marks
     prep.recruit_groups = unit_values.recruit_groups
+    line_values = set_notice_line_values(sources, notice_data.rent_conditions, prep.recruit_groups)
+    notice_data.rent_conditions = line_values.rent_conditions
+    notice_data.marks += line_values.marks
+    prep.recruit_groups = line_values.recruit_groups
     if jeonse is not None:
         jeonse_values = set_jeonse_criteria(
             jeonse, finished.apply_tracks, notice_data.rent_conditions

@@ -47,7 +47,8 @@ for bundle in (b for b in bundles if b.is_extract_target):
 | `convert_data.py` | 데이터 출력 → `RecruitUnit`·`SupplyAllocation`·`RentCondition`·`ScheduleItem`(230). 금액·호수는 정수, 시세 비율은 소수(%로 오면 100으로 나눔), 시각에 시간대가 없으면 +09:00. 경로가 필수인 공급 배정은 `PENDING_TRACK_ID`를 넣고 P6b가 바꾼다 | P5 |
 | `convert_docs.py` | 서류·전환 기준·중복 제한·공고 행동 출력 → `DocRequirement`·`ConversionRule`·`DuplicateRestriction`·`NoticeAction`(286). 못 읽은 조건은 "모든 신청자"로 두지 않고 UNSUPPORTED. 이율·비율은 소수, 금액은 원 | P5 |
 | `houses.py` | 주택목록 시트 행 → `House`, 모집단위 연결(285), 호별 임대조건(410). LLM을 부르지 않는다. 호별형만 만들고, 일부 칸을 못 읽으면 UNRESOLVED, 못 이으면 처리 기록에 남긴다 | P2b |
-| `unit_tables.py` | 모집 대상 표 → 임대조건 전용면적·모집 구분 호수(394). LLM을 부르지 않는다. 못 맞추면 비워 두고 표시를 남긴다 | P6b |
+| `unit_tables.py` | 모집 대상 표 → 임대조건 전용면적·모집 구분 호수(394). LLM을 부르지 않는다. 주거전용 머리글이 깨진 표는 면적 칸 합계 검산으로 찾는다(496). 못 맞추면 비워 두고 표시를 남긴다 | P6b |
+| `notice_lines.py` | 공고문 줄 → 모집 구분 총 호수(「공급현황 : 총 n호」 등)·임대조건 시세 비율(「시세 n%」가 한 값뿐일 때)(496). LLM을 부르지 않는다. 이미 있는 값은 그대로 두고, 값이 여럿이면 표시만 남긴다 | P6b |
 | `jeonse.py` | 물색형 금액 기준 출력 → `LookupTable`·임대조건 메모(395). A19 계산기가 읽는 모양으로 만든다 | P6b |
 | `rules.py` | `extract_rules`·`extract_data_objects`·`extract_selection_methods`·`extract_documents`·`extract_conversion_rules`·`extract_duplicate_restrictions`·`extract_notice_actions`: 호출 → 변환 → 검사 → 1회 재추출, 호출 기록(토큰·시간·추정 크레딧·request_id) | P5 |
 
