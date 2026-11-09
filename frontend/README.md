@@ -31,12 +31,19 @@ Metro가 뜨면 QR 코드를 Android 기기의 **Expo Go** 앱으로 찍는다. 
 
 ### Expo Go와 development build
 
-| 방법              | 쓸 수 있을 때                               | 명령                                  |
-| ----------------- | ------------------------------------------- | ------------------------------------- |
-| Expo Go           | 네이티브 모듈을 추가하지 않은 동안 (현재)   | `npx expo start`                      |
-| development build | 푸시 알림(FCM) 등 네이티브 설정이 들어간 뒤 | `npx expo run:android` 또는 EAS Build |
+| 방법              | 쓸 수 있을 때                                              | 명령                                  |
+| ----------------- | ---------------------------------------------------------- | ------------------------------------- |
+| Expo Go           | 카카오톡 앱 로그인을 빼고 화면·로직을 볼 때                | `npx expo start`                      |
+| development build | 카카오톡 앱 로그인·푸시 알림(FCM) 등 네이티브 모듈을 볼 때 | `npx expo run:android` 또는 EAS Build |
 
 Android Expo Go는 SDK 53부터 원격 푸시 알림을 지원하지 않는다. 알림 기능부터는 development build를 쓴다.
+
+### 카카오 로그인(-609)
+
+- APK·development build는 카카오 SDK(`@react-native-kakao/*`)로 로그인한다. 카카오톡이 있으면 카카오톡, 없으면 카카오계정 화면이 열리고, 받은 액세스 토큰을 `/auth/kakao/token-login`으로 보낸다.
+- Expo Go와 웹에는 SDK 네이티브 모듈이 없어 지금처럼 브라우저로 카카오계정 로그인(인가 코드)을 한다.
+- SDK는 `app.json`의 `extra.kakaoNativeAppKey`(카카오 콘솔의 **네이티브 앱 키**, APK에 들어가는 공개 값)를 쓴다. 같은 값이 `@react-native-kakao/core` 플러그인의 `nativeAppKey`에도 있어야 한다.
+- 카카오 콘솔 → 플랫폼 → Android에 패키지명 `kr.oinkoink.app`과 APK 서명 키의 **키 해시**가 등록돼 있어야 SDK 로그인이 된다. 지금은 EAS `preview` 서명 키만 등록했다. 다른 키로 서명한 APK(스토어 앱 서명 등)는 그 키 해시를 따로 등록한다.
 
 ## 앱 빌드(EAS)
 
