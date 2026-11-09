@@ -27,6 +27,7 @@ import com.oinkoink.domain.preparation.application.DocumentCheckService;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentCheckResponse;
 import com.oinkoink.domain.preparation.application.exception.ApplicationClosedException;
 import com.oinkoink.domain.preparation.application.exception.DocumentRequirementNotFoundException;
+import com.oinkoink.domain.preparation.application.exception.DocumentStageNotCurrentException;
 import com.oinkoink.domain.preparation.application.exception.DocumentStageSubmittedException;
 import com.oinkoink.domain.preparation.application.exception.MyMyNotAvailableException;
 import com.oinkoink.domain.preparation.domain.DocumentCheckState;
@@ -89,6 +90,7 @@ class DocumentCheckControllerTest {
         expectFailure(new ApplicationNotFoundException("10"), 404, "APPLICATION_NOT_FOUND");
         expectFailure(new DocumentRequirementNotFoundException(), 404, "DOCUMENT_REQUIREMENT_NOT_FOUND");
         expectFailure(new ApplicationClosedException(), 409, "APPLICATION_CLOSED");
+        expectFailure(new DocumentStageNotCurrentException(), 409, "DOCUMENT_STAGE_NOT_CURRENT");
         expectFailure(new DocumentStageSubmittedException(), 409, "DOCUMENT_STAGE_SUBMITTED");
         expectFailure(new MyMyNotAvailableException(), 409, "MYMY_NOT_AVAILABLE");
         expectFailure(new IllegalArgumentException("세대원"), 400, "VALIDATION_FAILED");

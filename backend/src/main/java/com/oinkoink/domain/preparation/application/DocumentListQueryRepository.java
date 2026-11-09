@@ -41,6 +41,8 @@ public interface DocumentListQueryRepository {
      * 공고 서류 요건 한 건.
      *
      * @param requirementId 추출 계약의 서류 요건 id({@code source_doc_requirement_id}). 서류 체크의 식별자다
+     * @param naturalKey 다시 분석해도 같은 서류면 같은 키({@code natural_key}: 서류명·대상자·단계). 저장한 체크를 찾을 때 쓴다.
+     *     같은 차수에 같은 키의 요건이 또 있어 서류 하나로 정할 수 없으면 null
      * @param name 공고 원문의 서류 이름({@code source_label})
      * @param acquireTypes 구하는 방법. 추출 순서 그대로
      * @param perMember 세대범위와 「세대원 각각」이 모두 있어 판정 엔진이 사람마다 펼치는 서류인지
@@ -51,6 +53,7 @@ public interface DocumentListQueryRepository {
      */
     record Requirement(
         String requirementId,
+        @Nullable String naturalKey,
         DocumentStage stage,
         String name,
         List<String> acquireTypes,

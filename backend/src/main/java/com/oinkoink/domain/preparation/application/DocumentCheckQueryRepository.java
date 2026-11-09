@@ -18,7 +18,11 @@ public interface DocumentCheckQueryRepository {
 
     boolean existsHouseholdPerson(long memberId, long personId);
 
-    /** 현재 공고 판본의 체크 값. 저장한 적 없는 항목은 없고, 미준비로 본다. 본인 기록인지는 호출자가 확인한다. */
+    /**
+     * 현재 공고 판본의 체크 값. 같은 판본의 다른 규칙 차수(다시 분석하기 전)에 저장한 행도 현재 항목 여부와 상관없이 담는다.
+     * 저장 순서대로.
+     * 저장한 적 없는 항목은 없고, 미준비로 본다. 본인 기록인지는 호출자가 확인한다.
+     */
     List<Check> findChecks(long applicationId);
 
     /**
@@ -28,8 +32,22 @@ public interface DocumentCheckQueryRepository {
     record Requirement(long docRequirementId, boolean myMyAvailable, IssueCriteria issueCriteria) { }
 
     /**
+     * 저장한 체크 한 행.
+     *
+     * @param requirementId 저장할 때의 서류 요건 id. 다시 분석하면 같은 서류라도 바뀔 수 있다
      * @param needsReconfirmation 공고 정정으로 다시 확인해야 하는지
+     * @param ruleRevision 저장할 때의 규칙 차수
+     * @param naturalKey 저장할 때 요건의 {@code natural_key}(서류명·대상자·단계). 다시 분석해도 같은 서류면 같다.
+     *     그 차수에 같은 키의 요건이 또 있어 서류 하나로 정할 수 없으면 null
      */
-    record Check(String requirementId, DocumentStage stage, DocumentTargetKey targetKey, DocumentCheckState state,
-        @Nullable LocalDate issuedOn, boolean needsReconfirmation) { }
+    record Check(
+        String requirementId,
+        DocumentStage stage,
+        DocumentTargetKey targetKey,
+        DocumentCheckState state,
+        @Nullable LocalDate issuedOn,
+        boolean needsReconfirmation,
+        int ruleRevision,
+        @Nullable String naturalKey) {
+    }
 }

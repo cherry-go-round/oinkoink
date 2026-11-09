@@ -2,12 +2,14 @@ package com.oinkoink.domain.preparation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
 import java.time.LocalDate;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,6 +29,7 @@ import com.oinkoink.domain.preparation.application.dto.request.DocumentCheckServ
 import com.oinkoink.domain.preparation.application.dto.response.DocumentCheckResponse;
 import com.oinkoink.domain.preparation.application.exception.ApplicationClosedException;
 import com.oinkoink.domain.preparation.application.exception.DocumentRequirementNotFoundException;
+import com.oinkoink.domain.preparation.application.exception.DocumentStageNotCurrentException;
 import com.oinkoink.domain.preparation.application.exception.DocumentStageSubmittedException;
 import com.oinkoink.domain.preparation.application.exception.MyMyNotAvailableException;
 import com.oinkoink.domain.preparation.domain.DocumentCheckState;
@@ -71,6 +74,13 @@ class DocumentCheckIntegrationTest {
     @Autowired
     private MockMvc mvc;
 
+    /** 픽스처의 990201은 「신청함」(신청 단계)이다. 심사 단계 서류를 저장하도록 서류제출 대상으로 둔다. */
+    @BeforeEach
+    void moveToReviewStage() {
+        jdbc.sql("update housing.housing_application_record set current_status = 'DOCUMENT_TARGET'"
+            + " where housing_application_record_id = :application").param("application", APPLICATION).update();
+    }
+
     @Test
     void unauthenticatedRequestIsRejected() throws Exception {
         mvc.perform(put("/api/me/housing-applications/990201/document-checks")
@@ -85,8 +95,24 @@ class DocumentCheckIntegrationTest {
         service.saveCheck(OWNER, APPLICATION_ID, request(PLAIN_REQUIREMENT, "SELF", DocumentCheckState.UNPREPARED,
             null));
 
-        assertThat(queries.findChecks(APPLICATION)).containsExactly(new Check(PLAIN_REQUIREMENT, DocumentStage.REVIEW,
-            new DocumentTargetKey("SELF"), DocumentCheckState.UNPREPARED, null, false));
+        assertThat(queries.findChecks(APPLICATION))
+            .extracting(Check::requirementId, Check::stage, Check::targetKey, Check::state, Check::issuedOn,
+                Check::needsReconfirmation, Check::ruleRevision)
+            .containsExactly(tuple(PLAIN_REQUIREMENT, DocumentStage.REVIEW, new DocumentTargetKey("SELF"),
+                DocumentCheckState.UNPREPARED, null, false, 0));
+    }
+
+    @Test
+    void stageOtherThanTheCurrentOneIsRejected() {
+        // 990103의 공고(900003)에는 신청 단계 서류만 있다. 서류제출 대상으로 옮기면 신청 단계는 지난 단계다
+        DocumentCheckServiceRequest apply = new DocumentCheckServiceRequest("DR-YJ26-01", DocumentStage.APPLY,
+            new DocumentTargetKey("SELF"), DocumentCheckState.PREPARED, null);
+        jdbc.sql("update housing.housing_application_record set current_status = 'DOCUMENT_TARGET'"
+            + " where housing_application_record_id = 990103").update();
+
+        assertThatThrownBy(() -> service.saveCheck(OTHER_MEMBER, "990103", apply))
+            .isInstanceOf(DocumentStageNotCurrentException.class);
+        assertThat(queries.findChecks(990103L)).isEmpty();
     }
 
     @Test

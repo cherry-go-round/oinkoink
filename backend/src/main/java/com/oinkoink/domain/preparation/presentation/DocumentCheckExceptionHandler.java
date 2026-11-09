@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.preparation.application.exception.ApplicationClosedException;
 import com.oinkoink.domain.preparation.application.exception.DocumentRequirementNotFoundException;
+import com.oinkoink.domain.preparation.application.exception.DocumentStageNotCurrentException;
 import com.oinkoink.domain.preparation.application.exception.DocumentStageSubmittedException;
 import com.oinkoink.domain.preparation.application.exception.MyMyNotAvailableException;
 import com.oinkoink.global.error.ApiError;
@@ -31,6 +32,11 @@ public class DocumentCheckExceptionHandler {
     @ExceptionHandler(ApplicationClosedException.class)
     public ResponseEntity<ApiResponse<Void>> handleApplicationClosed(ApplicationClosedException exception) {
         return failure(HttpStatus.CONFLICT, "APPLICATION_CLOSED", "종료한 신청 기록의 서류 체크는 바꿀 수 없습니다.");
+    }
+
+    @ExceptionHandler(DocumentStageNotCurrentException.class)
+    public ResponseEntity<ApiResponse<Void>> handleStageNotCurrent(DocumentStageNotCurrentException exception) {
+        return failure(HttpStatus.CONFLICT, "DOCUMENT_STAGE_NOT_CURRENT", "지금 서류 단계의 체크만 저장할 수 있습니다.");
     }
 
     @ExceptionHandler(DocumentStageSubmittedException.class)

@@ -177,6 +177,13 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 대상은 B20의 지금 단계 사람별 항목과 같다. `total`은 사람별 대상 수라 B20 `totalCount`(서류 수)와 단위가 다르다
 - 0건은 `progress`(`READY`·`NO_TARGETS`·`DOCUMENT_INFO_MISSING`)로 구분하고 비율은 내리지 않는다
 
+### 11/09 서류 체크 단계·재분석 (-378)
+
+- B16에 `409 DOCUMENT_STAGE_NOT_CURRENT`를 더했다. 지금 서류 단계만 저장한다. 지난 단계는 읽기 전용, 다음 단계(미리 보기)는 체크하지 않는다
+- B20(B22도 같다)은 같은 공고를 다시 분석해 요건 id가 밀려도 저장한 체크를 같은 서류에 붙인다(B20 「다시 분석한 공고의 체크」). 응답 모양은 바뀌지 않는다
+- B16 `requirementId`의 「재추출에도 유지된다」는 틀린 설명이라 고쳤다
+- 공고 정정(새 판본) 때의 체크 처리와 「이전 단계에서 준비함」 표시는 하지 않는다
+
 ### 11/09 서류 목록·발급 기준 (-187)
 
 - B20(서류 목록)·B21(발급 기준 상세)을 더했다. 11/03 「서류 화면 API는 이 명세에 아직 없다」를 채운다. 경로는 `GET /api/me/housing-applications/{applicationId}/documents`·`…/documents/{requirementId}`
@@ -5286,8 +5293,8 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 
 | 필드 | 필수 | 설명 |
 | --- | --- | --- |
-| `requirementId` | O | 서류 요건 id(`source_doc_requirement_id`). 재추출에도 유지된다. 최대 128자 |
-| `stage` | O | 서류 단계. `APPLY`·`REVIEW`·`CONTRACT`·`AFTER_HOUSING` |
+| `requirementId` | O | 서류 요건 id(`source_doc_requirement_id`). 공고를 다시 분석하면 다른 서류로 옮겨 갈 수 있어 지금 B20이 내린 값을 보낸다. 최대 128자 |
+| `stage` | O | 서류 단계. `APPLY`·`REVIEW`·`CONTRACT`·`AFTER_HOUSING`. 지금 서류 단계(B20 `currentStage`)만 저장한다 |
 | `targetKey` | O | 준비하는 사람. `SELF` 본인, `SPOUSE` 배우자(세대원 행이 없다), `PERSON:{세대원 id}`, `HOUSEHOLD` 가구원 정보가 없어 「세대원 수만큼」 한 항목일 때. 값은 B20 `targets[].targetKey`를 그대로 보낸다 |
 | `state` | O | `UNPREPARED` 미준비, `PREPARED` 준비 완료, `REPLACED_BY_MYMY` MyMy로 대체 |
 | `issuedOn` | - | 실제 발급일. 모르면 `null` |
@@ -5324,13 +5331,21 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 | `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님. 숫자가 아닌 `applicationId`도 같다 |
 | `404` | `DOCUMENT_REQUIREMENT_NOT_FOUND` | 공고의 현재 판본·규칙 차수에 그 요건·단계가 없음. 직접 입력 기록도 같다 |
 | `409` | `APPLICATION_CLOSED` | 종료 목록의 기록. 체크 기록은 열람만 한다 |
+| `409` | `DOCUMENT_STAGE_NOT_CURRENT` | 지금 서류 단계가 아님. 지난 단계는 읽기 전용이고, 다음 단계(B20 미리 보기)는 그 단계가 되어야 체크한다 |
 | `409` | `DOCUMENT_STAGE_SUBMITTED` | 그 단계에 제출 기록이 있음. 읽기 전용이다 |
 | `409` | `MYMY_NOT_AVAILABLE` | 공고 서류표에 MyMy 대체 가능 표시가 없는 서류 |
+
+검사 순서는 기록 → 대상자 → 요건 → 지금 단계 → 제출 → MyMy다. 그 단계에 없는 요건은 `DOCUMENT_STAGE_NOT_CURRENT`보다 `DOCUMENT_REQUIREMENT_NOT_FOUND`가 먼저다.
 
 ### BE 구현(-253)
 
 - 준비했다고 다시 저장하면 `needs_reconfirmation`을 내린다. 미준비로 저장하면 값을 유지한다
-- 현재 단계가 아닌 단계, 선별 결과가 불필요인 요건의 저장은 막지 않는다. 단계 매핑과 선별 결과는 -187에 있다
+- 선별 결과가 불필요인 요건의 저장은 막지 않는다
+
+### BE 구현(-378)
+
+- 지금 단계는 B20 `currentStage`와 같은 규칙(신청 상태 + 공고 절차)으로 정한다. 신청 상태를 바꿔 단계가 넘어가면 지난 단계의 체크는 지우지 않고 남는다. B20에 `stage`를 주면 볼 수 있다
+- 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) 요건 id가 다른 서류로 옮겨 갈 수 있다. 그래서 이전 차수에 같은 id로 저장한 행은 고치지 않고 새 행을 만든다. 이전 행은 값을 그대로 둔 채 이력으로 남는다(B20 「다시 분석한 공고의 체크」)
 
 ### B16 추가 확인
 
@@ -5714,6 +5729,17 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | `targets[].reason` | 판정 사유 `INFO_MISSING`·`SELF_CHECK`·`POINTS_NOT_SELECTED`·`EXPR_ERROR`·`NOT_JUDGED`. 없으면 `null` |
 | `targets[].missingFields` | 확인 필요일 때 채우면 판단할 수 있는 칸(02-1 연결값) |
 | `targets[].state`·`issuedOn`·`needsReconfirmation` | B16으로 저장한 값. 저장한 적 없으면 `UNPREPARED`·`null`·`false` |
+
+### 다시 분석한 공고의 체크(-378)
+
+AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) 요건 id(`DR-…`)가 밀릴 수 있다. 저장한 체크는 요건 id가 아니라 다시 분석해도 같은 서류면 같은 키(`natural_key`: 서류명·대상자·단계)와 단계·`targetKey`로 서류에 붙인다.
+
+- 같은 키의 체크가 여러 차수에 있으면 가장 최근 차수의 값을 쓴다. 다시 분석한 뒤 새로 저장한 값이 이긴다
+- 새 차수에서 빠진 서류의 체크는 보이지 않고, 새로 생긴 서류는 미체크다
+- 한 차수 안에서 같은 키의 요건이 둘 이상이면 서류 하나로 정할 수 없다. 그 요건은 지금 차수에 그 id로 저장한 체크만 붙인다. 다른 서류에 잘못 붙는 것보다 미체크가 낫다
+- 서류명 표기가 바뀌어 키가 달라지면 미체크로 보인다
+- 공고 정정(새 판본)은 다루지 않는다. 정정 기능이 들어올 때 정한다
+- 신청 경로가 바뀌면 공통 요건의 체크는 그대로 보이고, 새 경로 전용 요건은 미체크다. 이전 경로 전용 요건의 체크는 남아 있어 경로를 되돌리면 다시 보인다
 
 ### 오류
 
