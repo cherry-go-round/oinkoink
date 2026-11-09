@@ -370,6 +370,17 @@ def test_condition_prompt_writes_birth_age_and_child_count() -> None:
     assert "세대원 갈래는 본인 기준이라 기준표의 가구원수 키도" in system
 
 
+def test_data_prompt_keeps_month_only_schedules() -> None:
+    """613-v1: 달까지만 있는 일정은 TBD + source_text(SH 311962·311965 입주·계약)."""
+    from oinkoink_ai.extract.prompts import build_data_system_prompt
+
+    system = build_data_system_prompt()
+
+    assert '날짜가 달까지만 있으면(예: "2027. 2월 ~ 3월 예정"' in system
+    assert "없는 날(日)을 1일·말일로 채우지 않습니다" in system
+    assert "일정마다 같은 원문으로 한 줄씩 냅니다" in system
+
+
 def test_estimate_credits_with_cache_and_batch() -> None:
     """1크레딧 = $0.0001. Haiku 1천 토큰당 1.0·5.0, 캐시 쓰기 2배·읽기 0.1배, 배치 0.5배(515)."""
     from oinkoink_ai.extract.rules import estimate_credits
