@@ -87,9 +87,19 @@ export function ScheduleScreen() {
           )?.applicationId
         : undefined;
     if (applicationId) {
-      // TODO(서류 체크 화면 티켓): 서류 제출 일정은 서류 체크(10)로 바로 보낸다. 지금은 신청 상세.
+      // 서류 제출 일정은 서류 체크(10, -210)로, 그 밖의 내 신청 일정은 신청 상세로 보낸다.
+      if (item.event === 'DOC_SUBMIT') {
+        return {
+          label: '서류 준비하기 ›',
+          onPress: () =>
+            router.push({
+              pathname: '/applications/[applicationId]/documents',
+              params: { applicationId },
+            }),
+        };
+      }
       return {
-        label: item.event === 'DOC_SUBMIT' ? '서류 준비하기 ›' : '신청 보기 ›',
+        label: '신청 보기 ›',
         onPress: () =>
           router.push({ pathname: '/applications/[applicationId]', params: { applicationId } }),
       };

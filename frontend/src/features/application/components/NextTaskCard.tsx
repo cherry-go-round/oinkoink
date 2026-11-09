@@ -21,6 +21,8 @@ interface NextTaskCardProps {
   onCancelSubmission: () => void;
   /** 상태 모름 기록의 「상태 등록하기」. 진행 단계 수정 팝오버를 연다 */
   onRegisterStatus: () => void;
+  /** 「서류 준비 n / m」을 누르면 서류 체크(10)를 연다 */
+  onOpenDocuments: () => void;
 }
 
 /** 할 일 목록을 카드에 그대로 보이는 안내. 그 밖의 안내는 제목·기한만 보이고 할 일은 펼쳐 보기에 둔다. */
@@ -58,6 +60,7 @@ export function NextTaskCard({
   onSubmit,
   onCancelSubmission,
   onRegisterStatus,
+  onOpenDocuments,
 }: NextTaskCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const { guide, due, tasks, documentProgress } = nextTasks;
@@ -140,12 +143,18 @@ export function NextTaskCard({
       )}
 
       {(isSubmitStep || isSubmittedStep) && documentProgress && (
-        <View style={styles.documentRow}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`서류 준비 ${documentProgress.prepared} / ${documentProgress.total}, 서류 체크 열기`}
+          onPress={onOpenDocuments}
+          style={styles.documentRow}
+        >
           <Text style={isSubmitStep ? styles.documentTitle : styles.description}>
             {`서류 준비 ${documentProgress.prepared} / ${documentProgress.total}`}
           </Text>
           {isSubmittedStep && <Text style={styles.readOnlyLabel}>읽기 전용</Text>}
-        </View>
+          <Text style={styles.documentLink}>서류 체크 ›</Text>
+        </Pressable>
       )}
 
       {isSubmitStep && (
@@ -275,6 +284,10 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Bold,
     marginLeft: 'auto',
     color: colors.textSecondary,
+  },
+  documentLink: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
   },
   note: {
     ...textStyles.caption12Regular,
