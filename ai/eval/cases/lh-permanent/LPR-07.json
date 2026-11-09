@@ -1,0 +1,127 @@
+{
+  "case_id": "LPR-07",
+  "product_key": "LH|PERMANENT|영구임대",
+  "notice_version_id": "NV-LH-2015122300020978-1",
+  "judge_date": "2026-11-09",
+  "title": "출생자녀 가산: 3인, 2024.3.1.생 자녀, 소득 합 470만(50% 초과·60% 이하) → 2순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1985-09-09",
+      "residence_sido": "전남광주통합특별시",
+      "residence_sigungu": "전남광주통합특별시 서구",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 60000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": true,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "is_national_merit": false,
+      "is_comfort_woman_victim": false,
+      "is_north_korean_defector": false,
+      "is_child_welfare_facility_leaver": false,
+      "is_permanent_rental_need_recognized": false,
+      "residence_start_date": "2016-03-01",
+      "is_engaged": false,
+      "marriage_date": "2014-05-10",
+      "spouse_has_income": true,
+      "spouse_monthly_income": 1700000,
+      "spouse_total_assets": 20000000,
+      "spouse_car_value": 0,
+      "spouse_owns_house": false,
+      "co_registered_relations": [
+        "SPOUSE",
+        "CHILD"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1987-02-02",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 1700000,
+          "total_assets": 20000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2024-03-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 2,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "ELIGIBLE"
+        },
+        "expected_rank": 2,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.10.27. 현재 광주 5개 구(광산·동·서·남·북구) 거주 성년자, 무주택세대구성원",
+      "pages": [
+        "공고문 p.2 3. 신청자격",
+        "공고문 p.3 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "출생자녀('23.3.28. 이후, 같은 등본) 1명 → 3인 이상·출생자녀 1인은 소득 60%(4,901,057원), 총자산 2억7천만, 자동차 4,996만",
+      "pages": [
+        "공고문 p.4~5 소득 및 자산 보유기준"
+      ]
+    },
+    {
+      "condition": "소득 470만 ≤ 4,901,057원(가산 없으면 50% 4,084,215원 초과). 자산 8천만",
+      "pages": [
+        "공고문 p.4~5 소득 및 자산 보유기준",
+        "공고문 p.8 4. 입주자 선정 방법"
+      ]
+    }
+  ],
+  "trap": null
+}
