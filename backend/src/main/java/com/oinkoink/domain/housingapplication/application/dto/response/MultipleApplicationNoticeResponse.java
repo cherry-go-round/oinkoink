@@ -24,6 +24,8 @@ public record MultipleApplicationNoticeResponse(int totalCount, List<Item> items
      * @param releaseDate 확정된 해제 날짜. 미정·개별 안내면 null이다
      * @param regionCheckRequired 조항에 지역 범위가 있어 적용 지역 확인이 필요하다
      * @param sameTypeNames 비교 범위의 공급유형 표시명. 표시명을 못 찾는 키가 있으면 범위를 줄여 보이지 않도록 비운다
+     * @param counterpartNoticeId 예비 지위 교체 안내(RESERVE_REPLACED)에서 짝지어진 상대 공고. 그 밖의 안내는 null이다
+     * @param counterpartNoticeName 상대 공고의 짧은 이름. 재료가 없으면 원문 공고명. 그 밖의 안내는 null이다
      */
     public record Item(
         String applicationId,
@@ -36,5 +38,14 @@ public record MultipleApplicationNoticeResponse(int totalCount, List<Item> items
         ReleaseEvent releaseEvent,
         @Nullable LocalDate releaseDate,
         boolean regionCheckRequired,
-        List<String> sameTypeNames) { }
+        List<String> sameTypeNames,
+        @Nullable String counterpartNoticeId,
+        @Nullable String counterpartNoticeName) {
+        public Item(String applicationId, String restrictionId, String restrictionCode, Label label, Wording wording,
+            String sourceNoticeId, String sourceNoticeName, ReleaseEvent releaseEvent,
+            @Nullable LocalDate releaseDate, boolean regionCheckRequired, List<String> sameTypeNames) {
+            this(applicationId, restrictionId, restrictionCode, label, wording, sourceNoticeId, sourceNoticeName,
+                releaseEvent, releaseDate, regionCheckRequired, sameTypeNames, null, null);
+        }
+    }
 }

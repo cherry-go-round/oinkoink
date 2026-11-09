@@ -14,7 +14,8 @@ public final class MultipleApplicationRule {
     public enum Label { CURRENT_RESTRICTION, FUTURE_IMPACT, STATUS_CHECK }
 
     /** 문장의 종류. 실제 문장은 화면 문맥에 따라 FE가 만든다. MAY_로 시작하면 단정하지 않는다. */
-    public enum Wording { WILL_RESTRICT, MAY_RESTRICT, RESTRICTED, MAY_BE_RESTRICTED, STATUS_UNKNOWN, RESULT_CHECK }
+    public enum Wording { WILL_RESTRICT, MAY_RESTRICT, RESTRICTED, MAY_BE_RESTRICTED, STATUS_UNKNOWN, RESULT_CHECK,
+        RESERVE_MAY_BE_REPLACED, RESERVE_ONE_OF_TWO }
 
     /** 제한이 풀리는 시점의 기준. STATUS_END는 계약 또는 예비자 지위 종료다. */
     public enum ReleaseEvent { ANNOUNCEMENT, DOC_SUBMIT_END, STATUS_END }
@@ -37,7 +38,10 @@ public final class MultipleApplicationRule {
         }
     }
 
-    /** 근거는 새 공고가 아닌 기존 신청 공고의 조항이다. 빈 결과는 제한 없음의 확정이 아니다. */
+    /**
+     * 근거는 새 공고가 아닌 기존 신청 공고의 조항이다. 빈 결과는 제한 없음의 확정이 아니다.
+     * 예비 지위 교체 안내(312)만 상대 공고를 채운다. 그 밖의 안내는 상대 공고가 null이다.
+     */
     public record Guidance(
         String restrictionCode,
         Label label,
@@ -47,7 +51,16 @@ public final class MultipleApplicationRule {
         boolean regionCheckRequired,
         String sourceNoticeId,
         String sourceNoticeName,
-        List<String> evidenceClauseIds) { }
+        List<String> evidenceClauseIds,
+        @Nullable String counterpartNoticeId,
+        @Nullable String counterpartNoticeName) {
+        public Guidance(String restrictionCode, Label label, Wording wording, ReleaseEvent releaseEvent,
+            @Nullable LocalDate releaseDate, boolean regionCheckRequired, String sourceNoticeId,
+            String sourceNoticeName, List<String> evidenceClauseIds) {
+            this(restrictionCode, label, wording, releaseEvent, releaseDate, regionCheckRequired, sourceNoticeId,
+                sourceNoticeName, evidenceClauseIds, null, null);
+        }
+    }
 
     private record Phrase(Label label, Wording wording) { }
 
