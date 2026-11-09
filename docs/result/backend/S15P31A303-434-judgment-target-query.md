@@ -34,7 +34,8 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `./gradlew build` | 성공(5분 16초). 테스트 1,281건, 실패·오류·건너뜀 0건. Checkstyle·NullAway 포함 |
+| `./gradlew build` | rebase 전(`5075823a` 기준) 성공. 테스트 1,281건, 실패·오류·건너뜀 0건. Checkstyle·NullAway 포함 |
+| `./gradlew build`(rebase 뒤, `dd70f7fc` 기준) | 성공. 테스트 1,306건, 실패 0건 |
 | `./gradlew checkstyleMain checkstyleTest` | 위 빌드에 포함. 0건 |
 | `PackagePlacementRulesTest`, `DependencyRulesTest` | 위 빌드에서 16건 통과. 동결 목록 파일은 바뀌지 않음 |
 | 판정 테스트(`com.oinkoink.domain.judgment.*`) | 위 빌드에서 153건 통과. 단언 수정 없음 |
@@ -46,7 +47,7 @@
 | 서비스 테스트 diff | 바뀐 것은 mock·주입 대상, 생성자 인자, import뿐이다. 단언은 고치지 않았다 |
 
 - 생략·실행 불가 항목과 이유: 화면 수동 테스트는 하지 않았다. API 문서 비교와 판정 통합 테스트로 대신했다.
-- 최신 기준 브랜치 반영 여부: 작업 기준은 `5075823a`(443 머지)다. 그 뒤 `origin/develop`이 `dd70f7fc`로 나아갔다(S15P31A303-312). 바뀐 backend 파일 12개 중 이 작업 파일과 겹치는 것은 없다. 커밋 승인 뒤 rebase하고 다시 빌드한다.
+- 최신 기준 브랜치 반영 여부: 작업 기준은 `5075823a`(443 머지)다. 그 뒤 `origin/develop`이 `dd70f7fc`로 나아갔다(S15P31A303-312). 바뀐 backend 파일 12개 중 이 작업 파일과 겹치는 것은 없다. 커밋 세 개를 `dd70f7fc` 위로 충돌 없이 rebase했고, 전체 빌드를 다시 실행해 통과했다. OpenAPI 비교는 rebase 전 기준으로 한 것이다. 이 작업은 API 계층을 바꾸지 않는다.
 
 ## 5. 남은 것·위험
 
@@ -54,4 +55,4 @@
 - 남은 작업·위험:
   - 현재 버전 선택 SQL은 notice·housingapplication·preparation 10곳에 두 가지 모양으로 남아 있다. `current_notice_version_id`가 NULL인 공고에서 결과가 다르다. 맞추려면 그런 공고를 어떻게 볼지 먼저 정해야 한다. 티켓은 아직 없다.
   - `findMyTrackIds`는 `NoticeJudgmentRecordTest`가 실제 DB로 실행하지만, 지정한 신청 구분을 읽어 오는 경우를 단언하는 DB 테스트는 없다. 이 SQL은 원래도 그런 테스트가 없었고, 문자열은 그대로 옮겼다.
-- 전달 상태: 커밋·push·MR 모두 하지 않았다. 커밋 승인을 기다린다.
+- 전달 상태: 커밋 세 개를 만들었다(승인받음). push·MR은 하지 않았고 별도 승인을 기다린다. 머지와 Jira 완료 처리는 하지 않는다.
