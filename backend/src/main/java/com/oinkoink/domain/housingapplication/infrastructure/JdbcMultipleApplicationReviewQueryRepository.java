@@ -112,6 +112,28 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
     }
 
     @Override
+    public Optional<Context> findNotice(String noticeId) {
+        return jdbc.sql("""
+            select n.service_notice_id, coalesce(v.payload_json->>'title', n.title) as title,
+                   coalesce(v.payload_json->>'product_key', m.supply_type_key) as product,
+                   v.notice_date, v.notice_date_certainty, v.notice_version_id, v.source_notice_version_id,
+                   v.rule_revision, v.payload_json->>'schedule_pattern' as procedure,
+                   r.supporting_objects_json, m.supply_type_name, null::varchar as province_name,
+                   m.legal_type,
+                   null::varchar as track,
+                   null::varchar as current_status, false as is_completed, null::varchar as termination_reason,
+                   false as submitted, null::bigint as housing_application_record_id
+            from housing.notice n
+            join housing.notice_version v on v.notice_version_id=n.current_notice_version_id
+            join housing.notice_revision r on r.notice_version_id=v.notice_version_id
+                and r.rule_revision=v.rule_revision and r.published_at is not null
+            left join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
+            where n.service_notice_id=:id
+              and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
+            """).param("id", noticeId).query((rs, row) -> toContext(rs)).optional();
+    }
+
+    @Override
     public Map<String, String> findProductNames(Set<String> productKeys) {
         if (productKeys.isEmpty()) {
             return Map.of();
@@ -127,9 +149,11 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
     private Context toContext(ResultSet rs) throws SQLException {
         long version = rs.getLong("notice_version_id");
         int revision = rs.getInt("rule_revision");
+        String currentStatus = rs.getString("current_status");
         var record = new MultipleApplicationRule.Record(rs.getString("service_notice_id"),
             shortName(rs.getString("title"), rs.getString("province_name"), rs.getString("supply_type_name")),
-            rs.getString("product"), ApplicationStatus.valueOf(rs.getString("current_status")),
+            rs.getString("product"), currentStatus == null ? ApplicationStatus.UNKNOWN
+                : ApplicationStatus.valueOf(currentStatus),
             rs.getBoolean("is_completed"), rs.getString("termination_reason"), rs.getBoolean("submitted"));
         List<DatedEvent> schedule = findSchedule(version, revision, rs.getString("track"));
         JsonNode supporting = mapper.readTree(rs.getString("supporting_objects_json"));

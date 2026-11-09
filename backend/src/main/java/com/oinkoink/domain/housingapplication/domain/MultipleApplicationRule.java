@@ -18,7 +18,7 @@ public final class MultipleApplicationRule {
         RESERVE_MAY_BE_REPLACED, RESERVE_ONE_OF_TWO, MOVE_IN_WILL_CLEAR, MOVE_IN_MAY_CLEAR }
 
     /** 제한이 풀리는 시점의 기준. STATUS_END는 계약 또는 예비자 지위 종료다. */
-    public enum ReleaseEvent { ANNOUNCEMENT, DOC_SUBMIT_END, STATUS_END }
+    public enum ReleaseEvent { ANNOUNCEMENT, DOC_SUBMIT_END, STATUS_END, APPLICATION_RECORD_END }
 
     /** 화면 statusFlow와 달리 신청 시 서류와 당첨 먼저를 구분한다. UNKNOWN을 추측으로 보충하지 않는다. */
     public enum Procedure { DOCS_FIRST, DOCS_AT_APPLY, WIN_FIRST, UNKNOWN }
@@ -55,12 +55,16 @@ public final class MultipleApplicationRule {
         List<String> evidenceClauseIds,
         @Nullable String counterpartNoticeId,
         @Nullable String counterpartNoticeName,
-        @Nullable ApplicationStatus counterpartStatus) {
+        @Nullable ApplicationStatus counterpartStatus,
+        @Nullable String recordNoticeId,
+        @Nullable String recordNoticeName,
+        @Nullable ApplicationStatus recordStatus,
+        @Nullable LocalDate recordNoticeDate) {
         public Guidance(String restrictionCode, Label label, Wording wording, ReleaseEvent releaseEvent,
             @Nullable LocalDate releaseDate, boolean regionCheckRequired, String sourceNoticeId,
             String sourceNoticeName, List<String> evidenceClauseIds) {
             this(restrictionCode, label, wording, releaseEvent, releaseDate, regionCheckRequired, sourceNoticeId,
-                sourceNoticeName, evidenceClauseIds, null, null, null);
+                sourceNoticeName, evidenceClauseIds, null, null, null, null, null, null, null);
         }
 
         public Guidance(String restrictionCode, Label label, Wording wording, ReleaseEvent releaseEvent,
@@ -68,7 +72,27 @@ public final class MultipleApplicationRule {
             String sourceNoticeName, List<String> evidenceClauseIds, @Nullable String counterpartNoticeId,
             @Nullable String counterpartNoticeName) {
             this(restrictionCode, label, wording, releaseEvent, releaseDate, regionCheckRequired, sourceNoticeId,
-                sourceNoticeName, evidenceClauseIds, counterpartNoticeId, counterpartNoticeName, null);
+                sourceNoticeName, evidenceClauseIds, counterpartNoticeId, counterpartNoticeName, null,
+                null, null, null, null);
+        }
+
+        public Guidance(String restrictionCode, Label label, Wording wording, ReleaseEvent releaseEvent,
+            @Nullable LocalDate releaseDate, boolean regionCheckRequired, String sourceNoticeId,
+            String sourceNoticeName, List<String> evidenceClauseIds, @Nullable String recordNoticeId,
+            @Nullable String recordNoticeName, @Nullable ApplicationStatus recordStatus,
+            @Nullable LocalDate recordNoticeDate) {
+            this(restrictionCode, label, wording, releaseEvent, releaseDate, regionCheckRequired, sourceNoticeId,
+                sourceNoticeName, evidenceClauseIds, null, null, null, recordNoticeId, recordNoticeName,
+                recordStatus, recordNoticeDate);
+        }
+
+        public Guidance(String restrictionCode, Label label, Wording wording, ReleaseEvent releaseEvent,
+            @Nullable LocalDate releaseDate, boolean regionCheckRequired, String sourceNoticeId,
+            String sourceNoticeName, List<String> evidenceClauseIds, @Nullable String counterpartNoticeId,
+            @Nullable String counterpartNoticeName, @Nullable ApplicationStatus counterpartStatus) {
+            this(restrictionCode, label, wording, releaseEvent, releaseDate, regionCheckRequired, sourceNoticeId,
+                sourceNoticeName, evidenceClauseIds, counterpartNoticeId, counterpartNoticeName,
+                counterpartStatus, null, null, null, null);
         }
     }
 

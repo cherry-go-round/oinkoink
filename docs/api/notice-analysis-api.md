@@ -5239,6 +5239,9 @@ A14와 분리한 호출이다. 대조가 실패해도 공고 상세 상단·하�
 | `sameTypeNames` | `BE` | 비교 범위의 공급유형 표시명. 카드의 범위 줄에 쓰고 02에는 표시하지 않는다. 표시명을 못 찾는 유형이 있으면 범위를 줄여 보이지 않도록 `[]`이고 범위 줄을 숨긴다 |
 | `counterpartNoticeId` · `counterpartNoticeName` | `DB·BE` | `RESERVE_REPLACED`·`MOVE_IN_CLEAR` 안내(B1·B15)에서 상대 공고의 ID·짧은 이름. `MOVE_IN_CLEAR`에서는 당첨·계약 완료 기록의 공고다. 그 밖의 안내는 `null`이다(-312·-380) |
 | `counterpartStatus` | `DB` | `MOVE_IN_CLEAR` 안내(B1·B15)에서 상대 기록의 신청 상태. `SELECTED`(당첨) · `CONTRACTED`(계약 완료). 그 밖의 안내는 `null`이다(-380) |
+| `recordNoticeId` · `recordNoticeName` | `DB·BE` | `SAME_NOTICE_DATE` 안내에서 실제 신청 기록의 공고. `sourceNoticeId`가 근거 조항 공고이므로 두 공고를 구분할 때 사용한다. 그 밖의 안내는 `null`이다(-311) |
+| `recordStatus` | `DB` | `SAME_NOTICE_DATE` 안내에서 실제 신청 기록의 상태. 그 밖의 안내는 `null`이다(-311) |
+| `recordNoticeDate` | `DB` | `SAME_NOTICE_DATE` 비교에 사용한 확정 공고일. 미확인 날짜는 안내하지 않으며 그 밖의 안내는 `null`이다(-311) |
 
 ### 중복신청 안내의 문형 코드
 
@@ -5256,6 +5259,7 @@ BE는 어떤 문형인지까지 판단하고 문장은 FE가 화면 문맥에 �
 | `RESERVE_ONE_OF_TWO` | 같은 유형의 예비 두 건 중 어느 쪽이 먼저인지 알 수 없다(날짜가 모두 같거나 비교 날짜가 불확실). 양쪽 카드에 나오며 상태 확인을 요청한다. B1·B15에만 나온다(-312) | (예) 「{counterpartNoticeName}」와 둘 중 한 곳만 예비 지위가 남을 수 있어요 · 상태 확인 |
 | `MOVE_IN_WILL_CLEAR` | 건설형 4종 중 다른 공고(`counterpartNoticeName`)에 당첨했거나 계약했다(`counterpartStatus`). 입주하면 이 예비 카드의 대기명부에서 빠진다. 입주나 지위 소멸을 확정하지 않으며 상태 확인을 요청한다. B1·B15에만 나온다(-380) | (예) 「{counterpartNoticeName}」에 입주하면 이 공고의 대기명부에서 빠져요 · 상태 확인 |
 | `MOVE_IN_MAY_CLEAR` | 위와 같으나 근거 조항에 원문 충돌이 있어 단정하지 않는다. B1·B15에만 나온다(-380) | (예) 「{counterpartNoticeName}」에 입주하면 이 공고의 대기명부에서 빠질 수 있어요 · 상태 확인 |
+| `RESTRICTED` · `MAY_BE_RESTRICTED` · `STATUS_UNKNOWN` | `SAME_NOTICE_DATE`에서 각각 제한·가능성·상태 미확인을 나타낸다. `releaseEvent`는 `APPLICATION_RECORD_END`다(-311) | 같은 상품·같은 확정 공고일 공고의 신청 기록과 현재 공고를 함께 표시한다 |
 
 `regionCheckRequired`가 `true`면 「적용 지역을 확인해 주세요」를 덧붙인다. 위 예는 188 구현 때의 02 문장이고 최종 카피는 화면 작업에서 정한다.
 
