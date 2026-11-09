@@ -440,6 +440,25 @@ def test_second_correction_in_one_batch_follows_the_first(fake_store, monkeypatc
     ]
 
 
+def test_latest_correction_becomes_current_version(fake_store, monkeypatch) -> None:
+    """목록에 새 정정이 먼저 있어도 오래된 정정부터 저장해 가장 늦은 정정이 현재 버전이다(549)."""
+    fake_store.saved_notices.append(SAVED_ORIGINAL)
+    sources = _record_sources(monkeypatch)
+    first = replace(CORRECTION, posted_on=date(2026, 10, 28))
+    latest = replace(
+        _listed("2015122300020950", f"[정정공고][정정공고]{ORIGINAL_TITLE}"),
+        posted_on=date(2026, 11, 3),
+    )
+    details = {n.source_notice_id: JEJU_ATTACHMENTS[:2] for n in (first, latest)}
+    _run(FakeLHCollector([latest, first], details))
+
+    assert [(s.source_post_key, s.notice_version_id) for s in sources] == [
+        (f"LH:{CORRECTION_ID}", f"NV-LH-{ORIGINAL_ID}-2"),
+        (f"LH:{latest.source_notice_id}", f"NV-LH-{ORIGINAL_ID}-3"),
+    ]
+    assert fake_store.post_statuses[-1] == (f"NV-LH-{ORIGINAL_ID}-2", PostStatus.SUPERSEDED)
+
+
 def test_correction_without_saved_original_is_a_new_notice(fake_store, monkeypatch) -> None:
     other = replace(SAVED_ORIGINAL, product_key="LH|PURCHASE|청년매입임대")  # 상품이 다르다
     fake_store.saved_notices.append(other)

@@ -1,4 +1,4 @@
-"""배치 후보 처리 순서(518): 접수 끝난 글 맨 뒤, 정정 글 앞, 나머지 게시일 최신순."""
+"""배치 후보 처리 순서(518·549): 접수 끝난 글 맨 뒤, 정정 글 앞(오래된 순), 나머지 마감일 순."""
 
 from datetime import date
 
@@ -64,3 +64,26 @@ def test_closed_posts_go_last_even_if_corrections() -> None:
         _listed("closes-today", posted_on=date(2026, 10, 30), closes_on=TODAY),
     ]
     assert _ids(listings) == ["closes-today", "open-old", "closed-fix", "closed-state"]
+
+
+def test_corrections_of_one_notice_go_oldest_first() -> None:
+    """가장 늦은 정정이 마지막에 저장되어 현재 버전이 된다(549)."""
+    title = "광주두암2 영구임대주택 예비입주자 모집공고"
+    listings = [
+        _listed("new", posted_on=date(2026, 11, 6)),
+        _listed("fix-2", f"[정정공고][정정공고]{title}", posted_on=date(2026, 11, 3)),
+        _listed("fix-1", f"[정정공고]{title}", posted_on=date(2026, 10, 28)),
+        _listed("fix-no-date", f"[정정공고]{title}", posted_on=None),
+    ]
+    assert _ids(listings) == ["fix-1", "fix-2", "fix-no-date", "new"]
+
+
+def test_open_posts_by_deadline_then_newest() -> None:
+    """마감일 이른 순, 마감일이 같으면 게시일 최신순, 마감일 없는 글은 뒤(549)."""
+    listings = [
+        _listed("late", posted_on=date(2026, 11, 5), closes_on=date(2026, 11, 20)),
+        _listed("soon-old", posted_on=date(2026, 10, 27), closes_on=date(2026, 11, 11)),
+        _listed("no-deadline", posted_on=date(2026, 11, 7)),
+        _listed("soon-new", posted_on=date(2026, 10, 29), closes_on=date(2026, 11, 11)),
+    ]
+    assert _ids(listings) == ["soon-new", "soon-old", "late", "no-deadline"]
