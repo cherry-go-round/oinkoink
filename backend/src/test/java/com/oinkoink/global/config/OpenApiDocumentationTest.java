@@ -62,7 +62,10 @@ class OpenApiDocumentationTest {
         // + 상태 확인 건 목록·숨김(B18·B19 -313)
         // + 내 정보 단계 수정·저장 전 확인 2개(CHG -244)
         // + 서류 목록·발급 기준 2개(B20·B21 -187)
-        assertThat(paths.size()).isEqualTo(61);
+        // + 서류 준비 진행률(B22 -382)
+        assertThat(paths.size()).isEqualTo(62);
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-progress").path("get")
+            .path("summary").asString()).isEqualTo("서류 준비 진행률(B22)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}/documents").path("get").path("summary")
             .asString()).isEqualTo("서류 목록(B20)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}/documents/{requirementId}").path("get")
