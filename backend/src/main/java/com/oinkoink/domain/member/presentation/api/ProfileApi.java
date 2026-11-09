@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import com.oinkoink.domain.member.application.dto.response.ProfileChangePreviewResponse;
 import com.oinkoink.domain.member.application.dto.response.ProfileResponse;
 import com.oinkoink.domain.member.presentation.dto.OnboardingStepRequest;
+import com.oinkoink.domain.member.presentation.dto.ProfileEditRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -50,15 +51,17 @@ public interface ProfileApi {
 
     @PutMapping("/api/members/me/profile/steps/{step}")
     @Operation(summary = "내 정보 단계 수정(CHG)",
-        description = "11 내 정보에서 한 단계(1~8)의 답을 고쳐 저장하고 저장 후 프로필을 돌려준다. 요청 모양·검증은 온보딩 "
-            + "단계 저장(U1)과 같다. 금액·날짜는 값이 실제로 바뀔 때만 입력일을 오늘로 바꾸고, 같은 값을 다시 보내면 "
-            + "입력일을 유지한다. 값이 실제로 바뀌면 회원 입력 버전이 한 번 오른다. 판정은 돌리지 않는다. "
-            + "없는 단계는 404 ONBOARDING_STEP_NOT_FOUND, 받을 수 없는 답은 400 PROFILE_ANSWER_INVALID, "
-            + "넘어갈 수 없는 질문의 UNKNOWN은 400 PROFILE_ANSWER_NOT_SKIPPABLE입니다.")
+        description = "11 내 정보에서 한 단계(1~8)의 답을 고쳐 저장하고 저장 후 프로필을 돌려준다. answers·children은 "
+            + "온보딩 단계 저장(U1)과 같고, additionalAnswers로 그 영역에서 고친 본인 추가 질문 칸(프로필에 저장하는 칸)을 "
+            + "함께 보낸다. 추가 질문 칸은 A23과 같이 검사하고 뒤 칸 상태를 다시 계산하며, 고친 칸은 「공고에서 답함」 "
+            + "출처에서 빠진다. 금액·날짜는 값이 실제로 바뀔 때만 입력일을 오늘로 바꾼다. 값이 실제로 바뀌면 회원 입력 "
+            + "버전이 한 번 오른다. 판정은 돌리지 않는다. 없는 단계는 404 ONBOARDING_STEP_NOT_FOUND, 받을 수 없는 답·"
+            + "고칠 수 없는 칸은 400 PROFILE_ANSWER_INVALID, 모름을 받지 않는 질문의 UNKNOWN은 400 "
+            + "PROFILE_ANSWER_NOT_SKIPPABLE입니다.")
     ApiResponse<ProfileResponse> saveProfileStep(
         @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
         @Parameter(description = "단계(1 기본 정보 ~ 8 청약)") @PathVariable int step,
-        @Valid @RequestBody OnboardingStepRequest request);
+        @Valid @RequestBody ProfileEditRequest request);
 
     @PostMapping("/api/members/me/profile/steps/{step}/change-preview")
     @Operation(summary = "저장 전 확인(CHG)",

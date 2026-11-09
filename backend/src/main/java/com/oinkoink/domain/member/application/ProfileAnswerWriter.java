@@ -144,6 +144,40 @@ public class ProfileAnswerWriter {
         return !updates.isEmpty();
     }
 
+    /**
+     * 내 정보에서 고친 본인 추가 질문 칸을 저장한다(11 내 정보, CHG). 칸·값 검사는 부르는 쪽이 끝냈다고 본다.
+     *
+     * <p>A23과 같이 뒤 칸 상태를 다시 계산하고 금액 입력일을 정한다. 다른 점: 바뀐 칸은 「공고에서 답함」이 아니게 되어
+     * 출처 키에서 뺀다. 입력 버전은 올리지 않는다. 온보딩 칸과 함께 저장하는 부르는 쪽이 요청 하나에 한 번 올린다.
+     *
+     * @param answers 칸별 답(본인 추가 질문 칸만)
+     * @return 값이나 상태가 바뀐 칸이 있으면 true
+     */
+    @Transactional
+    public boolean updateSelfAnswers(long memberId, Map<String, ProfileAnswer> answers) {
+        if (answers.isEmpty()) {
+            return false;
+        }
+        LocalDate today = LocalDate.now(clock);
+        Map<String, ProfileAnswer> scope = findSelfAnswers(memberId);
+        Map<String, ProfileAnswer> updates = new LinkedHashMap<>();
+        answers.forEach((key, answer) -> {
+            ProfileAnswer current = scope.getOrDefault(key, ProfileAnswer.notAnswered());
+            ProfileAnswer next = withAsOf(key, answer, current, today);
+            if (!next.equals(current)) {
+                updates.put(key, next);
+            }
+        });
+        if (updates.isEmpty()) {
+            return false;
+        }
+        scope.putAll(updates);
+        updates.putAll(FollowUpStates.recompute(questionCatalog, scope, updates.keySet(), this::isSelfQuestionColumn,
+            today));
+        saveSelf(memberId, updates, Set.of(), updates.keySet());
+        return true;
+    }
+
     // 표마다 그 표 칸만 저장한다. 답한 칸이 있는 표는 값이 그대로여도 출처 키를 넣으려고 저장한다
     private void saveSelf(long memberId, Map<String, ProfileAnswer> updates, Set<String> answeredKeys,
         Set<String> removedKeys) {

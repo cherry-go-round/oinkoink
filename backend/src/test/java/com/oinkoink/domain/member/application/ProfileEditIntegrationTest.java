@@ -26,8 +26,8 @@ import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
- * 내 정보 단계 수정·저장 전 확인(CHG -244)을 실제 DB·보안 필터로 확인한다. 수정은 온보딩 단계 저장과 같은 규칙을 쓰고,
- * 확인은 저장하지 않고 바뀔 항목과 영향 공고 수만 돌려준다.
+ * 내 정보 단계 수정·저장 전 확인(CHG -244)을 실제 DB·보안 필터로 확인한다. 수정은 온보딩 칸에 온보딩 단계 저장과 같은
+ * 규칙을 쓰고, 고친 추가 질문 칸도 함께 저장한다(-517). 확인은 저장하지 않고 바뀔 항목과 영향 공고 수만 돌려준다.
  */
 @SpringBootTest(properties = "management.server.port=0")
 @AutoConfigureMockMvc
@@ -123,6 +123,115 @@ class ProfileEditIntegrationTest {
             .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @DisplayName("단계 수정은 고친 추가 질문 칸도 저장하고, U3 additionalAnswers로 돌려주며, 입력 버전은 요청 하나에 한 번 오른다")
+    void savesAdditionalAnswersWithStep() throws Exception {
+        long start = inputVersion();
+
+        saveStep(2, """
+            {"answers": [{"key": "is_university_student", "state": "ANSWERED", "value": false}],
+             "additionalAnswers": [{"key": "is_artist", "state": "ANSWERED", "value": true},
+                                   {"key": "is_sme_worker", "state": "ANSWERED", "value": true},
+                                   {"key": "sme_employment_months", "state": "ANSWERED", "value": 24},
+                                   {"key": "is_coal_miner", "state": "UNKNOWN"}]}
+            """)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(additional("is_artist") + ".value").value(true))
+            .andExpect(jsonPath(additional("is_artist") + ".source").value("ONBOARDING"))
+            .andExpect(jsonPath(additional("sme_employment_months") + ".value").value(24))
+            .andExpect(jsonPath(additional("is_coal_miner") + ".state").value("UNKNOWN"))
+            .andExpect(jsonPath("$.data.noticeAnswers.length()").value(0));
+        assertThat(inputVersion()).as("온보딩 칸과 추가 질문 칸을 함께 저장해도 +1 한 번").isEqualTo(start + 1);
+
+        saveStep(2, """
+            {"answers": [],
+             "additionalAnswers": [{"key": "is_artist", "state": "ANSWERED", "value": true}]}
+            """).andExpect(status().isOk());
+        assertThat(inputVersion()).as("같은 값 다시 저장은 버전 유지").isEqualTo(start + 1);
+    }
+
+    @Test
+    @DisplayName("앞 질문을 아니요로 바꾸면 뒤 칸이 해당 없음이 되고, 칼럼 없는 앞 질문의 뒤 칸은 해당 없음으로 직접 비운다")
+    void clearsFollowUpFields() throws Exception {
+        saveStep(2, """
+            {"answers": [],
+             "additionalAnswers": [{"key": "is_sme_worker", "state": "ANSWERED", "value": true},
+                                   {"key": "sme_employment_months", "state": "ANSWERED", "value": 24}]}
+            """).andExpect(status().isOk());
+
+        saveStep(2, """
+            {"answers": [],
+             "additionalAnswers": [{"key": "is_sme_worker", "state": "ANSWERED", "value": false}]}
+            """)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(additional("sme_employment_months") + ".state").value("NOT_APPLICABLE"));
+
+        saveStep(5, """
+            {"answers": [],
+             "additionalAnswers": [{"key": "last_house_disposal_date", "state": "NOT_APPLICABLE"}]}
+            """)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(additional("last_house_disposal_date") + ".state").value("NOT_APPLICABLE"));
+    }
+
+    @Test
+    @DisplayName("공고에서 답한 칸을 내 정보에서 고치면 「공고에서 답함」 출처에서 빠진다")
+    void removesNoticeSourceWhenEditedInMyInfo() throws Exception {
+        saveStep(2, """
+            {"answers": [],
+             "additionalAnswers": [{"key": "is_artist", "state": "ANSWERED", "value": true}]}
+            """).andExpect(status().isOk());
+        jdbcClient.sql("""
+                update housing.member_profile_checklist set notice_answered_keys = '{is_artist}'
+                where member_id = :id
+                """)
+            .param("id", memberId).update();
+        mockMvc.perform(get("/api/members/me/profile").header(HttpHeaders.AUTHORIZATION, bearer()))
+            .andExpect(jsonPath(additional("is_artist") + ".source").value("NOTICE"))
+            .andExpect(jsonPath("$.data.noticeAnswers[0].key").value("is_artist"));
+
+        saveStep(2, """
+            {"answers": [],
+             "additionalAnswers": [{"key": "is_artist", "state": "ANSWERED", "value": false}]}
+            """)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(additional("is_artist") + ".source").value("ONBOARDING"))
+            .andExpect(jsonPath("$.data.noticeAnswers.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("추가 질문 칸이 아니거나 받을 수 없는 답이면 거부하고 아무것도 저장하지 않는다")
+    void rejectsInvalidAdditionalAnswers() throws Exception {
+        long start = inputVersion();
+
+        saveStep(1, """
+            {"answers": [], "additionalAnswers": [{"key": "birth_date", "state": "ANSWERED", "value": "1999-01-01"}]}
+            """)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("PROFILE_ANSWER_INVALID"));
+        saveStep(2, """
+            {"answers": [], "additionalAnswers": [{"key": "is_artist", "state": "NOT_APPLICABLE"}]}
+            """)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("PROFILE_ANSWER_INVALID"));
+        saveStep(2, """
+            {"answers": [], "additionalAnswers": [{"key": "is_artist", "state": "ANSWERED", "value": "yes"}]}
+            """)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("PROFILE_ANSWER_INVALID"));
+        saveStep(7, """
+            {"answers": [], "additionalAnswers": [{"key": "minor_head_exception_type", "state": "UNKNOWN"}]}
+            """)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("PROFILE_ANSWER_NOT_SKIPPABLE"));
+        saveStep(3, """
+            {"answers": [{"key": "is_married_or_engaged", "state": "ANSWERED", "value": false}],
+             "additionalAnswers": [{"key": "no_such_key", "state": "ANSWERED", "value": true}]}
+            """).andExpect(status().isBadRequest());
+
+        assertThat(inputVersion()).as("거부한 요청은 온보딩 칸도 저장하지 않는다").isEqualTo(start);
+    }
+
     private ResultActions saveStep(int step, String body) throws Exception {
         return mockMvc.perform(put("/api/members/me/profile/steps/" + step)
             .header(HttpHeaders.AUTHORIZATION, bearer())
@@ -139,6 +248,10 @@ class ProfileEditIntegrationTest {
 
     private static String item(int step, String key) {
         return "$.data.categories[" + (step - 1) + "].items[?(@.key == '" + key + "')]";
+    }
+
+    private static String additional(String key) {
+        return "$.data.additionalAnswers[?(@.key == '" + key + "')]";
     }
 
     private static String change(String key) {
