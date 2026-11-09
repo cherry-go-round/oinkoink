@@ -65,7 +65,7 @@ import {
   getTrackSummary,
 } from '../labels';
 import type { MockAnalysisScenarioKey } from '../mocks';
-import { findVisibleSection, type SectionTops } from '../sectionScroll';
+import { findVisibleSection, getSectionTops, type SectionHeights } from '../sectionScroll';
 import type { LinkAction } from '../types';
 
 /** 탭으로 영역에 갔을 때 영역 시작과 위에 붙은 탭 사이 간격. */
@@ -74,6 +74,13 @@ const SECTION_SCROLL_GAP = spacing[16];
 const STICKY_BAR_ESTIMATED_HEIGHT = 52;
 /** 탭으로 이동할 때 목표 위치에 '도착했다'고 보는 오차(px). */
 const ARRIVAL_TOLERANCE = 2;
+/** 영역들을 감싼 칸(tabBody) 위 여백. 첫 영역(내 분석)의 시작 위치다. */
+const TAB_BODY_PADDING_TOP = spacing[24];
+/** 영역 사이 회색 띠 높이와 위아래 여백. */
+const SECTION_DIVIDER_HEIGHT = spacing[8];
+const SECTION_DIVIDER_MARGIN = spacing[32];
+/** 한 영역 끝에서 다음 영역 시작까지 거리. */
+const SECTION_GAP = SECTION_DIVIDER_HEIGHT + SECTION_DIVIDER_MARGIN * 2;
 
 /** 누른 탭과 그 영역으로 가는 스크롤 목표. arrivedY는 도착한 위치(도착 전 null). */
 interface PressedTab {
@@ -108,7 +115,8 @@ export function AnnouncementDetailScreen({
   const [visibleSection, setVisibleSection] = useState<DetailTabKey>('analysis');
   const [pressedTab, setPressedTab] = useState<PressedTab | null>(null);
   const activeTab = pressedTab?.tab ?? visibleSection;
-  const [sectionTops, setSectionTops] = useState<SectionTops>({});
+  const [sectionHeights, setSectionHeights] = useState<SectionHeights>({});
+  const sectionTops = getSectionTops(sectionHeights, TAB_BODY_PADDING_TOP, SECTION_GAP);
   const [scenario, setScenario] = useState<MockAnalysisScenarioKey>('ready');
   const detail = useAnnouncementDetail(noticeId, scenario, filterContext.applicantTypes);
   const { summary, analysis, selectedTrack } = detail;
@@ -205,11 +213,12 @@ export function AnnouncementDetailScreen({
     }
   }
 
-  // 영역 시작 위치는 영역들을 감싼 칸(tabBody) 기준이라 스크롤 안 위치로 바꿔 둔다.
+  // 영역 높이를 재 두고 시작 위치는 높이로 계산한다(tabBody 기준).
+  // 웹 onLayout은 크기가 바뀔 때만 불려 y를 저장하면 앞 영역이 바뀐 뒤 옛 위치가 남는다(S15P31A303-616).
   function handleSectionLayout(section: DetailTabKey, event: LayoutChangeEvent) {
-    const top = event.nativeEvent.layout.y;
-    setSectionTops((previous) =>
-      previous[section] === top ? previous : { ...previous, [section]: top },
+    const height = event.nativeEvent.layout.height;
+    setSectionHeights((previous) =>
+      previous[section] === height ? previous : { ...previous, [section]: height },
     );
   }
 
@@ -723,12 +732,12 @@ const styles = StyleSheet.create({
   },
   tabBody: {
     paddingHorizontal: spacing[20],
-    paddingTop: spacing[24],
+    paddingTop: TAB_BODY_PADDING_TOP,
   },
   // 영역 사이 8px 회색 띠. 좌우 여백까지 꽉 채운다.
   sectionDivider: {
-    height: spacing[8],
-    marginVertical: spacing[32],
+    height: SECTION_DIVIDER_HEIGHT,
+    marginVertical: SECTION_DIVIDER_MARGIN,
     marginHorizontal: -spacing[20],
     backgroundColor: colors.bgSubtle,
   },
