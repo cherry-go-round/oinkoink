@@ -104,6 +104,23 @@ class HousingApplicationStatusIntegrationTest {
     }
 
     @Test
+    void manualRecordAcceptsEveryProgressStatus() throws Exception {
+        String id = create(BASE_URL + "/manual", """
+            {"name": "직접 입력 공고", "status": "SUBMITTED"}
+            """);
+
+        putJson(BASE_URL + "/" + id + "/status", """
+            {"status": "HOUSING_SELECTED"}
+            """).andExpect(status().isOk());
+        assertThat(currentStatus(id)).as("절차가 없으면 물색형 상태도 받는다").isEqualTo("HOUSING_SELECTED");
+
+        putJson(BASE_URL + "/" + id + "/status", """
+            {"status": "DOCUMENT_TARGET"}
+            """).andExpect(status().isOk());
+        assertThat(currentStatus(id)).isEqualTo("DOCUMENT_TARGET");
+    }
+
+    @Test
     void closedWithReasonKeepsProgressStatusAndRaisesInputVersion() throws Exception {
         String id = create(BASE_URL, ACTIVE_LINKED);
         long before = inputVersion();
