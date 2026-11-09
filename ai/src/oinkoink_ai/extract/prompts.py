@@ -51,6 +51,9 @@ all 로 묶는다(R1이 같은 순위의 순위 부여 규칙을 OR로 잇는다
 세대원이 부모 소득 합산으로 탈락, LHH-13).
 613-v1: 데이터 지시. 달까지만 있는 일정은 TBD + source_text(원문 날짜 문구), 한 칸의 두 일정은 한 줄씩(SH 311962
 입주예정 「2027. 2월 ~ 3월」, 311965 「계약 및 입주 2027. 3. ~ 5.」가 일(日)이 없다고 unextracted 로 빠짐).
+542-v1: 갈래 정의에 덧붙은 말이 그 칸의 뜻이면 칼럼 없는 사실이 아님(「재직 중이지 않은 취업준비생」 =
+is_job_seeker), 대학 소재 지역 신청 제한은 갈래가 아니라 따로 금지(CANNOT_APPLY) 규칙, 「본인 또는 배우자 중 1인 청약저축」은
+any(본인, 배우자 칸)(청년전세 B03·정선 B12·SH B22가 통째로 UNSUPPORTED).
 """
 
 import json
@@ -76,7 +79,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "613-v1"
+PROMPT_VERSION = "542-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -127,6 +130,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   대안이 모두 컬럼으로 표현되면 condition_json 에 {"any": [...]} 로 묶고, 한 대안 안에서 모두 갖춰야 하는 요건은 그 안에서 all 로 묶습니다.
   예: "혼인 중인 자, 예비신혼부부, 한부모 중 하나" → 규칙 하나, 조건 {"any": [혼인 중, 예비신혼, 한부모]}.
   대안 중에 컬럼 목록에 아예 없는 사실이 끼어 있으면, 표현되는 대안만 조건으로 통과시키지 말고 규칙 하나를 method="UNSUPPORTED", certainty="NEEDS_REVIEW" 로 둡니다. condition_json 에는 표현되는 대안을 쓰고, 빠진 대안은 unextracted 에 적습니다.
+  갈래를 정의하는 문장에 덧붙은 말이 그 칸의 뜻에 이미 들어 있으면 컬럼 목록에 없는 사실로 보지 않습니다. 예: "직장에 재직 중이지 않은 취업준비생"은 is_job_seeker == true 하나로 씁니다(취업 준비 여부에 재직 중이 아님이 들어 있음).
+  갈래마다 신청할 수 있는 지역을 정한 단서(예: "대학생은 본인의 대학 소재 지역 및 연접 시·군으로만 신청 가능")는 자격 대안이 아닙니다. 대안 조건에 넣지 않고 그 갈래의 금지 규칙(다른 지역으로 신청하면 CANNOT_APPLY)으로 따로 두며, 맞는 칸이 없으면 그 규칙만 method="UNSUPPORTED" 입니다. 통과 조건(ELIGIBLE)으로 두지 않습니다. 그러면 다른 갈래 신청자까지 확인 필요가 됩니다.
   성년 요건의 미성년 예외만은 미등록으로 두지 않습니다. 조건식 {"any": [{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": 19, "unit": "years"}}, {"all": [is_household_head == true, has_children == true]}]} 와 certainty="CONFIRMED", topic_code="OTHER_ADULT" 로 쓰고, 형제자매 부양 등 표현 못 한 예외는 unextracted 에 적습니다.
 - 가점은 effect_kind="ADD_POINTS", 감점은 "SUBTRACT_POINTS" 이고 effect_value 는 점수입니다. 원문에 배점이 없으면 점수를 만들지 않습니다.
   배점 항목마다(가·나·다 단계마다) 규칙을 하나씩 만들고, 그 배점이 걸리는 순위가 원문에 있으면 scope_unit 으로 적습니다. stage 는 "SELECT" 입니다.
@@ -218,6 +223,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   시·도 이름을 시·군·구 칸의 목록에 넣지 않습니다. 원문이 "거주지 또는 소득근거지"이면 두 칸을 모두 any 로 묶습니다.
   배우자는 spouse_residence_sigungu·spouse_workplace_sigungu(시·군·구), spouse_residence_sido·spouse_workplace_sido(시·도) 입니다. 예비신혼부부의 예비배우자도 배우자 칸으로 쓰고, 대표신청자는 신청자 본인 칸입니다.
   예: "신청자 본인 또는 배우자(예비신혼부부는 대표신청자 또는 예비배우자)가 강원특별자치도 거주" → {"any": [residence_sido 에 "강원특별자치도", spouse_residence_sido 에 "강원특별자치도"]}.
+  "본인 또는 배우자 중 1인이 주택청약종합저축(청약저축 포함) 가입"은 {"any": [has_subscription_account == true, spouse_has_subscription_account == true]} 이고 method="ENGINE" 입니다. 배우자 칸은 묻지 않는 칸이라 엔진이 본인 칸이 참이면 통과, 거짓이면 확인 필요로 읽습니다. 원문이 본인만이라고 하는 경로(한부모가족 등)는 본인 칸만 씁니다.
   원문·서류로만 확인할 수 있어 사용자가 답할 수 없으면 method="UNSUPPORTED" 로 두고 condition_json 에는 표현할 수 있는 만큼 씁니다.
 - 수급자 조건은 원문 범위에 맞는 칸을 고릅니다. 생계·의료·주거급여는 is_basic_livelihood_recipient, 차상위는 is_near_poor, 지원대상 한부모는 is_single_parent_support_target, 세대 안 등록 장애인은 household_has_registered_disabled 입니다.
   is_basic_livelihood_recipient 를 원문보다 넓게 쓰지 않습니다. 원문이 교육급여를 함께 나열하면(예: "생계·의료·주거·교육급여 수급자") is_basic_livelihood_recipient 하나로 쓰지 않고 {"contains": {"user": "recipient_benefit_types"}, "any_of": [나열한 급여 코드 모두]} 로 씁니다. 목록 칸은 contains 로 씁니다: 주거급여만·교육급여는 recipient_benefit_types(HOUSING·EDUCATION), 부모의 수급·차상위·한부모는 parents_recipient_status(RECIPIENT·NEAR_POOR·SINGLE_PARENT), 부모의 급여 종류는 parents_recipient_benefit_types, 등록 장애는 registered_disabled_relations(본인은 SELF) 입니다.

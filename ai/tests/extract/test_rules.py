@@ -309,6 +309,19 @@ def test_condition_prompt_gates_job_seeker_branch() -> None:
     )
 
 
+def test_condition_prompt_keeps_defined_branches_and_spouse_subscription() -> None:
+    """542-v1: 정의 문장의 덧붙은 말, 신청 지역 단서, 본인 또는 배우자 청약저축."""
+    system = build_system_prompt()
+
+    assert '"직장에 재직 중이지 않은 취업준비생"은 is_job_seeker == true 하나로' in system
+    assert "신청할 수 있는 지역을 정한 단서" in system
+    assert "통과 조건(ELIGIBLE)으로 두지 않습니다" in system
+    assert (
+        '{"any": [has_subscription_account == true, spouse_has_subscription_account == true]}'
+        in system
+    )
+
+
 def test_condition_prompt_handles_rank_source_rest_rank_and_spouse() -> None:
     """501-v1: 참조 순위 표 금지, 「앞 순위에 해당하지 않는 자」, 예비배우자·배우자 시·도(정선)."""
     system = build_system_prompt()
