@@ -233,6 +233,8 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             .param("ruleRevision", ruleRevision)
             .query((rs, rowNum) -> {
                 JsonNode payload = readJson(rs.getString("payload_json"));
+                // 추출은 날짜를 쓴 일정의 원문을 ""로 둔다
+                String sourceText = text(payload, "source_text");
                 return new ScheduleItem(
                     rs.getString("source_schedule_item_id"),
                     rs.getString("event"),
@@ -243,7 +245,8 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                     rs.getObject("time_value", LocalTime.class),
                     rs.getObject("end_date_value", LocalDate.class),
                     rs.getObject("end_time_value", LocalTime.class),
-                    text(payload, "source_label", ""));
+                    text(payload, "source_label", ""),
+                    sourceText == null || sourceText.isBlank() ? null : sourceText);
             })
             .list();
     }

@@ -117,6 +117,9 @@ class NoticeDetailServiceTest {
         assertThat(contract.dateStatus()).isEqualTo("INDIVIDUAL_NOTICE");
         assertThat(contract.start()).isNull();
         assertThat(contract.sourceLabel()).isEqualTo("계약체결 개별 안내");
+        // 날짜 대신 적힌 원문은 날짜가 없는 일정에만 싣는다. 빈 문자열은 null이다(-613)
+        assertThat(contract.sourceText()).isEqualTo("개별 안내");
+        assertThat(apply.sourceText()).isNull();
 
         // SH는 방문 접수가 공고 끝(7번째)에 적혀 있다
         assertThat(service.getSchedule(SH, null).events()).extracting(Event::event)

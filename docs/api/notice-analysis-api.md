@@ -61,7 +61,7 @@ Notion 명세서의 A11~A13 공고 목록(NTC-01~03)과 A14~A16 공고 상세(NT
 
 ### 11/02 공고 상세 구현 (-299)
 
-A14~A17을 구현하며 정한 것을 각 섹션의 「BE 구현(-299)」에 적었다. 추출 계약에 칸이 없는 A16 `timeQualifier`·`sourceText`·`condition`은 늘 `null`이다.
+A14~A17을 구현하며 정한 것을 각 섹션의 「BE 구현(-299)」에 적었다. A16 `timeQualifier`·`condition`은 늘 `null`이다. `sourceText`는 TBD·개별 안내 일정에만 채운다(-613).
 
 ### 11/03 근거·파일 구현 (-301)
 
@@ -2658,13 +2658,14 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
 신청 상세(07-6)의 「전체 일정」도 이 API를 그대로 쓴다. 신청 기록용 일정 API는 따로 두지 않는다.
 
 - B3의 `noticeId`와 `track.trackId`로 부른다. `track`이 `null`이면 `trackId` 없이 부르고, 이벤트마다 오는 `trackId`로 신청 구분별 일정을 함께 보인다. `noticeId`가 `null`(직접 입력)이면 부르지 않는다
-- 날짜 상태 문구는 FE가 만든다. `FIXED`는 「MM.DD (D-n)」이고 D-n은 `asOf`로 계산한다(07-6에서는 접수 외 이벤트에도 붙인다). `TBD`는 「추후 공지」, `INDIVIDUAL_NOTICE`는 「개별 안내」이며 날짜를 만들지 않는다
+- 날짜 상태 문구는 FE가 만든다. `FIXED`는 「MM.DD (D-n)」이고 D-n은 `asOf`로 계산한다(07-6에서는 접수 외 이벤트에도 붙인다). `TBD`·`INDIVIDUAL_NOTICE`는 `sourceText`가 있으면 그것(「2027. 2월 ~ 3월 예정」), 없으면 「추후 공지」·「개별 안내」이며 날짜를 만들지 않는다
 - 정정되면 현재 버전의 일정만 오므로 옛 일정은 보이지 않는다. 공고가 취소(A14 `canceled: true`)면 07-6은 전체 일정을 부르지 않는다. B17도 이때 공고 행동·기한을 내리지 않는다(-254 달력과 같은 기준)
 
 ### BE 구현(-299)
 
 - 순서는 추출 `source_order`(공고 기재 순서)
-- `timeQualifier`·`sourceText`·`condition`: BE가 읽기 전까지 `null`이다. 추출 일정에 칸을 더했다(-411). `notice_schedule.payload_json`의 `time_qualifier`(`AFTER`·`BEFORE`)·`source_text`·`condition`이고, 원문에 없거나 -411 이전 차수인 행에는 키가 없거나 `null`이다
+- `sourceText`: `FIXED`가 아닌 일정에만 `notice_schedule.payload_json.source_text`를 넘긴다. 빈 문자열·`FIXED`면 `null`이다(-613). 추출은 달까지만 있는 일정(「2027. 2월 ~ 3월 예정」)을 `TBD`와 이 칸으로 낸다
+- `timeQualifier`·`condition`: BE가 읽기 전까지 `null`이다. 추출 일정에 칸을 더했다(-411). `notice_schedule.payload_json`의 `time_qualifier`(`AFTER`·`BEFORE`)·`source_text`·`condition`이고, 원문에 없거나 -411 이전 차수인 행에는 키가 없거나 `null`이다
 - `recruitGroup`: A15와 같은 규칙(모집 구분이 하나면 `null`)
 
 ---

@@ -29,7 +29,7 @@ final class NoticeDetailExamples {
         "recruitGroup":null,"dateStatus":"FIXED","start":{"date":"2026-10-14","time":"10:00"},
         "end":{"date":"2026-10-15","time":"16:00"},"timeQualifier":null,"sourceText":null,"condition":null},
         {"event":"CONTRACT","sourceLabel":"계약체결 개별 안내","trackId":null,"recruitGroup":null,
-        "dateStatus":"INDIVIDUAL_NOTICE","start":null,"end":null,"timeQualifier":null,"sourceText":null,
+        "dateStatus":"INDIVIDUAL_NOTICE","start":null,"end":null,"timeQualifier":null,"sourceText":"개별 안내",
         "condition":null}]}}
         """;
 

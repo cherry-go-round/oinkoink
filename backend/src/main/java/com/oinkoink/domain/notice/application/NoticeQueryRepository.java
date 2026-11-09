@@ -186,6 +186,7 @@ public interface NoticeQueryRepository {
      *
      * @param trackId 신청 구분 일정이면 그 id, 공고 공통이면 null
      * @param dateStatus FIXED·TBD·INDIVIDUAL_NOTICE
+     * @param sourceText 날짜 칸에 날짜 대신 적힌 원문(「2027. 2월 ~ 3월 예정」, 「개별 안내」). 없으면 null
      */
     record ScheduleItem(
         String scheduleItemId,
@@ -197,7 +198,34 @@ public interface NoticeQueryRepository {
         @Nullable LocalTime startTime,
         @Nullable LocalDate endDate,
         @Nullable LocalTime endTime,
-        String sourceLabel) {
+        String sourceLabel,
+        @Nullable String sourceText) {
+
+        /** 날짜 대신 적힌 원문이 없는 일정({@code sourceText}가 null). */
+        public ScheduleItem(
+            String scheduleItemId,
+            String event,
+            @Nullable String trackId,
+            @Nullable String recruitGroupId,
+            String dateStatus,
+            @Nullable LocalDate startDate,
+            @Nullable LocalTime startTime,
+            @Nullable LocalDate endDate,
+            @Nullable LocalTime endTime,
+            String sourceLabel) {
+            this(
+                scheduleItemId,
+                event,
+                trackId,
+                recruitGroupId,
+                dateStatus,
+                startDate,
+                startTime,
+                endDate,
+                endTime,
+                sourceLabel,
+                null);
+        }
     }
 
     /**

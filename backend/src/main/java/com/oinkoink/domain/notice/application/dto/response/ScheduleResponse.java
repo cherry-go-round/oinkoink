@@ -24,7 +24,8 @@ public record ScheduleResponse(OffsetDateTime asOf, String noticeId, List<Event>
      * @param start 확정(FIXED) 날짜만. 시각은 원문에 있을 때만
      * @param end 기간 일정의 끝. 하루짜리면 null
      * @param timeQualifier 추출 계약에 칸이 없어 늘 null(명세 A16 「BE 구현」)
-     * @param sourceText 추출 계약에 칸이 없어 늘 null. 원문 표기는 sourceLabel
+     * @param sourceText TBD·INDIVIDUAL_NOTICE 일정의 날짜 대신 적힌 원문(「2027. 2월 ~ 3월 예정」, 「개별 안내」).
+     *     FIXED이거나 원문이 없으면 null. 일정 이름의 원문 표기는 sourceLabel
      * @param condition 적용 조건 문장이 추출 계약에 없어 늘 null
      */
     public record Event(
