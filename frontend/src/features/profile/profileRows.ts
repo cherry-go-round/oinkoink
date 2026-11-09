@@ -46,6 +46,7 @@ import type {
 const UNKNOWN_LABEL = '모름';
 const NOT_ANSWERED_LABEL = '미입력';
 const NOT_APPLICABLE_LABEL = '해당 없음';
+const WELFARE_ROW_LABEL = '복지 자격';
 
 interface RowFormat<K extends QuestionId> {
   label: string;
@@ -122,7 +123,7 @@ const ROW_FORMATS: { [K in QuestionId]?: RowFormat<K> } = {
   hasCar: { label: '자동차', format: hasOrNot },
   carValue: { label: '자동차가액', format: formatManWon },
   welfareStatuses: {
-    label: '복지 자격',
+    label: WELFARE_ROW_LABEL,
     format: (statuses) =>
       statuses.length === 0
         ? NOT_APPLICABLE_LABEL
@@ -176,7 +177,10 @@ function listQuestionRows(
   }
   const answer = answers[question.id] as Answer<OnboardingValues[QuestionId]> | undefined;
   if (answer?.status === 'notApplicable') {
-    return [];
+    // 복지 자격은 「해당 없음」을 고르면 서버가 해당 없음 상태로 저장한다. 고른 답이라 줄을 보인다.
+    return question.id === 'welfareStatuses'
+      ? [createRow(question.id, WELFARE_ROW_LABEL, NOT_APPLICABLE_LABEL)]
+      : [];
   }
   if (question.id === 'subscription' && answer !== undefined) {
     return listSubscriptionRows(answer as Answer<OnboardingValues['subscription']>);
@@ -317,13 +321,16 @@ export function listStepGroups(
     : groups;
 }
 
-/** U3는 온보딩 칸의 공고 답을 양쪽에 주므로 온보딩 칸은 뺀다. */
+/**
+ * U3 additionalAnswers. 서버는 온보딩 칸을 넣지 않지만, 혹시 섞여 와도 온보딩 칸은 뺀다.
+ * 이 칸이 없는 서버(-517 배포 전)면 공고에서 답한 항목만 보인다.
+ */
 export function toAdditionalAnswers(profile: MyProfile): AdditionalAnswers {
   const onboardingKeys = new Set(
     profile.categories.flatMap((category) => category.items.map((item) => item.key)),
   );
   return Object.fromEntries(
-    profile.noticeAnswers
+    (profile.additionalAnswers ?? profile.noticeAnswers)
       .filter((item) => !onboardingKeys.has(item.key))
       .map((item) => [item.key, item]),
   );

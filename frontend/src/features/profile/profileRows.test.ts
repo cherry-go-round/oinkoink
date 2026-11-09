@@ -52,6 +52,12 @@ describe('내 정보 영역', () => {
     expect(rows['세대주 여부']).toBe('세대원');
   });
 
+  it('복지 자격 「해당 없음」은 서버의 해당 없음 상태로 와도 줄이 보인다', () => {
+    const welfare = sections[6].rows.find((row) => row.id === 'welfareStatuses');
+
+    expect(welfare).toMatchObject({ label: '복지 자격', value: '해당 없음', status: 'answered' });
+  });
+
   it('묻지 않은 후속 질문은 줄이 없다', () => {
     expect(sections[2].rows.map((row) => row.label)).toEqual(['결혼']);
   });
@@ -131,12 +137,22 @@ describe('추가 질문 묶음', () => {
     });
   });
 
-  it('온보딩 칸과 겹치는 공고 답은 한 번만 보인다', () => {
+  it('additionalAnswers가 없는 서버면 공고에서 답한 항목을 쓴다', () => {
+    const answers = toAdditionalAnswers({
+      ...getMockMyProfile(),
+      additionalAnswers: undefined,
+      noticeAnswers: [{ key: 'is_artist', state: 'ANSWERED', value: true }],
+    });
+
+    expect(Object.keys(answers)).toEqual(['is_artist']);
+  });
+
+  it('추가 질문 답에 온보딩 칸이 섞여 와도 온보딩 칸은 뺀다', () => {
     const profile = getMockMyProfile();
     const answers = toAdditionalAnswers({
       ...profile,
-      noticeAnswers: [
-        ...profile.noticeAnswers,
+      additionalAnswers: [
+        ...(profile.additionalAnswers ?? []),
         { key: 'birth_date', state: 'ANSWERED', value: '1998-03-15' },
       ],
     });

@@ -8,8 +8,13 @@ import type {
 
 /** U3 응답 중 내 정보가 쓰는 부분 */
 export interface MyProfile extends ProfileResponse {
-  /** 공고 추가 질문으로 저장한 항목 */
+  /** 공고 추가 질문으로 저장한 항목(「공고에서 답한 정보」) */
   noticeAnswers: ProfileItem[];
+  /**
+   * 본인 추가 질문 칸 중 미입력이 아닌 항목 전부(공고·내 정보에서 답한 것). 내 정보는 이 칸을 쓴다.
+   * -517 서버가 배포되기 전 서버는 이 칸을 주지 않는다.
+   */
+  additionalAnswers?: ProfileItem[];
 }
 
 /** 키별 추가 질문 답 */
@@ -22,7 +27,7 @@ export interface AdditionalAnswerInput {
   value?: unknown;
 }
 
-/** 영역 하나의 저장 요청. -244 계약이 나오기 전 mock 전용 가정이다. */
+/** 영역 하나의 저장 요청(PUT /members/me/profile/steps/{step}). 온보딩 칸은 U1과 같다. */
 export interface SaveProfileSectionRequest extends OnboardingStepRequest {
   additionalAnswers: AdditionalAnswerInput[];
 }
