@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: [S15P31A303-436](https://ssafy.atlassian.net/browse/S15P31A303-436)
-- 브랜치: `refactor/S15P31A303-436-judgment-package-rules` (`origin/develop` 6e496a29에서 분리)
+- 브랜치: `refactor/S15P31A303-436-judgment-package-rules` (`origin/develop` 6e496a29에서 분리, 커밋 뒤 afdc2113 위로 rebase)
 - 계획서: [docs/plan/backend/S15P31A303-436-judgment-package-rules.md](../../plan/backend/S15P31A303-436-judgment-package-rules.md)
 - 한 줄 요약: `judgment` 모듈의 예외·요청 DTO·`*Api`를 하위 패키지로 옮기고, `@ResponseStatus`를 없애고, 프로필 스냅샷을 서비스와 읽기 전용 조회로 나눴다. 검사의 적용 모듈 목록을 없애 다섯 모듈 전체에 규칙을 적용한다. OpenAPI 문서와 JSON 응답은 그대로다.
 
@@ -95,11 +95,12 @@ judgment/
 
 ## 4. 검증 결과
 
-모두 6e496a29 위의 작업 트리에서 실행했다.
+첫 행만 rebase 뒤(`origin/develop` afdc2113 위)에 실행했다. 나머지는 rebase 전 6e496a29 위의 작업 트리에서 실행했고 rebase 뒤에 다시 하지 않았다.
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `./gradlew build` | 성공(2분 22초). 테스트 126개 묶음 1,201건 중 실패·오류·건너뜀 0건. Checkstyle `main`·`test` 위반 0건 |
+| rebase 뒤 `./gradlew build` | 성공(2분 41초). 테스트 126개 묶음 1,205건 중 실패·오류·건너뜀 0건. Checkstyle `main`·`test` 위반 0건. `PackagePlacementRulesTest` 11건, `DependencyRulesTest` 5건, `OpenApiDocumentationTest` 3건이 여기에 들어 있다. 새로 머지된 S15P31A303-517의 `member` 코드도 목록 없는 규칙을 통과했다 |
+| rebase 전 `./gradlew build` | 성공(2분 22초). 테스트 126개 묶음 1,201건 중 실패·오류·건너뜀 0건. Checkstyle `main`·`test` 위반 0건 |
 | `PackagePlacementRulesTest`(목록 없이 다섯 모듈 전체) | 11건 통과. `judgment`를 넣고 돌렸을 때는 P3 10건, P6 2건, P7 5건, P8 391건, P9 1건으로 실패했다 |
 | 임시 위반 클래스 10개(`member`·`notice`·`preparation`·`housingapplication`·`judgment`에 하나씩, 예외·응답·요청·Api·조회 계약·`@Operation`·`@ResponseStatus` 등)를 넣고 같은 테스트 실행 | 11개 규칙 중 10개가 실패했다. 문서 애너테이션을 presentation 밖에서 쓰지 않는 규칙(P1)은 이번에 시험하지 않았다. 목록과 무관한 규칙이고 MR 1/5에서 확인했다. 임시 파일은 모두 지웠다 |
 | `DependencyRulesTest` | 5건 통과. 동결 목록을 `-PrefreezeArchRules`로 다시 적어도 변경이 없었다(`backend/config/archunit/` diff 없음) |
@@ -112,7 +113,7 @@ judgment/
 | 현행 문서에서 `MemberProfileSnapshotReader`·`infrastructure/profile` 검색 | 0건 |
 
 - 생략·실행 불가 항목과 이유: 없음.
-- 최신 기준 브랜치 반영 여부: 작업을 마친 뒤 `git fetch`로 확인하니 `origin/develop`이 분리한 6e496a29 그대로여서 rebase할 것이 없다. 커밋 뒤 한 번 더 확인하고, develop이 움직였으면 rebase한 뒤 `backend/` 내용이 달라졌을 때 빌드를 다시 실행한다.
+- 최신 기준 브랜치 반영 여부: **반영했다.** 커밋 네 개를 만든 뒤 `git fetch`로 확인하니 develop이 afdc2113(S15P31A303-517 머지)으로 움직여 있었고, 그 위로 충돌 없이 rebase했다. 517이 바꾼 파일은 `member` 10개이고 이번 변경과 겹치지 않는다. `backend/` 내용이 달라져 빌드를 다시 실행했다(첫 행). `/v3/api-docs` 비교와 옮긴 파일 대조는 다시 하지 않았다. 517은 `member`의 프로필 편집 API를 더했으므로 문서 비교는 rebase 전 결과다.
 
 ## 5. 남은 것·위험
 
@@ -134,4 +135,4 @@ judgment/
   - `*Query`·`*Reader` 이름을 막는 검사는 없다. 새로 그런 이름이 들어와도 테스트가 잡지 못한다. `judgment`에는 `JudgmentTargetReader`가 남아 있고 S15P31A303-434에서 통합한다.
   - `Card` 이름은 `housingapplication`의 `ApplicationCardParts`, `notice`의 `NoticeCardResponse`·`NoticeListResponse.Card`에 남아 있다. 후속으로 둔다.
   - ADR 0014의 "모듈별 적용은 S15P31A303-436의 MR에서 순서대로 한다"는 결정 당시의 계획이라 고치지 않았다.
-- 전달 상태: 커밋하지 않았다. 커밋·push·MR 모두 승인이 필요하다.
+- 전달 상태: 커밋 네 개를 만들고 rebase했다. push와 MR은 하지 않았고 승인이 필요하다. 머지는 사람이 한다.
