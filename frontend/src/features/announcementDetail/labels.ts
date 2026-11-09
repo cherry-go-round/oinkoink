@@ -817,6 +817,11 @@ export function isScheduleEventCode(value: string): value is ScheduleEventCode {
   return Object.prototype.hasOwnProperty.call(SCHEDULE_EVENT_NAMES, value);
 }
 
+/** 일정 코드의 이름. 기타(`OTHER`)나 모르는 코드면 원문 표기를 쓴다(A16·A21 공통). */
+export function getScheduleEventCodeName(code: string, sourceLabel: string): string {
+  return (isScheduleEventCode(code) ? SCHEDULE_EVENT_NAMES[code] : null) ?? sourceLabel;
+}
+
 /**
  * 일정 단계 이름. 코드로 FE가 붙이고, 기타(`OTHER`)나 모르는 코드면 원문 표기를 쓴다(A16).
  * 모집 구분이 있으면 앞에 붙인다. 예: '재공급 · 접수'
