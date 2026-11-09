@@ -603,3 +603,48 @@ def test_basic_documents_table_makes_doc_bundle(make_clause, make_document) -> N
     clauses = [make_clause("C-aaaaaaaa-0001", text, ["8. 제출서류 안내", "■ 기본서류"])]
 
     assert "DOC-B01" in {b.bundle_id for b in build_bundles(make_document(clauses))}
+
+
+def test_recruit_overview_sections_are_data_targets(make_clause, make_document) -> None:
+    """596 SH 311962: 일정·공급호수·임대가격이 「1. 모집개요」에 있다. 「법인사업자 신청 불가」
+    때문에 조건 묶음이 되어 일정 줄이 발췌에서 빠졌고, 공급·임대가격 묶음은 안내로 건너뛰었다."""
+    chapter = "1. 모집개요"
+    location = "■ 위 치 : 서울시 구로구 경인로 70(오류동 360)"
+    schedule = (
+        "■ 공고기간 : 2026. 10. 28. ~ 2026. 11. 12. (16일간)\n"
+        "■ 신청기간 : 2026. 10. 28. ~ 2026. 11. 12. (16일간)\n"
+        "■ 당첨자발표 : 2027. 1. 26.(화)."
+    )
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "구로구 도전숙 입주자 추가 모집 공고", []),
+        make_clause("C-aaaaaaaa-0002", chapter, [chapter]),
+        make_clause("C-aaaaaaaa-0003", schedule, [chapter]),
+        make_clause("C-aaaaaaaa-0004", "■ 대 상 : 청년창업인 " + _FILLER, [chapter]),
+        make_clause("C-aaaaaaaa-0005", "※ 개인사업자만 가능(법인사업자 신청 불가)", [chapter]),
+        make_clause("C-aaaaaaaa-0006", location + "\n■ 공급호수 : 총 12세대", [chapter, location]),
+        make_clause(
+            "C-aaaaaaaa-0007", "| 호수 | 보증금 | 월임대료 |\n" + _FILLER, [chapter, location]
+        ),
+    ]
+    head, supply = build_bundles(make_document(clauses))[:2]
+
+    for bundle in (head, supply):
+        assert (bundle.clause_kind, bundle.kind_basis) == (ClauseKind.DATA, "TITLE_WORDS")
+        assert bundle.is_extract_target
+    assert head.clause_ids[0] == "C-aaaaaaaa-0001"  # 짧은 공고 머리는 모집개요 묶음에 붙는다
+    assert schedule in head.text  # 발췌하지 않는다
+    assert supply.clause_ids == ["C-aaaaaaaa-0006", "C-aaaaaaaa-0007"]
+
+
+def test_spaced_recruit_overview_is_data_target(make_clause, make_document) -> None:
+    """596 SH 311965: 「1 . 모 집 개 요」 흐름도 표에 신청·발표 일정이 있다."""
+    chapter = "1 . 모 집 개 요"
+    flow = "| 입주자 모집 공고 | 신청 · 접수 2026. 11. 2.( 월 ) ~ 11. 12.( 목 ) |\n" + _FILLER
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", chapter, [chapter]),
+        make_clause("C-aaaaaaaa-0002", flow, [chapter]),
+        make_clause("C-aaaaaaaa-0003", "위치도 " + _FILLER, [chapter, "● 신혼부부 2 차"]),
+    ]
+    bundles = [b for b in build_bundles(make_document(clauses)) if b.bundle_id.startswith("B")]
+
+    assert [(b.clause_kind, b.is_extract_target) for b in bundles] == [(ClauseKind.DATA, True)] * 2
