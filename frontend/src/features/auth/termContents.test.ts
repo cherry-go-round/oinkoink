@@ -1,4 +1,4 @@
-import { formatTermEffectiveDate, TERM_CONTENTS, TERM_EFFECTIVE_DATE } from './termContents';
+import { formatTermEffectiveDate, TERM_CONTENTS, TERM_EFFECTIVE_DATES } from './termContents';
 import type { TermContent } from './termContents';
 import { TERMS } from './terms';
 
@@ -46,7 +46,18 @@ describe('약관 본문', () => {
   });
 
   test('시행일은 BE TermType 버전과 같고 「연 월 일」로 보인다', () => {
-    expect(TERM_EFFECTIVE_DATE).toBe('2026-11-01');
-    expect(formatTermEffectiveDate(TERM_EFFECTIVE_DATE)).toBe('2026년 11월 1일');
+    expect(TERM_EFFECTIVE_DATES).toEqual({
+      service: '2026-11-01',
+      privacy: '2026-11-10',
+      sensitive: '2026-11-01',
+    });
+    expect(formatTermEffectiveDate(TERM_EFFECTIVE_DATES.privacy)).toBe('2026년 11월 10일');
+  });
+
+  test('개인정보 수집·이용에 출퇴근 장소와 TMAP 처리 위탁이 있다', () => {
+    const text = getTermText(TERM_CONTENTS.privacy);
+    expect(text).toContain('출퇴근 장소(선택)');
+    expect(text).toContain('티맵모빌리티 주식회사');
+    expect(text).toContain('좌표만 보내고');
   });
 });

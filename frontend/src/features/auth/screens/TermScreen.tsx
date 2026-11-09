@@ -9,7 +9,7 @@ import { textStyles } from '@/theme/typography';
 
 import {
   formatTermEffectiveDate,
-  TERM_EFFECTIVE_DATE,
+  TERM_EFFECTIVE_DATES,
   type TermBlock,
   type TermContent,
 } from '../termContents';
@@ -49,7 +49,7 @@ export function TermScreen({ term, content }: TermScreenProps) {
           <TermBlockView key={index} block={block} />
         ))}
         <Text style={styles.effectiveDate}>
-          {`시행일 ${formatTermEffectiveDate(TERM_EFFECTIVE_DATE)}`}
+          {`시행일 ${formatTermEffectiveDate(TERM_EFFECTIVE_DATES[term.id])}`}
         </Text>
       </ScrollView>
     </SafeAreaView>

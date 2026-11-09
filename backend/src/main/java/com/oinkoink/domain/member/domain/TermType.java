@@ -14,7 +14,7 @@ import java.util.Optional;
 public enum TermType {
 
     SERVICE("service", "서비스 이용약관", true, "2026-11-01"),
-    PRIVACY("privacy", "개인정보 수집·이용", true, "2026-11-01"),
+    PRIVACY("privacy", "개인정보 수집·이용", true, "2026-11-10"),
     SENSITIVE("sensitive", "민감정보 수집·이용", true, "2026-11-01");
 
     private final String id;
