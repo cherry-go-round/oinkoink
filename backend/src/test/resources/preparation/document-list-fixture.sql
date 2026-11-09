@@ -26,6 +26,7 @@ from housing.notice_schedule s where s.notice_version_id = 900001 and s.rule_rev
 -- 서류 요건. 심사(REVIEW) 6건 + 계약(CONTRACT) 1건
 -- 01 세대원별·MyMy 가능·공고일 이후 / 02 기준 미기재 / 03 공통·게시 양식 / 04 판정상 불필요 / 05 MyMy만·직접 확인
 -- 06 다른 신청 구분 / 07 계약 단계
+-- 양식(form_ref): 03 공고문 PDF 12쪽 / 05 별도 첨부(QnA 문서를 양식 자리에 씀) / 02 다른 공고 버전(900002)의 문서
 insert into housing.document_requirement
     (notice_version_id, rule_revision, natural_key, apply_track_id, name, stage, payload_json,
      source_doc_requirement_id)
@@ -38,17 +39,18 @@ values
        "evidence_clause_ids":["C-M08-12"],"method":"ENGINE","validation_status":"PASSED"}', 'DR-M08-01'),
     (900001, 1, 'family_relation_certificate|REVIEW', 990001, 'family_relation_certificate', 'REVIEW',
      '{"source_label":"가족관계증명서(상세)","acquire_types":["EXTERNAL_ISSUE","MYMY"],"lead_time_days":3,
-       "method":"ENGINE","validation_status":"PASSED"}', 'DR-M08-02'),
+       "form_ref":{"document_id":"DOC-c8036b71c670131f","page_from":3,"page_to":null},"method":"ENGINE","validation_status":"PASSED"}', 'DR-M08-02'),
     (900001, 1, 'privacy_consent_form|REVIEW', null, 'privacy_consent_form', 'REVIEW',
      '{"source_label":"개인정보 수집·이용 동의서","acquire_types":["POST_FORM","ONLINE_SIGN"],
-       "reason_text":"모든 신청자가 제출","method":"ENGINE","validation_status":"PASSED"}', 'DR-M08-03'),
+       "reason_text":"모든 신청자가 제출",
+       "form_ref":{"document_id":"DOC-b40127b8ea0f0d07","page_from":12,"page_to":null},"method":"ENGINE","validation_status":"PASSED"}', 'DR-M08-03'),
     (900001, 1, 'subscription_account_rank_certificate|REVIEW', 990001, 'subscription_account_rank_certificate',
      'REVIEW', '{"source_label":"청약통장 순위확인서","acquire_types":["EXTERNAL_ISSUE"],"method":"ENGINE",
        "validation_status":"PASSED"}', 'DR-M08-04'),
     (900001, 1, 'disability_certificate|REVIEW', 990001, 'disability_certificate', 'REVIEW',
      '{"source_label":"장애인증명서","acquire_types":["MYMY"],"method":"SELF_CHECK",
        "self_check_question":"장애인으로 등록되어 있습니까?","disqualify_notes":"허위 제출 시 당첨 취소",
-       "validation_status":"PASSED"}', 'DR-M08-05'),
+       "form_ref":{"document_id":"DOC-52279bd57fac9b00","page_from":null,"page_to":null},"validation_status":"PASSED"}', 'DR-M08-05'),
     (900001, 1, 'other_track_document|REVIEW', 990902, 'other_track_document', 'REVIEW',
      '{"source_label":"다른 신청 구분 서류","acquire_types":["SELF"],"method":"ENGINE","validation_status":"PASSED"}',
      'DR-M08-06'),

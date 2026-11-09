@@ -39,7 +39,9 @@ final class DocumentListExamples {
         "issuedFrom":"2026-10-02","text":"2026.10.02 이후 발급분","missing":false},
         "onlineIssue":"정부24에서 발급 가능","fillRules":null,"submitMethods":"LH청약플러스 온라인 제출",
         "issueNotes":"주민등록번호 뒷자리 포함 발급","leadTimeNote":null,"disqualifyNotes":null,
-        "evidenceClauseIds":["C-M08-12"]}}
+        "evidenceClauseIds":["C-M08-12"],"formFile":{"fileId":"DOC-b40127b8ea0f0d07","kind":"NOTICE","format":"PDF",
+        "categoryLabel":"공고문(PDF)","fileName":"청년매입임대주택_공고문.pdf","openAction":"PDF_VIEWER",
+        "sourceUrl":"https://apply.lh.or.kr/notice/1","originalFile":null,"pageFrom":12}}}
         """;
 
     static final String UNAUTHORIZED = """

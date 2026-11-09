@@ -91,7 +91,8 @@ public interface DocumentListApi {
     @Operation(
         summary = "서류 발급 기준(B21)",
         description = "서류 하나의 발급처·발급 기준·온라인 발급·작성 요령·제출 방법·유의사항을 공고에 적힌 대로 내립니다. "
-            + "공고일 기준이면 날짜로 바꾸고, 기준을 찾지 못하면 날짜를 만들지 않고 missing=true로 답합니다."
+            + "공고일 기준이면 날짜로 바꾸고, 기준을 찾지 못하면 날짜를 만들지 않고 missing=true로 답합니다. "
+            + "공고가 연결한 양식이 있으면 formFile에 A10 첨부 한 줄과 같은 파일 정보와 시작 쪽(pageFrom)을 담고, 없으면 null입니다."
     )
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
