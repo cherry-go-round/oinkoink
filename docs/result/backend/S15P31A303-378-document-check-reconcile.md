@@ -73,10 +73,12 @@ B20은 기록의 `trackId`로 요건을 거른다. 공통 요건은 경로가 �
 | --- | --- |
 | `./gradlew compileJava` (backend) | 성공(Error Prone·NullAway 포함) |
 | `./gradlew test --tests 'com.oinkoink.domain.preparation.*'` | 첫 실행 2건 실패: 경로 테스트의 FK(기록의 신청 구분은 차수 0, 픽스처 경로는 차수 1), 덮어쓰기 문제. 테스트·저장 경로를 고친 뒤 성공 |
-| `./gradlew build` (backend) | 성공. checkstyle·NullAway·ArchUnit·전체 테스트 1,283건, 실패 0 |
+| `./gradlew build` (backend, rebase 전) | 성공. checkstyle·NullAway·ArchUnit·전체 테스트 1,283건, 실패 0 |
+| `git rebase origin/develop` (`9411f7bc` 기준) | `DocumentListService` import 충돌 1곳. -614의 `NoticeFileService`는 남기고 이 티켓에서 `DocumentStageFinder`로 옮긴 공고 조회 import는 뺐다. `Requirement`의 `naturalKey`·`formRef`는 자동 병합 |
+| `./gradlew build` (backend, rebase 뒤) | 성공. 전체 테스트 1,278건, 실패 0(develop 쪽 테스트 정리로 건수가 줄었다) |
 
 - 생략·실행 불가 항목과 이유: `bootTestRun` + curl 실서버 확인은 하지 않았다. 계획서 검증 항목에 없고, 통합 테스트가 실제 PostgreSQL(Testcontainers)에서 트리거·유일 인덱스를 거친다.
-- 최신 기준 브랜치 반영 여부: **반영하지 않았다.** 작업 중 `origin/develop`에 새 커밋이 들어왔다. 그중 `2241ee71`(-614, B21 `formFile`)이 `DocumentListQueryRepository`·`DocumentListService`·`JdbcDocumentListQueryRepository`를 고쳐 충돌이 예상된다. 미커밋 상태에서 임시 커밋·stash를 만들지 않는 규칙이 있어, 커밋 승인 뒤 rebase하고 다시 빌드한다.
+- 최신 기준 브랜치 반영 여부: 커밋 승인 뒤 `origin/develop`(`9411f7bc`)로 rebase하고 위 빌드를 다시 돌렸다.
 
 ## 5. 남은 것·위험
 
@@ -90,4 +92,4 @@ B20은 기록의 `trackId`로 요건을 거른다. 공통 요건은 경로가 �
   - 다시 분석할 때 AI가 서류명 표기를 바꾸면 `natural_key`가 달라져 미체크로 보인다. 다른 서류에 잘못 붙는 것보다 안전한 실패로 봤다.
   - 기록의 신청 구분(`apply_track_id`)은 등록한 차수의 내부 id라, 재분석 뒤 `source_apply_track_id`가 바뀌면 경로 매칭이 깨질 수 있다. 이 티켓 범위 밖이고 따로 확인하지 않았다.
   - FE(-334)는 B16 `DOCUMENT_STAGE_NOT_CURRENT`를 처리해야 한다. 미리 보기 화면에서는 체크를 막아야 한다.
-- 전달 상태: 미커밋·미push·MR 없음. rebase 전.
+- 전달 상태: 커밋 4개(feat·test·docs·결과 문서 보완), `origin/develop` 기준 rebase 완료. 미push·MR 없음.
