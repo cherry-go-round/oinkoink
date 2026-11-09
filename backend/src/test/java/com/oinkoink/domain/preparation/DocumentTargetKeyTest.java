@@ -16,13 +16,14 @@ class DocumentTargetKeyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SELF", "HOUSEHOLD"})
+    @ValueSource(strings = {"SELF", "SPOUSE", "HOUSEHOLD"})
     void otherKeysHaveNoPersonId(String key) {
         assertThat(new DocumentTargetKey(key).personId()).isNull();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "self", "PERSON:", "PERSON:0", "PERSON:abc", "PERSON:1234567890123456789"})
+    @ValueSource(strings = {"", "self", "spouse", "PERSON:SPOUSE", "PERSON:", "PERSON:0", "PERSON:abc",
+        "PERSON:1234567890123456789"})
     void unknownFormatIsRejected(String key) {
         assertThatThrownBy(() -> new DocumentTargetKey(key)).isInstanceOf(IllegalArgumentException.class);
     }

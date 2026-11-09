@@ -14,7 +14,7 @@ domain/
 
 ## 책임과 구현 상태
 
-`preparation` 모듈(-379)은 직접 추가 CUSTOM의 CRUD·완료와 회원별 기한 범위 조회를 제공한다. `CustomTaskService`가 공개 application 계약이며 `housingapplication`의 공개 소유권 조회를 재사용한다. 서류 체크 저장(-253)은 `DocumentCheckService`가 맡고, 서류 목록·진행률은 `DocumentCheckQueryRepository`로 현재 체크 값을 읽는다. 신청 상세의 다음 할 일(B17, -243)은 `NextTaskService`가 신청 기록·제출 기록·공고 일정·공고 행동(`notice`의 `NoticeActionQueryRepository`)을 읽어 `NextTaskRule`에 넘기고 직접 추가 할 일을 합친다. 공고 절차 항목의 완료 저장은 이 모듈에 포함하지 않는다.
+`preparation` 모듈(-379)은 직접 추가 CUSTOM의 CRUD·완료와 회원별 기한 범위 조회를 제공한다. `CustomTaskService`가 공개 application 계약이며 `housingapplication`의 공개 소유권 조회를 재사용한다. 서류 체크 저장(-253)은 `DocumentCheckService`가 맡고, 서류 목록·진행률은 `DocumentCheckQueryRepository`로 현재 체크 값을 읽는다. 서류 목록·발급 기준(B20·B21, -187)은 `DocumentListService`가 공고 서류 요건과 저장된 판정 기록의 서류 결정(`DocumentListQueryRepository`)을 읽고, 단계는 `DocumentStageRule`, 묶음·결정·대상 키는 `DocumentListRule`로 정한다. 판정은 다시 하지 않는다. 신청 상세의 다음 할 일(B17, -243)은 `NextTaskService`가 신청 기록·제출 기록·공고 일정·공고 행동(`notice`의 `NoticeActionQueryRepository`)을 읽어 `NextTaskRule`에 넘기고 직접 추가 할 일을 합친다. 공고 절차 항목의 완료 저장은 이 모듈에 포함하지 않는다.
 
 | 모듈 | 담당 책임 | 주요 클래스 | 상태 |
 | --- | --- | --- | --- |

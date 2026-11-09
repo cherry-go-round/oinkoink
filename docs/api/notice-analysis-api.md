@@ -160,6 +160,14 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 체크 항목 식별자는 `requirementId`·`stage`·`targetKey`다. -187 서류 목록이 같은 값과 현재 체크 값을 내려야 한다
 - 「신청일 기준」 기간은 실제 신청일 칸이 없어 저장 시점의 오늘(KST)로 판단한다
 
+### 11/09 서류 목록·발급 기준 (-187)
+
+- B20(서류 목록)·B21(발급 기준 상세)을 더했다. 11/03 「서류 화면 API는 이 명세에 아직 없다」를 채운다. 경로는 `GET /api/me/housing-applications/{applicationId}/documents`·`…/documents/{requirementId}`
+- 어떤 서류가 필요한지는 저장된 판정 기록의 `documents.items`를 읽는다. 판정은 다시 하지 않는다. 지금 서류 단계는 엔진이 아니라 신청 상태로 정한다(B20 「서류 단계」)
+- 판정 기록이 없거나 그 신청 구분이 지원 불가라 서류 결과가 없으면 모든 서류를 확인 필요(`reason: NOT_JUDGED`)로 내린다
+- B16 `targetKey`에 `SPOUSE`(배우자)를 더했다. 배우자는 세대원 행이 없어 판정 엔진이 `SPOUSE`로 낸다(-253 담당과 합의)
+- 서류 사전이 없어 발급처·온라인 발급은 공고에 적힌 값만 내린다. 「일반 안내」 라벨·기관 대표 링크·「세대원 전원 동의 필요」 문구는 근거 데이터가 없어 이번에 넣지 않았다
+
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
@@ -342,6 +350,8 @@ API 이름은 용어사전의 뜻을 따른다.
 | B17 | `GET` | `/me/housing-applications/{applicationId}/next-tasks` | 신청 상세 다음 할 일 (PRE-01·04·06) |
 | B18 | `GET` | `/me/housing-applications/status-confirmations` | 지난 일정의 상태 확인 건 목록 (PRE-04·06) |
 | B19 | `PUT` | `/me/housing-applications/{applicationId}/status-confirmations/hidden` | 상태 확인 건 숨김 (PRE-04) |
+| B20 | `GET` | `/me/housing-applications/{applicationId}/documents` | 서류 목록·미리 보기·서류 정보 없음 (PRE-02·06) |
+| B21 | `GET` | `/me/housing-applications/{applicationId}/documents/{requirementId}` | 서류 발급 기준 상세 (PRE-03) |
 | U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
 | U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
@@ -5207,7 +5217,7 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 | --- | --- | --- |
 | `requirementId` | O | 서류 요건 id(`source_doc_requirement_id`). 재추출에도 유지된다. 최대 128자 |
 | `stage` | O | 서류 단계. `APPLY`·`REVIEW`·`CONTRACT`·`AFTER_HOUSING` |
-| `targetKey` | O | 준비하는 사람. `SELF` 본인, `PERSON:{세대원 id}`, `HOUSEHOLD` 가구원 정보가 없어 「세대원 수만큼」 한 항목일 때 |
+| `targetKey` | O | 준비하는 사람. `SELF` 본인, `SPOUSE` 배우자(세대원 행이 없다), `PERSON:{세대원 id}`, `HOUSEHOLD` 가구원 정보가 없어 「세대원 수만큼」 한 항목일 때. 값은 B20 `targets[].targetKey`를 그대로 보낸다 |
 | `state` | O | `UNPREPARED` 미준비, `PREPARED` 준비 완료, `REPLACED_BY_MYMY` MyMy로 대체 |
 | `issuedOn` | - | 실제 발급일. 모르면 `null` |
 
@@ -5255,7 +5265,7 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 
 | 확인 사항 | 담당 |
 | --- | --- |
-| 서류 목록 응답에 `requirementId`·`stage`·`targetKey`와 현재 체크 값 내리기 | `BE`(-187) |
+| 서류 목록 응답에 `requirementId`·`stage`·`targetKey`와 현재 체크 값 내리기 | `BE`(-187) — B20에 반영 |
 | 저장 실패 시 체크 되돌리기, 경고 코드로 문장 만들기 | `FE`(-334) |
 
 ---
@@ -5536,6 +5546,185 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | --- | --- |
 | 답 코드로 버튼 문장 만들기, `save`대로 B4·B5 부르기·07-1 열기, 정정 건과 합치기 | `FE` |
 | 정정 건 목록 API | 미정(-246을 Jira에서 찾을 수 없음) |
+
+---
+
+## B20 서류 목록
+
+### Endpoint
+
+`GET /api/me/housing-applications/{applicationId}/documents`
+
+### 역할
+
+서류 체크(10)의 목록이다. 신청 상태로 정한 지금 서류 단계의 필요·확인 필요 서류를 출처별로 묶고, 서류마다 사람별 체크 항목과 B16으로 저장한 체크 값을 내린다. 미리 보기(10-3)는 응답의 `nextStage`를 `stage`로 다시 요청한다. 공고에 서류 정보가 없으면(10-2) 목록 없이 원문 주소만 준다. 저장하지 않고 조회할 때마다 만든다. 로그인 필요.
+
+| 쿼리 | 필수 | 설명 |
+| --- | --- | --- |
+| `stage` | - | 보여 줄 단계 `APPLY`·`REVIEW`·`CONTRACT`·`AFTER_HOUSING`. 없으면 지금 단계 |
+| `includeNotRequired` | - | `true`면 「공고 전체 서류 보기」. 불필요 서류와 불필요한 사람도 담는다. 기본 `false` |
+
+### 서류 단계
+
+| 상태 | `STANDARD` | `STANDARD_NO_DOC_TARGET` | `HOUSING_SEARCH` |
+| --- | --- | --- | --- |
+| `UNKNOWN`·`SUBMITTED` | `APPLY` | `APPLY` | `APPLY` |
+| `DOCUMENT_TARGET` | `REVIEW` | — | — |
+| `SELECTED`·`RESERVE` | `CONTRACT` | `REVIEW` | — |
+| `HOUSING_SELECTED` | — | — | `CONTRACT` |
+| `CONTRACTED` | `AFTER_HOUSING` | `AFTER_HOUSING` | `AFTER_HOUSING` |
+
+- 절차를 모르면(직접 입력·공급 틀 미확인) `STANDARD`로 본다
+- 지금 단계에 서류가 없으면 목록이 비고 `nextStage`만 있다. 당첨 먼저 공고의 `SUBMITTED` 기록은 심사(`REVIEW`) 서류를 미리 보기로만 본다
+
+### 응답
+
+```json
+{
+  "applicationId": "1024",
+  "documentInfo": "AVAILABLE",
+  "sourceUrl": "https://apply.lh.or.kr/notice/1",
+  "currentStage": "REVIEW",
+  "nextStage": "CONTRACT",
+  "stage": "REVIEW",
+  "preview": false,
+  "judged": true,
+  "trackNeeded": false,
+  "totalCount": 1,
+  "groups": [
+    {
+      "acquireType": "EXTERNAL_ISSUE",
+      "count": 1,
+      "documents": [
+        {
+          "requirementId": "DR-M08-01",
+          "stage": "REVIEW",
+          "name": "주민등록표초본",
+          "decision": "REQUIRED",
+          "reasonText": "공고에서 제출하도록 한 서류예요.",
+          "checkQuestion": null,
+          "acquireTypes": ["EXTERNAL_ISSUE", "MYMY"],
+          "myMyAvailable": true,
+          "copies": 1,
+          "disqualifyNotes": null,
+          "evidenceClauseIds": ["C-M08-12"],
+          "targets": [
+            { "targetKey": "SELF", "label": "본인", "decision": "REQUIRED", "reason": null, "missingFields": [], "state": "PREPARED", "issuedOn": "2026-10-05", "needsReconfirmation": false },
+            { "targetKey": "PERSON:31", "label": "부모 1", "decision": "REQUIRED", "reason": null, "missingFields": [], "state": "UNPREPARED", "issuedOn": null, "needsReconfirmation": false },
+            { "targetKey": "PERSON:32", "label": "부모 2", "decision": "CHECK_NEEDED", "reason": "INFO_MISSING", "missingFields": ["is_resident_together"], "state": "UNPREPARED", "issuedOn": null, "needsReconfirmation": false }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+| 필드 | 설명 |
+| --- | --- |
+| `documentInfo` | `AVAILABLE` 또는 `MISSING`. `MISSING`이면 「제출서류 미확인 — 원문 확인」과 `sourceUrl`만 보이고 `groups`는 `[]`다. 직접 입력 기록, 공개한 분석이 없는 공고, 그 공고 버전에 서류 요건이 하나도 없는 경우다 |
+| `sourceUrl` | 공고 원문 주소. 직접 입력 기록이면 회원이 적은 링크, 없으면 `null` |
+| `currentStage` | 신청 상태로 정한 지금 단계 |
+| `nextStage` | 지금 단계 뒤로 서류가 있는 첫 단계. 없으면 `null` |
+| `stage`·`preview` | 이 응답의 단계와, 그것이 지금 단계가 아닌지 |
+| `judged` | 판정 기록의 서류 결정을 썼는지. `false`면 모든 서류가 `CHECK_NEEDED`·`NOT_JUDGED`다 |
+| `trackNeeded` | 기록에 신청 구분이 없어 공통 서류만 담았고, 신청 구분별 서류가 더 있는지 |
+| `totalCount` | 묶음 `count`의 합 = 서류 수 |
+| `groups[].acquireType` | `NOTICE_FORM` 공고문 양식 · `POST_FORM` 게시 양식 · `EXTERNAL_ISSUE` 외부 기관 발급(주민센터·정부24·학교 등) · `MYMY` · `ONLINE_SIGN` 온라인 동의 · `SELF` 본인 준비. 이 순서로 온다. 표시 이름은 FE가 정한다 |
+| `documents` | 발급 소요 기간이 긴 순, 같으면 이름순 |
+| `documents[].acquireTypes` | 구하는 방법 전체. 묶음은 `MYMY`를 뺀 첫 값이고, `MYMY`만 있으면 `MYMY` 묶음이다 |
+| `documents[].decision` | 사람 중 하나라도 `REQUIRED`면 `REQUIRED`, 아니면 하나라도 `CHECK_NEEDED`면 `CHECK_NEEDED`. 전체 보기에서만 `NOT_REQUIRED`가 온다 |
+| `documents[].reasonText` | 필요 이유 한 줄. 공고 원문 조건 문구가 있으면 그것, 없으면 결정·사유별 안내 문구 |
+| `documents[].checkQuestion` | `CHECK_NEEDED`일 때 결정에 필요한 질문(공고 `self_check_question`). 없으면 `null` |
+| `documents[].disqualifyNotes` | 실격 사유 경고. 없으면 `null` |
+| `documents[].evidenceClauseIds` | 원문 근거 조항 id. A7 근거 열기에 쓴다 |
+| `targets[].targetKey` | B16에 그대로 보낸다. `SELF` · `SPOUSE` · `PERSON:{세대원 id}` · `HOUSEHOLD`(판정이 사람을 정하지 못해 「세대원 수만큼」 한 항목) |
+| `targets[].label` | 「본인」·「배우자」·「부모 1」(세대원 카드와 같은 번호)·「자녀 1」·「세대원 수만큼」 |
+| `targets[].reason` | 판정 사유 `INFO_MISSING`·`SELF_CHECK`·`POINTS_NOT_SELECTED`·`EXPR_ERROR`·`NOT_JUDGED`. 없으면 `null` |
+| `targets[].missingFields` | 확인 필요일 때 채우면 판단할 수 있는 칸(02-1 연결값) |
+| `targets[].state`·`issuedOn`·`needsReconfirmation` | B16으로 저장한 값. 저장한 적 없으면 `UNPREPARED`·`null`·`false` |
+
+### 오류
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| `400` | 공통 입력 오류 | 모르는 `stage` 값 |
+| `401` | `UNAUTHORIZED` | 로그인 필요 |
+| `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님. 숫자가 아닌 `applicationId`도 같다 |
+
+### BE 구현(-187)
+
+- 서류 결정은 회원·공고 현재 버전·규칙 차수의 가장 최근 판정 기록에서 그 신청 구분(`apply_track_id`)의 `documents.items`를 읽는다. 엔진의 `stage`·`preview`는 쓰지 않는다
+- 판정 엔진 `member_id`: `null` → `SELF`, `SPOUSE` → `SPOUSE`, 숫자 → `PERSON:{id}`, 그 밖(`UNLISTED-…`) → `HOUSEHOLD`. 세대원별 서류인데 세대범위를 판정하지 못해 사람 없이 한 줄(`EXPR_ERROR`)이면 `HOUSEHOLD`다
+- 판정 결과가 없는 요건은 `CHECK_NEEDED`·`NOT_JUDGED` 한 항목이다. 세대원별 서류면 `HOUSEHOLD`, 아니면 `SELF`다
+- 신청 구분이 없는 기록은 공통 요건(`apply_track_id`가 없는 요건)만 담는다
+
+---
+
+## B21 서류 발급 기준 상세
+
+### Endpoint
+
+`GET /api/me/housing-applications/{applicationId}/documents/{requirementId}`
+
+### 역할
+
+서류 하나의 발급 기준 상세(10-1a·10-1b)다. 공고에 적힌 값만 내리고 없는 값은 `null`이다. 서류 사전의 일반 안내로 채우지 않는다. 로그인 필요.
+
+### 응답
+
+```json
+{
+  "requirementId": "DR-M08-01",
+  "stage": "REVIEW",
+  "name": "주민등록표초본",
+  "acquireTypes": ["EXTERNAL_ISSUE", "MYMY"],
+  "myMyAvailable": true,
+  "sourceUrl": "https://apply.lh.or.kr/notice/1",
+  "issuer": "주민센터·정부24",
+  "issueCriteria": {
+    "anchor": "NOTICE_DATE",
+    "windowKind": "AFTER",
+    "days": null,
+    "issuedFrom": "2026-10-02",
+    "text": "2026.10.02 이후 발급분",
+    "missing": false
+  },
+  "onlineIssue": "정부24 온라인 발급",
+  "fillRules": null,
+  "submitMethods": "LH청약플러스 온라인 제출",
+  "issueNotes": "주민등록번호 뒷자리 포함",
+  "leadTimeNote": null,
+  "disqualifyNotes": null,
+  "evidenceClauseIds": ["C-M08-12"]
+}
+```
+
+| 기준 | `issuedFrom` | `text` 예 |
+| --- | --- | --- |
+| `NOTICE_DATE` + `AFTER`, 기준일 있음 | 기준일 | 「2026.10.02 이후 발급분」 |
+| `NOTICE_DATE` + `WITHIN_DAYS` | `null` | 「공고일(2026.10.02) 기준 30일 이내 발급분」 |
+| `APPLY_DATE`·`SUBMIT_DATE` | `null` | 「신청일 기준 14일 이내 발급분」·「제출일 이후 발급분」 |
+| 기준 없음, 공고일 기준인데 기준일 없음 | `null` | 「발급 기준일 공고 미기재 — 공급기관 확인 필요」, `missing: true` |
+
+기준일은 B16 경고와 같다. 정정이 밝힌 기준일(`issue_window.base_date`), 없으면 현재 버전의 확정 공고일이다. 정정 공고면 정정 공고일이 된다.
+
+### 오류
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| `401` | `UNAUTHORIZED` | 로그인 필요 |
+| `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님 |
+| `404` | `DOCUMENT_REQUIREMENT_NOT_FOUND` | 공고의 현재 판본·규칙 차수에 그 요건이 없음. 직접 입력 기록도 같다 |
+
+### B20·B21 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| 출처 코드·사유 코드로 화면 문장 만들기, 미리 보기 요청, 「공고 전체 서류 보기」 | `FE`(-334) |
+| 서류 사전(일반 안내 발급처·출처·확인일)과 기관 대표 링크 | 미정(데이터 없음) |
+| 「MyMy 대체 시 세대원 전원 동의 필요」 안내의 근거 칸 | 미정(추출 계약에 없음) |
+| 판정 엔진에 신청 상태·제출 단계를 보내 엔진 단계와 맞출지 | 판정 담당 |
 
 ---
 
