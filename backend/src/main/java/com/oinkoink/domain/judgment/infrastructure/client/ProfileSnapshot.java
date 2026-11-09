@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.oinkoink.domain.judgment.infrastructure.client.dto.FactHistoryEntry;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
 
@@ -17,6 +18,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
  * @param notApplicableFields 앞 답 때문에 묻지 않은 칸(해당 없음, -414)
  * @param members 자녀·세대원별 사실값
  * @param history 과거 당첨·계약 이력
+ * @param factHistory 값이 바뀐 적 있는 이력 대상 칸의 시점별 값(-578). 없으면 빈 맵
  */
 public record ProfileSnapshot(
     int profileVersion,
@@ -24,5 +26,6 @@ public record ProfileSnapshot(
     Set<String> unknownFields,
     Set<String> notApplicableFields,
     List<Member> members,
-    History history) {
+    History history,
+    Map<String, List<FactHistoryEntry>> factHistory) {
 }

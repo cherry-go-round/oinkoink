@@ -51,14 +51,17 @@ public class ProfileAnswerWriter {
     private final QuestionCatalog questionCatalog;
     private final MemberProfileRepository profileRepository;
     private final MemberInputVersionService inputVersionService;
+    private final ProfileFactHistoryWriter factHistoryWriter;
     private final Clock clock;
 
     public ProfileAnswerWriter(ProfileCatalog profileCatalog, QuestionCatalog questionCatalog,
-        MemberProfileRepository profileRepository, MemberInputVersionService inputVersionService, Clock clock) {
+        MemberProfileRepository profileRepository, MemberInputVersionService inputVersionService,
+        ProfileFactHistoryWriter factHistoryWriter, Clock clock) {
         this.profileCatalog = profileCatalog;
         this.questionCatalog = questionCatalog;
         this.profileRepository = profileRepository;
         this.inputVersionService = inputVersionService;
+        this.factHistoryWriter = factHistoryWriter;
         this.clock = clock;
     }
 
@@ -133,7 +136,7 @@ public class ProfileAnswerWriter {
             return false;
         }
         if (person == null) {
-            saveSelf(memberId, updates, answeredKeys, removedKeys);
+            saveSelf(memberId, self, updates, answeredKeys, removedKeys, today);
             self.putAll(updates);
         } else {
             Map<String, ProfileAnswer> byName = new LinkedHashMap<>();
@@ -160,6 +163,7 @@ public class ProfileAnswerWriter {
         }
         LocalDate today = LocalDate.now(clock);
         Map<String, ProfileAnswer> scope = findSelfAnswers(memberId);
+        Map<String, ProfileAnswer> before = new LinkedHashMap<>(scope);
         Map<String, ProfileAnswer> updates = new LinkedHashMap<>();
         answers.forEach((key, answer) -> {
             ProfileAnswer current = scope.getOrDefault(key, ProfileAnswer.notAnswered());
@@ -174,13 +178,15 @@ public class ProfileAnswerWriter {
         scope.putAll(updates);
         updates.putAll(FollowUpStates.recompute(questionCatalog, scope, updates.keySet(), this::isSelfQuestionColumn,
             today));
-        saveSelf(memberId, updates, Set.of(), updates.keySet());
+        saveSelf(memberId, before, updates, Set.of(), updates.keySet(), today);
         return true;
     }
 
-    // 표마다 그 표 칸만 저장한다. 답한 칸이 있는 표는 값이 그대로여도 출처 키를 넣으려고 저장한다
-    private void saveSelf(long memberId, Map<String, ProfileAnswer> updates, Set<String> answeredKeys,
-        Set<String> removedKeys) {
+    // 표마다 그 표 칸만 저장한다. 답한 칸이 있는 표는 값이 그대로여도 출처 키를 넣으려고 저장한다.
+    // 이력 대상 칸은 시점별 값도 남긴다(-578)
+    private void saveSelf(long memberId, Map<String, ProfileAnswer> before, Map<String, ProfileAnswer> updates,
+        Set<String> answeredKeys, Set<String> removedKeys, LocalDate today) {
+        factHistoryWriter.record(memberId, before, updates, today);
         for (ProfileSection section : ProfileSection.values()) {
             Map<String, ProfileAnswer> sectionUpdates = new LinkedHashMap<>();
             updates.forEach((key, answer) -> {

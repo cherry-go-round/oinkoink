@@ -77,7 +77,8 @@ class ReuseKeyCalculatorTest {
 
     private static JudgmentDetailRequest request(String requestId, LocalDate judgeDate, Map<String, Object> facts) {
         return new JudgmentDetailRequest(requestId, judgeDate, "NV-M08-1", "AT-M08-youth-general", null, List.of(),
-            List.of(), Map.of(), NoticeAnswers.empty(), new Person(7, facts, List.of(), List.of(), List.of(), null),
+            List.of(), Map.of(), NoticeAnswers.empty(), new Person(7, facts, List.of(), List.of(), List.of(), null,
+                null),
             null);
     }
 

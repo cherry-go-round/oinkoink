@@ -24,6 +24,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0017](0017-notice-module-order-violations.md) | 앞 순서 모듈이 뒤 모듈의 정보를 쓸 때는 Port로 받고, 뒤 모듈의 기능은 그 모듈로 옮긴다 | Accepted | 2026-11-09 |
 | [0018](0018-push-delivery-provider.md) | 푸시 발송 경로 | Accepted | 2026-11-09 |
 | [0019](0019-scheduled-push-delivery.md) | PostgreSQL 발송 기록과 스케줄러로 푸시 발송 | Accepted | 2026-11-09 |
+| [0020](0020-member-profile-fact-history.md) | 프로필 시점별 값을 이력 표에 두고 판정 요청 fact_history로 보낸다 | Accepted | 2026-11-09 |
 
 ## 운영 규칙
 

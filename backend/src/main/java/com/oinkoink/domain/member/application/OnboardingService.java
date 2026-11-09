@@ -29,7 +29,7 @@ import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileReposi
 
 /**
  * 온보딩 단계 저장·완료(명세 U1·U2)와 내 정보 영역 수정(CHG). 저장 순서: 검사·후속 상태 다시 계산(도메인) → 바뀐 표만 저장 →
- * 관계별 인원에 세대원 행 맞추기(-455) → (내 정보) 추가 질문 칸 저장 → 실제로 바뀌었으면 입력 버전 +1 한 번.
+ * 이력 대상 칸의 시점별 값 남기기(-578) → 관계별 인원에 세대원 행 맞추기(-455) → (내 정보) 추가 질문 칸 저장 → 실제로 바뀌었으면 입력 버전 +1 한 번.
  * 저장할 때 판정은 돌리지 않는다.
  */
 @Service
@@ -53,6 +53,8 @@ public class OnboardingService {
 
     private final ProfileAnswerWriter profileAnswerWriter;
 
+    private final ProfileFactHistoryWriter factHistoryWriter;
+
     private final Clock clock;
 
     public OnboardingService(
@@ -64,6 +66,7 @@ public class OnboardingService {
         QuestionCatalog questionCatalog,
         QuestionAnswerConverter questionAnswerConverter,
         ProfileAnswerWriter profileAnswerWriter,
+        ProfileFactHistoryWriter factHistoryWriter,
         Clock clock) {
         this.catalog = catalog;
         this.profileRepository = profileRepository;
@@ -73,6 +76,7 @@ public class OnboardingService {
         this.questionCatalog = questionCatalog;
         this.questionAnswerConverter = questionAnswerConverter;
         this.profileAnswerWriter = profileAnswerWriter;
+        this.factHistoryWriter = factHistoryWriter;
         this.clock = clock;
     }
 
@@ -120,6 +124,7 @@ public class OnboardingService {
         boolean changed = false;
         if (!after.hasSameAnswers(before)) {
             profileRepository.saveSection(memberId, ProfileSection.BASIC, after.getAnswers());
+            factHistoryWriter.record(memberId, before.getAnswers(), after.getAnswers(), today);
             householdMemberService.matchOnboardingMembers(memberId,
                 Objects.requireNonNull(after.getAnswers().get(CO_REGISTERED_COUNTS)));
             changed = true;

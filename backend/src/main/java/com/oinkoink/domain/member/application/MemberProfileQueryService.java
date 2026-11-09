@@ -10,9 +10,11 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.member.domain.profile.FactRecord;
 import com.oinkoink.domain.member.domain.profile.HouseholdPerson;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 import com.oinkoink.domain.member.domain.profile.ProfileSection;
+import com.oinkoink.domain.member.infrastructure.persistence.MemberFactHistoryRepository;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository.ProfileHeader;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository.ProfileStatus;
@@ -22,14 +24,19 @@ import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileReposi
  * 다른 모듈이 회원의 저장 프로필을 읽는 공개 조회(-402). 판정 요청 모양으로 바꾸는 일은 부르는 쪽(judgment)이 한다.
  *
  * <p>프로필 표 3개(ADR 0009)의 칸과 자녀·세대원 행을 저장한 그대로(값·응답 상태) 돌려준다. 계산 항목은 저장하지 않아 없다.
+ * 값이 바뀐 적 있는 이력 대상 칸은 시점별 값(ADR 0020)도 돌려준다.
  */
 @Service
 public class MemberProfileQueryService {
 
     private final MemberProfileRepository profileRepository;
 
-    public MemberProfileQueryService(MemberProfileRepository profileRepository) {
+    private final MemberFactHistoryRepository factHistoryRepository;
+
+    public MemberProfileQueryService(MemberProfileRepository profileRepository,
+        MemberFactHistoryRepository factHistoryRepository) {
         this.profileRepository = profileRepository;
+        this.factHistoryRepository = factHistoryRepository;
     }
 
     /**
@@ -52,7 +59,8 @@ public class MemberProfileQueryService {
             header.get().inputVersion(),
             header.get().historyAwareness(),
             Collections.unmodifiableMap(answers),
-            profileRepository.findHouseholdPersons(memberId)));
+            profileRepository.findHouseholdPersons(memberId),
+            factHistoryRepository.findChangedHistory(memberId)));
     }
 
     /**
@@ -78,11 +86,13 @@ public class MemberProfileQueryService {
      * @param historyAwareness 과거 당첨·계약 이력 인지(NOT_SET·NONE·UNKNOWN·HAS_HISTORY)
      * @param answers 본인 항목의 카탈로그 키 → 값·상태. 행이 없는 표(아직 묻지 않음)의 항목은 키가 없고, NOT_ANSWERED로 본다
      * @param persons 자녀·세대원 행, 등록 순서
+     * @param factHistory 이력 대상 칸 → 적용 시작일 순 시점별 값. 값이 바뀐 적 있는(행 2개 이상) 칸만 있다
      */
     public record CompletedProfile(
         long inputVersion,
         String historyAwareness,
         Map<String, ProfileAnswer> answers,
-        List<HouseholdPerson> persons) {
+        List<HouseholdPerson> persons,
+        Map<String, List<FactRecord>> factHistory) {
     }
 }

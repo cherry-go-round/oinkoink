@@ -23,14 +23,27 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
  *     <li>이 공고에서 답한 공고 전용 칸은 공고별 칸 noticeAnswers로 보낸다. 사람 스냅샷 위에 덮어 읽는 것은
  *     엔진이다(-392 D3). 상세·묶음이 같은 길이다</li>
  *     <li>judge_date는 생성자로 받은 시계(서울 시간) 기준 오늘이다</li>
+ *     <li>fact_history는 설정으로 켰을 때만 보낸다(-578). 엔진이 이 칸을 받기 전에 보내면 422로 실패한다</li>
  * </ul>
  */
 public class JudgmentRequestFactory {
 
     private final Clock clock;
+    private final boolean sendFactHistory;
 
+    /**
+     * fact_history를 보내지 않는 조립기. 설정의 기본값과 같다.
+     */
     public JudgmentRequestFactory(Clock clock) {
+        this(clock, false);
+    }
+
+    /**
+     * @param sendFactHistory 판정 요청에 person.fact_history를 실을지({@code oinkoink.judgment.send-fact-history})
+     */
+    public JudgmentRequestFactory(Clock clock, boolean sendFactHistory) {
         this.clock = clock;
+        this.sendFactHistory = sendFactHistory;
     }
 
     /**
@@ -96,7 +109,9 @@ public class JudgmentRequestFactory {
             new ArrayList<>(profile.unknownFields()),
             new ArrayList<>(profile.notApplicableFields()),
             List.copyOf(profile.members()),
-            profile.history());
+            profile.history(),
+            // 꺼져 있거나 바뀐 칸이 없으면 칸을 보내지 않는다(엔진 계약에 fact_history가 없던 때와 같은 요청)
+            !sendFactHistory || profile.factHistory().isEmpty() ? null : Map.copyOf(profile.factHistory()));
     }
 
 }

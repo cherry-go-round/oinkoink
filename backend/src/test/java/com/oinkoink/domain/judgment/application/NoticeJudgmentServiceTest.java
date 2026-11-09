@@ -202,7 +202,8 @@ class NoticeJudgmentServiceTest {
             Set.of("subscription_payment_count"),
             Set.of("marriage_date"),
             List.of(new Member("31", "CHILD", Map.of("birth_date", LocalDate.of(2025, 3, 1)), List.of(), List.of())),
-            new History("NOT_SET", List.of()));
+            new History("NOT_SET", List.of()),
+            Map.of());
     }
 
     private static JudgmentVersion noticeVersion(String sourceId, boolean judgmentEnabled) {
