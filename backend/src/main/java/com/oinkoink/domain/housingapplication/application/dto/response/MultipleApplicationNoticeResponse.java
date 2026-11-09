@@ -42,12 +42,17 @@ public record MultipleApplicationNoticeResponse(int totalCount, List<Item> items
         List<String> sameTypeNames,
         @Nullable String counterpartNoticeId,
         @Nullable String counterpartNoticeName,
-        @Nullable String counterpartStatus) {
+        @Nullable String counterpartStatus,
+        @Nullable String recordNoticeId,
+        @Nullable String recordNoticeName,
+        @Nullable String recordStatus,
+        @Nullable LocalDate recordNoticeDate) {
         public Item(String applicationId, String restrictionId, String restrictionCode, Label label, Wording wording,
             String sourceNoticeId, String sourceNoticeName, ReleaseEvent releaseEvent,
             @Nullable LocalDate releaseDate, boolean regionCheckRequired, List<String> sameTypeNames) {
             this(applicationId, restrictionId, restrictionCode, label, wording, sourceNoticeId, sourceNoticeName,
-                releaseEvent, releaseDate, regionCheckRequired, sameTypeNames, null, null, null);
+                releaseEvent, releaseDate, regionCheckRequired, sameTypeNames, null, null, null,
+                null, null, null, null);
         }
 
         public Item(String applicationId, String restrictionId, String restrictionCode, Label label, Wording wording,
@@ -56,7 +61,17 @@ public record MultipleApplicationNoticeResponse(int totalCount, List<Item> items
             @Nullable String counterpartNoticeId, @Nullable String counterpartNoticeName) {
             this(applicationId, restrictionId, restrictionCode, label, wording, sourceNoticeId, sourceNoticeName,
                 releaseEvent, releaseDate, regionCheckRequired, sameTypeNames, counterpartNoticeId,
-                counterpartNoticeName, null);
+                counterpartNoticeName, null, null, null, null, null);
+        }
+
+        public Item(String applicationId, String restrictionId, String restrictionCode, Label label, Wording wording,
+            String sourceNoticeId, String sourceNoticeName, ReleaseEvent releaseEvent,
+            @Nullable LocalDate releaseDate, boolean regionCheckRequired, List<String> sameTypeNames,
+            @Nullable String counterpartNoticeId, @Nullable String counterpartNoticeName,
+            @Nullable String counterpartStatus) {
+            this(applicationId, restrictionId, restrictionCode, label, wording, sourceNoticeId, sourceNoticeName,
+                releaseEvent, releaseDate, regionCheckRequired, sameTypeNames, counterpartNoticeId,
+                counterpartNoticeName, counterpartStatus, null, null, null, null);
         }
     }
 }

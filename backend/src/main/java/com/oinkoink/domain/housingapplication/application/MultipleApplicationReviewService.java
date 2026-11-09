@@ -19,6 +19,7 @@ import com.oinkoink.domain.housingapplication.application.MultipleApplicationRev
 import com.oinkoink.domain.housingapplication.domain.MoveInClearRule;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 import com.oinkoink.domain.housingapplication.domain.ReserveReplacementRule;
+import com.oinkoink.domain.housingapplication.domain.SameNoticeDateRule;
 
 /** 376·377가 공유하는 조회 시점 대조. HTTP 응답·표시 건수·정렬은 소비 API가 정한다. */
 @Service
@@ -41,15 +42,55 @@ public class MultipleApplicationReviewService {
         List<Review> results = new ArrayList<>(review(contexts, null));
         results.addAll(pairReserveReplacements(contexts));
         results.addAll(pairMoveInClear(contexts, query.findMoveInSignals(memberId)));
+        results.addAll(pairSameNoticeDates(contexts));
         return List.copyOf(results);
     }
 
     /** 신규 공고와 비교한다. 상품을 확인하지 못하면 제한 없음으로 단정하지 않고 안내를 생략한다. */
     public List<Review> findForNotice(long memberId, Set<Long> ids, String noticeId) {
-        return query.findProductKey(noticeId)
-            .map(product -> review(query.findRecords(memberId, ids).stream()
-                .filter(context -> !noticeId.equals(context.record().noticeId())).toList(), product))
-            .orElseGet(List::of);
+        return query.findNotice(noticeId)
+            .map(target -> {
+                List<Context> records = query.findRecords(memberId, ids).stream()
+                    .filter(context -> !noticeId.equals(context.record().noticeId())).toList();
+                List<Review> results = new ArrayList<>(review(records, target.record().productKey()));
+                results.addAll(pairSameNoticeDates(records, target));
+                return results;
+            })
+            .orElseGet(() -> query.findProductKey(noticeId)
+                .map(product -> review(query.findRecords(memberId, ids).stream()
+                    .filter(context -> !noticeId.equals(context.record().noticeId())).toList(), product))
+                .orElseGet(List::of));
+    }
+
+    private static List<Review> pairSameNoticeDates(List<Context> contexts) {
+        var candidates = contexts.stream().map(context -> new SameNoticeDateRule.Candidate(
+            context.applicationId(), context.record(), new SameNoticeDateRule.Facts(
+                context.facts().noticeDate(), context.facts().noticeDateConfirmed()), findSameNoticeEvidence(context,
+                    "SAME_NOTICE_DATE"))).toList();
+        return toSameNoticeReviews(SameNoticeDateRule.pair(candidates), contexts);
+    }
+
+    private static List<Review> pairSameNoticeDates(List<Context> contexts, Context target) {
+        var candidates = contexts.stream().map(context -> new SameNoticeDateRule.Candidate(
+            context.applicationId(), context.record(), new SameNoticeDateRule.Facts(
+                context.facts().noticeDate(), context.facts().noticeDateConfirmed()), findSameNoticeEvidence(context,
+                    "SAME_NOTICE_DATE"))).toList();
+        var targetCandidate = new SameNoticeDateRule.Candidate(0, target.record(), new SameNoticeDateRule.Facts(
+            target.facts().noticeDate(), target.facts().noticeDateConfirmed()), findSameNoticeEvidence(target,
+                "SAME_NOTICE_DATE"));
+        return toSameNoticeReviews(SameNoticeDateRule.pair(candidates, targetCandidate), contexts);
+    }
+
+    private static List<Review> toSameNoticeReviews(List<SameNoticeDateRule.Pairing> pairings,
+        List<Context> contexts) {
+        Map<Long, Context> byId = contexts.stream()
+            .collect(Collectors.toMap(Context::applicationId, Function.identity(), (first, next) -> first));
+        return pairings.stream().map(pairing -> {
+            Context record = Objects.requireNonNull(byId.get(pairing.applicationId()));
+            var guidance = pairing.guidance();
+            return new Review(pairing.applicationId(), record.sourceVersionId(), record.ruleRevision(),
+                pairing.restrictionId(), List.of(), guidance);
+        }).toList();
     }
 
     /** 근거 조항은 RESERVE_REPLACED가 검증을 통과하고 근거가 있는 첫 조항이다. 범위(compare_basis)는 보지 않는다. */
@@ -88,6 +129,17 @@ public class MultipleApplicationReviewService {
             var rule = source.rule();
             if (rule.codes().contains(code) && rule.validated() && !rule.evidenceClauseIds().isEmpty()) {
                 return new ReserveReplacementRule.Evidence(source.restrictionId(), rule.evidenceClauseIds(),
+                    rule.conflict());
+            }
+        }
+        return null;
+    }
+
+    private static SameNoticeDateRule.@Nullable Evidence findSameNoticeEvidence(Context context, String code) {
+        for (var source : context.restrictions()) {
+            var rule = source.rule();
+            if (rule.codes().contains(code) && rule.validated() && !rule.evidenceClauseIds().isEmpty()) {
+                return new SameNoticeDateRule.Evidence(source.restrictionId(), rule.evidenceClauseIds(),
                     rule.conflict());
             }
         }

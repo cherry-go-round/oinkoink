@@ -59,7 +59,9 @@ public class MultipleApplicationNoticeAssembler {
             findSameTypeNames(review.productKeys(), productNames),
             guidance.counterpartNoticeId(),
             guidance.counterpartNoticeName(),
-            guidance.counterpartStatus() == null ? null : guidance.counterpartStatus().name());
+            guidance.counterpartStatus() == null ? null : guidance.counterpartStatus().name(),
+            guidance.recordNoticeId(), guidance.recordNoticeName(),
+            guidance.recordStatus() == null ? null : guidance.recordStatus().name(), guidance.recordNoticeDate());
     }
 
     private static List<String> findSameTypeNames(List<String> productKeys, Map<String, String> productNames) {

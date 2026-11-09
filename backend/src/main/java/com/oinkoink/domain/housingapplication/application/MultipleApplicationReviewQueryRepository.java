@@ -17,6 +17,8 @@ public interface MultipleApplicationReviewQueryRepository {
 
     Optional<String> findProductKey(String noticeId);
 
+    Optional<Context> findNotice(String noticeId);
+
     /** 공급유형 키별 표시명. 매핑이 없는 키는 결과에 없다. */
     Map<String, String> findProductNames(Set<String> productKeys);
 

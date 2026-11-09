@@ -27,7 +27,8 @@ public interface NoticeMultipleApplicationApi {
         description = "본인의 진행 중 기록을 이 공고와 대조한 안내 전체입니다. 지금 신청 불가가 먼저입니다. "
             + "문장은 FE가 wording과 값으로 만듭니다. "
             + "빈 목록은 제한 없음의 확정이 아니며 판정 결과와 신청 버튼에 영향을 주지 않습니다. "
-            + "근거는 sourceNoticeId·restrictionId로 A8 DUPLICATE_RESTRICTION을 엽니다."
+            + "근거는 sourceNoticeId·restrictionId로 A8 DUPLICATE_RESTRICTION을 엽니다. "
+            + "SAME_NOTICE_DATE는 recordNoticeId·recordNoticeDate로 신청 기록 공고를 구분합니다."
     )
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
