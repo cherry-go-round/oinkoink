@@ -27,7 +27,7 @@ result = parse_document(document, content, upstage=upstage_client, store=object_
 | `tables.py` | 표 html → 칸 격자(rowspan·colspan), 쪽 넘는 표 잇기(512: 머리행 없는 다음 쪽 표도 열 수가 같으면 잇고 반복 머리행은 뺀다), 행 조항 글, 칸 숫자 「1 ,282,119」 공백 지우기(512), 머리행 없이 「1순위 | …」로 시작하는 순위 표는 첫 행도 데이터(501) | P2 ⑤ |
 | `coords.py` | 표 행·항목 좌표(269, PoC 150). 행 칸 낱말을 표 요소 단어(Upstage `words`)와 앞에서부터 맞춰 글자 줄을 잡고, 이웃 행 경계를 PDF 가로 괘선(pdfplumber)에 맞춘다. 괘선이 없으면 틈 가운데. 낱말 절반 이상이 맞아야 상자를 내고(`row_coord_source = WORDS`), 아니면 표 상자(`TABLE`)다. PDF를 못 열거나 돌린 쪽이면 괘선만 건너뛴다. HWP·HWPX는 PDF가 없어 괘선 없이 단어로만 맞춘다(원문 뷰어는 PDF만 연다) | P2 ⑥ |
 | `text_hash.py` | 공백·"- 12 -" 꼴 쪽 번호만 지운 원문 해시 | P2 ⑦ |
-| `clause_kind.py` | 제목 경로 낱말로 임시 조항 종류. 226이 묶음 분류로 덮어쓴다 | P3 ① |
+| `clause_kind.py` | 제목 경로 낱말로 임시 조항 종류. 226이 묶음 분류로 덮어쓴다. 제목은 빈칸을 지우고 본다(613, 「2 . 입 주 자 격」) | P3 ① |
 | `sheet.py` | 주택목록 xlsx → 시트 행(285). Upstage·LLM 없이 값만 읽는다. 머리글 찾기, 다단 머리글, 병합 셀, 숨긴 시트 건너뛰기, 행 상한 2만 | P2b |
 
 조항 id: 블록 `C-{content_hash 앞 8자}-{순번 4자리}`, 항목 `{블록 id}-i{nn}`, 표 행 `{표 첫 블록 id}-r{nnn}`, 시트 행 `C-{content_hash 앞 8자}-s{시트 순서}-r{엑셀 행 5자리}`.

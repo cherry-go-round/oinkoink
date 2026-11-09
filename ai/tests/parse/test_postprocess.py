@@ -421,6 +421,17 @@ def test_recruit_overview_is_data_even_when_spaced() -> None:
     assert classify_clause_kind(["1. 모집개요", "■ 신청자격"]) == ClauseKind.CONDITION
 
 
+def test_spaced_titles_are_classified_without_blanks() -> None:
+    """613: 「2 . 입 주 자 격 및 순 위」(SH 311965)·「4 신 청 자 격」(GH 800)·「1 공 급 개 요」."""
+    assert classify_clause_kind(["2 . 입 주 자 격 및 순 위", "( 예비 ) 신혼부부"]) == (
+        ClauseKind.CONDITION
+    )
+    assert classify_clause_kind(["4 신 청 자 격", "▮ 성년자"]) == ClauseKind.CONDITION
+    assert classify_clause_kind(["1 공 급 개 요"]) == ClauseKind.DATA
+    # 제목끼리는 잇지 않는다: 앞 제목 끝 「자」와 뒤 제목 첫 「격」이 「자격」이 되지 않는다
+    assert classify_clause_kind(["3 계약자", "격려 말씀"]) == ClauseKind.GUIDE
+
+
 def test_bare_number_bar_and_roman_chapters() -> None:
     """511: 점 없는 번호(SH 행복), 「NN |」(SH 장기전세), 로마숫자(LH 10년)도 장이다."""
     blocks = _blocks(

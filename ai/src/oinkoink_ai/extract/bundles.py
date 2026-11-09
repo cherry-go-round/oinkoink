@@ -125,11 +125,10 @@ _NOT_ATTACHED = "찾았으나 서식 붙임이라 붙이지 않음"
 # 위 꼴이라도 뒤에 이 말이 오면 다른 별표·붙임을 가리키는 문장이다: "별표 3의 기준을 따릅니다"
 _APPENDIX_REF_AFTER = re.compile(r"^[\s\])>〉】]*(?:의|에|을|를|와|과|및|참고|참조)")
 # 데이터 묶음 중 뽑는 절(230): 일정·임대조건·공급. 서류 절은 S15P31A303-286이 뽑는다.
-# 「모집개요」는 SH 수요자맞춤형이 일정·공급호수·임대가격을 모아 쓰는 장이다
-# (596, 띄어 쓴 「모 집 개 요」 포함)
+# 「모집개요」는 SH 수요자맞춤형이 일정·공급호수·임대가격을 모아 쓰는 장이다(596).
+# 빈칸을 지운 제목으로 본다(613: 「1 공 급 개 요」·「1 . 모 집 개 요」)
 _DATA_TARGET_TITLE = re.compile(
-    r"일정|임대\s*조건|임대료|보증금|임대\s*대상|공급\s*(?:개요|현황|대상|호수)|모집\s*지역|지원\s*한도"
-    r"|모\s*집\s*개\s*요"
+    r"일정|임대조건|임대료|보증금|임대대상|공급(?:개요|현황|대상|호수)|모집지역|지원한도|모집개요"
 )
 _DOC_TITLE = re.compile(r"서류|별표")
 # 서류 목록 절(286). `_DOC_TITLE`은 별표·서류제출대상자 선정 절까지 잡아 건너뜀 표시에만 쓴다
@@ -1125,9 +1124,10 @@ def _mark_skips(bundles: list[Bundle], titles: dict[str, list[str]]) -> None:
     for bundle in bundles:
         if bundle.clause_kind == ClauseKind.DATA:
             title = " ".join(bundle.section_path)
+            compact = "|".join(_BLANK.sub("", t) for t in bundle.section_path)
             if _DOC_TITLE.search(title):
                 bundle.skip_reason = "서류 묶음(S15P31A303-286)"
-            elif not _DATA_TARGET_TITLE.search(title):
+            elif not _DATA_TARGET_TITLE.search(compact):
                 bundle.skip_reason = "데이터 묶음(일정·임대조건·공급 절이 아님)"
         elif bundle.clause_kind == ClauseKind.GUIDE:
             bundle.skip_reason = "안내 묶음"

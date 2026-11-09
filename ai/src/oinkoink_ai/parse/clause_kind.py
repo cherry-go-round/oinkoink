@@ -9,56 +9,44 @@ import re
 
 from oinkoink_ai.schema.codes import ClauseKind
 
+# 낱말은 빈칸 없이 적고, 제목도 빈칸을 지우고 본다(613). SH·GH 공고는 「2 . 입 주 자 격 및 순 위」·
+# 「1 공 급 개 요」처럼 글자 사이를 띄운다. 띄운 자격 장이 금지 문형으로만 조건이 되어 걸린 문장만
+# 보냈다(SH 311965 B04: 703자, 자격 규칙 1개). 제목끼리는 이어 붙이지 않는다
 _CONDITION_WORDS = (
     "자격",
     "소득",
     "자산",
     "주택소유",
-    "주택 소유",
     "무주택",
     "배점",
     "선정기준",
-    "선정 기준",
-    "입주자 선정",
     "입주자선정",
     "선정방법",
-    "선정 방법",
     "순위",
 )
+# 「모집개요」: SH 수요자맞춤형은 일정·공급·임대가격을 「1. 모집개요」에 둔다(596)
 _DATA_WORDS = (
     "임대대상",
-    "임대 대상",
     "임대조건",
-    "임대 조건",
     "금액",
     "임대료",
     "보증금",
     "공급현황",
-    "공급 현황",
     "공급개요",
-    "공급 개요",
     "공급대상",
-    "공급 대상",
     "일정",
     "제출서류",
-    "제출 서류",
     "구비서류",
     "별표",
+    "모집개요",
 )
-# 빈칸을 지운 제목으로 보는 데이터 낱말(596). SH 수요자맞춤형은 일정·공급·임대가격을
-# 「1. 모집개요」에 두고, 「1 . 모 집 개 요」처럼 글자 사이가 떨어지기도 한다. 다른 낱말까지
-# 빈칸 없이 보면 조건 분류가 바뀌어(「2 . 입 주 자 격」) 재추출 범위가 커지므로 이 낱말만 본다
-_COMPACT_DATA_WORDS = ("모집개요",)
 _BLANK = re.compile(r"\s+")
 
 
 def classify_clause_kind(section_path: list[str]) -> ClauseKind:
-    joined = " ".join(section_path)
-    if any(word in joined for word in _CONDITION_WORDS):
+    titles = "|".join(_BLANK.sub("", title) for title in section_path)
+    if any(word in titles for word in _CONDITION_WORDS):
         return ClauseKind.CONDITION
-    compact = _BLANK.sub("", joined)
-    if any(word in joined for word in _DATA_WORDS) or any(
-        word in compact for word in _COMPACT_DATA_WORDS
-    ):
+    if any(word in titles for word in _DATA_WORDS):
         return ClauseKind.DATA
     return ClauseKind.GUIDE

@@ -648,3 +648,29 @@ def test_spaced_recruit_overview_is_data_target(make_clause, make_document) -> N
     bundles = [b for b in build_bundles(make_document(clauses)) if b.bundle_id.startswith("B")]
 
     assert [(b.clause_kind, b.is_extract_target) for b in bundles] == [(ClauseKind.DATA, True)] * 2
+
+
+def test_spaced_qualification_chapter_is_condition_by_title(make_clause, make_document) -> None:
+    """613 SH 311965 B04: 띄운 자격 장이 금지 문형으로만 조건이 되어 걸린 문장만 보냈다."""
+    chapter = "2 . 입 주 자 격 및 순 위"
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001",
+            "무주택세대구성원으로서 소득 기준을 충족하는 사람 " + _FILLER,
+            [chapter],
+        ),
+        make_clause("C-aaaaaaaa-0002", "※ 외국인은 신청할 수 없습니다.", [chapter]),
+    ]
+    [bundle] = [b for b in build_bundles(make_document(clauses)) if b.bundle_id == "B01"]
+
+    assert (bundle.clause_kind, bundle.kind_basis) == (ClauseKind.CONDITION, "TITLE_WORDS")
+    assert "소득 기준을 충족하는 사람" in bundle.text  # 발췌하지 않는다
+
+
+def test_spaced_supply_overview_is_data_target(make_clause, make_document) -> None:
+    """613 GH 800: 「1 공 급 개 요」 사업지구 개요 표."""
+    text = "| 공급유형 | 국민임대 | " + _FILLER
+    clauses = [make_clause("C-aaaaaaaa-0001", text, ["1 공 급 개 요"])]
+    [bundle] = [b for b in build_bundles(make_document(clauses)) if b.bundle_id == "B01"]
+
+    assert (bundle.clause_kind, bundle.is_extract_target) == (ClauseKind.DATA, True)
