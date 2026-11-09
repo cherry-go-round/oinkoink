@@ -31,13 +31,12 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeContext;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper.RecordTarget;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
+import com.oinkoink.domain.member.application.MemberProfileQueryService;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.CurrentNoticeVersion;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.JudgmentVersion;
 
 /**
  * 공고 상세 「내 분석」의 판정 조회(A1)·실행(A2)(-355, 명세 A1·A2). 판정 기록 재사용·저장 규칙은 -236과 같다.
@@ -60,7 +59,8 @@ public class NoticeAssessmentService {
     private final MemberProfileSnapshotService profileSnapshots;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
-    private final JudgmentTargetReader targetReader;
+    private final MemberProfileQueryService memberProfiles;
+    private final MyTrackQueryRepository myTrackQuery;
     private final AssessmentRecordMapper recordMapper;
     private final AssessmentRecordReuse recordReuse;
     private final NoticeAnswerRepository noticeAnswerRepository;
@@ -72,7 +72,8 @@ public class NoticeAssessmentService {
      */
     public NoticeAssessmentService(NoticeTrackQueryRepository noticeTrackQuery,
         MemberProfileSnapshotService profileSnapshots,
-        JudgmentRequestFactory requestFactory, JudgmentClient judgmentClient, JudgmentTargetReader targetReader,
+        JudgmentRequestFactory requestFactory, JudgmentClient judgmentClient, MemberProfileQueryService memberProfiles,
+        MyTrackQueryRepository myTrackQuery,
         AssessmentRecordRepository recordRepository, AssessmentRecordMapper recordMapper,
         ReuseKeyCalculator reuseKeyCalculator, NoticeAnswerRepository noticeAnswerRepository,
         QuestionResolverFactory questionResolverFactory, Clock clock,
@@ -81,7 +82,8 @@ public class NoticeAssessmentService {
         this.profileSnapshots = profileSnapshots;
         this.requestFactory = requestFactory;
         this.judgmentClient = judgmentClient;
-        this.targetReader = targetReader;
+        this.memberProfiles = memberProfiles;
+        this.myTrackQuery = myTrackQuery;
         this.recordMapper = recordMapper;
         this.recordReuse = new AssessmentRecordReuse(recordRepository, recordMapper, reuseKeyCalculator, clock,
             engineVersion);
@@ -171,17 +173,18 @@ public class NoticeAssessmentService {
     private Prepared prepare(long memberId, String noticeId) {
         CurrentNoticeVersion version = noticeTrackQuery.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeNotFoundException(noticeId));
-        Optional<JudgmentMember> member = targetReader.findMemberById(memberId);
+        Optional<JudgmentMember> member = memberProfiles.findInputVersion(memberId)
+            .map(inputVersion -> new JudgmentMember(memberId, inputVersion));
         Optional<ProfileSnapshot> profile = member.flatMap(found -> profileSnapshots.findSnapshot(found.memberId()));
         if (member.isEmpty() || profile.isEmpty()) {
             return new Answered(JudgmentStatus.NOT_EVALUATED);
         }
-        JudgmentNoticeVersion notice = targetReader.findNoticeVersion(version.sourceNoticeVersionId())
+        JudgmentVersion notice = noticeTrackQuery.findJudgmentVersion(version.sourceNoticeVersionId())
             .orElseThrow(() -> new NoticeNotFoundException(noticeId));
         if (!notice.judgmentEnabled()) {
             return new Answered(JudgmentStatus.NOT_SUPPORTED);
         }
-        String myTrackId = targetReader.findMyTrackId(member.get().memberId(), version.noticeId()).orElse(null);
+        String myTrackId = myTrackQuery.findMyTrackId(member.get().memberId(), version.noticeId()).orElse(null);
         // 공고 전용 답은 이 공고 버전의 답만 싣는다(-309). 지워진 자녀의 답은 뺀다
         NoticeAnswers noticeAnswers = NoticeAnswerRepository.toNoticeAnswers(
             noticeAnswerRepository.findAnswers(member.get().memberId(), version.noticeId(), version.noticeVersionId()),
@@ -272,7 +275,7 @@ public class NoticeAssessmentService {
      */
     private record Ready(
         CurrentNoticeVersion version,
-        JudgmentNoticeVersion notice,
+        JudgmentVersion notice,
         JudgmentMember member,
         @Nullable String myTrackId,
         JudgmentDetailRequest request) implements Prepared {

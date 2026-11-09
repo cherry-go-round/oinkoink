@@ -38,14 +38,14 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeStatus;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
+import com.oinkoink.domain.member.application.MemberProfileQueryService;
 import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Judgment;
 import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Outcome;
 import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Status;
 import com.oinkoink.domain.notice.application.NoticeJudgmentPort.TrackIdentity;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.JudgmentVersion;
 import com.oinkoink.support.TestClocks;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -65,21 +65,24 @@ class NoticeJudgmentServiceTest {
 
     private final JsonMapper mapper = JudgmentJsonMapper.create();
     private JudgmentClient judgmentClient;
-    private JudgmentTargetReader targetReader;
+    private NoticeTrackQueryRepository noticeTrackQuery;
+    private MemberProfileQueryService memberProfiles;
+    private MyTrackQueryRepository myTrackQuery;
     private MemberProfileSnapshotService profileReader;
     private NoticeJudgmentService service;
 
     @BeforeEach
     void setUp() {
         judgmentClient = mock(JudgmentClient.class);
-        targetReader = mock(JudgmentTargetReader.class);
+        noticeTrackQuery = mock(NoticeTrackQueryRepository.class);
+        memberProfiles = mock(MemberProfileQueryService.class);
+        myTrackQuery = mock(MyTrackQueryRepository.class);
         profileReader = mock(MemberProfileSnapshotService.class);
-        when(targetReader.findMemberById(MINSU)).thenReturn(Optional.of(new JudgmentMember(MINSU, 7)));
-        when(targetReader.findMemberById(BEFORE_ONBOARDING))
-            .thenReturn(Optional.of(new JudgmentMember(BEFORE_ONBOARDING, 1)));
+        when(memberProfiles.findInputVersion(MINSU)).thenReturn(Optional.of(7L));
+        when(memberProfiles.findInputVersion(BEFORE_ONBOARDING)).thenReturn(Optional.of(1L));
         when(profileReader.findSnapshot(MINSU)).thenReturn(Optional.of(MINSU_PROFILE));
         service = new NoticeJudgmentService(profileReader, new JudgmentRequestFactory(CLOCK), judgmentClient,
-            targetReader, mock(NoticeAnswerRepository.class));
+            noticeTrackQuery, memberProfiles, myTrackQuery, mock(NoticeAnswerRepository.class));
     }
 
     @Test
@@ -87,7 +90,7 @@ class NoticeJudgmentServiceTest {
         JudgmentDetailResponse expected = readU4Expected();
         BatchItem judged = new BatchItem("NV-A-1", NoticeStatus.JUDGED, expected.judged(),
             new NoticeResult("ELIGIBLE", 1, 2, "AT-A"), List.of(new TrackSummary("AT-A", "ELIGIBLE", null)));
-        when(targetReader.findNoticeVersions(any())).thenReturn(List.of(
+        when(noticeTrackQuery.findJudgmentVersions(any())).thenReturn(List.of(
             noticeVersion("NV-A-1", true), noticeVersion("NV-B-1", true), noticeVersion("NV-C-1", false),
             noticeVersion("NV-D-1", true)));
         when(judgmentClient.judgeBatch(any())).thenReturn(List.of(
@@ -124,7 +127,7 @@ class NoticeJudgmentServiceTest {
                 new TrackSummary("AT-C", "ELIGIBLE", new ScopeUnit("BAND", "1구간"), null)));
         BatchItem withoutTracks = new BatchItem("NV-D-1", NoticeStatus.JUDGED, null,
             new NoticeResult("ELIGIBLE", 1, 1, "AT-D"), null);
-        when(targetReader.findNoticeVersions(any())).thenReturn(List.of(
+        when(noticeTrackQuery.findJudgmentVersions(any())).thenReturn(List.of(
             noticeVersion("NV-A-1", true), noticeVersion("NV-B-1", true), noticeVersion("NV-D-1", true)));
         when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.Success<>(ranked),
             new JudgmentResult.Success<>(banded), new JudgmentResult.Success<>(withoutTracks)));
@@ -140,7 +143,7 @@ class NoticeJudgmentServiceTest {
 
     @Test
     void judgmentsWithoutProfileAreNotEvaluated() {
-        when(targetReader.findNoticeVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
+        when(noticeTrackQuery.findJudgmentVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
 
         List<Judgment> judgments = service.findJudgments(BEFORE_ONBOARDING, List.of("NV-A-1"));
 
@@ -150,7 +153,7 @@ class NoticeJudgmentServiceTest {
 
     @Test
     void judgmentsWithoutEnabledNoticesDoNotCallJudgmentApi() {
-        when(targetReader.findNoticeVersions(any())).thenReturn(List.of(noticeVersion("NV-C-1", false)));
+        when(noticeTrackQuery.findJudgmentVersions(any())).thenReturn(List.of(noticeVersion("NV-C-1", false)));
 
         List<Judgment> judgments = service.findJudgments(MINSU, List.of("NV-C-1"));
 
@@ -160,8 +163,8 @@ class NoticeJudgmentServiceTest {
 
     @Test
     void judgmentsUseStoredProfileAndMyTrackOfEachNotice() {
-        when(targetReader.findNoticeVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
-        when(targetReader.findMyTrackIds(MINSU, List.of(20L))).thenReturn(Map.of(20L, "AT-A"));
+        when(noticeTrackQuery.findJudgmentVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
+        when(myTrackQuery.findMyTrackIds(MINSU, List.of(20L))).thenReturn(Map.of(20L, "AT-A"));
         when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.NotReady<>()));
 
         service.findJudgments(MINSU, List.of("NV-A-1"));
@@ -176,7 +179,7 @@ class NoticeJudgmentServiceTest {
     @Test
     void judgmentsAreJudgedWithLatestProfileOnEveryView() {
         // 목록은 기록을 재사용하지 않으므로 내 정보를 바꾼 뒤 다시 보면 바뀐 프로필로 판정한다(6.1, -574)
-        when(targetReader.findNoticeVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
+        when(noticeTrackQuery.findJudgmentVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
         when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.NotReady<>()));
         service.findJudgments(MINSU, List.of("NV-A-1"));
 
@@ -202,8 +205,8 @@ class NoticeJudgmentServiceTest {
             new History("NOT_SET", List.of()));
     }
 
-    private static JudgmentNoticeVersion noticeVersion(String sourceId, boolean judgmentEnabled) {
-        return new JudgmentNoticeVersion(10, 20, sourceId, 0, "1.5", judgmentEnabled, null);
+    private static JudgmentVersion noticeVersion(String sourceId, boolean judgmentEnabled) {
+        return new JudgmentVersion(10, 20, sourceId, 0, "1.5", judgmentEnabled, null);
     }
 
     /** 182 정답 U4-08(= -183 예시 01과 같은 판정)의 기대 응답 */

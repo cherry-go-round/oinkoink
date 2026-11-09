@@ -10,9 +10,9 @@ import com.oinkoink.domain.judgment.application.exception.MemberNotFoundExceptio
 import com.oinkoink.domain.judgment.application.exception.NoticeNotFoundException;
 import com.oinkoink.domain.judgment.application.exception.TrackNotAvailableException;
 import com.oinkoink.domain.judgment.application.exception.TrackNotFoundException;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.MyTrackWriter;
 import com.oinkoink.domain.judgment.infrastructure.persistence.MyTrackWriter.MyTrackSelection;
+import com.oinkoink.domain.member.application.MemberProfileQueryService;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.CurrentNoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.TrackKey;
@@ -28,13 +28,15 @@ import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.TrackKe
 public class MyTrackService {
 
     private final NoticeTrackQueryRepository noticeTrackQuery;
-    private final JudgmentTargetReader targetReader;
+    private final MemberProfileQueryService memberProfiles;
+    private final MyTrackQueryRepository myTrackQuery;
     private final MyTrackWriter myTrackWriter;
 
-    public MyTrackService(NoticeTrackQueryRepository noticeTrackQuery, JudgmentTargetReader targetReader,
-        MyTrackWriter myTrackWriter) {
+    public MyTrackService(NoticeTrackQueryRepository noticeTrackQuery, MemberProfileQueryService memberProfiles,
+        MyTrackQueryRepository myTrackQuery, MyTrackWriter myTrackWriter) {
         this.noticeTrackQuery = noticeTrackQuery;
-        this.targetReader = targetReader;
+        this.memberProfiles = memberProfiles;
+        this.myTrackQuery = myTrackQuery;
         this.myTrackWriter = myTrackWriter;
     }
 
@@ -46,7 +48,7 @@ public class MyTrackService {
      */
     public Optional<String> findMyTrackId(long memberId, String noticeId) {
         return noticeTrackQuery.findCurrentVersion(noticeId)
-            .flatMap(version -> targetReader.findMyTrackId(memberId, version.noticeId()));
+            .flatMap(version -> myTrackQuery.findMyTrackId(memberId, version.noticeId()));
     }
 
     /**
@@ -59,7 +61,7 @@ public class MyTrackService {
      */
     @Transactional
     public MyTrackResponse updateMyTrack(long memberId, String noticeId, String trackId) {
-        if (targetReader.findMemberById(memberId).isEmpty()) {
+        if (memberProfiles.findInputVersion(memberId).isEmpty()) {
             throw new MemberNotFoundException(memberId);
         }
         CurrentNoticeVersion version = noticeTrackQuery.findCurrentVersion(noticeId)

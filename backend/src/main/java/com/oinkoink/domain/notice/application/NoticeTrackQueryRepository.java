@@ -1,6 +1,7 @@
 package com.oinkoink.domain.notice.application;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +19,16 @@ public interface NoticeTrackQueryRepository {
      * 공고의 현재 버전. {@code noticeId}는 추출 계약의 공고 id({@code notice.service_notice_id})다.
      */
     Optional<CurrentNoticeVersion> findCurrentVersion(String noticeId);
+
+    /**
+     * 추출 계약의 공고 버전 id로 판정에 쓰는 버전 값을 찾는다(-236). 현재 버전인지는 보지 않는다.
+     */
+    Optional<JudgmentVersion> findJudgmentVersion(String sourceNoticeVersionId);
+
+    /**
+     * 여러 공고 버전을 한 번에 읽는다(-280 다건 조회). 받은 id 순서대로 돌려주고, DB에 없는 id는 뺀다.
+     */
+    List<JudgmentVersion> findJudgmentVersions(List<String> sourceNoticeVersionIds);
 
     /**
      * 공고 버전·규칙 차수의 신청 구분. 적재 순서(내부 id 순)대로 돌려준다.
@@ -84,6 +95,23 @@ public interface NoticeTrackQueryRepository {
      * @param sourceNoticeVersionId 추출 계약의 공고 버전 id(판정 요청에 쓰는 값)
      */
     record CurrentNoticeVersion(long noticeId, long noticeVersionId, String sourceNoticeVersionId) {
+    }
+
+    /**
+     * 판정 기록·재사용 판단에 쓰는 공고 버전 값. 판정 개방 여부는 공고의 공급 유형 매핑 값이고, 매핑이 없는 공고는
+     * 열리지 않은 것으로 본다(DDL 기본값 false와 같다).
+     *
+     * @param ruleRevision 활성 규칙 차수. 아직 공개된 규칙이 없으면 null
+     * @param judgmentEnabledAt 지금 판정 개방 설정이 적용된 시각. 기록하지 않았으면 null
+     */
+    record JudgmentVersion(
+        long noticeVersionId,
+        long noticeId,
+        String sourceNoticeVersionId,
+        @Nullable Integer ruleRevision,
+        String schemaVersion,
+        boolean judgmentEnabled,
+        @Nullable OffsetDateTime judgmentEnabledAt) {
     }
 
     /**

@@ -1,10 +1,14 @@
 package com.oinkoink.domain.notice.infrastructure;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -21,6 +25,14 @@ import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepository {
 
     private static final String SUBTRACT_POINTS = "SUBTRACT_POINTS";
+
+    private static final String JUDGMENT_VERSION_SELECT = """
+        select nv.notice_version_id, nv.notice_id, nv.source_notice_version_id, nv.rule_revision, nv.schema_version,
+               coalesce(stm.judgment_enabled, false) as judgment_enabled, stm.judgment_enabled_at
+        from housing.notice_version nv
+        join housing.notice n on n.notice_id = nv.notice_id
+        left join housing.supply_type_mapping stm on stm.supply_type_mapping_id = n.supply_type_mapping_id
+        """;
 
     private final JdbcClient jdbcClient;
 
@@ -45,6 +57,40 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
             .query((rs, rowNum) -> new CurrentNoticeVersion(rs.getLong("notice_id"),
                 rs.getLong("notice_version_id"), rs.getString("source_notice_version_id")))
             .optional();
+    }
+
+    @Override
+    public Optional<JudgmentVersion> findJudgmentVersion(String sourceNoticeVersionId) {
+        return jdbcClient.sql(JUDGMENT_VERSION_SELECT + "where nv.source_notice_version_id = :sourceId")
+            .param("sourceId", sourceNoticeVersionId)
+            .query((rs, rowNum) -> toJudgmentVersion(rs))
+            .optional();
+    }
+
+    @Override
+    public List<JudgmentVersion> findJudgmentVersions(List<String> sourceNoticeVersionIds) {
+        if (sourceNoticeVersionIds.isEmpty()) {
+            return List.of();
+        }
+        Map<String, JudgmentVersion> found = jdbcClient
+            .sql(JUDGMENT_VERSION_SELECT + "where nv.source_notice_version_id in (:sourceIds)")
+            .param("sourceIds", sourceNoticeVersionIds)
+            .query((rs, rowNum) -> toJudgmentVersion(rs))
+            .list()
+            .stream()
+            .collect(Collectors.toMap(JudgmentVersion::sourceNoticeVersionId, Function.identity()));
+        return sourceNoticeVersionIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
+    }
+
+    private static JudgmentVersion toJudgmentVersion(ResultSet rs) throws SQLException {
+        return new JudgmentVersion(
+            rs.getLong("notice_version_id"),
+            rs.getLong("notice_id"),
+            rs.getString("source_notice_version_id"),
+            rs.getObject("rule_revision", Integer.class),
+            rs.getString("schema_version"),
+            rs.getBoolean("judgment_enabled"),
+            rs.getObject("judgment_enabled_at", OffsetDateTime.class));
     }
 
     @Override

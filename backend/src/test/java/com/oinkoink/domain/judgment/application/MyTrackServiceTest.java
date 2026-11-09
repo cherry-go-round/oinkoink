@@ -16,7 +16,6 @@ import com.oinkoink.domain.judgment.application.exception.MemberNotFoundExceptio
 import com.oinkoink.domain.judgment.application.exception.NoticeNotFoundException;
 import com.oinkoink.domain.judgment.application.exception.TrackNotAvailableException;
 import com.oinkoink.domain.judgment.application.exception.TrackNotFoundException;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
@@ -38,7 +37,7 @@ class MyTrackServiceTest {
     private MyTrackService service;
 
     @Autowired
-    private JudgmentTargetReader targetReader;
+    private MyTrackQueryRepository myTrackQuery;
 
     @Autowired
     private JdbcClient jdbcClient;
@@ -50,7 +49,7 @@ class MyTrackServiceTest {
         MyTrackResponse response = service.updateMyTrack(memberId, NOTICE, YOUTH);
 
         assertThat(response).isEqualTo(new MyTrackResponse(YOUTH, true));
-        assertThat(targetReader.findMyTrackId(memberId, noticeId())).contains(YOUTH);
+        assertThat(myTrackQuery.findMyTrackId(memberId, noticeId())).contains(YOUTH);
         assertThat(savedVersion(memberId)).isEqualTo("NV-A355-2");
     }
 
@@ -73,7 +72,7 @@ class MyTrackServiceTest {
         service.updateMyTrack(memberId, NOTICE, YOUTH);
         service.updateMyTrack(memberId, NOTICE, YOUTH_PRIORITY);
 
-        assertThat(targetReader.findMyTrackId(memberId, noticeId())).contains(YOUTH_PRIORITY);
+        assertThat(myTrackQuery.findMyTrackId(memberId, noticeId())).contains(YOUTH_PRIORITY);
         assertThat(savedVersion(memberId)).isEqualTo("NV-A355-2");
         assertThat(jdbcClient.sql("""
                 select count(*), max(answers_json::text)
@@ -92,7 +91,7 @@ class MyTrackServiceTest {
 
         assertThatThrownBy(() -> service.updateMyTrack(memberId, NOTICE, STUDENT))
             .isInstanceOf(TrackNotAvailableException.class);
-        assertThat(targetReader.findMyTrackId(memberId, noticeId())).isEmpty();
+        assertThat(myTrackQuery.findMyTrackId(memberId, noticeId())).isEmpty();
     }
 
     @Test

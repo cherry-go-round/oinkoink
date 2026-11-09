@@ -38,7 +38,7 @@ domain/
 
 ## 후속 구현의 담당 위치
 
-- AI 스키마의 읽기 전용 조회는 `notice/infrastructure`에서 구현하고 `notice/application` 계약으로 제공한다. 판정 모듈의 임시 `JudgmentTargetReader`를 공용 조회 계층으로 확대하지 않는다.
+- AI 스키마의 읽기 전용 조회는 `notice/infrastructure`에서 구현하고 `notice/application` 계약으로 제공한다. 판정 모듈도 공고 버전 값은 `NoticeTrackQueryRepository`로 읽는다.
 - 판정 호출은 `judgment/application`에서 조율하고 Python API 호출·계약은 `judgment/infrastructure/client`가 담당한다. 계산 엔진을 Java에 새로 만들지 않는다.
 - 회원 입력 버전의 업무 소유자는 `member`다. 다른 업무의 변경과 버전 갱신을 연결하는 실제 트랜잭션·동시성 정책은 후속 기능에서 정한다. 이번 재배치는 현재 저장·재사용 정책을 바꾸지 않는다.
 - 제출자료는 준비 여부 체크, 다음 행동은 완료 체크 없는 안내다. 신청 기록은 판정이 없어도 존재할 수 있으며 관련 판정이 있으면 결과를 참조한다.
