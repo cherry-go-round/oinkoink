@@ -102,6 +102,16 @@ class DocumentCheckIntegrationTest {
     }
 
     @Test
+    void spouseHasItsOwnCheckWithoutHouseholdRow() {
+        service.saveCheck(OWNER, APPLICATION_ID, request(PLAIN_REQUIREMENT, "SELF", DocumentCheckState.PREPARED, null));
+        service.saveCheck(OWNER, APPLICATION_ID, request(PLAIN_REQUIREMENT, "SPOUSE", DocumentCheckState.UNPREPARED,
+            null));
+
+        assertThat(queries.findChecks(APPLICATION)).extracting(check -> check.targetKey().value())
+            .containsExactly("SELF", "SPOUSE");
+    }
+
+    @Test
     void myMyIsAllowedOnlyForMarkedDocuments() {
         service.saveCheck(OWNER, APPLICATION_ID, request(MYMY_REQUIREMENT, "SELF",
             DocumentCheckState.REPLACED_BY_MYMY, null));
