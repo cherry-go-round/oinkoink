@@ -203,7 +203,10 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
 - 중복신청 안내도 「화면 문장은 FE가 생성한다」를 따른다. B1 `multipleApplicationNotice`와 B14 `items[]`에서 `message`를 지우고 문형 코드 `wording`과 값을 내린다. 같은 판단이라도 02와 카드의 문장이 다르기 때문이다(ADR 0013)
 
-### 11/09 건설형 예비 지위 교체 안내 (-312)
+### 11/09 입주에 따른 대기명부 제외 안내 (-380)
+
+- B1 `multipleApplicationNotice`·B15 `items[]`에 `restrictionCode: "MOVE_IN_CLEAR"` 안내가 생긴다. 건설형 4종(국민·영구·행복·통합공공) 중 한 곳에 당첨·계약 완료한 기록이 있을 때 다른 4종 공고의 예비 카드에 「입주하면 이 대기명부에서 빠진다」고 알린다. 문형 `MOVE_IN_WILL_CLEAR`·`MOVE_IN_MAY_CLEAR`와 필드 `counterpartStatus`를 더했다. `counterpartNoticeId`·`counterpartNoticeName`은 상대(당첨·계약 완료) 공고를 가리킨다. B14에는 나오지 않는다(공고 상세 안내는 -612)
+- 당첨·계약 완료는 입주 영향 확인 신호일 뿐이며 실제 입주나 예비 지위 소멸을 확정하지 않는다
 
 - B1 `multipleApplicationNotice`·B15 `items[]`에 같은 법정 유형(국민·영구·행복·통합공공)의 예비입주자 기록 두 건을 짝지은 안내가 생긴다. 문형 `RESERVE_MAY_BE_REPLACED`·`RESERVE_ONE_OF_TWO`와 필드 `counterpartNoticeId`·`counterpartNoticeName`을 더했다. B14에는 나오지 않는다(공고 상세 안내는 -612)
 - 순서 기준은 공고일 → 접수 시작일 → 발표일이다. Notion 결정 50(공고일만)과 달라 Notion 갱신이 필요하다
@@ -3983,7 +3986,7 @@ GET /me/home/applications
 | `status` | `DB` | 신청 상태(`housing_application_record.current_status`). 아래 대응표 |
 | `applicantType` · `supplyClass` | `DB` | 회원이 기록한 신청 구분의 신청자 유형·공급구분(A1 `tracks[]`와 같은 코드) → 카드 요약 줄 「청년 · 일반공급」. 신청 구분을 아직 기록하지 않았으면 둘 다 `null` |
 | `assessment` | `AI·BE` | 그 신청 구분의 판정 기록 요약. `assessmentState`·`failureReason`은 A11 `items[].assessment`, `rank`는 A1 `tracks[].rank`와 같으며 없을 수 있다. `JUDGED`이고 `rank.value`가 있을 때만 FE가 예상 순위 「예상 2순위」를 붙인다. 신청 구분이 없으면 `null` |
-| `multipleApplicationNotice` | `BE` | 이 기록의 중복신청 안내 한 건. 모양은 B14 `items[]`와 같고 여러 건이면 B14 정렬의 첫 항목이다. 없거나 확인 실패면 `null`이며 카드는 유지한다(-376). 건설형 예비 지위 교체 안내(`RESERVE_REPLACED`)도 같은 모양이며 `counterpartNoticeId`·`counterpartNoticeName`이 추가로 온다(-312, B15 「예비 지위 교체 안내」) |
+| `multipleApplicationNotice` | `BE` | 이 기록의 중복신청 안내 한 건. 모양은 B14 `items[]`와 같고 여러 건이면 B14 정렬의 첫 항목이다. 없거나 확인 실패면 `null`이며 카드는 유지한다(-376). 건설형 예비 지위 교체 안내(`RESERVE_REPLACED`)도 같은 모양이며 `counterpartNoticeId`·`counterpartNoticeName`이 추가로 온다(-312, B15 「예비 지위 교체 안내」). 입주에 따른 대기명부 제외 안내(`MOVE_IN_CLEAR`)도 같은 모양이며 `counterpartStatus`가 더 온다(-380, B15 「입주에 따른 대기명부 제외 안내」). 한 기록에 둘이 겹치면 예비 지위 교체가 먼저다 |
 
 FE 표기:
 
@@ -5171,7 +5174,7 @@ A14와 분리한 호출이다. 대조가 실패해도 공고 상세 상단·하�
 | `items` | `BE` | 안내 전체. 서버는 자르지 않는다. 3줄 이상이면 FE가 2줄 + 「외 n건」으로 표시한다 |
 | `applicationId` | `DB` | 안내의 원인인 본인 신청 기록 ID 문자열 |
 | `restrictionId` | `DB` | 기존 공고의 제한 조항 추출 ID. A8 `subjectId`로 쓴다 |
-| `restrictionCode` | `DB` | `DOC_SUBMITTED` · `RESERVE_HOLD`. B1·B15는 `RESERVE_REPLACED`도 낸다(-312, 아래 「B15 예비 지위 교체 안내」). B14는 내지 않는다 |
+| `restrictionCode` | `DB` | `DOC_SUBMITTED` · `RESERVE_HOLD`. B1·B15는 `RESERVE_REPLACED`(-312, 아래 「B15 예비 지위 교체 안내」)와 `MOVE_IN_CLEAR`(-380, 「B15 입주에 따른 대기명부 제외 안내」)도 낸다. B14는 내지 않는다 |
 | `label` | `BE` | `CURRENT_RESTRICTION`(지금 신청 불가) · `FUTURE_IMPACT`(앞으로 영향) · `STATUS_CHECK`(상태 확인) |
 | `wording` | `BE` | 문형 코드. 아래 「중복신청 안내의 문형 코드」 참고. FE가 이 코드와 값으로 화면 문장을 만든다 |
 | `sourceNoticeId` | `DB` | 제한 조항이 있는 기존 공고. 지금 보는 공고가 아니다 |
@@ -5180,7 +5183,8 @@ A14와 분리한 호출이다. 대조가 실패해도 공고 상세 상단·하�
 | `releaseDate` | `DB` | 확정된 해제 날짜. 미정·개별 안내면 `null`이고 FE는 날짜 없이 「발표 때까지」처럼 쓴다. `STATUS_END`는 예비자 유지기간 종료일이며 문장에는 쓰지 않는다 |
 | `regionCheckRequired` | `BE` | 조항에 지역 범위가 있어 적용 지역 확인 문구를 덧붙인다 |
 | `sameTypeNames` | `BE` | 비교 범위의 공급유형 표시명. 카드의 범위 줄에 쓰고 02에는 표시하지 않는다. 표시명을 못 찾는 유형이 있으면 범위를 줄여 보이지 않도록 `[]`이고 범위 줄을 숨긴다 |
-| `counterpartNoticeId` · `counterpartNoticeName` | `DB·BE` | `RESERVE_REPLACED` 안내(B1·B15)에서 짝지어진 상대 공고의 ID·짧은 이름. 그 밖의 안내는 `null`이다(-312) |
+| `counterpartNoticeId` · `counterpartNoticeName` | `DB·BE` | `RESERVE_REPLACED`·`MOVE_IN_CLEAR` 안내(B1·B15)에서 상대 공고의 ID·짧은 이름. `MOVE_IN_CLEAR`에서는 당첨·계약 완료 기록의 공고다. 그 밖의 안내는 `null`이다(-312·-380) |
+| `counterpartStatus` | `DB` | `MOVE_IN_CLEAR` 안내(B1·B15)에서 상대 기록의 신청 상태. `SELECTED`(당첨) · `CONTRACTED`(계약 완료). 그 밖의 안내는 `null`이다(-380) |
 
 ### 중복신청 안내의 문형 코드
 
@@ -5196,6 +5200,8 @@ BE는 어떤 문형인지까지 판단하고 문장은 FE가 화면 문맥에 �
 | `RESULT_CHECK` | 해제 날짜가 지났다. 결과·상태 등록을 요청한다 | `releaseEvent`별로 발표가 났을 수 있어요 · 결과 등록 / 서류제출 기간이 끝났을 수 있어요 · 상태 등록 / 예비자 지위가 끝났을 수 있어요 · 상태 등록 |
 | `RESERVE_MAY_BE_REPLACED` | 같은 유형의 더 늦은 공고(`counterpartNoticeName`)에 예비로 올라 이 공고의 예비 지위가 없어졌을 수 있다. 상태 확인을 요청한다. B1·B15에만 나온다(-312) | (예) 「{counterpartNoticeName}」 예비로 이 예비 지위가 없어졌을 수 있어요 · 상태 확인 |
 | `RESERVE_ONE_OF_TWO` | 같은 유형의 예비 두 건 중 어느 쪽이 먼저인지 알 수 없다(날짜가 모두 같거나 비교 날짜가 불확실). 양쪽 카드에 나오며 상태 확인을 요청한다. B1·B15에만 나온다(-312) | (예) 「{counterpartNoticeName}」와 둘 중 한 곳만 예비 지위가 남을 수 있어요 · 상태 확인 |
+| `MOVE_IN_WILL_CLEAR` | 건설형 4종 중 다른 공고(`counterpartNoticeName`)에 당첨했거나 계약했다(`counterpartStatus`). 입주하면 이 예비 카드의 대기명부에서 빠진다. 입주나 지위 소멸을 확정하지 않으며 상태 확인을 요청한다. B1·B15에만 나온다(-380) | (예) 「{counterpartNoticeName}」에 입주하면 이 공고의 대기명부에서 빠져요 · 상태 확인 |
+| `MOVE_IN_MAY_CLEAR` | 위와 같으나 근거 조항에 원문 충돌이 있어 단정하지 않는다. B1·B15에만 나온다(-380) | (예) 「{counterpartNoticeName}」에 입주하면 이 공고의 대기명부에서 빠질 수 있어요 · 상태 확인 |
 
 `regionCheckRequired`가 `true`면 「적용 지역을 확인해 주세요」를 덧붙인다. 위 예는 188 구현 때의 02 문장이고 최종 카피는 화면 작업에서 정한다.
 
@@ -5289,6 +5295,39 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 - 카드당 한 건이다. 상대는 짝지어진 공고 중 가장 늦은 공고이고, 같은 날짜면 최근 등록 기록의 공고다. 예비가 셋이면 A→B→C 순서일 때 A·B 카드에 C가 오고 C 카드에는 없다
 - `label`은 `STATUS_CHECK`, `releaseEvent`는 `STATUS_END`, `releaseDate`는 `null`, `sameTypeNames`는 `[]`이다. 한쪽이 예비가 아니게 되면 다음 조회에서 사라진다
 - 접수일은 `APPLY` 일정의 시작일이다. 사용자가 예비 선정을 `SELECTED`(당첨)로 기록하면 짝짓기에서 빠진다
+
+### B15 입주에 따른 대기명부 제외 안내 (-380)
+
+건설형 4종 중 한 곳에 당첨·계약 완료한 기록이 있으면 다른 4종 공고의 예비 카드에 「입주하면 대기명부에서 빠진다」고 알린다(공공임대주택 예비입주자 업무처리지침 제10조 제3항, 건설형 공공임대주택 공고의 명부 제외 문구). 당첨·계약 완료는 입주 영향을 확인하라는 신호일 뿐 실제 입주나 예비 지위 소멸을 확정하지 않는다. 상태를 자동으로 바꾸지 않는다.
+
+```json
+{
+  "applicationId": "1024",
+  "restrictionId": "DX-M08-01",
+  "restrictionCode": "MOVE_IN_CLEAR",
+  "label": "STATUS_CHECK",
+  "wording": "MOVE_IN_WILL_CLEAR",
+  "sourceNoticeId": "N-M08",
+  "sourceNoticeName": "김제 국민임대",
+  "releaseEvent": "STATUS_END",
+  "releaseDate": null,
+  "regionCheckRequired": false,
+  "sameTypeNames": [],
+  "counterpartNoticeId": "N-SH428",
+  "counterpartNoticeName": "서울 행복주택",
+  "counterpartStatus": "CONTRACTED"
+}
+```
+
+- 카드 조건: 공고 연결·진행 중·상태 `RESERVE`, 법정 유형(`legal_type`)이 국민(`NATIONAL`)·영구(`PERMANENT`)·행복(`HAPPY`)·통합공공(`INTEGRATED`) 중 하나다. 직접 입력·종료 기록은 카드가 아니다
+- 신호 조건: 같은 회원의 공고 연결 기록 중 법정 유형이 위 4종이고 다른 공고이며, 상태가 `SELECTED`(당첨)·`CONTRACTED`(계약 완료)다. 당첨은 진행 중일 때만, 계약 완료는 종료 목록으로 옮겼어도 신호다(ADR 0008: 계약 완료로 옮긴 기록은 종료 사유가 없다). 미선정·포기·기타 사유로 종료한 기록은 신호가 아니다. 앱에는 입주 완료 상태가 없어 이미 입주한 사용자는 계약 완료 기록으로만 드러난다
+- 두 법정 유형이 서로 같을 필요는 없고 기관은 가리지 않는다. 4종 밖 유형(매입임대·전세임대 등)은 카드·신호 양쪽에서 제외한다. 법정 유형은 `supply_type_mapping.legal_type`으로만 판단하고 상품 표시명이나 `compare_basis`로 대신하지 않는다
+- 근거: 두 공고 중 한 곳이라도 검증 통과·근거 있는 `MOVE_IN_CLEAR` 조항이 있어야 안내한다. `sourceNoticeId`·`restrictionId`는 그 조항이 있는 공고다(두 곳 모두 있으면 카드 자신의 공고)
+- 문형: 근거 조항에 원문 충돌이 없으면 `MOVE_IN_WILL_CLEAR`, 있으면 `MOVE_IN_MAY_CLEAR`다. 둘 다 입주를 단정하지 않는다
+- 카드당 한 건이다. 신호가 둘 이상이면 계약 완료 기록이 먼저이고, 같은 상태면 최근 등록한 기록의 공고다. `label`은 `STATUS_CHECK`, `releaseEvent`는 `STATUS_END`, `releaseDate`는 `null`, `sameTypeNames`는 `[]`이다
+- 한 카드에 `RESERVE_REPLACED`와 겹치면 `RESERVE_REPLACED`가 먼저다
+- 예비 카드가 종료되거나 신호 기록이 당첨·계약 완료가 아니게 되거나 종료 사유가 붙으면 다음 조회에서 사라진다. B14에는 나오지 않는다
+- 한계: 지침의 적용 범위 원문을 확인하지 못해 4종 밖 유형은 보수적으로 제외했다. 앱에 기록하지 않은 입주는 알 수 없다
 
 ### 빈 값·상태
 
