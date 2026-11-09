@@ -191,6 +191,24 @@ def get_extraction_result(
     return build_extraction_result(stored)
 
 
+def get_latest_rule_revision(conn: psycopg.Connection, notice_version_id: str) -> int:
+    """그 공고 버전에 저장한 가장 큰 차수(공개 여부·실패 차수 포함). 없으면 예외."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT max(r.rule_revision) AS revision
+            FROM notice_revision r
+            JOIN notice_version v ON v.notice_version_id = r.notice_version_id
+            WHERE v.source_notice_version_id = %s
+            """,
+            (notice_version_id,),
+        )
+        row = cur.fetchone()
+    if row is None or row["revision"] is None:
+        raise NoticeRevisionNotFoundError(f"{notice_version_id}에 저장한 차수가 없습니다")
+    return int(row["revision"])
+
+
 # ---- 저장 ----
 
 

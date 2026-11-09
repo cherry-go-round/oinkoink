@@ -13,8 +13,9 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 
 | 파일 | 내용 |
 | --- | --- |
-| `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST… \| collect-lh … \| collect-sh … \| convert-pdf …]` |
+| `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST… \| collect-lh … \| collect-sh … \| convert-pdf … \| relocate-evidence …]` |
 | `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(배치 흐름이 수집 결과로 만든다). `extra_documents`(양식·단지 이미지·카탈로그)는 파싱하지 않고 문서 행으로만 저장한다 |
+| `relocate_evidence.py` | 523 전에 원본 HWP·HWPX로 파싱한 근거 조항을 보기용 PDF 위치로 옮긴 다음 차수 만들기(615, 일회성 `relocate-evidence`). 같은 구조(블록·항목·표 행)의 새 조항 중 글자가 같은 것 → 같은 쪽 이어진 블록 → 길이 비 0.8 이상으로 품는 것 순서로 맞추고, 못 맞추면 옛 조항을 둔다 |
 | `convert_pdf.py` | HWP·HWPX를 보기용 PDF로 바꾸기(523). `convert_to_pdf`는 `soffice`(LibreOffice + H2Orestart, ai 이미지에 있음)를 파일마다 새 임시 프로필로, 120초 제한으로 실행한다. 바꾼 PDF는 S3 `converted/{원본 content_hash}.pdf`에 한 번만 두고 문서 계약 칸 `converted_s3_key`에 남긴다(BE A9·A10이 읽는다). 바꾸지 못하면 칸을 비우고 처리를 계속한다. 파이프라인에는 진짜 저장소를 쥔 `build_pdf_converter(store)`를 넘긴다. 회차 모으기(쓰기를 버리는 저장소)에서도 PDF가 한 번 남아야 다시 바꾸지 않고, PDF 바이트가 매번 달라 파싱도 다시 부르지 않는다(531). `backfill_converted_pdfs`는 일회성 `convert-pdf` |
 | `batch.py` | `run_batch(job, …)`: 배치 한 번(294). 기관 수집 → 상품 분류 → 공고별 `run_notice` → 수집시도·요약 → `finish_batch_job`. 아래 "배치 흐름" |
 | `llm_cache.py` | GMS 응답 기록(230, 360). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다. serve는 S3 `llm/`, `run-local`은 `--store-dir/llm-cache/`. 기록 키는 지시문 글만 보고, 사용량에 캐시 토큰·배치 여부를 남긴다(515) |
@@ -106,6 +107,18 @@ python -m oinkoink_ai.worker convert-pdf --apply  # 바꿔서 S3에 두고 문�
 - 받아 둔 HWP·HWPX(`s3_key` 있음) 중 `payload_json.converted_s3_key`가 없는 문서를 원본 해시별로 한 번 바꾸고, 같은 해시의 문서 행에 키를 더한다. 원본 칸(`s3_key`·`content_hash`)은 건드리지 않는다.
 - 파일마다 커밋한다. 이미 남긴 문서는 건너뛰므로 다시 돌려도 된다. 바꾸지 못한 파일이 있으면 종료 코드 1이다.
 - 배치(`serve`)는 새로 처리하는 공고에서 같은 일을 한다. 이 명령은 523 전에 저장한 공고용이다. 이미 적재한 결과를 다시 적재하면(`payload_json`을 다시 씀) 키가 빠질 수 있어 이 명령을 다시 돌린다.
+
+### `relocate-evidence` (원본 HWP로 파싱한 근거 조항을 보기용 PDF 위치로 옮기기, 615)
+
+```bash
+python -m oinkoink_ai.worker relocate-evidence NV-M08-1 NV-YJ26-1          # 맞추기 결과만 로그에
+python -m oinkoink_ai.worker relocate-evidence NV-M08-1 NV-YJ26-1 --apply  # 새 차수를 저장·공개
+```
+
+- 523 전에 원본 HWP·HWPX로 파싱한 문서(파싱 결과 키가 원본 해시 기준, 보기용 PDF 있음) 중 근거 연결이 있는 조항만 대상이다. 그 문서의 보기용 PDF를 Upstage로 파싱해 글자로 맞춘다(`relocate_evidence.py`).
+- 맞춘 조항은 원문 그대로 위치만 바꾼 새 조항(`<원래 id>-n<차수>`)이 되고, 근거 연결이 새 id를 가리키는 다음 차수가 된다. 객체(규칙 등)는 그대로이고 LLM은 부르지 않는다. 조항 행은 트리거가 UPDATE를 막아 고치지 않는다.
+- 기본은 DB·S3를 읽기만 한다(Upstage는 부르고 파싱 캐시는 남기지 않음). `--apply`면 파싱 캐시를 남기고 공고 버전마다 커밋하며, 보고를 `runs/{공고 버전}/{차수}/report.json`에 둔다. 다시 돌리면 이미 PDF로 파싱한 문서라 건너뛴다.
+- 판정 재사용 키에 차수가 들어 있어, 공개 뒤 판정은 조회할 때 다시 계산된다.
 
 ## 공고 1건 순서 (`run_notice`)
 

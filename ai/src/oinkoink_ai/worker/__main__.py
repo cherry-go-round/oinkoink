@@ -28,6 +28,9 @@
   배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
 - `refresh-nearby`: 이미 저장한 단지 행 중 주변 시설이 옛 종류인 행만 저장된 좌표로 시설을 다시
   구한다(520). 카카오 로컬만 부르고 기관 API는 부르지 않아서 QA 공고 행도 고친다.
+- `relocate-evidence NV… [--apply]`: 523 전에 원본 HWP·HWPX로 파싱한 근거 조항(Q&A)을 보기용 PDF
+  위치로 옮긴 다음 차수를 만든다(615). 기본은 Upstage만 부르고 맞추기 결과를 로그에 남긴다.
+  `--apply`면 새 차수를 저장·공개하고 `runs/{공고 버전}/{차수}/report.json`에 보고를 둔다.
 """
 
 from __future__ import annotations
@@ -82,7 +85,11 @@ from oinkoink_ai.store.jobs import (
     finish_interrupted_batch_jobs,
     start_next_batch_job,
 )
-from oinkoink_ai.store.notice_store import save_notice_revision
+from oinkoink_ai.store.notice_store import (
+    get_extraction_result,
+    get_latest_rule_revision,
+    save_notice_revision,
+)
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
 from oinkoink_ai.worker.batch import BatchLimits, run_batch
 from oinkoink_ai.worker.complexes import refresh_nearby, update_notice_complexes
@@ -101,11 +108,13 @@ from oinkoink_ai.worker.llm_cache import (
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
     PipelineDeps,
+    ReadOnlyStore,
     SourceFile,
     build_upstage_parse,
     fill_notice_batches,
     run_notice,
 )
+from oinkoink_ai.worker.relocate_evidence import relocate_evidence
 
 logger = logging.getLogger("oinkoink_ai.worker")
 
@@ -295,6 +304,44 @@ def run_convert_pdf(settings: Settings, connect: Connect, *, apply: bool) -> int
     store = S3ObjectStore(settings)
     counts = backfill_converted_pdfs(lambda: connect(settings), store, convert_to_pdf, apply=apply)
     return 1 if counts["failed"] else 0
+
+
+def run_relocate_evidence(
+    settings: Settings, connect: Connect, version_ids: Sequence[str], *, apply: bool
+) -> int:
+    """원본 HWP·HWPX로 파싱한 근거 조항을 보기용 PDF 위치로 옮긴 다음 차수를 만든다(615).
+
+    기본은 DB·S3를 읽기만 하고 문서별 맞추기 결과를 로그에 남긴다(Upstage는 부르고 캐시는 안 남김).
+    `apply`면 파싱 캐시를 남기고 공고 버전마다 새 차수를 저장·공개한 뒤 처리 기록 자리에 보고를
+    둔다.
+    """
+    s3 = S3ObjectStore(settings)
+    store: ObjectStore = s3 if apply else ReadOnlyStore(s3)
+    with UpstageClient(settings) as upstage:
+        parse = build_upstage_parse(upstage, store)
+        for version_id in version_ids:
+            with connect(settings) as conn:
+                conn.read_only = not apply
+                result = get_extraction_result(conn, version_id)
+                revision = get_latest_rule_revision(conn, version_id) + 1
+                relocation = relocate_evidence(result, revision=revision, store=store, parse=parse)
+                report = relocation.to_report()
+                logger.info("relocate-evidence %s", json.dumps(report, ensure_ascii=False))
+                if not apply or relocation.result is None:
+                    continue
+                saved = save_notice_revision(conn, relocation.result)
+                s3.save_object(
+                    f"runs/{version_id}/{revision}/report.json",
+                    json.dumps(report, ensure_ascii=False, indent=2).encode(),
+                    "application/json",
+                )
+                logger.info(
+                    "relocate-evidence %s: 차수 %d 저장, 공개=%s",
+                    version_id,
+                    revision,
+                    saved.published,
+                )
+    return 0
 
 
 def run_refresh_nearby(settings: Settings, connect: Connect) -> int:
@@ -534,6 +581,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "convert-pdf", help="저장한 HWP·HWPX 첨부를 보기용 PDF로 바꾸기(523). 기본은 대상만 센다"
     )
     convert.add_argument("--apply", action="store_true", help="실제로 바꾸고 문서 행에 남긴다")
+    relocate = commands.add_parser(
+        "relocate-evidence",
+        help="원본 HWP로 파싱한 근거 조항을 보기용 PDF 위치로 옮긴 차수 만들기(615). 기본은 보고만",
+    )
+    relocate.add_argument("notice_version_ids", nargs="+", help="공고 버전 id(예: NV-M08-1)")
+    relocate.add_argument("--apply", action="store_true", help="새 차수를 저장·공개한다")
     args = parser.parse_args(argv)
     if args.command == "run-local" and args.live and args.replay is None:
         parser.error("--live는 --replay와 함께 쓴다")
@@ -561,6 +614,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_refresh_nearby(settings, open_connection)
     if args.command == "convert-pdf":
         return run_convert_pdf(settings, open_connection, apply=args.apply)
+    if args.command == "relocate-evidence":
+        return run_relocate_evidence(
+            settings, open_connection, args.notice_version_ids, apply=args.apply
+        )
     if args.command == "run-local":
         if args.provider:
             settings = settings.model_copy(update={"llm_provider": args.provider})
