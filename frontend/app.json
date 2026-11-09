@@ -38,7 +38,8 @@
         {
           "nativeAppKey": "REDACTED",
           "android": {
-            "authCodeHandlerActivity": true
+            "authCodeHandlerActivity": true,
+            "forwardKakaoLinkIntentFilterToMainActivity": true
           }
         }
       ],
