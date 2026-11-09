@@ -32,6 +32,7 @@ from oinkoink_ai.parse import build_clauses
 from oinkoink_ai.parse.document import ParseResult
 from oinkoink_ai.schema.codes import (
     Agency,
+    ChangeSummaryStatus,
     CollectStatus,
     DocumentKind,
     FileFormat,
@@ -40,6 +41,7 @@ from oinkoink_ai.schema.codes import (
     PostStatus,
     SupplyFrame,
 )
+from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.collect_store import (
     RecheckNotice,
     SavedNotice,
@@ -53,6 +55,7 @@ from oinkoink_ai.store.jobs import (
     create_batch_job,
     start_next_batch_job,
 )
+from oinkoink_ai.store.notice_store import NoticeRevisionNotFoundError, get_extraction_result
 from oinkoink_ai.store.object_store import MemoryObjectStore
 from oinkoink_ai.worker import batch
 from oinkoink_ai.worker.batch import BatchLimits, build_notice_source, run_batch
@@ -908,6 +911,74 @@ def _run_db_batch(conn, collector, slot: str, today: date = TODAY) -> dict[str, 
         limits=BatchLimits(),
         today=today,
     )
+
+
+# ---- 정정 요약(607) ----
+
+JEJU_RESULT = FIXTURES / "extraction_samples" / "jeju-youth-purchase.json"
+
+
+def _next_version_result() -> ExtractionResult:
+    data = json.loads(JEJU_RESULT.read_text(encoding="utf-8").replace("-M08-", "-M08X-"))
+    data["notice_version"][0].update(version_no=2, previous_version_id="NV-M08-1")
+    return ExtractionResult.model_validate(data)
+
+
+def _save_with_summary(monkeypatch, read) -> tuple[ExtractionResult, Counter[str]]:
+    monkeypatch.setattr(batch, "get_extraction_result", read)
+    counts: Counter[str] = Counter()
+    conn = SimpleNamespace(transaction=nullcontext)
+    return batch._add_change_summary(conn, _next_version_result(), counts), counts
+
+
+def test_new_version_gets_change_summary(monkeypatch) -> None:
+    previous = ExtractionResult.model_validate_json(JEJU_RESULT.read_text(encoding="utf-8"))
+    result, counts = _save_with_summary(monkeypatch, lambda conn, version_id: previous)
+
+    [summary] = result.change_summary
+    assert (summary.from_version_id, summary.status) == ("NV-M08-1", ChangeSummaryStatus.NO_DIFF)
+    assert counts["change_summary_no_diff"] == 1
+
+
+def test_change_summary_problems_do_not_block_saving(monkeypatch) -> None:
+    def missing(conn, version_id):
+        raise NoticeRevisionNotFoundError(version_id)
+
+    result, counts = _save_with_summary(monkeypatch, missing)
+    assert result.change_summary == [] and counts["change_summary_skipped"] == 1
+
+    previous = ExtractionResult.model_validate_json(JEJU_RESULT.read_text(encoding="utf-8"))
+    monkeypatch.setattr(batch, "build_change_summary", lambda before, after: 1 / 0)
+    result, counts = _save_with_summary(monkeypatch, lambda conn, version_id: previous)
+    assert [s.status for s in result.change_summary] == [ChangeSummaryStatus.FAILED]
+    assert counts["change_summary_failed"] == 1
+
+
+def test_first_version_has_no_change_summary() -> None:
+    first = ExtractionResult.model_validate_json(JEJU_RESULT.read_text(encoding="utf-8"))
+    assert batch._add_change_summary(None, first, Counter()) is first
+
+
+@pytest.mark.db
+def test_batch_saves_change_summary_for_correction(conn) -> None:
+    """실제 DB(607): 정정 글을 원공고의 버전 2로 저장하면 버전 1과 비교한 정정 요약도 저장된다.
+    같은 첨부·같은 녹화 추출이라 바뀐 것이 없다(NO_DIFF)."""
+    _run_db_batch(conn, FakeLHCollector([ORIGINAL], {ORIGINAL_ID: JEJU_ATTACHMENTS}), "S-1")
+    collector = FakeLHCollector([CORRECTION], {CORRECTION_ID: JEJU_ATTACHMENTS})
+    summary = _run_db_batch(conn, collector, "S-2")
+
+    [saved] = get_extraction_result(conn, f"NV-LH-{ORIGINAL_ID}-2").change_summary
+    assert (saved.from_version_id, saved.to_version_id) == (
+        f"NV-LH-{ORIGINAL_ID}-1",
+        f"NV-LH-{ORIGINAL_ID}-2",
+    )
+    assert summary[f"change_summary_{saved.status.lower()}"] == 1
+    assert (saved.status, saved.items, saved.changed_clause_count) == (
+        ChangeSummaryStatus.NO_DIFF,
+        [],
+        0,
+    )
+    assert get_extraction_result(conn, f"NV-LH-{ORIGINAL_ID}-1").change_summary == []
 
 
 @pytest.mark.db

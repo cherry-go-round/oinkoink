@@ -46,6 +46,7 @@ for bundle in (b for b in bundles if b.is_extract_target):
 | `convert.py` | LLM 출력 → `Rule`·`LookupTable`·`HouseholdScope`·`SelectionMethod`, 변환 실패, `validation_status`(REF_UNRESOLVED 포함). 가점·감점 규칙의 배점 항목(P34)은 topic_code에서 점수 단계를 뗀 코드, 이름은 원문 요약에서 단계 글자·순위 괄호를 뗀 것(230) | P5, P6 일부 |
 | `convert_data.py` | 데이터 출력 → `RecruitUnit`·`SupplyAllocation`·`RentCondition`·`ScheduleItem`(230). 금액·호수는 정수, 시세 비율은 소수(%로 오면 100으로 나눔), 시각에 시간대가 없으면 +09:00. 경로가 필수인 공급 배정은 `PENDING_TRACK_ID`를 넣고 P6b가 바꾼다 | P5 |
 | `convert_docs.py` | 서류·전환 기준·중복 제한·공고 행동 출력 → `DocRequirement`·`ConversionRule`·`DuplicateRestriction`·`NoticeAction`(286). 못 읽은 조건은 "모든 신청자"로 두지 않고 UNSUPPORTED. 이율·비율은 소수, 금액은 원 | P5 |
+| `change_summary.py` | 정정 요약(607, 스키마 4.8): 직전·새 버전 추출 결과를 객체 종류별 `natural_key`로 맞춰 추가·삭제·바뀜. id·근거·원문 표기·순서·검증 상태 칸은 빼고, 다른 객체를 가리키는 id는 그 객체의 `natural_key`로 바꿔 비교한다. 근거 조항 `text_hash`가 모두 상대 버전에 있으면 노이즈. 일정·임대조건·공급·전환은 바뀐 칸만 담은 `before`·`after`(공급은 없는 쪽 `units` 0), 신청자격·서류는 개수와 근거. LLM을 부르지 않는다 | 저장 직전(배치) |
 | `houses.py` | 주택목록 시트 행 → `House`, 모집단위 연결(285), 호별 임대조건(410). LLM을 부르지 않는다. 호별형만 만들고, 일부 칸을 못 읽으면 UNRESOLVED, 못 이으면 처리 기록에 남긴다 | P2b |
 | `unit_tables.py` | 모집 대상 표 → 임대조건 전용면적·모집 구분 호수(394). LLM을 부르지 않는다. 주거전용 머리글이 깨진 표는 면적 칸 합계 검산으로 찾는다(496). 못 맞추면 비워 두고 표시를 남긴다 | P6b |
 | `notice_lines.py` | 공고문 줄 → 모집 구분 총 호수(「공급현황 : 총 n호」 등)·임대조건 시세 비율(「시세 n%」가 한 값뿐일 때)(496). LLM을 부르지 않는다. 이미 있는 값은 그대로 두고, 값이 여럿이면 표시만 남긴다 | P6b |
