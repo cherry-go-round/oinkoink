@@ -1,4 +1,4 @@
-package com.oinkoink.domain.notice.application;
+package com.oinkoink.domain.housingapplication.application;
 
 import java.util.List;
 import java.util.Map;
@@ -6,12 +6,16 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.NoticeRecordCountQueryRepository;
+import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationNoticeSearchResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationNoticeSearchResponse.Item;
+import com.oinkoink.domain.notice.application.ApplicationNoticeSearchQueryRepository;
 import com.oinkoink.domain.notice.application.ApplicationNoticeSearchQueryRepository.Row;
-import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse;
-import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse.Item;
+import com.oinkoink.domain.notice.application.NoticePageAssembler;
 
-/** 07-3 ① 신청 기록용 공고 검색(B8 -406). 공고를 찾은 뒤 그 페이지 공고에 회원이 남긴 기록 수를 붙인다. */
+/**
+ * 07-3 ① 신청 기록용 공고 검색(B8 -406). 공고 모듈의 검색 계약으로 공고를 찾은 뒤 그 페이지 공고에 회원이 남긴 기록 수를
+ * 붙인다.
+ */
 @Service
 @Transactional(readOnly = true)
 public class ApplicationNoticeSearchService {

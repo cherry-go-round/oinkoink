@@ -17,12 +17,11 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ActiveApplicationNoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
-import com.oinkoink.domain.notice.application.dto.response.HomeScheduleResponse;
-import com.oinkoink.domain.notice.application.dto.response.HomeScheduleResponse.Event;
 import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeScheduleResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeScheduleResponse.Event;
 import com.oinkoink.domain.notice.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.domain.ReceiptStatus;
 import com.oinkoink.domain.notice.domain.RecruitmentStatus;
@@ -30,13 +29,13 @@ import com.oinkoink.domain.notice.domain.RegionSelection;
 
 @Service
 @Transactional(readOnly = true)
-public class HomeScheduleService {
+public class NoticeScheduleService {
     private final NoticeListQueryRepository reader;
     private final NoticeQueryRepository query;
     private final ActiveApplicationNoticeQueryRepository applications;
     private final Clock clock;
 
-    public HomeScheduleService(NoticeListQueryRepository reader, NoticeQueryRepository query,
+    public NoticeScheduleService(NoticeListQueryRepository reader, NoticeQueryRepository query,
         ActiveApplicationNoticeQueryRepository applications, Clock clock) {
         this.reader = reader;
         this.query = query;
@@ -44,7 +43,7 @@ public class HomeScheduleService {
         this.clock = clock;
     }
 
-    public HomeScheduleResponse findSchedules(long memberId, LocalDate from, LocalDate to, List<String> regions) {
+    public NoticeScheduleResponse findSchedules(long memberId, LocalDate from, LocalDate to, List<String> regions) {
         if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) >= 31) {
             throw new InvalidNoticeFilterException();
         }
@@ -84,7 +83,7 @@ public class HomeScheduleService {
         }
         var unique = new LinkedHashMap<String, Event>();
         events.forEach(event -> unique.put(event.eventId(), event));
-        return new HomeScheduleResponse(asOf, from, to, unique.values().stream()
+        return new NoticeScheduleResponse(asOf, from, to, unique.values().stream()
             .sorted(Comparator.comparing(Event::date).thenComparing(Event::time,
                 Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(Event::eventId)).toList());
     }

@@ -1,4 +1,4 @@
-package com.oinkoink.domain.notice.presentation;
+package com.oinkoink.domain.housingapplication.presentation;
 
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -27,9 +27,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.notice.application.ApplicationNoticeSearchService;
-import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse;
-import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse.Item;
+import com.oinkoink.domain.housingapplication.application.ApplicationNoticeSearchService;
+import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationNoticeSearchResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationNoticeSearchResponse.Item;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.Region;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.RegionSummary;
 

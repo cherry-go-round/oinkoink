@@ -1,4 +1,4 @@
-package com.oinkoink.domain.notice.presentation.dto;
+package com.oinkoink.domain.housingapplication.presentation.dto;
 
 import org.jspecify.annotations.Nullable;
 

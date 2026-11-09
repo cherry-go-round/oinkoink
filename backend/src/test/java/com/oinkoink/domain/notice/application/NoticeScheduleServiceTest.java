@@ -15,14 +15,13 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.application.ActiveApplicationNoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
-import com.oinkoink.domain.notice.application.dto.response.HomeScheduleResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeScheduleResponse;
 import com.oinkoink.domain.notice.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.support.TestClocks;
 
-class HomeScheduleServiceTest {
+class NoticeScheduleServiceTest {
     private static final LocalDate DAY = LocalDate.of(2026, 11, 3);
 
     @Test
@@ -44,9 +43,9 @@ class HomeScheduleServiceTest {
         var second = new ScheduleItem("s2", "DOC_SUBMIT", null, null, "FIXED", DAY.minusDays(1),
             null, null, null, "서류");
         when(query.findSchedule(20, 3)).thenReturn(List.of(first, second, first));
-        var service = new HomeScheduleService(reader, query, applications, TestClocks.DEFAULT);
+        var service = new NoticeScheduleService(reader, query, applications, TestClocks.DEFAULT);
         var result = service.findSchedules(7, DAY.minusDays(1), DAY, List.of());
-        assertThat(result.events()).hasSize(2).extracting(HomeScheduleResponse.Event::date)
+        assertThat(result.events()).hasSize(2).extracting(NoticeScheduleResponse.Event::date)
             .containsExactly(DAY.minusDays(1), DAY);
         assertThat(result.events()).allSatisfy(event -> {
             assertThat(event.noticeTitle()).isEqualTo("현재 제목");
@@ -58,25 +57,25 @@ class HomeScheduleServiceTest {
     void periodEndpointsAreInclusiveAndTimeIsNotInvented() {
         var item = new ScheduleItem("s1", "APPLY", null, null, "FIXED", DAY, null,
             DAY.plusDays(3), LocalTime.of(17, 0), "접수");
-        var events = HomeScheduleService.toEvents("n", "공고", false, item, DAY, DAY.plusDays(3));
-        assertThat(events).extracting(HomeScheduleResponse.Event::point).containsExactly("START", "END");
+        var events = NoticeScheduleService.toEvents("n", "공고", false, item, DAY, DAY.plusDays(3));
+        assertThat(events).extracting(NoticeScheduleResponse.Event::point).containsExactly("START", "END");
         assertThat(events.getFirst().time()).isNull();
         assertThat(events.getLast().time()).isEqualTo("17:00");
-        assertThat(HomeScheduleService.toEvents("n", "공고", false, item, DAY.plusDays(1), DAY.plusDays(2)))
+        assertThat(NoticeScheduleService.toEvents("n", "공고", false, item, DAY.plusDays(1), DAY.plusDays(2)))
             .isEmpty();
     }
 
     @Test
     void singleDayAndUncertainDatesKeepTheirMeaning() {
         var fixed = new ScheduleItem("s1", "ANNOUNCE", null, null, "FIXED", DAY, null, null, null, "발표");
-        assertThat(HomeScheduleService.toEvents("n", "공고", true, fixed, DAY, DAY)).singleElement()
+        assertThat(NoticeScheduleService.toEvents("n", "공고", true, fixed, DAY, DAY)).singleElement()
             .satisfies(event -> {
                 assertThat(event.point()).isNull();
                 assertThat(event.isMyApplication()).isTrue();
             });
         for (String state : List.of("TBD", "INDIVIDUAL_NOTICE")) {
             var uncertain = new ScheduleItem("s1", "ANNOUNCE", null, null, state, DAY, null, null, null, "발표");
-            assertThat(HomeScheduleService.toEvents("n", "공고", true, uncertain, DAY, DAY)).isEmpty();
+            assertThat(NoticeScheduleService.toEvents("n", "공고", true, uncertain, DAY, DAY)).isEmpty();
         }
     }
 
@@ -87,7 +86,7 @@ class HomeScheduleServiceTest {
         when(reader.findRegions()).thenReturn(List.of());
         when(reader.findNotices(NoticeSearchServiceRequest.empty())).thenReturn(List.of());
         when(applications.findNoticeIds(7)).thenReturn(Set.of());
-        var service = new HomeScheduleService(reader, mock(NoticeQueryRepository.class), applications,
+        var service = new NoticeScheduleService(reader, mock(NoticeQueryRepository.class), applications,
             TestClocks.DEFAULT);
         var result = service.findSchedules(7, DAY, DAY.plusDays(30), List.of());
         assertThat(result.events()).isEmpty();

@@ -5,7 +5,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import com.oinkoink.domain.housingapplication.application.ActiveApplicationNoticeQueryRepository;
+import com.oinkoink.domain.notice.application.ActiveApplicationNoticeQueryRepository;
 
 @Repository
 public class JdbcActiveApplicationNoticeQueryRepository implements ActiveApplicationNoticeQueryRepository {

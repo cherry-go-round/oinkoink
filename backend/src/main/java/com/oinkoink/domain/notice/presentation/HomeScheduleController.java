@@ -6,22 +6,22 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.notice.application.HomeScheduleService;
-import com.oinkoink.domain.notice.application.dto.response.HomeScheduleResponse;
+import com.oinkoink.domain.notice.application.NoticeScheduleService;
+import com.oinkoink.domain.notice.application.dto.response.NoticeScheduleResponse;
 import com.oinkoink.domain.notice.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.presentation.api.HomeScheduleApi;
 import com.oinkoink.global.response.ApiResponse;
 
 @RestController
 public class HomeScheduleController implements HomeScheduleApi {
-    private final HomeScheduleService service;
+    private final NoticeScheduleService service;
 
-    public HomeScheduleController(HomeScheduleService service) {
+    public HomeScheduleController(NoticeScheduleService service) {
         this.service = service;
     }
 
     @Override
-    public ApiResponse<HomeScheduleResponse> findSchedules(Long memberId, LocalDate from, LocalDate to,
+    public ApiResponse<NoticeScheduleResponse> findSchedules(Long memberId, LocalDate from, LocalDate to,
         @Nullable List<String> region) {
         if (region != null && region.isEmpty()) {
             throw new InvalidNoticeFilterException();
