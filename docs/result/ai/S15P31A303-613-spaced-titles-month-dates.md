@@ -75,16 +75,19 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `uv run pytest` (ai) | 1803 passed, 49 skipped. 새 테스트는 고치기 전 동작에서 실패하도록 23·GH 꼴로 만들었다 |
-| `uv run ruff check`, `uv run ruff format --check` (ai) | 통과 |
-| `./gradlew build` (backend, Gradle은 JDK 21로 띄우고 컴파일·테스트는 툴체인 JDK 25) | BUILD SUCCESSFUL. checkstyle·NullAway 컴파일·테스트 1261개 실패 0 |
+| `uv run pytest` (ai) | rebase 전 1803 passed, 49 skipped. `origin/develop`(2b638e93) rebase 뒤 1814 passed, 50 skipped. 새 테스트는 고치기 전 동작에서 실패하도록 23·GH 꼴로 만들었다 |
+| `uv run ruff check`, `uv run ruff format --check` (ai) | 통과(rebase 전·뒤) |
+| `./gradlew build` (backend, Gradle은 JDK 21로 띄우고 컴파일·테스트는 툴체인 JDK 25) | BUILD SUCCESSFUL. checkstyle·NullAway 컴파일·테스트 rebase 전 1261개, 뒤 1265개 실패 0 |
 | 실험 dry-run(분류만 바꿔 끼움) ↔ develop | 재생 9건 같음, 개발셋 GH 800·801·808, SH 23 B04만 바뀜 |
 | 이 브랜치 dry-run ↔ develop(개발셋 100건·재생 9건·SH 2건) | 실험과 같은 공고·묶음만 바뀜. GH 「1 공 급 개 요」 묶음은 데이터 추출 대상이 됨(건너뜀 이유 없음). Upstage 호출 0 |
 | GMS 재추출(위 표) | 22 규칙 9·일정 5, 23 규칙 25·일정 6·공급 4·임대 8·모집단위 3 |
 
 - 평가셋 재평가: 재생 9건의 묶음이 develop과 같아 결과도 같으므로 생략했다.
 - 이 PC의 기본 Java가 8이라 Gradle 실행에 JDK 21을 지정했다(`JAVA_HOME`). 처음 시도는 JVM 8로 실패했고, 두 번째는 보조 생성자가 패키지 밖에서 보이지 않아 테스트 컴파일에 실패했다. `public`을 붙여 고쳤다.
-- 최신 기준 브랜치 반영 여부: `origin/develop`(5ed70c8c) 위에서 시작했다. 커밋 뒤 다시 확인한다.
+- 최신 기준 브랜치 반영 여부
+  - `origin/develop`(2b638e93)으로 rebase했다.
+  - 그 사이 들어온 `ai/` 변경(변경 요약 `change_summary`·`notice_prep`·배치)과 BE 변경(신청 기록·서류 준비)은 이 티켓의 파일과 겹치지 않는다.
+  - pytest·ruff·`./gradlew build`는 다시 돌렸고, 묶음 dry-run 비교는 다시 하지 않았다.
 
 ## 5. 남은 것·위험
 
