@@ -21,6 +21,7 @@ import com.oinkoink.domain.housingapplication.application.MultipleApplicationRev
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
+import com.oinkoink.domain.housingapplication.domain.ReserveReplacementRule;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -47,6 +48,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
                    coalesce(v.payload_json->>'title', n.title) as title, m.supply_type_name,
                    loc.province_name,
                    coalesce(v.payload_json->>'product_key', m.supply_type_key) as product,
+                   m.legal_type, v.notice_date, v.notice_date_certainty,
                    v.notice_version_id, v.source_notice_version_id, v.rule_revision,
                    v.payload_json->>'schedule_pattern' as procedure,
                    c.source_apply_track_id as track, r.supporting_objects_json,
@@ -113,7 +115,15 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
         JsonNode supporting = mapper.readTree(rs.getString("supporting_objects_json"));
         return new Context(rs.getLong("housing_application_record_id"), rs.getString("source_notice_version_id"),
             revision, record, procedure(rs.getString("procedure")),
-            findRestrictions(version, revision, schedule, supporting));
+            findRestrictions(version, revision, schedule, supporting), toFacts(rs, schedule));
+    }
+
+    /** 공고일은 확정(CONFIRMED)일 때만 비교에 쓴다. 접수 시작일·발표일은 일정이 FIXED 단일 날짜일 때만 값이 있다. */
+    private static ReserveReplacementRule.Facts toFacts(ResultSet rs, List<DatedEvent> schedule)
+        throws SQLException {
+        return new ReserveReplacementRule.Facts(rs.getString("legal_type"),
+            rs.getObject("notice_date", LocalDate.class), "CONFIRMED".equals(rs.getString("notice_date_certainty")),
+            uniqueDate(schedule, "APPLY"), uniqueDate(schedule, "WINNER_ANNOUNCE"));
     }
 
     private List<SourceRestriction> findRestrictions(long version, int revision, List<DatedEvent> schedule,

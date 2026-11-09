@@ -52,7 +52,9 @@ public class MultipleApplicationNoticeAssembler {
             guidance.releaseEvent(),
             guidance.releaseDate(),
             guidance.regionCheckRequired(),
-            findSameTypeNames(review.productKeys(), productNames));
+            findSameTypeNames(review.productKeys(), productNames),
+            guidance.counterpartNoticeId(),
+            guidance.counterpartNoticeName());
     }
 
     private static List<String> findSameTypeNames(List<String> productKeys, Map<String, String> productNames) {

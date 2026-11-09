@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
+import com.oinkoink.domain.housingapplication.domain.ReserveReplacementRule;
 
 /** 현재 공개 차수의 중복 조항과 본인 기록만 읽는 계약. 삭제·직접 입력·종료 기록은 반환하지 않는다. */
 public interface MultipleApplicationReviewQueryRepository {
@@ -18,7 +19,15 @@ public interface MultipleApplicationReviewQueryRepository {
 
     record Context(long applicationId, String sourceVersionId, int ruleRevision,
         MultipleApplicationRule.Record record, MultipleApplicationRule.Procedure procedure,
-        List<SourceRestriction> restrictions) { }
+        List<SourceRestriction> restrictions, ReserveReplacementRule.Facts facts) {
+        /** 짝짓기 사실을 모르는 경우. 법정 유형이 없으므로 예비 지위 교체 짝짓기에서 빠진다. */
+        public Context(long applicationId, String sourceVersionId, int ruleRevision,
+            MultipleApplicationRule.Record record, MultipleApplicationRule.Procedure procedure,
+            List<SourceRestriction> restrictions) {
+            this(applicationId, sourceVersionId, ruleRevision, record, procedure, restrictions,
+                new ReserveReplacementRule.Facts(null, null, false, null, null));
+        }
+    }
 
     record SourceRestriction(String restrictionId, MultipleApplicationRule.Restriction rule) { }
 }
