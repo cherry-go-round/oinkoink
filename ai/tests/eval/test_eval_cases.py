@@ -19,6 +19,12 @@ PRODUCTS = {
     "lh-national": ("LH|NATIONAL|국민임대", "NV-282-LH03-1", "LNR-"),
     # 404: 개발 DB 공개 차수가 있는 LH 행복주택
     "lh-happy": ("LH|HAPPY|행복주택", "NV-LH-2015122300020995-1", "LHH-"),
+    # 403: 광주오치1(본 공고)과 1순위만 모집하는 광주하남1
+    "lh-permanent": (
+        "LH|PERMANENT|영구임대",
+        ("NV-LH-2015122300020978-1", "NV-LH-2015122300020980-1"),
+        "LPR-",
+    ),
 }
 RESULTS = set(OverallResult.__args__)  # type: ignore[attr-defined]
 REASONS = set(ReasonCode.__args__)  # type: ignore[attr-defined]
@@ -52,10 +58,12 @@ def test_case_ids_are_unique() -> None:
 
 @pytest.mark.parametrize(("product", "case"), CASES, ids=[c["case_id"] for _, c in CASES])
 def test_case_shape(product: str, case: dict) -> None:
-    product_key, notice_version_id, prefix = PRODUCTS[product]
+    product_key, notice_version_ids, prefix = PRODUCTS[product]
+    if isinstance(notice_version_ids, str):
+        notice_version_ids = (notice_version_ids,)
     assert case["case_id"].startswith(prefix)
     assert case["product_key"] == product_key
-    assert case["notice_version_id"] == notice_version_id
+    assert case["notice_version_id"] in notice_version_ids
     assert "self_check_answers" not in case, "자가 확인 답은 없어졌다(-392)"
     assert case["trap"] in TRAPS
     Person.model_validate(case["person"])
