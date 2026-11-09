@@ -170,7 +170,8 @@ def recheck_notice(
 ) -> RecheckOutcome:
     """저장한 게시글의 상세만 다시 받아 첨부 주소(GH는 `v=` 갱신 시각 포함)를 비교한다.
 
-    같으면 첨부를 받지 않는다. 다르고 `download`면 첨부까지 받아 `notice`로 돌려준다.
+    `known_urls`는 저장한 버전의 문서 행과 성공한 첨부 수집시도 주소다(548). 같으면 첨부를 받지
+    않는다. 다르고 `download`면 첨부까지 받아 `notice`로 돌려준다.
     """
     collected_at = now()
     try:
@@ -182,7 +183,8 @@ def recheck_notice(
         attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url, error))
         return RecheckOutcome(failed=True)
     attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url))
-    current = {ref.source_url: ref.source_label for ref in detail.attachments}
+    # 저장한 주소(문서 행·수집시도)는 `redact_url`을 거쳐 쿼리가 다시 인코딩돼 있다(548)
+    current = {redact_url(ref.source_url): ref.source_label for ref in detail.attachments}
     if set(current) == known_urls:
         return RecheckOutcome()
     added = tuple(label for url, label in current.items() if url not in known_urls)

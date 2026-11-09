@@ -1017,6 +1017,33 @@ COMPLEX = ComplexInfo(
 )
 
 
+@pytest.mark.db
+def test_recheck_ignores_attachment_with_same_content(conn, monkeypatch) -> None:
+    """실제 DB(548): 내용이 같은 첨부 둘은 문서 행이 하나만 남아도 다시 보기에서 바뀌지 않았다."""
+    twin = AttachmentRef("단지조감도 2.jpg", None, "https://lh/img/2", AttachmentUse.DISPLAY)
+    monkeypatch.setitem(BODIES, twin.source_url, IMAGE_JPG)
+    attachments = [*JEJU_ATTACHMENTS, twin]
+    gh = ListedNotice(
+        Agency.GH, GH_ID, "화성동탄2 행복주택 입주자 모집공고", GH_URL, date(2026, 10, 20),
+        {"bizTyNm": "행복주택", "pbancNo": GH_ID},
+    )  # fmt: skip
+    _run_db_batch(conn, FakeLHCollector([gh], {GH_ID: attachments}, agency=Agency.GH), "G-1")
+    documents = conn.execute(
+        "SELECT d.source_url FROM notice_document d"
+        " JOIN notice_version v ON v.notice_version_id = d.notice_version_id"
+        " WHERE v.source_notice_version_id = %s",
+        (f"NV-GH-{GH_ID}-1",),
+    ).fetchall()
+    assert twin.source_url not in {row["source_url"] for row in documents}  # 문서 행은 하나
+
+    recheck_day = date(2026, 9, 1)
+    [target] = list_recheck_notices(conn, Agency.GH, recheck_day, 20)
+    assert target.document_urls == {ref.source_url for ref in attachments}
+    same = FakeLHCollector([], {GH_ID: attachments}, agency=Agency.GH)
+    looked = _run_db_batch(conn, same, "G-2", recheck_day)
+    assert looked["rechecked"] == 1 and "recollected" not in looked
+
+
 def test_saved_notice_complexes_are_located(fake_store, monkeypatch) -> None:
     calls = []
 

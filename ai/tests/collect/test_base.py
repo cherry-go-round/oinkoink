@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
-from oinkoink_ai.collect.base import collect_notices, recheck_notice
+from oinkoink_ai.collect.base import collect_notices, recheck_notice, redact_url
 from oinkoink_ai.collect.models import AttachmentRef, AttachmentUse, ListedNotice, NoticeDetail
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.schema.codes import (
@@ -281,6 +281,20 @@ def test_recheck_unchanged_fetches_detail_only() -> None:
     assert (outcome.changed, outcome.failed, outcome.notice) == (False, False, None)
     assert collector.fetched == []
     assert [a.target for a in attempts] == [CollectTarget.DETAIL]
+
+
+def test_recheck_compares_urls_in_saved_form() -> None:
+    """저장한 주소는 `redact_url`로 쿼리가 다시 인코딩돼 있다. 같은 첨부면 바뀌지 않았다(548)."""
+    url = "https://f/down?name=모집 공고.pdf&v=1"
+    ref = AttachmentRef("모집 공고.pdf", "공고문", url, AttachmentUse.ANALYZE)
+    collector = FakeCollector([ref], {})
+    assert redact_url(url) != url  # 공백·한글이 다시 인코딩된다
+
+    outcome, _ = _recheck(collector, {redact_url(url)}, download=False)
+    assert not outcome.changed
+
+    newer = _recheck(collector, {redact_url(url.replace("v=1", "v=0"))}, download=False)[0]
+    assert newer.changed and newer.changed_labels == ("모집 공고.pdf",)
 
 
 def test_recheck_changed_downloads_and_names_new_files() -> None:
