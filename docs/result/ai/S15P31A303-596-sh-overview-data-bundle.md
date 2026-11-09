@@ -81,8 +81,8 @@ S3의 파싱 결과로 develop 코드에서 묶음을 다시 만들었다. 추�
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `uv run pytest` (ai) | 1795 passed, 48 skipped. 「모집개요」 테스트 3개는 고치기 전 코드에서 실패하는 것을 먼저 확인했다(22 꼴 CONDITION·PROHIBITION, 23 꼴 GUIDE·건너뜀) |
-| `uv run ruff check`, `uv run ruff format --check` | 통과 |
+| `uv run pytest` (ai) | rebase 전 1795 passed, 48 skipped. `origin/develop`(11e7517e) rebase 뒤 1799 passed, 49 skipped. 「모집개요」 테스트 3개는 고치기 전 코드에서 실패하는 것을 먼저 확인했다(22 꼴 CONDITION·PROHIBITION, 23 꼴 GUIDE·건너뜀) |
+| `uv run ruff check`, `uv run ruff format --check` | 통과(rebase 전·뒤) |
 | 두 공고 묶음 재구성(S3 파싱 결과, 0크레딧) | 위 표대로 5개만 바뀜 |
 | 재생 9건 `run-local --dry-run`(가짜 키) develop ↔ 이 브랜치 묶음표 비교(id·분류·근거·경로·쪽·건너뜀·본문) | 같음 9, 바뀜 0. 같은 주소 합치기를 넣기 전에 비교했다(이 비교는 묶음까지만 본다) |
 | 개발셋 100건 `run-local --dry-run` 같은 비교 | 같음 100, 바뀜 0 |
@@ -96,9 +96,9 @@ S3의 파싱 결과로 develop 코드에서 묶음을 다시 만들었다. 추�
 - 개발셋 매니페스트의 파일 경로가 다른 PC 기준(`/Users/wogus/...`)이라, 경로만 바꾼 복사본과 저장소 복사본으로 돌렸다. Upstage 호출은 0건이다.
 - 서버 조회는 모두 읽기 전용이다(S3 파싱 결과·처리 기록·원본, DB 공고·문서·모집단위 행).
 - 최신 기준 브랜치 반영 여부
-  - 작업 시작 시 `origin/develop`(6e496a29) 위에서 시작했다.
-  - 그 뒤 develop에 들어온 커밋(ec60586c까지)은 `ai/`를 바꾸지 않는다.
-  - 커밋 뒤 rebase하고, 검사는 내용이 같으면 다시 하지 않는다.
+  - `origin/develop`(11e7517e)으로 rebase했다.
+  - 그 사이 develop의 `ai/` 변경은 548(GH 다시 보기: `collect/`·`store/collect_store.py`·배치 테스트)뿐이다. 묶음·P6b 코드와 겹치지 않아 묶음·재생 비교는 다시 하지 않았다.
+  - pytest·ruff는 다시 돌렸다.
 
 ## 5. 남은 것·위험
 
