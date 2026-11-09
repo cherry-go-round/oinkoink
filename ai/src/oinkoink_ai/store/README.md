@@ -14,7 +14,7 @@
 | `object_store.py` | `ObjectStore` 프로토콜(`has_object`·`get_object`·`save_object`), boto3 `S3ObjectStore`, 메모리 `MemoryObjectStore`, S3 키 만들기(`build_parse_result_key`, 보기용 PDF `build_converted_key` 등). 키 규칙은 `infra/s3/README.md` "경로 규칙"(157). 지우기 동작은 없다(파일은 지우지 않는다) |
 | `db.py` | PostgreSQL 연결(`open_connection`, psycopg). `POSTGRES_*` 설정을 읽고 연결 상한을 2초로 두며(`POSTGRES_CONNECT_TIMEOUT_SECONDS`, 450) `search_path`를 `housing`으로 둔다 |
 | `rows.py` | `ExtractionResult` ↔ 테이블 행 변환. DB 없이 도는 순수 함수(`build_result_rows`, `build_extraction_result`). 객체 ↔ 테이블 칸 대응표(`OBJECT_SPECS`)가 여기 있다 |
-| `notice_store.py` | 공고 버전 1개 × 차수 1개 저장(`save_notice_revision`)과 되읽기(`get_extraction_result`) |
+| `notice_store.py` | 공고 버전 1개 × 차수 1개 저장(`save_notice_revision`)과 되읽기(`get_extraction_result`), 가장 큰 차수(`get_latest_rule_revision`, 615) |
 | `bundle_store.py` | 판정 API용 공고 한 버전 번들 읽기(`find_notice_bundle`, 276). 공개된 현재 차수 + 매핑표 `judgment_enabled`. 읽기만 한다. 판정용으로 조항·문서를 빼고 읽고, 옛 칸 이름을 한 번 바꿔 추출 결과 캐시(`ExtractionCache`)에 담는다(364). 캐시 키는 공고 버전 행 md5·공고의 현재 버전·차수 공개 시각이라 재저장·새 차수 공개 뒤에는 새로 읽는다. 판정 개방·공개 여부는 요청마다 읽는다 |
 | `jobs.py` | 배치 작업 넣기·가져가기·끝내기(`create_batch_job`, `start_next_batch_job`, `finish_batch_job`), 배치 API 접수(`create_batch_job_if_idle`: 같은 slot_key는 기존 행, 진행 중 배치가 있으면 `BatchJobBusyError`). 실행 흐름은 `worker/batch.py`(294) |
 | `collect_store.py` | 수집시도 한 건 더하기(`append_collect_attempt`), 공급 유형 매핑 읽기(`list_supply_type_mappings`), 이미 저장한 게시글 id(`list_saved_source_notice_ids`). 수집 흐름은 `collect/`(279), 배치 흐름은 `worker/batch.py`(294) |

@@ -279,7 +279,7 @@ def fill_notice_batches(
 
 def _collect(source: NoticeSource, deps: PipelineDeps, llm: CollectingLLM) -> int | None:
     """모으기 1회. 저장·처리 기록을 남기지 않는다(마지막 실행이 남긴다). 공고 크레딧 상한을 준다."""
-    dry = replace(deps, llm=llm, save=None, store=_ReadOnlyStore(deps.store), batch=None)
+    dry = replace(deps, llm=llm, save=None, store=ReadOnlyStore(deps.store), batch=None)
     return _run(source, dry).report.get("credit_limit")
 
 
@@ -301,7 +301,7 @@ def _run_with_batches(
     return run
 
 
-class _ReadOnlyStore:
+class ReadOnlyStore:
     """읽기는 그대로, 쓰기는 버리는 저장소(모으기 회차용)."""
 
     def __init__(self, store: ObjectStore):

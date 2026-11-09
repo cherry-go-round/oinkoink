@@ -78,14 +78,15 @@ def remap_clause_ids(
             raise ValueError(f"새 조항 id {fresh}가 이미 있다")
         report.mapping[cid] = fresh
         report.added += 1
-    return _replace_ids(result, report.mapping), report
+    return replace_clause_ids(result, report.mapping), report
 
 
-def _replace_ids(node: Any, mapping: Mapping[str, str]) -> Any:
+def replace_clause_ids(node: Any, mapping: Mapping[str, str]) -> Any:
+    """`node` 안에서 `mapping`의 옛 id와 정확히 같은 문자열 값을 모두 새 id로 바꾼다."""
     if isinstance(node, dict):
-        return {key: _replace_ids(value, mapping) for key, value in node.items()}
+        return {key: replace_clause_ids(value, mapping) for key, value in node.items()}
     if isinstance(node, list):
-        return [_replace_ids(value, mapping) for value in node]
+        return [replace_clause_ids(value, mapping) for value in node]
     if isinstance(node, str):
         return mapping.get(node, node)
     return node
