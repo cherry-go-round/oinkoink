@@ -1,6 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -10,7 +11,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { isMockApi } from '@/api/config';
 import { ErrorState } from '@/components/ErrorState';
 import { getTodayDateKey } from '@/features/onboarding/dates';
 import { colors } from '@/theme/colors';
@@ -120,7 +120,18 @@ export function ProfileInfoScreen() {
     );
   }
 
-  const sections = profileRequest.data ? listProfileSections(profileRequest.data, today) : [];
+  if (!profileRequest.data) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <ProfileTopBar title="내 정보" onBackPress={handleBackPress} />
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.textAccent} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const sections = listProfileSections(profileRequest.data, today);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -129,9 +140,7 @@ export function ProfileInfoScreen() {
         onBackPress={handleBackPress}
         onSearchPress={() => router.push('/my-info/search' as Href)}
       />
-      {sections.length > 0 ? (
-        <ProfileSectionTabs tabs={sections} activeStep={activeStep} onTabPress={handleTabPress} />
-      ) : null}
+      <ProfileSectionTabs tabs={sections} activeStep={activeStep} onTabPress={handleTabPress} />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.content}
@@ -143,17 +152,11 @@ export function ProfileInfoScreen() {
           <View key={section.step} onLayout={(event) => handleSectionLayout(section.step, event)}>
             <ProfileSectionCard
               section={section}
-              // 수정 저장은 -244·-323 뒤에 잇는다. 그 전에는 mock에서만 연다.
-              onEditPress={
-                isMockApi ? () => router.push(`/my-info/edit/${section.step}` as Href) : undefined
-              }
-              onRowPress={
-                isMockApi
-                  ? (rowId) =>
-                      router.push(
-                        `/my-info/edit/${section.step}?focus=${encodeURIComponent(rowId)}` as Href,
-                      )
-                  : undefined
+              onEditPress={() => router.push(`/my-info/edit/${section.step}` as Href)}
+              onRowPress={(rowId) =>
+                router.push(
+                  `/my-info/edit/${section.step}?focus=${encodeURIComponent(rowId)}` as Href,
+                )
               }
             />
           </View>
@@ -167,6 +170,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.surface,
+  },
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   content: {
     gap: spacing[24] + spacing[4],

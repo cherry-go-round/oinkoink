@@ -69,7 +69,8 @@ let profile: MyProfile = {
     {
       step: 7,
       items: [
-        answered('welfare_qualifications', []),
+        // 서버는 「해당 없음」을 빈 목록이 아니라 해당 없음 상태로 준다.
+        emptyItem('welfare_qualifications', 'NOT_APPLICABLE'),
         answered('registered_disabled_relations', []),
       ],
     },
@@ -84,7 +85,8 @@ let profile: MyProfile = {
     },
   ],
   children: [],
-  noticeAnswers: [
+  noticeAnswers: [],
+  additionalAnswers: [
     answered('workplace_sido', '11000'),
     answered('workplace_sigungu', '11440'),
     answered('is_sme_worker', true),
@@ -138,8 +140,8 @@ export function saveMockProfileSection(step: number, request: SaveProfileSection
             fetus: child.residentTogether === undefined,
             residentTogether: child.residentTogether ?? null,
           })),
-    noticeAnswers: [
-      ...profile.noticeAnswers.filter((item) => !additionalKeys.has(item.key)),
+    additionalAnswers: [
+      ...(profile.additionalAnswers ?? []).filter((item) => !additionalKeys.has(item.key)),
       ...additionalItems,
     ],
   };

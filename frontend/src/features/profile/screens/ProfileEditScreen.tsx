@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type Href, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   type LayoutChangeEvent,
   Platform,
@@ -94,9 +95,17 @@ export function ProfileEditScreen({ step, focusId }: ProfileEditScreenProps) {
       </SafeAreaView>
     );
   }
-  return profileRequest.data ? (
-    <EditForm step={step} focusId={focusId} profile={profileRequest.data} />
-  ) : null;
+  if (!profileRequest.data) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <ProfileTopBar title={`${STEP_LABELS[step]} 수정`} onBackPress={goBackToProfileInfo} />
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.textAccent} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+  return <EditForm step={step} focusId={focusId} profile={profileRequest.data} />;
 }
 
 function EditForm({ step, focusId, profile }: ProfileEditScreenProps & { profile: MyProfile }) {
@@ -448,6 +457,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.surface,
+  },
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   body: {
     flex: 1,

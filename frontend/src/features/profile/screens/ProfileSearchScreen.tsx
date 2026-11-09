@@ -1,10 +1,17 @@
 import { Image } from 'expo-image';
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { isMockApi } from '@/api/config';
 import { Badge } from '@/components/Badge';
 import { ErrorState } from '@/components/ErrorState';
 import { getTodayDateKey } from '@/features/onboarding/dates';
@@ -75,6 +82,11 @@ export function ProfileSearchScreen() {
       </View>
       {profileRequest.error ? (
         <ErrorState error={profileRequest.error} onRetryPress={profileRequest.refetch} />
+      ) : !profileRequest.data ? (
+        // 받기 전에 찾으면 「맞는 정보가 없어요」로 잘못 보이므로 기다린다.
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.textAccent} />
+        </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {trimmedQuery === '' ? (
@@ -91,7 +103,6 @@ export function ProfileSearchScreen() {
                   <Pressable
                     key={entry.row.id}
                     accessibilityRole="button"
-                    disabled={!isMockApi}
                     onPress={() => handleResultPress(entry)}
                     style={styles.row}
                   >
@@ -128,6 +139,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.surface,
+  },
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bar: {
     flexDirection: 'row',

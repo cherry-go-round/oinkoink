@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.member.application.dto.response.ProfileResponse;
+import com.oinkoink.domain.member.domain.profile.AnswerState;
 import com.oinkoink.domain.member.domain.profile.ChildProfile;
 import com.oinkoink.domain.member.domain.profile.OnboardingProfile;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
@@ -66,7 +67,24 @@ public class ProfileQueryService {
             .map(stored -> toChild(stored, today))
             .toList();
         return new ProfileResponse(status.completedAt() != null, onboarding.findResumeStep(), status.updatedAt(),
-            categories, children, findNoticeAnswers(memberId, basic));
+            categories, children, findNoticeAnswers(memberId, basic), findAdditionalAnswers(memberId, basic));
+    }
+
+    /** 본인 추가 질문 칸 중 미입력이 아닌 항목. 온보딩 칸·공고 전용 칸은 카탈로그 프로필 칸이 아니거나 온보딩 칸이라 빠진다 */
+    private List<ProfileResponse.Item> findAdditionalAnswers(long memberId, StoredSection basic) {
+        List<ProfileResponse.Item> items = new ArrayList<>();
+        addAdditionalItems(items, ProfileSection.BASIC, basic);
+        addAdditionalItems(items, ProfileSection.EXTRA, findSection(memberId, ProfileSection.EXTRA));
+        addAdditionalItems(items, ProfileSection.CHECKLIST, findSection(memberId, ProfileSection.CHECKLIST));
+        return items;
+    }
+
+    private void addAdditionalItems(List<ProfileResponse.Item> items, ProfileSection section, StoredSection stored) {
+        catalog.findFields(section).stream()
+            .filter(field -> !field.isOnboarding())
+            .map(field -> toItem(field, stored.answers(), stored.noticeAnsweredKeys()))
+            .filter(item -> item.state() != AnswerState.NOT_ANSWERED)
+            .forEach(items::add);
     }
 
     /** 공고 화면에서 답한 항목. 출처 키가 있는 항목만 모은다 */

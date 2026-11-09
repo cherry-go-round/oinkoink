@@ -1,4 +1,4 @@
-// 내 정보 조회·저장. 화면 구현(-218)이라 mock으로 동작하고, 실제 연결은 -323에서 한다.
+// 내 정보 조회(U3)·영역 저장(-244, 추가 질문 칸은 -517).
 
 import { requestApi } from '@/api/client';
 import { isMockApi } from '@/api/config';
@@ -11,7 +11,7 @@ export async function getMyProfile(): Promise<MyProfile> {
   return isMockApi ? getMockMyProfile() : requestApi<MyProfile>('GET', '/members/me/profile');
 }
 
-/** 영역 하나를 저장한다. 경로는 -244 계약 전 mock 전용 가정이다. 수정 화면은 mock에서만 열린다. */
+/** 영역 하나를 저장한다. 온보딩 칸과 그 영역에서 고친 추가 질문 칸을 함께 보낸다. */
 export async function saveProfileSection(
   step: number,
   request: SaveProfileSectionRequest,

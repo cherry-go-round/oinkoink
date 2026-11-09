@@ -9,6 +9,7 @@ import com.oinkoink.domain.member.application.dto.response.ProfileChangePreviewR
 import com.oinkoink.domain.member.application.dto.response.ProfileResponse;
 import com.oinkoink.domain.member.presentation.api.ProfileApi;
 import com.oinkoink.domain.member.presentation.dto.OnboardingStepRequest;
+import com.oinkoink.domain.member.presentation.dto.ProfileEditRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 /**
@@ -46,8 +47,8 @@ public class ProfileController implements ProfileApi {
     }
 
     @Override
-    public ApiResponse<ProfileResponse> saveProfileStep(Long memberId, int step, OnboardingStepRequest request) {
-        return ApiResponse.success(onboardingService.saveOnboardingStep(memberId, step, request.toServiceRequest()));
+    public ApiResponse<ProfileResponse> saveProfileStep(Long memberId, int step, ProfileEditRequest request) {
+        return ApiResponse.success(onboardingService.saveProfileStep(memberId, step, request.toServiceRequest()));
     }
 
     @Override

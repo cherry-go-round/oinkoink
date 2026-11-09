@@ -17,6 +17,8 @@ import com.oinkoink.domain.member.domain.profile.AnswerState;
  * @param categories 온보딩 단계별 항목(1 기본 정보 ~ 8 청약)
  * @param children 자녀 목록(태아 포함), 등록 순서
  * @param noticeAnswers 공고 화면의 추가 질문으로 답한 항목(「공고에서 답한 정보」)
+ * @param additionalAnswers 본인 추가 질문 칸 중 미입력이 아닌 항목 전부(공고·내 정보에서 답한 것). 내 정보가
+ *     추가 질문 칸을 보이고 고칠 때 쓴다. 어디서 답했는지는 {@code source}로 구분한다
  */
 public record ProfileResponse(
     boolean onboardingCompleted,
@@ -24,7 +26,8 @@ public record ProfileResponse(
     @Nullable OffsetDateTime profileUpdatedAt,
     List<Category> categories,
     List<Child> children,
-    List<Item> noticeAnswers) {
+    List<Item> noticeAnswers,
+    List<Item> additionalAnswers) {
 
     /**
      * 온보딩 단계 하나의 항목.

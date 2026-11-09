@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 
 import { ApiError } from '@/api/apiError';
 import { noticeDetailKeys } from '@/features/announcementDetail/queryKeys';
+import { MY_PROFILE_QUERY_KEY } from '@/features/profile/hooks/useMyProfile';
 
 import { getAdditionalQuestions, saveAnswer } from '../api';
 import { buildUnknownAnswers } from '../answers';
@@ -36,6 +37,7 @@ function isQuestionGone(error: unknown): boolean {
 /**
  * 추가 질문 시트의 상태. `✕`는 API를 부르지 않고 지금 질문만 버린다. 앞에서 저장한 답은 유지한다.
  * 저장한 것이 있거나 질문이 사라졌으면 시트를 닫은 뒤 판정 결과(A1·A3·A4)와 남은 질문을 다시 부른다.
+ * 저장한 답은 내 정보(U3)에도 보이므로 내 정보도 다음에 열 때 다시 받는다.
  */
 export function useQuestionSheet(noticeId: string, onMessage: (message: string) => void) {
   const queryClient = useQueryClient();
@@ -51,6 +53,7 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
   function refreshResults() {
     queryClient.invalidateQueries({ queryKey: noticeDetailKeys.all });
     queryClient.invalidateQueries({ queryKey: additionalQuestionKeys.all });
+    queryClient.invalidateQueries({ queryKey: MY_PROFILE_QUERY_KEY });
   }
 
   function closeSheet() {

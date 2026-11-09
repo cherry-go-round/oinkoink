@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.member.application.dto.request.OnboardingStepServiceRequest;
 import com.oinkoink.domain.member.application.dto.request.OnboardingStepServiceRequest.ChildInput;
+import com.oinkoink.domain.member.application.dto.request.ProfileEditServiceRequest;
 import com.oinkoink.domain.member.application.dto.response.ProfileResponse;
 import com.oinkoink.domain.member.application.exception.OnboardingIncompleteException;
 import com.oinkoink.domain.member.domain.profile.ChildListChange;
@@ -21,13 +22,15 @@ import com.oinkoink.domain.member.domain.profile.OnboardingProfile;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 import com.oinkoink.domain.member.domain.profile.ProfileCatalog;
 import com.oinkoink.domain.member.domain.profile.ProfileSection;
+import com.oinkoink.domain.member.domain.profile.question.QuestionCatalog;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository.StoredChild;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository.StoredSection;
 
 /**
- * 온보딩 단계 저장·완료(명세 U1·U2). 저장 순서: 검사·후속 상태 다시 계산(도메인) → 바뀐 표만 저장 →
- * 관계별 인원에 세대원 행 맞추기(-455) → 실제로 바뀌었으면 입력 버전 +1 한 번. 저장할 때 판정은 돌리지 않는다.
+ * 온보딩 단계 저장·완료(명세 U1·U2)와 내 정보 영역 수정(CHG). 저장 순서: 검사·후속 상태 다시 계산(도메인) → 바뀐 표만 저장 →
+ * 관계별 인원에 세대원 행 맞추기(-455) → (내 정보) 추가 질문 칸 저장 → 실제로 바뀌었으면 입력 버전 +1 한 번.
+ * 저장할 때 판정은 돌리지 않는다.
  */
 @Service
 public class OnboardingService {
@@ -44,16 +47,32 @@ public class OnboardingService {
 
     private final HouseholdMemberService householdMemberService;
 
+    private final QuestionCatalog questionCatalog;
+
+    private final QuestionAnswerConverter questionAnswerConverter;
+
+    private final ProfileAnswerWriter profileAnswerWriter;
+
     private final Clock clock;
 
-    public OnboardingService(ProfileCatalog catalog, MemberProfileRepository profileRepository,
-        MemberInputVersionService inputVersionService, ProfileQueryService profileQueryService,
-        HouseholdMemberService householdMemberService, Clock clock) {
+    public OnboardingService(
+        ProfileCatalog catalog,
+        MemberProfileRepository profileRepository,
+        MemberInputVersionService inputVersionService,
+        ProfileQueryService profileQueryService,
+        HouseholdMemberService householdMemberService,
+        QuestionCatalog questionCatalog,
+        QuestionAnswerConverter questionAnswerConverter,
+        ProfileAnswerWriter profileAnswerWriter,
+        Clock clock) {
         this.catalog = catalog;
         this.profileRepository = profileRepository;
         this.inputVersionService = inputVersionService;
         this.profileQueryService = profileQueryService;
         this.householdMemberService = householdMemberService;
+        this.questionCatalog = questionCatalog;
+        this.questionAnswerConverter = questionAnswerConverter;
+        this.profileAnswerWriter = profileAnswerWriter;
         this.clock = clock;
     }
 
@@ -64,7 +83,35 @@ public class OnboardingService {
      */
     @Transactional
     public ProfileResponse saveOnboardingStep(long memberId, int step, OnboardingStepServiceRequest request) {
+        if (updateStepAnswers(memberId, step, request, LocalDate.now(clock))) {
+            inputVersionService.increaseInputVersion(memberId);
+        }
+        return profileQueryService.getProfile(memberId);
+    }
+
+    /**
+     * 내 정보 한 영역을 고쳐 저장하고 저장 후 프로필을 돌려준다. 온보딩 칸은 온보딩 단계 저장과 같게 저장하고, 고친 추가 질문
+     * 칸을 이어서 저장한다. 같은 답을 다시 보내면 아무것도 바꾸지 않는다.
+     *
+     * @param step 1~8
+     */
+    @Transactional
+    public ProfileResponse saveProfileStep(long memberId, int step, ProfileEditServiceRequest request) {
         LocalDate today = LocalDate.now(clock);
+        // 추가 질문 칸을 먼저 검사해 잘못된 요청이면 아무것도 저장하지 않는다
+        Map<String, ProfileAnswer> additionalAnswers = ProfileAdditionalAnswerInputs.toAnswers(catalog,
+            questionCatalog, questionAnswerConverter, request.additionalAnswers(), today);
+        boolean changed = updateStepAnswers(memberId, step, request.step(), today);
+        changed |= profileAnswerWriter.updateSelfAnswers(memberId, additionalAnswers);
+        if (changed) {
+            inputVersionService.increaseInputVersion(memberId);
+        }
+        return profileQueryService.getProfile(memberId);
+    }
+
+    // 한 단계의 온보딩 칸·자녀를 저장한다. 입력 버전은 부르는 쪽이 올린다. 값이나 자녀가 바뀌었으면 true
+    private boolean updateStepAnswers(long memberId, int step, OnboardingStepServiceRequest request,
+        LocalDate today) {
         Map<Long, ChildProfile> storedChildren = findStoredChildren(memberId);
         OnboardingProfile before = findOnboardingProfile(memberId, storedChildren);
         Map<String, ProfileAnswer> input = ProfileAnswerInputs.toAnswers(catalog, request.answers());
@@ -81,10 +128,7 @@ public class OnboardingService {
             profileRepository.updateChildren(memberId, ChildListChange.compare(storedChildren, after.getChildren()));
             changed = true;
         }
-        if (changed) {
-            inputVersionService.increaseInputVersion(memberId);
-        }
-        return profileQueryService.getProfile(memberId);
+        return changed;
     }
 
     /**
