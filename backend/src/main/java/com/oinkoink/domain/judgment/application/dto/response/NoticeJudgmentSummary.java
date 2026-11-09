@@ -28,7 +28,15 @@ public record NoticeJudgmentSummary(
     public static NoticeJudgmentSummary judged(String noticeVersionId, NoticeResult notice,
         @Nullable List<TrackSummary> tracksSummary) {
         return new NoticeJudgmentSummary(noticeVersionId, JudgmentStatus.JUDGED, null, notice,
-            NoticeJudgmentResponse.unitCountLabel(notice), tracksSummary == null ? List.of() : tracksSummary);
+            unitCountLabel(notice), tracksSummary == null ? List.of() : tracksSummary);
+    }
+
+    /** "지원 가능 n / 전체 m". m이 1 이하면 null */
+    static @Nullable String unitCountLabel(NoticeResult notice) {
+        if (notice.totalCount() <= 1) {
+            return null;
+        }
+        return "지원 가능 " + notice.eligibleCount() + " / 전체 " + notice.totalCount();
     }
 
     public static NoticeJudgmentSummary failed(String noticeVersionId, JudgmentFailureReason reason) {
