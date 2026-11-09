@@ -68,8 +68,11 @@ _PAREN = re.compile(r"\([^()]*\)?|（[^（）]*）?")
 _UNIT_LIST = re.compile(r"\s*[(（][^()（）]*,[^()（）]*(?:[)）]|$)")
 # 신청 방법 제목은 대상 낱말이 있어도 계층이 아니다
 _METHOD_TITLE = re.compile(r"신청\s*시|우편|접수|방문")
-# 경로 붕괴 검사(510): 조항 글의 "n-n(-n). 대상" 줄. 괄호 앞까지만 본다(788 "3-1. 대학 생 ( …")
-_TIER_LINE = re.compile(r"^\s*\d+\s*(?:-\s*\d+\s*){1,2}\.?\s*([^\n(（]{1,20})", re.MULTILINE)
+# 경로 붕괴 검사(510): 조항 글의 "n-n(-n). 대상" 줄. 괄호 앞까지만 본다(788 "3-1. 대학 생 ( …").
+# 번호 마디는 1~2자리다. 전화번호("1600-1004", "031-123-4567")·날짜 줄은 계층이 아니다(551)
+_TIER_LINE = re.compile(
+    r"^\s*\d{1,2}\s*(?:-\s*\d{1,2}\s*){1,2}\.?\s*([^\n(（]{1,20})", re.MULTILINE
+)
 _TIER_LINE_MARK = re.compile(r"^[\s\d\-.)○◯■▷▶•①-⑳]+")
 _SHORT_TIER_TITLE = 12  # 자격·선정 장의 이 길이 이하 대상 제목("청년", "신혼부부ㆍ한부모가족")
 MIN_MISSING_TIERS = 2  # 원문 계층 중 경로에 없는 유형이 이만큼이면 경로가 무너진 것으로 본다
@@ -329,9 +332,9 @@ def _find_tier(title: str) -> str | None:
     (408)). 괄호 안 낱말과 신청 방법 제목("■ 등기우편 신청 시 (… 고령자 등 정보취약계층)")도
     계층이 아니다(510).
     """
-    bare = _PAREN.sub("", title)  # 판정은 괄호를 지우고, 이름은 원문 그대로("(예비)신혼부부")
-    if any(word in bare for word in _NOT_TIER_WORDS) or _METHOD_TITLE.search(bare):
+    if _is_not_tier_title(title):
         return None
+    bare = _PAREN.sub("", title)  # 판정은 괄호를 지우고, 이름은 원문 그대로("(예비)신혼부부")
     if _TIER.search(bare) and (match := _TIER.search(title)):
         label = _UNIT_LIST.sub("", _TIER_NUMBER.sub("", match.group(1))).strip()
         # "■ 공급계층 재청약 가능", 띄어 쓴 "■ 공 급계층"(510 788)
@@ -347,22 +350,32 @@ def _find_tier(title: str) -> str | None:
     return label if applicant != ApplicantType.OTHER or "수급자" in name else None
 
 
+def _is_not_tier_title(title: str) -> bool:
+    """대상 이름이 있어도 계층이 아닌 제목·줄: 서류·가점·배점, 신청 방법(괄호 안은 보지 않음)."""
+    bare = _PAREN.sub("", title)
+    return any(word in bare for word in _NOT_TIER_WORDS) or bool(_METHOD_TITLE.search(bare))
+
+
 def list_missing_tiers(clauses: list[Clause], tracks: list[ApplyTrack]) -> list[str]:
     """원문에 계층으로 나오는데 경로에 없는 신청자 유형(510). 길이가 `MIN_MISSING_TIERS` 이상이면
     경로가 무너진 것이다.
 
     원문 계층 표시는 조항 글의 "n-n. 대상" 줄과, 자격·선정 장 아래의 짧은 대상 제목이다. 제목을
     못 잡으면(788 "3-1. 대학 생 ( … )" 40자 초과, 992 형제 제목) 경로가 하나로 합쳐져 계층별
-    요건이 한 경로에 AND로 걸린다. 취업준비생은 대학생 갈래라 세지 않는다.
+    요건이 한 경로에 AND로 걸린다. 취업준비생은 대학생 갈래라 세지 않는다. 계층 고르기와 같이
+    서류·가점·신청 방법 제목("청년 입증서류", "신혼부부 가점")과 전화번호 줄은 세지 않는다(551).
     """
     found: set[ApplicantType] = set()
     for clause in clauses:
         for match in _TIER_LINE.finditer(clause.text):
-            found.add(_find_applicant(match.group(1))[1])
+            if not _is_not_tier_title(match.group(1)):
+                found.add(_find_applicant(match.group(1))[1])
         path = clause.section_path
         if path and _AXIS_CHAPTER.search(path[0]):
             for title in path[1:]:
                 name = _TIER_LINE_MARK.sub("", title)
+                if _is_not_tier_title(name):
+                    continue
                 if len(name.replace(" ", "")) <= _SHORT_TIER_TITLE or "계층" in name:
                     found.add(_find_applicant(name)[1])
     present = {t.applicant_type for t in tracks}
