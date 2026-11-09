@@ -262,6 +262,29 @@ def test_missing_tiers_when_tier_titles_are_not_headings(make_clause, make_docum
     assert list_missing_tiers(clauses, prep.apply_tracks) == ["ELDERLY", "STUDENT", "YOUTH"]
 
 
+def test_document_score_and_phone_lines_are_not_tiers(make_clause, make_document) -> None:
+    """551: 서류·가점 제목과 전화번호 줄은 대상 이름이 있어도 계층으로 세지 않는다."""
+    path = ["3. 신청자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "19세 이상", [*path, "3-1 청년 계층"]),
+        make_clause("C-aaaaaaaa-0002", "혼인 7년 이내", [*path, "3-2 신혼부부 계층"]),
+        make_clause("C-aaaaaaaa-0003", "주민등록등본", [*path, "고령자 입증서류"]),
+        make_clause("C-aaaaaaaa-0004", "자녀 수 3점", [*path, "대학생 가점"]),
+        make_clause(
+            "C-aaaaaaaa-0005",
+            "3-3. 고령자 가점 배점표\n1600-1004 대학생 상담\n031-123-4567 고령자 문의",
+            path,
+        ),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
+
+    assert [t.applicant_type for t in prep.apply_tracks] == [
+        ApplicantType.YOUTH,
+        ApplicantType.NEWLYWED,
+    ]
+    assert list_missing_tiers(clauses, prep.apply_tracks) == []
+
+
 def test_no_missing_tiers_when_tracks_cover_tiers(make_clause, make_document) -> None:
     path = ["3. 신청자격"]
     clauses = [
