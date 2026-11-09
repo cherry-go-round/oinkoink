@@ -411,6 +411,16 @@ def test_clause_kind_from_section_words() -> None:
     assert classify_clause_kind(["임대조건", "순위별 자격"]) == ClauseKind.CONDITION
 
 
+def test_recruit_overview_is_data_even_when_spaced() -> None:
+    """596: SH 수요자맞춤형은 일정·공급·임대가격을 「1. 모집개요」에 둔다.
+
+    글자 사이가 떨어지기도 한다.
+    """
+    assert classify_clause_kind(["1. 모집개요"]) == ClauseKind.DATA
+    assert classify_clause_kind(["1 . 모 집 개 요", "● 신혼부부 2 차 (…)"]) == ClauseKind.DATA
+    assert classify_clause_kind(["1. 모집개요", "■ 신청자격"]) == ClauseKind.CONDITION
+
+
 def test_bare_number_bar_and_roman_chapters() -> None:
     """511: 점 없는 번호(SH 행복), 「NN |」(SH 장기전세), 로마숫자(LH 10년)도 장이다."""
     blocks = _blocks(

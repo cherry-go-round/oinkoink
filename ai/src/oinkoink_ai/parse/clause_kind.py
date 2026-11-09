@@ -5,6 +5,8 @@
 조건·데이터 낱말이 둘 다 있으면 조건으로 둔다(애매하면 조건 쪽, 파이프라인 P3).
 """
 
+import re
+
 from oinkoink_ai.schema.codes import ClauseKind
 
 _CONDITION_WORDS = (
@@ -43,12 +45,20 @@ _DATA_WORDS = (
     "구비서류",
     "별표",
 )
+# 빈칸을 지운 제목으로 보는 데이터 낱말(596). SH 수요자맞춤형은 일정·공급·임대가격을
+# 「1. 모집개요」에 두고, 「1 . 모 집 개 요」처럼 글자 사이가 떨어지기도 한다. 다른 낱말까지
+# 빈칸 없이 보면 조건 분류가 바뀌어(「2 . 입 주 자 격」) 재추출 범위가 커지므로 이 낱말만 본다
+_COMPACT_DATA_WORDS = ("모집개요",)
+_BLANK = re.compile(r"\s+")
 
 
 def classify_clause_kind(section_path: list[str]) -> ClauseKind:
     joined = " ".join(section_path)
     if any(word in joined for word in _CONDITION_WORDS):
         return ClauseKind.CONDITION
-    if any(word in joined for word in _DATA_WORDS):
+    compact = _BLANK.sub("", joined)
+    if any(word in joined for word in _DATA_WORDS) or any(
+        word in compact for word in _COMPACT_DATA_WORDS
+    ):
         return ClauseKind.DATA
     return ClauseKind.GUIDE
