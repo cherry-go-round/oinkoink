@@ -52,7 +52,7 @@ com/oinkoink/
 - DB를 읽기만 하는 조회 객체는 `*QueryRepository`로 부른다. `application` 루트에 interface를 두고 `infrastructure`가 구현한다. 조회 결과 타입은 계약 안에 중첩 record로 두거나 계약 옆에 별도 파일로 둔다. 저장용 Repository는 대상이 아니다. 근거는 [ADR 0015](docs/adr/0015-query-repository-with-jdbc.md)다.
 - 타입 이름의 접미사와 화면 이름 규칙은 [네이밍 문서](../docs/conventions/backend/function-naming.md#7-타입-이름과-화면-이름)를 따른다.
 
-아직 옮기지 않은 모듈에서도 새 코드는 이 표를 따른다. 테스트는 적용 모듈 목록에 든 모듈만 검사하며, 목록은 S15P31A303-436이 끝나면 없앤다.
+모든 모듈이 이 표를 따르고, 테스트가 전체 모듈을 검사한다.
 
 ## 의존과 계약
 
