@@ -28,8 +28,11 @@ from oinkoink_ai.worker.__main__ import (
     load_manifest,
     run_collect,
     run_refresh_nearby,
+    run_relocate_evidence,
     serve,
 )
+
+from .test_relocate_evidence import _load, _Parse, _shifted, _store
 
 
 def _settings(**values) -> Settings:
@@ -262,3 +265,31 @@ def test_refresh_nearby_exits_1_when_some_rows_failed(monkeypatch, counts, code)
 
     assert run_refresh_nearby(settings, lambda _: nullcontext()) == code
     assert seen == {"has_nearby": True}
+
+
+@pytest.mark.parametrize("apply", [False, True])
+def test_relocate_evidence_saves_only_with_apply(monkeypatch, apply) -> None:
+    """기본은 보고만 한다. --apply면 새 차수를 저장하고 처리 기록 자리에 보고를 둔다(615)."""
+    store, saved = _store(), []
+    module = "oinkoink_ai.worker.__main__"
+    monkeypatch.setattr(f"{module}.S3ObjectStore", lambda _: store)
+    monkeypatch.setattr(f"{module}.UpstageClient", lambda _: nullcontext())
+    monkeypatch.setattr(f"{module}.build_upstage_parse", lambda *_: _Parse(_shifted(_load())))
+    monkeypatch.setattr(f"{module}.get_extraction_result", lambda *_: _load())
+    monkeypatch.setattr(f"{module}.get_latest_rule_revision", lambda *_: 0)
+
+    def fake_save(conn, result):
+        saved.append(result.notice_version[0].rule_revision)
+        return MagicMock(published=True)
+
+    monkeypatch.setattr(f"{module}.save_notice_revision", fake_save)
+    conn = MagicMock()
+
+    code = run_relocate_evidence(
+        _settings(), lambda _: nullcontext(conn), ["NV-M08-1"], apply=apply
+    )
+
+    assert code == 0
+    assert conn.read_only is (not apply)
+    assert saved == ([1] if apply else [])
+    assert store.has_object("runs/NV-M08-1/1/report.json") is apply

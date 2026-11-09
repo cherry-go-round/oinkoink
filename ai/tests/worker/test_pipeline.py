@@ -897,7 +897,7 @@ def test_collecting_rounds_save_the_pdf_once_to_the_real_store() -> None:
 
     store = MemoryObjectStore()
     converter = build_pdf_converter(store, convert)
-    collecting = _deps(parse=parse, store=pipeline._ReadOnlyStore(store), convert_pdf=converter)
+    collecting = _deps(parse=parse, store=pipeline.ReadOnlyStore(store), convert_pdf=converter)
     final = _deps(parse=parse, store=store, convert_pdf=converter)
 
     for deps in (collecting, collecting, final):
