@@ -25,6 +25,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0018](0018-push-delivery-provider.md) | 푸시 발송 경로 | Accepted | 2026-11-09 |
 | [0019](0019-scheduled-push-delivery.md) | PostgreSQL 발송 기록과 스케줄러로 푸시 발송 | Accepted | 2026-11-09 |
 | [0020](0020-member-profile-fact-history.md) | 프로필 시점별 값을 이력 표에 두고 판정 요청 fact_history로 보낸다 | Accepted | 2026-11-09 |
+| [0021](0021-house-like-and-saved-house-storage.md) | 찜과 저장한 주택을 한 표에 두고 주택을 natural_key로 가리킨다 | Accepted | 2026-11-09 |
 
 ## 운영 규칙
 

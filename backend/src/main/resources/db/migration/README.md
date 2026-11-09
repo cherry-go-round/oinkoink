@@ -46,6 +46,7 @@ V<yyyyMMddHHmm>__<설명>.sql
 - 회원 업무가 더한 `refresh_token`(-166)·`member_term_agreement`(-167, 약관 동의 내역)는 회원 테이블과 같이 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖는다. 둘 다 회원 삭제 시 함께 삭제된다(ON DELETE CASCADE).
 - 회원 프로필 표 `member_profile_basic`·`member_profile_extra`·`member_profile_checklist`·`member_household_person`(-281, ADR 0009)도 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖고 회원 삭제 시 함께 삭제된다. 칼럼 이름은 컬럼 카탈로그 컬럼명과 같고 `MemberProfileMigrationTest`가 `ProfileCatalog`와 대조한다. 칼럼 이름이 길어 제약 이름은 `ck_mpb__`·`ck_mpe__`·`ck_mpc__`·`ck_mhp__`로 줄였다(63자 제한). 세대원 행의 출처(`origin`: 온보딩 인원으로 만듦·따로 사는 가족)와 순서(`ordinal`)는 `V202611051542__add_household_person_origin.sql`(-455, ADR 0012)이 더했다. 카탈로그 항목을 더하거나 타입을 바꾸면 새 마이그레이션과 `ProfileCatalog`를 한 MR에 고친다. 프로필 시점별 값 `member_profile_fact_history`(-578, ADR 0020)도 같은 권한이며, `V202611091420__create_member_profile_fact_history.sql`이 기존 회원의 대상 칸 값을 첫 행으로 채웠다.
 - 공고 단지 위치 `notice_complex`(-505)는 `ai_worker`가 SELECT·INSERT·UPDATE(다시 구할 때 덮어씀), `backend`가 SELECT를 갖는다. `ai_api`에는 주지 않는다. 기관 API의 수집 값이라 규칙 차수와 무관하다.
+- 공고별 주택 찜 `notice_house_like`(-533, ADR 0021)는 회원 테이블과 같이 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖고 회원 삭제 시 함께 삭제된다. 저장한 주택은 같은 표의 `saved_at`이고 회원·공고마다 하나다(부분 유일 인덱스). 주택은 모집단위 행 id가 아니라 `natural_key`·주택형으로 가리켜 모집단위 FK가 없다.
 - **새 테이블을 만드는 마이그레이션은 같은 파일에 GRANT를 함께 쓴다.** 소유자만 쓸 수 있는 테이블이 생기면 앱이 그 테이블을 못 읽는다. `DbRolePermissionTest`가 housing의 모든 테이블이 권한 표에 있는지 확인하므로, 새 테이블을 테스트의 분류에도 추가한다.
 - 권한을 바꿀 때도 새 파일로 GRANT·REVOKE를 추가한다. 머지된 파일은 고치지 않는다.
 - 테스트는 계정 하나(`oinkoink_test`)로 돌지만, 같은 계정과 권한이 만들어지고 `DbRolePermissionTest`가 계정별 권한을 확인한다.

@@ -58,16 +58,27 @@ flowchart TB
     application -->|"신청 공고 ID (연결 시)"| notice
     application -->|"판정 결과 참조"| assessment
 
+    subgraph likeAggregate ["공고별 찜 애그리거트 (회원 × 공고)"]
+        direction TB
+        houseLikes["공고별 찜 · 애그리거트 루트 (저장한 주택은 하나 이하)"]
+        likedHouse["찜한 주택 · VO (모집단위 natural_key × 주택형 · 저장 시각)"]
+        houseLikes --- likedHouse
+    end
+
+    houseLikes -->|"찜한 회원 ID"| member
+    houseLikes -->|"공고 ID · 모집단위 natural_key"| notice
+
     classDef aggregateRoot fill:#DBEAFE,stroke:#1D4ED8,stroke-width:2.4px
-    class member,assessment,application,notice aggregateRoot
+    class member,assessment,application,notice,houseLikes aggregateRoot
     classDef entity fill:#FFF1D6,stroke:#A16207,stroke-width:1.8px
     class submissionMaterials,version,unit,category entity
     classDef valueObject fill:#EAF6EE,stroke:#2F6B45,stroke-width:1.5px
-    class profile,conditionResult,requiredDocuments,nextAction,allocation,rule,requirement,schedule,rental,guidance,restriction,evidence valueObject
+    class profile,conditionResult,requiredDocuments,nextAction,allocation,rule,requirement,schedule,rental,guidance,restriction,evidence,likedHouse valueObject
 
     style memberAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
     style assessmentAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
     style applicationAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
     style noticeAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    style likeAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
     linkStyle default stroke:#94A3B8,stroke-width:1px
-    linkStyle 16,17,18,19,20 stroke:#2456A6,stroke-width:2px
+    linkStyle 16,17,18,19,20,22,23 stroke:#2456A6,stroke-width:2px
