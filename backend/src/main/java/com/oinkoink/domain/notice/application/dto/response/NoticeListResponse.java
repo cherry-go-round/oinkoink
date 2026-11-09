@@ -5,7 +5,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Judgment;
 import com.oinkoink.domain.notice.domain.ReceiptPeriod;
 import com.oinkoink.domain.notice.domain.ReceiptStatus;
 
@@ -65,7 +65,7 @@ public record NoticeListResponse(
         Amounts amounts,
         @Nullable LocalDate noticeDate,
         @Nullable String amountBasisLabel,
-        @Nullable NoticeJudgmentSummary judgment,
+        @Nullable Judgment judgment,
         @Nullable String processingStatus,
         ListingDetails details) {
     }

@@ -11,8 +11,6 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.judgment.application.RentApplicabilityService.RentApplicability;
-import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.MissingField;
 import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Applies;
@@ -25,6 +23,8 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeStatus;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Person;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
+import com.oinkoink.domain.notice.application.RentApplicabilityPort.Applicability;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.MissingField;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -51,10 +51,10 @@ class RentApplicabilityServiceTest {
         when(mapper.readRequest(record))
             .thenReturn(request(new Member("M1", "PARENT", Map.of(), List.of(), List.of())));
 
-        Map<String, RentApplicability> result = service.findRentApplicability(7L, 10L, 0);
+        Map<String, Applicability> result = service.findApplicability(7L, 10L, 0);
 
         assertThat(result).containsOnlyKeys("RC-1", "RC-2");
-        assertThat(result.get("RC-1")).isEqualTo(new RentApplicability("TRUE", List.of()));
+        assertThat(result.get("RC-1")).isEqualTo(new Applicability("TRUE", List.of()));
         assertThat(result.get("RC-2").missingFields()).containsExactly(
             new MissingField("monthly_income", "PARENT"), new MissingField("car_value", null));
     }
@@ -64,7 +64,7 @@ class RentApplicabilityServiceTest {
         when(repository.findFirstByMemberIdAndNoticeVersionIdAndRuleRevisionOrderByAssessedAtDescAssessmentRecordIdDesc(
             7L, 10L, 0)).thenReturn(Optional.empty());
 
-        assertThat(service.findRentApplicability(7L, 10L, 0)).isEmpty();
+        assertThat(service.findApplicability(7L, 10L, 0)).isEmpty();
     }
 
     @Test
@@ -87,12 +87,12 @@ class RentApplicabilityServiceTest {
         when(mapper.toResponse(record)).thenReturn(jsonMapper.readValue(json, JudgmentDetailResponse.class));
         when(mapper.readRequest(record)).thenReturn(request());
 
-        Map<String, RentApplicability> result = service.findRentApplicability(7L, 10L, 0);
+        Map<String, Applicability> result = service.findApplicability(7L, 10L, 0);
 
         assertThat(result).containsOnlyKeys("RC-SH428-02", "RC-SH428-03", "RC-M08-rank23");
         assertThat(result.get("RC-SH428-02"))
-            .isEqualTo(new RentApplicability("UNKNOWN", List.of(new MissingField("monthly_income", null))));
-        assertThat(result.get("RC-M08-rank23")).isEqualTo(new RentApplicability("TRUE", List.of()));
+            .isEqualTo(new Applicability("UNKNOWN", List.of(new MissingField("monthly_income", null))));
+        assertThat(result.get("RC-M08-rank23")).isEqualTo(new Applicability("TRUE", List.of()));
     }
 
     private static JudgmentDetailRequest request(Member... members) {

@@ -22,9 +22,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import com.oinkoink.domain.judgment.application.dto.response.JudgmentFailureReason;
-import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
-import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
@@ -39,17 +36,22 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeContext;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeStatus;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Judgment;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Outcome;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Status;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.TrackIdentity;
 import com.oinkoink.support.TestClocks;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 01 목록·Home용 다건 판정(-280)이 판정 API 결과 유형과 프로필 없음·판정 미지원을 공고별 판정 상태로 나누는지 본다.
+ * 공고 목록용 다건 판정(-280, 공고 모듈의 NoticeJudgmentPort 구현)이 판정 API 결과 유형과 프로필 없음·판정 미지원을 공고별 판정 상태로 나누는지 본다.
  * 판정 API·DB 조회·회원 프로필은 Mockito로 바꾼다(기록 없음). 회원 1은 온보딩을 마친 민수, 회원 2는 온보딩 전이다.
  * 공고 1건의 판정(A1·A2)은 {@link NoticeAssessmentServiceTest}, 기록 저장·재사용은 {@link NoticeJudgmentRecordTest}에서 본다.
  */
@@ -81,7 +83,7 @@ class NoticeJudgmentServiceTest {
     }
 
     @Test
-    void summariesEmptyOnlyFailedNotices() throws IOException {
+    void judgmentsEmptyOnlyFailedNotices() throws IOException {
         JudgmentDetailResponse expected = readU4Expected();
         BatchItem judged = new BatchItem("NV-A-1", NoticeStatus.JUDGED, expected.judged(),
             new NoticeResult("ELIGIBLE", 1, 2, "AT-A"), List.of(new TrackSummary("AT-A", "ELIGIBLE", null)));
@@ -93,15 +95,14 @@ class NoticeJudgmentServiceTest {
             new JudgmentResult.RequestFailure<>(RequestFailureReason.TIMEOUT),
             new JudgmentResult.NotReady<>()));
 
-        List<NoticeJudgmentSummary> summaries = service.findNoticeJudgmentSummaries(MINSU,
-            List.of("NV-A-1", "NV-B-1", "NV-C-1", "NV-D-1"));
+        List<Judgment> judgments = service.findJudgments(MINSU, List.of("NV-A-1", "NV-B-1", "NV-C-1", "NV-D-1"));
 
-        assertThat(summaries).extracting(NoticeJudgmentSummary::judgmentStatus).containsExactly(
-            JudgmentStatus.JUDGED, JudgmentStatus.FAILED, JudgmentStatus.NOT_SUPPORTED, JudgmentStatus.UPDATING);
-        assertThat(summaries.get(0).unitCountLabel()).isEqualTo("지원 가능 1 / 전체 2");
-        assertThat(summaries.get(0).tracksSummary()).hasSize(1);
-        assertThat(summaries.get(1).failureReason()).isEqualTo(JudgmentFailureReason.TIMEOUT);
-        assertThat(summaries.get(1).notice()).isNull();
+        assertThat(judgments).extracting(Judgment::status).containsExactly(
+            Status.JUDGED, Status.FAILED, Status.NOT_SUPPORTED, Status.UPDATING);
+        assertThat(judgments.get(0).outcome()).isEqualTo(new Outcome("ELIGIBLE", 1, 2, null));
+        assertThat(judgments.get(0).tracks()).containsExactly(new TrackIdentity("AT-A", null));
+        assertThat(judgments.get(1).outcome()).isNull();
+        assertThat(judgments.get(1).tracks()).isNull();
         ArgumentCaptor<JudgmentBatchRequest> captor = ArgumentCaptor.forClass(JudgmentBatchRequest.class);
         verify(judgmentClient).judgeBatch(captor.capture());
         // 판정을 열지 않은 공고는 보내지 않는다
@@ -111,49 +112,59 @@ class NoticeJudgmentServiceTest {
         assertThat(captor.getValue().person().profileVersion()).isEqualTo(7);
     }
 
+    /** 순위는 대표 경로의 가장 좋은 범위 단위가 RANK이고 값이 숫자일 때만 낸다. 경로 요약이 없으면 빈 목록이다. */
     @Test
-    void singleUnitHasNoUnitCountLabel() {
-        BatchItem judged = new BatchItem("NV-A-1", NoticeStatus.JUDGED, null,
-            new NoticeResult("ELIGIBLE", 1, 1, "AT-A"), null);
-        when(targetReader.findNoticeVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
-        when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.Success<>(judged)));
+    void judgedCarriesBestRankOfBestTrackAndEmptyTracksForMissingSummary() {
+        BatchItem ranked = new BatchItem("NV-A-1", NoticeStatus.JUDGED, null,
+            new NoticeResult("INELIGIBLE", 0, 2, "AT-B"), List.of(
+                new TrackSummary("AT-A", "INELIGIBLE", new ScopeUnit("RANK", 1), "NO_MATCH"),
+                new TrackSummary("AT-B", "INELIGIBLE", new ScopeUnit("RANK", 3), "MATCH")));
+        BatchItem banded = new BatchItem("NV-B-1", NoticeStatus.JUDGED, null,
+            new NoticeResult("ELIGIBLE", 1, 1, "AT-C"), List.of(
+                new TrackSummary("AT-C", "ELIGIBLE", new ScopeUnit("BAND", "1구간"), null)));
+        BatchItem withoutTracks = new BatchItem("NV-D-1", NoticeStatus.JUDGED, null,
+            new NoticeResult("ELIGIBLE", 1, 1, "AT-D"), null);
+        when(targetReader.findNoticeVersions(any())).thenReturn(List.of(
+            noticeVersion("NV-A-1", true), noticeVersion("NV-B-1", true), noticeVersion("NV-D-1", true)));
+        when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.Success<>(ranked),
+            new JudgmentResult.Success<>(banded), new JudgmentResult.Success<>(withoutTracks)));
 
-        List<NoticeJudgmentSummary> summaries = service.findNoticeJudgmentSummaries(MINSU, List.of("NV-A-1"));
+        List<Judgment> judgments = service.findJudgments(MINSU, List.of("NV-A-1", "NV-B-1", "NV-D-1"));
 
-        assertThat(summaries.getFirst().unitCountLabel()).isNull();
-        assertThat(summaries.getFirst().tracksSummary()).isEmpty();
+        assertThat(judgments.get(0).outcome()).isEqualTo(new Outcome("INELIGIBLE", 0, 2, 3));
+        assertThat(judgments.get(0).tracks()).containsExactly(new TrackIdentity("AT-A", "NO_MATCH"),
+            new TrackIdentity("AT-B", "MATCH"));
+        assertThat(judgments.get(1).outcome()).isEqualTo(new Outcome("ELIGIBLE", 1, 1, null));
+        assertThat(judgments.get(2).tracks()).isEmpty();
     }
 
     @Test
-    void summariesWithoutProfileAreNotEvaluated() {
+    void judgmentsWithoutProfileAreNotEvaluated() {
         when(targetReader.findNoticeVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
 
-        List<NoticeJudgmentSummary> summaries = service.findNoticeJudgmentSummaries(BEFORE_ONBOARDING,
-            List.of("NV-A-1"));
+        List<Judgment> judgments = service.findJudgments(BEFORE_ONBOARDING, List.of("NV-A-1"));
 
-        assertThat(summaries).extracting(NoticeJudgmentSummary::judgmentStatus)
-            .containsExactly(JudgmentStatus.NOT_EVALUATED);
+        assertThat(judgments).extracting(Judgment::status).containsExactly(Status.NOT_EVALUATED);
         verify(judgmentClient, never()).judgeBatch(any());
     }
 
     @Test
-    void summariesWithoutEnabledNoticesDoNotCallJudgmentApi() {
+    void judgmentsWithoutEnabledNoticesDoNotCallJudgmentApi() {
         when(targetReader.findNoticeVersions(any())).thenReturn(List.of(noticeVersion("NV-C-1", false)));
 
-        List<NoticeJudgmentSummary> summaries = service.findNoticeJudgmentSummaries(MINSU, List.of("NV-C-1"));
+        List<Judgment> judgments = service.findJudgments(MINSU, List.of("NV-C-1"));
 
-        assertThat(summaries).extracting(NoticeJudgmentSummary::judgmentStatus)
-            .containsExactly(JudgmentStatus.NOT_SUPPORTED);
+        assertThat(judgments).extracting(Judgment::status).containsExactly(Status.NOT_SUPPORTED);
         verify(judgmentClient, never()).judgeBatch(any());
     }
 
     @Test
-    void summariesUseStoredProfileAndMyTrackOfEachNotice() {
+    void judgmentsUseStoredProfileAndMyTrackOfEachNotice() {
         when(targetReader.findNoticeVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
         when(targetReader.findMyTrackIds(MINSU, List.of(20L))).thenReturn(Map.of(20L, "AT-A"));
         when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.NotReady<>()));
 
-        service.findNoticeJudgmentSummaries(MINSU, List.of("NV-A-1"));
+        service.findJudgments(MINSU, List.of("NV-A-1"));
 
         ArgumentCaptor<JudgmentBatchRequest> captor = ArgumentCaptor.forClass(JudgmentBatchRequest.class);
         verify(judgmentClient).judgeBatch(captor.capture());
@@ -163,14 +174,14 @@ class NoticeJudgmentServiceTest {
     }
 
     @Test
-    void summariesAreJudgedWithLatestProfileOnEveryView() {
-        // 목록·Home은 기록을 재사용하지 않으므로 내 정보를 바꾼 뒤 다시 보면 바뀐 프로필로 판정한다(6.1, -574)
+    void judgmentsAreJudgedWithLatestProfileOnEveryView() {
+        // 목록은 기록을 재사용하지 않으므로 내 정보를 바꾼 뒤 다시 보면 바뀐 프로필로 판정한다(6.1, -574)
         when(targetReader.findNoticeVersions(any())).thenReturn(List.of(noticeVersion("NV-A-1", true)));
         when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.NotReady<>()));
-        service.findNoticeJudgmentSummaries(MINSU, List.of("NV-A-1"));
+        service.findJudgments(MINSU, List.of("NV-A-1"));
 
         when(profileReader.findSnapshot(MINSU)).thenReturn(Optional.of(minsuProfile(8, 3100000L)));
-        service.findNoticeJudgmentSummaries(MINSU, List.of("NV-A-1"));
+        service.findJudgments(MINSU, List.of("NV-A-1"));
 
         ArgumentCaptor<JudgmentBatchRequest> captor = ArgumentCaptor.forClass(JudgmentBatchRequest.class);
         verify(judgmentClient, times(2)).judgeBatch(captor.capture());

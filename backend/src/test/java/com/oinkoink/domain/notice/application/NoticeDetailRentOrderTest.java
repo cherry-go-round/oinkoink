@@ -11,14 +11,13 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.judgment.application.RentApplicabilityService;
-import com.oinkoink.domain.judgment.application.RentApplicabilityService.RentApplicability;
-import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.MissingField;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentAmounts;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentAttachment;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentCondition;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.SupportingObjects;
+import com.oinkoink.domain.notice.application.RentApplicabilityPort.Applicability;
+import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.MissingField;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Row;
 import com.oinkoink.support.TestClocks;
 
@@ -31,9 +30,9 @@ class NoticeDetailRentOrderTest {
     private static final long VERSION_ID = 10L;
 
     private final NoticeQueryRepository noticeQuery = mock(NoticeQueryRepository.class);
-    private final RentApplicabilityService applicabilityService = mock(RentApplicabilityService.class);
+    private final RentApplicabilityPort applicabilityPort = mock(RentApplicabilityPort.class);
     private final NoticeDetailService service = new NoticeDetailService(noticeQuery, mock(NoticeListService.class),
-        applicabilityService, TestClocks.DEFAULT);
+        applicabilityPort, TestClocks.DEFAULT);
 
     @Test
     void rowsThatApplyToMeComeFirstAndUnknownKeepsMissingFields() {
@@ -46,10 +45,10 @@ class NoticeDetailRentOrderTest {
         when(noticeQuery.findSupportingObjects(VERSION_ID, 0))
             .thenReturn(new SupportingObjects(List.of(), List.of(), List.of()));
         MissingField income = new MissingField("monthly_income", "PARENT");
-        when(applicabilityService.findRentApplicability(MEMBER_ID, VERSION_ID, 0)).thenReturn(Map.of(
-            "RC-income-present", new RentApplicability("FALSE", List.of()),
-            "RC-income-none", new RentApplicability("TRUE", List.of()),
-            "RC-rank1", new RentApplicability("UNKNOWN", List.of(income))));
+        when(applicabilityPort.findApplicability(MEMBER_ID, VERSION_ID, 0)).thenReturn(Map.of(
+            "RC-income-present", new Applicability("FALSE", List.of()),
+            "RC-income-none", new Applicability("TRUE", List.of()),
+            "RC-rank1", new Applicability("UNKNOWN", List.of(income))));
 
         List<Row> rows = service.getRentConditions(MEMBER_ID, "N-1", null, null).rows();
 

@@ -6,7 +6,6 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.MissingField;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.DepositBreakdown;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.LeaseTerm;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.LookupAxis;
@@ -80,6 +79,14 @@ public record RentConditionsResponse(
      * @param missingFields UNKNOWN일 때 모르는 칸
      */
     public record Condition(String key, @Nullable String appliesToMe, List<MissingField> missingFields) {
+    }
+
+    /**
+     * 판정에서 모르는 칸 하나. 판정 결과의 모르는 칸(A3)과 같은 모양이다.
+     *
+     * @param relation 세대원 칸이면 그 세대원의 관계, 본인 칸이면 null
+     */
+    public record MissingField(String field, @Nullable String relation) {
     }
 
     public record MaxConversion(@Nullable Long deposit, @Nullable Long monthlyRent) {
