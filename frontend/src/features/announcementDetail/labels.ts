@@ -888,6 +888,126 @@ export function getScheduleDeadlineText(event: ScheduleEvent, today: DateKey): s
   return `마감 D-${dayDiff}`;
 }
 
+// ── 신청 방법·순위별 일정(-617) ──
+
+/** 신청 방법 무리. 인터넷(PC·모바일 포함)과 현장·방문으로 나눈다 */
+export type ScheduleChannelGroup = 'ONLINE' | 'OFFLINE';
+
+const SCHEDULE_CHANNEL_GROUPS: Record<string, ScheduleChannelGroup> = {
+  ONLINE: 'ONLINE',
+  ONLINE_PC: 'ONLINE',
+  ONLINE_MOBILE: 'ONLINE',
+  ONSITE: 'OFFLINE',
+  VISIT: 'OFFLINE',
+};
+
+export const SCHEDULE_CHANNEL_GROUP_LABELS: Record<ScheduleChannelGroup, string> = {
+  ONLINE: '인터넷',
+  OFFLINE: '현장·방문',
+};
+
+/** 같은 무리 안에서 더 나뉘는 신청 방법. 탭이 있어도 배지로 붙인다 */
+const SCHEDULE_CHANNEL_DETAIL_LABELS: Record<string, string> = {
+  ONLINE_PC: 'PC',
+  ONLINE_MOBILE: '모바일',
+};
+
+const CHANNEL_GROUP_ORDER: ScheduleChannelGroup[] = ['ONLINE', 'OFFLINE'];
+
+function listAppliesIfValues(event: ScheduleEvent, key: string): string[] {
+  return (event.appliesIf ?? []).filter((item) => item.key === key).flatMap((item) => item.values);
+}
+
+/** 일정의 신청 방법 무리. 신청 방법 구분이 없거나 모르는 값뿐이면 빈 목록(모두에게 같은 일정) */
+export function listScheduleChannelGroups(event: ScheduleEvent): ScheduleChannelGroup[] {
+  const groups = new Set(
+    listAppliesIfValues(event, 'CHANNEL').flatMap((value) => SCHEDULE_CHANNEL_GROUPS[value] ?? []),
+  );
+  return CHANNEL_GROUP_ORDER.filter((group) => groups.has(group));
+}
+
+/** 「전체 일정」 위의 신청 방법 탭. 일정들의 무리가 둘 이상일 때만 그 무리들, 아니면 빈 목록(탭 없음) */
+export function listScheduleChannelTabs(events: readonly ScheduleEvent[]): ScheduleChannelGroup[] {
+  const groups = new Set(events.flatMap(listScheduleChannelGroups));
+  const tabs = CHANNEL_GROUP_ORDER.filter((group) => groups.has(group));
+  return tabs.length > 1 ? tabs : [];
+}
+
+/** 탭에 보일 일정: 그 무리의 일정과 신청 방법 구분이 없는 공통 일정. 원래 순서를 지킨다. group이 null이면 전부 */
+export function filterScheduleEventsByChannel(
+  events: readonly ScheduleEvent[],
+  group: ScheduleChannelGroup | null,
+): ScheduleEvent[] {
+  if (!group) {
+    return [...events];
+  }
+  return events.filter((event) => {
+    const groups = listScheduleChannelGroups(event);
+    return groups.length === 0 || groups.includes(group);
+  });
+}
+
+const RANK_VALUE = /^(\d+)(?:_(PRIORITY|GENERAL))?$/;
+const RANK_SUFFIX_LABELS: Record<string, string> = { PRIORITY: '우선', GENERAL: '일반' };
+
+/** 순위 배지. 예: ['1'] → '1순위', ['1', '2', '3'] → '1·2·3순위', ['1_GENERAL', '2'] → '1순위 일반·2순위' */
+function getRankLabel(values: string[]): string | null {
+  const ranks = values.flatMap((value) => {
+    const match = RANK_VALUE.exec(value);
+    return match
+      ? [{ rank: match[1], suffix: match[2] ? RANK_SUFFIX_LABELS[match[2]] : null }]
+      : [];
+  });
+  if (ranks.length === 0) {
+    return null;
+  }
+  if (ranks.every((item) => !item.suffix)) {
+    return `${ranks.map((item) => item.rank).join('·')}순위`;
+  }
+  return ranks
+    .map((item) => (item.suffix ? `${item.rank}순위 ${item.suffix}` : `${item.rank}순위`))
+    .join('·');
+}
+
+/** 소득 구간 배지. LE50 → '소득 50% 이하', 50TO70 → '소득 50~70%', GT70 → '소득 70% 초과'. 모르는 값은 뺀다 */
+function getIncomeLabel(values: string[]): string | null {
+  const labels = values.flatMap((value) => {
+    const lessOrEqual = /^LE(\d+)$/.exec(value);
+    if (lessOrEqual) {
+      return [`${lessOrEqual[1]}% 이하`];
+    }
+    const range = /^(\d+)TO(\d+)$/.exec(value);
+    if (range) {
+      return [`${range[1]}~${range[2]}%`];
+    }
+    const greater = /^GT(\d+)$/.exec(value);
+    return greater ? [`${greater[1]}% 초과`] : [];
+  });
+  return labels.length > 0 ? `소득 ${labels.join('·')}` : null;
+}
+
+/**
+ * 일정 이름 옆 구분 배지(신청 방법·순위·소득 구간). 모르는 키·값은 붙이지 않는다.
+ * 신청 방법 탭이 있으면 탭이 무리를 보여 주므로 PC·모바일처럼 더 나뉠 때만 붙이고,
+ * 탭이 없으면 무리 이름(「인터넷」)도 붙인다.
+ */
+export function listScheduleConditionLabels(
+  event: ScheduleEvent,
+  hasChannelTabs: boolean,
+): string[] {
+  const channels = listAppliesIfValues(event, 'CHANNEL');
+  const channelDetails = channels.flatMap((value) => SCHEDULE_CHANNEL_DETAIL_LABELS[value] ?? []);
+  const channelLabels =
+    channelDetails.length > 0
+      ? channelDetails
+      : hasChannelTabs
+        ? []
+        : listScheduleChannelGroups(event).map((group) => SCHEDULE_CHANNEL_GROUP_LABELS[group]);
+  const rank = getRankLabel(listAppliesIfValues(event, 'RANK'));
+  const income = getIncomeLabel(listAppliesIfValues(event, 'INCOME'));
+  return [...channelLabels, ...(rank ? [rank] : []), ...(income ? [income] : [])];
+}
+
 // ── 공고 정보 탭(-347) ──
 
 /** 공급기관 이름과 홈페이지. API에 없어 FE가 기관 코드로 고정해 둔다. */

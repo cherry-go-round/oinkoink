@@ -1006,9 +1006,59 @@ const MOCK_SCHEDULE_EVENTS: ScheduleEvent[] = [
   },
 ];
 
-/** A16 공고 일정. 목 일정은 모두 공고 공통이라 신청 구분과 상관없이 같은 목록이다. */
+function createChannelApplyEvent(channel: 'ONLINE' | 'ONSITE', rank: number): ScheduleEvent {
+  const date = `2026-11-${24 + rank}`;
+  return {
+    event: 'APPLY',
+    sourceLabel: '신청접수',
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'FIXED',
+    start: { date, time: channel === 'ONLINE' ? '06:00' : '10:00' },
+    end: { date, time: '16:00' },
+    timeQualifier: null,
+    sourceText: null,
+    condition: null,
+    appliesIf: [
+      { key: 'CHANNEL', values: [channel] },
+      { key: 'RANK', values: [String(rank)] },
+    ],
+  };
+}
+
+/** 신청 방법(인터넷 06:00·현장 10:00) × 순위(1~3)로 접수일이 갈린 LH 국민임대 꼴(-617, LH 평택송화) */
+const MOCK_CHANNEL_SCHEDULE_EVENTS: ScheduleEvent[] = [
+  {
+    ...MOCK_SCHEDULE_EVENTS[0],
+    event: 'NOTICE',
+    sourceLabel: '모집공고',
+    start: { date: '2026-11-05' },
+    end: null,
+  },
+  ...[1, 2, 3].flatMap((rank) => [
+    createChannelApplyEvent('ONLINE', rank),
+    createChannelApplyEvent('ONSITE', rank),
+  ]),
+  {
+    ...MOCK_SCHEDULE_EVENTS[1],
+    sourceLabel: '인터넷/모바일신청 서류제출 대상자 발표',
+    start: { date: '2026-12-11', time: '16:00' },
+    timeQualifier: null,
+    appliesIf: [{ key: 'CHANNEL', values: ['ONLINE'] }],
+  },
+  ...MOCK_SCHEDULE_EVENTS.slice(3),
+];
+
+/** 신청 방법·순위로 접수일이 갈린 목 공고(-617). 나머지 목 공고는 일정이 모두 공고 공통이다 */
+const MOCK_CHANNEL_SCHEDULE_NOTICE_ID = 'lh-wonjong-national-waitlist';
+
+/** A16 공고 일정. 목 일정은 신청 구분과 상관없이 같은 목록이다. */
 export function findMockSchedule(noticeId: string): ScheduleResponse {
-  return { asOf: '2026-10-28T09:00:00+09:00', noticeId, events: MOCK_SCHEDULE_EVENTS };
+  const events =
+    noticeId === MOCK_CHANNEL_SCHEDULE_NOTICE_ID
+      ? MOCK_CHANNEL_SCHEDULE_EVENTS
+      : MOCK_SCHEDULE_EVENTS;
+  return { asOf: '2026-10-28T09:00:00+09:00', noticeId, events };
 }
 
 /** 신청 전 서류 미리보기 목 데이터. 공고 기준 서류 API(-187·-320)가 생기기 전까지 mock 모드에서만 쓴다. */
