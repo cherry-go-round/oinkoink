@@ -62,6 +62,7 @@ from oinkoink_ai.collect.models import AttachmentUse, ListedNotice
 from oinkoink_ai.collect.ordering import order_candidates
 from oinkoink_ai.collect.products import classify_product
 from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.extract.change_summary import build_change_summary, create_failed_change_summary
 from oinkoink_ai.geo.client import GeoClient
 from oinkoink_ai.schema.codes import (
     Agency,
@@ -72,6 +73,7 @@ from oinkoink_ai.schema.codes import (
     PostStatus,
 )
 from oinkoink_ai.schema.models import Document
+from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.collect_store import (
     CollectAttempt,
     RecheckNotice,
@@ -85,7 +87,11 @@ from oinkoink_ai.store.collect_store import (
     update_post_status,
 )
 from oinkoink_ai.store.jobs import BatchJob, finish_batch_job
-from oinkoink_ai.store.notice_store import save_notice_revision
+from oinkoink_ai.store.notice_store import (
+    SavedRevision,
+    get_extraction_result,
+    save_notice_revision,
+)
 from oinkoink_ai.store.rows import KST
 from oinkoink_ai.worker.complexes import update_notice_complexes
 from oinkoink_ai.worker.llm_batch import BatchFill, CreditExhaustedError
@@ -569,7 +575,11 @@ def _run_and_save(
         counts["unlinked_corrections"] += 1  # 묶지 못한 정정·약한 표시(368 D4)
     try:
         with connect() as conn:
-            saving = replace(deps, save=lambda r: save_notice_revision(conn, r))
+
+            def save(result: ExtractionResult) -> SavedRevision:
+                return save_notice_revision(conn, _add_change_summary(conn, result, counts))
+
+            saving = replace(deps, save=save)
             # 미리 채운 결과가 없으면 515처럼 공고 혼자 채운다
             run = run_notice(source, saving, fill=fill) if fill else run_notice(source, saving)
             if original is not None and run.status is RunStatus.SAVED:
@@ -591,6 +601,34 @@ def _run_and_save(
         counts["linked_corrections"] += 1
         links.record_new_version(original, source.notice_version_id)
     return run.est_credits, source.notice_version_id, None
+
+
+def _add_change_summary(
+    conn: psycopg.Connection, result: ExtractionResult, counts: Counter[str]
+) -> ExtractionResult:
+    """새 버전(정정·같은 글 다시 받기)이면 직전 버전과 비교한 정정 요약을 붙인다(607).
+
+    직전 버전을 읽지 못하면 요약 없이, 비교가 실패하면 FAILED 요약으로 저장한다. 어느 쪽도 공고
+    처리 결과를 바꾸지 않는다. 같은 버전의 규칙 재추출은 이 저장을 지나지 않아 요약이 없다.
+    """
+    previous_id = result.notice_version[0].previous_version_id
+    if previous_id is None:
+        return result
+    try:
+        with conn.transaction():  # 읽기 실패가 바깥 저장 트랜잭션을 깨지 않게 savepoint로 감싼다
+            previous = get_extraction_result(conn, previous_id)
+    except Exception as error:
+        counts["change_summary_skipped"] += 1
+        logger.warning("%s 직전 버전 %s를 읽지 못해 정정 요약을 만들지 않는다: %s",
+                       result.notice_version[0].notice_version_id, previous_id, error)  # fmt: skip
+        return result
+    try:
+        summary = build_change_summary(previous, result)
+    except Exception:
+        logger.exception("%s 정정 요약 비교 실패", result.notice_version[0].notice_version_id)
+        summary = create_failed_change_summary(previous, result)
+    counts[f"change_summary_{summary.status.lower()}"] += 1
+    return result.model_copy(update={"change_summary": [summary]})
 
 
 def build_notice_source(
