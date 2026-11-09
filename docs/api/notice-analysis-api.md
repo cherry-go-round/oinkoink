@@ -160,6 +160,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 체크 항목 식별자는 `requirementId`·`stage`·`targetKey`다. -187 서류 목록이 같은 값과 현재 체크 값을 내려야 한다
 - 「신청일 기준」 기간은 실제 신청일 칸이 없어 저장 시점의 오늘(KST)로 판단한다
 
+### 11/09 서류 준비 진행률 (-382)
+
+- B22를 더했다. 07·07-6 서류 카드의 「서류 준비 n/m」·단계 근거·제출 마감 재료다. B17의 「서류 카드 값은 -382가 내린다」를 채운다
+- 대상은 B20의 지금 단계 사람별 항목과 같다. `total`은 사람별 대상 수라 B20 `totalCount`(서류 수)와 단위가 다르다
+- 0건은 `progress`(`READY`·`NO_TARGETS`·`DOCUMENT_INFO_MISSING`)로 구분하고 비율은 내리지 않는다
+
 ### 11/09 서류 목록·발급 기준 (-187)
 
 - B20(서류 목록)·B21(발급 기준 상세)을 더했다. 11/03 「서류 화면 API는 이 명세에 아직 없다」를 채운다. 경로는 `GET /api/me/housing-applications/{applicationId}/documents`·`…/documents/{requirementId}`
@@ -352,6 +358,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | B19 | `PUT` | `/me/housing-applications/{applicationId}/status-confirmations/hidden` | 상태 확인 건 숨김 (PRE-04) |
 | B20 | `GET` | `/me/housing-applications/{applicationId}/documents` | 서류 목록·미리 보기·서류 정보 없음 (PRE-02·06) |
 | B21 | `GET` | `/me/housing-applications/{applicationId}/documents/{requirementId}` | 서류 발급 기준 상세 (PRE-03) |
+| B22 | `GET` | `/me/housing-applications/{applicationId}/document-progress` | 서류 준비 진행률·카드 요약 (PRE-05) |
 | U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
 | U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
@@ -450,9 +457,10 @@ A5/A8 = 공고 데이터
 | 목록·상세의 중복신청 안내 줄 | `B15` | 목록·상세와 같은 때. 실패해도 줄만 숨긴다 |
 | 상세의 다음 할 일 | `B17` | 진입·`B4`·`B5`·`B6`·`B12`·`B13` 성공 후, 직접 추가 할 일을 저장·완료·삭제한 뒤. 실패하면 할 일 칸에만 「다시 시도」 |
 | 상세의 전체 일정 | `A16`(`noticeId`, `trackId`) | 진입·`B12` 성공 후. `noticeId`가 `null`이거나 공고가 취소면 부르지 않는다(A16 「07-6 전체 일정」) |
+| 목록·상세의 서류 준비 n/m | `B22` | 목록은 서류 단계 카드(`DOCUMENT_TARGET`)만, 상세는 진입. `B4`·`B12`·`B16` 성공 후. 실패하면 n/m 자리만 숨긴다 |
 
 - S2 단계 API는 B번호를 쓴다. B는 단계 이름 S2-B와 다르다
-- 서류 준비 n/m·제출자료(S2-D)는 이 범위가 아니다. 다음 행동·일정(S2-C)은 B17과 A16이다
+- 다음 행동·일정(S2-C)은 B17과 A16, 서류 준비 n/m(S2-D)은 B22다. 제출자료 화면은 B16·B20·B21이다
 
 ### 등록 호출 흐름
 
@@ -5280,7 +5288,7 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 
 신청 상세(07-6)의 「현재 상태 → 바로 다음 할 일 → 기한」과 「펼쳐 보기」 목록(PRE-01·04·06, BE -243). 신청 기록의 상태·제출 기록과 공고 현재 버전의 일정·공고 행동(추출 `notice_action`)으로 상태 안내 코드와 기한을 정하고, 이 기록에 연결한 직접 추가 할 일(-379)을 합친다. 저장하지 않고 조회할 때마다 계산하므로 B4·B5·B6 뒤에 다시 부르면 새 상태 기준이 나온다. 로그인 필요.
 
-전체 일정은 A16을 쓴다(A16 「07-6 전체 일정」). 서류 카드 값(n/m·단계 근거·마감)은 -382가 내리고, 이 API는 `documentStage`로 카드 자리만 알린다.
+전체 일정은 A16을 쓴다(A16 「07-6 전체 일정」). 서류 카드 값(n/m·단계 근거·마감)은 B22가 내리고, 이 API는 `documentStage`로 카드 자리만 알린다.
 
 ### 응답
 
@@ -5725,6 +5733,82 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | 서류 사전(일반 안내 발급처·출처·확인일)과 기관 대표 링크 | 미정(데이터 없음) |
 | 「MyMy 대체 시 세대원 전원 동의 필요」 안내의 근거 칸 | 미정(추출 계약에 없음) |
 | 판정 엔진에 신청 상태·제출 단계를 보내 엔진 단계와 맞출지 | 판정 담당 |
+
+---
+
+## B22 서류 준비 진행률
+
+### Endpoint
+
+`GET /api/me/housing-applications/{applicationId}/document-progress`
+
+### 역할
+
+신청 관리 목록(07)·신청 상세(07-6) 서류 카드의 「서류 준비 n/m」, 서류 단계 근거, 제출 마감 재료(PRE-05, BE -382). 지금 서류 단계의 사람별 체크 대상 중 준비한 수를 전체와 출처별로 센다. 저장하지 않고 조회할 때마다 계산하므로 B16 저장 뒤 다시 부르면 바뀐 값이 나온다. 로그인 필요. 종료 목록의 기록도 조회한다.
+
+- 대상은 B20(지금 단계, 「공고 전체 서류 보기」 아님)의 `groups[].documents[].targets[]`와 같다. 서류 목록과 카드의 대상이 어긋나지 않는다
+- 분자는 `state`가 `PREPARED`·`REPLACED_BY_MYMY`인 대상, 분모는 대상 전체다. 재확인이 필요한 대상(`needsReconfirmation`)은 미준비라 분자에서 빠진다
+- 다른 단계·정정 전 판본·선별에서 빠진 요건의 체크 값은 B20에 나오지 않으므로 세지 않는다. 신청 상태가 바뀌어 단계가 바뀌면 새 단계 대상만 센다
+- **`total`은 사람별 체크 대상 수다.** B20 `totalCount`는 서류 수라 단위가 다르다. 세대원 3명이 내는 서류 1건은 `total`에 3으로 든다
+
+### 응답
+
+```json
+{
+  "applicationId": "1024",
+  "progress": "READY",
+  "stage": "REVIEW",
+  "basis": { "status": "DOCUMENT_TARGET", "statusFlow": "STANDARD" },
+  "judged": true,
+  "trackNeeded": false,
+  "prepared": 3,
+  "total": 8,
+  "groups": [
+    { "acquireType": "POST_FORM", "prepared": 1, "total": 1 },
+    { "acquireType": "EXTERNAL_ISSUE", "prepared": 1, "total": 6 },
+    { "acquireType": "MYMY", "prepared": 1, "total": 1 }
+  ],
+  "deadline": { "event": "DOC_SUBMIT", "point": "END", "sourceLabel": "대상자 서류제출 10.27(화) ~ 10.28(수) 10:00~16:00", "dateStatus": "FIXED", "date": "2026-10-28", "time": "16:00" }
+}
+```
+
+| 필드 | 설명 |
+| --- | --- |
+| `progress` | `READY` 대상 1건 이상 / `NO_TARGETS` 서류 정보는 있지만 지금 단계 대상 0건 / `DOCUMENT_INFO_MISSING` B20 `documentInfo: MISSING`(직접 입력·분석 없음·요건 없음). 0건은 이 값으로 구분한다 |
+| `stage` | 신청 상태로 정한 지금 서류 단계. B20 `currentStage`와 같다 |
+| `basis.status` | 기록한 진행 상태 |
+| `basis.statusFlow` | 공고 절차(B3과 같음). 직접 입력이거나 공급 틀을 모르면 `null`. 단계 근거 한 줄(「서류제출 대상이라 심사 서류를 준비해요」 등)은 FE가 `stage`·`status`·`statusFlow`로 만든다 |
+| `judged`·`trackNeeded` | B20과 같다. `judged: false`면 모든 서류가 확인 필요라 `total`이 판정 뒤보다 클 수 있다 |
+| `prepared`·`total` | 준비한 대상 수 / 대상 수. 비율은 내리지 않는다. `progress`가 `READY`가 아니면 둘 다 `0` |
+| `groups[]` | 출처별 수. 순서와 `acquireType`은 B20 `groups[]`와 같다. `total` 합 = 전체 `total`. 대상이 없으면 `[]` |
+| `deadline` | 지금 단계의 제출 마감 일정. 모양은 B17 `due`와 같다. 지난 일정도 내린다. 그 단계의 일정이 없거나 공고 미연결·취소면 `null` |
+
+### `deadline` 규칙
+
+| 단계 | 공고 일정 |
+| --- | --- |
+| `APPLY` | `APPLY` |
+| `REVIEW` | `DOC_SUBMIT` |
+| `CONTRACT` | `CONTRACT` |
+| `AFTER_HOUSING` | 없음(`null`) |
+
+- 기록한 신청 구분의 일정을 먼저, 없으면 공통 일정을 고른다. 같은 범위면 공고 기재 순서의 첫 일정이다
+- 기간 일정은 `point: END`와 끝 날짜다. 확정 날짜(`FIXED`)가 아니면 `date`·`time`이 `null`이다. 날짜를 만들지 않는다
+- D-day는 FE가 `dateStatus: FIXED`일 때만 계산한다
+
+### 오류
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| `401` | `UNAUTHORIZED` | 로그인 필요 |
+| `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님. 숫자가 아닌 `applicationId`도 같다 |
+
+### B22 추가 확인
+
+| 확인 사항 | 담당 |
+| --- | --- |
+| `stage`·`basis`로 단계 근거 문장 만들기, 출처 코드 표시 이름, D-day | `FE`(-334) |
+| 목록 카드마다 B22를 부르는 부담이 크면 B2 항목에 n/m을 더할지 | `BE`·`FE` |
 
 ---
 
