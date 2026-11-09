@@ -49,4 +49,19 @@ class KakaoLoginTransactionBoundaryTest {
             .as("카카오 호출은 트랜잭션 밖에서 실행되어 응답 대기 동안 DB 커넥션을 선점하지 않는다")
             .isFalse();
     }
+
+    @Test
+    void kakaoTokenInfoCallRunsOutsideTransaction() {
+        AtomicBoolean transactionActiveDuringKakaoCall = new AtomicBoolean(true);
+        when(kakaoAuthClient.fetchKakaoSubjectByAccessToken(anyString())).thenAnswer(invocation -> {
+            transactionActiveDuringKakaoCall.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return "kakao-txn-boundary-" + UUID.randomUUID();
+        });
+
+        authService.kakaoTokenLogin("sdk-token", null);
+
+        assertThat(transactionActiveDuringKakaoCall.get())
+            .as("앱 SDK 로그인의 카카오 토큰 정보 조회도 트랜잭션 밖에서 실행된다(-575)")
+            .isFalse();
+    }
 }

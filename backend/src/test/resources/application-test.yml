@@ -37,6 +37,8 @@ oinkoink:
     authorize-uri: https://kauth.example.test/oauth/authorize
     token-uri: http://127.0.0.1:1/oauth/token
     user-info-uri: http://127.0.0.1:1/v2/user/me
+    token-info-uri: http://127.0.0.1:1/v1/user/access_token_info
+    app-id: 1234
     client-id: test-only-kakao-client-id
     client-secret: test-only-kakao-client-secret
     redirect-uri: https://app.example.test/auth/kakao/callback

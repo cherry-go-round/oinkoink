@@ -10,6 +10,7 @@ import com.oinkoink.domain.member.application.dto.response.TokenResponse;
 import com.oinkoink.domain.member.presentation.api.AuthApi;
 import com.oinkoink.domain.member.presentation.dto.CredentialSignupRequest;
 import com.oinkoink.domain.member.presentation.dto.KakaoLoginRequest;
+import com.oinkoink.domain.member.presentation.dto.KakaoTokenLoginRequest;
 import com.oinkoink.domain.member.presentation.dto.LogoutRequest;
 import com.oinkoink.domain.member.presentation.dto.PasswordLoginRequest;
 import com.oinkoink.domain.member.presentation.dto.SignupRequest;
@@ -37,6 +38,11 @@ public class AuthController implements AuthApi {
     public ApiResponse<KakaoLoginResponse> kakaoLogin(KakaoLoginRequest request) {
         return ApiResponse.success(
             authService.kakaoLogin(request.authorizationCode(), request.redirectUri(), request.deviceId()));
+    }
+
+    @Override
+    public ApiResponse<KakaoLoginResponse> kakaoTokenLogin(KakaoTokenLoginRequest request) {
+        return ApiResponse.success(authService.kakaoTokenLogin(request.accessToken(), request.deviceId()));
     }
 
     @Override
