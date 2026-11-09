@@ -18,17 +18,15 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.judgment.application.NoticeJudgmentService;
-import com.oinkoink.domain.judgment.application.dto.response.JudgmentFailureReason;
-import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
-import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
-import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
-import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
 import com.oinkoink.domain.notice.application.NoticeCandidate.Analysis;
 import com.oinkoink.domain.notice.application.NoticeCandidate.Publication;
 import com.oinkoink.domain.notice.application.NoticeCandidate.Recruitment;
 import com.oinkoink.domain.notice.application.NoticeCandidate.RegionCoverage;
 import com.oinkoink.domain.notice.application.NoticeCandidate.SupplyClassification;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Judgment;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Outcome;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Status;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.TrackIdentity;
 import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
 import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.Amounts;
@@ -43,7 +41,7 @@ import com.oinkoink.support.TestClocks;
 class NoticeListServiceTest {
 
     private final NoticeListQueryRepository reader = mock(NoticeListQueryRepository.class);
-    private final NoticeJudgmentService judgments = mock(NoticeJudgmentService.class);
+    private final NoticeJudgmentPort judgments = mock(NoticeJudgmentPort.class);
     private final NoticeListService service = new NoticeListService(reader, judgments,
         TestClocks.fixedAt(Instant.parse("2026-11-02T03:00:00Z")));
 
@@ -52,13 +50,13 @@ class NoticeListServiceTest {
         List<NoticeCandidate> notices = IntStream.range(0, 45).mapToObj(i -> notice("N" + i, "2026-11-10T18:00"))
             .toList();
         when(reader.findNotices(any())).thenReturn(notices);
-        when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of());
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of());
         NoticeListResponse response = service.findNotices(NoticeSearchServiceRequest.empty(), 1L);
         assertThat(response.items()).hasSize(20);
         assertThat(response.totalElements()).isEqualTo(45);
         assertThat(response.hasNext()).isTrue();
         verify(reader).findNotices(NoticeSearchServiceRequest.empty());
-        verify(judgments).findNoticeJudgmentSummaries(1L,
+        verify(judgments).findJudgments(1L,
             response.items().stream().map(NoticeListResponse.Card::noticeVersionId).toList());
     }
 
@@ -67,16 +65,16 @@ class NoticeListServiceTest {
         List<NoticeCandidate> notices = IntStream.range(0, 25).mapToObj(i -> notice("N" + i, "2026-11-10T18:00"))
             .toList();
         when(reader.findNotices(any())).thenReturn(notices);
-        when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(
-            IntStream.range(0, 25).mapToObj(i -> NoticeJudgmentSummary.judged("VN" + i,
-                new NoticeResult(i == 24 ? "ELIGIBLE" : "INELIGIBLE", i == 24 ? 1 : 0, 2, "track"), List.of()))
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(
+            IntStream.range(0, 25).mapToObj(i -> judged("VN" + i,
+                new Outcome(i == 24 ? "ELIGIBLE" : "INELIGIBLE", i == 24 ? 1 : 0, 2, null), List.of()))
                 .toList());
         NoticeListResponse response = service.findNotices(query(List.of("ELIGIBLE"), false), 1L);
         assertThat(response.totalElements()).isEqualTo(1);
         assertThat(response.items()).singleElement().satisfies(card -> {
             assertThat(card.noticeId()).isEqualTo("N24");
             assertThat(card.judgment()).isNotNull()
-                .extracting(NoticeJudgmentSummary::unitCountLabel).isEqualTo("지원 가능 1 / 전체 2");
+                .extracting(Judgment::outcome).isEqualTo(new Outcome("ELIGIBLE", 1, 2, null));
         });
     }
 
@@ -84,9 +82,9 @@ class NoticeListServiceTest {
     void partialRequestFailureKeepsSuccessfulResultsAndNoResultFilter() {
         when(reader.findNotices(any())).thenReturn(List.of(notice("A", "2026-11-10T18:00"),
             notice("B", "2026-11-10T18:00")));
-        when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of(
-            NoticeJudgmentSummary.judged("VA", new NoticeResult("ELIGIBLE", 1, 1, "track"), List.of()),
-            NoticeJudgmentSummary.failed("VB", JudgmentFailureReason.TIMEOUT)));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of(
+            judged("VA", new Outcome("ELIGIBLE", 1, 1, null), List.of()),
+            Judgment.withoutResult("VB", Status.FAILED)));
         NoticeListResponse response = service.findNotices(query(List.of("ELIGIBLE", "NO_RESULT"), false), 1L);
         assertThat(response.items()).hasSize(2);
         assertThat(response.judgmentAvailability()).isEqualTo("PARTIAL");
@@ -99,8 +97,8 @@ class NoticeListServiceTest {
     @Test
     void notReadyAppearsInNoJudgmentFilterWithAnalyzingBadge() {
         when(reader.findNotices(any())).thenReturn(List.of(notice("A", "2026-11-10T18:00")));
-        when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of(
-            NoticeJudgmentSummary.withoutResult("VA", JudgmentStatus.UPDATING)));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of(
+            Judgment.withoutResult("VA", Status.UPDATING)));
         NoticeListResponse response = service.findNotices(query(List.of("NO_RESULT"), false), 1L);
         assertThat(response.items()).singleElement().satisfies(card -> assertThat(card.badges()).contains("ANALYZING"));
     }
@@ -108,8 +106,8 @@ class NoticeListServiceTest {
     @Test
     void noProfileDisablesResultFilterWithoutDroppingCards() {
         when(reader.findNotices(any())).thenReturn(List.of(notice("A", "2026-11-10T18:00")));
-        when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of(
-            NoticeJudgmentSummary.withoutResult("VA", JudgmentStatus.NOT_EVALUATED)));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of(
+            Judgment.withoutResult("VA", Status.NOT_EVALUATED)));
         NoticeListResponse response = service.findNotices(query(List.of("ELIGIBLE"), false), 1L);
         assertThat(response.items()).hasSize(1);
         assertThat(response.resultFilterEnabled()).isFalse();
@@ -120,9 +118,9 @@ class NoticeListServiceTest {
     void unsupportedNoticeDoesNotMakeCompleteRequestFailurePartial() {
         when(reader.findNotices(any())).thenReturn(List.of(notice("A", "2026-11-10T18:00"),
             notice("B", "2026-11-10T18:00")));
-        when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of(
-            NoticeJudgmentSummary.failed("VA", JudgmentFailureReason.CONNECTION),
-            NoticeJudgmentSummary.withoutResult("VB", JudgmentStatus.NOT_SUPPORTED)));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of(
+            Judgment.withoutResult("VA", Status.FAILED),
+            Judgment.withoutResult("VB", Status.NOT_SUPPORTED)));
         assertThat(service.findNotices(NoticeSearchServiceRequest.empty(), 1L).judgmentAvailability())
             .isEqualTo("FAILED");
     }
@@ -144,11 +142,11 @@ class NoticeListServiceTest {
             new NoticeCandidate.Applicant("young-1", "YOUTH", "청년 일반"),
             new NoticeCandidate.Applicant("young-2", "YOUTH", "청년 우선"),
             new NoticeCandidate.Applicant("couple", "NEWLYWED", "신혼부부")))));
-        when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of(
-            NoticeJudgmentSummary.judged("VA", new NoticeResult("INELIGIBLE", 0, 1, "young-1"), List.of(
-                new TrackSummary("young-1", "INELIGIBLE", null, "MATCH"),
-                new TrackSummary("young-2", "INELIGIBLE", null, "NO_MATCH"),
-                new TrackSummary("couple", "ELIGIBLE", null, "NO_MATCH")))));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of(
+            judged("VA", new Outcome("INELIGIBLE", 0, 1, null), List.of(
+                new TrackIdentity("young-1", "MATCH"),
+                new TrackIdentity("young-2", "NO_MATCH"),
+                new TrackIdentity("couple", "NO_MATCH")))));
         List<NoticeListResponse.ApplicantChip> chips = service.findNotices(NoticeSearchServiceRequest.empty(), 1L)
             .items().getFirst().applicantTypes();
         assertThat(chips).hasSize(2);
@@ -158,6 +156,10 @@ class NoticeListServiceTest {
             .matchesUser())
             .isFalse();
         assertThat(chips).allMatch(chip -> !chip.selected());
+    }
+
+    private static Judgment judged(String noticeVersionId, Outcome outcome, List<TrackIdentity> tracks) {
+        return new Judgment(noticeVersionId, Status.JUDGED, outcome, tracks);
     }
 
     private static NoticeSearchServiceRequest query(List<String> results, boolean includeClosed) {
@@ -170,10 +172,8 @@ class NoticeListServiceTest {
         when(reader.findRegionCodes(List.of())).thenReturn(List.of());
         when(reader.findNotices(any())).thenReturn(List.of(notice("A", "2026-11-10T18:00", List.of(
             new NoticeCandidate.Applicant("young", "YOUTH", "청년")))));
-        when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of(
-            NoticeJudgmentSummary.judged("VA", new NoticeResult("INELIGIBLE", 0, 2, "young"), List.of(
-                new TrackSummary("young", "INELIGIBLE",
-                    new com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit("RANK", 3), "MATCH")))));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of(
+            judged("VA", new Outcome("INELIGIBLE", 0, 2, 3), List.of(new TrackIdentity("young", "MATCH")))));
         NoticePageResponse response = service.findPage(NoticeSearchServiceRequest.empty(), 1L);
         assertThat(response.asOf().toString()).isEqualTo("2026-11-02T12:00+09:00");
         assertThat(response.totalCount()).isEqualTo(1);
@@ -200,8 +200,8 @@ class NoticeListServiceTest {
     void publicRequestFailureHasNoResultAndDisablesFilterOnlyWhenWholeRequestFails() {
         when(reader.findRegionCodes(List.of())).thenReturn(List.of());
         when(reader.findNotices(any())).thenReturn(List.of(notice("A", "2026-11-10T18:00")));
-        when(judgments.findNoticeJudgmentSummaries(eq(1L), anyList())).thenReturn(List.of(
-            NoticeJudgmentSummary.failed("VA", JudgmentFailureReason.TIMEOUT)));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of(
+            Judgment.withoutResult("VA", Status.FAILED)));
         NoticePageResponse response = service.findPage(query(List.of("ELIGIBLE"), false), 1L);
         assertThat(response.totalCount()).isEqualTo(1);
         assertThat(response.resultFilter().unavailableReason()).isEqualTo("LOAD_FAILED");

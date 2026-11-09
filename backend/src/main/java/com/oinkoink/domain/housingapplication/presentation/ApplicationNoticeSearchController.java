@@ -1,11 +1,11 @@
-package com.oinkoink.domain.notice.presentation;
+package com.oinkoink.domain.housingapplication.presentation;
 
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.notice.application.ApplicationNoticeSearchService;
-import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse;
-import com.oinkoink.domain.notice.presentation.api.ApplicationNoticeSearchApi;
-import com.oinkoink.domain.notice.presentation.dto.ApplicationNoticeSearchRequest;
+import com.oinkoink.domain.housingapplication.application.ApplicationNoticeSearchService;
+import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationNoticeSearchResponse;
+import com.oinkoink.domain.housingapplication.presentation.api.ApplicationNoticeSearchApi;
+import com.oinkoink.domain.housingapplication.presentation.dto.ApplicationNoticeSearchRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 @RestController

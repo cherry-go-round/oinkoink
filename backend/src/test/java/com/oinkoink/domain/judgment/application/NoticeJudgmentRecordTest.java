@@ -30,7 +30,6 @@ import com.oinkoink.domain.judgment.application.dto.response.AssessmentFailureRe
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentResponse;
 import com.oinkoink.domain.judgment.application.dto.response.Freshness;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
-import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
 import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
@@ -44,6 +43,8 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordR
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Judgment;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Status;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
@@ -266,23 +267,22 @@ class NoticeJudgmentRecordTest {
     }
 
     @Test
-    void tokenMemberSummariesSkipUnknownVersionsAndClosedProducts() throws IOException {
+    void tokenMemberJudgmentsSkipUnknownVersionsAndClosedProducts() throws IOException {
         JudgmentDetailResponse expected = readU4Expected();
         BatchItem item = new BatchItem(V1, expected.status(), expected.judged(), expected.notice(), List.of());
         when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.Success<>(item)));
-        NoticeJudgmentService summaryService = new NoticeJudgmentService(profileReader,
+        NoticeJudgmentService judgmentService = new NoticeJudgmentService(profileReader,
             new JudgmentRequestFactory(TestClocks.fixedAt(OCT_26)), judgmentClient, targetReader,
             noticeAnswerRepository);
 
-        List<NoticeJudgmentSummary> summaries = summaryService.findNoticeJudgmentSummaries(minsu,
-            List.of("NV-NONE-1", V1));
+        List<Judgment> judgments = judgmentService.findJudgments(minsu, List.of("NV-NONE-1", V1));
         setJudgmentEnabled(false, OCT_26_EVENING);
-        List<NoticeJudgmentSummary> closed = summaryService.findNoticeJudgmentSummaries(minsu, List.of(V1, V2));
+        List<Judgment> closed = judgmentService.findJudgments(minsu, List.of(V1, V2));
 
-        assertThat(summaries).extracting(NoticeJudgmentSummary::noticeVersionId).containsExactly(V1);
-        assertThat(summaries.getFirst().judgmentStatus()).isEqualTo(JudgmentStatus.JUDGED);
-        assertThat(closed).extracting(NoticeJudgmentSummary::judgmentStatus)
-            .containsExactly(JudgmentStatus.NOT_SUPPORTED, JudgmentStatus.NOT_SUPPORTED);
+        assertThat(judgments).extracting(Judgment::noticeVersionId).containsExactly(V1);
+        assertThat(judgments.getFirst().status()).isEqualTo(Status.JUDGED);
+        assertThat(closed).extracting(Judgment::status)
+            .containsExactly(Status.NOT_SUPPORTED, Status.NOT_SUPPORTED);
         verify(judgmentClient, times(1)).judgeBatch(any());
         assertThat(countRecords()).isZero();
     }

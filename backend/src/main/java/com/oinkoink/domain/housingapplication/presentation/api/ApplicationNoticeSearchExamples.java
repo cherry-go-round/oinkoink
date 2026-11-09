@@ -1,4 +1,4 @@
-package com.oinkoink.domain.notice.presentation.api;
+package com.oinkoink.domain.housingapplication.presentation.api;
 
 
 final class ApplicationNoticeSearchExamples {

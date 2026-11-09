@@ -1,12 +1,12 @@
-package com.oinkoink.domain.notice.presentation.api;
+package com.oinkoink.domain.housingapplication.presentation.api;
 
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
-import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse;
-import com.oinkoink.domain.notice.presentation.dto.ApplicationNoticeSearchRequest;
+import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationNoticeSearchResponse;
+import com.oinkoink.domain.housingapplication.presentation.dto.ApplicationNoticeSearchRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;

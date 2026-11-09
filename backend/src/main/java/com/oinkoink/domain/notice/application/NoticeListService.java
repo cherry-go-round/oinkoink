@@ -19,15 +19,14 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
-import com.oinkoink.domain.judgment.application.NoticeJudgmentService;
-import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
-import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
-import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
 import com.oinkoink.domain.notice.application.NoticeCandidate.Analysis;
 import com.oinkoink.domain.notice.application.NoticeCandidate.Publication;
 import com.oinkoink.domain.notice.application.NoticeCandidate.Recruitment;
 import com.oinkoink.domain.notice.application.NoticeCandidate.RegionCoverage;
 import com.oinkoink.domain.notice.application.NoticeCandidate.SupplyClassification;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Judgment;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Status;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.TrackIdentity;
 import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
 import com.oinkoink.domain.notice.application.dto.response.NoticeCountResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse;
@@ -57,12 +56,12 @@ public class NoticeListService {
         "SINGLE_PARENT", "ELDERLY");
 
     private final NoticeListQueryRepository reader;
-    private final NoticeJudgmentService judgmentService;
+    private final NoticeJudgmentPort judgmentPort;
     private final Clock clock;
 
-    public NoticeListService(NoticeListQueryRepository reader, NoticeJudgmentService judgmentService, Clock clock) {
+    public NoticeListService(NoticeListQueryRepository reader, NoticeJudgmentPort judgmentPort, Clock clock) {
         this.reader = reader;
-        this.judgmentService = judgmentService;
+        this.judgmentPort = judgmentPort;
         this.clock = clock;
     }
 
@@ -173,9 +172,9 @@ public class NoticeListService {
     /** 결과 필터가 있으면 전체 후보를 판정해야 총건수와 페이지가 맞는다. 그 외에는 현재 페이지만 판정한다. */
     private ListJudgments findListJudgments(List<Row> rows, NoticeSearchServiceRequest query, @Nullable Long userId) {
         List<Row> targets = query.results().isEmpty() ? page(rows, query.page(), query.size()) : rows;
-        Map<String, NoticeJudgmentSummary> summaries = findJudgments(targets, userId);
+        Map<String, Judgment> summaries = findJudgments(targets, userId);
         boolean notEvaluated = userId == null || (!summaries.isEmpty() && summaries.values().stream()
-            .allMatch(summary -> summary.judgmentStatus() == JudgmentStatus.NOT_EVALUATED));
+            .allMatch(summary -> summary.status() == Status.NOT_EVALUATED));
         if (notEvaluated) {
             return new ListJudgments(summaries, "NOT_EVALUATED", false, "프로필을 등록하면 쓸 수 있어요");
         }
@@ -197,7 +196,7 @@ public class NoticeListService {
             .toList();
     }
 
-    private Map<String, NoticeJudgmentSummary> findJudgments(List<Row> rows, @Nullable Long userId) {
+    private Map<String, Judgment> findJudgments(List<Row> rows, @Nullable Long userId) {
         if (userId == null) {
             return Map.of();
         }
@@ -209,8 +208,8 @@ public class NoticeListService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        Map<String, NoticeJudgmentSummary> result = new LinkedHashMap<>();
-        judgmentService.findNoticeJudgmentSummaries(userId, ids)
+        Map<String, Judgment> result = new LinkedHashMap<>();
+        judgmentPort.findJudgments(userId, ids)
             .forEach(value -> result.put(value.noticeVersionId(), value));
         return result;
     }
@@ -299,35 +298,35 @@ public class NoticeListService {
         return rows.subList(start, Math.min(start + size, rows.size()));
     }
 
-    private static String result(Row row, Map<String, NoticeJudgmentSummary> summaries) {
+    private static String result(Row row, Map<String, Judgment> summaries) {
         if ("FAILED".equals(row.notice().analysis().processingStatus())) {
             return "NO_RESULT";
         }
         String versionId = row.notice().versionId();
-        NoticeJudgmentSummary summary = versionId == null ? null : summaries.get(versionId);
-        return summary == null || summary.judgmentStatus() != JudgmentStatus.JUDGED || summary.notice() == null
-            ? "NO_RESULT" : summary.notice().result();
+        Judgment summary = versionId == null ? null : summaries.get(versionId);
+        return summary == null || summary.status() != Status.JUDGED || summary.outcome() == null
+            ? "NO_RESULT" : summary.outcome().result();
     }
 
-    private static boolean isRequestFailure(NoticeJudgmentSummary summary) {
-        return summary.judgmentStatus() == JudgmentStatus.FAILED;
+    private static boolean isRequestFailure(Judgment summary) {
+        return summary.status() == Status.FAILED;
     }
 
-    private static String judgmentAvailability(List<Row> rows, Map<String, NoticeJudgmentSummary> summaries) {
+    private static String judgmentAvailability(List<Row> rows, Map<String, Judgment> summaries) {
         Set<String> analysisFailed = rows.stream()
             .filter(row -> "FAILED".equals(row.notice().analysis().processingStatus()))
             .map(row -> row.notice().versionId()).filter(Objects::nonNull).collect(Collectors.toSet());
-        List<NoticeJudgmentSummary> available = summaries.values().stream()
+        List<Judgment> available = summaries.values().stream()
             .filter(summary -> !analysisFailed.contains(summary.noticeVersionId())).toList();
         long failed = available.stream().filter(NoticeListService::isRequestFailure).count();
         long requested = available.stream()
-            .filter(summary -> summary.judgmentStatus() != JudgmentStatus.NOT_SUPPORTED
-                && summary.judgmentStatus() != JudgmentStatus.NOT_EVALUATED).count();
+            .filter(summary -> summary.status() != Status.NOT_SUPPORTED
+                && summary.status() != Status.NOT_EVALUATED).count();
         return failed == 0 ? "AVAILABLE" : failed == requested ? "FAILED" : "PARTIAL";
     }
 
     private static Card toCard(Row row, NoticeSearchServiceRequest query, LocalDate today,
-        Map<String, NoticeJudgmentSummary> summaries) {
+        Map<String, Judgment> summaries) {
         NoticeCandidate notice = row.notice();
         SupplyClassification supply = notice.supply();
         Publication publication = notice.publication();
@@ -335,7 +334,7 @@ public class NoticeListService {
         Recruitment recruitment = notice.recruitment();
         Analysis analysis = notice.analysis();
         String versionId = notice.versionId();
-        NoticeJudgmentSummary summary = versionId == null ? null : summaries.get(versionId);
+        Judgment summary = versionId == null ? null : summaries.get(versionId);
         List<String> badges = new ArrayList<>();
         if (row.receipt().status() == RecruitmentStatus.CLOSED) {
             badges.add("CLOSED");
@@ -361,7 +360,7 @@ public class NoticeListService {
             badges.add("ANALYSIS_FAILED");
         }
         if (summary != null) {
-            switch (summary.judgmentStatus()) {
+            switch (summary.status()) {
                 case UPDATING -> badges.add(publication.corrected() ? "UPDATING" : "ANALYZING");
                 case NOT_SUPPORTED -> {
                     if (!badges.contains("NOT_SUPPORTED")) {
@@ -419,7 +418,7 @@ public class NoticeListService {
     }
 
     private static List<ApplicantChip> applicantChips(NoticeCandidate notice, NoticeSearchServiceRequest query,
-        @Nullable NoticeJudgmentSummary summary) {
+        @Nullable Judgment summary) {
         Map<String, List<NoticeCandidate.Applicant>> byType = new java.util.TreeMap<>();
         notice.recruitment().applicants().forEach(applicant ->
             byType.computeIfAbsent(applicant.code(), ignored -> new ArrayList<>()).add(applicant));
@@ -430,13 +429,13 @@ public class NoticeListService {
     }
 
     private static @Nullable Boolean matchesUser(List<NoticeCandidate.Applicant> applicants,
-        @Nullable NoticeJudgmentSummary summary) {
-        if (summary == null || summary.tracksSummary() == null) {
+        @Nullable Judgment summary) {
+        if (summary == null || summary.tracks() == null) {
             return null;
         }
-        List<TrackSummary> tracks = summary.tracksSummary();
+        List<TrackIdentity> tracks = summary.tracks();
         List<String> ids = applicants.stream().map(NoticeCandidate.Applicant::applyTrackId).toList();
-        List<TrackSummary> matchingTracks = tracks.stream()
+        List<TrackIdentity> matchingTracks = tracks.stream()
             .filter(track -> ids.contains(track.applyTrackId())).toList();
         if (matchingTracks.stream().anyMatch(track -> "MATCH".equals(track.idStatus()))) {
             return true;
@@ -460,7 +459,7 @@ public class NoticeListService {
 
     /** 이번 목록 조회의 판정 결과와 이를 이용할 수 있는 상태. */
     private record ListJudgments(
-        Map<String, NoticeJudgmentSummary> summaries,
+        Map<String, Judgment> summaries,
         String availability,
         boolean resultFilterEnabled,
         @Nullable String message) {

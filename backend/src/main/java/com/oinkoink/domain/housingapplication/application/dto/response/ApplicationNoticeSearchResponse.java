@@ -1,4 +1,4 @@
-package com.oinkoink.domain.notice.application.dto.response;
+package com.oinkoink.domain.housingapplication.application.dto.response;
 
 import java.time.LocalDate;
 import java.util.List;

@@ -104,16 +104,4 @@ tasks.named('test') {
   // 모든 테스트가 src/test/resources/application-test.yml을 쓰게 한다.
   // 테스트 클래스마다 @ActiveProfiles("test")를 붙이다 빠뜨리면 실제 설정으로 테스트가 돌 수 있다
   systemProperty 'spring.profiles.active', 'test'
-  // 의존 규칙의 동결 목록은 테스트가 실행 중에 읽는 파일이다. 입력으로 선언하지 않으면 목록만 바뀐 변경에서
-  // Gradle이 이전 테스트 결과를 재사용한다(CI 빌드 캐시 포함)
-  inputs.files(fileTree('config/archunit'))
-    .withPropertyName('archunitFrozenViolations')
-    .withPathSensitivity(PathSensitivity.RELATIVE)
-  // 의존 규칙의 동결 목록(config/archunit)을 현재 위반으로 다시 적을 때만 -PrefreezeArchRules를 붙인다.
-  // 평소에는 archunit.properties 설정대로 목록이 바뀌지 않는다(README "의존 규칙 테스트")
-  if (project.hasProperty('refreezeArchRules')) {
-    systemProperty 'archunit.freeze.refreeze', 'true'
-    systemProperty 'archunit.freeze.store.default.allowStoreCreation', 'true'
-    systemProperty 'archunit.freeze.store.default.allowStoreUpdate', 'true'
-  }
 }

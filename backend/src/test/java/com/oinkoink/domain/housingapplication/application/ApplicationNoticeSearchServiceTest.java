@@ -1,4 +1,4 @@
-package com.oinkoink.domain.notice.application;
+package com.oinkoink.domain.housingapplication.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse.Item;
+import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationNoticeSearchResponse.Item;
 import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
 

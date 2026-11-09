@@ -17,8 +17,6 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
-import com.oinkoink.domain.judgment.application.RentApplicabilityService;
-import com.oinkoink.domain.judgment.application.RentApplicabilityService.RentApplicability;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.Allocation;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ConversionTarget;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
@@ -26,6 +24,7 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.RecruitUnit;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentCondition;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.SupportingObjects;
+import com.oinkoink.domain.notice.application.RentApplicabilityPort.Applicability;
 import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.Card;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.DateTime;
@@ -61,14 +60,14 @@ public class NoticeDetailService {
 
     private final NoticeQueryRepository noticeQuery;
     private final NoticeListService noticeListService;
-    private final RentApplicabilityService rentApplicabilityService;
+    private final RentApplicabilityPort rentApplicabilityPort;
     private final Clock clock;
 
     public NoticeDetailService(NoticeQueryRepository noticeQuery, NoticeListService noticeListService,
-        RentApplicabilityService rentApplicabilityService, Clock clock) {
+        RentApplicabilityPort rentApplicabilityPort, Clock clock) {
         this.noticeQuery = noticeQuery;
         this.noticeListService = noticeListService;
-        this.rentApplicabilityService = rentApplicabilityService;
+        this.rentApplicabilityPort = rentApplicabilityPort;
         this.clock = clock;
     }
 
@@ -190,7 +189,7 @@ public class NoticeDetailService {
             allocations,
             units,
             objects.conversionTargets(),
-            rentApplicabilityService.findRentApplicability(memberId, versionId, revision),
+            rentApplicabilityPort.findApplicability(memberId, versionId, revision),
             noticeQuery.countEvidence(versionId, revision, "rent_condition"));
 
         List<Row> rows = noticeQuery.findRentConditions(versionId, revision).stream()
@@ -399,7 +398,7 @@ public class NoticeDetailService {
         List<Allocation> allocations,
         Map<String, RecruitUnit> units,
         List<ConversionTarget> conversionTargets,
-        Map<String, RentApplicability> applicability,
+        Map<String, Applicability> applicability,
         Map<String, Integer> evidenceCounts) {
     }
 
@@ -464,11 +463,11 @@ public class NoticeDetailService {
     /**
      * 전원 대상 행({@code applies_if_key = ALL})은 null. 판정 기록에 그 행이 없으면 해당 여부는 null(모름)이다.
      */
-    private static @Nullable Condition condition(RentCondition rent, Map<String, RentApplicability> applicability) {
+    private static @Nullable Condition condition(RentCondition rent, Map<String, Applicability> applicability) {
         if (EVERYONE.equals(rent.appliesIfKey())) {
             return null;
         }
-        RentApplicability mine = applicability.get(rent.rentConditionId());
+        Applicability mine = applicability.get(rent.rentConditionId());
         return mine == null
             ? new Condition(rent.appliesIfKey(), null, List.of())
             : new Condition(rent.appliesIfKey(), mine.appliesToMe(), mine.missingFields());

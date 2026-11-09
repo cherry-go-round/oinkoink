@@ -21,6 +21,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0014](0014-request-dto-in-presentation.md) | 요청 DTO는 presentation에 두고 서비스에 넘기지 않는다 | Accepted | 2026-11-06 |
 | [0015](0015-query-repository-with-jdbc.md) | DB 읽기 전용 조회는 JdbcClient 기반 QueryRepository로 두고 interface로 제공한다 | Accepted | 2026-11-06 |
 | [0016](0016-response-dto-in-application.md) | 응답 타입은 application에만 두고 presentation에 따로 두지 않는다 | Accepted | 2026-11-06 |
+| [0017](0017-notice-module-order-violations.md) | 앞 순서 모듈이 뒤 모듈의 정보를 쓸 때는 Port로 받고, 뒤 모듈의 기능은 그 모듈로 옮긴다 | Accepted | 2026-11-09 |
 
 ## 운영 규칙
 

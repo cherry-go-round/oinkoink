@@ -9,11 +9,9 @@ import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
-import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
-import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
-import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
-import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Judgment;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Outcome;
+import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Status;
 import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.Card;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse;
@@ -30,7 +28,7 @@ import com.oinkoink.domain.notice.domain.ReceiptStatus;
 import com.oinkoink.domain.notice.domain.RecruitmentStatus;
 
 /** 내부 목록 자료를 FE가 소비하는 A11 계약으로 조립한다. 사용자 판정은 새로 계산하지 않는다. */
-final class NoticePageAssembler {
+public final class NoticePageAssembler {
 
     private NoticePageAssembler() {
     }
@@ -78,7 +76,7 @@ final class NoticePageAssembler {
      *
      * @return 전국이면 첫 지역 없이 {@code nationwide: true}, 지역을 모르면 null
      */
-    static @Nullable RegionSummary summarizeRegions(List<NoticeListResponse.Region> candidates,
+    public static @Nullable RegionSummary summarizeRegions(List<NoticeListResponse.Region> candidates,
         boolean nationwide) {
         if (nationwide) {
             return new RegionSummary(true, null, 0);
@@ -140,33 +138,22 @@ final class NoticePageAssembler {
         if (card.badges().contains("ANALYSIS_FAILED")) {
             return emptyAssessment("FAILED", "ANALYSIS_FAILED");
         }
-        NoticeJudgmentSummary summary = card.judgment();
-        if (summary == null) {
+        Judgment judgment = card.judgment();
+        if (judgment == null) {
             if (card.badges().contains("REQUEST_FAILED")) {
                 return emptyAssessment("FAILED", "REQUEST_FAILED");
             }
             return emptyAssessment(card.badges().contains("NOT_SUPPORTED") ? "NOT_SUPPORTED" : "NOT_EVALUATED", null);
         }
-        NoticeResult notice = summary.notice();
-        if (summary.judgmentStatus() != JudgmentStatus.JUDGED || notice == null) {
-            return emptyAssessment(summary.judgmentStatus().name(), null);
+        Outcome outcome = judgment.outcome();
+        if (judgment.status() != Status.JUDGED || outcome == null) {
+            return emptyAssessment(judgment.status().name(), null);
         }
-        return new Assessment("JUDGED", null, notice.result(), bestRank(summary, notice),
-            notice.eligibleCount(), notice.totalCount());
+        return new Assessment("JUDGED", null, outcome.result(), outcome.bestRank(),
+            outcome.eligibleCount(), outcome.totalCount());
     }
 
     private static Assessment emptyAssessment(String state, @Nullable String reason) {
         return new Assessment(state, reason, null, null, null, null);
-    }
-
-    private static @Nullable Integer bestRank(NoticeJudgmentSummary summary, NoticeResult notice) {
-        List<TrackSummary> tracks = summary.tracksSummary();
-        if (tracks == null) {
-            return null;
-        }
-        return tracks.stream().filter(track -> track.applyTrackId().equals(notice.bestApplyTrackId()))
-            .map(TrackSummary::bestScopeUnit).filter(Objects::nonNull)
-            .filter(unit -> "RANK".equals(unit.kind())).map(ScopeUnit::value)
-            .filter(Number.class::isInstance).map(value -> ((Number)value).intValue()).findFirst().orElse(null);
     }
 }

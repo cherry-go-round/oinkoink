@@ -1,4 +1,4 @@
-package com.oinkoink.domain.housingapplication.application;
+package com.oinkoink.domain.notice.application;
 
 import java.util.Set;
 
