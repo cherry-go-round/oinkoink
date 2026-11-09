@@ -58,7 +58,8 @@ JSON을 확인하는 Controller·통합 테스트의 단언은 고치지 않았�
 | `NoticeListServiceTest.publicPageKeepsLatestContractAndSeparateUserChips` | 입력이 `ScopeUnit("RANK", 3)`에서 `Outcome`의 `bestRank` 3으로 바뀜. 응답의 `bestRank` 3 단언은 그대로 |
 | `NoticeJudgmentServiceTest.judgmentsEmptyOnlyFailedNotices`(이름 변경) | `unitCountLabel`·`failureReason` 단언을 `Outcome`·`TrackIdentity`·실패 시 null 단언으로 바꿈. 두 값은 더 이상 넘기지 않는다 |
 | `NoticeJudgmentServiceTest.judgedCarriesBestRankOfBestTrackAndEmptyTracksForMissingSummary`(새 테스트) | 옮긴 순위 계산: 대표 경로의 RANK만 순위, RANK가 아니면 null, 경로 요약 null은 빈 목록 |
-| `NoticeJudgmentServiceTest`의 나머지 세 개, `NoticeJudgmentRecordTest` 한 개 | 메서드·타입 이름만 바꿈 |
+| `NoticeJudgmentServiceTest`의 나머지 네 개, `NoticeJudgmentRecordTest` 한 개 | 메서드·타입 이름만 바꿈 |
+| `NoticeJudgmentServiceTest.singleUnitHasNoUnitCountLabel`(rebase로 develop에서 들어온 테스트, 삭제) | 확인하던 `unitCountLabel`이 없어졌다. 같이 보던 "경로 요약 null은 빈 목록"은 위의 새 테스트가 본다 |
 
 ## 4. 검증 결과
 
@@ -76,13 +77,31 @@ ec60586c 위에서 커밋 전 작업 트리로 실행했다.
 | `./gradlew bootTestRun`(8080)으로 띄워 `/v3/api-docs`를 작업 전후로 받아 키를 정렬해 비교 | 경로 62개·스키마 206개로 같다. 차이는 `HomeScheduleResponse` → `NoticeScheduleResponse`, `ApiResponseHomeScheduleResponse` → `ApiResponseNoticeScheduleResponse`와 A21 경로의 참조뿐이다. 필드는 같다. `MissingField` 스키마는 바뀌지 않았다 |
 
 - 생략·실행 불가 항목과 이유: 없음.
-- 최신 기준 브랜치 반영 여부: 아직 반영하지 않았다. 2026-11-09에 확인한 `origin/develop`(61eec0d6)은 분리 시점보다 64커밋 앞서 있고, 이 작업과 겹치는 파일이 8개다. 특히 S15P31A303-574가 `NoticeJudgmentService`에서 단건 판정을 지웠고 `NoticeJudgmentSummary`를 고쳤다. 커밋 뒤 rebase하며 충돌을 풀고 위 검증을 다시 한다.
+
+### rebase 뒤 검증
+
+커밋 다섯 개를 `origin/develop` 9411f7bc 위로 rebase했다. 충돌은 다섯 파일에서 났고 모두 develop의 내용을 두고 이 작업의 변경을 다시 얹었다.
+
+| 파일 | 충돌 원인과 해결 |
+| --- | --- |
+| `NoticeJudgmentService` | S15P31A303-574가 단건 판정을 지워 목록 다건 조회만 남았다. 그 위에 `NoticeJudgmentPort` 구현을 얹었다 |
+| `NoticeJudgmentSummary` | develop이 `unitCountLabel` 계산을 이 파일로 옮겼다. 쓰는 곳이 없어 이 작업대로 지웠다 |
+| `NoticeJudgmentServiceTest`·`NoticeJudgmentRecordTest` | develop 버전에 새 메서드·타입을 다시 적용했다 |
+| `domain/README.md`·`judgment/README.md` | develop의 새 문장에 이 작업의 수정을 다시 적용했다 |
+
+| 명령·확인 방법 | 결과 |
+| --- | --- |
+| `notice` main의 뒤 모듈 import grep | 0줄 |
+| `./gradlew build` | 성공. 테스트 134개 클래스 1,269개 통과(develop이 지운 테스트만큼 줄었다), 실패·오류·건너뜀 0. Checkstyle 위반 0건 |
+| `DependencyRulesTest`, `PackagePlacementRulesTest` | 5건, 11건 통과 |
+| 위 Controller·통합 테스트 | 5·10·8·6건 통과. 단언 수정 없음 |
+| develop(9411f7bc)을 임시 worktree에서, 이 브랜치를 작업 worktree에서 각각 `bootTestRun`으로 띄워 `/v3/api-docs`를 받아 키를 정렬해 비교 | 둘 다 경로 63개·스키마 209개. 차이는 rebase 전과 같이 `HomeScheduleResponse`·`ApiResponseHomeScheduleResponse`의 이름과 A21 경로의 참조뿐이다 |
 
 ## 5. 남은 것·위험
 
-- 미충족 완료 기준: 없음. 단, 최신 `origin/develop` 위에서의 빌드·OpenAPI 비교는 rebase 뒤에 다시 해야 한다.
+- 미충족 완료 기준: 없음.
 - 남은 작업·위험:
-  - rebase 충돌: `NoticeJudgmentService`, `NoticeJudgmentSummary`(develop 수정, 이 작업 삭제), `NoticeDetailService`, 판정 테스트 2개, 모듈 README 2개, API 명세.
+  - rebase 뒤 `JudgmentFailureReason`을 쓰는 코드가 없다. 574가 단건 판정을, 이 작업이 `NoticeJudgmentSummary`를 지운 결과다. 지울지는 MR 전에 정한다.
   - 후속 티켓: S15P31A303-442(공고 일정 N+1)는 `NoticeScheduleService`를, S15P31A303-611(Card·조립 클래스 이름)은 `NoticeListResponse.Card`와 public이 된 `NoticePageAssembler`를 고친다. 둘 다 이 MR 뒤에 한다.
   - A16 `ScheduleResponse`와 A21 `NoticeScheduleResponse`의 이름이 비슷하다. 이번 범위에서는 바꾸지 않았다.
-- 전달 상태: 커밋·push·MR 전. 머지와 Jira 완료 처리는 하지 않는다.
+- 전달 상태: 커밋 여섯 개(이 결과 문서 갱신 포함), `origin/develop` 9411f7bc 위로 rebase 완료. push·MR 전. 머지와 Jira 완료 처리는 하지 않는다.
