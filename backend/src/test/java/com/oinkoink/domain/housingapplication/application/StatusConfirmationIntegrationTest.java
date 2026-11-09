@@ -22,9 +22,11 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.StatusChangeRequest.TargetStatus;
+import com.oinkoink.domain.housingapplication.application.dto.request.StatusChangeServiceRequest;
+import com.oinkoink.domain.housingapplication.application.dto.request.StatusChangeServiceRequest.TargetStatus;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse.Item;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.domain.ConfirmationHide;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
 import com.oinkoink.domain.housingapplication.domain.SubmissionStage;
@@ -46,13 +48,13 @@ class StatusConfirmationIntegrationTest {
     private static final long MEMBER = 990001;
 
     @Autowired
-    private ApplicationCardQuery cards;
+    private ApplicationRecordQueryRepository cards;
 
     @Autowired
     private ApplicationCardParts parts;
 
     @Autowired
-    private DocumentSubmissionQuery submissions;
+    private DocumentSubmissionQueryRepository submissions;
 
     @Autowired
     private ConfirmationPreferenceQueryRepository preferences;
@@ -103,13 +105,13 @@ class StatusConfirmationIntegrationTest {
         assertThat(keys(service("2027-03-01"))).doesNotContain("990102/SUBMITTED:WINNER_ANNOUNCE");
 
         // 다음 단계의 확인 건은 다른 키라 보인다
-        statuses.changeStatus(MEMBER, "990102", new StatusChangeRequest(TargetStatus.SELECTED, null));
+        statuses.changeStatus(MEMBER, "990102", new StatusChangeServiceRequest(TargetStatus.SELECTED, null));
         assertThat(keys(service("2027-02-20"))).contains("990102/SELECTED:DOC_SUBMIT");
     }
 
     @Test
     void answersSavedWithB4AndB5ResolveTheConfirmationAtTheNextRead() {
-        statuses.changeStatus(MEMBER, "990102", new StatusChangeRequest(TargetStatus.SELECTED, null));
+        statuses.changeStatus(MEMBER, "990102", new StatusChangeServiceRequest(TargetStatus.SELECTED, null));
         assertThat(keys(service("2027-02-20"))).contains("990102/SELECTED:DOC_SUBMIT");
 
         statuses.recordSubmission(MEMBER, "990102", SubmissionStage.REVIEW);
@@ -119,7 +121,7 @@ class StatusConfirmationIntegrationTest {
         statuses.cancelSubmission(MEMBER, "990102", SubmissionStage.REVIEW);
         assertThat(keys(service("2027-02-20"))).contains("990102/SELECTED:DOC_SUBMIT");
 
-        statuses.changeStatus(MEMBER, "990102", new StatusChangeRequest(TargetStatus.CONTRACTED, null));
+        statuses.changeStatus(MEMBER, "990102", new StatusChangeServiceRequest(TargetStatus.CONTRACTED, null));
         assertThat(keys(service("2027-02-20"))).noneMatch(key -> key.startsWith("990102/"));
     }
 

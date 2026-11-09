@@ -8,8 +8,9 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.Item;
 
 /** B14·B15·B1이 같은 순서와 모양으로 안내를 내리도록 대조 결과를 응답으로 조립한다. */
 @Component
@@ -20,9 +21,9 @@ public class MultipleApplicationNoticeAssembler {
             .thenComparing(Review::applicationId, Comparator.reverseOrder())
             .thenComparing(Review::restrictionId);
 
-    private final MultipleApplicationReviewQuery query;
+    private final MultipleApplicationReviewQueryRepository query;
 
-    public MultipleApplicationNoticeAssembler(MultipleApplicationReviewQuery query) {
+    public MultipleApplicationNoticeAssembler(MultipleApplicationReviewQueryRepository query) {
         this.query = query;
     }
 

@@ -17,7 +17,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.MyApplicationListResponse.Item;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse.Item;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -29,16 +32,16 @@ class MyApplicationServiceTest {
     private static final long OWNER = 990001;
 
     @Autowired
-    private ApplicationCardQuery cards;
+    private ApplicationRecordQueryRepository cards;
 
     @Autowired
-    private DocumentSubmissionQuery submissions;
+    private DocumentSubmissionQueryRepository submissions;
 
     @Autowired
     private ApplicationCardParts parts;
 
     @Autowired
-    private ActiveApplicationNoticeQuery activeNotices;
+    private ActiveApplicationNoticeQueryRepository activeNotices;
 
     private MyApplicationService service;
 

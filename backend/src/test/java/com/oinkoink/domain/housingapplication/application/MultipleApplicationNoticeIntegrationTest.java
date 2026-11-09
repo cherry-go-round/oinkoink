@@ -16,7 +16,6 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -24,7 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse.Item;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
@@ -50,16 +49,16 @@ class MultipleApplicationNoticeIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private MultipleApplicationReviewQuery reviewQuery;
+    private MultipleApplicationReviewQueryRepository reviewQuery;
 
     @Autowired
-    private ApplicationCardQuery cards;
+    private ApplicationRecordQueryRepository cards;
 
     @Autowired
     private ApplicationCardParts parts;
 
     @Autowired
-    private HomeApplicationsService home;
+    private ActiveApplicationService home;
 
     @Autowired
     private MultipleApplicationNoticeService wiredNotices;
@@ -201,12 +200,9 @@ class MultipleApplicationNoticeIntegrationTest {
     @Test
     @DisplayName("대조에 실패해도 홈 카드는 유지되고 안내만 null이다")
     void homeCardsSurviveReviewFailure() {
-        var failing = mock(MultipleApplicationNoticeQuery.class);
+        var failing = mock(MultipleApplicationNoticeService.class);
         when(failing.findNotices(anyLong(), anySet())).thenThrow(new IllegalStateException("대조 실패"));
-        @SuppressWarnings("unchecked")
-        ObjectProvider<MultipleApplicationNoticeQuery> provider = mock(ObjectProvider.class);
-        when(provider.getIfAvailable()).thenReturn(failing);
-        var service = new HomeApplicationsService(cards, parts, provider, TestClocks.DEFAULT);
+        var service = new ActiveApplicationService(cards, parts, failing, TestClocks.DEFAULT);
 
         var items = service.findApplications(OWNER).items();
 

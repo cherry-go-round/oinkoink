@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationAnswers;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter;
-import com.oinkoink.domain.housingapplication.application.MyApplicationDetailResponse.ManualNotice;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse.ManualNotice;
 
 import tools.jackson.databind.json.JsonMapper;
 

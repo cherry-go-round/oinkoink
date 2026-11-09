@@ -6,7 +6,10 @@ import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.housingapplication.domain.SubmissionStage;
 
-/** 신청 상태 변경(B4)과 제출 기록 쓰기(B5·B6)의 저장. 읽기는 {@link ApplicationCardQuery}·{@link DocumentSubmissionQuery}다. */
+/**
+ * 신청 상태 변경(B4)과 제출 기록 쓰기(B5·B6)의 저장. 읽기는 {@link ApplicationRecordQueryRepository}·
+ * {@link DocumentSubmissionQueryRepository}다.
+ */
 public interface ApplicationStatusWriter {
 
     /** 진행 상태·완료 여부·종료 사유를 바꾸고, 새 선정·계약 사실이 있으면 더한다(B4). */

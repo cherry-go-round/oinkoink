@@ -17,8 +17,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Guidance;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
@@ -31,10 +32,10 @@ class NoticeMultipleApplicationServiceTest {
     private static final long MEMBER_ID = 7;
     private static final String NOTICE_ID = "N-NEW";
 
-    private final ApplicationCardQuery cards = mock(ApplicationCardQuery.class);
+    private final ApplicationRecordQueryRepository cards = mock(ApplicationRecordQueryRepository.class);
     private final NoticeQueryRepository notices = mock(NoticeQueryRepository.class);
     private final MultipleApplicationReviewService reviews = mock(MultipleApplicationReviewService.class);
-    private final MultipleApplicationReviewQuery query = mock(MultipleApplicationReviewQuery.class);
+    private final MultipleApplicationReviewQueryRepository query = mock(MultipleApplicationReviewQueryRepository.class);
     private final NoticeMultipleApplicationService service =
         new NoticeMultipleApplicationService(notices, cards, reviews, new MultipleApplicationNoticeAssembler(query));
 
@@ -88,7 +89,7 @@ class NoticeMultipleApplicationServiceTest {
     @Test
     @DisplayName("진행 중 기록이 없으면 대조를 호출하지 않고 빈 목록이다")
     void noRecordsSkipsReview() {
-        when(cards.findActiveCards(MEMBER_ID)).thenReturn(List.of());
+        when(cards.findActiveSummaries(MEMBER_ID)).thenReturn(List.of());
 
         var response = service.findNotices(MEMBER_ID, NOTICE_ID);
 
@@ -119,9 +120,9 @@ class NoticeMultipleApplicationServiceTest {
 
     private void activeRecords(long... ids) {
         var records = Arrays.stream(ids)
-            .mapToObj(id -> new Card(id, "N-OLD", "LH", "기존 공고", "DOCUMENT_TARGET", null, null, null))
+            .mapToObj(id -> new RecordSummary(id, "N-OLD", "LH", "기존 공고", "DOCUMENT_TARGET", null, null, null))
             .toList();
-        when(cards.findActiveCards(MEMBER_ID)).thenReturn(records);
+        when(cards.findActiveSummaries(MEMBER_ID)).thenReturn(records);
     }
 
     private static Review review(long applicationId, String restrictionId, Label label) {

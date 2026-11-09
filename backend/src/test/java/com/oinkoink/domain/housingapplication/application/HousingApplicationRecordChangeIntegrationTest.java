@@ -25,9 +25,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.PriorityCategoryOption;
-import com.oinkoink.domain.judgment.application.ClosedApplicationQuery;
-import com.oinkoink.domain.judgment.application.ClosedApplicationQuery.ClosedApplication;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.PriorityCategoryOption;
+import com.oinkoink.domain.judgment.application.ClosedApplicationQueryRepository;
+import com.oinkoink.domain.judgment.application.ClosedApplicationQueryRepository.ClosedApplication;
 import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -68,7 +68,7 @@ class HousingApplicationRecordChangeIntegrationTest {
     private HousingApplicationFormService formService;
 
     @Autowired
-    private ClosedApplicationQuery closedApplicationQuery;
+    private ClosedApplicationQueryRepository closedApplicationQuery;
 
     private long memberId;
 

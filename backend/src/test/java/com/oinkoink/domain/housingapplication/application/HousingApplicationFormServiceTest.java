@@ -13,11 +13,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.Field;
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.InputMode;
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.PriorityCategoryOption;
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.SuggestedBasis;
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.Track;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.Field;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.InputMode;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.PriorityCategoryOption;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.SuggestedBasis;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.Track;
 import com.oinkoink.domain.judgment.application.MyTrackService;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.support.TestcontainersConfiguration;

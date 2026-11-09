@@ -5,9 +5,9 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
-import com.oinkoink.domain.housingapplication.application.HomeApplicationsResponse.Assessment;
-import com.oinkoink.domain.housingapplication.application.HomeApplicationsResponse.Rank;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
+import com.oinkoink.domain.housingapplication.application.dto.response.ActiveApplicationsResponse.Assessment;
+import com.oinkoink.domain.housingapplication.application.dto.response.ActiveApplicationsResponse.Rank;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlowRule;
 import com.oinkoink.domain.housingapplication.domain.ScheduleEntry;
@@ -29,7 +29,7 @@ class ApplicationCardParts {
     }
 
     /** 연결된 공고의 현재 버전과 그 일정. 직접 입력 기록이거나 공고가 없으면 비어 있다. */
-    CardNotice findNotice(Card card) {
+    CardNotice findNotice(RecordSummary card) {
         NoticeVersion version = card.noticeId() == null ? null
             : notices.findCurrentVersion(card.noticeId()).orElse(null);
         if (version == null) {
@@ -45,7 +45,7 @@ class ApplicationCardParts {
     }
 
     /** 기록한 신청 구분의 판정 요약. 이전 판정은 보이지 않는다(-249). 신청 구분이 없으면 null. */
-    @Nullable Assessment findAssessment(long memberId, Card card) {
+    @Nullable Assessment findAssessment(long memberId, RecordSummary card) {
         if (card.noticeId() == null || card.trackId() == null) {
             return null;
         }

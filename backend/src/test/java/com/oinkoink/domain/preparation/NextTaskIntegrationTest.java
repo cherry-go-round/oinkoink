@@ -19,12 +19,12 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
-import com.oinkoink.domain.housingapplication.application.DocumentSubmissionQuery;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository;
+import com.oinkoink.domain.housingapplication.application.DocumentSubmissionQueryRepository;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationStatusService;
-import com.oinkoink.domain.housingapplication.application.StatusChangeRequest;
-import com.oinkoink.domain.housingapplication.application.StatusChangeRequest.TargetStatus;
+import com.oinkoink.domain.housingapplication.application.dto.request.StatusChangeServiceRequest;
+import com.oinkoink.domain.housingapplication.application.dto.request.StatusChangeServiceRequest.TargetStatus;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.domain.SubmissionStage;
 import com.oinkoink.domain.notice.application.NoticeActionQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeActionQueryRepository.NoticeAction;
@@ -54,10 +54,10 @@ class NextTaskIntegrationTest {
     private static final long MEMBER = 990001;
 
     @Autowired
-    private ApplicationCardQuery applications;
+    private ApplicationRecordQueryRepository applications;
 
     @Autowired
-    private DocumentSubmissionQuery submissions;
+    private DocumentSubmissionQueryRepository submissions;
 
     @Autowired
     private NoticeQueryRepository notices;
@@ -161,7 +161,7 @@ class NextTaskIntegrationTest {
         assertThat(submitted.guide()).isEqualTo("WAIT_RESULT_ANNOUNCE");
         assertThat(submitted.tasks()).isEmpty();
 
-        statuses.changeStatus(MEMBER, "990102", new StatusChangeRequest(TargetStatus.SELECTED, null));
+        statuses.changeStatus(MEMBER, "990102", new StatusChangeServiceRequest(TargetStatus.SELECTED, null));
         NextTaskResponse selected = service("2027-01-30T01:00:00Z").getNextTasks(MEMBER, "990102");
         assertThat(selected.status()).isEqualTo("SELECTED");
         assertThat(selected.guide()).isEqualTo("SUBMIT_DOCUMENTS");

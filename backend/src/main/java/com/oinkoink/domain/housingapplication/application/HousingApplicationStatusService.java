@@ -9,12 +9,16 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.RecordedCard;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordDetail;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.application.ApplicationStatusWriter.StatusFact;
 import com.oinkoink.domain.housingapplication.application.ApplicationStatusWriter.StatusUpdate;
-import com.oinkoink.domain.housingapplication.application.StatusChangeRequest.TargetStatus;
-import com.oinkoink.domain.housingapplication.application.StatusChangeRequest.TerminationReasonInput;
+import com.oinkoink.domain.housingapplication.application.dto.request.StatusChangeServiceRequest;
+import com.oinkoink.domain.housingapplication.application.dto.request.StatusChangeServiceRequest.TargetStatus;
+import com.oinkoink.domain.housingapplication.application.dto.request.StatusChangeServiceRequest.TerminationReasonInput;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationClosedException;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.application.exception.StatusNotInFlowException;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
@@ -35,13 +39,13 @@ public class HousingApplicationStatusService {
     private static final Set<ApplicationStatus> SELECTION_STATUSES = Set.of(ApplicationStatus.SELECTED,
         ApplicationStatus.RESERVE, ApplicationStatus.HOUSING_SELECTED);
 
-    private final ApplicationCardQuery cards;
+    private final ApplicationRecordQueryRepository cards;
     private final ApplicationCardParts parts;
     private final ApplicationStatusWriter writer;
     private final MemberInputVersionService inputVersionService;
     private final Clock clock;
 
-    HousingApplicationStatusService(ApplicationCardQuery cards, ApplicationCardParts parts,
+    HousingApplicationStatusService(ApplicationRecordQueryRepository cards, ApplicationCardParts parts,
         ApplicationStatusWriter writer, MemberInputVersionService inputVersionService, Clock clock) {
         this.cards = cards;
         this.parts = parts;
@@ -59,9 +63,9 @@ public class HousingApplicationStatusService {
      * @throws StatusNotInFlowException 그 공고 절차에 없는 상태이거나 {@code CONTRACTED}가 아닌데 계약 완료 종료
      */
     @Transactional
-    public void changeStatus(long memberId, String applicationId, StatusChangeRequest request) {
-        RecordedCard recorded = getRecord(memberId, applicationId);
-        Card card = recorded.card();
+    public void changeStatus(long memberId, String applicationId, StatusChangeServiceRequest request) {
+        RecordDetail recorded = getRecord(memberId, applicationId);
+        RecordSummary card = recorded.summary();
         ApplicationStatus current = ApplicationStatus.valueOf(card.status());
         Target target = resolveTarget(applicationId, card, current, request);
 
@@ -89,8 +93,8 @@ public class HousingApplicationStatusService {
      */
     @Transactional
     public void recordSubmission(long memberId, String applicationId, SubmissionStage stage) {
-        RecordedCard recorded = getActiveRecord(memberId, applicationId);
-        if (writer.insertSubmission(recorded.card().id(), stage)) {
+        RecordDetail recorded = getActiveRecord(memberId, applicationId);
+        if (writer.insertSubmission(recorded.summary().id(), stage)) {
             inputVersionService.increaseInputVersion(memberId);
         }
     }
@@ -103,15 +107,15 @@ public class HousingApplicationStatusService {
      */
     @Transactional
     public void cancelSubmission(long memberId, String applicationId, SubmissionStage stage) {
-        RecordedCard recorded = getActiveRecord(memberId, applicationId);
-        if (writer.deleteSubmission(recorded.card().id(), stage)) {
+        RecordDetail recorded = getActiveRecord(memberId, applicationId);
+        if (writer.deleteSubmission(recorded.summary().id(), stage)) {
             inputVersionService.increaseInputVersion(memberId);
         }
     }
 
     /** 저장할 진행 상태·완료 여부·종료 사유를 정한다. */
-    private Target resolveTarget(String applicationId, Card card, ApplicationStatus current,
-        StatusChangeRequest request) {
+    private Target resolveTarget(String applicationId, RecordSummary card, ApplicationStatus current,
+        StatusChangeServiceRequest request) {
         TerminationReasonInput reason = request.terminationReason();
         if (request.status() == TargetStatus.CLOSED) {
             if (reason == null) {
@@ -136,13 +140,13 @@ public class HousingApplicationStatusService {
     }
 
     /** 그 기록의 절차 선택지. 직접 입력이거나 공급 틀을 모르면 가장 넓은 {@link ApplicationFlow#STANDARD}로 본다. */
-    private ApplicationFlow decideFlow(Card card) {
+    private ApplicationFlow decideFlow(RecordSummary card) {
         ApplicationFlow flow = parts.findNotice(card).decideFlow();
         return flow == null ? ApplicationFlow.STANDARD : flow;
     }
 
-    private RecordedCard getActiveRecord(long memberId, String applicationId) {
-        RecordedCard recorded = getRecord(memberId, applicationId);
+    private RecordDetail getActiveRecord(long memberId, String applicationId) {
+        RecordDetail recorded = getRecord(memberId, applicationId);
         if (recorded.completed()) {
             throw new ApplicationClosedException(applicationId);
         }
@@ -150,11 +154,11 @@ public class HousingApplicationStatusService {
     }
 
     /** 숫자가 아닌 id도 없는 기록으로 답한다(B3과 같음). */
-    private RecordedCard getRecord(long memberId, String applicationId) {
+    private RecordDetail getRecord(long memberId, String applicationId) {
         if (!applicationId.matches("[0-9]{1,18}")) {
             throw new ApplicationNotFoundException(applicationId);
         }
-        return cards.findCard(memberId, Long.parseLong(applicationId))
+        return cards.findRecord(memberId, Long.parseLong(applicationId))
             .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 

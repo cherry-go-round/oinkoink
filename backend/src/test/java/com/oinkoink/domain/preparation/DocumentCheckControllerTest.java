@@ -22,7 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.preparation.application.DocumentCheckService;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentCheckResponse;
 import com.oinkoink.domain.preparation.application.exception.ApplicationClosedException;

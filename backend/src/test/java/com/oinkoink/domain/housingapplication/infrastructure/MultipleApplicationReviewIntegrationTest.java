@@ -23,7 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQuery;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
@@ -51,7 +51,7 @@ class MultipleApplicationReviewIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private MultipleApplicationReviewQuery query;
+    private MultipleApplicationReviewQueryRepository query;
 
     @Autowired
     private JsonMapper mapper;

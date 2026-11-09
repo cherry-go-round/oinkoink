@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-import com.oinkoink.domain.judgment.application.ClosedApplicationQuery;
-import com.oinkoink.domain.judgment.application.ClosedApplicationQuery.ClosedApplication;
+import com.oinkoink.domain.judgment.application.ClosedApplicationQueryRepository;
+import com.oinkoink.domain.judgment.application.ClosedApplicationQueryRepository.ClosedApplication;
 import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
@@ -46,10 +46,10 @@ public class MemberProfileSnapshotReader {
 
     private final JdbcClient jdbcClient;
 
-    private final ClosedApplicationQuery closedApplicationQuery;
+    private final ClosedApplicationQueryRepository closedApplicationQuery;
 
     public MemberProfileSnapshotReader(MemberProfileQueryService profileQuery, JdbcClient jdbcClient,
-        ClosedApplicationQuery closedApplicationQuery) {
+        ClosedApplicationQueryRepository closedApplicationQuery) {
         this.profileQuery = profileQuery;
         this.jdbcClient = jdbcClient;
         this.closedApplicationQuery = closedApplicationQuery;

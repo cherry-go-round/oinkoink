@@ -10,17 +10,17 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQuery.Context;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository.Context;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 
 /** 376·377가 공유하는 조회 시점 대조. HTTP 응답·표시 건수·정렬은 소비 API가 정한다. */
 @Service
 @Transactional(readOnly = true)
 public class MultipleApplicationReviewService {
-    private final MultipleApplicationReviewQuery query;
+    private final MultipleApplicationReviewQueryRepository query;
     private final Clock clock;
 
-    public MultipleApplicationReviewService(MultipleApplicationReviewQuery query, Clock clock) {
+    public MultipleApplicationReviewService(MultipleApplicationReviewQueryRepository query, Clock clock) {
         this.query = query;
         this.clock = clock;
     }

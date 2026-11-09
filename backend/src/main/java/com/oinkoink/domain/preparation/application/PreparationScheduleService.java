@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 import com.oinkoink.domain.preparation.application.dto.response.PreparationScheduleResponse;
 import com.oinkoink.domain.preparation.application.dto.response.PreparationScheduleResponse.Event;
@@ -16,11 +16,11 @@ import com.oinkoink.domain.preparation.domain.SchedulePoint;
 @Service
 @Transactional(readOnly = true)
 public class PreparationScheduleService {
-    private final ApplicationCardQuery applications;
+    private final ApplicationRecordQueryRepository applications;
     private final NoticeQueryRepository notices;
     private final CustomTaskService tasks;
 
-    public PreparationScheduleService(ApplicationCardQuery applications, NoticeQueryRepository notices,
+    public PreparationScheduleService(ApplicationRecordQueryRepository applications, NoticeQueryRepository notices,
         CustomTaskService tasks) {
         this.applications = applications;
         this.notices = notices;
@@ -32,7 +32,7 @@ public class PreparationScheduleService {
             throw new IllegalArgumentException("조회 날짜 범위를 확인해 주세요.");
         }
         var events = new LinkedHashMap<String, Event>();
-        for (var card : applications.findActiveCards(memberId)) {
+        for (var card : applications.findActiveSummaries(memberId)) {
             String noticeId = card.noticeId();
             if (noticeId == null) {
                 continue;

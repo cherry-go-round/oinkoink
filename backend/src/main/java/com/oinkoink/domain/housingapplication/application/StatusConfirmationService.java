@@ -14,12 +14,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationCardParts.CardNotice;
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.application.ConfirmationPreferenceQueryRepository.HiddenConfirmation;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse.Item;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse.Option;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse.Schedule;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.ConfirmationAnswer;
@@ -41,15 +42,15 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersio
 public class StatusConfirmationService {
     private static final Pattern APPLICATION_ID = Pattern.compile("[0-9]{1,18}");
 
-    private final ApplicationCardQuery cards;
+    private final ApplicationRecordQueryRepository cards;
     private final ApplicationCardParts parts;
-    private final DocumentSubmissionQuery submissions;
+    private final DocumentSubmissionQueryRepository submissions;
     private final ConfirmationPreferenceQueryRepository preferences;
     private final ConfirmationPreferenceRepository preferenceWriter;
     private final Clock clock;
 
-    public StatusConfirmationService(ApplicationCardQuery cards, ApplicationCardParts parts,
-        DocumentSubmissionQuery submissions, ConfirmationPreferenceQueryRepository preferences,
+    public StatusConfirmationService(ApplicationRecordQueryRepository cards, ApplicationCardParts parts,
+        DocumentSubmissionQueryRepository submissions, ConfirmationPreferenceQueryRepository preferences,
         ConfirmationPreferenceRepository preferenceWriter, Clock clock) {
         this.cards = cards;
         this.parts = parts;
@@ -69,7 +70,7 @@ public class StatusConfirmationService {
         Set<HiddenConfirmation> hidden = preferences.findHiddenConfirmations(memberId, today);
 
         List<Item> items = new ArrayList<>();
-        for (Card card : cards.findActiveCards(memberId)) {
+        for (RecordSummary card : cards.findActiveSummaries(memberId)) {
             CardNotice notice = parts.findNotice(card);
             NoticeVersion version = notice.version();
             if (version == null || "CANCELLED".equals(version.postStatus())) {
@@ -116,13 +117,13 @@ public class StatusConfirmationService {
             throw new ApplicationNotFoundException(applicationId);
         }
         long id = Long.parseLong(applicationId);
-        if (cards.findCard(memberId, id).isEmpty()) {
+        if (cards.findRecord(memberId, id).isEmpty()) {
             throw new ApplicationNotFoundException(applicationId);
         }
         return id;
     }
 
-    private static Item toItem(Card card, NoticeVersion version, @Nullable ApplicationFlow flow,
+    private static Item toItem(RecordSummary card, NoticeVersion version, @Nullable ApplicationFlow flow,
         StatusConfirmation found) {
         NextSchedule schedule = found.schedule();
         return new Item(
