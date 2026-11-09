@@ -14,6 +14,60 @@
 - [결정 기록](#reference--결정-기록)의 "답변에서 새로 나온 것"과 본문의 `검토 필요`·`미정` 항목은 확정 전에 추측으로 구현하지 않고 담당자에게 묻는다.
 - 이 문서는 목표 계약이다. 현재 백엔드 구현(예: `GET /api/notices/{noticeVersionId}/judgment`)과 경로·응답 모양이 다를 수 있다.
 
+## FUT-01 푸시 토큰·설정 계약 (-597)
+
+**구현 전 계약.** FE는 이 명세를 따른다. 후속 구현은 토큰 -598, 설정 -599, FE 연동 -558·-559·-592다. 회원은 JWT에서 식별하며 OS 알림 권한 상태는 기기에서 관리한다. [알림 정책](../notification-policy.md), [백엔드 설계](../../backend/docs/notification-design.md), [발송 경로 ADR](../../backend/docs/adr/0018-push-delivery-provider.md)을 참고한다.
+
+| 기능 | 경로 | 성공 | 설명 |
+| --- | --- | --- | --- |
+| 기기 등록·갱신 | `PUT /api/me/push-devices/{installationId}` | 200 | 현재 설치의 Expo 토큰과 플랫폼을 등록하거나 갱신 |
+| 기기 해제 | `DELETE /api/me/push-devices/{installationId}` | 200 | 로그인한 회원의 해당 설치만 해제. 이미 해제된 경우도 성공 |
+| 설정 조회 | `GET /api/me/notification-preferences` | 200 | 선택 여부와 세 항목을 조회 |
+| 설정 저장 | `PUT /api/me/notification-preferences` | 200 | 세 항목 전체를 저장하고 선택 완료로 표시 |
+
+모든 요청은 인증이 필요하다. 성공 응답은 공통 `ApiResponse` 형식을 따른다. 등록·해제 성공 본문은 `{ "success": true }`를 제안한다. 서버는 설치 id를 소유권의 증명으로 사용하지 않는다. FE는 앱 설치별 무작위 UUID를 보관하고 토큰 변경 시 같은 설치 id로 재등록한다. 재설치·로컬 데이터 삭제 시 새 식별자가 생길 수 있다. 같은 토큰이 다른 회원으로 등록되면 기존 연결을 원자적으로 해제한다. 해제는 현재 회원 소유만 대상으로 하며 없는 설치도 성공으로 응답한다.
+
+로그아웃 전 해제 호출을 제안하지만, 현재 로그아웃 API는 refresh token만 받아 폐기하며 푸시 등록과 연결되지 않는다. 인증 요청의 `deviceId`도 선택값이다. 따라서 해제 요청 실패 뒤 로그아웃을 계속하면 푸시 등록이 남을 수 있고, 해제와 전송이 경합할 수도 있다. -598에서 FE·인증 담당자와 원자적 로그아웃 연동 또는 실패 시 재시도·안내 방식을 정하고 검증해야 한다. 현재 계약만으로 로그아웃 즉시 해제를 보장한다고 가정하지 않는다.
+
+등록 요청 예시 (`installationId`는 UUID):
+
+```json
+{ "pushToken": "ExponentPushToken[example]", "platform": "ANDROID" }
+```
+
+`platform`은 `ANDROID` 또는 `IOS`. 토큰은 Expo 토큰만 허용하며 서버는 원문을 로그에 남기지 않는다. Expo 토큰의 유효성은 외형 검사만으로 보장할 수 없다. 토큰은 발송에 필요하므로 조회 응답에 노출하지 않는다.
+
+오류는 잘못된 UUID·필수 필드 누락·지원하지 않는 플랫폼 또는 토큰 형식에 `400 VALIDATION_FAILED`, 미인증에 `401 UNAUTHORIZED`를 제안한다. 저장 실패는 공통 서버 오류를 따른다. 타 회원의 설치를 해제하거나 등록을 덮어쓰지 못하게 소유권을 검사하고 타 회원 소유 여부를 응답으로 노출하지 않는다. 정확한 재등록 충돌 응답과 인증 연동은 구현 전 확정한다.
+
+설정 조회·저장 성공 응답의 `data` 예시:
+
+```json
+{
+  "selectionCompleted": true,
+  "applicationSchedule": true,
+  "documentDeadline": false,
+  "noticeChange": true
+}
+```
+
+저장 요청은 `selectionCompleted` 없이 세 boolean을 모두 보낸다. 첫 조회는 `selectionCompleted: false`와 모두 `false`를 반환하고 푸시를 보내지 않는다. 세 항목을 모두 `false`로 저장하면 `selectionCompleted: true`이므로 미선택과 구별된다. 선택 화면을 닫거나 OS 권한을 거절한 것만으로 서버 설정을 켜지 않는다. `applicationSchedule`은 신청 일정과 지난 일정의 진행 상태 확인 푸시를 함께 제어하며 화면에는 ‘신청 일정 및 진행 상태 확인’으로 설명한다.
+
+푸시 `data` 예시:
+
+```json
+{ "version": 1, "type": "APPLICATION_DEADLINE", "applicationId": "123", "noticeId": "N-example" }
+```
+
+`applicationId`는 신청 기록 화면 이동에, `noticeId`는 공고 화면 이동에 쓴다. 연결 대상이 없는 필드는 `null`을 허용하며 FE는 종류와 유효한 식별자를 확인한다. 푸시를 누른 후에는 로그인 및 기존 API의 소유권 검사를 거치고, 삭제·접근 불가 대상은 안전한 화면에서 안내한다. id 형식은 해당 기존 API 계약을 따른다.
+
+| `type` | 필수 id | 이동 |
+| --- | --- | --- |
+| `APPLICATION_DEADLINE`, `DOCUMENT_DEADLINE`, `STATUS_CONFIRMATION` | `applicationId` | 신청 기록 화면 |
+
+정정·취소 알림 종류와 이동 계약은 이번에 정하지 않고 후속 검토한다. `noticeChange` 설정 필드는 세 항목으로 계획된 FE 화면을 위한 자리이며 실제 발송을 뜻하지 않는다.
+
+그 외 id는 없으면 `null`이다. 알 수 없는 `version`이나 `type`, 누락된 필수 id는 임의 화면으로 이동하지 않고 앱의 안전한 기본 화면을 연다. 로그인 전 알림을 눌렀을 때 로그인 후 원래 대상을 재개할지 여부는 FE와 확인이 필요하다.
+
 이 버전은 **화면 문장은 FE가 생성한다**는 결정과 추출·판정 담당 답변(10/30)을 반영했다.
 
 ---
