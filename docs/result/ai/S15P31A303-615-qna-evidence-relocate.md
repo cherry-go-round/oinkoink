@@ -52,9 +52,9 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `ai/`에서 `uv run pytest` | 1817 passed, 52 skipped |
-| `TEST_DATABASE_URL=…(로컬 pg-test) uv run pytest -m db` | 52 passed. 제주 표본 0차 저장 → 옮긴 1차 저장·되읽기에서 다음을 확인했다: 근거 연결이 새 id를 가리킨다, 조항이 3개 늘었다, 규칙 수가 같다, 0차 근거가 그대로다, 다시 돌리면 건너뛴다 |
-| `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+| `ai/`에서 `uv run pytest`(rebase 뒤) | 1822 passed, 52 skipped |
+| `TEST_DATABASE_URL=…(로컬 pg-test) uv run pytest -m db`(rebase 뒤) | 52 passed. 제주 표본 0차 저장 → 옮긴 1차 저장·되읽기에서 다음을 확인했다: 근거 연결이 새 id를 가리킨다, 조항이 3개 늘었다, 규칙 수가 같다, 0차 근거가 그대로다, 다시 돌리면 건너뛴다 |
+| `uv run ruff check .`, `uv run ruff format --check .`(rebase 뒤) | 통과 |
 | 서버 dry-run(새 모듈을 stdin으로 `oinkoink-ai-worker`에서 실행, DB 읽기 전용·S3 쓰기 없음, Upstage 2문서) | 아래 표 |
 | 쪽이 바뀐 조항·처음 캡처의 조항을 보기용 PDF에 그려 대조(`shim/2026-11-09/615/*.png`) | 3개 모두 새 위치가 실제 문단과 맞고, 지금 위치는 어긋난다 |
 
@@ -72,7 +72,7 @@
 - 생략·실행 불가 항목과 이유
   - `--apply`(DB·S3 쓰기)는 재현님이 한다. 그래서 앱 근거 시트 확인도 아직이다.
   - 서버에는 새 명령이 배포되지 않아, dry-run은 같은 모듈 코드를 stdin으로 보내 돌렸다. 배포 이름과 다른 두 함수는 옛 이름으로 바꿔 넣었다(`_replace_ids`·`_ReadOnlyStore`).
-- 최신 기준 브랜치 반영 여부: 작업 중 develop에 604·609가 머지됐다. 겹치는 파일(ai/worker·store)은 없다. 커밋한 뒤 rebase하고 검사를 다시 돌린다.
+- 최신 기준 브랜치 반영 여부: `origin/develop`(`c5f1b1ca`, 604·609·613 머지 포함)으로 rebase했고 충돌은 없었다. 위 검사는 rebase 뒤에 다시 돌린 결과다.
 
 ## 5. 남은 것·위험
 
