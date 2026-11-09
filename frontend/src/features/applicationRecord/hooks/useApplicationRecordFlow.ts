@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { homeKeys } from '@/features/home/queryKeys';
+
 import {
   createLinkedRecord,
   createManualRecord,
@@ -69,8 +71,10 @@ export function useApplicationRecordFlow(
   const duplicateRecords =
     noticeId && answers ? findDuplicateRecords(activeRecords, noticeId, answers) : [];
 
+  // 새 기록은 홈 신청 카드(B1)에도 보이므로 홈도 다시 받는다.
   function handleRegistered() {
     queryClient.invalidateQueries({ queryKey: applicationRecordKeys.all });
+    queryClient.invalidateQueries({ queryKey: homeKeys.applications() });
     onRegistered();
   }
 

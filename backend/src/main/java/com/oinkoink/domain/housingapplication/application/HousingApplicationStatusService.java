@@ -133,16 +133,12 @@ public class HousingApplicationStatusService {
             throw new InvalidApplicationRecordException("진행 상태에는 종료 사유를 보내지 않습니다.");
         }
         ApplicationStatus status = ApplicationStatus.valueOf(request.status().name());
-        if (!decideFlow(card).allows(status)) {
+        // 직접 입력이거나 공급 틀을 몰라 절차가 없으면 진행 상태를 모두 받는다(명세 「위 상태 전부」, 물색형일 수도 있다).
+        ApplicationFlow flow = parts.findNotice(card).decideFlow();
+        if (flow != null && !flow.allows(status)) {
             throw new StatusNotInFlowException(applicationId);
         }
         return new Target(status, false, null);
-    }
-
-    /** 그 기록의 절차 선택지. 직접 입력이거나 공급 틀을 모르면 가장 넓은 {@link ApplicationFlow#STANDARD}로 본다. */
-    private ApplicationFlow decideFlow(RecordSummary card) {
-        ApplicationFlow flow = parts.findNotice(card).decideFlow();
-        return flow == null ? ApplicationFlow.STANDARD : flow;
     }
 
     private RecordDetail getActiveRecord(long memberId, String applicationId) {

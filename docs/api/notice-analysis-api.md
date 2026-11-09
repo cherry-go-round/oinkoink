@@ -120,6 +120,17 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - 티켓 2번(서류제출 마감 후 취소 1회 안내 문구)은 명세 v0.3의 B4 응답(`{success:true}`, `data` 없음)을 따라 넣지 않는다(결정 2026-11-08)
 - 경로는 `PUT /api/me/housing-applications/{applicationId}/status`(B4)·`…/submissions/{stage}`(B5)·`DELETE …/submissions/{stage}`(B6)
 
+### 11/08 신청 기록 명세를 BE 구현에 맞춤 (-207)
+
+- B2~B13 본문을 develop 구현에 맞췄다. 계약 의미는 바꾸지 않았다. 「B2~B13 구현 전 맞출 것」 표는 모두 정해 지웠다
+- 오류 코드 이름을 적었다: 쿼리·경로의 모르는 값은 `TYPE_MISMATCH`(B2·B5·B6), 본문의 모르는 값·JSON 오류는 `MALFORMED_REQUEST`(B4·B10~B13). B8 오류 표, B12 `404 NOTICE_NOT_FOUND`를 더했다
+- 검사 한도를 적었다: B8 `q`·`page`·`size`, B9·B10 `noticeId` 형식, B11·B13 `name` 200자·`url` 2048자
+- `statusFlow`가 `null`인 기록(직접 입력·절차 미상)의 선택지는 「위 상태 전부」로 둔다. B4가 이런 기록을 `STANDARD`로 검사해 `HOUSING_SELECTED`가 400이던 것을, 절차가 없으면 진행 상태를 모두 받게 고쳤다(11/09). B10·B11은 상태를 절차와 대조하지 않는다
+- B10 응답 예시에 `basis`를 더했다. B10 「입력 버전도 올리지 않는다」를 「저장 뒤 BE 처리」(종료 기록만 +1)에 맞췄다
+- 「신청 관리 FE 고정 항목」의 계약 완료 판별을 `completed && status == CONTRACTED`로 고쳤다. 응답에는 `CONTRACT_COMPLETED`가 없다(B4 요청에만 있다)
+- B10·B11 Endpoint의 `/api`를 빼 다른 API 표기와 맞췄다
+- 「B8~B13 추가 확인」에 BE가 정한 답을 적었다. 중간 저장과 제주 예비 공고의 「당첨」 숨김은 남겼다
+
 ### 11/08 다음 할 일 (-243)
 
 - B17을 더했다. 07-6의 상태 안내 코드·기한과, 공고 행동·직접 추가 할 일을 한 목록으로 내린다. 저장하지 않고 조회할 때마다 계산한다. 경로는 `GET /api/me/housing-applications/{applicationId}/next-tasks`
@@ -2143,11 +2154,13 @@ UNDETERMINED
 | --- | --- | --- |
 | `400` | `INVALID_SUBJECT` | 잘못된 근거 대상 |
 | `400` | `STATUS_NOT_IN_FLOW` | 그 공고 절차에 없는 상태(B4) |
-| `400` | `VALIDATION_FAILED` | 필수 값 없음·빈 검색어·모르는 코드·선택지 불일치(A6·B4·B8·B10·B11·B12·B13) |
+| `400` | `VALIDATION_FAILED` | 필수 값 없음·빈 검색어·형식·길이 오류·선택지 불일치(A6·B4·B8~B13) |
+| `400` | `MALFORMED_REQUEST` | 본문 JSON 형식 오류, 본문의 모르는 코드 값(B4·B10~B13) |
+| `400` | `TYPE_MISMATCH` | 쿼리·경로의 모르는 코드 값(B2 `scope`, B5·B6 `stage`) |
 | `400` | `ANSWER_STATE_NOT_ALLOWED` | 이 질문에 허용하지 않는 `UNKNOWN`·`NOT_APPLICABLE`, `NOT_ANSWERED` 전송(A23) |
 | `401` | — | 인증 필요 |
 | `404` | `ASSESSMENT_NOT_FOUND` | 판정할 수 있지만 현재 기준 판정 없음 |
-| `404` | `NOTICE_NOT_FOUND` | 공고 없음 |
+| `404` | `NOTICE_NOT_FOUND` | 공고 없음. B9·B10·B12는 현재 버전이 없는 공고도 같다 |
 | `404` | `ASSESSMENT_RECORD_NOT_FOUND` | 없는 판정 ID / 본인 판정 아님 |
 | `404` | `SUBJECT_NOT_FOUND` | 근거 대상 없음 |
 | `404` | `FILE_NOT_FOUND` | 없는 파일 ID(A9, -301) |
@@ -2155,7 +2168,7 @@ UNDETERMINED
 | `404` | `QUESTION_NOT_FOUND` | 없는 질문 ID, 본인 세대원이 아닌 ID(A23) |
 | `404` | `MEMBER_NOT_FOUND` | 없는 세대원 / 본인 세대원 아님(A25·A26) |
 | `409` | `TRACK_NOT_AVAILABLE` | 정정으로 신청 구분이 사라짐 |
-| `409` | `APPLICATION_CLOSED` | 종료 기록의 제출 기록은 바꿀 수 없음(B5·B6) |
+| `409` | `APPLICATION_CLOSED` | 종료 기록(`completed: true`)의 제출 기록은 바꿀 수 없음(B5·B6) |
 | `409` | `APPLICATION_NOT_CLOSED` | 진행 중 기록은 삭제할 수 없음(B7) |
 | `409` | `OPTION_NOT_AVAILABLE` | 정정공고로 선택지가 사라짐(B10·B12). `TRACK_NOT_AVAILABLE`과 같은 성격 |
 | `409` | `QUESTION_NOT_AVAILABLE` | 정정 등으로 이 공고에 더 묻지 않는 질문(A23) |
@@ -3981,13 +3994,7 @@ FE 표기:
 
 ### B2~B13 구현 전 맞출 것
 
-B4~B6은 Notion 계약을 옮긴 것이고 아직 구현 전이다. -375가 먼저 구현되어 아래가 다르다. 구현 담당이 구현하면서 이 문서를 고친다. B1~B3은 구현에 맞췄다(-252). B7·B10~B13도 구현에 맞췄다(-310·-242).
-
-| 항목 | 이 문서 | -375 구현(ADR 0008) | 담당 |
-| --- | --- | --- | --- |
-| 종료 표현 | B4의 `status: CLOSED` + `terminationReason` | `CLOSED` 없음. 완료 여부 `is_completed`와 종료 사유를 따로 저장. 읽기(B2·B3)는 `completed`로 맞춤(-252). B10·B11은 -310에서 맞춤 | `BE`(-186) |
-| 계약 완료를 종료로 옮기기 | `CLOSED` + `CONTRACT_COMPLETED` | 사유 없이 완료 처리. `status`는 `CONTRACTED` 유지 | `BE`(-186) |
-| 종료할 때 입력 버전 | 없음 | 종료 목록 기록은 판정 요청 `history.records`가 된다(-242). B4로 종료 목록에 넣거나 빼면 회원 입력 버전을 +1 한다 | `BE`(-186) |
+B2~B13은 모두 구현에 맞췄다(-252·-241·-406·-310·-242·-186). -375(ADR 0008)와 달랐던 표 항목(종료 표현, 계약 완료를 종료로 옮기기, 종료할 때 입력 버전)은 모두 정했고 표를 지웠다. 정한 내용은 각 API 본문과 변경 이력에 있다.
 
 | 코드 | 값 |
 | --- | --- |
@@ -4146,7 +4153,7 @@ GET /me/housing-applications
 
 | HTTP | code | 언제 |
 | --- | --- | --- |
-| `400` | 공통 입력 오류 | 모르는 `scope` |
+| `400` | `TYPE_MISMATCH` | 모르는 `scope` |
 | `401` | `UNAUTHORIZED` | 로그인 필요 |
 
 없는 `noticeId`는 오류가 아니라 `items: []`다.
@@ -4287,7 +4294,7 @@ PUT /me/housing-applications/{applicationId}/status
 
 | 필드 | 필수 | 설명 |
 | --- | --- | --- |
-| `status` | 예 | 그 기록의 `statusFlow` 선택지와 `CLOSED`·`UNKNOWN` |
+| `status` | 예 | 그 기록의 `statusFlow` 선택지와 `CLOSED`·`UNKNOWN`. `statusFlow`가 `null`이면(직접 입력·절차 미상) 위 상태 전부 |
 | `terminationReason` | `CLOSED`일 때만 | 다른 상태에서는 보내지 않는다. 시트는 미선정·취소·포기·그 외 종료만 보내고, 계약 완료 카드의 버튼은 `CONTRACT_COMPLETED`를 보낸다 |
 
 날짜와 예비순번은 받지 않는다.
@@ -4298,9 +4305,11 @@ PUT /me/housing-applications/{applicationId}/status
 
 ### 규칙
 
-- `CONTRACTED`로 저장해도 종료되지 않는다. 회원이 계약 완료 카드의 버튼을 누르면 `CLOSED` + `CONTRACT_COMPLETED`로 저장해 종료 탭으로 간다
+- `CONTRACTED`로 저장해도 종료되지 않는다. 회원이 계약 완료 카드의 버튼을 누르면 `CLOSED` + `CONTRACT_COMPLETED`를 보내고, 서버는 `completed: true` + `status: CONTRACTED` + 사유 `null`로 저장해 종료 탭으로 간다
+- 그 밖의 사유로 `CLOSED`를 보내면 진행 상태는 마지막 값을 두고 `completed: true`와 사유를 저장한다
 - `CONTRACT_COMPLETED`는 지금 상태가 `CONTRACTED`일 때만 받는다
-- 중간 단계를 건너뛰어도 된다. 지금 상태에서 어느 상태로든 바꿀 수 있다. 종료 기록도 받는다
+- 중간 단계를 건너뛰어도 된다. 지금 상태에서 어느 상태로든 바꿀 수 있다. 종료 기록에 진행 상태를 보내면 진행 중으로 되돌아간다
+- 같은 값을 보내도 절차 검사를 먼저 한다. 정정으로 절차에서 빠진 상태를 그대로 다시 보내면 400 `STATUS_NOT_IN_FLOW`다
 - 값이 실제로 바뀌면 입력 버전을 +1 한다. 같은 값이면 저장만 성공으로 답하고 올리지 않는다(공통 정책 4)
 - 저장할 때 판정·중복 대조를 돌리지 않는다
 - 상태를 고쳐도 실제 해지·포기 기록을 만들지 않는다
@@ -4313,7 +4322,7 @@ PUT /me/housing-applications/{applicationId}/status
 | HTTP | code | 언제 |
 | --- | --- | --- |
 | `400` | `VALIDATION_FAILED` | `status` 없음, `CLOSED`인데 `terminationReason` 없음, `CLOSED`가 아닌데 있음 |
-| `400` | 공통 입력 오류 | 모르는 코드 값 |
+| `400` | `MALFORMED_REQUEST` | 모르는 코드 값 |
 | `400` | `STATUS_NOT_IN_FLOW` | 그 공고 절차에 없는 상태, `CONTRACTED`가 아닌데 `CONTRACT_COMPLETED`를 보냄 |
 | `401` | `UNAUTHORIZED` | 로그인 필요 |
 | `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님 |
@@ -4355,10 +4364,10 @@ PUT /me/housing-applications/{applicationId}/submissions/{stage}
 
 | HTTP | code | 언제 |
 | --- | --- | --- |
-| `400` | 공통 입력 오류 | 모르는 `stage` |
+| `400` | `TYPE_MISMATCH` | 모르는 `stage` |
 | `401` | `UNAUTHORIZED` | 로그인 필요 |
 | `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님 |
-| `409` | `APPLICATION_CLOSED` | 종료 기록(`CLOSED`) |
+| `409` | `APPLICATION_CLOSED` | 종료 기록(`completed: true`) |
 
 ---
 
@@ -4433,9 +4442,9 @@ DELETE /me/housing-applications/{applicationId}
 | 시트의 「서류 제출은 상세의 '제출했어요'로 기록해요」 | `statusFlow`가 `STANDARD`일 때만 |
 | 상태·종료 사유 라벨 | `status`·`terminationReason` |
 | 종료 상세 화면, 삭제 버튼 노출 | `completed`면 종료 |
-| 시트의 선택값 | `CLOSED` + `CONTRACT_COMPLETED`는 「계약 완료」를 고른 상태로 연다. 고른 값이 그대로면 저장하지 않는다 |
+| 시트의 선택값 | `completed`이고 `status`가 `CONTRACTED`면 「계약 완료」를 고른 상태로 연다. 고른 값이 그대로면 저장하지 않는다 |
 | 계약 완료 축하 안내·종료 버튼 | `status`가 `CONTRACTED` |
-| 종료 상세 「확인된 이력」 | `terminationReason`이 `CONTRACT_COMPLETED`면 「계약 완료 이력 있음 · 실제 계약일 미입력」, 그 밖은 칸을 표시하지 않음 |
+| 종료 상세 「확인된 이력」 | `completed`이고 `status`가 `CONTRACTED`면 「계약 완료 이력 있음 · 실제 계약일 미입력」, 그 밖은 칸을 표시하지 않음 |
 | 「직접 입력」 | `noticeId`가 `null` |
 | 공고 상세 기록 버튼 | B2 `noticeId` 결과 건수. 표는 B2 참고 |
 | 요약 줄 | `applicantType`·`supplyClass`와 순위를 잇는다. 회원이 고른 선정순위(`priorityCategory.rank`)가 있으면 「1순위」, 없으면 예상 순위(`assessment.rank`)로 「예상 2순위」 |
@@ -4460,21 +4469,21 @@ GET /me/housing-applications/notice-search
 
 07-3 ① 「검색」. 회원이 과거 또는 현재 신청한 공고를 찾는다(APP-01). 로그인 필요.
 
-A11 `GET /notices`를 쓰지 않는 이유: A11은 마감 후 30일까지만 보이고 접수 상태 순으로 정렬한다. 신청 기록은 오래전에 마감된 공고도 찾아야 한다. `검토 필요`: A11에 파라미터를 더하는 쪽이 낫다면 합친다.
+A11 `GET /notices`를 쓰지 않는 이유: A11은 마감 후 30일까지만 보이고 접수 상태 순으로 정렬한다. 신청 기록은 오래전에 마감된 공고도 찾아야 한다. 그래서 A11과 합치지 않고 따로 둔다(-406).
 
 ### Request — Query
 
 | 파라미터 | 타입 | 설명 |
 | --- | --- | --- |
-| `q` | string | 검색어. 공고명(모든 공고 버전 제목)·공급기관명·지역명 부분 일치. 앞뒤 공백 제거. 빈 문자열이면 400 |
-| `page` | int | 0부터. 기본 0 |
-| `size` | int | 기본·최대 20 |
+| `q` | string | 필수. 검색어. 공고명(모든 공고 버전 제목)·공급기관명·지역명 부분 일치. 앞뒤 공백 제거. 200자까지. 비었거나 공백뿐이면 400 |
+| `page` | int | 0부터. 기본 0. 음수면 400 |
+| `size` | int | 1~20. 기본 20. 범위 밖이면 400 |
 
 규칙:
 
 - 노출 범위: 수집된 공고 전부. 마감·취소 공고 포함(기간 제한 없음)
 - 정렬(고정): 공고일 최신순. 공고일을 모르는 공고는 맨 뒤
-- 공고당 카드 1장(현재 공고 버전)
+- 공고당 카드 1장(현재 공고 버전). 현재 버전이 없는 공고는 공고 제목으로 보이고 `noticeDate`·`region`은 `null`, `canceled`는 `false`다
 
 ### Response
 
@@ -4511,7 +4520,7 @@ A11 `GET /notices`를 쓰지 않는 이유: A11은 마감 후 30일까지만 보
 | `region` | `DB/BE` | A11 카드와 같은 모양. 모르면 `null` |
 | `noticeDate` | `DB` | 공고일. 원문에서 못 찾으면 `null`(수집일로 채우지 않음) |
 | `canceled` | `DB` | 취소공고. FE 「공고 취소」 표시. 기록은 막지 않는다 |
-| `recordedCount` | `DB/BE` | 이 회원이 이 공고에 남긴 신청 기록 수. 종료 목록으로 옮긴(`is_completed`) 기록도 포함(-375에서 `CLOSED` 상태를 없앰) |
+| `recordedCount` | `DB/BE` | 이 회원이 이 공고에 남긴 공고 연결(`LINKED`) 기록 수. 종료 목록 기록(`completed: true`)도 센다 |
 
 FE:
 
@@ -4530,6 +4539,13 @@ FE:
 | 공고일 미확인 | `noticeDate: null` | 보조 줄에서 날짜 생략 |
 | 조회 실패 | 공통 오류(COM-04) | 결과 자리에 「다시 시도」. 0건으로 그리지 않는다 |
 
+### 오류
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | 검색어 없음·공백뿐·200자 초과, `page`·`size` 범위 밖 |
+| `401` | `UNAUTHORIZED` | 로그인 필요 |
+
 ### 화면·기획과 다르게 정한 것
 
 | 항목 | Figma | 정한 것 |
@@ -4543,11 +4559,11 @@ FE:
 | 항목 | 정한 것 |
 | --- | --- |
 | 경로 | 저장소 관례대로 `/api`를 붙인 `GET /api/me/housing-applications/notice-search` |
-| A11과 합칠지(`검토 필요`) | 따로 둔다. A11은 마감 30일 제한·접수 상태 정렬·판정 집계가 기본이고 응답 모양도 다르다 |
+| A11과 합칠지 | 따로 둔다. A11은 마감 30일 제한·접수 상태 정렬·판정 집계가 기본이고 응답 모양도 다르다 |
 | 입력 검증 | `q` 필수·최대 200자, `page` 0 이상, `size` 1~20. 어기면 400 `VALIDATION_FAILED`. `%`·`_`는 글자로 찾는다 |
 | 공급기관명 | 코드와 정식 이름을 고정 대응한다. LH 한국토지주택공사 · SH 서울주택도시공사 · GH 경기주택도시공사 |
 | 지역명 | 현재 공고 버전 모집단위의 지역명·별칭(A11과 같음) |
-| 정렬 동점 | 공고일이 같으면 나중에 수집된 공고 먼저 |
+| 정렬 동점 | 공고일이 같으면 나중에 등록된 공고(내부 ID 역순) 먼저 |
 | `recordedCount` | 공고 연결(`LINKED`) 기록만 센다. 직접 입력 기록은 공고가 없어 세지 않는다 |
 
 ---
@@ -4572,7 +4588,7 @@ Python 판정을 실행하지 않는다. 선택지는 공고의 신청 구분(A1
 
 | 필드 | 타입 | 담당 | 설명 |
 | --- | --- | --- | --- |
-| `noticeId` | string | `FE → BE` | B8에서 고른 공고 ID |
+| `noticeId` | string | `FE → BE` | B8에서 고른 공고 ID. 영문·숫자·`_.-` 1~128자. 형식이 틀리면 400 `VALIDATION_FAILED` |
 
 Body 없음.
 
@@ -4624,7 +4640,7 @@ Body 없음.
       "trackId": "track-youth",
       "rank": 3,
       "conditionId": "R-rank3",
-      "itemCode": null,
+      "itemCode": "INCOME_ASSET",
       "sourceLabel": "본인의 월평균 소득이 전년도 도시근로자 1인 가구 월평균소득 100% 이하"
     }
   ]
@@ -4637,7 +4653,7 @@ Body 없음.
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
-| `notice` | `DB` | ②·④ 공고 카드. B8 카드와 같은 이름·규칙 |
+| `notice` | `DB` | ②·④ 공고 카드. B8 카드의 `noticeId`·`title`·`agency`·`region`·`noticeDate`와 같은 이름·규칙(`canceled`·`recordedCount`는 없다) |
 | `statusFlow` | `BE` | 「Reference · 신청 관리 코드」와 같은 값 `STANDARD` · `STANDARD_NO_DOC_TARGET` · `HOUSING_SEARCH`. ③ 선택지를 FE 고정 표에서 고른다. 정하지 못하면 `null` |
 | `tracks[]` | `DB` | 공고의 신청 구분 목록. 신청자 유형·공급구분 선택지는 FE가 여기서 만든다 |
 | `fields` | `BE` | 칸 세 개의 표시 방식과 추천값 |
@@ -4692,7 +4708,7 @@ Body 없음.
 
 - 추천은 판정을 새로 실행하지 않는다. A1 재사용 기준으로 현재 판정이 없으면 3번이다
 - 공급구분은 1번(A6)일 때만 추천한다
-- 선정순위는 항상 `null`. 신청 후 바꿀 수 없는 값이라 예상 순위(A4)로 채우지 않는다 `검토 필요`
+- 선정순위는 항상 `null`. 신청 후 바꿀 수 없는 값이라 예상 순위(A4)로 채우지 않는다
 
 ### 빈 값·상태
 
@@ -4701,8 +4717,9 @@ Body 없음.
 | 세 칸 모두 물을 필요 없음 | 모두 `inputMode: HIDDEN` | ② 건너뜀, 헤더 1/3~3/3 |
 | 판정 전(프로필 없음) | `suggested: null` | 칸 모두 「선택해 주세요」 |
 | 선정순위 규칙 미추출 | `priorityCategoryOptions: []`, `priorityCategory.inputMode: HIDDEN` | 선정순위 없이 기록. 서류 선별이 제한된다 |
-| 판정 미지원 공고(`NOT_SUPPORTED`) | 신청 구분은 있으면 내린다. 추천은 `null` | 그대로 기록 가능 |
-| 공고 없음 | `404 NOTICE_NOT_FOUND` | ①로 돌아감 |
+| 판정 미지원 공고(`NOT_SUPPORTED`) | 신청 구분은 있으면 내린다. 판정 추천(`ASSESSMENT`)은 없고, 내 신청 구분(A6)이 있으면 `MY_TRACK` 추천은 나온다 | 그대로 기록 가능 |
+| 공고 없음(현재 버전 없음 포함) | `404 NOTICE_NOT_FOUND` | ①로 돌아감 |
+| 공고 ID 형식 오류 | `400 VALIDATION_FAILED` | ①로 돌아감 |
 | 조회 실패 | 공통 오류(COM-04) | 「다시 시도」 |
 
 ### 화면·기획과 다르게 정한 것
@@ -4733,7 +4750,7 @@ Body 없음.
 ### Endpoint
 
 ```javascript
-POST /api/me/housing-applications
+POST /me/housing-applications
 ```
 
 ### 역할
@@ -4767,8 +4784,8 @@ POST /api/me/housing-applications
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
-| `noticeId` | string | 필수 | ①에서 고른 공고 ID |
-| `answers.{칸}.answerState` | enum | — | `ANSWERED` · `UNKNOWN` · `NOT_PROVIDED`. 칸을 보내지 않으면 `NOT_PROVIDED`로 본다 |
+| `noticeId` | string | 필수 | ①에서 고른 공고 ID. 형식은 B9와 같고 틀리면 400 |
+| `answers.{칸}.answerState` | enum | — | `ANSWERED` · `UNKNOWN` · `NOT_PROVIDED`. `answers`나 칸을 보내지 않거나 `answerState`를 빼면 `NOT_PROVIDED`로 본다 |
 | `answers.applicantType.value` | enum | `ANSWERED`일 때 | A1 신청자 유형 코드 |
 | `answers.supplyClass.value` | enum | `ANSWERED`일 때 | A1 공급구분 코드 |
 | `answers.priorityCategory.value` | string | `ANSWERED`일 때 | B9 `priorityCategoryOptions[].optionId` 그대로. FE는 해석하지 않는다 |
@@ -4778,13 +4795,14 @@ POST /api/me/housing-applications
 
 규칙:
 
-- BE는 `UNKNOWN`·`NOT_PROVIDED` 칸을 기본값으로 채우지 않는다. `UNKNOWN`·`NOT_PROVIDED` 칸에 `value`·`basis`가 있거나 `ANSWERED` 칸에 둘 중 하나가 없으면 400
+- BE는 `UNKNOWN`·`NOT_PROVIDED` 칸을 기본값으로 채우지 않는다. `UNKNOWN`·`NOT_PROVIDED` 칸에 `value`·`basis`가 있거나 `ANSWERED` 칸에 둘 중 하나가 없으면(`value`가 공백뿐이어도) 400
+- `status`는 B9 `statusFlow`와 대조하지 않는다(B4와 다름). 그래서 FE ③ 선택지를 B4와 같게 둔다
 - 고른 값은 공고 현재 버전의 B9 `tracks`·`priorityCategoryOptions`로 검사한다. 답한 신청자 유형·공급구분을 가진 신청 구분이 없거나, 선정순위 `value`가 선택지에 없으면 409 `OPTION_NOT_AVAILABLE`
 - `trackId`는 신청자 유형·공급구분으로 하나로 정해질 때 저장한다. B9가 숨긴 칸(공고에 값이 하나뿐)은 `NOT_PROVIDED`여도 그 값으로 본다. `UNKNOWN` 칸은 정하지 않는다. 두 칸으로 정하지 못하면 고른 선정순위 선택지의 `trackId`를 쓴다. 정할 수 없으면 `trackId: null`
 - 선정순위 선택지의 신청 구분이 답한 신청자 유형·공급구분이나 위에서 찾은 `trackId`와 다르면 400
 - 같은 공고의 기록은 여러 건 허용한다. 공고와 신청 구분이 같은 기록이 이미 있으면 FE가 실수 저장인지 확인만 하고 막지 않는다
 - 기록은 A6 내 신청 구분을 바꾸지 않는다
-- 기록은 등록 당시 값으로 남는다. 프로필이 바뀌어도 고치지 않고, 회원 입력 버전도 올리지 않는다
+- 기록은 등록 당시 값으로 남는다. 프로필이 바뀌어도 고치지 않는다. 회원 입력 버전은 종료 목록 기록을 등록할 때만 올린다(아래 「저장 뒤 BE 처리」)
 
 ### Response — 201
 
@@ -4795,8 +4813,8 @@ POST /api/me/housing-applications
   "noticeId": "notice-lh-jeju",
   "trackId": "track-youth",
   "answers": {
-    "applicantType": { "answerState": "ANSWERED", "value": "YOUTH" },
-    "supplyClass": { "answerState": "ANSWERED", "value": "GENERAL" },
+    "applicantType": { "answerState": "ANSWERED", "value": "YOUTH", "basis": "ASSESSMENT" },
+    "supplyClass": { "answerState": "ANSWERED", "value": "GENERAL", "basis": "AUTO" },
     "priorityCategory": { "answerState": "ANSWERED", "rank": 3, "conditionId": "R-rank3", "optionId": "track-youth:R-rank3", "basis": "USER" }
   },
   "manualNotice": null,
@@ -4813,7 +4831,7 @@ POST /api/me/housing-applications
 | `source` | `DB` | 항상 `LINKED`. 07 목록·07-6에서 연결 기록과 직접 입력 기록을 구분하는 값 |
 | `noticeId` | `DB` | 요청 그대로 |
 | `trackId` | `DB/BE` | 저장한 신청 구분. 정할 수 없으면 `null` |
-| `answers` | `DB/BE` | 저장한 칸별 값과 입력 상태. B3 `answers`와 같다. 선정순위는 `{rank, conditionId, optionId}`로 풀어 준다. 빈 칸은 JSON에서 뺀다 |
+| `answers` | `DB/BE` | 저장한 칸별 값과 입력 상태. B3 `answers`와 같다. 답한 칸은 `{answerState, value, basis}`, 선정순위는 `value` 대신 `{answerState, rank, conditionId, optionId, basis}`다. 모름·미입력 칸은 `answerState`만 온다 |
 | `manualNotice` | `DB` | 항상 `null` |
 | `status` | `DB` | 저장한 신청 상태 |
 | `completed` · `terminationReason` | `DB` | 종료 목록 기록인지와 사유. B2와 같다 |
@@ -4832,11 +4850,11 @@ Python 판정은 실행하지 않는다. 진행 중 기록은 판정 입력 정�
 
 | HTTP | code | 경우 | FE |
 | --- | --- | --- | --- |
-| `400` | `VALIDATION_FAILED` | 필수 값 없음, `answerState`와 값 불일치, 선정순위와 신청 구분 불일치 | ②로 돌아감 |
-| `400` | `MALFORMED_REQUEST` | JSON 형식 오류, 모르는 enum 코드(`status: CLOSED` 포함) | ②로 돌아감 |
+| `400` | `VALIDATION_FAILED` | 필수 값(`noticeId`·`status`) 없음, 공고 ID 형식 오류, `answerState`와 값·출처 불일치, 선정순위와 신청 구분 불일치 | ②로 돌아감 |
+| `400` | `MALFORMED_REQUEST` | JSON 형식 오류, 모르는 enum 코드(`status: CLOSED`, `answerState`·`basis`·`terminationReason` 포함) | ②로 돌아감 |
 | `401` | `UNAUTHORIZED` | 로그인 필요 | 로그인 |
-| `404` | `NOTICE_NOT_FOUND` | 없는 공고 | ①로 돌아감 |
-| `409` | `OPTION_NOT_AVAILABLE` | 정정공고로 선택지가 사라짐 | B9를 다시 부르고 ②로 |
+| `404` | `NOTICE_NOT_FOUND` | 없는 공고(현재 버전 없음 포함) | ①로 돌아감 |
+| `409` | `OPTION_NOT_AVAILABLE` | 고른 신청자 유형·공급구분·선정순위가 공고 현재 버전 선택지에 없음(정정공고 등) | B9를 다시 부르고 ②로 |
 | `5xx` | — | 저장 실패 | 입력값을 유지한 채 「다시 시도」(COM-04) |
 
 ### 화면·기획과 다르게 정한 것
@@ -4853,7 +4871,7 @@ Python 판정은 실행하지 않는다. 진행 중 기록은 판정 입력 정�
 ### Endpoint
 
 ```javascript
-POST /api/me/housing-applications/manual
+POST /me/housing-applications/manual
 ```
 
 ### 역할
@@ -4876,11 +4894,11 @@ POST /api/me/housing-applications/manual
 
 | 필드 | 타입 | 필수 | 화면 칸 | 설명 |
 | --- | --- | --- | --- | --- |
-| `name` | string | 필수 | 공고명 | 회원이 적은 공고명. DB `manual_notice_name`. 앞뒤 공백 제거, 빈 문자열이면 400 |
+| `name` | string | 필수 | 공고명 | 회원이 적은 공고명. DB `manual_notice_name`. 앞뒤 공백 제거. 200자까지. 비었거나 공백뿐이면 400 |
 | `status` | enum | 필수 | 현재 상태 | 신청 상태. 「잘 모르겠어요」는 `UNKNOWN` |
 | `terminationReason` | enum \| null | 선택 | 현재 상태 | B10과 같다. 보내면 종료 목록 기록 |
 | `agency` | string \| null | 선택 | 공급기관 · 선택 | 자유 입력 문자열(코드로 바꾸지 않음). 앞뒤 공백 제거, 비우면 `null`. 100자까지 |
-| `url` | string \| null | 선택 | 공고 링크 · 선택 | 공고문 주소. 호스트가 있는 http(s) 주소만. 비우면 `null`. FE가 먼저 확인, BE도 형식이 틀리면 400 |
+| `url` | string \| null | 선택 | 공고 링크 · 선택 | 공고문 주소. 호스트가 있는 http(s) 주소만. 2048자까지. 앞뒤 공백 제거, 비우면 `null`. FE가 먼저 확인, BE도 형식이 틀리면 400 |
 
 규칙:
 
@@ -4930,8 +4948,8 @@ POST /api/me/housing-applications/manual
 
 | HTTP | code | 경우 | FE |
 | --- | --- | --- | --- |
-| `400` | `VALIDATION_FAILED` | 공고명·현재 상태 없음, 링크 형식 오류 | 1/2로 돌아감 |
-| `400` | `MALFORMED_REQUEST` | 모르는 상태 코드 | 1/2로 돌아감 |
+| `400` | `VALIDATION_FAILED` | 공고명·현재 상태 없음, 공고명·공급기관·링크 길이 초과, 링크 형식 오류 | 1/2로 돌아감 |
+| `400` | `MALFORMED_REQUEST` | JSON 형식 오류, 모르는 상태·종료 사유 코드 | 1/2로 돌아감 |
 | `401` | `UNAUTHORIZED` | 로그인 필요 | 로그인 |
 | `5xx` | — | 저장 실패 | 입력값을 유지한 채 「다시 시도」(COM-04) |
 
@@ -4997,8 +5015,10 @@ PUT /me/housing-applications/{applicationId}/answers
 | HTTP | code | 경우 | FE |
 | --- | --- | --- | --- |
 | `400` | `VALIDATION_FAILED` | B10과 같은 입력 오류, 직접 입력 기록 | 수정 화면에 머문다 |
+| `400` | `MALFORMED_REQUEST` | JSON 형식 오류, 모르는 enum 코드 | 수정 화면에 머문다 |
 | `401` | `UNAUTHORIZED` | 로그인 필요 | 공통 처리 |
 | `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님 | 목록으로 돌아감 |
+| `404` | `NOTICE_NOT_FOUND` | 연결한 공고가 없어짐(현재 버전 없음 포함) | 목록으로 돌아감 |
 | `409` | `OPTION_NOT_AVAILABLE` | 정정공고로 선택지가 사라짐 | B9를 다시 부른다 |
 | `5xx` | — | 저장 실패 | 입력값을 유지한 채 「다시 시도」(COM-04) |
 
@@ -5053,7 +5073,8 @@ PUT /me/housing-applications/{applicationId}/manual-notice
 
 | HTTP | code | 경우 | FE |
 | --- | --- | --- | --- |
-| `400` | `VALIDATION_FAILED` | 공고명 없음, 링크 형식 오류, 공고 연결 기록 | 수정 화면에 머문다 |
+| `400` | `VALIDATION_FAILED` | 공고명 없음, 길이 초과(B11과 같다), 링크 형식 오류, 공고 연결 기록 | 수정 화면에 머문다 |
+| `400` | `MALFORMED_REQUEST` | JSON 형식 오류 | 수정 화면에 머문다 |
 | `401` | `UNAUTHORIZED` | 로그인 필요 | 공통 처리 |
 | `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님 | 목록으로 돌아감 |
 | `5xx` | — | 저장 실패 | 입력값을 유지한 채 「다시 시도」(COM-04) |
@@ -6051,13 +6072,13 @@ B9 `statusFlow`로 고른다. 모든 흐름 끝에 종료 사유 3개와 「잘 
 
 | 확인 사항 | 담당 |
 | --- | --- |
-| B8을 따로 둘지, A11에 「마감 기간 제한 없음」·「공고일순」 파라미터를 더할지 | `BE` |
+| B8을 따로 둘지, A11에 「마감 기간 제한 없음」·「공고일순」 파라미터를 더할지 | `BE` — 따로 둔다(-406) |
 | ①~③ 중간 저장(이어쓰기)이 필요한지 | `BE` |
-| B10으로 기록한 신청 구분을 A6 내 신청 구분에도 반영할지. 반영하면 다음 A1에서 재판정된다 | `BE` |
-| `answers.*`의 입력 상태를 칸마다 저장하는 구조가 DB `housing_application_record`에 맞는지 | `BE` |
-| `priorityCategoryOptions`를 A5 `rankLevels`에서 만들 수 있는지. 한 순위에 규칙이 여럿일 때 규칙별 `conditionId`·`itemCode`가 오는지 | `BE` |
-| 어느 공고가 선정순위를 신청자가 고르는 공고인지 추출 데이터로 알 수 있는지 | `AI(추출)` · `BE` |
-| `suggested` 신청자 유형을 A1 판정 기록(`idStatus: MATCH`)에서 읽을 수 있는지 | `BE` |
+| B10으로 기록한 신청 구분을 A6 내 신청 구분에도 반영할지. 반영하면 다음 A1에서 재판정된다 | `BE` — 반영하지 않는다(-310) |
+| `answers.*`의 입력 상태를 칸마다 저장하는 구조가 DB `housing_application_record`에 맞는지 | `BE` — 칸별로 `answers_json`에 저장한다(-310) |
+| `priorityCategoryOptions`를 A5 `rankLevels`에서 만들 수 있는지. 한 순위에 규칙이 여럿일 때 규칙별 `conditionId`·`itemCode`가 오는지 | `BE` — A5와 같은 순위 규칙으로 만들고, 규칙별 `conditionId`·`itemCode`가 온다(-241) |
+| 어느 공고가 선정순위를 신청자가 고르는 공고인지 추출 데이터로 알 수 있는지 | `AI(추출)` · `BE` — 지금은 추출 칸을 쓰지 않고 신청 구분별 선택지 수로 정한다(-241, B9 `HIDDEN` 조건) |
+| `suggested` 신청자 유형을 A1 판정 기록(`idStatus: MATCH`)에서 읽을 수 있는지 | `BE` — 읽는다. A1이 `JUDGED`이고 `CURRENT`일 때만(-241) |
 | 예비입주자만 뽑는 공고(제주)에서 `STANDARD`의 「당첨」을 숨길지 | `BE` |
 | 신청 기록이 판정 입력 정보가 아니라는 문장. 판정 요청의 `applicationStatus`와 공통 정책의 상태 조건 규칙과 맞는지 | `BE` — 진행 중 기록은 판정 입력이 아니고, 종료 목록 기록만 `history.records`로 싣는다(-242) |
 | B12로 신청 구분을 고칠 때 기록의 공고 버전·`rule_revision`도 현재 버전으로 바꿀지 | `BE` — 바꾼다(-242). 검사도 현재 버전 선택지로 한다 |
