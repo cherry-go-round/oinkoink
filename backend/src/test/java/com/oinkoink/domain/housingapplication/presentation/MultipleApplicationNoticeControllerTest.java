@@ -21,10 +21,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeService;
 import com.oinkoink.domain.housingapplication.application.MyApplicationService;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;

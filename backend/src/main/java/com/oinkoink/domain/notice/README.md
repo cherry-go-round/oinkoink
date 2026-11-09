@@ -68,7 +68,7 @@ NoticeListService의 후보·지역·접수 상태 규칙을 재사용하며 판
 | `application/ApplicationNoticeSearchQueryRepository`·`infrastructure/JdbcApplicationNoticeSearchQueryRepository` | 전용 검색 계약과 SQL. A11과 달리 마감·취소 공고도 기간 제한 없이 읽고, 공고일 최신순(모르면 맨 뒤, 같으면 내부 id 역순)으로 SQL에서 페이지를 자른다. 검색 대상은 모든 공고 버전 제목·공급기관 코드와 정식 이름(LH·SH·GH 고정 대응)·현재 버전 지역명 |
 | `application/ApplicationNoticeSearchService` | 「[정정공고]」 접두어 제거, 지역 요약(`NoticePageAssembler.summarizeRegions`, A11과 같은 식), 기록 수 결합 |
 
-`recordedCount`는 housingapplication 공개 계약 `NoticeRecordCountQuery`로 센다. notice SQL은 신청 기록 테이블을 읽지 않는다.
+`recordedCount`는 housingapplication 공개 계약 `NoticeRecordCountQueryRepository`로 센다. notice SQL은 신청 기록 테이블을 읽지 않는다.
 
 ## 공고 수집 배치 호출(-390)
 

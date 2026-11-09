@@ -65,7 +65,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | (키 없음) | `NOT_ANSWERED`, 또는 추가 정보·체크리스트 표에 행이 없음 |
 | `members[]` | `member_household_person` 행. `member_id` = 행 id, `relation` = 자녀는 `CHILD`, 세대원은 행의 관계 코드. 배우자는 행이 없고 본인 칸 `spouse_*`로 가며 엔진이 `SPOUSE`를 만든다(A3·A4 조립은 `SPOUSE`를 관계 SPOUSE로 본다) |
 | `person.profile_version` | `member.input_version` |
-| `person.history` | `state`는 `member.history_awareness`(`HAS_HISTORY` → `HAS`). `records`는 종료 목록 기록(-242): housingapplication이 구현하는 `ClosedApplicationQuery`로 읽어 `{application_id, source, notice_id, product_key, regions, status, termination_reason, recorded_at}`로 싣는다. `regions`는 모집단위 시·군·구 이름이다. 진행 중 기록은 넣지 않는다. 판정에서 쓰는 규칙은 엔진이 정한다 |
+| `person.history` | `state`는 `member.history_awareness`(`HAS_HISTORY` → `HAS`). `records`는 종료 목록 기록(-242): housingapplication이 구현하는 `ClosedApplicationQueryRepository`로 읽어 `{application_id, source, notice_id, product_key, regions, status, termination_reason, recorded_at}`로 싣는다. `regions`는 모집단위 시·군·구 이름이다. 진행 중 기록은 넣지 않는다. 판정에서 쓰는 규칙은 엔진이 정한다 |
 | 계산 항목 | 저장하지 않아 보내지 않는다. 엔진이 재료로 계산한다(-416). 그 전까지 계산 칸을 읽는 조건은 입력 필요다 |
 | 공고별 칸 | 내 신청 구분(A6)과 이 공고 버전의 공고 전용 답(-309)을 싣는다. 신청 상태·제출 단계·선택값은 저장 API가 생기면 연결한다(`JudgmentRequestFactory.createNoticeContext`) |
 

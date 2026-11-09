@@ -16,9 +16,10 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.Field;
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.InputMode;
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.SuggestedBasis;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.Field;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.InputMode;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.SuggestedBasis;
 import com.oinkoink.domain.judgment.application.AssessmentNotFoundException;
 import com.oinkoink.domain.judgment.application.MyTrackService;
 import com.oinkoink.domain.judgment.application.NoticeAssessmentService;

@@ -7,7 +7,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
@@ -16,11 +17,11 @@ import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundExce
 @Transactional(readOnly = true)
 public class NoticeMultipleApplicationService {
     private final NoticeQueryRepository noticeQuery;
-    private final ApplicationCardQuery cards;
+    private final ApplicationRecordQueryRepository cards;
     private final MultipleApplicationReviewService reviews;
     private final MultipleApplicationNoticeAssembler assembler;
 
-    public NoticeMultipleApplicationService(NoticeQueryRepository noticeQuery, ApplicationCardQuery cards,
+    public NoticeMultipleApplicationService(NoticeQueryRepository noticeQuery, ApplicationRecordQueryRepository cards,
         MultipleApplicationReviewService reviews, MultipleApplicationNoticeAssembler assembler) {
         this.noticeQuery = noticeQuery;
         this.cards = cards;
@@ -37,7 +38,7 @@ public class NoticeMultipleApplicationService {
         if (noticeQuery.findCurrentVersion(noticeId).isEmpty()) {
             throw new NoticeDetailNotFoundException(noticeId);
         }
-        Set<Long> ids = cards.findActiveCards(memberId).stream().map(Card::id).collect(Collectors.toSet());
+        Set<Long> ids = cards.findActiveSummaries(memberId).stream().map(RecordSummary::id).collect(Collectors.toSet());
         if (ids.isEmpty()) {
             return new MultipleApplicationNoticeResponse(0, List.of());
         }

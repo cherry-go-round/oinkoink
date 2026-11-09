@@ -2,8 +2,9 @@ package com.oinkoink.domain.housingapplication.presentation;
 
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormService;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse;
+import com.oinkoink.domain.housingapplication.presentation.api.HousingApplicationFormApi;
 import com.oinkoink.global.response.ApiResponse;
 
 /**

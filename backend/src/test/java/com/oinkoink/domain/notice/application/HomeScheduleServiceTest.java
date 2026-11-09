@@ -15,7 +15,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.application.ActiveApplicationNoticeQuery;
+import com.oinkoink.domain.housingapplication.application.ActiveApplicationNoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
 import com.oinkoink.domain.notice.application.dto.response.HomeScheduleResponse;
@@ -29,7 +29,7 @@ class HomeScheduleServiceTest {
     void currentRevisionSchedulesAreSortedDeduplicatedWithoutLosingDifferentSourceItems() {
         var reader = mock(NoticeListQueryRepository.class);
         var query = mock(NoticeQueryRepository.class);
-        var applications = mock(ActiveApplicationNoticeQuery.class);
+        var applications = mock(ActiveApplicationNoticeQueryRepository.class);
         var candidate = mock(NoticeCandidate.class, RETURNS_DEEP_STUBS);
         when(candidate.noticeId()).thenReturn("n");
         when(candidate.title()).thenReturn("[정정공고] 현재 제목");
@@ -83,7 +83,7 @@ class HomeScheduleServiceTest {
     @Test
     void validatesThirtyOneInclusiveDaysAndReturnsKstEmptyResult() {
         var reader = mock(NoticeListQueryRepository.class);
-        var applications = mock(ActiveApplicationNoticeQuery.class);
+        var applications = mock(ActiveApplicationNoticeQueryRepository.class);
         when(reader.findRegions()).thenReturn(List.of());
         when(reader.findNotices(NoticeSearchServiceRequest.empty())).thenReturn(List.of());
         when(applications.findNoticeIds(7)).thenReturn(Set.of());

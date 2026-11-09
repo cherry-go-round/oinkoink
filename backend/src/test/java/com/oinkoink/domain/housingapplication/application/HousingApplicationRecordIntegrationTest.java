@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.PriorityCategoryOption;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.PriorityCategoryOption;
 import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
 

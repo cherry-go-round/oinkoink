@@ -15,11 +15,11 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.RecordedCard;
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
-import com.oinkoink.domain.housingapplication.application.DocumentSubmissionQuery;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordDetail;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
+import com.oinkoink.domain.housingapplication.application.DocumentSubmissionQueryRepository;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlowRule;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
@@ -53,14 +53,14 @@ import com.oinkoink.domain.preparation.domain.NextTaskRule.Situation;
 public class NextTaskService {
     private static final Pattern APPLICATION_ID = Pattern.compile("[0-9]{1,18}");
 
-    private final ApplicationCardQuery applications;
-    private final DocumentSubmissionQuery submissions;
+    private final ApplicationRecordQueryRepository applications;
+    private final DocumentSubmissionQueryRepository submissions;
     private final NoticeQueryRepository notices;
     private final NoticeActionQueryRepository noticeActions;
     private final CustomTaskService customTasks;
     private final Clock clock;
 
-    public NextTaskService(ApplicationCardQuery applications, DocumentSubmissionQuery submissions,
+    public NextTaskService(ApplicationRecordQueryRepository applications, DocumentSubmissionQueryRepository submissions,
         NoticeQueryRepository notices, NoticeActionQueryRepository noticeActions, CustomTaskService customTasks,
         Clock clock) {
         this.applications = applications;
@@ -76,8 +76,8 @@ public class NextTaskService {
      * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
      */
     public NextTaskResponse getNextTasks(long memberId, String applicationId) {
-        RecordedCard recorded = getRecord(memberId, applicationId);
-        Card card = recorded.card();
+        RecordDetail recorded = getRecord(memberId, applicationId);
+        RecordSummary card = recorded.summary();
         OffsetDateTime asOf = OffsetDateTime.now(clock);
 
         NoticeMaterial notice = findNotice(card);
@@ -112,7 +112,7 @@ public class NextTaskService {
      * 연결한 공고의 현재 버전에서 일정과 공고 행동을 읽는다. 신청 흐름은 B3과 같이 공고가 취소돼도 정하지만, 취소한 공고의
      * 일정·행동은 안내하지 않는다(-254 달력과 같은 기준). 공개한 분석이 없으면 일정·행동이 없다.
      */
-    private NoticeMaterial findNotice(Card card) {
+    private NoticeMaterial findNotice(RecordSummary card) {
         NoticeVersion version = card.noticeId() == null ? null
             : notices.findCurrentVersion(card.noticeId()).orElse(null);
         if (version == null) {
@@ -212,11 +212,11 @@ public class NextTaskService {
     }
 
     /** 숫자가 아닌 id도 없는 기록으로 답한다(B3과 같음). */
-    private RecordedCard getRecord(long memberId, String applicationId) {
+    private RecordDetail getRecord(long memberId, String applicationId) {
         if (!APPLICATION_ID.matcher(applicationId).matches()) {
             throw new ApplicationNotFoundException(applicationId);
         }
-        return applications.findCard(memberId, Long.parseLong(applicationId))
+        return applications.findRecord(memberId, Long.parseLong(applicationId))
             .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 

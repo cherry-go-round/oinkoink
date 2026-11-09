@@ -19,11 +19,18 @@ import com.oinkoink.domain.housingapplication.application.ApplicationRecordWrite
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter.LinkedUpdate;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter.ManualRecord;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter.StoredRecord;
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.PriorityCategoryOption;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormService.FormChoices;
-import com.oinkoink.domain.housingapplication.application.LinkedApplicationRequest.Answers;
-import com.oinkoink.domain.housingapplication.application.LinkedApplicationRequest.FieldAnswer;
-import com.oinkoink.domain.housingapplication.application.MyApplicationDetailResponse.ManualNotice;
+import com.oinkoink.domain.housingapplication.application.dto.request.ApplicationAnswersServiceRequest;
+import com.oinkoink.domain.housingapplication.application.dto.request.LinkedApplicationServiceRequest;
+import com.oinkoink.domain.housingapplication.application.dto.request.LinkedApplicationServiceRequest.Answers;
+import com.oinkoink.domain.housingapplication.application.dto.request.LinkedApplicationServiceRequest.FieldAnswer;
+import com.oinkoink.domain.housingapplication.application.dto.request.ManualApplicationServiceRequest;
+import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationCreatedResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.PriorityCategoryOption;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse.ManualNotice;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotClosedException;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationOptionNotAvailableException;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswer;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
@@ -73,7 +80,7 @@ public class HousingApplicationRecordService {
      * @throws ApplicationOptionNotAvailableException 고른 값이 공고 현재 버전의 선택지에 없음
      */
     @Transactional
-    public ApplicationCreatedResponse createLinked(long memberId, LinkedApplicationRequest request) {
+    public ApplicationCreatedResponse createLinked(long memberId, LinkedApplicationServiceRequest request) {
         String noticeId = request.noticeId();
         LinkedAnswers linked = resolveAnswers(noticeId, request.answers());
         NoticeVersion version = linked.version();
@@ -94,7 +101,7 @@ public class HousingApplicationRecordService {
      * @throws InvalidApplicationRecordException 빈 공고명이거나 http·https 링크가 아님
      */
     @Transactional
-    public ApplicationCreatedResponse createManual(long memberId, ManualApplicationRequest request) {
+    public ApplicationCreatedResponse createManual(long memberId, ManualApplicationServiceRequest request) {
         ManualNotice notice = toManualNotice(request.name(), request.agency(), request.url());
 
         TerminationReason reason = request.terminationReason();
@@ -115,7 +122,7 @@ public class HousingApplicationRecordService {
      * @throws ApplicationOptionNotAvailableException 고른 값이 공고 현재 버전의 선택지에 없음
      */
     @Transactional
-    public void replaceAnswers(long memberId, String applicationId, ApplicationAnswersRequest request) {
+    public void replaceAnswers(long memberId, String applicationId, ApplicationAnswersServiceRequest request) {
         StoredRecord stored = getRecord(memberId, applicationId);
         String noticeId = stored.noticeId();
         if (noticeId == null) {
@@ -143,12 +150,13 @@ public class HousingApplicationRecordService {
      * @throws InvalidApplicationRecordException 공고 연결 기록, 빈 공고명, http·https가 아닌 링크
      */
     @Transactional
-    public void replaceManualNotice(long memberId, String applicationId, ManualNoticeRequest request) {
+    public void replaceManualNotice(long memberId, String applicationId, String name, @Nullable String agency,
+        @Nullable String url) {
         StoredRecord stored = getRecord(memberId, applicationId);
         if (stored.manualNotice() == null) {
             throw new InvalidApplicationRecordException("공고 연결 기록은 신청 항목으로 고칩니다.");
         }
-        ManualNotice notice = toManualNotice(request.name(), request.agency(), request.url());
+        ManualNotice notice = toManualNotice(name, agency, url);
         if (notice.equals(stored.manualNotice())) {
             return;
         }

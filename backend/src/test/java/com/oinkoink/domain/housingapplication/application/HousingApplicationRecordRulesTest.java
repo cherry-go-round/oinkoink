@@ -18,10 +18,13 @@ import org.mockito.ArgumentCaptor;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter.LinkedRecord;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter.ManualRecord;
-import com.oinkoink.domain.housingapplication.application.HousingApplicationFormResponse.PriorityCategoryOption;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationFormService.FormChoices;
-import com.oinkoink.domain.housingapplication.application.LinkedApplicationRequest.Answers;
-import com.oinkoink.domain.housingapplication.application.LinkedApplicationRequest.FieldAnswer;
+import com.oinkoink.domain.housingapplication.application.dto.request.LinkedApplicationServiceRequest;
+import com.oinkoink.domain.housingapplication.application.dto.request.LinkedApplicationServiceRequest.Answers;
+import com.oinkoink.domain.housingapplication.application.dto.request.LinkedApplicationServiceRequest.FieldAnswer;
+import com.oinkoink.domain.housingapplication.application.dto.request.ManualApplicationServiceRequest;
+import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.PriorityCategoryOption;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationOptionNotAvailableException;
 import com.oinkoink.domain.housingapplication.domain.AnswerBasis;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
@@ -152,7 +155,7 @@ class HousingApplicationRecordRulesTest {
 
     @Test
     void terminationReasonMakesCompletedRecord() {
-        var request = new LinkedApplicationRequest(NOTICE, null, ApplicationStatus.UNKNOWN,
+        var request = new LinkedApplicationServiceRequest(NOTICE, null, ApplicationStatus.UNKNOWN,
             TerminationReason.WITHDRAWN);
 
         var response = service.createLinked(MEMBER_ID, request);
@@ -165,7 +168,7 @@ class HousingApplicationRecordRulesTest {
 
     @Test
     void manualTrimsAndEmptiesBlankFields() {
-        var response = service.createManual(MEMBER_ID, new ManualApplicationRequest("  제주 청년 2차 ",
+        var response = service.createManual(MEMBER_ID, new ManualApplicationServiceRequest("  제주 청년 2차 ",
             ApplicationStatus.SUBMITTED, null, "  ", " https://example.com/notice "));
 
         assertThat(response.source()).isEqualTo("MANUAL");
@@ -182,7 +185,7 @@ class HousingApplicationRecordRulesTest {
     void manualUrlMustBeWebAddress() {
         for (String url : List.of("ftp://example.com/a", "example.com", "https://", "http://exa mple.com")) {
             assertThatThrownBy(() -> service.createManual(MEMBER_ID,
-                new ManualApplicationRequest("공고", ApplicationStatus.SUBMITTED, null, null, url)))
+                new ManualApplicationServiceRequest("공고", ApplicationStatus.SUBMITTED, null, null, url)))
                 .as(url)
                 .isInstanceOf(InvalidApplicationRecordException.class);
         }
@@ -201,9 +204,9 @@ class HousingApplicationRecordRulesTest {
         return saved.getValue();
     }
 
-    private static LinkedApplicationRequest linked(@Nullable FieldAnswer applicantType,
+    private static LinkedApplicationServiceRequest linked(@Nullable FieldAnswer applicantType,
         @Nullable FieldAnswer supplyClass, @Nullable FieldAnswer priority) {
-        return new LinkedApplicationRequest(NOTICE, new Answers(applicantType, supplyClass, priority),
+        return new LinkedApplicationServiceRequest(NOTICE, new Answers(applicantType, supplyClass, priority),
             ApplicationStatus.SUBMITTED, null);
     }
 

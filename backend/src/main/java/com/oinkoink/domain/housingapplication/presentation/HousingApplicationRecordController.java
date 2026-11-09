@@ -1,13 +1,16 @@
 package com.oinkoink.domain.housingapplication.presentation;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationAnswersRequest;
-import com.oinkoink.domain.housingapplication.application.ApplicationCreatedResponse;
 import com.oinkoink.domain.housingapplication.application.HousingApplicationRecordService;
-import com.oinkoink.domain.housingapplication.application.LinkedApplicationRequest;
-import com.oinkoink.domain.housingapplication.application.ManualApplicationRequest;
-import com.oinkoink.domain.housingapplication.application.ManualNoticeRequest;
+import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationCreatedResponse;
+import com.oinkoink.domain.housingapplication.presentation.api.HousingApplicationRecordApi;
+import com.oinkoink.domain.housingapplication.presentation.dto.ApplicationAnswersRequest;
+import com.oinkoink.domain.housingapplication.presentation.dto.LinkedApplicationRequest;
+import com.oinkoink.domain.housingapplication.presentation.dto.ManualApplicationRequest;
+import com.oinkoink.domain.housingapplication.presentation.dto.ManualNoticeRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 /**
@@ -23,27 +26,29 @@ public class HousingApplicationRecordController implements HousingApplicationRec
     }
 
     @Override
-    public ApiResponse<ApplicationCreatedResponse> createLinkedApplication(Long memberId,
+    public ResponseEntity<ApiResponse<ApplicationCreatedResponse>> createLinkedApplication(Long memberId,
         LinkedApplicationRequest request) {
-        return ApiResponse.success(service.createLinked(memberId, request));
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(ApiResponse.success(service.createLinked(memberId, request.toServiceRequest())));
     }
 
     @Override
-    public ApiResponse<ApplicationCreatedResponse> createManualApplication(Long memberId,
+    public ResponseEntity<ApiResponse<ApplicationCreatedResponse>> createManualApplication(Long memberId,
         ManualApplicationRequest request) {
-        return ApiResponse.success(service.createManual(memberId, request));
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(ApiResponse.success(service.createManual(memberId, request.toServiceRequest())));
     }
 
     @Override
     public ApiResponse<Void> replaceApplicationAnswers(Long memberId, String applicationId,
         ApplicationAnswersRequest request) {
-        service.replaceAnswers(memberId, applicationId, request);
+        service.replaceAnswers(memberId, applicationId, request.toServiceRequest());
         return ApiResponse.success(null);
     }
 
     @Override
     public ApiResponse<Void> replaceManualNotice(Long memberId, String applicationId, ManualNoticeRequest request) {
-        service.replaceManualNotice(memberId, applicationId, request);
+        service.replaceManualNotice(memberId, applicationId, request.name(), request.agency(), request.url());
         return ApiResponse.success(null);
     }
 

@@ -29,12 +29,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.StatusConfirmationService;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse.Item;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse.Option;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse.Schedule;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.domain.ConfirmationHide;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
 

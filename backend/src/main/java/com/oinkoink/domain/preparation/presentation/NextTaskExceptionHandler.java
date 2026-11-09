@@ -6,7 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.response.ApiResponse;
 

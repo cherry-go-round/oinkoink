@@ -21,7 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.preparation.application.NextTaskService;
 import com.oinkoink.domain.preparation.application.dto.response.NextTaskResponse;
 import com.oinkoink.domain.preparation.application.dto.response.NextTaskResponse.Due;

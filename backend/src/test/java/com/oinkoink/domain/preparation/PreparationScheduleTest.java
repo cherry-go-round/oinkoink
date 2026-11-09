@@ -12,8 +12,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery.Card;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
@@ -40,11 +40,11 @@ class PreparationScheduleTest {
 
     @Test
     void currentRevisionAndOwnedTasksAreCombinedWithoutDuplicatesOrWrites() {
-        var cards = mock(ApplicationCardQuery.class);
+        var cards = mock(ApplicationRecordQueryRepository.class);
         var notices = mock(NoticeQueryRepository.class);
         var tasks = mock(CustomTaskService.class);
-        var card = new Card(1, "n", "LH", "공고", "SUBMITTED", null, null, "t");
-        when(cards.findActiveCards(7)).thenReturn(List.of(card, card));
+        var card = new RecordSummary(1, "n", "LH", "공고", "SUBMITTED", null, null, "t");
+        when(cards.findActiveSummaries(7)).thenReturn(List.of(card, card));
         when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeVersion(
             1, "n", "url", 20, "v2", 2, DAY, 3, "COMPLETE", "ACTIVE", "COMPLETE", "UNIT")));
         when(notices.findSchedule(20, 3)).thenReturn(List.of(
@@ -59,17 +59,17 @@ class PreparationScheduleTest {
         assertThat(events).extracting(e -> e.source()).containsExactly("CUSTOM", "NOTICE");
         assertThat(events.getFirst().completed()).isTrue();
         assertThat(events).allSatisfy(e -> assertThat(e.time()).isNull());
-        verify(cards).findActiveCards(7);
+        verify(cards).findActiveSummaries(7);
         assertThat(service.findSchedules(8, DAY, DAY).events()).isEmpty();
     }
 
     @Test
     void cancelledNoticeDoesNotHideCustomTasks() {
-        var cards = mock(ApplicationCardQuery.class);
+        var cards = mock(ApplicationRecordQueryRepository.class);
         var notices = mock(NoticeQueryRepository.class);
         var tasks = mock(CustomTaskService.class);
-        when(cards.findActiveCards(7)).thenReturn(List.of(
-            new Card(1, "n", null, "취소", "SUBMITTED", null, null, null)));
+        when(cards.findActiveSummaries(7)).thenReturn(List.of(
+            new RecordSummary(1, "n", null, "취소", "SUBMITTED", null, null, null)));
         when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeVersion(
             1, "n", "url", 20, "v2", 2, DAY, 3, "COMPLETE", "CANCELLED", "COMPLETE", null)));
         when(tasks.findTasks(7, DAY, DAY)).thenReturn(List.of(

@@ -21,12 +21,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.ApplicationScope;
-import com.oinkoink.domain.housingapplication.application.MyApplicationListResponse;
-import com.oinkoink.domain.housingapplication.application.MyApplicationListResponse.Item;
-import com.oinkoink.domain.housingapplication.application.MyApplicationListResponse.NextSchedule;
 import com.oinkoink.domain.housingapplication.application.MyApplicationService;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse.Item;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse.NextSchedule;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 
 @WebMvcTest(MyApplicationController.class)
 @AutoConfigureMockMvc(addFilters = false)

@@ -3,8 +3,9 @@ package com.oinkoink.domain.housingapplication.presentation;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.housingapplication.application.HousingApplicationStatusService;
-import com.oinkoink.domain.housingapplication.application.StatusChangeRequest;
 import com.oinkoink.domain.housingapplication.domain.SubmissionStage;
+import com.oinkoink.domain.housingapplication.presentation.api.HousingApplicationStatusApi;
+import com.oinkoink.domain.housingapplication.presentation.dto.StatusChangeRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 /**
@@ -21,7 +22,7 @@ public class HousingApplicationStatusController implements HousingApplicationSta
 
     @Override
     public ApiResponse<Void> changeStatus(Long memberId, String applicationId, StatusChangeRequest request) {
-        service.changeStatus(memberId, applicationId, request);
+        service.changeStatus(memberId, applicationId, request.toServiceRequest());
         return ApiResponse.success(null);
     }
 

@@ -7,8 +7,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.preparation.application.dto.response.CustomTask;
 import com.oinkoink.domain.preparation.application.exception.CustomTaskNotFoundException;
 import com.oinkoink.domain.preparation.domain.CustomTaskInput;
@@ -19,9 +19,9 @@ import com.oinkoink.domain.preparation.infrastructure.CustomTaskRepository;
 @Transactional
 public class CustomTaskService {
     private final CustomTaskRepository tasks;
-    private final ApplicationCardQuery applications;
+    private final ApplicationRecordQueryRepository applications;
 
-    public CustomTaskService(CustomTaskRepository tasks, ApplicationCardQuery applications) {
+    public CustomTaskService(CustomTaskRepository tasks, ApplicationRecordQueryRepository applications) {
         this.tasks = tasks;
         this.applications = applications;
     }
@@ -61,7 +61,7 @@ public class CustomTaskService {
     }
 
     private void verifyApplication(long member, @Nullable Long application) {
-        if (application != null && applications.findCard(member, application).isEmpty()) {
+        if (application != null && applications.findRecord(member, application).isEmpty()) {
             throw new ApplicationNotFoundException(application.toString());
         }
     }

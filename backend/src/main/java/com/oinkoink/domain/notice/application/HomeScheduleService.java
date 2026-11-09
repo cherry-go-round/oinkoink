@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ActiveApplicationNoticeQuery;
+import com.oinkoink.domain.housingapplication.application.ActiveApplicationNoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.notice.application.dto.request.NoticeSearchServiceRequest;
 import com.oinkoink.domain.notice.application.dto.response.HomeScheduleResponse;
@@ -33,11 +33,11 @@ import com.oinkoink.domain.notice.domain.RegionSelection;
 public class HomeScheduleService {
     private final NoticeListQueryRepository reader;
     private final NoticeQueryRepository query;
-    private final ActiveApplicationNoticeQuery applications;
+    private final ActiveApplicationNoticeQueryRepository applications;
     private final Clock clock;
 
     public HomeScheduleService(NoticeListQueryRepository reader, NoticeQueryRepository query,
-        ActiveApplicationNoticeQuery applications, Clock clock) {
+        ActiveApplicationNoticeQueryRepository applications, Clock clock) {
         this.reader = reader;
         this.query = query;
         this.applications = applications;

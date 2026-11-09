@@ -36,12 +36,12 @@ public class ProfileChangePreviewService {
 
     private final MemberProfileRepository profileRepository;
 
-    private final AffectedApplicationCountQuery affectedApplicationCountQuery;
+    private final AffectedApplicationCountQueryRepository affectedApplicationCountQuery;
 
     private final Clock clock;
 
     public ProfileChangePreviewService(ProfileCatalog catalog, MemberProfileRepository profileRepository,
-        AffectedApplicationCountQuery affectedApplicationCountQuery, Clock clock) {
+        AffectedApplicationCountQueryRepository affectedApplicationCountQuery, Clock clock) {
         this.catalog = catalog;
         this.profileRepository = profileRepository;
         this.affectedApplicationCountQuery = affectedApplicationCountQuery;

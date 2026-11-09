@@ -17,13 +17,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeAssembler;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeResponse.Item;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQuery;
+import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService;
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationService;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 import com.oinkoink.domain.notice.application.NoticeEvidenceService;
@@ -50,10 +50,10 @@ class NoticeMultipleApplicationIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private MultipleApplicationReviewQuery reviewQuery;
+    private MultipleApplicationReviewQueryRepository reviewQuery;
 
     @Autowired
-    private ApplicationCardQuery cards;
+    private ApplicationRecordQueryRepository cards;
 
     @Autowired
     private NoticeQueryRepository notices;

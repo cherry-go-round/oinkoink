@@ -7,9 +7,9 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardQuery;
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
-import com.oinkoink.domain.housingapplication.application.DocumentSubmissionQuery;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository;
+import com.oinkoink.domain.housingapplication.application.DocumentSubmissionQueryRepository;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.preparation.application.DocumentCheckQueryRepository.Requirement;
 import com.oinkoink.domain.preparation.application.dto.request.DocumentCheckServiceRequest;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentCheckResponse;
@@ -30,12 +30,12 @@ public class DocumentCheckService {
 
     private final DocumentCheckRepository checks;
     private final DocumentCheckQueryRepository queries;
-    private final ApplicationCardQuery applications;
-    private final DocumentSubmissionQuery submissions;
+    private final ApplicationRecordQueryRepository applications;
+    private final DocumentSubmissionQueryRepository submissions;
     private final Clock clock;
 
     public DocumentCheckService(DocumentCheckRepository checks, DocumentCheckQueryRepository queries,
-        ApplicationCardQuery applications, DocumentSubmissionQuery submissions, Clock clock) {
+        ApplicationRecordQueryRepository applications, DocumentSubmissionQueryRepository submissions, Clock clock) {
         this.checks = checks;
         this.queries = queries;
         this.applications = applications;
@@ -63,7 +63,7 @@ public class DocumentCheckService {
             throw new ApplicationNotFoundException(applicationId);
         }
         long id = Long.parseLong(applicationId);
-        var application = applications.findCard(memberId, id)
+        var application = applications.findRecord(memberId, id)
             .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         if (application.completed()) {
             throw new ApplicationClosedException();

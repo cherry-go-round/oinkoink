@@ -6,7 +6,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.NoticeRecordCountQuery;
+import com.oinkoink.domain.housingapplication.application.NoticeRecordCountQueryRepository;
 import com.oinkoink.domain.notice.application.ApplicationNoticeSearchQueryRepository.Row;
 import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse;
 import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSearchResponse.Item;
@@ -16,10 +16,10 @@ import com.oinkoink.domain.notice.application.dto.response.ApplicationNoticeSear
 @Transactional(readOnly = true)
 public class ApplicationNoticeSearchService {
     private final ApplicationNoticeSearchQueryRepository reader;
-    private final NoticeRecordCountQuery records;
+    private final NoticeRecordCountQueryRepository records;
 
     public ApplicationNoticeSearchService(ApplicationNoticeSearchQueryRepository reader,
-        NoticeRecordCountQuery records) {
+        NoticeRecordCountQueryRepository records) {
         this.reader = reader;
         this.records = records;
     }

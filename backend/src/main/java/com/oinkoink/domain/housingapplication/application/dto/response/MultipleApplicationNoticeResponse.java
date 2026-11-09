@@ -1,0 +1,40 @@
+package com.oinkoink.domain.housingapplication.application.dto.response;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
+
+/**
+ * 중복신청 안내 목록(B14·B15). 빈 목록은 제한 없음의 확정이 아니다. 문장은 FE가 문형 코드와 값으로 만든다.
+ *
+ * @param totalCount 자르지 않은 전체 안내 수. 2줄+외 n건은 FE가 표시한다
+ */
+public record MultipleApplicationNoticeResponse(int totalCount, List<Item> items) {
+    /**
+     * 안내 한 건. 홈 카드(B1)는 기록별로 이 항목 하나를 쓴다.
+     *
+     * @param restrictionId 기존 공고의 제한 조항. {@code sourceNoticeId}와 함께 A8 근거를 연다
+     * @param sourceNoticeId 제한 조항이 있는 기존 공고. 지금 보는 공고가 아니다
+     * @param sourceNoticeName 기존 공고의 짧은 이름. 재료가 없으면 원문 공고명
+     * @param releaseDate 확정된 해제 날짜. 미정·개별 안내면 null이다
+     * @param regionCheckRequired 조항에 지역 범위가 있어 적용 지역 확인이 필요하다
+     * @param sameTypeNames 비교 범위의 공급유형 표시명. 표시명을 못 찾는 키가 있으면 범위를 줄여 보이지 않도록 비운다
+     */
+    public record Item(
+        String applicationId,
+        String restrictionId,
+        String restrictionCode,
+        Label label,
+        Wording wording,
+        String sourceNoticeId,
+        String sourceNoticeName,
+        ReleaseEvent releaseEvent,
+        @Nullable LocalDate releaseDate,
+        boolean regionCheckRequired,
+        List<String> sameTypeNames) { }
+}

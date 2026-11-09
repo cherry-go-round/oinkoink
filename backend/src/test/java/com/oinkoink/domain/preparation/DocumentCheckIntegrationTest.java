@@ -19,7 +19,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.preparation.application.DocumentCheckQueryRepository;
 import com.oinkoink.domain.preparation.application.DocumentCheckQueryRepository.Check;
 import com.oinkoink.domain.preparation.application.DocumentCheckService;
