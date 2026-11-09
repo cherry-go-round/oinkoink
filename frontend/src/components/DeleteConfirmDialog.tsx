@@ -10,15 +10,21 @@ interface DeleteConfirmDialogProps {
   description: string;
   /** 설명 아래 작은 안내 한 줄. 신청 기록 삭제는 「마지막 기록이면 빈 목록이 보여요…」를 둔다 */
   note?: string;
+  /** 확인 버튼 이름. 기본 「삭제」. 로그아웃 확인은 「로그아웃」 */
+  confirmLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-/** 삭제 확인 창(Figma `1169:4895`). 추가 질문 목록 항목과 신청 기록 삭제(`986:2323`)가 같이 쓴다. */
+/**
+ * 삭제 확인 창(Figma `1169:4895`). 추가 질문 목록 항목과 신청 기록 삭제(`986:2323`)가 같이 쓴다.
+ * 내 정보 탭 로그아웃 확인(Figma 08 `1768:13508`)도 같은 모양이라 버튼 이름만 바꿔 쓴다.
+ */
 export function DeleteConfirmDialog({
   title,
   description,
   note,
+  confirmLabel = '삭제',
   onConfirm,
   onCancel,
 }: DeleteConfirmDialogProps) {
@@ -35,7 +41,7 @@ export function DeleteConfirmDialog({
               <Button label="취소" variant="light" size="medium" onPress={onCancel} />
             </View>
             <View style={styles.button}>
-              <Button label="삭제" size="medium" onPress={onConfirm} />
+              <Button label={confirmLabel} size="medium" onPress={onConfirm} />
             </View>
           </View>
         </View>

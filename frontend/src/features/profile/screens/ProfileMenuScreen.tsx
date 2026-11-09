@@ -1,29 +1,60 @@
 import { Image } from 'expo-image';
 import { type Href, router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
+import { InterestRegionSheet } from '@/components/InterestRegionSheet';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { TERMS } from '@/features/auth/terms';
+import { useInterestRegions } from '@/hooks/useInterestRegions';
+import { getRegionSummary } from '@/utils/region/region';
+import { regionOptions } from '@/utils/region/regionData';
+import type { InterestRegion } from '@/utils/region/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { ProfileTopBar } from '../components/ProfileTopBar';
 
-/** 내 정보 탭 메뉴. 회원탈퇴는 계정 삭제(-219·-248) 전까지 두지 않는다. */
+/**
+ * 내 정보 탭 메뉴(Figma 08 `COM-03 내 정보 탭 · 관심 지역·로그아웃 확인 · 확정`).
+ * 계정 삭제·파일로 받기·저장된 정보 관리는 만들지 않는다(11/09 -219 결정, 탈퇴는 팀에 요청).
+ */
 export function ProfileMenuScreen() {
   const { logout } = useAuth();
+  // 홈·공고·일정 탭과 같은 기기 저장 관심 지역
+  const {
+    regions: interestRegions,
+    saveError: regionSaveError,
+    saveRegions,
+    clearSaveError,
+  } = useInterestRegions();
+  const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+
+  function handleRegionPress() {
+    clearSaveError();
+    setIsRegionSheetOpen(true);
+  }
+
+  async function handleRegionApply(regions: InterestRegion[]) {
+    if (await saveRegions(regions)) {
+      setIsRegionSheetOpen(false);
+    }
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ProfileTopBar title="내 정보" />
       <ScrollView contentContainerStyle={styles.content}>
         <MenuCard title="MY">
+          <MenuRow label="내 정보" onPress={() => router.push('/my-info' as Href)} />
           <MenuRow
-            label="내 정보"
-            description="판정에 쓰는 조건을 보고 고쳐요"
-            onPress={() => router.push('/my-info' as Href)}
+            label="관심 지역"
+            description={interestRegions ? getRegionSummary(interestRegions) : undefined}
+            onPress={handleRegionPress}
           />
         </MenuCard>
         <MenuCard title="약관">
@@ -36,9 +67,30 @@ export function ProfileMenuScreen() {
           ))}
         </MenuCard>
         <MenuCard title="회원">
-          <MenuRow label="로그아웃" onPress={logout} />
+          <MenuRow label="로그아웃" onPress={() => setIsLogoutConfirmOpen(true)} />
         </MenuCard>
       </ScrollView>
+      {isRegionSheetOpen && (
+        <InterestRegionSheet
+          regionOptions={regionOptions}
+          initialRegions={interestRegions ?? []}
+          onApply={handleRegionApply}
+          onClose={() => setIsRegionSheetOpen(false)}
+          error={regionSaveError}
+        />
+      )}
+      {isLogoutConfirmOpen && (
+        <DeleteConfirmDialog
+          title="로그아웃할까요?"
+          description="다시 로그인하면 저장한 정보를 그대로 볼 수 있어요."
+          confirmLabel="로그아웃"
+          onConfirm={() => {
+            setIsLogoutConfirmOpen(false);
+            logout();
+          }}
+          onCancel={() => setIsLogoutConfirmOpen(false)}
+        />
+      )}
     </SafeAreaView>
   );
 }
