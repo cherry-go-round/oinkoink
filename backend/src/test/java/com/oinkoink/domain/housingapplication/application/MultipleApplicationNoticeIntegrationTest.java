@@ -228,6 +228,61 @@ class MultipleApplicationNoticeIntegrationTest {
     }
 
     @Test
+    @DisplayName("종료 목록으로 옮긴 계약 완료 기록도 예비 카드에 입주 명부 제외를 안내하고 상태·사유가 바뀌면 꺼진다")
+    void moveInClearIsGuidedFromClosedContractAndClearsWhenSignalDisappears() {
+        long sh = 990102;
+        jdbc.update("update housing.notice set supply_type_mapping_id="
+            + "(select supply_type_mapping_id from housing.notice where notice_id=900002) where notice_id=900001");
+        jdbc.update("update housing.housing_application_record set current_status='RESERVE' "
+            + "where housing_application_record_id=?", JEJU_RECORD);
+        jdbc.update("update housing.housing_application_record set current_status='CONTRACTED', is_completed=true "
+            + "where housing_application_record_id=?", sh);
+        publish(JEJU, 2, "dx-jeju", List.of("MOVE_IN_CLEAR"), List.of(), ANNOUNCEMENT);
+
+        var items = service(at("2026-12-01T00:00:00Z")).findActiveNotices(OWNER).items();
+
+        assertThat(items).singleElement().satisfies(item -> {
+            assertThat(item.applicationId()).isEqualTo(JEJU_ID);
+            assertThat(item.restrictionCode()).isEqualTo("MOVE_IN_CLEAR");
+            assertThat(item.label()).isEqualTo(Label.STATUS_CHECK);
+            assertThat(item.wording()).isEqualTo(Wording.MOVE_IN_WILL_CLEAR);
+            assertThat(item.restrictionId()).isEqualTo("dx-jeju");
+            assertThat(item.sourceNoticeId()).isEqualTo("N-M08");
+            assertThat(item.counterpartNoticeId()).isEqualTo("N-SH428");
+            assertThat(item.counterpartNoticeName()).isNotBlank();
+            assertThat(item.counterpartStatus()).isEqualTo("CONTRACTED");
+        });
+        assertThat(wiredNotices.findNotices(OWNER, Set.of(JEJU_RECORD)).get(JEJU_RECORD).wording())
+            .isEqualTo(Wording.MOVE_IN_WILL_CLEAR);
+
+        jdbc.update("update housing.housing_application_record set termination_reason='WITHDRAWN' "
+            + "where housing_application_record_id=?", sh);
+        assertThat(service(at("2026-12-01T00:00:00Z")).findActiveNotices(OWNER).items()).isEmpty();
+
+        jdbc.update("update housing.housing_application_record set termination_reason=null, "
+            + "current_status='SUBMITTED' where housing_application_record_id=?", sh);
+        assertThat(service(at("2026-12-01T00:00:00Z")).findActiveNotices(OWNER).items()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("예비 카드가 종료되면 입주 명부 제외 안내도 꺼진다")
+    void moveInClearClearsWhenReserveCardClosed() {
+        jdbc.update("update housing.notice set supply_type_mapping_id="
+            + "(select supply_type_mapping_id from housing.notice where notice_id=900002) where notice_id=900001");
+        jdbc.update("update housing.housing_application_record set current_status='RESERVE' "
+            + "where housing_application_record_id=?", JEJU_RECORD);
+        jdbc.update("update housing.housing_application_record set current_status='SELECTED' "
+            + "where housing_application_record_id=990102");
+        publish(JEJU, 2, "dx-jeju", List.of("MOVE_IN_CLEAR"), List.of(), ANNOUNCEMENT);
+        assertThat(service(at("2026-12-01T00:00:00Z")).findActiveNotices(OWNER).items()).hasSize(1);
+
+        jdbc.update("update housing.housing_application_record set is_completed=true, termination_reason='WITHDRAWN' "
+            + "where housing_application_record_id=?", JEJU_RECORD);
+
+        assertThat(service(at("2026-12-01T00:00:00Z")).findActiveNotices(OWNER).items()).isEmpty();
+    }
+
+    @Test
     @DisplayName("대조에 실패해도 홈 카드는 유지되고 안내만 null이다")
     void homeCardsSurviveReviewFailure() {
         var failing = mock(MultipleApplicationNoticeService.class);

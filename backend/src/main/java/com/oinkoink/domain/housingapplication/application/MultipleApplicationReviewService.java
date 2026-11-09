@@ -9,12 +9,14 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository.Context;
+import com.oinkoink.domain.housingapplication.domain.MoveInClearRule;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 import com.oinkoink.domain.housingapplication.domain.ReserveReplacementRule;
 
@@ -30,11 +32,15 @@ public class MultipleApplicationReviewService {
         this.clock = clock;
     }
 
-    /** 본인의 카드별 제한 안내. 신규 공고가 없어도 제한의 비교 범위를 반환한다. 기록 간 예비 지위 교체 안내(312)를 포함한다. */
+    /**
+     * 본인의 카드별 제한 안내. 신규 공고가 없어도 제한의 비교 범위를 반환한다. 기록 간 대조 안내인 예비 지위 교체(312)와
+     * 입주 명부 제외(380)를 포함한다.
+     */
     public List<Review> findForRecords(long memberId, Set<Long> ids) {
         List<Context> contexts = query.findRecords(memberId, ids);
         List<Review> results = new ArrayList<>(review(contexts, null));
         results.addAll(pairReserveReplacements(contexts));
+        results.addAll(pairMoveInClear(contexts, query.findMoveInSignals(memberId)));
         return List.copyOf(results);
     }
 
@@ -48,24 +54,41 @@ public class MultipleApplicationReviewService {
 
     /** 근거 조항은 RESERVE_REPLACED가 검증을 통과하고 근거가 있는 첫 조항이다. 범위(compare_basis)는 보지 않는다. */
     private static List<Review> pairReserveReplacements(List<Context> contexts) {
+        List<ReserveReplacementRule.Candidate> candidates = toCandidates(contexts, "RESERVE_REPLACED");
+        return toReviews(ReserveReplacementRule.pair(candidates), contexts);
+    }
+
+    /** 카드는 요청한 기록이고, 신호는 본인의 당첨·계약 완료 기록이다. 근거 조항은 MOVE_IN_CLEAR다. */
+    private static List<Review> pairMoveInClear(List<Context> cards, List<Context> signals) {
+        var pairings = MoveInClearRule.pair(toCandidates(cards, "MOVE_IN_CLEAR"),
+            toCandidates(signals, "MOVE_IN_CLEAR"));
+        return toReviews(pairings, Stream.concat(cards.stream(), signals.stream()).toList());
+    }
+
+    private static List<ReserveReplacementRule.Candidate> toCandidates(List<Context> contexts, String code) {
+        return contexts.stream()
+            .map(context -> new ReserveReplacementRule.Candidate(context.applicationId(), context.record(),
+                context.facts(), findEvidence(context, code)))
+            .toList();
+    }
+
+    /** 안내의 원문 버전·차수는 근거 조항을 가진 기록의 것이다. */
+    private static List<Review> toReviews(List<ReserveReplacementRule.Pairing> pairings, List<Context> contexts) {
         Map<Long, Context> byId = contexts.stream()
             .collect(Collectors.toMap(Context::applicationId, Function.identity(), (first, next) -> first));
-        List<ReserveReplacementRule.Candidate> candidates = contexts.stream()
-            .map(context -> new ReserveReplacementRule.Candidate(context.applicationId(), context.record(),
-                context.facts(), findReplacementEvidence(context)))
-            .toList();
-        return ReserveReplacementRule.pair(candidates).stream().map(pairing -> {
+        return pairings.stream().map(pairing -> {
             Context owner = Objects.requireNonNull(byId.get(pairing.evidenceApplicationId()));
             return new Review(pairing.applicationId(), owner.sourceVersionId(), owner.ruleRevision(),
                 pairing.restrictionId(), List.of(), pairing.guidance());
         }).toList();
     }
 
-    private static ReserveReplacementRule.@Nullable Evidence findReplacementEvidence(Context context) {
+    private static ReserveReplacementRule.@Nullable Evidence findEvidence(Context context, String code) {
         for (var source : context.restrictions()) {
             var rule = source.rule();
-            if (rule.codes().contains("RESERVE_REPLACED") && rule.validated() && !rule.evidenceClauseIds().isEmpty()) {
-                return new ReserveReplacementRule.Evidence(source.restrictionId(), rule.evidenceClauseIds());
+            if (rule.codes().contains(code) && rule.validated() && !rule.evidenceClauseIds().isEmpty()) {
+                return new ReserveReplacementRule.Evidence(source.restrictionId(), rule.evidenceClauseIds(),
+                    rule.conflict());
             }
         }
         return null;

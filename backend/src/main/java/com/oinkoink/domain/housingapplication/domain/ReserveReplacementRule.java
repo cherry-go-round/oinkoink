@@ -31,7 +31,16 @@ public final class ReserveReplacementRule {
         @Nullable LocalDate applyStart, @Nullable LocalDate winnerAnnounce) { }
 
     /** 검증을 통과하고 근거가 있는 RESERVE_REPLACED 조항. 범위 비교(compare_basis)는 조건이 아니다. */
-    public record Evidence(String restrictionId, List<String> clauseIds) { }
+    public record Evidence(String restrictionId, List<String> clauseIds, boolean conflict) {
+        public Evidence(String restrictionId, List<String> clauseIds) {
+            this(restrictionId, clauseIds, false);
+        }
+    }
+
+    /** 건설형 4종(국민·영구·행복·통합공공)인지. 상품 표시명이 아니라 법정 유형으로만 판단한다. 380도 같은 기준을 쓴다. */
+    static boolean isConstructionType(@Nullable String legalType) {
+        return legalType != null && LEGAL_TYPES.contains(legalType);
+    }
 
     public record Candidate(long applicationId, Record record, Facts facts, @Nullable Evidence evidence) { }
 
@@ -72,11 +81,11 @@ public final class ReserveReplacementRule {
         return Optional.of(toPairing(card, latest, latestOrder));
     }
 
-    private static boolean isCandidate(Candidate candidate) {
+    /** 380도 예비 카드 후보를 이 기준으로 고른다. */
+    static boolean isCandidate(Candidate candidate) {
         Record record = candidate.record();
-        String legalType = candidate.facts().legalType();
         return record.noticeId() != null && !record.completed() && record.terminationReason() == null
-            && record.status() == ApplicationStatus.RESERVE && legalType != null && LEGAL_TYPES.contains(legalType);
+            && record.status() == ApplicationStatus.RESERVE && isConstructionType(candidate.facts().legalType());
     }
 
     private static boolean isPair(Candidate card, Candidate other) {

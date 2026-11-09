@@ -89,6 +89,26 @@ class MultipleApplicationNoticeControllerTest {
     }
 
     @Test
+    @DisplayName("입주 명부 제외 안내는 상대 공고와 상대 기록 상태를 내리고 다른 안내는 상태를 null로 내린다")
+    void returnsCounterpartStatusOnlyForMoveInClear() throws Exception {
+        when(service.findActiveNotices(7L)).thenReturn(new MultipleApplicationNoticeResponse(2, List.of(
+            new Item("1024", "dup-m08", "MOVE_IN_CLEAR", Label.STATUS_CHECK, Wording.MOVE_IN_WILL_CLEAR,
+                "N-M08", "김제 국민임대", ReleaseEvent.STATUS_END, null, false, List.of(), "N-SH428", "서울 국민임대",
+                "CONTRACTED"),
+            new Item("1025", "dup-m08", "RESERVE_REPLACED", Label.STATUS_CHECK, Wording.RESERVE_MAY_BE_REPLACED,
+                "N-M08", "김제 국민임대", ReleaseEvent.STATUS_END, null, false, List.of(), "N-SH428",
+                "서울 국민임대"))));
+
+        mvc.perform(get(URL))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items[0].wording").value("MOVE_IN_WILL_CLEAR"))
+            .andExpect(jsonPath("$.data.items[0].restrictionCode").value("MOVE_IN_CLEAR"))
+            .andExpect(jsonPath("$.data.items[0].counterpartNoticeName").value("서울 국민임대"))
+            .andExpect(jsonPath("$.data.items[0].counterpartStatus").value("CONTRACTED"))
+            .andExpect(jsonPath("$.data.items[1].counterpartStatus").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     @DisplayName("안내가 없으면 200과 건수 0, 빈 목록이다")
     void noNoticesIsEmptyList() throws Exception {
         when(service.findActiveNotices(7L)).thenReturn(new MultipleApplicationNoticeResponse(0, List.of()));

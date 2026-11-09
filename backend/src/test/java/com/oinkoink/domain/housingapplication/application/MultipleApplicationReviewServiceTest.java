@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -88,6 +89,64 @@ class MultipleApplicationReviewServiceTest {
             assertThat(result.guidance().counterpartNoticeId()).isEqualTo("N-B");
         });
         assertThat(service.findForNotice(7, Set.of(10L, 11L), "N-C")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("카드 조회는 당첨·계약 완료 기록을 신호로 읽어 입주 명부 제외 안내를 합치고 공고 상세 조회는 합치지 않는다")
+    void cardReviewAddsMoveInClearButNoticeReviewDoesNot() {
+        var query = mock(MultipleApplicationReviewQueryRepository.class);
+        var card = moveInContext(10, "N-A", ApplicationStatus.RESERVE, "MOVE_IN_CLEAR", true);
+        var signal = moveInContext(20, "N-B", ApplicationStatus.CONTRACTED, null, true);
+        when(query.findRecords(7, Set.of(10L))).thenReturn(List.of(card));
+        when(query.findMoveInSignals(7)).thenReturn(List.of(signal));
+        when(query.findProductKey("N-C")).thenReturn(Optional.of("LH:NATIONAL"));
+        var service = new MultipleApplicationReviewService(query, TestClocks.DEFAULT);
+
+        assertThat(service.findForRecords(7, Set.of(10L))).singleElement().satisfies(result -> {
+            assertThat(result.applicationId()).isEqualTo(10);
+            assertThat(result.restrictionId()).isEqualTo("DR-N-A");
+            assertThat(result.sourceVersionId()).isEqualTo("NV-N-A");
+            assertThat(result.guidance().restrictionCode()).isEqualTo("MOVE_IN_CLEAR");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.MOVE_IN_MAY_CLEAR);
+            assertThat(result.guidance().counterpartNoticeId()).isEqualTo("N-B");
+            assertThat(result.guidance().counterpartStatus()).isEqualTo(ApplicationStatus.CONTRACTED);
+        });
+        assertThat(service.findForNotice(7, Set.of(10L), "N-C")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("요청한 기록에 신호 기록이 없어도 본인의 신호 기록으로 안내하고 조항이 없으면 안내하지 않는다")
+    void signalIsReadByMemberAndNeedsClauseOnEitherSide() {
+        var query = mock(MultipleApplicationReviewQueryRepository.class);
+        var cardWithoutClause = moveInContext(10, "N-A", ApplicationStatus.RESERVE, null, false);
+        var signalWithClause = moveInContext(20, "N-B", ApplicationStatus.SELECTED, "MOVE_IN_CLEAR", false);
+        when(query.findRecords(7, Set.of(10L))).thenReturn(List.of(cardWithoutClause));
+        when(query.findMoveInSignals(7)).thenReturn(List.of(signalWithClause));
+        var service = new MultipleApplicationReviewService(query, TestClocks.DEFAULT);
+
+        assertThat(service.findForRecords(7, Set.of(10L))).singleElement().satisfies(result -> {
+            assertThat(result.applicationId()).isEqualTo(10);
+            assertThat(result.restrictionId()).isEqualTo("DR-N-B");
+            assertThat(result.sourceVersionId()).isEqualTo("NV-N-B");
+        });
+
+        when(query.findMoveInSignals(7)).thenReturn(
+            List.of(moveInContext(20, "N-B", ApplicationStatus.SELECTED, null, false)));
+        assertThat(service.findForRecords(7, Set.of(10L))).isEmpty();
+    }
+
+    private static MultipleApplicationReviewQueryRepository.Context moveInContext(long id, String noticeId,
+        ApplicationStatus status, @Nullable String code, boolean conflict) {
+        var record = new MultipleApplicationRule.Record(noticeId, "공고 " + noticeId, "LH:NATIONAL", status, false,
+            null, false);
+        var restrictions = code == null
+            ? List.<MultipleApplicationReviewQueryRepository.SourceRestriction>of()
+            : List.of(new MultipleApplicationReviewQueryRepository.SourceRestriction("DR-" + noticeId,
+                new MultipleApplicationRule.Restriction(Set.of(code), List.of(), true, conflict, null, null,
+                    List.of("clause-" + noticeId))));
+        var facts = new ReserveReplacementRule.Facts("NATIONAL", null, false, null, null);
+        return new MultipleApplicationReviewQueryRepository.Context(id, "NV-" + noticeId, 0, record,
+            Procedure.UNKNOWN, restrictions, facts);
     }
 
     private static MultipleApplicationReviewQueryRepository.Context reserveContext(long id, String noticeId,

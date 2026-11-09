@@ -12,6 +12,9 @@ import com.oinkoink.domain.housingapplication.domain.ReserveReplacementRule;
 public interface MultipleApplicationReviewQueryRepository {
     List<Context> findRecords(long memberId, Set<Long> ids);
 
+    /** 입주 영향 신호(380)가 될 수 있는 본인 기록. 요청 ID와 무관하게 읽고, 종료 사유가 있는 기록은 반환하지 않는다. */
+    List<Context> findMoveInSignals(long memberId);
+
     Optional<String> findProductKey(String noticeId);
 
     /** 공급유형 키별 표시명. 매핑이 없는 키는 결과에 없다. */

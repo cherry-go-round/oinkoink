@@ -38,13 +38,10 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
         this.mapper = mapper;
     }
 
-    @Override
-    public List<Context> findRecords(long memberId, Set<Long> ids) {
-        if (ids.isEmpty()) {
-            return List.of();
-        }
-        return jdbc.sql("""
-            select a.housing_application_record_id, a.current_status, n.service_notice_id,
+    /** 기록 조회가 공유하는 선택·조인. 어떤 기록을 읽을지는 where 절이 정한다. */
+    private static final String SELECT_RECORDS = """
+            select a.housing_application_record_id, a.current_status, a.is_completed, a.termination_reason,
+                   n.service_notice_id,
                    coalesce(v.payload_json->>'title', n.title) as title, m.supply_type_name,
                    loc.province_name,
                    coalesce(v.payload_json->>'product_key', m.supply_type_key) as product,
@@ -71,11 +68,34 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
                 left join housing.region region on region.region_code=link.region_code
                 where unit.notice_version_id=v.notice_version_id and unit.rule_revision=v.rule_revision
             ) loc on true
-            where a.member_id=:member and a.housing_application_record_id in (:ids)
-                and a.registration_kind='LINKED' and not a.is_completed and a.termination_reason is null
+            where a.member_id=:member and a.registration_kind='LINKED'
                 and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
+            """;
+
+    @Override
+    public List<Context> findRecords(long memberId, Set<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql(SELECT_RECORDS + """
+                and a.housing_application_record_id in (:ids)
+                and not a.is_completed and a.termination_reason is null
             order by a.housing_application_record_id
             """).param("member", memberId).param("ids", ids)
+            .query((rs, row) -> toContext(rs)).list();
+    }
+
+    /**
+     * 입주 영향 신호(380). 요청한 기록 ID와 무관하게 본인 기록 전체에서 읽는다. 당첨은 진행 중일 때만, 계약 완료는
+     * 종료 목록으로 옮겼어도 읽는다(ADR 0008: 계약 완료로 옮긴 기록은 종료 사유가 없다). 사유가 있는 종료는 읽지 않는다.
+     */
+    @Override
+    public List<Context> findMoveInSignals(long memberId) {
+        return jdbc.sql(SELECT_RECORDS + """
+                and a.termination_reason is null
+                and (a.current_status='CONTRACTED' or a.current_status='SELECTED' and not a.is_completed)
+            order by a.housing_application_record_id
+            """).param("member", memberId)
             .query((rs, row) -> toContext(rs)).list();
     }
 
@@ -110,7 +130,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
         var record = new MultipleApplicationRule.Record(rs.getString("service_notice_id"),
             shortName(rs.getString("title"), rs.getString("province_name"), rs.getString("supply_type_name")),
             rs.getString("product"), ApplicationStatus.valueOf(rs.getString("current_status")),
-            false, null, rs.getBoolean("submitted"));
+            rs.getBoolean("is_completed"), rs.getString("termination_reason"), rs.getBoolean("submitted"));
         List<DatedEvent> schedule = findSchedule(version, revision, rs.getString("track"));
         JsonNode supporting = mapper.readTree(rs.getString("supporting_objects_json"));
         return new Context(rs.getLong("housing_application_record_id"), rs.getString("source_notice_version_id"),
