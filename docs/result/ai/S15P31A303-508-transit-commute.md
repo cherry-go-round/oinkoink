@@ -80,6 +80,8 @@
 | `./gradlew test --tests` 새 테스트·구조 검사·Flyway·OpenAPI | 38개 중 OpenAPI 경로 수 1개 실패 → 63에서 66으로 고침 |
 | `./gradlew build`(1차) | 1296개 중 `DbRolePermissionTest` 1개 실패(새 표의 권한이 목록에 없음) → `member_place`(backend CRUD)를 더함 |
 | `./gradlew build`(2차) | 성공. 테스트 1296개 통과(Testcontainers PostgreSQL), Checkstyle·NullAway·ArchUnit 포함 |
+| rebase 뒤 `./gradlew build` | 성공. 테스트 1382개 통과(develop에서 늘어난 테스트 포함, OpenAPI 경로 수 66·DB 권한 목록 그대로 맞음) |
+| rebase 뒤 `frontend/`에서 `npm ci`, `npx jest src/features/auth`, `npx tsc --noEmit` | 36 passed, 타입 검사 통과 |
 | `frontend/`에서 `npx jest src/features/auth` | 36 passed |
 | `npx tsc --noEmit`, `npx prettier --check src/features/auth`, `npx expo lint src/features/auth` | 통과 |
 
@@ -87,7 +89,10 @@
   - 지도 앱(카카오맵·네이버지도) 시간 대조는 재현님 확인이 남았다.
   - 개발 서버 확인(Swagger로 장소 저장 → A29 1건)은 머지·배포와 서버 env(`TMAP_APP_KEY`) 입력 뒤에 한다.
   - FE 화면이 없어 앱에서 보는 확인은 FE 티켓에서 한다.
-- 최신 기준 브랜치 반영 여부: 11/09 오후 `origin/develop` 위로 옮겨서 작업했다(변경 이력 절 충돌 1건을 두 항목 다 남겨 풀었다). 커밋 뒤 다시 rebase하고 검사한다.
+- 최신 기준 브랜치 반영 여부: `origin/develop`(`c384e573`)으로 rebase했다.
+  - API 명세 변경 이력 절과 `domain/README.md` member 줄에서 충돌이 났다. develop 쪽 내용을 살리고 508 내용을 더해 풀었다.
+  - 마지막 rebase에서 들어온 develop 커밋은 `ai/` 파일만 바꿔서, 위 BE·FE 검사 결과가 그대로 유효하다.
+  - develop의 11/09 마이그레이션(14:20·14:22)보다 이 브랜치의 마이그레이션(16:00)이 뒤라 순서 문제가 없다.
 
 ## 5. 남은 것·위험
 
