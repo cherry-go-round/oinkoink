@@ -25,10 +25,24 @@ public class DocumentCheckRepository {
      *
      * <p>준비했다고 다시 체크하면 재확인 표시를 내린다. 재확인은 미준비 상태에서만 유지할 수 있다.
      *
+     * <p>같은 공고를 다시 분석하면 요건 id가 다른 서류로 옮겨 갈 수 있다(-378). 그래서 같은 판본의 다른 규칙 차수에서 같은 id로
+     * 저장한 행은 고치지 않는다. 그 행은 현재 항목 자리({@code is_current})만 내려놓고 값은 이력으로 남는다. 서류 목록은 그 행을
+     * {@code natural_key}로 원래 서류에 계속 붙인다.
+     *
      * @throws DocumentStageSubmittedException 확인 뒤 제출 기록이 먼저 저장되어 트리거가 변경을 막았을 때
      */
     public void saveCheck(long applicationId, long docRequirementId, DocumentCheckServiceRequest check) {
         try {
+            jdbc.sql("""
+                update housing.preparation_item p set is_current = false
+                from housing.document_requirement r
+                where r.doc_requirement_id = :requirement
+                  and p.housing_application_record_id = :application and p.item_kind = 'DOCUMENT' and p.is_current
+                  and p.notice_version_id = r.notice_version_id and p.rule_revision <> r.rule_revision
+                  and p.requirement_source_key = r.source_doc_requirement_id and p.stage = r.stage
+                  and p.target_key = :target
+                """).param("application", applicationId).param("requirement", docRequirementId)
+                .param("target", check.targetKey().value()).update();
             jdbc.sql("""
                 insert into housing.preparation_item(housing_application_record_id, item_kind, notice_id,
                     notice_version_id, rule_revision, doc_requirement_id, stage, target_key, preparation_state,

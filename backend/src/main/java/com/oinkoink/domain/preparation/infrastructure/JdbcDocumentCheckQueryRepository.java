@@ -56,11 +56,16 @@ public class JdbcDocumentCheckQueryRepository implements DocumentCheckQueryRepos
     public List<Check> findChecks(long applicationId) {
         return jdbc.sql("""
             select p.requirement_source_key, p.stage, p.target_key, p.preparation_state, p.issued_on,
-                   p.needs_reconfirmation
+                   p.needs_reconfirmation, p.rule_revision,
+                   case when (select count(*) from housing.document_requirement same
+                              where same.notice_version_id = r.notice_version_id
+                                and same.rule_revision = r.rule_revision and same.natural_key = r.natural_key) = 1
+                        then r.natural_key end as natural_key
             from housing.preparation_item p
             join housing.notice n on n.notice_id = p.notice_id
                 and n.current_notice_version_id = p.notice_version_id
-            where p.housing_application_record_id = :application and p.item_kind = 'DOCUMENT' and p.is_current
+            join housing.document_requirement r on r.doc_requirement_id = p.doc_requirement_id
+            where p.housing_application_record_id = :application and p.item_kind = 'DOCUMENT'
             order by p.preparation_item_id
             """).param("application", applicationId).query(JdbcDocumentCheckQueryRepository::mapCheck).list();
     }
@@ -72,9 +77,14 @@ public class JdbcDocumentCheckQueryRepository implements DocumentCheckQueryRepos
     }
 
     private static Check mapCheck(ResultSet row, int index) throws SQLException {
-        return new Check(row.getString("requirement_source_key"), DocumentStage.valueOf(row.getString("stage")),
+        return new Check(
+            row.getString("requirement_source_key"),
+            DocumentStage.valueOf(row.getString("stage")),
             new DocumentTargetKey(row.getString("target_key")),
             DocumentCheckState.valueOf(row.getString("preparation_state")),
-            row.getObject("issued_on", LocalDate.class), row.getBoolean("needs_reconfirmation"));
+            row.getObject("issued_on", LocalDate.class),
+            row.getBoolean("needs_reconfirmation"),
+            row.getInt("rule_revision"),
+            row.getString("natural_key"));
     }
 }

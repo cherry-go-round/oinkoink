@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -19,19 +18,13 @@ import com.oinkoink.domain.housingapplication.application.ApplicationRecordQuery
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordDetail;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
-import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
-import com.oinkoink.domain.housingapplication.domain.ApplicationFlowRule;
-import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.domain.ScheduleEntry;
 import com.oinkoink.domain.member.application.HouseholdMemberService;
 import com.oinkoink.domain.notice.application.NoticeFileService;
-import com.oinkoink.domain.notice.application.NoticeQueryRepository;
-import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.preparation.application.DocumentCheckQueryRepository.Check;
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.FormRef;
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.JudgedDocument;
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.Requirement;
+import com.oinkoink.domain.preparation.application.DocumentStageFinder.LinkedNotice;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse.FormFile;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse.IssueCriteriaView;
@@ -63,17 +56,17 @@ public class DocumentListService {
     private static final String UNRESOLVED_REASON = "EXPR_ERROR";
 
     private final ApplicationRecordQueryRepository applications;
-    private final NoticeQueryRepository notices;
+    private final DocumentStageFinder stages;
     private final DocumentListQueryRepository queries;
     private final DocumentCheckQueryRepository checks;
     private final HouseholdMemberService householdMembers;
     private final NoticeFileService noticeFiles;
 
-    public DocumentListService(ApplicationRecordQueryRepository applications, NoticeQueryRepository notices,
+    public DocumentListService(ApplicationRecordQueryRepository applications, DocumentStageFinder stages,
         DocumentListQueryRepository queries, DocumentCheckQueryRepository checks,
         HouseholdMemberService householdMembers, NoticeFileService noticeFiles) {
         this.applications = applications;
-        this.notices = notices;
+        this.stages = stages;
         this.queries = queries;
         this.checks = checks;
         this.householdMembers = householdMembers;
@@ -92,14 +85,12 @@ public class DocumentListService {
         boolean includeNotRequired) {
         RecordDetail recorded = getRecord(memberId, applicationId);
         RecordSummary summary = recorded.summary();
-        ApplicationStatus status = ApplicationStatus.valueOf(summary.status());
-        LinkedNotice notice = findLinkedNotice(summary);
+        LinkedNotice notice = stages.findLinkedNotice(summary);
+        DocumentStage current = stages.findCurrentStage(summary, notice);
         if (notice == null) {
-            DocumentStage current = DocumentStageRule.findCurrentStage(status, null);
             return missing(applicationId, recorded.manualUrl(), current, stage);
         }
 
-        DocumentStage current = DocumentStageRule.findCurrentStage(status, findFlow(notice));
         String trackId = summary.trackId();
         List<Requirement> requirements = queries.findRequirements(notice.versionId(), notice.ruleRevision(),
             trackId);
@@ -116,7 +107,9 @@ public class DocumentListService {
         Map<String, List<JudgedDocument>> judged = trackId == null ? Map.of()
             : queries.findJudgedDocuments(memberId, notice.versionId(), notice.ruleRevision(), trackId).stream()
                 .collect(Collectors.groupingBy(JudgedDocument::requirementId));
-        DocumentTargets targets = new DocumentTargets(findSavedChecks(summary.id()), findPersonLabels(memberId),
+        DocumentTargets targets = new DocumentTargets(
+            new SavedDocumentChecks(checks.findChecks(summary.id()), notice.ruleRevision()),
+            findPersonLabels(memberId),
             includeNotRequired);
         List<Group> groups = arrangeGroups(requirements.stream()
             .filter(requirement -> requirement.stage() == shown)
@@ -145,7 +138,7 @@ public class DocumentListService {
      * @throws DocumentRequirementNotFoundException 직접 입력 기록이거나 현재 공고에 없는 요건
      */
     public DocumentDetailResponse getDocument(long memberId, String applicationId, String requirementId) {
-        LinkedNotice notice = findLinkedNotice(getRecord(memberId, applicationId).summary());
+        LinkedNotice notice = stages.findLinkedNotice(getRecord(memberId, applicationId).summary());
         if (notice == null) {
             throw new DocumentRequirementNotFoundException();
         }
@@ -203,12 +196,6 @@ public class DocumentListService {
             .toList();
     }
 
-    private Map<CheckKey, Check> findSavedChecks(long applicationId) {
-        return checks.findChecks(applicationId).stream().collect(Collectors.toMap(
-            check -> new CheckKey(check.requirementId(), check.stage(), check.targetKey().value()),
-            Function.identity(), (first, second) -> first));
-    }
-
     /** 세대원은 세대원 카드와 같은 「부모 1」, 자녀는 등록 순서의 「자녀 1」. 키는 대상 키 값이다. */
     private Map<String, String> findPersonLabels(long memberId) {
         Map<String, String> labels = new HashMap<>();
@@ -221,30 +208,10 @@ public class DocumentListService {
         return labels;
     }
 
-    private @Nullable ApplicationFlow findFlow(LinkedNotice notice) {
-        List<ScheduleEntry> schedule = notices.findSchedule(notice.versionId(), notice.ruleRevision()).stream()
-            .map(DocumentListService::toEntry)
-            .toList();
-        return ApplicationFlowRule.decide(notice.version().supplyFrame(), schedule);
-    }
-
-    /** 연결한 공고의 현재 버전. 직접 입력 기록이거나 공개한 분석(규칙 차수)이 없으면 null이다. */
-    private @Nullable LinkedNotice findLinkedNotice(RecordSummary summary) {
-        String noticeId = summary.noticeId();
-        NoticeVersion version = noticeId == null ? null : notices.findCurrentVersion(noticeId).orElse(null);
-        Integer revision = version == null ? null : version.ruleRevision();
-        return version == null || revision == null ? null : new LinkedNotice(version, revision);
-    }
-
     private static IssueCriteriaView toView(IssueCriteria criteria) {
         IssueGuide guide = criteria.describe();
         return new IssueCriteriaView(criteria.anchor(), criteria.windowKind(), criteria.days(), guide.issuedFrom(),
             guide.text(), guide.missing());
-    }
-
-    private static ScheduleEntry toEntry(ScheduleItem item) {
-        return new ScheduleEntry(item.event(), item.trackId(), item.dateStatus(), item.startDate(), item.startTime(),
-            item.endDate(), item.endTime(), item.sourceLabel());
     }
 
     /** 숫자가 아닌 id도 없는 기록으로 답한다(B3과 같음). */
@@ -254,15 +221,6 @@ public class DocumentListService {
         }
         return applications.findRecord(memberId, Long.parseLong(applicationId))
             .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-    }
-
-    private record LinkedNotice(NoticeVersion version, int ruleRevision) {
-        long versionId() {
-            return version.noticeVersionId();
-        }
-    }
-
-    private record CheckKey(String requirementId, DocumentStage stage, String targetKey) {
     }
 
     /**
@@ -275,11 +233,11 @@ public class DocumentListService {
     /**
      * 요건 하나를 사람별 체크 항목으로 펼친다. 판정 결정이 있으면 그 줄마다 한 항목, 없으면 확인 필요 한 항목이다.
      *
-     * @param saved 저장한 체크 값
+     * @param saved 저장한 체크 값. 다시 분석한 공고에서도 같은 서류에 붙인다
      * @param labels 세대원·자녀의 대상 키 → 표시 이름
      * @param includeNotRequired 불필요한 사람도 담을지
      */
-    private record DocumentTargets(Map<CheckKey, Check> saved, Map<String, String> labels,
+    private record DocumentTargets(SavedDocumentChecks saved, Map<String, String> labels,
         boolean includeNotRequired) {
 
         PlacedDocument toDocument(Requirement requirement, List<JudgedDocument> judged) {
@@ -326,7 +284,7 @@ public class DocumentListService {
 
         private Target toTarget(Requirement requirement, DocumentTargetKey key, DocumentDecision decision,
             @Nullable String reason, List<String> missingFields) {
-            Check check = saved.get(new CheckKey(requirement.requirementId(), requirement.stage(), key.value()));
+            Check check = saved.find(requirement, key);
             return new Target(
                 key.value(),
                 findLabel(key),

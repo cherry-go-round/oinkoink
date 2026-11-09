@@ -24,6 +24,10 @@ import com.oinkoink.domain.preparation.domain.IssueCriteria;
 public class JdbcDocumentListQueryRepository implements DocumentListQueryRepository {
     private static final String REQUIREMENT_SELECT = """
         select r.source_doc_requirement_id, r.stage,
+               case when (select count(*) from housing.document_requirement same
+                          where same.notice_version_id = r.notice_version_id
+                            and same.rule_revision = r.rule_revision and same.natural_key = r.natural_key) = 1
+                    then r.natural_key end as natural_key,
                coalesce(r.payload_json->>'source_label', r.name) as source_label,
                array(select jsonb_array_elements_text(coalesce(r.payload_json->'acquire_types', '[]'::jsonb)))
                    as acquire_types,
@@ -137,6 +141,7 @@ public class JdbcDocumentListQueryRepository implements DocumentListQueryReposit
             row.getObject("reference_date", LocalDate.class));
         return new Requirement(
             row.getString("source_doc_requirement_id"),
+            row.getString("natural_key"),
             DocumentStage.valueOf(row.getString("stage")),
             row.getString("source_label"),
             readTexts(row, "acquire_types"),
