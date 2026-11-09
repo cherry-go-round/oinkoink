@@ -11,6 +11,7 @@ import { isMockApi } from '@/api/config';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
+import { StatusConfirmationPrompt } from '@/features/statusConfirmation/components/StatusConfirmationPrompt';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors, heroGradient } from '@/theme/colors';
@@ -316,6 +317,8 @@ export function HomeScreen() {
           error={regionSaveError}
         />
       )}
+      {/* 07-5 지난 일정 결과 확인. 앱 실행마다 홈에 처음 들어올 때 한 번 묻는다(-589). */}
+      <StatusConfirmationPrompt />
     </View>
   );
 }

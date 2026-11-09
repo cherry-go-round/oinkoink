@@ -28,6 +28,10 @@ import {
 } from '@/features/application/mocks';
 import type { ApplicationScope, StatusChangeRequest } from '@/features/application/types';
 import {
+  findMockStatusConfirmations,
+  hideMockStatusConfirmation,
+} from '@/features/statusConfirmation/mocks';
+import {
   DEFAULT_MOCK_SCENARIO,
   findMockHomeSchedules,
   mockNoticeCounts,
@@ -165,6 +169,21 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/housing-applications',
     data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
       findMockHousingApplications(toApplicationScope(getQueryText(query, 'scope'))),
+  },
+  // 07-5 지난 일정 확인 건 B18·B19(features/statusConfirmation/mocks.ts). B18은 B3 경로보다 먼저 둔다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/status-confirmations',
+    data: () => findMockStatusConfirmations(),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/housing-applications/:applicationId/status-confirmations/hidden',
+    data: ({ applicationId }: Record<string, string>, body: unknown) =>
+      hideMockStatusConfirmation(
+        applicationId,
+        body as Parameters<typeof hideMockStatusConfirmation>[1],
+      ),
   },
   // 신청 상세 B3·B17과 상태 변경·제출 기록 B4~B6. 목록과 같은 mock 저장소를 고친다.
   {
