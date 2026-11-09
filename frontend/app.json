@@ -32,7 +32,24 @@
         }
       ],
       "expo-asset",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "@react-native-kakao/core",
+        {
+          "nativeAppKey": "REDACTED",
+          "android": {
+            "authCodeHandlerActivity": true
+          }
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraMavenRepos": ["https://devrepo.kakao.com/nexus/content/groups/public/"]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -40,6 +57,7 @@
     },
     "extra": {
       "router": {},
+      "kakaoNativeAppKey": "REDACTED",
       "eas": {
         "projectId": "REDACTED"
       }

@@ -11,7 +11,7 @@ import { textStyles } from '@/theme/typography';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { getAuthErrorMessage } from '../errorMessages';
 import { useAuth } from '../hooks/useAuth';
-import { requestKakaoAuthorizationCode } from '../kakaoAuthorization';
+import { requestKakaoCredential } from '../kakaoAuthorization';
 import { DEFAULT_MOCK_LOGIN_SCENARIO, type MockLoginScenarioKey } from '../mocks';
 
 // Figma v3 `H0 시작 · v3`(`1326:5431`). 로고 이미지는 글자 둘레 여백을 잘라 낸 640×169이다.
@@ -44,11 +44,11 @@ export function StartScreen() {
     setIsLoggingIn(true);
     setErrorMessage(null);
     try {
-      const authorizationCode = await requestKakaoAuthorizationCode(mockScenario);
-      if (!authorizationCode) {
+      const credential = await requestKakaoCredential(mockScenario);
+      if (!credential) {
         return;
       }
-      const status = await loginWithKakao(authorizationCode);
+      const status = await loginWithKakao(credential);
       if (status === 'SIGNUP_REQUIRED') {
         router.push('/signup');
       }

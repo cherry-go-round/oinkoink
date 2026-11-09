@@ -16,6 +16,13 @@ export interface KakaoLoginRequest {
   deviceId?: string;
 }
 
+/** `POST /auth/kakao/token-login` 요청(`KakaoTokenLoginRequest`, BE -575). 응답은 `KakaoLoginResponse`다. */
+export interface KakaoTokenLoginRequest {
+  /** 카카오 SDK가 준 액세스 토큰. 서버로 보내기만 하고 기기에 저장하지 않는다 */
+  accessToken: string;
+  deviceId?: string;
+}
+
 /** `POST /auth/login` 요청(`PasswordLoginRequest`). 시연용 테스트 계정만 아이디·비밀번호가 있다. */
 export interface PasswordLoginRequest {
   loginId: string;

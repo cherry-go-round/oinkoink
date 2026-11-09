@@ -13,7 +13,7 @@ import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { TermAgreementList } from '../components/TermAgreementList';
 import { getAuthErrorMessage, isSignupTokenInvalid } from '../errorMessages';
 import { useAuth } from '../hooks/useAuth';
-import { requestKakaoAuthorizationCode } from '../kakaoAuthorization';
+import { requestKakaoCredential } from '../kakaoAuthorization';
 import { type MockLoginScenarioKey } from '../mocks';
 import { hasAgreedRequiredTerms } from '../terms';
 import type { TermId } from '../types';
@@ -59,11 +59,11 @@ export function SignupScreen() {
     setErrorMessage(null);
     try {
       if (!isKakaoLoginDone) {
-        const authorizationCode = await requestKakaoAuthorizationCode(mockScenario);
-        if (!authorizationCode) {
+        const credential = await requestKakaoCredential(mockScenario);
+        if (!credential) {
           return;
         }
-        const status = await loginWithKakao(authorizationCode);
+        const status = await loginWithKakao(credential);
         // 이미 회원이면 로그인 상태가 되어 루트 레이아웃이 Home·온보딩으로 옮긴다.
         if (status === 'AUTHENTICATED') {
           return;
