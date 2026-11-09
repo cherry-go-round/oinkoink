@@ -203,6 +203,56 @@ def test_only_bundle_id_units_are_kept() -> None:
     assert [u.recruit_unit_id for u in data.recruit_units] == ["RU-a-B24-01"]
 
 
+def test_units_with_same_road_address_are_merged() -> None:
+    """596 SH 311965: 위치도 절이 같은 단지를 다른 이름·빈 위치로 한 번 더 냈다."""
+    located = _unit("RU-a-B01-01", name="인수봉로 72길 15-18 해피하우스")
+    data = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B02",
+                recruit_units=[
+                    _unit("RU-a-B02-01", name="신혼부부 2 차 ( 인수봉로 72 길 15-18)").model_copy(
+                        update={"sigungu": None, "natural_key": "신혼부부 2차|-"}
+                    ),
+                    _unit("RU-a-B02-02", name="삼양로 123길 40-8 해피하우스"),
+                ],
+                rent_conditions=[_rent("RC-a-B02-01", "RU-a-B02-01")],
+                track_labels={"RC-a-B02-01": "YOUTH|GENERAL|DEFAULT"},
+            ),
+            DataExtraction(
+                bundle_id="B01",
+                recruit_units=[located, _unit("RU-a-B01-02", name="삼양로 123길 40-12 해피하우스")],
+            ),
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    # 위치 칸이 찬 쪽이 남고, 번지가 다른 주소(40-8·40-12)는 따로 둔다
+    assert [u.recruit_unit_id for u in data.recruit_units] == [
+        "RU-a-B02-02",
+        "RU-a-B01-01",
+        "RU-a-B01-02",
+    ]
+    assert data.rent_conditions[0].recruit_unit_id == "RU-a-B01-01"
+    assert any("같은 주소 모집단위 RU-a-B02-01" in mark for mark in data.marks)
+
+
+def test_units_without_road_address_are_not_merged_by_address() -> None:
+    data = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B01",
+                recruit_units=[_unit("RU-a-B01-01"), _unit("RU-a-B01-02", name="김제하동")],
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    assert len(data.recruit_units) == 2
+
+
 def test_no_units_keeps_whole_notice_unit() -> None:
     data = finish_notice_data([DataExtraction(bundle_id="B02")], [], _prep(YOUTH))
 

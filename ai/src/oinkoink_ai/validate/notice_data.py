@@ -1,7 +1,8 @@
 """공고 단위 마무리(P6b)의 데이터 객체 부분(230). LLM을 다시 부르지 않는다.
 
 입력은 데이터 묶음 추출 결과(모집단위·공급 배정·임대조건·일정)와 조건 묶음이 낸 선정방식이다.
-- 모집단위: 묶음끼리 같은 natural_key(이름|시·군·구)를 하나로 합치고 근거를 합친다.
+- 모집단위: 묶음끼리 같은 natural_key(이름|시·군·구)를 하나로 합치고 근거를 합친다. 이름에 든
+  도로명 주소가 같은 단위도 합친다(596, 위치 칸이 더 찬 쪽을 남긴다).
   모집 구분은 P2c의 "전체"다. 하나도 못 뽑았으면 P2c의 "전체" 모집단위를 그대로 쓴다.
 - 경로: 표기를 P2c 경로로 맞춘다(`notice_finish.match_track`).
   - 공급 배정은 경로가 필수다. 공통 표기면 경로마다 한 행씩 두고 같은 `allocation_group_id`로
@@ -49,6 +50,9 @@ from oinkoink_ai.validate.track_conditions import find_same_group_general_track
 _ROW_ID = re.compile(r"-r\d+$")
 _CROWDED_SCHEDULES = 3  # 한 조항을 이만큼의 일정이 근거로 쓰면 가로 일정표로 본다
 _BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으로 낸 모집단위(793 "B24-2")
+# 모집단위 이름 속 도로명 주소(596): 「인수봉로 72길 15-18」, 「서하로194번길 6」, 「경인로 70」
+_ROAD_ADDRESS = re.compile(r"[가-힣0-9]+(?:로|길)(?:\s*\d+\s*(?:번길|길))?\s*\d+(?:\s*-\s*\d+)?")
+_BLANK = re.compile(r"\s+")
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
 # 같은 내용인지 볼 때 빼는 칸(식별·근거·원문 표기·순서)
 _IDENTITY = {"natural_key", "evidence_clause_ids", "rule_revision", "source_label", "source_order"}
@@ -133,6 +137,7 @@ def _merge_units(
             renamed[unit.recruit_unit_id] = first.recruit_unit_id
             report.marks.append(f"P6b 모집단위 {unit.recruit_unit_id} → {first.recruit_unit_id}")
     _drop_bundle_id_units(kept, renamed, report)
+    _merge_same_address_units(kept, renamed, report)
     if not kept:
         return list(prep.recruit_units), {}
     return list(kept.values()), renamed
@@ -158,6 +163,48 @@ def _drop_bundle_id_units(
         for old, new in renamed.items():
             if new == unit.recruit_unit_id:
                 renamed[old] = target.recruit_unit_id
+
+
+def _merge_same_address_units(
+    kept: dict[str, RecruitUnit], renamed: dict[str, str], report: NoticeData
+) -> None:
+    """이름에 든 도로명 주소가 같은 모집단위를 하나로 합친다(596).
+
+    SH 311965는 위치도 절이 「신혼부부 2차 (인수봉로 72길 15-18)」를, 임대가격 표가 「인수봉로
+    72길 15-18 해피하우스」를 냈다. 이름이 달라 natural_key로 안 합쳐진다. 쓰이지 않는 단위를 버리면
+    안 된다(김제·익산은 그 단위가 단지 이름·위치를 들고 있다). 위치 칸이 더 찬 단위를 남긴다.
+    """
+    groups: dict[str, list[str]] = {}
+    for key, unit in kept.items():
+        address = _road_address(unit.name)
+        if address:
+            groups.setdefault(address, []).append(key)
+    for keys in groups.values():
+        if len(keys) < 2:
+            continue
+        units = [kept[k] for k in keys]
+        target = max(units, key=lambda u: (bool(u.sido) + bool(u.sigungu), -units.index(u)))
+        evidence = [i for u in [target, *units] for i in u.evidence_clause_ids]
+        for key, unit in zip(keys, units, strict=True):
+            if unit is target:
+                continue
+            kept.pop(key)
+            report.marks.append(
+                f"P6b 같은 주소 모집단위 {unit.recruit_unit_id}({unit.name}) → "
+                f"{target.recruit_unit_id}"
+            )
+            for old, new in renamed.items():
+                if new == unit.recruit_unit_id:
+                    renamed[old] = target.recruit_unit_id
+        kept[target.natural_key] = target.model_copy(
+            update={"evidence_clause_ids": list(dict.fromkeys(evidence))}
+        )
+
+
+def _road_address(name: str) -> str | None:
+    """이름 속 도로명 주소(「삼양로 123길 40-8」 → 「삼양로123길40-8」). 없으면 None."""
+    match = _ROAD_ADDRESS.search(name)
+    return _BLANK.sub("", match.group(0)) if match else None
 
 
 class _Finisher:
