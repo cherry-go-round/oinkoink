@@ -1,4 +1,4 @@
-package com.oinkoink.domain.judgment.presentation;
+package com.oinkoink.domain.judgment.presentation.api;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

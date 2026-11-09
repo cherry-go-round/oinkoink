@@ -44,7 +44,6 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordR
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -86,7 +85,7 @@ class NoticeJudgmentRecordTest {
     private JdbcClient jdbcClient;
 
     @Autowired
-    private MemberProfileSnapshotReader profileReader;
+    private MemberProfileSnapshotService profileReader;
 
     private JudgmentClient judgmentClient;
 

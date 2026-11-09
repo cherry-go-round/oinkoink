@@ -1,4 +1,6 @@
-package com.oinkoink.domain.judgment.application;
+package com.oinkoink.domain.judgment.application.exception;
+
+
 
 /**
  * 없는 판정 id이거나 본인 판정이 아니다(-251, 명세 Reference · 오류 코드 {@code ASSESSMENT_RECORD_NOT_FOUND}).

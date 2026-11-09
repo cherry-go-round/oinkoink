@@ -28,6 +28,9 @@ import com.oinkoink.domain.judgment.application.dto.response.AdditionalQuestion;
 import com.oinkoink.domain.judgment.application.dto.response.AdditionalQuestionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.AnswerSaveResponse;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.application.exception.AssessmentNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.GateNotAnsweredException;
+import com.oinkoink.domain.judgment.application.exception.QuestionNotFoundException;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
@@ -41,7 +44,6 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordR
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.member.application.HouseholdMemberService;
 import com.oinkoink.domain.member.application.ProfileAnswerWriter;
 import com.oinkoink.domain.member.application.QuestionAnswerConverter;
@@ -77,7 +79,7 @@ class AdditionalQuestionServiceTest {
     @Autowired
     private JudgmentTargetReader targetReader;
     @Autowired
-    private MemberProfileSnapshotReader profileReader;
+    private MemberProfileSnapshotService profileReader;
     @Autowired
     private AssessmentRecordRepository recordRepository;
     @Autowired

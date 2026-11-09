@@ -1,4 +1,6 @@
-package com.oinkoink.domain.judgment.application;
+package com.oinkoink.domain.judgment.application.exception;
+
+
 
 /**
  * 고른 신청 구분 id가 공고의 어느 버전에도 없다(A6 -358). 명세 오류 코드를 늘리지 않으려고

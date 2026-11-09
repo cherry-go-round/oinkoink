@@ -1,4 +1,4 @@
-package com.oinkoink.domain.judgment.presentation;
+package com.oinkoink.domain.judgment.presentation.api;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentResponse;
 import com.oinkoink.domain.judgment.application.dto.response.MyTrackResponse;
+import com.oinkoink.domain.judgment.presentation.dto.MyTrackRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;

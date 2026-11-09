@@ -1,4 +1,4 @@
-package com.oinkoink.domain.judgment.infrastructure.profile;
+package com.oinkoink.domain.judgment.application;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -9,10 +9,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
-import com.oinkoink.domain.judgment.application.ClosedApplicationQueryRepository;
 import com.oinkoink.domain.judgment.application.ClosedApplicationQueryRepository.ClosedApplication;
 import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
@@ -35,8 +33,8 @@ import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
  *     <li>계산 항목은 저장하지 않아 보내지 않는다. 엔진이 재료로 계산한다(-416)</li>
  * </ul>
  */
-@Component
-public class MemberProfileSnapshotReader {
+@Service
+public class MemberProfileSnapshotService {
 
     private static final Pattern REGION_CODE = Pattern.compile("^[0-9]{5}$");
 
@@ -44,14 +42,14 @@ public class MemberProfileSnapshotReader {
 
     private final MemberProfileQueryService profileQuery;
 
-    private final JdbcClient jdbcClient;
+    private final RegionNameQueryRepository regionNames;
 
     private final ClosedApplicationQueryRepository closedApplicationQuery;
 
-    public MemberProfileSnapshotReader(MemberProfileQueryService profileQuery, JdbcClient jdbcClient,
+    public MemberProfileSnapshotService(MemberProfileQueryService profileQuery, RegionNameQueryRepository regionNames,
         ClosedApplicationQueryRepository closedApplicationQuery) {
         this.profileQuery = profileQuery;
-        this.jdbcClient = jdbcClient;
+        this.regionNames = regionNames;
         this.closedApplicationQuery = closedApplicationQuery;
     }
 
@@ -64,7 +62,7 @@ public class MemberProfileSnapshotReader {
 
     private ProfileSnapshot toSnapshot(long memberId, CompletedProfile profile) {
         SplitAnswers self = split(profile.answers(), findRegionNames(profile.answers()));
-        List<Member> members = profile.persons().stream().map(MemberProfileSnapshotReader::toMember).toList();
+        List<Member> members = profile.persons().stream().map(MemberProfileSnapshotService::toMember).toList();
         return new ProfileSnapshot(
             Math.toIntExact(profile.inputVersion()),
             self.facts(),
@@ -80,7 +78,7 @@ public class MemberProfileSnapshotReader {
      */
     private List<Map<String, Object>> findHistoryRecords(long memberId) {
         return closedApplicationQuery.findClosedApplications(memberId).stream()
-            .map(MemberProfileSnapshotReader::toHistoryRecord)
+            .map(MemberProfileSnapshotService::toHistoryRecord)
             .toList();
     }
 
@@ -152,13 +150,7 @@ public class MemberProfileSnapshotReader {
         if (codes.isEmpty()) {
             return Map.of();
         }
-        Map<String, String> names = new LinkedHashMap<>();
-        jdbcClient.sql("select region_code, full_name from housing.region where region_code in (:codes)")
-            .param("codes", codes)
-            .query((rs, rowNum) -> Map.entry(rs.getString("region_code"), rs.getString("full_name")))
-            .list()
-            .forEach(entry -> names.put(entry.getKey(), entry.getValue()));
-        return names;
+        return regionNames.findFullNames(codes);
     }
 
     private static boolean isRegionField(String key) {

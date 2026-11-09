@@ -1,4 +1,6 @@
-package com.oinkoink.domain.judgment.application;
+package com.oinkoink.domain.judgment.application.exception;
+
+
 
 /**
  * 토큰은 유효하지만 회원 행이 없다(탈퇴 직후 등, A6 -358). 저장할 곳이 없으므로 presentation에서 401로 변환한다.

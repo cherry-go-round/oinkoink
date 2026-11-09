@@ -25,6 +25,11 @@ import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentResponse;
 import com.oinkoink.domain.judgment.application.dto.response.Freshness;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.application.exception.AssessmentNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.GateNotAnsweredException;
+import com.oinkoink.domain.judgment.application.exception.NoticeNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.QuestionNotAvailableException;
+import com.oinkoink.domain.judgment.application.exception.QuestionNotFoundException;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository.NoticeAnswerItem;

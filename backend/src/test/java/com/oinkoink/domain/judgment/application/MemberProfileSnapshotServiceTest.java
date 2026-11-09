@@ -1,4 +1,4 @@
-package com.oinkoink.domain.judgment.infrastructure.profile;
+package com.oinkoink.domain.judgment.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -27,10 +27,10 @@ import com.oinkoink.support.TestcontainersConfiguration;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Transactional
-class MemberProfileSnapshotReaderTest {
+class MemberProfileSnapshotServiceTest {
 
     @Autowired
-    private MemberProfileSnapshotReader reader;
+    private MemberProfileSnapshotService reader;
 
     @Autowired
     private JdbcClient jdbcClient;

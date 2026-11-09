@@ -1,4 +1,6 @@
-package com.oinkoink.domain.judgment.application;
+package com.oinkoink.domain.judgment.application.exception;
+
+
 
 /**
  * 판정할 수 있지만 지금 기준 판정 기록이 없다(-355, 명세 Reference · 오류 코드 {@code ASSESSMENT_NOT_FOUND}).

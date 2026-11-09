@@ -9,6 +9,8 @@ import com.oinkoink.domain.judgment.application.AdditionalQuestionService;
 import com.oinkoink.domain.judgment.application.AdditionalQuestionService.AnswerInput;
 import com.oinkoink.domain.judgment.application.dto.response.AdditionalQuestionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.AnswerSaveResponse;
+import com.oinkoink.domain.judgment.presentation.api.AdditionalQuestionApi;
+import com.oinkoink.domain.judgment.presentation.dto.AnswerSaveRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 /**

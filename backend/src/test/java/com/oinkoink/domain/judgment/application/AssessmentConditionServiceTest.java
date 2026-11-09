@@ -27,6 +27,7 @@ import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition.MissingField;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
+import com.oinkoink.domain.judgment.application.exception.AssessmentRecordNotFoundException;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
@@ -38,7 +39,6 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordR
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
@@ -75,7 +75,7 @@ class AssessmentConditionServiceTest {
     private JudgmentTargetReader targetReader;
 
     @Autowired
-    private MemberProfileSnapshotReader profileReader;
+    private MemberProfileSnapshotService profileReader;
 
     @Autowired
     private AssessmentRecordRepository recordRepository;
