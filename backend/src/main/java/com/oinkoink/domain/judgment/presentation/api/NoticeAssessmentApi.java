@@ -68,7 +68,8 @@ public interface NoticeAssessmentApi {
         description = "재사용할 판정 기록이 있으면 그것을, 없으면 판정을 동기로 실행해 성공한 결과를 저장합니다. "
             + "Body는 없습니다. 판정 실패는 HTTP 200의 FAILED(failureReason)이고, "
             + "공고 분석·정정 반영 중이면 UPDATING(retryAfterSeconds)입니다. "
-            + "FAILED·UPDATING일 때 이전 기록이 있으면 freshness=PREVIOUS로 함께 줍니다.")
+            + "UPDATING이거나 공고 분석 실패(FAILED·ANALYSIS_FAILED)일 때 지금 내 정보로 판정한 이전 기록이 있으면 "
+            + "freshness=PREVIOUS로 함께 줍니다. 판정 요청 실패(REQUEST_FAILED)에는 이전 기록을 주지 않습니다.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "판정 결과. 업무 상태는 data.assessmentState로 구분합니다.", useReturnTypeSchema = true,

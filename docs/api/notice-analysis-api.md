@@ -256,6 +256,13 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - U3에 `additionalAnswers`를 더했다. 본인 추가 질문 칸 중 미입력이 아닌 칸 전부다. `noticeAnswers`는 「공고에서 답한 정보」 그대로다. 내 정보에서 고친 칸은 `noticeAnswers`에서 빠진다.
 - U5는 아직 온보딩 칸만 본다. FE는 S3 뒤에 붙인다.
 
+### 11/09 이전 기준 결과 규칙 (-574)
+
+- A2가 이전 판정 기록을 `freshness: PREVIOUS`로 함께 내리는 경우를 줄였다. `UPDATING`(공고 분석·정정 반영 중)과 `FAILED` + `ANALYSIS_FAILED`(공고 분석 실패)만 내린다. 판정 요청 실패(`FAILED` + `REQUEST_FAILED`)는 이전 기록이 있어도 결과 없이 상태만 내린다(통합 요구사항 COM-04 「판정 API 요청 실패: 이전 판정 결과를 대신 보여 주지 않는다」)
+- 이전 기록은 지금 회원 입력 버전으로 판정한 기록만 쓴다. 내 정보를 바꾼 뒤 공고가 반영 중이면 결과 없이 `UPDATING`만 내린다(6.4). 판정을 다시 연 시각 이전 기록도 쓰지 않는다(재사용 규칙과 같음)
+- FE mock의 「요청 실패」 경우(`FAILED` + `REQUEST_FAILED` + `PREVIOUS`)는 더는 오지 않는 응답이다
+- 내 정보를 저장할 때 판정을 미리 만들지 않고, 공고를 다시 볼 때 새 입력 버전으로 판정한다(6.1). 따로 부를 재확인 API는 없다. A1은 404 `ASSESSMENT_NOT_FOUND`, A2가 다시 판정한다. 목록·Home은 기록을 재사용하지 않고 볼 때마다 판정한다
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -824,7 +831,7 @@ GET이 바로 200으로 답하는 상태:
 | `NOT_EVALUATED` | 프로필이 없음 |
 | `NOT_SUPPORTED` | 판정을 열지 않은 상품 |
 
-`UPDATING`·`FAILED`는 POST가 판정 API를 불렀을 때 나온다. `UPDATING`은 판정이 오래 걸려서가 아니라 **공고 쪽이 분석·정정 반영 중**(판정 API `NOT_READY`)일 때다. 같은 공고의 이전 기록이 있으면 `freshness: PREVIOUS`로 그 결과를 함께 내린다.
+`UPDATING`·`FAILED`는 POST가 판정 API를 불렀을 때 나온다. `UPDATING`은 판정이 오래 걸려서가 아니라 **공고 쪽이 분석·정정 반영 중**(판정 API `NOT_READY`)일 때다. `UPDATING`과 `FAILED` + `ANALYSIS_FAILED`(공고 분석 실패)에서 같은 공고의 이전 기록이 있으면 `freshness: PREVIOUS`로 그 결과를 함께 내린다. 이전 기록은 지금 회원 입력 버전으로 판정했고, 판정을 다시 연 시각이 있으면 그 뒤에 판정한 가장 최근 기록이다. 판정 요청 실패(`FAILED` + `REQUEST_FAILED`)는 이전 기록이 있어도 함께 내리지 않는다(-574).
 
 #### 동시 POST (-352)
 
@@ -865,7 +872,7 @@ Body 없음.
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
 | `assessmentState` | `BE` | 판정 기록/처리 상태를 API 상태로 반환 |
-| `freshness` | `BE` | `CURRENT` / `PREVIOUS` |
+| `freshness` | `BE` | `CURRENT` / `PREVIOUS`. `PREVIOUS`는 `UPDATING`·공고 분석 실패에 지금 내 정보로 판정한 이전 기록을 함께 내릴 때만(-574) |
 | `retryAfterSeconds` | `BE` | `UPDATING`일 때 재조회 간격. 30초, 그 밖에는 `null` |
 | `failureReason` | `BE` | `FAILED`일 때만. `ANALYSIS_FAILED`(공고 분석 실패) / `REQUEST_FAILED`(판정 요청 실패·오류). 그 밖에는 `null`. A11 목록 카드 `assessment.failureReason`과 같다(-355). 판정 API는 분석 실패도 NOT_READY로 답해서, BE가 현재 버전의 `notice_revision.processing_status = FAILED`를 보고 가른다 |
 | `defaultTrack` | `BE` | 처음 화면에 보여 줄 신청 구분. 판정 결과가 없으면 `null` |
@@ -931,7 +938,7 @@ Body 없음.
 
 `"{판정 기록 ID}:{trackId}"` 형식의 문자열이다(예: `1024:track-youth`). FE는 값을 해석하지 않고 A3·A4·A7 경로에 그대로 쓴다(경로에 넣을 때 인코딩). BE는 나눠서 판정 기록이 본인 것인지와 그 기록에 신청 구분이 있는지 확인하고, 아니면 `404 ASSESSMENT_RECORD_NOT_FOUND`다.
 
-판정 기록이 있으면 `NO_MATCH`를 포함한 모든 신청 구분에 `assessmentId`가 있다. 기록 안에 모든 신청 구분의 결과가 들어 있기 때문이다. 엔진이 `NO_MATCH` 신청 구분의 조건을 비워 보내면 A3는 빈 `conditions[]`를 낸다. `null`은 판정 기록이 없을 때(`NOT_EVALUATED`·`NOT_SUPPORTED`, 또는 이전 기록이 없는 `UPDATING`·`FAILED`)뿐이다.
+판정 기록이 있으면 `NO_MATCH`를 포함한 모든 신청 구분에 `assessmentId`가 있다. 기록 안에 모든 신청 구분의 결과가 들어 있기 때문이다. 엔진이 `NO_MATCH` 신청 구분의 조건을 비워 보내면 A3는 빈 `conditions[]`를 낸다. `null`은 판정 기록이 없을 때(`NOT_EVALUATED`·`NOT_SUPPORTED`, 이전 기록이 없는 `UPDATING`·공고 분석 실패, 판정 요청 실패)뿐이다.
 
 ### `tracks[].trackResult`
 
@@ -1209,7 +1216,7 @@ DISABLED · CHILDREN · CONTRACT_HISTORY · SUBSCRIPTION
 ]
 ```
 
-Python 판정 응답에는 `member_id`만 온다. Java가 판정 요청 때 세대원마다 `member_id`와 `relation`을 보내므로, BE가 그 값으로 되돌려 `relation`을 붙인다(-352 확인: 지금 BE `TrackJudgmentAssembler`가 같은 표를 만든다). 요청 표에 없는 id면 `relation: "HOUSEHOLD_MEMBER"`다.
+Python 판정 응답에는 `member_id`만 온다. Java가 판정 요청 때 세대원마다 `member_id`와 `relation`을 보내므로, BE가 그 값으로 되돌려 `relation`을 붙인다(-352 확인. A3 조립은 `ConditionAssembler`가 판정 기록의 요청으로 같은 표를 만든다). 요청 표에 없는 id면 `relation: "HOUSEHOLD_MEMBER"`다.
 
 관계 코드(판정 계약):
 
@@ -2093,7 +2100,7 @@ GET /notices/{noticeId}/files
 
 ### `reasonCode` (사유 코드)
 
-`NEEDS_INPUT`·`NEEDS_REVIEW`일 때 붙는다. 대표 사유는 사용자 쪽 > 공고 원문 쪽 > 시스템 쪽 순서이고, 같은 쪽이면 먼저 붙은 것이다(Python `judgment/contract.py` `ReasonCode`·`REASON_SIDE`). 신청 구분 결과 한 줄 문구는 BE `JudgmentPhrases`가 정하고, 모르는 코드는 "공고문 또는 기관 확인이 필요해요"로 보인다.
+`NEEDS_INPUT`·`NEEDS_REVIEW`일 때 붙는다. 대표 사유는 사용자 쪽 > 공고 원문 쪽 > 시스템 쪽 순서이고, 같은 쪽이면 먼저 붙은 것이다(Python `judgment/contract.py` `ReasonCode`·`REASON_SIDE`). 화면 문구는 FE가 코드로 고른다(A1~A4는 코드·비교 재료만 내린다). 예전 BE 문구 조립(`JudgmentPhrases`)은 -574에서 지웠다.
 
 | 코드 | 쪽 | 뜻 | BE 문구 |
 | --- | --- | --- | --- |

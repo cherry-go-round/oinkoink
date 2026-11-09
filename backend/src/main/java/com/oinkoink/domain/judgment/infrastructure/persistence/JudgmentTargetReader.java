@@ -2,7 +2,6 @@ package com.oinkoink.domain.judgment.infrastructure.persistence;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -123,21 +122,6 @@ public class JudgmentTargetReader {
             .stream()
             .collect(Collectors.toMap(JudgmentNoticeVersion::sourceNoticeVersionId, Function.identity()));
         return sourceNoticeVersionIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
-    }
-
-    /**
-     * 공고 버전의 공고일. 원문에서 확인하지 못했으면(NULL) 비어 있다.
-     */
-    public Optional<LocalDate> findNoticeDate(long noticeVersionId) {
-        return jdbcClient.sql("""
-                select notice_date
-                from housing.notice_version
-                where notice_version_id = :noticeVersionId
-                """)
-            .param("noticeVersionId", noticeVersionId)
-            .query((rs, rowNum) -> Optional.ofNullable(rs.getObject("notice_date", LocalDate.class)))
-            .optional()
-            .flatMap(Function.identity());
     }
 
     private static JudgmentNoticeVersion toNoticeVersion(ResultSet rs) throws SQLException {

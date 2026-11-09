@@ -158,10 +158,9 @@ public class NoticeAssessmentService {
                     : withPreviousResult(target, JudgmentStatus.UPDATING, null);
             case JudgmentResult.NotSupported<JudgmentDetailResponse> notSupported ->
                 AssessmentResponse.withoutResult(JudgmentStatus.NOT_SUPPORTED);
-            case JudgmentResult.JudgmentError<JudgmentDetailResponse> error ->
-                withPreviousResult(target, JudgmentStatus.FAILED, AssessmentFailureReason.REQUEST_FAILED);
-            case JudgmentResult.RequestFailure<JudgmentDetailResponse> failure ->
-                withPreviousResult(target, JudgmentStatus.FAILED, AssessmentFailureReason.REQUEST_FAILED);
+            // 판정 요청 실패에는 이전 결과를 대신 보이지 않는다(COM-04, -574)
+            case JudgmentResult.JudgmentError<JudgmentDetailResponse> error -> requestFailed();
+            case JudgmentResult.RequestFailure<JudgmentDetailResponse> failure -> requestFailed();
         };
     }
 
@@ -203,13 +202,19 @@ public class NoticeAssessmentService {
             record.getNoticeVersionId(), record.getRuleRevision(), record.getAssessmentRecordId());
     }
 
+    private static AssessmentResponse requestFailed() {
+        return new AssessmentResponse(JudgmentStatus.FAILED, Freshness.CURRENT, null,
+            AssessmentFailureReason.REQUEST_FAILED, null, List.of());
+    }
+
     /**
-     * 같은 회원·같은 공고의 가장 최근 기록을 이전 기준 결과로 함께 내린다. 없으면 결과 칸 없이 상태만이다.
+     * 공고 분석·정정 반영 중(UPDATING)이거나 공고 분석에 실패하면(6.4) 이전 기준 결과를 함께 내린다.
+     * 이전 기록은 {@link AssessmentRecordReuse#findPrevious}의 조건을 따르고, 없으면 결과 칸 없이 상태만이다.
      */
     private AssessmentResponse withPreviousResult(Ready target, JudgmentStatus state,
         @Nullable AssessmentFailureReason reason) {
         Integer retryAfter = state == JudgmentStatus.UPDATING ? RETRY_AFTER_SECONDS : null;
-        return recordReuse.findLatest(target.member().memberId(), target.version().noticeId())
+        return recordReuse.findPrevious(target.member(), target.notice())
             .map(record -> createResponse(target, state, Freshness.PREVIOUS, reason, recordMapper.toResponse(record),
                 record.getNoticeVersionId(), record.getRuleRevision(), record.getAssessmentRecordId()))
             .orElseGet(() -> new AssessmentResponse(state, Freshness.CURRENT, retryAfter, reason, null, List.of()));
