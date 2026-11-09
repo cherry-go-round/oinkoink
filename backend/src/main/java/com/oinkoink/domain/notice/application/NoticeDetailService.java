@@ -369,7 +369,10 @@ public class NoticeDetailService {
             fixed ? dateTime(item.endDate(), item.endTime()) : null,
             null,
             fixed ? null : item.sourceText(),
-            null);
+            null,
+            item.appliesIf().stream()
+                .map(condition -> new ScheduleResponse.AppliesIf(condition.key(), condition.values()))
+                .toList());
     }
 
     private static @Nullable DateTime dateTime(@Nullable LocalDate date, @Nullable LocalTime time) {

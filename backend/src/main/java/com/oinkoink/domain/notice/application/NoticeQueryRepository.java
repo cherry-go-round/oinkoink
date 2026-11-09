@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.notice.domain.DepositConversionRule;
 import com.oinkoink.domain.notice.domain.JeonseTable;
+import com.oinkoink.domain.notice.domain.ScheduleAppliesIf;
 
 /**
  * 공고 상세(A14~A17, -299)가 쓰는 ai 스키마 읽기 계약. 읽기만 한다.
@@ -187,6 +188,7 @@ public interface NoticeQueryRepository {
      * @param trackId 신청 구분 일정이면 그 id, 공고 공통이면 null
      * @param dateStatus FIXED·TBD·INDIVIDUAL_NOTICE
      * @param sourceText 날짜 칸에 날짜 대신 적힌 원문(「2027. 2월 ~ 3월 예정」, 「개별 안내」). 없으면 null
+     * @param appliesIf 이 일정이 해당하는 대상(신청 방법·순위 등, -617). 모두에게 같은 일정이면 빈 목록
      */
     record ScheduleItem(
         String scheduleItemId,
@@ -199,9 +201,10 @@ public interface NoticeQueryRepository {
         @Nullable LocalDate endDate,
         @Nullable LocalTime endTime,
         String sourceLabel,
-        @Nullable String sourceText) {
+        @Nullable String sourceText,
+        List<ScheduleAppliesIf> appliesIf) {
 
-        /** 날짜 대신 적힌 원문이 없는 일정({@code sourceText}가 null). */
+        /** 날짜 대신 적힌 원문이 없고 모두에게 같은 일정({@code sourceText}가 null, {@code appliesIf}가 빈 목록). */
         public ScheduleItem(
             String scheduleItemId,
             String event,
@@ -224,7 +227,8 @@ public interface NoticeQueryRepository {
                 endDate,
                 endTime,
                 sourceLabel,
-                null);
+                null,
+                List.of());
         }
     }
 

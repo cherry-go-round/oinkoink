@@ -1,4 +1,5 @@
 import {
+  filterScheduleEventsByChannel,
   findBaseConversionStepIndex,
   formatAnnualRate,
   formatManUnit,
@@ -25,10 +26,13 @@ import {
   getRentStatusText,
   getScheduleDateText,
   getScheduleDeadlineText,
+  getScheduleEventName,
   getTrackSummary,
   hasInputQuestions,
   isDirectCheckCondition,
   listRentRowNotes,
+  listScheduleChannelTabs,
+  listScheduleConditionLabels,
 } from './labels';
 import type {
   AnalysisTrack,
@@ -831,5 +835,110 @@ describe('유형 한 줄 요약', () => {
   test('예상 순위가 있으면 순위를 붙인다', () => {
     const track = { result: 'ELIGIBLE', rank: { state: 'RANKED', value: 2 } } as AnalysisTrack;
     expect(getTrackSummary(track)).toBe('신청 가능 · 예상 2순위');
+  });
+});
+
+describe('신청 방법·순위별 일정(-617)', () => {
+  const online1 = createEvent({
+    appliesIf: [
+      { key: 'CHANNEL', values: ['ONLINE'] },
+      { key: 'RANK', values: ['1'] },
+    ],
+  });
+  const onsite1 = createEvent({
+    appliesIf: [
+      { key: 'CHANNEL', values: ['ONSITE'] },
+      { key: 'RANK', values: ['1'] },
+    ],
+  });
+  const common = createEvent({ event: 'NOTICE', appliesIf: [] });
+  const onlineOnly = createEvent({
+    event: 'DOC_TARGET_ANNOUNCE',
+    appliesIf: [{ key: 'CHANNEL', values: ['ONLINE'] }],
+  });
+
+  test('신청 방법 무리가 둘 이상이면 인터넷·현장 탭을 둔다', () => {
+    expect(listScheduleChannelTabs([common, online1, onsite1, onlineOnly])).toEqual([
+      'ONLINE',
+      'OFFLINE',
+    ]);
+  });
+
+  test('무리가 하나 이하이거나 구분이 없으면 탭이 없다', () => {
+    expect(listScheduleChannelTabs([common, onlineOnly])).toEqual([]);
+    expect(listScheduleChannelTabs([createEvent()])).toEqual([]);
+    // 인터넷 PC·모바일은 같은 무리다(LH 995)
+    const pc = createEvent({ appliesIf: [{ key: 'CHANNEL', values: ['ONLINE_PC'] }] });
+    const mobile = createEvent({ appliesIf: [{ key: 'CHANNEL', values: ['ONLINE_MOBILE'] }] });
+    expect(listScheduleChannelTabs([pc, mobile])).toEqual([]);
+  });
+
+  test('탭에는 그 무리 일정과 공통 일정을 원래 순서로 보인다', () => {
+    const events = [common, online1, onsite1, onlineOnly];
+    expect(filterScheduleEventsByChannel(events, 'OFFLINE')).toEqual([common, onsite1]);
+    expect(filterScheduleEventsByChannel(events, 'ONLINE')).toEqual([common, online1, onlineOnly]);
+    expect(filterScheduleEventsByChannel(events, null)).toEqual(events);
+  });
+
+  test('순위·소득 구간 배지를 붙이고, 탭이 없으면 신청 방법 이름도 붙인다', () => {
+    expect(listScheduleConditionLabels(online1, true)).toEqual(['1순위']);
+    expect(listScheduleConditionLabels(online1, false)).toEqual(['인터넷', '1순위']);
+    expect(
+      listScheduleConditionLabels(
+        createEvent({
+          appliesIf: [
+            { key: 'INCOME', values: ['50TO70'] },
+            { key: 'RANK', values: ['1', '2', '3'] },
+          ],
+        }),
+        false,
+      ),
+    ).toEqual(['1·2·3순위', '소득 50~70%']);
+    expect(
+      listScheduleConditionLabels(
+        createEvent({ appliesIf: [{ key: 'RANK', values: ['1_GENERAL', '2'] }] }),
+        false,
+      ),
+    ).toEqual(['1순위 일반·2순위']);
+    expect(
+      listScheduleConditionLabels(
+        createEvent({ appliesIf: [{ key: 'CHANNEL', values: ['ONLINE_PC'] }] }),
+        true,
+      ),
+    ).toEqual(['PC']);
+  });
+
+  test('모르는 키·값이나 구분 없는 일정은 배지가 없다', () => {
+    expect(listScheduleConditionLabels(createEvent(), false)).toEqual([]);
+    expect(
+      listScheduleConditionLabels(
+        createEvent({
+          appliesIf: [
+            { key: 'INCOME', values: ['PRESENT'] },
+            { key: 'GROUP', values: ['A'] },
+          ],
+        }),
+        false,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('일정 단계 이름(-617)', () => {
+  test('공고 원문 표기를 쓰고, 원문이 없을 때만 코드 이름을 쓴다', () => {
+    expect(getScheduleEventName(createEvent({ sourceLabel: '신청접수' }))).toBe('신청접수');
+    expect(getScheduleEventName(createEvent({ sourceLabel: null }))).toBe('접수');
+    expect(getScheduleEventName(createEvent({ sourceLabel: '  ' }))).toBe('접수');
+    expect(getScheduleEventName(createEvent({ event: 'OTHER', sourceLabel: null }))).toBe(
+      '기타 일정',
+    );
+  });
+
+  test('모집 구분이 있으면 앞에 붙인다', () => {
+    expect(
+      getScheduleEventName(
+        createEvent({ sourceLabel: '신청접수', recruitGroup: { id: 'RG-2', name: '재공급' } }),
+      ),
+    ).toBe('재공급 · 신청접수');
   });
 });

@@ -409,6 +409,16 @@ export interface ScheduleEvent {
   timeQualifier: 'AFTER' | 'BEFORE' | null;
   sourceText: string | null;
   condition: string | null;
+  /** 이 일정이 해당하는 대상(-617). 모두에게 같은 일정이면 빈 목록이고, 이전 서버 응답에는 없다 */
+  appliesIf?: ScheduleAppliesIf[];
+}
+
+/** 일정이 해당하는 대상 하나(A16 `appliesIf`). 코드는 추출 그대로다 */
+export interface ScheduleAppliesIf {
+  /** `CHANNEL`(신청 방법)·`RANK`(순위)·`INCOME`(소득 구간) 등 */
+  key: string;
+  /** 둘 이상이면 그중 하나에 해당하는 사람의 일정이다. 예: RANK `['1', '2', '3']` */
+  values: string[];
 }
 
 /** A16 `GET /notices/{noticeId}/schedule?trackId=` 응답. trackId를 주면 공고 공통 일정과 그 신청 구분 일정만 온다. */

@@ -2633,7 +2633,11 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
       "end": { "date": "2026-10-28", "time": "17:00" },
       "timeQualifier": null,
       "sourceText": null,
-      "condition": null
+      "condition": null,
+      "appliesIf": [
+        { "key": "CHANNEL", "values": ["ONLINE"] },
+        { "key": "RANK", "values": ["1"] }
+      ]
     },
     {
       "event": "MOVE_IN",
@@ -2645,7 +2649,8 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
       "end": null,
       "timeQualifier": null,
       "sourceText": "추후 공지",
-      "condition": null
+      "condition": null,
+      "appliesIf": []
     }
   ]
 }
@@ -2653,8 +2658,8 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
-| `event` | `DB` | `notice_schedule.event` 코드(접수는 `APPLY`). FE가 코드로 이름을 붙이고, 모르는 코드면 `sourceLabel`. `APPLY` 외 코드는 예시 |
-| `sourceLabel` | `DB` | 원문 일정 표기 |
+| `event` | `DB` | `notice_schedule.event` 코드(접수는 `APPLY`). FE는 아이콘·진행 상태에 쓰고, `sourceLabel`이 비었을 때만 코드로 이름을 붙인다(-617). `APPLY` 외 코드는 예시 |
+| `sourceLabel` | `DB` | 원문 일정 표기. FE 「전체 일정」은 이 값을 단계 이름으로 쓴다(「신청접수」·「인터넷/모바일신청 서류제출 대상자 발표」, -617) |
 | `trackId` | `DB` | `notice_schedule.apply_track_id`. `null`이면 공고 공통 |
 | `recruitGroup` | `DB` | 모집 구분(A15와 같은 모양) |
 | `dateStatus` | `DB` | `FIXED`·`TBD`·`INDIVIDUAL_NOTICE` |
@@ -2662,6 +2667,7 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
 | `timeQualifier` | `DB` | 「17:00 이후」 같은 단서. `AFTER`·`BEFORE`·`null` |
 | `sourceText` | `DB` | 원문 문구(「추후 공지」 등) |
 | `condition` | `DB` | `payload_json`의 적용 조건(예: 「서류제출 대상자로 선정된 경우에만 제출」) |
+| `appliesIf` | `DB/BE` | 이 일정이 해당하는 대상 `[{key, values}]`(-617). 추출 `applies_if_key`를 키마다 나눈 것이고 코드는 그대로다. `CHANNEL`(신청 방법 `ONLINE`·`ONLINE_PC`·`ONLINE_MOBILE`·`ONSITE`·`VISIT`), `RANK`(순위 `1`·`2`·`3`·`1_PRIORITY`·`1_GENERAL`), `INCOME`(소득 구간 `LE50`·`50TO70` 등). `values`가 둘 이상이면 그중 하나에 해당하는 사람의 일정이다. 모두에게 같으면 `[]`. 그 밖의 키·값은 FE가 표시하지 않는다 |
 
 접수 줄의 「오늘 17:00 마감」은 FE가 `asOf`로 만든다. 다른 이벤트에는 D-day를 붙이지 않는다.
 
@@ -2687,6 +2693,8 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
 - `sourceText`: `FIXED`가 아닌 일정에만 `notice_schedule.payload_json.source_text`를 넘긴다. 빈 문자열·`FIXED`면 `null`이다(-613). 추출은 달까지만 있는 일정(「2027. 2월 ~ 3월 예정」)을 `TBD`와 이 칸으로 낸다
 - `timeQualifier`·`condition`: BE가 읽기 전까지 `null`이다. 추출 일정에 칸을 더했다(-411). `notice_schedule.payload_json`의 `time_qualifier`(`AFTER`·`BEFORE`)·`source_text`·`condition`이고, 원문에 없거나 -411 이전 차수인 행에는 키가 없거나 `null`이다
 - `recruitGroup`: A15와 같은 규칙(모집 구분이 하나면 `null`)
+- `appliesIf`: `payload_json.applies_if_key`(예: `CHANNEL=ONLINE,RANK=1`)를 쉼표로 자르고, `=`가 없는 조각은 앞 키의 값으로 붙인다(`INCOME=50TO70,RANK=1,2,3` → `INCOME [50TO70]`, `RANK [1,2,3]`). `ALL`·빈 값이면 `[]`(-617)
+- FE 「전체 일정」(-617): `CHANNEL` 무리(인터넷·현장·방문)가 둘 이상이면 신청 방법 탭으로 나누고, `RANK`·`INCOME`은 일정 이름 옆 배지로 붙인다
 
 ---
 

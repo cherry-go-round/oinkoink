@@ -1,6 +1,7 @@
 import { Image, type ImageSource } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { Badge } from '@/components/Badge';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -10,9 +11,9 @@ import {
   getScheduleDateText,
   getScheduleDeadlineText,
   getScheduleEventName,
-  getScheduleSourceNote,
   getScheduleStepState,
   isScheduleEventCode,
+  listScheduleConditionLabels,
   type ScheduleStepState,
 } from '../../labels';
 import type { ScheduleEvent, ScheduleEventCode } from '../../types';
@@ -41,10 +42,15 @@ const MARKER_COLORS: Record<ScheduleStepState, { background: string; icon: strin
 interface ScheduleTimelineProps {
   events: ScheduleEvent[];
   today: DateKey;
+  /** 위에 신청 방법 탭이 있으면 true. 탭이 무리를 보여 주므로 무리 이름 배지는 뺀다(-617) */
+  hasChannelTabs?: boolean;
 }
 
-/** 전체 일정 세로 타임라인(Figma `385:278`). 공고에 적힌 순서 그대로 단계를 그린다. */
-export function ScheduleTimeline({ events, today }: ScheduleTimelineProps) {
+/**
+ * 전체 일정 세로 타임라인(Figma `385:278`). 공고에 적힌 순서 그대로 단계를 그린다.
+ * 단계 이름은 공고 원문 표기다. 신청 방법·순위·소득 구간으로 갈린 일정은 이름 옆에 배지를 붙인다(-617).
+ */
+export function ScheduleTimeline({ events, today, hasChannelTabs = false }: ScheduleTimelineProps) {
   return (
     <View>
       {events.map((event, index) => {
@@ -52,8 +58,8 @@ export function ScheduleTimeline({ events, today }: ScheduleTimelineProps) {
         const markerColors = MARKER_COLORS[state];
         const isLast = index === events.length - 1;
         const deadlineText = getScheduleDeadlineText(event, today);
-        const sourceNote = getScheduleSourceNote(event);
         const icon = STEP_ICONS[isScheduleEventCode(event.event) ? event.event : 'OTHER'];
+        const conditionLabels = listScheduleConditionLabels(event, hasChannelTabs);
 
         return (
           <View key={`${event.event}-${index}`} style={styles.step}>
@@ -67,7 +73,12 @@ export function ScheduleTimeline({ events, today }: ScheduleTimelineProps) {
             </View>
             <View style={[styles.content, !isLast && styles.contentGap]}>
               <View style={styles.titleRow}>
-                <Text style={styles.label}>{getScheduleEventName(event)}</Text>
+                <View style={styles.nameRow}>
+                  <Text style={styles.label}>{getScheduleEventName(event)}</Text>
+                  {conditionLabels.map((label) => (
+                    <Badge key={label} label={label} tone="neutral" />
+                  ))}
+                </View>
                 {state === 'current' ? (
                   <View style={styles.currentBadge}>
                     <Text style={styles.currentBadgeLabel}>진행 중</Text>
@@ -76,9 +87,6 @@ export function ScheduleTimeline({ events, today }: ScheduleTimelineProps) {
               </View>
               <Text style={styles.dateText}>{getScheduleDateText(event)}</Text>
               {deadlineText ? <Text style={styles.noteText}>{deadlineText}</Text> : null}
-              {sourceNote ? (
-                <Text style={styles.noteText}>{`원문 표기: ${sourceNote}`}</Text>
-              ) : null}
               {event.condition ? <Text style={styles.noteText}>{event.condition}</Text> : null}
             </View>
           </View>
@@ -130,6 +138,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing[8],
+  },
+  nameRow: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing[4],
   },
   label: {
     ...textStyles.body14Bold,
