@@ -6,7 +6,7 @@
 | 위치 | 책임 |
 | --- | --- |
 | `presentation` | A11 목록·A13 건수의 HTTP 계약, JWT 회원 식별, 입력 검증과 공통 응답 |
-| `application` | 목록 조립, -280 다건 판정 연결, 필터·페이지 순서, 홈에서 재사용할 지역 필터 계약 |
+| `application` | 목록 조립, 다건 판정 연결(판정 모듈이 구현하는 `NoticeJudgmentPort`, -280), 필터·페이지 순서, 홈에서 재사용할 지역 필터 계약 |
 | `domain` | 지역 선택·모집 상태·순위별 접수 기간 계산 |
 | `infrastructure` | 다중 관계별 집계 SQL과 목록 전용 조회 DTO. 원본·파생 데이터 모두 조회만 수행 |
 
@@ -36,7 +36,7 @@
 | `application/NoticeActionQueryRepository`·`infrastructure/JdbcNoticeActionQueryRepository` | 준비 모듈의 다음 할 일(B17, -243)용 공고 행동(`procedure_guidance`) 읽기. 기재 순서, 신청 구분·기한 일정의 외부 id, `payload_json`의 검증 결과 |
 
 - A14의 접수 정보·제목·호수·취소·정정은 목록과 어긋나지 않게 `NoticeListQueryRepository.findNotice`·`NoticeListService.findCard`·`NoticePageAssembler.receipt`(-353 계산)를 쓴다
-- A17 `appliesToMe`는 판정 모듈 공개 계약 `RentApplicabilityService`가 현재 버전 판정 기록의 `applies`를 읽어 준다
+- A17 `appliesToMe`는 공고 모듈 계약 `RentApplicabilityPort`로 받는다. 판정 모듈의 `RentApplicabilityService`가 구현하며 현재 버전 판정 기록의 `applies`를 읽는다
 - 판정 규칙(rule·selection_method·household_scope)과 판정용 기준표는 읽지 않는다. 화면용 기준표(지원 한도·본인 부담·임대료 금리)만
 - 테스트 데이터: `src/test/resources/notice/sample-notices.sql`(샘플 추출 JSON 3건의 실제 적재 결과). `ai/tests/fixtures/extraction_samples/export_backend_fixture.py`로 다시 만든다
 - A5 선정 방식(-357)은 같은 `NoticeDetailApi`·`NoticeDetailController` 아래 `NoticeSelectionService`가 조립한다. 차수 보조 객체 `selection_method`와 순위를 주는 규칙(`ASSIGN_RANK`)의 표시 칸만 읽는다(조건식은 읽지 않음)
@@ -59,16 +59,20 @@
 GET /api/me/home/notice-counts는 로그인 후 지역 코드를 반복 쿼리로 받아 접수 전·접수 중·마감 건수를 반환한다. 각 건수는 A11과 같은 노출·접수 상태·지역 규칙을 적용한다.
 NoticeListService의 후보·지역·접수 상태 규칙을 재사용하며 판정을 호출하지 않는다. 지역 생략은 전국이고 A21·A22는 후속이다.
 
-## 신청 기록용 공고 검색(B8 -406)
+## 공고 일정(A21)
 
-`ApplicationNoticeSearchApi`·`ApplicationNoticeSearchController` → `ApplicationNoticeSearchService`. `GET /api/me/housing-applications/notice-search`는 07-3 ①에서 예전에 신청한 공고를 찾는다.
+`HomeScheduleApi`·`HomeScheduleController` → `NoticeScheduleService`. 기간(31일 미만)과 지역으로 공고 일정을 날짜별로 내린다. 회원이 신청 중인 공고는 모든 일정, 그 밖의 공고는 지역이 맞고 취소·마감이 아닐 때 접수 일정만 낸다. 신청 중인 공고 ID는 이 모듈의 계약 `ActiveApplicationNoticeQueryRepository`로 받고 housingapplication이 구현한다.
+
+## 신청 기록용 공고 검색(B8 -406)의 검색 SQL
+
+B8 기능(`ApplicationNoticeSearchService`와 HTTP 계약)은 housingapplication에 있다(ADR 0017). 이 모듈에는 검색 계약과 SQL만 있다.
 
 | 위치 | 책임 |
 | --- | --- |
 | `application/ApplicationNoticeSearchQueryRepository`·`infrastructure/JdbcApplicationNoticeSearchQueryRepository` | 전용 검색 계약과 SQL. A11과 달리 마감·취소 공고도 기간 제한 없이 읽고, 공고일 최신순(모르면 맨 뒤, 같으면 내부 id 역순)으로 SQL에서 페이지를 자른다. 검색 대상은 모든 공고 버전 제목·공급기관 코드와 정식 이름(LH·SH·GH 고정 대응)·현재 버전 지역명 |
-| `application/ApplicationNoticeSearchService` | 「[정정공고]」 접두어 제거, 지역 요약(`NoticePageAssembler.summarizeRegions`, A11과 같은 식), 기록 수 결합 |
+| `application/NoticePageAssembler.summarizeRegions` | A11 카드와 B8이 같이 쓰는 지역 요약 |
 
-`recordedCount`는 housingapplication 공개 계약 `NoticeRecordCountQueryRepository`로 센다. notice SQL은 신청 기록 테이블을 읽지 않는다.
+notice SQL은 신청 기록 테이블을 읽지 않는다.
 
 ## 공고 수집 배치 호출(-390)
 

@@ -2219,7 +2219,7 @@ GET /notices
 
 로그인 필요(앱 진입 자체가 로그인을 요구한다). 카드의 판정 배지는 토큰의 회원으로 판정한다.
 
-판정 배지는 -280 다건 조회(`NoticeJudgmentService.findNoticeJudgmentSummaries`)를 쓴다. 목록은 이전 판정 결과를 보이지 않는다(-249). BE 티켓은 S15P31A303-353.
+판정 배지는 -280 다건 조회(공고 모듈 계약 `NoticeJudgmentPort`, 판정 모듈의 `NoticeJudgmentService.findJudgments`가 구현)를 쓴다. 목록은 이전 판정 결과를 보이지 않는다(-249). BE 티켓은 S15P31A303-353.
 
 ### Request — Query
 
