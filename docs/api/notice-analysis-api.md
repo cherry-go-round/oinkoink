@@ -125,7 +125,7 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - B2~B13 본문을 develop 구현에 맞췄다. 계약 의미는 바꾸지 않았다. 「B2~B13 구현 전 맞출 것」 표는 모두 정해 지웠다
 - 오류 코드 이름을 적었다: 쿼리·경로의 모르는 값은 `TYPE_MISMATCH`(B2·B5·B6), 본문의 모르는 값·JSON 오류는 `MALFORMED_REQUEST`(B4·B10~B13). B8 오류 표, B12 `404 NOTICE_NOT_FOUND`를 더했다
 - 검사 한도를 적었다: B8 `q`·`page`·`size`, B9·B10 `noticeId` 형식, B11·B13 `name` 200자·`url` 2048자
-- `statusFlow`가 `null`인 기록(직접 입력·절차 미상)의 선택지는 「위 상태 전부」로 둔다. 지금 B4는 이런 기록을 `STANDARD`로 검사해 `HOUSING_SELECTED`가 400이다. BE를 명세에 맞춰 고친다(11/09). B10·B11은 상태를 절차와 대조하지 않는다
+- `statusFlow`가 `null`인 기록(직접 입력·절차 미상)의 선택지는 「위 상태 전부」로 둔다. B4가 이런 기록을 `STANDARD`로 검사해 `HOUSING_SELECTED`가 400이던 것을, 절차가 없으면 진행 상태를 모두 받게 고쳤다(11/09). B10·B11은 상태를 절차와 대조하지 않는다
 - B10 응답 예시에 `basis`를 더했다. B10 「입력 버전도 올리지 않는다」를 「저장 뒤 BE 처리」(종료 기록만 +1)에 맞췄다
 - 「신청 관리 FE 고정 항목」의 계약 완료 판별을 `completed && status == CONTRACTED`로 고쳤다. 응답에는 `CONTRACT_COMPLETED`가 없다(B4 요청에만 있다)
 - B10·B11 Endpoint의 `/api`를 빼 다른 API 표기와 맞췄다
