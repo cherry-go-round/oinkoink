@@ -2,6 +2,7 @@ package com.oinkoink.domain.notice.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -14,11 +15,12 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.JudgmentVersion;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.PointsRule;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
- * 가점 증빙 서류 이름 읽기(-275)를 샘플 추출 JSON의 실제 적재 결과로 본다.
+ * 가점 증빙 서류 이름 읽기(-275)와 판정에 쓰는 버전 값 읽기를 샘플 추출 JSON의 실제 적재 결과로 본다.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -53,5 +55,34 @@ class JdbcNoticeTrackQueryRepositoryTest {
             .containsExactly(new PointsRule("R-M08-11", "1순위 경합 신청자", 3, null));
         assertThat(trackQuery.findPointsRules(jeju, 1, List.of("R-M08-11"))).isEmpty();
         assertThat(trackQuery.findPointsRules(jeju, 0, List.of())).isEmpty();
+    }
+
+    /** 판정 개방은 공급 유형 매핑 값이고, 매핑이 없는 공고는 닫힌 것으로 본다(-236) */
+    @Test
+    void judgmentVersionsReadMappingAndKeepRequestOrder() {
+        OffsetDateTime openedAt = OffsetDateTime.parse("2026-10-26T09:00:00+09:00");
+        jdbcClient.sql("""
+                update housing.supply_type_mapping set judgment_enabled = true, judgment_enabled_at = :openedAt
+                where supply_type_mapping_id =
+                    (select supply_type_mapping_id from housing.notice where notice_id = 900001)
+                """)
+            .param("openedAt", openedAt)
+            .update();
+        jdbcClient.sql("update housing.notice set supply_type_mapping_id = null where notice_id = 900002").update();
+
+        JudgmentVersion jeju = trackQuery.findJudgmentVersion("NV-M08-1").orElseThrow();
+        assertThat(jeju.noticeId()).isEqualTo(900001L);
+        assertThat(jeju.sourceNoticeVersionId()).isEqualTo("NV-M08-1");
+        assertThat(jeju.judgmentEnabled()).isTrue();
+        assertThat(jeju.judgmentEnabledAt()).isNotNull().isAtSameInstantAs(openedAt);
+        assertThat(trackQuery.findJudgmentVersion("NV-NONE-1")).isEmpty();
+
+        List<JudgmentVersion> versions = trackQuery.findJudgmentVersions(
+            List.of("NV-SH428-1", "NV-NONE-1", "NV-M08-1", "NV-SH428-1"));
+        assertThat(versions).extracting(JudgmentVersion::sourceNoticeVersionId)
+            .containsExactly("NV-SH428-1", "NV-M08-1");
+        assertThat(versions.getFirst().judgmentEnabled()).isFalse();
+        assertThat(versions.getFirst().judgmentEnabledAt()).isNull();
+        assertThat(trackQuery.findJudgmentVersions(List.of())).isEmpty();
     }
 }

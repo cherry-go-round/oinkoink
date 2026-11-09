@@ -16,10 +16,9 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResp
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper.RecordTarget;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator.ReuseKeySource;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.JudgmentVersion;
 
 /**
  * 판정 기록 재사용·저장(-236)과 이전 기준 결과 찾기. A1·A2({@link NoticeAssessmentService})가 쓴다.
@@ -47,7 +46,7 @@ final class AssessmentRecordReuse {
      * 키가 같아도 원래 비교 칸을 다시 확인하고(키는 유일키가 아님), 판정을 다시 연 시각 이후 기록만,
      * 신청일 기준 기록은 오늘(서울) 판정한 것만 쓴다.
      */
-    Optional<AssessmentRecord> findReusable(JudgmentMember member, JudgmentNoticeVersion notice,
+    Optional<AssessmentRecord> findReusable(JudgmentMember member, JudgmentVersion notice,
         JudgmentDetailRequest request) {
         if (notice.ruleRevision() == null) {
             return Optional.empty();
@@ -100,7 +99,7 @@ final class AssessmentRecordReuse {
      * 내 정보를 바꾼 뒤에는 예전 정보로 낸 결과를 이전 기준 결과로 보이지 않는다.
      * 재사용과 같이 판정을 다시 연 시각 이전 기록은 쓰지 않는다.
      */
-    Optional<AssessmentRecord> findPrevious(JudgmentMember member, JudgmentNoticeVersion notice) {
+    Optional<AssessmentRecord> findPrevious(JudgmentMember member, JudgmentVersion notice) {
         return recordRepository
             .findFirstByMemberIdAndNoticeIdAndInputVersionOrderByAssessedAtDescAssessmentRecordIdDesc(
                 member.memberId(), notice.noticeId(), member.inputVersion())

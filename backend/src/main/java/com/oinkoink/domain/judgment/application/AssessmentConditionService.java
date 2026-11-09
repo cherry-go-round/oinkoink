@@ -11,7 +11,7 @@ import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse.Basis;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.BaseDate;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Judged;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
+import com.oinkoink.domain.member.application.MemberProfileQueryService;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeVersionDates;
 
@@ -23,14 +23,14 @@ public class AssessmentConditionService {
 
     private final AssessmentRecordLookup recordLookup;
     private final NoticeTrackQueryRepository noticeTrackQuery;
-    private final JudgmentTargetReader targetReader;
+    private final MemberProfileQueryService memberProfiles;
     private final QuestionResolverFactory questionResolverFactory;
 
     public AssessmentConditionService(AssessmentRecordLookup recordLookup, NoticeTrackQueryRepository noticeTrackQuery,
-        JudgmentTargetReader targetReader, QuestionResolverFactory questionResolverFactory) {
+        MemberProfileQueryService memberProfiles, QuestionResolverFactory questionResolverFactory) {
         this.recordLookup = recordLookup;
         this.noticeTrackQuery = noticeTrackQuery;
-        this.targetReader = targetReader;
+        this.memberProfiles = memberProfiles;
         this.questionResolverFactory = questionResolverFactory;
     }
 
@@ -61,7 +61,7 @@ public class AssessmentConditionService {
             dates.map(NoticeVersionDates::corrected).orElse(false),
             baseDates.stream().map(date -> new Comparison.BaseDate(date.kind(), date.date())).toList(),
             judged != null && judged.usesApplyDate(),
-            targetReader.findProfileUpdatedAt(memberId).orElse(null),
+            memberProfiles.findProfileUpdatedAt(memberId).orElse(null),
             dates.filter(version -> !version.current()).map(NoticeVersionDates::currentNoticeDate).orElse(null));
     }
 }

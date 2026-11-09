@@ -40,9 +40,9 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Judged;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
+import com.oinkoink.domain.member.application.MemberProfileQueryService;
 import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Judgment;
 import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Status;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
@@ -84,7 +84,10 @@ class NoticeJudgmentRecordTest {
     private QuestionResolverFactory questionResolverFactory;
 
     @Autowired
-    private JudgmentTargetReader targetReader;
+    private MemberProfileQueryService memberProfiles;
+
+    @Autowired
+    private MyTrackQueryRepository myTrackQuery;
 
     @Autowired
     private NoticeAnswerRepository noticeAnswerRepository;
@@ -272,8 +275,8 @@ class NoticeJudgmentRecordTest {
         BatchItem item = new BatchItem(V1, expected.status(), expected.judged(), expected.notice(), List.of());
         when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.Success<>(item)));
         NoticeJudgmentService judgmentService = new NoticeJudgmentService(profileReader,
-            new JudgmentRequestFactory(TestClocks.fixedAt(OCT_26)), judgmentClient, targetReader,
-            noticeAnswerRepository);
+            new JudgmentRequestFactory(TestClocks.fixedAt(OCT_26)), judgmentClient, noticeTrackQuery,
+            memberProfiles, myTrackQuery, noticeAnswerRepository);
 
         List<Judgment> judgments = judgmentService.findJudgments(minsu, List.of("NV-NONE-1", V1));
         setJudgmentEnabled(false, OCT_26_EVENING);
@@ -297,8 +300,8 @@ class NoticeJudgmentRecordTest {
     private NoticeAssessmentService serviceAt(Instant instant) {
         Clock clock = TestClocks.fixedAt(instant);
         return new NoticeAssessmentService(noticeTrackQuery, profileReader, new JudgmentRequestFactory(clock),
-            judgmentClient, targetReader, recordRepository, new AssessmentRecordMapper(), new ReuseKeyCalculator(),
-            noticeAnswerRepository, questionResolverFactory, clock, "0.1.0");
+            judgmentClient, memberProfiles, myTrackQuery, recordRepository, new AssessmentRecordMapper(),
+            new ReuseKeyCalculator(), noticeAnswerRepository, questionResolverFactory, clock, "0.1.0");
     }
 
     /** 공고의 현재 버전을 바꾼다. 정정공고가 반영되면 현재 버전이 새 버전으로 바뀐다 */

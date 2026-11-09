@@ -41,10 +41,10 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.JudgmentDetailResp
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeAskField;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.infrastructure.persistence.AssessmentRecordRepository;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
 import com.oinkoink.domain.member.application.HouseholdMemberService;
+import com.oinkoink.domain.member.application.MemberProfileQueryService;
 import com.oinkoink.domain.member.application.ProfileAnswerWriter;
 import com.oinkoink.domain.member.application.QuestionAnswerConverter;
 import com.oinkoink.domain.member.application.exception.InvalidQuestionAnswerException;
@@ -77,7 +77,9 @@ class AdditionalQuestionServiceTest {
     @Autowired
     private NoticeTrackQueryRepository noticeTrackQuery;
     @Autowired
-    private JudgmentTargetReader targetReader;
+    private MemberProfileQueryService memberProfiles;
+    @Autowired
+    private MyTrackQueryRepository myTrackQuery;
     @Autowired
     private MemberProfileSnapshotService profileReader;
     @Autowired
@@ -107,7 +109,7 @@ class AdditionalQuestionServiceTest {
         judgmentClient = mock(JudgmentClient.class);
         Clock clock = TestClocks.fixedAt(OCT_26);
         assessmentService = new NoticeAssessmentService(noticeTrackQuery, profileReader,
-            new JudgmentRequestFactory(clock), judgmentClient, targetReader, recordRepository,
+            new JudgmentRequestFactory(clock), judgmentClient, memberProfiles, myTrackQuery, recordRepository,
             new AssessmentRecordMapper(), new ReuseKeyCalculator(), noticeAnswerRepository, questionResolverFactory,
             clock, "0.1.0");
         service = new AdditionalQuestionService(assessmentService, questionResolverFactory, questionCatalog,

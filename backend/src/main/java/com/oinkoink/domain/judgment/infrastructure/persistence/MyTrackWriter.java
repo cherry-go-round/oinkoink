@@ -5,7 +5,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * 공고별 응답({@code notice_specific_response}, 회원·공고당 한 행)의 내 신청 구분 칸을 쓴다(A6 -358).
- * 읽는 쪽은 {@link JudgmentTargetReader#findMyTrackId}다.
+ * 읽는 쪽은 {@link JdbcMyTrackQueryRepository}다.
  */
 @Repository
 public class MyTrackWriter {

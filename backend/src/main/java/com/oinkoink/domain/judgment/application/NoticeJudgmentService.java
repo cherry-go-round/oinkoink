@@ -23,11 +23,11 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeContext;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.NoticeResult;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.ScopeUnit;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.TrackSummary;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentMember;
-import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
+import com.oinkoink.domain.member.application.MemberProfileQueryService;
 import com.oinkoink.domain.notice.application.NoticeJudgmentPort;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.JudgmentVersion;
 
 /**
  * 공고 목록(A11·A13)용 공고 여러 건의 대표 판정 결과(-280). 공고 모듈의 계약 {@link NoticeJudgmentPort}를 구현한다.
@@ -42,16 +42,21 @@ public class NoticeJudgmentService implements NoticeJudgmentPort {
     private final MemberProfileSnapshotService profileSnapshots;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
-    private final JudgmentTargetReader targetReader;
+    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final MemberProfileQueryService memberProfiles;
+    private final MyTrackQueryRepository myTrackQuery;
     private final NoticeAnswerRepository noticeAnswerRepository;
 
     public NoticeJudgmentService(MemberProfileSnapshotService profileSnapshots, JudgmentRequestFactory requestFactory,
-        JudgmentClient judgmentClient, JudgmentTargetReader targetReader,
+        JudgmentClient judgmentClient, NoticeTrackQueryRepository noticeTrackQuery,
+        MemberProfileQueryService memberProfiles, MyTrackQueryRepository myTrackQuery,
         NoticeAnswerRepository noticeAnswerRepository) {
         this.profileSnapshots = profileSnapshots;
         this.requestFactory = requestFactory;
         this.judgmentClient = judgmentClient;
-        this.targetReader = targetReader;
+        this.noticeTrackQuery = noticeTrackQuery;
+        this.memberProfiles = memberProfiles;
+        this.myTrackQuery = myTrackQuery;
         this.noticeAnswerRepository = noticeAnswerRepository;
     }
 
@@ -66,8 +71,9 @@ public class NoticeJudgmentService implements NoticeJudgmentPort {
      */
     @Override
     public List<Judgment> findJudgments(long memberId, List<String> noticeVersionIds) {
-        List<JudgmentNoticeVersion> notices = targetReader.findNoticeVersions(noticeVersionIds);
-        Optional<JudgmentMember> member = targetReader.findMemberById(memberId);
+        List<JudgmentVersion> notices = noticeTrackQuery.findJudgmentVersions(noticeVersionIds);
+        Optional<JudgmentMember> member = memberProfiles.findInputVersion(memberId)
+            .map(inputVersion -> new JudgmentMember(memberId, inputVersion));
         Optional<ProfileSnapshot> profile = member.flatMap(found -> profileSnapshots.findSnapshot(found.memberId()));
         if (member.isEmpty() || profile.isEmpty()) {
             return notices.stream()
@@ -75,11 +81,11 @@ public class NoticeJudgmentService implements NoticeJudgmentPort {
                 .toList();
         }
 
-        List<JudgmentNoticeVersion> enabled = notices.stream().filter(JudgmentNoticeVersion::judgmentEnabled).toList();
+        List<JudgmentVersion> enabled = notices.stream().filter(JudgmentVersion::judgmentEnabled).toList();
         Map<String, Judgment> judged = new HashMap<>();
         if (!enabled.isEmpty()) {
-            Map<Long, String> myTrackIds = targetReader.findMyTrackIds(member.get().memberId(),
-                enabled.stream().map(JudgmentNoticeVersion::noticeId).distinct().toList());
+            Map<Long, String> myTrackIds = myTrackQuery.findMyTrackIds(member.get().memberId(),
+                enabled.stream().map(JudgmentVersion::noticeId).distinct().toList());
             Set<String> personIds = listPersonIds(profile.get());
             List<NoticeContext> items = enabled.stream()
                 .map(notice -> requestFactory.createNoticeContext(notice.sourceNoticeVersionId(),

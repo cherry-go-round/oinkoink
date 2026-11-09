@@ -1,5 +1,6 @@
 package com.oinkoink.domain.member.application;
 
+import java.time.OffsetDateTime;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 import com.oinkoink.domain.member.domain.profile.ProfileSection;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository.ProfileHeader;
+import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository.ProfileStatus;
 import com.oinkoink.domain.member.infrastructure.persistence.MemberProfileRepository.StoredSection;
 
 /**
@@ -51,6 +53,22 @@ public class MemberProfileQueryService {
             header.get().historyAwareness(),
             Collections.unmodifiableMap(answers),
             profileRepository.findHouseholdPersons(memberId)));
+    }
+
+    /**
+     * 회원 입력 버전. 판정 기록 재사용 키에 들어간다. 회원이 없으면 빈 결과다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Long> findInputVersion(long memberId) {
+        return profileRepository.findProfileHeader(memberId).map(ProfileHeader::inputVersion);
+    }
+
+    /**
+     * 회원 프로필을 마지막으로 고친 시각(-251 A3 {@code basis.profileUpdatedAt}). 회원이 없으면 빈 결과다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<OffsetDateTime> findProfileUpdatedAt(long memberId) {
+        return profileRepository.findStatus(memberId).map(ProfileStatus::updatedAt);
     }
 
     /**
