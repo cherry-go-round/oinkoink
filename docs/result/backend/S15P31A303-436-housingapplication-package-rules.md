@@ -129,7 +129,7 @@ housingapplication/
 | 풀리지 않는 주석 링크, 쓰지 않는 import, 120자를 넘는 줄 검색 | 0건 |
 
 - 생략·실행 불가 항목과 이유: 없음.
-- 최신 기준 브랜치 반영 여부: **아직 반영하지 않았다.** `origin/develop`은 6c0aa0ab 그대로이고 이 브랜치와 차이가 없다. 미커밋 변경이 있어 rebase하지 않았다. 커밋 뒤에 다시 확인하고, develop이 움직였으면 rebase한 뒤 `backend/` 내용이 달라졌을 때 빌드를 다시 실행한다.
+- 최신 기준 브랜치 반영 여부: **반영했다.** 커밋 네 개를 만든 뒤 `git fetch`로 확인하니 `origin/develop`이 6c0aa0ab 그대로여서 rebase할 것이 없다. 기준이 같아 위 검사를 다시 실행하지 않았다.
 
 ## 5. 남은 것·위험
 
@@ -139,4 +139,4 @@ housingapplication/
   - `*Query`·`*Reader` 이름을 막는 검사는 없다. 새로 그런 이름이 들어와도 테스트가 잡지 못한다.
   - `Card` 이름은 `ApplicationCardParts`, `notice`의 `NoticeCardResponse`·`NoticeListResponse.Card`에 남아 있다. 후속으로 둔다.
   - 과거 계획서·결과 문서에는 옛 이름이 그대로 있다. 기록이라 고치지 않았다.
-- 전달 상태: 커밋하지 않았다. 커밋·push·MR 모두 승인이 필요하다.
+- 전달 상태: 커밋 네 개를 만들었다. push와 MR은 하지 않았고 승인이 필요하다. 머지는 사람이 한다.
