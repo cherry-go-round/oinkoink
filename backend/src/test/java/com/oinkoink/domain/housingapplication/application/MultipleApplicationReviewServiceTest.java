@@ -17,6 +17,7 @@ import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
+import com.oinkoink.domain.housingapplication.domain.ReserveReplacementRule;
 import com.oinkoink.support.TestClocks;
 
 class MultipleApplicationReviewServiceTest {
@@ -67,6 +68,40 @@ class MultipleApplicationReviewServiceTest {
         assertThat(service.findForRecords(7, Set.of(10L))).singleElement()
             .satisfies(result -> assertThat(result.productKeys()).containsExactly("newlywed"));
         assertThat(service.findForNotice(7, Set.of(10L), "unknown")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("카드 조회는 예비 지위 교체 안내를 합치고 공고 상세 조회는 합치지 않는다")
+    void cardReviewAddsReserveReplacementButNoticeReviewDoesNot() {
+        var query = mock(MultipleApplicationReviewQueryRepository.class);
+        var older = reserveContext(10, "N-A", LocalDate.of(2026, 3, 1), true);
+        var newer = reserveContext(11, "N-B", LocalDate.of(2026, 4, 1), false);
+        when(query.findRecords(7, Set.of(10L, 11L))).thenReturn(List.of(older, newer));
+        when(query.findProductKey("N-C")).thenReturn(Optional.of("LH:NATIONAL"));
+        var service = new MultipleApplicationReviewService(query, TestClocks.DEFAULT);
+
+        assertThat(service.findForRecords(7, Set.of(10L, 11L))).singleElement().satisfies(result -> {
+            assertThat(result.applicationId()).isEqualTo(10);
+            assertThat(result.restrictionId()).isEqualTo("DR-N-A");
+            assertThat(result.sourceVersionId()).isEqualTo("NV-N-A");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_MAY_BE_REPLACED);
+            assertThat(result.guidance().counterpartNoticeId()).isEqualTo("N-B");
+        });
+        assertThat(service.findForNotice(7, Set.of(10L, 11L), "N-C")).isEmpty();
+    }
+
+    private static MultipleApplicationReviewQueryRepository.Context reserveContext(long id, String noticeId,
+        LocalDate noticeDate, boolean withReplacedClause) {
+        var record = new MultipleApplicationRule.Record(noticeId, "공고 " + noticeId, "LH:NATIONAL",
+            ApplicationStatus.RESERVE, false, null, false);
+        var restrictions = withReplacedClause
+            ? List.of(new MultipleApplicationReviewQueryRepository.SourceRestriction("DR-" + noticeId,
+                new MultipleApplicationRule.Restriction(Set.of("RESERVE_REPLACED"), List.of(), true, false, null,
+                    null, List.of("clause-" + noticeId))))
+            : List.<MultipleApplicationReviewQueryRepository.SourceRestriction>of();
+        var facts = new ReserveReplacementRule.Facts("NATIONAL", noticeDate, true, null, null);
+        return new MultipleApplicationReviewQueryRepository.Context(id, "NV-" + noticeId, 0, record,
+            Procedure.UNKNOWN, restrictions, facts);
     }
 
     @Test

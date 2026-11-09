@@ -99,6 +99,46 @@ class JdbcMultipleApplicationReviewQueryRepositoryTest {
     }
 
     @Test
+    @DisplayName("예비 지위 교체 짝짓기에 쓰는 법정 유형·공고일·접수 시작일·발표일을 읽는다")
+    void readsReserveReplacementFacts() {
+        jdbc.update("""
+            update housing.notice_version set notice_date='2026-03-01', notice_date_certainty='CONFIRMED'
+            where notice_version_id=900001
+            """);
+        jdbc.update("""
+            insert into housing.notice_revision
+                (notice_version_id,rule_revision,processing_status,extracted_at,supporting_objects_json)
+            values(900001,2,'COMPLETE',now(),'{}')
+            """);
+        jdbc.update("""
+            insert into housing.notice_schedule
+                (notice_version_id,rule_revision,natural_key,event,date_status,date_value,end_date_value,
+                 payload_json,source_schedule_item_id)
+            values (900001,2,'apply','APPLY','FIXED','2026-03-10','2026-03-12','{}','S-apply')
+            """);
+        jdbc.update("""
+            insert into housing.notice_schedule
+                (notice_version_id,rule_revision,natural_key,event,date_status,date_value,payload_json,
+                 source_schedule_item_id)
+            values (900001,2,'winner','WINNER_ANNOUNCE','FIXED','2026-04-01','{}','S-winner')
+            """);
+        jdbc.execute("select housing.activate_notice_revision(900001,2)");
+
+        assertThat(query.findRecords(990001, Set.of(990101L))).singleElement().satisfies(context -> {
+            var facts = context.facts();
+            assertThat(facts.legalType()).isEqualTo(jdbc.queryForObject("""
+                select m.legal_type from housing.notice n
+                join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
+                where n.service_notice_id='N-M08'
+                """, String.class));
+            assertThat(facts.noticeDate()).isEqualTo(LocalDate.of(2026, 3, 1));
+            assertThat(facts.noticeDateConfirmed()).isTrue();
+            assertThat(facts.applyStart()).isEqualTo(LocalDate.of(2026, 3, 10));
+            assertThat(facts.winnerAnnounce()).isEqualTo(LocalDate.of(2026, 4, 1));
+        });
+    }
+
+    @Test
     @DisplayName("심사 제출 기록을 지우면 신청 단계 제출 기록이 남아도 심사 제출로 보지 않는다")
     void deletingReviewSubmissionDoesNotTreatApplySubmissionAsReviewFact() {
         jdbc.update("delete from housing.document_submission_fact "

@@ -71,6 +71,24 @@ class MultipleApplicationNoticeControllerTest {
     }
 
     @Test
+    @DisplayName("예비 지위 교체 안내는 상대 공고 필드를 내리고 다른 안내는 null로 내린다")
+    void returnsCounterpartOnlyForReserveReplacement() throws Exception {
+        when(service.findActiveNotices(7L)).thenReturn(new MultipleApplicationNoticeResponse(2, List.of(
+            new Item("1024", "dup-m08", "RESERVE_REPLACED", Label.STATUS_CHECK, Wording.RESERVE_MAY_BE_REPLACED,
+                "N-M08", "김제 국민임대", ReleaseEvent.STATUS_END, null, false, List.of(), "N-SH428", "서울 국민임대"),
+            new Item("1025", "dup-jeju", "DOC_SUBMITTED", Label.FUTURE_IMPACT, Wording.WILL_RESTRICT,
+                "N-M08", "제주 청년매입", ReleaseEvent.ANNOUNCEMENT, null, false, List.of()))));
+
+        mvc.perform(get(URL))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items[0].wording").value("RESERVE_MAY_BE_REPLACED"))
+            .andExpect(jsonPath("$.data.items[0].restrictionCode").value("RESERVE_REPLACED"))
+            .andExpect(jsonPath("$.data.items[0].counterpartNoticeId").value("N-SH428"))
+            .andExpect(jsonPath("$.data.items[0].counterpartNoticeName").value("서울 국민임대"))
+            .andExpect(jsonPath("$.data.items[1].counterpartNoticeId").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     @DisplayName("안내가 없으면 200과 건수 0, 빈 목록이다")
     void noNoticesIsEmptyList() throws Exception {
         when(service.findActiveNotices(7L)).thenReturn(new MultipleApplicationNoticeResponse(0, List.of()));

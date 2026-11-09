@@ -198,6 +198,36 @@ class MultipleApplicationNoticeIntegrationTest {
     }
 
     @Test
+    @DisplayName("같은 법정 유형의 예비 두 건은 공고일이 빠른 카드에 안내하고 한쪽이 예비가 아니게 되면 꺼진다")
+    void reservePairIsGuidedOnEarlierNoticeAndClearsWhenNoLongerReserve() {
+        long sh = 990102;
+        jdbc.update("update housing.notice set supply_type_mapping_id="
+            + "(select supply_type_mapping_id from housing.notice where notice_id=900002) where notice_id=900001");
+        jdbc.update("update housing.housing_application_record set current_status='RESERVE' "
+            + "where housing_application_record_id in (?,?)", JEJU_RECORD, sh);
+        publish(JEJU, 2, "dx-jeju", List.of("RESERVE_REPLACED"), List.of(), ANNOUNCEMENT);
+
+        var items = service(at("2026-12-01T00:00:00Z")).findActiveNotices(OWNER).items();
+
+        assertThat(items).singleElement().satisfies(item -> {
+            assertThat(item.applicationId()).isEqualTo(Long.toString(sh));
+            assertThat(item.restrictionCode()).isEqualTo("RESERVE_REPLACED");
+            assertThat(item.label()).isEqualTo(Label.STATUS_CHECK);
+            assertThat(item.wording()).isEqualTo(Wording.RESERVE_MAY_BE_REPLACED);
+            assertThat(item.sourceNoticeId()).isEqualTo("N-M08");
+            assertThat(item.restrictionId()).isEqualTo("dx-jeju");
+            assertThat(item.counterpartNoticeId()).isEqualTo("N-M08");
+            assertThat(item.counterpartNoticeName()).isNotBlank();
+        });
+        assertThat(wiredNotices.findNotices(OWNER, Set.of(sh, JEJU_RECORD)).get(sh).wording())
+            .isEqualTo(Wording.RESERVE_MAY_BE_REPLACED);
+
+        jdbc.update("update housing.housing_application_record set current_status='SELECTED' "
+            + "where housing_application_record_id=?", JEJU_RECORD);
+        assertThat(service(at("2026-12-01T00:00:00Z")).findActiveNotices(OWNER).items()).isEmpty();
+    }
+
+    @Test
     @DisplayName("대조에 실패해도 홈 카드는 유지되고 안내만 null이다")
     void homeCardsSurviveReviewFailure() {
         var failing = mock(MultipleApplicationNoticeService.class);
