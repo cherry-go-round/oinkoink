@@ -178,6 +178,52 @@ def test_law_appendix_is_marked_by_row(make_clause, make_document) -> None:
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        # ① 괄호 안 출처(403 LH 영구임대 무주택·소득, GH 845 소득)
+        "65세 이상 직계존속부양자(공공주택 특별법 시행규칙 별표3 사목)인 경우 배우자도 무주택",
+        "1. 신분별 입주소득 기준(공공주택 특별법 시행규칙 [별표3] ) - 월평균 소득 70%이하",
+        "※ 기준(공공주택 특별법 시행규칙 별표4) - 전용면적 50㎡ 미만 (월평균소득 70% 이하)",
+        # ② 목마다 이름(LH 영구임대 1순위)
+        "* 공공주택 특별법 시행규칙 별표3 제1호 가목(생계․의료수급자), 다목(위안부피해자)",
+        # ③ 같은 조항 각주(LH 평택송화 사회취약계층 배점)
+        "「공공주택 특별법 시행규칙」 별표3 제1호 가목부터 마목까지에 해당하는 자※ : 3점\n"
+        "※ 가. 생계·의료급여 수급자",
+        # ④ 같은 문장이 공고문 절을 가리킴(338 793)
+        "「 공공주택 특별법 시행규칙 」 [ 별표 5 의 2] 에 따른 신청자격을 충족한 자"
+        " ( 「 6. 입주자격 구분별 신청자격 」 참고)에게 공급합니다 .",
+    ],
+)
+def test_law_appendix_source_note_is_not_marked(make_clause, make_document, text: str) -> None:
+    """412: 기준이 공고에 적혀 있고 별표는 출처 표기뿐이면 법령 의존으로 표시하지 않는다."""
+    clauses = [make_clause("C-aaaaaaaa-0001", text + " " + "가" * 300, ["■ 자격"])]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert not bundle.law_ref_clause_ids
+    assert not bundle.unresolved_refs
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "「공공주택 특별법 시행규칙」 별표3 제1호에 해당하는 자 : 3점",
+        "공공주택 특별법 시행규칙 별표 3에 해당하는 사람",
+        "｢공공주택특별법 시행규칙｣ 별표5에 따른 장애인",
+        "신청자격(「공공주택 특별법 시행규칙」 별표3에 해당하는 자)",  # 괄호 안이어도 위임
+        # 출처 표기와 위임이 한 조항에 함께 있으면 위임을 따른다
+        "부양자(공공주택 특별법 시행규칙 별표3 사목)인 경우. "
+        "「공공주택 특별법 시행규칙」 별표 3에 해당하는 사람",
+    ],
+)
+def test_law_appendix_delegation_stays_marked(make_clause, make_document, text: str) -> None:
+    """412: 법령 내용을 위임한 인용은 그대로 표시한다(341)."""
+    clauses = [make_clause("C-aaaaaaaa-0001", text + " " + "가" * 300, ["■ 자격"])]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert bundle.law_ref_clause_ids == {"C-aaaaaaaa-0001"}
+
+
+@pytest.mark.parametrize(
     ("text", "ref"),
     [
         ("산정방법 별표 1을 봅니다.", ("별표", "1")),  # "방법"의 "법"은 법령이 아니다

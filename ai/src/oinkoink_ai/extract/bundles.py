@@ -114,6 +114,22 @@ _LAW_BEFORE_APPENDIX = re.compile(
 )
 # 법령 별표 바로 뒤에 이어 적은 별표("별표5의2, 별표6의4", 512 LH 993)
 _APPENDIX_CHAIN = re.compile(r"^(?:의\s*\d+)?\s*(?:,|및|와|과)\s*$")
+# 법령 별표 인용 중 기준이 공고에 적혀 있고 별표는 출처 표기뿐인 꼴(412). 이런 인용만 있는 조항은
+# 법령 의존으로 표시하지 않는다(341 결정: 법령 내용이 있어야 계산될 때만 외부 의존).
+# 별표 번호 뒤 「의 n」·「]」·「제n호」·「가목」까지를 인용으로 본다.
+_LAW_CITE_TAIL = r"^(?:\s*의\s*\d+)?\s*[\]］]?\s*(?:제\s*\d+\s*호)?\s*(?:[가-힣]\s*목)?"
+# ① 괄호 안 출처: "부양자(공공주택 특별법 시행규칙 별표3 사목)", "기준(… [별표3] ) - 월평균 소득 …"
+_LAW_OPEN_PAREN = re.compile(r"[(（][^()（）\n]{0,40}$")
+_LAW_CLOSE_PAREN = re.compile(_LAW_CITE_TAIL + r"\s*[)）]")
+# ② 목마다 이름을 괄호로 붙임: "별표3 제1호 가목(생계․의료수급자), 다목(위안부피해자)"
+_LAW_NAMED_ITEM = re.compile(
+    r"^(?:\s*의\s*\d+)?\s*[\]］]?\s*(?:제\s*\d+\s*호)?\s*[가-힣]\s*목\s*[(（][^)）\n]{2,}[)）]"
+)
+# ③ 같은 조항 각주가 목을 풀어 씀: "…카목에 해당하는 자※ : 3점 ※ 가. 생계·의료급여 수급자"
+_LAW_ITEM_FOOTNOTE = re.compile(r"※\s*가\s*[.)]")
+# ④ 같은 문장이 공고문 안 절을 가리킴: "[별표 5의2]에 따른 … ( 「 6. 입주자격 … 」 참고)"
+_LAW_SECTION_POINTER = re.compile(r"「\s*\d+\s*\.[^」\n]{1,40}」\s*(?:을|를)?\s*참[고조]")
+_SENTENCE_END = re.compile(r"다\s*\.")
 # 조항이 별표·붙임 자신의 제목으로 시작할 때 그 앞에 오는 글자(341): "[붙임1] 주택 소유여부…".
 # 같은 줄 앞부분만 본다. 목차 줄과 표 칸("| [ 붙임 4] …")도 자기 제목이다(512 40행)
 _APPENDIX_MARK_BEFORE = re.compile(r"^[\s|\[(<〈【]*$")
@@ -909,7 +925,22 @@ def _looks_like_title_line(text: str) -> bool:
 
 
 def _cites_law_appendix(text: str) -> bool:
-    return any(_LAW_BEFORE_APPENDIX.search(text[: m.start()]) for m in _APPENDIX.finditer(text))
+    """법령 내용을 위임한 별표 인용이 하나라도 있으면 참(341). 출처 표기만 있으면 거짓(412)."""
+    return any(
+        _LAW_BEFORE_APPENDIX.search(text[: m.start()]) and not _is_law_source_note(text, m)
+        for m in _APPENDIX.finditer(text)
+    )
+
+
+def _is_law_source_note(text: str, match: re.Match[str]) -> bool:
+    """기준이 공고에 적혀 있고 별표는 출처로만 적었는지(412 ①~④, 상수 주석 참고)."""
+    before, after = text[: match.start()], text[match.end() :]
+    if _LAW_OPEN_PAREN.search(before) and _LAW_CLOSE_PAREN.match(after):
+        return True
+    if _LAW_NAMED_ITEM.match(after) or _LAW_ITEM_FOOTNOTE.search(after):
+        return True
+    end = _SENTENCE_END.search(after)
+    return bool(_LAW_SECTION_POINTER.search(after[: end.start()] if end else after))
 
 
 def _find_explicit_refs(text: str) -> list[tuple[str, str]]:
