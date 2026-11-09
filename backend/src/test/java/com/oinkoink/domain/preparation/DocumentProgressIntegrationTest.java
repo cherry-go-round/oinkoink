@@ -1,0 +1,183 @@
+package com.oinkoink.domain.preparation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Objects;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
+import com.oinkoink.domain.preparation.application.DocumentCheckService;
+import com.oinkoink.domain.preparation.application.DocumentListService;
+import com.oinkoink.domain.preparation.application.DocumentProgressService;
+import com.oinkoink.domain.preparation.application.dto.request.DocumentCheckServiceRequest;
+import com.oinkoink.domain.preparation.application.dto.response.DocumentListResponse;
+import com.oinkoink.domain.preparation.application.dto.response.DocumentProgressResponse;
+import com.oinkoink.domain.preparation.application.dto.response.DocumentProgressResponse.Deadline;
+import com.oinkoink.domain.preparation.application.dto.response.DocumentProgressResponse.Group;
+import com.oinkoink.domain.preparation.application.dto.response.DocumentProgressResponse.Progress;
+import com.oinkoink.domain.preparation.domain.DocumentCheckState;
+import com.oinkoink.domain.preparation.domain.DocumentStage;
+import com.oinkoink.domain.preparation.domain.DocumentTargetKey;
+import com.oinkoink.support.TestcontainersConfiguration;
+
+/** 서류 목록(B20)의 대상과 저장한 체크(B16)로 진행률을 실제로 세는지 검사한다. 픽스처는 -187의 것을 쓴다. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@Transactional
+@Sql({"/notice/sample-notices.sql", "/housingapplication/application-fixture.sql",
+    "/preparation/document-list-fixture.sql"})
+class DocumentProgressIntegrationTest {
+    private static final long OWNER = 990001L;
+    private static final long OTHER_MEMBER = 990002L;
+    /** 서류제출 대상, 판정 기록 있음. 심사 단계 대상 8개(01: 본인·부모 2명, 02: 본인·배우자·세대원 수만큼, 03·05: 본인) */
+    private static final String JUDGED = "990301";
+    /** 청년 전세임대, 판정 기록 없음 → 신청 단계 서류 5건이 모두 본인 확인 필요 */
+    private static final String NOT_JUDGED = "990302";
+
+    @Autowired
+    private DocumentProgressService service;
+
+    @Autowired
+    private DocumentListService documents;
+
+    @Autowired
+    private DocumentCheckService checks;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Test
+    void unauthenticatedRequestIsRejected() throws Exception {
+        mvc.perform(get("/api/me/housing-applications/990301/document-progress"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void countsPeopleOfTheCurrentStageBySource() {
+        DocumentProgressResponse response = service.getProgress(OWNER, JUDGED);
+
+        assertThat(response.progress()).isEqualTo(Progress.READY);
+        assertThat(response.stage()).isEqualTo(DocumentStage.REVIEW);
+        assertThat(response.basis().status()).isEqualTo("DOCUMENT_TARGET");
+        assertThat(response.judged()).isTrue();
+        assertThat(response.prepared()).isZero();
+        assertThat(response.total()).isEqualTo(8);
+        assertThat(response.groups()).extracting(Group::acquireType, Group::prepared, Group::total)
+            .containsExactly(tuple("POST_FORM", 0, 1), tuple("EXTERNAL_ISSUE", 0, 6), tuple("MYMY", 0, 1));
+    }
+
+    @Test
+    void totalMatchesTheTargetsOfTheDocumentList() {
+        DocumentListResponse list = documents.findDocuments(OWNER, JUDGED, null, false);
+        long targets = list.groups().stream()
+            .flatMap(group -> group.documents().stream())
+            .mapToLong(document -> document.targets().size())
+            .sum();
+
+        assertThat(service.getProgress(OWNER, JUDGED).total()).isEqualTo(targets);
+    }
+
+    @Test
+    void savedChecksAreCountedOnceAndMyMyCounts() {
+        save("DR-M08-01", "SELF", DocumentCheckState.PREPARED);
+        save("DR-M08-01", "SELF", DocumentCheckState.PREPARED);
+        save("DR-M08-01", "PERSON:990801", DocumentCheckState.UNPREPARED);
+        save("DR-M08-05", "SELF", DocumentCheckState.REPLACED_BY_MYMY);
+
+        DocumentProgressResponse response = service.getProgress(OWNER, JUDGED);
+
+        assertThat(response.prepared()).isEqualTo(2);
+        assertThat(response.total()).isEqualTo(8);
+        assertThat(response.groups()).extracting(Group::acquireType, Group::prepared)
+            .containsExactly(tuple("POST_FORM", 0), tuple("EXTERNAL_ISSUE", 1), tuple("MYMY", 1));
+    }
+
+    @Test
+    void deadlineIsTheDocumentSubmitEndOfTheNotice() {
+        Deadline deadline = requireDeadline(service.getProgress(OWNER, JUDGED));
+
+        assertThat(deadline.event()).isEqualTo("DOC_SUBMIT");
+        assertThat(deadline.point()).isEqualTo("END");
+        assertThat(deadline.date()).isEqualTo(LocalDate.of(2026, 10, 28));
+        assertThat(deadline.time()).isEqualTo(LocalTime.of(16, 0));
+    }
+
+    @Test
+    void movingToTheNextStageCountsOnlyTheNewStage() {
+        save("DR-M08-01", "SELF", DocumentCheckState.PREPARED);
+        jdbc.sql("update housing.housing_application_record set current_status = 'HOUSING_SELECTED' "
+            + "where housing_application_record_id = 990301").update();
+
+        DocumentProgressResponse response = service.getProgress(OWNER, JUDGED);
+
+        assertThat(response.stage()).isEqualTo(DocumentStage.CONTRACT);
+        assertThat(response.basis().status()).isEqualTo("HOUSING_SELECTED");
+        assertThat(response.prepared()).isZero();
+        assertThat(response.total()).isEqualTo(1);
+        assertThat(requireDeadline(response).event()).isEqualTo("CONTRACT");
+        assertThat(requireDeadline(response).date()).isNull();
+    }
+
+    @Test
+    void withoutJudgmentEveryDocumentIsOneSelfTarget() {
+        DocumentProgressResponse response = service.getProgress(OWNER, NOT_JUDGED);
+
+        assertThat(response.judged()).isFalse();
+        assertThat(response.stage()).isEqualTo(DocumentStage.APPLY);
+        assertThat(response.total()).isEqualTo(5);
+        assertThat(requireDeadline(response).event()).isEqualTo("APPLY");
+    }
+
+    @Test
+    void zeroCasesAreToldApartByProgress() {
+        DocumentProgressResponse manual = service.getProgress(OWNER, "990104");
+        DocumentProgressResponse trackMissing = service.getProgress(OWNER, "990103");
+
+        assertThat(manual.progress()).isEqualTo(Progress.DOCUMENT_INFO_MISSING);
+        assertThat(manual.total()).isZero();
+        assertThat(manual.groups()).isEmpty();
+        assertThat(manual.deadline()).isNull();
+        assertThat(manual.basis().statusFlow()).isNull();
+        assertThat(trackMissing.progress()).isEqualTo(Progress.NO_TARGETS);
+        assertThat(trackMissing.trackNeeded()).isTrue();
+        assertThat(trackMissing.total()).isZero();
+    }
+
+    @Test
+    void otherMembersRecordIsNotFound() {
+        assertThatThrownBy(() -> service.getProgress(OTHER_MEMBER, JUDGED))
+            .isInstanceOf(ApplicationNotFoundException.class);
+        assertThatThrownBy(() -> service.getProgress(OWNER, "abc"))
+            .isInstanceOf(ApplicationNotFoundException.class);
+    }
+
+    private void save(String requirementId, String targetKey, DocumentCheckState state) {
+        checks.saveCheck(OWNER, JUDGED, new DocumentCheckServiceRequest(requirementId, DocumentStage.REVIEW,
+            new DocumentTargetKey(targetKey), state, null));
+    }
+
+    private static Deadline requireDeadline(DocumentProgressResponse response) {
+        Deadline deadline = response.deadline();
+        assertThat(deadline).isNotNull();
+        return Objects.requireNonNull(deadline);
+    }
+}
