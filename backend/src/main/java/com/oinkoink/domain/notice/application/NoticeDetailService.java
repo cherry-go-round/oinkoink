@@ -368,7 +368,7 @@ public class NoticeDetailService {
             fixed ? dateTime(item.startDate(), item.startTime()) : null,
             fixed ? dateTime(item.endDate(), item.endTime()) : null,
             null,
-            null,
+            fixed ? null : item.sourceText(),
             null);
     }
 
