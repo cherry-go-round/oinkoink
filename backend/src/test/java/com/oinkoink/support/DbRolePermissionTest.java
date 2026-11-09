@@ -117,6 +117,9 @@ class DbRolePermissionTest {
             "member_profile_fact_history")
             .forEach(table -> expected.put(table, Map.of(
                 "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE"))));
+        // 회원 장소(S15P31A303-508): backend만 CRUD, AI 계정은 없음(회사·학교 위치라 AI에 주지 않는다)
+        expected.put("member_place", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
         expected.put("batch_job", Map.of(
             "backend", Set.of("SELECT"),
             "ai_api", Set.of("SELECT", "INSERT"),
