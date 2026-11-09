@@ -22,8 +22,7 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculato
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator.ReuseKeySource;
 
 /**
- * 판정 기록 재사용·저장(-236). 기존 판정 조회({@link NoticeJudgmentService})와 A1·A2({@link NoticeAssessmentService})가
- * 같은 규칙을 쓰도록 모았다.
+ * 판정 기록 재사용·저장(-236)과 이전 기준 결과 찾기. A1·A2({@link NoticeAssessmentService})가 쓴다.
  */
 final class AssessmentRecordReuse {
 
@@ -97,10 +96,15 @@ final class AssessmentRecordReuse {
     }
 
     /**
-     * "이전 기준 결과". 같은 회원·같은 공고(버전 무관)의 가장 최근 기록.
+     * "이전 기준 결과"(-574). 같은 회원·같은 공고(버전 무관)의 가장 최근 기록 중 지금 입력 버전으로 판정한 것.
+     * 내 정보를 바꾼 뒤에는 예전 정보로 낸 결과를 이전 기준 결과로 보이지 않는다.
+     * 재사용과 같이 판정을 다시 연 시각 이전 기록은 쓰지 않는다.
      */
-    Optional<AssessmentRecord> findLatest(long memberId, long noticeId) {
-        return recordRepository.findFirstByMemberIdAndNoticeIdOrderByAssessedAtDescAssessmentRecordIdDesc(memberId,
-            noticeId);
+    Optional<AssessmentRecord> findPrevious(JudgmentMember member, JudgmentNoticeVersion notice) {
+        return recordRepository
+            .findFirstByMemberIdAndNoticeIdAndInputVersionOrderByAssessedAtDescAssessmentRecordIdDesc(
+                member.memberId(), notice.noticeId(), member.inputVersion())
+            .filter(record -> notice.judgmentEnabledAt() == null
+                || !record.getAssessedAt().isBefore(notice.judgmentEnabledAt()));
     }
 }
