@@ -235,6 +235,13 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 반경 안에 정류장이 없거나 정보를 받지 못한 지역(TAGO 미연계, 예: 강원 정선)은 버스 종류가 아예 없다. 「없음」으로 보이지 않게 하려는 것이다.
 - 길 건너 같은 이름 정류장은 하나로 센다. 서울시 정보는 공공누리 제1유형이라 FE가 목록 아래에 출처(국토교통부·서울특별시)를 표시한다.
 
+### 11/09 내 정보 영역 수정 (-244·-517)
+
+- U4(내 정보 영역 수정)·U5(저장 전 확인)를 적었다. 구현은 -244, 추가 질문 칸은 -517이다.
+- U4는 U1과 같은 `answers`·`children`에 `additionalAnswers`를 더한다. 그 영역에서 고친 본인 추가 질문 칸(프로필에 저장하는 칸)을 공고 없이 저장한다. U1은 추가 질문 칸을 받지 않는다.
+- U3에 `additionalAnswers`를 더했다. 본인 추가 질문 칸 중 미입력이 아닌 칸 전부다. `noticeAnswers`는 「공고에서 답한 정보」 그대로다. 내 정보에서 고친 칸은 `noticeAnswers`에서 빠진다.
+- U5는 아직 온보딩 칸만 본다. FE는 S3 뒤에 붙인다.
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -338,6 +345,8 @@ API 이름은 용어사전의 뜻을 따른다.
 | U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
 | U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
+| U4 | `PUT` | `/members/me/profile/steps/{step}` | 내 정보 영역 수정 (USR-02·CHG) |
+| U5 | `POST` | `/members/me/profile/steps/{step}/change-preview` | 내 정보 저장 전 확인 (CHG) |
 
 ### 내 분석 호출 흐름
 
@@ -5629,7 +5638,10 @@ GET /members/me/profile
     { "personId": 12, "birthDate": "2027-02-20", "fetus": true, "residentTogether": null,
       "residentTogetherState": "NOT_APPLICABLE" }
   ],
-  "noticeAnswers": []
+  "noticeAnswers": [],
+  "additionalAnswers": [
+    { "key": "is_artist", "state": "ANSWERED", "value": true, "asOf": null, "source": "ONBOARDING" }
+  ]
 }
 ```
 
@@ -5645,6 +5657,81 @@ GET /members/me/profile
 | `items[].source` | `DB` | `ONBOARDING`(온보딩·내 정보) / `NOTICE`(공고에서 답함) |
 | `children[]` | `DB` | 자녀 목록(태아 포함). `fetus`는 오늘 기준 |
 | `noticeAnswers[]` | `DB` | 공고 추가 질문으로 저장한 항목(「공고에서 답한 정보」). 추가 질문 저장(-309) 전에는 빈 배열이다 |
+| `additionalAnswers[]` | `DB` | 본인 추가 질문 칸(프로필에 저장하는 칸) 중 미입력이 아닌 항목 전부. 공고(A23)·내 정보(U4)에서 답한 것을 함께 담고 `source`로 구분한다. 11 내 정보가 추가 질문 칸을 보이고 고칠 때 쓴다(-517) |
+
+## U4 내 정보 영역 수정
+
+### Endpoint
+
+```javascript
+PUT /members/me/profile/steps/{step}
+```
+
+### 역할
+
+11 내 정보에서 한 영역(1~8 단계)의 답을 고쳐 저장한다(USR-02·CHG). 저장 후 U3과 같은 프로필을 돌려준다. 로그인 필요.
+
+- `answers`·`children`은 U1과 같다(키·상태·값 형식·후속 질문 처리·오류).
+- `additionalAnswers`(선택)는 그 영역에서 고친 본인 추가 질문 칸이다. 키는 카탈로그 컬럼명이다. 온보딩 칸·공고 전용 칸·자녀와 따로 사는 가족 행 칸은 400이다.
+  - 상태는 `ANSWERED`(값 필요), `UNKNOWN`(그 질문이 모름을 받을 때만), `NOT_APPLICABLE`(앞 질문을 「아니요」로 바꿔 뒤 칸을 비울 때. 앞 질문이 있는 칸이나 「해당 없음」 선택지가 있는 칸만)이다.
+  - 값 형식·검사는 A23과 같다. 지역은 5자리 코드, 날짜는 오늘 이전이다.
+  - 저장한 뒤 뒤 칸 상태를 A23과 같이 다시 계산한다. 앞 칸을 「아니요」로 바꾸면 뒤 칸이 `NOT_APPLICABLE`이 된다.
+  - 고친 칸은 「공고에서 답함」 출처에서 빠진다(U3 `noticeAnswers`에서 빠지고 `source`가 `ONBOARDING`).
+- 잘못된 칸이 하나라도 있으면 아무것도 저장하지 않는다.
+- 금액은 값이 실제로 바뀔 때만 입력일을 오늘로 바꾼다. 값이 실제로 바뀌면 회원 입력 버전이 요청 하나에 한 번 오른다. 판정은 돌리지 않는다.
+
+### Request
+
+```json
+{
+  "answers": [
+    { "key": "is_university_student", "state": "ANSWERED", "value": false }
+  ],
+  "children": null,
+  "additionalAnswers": [
+    { "key": "is_artist", "state": "ANSWERED", "value": true },
+    { "key": "is_sme_worker", "state": "ANSWERED", "value": false },
+    { "key": "last_house_disposal_date", "state": "NOT_APPLICABLE" }
+  ]
+}
+```
+
+### 오류
+
+| HTTP | code | 언제 |
+| --- | --- | --- |
+| 400 | `PROFILE_ANSWER_INVALID` | U1과 같은 경우, 고칠 수 없는 추가 질문 칸, 받을 수 없는 값·`NOT_APPLICABLE`, 같은 칸 두 번 |
+| 400 | `PROFILE_ANSWER_NOT_SKIPPABLE` | 넘어갈 수 없는 온보딩 질문이나 모름을 받지 않는 추가 질문에 `UNKNOWN` |
+| 404 | `ONBOARDING_STEP_NOT_FOUND` | 단계가 1~8이 아님 |
+
+## U5 내 정보 저장 전 확인
+
+### Endpoint
+
+```javascript
+POST /members/me/profile/steps/{step}/change-preview
+```
+
+### 역할
+
+저장하지 않고 이 영역 수정이 미칠 영향만 돌려준다(CHG). 요청은 U1과 같다(`additionalAnswers`는 아직 보지 않는다). 검증·오류는 U1과 같다. 안내 문장은 FE가 만든다. FE 연결은 S3 뒤다.
+
+### Response
+
+```json
+{
+  "affectedNoticeCount": 1,
+  "changes": [
+    { "key": "is_married_or_engaged", "previousState": "ANSWERED", "previousValue": false,
+      "newState": "ANSWERED", "newValue": true }
+  ]
+}
+```
+
+| 필드 | 설명 |
+| --- | --- |
+| `affectedNoticeCount` | 결과가 달라질 수 있는 공고 수. 진행 중인 공고 연결(`LINKED`) 신청 기록의 공고를 하나씩 센다 |
+| `changes[]` | 저장하면 바뀌는 항목의 이전·새 상태와 값. 앞 답을 바꿔 후속 질문이 함께 바뀌는 항목도 들어간다. 입력일만 다른 것은 넣지 않는다 |
 
 ## Reference · 신청 기록 등록 코드
 
