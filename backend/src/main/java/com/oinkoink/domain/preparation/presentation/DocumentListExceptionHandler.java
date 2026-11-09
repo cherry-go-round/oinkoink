@@ -12,8 +12,8 @@ import com.oinkoink.domain.preparation.application.exception.DocumentRequirement
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.response.ApiResponse;
 
-/** 서류 목록(B20)·발급 기준(B21)의 업무 예외를 HTTP 오류로 바꾼다. 서류 체크(B16)와 같은 코드를 쓴다. */
-@RestControllerAdvice(assignableTypes = DocumentListController.class)
+/** 서류 목록(B20)·발급 기준(B21)·준비 진행률(B22)의 업무 예외를 HTTP 오류로 바꾼다. 서류 체크(B16)와 같은 코드를 쓴다. */
+@RestControllerAdvice(assignableTypes = {DocumentListController.class, DocumentProgressController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class DocumentListExceptionHandler {
     @ExceptionHandler(ApplicationNotFoundException.class)
