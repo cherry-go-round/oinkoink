@@ -170,6 +170,7 @@ public interface ReportExportService {
 | `*Response` | 사용 사례 결과 DTO. 그대로 응답 본문이 된다 | `application/dto/response` |
 | `*QueryRepository` | DB를 읽기만 하는 조회 객체 | interface는 `application` 루트, 구현은 `infrastructure` |
 | `*Repository` | 저장용 Repository | `infrastructure` |
+| `*Port` | 다른 모듈이 구현하는 계약. DB를 읽기만 하는 계약은 `*QueryRepository`로 둔다 | interface는 쓰는 모듈의 `application` 루트, 구현은 다른 모듈의 기존 서비스 |
 | `*QueryService` | 조회 서비스. 한 업무의 조회와 변경 서비스를 나눌 때 조회 쪽에만 붙인다 | `application` 루트 |
 | `*Api` | HTTP 계약과 OpenAPI 문서를 담은 interface | `presentation/api` |
 | `*Examples` | OpenAPI 예시 문자열 상수 | `presentation/api` |
@@ -178,6 +179,7 @@ public interface ReportExportService {
 - `presentation`에는 `Response`로 끝나는 타입을 두지 않는다.
 - 조회 계약의 구현은 기존처럼 `Jdbc`를 앞에 붙인다: `NoticeQueryRepository`의 구현은 `JdbcNoticeQueryRepository`.
 - 조회와 변경을 나누지 않은 서비스는 `*Service`로 둔다. 조회만 하는 서비스라도 짝이 되는 변경 서비스가 없으면 `*QueryService`로 바꾸지 않는다.
+- `*Port`는 쓰는 모듈의 필요로 이름 짓고 결과 타입은 계약 안에 중첩 record로 둔다(예: `NoticeJudgmentPort.Judgment`). 구현하는 서비스는 자기 이름을 유지한다. `*Impl`과 interface로 된 `*Service`는 쓰지 않는다. 근거는 [ADR 0017](../../../backend/docs/adr/0017-notice-module-order-violations.md)이다.
 
 `presentation` 밖(`application`·`domain`·`infrastructure`)의 타입과 메서드 이름에는 화면 이름(Home 등)을 쓰지 않는다. 어느 화면이 쓰는지가 아니라 하는 일로 이름을 짓는다. 예를 들어 홈 화면에 보여 줄 공고 건수를 세는 서비스라면 이름에 홈이 아니라 공고 건수를 쓴다. 화면이 바뀌거나 다른 화면이 같은 기능을 쓰면 이름이 틀리게 되기 때문이다. Controller와 `*Api`는 화면 단위로 나눌 수 있으므로 화면 이름을 써도 된다. 이 규칙은 테스트로 검사하지 않는다.
 

@@ -67,7 +67,7 @@ com/oinkoink/
   3. `housingapplication`
   4. `preparation`
 
-앞 순서 모듈의 기능에 뒤 모듈의 정보가 필요하면, 앞 모듈이 인터페이스를 정의하고 뒤 모듈이 구현한다. 순서를 어기는 기존 참조는 `notice` 모듈에만 있고 [동결 목록](config/archunit/)에 있다. 동결 목록에 새 참조를 추가하지 않는다. 갱신 방법은 [README의 테스트 절](README.md#의존-규칙-테스트)을 따른다.
+앞 순서 모듈의 기능에 뒤 모듈의 정보가 필요하면, 앞 모듈이 인터페이스를 정의하고 뒤 모듈이 구현한다. 뒤 모듈의 기능이면 그 모듈로 옮긴다. 인터페이스 이름은 [네이밍 문서](../docs/conventions/backend/function-naming.md#7-타입-이름과-화면-이름)의 `*QueryRepository`·`*Port`를 따르고, 근거는 [ADR 0017](docs/adr/0017-notice-module-order-violations.md)이다. 순서 규칙은 위반을 동결하지 않고 바로 실패한다.
 
 - 업무 규칙은 domain에 두고 application은 흐름을 조율한다. JSON 변환·재시도·DB 매핑은 infrastructure에 둔다.
 - 공개 API의 URL·상태 코드·JSON 필드, 외부 API 계약 DTO의 이름·필드·반환 계약을 패키지 정리 때문에 바꾸지 않는다. 외부 계약 DTO를 공용 업무 Entity로 사용하지 않는다.
