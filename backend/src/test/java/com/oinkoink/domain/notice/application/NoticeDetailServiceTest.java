@@ -21,6 +21,7 @@ import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Row;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Units;
+import com.oinkoink.domain.notice.application.dto.response.ScheduleResponse.AppliesIf;
 import com.oinkoink.domain.notice.application.dto.response.ScheduleResponse.Event;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.support.TestcontainersConfiguration;
@@ -122,9 +123,14 @@ class NoticeDetailServiceTest {
         assertThat(apply.sourceText()).isNull();
 
         // SH는 방문 접수가 공고 끝(7번째)에 적혀 있다
-        assertThat(service.getSchedule(SH, null).events()).extracting(Event::event)
+        List<Event> sh = service.getSchedule(SH, null).events();
+        assertThat(sh).extracting(Event::event)
             .containsExactly("NOTICE", "APPLY", "DOC_TARGET_ANNOUNCE", "DOC_SUBMIT", "WINNER_ANNOUNCE", "CONTRACT",
                 "APPLY");
+        // 신청 방법으로 갈린 접수는 그 구분을 싣고, 모두에게 같은 일정은 빈 목록이다(-617)
+        assertThat(sh.get(1).appliesIf()).containsExactly(new AppliesIf("CHANNEL", List.of("ONLINE")));
+        assertThat(sh.getLast().appliesIf()).containsExactly(new AppliesIf("CHANNEL", List.of("VISIT")));
+        assertThat(apply.appliesIf()).isEmpty();
         assertThat(service.getSchedule(JEONSE, null).events().getLast().start()).isNull();
     }
 

@@ -27,10 +27,11 @@ final class NoticeDetailExamples {
         {"success":true,"data":{"asOf":"2026-10-12T09:00:00+09:00","noticeId":"N-M08","events":[
         {"event":"APPLY","sourceLabel":"청약신청 10.14(수) ~ 10.15(목) 10:00~16:00","trackId":null,
         "recruitGroup":null,"dateStatus":"FIXED","start":{"date":"2026-10-14","time":"10:00"},
-        "end":{"date":"2026-10-15","time":"16:00"},"timeQualifier":null,"sourceText":null,"condition":null},
+        "end":{"date":"2026-10-15","time":"16:00"},"timeQualifier":null,"sourceText":null,"condition":null,
+        "appliesIf":[{"key":"CHANNEL","values":["ONLINE"]},{"key":"RANK","values":["1"]}]},
         {"event":"CONTRACT","sourceLabel":"계약체결 개별 안내","trackId":null,"recruitGroup":null,
         "dateStatus":"INDIVIDUAL_NOTICE","start":null,"end":null,"timeQualifier":null,"sourceText":"개별 안내",
-        "condition":null}]}}
+        "condition":null,"appliesIf":[]}]}}
         """;
 
     static final String RENT_CONDITIONS = """

@@ -28,6 +28,7 @@ import com.oinkoink.domain.notice.domain.DepositConversionRule.RoundingPolicy;
 import com.oinkoink.domain.notice.domain.DepositConversionRule.Target;
 import com.oinkoink.domain.notice.domain.DepositConversionRule.TargetKind;
 import com.oinkoink.domain.notice.domain.JeonseTable;
+import com.oinkoink.domain.notice.domain.ScheduleAppliesIf;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
@@ -246,7 +247,8 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                     rs.getObject("end_date_value", LocalDate.class),
                     rs.getObject("end_time_value", LocalTime.class),
                     text(payload, "source_label", ""),
-                    sourceText == null || sourceText.isBlank() ? null : sourceText);
+                    sourceText == null || sourceText.isBlank() ? null : sourceText,
+                    ScheduleAppliesIf.parse(text(payload, "applies_if_key")));
             })
             .list();
     }

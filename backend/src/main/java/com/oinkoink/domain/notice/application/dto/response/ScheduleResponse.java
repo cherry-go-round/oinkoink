@@ -27,6 +27,8 @@ public record ScheduleResponse(OffsetDateTime asOf, String noticeId, List<Event>
      * @param sourceText TBD·INDIVIDUAL_NOTICE 일정의 날짜 대신 적힌 원문(「2027. 2월 ~ 3월 예정」, 「개별 안내」).
      *     FIXED이거나 원문이 없으면 null. 일정 이름의 원문 표기는 sourceLabel
      * @param condition 적용 조건 문장이 추출 계약에 없어 늘 null
+     * @param appliesIf 이 일정이 해당하는 대상(-617). 신청 방법({@code CHANNEL})·순위({@code RANK})·소득 구간
+     *     ({@code INCOME}) 등 추출 코드 그대로다. 모두에게 같은 일정이면 빈 목록
      */
     public record Event(
         String event,
@@ -38,6 +40,16 @@ public record ScheduleResponse(OffsetDateTime asOf, String noticeId, List<Event>
         @Nullable DateTime end,
         @Nullable String timeQualifier,
         @Nullable String sourceText,
-        @Nullable String condition) {
+        @Nullable String condition,
+        List<AppliesIf> appliesIf) {
+    }
+
+    /**
+     * 일정이 해당하는 대상 하나(-617).
+     *
+     * @param key 대상 종류(CHANNEL·RANK·INCOME 등)
+     * @param values 그 종류의 값. 둘 이상이면 그중 하나에 해당하는 사람의 일정이다
+     */
+    public record AppliesIf(String key, List<String> values) {
     }
 }
