@@ -19,6 +19,66 @@ export const mockNoticeCounts: AnnouncementSummary = {
 
 const MOCK_AS_OF = '2026-10-28T09:30:00+09:00';
 
+type MockScheduleEvent = HomeScheduleResponse['events'][number];
+
+// mock 공고 키 → A21 noticeId·내 신청 여부. 내 신청은 신청 관리 mock(B2)의 공고와 같아야 「서류 준비하기」가 이어진다.
+const MOCK_SCHEDULE_NOTICES: Record<string, { noticeId: string; isMyApplication: boolean }> = {
+  'happy-a': { noticeId: 'mock-notice-happy-a', isMyApplication: true },
+  jeju: { noticeId: 'mock-record-seoul', isMyApplication: true },
+  wonjong: { noticeId: 'lh-wonjong-national-waitlist', isMyApplication: false },
+  'lh-jeonse': { noticeId: 'lh-youth-jeonse', isMyApplication: false },
+  gangseo: { noticeId: 'sh-gangseo-happy', isMyApplication: false },
+};
+
+const MOCK_SOURCE_LABELS: Record<string, string> = {
+  APPLY: '접수',
+  DOC_SUBMIT: '서류 제출',
+  WINNER_ANNOUNCE: '당첨자 발표',
+};
+
+function createMockPoint(
+  key: string,
+  title: string,
+  event: string,
+  point: MockScheduleEvent['point'],
+  [date, time]: [string, string | null],
+): MockScheduleEvent {
+  return {
+    eventId: `${key}:${event}:${point ?? 'DAY'}`,
+    date,
+    time,
+    event,
+    point,
+    sourceLabel: MOCK_SOURCE_LABELS[event],
+    noticeTitle: title,
+    ...MOCK_SCHEDULE_NOTICES[key],
+  };
+}
+
+/** 기간 일정은 A21처럼 시작·끝 두 점으로 준다. */
+function createMockPeriod(
+  key: string,
+  title: string,
+  event: string,
+  start: [string, string | null],
+  end: [string, string | null],
+): MockScheduleEvent[] {
+  return [
+    createMockPoint(key, title, event, 'START', start),
+    createMockPoint(key, title, event, 'END', end),
+  ];
+}
+
+function createMockSingle(
+  key: string,
+  title: string,
+  event: string,
+  date: string,
+  time: string | null,
+): MockScheduleEvent {
+  return createMockPoint(key, title, event, null, [date, time]);
+}
+
 const mockScheduleEvents: HomeScheduleResponse['events'] = [
   {
     eventId: 'gh-happy:APPLY:START',
@@ -42,28 +102,44 @@ const mockScheduleEvents: HomeScheduleResponse['events'] = [
     noticeTitle: '경기행복주택',
     isMyApplication: false,
   },
-  {
-    eventId: 'sh-youth:APPLY:START',
-    date: '2026-11-03',
-    time: null,
-    event: 'APPLY',
-    point: 'START',
-    sourceLabel: '접수',
-    noticeId: 'sh-youth-purchase-waitlist',
-    noticeTitle: '서울 청년 매입임대',
-    isMyApplication: false,
-  },
-  {
-    eventId: 'lh-jeju:DOC_SUBMIT:END',
-    date: '2026-11-05',
-    time: null,
-    event: 'DOC_SUBMIT',
-    point: 'END',
-    sourceLabel: '서류 제출',
-    noticeId: 'lh-jeju-youth-purchase',
-    noticeTitle: '제주 청년 매입임대',
-    isMyApplication: true,
-  },
+  // 11월은 일정 탭 Figma(07 `1699:3128`)와 같은 배치. 내 신청 공고 id는 신청 관리 mock(B2)과 맞췄다.
+  ...createMockPeriod(
+    'happy-a',
+    '행복주택 A',
+    'DOC_SUBMIT',
+    ['2026-11-04', null],
+    ['2026-11-10', null],
+  ),
+  createMockSingle('happy-a', '행복주택 A', 'WINNER_ANNOUNCE', '2026-11-20', '10:00'),
+  ...createMockPeriod(
+    'jeju',
+    '제주 청년 매입임대',
+    'DOC_SUBMIT',
+    ['2026-11-12', '09:00'],
+    ['2026-11-16', null],
+  ),
+  createMockSingle('jeju', '제주 청년 매입임대', 'WINNER_ANNOUNCE', '2026-11-27', null),
+  ...createMockPeriod(
+    'wonjong',
+    '부천 원종 국민임대',
+    'APPLY',
+    ['2026-11-03', null],
+    ['2026-11-06', null],
+  ),
+  ...createMockPeriod(
+    'lh-jeonse',
+    'LH 청년 전세임대',
+    'APPLY',
+    ['2026-11-09', null],
+    ['2026-11-12', '18:00'],
+  ),
+  ...createMockPeriod(
+    'gangseo',
+    '서울 강서 행복주택',
+    'APPLY',
+    ['2026-11-18', null],
+    ['2026-11-25', null],
+  ),
 ];
 
 /** A21 mock 응답. 요청 기간 안의 일정만 준다. */

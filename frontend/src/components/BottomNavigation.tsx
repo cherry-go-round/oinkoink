@@ -3,14 +3,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/theme/colors';
-import { fineSpacing, sizes } from '@/theme/spacing';
+import { fineSpacing, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-export type BottomNavigationTab = 'home' | 'announcement' | 'application' | 'profile';
+export type BottomNavigationTab = 'home' | 'announcement' | 'schedule' | 'application' | 'profile';
 
 const TABS: { key: BottomNavigationTab; label: string }[] = [
   { key: 'home', label: '홈' },
   { key: 'announcement', label: '공고' },
+  { key: 'schedule', label: '일정' },
   { key: 'application', label: '신청 관리' },
   { key: 'profile', label: '내 정보' },
 ];
@@ -25,6 +26,10 @@ const TAB_ICONS = {
   announcement: {
     active: require('@/assets/icons/tab-announcement-active.svg'),
     inactive: require('@/assets/icons/tab-announcement.svg'),
+  },
+  schedule: {
+    active: require('@/assets/icons/tab-schedule-active.svg'),
+    inactive: require('@/assets/icons/tab-schedule.svg'),
   },
   application: {
     active: require('@/assets/icons/tab-application.svg'),
@@ -79,7 +84,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: sizes.bottomNavigationHeight,
-    paddingHorizontal: fineSpacing[14],
+    // 5칸(72×5)이 375 폭에 들어가도록 양옆 8(Figma `Bottom Navigation · 5탭`).
+    paddingHorizontal: spacing[8],
     paddingTop: fineSpacing[10],
     borderTopWidth: 1,
     borderColor: colors.border,
@@ -88,7 +94,8 @@ const styles = StyleSheet.create({
   item: {
     alignItems: 'center',
     gap: fineSpacing[3],
-    width: sizes.bottomNavigationItemWidth,
+    flex: 1,
+    maxWidth: sizes.bottomNavigationItemWidth,
     height: sizes.bottomNavigationItemHeight,
     paddingTop: fineSpacing[5],
   },
