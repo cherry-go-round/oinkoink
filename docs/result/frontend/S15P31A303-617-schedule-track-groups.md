@@ -9,6 +9,7 @@
   - A16 일정에 `appliesIf`(신청 방법·순위·소득 구간)를 내려 준다.
   - 「전체 일정」은 신청 방법이 둘 이상이면 인터넷·현장·방문 탭으로 나누고, 순위·소득 구간은 이름 옆 배지로 붙인다.
   - 구분 없는 공고는 지금과 같다.
+  - 단계 이름은 공고 원문 표기(「신청접수」)를 쓰고, 원문이 없을 때만 코드 이름(「접수」)을 쓴다. 「원문 표기:」 줄은 없앴다(MR 뒤 사용자 요청).
 
 ## 2. 구조
 
@@ -22,12 +23,12 @@
 | `backend/.../notice/presentation/api/NoticeDetailExamples.java`, `docs/api/notice-analysis-api.md` | A16 예시·필드 표·BE 구현에 `appliesIf` |
 | `backend/src/test/.../ScheduleAppliesIfTest.java`(새), `NoticeDetailServiceTest.java` | 값 모양 4가지, SH428 접수(인터넷·방문)와 공통 일정 |
 | `frontend/.../announcementDetail/types.ts` | `ScheduleEvent.appliesIf?`, `ScheduleAppliesIf` |
-| `frontend/.../announcementDetail/labels.ts` | `listScheduleChannelGroups`, `listScheduleChannelTabs`, `filterScheduleEventsByChannel`, `listScheduleConditionLabels`, 탭 이름 |
+| `frontend/.../announcementDetail/labels.ts` | `listScheduleChannelGroups`, `listScheduleChannelTabs`, `filterScheduleEventsByChannel`, `listScheduleConditionLabels`, 탭 이름. `getScheduleEventName`은 원문 표기 우선, `getScheduleSourceNote`는 지움 |
 | `frontend/.../components/schedule/ScheduleChannelTabs.tsx`(새) | 신청 방법 탭(상태 탭 `StatusTabs` 모양) |
 | `frontend/.../components/schedule/ScheduleTab.tsx` | 탭 선택 상태, 탭별 일정 거르기 |
-| `frontend/.../components/schedule/ScheduleTimeline.tsx` | 이름 옆 `Badge`(neutral) |
+| `frontend/.../components/schedule/ScheduleTimeline.tsx` | 이름 옆 `Badge`(neutral), 「원문 표기:」 줄 제거 |
 | `frontend/.../announcementDetail/mocks.ts` | `lh-wonjong-national-waitlist`에 인터넷·현장 × 1~3순위 접수 일정(LH 평택송화 꼴) |
-| `frontend/.../announcementDetail/labels.test.ts` | 탭·거르기·배지 5개 |
+| `frontend/.../announcementDetail/labels.test.ts` | 탭·거르기·배지 5개, 단계 이름 2개 |
 
 ## 3. 코드
 
@@ -61,6 +62,7 @@
   - PC·모바일은 탭이 있어도 붙인다.
   - 탭이 없으면 무리 이름(「인터넷」)도 붙인다. 예: LH 1026의 서류제출 대상자 발표
   - 모르는 키·값(`INCOME=PRESENT` 등)은 붙이지 않는다.
+- 단계 이름: 원래는 코드 이름(「접수」)을 제목으로 쓰고 원문이 다르면 아래에 「원문 표기: 신청접수」를 붙였다. 줄이 늘고 같은 말이 두 번 보여, 원문 표기를 제목으로 올리고 원문이 비었을 때만 코드 이름을 쓴다. 아이콘·진행 상태는 지금처럼 코드로 정한다. 원문이 긴 공고(「청약신청 10.14(수) ~ 10.15(목) 10:00~16:00」)는 제목이 길어지고 날짜가 두 번 보일 수 있다.
 - `appliesIf`는 선택 칸이다. 배포 전 서버처럼 칸이 없으면 지금과 같다.
 - 「진행 중」·D-day는 탭에 보이는 일정으로 센다.
 
@@ -70,7 +72,7 @@
 | --- | --- |
 | `./gradlew build` (backend, Gradle은 JDK 21로 띄움) | BUILD SUCCESSFUL. checkstyle·NullAway 컴파일·테스트 1269개 실패 0 |
 | `npm run typecheck`, `npm run lint`, `npm run format:check` (frontend) | 통과 |
-| `npm test` (frontend) | 46 suites, 617 tests 통과(새 5개 포함) |
+| `npm test` (frontend) | 46 suites, 617 tests 통과(새 5개 포함). 단계 이름 변경 뒤 619 tests 통과 |
 | Expo 웹 미리보기(mock 모드, 375×812) | `lh-wonjong-national-waitlist`: 인터넷 탭에 공고·접수 1~3순위(06:00)·서류제출 대상자 발표, 현장·방문 탭에 공고·접수 1~3순위(10:00). `lh-jeju-youth-purchase`: 탭·배지 없이 지금과 같고 「진행 중」·「마감 D-7」 그대로. 콘솔 오류 없음 |
 
 - 실서버 화면(LH 평택송화)은 BE·FE 배포 뒤 개발 서버에서 확인한다. 이번에는 mock으로만 봤다.
