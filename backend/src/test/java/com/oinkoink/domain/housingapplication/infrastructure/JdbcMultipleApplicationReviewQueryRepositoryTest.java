@@ -139,6 +139,44 @@ class JdbcMultipleApplicationReviewQueryRepositoryTest {
     }
 
     @Test
+    @DisplayName("입주 신호는 요청 ids와 무관하게 본인의 진행 중 당첨·계약 완료와 사유 없이 종료한 계약 완료만 읽는다")
+    void readsOnlyOwnMoveInSignals() {
+        assertThat(query.findMoveInSignals(990001)).isEmpty();
+
+        jdbc.update("update housing.housing_application_record set current_status='SELECTED' "
+            + "where housing_application_record_id=990101");
+        assertThat(query.findMoveInSignals(990001)).singleElement().satisfies(context -> {
+            assertThat(context.applicationId()).isEqualTo(990101);
+            assertThat(context.record().status().name()).isEqualTo("SELECTED");
+            assertThat(context.record().completed()).isFalse();
+            assertThat(context.facts().legalType()).isNotNull();
+        });
+
+        jdbc.update("update housing.housing_application_record set current_status='CONTRACTED', "
+            + "is_completed=true where housing_application_record_id=990102");
+        assertThat(query.findMoveInSignals(990001)).extracting(context -> context.applicationId())
+            .containsExactlyInAnyOrder(990101L, 990102L);
+        assertThat(query.findMoveInSignals(990001)).filteredOn(context -> context.applicationId() == 990102)
+            .singleElement().satisfies(context -> {
+                assertThat(context.record().completed()).isTrue();
+                assertThat(context.record().terminationReason()).isNull();
+            });
+        assertThat(query.findMoveInSignals(990002)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("종료 사유가 있는 기록과 종료 목록으로 옮긴 당첨 기록은 입주 신호로 읽지 않고 기존 조회는 바뀌지 않는다")
+    void doesNotReadTerminatedOrClosedSelectedAsSignal() {
+        jdbc.update("update housing.housing_application_record set current_status='CONTRACTED', "
+            + "is_completed=true, termination_reason='WITHDRAWN' where housing_application_record_id=990105");
+        jdbc.update("update housing.housing_application_record set current_status='SELECTED', "
+            + "is_completed=true where housing_application_record_id=990102");
+
+        assertThat(query.findMoveInSignals(990001)).isEmpty();
+        assertThat(query.findRecords(990001, Set.of(990102L, 990105L))).isEmpty();
+    }
+
+    @Test
     @DisplayName("심사 제출 기록을 지우면 신청 단계 제출 기록이 남아도 심사 제출로 보지 않는다")
     void deletingReviewSubmissionDoesNotTreatApplySubmissionAsReviewFact() {
         jdbc.update("delete from housing.document_submission_fact "
