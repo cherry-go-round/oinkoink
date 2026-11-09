@@ -531,6 +531,20 @@ export function cancelMockSubmission(applicationId: string): null {
   return null;
 }
 
+/** 07-5 확인 건 mock(B18)이 쓰는 진행 중 기록 목록. 상태·「제출했어요」 기록을 함께 준다. */
+export function listMockActiveApplicationStates() {
+  return mockItems
+    .filter((item) => !item.completed)
+    .map((item) => ({
+      applicationId: item.applicationId,
+      noticeId: item.noticeId,
+      noticeTitle: item.noticeTitle,
+      status: item.status,
+      statusFlow: item.statusFlow,
+      hasReviewSubmission: reviewSubmissions.has(item.applicationId),
+    }));
+}
+
 /** B7. 종료 기록만 지운다. 제출 기록도 함께 지운다(명세 B7 「ON DELETE CASCADE」). */
 export function deleteMockHousingApplication(applicationId: string): null {
   const item = findMockItem(applicationId);
