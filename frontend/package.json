@@ -22,6 +22,7 @@
   "dependencies": {
     "@expo/ui": "~57.0.25",
     "@react-native-kakao/core": "^3.2.0",
+    "@react-native-kakao/share": "^3.2.0",
     "@react-native-kakao/user": "^3.2.0",
     "@tanstack/react-query": "^5.104.5",
     "expo": "~57.0.30",

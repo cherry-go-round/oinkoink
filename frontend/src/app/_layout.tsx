@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack, usePathname } from 'expo-router';
+import { router, Stack, usePathname, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -7,6 +7,11 @@ import { useEffect, useState } from 'react';
 
 import { queryClient } from '@/api/queryClient';
 import { LaunchSplash } from '@/components/LaunchSplash';
+import {
+  getAnnouncementPath,
+  getPendingSharedNoticeId,
+  setPendingSharedNoticeId,
+} from '@/features/announcementDetail/sharedNoticeLink';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { KAKAO_CALLBACK_PATH } from '@/features/auth/kakaoAuthorization';
@@ -61,6 +66,20 @@ function RootNavigator() {
       queryClient.clear();
     }
   }, [status]);
+
+  // 카카오톡 공유 링크로 들어온 공고(+native-intent.tsx)는 로그인·온보딩을 마친 뒤 연다(-564).
+  // 이미 로그인돼 있으면 링크가 바로 그 화면을 열었으므로 기억만 지운다.
+  useEffect(() => {
+    const noticeId = getPendingSharedNoticeId();
+    if (!isReady || !isSignedIn || isOnboardingPending || !noticeId) {
+      return;
+    }
+    setPendingSharedNoticeId(null);
+    const path = getAnnouncementPath(noticeId);
+    if (pathname !== path) {
+      router.push(path as Href);
+    }
+  }, [isReady, isSignedIn, isOnboardingPending, pathname]);
 
   return (
     <>

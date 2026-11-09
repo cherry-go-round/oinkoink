@@ -50,28 +50,36 @@ export async function requestKakaoCredential(
   return authorizationCode ? { type: 'authorizationCode', authorizationCode } : null;
 }
 
-/** 카카오 SDK 네이티브 모듈이 들어 있는 앱인지. 웹과 Expo Go에는 없다. */
-function canUseKakaoSdk(): boolean {
+/** 카카오 SDK 네이티브 모듈이 들어 있는 앱인지. 웹과 Expo Go에는 없다. 카카오톡 공유(-564)도 쓴다. */
+export function canUseKakaoSdk(): boolean {
   return (
     Platform.OS !== 'web' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient
   );
 }
 
-/** SDK 초기화는 앱이 켜진 뒤 한 번만 한다. 실패하면 다음 로그인 때 다시 시도한다. */
+/** SDK 초기화는 앱이 켜진 뒤 한 번만 한다. 실패하면 다음 로그인·공유 때 다시 시도한다. */
 let kakaoSdkInitialization: Promise<void> | null = null;
+
+/**
+ * 카카오 SDK를 초기화한다(앱 전용, `canUseKakaoSdk()`일 때만 부른다). 로그인과 카카오톡 공유가 같이 쓴다.
+ * 네이티브 모듈은 불러오는 순간 찾으므로, 모듈이 없는 Expo Go에서 화면이 깨지지 않게 쓸 때만 불러온다.
+ */
+export async function initializeKakaoSdk(): Promise<void> {
+  if (!kakaoSdkInitialization) {
+    kakaoSdkInitialization = import('@react-native-kakao/core')
+      .then(({ initializeKakaoSDK }) => initializeKakaoSDK(getKakaoNativeAppKey()))
+      .catch((error: unknown) => {
+        kakaoSdkInitialization = null;
+        throw error;
+      });
+  }
+  await kakaoSdkInitialization;
+}
 
 /** 카카오 SDK로 로그인하고 액세스 토큰을 받는다. 카카오톡이 없거나 실패하면 SDK가 카카오계정 로그인으로 넘어간다. */
 async function requestKakaoAccessToken(): Promise<string | null> {
-  // 네이티브 모듈은 불러오는 순간 찾으므로, 모듈이 없는 Expo Go에서 화면이 깨지지 않게 쓸 때만 불러온다.
-  const [{ initializeKakaoSDK }, { login }] = await Promise.all([
-    import('@react-native-kakao/core'),
-    import('@react-native-kakao/user'),
-  ]);
-  kakaoSdkInitialization ??= initializeKakaoSDK(getKakaoNativeAppKey()).catch((error: unknown) => {
-    kakaoSdkInitialization = null;
-    throw error;
-  });
-  await kakaoSdkInitialization;
+  await initializeKakaoSdk();
+  const { login } = await import('@react-native-kakao/user');
   try {
     const token = await login();
     return token.accessToken;

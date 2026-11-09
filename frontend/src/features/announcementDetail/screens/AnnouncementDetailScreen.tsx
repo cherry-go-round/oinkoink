@@ -49,6 +49,7 @@ import { TrackIdentificationBlock } from '../components/TrackIdentificationBlock
 import { TrackSelectSheet } from '../components/TrackSelectSheet';
 import { type FilterContext, sortUnitsByRegions } from '../filterContext';
 import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
+import { shareNoticeToKakaoTalk } from '../kakaoShare';
 import { useConditions } from '../hooks/useConditions';
 import { useHousingUnits } from '../hooks/useHousingUnits';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
@@ -132,6 +133,7 @@ export function AnnouncementDetailScreen({
   // 단지 위치(A28)는 부가 정보라 실패해도 주택 목록을 막지 않고 칸만 뺀다.
   const complexesRequest = useNoticeComplexes(noticeId);
   const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
+  const [shareMessage, setShareMessage] = useState<string | null>(null);
   const [questionMessage, setQuestionMessage] = useState<string | null>(null);
   const questionSheet = useQuestionSheet(noticeId, setQuestionMessage);
   // 입구 카드는 보고 있는 신청 구분의 질문만 보여 주고, 버튼은 그 질문을 순서대로 이어 묻는다.
@@ -254,6 +256,20 @@ export function AnnouncementDetailScreen({
     } else {
       router.replace('/announcements');
     }
+  }
+
+  // 카카오톡 공유(-564). 친구·채팅방 고르기는 카카오 화면에서 한다. 웹·Expo Go는 SDK가 없어 안내만 한다.
+  function handleSharePress() {
+    if (!summary) {
+      return;
+    }
+    shareNoticeToKakaoTalk(summary)
+      .then((result) => {
+        if (result === 'unsupported') {
+          setShareMessage('앱에서만 공유할 수 있어요.');
+        }
+      })
+      .catch(() => setShareMessage('카카오톡으로 공유하지 못했어요'));
   }
 
   // 공고문 파일이 없으면 기관 게시글을 연다(A14 `noticeFileId`).
@@ -491,12 +507,13 @@ export function AnnouncementDetailScreen({
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
-  const toastMessage = detail.toastMessage ?? linkErrorMessage ?? questionMessage;
+  const toastMessage = detail.toastMessage ?? linkErrorMessage ?? shareMessage ?? questionMessage;
   const { hideToast: hideDetailToast } = detail;
   // 토스트는 onHide가 바뀌면 타이머를 다시 거므로 같은 함수를 유지한다.
   const hideToast = useCallback(() => {
     hideDetailToast();
     setLinkErrorMessage(null);
+    setShareMessage(null);
     setQuestionMessage(null);
   }, [hideDetailToast]);
 
@@ -509,8 +526,18 @@ export function AnnouncementDetailScreen({
           onPress={handleBackPress}
           style={styles.iconButton}
         >
-          <Image source={require('@/assets/icons/back.svg')} style={styles.backIcon} />
+          <Image source={require('@/assets/icons/back.svg')} style={styles.topBarIcon} />
         </Pressable>
+        {summary ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="카카오톡으로 공유"
+            onPress={handleSharePress}
+            style={styles.iconButton}
+          >
+            <Image source={require('@/assets/icons/share.svg')} style={styles.topBarIcon} />
+          </Pressable>
+        ) : null}
       </View>
 
       {!summary && detail.isSummaryLoading ? (
@@ -680,6 +707,7 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     height: sizes.topAppBarHeight,
     paddingHorizontal: spacing[12],
   },
@@ -691,7 +719,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     padding: fineSpacing[6],
   },
-  backIcon: {
+  topBarIcon: {
     width: sizes.iconLarge,
     height: sizes.iconLarge,
   },
