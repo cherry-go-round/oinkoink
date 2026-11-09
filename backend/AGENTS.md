@@ -66,6 +66,7 @@ com/oinkoink/
   2. `judgment`
   3. `housingapplication`
   4. `preparation`
+  5. `notification`
 
 앞 순서 모듈의 기능에 뒤 모듈의 정보가 필요하면, 앞 모듈이 인터페이스를 정의하고 뒤 모듈이 구현한다. 뒤 모듈의 기능이면 그 모듈로 옮긴다. 인터페이스 이름은 [네이밍 문서](../docs/conventions/backend/function-naming.md#7-타입-이름과-화면-이름)의 `*QueryRepository`·`*Port`를 따르고, 근거는 [ADR 0017](docs/adr/0017-notice-module-order-violations.md)이다. 순서 규칙은 위반을 동결하지 않고 바로 실패한다.
 

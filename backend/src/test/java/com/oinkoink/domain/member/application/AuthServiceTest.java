@@ -63,7 +63,7 @@ class AuthServiceTest {
 
     private final AuthService authService = new AuthService(
         memberRepository, refreshTokenRepository, memberSignupWriter, kakaoAuthClient, jwtProvider, jwtProperties,
-        passwordEncoder, TestClocks.DEFAULT);
+        passwordEncoder, TestClocks.DEFAULT, mock(PushDeviceLogoutPort.class));
 
     private static final OffsetDateTime NOW = OffsetDateTime.now(TestClocks.DEFAULT);
     private static final List<String> ALL_TERM_IDS = List.of("service", "privacy", "sensitive");

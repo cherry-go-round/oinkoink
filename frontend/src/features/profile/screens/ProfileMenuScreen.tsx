@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { type Href, router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -33,6 +33,8 @@ export function ProfileMenuScreen() {
   } = useInterestRegions();
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | undefined>();
+  const isLoggingOut = useRef(false);
 
   function handleRegionPress() {
     clearSaveError();
@@ -42,6 +44,20 @@ export function ProfileMenuScreen() {
   async function handleRegionApply(regions: InterestRegion[]) {
     if (await saveRegions(regions)) {
       setIsRegionSheetOpen(false);
+    }
+  }
+
+  async function handleLogout() {
+    if (isLoggingOut.current) return;
+    isLoggingOut.current = true;
+    setLogoutError(undefined);
+    try {
+      await logout();
+      setIsLogoutConfirmOpen(false);
+    } catch {
+      setLogoutError('로그아웃하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
+    } finally {
+      isLoggingOut.current = false;
     }
   }
 
@@ -67,7 +83,13 @@ export function ProfileMenuScreen() {
           ))}
         </MenuCard>
         <MenuCard title="회원">
-          <MenuRow label="로그아웃" onPress={() => setIsLogoutConfirmOpen(true)} />
+          <MenuRow
+            label="로그아웃"
+            onPress={() => {
+              setLogoutError(undefined);
+              setIsLogoutConfirmOpen(true);
+            }}
+          />
         </MenuCard>
       </ScrollView>
       {isRegionSheetOpen && (
@@ -83,10 +105,10 @@ export function ProfileMenuScreen() {
         <DeleteConfirmDialog
           title="로그아웃할까요?"
           description="다시 로그인하면 저장한 정보를 그대로 볼 수 있어요."
+          note={logoutError}
           confirmLabel="로그아웃"
           onConfirm={() => {
-            setIsLogoutConfirmOpen(false);
-            logout();
+            void handleLogout();
           }}
           onCancel={() => setIsLogoutConfirmOpen(false)}
         />
