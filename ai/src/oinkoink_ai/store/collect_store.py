@@ -183,7 +183,11 @@ def update_post_status(
 
 @dataclass(frozen=True)
 class RecheckNotice:
-    """다시 볼 저장 공고(366): 원공고 정보, 게시글 주소·현재 제목, 현재 버전 문서 주소."""
+    """다시 볼 저장 공고(366): 원공고 정보, 게시글 주소·현재 제목, 현재 버전 첨부 주소.
+
+    `document_urls`는 현재 버전의 문서 행 주소와 성공한 첨부 수집시도 주소를 합친 것이다(548).
+    내용이 같은 첨부는 문서 행이 하나만 남고, 받지 않는 링크 첨부는 수집시도가 없기 때문이다.
+    """
 
     saved: SavedNotice
     post_url: str
@@ -206,8 +210,14 @@ def list_recheck_notices(
                        AS max_version_no,
                    COALESCE(v.payload_json->>'post_url', n.source_url) AS post_url,
                    COALESCE(v.payload_json->>'title', n.title) AS title,
-                   (SELECT array_agg(d.source_url) FROM notice_document d
-                     WHERE d.notice_version_id = v.notice_version_id) AS document_urls
+                   ARRAY(SELECT d.source_url FROM notice_document d
+                          WHERE d.notice_version_id = v.notice_version_id
+                            AND d.source_url IS NOT NULL
+                         UNION
+                         SELECT c.source_url FROM collect_attempt c
+                          WHERE c.notice_version_id = v.notice_version_id
+                            AND c.target = 'ATTACHMENT' AND c.result = 'SUCCESS'
+                            AND c.source_url IS NOT NULL) AS document_urls
             FROM notice n
             JOIN notice_version v ON v.notice_version_id = n.current_notice_version_id
             LEFT JOIN supply_type_mapping m ON m.supply_type_mapping_id = n.supply_type_mapping_id
