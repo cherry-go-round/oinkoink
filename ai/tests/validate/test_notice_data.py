@@ -238,6 +238,39 @@ def test_units_with_same_road_address_are_merged() -> None:
     assert any("같은 주소 모집단위 RU-a-B02-01" in mark for mark in data.marks)
 
 
+def test_merged_unit_names_drop_unit_numbers() -> None:
+    """613 SH 311965: LLM이 호수를 이름에 붙여 호마다 단위를 냈다. 합친 단위는 건물 전체다."""
+    data = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B01",
+                recruit_units=[
+                    _unit("RU-a-B01-01", name="인수봉로 72길 15-18 해피하우스 202호"),
+                    _unit("RU-a-B01-02", name="인수봉로 72길 15-18 해피하우스 303호"),
+                    _unit("RU-a-B01-03", name="삼양로 123길 40-8 해피하우스 402호"),
+                ],
+                rent_conditions=[_rent("RC-a-B01-01", "RU-a-B01-02")],
+                track_labels={"RC-a-B01-01": "YOUTH|GENERAL|DEFAULT"},
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    # 호수가 하나뿐인 건물(402호)은 그대로 둔다. 순서도 그대로다
+    assert [(u.recruit_unit_id, u.name, u.natural_key) for u in data.recruit_units] == [
+        ("RU-a-B01-01", "인수봉로 72길 15-18 해피하우스", "인수봉로 72길 15-18 해피하우스|강동구"),
+        (
+            "RU-a-B01-03",
+            "삼양로 123길 40-8 해피하우스 402호",
+            "삼양로 123길 40-8 해피하우스 402호|강동구",
+        ),
+    ]
+    [rent] = data.rent_conditions
+    assert rent.recruit_unit_id == "RU-a-B01-01"
+    assert rent.natural_key.startswith("인수봉로 72길 15-18 해피하우스|강동구|")
+
+
 def test_units_without_road_address_are_not_merged_by_address() -> None:
     data = finish_notice_data(
         [
