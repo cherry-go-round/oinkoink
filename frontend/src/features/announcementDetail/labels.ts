@@ -823,22 +823,14 @@ export function getScheduleEventCodeName(code: string, sourceLabel: string): str
 }
 
 /**
- * 일정 단계 이름. 코드로 FE가 붙이고, 기타(`OTHER`)나 모르는 코드면 원문 표기를 쓴다(A16).
- * 모집 구분이 있으면 앞에 붙인다. 예: '재공급 · 접수'
+ * 일정 단계 이름. 공고에 적힌 원문 표기(「신청접수」·「인터넷/모바일신청 서류제출 대상자 발표」)를 그대로 쓰고,
+ * 원문이 없을 때만 코드 이름(「접수」)을 쓴다(A16, -617). 모집 구분이 있으면 앞에 붙인다. 예: '재공급 · 신청접수'
  */
 export function getScheduleEventName(event: ScheduleEvent): string {
+  const sourceLabel = event.sourceLabel?.trim() || null;
   const codeName = isScheduleEventCode(event.event) ? SCHEDULE_EVENT_NAMES[event.event] : null;
-  const name = codeName ?? event.sourceLabel ?? '기타 일정';
+  const name = sourceLabel ?? codeName ?? '기타 일정';
   return event.recruitGroup ? `${event.recruitGroup.name} · ${name}` : name;
-}
-
-/** 원문 표기가 FE 단계 이름과 다르면 그 원문. 같거나 없으면 null */
-export function getScheduleSourceNote(event: ScheduleEvent): string | null {
-  const codeName = isScheduleEventCode(event.event) ? SCHEDULE_EVENT_NAMES[event.event] : null;
-  if (!codeName || !event.sourceLabel || event.sourceLabel === codeName) {
-    return null;
-  }
-  return event.sourceLabel;
 }
 
 /** 일정 날짜 줄. 확정이 아니면 원문 표기 그대로 두고, 없는 날짜를 만들지 않는다. */

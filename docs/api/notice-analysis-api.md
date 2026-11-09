@@ -2658,8 +2658,8 @@ GET /notices/{noticeId}/schedule?trackId={trackId}
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
-| `event` | `DB` | `notice_schedule.event` 코드(접수는 `APPLY`). FE가 코드로 이름을 붙이고, 모르는 코드면 `sourceLabel`. `APPLY` 외 코드는 예시 |
-| `sourceLabel` | `DB` | 원문 일정 표기 |
+| `event` | `DB` | `notice_schedule.event` 코드(접수는 `APPLY`). FE는 아이콘·진행 상태에 쓰고, `sourceLabel`이 비었을 때만 코드로 이름을 붙인다(-617). `APPLY` 외 코드는 예시 |
+| `sourceLabel` | `DB` | 원문 일정 표기. FE 「전체 일정」은 이 값을 단계 이름으로 쓴다(「신청접수」·「인터넷/모바일신청 서류제출 대상자 발표」, -617) |
 | `trackId` | `DB` | `notice_schedule.apply_track_id`. `null`이면 공고 공통 |
 | `recruitGroup` | `DB` | 모집 구분(A15와 같은 모양) |
 | `dateStatus` | `DB` | `FIXED`·`TBD`·`INDIVIDUAL_NOTICE` |

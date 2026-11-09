@@ -26,6 +26,7 @@ import {
   getRentStatusText,
   getScheduleDateText,
   getScheduleDeadlineText,
+  getScheduleEventName,
   getTrackSummary,
   hasInputQuestions,
   isDirectCheckCondition,
@@ -920,5 +921,24 @@ describe('신청 방법·순위별 일정(-617)', () => {
         false,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('일정 단계 이름(-617)', () => {
+  test('공고 원문 표기를 쓰고, 원문이 없을 때만 코드 이름을 쓴다', () => {
+    expect(getScheduleEventName(createEvent({ sourceLabel: '신청접수' }))).toBe('신청접수');
+    expect(getScheduleEventName(createEvent({ sourceLabel: null }))).toBe('접수');
+    expect(getScheduleEventName(createEvent({ sourceLabel: '  ' }))).toBe('접수');
+    expect(getScheduleEventName(createEvent({ event: 'OTHER', sourceLabel: null }))).toBe(
+      '기타 일정',
+    );
+  });
+
+  test('모집 구분이 있으면 앞에 붙인다', () => {
+    expect(
+      getScheduleEventName(
+        createEvent({ sourceLabel: '신청접수', recruitGroup: { id: 'RG-2', name: '재공급' } }),
+      ),
+    ).toBe('재공급 · 신청접수');
   });
 });

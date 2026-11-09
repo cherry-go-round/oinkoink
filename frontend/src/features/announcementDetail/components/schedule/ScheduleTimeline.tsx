@@ -11,7 +11,6 @@ import {
   getScheduleDateText,
   getScheduleDeadlineText,
   getScheduleEventName,
-  getScheduleSourceNote,
   getScheduleStepState,
   isScheduleEventCode,
   listScheduleConditionLabels,
@@ -49,7 +48,7 @@ interface ScheduleTimelineProps {
 
 /**
  * 전체 일정 세로 타임라인(Figma `385:278`). 공고에 적힌 순서 그대로 단계를 그린다.
- * 신청 방법·순위·소득 구간으로 갈린 일정은 이름 옆에 배지를 붙인다(-617).
+ * 단계 이름은 공고 원문 표기다. 신청 방법·순위·소득 구간으로 갈린 일정은 이름 옆에 배지를 붙인다(-617).
  */
 export function ScheduleTimeline({ events, today, hasChannelTabs = false }: ScheduleTimelineProps) {
   return (
@@ -59,7 +58,6 @@ export function ScheduleTimeline({ events, today, hasChannelTabs = false }: Sche
         const markerColors = MARKER_COLORS[state];
         const isLast = index === events.length - 1;
         const deadlineText = getScheduleDeadlineText(event, today);
-        const sourceNote = getScheduleSourceNote(event);
         const icon = STEP_ICONS[isScheduleEventCode(event.event) ? event.event : 'OTHER'];
         const conditionLabels = listScheduleConditionLabels(event, hasChannelTabs);
 
@@ -89,9 +87,6 @@ export function ScheduleTimeline({ events, today, hasChannelTabs = false }: Sche
               </View>
               <Text style={styles.dateText}>{getScheduleDateText(event)}</Text>
               {deadlineText ? <Text style={styles.noteText}>{deadlineText}</Text> : null}
-              {sourceNote ? (
-                <Text style={styles.noteText}>{`원문 표기: ${sourceNote}`}</Text>
-              ) : null}
               {event.condition ? <Text style={styles.noteText}>{event.condition}</Text> : null}
             </View>
           </View>
