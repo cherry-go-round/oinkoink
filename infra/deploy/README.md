@@ -179,6 +179,7 @@ done
 | S3 접근 키 | 예 | `infra/s3/README.md` "접근 키 보관" |
 | `JWT_SECRET` | 예 | JWT 서명 비밀값. `openssl rand -base64 48`의 **출력값**을 붙여 넣는다(S15P31A303-166) |
 | `KAKAO_CLIENT_ID` | 예 | 카카오 콘솔 → 앱 키 → REST API 키 |
+| `KAKAO_APP_ID` | 예 | 카카오 콘솔 → 내 애플리케이션 → 앱의 **앱 ID**(숫자만). 앱 SDK 로그인 토큰이 우리 앱의 것인지 확인한다. REST API 키와 다른 값이다(S15P31A303-575) |
 | `KAKAO_CLIENT_SECRET` | 아니오 | 카카오 콘솔 → 보안 → Client Secret을 켰을 때만 |
 | `KAKAO_REDIRECT_URI` | 아니오 | 카카오 콘솔에 등록한 Redirect URI. 없으면 `https://oinkoink.kr/auth/kakao/callback`(S15P31A303-335) |
 

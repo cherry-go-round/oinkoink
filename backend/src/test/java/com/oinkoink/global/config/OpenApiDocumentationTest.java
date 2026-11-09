@@ -63,7 +63,10 @@ class OpenApiDocumentationTest {
         // + 내 정보 단계 수정·저장 전 확인 2개(CHG -244)
         // + 서류 목록·발급 기준 2개(B20·B21 -187)
         // + 서류 준비 진행률(B22 -382)
-        assertThat(paths.size()).isEqualTo(62);
+        // + 카카오 앱 SDK 로그인(-575)
+        assertThat(paths.size()).isEqualTo(63);
+        assertThat(paths.path("/api/auth/kakao/token-login").path("post").path("summary").asString())
+            .isEqualTo("카카오 앱 로그인(SDK 액세스 토큰)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-progress").path("get")
             .path("summary").asString()).isEqualTo("서류 준비 진행률(B22)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}/documents").path("get").path("summary")

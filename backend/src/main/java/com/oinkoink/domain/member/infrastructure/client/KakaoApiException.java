@@ -5,7 +5,10 @@ package com.oinkoink.domain.member.infrastructure.client;
  */
 public class KakaoApiException extends RuntimeException {
 
-    /** INVALID_GRANT: 인가 코드가 잘못됨·만료(사용자 재시도). UNAVAILABLE: 카카오 응답 없음·오류(일시적) */
+    /**
+     * INVALID_GRANT: 인가 코드·액세스 토큰이 잘못됨·만료 또는 다른 앱의 토큰(사용자 재시도).
+     * UNAVAILABLE: 카카오 응답 없음·오류(일시적)
+     */
     public enum Reason {
         INVALID_GRANT,
         UNAVAILABLE

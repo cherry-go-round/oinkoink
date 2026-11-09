@@ -46,7 +46,7 @@ import com.oinkoink.support.TestClocks;
 import io.jsonwebtoken.JwtException;
 
 /**
- * 로그인 분기(신규/기존), 가입(필수 동의·중복 가입), 토큰 회전, 로그아웃 후 재발급 실패, 카카오 실패 분류를 본다.
+ * 로그인 분기(신규/기존, 인가 코드·앱 SDK 토큰), 가입(필수 동의·중복 가입), 토큰 회전, 로그아웃 후 재발급 실패, 카카오 실패 분류를 본다.
  * 카카오 호출과 저장소는 모킹한다. 실제 DB 저장·UNIQUE 제약은 {@link SignupIntegrationTest}에서 본다.
  */
 class AuthServiceTest {
@@ -109,6 +109,56 @@ class AuthServiceTest {
         verify(refreshTokenRepository).save(saved.capture());
         assertThat(saved.getValue().getMemberId()).isEqualTo(7L);
         assertThat(saved.getValue().getDeviceId()).isEqualTo("device-1");
+    }
+
+    @Test
+    void tokenLoginNewUserGetsSignupRequired() {
+        when(kakaoAuthClient.fetchKakaoSubjectByAccessToken("sdk-token")).thenReturn("kakao-1");
+        when(memberRepository.findByKakaoSubject("kakao-1")).thenReturn(Optional.empty());
+        when(jwtProvider.issueSignupToken("kakao-1")).thenReturn("signup-token");
+
+        KakaoLoginResponse response = authService.kakaoTokenLogin("sdk-token", null);
+
+        assertThat(response.status()).isEqualTo(LoginStatus.SIGNUP_REQUIRED);
+        assertThat(response.signupToken()).isEqualTo("signup-token");
+        verify(refreshTokenRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void tokenLoginExistingUserGetsTokensAndOnboardingFlag() {
+        Member member = mock(Member.class);
+        when(member.getMemberId()).thenReturn(7L);
+        when(member.isOnboardingCompleted()).thenReturn(false);
+        when(kakaoAuthClient.fetchKakaoSubjectByAccessToken("sdk-token")).thenReturn("kakao-1");
+        when(memberRepository.findByKakaoSubject("kakao-1")).thenReturn(Optional.of(member));
+        when(jwtProvider.issueAccessToken(7L)).thenReturn("access-token");
+
+        KakaoLoginResponse response = authService.kakaoTokenLogin("sdk-token", "device-1");
+
+        assertThat(response.status()).isEqualTo(LoginStatus.AUTHENTICATED);
+        assertThat(response.accessToken()).isEqualTo("access-token");
+        assertThat(response.onboardingCompleted()).isFalse();
+        ArgumentCaptor<RefreshToken> saved = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository).save(saved.capture());
+        assertThat(saved.getValue().getDeviceId()).isEqualTo("device-1");
+    }
+
+    @Test
+    void tokenLoginRejectedTokenBecomesLoginFailed() {
+        when(kakaoAuthClient.fetchKakaoSubjectByAccessToken("other-app-token"))
+            .thenThrow(new KakaoApiException(KakaoApiException.Reason.INVALID_GRANT, "다른 앱"));
+
+        assertThatThrownBy(() -> authService.kakaoTokenLogin("other-app-token", null))
+            .isInstanceOf(KakaoLoginFailedException.class);
+    }
+
+    @Test
+    void tokenLoginKakaoUnavailableBecomesProviderUnavailable() {
+        when(kakaoAuthClient.fetchKakaoSubjectByAccessToken("sdk-token"))
+            .thenThrow(new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "연결 실패"));
+
+        assertThatThrownBy(() -> authService.kakaoTokenLogin("sdk-token", null))
+            .isInstanceOf(AuthProviderUnavailableException.class);
     }
 
     @Test

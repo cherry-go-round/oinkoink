@@ -12,6 +12,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -95,6 +96,21 @@ public class AuthService {
     public KakaoLoginResponse kakaoLogin(String authorizationCode, @Nullable String redirectUri,
         @Nullable String deviceId) {
         String kakaoSubject = fetchKakaoSubject(authorizationCode, redirectUri);
+        return loginByKakaoSubject(kakaoSubject, deviceId);
+    }
+
+    /**
+     * 카카오 앱 SDK가 준 액세스 토큰으로 로그인한다(S15P31A303-575). 결과는 {@link #kakaoLogin}과 같다.
+     *
+     * <p>토큰이 우리 앱의 것인지 카카오에서 확인한 뒤 회원 번호를 얻는다. 트랜잭션 경계도 {@link #kakaoLogin}과 같이
+     * 메서드에 두지 않아 카카오 호출 중에 커넥션을 잡지 않는다.
+     */
+    public KakaoLoginResponse kakaoTokenLogin(String accessToken, @Nullable String deviceId) {
+        String kakaoSubject = callKakao(() -> kakaoAuthClient.fetchKakaoSubjectByAccessToken(accessToken));
+        return loginByKakaoSubject(kakaoSubject, deviceId);
+    }
+
+    private KakaoLoginResponse loginByKakaoSubject(String kakaoSubject, @Nullable String deviceId) {
         return memberRepository.findByKakaoSubject(kakaoSubject)
             .map(member -> authenticatedResponse(member, deviceId))
             .orElseGet(() -> KakaoLoginResponse.signupRequired(jwtProvider.issueSignupToken(kakaoSubject)));
@@ -187,8 +203,13 @@ public class AuthService {
     }
 
     private String fetchKakaoSubject(String authorizationCode, @Nullable String redirectUri) {
+        return callKakao(() -> kakaoAuthClient.fetchKakaoSubject(authorizationCode, redirectUri));
+    }
+
+    /** 카카오 호출 실패를 로그인 실패(사용자 탓, 401)와 일시적 장애(카카오 탓, 503)로 바꾼다 */
+    private static String callKakao(Supplier<String> kakaoCall) {
         try {
-            return kakaoAuthClient.fetchKakaoSubject(authorizationCode, redirectUri);
+            return kakaoCall.get();
         } catch (KakaoApiException exception) {
             if (exception.getReason() == KakaoApiException.Reason.INVALID_GRANT) {
                 throw new KakaoLoginFailedException();

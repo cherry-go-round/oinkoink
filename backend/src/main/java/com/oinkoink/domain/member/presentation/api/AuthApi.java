@@ -11,6 +11,7 @@ import com.oinkoink.domain.member.application.dto.response.LoginIdAvailabilityRe
 import com.oinkoink.domain.member.application.dto.response.TokenResponse;
 import com.oinkoink.domain.member.presentation.dto.CredentialSignupRequest;
 import com.oinkoink.domain.member.presentation.dto.KakaoLoginRequest;
+import com.oinkoink.domain.member.presentation.dto.KakaoTokenLoginRequest;
 import com.oinkoink.domain.member.presentation.dto.LogoutRequest;
 import com.oinkoink.domain.member.presentation.dto.PasswordLoginRequest;
 import com.oinkoink.domain.member.presentation.dto.SignupRequest;
@@ -45,6 +46,18 @@ public interface AuthApi {
         description = "카카오 인가 코드 무효",
         content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
     ApiResponse<KakaoLoginResponse> kakaoLogin(@Valid @RequestBody KakaoLoginRequest request);
+
+    @PostMapping("/api/auth/kakao/token-login")
+    @Operation(summary = "카카오 앱 로그인(SDK 액세스 토큰)",
+        description = "앱이 카카오 SDK(카카오톡 또는 카카오계정 로그인)로 받은 액세스 토큰으로 로그인한다. 서버는 카카오 토큰 정보로 "
+            + "우리 앱에서 발급된 토큰인지 확인한다. 응답은 카카오 로그인과 같다: 신규 사용자는 status=SIGNUP_REQUIRED와 "
+            + "signupToken을, 기존 회원은 status=AUTHENTICATED와 accessToken·refreshToken·onboardingCompleted를 돌려준다. "
+            + "토큰이 만료·무효이거나 다른 앱의 토큰이면 401(KAKAO_LOGIN_FAILED), 카카오 장애는 503입니다. "
+            + "웹은 기존 인가 코드 로그인(/api/auth/kakao/login)을 쓴다.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+        description = "카카오 액세스 토큰 무효 또는 다른 앱의 토큰",
+        content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ApiFailure")))
+    ApiResponse<KakaoLoginResponse> kakaoTokenLogin(@Valid @RequestBody KakaoTokenLoginRequest request);
 
     @PostMapping("/api/auth/login")
     @Operation(summary = "아이디·비밀번호 로그인",

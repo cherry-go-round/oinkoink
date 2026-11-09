@@ -5,6 +5,7 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -16,14 +17,16 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import com.oinkoink.domain.member.infrastructure.client.dto.KakaoTokenInfoResponse;
 import com.oinkoink.domain.member.infrastructure.client.dto.KakaoTokenResponse;
 import com.oinkoink.domain.member.infrastructure.client.dto.KakaoUserResponse;
 import com.oinkoink.domain.member.infrastructure.config.KakaoProperties;
 
 /**
  * 카카오 로그인 검증 클라이언트. 인가 코드를 액세스 토큰으로 교환한 뒤 사용자 정보에서 카카오 회원 번호를 읽는다.
+ * 앱 SDK 로그인은 SDK가 준 액세스 토큰의 정보를 조회해 회원 번호를 읽는다.
  *
- * <p>인가 코드 오류(4xx)는 {@link KakaoApiException.Reason#INVALID_GRANT}, 응답 없음·그 밖의 오류는
+ * <p>인가 코드·액세스 토큰 오류(4xx·401·다른 앱의 토큰)는 {@link KakaoApiException.Reason#INVALID_GRANT}, 응답 없음·그 밖의 오류는
  * {@link KakaoApiException.Reason#UNAVAILABLE}로 구분한다. 비밀값은 설정으로만 주입한다.
  */
 public class KakaoAuthClient {
@@ -66,6 +69,48 @@ public class KakaoAuthClient {
     public String fetchKakaoSubject(String authorizationCode, @Nullable String redirectUri) {
         String accessToken = exchangeToken(authorizationCode, redirectUri);
         return fetchSubject(accessToken);
+    }
+
+    /**
+     * 앱 SDK가 준 카카오 액세스 토큰을 검증하고 카카오 회원 번호를 돌려준다(S15P31A303-575).
+     *
+     * <p>토큰 정보 조회로 토큰을 발급한 앱 ID를 확인한다. 다른 카카오 앱에서 받은 토큰도 사용자 조회는 되므로,
+     * 앱 ID가 설정과 다르면 무효 토큰과 같이 {@link KakaoApiException.Reason#INVALID_GRANT}로 거부한다.
+     * 회원 번호는 토큰 정보 응답에 있으므로 사용자 정보를 따로 조회하지 않는다.
+     *
+     * @param accessToken 카카오 SDK가 발급한 액세스 토큰
+     * @return 카카오 회원 번호(문자열)
+     */
+    public String fetchKakaoSubjectByAccessToken(String accessToken) {
+        KakaoTokenInfoResponse tokenInfo;
+        try {
+            tokenInfo = restClient.get()
+                .uri(properties.tokenInfoUri())
+                .header("Authorization", "Bearer " + accessToken)
+                .exchange((request, response) -> {
+                    HttpStatusCode status = response.getStatusCode();
+                    // 만료·잘못된 토큰은 401(카카오 오류 코드 -401)이다
+                    if (status.value() == HttpStatus.UNAUTHORIZED.value()) {
+                        throw new KakaoApiException(KakaoApiException.Reason.INVALID_GRANT, "카카오 액세스 토큰 거부");
+                    }
+                    if (!status.is2xxSuccessful()) {
+                        throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE,
+                            "카카오 토큰 정보 조회 실패: " + status.value());
+                    }
+                    return response.bodyTo(KakaoTokenInfoResponse.class);
+                });
+        } catch (ResourceAccessException exception) {
+            throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 토큰 정보 조회 연결 실패");
+        } catch (RestClientException exception) {
+            throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 토큰 정보 응답을 읽을 수 없습니다.");
+        }
+        if (tokenInfo == null || tokenInfo.id() == null || tokenInfo.appId() == null) {
+            throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 토큰 정보가 비어 있습니다.");
+        }
+        if (tokenInfo.appId() != properties.appId()) {
+            throw new KakaoApiException(KakaoApiException.Reason.INVALID_GRANT, "다른 카카오 앱의 액세스 토큰입니다.");
+        }
+        return String.valueOf(tokenInfo.id());
     }
 
     private String exchangeToken(String authorizationCode, @Nullable String redirectUri) {

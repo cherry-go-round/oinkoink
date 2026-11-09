@@ -180,6 +180,53 @@ class AuthControllerTest {
     }
 
     @Test
+    void kakaoTokenLoginReturnsTokens() throws Exception {
+        when(authService.kakaoTokenLogin("sdk-token", "d1"))
+            .thenReturn(KakaoLoginResponse.authenticated("access-1", "refresh-1", true));
+
+        mockMvc.perform(post("/api/auth/kakao/token-login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"accessToken\":\"sdk-token\",\"deviceId\":\"d1\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.status").value("AUTHENTICATED"))
+            .andExpect(jsonPath("$.data.accessToken").value("access-1"))
+            .andExpect(jsonPath("$.data.refreshToken").value("refresh-1"))
+            .andExpect(jsonPath("$.data.onboardingCompleted").value(true));
+    }
+
+    @Test
+    void kakaoTokenLoginNewUserReturnsSignupToken() throws Exception {
+        when(authService.kakaoTokenLogin("sdk-token", null)).thenReturn(KakaoLoginResponse.signupRequired("signup-1"));
+
+        mockMvc.perform(post("/api/auth/kakao/token-login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"accessToken\":\"sdk-token\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.status").value("SIGNUP_REQUIRED"))
+            .andExpect(jsonPath("$.data.signupToken").value("signup-1"))
+            .andExpect(jsonPath("$.data.accessToken").doesNotExist());
+    }
+
+    @Test
+    void blankKakaoAccessTokenIsValidationError() throws Exception {
+        mockMvc.perform(post("/api/auth/kakao/token-login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"accessToken\":\"\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.error.errors[0].field").value("accessToken"));
+    }
+
+    @Test
+    void kakaoTokenLoginFailureIsUnauthorized() throws Exception {
+        when(authService.kakaoTokenLogin(any(), any())).thenThrow(new KakaoLoginFailedException());
+
+        mockMvc.perform(post("/api/auth/kakao/token-login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"accessToken\":\"other-app-token\"}"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("KAKAO_LOGIN_FAILED"));
+    }
+
+    @Test
     void kakaoLoginFailureIsUnauthorized() throws Exception {
         when(authService.kakaoLogin(any(), any(), any())).thenThrow(new KakaoLoginFailedException());
 
