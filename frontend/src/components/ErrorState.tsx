@@ -40,20 +40,22 @@ const COPY: Record<ErrorStateKind, { message: string; description: string }> = {
 
 interface ErrorStateProps {
   error: Error;
+  /** 제목을 화면에 맞게 바꾼다(예: '일정을 불러오지 못했어요'). 안 넘기면 오류 종류의 제목. 점검 중은 바꾸지 않는다 */
+  message?: string;
   /** 같은 요청을 다시 보낸다. 점검 중에는 버튼을 보이지 않는다 */
   onRetryPress: () => void;
   size?: 'screen' | 'inline';
 }
 
 /** 목록·상세 내용 자리에 띄우는 불러오기 실패 안내(Figma COM-04 `869:1273`). */
-export function ErrorState({ error, onRetryPress, size = 'screen' }: ErrorStateProps) {
+export function ErrorState({ error, message, onRetryPress, size = 'screen' }: ErrorStateProps) {
   const kind = getErrorStateKind(error);
-  const { message, description } = COPY[kind];
+  const copy = COPY[kind];
 
   return (
     <EmptyState
-      message={message}
-      description={description}
+      message={kind === 'maintenance' ? copy.message : (message ?? copy.message)}
+      description={copy.description}
       actions={kind === 'maintenance' ? [] : [{ label: '다시 시도', onPress: onRetryPress }]}
       size={size}
     />

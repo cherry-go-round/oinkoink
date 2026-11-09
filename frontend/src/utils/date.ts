@@ -33,6 +33,34 @@ export function getDayOfMonth(dateKey: DateKey): number {
   return parseDateKey(dateKey).getUTCDate();
 }
 
+/** 0(일)~6(토) */
+export function getWeekday(dateKey: DateKey): number {
+  return parseDateKey(dateKey).getUTCDay();
+}
+
+/** 그 날짜가 속한 달의 1일. */
+export function getMonthStart(dateKey: DateKey): DateKey {
+  return `${dateKey.slice(0, 7)}-01`;
+}
+
+/** 그 날짜가 속한 달의 마지막 날. */
+export function getMonthEnd(dateKey: DateKey): DateKey {
+  const date = parseDateKey(dateKey);
+  return formatDateKey(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)));
+}
+
+/** 달을 months만큼 앞뒤로 옮긴 달의 1일. 음수면 과거. */
+export function shiftMonth(dateKey: DateKey, months: number): DateKey {
+  const date = parseDateKey(dateKey);
+  return formatDateKey(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1)));
+}
+
+/** 예: '2026년 11월' */
+export function formatYearMonth(dateKey: DateKey): string {
+  const date = parseDateKey(dateKey);
+  return `${date.getUTCFullYear()}년 ${date.getUTCMonth() + 1}월`;
+}
+
 /** `to`가 `from`보다 며칠 뒤인지. 지난 날짜면 음수. */
 export function getDayDiff(from: DateKey, to: DateKey): number {
   return Math.round((parseDateKey(to).getTime() - parseDateKey(from).getTime()) / DAY_MS);

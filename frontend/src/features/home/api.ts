@@ -2,7 +2,11 @@
 // mock 모드에서는 api/mocks가 같은 모양으로 답한다.
 
 import { requestApi } from '@/api/client';
-import { getApplicantTypeLabel, getSupplyClassLabel } from '@/features/announcementDetail/labels';
+import {
+  getApplicantTypeLabel,
+  getScheduleEventCodeName,
+  getSupplyClassLabel,
+} from '@/features/announcementDetail/labels';
 import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
 import type { DateKey } from '@/utils/date';
 
@@ -23,14 +27,9 @@ export function getHomeNoticeCounts(regionCodes: string[]): Promise<Announcement
   });
 }
 
-const EVENT_NAMES: Record<string, string> = {
-  APPLY: '접수',
-  DOC_SUBMIT: '서류 제출',
-};
-
 /** 일정 이름. 접수 기간은 '접수 시작'·'접수 마감' 두 점이 된다. 모르는 코드면 원문 표기를 쓴다. */
 function getEventLabel(event: string, point: SchedulePoint, sourceLabel: string): string {
-  const name = EVENT_NAMES[event] ?? sourceLabel;
+  const name = getScheduleEventCodeName(event, sourceLabel);
   if (point === 'START') {
     return `${name} 시작`;
   }

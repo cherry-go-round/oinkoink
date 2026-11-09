@@ -6,6 +6,7 @@ import { BottomNavigation, type BottomNavigationTab } from '@/components/BottomN
 const ROUTE_TABS: Record<string, BottomNavigationTab> = {
   index: 'home',
   'announcements/index': 'announcement',
+  schedule: 'schedule',
   'applications/index': 'application',
   profile: 'profile',
 };
@@ -14,12 +15,13 @@ const ROUTE_TABS: Record<string, BottomNavigationTab> = {
 const TAB_HREFS: Record<BottomNavigationTab, Href> = {
   home: '/',
   announcement: '/announcements',
+  schedule: '/schedule',
   application: '/applications',
   profile: '/profile',
 };
 
 /**
- * 하단 탭 4개(홈·공고·신청 관리·내 정보). 공고 상세·원문 뷰어처럼 탭 밖 화면은 루트 Stack에 있어
+ * 하단 탭 5개(홈·공고·일정·신청 관리·내 정보, 11/09 결정 ⑰). 공고 상세·원문 뷰어처럼 탭 밖 화면은 루트 Stack에 있어
  * 들어가면 탭 바가 가려진다.
  * 직접 만든 탭 바라서 React Navigation 기본 탭 바처럼 `tabPress`를 직접 보낸다. 화면은 이 이벤트로
  * 「보고 있는 탭을 다시 눌렀다」를 알고 맨 위로 올리거나 새로 받는다(공고 목록).
@@ -51,6 +53,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="announcements/index" />
+      <Tabs.Screen name="schedule" />
       <Tabs.Screen name="applications/index" />
       <Tabs.Screen name="profile" />
     </Tabs>

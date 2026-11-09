@@ -23,6 +23,7 @@ export const fineSpacing = {
 // 모서리. Foundations 기준은 8·12·16·20·full이고, 나머지는 Figma 화면의 실제 값이다.
 export const radius = {
   2: 2,
+  4: 4,
   6: 6,
   8: 8,
   10: 10,
@@ -64,6 +65,16 @@ export const sizes = {
   calendarDayHeight: 44,
   calendarDayCircle: 30,
   scheduleDot: 4,
+  // 일정 탭 월 달력(Figma 07 `1699:3128`)
+  monthDayMinHeight: 82, // 주 줄 최소 높이
+  monthDayCircle: 22,
+  scheduleLaneTop: 28, // 칸 위에서 첫 막대까지
+  scheduleLaneHeight: 21, // 막대 18 + 사이 3
+  scheduleBarHeight: 18,
+  scheduleInterestBarHeight: 17,
+  scheduleMark: 4, // 날짜 목록 줄 왼쪽 색 막대 폭
+  legendSwatchWidth: 14,
+  legendSwatchHeight: 10,
   selectedDateMinHeight: 58,
   agencyLogoWidth: 32,
   agencyLogoHeight: 22,

@@ -42,6 +42,9 @@ export const textStyles = {
   caption12Bold: createTextStyle(fontFamilies.bold, 12, 18),
   caption11Medium: createTextStyle(fontFamilies.medium, 11, 16),
   caption11Bold: createTextStyle(fontFamilies.bold, 11, 16),
+  // 일정 탭 달력 막대 안 글자(Figma 07 `1699:3128`)
+  caption10Medium: createTextStyle(fontFamilies.medium, 10, 12),
+  caption10Bold: createTextStyle(fontFamilies.bold, 10, 12),
   button16Bold: createTextStyle(fontFamilies.bold, 16, 24),
   // 시트 닫기 '×' 기호. Figma에서 텍스트 스타일 없이 Regular 22로 그려져 있다.
   symbol22Regular: createTextStyle(fontFamilies.regular, 22, 28),

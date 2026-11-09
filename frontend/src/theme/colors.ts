@@ -27,6 +27,13 @@ export const colors = {
   statusSuccessBg: '#EAF5EF',
   statusError: '#BB3449',
   statusErrorBg: '#FFF0F2',
+  // 일정 탭 달력(Figma 07 `1720:2330`). 파랑은 내 신청 일정, 회색은 관심 지역 공고 접수.
+  calendarSunday: '#BB3449',
+  calendarSaturday: '#5B8DEF',
+  scheduleMine: '#5B8DEF',
+  scheduleInterest: '#EEF0F3', // 회색 막대·범례·주 구분선
+  scheduleInterestText: '#6B7684',
+  scheduleInterestMark: '#C5CAD1', // 날짜 목록의 회색 표시·다른 달 날짜
   // 카카오 로그인 버튼(카카오 디자인 가이드: 컨테이너 #FEE500, 레이블 #000000 85%). 이 버튼에만 쓴다.
   kakaoContainer: '#FEE500',
   kakaoLabel: 'rgba(0, 0, 0, 0.85)',
