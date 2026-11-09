@@ -8,15 +8,19 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.judgment.application.ClosedApplicationQueryRepository.ClosedApplication;
 import com.oinkoink.domain.judgment.infrastructure.client.ProfileSnapshot;
+import com.oinkoink.domain.judgment.infrastructure.client.dto.FactHistoryEntry;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.History;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Member;
 import com.oinkoink.domain.member.application.MemberProfileQueryService;
 import com.oinkoink.domain.member.application.MemberProfileQueryService.CompletedProfile;
+import com.oinkoink.domain.member.domain.profile.FactRecord;
 import com.oinkoink.domain.member.domain.profile.HouseholdPerson;
 import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
 
@@ -31,6 +35,7 @@ import com.oinkoink.domain.member.domain.profile.ProfileAnswer;
  *     <li>자녀·세대원 행 → members. member_id는 행 id, relation은 자녀면 CHILD, 세대원이면 행의 관계 코드다.
  *     배우자는 행이 없고 본인 칸 {@code spouse_*}로 간다(엔진이 SPOUSE를 만든다)</li>
  *     <li>계산 항목은 저장하지 않아 보내지 않는다. 엔진이 재료로 계산한다(-416)</li>
+ *     <li>값이 바뀐 적 있는 이력 대상 칸은 시점별 값을 fact_history로 함께 보낸다(-578, ADR 0020)</li>
  * </ul>
  */
 @Service
@@ -61,7 +66,8 @@ public class MemberProfileSnapshotService {
     }
 
     private ProfileSnapshot toSnapshot(long memberId, CompletedProfile profile) {
-        SplitAnswers self = split(profile.answers(), findRegionNames(profile.answers()));
+        Map<String, String> names = findRegionNames(profile.answers(), profile.factHistory());
+        SplitAnswers self = split(profile.answers(), names);
         List<Member> members = profile.persons().stream().map(MemberProfileSnapshotService::toMember).toList();
         return new ProfileSnapshot(
             Math.toIntExact(profile.inputVersion()),
@@ -69,7 +75,19 @@ public class MemberProfileSnapshotService {
             self.unknownFields(),
             self.notApplicableFields(),
             members,
-            new History(toHistoryState(profile.historyAwareness()), findHistoryRecords(memberId)));
+            new History(toHistoryState(profile.historyAwareness()), findHistoryRecords(memberId)),
+            toFactHistory(profile.factHistory(), names));
+    }
+
+    /** 시점별 값 → person.fact_history(-578). 값은 facts처럼 바꾼다(지역 코드 → 이름) */
+    private static Map<String, List<FactHistoryEntry>> toFactHistory(Map<String, List<FactRecord>> history,
+        Map<String, String> regionNames) {
+        Map<String, List<FactHistoryEntry>> result = new LinkedHashMap<>();
+        history.forEach((key, records) -> result.put(key, records.stream()
+            .map(record -> new FactHistoryEntry(record.from(), record.state().name(),
+                record.value() == null ? null : toFactValue(key, record.value(), regionNames)))
+            .toList()));
+        return result;
     }
 
     /**
@@ -138,11 +156,16 @@ public class MemberProfileSnapshotService {
         return value;
     }
 
-    /** 지역 칸에 저장된 5자리 코드의 이름을 한 번에 읽는다 */
-    private Map<String, String> findRegionNames(Map<String, ProfileAnswer> answers) {
-        List<String> codes = answers.entrySet().stream()
+    /** 지역 칸에 저장된 5자리 코드(지금 값·시점별 값)의 이름을 한 번에 읽는다 */
+    private Map<String, String> findRegionNames(Map<String, ProfileAnswer> answers,
+        Map<String, List<FactRecord>> history) {
+        Stream<@Nullable Object> current = answers.entrySet().stream()
             .filter(entry -> isRegionField(entry.getKey()) && entry.getValue().isAnswered())
-            .map(entry -> entry.getValue().value())
+            .map(entry -> entry.getValue().value());
+        Stream<@Nullable Object> past = history.entrySet().stream()
+            .filter(entry -> isRegionField(entry.getKey()))
+            .flatMap(entry -> entry.getValue().stream().map(FactRecord::value));
+        List<String> codes = Stream.concat(current, past)
             .filter(value -> value instanceof String code && REGION_CODE.matcher(code).matches())
             .map(String.class::cast)
             .distinct()

@@ -41,7 +41,7 @@ class JudgmentRequestFactoryTest {
         facts.put("applicant_monthly_income", 2800000);
         facts.put("subscription_payment_count", 3);
         ProfileSnapshot profile = new ProfileSnapshot(7, facts, Set.of("subscription_payment_count"),
-            Set.of("marriage_date"), List.of(parent), new History("NONE", List.of()));
+            Set.of("marriage_date"), List.of(parent), new History("NONE", List.of()), Map.of());
 
         Person person = factory.createPerson(profile);
 
@@ -110,7 +110,8 @@ class JudgmentRequestFactoryTest {
     }
 
     private ProfileSnapshot profile(Map<String, Object> facts, Set<String> unknownFields) {
-        return new ProfileSnapshot(7, facts, unknownFields, Set.of(), List.of(parent), new History("NONE", List.of()));
+        return new ProfileSnapshot(7, facts, unknownFields, Set.of(), List.of(parent), new History("NONE", List.of()),
+            Map.of());
     }
 
 }

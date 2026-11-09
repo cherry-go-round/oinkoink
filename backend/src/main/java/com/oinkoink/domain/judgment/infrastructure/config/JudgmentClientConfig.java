@@ -2,6 +2,7 @@ package com.oinkoink.domain.judgment.infrastructure.config;
 
 import java.time.Clock;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,8 +23,9 @@ public class JudgmentClientConfig {
     }
 
     @Bean
-    JudgmentRequestFactory judgmentRequestFactory(Clock clock) {
-        return new JudgmentRequestFactory(clock);
+    JudgmentRequestFactory judgmentRequestFactory(Clock clock,
+        @Value("${oinkoink.judgment.send-fact-history}") boolean sendFactHistory) {
+        return new JudgmentRequestFactory(clock, sendFactHistory);
     }
 
 }

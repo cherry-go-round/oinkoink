@@ -172,7 +172,7 @@ class PointsAssemblerTest {
 
     private static JudgmentDetailRequest request(Member... members) {
         Person person = new Person(7, Map.of(), List.of(), List.of(), List.of(members),
-            new History("NONE", List.of()));
+            new History("NONE", List.of()), null);
         return new JudgmentDetailRequest("req-1", LocalDate.of(2026, 10, 2), "NV-1", null, null, List.of(),
             List.of(), Map.of(), NoticeAnswers.empty(), person, null);
     }
