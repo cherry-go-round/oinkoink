@@ -194,6 +194,9 @@ def _is_number(value: Any) -> bool:
 
 
 def _format_cell_key(value: Any) -> str:
+    """값참조표 칸 키 조각. 예·아니오 축은 JSON 표기("true"·"false")로 쓴다(S15P31A303-542)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value)

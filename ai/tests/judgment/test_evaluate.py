@@ -168,6 +168,17 @@ def test_all_any_not_follow_d1() -> None:
     assert run({"not": MISSING})[0] == "NEEDS_INPUT"
 
 
+def test_spouse_subscription_without_material_passes_with_own_account() -> None:
+    """542: 배우자 칸은 묻지 않는 칸이라 본인 통장이 있으면 통과, 없으면 확인 필요다."""
+    own = cmp(user("has_subscription_account"), "==", const(True))
+    spouse = cmp(user("spouse_has_subscription_account"), "==", const(True))
+    condition = {"any": [own, spouse]}
+
+    assert run(condition, make_context(facts={"has_subscription_account": True}))[0] == "MET"
+    no_account = run(condition, make_context(facts={"has_subscription_account": False}))
+    assert no_account[0] == "NEEDS_REVIEW" and no_account[2] == ()
+
+
 def test_missing_wins_over_unknown_in_one_comparison() -> None:
     """빠짐 → NEEDS_INPUT, 모름 → NEEDS_REVIEW, 둘 다면 빠짐(D2). 0은 값이다."""
     base = make_context(facts={"n": 0})
@@ -433,6 +444,32 @@ def test_lookup_out_of_table_and_unit_mismatch_are_unsupported() -> None:
     assert run(cmp(const(1, "KRW"), "<=", lookup))[1] == ("UNSUPPORTED",)
     lookup["key"]["household_size"] = user("no_such_field")
     assert run(cmp(const(1), "<=", lookup))[0] == "NEEDS_INPUT"
+
+
+def test_lookup_bool_axis_uses_json_spelling() -> None:
+    """542: 예·아니오 축(맞벌이 등)의 칸 키는 "true"·"false"다. Python 표기로 찾으면 칸이 없다."""
+    base = make_context(facts={"has_dual_income": True})
+    first = base.extraction.lookup_table[0]
+    table = type(first).model_validate(
+        first.model_dump()
+        | {
+            "lookup_table_id": "LT-dual",
+            "axes": [
+                {"name": "household_size", "values": [2]},
+                {"name": "dual_income", "values": ["false", "true"]},
+            ],
+            "cells": {"2|false": 6452897, "2|true": 7626151},
+        }
+    )
+    extraction = base.extraction.model_copy(
+        update={"lookup_table": [*base.extraction.lookup_table, table]}
+    )
+    ctx = JudgmentContext.create(extraction, base.request)
+    lookup = {
+        "lookup": "LT-dual",
+        "key": {"household_size": const(2), "dual_income": user("has_dual_income")},
+    }
+    assert run(cmp(const(7000000), "<=", lookup), ctx)[0] == "MET"
 
 
 def test_unit_attr_and_doc_state_are_unsupported() -> None:

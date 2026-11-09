@@ -42,6 +42,13 @@ _EXCLUDED_KEYS = (
         "household_size",
     }
 )
+# 재료가 없어도 LLM에게 주는 칸. 원문이 「본인 또는 배우자」처럼 본인 칸과 any 로 묶을 때만 쓴다.
+# 엔진은 묻지 않고 확인 필요로 읽어, 본인 칸이 참이면 통과하고 거짓이면 확인 필요다(S15P31A303-542)
+_UNKNOWN_ALTERNATIVE_COLUMNS = {
+    "spouse_has_subscription_account": (
+        "배우자 청약통장 보유(예·아니오). 묻지 않는 칸이라 본인 칸과 any 로만 씀"
+    ),
+}
 _TYPE_LABELS = {ValueType.DATE: "날짜", ValueType.LONG: "원", ValueType.BOOL: "예·아니오"}
 
 
@@ -77,9 +84,11 @@ _CATALOG_COLUMNS = get_column_catalog().columns
 _USER_CATALOG_COLUMNS = tuple(c for c in _CATALOG_COLUMNS if _is_user_column(c))
 
 # 이름 → 뜻. 값 목록이 있는 컬럼은 뜻에 대문자 코드로 적는다
-USER_COLUMNS: dict[str, str] = {c.key: _describe_column(c) for c in _USER_CATALOG_COLUMNS} | {
-    "recipient_benefit_types": f"본인 수급 급여 목록({'·'.join(_BENEFIT_OPTIONS)})",
-}
+USER_COLUMNS: dict[str, str] = (
+    {c.key: _describe_column(c) for c in _USER_CATALOG_COLUMNS}
+    | {"recipient_benefit_types": f"본인 수급 급여 목록({'·'.join(_BENEFIT_OPTIONS)})"}
+    | _UNKNOWN_ALTERNATIVE_COLUMNS
+)
 
 # 세대원 행(`member_household_person`) 칼럼. 판정 요청 `members[]`의 칸 이름과 같다(S15P31A303-414)
 MEMBER_COLUMNS: dict[str, str] = {
