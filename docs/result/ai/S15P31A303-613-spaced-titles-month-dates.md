@@ -22,6 +22,8 @@
 | `ai/tests/parse/test_postprocess.py` | 띄운 자격·공급 개요 제목 분류, 제목끼리 잇지 않음 |
 | `ai/tests/extract/test_bundles.py` | 띄운 자격 장은 금지 문장이 있어도 `TITLE_WORDS` 조건이고 발췌하지 않음, 「1 공 급 개 요」는 데이터 추출 대상 |
 | `ai/tests/extract/test_rules.py` | 데이터 지시에 달 단위 일정 문구 |
+| `ai/src/oinkoink_ai/validate/notice_data.py`, `ai/src/oinkoink_ai/validate/README.md` | 같은 주소로 합친 모집단위들의 이름 끝 호수가 서로 다르면 남긴 이름에서 호수를 뗀다(natural_key 함께, 순서 유지) |
+| `ai/tests/validate/test_notice_data.py` | 202호·303호 단위 → 건물 이름 하나, 임대 참조가 옮겨짐, 호가 하나인 건물은 그대로 |
 | `backend/.../notice/application/NoticeQueryRepository.java` | `ScheduleItem`에 `@Nullable sourceText`. 기존 10개 인자 생성자는 공개 보조 생성자로 남김 |
 | `backend/.../notice/infrastructure/JdbcNoticeQueryRepository.java` | `payload_json.source_text`를 읽음. 빈 문자열은 null |
 | `backend/.../notice/application/NoticeDetailService.java` | A16 `toEvent`: FIXED가 아닌 일정에만 `sourceText` |
@@ -69,18 +71,22 @@
 | 23 B01(데이터) 2차 | 계약·입주 TBD 2줄 유지, 「소득 조사」·임대기간 메모 회복. 주택형은 「42.24」(전용면적), 「동·호 배정 2.17」은 여전히 `unextracted` | 633 |
 
 - 적재본에는 22는 1차, 23은 B04와 B01 2차를 썼다.
+- 23 B01 2차는 호수를 주택형이 아닌 모집단위 이름에 붙였다(「… 해피하우스 202호」·「… 303호」). 596 같은 주소 합치기가 둘을 「… 202호」 하나로 합쳐, 303호 주택이 202호 이름 아래 보였다(1차 적재 뒤 확인).
+- 그래서 같은 주소로 합친 이름들의 끝 호수가 서로 다르면 호수를 떼게 했다. 기록 재생으로 결과를 다시 만들었고(0크레딧), 23 모집단위는 「인수봉로 72길 15-18 해피하우스」·「삼양로 123길 40-8 해피하우스 402호」·「삼양로 123길 40-12 해피하우스 302호」다. 호가 하나뿐인 건물은 이름을 그대로 둔다.
 - 23 B01이 흔들린 것은 같은 입력에 대한 LLM 답의 차이로 본다. 지시에서 바뀐 것은 일정 규칙뿐이다.
 
 ## 4. 검증 결과
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `uv run pytest` (ai) | rebase 전 1803 passed, 49 skipped. `origin/develop`(2b638e93) rebase 뒤 1814 passed, 50 skipped. 새 테스트는 고치기 전 동작에서 실패하도록 23·GH 꼴로 만들었다 |
+| `uv run pytest` (ai) | rebase 전 1803 passed, 49 skipped. `origin/develop`(2b638e93) rebase 뒤 1814 passed, 50 skipped. 호수 떼기를 더한 뒤 1815 passed, ruff 통과. 새 테스트는 고치기 전 동작에서 실패하도록 23·GH 꼴로 만들었다 |
 | `uv run ruff check`, `uv run ruff format --check` (ai) | 통과(rebase 전·뒤) |
 | `./gradlew build` (backend, Gradle은 JDK 21로 띄우고 컴파일·테스트는 툴체인 JDK 25) | BUILD SUCCESSFUL. checkstyle·NullAway 컴파일·테스트 rebase 전 1261개, 뒤 1265개 실패 0 |
 | 실험 dry-run(분류만 바꿔 끼움) ↔ develop | 재생 9건 같음, 개발셋 GH 800·801·808, SH 23 B04만 바뀜 |
 | 이 브랜치 dry-run ↔ develop(개발셋 100건·재생 9건·SH 2건) | 실험과 같은 공고·묶음만 바뀜. GH 「1 공 급 개 요」 묶음은 데이터 추출 대상이 됨(건너뜀 이유 없음). Upstage 호출 0 |
 | GMS 재추출(위 표) | 22 규칙 9·일정 5, 23 규칙 25·일정 6·공급 4·임대 8·모집단위 3 |
+| 호수 떼기 뒤 22·23 기록 재생(0크레딧) ↔ 1차 적재본 | 22 같음, 23은 모집단위 이름과 그 키(공급·임대 natural_key)만 바뀜 |
+| 재생 9건 11/06 기록 재생 ↔ develop | 재생되는 전세·든든·전북 3건 `extraction-result.json` 같음. 나머지 6건은 develop에서도 같은 오류(11/06 기록에 지금 묶음 id 없음) |
 
 - 평가셋 재평가: 재생 9건의 묶음이 develop과 같아 결과도 같으므로 생략했다.
 - 이 PC의 기본 Java가 8이라 Gradle 실행에 JDK 21을 지정했다(`JAVA_HOME`). 처음 시도는 JVM 8로 실패했고, 두 번째는 보조 생성자가 패키지 밖에서 보이지 않아 테스트 컴파일에 실패했다. `public`을 붙여 고쳤다.
@@ -92,7 +98,7 @@
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준
-  - 적재: `load-613`을 재현님이 넣는다(`check` → `load` → `verify`).
+  - 적재: 1차 `load-613`(차수 2)은 넣었다. 호수를 뗀 `load-613`(23만 차수 3, 22는 같아 건너뜀)을 다시 넣는다.
   - 리뷰와 develop Merge. BE 변경이 있어 석호님을 리뷰어로 넣는다.
 - 위험
   - GH 800·801·808은 다음 배치부터 자격 장 본문 전체와 공급 개요 표가 추출된다. 조건 묶음이 커져 공고당 크레딧이 늘 수 있다.

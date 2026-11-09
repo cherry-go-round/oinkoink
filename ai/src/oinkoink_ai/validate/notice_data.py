@@ -53,6 +53,7 @@ _BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으�
 # 모집단위 이름 속 도로명 주소(596): 「인수봉로 72길 15-18」, 「서하로194번길 6」, 「경인로 70」
 _ROAD_ADDRESS = re.compile(r"[가-힣0-9]+(?:로|길)(?:\s*\d+\s*(?:번길|길))?\s*\d+(?:\s*-\s*\d+)?")
 _BLANK = re.compile(r"\s+")
+_UNIT_NUMBER = re.compile(r"\s*\d+\s*호\s*$")  # 이름 끝 호수(613 「… 해피하우스 202호」)
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
 # 같은 내용인지 볼 때 빼는 칸(식별·근거·원문 표기·순서)
 _IDENTITY = {"natural_key", "evidence_clause_ids", "rule_revision", "source_label", "source_order"}
@@ -173,12 +174,15 @@ def _merge_same_address_units(
     SH 311965는 위치도 절이 「신혼부부 2차 (인수봉로 72길 15-18)」를, 임대가격 표가 「인수봉로
     72길 15-18 해피하우스」를 냈다. 이름이 달라 natural_key로 안 합쳐진다. 쓰이지 않는 단위를 버리면
     안 된다(김제·익산은 그 단위가 단지 이름·위치를 들고 있다). 위치 칸이 더 찬 단위를 남긴다.
+    LLM이 호수를 이름에 붙여 호마다 단위를 내면(「… 해피하우스 202호」·「… 303호」, 613) 합친 단위가
+    건물 전체이므로 이름에서 호수를 뗀다. 단위 순서는 그대로 둔다.
     """
     groups: dict[str, list[str]] = {}
     for key, unit in kept.items():
         address = _road_address(unit.name)
         if address:
             groups.setdefault(address, []).append(key)
+    merged: dict[str, RecruitUnit | None] = {}  # 바뀐 키 → 남긴 단위(합쳐져 사라지면 None)
     for keys in groups.values():
         if len(keys) < 2:
             continue
@@ -188,7 +192,7 @@ def _merge_same_address_units(
         for key, unit in zip(keys, units, strict=True):
             if unit is target:
                 continue
-            kept.pop(key)
+            merged[key] = None
             report.marks.append(
                 f"P6b 같은 주소 모집단위 {unit.recruit_unit_id}({unit.name}) → "
                 f"{target.recruit_unit_id}"
@@ -196,9 +200,24 @@ def _merge_same_address_units(
             for old, new in renamed.items():
                 if new == unit.recruit_unit_id:
                     renamed[old] = target.recruit_unit_id
-        kept[target.natural_key] = target.model_copy(
-            update={"evidence_clause_ids": list(dict.fromkeys(evidence))}
-        )
+        update: dict[str, Any] = {"evidence_clause_ids": list(dict.fromkeys(evidence))}
+        numbers = {m.group(0).strip() for u in units if (m := _UNIT_NUMBER.search(u.name))}
+        name = _UNIT_NUMBER.sub("", target.name).strip()
+        if len(numbers) > 1 and name:
+            _, _, rest = target.natural_key.partition("|")
+            update |= {"name": name, "natural_key": f"{name}|{rest}"}
+            report.marks.append(
+                f"P6b 같은 주소 모집단위 이름에서 호수를 뗌: {target.name} → {name}"
+            )
+        merged[target.natural_key] = target.model_copy(update=update)
+    for key in list(kept):
+        if key not in merged:
+            kept[key] = kept.pop(key)  # 순서를 지키려고 차례대로 뒤에 다시 넣는다
+        elif (unit := merged[key]) is not None:
+            kept.pop(key)
+            kept[unit.natural_key] = unit
+        else:
+            kept.pop(key)
 
 
 def _road_address(name: str) -> str | None:
