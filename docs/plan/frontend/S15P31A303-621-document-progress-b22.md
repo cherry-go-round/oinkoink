@@ -18,7 +18,7 @@
 
 ## 할 일 — 파일 단위
 
-- `features/documentCheck/hooks/useDocumentProgress.ts`(새 파일): B22를 부르는 hook. `progress`가 `READY`면 `{ prepared, total }`, 그 밖이나 실패면 `null`. 키는 기존 `documentCheckKeys.progress`(서류 체크 화면과 같은 캐시)
+- `features/application/hooks/useDocumentProgress.ts`·`documentProgress.ts`(새 파일, 기능 간 import 규칙 -458에 맞춰 `application`에 둔다): B22를 부르는 hook. `progress`가 `READY`면 `{ prepared, total }`, 그 밖이나 실패면 `null`. 키는 기존 `documentCheckKeys.progress`(서류 체크 화면과 같은 캐시)
 - `features/application/screens/ApplicationDetailScreen.tsx`: 위 hook으로 받은 값을 `NextTaskCard`·`ClosedRecordSection`에 넘긴다
 - `features/application/components/NextTaskCard.tsx`: `nextTasks.documentProgress` 대신 prop `documentProgress`를 쓴다
 - `features/application/components/ActiveApplicationCard.tsx`: `DOCUMENT_TARGET` 카드에서만 hook을 불러 「서류 n개 중 m개 준비」와 막대를 그린다

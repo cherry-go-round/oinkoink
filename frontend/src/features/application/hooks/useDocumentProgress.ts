@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { getDocumentProgress } from '../api';
-import { getDocumentProgressSummary, type DocumentProgressSummary } from '../checklist';
-import { documentCheckKeys } from '../queryKeys';
+import { getDocumentProgress } from '@/features/documentCheck/api';
+import { documentCheckKeys } from '@/features/documentCheck/queryKeys';
+
+import { getDocumentProgressSummary, type DocumentProgressSummary } from '../documentProgress';
 
 /**
  * 신청 목록·상세의 「서류 준비 n / m」(B22, 명세 「신청 관리 호출 구성」).

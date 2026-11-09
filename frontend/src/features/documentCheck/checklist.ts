@@ -6,15 +6,8 @@ import type {
   ApplicationDocumentsResponse,
   DocumentCheckState,
   DocumentGroup,
-  DocumentProgressResponse,
   DocumentTarget,
 } from './types';
-
-/** 목록·상세의 「서류 준비 n / m」. */
-export interface DocumentProgressSummary {
-  prepared: number;
-  total: number;
-}
 
 const ACQUIRE_TYPE_LABELS: Record<string, string> = {
   NOTICE_FORM: '공고문 양식',
@@ -95,7 +88,7 @@ export function getTargetReasonText(target: DocumentTarget): string | null {
 }
 
 /** 묶음·전체 진행률. 대상은 B22와 같다(지금 단계, 필요·확인 필요). */
-export function countProgress(groups: DocumentGroup[]): DocumentProgressSummary {
+export function countProgress(groups: DocumentGroup[]): { prepared: number; total: number } {
   const targets = groups.flatMap((group) =>
     group.documents
       .filter((document) => document.decision !== 'NOT_REQUIRED')
@@ -148,14 +141,4 @@ export function replaceTargetStates(
       ),
     })),
   };
-}
-
-/** B22 응답 → 「서류 준비 n / m」. 지금 단계 대상이 있을 때(`READY`)만 보이고, 그 밖에는 null. */
-export function getDocumentProgressSummary(
-  response: DocumentProgressResponse,
-): DocumentProgressSummary | null {
-  if (response.progress !== 'READY' || response.total === 0) {
-    return null;
-  }
-  return { prepared: response.prepared, total: response.total };
 }

@@ -7,7 +7,6 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
-import { useDocumentProgress } from '@/features/documentCheck/hooks/useDocumentProgress';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { sizes, spacing } from '@/theme/spacing';
@@ -23,6 +22,7 @@ import {
   useDeleteApplication,
   useReviewSubmission,
 } from '../hooks/useApplicationDetail';
+import { useDocumentProgress } from '../hooks/useDocumentProgress';
 import { useApplicationStatusEditor } from '../hooks/useHousingApplications';
 import { applicationKeys } from '../queryKeys';
 

@@ -5,8 +5,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
 import { ProgressEditMenu, type MenuAnchor } from '@/components/ProgressEditMenu';
-import type { DocumentProgressSummary } from '@/features/documentCheck/checklist';
-import { useDocumentProgress } from '@/features/documentCheck/hooks/useDocumentProgress';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -18,6 +16,8 @@ import {
   type TerminationReason,
 } from '@/utils/statusFlow';
 
+import type { DocumentProgressSummary } from '../documentProgress';
+import { useDocumentProgress } from '../hooks/useDocumentProgress';
 import type { ApplicationListItem, NextAction } from '../types';
 import { AgencyLogo } from './AgencyLogo';
 import { StatusSteps } from './StatusSteps';
