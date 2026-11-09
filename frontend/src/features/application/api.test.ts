@@ -31,7 +31,6 @@ const base: Item = {
     time: null,
   },
   multipleApplicationNotice: '서류를 내면 다른 공고에 신청할 수 없어요',
-  documentProgress: { prepared: 2, total: 8 },
 };
 
 function convert(item: Item) {
@@ -69,7 +68,6 @@ describe('B2 응답 → 카드', () => {
         title: '서류 제출하기',
         dueText: '10.30 (금) 마감',
         daysLeft: 7,
-        documents: { prepared: 2, total: 8 },
       },
       multipleApplicationNotice: '서류를 내면 다른 공고에 신청할 수 없어요',
     });

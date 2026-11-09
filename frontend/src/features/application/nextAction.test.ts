@@ -31,7 +31,6 @@ const base: Item = {
   priorityCategory: null,
   assessment: null,
   nextSchedule: null,
-  documentProgress: { prepared: 1, total: 5 },
 };
 
 describe('기한 줄', () => {
@@ -70,16 +69,14 @@ describe('남은 날', () => {
 });
 
 describe('다음 할 일', () => {
-  test('서류 제출 대상만 서류 진행을 보인다', () => {
+  test('서류 제출 대상은 서류 제출하기와 마감을 보인다', () => {
     expect(
       getNextAction({ ...base, status: 'DOCUMENT_TARGET', nextSchedule: fixedEnd }, TODAY),
     ).toEqual({
       title: '서류 제출하기',
       dueText: '10.30 (금) 마감',
       daysLeft: 7,
-      documents: { prepared: 1, total: 5 },
     });
-    expect(getNextAction(base, TODAY)?.documents).toBeNull();
   });
 
   test('일정이 없어도 기관이 따로 연락하는 단계는 별도 안내를 보인다', () => {

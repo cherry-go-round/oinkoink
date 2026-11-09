@@ -2,7 +2,6 @@
 // 첫 진행 중 기록(mock-record-1)은 신청 기록 등록(applicationRecord)의 중복 확인이 쓰는 기록이라 id·공고를 바꾸지 않는다.
 
 import { ApiError } from '@/api/apiError';
-import { findMockDocumentProgress } from '@/features/documentCheck/mocks';
 
 import type { HousingApplicationStatus } from '@/utils/statusFlow';
 
@@ -52,7 +51,6 @@ const ACTIVE_ITEMS: HousingApplicationListItemResponse[] = [
       time: null,
     },
     multipleApplicationNotice: '서류를 내면 12.14 발표까지 다른 매입임대 공고에 신청할 수 없어요',
-    documentProgress: { prepared: 2, total: 8 },
   },
   {
     applicationId: 'mock-application-housing-search',
@@ -231,18 +229,7 @@ export function findMockHousingApplications(
   } else if (scope === 'CLOSED') {
     items = mockItems.filter((item) => item.completed);
   }
-  return { asOf: MOCK_AS_OF, items: items.map(withMockDocumentProgress) };
-}
-
-/** 서류 체크 mock(B20)이 있는 기록은 그 체크 상태로 서류 준비 수를 맞춘다. 서류 체크에서 바꾼 값이 목록·상세에도 보인다. */
-function withMockDocumentProgress(
-  item: HousingApplicationListItemResponse,
-): HousingApplicationListItemResponse {
-  const progress = findMockDocumentProgress(item.applicationId);
-  if (progress.progress !== 'READY') {
-    return item;
-  }
-  return { ...item, documentProgress: { prepared: progress.prepared, total: progress.total } };
+  return { asOf: MOCK_AS_OF, items };
 }
 
 /** 제출 기록(B5·B6). 기록 id → 기록한 시각. 5.2는 REVIEW 단계만 쓴다. */
@@ -417,7 +404,7 @@ const MOCK_CUSTOM_TASKS: Record<string, NextTask[]> = {
 
 /** B17. */
 export function findMockNextTasks(applicationId: string): NextTasksResponse {
-  const item = withMockDocumentProgress(findMockItem(applicationId));
+  const item = findMockItem(applicationId);
   const submitted = reviewSubmissions.has(applicationId);
   const guide = getMockGuide(item, submitted);
   const noticeLinked = item.noticeId !== null;
@@ -434,7 +421,6 @@ export function findMockNextTasks(applicationId: string): NextTasksResponse {
     due: noticeLinked ? (MOCK_SCHEDULES[guide] ?? null) : null,
     trackNeeded: false,
     tasks: [...currentTasks, ...(MOCK_CUSTOM_TASKS[applicationId] ?? []), ...otherTasks],
-    documentProgress: item.documentProgress ?? (noticeLinked ? { prepared: 0, total: 8 } : null),
   };
 }
 

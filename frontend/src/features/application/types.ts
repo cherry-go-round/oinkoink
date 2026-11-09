@@ -20,8 +20,6 @@ export interface NextAction {
   dueText: string | null;
   /** 확정 날짜까지 남은 날. 0이면 오늘. 확정 날짜가 없거나 지났으면 null */
   daysLeft: number | null;
-  /** 서류 준비 진행도. 서류 단계가 아니면 null */
-  documents: { prepared: number; total: number } | null;
 }
 
 /** 목록 카드 하나. */
@@ -78,12 +76,11 @@ export interface HousingApplicationListItemResponse {
     time: string | null; // HH:mm
   } | null;
   /**
-   * B2에 없는 값. 중복신청 안내는 B15, 서류 준비 수는 서류 API(-187)에서 따로 받는다.
-   * API 연동 전까지 mock만 채운다.
-   * TODO(S15P31A303-333): 중복신청 안내를 B15로 바꾼다. TODO(S15P31A303-382): 서류 준비 수를 서류 API로 바꾼다.
+   * B2에 없는 값. 중복신청 안내는 B15에서 따로 받는다. API 연동 전까지 mock만 채운다.
+   * TODO(S15P31A303-333): 중복신청 안내를 B15로 바꾼다.
+   * 서류 준비 수는 카드가 B22로 받는다(-621).
    */
   multipleApplicationNotice?: string | null;
-  documentProgress?: { prepared: number; total: number } | null;
 }
 
 /** B2 내 신청 목록 응답. */
@@ -165,9 +162,4 @@ export interface NextTasksResponse {
   due: NextSchedule | null;
   trackNeeded: boolean;
   tasks: NextTask[];
-  /**
-   * B17에 없는 값. 서류 준비 n/m은 서류 API(-382)가 내린다. 그 전까지 mock만 채운다.
-   * TODO(S15P31A303-382): 서류 진행 API가 생기면 거기서 받는다.
-   */
-  documentProgress?: { prepared: number; total: number } | null;
 }

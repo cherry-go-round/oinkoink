@@ -5,6 +5,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
 import { ProgressEditMenu, type MenuAnchor } from '@/components/ProgressEditMenu';
+import type { DocumentProgressSummary } from '@/features/documentCheck/checklist';
+import { useDocumentProgress } from '@/features/documentCheck/hooks/useDocumentProgress';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -32,9 +34,12 @@ function getDaysLeftLabel(daysLeft: number): string {
 }
 
 /** 기한 줄. 서류 단계면 서류 준비 수를 붙인다. 예: '10.30 (금) 마감 · 서류 8개 중 2개 준비' */
-function getDueLine(nextAction: NextAction): string | null {
-  const documents = nextAction.documents
-    ? `서류 ${nextAction.documents.total}개 중 ${nextAction.documents.prepared}개 준비`
+function getDueLine(
+  nextAction: NextAction,
+  documentProgress: DocumentProgressSummary | null,
+): string | null {
+  const documents = documentProgress
+    ? `서류 ${documentProgress.total}개 중 ${documentProgress.prepared}개 준비`
     : null;
   const parts = [nextAction.dueText, documents].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(' · ') : null;
@@ -56,7 +61,12 @@ export function ActiveApplicationCard({
   const statusFlow = application.statusFlow ? STATUS_FLOWS[application.statusFlow] : null;
   const isUnknown = application.status === 'UNKNOWN';
   const nextAction = application.nextAction;
-  const dueLine = nextAction ? getDueLine(nextAction) : null;
+  // 서류 준비 수는 서류 단계 카드만 B22로 받는다(명세 「신청 관리 호출 구성」, -621).
+  const documentProgress = useDocumentProgress(
+    application.id,
+    nextAction !== null && application.status === 'DOCUMENT_TARGET',
+  );
+  const dueLine = nextAction ? getDueLine(nextAction, documentProgress) : null;
 
   function openDetail() {
     router.push(`/applications/${application.id}`);
@@ -145,14 +155,12 @@ export function ActiveApplicationCard({
             <Text style={styles.dueLine}>알려 주면 다음 할 일과 일정을 보여 드려요</Text>
           )}
           {!isUnknown && dueLine !== null && <Text style={styles.dueLine}>{dueLine}</Text>}
-          {nextAction.documents && nextAction.documents.total > 0 && (
+          {documentProgress && (
             <View style={styles.documentTrack}>
               <View
                 style={[
                   styles.documentFill,
-                  {
-                    width: `${(nextAction.documents.prepared / nextAction.documents.total) * 100}%`,
-                  },
+                  { width: `${(documentProgress.prepared / documentProgress.total) * 100}%` },
                 ]}
               />
             </View>

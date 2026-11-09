@@ -76,7 +76,7 @@ export interface DocumentCheckRequest {
   issuedOn: null;
 }
 
-/** B22 진행률 응답. 화면은 제출 마감(deadline)만 쓰고, 진행률은 B20 목록에서 센다(같은 대상). */
+/** B22 진행률 응답. 서류 체크 화면은 제출 마감(deadline)만 쓰고 진행률은 B20 목록에서 센다(같은 대상). 신청 목록·상세는 prepared·total을 쓴다(-621). */
 export interface DocumentProgressResponse {
   applicationId: string;
   progress: 'READY' | 'NO_TARGETS' | 'DOCUMENT_INFO_MISSING';

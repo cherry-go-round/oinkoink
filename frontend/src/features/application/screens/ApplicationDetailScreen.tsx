@@ -7,6 +7,7 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
+import { useDocumentProgress } from '@/features/documentCheck/hooks/useDocumentProgress';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { sizes, spacing } from '@/theme/spacing';
@@ -52,6 +53,8 @@ export function ApplicationDetailScreen({ applicationId }: ApplicationDetailScre
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const { detailQuery, nextTasksQuery, noticeQuery } = useApplicationDetail(applicationId);
+  // 서류 준비 n / m은 B22로 받는다(명세 「신청 관리 호출 구성」, -621).
+  const documentProgress = useDocumentProgress(applicationId);
   const isClosedRecord = detailQuery.data?.completed ?? false;
   const editor = useApplicationStatusEditor({
     onContractCompleted: () => setIsCelebrating(true),
@@ -105,7 +108,7 @@ export function ApplicationDetailScreen({ applicationId }: ApplicationDetailScre
         {detail.completed && (
           <ClosedRecordSection
             closedReason={detail.terminationReason}
-            documentProgress={nextTasksQuery.data?.documentProgress ?? null}
+            documentProgress={documentProgress}
             isDeleting={deletion.isDeleting}
             // TODO: 입력 내용 수정 화면(B12·B13)이 생기면 연결한다(11/09 결정: 지금은 준비 중 안내).
             onEditPress={() => setToastMessage('입력 내용 수정은 준비 중이에요.')}
@@ -123,6 +126,7 @@ export function ApplicationDetailScreen({ applicationId }: ApplicationDetailScre
             onSubmit={submission.submit}
             onCancelSubmission={submission.cancel}
             onRegisterStatus={() => statusCardRef.current?.openMenu()}
+            documentProgress={documentProgress}
             onOpenDocuments={() =>
               router.push({
                 pathname: '/applications/[applicationId]/documents',
