@@ -67,6 +67,5 @@ export function getNextAction(
     title,
     dueText,
     daysLeft: schedule ? getDaysLeft(schedule, today) : null,
-    documents: item.status === 'DOCUMENT_TARGET' ? (item.documentProgress ?? null) : null,
   };
 }

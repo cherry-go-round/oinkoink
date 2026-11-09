@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { documentCheckKeys } from '@/features/documentCheck/queryKeys';
 import type { HousingApplicationStatus } from '@/utils/statusFlow';
 
 import { changeApplicationStatus, getHousingApplicationList, toApplicationList } from '../api';
@@ -59,7 +60,11 @@ export function useApplicationStatusEditor({
   const mutation = useMutation({
     mutationFn: saveStatusEdit,
     onSuccess: async (_data, edit) => {
-      await queryClient.invalidateQueries({ queryKey: applicationKeys.all });
+      // 단계가 바뀌면 서류 대상도 바뀌어 서류 준비 수(B22)도 다시 받는다(-621).
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: applicationKeys.all }),
+        queryClient.invalidateQueries({ queryKey: documentCheckKeys.all }),
+      ]);
       if (edit.kind === 'terminate') {
         onTerminated?.(edit.applicationId);
       } else if (edit.status === 'CONTRACTED') {

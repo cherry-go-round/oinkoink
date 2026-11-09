@@ -9,6 +9,7 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { formatMonthDotDayWeekday } from '@/utils/date';
 
+import type { DocumentProgressSummary } from '../documentProgress';
 import { getDueLine, getGuideCopy } from '../nextTaskGuide';
 import type { NextTask, NextTasksResponse } from '../types';
 
@@ -21,6 +22,8 @@ interface NextTaskCardProps {
   onCancelSubmission: () => void;
   /** 상태 모름 기록의 「상태 등록하기」. 진행 단계 수정 팝오버를 연다 */
   onRegisterStatus: () => void;
+  /** B22 「서류 준비 n / m」. 서류 대상이 없거나 불러오지 못하면 null이라 줄을 숨긴다 */
+  documentProgress: DocumentProgressSummary | null;
   /** 「서류 준비 n / m」을 누르면 서류 체크(10)를 연다 */
   onOpenDocuments: () => void;
 }
@@ -60,10 +63,11 @@ export function NextTaskCard({
   onSubmit,
   onCancelSubmission,
   onRegisterStatus,
+  documentProgress,
   onOpenDocuments,
 }: NextTaskCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const { guide, due, tasks, documentProgress } = nextTasks;
+  const { guide, due, tasks } = nextTasks;
   // 공고에 연결하지 않은 기록은 공고 일정·행동이 없어 안내 카드 없이 직접 추가 할 일만 보인다(Figma `1052:3218`).
   const copy =
     nextTasks.noticeLinked || guide === 'REGISTER_STATUS' ? getGuideCopy(guide, isSubmitted) : null;
