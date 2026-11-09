@@ -24,13 +24,16 @@ import com.oinkoink.domain.housingapplication.domain.ApplicationFlowRule;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.ScheduleEntry;
 import com.oinkoink.domain.member.application.HouseholdMemberService;
+import com.oinkoink.domain.notice.application.NoticeFileService;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.preparation.application.DocumentCheckQueryRepository.Check;
+import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.FormRef;
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.JudgedDocument;
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.Requirement;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse;
+import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse.FormFile;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse.IssueCriteriaView;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentListResponse;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentListResponse.DocumentInfo;
@@ -64,15 +67,17 @@ public class DocumentListService {
     private final DocumentListQueryRepository queries;
     private final DocumentCheckQueryRepository checks;
     private final HouseholdMemberService householdMembers;
+    private final NoticeFileService noticeFiles;
 
     public DocumentListService(ApplicationRecordQueryRepository applications, NoticeQueryRepository notices,
         DocumentListQueryRepository queries, DocumentCheckQueryRepository checks,
-        HouseholdMemberService householdMembers) {
+        HouseholdMemberService householdMembers, NoticeFileService noticeFiles) {
         this.applications = applications;
         this.notices = notices;
         this.queries = queries;
         this.checks = checks;
         this.householdMembers = householdMembers;
+        this.noticeFiles = noticeFiles;
     }
 
     /**
@@ -162,7 +167,18 @@ public class DocumentListService {
             guidance.issueNotes(),
             guidance.leadTimeNote(),
             guidance.disqualifyNotes(),
-            requirement.evidenceClauseIds());
+            requirement.evidenceClauseIds(),
+            findFormFile(notice.versionId(), requirement.formRef()));
+    }
+
+    /** 양식이 기록의 공고 버전에 있는 문서일 때만 A10 한 줄로 내린다. */
+    private @Nullable FormFile findFormFile(long noticeVersionId, @Nullable FormRef formRef) {
+        if (formRef == null) {
+            return null;
+        }
+        return noticeFiles.findFile(noticeVersionId, formRef.documentId())
+            .map(file -> FormFile.of(file, formRef.pageFrom()))
+            .orElse(null);
     }
 
     private static DocumentListResponse missing(String applicationId, @Nullable String sourceUrl,

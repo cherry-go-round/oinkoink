@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository;
+import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.FormRef;
 import com.oinkoink.domain.preparation.domain.DocumentDecision;
 import com.oinkoink.domain.preparation.domain.DocumentStage;
 import com.oinkoink.domain.preparation.domain.IssueCriteria;
@@ -45,7 +46,9 @@ public class JdbcDocumentListQueryRepository implements DocumentListQueryReposit
                coalesce((r.payload_json#>>'{issue_window,base_date}')::date,
                    case when v.notice_date_certainty = 'CONFIRMED' then v.notice_date end) as reference_date,
                array(select jsonb_array_elements_text(coalesce(r.payload_json->'evidence_clause_ids', '[]'::jsonb)))
-                   as evidence_clause_ids
+                   as evidence_clause_ids,
+               r.payload_json#>>'{form_ref,document_id}' as form_document_id,
+               (r.payload_json#>>'{form_ref,page_from}')::int as form_page_from
         from housing.document_requirement r
         join housing.notice_version v on v.notice_version_id = r.notice_version_id
         left join housing.housing_application_category c on c.apply_track_id = r.apply_track_id
@@ -142,7 +145,16 @@ public class JdbcDocumentListQueryRepository implements DocumentListQueryReposit
             row.getObject("lead_time_days", Integer.class),
             guidance,
             criteria,
-            readTexts(row, "evidence_clause_ids"));
+            readTexts(row, "evidence_clause_ids"),
+            mapFormRef(row));
+    }
+
+    private static @Nullable FormRef mapFormRef(ResultSet row) throws SQLException {
+        String documentId = row.getString("form_document_id");
+        if (documentId == null) {
+            return null;
+        }
+        return new FormRef(documentId, row.getObject("form_page_from", Integer.class));
     }
 
     private static JudgedDocument mapJudgedDocument(ResultSet row, int index) throws SQLException {

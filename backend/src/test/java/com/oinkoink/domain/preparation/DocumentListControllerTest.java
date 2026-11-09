@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.preparation.application.DocumentListService;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse;
+import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse.FormFile;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse.IssueCriteriaView;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentListResponse;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentListResponse.DocumentInfo;
@@ -84,10 +85,15 @@ class DocumentListControllerTest {
             DocumentStage.REVIEW, "주민등록표초본", List.of("EXTERNAL_ISSUE"), false, null, "주민센터",
             new IssueCriteriaView("NOTICE_DATE", "AFTER", null, LocalDate.of(2026, 10, 2), "2026.10.02 이후 발급분",
                 false),
-            null, null, null, null, null, null, List.of()));
+            null, null, null, null, null, null, List.of(),
+            new FormFile("DOC-1", "NOTICE", "PDF", null, "공고문.pdf", "PDF_VIEWER", "https://apply.lh.or.kr/1", null,
+                12)));
 
         mvc.perform(get(URL + "/DR-1")).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.issuer").value("주민센터"))
+            .andExpect(jsonPath("$.data.formFile.fileId").value("DOC-1"))
+            .andExpect(jsonPath("$.data.formFile.openAction").value("PDF_VIEWER"))
+            .andExpect(jsonPath("$.data.formFile.pageFrom").value(12))
             .andExpect(jsonPath("$.data.issueCriteria.issuedFrom").value("2026-10-02"))
             .andExpect(jsonPath("$.data.issueCriteria.text").value("2026.10.02 이후 발급분"));
     }

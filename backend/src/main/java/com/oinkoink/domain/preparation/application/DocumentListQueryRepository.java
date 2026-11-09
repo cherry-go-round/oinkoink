@@ -47,6 +47,7 @@ public interface DocumentListQueryRepository {
      * @param copies 공고의 부수. 없으면 null
      * @param leadTimeDays 발급에 걸리는 날수. 목록 정렬에 쓰며 없으면 null
      * @param evidenceClauseIds 근거 조항 id
+     * @param formRef 추출이 연결한 양식. 확실할 때만 넣으므로 없으면 null
      */
     record Requirement(
         String requirementId,
@@ -58,11 +59,21 @@ public interface DocumentListQueryRepository {
         @Nullable Integer leadTimeDays,
         Guidance guidance,
         IssueCriteria issueCriteria,
-        List<String> evidenceClauseIds) {
+        List<String> evidenceClauseIds,
+        @Nullable FormRef formRef) {
 
         public boolean myMyAvailable() {
             return acquireTypes.contains("MYMY");
         }
+    }
+
+    /**
+     * 서류 양식의 위치({@code payload_json.form_ref}).
+     *
+     * @param documentId 양식이 든 문서 id({@code DOC-…}). A10 {@code fileId}와 같다
+     * @param pageFrom 공고문 안 양식의 시작 쪽(1부터). 별도 첨부 양식이면 null
+     */
+    record FormRef(String documentId, @Nullable Integer pageFrom) {
     }
 
     /**

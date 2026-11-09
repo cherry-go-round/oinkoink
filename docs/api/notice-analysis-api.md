@@ -185,6 +185,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - B16 `targetKey`에 `SPOUSE`(배우자)를 더했다. 배우자는 세대원 행이 없어 판정 엔진이 `SPOUSE`로 낸다(-253 담당과 합의)
 - 서류 사전이 없어 발급처·온라인 발급은 공고에 적힌 값만 내린다. 「일반 안내」 라벨·기관 대표 링크·「세대원 전원 동의 필요」 문구는 근거 데이터가 없어 이번에 넣지 않았다
 
+### 11/09 서류 양식 파일 (-614)
+
+- B21에 `formFile`을 더했다. 10-1 「양식 받기」 버튼 재료다. 추출이 저장한 `document_requirement.payload_json.form_ref`(-286)를 읽는다. AI·DB는 바뀌지 않았다
+- 모양은 A10 `files[]` 한 줄에 `pageFrom`을 더한 것이다. FE는 `fileId`로 A9를 불러 연다
+- 기록이 가리키는 공고 버전에 없는 문서를 가리키면 `null`이다. -286 이전에 추출한 공고는 재추출 전까지 모두 `null`이다
+
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
@@ -5732,9 +5738,26 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
   "issueNotes": "주민등록번호 뒷자리 포함",
   "leadTimeNote": null,
   "disqualifyNotes": null,
-  "evidenceClauseIds": ["C-M08-12"]
+  "evidenceClauseIds": ["C-M08-12"],
+  "formFile": {
+    "fileId": "DOC-b40127b8ea0f0d07",
+    "kind": "NOTICE",
+    "format": "PDF",
+    "categoryLabel": "공고문(PDF)",
+    "fileName": "청년매입임대주택_공고문.pdf",
+    "openAction": "PDF_VIEWER",
+    "sourceUrl": "https://apply.lh.or.kr/notice/1",
+    "originalFile": null,
+    "pageFrom": 12
+  }
 }
 ```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `formFile` | `DB` + `BE` | 서류 양식 파일(-614). 추출이 연결한 양식(`payload_json.form_ref`, -286)이 기록의 공고 버전에 있을 때만 있고, 아니면 `null`이다. 추출은 확실할 때만 연결하므로 양식을 내는 서류도 `null`일 수 있다 |
+| `formFile.fileId` ~ `originalFile` | `DB` + `BE` | A10 `files[]` 한 줄과 같은 값·규칙. 열 때는 `fileId`로 A9를 부른다 |
+| `formFile.pageFrom` | `DB` | 공고문 안 양식의 시작 쪽(1부터). 게시글에 따로 첨부한 양식이면 `null` |
 
 | 기준 | `issuedFrom` | `text` 예 |
 | --- | --- | --- |

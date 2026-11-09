@@ -5,6 +5,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse.FileItem;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse.OriginalFile;
 import com.oinkoink.domain.preparation.domain.DocumentStage;
 
 /**
@@ -19,6 +21,7 @@ import com.oinkoink.domain.preparation.domain.DocumentStage;
  * @param leadTimeNote 발급 소요 안내
  * @param disqualifyNotes 실격 사유 경고
  * @param evidenceClauseIds 원문 근거 조항 id
+ * @param formFile 추출이 연결한 양식 파일. 연결이 없거나 기록의 공고 버전에 없는 문서면 null
  */
 public record DocumentDetailResponse(
     String requirementId,
@@ -35,7 +38,8 @@ public record DocumentDetailResponse(
     @Nullable String issueNotes,
     @Nullable String leadTimeNote,
     @Nullable String disqualifyNotes,
-    List<String> evidenceClauseIds) {
+    List<String> evidenceClauseIds,
+    @Nullable FormFile formFile) {
 
     /**
      * 발급 기준.
@@ -54,5 +58,29 @@ public record DocumentDetailResponse(
         @Nullable LocalDate issuedFrom,
         String text,
         boolean missing) {
+    }
+
+    /**
+     * 서류 양식 파일. A10 {@code files[]} 한 줄과 같은 칸에 시작 쪽을 더했다. FE는 {@code fileId}로 A9를 불러 연다.
+     *
+     * @param openAction PDF_VIEWER·DOWNLOAD·EXTERNAL_LINK
+     * @param originalFile 보기용 PDF로 바꾼 문서의 원본. 바꾸지 않았으면 null
+     * @param pageFrom 공고문 안 양식의 시작 쪽(1부터). 별도 첨부 양식이면 null
+     */
+    public record FormFile(
+        String fileId,
+        String kind,
+        String format,
+        @Nullable String categoryLabel,
+        String fileName,
+        String openAction,
+        String sourceUrl,
+        @Nullable OriginalFile originalFile,
+        @Nullable Integer pageFrom) {
+
+        public static FormFile of(FileItem file, @Nullable Integer pageFrom) {
+            return new FormFile(file.fileId(), file.kind(), file.format(), file.categoryLabel(), file.fileName(),
+                file.openAction(), file.sourceUrl(), file.originalFile(), pageFrom);
+        }
     }
 }

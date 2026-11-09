@@ -19,10 +19,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
+import com.oinkoink.domain.notice.application.NoticeFileService;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse.FileItem;
 import com.oinkoink.domain.preparation.application.DocumentCheckService;
 import com.oinkoink.domain.preparation.application.DocumentListService;
 import com.oinkoink.domain.preparation.application.dto.request.DocumentCheckServiceRequest;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse;
+import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse.FormFile;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentListResponse;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentListResponse.Document;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentListResponse.DocumentInfo;
@@ -55,6 +58,9 @@ class DocumentListIntegrationTest {
 
     @Autowired
     private DocumentCheckService checks;
+
+    @Autowired
+    private NoticeFileService noticeFiles;
 
     @Autowired
     private MockMvc mvc;
@@ -214,6 +220,31 @@ class DocumentListIntegrationTest {
         assertThat(missing.issueCriteria().missing()).isTrue();
         assertThat(missing.issueCriteria().issuedFrom()).isNull();
         assertThat(missing.issuer()).isNull();
+    }
+
+    @Test
+    void formInsideNoticeIsTheSameRowAsNoticeFilesWithItsStartPage() {
+        FormFile form = service.getDocument(OWNER, JUDGED, "DR-M08-03").formFile();
+        FileItem notice = noticeFiles.getFiles("N-M08").files().stream()
+            .filter(file -> file.fileId().equals("DOC-b40127b8ea0f0d07"))
+            .findFirst().orElseThrow();
+
+        assertThat(form).isEqualTo(FormFile.of(notice, 12));
+        assertThat(form.openAction()).isEqualTo("PDF_VIEWER");
+    }
+
+    @Test
+    void attachedFormHasNoStartPage() {
+        FormFile form = service.getDocument(OWNER, JUDGED, "DR-M08-05").formFile();
+
+        assertThat(form.fileId()).isEqualTo("DOC-52279bd57fac9b00");
+        assertThat(form.pageFrom()).isNull();
+    }
+
+    @Test
+    void noFormOrFormOfAnotherVersionIsNull() {
+        assertThat(service.getDocument(OWNER, JUDGED, "DR-M08-01").formFile()).isNull();
+        assertThat(service.getDocument(OWNER, JUDGED, "DR-M08-02").formFile()).isNull();
     }
 
     @Test

@@ -48,17 +48,20 @@ public class NoticeFileService {
         NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         List<FileItem> files = evidenceQuery.findFiles(version.noticeVersionId()).stream()
-            .map(file -> new FileItem(
-                file.fileId(),
-                file.kind(),
-                file.viewerFormat(),
-                file.categoryLabel(),
-                file.fileName(),
-                openAction(file),
-                file.sourceUrl(),
-                originalFile(file)))
+            .map(NoticeFileService::toFileItem)
             .toList();
         return new NoticeFilesResponse(noticeId, version.noticeDate(), files);
+    }
+
+    /**
+     * 공고 버전 하나에 있는 문서 하나를 A10 한 줄로. 서류 양식(B21 {@code formFile})이 A10과 같은 모양으로 쓴다.
+     * 다른 버전에만 있는 문서는 열지 않도록 빈 값을 준다.
+     */
+    public Optional<FileItem> findFile(long noticeVersionId, String fileId) {
+        return evidenceQuery.findFiles(noticeVersionId).stream()
+            .filter(file -> file.fileId().equals(fileId))
+            .findFirst()
+            .map(NoticeFileService::toFileItem);
     }
 
     /**
@@ -83,6 +86,18 @@ public class NoticeFileService {
         }
         return new FileAccessResponse(fileId, openAction, true, signed.get().url(), signed.get().expiresAt(),
             null, file.sourceUrl());
+    }
+
+    private static FileItem toFileItem(NoticeFile file) {
+        return new FileItem(
+            file.fileId(),
+            file.kind(),
+            file.viewerFormat(),
+            file.categoryLabel(),
+            file.fileName(),
+            openAction(file),
+            file.sourceUrl(),
+            originalFile(file));
     }
 
     /**
