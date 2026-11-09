@@ -1,4 +1,6 @@
-package com.oinkoink.domain.judgment.application;
+package com.oinkoink.domain.judgment.application.exception;
+
+
 
 /**
  * 공고 전용 질문인데 지금 기준 판정의 물을 칸·모름 칸에 그 칸이 없어 규칙 ID를 채울 수 없다(A23 -309, 명세

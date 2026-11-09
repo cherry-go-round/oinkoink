@@ -11,9 +11,9 @@ import com.oinkoink.domain.housingapplication.application.dto.response.ActiveApp
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlowRule;
 import com.oinkoink.domain.housingapplication.domain.ScheduleEntry;
-import com.oinkoink.domain.judgment.application.AssessmentNotFoundException;
 import com.oinkoink.domain.judgment.application.NoticeAssessmentService;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.application.exception.AssessmentNotFoundException;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 

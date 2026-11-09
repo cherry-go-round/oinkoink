@@ -1,4 +1,6 @@
-package com.oinkoink.domain.judgment.application;
+package com.oinkoink.domain.judgment.application.exception;
+
+
 
 /**
  * 칼럼 있는 선행에 여는 답이 없는데 뒤 질문을 저장하려 했다(A23 -309, 명세 {@code GATE_NOT_ANSWERED}).

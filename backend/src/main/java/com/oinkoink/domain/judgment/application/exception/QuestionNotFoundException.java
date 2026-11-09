@@ -1,4 +1,6 @@
-package com.oinkoink.domain.judgment.application;
+package com.oinkoink.domain.judgment.application.exception;
+
+
 
 /**
  * 없는 질문 ID, 회원의 자녀·세대원이 아닌 대상, 같은 등본 사람이 없는 묶음 질문(A23 -309, 명세 {@code QUESTION_NOT_FOUND}).

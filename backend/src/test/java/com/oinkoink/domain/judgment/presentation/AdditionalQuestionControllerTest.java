@@ -26,11 +26,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.judgment.application.AdditionalQuestionService;
-import com.oinkoink.domain.judgment.application.GateNotAnsweredException;
-import com.oinkoink.domain.judgment.application.QuestionNotFoundException;
 import com.oinkoink.domain.judgment.application.dto.response.AdditionalQuestionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.AnswerSaveResponse;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.application.exception.GateNotAnsweredException;
+import com.oinkoink.domain.judgment.application.exception.QuestionNotFoundException;
 import com.oinkoink.domain.member.application.exception.InvalidQuestionAnswerException;
 
 /**

@@ -1,4 +1,4 @@
-package com.oinkoink.domain.judgment.presentation;
+package com.oinkoink.domain.judgment.presentation.dto;
 
 import java.util.List;
 

@@ -24,13 +24,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import com.oinkoink.domain.judgment.application.AssessmentNotFoundException;
-import com.oinkoink.domain.judgment.application.MemberNotFoundException;
 import com.oinkoink.domain.judgment.application.MyTrackService;
 import com.oinkoink.domain.judgment.application.NoticeAssessmentService;
-import com.oinkoink.domain.judgment.application.NoticeNotFoundException;
-import com.oinkoink.domain.judgment.application.TrackNotAvailableException;
-import com.oinkoink.domain.judgment.application.TrackNotFoundException;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentFailureReason;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentResponse;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentTrack;
@@ -41,6 +36,11 @@ import com.oinkoink.domain.judgment.application.dto.response.Freshness;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.application.dto.response.MyTrackResponse;
 import com.oinkoink.domain.judgment.application.dto.response.TrackResult;
+import com.oinkoink.domain.judgment.application.exception.AssessmentNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.MemberNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.NoticeNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.TrackNotAvailableException;
+import com.oinkoink.domain.judgment.application.exception.TrackNotFoundException;
 
 /**
  * A1·A2(-355)·A6(-358)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.

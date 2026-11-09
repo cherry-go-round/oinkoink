@@ -18,6 +18,7 @@ import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentResponse;
 import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
 import com.oinkoink.domain.judgment.application.dto.response.TrackJudgment;
+import com.oinkoink.domain.judgment.application.exception.NoticeVersionNotFoundException;
 import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
@@ -38,7 +39,6 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 
 /**
  * 공고 1건의 "내 판정 결과"를 만든다(-176). "재판정은 읽을 때" 정책으로 판정 기록을 재사용하거나 새로 남긴다(-236).
@@ -52,13 +52,13 @@ import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshot
  * </ol>
  * 경로 칸은 02 화면 값을 붙여 내린다(-280, {@link TrackJudgmentAssembler}). 01 목록·Home용 다건 조회도 여기 있다.
  * 단건 조회({@link #getNoticeJudgment})는 화면 API가 없고(-355가 지움) 판정 기록 재사용 회귀 테스트가 쓴다.
- * 사람 스냅샷은 회원 저장 프로필(B1)에서 읽는다({@link MemberProfileSnapshotReader}, -402).
+ * 사람 스냅샷은 회원 저장 프로필(B1)에서 읽는다({@link MemberProfileSnapshotService}, -402).
  * 판정 API 호출 동안 DB 트랜잭션을 잡지 않는다. 조회·저장은 저장소 메서드마다 따로 끝난다.
  */
 @Service
 public class NoticeJudgmentService {
 
-    private final MemberProfileSnapshotReader profileReader;
+    private final MemberProfileSnapshotService profileSnapshots;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
     private final JudgmentTargetReader targetReader;
@@ -70,12 +70,12 @@ public class NoticeJudgmentService {
     /**
      * @param engineVersion 지금 판정 API가 쓰는 엔진 버전(Python {@code ENGINE_VERSION}과 같은 값). 재사용 판단에만 쓴다
      */
-    public NoticeJudgmentService(MemberProfileSnapshotReader profileReader, JudgmentRequestFactory requestFactory,
+    public NoticeJudgmentService(MemberProfileSnapshotService profileSnapshots, JudgmentRequestFactory requestFactory,
         JudgmentClient judgmentClient, JudgmentTargetReader targetReader, AssessmentRecordRepository recordRepository,
         AssessmentRecordMapper recordMapper, ReuseKeyCalculator reuseKeyCalculator,
         NoticeAnswerRepository noticeAnswerRepository, Clock clock,
         @Value("${oinkoink.judgment.engine-version}") String engineVersion) {
-        this.profileReader = profileReader;
+        this.profileSnapshots = profileSnapshots;
         this.requestFactory = requestFactory;
         this.judgmentClient = judgmentClient;
         this.targetReader = targetReader;
@@ -93,7 +93,7 @@ public class NoticeJudgmentService {
      */
     public NoticeJudgmentResponse getNoticeJudgment(long memberId, String noticeVersionId) {
         Optional<JudgmentMember> member = targetReader.findMemberById(memberId);
-        Optional<ProfileSnapshot> profile = member.flatMap(found -> profileReader.findSnapshot(found.memberId()));
+        Optional<ProfileSnapshot> profile = member.flatMap(found -> profileSnapshots.findSnapshot(found.memberId()));
         if (member.isEmpty() || profile.isEmpty()) {
             return NoticeJudgmentResponse.withoutResult(noticeVersionId, JudgmentStatus.NOT_EVALUATED);
         }
@@ -175,7 +175,7 @@ public class NoticeJudgmentService {
     public List<NoticeJudgmentSummary> findNoticeJudgmentSummaries(long memberId, List<String> noticeVersionIds) {
         List<JudgmentNoticeVersion> notices = targetReader.findNoticeVersions(noticeVersionIds);
         Optional<JudgmentMember> member = targetReader.findMemberById(memberId);
-        Optional<ProfileSnapshot> profile = member.flatMap(found -> profileReader.findSnapshot(found.memberId()));
+        Optional<ProfileSnapshot> profile = member.flatMap(found -> profileSnapshots.findSnapshot(found.memberId()));
         if (member.isEmpty() || profile.isEmpty()) {
             return notices.stream()
                 .map(notice -> NoticeJudgmentSummary.withoutResult(notice.sourceNoticeVersionId(),

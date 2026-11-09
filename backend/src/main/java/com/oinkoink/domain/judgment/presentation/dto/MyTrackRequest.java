@@ -1,4 +1,4 @@
-package com.oinkoink.domain.judgment.presentation;
+package com.oinkoink.domain.judgment.presentation.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;

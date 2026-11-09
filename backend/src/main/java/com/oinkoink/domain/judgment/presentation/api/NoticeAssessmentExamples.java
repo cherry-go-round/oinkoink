@@ -1,4 +1,6 @@
-package com.oinkoink.domain.judgment.presentation;
+package com.oinkoink.domain.judgment.presentation.api;
+
+
 
 /**
  * 공고 판정 조회·실행(A1·A2) 문서의 JSON 예시. 값은 제주 청년매입 개발 샘플이다.

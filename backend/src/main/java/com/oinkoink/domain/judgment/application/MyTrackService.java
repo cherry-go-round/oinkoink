@@ -6,6 +6,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.judgment.application.dto.response.MyTrackResponse;
+import com.oinkoink.domain.judgment.application.exception.MemberNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.NoticeNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.TrackNotAvailableException;
+import com.oinkoink.domain.judgment.application.exception.TrackNotFoundException;
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader;
 import com.oinkoink.domain.judgment.infrastructure.persistence.MyTrackWriter;
 import com.oinkoink.domain.judgment.infrastructure.persistence.MyTrackWriter.MyTrackSelection;

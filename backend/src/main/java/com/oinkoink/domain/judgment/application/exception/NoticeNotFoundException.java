@@ -1,4 +1,6 @@
-package com.oinkoink.domain.judgment.application;
+package com.oinkoink.domain.judgment.application.exception;
+
+
 
 /**
  * 없는 공고 id로 판정을 물었다(-355, 명세 Reference · 오류 코드 {@code NOTICE_NOT_FOUND}). presentation에서 404로 변환한다.

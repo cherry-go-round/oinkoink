@@ -10,6 +10,7 @@ import com.oinkoink.domain.judgment.application.AssessmentEvidenceService;
 import com.oinkoink.domain.judgment.application.AssessmentRankingService;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
+import com.oinkoink.domain.judgment.presentation.api.AssessmentApi;
 import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
 import com.oinkoink.global.response.ApiResponse;
 

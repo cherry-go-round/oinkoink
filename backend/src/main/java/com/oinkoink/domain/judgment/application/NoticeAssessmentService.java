@@ -16,6 +16,8 @@ import com.oinkoink.domain.judgment.application.dto.response.AssessmentResponse;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentTrack;
 import com.oinkoink.domain.judgment.application.dto.response.Freshness;
 import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.application.exception.AssessmentNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.NoticeNotFoundException;
 import com.oinkoink.domain.judgment.domain.entity.AssessmentRecord;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
@@ -34,7 +36,6 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.CurrentNoticeVersion;
 
@@ -46,7 +47,7 @@ import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.Current
  *     <li>A2 {@link #createAssessment}: 재사용할 기록이 있으면 그것을, 없으면 판정 API를 동기로 불러 JUDGED만 기록한다</li>
  * </ul>
  * 회원이 없거나 온보딩을 마치지 않았으면 NOT_EVALUATED, 판정을 열지 않은 상품이면 NOT_SUPPORTED로 바로 답한다(-352, -402).
- * 사람 스냅샷은 회원 저장 프로필(B1)에서 읽는다({@link MemberProfileSnapshotReader}).
+ * 사람 스냅샷은 회원 저장 프로필(B1)에서 읽는다({@link MemberProfileSnapshotService}).
  * 판정 API 호출 동안 DB 트랜잭션을 잡지 않는다.
  */
 @Service
@@ -56,7 +57,7 @@ public class NoticeAssessmentService {
     static final int RETRY_AFTER_SECONDS = 30;
 
     private final NoticeTrackQueryRepository noticeTrackQuery;
-    private final MemberProfileSnapshotReader profileReader;
+    private final MemberProfileSnapshotService profileSnapshots;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
     private final JudgmentTargetReader targetReader;
@@ -70,14 +71,14 @@ public class NoticeAssessmentService {
      * @param engineVersion 지금 판정 API가 쓰는 엔진 버전(Python {@code ENGINE_VERSION}과 같은 값). 재사용 판단에만 쓴다
      */
     public NoticeAssessmentService(NoticeTrackQueryRepository noticeTrackQuery,
-        MemberProfileSnapshotReader profileReader,
+        MemberProfileSnapshotService profileSnapshots,
         JudgmentRequestFactory requestFactory, JudgmentClient judgmentClient, JudgmentTargetReader targetReader,
         AssessmentRecordRepository recordRepository, AssessmentRecordMapper recordMapper,
         ReuseKeyCalculator reuseKeyCalculator, NoticeAnswerRepository noticeAnswerRepository,
         QuestionResolverFactory questionResolverFactory, Clock clock,
         @Value("${oinkoink.judgment.engine-version}") String engineVersion) {
         this.noticeTrackQuery = noticeTrackQuery;
-        this.profileReader = profileReader;
+        this.profileSnapshots = profileSnapshots;
         this.requestFactory = requestFactory;
         this.judgmentClient = judgmentClient;
         this.targetReader = targetReader;
@@ -172,7 +173,7 @@ public class NoticeAssessmentService {
         CurrentNoticeVersion version = noticeTrackQuery.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeNotFoundException(noticeId));
         Optional<JudgmentMember> member = targetReader.findMemberById(memberId);
-        Optional<ProfileSnapshot> profile = member.flatMap(found -> profileReader.findSnapshot(found.memberId()));
+        Optional<ProfileSnapshot> profile = member.flatMap(found -> profileSnapshots.findSnapshot(found.memberId()));
         if (member.isEmpty() || profile.isEmpty()) {
             return new Answered(JudgmentStatus.NOT_EVALUATED);
         }

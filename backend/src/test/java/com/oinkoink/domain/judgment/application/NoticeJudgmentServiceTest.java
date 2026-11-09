@@ -34,6 +34,7 @@ import com.oinkoink.domain.judgment.application.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentResponse;
 import com.oinkoink.domain.judgment.application.dto.response.NoticeJudgmentSummary;
 import com.oinkoink.domain.judgment.application.dto.response.TrackJudgment;
+import com.oinkoink.domain.judgment.application.exception.NoticeVersionNotFoundException;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentClient;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.infrastructure.client.JudgmentRequestFactory;
@@ -58,7 +59,6 @@ import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetRea
 import com.oinkoink.domain.judgment.infrastructure.persistence.JudgmentTargetReader.JudgmentNoticeVersion;
 import com.oinkoink.domain.judgment.infrastructure.persistence.NoticeAnswerRepository;
 import com.oinkoink.domain.judgment.infrastructure.persistence.ReuseKeyCalculator;
-import com.oinkoink.domain.judgment.infrastructure.profile.MemberProfileSnapshotReader;
 import com.oinkoink.support.TestClocks;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -87,14 +87,14 @@ class NoticeJudgmentServiceTest {
     private final JsonMapper mapper = JudgmentJsonMapper.create();
     private JudgmentClient judgmentClient;
     private JudgmentTargetReader targetReader;
-    private MemberProfileSnapshotReader profileReader;
+    private MemberProfileSnapshotService profileReader;
     private NoticeJudgmentService service;
 
     @BeforeEach
     void setUp() {
         judgmentClient = mock(JudgmentClient.class);
         targetReader = mock(JudgmentTargetReader.class);
-        profileReader = mock(MemberProfileSnapshotReader.class);
+        profileReader = mock(MemberProfileSnapshotService.class);
         AssessmentRecordRepository recordRepository = mock(AssessmentRecordRepository.class);
         when(targetReader.findMemberById(MINSU)).thenReturn(Optional.of(new JudgmentMember(MINSU, 7)));
         when(targetReader.findMemberById(BEFORE_ONBOARDING))

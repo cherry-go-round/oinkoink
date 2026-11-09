@@ -1,4 +1,4 @@
-package com.oinkoink.domain.judgment.presentation;
+package com.oinkoink.domain.judgment.presentation.api;
 
 import java.util.List;
 
@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.oinkoink.domain.judgment.application.dto.response.AdditionalQuestionsResponse;
 import com.oinkoink.domain.judgment.application.dto.response.AnswerSaveResponse;
+import com.oinkoink.domain.judgment.presentation.dto.AnswerSaveRequest;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
