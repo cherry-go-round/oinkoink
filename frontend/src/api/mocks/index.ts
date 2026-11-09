@@ -28,6 +28,12 @@ import {
 } from '@/features/application/mocks';
 import type { ApplicationScope, StatusChangeRequest } from '@/features/application/types';
 import {
+  findMockApplicationDocuments,
+  findMockDocumentProgress,
+  saveMockDocumentCheck,
+} from '@/features/documentCheck/mocks';
+import type { DocumentCheckRequest } from '@/features/documentCheck/types';
+import {
   findMockStatusConfirmations,
   hideMockStatusConfirmation,
 } from '@/features/statusConfirmation/mocks';
@@ -202,6 +208,24 @@ const MOCK_ROUTES: MockRoute[] = [
     method: 'GET',
     pattern: '/me/housing-applications/:applicationId/next-tasks',
     data: ({ applicationId }: Record<string, string>) => findMockNextTasks(applicationId),
+  },
+  // 서류 체크 B16·B20·B22(features/documentCheck/mocks.ts).
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId/documents',
+    data: ({ applicationId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockApplicationDocuments(applicationId, query),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/housing-applications/:applicationId/document-checks',
+    data: ({ applicationId }: Record<string, string>, body: unknown) =>
+      saveMockDocumentCheck(applicationId, body as DocumentCheckRequest),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId/document-progress',
+    data: ({ applicationId }: Record<string, string>) => findMockDocumentProgress(applicationId),
   },
   {
     method: 'PUT',

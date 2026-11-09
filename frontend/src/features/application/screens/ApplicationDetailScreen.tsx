@@ -123,6 +123,12 @@ export function ApplicationDetailScreen({ applicationId }: ApplicationDetailScre
             onSubmit={submission.submit}
             onCancelSubmission={submission.cancel}
             onRegisterStatus={() => statusCardRef.current?.openMenu()}
+            onOpenDocuments={() =>
+              router.push({
+                pathname: '/applications/[applicationId]/documents',
+                params: { applicationId },
+              })
+            }
           />
         )}
         {/* TODO(S15P31A303-213): 중복신청 안내(B15)를 붙인다. */}

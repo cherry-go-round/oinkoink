@@ -1,0 +1,755 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ApiError } from '@/api/client';
+import { isMockApi } from '@/api/config';
+import { getRequestState } from '@/api/queryState';
+import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
+import { Toast } from '@/components/Toast';
+import { TopBar } from '@/components/TopBar';
+import { getAsOfDate } from '@/features/announcements/receipt';
+import { getHousingApplicationDetail, getNextTasks } from '@/features/application/api';
+import { useReviewSubmission } from '@/features/application/hooks/useApplicationDetail';
+import { applicationKeys } from '@/features/application/queryKeys';
+import { colors } from '@/theme/colors';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
+import { textStyles } from '@/theme/typography';
+import { formatMonthDotDayWeekday, getDayDiff, type DateKey } from '@/utils/date';
+
+import { getDocumentProgress, listApplicationDocuments, saveDocumentCheck } from '../api';
+import {
+  countProgress,
+  DOCUMENT_STATE_LABELS,
+  getDocumentSubText,
+  getGroupLabel,
+  getTargetReasonText,
+  replaceTargetStates,
+  splitDocumentsByNeed,
+  summarizeDocument,
+} from '../checklist';
+import { DocumentStateSheet } from '../components/DocumentStateSheet';
+import { documentCheckKeys } from '../queryKeys';
+import type {
+  ApplicationDocument,
+  ApplicationDocumentsResponse,
+  DocumentCheckState,
+  DocumentStage,
+  DocumentTarget,
+} from '../types';
+
+const DEADLINE_LABELS: Record<DocumentStage, string> = {
+  APPLY: '접수 마감',
+  REVIEW: '제출 마감',
+  CONTRACT: '계약',
+  AFTER_HOUSING: '마감',
+};
+
+/** 기기 날짜. 서버 기준 시각(B17 asOf)이 없을 때만 쓴다. */
+function getDeviceToday(): DateKey {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+interface DocumentChecklistScreenProps {
+  applicationId: string;
+}
+
+/**
+ * 서류 체크(10·10-2, Figma 07 `PRE-02·03·05 서류 체크리스트·상세 · 확정`).
+ * B20 목록을 출처별 묶음으로 보이고, 체크는 서류 × 사람(B16)으로 저장한다. 진행률은 같은 대상(B22와 같음)을
+ * 화면에서 세어 저장 즉시 바뀌게 하고, 제출 마감은 B22를 쓴다. 「제출했어요」 뒤에는 읽기 전용이다.
+ */
+export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScreenProps) {
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const [includeNotRequired, setIncludeNotRequired] = useState(false);
+  const [sheetRequirementId, setSheetRequirementId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // 개발용: mock 모드에서 저장 실패를 본다.
+  const [isMockSaveFailure, setIsMockSaveFailure] = useState(false);
+
+  const listKey = documentCheckKeys.list(applicationId, includeNotRequired);
+  const documentsQuery = useQuery({
+    queryKey: listKey,
+    queryFn: () => listApplicationDocuments(applicationId, includeNotRequired),
+  });
+  const documents = getRequestState(documentsQuery);
+  const progressQuery = useQuery({
+    queryKey: documentCheckKeys.progress(applicationId),
+    queryFn: () => getDocumentProgress(applicationId),
+  });
+  const detailQuery = useQuery({
+    queryKey: applicationKeys.detail(applicationId),
+    queryFn: () => getHousingApplicationDetail(applicationId),
+  });
+  const nextTasksQuery = useQuery({
+    queryKey: applicationKeys.nextTasks(applicationId),
+    queryFn: () => getNextTasks(applicationId),
+  });
+  const submission = useReviewSubmission(applicationId);
+
+  const saveMutation = useMutation({
+    mutationFn: async ({
+      document,
+      targetKeys,
+      state,
+    }: {
+      document: ApplicationDocument;
+      targetKeys: string[];
+      state: DocumentCheckState;
+    }) => {
+      if (isMockApi && isMockSaveFailure) {
+        throw new ApiError(500, 'INTERNAL_ERROR', '개발용 저장 실패');
+      }
+      for (const targetKey of targetKeys) {
+        await saveDocumentCheck(applicationId, {
+          requirementId: document.requirementId,
+          stage: document.stage,
+          targetKey,
+          state,
+          issuedOn: null,
+        });
+      }
+    },
+    // 화면에 먼저 반영하고, 실패하면 되돌린다(Figma 「10 서류 체크 · 저장 실패」).
+    onMutate: async ({ document, targetKeys, state }) => {
+      await queryClient.cancelQueries({ queryKey: listKey });
+      const previous = queryClient.getQueryData<ApplicationDocumentsResponse>(listKey);
+      if (previous) {
+        queryClient.setQueryData(
+          listKey,
+          replaceTargetStates(previous, document.requirementId, targetKeys, state),
+        );
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(listKey, context.previous);
+      }
+      setToastMessage('저장하지 못했어요. 체크를 되돌렸어요.');
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: documentCheckKeys.all });
+      queryClient.invalidateQueries({ queryKey: applicationKeys.nextTasks(applicationId) });
+      queryClient.invalidateQueries({ queryKey: ['application', 'list'] });
+    },
+  });
+
+  const data = documents.data;
+  const stage = data?.currentStage ?? null;
+  const isSubmitted =
+    stage !== null &&
+    (detailQuery.data?.submissions ?? []).some((record) => record.stage === stage);
+  const canSubmit = stage === 'REVIEW';
+  const today = nextTasksQuery.data ? getAsOfDate(nextTasksQuery.data.asOf) : getDeviceToday();
+  const sheetDocument =
+    sheetRequirementId === null
+      ? null
+      : (data?.groups
+          .flatMap((group) => group.documents)
+          .find((document) => document.requirementId === sheetRequirementId) ?? null);
+
+  function save(document: ApplicationDocument, targetKeys: string[], state: DocumentCheckState) {
+    saveMutation.mutate({ document, targetKeys, state });
+  }
+
+  // 체크 칸: 모두 준비면 준비 전으로, 아니면 준비 완료로 한 번에 바꾼다.
+  function handleCheckPress(document: ApplicationDocument) {
+    const { isChecked } = summarizeDocument(document);
+    save(
+      document,
+      document.targets.map((target) => target.targetKey),
+      isChecked ? 'UNPREPARED' : 'PREPARED',
+    );
+  }
+
+  function renderBody() {
+    if (documents.error) {
+      return <ErrorState error={documents.error} onRetryPress={documents.reload} />;
+    }
+    if (!data) {
+      return <ActivityIndicator color={colors.textAccent} style={styles.loading} />;
+    }
+    if (data.documentInfo === 'MISSING') {
+      return (
+        <EmptyState
+          message="제출서류를 확인하지 못했어요"
+          description="공고문에서 서류 목록을 찾지 못했어요. 원문에서 직접 확인해 주세요."
+          actions={
+            data.sourceUrl
+              ? [{ label: '공고 원문 보기', onPress: () => Linking.openURL(data.sourceUrl ?? '') }]
+              : []
+          }
+        />
+      );
+    }
+    const { neededGroups, notRequired } = splitDocumentsByNeed(data.groups);
+    const total = countProgress(neededGroups);
+    const deadline = progressQuery.data?.deadline ?? null;
+    const daysLeft =
+      deadline?.dateStatus === 'FIXED' && deadline.date ? getDayDiff(today, deadline.date) : null;
+
+    return (
+      <>
+        <View style={styles.summary}>
+          <View style={styles.summaryHead}>
+            <Text style={styles.summaryTitle}>
+              서류 준비{' '}
+              <Text style={styles.summaryCount}>{`${total.prepared} / ${total.total}`}</Text>
+            </Text>
+            {isSubmitted ? (
+              <View style={[styles.chip, styles.doneChip]}>
+                <Text style={[styles.chipLabel, styles.doneChipLabel]}>제출함</Text>
+              </View>
+            ) : (
+              daysLeft !== null &&
+              daysLeft >= 0 && (
+                <View style={[styles.chip, styles.dueChip]}>
+                  <Text style={[styles.chipLabel, styles.dueChipLabel]}>
+                    {daysLeft === 0 ? '마감 D-day' : `마감 D-${daysLeft}`}
+                  </Text>
+                </View>
+              )
+            )}
+          </View>
+          <View style={styles.track}>
+            <View
+              style={[
+                styles.bar,
+                { width: `${total.total > 0 ? (total.prepared / total.total) * 100 : 0}%` },
+              ]}
+            />
+          </View>
+          {isSubmitted ? (
+            <Text style={styles.summaryNote}>
+              제출했다고 기록했어요. 이제 이 단계 체크는 바꿀 수 없어요.
+            </Text>
+          ) : (
+            deadline?.date && (
+              <Text style={styles.summaryNote}>
+                {`${DEADLINE_LABELS[data.currentStage]} ${formatMonthDotDayWeekday(deadline.date)}${deadline.time ? ` ${deadline.time}` : ''}`}
+              </Text>
+            )
+          )}
+        </View>
+
+        {data.trackNeeded && (
+          <View style={styles.notice}>
+            <Text style={styles.noticeTitle}>신청 구분을 고르지 않아 공통 서류만 보여요</Text>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() =>
+                router.push({
+                  pathname: '/applications/[applicationId]',
+                  params: { applicationId },
+                })
+              }
+            >
+              <Text style={styles.noticeLink}>신청 구분 고르기 ›</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {neededGroups.map((group) => {
+          const groupProgress = countProgress([group]);
+          return (
+            <View key={group.acquireType} style={styles.group}>
+              <View style={styles.groupHead}>
+                <Text style={styles.groupTitle}>{getGroupLabel(group.acquireType)}</Text>
+                <Text style={styles.groupCount}>
+                  {`${groupProgress.prepared}/${groupProgress.total}`}
+                </Text>
+              </View>
+              <View style={styles.list}>
+                {group.documents.map((document, index) => (
+                  <DocumentRow
+                    key={document.requirementId}
+                    document={document}
+                    isFirst={index === 0}
+                    isReadOnly={isSubmitted}
+                    onCheckPress={() => handleCheckPress(document)}
+                    onStatePress={() => setSheetRequirementId(document.requirementId)}
+                  />
+                ))}
+              </View>
+            </View>
+          );
+        })}
+
+        {includeNotRequired ? (
+          notRequired.length > 0 && (
+            <View style={styles.group}>
+              <View style={styles.groupHead}>
+                <Text
+                  style={styles.groupTitle}
+                >{`내게 필요 없는 서류 ${notRequired.length}개`}</Text>
+              </View>
+              <View style={styles.list}>
+                {notRequired.map((document, index) => (
+                  <View
+                    key={document.requirementId}
+                    style={[styles.notRequiredRow, index > 0 && styles.rowDivider]}
+                  >
+                    <Text style={styles.notRequiredName}>{document.name}</Text>
+                    {document.reasonText && (
+                      <Text style={styles.rowSub}>{document.reasonText}</Text>
+                    )}
+                  </View>
+                ))}
+              </View>
+            </View>
+          )
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setIncludeNotRequired(true)}
+            style={styles.allDocuments}
+          >
+            <Text style={styles.allDocumentsLabel}>내게 필요 없는 서류도 보기</Text>
+            <Text style={styles.allDocumentsLink}>공고 전체 서류 보기 ›</Text>
+          </Pressable>
+        )}
+
+        {isMockApi && __DEV__ && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setIsMockSaveFailure((value) => !value)}
+            style={styles.mockToggle}
+          >
+            <Text style={styles.mockToggleLabel}>
+              {isMockSaveFailure ? '개발용 · 저장 정상으로' : '개발용 · 저장 실패 보기'}
+            </Text>
+          </Pressable>
+        )}
+      </>
+    );
+  }
+
+  const showsFooter = data?.documentInfo === 'AVAILABLE' && canSubmit;
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <TopBar title="서류 체크" onBackPress={() => router.back()} />
+      <ScrollView contentContainerStyle={styles.content}>{renderBody()}</ScrollView>
+      {showsFooter && (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing[16] }]}>
+          {isSubmitted ? (
+            <Button
+              label="제출 취소"
+              variant="light"
+              isDisabled={submission.isSaving}
+              onPress={submission.cancel}
+            />
+          ) : (
+            <Button
+              label="제출했어요"
+              isDisabled={submission.isSaving}
+              onPress={submission.submit}
+            />
+          )}
+        </View>
+      )}
+      {sheetDocument && (
+        <DocumentStateSheet
+          document={sheetDocument}
+          onSelect={(targetKeys, state) => save(sheetDocument, targetKeys, state)}
+          onClose={() => setSheetRequirementId(null)}
+        />
+      )}
+      {toastMessage && (
+        <Toast
+          message={toastMessage}
+          bottomOffset={
+            (showsFooter ? sizes.buttonLarge + spacing[32] : spacing[16]) + insets.bottom
+          }
+          onHide={() => setToastMessage(null)}
+        />
+      )}
+    </View>
+  );
+}
+
+interface DocumentRowProps {
+  document: ApplicationDocument;
+  isFirst: boolean;
+  isReadOnly: boolean;
+  onCheckPress: () => void;
+  onStatePress: () => void;
+}
+
+/** 서류 한 줄. 여러 사람이 다르게 준비했거나 확인이 필요하면 줄 아래에 사람별로 펼친다. */
+function DocumentRow({
+  document,
+  isFirst,
+  isReadOnly,
+  onCheckPress,
+  onStatePress,
+}: DocumentRowProps) {
+  const summary = summarizeDocument(document);
+  const subText = getDocumentSubText(document);
+  const chip = getRowChip(summary);
+
+  return (
+    <View style={!isFirst && styles.rowDivider}>
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={`${document.name} 준비`}
+          accessibilityState={{ checked: summary.isChecked, disabled: isReadOnly }}
+          disabled={isReadOnly}
+          hitSlop={spacing[8]}
+          onPress={onCheckPress}
+          style={[styles.checkbox, summary.isChecked && styles.checkboxChecked]}
+        >
+          {summary.isChecked && <Text style={styles.checkMark}>✓</Text>}
+        </Pressable>
+        <View style={styles.rowTexts}>
+          <Text style={styles.rowName}>{document.name}</Text>
+          {subText && <Text style={styles.rowSub}>{subText}</Text>}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${document.name} 준비 상태 고르기`}
+          disabled={isReadOnly}
+          hitSlop={spacing[8]}
+          onPress={onStatePress}
+          style={[styles.chip, chip.style]}
+        >
+          <Text style={[styles.chipLabel, chip.labelStyle]}>{chip.label}</Text>
+        </Pressable>
+      </View>
+      {summary.needsReconfirmation && !summary.isSplit && (
+        <Text style={styles.reconfirm}>공고가 정정됐어요. 기준이 바뀌었는지 확인해 주세요.</Text>
+      )}
+      {document.checkQuestion && (
+        <View style={styles.question}>
+          <Text style={styles.questionText}>{document.checkQuestion}</Text>
+        </View>
+      )}
+      {summary.isSplit && (
+        <View style={styles.people}>
+          {document.targets.map((target) => (
+            <TargetLine key={target.targetKey} target={target} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** 사람 한 줄. 확인 필요면 이유와 「입력하기 ›」(→ 내 정보). */
+function TargetLine({ target }: { target: DocumentTarget }) {
+  const reasonText = getTargetReasonText(target);
+  if (reasonText) {
+    return (
+      <View style={styles.person}>
+        <Text style={styles.personName}>{`${target.label} · ${reasonText}`}</Text>
+        {target.reason === 'INFO_MISSING' && (
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={spacing[8]}
+            onPress={() => router.push('/my-info')}
+          >
+            <Text style={styles.personLink}>입력하기 ›</Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  }
+  const chip = getStateChip(target.state, target.needsReconfirmation);
+  return (
+    <View style={styles.person}>
+      <Text style={styles.personName}>{target.label}</Text>
+      <View style={[styles.chip, chip.style]}>
+        <Text style={[styles.chipLabel, chip.labelStyle]}>{chip.label}</Text>
+      </View>
+    </View>
+  );
+}
+
+function getStateChip(state: DocumentCheckState, needsReconfirmation: boolean) {
+  if (needsReconfirmation) {
+    return { label: '다시 확인', style: styles.dueChip, labelStyle: styles.dueChipLabel };
+  }
+  if (state === 'PREPARED') {
+    return {
+      label: DOCUMENT_STATE_LABELS.PREPARED,
+      style: styles.doneChip,
+      labelStyle: styles.doneChipLabel,
+    };
+  }
+  if (state === 'REPLACED_BY_MYMY') {
+    return {
+      label: DOCUMENT_STATE_LABELS.REPLACED_BY_MYMY,
+      style: styles.myMyChip,
+      labelStyle: styles.myMyChipLabel,
+    };
+  }
+  return { label: DOCUMENT_STATE_LABELS.UNPREPARED, style: styles.todoChip, labelStyle: null };
+}
+
+function getRowChip(summary: ReturnType<typeof summarizeDocument>) {
+  if (summary.isSplit) {
+    return {
+      label: `${summary.prepared}/${summary.total} 준비`,
+      style: styles.todoChip,
+      labelStyle: null,
+    };
+  }
+  return getStateChip(summary.commonState ?? 'UNPREPARED', summary.needsReconfirmation);
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.surface,
+  },
+  content: {
+    gap: spacing[16],
+    paddingTop: spacing[8],
+    paddingHorizontal: spacing[20],
+    paddingBottom: spacing[24],
+  },
+  loading: {
+    paddingVertical: spacing[40],
+  },
+  summary: {
+    gap: fineSpacing[10],
+    padding: spacing[16],
+    borderRadius: radius[16],
+    backgroundColor: colors.bgSubtle,
+  },
+  summaryHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  summaryTitle: {
+    ...textStyles.body16Bold,
+    color: colors.textPrimary,
+  },
+  summaryCount: {
+    color: colors.textAccent,
+  },
+  track: {
+    height: fineSpacing[6],
+    borderRadius: radius.full,
+    backgroundColor: colors.border,
+    overflow: 'hidden',
+  },
+  bar: {
+    height: '100%',
+    borderRadius: radius.full,
+    backgroundColor: colors.textAccent,
+  },
+  summaryNote: {
+    ...textStyles.caption12Regular,
+    color: colors.textSecondary,
+  },
+  notice: {
+    gap: spacing[4],
+    paddingVertical: spacing[12],
+    paddingHorizontal: fineSpacing[14],
+    borderRadius: radius[12],
+    backgroundColor: colors.bgInfo,
+  },
+  noticeTitle: {
+    ...textStyles.body13Bold,
+    color: colors.textAccent,
+  },
+  noticeLink: {
+    ...textStyles.caption12Medium,
+    color: colors.textAccent,
+  },
+  group: {
+    gap: spacing[8],
+  },
+  groupHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  groupTitle: {
+    ...textStyles.body14Bold,
+    color: colors.textPrimary,
+  },
+  groupCount: {
+    ...textStyles.caption12Bold,
+    color: colors.textSecondary,
+  },
+  list: {
+    paddingHorizontal: spacing[16],
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius[16],
+    backgroundColor: colors.surface,
+  },
+  rowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing[12],
+    paddingVertical: fineSpacing[14],
+  },
+  checkbox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: sizes.checkbox,
+    height: sizes.checkbox,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius[6],
+    backgroundColor: colors.surface,
+  },
+  checkboxChecked: {
+    borderColor: colors.textAccent,
+    backgroundColor: colors.textAccent,
+  },
+  checkMark: {
+    ...textStyles.body14Bold,
+    color: colors.textInverse,
+  },
+  rowTexts: {
+    flex: 1,
+    gap: fineSpacing[3],
+  },
+  rowName: {
+    ...textStyles.body16Bold,
+    color: colors.textPrimary,
+  },
+  rowSub: {
+    ...textStyles.caption12Regular,
+    color: colors.textSecondary,
+  },
+  chip: {
+    paddingVertical: fineSpacing[3],
+    paddingHorizontal: spacing[8],
+    borderRadius: radius.full,
+  },
+  chipLabel: {
+    ...textStyles.caption11Bold,
+    color: colors.textSecondary,
+  },
+  todoChip: {
+    backgroundColor: colors.bgSubtle,
+  },
+  doneChip: {
+    backgroundColor: colors.statusSuccessBg,
+  },
+  doneChipLabel: {
+    color: colors.statusSuccess,
+  },
+  myMyChip: {
+    backgroundColor: colors.bgInfo,
+  },
+  myMyChipLabel: {
+    color: colors.textAccent,
+  },
+  dueChip: {
+    backgroundColor: colors.statusErrorBg,
+  },
+  dueChipLabel: {
+    color: colors.statusError,
+  },
+  reconfirm: {
+    ...textStyles.caption12Regular,
+    marginTop: -fineSpacing[6],
+    paddingBottom: fineSpacing[14],
+    paddingLeft: sizes.checkbox + spacing[12],
+    color: colors.statusError,
+  },
+  question: {
+    marginBottom: fineSpacing[14],
+    marginLeft: sizes.checkbox + spacing[12],
+    padding: spacing[12],
+    borderRadius: radius[12],
+    backgroundColor: colors.statusErrorBg,
+  },
+  questionText: {
+    ...textStyles.label13Medium,
+    color: colors.textPrimary,
+  },
+  people: {
+    gap: spacing[8],
+    paddingBottom: fineSpacing[14],
+    paddingLeft: sizes.checkbox + spacing[12],
+  },
+  person: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[8],
+  },
+  personName: {
+    ...textStyles.label13Medium,
+    flexShrink: 1,
+    color: colors.textPrimary,
+  },
+  personLink: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
+  },
+  notRequiredRow: {
+    gap: fineSpacing[3],
+    paddingVertical: fineSpacing[14],
+  },
+  notRequiredName: {
+    ...textStyles.body15Medium,
+    color: colors.textSecondary,
+  },
+  allDocuments: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing[16],
+    borderRadius: radius[16],
+    backgroundColor: colors.bgSubtle,
+  },
+  allDocumentsLabel: {
+    ...textStyles.body13Bold,
+    color: colors.textPrimary,
+  },
+  allDocumentsLink: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
+  },
+  footer: {
+    paddingTop: spacing[12],
+    paddingHorizontal: spacing[20],
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  mockToggle: {
+    alignSelf: 'center',
+    paddingVertical: spacing[8],
+    paddingHorizontal: spacing[12],
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    borderRadius: radius[12],
+  },
+  mockToggleLabel: {
+    ...textStyles.caption12Medium,
+    color: colors.textSecondary,
+  },
+});
