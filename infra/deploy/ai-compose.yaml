@@ -55,8 +55,8 @@ services:
         print("ai-worker 진입점(oinkoink_ai.worker)이 아직 없어 대기합니다. S15P31A303-229 배포 후 실행됩니다.", flush=True)
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
         signal.pause()
-    # 공고를 동시 2~3건 처리하는 기준. -229 실측 뒤 조정한다
-    mem_limit: 1g
+    # 공고를 동시 2~3건 처리하는 기준. 11/11 05:22에 HWP→PDF 변환(soffice)과 겹쳐 1g에서 OOM으로 죽어 3g로 올렸다(-651)
+    mem_limit: 3g
     networks:
       - oinkoink
 
