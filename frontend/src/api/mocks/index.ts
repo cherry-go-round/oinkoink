@@ -42,8 +42,9 @@ import {
   findMockDocumentDetail,
   findMockDocumentProgress,
   saveMockDocumentCheck,
+  type MockApplicationState,
 } from '@/features/documentCheck/mocks';
-import type { DocumentCheckRequest } from '@/features/documentCheck/types';
+import type { DocumentCheckRequest, DocumentStage } from '@/features/documentCheck/types';
 import {
   findMockStatusConfirmations,
   hideMockStatusConfirmation,
@@ -246,8 +247,12 @@ const MOCK_ROUTES: MockRoute[] = [
   {
     method: 'GET',
     pattern: '/me/housing-applications/:applicationId/documents',
-    data: ({ applicationId }: Record<string, string>) =>
-      findMockApplicationDocuments(applicationId),
+    data: ({ applicationId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockApplicationDocuments(
+        applicationId,
+        findMockApplicationState(applicationId),
+        (getQueryText(query, 'stage') as DocumentStage | null) ?? null,
+      ),
   },
   {
     method: 'PUT',
@@ -258,7 +263,8 @@ const MOCK_ROUTES: MockRoute[] = [
   {
     method: 'GET',
     pattern: '/me/housing-applications/:applicationId/document-progress',
-    data: ({ applicationId }: Record<string, string>) => findMockDocumentProgress(applicationId),
+    data: ({ applicationId }: Record<string, string>) =>
+      findMockDocumentProgress(applicationId, findMockApplicationState(applicationId)),
   },
   {
     method: 'PUT',
@@ -481,6 +487,19 @@ const MOCK_ROUTES: MockRoute[] = [
 
 /** 쿼리의 문자열 값. 없으면 null */
 /** B2 `scope` 쿼리. 모르는 값이면 전체로 본다. */
+/**
+ * 서류 mock이 지금 단계를 정하도록 신청 관리 mock(B3)의 상태·절차를 꺼낸다(-212).
+ * 기능끼리 import하지 않게 이 표에서 잇는다. 기록이 없거나 불러오기 실패 시나리오면 null(기본 단계).
+ */
+function findMockApplicationState(applicationId: string): MockApplicationState | null {
+  try {
+    const { status, statusFlow } = findMockHousingApplicationDetail(applicationId);
+    return { status, statusFlow };
+  } catch {
+    return null;
+  }
+}
+
 function toApplicationScope(value: string | null): ApplicationScope | null {
   return value === 'ACTIVE' || value === 'CLOSED' ? value : null;
 }

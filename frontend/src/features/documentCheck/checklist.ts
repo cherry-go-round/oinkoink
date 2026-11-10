@@ -7,6 +7,7 @@ import type {
   ApplicationDocumentsResponse,
   DocumentCheckState,
   DocumentGroup,
+  DocumentStage,
   DocumentTarget,
 } from './types';
 
@@ -20,6 +21,14 @@ const ACQUIRE_TYPE_LABELS: Record<string, string> = {
 };
 
 /** 출처별 묶음 이름. 모르는 코드면 「그 밖의 서류」. */
+/** 서류 단계 이름. 미리 보기 머리(「다음 단계 서류 미리 보기 · 계약」)에 쓴다(-212). */
+export const DOCUMENT_STAGE_LABELS: Record<DocumentStage, string> = {
+  APPLY: '신청',
+  REVIEW: '심사',
+  CONTRACT: '계약',
+  AFTER_HOUSING: '입주 후',
+};
+
 export function getGroupLabel(acquireType: string): string {
   return ACQUIRE_TYPE_LABELS[acquireType] ?? '그 밖의 서류';
 }

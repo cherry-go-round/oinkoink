@@ -3,11 +3,15 @@
 //   해당자 서류(누가 내는지 원문 조건)가 섞여 있다. 이름·조건은 실서버 평택송화 국민임대 추출을 줄인 것이다(-638)
 // - mock-application-reserve(예비): 계약 서류. 신청 구분이 없어 공통 서류만 있다
 // - 그 밖(직접 입력 등): 서류 정보 없음(10-2)
+// 지금 단계는 신청 관리 mock의 상태·절차로 명세 B20 「서류 단계」 표에서 정한다(-212). 상태를 모르면 `stage`를 쓴다.
+// 다른 단계 서류는 `otherStages`에 두고, `stage` 쿼리로 부르면 미리 보기(`preview: true`)로 내린다.
 // B16으로 저장한 상태는 앱이 켜져 있는 동안 메모리에 남아 진행률이 바뀐다.
 
 import { ApiError } from '@/api/client';
 
 import { countProgress, OTHER_CONDITION_GROUP } from './checklist';
+import type { HousingApplicationStatus, StatusFlow } from '@/utils/statusFlow';
+
 import type {
   ApplicationDocument,
   ApplicationDocumentsResponse,
@@ -36,8 +40,10 @@ interface MockDocument {
 }
 
 interface MockSet {
+  /** 상태를 모를 때 쓰는 지금 단계. `documents`가 이 단계의 서류다 */
   stage: DocumentStage;
-  nextStage: DocumentStage | null;
+  /** 다른 단계의 서류(-212 미리 보기) */
+  otherStages?: Partial<Record<DocumentStage, MockDocument[]>>;
   trackNeeded: boolean;
   /** 기록의 선정순위·신청자 유형에 맞는 묶음(B20 `myConditionGroups`) */
   myConditionGroups: string[];
@@ -52,7 +58,23 @@ const REQUIRED_REASON = '공고에서 제출하도록 한 서류예요.';
 const MOCK_SETS: Record<string, MockSet> = {
   'mock-record-1': {
     stage: 'REVIEW',
-    nextStage: 'CONTRACT',
+    // Figma 10-3 예시(`1642:1480` 「계약 때 낼 서류」)
+    otherStages: {
+      CONTRACT: [
+        {
+          requirementId: 'DR-MOCK-LEASE',
+          name: '임대차계약서',
+          acquireTypes: ['SELF'],
+          reasonText: '계약 당일 작성',
+        },
+        {
+          requirementId: 'DR-MOCK-SEAL-C',
+          name: '인감증명서',
+          acquireTypes: ['EXTERNAL_ISSUE'],
+          reasonText: '계약일 기준 3개월 이내 발급',
+        },
+      ],
+    },
     trackNeeded: false,
     // 신혼부부 유형으로 「1순위 · 수급자」를 고른 기록
     myConditionGroups: ['수급자', '신혼부부·신생아'],
@@ -179,7 +201,6 @@ const MOCK_SETS: Record<string, MockSet> = {
   },
   'mock-application-reserve': {
     stage: 'CONTRACT',
-    nextStage: 'AFTER_HOUSING',
     trackNeeded: true,
     myConditionGroups: [],
     deadline: {
@@ -254,8 +275,51 @@ function toGroups(documents: ApplicationDocument[]): DocumentGroup[] {
   }));
 }
 
-/** B20 mock. */
-export function findMockApplicationDocuments(applicationId: string): ApplicationDocumentsResponse {
+const STAGE_ORDER: DocumentStage[] = ['APPLY', 'REVIEW', 'CONTRACT', 'AFTER_HOUSING'];
+
+/** 기록의 상태·절차(B3). 신청 관리 mock에서 mock 경로 표가 넘긴다. */
+export interface MockApplicationState {
+  status: HousingApplicationStatus;
+  statusFlow: StatusFlow | null;
+}
+
+/** 명세 B20 「서류 단계」 표. 절차를 모르면 STANDARD로 본다. */
+export function getMockDocumentStage({ status, statusFlow }: MockApplicationState): DocumentStage {
+  const flow = statusFlow ?? 'STANDARD';
+  switch (status) {
+    case 'DOCUMENT_TARGET':
+      return 'REVIEW';
+    case 'SELECTED':
+    case 'RESERVE':
+      return flow === 'STANDARD_NO_DOC_TARGET' ? 'REVIEW' : 'CONTRACT';
+    case 'HOUSING_SELECTED':
+      return 'CONTRACT';
+    case 'CONTRACTED':
+      return 'AFTER_HOUSING';
+    default:
+      return 'APPLY';
+  }
+}
+
+function getStageDocuments(set: MockSet, stage: DocumentStage): MockDocument[] {
+  return stage === set.stage ? set.documents : (set.otherStages?.[stage] ?? []);
+}
+
+/** 지금 단계 뒤로 서류가 있는 첫 단계(B20 `nextStage`). */
+function getNextStage(set: MockSet, currentStage: DocumentStage): DocumentStage | null {
+  const later = STAGE_ORDER.slice(STAGE_ORDER.indexOf(currentStage) + 1);
+  return later.find((stage) => getStageDocuments(set, stage).length > 0) ?? null;
+}
+
+/**
+ * B20 mock. `state`가 있으면 그 상태로 지금 단계를 정한다.
+ * `stage`를 주면 그 단계를 내리고, 지금 단계가 아니면 미리 보기다(체크하지 않는다).
+ */
+export function findMockApplicationDocuments(
+  applicationId: string,
+  state: MockApplicationState | null = null,
+  requestedStage: DocumentStage | null = null,
+): ApplicationDocumentsResponse {
   const set = MOCK_SETS[applicationId];
   if (!set) {
     return {
@@ -272,15 +336,19 @@ export function findMockApplicationDocuments(applicationId: string): Application
       groups: [],
     };
   }
-  const documents = set.documents.map((mock) => toDocument(applicationId, set.stage, mock));
+  const currentStage = state ? getMockDocumentStage(state) : set.stage;
+  const stage = requestedStage ?? currentStage;
+  const documents = getStageDocuments(set, stage).map((mock) =>
+    toDocument(applicationId, stage, mock),
+  );
   return {
     applicationId,
     documentInfo: 'AVAILABLE',
     sourceUrl: 'https://apply.lh.or.kr',
-    currentStage: set.stage,
-    nextStage: set.nextStage,
-    stage: set.stage,
-    preview: false,
+    currentStage,
+    nextStage: getNextStage(set, currentStage),
+    stage,
+    preview: stage !== currentStage,
     trackNeeded: set.trackNeeded,
     myConditionGroups: set.myConditionGroups,
     totalCount: documents.length,
@@ -298,7 +366,10 @@ export function saveMockDocumentCheck(applicationId: string, request: DocumentCh
 }
 
 /** B22 mock. 진행률은 B20 mock과 같은 대상으로 센다. */
-export function findMockDocumentProgress(applicationId: string): DocumentProgressResponse {
+export function findMockDocumentProgress(
+  applicationId: string,
+  state: MockApplicationState | null = null,
+): DocumentProgressResponse {
   const set = MOCK_SETS[applicationId];
   if (!set) {
     return {
@@ -310,16 +381,18 @@ export function findMockDocumentProgress(applicationId: string): DocumentProgres
       deadline: null,
     };
   }
+  const stage = state ? getMockDocumentStage(state) : set.stage;
   const { prepared, total } = countProgress(
-    set.documents.map((mock) => toDocument(applicationId, set.stage, mock)),
+    getStageDocuments(set, stage).map((mock) => toDocument(applicationId, stage, mock)),
   );
   return {
     applicationId,
     progress: total > 0 ? 'READY' : 'NO_TARGETS',
-    stage: set.stage,
+    stage,
     prepared,
     total,
-    deadline: set.deadline,
+    // mock 제출 마감은 기본 단계에만 있다
+    deadline: stage === set.stage ? set.deadline : null,
   };
 }
 
@@ -409,14 +482,23 @@ export function findMockDocumentDetail(
   requirementId: string,
 ): DocumentDetailResponse {
   const set = MOCK_SETS[applicationId];
-  const mock = set && set.documents.find((document) => document.requirementId === requirementId);
-  if (!set || !mock) {
+  // 미리 보기 서류도 상세를 연다(-212)
+  const found = set
+    ? STAGE_ORDER.map((stage) => ({
+        stage,
+        mock: getStageDocuments(set, stage).find(
+          (document) => document.requirementId === requirementId,
+        ),
+      })).find((entry) => entry.mock !== undefined)
+    : undefined;
+  const mock = found?.mock;
+  if (!set || !found || !mock) {
     throw new ApiError(404, 'DOCUMENT_REQUIREMENT_NOT_FOUND', '서류를 찾을 수 없어요.');
   }
   const detail = MOCK_DETAILS[requirementId] ?? {};
   return {
     requirementId,
-    stage: set.stage,
+    stage: found.stage,
     name: mock.name,
     acquireTypes: mock.acquireTypes,
     myMyAvailable: mock.acquireTypes.includes('MYMY'),
