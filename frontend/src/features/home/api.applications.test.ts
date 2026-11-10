@@ -92,11 +92,40 @@ describe('B1 중복신청 안내', () => {
     });
   });
 
-  test('그리지 못하는 안내(-555 범위)면 줄이 없다', () => {
+  test('입주 대기명부 안내는 상대 공고 이름으로 문장을 만든다', () => {
     expect(
       convert({
         ...base,
-        multipleApplicationNotice: { ...notice, restrictionCode: 'MOVE_IN_CLEAR' },
+        multipleApplicationNotice: {
+          ...notice,
+          restrictionCode: 'MOVE_IN_CLEAR',
+          label: 'STATUS_CHECK',
+          wording: 'MOVE_IN_WILL_CLEAR',
+          releaseEvent: 'STATUS_END',
+          releaseDate: null,
+          sameTypeNames: [],
+          counterpartNoticeId: 'N-SH428',
+          counterpartNoticeName: '서울 행복주택',
+          counterpartStatus: 'CONTRACTED',
+        },
+      }).multipleApplicationNotice,
+    ).toMatchObject({
+      labelText: '상태 확인',
+      message: '서울 행복주택에 입주하면 이 공고의 대기명부에서 빠져요',
+      action: 'CHECK',
+    });
+  });
+
+  test('그릴 수 없는 안내(상대 공고 이름 없음)면 줄이 없다', () => {
+    expect(
+      convert({
+        ...base,
+        multipleApplicationNotice: {
+          ...notice,
+          restrictionCode: 'MOVE_IN_CLEAR',
+          wording: 'MOVE_IN_WILL_CLEAR',
+          counterpartNoticeName: null,
+        },
       }).multipleApplicationNotice,
     ).toBeNull();
   });

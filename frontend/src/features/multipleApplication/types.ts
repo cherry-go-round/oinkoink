@@ -29,7 +29,7 @@ export interface MultipleApplicationNotice {
   regionCheckRequired: boolean;
   /** 비교 범위 공급유형 표시명. 카드의 범위 줄에만 쓴다 */
   sameTypeNames: string[];
-  // 아래는 기록 간 대조 안내(-555 범위)에만 온다.
+  // 아래는 기록 간 대조 안내(SAME_NOTICE_DATE·RESERVE_REPLACED·MOVE_IN_CLEAR)에만 온다.
   counterpartNoticeId?: string | null;
   counterpartNoticeName?: string | null;
   counterpartStatus?: string | null;
@@ -50,8 +50,11 @@ export interface MultipleApplicationNoticesResponse {
 /** 문장을 놓는 자리. 02는 지금 보는 공고, 카드는 그 신청 기록이 주어다. */
 export type MultipleApplicationNoticePlace = 'notice' | 'card';
 
-/** 문장 아래 버튼. 상태 등록·결과 등록은 그 기록의 07-6으로 간다. */
-export type MultipleApplicationNoticeAction = 'STATUS' | 'RESULT' | null;
+/**
+ * 문장 아래 버튼. 모두 그 기록의 07-6으로 간다. STATUS는 상태를 모를 때 등록,
+ * CHECK는 이미 등록한 상태(예비 등)가 바뀌었을 수 있을 때 확인이다(-555).
+ */
+export type MultipleApplicationNoticeAction = 'STATUS' | 'RESULT' | 'CHECK' | null;
 
 /** 화면에 그릴 한 줄. */
 export interface MultipleApplicationNoticeLine {
