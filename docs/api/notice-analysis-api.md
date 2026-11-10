@@ -196,6 +196,11 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - B17 `due`는 B2 `nextSchedule`과 같은 후보 규칙에 제출 기록을 더 본다. 그래서 「제출했어요」 뒤와 당첨 먼저 공고의 당첨 뒤에는 B2와 다를 수 있다(B17 「`due` 규칙」). B2를 맞출지는 -252 담당과 정한다
 - 화면 문장은 FE가 만든다. B17은 안내 코드 `guide`와 값만 내린다
 
+### 11/10 SH·GH 단지 위치 (-507)
+
+- A28 `complexes[]`에 GH 공고 상세의 지구(`name`=지구명, 지번 주소로 찾음)와 SH 모집단위의 SH주택정보 단지(`name`=SH주택정보 단지명, 도로명 주소)가 온다. 응답 모양은 그대로다. GH는 `moveInMonth`(입주예정월 원값, 「별도안내」도 그대로)가 있고, SH·GH 모두 `householdCount`는 없다.
+- SH주택정보에서 못 찾은 SH 모집단위(-623 평면도와 같은 규칙)는 단지가 없다. 2차 행복 31곳 중 25곳을 찾았다.
+
 ### 11/10 매입임대 건물 위치 (-506)
 
 - A28 `complexes[]`에 매입임대 주택목록의 건물이 단지처럼 온다. 같은 도로명+건물번호의 주택은 한 곳이다. 응답 모양은 그대로이고, 건물은 `householdCount`·`moveInMonth`가 없다.
@@ -4060,7 +4065,7 @@ GET /notices/{noticeId}/complexes
 
 | 필드 | 출처 | 설명 |
 | --- | --- | --- |
-| `complexes` | `DB` | `notice_complex`. 매입임대는 기관 단지 대신 주택목록 주택의 건물(도로명+건물번호마다 한 곳, -506)이다. 단지·주택목록이 없는 공고(전세임대, 주택목록 없는 매입임대, SH·GH)는 빈 배열 |
+| `complexes` | `DB` | `notice_complex`. LH는 기관 단지(-505), GH는 공고 상세의 지구(-507), SH는 SH주택정보에서 찾은 모집단위 단지(-507), 매입임대는 주택목록 주택의 건물(도로명+건물번호마다 한 곳, -506)이다. 어느 것도 없는 공고(전세임대, 주택목록 없는 매입임대, SH주택정보에 없는 SH 단지)는 빈 배열 |
 | `name` | `DB` | 기관이 준 단지명. A15 `name`과 다를 수 있다. 매입임대 건물은 주택목록의 건물 이름(SH `주택명`)이고 없으면 생략 |
 | `address` | `DB` | 표준 도로명주소. 찾지 못했으면 기관 원문 주소(상세주소를 이음). 둘 다 없으면 생략 |
 | `latitude`·`longitude` | `AI` | WGS84 좌표. 위치를 찾지 못했으면 둘 다 생략 |
@@ -4075,6 +4080,7 @@ GET /notices/{noticeId}/complexes
 - `NoticeDetailApi`·`NoticeDetailController` 아래 `NoticeComplexService`가 `NoticeComplexQueryRepository`로 `notice_complex`를 읽는다. 없는 공고는 A14와 같은 404 `NOTICE_NOT_FOUND`다.
 - 좌표·주변 시설은 AI 배치(이미 저장한 공고는 `fill-complexes`)가 도로명주소 검색·VWorld·카카오 로컬로 미리 구한다. BE는 외부 API를 부르지 않는다.
 - 매입임대 건물(-506)은 AI 배치가 기관 단지가 없는 공고에 넣는다(이미 저장한 공고는 `fill-house-complexes`). BE·응답 모양은 같다.
+- GH 지구·SH주택정보 단지(-507)도 AI 배치가 공고를 저장할 때 넣는다(이미 저장한 공고는 `fill-complexes --agency GH|SH`). BE·응답 모양은 같다.
 - 단지 행은 규칙 차수와 무관하다. 재추출해도 그대로다.
 
 ## A29 출퇴근 경로

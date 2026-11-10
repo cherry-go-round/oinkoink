@@ -14,7 +14,7 @@
 | `sh_client.py` | `SHNoticeClient`: SH 청약 게시판 목록·상세 HTML과 첨부 다운로드(`innoFD.do`, Referer) 호출. 처음 요청 전 `robots.txt` 확인, 재시도·요청 간격(295) |
 | `sh.py` | `SHCollector`: SH 어댑터. 주택임대 종류 코드(`splyTy`)마다 목록 쪽 넘김, 상세 스크립트 `initParam.downList`로 첨부 참조, 파일명으로 공고문 고르기(라벨 "공고문(PDF)"·"공고문(HWP)") |
 | `gh_client.py` | `GHNoticeClient`: GH 청약센터 목록·상세 HTML과 CDN 첨부 다운로드(`selectFileDown.do`, Referer) 호출. 처음 요청 전 두 호스트의 `robots.txt` 확인, 재시도·요청 간격(296) |
-| `gh.py` | `GHCollector`: GH 어댑터. 목록 쪽 넘김과 기간 거르기, 상세 `selectFileDown.do` 링크로 첨부 참조, 파일명으로 쓰임 정하기 |
+| `gh.py` | `GHCollector`: GH 어댑터. 목록 쪽 넘김과 기간 거르기, 상세 `selectFileDown.do` 링크로 첨부 참조, 파일명으로 쓰임 정하기, 상세의 지구 묶음 → 단지 목록(507) |
 | `ordering.py` | 배치 후보 처리 순서 `order_candidates`(518·549). 접수가 끝난 글(목록 상태 「마감」·지난 마감일) 맨 뒤, 정정 글 앞(정정끼리는 게시일 오래된 순이라 가장 늦은 정정이 현재 버전), 나머지 마감일 이른 순(마감일 없으면 뒤, 같으면 게시일 최신순). 마감일·상태는 목록 칸(LH `CLSG_DT`·`PAN_SS`, GH `deadline`·`state`)을 `ListedNotice.closes_on`·`is_closed`로 읽는다. SH 목록에는 없다 |
 | `products.py` | `classify_product`: 목록 유형 코드(LH `UPP_AIS_TP_CD`·`AIS_TP_CD`, SH `splyTy`, GH `bizTyNm`)로 공급 유형 매핑 후보를 고르고, 여럿이면 제목에 상품명이 든 행 하나(294). 못 고르면 None(UNCLASSIFIED) |
 
@@ -24,7 +24,8 @@
 
 - 상세 `dsSbd`의 단지마다 `ComplexInfo`(단지명·주소·상세주소·세대수·입주 예정월)를 `CollectedNotice.complexes`에 남긴다. 값은 원값 그대로이고 좌표는 없다. `--out` JSON에 함께 나온다.
 - 칸 이름이 공급정보 유형마다 다르다. 대부분 `LGDN_ADR`·`LGDN_DTL_ADR`·`LCC_NT_NM`·`HSH_CNT`이고, 분양전환(060)은 `LCT_ARA_ADR`·`LCT_ARA_DTL_ADR`·`BZDT_NM`·`SUM_TOT_HSH_CNT`다. 주소가 동까지만이고 번지·도로명이 상세 칸에 오는 경우가 있어(`경기도 구리시 갈매동` + `갈매중앙로25 (갈매6단지)`) 위치를 찾을 때는 두 칸을 합친다.
-- 매입·전세임대 상세에는 이 블록이 없다(10/24 녹화 37건). SH·GH는 빈 목록이다. DB에는 아직 저장하지 않는다.
+- 매입·전세임대 상세에는 이 블록이 없다(10/24 녹화 37건). SH는 빈 목록이다. 배치가 위치와 함께 `notice_complex`에 저장한다(505).
+- GH(507): 상세 HTML의 지구 묶음마다 `지구명`·`소재지`·`입주예정월`을 `ComplexInfo`로 남긴다(이름=지구명). 지구명 바로 뒤의 소재지만 단지 주소다(접수처 칸에도 `소재지`가 있다). 소재지 끝의 「지도보기」와 지번 뒤 건물 이름은 뗀다(`geo/houses.py`의 `split_building_address`). 세대수는 비운다(모집호수는 공급 호수다).
 
 ### SH (295)
 
