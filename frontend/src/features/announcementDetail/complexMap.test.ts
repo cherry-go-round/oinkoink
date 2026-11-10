@@ -4,6 +4,7 @@ import {
   getInitialSelection,
   getSelectPlacesMessage,
   getSelectPlacesScript,
+  isMapFrameUrl,
   keepCategoryCode,
   listLocatedComplexes,
   parseComplexMapMessage,
@@ -84,6 +85,16 @@ describe('getComplexMapHtml', () => {
     expect(osm).not.toContain('dapi.kakao.com');
   });
 
+  it('지도 안 링크(출처 표시·카카오 로고)는 새 창으로 연다', () => {
+    for (const html of [
+      getComplexMapHtml([complex], selection, 'js-key'),
+      getComplexMapHtml([complex], selection),
+    ]) {
+      expect(html).toContain('<base target="_blank">');
+    }
+    expect(getComplexMapHtml([complex], selection)).toContain('&copy; OpenStreetMap contributors');
+  });
+
   it('처음 고른 단지·종류를 넣는다', () => {
     const html = getComplexMapHtml([complex], { complexIndex: 0, categoryCode: 'CE7' });
 
@@ -136,6 +147,18 @@ describe('지도 메시지', () => {
       complexIndex: 1,
       categoryCode: 'PM9',
     });
+  });
+});
+
+describe('isMapFrameUrl', () => {
+  const base = 'https://oinkoink.kr/';
+
+  it('처음 그린 지도 HTML과 빈 문서만 지도 칸에서 연다', () => {
+    expect(isMapFrameUrl(base, base)).toBe(true);
+    expect(isMapFrameUrl('about:blank', base)).toBe(true);
+    expect(isMapFrameUrl('https://www.openstreetmap.org/copyright', base)).toBe(false);
+    expect(isMapFrameUrl('https://map.kakao.com/', base)).toBe(false);
+    expect(isMapFrameUrl('https://oinkoink.kr/notices/1', base)).toBe(false);
   });
 });
 

@@ -213,6 +213,14 @@ export function getSelectPlacesMessage(selection: ComplexMapSelection) {
 }
 
 /**
+ * 앱 지도 칸(WebView) 안에서 열어도 되는 주소인지. 처음 그린 지도 HTML(기준 주소)과 빈 문서뿐이고,
+ * 나머지는 외부 브라우저로 연다(-553).
+ */
+export function isMapFrameUrl(url: string, baseUrl: string): boolean {
+  return url === baseUrl || url.startsWith('about:') || url.startsWith('data:');
+}
+
+/**
  * 지도 HTML. 단지는 집 아이콘이 든 이름표 핀(고른 단지는 남색, 나머지는 흰색), 시설은 종류 아이콘이 든 색 원,
  * 반경은 고른 단지의 옅은 원이다. 시설은 고른 단지의 고른 종류만 그린다.
  * 처음에는 단지 핀 전부와 고른 단지의 반경이 보이게 맞춘다. 핀이나 종류 칩으로 고른 값이 바뀌면 고른 단지의
@@ -389,8 +397,10 @@ export function getComplexMapHtml(
   return kakaoMapKey ? getKakaoMapHtml(script, kakaoMapKey) : getOsmMapHtml(script);
 }
 
+// 지도 안 링크(출처 표시·카카오 로고)는 새 창으로 연다. 지도 칸이 그 사이트로 바뀌지 않게 한다(-553)
 const MAP_HEAD = `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<base target="_blank">
 <style>
   html, body, #map { margin: 0; height: 100%; background: ${colors.bgSubtle}; }
   body { font: 600 12px/18px -apple-system, 'Pretendard', 'Apple SD Gothic Neo', sans-serif; }

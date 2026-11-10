@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import type {
+  ShouldStartLoadRequest,
+  WebViewOpenWindowEvent,
+} from 'react-native-webview/lib/WebViewTypes';
 
 import { kakaoMapJsKey } from '@/api/config';
 import { colors } from '@/theme/colors';
@@ -9,6 +13,7 @@ import { radius } from '@/theme/spacing';
 import {
   getComplexMapHtml,
   getSelectPlacesScript,
+  isMapFrameUrl,
   parseComplexMapMessage,
   type ComplexMapSelection,
   type LocatedComplex,
@@ -44,6 +49,19 @@ export function ComplexMap({ complexes, selection, onSelectComplex }: ComplexMap
     webViewRef.current?.injectJavaScript(getSelectPlacesScript(selection));
   }, [selection]);
 
+  // 지도 안 링크(출처 표시·카카오 로고)는 지도 칸이 아니라 외부 브라우저로 연다(-553)
+  function handleShouldStartLoad(request: ShouldStartLoadRequest) {
+    if (request.isTopFrame === false || isMapFrameUrl(request.url, MAP_BASE_URL)) {
+      return true;
+    }
+    openExternalUrl(request.url);
+    return false;
+  }
+
+  function handleOpenWindow(event: WebViewOpenWindowEvent) {
+    openExternalUrl(event.nativeEvent.targetUrl);
+  }
+
   function handleMessage(event: WebViewMessageEvent) {
     const complexIndex = parseComplexMapMessage(event.nativeEvent.data);
     if (complexIndex != null) {
@@ -60,6 +78,8 @@ export function ComplexMap({ complexes, selection, onSelectComplex }: ComplexMap
         style={styles.map}
         nestedScrollEnabled
         onMessage={handleMessage}
+        onShouldStartLoadWithRequest={handleShouldStartLoad}
+        onOpenWindow={handleOpenWindow}
         // HTML을 다시 만들면 처음 고른 값으로 그려지므로 지금 값을 다시 넣는다
         onLoadEnd={() =>
           webViewRef.current?.injectJavaScript(getSelectPlacesScript(selectionRef.current))
@@ -67,6 +87,12 @@ export function ComplexMap({ complexes, selection, onSelectComplex }: ComplexMap
       />
     </View>
   );
+}
+
+function openExternalUrl(url: string) {
+  if (/^https?:\/\//.test(url)) {
+    Linking.openURL(url).catch(() => undefined);
+  }
 }
 
 const styles = StyleSheet.create({
