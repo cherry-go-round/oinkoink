@@ -7,7 +7,8 @@ Upstage의 heading 분류는 같은 기호라도 들쭉날쭉해서 쓰지 않�
 번호 장은 번호 차례로 가른다(408). "5. 실종선고 절차가 진행 중인 사람"처럼 번호가 붙은 본문이
 많아서다. heading1은 앞 장 번호보다 작지 않으면, paragraph는 바로 다음 번호일 때만 장이다.
 번호 장의 길이는 뒤 괄호·콜론 뒤를 빼고 잰다. 점 없는 번호("4 신청자격", "04 | 공급 일정")와
-로마숫자("Ⅱ 신청자격")도 장이다(511).
+로마숫자("Ⅱ 신청자격")도 장이다(511). 0으로 채운 번호의 0이 글자 O로 읽힌 "O5 신청접수 안내"(SH 2차
+행복)와 paragraph로 온 "04 신청자격…"도 장이다(550).
 
 글머리 줄("- 분양권등의 경우"), 문장("… 신청할 수 없습니다."), 날짜, 서식 낱말("위 임 장"), 법령
 조문, "것·:·%"가 든 항목 줄은 heading으로 와도 제목이 아니다(511). 기호 없는 큰 제목은 앞
@@ -61,6 +62,8 @@ _NOT_HEADING = frozenset({"table", "header", "footer"})
 _CHAPTER_NUMBER = re.compile(r"^\s*(\d{1,2})\s*\.\s+\S")
 # 점 없는 번호 장: "4 신청자격"(SH 행복), "04 | 공급 일정"(SH 장기전세)
 _CHAPTER_BARE = re.compile(r"^\s*(\d{1,2})\s*(?:\||\s)\s*[가-힣]")
+# 0으로 채운 장 번호: "04 신청자격", 0이 O로 읽힌 "O5 신청접수 안내"(550 SH 2차 행복)
+_CHAPTER_ZERO = re.compile(r"^\s*[0OＯ](\d)\s*(?:\||\s)\s*[가-힣]")
 _ROMAN_CHAPTER = re.compile(r"^\s*([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ])\s*\.?\s*\S")
 _ROMANS = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ"
 _CASE_TITLE = re.compile(r"인\s*경우\s*$")
@@ -135,6 +138,8 @@ def _find_chapter_number(block: Block, chapter: int) -> int | None:
     if _CASE_TITLE.search(first):
         return None  # "2. 서울리츠1호 또는 … 행복주택인 경우"는 장이 아니다(SH 행복)
     match = _CHAPTER_NUMBER.match(first)
+    if match is None and block.category in ("heading1", "paragraph"):
+        match = _CHAPTER_ZERO.match(first)
     if match is None and block.category == "heading1":
         match = _CHAPTER_BARE.match(first)
         roman = None if match else _ROMAN_CHAPTER.match(first)
