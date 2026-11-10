@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -46,17 +45,20 @@ import com.oinkoink.global.util.TimeZones;
 public class HouseLikeService {
     private static final String PRESENT = "PRESENT";
 
-    private final NoticeQueryRepository noticeQuery;
-    private final NoticeDetailService noticeDetail;
-    private final HouseLikeQueryRepository likeQuery;
-    private final HouseLikeRepository likeRepository;
+    private final NoticeQueryRepository noticeQueryRepository;
+    private final NoticeDetailService noticeDetailService;
+    private final HouseLikeQueryRepository houseLikeQueryRepository;
+    private final HouseLikeRepository houseLikeRepository;
+    private final CurrentHousesService currentHousesService;
 
-    public HouseLikeService(NoticeQueryRepository noticeQuery, NoticeDetailService noticeDetail,
-        HouseLikeQueryRepository likeQuery, HouseLikeRepository likeRepository) {
-        this.noticeQuery = noticeQuery;
-        this.noticeDetail = noticeDetail;
-        this.likeQuery = likeQuery;
-        this.likeRepository = likeRepository;
+    HouseLikeService(NoticeQueryRepository noticeQueryRepository, NoticeDetailService noticeDetailService,
+        HouseLikeQueryRepository houseLikeQueryRepository, HouseLikeRepository houseLikeRepository,
+        CurrentHousesService currentHousesService) {
+        this.noticeQueryRepository = noticeQueryRepository;
+        this.noticeDetailService = noticeDetailService;
+        this.houseLikeQueryRepository = houseLikeQueryRepository;
+        this.houseLikeRepository = houseLikeRepository;
+        this.currentHousesService = currentHousesService;
     }
 
     /**
@@ -73,13 +75,13 @@ public class HouseLikeService {
         if (visible.isEmpty()) {
             return new HouseLikesResponse(noticeId, trackId, 0, List.of());
         }
-        Map<String, Unit> units = noticeDetail.getRecruitUnits(noticeId, trackId).units().stream()
+        Map<String, Unit> units = noticeDetailService.getRecruitUnits(noticeId, trackId).units().stream()
             .collect(Collectors.toMap(Unit::recruitUnitId, Function.identity(), (first, second) -> first));
         Map<String, List<Row>> rowsByUnit = new HashMap<>();
         List<Like> likes = visible.stream()
             .map(like -> toLike(like, units.get(like.house().recruitUnitId()), rowsByUnit.computeIfAbsent(
                 like.house().recruitUnitId(),
-                unitId -> noticeDetail.getRentConditions(memberId, noticeId, unitId, trackId).rows())))
+                unitId -> noticeDetailService.getRentConditions(memberId, noticeId, unitId, trackId).rows())))
             .toList();
         return new HouseLikesResponse(noticeId, trackId, likes.size(), likes);
     }
@@ -94,9 +96,9 @@ public class HouseLikeService {
     @Transactional
     public HouseLikeCountResponse likeHouse(long memberId, String noticeId, House house, @Nullable String trackId) {
         NoticeVersion version = getCurrentVersion(noticeId);
-        LikedHouse likedHouse = getCurrentHouses(version, trackId).findLikedHouse(house)
+        LikedHouse likedHouse = currentHousesService.getCurrentHouses(version, trackId).findLikedHouse(house)
             .orElseThrow(() -> new HouseNotFoundException(noticeId));
-        likeRepository.saveLike(memberId, version.noticeId(), likedHouse);
+        houseLikeRepository.saveLike(memberId, version.noticeId(), likedHouse);
         return new HouseLikeCountResponse(noticeId, trackId, countVisibleLikes(memberId, version, trackId));
     }
 
@@ -110,8 +112,8 @@ public class HouseLikeService {
     @Transactional
     public HouseLikeCountResponse unlikeHouse(long memberId, String noticeId, House house, @Nullable String trackId) {
         NoticeVersion version = getCurrentVersion(noticeId);
-        getCurrentHouses(version, null).findLikedHouse(house)
-            .ifPresent(likedHouse -> likeRepository.deleteLike(memberId, version.noticeId(), likedHouse));
+        currentHousesService.getCurrentHouses(version, null).findLikedHouse(house)
+            .ifPresent(likedHouse -> houseLikeRepository.deleteLike(memberId, version.noticeId(), likedHouse));
         return new HouseLikeCountResponse(noticeId, trackId, countVisibleLikes(memberId, version, trackId));
     }
 
@@ -121,34 +123,16 @@ public class HouseLikeService {
     }
 
     private List<VisibleLike> findVisibleLikes(long memberId, NoticeVersion version, @Nullable String trackId) {
-        CurrentHouses houses = getCurrentHouses(version, trackId);
-        return likeQuery.findLikes(memberId, version.noticeId()).stream()
+        CurrentHouses houses = currentHousesService.getCurrentHouses(version, trackId);
+        return houseLikeQueryRepository.findLikes(memberId, version.noticeId()).stream()
             .flatMap(like -> houses.findHouse(like.likedHouse())
                 .map(house -> new VisibleLike(house, like))
                 .stream())
             .toList();
     }
 
-    /**
-     * 지금 차수의 모집단위 이름표와 공급 배정이 있는 주택. 공고 단위 배정(모집단위 없음, 물색형)은 찜할 주택이 아니라 뺀다.
-     * 공개한 분석 결과가 없으면 주택이 하나도 없는 것으로 본다(부재 예외 없음).
-     */
-    private CurrentHouses getCurrentHouses(NoticeVersion version, @Nullable String trackId) {
-        Integer revision = version.ruleRevision();
-        if (revision == null) {
-            return CurrentHouses.none();
-        }
-        long versionId = version.noticeVersionId();
-        Set<House> offered = noticeQuery.findAllocations(versionId, revision).stream()
-            .filter(allocation -> allocation.recruitUnitId() != null)
-            .filter(allocation -> trackId == null || trackId.equals(allocation.trackId()))
-            .map(allocation -> new House(Objects.requireNonNull(allocation.recruitUnitId()), allocation.houseType()))
-            .collect(Collectors.toSet());
-        return new CurrentHouses(noticeQuery.findRecruitUnitKeys(versionId, revision), offered);
-    }
-
     private NoticeVersion getCurrentVersion(String noticeId) {
-        return noticeQuery.findCurrentVersion(noticeId)
+        return noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
     }
 

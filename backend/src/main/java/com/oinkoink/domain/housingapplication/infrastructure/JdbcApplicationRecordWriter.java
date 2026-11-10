@@ -13,13 +13,14 @@ import org.springframework.stereotype.Repository;
 import com.oinkoink.domain.housingapplication.application.ApplicationAnswers;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter;
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse.ManualNotice;
+import com.oinkoink.domain.housingapplication.domain.LikedHouse;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 신청 기록 행 INSERT(B10·B11)·UPDATE(B12·B13)·DELETE(B7). 칸별 답은 {@code answers_json}, 직접 입력의 공급기관·링크는
- * {@code manual_metadata_json}에 둔다. 등록 시각을 {@code created_at}·{@code updated_at}에 같이 넣는다. 수정 때
- * {@code updated_at}은 DB 트리거가 바꾼다.
+ * 신청 기록 행 INSERT(B10·B11)·UPDATE(B12·B13)·DELETE(B7). 칸별 답은 {@code answers_json}, 등록 때 저장한 주택은
+ * {@code actual_target_json}(-535), 직접 입력의 공급기관·링크는 {@code manual_metadata_json}에 둔다. 등록 시각을
+ * {@code created_at}·{@code updated_at}에 같이 넣는다. 수정 때 {@code updated_at}은 DB 트리거가 바꾼다.
  */
 @Repository
 public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
@@ -27,11 +28,11 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
     private static final String INSERT = """
         insert into housing.housing_application_record
             (member_id, registration_kind, notice_id, notice_version_id, rule_revision, apply_track_id,
-             answers_json, manual_notice_name, manual_metadata_json, current_status, is_completed,
-             termination_reason, created_at, updated_at)
+             answers_json, actual_target_json, manual_notice_name, manual_metadata_json, current_status,
+             is_completed, termination_reason, created_at, updated_at)
         values (:memberId, :kind, :noticeId, :noticeVersionId, :ruleRevision, :applyTrackId,
-                cast(:answers as jsonb), :manualName, cast(:manualMetadata as jsonb), :status, :completed,
-                :terminationReason, :createdAt, :createdAt)
+                cast(:answers as jsonb), cast(:actualTarget as jsonb), :manualName, cast(:manualMetadata as jsonb),
+                :status, :completed, :terminationReason, :createdAt, :createdAt)
         returning housing_application_record_id
         """;
 
@@ -53,6 +54,7 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
             .param("ruleRevision", record.ruleRevision())
             .param("applyTrackId", record.applyTrackId())
             .param("answers", mapper.writeValueAsString(record.answers()))
+            .param("actualTarget", toActualTarget(record.actualTarget()))
             .param("manualName", null)
             .param("manualMetadata", null)
             .param("status", record.status())
@@ -130,6 +132,17 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
             rs.getBoolean("is_completed"));
     }
 
+    /** 찜한 주택 그대로(모집단위 이름표 × 주택형). 읽는 쪽은 {@link JdbcApplicationTargetQueryRepository} */
+    private @Nullable String toActualTarget(@Nullable LikedHouse house) {
+        if (house == null) {
+            return null;
+        }
+        Map<String, String> target = new LinkedHashMap<>();
+        target.put("recruit_unit_natural_key", house.naturalKey());
+        target.put("house_type", house.houseType());
+        return mapper.writeValueAsString(target);
+    }
+
     private String toManualMetadata(@Nullable String agency, @Nullable String url) {
         Map<String, @Nullable String> metadata = new LinkedHashMap<>();
         metadata.put("agency", agency);
@@ -147,6 +160,7 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
             .param("ruleRevision", null)
             .param("applyTrackId", null)
             .param("answers", null)
+            .param("actualTarget", null)
             .param("manualName", record.name())
             .param("manualMetadata", toManualMetadata(record.agency(), record.url()))
             .param("status", record.status())
