@@ -452,6 +452,30 @@ def test_definition_term_drops_particle_and_long_source(make_clause, make_docume
     assert "C-aaaaaaaa-0003" not in reasons
 
 
+def test_definition_in_row_of_long_table_is_attached(make_clause, make_document) -> None:
+    """622: 긴 표의 행에 있는 「…를 의미하며」 정의는 그 행을 붙인다(영구임대 B12 출생자녀)."""
+    row = (
+        "구분: 소득 | 기준: 출생자녀별 가산비율 1명 10%p ※ 출생자녀는 기준일('23.3.28.) 이후"
+        " 출생한 자녀(입양 및 태아 포함)를 의미하며, 기준일 이전 출생자녀도 포함"
+    )
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001", f"| 구분 | 기준 |\n| {row} |" + "| 자산 | … |" * 80, ["■ 소득"]
+        ),
+        make_clause("C-aaaaaaaa-0001-r001", row, ["■ 소득"], parent_clause_id="C-aaaaaaaa-0001"),
+        make_clause(
+            "C-aaaaaaaa-0002",
+            "2순위: 출생자녀수(태아포함)별 월평균소득 50% 이하인 자. " + "가" * 300,
+            ["4. 입주자 선정 방법"],
+        ),
+    ]
+    bundles = build_bundles(make_document(clauses))
+    rank = next(b for b in bundles if "C-aaaaaaaa-0002" in b.clause_ids)
+    reasons = {a.clause_id: a.reason for a in rank.attachments}
+
+    assert reasons.get("C-aaaaaaaa-0001-r001") == "정의「출생자녀」"
+
+
 def test_short_item_does_not_merge_into_next_item(make_clause, make_document) -> None:
     """510 793: 공급구분 아래 짧은 「③ 고령자」를 다음 항목 「④ 일반」에 합치지 않는다.
     유의사항 장의 짧은 「가.」 항목은 지금처럼 다음 형제에 합친다."""

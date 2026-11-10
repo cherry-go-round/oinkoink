@@ -92,7 +92,8 @@ _DEFINITION = re.compile(r"[‘'\"“]?([가-힣A-Za-z]{2,12}?)[’'\"”]?\s*(?
 _DEFINITION_MAX_CHARS = 3000
 _DEFINITION_TABLE_MAX_CHARS = 800
 _DEFINITION_IS = re.compile(
-    r"[*＊※·\s]*([가-힣]{2,8}(?:\s?수)?)는\s.{0,40}?(?:포함하여\s*산정|말합니다|을\s*말한다)"
+    r"[*＊※·\s]*([가-힣]{2,8}(?:\s?수)?)는\s.{0,40}?"
+    r"(?:포함하여\s*산정|말합니다|을\s*말한다|[을를]\s*의미(?:하며|합니다|한다))"
 )
 _ROMAN = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ"
 _APPENDIX = re.compile(r"별표\s*(\d+)")
@@ -790,12 +791,23 @@ def _list_definitions(index: _Index, notice_kind: DocumentKind) -> list[tuple[st
     """정의 문장: (용어, 출처 조항 id). 재분할 항목에 있으면 항목 id."""
     sources = []
     for clause in index.list_blocks(notice_kind):
-        items = [i for i in index.children.get(clause.clause_id, []) if "-i" in i]
-        sources += [(i, index.clauses[i].text) for i in items] or [(clause.clause_id, clause.text)]
+        children = index.children.get(clause.clause_id, [])
+        items = [i for i in children if "-i" in i]
+        both = (_DEFINITION, _DEFINITION_IS)
+        if not items and not _is_short_definition_source(clause.text):
+            # 긴 표는 행마다 「…는 …를 의미하며」 꼴만 본다(622: 영구임대 소득 행 출생자녀, 559자).
+            # 「…란」 꼴은 보지 않는다. 재산 항목 표 행의 「주택이란」이 모든 묶음에 붙는다(510)
+            rows = [i for i in children if "-r" in i]
+            sources += [(i, index.clauses[i].text, (_DEFINITION_IS,)) for i in rows]
+            if rows:
+                continue
+        sources += [(i, index.clauses[i].text, both) for i in items] or [
+            (clause.clause_id, clause.text, both)
+        ]
     definitions = []
-    for source_id, text in sources:
+    for source_id, text, patterns in sources:
         for line in re.split(r"\n|(?=※)|(?=＊)", text):
-            for pattern in (_DEFINITION, _DEFINITION_IS):
+            for pattern in patterns:
                 match = pattern.search(line)
                 if match and _is_short_definition_source(text):
                     definitions.append((match.group(1).replace(" ", ""), source_id))
@@ -841,7 +853,9 @@ def _attach_references(
                     continue
                 for cid in run.clause_ids:
                     add(cid, f"공통 기준 절「{title}」")
-        flat = re.sub(r"\s+", "", own_text)
+        # 붙인 공통 기준 절의 용어도 본다(622: 영구임대 B12는 붙인 기준표에만 「출생자녀수」가 있다)
+        criteria = [index.clauses[a.clause_id].text for a in bundle.attachments]
+        flat = re.sub(r"\s+", "", "\n".join([own_text, *criteria]))
         for term, source_id in definitions:
             if term in flat:
                 add(source_id, f"정의「{term}」")
