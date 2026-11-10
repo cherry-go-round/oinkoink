@@ -10,6 +10,9 @@
 
 `update_house_complexes`(`fill-house-complexes`)는 기관 단지가 없는 매입임대에 주택목록 주택의
 건물을 단지로 넣는다(506).
+
+`update_sh_complexes`(`fill-complexes --agency SH`)는 SH 공고의 모집단위마다 SH주택정보 단지를
+찾아 그 주소를 단지로 넣는다(507). SH는 기관 단지 목록이 없다.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ import psycopg
 
 from oinkoink_ai.collect.models import ComplexInfo
 from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.floor_plan.sh_houseinfo import SHHouseInfoFinder
 from oinkoink_ai.geo.client import GeoClient
 from oinkoink_ai.geo.houses import build_house_complexes
 from oinkoink_ai.geo.locate import ComplexLocation, is_nearby_current, list_nearby, locate_complex
@@ -35,6 +39,7 @@ from oinkoink_ai.store.complex_store import (
     save_notice_complexes,
     update_complex_nearby,
 )
+from oinkoink_ai.store.floor_plan_store import find_floor_plan_target
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +91,43 @@ def update_house_complexes(
         return counts
     counts.update(update_notice_complexes(connect, geo, notice_version_id, buildings))
     counts["buildings"] += len(buildings)
+    return counts
+
+
+def update_sh_complexes(
+    connect: OpenConnection, geo: GeoClient, finder: SHHouseInfoFinder, notice_version_id: str
+) -> Counter[str]:
+    """SH 공고 버전의 모집단위마다 SH주택정보 단지를 찾아 그 주소를 단지로 저장한다(507).
+
+    단지 행이 이미 있으면 `existing`만 센다. 단지를 하나도 못 찾으면 저장하지 않는다. 그 밖은
+    `update_notice_complexes`의 건수에 `buildings`(단지 수)·`units`(찾아 본 모집단위)·
+    `unmatched`·`errors`(SH주택정보 요청 실패)를 더한다.
+    """
+    counts: Counter[str] = Counter()
+    with connect() as conn:
+        if has_notice_complexes(conn, notice_version_id):
+            counts["existing"] += 1
+            return counts
+        target = find_floor_plan_target(conn, notice_version_id)
+    found: dict[str, ComplexInfo] = {}
+    for unit in target.recruit_complexes if target is not None else []:
+        counts["units"] += 1
+        try:
+            row = finder.find_complex(unit)
+        except ExternalServiceError as error:
+            counts["errors"] += 1
+            logger.warning("%s SH주택정보 단지 찾기 실패: %s", notice_version_id, error)
+            continue
+        address = " ".join(str(row.get("addr") or "").split()) if row else ""
+        if not row or not address:
+            counts["unmatched"] += 1
+            continue
+        name = " ".join(str(row.get("nm") or "").split())
+        found.setdefault(address, ComplexInfo(name, address, "", "", ""))
+    if found:
+        complexes = list(found.values())
+        counts.update(update_notice_complexes(connect, geo, notice_version_id, complexes))
+        counts["buildings"] += len(found)
     return counts
 
 
