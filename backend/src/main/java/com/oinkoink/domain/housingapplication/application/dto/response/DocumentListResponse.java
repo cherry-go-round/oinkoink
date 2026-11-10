@@ -19,6 +19,8 @@ import com.oinkoink.domain.housingapplication.domain.DocumentStage;
  * @param stage 이 응답이 담은 단계
  * @param preview {@code stage}가 지금 단계가 아닌 미리 보기인지
  * @param trackNeeded 신청 구분을 몰라 공통 서류만 담았고, 신청 구분을 정하면 서류가 더 있는지
+ * @param myConditionGroups 이 기록의 선정순위·신청자 유형에 맞는 해당자 서류 묶음 이름(-642). 화면이 맨 위에 펼친다.
+ *     정하지 못하면 빈 목록
  * @param totalCount 묶음에 든 서류 수의 합
  */
 public record DocumentListResponse(
@@ -30,6 +32,7 @@ public record DocumentListResponse(
     DocumentStage stage,
     boolean preview,
     boolean trackNeeded,
+    List<String> myConditionGroups,
     int totalCount,
     List<Group> groups) {
 
@@ -53,6 +56,8 @@ public record DocumentListResponse(
      *
      * @param requirementId 서류 체크(B16)에 그대로 보낼 요건 id
      * @param decision 필수({@code REQUIRED})인지, 해당할 때만 내는 서류({@code CONDITIONAL})인지. 추출의 서류 묶음으로 정한다
+     * @param conditionGroup 해당자 서류의 대상 유형 이름(「신혼부부·신생아」 등, -642). 정하지 못하면 「그 밖의 경우」,
+     *     필수 서류면 null
      * @param reasonText 필요 이유 한 줄. 해당자 서류면 누가 내는지다. 공고 원문 조건 문구가 없으면 안내 문구다
      * @param checkQuestion 해당자 서류일 때 해당하는지 묻는 질문. 공고에 없으면 null
      * @param acquireTypes 구하는 방법 전체. 묶음은 이 중 하나다
@@ -67,6 +72,7 @@ public record DocumentListResponse(
         DocumentStage stage,
         String name,
         DocumentDecision decision,
+        @Nullable String conditionGroup,
         String reasonText,
         @Nullable String checkQuestion,
         List<String> acquireTypes,

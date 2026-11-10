@@ -40,6 +40,7 @@ import {
   getCopiesLabel,
   getDocumentSubText,
   getGroupLabel,
+  groupConditionalDocuments,
   replaceTargetStates,
   splitDocumentsByDecision,
   summarizeDocument,
@@ -61,8 +62,11 @@ const DEADLINE_LABELS: Record<DocumentStage, string> = {
   AFTER_HOUSING: '마감',
 };
 
-/** 「해당하면 내는 서류」를 접기 전에 먼저 보이는 수. */
-const CONDITIONAL_PREVIEW_COUNT = 4;
+/**
+ * 「해당하면 내는 서류」에서 내 묶음(B20 `myConditionGroups`)이 없을 때 처음부터 펼쳐 두는 묶음 수.
+ * 내 묶음이 있으면 내 묶음만 펼친다. 나머지는 소제목만 보인다(-642).
+ */
+const OPEN_CONDITION_GROUP_COUNT = 2;
 
 /** 기기 날짜. 서버 기준 시각(B17 asOf)이 없을 때만 쓴다. */
 function getDeviceToday(): DateKey {
@@ -85,7 +89,10 @@ interface DocumentChecklistScreenProps {
 export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScreenProps) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const [isConditionalExpanded, setIsConditionalExpanded] = useState(false);
+  // 사용자가 직접 펼치거나 접은 대상 유형 묶음. 기본 펼침(isOpenByDefault)을 뒤집는다
+  const [toggledConditionGroups, setToggledConditionGroups] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const [sheetRequirementId, setSheetRequirementId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // 개발용: mock 모드에서 저장 실패를 본다.
@@ -215,6 +222,18 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
     });
   }
 
+  function toggleConditionGroup(label: string) {
+    setToggledConditionGroups((current) => {
+      const next = new Set(current);
+      if (next.has(label)) {
+        next.delete(label);
+      } else {
+        next.add(label);
+      }
+      return next;
+    });
+  }
+
   function save(document: ApplicationDocument, targetKeys: string[], state: DocumentCheckState) {
     saveMutation.mutate({ document, targetKeys, state });
   }
@@ -251,10 +270,8 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
     }
     const { requiredGroups, conditionalDocuments } = splitDocumentsByDecision(data.groups);
     const total = countProgress(flattenDocuments(data.groups));
-    const shownConditionalDocuments = isConditionalExpanded
-      ? conditionalDocuments
-      : conditionalDocuments.slice(0, CONDITIONAL_PREVIEW_COUNT);
-    const hiddenConditionalCount = conditionalDocuments.length - shownConditionalDocuments.length;
+    const conditionGroups = groupConditionalDocuments(conditionalDocuments, data.myConditionGroups);
+    const hasMyGroup = conditionGroups.some((group) => group.isMine);
     const deadline = progressQuery.data?.deadline ?? null;
     const daysLeft =
       deadline?.dateStatus === 'FIXED' && deadline.date ? getDayDiff(today, deadline.date) : null;
@@ -361,35 +378,54 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
                 <Text style={styles.groupCount}>{conditionalDocuments.length}</Text>
               </View>
               <Text style={styles.summaryNote}>
-                아래 조건에 해당할 때만 내요. 해당하면 체크해 주세요.
+                내 경우에 해당하는 묶음의 서류만 내요. 해당하면 체크해 주세요.
               </Text>
             </View>
-            <View style={styles.list}>
-              {shownConditionalDocuments.map((document, index) => (
-                <DocumentRow
-                  key={document.requirementId}
-                  document={document}
-                  isFirst={index === 0}
-                  isReadOnly={isSubmitted}
-                  onCheckPress={() => handleCheckPress(document)}
-                  onStatePress={() => setSheetRequirementId(document.requirementId)}
-                  onEvidencePress={getEvidencePressHandler(document)}
-                  onDetailPress={() => openDocumentDetail(document)}
-                />
-              ))}
-            </View>
-            {(hiddenConditionalCount > 0 || isConditionalExpanded) && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded: isConditionalExpanded }}
-                onPress={() => setIsConditionalExpanded((value) => !value)}
-                style={styles.expand}
-              >
-                <Text style={styles.expandLabel}>
-                  {isConditionalExpanded ? '접기' : `나머지 ${hiddenConditionalCount}건 펼쳐 보기`}
-                </Text>
-              </Pressable>
-            )}
+            {conditionGroups.map((group, groupIndex) => {
+              const isOpenByDefault = hasMyGroup
+                ? group.isMine
+                : groupIndex < OPEN_CONDITION_GROUP_COUNT;
+              const isOpen = isOpenByDefault !== toggledConditionGroups.has(group.label);
+              return (
+                <View key={group.label} style={styles.conditionGroup}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isOpen }}
+                    onPress={() => toggleConditionGroup(group.label)}
+                    style={styles.conditionGroupHead}
+                  >
+                    <View style={styles.conditionGroupTitleRow}>
+                      <Text style={styles.conditionGroupTitle}>
+                        {group.label}{' '}
+                        <Text style={styles.groupCount}>{group.documents.length}</Text>
+                      </Text>
+                      {group.isMine && (
+                        <View style={[styles.chip, styles.myMyChip]}>
+                          <Text style={[styles.chipLabel, styles.myMyChipLabel]}>내 신청 유형</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={styles.expandLabel}>{isOpen ? '접기' : '펼치기 ›'}</Text>
+                  </Pressable>
+                  {isOpen && (
+                    <View style={styles.list}>
+                      {group.documents.map((document, index) => (
+                        <DocumentRow
+                          key={document.requirementId}
+                          document={document}
+                          isFirst={index === 0}
+                          isReadOnly={isSubmitted}
+                          onCheckPress={() => handleCheckPress(document)}
+                          onStatePress={() => setSheetRequirementId(document.requirementId)}
+                          onEvidencePress={getEvidencePressHandler(document)}
+                          onDetailPress={() => openDocumentDetail(document)}
+                        />
+                      ))}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
           </View>
         )}
 
@@ -473,8 +509,8 @@ interface DocumentRowProps {
 }
 
 /**
- * 서류 한 줄. 여러 사람이 다르게 준비했으면 줄 아래에 사람별로 펼친다. 해당자 서류는 이름을 한 단계 가볍게 쓰고,
- * 준비 전이면 칩을 「해당 시」로 보인다(-638).
+ * 서류 한 줄. 여러 사람이 다르게 준비했으면 줄 아래에 사람별로 펼친다. 해당자 서류는 이름을 한 단계 가볍게 쓴다.
+ * 대상은 묶음 소제목이 말하므로 줄에는 준비 상태 칩만 둔다(-642).
  */
 function DocumentRow({
   document,
@@ -489,7 +525,7 @@ function DocumentRow({
   const subText = getDocumentSubText(document);
   const copiesLabel = getCopiesLabel(document.copies);
   const isConditional = document.decision === 'CONDITIONAL';
-  const chip = getRowChip(summary, isConditional);
+  const chip = getRowChip(summary);
 
   return (
     <View style={!isFirst && styles.rowDivider}>
@@ -586,10 +622,7 @@ function getStateChip(state: DocumentCheckState, needsReconfirmation: boolean) {
   return { label: DOCUMENT_STATE_LABELS.UNPREPARED, style: styles.todoChip, labelStyle: null };
 }
 
-function getRowChip(summary: ReturnType<typeof summarizeDocument>, isConditional: boolean) {
-  if (isConditional && summary.commonState === 'UNPREPARED' && !summary.needsReconfirmation) {
-    return { label: '해당 시', style: styles.conditionalChip, labelStyle: null };
-  }
+function getRowChip(summary: ReturnType<typeof summarizeDocument>) {
   if (summary.isSplit) {
     return {
       label: `${summary.prepared}/${summary.total} 준비`,
@@ -748,13 +781,6 @@ const styles = StyleSheet.create({
   todoChip: {
     backgroundColor: colors.bgSubtle,
   },
-  conditionalChip: {
-    paddingVertical: fineSpacing[2],
-    paddingHorizontal: fineSpacing[6] + 1,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
   doneChip: {
     backgroundColor: colors.statusSuccessBg,
   },
@@ -811,11 +837,26 @@ const styles = StyleSheet.create({
     gap: fineSpacing[2],
     paddingTop: spacing[4],
   },
-  expand: {
+  conditionGroup: {
+    gap: spacing[8],
+  },
+  conditionGroupHead: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing[12],
-    borderRadius: radius[16],
+    justifyContent: 'space-between',
+    paddingVertical: fineSpacing[10],
+    paddingHorizontal: spacing[16],
+    borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
+  },
+  conditionGroupTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
+  },
+  conditionGroupTitle: {
+    ...textStyles.body14Bold,
+    color: colors.textPrimary,
   },
   expandLabel: {
     ...textStyles.caption12Bold,

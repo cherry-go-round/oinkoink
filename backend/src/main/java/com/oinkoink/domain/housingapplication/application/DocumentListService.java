@@ -36,7 +36,10 @@ import com.oinkoink.domain.housingapplication.domain.DocumentStageRule;
 import com.oinkoink.domain.housingapplication.domain.DocumentTargetKey;
 import com.oinkoink.domain.housingapplication.domain.IssueCriteria;
 import com.oinkoink.domain.housingapplication.domain.IssueCriteria.IssueGuide;
+import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
 import com.oinkoink.domain.notice.application.NoticeFileService;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RankRule;
 
 /**
  * 신청 기록의 서류 목록(B20)과 서류 하나의 발급 기준(B21, -187). 읽기만 한다.
@@ -56,14 +59,17 @@ public class DocumentListService {
     private final DocumentListQueryRepository queries;
     private final DocumentCheckQueryRepository checks;
     private final NoticeFileService noticeFiles;
+    private final NoticeQueryRepository notices;
 
     public DocumentListService(ApplicationRecordQueryRepository applications, DocumentStageFinder stages,
-        DocumentListQueryRepository queries, DocumentCheckQueryRepository checks, NoticeFileService noticeFiles) {
+        DocumentListQueryRepository queries, DocumentCheckQueryRepository checks, NoticeFileService noticeFiles,
+        NoticeQueryRepository notices) {
         this.applications = applications;
         this.stages = stages;
         this.queries = queries;
         this.checks = checks;
         this.noticeFiles = noticeFiles;
+        this.notices = notices;
     }
 
     /**
@@ -96,6 +102,7 @@ public class DocumentListService {
             .map(Requirement::stage)
             .collect(Collectors.toSet());
         SavedDocumentChecks saved = new SavedDocumentChecks(checks.findChecks(summary.id()), notice.ruleRevision());
+        RankRule priority = findPriorityRule(recorded.answers(), notice);
         List<Group> groups = arrangeGroups(requirements.stream()
             .filter(requirement -> requirement.stage() == shown)
             .map(requirement -> toDocument(requirement, saved))
@@ -109,8 +116,39 @@ public class DocumentListService {
             shown,
             shown != current,
             trackNeeded,
+            DocumentListRule.findMyConditionGroups(findApplicantType(recorded),
+                priority == null ? null : priority.itemCode(), priority == null ? null : priority.sourceLabel()),
             groups.stream().mapToInt(Group::count).sum(),
             groups);
+    }
+
+    /**
+     * 신청 기록 등록 때 회원이 고른 신청자 유형. 답하지 않았으면 기록의 신청 구분이 가진 유형이다. 유형은 골랐지만 공급구분을
+     * 몰라 신청 구분이 정해지지 않은 기록도 고른 유형을 쓰려고 답을 먼저 본다.
+     */
+    private static @Nullable String findApplicantType(RecordDetail recorded) {
+        ApplicationAnswers answers = recorded.answers();
+        ApplicationAnswers.Answer answer = answers == null ? null : answers.applicantType();
+        if (answer != null && answer.answerState() == RecordAnswerState.ANSWERED && answer.value() != null) {
+            return answer.value();
+        }
+        return recorded.summary().applicantType();
+    }
+
+    /**
+     * 신청 기록에 고른 선정순위 규칙(B9 선택지와 같은 항목 코드·원문 이름). 고르지 않았거나 지금 공고 차수에 그 규칙이
+     * 없으면(정정 등) null이다.
+     */
+    private @Nullable RankRule findPriorityRule(@Nullable ApplicationAnswers answers, LinkedNotice notice) {
+        ApplicationAnswers.Answer answer = answers == null ? null : answers.priorityCategory();
+        String conditionId = answer == null ? null : answer.conditionId();
+        if (conditionId == null) {
+            return null;
+        }
+        return notices.findRankRules(notice.versionId(), notice.ruleRevision()).stream()
+            .filter(rule -> rule.conditionId().equals(conditionId))
+            .findFirst()
+            .orElse(null);
     }
 
     /**
@@ -160,7 +198,7 @@ public class DocumentListService {
         DocumentStage current, @Nullable DocumentStage stage) {
         DocumentStage shown = stage == null ? current : stage;
         return new DocumentListResponse(applicationId, DocumentInfo.MISSING, sourceUrl, current, null, shown,
-            shown != current, false, 0, List.of());
+            shown != current, false, List.of(), 0, List.of());
     }
 
     /**
@@ -184,6 +222,8 @@ public class DocumentListService {
             requirement.stage(),
             requirement.name(),
             decision,
+            decision == DocumentDecision.CONDITIONAL
+                ? DocumentListRule.findConditionGroup(requirement.name(), guidance.reasonText()) : null,
             DocumentListRule.describeReason(guidance.reasonText(), decision),
             decision == DocumentDecision.CONDITIONAL ? guidance.selfCheckQuestion() : null,
             requirement.acquireTypes(),

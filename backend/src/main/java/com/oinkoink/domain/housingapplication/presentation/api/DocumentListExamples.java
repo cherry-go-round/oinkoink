@@ -6,27 +6,31 @@ final class DocumentListExamples {
     static final String DOCUMENTS = """
         {"success":true,"data":{"applicationId":"1024","documentInfo":"AVAILABLE",
         "sourceUrl":"https://apply.lh.or.kr/notice/1","currentStage":"REVIEW","nextStage":"CONTRACT",
-        "stage":"REVIEW","preview":false,"trackNeeded":false,"totalCount":3,"groups":[
+        "stage":"REVIEW","preview":false,"trackNeeded":false,"myConditionGroups":["장애인","청년·대학생"],
+        "totalCount":3,"groups":[
         {"acquireType":"POST_FORM","count":1,"documents":[{"requirementId":"DR-M08-03","stage":"REVIEW",
-        "name":"개인정보 수집·이용 및 제3자 제공 동의서","decision":"REQUIRED","reasonText":"공고에서 제출하도록 한 서류예요.",
+        "name":"개인정보 수집·이용 및 제3자 제공 동의서","decision":"REQUIRED","conditionGroup":null,
+        "reasonText":"공고에서 제출하도록 한 서류예요.",
         "checkQuestion":null,"acquireTypes":["POST_FORM","ONLINE_SIGN"],"myMyAvailable":false,"copies":null,
         "disqualifyNotes":null,"evidenceClauseIds":[],"targets":[{"targetKey":"SELF","label":"본인",
         "state":"UNPREPARED","issuedOn":null,"needsReconfirmation":false}]}]},
         {"acquireType":"EXTERNAL_ISSUE","count":2,"documents":[{"requirementId":"DR-M08-01","stage":"REVIEW",
-        "name":"주민등록표초본","decision":"REQUIRED","reasonText":"공고에서 제출하도록 한 서류예요.","checkQuestion":null,
+        "name":"주민등록표초본","decision":"REQUIRED","conditionGroup":null,"reasonText":"공고에서 제출하도록 한 서류예요.",
+        "checkQuestion":null,
         "acquireTypes":["EXTERNAL_ISSUE","MYMY"],"myMyAvailable":true,"copies":1,"disqualifyNotes":null,
         "evidenceClauseIds":["C-M08-12"],"targets":[{"targetKey":"HOUSEHOLD","label":"세대원 수만큼",
         "state":"PREPARED","issuedOn":"2026-10-05","needsReconfirmation":false}]},
         {"requirementId":"DR-M08-04","stage":"REVIEW","name":"장애인증명서","decision":"CONDITIONAL",
-        "reasonText":"장애인 등록이 된 세대구성원이 있는 경우","checkQuestion":null,"acquireTypes":["EXTERNAL_ISSUE"],
-        "myMyAvailable":false,"copies":null,"disqualifyNotes":null,"evidenceClauseIds":[],"targets":[
+        "conditionGroup":"장애인","reasonText":"장애인 등록이 된 세대구성원이 있는 경우","checkQuestion":null,
+        "acquireTypes":["EXTERNAL_ISSUE"],"myMyAvailable":false,"copies":null,"disqualifyNotes":null,
+        "evidenceClauseIds":[],"targets":[
         {"targetKey":"SELF","label":"본인","state":"UNPREPARED","issuedOn":null,"needsReconfirmation":false}]}]}]}}
         """;
 
     static final String MISSING = """
         {"success":true,"data":{"applicationId":"1025","documentInfo":"MISSING",
         "sourceUrl":"https://example.com/notice","currentStage":"APPLY","nextStage":null,"stage":"APPLY",
-        "preview":false,"trackNeeded":false,"totalCount":0,"groups":[]}}
+        "preview":false,"trackNeeded":false,"myConditionGroups":[],"totalCount":0,"groups":[]}}
         """;
 
     static final String DOCUMENT_DETAIL = """

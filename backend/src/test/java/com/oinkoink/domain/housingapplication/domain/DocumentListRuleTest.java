@@ -47,4 +47,55 @@ class DocumentListRuleTest {
         assertThat(DocumentListRule.describeReason(null, DocumentDecision.CONDITIONAL))
             .isEqualTo("해당하는 경우에만 내는 서류예요. 공고문에서 조건을 확인해 주세요.");
     }
+
+    /** 이름·조건 글은 개발 서버 공고의 실제 해당자 서류에서 가져왔다(-642). */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "(임신중) 모집공고일로부터 1개월 이내 발급받은 임신진단서|신생아 가구 해당 시 제출 (임신중인 경우)|신혼부부·신생아",
+        "(입양) 입양관계증명서|신생아 가구 해당 시 제출 (입양의 경우)|신혼부부·신생아",
+        "위임장|기타 대리인이 대리 신청할 때|대리 신청",
+        "외국인등록사실 증명서|해당자만 제출: 배우자가 외국인인 경우|외국인",
+        "(신청자의 배우자) 주민등록표등본|신청자와 주민등록표가 분리된 신청자의 배우자|배우자 관련",
+        "차상위 본인부담 경감 대상자 증명서|차상위계층에 속한 사람|차상위계층",
+        "국민기초생활수급자 증명서|생계ㆍ의료급여 수급자(세대원 포함)|수급자",
+        "추천서|아동복지시설에서 퇴소하는 자 중 시설의 장이 추천하는 자|아동복지시설 퇴소자",
+        "사업자등록증명|공고일 현재 소득활동중이나 국민연금 가입증명서상 지역가입자인 경우|소득·직장 확인",
+        "예술활동증명서|예술인|직업별 자격",
+        "청약순위확인서|청약 배점을 인정받으려는 경우|가점",
+        "여권정보증명서|2020.12.21.이후 발급한 여권을 신분증으로 사용하는 경우|신분증 보완",
+        "기타서류|그 밖에 추가 증빙이 필요한 경우 해당 추가 서류를 제출|그 밖의 경우"
+    })
+    void conditionGroupComesFromNameAndReason(String name, String reason, String expected) {
+        assertThat(DocumentListRule.findConditionGroup(name, reason)).isEqualTo(expected);
+    }
+
+    @Test
+    void firstMatchingGroupWinsAndMissingReasonUsesTheName() {
+        // 「배우자」와 「대리」가 함께 있으면 표에서 먼저 나온 대리 신청이다
+        assertThat(DocumentListRule.findConditionGroup("배우자의 신분증", "배우자가 대리 신청할 때")).isEqualTo("대리 신청");
+        assertThat(DocumentListRule.findConditionGroup("한부모가족 증명서", null)).isEqualTo("한부모가족");
+        assertThat(DocumentListRule.findConditionGroup("해당증빙서류", null))
+            .isEqualTo(DocumentListRule.OTHER_CONDITION_GROUP);
+    }
+
+    @Test
+    void myGroupsPutThePriorityFirstThenTheApplicantType() {
+        assertThat(DocumentListRule.findMyConditionGroups("NEWLYWED", "WELFARE_BASIC", "생계·의료급여 수급자 가구"))
+            .containsExactly("수급자", "신혼부부·신생아");
+        // 순위에서 같은 유형이 나오면 한 번만, 정하지 못한 순위·유형은 빠진다
+        assertThat(DocumentListRule.findMyConditionGroups("SINGLE_PARENT", "WELFARE_SINGLE_PARENT", "1순위"))
+            .containsExactly("한부모가족");
+        assertThat(DocumentListRule.findMyConditionGroups("GENERAL", "INCOME_ASSET", "1순위")).isEmpty();
+        assertThat(DocumentListRule.findMyConditionGroups(null, null, null)).isEmpty();
+    }
+
+    @Test
+    void priorityItemCodeComesBeforeTheRuleName() {
+        // 화면은 항목 코드로 「1순위 · 차상위계층」을 보여 주므로, 원문 이름에 다른 단어가 있어도 코드를 따른다
+        assertThat(DocumentListRule.findMyConditionGroups(null, "WELFARE_NEAR_POVERTY", "장애인 가구 중 1순위"))
+            .containsExactly("차상위계층");
+        // 표에 없는 코드면 원문 이름의 단어로 정한다
+        assertThat(DocumentListRule.findMyConditionGroups(null, "OTHER", "지원대상 한부모가족"))
+            .containsExactly("한부모가족");
+    }
 }
