@@ -45,6 +45,7 @@ import {
   splitDocumentsByDecision,
   summarizeDocument,
 } from '../checklist';
+import { DocumentPreviewSection } from '../components/DocumentPreviewSection';
 import { DocumentStateSheet } from '../components/DocumentStateSheet';
 import { documentCheckKeys } from '../queryKeys';
 import type {
@@ -113,6 +114,14 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
     queryFn: () => listApplicationDocuments(applicationId),
   });
   const documents = getRequestState(documentsQuery);
+  // 다음 단계 서류 미리 보기(10-3, -212). B20을 `nextStage`로 한 번 더 부른다. 실패하면 섹션만 숨긴다.
+  const nextStage =
+    documentsQuery.data?.documentInfo === 'AVAILABLE' ? documentsQuery.data.nextStage : null;
+  const previewQuery = useQuery({
+    queryKey: documentCheckKeys.preview(applicationId, nextStage ?? 'APPLY'),
+    queryFn: () => listApplicationDocuments(applicationId, nextStage ?? undefined),
+    enabled: nextStage !== null,
+  });
   const progressQuery = useQuery({
     queryKey: documentCheckKeys.progress(applicationId),
     queryFn: () => getDocumentProgress(applicationId),
@@ -323,6 +332,11 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
               모두 내는 서류만 세요. 해당하는 서류는 체크하면 더해져요.
             </Text>
           )}
+          {data.totalCount === 0 && (
+            <Text style={styles.summaryNote}>
+              지금 단계에 낼 서류가 없어요. 다음 단계 서류를 미리 볼 수 있어요.
+            </Text>
+          )}
         </View>
 
         {data.trackNeeded && (
@@ -427,6 +441,14 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
               );
             })}
           </View>
+        )}
+
+        {nextStage !== null && previewQuery.data && (
+          <DocumentPreviewSection
+            key={nextStage}
+            preview={previewQuery.data}
+            onDetailPress={openDocumentDetail}
+          />
         )}
 
         {isMockApi && __DEV__ && (
