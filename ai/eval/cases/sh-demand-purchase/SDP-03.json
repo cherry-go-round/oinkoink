@@ -1,0 +1,77 @@
+{
+  "case_id": "SDP-03",
+  "product_key": "SH|PURCHASE|수요자맞춤형매입임대",
+  "notice_version_id": "NV-SH-311962-1",
+  "judge_date": "2026-10-28",
+  "title": "도전숙 3순위: 관악구 거주, 소득 2,669,354원(50% 경계)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1997-04-10",
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 관악구",
+      "residence_start_date": "2021-03-01",
+      "sido_residence_start_date": "2016-03-01",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 2669354,
+      "applicant_total_assets": 30000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "is_university_student": false,
+      "is_job_seeker": false
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "marriage_date"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 3,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "ELIGIBLE",
+          "4": "ELIGIBLE"
+        },
+        "expected_rank": 3,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "청년창업인: 1인 창조기업을 운영하는 개인사업자(취업자 아님)로 둔다. 카탈로그에 창업인 칸이 없어 사람 정보에 넣지 못했다",
+      "pages": [
+        "공고문 p.2 2. 신청자격 가~다"
+      ]
+    },
+    {
+      "condition": "구로구 밖 서울 + 1인 50% 이하(경계 같음) → 3순위",
+      "pages": [
+        "공고문 p.3 2. 신청자격 라. 소득 및 자산기준",
+        "공고문 p.5 4. 입주대상자 선정 선정기준"
+      ]
+    }
+  ],
+  "trap": null
+}

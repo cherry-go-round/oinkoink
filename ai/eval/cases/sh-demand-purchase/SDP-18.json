@@ -1,0 +1,100 @@
+{
+  "case_id": "SDP-18",
+  "product_key": "SH|PURCHASE|수요자맞춤형매입임대",
+  "notice_version_id": "NV-SH-311965-1",
+  "judge_date": "2026-11-02",
+  "title": "강북 예비신혼부부 1순위: 혼인 예정, 둘 소득 합 500만",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1994-05-05",
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 강북구",
+      "residence_start_date": "2021-03-01",
+      "sido_residence_start_date": "2016-03-01",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 2500000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": true,
+      "is_engaged": true,
+      "spouse_has_income": true,
+      "spouse_monthly_income": 2500000,
+      "spouse_owns_house": false,
+      "has_co_registered_members": false,
+      "co_registered_relations": [],
+      "co_registered_counts": {},
+      "household_member_owns_house": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "is_university_student": false,
+      "is_job_seeker": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1994-02-02",
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 2500000,
+          "total_assets": 50000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "marriage_date"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 현재 혼인 예정, 입주일 전일까지 혼인신고",
+      "pages": [
+        "공고문 p.7 2. 입주자격 및 순위"
+      ]
+    },
+    {
+      "condition": "예비신혼부부 세대구성원 기준 소득 산정, 2인 100% 이하",
+      "pages": [
+        "공고문 p.8 자산·소득기준"
+      ]
+    },
+    {
+      "condition": "강북구민 1순위",
+      "pages": [
+        "공고문 p.9 입주자격 순위"
+      ]
+    }
+  ],
+  "trap": null
+}
