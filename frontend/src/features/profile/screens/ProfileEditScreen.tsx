@@ -48,6 +48,7 @@ import { ChecklistInput } from '../components/ChecklistInput';
 import { ProfileSaveConfirmSheet } from '../components/ProfileSaveConfirmSheet';
 import { ProfileTopBar } from '../components/ProfileTopBar';
 import { MY_PROFILE_QUERY_KEY, useMyProfile } from '../hooks/useMyProfile';
+import { invalidateAssessmentQueries } from '../invalidateAssessmentQueries';
 import { buildAdditionalAnswerInputs } from '../profileDraft';
 import { listProfileChanges, toAdditionalAnswers } from '../profileRows';
 import type { AdditionalAnswers, MyProfile, ProfileChange } from '../types';
@@ -146,6 +147,8 @@ function EditForm({ step, focusId, profile }: ProfileEditScreenProps & { profile
         ),
       }),
     onSuccess: async () => {
+      // 판정 결과는 BE가 다음 조회 때 새 입력으로 다시 낸다. 기다리지 않고 닫는다(-556).
+      invalidateAssessmentQueries(queryClient);
       await queryClient.invalidateQueries({ queryKey: MY_PROFILE_QUERY_KEY });
       goBackToProfileInfo();
     },
