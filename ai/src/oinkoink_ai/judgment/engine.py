@@ -61,7 +61,7 @@ from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-ENGINE_VERSION = "0.7.0"  # 624: 프로필 시점별 값(fact_history)을 규칙 기준일로 골라 판정
+ENGINE_VERSION = "0.7.1"  # 639: 자리표시가 있는 미등록 규칙의 충족 안 됨을 그대로 둠
 
 
 @dataclass(frozen=True)

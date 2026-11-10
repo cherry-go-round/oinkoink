@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
-from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext, Subject
+from oinkoink_ai.judgment.context import UNJUDGEABLE_FIELD_PREFIXES, JudgmentContext, Subject
 from oinkoink_ai.judgment.values import (
     Known,
     Missing,
@@ -169,14 +169,14 @@ def _mark_partial_together(ctx: JudgmentContext, included: list[Subject]) -> tup
 
 
 def reads_unsupported_field(expr: Any) -> bool:
-    """조건식이 판정 불가 칸(`UNSUPPORTED|`)을 읽는지. 모델이든 그 덤프든 받는다."""
+    """조건식이 판정 불가 칸(`UNSUPPORTED|`·`NO_COLUMN|`)을 읽는지. 모델이든 그 덤프든 받는다."""
     node = expr.model_dump(mode="json", by_alias=True) if hasattr(expr, "model_dump") else expr
     if isinstance(node, list):
         return any(reads_unsupported_field(child) for child in node)
     if not isinstance(node, dict):
         return False
     names = (node.get("user"), node.get("member"))
-    if any(isinstance(n, str) and n.startswith(UNSUPPORTED_FIELD_PREFIX) for n in names):
+    if any(isinstance(n, str) and n.startswith(UNJUDGEABLE_FIELD_PREFIXES) for n in names):
         return True
     return any(reads_unsupported_field(child) for child in node.values())
 

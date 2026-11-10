@@ -921,6 +921,69 @@ def test_passing_unsupported_rule_is_still_counted() -> None:
     assert e.counted and e.result == "NEEDS_REVIEW"
 
 
+NO_COLUMN = cmp(user("NO_COLUMN|수급자 선정기준 소득인정액 이하"), "==", const(True))
+MARRIED = cmp(user("is_married_or_engaged"), "==", const(True))
+
+
+def _unsupported(condition: dict, **changes: Any) -> Rule:
+    values = {"method": "UNSUPPORTED", "effect": _effect("ASSIGN_RANK") | {"value": 1}}
+    return Rule.model_validate(_jeju_rule("R-M08-04", condition=condition, **(values | changes)))
+
+
+@pytest.mark.parametrize(
+    ("condition", "married", "expected"),
+    [
+        # all: 아는 칸이 충족 안 됨이면 자리표시와 상관없이 충족 안 됨(-639 영구임대 사목)
+        ({"all": [MARRIED, NO_COLUMN]}, False, "NOT_MET"),
+        ({"all": [MARRIED, NO_COLUMN]}, True, "NEEDS_REVIEW"),
+        # any: 칸 없는 대안이 맞을 수 있어 충족 안 됨을 내지 않는다
+        ({"any": [MARRIED, NO_COLUMN]}, False, "NEEDS_REVIEW"),
+        ({"any": [MARRIED, NO_COLUMN]}, True, "NEEDS_REVIEW"),
+    ],
+)
+def test_unsupported_rule_with_placeholder_keeps_known_not_met(
+    condition: dict, married: bool, expected: str
+) -> None:
+    """미등록 규칙의 조건식에 칸 없는 요건 자리표시(`NO_COLUMN|`)가 있으면, 아는 칸만으로 충족
+    안 됨일 때 확인 필요로 덮지 않는다. 충족이 될 수 있으면 지금처럼 확인 필요다(-639)."""
+    e = evaluate_rule(
+        _unsupported(condition), make_context(facts={"is_married_or_engaged": married})
+    )
+    assert e.result == expected
+    if expected == "NEEDS_REVIEW":
+        assert "UNSUPPORTED" in e.reasons
+
+
+def test_unsupported_rule_without_placeholder_stays_needs_review() -> None:
+    """자리표시가 없는 미등록 규칙은 표현되는 대안만 썼을 수 있어(지시 488-v1까지) 충족 안
+    됨이어도 지금처럼 확인 필요다. 옛 이름 변환 표시(`UNSUPPORTED|`)도 근거가 아니다."""
+    legacy = cmp(user("UNSUPPORTED|old_field"), "==", const(True))
+    for condition in (MARRIED, {"all": [MARRIED, legacy]}):
+        e = evaluate_rule(
+            _unsupported(condition), make_context(facts={"is_married_or_engaged": False})
+        )
+        assert (e.result, e.reasons) == ("NEEDS_REVIEW", ("UNSUPPORTED",))
+
+
+def test_placeholder_does_not_skip_other_failures() -> None:
+    """미등록 말고 다른 검증 실패가 있으면 조건식을 믿을 수 없어 지금처럼 덮는다."""
+    rule = _unsupported(
+        {"all": [MARRIED, NO_COLUMN]},
+        validation_status="UNRESOLVED",
+        failure_reasons=["UNSUPPORTED", "EXTERNAL_DEPENDENCY"],
+    )
+    e = evaluate_rule(rule, make_context(facts={"is_married_or_engaged": False}))
+    assert e.result == "NEEDS_REVIEW"
+    assert set(e.reasons) == {"UNSUPPORTED", "EXTERNAL_DEPENDENCY"}
+
+
+def test_placeholder_is_not_a_field_to_ask() -> None:
+    """자리표시는 묻지 않고 화면 재료에도 내지 않는다."""
+    assert list_used_fields(EXPR.validate_python({"all": [MARRIED, NO_COLUMN]})) == [
+        "is_married_or_engaged"
+    ]
+
+
 def test_separated_spouse_household_is_uncertain() -> None:
     """LH 세대구성원 정의는 세대 분리된 배우자의 등본 사람까지 넣는다. 행이 없어 배우자가 따로
     등재돼 있으면 포함 여부 모름이다. 배우자가 같은 등본이거나 미혼이면 막지 않는다(-408)."""

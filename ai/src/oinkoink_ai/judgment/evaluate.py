@@ -12,7 +12,11 @@ from datetime import date
 from typing import Any
 
 from oinkoink_ai.judgment.classify import JUDGE, RuleClass, RuleClassification, classify_rule
-from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
+from oinkoink_ai.judgment.context import (
+    NO_COLUMN_FIELD_PREFIX,
+    UNJUDGEABLE_FIELD_PREFIXES,
+    JudgmentContext,
+)
 from oinkoink_ai.judgment.contract import REASON_SIDE, ConditionResult, ReasonCode, Tag
 from oinkoink_ai.judgment.household import list_scope_members, reads_unsupported_field
 from oinkoink_ai.judgment.operands import resolve_operand, to_date
@@ -265,9 +269,14 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
     카탈로그 밖 칸·섞인 규칙)는 판정 불가로 계산한다.
 
     사람 값은 규칙의 기준일로 고른다(-624, `read_rule_fact_date`).
+
+    미등록 규칙도 조건식에 칸 없는 요건의 자리표시(`NO_COLUMN|`)가 있으면 원문 모양 그대로 쓴
+    조건식이라, 아는 칸만으로 충족 안 됨이면 그대로 둔다(-639). 자리표시는 판정 불가 값이라
+    all에서는 충족 안 됨이, any에서는 충족이 이긴다.
     """
     ctx = ctx.with_fact_date(read_rule_fact_date(rule, ctx))
-    classification = classify_rule(rule, list_field_refs(rule.condition))
+    field_refs = list_field_refs(rule.condition)
+    classification = classify_rule(rule, field_refs)
     if classification.kind == RuleClass.DIRECT_CHECK:
         return RuleEvaluation(
             rule=rule,
@@ -307,6 +316,8 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
         overlays.extend(r.value for r in rule.failure_reasons or [])
     if base_date_reason is not None:
         overlays.append(base_date_reason)
+    if overlays and _keeps_known_not_met(rule, field_refs, outcome, overlays):
+        overlays = []
     if overlays:
         # 덮더라도 사용자 쪽 사유(모름·빠짐)는 함께 보여 준다(D10, U4-24)
         user_side = [r for r in outcome.reasons if REASON_SIDE[r] == 0]
@@ -457,6 +468,24 @@ def uses_points_selected(expr: Expr | None) -> bool:
     )
 
 
+def _keeps_known_not_met(
+    rule: Rule,
+    field_refs: list[tuple[str, str]],
+    outcome: Outcome,
+    overlays: list[ReasonCode],
+) -> bool:
+    """미등록 통과 규칙이 자리표시(`NO_COLUMN|`)를 두고 아는 칸만으로 충족 안 됨이면 확인 필요로
+    덮지 않는다(-639). 덮는 사유가 미등록뿐일 때만이다. 기준일·다른 검증 실패는 조건식 자체를
+    믿을 수 없어 지금처럼 덮는다."""
+    return (
+        rule.method == JudgmentMethod.UNSUPPORTED
+        and rule.effect.kind not in _UNDEFINED_EFFECTS
+        and outcome.result == "NOT_MET"
+        and set(overlays) <= {"UNSUPPORTED"}
+        and any(name.startswith(NO_COLUMN_FIELD_PREFIX) for _, name in field_refs)
+    )
+
+
 def list_field_refs(expr: Expr | None) -> list[tuple[str, str]]:
     """조건식이 읽는 사람 칸: (`user`·`member`, 칸 이름). 규칙 분류(-392)에 쓴다.
     합계(`agg`)는 세대원 칸이다."""
@@ -482,7 +511,7 @@ def _read_field_names(item: QuantifyNode | Operand) -> list[str]:
     match item:
         case UserOperand(user=name) | MemberOperand(member=name) | AggOperand(member=name):
             # 엔진이 읽지 못하는 옛 칸(-414 D1)은 쓴 칸으로 내지 않는다
-            return [] if name.startswith(UNSUPPORTED_FIELD_PREFIX) else [name]
+            return [] if name.startswith(UNJUDGEABLE_FIELD_PREFIXES) else [name]
     return []
 
 
