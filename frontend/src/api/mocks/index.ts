@@ -84,6 +84,10 @@ import {
 } from '@/features/applicationRecord/mocks';
 import { findMockEvidenceFileAccess, findMockEvidences } from '@/features/evidence/mocks';
 import {
+  findMockApplicationNotices,
+  findMockNoticeNotices,
+} from '@/features/multipleApplication/mocks';
+import {
   completeMockOnboarding,
   getMockProfile,
   saveMockOnboardingStep,
@@ -201,6 +205,17 @@ const MOCK_ROUTES: MockRoute[] = [
         applicationId,
         body as Parameters<typeof hideMockStatusConfirmation>[1],
       ),
+  },
+  // 중복신청 안내 B15·B14(features/multipleApplication/mocks.ts). B15는 B3 경로보다 먼저 둔다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/multiple-application-notices',
+    data: () => findMockApplicationNotices(),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/notices/:noticeId/multiple-application-notices',
+    data: ({ noticeId }: Record<string, string>) => findMockNoticeNotices(noticeId),
   },
   // 신청 상세 B3·B17과 상태 변경·제출 기록 B4~B6. 목록과 같은 mock 저장소를 고친다.
   {

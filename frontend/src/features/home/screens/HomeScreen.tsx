@@ -11,6 +11,10 @@ import { isMockApi } from '@/api/config';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
+import {
+  openApplicationDetail,
+  useMultipleApplicationEvidenceSheet,
+} from '@/features/multipleApplication/evidence';
 import { StatusConfirmationPrompt } from '@/features/statusConfirmation/components/StatusConfirmationPrompt';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
@@ -70,6 +74,8 @@ function isNotReady(error: Error | null): boolean {
  */
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
+  // 내 공고 카드의 중복신청 안내 「제한 내용 확인 ›」(A8 DUPLICATE_RESTRICTION).
+  const noticeEvidence = useMultipleApplicationEvidenceSheet();
   const [scenario, setScenario] = useState<MockScenarioKey>(DEFAULT_MOCK_SCENARIO);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
   const {
@@ -226,6 +232,8 @@ export function HomeScreen() {
             onStatusChange={handleStatusChange}
             onTerminate={handleTerminate}
             onArchive={handleArchive}
+            onNoticeEvidencePress={noticeEvidence.openEvidence}
+            onNoticeActionPress={openApplicationDetail}
           />
         ))
       );
@@ -308,6 +316,7 @@ export function HomeScreen() {
         </View>
       </ScrollView>
 
+      {noticeEvidence.sheet}
       {isRegionSheetOpen && (
         <InterestRegionSheet
           regionOptions={regionOptions}

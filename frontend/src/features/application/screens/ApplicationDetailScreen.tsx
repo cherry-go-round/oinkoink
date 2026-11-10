@@ -4,6 +4,9 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
+import { MultipleApplicationNoticeRow } from '@/features/multipleApplication/components/MultipleApplicationNoticeRow';
+import { useMultipleApplicationEvidenceSheet } from '@/features/multipleApplication/evidence';
+import { useApplicationNoticeLines } from '@/features/multipleApplication/hooks';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
@@ -68,6 +71,8 @@ export function ApplicationDetailScreen({ applicationId }: ApplicationDetailScre
   const submission = useReviewSubmission(applicationId);
   const deletion = useDeleteApplication(applicationId, () => goToClosedTab(true));
   const hideToast = useCallback(() => setToastMessage(null), []);
+  const noticeLine = useApplicationNoticeLines().get(applicationId) ?? null;
+  const noticeEvidence = useMultipleApplicationEvidenceSheet();
 
   useRefetchOnFocus(applicationKeys.detail(applicationId));
 
@@ -135,7 +140,14 @@ export function ApplicationDetailScreen({ applicationId }: ApplicationDetailScre
             }
           />
         )}
-        {/* TODO(S15P31A303-213): 중복신청 안내(B15)를 붙인다. */}
+        {/* 중복신청 안내(B15). 진행 중 기록만 받는다. 상태 등록은 이 화면의 상태 수정 메뉴를 연다. */}
+        {!detail.completed && noticeLine && (
+          <MultipleApplicationNoticeRow
+            line={noticeLine}
+            onEvidencePress={noticeEvidence.openEvidence}
+            onActionPress={() => statusCardRef.current?.openMenu()}
+          />
+        )}
       </View>
     );
   }
@@ -157,6 +169,7 @@ export function ApplicationDetailScreen({ applicationId }: ApplicationDetailScre
       >
         {content}
       </ScrollView>
+      {noticeEvidence.sheet}
       {isDeleteDialogOpen && (
         <DeleteConfirmDialog
           title="앱에서 기록을 삭제할까요?"

@@ -39,8 +39,6 @@ export interface ApplicationListItem {
   summary: string;
   /** 진행 중 기록만. 계약 완료·종료 기록은 null */
   nextAction: NextAction | null;
-  /** 중복신청 안내 문장. 해당하지 않으면 null */
-  multipleApplicationNotice: string | null;
 }
 
 // ---- API 응답(B2) ----
@@ -75,12 +73,7 @@ export interface HousingApplicationListItemResponse {
     date: string | null; // YYYY-MM-DD
     time: string | null; // HH:mm
   } | null;
-  /**
-   * B2에 없는 값. 중복신청 안내는 B15에서 따로 받는다. API 연동 전까지 mock만 채운다.
-   * TODO(S15P31A303-333): 중복신청 안내를 B15로 바꾼다.
-   * 서류 준비 수는 카드가 B22로 받는다(-621).
-   */
-  multipleApplicationNotice?: string | null;
+  // 중복신청 안내는 B15(-333), 서류 준비 수는 B22(-621)로 카드가 따로 받는다.
 }
 
 /** B2 내 신청 목록 응답. */

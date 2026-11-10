@@ -11,6 +11,11 @@ import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import {
+  openApplicationDetail,
+  useMultipleApplicationEvidenceSheet,
+} from '@/features/multipleApplication/evidence';
+import { useApplicationNoticeLines } from '@/features/multipleApplication/hooks';
 
 import { ActiveApplicationCard } from '../components/ActiveApplicationCard';
 import { ContractCelebrationSheet } from '../components/ContractCelebrationSheet';
@@ -50,6 +55,9 @@ export function ApplicationListScreen() {
   const [celebratedTitle, setCelebratedTitle] = useState<string | null>(null);
   const [scenario, setScenario] = useState<MockApplicationScenarioKey>(getMockApplicationScenario);
   const listQuery = useHousingApplications(scope);
+  // 중복신청 안내(B15). 목록과 따로 불러 실패해도 카드는 그대로다. 진행 중 탭에서만 쓴다.
+  const noticeLines = useApplicationNoticeLines(scope === 'ACTIVE');
+  const noticeEvidence = useMultipleApplicationEvidenceSheet();
   const { changeStatus, terminate, hasSaveError } = useApplicationStatusEditor({
     onContractCompleted: (applicationId) => {
       const application = listQuery.data?.find((item) => item.id === applicationId);
@@ -108,8 +116,11 @@ export function ApplicationListScreen() {
             <ActiveApplicationCard
               key={application.id}
               application={application}
+              multipleApplicationNotice={noticeLines.get(application.id) ?? null}
               onStatusChange={changeStatus}
               onTerminate={terminate}
+              onNoticeEvidencePress={noticeEvidence.openEvidence}
+              onNoticeActionPress={openApplicationDetail}
             />
           ) : (
             <ClosedApplicationCard key={application.id} application={application} />
@@ -139,6 +150,7 @@ export function ApplicationListScreen() {
           <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={handleScenarioChange} />
         )}
       </ScrollView>
+      {noticeEvidence.sheet}
       {toastMessage !== null && (
         <Toast message={toastMessage} bottomOffset={spacing[16]} onHide={hideToast} />
       )}

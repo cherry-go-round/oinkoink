@@ -8,6 +8,7 @@ import {
   getSupplyClassLabel,
 } from '@/features/announcementDetail/labels';
 import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
+import { getNoticeLine } from '@/features/multipleApplication/wording';
 import type { DateKey } from '@/utils/date';
 
 import { getAsOfDate } from '@/features/announcements/receipt';
@@ -107,7 +108,10 @@ export function toHomeApplications(response: HomeApplicationsResponse): HomeAppl
       summary: getSummary(item),
       status: item.status,
       isCorrected: item.corrected,
-      multipleApplicationNotice: item.multipleApplicationNotice,
+      // 문장은 FE가 문형 코드로 만든다(ADR 0013). 그리지 못하는 안내면 줄을 숨긴다.
+      multipleApplicationNotice: item.multipleApplicationNotice
+        ? getNoticeLine(item.multipleApplicationNotice, 'card')
+        : null,
     })),
   };
 }

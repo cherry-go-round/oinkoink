@@ -76,7 +76,8 @@ export interface EvidenceList {
 
 /**
  * A7 대상(내 판정 근거)과 A8 대상(공고 근거, TRACK·SELECTION_METHOD·RENT_CONDITION·CONVERSION_RULE·
- * DOCUMENT_REQUIREMENT). DOCUMENT_REQUIREMENT는 서류 체크의 서류 요건이다(-334).
+ * DOCUMENT_REQUIREMENT·DUPLICATE_RESTRICTION). DOCUMENT_REQUIREMENT는 서류 체크의 서류 요건이다(-334).
+ * DUPLICATE_RESTRICTION은 중복신청 제한 조항이며 subjectId는 B14·B15 restrictionId, 공고는 sourceNoticeId다(-333).
  */
 export type EvidenceSubjectType =
   | 'CONDITION'
@@ -87,7 +88,8 @@ export type EvidenceSubjectType =
   | 'SELECTION_METHOD'
   | 'RENT_CONDITION'
   | 'CONVERSION_RULE'
-  | 'DOCUMENT_REQUIREMENT';
+  | 'DOCUMENT_REQUIREMENT'
+  | 'DUPLICATE_RESTRICTION';
 
 /** A8(공고 근거)으로 부르는 대상. 나머지는 A7(내 판정 근거). */
 export const NOTICE_EVIDENCE_SUBJECT_TYPES: readonly EvidenceSubjectType[] = [
@@ -96,6 +98,7 @@ export const NOTICE_EVIDENCE_SUBJECT_TYPES: readonly EvidenceSubjectType[] = [
   'RENT_CONDITION',
   'CONVERSION_RULE',
   'DOCUMENT_REQUIREMENT',
+  'DUPLICATE_RESTRICTION',
 ];
 
 /**

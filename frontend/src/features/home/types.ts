@@ -1,6 +1,10 @@
 // 홈 화면이 쓰는 데이터 타입. 이름·코드는 명세 A20·A21·B1(`docs/api/notice-analysis-api.md`)과 용어사전을 따른다.
 // 아래쪽 `…Response` 타입이 API 응답 모양이고, api.ts가 화면용 타입(ScheduleEvent·MyApplication)으로 바꾼다.
 
+import type {
+  MultipleApplicationNotice,
+  MultipleApplicationNoticeLine,
+} from '@/features/multipleApplication/types';
 import type { DateKey } from '@/utils/date';
 import type { HousingApplicationStatus, StatusFlow } from '@/utils/statusFlow';
 
@@ -30,11 +34,6 @@ export interface ScheduleEvent {
   announcementTitle: string;
 }
 
-/** 중복신청 검토 결과 한 줄(B1 `multipleApplicationNotice`). */
-export interface MultipleApplicationNotice {
-  message: string; // '서류 제출 시 다른 공고 신청이 제한될 수 있어요.'
-}
-
 /** 내 공고 카드 하나(B1). 종료하지 않은 신청 기록만 최근 등록순으로 온다. */
 export interface MyApplication {
   id: string;
@@ -47,7 +46,8 @@ export interface MyApplication {
   summary: string; // '청년 · 일반공급 · 예상 2순위', 직접 입력이면 '직접 입력'
   status: HousingApplicationStatus;
   isCorrected: boolean; // 정정공고로 공고 버전이 2개 이상
-  multipleApplicationNotice: MultipleApplicationNotice | null;
+  /** 중복신청 안내 한 줄(B1을 카드 문장으로 바꾼 것). 없거나 그리지 못하는 안내면 null */
+  multipleApplicationNotice: MultipleApplicationNoticeLine | null;
 }
 
 // ---- API 응답(A20·A21·B1) ----
@@ -91,6 +91,7 @@ export interface HomeApplicationsResponse {
       failureReason: 'ANALYSIS_FAILED' | 'REQUEST_FAILED' | null;
       rank: { state: string; value: number | null } | null;
     } | null;
+    /** 이 기록의 중복신청 안내 한 건(B15 정렬의 첫 항목). 없거나 확인 실패면 null(-376) */
     multipleApplicationNotice: MultipleApplicationNotice | null;
   }[];
 }

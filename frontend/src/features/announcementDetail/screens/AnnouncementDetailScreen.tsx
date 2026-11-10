@@ -27,6 +27,9 @@ import { isFileNotFound } from '@/features/evidence/api';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject, EvidenceTarget } from '@/features/evidence/types';
+import { NoticeMultipleApplicationSection } from '@/features/multipleApplication/components/NoticeMultipleApplicationSection';
+import { getEvidenceSubject, openApplicationDetail } from '@/features/multipleApplication/evidence';
+import { useNoticeLines } from '@/features/multipleApplication/hooks';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -125,6 +128,7 @@ export function AnnouncementDetailScreen({
   const rankingRequest = useRanking(selectedTrack?.assessmentId ?? null, scenario);
   const selectionMethods = useSelectionMethods(noticeId, scenario).data;
   const noticeInfoRequest = useNoticeInfo(noticeId);
+  const multipleApplicationLines = useNoticeLines(noticeId);
   const noticeInfo = noticeInfoRequest.data;
   const noticeScheduleRequest = useNoticeSchedule(noticeId, selectedTrack?.trackId ?? null);
   // 주택 탭은 지금 보는 신청 구분에 배정된 주택만 보여 준다. 판정이 없어 모르면 전체.
@@ -576,6 +580,12 @@ export function AnnouncementDetailScreen({
             >
               <View onLayout={(event) => handleSectionLayout('analysis', event)}>
                 {analysisTabContent}
+                {/* 중복신청 안내(B14, DUP-01). 순위·가점 아래. 판정 결과·신청 버튼은 바꾸지 않는다. */}
+                <NoticeMultipleApplicationSection
+                  lines={multipleApplicationLines}
+                  onEvidencePress={(line) => setEvidenceSubject(getEvidenceSubject(line))}
+                  onActionPress={openApplicationDetail}
+                />
               </View>
               <View style={styles.sectionDivider} />
               <View onLayout={(event) => handleSectionLayout('houses', event)}>

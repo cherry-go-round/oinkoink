@@ -50,7 +50,6 @@ const ACTIVE_ITEMS: HousingApplicationListItemResponse[] = [
       date: '2026-10-30',
       time: null,
     },
-    multipleApplicationNotice: '서류를 내면 12.14 발표까지 다른 매입임대 공고에 신청할 수 없어요',
   },
   {
     applicationId: 'mock-application-housing-search',
@@ -92,7 +91,6 @@ const ACTIVE_ITEMS: HousingApplicationListItemResponse[] = [
       date: null,
       time: null,
     },
-    multipleApplicationNotice: '같은 행복주택의 다른 공고에서 예비로 선정되면 이 지위가 없어져요',
   },
   {
     applicationId: 'mock-application-unknown',
@@ -191,11 +189,49 @@ const CLOSED_ITEMS: HousingApplicationListItemResponse[] = [
   },
 ];
 
+/**
+ * 「중복신청 모음」 시나리오의 진행 중 기록(-333). 카드마다 다른 중복신청 문형이 붙는다(features/multipleApplication/mocks.ts).
+ * 가짜 값: 공고·상태는 문형을 보여 주려고 지은 값이다.
+ */
+const DUPLICATE_SHOWCASE_RECORDS: [string, string, HousingApplicationStatus][] = [
+  ['dup-will', '제주 청년 매입임대', 'DOCUMENT_TARGET'],
+  ['dup-may-will', '인천 청년 매입임대', 'DOCUMENT_TARGET'],
+  ['dup-restricted', '경기 청년 매입임대', 'DOCUMENT_TARGET'],
+  ['dup-doc-end', '서울 신혼·신생아 매입임대Ⅰ', 'DOCUMENT_TARGET'],
+  ['dup-no-date', '부산 청년 매입임대', 'DOCUMENT_TARGET'],
+  ['dup-conflict', '인천 다자녀 매입임대', 'DOCUMENT_TARGET'],
+  ['dup-region', '대구 든든전세', 'DOCUMENT_TARGET'],
+  ['dup-reserve', '광주 기숙사형 청년주택', 'RESERVE'],
+  ['dup-unknown', '경기 청년 매입임대 2차', 'UNKNOWN'],
+  ['dup-result', '대전 청년 매입임대', 'DOCUMENT_TARGET'],
+  ['dup-status-end', '울산 청년 매입임대', 'RESERVE'],
+];
+
+export const DUPLICATE_SHOWCASE_ITEMS: HousingApplicationListItemResponse[] =
+  DUPLICATE_SHOWCASE_RECORDS.map(([id, title, status]) => ({
+    applicationId: id,
+    noticeId: `notice-${id}`,
+    agency: 'LH',
+    noticeTitle: title,
+    corrected: false,
+    statusFlow: 'STANDARD',
+    completed: false,
+    status,
+    terminationReason: null,
+    statusRecordedAt: '2026-10-20T10:00:00+09:00',
+    applicantType: 'YOUTH',
+    supplyClass: 'GENERAL',
+    priorityCategory: null,
+    assessment: null,
+    nextSchedule: null,
+  }));
+
 /** 개발용 시나리오. 화면의 개발용 칩으로 바꾼다. */
 export const mockApplicationScenarios = {
   default: '기록 있음',
   empty: '기록 없음',
   error: '불러오기 실패',
+  duplicateShowcase: '중복신청 모음',
 } as const;
 
 export type MockApplicationScenarioKey = keyof typeof mockApplicationScenarios;
@@ -206,12 +242,24 @@ export function getMockApplicationScenario(): MockApplicationScenarioKey {
   return activeScenario;
 }
 
+/** 「중복신청 모음」은 기록 저장소를 따로 둔다. 상태를 바꾸면 그 저장소에 남고, 칩을 바꿔도 각자 유지된다. */
+const isShowcase = (scenario: MockApplicationScenarioKey) => scenario === 'duplicateShowcase';
+
 export function setMockApplicationScenario(scenario: MockApplicationScenarioKey): void {
+  if (isShowcase(activeScenario)) {
+    showcaseItems = mockItems;
+  } else {
+    defaultItems = mockItems;
+  }
   activeScenario = scenario;
+  mockItems = isShowcase(scenario) ? showcaseItems : defaultItems;
 }
 
+let defaultItems: HousingApplicationListItemResponse[] = [...ACTIVE_ITEMS, ...CLOSED_ITEMS];
+let showcaseItems: HousingApplicationListItemResponse[] = [...DUPLICATE_SHOWCASE_ITEMS];
+
 /** 진행 단계 수정이 고친 기록까지 담은 mock 저장소. 다시 불러와도 수정한 값이 남는다. */
-let mockItems: HousingApplicationListItemResponse[] = [...ACTIVE_ITEMS, ...CLOSED_ITEMS];
+let mockItems: HousingApplicationListItemResponse[] = defaultItems;
 
 /** B2. scope가 없으면 전체(진행 중 + 종료). */
 export function findMockHousingApplications(
