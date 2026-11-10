@@ -24,14 +24,14 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.oinkoink.domain.housingapplication.application.DocumentCheckService;
 import com.oinkoink.domain.housingapplication.application.dto.response.DocumentCheckResponse;
-import com.oinkoink.domain.housingapplication.application.exception.ApplicationClosedException;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.DocumentRequirementNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.DocumentStageNotCurrentException;
-import com.oinkoink.domain.housingapplication.application.exception.DocumentStageSubmittedException;
 import com.oinkoink.domain.housingapplication.application.exception.MyMyNotAvailableException;
+import com.oinkoink.domain.housingapplication.domain.ApplicationClosedException;
 import com.oinkoink.domain.housingapplication.domain.DocumentCheckState;
 import com.oinkoink.domain.housingapplication.domain.DocumentStage;
+import com.oinkoink.domain.housingapplication.domain.DocumentStageSubmittedException;
 import com.oinkoink.domain.housingapplication.domain.IssuedOnWarning;
 import com.oinkoink.domain.housingapplication.presentation.DocumentCheckController;
 

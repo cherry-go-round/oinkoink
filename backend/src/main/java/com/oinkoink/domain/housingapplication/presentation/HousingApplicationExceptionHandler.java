@@ -7,12 +7,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.oinkoink.domain.housingapplication.application.exception.ApplicationClosedException;
-import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotClosedException;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationOptionNotAvailableException;
-import com.oinkoink.domain.housingapplication.application.exception.StatusNotInFlowException;
+import com.oinkoink.domain.housingapplication.domain.ApplicationClosedException;
+import com.oinkoink.domain.housingapplication.domain.ApplicationNotClosedException;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
+import com.oinkoink.domain.housingapplication.domain.StatusNotInFlowException;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;

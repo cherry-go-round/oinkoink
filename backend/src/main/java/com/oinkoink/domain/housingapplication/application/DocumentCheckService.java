@@ -7,23 +7,24 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.application.DocumentCheckQueryRepository.Requirement;
 import com.oinkoink.domain.housingapplication.application.dto.request.DocumentCheckServiceRequest;
 import com.oinkoink.domain.housingapplication.application.dto.response.DocumentCheckResponse;
-import com.oinkoink.domain.housingapplication.application.exception.ApplicationClosedException;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.DocumentRequirementNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.DocumentStageNotCurrentException;
-import com.oinkoink.domain.housingapplication.application.exception.DocumentStageSubmittedException;
 import com.oinkoink.domain.housingapplication.application.exception.MyMyNotAvailableException;
+import com.oinkoink.domain.housingapplication.domain.ApplicationClosedException;
 import com.oinkoink.domain.housingapplication.domain.DocumentCheckState;
 import com.oinkoink.domain.housingapplication.domain.DocumentStage;
+import com.oinkoink.domain.housingapplication.domain.DocumentStageSubmittedException;
 import com.oinkoink.domain.housingapplication.domain.DocumentTargetKey;
+import com.oinkoink.domain.housingapplication.domain.HousingApplicationRecord;
 import com.oinkoink.domain.housingapplication.infrastructure.DocumentCheckRepository;
 
 /**
- * 서류 체크 저장. 진행률은 -382가 맡는다.
+ * 서류 체크 저장. 진행률은 -382가 맡는다. 서류 체크는 신청 기록 애그리거트의 자식이라, 종료 기록인지와 제출한 단계인지는
+ * 신청 기록 루트({@link HousingApplicationRecord})가 정한다(ADR 0024).
  *
  * <p>지금 서류 단계의 체크만 저장한다(-378). 지난 단계의 체크는 지우지 않고 읽기 전용으로 남고, 다음 단계는 그 단계가 되어야
  * 체크한다. 지금 단계는 서류 목록(B20)과 같은 {@link DocumentStageFinder}로 정한다.
@@ -35,18 +36,15 @@ public class DocumentCheckService {
 
     private final DocumentCheckRepository checks;
     private final DocumentCheckQueryRepository queries;
-    private final ApplicationRecordQueryRepository applications;
-    private final DocumentSubmissionQueryRepository submissions;
+    private final ApplicationRecordWriter records;
     private final DocumentStageFinder stages;
     private final Clock clock;
 
     public DocumentCheckService(DocumentCheckRepository checks, DocumentCheckQueryRepository queries,
-        ApplicationRecordQueryRepository applications, DocumentSubmissionQueryRepository submissions,
-        DocumentStageFinder stages, Clock clock) {
+        ApplicationRecordWriter records, DocumentStageFinder stages, Clock clock) {
         this.checks = checks;
         this.queries = queries;
-        this.applications = applications;
-        this.submissions = submissions;
+        this.records = records;
         this.stages = stages;
         this.clock = clock;
     }
@@ -55,36 +53,37 @@ public class DocumentCheckService {
      * 순서: 기록 소유·종료 → 대상자 → 요건 → 지금 단계 → 제출 → MyMy → 저장.
      *
      * @param applicationId 경로 값 그대로. 숫자가 아니면 없는 기록과 같다
+     * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
+     * @throws ApplicationClosedException 종료 목록 기록
      * @throws DocumentStageNotCurrentException 요청 단계가 지금 서류 단계가 아님
+     * @throws DocumentStageSubmittedException 그 단계에 제출 기록이 있음
      */
     public DocumentCheckResponse saveCheck(long memberId, String applicationId, DocumentCheckServiceRequest request) {
-        RecordSummary record = getOpenRecord(memberId, applicationId);
-        long application = record.id();
+        HousingApplicationRecord record = getRecord(memberId, applicationId);
+        record.verifyOpen();
         verifyTarget(memberId, request.targetKey());
-        Requirement requirement = queries.findRequirement(application, request.requirementId(), request.stage())
+        Requirement requirement = queries.findRequirement(record.id(), request.requirementId(), request.stage())
             .orElseThrow(DocumentRequirementNotFoundException::new);
         verifyCurrentStage(record, request.stage());
-        verifyNotSubmitted(application, request.stage());
+        record.verifyStageNotSubmitted(request.stage());
         verifyMyMy(requirement, request.state());
-        checks.saveCheck(application, requirement.docRequirementId(), request);
+        checks.saveCheck(record.id(), requirement.docRequirementId(), request);
         return DocumentCheckResponse.of(request,
             requirement.issueCriteria().findWarnings(request.issuedOn(), LocalDate.now(clock)));
     }
 
-    private RecordSummary getOpenRecord(long memberId, String applicationId) {
+    private HousingApplicationRecord getRecord(long memberId, String applicationId) {
         if (!APPLICATION_ID.matcher(applicationId).matches()) {
             throw new ApplicationNotFoundException(applicationId);
         }
-        var application = applications.findRecord(memberId, Long.parseLong(applicationId))
-            .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        if (application.completed()) {
-            throw new ApplicationClosedException(applicationId);
-        }
-        return application.summary();
+        return records.findRecord(memberId, Long.parseLong(applicationId))
+            .orElseThrow(() -> new ApplicationNotFoundException(applicationId))
+            .record();
     }
 
-    private void verifyCurrentStage(RecordSummary record, DocumentStage stage) {
-        if (stage != stages.findCurrentStage(record, stages.findLinkedNotice(record))) {
+    private void verifyCurrentStage(HousingApplicationRecord record, DocumentStage stage) {
+        DocumentStage current = stages.findCurrentStage(record.status(), stages.findLinkedNotice(record.noticeId()));
+        if (stage != current) {
             throw new DocumentStageNotCurrentException();
         }
     }
@@ -93,14 +92,6 @@ public class DocumentCheckService {
         Long personId = target.personId();
         if (personId != null && !queries.existsHouseholdPerson(memberId, personId)) {
             throw new IllegalArgumentException("본인의 세대원이 아닙니다.");
-        }
-    }
-
-    private void verifyNotSubmitted(long applicationId, DocumentStage stage) {
-        boolean submitted = submissions.findSubmissions(applicationId).stream()
-            .anyMatch(submission -> stage.name().equals(submission.stage()));
-        if (submitted) {
-            throw new DocumentStageSubmittedException();
         }
     }
 

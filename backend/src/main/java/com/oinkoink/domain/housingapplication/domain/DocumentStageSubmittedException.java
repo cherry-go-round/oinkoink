@@ -1,4 +1,4 @@
-package com.oinkoink.domain.housingapplication.application.exception;
+package com.oinkoink.domain.housingapplication.domain;
 
 public class DocumentStageSubmittedException extends RuntimeException {
     public DocumentStageSubmittedException() {
