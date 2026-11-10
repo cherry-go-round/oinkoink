@@ -430,7 +430,16 @@ def test_condition_prompt_writes_minor_head_exception_types() -> None:
     assert '{"in": {"user": "minor_head_exception_type"}, "set": [원문에 있는 유형]}' in system
     assert '형제자매를 부양하는 미성년 세대주 → "SUPPORTS_SIBLINGS"' in system
     assert "[is_household_head == true, has_children == true]" not in system
-    assert PROMPT_VERSION == "645-v1"
+
+
+def test_condition_prompt_combines_household_and_newborn_income_surcharge() -> None:
+    """646-v1: 가구원수 가산과 출산자녀 가산을 더한 비율 열로 소득 기준표 칸을 계산(LH 국민임대)."""
+    system = build_system_prompt()
+
+    assert "두 가산을 더한 비율의 열을 씁니다" in system
+    assert "가구원 수 축 × 출산자녀 수 축 × 기준일 전 미성년 자녀 수 축" in system
+    assert "「비율 구분」을 칸 없는 요건(NO_COLUMN)으로 두지 않습니다" in system
+    assert PROMPT_VERSION == "646-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:
