@@ -33,6 +33,7 @@
       ],
       "expo-asset",
       "expo-secure-store",
+      "expo-notifications",
       [
         "@react-native-kakao/core",
         {
