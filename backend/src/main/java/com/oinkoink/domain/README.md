@@ -7,12 +7,16 @@ domain/
 ├── member/              # 회원·프로필·입력 버전, 인증·계정 관리의 업무 측면
 ├── notice/              # 공고·버전·분석 결과의 읽기 전용 조회
 ├── judgment/            # 판정 API 연동·판정 기록·재사용
-└── housingapplication/  # 실제 신청 정보·제출자료 준비 체크·다음 행동
+├── housingapplication/  # 실제 신청 정보·제출자료 준비 체크·다음 행동
+├── preparation/         # 서류 준비와 할 일
+└── notification/        # 푸시 기기 등록·해제
 ```
 
 각 모듈의 기본 구성은 `presentation/`, `application/`, `domain/`, `infrastructure/`다. `housingapplication`은 사용 사례 계층인 `application`과 이름을 구분한다.
 
 ## 책임과 구현 상태
+
+`notification`은 `PushDeviceService`와 `PushDeviceRepository`로 푸시 토큰의 회원·설치·로그인 세션 연결과 해제를 관리한다. 발송과 설정은 후속 범위다.
 
 `preparation` 모듈(-379)은 직접 추가 CUSTOM의 CRUD·완료와 회원별 기한 범위 조회를 제공한다. `CustomTaskService`가 공개 application 계약이며 `housingapplication`의 공개 소유권 조회를 재사용한다. 서류 체크 저장(-253)은 `DocumentCheckService`가 맡고, 서류 목록·진행률은 `DocumentCheckQueryRepository`로 현재 체크 값을 읽는다. 지금 서류 단계는 `DocumentStageFinder`가 정해 저장과 목록이 같은 단계를 쓰고, 저장한 체크는 `SavedDocumentChecks`가 `natural_key`로 다시 분석한 공고의 같은 서류에 붙인다(-378). 서류 목록·발급 기준(B20·B21, -187)은 `DocumentListService`가 공고 서류 요건과 저장된 판정 기록의 서류 결정(`DocumentListQueryRepository`)을 읽고, 단계는 `DocumentStageRule`, 묶음·결정·대상 키는 `DocumentListRule`로 정한다. 판정은 다시 하지 않는다. 서류 준비 진행률(B22, -382)은 `DocumentProgressService`가 B20의 지금 단계 대상을 그대로 받아 `DocumentProgress`로 세고, 제출 마감은 `DocumentDeadlineRule`로 고른다. 신청 상세의 다음 할 일(B17, -243)은 `NextTaskService`가 신청 기록·제출 기록·공고 일정·공고 행동(`notice`의 `NoticeActionQueryRepository`)을 읽어 `NextTaskRule`에 넘기고 직접 추가 할 일을 합친다. 공고 절차 항목의 완료 저장은 이 모듈에 포함하지 않는다.
 

@@ -64,11 +64,13 @@ public class AuthService {
     private final JwtProperties jwtProperties;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final PushDeviceLogoutPort pushDeviceLogoutPort;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthService(MemberRepository memberRepository, RefreshTokenRepository refreshTokenRepository,
         MemberSignupWriter memberSignupWriter, KakaoAuthClient kakaoAuthClient, JwtProvider jwtProvider,
-        JwtProperties jwtProperties, PasswordEncoder passwordEncoder, Clock clock) {
+        JwtProperties jwtProperties, PasswordEncoder passwordEncoder, Clock clock,
+        PushDeviceLogoutPort pushDeviceLogoutPort) {
         this.memberRepository = memberRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.memberSignupWriter = memberSignupWriter;
@@ -77,6 +79,7 @@ public class AuthService {
         this.jwtProperties = jwtProperties;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.pushDeviceLogoutPort = pushDeviceLogoutPort;
     }
 
     /**
@@ -189,7 +192,8 @@ public class AuthService {
             .filter(token -> token.isActive(now))
             .orElseThrow(InvalidRefreshTokenException::new);
         current.revoke(now);
-        String newRefreshToken = issueRefreshToken(current.getMemberId(), current.getDeviceId());
+        String newRefreshToken = issueRefreshToken(
+            current.getMemberId(), current.getDeviceId(), current.getSessionId());
         return new TokenResponse(jwtProvider.issueAccessToken(current.getMemberId()), newRefreshToken);
     }
 
@@ -199,7 +203,26 @@ public class AuthService {
     @Transactional
     public void logout(String refreshToken) {
         refreshTokenRepository.findByTokenHash(hash(refreshToken))
-            .ifPresent(token -> token.revoke(OffsetDateTime.now(clock)));
+            .ifPresent(token -> {
+                if (token.getRevokedAt() != null) {
+                    if (refreshTokenRepository.existsBySessionIdAndRevokedAtIsNull(token.getSessionId())) {
+                        throw new InvalidRefreshTokenException();
+                    }
+                    return;
+                }
+                token.revoke(OffsetDateTime.now(clock));
+                pushDeviceLogoutPort.deleteBySessionId(token.getSessionId());
+            });
+    }
+
+    /** 등록 요청이 현재 회원의 유효한 로그인 세션에서 왔는지 확인하고 행을 잠근다. */
+    @Transactional
+    public UUID getActiveSessionId(Long memberId, String refreshToken) {
+        RefreshToken token = refreshTokenRepository.findByTokenHash(hash(refreshToken))
+            .filter(found -> found.isActive(OffsetDateTime.now(clock)))
+            .filter(found -> found.getMemberId().equals(memberId))
+            .orElseThrow(InvalidRefreshTokenException::new);
+        return token.getSessionId();
     }
 
     private String fetchKakaoSubject(String authorizationCode, @Nullable String redirectUri) {
@@ -262,11 +285,15 @@ public class AuthService {
     }
 
     private String issueRefreshToken(Long memberId, @Nullable String deviceId) {
+        return issueRefreshToken(memberId, deviceId, UUID.randomUUID());
+    }
+
+    private String issueRefreshToken(Long memberId, @Nullable String deviceId, UUID sessionId) {
         byte[] raw = new byte[REFRESH_TOKEN_BYTES];
         secureRandom.nextBytes(raw);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         OffsetDateTime expiresAt = OffsetDateTime.now(clock).plus(jwtProperties.refreshTokenTtl());
-        refreshTokenRepository.save(new RefreshToken(memberId, hash(token), deviceId, expiresAt));
+        refreshTokenRepository.save(new RefreshToken(memberId, hash(token), deviceId, expiresAt, sessionId));
         return token;
     }
 

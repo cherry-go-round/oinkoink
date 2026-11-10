@@ -11,6 +11,7 @@ import { ApiError } from '@/api/client';
 import { kakaoRedirectUri } from '@/api/config';
 
 import * as authApi from './api';
+import { logoutSession } from './logoutSession';
 import type { KakaoCredential } from './kakaoAuthorization';
 import type { LoginStatus, PasswordLoginResponse, TermId, TokenResponse } from './types';
 
@@ -162,11 +163,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function logout(): Promise<void> {
     const refreshToken = await getRefreshToken();
-    if (refreshToken) {
-      // 서버 폐기에 실패해도 이 기기에서는 로그아웃한다.
-      await authApi.logout(refreshToken).catch(() => undefined);
-    }
-    await clearTokens();
+    await logoutSession(refreshToken, authApi.logout, deleteRefreshToken, () =>
+      setAccessToken(null),
+    );
     setIsOnboardingPending(false);
     setStatus('signedOut');
   }

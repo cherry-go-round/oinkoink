@@ -1,6 +1,7 @@
 package com.oinkoink.domain.member.domain.entity;
 
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 import org.hibernate.annotations.Generated;
 
@@ -29,6 +30,8 @@ public class RefreshToken {
 
     private String tokenHash;
 
+    private UUID sessionId;
+
     @Column(name = "device_id")
     private String deviceId;
 
@@ -45,10 +48,15 @@ public class RefreshToken {
     }
 
     public RefreshToken(Long memberId, String tokenHash, String deviceId, OffsetDateTime expiresAt) {
+        this(memberId, tokenHash, deviceId, expiresAt, UUID.randomUUID());
+    }
+
+    public RefreshToken(Long memberId, String tokenHash, String deviceId, OffsetDateTime expiresAt, UUID sessionId) {
         this.memberId = memberId;
         this.tokenHash = tokenHash;
         this.deviceId = deviceId;
         this.expiresAt = expiresAt;
+        this.sessionId = sessionId;
     }
 
     /** 폐기되지 않았고 기준 시각에 아직 만료되지 않았는지 */
@@ -69,6 +77,10 @@ public class RefreshToken {
 
     public Long getMemberId() {
         return memberId;
+    }
+
+    public UUID getSessionId() {
+        return sessionId;
     }
 
     public String getTokenHash() {
