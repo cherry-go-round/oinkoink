@@ -9,8 +9,9 @@
   비운다. 지구명이 모집단위 이름과 다를 수 있어서다(845 「재건축 매입임대(의정부 송산) 49형」 ↔
   「탑석센트럴자이」). 단지 하나 공고는 평면도를 모두 그 단지에 보인다.
 - 주택형: 탭 이름 표기가 여럿이다. 「평면도(참고 이미지 49A)」, 「평면도[16A 대학/청년]」,
-  「세대평면도[16A1 기숙사]」(괄호 안 끝·첫 낱말), 「17타입 평면도」(17), 「36ABC평면도」(36ABC).
-  「평면도[26A2, B, 청년]」처럼 낱말 끝에 붙은 쉼표는 뗀다.
+  「세대평면도[16A1 기숙사]」, 「17타입 평면도」(17), 「36ABC평면도」(36ABC).
+  괄호 안에서는 숫자로 시작하는 첫 낱말을 고른다(「세대평면도(22B 고령자)」→ 22B,
+  「평면도[26A2, B, 청년]」→ 26A2).
 """
 
 from __future__ import annotations
@@ -63,14 +64,13 @@ def fetch_gh_floor_plans(client: FloorPlanClient, notice_url: str) -> list[Floor
 
 def parse_gh_house_type(label: str) -> str | None:
     """탭 이름 → 주택형. 못 읽으면 None."""
-    bracket = _BRACKET.search(label)
-    if bracket is not None:
-        words = bracket.group(1).replace(",", " ").split()
-        return words[0] if words else None
-    paren = _PAREN.search(label)
-    if paren is not None:
-        words = paren.group(1).split()
-        return words[-1] if words else None
+    for pattern in (_BRACKET, _PAREN):
+        match = pattern.search(label)
+        if match is None:
+            continue
+        for word in match.group(1).replace(",", " ").split():
+            if word[0].isdigit():
+                return word
     for pattern in (_TYPE_WORD, _BEFORE_PLAN):
         match = pattern.search(label)
         if match is not None:
