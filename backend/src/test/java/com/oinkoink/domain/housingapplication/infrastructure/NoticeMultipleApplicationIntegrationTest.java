@@ -81,6 +81,9 @@ class NoticeMultipleApplicationIntegrationTest {
         product(THIRD, """
             {"product_key":"LH:YOUTH","schedule_pattern":"DOCS_FIRST","title":"세 번째 청년매입"}
             """);
+        // 픽스처의 990102는 보는 공고(N-SH428)의 진행 중 기록이다. 아직 신청하지 않은 공고를 보는 경우를 기본으로 두려고 종료한다.
+        // 이미 신청한 공고는 appliedNoticeDoesNotSayCannotApply에서 다시 연다(-333).
+        setTargetRecordCompleted(true);
     }
 
     @Test
@@ -192,6 +195,30 @@ class NoticeMultipleApplicationIntegrationTest {
 
         assertThat(evidence.items()).extracting(EvidencesResponse.Item::evidenceId)
             .containsExactly("dx-jeju-clause");
+    }
+
+    @Test
+    @DisplayName("이 공고에 진행 중 기록이 있으면 앞으로 영향은 빼고 지금 제한은 상태 확인으로 바꾼다")
+    void appliedNoticeDoesNotSayCannotApply() {
+        publish(JEJU, "dx-jeju", false, List.of());
+        setTargetRecordCompleted(false);
+
+        assertThat(find(OWNER).items()).singleElement().satisfies(item -> {
+            assertThat(item.restrictionId()).isEqualTo("dx-jeju");
+            assertThat(item.label()).isEqualTo(Label.STATUS_CHECK);
+            assertThat(item.wording()).isEqualTo(Wording.ALREADY_APPLIED_MAY_NOT_COUNT);
+            assertThat(item.sourceNoticeId()).isEqualTo("N-M08");
+        });
+
+        jdbc.update("delete from housing.document_submission_fact where housing_application_record_id=990101");
+        assertThat(find(OWNER).items()).isEmpty();
+    }
+
+    private void setTargetRecordCompleted(boolean completed) {
+        jdbc.update("""
+            update housing.housing_application_record set is_completed=?, termination_reason=?
+            where housing_application_record_id=990102
+            """, completed, completed ? "NOT_SELECTED" : null);
     }
 
     private MultipleApplicationNoticeResponse find(long memberId) {
