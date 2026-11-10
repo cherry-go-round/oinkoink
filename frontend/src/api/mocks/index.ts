@@ -94,6 +94,11 @@ import {
   saveMockOnboardingStep,
 } from '@/features/onboarding/mocks';
 import type { OnboardingStepRequest } from '@/features/onboarding/profileMapping';
+import {
+  getMockNotificationPreferences,
+  replaceMockNotificationPreferences,
+} from '@/features/notification/mocks';
+import type { NotificationPreferencesRequest } from '@/features/notification/types';
 import { saveMockProfileSection } from '@/features/profile/mocks';
 import type { SaveProfileSectionRequest } from '@/features/profile/types';
 import type { EvidenceSubjectType } from '@/features/evidence/types';
@@ -463,6 +468,18 @@ const MOCK_ROUTES: MockRoute[] = [
       trackId: (body as MyTrackRequest).trackId,
       isMyTrack: true,
     }),
+  },
+  // 알림 설정(FUT-01, features/notification/mocks.ts). 저장한 값을 다음 조회에 돌려준다.
+  {
+    method: 'GET',
+    pattern: '/me/notification-preferences',
+    data: () => getMockNotificationPreferences(),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/notification-preferences',
+    data: (_params: Record<string, string>, body: unknown) =>
+      replaceMockNotificationPreferences(body as NotificationPreferencesRequest),
   },
   // 근거 A7·A8·A9는 근거 목 데이터(features/evidence/mocks.ts)를 쓴다. 대상마다 근거 모양·실패가 다르다.
   {

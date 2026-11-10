@@ -4,6 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
 import { colors } from '@/theme/colors';
@@ -113,13 +114,16 @@ export function NotificationSettingsScreen() {
               </View>
             ))}
           </View>
+        ) : preferencesQuery.error ? (
+          <ErrorState error={preferencesQuery.error} onRetryPress={preferencesQuery.refetch} />
         ) : (
-          // TODO(S15P31A303-559): 조회 실패 화면
           <ActivityIndicator color={colors.textAccent} style={styles.loading} />
         )}
-        <Text style={styles.note} lineBreakStrategyIOS="hangul-word">
-          {NOTIFICATION_SCOPE_NOTE}
-        </Text>
+        {preferences && (
+          <Text style={styles.note} lineBreakStrategyIOS="hangul-word">
+            {NOTIFICATION_SCOPE_NOTE}
+          </Text>
+        )}
       </ScrollView>
       {toastMessage !== null && (
         <Toast

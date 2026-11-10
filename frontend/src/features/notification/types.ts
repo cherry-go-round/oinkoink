@@ -13,5 +13,8 @@ export interface NotificationPreferences extends NotificationChoices {
   noticeChange: boolean;
 }
 
+/** 설정 저장 요청. `selectionCompleted` 없이 세 항목을 모두 보낸다. */
+export type NotificationPreferencesRequest = Omit<NotificationPreferences, 'selectionCompleted'>;
+
 /** 기기 알림 권한. undetermined는 아직 물을 수 있는 상태다. */
 export type NotificationPermission = 'granted' | 'denied' | 'undetermined';
