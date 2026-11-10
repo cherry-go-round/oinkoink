@@ -55,22 +55,23 @@ public class DocumentListService {
     private static final DocumentTargetKey SELF = new DocumentTargetKey("SELF");
     private static final DocumentTargetKey HOUSEHOLD = new DocumentTargetKey("HOUSEHOLD");
 
-    private final ApplicationRecordQueryRepository applications;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
     private final DocumentStageFinder stages;
-    private final DocumentListQueryRepository queries;
-    private final DocumentCheckQueryRepository checks;
+    private final DocumentListQueryRepository documentListQueryRepository;
+    private final DocumentCheckQueryRepository documentCheckQueryRepository;
     private final NoticeFileService noticeFiles;
-    private final NoticeQueryRepository notices;
+    private final NoticeQueryRepository noticeQueryRepository;
 
-    public DocumentListService(ApplicationRecordQueryRepository applications, DocumentStageFinder stages,
-        DocumentListQueryRepository queries, DocumentCheckQueryRepository checks, NoticeFileService noticeFiles,
-        NoticeQueryRepository notices) {
-        this.applications = applications;
+    public DocumentListService(ApplicationRecordQueryRepository recordQueryRepository, DocumentStageFinder stages,
+        DocumentListQueryRepository documentListQueryRepository,
+        DocumentCheckQueryRepository documentCheckQueryRepository, NoticeFileService noticeFiles,
+        NoticeQueryRepository noticeQueryRepository) {
+        this.recordQueryRepository = recordQueryRepository;
         this.stages = stages;
-        this.queries = queries;
-        this.checks = checks;
+        this.documentListQueryRepository = documentListQueryRepository;
+        this.documentCheckQueryRepository = documentCheckQueryRepository;
         this.noticeFiles = noticeFiles;
-        this.notices = notices;
+        this.noticeQueryRepository = noticeQueryRepository;
     }
 
     /**
@@ -90,10 +91,10 @@ public class DocumentListService {
         }
 
         String trackId = summary.trackId();
-        List<Requirement> requirements = queries.findRequirements(notice.versionId(), notice.ruleRevision(),
-            trackId);
+        List<Requirement> requirements = documentListQueryRepository.findRequirements(notice.versionId(),
+            notice.ruleRevision(), trackId);
         boolean trackNeeded = trackId == null
-            && queries.existsTrackRequirement(notice.versionId(), notice.ruleRevision());
+            && documentListQueryRepository.existsTrackRequirement(notice.versionId(), notice.ruleRevision());
         if (requirements.isEmpty() && !trackNeeded) {
             return missing(applicationId, notice.version().sourceUrl(), current, stage);
         }
@@ -102,7 +103,8 @@ public class DocumentListService {
         Set<DocumentStage> stagesWithDocuments = requirements.stream()
             .map(Requirement::stage)
             .collect(Collectors.toSet());
-        SavedDocumentChecks saved = new SavedDocumentChecks(checks.findChecks(summary.id()), notice.ruleRevision());
+        SavedDocumentChecks saved = new SavedDocumentChecks(documentCheckQueryRepository.findChecks(summary.id()),
+            notice.ruleRevision());
         RankRule priority = findPriorityRule(recorded.answers(), notice);
         List<Group> groups = arrangeGroups(requirements.stream()
             .filter(requirement -> requirement.stage() == shown)
@@ -146,7 +148,7 @@ public class DocumentListService {
         if (conditionId == null) {
             return null;
         }
-        return notices.findRankRules(notice.versionId(), notice.ruleRevision()).stream()
+        return noticeQueryRepository.findRankRules(notice.versionId(), notice.ruleRevision()).stream()
             .filter(rule -> rule.conditionId().equals(conditionId))
             .findFirst()
             .orElse(null);
@@ -163,7 +165,8 @@ public class DocumentListService {
         if (notice == null) {
             throw new DocumentRequirementNotFoundException();
         }
-        Requirement requirement = queries.findRequirement(notice.versionId(), notice.ruleRevision(), requirementId)
+        Requirement requirement = documentListQueryRepository
+            .findRequirement(notice.versionId(), notice.ruleRevision(), requirementId)
             .orElseThrow(DocumentRequirementNotFoundException::new);
         DocumentListQueryRepository.Guidance guidance = requirement.guidance();
         return new DocumentDetailResponse(
@@ -262,7 +265,7 @@ public class DocumentListService {
         if (!APPLICATION_ID.matcher(applicationId).matches()) {
             throw new ApplicationNotFoundException(applicationId);
         }
-        return applications.findRecord(memberId, Long.parseLong(applicationId))
+        return recordQueryRepository.findRecord(memberId, Long.parseLong(applicationId))
             .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 

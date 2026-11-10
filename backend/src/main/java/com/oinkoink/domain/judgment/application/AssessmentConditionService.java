@@ -22,14 +22,15 @@ import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeV
 public class AssessmentConditionService {
 
     private final AssessmentRecordLookup recordLookup;
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeTrackQueryRepository trackQueryRepository;
     private final MemberProfileQueryService memberProfiles;
     private final QuestionResolverFactory questionResolverFactory;
 
-    public AssessmentConditionService(AssessmentRecordLookup recordLookup, NoticeTrackQueryRepository noticeTrackQuery,
-        MemberProfileQueryService memberProfiles, QuestionResolverFactory questionResolverFactory) {
+    public AssessmentConditionService(AssessmentRecordLookup recordLookup,
+        NoticeTrackQueryRepository trackQueryRepository, MemberProfileQueryService memberProfiles,
+        QuestionResolverFactory questionResolverFactory) {
         this.recordLookup = recordLookup;
-        this.noticeTrackQuery = noticeTrackQuery;
+        this.trackQueryRepository = trackQueryRepository;
         this.memberProfiles = memberProfiles;
         this.questionResolverFactory = questionResolverFactory;
     }
@@ -55,7 +56,7 @@ public class AssessmentConditionService {
      * 공고일·정정 여부는 판정에 쓴 공고 버전, 최신 공고일은 그 버전이 현재 버전이 아닐 때만.
      */
     private Basis createBasis(long memberId, FoundAssessment found, Judged judged, List<BaseDate> baseDates) {
-        Optional<NoticeVersionDates> dates = noticeTrackQuery.findVersionDates(found.record().getNoticeVersionId());
+        Optional<NoticeVersionDates> dates = trackQueryRepository.findVersionDates(found.record().getNoticeVersionId());
         return new Basis(
             dates.map(NoticeVersionDates::noticeDate).orElse(null),
             dates.map(NoticeVersionDates::corrected).orElse(false),

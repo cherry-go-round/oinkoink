@@ -20,10 +20,10 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem
  */
 @Component
 public class DocumentStageFinder {
-    private final NoticeQueryRepository notices;
+    private final NoticeQueryRepository noticeQueryRepository;
 
-    public DocumentStageFinder(NoticeQueryRepository notices) {
-        this.notices = notices;
+    public DocumentStageFinder(NoticeQueryRepository noticeQueryRepository) {
+        this.noticeQueryRepository = noticeQueryRepository;
     }
 
     /**
@@ -32,7 +32,8 @@ public class DocumentStageFinder {
      * @param noticeId 기록이 연결한 서비스 공고 id. 직접 입력 기록이면 null
      */
     public @Nullable LinkedNotice findLinkedNotice(@Nullable String noticeId) {
-        NoticeVersion version = noticeId == null ? null : notices.findCurrentVersion(noticeId).orElse(null);
+        NoticeVersion version = noticeId == null ? null
+            : noticeQueryRepository.findCurrentVersion(noticeId).orElse(null);
         Integer revision = version == null ? null : version.ruleRevision();
         return version == null || revision == null ? null : new LinkedNotice(version, revision);
     }
@@ -47,7 +48,8 @@ public class DocumentStageFinder {
     }
 
     private @Nullable ApplicationFlow findFlow(LinkedNotice notice) {
-        List<ScheduleEntry> schedule = notices.findSchedule(notice.versionId(), notice.ruleRevision()).stream()
+        List<ScheduleEntry> schedule = noticeQueryRepository.findSchedule(notice.versionId(), notice.ruleRevision())
+            .stream()
             .map(DocumentStageFinder::toEntry)
             .toList();
         return ApplicationFlowRule.decide(notice.version().supplyFrame(), schedule);

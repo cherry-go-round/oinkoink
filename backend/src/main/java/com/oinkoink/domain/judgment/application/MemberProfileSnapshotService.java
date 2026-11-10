@@ -47,15 +47,16 @@ public class MemberProfileSnapshotService {
 
     private final MemberProfileQueryService profileQuery;
 
-    private final RegionNameQueryRepository regionNames;
+    private final RegionNameQueryRepository regionNameQueryRepository;
 
-    private final ClosedApplicationQueryRepository closedApplicationQuery;
+    private final ClosedApplicationQueryRepository closedApplicationQueryRepository;
 
-    public MemberProfileSnapshotService(MemberProfileQueryService profileQuery, RegionNameQueryRepository regionNames,
-        ClosedApplicationQueryRepository closedApplicationQuery) {
+    public MemberProfileSnapshotService(MemberProfileQueryService profileQuery,
+        RegionNameQueryRepository regionNameQueryRepository,
+        ClosedApplicationQueryRepository closedApplicationQueryRepository) {
         this.profileQuery = profileQuery;
-        this.regionNames = regionNames;
-        this.closedApplicationQuery = closedApplicationQuery;
+        this.regionNameQueryRepository = regionNameQueryRepository;
+        this.closedApplicationQueryRepository = closedApplicationQueryRepository;
     }
 
     /**
@@ -95,7 +96,7 @@ public class MemberProfileSnapshotService {
      * 않는다({@code list[dict]}). 지역은 프로필 지역 칸처럼 이름으로 보낸다
      */
     private List<Map<String, Object>> findHistoryRecords(long memberId) {
-        return closedApplicationQuery.findClosedApplications(memberId).stream()
+        return closedApplicationQueryRepository.findClosedApplications(memberId).stream()
             .map(MemberProfileSnapshotService::toHistoryRecord)
             .toList();
     }
@@ -173,7 +174,7 @@ public class MemberProfileSnapshotService {
         if (codes.isEmpty()) {
             return Map.of();
         }
-        return regionNames.findFullNames(codes);
+        return regionNameQueryRepository.findFullNames(codes);
     }
 
     private static boolean isRegionField(String key) {

@@ -36,15 +36,15 @@ public class ProfileChangePreviewService {
 
     private final MemberProfileRepository profileRepository;
 
-    private final AffectedApplicationCountQueryRepository affectedApplicationCountQuery;
+    private final AffectedApplicationCountQueryRepository applicationCountQueryRepository;
 
     private final Clock clock;
 
     public ProfileChangePreviewService(ProfileCatalog catalog, MemberProfileRepository profileRepository,
-        AffectedApplicationCountQueryRepository affectedApplicationCountQuery, Clock clock) {
+        AffectedApplicationCountQueryRepository applicationCountQueryRepository, Clock clock) {
         this.catalog = catalog;
         this.profileRepository = profileRepository;
-        this.affectedApplicationCountQuery = affectedApplicationCountQuery;
+        this.applicationCountQueryRepository = applicationCountQueryRepository;
         this.clock = clock;
     }
 
@@ -59,7 +59,7 @@ public class ProfileChangePreviewService {
         OnboardingProfile before = findOnboardingProfile(memberId);
         Map<String, ProfileAnswer> input = ProfileAnswerInputs.toAnswers(catalog, request.answers());
         OnboardingProfile after = before.applyStep(step, input, toChildren(request.children(), today), today);
-        return new ProfileChangePreviewResponse(affectedApplicationCountQuery.countActiveLinkedNotices(memberId),
+        return new ProfileChangePreviewResponse(applicationCountQueryRepository.countActiveLinkedNotices(memberId),
             diff(before.getAnswers(), after.getAnswers()));
     }
 

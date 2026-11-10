@@ -47,18 +47,19 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem
 public class NextTaskService {
     private static final Pattern APPLICATION_ID = Pattern.compile("[0-9]{1,18}");
 
-    private final ApplicationRecordQueryRepository applications;
-    private final DocumentSubmissionQueryRepository submissions;
-    private final NoticeQueryRepository notices;
-    private final NoticeActionQueryRepository noticeActions;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
+    private final DocumentSubmissionQueryRepository submissionQueryRepository;
+    private final NoticeQueryRepository noticeQueryRepository;
+    private final NoticeActionQueryRepository noticeActionQueryRepository;
     private final Clock clock;
 
-    public NextTaskService(ApplicationRecordQueryRepository applications, DocumentSubmissionQueryRepository submissions,
-        NoticeQueryRepository notices, NoticeActionQueryRepository noticeActions, Clock clock) {
-        this.applications = applications;
-        this.submissions = submissions;
-        this.notices = notices;
-        this.noticeActions = noticeActions;
+    public NextTaskService(ApplicationRecordQueryRepository recordQueryRepository,
+        DocumentSubmissionQueryRepository submissionQueryRepository, NoticeQueryRepository noticeQueryRepository,
+        NoticeActionQueryRepository noticeActionQueryRepository, Clock clock) {
+        this.recordQueryRepository = recordQueryRepository;
+        this.submissionQueryRepository = submissionQueryRepository;
+        this.noticeQueryRepository = noticeQueryRepository;
+        this.noticeActionQueryRepository = noticeActionQueryRepository;
         this.clock = clock;
     }
 
@@ -72,7 +73,7 @@ public class NextTaskService {
         OffsetDateTime asOf = OffsetDateTime.now(clock);
 
         NoticeMaterial notice = findNotice(card);
-        boolean reviewSubmitted = submissions.findSubmissions(card.id()).stream()
+        boolean reviewSubmitted = submissionQueryRepository.findSubmissions(card.id()).stream()
             .anyMatch(submission -> DocumentStage.REVIEW.name().equals(submission.stage()));
         Situation situation = new Situation(
             ApplicationStatus.valueOf(card.status()),
@@ -105,13 +106,13 @@ public class NextTaskService {
      */
     private NoticeMaterial findNotice(RecordSummary card) {
         NoticeVersion version = card.noticeId() == null ? null
-            : notices.findCurrentVersion(card.noticeId()).orElse(null);
+            : noticeQueryRepository.findCurrentVersion(card.noticeId()).orElse(null);
         if (version == null) {
             return new NoticeMaterial(null, List.of(), List.of());
         }
         Integer revision = version.ruleRevision();
         List<ScheduleItem> items = revision == null ? List.of()
-            : notices.findSchedule(version.noticeVersionId(), revision);
+            : noticeQueryRepository.findSchedule(version.noticeVersionId(), revision);
         List<ScheduleEntry> schedule = items.stream().map(NextTaskService::toEntry).toList();
         ApplicationFlow flow = ApplicationFlowRule.decide(version.supplyFrame(), schedule);
         if (revision == null || "CANCELLED".equals(version.postStatus())) {
@@ -119,7 +120,7 @@ public class NextTaskService {
         }
         Map<String, ScheduleEntry> scheduleById = items.stream()
             .collect(Collectors.toMap(ScheduleItem::scheduleItemId, NextTaskService::toEntry));
-        List<NoticeTask> tasks = noticeActions.findActions(version.noticeVersionId(), revision).stream()
+        List<NoticeTask> tasks = noticeActionQueryRepository.findActions(version.noticeVersionId(), revision).stream()
             .map(action -> toNoticeTask(action, scheduleById))
             .toList();
         return new NoticeMaterial(flow, schedule, tasks);
@@ -172,7 +173,7 @@ public class NextTaskService {
         if (!APPLICATION_ID.matcher(applicationId).matches()) {
             throw new ApplicationNotFoundException(applicationId);
         }
-        return applications.findRecord(memberId, Long.parseLong(applicationId))
+        return recordQueryRepository.findRecord(memberId, Long.parseLong(applicationId))
             .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 

@@ -42,21 +42,21 @@ public class NoticeJudgmentService implements NoticeJudgmentPort {
     private final MemberProfileSnapshotService profileSnapshots;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeTrackQueryRepository trackQueryRepository;
     private final MemberProfileQueryService memberProfiles;
-    private final MyTrackQueryRepository myTrackQuery;
+    private final MyTrackQueryRepository myTrackQueryRepository;
     private final NoticeAnswerRepository noticeAnswerRepository;
 
     public NoticeJudgmentService(MemberProfileSnapshotService profileSnapshots, JudgmentRequestFactory requestFactory,
-        JudgmentClient judgmentClient, NoticeTrackQueryRepository noticeTrackQuery,
-        MemberProfileQueryService memberProfiles, MyTrackQueryRepository myTrackQuery,
+        JudgmentClient judgmentClient, NoticeTrackQueryRepository trackQueryRepository,
+        MemberProfileQueryService memberProfiles, MyTrackQueryRepository myTrackQueryRepository,
         NoticeAnswerRepository noticeAnswerRepository) {
         this.profileSnapshots = profileSnapshots;
         this.requestFactory = requestFactory;
         this.judgmentClient = judgmentClient;
-        this.noticeTrackQuery = noticeTrackQuery;
+        this.trackQueryRepository = trackQueryRepository;
         this.memberProfiles = memberProfiles;
-        this.myTrackQuery = myTrackQuery;
+        this.myTrackQueryRepository = myTrackQueryRepository;
         this.noticeAnswerRepository = noticeAnswerRepository;
     }
 
@@ -71,7 +71,7 @@ public class NoticeJudgmentService implements NoticeJudgmentPort {
      */
     @Override
     public List<Judgment> findJudgments(long memberId, List<String> noticeVersionIds) {
-        List<JudgmentVersion> notices = noticeTrackQuery.findJudgmentVersions(noticeVersionIds);
+        List<JudgmentVersion> notices = trackQueryRepository.findJudgmentVersions(noticeVersionIds);
         Optional<JudgmentMember> member = memberProfiles.findInputVersion(memberId)
             .map(inputVersion -> new JudgmentMember(memberId, inputVersion));
         Optional<ProfileSnapshot> profile = member.flatMap(found -> profileSnapshots.findSnapshot(found.memberId()));
@@ -84,7 +84,7 @@ public class NoticeJudgmentService implements NoticeJudgmentPort {
         List<JudgmentVersion> enabled = notices.stream().filter(JudgmentVersion::judgmentEnabled).toList();
         Map<String, Judgment> judged = new HashMap<>();
         if (!enabled.isEmpty()) {
-            Map<Long, String> myTrackIds = myTrackQuery.findMyTrackIds(member.get().memberId(),
+            Map<Long, String> myTrackIds = myTrackQueryRepository.findMyTrackIds(member.get().memberId(),
                 enabled.stream().map(JudgmentVersion::noticeId).distinct().toList());
             Set<String> personIds = listPersonIds(profile.get());
             List<NoticeContext> items = enabled.stream()

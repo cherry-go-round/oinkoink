@@ -35,15 +35,16 @@ public class DocumentCheckService {
     private static final Pattern APPLICATION_ID = Pattern.compile("[0-9]{1,18}");
 
     private final DocumentCheckRepository checks;
-    private final DocumentCheckQueryRepository queries;
+    private final DocumentCheckQueryRepository documentCheckQueryRepository;
     private final ApplicationRecordWriter records;
     private final DocumentStageFinder stages;
     private final Clock clock;
 
-    public DocumentCheckService(DocumentCheckRepository checks, DocumentCheckQueryRepository queries,
-        ApplicationRecordWriter records, DocumentStageFinder stages, Clock clock) {
+    public DocumentCheckService(DocumentCheckRepository checks,
+        DocumentCheckQueryRepository documentCheckQueryRepository, ApplicationRecordWriter records,
+        DocumentStageFinder stages, Clock clock) {
         this.checks = checks;
-        this.queries = queries;
+        this.documentCheckQueryRepository = documentCheckQueryRepository;
         this.records = records;
         this.stages = stages;
         this.clock = clock;
@@ -62,7 +63,8 @@ public class DocumentCheckService {
         HousingApplicationRecord record = getRecord(memberId, applicationId);
         record.verifyOpen();
         verifyTarget(memberId, request.targetKey());
-        Requirement requirement = queries.findRequirement(record.id(), request.requirementId(), request.stage())
+        Requirement requirement = documentCheckQueryRepository
+            .findRequirement(record.id(), request.requirementId(), request.stage())
             .orElseThrow(DocumentRequirementNotFoundException::new);
         verifyCurrentStage(record, request.stage());
         record.verifyStageNotSubmitted(request.stage());
@@ -90,7 +92,7 @@ public class DocumentCheckService {
 
     private void verifyTarget(long memberId, DocumentTargetKey target) {
         Long personId = target.personId();
-        if (personId != null && !queries.existsHouseholdPerson(memberId, personId)) {
+        if (personId != null && !documentCheckQueryRepository.existsHouseholdPerson(memberId, personId)) {
             throw new IllegalArgumentException("본인의 세대원이 아닙니다.");
         }
     }

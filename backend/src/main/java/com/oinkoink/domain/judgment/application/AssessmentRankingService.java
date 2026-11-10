@@ -21,13 +21,13 @@ import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.PointsR
 public class AssessmentRankingService {
 
     private final AssessmentRecordLookup recordLookup;
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeTrackQueryRepository trackQueryRepository;
     private final QuestionResolverFactory questionResolverFactory;
 
-    public AssessmentRankingService(AssessmentRecordLookup recordLookup, NoticeTrackQueryRepository noticeTrackQuery,
-        QuestionResolverFactory questionResolverFactory) {
+    public AssessmentRankingService(AssessmentRecordLookup recordLookup,
+        NoticeTrackQueryRepository trackQueryRepository, QuestionResolverFactory questionResolverFactory) {
         this.recordLookup = recordLookup;
-        this.noticeTrackQuery = noticeTrackQuery;
+        this.trackQueryRepository = trackQueryRepository;
         this.questionResolverFactory = questionResolverFactory;
     }
 
@@ -38,9 +38,9 @@ public class AssessmentRankingService {
         FoundAssessment found = recordLookup.getAssessment(memberId, assessmentId);
         List<String> proofDocIds = PointsAssembler.listProofDocIds(found.track());
         Map<String, String> docLabels = proofDocIds.isEmpty() ? Map.of()
-            : noticeTrackQuery.findDocRequirementLabels(found.record().getNoticeVersionId(),
+            : trackQueryRepository.findDocRequirementLabels(found.record().getNoticeVersionId(),
                 found.record().getRuleRevision(), proofDocIds);
-        Map<String, PointsRule> pointsRules = noticeTrackQuery.findPointsRules(found.record().getNoticeVersionId(),
+        Map<String, PointsRule> pointsRules = trackQueryRepository.findPointsRules(found.record().getNoticeVersionId(),
             found.record().getRuleRevision(), PointsAssembler.listRuleIds(found.track())).stream()
             .collect(Collectors.toMap(PointsRule::ruleId, Function.identity(), (first, second) -> first));
         return new RankingResponse(found.id().format(),
