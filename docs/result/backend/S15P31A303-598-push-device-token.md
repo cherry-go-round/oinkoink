@@ -26,6 +26,8 @@
 - FE `npm run lint`, `npm run typecheck` 통과. `npm run format:check` 통과.
 - FE `npm test -- --runInBand --cacheDirectory .jest-cache`: 기존 50개 suite, 650개 테스트 통과. 추가 `logoutSession.test.ts` 3개 통과. 기본 임시 캐시는 샌드박스 권한 오류가 있어 작업 공간 캐시로 실행했다.
 - BE 첫 `./gradlew build`: 1,344개 중 OpenAPI 경로 개수 테스트 한 건이 새 경로 추가로 실패했다. 경로 검사를 갱신한 뒤 전체 `./gradlew build`가 통과했다. 이후 추가한 회전 토큰·잘못된 입력 사례는 `./gradlew checkstyleTest test --tests com.oinkoink.domain.notification.PushDeviceIntegrationTest`로 통과했다.
+- `origin/develop` c384e573에 rebase한 뒤 `backend`에서 `.\gradlew.bat build` 전체 통과. 회원 이력·찜 테이블을 포함한 Flyway·DB 역할 검사도 실행했다. FE는 rebase로 변경되지 않아 기존 검사 결과를 유지한다.
+- `bootTestRun`의 격리된 테스트 PostgreSQL과 로컬 서버(18080)에 `curl.exe`로 요청하고 DB 행을 확인했다. 두 QA 회원·세 세션·두 설치로 등록·재등록, 타 회원 등록 403 및 해제 불가, 미인증 401·입력 오류 400, 동일 토큰 계정 이전, 이전 세션 로그아웃, refresh 회전 후 구 토큰 401·새 토큰 로그아웃 및 멱등 재시도, 다른 기기 보존을 확인했다. Expo 토큰은 가짜 값이며 실기기 푸시 전달은 검증하지 않았다.
 - `git diff --check`: 통과.
 
 ## 남은 것·위험
@@ -33,5 +35,4 @@
 - 사용자 확인에 따라 타 회원 설치 ID에 다른 토큰으로 등록하면 403을 반환한다. 회원 정보와 구체적인 소유 사유는 응답하지 않지만, 미등록 설치의 성공 응답과 비교해 등록 여부를 추론할 수 있다.
 - 기존 access token은 로그아웃 후에도 만료까지 유효하며, 이미 외부 푸시 서비스에 전달된 알림은 회수할 수 없다.
 - FE 푸시 등록 연동(-558), 푸시 발송(-600), 알림 설정(-599)은 후속 작업이다.
-- 최신 `origin/develop`은 작업 기준보다 앞서 있다. 미커밋 변경을 보존하기 위해 임의 stash·임시 커밋을 만들지 않았고, 커밋 승인 후 최신 반영과 필요한 재검사가 남았다.
-- 미커밋·미push·미MR·미머지 상태다.
+- 기능 커밋은 rebase 후 `5c11fd94`이며, 검증 기록은 별도 문서 변경으로 정리했다. push·MR 생성은 별도 승인 전이며 미머지 상태다.
