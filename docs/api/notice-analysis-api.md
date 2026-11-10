@@ -294,6 +294,7 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 체크 항목은 세대원별 서류면 `HOUSEHOLD`(「세대원 수만큼」) 하나, 아니면 `SELF` 하나다. 사람별(`PERSON:{id}`·`SPOUSE`)로 펼치지 않는다. B16은 그대로 이 키들을 받는다
 - 뺀 것: B20 `judged`·`targets[].decision`·`targets[].reason`·`targets[].missingFields`, B22 `judged`. `includeNotRequired` 쿼리는 무시한다(불필요 서류가 없다)
 - B22와 10 화면의 진행률은 필수 서류 대상을 늘 세고, 해당자 서류 대상은 준비 전(`UNPREPARED`)이 아닐 때만 센다
+- B20·B21 `evidenceClauseIds`를 `evidence_link`(`owner_kind = doc_requirement`)에서 읽는다. -187부터 `payload_json.evidence_clause_ids`를 읽었는데 추출은 근거를 그 칸에 두지 않아 모든 공고에서 비어 「공고문에서 보기」가 뜨지 않았다. A8과 같은 연결이다
 
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
@@ -6137,7 +6138,7 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | `documents[].reasonText` | 필요 이유 한 줄. 해당자 서류면 누가 내는지다. 공고 원문 조건 문구(`reason_text`)가 있으면 그것, 없으면 필수 「공고에서 제출하도록 한 서류예요.」·해당자 「해당하는 경우에만 내는 서류예요. 공고문에서 조건을 확인해 주세요.」 |
 | `documents[].checkQuestion` | `CONDITIONAL`일 때 해당하는지 묻는 질문(공고 `self_check_question`). 없으면 `null` |
 | `documents[].disqualifyNotes` | 실격 사유 경고. 없으면 `null` |
-| `documents[].evidenceClauseIds` | 원문 근거 조항 id. 비어 있지 않으면 A8 `DOCUMENT_REQUIREMENT`(`subjectId` = `requirementId`)로 근거를 연다(-334) |
+| `documents[].evidenceClauseIds` | 원문 근거 조항 id(`evidence_link`, 연결한 순서). 비어 있지 않으면 A8 `DOCUMENT_REQUIREMENT`(`subjectId` = `requirementId`)로 근거를 연다(-334, -638) |
 | `targets[]` | 체크 항목 하나. 세대원별 서류면 `HOUSEHOLD`, 아니면 `SELF`다 |
 | `targets[].targetKey` | B16에 그대로 보낸다. `SELF` · `HOUSEHOLD` |
 | `targets[].label` | 「본인」·「세대원 수만큼」 |
@@ -6166,6 +6167,7 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 
 - 서류 결정은 `document_requirement.payload_json.requirement_group`으로 정한다(`DocumentListRule.decide`). 판정 기록은 읽지 않는다(-638)
 - 세대원별 서류는 `household_scope_id`와 `per_member`가 모두 있는 요건이다. 체크 항목은 `HOUSEHOLD` 하나다
+- 근거 조항(B20·B21 `evidenceClauseIds`)은 `evidence_link`(`owner_kind = doc_requirement`, `source_owner_id` = 요건 id)를 `source_evidence`와 이어 `source_clause_id`를 연결 순서대로 읽는다. 추출은 근거를 `payload_json`에 두지 않는다
 - 신청 구분이 없는 기록은 공통 요건(`apply_track_id`가 없는 요건)만 담는다
 - `ELIGIBILITY`를 필수로 본 것은 신청 구분으로 이미 걸렀기 때문이다. 다만 한 신청 구분 안에서 사람마다 다른 자격 증빙(예: 청년 전세임대의 수급자 증명서)도 필수로 보인다. 추출이 그런 서류를 `EXTRA`로 나누면 해당자로 바뀐다
 

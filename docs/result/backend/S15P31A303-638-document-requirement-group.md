@@ -25,6 +25,7 @@
 - **진행률**: B22(`DocumentProgress.CheckTarget.counted`)와 FE(`countProgress`)가 같은 규칙을 쓴다. 필수 대상은 늘, 해당자 대상은 `UNPREPARED`가 아닐 때만 센다. 재확인 필요 대상은 분모에 들어가되 준비로 세지 않는다(기존 규칙 유지).
 - **화면**: 필수 서류는 지금처럼 출처별 묶음. 그 아래 「해당하면 내는 서류 n」 칸에 조건 글과 「해당 시」 칩을 보이고, 4건 넘으면 「나머지 n건 펼쳐 보기」로 접는다. 요약 카드에 「모두 내는 서류만 세요. 해당하는 서류는 체크하면 더해져요.」를 더했다. 「확인 필요」 칩·빨간 사유 줄·「내게 필요 없는 서류도 보기」를 뺐다. 체크 질문 상자 배경은 오류 색이 아니라 안내 색(`bgInfo`)으로 바꿨다.
 - **테스트 fixture**: `document-list-fixture.sql`의 요건에 `requirement_group`을 넣었다. 판정 기록 행은 남겨 「판정이 있어도 목록이 같다」를 검사한다.
+- **서류 근거(11/10 범위 추가)**: B20·B21 `evidenceClauseIds`를 `payload_json.evidence_clause_ids`가 아니라 `evidence_link`(`owner_kind = doc_requirement`)에서 읽는다. 추출 저장(`ai/.../store/rows.py`)이 객체 근거를 `evidence_link`로 풀어 넣고 `payload_json`에는 두지 않아서, -187부터 모든 공고에서 비어 「공고문에서 보기」가 뜨지 않았다. A8(`JdbcNoticeEvidenceQueryRepository.findOwnerClauseIds`)과 같은 연결·순서다. fixture도 실제처럼 `evidence_link` 행으로 바꿨다.
 
 가독성 검토: `DocumentListService`의 대상 펼치기 내부 레코드(`DocumentTargets`, 판정 줄 → 사람 항목)를 지우고 `toDocument` 한 메서드로 줄였다. 결정·문구 규칙은 domain의 `DocumentListRule`에 두고 서비스는 조립만 한다. 남은 한계: FE `summarizeDocument`의 사람별 펼치기(`isSplit`)는 지금 응답에서는 항상 한 항목이라 쓰이지 않지만, B16 계약이 사람별 키를 받으므로 남겼다.
 
@@ -32,7 +33,7 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `./gradlew test --tests 'com.oinkoink.domain.preparation.*'` | 성공. 서류 모듈 19개 테스트 클래스 모두 실패 0 |
+| `./gradlew test --tests 'com.oinkoink.domain.preparation.*'` | 성공. 서류 모듈 19개 테스트 클래스 모두 실패 0. 근거 수정 뒤 140개 실패 0 |
 | `./gradlew build` (checkstyle·assemble·전체 test) | 성공(exit 0) |
 | `npm run typecheck` | 성공. 단 로컬 `.expo/types/router.d.ts`(예전 Expo 실행이 만든 라우트 타입)가 낡아 무관한 파일 라우트 오류가 났다. CI에는 이 파일이 없어서 잠시 치우고 돌려 통과를 확인한 뒤 되돌렸다 |
 | `npx eslint src/features/documentCheck src/api/mocks/index.ts` | 성공(오류 0) |
@@ -51,7 +52,7 @@
 - 남은 작업·위험:
   - 세대원별 서류를 이미 사람별 키(`PERSON:{id}`·`SPOUSE`)로 체크한 기록은 체크가 안 보인다. 실서버에는 테스트 기록만 있어 옮기지 않았다(계획서 열린 질문).
   - `ELIGIBILITY`가 필수라, 한 신청 구분 안에서도 사람마다 다른 자격 증빙(예: 샘플 청년 전세임대의 수급자 증명서)이 필수로 보인다. 추출이 그런 서류를 `EXTRA`로 나누면 해결된다.
-  - 추출 품질(개발 서버 공고 36개 집계, 11/10): 서류 근거(`payload_json.evidence_clause_ids`)가 모든 공고에서 비어 있어 「공고문에서 보기」가 뜨지 않는다. 근거가 `evidence_link`에만 있는지 확인이 필요하다(있으면 B20을 고치는 BE 일). LH 국민임대 등 20여 공고는 심사 서류가 「접수」 단계로 들어가 있고, 계약 서류는 6개 공고에만 있다. 서류가 없는 공고가 8개다. AI 쪽에 따로 전달한다.
+  - 추출 품질(개발 서버 공고 36개 집계, 11/10): 서류 근거는 BE가 엉뚱한 칸을 읽던 문제라 이 MR에서 고쳤다(배포 뒤 실서버에서 근거가 실제로 뜨는지는 확인 전). LH 국민임대 등 20여 공고는 심사 서류가 「접수」 단계로 들어가 있고, 계약 서류는 6개 공고에만 있다. 서류가 없는 공고가 8개다. AI 쪽에 따로 전달한다.
   - 선정순위로 서류 거르기(고른 순위의 서류는 필수, 다른 순위 전용 서류는 숨김)는 추출의 서류 → 순위 규칙 연결(`supports_rule_ids`)이 채워진 뒤 별도 티켓으로 한다. 지금은 공고마다 연결이 들쭉날쭉하다.
   - 「세대원 수만큼」 서류는 한 항목이라 화면 줄 아래에 대상 이름이 아니라 필요 이유가 보인다. 「세대원 수만큼」을 줄에 따로 보일지는 디자인 확인이 필요하다.
 - 전달 상태: 커밋 4개(BE·FE·문서·결과 문서 갱신), push·MR 전. push·MR 승인이 필요하다. 머지는 사람이 한다.

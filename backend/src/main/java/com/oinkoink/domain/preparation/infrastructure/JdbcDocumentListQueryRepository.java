@@ -16,7 +16,9 @@ import com.oinkoink.domain.preparation.domain.DocumentStage;
 import com.oinkoink.domain.preparation.domain.IssueCriteria;
 
 /**
- * 서류 요건은 {@code document_requirement}의 칸과 {@code payload_json}을 직접 읽는다.
+ * 서류 요건은 {@code document_requirement}의 칸과 {@code payload_json}을 직접 읽는다. 근거 조항은 추출이
+ * {@code payload_json}이 아니라 {@code evidence_link}({@code owner_kind = doc_requirement})에 저장하므로 거기서
+ * 읽는다(-638). A8 서류 근거와 같은 연결이다.
  */
 @Repository
 public class JdbcDocumentListQueryRepository implements DocumentListQueryRepository {
@@ -48,8 +50,11 @@ public class JdbcDocumentListQueryRepository implements DocumentListQueryReposit
                (r.payload_json#>>'{issue_window,days}')::int as window_days,
                coalesce((r.payload_json#>>'{issue_window,base_date}')::date,
                    case when v.notice_date_certainty = 'CONFIRMED' then v.notice_date end) as reference_date,
-               array(select jsonb_array_elements_text(coalesce(r.payload_json->'evidence_clause_ids', '[]'::jsonb)))
-                   as evidence_clause_ids,
+               array(select s.source_clause_id from housing.evidence_link l
+                     join housing.source_evidence s on s.clause_id = l.clause_id
+                     where l.notice_version_id = r.notice_version_id and l.rule_revision = r.rule_revision
+                       and l.owner_kind = 'doc_requirement' and l.source_owner_id = r.source_doc_requirement_id
+                     order by l.evidence_link_id) as evidence_clause_ids,
                r.payload_json#>>'{form_ref,document_id}' as form_document_id,
                (r.payload_json#>>'{form_ref,page_from}')::int as form_page_from
         from housing.document_requirement r

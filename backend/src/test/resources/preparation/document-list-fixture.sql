@@ -37,7 +37,7 @@ values
        "per_member":"EACH","copies":1,"lead_time_days":1,"issuer":"주민센터·정부24","online_issue":"정부24 온라인 발급",
        "submit_methods":"LH청약플러스 온라인 제출","issue_notes":"주민등록번호 뒷자리 포함",
        "issue_anchor":"NOTICE_DATE","issue_window":{"kind":"AFTER","days":null,"base_date":null},
-       "evidence_clause_ids":["C-M08-12"],"method":"ENGINE","validation_status":"PASSED"}', 'DR-M08-01'),
+       "method":"ENGINE","validation_status":"PASSED"}', 'DR-M08-01'),
     (900001, 1, 'family_relation_certificate|REVIEW', 990001, 'family_relation_certificate', 'REVIEW',
      '{"source_label":"가족관계증명서(상세)","requirement_group":"COMMON","acquire_types":["EXTERNAL_ISSUE","MYMY"],"lead_time_days":3,
        "form_ref":{"document_id":"DOC-c8036b71c670131f","page_from":3,"page_to":null},"method":"ENGINE","validation_status":"PASSED"}', 'DR-M08-02'),
@@ -60,6 +60,11 @@ values
      '{"source_label":"계약자 신분증","requirement_group":"POST_SELECTION","acquire_types":["SELF"],"issue_anchor":"SUBMIT_DATE",
        "issue_window":{"kind":"WITHIN_DAYS","days":30,"base_date":null},"method":"ENGINE",
        "validation_status":"PASSED"}', 'DR-M08-07');
+
+-- 01의 근거 조항. 추출은 근거를 payload_json이 아니라 evidence_link에 둔다(-638). 조항은 샘플 공고문 조항(900001)을 쓴다
+insert into housing.evidence_link
+    (notice_version_id, rule_revision, owner_kind, source_owner_id, clause_id, role)
+values (900001, 1, 'doc_requirement', 'DR-M08-01', 900001, 'REFERENCE');
 
 select housing.activate_notice_revision(900001, 1);
 

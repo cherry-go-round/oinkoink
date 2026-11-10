@@ -92,6 +92,15 @@ class DocumentListIntegrationTest {
     }
 
     @Test
+    void evidenceClausesComeFromEvidenceLinks() {
+        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, null);
+
+        // 추출은 근거를 payload_json이 아니라 evidence_link에 둔다(-638). 연결이 없는 서류는 빈 목록이다
+        assertThat(findDocument(response, "DR-M08-01").evidenceClauseIds()).containsExactly("C-b40127b8-0025");
+        assertThat(findDocument(response, "DR-M08-02").evidenceClauseIds()).isEmpty();
+    }
+
+    @Test
     void householdDocumentIsOneItemForTheWholeHousehold() {
         Document abstractCopy = findDocument(service.findDocuments(OWNER, JUDGED, null), "DR-M08-01");
 
@@ -196,7 +205,7 @@ class DocumentListIntegrationTest {
         assertThat(detail.issuer()).isEqualTo("주민센터·정부24");
         assertThat(detail.onlineIssue()).isEqualTo("정부24 온라인 발급");
         assertThat(detail.submitMethods()).isEqualTo("LH청약플러스 온라인 제출");
-        assertThat(detail.evidenceClauseIds()).containsExactly("C-M08-12");
+        assertThat(detail.evidenceClauseIds()).containsExactly("C-b40127b8-0025");
         assertThat(detail.issueCriteria().issuedFrom()).isEqualTo(LocalDate.of(2026, 10, 2));
         assertThat(detail.issueCriteria().text()).isEqualTo("2026.10.02 이후 발급분");
     }
