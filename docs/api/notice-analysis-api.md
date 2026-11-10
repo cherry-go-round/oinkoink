@@ -385,6 +385,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 찜은 「단지 × 주택형」 단위다. 주소에는 A15 `recruitUnitId`와 A17 `houseType`을 그대로 쓴다. BE는 재추출에도 같은 단지를 찾도록 모집단위 이름표로 저장한다(ADR 0021)
 - 어필 한 마디(생활환경 말풍선) 문장은 FE가 만든다(ADR 0013과 같은 원칙). 비교할 생활환경 값은 아직 없다. 시연 단지 좌표·주변 시설을 채우는 -608에서 F1에 칸을 더한다
 
+### 11/10 저장한 주택 (-535)
+
+- F4 저장하기·다시 고르기, F5 저장 취소, F6 저장한 주택 목록(신청 관리 「저장됨」 카드)을 더했다. 저장은 찜한 주택에만, 공고마다 하나다
+- B2·B3 응답 끝에 `house: {recruitUnitId, houseType}` 칸을 더했다(「주택 바로보기 ›」). 다른 칸은 그대로라 지금 FE는 바뀌지 않는다. 값은 B10 등록 때 그 공고의 저장한 주택을 기록에 옮겨 적은 것이고 B10 요청·응답은 그대로다
+- 신청 기록이 생긴 공고는 F6에서 빠지고 B2 카드로 보인다
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -433,7 +439,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | **임대조건·계산** | 임대조건·보증금 전환·전세임대 예상 금액 | `A17` · `A18` · `A19` |
 | **신청 관리** | 목록·상세·상태 변경·제출 기록·기록 삭제·중복신청 안내 | `B2` · `B3` · `B4` · `B5` · `B6` · `B7` · `B15` |
 | **신청 기록 등록** | 공고 검색·입력 정보·공고 연결 등록·직접 입력 등록·입력 내용 수정 | `B8` · `B9` · `B10` · `B11` · `B12` · `B13` |
-| **찜·이상형 월드컵** | 하트·찜 직후 팝업·월드컵 입구 문구·월드컵 참가 카드 | `F1` · `F2` · `F3` |
+| **찜·이상형 월드컵·저장됨** | 하트·찜 직후 팝업·월드컵 입구 문구·월드컵 참가 카드·저장하기·다시 고르기·신청 관리 저장됨 카드·주택 바로보기 | `F1` · `F2` · `F3` · `F4` · `F5` · `F6` · `B2` · `B3` |
 | **내 프로필** | 온보딩 단계 저장·완료·내 프로필 | `U1` · `U2` · `U3` |
 
 ### 전체 Endpoint 목록
@@ -493,6 +499,9 @@ API 이름은 용어사전의 뜻을 따른다.
 | F1 | `GET` | `/me/notices/{noticeId}/house-likes` | 공고별 찜 목록·카드 값·찜 개수 (FUT-13, -534) |
 | F2 | `PUT` | `/me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}` | 찜하기 (FUT-13, -534) |
 | F3 | `DELETE` | `/me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}` | 찜 풀기 (FUT-13, -534) |
+| F4 | `PUT` | `/me/notices/{noticeId}/saved-house/{recruitUnitId}/{houseType}` | 저장하기·다시 고르기 (FUT-14·15, -535) |
+| F5 | `DELETE` | `/me/notices/{noticeId}/saved-house` | 저장 취소 (FUT-15, -535) |
+| F6 | `GET` | `/me/saved-houses` | 저장한 주택 목록 — 신청 관리 「저장됨」 카드 (FUT-15, -535) |
 | U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
 | U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
@@ -4360,7 +4369,8 @@ GET /me/housing-applications
         "dateStatus": "FIXED",
         "date": "2026-11-10",
         "time": null
-      }
+      },
+      "house": null
     }
   ]
 }
@@ -4382,6 +4392,7 @@ GET /me/housing-applications
 | `priorityCategory` | `DB` | 회원이 등록할 때 고른 선정순위(B10) `{answerState, rank}`. `answerState`는 `ANSWERED`·`UNKNOWN`·`NOT_PROVIDED`, `rank`는 `ANSWERED`일 때만 있다. 직접 입력이면 `null`. 예상 순위(`assessment.rank`)와 다르다. 칸별 답이 없는 기록(-310 전에 만든 기록)도 `null`이다 |
 | `assessment` | `AI·BE` | B1과 같다. 종료 기록·공고 미연결·신청 구분 미기록이면 `null` |
 | `nextSchedule` | `DB/BE` | 지금 신청 상태 다음의 공고 일정 하나(아래 규칙). `dateStatus`는 날짜 상태 `FIXED` · `TBD` · `INDIVIDUAL_NOTICE`, 확정이 아니면 `date`·`time`이 `null`. `time`은 `HH:mm`. 「다음 행동」(신청 상태별 할 일 안내)과 다르다. 종료 기록·공고 미연결이면 `null` |
+| `house` | `DB/BE` | 「주택 바로보기 ›」의 주택 `{recruitUnitId, houseType}`(-535). 등록(B10) 때 그 공고의 저장한 주택(F4)을 기록에 옮겨 적은 것이고, 지금 차수의 모집단위 id로 바꿔 준다. 주택 이름은 싣지 않는다(FE가 A15로 연다). 저장한 주택 없이 등록했거나, 직접 입력이거나, 지금 공고에 그 주택이 없으면 `null` → 버튼을 숨긴다. 진행 중·종료 모두 같다 |
 
 ### `nextSchedule` 규칙
 
@@ -4469,7 +4480,8 @@ GET /me/housing-applications/{applicationId}
   "statusRecordedAt": "2026-10-20T14:02:00+09:00",
   "submissions": [
     { "stage": "REVIEW", "submittedOn": null, "recordedAt": "2026-10-21T10:00:00+09:00" }
-  ]
+  ],
+  "house": { "recruitUnitId": "RU-c8036b71-B08-2-12", "houseType": "29" }
 }
 ```
 
@@ -4493,7 +4505,8 @@ GET /me/housing-applications/{applicationId}
   "status": "UNKNOWN",
   "terminationReason": null,
   "statusRecordedAt": "2026-10-20T14:02:00+09:00",
-  "submissions": []
+  "submissions": [],
+  "house": null
 }
 ```
 
@@ -4523,6 +4536,7 @@ GET /me/housing-applications/{applicationId}
 | `submissions[].stage` | `DB` | 서류 단계 |
 | `submissions[].submittedOn` | `DB` | 실제 제출일. 모르면 `null`이고 기록 시각으로 채우지 않는다 |
 | `submissions[].recordedAt` | `DB` | 앱에 기록한 시각 |
+| `house` | `DB/BE` | B2와 같다(-535). 상세의 「주택 바로보기 ›」 |
 
 ### 오류
 
@@ -5104,6 +5118,7 @@ POST /me/housing-applications
 | 할 일 | 담당 |
 | --- | --- |
 | 신청 기록 저장(`source: LINKED`) | `BE/DB` |
+| 그 공고에 저장한 주택(F4)이 있으면 실제 신청 대상으로 옮겨 적기(-535). B2·B3 `house`가 이 값이다. 요청 칸은 없고 FE가 할 일도 없다. 등록 뒤에 저장한 주택을 바꾸거나 처음 저장해도 이미 만든 기록은 그대로다 | `BE/DB` |
 | 서류 선별·중복신청 검토·다음 행동이 다음 조회 때 최신 신청 기록으로 다시 계산되도록 변경 사실 기록(APP-01) | `BE` |
 
 Python 판정은 실행하지 않는다. 진행 중 기록은 판정 입력 정보가 아니다(판정용 선택과 실제 신청 기록은 구분). 종료 목록 기록은 판정 요청 `history.records`에 실리므로(-242), `terminationReason`을 보낸 등록은 회원 입력 버전을 +1 한다. 진행 중 기록 등록은 올리지 않는다.
@@ -6212,7 +6227,7 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 
 ## F1~F3 공고별 찜
 
-S4-A 「찜 → 이상형 월드컵 → 저장됨」의 찜 부분이다(FUT-13, BE -534, FE -560). 화면은 와이어프레임 01·01-1·02·02-1·03·04·04-1(Figma 「09 고도화」 FUT-02·06·07·13~15 섹션, Jira -538 「11/09 화면 결정」). 저장한 주택(저장됨)·「다시 고르기」·신청 관리 저장됨 카드는 -535(F4~)다.
+S4-A 「찜 → 이상형 월드컵 → 저장됨」의 찜 부분이다(FUT-13, BE -534, FE -560). 화면은 와이어프레임 01·01-1·02·02-1·03·04·04-1(Figma 「09 고도화」 FUT-02·06·07·13~15 섹션, Jira -538 「11/09 화면 결정」). 저장한 주택(저장됨)·「다시 고르기」·신청 관리 저장됨 카드는 아래 「F4~F6 저장한 주택」(-535)이다.
 
 ### Endpoint
 
@@ -6280,7 +6295,7 @@ DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={t
 | `rent` | `BE` | 하나로 정한 보증금·월세(원). 아래 「금액 고르기」 |
 | `rentRange` | `BE` | `rent`를 정하지 못했을 때 남은 행들의 최소~최대. `deposit`·`monthlyRent` 각각 `{min, max}`, 그 칸 값이 하나도 없으면 `null` |
 | `rentConditional` | `BE` | 행이 여럿이라 하나로 정하지 못했으면 `true`. A15와 같이 「주택형·신청 조건에 따라 달라요」 |
-| `saved` | `DB` | 이 공고의 저장한 주택이면 `true`(06 「저장됨 · 이 공고에 신청할 주택」 띠). 저장은 -535 |
+| `saved` | `DB` | 이 공고의 저장한 주택이면 `true`(06 「저장됨 · 이 공고에 신청할 주택」 띠). 공고마다 하나 이하. 저장은 F4 |
 | `likedAt` | `DB` | 찜한 시각(KST) |
 
 내 순위·가점, 비교 뱃지(「월세가 더 저렴해요」 등), 사진·평면도(-608)는 싣지 않는다.
@@ -6325,11 +6340,109 @@ DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={t
 | 03 찜 직후 팝업 | F2 응답 `likeCount` | 2개 이상 「찜했어요! 이 공고에서 찜한 주택이 N개예요.」 → 「찜한 주택 N개로 이상형 월드컵 하기」 / 1개 「지금 찜한 주택은 1개예요. 1개 더 찜하면 이상형 월드컵을 할 수 있어요.」 → 「찜한 주택 1개 저장하기」. 둘 다 「더 둘러볼게요」로 닫는다 |
 | 04 월드컵 시작·04-1 대결 | F1(참가 목록) | 카드: 사진 자리(-608 전까지 비움), 제목 「`name` · 전용 `exclusiveAreaM2`㎡」와 오른쪽 자치구(`regionLabel`), **보증금·월세 두 값만 크게**(`rent`, 없으면 `rentRange`를 「9,180만~9,720만 원」처럼 + 「조건에 따라 달라요」). 대진·진행·우승은 FE 상태로만 한다(BE 호출 없음) |
 | 04-1 어필 한 마디 | (재료는 -608 뒤 F1에 추가) | 문장은 FE가 템플릿으로 만든다. 두 주택의 생활환경 값만 비교해 이긴 항목 하나로 「제가 지하철역이 [000]m 더 가까워요!」처럼 쓰고, 이긴 항목이 없거나 값이 없으면 말풍선을 띄우지 않는다. 지금은 값이 없어 모든 대결에서 말풍선이 없다. 보증금·월세·면적은 말풍선에 넣지 않는다 |
-| 06 저장한 뒤 | F1 `saved` | 저장한 단지 카드 표시. 저장·다시 고르기 API는 -535 |
+| 06 저장한 뒤 | F1 `saved` | 저장한 단지 카드 표시. 저장·다시 고르기는 F4(아래 「F4~F6 저장한 주택」) |
 
 - A17 행에는 주택형이 있어도 그 주택형 공급 배정이 없을 수 있다(예: 샘플 강동리엔파크 11단지 29형). 그런 주택형은 F2가 404 `HOUSE_NOT_FOUND`를 준다. 주택형 고르기 시트에서는 F2가 404면 그 주택형을 「찜할 수 없는 주택형」으로 보고 하트를 빈 채로 둔다
 - F3로 저장한 주택(`saved: true`)의 찜을 풀면 저장도 함께 풀린다. 확인 문구를 띄울지는 FE가 정한다(-560)
 - 찜 직후 화면을 다시 그릴 때는 F2·F3 응답 `likeCount`로 입구 문구를 바로 바꾸고, 하트 채움은 F1을 다시 불러 맞춘다
+
+---
+
+## F4~F6 저장한 주택
+
+S4-A 「찜 → 이상형 월드컵 → 저장됨」의 저장 부분이다(FUT-14·15, BE -535, FE -561). 화면은 와이어프레임 04-2·04-3·05·06(Jira -538 「11/09 화면 결정」). 저장한 주택 = 「이 공고에 신청할 주택」이고 화면 상태 이름은 「저장됨」이다.
+
+### Endpoint
+
+```javascript
+PUT    /me/notices/{noticeId}/saved-house/{recruitUnitId}/{houseType}  // F4 저장하기·다시 고르기
+DELETE /me/notices/{noticeId}/saved-house                              // F5 저장 취소
+GET    /me/saved-houses                                                // F6 저장한 주택 목록
+```
+
+- 로그인 필요. 요청 본문·`trackId`는 없다(저장은 신청 구분과 무관하다)
+- `recruitUnitId`·`houseType`은 F1 `likes[]` 값 그대로다(A15·A17과 같음). 주소에 넣을 때 URL 인코딩한다
+- 공고마다 저장한 주택은 **하나 이하**다. F4로 다른 주택을 저장하면 이전 저장이 풀리고 그 주택으로 옮긴다(06 「다시 고르기」 → 월드컵 → 04-2 「저장하기」가 그대로 F4다). 같은 주택을 다시 보내도 그대로다(저장 시각도 그대로)
+- **찜한 주택만** 저장할 수 있다(409 `HOUSE_NOT_LIKED`). 화면 흐름(찜 → 월드컵·찜 1개 → 저장)에서는 늘 찜한 주택이다
+- F5는 저장만 비우고 찜은 남긴다. 저장한 주택이 없어도 200이다. F3로 저장한 주택의 찜을 풀어도 저장이 풀린다
+- 공고별로 지금 저장한 주택은 따로 묻지 않는다. F1 `likes[]`에서 `saved: true`인 찜을 쓴다(06 「이 공고에 저장한 주택」 상자의 주택명·보증금·월세도 그 찜의 값)
+
+### 신청 기록과의 관계
+
+- 신청 기록을 등록하면(B10) 그때 그 공고에 저장한 주택이 기록에 옮겨 적힌다. FE가 보낼 칸은 없다
+- 기록이 생긴 공고는 F6에서 빠지고, 신청 관리에서는 그 기록의 B2 카드(`house`)로 보인다. 종료 기록도 같다
+- 옮겨 적는 것은 **등록할 때 한 번**이다. 등록 뒤 「다시 고르기」·찜 풀기를 해도 기록의 `house`는 그대로다. 기록을 먼저 만들고 나중에 저장하면 그 기록의 `house`는 `null`이고, 그 공고는 기록이 있어 F6에도 나오지 않는다
+
+### F4 Response
+
+```json
+{ "noticeId": "N-SH428", "recruitUnitId": "RU-c8036b71-B08-2-12", "houseType": "29" }
+```
+
+### F5 Response
+
+```json
+{ "success": true }
+```
+
+`data`가 없다(B7과 같다).
+
+### F6 Response
+
+```json
+{
+  "asOf": "2026-09-01T09:00:00+09:00",
+  "items": [
+    {
+      "noticeId": "N-SH428",
+      "agency": "SH",
+      "noticeTitle": "2026년 2차 행복주택 입주자 모집공고 (2026. 8. 28. 공고)",
+      "corrected": false,
+      "recruitUnitId": "RU-c8036b71-B08-2-12",
+      "houseType": "29",
+      "savedAt": "2026-08-31T21:10:00+09:00",
+      "nextSchedule": {
+        "event": "APPLY",
+        "point": "END",
+        "sourceLabel": "신청 접수 인터넷",
+        "dateStatus": "FIXED",
+        "date": "2026-09-11",
+        "time": null
+      }
+    }
+  ]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `asOf` | `BE` | D-day 기준 시각(KST). B2와 같다 |
+| `items[]` | `DB/BE` | 신청 기록(공고 연결)이 아직 없는 공고의 저장한 주택, 저장한 순서(오래된 것부터). 공고마다 하나. 없으면 빈 배열 |
+| `noticeId` · `agency` · `noticeTitle` · `corrected` | `DB` | B2와 같은 규칙(현재 공고 버전 제목, 정정 공고 여부) |
+| `recruitUnitId` · `houseType` | `DB` | 「주택 바로보기 ›」로 여는 주택. **지금 차수의** 모집단위 id라 FE는 저장해 두지 않는다. 재추출로 단지가 없어지면 그 항목이 빠진다(F1과 같은 기준) |
+| `savedAt` | `DB` | 저장한 시각(KST). 다시 고르면 새 시각 |
+| `nextSchedule` | `DB/BE` | 접수 일정(`event: APPLY`). B2 `nextSchedule`과 같은 모양·같은 「지나지 않음」 규칙. 공고 공통 접수 일정을 먼저 보고, 없으면 신청 구분별 접수 일정 중 가장 이른 것. 접수가 끝났으면 `null` → 「접수 마감」 |
+
+### 오류
+
+| HTTP | 코드 | 경우 |
+| --- | --- | --- |
+| 401 | `UNAUTHORIZED` | 로그인 안 함 |
+| 404 | `NOTICE_NOT_FOUND` | 없는 공고(F4·F5) |
+| 404 | `HOUSE_NOT_FOUND` | F4만. 지금 공고에 없는 모집단위·주택형 |
+| 409 | `HOUSE_NOT_LIKED` | F4만. 찜하지 않은 주택. F2로 먼저 찜한다 |
+
+### FE 연동 메모 (-561, 화면별)
+
+| 화면(와이어프레임) | 부를 API | 할 일 |
+| --- | --- | --- |
+| 04-2 우승·저장 확인 「저장하기」 | F4(우승한 찜의 `recruitUnitId`·`houseType`) | 찜 1개에서 바로 온 경우도 같다. 성공하면 04-3. 「다시 하기」는 BE 호출 없음 |
+| 04-3 저장 완료 | F6(그 공고 항목의 `nextSchedule`) | 「저장됨」·접수 마감 D-[n]은 `nextSchedule.date`와 `asOf`로 FE가 만든다. `null`이면 「접수 마감」 |
+| 05 신청 관리 「진행 중」 탭 | F6 + B2(`scope=ACTIVE`) | F6 항목을 탭 맨 위에 「저장됨」 카드로 붙인다(진행 단계 「아직 신청 전」, 다음 할 일 「신청하기 · 접수 마감」). 두 목록에 같은 공고가 겹치지 않는다(BE가 거름) |
+| 05 「주택 바로보기 ›」 | F6 `recruitUnitId`·`houseType`, B2·B3 `house` | 02 주택 상세(A15·A17)로 연다. B2·B3 `house`가 `null`이면 버튼을 숨긴다. 고른 주택 이름 줄은 없다(Jira 「고른 주택 이름은 카드에 내리지 않는다」) |
+| 06 공고 상세 저장한 뒤 | F1(`saved: true`인 찜) | 「이 공고에 저장한 주택」 상자와 「저장됨 · 이 공고에 신청할 주택」 띠. 저장한 찜이 없으면 01처럼 입구 한 줄 |
+| 06 「다시 고르기」 | (월드컵) → F4 | 04로 가서 다시 월드컵. 04-2 「저장하기」에서 F4를 부르면 저장이 옮겨진다. 저장을 먼저 비울 필요는 없다 |
+| 저장 취소(화면에 있으면) | F5 | 찜은 남는다 |
 
 ---
 
