@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: https://ssafy.atlassian.net/browse/S15P31A303-608 (11/10 범위 조정: LH 공고부터. SH·GH는 S15P31A303-636, 백로그)
-- 브랜치: `feat/S15P31A303-608-lh-house-like-environment` (develop 0bc4c01에서 분기)
+- 브랜치: `feat/S15P31A303-608-lh-house-like-environment` (develop 0bc4c01에서 분기, 커밋 뒤 31d52f0으로 rebase)
 - 계획서: [S15P31A303-608-lh-house-like-environment.md](../../plan/backend/S15P31A303-608-lh-house-like-environment.md)
 - 한 줄 요약: F1 찜 카드에 `complex` 칸을 더했다. 찜한 주택(모집단위)을 기관 단지(A28)에 이어 단지 이름·주소·좌표, 주변 시설 종류별 가장 가까운 곳(어필 한 마디 재료), 단지 사진 한 장을 싣는다. 평면도는 싣지 않고 A30(-628)을 FE가 `complex.name`·`houseType`으로 골라 쓴다.
 
@@ -76,6 +76,7 @@ DB 스키마 변경은 없다. A28·A15·A9 응답도 그대로다.
 | `./gradlew build` 1차 (develop 0bc4c01, Docker) | `BUILD SUCCESSFUL in 2m 58s`, 테스트 1457개 실패·오류 0 |
 | `./gradlew build` 2차 (Swagger 예시·설명 고친 뒤, develop 0bc4c01 그대로) | 1차는 Checkstyle 줄 길이(예시 Javadoc 한 줄) 실패 → 줄을 나눈 뒤 `BUILD SUCCESSFUL in 3m 10s`, 테스트 1457개 실패·오류 0 |
 | `./gradlew build` 3차 (커밋 전 규칙 검토 반영: `ComplexPhotoRule`·`findComplexImages`·`HouseComplexAssemblerTest`) | `BUILD SUCCESSFUL in 3m 18s`, 테스트 1464개 실패·오류 0(`ComplexPhotoRuleTest` 4·`HouseComplexAssemblerTest` 3 늘어남). 로컬 실제 호출은 검토 전 코드로 했다. 사진을 고르는 결과는 같고(전경사진 → 단지조감도, 단지 하나만) 같은 흐름을 통합 테스트가 다시 확인했다 |
+| `./gradlew build` 4차 (커밋 4개 뒤 develop 31d52f0으로 rebase) | `BUILD SUCCESSFUL in 3m 35s`, 테스트 1521개 실패·오류 0. develop의 -628(A30 평면도)·-612·-637 테스트가 늘었다 |
 | 개발 DB 실제 이름으로 규칙 대조(읽기만, 이 브랜치 `ComplexMatchRule`을 직접 돌림) | 찜할 수 있는 LH 공고 6건(QA 2건 포함)의 모집단위 14곳 중 13곳이 이어짐. 아래 표 |
 | 로컬 실제 호출: `bootTestRun` + 샘플 SQL + 샘플 공고(N-SH428 버전 900002)에 기관 단지·이미지 행 + qx15, curl | 단지 둘: F2 두 번 → F1 두 찜이 각자 같은 이름 단지·좌표·주변 시설 요약, `photo: null`. 단지 하나 + 단지조감도·단지배치도 행: `photo`가 단지조감도(배치도 빠짐), 서명 설정이 없어 `url`·`expiresAt` `null`. A9로 같은 id를 열면 `SIGNING_UNAVAILABLE`로 일치 |
 
@@ -92,7 +93,7 @@ DB 스키마 변경은 없다. A28·A15·A9 응답도 그대로다.
 
 - 통합 테스트가 보는 것: 단지 목록 없는 공고 `complex: null`, 이름으로 이은 두 단지와 주변 시설 요약(가장 가까운 곳·0곳·버스 반경 500), 주변 시설을 구하지 않은 단지 `nearby: []`, 단지가 여럿이면 사진 없음, 단지 하나면 전경사진이 단지조감도보다 먼저.
 - 생략·실행 불가 항목과 이유: 실제 S3 서명 주소는 로컬에 서명 설정이 없어 보지 못했다. 서명은 A9와 같은 `FileUrlSigner`를 쓴다.
-- 최신 기준 브랜치 반영 여부: develop 0bc4c01 기준. 커밋 허락 뒤 최신 develop으로 rebase하고 다시 빌드한다.
+- 최신 기준 브랜치 반영 여부: develop 0bc4c01 기준으로 구현·검증하고, 커밋 4개 뒤 develop 31d52f0(-628 평면도 A30, -612 건설임대 예비입주자 안내, -637 장소 편집)으로 rebase했다. 충돌은 없었다. 겹친 파일은 API 명세(변경 이력이 -628 → -534 → -535 → -608 순, 「A30 공고 평면도」 절과 F1 절이 따로 있다)와 `notice/README.md`(-628은 일정 줄만 바꿈)이고 자동으로 합쳐졌다. 규칙 문서는 develop에서 ADR 0023(B14)만 늘었다.
 
 ## 5. 남은 것·위험
 
@@ -107,4 +108,4 @@ DB 스키마 변경은 없다. A28·A15·A9 응답도 그대로다.
   - 단지가 여럿인 공고는 사진이 없다(이미지가 어느 단지 것인지 저장돼 있지 않다). -628 MR 2가 평면도에 단지 이름 칸(`complex_name`)을 더하는데, 단지 이미지에도 같은 칸이 생기면 고를 수 있다.
   - `NoticeComplexQueryRepository`(심재현 -505)에 메서드를 더했다. MR에서 재현님 리뷰를 부탁한다.
   - 노션 「FE-BE API 명세서」에 F1 `complex`를 옮겨야 FE가 본다(지영님).
-- 전달 상태: 커밋 전. 커밋·push·MR은 따로 허락을 받는다. FE 티켓(-560·-561)에 FE 안내 위치 댓글은 push 뒤 단다(지영님 요청).
+- 전달 상태: 커밋 5개(feat 찜 카드 단지 칸, test 규칙·단지 칸 테스트, docs 명세·FE 연동 안내, docs 계획서·결과 문서, docs rebase 뒤 검사 결과). develop 31d52f0 위. push·MR은 따로 허락을 받는다. FE 티켓(-560·-561)에 FE 안내 위치 댓글은 push 뒤 단다(지영님 요청).
