@@ -15,7 +15,7 @@ deploy-backend job                      배포용 Runner (shell executor, 서버
   3. 컨테이너 교체 (infra/deploy/compose.yaml)
   4. 상태 확인: http://backend:8090/actuator/health 가 UP인지 최대 60초 (actuator는 관리 포트 8090. 응답이 없으면 이전 이미지처럼 8080도 확인)
        실패 → 이전 이미지로 되돌리고 job 실패 (파이프라인 빨간불, 서비스는 이전 버전으로 계속 동작)
-  5. 최근 3개를 제외한 옛 이미지 삭제
+  5. 최근 3개를 제외한 옛 이미지 삭제, 3일보다 오래된 빌드 캐시 삭제
   ↓
 https://oinkoink.kr/api 에 새 버전 반영
 ```
@@ -23,6 +23,7 @@ https://oinkoink.kr/api 에 새 버전 반영
 - 배포 job은 **develop에 push됐고** `backend/`·`infra/deploy/deploy-backend.sh`·`infra/deploy/compose.yaml`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다. MR·작업 브랜치에서는 생기지 않는다.
 - 배포는 한 번에 하나씩, 먼저 머지된 것부터 실행된다(`resource_group: dev-server`). 배포 도중에는 취소되지 않는다. 자세한 동작은 [배포 순서와 오래된 배포 차단](#배포-순서와-오래된-배포-차단).
 - GitLab **Operate → Environments → dev**에 배포 기록이 남는다.
+- 5단계의 빌드 캐시 정리(`docker builder prune -f --filter until=72h`)는 배포마다 생기는 캐시가 상한 없이 쌓여 77.6GB까지 찬 일 때문에 넣었다(S15P31A303-632). 정리에 실패해도 배포는 성공으로 끝난다. 서버에서 손으로 정리할 때도 `docker volume prune`·`docker system prune --volumes`는 쓰지 않는다. 예전 DB 데이터가 든 볼륨이 지워질 수 있다.
 
 ## 배포 순서와 오래된 배포 차단
 
@@ -251,7 +252,7 @@ deploy-ai job                           배포용 Runner (resource_group: dev-se
   3. 두 컨테이너 교체 (infra/deploy/ai-compose.yaml)
   4. 상태 확인: ai-api /health 가 UP인지 최대 60초 + ai-worker가 15초 동안 재시작 없이 실행 중인지
        실패 → 둘 다 이전 이미지로 되돌리고 job 실패
-  5. 최근 3개를 제외한 옛 이미지 삭제
+  5. 최근 3개를 제외한 옛 이미지 삭제, 3일보다 오래된 빌드 캐시 삭제
 ```
 
 - job은 **develop에 push됐고** 이미지에 들어가는 파일(`ai/src/`·`ai/pyproject.toml`·`ai/uv.lock`·`ai/.python-version`·`ai/README.md`·`ai/Dockerfile`·`ai/.dockerignore`)이나 `infra/deploy/deploy-ai.sh`·`infra/deploy/ai-compose.yaml`이 바뀌었을 때만 생긴다.
