@@ -1,0 +1,50 @@
+{
+  "case_id": "SDP-20",
+  "product_key": "SH|PURCHASE|수요자맞춤형매입임대",
+  "notice_version_id": "NV-SH-311965-1",
+  "judge_date": "2026-11-02",
+  "title": "강북 생년월일·거주지만 입력 → 정보 입력 필요",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1994-05-05",
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 강북구",
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "NEEDS_INPUT"
+    },
+    "tracks": [
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "혼인·한부모 여부, 주택, 소득을 몰라 판단할 수 없다",
+      "pages": [
+        "공고문 p.7 2. 입주자격 및 순위",
+        "공고문 p.8 자산·소득기준"
+      ]
+    }
+  ],
+  "trap": null
+}

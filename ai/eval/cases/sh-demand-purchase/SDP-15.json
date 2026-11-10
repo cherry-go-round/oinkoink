@@ -1,0 +1,101 @@
+{
+  "case_id": "SDP-15",
+  "product_key": "SH|PURCHASE|수요자맞춤형매입임대",
+  "notice_version_id": "NV-SH-311965-1",
+  "judge_date": "2026-11-02",
+  "title": "강북 신혼: 같은 등본 어머니가 주택 소유 → 무주택세대구성원 아님, 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1994-05-05",
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 강북구",
+      "residence_start_date": "2021-03-01",
+      "sido_residence_start_date": "2016-03-01",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 30000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": true,
+      "is_engaged": false,
+      "marriage_date": "2023-05-20",
+      "spouse_has_income": true,
+      "spouse_monthly_income": 2000000,
+      "spouse_owns_house": false,
+      "has_co_registered_members": true,
+      "co_registered_relations": [
+        "SPOUSE",
+        "PARENT"
+      ],
+      "co_registered_counts": {
+        "PARENT": 1
+      },
+      "household_member_owns_house": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "is_university_student": false,
+      "is_job_seeker": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1994-02-02",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 2000000,
+          "total_assets": 20000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1962-03-03",
+          "is_resident_together": true,
+          "owns_house": true,
+          "monthly_income": 0,
+          "total_assets": 300000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "신청자 직계존속은 등본에 함께 있으면 무주택 검증 대상",
+      "pages": [
+        "공고문 p.7 무주택세대구성원 표"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}
