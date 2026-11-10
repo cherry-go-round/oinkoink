@@ -37,6 +37,7 @@ from oinkoink_ai.extract.llm_models import (
     LLMSelectionExtraction,
     LLMSelectionMethod,
 )
+from oinkoink_ai.floor_plan.names import SIDO_ALIASES
 from oinkoink_ai.schema.codes import (
     Certainty,
     FailureReason,
@@ -428,7 +429,8 @@ class _Converter:
             return None
 
     def rewrite_refs(self, node: Any) -> list[str]:
-        """임시 키를 id로 바꾸고, 컬럼 목록에 없는 컬럼을 찾는다(제자리에서 고친다)."""
+        """임시 키를 id로 바꾸고, 시·도 옛 이름을 지금 이름으로 바꾸고, 컬럼 목록에 없는 컬럼을
+        찾는다(제자리에서 고친다)."""
         problems: list[str] = []
         if isinstance(node, list):
             for child in node:
@@ -436,6 +438,7 @@ class _Converter:
             return problems
         if not isinstance(node, dict):
             return problems
+        _rename_old_sido(node)
         if "scope" in node and ("quantify" in node or "agg" in node or "derived" in node):
             scope_id = self.hs_ids.get(node["scope"])
             if scope_id is None:
@@ -483,6 +486,37 @@ def _list_option_problems(node: dict[str, Any]) -> list[str]:
         for value in values
         if value is not None and value not in options
     ]
+
+
+def _rename_old_sido(node: dict[str, Any]) -> None:
+    """시·도·시·군·구 칸과 비교하는 값의 시·도 옛 이름을 지금 이름으로 바꾼다(633).
+
+    원문이 「여수시」만 적으면 LLM이 「전라남도 여수시」로 쓰는데, 사용자 값은 지역 사전의
+    「전남광주통합특별시 여수시」라 값 그대로 비교하면 맞는 사람이 없다.
+    """
+    if isinstance(node.get("in"), dict):
+        name, values = node["in"].get("user"), node.get("set")
+    elif node.get("cmp") and isinstance(node.get("left"), dict):
+        right = node.get("right")
+        name, values = node["left"].get("user"), [right] if isinstance(right, dict) else None
+    else:
+        return
+    if not isinstance(name, str) or not name.endswith(("_sido", "_sigungu")) or not values:
+        return
+    if "in" in node:
+        node["set"] = [_rename_sido_prefix(v) for v in values]
+    elif isinstance(values[0].get("const"), str):
+        values[0]["const"] = _rename_sido_prefix(values[0]["const"])
+
+
+def _rename_sido_prefix(value: Any) -> Any:
+    """「전라남도 여수시」→「전남광주통합특별시 여수시」, 「강원도」→「강원특별자치도」."""
+    if not isinstance(value, str):
+        return value
+    sido, _, rest = value.strip().partition(" ")
+    if sido not in SIDO_ALIASES:
+        return value
+    return f"{SIDO_ALIASES[sido]} {rest}" if rest else SIDO_ALIASES[sido]
 
 
 def _mark_unknown_columns(node: Any) -> None:

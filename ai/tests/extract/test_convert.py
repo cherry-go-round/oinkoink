@@ -310,6 +310,40 @@ def test_wrong_list_comparison_becomes_unsupported(bundle, condition: dict) -> N
     assert converted.rules[0].method == JudgmentMethod.UNSUPPORTED
 
 
+@pytest.mark.parametrize(
+    ("condition", "expected"),
+    [
+        (
+            {"in": {"user": "residence_sigungu"}, "set": ["전라남도 여수시", "광주광역시 북구"]},
+            {
+                "in": {"user": "residence_sigungu"},
+                "set": ["전남광주통합특별시 여수시", "전남광주통합특별시 북구"],
+            },
+        ),
+        (
+            {"cmp": "==", "left": {"user": "residence_sido"}, "right": {"const": "강원도"}},
+            {
+                "cmp": "==",
+                "left": {"user": "residence_sido"},
+                "right": {"const": "강원특별자치도", "unit": None},
+            },
+        ),
+        (
+            {"in": {"user": "workplace_sigungu"}, "set": ["경기도 의정부시"]},
+            {"in": {"user": "workplace_sigungu"}, "set": ["경기도 의정부시"]},
+        ),
+    ],
+)
+def test_old_sido_names_are_renamed(bundle, condition: dict, expected: dict) -> None:
+    """633 여수미평1: LLM이 옛 이름 「전라남도 여수시」로 써도 지역 사전 이름으로 바꾼다."""
+    converted = convert_extraction(
+        _extraction(_contains_rule(condition)), bundle, notice_version_id=NV
+    )
+    assert not converted.failures
+    dumped = converted.rules[0].model_dump(mode="json", by_alias=True)["condition"]
+    assert dumped == expected
+
+
 def test_self_check_output_becomes_unsupported(bundle) -> None:
     """자가 확인은 없앴다(-392). LLM이 그래도 내면 질문 없이 미등록이다."""
     rule = _rule(
