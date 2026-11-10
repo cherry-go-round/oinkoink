@@ -205,6 +205,13 @@ const DUPLICATE_SHOWCASE_RECORDS: [string, string, HousingApplicationStatus][] =
   ['dup-unknown', '경기 청년 매입임대 2차', 'UNKNOWN'],
   ['dup-result', '대전 청년 매입임대', 'DOCUMENT_TARGET'],
   ['dup-status-end', '울산 청년 매입임대', 'RESERVE'],
+  // 기록 간 대조 안내(-555)
+  ['dup-same-date', '서울 청년 매입임대', 'DOCUMENT_TARGET'],
+  ['dup-same-date-unknown', '세종 청년 매입임대', 'UNKNOWN'],
+  ['dup-reserve-replaced', '김제 국민임대', 'RESERVE'],
+  ['dup-one-of-two', '수원 행복주택', 'RESERVE'],
+  ['dup-move-in', '광주 영구임대', 'RESERVE'],
+  ['dup-move-in-may', '대전 국민임대', 'RESERVE'],
 ];
 
 export const DUPLICATE_SHOWCASE_ITEMS: HousingApplicationListItemResponse[] =

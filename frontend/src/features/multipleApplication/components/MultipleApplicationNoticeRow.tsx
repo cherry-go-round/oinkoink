@@ -10,11 +10,15 @@ interface MultipleApplicationNoticeRowProps {
   line: MultipleApplicationNoticeLine;
   /** 「제한 내용 확인 ›」. 근거 시트(A8 DUPLICATE_RESTRICTION)를 연다 */
   onEvidencePress: (line: MultipleApplicationNoticeLine) => void;
-  /** 상태 등록·결과 등록. 없으면 버튼을 숨긴다(07-6은 상태 수정 카드가 따로 있다) */
+  /** 상태 등록·결과 등록·상태 확인. 없으면 버튼을 숨긴다(07-6은 상태 수정 카드가 따로 있다) */
   onActionPress?: (line: MultipleApplicationNoticeLine) => void;
 }
 
-const ACTION_TEXTS = { STATUS: '상태 등록하기', RESULT: '결과 등록' } as const;
+const ACTION_TEXTS = {
+  STATUS: '상태 등록하기',
+  RESULT: '결과 등록',
+  CHECK: '상태 확인하기',
+} as const;
 
 /** 꼬리표 색. 색만으로 구분하지 않도록 꼬리표 글자를 늘 함께 쓴다(DUP 공통). */
 const LABEL_STYLES: Record<MultipleApplicationLabel, { color: string; backgroundColor: string }> = {
