@@ -128,6 +128,8 @@ export const sizes = {
   housingIcon: 40,
   housingHeroHeight: 200, // 주택 상세 대표 이미지 자리(Figma `396:294`)
   housingHeroIcon: 64,
+  floorPlanCardWidth: 240, // 주택 상세 평면도 한 장(-628)
+  floorPlanImageHeight: 180,
   sliderThumb: 24, // 보증금 슬라이더(Figma `432:529`)
   sliderTrack: 4,
   sliderTouchHeight: 28,

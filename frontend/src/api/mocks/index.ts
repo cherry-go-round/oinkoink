@@ -7,6 +7,7 @@ import {
   findMockConditions,
   findMockDepositConversion,
   findMockFileAccess,
+  findMockFloorPlans,
   findMockNoticeFiles,
   findMockRanking,
   findMockRecruitUnits,
@@ -341,6 +342,11 @@ const MOCK_ROUTES: MockRoute[] = [
     method: 'GET',
     pattern: '/notices/:noticeId/complexes',
     data: ({ noticeId }: Record<string, string>) => findMockComplexes(noticeId),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/floor-plans',
+    data: ({ noticeId }: Record<string, string>) => findMockFloorPlans(noticeId),
   },
   // 내 장소 U6~U10·출퇴근 경로 A29(-627, features/commute/mocks.ts). 고정 경로 search를 :placeId보다 먼저 둔다.
   {

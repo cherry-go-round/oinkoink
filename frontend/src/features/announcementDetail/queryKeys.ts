@@ -28,6 +28,8 @@ export const noticeDetailKeys = {
     ['noticeDetail', 'housingUnits', noticeId, trackId] as const,
   /** A28 주택 탭 단지 위치 */
   complexes: (noticeId: string) => ['noticeDetail', 'complexes', noticeId] as const,
+  /** A30 공고 평면도 */
+  floorPlans: (noticeId: string) => ['noticeDetail', 'floorPlans', noticeId] as const,
   /** 주택 상세 */
   housingUnit: (noticeId: string, recruitUnitId: string, trackId: string | null) =>
     ['noticeDetail', 'housingUnit', noticeId, recruitUnitId, trackId] as const,
