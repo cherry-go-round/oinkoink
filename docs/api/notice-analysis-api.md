@@ -16,7 +16,7 @@
 
 ## FUT-01 푸시 토큰·설정 계약 (-597)
 
-토큰 API는 -598에서 구현한다. 설정 API는 구현 전 계약이며 후속 작업은 -599, FE 푸시 연동은 -558·-559·-592다. 회원은 JWT에서 식별하며 OS 알림 권한 상태는 기기에서 관리한다. [알림 정책](../notification-policy.md), [백엔드 설계](../../backend/docs/notification-design.md), [발송 경로 ADR](../../backend/docs/adr/0018-push-delivery-provider.md)을 참고한다.
+토큰 API는 -598, 설정 API는 -599에서 구현했다. FE 푸시 연동은 -558·-559·-592다. 회원은 JWT에서 식별하며 OS 알림 권한 상태는 기기에서 관리한다. [알림 정책](../notification-policy.md), [백엔드 설계](../../backend/docs/notification-design.md), [발송 경로 ADR](../../backend/docs/adr/0018-push-delivery-provider.md)을 참고한다.
 
 | 기능 | 경로 | 성공 | 설명 |
 | --- | --- | --- | --- |
@@ -51,6 +51,8 @@
 ```
 
 저장 요청은 `selectionCompleted` 없이 세 boolean을 모두 보낸다. 첫 조회는 `selectionCompleted: false`와 모두 `false`를 반환하고 푸시를 보내지 않는다. 세 항목을 모두 `false`로 저장하면 `selectionCompleted: true`이므로 미선택과 구별된다. 선택 화면을 닫거나 OS 권한을 거절한 것만으로 서버 설정을 켜지 않는다. `applicationSchedule`은 신청 일정과 지난 일정의 진행 상태 확인 푸시를 함께 제어하며 화면에는 ‘신청 일정 및 진행 상태 확인’으로 설명한다.
+
+설정 API는 로그인한 회원의 값만 읽고 전체 교체한다. 누락·`null` 필드는 `400 VALIDATION_FAILED`, 읽을 수 없는 JSON은 `400 MALFORMED_REQUEST`, 미인증은 `401 UNAUTHORIZED`다. 회원 삭제 시 설정도 삭제된다. 동시 저장은 마지막으로 DB에 반영된 전체 값을 따른다.
 
 푸시 `data` 예시:
 

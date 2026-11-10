@@ -64,8 +64,10 @@ class OpenApiDocumentationTest {
         // + 서류 목록·발급 기준 2개(B20·B21 -187)
         // + 서류 준비 진행률(B22 -382)
         // + 카카오 앱 SDK 로그인(-575)
-        // 푸시 기기 등록·해제는 같은 경로를 쓴다(-598).
-        assertThat(paths.size()).isEqualTo(64);
+        // 푸시 기기 등록·해제(-598)와 설정 조회·저장(-599)은 각각 같은 경로를 쓴다.
+        assertThat(paths.size()).isEqualTo(65);
+        assertThat(paths.path("/api/me/notification-preferences").has("get")).isTrue();
+        assertThat(paths.path("/api/me/notification-preferences").has("put")).isTrue();
         assertThat(paths.path("/api/me/push-devices/{installationId}").has("put")).isTrue();
         assertThat(paths.path("/api/me/push-devices/{installationId}").has("delete")).isTrue();
         assertThat(paths.path("/api/auth/kakao/token-login").path("post").path("summary").asString())
