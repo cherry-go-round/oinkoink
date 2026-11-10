@@ -55,12 +55,12 @@ public class NoticeAssessmentService {
     /** UPDATING일 때 다시 부를 간격(-352) */
     static final int RETRY_AFTER_SECONDS = 30;
 
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeTrackQueryRepository trackQueryRepository;
     private final MemberProfileSnapshotService profileSnapshots;
     private final JudgmentRequestFactory requestFactory;
     private final JudgmentClient judgmentClient;
     private final MemberProfileQueryService memberProfiles;
-    private final MyTrackQueryRepository myTrackQuery;
+    private final MyTrackQueryRepository myTrackQueryRepository;
     private final AssessmentRecordMapper recordMapper;
     private final AssessmentRecordReuse recordReuse;
     private final NoticeAnswerRepository noticeAnswerRepository;
@@ -70,20 +70,20 @@ public class NoticeAssessmentService {
     /**
      * @param engineVersion 지금 판정 API가 쓰는 엔진 버전(Python {@code ENGINE_VERSION}과 같은 값). 재사용 판단에만 쓴다
      */
-    public NoticeAssessmentService(NoticeTrackQueryRepository noticeTrackQuery,
+    public NoticeAssessmentService(NoticeTrackQueryRepository trackQueryRepository,
         MemberProfileSnapshotService profileSnapshots,
         JudgmentRequestFactory requestFactory, JudgmentClient judgmentClient, MemberProfileQueryService memberProfiles,
-        MyTrackQueryRepository myTrackQuery,
+        MyTrackQueryRepository myTrackQueryRepository,
         AssessmentRecordRepository recordRepository, AssessmentRecordMapper recordMapper,
         ReuseKeyCalculator reuseKeyCalculator, NoticeAnswerRepository noticeAnswerRepository,
         QuestionResolverFactory questionResolverFactory, Clock clock,
         @Value("${oinkoink.judgment.engine-version}") String engineVersion) {
-        this.noticeTrackQuery = noticeTrackQuery;
+        this.trackQueryRepository = trackQueryRepository;
         this.profileSnapshots = profileSnapshots;
         this.requestFactory = requestFactory;
         this.judgmentClient = judgmentClient;
         this.memberProfiles = memberProfiles;
-        this.myTrackQuery = myTrackQuery;
+        this.myTrackQueryRepository = myTrackQueryRepository;
         this.recordMapper = recordMapper;
         this.recordReuse = new AssessmentRecordReuse(recordRepository, recordMapper, reuseKeyCalculator, clock,
             engineVersion);
@@ -155,7 +155,7 @@ public class NoticeAssessmentService {
                     saved.map(AssessmentRecord::getAssessmentRecordId).orElse(null));
             }
             case JudgmentResult.NotReady<JudgmentDetailResponse> notReady ->
-                noticeTrackQuery.isAnalysisFailed(target.version().noticeVersionId())
+                trackQueryRepository.isAnalysisFailed(target.version().noticeVersionId())
                     ? withPreviousResult(target, JudgmentStatus.FAILED, AssessmentFailureReason.ANALYSIS_FAILED)
                     : withPreviousResult(target, JudgmentStatus.UPDATING, null);
             case JudgmentResult.NotSupported<JudgmentDetailResponse> notSupported ->
@@ -171,7 +171,7 @@ public class NoticeAssessmentService {
      * 회원이 없거나 온보딩을 마치지 않았으면 NOT_EVALUATED다(-402).
      */
     private Prepared prepare(long memberId, String noticeId) {
-        CurrentNoticeVersion version = noticeTrackQuery.findCurrentVersion(noticeId)
+        CurrentNoticeVersion version = trackQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeNotFoundException(noticeId));
         Optional<JudgmentMember> member = memberProfiles.findInputVersion(memberId)
             .map(inputVersion -> new JudgmentMember(memberId, inputVersion));
@@ -179,12 +179,13 @@ public class NoticeAssessmentService {
         if (member.isEmpty() || profile.isEmpty()) {
             return new Answered(JudgmentStatus.NOT_EVALUATED);
         }
-        JudgmentVersion notice = noticeTrackQuery.findJudgmentVersion(version.sourceNoticeVersionId())
+        JudgmentVersion notice = trackQueryRepository.findJudgmentVersion(version.sourceNoticeVersionId())
             .orElseThrow(() -> new NoticeNotFoundException(noticeId));
         if (!notice.judgmentEnabled()) {
             return new Answered(JudgmentStatus.NOT_SUPPORTED);
         }
-        String myTrackId = myTrackQuery.findMyTrackId(member.get().memberId(), version.noticeId()).orElse(null);
+        String myTrackId = myTrackQueryRepository.findMyTrackId(member.get().memberId(), version.noticeId())
+            .orElse(null);
         // 공고 전용 답은 이 공고 버전의 답만 싣는다(-309). 지워진 자녀의 답은 뺀다
         NoticeAnswers noticeAnswers = NoticeAnswerRepository.toNoticeAnswers(
             noticeAnswerRepository.findAnswers(member.get().memberId(), version.noticeId(), version.noticeVersionId()),
@@ -233,7 +234,7 @@ public class NoticeAssessmentService {
         QuestionLinks links = questionResolverFactory.createLinks(target.member().memberId(),
             target.version().noticeId(), noticeVersionId, ruleRevision, response);
         List<AssessmentTrack> tracks = AssessmentAssembler.createTracks(response,
-            noticeTrackQuery.findTracks(noticeVersionId, ruleRevision), recordId, target.myTrackId(), links);
+            trackQueryRepository.findTracks(noticeVersionId, ruleRevision), recordId, target.myTrackId(), links);
         Integer retryAfter = state == JudgmentStatus.UPDATING ? RETRY_AFTER_SECONDS : null;
         return new AssessmentResponse(state, freshness, retryAfter, reason,
             AssessmentAssembler.chooseDefaultTrack(tracks), tracks);

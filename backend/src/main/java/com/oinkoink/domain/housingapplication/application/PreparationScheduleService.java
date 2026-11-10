@@ -17,14 +17,14 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 @Service
 @Transactional(readOnly = true)
 public class PreparationScheduleService {
-    private final ApplicationRecordQueryRepository applications;
-    private final NoticeQueryRepository notices;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
+    private final NoticeQueryRepository noticeQueryRepository;
     private final Clock clock;
 
-    public PreparationScheduleService(ApplicationRecordQueryRepository applications, NoticeQueryRepository notices,
-        Clock clock) {
-        this.applications = applications;
-        this.notices = notices;
+    public PreparationScheduleService(ApplicationRecordQueryRepository recordQueryRepository,
+        NoticeQueryRepository noticeQueryRepository, Clock clock) {
+        this.recordQueryRepository = recordQueryRepository;
+        this.noticeQueryRepository = noticeQueryRepository;
         this.clock = clock;
     }
 
@@ -33,12 +33,12 @@ public class PreparationScheduleService {
             throw new IllegalArgumentException("조회 날짜 범위를 확인해 주세요.");
         }
         var events = new LinkedHashMap<String, Event>();
-        for (var card : applications.findActiveSummaries(memberId)) {
+        for (var card : recordQueryRepository.findActiveSummaries(memberId)) {
             String noticeId = card.noticeId();
             if (noticeId == null) {
                 continue;
             }
-            var version = notices.findCurrentVersion(noticeId).orElse(null);
+            var version = noticeQueryRepository.findCurrentVersion(noticeId).orElse(null);
             if (version == null || "CANCELLED".equals(version.postStatus())) {
                 continue;
             }
@@ -48,7 +48,7 @@ public class PreparationScheduleService {
             }
             String noticeTitle = card.title().replaceFirst("^\\s*\\[정정공고]\\s*", "").strip();
             String applicationId = String.valueOf(card.id());
-            for (var item : notices.findSchedule(version.noticeVersionId(), revision)) {
+            for (var item : noticeQueryRepository.findSchedule(version.noticeVersionId(), revision)) {
                 if (item.trackId() != null && !item.trackId().equals(card.trackId())) {
                     continue;
                 }

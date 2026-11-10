@@ -27,16 +27,16 @@ import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.TrackKe
 @Service
 public class MyTrackService {
 
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeTrackQueryRepository trackQueryRepository;
     private final MemberProfileQueryService memberProfiles;
-    private final MyTrackQueryRepository myTrackQuery;
+    private final MyTrackQueryRepository myTrackQueryRepository;
     private final MyTrackWriter myTrackWriter;
 
-    public MyTrackService(NoticeTrackQueryRepository noticeTrackQuery, MemberProfileQueryService memberProfiles,
-        MyTrackQueryRepository myTrackQuery, MyTrackWriter myTrackWriter) {
-        this.noticeTrackQuery = noticeTrackQuery;
+    public MyTrackService(NoticeTrackQueryRepository trackQueryRepository, MemberProfileQueryService memberProfiles,
+        MyTrackQueryRepository myTrackQueryRepository, MyTrackWriter myTrackWriter) {
+        this.trackQueryRepository = trackQueryRepository;
         this.memberProfiles = memberProfiles;
-        this.myTrackQuery = myTrackQuery;
+        this.myTrackQueryRepository = myTrackQueryRepository;
         this.myTrackWriter = myTrackWriter;
     }
 
@@ -47,8 +47,8 @@ public class MyTrackService {
      * @return 추출 계약의 신청 구분 id. 없는 공고이거나 지정하지 않았으면 비어 있다
      */
     public Optional<String> findMyTrackId(long memberId, String noticeId) {
-        return noticeTrackQuery.findCurrentVersion(noticeId)
-            .flatMap(version -> myTrackQuery.findMyTrackId(memberId, version.noticeId()));
+        return trackQueryRepository.findCurrentVersion(noticeId)
+            .flatMap(version -> myTrackQueryRepository.findMyTrackId(memberId, version.noticeId()));
     }
 
     /**
@@ -64,10 +64,10 @@ public class MyTrackService {
         if (memberProfiles.findInputVersion(memberId).isEmpty()) {
             throw new MemberNotFoundException(memberId);
         }
-        CurrentNoticeVersion version = noticeTrackQuery.findCurrentVersion(noticeId)
+        CurrentNoticeVersion version = trackQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeNotFoundException(noticeId));
-        TrackKey track = noticeTrackQuery.findCurrentTrack(version.noticeVersionId(), trackId)
-            .orElseThrow(() -> noticeTrackQuery.hasTrackInNotice(version.noticeId(), trackId)
+        TrackKey track = trackQueryRepository.findCurrentTrack(version.noticeVersionId(), trackId)
+            .orElseThrow(() -> trackQueryRepository.hasTrackInNotice(version.noticeId(), trackId)
                 ? new TrackNotAvailableException(noticeId, trackId)
                 : new TrackNotFoundException(noticeId, trackId));
 

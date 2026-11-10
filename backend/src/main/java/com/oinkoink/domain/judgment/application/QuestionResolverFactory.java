@@ -28,17 +28,17 @@ class QuestionResolverFactory {
     private final MemberProfileQueryService profileQuery;
     private final HouseholdMemberService householdMemberService;
     private final NoticeAnswerRepository noticeAnswerRepository;
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeTrackQueryRepository trackQueryRepository;
     private final Clock clock;
 
     QuestionResolverFactory(QuestionCatalog questionCatalog, MemberProfileQueryService profileQuery,
         HouseholdMemberService householdMemberService, NoticeAnswerRepository noticeAnswerRepository,
-        NoticeTrackQueryRepository noticeTrackQuery, Clock clock) {
+        NoticeTrackQueryRepository trackQueryRepository, Clock clock) {
         this.questionCatalog = questionCatalog;
         this.profileQuery = profileQuery;
         this.householdMemberService = householdMemberService;
         this.noticeAnswerRepository = noticeAnswerRepository;
-        this.noticeTrackQuery = noticeTrackQuery;
+        this.trackQueryRepository = trackQueryRepository;
         this.clock = clock;
     }
 
@@ -55,7 +55,7 @@ class QuestionResolverFactory {
             profile.persons(),
             createPersonLabels(memberId, profile),
             noticeAnswerRepository.findAnswers(memberId, noticeId, noticeVersionId),
-            noticeTrackQuery.findRegions(noticeVersionId, ruleRevision),
+            trackQueryRepository.findRegions(noticeVersionId, ruleRevision),
             LocalDate.now(clock),
             response));
     }

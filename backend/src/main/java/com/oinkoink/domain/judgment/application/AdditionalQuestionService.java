@@ -73,21 +73,21 @@ public class AdditionalQuestionService {
     private final QuestionAnswerConverter answerConverter;
     private final ProfileAnswerWriter profileAnswerWriter;
     private final NoticeAnswerRepository noticeAnswerRepository;
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeTrackQueryRepository trackQueryRepository;
     private final HouseholdMemberService householdMemberService;
     private final Clock clock;
 
     public AdditionalQuestionService(NoticeAssessmentService assessmentService, QuestionResolverFactory resolverFactory,
         QuestionCatalog questionCatalog, QuestionAnswerConverter answerConverter,
         ProfileAnswerWriter profileAnswerWriter, NoticeAnswerRepository noticeAnswerRepository,
-        NoticeTrackQueryRepository noticeTrackQuery, HouseholdMemberService householdMemberService, Clock clock) {
+        NoticeTrackQueryRepository trackQueryRepository, HouseholdMemberService householdMemberService, Clock clock) {
         this.assessmentService = assessmentService;
         this.resolverFactory = resolverFactory;
         this.questionCatalog = questionCatalog;
         this.answerConverter = answerConverter;
         this.profileAnswerWriter = profileAnswerWriter;
         this.noticeAnswerRepository = noticeAnswerRepository;
-        this.noticeTrackQuery = noticeTrackQuery;
+        this.trackQueryRepository = trackQueryRepository;
         this.householdMemberService = householdMemberService;
         this.clock = clock;
     }
@@ -132,7 +132,7 @@ public class AdditionalQuestionService {
      */
     public AnswerSaveResponse saveAnswer(long memberId, String noticeId, String questionId,
         List<AnswerInput> answers) {
-        CurrentNoticeVersion version = noticeTrackQuery.findCurrentVersion(noticeId)
+        CurrentNoticeVersion version = trackQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeNotFoundException(noticeId));
         CurrentAssessment current = assessmentService.findCurrentAssessment(memberId, noticeId);
         if (current instanceof CurrentAssessment.Unavailable) {

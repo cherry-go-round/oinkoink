@@ -35,14 +35,14 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem
 @Transactional(readOnly = true)
 public class DocumentProgressService {
     private final DocumentListService documents;
-    private final ApplicationRecordQueryRepository applications;
-    private final NoticeQueryRepository notices;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
+    private final NoticeQueryRepository noticeQueryRepository;
 
-    public DocumentProgressService(DocumentListService documents, ApplicationRecordQueryRepository applications,
-        NoticeQueryRepository notices) {
+    public DocumentProgressService(DocumentListService documents,
+        ApplicationRecordQueryRepository recordQueryRepository, NoticeQueryRepository noticeQueryRepository) {
         this.documents = documents;
-        this.applications = applications;
-        this.notices = notices;
+        this.recordQueryRepository = recordQueryRepository;
+        this.noticeQueryRepository = noticeQueryRepository;
     }
 
     /**
@@ -53,7 +53,7 @@ public class DocumentProgressService {
      */
     public DocumentProgressResponse getProgress(long memberId, String applicationId) {
         DocumentListResponse list = documents.findDocuments(memberId, applicationId, null);
-        RecordSummary record = applications.findRecord(memberId, Long.parseLong(applicationId))
+        RecordSummary record = recordQueryRepository.findRecord(memberId, Long.parseLong(applicationId))
             .orElseThrow(() -> new ApplicationNotFoundException(applicationId))
             .summary();
         DocumentProgress progress = DocumentProgress.count(toCheckTargets(list));
@@ -99,13 +99,14 @@ public class DocumentProgressService {
      */
     private NoticeSchedule findNoticeSchedule(RecordSummary record) {
         String noticeId = record.noticeId();
-        NoticeVersion version = noticeId == null ? null : notices.findCurrentVersion(noticeId).orElse(null);
+        NoticeVersion version = noticeId == null ? null
+            : noticeQueryRepository.findCurrentVersion(noticeId).orElse(null);
         if (version == null) {
             return new NoticeSchedule(null, List.of());
         }
         Integer revision = version.ruleRevision();
         List<ScheduleEntry> schedule = revision == null ? List.of()
-            : notices.findSchedule(version.noticeVersionId(), revision).stream()
+            : noticeQueryRepository.findSchedule(version.noticeVersionId(), revision).stream()
                 .map(DocumentProgressService::toEntry)
                 .toList();
         ApplicationFlow flow = ApplicationFlowRule.decide(version.supplyFrame(), schedule);
