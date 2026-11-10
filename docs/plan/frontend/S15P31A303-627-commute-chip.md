@@ -4,7 +4,7 @@
 
 - 티켓: https://ssafy.atlassian.net/browse/S15P31A303-627
 - 브랜치: `feat/S15P31A303-627-commute-chip`
-  - S15P31A303-508 브랜치 위에서 땄다. 장소·경로 API가 508에 있기 때문이다.
+  - S15P31A303-508 브랜치 위에서 땄다. 장소·경로 API가 508에 있기 때문이다(11/10 508 머지 뒤 develop으로 옮김).
   - 508이 develop에 머지되면 develop으로 rebase한 뒤 MR을 연다.
 - 완료 기준:
   - [ ] 장소 검색 방식을 정하고 구현한다

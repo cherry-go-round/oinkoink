@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: [S15P31A303-627](https://ssafy.atlassian.net/browse/S15P31A303-627)
-- 브랜치: `feat/S15P31A303-627-commute-chip`(S15P31A303-508 브랜치 위에서 땄다)
+- 브랜치: `feat/S15P31A303-627-commute-chip`(S15P31A303-508 브랜치 위에서 땄고, 508 머지 뒤 develop으로 옮겼다)
 - 계획서: [S15P31A303-627-commute-chip.md](../../plan/frontend/S15P31A303-627-commute-chip.md)
 - 한 줄 요약: 공고 상세·주택 상세 생활정보 칩 맨 앞에 「출퇴근」을 더했다.
   - 장소가 없으면 장소를 찾아 저장하고(처음이면 개인정보 고지), 있으면 장소 칩과 경로 카드를 보인다.
@@ -24,7 +24,7 @@
 | `frontend/.../housing/ComplexExplorer.tsx` | 좌표 있는 단지에 「출퇴근」 칩, 고르면 `CommutePanel` |
 | `frontend/src/api/mocks/index.ts` | U6·U7·U9·U10·A29 mock 경로 |
 | `frontend/src/features/auth/termContents.ts`·테스트 | 처리 위탁에 「주식회사 카카오 — 출퇴근 장소 검색(검색어만)」 |
-| 테스트 | BE `KakaoLocalClientTest`(3개), `PlaceIntegrationTest`(1개 더함), `OpenApiDocumentationTest` 경로 수 66 → 67. FE `commuteDisplay.test.ts`(7개), 약관 테스트 1줄 |
+| 테스트 | BE `KakaoLocalClientTest`(3개), `PlaceIntegrationTest`(1개 더함), `OpenApiDocumentationTest` 경로 수 +1(develop 70 → 71). FE `commuteDisplay.test.ts`(7개), 약관 테스트 1줄 |
 | 문서 | API 명세 U10 절·엔드포인트 표·변경 이력·고지 문구, `domain/README.md`, `infra/deploy/README.md`(선택 env) |
 
 ## 3. 코드
@@ -73,12 +73,15 @@
 | `frontend/`에서 `npx jest` | 51개 파일, 658개 통과 |
 | `npx tsc --noEmit`, `npx expo lint`, `npx prettier --check src` | 통과 |
 | 8081(mock, 모바일 크기)에서 경기행복주택 공고 → 주택 탭 → 단지 위치 「출퇴근」 | 장소 없음 안내 → 장소 추가(「강남」 검색, 처음 저장 고지, 「확인하고 저장」) → 「직장까지 45분 걸려요」 경로 카드(요금·구간 막대·구간 목록). 두 번째 장소는 고지 없이 「저장」, 「직장(저장됨)」 막힘, 경로 없음 문구. 「출퇴근」 칩이 종류 칩 맨 앞 |
+| 508 머지 뒤 develop(`1d0a1907`)으로 옮긴 다음 `./gradlew build`, `frontend/`에서 `npm ci`, `npx jest`, `npx tsc --noEmit`, `npx expo lint`, `npx prettier --check src` | BE 성공(테스트 1412개 통과, OpenAPI 경로 수 71). FE 52개 파일 661개 통과, 나머지 통과 |
 
 - 생략·실행 불가 항목과 이유
   - 장소 칩 길게 눌러 지우기: 브라우저 도구로 길게 누르기를 흉내 낼 수 없어 화면에서 확인하지 못했다(mock 삭제 함수는 경로 표에 있다).
   - 실 API 화면(로컬 백엔드 + 에뮬레이터/Expo Go): 웹은 서버 CORS가 없어 실 API를 부를 수 없다. 508 로컬 확인에서 A29·U6~U9는 실제로 불렀다.
   - 서버의 카카오 키(`KAKAO_CLIENT_ID`)로 로컬 검색이 되는지는 배포 뒤 확인한다.
-- 최신 기준 브랜치 반영 여부: 508 브랜치(`origin/develop` `c384e573` 위) 위에서 작업했다. 508이 머지되면 develop으로 rebase하고 검사를 다시 돌린다.
+- 최신 기준 브랜치 반영 여부: 508 머지 뒤 이 브랜치의 커밋 7개만 `origin/develop`(`1d0a1907`) 위로 옮겼다(`git rebase --onto`).
+  - `OpenApiDocumentationTest` 경로 수가 충돌했다. develop(598·599·534·508) 확인을 다 살리고 경로 수를 71로 맞췄다.
+  - 옮긴 뒤 BE·FE 검사를 다시 돌렸다(위 표 마지막 줄).
 
 ## 5. 남은 것·위험
 
