@@ -11,9 +11,11 @@ import pytest
 
 from oinkoink_ai.collect.models import ComplexInfo
 from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.floor_plan.models import FloorPlanTarget, RecruitComplex
 from oinkoink_ai.geo.client import NearbyCategory, NearbyPlace
 from oinkoink_ai.geo.houses import HouseAddress
 from oinkoink_ai.geo.locate import NEARBY_CATEGORIES, ComplexLocation, LocateStatus
+from oinkoink_ai.schema.codes import Agency
 from oinkoink_ai.store.complex_store import LocatedComplex
 from oinkoink_ai.worker import complexes
 
@@ -206,3 +208,77 @@ def test_house_complexes_without_houses_do_nothing(monkeypatch: pytest.MonkeyPat
     )
 
     assert complexes.update_house_complexes(_fake_connect, FakeGeo(), "NV-LH-1-1") == Counter()
+
+
+class FakeSHFinder:
+    def __init__(self, rows: dict[str, Any]):
+        self.rows = rows
+
+    def find_complex(self, unit):
+        found = self.rows.get(unit.name)
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+
+def test_sh_complexes_use_houseinfo_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    units = [
+        RecruitComplex("강동리엔파크 11단지", "강동구"),
+        RecruitComplex("강동리엔파크 11단지 (2)", "강동구"),
+        RecruitComplex("고덕온빛채", "강동구"),
+        RecruitComplex("서초선포레", "서초구"),
+    ]
+    rows = {
+        "강동리엔파크 11단지": {
+            "nm": "강동리엔파크 11단지",
+            "addr": "서울특별시 강동구 고덕로98길 101",
+        },
+        "강동리엔파크 11단지 (2)": {
+            "nm": "강동리엔파크  11단지",
+            "addr": "서울특별시 강동구 고덕로98길 101 ",
+        },
+        "서초선포레": ExternalServiceError("sh", "SH 오류", status_code=500, retryable=True),
+    }
+    monkeypatch.setattr(complexes, "has_notice_complexes", lambda conn, version: False)
+    monkeypatch.setattr(
+        complexes,
+        "find_floor_plan_target",
+        lambda conn, version: FloorPlanTarget(version, Agency.SH, None, recruit_complexes=units),
+    )
+    calls = []
+
+    def update(connect, geo, version, found):
+        calls.append(found)
+        return Counter({"located": len(found)})
+
+    monkeypatch.setattr(complexes, "update_notice_complexes", update)
+
+    counts = complexes.update_sh_complexes(
+        _fake_connect, FakeGeo(), FakeSHFinder(rows), "NV-SH-1-1"
+    )
+
+    assert calls == [
+        [ComplexInfo("강동리엔파크 11단지", "서울특별시 강동구 고덕로98길 101", "", "", "")]
+    ]
+    assert counts == Counter(
+        {"units": 4, "unmatched": 1, "errors": 1, "located": 1, "buildings": 1}
+    )
+
+
+def test_sh_complexes_skip_existing_and_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(complexes, "has_notice_complexes", lambda conn, version: True)
+
+    assert complexes.update_sh_complexes(
+        _fake_connect, FakeGeo(), FakeSHFinder({}), "NV-SH-1-1"
+    ) == Counter({"existing": 1})
+
+    monkeypatch.setattr(complexes, "has_notice_complexes", lambda conn, version: False)
+    monkeypatch.setattr(complexes, "find_floor_plan_target", lambda conn, version: None)
+    monkeypatch.setattr(
+        complexes, "update_notice_complexes", lambda *a: pytest.fail("부르면 안 됨")
+    )
+
+    assert (
+        complexes.update_sh_complexes(_fake_connect, FakeGeo(), FakeSHFinder({}), "NV-SH-1-1")
+        == Counter()
+    )
