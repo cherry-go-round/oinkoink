@@ -1,9 +1,11 @@
-// 서류 체크 mock(B16·B20·B22). 신청 관리 mock의 기록 id를 쓴다.
+// 서류 체크 mock(B16·B20·B21·B22). 신청 관리 mock의 기록 id를 쓴다.
 // - mock-record-1(서류제출 대상): 심사 서류. 필수 서류(세대원 수만큼·마이데이터·다시 확인·부수·원문 근거)와
 //   해당자 서류(누가 내는지 원문 조건)가 섞여 있다. 이름·조건은 실서버 평택송화 국민임대 추출을 줄인 것이다(-638)
 // - mock-application-reserve(예비): 계약 서류. 신청 구분이 없어 공통 서류만 있다
 // - 그 밖(직접 입력 등): 서류 정보 없음(10-2)
 // B16으로 저장한 상태는 앱이 켜져 있는 동안 메모리에 남아 진행률이 바뀐다.
+
+import { ApiError } from '@/api/client';
 
 import { countProgress } from './checklist';
 import type {
@@ -11,6 +13,7 @@ import type {
   ApplicationDocumentsResponse,
   DocumentCheckRequest,
   DocumentCheckState,
+  DocumentDetailResponse,
   DocumentGroup,
   DocumentProgressResponse,
   DocumentStage,
@@ -276,5 +279,117 @@ export function findMockDocumentProgress(applicationId: string): DocumentProgres
     prepared,
     total,
     deadline: set.deadline,
+  };
+}
+
+// ---- B21 서류 상세 ----
+
+type MockDetail = Partial<
+  Omit<DocumentDetailResponse, 'requirementId' | 'stage' | 'name' | 'acquireTypes'>
+>;
+
+const NOTICE_DATE_AFTER: DocumentDetailResponse['issueCriteria'] = {
+  anchor: 'NOTICE_DATE',
+  windowKind: 'AFTER',
+  days: null,
+  issuedFrom: '2026-10-02',
+  text: '2026.10.02 이후 발급분',
+  missing: false,
+};
+
+/** 서류마다 기준 종류를 하나씩 둔다(-211). 여기 없는 서류는 공고 값이 모두 비어 미기재로 보인다. */
+const MOCK_DETAILS: Record<string, MockDetail> = {
+  'DR-MOCK-FINANCE': {
+    fillRules: '동의란에 모두 체크해요\n본인과 세대원 전원이 각자 서명해요',
+    submitMethods: 'LH청약플러스 온라인 업로드',
+    formFile: {
+      fileId: 'DOC-mock-apply-form',
+      kind: 'NOTICE',
+      format: 'PDF',
+      categoryLabel: '공고문(PDF)',
+      fileName: '청년매입임대주택_공고문.pdf',
+      openAction: 'PDF_VIEWER',
+      sourceUrl: 'https://apply.lh.or.kr',
+      pageFrom: 12,
+    },
+  },
+  // 양식이 공고문 PDF 안에만 있어 파일이 없다(Figma `1721:3759`)
+  'DR-MOCK-CONSENT': {
+    fillRules:
+      '모든 동의란에 체크해요\n본인과 세대원 전원이 각자 서명해요\n부모 무주택 배점을 신청하면 부모도 서명해요',
+    disqualifyNotes: '서명이 하나라도 빠지면 서류 미비로 처리돼요.',
+  },
+  'DR-MOCK-RESIDENT': {
+    issuer: '주민센터·정부24',
+    issueCriteria: NOTICE_DATE_AFTER,
+    onlineIssue: '정부24 온라인 발급',
+    submitMethods: 'LH청약플러스 온라인 업로드',
+    issueNotes: '주민등록번호 뒷자리 포함',
+  },
+  // 신청일 기준: 날짜를 만들지 않는다(완료 기준 1)
+  'DR-MOCK-FAMILY': {
+    issuer: '주민센터·정부24',
+    issueCriteria: {
+      anchor: 'APPLY_DATE',
+      windowKind: 'WITHIN_DAYS',
+      days: 14,
+      issuedFrom: null,
+      text: '신청일 기준 14일 이내 발급분',
+      missing: false,
+    },
+    submitMethods: 'LH청약플러스 온라인 업로드',
+    issueNotes: '상세 증명서로 발급',
+  },
+  // 일반 안내(완료 기준 2)·실격 경고(완료 기준 3). Figma `1642:1766`
+  'DR-MOCK-BASIC-LIVELIHOOD': {
+    issuer: '주민센터·정부24',
+    issueCriteria: NOTICE_DATE_AFTER,
+    submitMethods: '청약플러스 온라인 업로드',
+    disqualifyNotes: '공고일보다 먼저 발급한 서류는 인정되지 않아요.',
+    generalGuides: { onlineIssue: '정부24에서 바로 발급 가능' },
+  },
+  // 공고에 기준일이 없다
+  'DR-MOCK-SINGLE-PARENT': {
+    issuer: '주민센터·정부24',
+    issueCriteria: {
+      anchor: null,
+      windowKind: null,
+      days: null,
+      issuedFrom: null,
+      text: '발급 기준일 공고 미기재 — 공급기관 확인 필요',
+      missing: true,
+    },
+  },
+};
+
+/** B21 mock. B20 mock의 서류만 답한다. */
+export function findMockDocumentDetail(
+  applicationId: string,
+  requirementId: string,
+): DocumentDetailResponse {
+  const set = MOCK_SETS[applicationId];
+  const mock = set && set.documents.find((document) => document.requirementId === requirementId);
+  if (!set || !mock) {
+    throw new ApiError(404, 'DOCUMENT_REQUIREMENT_NOT_FOUND', '서류를 찾을 수 없어요.');
+  }
+  const detail = MOCK_DETAILS[requirementId] ?? {};
+  return {
+    requirementId,
+    stage: set.stage,
+    name: mock.name,
+    acquireTypes: mock.acquireTypes,
+    myMyAvailable: mock.acquireTypes.includes('MYMY'),
+    sourceUrl: 'https://apply.lh.or.kr',
+    issuer: null,
+    issueCriteria: null,
+    onlineIssue: null,
+    fillRules: null,
+    submitMethods: null,
+    issueNotes: null,
+    leadTimeNote: null,
+    disqualifyNotes: null,
+    evidenceClauseIds: mock.evidenceClauseIds ?? [],
+    formFile: null,
+    ...detail,
   };
 }

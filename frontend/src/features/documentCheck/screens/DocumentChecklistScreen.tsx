@@ -208,6 +208,13 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
     });
   }
 
+  function openDocumentDetail(document: ApplicationDocument) {
+    router.push({
+      pathname: '/applications/[applicationId]/documents/[requirementId]',
+      params: { applicationId, requirementId: document.requirementId },
+    });
+  }
+
   function save(document: ApplicationDocument, targetKeys: string[], state: DocumentCheckState) {
     saveMutation.mutate({ document, targetKeys, state });
   }
@@ -338,6 +345,7 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
                     onCheckPress={() => handleCheckPress(document)}
                     onStatePress={() => setSheetRequirementId(document.requirementId)}
                     onEvidencePress={getEvidencePressHandler(document)}
+                    onDetailPress={() => openDocumentDetail(document)}
                   />
                 ))}
               </View>
@@ -366,6 +374,7 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
                   onCheckPress={() => handleCheckPress(document)}
                   onStatePress={() => setSheetRequirementId(document.requirementId)}
                   onEvidencePress={getEvidencePressHandler(document)}
+                  onDetailPress={() => openDocumentDetail(document)}
                 />
               ))}
             </View>
@@ -459,6 +468,8 @@ interface DocumentRowProps {
   onStatePress: () => void;
   /** 「공고문에서 보기 ›」. 근거가 없거나 공고가 없는 기록이면 null이라 링크를 두지 않는다 */
   onEvidencePress: (() => void) | null;
+  /** 서류 이름을 누르면 서류 상세(10-1)로 간다 */
+  onDetailPress: () => void;
 }
 
 /**
@@ -472,6 +483,7 @@ function DocumentRow({
   onCheckPress,
   onStatePress,
   onEvidencePress,
+  onDetailPress,
 }: DocumentRowProps) {
   const summary = summarizeDocument(document);
   const subText = getDocumentSubText(document);
@@ -494,7 +506,12 @@ function DocumentRow({
           {summary.isChecked && <Text style={styles.checkMark}>✓</Text>}
         </Pressable>
         <View style={styles.rowTexts}>
-          <Text style={[styles.rowName, isConditional && styles.conditionalName]}>
+          <Text
+            accessibilityRole="link"
+            accessibilityHint="서류 상세로 이동"
+            onPress={onDetailPress}
+            style={[styles.rowName, isConditional && styles.conditionalName]}
+          >
             {document.name}
             {copiesLabel && <Text style={styles.rowCopies}>{`  ${copiesLabel}`}</Text>}
           </Text>

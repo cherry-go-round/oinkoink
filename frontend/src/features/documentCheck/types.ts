@@ -89,3 +89,56 @@ export interface DocumentProgressResponse {
     time: string | null;
   } | null;
 }
+
+/** 발급 기준일(B21 `issueCriteria`). 화면은 `text`를 그대로 보이고 날짜를 새로 만들지 않는다. */
+export interface IssueCriteria {
+  /** NOTICE_DATE 공고일, APPLY_DATE 신청일, SUBMIT_DATE 제출일. 공고에 기준이 없으면 null */
+  anchor: 'NOTICE_DATE' | 'APPLY_DATE' | 'SUBMIT_DATE' | null;
+  windowKind: 'AFTER' | 'WITHIN_DAYS' | null;
+  days: number | null;
+  /** 공고일 기준 + AFTER일 때만 날짜가 있다 */
+  issuedFrom: string | null;
+  /** 「2026.10.02 이후 발급분」·「신청일 기준 14일 이내 발급분」 */
+  text: string;
+  /** 공고에 기준일이 없음 */
+  missing: boolean;
+}
+
+/** 서류 사전의 일반 안내로 채울 수 있는 칸. */
+export type GeneralGuideField = 'issuer' | 'onlineIssue' | 'submitMethods';
+
+/** B21 서류 발급 기준 상세. 공고에 적힌 값만 내리고 없는 값은 null이다. */
+export interface DocumentDetailResponse {
+  requirementId: string;
+  stage: DocumentStage;
+  name: string;
+  acquireTypes: string[];
+  myMyAvailable: boolean;
+  sourceUrl: string | null;
+  issuer: string | null;
+  issueCriteria: IssueCriteria | null;
+  onlineIssue: string | null;
+  /** 작성 요령. 줄바꿈으로 항목을 나눈다 */
+  fillRules: string | null;
+  submitMethods: string | null;
+  issueNotes: string | null;
+  leadTimeNote: string | null;
+  disqualifyNotes: string | null;
+  evidenceClauseIds: string[];
+  /** 서류 양식 파일(-614). 양식이 공고문 PDF 안에만 있거나 연결하지 못했으면 null */
+  formFile: {
+    fileId: string;
+    kind: string;
+    format: string;
+    categoryLabel: string;
+    fileName: string;
+    openAction: 'PDF_VIEWER' | 'DOWNLOAD';
+    sourceUrl: string | null;
+    pageFrom: number | null;
+  } | null;
+  /**
+   * B21에 없는 값. 서류 사전(일반 안내)은 명세에서 「미정(데이터 없음)」이라 mock만 채운다(11/10 결정).
+   * TODO: 서류 사전 API가 생기면 거기서 받는다.
+   */
+  generalGuides?: Partial<Record<GeneralGuideField, string>>;
+}

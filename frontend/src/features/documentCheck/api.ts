@@ -1,10 +1,11 @@
-// 서류 체크 API(B16·B20·B22). mock 모드에서는 api/mocks가 mocks.ts로 답한다.
+// 서류 체크 API(B16·B20·B21·B22). mock 모드에서는 api/mocks가 mocks.ts로 답한다.
 
 import { requestApi, requestApiWithoutData } from '@/api/client';
 
 import type {
   ApplicationDocumentsResponse,
   DocumentCheckRequest,
+  DocumentDetailResponse,
   DocumentProgressResponse,
 } from './types';
 
@@ -37,5 +38,16 @@ export function getDocumentProgress(applicationId: string): Promise<DocumentProg
   return requestApi<DocumentProgressResponse>(
     'GET',
     `${getApplicationPath(applicationId)}/document-progress`,
+  );
+}
+
+/** B21 서류 하나의 발급 기준 상세(10-1a·10-1b). */
+export function getDocumentDetail(
+  applicationId: string,
+  requirementId: string,
+): Promise<DocumentDetailResponse> {
+  return requestApi<DocumentDetailResponse>(
+    'GET',
+    `${getApplicationPath(applicationId)}/documents/${encodeURIComponent(requirementId)}`,
   );
 }

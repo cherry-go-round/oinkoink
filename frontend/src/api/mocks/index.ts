@@ -39,6 +39,7 @@ import {
 import type { ApplicationScope, StatusChangeRequest } from '@/features/application/types';
 import {
   findMockApplicationDocuments,
+  findMockDocumentDetail,
   findMockDocumentProgress,
   saveMockDocumentCheck,
 } from '@/features/documentCheck/mocks';
@@ -235,7 +236,13 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/housing-applications/:applicationId/next-tasks',
     data: ({ applicationId }: Record<string, string>) => findMockNextTasks(applicationId),
   },
-  // 서류 체크 B16·B20·B22(features/documentCheck/mocks.ts).
+  // 서류 체크 B16·B20·B21·B22(features/documentCheck/mocks.ts). 상세(B21)를 목록(B20)보다 먼저 둔다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId/documents/:requirementId',
+    data: ({ applicationId, requirementId }: Record<string, string>) =>
+      findMockDocumentDetail(applicationId, requirementId),
+  },
   {
     method: 'GET',
     pattern: '/me/housing-applications/:applicationId/documents',
