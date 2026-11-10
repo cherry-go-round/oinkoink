@@ -172,6 +172,7 @@ public interface ReportExportService {
 | `*Repository` | 저장용 Repository | `infrastructure` |
 | `*Port` | 다른 모듈이 구현하는 계약. DB를 읽기만 하는 계약은 `*QueryRepository`로 둔다 | interface는 쓰는 모듈의 `application` 루트, 구현은 다른 모듈의 기존 서비스 |
 | `*QueryService` | 조회 서비스. 한 업무의 조회와 변경 서비스를 나눌 때 조회 쪽에만 붙인다 | `application` 루트 |
+| `*Assembler` | 입력을 모두 매개변수로 받아 다른 모양(보통 응답 DTO)으로 바꾸는 static 변환. DB·다른 서비스를 부르지 않는다 | `application` 루트 |
 | `*Api` | HTTP 계약과 OpenAPI 문서를 담은 interface | `presentation/api` |
 | `*Examples` | OpenAPI 예시 문자열 상수 | `presentation/api` |
 
@@ -179,6 +180,15 @@ public interface ReportExportService {
 - `presentation`에는 `Response`로 끝나는 타입을 두지 않는다.
 - 조회 계약의 구현은 기존처럼 `Jdbc`를 앞에 붙인다: `NoticeQueryRepository`의 구현은 `JdbcNoticeQueryRepository`.
 - 조회와 변경을 나누지 않은 서비스는 `*Service`로 둔다. 조회만 하는 서비스라도 짝이 되는 변경 서비스가 없으면 `*QueryService`로 바꾸지 않는다.
+- `*Assembler`는 생성자를 막고 static 메서드만 두며 빈으로 등록하지 않는다. 같은 입력이면 같은 결과를 내므로 mock 없이 값으로 테스트한다. 조회 계약이나 다른 모듈의 서비스를 주입받아 흐름을 짜는 클래스는 `*Assembler`·`*Parts`가 아니라 `*Service`로 부른다(예: 기록에 연결된 공고를 읽는 `LinkedNoticeService`).
+- `*QueryRepository` 타입의 필드와 생성자 매개변수는 `QueryRepository`로 끝낸다. 앞말은 타입 이름에서 클래스 안에서 자명한 말(모듈 이름 등)을 빼고 줄이되, 남은 말만으로 무엇을 읽는지 알 수 있게 한다. `query`·`reader`·`cards`처럼 무엇을 읽는지 드러나지 않거나 화면 이름인 말은 쓰지 않는다.
+
+  | 타입 | 필드 | 줄인 이유 |
+  | --- | --- | --- |
+  | `ApplicationRecordQueryRepository` | `recordQueryRepository` | housingapplication 안에서 "기록"은 신청 기록이다 |
+  | `NoticeTrackQueryRepository` | `trackQueryRepository` | 신청 구분은 공고에만 있다 |
+  | `NoticeListQueryRepository` | `noticeListQueryRepository` | `list`만 남기면 무엇의 목록인지 사라진다 |
+  | `NoticeQueryRepository` | `noticeQueryRepository` | 더 줄일 말이 없다 |
 - `*Port`는 쓰는 모듈의 필요로 이름 짓고 결과 타입은 계약 안에 중첩 record로 둔다(예: `NoticeJudgmentPort.Judgment`). 구현하는 서비스는 자기 이름을 유지한다. `*Impl`과 interface로 된 `*Service`는 쓰지 않는다. 근거는 [ADR 0017](../../../backend/docs/adr/0017-notice-module-order-violations.md)이다.
 
 `presentation` 밖(`application`·`domain`·`infrastructure`)의 타입과 메서드 이름에는 화면 이름(Home 등)을 쓰지 않는다. 어느 화면이 쓰는지가 아니라 하는 일로 이름을 짓는다. 예를 들어 홈 화면에 보여 줄 공고 건수를 세는 서비스라면 이름에 홈이 아니라 공고 건수를 쓴다. 화면이 바뀌거나 다른 화면이 같은 기능을 쓰면 이름이 틀리게 되기 때문이다. Controller와 `*Api`는 화면 단위로 나눌 수 있으므로 화면 이름을 써도 된다. 이 규칙은 테스트로 검사하지 않는다.
