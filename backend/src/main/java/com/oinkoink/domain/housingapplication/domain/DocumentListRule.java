@@ -1,12 +1,14 @@
 package com.oinkoink.domain.housingapplication.domain;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
 /**
- * 서류 목록(10)의 출처별 묶음·결정·필요 이유 규칙(-187, -638).
+ * 서류 목록(10)의 출처별 묶음·결정·필요 이유·해당자 서류 대상 유형 규칙(-187, -638, -642).
  *
  * <p>출처는 추출 계약의 {@code acquire_types} 6종이다. 공고의 「주민센터·정부24 발급」과 「학교 발급」은 추출에서
  * 구분되지 않아 {@code EXTERNAL_ISSUE} 한 묶음이다. 표시 이름은 FE가 정한다.
@@ -25,6 +27,55 @@ public final class DocumentListRule {
      * 당첨 뒤({@code POST_SELECTION}, 단계로 이미 걸렀다). 나머지({@code EXTRA}·없음)는 해당자만 낸다.
      */
     private static final Set<String> REQUIRED_GROUPS = Set.of("COMMON", "ELIGIBILITY", "POST_SELECTION");
+
+    /** 대상 유형을 정하지 못한 해당자 서류의 묶음 이름. */
+    public static final String OTHER_CONDITION_GROUP = "그 밖의 경우";
+
+    /**
+     * 해당자 서류의 대상 유형과 그 유형을 알아보는 단어(-642). 추출에 대상 유형 칸이 없어 서류 이름과 원문 조건 글로 정한다.
+     * 위에서부터 먼저 맞는 유형 하나다. 순서가 곧 화면의 소제목 순서다. 단어는 개발 서버 공고 36개의 해당자 서류에서 모았다.
+     */
+    private static final List<ConditionGroup> CONDITION_GROUPS = List.of(
+        new ConditionGroup("대리 신청", List.of("대리", "위임", "인감", "본인서명")),
+        new ConditionGroup("현장 접수", List.of("현장")),
+        new ConditionGroup("마이데이터 이용", List.of("마이데이터", "행정정보 제공")),
+        new ConditionGroup("미성년 계약자", List.of("미성년")),
+        new ConditionGroup("신혼부부·신생아", List.of("신혼", "신생아", "예비신혼", "혼인", "임신", "입양", "출산", "출생", "태아")),
+        new ConditionGroup("한부모가족", List.of("한부모")),
+        new ConditionGroup("차상위계층", List.of("차상위")),
+        new ConditionGroup("수급자", List.of("수급자", "생계", "의료급여")),
+        new ConditionGroup("장애인", List.of("장애")),
+        new ConditionGroup("국가유공자 등", List.of("국가유공", "보훈", "참전", "위안부", "북한이탈", "군경")),
+        new ConditionGroup("아동복지시설 퇴소자", List.of("아동복지시설", "퇴소")),
+        new ConditionGroup("다자녀", List.of("다자녀")),
+        new ConditionGroup("고령자·부양", List.of("고령", "65세", "노부모", "부양")),
+        new ConditionGroup("청년·대학생", List.of("청년", "대학생", "재학", "휴학", "취업")),
+        new ConditionGroup("직업별 자격", List.of("예술", "산업단지", "중소기업", "제조업", "건설근로자", "병역")),
+        new ConditionGroup("소득·직장 확인", List.of("사업자등록", "재직", "근로계약", "국민연금", "소득 근거지", "직장")),
+        new ConditionGroup("외국인", List.of("외국인")),
+        new ConditionGroup("배우자 관련", List.of("배우자")),
+        new ConditionGroup("가점", List.of("가점", "배점", "청약", "통장")),
+        new ConditionGroup("감점 배제", List.of("감점", "사망")),
+        new ConditionGroup("주소 변동", List.of("세대주 변동", "주소 변동", "주소 또는 세대주")),
+        new ConditionGroup("신분증 보완", List.of("여권")));
+
+    /** 신청자 유형 코드 → 그 유형의 해당자 서류 묶음(-642). 표에 없는 유형(일반 등)은 묶음이 없다. */
+    private static final Map<String, String> APPLICANT_TYPE_GROUPS = Map.of(
+        "NEWLYWED", "신혼부부·신생아",
+        "SINGLE_PARENT", "한부모가족",
+        "ELDERLY", "고령자·부양",
+        "YOUTH", "청년·대학생",
+        "STUDENT", "청년·대학생",
+        "JOB_SEEKER", "청년·대학생");
+
+    /**
+     * 선정순위 항목 코드 → 묶음(-642). 신청 기록 화면(FE {@code applicationRecord/labels.ts})이 같은 코드로
+     * 「1순위 · 수급자」를 붙인다.
+     */
+    private static final Map<String, String> PRIORITY_ITEM_GROUPS = Map.of(
+        "WELFARE_BASIC", "수급자",
+        "WELFARE_SINGLE_PARENT", "한부모가족",
+        "WELFARE_NEAR_POVERTY", "차상위계층");
 
     private static final String MYMY = "MYMY";
 
@@ -70,5 +121,48 @@ public final class DocumentListRule {
             case REQUIRED -> "공고에서 제출하도록 한 서류예요.";
             case CONDITIONAL -> "해당하는 경우에만 내는 서류예요. 공고문에서 조건을 확인해 주세요.";
         };
+    }
+
+    /**
+     * 해당자 서류의 대상 유형 이름(-642). 서류 이름과 원문 조건 글에 유형 단어가 있으면 그 유형, 아니면 「그 밖의 경우」다.
+     *
+     * @param name 공고 원문의 서류 이름
+     * @param reasonText 원문 조건 문구({@code reason_text}). 없으면 null
+     */
+    public static String findConditionGroup(String name, @Nullable String reasonText) {
+        String text = reasonText == null ? name : name + " " + reasonText;
+        return CONDITION_GROUPS.stream()
+            .filter(group -> group.words().stream().anyMatch(text::contains))
+            .map(ConditionGroup::label)
+            .findFirst()
+            .orElse(OTHER_CONDITION_GROUP);
+    }
+
+    /**
+     * 신청 기록에 맞는 대상 유형 묶음(-642). 화면이 이 묶음을 맨 위에 펼친다. 선정순위에서 정한 유형을 먼저,
+     * 신청자 유형에서 정한 유형을 그다음에 둔다. 정하지 못한 것과 「그 밖의 경우」는 넣지 않는다.
+     *
+     * <p>선정순위는 항목 코드를 먼저 본다. 신청 기록 화면이 「1순위 · 수급자」의 「수급자」를 이 코드로 만들어서, 회원이 본
+     * 그대로 묶음을 정하려는 것이다. 코드가 표에 없으면 규칙 원문 이름의 단어로 정한다.
+     *
+     * @param applicantType 신청자 유형 코드({@code NEWLYWED} 등). 모르면 null
+     * @param priorityItemCode 고른 선정순위 규칙의 항목 코드({@code WELFARE_BASIC} 등, B9 {@code itemCode}). 없으면 null
+     * @param priorityLabel 고른 선정순위 규칙의 원문 이름(「생계·의료급여 수급자」 등). 고르지 않았으면 null
+     */
+    public static List<String> findMyConditionGroups(@Nullable String applicantType,
+        @Nullable String priorityItemCode, @Nullable String priorityLabel) {
+        List<String> groups = new ArrayList<>();
+        if (priorityItemCode != null && PRIORITY_ITEM_GROUPS.containsKey(priorityItemCode)) {
+            groups.add(PRIORITY_ITEM_GROUPS.get(priorityItemCode));
+        } else if (priorityLabel != null) {
+            groups.add(findConditionGroup(priorityLabel, null));
+        }
+        if (applicantType != null && APPLICANT_TYPE_GROUPS.containsKey(applicantType)) {
+            groups.add(APPLICANT_TYPE_GROUPS.get(applicantType));
+        }
+        return groups.stream().filter(group -> !OTHER_CONDITION_GROUP.equals(group)).distinct().toList();
+    }
+
+    private record ConditionGroup(String label, List<String> words) {
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +62,9 @@ class DocumentListIntegrationTest {
 
     @Autowired
     private NoticeFileService noticeFiles;
+
+    @Autowired
+    private JdbcClient jdbc;
 
     @Autowired
     private MockMvc mvc;
@@ -134,6 +138,36 @@ class DocumentListIntegrationTest {
         assertThat(disability.reasonText()).isEqualTo("해당하는 경우에만 내는 서류예요. 공고문에서 조건을 확인해 주세요.");
         assertThat(disability.checkQuestion()).isEqualTo("장애인으로 등록되어 있습니까?");
         assertThat(disability.disqualifyNotes()).isEqualTo("허위 제출 시 당첨 취소");
+    }
+
+    @Test
+    void conditionalDocumentsCarryTheirTargetGroup() {
+        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, null);
+
+        // 04 「청약 배점을 인정받으려는 경우」 → 가점, 05 장애인증명서 → 장애인. 필수 서류는 유형이 없다(-642)
+        assertThat(findDocument(response, "DR-M08-04").conditionGroup()).isEqualTo("가점");
+        assertThat(findDocument(response, "DR-M08-05").conditionGroup()).isEqualTo("장애인");
+        assertThat(findDocument(response, "DR-M08-01").conditionGroup()).isNull();
+    }
+
+    @Test
+    void myGroupsComeFromTheRecordedApplicantType() {
+        // 990301은 청년 신청 구분이고 선정순위를 답하지 않았다(-642)
+        assertThat(service.findDocuments(OWNER, JUDGED, null).myConditionGroups()).containsExactly("청년·대학생");
+        assertThat(service.findDocuments(OWNER, "990104", null).myConditionGroups()).isEmpty();
+    }
+
+    @Test
+    void myGroupsPreferTheApplicantTypeTheMemberChose() {
+        // 신청 구분은 청년이어도 등록 때 고른 신청자 유형(신혼부부)을 먼저 본다(-642)
+        jdbc.sql("""
+            update housing.housing_application_record set answers_json = '{"applicantType":{"answerState":"ANSWERED",
+              "value":"NEWLYWED","basis":"USER"},"supplyClass":{"answerState":"UNKNOWN"},
+              "priorityCategory":{"answerState":"UNKNOWN"}}'::jsonb
+            where housing_application_record_id = 990301
+            """).update();
+
+        assertThat(service.findDocuments(OWNER, JUDGED, null).myConditionGroups()).containsExactly("신혼부부·신생아");
     }
 
     @Test

@@ -56,7 +56,7 @@ class DocumentListControllerTest {
     void stageIsPassedToTheServiceAndTheOldFullViewParameterIsIgnored() throws Exception {
         when(service.findDocuments(7L, "10", DocumentStage.CONTRACT)).thenReturn(new DocumentListResponse("10",
             DocumentInfo.AVAILABLE, null, DocumentStage.REVIEW, DocumentStage.CONTRACT, DocumentStage.CONTRACT, true,
-            false, 0, List.of()));
+            false, List.of(), 0, List.of()));
 
         mvc.perform(get(URL).param("stage", "CONTRACT").param("includeNotRequired", "true"))
             .andExpect(status().isOk())
@@ -68,7 +68,7 @@ class DocumentListControllerTest {
     void listDefaultsToTheCurrentStage() throws Exception {
         when(service.findDocuments(7L, "10", null)).thenReturn(new DocumentListResponse("10",
             DocumentInfo.MISSING, "https://example.com", DocumentStage.APPLY, null, DocumentStage.APPLY, false,
-            false, 0, List.of()));
+            false, List.of(), 0, List.of()));
 
         mvc.perform(get(URL)).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.documentInfo").value("MISSING"));
