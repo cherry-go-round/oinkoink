@@ -1,0 +1,110 @@
+{
+  "case_id": "LNR-14",
+  "product_key": "LH|NATIONAL|국민임대",
+  "notice_version_id": "NV-282-LH03-1",
+  "judge_date": "2026-09-15",
+  "title": "같은 가구, 소득 합 6,534,744원(가산 80%에 1원 초과) → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1965-03-01",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 4034744,
+      "applicant_total_assets": 100000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": true,
+      "is_engaged": false,
+      "marriage_date": "1992-05-10",
+      "spouse_has_income": true,
+      "spouse_monthly_income": 2500000,
+      "spouse_total_assets": 50000000,
+      "spouse_car_value": 0,
+      "spouse_owns_house": false,
+      "has_co_registered_members": true,
+      "co_registered_relations": [
+        "SPOUSE",
+        "CHILD"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1966-01-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 2500000,
+          "total_assets": 50000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2024-02-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": true,
+          "adoption_date": "2024-06-01"
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "61세(1965.03.01.생) 세대주, 무주택세대구성원. 배우자·2024년 입양 자녀(2024.02.01.생)와 같은 등본 3인",
+      "pages": [
+        "공고문 p.3 4. 신청자격"
+      ]
+    },
+    {
+      "condition": "소득 4,034,744원 + 250만 = 6,534,744원 > 3인 80% 6,534,743원 → 미충족",
+      "pages": [
+        "공고문 p.5 소득 및 자산보유 기준"
+      ]
+    },
+    {
+      "condition": "출산자녀(’23.3.28. 이후, 입양 포함) 1명 → 소득 기준 비율 70%(3인)에 10%p 가산 = 80%(시행규칙 별표4 사목). 3인 80% 6,534,743원",
+      "pages": [
+        "공고문 p.5 소득 및 자산보유 기준",
+        "공고문 p.5 소득기준 가산"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}
