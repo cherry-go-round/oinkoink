@@ -18,10 +18,9 @@ import com.oinkoink.domain.preparation.domain.DocumentStage;
  * @param progress 대상이 있는지와 서류 정보가 있는지. 0건은 이 값으로 구분하고 비율은 내리지 않는다
  * @param stage 신청 상태로 정한 지금 서류 단계(B20 {@code currentStage}와 같다)
  * @param basis 단계를 정한 근거
- * @param judged 판정 기록의 서류 결정을 썼는지. false면 모든 서류가 확인 필요라 {@code total}이 커질 수 있다
  * @param trackNeeded 신청 구분을 몰라 공통 서류만 셌고, 신청 구분을 정하면 서류가 더 있는지
  * @param prepared 준비 완료·MyMy 대체인 대상 수
- * @param total 지금 단계의 필요·확인 필요 대상 수
+ * @param total 지금 단계의 필수 서류 대상 수 + 준비 전이 아닌 해당자 서류 대상 수
  * @param groups 출처별 수. B20 묶음과 같은 순서이며 대상이 없으면 빈 목록
  * @param deadline 지금 단계의 제출 마감 일정. 그 단계의 공고 일정이 없거나 공고 미연결·취소면 null
  */
@@ -30,7 +29,6 @@ public record DocumentProgressResponse(
     Progress progress,
     DocumentStage stage,
     StageBasis basis,
-    boolean judged,
     boolean trackNeeded,
     int prepared,
     int total,
@@ -40,7 +38,7 @@ public record DocumentProgressResponse(
     public enum Progress {
         /** 지금 단계에 체크 대상이 1건 이상 */
         READY,
-        /** 서류 정보는 있지만 지금 단계에 필요·확인 필요 대상이 없음 */
+        /** 서류 정보는 있지만 지금 단계에 셀 대상이 없음 */
         NO_TARGETS,
         /** 직접 입력 기록이거나 공고에 서류 정보가 없음(B20 {@code documentInfo: MISSING}) */
         DOCUMENT_INFO_MISSING

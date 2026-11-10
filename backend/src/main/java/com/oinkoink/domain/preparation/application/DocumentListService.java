@@ -2,7 +2,6 @@ package com.oinkoink.domain.preparation.application;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,11 +17,9 @@ import com.oinkoink.domain.housingapplication.application.ApplicationRecordQuery
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordDetail;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
-import com.oinkoink.domain.member.application.HouseholdMemberService;
 import com.oinkoink.domain.notice.application.NoticeFileService;
 import com.oinkoink.domain.preparation.application.DocumentCheckQueryRepository.Check;
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.FormRef;
-import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.JudgedDocument;
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.Requirement;
 import com.oinkoink.domain.preparation.application.DocumentStageFinder.LinkedNotice;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentDetailResponse;
@@ -45,44 +42,39 @@ import com.oinkoink.domain.preparation.domain.IssueCriteria.IssueGuide;
 /**
  * 신청 기록의 서류 목록(B20)과 서류 하나의 발급 기준(B21, -187). 읽기만 한다.
  *
- * <p>어떤 서류가 필요한지는 저장된 판정 기록의 서류 결정을 읽는다. 판정은 다시 하지 않는다. 단계는 신청 상태로 정하고
- * ({@link DocumentStageRule}), 판정 엔진이 매긴 단계·미리 보기 표시는 쓰지 않는다. 체크 값은 서류 체크(B16)가 저장한 값이다.
+ * <p>필수인지 해당자 서류인지는 추출의 서류 묶음으로 정하고 판정 기록은 읽지 않는다(-638). 그래서 판정을 했는지·언제 했는지와
+ * 상관없이 같은 목록이다. 단계는 신청 상태로 정한다({@link DocumentStageRule}). 체크 값은 서류 체크(B16)가 저장한 값이다.
  */
 @Service
 @Transactional(readOnly = true)
 public class DocumentListService {
     private static final Pattern APPLICATION_ID = Pattern.compile("[0-9]{1,18}");
-    private static final String HOUSEHOLD = "HOUSEHOLD";
-    private static final String UNRESOLVED_REASON = "EXPR_ERROR";
+    private static final DocumentTargetKey SELF = new DocumentTargetKey("SELF");
+    private static final DocumentTargetKey HOUSEHOLD = new DocumentTargetKey("HOUSEHOLD");
 
     private final ApplicationRecordQueryRepository applications;
     private final DocumentStageFinder stages;
     private final DocumentListQueryRepository queries;
     private final DocumentCheckQueryRepository checks;
-    private final HouseholdMemberService householdMembers;
     private final NoticeFileService noticeFiles;
 
     public DocumentListService(ApplicationRecordQueryRepository applications, DocumentStageFinder stages,
-        DocumentListQueryRepository queries, DocumentCheckQueryRepository checks,
-        HouseholdMemberService householdMembers, NoticeFileService noticeFiles) {
+        DocumentListQueryRepository queries, DocumentCheckQueryRepository checks, NoticeFileService noticeFiles) {
         this.applications = applications;
         this.stages = stages;
         this.queries = queries;
         this.checks = checks;
-        this.householdMembers = householdMembers;
         this.noticeFiles = noticeFiles;
     }
 
     /**
-     * 순서: 기록 확인 → 지금 단계 → 공고 요건 → 판정 결정·체크 값 합치기 → 출처별 묶음.
+     * 순서: 기록 확인 → 지금 단계 → 공고 요건 → 묶음으로 결정·체크 값 붙이기 → 출처별 묶음.
      *
      * @param applicationId 경로 값 그대로. 숫자가 아니면 없는 기록과 같다
      * @param stage 보여 줄 단계. 없으면 지금 단계, 미리 보기는 응답의 {@code nextStage}를 넣는다
-     * @param includeNotRequired 「공고 전체 서류 보기」. 불필요 서류와 불필요한 사람도 담는다
      * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
      */
-    public DocumentListResponse findDocuments(long memberId, String applicationId, @Nullable DocumentStage stage,
-        boolean includeNotRequired) {
+    public DocumentListResponse findDocuments(long memberId, String applicationId, @Nullable DocumentStage stage) {
         RecordDetail recorded = getRecord(memberId, applicationId);
         RecordSummary summary = recorded.summary();
         LinkedNotice notice = stages.findLinkedNotice(summary);
@@ -104,18 +96,10 @@ public class DocumentListService {
         Set<DocumentStage> stagesWithDocuments = requirements.stream()
             .map(Requirement::stage)
             .collect(Collectors.toSet());
-        Map<String, List<JudgedDocument>> judged = trackId == null ? Map.of()
-            : queries.findJudgedDocuments(memberId, notice.versionId(), notice.ruleRevision(), trackId).stream()
-                .collect(Collectors.groupingBy(JudgedDocument::requirementId));
-        DocumentTargets targets = new DocumentTargets(
-            new SavedDocumentChecks(checks.findChecks(summary.id()), notice.ruleRevision()),
-            findPersonLabels(memberId),
-            includeNotRequired);
+        SavedDocumentChecks saved = new SavedDocumentChecks(checks.findChecks(summary.id()), notice.ruleRevision());
         List<Group> groups = arrangeGroups(requirements.stream()
             .filter(requirement -> requirement.stage() == shown)
-            .map(requirement -> targets.toDocument(requirement, judged.getOrDefault(requirement.requirementId(),
-                List.of())))
-            .filter(placed -> !placed.document().targets().isEmpty())
+            .map(requirement -> toDocument(requirement, saved))
             .toList());
         return new DocumentListResponse(
             applicationId,
@@ -125,7 +109,6 @@ public class DocumentListService {
             DocumentStageRule.findNextStage(current, stagesWithDocuments),
             shown,
             shown != current,
-            !judged.isEmpty(),
             trackNeeded,
             groups.stream().mapToInt(Group::count).sum(),
             groups);
@@ -178,7 +161,39 @@ public class DocumentListService {
         DocumentStage current, @Nullable DocumentStage stage) {
         DocumentStage shown = stage == null ? current : stage;
         return new DocumentListResponse(applicationId, DocumentInfo.MISSING, sourceUrl, current, null, shown,
-            shown != current, false, false, 0, List.of());
+            shown != current, false, 0, List.of());
+    }
+
+    /**
+     * 요건 하나를 서류 한 건으로 만든다. 체크 항목은 세대원별 서류면 「세대원 수만큼」, 아니면 본인 한 항목이다.
+     *
+     * @param saved 저장한 체크 값. 다시 분석한 공고에서도 같은 서류에 붙인다
+     */
+    private static PlacedDocument toDocument(Requirement requirement, SavedDocumentChecks saved) {
+        DocumentDecision decision = DocumentListRule.decide(requirement.requirementGroup());
+        DocumentTargetKey key = requirement.perMember() ? HOUSEHOLD : SELF;
+        Check check = saved.find(requirement, key);
+        Target target = new Target(
+            key.value(),
+            requirement.perMember() ? "세대원 수만큼" : "본인",
+            check == null ? DocumentCheckState.UNPREPARED : check.state(),
+            check == null ? null : check.issuedOn(),
+            check != null && check.needsReconfirmation());
+        DocumentListQueryRepository.Guidance guidance = requirement.guidance();
+        DocumentListResponse.Document document = new DocumentListResponse.Document(
+            requirement.requirementId(),
+            requirement.stage(),
+            requirement.name(),
+            decision,
+            DocumentListRule.describeReason(guidance.reasonText(), decision),
+            decision == DocumentDecision.CONDITIONAL ? guidance.selfCheckQuestion() : null,
+            requirement.acquireTypes(),
+            requirement.myMyAvailable(),
+            requirement.copies(),
+            guidance.disqualifyNotes(),
+            requirement.evidenceClauseIds(),
+            List.of(target));
+        return new PlacedDocument(DocumentListRule.findGroup(requirement.acquireTypes()), requirement, document);
     }
 
     /** 출처 순서 → 발급 소요 기간이 긴 순(모르면 뒤) → 이름순으로 줄 세운 뒤 출처별로 묶는다. */
@@ -194,18 +209,6 @@ public class DocumentListService {
         return grouped.entrySet().stream()
             .map(entry -> new Group(entry.getKey(), entry.getValue().size(), List.copyOf(entry.getValue())))
             .toList();
-    }
-
-    /** 세대원은 세대원 카드와 같은 「부모 1」, 자녀는 등록 순서의 「자녀 1」. 키는 대상 키 값이다. */
-    private Map<String, String> findPersonLabels(long memberId) {
-        Map<String, String> labels = new HashMap<>();
-        householdMembers.findHouseholdMembers(memberId).members()
-            .forEach(card -> labels.put("PERSON:" + card.memberId(), card.label()));
-        List<Long> children = queries.findChildIds(memberId);
-        for (int i = 0; i < children.size(); i++) {
-            labels.put("PERSON:" + children.get(i), "자녀 " + (i + 1));
-        }
-        return labels;
     }
 
     private static IssueCriteriaView toView(IssueCriteria criteria) {
@@ -228,81 +231,5 @@ public class DocumentListService {
      * @param requirement 정렬에 쓰는 요건(발급 소요 기간)
      */
     private record PlacedDocument(String group, Requirement requirement, DocumentListResponse.Document document) {
-    }
-
-    /**
-     * 요건 하나를 사람별 체크 항목으로 펼친다. 판정 결정이 있으면 그 줄마다 한 항목, 없으면 확인 필요 한 항목이다.
-     *
-     * @param saved 저장한 체크 값. 다시 분석한 공고에서도 같은 서류에 붙인다
-     * @param labels 세대원·자녀의 대상 키 → 표시 이름
-     * @param includeNotRequired 불필요한 사람도 담을지
-     */
-    private record DocumentTargets(SavedDocumentChecks saved, Map<String, String> labels,
-        boolean includeNotRequired) {
-
-        PlacedDocument toDocument(Requirement requirement, List<JudgedDocument> judged) {
-            Map<String, Target> targets = new LinkedHashMap<>();
-            boolean wholeHousehold = isWholeHousehold(requirement, judged);
-            for (JudgedDocument line : judged) {
-                DocumentTargetKey key = wholeHousehold
-                    ? new DocumentTargetKey(HOUSEHOLD) : DocumentListRule.toTargetKey(line.memberId());
-                targets.putIfAbsent(key.value(), toTarget(requirement, key, line.decision(), line.reason(),
-                    line.missingFields()));
-            }
-            if (judged.isEmpty()) {
-                DocumentTargetKey key = new DocumentTargetKey(requirement.perMember() ? HOUSEHOLD : "SELF");
-                targets.put(key.value(), toTarget(requirement, key, DocumentDecision.CHECK_NEEDED,
-                    DocumentListRule.NOT_JUDGED, List.of()));
-            }
-            List<Target> shown = targets.values().stream()
-                .filter(target -> includeNotRequired || target.decision() != DocumentDecision.NOT_REQUIRED)
-                .toList();
-            DocumentDecision decision = DocumentListRule.mergeDecisions(shown.stream().map(Target::decision).toList());
-            String reason = shown.stream().map(Target::reason).filter(code -> code != null).findFirst().orElse(null);
-            DocumentListQueryRepository.Guidance guidance = requirement.guidance();
-            DocumentListResponse.Document document = new DocumentListResponse.Document(
-                requirement.requirementId(),
-                requirement.stage(),
-                requirement.name(),
-                decision,
-                DocumentListRule.describeReason(guidance.reasonText(), decision, reason),
-                decision == DocumentDecision.CHECK_NEEDED ? guidance.selfCheckQuestion() : null,
-                requirement.acquireTypes(),
-                requirement.myMyAvailable(),
-                requirement.copies(),
-                guidance.disqualifyNotes(),
-                requirement.evidenceClauseIds(),
-                shown);
-            return new PlacedDocument(DocumentListRule.findGroup(requirement.acquireTypes()), requirement, document);
-        }
-
-        /** 사람마다 펼치는 서류인데 세대범위를 판정하지 못해 엔진이 사람 없이 한 줄만 냈으면 「세대원 수만큼」이다. */
-        private static boolean isWholeHousehold(Requirement requirement, List<JudgedDocument> judged) {
-            return requirement.perMember() && judged.size() == 1 && judged.get(0).memberId() == null
-                && UNRESOLVED_REASON.equals(judged.get(0).reason());
-        }
-
-        private Target toTarget(Requirement requirement, DocumentTargetKey key, DocumentDecision decision,
-            @Nullable String reason, List<String> missingFields) {
-            Check check = saved.find(requirement, key);
-            return new Target(
-                key.value(),
-                findLabel(key),
-                decision,
-                reason,
-                missingFields,
-                check == null ? DocumentCheckState.UNPREPARED : check.state(),
-                check == null ? null : check.issuedOn(),
-                check != null && check.needsReconfirmation());
-        }
-
-        private String findLabel(DocumentTargetKey key) {
-            return switch (key.value()) {
-                case "SELF" -> "본인";
-                case "SPOUSE" -> "배우자";
-                case HOUSEHOLD -> "세대원 수만큼";
-                default -> labels.getOrDefault(key.value(), "세대원");
-            };
-        }
     }
 }

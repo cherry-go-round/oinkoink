@@ -38,7 +38,7 @@ import com.oinkoink.domain.preparation.domain.DocumentStage;
 import com.oinkoink.domain.preparation.domain.DocumentTargetKey;
 import com.oinkoink.support.TestcontainersConfiguration;
 
-/** 공고 요건·판정 기록 JSON·체크 저장 행을 실제로 읽어 목록을 만드는지 검사한다. */
+/** 공고 요건·체크 저장 행을 실제로 읽어 목록을 만들고, 판정 기록은 목록에 영향을 주지 않는지 검사한다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -71,108 +71,99 @@ class DocumentListIntegrationTest {
     }
 
     @Test
-    void currentStageListsOnlyNeededDocumentsGroupedBySource() {
-        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, null, false);
+    void currentStageListsRequiredAndConditionalDocumentsGroupedBySource() {
+        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, null);
 
         assertThat(response.documentInfo()).isEqualTo(DocumentInfo.AVAILABLE);
         assertThat(response.currentStage()).isEqualTo(DocumentStage.REVIEW);
         assertThat(response.nextStage()).isEqualTo(DocumentStage.CONTRACT);
         assertThat(response.preview()).isFalse();
-        assertThat(response.judged()).isTrue();
         assertThat(response.groups()).extracting(Group::acquireType, Group::count)
-            .containsExactly(tuple("POST_FORM", 1), tuple("EXTERNAL_ISSUE", 2), tuple("MYMY", 1));
-        // 판정상 불필요(04)·다른 신청 구분(06)·다른 단계(07)는 빠진다. 누락·과잉 없이 필요·확인 필요 4건
-        assertThat(documents(response)).extracting(Document::requirementId)
-            .containsExactly("DR-M08-03", "DR-M08-02", "DR-M08-01", "DR-M08-05");
-        assertThat(response.totalCount()).isEqualTo(4);
-    }
-
-    @Test
-    void householdDocumentHasOneItemPerPerson() {
-        Document abstractCopy = findDocument(service.findDocuments(OWNER, JUDGED, null, false), "DR-M08-01");
-
-        assertThat(abstractCopy.decision()).isEqualTo(DocumentDecision.REQUIRED);
-        assertThat(abstractCopy.myMyAvailable()).isTrue();
-        assertThat(abstractCopy.targets()).extracting(Target::targetKey, Target::label, Target::decision)
+            .containsExactly(tuple("POST_FORM", 1), tuple("EXTERNAL_ISSUE", 3), tuple("MYMY", 1));
+        // 다른 신청 구분(06)·다른 단계(07)만 빠진다. 해당자 서류(04·05)도 담는다
+        assertThat(documents(response)).extracting(Document::requirementId, Document::decision)
             .containsExactly(
-                tuple("SELF", "본인", DocumentDecision.REQUIRED),
-                tuple("PERSON:990801", "부모 1", DocumentDecision.REQUIRED),
-                tuple("PERSON:990802", "부모 2", DocumentDecision.CHECK_NEEDED));
-        assertThat(abstractCopy.targets().get(2).missingFields()).containsExactly("is_resident_together");
+                tuple("DR-M08-03", DocumentDecision.REQUIRED),
+                tuple("DR-M08-02", DocumentDecision.REQUIRED),
+                tuple("DR-M08-01", DocumentDecision.REQUIRED),
+                tuple("DR-M08-04", DocumentDecision.CONDITIONAL),
+                tuple("DR-M08-05", DocumentDecision.CONDITIONAL));
+        assertThat(response.totalCount()).isEqualTo(5);
     }
 
     @Test
-    void spouseAndUnlistedPeopleBecomeTheirOwnItems() {
-        Document family = findDocument(service.findDocuments(OWNER, JUDGED, null, false), "DR-M08-02");
+    void householdDocumentIsOneItemForTheWholeHousehold() {
+        Document abstractCopy = findDocument(service.findDocuments(OWNER, JUDGED, null), "DR-M08-01");
 
-        assertThat(family.targets()).extracting(Target::targetKey, Target::label)
-            .containsExactly(tuple("SELF", "본인"), tuple("SPOUSE", "배우자"), tuple("HOUSEHOLD", "세대원 수만큼"));
+        assertThat(abstractCopy.myMyAvailable()).isTrue();
+        assertThat(abstractCopy.targets()).extracting(Target::targetKey, Target::label)
+            .containsExactly(tuple("HOUSEHOLD", "세대원 수만큼"));
+    }
+
+    @Test
+    void judgmentRecordDoesNotChangeTheList() {
+        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, null);
+
+        // 가장 최근 판정은 04를 불필요, 02를 본인·배우자·세대원으로 봤지만 목록은 서류 묶음대로다
+        Document rankCertificate = findDocument(response, "DR-M08-04");
+        assertThat(rankCertificate.decision()).isEqualTo(DocumentDecision.CONDITIONAL);
+        assertThat(rankCertificate.reasonText()).isEqualTo("청약 배점을 인정받으려는 경우");
+        assertThat(findDocument(response, "DR-M08-02").targets()).extracting(Target::targetKey, Target::label)
+            .containsExactly(tuple("SELF", "본인"));
     }
 
     @Test
     void reasonQuestionAndWarningComeFromTheNotice() {
-        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, null, false);
+        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, null);
         Document consent = findDocument(response, "DR-M08-03");
+        Document family = findDocument(response, "DR-M08-02");
         Document disability = findDocument(response, "DR-M08-05");
 
         assertThat(consent.reasonText()).isEqualTo("모든 신청자가 제출");
-        assertThat(disability.decision()).isEqualTo(DocumentDecision.CHECK_NEEDED);
+        assertThat(family.reasonText()).isEqualTo("공고에서 제출하도록 한 서류예요.");
+        assertThat(family.checkQuestion()).isNull();
+        assertThat(disability.reasonText()).isEqualTo("해당하는 경우에만 내는 서류예요. 공고문에서 조건을 확인해 주세요.");
         assertThat(disability.checkQuestion()).isEqualTo("장애인으로 등록되어 있습니까?");
         assertThat(disability.disqualifyNotes()).isEqualTo("허위 제출 시 당첨 취소");
     }
 
     @Test
-    void fullViewAddsNotRequiredDocumentsAndPeople() {
-        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, null, true);
-
-        assertThat(documents(response)).extracting(Document::requirementId)
-            .contains("DR-M08-04").doesNotContain("DR-M08-06");
-        assertThat(findDocument(response, "DR-M08-04").decision()).isEqualTo(DocumentDecision.NOT_REQUIRED);
-        assertThat(findDocument(response, "DR-M08-01").targets()).extracting(Target::label)
-            .containsExactly("본인", "부모 1", "부모 2", "자녀 1");
-    }
-
-    @Test
     void nextStageIsAPreview() {
-        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, DocumentStage.CONTRACT, false);
+        DocumentListResponse response = service.findDocuments(OWNER, JUDGED, DocumentStage.CONTRACT);
 
         assertThat(response.preview()).isTrue();
         assertThat(response.stage()).isEqualTo(DocumentStage.CONTRACT);
-        assertThat(documents(response)).extracting(Document::requirementId).containsExactly("DR-M08-07");
+        assertThat(documents(response)).extracting(Document::requirementId, Document::decision)
+            .containsExactly(tuple("DR-M08-07", DocumentDecision.REQUIRED));
     }
 
     @Test
     void savedCheckIsReadBack() {
         checks.saveCheck(OWNER, JUDGED, new DocumentCheckServiceRequest("DR-M08-01", DocumentStage.REVIEW,
-            new DocumentTargetKey("PERSON:990801"), DocumentCheckState.PREPARED, LocalDate.of(2026, 10, 5)));
+            new DocumentTargetKey("HOUSEHOLD"), DocumentCheckState.PREPARED, LocalDate.of(2026, 10, 5)));
 
-        Document abstractCopy = findDocument(service.findDocuments(OWNER, JUDGED, null, false), "DR-M08-01");
+        Document abstractCopy = findDocument(service.findDocuments(OWNER, JUDGED, null), "DR-M08-01");
 
         assertThat(abstractCopy.targets()).extracting(Target::targetKey, Target::state, Target::issuedOn)
-            .containsExactly(
-                tuple("SELF", DocumentCheckState.UNPREPARED, null),
-                tuple("PERSON:990801", DocumentCheckState.PREPARED, LocalDate.of(2026, 10, 5)),
-                tuple("PERSON:990802", DocumentCheckState.UNPREPARED, null));
+            .containsExactly(tuple("HOUSEHOLD", DocumentCheckState.PREPARED, LocalDate.of(2026, 10, 5)));
     }
 
     @Test
-    void withoutJudgmentEveryDocumentNeedsChecking() {
-        DocumentListResponse response = service.findDocuments(OWNER, NOT_JUDGED, null, false);
+    void withoutJudgmentCommonAndEligibilityDocumentsAreRequired() {
+        DocumentListResponse response = service.findDocuments(OWNER, NOT_JUDGED, null);
 
-        assertThat(response.judged()).isFalse();
         assertThat(response.currentStage()).isEqualTo(DocumentStage.APPLY);
         assertThat(response.totalCount()).isEqualTo(5);
         assertThat(documents(response)).allSatisfy(document -> {
-            assertThat(document.decision()).isEqualTo(DocumentDecision.CHECK_NEEDED);
-            assertThat(document.targets()).extracting(Target::targetKey, Target::reason)
-                .containsExactly(tuple("SELF", "NOT_JUDGED"));
+            assertThat(document.decision()).isEqualTo(DocumentDecision.REQUIRED);
+            assertThat(document.targets()).extracting(Target::targetKey).containsExactly("SELF");
         });
     }
 
     @Test
     void recordWithoutDocumentInformationPointsToTheSource() {
-        DocumentListResponse manual = service.findDocuments(OWNER, "990104", null, false);
-        DocumentListResponse noRequirements = service.findDocuments(OWNER, "990102", null, false);
+        DocumentListResponse manual = service.findDocuments(OWNER, "990104", null);
+        DocumentListResponse noRequirements = service.findDocuments(OWNER, "990102", null);
 
         assertThat(manual.documentInfo()).isEqualTo(DocumentInfo.MISSING);
         assertThat(manual.sourceUrl()).isEqualTo("https://example.com/notice");
@@ -183,7 +174,7 @@ class DocumentListIntegrationTest {
 
     @Test
     void recordWithoutTrackShowsCommonDocumentsAndAsksForTheTrack() {
-        DocumentListResponse response = service.findDocuments(OWNER, "990103", null, false);
+        DocumentListResponse response = service.findDocuments(OWNER, "990103", null);
 
         assertThat(response.documentInfo()).isEqualTo(DocumentInfo.AVAILABLE);
         assertThat(response.trackNeeded()).isTrue();
@@ -192,7 +183,7 @@ class DocumentListIntegrationTest {
 
     @Test
     void otherMembersRecordIsNotFound() {
-        assertThatThrownBy(() -> service.findDocuments(OTHER_MEMBER, JUDGED, null, false))
+        assertThatThrownBy(() -> service.findDocuments(OTHER_MEMBER, JUDGED, null))
             .isInstanceOf(ApplicationNotFoundException.class);
         assertThatThrownBy(() -> service.getDocument(OTHER_MEMBER, JUDGED, "DR-M08-01"))
             .isInstanceOf(ApplicationNotFoundException.class);

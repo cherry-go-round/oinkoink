@@ -23,8 +23,8 @@ public class DocumentListController implements DocumentListApi {
 
     @Override
     public ApiResponse<DocumentListResponse> findDocuments(Long memberId, String applicationId,
-        @Nullable DocumentStage stage, boolean includeNotRequired) {
-        return ApiResponse.success(service.findDocuments(memberId, applicationId, stage, includeNotRequired));
+        @Nullable DocumentStage stage) {
+        return ApiResponse.success(service.findDocuments(memberId, applicationId, stage));
     }
 
     @Override
