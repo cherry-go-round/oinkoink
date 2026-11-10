@@ -21,7 +21,10 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 MAX_ROWS = 20_000
 _HEADER_SCAN_ROWS = 30
-ADDRESS_HEADERS = frozenset({"주소", "소재지주소", "소재지", "주택소재지"})
+# 「도로명주소」「지번주소」는 SH 주택목록 PDF(514 310650·310653)
+ADDRESS_HEADERS = frozenset(
+    {"주소", "소재지주소", "소재지", "주택소재지", "도로명주소", "지번주소"}
+)
 HO_HEADERS = frozenset({"호", "호수"})
 AREA_HEADERS = frozenset({"전용면적"})
 _HEADER_NOISE = re.compile(r"\([^)]*\)|\s")
@@ -67,20 +70,45 @@ def read_sheet_rows(content: bytes) -> list[SheetRow]:
 
 
 def _read_sheet(worksheet: Worksheet, sheet_index: int) -> list[SheetRow]:
-    grid = _build_grid(worksheet)
+    return [
+        SheetRow(sheet_index, worksheet.title, offset, cells)
+        for offset, cells in read_grid_rows(_build_grid(worksheet))
+    ]
+
+
+def read_grid_rows(grid: list[list[str]]) -> list[tuple[int, tuple[tuple[str, str], ...]]]:
+    """칸 글자 격자 → (격자 행 번호(1부터), (머리글, 값)) 데이터 행. 머리글이 없으면 빈 목록.
+
+    주택목록 PDF 표(514)도 같은 규칙으로 읽는다.
+    """
+    found = find_grid_header(grid)
+    if found is None:
+        return []
+    headers, data_at = found
+    return read_data_rows(headers, grid, data_at)
+
+
+def find_grid_header(grid: list[list[str]]) -> tuple[list[str], int] | None:
+    """(이은 머리글, 첫 데이터 행 위치). 주소 칸과 호·전용면적 칸이 함께 있는 행이 없으면 None."""
     header_at = _find_header_row(grid)
     if header_at is None:
-        return []
+        return None
     address_columns = [
         col for col, text in enumerate(grid[header_at]) if normalize_header(text) in ADDRESS_HEADERS
     ]
     data_at = _find_first_data_row(grid, header_at, address_columns)
-    headers = _join_headers(grid[header_at:data_at])
+    return _join_headers(grid[header_at:data_at]), data_at
+
+
+def read_data_rows(
+    headers: list[str], grid: list[list[str]], start: int
+) -> list[tuple[int, tuple[tuple[str, str], ...]]]:
+    """`start`부터의 격자 행을 머리글과 짝짓는다. 값 있는 칸이 없는 행은 뺀다."""
     rows = []
-    for offset, values in enumerate(grid[data_at:], data_at + 1):
+    for offset, values in enumerate(grid[start:], start + 1):
         cells = _pair_cells(headers, values)
         if cells:
-            rows.append(SheetRow(sheet_index, worksheet.title, offset, cells))
+            rows.append((offset, cells))
     return rows
 
 

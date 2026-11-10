@@ -852,3 +852,89 @@ def test_receipt_title_without_dates_stays_skipped(make_clause, make_document) -
     bundle = build_bundles(make_document(clauses))[0]
 
     assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.GUIDE, "안내 묶음")
+
+
+def test_rendering_shortens_long_cell_repeated_from_row_above() -> None:
+    """514: 위 행에서 내려온 40자 이상 칸은 묶음 글에서 「(위 행과 같음)」. 조항 원문은 그대로다."""
+    from oinkoink_ai.extract import SourceDocument
+    from oinkoink_ai.parse.document import build_clauses
+    from oinkoink_ai.schema.codes import DocumentKind
+
+    long = "공고일 현재 무주택세대구성원으로서 해당 세대의 월평균소득이 기준 이하인 사람"
+    html = (
+        "<table><thead><tr><th>자격</th><th>순위</th></tr></thead><tbody>"
+        f"<tr><td rowspan='2'>{long}</td><td>1순위</td></tr><tr><td>2순위</td></tr>"
+        "</tbody></table>"
+    )
+    box = [{"x": 0.1, "y": 0.1}, {"x": 0.9, "y": 0.1}, {"x": 0.9, "y": 0.9}, {"x": 0.1, "y": 0.9}]
+    elements = [
+        {
+            "id": 0,
+            "page": 1,
+            "category": "heading1",
+            "content": {"text": "■ 입주자 선정기준"},
+            "coordinates": box,
+        },
+        {
+            "id": 1,
+            "page": 1,
+            "category": "table",
+            "content": {"text": "", "html": html},
+            "coordinates": box,
+        },
+    ]
+    clauses, extras = build_clauses({"elements": elements}, "DOC-aaaaaaaa", "a" * 64)
+    bundles = build_bundles(SourceDocument(DocumentKind.NOTICE, clauses, extras))
+    rows = [c for c in clauses if c.parent_clause_id]
+    text = next(b.text for b in bundles if rows[0].clause_id in b.evidence_ids)
+
+    assert f"자격: {long} | 순위: 1순위" in text
+    assert "자격: (위 행과 같음) | 순위: 2순위" in text
+    assert rows[1].text == f"자격: {long} | 순위: 2순위"
+
+
+def test_collected_bundle_skips_house_list(make_clause, make_document) -> None:
+    """514 SH 299476: 주택목록 행의 「전세형상호전환상한선」이 전환 기준 묶음에 들어가 공고문 조항을
+    상한에서 밀어내지 않게, 주택목록 문서는 묶음에서 보지 않는다."""
+    from oinkoink_ai.schema.codes import DocumentKind
+
+    notice = make_document(
+        [
+            make_clause(
+                "C-aaaaaaaa-0001", "월임대료를 보증금으로 상호전환할 수 있습니다.", ["임대조건"]
+            )
+        ]
+    )
+    houses = make_document(
+        [make_clause("C-bbbbbbbb-h00001", "전세형상호전환상한선 임대보증금: 1억", [])],
+        DocumentKind.HOUSE_LIST,
+    )
+
+    conversion = next(b for b in build_bundles(notice, [houses]) if b.bundle_id == "CONVERSION")
+
+    assert conversion.clause_ids == ["C-aaaaaaaa-0001"]
+
+
+def test_collected_bundle_fills_cap_with_text_before_tables(make_clause, make_document) -> None:
+    """514 LH 963: 상한은 글 조항으로 먼저 채운다. 큰 표가 전환 이율 문장을 밀어내지 않는다.
+    넣은 조항은 문서 순서다."""
+    from oinkoink_ai.extract.bundles import CONVERSION_MAX_CHARS
+    from oinkoink_ai.parse.document import ClauseExtra
+
+    head = "보증금 전환 기준 표"
+    # 표는 상한 안에 들지만, 넣으면 뒤 이율 문장이 들어갈 자리가 없다
+    rows = "보증금 전환 시 금액 " + "가" * (CONVERSION_MAX_CHARS - len(head) - 20)
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", head, ["임대조건"]),
+        make_clause("C-aaaaaaaa-0002", rows, ["임대조건"]),
+        make_clause("C-aaaaaaaa-0003", "전환 이율은 6%를 적용합니다.", ["임대조건"]),
+    ]
+    extras = {"C-aaaaaaaa-0002": ClauseExtra(category="table")}
+
+    bundle = next(
+        b
+        for b in build_bundles(make_document(clauses, extras=extras))
+        if b.bundle_id == "CONVERSION"
+    )
+
+    assert bundle.clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0003"]

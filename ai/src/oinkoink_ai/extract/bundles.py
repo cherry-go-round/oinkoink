@@ -354,7 +354,10 @@ def build_bundles(
     """공고문을 묶음으로 나누고 참조를 붙인다. related는 같은 공고 버전의 Q&A·별표 문서다.
 
     물색형(`supply_frame`)만 금액 기준 묶음을 더한다(395). 다른 공고는 호출이 늘지 않는다.
+    주택목록은 보지 않는다. 주택은 코드로 읽고(`extract.houses`), 모으기 묶음에 들어가면 행마다 같은
+    문형(「전세형상호전환상한선」)이 걸려 공고문 조항을 상한에서 밀어낸다(514 SH 299476).
     """
+    related = [s for s in related if s.document_kind != DocumentKind.HOUSE_LIST]
     index = _Index([notice, *related])
     units = _merge_short_units(_list_units(index.list_blocks(notice.document_kind)))
     titles = _index_titles(index, notice.document_kind)
@@ -613,9 +616,10 @@ def _build_collected_bundle(
     """문형이 있는 조항을 공고문·첨부에서 모은다. 공고문을 먼저 봐 상한에 밀리지 않는다.
 
     `skip_forms`면 동의서·서식 절과 서류 목록 절은 보지 않는다. 없으면 None(부르지 않는다).
+    상한은 글 조항으로 먼저 채우고 표는 남은 만큼만 넣는다. 큰 표가 규칙 문장을 밀어내지 않게
+    한다(514 LH 963: 임대 표가 들어오며 전환 이율 조항이 빠졌다). 넣은 조항은 문서 순서로 둔다.
     """
-    picked: list[str] = []
-    total = 0
+    found: list[tuple[bool, int, str, int]] = []  # (표인지, 순서, 조항 id, 글자 수)
     for groups in index.blocks.values():
         for group in groups:
             for clause in group:
@@ -626,24 +630,29 @@ def _build_collected_bundle(
                     continue
                 ids = index.list_descendant_ids(clause.clause_id)
                 text = "\n".join(index.clauses[i].text for i in ids)
-                if not pattern.search(text):
-                    continue
-                if total + len(text) > max_chars:
-                    logger.warning("%s 묶음이 상한을 넘어 %s를 넣지 않음", title, clause.clause_id)
-                    continue
-                picked.append(clause.clause_id)
-                total += len(text)
-    if not picked:
+                if pattern.search(text):
+                    is_table = index.extras[clause.clause_id].category == "table"
+                    found.append((is_table, len(found), clause.clause_id, len(text)))
+    picked: list[tuple[int, str]] = []
+    total = 0
+    for _, order, clause_id, size in sorted(found):
+        if total + size > max_chars:
+            logger.warning("%s 묶음이 상한을 넘어 %s를 넣지 않음", title, clause_id)
+            continue
+        picked.append((order, clause_id))
+        total += size
+    clause_ids = [clause_id for _, clause_id in sorted(picked)]
+    if not clause_ids:
         return None
-    pages = {index.clauses[i].page_index for i in picked}
+    pages = {index.clauses[i].page_index for i in clause_ids}
     return Bundle(
         bundle_id=bundle_id,
         clause_kind=ClauseKind.DATA,
         kind_basis=bundle_id,
         section_path=[title],
         page_indexes=sorted(p for p in pages if p is not None),
-        clause_ids=picked,
-        evidence_ids=frozenset(i for cid in picked for i in index.list_descendant_ids(cid)),
+        clause_ids=clause_ids,
+        evidence_ids=frozenset(i for cid in clause_ids for i in index.list_descendant_ids(cid)),
     )
 
 
@@ -1322,8 +1331,12 @@ def _render_clause(clause_id: str, index: _Index, *, indent: str) -> list[str]:
     children = index.children.get(clause_id, [])
     rows = [i for i in children if index.clauses[i].locator_kind == LocatorKind.PDF_TABLE_ROW]
     if rows:
+        # 같은 쪽 표의 바로 위 행이 함께 나오므로, 위 행과 같은 긴 칸은 줄인 글로 쓴다(514)
         lines = [f"{indent}[{clause_id} · {page} · 표]"]
-        lines += [f"{indent}  [{r}] {index.clauses[r].text}" for r in rows]
+        lines += [
+            f"{indent}  [{r}] {(n and index.extras[r].short_text) or index.clauses[r].text}"
+            for n, r in enumerate(rows)
+        ]
         return lines
     lines = [f"{indent}[{clause_id} · {page}] {clause.text.strip()}"]
     lines += [f"{indent}  [{i}] {index.clauses[i].text}" for i in children]
