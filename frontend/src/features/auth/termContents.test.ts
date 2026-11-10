@@ -59,5 +59,7 @@ describe('약관 본문', () => {
     expect(text).toContain('출퇴근 장소(선택)');
     expect(text).toContain('티맵모빌리티 주식회사');
     expect(text).toContain('좌표만 보내고');
+    expect(text).toContain('단지에서 저장한 장소까지 대중교통 시간 안내');
+    expect(getTermText(TERM_CONTENTS.service)).not.toContain('대중교통 시간 안내');
   });
 });
