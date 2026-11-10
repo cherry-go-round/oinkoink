@@ -64,6 +64,19 @@ curl http://localhost:8000/health
 
 CI는 `uv sync --frozen`으로 설치한다. `uv.lock`이 `pyproject.toml`과 어긋나면 CI가 실패하므로, 의존성을 바꾸면 `uv lock`을 다시 실행한다.
 
+## 운영 점검 — 배치 뒤 새 공고 품질 지표
+
+일일 배치가 끝나면 서버에서 그 배치가 저장한 공고의 품질 지표를 본다(S15P31A303-544). DB는 읽기 전용으로 열고 S3 처리 기록(`runs/{공고 버전}/{차수}/report.json`)만 읽는다. 크레딧은 들지 않는다.
+
+```bash
+sudo docker exec oinkoink-ai-worker python -m oinkoink_ai.evaluation.notice_quality --batch-job <batch_job_id>
+```
+
+- `--batch-job`을 빼면 공개 차수 전체를 싣는다. `--json`은 JSON, `--out <파일>`은 파일로 쓴다.
+- 배치 id는 `housing.batch_job`의 최신 행(`slot_key = DAILY:<날짜>`)이다.
+- 기준선은 늘 공개 차수 전체의 중앙값이다. 「사람이 볼 공고」에 오른 공고만 원문과 대조한다.
+- 지표와 표시 기준은 `evaluation/notice_quality.py` 맨 위 상수와 [결과 문서](../docs/result/ai/S15P31A303-544-new-notice-quality.md)에 있다.
+
 ## Docker 이미지
 
 저장소 루트에서 실행한다. Docker Desktop이 켜져 있어야 한다.
