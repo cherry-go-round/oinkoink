@@ -41,6 +41,13 @@
 - `relocate-evidence NV… [--apply]`: 523 전에 원본 HWP·HWPX로 파싱한 근거 조항(Q&A)을 보기용 PDF
   위치로 옮긴 다음 차수를 만든다(615). 기본은 Upstage만 부르고 맞추기 결과를 로그에 남긴다.
   `--apply`면 새 차수를 저장·공개하고 `runs/{공고 버전}/{차수}/report.json`에 보고를 둔다.
+- `reextract-plan [--shape …] [--ids NV…] [--out FILE]`: 공개 차수에서 문제 모양
+  (`validate/shapes.py`)에 맞는 묶음, 처리 기록 유무, 예상 크레딧을 낸다(500). DB·S3를 읽기만 한다.
+- `reextract --plan FILE [--apply]`: 계획한 묶음만 GMS로 다시 부르고 나머지는 공개 차수의 처리
+  기록을 재생한다(500). `--apply`가 없으면 GMS 없이 재생만 해 공개 차수와 같은지 본다(0크레딧).
+  `--apply`면 새 차수를 저장·공개하고 처리 기록·보고를 `runs/{공고 버전}/{새 차수}/`에 둔다.
+- `reextract-backfill NV --records DIR [--apply]`: 손으로 적재한 공개 차수에 로컬 처리 기록을
+  채운다. 재생 결과가 공개 차수와 같을 때만 올린다(500).
 """
 
 from __future__ import annotations
@@ -136,6 +143,11 @@ from oinkoink_ai.worker.pipeline import (
     build_upstage_parse,
     fill_notice_batches,
     run_notice,
+)
+from oinkoink_ai.worker.reextract_commands import (
+    run_reextract,
+    run_reextract_backfill,
+    run_reextract_plan,
 )
 from oinkoink_ai.worker.relocate_evidence import relocate_evidence
 
@@ -731,6 +743,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     relocate.add_argument("notice_version_ids", nargs="+", help="공고 버전 id(예: NV-M08-1)")
     relocate.add_argument("--apply", action="store_true", help="새 차수를 저장·공개한다")
+    plan = commands.add_parser("reextract-plan", help="문제 모양에 맞는 묶음과 예상 크레딧(500)")
+    plan.add_argument("--shape", default="", help="모양 이름(쉼표). 없으면 모두")
+    plan.add_argument("--ids", default="", help="이 공고 버전 id(쉼표)만. 없으면 공개 차수 전체")
+    plan.add_argument("--out", type=Path, help="계획 JSON 파일. 없으면 표준 출력")
+    rerun = commands.add_parser("reextract", help="계획한 묶음만 GMS로 다시 부르기(500)")
+    rerun.add_argument(
+        "--plan", type=Path, required=True, help="reextract-plan JSON. -면 표준 입력"
+    )
+    rerun.add_argument("--apply", action="store_true", help="GMS를 부르고 새 차수를 저장·공개한다")
+    rerun.add_argument("--credit-limit", type=int, default=20000, help="공고당 크레딧 상한")
+    backfill = commands.add_parser("reextract-backfill", help="로컬 처리 기록을 공개 차수에 채우기")
+    backfill.add_argument("notice_version_id")
+    backfill.add_argument("--records", type=Path, required=True, help="처리 기록 폴더(llm/)")
+    backfill.add_argument("--apply", action="store_true", help="같으면 S3에 올린다")
     args = parser.parse_args(argv)
     if args.command == "run-local" and args.live and args.replay is None:
         parser.error("--live는 --replay와 함께 쓴다")
@@ -778,6 +804,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "relocate-evidence":
         return run_relocate_evidence(
             settings, open_connection, args.notice_version_ids, apply=args.apply
+        )
+    if args.command == "reextract-plan":
+        return run_reextract_plan(
+            settings,
+            open_connection,
+            shapes=[s.strip() for s in args.shape.split(",") if s.strip()] or None,
+            ids=[i.strip() for i in args.ids.split(",") if i.strip()],
+            out=args.out,
+        )
+    if args.command == "reextract":
+        text = sys.stdin.read() if str(args.plan) == "-" else args.plan.read_text(encoding="utf-8")
+        return run_reextract(
+            settings,
+            open_connection,
+            json.loads(text),
+            apply=args.apply,
+            credit_limit=args.credit_limit,
+        )
+    if args.command == "reextract-backfill":
+        return run_reextract_backfill(
+            settings, open_connection, args.notice_version_id, args.records, apply=args.apply
         )
     if args.command == "run-local":
         if args.provider:

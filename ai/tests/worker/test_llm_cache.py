@@ -196,3 +196,26 @@ def test_live_bundle_calls_fallback_only(tmp_path) -> None:
     live = llm.messages.parse(**_request(content="## SELECTION 선정에 관한 조항\n본문"))
 
     assert gms.calls == 1 and live._request_id == "req_gms"  # 지정한 묶음만 실제 호출
+
+
+def test_missing_record_is_empty_or_live_and_listed() -> None:
+    """-500: 그 차수 뒤에 코드가 새로 만든 묶음(497 LEASE 등)은 기록이 없다. 점검은 빈 출력,
+    실행은 GMS로 부르고 어느 쪽이든 `missing`에 남긴다. S3 기록은 묶음 id로 그때그때 읽는다."""
+    record = {"attempts": [{"stop_reason": "end_turn", "request_id": "req_1", "output": None}]}
+    record["attempts"][0]["output"] = EMPTY.model_dump(mode="json")
+    loaded: list[str] = []
+
+    def load(bundle_id: str):
+        loaded.append(bundle_id)
+        return record if bundle_id == "B08-2" else None
+
+    empty = RecordedLLM(load_record=load, on_missing="empty")
+    assert empty.messages.parse(**_request(content="## B08-2 본문"))._request_id == "replay:req_1"
+    response = empty.messages.parse(**_request(content="## LEASE 임대기간\n본문"))
+    assert response.parsed_output == EMPTY and response._request_id == "replay:missing"
+    assert empty.missing == ["LEASE"] and loaded == ["B08-2", "LEASE"]
+
+    gms = _GMS()
+    live = RecordedLLM(load_record=load, on_missing="live", fallback=gms)
+    assert live.messages.parse(**_request(content="## LEASE 본문"))._request_id == "req_gms"
+    assert gms.calls == 1 and live.missing == ["LEASE"]
