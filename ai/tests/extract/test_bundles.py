@@ -744,3 +744,62 @@ def test_spaced_supply_overview_is_data_target(make_clause, make_document) -> No
     [bundle] = [b for b in build_bundles(make_document(clauses)) if b.bundle_id == "B01"]
 
     assert (bundle.clause_kind, bundle.is_extract_target) == (ClauseKind.DATA, True)
+
+
+def test_receipt_period_table_in_guide_section_is_extracted(make_clause, make_document) -> None:
+    """631 거창 933: 「■ 접수기간 및 신청장소」 표에 「신청기간 :」 줄이 없어 안내 묶음이 됐다."""
+    table = (
+        "| 대상 | 접수기간 | 신청장소(방문 · 우편) |\n| --- | --- | --- |\n"
+        "| 다자녀 가구 | 2026.11.02.(월)~2026.11.13.(금) (토·일 제외) | 거창군청 |"
+    )
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 접수기간 및 신청장소", ["■ 접수기간 및 신청장소"]),
+        make_clause("C-aaaaaaaa-0002", table + " " + _FILLER, ["■ 접수기간 및 신청장소"]),
+        make_clause("C-aaaaaaaa-0003", "■ 문의처 " + _FILLER, ["■ 문의처"]),
+    ]
+    bundles = {b.bundle_id: b for b in build_bundles(make_document(clauses))}
+
+    assert bundles["B01"].clause_kind == ClauseKind.DATA
+    assert bundles["B01"].skip_reason is None
+    assert bundles["B02"].skip_reason == "안내 묶음"
+
+
+def test_receipt_period_merged_into_documents_section_gets_schedule_bundle(
+    make_clause, make_document
+) -> None:
+    """631 창원 944: 짧은 「■ 신청장소 및 접수기간」이 「■ 신청서류」와 합쳐져 서류 묶음이 됐다."""
+    chapter = "3 임대기간 및 임대조건"
+    table = (
+        "| 순위 | 접수기간 | 신청장소 |\n| --- | --- | --- |\n"
+        "| 1, 2순위 | 2026.11.09.(월) ~ 2026.11.13.(금) | 주민등록지 행정복지센터 |"
+    )
+    receipt = [chapter, "■ 신청장소 및 접수기간"]
+    documents = [chapter, "■ 신청서류"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "임대조건 " + _FILLER, [chapter]),
+        make_clause("C-aaaaaaaa-0002", "■ 신청장소 및 접수기간", receipt),
+        make_clause("C-aaaaaaaa-0003", table, receipt),
+        make_clause("C-aaaaaaaa-0004", "■ 신청서류", documents),
+        make_clause("C-aaaaaaaa-0005", "주민등록표등본, 가족관계증명서 " + _FILLER, documents),
+    ]
+    bundles = {b.bundle_id: b for b in build_bundles(make_document(clauses))}
+
+    assert bundles["B02"].skip_reason == "서류 묶음(S15P31A303-286)"
+    schedule = bundles["SCH-B02"]
+    assert (schedule.clause_kind, schedule.section_path, schedule.clause_ids) == (
+        ClauseKind.DATA,
+        receipt,
+        ["C-aaaaaaaa-0002", "C-aaaaaaaa-0003"],
+    )
+    assert schedule.skip_reason is None
+
+
+def test_receipt_title_without_dates_stays_skipped(make_clause, make_document) -> None:
+    """날짜가 2개 미만이면 접수기간 제목이어도 올리지 않는다(지금 일정 묶음 규칙과 같음)."""
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 접수기간", ["■ 접수기간"]),
+        make_clause("C-aaaaaaaa-0002", "추후 별도 안내 " + _FILLER, ["■ 접수기간"]),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.GUIDE, "안내 묶음")
