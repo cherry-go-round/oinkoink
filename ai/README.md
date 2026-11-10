@@ -89,6 +89,7 @@ docker rm -f oinkoink-ai-test
 ```
 
 - 빌드 단계(uv 0.13.5)에서 `/opt/venv`에 가상환경을 만들고, 실행 단계(`python:3.12.15-slim-trixie`)에는 그 가상환경만 담는다. 소스·테스트·uv·dev 의존성은 이미지에 없다.
+- 실행 단계는 가상환경을 두 층으로 받는다(634). 의존성 층(약 207MB)은 `uv.lock`이 바뀔 때만, 우리 코드 층(약 4MB)은 코드가 바뀔 때마다 새로 생긴다. 코드 층은 프로젝트 설치가 가상환경에 더한 파일을 설치 전후 목록으로 골라 모은다(`ai/Dockerfile` 2단계).
 - 전용 사용자 `app`으로 실행한다.
 - 기본 명령은 ai-api(`uvicorn oinkoink_ai.main:app`, 포트 8000, worker 2개)다. ai-worker는 같은 이미지에서 compose의 `command`로 바꿔 띄운다.
 - `-p 8000:8000`은 확인용이다. 개발 서버에서는 포트를 열지 않고 내부망으로만 접근한다.
