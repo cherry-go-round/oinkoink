@@ -17,6 +17,11 @@ public interface NoticeEvidenceQueryRepository {
     List<NoticeFile> findFiles(long noticeVersionId);
 
     /**
+     * 공고 버전의 평면도 이미지(-623, A30). 단지 이름 → 주택형 → 문서 id 순서.
+     */
+    List<NoticeFloorPlan> findFloorPlans(long noticeVersionId);
+
+    /**
      * 문서 id({@code DOC-…})의 문서. 같은 id는 같은 파일(내용 해시)이라 여러 버전에 있으면 가장 최근 행을 쓴다.
      */
     Optional<NoticeFile> findFile(String fileId);
@@ -67,6 +72,24 @@ public interface NoticeEvidenceQueryRepository {
         public @Nullable String viewerKey() {
             return convertedKey == null ? objectKey : convertedKey;
         }
+    }
+
+    /**
+     * 평면도 이미지 한 장(-623 {@code notice_document}, {@code source_category_label} 「평면도」).
+     *
+     * @param fileName 원문 파일명이나 탭 이름
+     * @param objectKey 받은 이미지의 저장소 키. 받지 못했으면 null
+     * @param sourceUrl 기관 원문 이미지 주소
+     * @param houseType 주택형 기관 원값(예: 31A(청년)·49A·36L·29S). 한 장에 모든 형이 있으면 null
+     * @param complexName 평면도가 속한 단지 이름 원값(-628). 모르면 null
+     */
+    record NoticeFloorPlan(
+        String fileId,
+        String fileName,
+        @Nullable String objectKey,
+        String sourceUrl,
+        @Nullable String houseType,
+        @Nullable String complexName) {
     }
 
     /**

@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -48,6 +49,29 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
                 """)
             .param("noticeVersionId", noticeVersionId)
             .query((rs, rowNum) -> toFile(rs))
+            .list();
+    }
+
+    @Override
+    public List<NoticeFloorPlan> findFloorPlans(long noticeVersionId) {
+        return jdbcClient.sql("""
+                select d.source_document_id, d.s3_key, d.source_url,
+                       d.payload_json->>'source_label' file_name,
+                       d.payload_json->>'house_type' house_type,
+                       d.payload_json->>'complex_name' complex_name
+                from housing.notice_document d
+                where d.notice_version_id = :noticeVersionId
+                  and d.payload_json->>'source_category_label' = '평면도'
+                order by complex_name nulls first, house_type nulls last, d.source_document_id
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .query((rs, rowNum) -> new NoticeFloorPlan(
+                rs.getString("source_document_id"),
+                Objects.requireNonNullElse(rs.getString("file_name"), "평면도"),
+                rs.getString("s3_key"),
+                rs.getString("source_url"),
+                rs.getString("house_type"),
+                rs.getString("complex_name")))
             .list();
     }
 

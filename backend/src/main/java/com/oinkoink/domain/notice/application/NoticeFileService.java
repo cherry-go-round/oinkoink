@@ -1,6 +1,8 @@
 package com.oinkoink.domain.notice.application;
 
+import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -8,11 +10,14 @@ import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.notice.application.FileUrlSigner.SignedUrl;
 import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.NoticeFile;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.NoticeFloorPlan;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.application.dto.response.FileAccessResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse.FileItem;
 import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse.OriginalFile;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFloorPlansResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFloorPlansResponse.FloorPlanItem;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.exception.NoticeFileNotFoundException;
 
@@ -27,6 +32,14 @@ public class NoticeFileService {
 
     /** 보기용 PDF가 있는 문서의 원본 파일 id 접미사. 문서 id({@code DOC-…})와 겹치지 않는다. */
     static final String ORIGINAL_SUFFIX = "-original";
+
+    /** 평면도 원문 주소의 호스트 → 화면에 적는 출처 이름(-628). 없는 호스트는 호스트 그대로 쓴다. */
+    private static final Map<String, String> FLOOR_PLAN_SOURCES = Map.of(
+        "apply.lh.or.kr", "LH청약플러스",
+        "apply.gh.or.kr", "GH주택청약센터",
+        "apply-cdn.gh.or.kr", "GH주택청약센터",
+        "www.myhome.go.kr", "마이홈포털",
+        "www.i-sh.co.kr", "SH주택정보");
 
     private final NoticeQueryRepository noticeQueryRepository;
     private final NoticeEvidenceQueryRepository evidenceQueryRepository;
@@ -51,6 +64,21 @@ public class NoticeFileService {
             .map(NoticeFileService::toFileItem)
             .toList();
         return new NoticeFilesResponse(noticeId, version.noticeDate(), files);
+    }
+
+    /**
+     * A30. 현재 공고 버전의 평면도 이미지(-623). 받은 이미지는 A9와 같은 서명 주소를 붙인다.
+     *
+     * @throws NoticeDetailNotFoundException 없는 공고
+     */
+    public NoticeFloorPlansResponse getFloorPlans(String noticeId) {
+        NoticeVersion version = noticeQueryRepository.findCurrentVersion(noticeId)
+            .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
+        List<FloorPlanItem> floorPlans = evidenceQueryRepository.findFloorPlans(version.noticeVersionId())
+            .stream()
+            .map(this::toFloorPlanItem)
+            .toList();
+        return new NoticeFloorPlansResponse(noticeId, floorPlans);
     }
 
     /**
@@ -86,6 +114,28 @@ public class NoticeFileService {
         }
         return new FileAccessResponse(fileId, openAction, true, signed.get().url(), signed.get().expiresAt(),
             null, file.sourceUrl());
+    }
+
+    private FloorPlanItem toFloorPlanItem(NoticeFloorPlan plan) {
+        Optional<SignedUrl> signed = plan.objectKey() == null
+            ? Optional.empty()
+            : fileUrlSigner.sign(plan.objectKey());
+        return new FloorPlanItem(plan.fileId(), plan.houseType(), plan.complexName(), plan.fileName(),
+            findSourceName(plan.sourceUrl()), plan.sourceUrl(), signed.map(SignedUrl::url).orElse(null),
+            signed.map(SignedUrl::expiresAt).orElse(null));
+    }
+
+    /**
+     * 원문 주소의 호스트로 출처 이름을 정한다. 주소를 읽지 못하면 원문 주소 그대로 둔다.
+     */
+    static String findSourceName(String sourceUrl) {
+        String host;
+        try {
+            host = URI.create(sourceUrl).getHost();
+        } catch (IllegalArgumentException e) {
+            return sourceUrl;
+        }
+        return host == null ? sourceUrl : FLOOR_PLAN_SOURCES.getOrDefault(host, host);
     }
 
     private static FileItem toFileItem(NoticeFile file) {
