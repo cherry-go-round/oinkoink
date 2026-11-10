@@ -23,6 +23,11 @@ public record MemberPlace(
     /** 회원당 저장할 수 있는 장소 수 */
     public static final int MAX_COUNT = 5;
 
+    /** 국내 좌표인지(위도 33~39, 경도 124~132). 경로 제공사(TMAP)가 국내만 지원해 이 범위만 저장한다 */
+    public static boolean isDomestic(double latitude, double longitude) {
+        return latitude >= 33 && latitude <= 39 && longitude >= 124 && longitude <= 132;
+    }
+
     /** 이미 저장한 장소가 {@code savedCount}개일 때 하나를 더 저장할 수 없는지 */
     public static boolean isLimitReached(long savedCount) {
         return savedCount >= MAX_COUNT;
