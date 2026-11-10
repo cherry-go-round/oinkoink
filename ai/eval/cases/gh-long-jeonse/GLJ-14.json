@@ -1,0 +1,49 @@
+{
+  "case_id": "GLJ-14",
+  "product_key": "GH|LONG_JEONSE|장기전세",
+  "notice_version_id": "NV-GH-845-1",
+  "judge_date": "2026-11-16",
+  "title": "생년월일만 입력 → 정보 입력 필요",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1984-01-15",
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "NEEDS_INPUT"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "무주택·소득·총자산·자동차·거주지 칸이 필요하다. 물을 칸 목록은 추출 모양에 따라 달라 채점하지 않는다",
+      "pages": [
+        "공고문 p.3 4. 신청자격",
+        "공고문 p.5 소득 및 자산보유 기준",
+        "공고문 p.8 선정방법(전용면적 50㎡ 미만 주택)"
+      ]
+    }
+  ],
+  "trap": null
+}
