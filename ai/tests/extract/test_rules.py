@@ -12,7 +12,7 @@ from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract import build_bundles, create_extract_client, extract_rules
 from oinkoink_ai.extract.convert import ObjectFailure
 from oinkoink_ai.extract.llm_models import LLMExtraction, LLMRule
-from oinkoink_ai.extract.prompts import build_system_prompt
+from oinkoink_ai.extract.prompts import PROMPT_VERSION, build_system_prompt
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 
 NV = "NV-TEST-1"
@@ -381,6 +381,17 @@ def test_condition_prompt_writes_birth_age_and_child_count() -> None:
     assert '"N세 미만 자녀 M명 이상"(다자녀 등)도 컬럼이 없는 사실이 아닙니다' in system
     assert "세대원 갈래를 빼면 같은 등본 부모 소득까지 더해져" in system  # 정선 B10, LHH-13
     assert "세대원 갈래는 본인 기준이라 기준표의 가구원수 키도" in system
+
+
+def test_condition_prompt_keeps_residence_and_skips_status_income_gate() -> None:
+    """622-v1: 총칙의 거주 요건은 규칙, 신분별 소득·자산 표는 신청 단계 규칙 없음(영구임대)."""
+    system = build_system_prompt()
+
+    assert "총칙 문장에 지역 이름까지 적힌 거주 요건은" in system
+    assert "residence_sigungu in [시·도를 붙인 다섯 구 이름]" in system
+    assert "소득·자산 기준이 신분·순위마다 다르게 정해져 있으면" in system
+    assert "신청 단계(APPLY) 소득·자산·자동차 규칙을 만들지 않습니다" in system
+    assert PROMPT_VERSION == "622-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:
