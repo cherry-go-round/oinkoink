@@ -115,7 +115,16 @@ housingapplication·notice main 코드의 `*QueryRepository` 필드 34개 중 32
 | `git grep`: 같은 범위의 `*QueryRepository` 필드 중 `Repository`로 끝나지 않는 것 | 2건(`MultipleApplicationNoticeAssembler`·`MultipleApplicationReviewService`의 `query`, 625 범위) |
 
 - 생략·실행 불가 항목과 이유: 없음.
-- 최신 기준 브랜치 반영 여부: 아직 하지 않았다. 검증 후 `origin/develop`이 앞서 나갔다(311·412·533·578 등 머지). 이 작업과 겹치는 파일은 문서 두 개(`backend/src/main/java/com/oinkoink/domain/README.md`, `docs/api/notice-analysis-api.md`)뿐이고 Java 파일은 겹치지 않는다. 커밋 뒤 rebase하고 `backend/`가 달라지므로 다시 빌드해 이 표에 덧붙인다.
+- 최신 기준 브랜치 반영 여부: 반영했다. 위 검증 뒤 `origin/develop`이 앞서 나가서(311·412·533·578 등 머지) 커밋 두 개를 `origin/develop` `c384e573` 위로 rebase했다. 충돌은 없었다. 겹친 파일은 문서 두 개(`backend/src/main/java/com/oinkoink/domain/README.md`, `docs/api/notice-analysis-api.md`)였고 자동으로 합쳐졌다. `backend/`가 달라졌으므로 아래를 다시 실행했다.
+
+| rebase 뒤 명령·확인 방법 | 결과 |
+| --- | --- |
+| `./gradlew build` | BUILD SUCCESSFUL. 테스트 1364개(develop에서 22개 늘어남), 실패·오류·건너뜀 0. Checkstyle 통과 |
+| `PackagePlacementRulesTest`·`DependencyRulesTest` | 11개·5개 모두 통과 |
+| `git grep`: 이전 이름(`ApplicationCardParts`·`NoticeCardResponse`·`NoticeSummaryResponse`·`getNoticeCard`·`NoticeListResponse.Card`·`findCard`)이 develop에서 새로 들어온 코드에 쓰였는지 | 0건 |
+| `git grep`: housingapplication·notice의 `*QueryRepository` 필드 중 `Repository`로 끝나지 않는 것 | 625 범위 2건 그대로. develop에서 새로 들어온 위반 없음 |
+
+- rebase 뒤 api-docs 비교는 다시 하지 않았다. 새 기준선이 되는 develop 쪽 api-docs를 따로 띄워 받아야 하는데, 이번 rebase로 이 작업의 Java 변경은 달라지지 않았기 때문이다. MR 파이프라인에서 다시 확인된다.
 
 ## 5. 남은 것·위험
 
@@ -131,4 +140,4 @@ housingapplication·notice main 코드의 `*QueryRepository` 필드 34개 중 32
 - 위험:
   - 610(신청 기록 애그리거트 모델링)이 같은 서비스 파일을 고친다. 610은 아직 시작 전이므로, 이 작업이 먼저 들어가면 610이 새 이름 위에서 시작하게 된다.
   - 이름이 바뀐 응답 클래스를 FE가 OpenAPI 생성 코드로 쓰고 있다면, 생성되는 타입 이름이 바뀐다. JSON 모양은 그대로다.
-- 전달 상태: 커밋·push·MR 전. 커밋 계획 승인을 기다린다.
+- 전달 상태: `refactor`·`docs` 커밋 2개를 만들고 `origin/develop` 위로 rebase했다. rebase 뒤 검증을 덧붙인 이 문서는 세 번째 `docs` 커밋으로 넣는다. push·MR은 승인을 받은 뒤 하고, 머지는 사람이 한다.
