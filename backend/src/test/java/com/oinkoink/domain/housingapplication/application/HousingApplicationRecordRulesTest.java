@@ -28,6 +28,7 @@ import com.oinkoink.domain.housingapplication.application.exception.ApplicationO
 import com.oinkoink.domain.housingapplication.domain.AnswerBasis;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
+import com.oinkoink.domain.housingapplication.domain.LikedHouse;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.domain.TerminationReason;
 import com.oinkoink.domain.member.application.MemberInputVersionService;
@@ -59,8 +60,9 @@ class HousingApplicationRecordRulesTest {
     private final NoticeTrackQueryRepository trackQuery = mock(NoticeTrackQueryRepository.class);
     private final ApplicationRecordWriter writer = mock(ApplicationRecordWriter.class);
     private final MemberInputVersionService inputVersionService = mock(MemberInputVersionService.class);
+    private final HouseLikeQueryRepository houseLikeQueryRepository = mock(HouseLikeQueryRepository.class);
     private final HousingApplicationRecordService service = new HousingApplicationRecordService(formService,
-        trackQuery, writer, inputVersionService, TestClocks.DEFAULT);
+        trackQuery, writer, inputVersionService, houseLikeQueryRepository, TestClocks.DEFAULT);
 
     @BeforeEach
     void setUp() {
@@ -80,6 +82,17 @@ class HousingApplicationRecordRulesTest {
         assertThat(saved.applyTrackId()).isEqualTo(101L);
         assertThat(saved.ruleRevision()).isEqualTo(3);
         assertThat(saved.answers().priorityCategory().answerState()).isEqualTo(RecordAnswerState.NOT_PROVIDED);
+        assertThat(saved.actualTarget()).as("저장한 주택이 없으면 실제 신청 대상을 비운다").isNull();
+    }
+
+    @Test
+    void savedHouseOfNoticeIsCopiedAsActualTarget() {
+        LikedHouse savedHouse = new LikedHouse("방화스카이포레|강서구", "29");
+        when(houseLikeQueryRepository.findSavedHouse(MEMBER_ID, 1L)).thenReturn(Optional.of(savedHouse));
+
+        service.createLinked(MEMBER_ID, linked(answered("YOUTH"), answered("GENERAL"), null));
+
+        assertThat(savedLinked().actualTarget()).isEqualTo(savedHouse);
     }
 
     @Test

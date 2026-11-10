@@ -68,7 +68,8 @@ class OpenApiDocumentationTest {
         // + 공고별 찜 목록(F1)·찜하기와 찜 풀기(F2·F3 한 경로) 2개(-534)
         // + 내 장소 목록·추가와 수정·삭제 2개(U6~U9 -508), 출퇴근 경로(A29 -508)
         // + 장소 검색(U10 -627)
-        assertThat(paths.size()).isEqualTo(71);
+        // + 저장하기(F4)·저장 취소(F5)·저장한 주택 목록(F6) 3개(-535)
+        assertThat(paths.size()).isEqualTo(74);
         assertThat(paths.path("/api/me/notification-preferences").has("get")).isTrue();
         assertThat(paths.path("/api/me/notification-preferences").has("put")).isTrue();
         assertThat(paths.path("/api/me/push-devices/{installationId}").has("put")).isTrue();
@@ -84,6 +85,12 @@ class OpenApiDocumentationTest {
         assertThat(paths.path("/api/me/places/{placeId}").has("put")).isTrue();
         assertThat(paths.path("/api/me/commutes").path("post").path("summary").asString())
             .isEqualTo("출퇴근 경로(A29)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/saved-house/{recruitUnitId}/{houseType}").path("put")
+            .path("summary").asString()).isEqualTo("저장하기(F4)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/saved-house").path("delete").path("summary").asString())
+            .isEqualTo("저장 취소(F5)");
+        assertThat(paths.path("/api/me/saved-houses").path("get").path("summary").asString())
+            .isEqualTo("저장한 주택 목록(F6)");
         assertThat(paths.path("/api/auth/kakao/token-login").path("post").path("summary").asString())
             .isEqualTo("카카오 앱 로그인(SDK 액세스 토큰)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-progress").path("get")
