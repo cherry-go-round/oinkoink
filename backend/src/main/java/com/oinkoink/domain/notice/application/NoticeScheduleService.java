@@ -45,6 +45,15 @@ public class NoticeScheduleService {
     }
 
     public NoticeScheduleResponse findSchedules(long memberId, LocalDate from, LocalDate to, List<String> regions) {
+        return findSchedules(memberId, from, to, regions, false);
+    }
+
+    /**
+     * @param includeOverlapping true면 조회 범위와 겹치는 기간의 시작·끝 점을 범위 밖이어도 원문 날짜로 낸다.
+     *     한 달 달력(일정 탭)이 범위를 통째로 걸친 기간을 그리기 위해 쓴다(-324). 홈 주간 달력은 쓰지 않는다
+     */
+    public NoticeScheduleResponse findSchedules(long memberId, LocalDate from, LocalDate to, List<String> regions,
+        boolean includeOverlapping) {
         if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) >= 31) {
             throw new InvalidNoticeFilterException();
         }
@@ -79,7 +88,7 @@ public class NoticeScheduleService {
             String title = candidate.title().replaceFirst("^\\s*\\[정정공고]\\s*", "").strip();
             for (var item : noticeQueryRepository.findSchedule(version.noticeVersionId(), revision)) {
                 if (isMine || "APPLY".equals(item.event())) {
-                    events.addAll(toEvents(candidate.noticeId(), title, isMine, item, from, to));
+                    events.addAll(toEvents(candidate.noticeId(), title, isMine, item, from, to, includeOverlapping));
                 }
             }
         }
@@ -92,6 +101,11 @@ public class NoticeScheduleService {
 
     static List<Event> toEvents(String noticeId, String title, boolean mine, ScheduleItem item,
         LocalDate from, LocalDate to) {
+        return toEvents(noticeId, title, mine, item, from, to, false);
+    }
+
+    static List<Event> toEvents(String noticeId, String title, boolean mine, ScheduleItem item,
+        LocalDate from, LocalDate to, boolean includeOverlapping) {
         List<Event> events = new ArrayList<>();
         if (!"FIXED".equals(item.dateStatus())) {
             return events;
@@ -99,6 +113,15 @@ public class NoticeScheduleService {
         boolean period = item.startDate() != null && item.endDate() != null
             && (!item.startDate().equals(item.endDate())
                 || !java.util.Objects.equals(item.startTime(), item.endTime()));
+        LocalDate start = item.startDate();
+        LocalDate end = item.endDate();
+        if (period && includeOverlapping && start != null && end != null) {
+            if (!end.isBefore(from) && !start.isAfter(to)) {
+                addEvent(events, noticeId, title, mine, item, start, item.startTime(), "START", start, start);
+                addEvent(events, noticeId, title, mine, item, end, item.endTime(), "END", end, end);
+            }
+            return events;
+        }
         addEvent(events, noticeId, title, mine, item, item.startDate(), item.startTime(),
             period ? "START" : null, from, to);
         if (period || item.startDate() == null) {

@@ -61,7 +61,7 @@ NoticeListService의 후보·지역·접수 상태 규칙을 재사용하며 판
 
 ## 공고 일정(A21)
 
-`HomeScheduleApi`·`HomeScheduleController` → `NoticeScheduleService`. 기간(31일 미만)과 지역으로 공고 일정을 날짜별로 내린다. 회원이 신청 중인 공고는 모든 일정, 그 밖의 공고는 지역이 맞고 취소·마감이 아닐 때 접수 일정만 낸다. 신청 중인 공고 ID는 이 모듈의 계약 `ActiveApplicationNoticeQueryRepository`로 받고 housingapplication이 구현한다.
+`HomeScheduleApi`·`HomeScheduleController` → `NoticeScheduleService`. 기간(31일 미만)과 지역으로 공고 일정을 날짜별로 내린다. 회원이 신청 중인 공고는 모든 일정, 그 밖의 공고는 지역이 맞고 취소·마감이 아닐 때 접수 일정만 낸다. `includeOverlapping=true`면 범위와 겹치는 기간의 시작·끝 점을 범위 밖이어도 낸다(일정 탭, -324). 신청 중인 공고 ID는 이 모듈의 계약 `ActiveApplicationNoticeQueryRepository`로 받고 housingapplication이 구현한다.
 
 ## 신청 기록용 공고 검색(B8 -406)의 검색 SQL
 

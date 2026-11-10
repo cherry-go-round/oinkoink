@@ -25,5 +25,8 @@ public interface HomeScheduleApi {
         @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
         @RequestParam("from") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
         @RequestParam("to") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-        @RequestParam(name = "region", required = false) @Nullable List<String> region);
+        @RequestParam(name = "region", required = false) @Nullable List<String> region,
+        @Parameter(description = "true면 조회 범위와 겹치는 기간의 시작·끝 점을 범위 밖이어도 원문 날짜로 낸다. "
+            + "한 달 달력(일정 탭)용. 기본 false는 범위 안 점만 낸다")
+        @RequestParam(name = "includeOverlapping", defaultValue = "false") boolean includeOverlapping);
 }

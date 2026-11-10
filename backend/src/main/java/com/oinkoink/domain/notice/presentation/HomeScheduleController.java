@@ -22,10 +22,11 @@ public class HomeScheduleController implements HomeScheduleApi {
 
     @Override
     public ApiResponse<NoticeScheduleResponse> findSchedules(Long memberId, LocalDate from, LocalDate to,
-        @Nullable List<String> region) {
+        @Nullable List<String> region, boolean includeOverlapping) {
         if (region != null && region.isEmpty()) {
             throw new InvalidNoticeFilterException();
         }
-        return ApiResponse.success(service.findSchedules(memberId, from, to, region == null ? List.of() : region));
+        return ApiResponse.success(service.findSchedules(memberId, from, to, region == null ? List.of() : region,
+            includeOverlapping));
     }
 }

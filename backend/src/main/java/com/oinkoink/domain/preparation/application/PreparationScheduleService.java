@@ -1,6 +1,8 @@
 package com.oinkoink.domain.preparation.application;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 
@@ -19,12 +21,14 @@ public class PreparationScheduleService {
     private final ApplicationRecordQueryRepository applications;
     private final NoticeQueryRepository notices;
     private final CustomTaskService tasks;
+    private final Clock clock;
 
     public PreparationScheduleService(ApplicationRecordQueryRepository applications, NoticeQueryRepository notices,
-        CustomTaskService tasks) {
+        CustomTaskService tasks, Clock clock) {
         this.applications = applications;
         this.notices = notices;
         this.tasks = tasks;
+        this.clock = clock;
     }
 
     public PreparationScheduleResponse findSchedules(long memberId, LocalDate from, LocalDate to) {
@@ -45,6 +49,8 @@ public class PreparationScheduleService {
             if (revision == null) {
                 continue;
             }
+            String noticeTitle = card.title().replaceFirst("^\\s*\\[정정공고]\\s*", "").strip();
+            String applicationId = String.valueOf(card.id());
             for (var item : notices.findSchedule(version.noticeVersionId(), revision)) {
                 if (item.trackId() != null && !item.trackId().equals(card.trackId())) {
                     continue;
@@ -53,8 +59,8 @@ public class PreparationScheduleService {
                     item.endDate(), item.endTime(), from, to)) {
                     String id = "NOTICE:" + noticeId + ":" + item.scheduleItemId() + ":"
                         + (point.point() == null ? "DAY" : point.point());
-                    events.putIfAbsent(id, new Event(id, point.date(), point.time(), "NOTICE", item.sourceLabel(),
-                        noticeId, null, point.point(), false));
+                    events.putIfAbsent(id, new Event(id, point.date(), point.time(), "NOTICE", item.event(),
+                        item.sourceLabel(), noticeId, noticeTitle, applicationId, null, point.point(), false));
                 }
             }
         }
@@ -62,11 +68,11 @@ public class PreparationScheduleService {
             LocalDate date = task.dueDate();
             if (date != null && !date.isBefore(from) && !date.isAfter(to)) {
                 String id = "CUSTOM:" + task.taskId();
-                events.put(id, new Event(id, date, task.dueTime(), "CUSTOM", task.title(), null,
+                events.put(id, new Event(id, date, task.dueTime(), "CUSTOM", null, task.title(), null, null, null,
                     task.taskId(), null, task.completed()));
             }
         }
-        return new PreparationScheduleResponse(from, to, events.values().stream()
+        return new PreparationScheduleResponse(OffsetDateTime.now(clock), from, to, events.values().stream()
             .sorted(Comparator.comparing(Event::date).thenComparing(Event::time,
                 Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(Event::eventId)).toList());
     }
