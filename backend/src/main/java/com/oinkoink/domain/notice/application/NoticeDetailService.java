@@ -25,10 +25,10 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentConditio
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.SupportingObjects;
 import com.oinkoink.domain.notice.application.RentApplicabilityPort.Applicability;
-import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
-import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.Card;
+import com.oinkoink.domain.notice.application.dto.response.NoticeBasicsResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.NoticeItem;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.DateTime;
-import com.oinkoink.domain.notice.application.dto.response.NoticeSummaryResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeStatusResponse;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.Range;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.RecruitGroup;
@@ -58,61 +58,61 @@ public class NoticeDetailService {
     private static final String PRESENT = "PRESENT";
     private static final String EVERYONE = "ALL";
 
-    private final NoticeQueryRepository noticeQuery;
+    private final NoticeQueryRepository noticeQueryRepository;
     private final NoticeListService noticeListService;
     private final RentApplicabilityPort rentApplicabilityPort;
     private final Clock clock;
 
-    public NoticeDetailService(NoticeQueryRepository noticeQuery, NoticeListService noticeListService,
+    public NoticeDetailService(NoticeQueryRepository noticeQueryRepository, NoticeListService noticeListService,
         RentApplicabilityPort rentApplicabilityPort, Clock clock) {
-        this.noticeQuery = noticeQuery;
+        this.noticeQueryRepository = noticeQueryRepository;
         this.noticeListService = noticeListService;
         this.rentApplicabilityPort = rentApplicabilityPort;
         this.clock = clock;
     }
 
     /**
-     * A14. 접수 정보·제목·유형·호수·취소·정정은 A11 카드와 같은 계산(-353 목록 조회)을 쓴다.
+     * A14 공고의 현재 상황. 접수 정보·제목·유형·호수·취소·정정은 A11 목록과 같은 계산(-353 목록 조회)을 쓴다.
      *
      * @throws NoticeDetailNotFoundException 없는 공고
      */
-    public NoticeSummaryResponse getSummary(String noticeId) {
+    public NoticeStatusResponse getStatus(String noticeId) {
         NoticeVersion version = findCurrentVersion(noticeId);
         OffsetDateTime asOf = OffsetDateTime.now(clock);
-        Card card = noticeListService.findCard(noticeId, asOf.toLocalDateTime())
+        NoticeItem item = noticeListService.findNoticeItem(noticeId, asOf.toLocalDateTime())
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
-        return new NoticeSummaryResponse(
+        return new NoticeStatusResponse(
             asOf,
             noticeId,
             version.noticeDate(),
-            card.title(),
-            card.agency(),
-            card.displayType(),
-            card.supplyTypeName(),
+            item.title(),
+            item.agency(),
+            item.displayType(),
+            item.supplyTypeName(),
             version.supplyFrame(),
-            card.details().totalUnits(),
-            NoticePageAssembler.receipt(card, asOf.toLocalDateTime()),
-            card.badges().contains("CANCELED"),
-            card.badges().contains("CORRECTED"),
+            item.details().totalUnits(),
+            NoticePageAssembler.receipt(item, asOf.toLocalDateTime()),
+            item.badges().contains("CANCELED"),
+            item.badges().contains("CORRECTED"),
             version.sourceUrl(),
-            noticeQuery.findNoticeFileId(version.noticeVersionId()).orElse(null));
+            noticeQueryRepository.findNoticeFileId(version.noticeVersionId()).orElse(null));
     }
 
     /**
-     * 신청 기록 화면(07-3 B9 -241)이 쓰는 공고 카드. 제목·기관·지역은 A11 카드와 같은 계산(-353 목록 조회)을 쓰고,
+     * 공고를 알아보는 기본 정보. 신청 기록 입력 정보(B9 -241)가 쓴다. 제목·기관·지역은 A11 목록과 같은 계산(-353 목록 조회)을 쓰고,
      * 지역 요약은 B8 공고 검색(-406)과 같은 {@link NoticePageAssembler#summarizeRegions}다.
      *
      * @throws NoticeDetailNotFoundException 없는 공고
      */
-    public NoticeCardResponse getNoticeCard(String noticeId) {
+    public NoticeBasicsResponse getNoticeBasics(String noticeId) {
         NoticeVersion version = findCurrentVersion(noticeId);
-        Card card = noticeListService.findCard(noticeId, OffsetDateTime.now(clock).toLocalDateTime())
+        NoticeItem item = noticeListService.findNoticeItem(noticeId, OffsetDateTime.now(clock).toLocalDateTime())
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
-        return new NoticeCardResponse(
+        return new NoticeBasicsResponse(
             noticeId,
-            card.title(),
-            card.agency(),
-            NoticePageAssembler.summarizeRegions(card.regions(), card.badges().contains("NATIONWIDE")),
+            item.title(),
+            item.agency(),
+            NoticePageAssembler.summarizeRegions(item.regions(), item.badges().contains("NATIONWIDE")),
             version.noticeDate());
     }
 
@@ -129,10 +129,10 @@ public class NoticeDetailService {
             return new RecruitUnitsResponse(noticeId, version.supplyFrame(), trackId, 0, List.of());
         }
         long versionId = version.noticeVersionId();
-        List<RecruitUnit> units = noticeQuery.findRecruitUnits(versionId, revision);
-        List<Allocation> allocations = noticeQuery.findAllocations(versionId, revision);
-        List<RentCondition> rents = noticeQuery.findRentConditions(versionId, revision);
-        SupportingObjects objects = noticeQuery.findSupportingObjects(versionId, revision);
+        List<RecruitUnit> units = noticeQueryRepository.findRecruitUnits(versionId, revision);
+        List<Allocation> allocations = noticeQueryRepository.findAllocations(versionId, revision);
+        List<RentCondition> rents = noticeQueryRepository.findRentConditions(versionId, revision);
+        SupportingObjects objects = noticeQueryRepository.findSupportingObjects(versionId, revision);
 
         RecruitUnitContext context = new RecruitUnitContext(version.supplyFrame(), trackId, allocations, rents,
             recruitGroups(objects), SEARCH.equals(version.supplyFrame()) ? maxSupportLimit(objects) : null);
@@ -156,8 +156,9 @@ public class NoticeDetailService {
             return new ScheduleResponse(asOf, noticeId, List.of());
         }
         long versionId = version.noticeVersionId();
-        Map<String, RecruitGroup> groups = recruitGroups(noticeQuery.findSupportingObjects(versionId, revision));
-        List<ScheduleResponse.Event> events = noticeQuery.findSchedule(versionId, revision).stream()
+        Map<String, RecruitGroup> groups =
+            recruitGroups(noticeQueryRepository.findSupportingObjects(versionId, revision));
+        List<ScheduleResponse.Event> events = noticeQueryRepository.findSchedule(versionId, revision).stream()
             .filter(item -> trackId == null || item.trackId() == null || trackId.equals(item.trackId()))
             .map(item -> toEvent(item, groups))
             .toList();
@@ -179,9 +180,9 @@ public class NoticeDetailService {
                 version.supplyFrame(), List.of(), List.of());
         }
         long versionId = version.noticeVersionId();
-        List<Allocation> allocations = noticeQuery.findAllocations(versionId, revision);
-        SupportingObjects objects = noticeQuery.findSupportingObjects(versionId, revision);
-        Map<String, RecruitUnit> units = noticeQuery.findRecruitUnits(versionId, revision).stream()
+        List<Allocation> allocations = noticeQueryRepository.findAllocations(versionId, revision);
+        SupportingObjects objects = noticeQueryRepository.findSupportingObjects(versionId, revision);
+        Map<String, RecruitUnit> units = noticeQueryRepository.findRecruitUnits(versionId, revision).stream()
             .collect(Collectors.toMap(RecruitUnit::recruitUnitId, Function.identity()));
         RentRowContext context = new RentRowContext(
             version.sourceNoticeVersionId(),
@@ -190,9 +191,9 @@ public class NoticeDetailService {
             units,
             objects.conversionTargets(),
             rentApplicabilityPort.findApplicability(memberId, versionId, revision),
-            noticeQuery.countEvidence(versionId, revision, "rent_condition"));
+            noticeQueryRepository.countEvidence(versionId, revision, "rent_condition"));
 
-        List<Row> rows = noticeQuery.findRentConditions(versionId, revision).stream()
+        List<Row> rows = noticeQueryRepository.findRentConditions(versionId, revision).stream()
             .filter(rent -> isInRecruitUnit(rent, recruitUnitId))
             .filter(rent -> trackId == null || isForTrack(rent, trackId, allocations))
             .map(rent -> toRow(rent, context))
@@ -208,7 +209,7 @@ public class NoticeDetailService {
     }
 
     private NoticeVersion findCurrentVersion(String noticeId) {
-        return noticeQuery.findCurrentVersion(noticeId)
+        return noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
     }
 

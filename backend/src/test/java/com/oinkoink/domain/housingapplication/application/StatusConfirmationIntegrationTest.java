@@ -51,7 +51,7 @@ class StatusConfirmationIntegrationTest {
     private ApplicationRecordQueryRepository cards;
 
     @Autowired
-    private ApplicationCardParts parts;
+    private LinkedNoticeService linkedNoticeService;
 
     @Autowired
     private DocumentSubmissionQueryRepository submissions;
@@ -171,7 +171,7 @@ class StatusConfirmationIntegrationTest {
     /** 그날 오전 10시(KST) 기준 서비스. */
     private StatusConfirmationService service(String kstDate) {
         Instant instant = LocalDate.parse(kstDate).atTime(1, 0).toInstant(ZoneOffset.UTC);
-        return new StatusConfirmationService(cards, parts, submissions, preferences, preferenceWriter,
+        return new StatusConfirmationService(cards, linkedNoticeService, submissions, preferences, preferenceWriter,
             TestClocks.fixedAt(instant));
     }
 

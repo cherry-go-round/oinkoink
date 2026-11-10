@@ -30,16 +30,17 @@ import com.oinkoink.domain.notice.domain.RegionSelection;
 @Service
 @Transactional(readOnly = true)
 public class NoticeScheduleService {
-    private final NoticeListQueryRepository reader;
-    private final NoticeQueryRepository query;
-    private final ActiveApplicationNoticeQueryRepository applications;
+    private final NoticeListQueryRepository noticeListQueryRepository;
+    private final NoticeQueryRepository noticeQueryRepository;
+    private final ActiveApplicationNoticeQueryRepository activeNoticeQueryRepository;
     private final Clock clock;
 
-    public NoticeScheduleService(NoticeListQueryRepository reader, NoticeQueryRepository query,
-        ActiveApplicationNoticeQueryRepository applications, Clock clock) {
-        this.reader = reader;
-        this.query = query;
-        this.applications = applications;
+    public NoticeScheduleService(NoticeListQueryRepository noticeListQueryRepository,
+        NoticeQueryRepository noticeQueryRepository, ActiveApplicationNoticeQueryRepository activeNoticeQueryRepository,
+        Clock clock) {
+        this.noticeListQueryRepository = noticeListQueryRepository;
+        this.noticeQueryRepository = noticeQueryRepository;
+        this.activeNoticeQueryRepository = activeNoticeQueryRepository;
         this.clock = clock;
     }
 
@@ -47,16 +48,17 @@ public class NoticeScheduleService {
         if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) >= 31) {
             throw new InvalidNoticeFilterException();
         }
-        Set<String> known = reader.findRegions().stream().map(NoticeRegionOption::code).collect(Collectors.toSet());
+        Set<String> known = noticeListQueryRepository.findRegions().stream()
+            .map(NoticeRegionOption::code).collect(Collectors.toSet());
         if (regions.size() > 284 || regions.stream().anyMatch(code -> !code.matches("[0-9]{5}")
             || !known.contains(code))) {
             throw new InvalidNoticeFilterException();
         }
         OffsetDateTime asOf = OffsetDateTime.now(clock);
-        Set<Long> mine = applications.findNoticeIds(memberId);
+        Set<Long> mine = activeNoticeQueryRepository.findNoticeIds(memberId);
         List<Event> events = new ArrayList<>();
-        for (var candidate : reader.findNotices(NoticeSearchServiceRequest.empty())) {
-            var version = query.findCurrentVersion(candidate.noticeId()).orElse(null);
+        for (var candidate : noticeListQueryRepository.findNotices(NoticeSearchServiceRequest.empty())) {
+            var version = noticeQueryRepository.findCurrentVersion(candidate.noticeId()).orElse(null);
             if (version == null) {
                 continue;
             }
@@ -75,7 +77,7 @@ public class NoticeScheduleService {
                 continue;
             }
             String title = candidate.title().replaceFirst("^\\s*\\[정정공고]\\s*", "").strip();
-            for (var item : query.findSchedule(version.noticeVersionId(), revision)) {
+            for (var item : noticeQueryRepository.findSchedule(version.noticeVersionId(), revision)) {
                 if (isMine || "APPLY".equals(item.event())) {
                     events.addAll(toEvents(candidate.noticeId(), title, isMine, item, from, to));
                 }

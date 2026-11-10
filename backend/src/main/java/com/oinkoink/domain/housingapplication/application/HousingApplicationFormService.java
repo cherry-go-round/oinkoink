@@ -33,7 +33,7 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersio
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.RankRule;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
-import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeBasicsResponse;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
 /**
@@ -45,17 +45,18 @@ public class HousingApplicationFormService {
 
     private static final String MATCH = "MATCH";
 
-    private final NoticeQueryRepository noticeQuery;
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeQueryRepository noticeQueryRepository;
+    private final NoticeTrackQueryRepository trackQueryRepository;
     private final NoticeDetailService noticeDetailService;
     private final MyTrackService myTrackService;
     private final NoticeAssessmentService assessmentService;
 
-    public HousingApplicationFormService(NoticeQueryRepository noticeQuery, NoticeTrackQueryRepository noticeTrackQuery,
+    public HousingApplicationFormService(NoticeQueryRepository noticeQueryRepository,
+        NoticeTrackQueryRepository trackQueryRepository,
         NoticeDetailService noticeDetailService, MyTrackService myTrackService,
         NoticeAssessmentService assessmentService) {
-        this.noticeQuery = noticeQuery;
-        this.noticeTrackQuery = noticeTrackQuery;
+        this.noticeQueryRepository = noticeQueryRepository;
+        this.trackQueryRepository = trackQueryRepository;
         this.noticeDetailService = noticeDetailService;
         this.myTrackService = myTrackService;
         this.assessmentService = assessmentService;
@@ -68,9 +69,9 @@ public class HousingApplicationFormService {
      * @throws NoticeDetailNotFoundException 없는 공고
      */
     public HousingApplicationFormResponse getHousingApplicationForm(long memberId, String noticeId) {
-        NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
+        NoticeVersion version = noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
-        NoticeCardResponse notice = noticeDetailService.getNoticeCard(noticeId);
+        NoticeBasicsResponse notice = noticeDetailService.getNoticeBasics(noticeId);
         NoticeData data = findNoticeData(version);
 
         ApplicationFlow flow = ApplicationFlowRule.decide(version.supplyFrame(), data.schedule());
@@ -92,7 +93,7 @@ public class HousingApplicationFormService {
      * @throws NoticeDetailNotFoundException 없는 공고
      */
     FormChoices findChoices(String noticeId) {
-        NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
+        NoticeVersion version = noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         NoticeData data = findNoticeData(version);
         return new FormChoices(version, data.tracks(), toOptions(data.tracks(), data.rankRules()));
@@ -104,13 +105,13 @@ public class HousingApplicationFormService {
             return new NoticeData(List.of(), List.of(), List.of());
         }
         long versionId = version.noticeVersionId();
-        List<ScheduleEntry> schedule = noticeQuery.findSchedule(versionId, revision).stream()
+        List<ScheduleEntry> schedule = noticeQueryRepository.findSchedule(versionId, revision).stream()
             .map(item -> new ScheduleEntry(item.event(), item.trackId(), item.dateStatus(), item.startDate(),
                 item.startTime(), item.endDate(), item.endTime(), item.sourceLabel()))
             .toList();
         return new NoticeData(
-            noticeTrackQuery.findTracks(versionId, revision),
-            noticeQuery.findRankRules(versionId, revision),
+            trackQueryRepository.findTracks(versionId, revision),
+            noticeQueryRepository.findRankRules(versionId, revision),
             schedule);
     }
 

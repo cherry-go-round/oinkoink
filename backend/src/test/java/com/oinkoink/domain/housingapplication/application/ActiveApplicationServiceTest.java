@@ -39,8 +39,8 @@ class ActiveApplicationServiceTest {
             new AssessmentTrack.TrackRank("RANKED", 2), null, 0, 0, true, null, details);
         when(assessments.getAssessment(7, "n")).thenReturn(new AssessmentResponse(
             JudgmentStatus.JUDGED, Freshness.CURRENT, null, null, null, List.of(other, mine)));
-        var service = new ActiveApplicationService(cards, new ApplicationCardParts(notices, assessments), warnings,
-            TestClocks.DEFAULT);
+        var service = new ActiveApplicationService(cards, new LinkedNoticeService(notices),
+            new RecordAssessmentService(assessments), warnings, TestClocks.DEFAULT);
 
         var assessment = service.findApplications(7).items().get(0).assessment();
         assertThat(assessment.assessmentState()).isEqualTo("JUDGED");
@@ -60,8 +60,8 @@ class ActiveApplicationServiceTest {
         when(notices.findCurrentVersion("n")).thenReturn(Optional.of(new NoticeQueryRepository.NoticeVersion(
             10, "n", "url", 20, "v2", 2, null, null, "COMPLETE", "ACTIVE", "COMPLETE", "UNIT")));
         when(assessments.getAssessment(7, "n")).thenReturn(AssessmentResponse.withoutResult(JudgmentStatus.UPDATING));
-        var service = new ActiveApplicationService(cards, new ApplicationCardParts(notices, assessments), warnings,
-            TestClocks.DEFAULT);
+        var service = new ActiveApplicationService(cards, new LinkedNoticeService(notices),
+            new RecordAssessmentService(assessments), warnings, TestClocks.DEFAULT);
 
         var result = service.findApplications(7);
         assertThat(result.items()).hasSize(2);
@@ -89,7 +89,8 @@ class ActiveApplicationServiceTest {
             new ScheduleItem("d", "DOC_SUBMIT", null, null, "FIXED", LocalDate.of(2027, 2, 1), null,
                 LocalDate.of(2027, 2, 3), null, "서류 제출")));
         var service = new ActiveApplicationService(cards,
-            new ApplicationCardParts(notices, mock(NoticeAssessmentService.class)), warnings, TestClocks.DEFAULT);
+            new LinkedNoticeService(notices), new RecordAssessmentService(mock(NoticeAssessmentService.class)),
+            warnings, TestClocks.DEFAULT);
 
         assertThat(service.findApplications(7).items().get(0).statusFlow()).isEqualTo("STANDARD_NO_DOC_TARGET");
     }

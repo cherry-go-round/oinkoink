@@ -44,7 +44,7 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
     @Override
     public List<RecordSummary> findActiveSummaries(long memberId) {
         return jdbc.sql(CARD_SELECT + "where a.member_id = :memberId and not a.is_completed" + RECENT_FIRST)
-            .param("memberId", memberId).query((rs, row) -> toCard(rs)).list();
+            .param("memberId", memberId).query((rs, row) -> toSummary(rs)).list();
     }
 
     @Override
@@ -55,14 +55,14 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
               and (cast(:noticeId as text) is null or n.service_notice_id = cast(:noticeId as text))
             """ + RECENT_FIRST)
             .param("memberId", memberId).param("completed", completed(scope)).param("noticeId", noticeId)
-            .query((rs, row) -> toRecordedCard(rs)).list();
+            .query((rs, row) -> toDetail(rs)).list();
     }
 
     @Override
     public Optional<RecordDetail> findRecord(long memberId, long applicationId) {
         return jdbc.sql(CARD_SELECT + "where a.member_id = :memberId and a.housing_application_record_id = :id")
             .param("memberId", memberId).param("id", applicationId)
-            .query((rs, row) -> toRecordedCard(rs)).optional();
+            .query((rs, row) -> toDetail(rs)).optional();
     }
 
     private static @Nullable Boolean completed(@Nullable ApplicationScope scope) {
@@ -72,7 +72,7 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
         return scope == ApplicationScope.CLOSED;
     }
 
-    private static RecordSummary toCard(ResultSet rs) throws SQLException {
+    private static RecordSummary toSummary(ResultSet rs) throws SQLException {
         return new RecordSummary(
             rs.getLong("housing_application_record_id"), rs.getString("service_notice_id"),
             rs.getString("agency"), rs.getString("title"), rs.getString("current_status"),
@@ -80,9 +80,9 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
             rs.getString("source_apply_track_id"));
     }
 
-    private RecordDetail toRecordedCard(ResultSet rs) throws SQLException {
+    private RecordDetail toDetail(ResultSet rs) throws SQLException {
         String answers = rs.getString("answers_json");
-        return new RecordDetail(toCard(rs), rs.getBoolean("is_completed"), rs.getString("termination_reason"),
+        return new RecordDetail(toSummary(rs), rs.getBoolean("is_completed"), rs.getString("termination_reason"),
             rs.getObject("updated_at", OffsetDateTime.class), rs.getString("manual_url"),
             answers == null ? null : mapper.readValue(answers, ApplicationAnswers.class));
     }

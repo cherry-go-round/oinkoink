@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.dto.response.JeonseEstimateResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeComplexesResponse;
-import com.oinkoink.domain.notice.application.dto.response.NoticeSummaryResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeStatusResponse;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
 import com.oinkoink.domain.notice.application.dto.response.ScheduleResponse;
@@ -76,7 +76,7 @@ public interface NoticeDetailApi {
             )
         )
     })
-    ApiResponse<NoticeSummaryResponse> getSummary(
+    ApiResponse<NoticeStatusResponse> getSummary(
         @Parameter(
             description = "공고 ID",
             example = "N-M08"

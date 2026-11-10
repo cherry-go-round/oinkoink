@@ -19,21 +19,21 @@ import com.oinkoink.domain.notice.application.NoticePageAssembler;
 @Service
 @Transactional(readOnly = true)
 public class ApplicationNoticeSearchService {
-    private final ApplicationNoticeSearchQueryRepository reader;
-    private final NoticeRecordCountQueryRepository records;
+    private final ApplicationNoticeSearchQueryRepository noticeSearchQueryRepository;
+    private final NoticeRecordCountQueryRepository recordCountQueryRepository;
 
-    public ApplicationNoticeSearchService(ApplicationNoticeSearchQueryRepository reader,
-        NoticeRecordCountQueryRepository records) {
-        this.reader = reader;
-        this.records = records;
+    public ApplicationNoticeSearchService(ApplicationNoticeSearchQueryRepository noticeSearchQueryRepository,
+        NoticeRecordCountQueryRepository recordCountQueryRepository) {
+        this.noticeSearchQueryRepository = noticeSearchQueryRepository;
+        this.recordCountQueryRepository = recordCountQueryRepository;
     }
 
     /**
      * @param keyword 비어 있지 않은 검색어. 앞뒤 공백은 여기서 지운다
      */
     public ApplicationNoticeSearchResponse findNotices(long memberId, String keyword, int page, int size) {
-        var result = reader.findNotices(keyword.strip(), page, size);
-        Map<Long, Integer> recordCounts = records.countByNoticeIds(memberId,
+        var result = noticeSearchQueryRepository.findNotices(keyword.strip(), page, size);
+        Map<Long, Integer> recordCounts = recordCountQueryRepository.countByNoticeIds(memberId,
             result.rows().stream().map(Row::noticeId).toList());
         List<Item> items = result.rows().stream()
             .map(row -> toItem(row, recordCounts.getOrDefault(row.noticeId(), 0)))

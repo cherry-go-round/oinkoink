@@ -28,16 +28,19 @@ import com.oinkoink.domain.housingapplication.domain.NextScheduleRule;
 public class MyApplicationService {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
-    private final ApplicationRecordQueryRepository cards;
-    private final DocumentSubmissionQueryRepository submissions;
-    private final ApplicationCardParts parts;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
+    private final DocumentSubmissionQueryRepository submissionQueryRepository;
+    private final LinkedNoticeService linkedNoticeService;
+    private final RecordAssessmentService recordAssessmentService;
     private final Clock clock;
 
-    MyApplicationService(ApplicationRecordQueryRepository cards, DocumentSubmissionQueryRepository submissions,
-        ApplicationCardParts parts, Clock clock) {
-        this.cards = cards;
-        this.submissions = submissions;
-        this.parts = parts;
+    MyApplicationService(ApplicationRecordQueryRepository recordQueryRepository,
+        DocumentSubmissionQueryRepository submissionQueryRepository,
+        LinkedNoticeService linkedNoticeService, RecordAssessmentService recordAssessmentService, Clock clock) {
+        this.recordQueryRepository = recordQueryRepository;
+        this.submissionQueryRepository = submissionQueryRepository;
+        this.linkedNoticeService = linkedNoticeService;
+        this.recordAssessmentService = recordAssessmentService;
         this.clock = clock;
     }
 
@@ -49,44 +52,46 @@ public class MyApplicationService {
         @Nullable String noticeId) {
         OffsetDateTime asOf = OffsetDateTime.now(clock);
         LocalDate today = asOf.toLocalDate();
-        return new MyApplicationListResponse(asOf, cards.findRecords(memberId, scope, noticeId).stream()
+        return new MyApplicationListResponse(asOf, recordQueryRepository.findRecords(memberId, scope, noticeId).stream()
             .map(recorded -> toItem(memberId, recorded, today)).toList());
     }
 
     /** 본인 기록이 아니거나 숫자가 아닌 id도 없는 기록으로 답한다. */
     public MyApplicationDetailResponse getApplication(long memberId, String applicationId) {
         Long id = parseId(applicationId);
-        RecordDetail recorded = id == null ? null : cards.findRecord(memberId, id).orElse(null);
+        RecordDetail recorded = id == null ? null : recordQueryRepository.findRecord(memberId, id).orElse(null);
         if (recorded == null) {
             throw new ApplicationNotFoundException(applicationId);
         }
-        RecordSummary card = recorded.summary();
-        ManualNotice manualNotice = card.noticeId() != null ? null
-            : new ManualNotice(card.title(), card.agency(), recorded.manualUrl());
-        Track track = card.trackId() == null ? null
-            : new Track(card.trackId(), card.applicantType(), card.supplyClass());
-        var submitted = submissions.findSubmissions(card.id()).stream()
+        RecordSummary summary = recorded.summary();
+        ManualNotice manualNotice = summary.noticeId() != null ? null
+            : new ManualNotice(summary.title(), summary.agency(), recorded.manualUrl());
+        Track track = summary.trackId() == null ? null
+            : new Track(summary.trackId(), summary.applicantType(), summary.supplyClass());
+        var submitted = submissionQueryRepository.findSubmissions(summary.id()).stream()
             .map(fact -> new Submission(fact.stage(), fact.submittedOn(), fact.recordedAt())).toList();
-        return new MyApplicationDetailResponse(applicationId, card.noticeId(), manualNotice, track,
+        return new MyApplicationDetailResponse(applicationId, summary.noticeId(), manualNotice, track,
             toPriorityCategory(recorded.answers()), recorded.answers(),
-            recorded.completed() ? null : parts.findAssessment(memberId, card), parts.findNotice(card).flow(),
-            recorded.completed(), card.status(), recorded.terminationReason(), recorded.statusRecordedAt(),
+            recorded.completed() ? null : recordAssessmentService.findAssessment(memberId, summary),
+            linkedNoticeService.findNotice(summary).flow(),
+            recorded.completed(), summary.status(), recorded.terminationReason(), recorded.statusRecordedAt(),
             submitted);
     }
 
     private Item toItem(long memberId, RecordDetail recorded, LocalDate today) {
-        RecordSummary card = recorded.summary();
-        var notice = parts.findNotice(card);
+        RecordSummary summary = recorded.summary();
+        var notice = linkedNoticeService.findNotice(summary);
         boolean active = !recorded.completed();
         NextSchedule next = active
-            ? NextScheduleRule.find(ApplicationStatus.valueOf(card.status()), card.trackId(), notice.schedule(), today)
+            ? NextScheduleRule.find(ApplicationStatus.valueOf(summary.status()), summary.trackId(), notice.schedule(),
+                today)
                 .map(MyApplicationService::toNextSchedule).orElse(null)
             : null;
-        return new Item(Long.toString(card.id()), card.noticeId(), card.agency(), card.title(),
-            notice.corrected(), notice.flow(), recorded.completed(), card.status(), recorded.terminationReason(),
-            recorded.statusRecordedAt(), card.applicantType(), card.supplyClass(),
+        return new Item(Long.toString(summary.id()), summary.noticeId(), summary.agency(), summary.title(),
+            notice.corrected(), notice.flow(), recorded.completed(), summary.status(), recorded.terminationReason(),
+            recorded.statusRecordedAt(), summary.applicantType(), summary.supplyClass(),
             toPriorityCategory(recorded.answers()),
-            active ? parts.findAssessment(memberId, card) : null, next);
+            active ? recordAssessmentService.findAssessment(memberId, summary) : null, next);
     }
 
     private static @Nullable PriorityCategory toPriorityCategory(@Nullable ApplicationAnswers answers) {

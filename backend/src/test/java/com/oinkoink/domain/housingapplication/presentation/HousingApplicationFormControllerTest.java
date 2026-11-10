@@ -27,7 +27,7 @@ import com.oinkoink.domain.housingapplication.application.dto.response.HousingAp
 import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.PriorityCategoryOption;
 import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.SuggestedBasis;
 import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.Track;
-import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeBasicsResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.Region;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.RegionSummary;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
@@ -62,7 +62,7 @@ class HousingApplicationFormControllerTest {
 
     @Test
     void formFollowsSpecShape() throws Exception {
-        NoticeCardResponse notice = new NoticeCardResponse("N-M08", "제주 청년 매입임대", "LH",
+        NoticeBasicsResponse notice = new NoticeBasicsResponse("N-M08", "제주 청년 매입임대", "LH",
             new RegionSummary(false, new Region("제주", "제주시"), 0), LocalDate.of(2026, 10, 2));
         when(service.getHousingApplicationForm(MEMBER_ID, "N-M08")).thenReturn(new HousingApplicationFormResponse(
             notice,

@@ -22,12 +22,13 @@ import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundExce
 @Service
 public class NoticeComplexService {
 
-    private final NoticeQueryRepository noticeQuery;
-    private final NoticeComplexQueryRepository complexQuery;
+    private final NoticeQueryRepository noticeQueryRepository;
+    private final NoticeComplexQueryRepository complexQueryRepository;
 
-    public NoticeComplexService(NoticeQueryRepository noticeQuery, NoticeComplexQueryRepository complexQuery) {
-        this.noticeQuery = noticeQuery;
-        this.complexQuery = complexQuery;
+    public NoticeComplexService(NoticeQueryRepository noticeQueryRepository,
+        NoticeComplexQueryRepository complexQueryRepository) {
+        this.noticeQueryRepository = noticeQueryRepository;
+        this.complexQueryRepository = complexQueryRepository;
     }
 
     /**
@@ -36,9 +37,9 @@ public class NoticeComplexService {
      * @throws NoticeDetailNotFoundException 없는 공고
      */
     public NoticeComplexesResponse getComplexes(String noticeId) {
-        NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
+        NoticeVersion version = noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
-        List<Complex> complexes = complexQuery.findComplexes(version.noticeVersionId()).stream()
+        List<Complex> complexes = complexQueryRepository.findComplexes(version.noticeVersionId()).stream()
             .map(NoticeComplexService::toComplex)
             .toList();
         return new NoticeComplexesResponse(noticeId, complexes);
