@@ -238,7 +238,7 @@ def test_condition_prompt_sets_needs_review_by_passing() -> None:
     assert "거짓이어도 실제로는 참일 수 있을 때" in system
     assert "세대원 중 주택 소유자는 신청 불가" in system
     assert "요건에서 컬럼이 있는 사실의 범위가 원문보다 좁을 뿐이면" in system
-    assert "미성년 세대주에 형제자매 부양 포함" in system
+    assert "(예: 장애인에 배우자 포함, 출산자녀 수에 따른 소득 기준 가산)" in system
     assert "참·거짓을 실제로 바꿀 수 있을 때만" not in system
 
 
@@ -257,7 +257,8 @@ def test_condition_prompt_picks_benefit_column_and_minor_exception() -> None:
     assert '{"contains": {"user": "recipient_benefit_types"}' in system
     assert "부모 외 세대원의 수급처럼 맞는 칸이 없으면" in system
     assert "미성년 예외만은 미등록으로 두지 않습니다" in system
-    assert "형제자매 부양 등 표현 못 한 예외는 unextracted" in system
+    # 645-v1: 형제자매 부양도 minor_head_exception_type으로 쓴다(unextracted로 넘기지 않음)
+    assert "형제자매 부양 등 표현 못 한 예외는 unextracted" not in system
     assert "is_housing_benefit" not in system and "is_education_benefit" not in system
 
 
@@ -420,7 +421,16 @@ def test_condition_prompt_keeps_unsupported_shape_with_placeholder() -> None:
     assert "NO_COLUMN|수급자 선정기준 소득인정액 이하" in system
     assert "빠진 대안 자리에 아래 NO_COLUMN 자리표시를 둡니다" in system
     assert "condition_json 에는 표현되는 대안을 쓰고, 빠진 대안은 unextracted 에" not in system
-    assert PROMPT_VERSION == "639-v1"
+
+
+def test_condition_prompt_writes_minor_head_exception_types() -> None:
+    """645-v1: 미성년 예외는 세대주 + minor_head_exception_type(원문에 있는 유형만)."""
+    system = build_system_prompt()
+
+    assert '{"in": {"user": "minor_head_exception_type"}, "set": [원문에 있는 유형]}' in system
+    assert '형제자매를 부양하는 미성년 세대주 → "SUPPORTS_SIBLINGS"' in system
+    assert "[is_household_head == true, has_children == true]" not in system
+    assert PROMPT_VERSION == "645-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:

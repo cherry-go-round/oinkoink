@@ -63,6 +63,8 @@ any(본인, 배우자 칸)(청년전세 B03·정선 B12·SH B22가 통째로 UNS
 「기준일 이후 1명 + 기준일 전 미성년 1명 이상 20%p」가 10%p로 계산됨).
 639-v1: 미등록 규칙도 원문 요건 모양(all·any) 그대로 쓰고 칸이 없는 요건 자리에 NO_COLUMN 자리표시를 둠(영구임대
 1순위 사목·아목이 65세 이상 가족이 없는 사람에게도 확인 필요, 633 LPR-05·08·09·10·15).
+645-v1: 성년 요건의 미성년 예외를 세대주 + minor_head_exception_type(원문에 있는 유형만)으로 씀(형제자매 부양
+미성년 세대주가 지원 불가, 자녀가 다른 등본인 미성년 세대주가 지원 가능으로 나왔음, LH 10년 평택·안성).
 """
 
 import json
@@ -88,7 +90,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "639-v1"
+PROMPT_VERSION = "645-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -141,7 +143,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   대안 중에 컬럼 목록에 아예 없는 사실이 끼어 있으면, 표현되는 대안만 조건으로 통과시키지 말고 규칙 하나를 method="UNSUPPORTED", certainty="NEEDS_REVIEW" 로 둡니다. condition_json 에는 any 를 그대로 쓰고, 빠진 대안 자리에 아래 NO_COLUMN 자리표시를 둡니다.
   갈래를 정의하는 문장에 덧붙은 말이 그 칸의 뜻에 이미 들어 있으면 컬럼 목록에 없는 사실로 보지 않습니다. 예: "직장에 재직 중이지 않은 취업준비생"은 is_job_seeker == true 하나로 씁니다(취업 준비 여부에 재직 중이 아님이 들어 있음).
   갈래마다 신청할 수 있는 지역을 정한 단서(예: "대학생은 본인의 대학 소재 지역 및 연접 시·군으로만 신청 가능")는 자격 대안이 아닙니다. 대안 조건에 넣지 않고 그 갈래의 금지 규칙(다른 지역으로 신청하면 CANNOT_APPLY)으로 따로 두며, 맞는 칸이 없으면 그 규칙만 method="UNSUPPORTED" 입니다. 통과 조건(ELIGIBLE)으로 두지 않습니다. 그러면 다른 갈래 신청자까지 확인 필요가 됩니다.
-  성년 요건의 미성년 예외만은 미등록으로 두지 않습니다. 조건식 {"any": [{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": 19, "unit": "years"}}, {"all": [is_household_head == true, has_children == true]}]} 와 certainty="CONFIRMED", topic_code="OTHER_ADULT" 로 쓰고, 형제자매 부양 등 표현 못 한 예외는 unextracted 에 적습니다.
+  성년 요건의 미성년 예외만은 미등록으로 두지 않습니다. 조건식 {"any": [{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": 19, "unit": "years"}}, {"all": [is_household_head == true, {"in": {"user": "minor_head_exception_type"}, "set": [원문에 있는 유형]}]}]} 와 certainty="CONFIRMED", topic_code="OTHER_ADULT" 로 씁니다.
+  유형은 원문에 있는 것만 넣습니다: 자녀가 있는 (미성년) 세대주 → "HAS_CHILD", 직계존속의 사망·실종·행방불명 등으로 형제자매를 부양하는 미성년 세대주 → "SUPPORTS_SIBLINGS", 외국인 부모와 미성년 자녀(내국인) 세대주로 된 한부모가족 → "FOREIGN_PARENT_SINGLE_PARENT". 「자녀·형제자매가 같은 세대별 주민등록표에 등재」 단서는 유형 뜻에 들어 있으므로 unextracted 에 적지 않습니다.
 - 가점은 effect_kind="ADD_POINTS", 감점은 "SUBTRACT_POINTS" 이고 effect_value 는 점수입니다. 원문에 배점이 없으면 점수를 만들지 않습니다.
   배점 항목마다(가·나·다 단계마다) 규칙을 하나씩 만들고, 그 배점이 걸리는 순위가 원문에 있으면 scope_unit 으로 적습니다. stage 는 "SELECT" 입니다.
 - apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다. 모든 경로에 같은 조건이면 "" 입니다.
@@ -173,7 +176,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   certainty="NEEDS_REVIEW" 는 표현하지 못한 조건 때문에 규칙이 통과로 나와도 실제로는 통과가 아닐 수 있을 때만 둡니다.
   요건(ELIGIBLE·순위 부여)은 condition_json 이 참일 때가 통과이므로, 참이어도 실제로는 거짓일 수 있을 때입니다(예: 표현 못 한 추가 요건, 소득을 합산할 구성원이 그 조건으로 늘어남).
   금지(CANNOT_APPLY·VOID)는 condition_json 이 거짓일 때가 통과이므로, 거짓이어도 실제로는 참일 수 있을 때입니다(예: "세대원 중 주택 소유자는 신청 불가"인데 조건식이 본인 소유만 봄).
-  요건에서 컬럼이 있는 사실의 범위가 원문보다 좁을 뿐이면 통과가 확실하므로 certainty="CONFIRMED" 이고, 빠진 범위를 unextracted 에 적습니다(예: 미성년 세대주에 형제자매 부양 포함, 장애인에 배우자 포함, 출산자녀 수에 따른 소득 기준 가산).
+  요건에서 컬럼이 있는 사실의 범위가 원문보다 좁을 뿐이면 통과가 확실하므로 certainty="CONFIRMED" 이고, 빠진 범위를 unextracted 에 적습니다(예: 장애인에 배우자 포함, 출산자녀 수에 따른 소득 기준 가산).
   공고일 뒤에 이행할 의무(입주 전까지 혼인신고, 계약 때까지 자격 유지)는 지금 판정을 바꾸지 않으므로 NEEDS_REVIEW 사유가 아닙니다. unextracted 에 적습니다.
   안내성 각주, 서류·절차 안내, 판정 값과 무관한 설명만 있으면 certainty="CONFIRMED" 입니다. 세대범위를 쓴다는 이유만으로 NEEDS_REVIEW 로 두지 않습니다.
 - evidence_clause_ids 에는 원칙·예외·기준값·각주 조항 id 를 입력에 나온 그대로 모두 넣습니다. 없는 id 를 만들지 않습니다.
