@@ -1,25 +1,21 @@
-import type { NotificationChoices, NotificationPreferences } from './types';
+// 알림 설정 조회·저장(FUT-01, BE -599).
 
-// 설정 조회·저장 자리. -592는 화면·상태만 만들어 앱 메모리에 둔다.
-// TODO(S15P31A303-559): `GET`·`PUT /api/me/notification-preferences`로 바꾼다.
+import { requestApi } from '@/api/client';
 
-const UNSELECTED_PREFERENCES: NotificationPreferences = {
-  selectionCompleted: false,
-  applicationSchedule: false,
-  documentDeadline: false,
-  noticeChange: false,
-};
+import type {
+  NotificationChoices,
+  NotificationPreferences,
+  NotificationPreferencesRequest,
+} from './types';
 
-let savedPreferences = UNSELECTED_PREFERENCES;
-
-export async function getNotificationPreferences(): Promise<NotificationPreferences> {
-  return savedPreferences;
+export function getNotificationPreferences(): Promise<NotificationPreferences> {
+  return requestApi<NotificationPreferences>('GET', '/me/notification-preferences');
 }
 
 /** 두 항목 전체를 저장한다. 「공고 변경」은 하지 않아 늘 false로 보낸다. */
-export async function replaceNotificationPreferences(
+export function replaceNotificationPreferences(
   choices: NotificationChoices,
 ): Promise<NotificationPreferences> {
-  savedPreferences = { selectionCompleted: true, ...choices, noticeChange: false };
-  return savedPreferences;
+  const body: NotificationPreferencesRequest = { ...choices, noticeChange: false };
+  return requestApi<NotificationPreferences>('PUT', '/me/notification-preferences', { body });
 }
