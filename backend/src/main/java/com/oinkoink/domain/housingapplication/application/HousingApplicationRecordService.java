@@ -1,13 +1,9 @@
 package com.oinkoink.domain.housingapplication.application;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -27,12 +23,14 @@ import com.oinkoink.domain.housingapplication.application.dto.request.LinkedAppl
 import com.oinkoink.domain.housingapplication.application.dto.request.ManualApplicationServiceRequest;
 import com.oinkoink.domain.housingapplication.application.dto.response.ApplicationCreatedResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.PriorityCategoryOption;
-import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse.ManualNotice;
-import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotClosedException;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationOptionNotAvailableException;
+import com.oinkoink.domain.housingapplication.domain.ApplicationNotClosedException;
+import com.oinkoink.domain.housingapplication.domain.HousingApplicationRecord;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
 import com.oinkoink.domain.housingapplication.domain.LikedHouse;
+import com.oinkoink.domain.housingapplication.domain.ManualNotice;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswer;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.domain.TerminationReason;
@@ -53,7 +51,6 @@ public class HousingApplicationRecordService {
 
     private static final String LINKED = "LINKED";
     private static final String MANUAL = "MANUAL";
-    private static final Set<String> URL_SCHEMES = Set.of("http", "https");
     private static final Answers NO_ANSWERS = new Answers(null, null, null);
 
     private final HousingApplicationFormService formService;
@@ -107,14 +104,15 @@ public class HousingApplicationRecordService {
      */
     @Transactional
     public ApplicationCreatedResponse createManual(long memberId, ManualApplicationServiceRequest request) {
-        ManualNotice notice = toManualNotice(request.name(), request.agency(), request.url());
+        ManualNotice notice = ManualNotice.of(request.name(), request.agency(), request.url());
 
         TerminationReason reason = request.terminationReason();
         OffsetDateTime createdAt = OffsetDateTime.now(clock);
         long id = writer.createManual(new ManualRecord(memberId, notice.name(), notice.agency(), notice.url(),
             request.status().name(), reason != null, name(reason), createdAt));
         increaseInputVersionIfClosed(memberId, reason != null);
-        return new ApplicationCreatedResponse(Long.toString(id), MANUAL, null, null, null, notice,
+        return new ApplicationCreatedResponse(Long.toString(id), MANUAL, null, null, null,
+            new MyApplicationDetailResponse.ManualNotice(notice.name(), notice.agency(), notice.url()),
             request.status().name(), reason != null, name(reason), createdAt);
     }
 
@@ -129,22 +127,15 @@ public class HousingApplicationRecordService {
     @Transactional
     public void replaceAnswers(long memberId, String applicationId, ApplicationAnswersServiceRequest request) {
         StoredRecord stored = getRecord(memberId, applicationId);
-        String noticeId = stored.noticeId();
-        if (noticeId == null) {
-            throw new InvalidApplicationRecordException("직접 입력 기록은 공고명·공급기관·링크로 고칩니다.");
-        }
-        LinkedAnswers linked = resolveAnswers(noticeId, request.answers());
-        NoticeVersion version = linked.version();
-        boolean unchanged = linked.answers().equals(stored.answers())
-            && Objects.equals(version.noticeVersionId(), stored.noticeVersionId())
-            && Objects.equals(version.ruleRevision(), stored.ruleRevision())
-            && Objects.equals(linked.applyTrackId(), stored.applyTrackId());
-        if (unchanged) {
+        HousingApplicationRecord record = stored.record();
+        LinkedAnswers linked = resolveAnswers(record.linkedNoticeId(), request.answers());
+        if (linked.isSameAs(stored)) {
             return;
         }
-        writer.updateLinked(stored.applicationId(), new LinkedUpdate(version.noticeVersionId(),
+        NoticeVersion version = linked.version();
+        writer.updateLinked(record.id(), new LinkedUpdate(version.noticeVersionId(),
             version.ruleRevision(), linked.applyTrackId(), linked.answers()));
-        increaseInputVersionIfClosed(memberId, stored.completed());
+        increaseInputVersionIfClosed(memberId, record.completed());
     }
 
     /**
@@ -157,16 +148,14 @@ public class HousingApplicationRecordService {
     @Transactional
     public void replaceManualNotice(long memberId, String applicationId, String name, @Nullable String agency,
         @Nullable String url) {
-        StoredRecord stored = getRecord(memberId, applicationId);
-        if (stored.manualNotice() == null) {
-            throw new InvalidApplicationRecordException("공고 연결 기록은 신청 항목으로 고칩니다.");
-        }
-        ManualNotice notice = toManualNotice(name, agency, url);
-        if (notice.equals(stored.manualNotice())) {
+        HousingApplicationRecord record = getRecord(memberId, applicationId).record();
+        record.verifyManual();
+        ManualNotice notice = ManualNotice.of(name, agency, url);
+        if (record.hasManualNotice(notice)) {
             return;
         }
-        writer.updateManual(stored.applicationId(), notice);
-        increaseInputVersionIfClosed(memberId, stored.completed());
+        writer.updateManual(record.id(), notice);
+        increaseInputVersionIfClosed(memberId, record.completed());
     }
 
     /**
@@ -178,11 +167,9 @@ public class HousingApplicationRecordService {
      */
     @Transactional
     public void deleteApplication(long memberId, String applicationId) {
-        StoredRecord stored = getRecord(memberId, applicationId);
-        if (!stored.completed()) {
-            throw new ApplicationNotClosedException(applicationId);
-        }
-        writer.delete(stored.applicationId());
+        HousingApplicationRecord record = getRecord(memberId, applicationId).record();
+        record.verifyDeletable();
+        writer.delete(record.id());
         inputVersionService.increaseInputVersion(memberId);
     }
 
@@ -224,18 +211,6 @@ public class HousingApplicationRecordService {
         if (closed) {
             inputVersionService.increaseInputVersion(memberId);
         }
-    }
-
-    private static ManualNotice toManualNotice(String rawName, @Nullable String rawAgency, @Nullable String rawUrl) {
-        String name = rawName.strip();
-        if (name.isEmpty()) {
-            throw new InvalidApplicationRecordException("공고명이 비었습니다.");
-        }
-        String url = blankToNull(rawUrl);
-        if (url != null && !isWebUrl(url)) {
-            throw new InvalidApplicationRecordException("공고 링크는 http·https 주소여야 합니다.");
-        }
-        return new ManualNotice(name, blankToNull(rawAgency), url);
     }
 
     private static RecordAnswer toAnswer(@Nullable FieldAnswer answer) {
@@ -325,23 +300,6 @@ public class HousingApplicationRecordService {
         return reason == null ? null : reason.name();
     }
 
-    private static @Nullable String blankToNull(@Nullable String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value.strip();
-    }
-
-    private static boolean isWebUrl(String url) {
-        try {
-            URI uri = new URI(url);
-            String scheme = uri.getScheme();
-            return scheme != null && URL_SCHEMES.contains(scheme.toLowerCase(Locale.ROOT)) && uri.getHost() != null;
-        } catch (URISyntaxException exception) {
-            return false;
-        }
-    }
-
     /** 고른 선정순위 선택지와 그 선택지의 신청 구분 */
     private record PriorityChoice(PriorityCategoryOption option, NoticeTrack track) {
     }
@@ -354,5 +312,13 @@ public class HousingApplicationRecordService {
      */
     private record LinkedAnswers(NoticeVersion version, @Nullable String trackId, @Nullable Long applyTrackId,
         ApplicationAnswers answers) {
+
+        /** 저장한 답·공고 버전·규칙 차수·신청 구분과 모두 같은가. 같으면 저장하지 않는다(B12). */
+        boolean isSameAs(StoredRecord stored) {
+            return answers.equals(stored.answers())
+                && Objects.equals(version.noticeVersionId(), stored.noticeVersionId())
+                && Objects.equals(version.ruleRevision(), stored.ruleRevision())
+                && Objects.equals(applyTrackId, stored.applyTrackId());
+        }
     }
 }

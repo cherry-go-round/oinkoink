@@ -28,6 +28,7 @@ import com.oinkoink.domain.housingapplication.application.dto.response.DocumentL
 import com.oinkoink.domain.housingapplication.application.dto.response.DocumentListResponse.Target;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.DocumentRequirementNotFoundException;
+import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.DocumentCheckState;
 import com.oinkoink.domain.housingapplication.domain.DocumentDecision;
 import com.oinkoink.domain.housingapplication.domain.DocumentListRule;
@@ -76,8 +77,8 @@ public class DocumentListService {
     public DocumentListResponse findDocuments(long memberId, String applicationId, @Nullable DocumentStage stage) {
         RecordDetail recorded = getRecord(memberId, applicationId);
         RecordSummary summary = recorded.summary();
-        LinkedNotice notice = stages.findLinkedNotice(summary);
-        DocumentStage current = stages.findCurrentStage(summary, notice);
+        LinkedNotice notice = stages.findLinkedNotice(summary.noticeId());
+        DocumentStage current = stages.findCurrentStage(ApplicationStatus.valueOf(summary.status()), notice);
         if (notice == null) {
             return missing(applicationId, recorded.manualUrl(), current, stage);
         }
@@ -120,7 +121,7 @@ public class DocumentListService {
      * @throws DocumentRequirementNotFoundException 직접 입력 기록이거나 현재 공고에 없는 요건
      */
     public DocumentDetailResponse getDocument(long memberId, String applicationId, String requirementId) {
-        LinkedNotice notice = stages.findLinkedNotice(getRecord(memberId, applicationId).summary());
+        LinkedNotice notice = stages.findLinkedNotice(getRecord(memberId, applicationId).summary().noticeId());
         if (notice == null) {
             throw new DocumentRequirementNotFoundException();
         }

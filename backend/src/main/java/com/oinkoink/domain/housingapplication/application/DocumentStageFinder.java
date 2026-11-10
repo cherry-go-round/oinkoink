@@ -5,7 +5,6 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlowRule;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
@@ -27,9 +26,12 @@ public class DocumentStageFinder {
         this.notices = notices;
     }
 
-    /** 연결한 공고의 현재 판본. 직접 입력 기록이거나 공개한 분석(규칙 차수)이 없으면 null이다. */
-    public @Nullable LinkedNotice findLinkedNotice(RecordSummary summary) {
-        String noticeId = summary.noticeId();
+    /**
+     * 연결한 공고의 현재 판본. 직접 입력 기록이거나 공개한 분석(규칙 차수)이 없으면 null이다.
+     *
+     * @param noticeId 기록이 연결한 서비스 공고 id. 직접 입력 기록이면 null
+     */
+    public @Nullable LinkedNotice findLinkedNotice(@Nullable String noticeId) {
         NoticeVersion version = noticeId == null ? null : notices.findCurrentVersion(noticeId).orElse(null);
         Integer revision = version == null ? null : version.ruleRevision();
         return version == null || revision == null ? null : new LinkedNotice(version, revision);
@@ -40,8 +42,7 @@ public class DocumentStageFinder {
      *
      * @param notice {@link #findLinkedNotice}의 결과. 없으면 null
      */
-    public DocumentStage findCurrentStage(RecordSummary summary, @Nullable LinkedNotice notice) {
-        ApplicationStatus status = ApplicationStatus.valueOf(summary.status());
+    public DocumentStage findCurrentStage(ApplicationStatus status, @Nullable LinkedNotice notice) {
         return DocumentStageRule.findCurrentStage(status, notice == null ? null : findFlow(notice));
     }
 

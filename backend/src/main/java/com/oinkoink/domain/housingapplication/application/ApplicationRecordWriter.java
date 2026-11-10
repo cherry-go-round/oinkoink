@@ -5,8 +5,9 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse.ManualNotice;
+import com.oinkoink.domain.housingapplication.domain.HousingApplicationRecord;
 import com.oinkoink.domain.housingapplication.domain.LikedHouse;
+import com.oinkoink.domain.housingapplication.domain.ManualNotice;
 
 /** 신청 기록 등록(B10·B11)·수정(B12·B13)·삭제(B7)의 저장. 등록 시각은 호출자가 정하고, 수정 시각은 DB 트리거가
  * {@code updated_at}에 남긴다. */
@@ -18,7 +19,7 @@ public interface ApplicationRecordWriter {
     /** @return 새 신청 기록 id */
     long createManual(ManualRecord record);
 
-    /** 회원의 기록 한 건. 다른 회원 기록은 없는 것으로 답한다 */
+    /** 회원의 기록 한 건과 그 제출 단계. 다른 회원 기록은 없는 것으로 답한다 */
     Optional<StoredRecord> findRecord(long memberId, long applicationId);
 
     /** 칸별 답과 공고 버전·규칙 차수·신청 구분을 바꾼다(B12) */
@@ -51,19 +52,18 @@ public interface ApplicationRecordWriter {
     }
 
     /**
-     * @param noticeId 공고 연결 기록의 서비스 공고 id(N-…). 직접 입력이면 null
-     * @param answers 공고 연결 기록의 칸별 답. 칸이 생기기 전(-310) 기록이면 null
-     * @param manualNotice 직접 입력 기록이면 있다
+     * 저장한 기록 한 건. 규칙 판단은 루트가 하고, 나머지는 칸별 답 수정(B12)이 공고 현재 버전으로 다시 정한 값과 견주는 데
+     * 쓴다.
+     *
+     * @param record 신청 기록 애그리거트의 루트(제출한 단계 포함)
+     * @param answers 공고 연결 기록의 칸별 답. 직접 입력이거나 칸이 생기기 전(-310) 기록이면 null
      */
     record StoredRecord(
-        long applicationId,
-        @Nullable String noticeId,
+        HousingApplicationRecord record,
         @Nullable Long noticeVersionId,
         @Nullable Integer ruleRevision,
         @Nullable Long applyTrackId,
-        @Nullable ApplicationAnswers answers,
-        @Nullable ManualNotice manualNotice,
-        boolean completed) {
+        @Nullable ApplicationAnswers answers) {
     }
 
     record LinkedUpdate(

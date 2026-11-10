@@ -2,9 +2,12 @@ package com.oinkoink.domain.housingapplication.infrastructure;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,8 +15,12 @@ import org.springframework.stereotype.Repository;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationAnswers;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter;
-import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse.ManualNotice;
+import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
+import com.oinkoink.domain.housingapplication.domain.HousingApplicationRecord;
 import com.oinkoink.domain.housingapplication.domain.LikedHouse;
+import com.oinkoink.domain.housingapplication.domain.ManualNotice;
+import com.oinkoink.domain.housingapplication.domain.SubmissionStage;
+import com.oinkoink.domain.housingapplication.domain.TerminationReason;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -71,7 +78,9 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
                 select a.housing_application_record_id, n.service_notice_id, a.notice_version_id, a.rule_revision,
                        a.apply_track_id, a.answers_json::text as answers, a.manual_notice_name,
                        a.manual_metadata_json->>'agency' as agency, a.manual_metadata_json->>'url' as url,
-                       a.is_completed
+                       a.current_status, a.is_completed, a.termination_reason,
+                       (select string_agg(s.stage, ',') from housing.document_submission_fact s
+                        where s.housing_application_record_id = a.housing_application_record_id) as submitted_stages
                 from housing.housing_application_record a
                 left join housing.notice n on n.notice_id = a.notice_id
                 where a.member_id = :memberId and a.housing_application_record_id = :id
@@ -121,15 +130,29 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
     private StoredRecord toStoredRecord(ResultSet rs) throws SQLException {
         String answers = rs.getString("answers");
         String manualName = rs.getString("manual_notice_name");
-        return new StoredRecord(
+        String reason = rs.getString("termination_reason");
+        HousingApplicationRecord record = new HousingApplicationRecord(
             rs.getLong("housing_application_record_id"),
             rs.getString("service_notice_id"),
+            manualName == null ? null : new ManualNotice(manualName, rs.getString("agency"), rs.getString("url")),
+            ApplicationStatus.valueOf(rs.getString("current_status")),
+            rs.getBoolean("is_completed"),
+            reason == null ? null : TerminationReason.valueOf(reason),
+            toStages(rs.getString("submitted_stages")));
+        return new StoredRecord(
+            record,
             rs.getObject("notice_version_id", Long.class),
             rs.getObject("rule_revision", Integer.class),
             rs.getObject("apply_track_id", Long.class),
-            answers == null ? null : mapper.readValue(answers, ApplicationAnswers.class),
-            manualName == null ? null : new ManualNotice(manualName, rs.getString("agency"), rs.getString("url")),
-            rs.getBoolean("is_completed"));
+            answers == null ? null : mapper.readValue(answers, ApplicationAnswers.class));
+    }
+
+    /** {@code string_agg}로 이은 제출 단계. 제출 기록이 없으면 null이다. */
+    private static Set<SubmissionStage> toStages(@Nullable String joined) {
+        if (joined == null) {
+            return Set.of();
+        }
+        return Arrays.stream(joined.split(",")).map(SubmissionStage::valueOf).collect(Collectors.toSet());
     }
 
     /** 찜한 주택 그대로(모집단위 이름표 × 주택형). 읽는 쪽은 {@link JdbcApplicationTargetQueryRepository} */

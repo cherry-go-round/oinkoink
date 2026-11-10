@@ -7,12 +7,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.oinkoink.domain.housingapplication.application.exception.ApplicationClosedException;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.DocumentRequirementNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.DocumentStageNotCurrentException;
-import com.oinkoink.domain.housingapplication.application.exception.DocumentStageSubmittedException;
 import com.oinkoink.domain.housingapplication.application.exception.MyMyNotAvailableException;
+import com.oinkoink.domain.housingapplication.domain.ApplicationClosedException;
+import com.oinkoink.domain.housingapplication.domain.DocumentStageSubmittedException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.response.ApiResponse;
 
