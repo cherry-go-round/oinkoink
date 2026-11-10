@@ -232,7 +232,7 @@ AI 이미지 하나(`ai/Dockerfile`)로 컨테이너 두 개를 띄운다. 둘 �
 | 컨테이너 | 하는 일 | 접근 | 메모리 | 비밀값 파일 |
 | --- | --- | --- | --- | --- |
 | `oinkoink-ai-api` | 판정 API, 배치 트리거 받기 | 내부망 `http://ai-api:8000` (backend가 부름) | 512MB | `/opt/oinkoink/env/ai-api.env` (`POSTGRES_*`, 지금은 없어도 뜬다) |
-| `oinkoink-ai-worker` | 계속 떠 있으면서 DB 작업 테이블을 보고 배치(수집→파싱→추출→저장)를 돌림. 1개만 | 없음 | 1GB | `/opt/oinkoink/env/ai-worker.env` (필수) |
+| `oinkoink-ai-worker` | 계속 떠 있으면서 DB 작업 테이블을 보고 배치(수집→파싱→추출→저장)를 돌림. 1개만 | 없음 | 3GB | `/opt/oinkoink/env/ai-worker.env` (필수) |
 
 **배치 시각은 서버가 아니라 backend(Spring 스케줄러)가 정한다.** 정해진 시각에 backend가 ai-api에 트리거를 보내면 ai-api가 작업 행을 남기고, ai-worker가 그 작업을 가져가 처리한다. 서버에 cron은 없다.
 
