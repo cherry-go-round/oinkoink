@@ -5,7 +5,11 @@ import pytest
 from oinkoink_ai.floor_plan.gh_web import parse_gh_floor_plans, parse_gh_house_type
 from oinkoink_ai.floor_plan.lh_web import build_lh_image_url, parse_lh_floor_plans
 from oinkoink_ai.floor_plan.models import FloorPlanSource
-from oinkoink_ai.floor_plan.myhome import build_keywords, parse_myhome_house_type
+from oinkoink_ai.floor_plan.myhome import (
+    build_building_keywords,
+    build_keywords,
+    parse_myhome_house_type,
+)
 from oinkoink_ai.floor_plan.names import build_road_key, clean_complex_name, split_region
 
 # 정선사북 행복주택(NV-LH-2015122300020995). 주석 줄이 먼저 있고, 투시도 칸·다른 분류 항목이 섞인다
@@ -195,6 +199,21 @@ def test_build_keywords(name: str, address: str, expected: list[str]) -> None:
     region = split_region(address)
     assert region is not None
     assert build_keywords(name, *region) == expected
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        ("전남광주통합특별시 북구 중문로 55(우산동,우산주공3차아파트)", ["주공"]),
+        ("전남광주통합특별시 북구 삼정로 7(두암동,율곡타운아파트,두암주공2단지아파트)",
+         ["율곡타운", "주공"]),
+        ("전남광주통합특별시 여수시 미평로 77(미평동,미평주공아파트)", ["주공"]),
+        ("충청남도 공주시 관골2길 24-5(신관동,덕성그린시티빌)", ["덕성그린시티빌"]),
+        ("충청남도 공주시 관골2길 24-5", []),
+    ],
+)  # fmt: skip
+def test_build_building_keywords(address: str, expected: list[str]) -> None:
+    assert build_building_keywords(address) == expected
 
 
 def test_build_road_key_and_region() -> None:

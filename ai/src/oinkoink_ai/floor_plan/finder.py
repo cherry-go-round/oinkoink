@@ -1,6 +1,6 @@
 """공고 버전 하나의 평면도 찾기(623). 출처 순서를 정한다.
 
-- LH: 공고 상세 화면 → 없으면 단지마다 마이홈포털
+- LH: 공고 상세 화면 → 없으면 단지마다 마이홈포털. 단지 하나 공고는 단지 이름을 비운다
 - GH: 공고 상세 화면
 - SH: 모집단위(단지)마다 SH주택정보
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 
 from oinkoink_ai.core.config import Settings
@@ -67,6 +67,10 @@ class FloorPlanFinder:
                     self._try_complex(
                         search, target, partial(self._myhome.fetch_floor_plans, complex_info)
                     )
+            if len(target.complexes) <= 1:
+                # 단지 하나 공고는 단지 이름을 비운다. 모집단위 이름이 주소 모양이면(「…중문로
+                # 55 영구임대주택」) 화면이 단지 이름과 맞추지 못해 평면도를 숨긴다(GH 845와 같다)
+                search.refs = [replace(ref, complex_name=None) for ref in search.refs]
         elif target.agency is Agency.GH:
             if notice_url:
                 self._try(search, target, lambda: fetch_gh_floor_plans(self._client, notice_url))

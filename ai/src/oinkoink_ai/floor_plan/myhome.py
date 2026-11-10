@@ -11,6 +11,8 @@
 
 단지는 우리 단지 이름에서 뽑은 낱말로 찾고, 도로명·건물번호가 우리 주소와 같은 단지가 하나일
 때만 고른다. 없거나 둘 이상이면 고르지 않는다(잘못된 평면도보다 없는 편이 낫다).
+이름으로 못 찾으면 주소 괄호의 건물 이름에서 뽑은 낱말로 한 번 더 찾는다. 옛 영구임대는
+마이홈포털에 「주공3차아파트」·「주공 2단지 아파트」처럼 지명 없이 올라 있다(광주우산3·두암2).
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ IMAGE_LIST_PATH = "/hws/portal/sch/selectImageList.do"
 PREVIEW_PATH = "/jfile/preview.do"
 _FLOOR_PLAN_KIND = "04"
 _NO_IMAGES = "XXX"
+_ADDRESS_PARENS = re.compile(r"\(([^()]*)\)\s*$")
 _MAX_PAGES = 4  # 쪽당 5행. 이름 낱말로 좁힌 목록이라 20행이면 충분하다
 _WHOLE_PLAN_WORDS = frozenset({"형별", "세대별", "타입별", "주택형별", "단위", "단위세대", ""})
 # 단지 이름 앞에 붙는 시도 줄임말(「광주오치」, 「인천논현」)
@@ -72,7 +75,11 @@ class MyHomeFinder:
         codes = self._find_region_codes(*region)
         if codes is None:
             return None
-        for keyword in build_keywords(complex_info.name, *region):
+        keywords = [
+            *build_keywords(complex_info.name, *region),
+            *build_building_keywords(complex_info.source_address),
+        ]
+        for keyword in dict.fromkeys(keywords):
             rows = [
                 row
                 for row in self._list_houses(codes, keyword)
@@ -186,6 +193,30 @@ def build_keywords(name: str, sido: str, words: list[str]) -> list[str]:
             stripped = stripped[len(word) :]
     keywords = [cleaned, stripped, stripped[:2]]
     return [k for k in dict.fromkeys(keywords) if len(k) >= 2]
+
+
+def build_building_keywords(address: str) -> list[str]:
+    """주소 괄호의 건물 이름 → 검색 낱말. 동 이름·「아파트」·「N차」·「N단지」를 뗀다.
+
+    「…중문로 55(우산동,우산주공3차아파트)」→ [주공],
+    「(두암동,율곡타운아파트,두암주공2단지아파트)」→ [율곡타운, 주공].
+    """
+    match = _ADDRESS_PARENS.search(address or "")
+    if match is None:
+        return []
+    items = [item.strip() for item in match.group(1).split(",") if item.strip()]
+    dong = next((item[:-1] for item in items if re.fullmatch(r"\S+[동가리]", item)), "")
+    keywords = []
+    for item in items:
+        if re.fullmatch(r"\S+[동가리]", item):
+            continue
+        word = item.replace(" ", "")
+        if len(dong) >= 2 and word.startswith(dong):
+            word = word[len(dong) :]
+        word = re.sub(r"아파트|\d+(?:차|단지)?", "", word)
+        if len(word) >= 2:
+            keywords.append(word)
+    return list(dict.fromkeys(keywords))
 
 
 def parse_myhome_house_type(description: str) -> str | None:

@@ -34,8 +34,11 @@ NONSAN = {
 
 
 class FakeSites:
-    def __init__(self, *, robots: str = "User-agent: *\nDisallow: /upload\n", houses=None):
+    def __init__(
+        self, *, robots: str = "User-agent: *\nDisallow: /upload\n", houses=None, keyword="논현"
+    ):
         self.robots = robots
+        self.keyword = keyword
         self.houses = houses if houses is not None else [NONSAN]
         self.paths: list[str] = []
 
@@ -60,7 +63,7 @@ class FakeSites:
             return httpx2.Response(200, text=json.dumps({"result": [code]}))
         if parts.path == "/hws/portal/sch/selectRentalHouseInfoList.do":
             assert (form["brtcCode"], form["signguCode"]) == ("28", "200")
-            rows = self.houses if form["hsmpNm"] == "논현" else []
+            rows = self.houses if form["hsmpNm"] == self.keyword else []
             return httpx2.Response(200, json={"resultCnt": len(rows), "resultList": rows})
         if parts.path == "/hws/portal/sch/selectImageList.do":
             images = [
@@ -121,8 +124,8 @@ def test_lh_notice_page_first(settings: Settings) -> None:
     assert [(r.source, r.house_type, r.image_url) for r in search.refs] == [
         (FloorPlanSource.LH_NOTICE, "31A(청년)", f"{LH}/upload/Files/upload_dec/2025/a.jpg")
     ]
-    # 단지 탭 하나와 우리 단지 하나가 같은 순서라 단지 이름을 붙인다
-    assert search.refs[0].complex_name == "인천논현 2단지 국민임대"
+    # 단지 하나 공고는 단지 이름을 비운다(화면이 공고 평면도를 모두 보인다)
+    assert search.refs[0].complex_name is None
     assert search.complexes == 0  # 공고 화면에 있으면 마이홈포털을 부르지 않는다
     assert not any(p.startswith("myhome.example/hws") for p in sites.paths)
 
@@ -142,7 +145,7 @@ def test_lh_falls_back_to_myhome_by_address(settings: Settings, houses: list[dic
     search = _finder(settings, sites).fetch_floor_plans(target)
 
     assert [(r.source, r.house_type, r.file_name, r.complex_name) for r in search.refs] == [
-        (FloorPlanSource.MYHOME, "39A", "39A", "인천논현 2단지 국민임대")
+        (FloorPlanSource.MYHOME, "39A", "39A", None)
     ]
     assert search.refs[0].image_url == (
         f"{MYHOME}/jfile/preview.do?fileId=FLE00006074&fileSeq=1&beanId=null&uploadPathKey="
@@ -167,6 +170,33 @@ def test_myhome_skips_unclear_house(settings: Settings, houses: list[dict]) -> N
 
     assert search.refs == []
     assert (search.complexes, search.complexes_matched) == (1, 0)
+
+
+def test_myhome_keeps_complex_name_when_notice_has_many(settings: Settings) -> None:
+    sites = FakeSites()
+    address = "인천광역시 남동구 만수로 1"
+    other = NoticeComplex("인천만수 1단지", address, address)
+    target = FloorPlanTarget("NV-LH-1-1", Agency.LH, None, complexes=[NONHYEON, other])
+
+    search = _finder(settings, sites).fetch_floor_plans(target)
+
+    assert {r.complex_name for r in search.refs} == {"인천논현 2단지 국민임대"}
+    assert (search.complexes, search.complexes_matched) == (2, 1)
+
+
+def test_myhome_finds_house_by_building_name_in_address(settings: Settings) -> None:
+    # 광주우산3: 마이홈포털에는 「주공3차아파트」로 올라 있어 단지 이름 낱말로는 못 찾는다
+    sites = FakeSites(houses=[{**NONSAN, "hsmpNm": "주공3차아파트"}], keyword="주공")
+    complex_info = NoticeComplex(
+        "인천만수3",
+        "인천광역시 남동구 은봉로166번길 27(만수동,만수주공3차아파트)",
+        "인천광역시 남동구 은봉로166번길 27",
+    )
+    target = FloorPlanTarget("NV-LH-1-1", Agency.LH, None, complexes=[complex_info])
+
+    search = _finder(settings, sites).fetch_floor_plans(target)
+
+    assert [(r.source, r.house_type) for r in search.refs] == [(FloorPlanSource.MYHOME, "39A")]
 
 
 def test_sh_matches_by_gu_and_uses_houseinfo_path(settings: Settings) -> None:
