@@ -250,7 +250,20 @@ const complexApplication: MockApplication = {
     failureReason: null,
     rank: { state: 'RANKED', value: 2 },
   },
-  multipleApplicationNotice: { message: '서류 제출 시 다른 공고 신청이 제한될 수 있어요.' },
+  // 가짜 값: 서류제출 대상이고 아직 서류를 내지 않은 기록의 안내(B1 모양).
+  multipleApplicationNotice: {
+    applicationId: 'application-lh-jeju',
+    restrictionId: 'DX-application-lh-jeju',
+    restrictionCode: 'DOC_SUBMITTED',
+    label: 'FUTURE_IMPACT',
+    wording: 'WILL_RESTRICT',
+    sourceNoticeId: 'lh-jeju-youth-purchase',
+    sourceNoticeName: '제주 청년매입',
+    releaseEvent: 'ANNOUNCEMENT',
+    releaseDate: '2026-12-14',
+    regionCheckRequired: false,
+    sameTypeNames: ['청년 매입임대', '든든전세주택'],
+  },
 };
 
 const searchApplication: MockApplication = {

@@ -273,6 +273,14 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 추출이 저장한 `evidence_link`(`owner_kind = doc_requirement`)를 읽는다. AI·DB는 바뀌지 않았다. 지금 공고 버전에 그 요건의 근거가 없으면 `404 SUBJECT_NOT_FOUND`다. FE는 B20 `evidenceClauseIds`가 빈 서류에는 링크를 두지 않는다
 - B20 `evidenceClauseIds` 설명의 「A7 근거 열기」를 A8로 고쳤다. B20은 판정 근거가 아니라 공고 서류표의 근거라서다
 
+### 11/10 공고 상세의 이미 신청한 공고 (-333)
+
+- B14: 보는 공고에 내 진행 중 신청 기록이 있으면 `DOC_SUBMITTED`·`RESERVE_HOLD` 안내를 고친다. 앱에 실제 신청일이 없어 신청 순서를 알 수 없기 때문이다
+  - 아직 서류를 내지 않은 앞으로 영향(`WILL_RESTRICT`·`MAY_RESTRICT`)은 내지 않는다. 이 공고 신청이 먼저이고 원문에 처리가 없다(DUP 결정 47 미기재)
+  - 이미 걸린 제한(`RESTRICTED`·`MAY_BE_RESTRICTED`)은 `label: STATUS_CHECK`, 새 문형 `ALREADY_APPLIED_MAY_NOT_COUNT`로 바꾼다. 다른 값은 그대로다
+  - 상태 모름·날짜 경과, 기록 간 대조 안내(`SAME_NOTICE_DATE`·`RESERVE_REPLACED`)는 그대로다
+- B1·B15는 바뀌지 않는다
+
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
@@ -5509,6 +5517,7 @@ BE는 어떤 문형인지까지 판단하고 문장은 FE가 화면 문맥에 �
 | `RESERVE_ONE_OF_TWO` | 같은 유형의 예비 두 건 중 어느 쪽이 먼저인지 알 수 없다(날짜가 모두 같거나 비교 날짜가 불확실). 양쪽 카드에 나오며 상태 확인을 요청한다. B1·B15에 나온다(-312) | (예) 「{counterpartNoticeName}」와 둘 중 한 곳만 예비 지위가 남을 수 있어요 · 상태 확인 |
 | `RESERVE_FUTURE_MAY_BE_REPLACED` | B14 대상 공고에서 예비로 선정되면 먼저 나온 `affectedNoticeName`의 지위가 없어질 수 있다(-612) | 이 공고에서 예비로 선정되면 「{affectedNoticeName}」의 예비 지위가 없어질 수 있어요 |
 | `RESERVE_FUTURE_ONE_OF_TWO` | B14 대상 공고에서 예비로 선정되면 기록 공고와 대상 공고 중 어느 쪽의 지위가 없어질지 알 수 없다(-612) | 이 공고에서 예비로 선정되면 「{recordNoticeName}」와 이 공고 중 한 곳의 예비 지위가 없어질 수 있어요 |
+| `ALREADY_APPLIED_MAY_NOT_COUNT` | B14 대상 공고에 내 진행 중 기록이 있는데 `DOC_SUBMITTED`·`RESERVE_HOLD` 제한이 이미 걸렸다. 신청 순서를 알 수 없어 단정하지 않는다(-333) | `DOC_SUBMITTED`: 「{sourceNoticeName}」에 서류를 먼저 냈다면 이 신청은 인정되지 않을 수 있어요 / `RESERVE_HOLD`: 「{sourceNoticeName}」 예비·당첨 중에 신청했다면 이 신청은 인정되지 않을 수 있어요 |
 | `MOVE_IN_WILL_CLEAR` | 건설형 4종 중 다른 공고(`counterpartNoticeName`)에 당첨했거나 계약했다(`counterpartStatus`). 입주하면 이 예비 카드의 대기명부에서 빠진다. 입주나 지위 소멸을 확정하지 않으며 상태 확인을 요청한다. B1·B15에만 나온다(-380) | (예) 「{counterpartNoticeName}」에 입주하면 이 공고의 대기명부에서 빠져요 · 상태 확인 |
 | `MOVE_IN_MAY_CLEAR` | 위와 같으나 근거 조항에 원문 충돌이 있어 단정하지 않는다. B1·B15에만 나온다(-380) | (예) 「{counterpartNoticeName}」에 입주하면 이 공고의 대기명부에서 빠질 수 있어요 · 상태 확인 |
 | `RESTRICTED` · `MAY_BE_RESTRICTED` · `STATUS_UNKNOWN` | `SAME_NOTICE_DATE`에서 각각 제한·가능성·상태 미확인을 나타낸다. `releaseEvent`는 `APPLICATION_RECORD_END`다(-311) | 같은 상품·같은 확정 공고일 공고의 신청 기록과 현재 공고를 함께 표시한다 |
@@ -5537,6 +5546,7 @@ BE는 어떤 문형인지까지 판단하고 문장은 FE가 화면 문맥에 �
 | --- | --- | --- |
 | 안내 없음 | 200, `totalCount: 0`, `items: []` | 줄 없음. 제한이 없다는 뜻이 아니므로 그런 문구를 만들지 않는다 |
 | 진행 중 신청 기록 없음 | 200, 빈 목록 | 줄 없음 |
+| 이 공고에 내 진행 중 기록이 있음 | `DOC_SUBMITTED`·`RESERVE_HOLD`의 앞으로 영향은 빠지고, 이미 걸린 제한은 `STATUS_CHECK`·`ALREADY_APPLIED_MAY_NOT_COUNT`(-333) | 신청 순서를 확인하도록 조건부 문장 |
 | 없는 공고 | 404 `NOTICE_NOT_FOUND` | A14와 같다 |
 | 미인증 | 401 `UNAUTHORIZED` | 공통 처리 |
 | 대조 오류 | 공통 5xx | 안내 줄만 숨기고 공고 상세는 유지한다. |

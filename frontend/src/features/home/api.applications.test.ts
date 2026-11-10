@@ -66,3 +66,38 @@ describe('B1 홈 신청 기록 카드 변환', () => {
     expect(toHomeApplications({ asOf: '2026-11-04T11:00:00+09:00', items: [] }).items).toEqual([]);
   });
 });
+
+describe('B1 중복신청 안내', () => {
+  const notice: NonNullable<Item['multipleApplicationNotice']> = {
+    applicationId: '1024',
+    restrictionId: 'DX-1',
+    restrictionCode: 'DOC_SUBMITTED',
+    label: 'CURRENT_RESTRICTION',
+    wording: 'RESTRICTED',
+    sourceNoticeId: 'notice-lh-jeju',
+    sourceNoticeName: '제주 청년매입',
+    releaseEvent: 'ANNOUNCEMENT',
+    releaseDate: '2026-12-14',
+    regionCheckRequired: false,
+    sameTypeNames: ['청년 매입임대'],
+  };
+
+  test('문형 코드로 카드 문장을 만든다', () => {
+    expect(
+      convert({ ...base, multipleApplicationNotice: notice }).multipleApplicationNotice,
+    ).toMatchObject({
+      labelText: '다른 공고 신청 불가',
+      message: '12.14 발표까지 같은 유형의 다른 공고에 신청할 수 없어요',
+      scopeText: '같은 유형: 청년 매입임대',
+    });
+  });
+
+  test('그리지 못하는 안내(-555 범위)면 줄이 없다', () => {
+    expect(
+      convert({
+        ...base,
+        multipleApplicationNotice: { ...notice, restrictionCode: 'MOVE_IN_CLEAR' },
+      }).multipleApplicationNotice,
+    ).toBeNull();
+  });
+});

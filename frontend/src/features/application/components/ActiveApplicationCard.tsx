@@ -16,6 +16,9 @@ import {
   type TerminationReason,
 } from '@/utils/statusFlow';
 
+import { MultipleApplicationNoticeRow } from '@/features/multipleApplication/components/MultipleApplicationNoticeRow';
+import type { MultipleApplicationNoticeLine } from '@/features/multipleApplication/types';
+
 import type { DocumentProgressSummary } from '../documentProgress';
 import { useDocumentProgress } from '../hooks/useDocumentProgress';
 import type { ApplicationListItem, NextAction } from '../types';
@@ -24,8 +27,12 @@ import { StatusSteps } from './StatusSteps';
 
 interface ActiveApplicationCardProps {
   application: ApplicationListItem;
+  /** 중복신청 안내 한 줄(B15). 없으면 null */
+  multipleApplicationNotice: MultipleApplicationNoticeLine | null;
   onStatusChange: (applicationId: string, status: HousingApplicationStatus) => void;
   onTerminate: (applicationId: string, reason: TerminationReason) => void;
+  onNoticeEvidencePress: (line: MultipleApplicationNoticeLine) => void;
+  onNoticeActionPress: (line: MultipleApplicationNoticeLine) => void;
 }
 
 /** D-day 칩 글자. 오늘이면 'D-day'. */
@@ -52,8 +59,11 @@ function getDueLine(
  */
 export function ActiveApplicationCard({
   application,
+  multipleApplicationNotice,
   onStatusChange,
   onTerminate,
+  onNoticeEvidencePress,
+  onNoticeActionPress,
 }: ActiveApplicationCardProps) {
   const editButtonRef = useRef<View>(null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
@@ -168,17 +178,12 @@ export function ActiveApplicationCard({
         </View>
       )}
 
-      {application.multipleApplicationNotice !== null && (
-        <View style={styles.multipleApplicationNotice}>
-          <Text style={styles.multipleApplicationTitle}>중복신청 안내</Text>
-          <Text style={styles.multipleApplicationMessage}>
-            {application.multipleApplicationNotice}
-          </Text>
-          {/* TODO(S15P31A303-213): 중복신청 제한 내용 화면(DUP-01)이 생기면 연결한다. */}
-          <Pressable accessibilityRole="link">
-            <Text style={styles.multipleApplicationLink}>자세히 보기 ›</Text>
-          </Pressable>
-        </View>
+      {multipleApplicationNotice !== null && (
+        <MultipleApplicationNoticeRow
+          line={multipleApplicationNotice}
+          onEvidencePress={onNoticeEvidencePress}
+          onActionPress={onNoticeActionPress}
+        />
       )}
 
       {menuAnchor !== null && (
@@ -291,25 +296,5 @@ const styles = StyleSheet.create({
     height: sizes.progressBarHeight,
     borderRadius: radius[2],
     backgroundColor: colors.textAccent,
-  },
-  // 하늘색(color/bg/info): 사용자가 확인할 일이 있는 안내
-  multipleApplicationNotice: {
-    gap: spacing[4],
-    paddingVertical: fineSpacing[10],
-    paddingHorizontal: spacing[12],
-    borderRadius: radius[10],
-    backgroundColor: colors.bgInfo,
-  },
-  multipleApplicationTitle: {
-    ...textStyles.caption12Bold,
-    color: colors.textAccent,
-  },
-  multipleApplicationMessage: {
-    ...textStyles.caption12Regular,
-    color: colors.textPrimary,
-  },
-  multipleApplicationLink: {
-    ...textStyles.caption12Bold,
-    color: colors.textSecondary,
   },
 });

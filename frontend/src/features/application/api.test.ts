@@ -30,7 +30,6 @@ const base: Item = {
     date: '2026-10-30',
     time: null,
   },
-  multipleApplicationNotice: '서류를 내면 다른 공고에 신청할 수 없어요',
 };
 
 function convert(item: Item) {
@@ -60,7 +59,7 @@ describe('B2 신청 카드 요약 줄', () => {
 });
 
 describe('B2 응답 → 카드', () => {
-  test('진행 중 기록은 다음 할 일과 중복 신청 안내를 보인다', () => {
+  test('진행 중 기록은 다음 할 일을 보인다(중복신청 안내는 B15로 따로 받는다)', () => {
     expect(convert(base)).toMatchObject({
       id: '1024',
       isCompleted: false,
@@ -69,11 +68,10 @@ describe('B2 응답 → 카드', () => {
         dueText: '10.30 (금) 마감',
         daysLeft: 7,
       },
-      multipleApplicationNotice: '서류를 내면 다른 공고에 신청할 수 없어요',
     });
   });
 
-  test('종료 기록은 다음 할 일과 중복 신청 안내가 없고 종료 이유를 넘긴다', () => {
+  test('종료 기록은 다음 할 일이 없고 종료 이유를 넘긴다', () => {
     expect(
       convert({
         ...base,
@@ -85,7 +83,6 @@ describe('B2 응답 → 카드', () => {
       isCompleted: true,
       closedReason: 'NOT_SELECTED',
       nextAction: null,
-      multipleApplicationNotice: null,
     });
   });
 });

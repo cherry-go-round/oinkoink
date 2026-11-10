@@ -2,21 +2,28 @@ package com.oinkoink.domain.housingapplication.domain;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
 /** DUP-01~04. 현재 기록과 확인된 조항만 대조하며 기록·기관 신청 상태를 변경하지 않는다. */
 public final class MultipleApplicationRule {
+    /** 기록 하나와 조항으로 신청을 막는 제한(188). 공고 상세의 이미 신청한 공고 처리가 이 둘에만 걸린다. */
+    private static final Set<String> APPLY_RESTRICTION_CODES = Set.of("DOC_SUBMITTED", "RESERVE_HOLD");
+
     private MultipleApplicationRule() {
     }
 
     public enum Label { CURRENT_RESTRICTION, FUTURE_IMPACT, STATUS_CHECK }
 
-    /** 문장의 종류. 실제 문장은 화면 문맥에 따라 FE가 만든다. */
+    /**
+     * 문장의 종류. 실제 문장은 화면 문맥에 따라 FE가 만든다. ALREADY_APPLIED_MAY_NOT_COUNT는 공고 상세(B14)에서 그 공고에
+     * 이미 진행 중 기록이 있을 때만 쓴다.
+     */
     public enum Wording { WILL_RESTRICT, MAY_RESTRICT, RESTRICTED, MAY_BE_RESTRICTED, STATUS_UNKNOWN, RESULT_CHECK,
         RESERVE_MAY_BE_REPLACED, RESERVE_ONE_OF_TWO, RESERVE_FUTURE_MAY_BE_REPLACED,
-        RESERVE_FUTURE_ONE_OF_TWO, MOVE_IN_WILL_CLEAR, MOVE_IN_MAY_CLEAR }
+        RESERVE_FUTURE_ONE_OF_TWO, MOVE_IN_WILL_CLEAR, MOVE_IN_MAY_CLEAR, ALREADY_APPLIED_MAY_NOT_COUNT }
 
     /** 제한이 풀리는 시점의 기준. STATUS_END는 계약 또는 예비자 지위 종료다. */
     public enum ReleaseEvent { ANNOUNCEMENT, DOC_SUBMIT_END, STATUS_END, APPLICATION_RECORD_END }
@@ -96,6 +103,13 @@ public final class MultipleApplicationRule {
                 sourceNoticeName, evidenceClauseIds, counterpartNoticeId, counterpartNoticeName,
                 counterpartStatus, null, null, null, null, null);
         }
+
+        private Guidance withPhrase(Label newLabel, Wording newWording) {
+            return new Guidance(restrictionCode, newLabel, newWording, releaseEvent, releaseDate, regionCheckRequired,
+                sourceNoticeId, sourceNoticeName, evidenceClauseIds, counterpartNoticeId, counterpartNoticeName,
+                counterpartStatus, recordNoticeId, recordNoticeName, recordStatus, recordNoticeDate,
+                futureReserveImpact);
+        }
     }
 
     /** 공고 상세의 조건부 예비 영향. 순서를 알 수 없으면 두 값이 모두 null이다. */
@@ -130,6 +144,24 @@ public final class MultipleApplicationRule {
             noticeId,
             record.title(),
             restriction.evidenceClauseIds()));
+    }
+
+    /**
+     * 공고 상세(B14)에서 보는 공고에 이미 진행 중 기록이 있을 때 DOC_SUBMITTED·RESERVE_HOLD 안내를 고친다.
+     * 앱에는 실제 신청일이 없어 어느 쪽을 먼저 신청했는지 알 수 없다.
+     * 아직 서류를 내지 않은 앞으로 영향은 이 공고 신청이 먼저인 게 분명하고 원문에 처리가 없어 안내하지 않는다(DUP 결정 47).
+     * 이미 걸린 제한은 「신청할 수 없어요」로 단정하지 않고 상태 확인으로 바꾼다. 상태 모름·날짜 경과와 다른 제한은 그대로다.
+     */
+    public static Optional<Guidance> reviewForAppliedNotice(Guidance guidance) {
+        if (!APPLY_RESTRICTION_CODES.contains(guidance.restrictionCode())) {
+            return Optional.of(guidance);
+        }
+        return switch (guidance.wording()) {
+            case WILL_RESTRICT, MAY_RESTRICT -> Optional.empty();
+            case RESTRICTED, MAY_BE_RESTRICTED ->
+                Optional.of(guidance.withPhrase(Label.STATUS_CHECK, Wording.ALREADY_APPLIED_MAY_NOT_COUNT));
+            default -> Optional.of(guidance);
+        };
     }
 
     /** 날짜 경과가 상태 모름보다 먼저다. 지역 범위는 비교하지 않으므로 현재 제한을 단정하지 않고 상태 확인으로 둔다. */

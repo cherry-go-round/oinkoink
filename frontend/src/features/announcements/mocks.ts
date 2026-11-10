@@ -286,6 +286,11 @@ const PAGING_NOTICES: MockNotice[] = Array.from({ length: 20 }, (_, index) => {
 
 const MOCK_NOTICES: MockNotice[] = [...FIGMA_NOTICES, ...PAGING_NOTICES];
 
+/** mock 공고 제목. 중복신청 mock(B14)이 공고 유형을 비교할 때 쓴다. 목록에 없는 id면 null. */
+export function findMockNoticeTitle(noticeId: string): string | null {
+  return MOCK_NOTICES.find((notice) => notice.item.noticeId === noticeId)?.item.title ?? null;
+}
+
 /** 쿼리 값 하나를 목록으로. 같은 이름을 반복하면 배열로 온다. */
 function toList(value: ApiQuery[string]): string[] {
   if (value === undefined) {

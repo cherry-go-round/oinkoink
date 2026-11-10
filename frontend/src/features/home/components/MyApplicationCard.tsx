@@ -13,6 +13,9 @@ import type {
   MyApplication,
   TerminationReason,
 } from '../types';
+import { MultipleApplicationNoticeRow } from '@/features/multipleApplication/components/MultipleApplicationNoticeRow';
+import type { MultipleApplicationNoticeLine } from '@/features/multipleApplication/types';
+
 import { ContractCompleteNotice } from './ContractCompleteNotice';
 import { ProgressEditMenu, type MenuAnchor } from '@/components/ProgressEditMenu';
 
@@ -30,6 +33,10 @@ interface MyApplicationCardProps {
   onTerminate: (applicationId: string, reason: TerminationReason) => void;
   /** 계약 완료 후 '신청 이력으로 옮기기' */
   onArchive: (applicationId: string) => void;
+  /** 중복신청 안내의 「제한 내용 확인 ›」 */
+  onNoticeEvidencePress: (line: MultipleApplicationNoticeLine) => void;
+  /** 중복신청 안내의 상태 등록·결과 등록 */
+  onNoticeActionPress: (line: MultipleApplicationNoticeLine) => void;
 }
 
 /**
@@ -41,6 +48,8 @@ export function MyApplicationCard({
   onStatusChange,
   onTerminate,
   onArchive,
+  onNoticeEvidencePress,
+  onNoticeActionPress,
 }: MyApplicationCardProps) {
   const stepEditButtonRef = useRef<View>(null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
@@ -135,16 +144,11 @@ export function MyApplicationCard({
       )}
 
       {!isContractCompleted && application.multipleApplicationNotice !== null && (
-        <View style={styles.multipleApplicationNotice}>
-          <Text style={styles.multipleApplicationNoticeTitle}>중복신청 안내</Text>
-          <Text style={styles.multipleApplicationNoticeMessage}>
-            {application.multipleApplicationNotice.message}
-          </Text>
-          {/* TODO: 제한 내용 화면(DUP-01, S15P31A303-213)이 생기면 연결한다. */}
-          <Pressable accessibilityRole="link">
-            <Text style={styles.multipleApplicationNoticeLink}>제한 내용 확인 ›</Text>
-          </Pressable>
-        </View>
+        <MultipleApplicationNoticeRow
+          line={application.multipleApplicationNotice}
+          onEvidencePress={onNoticeEvidencePress}
+          onActionPress={onNoticeActionPress}
+        />
       )}
 
       {menuAnchor !== null && (
@@ -248,24 +252,5 @@ const styles = StyleSheet.create({
   stepEditIcon: {
     width: sizes.iconSmall,
     height: sizes.iconSmall,
-  },
-  // 하늘색(color/bg/info): 사용자가 확인할 일이 있는 안내.
-  multipleApplicationNotice: {
-    gap: fineSpacing[6],
-    padding: spacing[12],
-    borderRadius: radius[10],
-    backgroundColor: colors.bgInfo,
-  },
-  multipleApplicationNoticeTitle: {
-    ...textStyles.caption12Bold,
-    color: colors.textAccent,
-  },
-  multipleApplicationNoticeMessage: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
-  },
-  multipleApplicationNoticeLink: {
-    ...textStyles.caption11Medium,
-    color: colors.textSecondary,
   },
 });
