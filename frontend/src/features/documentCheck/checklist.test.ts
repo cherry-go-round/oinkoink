@@ -4,6 +4,8 @@ import {
   getCopiesLabel,
   getDocumentSubText,
   getGroupLabel,
+  groupConditionalDocuments,
+  OTHER_CONDITION_GROUP,
   replaceTargetStates,
   splitDocumentsByDecision,
   summarizeDocument,
@@ -27,6 +29,7 @@ function document(overrides: Partial<ApplicationDocument> = {}): ApplicationDocu
     stage: 'REVIEW',
     name: '소득금액증명',
     decision: 'REQUIRED',
+    conditionGroup: null,
     reasonText: '공고에서 제출하도록 한 서류예요.',
     checkQuestion: null,
     acquireTypes: ['EXTERNAL_ISSUE', 'MYMY'],
@@ -102,6 +105,7 @@ describe('countProgress·splitDocumentsByDecision·replaceTargetStates', () => {
     stage: 'REVIEW',
     preview: false,
     trackNeeded: false,
+    myConditionGroups: [],
     totalCount: 4,
     groups: [
       {
@@ -162,5 +166,56 @@ describe('countProgress·splitDocumentsByDecision·replaceTargetStates', () => {
     const next = replaceTargetStates(withPeople, 'DR-1', ['PERSON:32'], 'PREPARED');
     const targets = next.groups[0].documents[0].targets;
     expect(targets.map((item) => item.state)).toEqual(['UNPREPARED', 'PREPARED']);
+  });
+});
+
+describe('groupConditionalDocuments', () => {
+  const conditionalDocuments = [
+    document({ requirementId: 'DR-1', decision: 'CONDITIONAL', conditionGroup: '대리 신청' }),
+    document({ requirementId: 'DR-2', decision: 'CONDITIONAL', conditionGroup: '신혼부부·신생아' }),
+    document({ requirementId: 'DR-3', decision: 'CONDITIONAL', conditionGroup: '수급자' }),
+  ];
+
+  it('내 묶음(myConditionGroups 순)을 맨 앞에 두고 표시한다', () => {
+    const groups = groupConditionalDocuments(conditionalDocuments, ['수급자', '청년·대학생']);
+    expect(groups.map((group) => [group.label, group.isMine])).toEqual([
+      ['수급자', true],
+      ['신혼부부·신생아', false],
+      ['대리 신청', false],
+    ]);
+  });
+
+  it('사람 유형 → 신청 방법 → 「그 밖의 경우」 순으로 묶고, 같은 순위 안은 처음 나온 순서다', () => {
+    const groups = groupConditionalDocuments(
+      [
+        document({
+          requirementId: 'DR-1',
+          decision: 'CONDITIONAL',
+          conditionGroup: OTHER_CONDITION_GROUP,
+        }),
+        document({ requirementId: 'DR-3', decision: 'CONDITIONAL', conditionGroup: '대리 신청' }),
+        document({
+          requirementId: 'DR-2',
+          decision: 'CONDITIONAL',
+          conditionGroup: '신혼부부·신생아',
+        }),
+        document({ requirementId: 'DR-6', decision: 'CONDITIONAL', conditionGroup: '차상위계층' }),
+        document({
+          requirementId: 'DR-4',
+          decision: 'CONDITIONAL',
+          conditionGroup: '신혼부부·신생아',
+        }),
+        document({ requirementId: 'DR-5', decision: 'CONDITIONAL', conditionGroup: null }),
+      ],
+      [],
+    );
+    expect(
+      groups.map((group) => [group.label, group.documents.map((item) => item.requirementId)]),
+    ).toEqual([
+      ['신혼부부·신생아', ['DR-2', 'DR-4']],
+      ['차상위계층', ['DR-6']],
+      ['대리 신청', ['DR-3']],
+      [OTHER_CONDITION_GROUP, ['DR-1', 'DR-5']],
+    ]);
   });
 });

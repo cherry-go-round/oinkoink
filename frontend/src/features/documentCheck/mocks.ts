@@ -7,7 +7,7 @@
 
 import { ApiError } from '@/api/client';
 
-import { countProgress } from './checklist';
+import { countProgress, OTHER_CONDITION_GROUP } from './checklist';
 import type {
   ApplicationDocument,
   ApplicationDocumentsResponse,
@@ -28,6 +28,8 @@ interface MockDocument {
   acquireTypes: string[];
   reasonText: string;
   decision?: ApplicationDocument['decision'];
+  /** 해당자 서류의 대상 유형. BE 단어 규칙(-642)이 같은 문장에 내리는 값 */
+  conditionGroup?: string;
   copies?: number;
   evidenceClauseIds?: string[];
   target?: MockTarget;
@@ -37,6 +39,8 @@ interface MockSet {
   stage: DocumentStage;
   nextStage: DocumentStage | null;
   trackNeeded: boolean;
+  /** 기록의 선정순위·신청자 유형에 맞는 묶음(B20 `myConditionGroups`) */
+  myConditionGroups: string[];
   documents: MockDocument[];
   deadline: DocumentProgressResponse['deadline'];
 }
@@ -50,6 +54,8 @@ const MOCK_SETS: Record<string, MockSet> = {
     stage: 'REVIEW',
     nextStage: 'CONTRACT',
     trackNeeded: false,
+    // 신혼부부 유형으로 「1순위 · 수급자」를 고른 기록
+    myConditionGroups: ['수급자', '신혼부부·신생아'],
     deadline: {
       event: 'DOC_SUBMIT',
       point: 'END',
@@ -95,6 +101,23 @@ const MOCK_SETS: Record<string, MockSet> = {
         acquireTypes: ['EXTERNAL_ISSUE'],
         reasonText: '주민등록표등본에서 배우자 확인이 불가한 경우(세대분리, 미혼, 이혼, 사별 등)',
         decision: 'CONDITIONAL',
+        conditionGroup: '배우자 관련',
+      },
+      {
+        requirementId: 'DR-MOCK-PREGNANCY',
+        name: '(임신중) 모집공고일로부터 1개월 이내 발급받은 임신진단서',
+        acquireTypes: ['EXTERNAL_ISSUE'],
+        reasonText: '신생아 가구 해당 시 제출 (임신중인 경우)',
+        decision: 'CONDITIONAL',
+        conditionGroup: '신혼부부·신생아',
+      },
+      {
+        requirementId: 'DR-MOCK-ADOPTION',
+        name: '(입양) 입양관계증명서',
+        acquireTypes: ['EXTERNAL_ISSUE'],
+        reasonText: '신생아 가구 해당 시 제출 (입양의 경우)',
+        decision: 'CONDITIONAL',
+        conditionGroup: '신혼부부·신생아',
       },
       {
         requirementId: 'DR-MOCK-FOREIGNER',
@@ -102,6 +125,7 @@ const MOCK_SETS: Record<string, MockSet> = {
         acquireTypes: ['EXTERNAL_ISSUE'],
         reasonText: '해당자만 제출: 배우자가 외국인인 경우',
         decision: 'CONDITIONAL',
+        conditionGroup: '외국인',
       },
       {
         requirementId: 'DR-MOCK-BASIC-LIVELIHOOD',
@@ -109,6 +133,7 @@ const MOCK_SETS: Record<string, MockSet> = {
         acquireTypes: ['EXTERNAL_ISSUE'],
         reasonText: '생계ㆍ의료급여 수급자(세대원 포함)',
         decision: 'CONDITIONAL',
+        conditionGroup: '수급자',
         target: { ...SELF, state: 'PREPARED', needsReconfirmation: true },
       },
       {
@@ -117,6 +142,7 @@ const MOCK_SETS: Record<string, MockSet> = {
         acquireTypes: ['EXTERNAL_ISSUE'],
         reasonText: '지원대상 한부모가족',
         decision: 'CONDITIONAL',
+        conditionGroup: '한부모가족',
       },
       {
         requirementId: 'DR-MOCK-RANK',
@@ -124,6 +150,7 @@ const MOCK_SETS: Record<string, MockSet> = {
         acquireTypes: ['EXTERNAL_ISSUE'],
         reasonText: '청약 배점을 인정받으려는 경우',
         decision: 'CONDITIONAL',
+        conditionGroup: '가점',
       },
       {
         requirementId: 'DR-MOCK-POWER',
@@ -131,12 +158,21 @@ const MOCK_SETS: Record<string, MockSet> = {
         acquireTypes: ['NOTICE_FORM'],
         reasonText: '기타 대리인이 대리 신청할 때. 인감증명방식은 인감증명서상의 도장',
         decision: 'CONDITIONAL',
+        conditionGroup: '대리 신청',
       },
       {
         requirementId: 'DR-MOCK-AGENT-ID',
         name: '대리인의 신분증(주민등록증, 운전면허증, 여권만 인정)',
         acquireTypes: ['SELF'],
         reasonText: '기타 대리인이 대리 신청할 때 공통',
+        decision: 'CONDITIONAL',
+        conditionGroup: '대리 신청',
+      },
+      {
+        requirementId: 'DR-MOCK-ETC',
+        name: '기타서류',
+        acquireTypes: ['SELF'],
+        reasonText: '그 밖에 추가 증빙이 필요한 경우 해당 추가 서류를 제출',
         decision: 'CONDITIONAL',
       },
     ],
@@ -145,6 +181,7 @@ const MOCK_SETS: Record<string, MockSet> = {
     stage: 'CONTRACT',
     nextStage: 'AFTER_HOUSING',
     trackNeeded: true,
+    myConditionGroups: [],
     deadline: {
       event: 'CONTRACT',
       point: 'END',
@@ -190,6 +227,8 @@ function toDocument(applicationId: string, stage: DocumentStage, mock: MockDocum
     stage,
     name: mock.name,
     decision: mock.decision ?? 'REQUIRED',
+    conditionGroup:
+      mock.decision === 'CONDITIONAL' ? (mock.conditionGroup ?? OTHER_CONDITION_GROUP) : null,
     reasonText: mock.reasonText,
     checkQuestion: null, // -415 이후 추출이 만들지 않아 실서버에서 항상 null이다
     acquireTypes: mock.acquireTypes,
@@ -228,6 +267,7 @@ export function findMockApplicationDocuments(applicationId: string): Application
       stage: 'APPLY',
       preview: false,
       trackNeeded: false,
+      myConditionGroups: [],
       totalCount: 0,
       groups: [],
     };
@@ -242,6 +282,7 @@ export function findMockApplicationDocuments(applicationId: string): Application
     stage: set.stage,
     preview: false,
     trackNeeded: set.trackNeeded,
+    myConditionGroups: set.myConditionGroups,
     totalCount: documents.length,
     groups: toGroups(documents),
   };

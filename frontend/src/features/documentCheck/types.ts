@@ -29,6 +29,8 @@ export interface ApplicationDocument {
   stage: DocumentStage;
   name: string;
   decision: DocumentDecision;
+  /** 해당자 서류의 대상 유형(「신혼부부·신생아」 등, -642). 정하지 못하면 「그 밖의 경우」, 필수 서류면 null */
+  conditionGroup: string | null;
   /** 필요 이유. 해당자 서류면 누가 내는지(공고 원문 조건) */
   reasonText: string | null;
   /** 해당자 서류일 때 해당하는지 묻는 질문. 공고에 없으면 null */
@@ -60,6 +62,8 @@ export interface ApplicationDocumentsResponse {
   preview: boolean;
   /** 신청 구분이 없어 공통 서류만 담았는지 */
   trackNeeded: boolean;
+  /** 이 기록의 선정순위·신청자 유형에 맞는 해당자 서류 묶음(-642). 맨 위에 펼친다 */
+  myConditionGroups: string[];
   totalCount: number;
   groups: DocumentGroup[];
 }

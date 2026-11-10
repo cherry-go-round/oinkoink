@@ -114,6 +114,65 @@ export function splitDocumentsByDecision(groups: DocumentGroup[]): {
   return { requiredGroups, conditionalDocuments };
 }
 
+/** 대상 유형을 정하지 못한 해당자 서류의 묶음 이름(B20과 같다). */
+export const OTHER_CONDITION_GROUP = '그 밖의 경우';
+
+/** 해당자 서류 한 묶음(-642). */
+export interface ConditionGroup {
+  label: string;
+  documents: ApplicationDocument[];
+  /** 이 기록의 선정순위·신청자 유형에 맞는 묶음(B20 `myConditionGroups`)인지 */
+  isMine: boolean;
+}
+
+/**
+ * 사람이 아니라 신청 방법에 따른 묶음(B20 `conditionGroup` 값). 대부분의 사용자와 상관없어 사람 유형 묶음 뒤에 둔다.
+ * BE 단어 규칙(`DocumentListRule`)의 이름과 같아야 한다.
+ */
+const PROCEDURE_CONDITION_GROUPS = [
+  '대리 신청',
+  '현장 접수',
+  '마이데이터 이용',
+  '신분증 보완',
+  '주소 변동',
+];
+
+/**
+ * 묶음 순서: 내 묶음(`myGroups` 순) → 사람 유형(처음 나온 순) → 신청 방법 → 「그 밖의 경우」.
+ * 내 묶음은 음수라 다른 묶음보다 앞이고, 그 안은 `myGroups`의 순서다.
+ */
+function getConditionGroupRank(label: string, myGroups: string[]): number {
+  const mine = myGroups.indexOf(label);
+  if (mine >= 0) {
+    return mine - myGroups.length;
+  }
+  if (label === OTHER_CONDITION_GROUP) {
+    return 2;
+  }
+  return PROCEDURE_CONDITION_GROUPS.includes(label) ? 1 : 0;
+}
+
+/**
+ * 해당자 서류를 대상 유형별로 묶는다. 같은 순위 안은 처음 나온 순서다.
+ *
+ * @param myGroups 이 기록에 맞는 묶음 이름(B20 `myConditionGroups`). 맨 앞에 둔다
+ */
+export function groupConditionalDocuments(
+  documents: ApplicationDocument[],
+  myGroups: string[],
+): ConditionGroup[] {
+  const groups = new Map<string, ApplicationDocument[]>();
+  for (const document of documents) {
+    const label = document.conditionGroup ?? OTHER_CONDITION_GROUP;
+    groups.set(label, [...(groups.get(label) ?? []), document]);
+  }
+  return [...groups]
+    .map(([label, items]) => ({ label, documents: items, isMine: myGroups.includes(label) }))
+    .sort(
+      (a, b) => getConditionGroupRank(a.label, myGroups) - getConditionGroupRank(b.label, myGroups),
+    );
+}
+
 /** 체크 저장을 화면에 먼저 반영한 목록. 고른 사람의 상태를 바꾸고 다시 확인 표시를 지운다. */
 export function replaceTargetStates(
   response: ApplicationDocumentsResponse,
