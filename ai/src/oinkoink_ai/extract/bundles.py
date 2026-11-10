@@ -83,6 +83,20 @@ _CRITERIA_LINKS = [
     (re.compile(r"총\s*자산|자산\s*가액|자동차\s*가액|자산\s*기준"), re.compile(r"자산기준")),
     (re.compile(r"배점|가점"), re.compile(r"배점")),
 ]
+# 기준 절 제목이 없을 때 붙이는 소득·자산 기준표(643): 머리 낱말, 가구원수 칸, 뺄 임대조건 표
+_CRITERIA_TABLE_HEAD = re.compile(r"소득\s*기준|월평균\s*소득")
+_HOUSEHOLD_SIZE_CELL = re.compile(r"\d\s*인\s*가구")
+_RENT_TABLE = re.compile(r"보증금|임대료")
+_CRITERIA_TABLE_MAX_CHARS = 3000
+# 머리 칸이 이보다 길면 기준표가 아니다(GH 배점표는 첫 줄이 「⑨사회취약 계층 … 월평균소득 70%…」)
+_CRITERIA_HEAD_CELL_MAX = 40
+# 기준 절 자신(「소득 및 자산보유 기준」·「배점기준표」)에는 다른 절 기준표를 붙이지 않는다
+_CRITERIA_OWN_TITLE = re.compile(r"(?:소득|자산|배점|가점).*기준|기준표")
+_TABLE_RULE = re.compile(r"\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*")
+_CRITERIA_TABLE_MAX = 3
+# 서식을 가리키는 붙임 참조(643): 붙임 앞 이 글자 안에 서식 낱말이 있으면 서식 붙임이다
+_FORM_REF_WORDS = re.compile(r"신청서|서명|동의서|작성|서식|확인서")
+_FORM_REF_WINDOW = 20
 # 공통 기준 절에서 뺄 제목: 갱신 할증 장의 "소득기준 초과"·"자산기준 초과"(510 793·992)
 _NOT_CRITERIA_TITLE = re.compile(r"초과|갱신|할증")
 # 용어는 짧게 잡는다. 길게 잡으면 "주택이란"의 용어가 "주택이"가 된다(510: 72개 공고 194묶음)
@@ -917,6 +931,18 @@ def _attach_references(
                     continue
                 for cid in run.clause_ids:
                     add(cid, f"공통 기준 절「{title}」")
+        # 기준 절 제목이 없으면 다른 절의 소득·자산 기준표만 붙인다(643: SH 도전숙은 기준표가
+        # 신청자격 절 안에 있어, 선정기준 묶음이 「기준표 없음」으로 순위에서 소득을 뺐다)
+        if (
+            bundle.kind_basis != "PROHIBITION"
+            and _CRITERIA_LINKS[0][0].search(own_text)
+            and not any(a.reason.startswith("공통 기준 절") for a in bundle.attachments)
+            and not any(
+                _CRITERIA_OWN_TITLE.search(_normalize_title(t)) for t in bundle.section_path
+            )
+        ):
+            for cid in _find_criteria_tables(index, notice_kind, own):
+                add(cid, "다른 절의 소득·자산 기준표")
         # 붙인 공통 기준 절의 용어도 본다(622: 영구임대 B12는 붙인 기준표에만 「출생자녀수」가 있다)
         criteria = [index.clauses[a.clause_id].text for a in bundle.attachments]
         flat = re.sub(r"\s+", "", "\n".join([own_text, *criteria]))
@@ -945,6 +971,12 @@ def _attach_references(
             if why != _NOT_ATTACHED:
                 for cid in found:
                     add(cid, reason)
+            if (
+                not found
+                and kind == "붙임"
+                and _is_form_appendix_ref(index.clauses[source_id].text, target)
+            ):
+                continue  # 서식 붙임은 찾아도 붙이지 않는다(512). 못 찾아도 규칙에 영향 없음(643)
             if not found:
                 bundle.unresolved_refs.append(UnresolvedRef(kind, target, why, source_id))
     sources = {*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)}
@@ -954,6 +986,46 @@ def _attach_references(
         if (clause_id in sources or clause.parent_clause_id in sources)
         and _cites_law_appendix(clause.text)
     )
+
+
+def _find_criteria_tables(index: _Index, notice_kind: DocumentKind, own: set[str]) -> list[str]:
+    """공고문의 소득·자산 기준표 조항(643).
+
+    표 머리에 「소득 기준」·「월평균소득」이 있고 「n인 가구」 칸이 있는 표만 본다.
+    임대보증금·임대료 표는 머리에 소득 구간이 있어도 기준표가 아니다.
+    """
+    found: list[str] = []
+    for clause in index.list_blocks(notice_kind):
+        top = clause.parent_clause_id or clause.clause_id
+        text = clause.text
+        if top in own or not text.lstrip().startswith("|") or len(text) > _CRITERIA_TABLE_MAX_CHARS:
+            continue
+        # 머리 줄(첫 줄과 구분선 뒤 첫 줄)만 본다. 순위·서류 표는 본문 칸에 「월평균소득」이 있다
+        rows = [line for line in text.strip().splitlines() if not _TABLE_RULE.fullmatch(line)]
+        head = "\n".join(rows[:2])
+        cells = [cell.strip() for cell in rows[0].strip().strip("|").split("|")]
+        if (
+            not _CRITERIA_TABLE_HEAD.search(rows[0])
+            or any(len(cell) > _CRITERIA_HEAD_CELL_MAX for cell in cells)
+            or not _HOUSEHOLD_SIZE_CELL.search(head)
+            or _RENT_TABLE.search(head)
+        ):
+            continue
+        found.append(clause.clause_id)
+    return found[:_CRITERIA_TABLE_MAX]
+
+
+def _is_form_appendix_ref(text: str, target: str) -> bool:
+    """「(신청서 서명, 붙임1 참조)」처럼 서식을 가리키는 붙임 참조(643).
+
+    붙임 앞 같은 괄호·문장 안에서 서식 낱말을 찾는다.
+    """
+    for match in re.finditer(rf"붙임\s*{re.escape(target)}(?!\d)", text):
+        before = text[max(0, match.start() - _FORM_REF_WINDOW) : match.start()]
+        before = re.split(r"[)）\n]|다\s*\.", before)[-1]
+        if _FORM_REF_WORDS.search(before):
+            return True
+    return False
 
 
 def _find_ref_subject(text: str) -> str:

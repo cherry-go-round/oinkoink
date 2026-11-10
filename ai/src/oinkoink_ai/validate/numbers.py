@@ -1,7 +1,8 @@
 """근거 원문의 숫자·날짜와 조건식·값참조표의 값을 대조한다(P6 ③). PoC 154 `unit_values`를 옮겼다.
 
 - 숫자 바로 뒤 단위(천원·만원·만·억·%)를 따른다. "4,542만원" → 45,420,000,
-  "3억 4,500만원" → 345,000,000. 괄호로 감싼 숫자도 같다. "( 345 )백만원" → 345,000,000(359).
+  "3억 4,500만원" → 345,000,000, "2억4천5백만원" → 245,000,000(643). 괄호로 감싼 숫자도
+  같다. "( 345 )백만원" → 345,000,000(359).
 - 표는 칸마다 그 열 머리글의 단위((천원)·(만원))를 쓴다. 머리글이 (천원)이면 바꾸지 않은 숫자는
   허용하지 않는다(154: 181,600(천원) → 181,600,000 통과, 181,600·18,160,000 검출).
 - 글에 "천원"·"만원" 표기가 따로 있으면 단위 없는 숫자에 천원·만원 환산도 허용한다.
@@ -26,6 +27,8 @@ _PAREN_UNIT = re.compile(
 )
 _UNIT_NOTE = re.compile(r"\(?\s*단위\s*[:：]\s*(천\s*원|백만\s*원|만\s*원)\s*\)?")
 _EOK_MAN = re.compile(r"(\d+(?:\.\d+)?)\s*억\s*(\d{1,3}(?:,\d{3})+|\d+)\s*만")
+# 「천·백」 자릿수 낱말을 섞은 만 단위: "2억4천5백만원" → 245,000,000, "5천만원" → 50,000,000(643)
+_DIGIT_WORD_MAN = re.compile(r"(?:(\d+)\s*억\s*)?(?:(\d+)\s*천\s*)?(?:(\d+)\s*백\s*)?만")
 # 백만원: 전세임대 지원한도 표 "120백만원/호"(230). 머리글은 "백만원"을 "만원"보다 먼저 본다
 _UNIT_MULT = {
     "천원": 1000,
@@ -165,6 +168,10 @@ def _read_numbers(text: str, label_mult: int | None, *, loose: bool = False) -> 
     for match in _EOK_MAN.finditer(text or ""):  # "3억 4,500만원" → 345,000,000
         eok, man = (float(g.replace(",", "")) for g in match.groups())
         values.add(_round(eok * 100_000_000 + man * 10_000))
+    for match in _DIGIT_WORD_MAN.finditer(text or ""):  # "2억4천5백만원" → 245,000,000
+        eok, thousands, hundreds = (int(g) if g else 0 for g in match.groups())
+        if thousands or hundreds:
+            values.add(float(eok * 100_000_000 + (thousands * 1000 + hundreds * 100) * 10_000))
     for match in _PAREN_UNIT.finditer(text or ""):  # "( 345 )백만원" → 345,000,000
         number = float(match.group(1).replace(",", ""))
         values.add(_round(number * _UNIT_MULT[match.group(2).replace(" ", "")]))

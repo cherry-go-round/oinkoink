@@ -48,6 +48,20 @@ def test_unit_right_after_number(make_clause, text, expected) -> None:
     assert expected in _numbers(make_clause, text)
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("총 자산기준 2억4천5백만원 이하", 245_000_000),  # 643 SH 구로구 도전숙
+        ("2억 4천5백만 원", 245_000_000),
+        ("1억5천만원", 150_000_000),
+        ("5천만원", 50_000_000),
+        ("120백만원", 120_000_000),
+    ],
+)
+def test_digit_words_before_man(make_clause, text, expected) -> None:
+    assert expected in _numbers(make_clause, text)
+
+
 def test_loose_unit_in_text_allows_conversion(make_clause) -> None:
     values = _numbers(make_clause, "※ 단위: 천원. 총자산 181,600 이하")
 

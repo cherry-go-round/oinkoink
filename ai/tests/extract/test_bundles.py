@@ -405,6 +405,60 @@ def test_selection_bundle_does_not_relabel_guide_clause(make_clause, make_docume
     assert kinds["C-aaaaaaaa-0004"] == ClauseKind.GUIDE
 
 
+def test_criteria_table_from_other_section_without_criteria_title(
+    make_clause, make_document
+) -> None:
+    """643 SH 도전숙: 기준표가 신청자격 절 안에만 있으면 선정기준 묶음에 그 표만 붙인다.
+    임대보증금 표는 머리에 「월평균소득」이 있어도 붙이지 않는다."""
+    qual = ["2. 신청자격"]
+    rank = ["4. 소득 및 자산 조회, 심사", "○ 입주대상자 선정"]
+    table = (
+        "| 구분 | 소득 기준 (단위: 원) | 소득 기준 (단위: 원) |\n| --- | --- | --- |\n"
+        "| 소득 | 1인 가구 | 2인 가구 |\n| 50% | 2,669,354 | 3,519,762 |"
+    )
+    rent = (
+        "| 호수 | 월평균소득 50%이하 | 월평균소득 50%이하 |\n| --- | --- | --- |\n"
+        "| 호수 | 임대보증금 | 월임대료 |\n| 604 | 28,660,000 | 295,400 |"
+    )
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "1. 모집개요", ["1. 모집개요"]),
+        make_clause("C-aaaaaaaa-0002", rent, ["1. 모집개요"]),
+        make_clause("C-aaaaaaaa-0003", "2. 신청자격", qual),
+        make_clause("C-aaaaaaaa-0004", "라. 소득 및 자산기준에 해당하는 자격 " + "가" * 300, qual),
+        make_clause("C-aaaaaaaa-0005", table, qual),
+        make_clause("C-aaaaaaaa-0006", "○ 입주대상자 선정", rank),
+        make_clause(
+            "C-aaaaaaaa-0007", "1순위: 구로구 거주, 월평균소득 50% 이하 자격 " + "나" * 300, rank
+        ),
+    ]
+    bundles = build_bundles(make_document(clauses))
+    selection = next(b for b in bundles if "C-aaaaaaaa-0007" in b.clause_ids)
+    qualification = next(b for b in bundles if "C-aaaaaaaa-0005" in b.clause_ids)
+
+    assert [(a.clause_id, a.reason) for a in selection.attachments] == [
+        ("C-aaaaaaaa-0005", "다른 절의 소득·자산 기준표")
+    ]
+    assert qualification.attachments == []  # 자기 절의 표는 다시 붙이지 않는다
+
+
+@pytest.mark.parametrize(
+    ("text", "unresolved"),
+    [
+        ("단독으로 입주해야함(신청서 서명, 붙임1 참조)", []),  # 643 SH 도전숙
+        ("금융정보 등 제공동의서 [붙임3] 제출", []),
+        ("주택 소유 판정은 붙임1 기준을 따릅니다", [("붙임", "1")]),
+    ],
+)
+def test_unfound_form_appendix_is_not_unresolved(
+    make_clause, make_document, text: str, unresolved: list
+) -> None:
+    path = ["■ 신청자격"]
+    clauses = [make_clause("C-aaaaaaaa-0001", text + " 무주택 세대구성원 " + "가" * 300, path)]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert [(r.kind, r.target) for r in bundle.unresolved_refs] == unresolved
+
+
 def test_income_holding_criteria_section_is_reference_only(make_clause, make_document) -> None:
     """359 전북: "소득보유기준" 절도 공통 기준이다. 표가 규칙 묶음에 붙고 따로 뽑지 않는다."""
     rule_path = ["■ 세부 자격요건"]

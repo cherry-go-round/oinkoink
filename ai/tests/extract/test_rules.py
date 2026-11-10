@@ -439,7 +439,16 @@ def test_condition_prompt_combines_household_and_newborn_income_surcharge() -> N
     assert "두 가산을 더한 비율의 열을 씁니다" in system
     assert "가구원 수 축 × 출산자녀 수 축 × 기준일 전 미성년 자녀 수 축" in system
     assert "「비율 구분」을 칸 없는 요건(NO_COLUMN)으로 두지 않습니다" in system
-    assert PROMPT_VERSION == "646-v1"
+
+
+def test_condition_prompt_uses_date_range_of_period() -> None:
+    """643-v1: 기간 요건을 원문이 날짜 범위로도 적으면 그 첫날로(SH 강북 혼인 7년, 618 SDP-13)."""
+    system = build_system_prompt()
+
+    assert "원문이 그 기간을 날짜 범위로도 적으면" in system
+    assert '"right": {"const": "2019-10-26"}' in system
+    assert '"N년 이내"·"N개월 이내"·"N일 이내"는 cmp "<" N' in system
+    assert PROMPT_VERSION == "643-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:
