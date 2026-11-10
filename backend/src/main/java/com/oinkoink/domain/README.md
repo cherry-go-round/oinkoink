@@ -8,7 +8,7 @@ domain/
 ├── notice/              # 공고·버전·분석 결과의 읽기 전용 조회
 ├── judgment/            # 판정 API 연동·판정 기록·재사용
 ├── housingapplication/  # 실제 신청 정보·제출자료 준비 체크·다음 행동
-├── preparation/         # 서류 준비와 할 일
+├── preparation/         # 서류 체크·준비 화면 조회(housingapplication으로 합칠 예정)
 └── notification/        # 푸시 기기 등록·해제
 ```
 
@@ -18,7 +18,7 @@ domain/
 
 `notification`은 `PushDeviceService`와 `PushDeviceRepository`로 푸시 토큰의 회원·설치·로그인 세션 연결과 해제를 관리한다. 발송과 설정은 후속 범위다.
 
-`preparation` 모듈의 서류 체크 저장(-253)은 `DocumentCheckService`가 맡고, 서류 목록·진행률은 `DocumentCheckQueryRepository`로 현재 체크 값을 읽는다. 지금 서류 단계는 `DocumentStageFinder`가 정해 저장과 목록이 같은 단계를 쓰고, 저장한 체크는 `SavedDocumentChecks`가 `natural_key`로 다시 분석한 공고의 같은 서류에 붙인다(-378). 서류 목록·발급 기준(B20·B21, -187)은 `DocumentListService`가 공고 서류 요건(`DocumentListQueryRepository`)을 읽고, 단계는 `DocumentStageRule`, 출처 묶음과 필수·해당자 서류 결정은 추출의 서류 묶음으로 `DocumentListRule`이 정한다. 판정 기록은 읽지 않는다(-638). 서류 준비 진행률(B22, -382)은 `DocumentProgressService`가 B20의 지금 단계 대상을 받아 `DocumentProgress`로 세고(해당자 서류는 체크한 것만), 제출 마감은 `DocumentDeadlineRule`로 고른다. 신청 상세의 다음 할 일(B17, -243)은 `NextTaskService`가 신청 기록·제출 기록·공고 일정·공고 행동(`notice`의 `NoticeActionQueryRepository`)을 읽어 `NextTaskRule`에 넘긴다. 공고 절차 항목의 완료 저장은 이 모듈에 포함하지 않는다. 직접 추가 할 일(CUSTOM, -379)은 -635에서 지웠다.
+`preparation` 모듈의 서류 체크 저장(-253)은 `DocumentCheckService`가 맡고, 서류 목록·진행률은 `DocumentCheckQueryRepository`로 현재 체크 값을 읽는다. 지금 서류 단계는 `DocumentStageFinder`가 정해 저장과 목록이 같은 단계를 쓰고, 저장한 체크는 `SavedDocumentChecks`가 `natural_key`로 다시 분석한 공고의 같은 서류에 붙인다(-378). 서류 목록·발급 기준(B20·B21, -187)은 `DocumentListService`가 공고 서류 요건(`DocumentListQueryRepository`)을 읽고, 단계는 `DocumentStageRule`, 출처 묶음과 필수·해당자 서류 결정은 추출의 서류 묶음으로 `DocumentListRule`이 정한다. 판정 기록은 읽지 않는다(-638). 서류 준비 진행률(B22, -382)은 `DocumentProgressService`가 B20의 지금 단계 대상을 받아 `DocumentProgress`로 세고(해당자 서류는 체크한 것만), 제출 마감은 `DocumentDeadlineRule`로 고른다. 신청 상세의 다음 할 일(B17, -243)은 `NextTaskService`가 신청 기록·제출 기록·공고 일정·공고 행동(`notice`의 `NoticeActionQueryRepository`)을 읽어 `NextTaskRule`에 넘긴다. 공고 절차 항목의 완료 저장은 이 모듈에 포함하지 않는다. 직접 추가 할 일(CUSTOM, -379)은 -635에서 지웠다. 이 모듈에는 자기 애그리거트가 없어(서류 체크는 신청 기록의 자식) `housingapplication`으로 합친다([ADR 0024](../../../../../../docs/adr/0024-merge-preparation-into-housingapplication.md), S15P31A303-610 후속 MR).
 
 | 모듈 | 담당 책임 | 주요 클래스 | 상태 |
 | --- | --- | --- | --- |
@@ -46,4 +46,4 @@ domain/
 - 판정 호출은 `judgment/application`에서 조율하고 Python API 호출·계약은 `judgment/infrastructure/client`가 담당한다. 계산 엔진을 Java에 새로 만들지 않는다.
 - 회원 입력 버전의 업무 소유자는 `member`다. 다른 업무의 변경과 버전 갱신을 연결하는 실제 트랜잭션·동시성 정책은 후속 기능에서 정한다. 이번 재배치는 현재 저장·재사용 정책을 바꾸지 않는다.
 - 제출자료는 준비 여부 체크, 다음 행동은 완료 체크 없는 안내다. 신청 기록은 판정이 없어도 존재할 수 있으며 관련 판정이 있으면 결과를 참조한다.
-- 일정·서류·중복신청·정정 반영이라는 기능명이 있다는 이유로 별도 애그리거트나 독립 모듈을 자동 생성하지 않는다. 공고의 기준 정보는 notice, 개인 신청의 상태·준비 정보는 housingapplication, 판정 결과는 judgment의 책임을 기준으로 배치한다.
+- 업무 모듈을 만드는 기준과 절차는 [백엔드 지침](../../../../../../AGENTS.md#업무-모듈-추가)을 따른다. 공고의 기준 정보는 notice, 개인 신청의 상태·준비 정보는 housingapplication, 판정 결과는 judgment의 책임을 기준으로 배치한다.
