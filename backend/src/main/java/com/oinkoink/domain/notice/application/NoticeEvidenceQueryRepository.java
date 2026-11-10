@@ -11,7 +11,8 @@ import org.jspecify.annotations.Nullable;
 public interface NoticeEvidenceQueryRepository {
 
     /**
-     * 공고 버전의 문서. 적재 순서(기관 첨부 순서)대로.
+     * 공고 버전의 문서. 적재 순서(기관 첨부 순서)대로. 평면도 이미지(-623, {@code source_category_label} 「평면도」)는
+     * 첨부가 아니라 뺀다(-628). 평면도 한 장은 {@link #findFile(String)}로 연다.
      */
     List<NoticeFile> findFiles(long noticeVersionId);
 
