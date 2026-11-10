@@ -18,7 +18,7 @@
 | `bundle_store.py` | 판정 API용 공고 한 버전 번들 읽기(`find_notice_bundle`, 276). 공개된 현재 차수 + 매핑표 `judgment_enabled`. 읽기만 한다. 판정용으로 조항·문서를 빼고 읽고, 옛 칸 이름을 한 번 바꿔 추출 결과 캐시(`ExtractionCache`)에 담는다(364). 캐시 키는 공고 버전 행 md5·공고의 현재 버전·차수 공개 시각이라 재저장·새 차수 공개 뒤에는 새로 읽는다. 판정 개방·공개 여부는 요청마다 읽는다 |
 | `jobs.py` | 배치 작업 넣기·가져가기·끝내기(`create_batch_job`, `start_next_batch_job`, `finish_batch_job`), 배치 API 접수(`create_batch_job_if_idle`: 같은 slot_key는 기존 행, 진행 중 배치가 있으면 `BatchJobBusyError`). 실행 흐름은 `worker/batch.py`(294) |
 | `collect_store.py` | 수집시도 한 건 더하기(`append_collect_attempt`), 공급 유형 매핑 읽기(`list_supply_type_mappings`), 이미 저장한 게시글 id(`list_saved_source_notice_ids`). 수집 흐름은 `collect/`(279), 배치 흐름은 `worker/batch.py`(294) |
-| `clause_remap.py` | 재적재 때 조항 id 다시 매기기(`remap_clause_ids`, 525). DB 없이 도는 순수 함수다. 같은 id·같은 글은 그대로, 번호가 밀린 같은 글은 DB의 원래 id로, 바뀌었거나 새로 생긴 조항은 `<원래 id>-n<차수>`로 바꾸고 결과 전체의 참조를 같이 바꾼다. 파싱 후처리가 바뀐 뒤 다시 뽑은 공고를 같은 공고 버전에 새 차수로 넣을 때 쓴다(조항은 차수끼리 같이 쓰므로 같은 id의 글이 바뀌면 `save_notice_revision`이 막는다) |
+| `clause_remap.py` | 재적재 때 조항 id 다시 매기기(`remap_clause_ids`, 525). DB 없이 도는 순수 함수다. 같은 id·같은 글은 그대로, 번호가 밀린 같은 글은 DB의 원래 id로, 바뀌었거나 새로 생긴 조항은 `<원래 id>-n<차수>`로 바꾸고 결과 전체의 참조를 같이 바꾼다. 파싱 후처리가 바뀐 뒤 다시 뽑은 공고를 같은 공고 버전에 새 차수로 넣을 때 쓴다(조항은 차수끼리 같이 쓰므로 같은 id의 글이 바뀌면 `save_notice_revision`이 막는다). 저장소 밖 적재 스크립트는 이 함수를 거치는 `shim/2026-11-08/load-525/load_525.py`를 본뜬다(이 함수가 없는 633 스크립트를 본뜬 640 평택·안성 적재가 막혔다) |
 | `converted_documents.py` | 일회성 `convert-pdf`(523)용. 보기용 PDF 키가 없는 HWP·HWPX 원본(`list_unconverted_files`), 같은 해시 문서 행의 `payload_json`에 `converted_s3_key` 더하기(`mark_converted`) |
 | `complex_store.py` | 공고 단지 위치 `notice_complex`(505). 저장(`save_notice_complexes`, 같은 버전·순서는 덮어씀), 같은 원문 주소로 찾은 위치 재사용(`find_complex_location`), 기관 게시글 id → 현재 버전(`list_current_notice_versions`) |
 
