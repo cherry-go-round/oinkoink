@@ -2,8 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import { ApiError } from '@/api/apiError';
-import { noticeDetailKeys } from '@/features/announcementDetail/queryKeys';
 import { MY_PROFILE_QUERY_KEY } from '@/features/profile/hooks/useMyProfile';
+import { invalidateAssessmentQueries } from '@/features/profile/invalidateAssessmentQueries';
 
 import { getAdditionalQuestions, saveAnswer } from '../api';
 import { buildUnknownAnswers } from '../answers';
@@ -20,7 +20,6 @@ import {
   QUESTION_LOAD_FAILED_MESSAGE,
   SAVE_FAILED_MESSAGE,
 } from '../labels';
-import { additionalQuestionKeys } from '../queryKeys';
 import type {
   AdditionalQuestion,
   HouseholdMember,
@@ -51,8 +50,8 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
   const isOpenRef = useRef(false);
 
   function refreshResults() {
-    queryClient.invalidateQueries({ queryKey: noticeDetailKeys.all });
-    queryClient.invalidateQueries({ queryKey: additionalQuestionKeys.all });
+    // 공고 상세뿐 아니라 목록 배지·홈 건수·신청 관리 순위도 바뀔 수 있다(-556).
+    invalidateAssessmentQueries(queryClient);
     queryClient.invalidateQueries({ queryKey: MY_PROFILE_QUERY_KEY });
   }
 
