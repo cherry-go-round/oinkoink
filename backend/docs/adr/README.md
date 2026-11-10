@@ -29,6 +29,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0022](0022-push-retry-and-retention.md) | 푸시 결과 불명 시 재시도와 이력 보관 | Accepted | 2026-11-10 |
 | [0023](0023-b14-future-reserve-impact.md) | B14 예비 지위의 조건부 미래 영향과 근거를 구분한다 | Accepted | 2026-11-10 |
 | [0024](0024-merge-preparation-into-housingapplication.md) | preparation 모듈을 housingapplication에 합친다 | Accepted | 2026-11-10 |
+| [0025](0025-application-record-aggregate.md) | 신청 기록 애그리거트의 경계와 루트 | Accepted | 2026-11-10 |
 
 ## 운영 규칙
 

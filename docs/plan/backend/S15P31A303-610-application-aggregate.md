@@ -89,7 +89,7 @@
 | `confirmation_preference` | 자식으로 두지 않는다. 기록에 수명이 묶인 설정, 삭제는 DB CASCADE | 기록 상태와 엮인 규칙이 없음 |
 
 - 로딩: 루트는 기록 행과 제출 단계(최대 4건)를 읽는다. 서류 체크 행은 읽어 오지 않고, 루트가 저장 허용 여부만 판단한 뒤 Writer가 한 행을 쓴다(부분 로딩).
-- 예외: 루트가 던지는 `ApplicationClosedException`·`StatusNotInFlowException`·`ApplicationNotClosedException`을 `housingapplication/domain`으로 옮긴다(이름·HTTP 응답 유지). `InvalidApplicationRecordException`이 이미 domain에 있는 것과 같다.
+- 예외: 루트가 던지는 `ApplicationClosedException`·`StatusNotInFlowException`·`ApplicationNotClosedException`·`DocumentStageSubmittedException`을 `housingapplication/domain`으로 옮긴다(이름·HTTP 응답 유지). `InvalidApplicationRecordException`이 이미 domain에 있는 것과 같다.
 
 ### 결정 3. preparation의 위치
 
@@ -121,9 +121,11 @@ preparation을 housingapplication에 모두 합치고 모듈을 없앤다([ADR 0
 ### MR 2
 
 - 새 `housingapplication/domain/HousingApplicationRecord.java`, `ManualNotice.java`, `StatusChange.java`.
-- 예외 세 개를 `domain`으로 이동, 핸들러·서비스 import 수정.
+- 예외 네 개(`ApplicationClosedException`·`StatusNotInFlowException`·`ApplicationNotClosedException`·`DocumentStageSubmittedException`)를 `domain`으로 이동, 핸들러·서비스 import 수정. (구현 중 변경: 제출한 단계 검사도 루트가 하므로 `DocumentStageSubmittedException`을 더했다.)
 - `HousingApplicationRecordService`, `HousingApplicationStatusService`, `DocumentCheckService`: 조회 → 루트 호출 → 저장. 예외 순서 유지.
-- `ApplicationRecordWriter`·`JdbcApplicationRecordWriter`: `findRecord`가 루트(제출 단계 포함)를 돌려준다.
+- `ApplicationRecordWriter`·`JdbcApplicationRecordWriter`: `findRecord`가 루트(제출 단계 포함)와 칸별 답 비교용 값을 돌려준다(`StoredRecord(record, …)`). 상태 변경·서류 체크 저장도 이것으로 읽는다.
+- `DocumentStageFinder`: 기록 요약 대신 공고 id·진행 상태를 받는다(서류 체크가 루트로 읽게 되어). `DocumentListService` 호출부 수정.
+- 구현 중 변경: 칸별 답(`ApplicationAnswers`)은 DB JSON 모양의 application 타입이라 domain으로 옮기지 않고, 저장한 답과의 비교는 `resolveAnswers`와 함께 서비스에 둔다. 진행 상태 요청에 사유를 보냈는지(요청 모양 검사)도 서비스에 둔다.
 - 새 ADR(애그리거트 경계, 결정 2), `backend/docs/애그리거트구조.mmd`, 도메인 README.
 - 테스트: 새 `HousingApplicationRecordTest`, `ManualNoticeTest`.
 
