@@ -61,12 +61,11 @@ com/oinkoink/
 - 모듈의 `domain` 계층은 `presentation`, `application`, `infrastructure`를 참조하지 않는다. 애그리거트 하나가 반드시 별도 모듈이나 바운디드 컨텍스트인 것은 아니다.
 - `presentation`은 다른 계층과 다른 모듈에서 참조하지 않는다.
 - `global`은 업무 모듈(`domain/<업무>`)을 참조하지 않는다.
-- 모듈은 아래 순서에서 자기보다 앞에 있는 모듈만 참조한다. 같은 순서의 모듈끼리는 참조하지 않는다. 새 모듈은 이 순서와 테스트의 목록에 먼저 넣는다.
+- 모듈은 아래 순서에서 자기보다 앞에 있는 모듈만 참조한다. 같은 순서의 모듈끼리는 참조하지 않는다. 새 모듈은 아래 [업무 모듈 추가](#업무-모듈-추가)의 기준과 절차를 따른다.
   1. `member`, `notice`
   2. `judgment`
   3. `housingapplication`
-  4. `preparation`
-  5. `notification`
+  4. `notification`
 
 앞 순서 모듈의 기능에 뒤 모듈의 정보가 필요하면, 앞 모듈이 인터페이스를 정의하고 뒤 모듈이 구현한다. 뒤 모듈의 기능이면 그 모듈로 옮긴다. 인터페이스 이름은 [네이밍 문서](../docs/conventions/backend/function-naming.md#7-타입-이름과-화면-이름)의 `*QueryRepository`·`*Port`를 따르고, 근거는 [ADR 0017](docs/adr/0017-notice-module-order-violations.md)이다. 순서 규칙은 위반을 동결하지 않고 바로 실패한다.
 
@@ -74,6 +73,13 @@ com/oinkoink/
 - 공개 API의 URL·상태 코드·JSON 필드, 외부 API 계약 DTO의 이름·필드·반환 계약을 패키지 정리 때문에 바꾸지 않는다. 외부 계약 DTO를 공용 업무 Entity로 사용하지 않는다.
 - 현재 JPA Entity의 매핑 애너테이션은 허용한다. 순수 모델과 영속 모델의 분리는 별도 범위로 다루며 계층을 채우기 위한 모델·인터페이스를 만들지 않는다. 조회 계약(`*QueryRepository`)의 interface는 예외다.
 - 판정 모듈을 변경할 때는 [모듈 README의 호환성 규칙](src/main/java/com/oinkoink/domain/judgment/README.md#기존-계약의-호환성)을 읽고 따른다.
+
+### 업무 모듈 추가
+
+- 모듈은 자기 애그리거트를 하나 이상 가진다. 조회·화면·기능만으로는 모듈을 만들지 않는다.
+- 애그리거트 하나는 한 모듈에만 둔다. 자식의 저장은 루트가 있는 모듈이 맡고, 다른 모듈은 조회 계약으로 읽기만 한다.
+- 같은 업무 개념의 애그리거트는 한 모듈에 모은다. 애그리거트가 따로 있다는 것만으로 모듈을 나누지 않는다.
+- 절차: 계획서의 열린 질문으로 사용자 확인 → ADR → 위 모듈 순서와 [의존 규칙 테스트](src/test/java/com/oinkoink/architecture/DependencyRulesTest.java)의 `MODULE_ORDER`에 등록. 모듈을 없애거나 합칠 때도 같은 절차를 따른다.
 
 ## 설정·공통 코드
 

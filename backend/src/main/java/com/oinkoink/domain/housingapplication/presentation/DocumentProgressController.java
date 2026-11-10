@@ -1,0 +1,25 @@
+package com.oinkoink.domain.housingapplication.presentation;
+
+import org.springframework.web.bind.annotation.RestController;
+
+import com.oinkoink.domain.housingapplication.application.DocumentProgressService;
+import com.oinkoink.domain.housingapplication.application.dto.response.DocumentProgressResponse;
+import com.oinkoink.domain.housingapplication.presentation.api.DocumentProgressApi;
+import com.oinkoink.global.response.ApiResponse;
+
+/**
+ * 서류 준비 진행률 조회의 실행. HTTP 계약과 문서는 {@link DocumentProgressApi}에서 관리한다.
+ */
+@RestController
+public class DocumentProgressController implements DocumentProgressApi {
+    private final DocumentProgressService service;
+
+    public DocumentProgressController(DocumentProgressService service) {
+        this.service = service;
+    }
+
+    @Override
+    public ApiResponse<DocumentProgressResponse> getProgress(Long memberId, String applicationId) {
+        return ApiResponse.success(service.getProgress(memberId, applicationId));
+    }
+}

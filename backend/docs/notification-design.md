@@ -20,7 +20,7 @@
 
 ## 모듈과 의존성 제안
 
-`com.oinkoink.domain.notification`을 `preparation` 다음 순서에 둔다. 발송 오케스트레이션이 앞 순서의 회원·공고·신청·준비 관련 공개 계약을 이용한다. 앞 모듈에서 notification 구현을 직접 참조하지 않는다. 실제 조회 계약이 부족하면 소유 모듈의 공개 계약을 후속 구현에서 설계한다.
+`com.oinkoink.domain.notification`을 모듈 순서의 맨 뒤에 둔다(설계 당시 바로 앞이던 `preparation`은 [ADR 0024](adr/0024-merge-preparation-into-housingapplication.md)로 `housingapplication`에 합쳤다). 발송 오케스트레이션이 앞 순서의 회원·공고·신청·준비 관련 공개 계약을 이용한다. 앞 모듈에서 notification 구현을 직접 참조하지 않는다. 실제 조회 계약이 부족하면 소유 모듈의 공개 계약을 후속 구현에서 설계한다.
 
 - `backend/AGENTS.md`: 모듈 순서 마지막에 `notification`을 추가한다.
 - `DependencyRulesTest`: `MODULE_ORDER` 마지막에 `List.of("notification")`을 추가한다.

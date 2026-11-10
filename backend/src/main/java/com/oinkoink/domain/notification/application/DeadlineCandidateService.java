@@ -19,11 +19,11 @@ import com.oinkoink.domain.housingapplication.application.ApplicationRecordQuery
 import com.oinkoink.domain.housingapplication.application.DocumentSubmissionQueryRepository;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlowRule;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
+import com.oinkoink.domain.housingapplication.domain.DocumentDeadlineRule;
+import com.oinkoink.domain.housingapplication.domain.DocumentStageRule;
 import com.oinkoink.domain.housingapplication.domain.NextScheduleRule.NextSchedule;
 import com.oinkoink.domain.housingapplication.domain.ScheduleEntry;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
-import com.oinkoink.domain.preparation.domain.DocumentDeadlineRule;
-import com.oinkoink.domain.preparation.domain.DocumentStageRule;
 
 /** 현재 신청과 공고에서 기한 알림 대상을 계산한다. */
 @Service
