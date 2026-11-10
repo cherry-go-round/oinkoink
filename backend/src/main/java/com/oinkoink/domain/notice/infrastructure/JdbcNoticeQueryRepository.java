@@ -156,8 +156,11 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 select source_document_id
                 from housing.notice_document
                 where notice_version_id = :noticeVersionId
-                    and document_kind = 'NOTICE' and file_format = 'PDF' and s3_key is not null
-                order by document_id
+                    and document_kind = 'NOTICE' and s3_key is not null
+                    and (file_format = 'PDF'
+                        or (file_format in ('HWP', 'HWPX')
+                            and coalesce(payload_json ->> 'converted_s3_key', '') <> ''))
+                order by case when file_format = 'PDF' then 0 else 1 end, document_id
                 limit 1
                 """)
             .param("noticeVersionId", noticeVersionId)
