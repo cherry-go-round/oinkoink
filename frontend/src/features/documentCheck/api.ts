@@ -12,15 +12,13 @@ function getApplicationPath(applicationId: string): string {
   return `/me/housing-applications/${encodeURIComponent(applicationId)}`;
 }
 
-/** B20 지금 단계 서류 목록. includeNotRequired면 「공고 전체 서류 보기」(불필요 서류·사람까지). */
+/** B20 지금 단계 서류 목록. 필수 서류와 해당자 서류를 함께 내린다. */
 export function listApplicationDocuments(
   applicationId: string,
-  includeNotRequired: boolean,
 ): Promise<ApplicationDocumentsResponse> {
   return requestApi<ApplicationDocumentsResponse>(
     'GET',
     `${getApplicationPath(applicationId)}/documents`,
-    { query: includeNotRequired ? { includeNotRequired: true } : {} },
   );
 }
 

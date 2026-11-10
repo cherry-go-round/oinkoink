@@ -1,12 +1,11 @@
 import {
   countProgress,
+  flattenDocuments,
   getCopiesLabel,
-  getDocumentReasonText,
   getDocumentSubText,
   getGroupLabel,
-  getTargetReasonText,
   replaceTargetStates,
-  splitDocumentsByNeed,
+  splitDocumentsByDecision,
   summarizeDocument,
 } from './checklist';
 import type { ApplicationDocument, ApplicationDocumentsResponse, DocumentTarget } from './types';
@@ -15,9 +14,6 @@ function target(overrides: Partial<DocumentTarget> = {}): DocumentTarget {
   return {
     targetKey: 'SELF',
     label: '본인',
-    decision: 'REQUIRED',
-    reason: null,
-    missingFields: [],
     state: 'UNPREPARED',
     issuedOn: null,
     needsReconfirmation: false,
@@ -69,33 +65,6 @@ describe('summarizeDocument', () => {
     expect(summary).toMatchObject({ prepared: 1, total: 2, commonState: null, isSplit: true });
   });
 
-  it('한 사람이라도 확인 필요면 여러 사람 서류는 펼친다', () => {
-    const summary = summarizeDocument(
-      document({ targets: [PARENTS[0], { ...PARENTS[1], decision: 'CHECK_NEEDED' }] }),
-    );
-    expect(summary.isSplit).toBe(true);
-  });
-
-  it('한 사람 서류가 확인 필요이고 준비 전이면 확인 필요 칩, 준비하면 아니다', () => {
-    const checkNeeded = target({ decision: 'CHECK_NEEDED', reason: 'NOT_JUDGED' });
-    expect(summarizeDocument(document({ targets: [checkNeeded] }))).toMatchObject({
-      isSplit: false,
-      isCheckNeeded: true,
-    });
-    expect(
-      summarizeDocument(document({ targets: [{ ...checkNeeded, state: 'PREPARED' }] }))
-        .isCheckNeeded,
-    ).toBe(false);
-    expect(summarizeDocument(document()).isCheckNeeded).toBe(false);
-  });
-
-  it('여러 사람 서류는 확인 필요면 펼치고 칩은 확인 필요로 바꾸지 않는다', () => {
-    const summary = summarizeDocument(
-      document({ targets: PARENTS.map((item) => ({ ...item, decision: 'CHECK_NEEDED' })) }),
-    );
-    expect(summary).toMatchObject({ isSplit: true, isCheckNeeded: false });
-  });
-
   it('다시 확인이 필요한 사람은 준비한 것으로 세지 않는다', () => {
     const summary = summarizeDocument(
       document({ targets: [target({ state: 'PREPARED', needsReconfirmation: true })] }),
@@ -104,7 +73,7 @@ describe('summarizeDocument', () => {
   });
 });
 
-describe('getDocumentSubText·getGroupLabel·getTargetReasonText', () => {
+describe('getDocumentSubText·getGroupLabel·getCopiesLabel', () => {
   it('여러 사람이면 대상 이름, 한 사람이면 필요 이유', () => {
     expect(getDocumentSubText(document({ targets: PARENTS }))).toBe('부모 1·부모 2');
     expect(getDocumentSubText(document())).toBe('공고에서 제출하도록 한 서류예요.');
@@ -116,32 +85,6 @@ describe('getDocumentSubText·getGroupLabel·getTargetReasonText', () => {
     expect(getGroupLabel('NEW_CODE')).toBe('그 밖의 서류');
   });
 
-  it('확인 필요 이유를 사람 줄 문장으로 바꾼다', () => {
-    expect(getTargetReasonText(target({ decision: 'CHECK_NEEDED', reason: 'INFO_MISSING' }))).toBe(
-      '정보가 없어 확인이 필요해요',
-    );
-    expect(getTargetReasonText(target({ decision: 'CHECK_NEEDED', reason: 'SELF_CHECK' }))).toBe(
-      '직접 확인이 필요해요',
-    );
-    expect(getTargetReasonText(target({ decision: 'CHECK_NEEDED', reason: 'NOT_JUDGED' }))).toBe(
-      '조건을 확인하고 제출 필요 여부를 확인해 주세요',
-    );
-    expect(getTargetReasonText(target())).toBeNull();
-  });
-
-  it('한 사람 서류만 줄 아래 이유를 만든다', () => {
-    const checkNeeded = target({ decision: 'CHECK_NEEDED', reason: 'NOT_JUDGED' });
-    expect(getDocumentReasonText(document({ targets: [checkNeeded] }))).toBe(
-      '조건을 확인하고 제출 필요 여부를 확인해 주세요',
-    );
-    expect(
-      getDocumentReasonText(
-        document({ targets: PARENTS.map((item) => ({ ...item, decision: 'CHECK_NEEDED' })) }),
-      ),
-    ).toBeNull();
-    expect(getDocumentReasonText(document())).toBeNull();
-  });
-
   it('부수는 2부 이상일 때만 붙인다', () => {
     expect(getCopiesLabel(3)).toBe('3부');
     expect(getCopiesLabel(1)).toBeNull();
@@ -149,7 +92,7 @@ describe('getDocumentSubText·getGroupLabel·getTargetReasonText', () => {
   });
 });
 
-describe('countProgress·splitDocumentsByNeed·replaceTargetStates', () => {
+describe('countProgress·splitDocumentsByDecision·replaceTargetStates', () => {
   const response: ApplicationDocumentsResponse = {
     applicationId: '1',
     documentInfo: 'AVAILABLE',
@@ -158,36 +101,66 @@ describe('countProgress·splitDocumentsByNeed·replaceTargetStates', () => {
     nextStage: null,
     stage: 'REVIEW',
     preview: false,
-    judged: true,
     trackNeeded: false,
-    totalCount: 3,
+    totalCount: 4,
     groups: [
       {
-        acquireType: 'EXTERNAL_ISSUE',
-        count: 3,
+        acquireType: 'NOTICE_FORM',
+        count: 2,
         documents: [
-          document({ requirementId: 'DR-1', targets: PARENTS }),
-          document({ requirementId: 'DR-2', targets: [target({ state: 'PREPARED' })] }),
-          document({ requirementId: 'DR-3', decision: 'NOT_REQUIRED', targets: [target()] }),
+          document({ requirementId: 'DR-1', acquireTypes: ['NOTICE_FORM'] }),
+          document({
+            requirementId: 'DR-2',
+            acquireTypes: ['NOTICE_FORM'],
+            decision: 'CONDITIONAL',
+          }),
+        ],
+      },
+      {
+        acquireType: 'EXTERNAL_ISSUE',
+        count: 2,
+        documents: [
+          document({ requirementId: 'DR-3', targets: [target({ state: 'PREPARED' })] }),
+          document({ requirementId: 'DR-4', decision: 'CONDITIONAL' }),
         ],
       },
     ],
   };
 
-  it('진행률은 필요 서류의 사람 수로 센다(불필요 서류는 빼고)', () => {
-    expect(countProgress(response.groups)).toEqual({ prepared: 1, total: 3 });
+  it('진행률은 필수 서류만 세고 해당자 서류는 체크한 것만 더한다', () => {
+    expect(countProgress(flattenDocuments(response.groups))).toEqual({ prepared: 1, total: 2 });
+    const checked = replaceTargetStates(response, 'DR-4', ['SELF'], 'PREPARED');
+    expect(countProgress(flattenDocuments(checked.groups))).toEqual({ prepared: 2, total: 3 });
   });
 
-  it('불필요 서류를 따로 모은다', () => {
-    const { neededGroups, notRequired } = splitDocumentsByNeed(response.groups);
-    expect(neededGroups[0].documents.map((item) => item.requirementId)).toEqual(['DR-1', 'DR-2']);
-    expect(notRequired.map((item) => item.requirementId)).toEqual(['DR-3']);
+  it('필수 서류는 출처별 묶음으로, 해당자 서류는 묶음 순서대로 한 목록으로 나눈다', () => {
+    const { requiredGroups, conditionalDocuments } = splitDocumentsByDecision(response.groups);
+    expect(
+      requiredGroups.map((group) => [
+        group.acquireType,
+        group.count,
+        group.documents[0].requirementId,
+      ]),
+    ).toEqual([
+      ['NOTICE_FORM', 1, 'DR-1'],
+      ['EXTERNAL_ISSUE', 1, 'DR-3'],
+    ]);
+    expect(conditionalDocuments.map((item) => item.requirementId)).toEqual(['DR-2', 'DR-4']);
   });
 
   it('고른 사람의 상태만 바꾸고 다시 확인 표시를 지운다', () => {
-    const next = replaceTargetStates(response, 'DR-1', ['PERSON:32'], 'PREPARED');
+    const withPeople: ApplicationDocumentsResponse = {
+      ...response,
+      groups: [
+        {
+          acquireType: 'EXTERNAL_ISSUE',
+          count: 1,
+          documents: [document({ requirementId: 'DR-1', targets: PARENTS })],
+        },
+      ],
+    };
+    const next = replaceTargetStates(withPeople, 'DR-1', ['PERSON:32'], 'PREPARED');
     const targets = next.groups[0].documents[0].targets;
     expect(targets.map((item) => item.state)).toEqual(['UNPREPARED', 'PREPARED']);
-    expect(countProgress(next.groups)).toEqual({ prepared: 2, total: 3 });
   });
 });

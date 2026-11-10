@@ -8,19 +8,15 @@ export type DocumentStage = 'APPLY' | 'REVIEW' | 'CONTRACT' | 'AFTER_HOUSING';
 /** 사람별 체크 상태(B16). */
 export type DocumentCheckState = 'UNPREPARED' | 'PREPARED' | 'REPLACED_BY_MYMY';
 
-/** 필요 여부. 전체 보기에서만 NOT_REQUIRED가 온다. */
-export type DocumentDecision = 'REQUIRED' | 'CHECK_NEEDED' | 'NOT_REQUIRED';
+/** 필수 서류인지, 해당할 때만 내는 서류인지. 공고 추출의 서류 묶음으로 정하고 판정과 무관하다(-638). */
+export type DocumentDecision = 'REQUIRED' | 'CONDITIONAL';
 
-/** 서류 한 건의 사람별 체크 항목(B20 `targets[]`). */
+/** 서류 한 건의 체크 항목(B20 `targets[]`). */
 export interface DocumentTarget {
-  /** B16에 그대로 보낸다. SELF·SPOUSE·PERSON:{id}·HOUSEHOLD */
+  /** B16에 그대로 보낸다. SELF 또는 HOUSEHOLD(세대원별 서류) */
   targetKey: string;
-  /** 「본인」·「부모 1」·「세대원 수만큼」 */
+  /** 「본인」·「세대원 수만큼」 */
   label: string;
-  decision: DocumentDecision;
-  /** INFO_MISSING·SELF_CHECK·POINTS_NOT_SELECTED·EXPR_ERROR·NOT_JUDGED */
-  reason: string | null;
-  missingFields: string[];
   state: DocumentCheckState;
   issuedOn: string | null;
   /** 정정 뒤 다시 확인해야 하는지 */
@@ -33,7 +29,9 @@ export interface ApplicationDocument {
   stage: DocumentStage;
   name: string;
   decision: DocumentDecision;
+  /** 필요 이유. 해당자 서류면 누가 내는지(공고 원문 조건) */
   reasonText: string | null;
+  /** 해당자 서류일 때 해당하는지 묻는 질문. 공고에 없으면 null */
   checkQuestion: string | null;
   acquireTypes: string[];
   myMyAvailable: boolean;
@@ -60,7 +58,6 @@ export interface ApplicationDocumentsResponse {
   nextStage: DocumentStage | null;
   stage: DocumentStage;
   preview: boolean;
-  judged: boolean;
   /** 신청 구분이 없어 공통 서류만 담았는지 */
   trackNeeded: boolean;
   totalCount: number;

@@ -1,12 +1,11 @@
 // 서류 체크 mock(B16·B20·B22). 신청 관리 mock의 기록 id를 쓴다.
-// - mock-record-1(서류제출 대상): 심사 서류. 여러 사람 서류·마이데이터·확인 필요(판정 전·정보 없음)·다시 확인·
-//   부수·원문 근거가 있다. reasonText는 실서버처럼 공고 원문 조건 문장이다(-334)
+// - mock-record-1(서류제출 대상): 심사 서류. 필수 서류(세대원 수만큼·마이데이터·다시 확인·부수·원문 근거)와
+//   해당자 서류(누가 내는지 원문 조건)가 섞여 있다. 이름·조건은 실서버 평택송화 국민임대 추출을 줄인 것이다(-638)
 // - mock-application-reserve(예비): 계약 서류. 신청 구분이 없어 공통 서류만 있다
 // - 그 밖(직접 입력 등): 서류 정보 없음(10-2)
 // B16으로 저장한 상태는 앱이 켜져 있는 동안 메모리에 남아 진행률이 바뀐다.
 
-import type { ApiQuery } from '@/api/client';
-
+import { countProgress } from './checklist';
 import type {
   ApplicationDocument,
   ApplicationDocumentsResponse,
@@ -28,7 +27,7 @@ interface MockDocument {
   decision?: ApplicationDocument['decision'];
   copies?: number;
   evidenceClauseIds?: string[];
-  targets: MockTarget[];
+  target?: MockTarget;
 }
 
 interface MockSet {
@@ -36,13 +35,12 @@ interface MockSet {
   nextStage: DocumentStage | null;
   trackNeeded: boolean;
   documents: MockDocument[];
-  notRequired: MockDocument[];
   deadline: DocumentProgressResponse['deadline'];
 }
 
 const SELF: MockTarget = { targetKey: 'SELF', label: '본인' };
-const PARENT_1: MockTarget = { targetKey: 'PERSON:31', label: '부모 1' };
-const PARENT_2: MockTarget = { targetKey: 'PERSON:32', label: '부모 2' };
+const HOUSEHOLD: MockTarget = { targetKey: 'HOUSEHOLD', label: '세대원 수만큼' };
+const REQUIRED_REASON = '공고에서 제출하도록 한 서류예요.';
 
 const MOCK_SETS: Record<string, MockSet> = {
   'mock-record-1': {
@@ -59,93 +57,84 @@ const MOCK_SETS: Record<string, MockSet> = {
     },
     documents: [
       {
-        requirementId: 'DR-MOCK-APPLY-FORM',
-        name: '입주자 신청서',
-        acquireTypes: ['NOTICE_FORM'],
-        reasonText: '공고문에 첨부된 입주자 신청서를 신청자 본인이 작성하여 제출',
-        evidenceClauseIds: ['C-MOCK-DOC-01'],
-        targets: [{ ...SELF, state: 'PREPARED' }],
-      },
-      {
         requirementId: 'DR-MOCK-CONSENT',
-        name: '개인정보 수집·이용 동의서',
+        name: '개인정보수집·이용 및 제3자 제공 동의서',
         acquireTypes: ['NOTICE_FORM'],
-        reasonText: '세대원 전원이 각각 서명하여 제출(서명 누락 시 서류 미비로 처리)',
+        reasonText: REQUIRED_REASON,
         copies: 3,
         evidenceClauseIds: ['C-MOCK-DOC-02'],
-        targets: [{ ...SELF, state: 'PREPARED' }, PARENT_1, PARENT_2],
+        target: { ...HOUSEHOLD, state: 'PREPARED' },
+      },
+      {
+        requirementId: 'DR-MOCK-FINANCE',
+        name: '금융정보 등 (금융·신용·보험정보) 제공 동의서',
+        acquireTypes: ['NOTICE_FORM'],
+        reasonText: REQUIRED_REASON,
+        evidenceClauseIds: ['C-MOCK-DOC-01'],
+        target: HOUSEHOLD,
+      },
+      {
+        requirementId: 'DR-MOCK-ASSET',
+        name: '자산 보유 사실확인서',
+        acquireTypes: ['NOTICE_FORM'],
+        reasonText: REQUIRED_REASON,
       },
       {
         requirementId: 'DR-MOCK-RESIDENT',
-        name: '주민등록표등본',
+        name: '주민등록표등본 (전부표기, 상세)',
         acquireTypes: ['EXTERNAL_ISSUE', 'MYMY'],
         reasonText: '공고일 이후 발급분으로 주민등록번호 뒷자리를 포함하여 발급',
-        targets: [{ ...SELF, state: 'REPLACED_BY_MYMY' }],
+        target: { ...SELF, state: 'REPLACED_BY_MYMY' },
       },
       {
         requirementId: 'DR-MOCK-FAMILY',
-        name: '가족관계증명서',
+        name: '가족관계증명서 (상세)',
         acquireTypes: ['EXTERNAL_ISSUE'],
-        reasonText: '신청자 기준 상세 증명서로 발급(주민등록번호 뒷자리 포함)',
-        targets: [{ ...SELF, state: 'PREPARED', needsReconfirmation: true }],
+        reasonText: '주민등록표등본에서 배우자 확인이 불가한 경우(세대분리, 미혼, 이혼, 사별 등)',
+        decision: 'CONDITIONAL',
       },
       {
-        requirementId: 'DR-MOCK-INCOME',
-        name: '소득금액증명',
-        acquireTypes: ['EXTERNAL_ISSUE', 'MYMY'],
-        reasonText: '소득이 있는 세대원은 각자 발급하여 제출',
-        targets: [
-          PARENT_1,
-          {
-            ...PARENT_2,
-            decision: 'CHECK_NEEDED',
-            reason: 'INFO_MISSING',
-            missingFields: ['is_resident_together'],
-          },
-        ],
+        requirementId: 'DR-MOCK-FOREIGNER',
+        name: '외국인등록사실 증명서',
+        acquireTypes: ['EXTERNAL_ISSUE'],
+        reasonText: '해당자만 제출: 배우자가 외국인인 경우',
+        decision: 'CONDITIONAL',
+      },
+      {
+        requirementId: 'DR-MOCK-BASIC-LIVELIHOOD',
+        name: '국민기초생활수급자 증명서',
+        acquireTypes: ['EXTERNAL_ISSUE'],
+        reasonText: '생계ㆍ의료급여 수급자(세대원 포함)',
+        decision: 'CONDITIONAL',
+        target: { ...SELF, state: 'PREPARED', needsReconfirmation: true },
       },
       {
         requirementId: 'DR-MOCK-SINGLE-PARENT',
-        name: '한부모가족증명서',
+        name: '한부모가족 증명서',
         acquireTypes: ['EXTERNAL_ISSUE'],
-        reasonText: '한부모가족 우선공급으로 신청한 경우 제출',
-        decision: 'CHECK_NEEDED',
-        targets: [
-          {
-            ...SELF,
-            decision: 'CHECK_NEEDED',
-            reason: 'INFO_MISSING',
-            missingFields: ['is_single_parent_family'],
-          },
-        ],
+        reasonText: '지원대상 한부모가족',
+        decision: 'CONDITIONAL',
       },
       {
-        // 실서버 평택송화 국민임대(판정 기록 없음)와 같은 경우
-        requirementId: 'DR-MOCK-ADMIN-INFO',
-        name: '본인 행정정보 제공요구서',
+        requirementId: 'DR-MOCK-RANK',
+        name: '청약순위확인서',
+        acquireTypes: ['EXTERNAL_ISSUE'],
+        reasonText: '청약 배점을 인정받으려는 경우',
+        decision: 'CONDITIONAL',
+      },
+      {
+        requirementId: 'DR-MOCK-POWER',
+        name: '위임장',
+        acquireTypes: ['NOTICE_FORM'],
+        reasonText: '기타 대리인이 대리 신청할 때. 인감증명방식은 인감증명서상의 도장',
+        decision: 'CONDITIONAL',
+      },
+      {
+        requirementId: 'DR-MOCK-AGENT-ID',
+        name: '대리인의 신분증(주민등록증, 운전면허증, 여권만 인정)',
         acquireTypes: ['SELF'],
-        reasonText:
-          'MyMy서비스를 이용하는 서류제출대상자(세대주 및 세대원)가 현장접수 시 현장 접수처에서 서면으로 작성하여 제출',
-        decision: 'CHECK_NEEDED',
-        targets: [{ ...SELF, decision: 'CHECK_NEEDED', reason: 'NOT_JUDGED' }],
-      },
-    ],
-    notRequired: [
-      {
-        requirementId: 'DR-MOCK-DISABLED',
-        name: '장애인증명서',
-        acquireTypes: ['EXTERNAL_ISSUE'],
-        reasonText: '장애인 우선공급으로 신청한 경우 제출',
-        decision: 'NOT_REQUIRED',
-        targets: [{ ...SELF, decision: 'NOT_REQUIRED' }],
-      },
-      {
-        requirementId: 'DR-MOCK-VETERAN',
-        name: '국가유공자 확인서',
-        acquireTypes: ['EXTERNAL_ISSUE'],
-        reasonText: '국가유공자 우선공급으로 신청한 경우 제출',
-        decision: 'NOT_REQUIRED',
-        targets: [{ ...SELF, decision: 'NOT_REQUIRED' }],
+        reasonText: '기타 대리인이 대리 신청할 때 공통',
+        decision: 'CONDITIONAL',
       },
     ],
   },
@@ -167,17 +156,14 @@ const MOCK_SETS: Record<string, MockSet> = {
         name: '인감증명서',
         acquireTypes: ['EXTERNAL_ISSUE'],
         reasonText: '계약 체결 시 본인 발급분을 지참',
-        targets: [SELF],
       },
       {
         requirementId: 'DR-MOCK-RESIDENT-C',
         name: '주민등록표등본',
         acquireTypes: ['EXTERNAL_ISSUE', 'MYMY'],
         reasonText: '계약일 기준 1개월 이내 발급분',
-        targets: [SELF],
       },
     ],
-    notRequired: [],
   },
 };
 
@@ -188,18 +174,14 @@ function getStateKey(applicationId: string, requirementId: string, targetKey: st
 }
 
 function toDocument(applicationId: string, stage: DocumentStage, mock: MockDocument) {
-  const targets: DocumentTarget[] = mock.targets.map((item) => {
-    const saved = savedStates.get(getStateKey(applicationId, mock.requirementId, item.targetKey));
-    return {
-      decision: 'REQUIRED',
-      reason: null,
-      missingFields: [],
-      issuedOn: null,
-      ...item,
-      state: saved ?? item.state ?? 'UNPREPARED',
-      needsReconfirmation: saved ? false : (item.needsReconfirmation ?? false),
-    };
-  });
+  const item = mock.target ?? SELF;
+  const saved = savedStates.get(getStateKey(applicationId, mock.requirementId, item.targetKey));
+  const target: DocumentTarget = {
+    issuedOn: null,
+    ...item,
+    state: saved ?? item.state ?? 'UNPREPARED',
+    needsReconfirmation: saved ? false : (item.needsReconfirmation ?? false),
+  };
   const document: ApplicationDocument = {
     requirementId: mock.requirementId,
     stage,
@@ -212,7 +194,7 @@ function toDocument(applicationId: string, stage: DocumentStage, mock: MockDocum
     copies: mock.copies ?? null,
     disqualifyNotes: null,
     evidenceClauseIds: mock.evidenceClauseIds ?? [],
-    targets,
+    targets: [target],
   };
   return document;
 }
@@ -231,10 +213,7 @@ function toGroups(documents: ApplicationDocument[]): DocumentGroup[] {
 }
 
 /** B20 mock. */
-export function findMockApplicationDocuments(
-  applicationId: string,
-  query: ApiQuery,
-): ApplicationDocumentsResponse {
+export function findMockApplicationDocuments(applicationId: string): ApplicationDocumentsResponse {
   const set = MOCK_SETS[applicationId];
   if (!set) {
     return {
@@ -245,15 +224,12 @@ export function findMockApplicationDocuments(
       nextStage: null,
       stage: 'APPLY',
       preview: false,
-      judged: false,
       trackNeeded: false,
       totalCount: 0,
       groups: [],
     };
   }
-  const includeNotRequired = String(query.includeNotRequired) === 'true';
-  const mocks = includeNotRequired ? [...set.documents, ...set.notRequired] : set.documents;
-  const documents = mocks.map((mock) => toDocument(applicationId, set.stage, mock));
+  const documents = set.documents.map((mock) => toDocument(applicationId, set.stage, mock));
   return {
     applicationId,
     documentInfo: 'AVAILABLE',
@@ -262,7 +238,6 @@ export function findMockApplicationDocuments(
     nextStage: set.nextStage,
     stage: set.stage,
     preview: false,
-    judged: true,
     trackNeeded: set.trackNeeded,
     totalCount: documents.length,
     groups: toGroups(documents),
@@ -291,16 +266,15 @@ export function findMockDocumentProgress(applicationId: string): DocumentProgres
       deadline: null,
     };
   }
-  const targets = set.documents
-    .map((mock) => toDocument(applicationId, set.stage, mock))
-    .flatMap((document) => document.targets);
+  const { prepared, total } = countProgress(
+    set.documents.map((mock) => toDocument(applicationId, set.stage, mock)),
+  );
   return {
     applicationId,
-    progress: 'READY',
+    progress: total > 0 ? 'READY' : 'NO_TARGETS',
     stage: set.stage,
-    prepared: targets.filter((item) => item.state !== 'UNPREPARED' && !item.needsReconfirmation)
-      .length,
-    total: targets.length,
+    prepared,
+    total,
     deadline: set.deadline,
   };
 }
