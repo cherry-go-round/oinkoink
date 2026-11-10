@@ -43,6 +43,7 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
         return jdbcClient.sql("select " + FILE_COLUMNS + """
                 from housing.notice_document d
                 where d.notice_version_id = :noticeVersionId
+                  and coalesce(d.payload_json->>'source_category_label', '') <> '평면도'
                 order by d.document_id
                 """)
             .param("noticeVersionId", noticeVersionId)

@@ -2179,6 +2179,7 @@ GET /notices/{noticeId}/files
 
 - 현재 공고 버전 문서를 적재 순서(기관 첨부 순서)대로. `fileName` = 문서 `source_label`, `categoryLabel` = `source_category_label`
 - `originalFile`은 보기용 PDF로 바꾼 HWP·HWPX에만 있다(-523). 받지 않은 공고문 HWP를 공고문 PDF에 붙이는 일은 아직 하지 않는다(지금은 각각 한 줄)
+- 평면도 이미지(-623, 문서 행 `payload_json.source_category_label` 「평면도」)는 첨부가 아니라 목록에서 뺀다(-628). 평면도 한 장은 A9로 열린다
 
 ---
 
