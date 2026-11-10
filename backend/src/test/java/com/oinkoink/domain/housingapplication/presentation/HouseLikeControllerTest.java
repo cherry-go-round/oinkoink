@@ -10,6 +10,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -37,7 +40,7 @@ import com.oinkoink.domain.housingapplication.application.exception.HouseNotFoun
 import com.oinkoink.domain.housingapplication.domain.CurrentHouses.House;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 
-/** 공고별 찜 F1~F3의 HTTP 계약(-534). */
+/** 공고별 찜 F1~F3의 HTTP 계약(-534, 경로 인코딩 -536). */
 @WebMvcTest(HouseLikeController.class)
 @AutoConfigureMockMvc(addFilters = false)
 class HouseLikeControllerTest {
@@ -113,6 +116,28 @@ class HouseLikeControllerTest {
             .andExpect(jsonPath("$.data.trackId").isEmpty());
     }
 
+    /**
+     * 주택형은 경로에 들어가는데 원문에 공백·괄호가 있다(N-M08 「전체(주택내역 참조)」, LH 「37B 주거약자용」, -536). FE가
+     * {@code encodeURIComponent}로 보낸 경로(공백은 %20, 괄호는 그대로)를 원래 값으로 풀어 서비스에 넘긴다.
+     */
+    @Test
+    void houseTypeWithSpaceAndParenthesesIsDecodedFromThePath() throws Exception {
+        House purchase = new House("RU-M08-jeju-si", "전체(주택내역 참조)");
+        House accessible = new House("RU-0ddd68ae-B05-01", "37B 주거약자용");
+        when(service.likeHouse(7, "N-M08", purchase, null)).thenReturn(new HouseLikeCountResponse("N-M08", null, 1));
+        when(service.unlikeHouse(7, "N-LH-2015122300020932", accessible, null))
+            .thenReturn(new HouseLikeCountResponse("N-LH-2015122300020932", null, 0));
+
+        mvc.perform(put(URI.create("/api/me/notices/N-M08/house-likes/RU-M08-jeju-si/"
+                + encodeUriComponent(purchase.houseType()))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.likeCount").value(1));
+        mvc.perform(delete(URI.create("/api/me/notices/N-LH-2015122300020932/house-likes/RU-0ddd68ae-B05-01/"
+                + encodeUriComponent(accessible.houseType()))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.likeCount").value(0));
+    }
+
     @Test
     void unknownNoticeAndHouseAreNotFound() throws Exception {
         when(service.findLikes(anyLong(), anyString(), any())).thenThrow(new NoticeDetailNotFoundException("N-NONE"));
@@ -125,5 +150,11 @@ class HouseLikeControllerTest {
         mvc.perform(put(HOUSE_URL))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value("HOUSE_NOT_FOUND"));
+    }
+
+    /** 브라우저 {@code encodeURIComponent}와 같게: 공백은 %20, 괄호는 인코딩하지 않는다 */
+    private static String encodeUriComponent(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8)
+            .replace("+", "%20").replace("%28", "(").replace("%29", ")");
     }
 }

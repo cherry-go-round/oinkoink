@@ -34,7 +34,25 @@ public final class HouseRentRule {
     }
 
     /**
-     * 임대조건 행이 회원에게 해당하는지. 적용 대상 조건이 없는 행(모두에게 같은 행)은 {@link #YES}다.
+     * 신청 구분에 붙은 행이 회원에게 해당하는지(-536). 그 행의 적용 대상 조건은 그 신청 구분 안에서의 조건이다(예: 주거급여수급자
+     * 「전체」는 주거급여수급자 중 전체). 그래서 카드를 그 신청 구분으로 거른 때만 조건대로 보고, 그 밖에는 회원이 그 신청 구분인지
+     * 몰라 {@link Applies#UNKNOWN}으로 본다. 조건으로 해당하지 않는 행은 그대로 {@link Applies#NO}다.
+     *
+     * @param byCondition 행의 적용 대상 조건으로 정한 해당 여부. 조건이 없으면 {@link Applies#YES}
+     * @param rowTrackId 행이 붙은 신청 구분. 공고·모집단위 공통 행이면 null
+     * @param chosenTrackId 카드를 거른 신청 구분. 거르지 않았으면 null
+     */
+    public static Applies decideApplies(Applies byCondition, @Nullable String rowTrackId,
+        @Nullable String chosenTrackId) {
+        if (rowTrackId == null || rowTrackId.equals(chosenTrackId) || byCondition == Applies.NO) {
+            return byCondition;
+        }
+        return Applies.UNKNOWN;
+    }
+
+    /**
+     * 임대조건 행이 회원에게 해당하는지. 적용 대상 조건이 없는 공통 행(모두에게 같은 행)은 {@link #YES}다. 신청 구분에 붙은 행은
+     * {@link #decideApplies}로 정한다.
      */
     public enum Applies {
         YES,

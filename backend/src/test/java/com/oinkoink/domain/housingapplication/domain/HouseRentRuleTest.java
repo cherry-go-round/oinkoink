@@ -76,6 +76,34 @@ class HouseRentRuleTest {
         assertThat(choice.range()).isEqualTo(new HouseRentRule.RentRange(new Range(50_000_000L, 60_000_000L), null));
     }
 
+    /** 과천 S12 26A의 주거급여수급자 「전체」 줄처럼 신청 구분에 붙은 행(-536) */
+    @Test
+    void rowOfAnotherTrackAppliesOnlyWhenTheCardIsFilteredByThatTrack() {
+        String housingBenefit = "AT-LH-S12-other-general";
+
+        assertThat(HouseRentRule.decideApplies(Applies.YES, housingBenefit, null))
+            .as("거르지 않은 카드에서는 회원이 그 신청 구분인지 모른다").isEqualTo(Applies.UNKNOWN);
+        assertThat(HouseRentRule.decideApplies(Applies.YES, housingBenefit, "AT-LH-S12-youth-general"))
+            .isEqualTo(Applies.UNKNOWN);
+        assertThat(HouseRentRule.decideApplies(Applies.YES, housingBenefit, housingBenefit)).isEqualTo(Applies.YES);
+        assertThat(HouseRentRule.decideApplies(Applies.NO, housingBenefit, null))
+            .as("조건으로 해당하지 않으면 신청 구분과 상관없이 해당하지 않는다").isEqualTo(Applies.NO);
+        assertThat(HouseRentRule.decideApplies(Applies.YES, null, null)).as("공통 행은 조건대로").isEqualTo(Applies.YES);
+    }
+
+    @Test
+    void housingBenefitAllRowIsNotTheYouthMembersRent() {
+        RentRow housingBenefitAll = new RentRow(true, 82_500_000L, 330_000L,
+            HouseRentRule.decideApplies(Applies.YES, "AT-LH-S12-other-general", null));
+
+        RentChoice choice = HouseRentRule.choose(List.of(INCOME_PRESENT, INCOME_ABSENT, housingBenefitAll));
+
+        assertThat(choice.rent()).isNull();
+        assertThat(choice.conditional()).isTrue();
+        assertThat(choice.range()).isEqualTo(new HouseRentRule.RentRange(new Range(82_500_000L, 97_200_000L),
+            new Range(330_000L, 389_000L)));
+    }
+
     private static RentRow withApplies(RentRow row, Applies applies) {
         return new RentRow(row.present(), row.deposit(), row.monthlyRent(), applies);
     }
