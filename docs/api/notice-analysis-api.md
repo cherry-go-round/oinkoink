@@ -216,6 +216,11 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - A9: `<문서 id>`는 보기용 PDF가 있으면 그것을, `<문서 id>-original`은 원본을 서명한다
 - 바꾸지 못한 파일(변환 실패, ZIP 안 양식 등)은 지금처럼 그 줄이 `DOWNLOAD`다
 
+### 11/10 A5 예비자 유효기간 없음 (-497)
+
+- A5 `tracks[].waitlistValidity.noLimit` 추가. 공고가 「예비입주자 유효기간은 별도로 없음·영구」라고 하면 `{value: null, unit: null, startEvent: null, noLimit: true}`이다. 기간이 있는 공고는 지금과 같고 `noLimit: false`가 붙는다
+- FE: `noLimit`이면 「유효기간 없음」을 보인다(예원님). 중복신청 대조(-188)는 지금처럼 끝 날짜가 없는 것으로 보아 예비자 보류가 이어진다
+
 ### 11/10 A14 공고문 id에 보기용 PDF 포함 (-552)
 
 - A14 `noticeFileId`: 원래 PDF 공고문이 없으면 보기용 PDF가 있는 HWP·HWPX 공고문 id를 준다. 원래 PDF가 있으면 그것이 먼저다. 바꾸지 못한 HWP뿐이면 지금처럼 `null`이다. FE는 바꿀 것이 없다
@@ -1714,9 +1719,10 @@ A5 호출 시 Python 판정은 실행하지 않는다. 이미 추출되어 DB에
 | `tieBreakerSourceText` | `추출 DB` | 동점 처리 원문 그대로 |
 | `priorityRatio` | `추출 DB` | 우선공급 비율 |
 | `shortfallTransferTrackId` | `DB + BE` | 미달 물량 전환 대상의 `trackId`. 추출이 ID를 채우기 전까지 `null`. 방식은 A1·A2 `autoTransferTrackId`와 같다(-352) |
-| `waitlistValidity.value` | `추출 DB` | 유효기간 값 |
-| `waitlistValidity.unit` | `추출 DB` | `DAYS` / `WEEKS` / `MONTHS` / `YEARS` |
-| `waitlistValidity.startEvent` | `추출 DB` | 기간 시작 시점. 일정 이벤트 코드와 같다(예: `WINNER_ANNOUNCE` 당첨·예비입주자 발표) |
+| `waitlistValidity.value` | `추출 DB` | 유효기간 값. `noLimit`이면 `null` |
+| `waitlistValidity.unit` | `추출 DB` | `DAYS` / `WEEKS` / `MONTHS` / `YEARS`. `noLimit`이면 `null` |
+| `waitlistValidity.startEvent` | `추출 DB` | 기간 시작 시점. 일정 이벤트 코드와 같다(예: `WINNER_ANNOUNCE` 당첨·예비입주자 발표). `noLimit`이면 `null` |
+| `waitlistValidity.noLimit` | `추출 DB` | 공고가 예비자 유효기간을 따로 두지 않음(「유효기간은 영구」 등, -497). `true`면 FE는 「유효기간 없음」으로 보인다. `waitlistValidity`가 `null`이면 공고에 유효기간 말이 없다는 뜻이다 |
 | `evidenceCount` | `DB/BE` | 선정 방식 근거 수 |
 
 ### FE 문장 생성 예
