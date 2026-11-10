@@ -49,15 +49,16 @@
 | `backend/gradlew.bat --no-daemon test --tests '*MultipleApplicationReviewIntegrationTest' --tests '*MultipleApplicationReviewServiceTest' --tests '*MultipleApplicationNoticeIntegrationTest'` | 성공, 106건. 누락 구분·모든 구분 동일·선택 구분의 현재 일정 연결, 공개되지 않은 일정·지역 배제, 예비 상태 및 회원 조회 범위를 추가 확인 |
 | 독립 재검토 후 수정의 정적 재검토 | 추가 재현 가능한 결함 없음. 실행 검사는 별도로 수행 |
 | `backend/gradlew.bat --no-daemon build` | 성공. 독립 재검토 후 추가 수정 상태의 전체 빌드·테스트·Checkstyle 통과 |
+| `backend/gradlew.bat --no-daemon build` | 성공. `origin/develop`의 `1d0a1907`에 rebase한 후 전체 빌드·테스트·Checkstyle 통과 |
 | `git diff --check` | 성공. 공백 오류 없음 |
 | 개발 DB 읽기 전용 경로 확인 | 미확인. 승인된 개발 DB 접근 경로가 제공되지 않음 |
 
-- 위 검증은 최신 `origin/develop` 반영 전 상태에서 실행했다.
-- 마지막 로컬 원격 추적 브랜치 확인에서 46커밋 뒤다. 이번 작업에서 rebase·merge는 수행하지 않았다.
+- 최초 검증은 `origin/develop` 반영 전 실행했다. 이후 `git fetch origin` 및 `git rebase origin/develop`으로 `1d0a1907`을 반영하고 전체 빌드를 재실행했다.
+- rebase 중 ADR 목록이 충돌해 기존 0021과 이번 0022를 모두 보존했다. 기능 변경 범위는 유지했으며 실제 merge는 수행하지 않았다.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준: 리뷰·실제 머지는 수행하지 않았다. 개발 DB 실데이터 검증은 승인된 접속 경로 부재로 미확인이다.
 - 재검토는 정적으로 수행됐다. 공통 일정이 있고 특정 구분에는 별도 일정이 없는 경우와 정정 버전을 넘는 선택 구분 연결은 직접 테스트하지 않았다. HTTP 통합 테스트는 보안 필터를 끄므로 실제 JWT 경로도 별도로 검증하지 않았다. 실측 쿼리 성능은 미확인이다.
-- FE의 새 문형 구현·배포 순서 조율이 필요하다. 반영 전에는 모르는 문형을 숨겨 안내가 표시되지 않을 수 있다. 최신 `origin/develop` 반영 후 전체 검증이 필요하다.
-- 전달 상태: 미커밋. push, MR 생성·변경, Jira 상태 변경, merge는 수행하지 않았다.
+- FE의 새 문형 구현·배포 순서 조율이 필요하다. 반영 전에는 모르는 문형을 숨겨 안내가 표시되지 않을 수 있다.
+- 전달 상태: 기능 커밋 완료. 문서 작성 시점에 push, MR 생성·변경, Jira 상태 변경, merge는 수행하지 않았다.
