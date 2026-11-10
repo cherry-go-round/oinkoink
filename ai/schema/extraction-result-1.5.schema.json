@@ -1574,6 +1574,18 @@
           "default": null,
           "title": "Converted S3 Key"
         },
+        "house_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "House Type"
+        },
         "collected_at": {
           "format": "date-time",
           "title": "Collected At",
