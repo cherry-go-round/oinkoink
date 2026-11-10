@@ -101,4 +101,14 @@ class NoticeEvidenceControllerTest {
                 .param("subjectType", "DUPLICATE_RESTRICTION").param("subjectId", "DX-M08-01"))
             .andExpect(status().isOk());
     }
+
+    @Test
+    void documentRequirementSubjectPassesHttpValidation() throws Exception {
+        when(evidenceService.getNoticeEvidences("N-M08", "DOCUMENT_REQUIREMENT", "DR-84deafc3-DOC-B29-01"))
+            .thenReturn(new EvidencesResponse(null, false, List.of()));
+
+        mockMvc.perform(get("/api/notices/{noticeId}/evidences", "N-M08")
+                .param("subjectType", "DOCUMENT_REQUIREMENT").param("subjectId", "DR-84deafc3-DOC-B29-01"))
+            .andExpect(status().isOk());
+    }
 }
