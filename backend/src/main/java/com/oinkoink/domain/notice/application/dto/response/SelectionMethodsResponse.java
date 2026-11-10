@@ -39,9 +39,12 @@ public record SelectionMethodsResponse(String noticeId, @Nullable LocalDate noti
     }
 
     /**
-     * @param unit DAYS·WEEKS·MONTHS·YEARS
-     * @param startEvent 기간 시작 시점(일정 이벤트 코드, 예: WINNER_ANNOUNCE)
+     * @param value 유지기간 값. {@code noLimit}이면 null
+     * @param unit DAYS·WEEKS·MONTHS·YEARS. {@code noLimit}이면 null
+     * @param startEvent 기간 시작 시점(일정 이벤트 코드, 예: WINNER_ANNOUNCE). {@code noLimit}이면 null
+     * @param noLimit 공고가 예비자 유효기간을 따로 두지 않음(영구, -497)
      */
-    public record WaitlistValidity(int value, String unit, String startEvent) {
+    public record WaitlistValidity(@Nullable Integer value, @Nullable String unit, @Nullable String startEvent,
+        boolean noLimit) {
     }
 }

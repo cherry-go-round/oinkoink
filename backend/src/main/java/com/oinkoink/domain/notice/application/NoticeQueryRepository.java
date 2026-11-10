@@ -369,10 +369,15 @@ public interface NoticeQueryRepository {
     }
 
     /**
-     * @param unit DAYS·WEEKS·MONTHS·YEARS
-     * @param startEvent 기간 시작 시점. 일정 이벤트 코드와 같다
+     * 예비자 유지기간. 공고가 「별도 유효기간 없음·영구」라고 하면 {@code noLimit}이고 나머지는 null이다(-497).
+     *
+     * @param value 유지기간 값. {@code noLimit}이면 null
+     * @param unit DAYS·WEEKS·MONTHS·YEARS. {@code noLimit}이면 null
+     * @param startEvent 기간 시작 시점. 일정 이벤트 코드와 같다. {@code noLimit}이면 null
+     * @param noLimit 유지기간이 따로 없음(영구)
      */
-    record WaitlistValidity(int value, String unit, String startEvent) {
+    record WaitlistValidity(@Nullable Integer value, @Nullable String unit, @Nullable String startEvent,
+        boolean noLimit) {
     }
 
     /**

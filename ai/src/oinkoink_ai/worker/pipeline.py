@@ -42,6 +42,7 @@ from oinkoink_ai.extract import (
     extract_documents,
     extract_duplicate_restrictions,
     extract_jeonse_criteria,
+    extract_lease_terms,
     extract_notice_actions,
     extract_rules,
     extract_selection_methods,
@@ -52,12 +53,14 @@ from oinkoink_ai.extract.bundles import (
     DOC_BUNDLE_PREFIX,
     DUPLICATE_BUNDLE_ID,
     JEONSE_BUNDLE_ID,
+    LEASE_BUNDLE_ID,
     SELECTION_BUNDLE_ID,
     Bundle,
     relabel_clause_kinds,
 )
 from oinkoink_ai.extract.houses import HouseBuild, build_houses, list_house_rents
 from oinkoink_ai.extract.jeonse import ConvertedJeonse, set_jeonse_criteria
+from oinkoink_ai.extract.lease import ConvertedLease, set_lease_terms
 from oinkoink_ai.extract.notice_lines import set_notice_line_values
 from oinkoink_ai.extract.notice_prep import (
     MIN_MISSING_TIERS,
@@ -405,6 +408,7 @@ def _run(
     doc_results: list[DocExtraction] = []
     selections: list[tuple[SelectionMethod, str]] = []
     jeonse: ConvertedJeonse | None = None
+    lease: ConvertedLease | None = None
     track_labels: dict[str, str] = {}
     track_hints: dict[str, str] = {}  # 규칙 id → 묶음 제목 경로(P6b 경로 맞추기 보조)
     spent = 0
@@ -458,6 +462,15 @@ def _run(
             )
             spent += docs.est_credits
             jeonse = docs.jeonse
+            report["bundles"].append(_describe_doc_bundle(docs))
+            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            continue
+        if bundle.bundle_id == LEASE_BUNDLE_ID:
+            docs = extract_lease_terms(
+                bundle, llm=deps.llm, model=deps.model, max_attempts=deps.max_attempts
+            )
+            spent += docs.est_credits
+            lease = docs.lease
             report["bundles"].append(_describe_doc_bundle(docs))
             _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
             continue
@@ -570,6 +583,10 @@ def _run(
         notice_data.rent_conditions = jeonse_values.rent_conditions
         notice_data.marks += jeonse_values.marks
         finished.lookup_tables += jeonse_values.lookup_tables
+    if lease is not None:
+        lease_values = set_lease_terms(lease, notice_data.rent_conditions)
+        notice_data.rent_conditions = lease_values.rent_conditions
+        notice_data.marks += lease_values.marks
     all_clauses = [clause for _, r in parsed for clause in r.clauses]
     finish_notice_docs(
         doc_results,

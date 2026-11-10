@@ -57,6 +57,7 @@ from oinkoink_ai.extract.convert_docs import (
     convert_notice_action_extraction,
 )
 from oinkoink_ai.extract.jeonse import ConvertedJeonse, convert_jeonse_extraction
+from oinkoink_ai.extract.lease import ConvertedLease, convert_lease_extraction
 from oinkoink_ai.extract.llm_models import (
     LLMConversionExtraction,
     LLMDataExtraction,
@@ -64,6 +65,7 @@ from oinkoink_ai.extract.llm_models import (
     LLMDuplicateExtraction,
     LLMExtraction,
     LLMJeonseExtraction,
+    LLMLeaseExtraction,
     LLMNoticeActionExtraction,
     LLMSelectionExtraction,
 )
@@ -77,6 +79,7 @@ from oinkoink_ai.extract.prompts import (
     build_doc_system_prompt,
     build_duplicate_system_prompt,
     build_jeonse_system_prompt,
+    build_lease_system_prompt,
     build_notice_action_system_prompt,
     build_retry_message,
     build_selection_system_prompt,
@@ -223,6 +226,7 @@ class DocExtraction:
     form_labels: dict[str, str] = field(default_factory=dict)  # 서류 id → 양식 원문 표기
     unit_refs: dict[str, str] = field(default_factory=dict)  # 전환 id → 모집단위 이름
     jeonse: ConvertedJeonse | None = None  # 물색형 금액 기준(395)
+    lease: ConvertedLease | None = None  # 공고 단위 임대기간(497)
     retry_error: str | None = None
 
     @property
@@ -513,6 +517,46 @@ def extract_conversion_rules(
     logger.info(
         "extract conversion: 전환 기준 %d 실패 %d 호출 %d 추정 %d크레딧",
         len(result.conversion_rules),
+        len(result.failures),
+        len(result.calls),
+        result.est_credits,
+    )
+    return result
+
+
+def extract_lease_terms(
+    bundle: Bundle,
+    *,
+    llm: anthropic.Anthropic,
+    model: str,
+    max_attempts: int = 3,
+    wait_multiplier: float = 5.0,
+) -> DocExtraction:
+    """임대기간 묶음(공고당 1개)에서 공고 단위 lease_term을 뽑는다(497). 재추출은 1회다.
+
+    재추출 뒤에도 실패하면 버린다. 빈 임대조건 행에만 넣으므로 틀린 값을 넣는 것보다 비워 둔다.
+    """
+    call_llm = _Caller(
+        llm, model, build_lease_system_prompt(), max_attempts, wait_multiplier, LLMLeaseExtraction
+    )
+
+    def convert(output: LLMLeaseExtraction) -> tuple[ConvertedLease, list[ObjectFailure], int]:
+        converted = convert_lease_extraction(output, bundle)
+        return converted, list(converted.failures), int(converted.lease_term is not None)
+
+    attempts, final, retry_error = _extract_with_retry(bundle, bundle.text, call_llm, convert)
+    result = DocExtraction(
+        bundle_id=bundle.bundle_id,
+        failures=final.failures,
+        calls=[attempt.call for attempt in attempts],
+        retry_error=retry_error,
+        is_output_missing=final.converted is None,
+    )
+    if final.converted is not None and not final.failures:
+        result.lease = final.converted
+    logger.info(
+        "extract lease: 임대기간 %d 실패 %d 호출 %d 추정 %d크레딧",
+        int(result.lease is not None and result.lease.lease_term is not None),
         len(result.failures),
         len(result.calls),
         result.est_credits,

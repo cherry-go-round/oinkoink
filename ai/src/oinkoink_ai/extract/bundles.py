@@ -177,6 +177,14 @@ _JEONSE = re.compile(
     r"지원\s*한도|지원\s*보증금|본인\s*부담|입주자\s*부담|금리|임대\s*조건\s*산정"
     r"|월\s*임\s*대\s*료.{0,40}(?:이자|×)"
 )
+# 임대기간 묶음(공고당 1개, 497): 최대 거주기간·계약기간·갱신 조항을 모은다. SH 행복은 임대조건
+# 표가 아니라 「5-3 신청 시 유의사항 > O8 최대 거주기간 및 갱신계약」에 있어 lease_term이 비었다
+LEASE_BUNDLE_ID = "LEASE"
+LEASE_MAX_CHARS = 6000
+_LEASE = re.compile(
+    r"최대\s*거주\s*기간|(?:임대차|임대|계약)\s*기간[은는이]?\s*\d+\s*년"
+    r"|\d+\s*년\s*단위로?\s*(?:계약을\s*)?(?:갱신|재계약)"
+)
 # 조건 묶음 안의 일정 표(286). 전북 "■ 순위별 신청일정"은 "순위" 때문에 조건 묶음이 되어 일정을 못
 # 뽑았다. 분류를 바꾸면 규칙 묶음이 달라져 재생이 깨지므로 데이터 묶음을 하나 더 만든다
 SCHEDULE_BUNDLE_PREFIX = "SCH-"
@@ -232,6 +240,7 @@ _COLLECTED_BASES = (
     DOC_BUNDLE_PREFIX,
     CONVERSION_BUNDLE_ID,
     JEONSE_BUNDLE_ID,
+    LEASE_BUNDLE_ID,
     DUPLICATE_BUNDLE_ID,
     ACTIONS_BUNDLE_ID,
 )
@@ -373,6 +382,7 @@ def build_bundles(
         _build_collected_bundle(index, bundle_id, title, pattern, max_chars, skip)
         for bundle_id, title, pattern, max_chars, skip in (
             (CONVERSION_BUNDLE_ID, "전환 기준", _CONVERSION, CONVERSION_MAX_CHARS, False),
+            (LEASE_BUNDLE_ID, "임대기간", _LEASE, LEASE_MAX_CHARS, True),
             (DUPLICATE_BUNDLE_ID, "중복 제한", _DUPLICATE, COLLECT_MAX_CHARS, True),
             (ACTIONS_BUNDLE_ID, "공고 행동", _ACTION, COLLECT_MAX_CHARS, True),
             *(
