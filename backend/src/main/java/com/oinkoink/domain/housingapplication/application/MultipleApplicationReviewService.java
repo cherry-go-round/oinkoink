@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository.Context;
+import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.MoveInClearRule;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 import com.oinkoink.domain.housingapplication.domain.ReserveReplacementRule;
@@ -48,18 +49,24 @@ public class MultipleApplicationReviewService {
 
     /** 신규 공고와 비교한다. 상품을 확인하지 못하면 제한 없음으로 단정하지 않고 안내를 생략한다. */
     public List<Review> findForNotice(long memberId, Set<Long> ids, String noticeId) {
-        return query.findNotice(noticeId)
+        List<Review> results = new ArrayList<>(query.findNotice(noticeId)
             .map(target -> {
                 List<Context> records = query.findRecords(memberId, ids).stream()
                     .filter(context -> !noticeId.equals(context.record().noticeId())).toList();
-                List<Review> results = new ArrayList<>(review(records, target.record().productKey()));
-                results.addAll(pairSameNoticeDates(records, target));
-                return results;
+                List<Review> ordinary = new ArrayList<>(review(records, target.record().productKey()));
+                ordinary.addAll(pairSameNoticeDates(records, target));
+                return ordinary;
             })
             .orElseGet(() -> query.findProductKey(noticeId)
                 .map(product -> review(query.findRecords(memberId, ids).stream()
                     .filter(context -> !noticeId.equals(context.record().noticeId())).toList(), product))
-                .orElseGet(List::of));
+                .orElseGet(List::of)));
+        query.findReserveNotice(noticeId).ifPresent(target -> {
+            List<Context> records = query.findReserveRecordsForNotice(memberId, ids).stream()
+                .filter(context -> !noticeId.equals(context.record().noticeId())).toList();
+            results.addAll(pairReserveReplacements(records, target));
+        });
+        return List.copyOf(results);
     }
 
     private static List<Review> pairSameNoticeDates(List<Context> contexts) {
@@ -97,6 +104,28 @@ public class MultipleApplicationReviewService {
     private static List<Review> pairReserveReplacements(List<Context> contexts) {
         List<ReserveReplacementRule.Candidate> candidates = toCandidates(contexts, "RESERVE_REPLACED");
         return toReviews(ReserveReplacementRule.pair(candidates), contexts);
+    }
+
+    private static List<Review> pairReserveReplacements(List<Context> records, Context target) {
+        List<ReserveReplacementRule.Candidate> candidates = toCandidates(records, "RESERVE_REPLACED");
+        var targetRecord = new MultipleApplicationRule.Record(target.record().noticeId(), target.record().title(),
+            target.record().productKey(), ApplicationStatus.RESERVE, false, null, false);
+        var targetCandidate = new ReserveReplacementRule.Candidate(0, targetRecord, target.facts(),
+            findEvidence(target, "RESERVE_REPLACED"));
+        var pairings = ReserveReplacementRule.pair(candidates, targetCandidate);
+        return toNoticeReviews(pairings, records, target);
+    }
+
+    private static List<Review> toNoticeReviews(List<ReserveReplacementRule.Pairing> pairings,
+        List<Context> records, Context target) {
+        Map<Long, Context> byId = records.stream()
+            .collect(Collectors.toMap(Context::applicationId, Function.identity(), (first, next) -> first));
+        return pairings.stream().map(pairing -> {
+            Context owner = pairing.evidenceApplicationId() == 0 ? target
+                : Objects.requireNonNull(byId.get(pairing.evidenceApplicationId()));
+            return new Review(pairing.applicationId(), owner.sourceVersionId(), owner.ruleRevision(),
+                pairing.restrictionId(), List.of(), pairing.guidance());
+        }).toList();
     }
 
     /** 카드는 요청한 기록이고, 신호는 본인의 당첨·계약 완료 기록이다. 근거 조항은 MOVE_IN_CLEAR다. */

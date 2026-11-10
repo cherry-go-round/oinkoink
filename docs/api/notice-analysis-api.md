@@ -276,7 +276,7 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - B1 `multipleApplicationNotice`·B15 `items[]`에 `restrictionCode: "MOVE_IN_CLEAR"` 안내가 생긴다. 건설형 4종(국민·영구·행복·통합공공) 중 한 곳에 당첨·계약 완료한 기록이 있을 때 다른 4종 공고의 예비 카드에 「입주하면 이 대기명부에서 빠진다」고 알린다. 문형 `MOVE_IN_WILL_CLEAR`·`MOVE_IN_MAY_CLEAR`와 필드 `counterpartStatus`를 더했다. `counterpartNoticeId`·`counterpartNoticeName`은 상대(당첨·계약 완료) 공고를 가리킨다. B14에는 나오지 않는다(공고 상세 안내는 -612)
 - 당첨·계약 완료는 입주 영향 확인 신호일 뿐이며 실제 입주나 예비 지위 소멸을 확정하지 않는다
 
-- B1 `multipleApplicationNotice`·B15 `items[]`에 같은 법정 유형(국민·영구·행복·통합공공)의 예비입주자 기록 두 건을 짝지은 안내가 생긴다. 문형 `RESERVE_MAY_BE_REPLACED`·`RESERVE_ONE_OF_TWO`와 필드 `counterpartNoticeId`·`counterpartNoticeName`을 더했다. B14에는 나오지 않는다(공고 상세 안내는 -612)
+- B1 `multipleApplicationNotice`·B15 `items[]`에 같은 법정 유형(국민·영구·행복·통합공공)의 예비입주자 기록 두 건을 짝지은 안내가 생긴다. 문형 `RESERVE_MAY_BE_REPLACED`·`RESERVE_ONE_OF_TWO`와 필드 `counterpartNoticeId`·`counterpartNoticeName`을 더했다. B14는 대상 공고에서 예비 선정될 때의 영향을 별도 미래 문형과 영향 공고 필드로 낸다(-612)
 - 순서 기준은 공고일 → 접수 시작일 → 발표일이다. Notion 결정 50(공고일만)과 달라 Notion 갱신이 필요하다
 
 ### 11/05 공고 상세 중복신청 안내 (-377)
@@ -5400,21 +5400,22 @@ A14와 분리한 호출이다. 대조가 실패해도 공고 상세 상단·하�
 | `totalCount` | `BE` | 자르지 않은 전체 안내 수 |
 | `items` | `BE` | 안내 전체. 서버는 자르지 않는다. 3줄 이상이면 FE가 2줄 + 「외 n건」으로 표시한다 |
 | `applicationId` | `DB` | 안내의 원인인 본인 신청 기록 ID 문자열 |
-| `restrictionId` | `DB` | 기존 공고의 제한 조항 추출 ID. A8 `subjectId`로 쓴다 |
-| `restrictionCode` | `DB` | `DOC_SUBMITTED` · `RESERVE_HOLD`. B1·B15는 `RESERVE_REPLACED`(-312, 아래 「B15 예비 지위 교체 안내」)와 `MOVE_IN_CLEAR`(-380, 「B15 입주에 따른 대기명부 제외 안내」)도 낸다. B14는 내지 않는다 |
+| `restrictionId` | `DB` | 근거 공고의 제한 조항 추출 ID. A8 `subjectId`로 쓴다 |
+| `restrictionCode` | `DB` | `DOC_SUBMITTED` · `RESERVE_HOLD`. B14·B1·B15는 건설형 4종 예비 대조에 따라 `RESERVE_REPLACED`도 낼 수 있고, B1·B15는 `MOVE_IN_CLEAR`(-380, 「B15 입주에 따른 대기명부 제외 안내」)도 낸다 |
 | `label` | `BE` | `CURRENT_RESTRICTION`(지금 신청 불가) · `FUTURE_IMPACT`(앞으로 영향) · `STATUS_CHECK`(상태 확인) |
 | `wording` | `BE` | 문형 코드. 아래 「중복신청 안내의 문형 코드」 참고. FE가 이 코드와 값으로 화면 문장을 만든다 |
-| `sourceNoticeId` | `DB` | 제한 조항이 있는 기존 공고. 지금 보는 공고가 아니다 |
-| `sourceNoticeName` | `BE` | 기존 공고의 짧은 이름(지역 + 공급유형명). 재료가 없으면 원문 공고명 |
+| `sourceNoticeId` | `DB` | 제한 조항이 있는 공고. 일반 안내에서는 기존 공고이고, B14 `RESERVE_REPLACED`에서는 대상 공고일 수도 있다 |
+| `sourceNoticeName` | `BE` | 근거 공고의 짧은 이름(지역 + 공급유형명). 재료가 없으면 원문 공고명 |
 | `releaseEvent` | `BE` | 제한이 풀리는 기준. `ANNOUNCEMENT`(발표) · `DOC_SUBMIT_END`(서류제출 종료) · `STATUS_END`(계약 또는 예비자 지위 종료) |
 | `releaseDate` | `DB` | 확정된 해제 날짜. 미정·개별 안내면 `null`이고 FE는 날짜 없이 「발표 때까지」처럼 쓴다. `STATUS_END`는 예비자 유지기간 종료일이며 문장에는 쓰지 않는다 |
 | `regionCheckRequired` | `BE` | 조항에 지역 범위가 있어 적용 지역 확인 문구를 덧붙인다 |
 | `sameTypeNames` | `BE` | 비교 범위의 공급유형 표시명. 카드의 범위 줄에 쓰고 02에는 표시하지 않는다. 표시명을 못 찾는 유형이 있으면 범위를 줄여 보이지 않도록 `[]`이고 범위 줄을 숨긴다 |
-| `counterpartNoticeId` · `counterpartNoticeName` | `DB·BE` | `RESERVE_REPLACED`·`MOVE_IN_CLEAR` 안내(B1·B15)에서 상대 공고의 ID·짧은 이름. `MOVE_IN_CLEAR`에서는 당첨·계약 완료 기록의 공고다. 그 밖의 안내는 `null`이다(-312·-380) |
+| `counterpartNoticeId` · `counterpartNoticeName` | `DB·BE` | `RESERVE_REPLACED`·`MOVE_IN_CLEAR` 안내에서 상대 공고의 ID·짧은 이름. B14 `RESERVE_REPLACED`에서도 함께 오며, `MOVE_IN_CLEAR`에서는 당첨·계약 완료 기록의 공고다. 그 밖의 안내는 `null`이다(-312·-380·-612) |
 | `counterpartStatus` | `DB` | `MOVE_IN_CLEAR` 안내(B1·B15)에서 상대 기록의 신청 상태. `SELECTED`(당첨) · `CONTRACTED`(계약 완료). 그 밖의 안내는 `null`이다(-380) |
-| `recordNoticeId` · `recordNoticeName` | `DB·BE` | `SAME_NOTICE_DATE` 안내에서 실제 신청 기록의 공고. `sourceNoticeId`가 근거 조항 공고이므로 두 공고를 구분할 때 사용한다. 그 밖의 안내는 `null`이다(-311) |
+| `recordNoticeId` · `recordNoticeName` | `DB·BE` | `SAME_NOTICE_DATE`와 B14 `RESERVE_REPLACED`에서 실제 신청 기록의 공고. `sourceNoticeId`가 근거 조항 공고이므로 두 공고를 구분할 때 사용한다. 그 밖의 안내는 `null`이다(-311·-612) |
 | `recordStatus` | `DB` | `SAME_NOTICE_DATE` 안내에서 실제 신청 기록의 상태. 그 밖의 안내는 `null`이다(-311) |
 | `recordNoticeDate` | `DB` | `SAME_NOTICE_DATE` 비교에 사용한 확정 공고일. 미확인 날짜는 안내하지 않으며 그 밖의 안내는 `null`이다(-311) |
+| `affectedNoticeId` · `affectedNoticeName` | `DB·BE` | B14 `RESERVE_REPLACED`에서 예비 지위가 없어질 수 있는 공고. 순서를 결정할 수 없으면 둘 다 `null`, 그 외 안내·B1·B15에서는 필드 자체가 없다(-612) |
 
 ### 중복신청 안내의 문형 코드
 
@@ -5428,8 +5429,10 @@ BE는 어떤 문형인지까지 판단하고 문장은 FE가 화면 문맥에 �
 | `MAY_BE_RESTRICTED` | 지금 제한될 수 있다(원문 충돌·지역 범위) | 제주 청년매입 공고 규정에 따라 12.14 발표까지 이 공고의 신청이 제한될 수 있어요 |
 | `STATUS_UNKNOWN` | 상태 모름. 상태 등록을 요청한다 | 제주 청년매입에 서류를 냈거나 예비·당첨 상태라면 신청이 제한될 수 있어요 · 상태 등록하기 |
 | `RESULT_CHECK` | 해제 날짜가 지났다. 결과·상태 등록을 요청한다 | `releaseEvent`별로 발표가 났을 수 있어요 · 결과 등록 / 서류제출 기간이 끝났을 수 있어요 · 상태 등록 / 예비자 지위가 끝났을 수 있어요 · 상태 등록 |
-| `RESERVE_MAY_BE_REPLACED` | 같은 유형의 더 늦은 공고(`counterpartNoticeName`)에 예비로 올라 이 공고의 예비 지위가 없어졌을 수 있다. 상태 확인을 요청한다. B1·B15에만 나온다(-312) | (예) 「{counterpartNoticeName}」 예비로 이 예비 지위가 없어졌을 수 있어요 · 상태 확인 |
-| `RESERVE_ONE_OF_TWO` | 같은 유형의 예비 두 건 중 어느 쪽이 먼저인지 알 수 없다(날짜가 모두 같거나 비교 날짜가 불확실). 양쪽 카드에 나오며 상태 확인을 요청한다. B1·B15에만 나온다(-312) | (예) 「{counterpartNoticeName}」와 둘 중 한 곳만 예비 지위가 남을 수 있어요 · 상태 확인 |
+| `RESERVE_MAY_BE_REPLACED` | 같은 유형의 더 늦은 공고(`counterpartNoticeName`)에 예비로 올라 이 공고의 예비 지위가 없어졌을 수 있다. 상태 확인을 요청한다. B1·B15에 나온다(-312) | (예) 「{counterpartNoticeName}」 예비로 이 예비 지위가 없어졌을 수 있어요 · 상태 확인 |
+| `RESERVE_ONE_OF_TWO` | 같은 유형의 예비 두 건 중 어느 쪽이 먼저인지 알 수 없다(날짜가 모두 같거나 비교 날짜가 불확실). 양쪽 카드에 나오며 상태 확인을 요청한다. B1·B15에 나온다(-312) | (예) 「{counterpartNoticeName}」와 둘 중 한 곳만 예비 지위가 남을 수 있어요 · 상태 확인 |
+| `RESERVE_FUTURE_MAY_BE_REPLACED` | B14 대상 공고에서 예비로 선정되면 먼저 나온 `affectedNoticeName`의 지위가 없어질 수 있다(-612) | 이 공고에서 예비로 선정되면 「{affectedNoticeName}」의 예비 지위가 없어질 수 있어요 |
+| `RESERVE_FUTURE_ONE_OF_TWO` | B14 대상 공고에서 예비로 선정되면 기록 공고와 대상 공고 중 어느 쪽의 지위가 없어질지 알 수 없다(-612) | 이 공고에서 예비로 선정되면 「{recordNoticeName}」와 이 공고 중 한 곳의 예비 지위가 없어질 수 있어요 |
 | `MOVE_IN_WILL_CLEAR` | 건설형 4종 중 다른 공고(`counterpartNoticeName`)에 당첨했거나 계약했다(`counterpartStatus`). 입주하면 이 예비 카드의 대기명부에서 빠진다. 입주나 지위 소멸을 확정하지 않으며 상태 확인을 요청한다. B1·B15에만 나온다(-380) | (예) 「{counterpartNoticeName}」에 입주하면 이 공고의 대기명부에서 빠져요 · 상태 확인 |
 | `MOVE_IN_MAY_CLEAR` | 위와 같으나 근거 조항에 원문 충돌이 있어 단정하지 않는다. B1·B15에만 나온다(-380) | (예) 「{counterpartNoticeName}」에 입주하면 이 공고의 대기명부에서 빠질 수 있어요 · 상태 확인 |
 | `RESTRICTED` · `MAY_BE_RESTRICTED` · `STATUS_UNKNOWN` | `SAME_NOTICE_DATE`에서 각각 제한·가능성·상태 미확인을 나타낸다. `releaseEvent`는 `APPLICATION_RECORD_END`다(-311) | 같은 상품·같은 확정 공고일 공고의 신청 기록과 현재 공고를 함께 표시한다 |
@@ -5440,7 +5443,17 @@ BE는 어떤 문형인지까지 판단하고 문장은 FE가 화면 문맥에 �
 
 정렬: `CURRENT_RESTRICTION` → `FUTURE_IMPACT` → `STATUS_CHECK`. 같은 라벨은 `applicationId`가 큰 기록 먼저, 그다음 `restrictionId` 오름차순이다. 한 기록이 조항 두 개에 걸리면 근거가 다르므로 두 줄이다.
 
-근거 보기는 A8을 `GET /notices/{sourceNoticeId}/evidences?subjectType=DUPLICATE_RESTRICTION&subjectId={restrictionId}`로 연다. 신규 공고가 아니라 기존 공고의 조항이다.
+근거 보기는 A8을 `GET /notices/{sourceNoticeId}/evidences?subjectType=DUPLICATE_RESTRICTION&subjectId={restrictionId}`로 연다. B14 예비 지위 교체의 근거는 신규 공고의 조항일 수도 있다.
+
+### B14 건설형 예비 지위 영향 (-612)
+
+- 공고 연결·진행 중인 예비 기록과 현재 보는 공고가 같은 건설형 법정 유형(국민·영구·행복·통합공공)일 때만 비교한다. 기관은 가리지 않는다.
+- 기존 기록 각각을 현재 대상과만 비교하며 쌍당 최대 한 건이다. 기록끼리 비교하지 않는다. 양쪽에 조항이 없거나 검증·근거가 없으면 안내하지 않는다. 양쪽 조항이 모두 유효하면 기존 기록 공고 조항을 우선한다.
+- 조항과 일정은 현재 공고 버전의 현재 공개 차수에서만 읽는다. 한쪽에 공개 차수가 없어도 현재 버전의 공고일·법정 유형이 확인되면 반대편의 공개 조항으로 대조할 수 있다. 공개 차수가 없는 쪽의 일정과 조항은 사용하지 않는다.
+- 공고일 → 접수 시작일 → 발표일 순서로 먼저 다른 확정 날짜를 찾는다. 먼저 나온 공고가 영향 공고이고, 날짜가 모두 같거나 판단 중 불확실하면 영향 공고는 `null`이다.
+- 신청 구분 미선택이면 공통·구분별 공개 일정이 모두 같은 확정 날짜일 때만 비교한다. 서로 다른 날짜나 미정 일정이 있으면 해당 날짜는 미확인으로 처리한다. 공통 일정이 없는데 공개 신청 구분 중 하나라도 해당 일정이 없으면 날짜를 확정하지 않는다.
+- `applicationId`·`recordNoticeId`는 실제 기록, 요청 URL의 ID는 대상 공고다. `sourceNoticeId`와 영향 공고는 별개이며 `counterpartNoticeId`는 근거 공고의 반대편이다. 원문 충돌도 가능성 문형으로 표현한다.
+- FE가 새 문형을 반영하기 전에는 모르는 코드를 숨기므로 안내가 표시되지 않을 수 있다. FE 반영과 배포 순서를 조율한다.
 
 ### 빈 값·상태
 
@@ -5475,7 +5488,7 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 
 ### Response
 
-모양·문형 코드·정렬은 B14와 같다. 07은 `applicationId`로 카드에 나눠 붙이고, 07-6은 자기 기록의 항목만 쓴다. 카드에는 기록별 첫 항목을 한 줄로 표시한다.
+공통 모양과 정렬은 B14와 같다. B14 전용 미래 문형·영향 공고 필드는 B15에 나오지 않는다. 07은 `applicationId`로 카드에 나눠 붙이고, 07-6은 자기 기록의 항목만 쓴다. 카드에는 기록별 첫 항목을 한 줄로 표시한다.
 
 ```json
 {
@@ -5557,7 +5570,7 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 - 문형: 근거 조항에 원문 충돌이 없으면 `MOVE_IN_WILL_CLEAR`, 있으면 `MOVE_IN_MAY_CLEAR`다. 둘 다 입주를 단정하지 않는다
 - 카드당 한 건이다. 신호가 둘 이상이면 계약 완료 기록이 먼저이고, 같은 상태면 최근 등록한 기록의 공고다. `label`은 `STATUS_CHECK`, `releaseEvent`는 `STATUS_END`, `releaseDate`는 `null`, `sameTypeNames`는 `[]`이다
 - 한 카드에 `RESERVE_REPLACED`와 겹치면 `RESERVE_REPLACED`가 먼저다
-- 예비 카드가 종료되거나 신호 기록이 당첨·계약 완료가 아니게 되거나 종료 사유가 붙으면 다음 조회에서 사라진다. B14에는 나오지 않는다
+- 예비 카드가 종료되거나 신호 기록이 당첨·계약 완료가 아니게 되거나 종료 사유가 붙으면 다음 조회에서 사라진다. 이 `MOVE_IN_CLEAR` 안내는 B14에는 나오지 않는다
 - 한계: 지침의 적용 범위 원문을 확인하지 못해 4종 밖 유형은 보수적으로 제외했다. 앱에 기록하지 않은 입주는 알 수 없다
 
 ### 빈 값·상태

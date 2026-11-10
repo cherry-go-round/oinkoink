@@ -13,9 +13,10 @@ public final class MultipleApplicationRule {
 
     public enum Label { CURRENT_RESTRICTION, FUTURE_IMPACT, STATUS_CHECK }
 
-    /** 문장의 종류. 실제 문장은 화면 문맥에 따라 FE가 만든다. MAY_로 시작하면 단정하지 않는다. */
+    /** 문장의 종류. 실제 문장은 화면 문맥에 따라 FE가 만든다. */
     public enum Wording { WILL_RESTRICT, MAY_RESTRICT, RESTRICTED, MAY_BE_RESTRICTED, STATUS_UNKNOWN, RESULT_CHECK,
-        RESERVE_MAY_BE_REPLACED, RESERVE_ONE_OF_TWO, MOVE_IN_WILL_CLEAR, MOVE_IN_MAY_CLEAR }
+        RESERVE_MAY_BE_REPLACED, RESERVE_ONE_OF_TWO, RESERVE_FUTURE_MAY_BE_REPLACED,
+        RESERVE_FUTURE_ONE_OF_TWO, MOVE_IN_WILL_CLEAR, MOVE_IN_MAY_CLEAR }
 
     /** 제한이 풀리는 시점의 기준. STATUS_END는 계약 또는 예비자 지위 종료다. */
     public enum ReleaseEvent { ANNOUNCEMENT, DOC_SUBMIT_END, STATUS_END, APPLICATION_RECORD_END }
@@ -39,8 +40,8 @@ public final class MultipleApplicationRule {
     }
 
     /**
-     * 근거는 새 공고가 아닌 기존 신청 공고의 조항이다. 빈 결과는 제한 없음의 확정이 아니다.
-     * 기록 간 대조 안내(예비 지위 교체 312, 입주에 따른 명부 제외 380)만 상대 공고를 채운다.
+     * 근거는 조항을 소유한 공고다. 빈 결과는 제한 없음의 확정이 아니다.
+     * 예비 지위 교체·입주에 따른 명부 제외 안내는 상대 공고를 채운다.
      * 입주 명부 제외 안내만 상대 기록의 상태(당첨·계약 완료)를 채운다. 그 밖의 안내는 null이다.
      */
     public record Guidance(
@@ -59,12 +60,13 @@ public final class MultipleApplicationRule {
         @Nullable String recordNoticeId,
         @Nullable String recordNoticeName,
         @Nullable ApplicationStatus recordStatus,
-        @Nullable LocalDate recordNoticeDate) {
+        @Nullable LocalDate recordNoticeDate,
+        @Nullable FutureReserveImpact futureReserveImpact) {
         public Guidance(String restrictionCode, Label label, Wording wording, ReleaseEvent releaseEvent,
             @Nullable LocalDate releaseDate, boolean regionCheckRequired, String sourceNoticeId,
             String sourceNoticeName, List<String> evidenceClauseIds) {
             this(restrictionCode, label, wording, releaseEvent, releaseDate, regionCheckRequired, sourceNoticeId,
-                sourceNoticeName, evidenceClauseIds, null, null, null, null, null, null, null);
+                sourceNoticeName, evidenceClauseIds, null, null, null, null, null, null, null, null);
         }
 
         public Guidance(String restrictionCode, Label label, Wording wording, ReleaseEvent releaseEvent,
@@ -73,7 +75,7 @@ public final class MultipleApplicationRule {
             @Nullable String counterpartNoticeName) {
             this(restrictionCode, label, wording, releaseEvent, releaseDate, regionCheckRequired, sourceNoticeId,
                 sourceNoticeName, evidenceClauseIds, counterpartNoticeId, counterpartNoticeName, null,
-                null, null, null, null);
+                null, null, null, null, null);
         }
 
         public Guidance(String restrictionCode, Label label, Wording wording, ReleaseEvent releaseEvent,
@@ -83,7 +85,7 @@ public final class MultipleApplicationRule {
             @Nullable LocalDate recordNoticeDate) {
             this(restrictionCode, label, wording, releaseEvent, releaseDate, regionCheckRequired, sourceNoticeId,
                 sourceNoticeName, evidenceClauseIds, null, null, null, recordNoticeId, recordNoticeName,
-                recordStatus, recordNoticeDate);
+                recordStatus, recordNoticeDate, null);
         }
 
         public Guidance(String restrictionCode, Label label, Wording wording, ReleaseEvent releaseEvent,
@@ -92,9 +94,12 @@ public final class MultipleApplicationRule {
             @Nullable String counterpartNoticeName, @Nullable ApplicationStatus counterpartStatus) {
             this(restrictionCode, label, wording, releaseEvent, releaseDate, regionCheckRequired, sourceNoticeId,
                 sourceNoticeName, evidenceClauseIds, counterpartNoticeId, counterpartNoticeName,
-                counterpartStatus, null, null, null, null);
+                counterpartStatus, null, null, null, null, null);
         }
     }
+
+    /** 공고 상세의 조건부 예비 영향. 순서를 알 수 없으면 두 값이 모두 null이다. */
+    public record FutureReserveImpact(@Nullable String affectedNoticeId, @Nullable String affectedNoticeName) { }
 
     private record Phrase(Label label, Wording wording) { }
 

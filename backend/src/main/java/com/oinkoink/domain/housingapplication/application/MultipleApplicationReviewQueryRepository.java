@@ -19,6 +19,12 @@ public interface MultipleApplicationReviewQueryRepository {
 
     Optional<Context> findNotice(String noticeId);
 
+    /** B14 예비 대조 전용. 진행 중 예비 기록만 읽으며 현재 공개 차수가 없어도 확인된 공고 사실을 보존한다. */
+    List<Context> findReserveRecordsForNotice(long memberId, Set<Long> ids);
+
+    /** B14 예비 대조 전용 대상 공고. 미공개 차수의 조항과 일정은 읽지 않는다. */
+    Optional<Context> findReserveNotice(String noticeId);
+
     /** 공급유형 키별 표시명. 매핑이 없는 키는 결과에 없다. */
     Map<String, String> findProductNames(Set<String> productKeys);
 

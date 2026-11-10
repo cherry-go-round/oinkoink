@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.FutureReserveImpact;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.Item;
 
 /** B14·B15·B1이 같은 순서와 모양으로 안내를 내리도록 대조 결과를 응답으로 조립한다. */
@@ -45,6 +46,7 @@ public class MultipleApplicationNoticeAssembler {
 
     private static Item toItem(Review review, Map<String, String> productNames) {
         var guidance = review.guidance();
+        var impact = guidance.futureReserveImpact();
         return new Item(
             Long.toString(review.applicationId()),
             review.restrictionId(),
@@ -61,7 +63,8 @@ public class MultipleApplicationNoticeAssembler {
             guidance.counterpartNoticeName(),
             guidance.counterpartStatus() == null ? null : guidance.counterpartStatus().name(),
             guidance.recordNoticeId(), guidance.recordNoticeName(),
-            guidance.recordStatus() == null ? null : guidance.recordStatus().name(), guidance.recordNoticeDate());
+            guidance.recordStatus() == null ? null : guidance.recordStatus().name(), guidance.recordNoticeDate(),
+            impact == null ? null : new FutureReserveImpact(impact.affectedNoticeId(), impact.affectedNoticeName()));
     }
 
     private static List<String> findSameTypeNames(List<String> productKeys, Map<String, String> productNames) {

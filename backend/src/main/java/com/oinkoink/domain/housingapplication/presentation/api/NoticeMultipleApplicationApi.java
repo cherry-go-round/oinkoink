@@ -28,7 +28,12 @@ public interface NoticeMultipleApplicationApi {
             + "문장은 FE가 wording과 값으로 만듭니다. "
             + "빈 목록은 제한 없음의 확정이 아니며 판정 결과와 신청 버튼에 영향을 주지 않습니다. "
             + "근거는 sourceNoticeId·restrictionId로 A8 DUPLICATE_RESTRICTION을 엽니다. "
-            + "SAME_NOTICE_DATE는 recordNoticeId·recordNoticeDate로 신청 기록 공고를 구분합니다."
+            + "SAME_NOTICE_DATE는 recordNoticeId·recordNoticeDate로 신청 기록 공고를 구분합니다. "
+            + "건설형 4종 예비 기록과 같은 법정 유형이고 양쪽 중 유효한 근거 조항이 있으면 "
+            + "RESERVE_REPLACED FUTURE_IMPACT를 함께 안내합니다. "
+            + "sourceNoticeId·restrictionId는 근거 조항, recordNoticeId는 실제 기록 공고, "
+            + "affectedNoticeId·affectedNoticeName은 지위가 없어질 수 있는 공고입니다. "
+            + "순서 미확정이면 영향 공고는 null이며 이 공고에서 예비로 선정될 때의 가능성을 안내합니다."
     )
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -37,7 +42,7 @@ public interface NoticeMultipleApplicationApi {
             useReturnTypeSchema = true,
             content = @Content(
                 mediaType = "application/json",
-                examples = @ExampleObject(value = NoticeMultipleApplicationExamples.NOTICES)
+                examples = @ExampleObject(value = NoticeMultipleApplicationExamples.NOTICE_DETAIL)
             )
         ),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(

@@ -9,6 +9,7 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
+import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.FutureReserveImpact;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Guidance;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Record;
@@ -55,6 +56,20 @@ public final class ReserveReplacementRule {
         List<Pairing> results = new ArrayList<>();
         for (Candidate card : reserves) {
             counterpartFor(card, reserves).ifPresent(results::add);
+        }
+        return List.copyOf(results);
+    }
+
+    /** 각 기존 기록과 대상 공고만 비교해 쌍당 최대 한 건의 조건부 미래 안내를 반환한다. */
+    public static List<Pairing> pair(List<Candidate> candidates, Candidate target) {
+        if (!isCandidate(target)) {
+            return List.of();
+        }
+        List<Pairing> results = new ArrayList<>();
+        for (Candidate record : candidates) {
+            if (isCandidate(record) && isPair(record, target)) {
+                results.add(toFuturePairing(record, target));
+            }
         }
         return List.copyOf(results);
     }
@@ -133,9 +148,27 @@ public final class ReserveReplacementRule {
         Candidate owner = card.evidence() != null ? card : counterpart;
         Evidence evidence = Objects.requireNonNull(owner.evidence());
         Wording wording = order == Order.UNDECIDED ? Wording.RESERVE_ONE_OF_TWO : Wording.RESERVE_MAY_BE_REPLACED;
-        var guidance = new Guidance(CODE, Label.STATUS_CHECK, wording, ReleaseEvent.STATUS_END, null, false,
+        var guidance = new Guidance(CODE, Label.STATUS_CHECK, wording,
+            ReleaseEvent.STATUS_END, null, false,
             Objects.requireNonNull(owner.record().noticeId()), owner.record().title(),
             evidence.clauseIds(), counterpart.record().noticeId(), counterpart.record().title());
         return new Pairing(card.applicationId(), owner.applicationId(), evidence.restrictionId(), guidance);
+    }
+
+    private static Pairing toFuturePairing(Candidate record, Candidate target) {
+        Candidate owner = record.evidence() != null ? record : target;
+        Evidence evidence = Objects.requireNonNull(owner.evidence());
+        Order order = compare(record.facts(), target.facts());
+        Candidate affected = order == Order.FIRST_EARLIER ? record : order == Order.SECOND_EARLIER ? target : null;
+        Wording wording = affected == null ? Wording.RESERVE_FUTURE_ONE_OF_TWO
+            : Wording.RESERVE_FUTURE_MAY_BE_REPLACED;
+        Candidate counterpart = owner == record ? target : record;
+        var impact = new FutureReserveImpact(affected == null ? null : affected.record().noticeId(),
+            affected == null ? null : affected.record().title());
+        var guidance = new Guidance(CODE, Label.FUTURE_IMPACT, wording, ReleaseEvent.STATUS_END, null, false,
+            Objects.requireNonNull(owner.record().noticeId()), owner.record().title(), evidence.clauseIds(),
+            counterpart.record().noticeId(), counterpart.record().title(), null,
+            record.record().noticeId(), record.record().title(), null, null, impact);
+        return new Pairing(record.applicationId(), owner.applicationId(), evidence.restrictionId(), guidance);
     }
 }

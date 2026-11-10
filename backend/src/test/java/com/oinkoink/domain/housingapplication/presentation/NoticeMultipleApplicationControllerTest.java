@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationService;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.FutureReserveImpact;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
@@ -71,7 +72,48 @@ class NoticeMultipleApplicationControllerTest {
             .andExpect(jsonPath("$.data.items[0].releaseDate").value("2026-12-14"))
             .andExpect(jsonPath("$.data.items[0].regionCheckRequired").value(false))
             .andExpect(jsonPath("$.data.items[0].sameTypeNames[0]").value("청년매입임대"))
+            .andExpect(jsonPath("$.data.items[0].affectedNoticeId").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.data.items[0].message").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("건설형 예비 교체 안내의 근거·상대 공고 필드를 B14 JSON으로 내린다")
+    void returnsReserveReplacementFields() throws Exception {
+        when(service.findNotices(7L, "N-M08")).thenReturn(new MultipleApplicationNoticeResponse(1, List.of(
+            new Item("1024", "dup-m08", "RESERVE_REPLACED", Label.FUTURE_IMPACT,
+                Wording.RESERVE_FUTURE_MAY_BE_REPLACED, "N-M08", "김제 국민임대", ReleaseEvent.STATUS_END, null,
+                false, List.of(), "N-OLD", "서울 국민임대", null, "N-OLD", "서울 국민임대", null, null,
+                new FutureReserveImpact("N-OLD", "서울 국민임대")))));
+
+        mvc.perform(get(URL, "N-M08"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items[0].restrictionCode").value("RESERVE_REPLACED"))
+            .andExpect(jsonPath("$.data.items[0].label").value("FUTURE_IMPACT"))
+            .andExpect(jsonPath("$.data.items[0].wording").value("RESERVE_FUTURE_MAY_BE_REPLACED"))
+            .andExpect(jsonPath("$.data.items[0].sourceNoticeId").value("N-M08"))
+            .andExpect(jsonPath("$.data.items[0].counterpartNoticeId").value("N-OLD"))
+            .andExpect(jsonPath("$.data.items[0].counterpartNoticeName").value("서울 국민임대"))
+            .andExpect(jsonPath("$.data.items[0].recordNoticeId").value("N-OLD"))
+            .andExpect(jsonPath("$.data.items[0].affectedNoticeId").value("N-OLD"))
+            .andExpect(jsonPath("$.data.items[0].affectedNoticeName").value("서울 국민임대"));
+    }
+
+    @Test
+    @DisplayName("영향 공고가 미확정이면 B14에 null을 명시한다")
+    void returnsNullAffectedNoticeForUndecidedOrder() throws Exception {
+        when(service.findNotices(7L, "N-M08")).thenReturn(new MultipleApplicationNoticeResponse(1, List.of(
+            new Item("1024", "dup-m08", "RESERVE_REPLACED", Label.FUTURE_IMPACT,
+                Wording.RESERVE_FUTURE_ONE_OF_TWO, "N-M08", "김제 국민임대", ReleaseEvent.STATUS_END, null,
+                false, List.of(), "N-OLD", "서울 국민임대", null, "N-OLD", "서울 국민임대", null, null,
+                new FutureReserveImpact(null, null)))));
+
+        mvc.perform(get(URL, "N-M08"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items[0].wording").value("RESERVE_FUTURE_ONE_OF_TWO"))
+            .andExpect(jsonPath("$.data.items[0].affectedNoticeId").hasJsonPath())
+            .andExpect(jsonPath("$.data.items[0].affectedNoticeId").value(org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.data.items[0].affectedNoticeName").hasJsonPath())
+            .andExpect(jsonPath("$.data.items[0].affectedNoticeName").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test

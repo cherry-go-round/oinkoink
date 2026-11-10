@@ -46,7 +46,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
                    loc.province_name,
                    coalesce(v.payload_json->>'product_key', m.supply_type_key) as product,
                    m.legal_type, v.notice_date, v.notice_date_certainty,
-                   v.notice_version_id, v.source_notice_version_id, v.rule_revision,
+                   v.notice_version_id, v.source_notice_version_id, r.rule_revision,
                    v.payload_json->>'schedule_pattern' as procedure,
                    c.source_apply_track_id as track, r.supporting_objects_json,
                    exists(select 1 from housing.document_submission_fact f
@@ -55,7 +55,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
             from housing.housing_application_record a
             join housing.notice n on n.notice_id=a.notice_id
             join housing.notice_version v on v.notice_version_id=n.current_notice_version_id
-            join housing.notice_revision r on r.notice_version_id=v.notice_version_id
+             %s housing.notice_revision r on r.notice_version_id=v.notice_version_id
                 and r.rule_revision=v.rule_revision and r.published_at is not null
             left join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
             left join housing.housing_application_category c on c.apply_track_id=a.apply_track_id
@@ -66,7 +66,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
                 from housing.recruitment_unit unit
                 left join housing.recruitment_unit_region link on link.recruit_unit_id=unit.recruit_unit_id
                 left join housing.region region on region.region_code=link.region_code
-                where unit.notice_version_id=v.notice_version_id and unit.rule_revision=v.rule_revision
+                 where unit.notice_version_id=v.notice_version_id and unit.rule_revision=r.rule_revision
             ) loc on true
             where a.member_id=:member and a.registration_kind='LINKED'
                 and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
@@ -77,12 +77,26 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
         if (ids.isEmpty()) {
             return List.of();
         }
-        return jdbc.sql(SELECT_RECORDS + """
+        return jdbc.sql(SELECT_RECORDS.formatted("join") + """
                 and a.housing_application_record_id in (:ids)
                 and not a.is_completed and a.termination_reason is null
             order by a.housing_application_record_id
             """).param("member", memberId).param("ids", ids)
-            .query((rs, row) -> toContext(rs)).list();
+            .query((rs, row) -> toContext(rs, false)).list();
+    }
+
+    @Override
+    public List<Context> findReserveRecordsForNotice(long memberId, Set<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql(SELECT_RECORDS.formatted("left join") + """
+                and a.housing_application_record_id in (:ids)
+                and not a.is_completed and a.termination_reason is null
+                and a.current_status='RESERVE'
+            order by a.housing_application_record_id
+            """).param("member", memberId).param("ids", ids)
+            .query((rs, row) -> toContext(rs, true)).list();
     }
 
     /**
@@ -91,12 +105,12 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
      */
     @Override
     public List<Context> findMoveInSignals(long memberId) {
-        return jdbc.sql(SELECT_RECORDS + """
+        return jdbc.sql(SELECT_RECORDS.formatted("join") + """
                 and a.termination_reason is null
                 and (a.current_status='CONTRACTED' or a.current_status='SELECTED' and not a.is_completed)
             order by a.housing_application_record_id
             """).param("member", memberId)
-            .query((rs, row) -> toContext(rs)).list();
+            .query((rs, row) -> toContext(rs, false)).list();
     }
 
     @Override
@@ -130,7 +144,37 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
             left join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
             where n.service_notice_id=:id
               and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
-            """).param("id", noticeId).query((rs, row) -> toContext(rs)).optional();
+            """).param("id", noticeId).query((rs, row) -> toContext(rs, false)).optional();
+    }
+
+    @Override
+    public Optional<Context> findReserveNotice(String noticeId) {
+        return jdbc.sql("""
+            select n.service_notice_id, coalesce(v.payload_json->>'title', n.title) as title,
+                   coalesce(v.payload_json->>'product_key', m.supply_type_key) as product,
+                   v.notice_date, v.notice_date_certainty, v.notice_version_id, v.source_notice_version_id,
+                   r.rule_revision, v.payload_json->>'schedule_pattern' as procedure,
+                   r.supporting_objects_json, m.supply_type_name, loc.province_name, m.legal_type,
+                   null::varchar as track, null::varchar as current_status, false as is_completed,
+                   null::varchar as termination_reason, false as submitted,
+                   null::bigint as housing_application_record_id
+            from housing.notice n
+            join housing.notice_version v on v.notice_version_id=n.current_notice_version_id
+            left join housing.notice_revision r on r.notice_version_id=v.notice_version_id
+                and r.rule_revision=v.rule_revision and r.published_at is not null
+            left join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
+            left join lateral (
+                select case when count(distinct region.province_name)=1
+                    and bool_and(coalesce(link.region_scope='REGIONAL', false))
+                    then min(region.province_name) end as province_name
+                from housing.recruitment_unit unit
+                left join housing.recruitment_unit_region link on link.recruit_unit_id=unit.recruit_unit_id
+                left join housing.region region on region.region_code=link.region_code
+                where unit.notice_version_id=v.notice_version_id and unit.rule_revision=r.rule_revision
+            ) loc on true
+            where n.service_notice_id=:id
+              and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
+            """).param("id", noticeId).query((rs, row) -> toContext(rs, true)).optional();
     }
 
     @Override
@@ -146,16 +190,21 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
             .list().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
-    private Context toContext(ResultSet rs) throws SQLException {
+    private Context toContext(ResultSet rs, boolean reserveForNotice) throws SQLException {
         long version = rs.getLong("notice_version_id");
-        int revision = rs.getInt("rule_revision");
+        Integer revision = rs.getObject("rule_revision", Integer.class);
         String currentStatus = rs.getString("current_status");
         var record = new MultipleApplicationRule.Record(rs.getString("service_notice_id"),
             shortName(rs.getString("title"), rs.getString("province_name"), rs.getString("supply_type_name")),
             rs.getString("product"), currentStatus == null ? ApplicationStatus.UNKNOWN
                 : ApplicationStatus.valueOf(currentStatus),
             rs.getBoolean("is_completed"), rs.getString("termination_reason"), rs.getBoolean("submitted"));
-        List<DatedEvent> schedule = findSchedule(version, revision, rs.getString("track"));
+        if (revision == null) {
+            return new Context(rs.getLong("housing_application_record_id"), rs.getString("source_notice_version_id"),
+                0, record, Procedure.UNKNOWN, List.of(), toFacts(rs, List.of()));
+        }
+        String track = rs.getString("track");
+        List<DatedEvent> schedule = findSchedule(version, revision, track, reserveForNotice && track == null);
         JsonNode supporting = mapper.readTree(rs.getString("supporting_objects_json"));
         return new Context(rs.getLong("housing_application_record_id"), rs.getString("source_notice_version_id"),
             revision, record, procedure(rs.getString("procedure")),
@@ -206,14 +255,26 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
             .query(String.class).list().stream().filter(Objects::nonNull).distinct().toList();
     }
 
-    private List<DatedEvent> findSchedule(long version, int revision, @Nullable String track) {
+    private List<DatedEvent> findSchedule(long version, int revision, @Nullable String track, boolean allTracks) {
+        // 공통 일정이 없으면 각 공개 신청 구분에 일정이 있는지 확인한다. 빠진 구분은 미정으로 취급한다.
         return jdbc.sql("""
             select s.event, s.date_status, s.date_value, s.end_date_value
             from housing.notice_schedule s
             left join housing.housing_application_category c on c.apply_track_id=s.apply_track_id
             where s.notice_version_id=:version and s.rule_revision=:revision
-              and (s.apply_track_id is null or c.source_apply_track_id=:track)
+              and (:allTracks or s.apply_track_id is null or c.source_apply_track_id=:track)
+            union all
+            select e.event, 'TBD', null::date, null::date
+            from housing.housing_application_category c
+            cross join (values ('APPLY'), ('WINNER_ANNOUNCE')) e(event)
+            where :allTracks and c.notice_version_id=:version and c.rule_revision=:revision
+              and not exists (
+                  select 1 from housing.notice_schedule s
+                  where s.notice_version_id=c.notice_version_id and s.rule_revision=c.rule_revision
+                    and s.event=e.event and (s.apply_track_id is null or s.apply_track_id=c.apply_track_id)
+              )
             """).param("version", version).param("revision", revision).param("track", track)
+            .param("allTracks", allTracks)
             .query((rs, row) -> new DatedEvent(rs.getString("event"), rs.getString("date_status"),
                 rs.getObject("date_value", LocalDate.class), rs.getObject("end_date_value", LocalDate.class))).list();
     }

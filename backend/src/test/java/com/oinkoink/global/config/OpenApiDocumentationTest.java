@@ -156,6 +156,13 @@ class OpenApiDocumentationTest {
         assertThat(paths.path("/api/me/housing-applications/multiple-application-notices").path("get").path("summary")
             .asString())
             .isEqualTo("신청 기록 카드 중복신청 안내(B15)");
+        String b14Example = paths.path("/api/me/notices/{noticeId}/multiple-application-notices").path("get")
+            .path("responses").path("200").path("content").path("application/json").toString();
+        String b15Example = paths.path("/api/me/housing-applications/multiple-application-notices").path("get")
+            .path("responses").path("200").path("content").path("application/json").toString();
+        assertThat(b14Example).contains("RESERVE_FUTURE_MAY_BE_REPLACED", "affectedNoticeId");
+        assertThat(b15Example).contains("RESERVE_MAY_BE_REPLACED")
+            .doesNotContain("RESERVE_FUTURE_MAY_BE_REPLACED", "affectedNoticeId");
         assertThat(paths.path("/api/me/home/applications").path("get").path("summary").asString())
             .isEqualTo("홈 신청 기록 카드(A22)");
         assertThat(paths.path("/api/me/housing-applications/notice-search").path("get").path("summary").asString())
