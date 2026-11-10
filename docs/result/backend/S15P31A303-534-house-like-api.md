@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: https://ssafy.atlassian.net/browse/S15P31A303-534
-- 브랜치: `feat/S15P31A303-534-house-like-api` (develop e6dd373에서 분기, 11/10 c384e57로 최신화)
+- 브랜치: `feat/S15P31A303-534-house-like-api` (develop e6dd373에서 분기, 11/10 c384e57로 최신화, 커밋 뒤 0394f39로 rebase)
 - 계획서: [S15P31A303-534-house-like-api.md](../../plan/backend/S15P31A303-534-house-like-api.md)
 - 한 줄 요약: 공고별 찜 목록(F1)·찜하기(F2)·찜 풀기(F3)를 만들었다. 찜은 모집단위 이름표 × 주택형으로 저장하고 지금 차수의 주택으로 바꿔 내린다. 카드의 보증금·월세는 BE가 고른다. 어필 한 마디 문장은 FE가 만들고, 생활환경 재료는 -608로 옮겼다.
 
@@ -91,6 +91,8 @@ API:
 | 새 테스트 + 구조 규칙(`HouseRentRuleTest` 6, `CurrentHousesTest` 4, `HouseLikeControllerTest` 3, `HouseLikeIntegrationTest` 7, `OpenApiDocumentationTest` 3, `DependencyRulesTest` 5, `PackagePlacementRulesTest` 11) | 모두 통과(규칙 검토 반영 뒤에도 다시 통과) |
 | `./gradlew build` (develop c384e57, Docker 29.6.1) | `BUILD SUCCESSFUL in 3m 25s`, 테스트 1384개 실패·오류 0 (`likedAt` KST 수정 전) |
 | `./gradlew build` (`likedAt` KST 수정 뒤, develop c384e57 그대로) | `BUILD SUCCESSFUL in 3m 37s`, 테스트 1384개 실패·오류 0. KST는 `HouseLikeIntegrationTest`가 확인한다 |
+| `./gradlew build` (규칙 검토 반영 뒤: `LikedHouse`·`House` 인자·이름 변경) | `BUILD SUCCESSFUL in 3m 19s`, 테스트 1384개 실패·오류 0 |
+| `./gradlew build` (커밋 뒤 develop 0394f39로 rebase) | `BUILD SUCCESSFUL in 3m 48s`, 테스트 1390개 실패·오류 0. develop의 푸시 API(-598·-599) 테스트가 늘었다 |
 | 로컬 실제 호출: `bootTestRun` + 샘플 SQL + qx15 로그인, curl | F1 빈 목록 → F2 강동 29S 두 번(개수 1 유지) → F2 디에이치 49(신혼 신청 구분) → F2 강동 29(배정 없음) 404 `HOUSE_NOT_FOUND` → F1 전체 2건·금액(8,968만·35.9만, 1억 8,160만·72.6만) → F1 고령자 신청 구분 1건 → F3 두 번(개수 1 유지) → 없는 공고 404 `NOTICE_NOT_FOUND` → 로그인 없이 401 |
 
 통합 테스트가 보는 것:
@@ -107,7 +109,11 @@ API:
 
 - 재추출 흉내: 추출 행은 DB 트리거(`guard_extracted_row`)가 UPDATE를 막아, 신청 기록 픽스처처럼 차수 1을 복사해 공개하는 SQL(`house-like-reextract.sql`)을 썼다.
 - 생략·실행 불가 항목과 이유: 「판정 기록이 있을 때 `appliesToMe`로 행을 고르는 경우」는 실제 DB 테스트로 보지 않았다. 판정 기록을 만들려면 판정 엔진 결과가 필요하다. 이 분기는 `HouseRentRuleTest`가 규칙으로 확인한다. A17 `appliesToMe` 계산 자체는 -299 테스트 범위다.
-- 최신 기준 브랜치 반영 여부: 11/10 `git fetch` 뒤 develop c384e57로 빨리 감기(이 브랜치에 커밋이 없었다). 겹친 파일 없음.
+- 최신 기준 브랜치 반영 여부: 11/10 작업 시작 때 develop c384e57로 빨리 감기(겹친 파일 없음). 커밋 뒤 develop 0394f39(-598 푸시 기기, -599 알림 설정, -623 평면도 수집)로 rebase했다. 겹친 파일 두 개는 양쪽을 합쳤다.
+  - `OpenApiDocumentationTest`: develop이 푸시 경로 2개로 63 → 65, 찜 경로 2개를 더해 **67**. 푸시·찜 검사를 모두 남겼다.
+  - `domain/README.md`: develop이 housingapplication 행의 -252 부분을 리팩터링 내용(`LinkedNoticeService`·`RecordAssessmentService`)으로 바꿨다. develop 줄을 그대로 두고 끝에 찜 문장만 붙였다.
+  - API 명세는 자동으로 합쳐졌다. 푸시 API는 번호 없는 「FUT-01」 절이라 F1~F3과 번호가 겹치지 않는다.
+  - develop `backend/AGENTS.md`는 모듈 순서 5번 `notification`만 더했다. 찜 코드와 무관하고 `DependencyRulesTest`가 통과한다.
 
 ## 5. 남은 것·위험
 
@@ -120,4 +126,5 @@ API:
   - F1은 찜한 모집단위마다 A17을 한 번씩 부른다. A17 한 번에 SQL 다섯 개쯤이라, 찜한 단지가 많으면(20곳 이상) 느려질 수 있다. 시연 규모(4~8곳)에서는 문제없다고 본다. 느려지면 공고 전체 임대조건을 한 번 읽어 모집단위별로 나누는 조회를 notice에 더한다.
   - 다른 API의 DB 시각(B2 `statusRecordedAt` 등)은 UTC(`Z`)로 나간다. 찜만 KST로 맞췄다. 다른 API는 이 티켓 범위가 아니다.
   - 샘플 데이터에는 전용면적 칸이 없어 로컬 호출의 `exclusiveAreaM2`가 `null`이었다. 개발 DB의 SH 시연 공고에는 값이 있다(29.09㎡ 등).
-- 전달 상태: 커밋 4개(feat 찜 API, test 찜 테스트, docs 명세·FE 연동 안내, docs 계획서·결과 문서). 커밋 뒤 develop에 rebase하고 push·MR은 따로 허락을 받는다. 이번 변경에는 DB 스키마 변경이 없다(-533 표를 쓴다).
+- 전달 상태: 커밋 5개(feat 찜 API, test 찜 테스트, docs 명세·FE 연동 안내, docs 계획서·결과 문서, docs rebase 뒤 검사 결과). develop 0394f39 위. push·MR은 따로 허락을 받는다. 이번 변경에는 DB 스키마 변경이 없다(-533 표를 쓴다).
+- 참고: develop에 들어온 -623이 주택형별 평면도를 `notice_document` 행(`payload_json.house_type`)으로 채우기 시작했다. -608에서 F1에 평면도를 붙일 때 이 행을 쓸 수 있다.
