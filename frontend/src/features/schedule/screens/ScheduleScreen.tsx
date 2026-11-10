@@ -8,8 +8,6 @@ import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
 import { getRequestState } from '@/api/queryState';
 import { ErrorState } from '@/components/ErrorState';
-import { getHousingApplicationList } from '@/features/application/api';
-import { applicationKeys } from '@/features/application/queryKeys';
 import { MOCK_TODAY } from '@/features/home/mocks';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
@@ -37,7 +35,7 @@ function getDeviceToday(): DateKey {
 
 /**
  * 일정 탭(PRE-04, Figma 07 `1720:2330`). 내 신청 일정과 관심 지역 공고 접수를 한 달력에 보인다.
- * 데이터는 홈과 같은 A21을 한 달씩 부르고, 관심 지역도 홈과 같은 기기 저장값을 쓴다.
+ * 내 신청 일정은 -254, 관심 지역 공고 접수는 A21을 한 달씩 부르고, 관심 지역은 홈과 같은 기기 저장값을 쓴다.
  */
 export function ScheduleScreen() {
   const insets = useSafeAreaInsets();
@@ -64,12 +62,6 @@ export function ScheduleScreen() {
   });
   const schedules = getRequestState(schedulesQuery);
 
-  // 「서류 준비하기 ›」가 갈 신청 기록. A21에는 신청 id가 없어 진행 중 목록(B2)에서 공고로 찾는다.
-  const activeApplicationsQuery = useQuery({
-    queryKey: applicationKeys.list('ACTIVE'),
-    queryFn: () => getHousingApplicationList('ACTIVE'),
-  });
-
   const today = schedules.data?.today ?? baseToday;
   const shownDate = selectedDate ?? (getMonthStart(today) === monthStart ? today : monthStart);
   const items = schedules.data?.items ?? [];
@@ -80,12 +72,8 @@ export function ScheduleScreen() {
   }
 
   function getScheduleLink(item: ScheduleItem): ScheduleLink {
-    const applicationId =
-      item.kind === 'mine'
-        ? activeApplicationsQuery.data?.items.find(
-            (application) => application.noticeId === item.noticeId,
-          )?.applicationId
-        : undefined;
+    // 내 신청 일정은 -254가 신청 기록 id를 준다. 관심 지역 공고는 null이다.
+    const { applicationId } = item;
     if (applicationId) {
       // 서류 제출 일정은 서류 체크(10, -210)로, 그 밖의 내 신청 일정은 신청 상세로 보낸다.
       if (item.event === 'DOC_SUBMIT') {

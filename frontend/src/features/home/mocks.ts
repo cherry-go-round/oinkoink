@@ -1,7 +1,8 @@
 // 홈 화면 목 데이터. Figma '06 최종 Wireframes' 홈 섹션의 상태를 A20·A21·B1 응답 모양으로 옮겼다.
 // mock 모드에서 api/mocks가 이 값으로 답하고, 실 API 모드에서는 쓰지 않는다.
 
-import type { DateKey } from '@/utils/date';
+import type { PreparationScheduleResponse } from '@/features/schedule/types';
+import { getMonthEnd, type DateKey } from '@/utils/date';
 
 import type { ApiQuery } from '@/api/client';
 
@@ -28,6 +29,13 @@ const MOCK_SCHEDULE_NOTICES: Record<string, { noticeId: string; isMyApplication:
   wonjong: { noticeId: 'lh-wonjong-national-waitlist', isMyApplication: false },
   'lh-jeonse': { noticeId: 'lh-youth-jeonse', isMyApplication: false },
   gangseo: { noticeId: 'sh-gangseo-happy', isMyApplication: false },
+  'lh-newlywed': { noticeId: 'lh-newlywed-jeonse', isMyApplication: false },
+};
+
+/** 내 신청 mock 공고 → 신청 관리 mock(B2)의 신청 기록 id. -254 mock이 `applicationId`로 준다. */
+const MOCK_APPLICATION_IDS: Record<string, string> = {
+  'mock-notice-happy-a': 'mock-application-reserve',
+  'mock-record-seoul': 'mock-record-1',
 };
 
 const MOCK_SOURCE_LABELS: Record<string, string> = {
@@ -140,7 +148,47 @@ const mockScheduleEvents: HomeScheduleResponse['events'] = [
     ['2026-11-18', null],
     ['2026-11-25', null],
   ),
+  // 상시 접수처럼 달을 통째로 걸친 기간. 11월 달력은 시작·끝이 모두 달 밖이어도 막대를 그려야 한다(-324).
+  ...createMockPeriod(
+    'lh-newlywed',
+    'LH 신혼부부 전세임대',
+    'APPLY',
+    ['2026-10-01', '10:00'],
+    ['2026-12-31', null],
+  ),
 ];
+
+/** 같은 기간 두 점의 키(eventId의 마지막 `:` 앞부분). */
+function getMockPeriodKey(eventId: string): string {
+  return eventId.slice(0, eventId.lastIndexOf(':'));
+}
+
+/**
+ * 기간 안의 점과, includeOverlapping이면 기간과 겹치는 기간의 범위 밖 점까지 고른다(A21·-254 규칙).
+ */
+function filterMockEvents(from: string, to: string, includeOverlapping: boolean) {
+  const periods = new Map<string, { start?: string; end?: string }>();
+  for (const event of mockScheduleEvents) {
+    if (event.point) {
+      const period = periods.get(getMockPeriodKey(event.eventId)) ?? {};
+      period[event.point === 'START' ? 'start' : 'end'] = event.date;
+      periods.set(getMockPeriodKey(event.eventId), period);
+    }
+  }
+  return mockScheduleEvents.filter((event) => {
+    if (event.date >= from && event.date <= to) {
+      return true;
+    }
+    const period = event.point ? periods.get(getMockPeriodKey(event.eventId)) : undefined;
+    return (
+      includeOverlapping &&
+      period?.start !== undefined &&
+      period.end !== undefined &&
+      period.start <= to &&
+      period.end >= from
+    );
+  });
+}
 
 /** A21 mock 응답. 요청 기간 안의 일정만 준다. */
 export function findMockHomeSchedules(query: ApiQuery): HomeScheduleResponse {
@@ -150,7 +198,38 @@ export function findMockHomeSchedules(query: ApiQuery): HomeScheduleResponse {
     asOf: MOCK_AS_OF,
     from,
     to,
-    events: mockScheduleEvents.filter((event) => event.date >= from && event.date <= to),
+    events: filterMockEvents(
+      from,
+      to,
+      query.includeOverlapping === true || query.includeOverlapping === 'true',
+    ),
+  };
+}
+
+/** -254 mock 응답. 내 신청 공고 일정만, 그달과 겹치는 기간은 범위 밖 점까지 준다. */
+export function findMockPreparationSchedules(query: ApiQuery): PreparationScheduleResponse {
+  const from = `${String(query.month)}-01`;
+  const to = getMonthEnd(from);
+  return {
+    asOf: MOCK_AS_OF,
+    from,
+    to,
+    events: filterMockEvents(from, to, true)
+      .filter((event) => event.isMyApplication)
+      .map((event) => ({
+        eventId: `NOTICE:${event.eventId}`,
+        date: event.date,
+        time: event.time,
+        source: 'NOTICE' as const,
+        event: event.event,
+        title: event.sourceLabel,
+        noticeId: event.noticeId,
+        noticeTitle: event.noticeTitle,
+        applicationId: MOCK_APPLICATION_IDS[event.noticeId] ?? null,
+        taskId: null,
+        point: event.point,
+        completed: false,
+      })),
   };
 }
 
