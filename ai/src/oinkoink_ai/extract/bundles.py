@@ -185,6 +185,10 @@ _SCHEDULE_TITLE = re.compile(r"일정|절차")
 _DATE = re.compile(r"\d{1,2}\s*[.월]\s*\d{1,2}")
 _RANK_TITLE = re.compile(r"\d\s*순위")
 _MIN_SCHEDULE_DATES = 2
+# 접수기간 절 제목(631). 표로만 적힌 접수기간은 「신청기간 :」 줄이 없어 안내 묶음(거창 933
+# 「■ 접수기간 및 신청장소」)이 되거나, 짧아서 뒤 「■ 신청서류」 절과 합쳐져 서류 묶음
+# (창원 944 B09)이 되어 건너뛰었다
+_RECEIPT_TITLE = re.compile(r"(?:접수|신청)(?:기간|일정)")
 # 중복 제한·공고 행동 묶음(공고당 1개씩, 286). 동의서("중복입주 확인")와 서류 목록 절은 보지 않는다
 DUPLICATE_BUNDLE_ID = "DUPLICATE"
 ACTIONS_BUNDLE_ID = "ACTIONS"
@@ -444,6 +448,7 @@ def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle
     날짜는 모은 글로 센다.
     """
     groups: list[list[Bundle]] = []
+    receipts = [r for r in (_build_receipt_bundle(b, index) for b in bundles) if r is not None]
     for bundle in bundles:
         if bundle.clause_kind != ClauseKind.CONDITION or not bundle.section_path:
             continue
@@ -482,7 +487,38 @@ def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle
                 unresolved_refs=[],
             )
         )
-    return result
+    return [*result, *receipts]
+
+
+def _build_receipt_bundle(bundle: Bundle, index: _Index) -> Bundle | None:
+    """건너뛰는 데이터 묶음(서류 묶음 등) 안의 접수기간 절만 일정 묶음으로 만든다(631 944 B09)."""
+    if bundle.clause_kind != ClauseKind.DATA or bundle.skip_reason is None:
+        return None
+    picked = [
+        cid
+        for cid in bundle.clause_ids
+        if index.clauses[cid].section_path
+        and _RECEIPT_TITLE.search(_BLANK.sub("", index.clauses[cid].section_path[-1]))
+    ]
+    if not picked:
+        return None
+    text = "\n".join(
+        index.clauses[i].text for cid in picked for i in index.list_descendant_ids(cid)
+    )
+    if len(_DATE.findall(text)) < _MIN_SCHEDULE_DATES:
+        return None
+    pages = {index.clauses[cid].page_index for cid in picked}
+    return replace(
+        bundle,
+        bundle_id=f"{SCHEDULE_BUNDLE_PREFIX}{bundle.bundle_id}",
+        kind_basis=SCHEDULE_BUNDLE_PREFIX,
+        section_path=list(index.clauses[picked[0]].section_path),
+        page_indexes=sorted(p for p in pages if p is not None),
+        clause_ids=picked,
+        attachments=[],
+        unresolved_refs=[],
+        skip_reason=None,
+    )
 
 
 def _is_rank_schedule(bundle: Bundle) -> bool:
@@ -1116,14 +1152,20 @@ def _promote_schedule_guides(bundles: list[Bundle], index: _Index) -> None:
     """일정 줄("■ 신청기간 : 2026. 02. 24. …")이 있는 안내 묶음을 데이터 추출 대상으로 올린다.
 
     일정표 절이 없는 공고도 일정을 뽑는다(230 청년 전세임대: 신청기간이 "신청절차" 안내 절에 있음).
+    제목이 접수기간인 안내 절도 날짜가 2개 이상이면 올린다(631 거창 933: 접수기간이 표로만 있음).
     """
     for bundle in bundles:
         if bundle.clause_kind != ClauseKind.GUIDE:
             continue
-        texts = (
+        texts = [
             index.clauses[i].text for c in bundle.clause_ids for i in index.list_descendant_ids(c)
+        ]
+        receipt = bool(bundle.section_path) and bool(
+            _RECEIPT_TITLE.search(_BLANK.sub("", bundle.section_path[-1]))
         )
-        if any(_SCHEDULE_LINE.search(text) for text in texts):
+        if any(_SCHEDULE_LINE.search(text) for text in texts) or (
+            receipt and len(_DATE.findall("\n".join(texts))) >= _MIN_SCHEDULE_DATES
+        ):
             bundle.clause_kind = ClauseKind.DATA
             bundle.kind_basis = "SCHEDULE_LINE"
             bundle.skip_reason = None
