@@ -30,7 +30,8 @@ worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관
   든다. 실제 크레딧은 회차가 끝나야 알 수 있어, 모을 때는 공고마다 예상 크레딧
   (`notice_credit_estimate`)으로 기관 몫을 센다. 수집시도는 처리 뒤에 남긴다. 회차 중 크레딧이
   떨어지면 남은 목록을 GMS로 처리하며, 이때는 실제 크레딧으로 배치 상한을 본다.
-- 저장한 공고에 기관 단지 목록(LH)이 있으면 위치·주변 시설을 찾아 따로 저장한다(505). 이 단계의
+- 저장한 공고에 기관 단지 목록(LH)이 있으면 위치·주변 시설을 찾아 따로 저장한다(505). 기관 단지가
+  없고 위치 클라이언트가 있으면 주택목록 주택의 건물을 단지로 찾는다(506, 매입임대). 이 단계의
   오류는 공고 처리 결과를 바꾸지 않고 `complex_failed`로만 센다.
 """
 
@@ -93,7 +94,7 @@ from oinkoink_ai.store.notice_store import (
     save_notice_revision,
 )
 from oinkoink_ai.store.rows import KST
-from oinkoink_ai.worker.complexes import update_notice_complexes
+from oinkoink_ai.worker.complexes import update_house_complexes, update_notice_complexes
 from oinkoink_ai.worker.llm_batch import BatchFill, CreditExhaustedError
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
@@ -356,16 +357,21 @@ def _save_complexes(
     geo: GeoClient | None,
     counts: Counter[str],
 ) -> None:
-    if not notice.complexes:
-        return
     try:
-        found = update_notice_complexes(connect, geo, notice_version_id, notice.complexes)
+        if notice.complexes:
+            found = update_notice_complexes(connect, geo, notice_version_id, notice.complexes)
+            found["buildings"] = len(notice.complexes)
+        elif geo is not None:  # 주택목록 건물(506)은 위치를 찾을 때만 넣는다
+            found = update_house_complexes(connect, geo, notice_version_id)
+        else:
+            return
     except Exception as error:  # 단지 위치는 부가 정보라 공고 처리 결과를 바꾸지 않는다
         counts["complex_failed"] += 1
         logger.exception("%s 단지 저장 실패 (%s)", notice_version_id, type(error).__name__)
         return
-    counts["complexes"] += len(notice.complexes)
-    counts["complexes_located"] += found["located"]
+    if found["buildings"]:
+        counts["complexes"] += found["buildings"]
+        counts["complexes_located"] += found["located"]
 
 
 def _save_floor_plans(

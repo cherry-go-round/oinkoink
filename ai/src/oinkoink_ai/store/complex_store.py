@@ -3,6 +3,9 @@
 단지는 기관 API의 수집 값이라 규칙 차수와 무관하다. 같은 공고 버전·순서의 행은 다시 구할 때
 덮어쓴다. 같은 원문 주소의 좌표가 이미 있으면(다른 공고 버전이라도) 외부 API를 다시 부르지
 않고 그 값을 쓴다. 주변 시설 종류가 늘면 좌표는 두고 시설만 고친다(520).
+
+기관 단지가 없는 매입임대는 주택목록 주택의 건물을 단지 행으로 넣는다(506). 그래서 주택 주소도
+여기서 읽는다.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from psycopg.rows import dict_row, tuple_row
 from psycopg.types.json import Jsonb
 
 from oinkoink_ai.collect.models import ComplexInfo
+from oinkoink_ai.geo.houses import HouseAddress
 from oinkoink_ai.geo.locate import ComplexLocation, LocateStatus
 from oinkoink_ai.schema.codes import Agency
 
@@ -159,6 +163,49 @@ def update_complex_nearby(
         )
         if cur.rowcount != 1:
             raise LookupError(f"단지 행 {notice_complex_id}이 없습니다")
+
+
+def has_notice_complexes(conn: psycopg.Connection, notice_version_id: str) -> bool:
+    """공고 버전(계약 id NV-…)에 단지 행이 이미 있는지."""
+    with conn.cursor(row_factory=tuple_row) as cur:
+        cur.execute(
+            """
+            SELECT 1 FROM notice_complex c
+            JOIN notice_version v ON v.notice_version_id = c.notice_version_id
+            WHERE v.source_notice_version_id = %s
+            LIMIT 1
+            """,
+            (notice_version_id,),
+        )
+        return cur.fetchone() is not None
+
+
+def list_house_addresses(conn: psycopg.Connection, notice_version_id: str) -> list[HouseAddress]:
+    """공고 버전의 주택목록 주택(`recruitment_unit.houses_json`) 주소·건물 이름(506).
+
+    공개 차수가 없으면 가장 큰 차수를 읽는다. 모집단위 순서, 그 안의 주택 순서다.
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT h.house->>'address' AS address, h.house->>'building_name' AS building_name
+            FROM notice_version v
+            JOIN recruitment_unit u ON u.notice_version_id = v.notice_version_id
+            CROSS JOIN LATERAL jsonb_array_elements(coalesce(u.houses_json, '[]'::jsonb))
+                WITH ORDINALITY AS h(house, house_order)
+            WHERE v.source_notice_version_id = %s
+              AND u.rule_revision = coalesce(v.rule_revision, (
+                  SELECT max(latest.rule_revision) FROM recruitment_unit latest
+                  WHERE latest.notice_version_id = v.notice_version_id))
+            ORDER BY u.recruit_unit_id, h.house_order
+            """,
+            (notice_version_id,),
+        )
+        return [
+            HouseAddress(row["address"], row["building_name"])
+            for row in cur.fetchall()
+            if row["address"]
+        ]
 
 
 def list_current_notice_versions(conn: psycopg.Connection, agency: Agency) -> dict[str, str]:
