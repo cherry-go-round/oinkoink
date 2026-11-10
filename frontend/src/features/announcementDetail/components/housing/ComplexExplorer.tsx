@@ -26,7 +26,7 @@ interface ComplexExplorerProps {
 /**
  * 단지 주변 생활시설 둘러보기(A28, -520). 종류 칩을 하나 고르면 지도와 아래 목록에 그 종류만 보인다.
  * 단지가 여럿이면 지도에서 단지 핀을 눌러 기준 단지를 바꾼다. 위에서부터 칩 → 지도 → 고른 단지 → 시설 목록.
- * 좌표가 있는 단지는 칩 끝에 「출퇴근」이 붙고, 고르면 시설 목록 대신 내 장소까지의 경로를 보인다(-627).
+ * 좌표가 있는 단지는 칩 맨 앞에 「출퇴근」이 붙고, 고르면 시설 목록 대신 내 장소까지의 경로를 보인다(-627).
  */
 export function ComplexExplorer({ complexes }: ComplexExplorerProps) {
   const located = useMemo(() => listLocatedComplexes(complexes), [complexes]);
@@ -79,7 +79,7 @@ export function ComplexExplorer({ complexes }: ComplexExplorerProps) {
             setIsCommuteSelected(false);
             setSelection({ complexIndex, categoryCode: code });
           }}
-          trailingChip={
+          leadingChip={
             commuteOrigin
               ? {
                   label: '출퇴근',
