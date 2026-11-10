@@ -14,7 +14,7 @@
 - 지금 `preparation`이 저장하는 것은 서류 체크(`preparation_item` DOCUMENT) 하나다. 신청 FK가 필수이고 신청 기록을 지우면 DB CASCADE로 함께 지워진다. 트리거는 같은 기록·같은 단계의 제출 사실(`document_submission_fact`, housingapplication이 저장)이 있으면 체크 값을 바꾸지 못하게 한다.
 - 서류 체크 저장(`DocumentCheckService`)은 "종료한 기록은 바꿀 수 없다", "제출한 단계는 바꿀 수 없다"를 검사한다. 같은 규칙을 housingapplication의 상태 서비스도 따로 검사한다. 두 규칙 모두 신청 기록의 값(종료 여부, 제출 단계)으로만 판단한다.
 - 나머지(서류 목록·진행률·다음 할 일·일정)는 신청 기록과 그 자식, 공고를 읽어 신청 상세 화면을 만드는 조회다. 저장하지 않는다.
-- 다른 모듈에서 `preparation`을 참조하는 코드는 없다.
+- 다른 모듈에서 `preparation`을 참조하는 코드는 `notification`의 `DeadlineCandidateService`(S15P31A303-601, 서류 기한 규칙 `DocumentDeadlineRule`·`DocumentStageRule`) 하나다. `notification`은 모듈 순서상 `housingapplication`보다 뒤라 합친 뒤에도 순서 규칙에 맞는다.
 
 ## 결정
 

@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: [S15P31A303-610](https://ssafy.atlassian.net/browse/S15P31A303-610)
-- 브랜치: `refactor/S15P31A303-610-module-rules`(`origin/develop` 92ae024d 기준)
+- 브랜치: `refactor/S15P31A303-610-module-rules`(`origin/develop` 2c0c5db1 기준)
 - 계획서: [S15P31A303-610-application-aggregate.md](../../plan/backend/S15P31A303-610-application-aggregate.md). MR 두 개를 덮는 계획서이고 이 문서는 MR 1의 결과다.
 - 한 줄 요약: 업무 모듈을 만드는 기준과 절차를 `backend/AGENTS.md`에 두고, 그 기준대로 자기 애그리거트가 없는 `preparation` 모듈을 `housingapplication`에 합쳤다([ADR 0024](../../../backend/docs/adr/0024-merge-preparation-into-housingapplication.md)). 동작·공개 API는 그대로다.
 
@@ -17,6 +17,7 @@
 | `backend/src/test/java/com/oinkoink/domain/preparation/*` | 테스트 19개를 대상 계층의 하위 패키지로 이동: `*ControllerTest` → `presentation`, `*IntegrationTest`·`PreparationScheduleTest` → `application`, 나머지 → `domain` |
 | `backend/src/test/resources/preparation/*.sql` | `housingapplication/`로 이동(3개), 테스트의 경로 문자열 수정 |
 | `DependencyRulesTest` | `MODULE_ORDER`에서 `preparation` 제거 |
+| `notification/application/DeadlineCandidateService` | S15P31A303-601이 서류 기한 규칙(`DocumentDeadlineRule`·`DocumentStageRule`)을 `preparation`에서 import하고 있어 `housingapplication`으로 바꿈. `notification`은 순서상 뒤라 허용 |
 | `ApplicationClosedException`(housingapplication) | 서류 체크 저장도 이 예외를 쓴다. Javadoc 수정 |
 | 도메인 README, `backend/docs/notification-design.md` | 모듈 트리·설명, "preparation 다음 순서" 문장 |
 
@@ -57,12 +58,28 @@
 | `git diff --stat -- backend/config/archunit` | 변경 없음(동결 추가 없음) |
 | 새·바뀐 상대 링크 대상 | 모두 있음(README → AGENTS·ADR 0024, ADR 0024 → AGENTS·ADR 0010, 알림 설계 → ADR 0024, 계획서 → ADR 0024, 결과 문서 → 계획서·ADR 0024) |
 
-- 빌드 뒤 정정: import 정리 스크립트가 이번 이동과 무관한 `SameNoticeDateRuleTest`의 중복 import 한 줄도 지워, 그 파일을 원래대로 되돌리고 `./gradlew checkstyleTest compileTestJava`를 다시 돌려 성공했다. 전체 빌드는 이 정정 전 상태로 돌았다(차이는 쓰지 않던 같은 패키지 import 한 줄).
+- 빌드 뒤 정정: import 정리 스크립트가 이번 이동과 무관한 `SameNoticeDateRuleTest`의 중복 import 한 줄도 지워, 그 파일을 원래대로 되돌리고 `./gradlew checkstyleTest compileTestJava`를 다시 돌려 성공했다. 위 표의 전체 빌드는 이 정정 전 상태로 돌았다. 아래 rebase 뒤 빌드는 정정 후 상태다.
+
+### 커밋 뒤 rebase(2026-11-10)
+
+커밋 뒤 develop에 S15P31A303-211(서류 상세 화면, preparation 파일 21개 수정)과 S15P31A303-601(마감 알림, `notification`이 preparation의 서류 기한 규칙을 import)이 머지되어 다시 반영했다.
+
+| 명령·확인 방법 | 결과 |
+| --- | --- |
+| `git rebase origin/develop`(211 반영) | 도메인 README 두 커밋과 이동 커밋이 충돌. README는 211이 고친 문단을 두고 이 MR의 문장만 다시 넣었다. 이동한 파일 75개는 211이 반영된 develop 내용에서 같은 변환(패키지 이름·같은 패키지 import 삭제·import 정렬·픽스처 경로)으로 다시 만들고, 손으로 고친 세 곳(예외 생성 인자 두 곳, 줄바꿈 한 곳)을 다시 적용했다 |
+| 211이 건드리지 않은 이동 파일을 원래 이동 커밋과 비교 | 손으로 고친 두 파일(예외 생성 인자) 말고는 같음 |
+| `git rebase origin/develop`(601 반영, 2c0c5db1) | 충돌 없음. `DeadlineCandidateService`의 import 두 줄을 `housingapplication`으로 바꿈 |
+| 최신 develop(2c0c5db1)을 임시 worktree로 꺼내 `./gradlew bootTestRun` → `GET /v3/api-docs` | 200, 174,420바이트(211이 서류 목록 API를 바꿔 처음 기준과 다름) |
+| `./gradlew build` | `BUILD SUCCESSFUL in 4m 35s`. 테스트 결과 파일 169개·1536건, failures·errors 0 |
+| 합친 코드 `./gradlew bootTestRun` → `GET /v3/api-docs` | 200, 174,420바이트. 바이트는 다르고 JSON 키 정렬 후 비교 차이 0건 |
+| `git diff -M origin/develop`에서 package·import 외 변경 줄 추출 | 문서(README)와 위 "합치기"의 세 가지, 지운 `package-info`의 `@NullMarked`뿐 |
+| `git diff --stat origin/develop -- backend/config/archunit` | 변경 없음 |
+
 - 생략·실행 불가 항목: 없음.
-- 최신 기준 브랜치 반영 여부: `origin/develop` 92ae024d 위. 커밋 뒤 다시 fetch해 바뀌었으면 rebase하고 다시 빌드한다.
+- 최신 기준 브랜치 반영 여부: 위 빌드는 2c0c5db1 기준이다. 그 뒤 develop에 S15P31A303-555가 머지됐지만 `backend/`를 바꾸지 않아 rebase 후 다시 빌드하지 않는다.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준(610, MR 2 범위): 루트 `HousingApplicationRecord`와 상태 전이·종료 기록·직접 입력 공고 규칙의 domain 이동과 단위 테스트, 서비스 정리, 애그리거트 경계 ADR, `애그리거트구조.mmd`.
 - 위험: 서류 체크 저장은 아직 루트를 거치지 않는다(같은 모듈 안으로 들어왔으므로 MR 2에서 고친다). 다른 사람이 진행 중인 브랜치가 `com.oinkoink.domain.preparation`을 import하면 머지 때 충돌한다.
-- 전달 상태: 앞선 문서 커밋 3개는 있고, 이동·문서 수정은 미커밋. push·MR은 별도 승인을 받는다. 머지는 사람이 한다.
+- 전달 상태: 커밋은 브랜치에 있고 미push. push·MR은 별도 승인을 받는다. 머지는 사람이 한다.

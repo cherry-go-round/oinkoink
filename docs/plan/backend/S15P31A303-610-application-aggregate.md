@@ -61,7 +61,7 @@
 - main 63개(package-info 포함), test 19개. 저장은 서류 체크 하나(`DocumentCheckService` → `DocumentCheckRepository`), 나머지는 조회(`DocumentListService`, `DocumentProgressService`, `NextTaskService`, `PreparationScheduleService`).
 - 서류 체크 저장의 검사 순서: 기록 소유·종료(`ApplicationClosedException`, preparation 쪽 클래스) → 세대원 대상자 → 요건 존재 → 지금 단계 → 제출한 단계(`DocumentStageSubmittedException`) → MyMy 대체 가능 → 저장.
 - 저장 SQL의 불변식: 현재 항목 하나(부분 유일 인덱스와 upsert), 재분석 재연결(`is_current`를 내리고 `natural_key`로 다시 붙임), 재확인 표시는 미준비일 때만, 트리거 오류를 `DocumentStageSubmittedException`으로 바꿈.
-- 다른 모듈에서 preparation을 참조하는 main 코드는 0건이다.
+- 다른 모듈에서 preparation을 참조하는 main 코드는 계획 당시 0건이었다. 이후 S15P31A303-601이 `notification`의 `DeadlineCandidateService`에서 서류 기한 규칙을 참조하게 되어, 합칠 때 그 import도 바꾼다(순서상 `notification`이 뒤라 허용).
 - housingapplication과 이름이 겹치는 클래스: `ApplicationClosedException` 하나(오류 코드 `APPLICATION_CLOSED`는 같고 문구가 다름).
 
 ## 결정 — 2026-11-10 사용자 확인
