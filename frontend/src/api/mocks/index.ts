@@ -23,6 +23,7 @@ import {
   findMockCommute,
   listMockPlaces,
   searchMockPlaces,
+  updateMockPlace,
 } from '@/features/commute/mocks';
 import type { CommuteOrigin, PlaceSaveRequest } from '@/features/commute/types';
 import {
@@ -361,6 +362,12 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/places',
     data: (_params: Record<string, string>, body: unknown) =>
       createMockPlace(body as PlaceSaveRequest),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/places/:placeId',
+    data: ({ placeId }: Record<string, string>, body: unknown) =>
+      updateMockPlace(placeId, body as PlaceSaveRequest),
   },
   {
     method: 'DELETE',

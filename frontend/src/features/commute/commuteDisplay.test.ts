@@ -1,5 +1,6 @@
 import {
   getFareText,
+  getInitialPlaceForm,
   getLegColor,
   getLegWeight,
   getModeLabel,
@@ -7,8 +8,16 @@ import {
   getRouteSummary,
   getRouteTitle,
 } from './commuteDisplay';
-import { createMockPlace, findMockCommute, resetMockPlaces, searchMockPlaces } from './mocks';
-import type { CommuteLeg } from './types';
+import {
+  createMockPlace,
+  deleteMockPlace,
+  findMockCommute,
+  listMockPlaces,
+  resetMockPlaces,
+  searchMockPlaces,
+  updateMockPlace,
+} from './mocks';
+import type { CommuteLeg, MemberPlace } from './types';
 
 const walk: CommuteLeg = {
   mode: 'WALK',
@@ -77,5 +86,75 @@ describe('장소·경로 mock', () => {
   test('검색은 이름에 검색어가 든 후보만, 「검색실패」면 503', () => {
     expect(searchMockPlaces('역삼').places.map((place) => place.name)).toEqual(['역삼역 2호선']);
     expect(() => searchMockPlaces('검색실패')).toThrow('검색할 수 없습니다');
+  });
+});
+
+describe('장소 시트 처음 값(-637)', () => {
+  const office: MemberPlace = {
+    placeId: '1',
+    label: '직장',
+    name: '강남역 2호선',
+    address: '서울 강남구 강남대로 지하 396',
+    latitude: 37.4979,
+    longitude: 127.0276,
+  };
+
+  test('추가면 안 쓴 첫 기본 이름을 고르고 위치는 비운다', () => {
+    expect(getInitialPlaceForm([], null)).toEqual({
+      presetLabel: '직장',
+      customLabel: '',
+      candidate: null,
+    });
+    expect(getInitialPlaceForm(['직장'], null).presetLabel).toBe('학교');
+    expect(getInitialPlaceForm(['직장', '학교'], null).presetLabel).toBeNull();
+  });
+
+  test('고치기면 그 장소의 이름과 위치를 채운다', () => {
+    expect(getInitialPlaceForm(['학교'], office)).toEqual({
+      presetLabel: '직장',
+      customLabel: '',
+      candidate: {
+        name: '강남역 2호선',
+        address: '서울 강남구 강남대로 지하 396',
+        latitude: 37.4979,
+        longitude: 127.0276,
+        category: null,
+      },
+    });
+  });
+
+  test('기본 이름이 아니면 「직접 입력」 칸에 넣는다', () => {
+    const form = getInitialPlaceForm([], { ...office, label: '본가' });
+    expect(form.presetLabel).toBeNull();
+    expect(form.customLabel).toBe('본가');
+  });
+});
+
+describe('장소 고치기·지우기 mock(-637)', () => {
+  beforeEach(() => resetMockPlaces());
+
+  const request = (label: string) => ({
+    label,
+    name: '역삼역 2호선',
+    address: null,
+    latitude: 37.5007,
+    longitude: 127.0365,
+  });
+
+  test('고치면 같은 id로 통째 바뀌고, 다른 장소와 같은 이름은 409', () => {
+    const office = createMockPlace(request('직장'));
+    createMockPlace(request('학교'));
+
+    expect(updateMockPlace(office.placeId, request('직장')).placeId).toBe(office.placeId);
+    expect(updateMockPlace(office.placeId, request('본사')).label).toBe('본사');
+    expect(() => updateMockPlace(office.placeId, request('학교'))).toThrow('같은 이름');
+    expect(() => updateMockPlace('999', request('본가'))).toThrow('찾지 못했습니다');
+    expect(listMockPlaces().places.map((place) => place.label)).toEqual(['본사', '학교']);
+  });
+
+  test('지우면 목록에서 빠진다', () => {
+    const office = createMockPlace(request('직장'));
+    deleteMockPlace(office.placeId);
+    expect(listMockPlaces().places).toEqual([]);
   });
 });

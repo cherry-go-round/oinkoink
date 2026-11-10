@@ -41,6 +41,19 @@ export function createMockPlace(request: PlaceSaveRequest): MemberPlace {
   return place;
 }
 
+/** U8. 다른 장소와 이름이 겹치면 409, 없으면 404(서버와 같음, -637) */
+export function updateMockPlace(placeId: string, request: PlaceSaveRequest): MemberPlace {
+  if (!mockPlaces.some((place) => place.placeId === placeId)) {
+    throw new ApiError(404, 'PLACE_NOT_FOUND', '장소를 찾지 못했습니다.');
+  }
+  if (mockPlaces.some((place) => place.placeId !== placeId && place.label === request.label)) {
+    throw new ApiError(409, 'PLACE_LABEL_DUPLICATED', '같은 이름의 장소가 이미 있습니다.');
+  }
+  const updated: MemberPlace = { placeId, ...request };
+  mockPlaces = mockPlaces.map((place) => (place.placeId === placeId ? updated : place));
+  return updated;
+}
+
 /** U9 */
 export function deleteMockPlace(placeId: string): null {
   if (!mockPlaces.some((place) => place.placeId === placeId)) {

@@ -10,17 +10,25 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { DEFAULT_PLACE_LABELS, PLACE_LABEL_MAX_LENGTH } from '../commuteDisplay';
+import {
+  DEFAULT_PLACE_LABELS,
+  getInitialPlaceForm,
+  PLACE_LABEL_MAX_LENGTH,
+} from '../commuteDisplay';
 import { usePlaceSearch } from '../hooks/usePlaceSearch';
 import type { MemberPlace, PlaceCandidate, PlaceSaveRequest } from '../types';
 
 /** 처음 저장할 때 보이는 고지(명세 U6~U10 「개인정보 고지」) */
 const PRIVACY_NOTICE =
-  '입력한 장소는 출퇴근 시간 계산에만 쓰고, 경로를 찾을 때 좌표만 TMAP에 보내요. 장소 칩을 길게 누르면 언제든 지울 수 있어요.';
+  '입력한 장소는 출퇴근 시간 계산에만 쓰고, 경로를 찾을 때 좌표만 TMAP에 보내요. 편집에서 언제든 고치거나 지울 수 있어요.';
 
 interface PlaceAddSheetProps {
-  /** 이미 쓴 칩 이름. 같은 이름은 고를 수 없다 */
+  /** 이미 쓴 칩 이름. 같은 이름은 고를 수 없다. 고치기면 그 장소의 이름은 빼고 넘긴다 */
   usedLabels: string[];
+  /** 고칠 장소(-637). 있으면 이름·위치를 채워 열고, 저장은 U8이다 */
+  editingPlace?: MemberPlace | null;
+  /** 고치기에서 「이 장소 지우기」를 눌렀다. 시트가 닫힌 뒤 지우기 확인을 띄운다 */
+  onDeleteRequest?: () => void;
   /** 저장한 장소가 하나도 없으면 고지를 보인다 */
   isFirstPlace: boolean;
   onSave: (request: PlaceSaveRequest) => Promise<MemberPlace>;
@@ -30,11 +38,14 @@ interface PlaceAddSheetProps {
 }
 
 /**
- * 내 장소 추가 시트(U10 찾기 → U7 저장, -627). 칩 이름을 고르고, 이름으로 장소를 찾아 하나를 고른 뒤 저장한다.
+ * 내 장소 추가·고치기 시트(U10 찾기 → U7·U8 저장, -627·-637). 칩 이름을 고르고, 이름으로 장소를 찾아 하나를 고른 뒤 저장한다.
  * 처음 저장이면 저장 버튼 위에 개인정보 고지를 보이고 「확인하고 저장」으로 바꾼다.
+ * 고치기면 지금 이름·위치가 골라진 채로 열리고, 아래에 「이 장소 지우기」가 있다.
  */
 export function PlaceAddSheet({
   usedLabels,
+  editingPlace = null,
+  onDeleteRequest,
   isFirstPlace,
   onSave,
   isSaving,
@@ -42,12 +53,12 @@ export function PlaceAddSheet({
   onClose,
 }: PlaceAddSheetProps) {
   const insets = useSafeAreaInsets();
-  const defaultLabel = DEFAULT_PLACE_LABELS.find((label) => !usedLabels.includes(label)) ?? null;
-  const [presetLabel, setPresetLabel] = useState<string | null>(defaultLabel);
-  const [customLabel, setCustomLabel] = useState('');
+  const [initialForm] = useState(() => getInitialPlaceForm(usedLabels, editingPlace));
+  const [presetLabel, setPresetLabel] = useState<string | null>(initialForm.presetLabel);
+  const [customLabel, setCustomLabel] = useState(initialForm.customLabel);
   const [queryText, setQueryText] = useState('');
   const [submittedQuery, setSubmittedQuery] = useState('');
-  const [candidate, setCandidate] = useState<PlaceCandidate | null>(null);
+  const [candidate, setCandidate] = useState<PlaceCandidate | null>(initialForm.candidate);
   const [saveError, setSaveError] = useState<string | null>(null);
   const search = usePlaceSearch(submittedQuery);
 
@@ -89,7 +100,7 @@ export function PlaceAddSheet({
         <>
           <View style={styles.handle} />
           <View style={styles.header}>
-            <Text style={styles.title}>장소 추가</Text>
+            <Text style={styles.title}>{editingPlace ? '장소 고치기' : '장소 추가'}</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="닫기"
@@ -152,25 +163,28 @@ export function PlaceAddSheet({
             <SearchField
               value={queryText}
               onChangeText={setQueryText}
-              onSubmit={() => {
-                setSubmittedQuery(queryText);
-                setCandidate(null);
-              }}
+              onSubmit={() => setSubmittedQuery(queryText)}
               onClear={() => {
                 setQueryText('');
                 setSubmittedQuery('');
-                setCandidate(null);
               }}
               placeholder="회사·학교·역 이름으로 찾기"
             />
+            {candidate && !search.data?.some((place) => isSamePlace(place, candidate)) ? (
+              <View style={[styles.result, styles.selectedResult]}>
+                <Text style={styles.resultName}>{candidate.name}</Text>
+                <Text style={styles.meta}>
+                  {['지금 고른 위치', candidate.address].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+            ) : null}
             {search.isLoading ? <Text style={styles.meta}>찾고 있어요…</Text> : null}
             {search.error ? <Text style={styles.error}>지금은 검색할 수 없어요.</Text> : null}
             {search.data && search.data.length === 0 ? (
               <Text style={styles.meta}>찾은 장소가 없어요. 다른 이름으로 찾아 보세요.</Text>
             ) : null}
             {search.data?.map((place) => {
-              const isSelected =
-                candidate?.latitude === place.latitude && candidate?.longitude === place.longitude;
+              const isSelected = candidate != null && isSamePlace(place, candidate);
               return (
                 <Pressable
                   key={`${place.name}-${place.latitude}-${place.longitude}`}
@@ -199,10 +213,28 @@ export function PlaceAddSheet({
             isDisabled={!canSave}
             onPress={() => handleSave(close)}
           />
+          {editingPlace && onDeleteRequest ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                onDeleteRequest();
+                close();
+              }}
+              hitSlop={spacing[8]}
+              style={styles.deleteButton}
+            >
+              <Text style={styles.deleteLabel}>이 장소 지우기</Text>
+            </Pressable>
+          ) : null}
         </>
       )}
     </SheetModal>
   );
+}
+
+/** 같은 장소인지는 좌표로 본다(검색 결과에는 id가 없다) */
+function isSamePlace(a: PlaceCandidate, b: PlaceCandidate): boolean {
+  return a.latitude === b.latitude && a.longitude === b.longitude;
 }
 
 const styles = StyleSheet.create({
@@ -324,5 +356,12 @@ const styles = StyleSheet.create({
   noticeText: {
     ...textStyles.caption12Regular,
     color: colors.textPrimary,
+  },
+  deleteButton: {
+    alignSelf: 'center',
+  },
+  deleteLabel: {
+    ...textStyles.body14Medium,
+    color: colors.statusError,
   },
 });
