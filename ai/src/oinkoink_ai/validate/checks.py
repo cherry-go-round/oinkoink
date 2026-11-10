@@ -40,6 +40,7 @@ from oinkoink_ai.validate.numbers import (
     list_source_month_days,
     list_source_numbers,
 )
+from oinkoink_ai.validate.shapes import is_unsupported_without_placeholder
 
 NOT_COVERED = "NOT_COVERED"
 OUT_OF_SCOPE = "OUT_OF_SCOPE"
@@ -135,6 +136,7 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
             *validate_sigungu_values(converted),
             *validate_birth_date_compare(converted),
             *validate_member_branch_size(converted),
+            *validate_unsupported_placeholder(converted),
         ]
 
     return validate
@@ -398,6 +400,27 @@ def validate_sigungu_values(converted: ConvertedBundle) -> list[ObjectFailure]:
             key = converted.keys.get(rule.rule_id, rule.rule_id)
             failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
     return failures
+
+
+def validate_unsupported_placeholder(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """미등록 규칙이 아는 칸만 쓰고 칸 없는 요건을 뺀 것(-500, `unsupported_without_placeholder`).
+
+    표현되는 요건만 쓰면 엔진이 아는 조건으로 거르지 못해 늘 확인 필요다(-639). 재추출 지시로
+    자리표시를 받는다. 재추출 뒤에도 남으면 지금처럼 확인 필요다.
+    """
+    detail = (
+        "미등록(UNSUPPORTED) 규칙은 원문 요건 모양(all·any)을 그대로 쓰고, 컬럼이 없는 요건 자리에 "
+        '{"cmp": "==", "left": {"user": "NO_COLUMN|<원문 요건 짧게>"}, '
+        '"right": {"const": true}} 를 둔다. '
+        "표현되는 요건만 남기지 않는다"
+    )
+    return [
+        ObjectFailure(
+            converted.keys.get(rule.rule_id, rule.rule_id), FailureReason.SCHEMA_INVALID, detail
+        )
+        for rule in converted.rules
+        if is_unsupported_without_placeholder(rule)
+    ]
 
 
 def validate_birth_date_compare(converted: ConvertedBundle) -> list[ObjectFailure]:
