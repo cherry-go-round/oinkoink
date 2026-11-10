@@ -409,7 +409,18 @@ def test_selection_and_lease_prompts_for_no_limit_and_lease_terms() -> None:
     assert '{"waitlist_validity": {"no_limit": true}}' in build_selection_system_prompt()
     lease = build_lease_system_prompt()
     assert "최대 거주기간이 공급 대상(계층)마다 다르면 max_years 는" in lease
-    assert PROMPT_VERSION == "497-v1"
+
+
+def test_condition_prompt_keeps_unsupported_shape_with_placeholder() -> None:
+    """639-v1: 미등록 규칙도 원문 모양 그대로, 칸 없는 요건 자리에 NO_COLUMN(영구임대 사목·아목)."""
+    system = build_system_prompt()
+
+    assert '"NO_COLUMN|<원문 요건 짧게>"' in system
+    assert "표현되는 요건만 남기고 빠진 요건을 지우지 않습니다" in system
+    assert "NO_COLUMN|수급자 선정기준 소득인정액 이하" in system
+    assert "빠진 대안 자리에 아래 NO_COLUMN 자리표시를 둡니다" in system
+    assert "condition_json 에는 표현되는 대안을 쓰고, 빠진 대안은 unextracted 에" not in system
+    assert PROMPT_VERSION == "639-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:

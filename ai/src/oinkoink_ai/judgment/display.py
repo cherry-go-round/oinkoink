@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
+from oinkoink_ai.judgment.context import UNJUDGEABLE_FIELD_PREFIXES, JudgmentContext
 from oinkoink_ai.judgment.contract import Condition, Display, DisplayPart, Threshold, ThresholdRef
 from oinkoink_ai.judgment.contract import ScopeUnit as ContractScopeUnit
 from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_expr, read_rule_fact_date
@@ -212,7 +212,7 @@ def _read_field_name(operand: Operand) -> str | None:
     match operand:
         case UserOperand(user=name) | AggOperand(member=name):
             # 엔진이 읽지 못하는 옛 칸(-414 D1)은 화면 재료로 내지 않는다
-            return None if name.startswith(UNSUPPORTED_FIELD_PREFIX) else name
+            return None if name.startswith(UNJUDGEABLE_FIELD_PREFIXES) else name
         case DerivedOperand(derived=name):
             return name
         case DateDiffOperand(date_diff=diff):

@@ -61,6 +61,8 @@ any(본인, 배우자 칸)(청년전세 B03·정선 B12·SH B22가 통째로 UNS
 (LEASE 묶음, SH 행복 최대 거주기간이 유의사항 절에만 있어 lease_term 41행이 비었음).
 488-v1: 출생자녀 가산 비율이 기준일 전 출생 미성년 자녀 수로도 갈리면 그 세대범위와 기준표 축을 하나 더 둠(SH·정선
 「기준일 이후 1명 + 기준일 전 미성년 1명 이상 20%p」가 10%p로 계산됨).
+639-v1: 미등록 규칙도 원문 요건 모양(all·any) 그대로 쓰고 칸이 없는 요건 자리에 NO_COLUMN 자리표시를 둠(영구임대
+1순위 사목·아목이 65세 이상 가족이 없는 사람에게도 확인 필요, 633 LPR-05·08·09·10·15).
 """
 
 import json
@@ -86,7 +88,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "497-v1"
+PROMPT_VERSION = "639-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -136,7 +138,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 원칙과 예외, "㉮ 또는 ㉯"처럼 그중 하나면 되는 자격은 순위가 없어도 규칙 하나입니다. 순위 부여가 아닌 규칙은 모두 함께 충족해야 하므로 대안·예외를 규칙으로 나누면 대안을 전부 요구하게 됩니다.
   대안이 모두 컬럼으로 표현되면 condition_json 에 {"any": [...]} 로 묶고, 한 대안 안에서 모두 갖춰야 하는 요건은 그 안에서 all 로 묶습니다.
   예: "혼인 중인 자, 예비신혼부부, 한부모 중 하나" → 규칙 하나, 조건 {"any": [혼인 중, 예비신혼, 한부모]}.
-  대안 중에 컬럼 목록에 아예 없는 사실이 끼어 있으면, 표현되는 대안만 조건으로 통과시키지 말고 규칙 하나를 method="UNSUPPORTED", certainty="NEEDS_REVIEW" 로 둡니다. condition_json 에는 표현되는 대안을 쓰고, 빠진 대안은 unextracted 에 적습니다.
+  대안 중에 컬럼 목록에 아예 없는 사실이 끼어 있으면, 표현되는 대안만 조건으로 통과시키지 말고 규칙 하나를 method="UNSUPPORTED", certainty="NEEDS_REVIEW" 로 둡니다. condition_json 에는 any 를 그대로 쓰고, 빠진 대안 자리에 아래 NO_COLUMN 자리표시를 둡니다.
   갈래를 정의하는 문장에 덧붙은 말이 그 칸의 뜻에 이미 들어 있으면 컬럼 목록에 없는 사실로 보지 않습니다. 예: "직장에 재직 중이지 않은 취업준비생"은 is_job_seeker == true 하나로 씁니다(취업 준비 여부에 재직 중이 아님이 들어 있음).
   갈래마다 신청할 수 있는 지역을 정한 단서(예: "대학생은 본인의 대학 소재 지역 및 연접 시·군으로만 신청 가능")는 자격 대안이 아닙니다. 대안 조건에 넣지 않고 그 갈래의 금지 규칙(다른 지역으로 신청하면 CANNOT_APPLY)으로 따로 두며, 맞는 칸이 없으면 그 규칙만 method="UNSUPPORTED" 입니다. 통과 조건(ELIGIBLE)으로 두지 않습니다. 그러면 다른 갈래 신청자까지 확인 필요가 됩니다.
   성년 요건의 미성년 예외만은 미등록으로 두지 않습니다. 조건식 {"any": [{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": 19, "unit": "years"}}, {"all": [is_household_head == true, has_children == true]}]} 와 certainty="CONFIRMED", topic_code="OTHER_ADULT" 로 쓰고, 형제자매 부양 등 표현 못 한 예외는 unextracted 에 적습니다.
@@ -226,6 +228,10 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   배점 항목·자격 요건·금지는 표현할 칸이 없어도 unextracted 에만 적지 않고 이 UNSUPPORTED 규칙으로 남깁니다(화면 「확인 필요」에 나와야 합니다).
   같은 공고 안의 "1세대 1주택 신청, 중복 신청 시 전부 무효"와 다른 공고와의 중복 제한은 규칙이 아닙니다. 지금처럼 unextracted 에 "중복 제한(230)"으로 적습니다.
   예: "⑤ 부모·자녀간 육아 지원세대(동일단지) 3점" → ADD_POINTS 3, method="UNSUPPORTED". 예: "배우자 세대분리는 중복입주로서 입주 불가"(배우자가 이미 임차인인 경우) → CANNOT_APPLY, method="UNSUPPORTED".
+  UNSUPPORTED 규칙의 condition_json 은 원문 요건의 모양(all·any) 그대로 쓰고, 컬럼이 없는 요건 하나하나를 그 자리에 {"cmp": "==", "left": {"user": "NO_COLUMN|<원문 요건 짧게>"}, "right": {"const": true}} 로 둡니다. 표현되는 요건만 남기고 빠진 요건을 지우지 않습니다. 엔진은 NO_COLUMN 을 모르는 값으로 읽어, all 은 아는 요건이 하나라도 안 맞으면 해당 없음, any 는 확인 필요로 봅니다.
+  예: "65세 이상 직계존속(배우자의 직계존속 포함)을 같은 등본에서 부양하는 자로서 수급자 선정기준의 소득인정액 이하" → ASSIGN_RANK, method="UNSUPPORTED", 조건 {"all": [{"quantify": "any", "scope": 직계존속 세대범위, "where": 나이 >= 65}, {"cmp": "==", "left": {"user": "NO_COLUMN|수급자 선정기준 소득인정액 이하"}, "right": {"const": true}}]}.
+  예: "아동복지시설 퇴소자로서 시설장이 추천하고 소득 70% 이하" → 조건 {"all": [is_child_welfare_facility_leaver == true, NO_COLUMN|아동복지시설장 추천, 소득 기준]}.
+  표현할 수 있는 요건이 하나도 없을 때만 condition_json 은 "" 입니다. NO_COLUMN 은 UNSUPPORTED 규칙에만 쓰고, 세대범위·기준표에는 쓰지 않습니다.
   원문의 요건·금지 방향은 effect_kind 에 그대로 씁니다. 금지 상황은 금지 상태를 조건으로 하고 CANNOT_APPLY 입니다.
 - 결격 컬럼({disqualification_columns})은 묻지 않고 신청자가 직접 확인하는 칸입니다. 결격 컬럼을 쓰는 규칙은 그 조건만 담고, 다른 컬럼과 한 조건식에 섞지 않습니다. 원문이 한 문장으로 묶어도 규칙을 나눕니다.
   예: "불법양도·전대로 적발된 후 4년이 지나지 않은 세대원이 있으면 신청 불가" → 조건 household_has_illegal_sublease_within4_years == true, CANNOT_APPLY.

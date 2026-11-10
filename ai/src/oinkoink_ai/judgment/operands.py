@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext, Subject
+from oinkoink_ai.judgment.context import UNJUDGEABLE_FIELD_PREFIXES, JudgmentContext, Subject
 from oinkoink_ai.judgment.derived import read_user_field
 from oinkoink_ai.judgment.household import list_scope_members
 from oinkoink_ai.judgment.values import (
@@ -102,7 +102,7 @@ def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
     members = list_scope_members(ctx, operand.scope)
     if isinstance(members, Unjudgeable):
         return members
-    if operand.member.startswith(UNSUPPORTED_FIELD_PREFIX):  # 사람 수와 상관없이(-460)
+    if operand.member.startswith(UNJUDGEABLE_FIELD_PREFIXES):  # 사람 수와 상관없이(-460)
         return UNSUPPORTED
     if operand.agg == "count":  # 범위에 든 사람 수. 포함 여부를 모르는 사람이 있으면 모른다
         return merge_values([u for _, u in members.uncertain]) or Known(len(members.included))

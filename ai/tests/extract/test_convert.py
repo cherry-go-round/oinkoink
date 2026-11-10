@@ -344,6 +344,45 @@ def test_old_sido_names_are_renamed(bundle, condition: dict, expected: dict) -> 
     assert dumped == expected
 
 
+def test_no_column_placeholder_is_unsupported_without_failure(bundle) -> None:
+    """639: 칸 없는 요건 자리표시는 목록 밖 칸 실패(재추출)가 아니고, 규칙을 미등록으로 둔다."""
+    placeholder = {"cmp": "==", "left": {"user": "NO_COLUMN|시설장 추천"}, "right": {"const": True}}
+    condition = {
+        "all": [
+            {
+                "cmp": "==",
+                "left": {"user": "is_child_welfare_facility_leaver"},
+                "right": {"const": True},
+            },
+            placeholder,
+            {"cmp": "==", "left": {"user": "not_in_catalog"}, "right": {"const": True}},
+        ]
+    }
+    converted = convert_extraction(
+        _extraction(_contains_rule(condition)), bundle, notice_version_id=NV
+    )
+    assert [f.reason for f in converted.failures] == [UNKNOWN_COLUMN]  # 목록 밖 칸만 실패
+    rule = converted.rules[0]
+    assert rule.method == JudgmentMethod.UNSUPPORTED
+    assert rule.certainty == Certainty.NEEDS_REVIEW
+    users = [
+        p["left"]["user"] for p in rule.model_dump(mode="json", by_alias=True)["condition"]["all"]
+    ]
+    assert users == [
+        "is_child_welfare_facility_leaver",
+        "NO_COLUMN|시설장 추천",
+        "UNSUPPORTED|not_in_catalog",
+    ]
+
+    only_placeholder = convert_extraction(
+        _extraction(_contains_rule({"all": [condition["all"][0], placeholder]})),
+        bundle,
+        notice_version_id=NV,
+    )
+    assert not only_placeholder.failures
+    assert only_placeholder.rules[0].method == JudgmentMethod.UNSUPPORTED
+
+
 def test_self_check_output_becomes_unsupported(bundle) -> None:
     """자가 확인은 없앴다(-392). LLM이 그래도 내면 질문 없이 미등록이다."""
     rule = _rule(
