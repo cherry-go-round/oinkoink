@@ -227,7 +227,7 @@ def test_guide_bundles_are_not_extracted(jeju_run) -> None:
     # 512부터 「■ 소득 · 자산 산정방법」(B06)은 안내다. 11/06 기록에서 규칙 0개였다
     assert "B06" not in bundle_ids
     # 조건 4개 + 데이터 3개(모집일정·임대조건·공급일정) + 선정방식
-    # + 서류 절 2개 + 전환 기준·중복 제한·공고 행동(286)
+    # + 서류 절 2개 + 전환 기준·중복 제한·공고 행동(286) + 임대기간(497)
     assert bundle_ids == {
         "B01",
         "B04",
@@ -240,6 +240,7 @@ def test_guide_bundles_are_not_extracted(jeju_run) -> None:
         "DOC-B10",
         "DOC-B11",
         "CONVERSION",
+        "LEASE",
         "DUPLICATE",
         "ACTIONS",
     }

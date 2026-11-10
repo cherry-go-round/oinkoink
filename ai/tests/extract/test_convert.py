@@ -434,6 +434,7 @@ def test_selection_method_waits_for_track(bundle) -> None:
         "value": 60,
         "unit": "DAYS",
         "start_event": "WINNER_ANNOUNCE",
+        "no_limit": False,
     }
 
 

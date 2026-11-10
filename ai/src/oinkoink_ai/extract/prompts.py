@@ -57,6 +57,8 @@ any(본인, 배우자 칸)(청년전세 B03·정선 B12·SH B22가 통째로 UNS
 622-v1: 총칙 문장에 지역 이름까지 적힌 거주 요건은 그 문장으로 거주 규칙(영구임대 B05가 「광주 5개 구 거주」를
 총칙이라 unextracted 로 넘김), 신분·순위마다 다른 소득·자산 표로 신청 단계 규칙을 만들지 않음(영구임대 B07 일반입주자
 표가 장애인 1인을 떨어뜨림, 403 LPR-02·03·12).
+497-v1: 예비자 유지기간이 별도로 없거나 영구면 waitlist_validity {no_limit: true}, 공고 단위 임대기간 지시
+(LEASE 묶음, SH 행복 최대 거주기간이 유의사항 절에만 있어 lease_term 41행이 비었음).
 488-v1: 출생자녀 가산 비율이 기준일 전 출생 미성년 자녀 수로도 갈리면 그 세대범위와 기준표 축을 하나 더 둠(SH·정선
 「기준일 이후 1명 + 기준일 전 미성년 1명 이상 20%p」가 10%p로 계산됨).
 """
@@ -84,7 +86,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "488-v1"
+PROMPT_VERSION = "497-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -348,6 +350,7 @@ _SELECTION_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공
   칸: {selection_fields}
   rank_mode 는 순위를 사실로 정하면 "FACT", 신청자가 순위를 골라 신청하면 "APPLICANT_CHOICE" 입니다.
   예비자 유지기간("순번 발표일로부터 60일")은 {"waitlist_validity": {"value": 60, "unit": "DAYS", "start_event": "WINNER_ANNOUNCE"}} 입니다.
+  원문이 유지기간을 따로 두지 않거나 영구라고 하면("예비입주자 자격 유효기간은 별도로 없으나", "유효기간은 영구") {"waitlist_validity": {"no_limit": true}} 입니다. 기간이 원문에 없으면 칸을 넣지 않습니다.
   우선공급 미달 물량이 일반공급으로 넘어가면 shortfall_transfer, 우선공급 탈락자가 일반공급 신청자로 넘어가면 rejected_transfer 에 원문 문장을 씁니다. 해당하는 우선공급 경로의 선정방식마다 적습니다.
   계층끼리 모집호수를 바꾸는 말은 경로 전환이 아니므로 쓰지 않습니다.
 - 원문에 없는 숫자·순서를 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
@@ -437,6 +440,20 @@ _JEONSE_SYSTEM = """당신은 한국 전세임대 입주자 모집공고에서 �
 """
 
 
+_LEASE_SYSTEM = """당신은 한국 공공임대주택 입주자 모집공고에서 임대기간(계약기간·갱신·최대 거주기간)을 뽑는 추출기입니다.
+입력은 공고문에서 계약기간·갱신·최대 거주기간에 관한 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
+
+- lease_terms 에는 공고 전체의 임대기간 하나를 냅니다. 원문에 임대기간이 없으면 [] 입니다.
+- initial_years 는 처음 계약 기간(년), renewals 는 갱신 가능 횟수, max_years 는 최대 거주기간(년)입니다. 숫자만 쓰고 원문에 없으면 "" 입니다.
+  "임대차 계약기간은 2년, 2년 단위로 갱신, 최대 10년" → initial_years "2", renewals "4", max_years "10".
+- 최대 거주기간이 공급 대상(계층)마다 다르면 max_years 는 "" 로 두고, note 에 대상별로 적습니다.
+  예: "계약 2년, 2년 단위 갱신. 최대 거주기간: 대학생·청년 6년(자녀가 있으면 10년), 신혼부부 6년(자녀가 있으면 10년), 고령자·주거급여수급자 20년".
+- 갱신 횟수가 원문에 없고 최대 거주기간을 계약기간으로 나눌 수 있을 때만 renewals 를 계산합니다(최대 - 처음) ÷ 계약 단위.
+- 재계약 때 소득·자산 기준(갱신 요건)은 note 에 한 줄로만 적고, 숫자 칸에 넣지 않습니다.
+- 원문에 없는 숫자를 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
+"""
+
+
 _DUPLICATE_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에서 중복 신청·선정·계약 제한을 뽑는 추출기입니다.
 입력은 공고문과 첨부에서 중복에 관한 말이 나온 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
 
@@ -509,6 +526,11 @@ def build_conversion_system_prompt() -> str:
 def build_jeonse_system_prompt() -> str:
     """물색형 금액 기준 추출 지시(공고당 1회, 395)."""
     return _JEONSE_SYSTEM
+
+
+def build_lease_system_prompt() -> str:
+    """공고 단위 임대기간 추출 지시(공고당 1회, 497)."""
+    return _LEASE_SYSTEM
 
 
 def build_data_system_prompt() -> str:

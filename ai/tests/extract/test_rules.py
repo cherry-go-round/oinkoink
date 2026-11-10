@@ -400,7 +400,16 @@ def test_condition_prompt_adds_minor_children_axis_to_newborn_surcharge() -> Non
     assert "기준일 전 미성년 자녀 세대범위를 하나 더 둡니다" in system
     assert "기준일 이후 1명 + 기준일 전 1명 이상 → 20%p" in system
     assert "기존 미성년 자녀 합산처럼 표현하지 못한 조건" not in system
-    assert PROMPT_VERSION == "488-v1"
+
+
+def test_selection_and_lease_prompts_for_no_limit_and_lease_terms() -> None:
+    """497-v1: 예비자 유지기간 영구는 no_limit, 공고 단위 임대기간 지시(SH 행복)."""
+    from oinkoink_ai.extract.prompts import build_lease_system_prompt, build_selection_system_prompt
+
+    assert '{"waitlist_validity": {"no_limit": true}}' in build_selection_system_prompt()
+    lease = build_lease_system_prompt()
+    assert "최대 거주기간이 공급 대상(계층)마다 다르면 max_years 는" in lease
+    assert PROMPT_VERSION == "497-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:

@@ -111,7 +111,9 @@ SELECTION_DETAIL_FIELDS = {
     "points_max": "배점 만점(숫자)",
     "shortfall_transfer": "미달 물량 전환 원문(문자열)",
     "rejected_transfer": "탈락 시 다른 경로로 함께 신청되는지 원문(문자열)",
-    "waitlist_validity": "예비자 유지기간 {value, unit, start_event}",
+    "waitlist_validity": (
+        "예비자 유지기간 {value, unit, start_event}. 별도 기간 없음·영구면 {no_limit: true}"
+    ),
 }
 
 
@@ -307,6 +309,20 @@ class LLMConversionRule(_Strict):
 
 class LLMConversionExtraction(_Strict):
     conversion_rules: list[LLMConversionRule]
+
+
+class LLMLeaseTerm(_Strict):
+    """공고 단위 임대기간(497). 숫자 칸은 원문에 없으면 ""."""
+
+    initial_years: str  # 처음 계약 기간(년). 예: "2"
+    renewals: str  # 갱신 가능 횟수
+    max_years: str  # 최대 거주기간(년). 공급 대상마다 다르면 ""
+    note: str  # 공급 대상별 최대 거주기간·갱신 조건 원문 요약. 없으면 ""
+    evidence_clause_ids: list[str]
+
+
+class LLMLeaseExtraction(_Strict):
+    lease_terms: list[LLMLeaseTerm]  # 공고 전체에 하나. 원문에 없으면 []
 
 
 class LLMJeonseTable(_Strict):
