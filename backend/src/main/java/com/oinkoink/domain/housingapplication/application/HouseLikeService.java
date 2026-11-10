@@ -101,7 +101,8 @@ public class HouseLikeService {
                 Unit unit = units.get(unitId);
                 List<Row> rows = rowsByUnit.computeIfAbsent(unitId,
                     id -> noticeDetailService.getRentConditions(memberId, noticeId, id, trackId).rows());
-                return toLike(like, unit, rows, complexes.findComplex(unit == null ? null : unit.name()).orElse(null));
+                return toLike(like, unit, rows, trackId,
+                    complexes.findComplex(unit == null ? null : unit.name()).orElse(null));
             })
             .toList();
         return new HouseLikesResponse(noticeId, trackId, likes.size(), likes);
@@ -182,16 +183,17 @@ public class HouseLikeService {
      *
      * @param unit A15 모집단위. A15는 같은 신청 구분 배정이 있는 모집단위를 모두 내리므로 보이는 찜이면 있다. 두 조회 사이에 분석
      *     결과가 바뀌어 없으면 이름 대신 이름표를 보인다
+     * @param trackId 카드를 거른 신청 구분. 거르지 않았으면 null. 다른 신청 구분에 붙은 행을 회원의 금액으로 고르지 않는 데 쓴다
      * @param complex 이 모집단위에 이은 기관 단지 칸. 이을 수 없으면 null
      */
-    private static Like toLike(VisibleLike like, @Nullable Unit unit, List<Row> unitRows,
+    private static Like toLike(VisibleLike like, @Nullable Unit unit, List<Row> unitRows, @Nullable String trackId,
         @Nullable Complex complex) {
         String houseType = like.house().houseType();
         List<Row> rows = unitRows.stream().filter(row -> houseType.equals(row.houseType())).toList();
         if (rows.isEmpty()) {
             rows = unitRows.stream().filter(row -> row.houseType() == null).toList();
         }
-        RentChoice choice = HouseRentRule.choose(rows.stream().map(HouseLikeService::toRentRow).toList());
+        RentChoice choice = HouseRentRule.choose(rows.stream().map(row -> toRentRow(row, trackId)).toList());
         Double area = rows.stream().map(Row::exclusiveAreaM2).filter(Objects::nonNull).findFirst().orElse(null);
         StoredLike stored = like.stored();
         return new Like(
@@ -212,18 +214,24 @@ public class HouseLikeService {
             complex);
     }
 
-    /** 적용 대상 조건이 없는 행은 모두에게 같은 행이라 해당한다(YES) */
-    private static RentRow toRentRow(Row row) {
+    /**
+     * A17 행을 금액 고르기 행으로 바꾼다. 적용 대상 조건이 없는 행은 그 범위(공통 행이면 모두, 신청 구분 행이면 그 신청 구분)
+     * 안에서 해당하고, 신청 구분 행의 범위는 {@link HouseRentRule#decideApplies}가 따진다.
+     *
+     * @param trackId 카드를 거른 신청 구분. 거르지 않았으면 null
+     */
+    private static RentRow toRentRow(Row row, @Nullable String trackId) {
         Condition condition = row.condition();
-        Applies applies = Applies.YES;
+        Applies byCondition = Applies.YES;
         if (condition != null) {
-            applies = switch (Objects.requireNonNullElse(condition.appliesToMe(), "UNKNOWN")) {
+            byCondition = switch (Objects.requireNonNullElse(condition.appliesToMe(), "UNKNOWN")) {
                 case "TRUE" -> Applies.YES;
                 case "FALSE" -> Applies.NO;
                 default -> Applies.UNKNOWN;
             };
         }
-        return new RentRow(PRESENT.equals(row.valueStatus()), row.deposit(), row.monthlyRent(), applies);
+        return new RentRow(PRESENT.equals(row.valueStatus()), row.deposit(), row.monthlyRent(),
+            HouseRentRule.decideApplies(byCondition, row.trackId(), trackId));
     }
 
     private static HouseLikesResponse.@Nullable Range toRange(HouseRentRule.@Nullable Range range) {
