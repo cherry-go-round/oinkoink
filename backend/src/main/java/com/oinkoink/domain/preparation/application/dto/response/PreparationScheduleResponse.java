@@ -15,14 +15,15 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 public record PreparationScheduleResponse(OffsetDateTime asOf, LocalDate from, LocalDate to, List<Event> events) {
     /**
      * 달력 일정 하나. 기간은 시작·종료 두 지점으로 나뉘며, 조회 범위와 겹치는 기간은 지점이 범위 밖이어도 낸다.
+     * 직접 추가 할 일(CUSTOM)은 -635에서 지웠다.
      *
-     * @param event 공고 일정 코드(APPLY·DOC_SUBMIT 등). CUSTOM이면 null
-     * @param noticeTitle 신청 기록의 공고 제목. CUSTOM이면 null
-     * @param applicationId 일정을 낸 신청 기록 id. CUSTOM이면 null
+     * @param event 공고 일정 코드(APPLY·DOC_SUBMIT 등)
+     * @param noticeTitle 신청 기록의 공고 제목
+     * @param applicationId 일정을 낸 신청 기록 id
      */
     public record Event(String eventId, LocalDate date,
         @Nullable @JsonFormat(pattern = "HH:mm") LocalTime time, String source, @Nullable String event,
         String title, @Nullable String noticeId, @Nullable String noticeTitle, @Nullable String applicationId,
-        @Nullable String taskId, @Nullable String point, boolean completed) {
+        @Nullable String point, boolean completed) {
     }
 }

@@ -20,14 +20,12 @@ import com.oinkoink.domain.preparation.domain.SchedulePoint;
 public class PreparationScheduleService {
     private final ApplicationRecordQueryRepository applications;
     private final NoticeQueryRepository notices;
-    private final CustomTaskService tasks;
     private final Clock clock;
 
     public PreparationScheduleService(ApplicationRecordQueryRepository applications, NoticeQueryRepository notices,
-        CustomTaskService tasks, Clock clock) {
+        Clock clock) {
         this.applications = applications;
         this.notices = notices;
-        this.tasks = tasks;
         this.clock = clock;
     }
 
@@ -60,16 +58,8 @@ public class PreparationScheduleService {
                     String id = "NOTICE:" + noticeId + ":" + item.scheduleItemId() + ":"
                         + (point.point() == null ? "DAY" : point.point());
                     events.putIfAbsent(id, new Event(id, point.date(), point.time(), "NOTICE", item.event(),
-                        item.sourceLabel(), noticeId, noticeTitle, applicationId, null, point.point(), false));
+                        item.sourceLabel(), noticeId, noticeTitle, applicationId, point.point(), false));
                 }
-            }
-        }
-        for (var task : tasks.findTasks(memberId, from, to)) {
-            LocalDate date = task.dueDate();
-            if (date != null && !date.isBefore(from) && !date.isAfter(to)) {
-                String id = "CUSTOM:" + task.taskId();
-                events.put(id, new Event(id, date, task.dueTime(), "CUSTOM", null, task.title(), null, null, null,
-                    task.taskId(), null, task.completed()));
             }
         }
         return new PreparationScheduleResponse(OffsetDateTime.now(clock), from, to, events.values().stream()

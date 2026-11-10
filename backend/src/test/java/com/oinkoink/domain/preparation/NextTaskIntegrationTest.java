@@ -29,11 +29,9 @@ import com.oinkoink.domain.housingapplication.domain.SubmissionStage;
 import com.oinkoink.domain.notice.application.NoticeActionQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeActionQueryRepository.NoticeAction;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
-import com.oinkoink.domain.preparation.application.CustomTaskService;
 import com.oinkoink.domain.preparation.application.NextTaskService;
 import com.oinkoink.domain.preparation.application.dto.response.NextTaskResponse;
 import com.oinkoink.domain.preparation.application.dto.response.NextTaskResponse.Task;
-import com.oinkoink.domain.preparation.domain.CustomTaskInput;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -66,9 +64,6 @@ class NextTaskIntegrationTest {
     private NoticeActionQueryRepository noticeActions;
 
     @Autowired
-    private CustomTaskService customTasks;
-
-    @Autowired
     private HousingApplicationStatusService statuses;
 
     @Autowired
@@ -97,17 +92,6 @@ class NextTaskIntegrationTest {
 
     @Test
     void submittedReviewMovesTheDueToTheResultAndCancellingItBringsDocumentsBack() {
-        var dated = customTasks.createTask(MEMBER, new CustomTaskInput("주민센터 들르기", LocalDate.of(2026, 10, 23),
-            null, "등본 2부", 990101L));
-        var undated = customTasks.createTask(MEMBER, new CustomTaskInput("통장 사본 찾기", null, null, null, 990101L));
-        var done = customTasks.createTask(MEMBER, new CustomTaskInput("신분증 사본", LocalDate.of(2026, 10, 20), null,
-            null, 990101L));
-        customTasks.setCompleted(MEMBER, Long.parseLong(done.taskId()), true);
-        customTasks.createTask(MEMBER, new CustomTaskInput("다른 신청 할 일", LocalDate.of(2026, 10, 22), null, null,
-            990102L));
-        customTasks.createTask(MEMBER, new CustomTaskInput("연결 안 한 할 일", LocalDate.of(2026, 10, 22), null, null,
-            null));
-
         NextTaskResponse submitted = service("2026-10-21T01:00:00Z").getNextTasks(MEMBER, "990101");
         assertThat(submitted.status()).isEqualTo("DOCUMENT_TARGET");
         assertThat(submitted.statusFlow()).isEqualTo("STANDARD");
@@ -116,14 +100,11 @@ class NextTaskIntegrationTest {
         assertThat(submitted.due().date()).isEqualTo(LocalDate.of(2026, 12, 14));
         assertThat(submitted.trackNeeded()).isFalse();
         assertThat(submitted.tasks()).extracting(Task::taskKey).containsExactly(
-            "CUSTOM:" + dated.taskId(),
-            "CUSTOM:" + undated.taskId(),
             "NOTICE:NA-T-doc-submit",
             "NOTICE:NA-T-house-select",
             "NOTICE:NA-T-contract",
             "NOTICE:NA-T-other",
-            "NOTICE:NA-T-youth",
-            "CUSTOM:" + done.taskId());
+            "NOTICE:NA-T-youth");
         Task submitTask = task(submitted, "NOTICE:NA-T-doc-submit");
         assertThat(submitTask.completed()).isTrue();
         assertThat(submitTask.current()).isFalse();
@@ -135,9 +116,7 @@ class NextTaskIntegrationTest {
         assertThat(contract.due().dateStatus()).isEqualTo("INDIVIDUAL_NOTICE");
         assertThat(contract.due().date()).isNull();
         assertThat(contract.completed()).isNull();
-        Task memo = task(submitted, "CUSTOM:" + dated.taskId());
-        assertThat(memo.source()).isEqualTo("CUSTOM");
-        assertThat(memo.memo()).isEqualTo("등본 2부");
+        assertThat(submitted.tasks()).extracting(Task::source).containsOnly("NOTICE");
 
         statuses.cancelSubmission(MEMBER, "990101", SubmissionStage.REVIEW);
         NextTaskResponse toSubmit = service("2026-10-21T01:00:00Z").getNextTasks(MEMBER, "990101");
@@ -188,15 +167,14 @@ class NextTaskIntegrationTest {
     }
 
     @Test
-    void cancelledNoticeKeepsOnlyCustomTasks() {
-        var custom = customTasks.createTask(MEMBER, new CustomTaskInput("취소 확인", null, null, null, 990101L));
+    void cancelledNoticeHasNoTasks() {
         jdbcClient.sql("update housing.notice_version set post_status = 'CANCELLED' where notice_version_id = 900001")
             .update();
         NextTaskResponse next = service("2026-10-21T01:00:00Z").getNextTasks(MEMBER, "990101");
         assertThat(next.noticeLinked()).isTrue();
         assertThat(next.due()).isNull();
         assertThat(next.trackNeeded()).isFalse();
-        assertThat(next.tasks()).extracting(Task::taskKey).containsExactly("CUSTOM:" + custom.taskId());
+        assertThat(next.tasks()).isEmpty();
     }
 
     @Test
@@ -225,7 +203,7 @@ class NextTaskIntegrationTest {
     }
 
     private NextTaskService service(String instant) {
-        return new NextTaskService(applications, submissions, notices, noticeActions, customTasks,
+        return new NextTaskService(applications, submissions, notices, noticeActions,
             TestClocks.fixedAt(Instant.parse(instant)));
     }
 

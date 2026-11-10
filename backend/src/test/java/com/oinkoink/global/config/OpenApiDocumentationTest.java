@@ -39,12 +39,11 @@ class OpenApiDocumentationTest {
         JsonNode document = mapper.readTree(response.body());
         assertThat(document.path("servers").path(0).path("url").asString()).isEqualTo("/");
         JsonNode paths = document.path("paths");
-        // 할 일 추가는 201만 문서에 나온다. 상태 코드를 ResponseEntity로 지정하므로 계약에 201을 적어 두었다(-436)
-        JsonNode createTaskResponses = paths.path("/api/me/custom-tasks").path("post").path("responses");
-        assertThat(createTaskResponses.propertyNames()).containsExactly("201");
-        assertThat(createTaskResponses.path("201").toString()).contains("ApiResponseCustomTask");
-        assertThat(paths.path("/api/me/custom-tasks/{taskId}").has("delete")).isTrue();
-        assertThat(paths.path("/api/me/custom-tasks/{taskId}/completion").has("put")).isTrue();
+        // 직접 입력 등록은 200 없이 201로 문서에 나온다. 상태 코드를 ResponseEntity로 지정하므로 계약에 201을 적어 두었다(-436)
+        JsonNode manualResponses = paths.path("/api/me/housing-applications/manual").path("post").path("responses");
+        assertThat(manualResponses.propertyNames()).contains("201").doesNotContain("200");
+        // 직접 추가 할 일 경로 3개(-379)는 -635에서 지웠다
+        assertThat(paths.has("/api/me/custom-tasks")).isFalse();
         // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개
         // + 목록·건수 2개(-353. 선택지 A12는 -480에서 지움)
         // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
@@ -70,7 +69,7 @@ class OpenApiDocumentationTest {
         // + 장소 검색(U10 -627)
         // + 저장하기(F4)·저장 취소(F5)·저장한 주택 목록(F6) 3개(-535)
         // + 공고 평면도 목록(A30 -628)
-        assertThat(paths.size()).isEqualTo(75);
+        assertThat(paths.size()).isEqualTo(72);
         assertThat(paths.path("/api/me/notification-preferences").has("get")).isTrue();
         assertThat(paths.path("/api/me/notification-preferences").has("put")).isTrue();
         assertThat(paths.path("/api/me/push-devices/{installationId}").has("put")).isTrue();

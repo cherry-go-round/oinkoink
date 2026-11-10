@@ -14,9 +14,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.preparation.application.CustomTaskService;
 import com.oinkoink.domain.preparation.application.PreparationScheduleService;
-import com.oinkoink.domain.preparation.domain.CustomTaskInput;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 @SpringBootTest
@@ -29,9 +27,6 @@ class PreparationScheduleIntegrationTest {
     private PreparationScheduleService schedules;
 
     @Autowired
-    private CustomTaskService tasks;
-
-    @Autowired
     private MockMvc mvc;
 
     @Test
@@ -42,9 +37,8 @@ class PreparationScheduleIntegrationTest {
     }
 
     @Test
-    void minsuChecksDocumentDeadlineAndCurrentRevisionWithoutChangingCustomTask() {
+    void minsuChecksDocumentDeadlineOfTheCurrentRevision() {
         LocalDate deadline = LocalDate.of(2026, 10, 28);
-        var task = tasks.createTask(990001, new CustomTaskInput("민수 서류 확인", deadline, null, null, null));
         var events = schedules.findSchedules(990001, deadline, deadline).events();
         assertThat(events).anySatisfy(e -> {
             assertThat(e.source()).isEqualTo("NOTICE");
@@ -52,12 +46,10 @@ class PreparationScheduleIntegrationTest {
             assertThat(e.point()).isEqualTo("END");
             assertThat(e.time()).isEqualTo(LocalTime.of(16, 0));
         });
-        assertThat(schedules.findSchedules(990002, deadline, deadline).events())
-            .noneSatisfy(e -> assertThat(e.taskId()).isEqualTo(task.taskId()));
+        assertThat(events).allSatisfy(e -> assertThat(e.source()).isEqualTo("NOTICE"));
         assertThat(schedules.findSchedules(990001, LocalDate.of(2026, 9, 28), LocalDate.of(2026, 9, 30)).events())
             .noneSatisfy(e -> assertThat(e.noticeId()).isEqualTo("N-SH428"));
         assertThat(schedules.findSchedules(990001, LocalDate.of(2027, 2, 3), LocalDate.of(2027, 2, 3)).events())
             .anySatisfy(e -> assertThat(e.noticeId()).isEqualTo("N-SH428"));
-        assertThat(tasks.getTask(990001, Long.parseLong(task.taskId()))).isEqualTo(task);
     }
 }
