@@ -59,6 +59,8 @@ UNKNOWN_COLUMN = "UNKNOWN_COLUMN"
 _COLUMN_HINT = "(카탈로그 밖)"
 # 판정 엔진이 판정 불가로 읽는 칸 이름 앞붙이(`judgment/context.py`)
 _UNSUPPORTED_FIELD_PREFIX = "UNSUPPORTED|"
+# 칸 없는 요건의 자리표시(-639). LLM이 미등록 규칙의 조건식에 일부러 쓴다(`judgment/context.py`)
+_NO_COLUMN_FIELD_PREFIX = "NO_COLUMN|"
 ALWAYS_TRUE = {"cmp": "==", "left": {"const": True}, "right": {"const": True}}
 _POINTS_EFFECTS = {"ADD_POINTS", "SUBTRACT_POINTS"}
 _POINTS_STEP = re.compile(r"_\d+$")
@@ -383,6 +385,9 @@ class _Converter:
         if tree is None:
             return None, method
         problems = self.rewrite_refs(tree)
+        if _has_no_column_placeholder(tree):
+            # 칸 없는 요건 자리표시가 있으면 미등록이다(-639)
+            method = JudgmentMethod.UNSUPPORTED
         if problems and all(_COLUMN_HINT in p for p in problems):
             for problem in problems:
                 detail = f"{problem}. 질문을 만들지 말고 method=UNSUPPORTED로"
@@ -451,9 +456,11 @@ class _Converter:
                 problems.append(f"없는 값참조표 키 {node['lookup']}")
             else:
                 node["lookup"] = table_id
-        if isinstance(node.get("user"), str) and node["user"] not in USER_COLUMNS:
+        if isinstance(node.get("user"), str) and not _is_known_column(node["user"], USER_COLUMNS):
             problems.append(f"목록에 없는 사용자 컬럼 {node['user']} {_COLUMN_HINT}")
-        if isinstance(node.get("member"), str) and node["member"] not in MEMBER_COLUMNS:
+        if isinstance(node.get("member"), str) and not _is_known_column(
+            node["member"], MEMBER_COLUMNS
+        ):
             problems.append(f"목록에 없는 세대원 컬럼 {node['member']} {_COLUMN_HINT}")
         if isinstance(node.get("derived"), str) and node["derived"] not in DERIVED_VALUES:
             problems.append(f"목록에 없는 파생값 {node['derived']}")
@@ -486,6 +493,23 @@ def _list_option_problems(node: dict[str, Any]) -> list[str]:
         for value in values
         if value is not None and value not in options
     ]
+
+
+def _is_known_column(name: str, known: Any) -> bool:
+    """목록 칸이거나 칸 없는 요건 자리표시(-639)."""
+    return name in known or name.startswith(_NO_COLUMN_FIELD_PREFIX)
+
+
+def _has_no_column_placeholder(node: Any) -> bool:
+    if isinstance(node, list):
+        return any(_has_no_column_placeholder(child) for child in node)
+    if not isinstance(node, dict):
+        return False
+    for kind in ("user", "member"):
+        name = node.get(kind)
+        if isinstance(name, str) and name.startswith(_NO_COLUMN_FIELD_PREFIX):
+            return True
+    return any(_has_no_column_placeholder(child) for child in node.values())
 
 
 def _rename_old_sido(node: dict[str, Any]) -> None:
@@ -527,7 +551,7 @@ def _mark_unknown_columns(node: Any) -> None:
     elif isinstance(node, dict):
         for kind, known in (("user", USER_COLUMNS), ("member", MEMBER_COLUMNS)):
             name = node.get(kind)
-            if isinstance(name, str) and name not in known:
+            if isinstance(name, str) and not _is_known_column(name, known):
                 node[kind] = f"{_UNSUPPORTED_FIELD_PREFIX}{name}"
         for value in node.values():
             _mark_unknown_columns(value)
