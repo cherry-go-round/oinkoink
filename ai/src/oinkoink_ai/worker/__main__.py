@@ -26,6 +26,8 @@
 - `fill-complexes --from … --to …`: 이미 저장한 LH 공고의 단지 위치를 채운다(505). 그 기간의 LH
   목록·상세를 다시 받아 DB에 있는 게시글만 단지 목록을 꺼내고, 위치·주변 시설을 찾아 저장한다.
   배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
+  `--agency GH [--ids NV…]`는 저장한 GH 공고의 상세 화면을 다시 받아 지구를, `--agency SH`는
+  SH주택정보에서 모집단위의 단지를 찾아 채운다(507). SH는 단지 행이 이미 있으면 건너뛴다.
 - `fill-floor-plans [--agency LH|SH|GH] [--ids NV…]`: 이미 저장한 공고(현재 버전)에 주택형별
   평면도를 채운다(623). `--refresh`면 평면도가 있는 버전도 다시 찾아 단지 이름·주택형을
   고친다(628). LH·GH 공고 화면, 마이홈포털(기존 LH 단지), SH주택정보(SH 단지)를
@@ -56,6 +58,7 @@ from datetime import date, datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -70,6 +73,7 @@ from oinkoink_ai.collect import (
     SHNoticeClient,
     collect_notices,
 )
+from oinkoink_ai.collect.gh import parse_gh_complexes
 from oinkoink_ai.collect.sh import DEFAULT_SUPPLY_TYPES
 from oinkoink_ai.core.config import Settings, get_settings
 from oinkoink_ai.core.errors import ConfigError
@@ -78,6 +82,7 @@ from oinkoink_ai.core.logging import configure_logging
 from oinkoink_ai.core.upstage import UpstageClient
 from oinkoink_ai.extract import create_extract_client
 from oinkoink_ai.floor_plan import FloorPlanClient, FloorPlanFinder
+from oinkoink_ai.floor_plan.sh_houseinfo import SHHouseInfoFinder
 from oinkoink_ai.geo.client import GeoClient, can_locate
 from oinkoink_ai.schema.codes import (
     Agency,
@@ -90,6 +95,7 @@ from oinkoink_ai.schema.codes import (
 )
 from oinkoink_ai.store.complex_store import list_current_notice_versions
 from oinkoink_ai.store.db import open_connection
+from oinkoink_ai.store.floor_plan_store import find_floor_plan_target
 from oinkoink_ai.store.jobs import (
     BatchJob,
     finish_batch_job,
@@ -107,6 +113,7 @@ from oinkoink_ai.worker.complexes import (
     refresh_nearby,
     update_house_complexes,
     update_notice_complexes,
+    update_sh_complexes,
 )
 from oinkoink_ai.worker.convert_pdf import (
     backfill_converted_pdfs,
@@ -254,6 +261,7 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
             today=datetime.now(KST).date(),
             geo=geo,
             floor_plans=_build_floor_plan_update(settings, connect, store, floor_plan_client),
+            sh_finder=SHHouseInfoFinder(floor_plan_client, settings.sh_base_url),
         )
 
 
@@ -360,6 +368,44 @@ def run_fill_complexes(settings: Settings, start: date, end: date, connect: Conn
             update_notice_complexes(lambda: connect(settings), geo, version_id, detail.complexes)
             filled += 1 if detail.complexes else 0
     logger.info("fill-complexes: 단지가 있는 공고 %d건", filled)
+    return 0
+
+
+def run_fill_agency_complexes(
+    settings: Settings, connect: Connect, agency: Agency, ids: Sequence[str]
+) -> int:
+    """저장한 GH·SH 공고의 단지 위치를 채운다(507). `ids`가 없으면 그 기관의 현재 공고 버전 전부."""
+    if not can_locate(settings):
+        logger.error("JUSO_API_KEY·VWORLD_API_KEY가 비어 단지 위치를 찾지 않는다")
+        return 1
+    if ids:
+        targets = list(ids)
+    else:
+        with connect(settings) as conn:
+            targets = list(list_current_notice_versions(conn, agency).values())
+    total: Counter[str] = Counter()
+    open_db = partial(connect, settings)
+    with ExitStack() as stack:
+        geo = stack.enter_context(GeoClient(settings))
+        if agency is Agency.GH:
+            gh_client = stack.enter_context(GHNoticeClient(settings))
+        else:
+            client = stack.enter_context(FloorPlanClient(settings))
+            finder = SHHouseInfoFinder(client, settings.sh_base_url)
+        for notice_version_id in targets:
+            if agency is Agency.SH:
+                total.update(update_sh_complexes(open_db, geo, finder, notice_version_id))
+                continue
+            with open_db() as conn:
+                target = find_floor_plan_target(conn, notice_version_id)
+            if target is None or not target.source_url:
+                total["missing"] += 1
+                continue
+            params = dict(parse_qsl(urlsplit(target.source_url).query))
+            complexes = parse_gh_complexes(gh_client.fetch_notice_detail(params))
+            total.update(update_notice_complexes(open_db, geo, notice_version_id, complexes))
+            total["buildings"] += len(complexes)
+    logger.info("fill-complexes %s: 공고 버전 %d개, %s", agency, len(targets), dict(total))
     return 0
 
 
@@ -661,9 +707,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="평면도가 있는 버전도 다시 찾아 단지 이름·주택형을 고친다(628)",
     )
-    fill = commands.add_parser("fill-complexes", help="저장한 LH 공고의 단지 위치 채우기(505)")
-    fill.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
-    fill.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
+    fill = commands.add_parser(
+        "fill-complexes", help="저장한 공고의 단지 위치 채우기(LH 505, GH·SH 507)"
+    )
+    fill.add_argument("--agency", default="LH", choices=["LH", "GH", "SH"], help="기관(기본 LH)")
+    fill.add_argument("--from", dest="start", type=date.fromisoformat, help="LH만: 목록 시작일")
+    fill.add_argument("--to", dest="end", type=date.fromisoformat, help="LH만: 목록 끝일")
+    fill.add_argument("--ids", default="", help="GH·SH만: 이 공고 버전 id(쉼표)만")
     houses = commands.add_parser(
         "fill-house-complexes", help="기관 단지가 없는 공고에 주택목록 건물 위치 채우기(506)"
     )
@@ -711,6 +761,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             refresh=args.refresh,
         )
     if args.command == "fill-complexes":
+        if args.agency != "LH":
+            ids = [i.strip() for i in args.ids.split(",") if i.strip()]
+            return run_fill_agency_complexes(settings, open_connection, Agency(args.agency), ids)
+        if args.start is None or args.end is None:
+            parser.error("LH fill-complexes는 --from·--to가 필요하다")
         return run_fill_complexes(settings, args.start, args.end, open_connection)
     if args.command == "fill-house-complexes":
         return run_fill_house_complexes(

@@ -6,6 +6,7 @@ from collections import Counter
 from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import psycopg
@@ -27,6 +28,7 @@ from oinkoink_ai.worker.__main__ import (
     list_missing_settings,
     load_manifest,
     run_collect,
+    run_fill_agency_complexes,
     run_refresh_nearby,
     run_relocate_evidence,
     serve,
@@ -265,6 +267,57 @@ def test_refresh_nearby_exits_1_when_some_rows_failed(monkeypatch, counts, code)
 
     assert run_refresh_nearby(settings, lambda _: nullcontext()) == code
     assert seen == {"has_nearby": True}
+
+
+def test_fill_complexes_gh_reads_districts_from_detail(monkeypatch) -> None:
+    """GH는 저장한 공고의 상세 화면을 다시 받아 지구를 단지로 저장한다(507)."""
+    module = "oinkoink_ai.worker.__main__"
+    seen: dict[str, Any] = {}
+
+    class FakeGHClient:
+        def __init__(self, settings):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return None
+
+        def fetch_notice_detail(self, params):
+            seen["params"] = params
+            return (
+                "<table><tr><th>지구명</th><td>판교2밸리</td></tr>"
+                "<tr><th>소재지</th><td>경기도 성남시 수정구 금토동 713 판교이노베이션랩</td></tr>"
+                "</table>"
+            )
+
+    def fake_update(connect, geo, version_id, complexes):
+        seen["saved"] = (version_id, [(c.name, c.address) for c in complexes])
+        return Counter({"located": len(complexes)})
+
+    monkeypatch.setattr(f"{module}.GHNoticeClient", FakeGHClient)
+    monkeypatch.setattr(f"{module}.GeoClient", lambda settings: nullcontext(object()))
+    monkeypatch.setattr(
+        f"{module}.find_floor_plan_target",
+        lambda conn, version_id: MagicMock(
+            source_url="https://apply.gh.or.kr/x.do?previewYn=N&pbancNo=839&pbancKndCd=01"
+        ),
+    )
+    monkeypatch.setattr(f"{module}.update_notice_complexes", fake_update)
+    settings = _settings(juso_api_key="j", vworld_api_key="v")
+
+    code = run_fill_agency_complexes(
+        settings, lambda _: nullcontext(object()), Agency.GH, ["NV-GH-839-1"]
+    )
+
+    assert code == 0
+    assert seen["params"] == {"previewYn": "N", "pbancNo": "839", "pbancKndCd": "01"}
+    assert seen["saved"] == ("NV-GH-839-1", [("판교2밸리", "경기도 성남시 수정구 금토동 713")])
+
+
+def test_fill_complexes_needs_geo_keys() -> None:
+    assert run_fill_agency_complexes(_settings(), lambda _: nullcontext(), Agency.SH, []) == 1
 
 
 @pytest.mark.parametrize("apply", [False, True])

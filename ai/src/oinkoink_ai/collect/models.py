@@ -105,7 +105,7 @@ class CollectedNotice:
     collect_status: CollectStatus
     files: list[CollectedFile]
     listing: Mapping[str, Any] = field(default_factory=dict)
-    complexes: list[ComplexInfo] = field(default_factory=list)  # 기관 상세의 단지 목록(LH만)
+    complexes: list[ComplexInfo] = field(default_factory=list)  # 기관 상세의 단지 목록(LH·GH)
 
 
 @dataclass(frozen=True)

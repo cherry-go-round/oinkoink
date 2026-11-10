@@ -41,6 +41,14 @@ class SHHouseInfoFinder:
         return [replace(ref, complex_name=unit.name) for ref in refs]
 
     def find_complex_code(self, unit: RecruitComplex) -> str | None:
+        found = self.find_complex(unit)
+        return None if found is None else str(found["biznsCd"])
+
+    def find_complex(self, unit: RecruitComplex) -> dict[str, Any] | None:
+        """모집단위에 맞는 SH주택정보 단지 행(`biznsCd`·`nm`·`etc1`·`addr`) 하나. 없으면 None.
+
+        단지 주소(`addr`)는 단지 위치(507)에 쓴다.
+        """
         keyword = clean_complex_name(unit.name, drop_words=(unit.sigungu or "",))
         if len(keyword) < 2:
             return None
@@ -59,7 +67,7 @@ class SHHouseInfoFinder:
             ]
         if len(candidates) != 1:
             return None
-        return str(candidates[0]["biznsCd"])
+        return candidates[0]
 
     def fetch_complex_floor_plans(self, complex_code: str) -> list[FloorPlanRef]:
         types = self._fetch_rows(SUPPLY_TYPE_PATH, {"biznsCd": complex_code})

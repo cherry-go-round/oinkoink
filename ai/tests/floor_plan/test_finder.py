@@ -15,6 +15,7 @@ from oinkoink_ai.floor_plan import (
     NoticeComplex,
     RecruitComplex,
 )
+from oinkoink_ai.floor_plan.sh_houseinfo import SHHouseInfoFinder
 from oinkoink_ai.schema.codes import Agency
 
 LH = "https://lh.example"
@@ -73,7 +74,12 @@ class FakeSites:
             return httpx2.Response(200, json={"imgList": images})
         if parts.path == "/houseinfo/main/selectSearchList.do":
             rows = [
-                {"biznsCd": "30168", "nm": "강동리엔파크 14단지", "etc1": "강동구"},
+                {
+                    "biznsCd": "30168",
+                    "nm": "강동리엔파크 14단지",
+                    "etc1": "강동구",
+                    "addr": "서울특별시 강동구 고덕로98길 160 ",
+                },
                 {"biznsCd": "999", "nm": "강동리엔파크 14단지", "etc1": "송파구"},
             ]
             return httpx2.Response(200, json={"result5": rows if form["keyword"] else []})
@@ -211,6 +217,21 @@ def test_sh_matches_by_gu_and_uses_houseinfo_path(settings: Settings) -> None:
         (FloorPlanSource.SH_HOUSEINFO, "29S", f"{SH}/houseinfo/upload/lease/29S.jpg"),
     ]
     assert {r.complex_name for r in search.refs} == {"강동리엔파크 14단지"}
+
+
+def test_sh_find_complex_returns_row_with_address(settings: Settings) -> None:
+    client = FloorPlanClient(
+        settings,
+        http_client=httpx2.Client(transport=httpx2.MockTransport(FakeSites())),
+        sleep=lambda _: None,
+    )
+    finder = SHHouseInfoFinder(client, SH)
+
+    row = finder.find_complex(RecruitComplex("강동리엔파크 14단지", "강동구"))
+
+    assert row is not None and row["addr"].strip() == "서울특별시 강동구 고덕로98길 160"
+    assert finder.find_complex(RecruitComplex("강동리엔파크 14단지", "송파구"))["biznsCd"] == "999"
+    assert finder.find_complex(RecruitComplex("강동리엔파크 14단지", "중구")) is None
 
 
 def test_robots_block_is_counted_not_raised(settings: Settings) -> None:

@@ -1,12 +1,12 @@
 # geo
 
-공고 단지의 위치와 주변 생활시설을 구한다(S15P31A303-505). 단지 목록은 LH 공고 상세 `dsSbd`에서 온다(`collect/` 504). 기관 단지가 없는 매입임대는 주택목록 주택(285)의 건물을 단지로 쓴다(506, `worker/complexes.py`의 `update_house_complexes`, 명령 `fill-house-complexes`). 저장은 `store/complex_store.py`, 배치 연결은 `worker/complexes.py`다.
+공고 단지의 위치와 주변 생활시설을 구한다(S15P31A303-505). 단지 목록은 LH 공고 상세 `dsSbd`에서 온다(`collect/` 504). GH는 공고 상세의 지구 묶음(507), SH는 SH주택정보 단지 검색의 주소(507, `update_sh_complexes`, 명령 `fill-complexes --agency SH`)를 단지로 쓴다. 기관 단지가 없는 매입임대는 주택목록 주택(285)의 건물을 단지로 쓴다(506, `worker/complexes.py`의 `update_house_complexes`, 명령 `fill-house-complexes`). 저장은 `store/complex_store.py`, 배치 연결은 `worker/complexes.py`다.
 
 | 파일 | 내용 |
 | --- | --- |
 | `client.py` | `GeoClient`: 도로명주소 검색(행정안전부)·VWorld 지오코더·카카오 로컬 카테고리 검색 호출. 재시도(429·5xx·타임아웃)·요청 간격·키 가림. `can_locate(settings)`는 도로명주소·VWorld 키가 모두 있는지 |
 | `locate.py` | `locate_complex`: 단지 하나 → 표준 주소·좌표·주변 시설. 외부 API 오류는 `FAILED`로 바꾸고 올리지 않는다 |
-| `houses.py` | 매입임대 주택목록 주택 → 지도용 건물(506). `split_building_address`는 주소를 「도로명+건물번호」와 나머지(통·반·건물 이름·괄호)로 나누고, `build_house_complexes`는 같은 건물의 주택을 한 곳으로 묶는다 |
+| `houses.py` | 매입임대 주택목록 주택 → 지도용 건물(506). `split_building_address`는 주소를 「도로명+건물번호」 또는 「동·리·가+번지」(507)와 나머지(통·반·건물 이름·괄호)로 나누고, `build_house_complexes`는 같은 건물의 주택을 한 곳으로 묶는다 |
 
 ## 순서
 

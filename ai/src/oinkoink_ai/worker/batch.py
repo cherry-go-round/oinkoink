@@ -30,9 +30,10 @@ worker `serve`가 대기 배치를 가져오면 `run_batch`를 부른다. 기관
   든다. 실제 크레딧은 회차가 끝나야 알 수 있어, 모을 때는 공고마다 예상 크레딧
   (`notice_credit_estimate`)으로 기관 몫을 센다. 수집시도는 처리 뒤에 남긴다. 회차 중 크레딧이
   떨어지면 남은 목록을 GMS로 처리하며, 이때는 실제 크레딧으로 배치 상한을 본다.
-- 저장한 공고에 기관 단지 목록(LH)이 있으면 위치·주변 시설을 찾아 따로 저장한다(505). 기관 단지가
-  없고 위치 클라이언트가 있으면 주택목록 주택의 건물을 단지로 찾는다(506, 매입임대). 이 단계의
-  오류는 공고 처리 결과를 바꾸지 않고 `complex_failed`로만 센다.
+- 저장한 공고에 기관 단지 목록(LH, GH 507)이 있으면 위치·주변 시설을 찾아 따로 저장한다(505).
+  기관 단지가 없고 위치 클라이언트가 있으면 SH는 SH주택정보 단지(507)를, 그래도 없으면 주택목록
+  주택의 건물(506, 매입임대)을 단지로 찾는다. 이 단계의 오류는 공고 처리 결과를 바꾸지 않고
+  `complex_failed`로만 센다.
 """
 
 from __future__ import annotations
@@ -64,6 +65,7 @@ from oinkoink_ai.collect.ordering import order_candidates
 from oinkoink_ai.collect.products import classify_product
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract.change_summary import build_change_summary, create_failed_change_summary
+from oinkoink_ai.floor_plan.sh_houseinfo import SHHouseInfoFinder
 from oinkoink_ai.geo.client import GeoClient
 from oinkoink_ai.schema.codes import (
     Agency,
@@ -94,7 +96,11 @@ from oinkoink_ai.store.notice_store import (
     save_notice_revision,
 )
 from oinkoink_ai.store.rows import KST
-from oinkoink_ai.worker.complexes import update_house_complexes, update_notice_complexes
+from oinkoink_ai.worker.complexes import (
+    update_house_complexes,
+    update_notice_complexes,
+    update_sh_complexes,
+)
 from oinkoink_ai.worker.llm_batch import BatchFill, CreditExhaustedError
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
@@ -158,11 +164,13 @@ def run_batch(
     today: date,
     geo: GeoClient | None = None,
     floor_plans: FloorPlanUpdate | None = None,
+    sh_finder: SHHouseInfoFinder | None = None,
 ) -> dict[str, object]:
     """배치 하나를 끝까지 돌고 `batch_job`을 DONE·FAILED로 끝낸다. 요약을 돌려준다.
 
     `geo`가 없으면 단지는 위치 없이(SKIPPED) 저장한다. `floor_plans`가 있으면 저장한 공고마다
-    평면도를 찾아 문서 행을 더한다(623).
+    평면도를 찾아 문서 행을 더한다(623). `sh_finder`가 있으면 SH 공고의 단지를 SH주택정보에서
+    찾는다(507).
     """
     counts: Counter[str] = Counter()
     credits = 0  # 직접 호출이면 모을 때 미리 센 예상 크레딧
@@ -240,7 +248,7 @@ def run_batch(
             credits += spent
             if saved_id is not None:
                 version_ids[notice.source_notice_id] = saved_id
-                _save_complexes(notice, saved_id, connect, geo, counts)
+                _save_complexes(notice, saved_id, connect, geo, sh_finder, counts)
                 _save_floor_plans(saved_id, floor_plans, counts)
         attempts = [*recheck_attempts, *result.attempts]
         if queue is not None:
@@ -251,7 +259,14 @@ def run_batch(
             break
     if queue is not None:
         credits, queue_error = _process_queue(
-            queue, connect, deps, counts, geo, floor_plans, credit_limit=limits.credit_limit
+            queue,
+            connect,
+            deps,
+            counts,
+            geo,
+            floor_plans,
+            sh_finder,
+            credit_limit=limits.credit_limit,
         )
         error = error or queue_error
         for attempts, version_ids in held_attempts:
@@ -298,6 +313,7 @@ def _process_queue(
     counts: Counter[str],
     geo: GeoClient | None,
     floor_plans: FloorPlanUpdate | None,
+    sh_finder: SHHouseInfoFinder | None,
     *,
     credit_limit: int,
 ) -> tuple[int, str | None]:
@@ -345,7 +361,7 @@ def _process_queue(
             queued.version_ids[work.same_post[0].original_source_notice_id] = saved_id
         else:
             queued.version_ids[work.notice.source_notice_id] = saved_id
-            _save_complexes(work.notice, saved_id, connect, geo, counts)
+            _save_complexes(work.notice, saved_id, connect, geo, sh_finder, counts)
             _save_floor_plans(saved_id, floor_plans, counts)
     return credits, None
 
@@ -355,14 +371,19 @@ def _save_complexes(
     notice_version_id: str,
     connect: OpenConnection,
     geo: GeoClient | None,
+    sh_finder: SHHouseInfoFinder | None,
     counts: Counter[str],
 ) -> None:
     try:
         if notice.complexes:
             found = update_notice_complexes(connect, geo, notice_version_id, notice.complexes)
             found["buildings"] = len(notice.complexes)
-        elif geo is not None:  # 주택목록 건물(506)은 위치를 찾을 때만 넣는다
-            found = update_house_complexes(connect, geo, notice_version_id)
+        elif geo is not None:  # SH 단지(507)·주택목록 건물(506)은 위치를 찾을 때만 넣는다
+            found = Counter[str]()
+            if sh_finder is not None and notice.agency is Agency.SH:
+                found = update_sh_complexes(connect, geo, sh_finder, notice_version_id)
+            if not found["buildings"] and not found["existing"]:
+                found = update_house_complexes(connect, geo, notice_version_id)
         else:
             return
     except Exception as error:  # 단지 위치는 부가 정보라 공고 처리 결과를 바꾸지 않는다
