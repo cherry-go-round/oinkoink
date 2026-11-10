@@ -128,12 +128,27 @@ def test_parse_gh_floor_plans_names_complex_by_tab_group() -> None:
     ]
 
 
+def test_parse_gh_floor_plans_leaves_single_complex_unnamed() -> None:
+    # 845: 지구가 하나면 지구명이 모집단위 이름과 달라도 보이게 비운다
+    html = (
+        '<div id="tab1"><table><tr><th scope="row">지구명</th>'
+        "<td>재건축 매입임대(의정부 송산) 49형</td></tr></table>"
+        '<button type="button" data-show="img6tab1">평면도(참고 이미지 49A)</button>'
+        '<div id="img6tab1"><img src="https://cdn.gh.example/a.do?atchFileSn=1"></div></div>'
+    )
+
+    refs = parse_gh_floor_plans(html)
+
+    assert [(r.complex_name, r.house_type) for r in refs] == [(None, "49A")]
+
+
 @pytest.mark.parametrize(
     ("label", "expected"),
     [
         ("평면도(참고 이미지 49A)", "49A"),
         ("평면도[16A 대학/청년]", "16A"),
         ("평면도[26B2 청년(장애인)]", "26B2"),
+        ("평면도[26A2, B, 청년]", "26A2"),
         ("세대평면도[16A1 기숙사]", "16A1"),
         ("17타입 평면도", "17"),
         ("36ABC평면도", "36ABC"),
