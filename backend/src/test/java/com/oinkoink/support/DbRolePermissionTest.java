@@ -109,6 +109,10 @@ class DbRolePermissionTest {
             "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
         expected.put("notification_preference", Map.of(
             "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("push_delivery", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("push_delivery_event", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
         // 약관 동의 내역(S15P31A303-167): backend만 CRUD, AI 계정은 없음
         expected.put("member_term_agreement", Map.of(
             "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));

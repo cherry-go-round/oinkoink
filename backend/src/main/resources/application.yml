@@ -53,6 +53,11 @@ springdoc:
     disable-swagger-default-url: true
 
 oinkoink:
+  push:
+    # Expo enhanced security 사용 시 서버 환경 파일에만 설정한다.
+    expo-access-token: ${EXPO_ACCESS_TOKEN:}
+    enabled: ${PUSH_DELIVERY_ENABLED:true}
+    poll-delay: 10s
   judgment:
     # Python 판정 API 주소(S15P31A303-274). 배포 환경은 JUDGMENT_API_BASE_URL로 넘긴다
     base-url: ${JUDGMENT_API_BASE_URL:http://localhost:8000}

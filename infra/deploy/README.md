@@ -388,3 +388,7 @@ cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특�
 
 - DB는 배포와 분리해 `infra/db`에서 사람이 직접 띄운다(S15P31A303-277, `infra/db/README.md`). 자동 배포는 DB를 건드리지 않는다.
 - AI 컨테이너는 `ai-compose.yaml`로 따로 배포한다(S15P31A303-177). ai-worker의 진입점 확인 장치는 -229가 안정되면 진입점 한 줄로 줄인다.
+
+## Expo 푸시 발송 설정 (-600)
+
+백엔드 발송 작업은 기본 활성화되며 `PUSH_DELIVERY_ENABLED=false`로 중지할 수 있다. Expo 프로젝트에서 enhanced push security를 켠 경우 서버의 `/opt/oinkoink/env/backend.env`에 `EXPO_ACCESS_TOKEN`을 설정하고 컨테이너를 재생성한다. 토큰 값은 저장소나 로그에 넣지 않는다. Expo의 Android FCM·iOS APNs 자격 증명과 실기기 설정은 Expo 프로젝트에서 별도로 준비한다. ticket 접수와 receipt 성공은 기기 표시 성공이 아니다.
