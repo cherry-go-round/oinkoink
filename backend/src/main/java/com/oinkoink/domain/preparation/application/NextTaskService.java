@@ -1,11 +1,8 @@
 package com.oinkoink.domain.preparation.application;
 
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -30,7 +27,6 @@ import com.oinkoink.domain.notice.application.NoticeActionQueryRepository.Notice
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
-import com.oinkoink.domain.preparation.application.dto.response.CustomTask;
 import com.oinkoink.domain.preparation.application.dto.response.NextTaskResponse;
 import com.oinkoink.domain.preparation.application.dto.response.NextTaskResponse.Due;
 import com.oinkoink.domain.preparation.application.dto.response.NextTaskResponse.Task;
@@ -44,7 +40,7 @@ import com.oinkoink.domain.preparation.domain.NextTaskRule.Situation;
 
 /**
  * 신청 기록 하나의 다음 할 일(B17, -243). 신청 기록·제출 기록·공고 현재 버전의 일정과 공고 행동을 읽어 {@link NextTaskRule}에
- * 넘기고, 이 기록에 연결한 직접 추가 할 일(-379)을 합친다. 읽기만 하며 상태를 바꾸지 않는다.
+ * 넘긴다. 읽기만 하며 상태를 바꾸지 않는다.
  *
  * <p>전체 일정은 따로 내리지 않는다. 07-6은 공고 일정 A16을 그대로 쓴다.
  */
@@ -57,17 +53,14 @@ public class NextTaskService {
     private final DocumentSubmissionQueryRepository submissions;
     private final NoticeQueryRepository notices;
     private final NoticeActionQueryRepository noticeActions;
-    private final CustomTaskService customTasks;
     private final Clock clock;
 
     public NextTaskService(ApplicationRecordQueryRepository applications, DocumentSubmissionQueryRepository submissions,
-        NoticeQueryRepository notices, NoticeActionQueryRepository noticeActions, CustomTaskService customTasks,
-        Clock clock) {
+        NoticeQueryRepository notices, NoticeActionQueryRepository noticeActions, Clock clock) {
         this.applications = applications;
         this.submissions = submissions;
         this.notices = notices;
         this.noticeActions = noticeActions;
-        this.customTasks = customTasks;
         this.clock = clock;
     }
 
@@ -105,7 +98,7 @@ public class NextTaskService {
             due == null ? null : new Due(due.event(), due.point(), due.sourceLabel(), due.dateStatus(), due.date(),
                 due.time()),
             next.trackNeeded(),
-            arrangeTasks(next.tasks(), findCustomTasks(memberId, card.id())));
+            arrangeTasks(next.tasks()));
     }
 
     /**
@@ -134,27 +127,11 @@ public class NextTaskService {
         return new NoticeMaterial(flow, schedule, tasks);
     }
 
-    /** 이 기록에 연결한 직접 추가 할 일. 연결하지 않은 할 일은 달력(-254)에서 본다. */
-    private List<CustomTask> findCustomTasks(long memberId, long applicationId) {
-        String id = Long.toString(applicationId);
-        return customTasks.findTasks(memberId, null, null).stream()
-            .filter(task -> id.equals(task.applicationId()))
-            .toList();
-    }
-
-    /** 지금 할 공고 행동 → 미완료 직접 할 일 → 그 밖의 공고 행동 → 완료한 직접 할 일. FE는 첫 항목을 「바로 다음 할 일」로 쓴다. */
-    private static List<Task> arrangeTasks(List<PlannedTask> noticeTasks, List<CustomTask> custom) {
-        Comparator<CustomTask> byDue = Comparator
-            .comparing(CustomTask::dueDate, Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()))
-            .thenComparing(CustomTask::dueTime, Comparator.nullsLast(Comparator.<LocalTime>naturalOrder()))
-            .thenComparing(task -> Long.parseLong(task.taskId()));
-        List<CustomTask> sorted = custom.stream().sorted(byDue).toList();
-
+    /** 지금 할 공고 행동 → 그 밖의 공고 행동. FE는 첫 항목을 「바로 다음 할 일」로 쓴다. */
+    private static List<Task> arrangeTasks(List<PlannedTask> noticeTasks) {
         List<Task> tasks = new ArrayList<>();
         noticeTasks.stream().filter(PlannedTask::current).map(NextTaskService::toTask).forEach(tasks::add);
-        sorted.stream().filter(task -> !task.completed()).map(NextTaskService::toTask).forEach(tasks::add);
         noticeTasks.stream().filter(task -> !task.current()).map(NextTaskService::toTask).forEach(tasks::add);
-        sorted.stream().filter(CustomTask::completed).map(NextTaskService::toTask).forEach(tasks::add);
         return List.copyOf(tasks);
     }
 
@@ -171,26 +148,7 @@ public class NextTaskService {
             task.verified(),
             stage == null ? null : stage.name(),
             task.current(),
-            task.completed(),
-            null,
-            null);
-    }
-
-    private static Task toTask(CustomTask task) {
-        LocalDate date = task.dueDate();
-        return new Task(
-            "CUSTOM:" + task.taskId(),
-            "CUSTOM",
-            null,
-            task.title(),
-            null,
-            date == null ? null : new TaskDue("FIXED", null, date, task.dueTime()),
-            true,
-            null,
-            false,
-            task.completed(),
-            task.taskId(),
-            task.memo());
+            task.completed());
     }
 
     private static NoticeTask toNoticeTask(NoticeAction action, Map<String, ScheduleEntry> scheduleById) {

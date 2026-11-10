@@ -196,6 +196,13 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - B17 `due`는 B2 `nextSchedule`과 같은 후보 규칙에 제출 기록을 더 본다. 그래서 「제출했어요」 뒤와 당첨 먼저 공고의 당첨 뒤에는 B2와 다를 수 있다(B17 「`due` 규칙」). B2를 맞출지는 -252 담당과 정한다
 - 화면 문장은 FE가 만든다. B17은 안내 코드 `guide`와 값만 내린다
 
+### 11/10 직접 추가 할 일 삭제 (-635)
+
+- 팀 결정으로 직접 추가 할 일 기능을 폐기했다. 대신할 기능은 없다
+- 「직접 추가 할 일 API (-379)」의 `/api/me/custom-tasks` 경로 6개와 오류 코드 `CUSTOM_TASK_NOT_FOUND`를 지웠다
+- B17 `tasks[]`에 `source: CUSTOM` 항목이 더는 오지 않고 `taskId`·`memo` 필드가 빠졌다. 정렬은 지금 할 공고 행동 → 그 밖의 공고 행동이다
+- 일정 달력(-254) `events[]`에 `source: CUSTOM` 일정이 더는 오지 않고 `taskId` 필드가 빠졌다
+
 ### 11/08 지난 일정의 상태 확인 건 (-313)
 
 - B18(상태 확인 건 목록)·B19(확인 건 숨김)를 더했다. 07-5 팝업과 홈 알림(종)의 「확인할 것」 목록용이다. 경로는 `GET /api/me/housing-applications/status-confirmations`·`PUT /api/me/housing-applications/{applicationId}/status-confirmations/hidden`
@@ -609,7 +616,7 @@ A5/A8 = 공고 데이터
 | 상세의 공고 정보 | `A14` | 진입. `noticeId`가 `null`이면 부르지 않고 B3 `manualNotice`를 쓴다 |
 | 공고 상세의 기록 버튼 | `B2`(`noticeId`) | 공고 상세 진입·화면 복귀 |
 | 목록·상세의 중복신청 안내 줄 | `B15` | 목록·상세와 같은 때. 실패해도 줄만 숨긴다 |
-| 상세의 다음 할 일 | `B17` | 진입·`B4`·`B5`·`B6`·`B12`·`B13` 성공 후, 직접 추가 할 일을 저장·완료·삭제한 뒤. 실패하면 할 일 칸에만 「다시 시도」 |
+| 상세의 다음 할 일 | `B17` | 진입·`B4`·`B5`·`B6`·`B12`·`B13` 성공 후. 실패하면 할 일 칸에만 「다시 시도」 |
 | 상세의 전체 일정 | `A16`(`noticeId`, `trackId`) | 진입·`B12` 성공 후. `noticeId`가 `null`이거나 공고가 취소면 부르지 않는다(A16 「07-6 전체 일정」) |
 | 목록·상세의 서류 준비 n/m | `B22` | 목록은 서류 단계 카드(`DOCUMENT_TARGET`)만, 상세는 진입. `B4`·`B12`·`B16` 성공 후. 실패하면 n/m 자리만 숨긴다 |
 
@@ -5747,7 +5754,7 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 
 ### 역할
 
-신청 상세(07-6)의 「현재 상태 → 바로 다음 할 일 → 기한」과 「펼쳐 보기」 목록(PRE-01·04·06, BE -243). 신청 기록의 상태·제출 기록과 공고 현재 버전의 일정·공고 행동(추출 `notice_action`)으로 상태 안내 코드와 기한을 정하고, 이 기록에 연결한 직접 추가 할 일(-379)을 합친다. 저장하지 않고 조회할 때마다 계산하므로 B4·B5·B6 뒤에 다시 부르면 새 상태 기준이 나온다. 로그인 필요.
+신청 상세(07-6)의 「현재 상태 → 바로 다음 할 일 → 기한」과 「펼쳐 보기」 목록(PRE-01·04·06, BE -243). 신청 기록의 상태·제출 기록과 공고 현재 버전의 일정·공고 행동(추출 `notice_action`)으로 상태 안내 코드와 기한을 정하고, 직접 추가 할 일(-379)은 -635에서 지웠다. 저장하지 않고 조회할 때마다 계산하므로 B4·B5·B6 뒤에 다시 부르면 새 상태 기준이 나온다. 로그인 필요.
 
 전체 일정은 A16을 쓴다(A16 「07-6 전체 일정」). 서류 카드 값(n/m·단계 근거·마감)은 B22가 내리고, 이 API는 `documentStage`로 카드 자리만 알린다.
 
@@ -5774,23 +5781,7 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
       "verified": true,
       "documentStage": "REVIEW",
       "current": true,
-      "completed": false,
-      "taskId": null,
-      "memo": null
-    },
-    {
-      "taskKey": "CUSTOM:12",
-      "source": "CUSTOM",
-      "actionKind": null,
-      "title": "주민센터 들르기",
-      "methodText": null,
-      "due": { "dateStatus": "FIXED", "point": null, "date": "2026-10-23", "time": null },
-      "verified": true,
-      "documentStage": null,
-      "current": false,
-      "completed": false,
-      "taskId": "12",
-      "memo": "등본 2부"
+      "completed": false
     },
     {
       "taskKey": "NOTICE:NA-M08-house-select",
@@ -5802,9 +5793,7 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
       "verified": false,
       "documentStage": null,
       "current": false,
-      "completed": null,
-      "taskId": null,
-      "memo": null
+      "completed": null
     }
   ]
 }
@@ -5813,24 +5802,23 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 | 필드 | 설명 |
 | --- | --- |
 | `asOf` | 계산 기준 시각(KST). FE가 D-n을 만든다 |
-| `noticeLinked` | 공고에 연결한 기록인지. `false`(직접 입력)면 공고 일정·행동 없이 직접 추가 할 일만 온다 |
+| `noticeLinked` | 공고에 연결한 기록인지. `false`(직접 입력)면 공고 일정·행동이 없어 `tasks`가 빈 목록이다 |
 | `status` | 기록한 진행 상태(B3와 같음). 종료 기록이면 종료 직전 상태 |
 | `statusFlow` | B3와 같음. 직접 입력이거나 공급 틀을 모르면 `null` |
 | `guide` | 상태 안내 코드. 아래 「상태별 안내」 |
 | `due` | 안내의 기한. 모양은 B2 `nextSchedule`과 같다. 고를 일정이 없으면 `null` |
 | `trackNeeded` | 신청 구분을 고르면 일정·할 일이 더 보이는지. `true`면 FE가 미선택 안내를 띄우고 B12로 신청 구분을 받는다 |
 | `tasks[]` | 할 일 목록. 첫 항목이 「바로 다음 할 일」, 나머지가 「펼쳐 보기」 |
-| `tasks[].taskKey` | 목록 안에서 유일한 키. `NOTICE:{공고 행동 id}`·`CUSTOM:{taskId}` |
-| `tasks[].source` | `NOTICE` 공고 안내·`CUSTOM` 직접 추가. FE는 색과 함께 「공고 안내」·「직접 추가」 문구를 붙인다(-254와 같은 값) |
-| `tasks[].actionKind` | 공고 행동 종류 `DOC_SUBMIT`·`HOUSE_SELECT`·`CONTRACT_NOTICE`·`HOUSE_SEARCH`·`RIGHTS_ANALYSIS_REQUEST`·`OTHER`. 직접 추가는 `null` |
-| `tasks[].title` | 공고 원문의 절차 이름 또는 회원이 쓴 제목 |
+| `tasks[].taskKey` | 목록 안에서 유일한 키. `NOTICE:{공고 행동 id}` |
+| `tasks[].source` | `NOTICE` 공고 안내. 직접 추가 `CUSTOM`은 -635에서 지웠다(-254와 같은 값) |
+| `tasks[].actionKind` | 공고 행동 종류 `DOC_SUBMIT`·`HOUSE_SELECT`·`CONTRACT_NOTICE`·`HOUSE_SEARCH`·`RIGHTS_ANALYSIS_REQUEST`·`OTHER` |
+| `tasks[].title` | 공고 원문의 절차 이름 |
 | `tasks[].methodText` | 공고가 안내한 방법 원문. 검증하지 못했거나 없으면 `null` |
 | `tasks[].due` | `{dateStatus, point, date, time}`. 기간이면 `point: END`와 끝 날짜. `TBD`·`INDIVIDUAL_NOTICE`는 날짜 `null`. 검증하지 못했거나 기한 일정이 없으면 `null` |
-| `tasks[].verified` | 추출 검증을 통과했는지. `false`면 FE는 기한·방법 자리에 「공고 원문에서 확인」과 「공고 원문 보기」(A14 `noticeFileId` → A9)를 붙인다. 직접 추가는 `true` |
+| `tasks[].verified` | 추출 검증을 통과했는지. `false`면 FE는 기한·방법 자리에 「공고 원문에서 확인」과 「공고 원문 보기」(A14 `noticeFileId` → A9)를 붙인다 |
 | `tasks[].documentStage` | 서류 카드를 붙일 서류 단계. `DOC_SUBMIT`만 `REVIEW`, 그 밖은 `null` |
 | `tasks[].current` | 지금 상태에서 할 공고 행동인지 |
-| `tasks[].completed` | `DOC_SUBMIT`은 B5 `REVIEW` 제출 기록이 있으면 `true`. 직접 추가는 자기 완료 값. 그 밖의 공고 행동은 완료를 저장하는 곳이 없어 `null` |
-| `tasks[].taskId`·`memo` | 직접 추가 할 일의 id·메모(-379). 공고 행동은 `null` |
+| `tasks[].completed` | `DOC_SUBMIT`은 B5 `REVIEW` 제출 기록이 있으면 `true`. 그 밖의 공고 행동은 완료를 저장하는 곳이 없어 `null` |
 
 ### 상태별 안내
 
@@ -5848,20 +5836,19 @@ B2·B3와 분리한 호출이다. 대조가 실패해도 목록·상세에 영�
 | `HOUSING_SELECTED` | 모두 | `SEARCH_HOUSE` | `HOUSE_SEARCH`·`RIGHTS_ANALYSIS_REQUEST`·`CONTRACT_NOTICE` |
 | `CONTRACTED` | 모두 | `CONTRACTED` | 없음 |
 | `UNKNOWN` | 모두 | `REGISTER_STATUS` | 없음 |
-| 종료 기록(`completed: true`) | — | `CLOSED` | 없음. 공고 행동·기한 없이 직접 추가 할 일만 |
+| 종료 기록(`completed: true`) | — | `CLOSED` | 없음. 공고 행동·기한 없이 빈 목록 |
 
 - 순번 도래나 물색·권리분석 체크로 신청 상태를 바꾸지 않는다. 이 API는 읽기만 한다
 - 「제출했어요」는 `REVIEW` 단계만 본다(PRE-06 매핑표: 서류제출 대상은 언제나 심사 단계). 상태별 현재 서류 단계 매핑은 -187이다
 
 ### `tasks[]` 규칙
 
-- 정렬: 지금 할 공고 행동(기재 순서) → 미완료 직접 추가 할 일(기한순, 같은 날은 시각순, 기한 없음은 뒤) → 그 밖의 공고 행동(기재 순서) → 완료한 직접 추가 할 일
+- 정렬: 지금 할 공고 행동(기재 순서) → 그 밖의 공고 행동(기재 순서)
 - 공고 행동의 추출 검증(결정 59): 근거 없음(`NO_EVIDENCE`)이면 목록에서 뺀다. 그 밖의 실패(`UNRESOLVED`)면 이름만 내리고 `due`·`methodText`는 `null`, `verified: false`다
 - 입주 대기 안내(`MOVE_IN_WAIT_NOTICE`)는 내리지 않는다. 대기자 모집을 이번에 다루지 않는다
 - `OTHER`는 어느 상태의 일인지 몰라 「지금 할 일」로 두지 않고 펼쳐 보기에만 둔다
 - 신청 구분: 기록한 `trackId`와 같거나 공고 공통인 행동만 넣는다. `trackId`가 없으면 공통 행동만 넣고, 그 공고에 신청 구분별 일정이나 행동이 있으면 `trackNeeded: true`다. 모집단위로 갈리는 일정은 A16이 모집 구분과 함께 모두 보인다(B9가 1차에서 모집단위를 받지 않는다)
-- 직접 추가 할 일은 이 기록에 연결한 것만 넣는다. 연결하지 않은 할 일은 07-2 달력(-254)에서 본다
-- 정정: 공고 현재 버전·공개 규칙 차수의 일정·행동만 읽는다. 기록한 상태·제출 기록·직접 추가 할 일은 정정 뒤에도 그대로다. 공고가 취소(`CANCELLED`)면 공고 행동과 `due`를 내리지 않고 `trackNeeded: false`다
+- 정정: 공고 현재 버전·공개 규칙 차수의 일정·행동만 읽는다. 기록한 상태·제출 기록은 정정 뒤에도 그대로다. 공고가 취소(`CANCELLED`)면 공고 행동과 `due`를 내리지 않고 `trackNeeded: false`다
 
 ### `due` 규칙
 
@@ -6902,27 +6889,9 @@ S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../pla
 
 ---
 
-## 직접 추가 할 일 API (-379)
+## 직접 추가 할 일 API (-379, 삭제)
 
-모든 경로는 인증 필요. 아래 경로에는 `/api`가 포함되어 있다.
-
-| 메서드·경로 | 응답 |
-| --- | --- |
-| POST `/api/me/custom-tasks` | 201 + 항목 |
-| GET `/api/me/custom-tasks?from=2026-11-01&to=2026-11-30` | 200 + 항목 배열 |
-| GET `/api/me/custom-tasks/{taskId}` | 200 + 항목 |
-| PUT `/api/me/custom-tasks/{taskId}` | 200 + 수정 항목 |
-| PUT `/api/me/custom-tasks/{taskId}/completion` | 200 + 수정 항목 |
-| DELETE `/api/me/custom-tasks/{taskId}` | 200 + `{"success":true}` |
-
-생성·수정 본문: `{"title":"서류 준비","dueDate":"2026-11-10","dueTime":null,"memo":null,"applicationId":null}`.
-제목은 trim 후 1~200자, 메모 최대 2000자. 날짜·시각·메모·신청 연결은 선택이다. 날짜 없이 시각만 허용하지 않으며 과거 날짜는 허용한다. 시각은 분 단위다. 수정은 입력값 전체 교체이며 완료 상태는 유지한다.
-완료 본문은 `{"completed":true}`이며 false로 해제한다. 같은 값 반복 저장을 허용한다.
-항목 응답은 입력값에 문자열 `taskId`, `source:"CUSTOM"`, `completed`를 더한다. 응답의 applicationId도 문자열이다. 성공 데이터는 공통 `data`에 담는다.
-목록은 ID 내림차순이다. from/to는 양 끝 포함이며 하나만 보내도 된다. 기한 없는 항목은 범위 조회에서 제외하고 범위 없는 목록에서 제공한다. 완료 항목도 반환한다.
-타인·없는 항목·CUSTOM이 아닌 항목은 404 CUSTOM_TASK_NOT_FOUND, 타인·없는 연결 신청은 404 APPLICATION_NOT_FOUND. 본인 종료 신청도 연결 가능하다. 입력 오류는 400이며 날짜 역전·기한 규칙 위반은 VALIDATION_FAILED다. JSON 형식 오류는 공통 오류 계약을 따른다.
-연결한 신청 삭제 시 함께 삭제되며, 공고 정정은 CUSTOM의 입력값을 바꾸지 않는다. 마지막 저장을 따르되 완료 요청과 일반 수정은 서로의 칼럼을 덮어쓰지 않는다.
-254·243은 공개 `CustomTaskService.findTasks(memberId, from, to)`를 사용한다. 공고 일정 조합·완료 항목 노출 정책은 각 소비 티켓이 담당한다.
+-635에서 지웠다. `/api/me/custom-tasks` 경로와 `CUSTOM_TASK_NOT_FOUND`는 더 없다.
 
 ## 내 신청 일정 달력 API (-254)
 
@@ -6931,13 +6900,13 @@ S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../pla
 월 조회는 첫날부터 마지막 날까지, 날짜 조회는 해당 날짜만 양 끝 포함한다.
 
 성공 응답의 `data`는 `{asOf,from,to,events}`다. `asOf`는 서버 기준 시각(KST)이며 FE는 이 날짜를 오늘로 쓴다(-324). 빈 결과는 `events:[]`다.
-일정은 `{eventId,date,time,source,event,title,noticeId,noticeTitle,applicationId,taskId,point,completed}`이며 선택 값은 null이다.
-`event`(A16과 같은 일정 코드)·`noticeTitle`(「[정정공고]」를 뗀 신청 기록의 공고 제목)·`applicationId`(일정을 낸 진행 중 신청 기록 id)는 NOTICE에만 있고 CUSTOM은 null이다(-324).
+일정은 `{eventId,date,time,source,event,title,noticeId,noticeTitle,applicationId,point,completed}`이며 선택 값은 null이다.
+`event`(A16과 같은 일정 코드)·`noticeTitle`(「[정정공고]」를 뗀 신청 기록의 공고 제목)·`applicationId`(일정을 낸 진행 중 신청 기록 id)는 NOTICE의 값이다(-324).
 NOTICE의 `eventId`는 `NOTICE:{noticeId}:{일정 항목 id}:{START·END·DAY}`이며 마지막 `:` 앞부분이 같은 두 점이 한 기간이다.
-예: `{"eventId":"NOTICE:N-1:SI-1:START","date":"2026-02-24","time":"10:00","source":"NOTICE","event":"APPLY","title":"신청기간","noticeId":"N-1","noticeTitle":"청년 전세임대","applicationId":"12","taskId":null,"point":"START","completed":false}`.
+예: `{"eventId":"NOTICE:N-1:SI-1:START","date":"2026-02-24","time":"10:00","source":"NOTICE","event":"APPLY","title":"신청기간","noticeId":"N-1","noticeTitle":"청년 전세임대","applicationId":"12","point":"START","completed":false}`.
 
 - NOTICE: 본인의 진행 중(`is_completed=false`) 신청 공고의 현재 버전·공개 규칙 차수만 읽는다. CANCELLED 공고와 미확정(TBD/INDIVIDUAL_NOTICE) 일정은 제외한다. 신청 구분별 일정은 본인의 구분과 일치할 때만 포함한다. 같은 공고·일정·지점은 한 번 표시한다.
 - 기간은 시작 START·종료 END만 표시한다. 같은 날짜·시각이면 단일 일정(point=null)이다. 중간 날짜에 임의 일정을 만들지 않고 원문에 없는 시각은 null로 둔다. title은 일정 원문 라벨이다.
 - 기간이 조회 범위와 겹치면 START·END를 범위 밖 날짜여도 둘 다 낸다(-324). 예: 2/24~12/31 신청기간은 `month=2026-11`에도 2/24 START·12/31 END로 온다. 범위와 겹치지 않는 기간과 범위 밖 단일 일정은 내지 않는다.
-- CUSTOM: 본인 소유이며 기한이 범위 안인 모든 할 일을 표시한다. 완료·미완료, 신청 미연결·종료 신청 연결도 유지한다. 공고 정정 시 수정하거나 삭제하지 않는다. 기한 없는 항목은 제외한다.
+- 직접 추가 할 일(CUSTOM)은 -635에서 지웠다. `source`는 `NOTICE`뿐이다.
 - 날짜 → 시각(null은 뒤) → eventId 순서다. NOTICE의 completed=false는 달력 표시값이며 공고 일정 완료 처리 기능은 제공하지 않는다.

@@ -14,7 +14,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0008](0008-application-status-and-completion.md) | 신청 진행 상태와 기록 완료의 분리 | Accepted | 2026-11-04 |
 | [0009](0009-member-profile-column-storage.md) | 회원 프로필을 카탈로그 항목별 칼럼으로 저장 | Accepted | 2026-11-04 |
 
-| [0010](0010-custom-task-ownership.md) | 직접 추가 할 일의 회원 소유권 | Accepted | 2026-11-05 |
+| [0010](0010-custom-task-ownership.md) | 직접 추가 할 일의 회원 소유권 | Deprecated | 2026-11-05 |
 | [0011](0011-java-time-default-zone-check.md) | 시간대 없는 now()를 Error Prone으로 main·test에서 막음 | Accepted | 2026-11-05 |
 | [0012](0012-household-member-rows-from-onboarding-counts.md) | 세대원 행을 온보딩 관계별 인원으로 서버가 만든다 | Accepted | 2026-11-05 |
 | [0013](0013-multiple-application-wording-owner.md) | 중복신청 안내 문장은 FE가 문형 코드와 값으로 만듦 | Accepted | 2026-11-05 |

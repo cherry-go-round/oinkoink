@@ -10,14 +10,9 @@ final class NextTaskExamples {
         "dateStatus":"FIXED","date":"2026-10-28","time":"16:00"},"trackNeeded":false,"tasks":[
         {"taskKey":"NOTICE:NA-M08-doc-submit","source":"NOTICE","actionKind":"DOC_SUBMIT","title":"서류제출대상자 서류 제출",
         "methodText":"LH청약플러스 온라인 제출","due":{"dateStatus":"FIXED","point":"END","date":"2026-10-28",
-        "time":"16:00"},"verified":true,"documentStage":"REVIEW","current":true,"completed":false,"taskId":null,
-        "memo":null},
-        {"taskKey":"CUSTOM:12","source":"CUSTOM","actionKind":null,"title":"주민센터 들르기","methodText":null,
-        "due":{"dateStatus":"FIXED","point":null,"date":"2026-10-23","time":null},"verified":true,
-        "documentStage":null,"current":false,"completed":false,"taskId":"12","memo":"등본 2부"},
+        "time":"16:00"},"verified":true,"documentStage":"REVIEW","current":true,"completed":false},
         {"taskKey":"NOTICE:NA-M08-house-select","source":"NOTICE","actionKind":"HOUSE_SELECT","title":"동호 선택",
-        "methodText":null,"due":null,"verified":false,"documentStage":null,"current":false,"completed":null,
-        "taskId":null,"memo":null}]}}
+        "methodText":null,"due":null,"verified":false,"documentStage":null,"current":false,"completed":null}]}}
         """;
 
     static final String UNAUTHORIZED = """
