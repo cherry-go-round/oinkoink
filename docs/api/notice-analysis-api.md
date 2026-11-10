@@ -301,6 +301,13 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - B22와 10 화면의 진행률은 필수 서류 대상을 늘 세고, 해당자 서류 대상은 준비 전(`UNPREPARED`)이 아닐 때만 센다
 - B20·B21 `evidenceClauseIds`를 `evidence_link`(`owner_kind = doc_requirement`)에서 읽는다. -187부터 `payload_json.evidence_clause_ids`를 읽었는데 추출은 근거를 그 칸에 두지 않아 모든 공고에서 비어 「공고문에서 보기」가 뜨지 않았다. A8과 같은 연결이다
 
+### 11/10 해당하면 내는 서류의 대상 유형 (-642)
+
+- B20 `documents[].conditionGroup`을 더했다. 해당자 서류(`CONDITIONAL`)의 대상 유형 이름(「신혼부부·신생아」, 「차상위계층」, 「대리 신청」 등)이다. 필수 서류는 `null`이다
+- 추출에 대상 유형 칸이 없어 BE가 서류 이름과 원문 조건 글(`reason_text`)의 단어로 정한다(B20 「BE 구현」). 못 정하면 「그 밖의 경우」다
+- 10 화면은 「해당하면 내는 서류」 안을 이 이름의 소제목으로 묶는다. 줄마다 붙던 「해당 시」 칩은 뺐다
+- B20 `myConditionGroups`를 더했다. 신청 기록의 선정순위(순위 규칙 이름)와 신청자 유형에 맞는 묶음 이름 목록이다. 화면은 이 묶음을 맨 위에 「내 신청 유형」으로 펼치고 나머지는 접는다
+
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
@@ -6084,6 +6091,7 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
   "stage": "REVIEW",
   "preview": false,
   "trackNeeded": false,
+  "myConditionGroups": ["외국인"],
   "totalCount": 2,
   "groups": [
     {
@@ -6095,6 +6103,7 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
           "stage": "REVIEW",
           "name": "주민등록표초본",
           "decision": "REQUIRED",
+          "conditionGroup": null,
           "reasonText": "공고에서 제출하도록 한 서류예요.",
           "checkQuestion": null,
           "acquireTypes": ["EXTERNAL_ISSUE", "MYMY"],
@@ -6111,6 +6120,7 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
           "stage": "REVIEW",
           "name": "외국인등록사실 증명서",
           "decision": "CONDITIONAL",
+          "conditionGroup": "외국인",
           "reasonText": "해당자만 제출: 배우자가 외국인인 경우",
           "checkQuestion": null,
           "acquireTypes": ["EXTERNAL_ISSUE"],
@@ -6136,11 +6146,13 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | `nextStage` | 지금 단계 뒤로 서류가 있는 첫 단계. 없으면 `null` |
 | `stage`·`preview` | 이 응답의 단계와, 그것이 지금 단계가 아닌지 |
 | `trackNeeded` | 기록에 신청 구분이 없어 공통 서류만 담았고, 신청 구분별 서류가 더 있는지 |
+| `myConditionGroups` | 이 기록에 맞는 해당자 서류 묶음 이름(`documents[].conditionGroup`과 같은 값, -642). 선정순위에서 정한 것을 먼저, 신청자 유형에서 정한 것을 그다음에 둔다. 정하지 못하면 `[]`. FE는 이 묶음을 맨 위에 펼친다 |
 | `totalCount` | 묶음 `count`의 합 = 서류 수 |
 | `groups[].acquireType` | `NOTICE_FORM` 공고문 양식 · `POST_FORM` 게시 양식 · `EXTERNAL_ISSUE` 외부 기관 발급(주민센터·정부24·학교 등) · `MYMY` · `ONLINE_SIGN` 온라인 동의 · `SELF` 본인 준비. 이 순서로 온다. 표시 이름은 FE가 정한다 |
 | `documents` | 발급 소요 기간이 긴 순, 같으면 이름순 |
 | `documents[].acquireTypes` | 구하는 방법 전체. 묶음은 `MYMY`를 뺀 첫 값이고, `MYMY`만 있으면 `MYMY` 묶음이다 |
 | `documents[].decision` | `REQUIRED` 그 신청 구분이면 모두 낸다(서류 묶음 `COMMON`·`ELIGIBILITY`·`POST_SELECTION`) · `CONDITIONAL` 조건에 해당할 때만 낸다(`EXTRA`·묶음 없음). FE는 필수를 출처별 묶음으로, 해당자 서류를 「해당하면 내는 서류」로 따로 보인다 |
+| `documents[].conditionGroup` | 해당자 서류의 대상 유형 이름(-642). 「신혼부부·신생아」·「차상위계층」·「대리 신청」 등이고, 정하지 못하면 「그 밖의 경우」다. 필수 서류는 `null`. FE는 이 이름의 소제목으로 묶는다 |
 | `documents[].reasonText` | 필요 이유 한 줄. 해당자 서류면 누가 내는지다. 공고 원문 조건 문구(`reason_text`)가 있으면 그것, 없으면 필수 「공고에서 제출하도록 한 서류예요.」·해당자 「해당하는 경우에만 내는 서류예요. 공고문에서 조건을 확인해 주세요.」 |
 | `documents[].checkQuestion` | `CONDITIONAL`일 때 해당하는지 묻는 질문(공고 `self_check_question`). 없으면 `null` |
 | `documents[].disqualifyNotes` | 실격 사유 경고. 없으면 `null` |
@@ -6169,13 +6181,15 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 | `401` | `UNAUTHORIZED` | 로그인 필요 |
 | `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님. 숫자가 아닌 `applicationId`도 같다 |
 
-### BE 구현(-187, -638)
+### BE 구현(-187, -638, -642)
 
 - 서류 결정은 `document_requirement.payload_json.requirement_group`으로 정한다(`DocumentListRule.decide`). 판정 기록은 읽지 않는다(-638)
 - 세대원별 서류는 `household_scope_id`와 `per_member`가 모두 있는 요건이다. 체크 항목은 `HOUSEHOLD` 하나다
 - 근거 조항(B20·B21 `evidenceClauseIds`)은 `evidence_link`(`owner_kind = doc_requirement`, `source_owner_id` = 요건 id)를 `source_evidence`와 이어 `source_clause_id`를 연결 순서대로 읽는다. 추출은 근거를 `payload_json`에 두지 않는다
 - 신청 구분이 없는 기록은 공통 요건(`apply_track_id`가 없는 요건)만 담는다
 - `ELIGIBILITY`를 필수로 본 것은 신청 구분으로 이미 걸렀기 때문이다. 다만 한 신청 구분 안에서 사람마다 다른 자격 증빙(예: 청년 전세임대의 수급자 증명서)도 필수로 보인다. 추출이 그런 서류를 `EXTRA`로 나누면 해당자로 바뀐다
+- 대상 유형(`conditionGroup`)은 `DocumentListRule.findConditionGroup`이 서류 이름 + `reason_text`에서 유형 단어를 찾아 정한다. 표의 위에서부터 먼저 맞는 유형 하나다(예: 「배우자가 대리 신청할 때」 → 대리 신청). 단어 표는 개발 서버 공고 36개의 해당자 서류에서 모았다. 추출이 공고문 소제목을 담는 칸을 만들면 그 값으로 바꾼다
+- 내 묶음(`myConditionGroups`)은 `DocumentListRule.findMyConditionGroups`가 정한다. 신청 기록 답(`answers_json`)의 선정순위 규칙 id로 지금 공고 차수의 순위 규칙(`ASSIGN_RANK`)을 찾고, 항목 코드(B9 `itemCode`)를 먼저 본다(`WELFARE_BASIC` → 수급자, `WELFARE_SINGLE_PARENT` → 한부모가족, `WELFARE_NEAR_POVERTY` → 차상위계층. 신청 기록 화면이 같은 코드로 「1순위 · 수급자」를 보여 준다). 표에 없는 코드면 규칙 원문 이름에 같은 단어 규칙을 적용한다. 그다음 신청자 유형을 잇는다. 신청자 유형은 등록 때 회원이 고른 답(`answers_json.applicantType`)을 먼저 보고, 답하지 않았으면 기록의 신청 구분이 가진 유형이다(유형은 골랐지만 공급구분을 몰라 신청 구분이 정해지지 않은 기록 때문). 유형 → 묶음(`NEWLYWED` → 신혼부부·신생아, `SINGLE_PARENT` → 한부모가족, `ELDERLY` → 고령자·부양, `YOUTH`·`STUDENT`·`JOB_SEEKER` → 청년·대학생). 「그 밖의 경우」와 겹침은 뺀다
 
 ---
 
