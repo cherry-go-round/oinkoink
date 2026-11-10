@@ -56,6 +56,7 @@ _CONTENT_TYPES = {
     "jpg": "image/jpeg",
     "png": "image/png",
     "bmp": "image/bmp",
+    "gif": "image/gif",
 }
 
 

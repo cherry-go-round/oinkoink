@@ -34,7 +34,7 @@ _FILE_SIZE = re.compile(r"\s*\(\s*\d+\s*Byte\s*\)\s*$")
 _DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _TAG = re.compile(r"<[^>]+>")
 
-_IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "bmp")
+_IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "bmp", "gif")
 # 같은 홍보물을 글마다 다르게 적는다(793 팸플릿, 688 카달로그, 148 카다록, 670 카다로그)
 _CATALOG_WORDS = re.compile(
     r"카탈로그|카달로그|카타로그|카다록|카다로그|팸플릿|팸플렛|팜플렛|리플렛"

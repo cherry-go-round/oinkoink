@@ -1586,6 +1586,18 @@
           "default": null,
           "title": "House Type"
         },
+        "complex_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Complex Name"
+        },
         "collected_at": {
           "format": "date-time",
           "title": "Collected At",
