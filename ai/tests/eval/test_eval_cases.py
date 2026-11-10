@@ -31,6 +31,8 @@ PRODUCTS = {
         ("NV-LH-0000061206-1", "NV-LH-0000061188-1"),
         "L10-",
     ),
+    # 619: 개발 DB에 하나뿐인 GH 장기전세 의정부 탑석센트럴자이
+    "gh-long-jeonse": ("GH|LONG_JEONSE|장기전세", "NV-GH-845-1", "GLJ-"),
 }
 RESULTS = set(OverallResult.__args__)  # type: ignore[attr-defined]
 REASONS = set(ReasonCode.__args__)  # type: ignore[attr-defined]
