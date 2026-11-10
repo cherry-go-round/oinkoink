@@ -2,7 +2,7 @@
 
 1차 코어의 흐름 4개를 "누가 언제 무엇을 부르고 어디에 저장하는지" 순서로 그린다(S15P31A303-155). BE·AI·FE가 같은 그림으로 지금 흐름을 확인하기 위한 문서다.
 
-**기준: develop `90a51fd`(2026-11-09).** 그 뒤 흐름을 바꾸는 MR은 이 문서의 해당 그림도 함께 고친다.
+**기준: develop `ba44c8c`(2026-11-10).** 그 뒤 흐름을 바꾸는 MR은 이 문서의 해당 그림도 함께 고친다.
 
 | 그림 | 흐름 | 지금 |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 | [ⓐ-2](#a-2-앱이-공고-상세02를-열-때-판정) | 공고 상세(02) 판정 | 구현 |
 | [ⓑ](#b-신청-기록-등록-07-3) | 신청 기록 등록(07-3) | 구현(02에서 들어오는 길은 FE 미연결) |
 | [ⓒ](#c-서류-체크-07-610) | 서류 체크(07-6·10) | 구현 |
-| [ⓓ](#d-중복신청-대조) | 중복신청 대조(02·카드) | BE 구현, 02·07 카드 FE 미연결(홈 카드만 연결) |
+| [ⓓ](#d-중복신청-대조) | 중복신청 대조(02·카드) | 구현(홈·신청 기록·공고 상세 연결) |
 
 ## 읽는 법
 
@@ -124,7 +124,7 @@ sequenceDiagram
     else 없음
         BE-->>App: 404 ASSESSMENT_NOT_FOUND
         App->>BE: POST /api/me/notices/{noticeId}/assessment (A2)
-        BE->>DB: member.profile_completed_at, member_profile_* 4개 표, 종료된 신청 기록,<br/>notice_specific_response (내 신청 구분, 공고 전용 답)
+        BE->>DB: member.profile_completed_at, member_profile_* 4개 표, member_profile_fact_history,<br/>종료된 신청 기록, notice_specific_response (내 신청 구분, 공고 전용 답)
         alt 프로필 미완료
             BE-->>App: 200 NOT_EVALUATED (판정 API를 부르지 않음)
         else 판정할 수 있음
@@ -159,13 +159,14 @@ sequenceDiagram
 | 단계 | 호출 주체 | 읽기 / 쓰기 | 티켓 |
 | --- | --- | --- | --- |
 | 기존 판정 조회(A1) | 앱 → backend | 읽기 `notice`·`member`·`assessment_record` | -355 |
-| 판정 입력 모으기(A2) | backend | 읽기 `member_profile_basic`·`member_profile_extra`·`member_profile_checklist`·`member_household_person`·`housing_application_record`·`notice_specific_response` | -281·-402·-309 |
+| 판정 입력 모으기(A2) | backend | 읽기 `member_profile_basic`·`member_profile_extra`·`member_profile_checklist`·`member_household_person`·`member_profile_fact_history`·`housing_application_record`·`notice_specific_response` | -281·-402·-309·-578 |
 | 재사용 조건 확인(SYS-10) | backend | 읽기 `assessment_record` | -236 |
 | 판정 실행(SYS-08) | backend → ai-api | ai-api가 읽기 공고 테이블·`supply_type_mapping` | -273·-274·-276 |
 | 판정 기록 저장(SYS-09) | backend | 쓰기 `assessment_record`(JUDGED만) | -236 |
 
 - `noticeId`는 `notice.service_notice_id`다. backend가 `current_notice_version_id`로 공고 버전을 고른다.
 - 이전 결과(PREVIOUS)는 같은 회원 · 같은 공고(버전 무관) · **지금 input_version**의 가장 최근 기록이다. 내 정보를 바꾼 뒤에는 예전 결과를 보이지 않는다(-574).
+- 프로필 시점별 값(`person.fact_history`, -578·-624)은 값이 두 번 이상 바뀐 칸만 싣는다. 설정 `JUDGMENT_SEND_FACT_HISTORY`(기본 꺼짐)를 켰을 때만 보내고, 이력 자체는 꺼져 있어도 쌓인다.
 - 판정은 입력 버전을 올리지 않는다. 내 신청 구분 지정(A6 `PUT .../my-track`)도 올리지 않고, 요청 본문이 바뀌어 그 공고만 다시 판정된다.
 
 ---
@@ -235,8 +236,8 @@ sequenceDiagram
     App->>BE: GET /api/me/housing-applications/{applicationId}/documents (B20, -187·-210)
     BE->>DB: housing_application_record 상태, notice_schedule (공고 절차)
     BE->>BE: 서류 단계 = 신청 상태 × 공고 절차 (DocumentStageFinder)
-    BE->>DB: document_requirement · 최신 assessment_record의 경로별 documents · preparation_item · member_household_person
-    Note over BE: 판정은 다시 하지 않는다. 기록에 trackId가 없으면 trackNeeded 표시
+    BE->>DB: document_requirement (공개 차수, 내 신청 구분) · preparation_item · member_household_person
+    Note over BE: 필요 여부는 추출의 서류 묶음 requirement_group으로 정한다 (-638)<br/>COMMON · ELIGIBILITY · POST_SELECTION = 모두 냄, 그 밖 = 해당자만. 판정 기록은 읽지 않는다<br/>신청 기록에 신청 구분이 없으면 trackNeeded 표시
     BE-->>App: currentStage · nextStage · 출처별 묶음 · 서류마다 필요 여부·체크 값
     App->>BE: GET .../document-progress (B22, -382)
     BE-->>App: prepared/total, 출처별 수, 그 단계 제출 마감
@@ -272,7 +273,7 @@ sequenceDiagram
 | 단계 | 호출 주체 | 읽기 / 쓰기 | 티켓 |
 | --- | --- | --- | --- |
 | 서류 단계 산출 | backend | 읽기 `housing_application_record`·`notice_schedule` | -187 |
-| 필요 여부(required_if) | backend | 읽기 `assessment_record`(저장된 판정 결과) | -187 |
+| 필요 여부(required_if) | backend | 읽기 `document_requirement`의 `requirement_group` | -187·-638 |
 | 체크 상태 병합 | backend | 읽기 `document_requirement`·`preparation_item` | -210·-378 |
 | 진행률(B22) | 앱 → backend | 읽기 B20과 같은 대상 | -382 |
 | 체크 저장(B16) | 앱 → backend | 쓰기 `preparation_item` | -253·-378 |
@@ -295,12 +296,12 @@ sequenceDiagram
     participant BE as backend
     participant DB as DB (housing)
 
-    App->>BE: GET /api/me/notices/{noticeId}/multiple-application-notices (B14, -377, FE 미연결)
-    BE->>DB: 내 housing_application_record — LINKED · 진행 중 · 종료 사유 없음 · 이 공고 제외
+    App->>BE: GET /api/me/notices/{noticeId}/multiple-application-notices (B14, -377·-333)
+    BE->>DB: 내 housing_application_record — LINKED · 진행 중 · 종료 사유 없음
     BE->>DB: 기존 공고의 공개 차수 multiple_housing_applications_restriction · 근거 조항,<br/>document_submission_fact (REVIEW), notice_schedule, 새 공고의 공급유형
     BE->>BE: 대상 공고 판단 (조항이 없거나 추출 실패면 안내 없음)
     BE->>BE: 문형 계산 — DOC_SUBMITTED · RESERVE_HOLD × label · wording
-    Note over BE: label: CURRENT_RESTRICTION · FUTURE_IMPACT · STATUS_CHECK<br/>날짜가 지났는데 상태 그대로면 끄지 않고 RESULT_CHECK
+    Note over BE: label: CURRENT_RESTRICTION · FUTURE_IMPACT · STATUS_CHECK<br/>날짜가 지났는데 상태 그대로면 끄지 않고 RESULT_CHECK<br/>이 공고에 이미 진행 중 기록이 있으면 ALREADY_APPLIED_MAY_NOT_COUNT (-555)
     BE-->>App: count, items (라벨 · 문장 틀 값 · 근거 조항)
 
     App->>BE: PUT /api/me/housing-applications/{applicationId}/status (B4, -186)
@@ -311,15 +312,15 @@ sequenceDiagram
     end
     BE-->>App: 200
 
-    App->>BE: 홈 카드 GET /api/me/home/applications (B1) · 07 카드 B15 (FE 미연결) · 02 B14
+    App->>BE: 홈 카드 GET /api/me/home/applications (B1) · 신청 기록 카드 B15 · 02 B14
     BE->>BE: 새 상태로 다시 대조 (위와 같은 계산 + 기록 간 대조)
-    Note over BE: 기록 간 대조: 예비 지위 교체 (-312), 입주 시 대기명부 제외 (-380)
+    Note over BE: 기록 간 대조: 예비 지위 교체 (-312), 입주 시 대기명부 제외 (-380), 문형 표시 (-555)
     BE-->>App: 바뀐 안내 (예: 미선정 → 안내 사라짐)
 ```
 
 | 단계 | 호출 주체 | 읽기 / 쓰기 | 티켓 |
 | --- | --- | --- | --- |
-| 대조 대상 고르기 | backend | 읽기 `housing_application_record` | -188·-376·-377 |
+| 대조 대상 고르기 | backend | 읽기 `housing_application_record` | -188·-376·-377·-333 |
 | 제출·날짜 확인 | backend | 읽기 `document_submission_fact`·`notice_schedule` | -188 |
 | 제한 조항 대조 | backend | 읽기 `multiple_housing_applications_restriction`·`notice_revision`·`supply_type_mapping`·`housing_application_category`·`evidence_link`·`source_evidence` | -188 |
 | 상태 변경(B4) | 앱 → backend | 쓰기 `housing_application_record`, `member.input_version` | -186 |
@@ -333,6 +334,5 @@ sequenceDiagram
 ## 열린 질문
 
 1. **02 → 신청 기록 등록이 FE에서 연결되지 않았다**: 등록 화면은 `noticeId`가 있으면 공고를 고정하지만, 02에서 그 주소로 여는 곳이 없다.
-2. **중복신청 B14·B15를 FE가 부르지 않는다**: 홈 B1의 `multipleApplicationNotice`만 쓴다. 02와 07 카드의 안내는 아직 화면에 없다.
-3. **[-188 계약 문서](../api/S15P31A303-188-duplicate-application-contract.md)가 코드보다 뒤처졌다**: "HTTP 엔드포인트가 아니다"라고 적혀 있고, 기록 간 대조(-312·-380)가 없다.
-4. **서류 재확인 표시**: `preparation_item.needs_reconfirmation` 칼럼은 있지만 공고 정정에 따른 재확인 처리는 아직 없다(-378 범위 밖).
+2. **[-188 계약 문서](../api/S15P31A303-188-duplicate-application-contract.md)가 코드보다 뒤처졌다**: "HTTP 엔드포인트가 아니다"라고 적혀 있고, 기록 간 대조(-312·-380)와 -555 문형이 없다.
+3. **서류 재확인 표시**: `preparation_item.needs_reconfirmation` 칼럼은 있지만 공고 정정에 따른 재확인 처리는 아직 없다(-378 범위 밖).

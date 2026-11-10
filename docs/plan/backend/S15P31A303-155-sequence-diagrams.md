@@ -3,7 +3,7 @@
 ## 티켓·완료 기준
 
 - 티켓: [S15P31A303-155](https://ssafy.atlassian.net/browse/S15P31A303-155)
-- 브랜치: `docs/S15P31A303-155-sequence-diagrams`(커밋 없이 남아 있던 브랜치를 11/09 origin/develop 90a51fd로 옮김)
+- 브랜치: `docs/S15P31A303-155-sequence-diagrams`(커밋 없이 남아 있던 브랜치를 11/09 origin/develop 90a51fd로 옮기고, 11/10 ba44c8c로 rebase)
 - 완료 기준:
   - [ ] 시퀀스 다이어그램 4장(ⓐ~ⓓ)
   - [ ] 각 단계의 호출 주체·저장 위치·입력 버전 변화 표시
@@ -18,7 +18,7 @@
 
 ## 10/30 초안 이후 바뀐 사실 (그림에 반영)
 
-11/09 develop(90a51fd) 코드에서 확인했다.
+11/09 develop(90a51fd) 코드에서 확인하고, 11/10 rebase(ba44c8c) 뒤 다시 확인했다.
 
 | 흐름 | 10/30 초안 | 지금 develop |
 | --- | --- | --- |
@@ -30,13 +30,14 @@
 | ⓐ-2 | `GET /api/notices/{noticeVersionId}/judgment` 하나 | A1 `GET`·A2 `POST /api/me/notices/{noticeId}/assessment`, 세부 A3·A4·A7. 10/30의 "명세 vs 구현" 차이 표는 해소 |
 | ⓐ-2 | FAILED에도 이전 기록 | 이전 결과(PREVIOUS)는 UPDATING·FAILED(ANALYSIS_FAILED)에만, 같은 공고·**지금 input_version** 기록만(-574). 요청 실패는 이전 기록 없음 |
 | ⓑ | API 미정, ②·③ 두 호출, 멱등 키 | B8 검색 → **B9 한 번**(항목·`statusFlow`) → B10 검색 등록 / B11 직접 입력. 멱등 키 없음(같은 공고 다시 등록 허용) |
-| ⓒ | 서류 목록에서 판정 API 호출, 단계 = 상태×제출×일정 | B20은 **저장된 판정 기록만 읽음**, 단계 = 신청 상태×공고 절차(backend `DocumentStageFinder`). 저장 B16에 "지금 단계만"(-378), 진행률은 B22로 분리(-382). 제출 B5·취소 B6 |
-| ⓓ | 02 판정 응답에 붙음 | 별도 API: 02는 B14, 카드는 B15·홈 B1. 문형 `label`·`wording` 코드, 기록 간 대조(-312 예비 교체, -380 입주 시 제외) 추가. 상태 변경 B4 |
+| ⓒ | 서류 목록에서 판정 API 호출, 단계 = 상태×제출×일정 | B20은 판정 API를 부르지 않고 필요 여부를 **추출의 서류 묶음 `requirement_group`**으로 정함(-638), 단계 = 신청 상태×공고 절차(backend `DocumentStageFinder`). 저장 B16에 "지금 단계만"(-378), 진행률은 B22로 분리(-382). 제출 B5·취소 B6 |
+| ⓓ | 02 판정 응답에 붙음 | 별도 API: 02는 B14, 카드는 B15·홈 B1. 문형 `label`·`wording` 코드, 기록 간 대조(-312 예비 교체, -380 입주 시 제외, 표시 -555) 추가, FE 연결(-333). 상태 변경 B4 |
+| ⓐ-2 (11/10) | — | 판정 요청에 프로필 시점별 값 `fact_history`(-578·-624). 보내기 설정은 기본 꺼짐 |
 
 ## 결정(제안)
 
 1. **형식·위치는 그대로**: Mermaid `sequenceDiagram`, `docs/design/sequence-diagrams.md` 한 파일, `docs/README.md`에 "설계" 표. (10/30 결정)
-2. **기준 시점 = develop 90a51fd**: 문서 머리말에 기준 커밋을 적는다. API 번호(A1~A9, B1~B22)는 [FE-BE API 명세](../../api/notice-analysis-api.md)의 번호를 쓰고 주소는 실제 코드(`/api` 접두사 포함)로 적는다.
+2. **기준 시점 = develop ba44c8c**(11/10 rebase): 문서 머리말에 기준 커밋을 적는다. API 번호(A1~A9, B1~B22)는 [FE-BE API 명세](../../api/notice-analysis-api.md)의 번호를 쓰고 주소는 실제 코드(`/api` 접두사 포함)로 적는다.
 3. **표시 규칙**: 메시지 끝 괄호에 API 번호·티켓. 아직 없는 것만 `예정`, BE는 있는데 앱에서 부르지 않으면 `FE 미연결`. 입력 버전 +1은 굵은 Note로, **조건부 +1이면 조건을 함께 적는다.**
 4. **범위 — 티켓 흐름에 필요한 것만 그린다.** 근처에 생긴 기능은 그림 아래 한 줄로만 언급한다.
    - ⓑ: B8 → B9 → B10/B11. 수정·삭제(B12·B13·B7)는 표 아래 한 줄.
@@ -53,7 +54,7 @@
 
 ## 근거 자료
 
-- 저장소 develop 90a51fd: `backend/.../domain/{judgment,housingapplication,preparation,notice,member}`, `NoticeBatchScheduler`·`application.yml`, `ai/src/oinkoink_ai/{api/batches.py,store/,worker/,collect/}`, `infra/s3/README.md`, 마이그레이션 23개, `judgment/README.md`, `ai/.../worker/README.md`.
+- 저장소 develop ba44c8c: `backend/.../domain/{judgment,housingapplication,notice,member}`(서류는 -610에서 `housingapplication`으로 옮겨짐), `NoticeBatchScheduler`·`application.yml`, `ai/src/oinkoink_ai/{api/batches.py,store/,worker/,collect/}`, `infra/s3/README.md`, 마이그레이션, `judgment/README.md`, `ai/.../worker/README.md`.
 - 문서: [FE-BE API 명세](../../api/notice-analysis-api.md)(A·B 번호), [-188 중복신청 계약](../../api/S15P31A303-188-duplicate-application-contract.md), -378·-382·-589 결과 문서.
 - FE 연결 여부: `frontend/src`에서 호출 코드 검색.
 - Notion ERD v0.1·API 명세 v0.3은 더 이상 근거로 쓰지 않는다(저장소 문서로 옮겨졌다).
@@ -70,12 +71,11 @@
 
 - 코드·API·테이블 변경(어긋남은 열린 질문으로 담당 티켓에 넘긴다)
 - 4개 흐름 밖의 시퀀스(로그인, 온보딩, 알림 등)
-- 아직 develop에 없는 기능 그리기(-578 `fact_history` 등)
+- 아직 develop에 없는 기능 그리기(공고 정정 -246 등)
 - 그림 파일(PNG·SVG) 커밋
 
 ## 열린 질문 (문서에 남길 것)
 
 1. **02 → 신청 기록 등록 진입이 FE에서 연결되지 않았다**: 등록 화면은 `noticeId`가 있으면 공고를 고정하지만, 02에서 그 주소로 여는 곳이 없다.
-2. **중복신청 B14·B15를 FE가 부르지 않는다**: 홈 B1의 `multipleApplicationNotice`만 쓴다. 02 안내 줄은 아직 화면에 없다.
-3. **-188 계약 문서가 코드보다 뒤처졌다**: "HTTP 엔드포인트가 아니다"라고 적혀 있고, 기록 간 대조(-312·-380)가 없다.
-4. **서류 재확인 표시**: `needs_reconfirmation` 칼럼은 있지만 공고 정정에 따른 재확인 처리는 아직 없다(-378 범위 밖).
+2. **-188 계약 문서가 코드보다 뒤처졌다**: "HTTP 엔드포인트가 아니다"라고 적혀 있고, 기록 간 대조(-312·-380)와 -555 문형이 없다.
+3. **서류 재확인 표시**: `needs_reconfirmation` 칼럼은 있지만 공고 정정에 따른 재확인 처리는 아직 없다(-378 범위 밖).
