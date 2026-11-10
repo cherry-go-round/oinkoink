@@ -184,6 +184,7 @@ done
 | `KAKAO_REDIRECT_URI` | 아니오 | 카카오 콘솔에 등록한 Redirect URI. 없으면 `https://oinkoink.kr/auth/kakao/callback`(S15P31A303-335) |
 | `TMAP_APP_KEY` | 아니오 | SK open API 콘솔의 TMAP 대중교통 상품 앱 키. 없으면 출퇴근 경로(A29)가 모두 `UNAVAILABLE`이다(S15P31A303-508) |
 | `TRANSIT_DAILY_CALL_LIMIT` | 아니오 | TMAP 하루(KST) 호출 상한. 없으면 200. `0`이면 부르지 않는다(비상 정지, S15P31A303-508) |
+| `KAKAO_LOCAL_REST_API_KEY` | 아니오 | 장소 찾기(U10)에 쓰는 카카오 REST API 키. 없으면 `KAKAO_CLIENT_ID`를 쓴다. 그 키에서 로컬 API가 막혀 있으면 카카오 콘솔에서 「카카오맵」 사용을 켠다(S15P31A303-627) |
 
 비밀값이 아닌 판정 API 주소(`JUDGMENT_API_BASE_URL`)는 이 파일이 아니라 `compose.yaml`의 `environment`에 있다(S15P31A303-397).
 

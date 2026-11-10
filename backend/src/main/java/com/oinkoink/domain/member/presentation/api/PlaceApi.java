@@ -7,9 +7,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.oinkoink.domain.member.application.dto.response.MemberPlaceResponse;
 import com.oinkoink.domain.member.application.dto.response.MemberPlacesResponse;
+import com.oinkoink.domain.member.application.dto.response.PlaceSearchResponse;
 import com.oinkoink.domain.member.presentation.dto.PlaceRequest;
 import com.oinkoink.global.response.ApiResponse;
 
@@ -17,6 +19,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 /**
  * 내 장소의 HTTP 계약·문서(명세 U6~U9, -508). 출퇴근 경로(A29)의 도착 장소다. 모든 경로에 Access 토큰이 필요하다.
@@ -52,4 +56,13 @@ public interface PlaceApi {
     ApiResponse<Void> deletePlace(
         @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
         @Parameter(description = "장소 ID(U6 placeId)") @PathVariable("placeId") String placeId);
+
+    @GetMapping("/api/me/places/search")
+    @Operation(summary = "장소 검색(U10)",
+        description = "검색어(1~50자)로 장소를 찾는다(카카오 로컬, -627). 최대 10개이고 국내 좌표만 준다. 고른 결과로 U7을 "
+            + "부른다. 검색어와 결과는 저장하지 않는다. 검색할 수 없으면 503 PLACE_SEARCH_UNAVAILABLE입니다.")
+    ApiResponse<PlaceSearchResponse> searchPlaces(
+        @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
+        @Parameter(description = "검색어 1~50자(회사·학교·역 이름 등)") @RequestParam("query") @NotBlank @Size(max = 50)
+        String query);
 }

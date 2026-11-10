@@ -167,6 +167,18 @@ class PlaceIntegrationTest {
     }
 
     @Test
+    void searchWithFailingProviderIsUnavailable() throws Exception {
+        mockMvc.perform(get("/api/me/places/search").param("query", "역삼역")
+                .header(HttpHeaders.AUTHORIZATION, bearer()))
+            .andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.error.code").value("PLACE_SEARCH_UNAVAILABLE"));
+        mockMvc.perform(get("/api/me/places/search").param("query", " ")
+                .header(HttpHeaders.AUTHORIZATION, bearer()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
     void placesAreDeletedWithMember() throws Exception {
         createPlace(OFFICE).andExpect(status().isOk());
 

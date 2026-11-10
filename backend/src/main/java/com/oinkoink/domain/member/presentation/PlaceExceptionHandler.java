@@ -11,13 +11,14 @@ import com.oinkoink.domain.member.application.exception.CommuteRateLimitedExcept
 import com.oinkoink.domain.member.application.exception.MemberPlaceLabelDuplicatedException;
 import com.oinkoink.domain.member.application.exception.MemberPlaceLimitExceededException;
 import com.oinkoink.domain.member.application.exception.MemberPlaceNotFoundException;
+import com.oinkoink.domain.member.application.exception.PlaceSearchUnavailableException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
 import com.oinkoink.global.response.ApiResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-/** 내 장소(U6~U9)와 출퇴근 경로(A29)의 업무 예외를 HTTP 오류로 변환한다. */
+/** 내 장소(U6~U10)와 출퇴근 경로(A29)의 업무 예외를 HTTP 오류로 변환한다. */
 @RestControllerAdvice(assignableTypes = {PlaceController.class, CommuteController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class PlaceExceptionHandler {
@@ -48,6 +49,13 @@ public class PlaceExceptionHandler {
         HttpServletRequest request) {
         return respond(ApiError.of("COMMUTE_RATE_LIMITED", "잠시 뒤 다시 시도해 주세요."), HttpStatus.TOO_MANY_REQUESTS,
             request, exception);
+    }
+
+    @ExceptionHandler(PlaceSearchUnavailableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleSearchUnavailable(PlaceSearchUnavailableException exception,
+        HttpServletRequest request) {
+        return respond(ApiError.of("PLACE_SEARCH_UNAVAILABLE", "지금은 장소를 검색할 수 없습니다."),
+            HttpStatus.SERVICE_UNAVAILABLE, request, exception);
     }
 
     private static ResponseEntity<ApiResponse<Void>> respond(ApiError error, HttpStatus status,

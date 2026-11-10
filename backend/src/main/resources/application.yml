@@ -121,6 +121,13 @@ oinkoink:
     redirect-uri: ${KAKAO_REDIRECT_URI:https://oinkoink.kr/auth/kakao/callback}
     connect-timeout: 2s
     read-timeout: 5s
+  kakao-local:
+    # 카카오 로컬 키워드 검색(S15P31A303-627). 내 장소를 이름으로 찾을 때 BE가 대신 부른다(앱에 REST 키를 두지 않음)
+    keyword-uri: ${KAKAO_LOCAL_KEYWORD_URI:https://dapi.kakao.com/v2/local/search/keyword.json}
+    # 카카오 REST API 키. 따로 주지 않으면 로그인용 REST 키(KAKAO_CLIENT_ID)를 쓴다. 비면 검색이 503이다
+    rest-api-key: ${KAKAO_LOCAL_REST_API_KEY:${KAKAO_CLIENT_ID:}}
+    connect-timeout: 2s
+    read-timeout: 5s
   tmap:
     # TMAP 대중교통 전체 경로(SK open API). 출퇴근 경로(A29, S15P31A303-508)가 요청 때 부른다
     transit-uri: ${TMAP_TRANSIT_URI:https://apis.openapi.sk.com/transit/routes}
