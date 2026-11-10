@@ -14,6 +14,8 @@ spring:
   # 그래서 테스트가 각자 PC에 설치한 DB나 .env에 기대지 않는다
 
 oinkoink:
+  push:
+    enabled: false
   test:
     postgres:
       # BE 기술 스택의 PostgreSQL 버전과 같게 한다. 버전이 다르면 운영에서만 나는 SQL 오류를 테스트가 놓친다

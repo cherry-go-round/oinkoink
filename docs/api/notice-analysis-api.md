@@ -62,6 +62,8 @@
 
 `applicationId`는 신청 기록 화면 이동에, `noticeId`는 공고 화면 이동에 쓴다. 연결 대상이 없는 필드는 `null`을 허용하며 FE는 종류와 유효한 식별자를 확인한다. 푸시를 누른 후에는 로그인 및 기존 API의 소유권 검사를 거치고, 삭제·접근 불가 대상은 안전한 화면에서 안내한다. id 형식은 해당 기존 API 계약을 따른다.
 
+발송 접수와 receipt 성공은 기기 표시를 보장하지 않는다. 외부 응답 유실 시 제한적 재시도로 중복될 가능성은 [ADR 0022](../../backend/docs/adr/0022-push-retry-and-retention.md)에 기록한다.
+
 | `type` | 필수 id | 이동 |
 | --- | --- | --- |
 | `APPLICATION_DEADLINE`, `DOCUMENT_DEADLINE`, `STATUS_CONFIRMATION` | `applicationId` | 신청 기록 화면 |
