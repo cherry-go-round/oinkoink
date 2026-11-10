@@ -12,6 +12,7 @@ import pytest
 from oinkoink_ai.collect.models import ComplexInfo
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.geo.client import NearbyCategory, NearbyPlace
+from oinkoink_ai.geo.houses import HouseAddress
 from oinkoink_ai.geo.locate import NEARBY_CATEGORIES, ComplexLocation, LocateStatus
 from oinkoink_ai.store.complex_store import LocatedComplex
 from oinkoink_ai.worker import complexes
@@ -154,3 +155,54 @@ class BusGeo(FakeGeo):
     def fetch_bus_stops(self, latitude, longitude, *, seoul, radius_m):
         self.bus_calls.append(seoul)
         return []
+
+
+def test_house_complexes_skip_version_with_complexes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(complexes, "has_notice_complexes", lambda conn, version: True)
+    monkeypatch.setattr(
+        complexes, "list_house_addresses", lambda conn, version: pytest.fail("주택을 읽으면 안 됨")
+    )
+
+    counts = complexes.update_house_complexes(_fake_connect, FakeGeo(), "NV-LH-1-1")
+
+    assert counts == Counter({"existing": 1})
+
+
+def test_house_complexes_locate_buildings(monkeypatch: pytest.MonkeyPatch) -> None:
+    houses = [
+        HouseAddress("부산광역시 수영구 연수로392번가길 17-1, 6통 4반 (광안동)", None),
+        HouseAddress("부산광역시 수영구 연수로392번가길 17-1, 6통 4반 (광안동)", None),
+        HouseAddress("부산광역시 금정구 청룡예전로 8-11(청룡동) 에스에이치빌", "에스에이치빌"),
+    ]
+    monkeypatch.setattr(complexes, "has_notice_complexes", lambda conn, version: False)
+    monkeypatch.setattr(complexes, "list_house_addresses", lambda conn, version: houses)
+    calls = []
+
+    def update(connect, geo, version, buildings):
+        calls.append((version, buildings))
+        return Counter({"located": len(buildings)})
+
+    monkeypatch.setattr(complexes, "update_notice_complexes", update)
+
+    counts = complexes.update_house_complexes(_fake_connect, FakeGeo(), "NV-LH-1-1")
+
+    assert calls == [
+        (
+            "NV-LH-1-1",
+            [
+                ComplexInfo("", "부산광역시 수영구 연수로392번가길 17-1", "", "", ""),
+                ComplexInfo("에스에이치빌", "부산광역시 금정구 청룡예전로 8-11", "", "", ""),
+            ],
+        )
+    ]
+    assert counts == Counter({"located": 2, "buildings": 2})
+
+
+def test_house_complexes_without_houses_do_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(complexes, "has_notice_complexes", lambda conn, version: False)
+    monkeypatch.setattr(complexes, "list_house_addresses", lambda conn, version: [])
+    monkeypatch.setattr(
+        complexes, "update_notice_complexes", lambda *args: pytest.fail("부르면 안 됨")
+    )
+
+    assert complexes.update_house_complexes(_fake_connect, FakeGeo(), "NV-LH-1-1") == Counter()

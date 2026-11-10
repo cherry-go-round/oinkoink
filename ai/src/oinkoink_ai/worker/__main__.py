@@ -31,6 +31,9 @@
   고친다(628). LH·GH 공고 화면, 마이홈포털(기존 LH 단지), SH주택정보(SH 단지)를
   부르고 이미지를 S3에 둔다. 평면도 행이 이미 있는 버전은 건너뛴다. 배치는 새로 저장한 공고마다
   같은 일을 한다.
+- `fill-house-complexes [--ids NV…]`: 기관 단지가 없는 현재 공고 버전(매입임대)에 주택목록 주택의
+  건물을 단지로 찾아 저장한다(506). 단지 행이 이미 있는 버전은 건너뛴다. 배치는 새로 저장한 공고마다
+  같은 일을 한다.
 - `refresh-nearby`: 이미 저장한 단지 행 중 주변 시설이 옛 종류인 행만 저장된 좌표로 시설을 다시
   구한다(520). 카카오 로컬만 부르고 기관 API는 부르지 않아서 QA 공고 행도 고친다.
 - `relocate-evidence NV… [--apply]`: 523 전에 원본 HWP·HWPX로 파싱한 근거 조항(Q&A)을 보기용 PDF
@@ -100,7 +103,11 @@ from oinkoink_ai.store.notice_store import (
 )
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
 from oinkoink_ai.worker.batch import BatchLimits, FloorPlanUpdate, run_batch
-from oinkoink_ai.worker.complexes import refresh_nearby, update_notice_complexes
+from oinkoink_ai.worker.complexes import (
+    refresh_nearby,
+    update_house_complexes,
+    update_notice_complexes,
+)
 from oinkoink_ai.worker.convert_pdf import (
     backfill_converted_pdfs,
     build_pdf_converter,
@@ -353,6 +360,24 @@ def run_fill_complexes(settings: Settings, start: date, end: date, connect: Conn
             update_notice_complexes(lambda: connect(settings), geo, version_id, detail.complexes)
             filled += 1 if detail.complexes else 0
     logger.info("fill-complexes: 단지가 있는 공고 %d건", filled)
+    return 0
+
+
+def run_fill_house_complexes(settings: Settings, connect: Connect, ids: Sequence[str]) -> int:
+    """주택목록 주택의 건물을 단지로 채운다(506). `ids`가 없으면 세 기관의 현재 공고 버전 전부."""
+    if not can_locate(settings):
+        logger.error("JUSO_API_KEY·VWORLD_API_KEY가 비어 건물 위치를 찾지 않는다")
+        return 1
+    if ids:
+        targets = list(ids)
+    else:
+        with connect(settings) as conn:
+            targets = [v for a in Agency for v in list_current_notice_versions(conn, a).values()]
+    total: Counter[str] = Counter()
+    with GeoClient(settings) as geo:
+        for notice_version_id in targets:
+            total.update(update_house_complexes(lambda: connect(settings), geo, notice_version_id))
+    logger.info("fill-house-complexes: 공고 버전 %d개, %s", len(targets), dict(total))
     return 0
 
 
@@ -639,6 +664,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     fill = commands.add_parser("fill-complexes", help="저장한 LH 공고의 단지 위치 채우기(505)")
     fill.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
     fill.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
+    houses = commands.add_parser(
+        "fill-house-complexes", help="기관 단지가 없는 공고에 주택목록 건물 위치 채우기(506)"
+    )
+    houses.add_argument("--ids", default="", help="이 공고 버전 id(쉼표)만. 예: NV-M08-1")
     commands.add_parser(
         "refresh-nearby", help="저장한 단지의 주변 시설을 지금 종류로 다시 구하기(520)"
     )
@@ -683,6 +712,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     if args.command == "fill-complexes":
         return run_fill_complexes(settings, args.start, args.end, open_connection)
+    if args.command == "fill-house-complexes":
+        return run_fill_house_complexes(
+            settings, open_connection, [i.strip() for i in args.ids.split(",") if i.strip()]
+        )
     if args.command == "refresh-nearby":
         return run_refresh_nearby(settings, open_connection)
     if args.command == "convert-pdf":

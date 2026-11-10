@@ -7,6 +7,9 @@
 
 `refresh_nearby`(`refresh-nearby`)는 이미 저장한 단지 행의 주변 시설을 저장된 좌표로 다시
 구한다(520).
+
+`update_house_complexes`(`fill-house-complexes`)는 기관 단지가 없는 매입임대에 주택목록 주택의
+건물을 단지로 넣는다(506).
 """
 
 from __future__ import annotations
@@ -22,9 +25,12 @@ import psycopg
 from oinkoink_ai.collect.models import ComplexInfo
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.geo.client import GeoClient
+from oinkoink_ai.geo.houses import build_house_complexes
 from oinkoink_ai.geo.locate import ComplexLocation, is_nearby_current, list_nearby, locate_complex
 from oinkoink_ai.store.complex_store import (
     find_complex_location,
+    has_notice_complexes,
+    list_house_addresses,
     list_located_complexes,
     save_notice_complexes,
     update_complex_nearby,
@@ -58,6 +64,28 @@ def update_notice_complexes(
         save_notice_complexes(conn, notice_version_id, complexes, locations)
     counts.update(str(location.status).lower() for location in locations)
     logger.info("%s 단지 %d곳: %s", notice_version_id, len(complexes), dict(counts))
+    return counts
+
+
+def update_house_complexes(
+    connect: OpenConnection, geo: GeoClient, notice_version_id: str
+) -> Counter[str]:
+    """기관 단지가 없는 공고 버전에 주택목록 주택의 건물을 단지로 찾아 저장한다(506).
+
+    단지 행이 이미 있으면(기관 단지 또는 이미 채움) `existing`만 세고 건너뛴다. 주택이 없으면
+    빈 Counter다. 그 밖은 `update_notice_complexes`와 같은 건수에 `buildings`(건물 수)를 더한다.
+    """
+    counts: Counter[str] = Counter()
+    with connect() as conn:
+        if has_notice_complexes(conn, notice_version_id):
+            counts["existing"] += 1
+            return counts
+        houses = list_house_addresses(conn, notice_version_id)
+    buildings = build_house_complexes(houses)
+    if not buildings:
+        return counts
+    counts.update(update_notice_complexes(connect, geo, notice_version_id, buildings))
+    counts["buildings"] += len(buildings)
     return counts
 
 

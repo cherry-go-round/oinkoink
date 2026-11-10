@@ -8,12 +8,16 @@ import psycopg
 import pytest
 
 from oinkoink_ai.collect.models import ComplexInfo
+from oinkoink_ai.geo.houses import HouseAddress
 from oinkoink_ai.geo.locate import ComplexLocation, LocateStatus
-from oinkoink_ai.schema.codes import Agency
+from oinkoink_ai.schema.codes import Agency, ValidationStatus
+from oinkoink_ai.schema.models import House
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.complex_store import (
     find_complex_location,
+    has_notice_complexes,
     list_current_notice_versions,
+    list_house_addresses,
     list_located_complexes,
     parse_household_count,
     save_notice_complexes,
@@ -98,3 +102,41 @@ def test_list_located_and_update_nearby_only(conn: psycopg.Connection) -> None:
     assert before is not None and after["located_at"] == before["located_at"]
     with pytest.raises(LookupError):
         update_complex_nearby(conn, row.notice_complex_id + 100, refreshed)
+
+
+@pytest.mark.db
+def test_list_house_addresses_and_has_complexes(conn: psycopg.Connection) -> None:
+    result = ExtractionResult.model_validate(json.loads(SAMPLE.read_text(encoding="utf-8")))
+    version_id = result.notice_version[0].notice_version_id
+    unit_id = result.recruit_unit[0].recruit_unit_id
+    clause_id = result.clause[0].clause_id
+    addresses = [
+        ("제주시 거로길 50(화북이동) 화북씨앤", "화북씨앤"),
+        ("제주시 산천단동3길 8-4", None),
+    ]
+    houses = [
+        House(
+            house_id=f"HO-506-{i}",
+            notice_version_id=version_id,
+            recruit_unit_id=unit_id,
+            address=address,
+            building_name=name,
+            ho=str(101 + i),
+            validation_status=ValidationStatus.PASSED,
+            evidence_clause_ids=[clause_id],
+            natural_key=f"{address}|-|{101 + i}",
+        )
+        for i, (address, name) in enumerate(addresses)
+    ]
+    save_notice_revision(conn, result.model_copy(update={"house": houses}))
+
+    assert list_house_addresses(conn, version_id) == [
+        HouseAddress("제주시 거로길 50(화북이동) 화북씨앤", "화북씨앤"),
+        HouseAddress("제주시 산천단동3길 8-4", None),
+    ]
+    assert list_house_addresses(conn, "NV-없음-1") == []
+    assert not has_notice_complexes(conn, version_id)
+
+    save_notice_complexes(conn, version_id, [GURI], [ComplexLocation(LocateStatus.SKIPPED)])
+
+    assert has_notice_complexes(conn, version_id)
