@@ -421,6 +421,16 @@ def test_recruit_overview_is_data_even_when_spaced() -> None:
     assert classify_clause_kind(["1. 모집개요", "■ 신청자격"]) == ClauseKind.CONDITION
 
 
+def test_housing_requirement_title_is_condition() -> None:
+    """640: 무주택 요건 제목은 「공급대상」 장 아래로 잘못 들어가도 조건이다(LH 10년 평택·안성)."""
+    path = ["1 공급규모․공급대상 및 공급가격 등", "[주택 및 분양권등]"]
+    assert classify_clause_kind(path) == ClauseKind.CONDITION
+    assert classify_clause_kind(["1 공급대상", "[주택 및 분양권 등]"]) == ClauseKind.CONDITION
+    # 대괄호 제목만 본다. 소유 기준일 안내·주택 범위 설명은 그대로
+    assert classify_clause_kind(["￭ 주택 및 분양권등의 소유 기준일"]) == ClauseKind.GUIDE
+    assert classify_clause_kind(["1 공급대상", "■ 주택(분양권 등 포함)의 범위"]) == ClauseKind.DATA
+
+
 def test_spaced_titles_are_classified_without_blanks() -> None:
     """613: 「2 . 입 주 자 격 및 순 위」(SH 311965)·「4 신 청 자 격」(GH 800)·「1 공 급 개 요」."""
     assert classify_clause_kind(["2 . 입 주 자 격 및 순 위", "( 예비 ) 신혼부부"]) == (
