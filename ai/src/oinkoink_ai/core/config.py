@@ -82,6 +82,15 @@ class Settings(BaseSettings):
     gh_timeout_seconds: float = 60.0
     gh_max_attempts: int = 3
 
+    # 평면도(623): 공고 저장 뒤 LH·GH 공고 화면, 마이홈포털(기존 LH 단지), SH주택정보(SH 단지)에서
+    # 주택형별 평면도를 받아 문서 행으로 더한다. 끄면 배치가 평면도를 찾지 않는다
+    floor_plan_enabled: bool = True
+    lh_web_base_url: str = "https://apply.lh.or.kr"
+    myhome_base_url: str = "https://www.myhome.go.kr"
+    floor_plan_request_interval_seconds: float = 1.0
+    floor_plan_timeout_seconds: float = 30.0
+    floor_plan_max_attempts: int = 3
+
     # 단지 위치(505): 도로명주소 검색(행정안전부)·VWorld 지오코더로 좌표를, 카카오 로컬로 주변
     # 시설을 구한다. 도로명주소·VWorld 키가 비면 위치를 찾지 않고, 카카오 키가 비면 시설만 뺀다
     juso_api_key: SecretStr | None = None

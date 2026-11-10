@@ -107,6 +107,8 @@ from oinkoink_ai.worker.pipeline import (
 logger = logging.getLogger(__name__)
 
 type OpenConnection = Callable[[], AbstractContextManager[psycopg.Connection]]
+# 공고 버전 하나의 평면도 채우기(623). 건수(added·errors·download_failed …)를 돌려준다
+type FloorPlanUpdate = Callable[[str], Counter[str]]
 
 # 파싱하는 첨부. 양식(FORM)은 받지만 파싱하지 않는다(완료 기준)
 _PARSE_USES = (AttachmentUse.ANALYZE, AttachmentUse.NOTICE_FALLBACK)
@@ -154,10 +156,12 @@ def run_batch(
     limits: BatchLimits,
     today: date,
     geo: GeoClient | None = None,
+    floor_plans: FloorPlanUpdate | None = None,
 ) -> dict[str, object]:
     """배치 하나를 끝까지 돌고 `batch_job`을 DONE·FAILED로 끝낸다. 요약을 돌려준다.
 
-    `geo`가 없으면 단지는 위치 없이(SKIPPED) 저장한다.
+    `geo`가 없으면 단지는 위치 없이(SKIPPED) 저장한다. `floor_plans`가 있으면 저장한 공고마다
+    평면도를 찾아 문서 행을 더한다(623).
     """
     counts: Counter[str] = Counter()
     credits = 0  # 직접 호출이면 모을 때 미리 센 예상 크레딧
@@ -236,6 +240,7 @@ def run_batch(
             if saved_id is not None:
                 version_ids[notice.source_notice_id] = saved_id
                 _save_complexes(notice, saved_id, connect, geo, counts)
+                _save_floor_plans(saved_id, floor_plans, counts)
         attempts = [*recheck_attempts, *result.attempts]
         if queue is not None:
             held_attempts.append((attempts, version_ids))
@@ -245,7 +250,7 @@ def run_batch(
             break
     if queue is not None:
         credits, queue_error = _process_queue(
-            queue, connect, deps, counts, geo, credit_limit=limits.credit_limit
+            queue, connect, deps, counts, geo, floor_plans, credit_limit=limits.credit_limit
         )
         error = error or queue_error
         for attempts, version_ids in held_attempts:
@@ -291,6 +296,7 @@ def _process_queue(
     deps: PipelineDeps,
     counts: Counter[str],
     geo: GeoClient | None,
+    floor_plans: FloorPlanUpdate | None,
     *,
     credit_limit: int,
 ) -> tuple[int, str | None]:
@@ -339,6 +345,7 @@ def _process_queue(
         else:
             queued.version_ids[work.notice.source_notice_id] = saved_id
             _save_complexes(work.notice, saved_id, connect, geo, counts)
+            _save_floor_plans(saved_id, floor_plans, counts)
     return credits, None
 
 
@@ -359,6 +366,21 @@ def _save_complexes(
         return
     counts["complexes"] += len(notice.complexes)
     counts["complexes_located"] += found["located"]
+
+
+def _save_floor_plans(
+    notice_version_id: str, floor_plans: FloorPlanUpdate | None, counts: Counter[str]
+) -> None:
+    if floor_plans is None:
+        return
+    try:
+        found = floor_plans(notice_version_id)
+    except Exception as error:  # 평면도는 부가 정보라 공고 처리 결과를 바꾸지 않는다
+        counts["floor_plan_failed"] += 1
+        logger.exception("%s 평면도 저장 실패 (%s)", notice_version_id, type(error).__name__)
+        return
+    counts["floor_plans"] += found["added"]
+    counts["floor_plan_errors"] += found["errors"] + found["download_failed"]
 
 
 class CorrectionLinks:

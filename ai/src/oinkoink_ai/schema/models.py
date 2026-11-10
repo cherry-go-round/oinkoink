@@ -306,6 +306,8 @@ class Document(SchemaModel):
     parse_result_s3_key: str | None = None
     # HWP·HWPX를 바꾼 보기용 PDF 키(`converted/…`, 523). 바꾸지 않았거나 실패하면 비어 있다
     converted_s3_key: str | None = None
+    # 평면도 이미지의 주택형 기관 원값("31A(청년)", "49A", "36L", 623). 다른 문서는 비어 있다
+    house_type: str | None = None
     collected_at: datetime
     added_by_retry: bool | None = None
 

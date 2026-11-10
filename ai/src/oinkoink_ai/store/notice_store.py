@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,10 +20,12 @@ from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from oinkoink_ai.schema.models import Document
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.rows import (
     CHANGE_SUMMARY_SPEC,
     CLAUSE_SPEC,
+    DOCUMENT_COLLECTED,
     DOCUMENT_SPEC,
     EVIDENCE_ROLE,
     OBJECT_SPECS,
@@ -33,6 +35,7 @@ from oinkoink_ai.store.rows import (
     StoredRevision,
     TableSpec,
     build_extraction_result,
+    build_object_row,
     build_result_rows,
 )
 
@@ -207,6 +210,39 @@ def get_latest_rule_revision(conn: psycopg.Connection, notice_version_id: str) -
     if row is None or row["revision"] is None:
         raise NoticeRevisionNotFoundError(f"{notice_version_id}에 저장한 차수가 없습니다")
     return int(row["revision"])
+
+
+def add_notice_documents(
+    conn: psycopg.Connection, notice_version_id: str, documents: Sequence[Document]
+) -> int:
+    """이미 저장한 공고 버전에 파싱하지 않는 문서 행(평면도 이미지, 623)을 더하고 그 수를 낸다.
+
+    같은 문서 id가 이미 있으면 건너뛴다. 문서 행은 차수와 무관해 공개한 버전에도 더할 수 있다
+    (트리거는 원문 칸 UPDATE만 막는다). 없는 공고 버전이면 `LookupError`.
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT notice_version_id FROM notice_version WHERE source_notice_version_id = %s",
+            (notice_version_id,),
+        )
+        found = cur.fetchone()
+        if found is None:
+            raise LookupError(f"공고 버전 {notice_version_id}이 없습니다")
+        version_id = found["notice_version_id"]
+        added = 0
+        for document in documents:
+            row = build_object_row(DOCUMENT_SPEC, document)
+            row.values["processing_status"] = DOCUMENT_COLLECTED
+            cur.execute(
+                "SELECT 1 FROM notice_document"
+                " WHERE notice_version_id = %s AND source_document_id = %s",
+                (version_id, row.source_id),
+            )
+            if cur.fetchone() is not None:
+                continue
+            _insert_object(cur, row, version_id, None, {})
+            added += 1
+    return added
 
 
 # ---- 저장 ----

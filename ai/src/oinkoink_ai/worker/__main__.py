@@ -26,6 +26,10 @@
 - `fill-complexes --from … --to …`: 이미 저장한 LH 공고의 단지 위치를 채운다(505). 그 기간의 LH
   목록·상세를 다시 받아 DB에 있는 게시글만 단지 목록을 꺼내고, 위치·주변 시설을 찾아 저장한다.
   배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
+- `fill-floor-plans [--agency LH|SH|GH] [--ids NV…]`: 이미 저장한 공고(현재 버전)에 주택형별
+  평면도를 채운다(623). LH·GH 공고 화면, 마이홈포털(기존 LH 단지), SH주택정보(SH 단지)를
+  부르고 이미지를 S3에 둔다. 평면도 행이 이미 있는 버전은 건너뛴다. 배치는 새로 저장한 공고마다
+  같은 일을 한다.
 - `refresh-nearby`: 이미 저장한 단지 행 중 주변 시설이 옛 종류인 행만 저장된 좌표로 시설을 다시
   구한다(520). 카카오 로컬만 부르고 기관 API는 부르지 않아서 QA 공고 행도 고친다.
 - `relocate-evidence NV… [--apply]`: 523 전에 원본 HWP·HWPX로 파싱한 근거 조항(Q&A)을 보기용 PDF
@@ -41,9 +45,11 @@ import logging
 import signal
 import sys
 import threading
+from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager, ExitStack, nullcontext
 from datetime import date, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -67,6 +73,7 @@ from oinkoink_ai.core.llm import create_anthropic_client
 from oinkoink_ai.core.logging import configure_logging
 from oinkoink_ai.core.upstage import UpstageClient
 from oinkoink_ai.extract import create_extract_client
+from oinkoink_ai.floor_plan import FloorPlanClient, FloorPlanFinder
 from oinkoink_ai.geo.client import GeoClient, can_locate
 from oinkoink_ai.schema.codes import (
     Agency,
@@ -91,13 +98,14 @@ from oinkoink_ai.store.notice_store import (
     save_notice_revision,
 )
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
-from oinkoink_ai.worker.batch import BatchLimits, run_batch
+from oinkoink_ai.worker.batch import BatchLimits, FloorPlanUpdate, run_batch
 from oinkoink_ai.worker.complexes import refresh_nearby, update_notice_complexes
 from oinkoink_ai.worker.convert_pdf import (
     backfill_converted_pdfs,
     build_pdf_converter,
     convert_to_pdf,
 )
+from oinkoink_ai.worker.floor_plans import update_notice_floor_plans
 from oinkoink_ai.worker.llm_batch import BatchFill, BatchFiller, CreditExhaustedError, DirectLLM
 from oinkoink_ai.worker.llm_cache import (
     LOCAL_CACHE_PREFIX,
@@ -203,6 +211,7 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
         GHNoticeClient(settings) as gh_client,
         UpstageClient(settings) as upstage,
         _open_geo_client(settings) as geo,
+        FloorPlanClient(settings) as floor_plan_client,
     ):
         # 멈춘 공고를 다음 배치가 다시 해도 끝난 묶음은 다시 과금하지 않는다(360)
         llm, batch, fallback = build_extract_llm(settings, store, SERVER_CACHE_PREFIX)
@@ -236,7 +245,41 @@ def run_batch_job(settings: Settings, job: BatchJob, connect: Connect) -> None:
             ),
             today=datetime.now(KST).date(),
             geo=geo,
+            floor_plans=_build_floor_plan_update(settings, connect, store, floor_plan_client),
         )
+
+
+def _build_floor_plan_update(
+    settings: Settings, connect: Connect, store: ObjectStore, client: FloorPlanClient
+) -> FloorPlanUpdate | None:
+    """저장한 공고 버전 하나의 평면도 채우기(623). 설정으로 껐으면 None."""
+    if not settings.floor_plan_enabled:
+        return None
+    finder = FloorPlanFinder(client, settings)
+    return partial(update_notice_floor_plans, lambda: connect(settings), store, client, finder)
+
+
+def run_fill_floor_plans(
+    settings: Settings, connect: Connect, *, agencies: Sequence[Agency], ids: Sequence[str]
+) -> int:
+    """이미 저장한 공고의 현재 버전에 평면도를 채운다(623). `ids`가 있으면 그 버전만."""
+    if ids:
+        targets = list(ids)
+    else:
+        with connect(settings) as conn:
+            targets = [v for a in agencies for v in list_current_notice_versions(conn, a).values()]
+    store = S3ObjectStore(settings)
+    total: Counter[str] = Counter()
+    with FloorPlanClient(settings) as client:
+        finder = FloorPlanFinder(client, settings)
+        for notice_version_id in targets:
+            total.update(
+                update_notice_floor_plans(
+                    lambda: connect(settings), store, client, finder, notice_version_id
+                )
+            )
+    logger.info("fill-floor-plans: 공고 버전 %d개, %s", len(targets), dict(total))
+    return 0
 
 
 def build_extract_llm(
@@ -571,6 +614,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         collect.add_argument("--store-dir", type=Path, default=Path(".local-store"))
         collect.add_argument("--out", type=Path, default=Path(f".local-runs/{name}.json"))
         collect.add_argument("--s3", action="store_true", help="원본을 실제 S3에 쓴다")
+    floor = commands.add_parser("fill-floor-plans", help="저장한 공고에 평면도 채우기(623)")
+    floor.add_argument("--agency", default="LH,SH,GH", help="기관(쉼표). 기본 LH,SH,GH")
+    floor.add_argument("--ids", default="", help="이 공고 버전 id(쉼표)만. 예: NV-SH428-1")
     fill = commands.add_parser("fill-complexes", help="저장한 LH 공고의 단지 위치 채우기(505)")
     fill.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
     fill.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
@@ -607,6 +653,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             use_s3=args.s3,
             limit=args.limit,
             ids=[i for i in args.ids.split(",") if i],
+        )
+    if args.command == "fill-floor-plans":
+        return run_fill_floor_plans(
+            settings,
+            open_connection,
+            agencies=[Agency(a.strip().upper()) for a in args.agency.split(",") if a.strip()],
+            ids=[i.strip() for i in args.ids.split(",") if i.strip()],
         )
     if args.command == "fill-complexes":
         return run_fill_complexes(settings, args.start, args.end, open_connection)
