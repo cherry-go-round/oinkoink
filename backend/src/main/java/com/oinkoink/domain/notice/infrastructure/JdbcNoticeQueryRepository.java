@@ -199,6 +199,23 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     }
 
     @Override
+    public Map<String, String> findRecruitUnitKeys(long noticeVersionId, int ruleRevision) {
+        Map<String, String> keys = new LinkedHashMap<>();
+        jdbcClient.sql("""
+                select source_recruit_unit_id, natural_key
+                from housing.recruitment_unit
+                where notice_version_id = :noticeVersionId and rule_revision = :ruleRevision
+                order by recruit_unit_id
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .query((rs, rowNum) -> Map.entry(rs.getString("source_recruit_unit_id"), rs.getString("natural_key")))
+            .list()
+            .forEach(entry -> keys.put(entry.getKey(), entry.getValue()));
+        return keys;
+    }
+
+    @Override
     public List<Allocation> findAllocations(long noticeVersionId, int ruleRevision) {
         return jdbcClient.sql("""
                 select c.source_apply_track_id, u.source_recruit_unit_id, a.house_type, a.units,

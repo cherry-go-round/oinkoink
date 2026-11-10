@@ -361,6 +361,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 수정은 모두 「현실이 바뀜」으로 보고 저장한 날부터 적용한다. 잘못 입력 정정을 묻는 화면·요청 칸은 없다. U1·U4·A23 요청·응답 모양은 그대로다
 - 기준일에 맞는 값은 판정 엔진이 고른다. BE는 판정 요청 `person.fact_history`에 값이 바뀐 칸의 시점별 값을 싣는다(BE 내부 계약, judgment README). 엔진이 이 칸을 받게 배포될 때까지 BE 설정으로 보내기를 꺼 두므로, 그 전까지 판정은 지금 값으로 한다
 
+### 11/10 공고별 찜 (-534)
+
+- S4-A(찜 → 이상형 월드컵 → 저장됨)용 F1~F3을 더했다. F는 FUT(2차 기능) 번호다. 저장한 주택(저장됨) API는 -535에서 F4부터 더한다
+- 찜은 「단지 × 주택형」 단위다. 주소에는 A15 `recruitUnitId`와 A17 `houseType`을 그대로 쓴다. BE는 재추출에도 같은 단지를 찾도록 모집단위 이름표로 저장한다(ADR 0021)
+- 어필 한 마디(생활환경 말풍선) 문장은 FE가 만든다(ADR 0013과 같은 원칙). 비교할 생활환경 값은 아직 없다. 시연 단지 좌표·주변 시설을 채우는 -608에서 F1에 칸을 더한다
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -409,6 +415,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | **임대조건·계산** | 임대조건·보증금 전환·전세임대 예상 금액 | `A17` · `A18` · `A19` |
 | **신청 관리** | 목록·상세·상태 변경·제출 기록·기록 삭제·중복신청 안내 | `B2` · `B3` · `B4` · `B5` · `B6` · `B7` · `B15` |
 | **신청 기록 등록** | 공고 검색·입력 정보·공고 연결 등록·직접 입력 등록·입력 내용 수정 | `B8` · `B9` · `B10` · `B11` · `B12` · `B13` |
+| **찜·이상형 월드컵** | 하트·찜 직후 팝업·월드컵 입구 문구·월드컵 참가 카드 | `F1` · `F2` · `F3` |
 | **내 프로필** | 온보딩 단계 저장·완료·내 프로필 | `U1` · `U2` · `U3` |
 
 ### 전체 Endpoint 목록
@@ -464,6 +471,9 @@ API 이름은 용어사전의 뜻을 따른다.
 | B20 | `GET` | `/me/housing-applications/{applicationId}/documents` | 서류 목록·미리 보기·서류 정보 없음 (PRE-02·06) |
 | B21 | `GET` | `/me/housing-applications/{applicationId}/documents/{requirementId}` | 서류 발급 기준 상세 (PRE-03) |
 | B22 | `GET` | `/me/housing-applications/{applicationId}/document-progress` | 서류 준비 진행률·카드 요약 (PRE-05) |
+| F1 | `GET` | `/me/notices/{noticeId}/house-likes` | 공고별 찜 목록·카드 값·찜 개수 (FUT-13, -534) |
+| F2 | `PUT` | `/me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}` | 찜하기 (FUT-13, -534) |
+| F3 | `DELETE` | `/me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}` | 찜 풀기 (FUT-13, -534) |
 | U1 | `PUT` | `/members/me/onboarding/steps/{step}` | 온보딩 단계 저장 (USR-01) |
 | U2 | `POST` | `/members/me/onboarding/complete` | 온보딩 완료 (USR-01) |
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
@@ -6057,6 +6067,129 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 | --- | --- |
 | `stage`·`basis`로 단계 근거 문장 만들기, 출처 코드 표시 이름, D-day | `FE`(-334) |
 | 목록 카드마다 B22를 부르는 부담이 크면 B2 항목에 n/m을 더할지 | `BE`·`FE` |
+
+---
+
+## F1~F3 공고별 찜
+
+S4-A 「찜 → 이상형 월드컵 → 저장됨」의 찜 부분이다(FUT-13, BE -534, FE -560). 화면은 와이어프레임 01·01-1·02·02-1·03·04·04-1(Figma 「09 고도화」 FUT-02·06·07·13~15 섹션, Jira -538 「11/09 화면 결정」). 저장한 주택(저장됨)·「다시 고르기」·신청 관리 저장됨 카드는 -535(F4~)다.
+
+### Endpoint
+
+```javascript
+GET    /me/notices/{noticeId}/house-likes?trackId={trackId}                            // F1 찜 목록
+PUT    /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={trackId}  // F2 찜하기
+DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={trackId}  // F3 찜 풀기
+```
+
+- 로그인 필요. 회원은 JWT로 정하므로 다른 회원의 찜은 주소로도 닿지 않는다. 요청 본문은 없다
+- `recruitUnitId`는 A15 `units[].recruitUnitId`, `houseType`은 A17 `rows[].houseType`(예: `29`, `29S`) 그대로다. 주소에 넣을 때 URL 인코딩한다
+- `trackId`(선택)는 A15·A17에 보내는 것과 같은 신청 구분 id다. 공고 상세에서 고른 신청 구분을 세 API에 모두 같이 보낸다
+- F2는 이미 찜한 주택이면 그대로 두고, F3은 찜하지 않은 주택이어도 200이다(여러 번 보내도 결과가 같다). 하트를 빨리 여러 번 눌러도 오류가 나지 않는다
+
+### 찜 단위
+
+- 찜 하나 = 단지(모집단위) × 주택형. 1세대 1주택만 신청할 수 있고 같은 단지·같은 공급유형의 금액이 같아서다. 평면은 추첨이라 고르지 않는다
+- 공고의 지금 버전·규칙 차수에서 그 모집단위에 그 주택형 공급 배정이 있어야 찜할 수 있다. `trackId`를 주면 그 신청 구분 배정이 있어야 한다
+- 재추출로 단지가 없어지면 그 찜은 F1에서 빠지고 개수에서도 빠진다(지워지지는 않아 단지가 돌아오면 다시 보인다)
+
+### F1 Response
+
+```json
+{
+  "noticeId": "N-SH428",
+  "trackId": "AT-SH428-1-youth-general",
+  "likeCount": 2,
+  "likes": [
+    {
+      "recruitUnitId": "RU-c8036b71-B08-2-12",
+      "houseType": "29",
+      "name": "방화스카이포레",
+      "regionLabel": "서울특별시 강서구",
+      "exclusiveAreaM2": 29.09,
+      "rent": { "deposit": 72720000, "monthlyRent": 266000 },
+      "rentRange": null,
+      "rentConditional": false,
+      "saved": false,
+      "likedAt": "2026-11-10T10:00:00+09:00"
+    },
+    {
+      "recruitUnitId": "RU-c8036b71-B08-5-09",
+      "houseType": "39",
+      "name": "은뜨락 (서울리츠1호)",
+      "regionLabel": "서울특별시 은평구",
+      "exclusiveAreaM2": 39.49,
+      "rent": null,
+      "rentRange": { "deposit": { "min": 91800000, "max": 97200000 }, "monthlyRent": { "min": 367000, "max": 389000 } },
+      "rentConditional": true,
+      "saved": false,
+      "likedAt": "2026-11-10T10:01:00+09:00"
+    }
+  ]
+}
+```
+
+| 필드 | 출처 | 설명 |
+| --- | --- | --- |
+| `likeCount` | `BE` | `likes`의 수. 찜 직후 팝업 「찜한 주택이 N개예요」·월드컵 입구 문구에 쓴다 |
+| `likes[]` | `DB/BE` | 지금 공고에 있는 찜, 찜한 순서(오래된 것부터). 없으면 빈 배열 |
+| `recruitUnitId` | `DB` | **지금 차수의** 모집단위 id. 재추출하면 값이 바뀔 수 있으므로 FE는 저장해 두지 말고 F1·A15에서 받은 값을 쓴다 |
+| `houseType` | `DB` | 주택형 원문 |
+| `name`·`regionLabel` | `DB` | A15와 같은 값. `regionLabel`은 「시·도 시·군·구」(예: 「서울특별시 강서구」). 대결 카드 제목 오른쪽 자치구는 FE가 이 값에서 줄여 쓴다. 모르면 `null` |
+| `exclusiveAreaM2` | `DB` | 그 주택형 임대조건 행의 전용면적(㎡). 없으면 `null` |
+| `rent` | `BE` | 하나로 정한 보증금·월세(원). 아래 「금액 고르기」 |
+| `rentRange` | `BE` | `rent`를 정하지 못했을 때 남은 행들의 최소~최대. `deposit`·`monthlyRent` 각각 `{min, max}`, 그 칸 값이 하나도 없으면 `null` |
+| `rentConditional` | `BE` | 행이 여럿이라 하나로 정하지 못했으면 `true`. A15와 같이 「주택형·신청 조건에 따라 달라요」 |
+| `saved` | `DB` | 이 공고의 저장한 주택이면 `true`(06 「저장됨 · 이 공고에 신청할 주택」 띠). 저장은 -535 |
+| `likedAt` | `DB` | 찜한 시각(KST) |
+
+내 순위·가점, 비교 뱃지(「월세가 더 저렴해요」 등), 사진·평면도(-608)는 싣지 않는다.
+
+### 금액 고르기
+
+그 주택형 임대조건 행(A17 `rows[]` 중 `houseType`이 같은 행, 없으면 주택형이 없는 행)에서 고른다. 금액 값이 있는 행(`valueStatus: PRESENT`)만 본다.
+
+| 경우 | `rent` | `rentRange` | `rentConditional` |
+| --- | --- | --- | --- |
+| 행이 하나 | 그 행 | `null` | `false` |
+| 여러 행 중 회원에게 해당하는 행(A17 `condition.appliesToMe: TRUE`, 조건 없는 행 포함)이 하나 | 그 행 | `null` | `false` |
+| 그 밖(판정 기록 없음, 해당 행 0개·2개 이상) | `null` | 해당하지 않는 행(`FALSE`)을 뺀 행들의 최소~최대 | `true` |
+| 금액 값이 있는 행이 없음 | `null` | `null` | `false` |
+
+### F2·F3 Response
+
+```json
+{ "noticeId": "N-SH428", "trackId": "AT-SH428-1-youth-general", "likeCount": 3 }
+```
+
+`likeCount`는 같은 `trackId`로 F1을 부를 때의 개수다.
+
+### 오류
+
+| HTTP | 코드 | 경우 |
+| --- | --- | --- |
+| 401 | `UNAUTHORIZED` | 로그인 안 함 |
+| 404 | `NOTICE_NOT_FOUND` | 없는 공고(F1~F3) |
+| 404 | `HOUSE_NOT_FOUND` | F2만. 지금 공고에 없는 모집단위·주택형, 또는 `trackId` 배정이 없는 주택 |
+
+### FE 연동 메모 (-560, 화면별)
+
+이 절은 FE 구현용 요약이다. 화면 문구는 Jira -538 「11/09 화면 결정」이 기준이다.
+
+| 화면(와이어프레임) | 부를 API | 할 일 |
+| --- | --- | --- |
+| 01 공고 상세 주택 섹션 | A15·F1(같은 `trackId`) | 카드 우상단 하트: F1 `likes`에 `recruitUnitId`가 같은 찜이 하나라도 있으면 채움. 카드의 오른쪽 `›`는 지운다. 하트 누르는 영역(44pt 이상)은 카드 이동과 따로 둔다 |
+| 01 하트 누름 | A17(그 모집단위) → F2 또는 F3 | 그 단지의 내 신청 구분 주택형이 1개면 바로 F2/F3. 2개 이상이면 02-1 주택형 고르기 시트(주택형마다 하트). 주택형 목록은 A17 `rows[].houseType`에서 중복을 뺀다 |
+| 01-1 월드컵 입구 한 줄 | F1 `likeCount`(F2·F3 응답의 `likeCount`로 바로 갱신) | 0개 「마음에 드는 주택을 찜해 봐요!」(누르지 않음) / 1개 「찜한 주택 1개 저장하기 ›」 / 2개 이상 「찜한 주택 N개로 이상형 월드컵 하기 ›」. 주택은 「곳」이 아니라 「개」로 센다 |
+| 02 주택 상세 | F1 | 우상단 하트 채움은 01과 같은 규칙(주택형 단위면 그 주택형) |
+| 03 찜 직후 팝업 | F2 응답 `likeCount` | 2개 이상 「찜했어요! 이 공고에서 찜한 주택이 N개예요.」 → 「찜한 주택 N개로 이상형 월드컵 하기」 / 1개 「지금 찜한 주택은 1개예요. 1개 더 찜하면 이상형 월드컵을 할 수 있어요.」 → 「찜한 주택 1개 저장하기」. 둘 다 「더 둘러볼게요」로 닫는다 |
+| 04 월드컵 시작·04-1 대결 | F1(참가 목록) | 카드: 사진 자리(-608 전까지 비움), 제목 「`name` · 전용 `exclusiveAreaM2`㎡」와 오른쪽 자치구(`regionLabel`), **보증금·월세 두 값만 크게**(`rent`, 없으면 `rentRange`를 「9,180만~9,720만 원」처럼 + 「조건에 따라 달라요」). 대진·진행·우승은 FE 상태로만 한다(BE 호출 없음) |
+| 04-1 어필 한 마디 | (재료는 -608 뒤 F1에 추가) | 문장은 FE가 템플릿으로 만든다. 두 주택의 생활환경 값만 비교해 이긴 항목 하나로 「제가 지하철역이 [000]m 더 가까워요!」처럼 쓰고, 이긴 항목이 없거나 값이 없으면 말풍선을 띄우지 않는다. 지금은 값이 없어 모든 대결에서 말풍선이 없다. 보증금·월세·면적은 말풍선에 넣지 않는다 |
+| 06 저장한 뒤 | F1 `saved` | 저장한 단지 카드 표시. 저장·다시 고르기 API는 -535 |
+
+- A17 행에는 주택형이 있어도 그 주택형 공급 배정이 없을 수 있다(예: 샘플 강동리엔파크 11단지 29형). 그런 주택형은 F2가 404 `HOUSE_NOT_FOUND`를 준다. 주택형 고르기 시트에서는 F2가 404면 그 주택형을 「찜할 수 없는 주택형」으로 보고 하트를 빈 채로 둔다
+- F3로 저장한 주택(`saved: true`)의 찜을 풀면 저장도 함께 풀린다. 확인 문구를 띄울지는 FE가 정한다(-560)
+- 찜 직후 화면을 다시 그릴 때는 F2·F3 응답 `likeCount`로 입구 문구를 바로 바꾸고, 하트 채움은 F1을 다시 불러 맞춘다
 
 ---
 
