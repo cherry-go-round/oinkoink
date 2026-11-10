@@ -35,6 +35,20 @@ describe('listUnitFloorPlans', () => {
     expect(listUnitFloorPlans(plans, '천왕연지마을 1')).toEqual([]);
     expect(listUnitFloorPlans(plans, null)).toEqual([]);
   });
+
+  it('이름의 숫자가 다른 단지 평면도는 고르지 않는다', () => {
+    const plans = [
+      plan('a', '22A', '화성진안1 경기행복주택'),
+      plan('b', '22A', '화성진안2 경기행복주택'),
+      plan('c', '16A', '동탄호수공원(A76-1) 경기행복주택'),
+      plan('d', '17', '강동리엔파크 11단지'),
+      plan('e', '17', '강동리엔파크 14단지'),
+    ];
+
+    expect(listUnitFloorPlans(plans, '화성 진안1').map((p) => p.fileId)).toEqual(['a']);
+    expect(listUnitFloorPlans(plans, '동탄 호수공원').map((p) => p.fileId)).toEqual(['c']);
+    expect(listUnitFloorPlans(plans, '강동리엔파크 14단지').map((p) => p.fileId)).toEqual(['e']);
+  });
 });
 
 describe('getHouseTypeKey', () => {

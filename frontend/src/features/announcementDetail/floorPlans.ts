@@ -5,8 +5,8 @@ import type { FloorPlanItem, RentConditionRow } from './types';
 
 /**
  * 모집단위의 평면도. 단지 이름이 있는 평면도는 모집단위 이름과 지명 부분이 서로 포함되는 것만 고른다.
- * 공고의 평면도에 단지 이름이 하나도 없으면(단지 하나 공고) 전부다. 단지 이름이 있는 평면도가 섞였는데
- * 하나도 맞지 않으면 빈 목록이다(다른 단지 평면도를 보여 주지 않는다).
+ * 이름에 든 숫자(「진안1」·「11단지」)도 같아야 한다. 공고의 평면도에 단지 이름이 하나도 없으면(단지 하나 공고)
+ * 전부다. 단지 이름이 있는 평면도가 섞였는데 하나도 맞지 않으면 빈 목록이다(다른 단지 평면도를 보여 주지 않는다).
  */
 export function listUnitFloorPlans(
   floorPlans: readonly FloorPlanItem[],
@@ -21,8 +21,29 @@ export function listUnitFloorPlans(
   }
   return floorPlans.filter((plan) => {
     const core = getNameCore(plan.complexName ?? '');
-    return core.length >= 2 && (core.includes(unitCore) || unitCore.includes(core));
+    return (
+      core.length >= 2 &&
+      (core.includes(unitCore) || unitCore.includes(core)) &&
+      hasSameNameNumbers(plan.complexName ?? '', unitName ?? '')
+    );
   });
+}
+
+/**
+ * 두 이름의 숫자(괄호 밖)가 같은지. 한쪽에 숫자가 없으면 같다고 본다. 지명 비교(`getNameCore`)는 숫자를 빼서
+ * 「화성 진안1」과 「화성진안2 경기행복주택」, 「강동리엔파크 11단지」와 「강동리엔파크 14단지」를 가르지 못한다.
+ */
+function hasSameNameNumbers(a: string, b: string): boolean {
+  const numbersA = getNameNumbers(a);
+  const numbersB = getNameNumbers(b);
+  if (numbersA.length === 0 || numbersB.length === 0) {
+    return true;
+  }
+  return numbersA.join(',') === numbersB.join(',');
+}
+
+function getNameNumbers(name: string): string[] {
+  return [...new Set(name.replace(/\([^)]*\)/g, '').match(/\d+/g) ?? [])].sort();
 }
 
 /**
