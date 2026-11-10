@@ -49,7 +49,8 @@ public interface NoticeQueryRepository {
     Optional<NoticeVersion> findVersion(long noticeVersionId);
 
     /**
-     * 「공고 원문 보기」로 열 현재 버전 공고문: {@code document_kind = NOTICE}이고 파일을 받은 첫 PDF의 문서 id.
+     * 「공고 원문 보기」로 열 현재 버전 공고문: {@code document_kind = NOTICE}이고 파일을 받은 문서 id.
+     * 원래 PDF가 먼저이고, 없으면 보기용 PDF({@code payload_json.converted_s3_key}, -523)가 있는 HWP·HWPX다(-552).
      */
     Optional<String> findNoticeFileId(long noticeVersionId);
 

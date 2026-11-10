@@ -207,6 +207,10 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 - A9: `<문서 id>`는 보기용 PDF가 있으면 그것을, `<문서 id>-original`은 원본을 서명한다
 - 바꾸지 못한 파일(변환 실패, ZIP 안 양식 등)은 지금처럼 그 줄이 `DOWNLOAD`다
 
+### 11/10 A14 공고문 id에 보기용 PDF 포함 (-552)
+
+- A14 `noticeFileId`: 원래 PDF 공고문이 없으면 보기용 PDF가 있는 HWP·HWPX 공고문 id를 준다. 원래 PDF가 있으면 그것이 먼저다. 바꾸지 못한 HWP뿐이면 지금처럼 `null`이다. FE는 바꿀 것이 없다
+
 ### 11/04 내 신청 목록·상세 구현 (-252)
 
 - B2·B3를 구현하며 -375 구현(ADR 0008)에 맞췄다. 종료는 `status: CLOSED`가 아니라 `completed: true`다. `status`는 종료한 기록도 마지막 진행 상태를 그대로 준다. `terminationReason`에 `CONTRACT_COMPLETED`는 없다. 계약 완료로 종료한 기록은 `completed: true` + `status: CONTRACTED` + 사유 `null`이다
@@ -2604,7 +2608,7 @@ GET /notices/{noticeId}
 | `canceled` | `DB` | `notice_version.post_status = CANCELLED`. 상태 자리 「공고 취소」, 하단 「취소 안내 보기」(팝업 문구는 FE 고정) |
 | `corrected` | `DB` | A11 카드와 같다 |
 | `applyUrl` | `DB` | `notice.source_url`(기관 게시글 주소). 「신청하러 가기」·「공식 신청 페이지」 |
-| `noticeFileId` | `BE` | 「공고 원문 보기」로 여는 현재 버전 공고문(A10에서 `kind: NOTICE`이고 파일이 있는 첫 PDF). 없으면 `null` → `applyUrl`로 연다 |
+| `noticeFileId` | `BE` | 「공고 원문 보기」로 여는 현재 버전 공고문(A10에서 `kind: NOTICE`이고 파일이 있는 첫 PDF). 원래 PDF가 없으면 보기용 PDF로 바꾼 HWP·HWPX 공고문(-523·-552). 없으면 `null` → `applyUrl`로 연다 |
 
 하단 버튼 문구는 FE가 `receipt.status`·`canceled`·신청 기록 여부로 고른다. 신청 기록 여부는 B2 `noticeId`로 확인한다.
 
