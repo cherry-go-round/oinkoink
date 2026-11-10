@@ -182,6 +182,8 @@ done
 | `KAKAO_APP_ID` | 예 | 카카오 콘솔 → 내 애플리케이션 → 앱의 **앱 ID**(숫자만). 앱 SDK 로그인 토큰이 우리 앱의 것인지 확인한다. REST API 키와 다른 값이다(S15P31A303-575) |
 | `KAKAO_CLIENT_SECRET` | 아니오 | 카카오 콘솔 → 보안 → Client Secret을 켰을 때만 |
 | `KAKAO_REDIRECT_URI` | 아니오 | 카카오 콘솔에 등록한 Redirect URI. 없으면 `https://oinkoink.kr/auth/kakao/callback`(S15P31A303-335) |
+| `TMAP_APP_KEY` | 아니오 | SK open API 콘솔의 TMAP 대중교통 상품 앱 키. 없으면 출퇴근 경로(A29)가 모두 `UNAVAILABLE`이다(S15P31A303-508) |
+| `TRANSIT_DAILY_CALL_LIMIT` | 아니오 | TMAP 하루(KST) 호출 상한. 없으면 200. `0`이면 부르지 않는다(비상 정지, S15P31A303-508) |
 
 비밀값이 아닌 판정 API 주소(`JUDGMENT_API_BASE_URL`)는 이 파일이 아니라 `compose.yaml`의 `environment`에 있다(S15P31A303-397).
 

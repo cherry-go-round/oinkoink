@@ -361,6 +361,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 수정은 모두 「현실이 바뀜」으로 보고 저장한 날부터 적용한다. 잘못 입력 정정을 묻는 화면·요청 칸은 없다. U1·U4·A23 요청·응답 모양은 그대로다
 - 기준일에 맞는 값은 판정 엔진이 고른다. BE는 판정 요청 `person.fact_history`에 값이 바뀐 칸의 시점별 값을 싣는다(BE 내부 계약, judgment README). 엔진이 이 칸을 받게 배포될 때까지 BE 설정으로 보내기를 꺼 두므로, 그 전까지 판정은 지금 값으로 한다
 
+### 11/09 출퇴근 경로·내 장소 (-508)
+
+- A29 `POST /me/commutes`를 더했다. 단지·매물 좌표(여러 개 가능)에서 회원이 저장한 장소까지 대중교통 경로(시간·환승·도보·요금·구간)를 준다. 매물 상세·공고 상세 생활정보의 「출퇴근」 칩이 쓴다.
+- U6~U9 내 장소(`/me/places`)를 더했다. 직장·학교 등 도착 장소를 회원 정보에 저장한다(회원당 5개). 개인정보 수집·이용 동의에 선택 항목 「출퇴근 장소」를 더했다(2026-11-10 판).
+- 경로는 BE가 요청 때 TMAP 대중교통(SK open API)으로 구한다. 칸마다 실패할 수 있어 `status`로 알린다. 하루 호출 상한(예산)에 걸리면 `UNAVAILABLE`이다.
+
 ### 11/10 공고별 찜 (-534)
 
 - S4-A(찜 → 이상형 월드컵 → 저장됨)용 F1~F3을 더했다. F는 FUT(2차 기능) 번호다. 저장한 주택(저장됨) API는 -535에서 F4부터 더한다
@@ -449,6 +455,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | A26 | `DELETE` | `/me/household-members/{memberId}` | 세대원 삭제 (USR-06, 초안) |
 | A27 | `POST` | `/me/children` | 자녀 추가 (USR-06, 초안) |
 | A28 | `GET` | `/notices/{noticeId}/complexes` | 주택 탭 단지 위치·생활환경 (FUT-03·09~12, -505) |
+| A29 | `POST` | `/me/commutes` | 단지·매물에서 내 장소까지 대중교통 출퇴근 경로 (FUT, -508) |
 | B1 | `GET` | `/me/home/applications` | 홈 「내 공고」 진행 중 신청 기록 카드 (APP-05·DUP-01) |
 | B2 | `GET` | `/me/housing-applications` | 내 신청 목록 (APP-05) |
 | B3 | `GET` | `/me/housing-applications/{applicationId}` | 신청 상세·종료 상세 (APP-02·03) |
@@ -479,6 +486,10 @@ API 이름은 용어사전의 뜻을 따른다.
 | U3 | `GET` | `/members/me/profile` | 내 프로필 (USR-02) |
 | U4 | `PUT` | `/members/me/profile/steps/{step}` | 내 정보 영역 수정 (USR-02·CHG) |
 | U5 | `POST` | `/members/me/profile/steps/{step}/change-preview` | 내 정보 저장 전 확인 (CHG) |
+| U6 | `GET` | `/me/places` | 내 장소 목록 (FUT, -508) |
+| U7 | `POST` | `/me/places` | 내 장소 추가 (FUT, -508) |
+| U8 | `PUT` | `/me/places/{placeId}` | 내 장소 수정 (FUT, -508) |
+| U9 | `DELETE` | `/me/places/{placeId}` | 내 장소 삭제 (FUT, -508) |
 
 ### 내 분석 호출 흐름
 
@@ -3991,6 +4002,120 @@ GET /notices/{noticeId}/complexes
 - 좌표·주변 시설은 AI 배치(이미 저장한 공고는 `fill-complexes`)가 도로명주소 검색·VWorld·카카오 로컬로 미리 구한다. BE는 외부 API를 부르지 않는다.
 - 단지 행은 규칙 차수와 무관하다. 재추출해도 그대로다.
 
+## A29 출퇴근 경로
+
+### Endpoint
+
+```javascript
+POST /me/commutes
+```
+
+### 역할
+
+매물(주택) 상세·공고 상세 지도 아래 생활정보의 「출퇴근」 칩(FUT, 개발 순서 S4-B). 단지·매물 좌표에서 회원이 저장한 장소(U6~U9, 직장·학교 등)까지 대중교통 경로를 보여 준다. 이상형 월드컵 어필 한 마디(-534)도 같은 API를 쓸 수 있다. 로그인 필요. FE는 저장한 장소가 없으면 먼저 장소를 받는다(U7).
+
+### Request
+
+```json
+{
+  "placeId": "12",
+  "departAt": "08:00",
+  "origins": [
+    { "key": "N-LH-2015122300020987#0", "latitude": 37.4007, "longitude": 126.7246 },
+    { "key": "N-LH-2015122300020987#1", "latitude": 37.4051, "longitude": 126.7302 }
+  ]
+}
+```
+
+| 필드 | 필수 | 설명 |
+| --- | --- | --- |
+| `placeId` | Y | 도착 장소. U6 `placeId`. 서버가 저장된 좌표를 읽는다(도착 좌표는 요청에 싣지 않는다) |
+| `departAt` | N | 출발 시각 `HH:mm`(KST). 없으면 `08:00`. BE가 오늘 뒤 가장 가까운 평일의 그 시각으로 경로를 찾는다(주말·심야 운행 차이를 피한다) |
+| `origins[]` | Y | 출발점 1~10개. `key`는 FE가 정하는 구분값으로 응답에 그대로 돌려준다(예: A28 단지는 `{noticeId}#{순번}`). 좌표는 A28 `latitude`·`longitude` 등. 매물 상세는 1개, 공고 상세는 단지 수만큼 |
+
+### Response
+
+```json
+{
+  "provider": "TMAP",
+  "departAt": "2026-11-10T08:00:00+09:00",
+  "place": { "placeId": "12", "label": "직장", "name": "역삼역" },
+  "items": [
+    {
+      "key": "N-LH-2015122300020987#0",
+      "status": "OK",
+      "totalMinutes": 27,
+      "transferCount": 0,
+      "walkMinutes": 8,
+      "fare": 1550,
+      "legs": [
+        { "mode": "WALK", "minutes": 3, "routeName": null, "routeColor": null,
+          "startName": "출발지", "endName": "건대입구역" },
+        { "mode": "SUBWAY", "minutes": 18, "routeName": "수도권2호선", "routeColor": "009D3E",
+          "startName": "건대입구역", "endName": "역삼역" },
+        { "mode": "WALK", "minutes": 5, "routeName": null, "routeColor": null,
+          "startName": "역삼역", "endName": "도착지" }
+      ]
+    },
+    {
+      "key": "N-LH-2015122300020987#1",
+      "status": "UNAVAILABLE",
+      "totalMinutes": null,
+      "transferCount": null,
+      "walkMinutes": null,
+      "fare": null,
+      "legs": []
+    }
+  ]
+}
+```
+
+| 필드 | 출처 | 설명 |
+| --- | --- | --- |
+| `provider` | `BE` | 경로 출처. FE가 결과 아래에 「대중교통 정보: TMAP」으로 표시한다 |
+| `departAt` | `BE` | 실제로 찾은 출발 시각 |
+| `place` | `DB` | 도착 장소(U6과 같은 `placeId`·`label`·`name`). 카드 문장 「직장까지 27분 걸려요」에 쓴다 |
+| `items[]` | `BE` | `origins` 순서 그대로 |
+| `status` | `BE` | `OK` · `NO_ROUTE`(경로 없음: 너무 가깝거나 주변 정류장 없음) · `UNAVAILABLE`(제공사 오류·10초 초과·하루 호출 상한·키 없음) |
+| `totalMinutes` | 제공사 | 가장 빠른 경로의 총 소요 시간(분, 반올림). `OK`가 아니면 `null` |
+| `transferCount` | 제공사 | 그 경로의 환승 횟수 |
+| `walkMinutes` | 제공사 | 그 경로의 총 도보 시간(분, 반올림) |
+| `fare` | 제공사 | 대중교통 요금(원). 모르거나 제공사가 0원으로 주면 `null`이다(무료 노선과 요금 미제공을 구별할 수 없음, 508 시험 정선 농어촌버스). FE는 `null`이면 요금을 숨긴다 |
+| `legs[]` | 제공사 | 구간 순서. 구간 막대(분 비율)와 구간 목록에 쓴다. `OK`가 아니면 `[]` |
+| `legs[].mode` | 제공사 | `WALK` · `BUS` · `SUBWAY` · `EXPRESSBUS` · `TRAIN` · `AIRPLANE` · `FERRY` 등 TMAP 수단 그대로. 모르는 값이면 FE는 일반 아이콘 |
+| `legs[].minutes` | 제공사 | 구간 시간(분, 반올림) |
+| `legs[].routeName` | 제공사 | 노선 이름(예: 「수도권2호선」, 「간선:472」). 도보는 `null` |
+| `legs[].routeColor` | 제공사 | 노선 색(16진수 6자리, `#` 없음). 없으면 `null` |
+| `legs[].startName` · `endName` | 제공사 | 구간 시작·끝 이름(정류장·역). 첫 구간 시작은 「출발지」, 마지막 구간 끝은 「도착지」 |
+
+### 오류
+
+| 상황 | 응답 |
+| --- | --- |
+| `placeId`가 없거나 본인 장소가 아님 | 404 `PLACE_NOT_FOUND` |
+| `origins` 0개·10개 초과, 좌표가 국내 범위 밖(위도 33~39, 경도 124~132), `departAt` 형식 오류 | 400 `VALIDATION_FAILED` |
+| 회원별 요청 한도 초과(분당 20회) | 429 `COMMUTE_RATE_LIMITED` |
+| 칸별 실패(경로 없음·제공사 오류·하루 상한) | 200, 해당 칸 `status`로 알림 |
+
+### 화면 표시
+
+| 상황 | 표시 |
+| --- | --- |
+| `OK` | 「{label}까지 {totalMinutes}분 걸려요」, 「최소 시간 · 요금 {fare}원」, 구간 막대(`legs[].minutes` 비율, 도보는 회색), 구간 목록(수단 아이콘 · 노선 · `startName`) |
+| `NO_ROUTE` | 「대중교통 경로를 찾지 못했어요」 |
+| `UNAVAILABLE` | 「지금은 경로를 불러올 수 없어요」. 다시 시도 버튼 |
+| 저장한 장소 없음 | 출퇴근 칩을 누르면 장소 입력(U7) |
+| 단지 좌표 없음(SH·GH·매입 등) | 출퇴근 칩을 숨긴다 |
+
+### BE 구현(-508)
+
+- BE가 요청 때 TMAP 대중교통 전체 경로(`POST https://apis.openapi.sk.com/transit/routes`, `searchDttm`)를 출발점마다 동시에 부른다. 호출당 10초 제한. 결과 중 `totalTime`이 가장 짧은 경로를 쓴다. 구간 정보가 필요해 요약 API(`/transit/routes/sub`)는 쓰지 않는다.
+- 같은 (출발 좌표, 도착 좌표를 소수 넷째 자리로 반올림, 출발 시각)은 10분 메모리 캐시한다. DB에 쓰지 않는다. 장소 좌표·주소는 로그에 남기지 않는다.
+- 예산 보호: 하루(KST) 제공사 호출 상한 `TRANSIT_DAILY_CALL_LIMIT`(기본 200). 넘으면 부르지 않고 `UNAVAILABLE`. 0이면 비상 정지. 키(`TMAP_APP_KEY`)가 없어도 `UNAVAILABLE`.
+- TMAP에는 출발·도착 좌표만 보낸다. 장소 이름·주소와 회원 정보는 보내지 않는다.
+
+---
+
 ## B1 홈 신청 기록 카드
 
 ### Endpoint
@@ -6387,6 +6512,60 @@ POST /members/me/profile/steps/{step}/change-preview
 | --- | --- |
 | `affectedNoticeCount` | 결과가 달라질 수 있는 공고 수. 진행 중인 공고 연결(`LINKED`) 신청 기록의 공고를 하나씩 센다 |
 | `changes[]` | 저장하면 바뀌는 항목의 이전·새 상태와 값. 앞 답을 바꿔 후속 질문이 함께 바뀌는 항목도 들어간다. 입력일만 다른 것은 넣지 않는다 |
+
+## U6~U9 내 장소
+
+### Endpoint
+
+```javascript
+GET    /me/places
+POST   /me/places
+PUT    /me/places/{placeId}
+DELETE /me/places/{placeId}
+```
+
+### 역할
+
+출퇴근 경로(A29)의 도착 장소. 「직장」·「학교」·직접 이름 붙인 장소를 칩으로 고른다(-508). 로그인 필요. 회원당 5개까지. 회원을 지우면 함께 지운다.
+
+### 장소
+
+```json
+{
+  "placeId": "12",
+  "label": "직장",
+  "name": "역삼역 2호선",
+  "address": "서울 강남구 강남대로 지하 396",
+  "latitude": 37.500622,
+  "longitude": 127.036456
+}
+```
+
+| 필드 | 설명 |
+| --- | --- |
+| `placeId` | 장소 ID 문자열 |
+| `label` | 칩 이름 1~10자. 「직장」·「학교」 또는 회원이 쓴 이름. 회원 안에서 겹치지 않는다 |
+| `name` | 장소 이름 1~50자(장소 검색 결과의 이름) |
+| `address` | 도로명주소(없으면 지번, 둘 다 없으면 `null`). 표시용 |
+| `latitude` · `longitude` | WGS84 좌표. FE가 장소 검색(카카오 지도 JS 장소 검색)으로 얻는다. 국내 범위(위도 33~39, 경도 124~132)만 |
+
+- U6 응답은 `{ "places": [장소…] }`이고 만든 순서다. 장소가 없으면 `[]`.
+- U7(추가)·U8(수정) 요청 본문은 `placeId`를 뺀 장소다. U8은 보낸 내용으로 통째 바꾼다(`address`를 빼면 지운다). 응답은 저장한 장소 하나다. U9는 `data: null`로 200이다.
+
+### 오류
+
+| 상황 | 응답 |
+| --- | --- |
+| 칸 누락·길이·좌표 범위 위반 | 400 `VALIDATION_FAILED` |
+| 같은 `label`이 이미 있음 | 409 `PLACE_LABEL_DUPLICATED` |
+| 5개를 넘게 추가 | 409 `PLACE_LIMIT_EXCEEDED` |
+| 없거나 본인 장소가 아님(U8·U9) | 404 `PLACE_NOT_FOUND` |
+
+### 개인정보 고지
+
+- 장소는 개인정보 수집·이용 동의(2026-11-10 판)의 선택 항목 「출퇴근 장소」다.
+- FE는 회원이 **처음 장소를 저장할 때** 저장 전에 고지 시트를 보인다. 문구 초안: 「입력한 장소는 출퇴근 시간 계산에만 쓰고, 경로를 찾을 때 좌표만 TMAP에 보내요. 내 정보에서 언제든 지울 수 있어요.」
+- 서버는 따로 동의 기록을 남기지 않는다(선택 항목이고 저장 자체가 입력 행위다).
 
 ## Reference · 신청 기록 등록 코드
 

@@ -51,6 +51,8 @@ services:
       KAKAO_APP_ID: ${KAKAO_APP_ID:?.env에 KAKAO_APP_ID를 채워 주세요}
       # .env에서 비우면 개발 서버와 같은 주소를 쓴다(S15P31A303-335). 빈 값을 넘기면 Spring 기본값 대신 빈 값이 들어가므로 여기서 기본값을 준다
       KAKAO_REDIRECT_URI: ${KAKAO_REDIRECT_URI:-https://oinkoink.kr/auth/kakao/callback}
+      # TMAP 대중교통 앱 키(선택, S15P31A303-508). 비우면 출퇴근 경로가 모두 UNAVAILABLE이다
+      TMAP_APP_KEY: ${TMAP_APP_KEY:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
       # 관리 포트: /actuator/health·/actuator/prometheus (S15P31A303-289)
