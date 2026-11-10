@@ -373,6 +373,11 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 수정은 모두 「현실이 바뀜」으로 보고 저장한 날부터 적용한다. 잘못 입력 정정을 묻는 화면·요청 칸은 없다. U1·U4·A23 요청·응답 모양은 그대로다
 - 기준일에 맞는 값은 판정 엔진이 고른다. BE는 판정 요청 `person.fact_history`에 값이 바뀐 칸의 시점별 값을 싣는다(BE 내부 계약, judgment README). 엔진이 이 칸을 받게 배포될 때까지 BE 설정으로 보내기를 꺼 두므로, 그 전까지 판정은 지금 값으로 한다
 
+### 11/10 공고 평면도 (-628)
+
+- A30 `GET /notices/{noticeId}/floor-plans`를 더했다. 현재 공고 버전의 주택형별 평면도 이미지(-623 수집)를 준다. 주택 상세 「평면도」 칸이 쓴다.
+- A10 원문 파일 목록에서는 평면도 행을 뺀다.
+
 ### 11/09 출퇴근 경로·내 장소 (-508)
 
 - A29 `POST /me/commutes`를 더했다. 단지·매물 좌표(여러 개 가능)에서 회원이 저장한 장소까지 대중교통 경로(시간·환승·도보·요금·구간)를 준다. 매물 상세·공고 상세 생활정보의 「출퇴근」 칩이 쓴다.
@@ -474,6 +479,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | A27 | `POST` | `/me/children` | 자녀 추가 (USR-06, 초안) |
 | A28 | `GET` | `/notices/{noticeId}/complexes` | 주택 탭 단지 위치·생활환경 (FUT-03·09~12, -505) |
 | A29 | `POST` | `/me/commutes` | 단지·매물에서 내 장소까지 대중교통 출퇴근 경로 (FUT, -508) |
+| A30 | `GET` | `/notices/{noticeId}/floor-plans` | 주택 상세 주택형별 평면도 (NTC-05, -628) |
 | B1 | `GET` | `/me/home/applications` | 홈 「내 공고」 진행 중 신청 기록 카드 (APP-05·DUP-01) |
 | B2 | `GET` | `/me/housing-applications` | 내 신청 목록 (APP-05) |
 | B3 | `GET` | `/me/housing-applications/{applicationId}` | 신청 상세·종료 상세 (APP-02·03) |
@@ -2191,7 +2197,7 @@ GET /notices/{noticeId}/files
 
 - 현재 공고 버전 문서를 적재 순서(기관 첨부 순서)대로. `fileName` = 문서 `source_label`, `categoryLabel` = `source_category_label`
 - `originalFile`은 보기용 PDF로 바꾼 HWP·HWPX에만 있다(-523). 받지 않은 공고문 HWP를 공고문 PDF에 붙이는 일은 아직 하지 않는다(지금은 각각 한 줄)
-- 평면도 이미지(-623, 문서 행 `payload_json.source_category_label` 「평면도」)는 첨부가 아니라 목록에서 뺀다(-628). 평면도 한 장은 A9로 열린다
+- 평면도 이미지(-623, 문서 행 `payload_json.source_category_label` 「평면도」)는 첨부가 아니라 목록에서 뺀다(-628). 평면도는 A30으로 내려주고, 한 장은 A9로도 열린다
 
 ---
 
@@ -2984,7 +2990,7 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
 | 모집호수 | 「청년 30호 · 전체 40호」 | 단지형 「공급 세대수(계층별 호수)」 | `units {track, total}` |
 | 적용 대상 조건 표기 | — | 「소득 있으면 / 없으면」 | 조건 원문 칸이 없어 `applies_if_key`를 FE가 표기로 바꾼다 |
 | 공급 정보(최대 거주기간·입주 예정·전체 모집호수) | 주택 상세 표 | — | 최대 거주기간 = `leaseTerm`, 입주 예정 = A16 `MOVE_IN`, 전체 모집호수 = A15 `houseCount` |
-| 평면도·위치 지도 | 있음 | 지도 2차, 평면도 데이터 없음 | 넣지 않음(-198). 단지 위치 지도는 주택 탭 A28(-505) |
+| 평면도·위치 지도 | 있음 | 평면도는 A30(-628), 단지 위치 지도는 A28(-505) | 주택 상세 「평면도」 칸(-628). 1차 제외(-198)를 풀었다 |
 
 ### A17 추가 확인
 
@@ -4139,6 +4145,61 @@ POST /me/commutes
 - 같은 (출발 좌표, 도착 좌표를 소수 넷째 자리로 반올림, 출발 시각)은 10분 메모리 캐시한다. DB에 쓰지 않는다. 장소 좌표·주소는 로그에 남기지 않는다.
 - 예산 보호: 하루(KST) 제공사 호출 상한 `TRANSIT_DAILY_CALL_LIMIT`(기본 200). 넘으면 부르지 않고 `UNAVAILABLE`. 0이면 비상 정지. 키(`TMAP_APP_KEY`)가 없어도 `UNAVAILABLE`.
 - TMAP에는 출발·도착 좌표만 보낸다. 장소 이름·주소와 회원 정보는 보내지 않는다.
+
+---
+
+## A30 공고 평면도
+
+### Endpoint
+
+```text
+GET /notices/{noticeId}/floor-plans
+```
+
+### 역할
+
+주택 상세 「평면도」 칸(NTC-05, -628). 공고의 **현재 버전**에 저장한 주택형별 평면도 이미지를 준다. 로그인 필요.
+
+평면도는 AI 배치가 공고를 저장한 뒤 찾는다(-623). 출처 순서는 LH·GH 공고 상세 화면 → 없으면 단지 출처(LH 기존 단지는 마이홈포털, SH 단지는 SH주택정보)다. 이미지는 S3에 받아 둔다. 매입·전세임대처럼 단지가 없는 공고와 출처에 평면도가 없는 단지는 빈 목록이다.
+
+### Response
+
+```json
+{
+  "noticeId": "N-LH-2015122300020995",
+  "floorPlans": [
+    {
+      "fileId": "DOC-b6fa6e2ef4c60045",
+      "houseType": "31A(청년)",
+      "complexName": "정선사북 행복주택",
+      "fileName": "31A_평면도정선사북1029.jpg",
+      "sourceName": "LH청약플러스",
+      "sourceUrl": "https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124842.jpg",
+      "imageUrl": "https://oinkoink-dev-notice-files.s3.ap-northeast-2.amazonaws.com/raw/...?X-Amz-Expires=300&...",
+      "expiresAt": "2026-11-10T10:05:00+09:00"
+    }
+  ]
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `fileId` | `DB` | 문서 id. A9로도 열 수 있다 |
+| `houseType` | `DB` | 주택형 기관 원값(`payload_json.house_type`). 예: 31A(청년)·49A·36L·20평형A·29S. 한 장에 모든 형이 있으면 `null` |
+| `complexName` | `DB` | 평면도가 속한 단지 이름 원값(`payload_json.complex_name`). SH는 모집단위 이름, 마이홈포털·LH는 기관 단지명, GH는 지구명. 모르면 `null` |
+| `fileName` | `DB` | 원문 파일명이나 탭 이름 |
+| `sourceName` | `BE` | 출처 이름. 원문 주소 호스트로 정한다(apply.lh.or.kr → LH청약플러스, apply.gh.or.kr·apply-cdn.gh.or.kr → GH주택청약센터, www.myhome.go.kr → 마이홈포털, www.i-sh.co.kr → SH주택정보, 그 밖은 호스트) |
+| `sourceUrl` | `DB` | 기관 원문 이미지 주소. 화면의 「원문 보기」 |
+| `imageUrl`·`expiresAt` | `BE` | 받은 이미지의 서명 주소(A9와 같은 5분)와 만료 시각. 받지 못했거나 서명 설정이 없으면 `null` |
+
+순서는 단지 이름(없음 먼저) → 주택형 → 문서 id다. 없는 공고는 `404`(A10과 같은 오류).
+
+### FE 규칙
+
+- **모집단위 평면도**: `complexName`이 있으면 모집단위 이름과 지명 부분이 서로 포함되는 평면도만 보인다(A28 단지 맞추기와 같은 규칙). 공고의 평면도에 `complexName`이 하나도 없으면(단지 하나 공고) 전부 보인다.
+- **주택형 맞추기**: 괄호 안·대괄호 안·공백·「형」·「㎡」·「타입」을 빼고 대문자로 바꾼 값이 A17 `houseType`과 같으면 같은 주택형이다. 맞는 평면도를 임대 조건 순서대로 앞에 두고, 못 맞춘 평면도는 뒤에 둔다. `houseType`이 없으면 「단지 평면도」로 적는다.
+- **표시**: 이미지 아래에 「출처: {sourceName} · 원문 보기」(`sourceUrl`)를 붙인다. `imageUrl`이 없으면 이미지 대신 원문 링크만 둔다. 누르면 크게 본다. 평면도가 없으면 「평면도가 없어요」.
+- 서명 주소는 5분이라 FE는 4분이 지나면 다시 받는다.
 
 ---
 

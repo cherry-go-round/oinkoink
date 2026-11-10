@@ -5,9 +5,11 @@
 - 티켓: [S15P31A303-628](https://ssafy.atlassian.net/browse/S15P31A303-628)
 - 브랜치: `feat/S15P31A303-628-floor-plan-view`
 - 계획서: [S15P31A303-628-floor-plan-view.md](../../plan/backend/S15P31A303-628-floor-plan-view.md)
-- 한 줄 요약: MR 1로 A10 원문 파일 목록에서 평면도 이미지 행을 뺐다. 평면도 API(A29)와 화면은 MR 2에서 한다.
+- 한 줄 요약: MR 1에서 A10 원문 파일 목록에서 평면도 행을 뺐다(머지 `37b676ea`). MR 2에서 평면도 목록 API(A30), 주택 상세 「평면도」 칸, AI 문서 행의 단지 이름·GH 주택형·GIF·`--refresh`를 더했다.
 
 ## 2. 구조
+
+### MR 1
 
 | 파일 | 바뀐 것 |
 | --- | --- |
@@ -16,28 +18,66 @@
 | `backend/src/test/.../notice/infrastructure/JdbcNoticeEvidenceQueryRepositoryTest.java`(새) | 평면도 행이 A10에서 빠지고 문서 id로는 열리는지 |
 | `docs/api/notice-analysis-api.md` | A10 BE 구현에 평면도 제외 한 줄 |
 
+### MR 2
+
+| 파일 | 바뀐 것 |
+| --- | --- |
+| `backend/.../notice/application/NoticeEvidenceQueryRepository.java`·`infrastructure/JdbcNoticeEvidenceQueryRepository.java` | `findFloorPlans`(평면도 행, 단지 이름 → 주택형 → 문서 id) |
+| `backend/.../notice/application/NoticeFileService.java` | `getFloorPlans`(A30): 받은 이미지 서명, 원문 주소 호스트로 출처 이름 |
+| `backend/.../notice/application/dto/response/NoticeFloorPlansResponse.java`(새) | A30 응답 |
+| `backend/.../notice/presentation/api/NoticeEvidenceApi.java`·`NoticeEvidenceExamples.java`·`presentation/NoticeEvidenceController.java` | `GET /api/notices/{noticeId}/floor-plans` |
+| `backend/src/test/...` | `NoticeFileFloorPlanTest`(새), 컨트롤러·저장소·OpenAPI 경로 수(74→75) |
+| `frontend/src/features/announcementDetail/` | `types.ts`·`api.ts`·`queryKeys.ts`·`hooks/useFloorPlans.ts`(새)·`floorPlans.ts`(새, 테스트 포함)·`components/housing/FloorPlanSection.tsx`(새)·`screens/HousingDetailScreen.tsx`·`mocks.ts`, `complexMap.ts`(`getNameCore` 공개) |
+| `frontend/src/api/mocks/index.ts`·`frontend/src/theme/spacing.ts` | 목 경로, 평면도 카드 크기 |
+| `ai/src/oinkoink_ai/floor_plan/`(`models.py`·`gh_web.py`·`lh_web.py`·`myhome.py`·`sh_houseinfo.py`·`finder.py`) | 단지 이름(`complex_name`), GH 지구명·주택형 표기 |
+| `ai/src/oinkoink_ai/schema/models.py`·`ai/schema/extraction-result-1.5.schema.json` | `Document.complex_name` |
+| `ai/src/oinkoink_ai/collect/attachments.py`·`collect/base.py`·`collect/gh.py`·`collect/models.py`·`worker/floor_plans.py` | GIF 이미지 |
+| `ai/src/oinkoink_ai/worker/floor_plans.py`·`worker/__main__.py`·`store/floor_plan_store.py` | `fill-floor-plans --refresh` |
+| `ai/tests/...` | 파서·찾기·채우기·DB 테스트 |
+| `docs/api/notice-analysis-api.md` | A30 절·목록 표·변경 기록, -198 평면도 표기 |
+
 ## 3. 코드
 
-- 623이 평면도를 `notice_document` 행(`payload_json.source_category_label = "평면도"`)으로 더한다. A10은 공고 버전의 문서 행을 모두 내려서, 서버에 이미 들어간 LH 공고 10건(24장)의 평면도가 원문 파일 목록에 「기타」로 보였다.
-- `findFiles` 조건에 `coalesce(payload_json->>'source_category_label', '') <> '평면도'`를 더했다. 분류 라벨이 없는 문서(SH 첨부 등)가 빠지지 않도록 `coalesce`로 빈 글자와 비교한다.
-- `findFile`(A9, 문서 id 하나)은 그대로 둔다. MR 2의 평면도 API가 이미지 서명에 같은 길을 쓴다.
-- `findFiles`는 B21 서류 양식(`NoticeFileService.findFile`)도 쓴다. 평면도는 양식이 아니라 영향이 없다.
-- 가독성: 조건 한 줄과 계약 설명만 바꿨다. 조건이 왜 있는지는 계약(`NoticeEvidenceQueryRepository`) 설명에 두고 SQL에는 주석을 달지 않았다.
+### BE(A30)
+
+- 평면도 행은 A10과 같은 `notice_document` 행이라 같은 조회 계약(`NoticeEvidenceQueryRepository`)과 서비스(`NoticeFileService`)에 더했다. 서명은 A9와 같은 `FileUrlSigner`(5분)를 쓴다.
+- 출처 이름은 문서 행에 따로 두지 않고 원문 주소 호스트로 정한다. 출처가 네 곳뿐이고 주소가 늘 남아 있어서다. 모르는 호스트는 호스트 그대로 둔다.
+- 받지 못한 평면도(`s3_key` 없음)는 `imageUrl: null`로 내려 FE가 원문 링크만 보인다.
+- 가독성: 새 메서드는 `getFiles`와 같은 흐름(현재 버전 → 조회 → 응답 줄 만들기)으로 맞췄다. 출처 표는 이름 있는 상수 `FLOOR_PLAN_SOURCES`로 둬 호스트와 화면 이름의 짝을 한곳에서 본다.
+
+### FE(주택 상세 「평면도」)
+
+- 모집단위 평면도 고르기(`listUnitFloorPlans`)는 A28 단지 맞추기와 같은 지명 비교(`getNameCore`)를 쓴다. 단지 이름이 하나도 없는 공고(단지 하나)는 전부 보인다. 다른 단지 평면도를 잘못 보여 주지 않도록, 단지 이름이 섞였는데 맞는 것이 없으면 비운다.
+- 주택형 순서(`sortFloorPlansByRows`): 괄호·대괄호·공백·「형」·「㎡」·「타입」을 빼고 대문자로 비교해 임대 조건 순서로 놓는다. 못 맞춘 평면도는 뒤에 둔다.
+- `FloorPlanSection`: 가로 목록(240×180), 이름표(주택형, 없으면 「단지 평면도」), 「출처: … · 원문 보기」. 누르면 전체 화면 모달로 크게 본다. 받지 못한 평면도는 「원문에서 평면도 보기」 카드.
+- 서명 주소가 5분이라 `staleTime`을 4분으로 두었다.
+
+### AI(-623 보완)
+
+- **단지 이름**: SH는 모집단위 이름, 마이홈포털은 우리 단지 이름, LH 공고 화면은 단지 탭 수가 우리 단지 수와 같을 때 같은 순서의 단지 이름, GH는 `<div id="tabN">` 묶음의 「지구명」.
+- **GH 주택형**: 「평면도[16A 대학/청년]」(대괄호 첫 낱말), 「평면도(참고 이미지 49A)」(소괄호 끝 낱말), 「17타입 평면도」, 「36ABC평면도」를 읽는다.
+- **GIF**: GH 839의 6장이 GIF였다. 이미지 판별에 `GIF8` 서명을 더했다(수집기 단지 이미지도 같이 혜택).
+- **`--refresh`**: 평면도 행이 있는 버전도 다시 찾아, 같은 원문 주소 행은 `payload_json`의 `house_type`·`complex_name`을 고치고(`payload_json || …`), 받지 못했던 이미지는 받아 비어 있던 `s3_key`·`content_hash`를 처음 채운다. 채워진 값은 `coalesce`로 그대로 둔다(트리거가 막는 변경을 하지 않는다). 없던 행은 더한다.
 
 ## 4. 검증 결과
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `./gradlew test --tests "...JdbcNoticeEvidenceQueryRepositoryTest"`(Testcontainers) | 통과 |
-| `./gradlew build`(checkstyle·빌드·전체 테스트) | 통과. 테스트 1391개, 실패 0 |
+| MR 1 `./gradlew build` | 통과. 테스트 1409개(rebase 뒤), 실패 0 |
+| MR 2 `./gradlew build`(checkstyle·빌드·전체 테스트) | 통과. 테스트 1455개, 실패 0 |
+| frontend `npm run typecheck`, `npm run lint`, `npx prettier --check src`, `npx jest` | 통과. jest 53개 묶음, 674개 |
+| ai `uv run ruff check .`, `ruff format --check .`, `compileall`, `uv run pytest` | 통과. 1925 passed, 55 skipped |
+| ai 로컬 `pg-test` `uv run pytest -m db` | 55 passed |
+| 웹 미리보기(목 데이터, 로컬) | 「구리갈매역세권 A-1블록」에 구리갈매 평면도 26A(청년)·36A 두 장만 보이고(다산역 평면도는 빠짐) 출처·원문 보기, 누르면 크게 보기가 열린다. 「다산역」에는 받지 못한 한 장이 「원문에서 평면도 보기」 카드로 보인다. 콘솔 오류 없음 |
 
 - Gradle은 JDK 21(`JAVA_HOME`)로 돌렸다. 프로젝트 툴체인은 25다.
+- FE 의존성은 워크트리에서 `npm ci`(lockfile 그대로)로 설치했다.
 
 ## 5. 남은 것·위험
 
-- 미충족 완료 기준(MR 2)
-  - 평면도 목록 API(A29), 주택형 맞추기 규칙, FE 주택 상세 「평면도」 칸, API 명세 A29·-198 표기
-  - AI 문서 행 `complex_name`(여러 단지 공고의 평면도를 단지별로 나누기)
-  - 서버 `fill-floor-plans --agency SH,GH`와 앱 확인
+- 미충족 완료 기준
+  - 서버 확인: MR 2 배포 뒤 재현님이 `fill-floor-plans --refresh`를 돌리고(SH 2차 행복 78장·GH 839 101장의 단지 이름·주택형, GH GIF 6장), 앱에서 정선·탑석·SH 2차 행복 평면도를 본다.
   - 리뷰와 develop Merge
-- MR 1 배포 뒤 서버 A10에서 정선 공고 파일 목록에 평면도가 없는지 재현님이 확인한다.
+- 주택형 맞추기는 「20평형A」·㎡ 표기처럼 표기가 다른 평면도를 맞추지 못한다. 그런 평면도는 목록 뒤에 그대로 보인다.
+- SH 2차 행복은 단지 31곳 중 19곳만 SH주택정보에서 찾았다. 못 찾은 단지는 「평면도가 없어요」다.
+- 대표 이미지 자리(S15P31A303-345)는 이번에 바꾸지 않았다.
