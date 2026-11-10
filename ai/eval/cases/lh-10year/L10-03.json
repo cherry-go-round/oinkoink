@@ -1,0 +1,70 @@
+{
+  "case_id": "L10-03",
+  "product_key": "LH|SALE_CONVERSION|10년공공임대",
+  "notice_version_id": "NV-LH-0000061206-1",
+  "judge_date": "2026-11-16",
+  "title": "나이 경계: 인천 거주 2007.11.05. 출생(공고일에 만 19세) → 지원 가능",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "2007-11-05",
+      "residence_sido": "인천광역시",
+      "residence_sigungu": "인천광역시 부평구",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 1800000,
+      "applicant_total_assets": 5000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.05.에 만 19세가 된다(성년자)",
+      "pages": [
+        "공고문 p.9 신청자격"
+      ]
+    },
+    {
+      "condition": "청약통장·소득·자산 기준과 관계없이 신청 가능. 순위 없이 추첨",
+      "pages": [
+        "공고문 p.9 신청자격",
+        "공고문 p.10 예비입주자 선정방법"
+      ]
+    }
+  ],
+  "trap": null
+}

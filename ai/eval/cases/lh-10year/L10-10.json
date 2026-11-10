@@ -1,0 +1,89 @@
+{
+  "case_id": "L10-10",
+  "product_key": "LH|SALE_CONVERSION|10년공공임대",
+  "notice_version_id": "NV-LH-0000061206-1",
+  "judge_date": "2026-11-16",
+  "title": "같은 등본 성인 형(42세) 주택 소유 → 무주택세대구성원 범위 밖이라 지원 가능",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1990-09-09",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 평택시",
+      "is_household_head": false,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "co_registered_relations": [
+        "OTHER"
+      ],
+      "household_member_owns_house": true,
+      "co_registered_members_owns_house": true
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "OTHER",
+        "facts": {
+          "birth_date": "1984-01-15",
+          "is_resident_together": true,
+          "owns_house": true,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "무주택세대구성원은 본인·배우자·같은 등본 직계존비속(배우자 직계존속·직계비속의 배우자 포함)이다. 형제자매는 들지 않는다",
+      "pages": [
+        "공고문 p.10 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "공고일 2026.11.05. 현재 수도권(서울·인천·경기) 거주 성년자(만 19세 이상) 무주택세대구성원",
+      "pages": [
+        "공고문 p.9 신청자격",
+        "공고문 p.2 신청자격 안내"
+      ]
+    }
+  ],
+  "trap": null
+}

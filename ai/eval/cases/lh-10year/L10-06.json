@@ -1,0 +1,64 @@
+{
+  "case_id": "L10-06",
+  "product_key": "LH|SALE_CONVERSION|10년공공임대",
+  "notice_version_id": "NV-LH-0000061206-1",
+  "judge_date": "2026-11-16",
+  "title": "수도권 밖: 충남 천안시 거주(평택 인접) → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1985-06-10",
+      "residence_sido": "충청남도",
+      "residence_sigungu": "충청남도 천안시",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "수도권(서울·인천·경기) 거주가 아니다",
+      "pages": [
+        "공고문 p.9 신청자격",
+        "공고문 p.2 신청자격 안내"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

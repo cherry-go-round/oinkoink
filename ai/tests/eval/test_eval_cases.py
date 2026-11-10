@@ -25,6 +25,12 @@ PRODUCTS = {
         ("NV-LH-2015122300020978-1", "NV-LH-2015122300020980-1", "NV-LH-2015122300020897-1"),
         "LPR-",
     ),
+    # 620: 평택·안성(본 공고)과 거주 지역이 다른 광주선운3
+    "lh-10year": (
+        "LH|SALE_CONVERSION|10년공공임대",
+        ("NV-LH-0000061206-1", "NV-LH-0000061188-1"),
+        "L10-",
+    ),
 }
 RESULTS = set(OverallResult.__args__)  # type: ignore[attr-defined]
 REASONS = set(ReasonCode.__args__)  # type: ignore[attr-defined]
