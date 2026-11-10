@@ -2,7 +2,14 @@
 
 Upstage의 여러 쪽 표 병합 옵션은 효과가 없어서(149 B2) 이 코드가 잇는다. 앞 표가 그 쪽의 마지막
 요소이고 다음 쪽 첫 요소가 표일 때만 본다. 머리행 유사도 0.8 이상이거나, 다음 쪽 표의 본문이
-3행 이하거나, 다음 쪽 표에 머리행이 없고 열 수가 같으면(512) 앞 표에 이어 붙인다.
+3행 이하거나, 다음 쪽 표에 머리행이 없고 열 수가 같으면(512) 앞 표에 이어 붙인다. 머리행 없이
+열이 1~2개 적으면(앞 쪽 왼쪽 rowspan 열이 빠짐) 잇고 짧은 행 왼쪽에 빈 칸을 채운다(514). 빠진 값은
+추측하지 않는다.
+
+행 글(514): 이어진 칸의 머리글 윗부분이 같으면 「윗머리글 [아래: 값 | 아래: 값]」으로 한 번만 쓰고,
+가로 병합으로 같은 값이 이어지면 한 번만 쓴다. 조항 `text_hash`는 칸 글자로 만들어 바뀌지 않는다.
+바로 위 행과 같은 긴 칸은 묶음 렌더링용 글(`TableRow.short_text`)에서만 줄인다.
+
 응답 html은 신뢰하지 않는 데이터라 글자만 읽는다(실행하지 않음).
 """
 
@@ -22,6 +29,15 @@ _NUMBER_SPACE = re.compile(r"(?<![\d,])(\d{1,3}) ,(?=\d{3}(?!\d))")
 # 다음 쪽 표가 빈 <thead>로 와서 첫 데이터 행이 머리행이 됐다(512 LH 897 소득·자산 표: 열 수가
 # 같은 이어짐 67개 공고 265건). 열 수가 다른 이어짐(앞 쪽 rowspan 열이 빠짐)은 514에서 본다
 _JOIN_NO_HEAD = "머리행 없음·열 수 같음"
+_JOIN_NARROW = "머리행 없음·열 적음"
+_NARROW_MAX = 2  # 개발셋: 1개 적음 66건, 2개 적음 2건(514)
+# 글자마다 띄운 숫자("1 9 0,5 0 0", 514 GH 800). 조각이 셋 이상이고 모두 3자 이하이며 붙이면
+# 「1,234」 꼴일 때만 붙인다. 칸이 합쳐진 "7 35,568,889"는 조각이 길어 건드리지 않는다
+_SPACED_NUMBER = re.compile(r"^\d(?: [\d,.]{1,3}){2,}$")
+_GROUPED_NUMBER = re.compile(r"^\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
+# 바로 위 행과 같은 칸이 이 길이 이상이면 묶음 렌더링에서 줄인다(514)
+REPEAT_MIN_CHARS = 40
+REPEAT_MARK = "(위 행과 같음)"
 _ORDINAL_CELL = re.compile(r"^\s*(?:제\s*)?\d\s*순위\s*$")
 
 
@@ -30,6 +46,7 @@ class GridRow:
     is_head: bool
     cells: list[str]
     owns: list[bool]  # 이 행에서 시작한 칸이면 True(rowspan으로 펴 채운 칸은 False)
+    copies: list[bool] = field(default_factory=list)  # 가로 병합(colspan)으로 펴 채운 칸(514)
 
 
 @dataclass
@@ -57,6 +74,7 @@ class TableRow:
     cells: list[str]
     text: str
     grid_index: int  # part.rows 안의 위치(머리행 포함). 행 상자를 짝짓는다(269)
+    short_text: str | None = None  # 위 행과 같은 긴 칸을 줄인 글. 묶음 렌더링에만 쓴다(514)
 
 
 class _RowParser(HTMLParser):
@@ -103,6 +121,7 @@ class _RowParser(HTMLParser):
             and self.row is not None
         ):
             text = _NUMBER_SPACE.sub(r"\1,", _SPACE.sub(" ", "".join(self.cell)).strip())
+            text = join_spaced_number(text)
             self.row.append((text, *self.span))
             self.cell = None
         elif self.depth == 1 and tag == "tr" and self.row is not None:
@@ -121,48 +140,79 @@ def build_grid(html: str) -> list[GridRow]:
     if parser.row:  # 닫히지 않은 마지막 행
         parser.rows.append((parser.row_is_head, parser.row))
     grid: list[GridRow] = []
-    carry: dict[int, tuple[str, int]] = {}  # 열 → (글자, 아래로 더 채울 행 수)
+    carry: dict[int, tuple[str, int, bool]] = {}  # 열 → (글자, 아래로 더 채울 행 수, 가로 사본)
     for is_head, raw_cells in parser.rows:
-        cells: list[str] = []
-        owns: list[bool] = []
+        row = GridRow(is_head=is_head, cells=[], owns=[])
         queue = list(raw_cells)
         col = 0
         while queue or any(k >= col for k in carry):
             if col in carry:
-                text, left = carry[col]
-                cells.append(text)
-                owns.append(False)
+                text, left, copy = carry[col]
+                row.cells.append(text)
+                row.owns.append(False)
+                row.copies.append(copy)
                 if left - 1 <= 0:
                     del carry[col]
                 else:
-                    carry[col] = (text, left - 1)
+                    carry[col] = (text, left - 1, copy)
                 col += 1
                 continue
             if not queue:
                 break
             text, rowspan, colspan = queue.pop(0)
             for k in range(colspan):
-                cells.append(text)
-                owns.append(k == 0)
+                row.cells.append(text)
+                row.owns.append(k == 0)
+                row.copies.append(k > 0)
                 if rowspan > 1:
-                    carry[col] = (text, rowspan - 1)
+                    carry[col] = (text, rowspan - 1, k > 0)
                 col += 1
-        grid.append(GridRow(is_head=is_head, cells=cells, owns=owns))
+        grid.append(row)
     return grid
+
+
+def join_spaced_number(text: str) -> str:
+    """글자마다 띄운 숫자 「1 9 0,5 0 0」 → 「190,500」. 다른 글은 그대로 둔다."""
+    if _SPACED_NUMBER.match(text):
+        joined = text.replace(" ", "")
+        if _GROUPED_NUMBER.match(joined):
+            return joined
+    return text
+
+
+def pad_narrow_rows(rows: list[GridRow], width: int) -> None:
+    """열이 1~2개 적은 이어짐 표의 짧은 행 왼쪽에 빈 칸을 채운다(514). 값은 추측하지 않는다."""
+    for row in rows:
+        missing = width - len(row.cells)
+        if 0 < missing <= _NARROW_MAX:
+            row.cells[:0] = [""] * missing
+            row.owns[:0] = [False] * missing
+            row.copies[:0] = [False] * missing
+
+
+def is_narrow_continuation(rows: list[GridRow], previous_rows: list[GridRow]) -> bool:
+    """머리행 없이 앞 표보다 열이 1~2개 적은 표(앞 쪽 왼쪽 rowspan 열이 빠진 이어짐)."""
+    missing = _count_columns(previous_rows) - _count_columns(rows)
+    return not any(r.is_head for r in rows) and 0 < missing <= _NARROW_MAX
 
 
 def build_header_labels(grid: list[GridRow]) -> list[str]:
     """머리행(thead)들을 열마다 위에서 아래로 이은 머리글. thead가 없으면 첫 행."""
+    return [" ".join(parts) for parts in build_header_parts(grid)]
+
+
+def build_header_parts(grid: list[GridRow]) -> list[list[str]]:
+    """열마다 위에서 아래로의 머리행 글(같은 글은 한 번)."""
     heads = [r.cells for r in grid if r.is_head] or ([grid[0].cells] if grid else [])
     width = max((len(h) for h in heads), default=0)
-    labels = []
+    columns = []
     for col in range(width):
         parts: list[str] = []
         for head in heads:
             if col < len(head) and head[col] and head[col] not in parts:
                 parts.append(head[col])
-        labels.append(" ".join(parts))
-    return labels
+        columns.append(parts)
+    return columns
 
 
 def group_tables(blocks: list[Block]) -> list[TableGroup]:
@@ -177,6 +227,8 @@ def group_tables(blocks: list[Block]) -> list[TableGroup]:
         if reason and groups:
             if reason == _JOIN_NO_HEAD:
                 _mark_repeated_head(part, groups[-1].parts[0].rows)
+            if previous is not None and is_narrow_continuation(part.rows, previous[1].rows):
+                pad_narrow_rows(part.rows, _count_columns(previous[1].rows))
             groups[-1].parts.append(part)
             groups[-1].join_reasons.append(reason)
         else:
@@ -195,31 +247,112 @@ def build_table_rows(groups: list[TableGroup]) -> list[TableRow]:
         first = group.parts[0].rows
         has_head = any(r.is_head for r in first)
         first_is_data = not has_head and _starts_with_ordinal_rows(first)
-        header = [] if first_is_data else build_header_labels(first)
+        header = [] if first_is_data else build_header_parts(first)
+        if not has_head:
+            # thead 없는 표의 첫 행은 데이터일 수 있다. 긴 글은 머리글로 쓰지 않는다(514 LH 916 서류
+            # 표: 첫 행 서류 설명이 이어진 쪽 행마다 머리글로 붙었다)
+            header = [[] if len(" ".join(p)) >= REPEAT_MIN_CHARS else p for p in header]
         row_index = 0
         for part_no, part in enumerate(group.parts):
+            above: list[str] | None = None  # 같은 쪽 표의 바로 위 데이터 행
             for k, grid_row in enumerate(part.rows):
                 skip_first = not has_head and not first_is_data and part_no == 0 and k == 0
                 if grid_row.is_head or skip_first:
                     continue
                 row_index += 1
-                labels = header + [""] * max(0, len(grid_row.cells) - len(header))
-                text = " | ".join(
-                    f"{h}: {v}" if h and h != v else v
-                    for h, v in zip(labels, grid_row.cells, strict=False)
-                    if v
-                )
+                short = _shorten_repeats(grid_row, above)
                 rows.append(
                     TableRow(
                         group=group,
                         part=part,
                         row_index=row_index,
                         cells=grid_row.cells,
-                        text=text,
+                        text=_render_row(header, grid_row.cells, grid_row.copies),
                         grid_index=k,
+                        short_text=None
+                        if short is None
+                        else _render_row(header, short, grid_row.copies),
                     )
                 )
+                above = grid_row.cells
     return rows
+
+
+@dataclass
+class _Segment:
+    columns: list[list[str]]  # 이 값이 걸친 열들의 머리행 글
+    value: str
+    last: int  # 마지막 열 위치
+
+
+def _render_row(header: list[list[str]], cells: list[str], copies: list[bool]) -> str:
+    """행 글. 가로 병합으로 이어진 같은 값은 한 번, 머리글 윗부분이 같은 이어진 칸은 묶는다."""
+    segments: list[_Segment] = []
+    for i, value in enumerate(cells):
+        if not value:
+            continue
+        parts = header[i] if i < len(header) else []
+        last = segments[-1] if segments else None
+        copy = i < len(copies) and copies[i]
+        if copy and last is not None and last.value == value and last.last == i - 1:
+            last.columns.append(parts)
+            last.last = i
+            continue
+        segments.append(_Segment(columns=[parts], value=value, last=i))
+    out: list[str] = []
+    j = 0
+    while j < len(segments):
+        top = _find_shared_top(segments[j])
+        k = j
+        while top is not None and k + 1 < len(segments):
+            if _find_shared_top(segments[k + 1]) != top:
+                break
+            k += 1
+        if top is not None and k > j:
+            inner = " | ".join(_pair(_label(s, 1), s.value) for s in segments[j : k + 1])
+            out.append(f"{top} [{inner}]")
+        else:
+            out.append(_pair(_label(segments[j], 0), segments[j].value))
+        j = k + 1
+    return " | ".join(out)
+
+
+def _find_shared_top(segment: _Segment) -> str | None:
+    """걸친 열들의 머리글 맨 윗부분이 모두 같고 그 아래 글이 있으면 그 윗부분."""
+    if any(len(parts) < 2 for parts in segment.columns):
+        return None
+    tops = {parts[0] for parts in segment.columns}
+    return tops.pop() if len(tops) == 1 else None
+
+
+def _label(segment: _Segment, skip: int) -> str:
+    labels: list[str] = []
+    for parts in segment.columns:
+        label = " ".join(parts[skip:])
+        if label and label not in labels:
+            labels.append(label)
+    return "·".join(labels)
+
+
+def _pair(label: str, value: str) -> str:
+    return f"{label}: {value}" if label and label != value else value
+
+
+def _shorten_repeats(row: GridRow, above: list[str] | None) -> list[str] | None:
+    """바로 위 행과 같은 긴 칸을 「(위 행과 같음)」으로 바꾼 칸. 바꿀 칸이 없으면 None.
+
+    rowspan으로 내려온 칸과, Upstage가 행마다 같은 글을 다시 적은 칸(LH 916 서류 표)을 함께 줄인다.
+    """
+    if above is None:
+        return None
+    cells = list(row.cells)
+    changed = False
+    for i, value in enumerate(cells):
+        repeated = i < len(above) and above[i] == value
+        if len(value) >= REPEAT_MIN_CHARS and repeated:
+            cells[i] = REPEAT_MARK
+            changed = True
+    return cells if changed else None
 
 
 def _starts_with_ordinal_rows(rows: list[GridRow]) -> bool:
@@ -253,6 +386,8 @@ def _join_reason(
         return "다음 쪽 첫 요소가 짧은 표"
     if not has_head and _count_columns(part.rows) == _count_columns(prev_part.rows):
         return _JOIN_NO_HEAD
+    if is_narrow_continuation(part.rows, prev_part.rows):
+        return _JOIN_NARROW
     return None
 
 

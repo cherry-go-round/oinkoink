@@ -16,14 +16,22 @@ from typing import Any, Protocol
 from oinkoink_ai.parse.blocks import Block, build_blocks, fill_printed_pages
 from oinkoink_ai.parse.clause_kind import classify_clause_kind
 from oinkoink_ai.parse.coords import PdfRulings, build_row_boxes
+from oinkoink_ai.parse.house_pdf import read_house_pdf_rows
 from oinkoink_ai.parse.items import build_item_bbox, split_items
-from oinkoink_ai.parse.pdf import EncryptedPdfError, PdfChunk, PdfOpenError, split_pdf
+from oinkoink_ai.parse.pdf import (
+    EncryptedPdfError,
+    PdfChunk,
+    PdfOpenError,
+    count_pdf_pages,
+    split_pdf,
+)
 from oinkoink_ai.parse.sections import fill_section_paths
 from oinkoink_ai.parse.sheet import read_sheet_rows
 from oinkoink_ai.parse.tables import TableGroup, build_table_rows, group_tables
 from oinkoink_ai.parse.text_hash import build_text_hash
 from oinkoink_ai.schema.codes import (
     ClauseKind,
+    DocumentKind,
     FileFormat,
     LocatorKind,
     ProcessingFailureDetail,
@@ -51,6 +59,7 @@ UPSTAGE_FORM: dict[str, str] = {
 }
 OPTIONS_HASH = hashlib.sha256(json.dumps(UPSTAGE_FORM, sort_keys=True).encode()).hexdigest()[:8]
 _SHEET_OPTIONS_HASH = "sheet-v1"  # xlsx 읽은 결과의 parsed/ 키. Upstage 옵션과 무관하다(285)
+_HOUSE_PDF_OPTIONS_HASH = "house-pdf-v1"  # 주택목록 PDF 글자층 표 읽은 결과의 parsed/ 키(514)
 
 
 class UpstageParser(Protocol):
@@ -84,6 +93,7 @@ class ClauseExtra:
     html: str | None = None  # 표 블록의 원문 html
     item_marker: str | None = None  # 재분할 항목의 기호(①, ①-㉮ …)
     row_cells: list[str] | None = None  # 표 행의 칸 글자
+    short_text: str | None = None  # 위 행과 같은 긴 칸을 줄인 행 글. 묶음 렌더링에만(514)
     sheet_cells: tuple[tuple[str, str], ...] | None = None  # 시트 행의 (머리글, 값)(285)
     # 표 행 좌표 출처는 스키마 칸 Clause.row_coord_source로 옮겼다(3.2 P26)
 
@@ -113,6 +123,8 @@ def parse_document(
         raise ValueError(f"{document.document_id}: 파일 해시가 document.content_hash와 다르다")
     if document.file_format == FileFormat.XLSX:
         return _parse_sheet_document(document, content, content_hash, store)
+    if document.document_kind == DocumentKind.HOUSE_LIST and document.file_format == FileFormat.PDF:
+        return _parse_house_pdf_document(document, content, content_hash, store)
 
     chunks, suffix = _split_document(document, content)
     page_count = sum(c.page_count for c in chunks)
@@ -209,6 +221,61 @@ def _parse_sheet_document(
     )
 
 
+def _parse_house_pdf_document(
+    document: Document, content: bytes, content_hash: str, store: ObjectStore
+) -> ParseResult:
+    """주택목록 PDF → 글자층 표 행 조항(514). Upstage를 부르지 않는다.
+
+    주택목록 PDF는 묶음(LLM 입력)에 쓰지 않고 주택 만들기(`extract.houses`)만 읽는다. Upstage는
+    이 표의 칸을 섞어 읽어 쓸 수 없었다. 머리글 표가 없으면(요약표·스캔본) 조항 없이 넘긴다.
+    """
+    rows = read_house_pdf_rows(content)
+    clauses: list[Clause] = []
+    extras: dict[str, ClauseExtra] = {}
+    for row in rows:
+        clause_id = f"C-{content_hash[:8]}-h{row.row_index:05d}"
+        clauses.append(
+            Clause(
+                clause_id=clause_id,
+                document_id=document.document_id,
+                locator_kind=LocatorKind.PDF_TABLE_ROW,
+                page_index=row.page_index,
+                printed_page=str(row.page_index + 1),
+                bbox=row.bbox,
+                table_index=row.table_index,
+                row_index=row.row_index,
+                row_coord_source=RowCoordSource.WORDS if row.bbox else None,
+                text=row.text,
+                section_path=[],
+                clause_kind=ClauseKind.DATA,
+                topic="주택목록",
+                text_hash=build_text_hash(row.text),
+            )
+        )
+        extras[clause_id] = ClauseExtra(category="table_row", sheet_cells=row.cells)
+    key = build_parse_result_key(content_hash, _HOUSE_PDF_OPTIONS_HASH)
+    reused = store.has_object(key)
+    if not reused:
+        body = [{"page": r.page_index, "row": r.row_index, "cells": r.cells} for r in rows]
+        store.save_object(key, json.dumps(body, ensure_ascii=False).encode(), "application/json")
+    logger.info("parse house pdf %s rows=%d", document.document_id, len(rows))
+    return ParseResult(
+        document_id=document.document_id,
+        page_count=_count_house_pdf_pages(content),
+        parse_result_key=key,
+        reused=reused,
+        clauses=clauses,
+        extras=extras,
+    )
+
+
+def _count_house_pdf_pages(content: bytes) -> int:
+    try:
+        return count_pdf_pages(content)
+    except (PdfOpenError, EncryptedPdfError):
+        return 0
+
+
 def build_clauses(
     response: dict[str, Any], document_id: str, content_hash: str, *, pdf: bytes | None = None
 ) -> tuple[list[Clause], dict[str, ClauseExtra]]:
@@ -293,7 +360,7 @@ def build_clauses(
                 topic=_topic(block.section_path),
                 text_hash=build_text_hash(" ".join(row.cells)),
             ),
-            ClauseExtra(category="table_row", row_cells=row.cells),
+            ClauseExtra(category="table_row", row_cells=row.cells, short_text=row.short_text),
         )
     return clauses, extras
 

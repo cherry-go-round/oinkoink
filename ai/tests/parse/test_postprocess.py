@@ -394,6 +394,100 @@ def test_table_cell_drops_space_before_thousands_comma() -> None:
     assert grid[0].cells == ["1,282,119", "101,104, 105", "7 35,568,889"]
 
 
+def test_table_cell_joins_digits_spaced_one_by_one() -> None:
+    """514 GH 800: 글자마다 띄운 숫자는 붙인다. 붙여도 「1,234」 꼴이 아니면 그대로 둔다."""
+    grid = build_grid(
+        "<table><tr><td>1 9 0,5 0 0</td><td>1 6 ,95 3</td><td>1 2 3</td><td>8 · 8 · 16</td>"
+        "</tr></table>"
+    )
+
+    assert grid[0].cells == ["190,500", "16,953", "1 2 3", "8 · 8 · 16"]
+
+
+def _one_table(html: str) -> list[Block]:
+    return _blocks(_element(0, 1, "table", "", html=html))
+
+
+def test_colspan_head_is_written_once_per_row() -> None:
+    """514 LH 897: 머리글 윗부분(colspan)이 같은 이어진 칸은 「윗머리글 [아래: 값 | …]」로 쓴다."""
+    blocks = _one_table(
+        "<table><thead><tr><th rowspan='2'>가구원수</th><th colspan='3'>월평균 소득(원)</th>"
+        "</tr><tr><th>50%</th><th>60%</th><th>70%</th></tr></thead>"
+        "<tbody><tr><td>1인</td><td>100</td><td>200</td><td>300</td></tr></tbody></table>"
+    )
+
+    rows = build_table_rows(group_tables(blocks))
+
+    assert [r.text for r in rows] == [
+        "가구원수: 1인 | 월평균 소득(원) [50%: 100 | 60%: 200 | 70%: 300]"
+    ]
+    assert rows[0].cells == ["1인", "100", "200", "300"]  # text_hash는 칸 글자로 만든다
+
+
+def test_colspan_value_is_written_once() -> None:
+    """514: 가로 병합으로 같은 값이 이어지면 머리글을 묶어 한 번만 쓴다."""
+    blocks = _one_table(
+        "<table><thead><tr><th>구분</th><th>우선공급</th><th>일반공급</th></tr></thead>"
+        "<tbody><tr><td>고령자</td><td colspan='2'>해당 없음</td></tr></tbody></table>"
+    )
+
+    rows = build_table_rows(group_tables(blocks))
+
+    assert [r.text for r in rows] == ["구분: 고령자 | 우선공급·일반공급: 해당 없음"]
+
+
+def test_long_rowspan_cell_is_shortened_only_for_rendering() -> None:
+    """514: 위 행에서 내려온 40자 이상 칸은 렌더링 글에서 「(위 행과 같음)」. 행 글은 그대로다."""
+    long = "공고일 현재 무주택세대구성원으로서 해당 세대의 월평균소득이 기준 이하인 사람"
+    blocks = _one_table(
+        "<table><thead><tr><th>자격</th><th>순위</th></tr></thead><tbody>"
+        f"<tr><td rowspan='2'>{long}</td><td>1순위</td></tr><tr><td>2순위</td></tr>"
+        "</tbody></table>"
+    )
+
+    rows = build_table_rows(group_tables(blocks))
+
+    assert [r.text for r in rows] == [f"자격: {long} | 순위: 1순위", f"자격: {long} | 순위: 2순위"]
+    assert [r.short_text for r in rows] == [None, "자격: (위 행과 같음) | 순위: 2순위"]
+
+
+def test_narrow_continuation_joins_and_pads_left() -> None:
+    """514 LH 907: 다음 쪽 표가 머리행 없이 열이 1개 적으면(왼쪽 rowspan 열이 빠짐) 잇고 짧은 행
+    왼쪽을 빈 칸으로 채운다. 빠진 값(「총자산」)은 추측하지 않는다."""
+    blocks = _blocks(
+        _element(
+            0,
+            1,
+            "table",
+            "",
+            html="<table><thead><tr><th colspan='2'>구분</th><th>산정방법</th></tr></thead>"
+            "<tbody><tr><td>총자산</td><td>금융 자산</td><td>• 보통예금</td></tr></tbody></table>",
+        ),
+        _element(
+            1,
+            2,
+            "table",
+            "",
+            html="<table><tbody>"
+            + "".join(
+                f"<tr><td>{a}</td><td>{b}</td></tr>"
+                for a, b in [("기타 자산", "• 지방세법"), ("부채", "• 금융기관 대출금")]
+                + [("자동차", "• 차량가액"), ("토지", "• 공시지가")]
+            )
+            + "</tbody></table>",
+        ),
+    )
+
+    groups = group_tables(blocks)
+    rows = build_table_rows(groups)
+
+    assert groups[0].join_reasons == ["머리행 없음·열 적음"]
+    assert [r.text for r in rows][:2] == [
+        "구분: 총자산 | 구분: 금융 자산 | 산정방법: • 보통예금",
+        "구분: 기타 자산 | 산정방법: • 지방세법",
+    ]
+
+
 # ---- 조항 종류 ----
 
 

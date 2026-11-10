@@ -4,7 +4,7 @@ from datetime import date
 
 from oinkoink_ai.extract import SourceDocument
 from oinkoink_ai.extract.unit_tables import set_unit_table_values
-from oinkoink_ai.parse.document import ClauseExtra
+from oinkoink_ai.parse.document import ClauseExtra, build_clauses
 from oinkoink_ai.schema.codes import (
     ClauseKind,
     DocumentKind,
@@ -241,3 +241,41 @@ def test_sum_check_skips_integer_counts() -> None:
     unit = _unit("단지")
     result = _set(_source(table), [_rent("41", unit)], [unit])
     assert result.rent_conditions[0].exclusive_area_m2 is None
+
+
+def _element(n: int, page: int, html: str) -> dict:
+    box = [{"x": 0.1, "y": 0.1}, {"x": 0.9, "y": 0.1}, {"x": 0.9, "y": 0.9}, {"x": 0.1, "y": 0.9}]
+    return {
+        "id": n,
+        "page": page,
+        "category": "table",
+        "content": {"text": "", "html": html, "markdown": ""},
+        "coordinates": box,
+    }
+
+
+def test_table_continued_on_next_page_is_read_with_first_head() -> None:
+    """514 GH 839: 쪽을 넘긴 표의 뒤 블록(머리행 없음, 왼쪽 rowspan 열 빠짐)도 첫 블록
+    머리글로 읽는다."""
+
+    head = (
+        "<thead><tr><td>단지명</td><td>주택형</td><td>주거전용</td><td>모집호수</td></tr></thead>"
+    )
+    first = f"<table>{head}<tbody><tr><td>평택 고덕</td><td>26A</td><td>26.51</td><td>10</td></tr>"
+    second = "<table><tbody><tr><td>36B</td><td>36.12</td><td>5</td></tr></tbody></table>"
+    clauses, extras = build_clauses(
+        {"elements": [_element(0, 1, first + "</tbody></table>"), _element(1, 2, second)]},
+        "DOC-aaaaaaaa",
+        "a" * 64,
+    )
+    source = SourceDocument(DocumentKind.NOTICE, clauses, extras)
+    unit = _unit("평택 고덕")
+
+    values = _set(source, [_rent("26A", unit, 1), _rent("36B", unit, 2)], [unit])
+
+    assert [r.exclusive_area_m2 for r in values.rent_conditions] == [26.51, 36.12]
+    assert values.recruit_groups[0].total_units == 15
+    second_block = next(
+        c.clause_id for c in clauses if c.page_index == 1 and c.parent_clause_id is None
+    )
+    assert second_block in values.rent_conditions[1].evidence_clause_ids

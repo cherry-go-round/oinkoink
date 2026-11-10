@@ -13,6 +13,7 @@ grammar 크기 제한에 닿아 칸을 더할 수 없다. 값이 정해진 칸�
   읽고, 공급 배정이 있으면 이미 호수를 셀 수 있다. rowspan으로 여러 행이 나눠 쓰는 칸은 한 번만
   센다.
 - 못 맞추면 비워 두고 표시를 남긴다. 추측하지 않는다.
+- 쪽을 넘어 이어진 표는 첫 블록의 머리글로 뒤 블록까지 읽는다(514). 근거는 그 행이 있는 블록이다.
 """
 
 from __future__ import annotations
@@ -22,8 +23,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from oinkoink_ai.extract.bundles import SourceDocument
-from oinkoink_ai.parse.tables import build_grid, build_header_labels
-from oinkoink_ai.schema.codes import RentAttachKind
+from oinkoink_ai.parse.tables import (
+    GridRow,
+    build_grid,
+    build_header_labels,
+    is_narrow_continuation,
+    pad_narrow_rows,
+)
+from oinkoink_ai.schema.codes import LocatorKind, RentAttachKind
 from oinkoink_ai.schema.models import RecruitGroup, RecruitUnit, RentCondition, SupplyAllocation
 
 _SPACE = re.compile(r"\s+")
@@ -138,17 +145,45 @@ def _set_total_units(
 
 
 def _list_rows(sources: Sequence[SourceDocument]) -> list[_Row]:
+    """표마다 행. 쪽을 넘어 이어진 표(행 조항의 table_index가 같은 블록들)는 함께 읽는다(514)."""
     rows: list[_Row] = []
     for source in sources:
+        group_of = {
+            c.parent_clause_id: c.table_index
+            for c in source.clauses
+            if c.locator_kind == LocatorKind.PDF_TABLE_ROW and c.parent_clause_id
+        }
+        tables: dict[int | str, list[tuple[str, list[GridRow]]]] = {}
         for clause in source.clauses:
             extra = source.extras.get(clause.clause_id)
             if extra is not None and extra.html:
-                rows += _read_table(clause.clause_id, extra.html)
+                key = group_of.get(clause.clause_id) or clause.clause_id
+                tables.setdefault(key, []).append((clause.clause_id, build_grid(extra.html)))
+        for parts in tables.values():
+            for run in _split_runs(parts):
+                rows += _read_table(run)
     return rows
 
 
-def _read_table(clause_id: str, html: str) -> list[_Row]:
-    grid = build_grid(html)
+def _split_runs(parts: list[tuple[str, list[GridRow]]]) -> list[list[tuple[str, list[GridRow]]]]:
+    """머리행이 있는 블록은 자기 머리글로 읽고(예전과 같다), 머리행 없는 뒤 블록만 앞 블록에 붙인다.
+
+    머리행 없는 뒤 블록이 열 1~2개 적으면 왼쪽을 빈 칸으로 채운다.
+    """
+    runs: list[list[tuple[str, list[GridRow]]]] = []
+    for clause_id, grid in parts:
+        if runs and not any(r.is_head for r in grid):
+            previous = runs[-1][-1][1]
+            if is_narrow_continuation(grid, previous):
+                pad_narrow_rows(grid, max(len(r.cells) for r in previous))
+            runs[-1].append((clause_id, grid))
+        else:
+            runs.append([(clause_id, grid)])
+    return runs
+
+
+def _read_table(parts: list[tuple[str, list[GridRow]]]) -> list[_Row]:
+    grid = parts[0][1]
     labels = [_normalize(label) for label in build_header_labels(grid)]
     type_columns = _find_columns(labels, _TYPE_LABEL)
     area_columns = _find_columns(labels, _AREA_LABEL)
@@ -162,10 +197,17 @@ def _read_table(clause_id: str, html: str) -> list[_Row]:
     left_of_area = by_sum and max(type_columns + complex_columns[:1]) < area_heads[0]
     has_head = any(r.is_head for r in grid)
     rows: list[_Row] = []
-    for position, grid_row in enumerate(grid):
-        if grid_row.is_head or (not has_head and position == 0):
+    first_seen = False
+    tagged = [(cid, n == 0, row) for n, (cid, part) in enumerate(parts) for row in part]
+    for clause_id, is_first, grid_row in tagged:
+        if grid_row.is_head:
+            continue
+        if is_first and not has_head and not first_seen:
+            first_seen = True  # 머리행 없는 표의 첫 행은 머리글이다
             continue
         cells = grid_row.cells
+        if not is_first and _is_repeated_head(cells, type_columns):
+            continue  # 뒤 쪽에 thead 없이 다시 적은 머리행
         aligned = len(cells) == len(labels)
         if not aligned and not left_of_area:
             continue
@@ -189,6 +231,10 @@ def _read_table(clause_id: str, html: str) -> list[_Row]:
             )
         )
     return rows
+
+
+def _is_repeated_head(cells: list[str], type_columns: list[int]) -> bool:
+    return any(i < len(cells) and _TYPE_LABEL.search(_normalize(cells[i])) for i in type_columns)
 
 
 def _find_columns(labels: list[str], pattern: re.Pattern[str]) -> list[int]:
