@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: https://ssafy.atlassian.net/browse/S15P31A303-535
-- 브랜치: `feat/S15P31A303-535-saved-house-api` (develop 243a79b에서 분기)
+- 브랜치: `feat/S15P31A303-535-saved-house-api` (develop 243a79b에서 분기, 커밋 뒤 1d0a190, push 전 37b676e, MR 충돌 뒤 d00e872로 rebase)
 - 계획서: [S15P31A303-535-saved-house-api.md](../../plan/backend/S15P31A303-535-saved-house-api.md)
 - 한 줄 요약: 저장하기·다시 고르기(F4)·저장 취소(F5)·저장한 주택 목록(F6, 신청 관리 「저장됨」 카드)을 만들었다. 신청 기록을 등록하면(B10) 그 공고의 저장한 주택을 기록에 옮겨 적고, 신청 관리 카드(B2·B3)에 `house`로 내린다.
 
@@ -111,6 +111,9 @@ API:
 | `./gradlew build` 1차 (develop 243a79b, Docker 29.6.1) | 실패: Checkstyle 줄 길이(120자) 3곳. 줄을 나눠 고침 |
 | `./gradlew build` 2차 | `BUILD SUCCESSFUL in 3m 21s`, 테스트 1411개 실패·오류 0 |
 | `./gradlew build` 3차 (규칙 검토 반영 뒤: 이름 정리·루트 불변 조건·한 건 조회, develop 243a79b 그대로) | `BUILD SUCCESSFUL in 3m 28s`, 테스트 1412개 실패·오류 0(루트 불변 조건 테스트 1개 늘어남). 로컬 실제 호출은 이름 정리 전 코드로 했다. 동작은 바뀌지 않았고 같은 흐름을 통합 테스트가 다시 확인했다 |
+| `./gradlew build` 4차 (커밋 뒤 develop 1d0a190으로 rebase) | `BUILD SUCCESSFUL in 3m 7s`, 테스트 1430개 실패·오류 0. develop의 -508·-544 테스트가 늘었다. `OpenApiDocumentationTest` 경로 73 통과 |
+| `./gradlew build` 5차 (push 전 develop 37b676e로 다시 rebase) | `BUILD SUCCESSFUL in 3m 23s`, 테스트 1437개 실패·오류 0. develop의 -628·-552·-334가 늘었다 |
+| `./gradlew build` 6차 (MR 충돌로 develop d00e872에 다시 rebase) | `BUILD SUCCESSFUL in 3m 23s`, 테스트 1448개 실패·오류 0. develop의 -627·-600 테스트가 늘었다. Gradle 문제 보고의 deprecation 경고 1건은 develop -600 `ExpoPushGateway`라 이 티켓과 무관 |
 | 로컬 실제 호출: `bootTestRun` + 샘플 SQL + qx15 로그인, curl | F6 빈 목록 → 찜 전 F4 409 `HOUSE_NOT_LIKED` → F2 강동 29S·아너힐즈 49 → F4 강동 → F1 `saved` 강동만 true → F6 강동 1건(`nextSchedule: null`, 실제 시계 11/10이라 접수 지남) → F4 아너힐즈(옮김) → 같은 주택 다시 F4 → F6 아너힐즈 1건 → 없는 단지 404 `HOUSE_NOT_FOUND`, 없는 공고 404 `NOTICE_NOT_FOUND` → F5 두 번 `{"success":true}` → F1 찜 2개 남고 `saved` 모두 false, F6 빈 목록 → F4 강동 → B10 등록 → B2·B3 `house` 강동 29S, DB `actual_target_json` 이름표·주택형 → F6 빈 목록 → F4 아너힐즈로 다시 골라도 B2 `house`는 강동 그대로 → 로그인 없이 F4·F5·F6 401 |
 | 개발 DB 읽기(`ssh oinkoink-dev`, `psql -U backend`, SELECT만) | N-SH428 현재 차수 4: 제목·기관 SH, `APPLY` 두 건 모두 공통(3절) |
 
@@ -130,7 +133,12 @@ API:
 
 - 그 밖: `NoticeHouseLikesTest` 5개(D4·D5, 루트 생성자의 불변 조건 포함), `SavedHouseScheduleRuleTest` 3개(D6), `SavedHouseControllerTest` 4개(HTTP 계약·오류 코드), `HousingApplicationRecordRulesTest`에 B10 옮겨 적기 1개와 「저장한 주택이 없으면 비움」 검사, `MyApplicationControllerTest`에 `house` null 유지 검사, `OpenApiDocumentationTest` 경로 67 → 70과 F4~F6 요약.
 - 생략·실행 불가 항목과 이유: 신청 구분별 접수 일정만 있는 공고는 샘플·개발 DB에 없어 규칙 테스트(`SavedHouseScheduleRuleTest`)로만 확인했다.
-- 최신 기준 브랜치 반영 여부: develop 243a79b 기준으로 검증했다. 작업 중 develop에 -508(내 장소·출퇴근 경로)·-544가 들어왔다. 겹치는 파일은 `OpenApiDocumentationTest`(develop도 경로 67 → 70, 합치면 73), `domain/README.md`, API 명세다. 커밋 허락 뒤 rebase하고 다시 빌드한다.
+- 최신 기준 브랜치 반영 여부: develop 243a79b 기준으로 구현·검증하고, 커밋 4개 뒤 develop 1d0a190(-508 내 장소·출퇴근 경로, -544 새 공고 품질 지표)으로 rebase했다.
+  - `OpenApiDocumentationTest`만 충돌했다. develop이 내 장소·출퇴근 경로 3개로 67 → 70, 저장한 주택 3개를 더해 **73**. 두 쪽 검사를 모두 남겼다.
+  - `domain/README.md`·API 명세는 자동으로 합쳐졌다. 변경 이력은 -508(11/09) 다음에 -534·-535 순서, 엔드포인트 목록은 F1~F6 뒤 U6~U9, 절 순서는 「F4~F6 저장한 주택」 → 「U1」 … 「U6~U9 내 장소」로 맞다.
+  - 규칙 문서(`backend/AGENTS.md`·네이밍·가독성·ADR·구조 테스트)는 develop에서 바뀌지 않았다.
+  - push 전 develop에 -628(평면도 보기)·-552(A14 보기용 PDF)·-334(서류 근거 열기)가 들어와 37b676e로 다시 rebase했다. 충돌은 없었다. 겹친 파일은 API 명세(변경 이력이 -552·-334 다음에 -534·-535 순서로 합쳐짐)이고, -552가 바꾼 `NoticeQueryRepository`는 Javadoc·공고문 조회만 바뀌어 이 티켓이 쓰는 메서드와 무관하다
+  - MR 뒤 develop에 -627(장소 찾기 U10·출퇴근 칩)·-600(푸시 발송)이 들어와 MR이 충돌했다. d00e872로 다시 rebase했다. `OpenApiDocumentationTest`만 충돌했고(develop 71 + 저장한 주택 3 = **74**, 양쪽 검사 유지), API 명세·`domain/README.md`는 자동으로 합쳐졌다
 
 ## 5. 남은 것·위험
 
@@ -142,4 +150,4 @@ API:
   - 같은 회원이 같은 공고에서 **서로 다른 주택**을 거의 동시에 F4로 보내면 두 번째 요청이 부분 유일 인덱스에 걸려 500이 날 수 있다. 화면 흐름상 일어나기 어려워 잠금을 두지 않았다. 같은 주택을 두 번 보내는 경우는 문제없다.
   - B2는 `house`가 있는 기록마다 지금 차수 주택을 읽는 조회가 두 개 더 돈다(F1과 같은 방식). 기록이 많아 느려지면 공고 버전별로 묶어 읽는다.
   - 다른 API처럼 B2 `statusRecordedAt`은 UTC(`Z`)로 나간다(-534 결과 문서에 적은 것과 같음, 이 티켓 범위 아님).
-- 전달 상태: 커밋 전. 커밋·push·MR은 따로 허락을 받는다. DB 스키마 변경 없음.
+- 전달 상태: 커밋 5개(feat 저장한 주택 API, test 테스트, docs 명세·FE 연동 안내, docs 계획서·결과 문서, docs rebase 뒤 검사 결과). develop d00e872 위. push·MR은 11/10 지영님 허락. DB 스키마 변경 없음.
