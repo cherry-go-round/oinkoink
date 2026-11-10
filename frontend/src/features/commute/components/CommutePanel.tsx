@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -19,7 +19,8 @@ interface CommutePanelProps {
 
 /**
  * 생활정보 「출퇴근」 칩을 고르면 보이는 칸(-627). 저장한 장소가 없으면 장소 추가를 권하고, 있으면 장소 칩과
- * 고른 장소까지의 경로 카드를 보인다. 장소 칩을 길게 누르면 그 장소를 지운다.
+ * 고른 장소까지의 경로 카드를 보인다. 고른 장소의 「편집」에서 이름·위치를 고치거나 지운다(-637).
+ * 장소 칩을 길게 눌러도 지울 수 있다.
  */
 export function CommutePanel({ origin }: CommutePanelProps) {
   const {
@@ -29,11 +30,16 @@ export function CommutePanel({ origin }: CommutePanelProps) {
     reload,
     createPlace,
     isCreating,
+    updatePlace,
+    isUpdating,
     deletePlace,
   } = useMyPlaces();
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [editingPlace, setEditingPlace] = useState<MemberPlace | null>(null);
   const [deletingPlace, setDeletingPlace] = useState<MemberPlace | null>(null);
+  // 고치기 시트에서 「이 장소 지우기」를 누르면, 시트가 다 닫힌 뒤에 지우기 확인을 띄운다(모달 두 개가 겹치지 않게)
+  const deleteAfterCloseRef = useRef<MemberPlace | null>(null);
 
   if (isLoading) {
     return <Text style={styles.meta}>내 장소를 불러오고 있어요…</Text>;
@@ -59,6 +65,25 @@ export function CommutePanel({ origin }: CommutePanelProps) {
       isSaving={isCreating}
       onSaved={(place) => setSelectedPlaceId(place.placeId)}
       onClose={() => setIsAdding(false)}
+    />
+  ) : editingPlace ? (
+    <PlaceAddSheet
+      usedLabels={places
+        .filter((place) => place.placeId !== editingPlace.placeId)
+        .map((place) => place.label)}
+      editingPlace={editingPlace}
+      onDeleteRequest={() => {
+        deleteAfterCloseRef.current = editingPlace;
+      }}
+      isFirstPlace={false}
+      onSave={(request) => updatePlace(editingPlace.placeId, request)}
+      isSaving={isUpdating}
+      onSaved={(place) => setSelectedPlaceId(place.placeId)}
+      onClose={() => {
+        setEditingPlace(null);
+        setDeletingPlace(deleteAfterCloseRef.current);
+        deleteAfterCloseRef.current = null;
+      }}
     />
   ) : null;
 
@@ -110,9 +135,19 @@ export function CommutePanel({ origin }: CommutePanelProps) {
       </ScrollView>
       {selectedPlace ? (
         <>
-          <Text style={styles.meta} numberOfLines={1}>
-            {`${selectedPlace.name}${selectedPlace.address ? ` · ${selectedPlace.address}` : ''}`}
-          </Text>
+          <View style={styles.placeRow}>
+            <Text style={[styles.meta, styles.placeText]} numberOfLines={1}>
+              {`${selectedPlace.name}${selectedPlace.address ? ` · ${selectedPlace.address}` : ''}`}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${selectedPlace.label} 장소 편집`}
+              onPress={() => setEditingPlace(selectedPlace)}
+              hitSlop={spacing[8]}
+            >
+              <Text style={styles.editLabel}>편집</Text>
+            </Pressable>
+          </View>
           <CommuteRouteCard place={selectedPlace} origin={origin} />
         </>
       ) : null}
@@ -180,6 +215,18 @@ const styles = StyleSheet.create({
   meta: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
+  },
+  placeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
+  },
+  placeText: {
+    flex: 1,
+  },
+  editLabel: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
   },
   link: {
     ...textStyles.body14Medium,

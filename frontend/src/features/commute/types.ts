@@ -16,7 +16,7 @@ export interface MemberPlacesResponse {
   places: MemberPlace[];
 }
 
-/** U7 요청 */
+/** U7·U8 요청 */
 export interface PlaceSaveRequest {
   label: string;
   name: string;

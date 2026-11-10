@@ -24,6 +24,13 @@ export function createMyPlace(request: PlaceSaveRequest): Promise<MemberPlace> {
   return requestApi<MemberPlace>('POST', '/me/places', { body: request });
 }
 
+/** U8 내 장소 수정. 보낸 내용으로 통째 바꾼다(-637) */
+export function updateMyPlace(placeId: string, request: PlaceSaveRequest): Promise<MemberPlace> {
+  return requestApi<MemberPlace>('PUT', `/me/places/${encodeURIComponent(placeId)}`, {
+    body: request,
+  });
+}
+
 /** U9 내 장소 삭제 */
 export function deleteMyPlace(placeId: string): Promise<void> {
   return requestApiWithoutData('DELETE', `/me/places/${encodeURIComponent(placeId)}`);

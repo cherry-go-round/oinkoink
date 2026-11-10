@@ -2,7 +2,7 @@
 
 import { colors } from '@/theme/colors';
 
-import type { CommuteLeg } from './types';
+import type { CommuteLeg, MemberPlace, PlaceCandidate } from './types';
 
 /** 경로 카드에서 고를 수 있는 기본 이름. 그 밖은 「직접 입력」으로 쓴다. */
 export const DEFAULT_PLACE_LABELS = ['직장', '학교'] as const;
@@ -19,6 +19,42 @@ const MODE_LABELS: Record<string, string> = {
   AIRPLANE: '비행기',
   FERRY: '배',
 };
+
+/** 장소 시트를 열 때의 처음 값(-637) */
+export interface PlaceFormInitialValues {
+  /** 고른 기본 이름. 「직접 입력」이면 null */
+  presetLabel: string | null;
+  /** 「직접 입력」 칸의 글자 */
+  customLabel: string;
+  /** 고른 위치. 추가할 때는 아직 없다 */
+  candidate: PlaceCandidate | null;
+}
+
+/**
+ * 장소 시트의 처음 값. 추가면 아직 안 쓴 첫 기본 이름, 고치기면 그 장소의 이름과 위치를 채운다.
+ * 기본 이름(직장·학교)이 아닌 이름은 「직접 입력」 칸에 넣는다.
+ */
+export function getInitialPlaceForm(
+  usedLabels: string[],
+  editingPlace: MemberPlace | null,
+): PlaceFormInitialValues {
+  if (!editingPlace) {
+    const presetLabel = DEFAULT_PLACE_LABELS.find((label) => !usedLabels.includes(label)) ?? null;
+    return { presetLabel, customLabel: '', candidate: null };
+  }
+  const isDefaultLabel = (DEFAULT_PLACE_LABELS as readonly string[]).includes(editingPlace.label);
+  return {
+    presetLabel: isDefaultLabel ? editingPlace.label : null,
+    customLabel: isDefaultLabel ? '' : editingPlace.label,
+    candidate: {
+      name: editingPlace.name,
+      address: editingPlace.address,
+      latitude: editingPlace.latitude,
+      longitude: editingPlace.longitude,
+      category: null,
+    },
+  };
+}
 
 /** 도보 구간 막대 색 */
 const WALK_COLOR = '#C5CAD1';
