@@ -14,7 +14,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.DateTime;
-import com.oinkoink.domain.notice.application.dto.response.NoticeSummaryResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeStatusResponse;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.Range;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.Unit;
@@ -47,7 +47,7 @@ class NoticeDetailServiceTest {
 
     @Test
     void summaryUsesCurrentVersionAndListCalculation() {
-        NoticeSummaryResponse summary = service.getSummary(JEJU);
+        NoticeStatusResponse summary = service.getStatus(JEJU);
 
         assertThat(summary.noticeDate()).isEqualTo(LocalDate.of(2026, 10, 2));
         assertThat(summary.agency()).isEqualTo("LH");
@@ -58,7 +58,7 @@ class NoticeDetailServiceTest {
         assertThat(summary.canceled()).isFalse();
         assertThat(summary.applyUrl()).contains("panId=2015122300020842");
         assertThat(summary.noticeFileId()).isEqualTo("DOC-b40127b8ea0f0d07");
-        assertThatThrownBy(() -> service.getSummary("N-NONE")).isInstanceOf(NoticeDetailNotFoundException.class);
+        assertThatThrownBy(() -> service.getStatus("N-NONE")).isInstanceOf(NoticeDetailNotFoundException.class);
     }
 
     @Test

@@ -17,25 +17,28 @@ import com.oinkoink.domain.housingapplication.application.dto.response.MultipleA
 /** 회원의 진행 중({@code ApplicationScope.ACTIVE}) 신청 기록을 판정 요약·중복신청 안내와 함께 돌려준다(A22). */
 @Service
 public class ActiveApplicationService {
-    private final ApplicationRecordQueryRepository cards;
-    private final ApplicationCardParts parts;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
+    private final LinkedNoticeService linkedNoticeService;
+    private final RecordAssessmentService recordAssessmentService;
     private final MultipleApplicationNoticeService notices;
     private final Clock clock;
 
-    ActiveApplicationService(ApplicationRecordQueryRepository cards, ApplicationCardParts parts,
+    ActiveApplicationService(ApplicationRecordQueryRepository recordQueryRepository,
+        LinkedNoticeService linkedNoticeService, RecordAssessmentService recordAssessmentService,
         MultipleApplicationNoticeService notices, Clock clock) {
-        this.cards = cards;
-        this.parts = parts;
+        this.recordQueryRepository = recordQueryRepository;
+        this.linkedNoticeService = linkedNoticeService;
+        this.recordAssessmentService = recordAssessmentService;
         this.notices = notices;
         this.clock = clock;
     }
 
     public ActiveApplicationsResponse findApplications(long memberId) {
-        var records = cards.findActiveSummaries(memberId);
+        var records = recordQueryRepository.findActiveSummaries(memberId);
         Set<Long> ids = records.stream().map(RecordSummary::id).collect(Collectors.toSet());
         Map<Long, MultipleApplicationNoticeResponse.Item> warnings = findWarnings(memberId, ids);
         return new ActiveApplicationsResponse(OffsetDateTime.now(clock),
-            records.stream().map(card -> toItem(memberId, card, warnings.get(card.id()))).toList());
+            records.stream().map(summary -> toItem(memberId, summary, warnings.get(summary.id()))).toList());
     }
 
     private Map<Long, MultipleApplicationNoticeResponse.Item> findWarnings(long memberId, Set<Long> ids) {
@@ -49,10 +52,11 @@ public class ActiveApplicationService {
         }
     }
 
-    private Item toItem(long memberId, RecordSummary card, MultipleApplicationNoticeResponse.@Nullable Item warning) {
-        var notice = parts.findNotice(card);
-        return new Item(Long.toString(card.id()), card.noticeId(), card.agency(), card.title(),
-            notice.corrected(), notice.flow(), card.status(), card.applicantType(),
-            card.supplyClass(), parts.findAssessment(memberId, card), warning);
+    private Item toItem(long memberId, RecordSummary summary,
+        MultipleApplicationNoticeResponse.@Nullable Item warning) {
+        var notice = linkedNoticeService.findNotice(summary);
+        return new Item(Long.toString(summary.id()), summary.noticeId(), summary.agency(), summary.title(),
+            notice.corrected(), notice.flow(), summary.status(), summary.applicantType(),
+            summary.supplyClass(), recordAssessmentService.findAssessment(memberId, summary), warning);
     }
 }

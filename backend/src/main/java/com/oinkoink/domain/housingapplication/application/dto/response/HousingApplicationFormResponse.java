@@ -4,19 +4,19 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeBasicsResponse;
 
 /**
  * 신청 기록 입력 정보(명세 B9, -241). 07-3 ②의 칸·선택지·추천값과 ③에 쓸 신청 상태 구성이다. 화면 문장은 FE가 만든다.
  *
- * @param notice ②·④ 공고 카드
+ * @param notice ②·④에 보여 줄 공고 기본 정보
  * @param statusFlow 신청 상태 구성 STANDARD·STANDARD_NO_DOC_TARGET·HOUSING_SEARCH. 정하지 못하면 null
  * @param tracks 공고 현재 버전의 신청 구분. A1 {@code tracks[]}와 같은 순서·코드. 분석 전이면 빈 목록
  * @param fields 칸 셋의 표시 방식과 추천값
  * @param priorityCategoryOptions 선정순위 선택지. 신청 구분 순서 → 순위 오름차순 → 공고 기재 순서
  */
 public record HousingApplicationFormResponse(
-    NoticeCardResponse notice,
+    NoticeBasicsResponse notice,
     @Nullable String statusFlow,
     List<Track> tracks,
     Fields fields,

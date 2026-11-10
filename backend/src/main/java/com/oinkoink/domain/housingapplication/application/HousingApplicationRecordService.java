@@ -56,16 +56,16 @@ public class HousingApplicationRecordService {
     private static final Answers NO_ANSWERS = new Answers(null, null, null);
 
     private final HousingApplicationFormService formService;
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeTrackQueryRepository trackQueryRepository;
     private final ApplicationRecordWriter writer;
     private final MemberInputVersionService inputVersionService;
     private final Clock clock;
 
     HousingApplicationRecordService(HousingApplicationFormService formService,
-        NoticeTrackQueryRepository noticeTrackQuery, ApplicationRecordWriter writer,
+        NoticeTrackQueryRepository trackQueryRepository, ApplicationRecordWriter writer,
         MemberInputVersionService inputVersionService, Clock clock) {
         this.formService = formService;
-        this.noticeTrackQuery = noticeTrackQuery;
+        this.trackQueryRepository = trackQueryRepository;
         this.writer = writer;
         this.inputVersionService = inputVersionService;
         this.clock = clock;
@@ -293,7 +293,7 @@ public class HousingApplicationRecordService {
     }
 
     private long findApplyTrackId(String noticeId, NoticeVersion version, NoticeTrack track) {
-        return noticeTrackQuery.findCurrentTrack(version.noticeVersionId(), track.trackId())
+        return trackQueryRepository.findCurrentTrack(version.noticeVersionId(), track.trackId())
             .map(TrackKey::applyTrackId)
             .orElseThrow(() -> new ApplicationOptionNotAvailableException(noticeId, "track"));
     }

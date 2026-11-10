@@ -13,7 +13,7 @@ import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Judgment;
 import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Outcome;
 import com.oinkoink.domain.notice.application.NoticeJudgmentPort.Status;
 import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse;
-import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.Card;
+import com.oinkoink.domain.notice.application.dto.response.NoticeListResponse.NoticeItem;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.Assessment;
 import com.oinkoink.domain.notice.application.dto.response.NoticePageResponse.DateTime;
@@ -44,31 +44,31 @@ public final class NoticePageAssembler {
             response.totalElements(),
             response.unknownRegionCount(),
             new ResultFilter(response.resultFilterEnabled(), unavailable),
-            response.items().stream().map(card -> toItem(card, asOf.toLocalDateTime())).toList());
+            response.items().stream().map(item -> toItem(item, asOf.toLocalDateTime())).toList());
     }
 
-    private static Item toItem(Card card, LocalDateTime now) {
-        List<String> types = card.applicantTypes().stream().map(NoticeListResponse.ApplicantChip::code)
+    private static Item toItem(NoticeItem item, LocalDateTime now) {
+        List<String> types = item.applicantTypes().stream().map(NoticeListResponse.ApplicantChip::code)
             .filter(code -> !List.of("GENERAL", "OTHER").contains(code)).toList();
         return new Item(
-            card.noticeId(),
-            card.title(),
-            card.agency(),
-            card.displayType(),
-            card.supplyTypeName(),
-            region(card),
-            receipt(card, now),
-            card.badges().contains("FIRST_COME"),
-            card.badges().contains("CANCELED"),
-            card.badges().contains("CORRECTED"),
+            item.noticeId(),
+            item.title(),
+            item.agency(),
+            item.displayType(),
+            item.supplyTypeName(),
+            region(item),
+            receipt(item, now),
+            item.badges().contains("FIRST_COME"),
+            item.badges().contains("CANCELED"),
+            item.badges().contains("CORRECTED"),
             types,
-            card.applicantTypes(),
-            card.details().totalUnits(),
-            assessment(card));
+            item.applicantTypes(),
+            item.details().totalUnits(),
+            assessment(item));
     }
 
-    private static @Nullable RegionSummary region(Card card) {
-        return summarizeRegions(card.regions(), card.badges().contains("NATIONWIDE"));
+    private static @Nullable RegionSummary region(NoticeItem item) {
+        return summarizeRegions(item.regions(), item.badges().contains("NATIONWIDE"));
     }
 
     /**
@@ -93,8 +93,8 @@ public final class NoticePageAssembler {
     /**
      * A11 카드와 A14 공고 요약(-299)이 같이 쓰는 접수 정보.
      */
-    static Receipt receipt(Card card, LocalDateTime now) {
-        List<ReceiptPeriod> periods = card.details().periods();
+    static Receipt receipt(NoticeItem item, LocalDateTime now) {
+        List<ReceiptPeriod> periods = item.details().periods();
         ReceiptPeriod first = periods.stream().filter(period -> period.startsAt() != null)
             .min(Comparator.comparing(ReceiptPeriod::startsAt)).orElse(null);
         ReceiptPeriod last = periods.stream().filter(period -> period.endsAt() != null)
@@ -105,7 +105,7 @@ public final class NoticePageAssembler {
             .map(period -> new Round(period.source().applyTrackId(), period.source().sourceLabel(),
                 start(period), end(period), status(ReceiptStatus.calculate(List.of(period), now).status())))
             .toList();
-        return new Receipt(status(card.receipt().status()), dateStatus,
+        return new Receipt(status(item.receipt().status()), dateStatus,
             first == null ? null : start(first), last == null ? null : end(last),
             periods.stream().anyMatch(ReceiptPeriod::continuous), rounds);
     }
@@ -134,16 +134,16 @@ public final class NoticePageAssembler {
         };
     }
 
-    private static Assessment assessment(Card card) {
-        if (card.badges().contains("ANALYSIS_FAILED")) {
+    private static Assessment assessment(NoticeItem item) {
+        if (item.badges().contains("ANALYSIS_FAILED")) {
             return emptyAssessment("FAILED", "ANALYSIS_FAILED");
         }
-        Judgment judgment = card.judgment();
+        Judgment judgment = item.judgment();
         if (judgment == null) {
-            if (card.badges().contains("REQUEST_FAILED")) {
+            if (item.badges().contains("REQUEST_FAILED")) {
                 return emptyAssessment("FAILED", "REQUEST_FAILED");
             }
-            return emptyAssessment(card.badges().contains("NOT_SUPPORTED") ? "NOT_SUPPORTED" : "NOT_EVALUATED", null);
+            return emptyAssessment(item.badges().contains("NOT_SUPPORTED") ? "NOT_SUPPORTED" : "NOT_EVALUATED", null);
         }
         Outcome outcome = judgment.outcome();
         if (judgment.status() != Status.JUDGED || outcome == null) {

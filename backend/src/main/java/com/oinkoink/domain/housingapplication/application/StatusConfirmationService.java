@@ -13,9 +13,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationCardParts.CardNotice;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.application.ConfirmationPreferenceQueryRepository.HiddenConfirmation;
+import com.oinkoink.domain.housingapplication.application.LinkedNoticeService.LinkedNotice;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse.Item;
 import com.oinkoink.domain.housingapplication.application.dto.response.StatusConfirmationResponse.Option;
@@ -42,20 +42,21 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersio
 public class StatusConfirmationService {
     private static final Pattern APPLICATION_ID = Pattern.compile("[0-9]{1,18}");
 
-    private final ApplicationRecordQueryRepository cards;
-    private final ApplicationCardParts parts;
-    private final DocumentSubmissionQueryRepository submissions;
-    private final ConfirmationPreferenceQueryRepository preferences;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
+    private final LinkedNoticeService linkedNoticeService;
+    private final DocumentSubmissionQueryRepository submissionQueryRepository;
+    private final ConfirmationPreferenceQueryRepository preferenceQueryRepository;
     private final ConfirmationPreferenceRepository preferenceWriter;
     private final Clock clock;
 
-    public StatusConfirmationService(ApplicationRecordQueryRepository cards, ApplicationCardParts parts,
-        DocumentSubmissionQueryRepository submissions, ConfirmationPreferenceQueryRepository preferences,
+    public StatusConfirmationService(ApplicationRecordQueryRepository recordQueryRepository,
+        LinkedNoticeService linkedNoticeService, DocumentSubmissionQueryRepository submissionQueryRepository,
+        ConfirmationPreferenceQueryRepository preferenceQueryRepository,
         ConfirmationPreferenceRepository preferenceWriter, Clock clock) {
-        this.cards = cards;
-        this.parts = parts;
-        this.submissions = submissions;
-        this.preferences = preferences;
+        this.recordQueryRepository = recordQueryRepository;
+        this.linkedNoticeService = linkedNoticeService;
+        this.submissionQueryRepository = submissionQueryRepository;
+        this.preferenceQueryRepository = preferenceQueryRepository;
         this.preferenceWriter = preferenceWriter;
         this.clock = clock;
     }
@@ -67,25 +68,25 @@ public class StatusConfirmationService {
     public StatusConfirmationResponse findConfirmations(long memberId) {
         OffsetDateTime asOf = OffsetDateTime.now(clock);
         LocalDate today = asOf.toLocalDate();
-        Set<HiddenConfirmation> hidden = preferences.findHiddenConfirmations(memberId, today);
+        Set<HiddenConfirmation> hidden = preferenceQueryRepository.findHiddenConfirmations(memberId, today);
 
         List<Item> items = new ArrayList<>();
-        for (RecordSummary card : cards.findActiveSummaries(memberId)) {
-            CardNotice notice = parts.findNotice(card);
+        for (RecordSummary summary : recordQueryRepository.findActiveSummaries(memberId)) {
+            LinkedNotice notice = linkedNoticeService.findNotice(summary);
             NoticeVersion version = notice.version();
             if (version == null || "CANCELLED".equals(version.postStatus())) {
                 continue;
             }
             ApplicationFlow flow = notice.decideFlow();
             Situation situation = new Situation(
-                ApplicationStatus.valueOf(card.status()),
+                ApplicationStatus.valueOf(summary.status()),
                 flow,
-                card.trackId(),
-                hasReviewSubmission(card.id()),
+                summary.trackId(),
+                hasReviewSubmission(summary.id()),
                 notice.schedule());
             StatusConfirmationRule.find(situation, today)
-                .filter(found -> !hidden.contains(new HiddenConfirmation(card.id(), found.key().value())))
-                .ifPresent(found -> items.add(toItem(card, version, flow, found)));
+                .filter(found -> !hidden.contains(new HiddenConfirmation(summary.id(), found.key().value())))
+                .ifPresent(found -> items.add(toItem(summary, version, flow, found)));
         }
         items.sort(Comparator.comparing((Item item) -> item.schedule().date(),
                 Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()))
@@ -108,7 +109,7 @@ public class StatusConfirmationService {
     }
 
     private boolean hasReviewSubmission(long applicationId) {
-        return submissions.findSubmissions(applicationId).stream()
+        return submissionQueryRepository.findSubmissions(applicationId).stream()
             .anyMatch(submission -> SubmissionStage.REVIEW.name().equals(submission.stage()));
     }
 
@@ -117,21 +118,21 @@ public class StatusConfirmationService {
             throw new ApplicationNotFoundException(applicationId);
         }
         long id = Long.parseLong(applicationId);
-        if (cards.findRecord(memberId, id).isEmpty()) {
+        if (recordQueryRepository.findRecord(memberId, id).isEmpty()) {
             throw new ApplicationNotFoundException(applicationId);
         }
         return id;
     }
 
-    private static Item toItem(RecordSummary card, NoticeVersion version, @Nullable ApplicationFlow flow,
+    private static Item toItem(RecordSummary summary, NoticeVersion version, @Nullable ApplicationFlow flow,
         StatusConfirmation found) {
         NextSchedule schedule = found.schedule();
         return new Item(
             found.key().value(),
-            Long.toString(card.id()),
+            Long.toString(summary.id()),
             version.serviceNoticeId(),
-            card.title(),
-            card.status(),
+            summary.title(),
+            summary.status(),
             flow == null ? null : flow.name(),
             new Schedule(schedule.event(), schedule.sourceLabel(), schedule.point(), schedule.date(), schedule.time()),
             found.answers().stream().map(StatusConfirmationService::toOption).toList());

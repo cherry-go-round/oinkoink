@@ -173,7 +173,7 @@ class NoticeDetailControllerTest {
 
     @Test
     void unknownNoticeIsNotFoundWithCode() throws Exception {
-        when(service.getSummary("N-NONE")).thenThrow(new NoticeDetailNotFoundException("N-NONE"));
+        when(service.getStatus("N-NONE")).thenThrow(new NoticeDetailNotFoundException("N-NONE"));
 
         mockMvc.perform(get("/api/notices/{noticeId}", "N-NONE"))
             .andExpect(status().isNotFound())

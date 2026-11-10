@@ -16,29 +16,30 @@ import com.oinkoink.domain.notice.domain.JeonseTable;
 @Transactional(readOnly = true)
 public class JeonseEstimateService {
 
-    private final NoticeQueryRepository query;
+    private final NoticeQueryRepository noticeQueryRepository;
 
-    public JeonseEstimateService(NoticeQueryRepository query) {
-        this.query = query;
+    public JeonseEstimateService(NoticeQueryRepository noticeQueryRepository) {
+        this.noticeQueryRepository = noticeQueryRepository;
     }
 
     public JeonseEstimateResponse getEstimate(String noticeId, String trackId, String regionClass,
         int householdSize, long jeonseAmount) {
-        NoticeQueryRepository.NoticeVersion version = query.findCurrentVersion(noticeId)
+        NoticeQueryRepository.NoticeVersion version = noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         Integer revision = version.ruleRevision();
         if (revision == null || !"SEARCH".equals(version.supplyFrame())) {
             return JeonseEstimateResponse.missing();
         }
-        String trackKey = query.findJeonseTrackKey(version.noticeVersionId(), revision, trackId).orElse(null);
+        String trackKey = noticeQueryRepository.findJeonseTrackKey(version.noticeVersionId(), revision, trackId)
+            .orElse(null);
         if (trackKey == null) {
             return JeonseEstimateResponse.missing();
         }
         String path = "|" + trackKey;
-        List<JeonseTable> tables = query.findJeonseTables(version.noticeVersionId(), revision).stream()
+        List<JeonseTable> tables = noticeQueryRepository.findJeonseTables(version.noticeVersionId(), revision).stream()
             .filter(table -> table.naturalKey().startsWith(table.kind() + path + "|")
                 || table.naturalKey().equals(table.kind() + path)).toList();
-        List<NoticeQueryRepository.RentCondition> rows = query.findJeonseRentConditions(
+        List<NoticeQueryRepository.RentCondition> rows = noticeQueryRepository.findJeonseRentConditions(
                 version.noticeVersionId(), revision, regionClass).stream()
             .filter(row -> "SUPPORT_LIMIT".equals(row.amounts().rentStructure()))
             .filter(row -> "PRESENT".equals(row.amounts().valueStatus()))
@@ -58,7 +59,7 @@ public class JeonseEstimateService {
             JeonseEstimateCalculator.Result result = JeonseEstimateCalculator.calculate(
                 new Input(trackId, regionClass, householdSize, jeonseAmount), deposit, basis, tables);
             // 임대조건과 기준표가 같은 근거를 참조해도 한 번만 센다.
-            int evidence = query.countJeonseEvidence(version.noticeVersionId(), revision,
+            int evidence = noticeQueryRepository.countJeonseEvidence(version.noticeVersionId(), revision,
                 row.rentConditionId(), tables.stream().flatMap(table -> table.evidenceIds().stream()).toList());
             return new JeonseEstimateResponse("AVAILABLE", result.supportLimit(), result.supportAmount(),
                 result.selfPayment(), result.interestRate(), result.monthlyRent(), result.rounding(), evidence);

@@ -55,7 +55,10 @@ class MultipleApplicationNoticeIntegrationTest {
     private ApplicationRecordQueryRepository cards;
 
     @Autowired
-    private ApplicationCardParts parts;
+    private LinkedNoticeService linkedNoticeService;
+
+    @Autowired
+    private RecordAssessmentService recordAssessmentService;
 
     @Autowired
     private ActiveApplicationService home;
@@ -287,7 +290,8 @@ class MultipleApplicationNoticeIntegrationTest {
     void homeCardsSurviveReviewFailure() {
         var failing = mock(MultipleApplicationNoticeService.class);
         when(failing.findNotices(anyLong(), anySet())).thenThrow(new IllegalStateException("대조 실패"));
-        var service = new ActiveApplicationService(cards, parts, failing, TestClocks.DEFAULT);
+        var service = new ActiveApplicationService(cards, linkedNoticeService, recordAssessmentService, failing,
+            TestClocks.DEFAULT);
 
         var items = service.findApplications(OWNER).items();
 

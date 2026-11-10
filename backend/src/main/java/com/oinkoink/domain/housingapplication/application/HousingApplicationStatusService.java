@@ -39,16 +39,17 @@ public class HousingApplicationStatusService {
     private static final Set<ApplicationStatus> SELECTION_STATUSES = Set.of(ApplicationStatus.SELECTED,
         ApplicationStatus.RESERVE, ApplicationStatus.HOUSING_SELECTED);
 
-    private final ApplicationRecordQueryRepository cards;
-    private final ApplicationCardParts parts;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
+    private final LinkedNoticeService linkedNoticeService;
     private final ApplicationStatusWriter writer;
     private final MemberInputVersionService inputVersionService;
     private final Clock clock;
 
-    HousingApplicationStatusService(ApplicationRecordQueryRepository cards, ApplicationCardParts parts,
+    HousingApplicationStatusService(ApplicationRecordQueryRepository recordQueryRepository,
+        LinkedNoticeService linkedNoticeService,
         ApplicationStatusWriter writer, MemberInputVersionService inputVersionService, Clock clock) {
-        this.cards = cards;
-        this.parts = parts;
+        this.recordQueryRepository = recordQueryRepository;
+        this.linkedNoticeService = linkedNoticeService;
         this.writer = writer;
         this.inputVersionService = inputVersionService;
         this.clock = clock;
@@ -65,9 +66,9 @@ public class HousingApplicationStatusService {
     @Transactional
     public void changeStatus(long memberId, String applicationId, StatusChangeServiceRequest request) {
         RecordDetail recorded = getRecord(memberId, applicationId);
-        RecordSummary card = recorded.summary();
-        ApplicationStatus current = ApplicationStatus.valueOf(card.status());
-        Target target = resolveTarget(applicationId, card, current, request);
+        RecordSummary summary = recorded.summary();
+        ApplicationStatus current = ApplicationStatus.valueOf(summary.status());
+        Target target = resolveTarget(applicationId, summary, current, request);
 
         boolean changed = target.status() != current || target.completed() != recorded.completed()
             || !Objects.equals(target.terminationReason(), recorded.terminationReason());
@@ -80,7 +81,7 @@ public class HousingApplicationStatusService {
             ? fact(target.status()) : null;
         StatusFact contractFact = enteredStatus && target.status() == ApplicationStatus.CONTRACTED
             ? fact(target.status()) : null;
-        writer.updateStatus(card.id(), new StatusUpdate(target.status().name(), target.completed(),
+        writer.updateStatus(summary.id(), new StatusUpdate(target.status().name(), target.completed(),
             target.terminationReason(), selectionFact, contractFact));
         inputVersionService.increaseInputVersion(memberId);
     }
@@ -114,7 +115,7 @@ public class HousingApplicationStatusService {
     }
 
     /** 저장할 진행 상태·완료 여부·종료 사유를 정한다. */
-    private Target resolveTarget(String applicationId, RecordSummary card, ApplicationStatus current,
+    private Target resolveTarget(String applicationId, RecordSummary summary, ApplicationStatus current,
         StatusChangeServiceRequest request) {
         TerminationReasonInput reason = request.terminationReason();
         if (request.status() == TargetStatus.CLOSED) {
@@ -134,7 +135,7 @@ public class HousingApplicationStatusService {
         }
         ApplicationStatus status = ApplicationStatus.valueOf(request.status().name());
         // 직접 입력이거나 공급 틀을 몰라 절차가 없으면 진행 상태를 모두 받는다(명세 「위 상태 전부」, 물색형일 수도 있다).
-        ApplicationFlow flow = parts.findNotice(card).decideFlow();
+        ApplicationFlow flow = linkedNoticeService.findNotice(summary).decideFlow();
         if (flow != null && !flow.allows(status)) {
             throw new StatusNotInFlowException(applicationId);
         }
@@ -154,7 +155,7 @@ public class HousingApplicationStatusService {
         if (!applicationId.matches("[0-9]{1,18}")) {
             throw new ApplicationNotFoundException(applicationId);
         }
-        return cards.findRecord(memberId, Long.parseLong(applicationId))
+        return recordQueryRepository.findRecord(memberId, Long.parseLong(applicationId))
             .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 

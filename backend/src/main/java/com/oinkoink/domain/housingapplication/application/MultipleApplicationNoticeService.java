@@ -17,20 +17,21 @@ import com.oinkoink.domain.housingapplication.application.dto.response.MultipleA
 @Service
 @Transactional(readOnly = true)
 public class MultipleApplicationNoticeService {
-    private final ApplicationRecordQueryRepository cards;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
     private final MultipleApplicationReviewService reviews;
     private final MultipleApplicationNoticeAssembler assembler;
 
-    public MultipleApplicationNoticeService(ApplicationRecordQueryRepository cards,
+    public MultipleApplicationNoticeService(ApplicationRecordQueryRepository recordQueryRepository,
         MultipleApplicationReviewService reviews, MultipleApplicationNoticeAssembler assembler) {
-        this.cards = cards;
+        this.recordQueryRepository = recordQueryRepository;
         this.reviews = reviews;
         this.assembler = assembler;
     }
 
     /** 대조 오류는 그대로 전달한다. 빈 목록은 제한 없음으로 읽힐 수 있어 실패를 대신하지 않는다. */
     public MultipleApplicationNoticeResponse findActiveNotices(long memberId) {
-        Set<Long> ids = cards.findActiveSummaries(memberId).stream().map(RecordSummary::id).collect(Collectors.toSet());
+        Set<Long> ids = recordQueryRepository.findActiveSummaries(memberId).stream()
+            .map(RecordSummary::id).collect(Collectors.toSet());
         if (ids.isEmpty()) {
             return new MultipleApplicationNoticeResponse(0, List.of());
         }

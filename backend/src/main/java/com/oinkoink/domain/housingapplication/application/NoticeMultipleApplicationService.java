@@ -16,15 +16,16 @@ import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundExce
 @Service
 @Transactional(readOnly = true)
 public class NoticeMultipleApplicationService {
-    private final NoticeQueryRepository noticeQuery;
-    private final ApplicationRecordQueryRepository cards;
+    private final NoticeQueryRepository noticeQueryRepository;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
     private final MultipleApplicationReviewService reviews;
     private final MultipleApplicationNoticeAssembler assembler;
 
-    public NoticeMultipleApplicationService(NoticeQueryRepository noticeQuery, ApplicationRecordQueryRepository cards,
+    public NoticeMultipleApplicationService(NoticeQueryRepository noticeQueryRepository,
+        ApplicationRecordQueryRepository recordQueryRepository,
         MultipleApplicationReviewService reviews, MultipleApplicationNoticeAssembler assembler) {
-        this.noticeQuery = noticeQuery;
-        this.cards = cards;
+        this.noticeQueryRepository = noticeQueryRepository;
+        this.recordQueryRepository = recordQueryRepository;
         this.reviews = reviews;
         this.assembler = assembler;
     }
@@ -35,10 +36,11 @@ public class NoticeMultipleApplicationService {
      * @throws NoticeDetailNotFoundException 없는 공고
      */
     public MultipleApplicationNoticeResponse findNotices(long memberId, String noticeId) {
-        if (noticeQuery.findCurrentVersion(noticeId).isEmpty()) {
+        if (noticeQueryRepository.findCurrentVersion(noticeId).isEmpty()) {
             throw new NoticeDetailNotFoundException(noticeId);
         }
-        Set<Long> ids = cards.findActiveSummaries(memberId).stream().map(RecordSummary::id).collect(Collectors.toSet());
+        Set<Long> ids = recordQueryRepository.findActiveSummaries(memberId).stream()
+            .map(RecordSummary::id).collect(Collectors.toSet());
         if (ids.isEmpty()) {
             return new MultipleApplicationNoticeResponse(0, List.of());
         }

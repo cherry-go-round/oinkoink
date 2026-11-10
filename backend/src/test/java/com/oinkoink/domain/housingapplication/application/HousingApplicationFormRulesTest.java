@@ -35,7 +35,7 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.RankRule;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeTrackQueryRepository.NoticeTrack;
-import com.oinkoink.domain.notice.application.dto.response.NoticeCardResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeBasicsResponse;
 
 /**
  * 샘플에 없는 B9(-241) 분기: 판정 추천(MATCH 하나·여럿·기록 없음·판정 전), 지금 버전에 없는 내 신청 구분, 분석 전 공고,
@@ -61,8 +61,8 @@ class HousingApplicationFormRulesTest {
 
     @BeforeEach
     void setUpNotice() {
-        when(detailService.getNoticeCard(NOTICE))
-            .thenReturn(new NoticeCardResponse(NOTICE, "공고", "LH", null, LocalDate.of(2026, 11, 1)));
+        when(detailService.getNoticeBasics(NOTICE))
+            .thenReturn(new NoticeBasicsResponse(NOTICE, "공고", "LH", null, LocalDate.of(2026, 11, 1)));
         when(myTrackService.findMyTrackId(MEMBER_ID, NOTICE)).thenReturn(Optional.empty());
         when(trackQuery.findTracks(VERSION_ID, 0)).thenReturn(List.of(YOUTH, NEWLYWED));
         when(noticeQuery.findRankRules(VERSION_ID, 0)).thenReturn(List.of());

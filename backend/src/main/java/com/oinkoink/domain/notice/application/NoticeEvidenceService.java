@@ -26,15 +26,15 @@ import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundExce
 @Service
 public class NoticeEvidenceService {
 
-    private final NoticeQueryRepository noticeQuery;
-    private final NoticeTrackQueryRepository noticeTrackQuery;
-    private final NoticeEvidenceQueryRepository evidenceQuery;
+    private final NoticeQueryRepository noticeQueryRepository;
+    private final NoticeTrackQueryRepository trackQueryRepository;
+    private final NoticeEvidenceQueryRepository evidenceQueryRepository;
 
-    public NoticeEvidenceService(NoticeQueryRepository noticeQuery, NoticeTrackQueryRepository noticeTrackQuery,
-        NoticeEvidenceQueryRepository evidenceQuery) {
-        this.noticeQuery = noticeQuery;
-        this.noticeTrackQuery = noticeTrackQuery;
-        this.evidenceQuery = evidenceQuery;
+    public NoticeEvidenceService(NoticeQueryRepository noticeQueryRepository,
+        NoticeTrackQueryRepository trackQueryRepository, NoticeEvidenceQueryRepository evidenceQueryRepository) {
+        this.noticeQueryRepository = noticeQueryRepository;
+        this.trackQueryRepository = trackQueryRepository;
+        this.evidenceQueryRepository = evidenceQueryRepository;
     }
 
     /**
@@ -47,7 +47,7 @@ public class NoticeEvidenceService {
      * @throws EvidenceSubjectNotFoundException 지금 공고 버전에 그 대상이 없음
      */
     public EvidencesResponse getNoticeEvidences(String noticeId, String subjectType, @Nullable String subjectId) {
-        NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
+        NoticeVersion version = noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         if (!List.of("TRACK", "SELECTION_METHOD", "RENT_CONDITION", "CONVERSION_RULE", "DUPLICATE_RESTRICTION")
             .contains(subjectType) || subjectId == null || subjectId.isBlank()) {
@@ -69,9 +69,9 @@ public class NoticeEvidenceService {
      * @param clauseIds 판정 응답이 준 근거 조항 id. 중복을 걸러 문서·쪽 순서로 내린다({@link EvidenceClauseFilter})
      */
     public EvidencesResponse createEvidences(long noticeVersionId, List<String> clauseIds) {
-        NoticeVersion version = noticeQuery.findVersion(noticeVersionId)
+        NoticeVersion version = noticeQueryRepository.findVersion(noticeVersionId)
             .orElseThrow(() -> new IllegalStateException("판정 기록의 공고 버전이 없다: " + noticeVersionId));
-        boolean previous = noticeQuery.findCurrentVersion(version.serviceNoticeId())
+        boolean previous = noticeQueryRepository.findCurrentVersion(version.serviceNoticeId())
             .map(current -> current.noticeVersionId() != noticeVersionId)
             .orElse(false);
         return new EvidencesResponse(version.noticeDate(), previous, createItems(noticeVersionId, clauseIds));
@@ -79,44 +79,45 @@ public class NoticeEvidenceService {
 
     private List<String> findSubjectClauseIds(long versionId, int revision, String subjectType, String subjectId) {
         return switch (subjectType) {
-            case "CONVERSION_RULE" -> noticeQuery.findConversionRules(versionId, revision).stream()
+            case "CONVERSION_RULE" -> noticeQueryRepository.findConversionRules(versionId, revision).stream()
                 .filter(rule -> rule.conversionRuleId().equals(subjectId)).findFirst()
                 .orElseThrow(() -> new EvidenceSubjectNotFoundException(subjectType, subjectId))
                 .evidenceClauseIds().stream().distinct().toList();
             case "TRACK" -> {
-                boolean exists = noticeTrackQuery.findTracks(versionId, revision).stream()
+                boolean exists = trackQueryRepository.findTracks(versionId, revision).stream()
                     .anyMatch(track -> track.trackId().equals(subjectId));
                 if (!exists) {
                     throw new EvidenceSubjectNotFoundException(subjectType, subjectId);
                 }
-                yield evidenceQuery.findOwnerClauseIds(versionId, revision, "apply_track", subjectId);
+                yield evidenceQueryRepository.findOwnerClauseIds(versionId, revision, "apply_track", subjectId);
             }
-            case "SELECTION_METHOD" -> noticeQuery.findSelectionMethods(versionId, revision).stream()
+            case "SELECTION_METHOD" -> noticeQueryRepository.findSelectionMethods(versionId, revision).stream()
                 .filter(method -> method.trackId().equals(subjectId))
                 .findFirst()
                 .orElseThrow(() -> new EvidenceSubjectNotFoundException(subjectType, subjectId))
                 .evidenceClauseIds();
             case "DUPLICATE_RESTRICTION" -> {
                 List<String> clauseIds =
-                    evidenceQuery.findOwnerClauseIds(versionId, revision, "duplicate_restriction", subjectId);
+                    evidenceQueryRepository.findOwnerClauseIds(versionId, revision, "duplicate_restriction", subjectId);
                 if (clauseIds.isEmpty()) {
                     throw new EvidenceSubjectNotFoundException(subjectType, subjectId);
                 }
                 yield clauseIds;
             }
             default -> {
-                boolean exists = noticeQuery.findRentConditions(versionId, revision).stream()
+                boolean exists = noticeQueryRepository.findRentConditions(versionId, revision).stream()
                     .anyMatch(rent -> rent.rentConditionId().equals(subjectId));
                 if (!exists) {
                     throw new EvidenceSubjectNotFoundException(subjectType, subjectId);
                 }
-                yield evidenceQuery.findOwnerClauseIds(versionId, revision, "rent_condition", subjectId);
+                yield evidenceQueryRepository.findOwnerClauseIds(versionId, revision, "rent_condition", subjectId);
             }
         };
     }
 
     private List<Item> createItems(long noticeVersionId, List<String> clauseIds) {
-        return EvidenceClauseFilter.findDisplayClauses(evidenceQuery.findClauses(noticeVersionId, clauseIds)).stream()
+        return EvidenceClauseFilter
+            .findDisplayClauses(evidenceQueryRepository.findClauses(noticeVersionId, clauseIds)).stream()
             .map(NoticeEvidenceService::toItem)
             .toList();
     }

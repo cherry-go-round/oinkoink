@@ -57,7 +57,7 @@ class NoticeListServiceTest {
         assertThat(response.hasNext()).isTrue();
         verify(reader).findNotices(NoticeSearchServiceRequest.empty());
         verify(judgments).findJudgments(1L,
-            response.items().stream().map(NoticeListResponse.Card::noticeVersionId).toList());
+            response.items().stream().map(NoticeListResponse.NoticeItem::noticeVersionId).toList());
     }
 
     @Test
@@ -130,9 +130,9 @@ class NoticeListServiceTest {
         when(reader.findNotices(any())).thenReturn(List.of(notice("border", "2026-10-03T09:00"),
             notice("old", "2026-10-02T23:59"), notice("open", "2026-11-10T18:00")));
         assertThat(service.findNotices(NoticeSearchServiceRequest.empty(), null).items())
-            .extracting(NoticeListResponse.Card::noticeId).containsExactly("open");
+            .extracting(NoticeListResponse.NoticeItem::noticeId).containsExactly("open");
         assertThat(service.findNotices(query(List.of(), true), null).items())
-            .extracting(NoticeListResponse.Card::noticeId).containsExactly("open", "border");
+            .extracting(NoticeListResponse.NoticeItem::noticeId).containsExactly("open", "border");
         verifyNoInteractions(judgments);
     }
 

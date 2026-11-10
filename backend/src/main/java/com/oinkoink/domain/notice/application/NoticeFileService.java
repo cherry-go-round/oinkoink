@@ -28,14 +28,14 @@ public class NoticeFileService {
     /** 보기용 PDF가 있는 문서의 원본 파일 id 접미사. 문서 id({@code DOC-…})와 겹치지 않는다. */
     static final String ORIGINAL_SUFFIX = "-original";
 
-    private final NoticeQueryRepository noticeQuery;
-    private final NoticeEvidenceQueryRepository evidenceQuery;
+    private final NoticeQueryRepository noticeQueryRepository;
+    private final NoticeEvidenceQueryRepository evidenceQueryRepository;
     private final FileUrlSigner fileUrlSigner;
 
-    public NoticeFileService(NoticeQueryRepository noticeQuery, NoticeEvidenceQueryRepository evidenceQuery,
-        FileUrlSigner fileUrlSigner) {
-        this.noticeQuery = noticeQuery;
-        this.evidenceQuery = evidenceQuery;
+    public NoticeFileService(NoticeQueryRepository noticeQueryRepository,
+        NoticeEvidenceQueryRepository evidenceQueryRepository, FileUrlSigner fileUrlSigner) {
+        this.noticeQueryRepository = noticeQueryRepository;
+        this.evidenceQueryRepository = evidenceQueryRepository;
         this.fileUrlSigner = fileUrlSigner;
     }
 
@@ -45,9 +45,9 @@ public class NoticeFileService {
      * @throws NoticeDetailNotFoundException 없는 공고
      */
     public NoticeFilesResponse getFiles(String noticeId) {
-        NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
+        NoticeVersion version = noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
-        List<FileItem> files = evidenceQuery.findFiles(version.noticeVersionId()).stream()
+        List<FileItem> files = evidenceQueryRepository.findFiles(version.noticeVersionId()).stream()
             .map(NoticeFileService::toFileItem)
             .toList();
         return new NoticeFilesResponse(noticeId, version.noticeDate(), files);
@@ -58,7 +58,7 @@ public class NoticeFileService {
      * 다른 버전에만 있는 문서는 열지 않도록 빈 값을 준다.
      */
     public Optional<FileItem> findFile(long noticeVersionId, String fileId) {
-        return evidenceQuery.findFiles(noticeVersionId).stream()
+        return evidenceQueryRepository.findFiles(noticeVersionId).stream()
             .filter(file -> file.fileId().equals(fileId))
             .findFirst()
             .map(NoticeFileService::toFileItem);
@@ -72,7 +72,7 @@ public class NoticeFileService {
     public FileAccessResponse getFileAccess(String fileId) {
         boolean original = fileId.endsWith(ORIGINAL_SUFFIX);
         String documentId = original ? fileId.substring(0, fileId.length() - ORIGINAL_SUFFIX.length()) : fileId;
-        NoticeFile file = evidenceQuery.findFile(documentId)
+        NoticeFile file = evidenceQueryRepository.findFile(documentId)
             .filter(found -> !original || found.convertedKey() != null)
             .orElseThrow(() -> new NoticeFileNotFoundException(fileId));
         String openAction = original ? "DOWNLOAD" : openAction(file);

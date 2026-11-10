@@ -4843,7 +4843,7 @@ Body 없음.
 
 ### BE 구현(-241)
 
-- `GET /api/me/notices/{noticeId}/housing-application-form`. housingapplication 모듈 `HousingApplicationFormService`가 공고 모듈(`NoticeQueryRepository`·`NoticeTrackQueryRepository`·`NoticeDetailService.getNoticeCard`)과 판정 모듈(`MyTrackService.findMyTrackId`·`NoticeAssessmentService.getAssessment`)의 공개 계약을 조합한다
+- `GET /api/me/notices/{noticeId}/housing-application-form`. housingapplication 모듈 `HousingApplicationFormService`가 공고 모듈(`NoticeQueryRepository`·`NoticeTrackQueryRepository`·`NoticeDetailService.getNoticeBasics`)과 판정 모듈(`MyTrackService.findMyTrackId`·`NoticeAssessmentService.getAssessment`)의 공개 계약을 조합한다
 - `notice`의 제목·기관은 A11 카드, 지역 요약은 B8과 같은 계산이다
 - 공개한 분석 결과(규칙 차수)가 없는 공고는 `tracks`·`priorityCategoryOptions`가 빈 배열이고 칸 셋이 모두 `HIDDEN`이다. `statusFlow`는 일정이 없으므로 단지형·호별형이면 `STANDARD`다
 - `HIDDEN` 조건: 신청자 유형·공급구분은 공고 신청 구분의 값 종류가 0~1개, 선정순위는 모든 신청 구분에서 선택지가 1개 이하일 때다. `HIDDEN` 칸은 추천도 `null`이다

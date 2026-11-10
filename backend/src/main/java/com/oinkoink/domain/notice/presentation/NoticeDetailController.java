@@ -11,7 +11,7 @@ import com.oinkoink.domain.notice.application.NoticeSelectionService;
 import com.oinkoink.domain.notice.application.dto.response.DepositConversionResponse;
 import com.oinkoink.domain.notice.application.dto.response.JeonseEstimateResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeComplexesResponse;
-import com.oinkoink.domain.notice.application.dto.response.NoticeSummaryResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeStatusResponse;
 import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse;
 import com.oinkoink.domain.notice.application.dto.response.ScheduleResponse;
@@ -50,8 +50,8 @@ public class NoticeDetailController implements NoticeDetailApi {
     }
 
     @Override
-    public ApiResponse<NoticeSummaryResponse> getSummary(String noticeId) {
-        return ApiResponse.success(noticeDetailService.getSummary(noticeId));
+    public ApiResponse<NoticeStatusResponse> getSummary(String noticeId) {
+        return ApiResponse.success(noticeDetailService.getStatus(noticeId));
     }
 
     @Override

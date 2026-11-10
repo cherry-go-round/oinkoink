@@ -29,32 +29,33 @@ public class NoticeSelectionService {
     private static final Set<String> STEP_CODES = Set.of("ELIGIBILITY", "PRIORITY", "RANK", "POINTS", "LOTTERY",
         "APPLY_ORDER", "UNTIL_QUOTA", "OTHER");
 
-    private final NoticeQueryRepository noticeQuery;
-    private final NoticeTrackQueryRepository noticeTrackQuery;
+    private final NoticeQueryRepository noticeQueryRepository;
+    private final NoticeTrackQueryRepository trackQueryRepository;
 
-    public NoticeSelectionService(NoticeQueryRepository noticeQuery, NoticeTrackQueryRepository noticeTrackQuery) {
-        this.noticeQuery = noticeQuery;
-        this.noticeTrackQuery = noticeTrackQuery;
+    public NoticeSelectionService(NoticeQueryRepository noticeQueryRepository,
+        NoticeTrackQueryRepository trackQueryRepository) {
+        this.noticeQueryRepository = noticeQueryRepository;
+        this.trackQueryRepository = trackQueryRepository;
     }
 
     /**
      * @throws NoticeDetailNotFoundException 없는 공고
      */
     public SelectionMethodsResponse getSelectionMethods(String noticeId) {
-        NoticeVersion version = noticeQuery.findCurrentVersion(noticeId)
+        NoticeVersion version = noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         Integer revision = version.ruleRevision();
         if (revision == null) {
             return new SelectionMethodsResponse(noticeId, version.noticeDate(), List.of());
         }
         long versionId = version.noticeVersionId();
-        Map<String, List<RankRule>> rulesByTrack = noticeQuery.findRankRules(versionId, revision).stream()
+        Map<String, List<RankRule>> rulesByTrack = noticeQueryRepository.findRankRules(versionId, revision).stream()
             .filter(rule -> rule.trackId() != null)
             .collect(Collectors.groupingBy(rule -> Objects.requireNonNull(rule.trackId())));
-        Set<String> trackIds = noticeTrackQuery.findTracks(versionId, revision).stream()
+        Set<String> trackIds = trackQueryRepository.findTracks(versionId, revision).stream()
             .map(NoticeTrackQueryRepository.NoticeTrack::trackId)
             .collect(Collectors.toSet());
-        List<Track> tracks = noticeQuery.findSelectionMethods(versionId, revision).stream()
+        List<Track> tracks = noticeQueryRepository.findSelectionMethods(versionId, revision).stream()
             .map(method -> toTrack(method, rulesByTrack.getOrDefault(method.trackId(), List.of()), trackIds))
             .toList();
         return new SelectionMethodsResponse(noticeId, version.noticeDate(), tracks);

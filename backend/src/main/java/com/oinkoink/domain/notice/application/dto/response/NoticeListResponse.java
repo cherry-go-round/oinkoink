@@ -19,7 +19,7 @@ import com.oinkoink.domain.notice.domain.ReceiptStatus;
  * @param judgmentMessage 판정 조회 실패·프로필 미등록 안내 문구. 안내가 없으면 null
  */
 public record NoticeListResponse(
-    List<Card> items,
+    List<NoticeItem> items,
     int page,
     int size,
     long totalElements,
@@ -35,7 +35,7 @@ public record NoticeListResponse(
     }
 
     /**
-     * 공고당 한 장으로 표시하는 현재 버전 기준 카드.
+     * 공고 하나를 현재 버전 기준으로 목록 계산 규칙에 맞춰 펼친 항목.
      *
      * @param noticeVersionId 현재 버전이 연결되지 않았으면 null
      * @param regionSummary "강남구 외 24곳" 등 지역 요약 문구
@@ -46,7 +46,7 @@ public record NoticeListResponse(
      * @param judgment 사용자별 대표 판정과 신청 경로별 요약. 판정을 요청하지 않았으면 null
      * @param processingStatus 현재 활성 분석 차수의 처리 상태. 연결된 차수가 없으면 null
      */
-    public record Card(
+    public record NoticeItem(
         String noticeId,
         @Nullable String noticeVersionId,
         String title,

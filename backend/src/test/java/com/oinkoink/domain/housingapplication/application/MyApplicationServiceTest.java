@@ -39,7 +39,10 @@ class MyApplicationServiceTest {
     private DocumentSubmissionQueryRepository submissions;
 
     @Autowired
-    private ApplicationCardParts parts;
+    private LinkedNoticeService linkedNoticeService;
+
+    @Autowired
+    private RecordAssessmentService recordAssessmentService;
 
     @Autowired
     private ActiveApplicationNoticeQueryRepository activeNotices;
@@ -49,7 +52,7 @@ class MyApplicationServiceTest {
     @BeforeEach
     void setUp() {
         Clock today = TestClocks.fixedAt(Instant.parse("2026-11-04T00:30:00Z"));
-        service = new MyApplicationService(cards, submissions, parts, today);
+        service = new MyApplicationService(cards, submissions, linkedNoticeService, recordAssessmentService, today);
     }
 
     @Test

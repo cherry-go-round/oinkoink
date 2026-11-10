@@ -26,14 +26,14 @@ import com.oinkoink.domain.notice.domain.DepositConversionRule.LimitKind;
 @Service
 public class DepositConversionService {
 
-    private final NoticeQueryRepository query;
+    private final NoticeQueryRepository noticeQueryRepository;
 
-    public DepositConversionService(NoticeQueryRepository query) {
-        this.query = query;
+    public DepositConversionService(NoticeQueryRepository noticeQueryRepository) {
+        this.noticeQueryRepository = noticeQueryRepository;
     }
 
     public DepositConversionResponse getConversion(String noticeId, String rentConditionId) {
-        NoticeVersion version = query.findCurrentVersion(noticeId)
+        NoticeVersion version = noticeQueryRepository.findCurrentVersion(noticeId)
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         Integer revision = version.ruleRevision();
         if (revision == null) {
@@ -44,7 +44,8 @@ public class DepositConversionService {
         if (base == null) {
             return response(version, row, "NO_BASE_AMOUNT", null, List.of(), List.of());
         }
-        List<DepositConversionRule> rules = query.findConversionRules(version.noticeVersionId(), revision).stream()
+        List<DepositConversionRule> rules = noticeQueryRepository
+            .findConversionRules(version.noticeVersionId(), revision).stream()
             .filter(rule -> matchesTarget(rule, version, row)).toList();
         if (rules.isEmpty()) {
             return response(version, row, "NO_RULE", base, List.of(), List.of());
@@ -53,7 +54,7 @@ public class DepositConversionService {
     }
 
     private RentCondition getRentCondition(long versionId, int revision, String rentConditionId) {
-        return query.findRentConditions(versionId, revision).stream()
+        return noticeQueryRepository.findRentConditions(versionId, revision).stream()
             .filter(rent -> rent.rentConditionId().equals(rentConditionId)).findFirst()
             .orElseThrow(() -> new RentConditionNotFoundException(rentConditionId));
     }
