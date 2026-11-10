@@ -14,12 +14,13 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.NoticeComplexQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeComplexQueryRepository.ComplexImage;
 import com.oinkoink.domain.notice.application.NoticeComplexQueryRepository.Coordinates;
 import com.oinkoink.domain.notice.application.NoticeComplexQueryRepository.NoticeComplex;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
- * {@code notice_complex}(-505) 읽기: 기관 목록 순서, 주소 대체, 주변 시설 JSON 옮기기.
+ * {@code notice_complex}(-505) 읽기: 기관 목록 순서, 주소 대체, 주변 시설 JSON 옮기기. 받은 이미지 문서(-608).
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -94,5 +95,36 @@ class JdbcNoticeComplexQueryRepositoryTest {
     @Test
     void versionWithoutComplexesIsEmpty() {
         assertThat(complexQuery.findComplexes(-1L)).isEmpty();
+    }
+
+    @Test
+    void complexImagesAreReceivedLabeledImageFilesInStorageOrder() {
+        jdbcClient.sql("""
+                insert into housing.notice_document (notice_version_id, document_kind, file_format, source_url,
+                    s3_key, processing_status, source_document_id, payload_json)
+                values
+                    (:versionId, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/a', 'raw/a.jpg', 'COLLECTED', 'DOC-plan',
+                     '{"source_category_label":"단지배치도"}'),
+                    (:versionId, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/b', 'raw/b.jpg', 'COLLECTED', 'DOC-bird',
+                     '{"source_category_label":"단지조감도"}'),
+                    (:versionId, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/c', null, 'COLLECTED', 'DOC-missing',
+                     '{"source_category_label":"전경사진"}'),
+                    (:versionId, 'OTHER', 'PDF', 'https://apply.lh.or.kr/e', 'raw/e.pdf', 'COLLECTED', 'DOC-catalog',
+                     '{"source_category_label":"카탈로그"}'),
+                    (:versionId, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/f', 'raw/f.jpg', 'COLLECTED', 'DOC-nolabel',
+                     '{}'),
+                    (:versionId, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/d', 'raw/d.jpg', 'COLLECTED', 'DOC-view',
+                     '{"source_category_label":"전경사진"}')
+                """)
+            .param("versionId", versionId)
+            .update();
+
+        List<ComplexImage> images = complexQuery.findComplexImages(versionId);
+
+        assertThat(images).extracting(ComplexImage::fileId)
+            .as("받지 않은 파일·이미지가 아닌 파일·분류 이름 없는 행은 뺀다. 고르기는 ComplexPhotoRule")
+            .containsExactly("DOC-plan", "DOC-bird", "DOC-view");
+        assertThat(images.getLast()).isEqualTo(new ComplexImage("DOC-view", "전경사진", "raw/d.jpg"));
+        assertThat(complexQuery.findComplexImages(-1L)).isEmpty();
     }
 }

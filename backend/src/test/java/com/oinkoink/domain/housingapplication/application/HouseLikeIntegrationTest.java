@@ -8,8 +8,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +24,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.Complex;
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.Like;
+import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.NearbySummary;
 import com.oinkoink.domain.housingapplication.application.exception.HouseNotFoundException;
 import com.oinkoink.domain.housingapplication.domain.CurrentHouses.House;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
@@ -79,6 +83,63 @@ class HouseLikeIntegrationTest {
         assertThat(like.rentConditional()).isFalse();
         assertThat(like.saved()).isFalse();
         assertThat(like.likedAt().getOffset()).isEqualTo(ZoneOffset.ofHours(9));
+        assertThat(like.complex()).as("기관 단지 목록이 없는 공고").isNull();
+    }
+
+    @Test
+    void likesCarryTheComplexLinkedByNameWithNearbySummary() {
+        insertComplex(0, "디에이치 아너힐즈", null);
+        insertComplex(1, "강동리엔파크 11단지", """
+            {"radius_m":1000,"categories":[
+              {"code":"SW8","label":"지하철역","count":2,"places":[
+                {"name":"상일동역 5호선","distance_m":420,"latitude":37.556,"longitude":127.166},
+                {"name":"고덕역 5호선","distance_m":910,"latitude":37.555,"longitude":127.154}]},
+              {"code":"HP8","label":"병원","count":0,"places":[]},
+              {"code":"BUS","label":"버스 정류장","radius_m":500,"count":4,"places":[
+                {"name":"강동리엔파크11단지","distance_m":35,"latitude":37.557,"longitude":127.167}]}]}
+            """);
+        service.likeHouse(member, NOTICE, new House(GANGDONG, "29S"), null);
+        service.likeHouse(member, NOTICE, new House(HONOR_HILLS, "49"), null);
+
+        List<Like> likes = service.findLikes(member, NOTICE, null).likes();
+
+        Complex gangdong = likes.get(0).complex();
+        assertThat(gangdong).isNotNull();
+        assertThat(gangdong.name()).isEqualTo("강동리엔파크 11단지");
+        assertThat(gangdong.latitude()).isEqualTo(37.557);
+        assertThat(gangdong.nearby()).extracting(NearbySummary::code).containsExactly("SW8", "HP8", "BUS");
+        assertThat(gangdong.nearby().get(0))
+            .isEqualTo(new NearbySummary("SW8", "지하철역", 1000, 2, "상일동역 5호선", 420));
+        assertThat(gangdong.nearby().get(1)).isEqualTo(new NearbySummary("HP8", "병원", 1000, 0, null, null));
+        assertThat(gangdong.nearby().get(2).radiusM()).isEqualTo(500);
+        assertThat(gangdong.photo()).as("단지가 여럿이면 사진을 고르지 않는다").isNull();
+        Complex honorHills = likes.get(1).complex();
+        assertThat(honorHills).isNotNull();
+        assertThat(honorHills.name()).isEqualTo("디에이치 아너힐즈");
+        assertThat(honorHills.nearby()).as("주변 시설을 구하지 않은 단지").isEmpty();
+    }
+
+    @Test
+    void singleComplexNoticeShowsItsOverviewPhotoFirst() {
+        insertComplex(0, "강동리엔파크 11단지", null);
+        jdbc.sql("""
+                insert into housing.notice_document (notice_version_id, document_kind, file_format, source_url,
+                    s3_key, processing_status, source_document_id, payload_json)
+                values
+                    (900002, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/b', 'raw/bird.jpg', 'COLLECTED', 'DOC-bird',
+                     '{"source_category_label":"단지조감도"}'),
+                    (900002, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/v', 'raw/view.jpg', 'COLLECTED', 'DOC-view',
+                     '{"source_category_label":"전경사진"}')
+                """)
+            .update();
+        service.likeHouse(member, NOTICE, new House(GANGDONG, "29S"), null);
+
+        Complex complex = service.findLikes(member, NOTICE, null).likes().getFirst().complex();
+
+        assertThat(complex).isNotNull();
+        assertThat(complex.photo()).isNotNull();
+        assertThat(complex.photo().fileId()).isEqualTo("DOC-view");
+        assertThat(complex.photo().label()).isEqualTo("전경사진");
     }
 
     @Test
@@ -155,6 +216,22 @@ class HouseLikeIntegrationTest {
             .andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/me/notices/N-SH428/house-likes/" + GANGDONG + "/29S"))
             .andExpect(status().isUnauthorized());
+    }
+
+    /** N-SH428(공고 버전 900002)에 기관 단지 한 곳을 넣는다. 주변 시설 JSON이 없으면 좌표·주변 시설 없이 넣는다 */
+    private void insertComplex(int order, String name, @Nullable String nearbyJson) {
+        jdbc.sql("""
+                insert into housing.notice_complex (notice_version_id, complex_order, name, source_address,
+                    latitude, longitude, locate_status, nearby_json)
+                values (900002, :order, :name, '서울특별시', :latitude, :longitude, :status, cast(:nearby as jsonb))
+                """)
+            .param("order", order)
+            .param("name", name)
+            .param("latitude", nearbyJson == null ? null : 37.557)
+            .param("longitude", nearbyJson == null ? null : 127.167)
+            .param("status", nearbyJson == null ? "NOT_FOUND" : "LOCATED")
+            .param("nearby", nearbyJson == null ? "{}" : nearbyJson)
+            .update();
     }
 
     private long createMember() {

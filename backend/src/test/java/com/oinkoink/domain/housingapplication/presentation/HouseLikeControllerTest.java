@@ -27,7 +27,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.oinkoink.domain.housingapplication.application.HouseLikeService;
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikeCountResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.Complex;
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.Like;
+import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.NearbySummary;
+import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.Photo;
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.Range;
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.RentRange;
 import com.oinkoink.domain.housingapplication.application.exception.HouseNotFoundException;
@@ -61,12 +64,17 @@ class HouseLikeControllerTest {
 
     @Test
     void listsLikesWithChosenRentOrRange() throws Exception {
+        Complex complex = new Complex("과천지식정보타운 S12블록 행복주택", "경기도 과천시 과천대로12가길 33", 37.42, 127.0,
+            List.of(new NearbySummary("SW8", "지하철역", 1000, 1, "과천역 4호선", 640),
+                new NearbySummary("HP8", "병원", 1000, 0, null, null)),
+            new Photo("DOC-bird", "단지조감도", "https://example.com/signed", OffsetDateTime.parse(
+                "2026-11-10T10:05:00+09:00")));
         Like chosen = new Like("RU-c8036b71-B08-2-12", "29", "방화스카이포레", "서울특별시 강서구", 29.09,
             new HouseLikesResponse.Rent(72_720_000L, 266_000L), null, false, false,
-            OffsetDateTime.parse("2026-11-10T10:00:00+09:00"));
+            OffsetDateTime.parse("2026-11-10T10:00:00+09:00"), complex);
         Like conditional = new Like("RU-c8036b71-B08-5-09", "39", "은뜨락 (서울리츠1호)", "서울특별시 은평구", 39.49, null,
             new RentRange(new Range(91_800_000L, 97_200_000L), new Range(367_000L, 389_000L)), true, true,
-            OffsetDateTime.parse("2026-11-10T10:01:00+09:00"));
+            OffsetDateTime.parse("2026-11-10T10:01:00+09:00"), null);
         when(service.findLikes(7, "N-SH428", TRACK))
             .thenReturn(new HouseLikesResponse("N-SH428", TRACK, 2, List.of(chosen, conditional)));
 
@@ -79,7 +87,13 @@ class HouseLikeControllerTest {
             .andExpect(jsonPath("$.data.likes[1].rentRange.deposit.min").value(91_800_000))
             .andExpect(jsonPath("$.data.likes[1].rentConditional").value(true))
             .andExpect(jsonPath("$.data.likes[1].saved").value(true))
-            .andExpect(jsonPath("$.data.likes[1].likedAt").value("2026-11-10T10:01:00+09:00"));
+            .andExpect(jsonPath("$.data.likes[1].likedAt").value("2026-11-10T10:01:00+09:00"))
+            .andExpect(jsonPath("$.data.likes[0].complex.latitude").value(37.42))
+            .andExpect(jsonPath("$.data.likes[0].complex.nearby[0].nearestDistanceM").value(640))
+            .andExpect(jsonPath("$.data.likes[0].complex.nearby[1].nearestName").isEmpty())
+            .andExpect(jsonPath("$.data.likes[0].complex.photo.fileId").value("DOC-bird"))
+            .andExpect(jsonPath("$.data.likes[0].complex.photo.expiresAt").value("2026-11-10T10:05:00+09:00"))
+            .andExpect(jsonPath("$.data.likes[1].complex").isEmpty());
     }
 
     @Test
