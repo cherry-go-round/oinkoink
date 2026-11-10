@@ -391,7 +391,16 @@ def test_condition_prompt_keeps_residence_and_skips_status_income_gate() -> None
     assert "residence_sigungu in [시·도를 붙인 다섯 구 이름]" in system
     assert "소득·자산 기준이 신분·순위마다 다르게 정해져 있으면" in system
     assert "신청 단계(APPLY) 소득·자산·자동차 규칙을 만들지 않습니다" in system
-    assert PROMPT_VERSION == "622-v1"
+
+
+def test_condition_prompt_adds_minor_children_axis_to_newborn_surcharge() -> None:
+    """488-v1: 출생자녀 가산이 기준일 전 미성년 자녀 수로도 갈리면 축을 하나 더(SH·정선)."""
+    system = build_system_prompt()
+
+    assert "기준일 전 미성년 자녀 세대범위를 하나 더 둡니다" in system
+    assert "기준일 이후 1명 + 기준일 전 1명 이상 → 20%p" in system
+    assert "기존 미성년 자녀 합산처럼 표현하지 못한 조건" not in system
+    assert PROMPT_VERSION == "488-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:
