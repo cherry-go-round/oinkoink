@@ -65,11 +65,18 @@ class OpenApiDocumentationTest {
         // + 서류 준비 진행률(B22 -382)
         // + 카카오 앱 SDK 로그인(-575)
         // 푸시 기기 등록·해제(-598)와 설정 조회·저장(-599)은 각각 같은 경로를 쓴다.
-        assertThat(paths.size()).isEqualTo(65);
+        // + 공고별 찜 목록(F1)·찜하기와 찜 풀기(F2·F3 한 경로) 2개(-534)
+        assertThat(paths.size()).isEqualTo(67);
         assertThat(paths.path("/api/me/notification-preferences").has("get")).isTrue();
         assertThat(paths.path("/api/me/notification-preferences").has("put")).isTrue();
         assertThat(paths.path("/api/me/push-devices/{installationId}").has("put")).isTrue();
         assertThat(paths.path("/api/me/push-devices/{installationId}").has("delete")).isTrue();
+        assertThat(paths.path("/api/me/notices/{noticeId}/house-likes").path("get").path("summary").asString())
+            .isEqualTo("공고별 찜 목록(F1)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}").path("put")
+            .path("summary").asString()).isEqualTo("찜하기(F2)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}").path("delete")
+            .path("summary").asString()).isEqualTo("찜 풀기(F3)");
         assertThat(paths.path("/api/auth/kakao/token-login").path("post").path("summary").asString())
             .isEqualTo("카카오 앱 로그인(SDK 액세스 토큰)");
         assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-progress").path("get")
