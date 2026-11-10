@@ -2,6 +2,7 @@
 
 from collections import Counter
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -10,6 +11,7 @@ import pytest
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.floor_plan import FloorPlanRef, FloorPlanSearch, FloorPlanSource, FloorPlanTarget
 from oinkoink_ai.schema.codes import Agency, DocumentKind, FileFormat
+from oinkoink_ai.store.floor_plan_store import StoredFloorPlan
 from oinkoink_ai.worker import batch, floor_plans
 
 JPG = b"\xff\xd8\xff\xe0" + b"0" * 32
@@ -118,3 +120,32 @@ def test_batch_floor_plan_failure_does_not_raise() -> None:
     batch._save_floor_plans("NV-LH-1-1", None, counts)
 
     assert counts == Counter(floor_plan_failed=1, floor_plans=2, floor_plan_errors=2)
+
+
+def test_refresh_updates_known_rows_and_adds_new(monkeypatch: pytest.MonkeyPatch) -> None:
+    added = _patch_store(monkeypatch, existing=3)
+    updates: list[tuple[int, dict[str, Any], str | None]] = []
+    known = {
+        GOOD.image_url: StoredFloorPlan(row_id=1, has_file=True),
+        HTML.image_url: StoredFloorPlan(row_id=2, has_file=False),
+    }
+    monkeypatch.setattr(floor_plans, "list_floor_plan_documents", lambda conn, v: known)
+
+    def _update(conn: object, row_id: int, payload: dict[str, Any], **values: Any) -> None:
+        updates.append((row_id, payload, values["s3_key"]))
+
+    monkeypatch.setattr(floor_plans, "update_floor_plan_document", _update)
+    with_complex = replace(GOOD, complex_name="정선사북 행복주택")
+
+    counts = floor_plans.update_notice_floor_plans(
+        _fake_connect, FakeStore(), FakeClient(), FakeFinder([with_complex, HTML, FAILED]),
+        "NV-LH-1-1", refresh=True,
+    )  # fmt: skip
+
+    # 받아 둔 행은 칸만 고치고 다시 받지 않는다. 못 받았던 행은 다시 받아 본다(여기서도 HTML 응답)
+    assert updates == [
+        (1, {"house_type": "31A(청년)", "complex_name": "정선사북 행복주택"}, None),
+        (2, {"house_type": "39A", "complex_name": None}, None),
+    ]
+    assert [d.source_url for d in added] == [FAILED.image_url]  # 없던 행은 더한다
+    assert (counts["updated"], counts["added"], counts["download_failed"]) == (2, 1, 2)

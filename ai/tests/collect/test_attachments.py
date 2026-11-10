@@ -26,6 +26,7 @@ OLE = bytes.fromhex("D0CF11E0A1B11AE1")
         (JPG, FileFormat.OTHER, "jpg", True),
         (PNG, FileFormat.OTHER, "png", True),
         (b"BM\x00\x00", FileFormat.OTHER, "bmp", True),
+        (b"GIF89a\x00\x00", FileFormat.OTHER, "gif", True),
         (b"plain text", FileFormat.OTHER, "bin", False),
     ],
 )

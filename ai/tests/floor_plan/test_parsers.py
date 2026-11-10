@@ -2,7 +2,7 @@
 
 import pytest
 
-from oinkoink_ai.floor_plan.gh_web import parse_gh_floor_plans
+from oinkoink_ai.floor_plan.gh_web import parse_gh_floor_plans, parse_gh_house_type
 from oinkoink_ai.floor_plan.lh_web import build_lh_image_url, parse_lh_floor_plans
 from oinkoink_ai.floor_plan.models import FloorPlanSource
 from oinkoink_ai.floor_plan.myhome import build_keywords, parse_myhome_house_type
@@ -40,12 +40,26 @@ GH_HTML = """
 
 
 def test_parse_lh_floor_plans_reads_live_line_only() -> None:
-    items = parse_lh_floor_plans(LH_HTML)
+    items, tab_count = parse_lh_floor_plans(LH_HTML)
 
-    assert [(i.file_sn, i.house_type, i.file_name) for i in items] == [
-        ("64124842", "31A(청년)", "31A_평면도정선사북1029.jpg"),
-        ("64124845", "44A(신혼부부등)", "44A_평면도정선사북1029.jpg"),
+    assert [(i.file_sn, i.house_type, i.file_name, i.tab_index) for i in items] == [
+        ("64124842", "31A(청년)", "31A_평면도정선사북1029.jpg", 0),
+        ("64124845", "44A(신혼부부등)", "44A_평면도정선사북1029.jpg", 0),
     ]
+    assert tab_count == 1
+
+
+def test_parse_lh_floor_plans_keeps_complex_tab() -> None:
+    html = (
+        '\tvar wrtancFloorplan = JSON.parse(\'[[{"htyNna":"36","cmnAhflSn":1,'
+        '"lsSplInfUplFlDsCd":"09"}],[{"htyNna":"46","cmnAhflSn":2,'
+        '"lsSplInfUplFlDsCd":"09"}]]\');'
+    )
+
+    items, tab_count = parse_lh_floor_plans(html)
+
+    assert [(i.file_sn, i.tab_index) for i in items] == [("1", 0), ("2", 1)]
+    assert tab_count == 2
 
 
 @pytest.mark.parametrize(
@@ -57,7 +71,7 @@ def test_parse_lh_floor_plans_reads_live_line_only() -> None:
     ],
 )
 def test_parse_lh_floor_plans_empty(html: str) -> None:
-    assert parse_lh_floor_plans(html) == []
+    assert parse_lh_floor_plans(html)[0] == []
 
 
 def test_build_lh_image_url() -> None:
@@ -73,6 +87,7 @@ def test_build_lh_image_url() -> None:
 def test_parse_gh_floor_plans_picks_floor_plan_tabs() -> None:
     refs = parse_gh_floor_plans(GH_HTML)
 
+    assert {r.complex_name for r in refs} == {None}  # 단지 묶음(tab1)에 지구명 칸이 없다
     assert [(r.source, r.house_type, r.file_name, r.image_url) for r in refs] == [
         (
             FloorPlanSource.GH_NOTICE,
@@ -87,6 +102,46 @@ def test_parse_gh_floor_plans_picks_floor_plan_tabs() -> None:
             "https://cdn.gh.example/selectAtchImage.do?atchFileSn=1213378",
         ),
     ]
+
+
+# GH 839(여러 지구). 지구마다 `<div id="tabN">` 묶음과 「지구명」이 있다
+GH_MULTI_HTML = """
+<div id="tab1" class=""><table><tr><th scope="row">지구명</th>
+<td class="txt_l">안양관양 경기행복주택</td></tr></table>
+<button type="button" data-show="img6tab1">평면도[16A 대학/청년]</button>
+<div id="img6tab1"><img src="https://cdn.gh.example/a.do?atchFileSn=8935"></div>
+</div>
+<div id="tab2" class=""><table><tr><th scope="row">지구명</th>
+<td class="txt_l">다산역 경기행복주택</td></tr></table>
+<button type="button" data-show="img6tab2">세대평면도[16A1 기숙사]</button>
+<div id="img6tab2"><img src="https://cdn.gh.example/a.do?atchFileSn=59387"></div>
+</div>
+"""
+
+
+def test_parse_gh_floor_plans_names_complex_by_tab_group() -> None:
+    refs = parse_gh_floor_plans(GH_MULTI_HTML)
+
+    assert [(r.complex_name, r.house_type) for r in refs] == [
+        ("안양관양 경기행복주택", "16A"),
+        ("다산역 경기행복주택", "16A1"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("평면도(참고 이미지 49A)", "49A"),
+        ("평면도[16A 대학/청년]", "16A"),
+        ("평면도[26B2 청년(장애인)]", "26B2"),
+        ("세대평면도[16A1 기숙사]", "16A1"),
+        ("17타입 평면도", "17"),
+        ("36ABC평면도", "36ABC"),
+        ("평면도", None),
+    ],
+)
+def test_parse_gh_house_type(label: str, expected: str | None) -> None:
+    assert parse_gh_house_type(label) == expected
 
 
 @pytest.mark.parametrize(
