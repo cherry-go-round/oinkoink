@@ -2,45 +2,54 @@ package com.oinkoink.domain.housingapplication.application;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordDetail;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
+import com.oinkoink.domain.housingapplication.application.LinkedNoticeService.LinkedNotice;
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse.ManualNotice;
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse.Submission;
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationDetailResponse.Track;
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse.House;
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse.Item;
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse.NextSchedule;
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse.PriorityCategory;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
+import com.oinkoink.domain.housingapplication.domain.LikedHouse;
 import com.oinkoink.domain.housingapplication.domain.NextScheduleRule;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 
-/** 내 신청 목록(B2)과 신청 상세(B3). */
+/** 내 신청 목록(B2)과 신청 상세(B3). 카드의 주택(-535)은 등록 때 적어 둔 실제 신청 대상을 지금 차수로 바꿔 내린다. */
 @Service
 public class MyApplicationService {
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
-
     private final ApplicationRecordQueryRepository recordQueryRepository;
     private final DocumentSubmissionQueryRepository submissionQueryRepository;
     private final LinkedNoticeService linkedNoticeService;
     private final RecordAssessmentService recordAssessmentService;
+    private final ApplicationTargetQueryRepository targetQueryRepository;
+    private final CurrentHousesService currentHousesService;
     private final Clock clock;
 
     MyApplicationService(ApplicationRecordQueryRepository recordQueryRepository,
         DocumentSubmissionQueryRepository submissionQueryRepository,
-        LinkedNoticeService linkedNoticeService, RecordAssessmentService recordAssessmentService, Clock clock) {
+        LinkedNoticeService linkedNoticeService, RecordAssessmentService recordAssessmentService,
+        ApplicationTargetQueryRepository targetQueryRepository, CurrentHousesService currentHousesService,
+        Clock clock) {
         this.recordQueryRepository = recordQueryRepository;
         this.submissionQueryRepository = submissionQueryRepository;
         this.linkedNoticeService = linkedNoticeService;
         this.recordAssessmentService = recordAssessmentService;
+        this.targetQueryRepository = targetQueryRepository;
+        this.currentHousesService = currentHousesService;
         this.clock = clock;
     }
 
@@ -52,8 +61,11 @@ public class MyApplicationService {
         @Nullable String noticeId) {
         OffsetDateTime asOf = OffsetDateTime.now(clock);
         LocalDate today = asOf.toLocalDate();
-        return new MyApplicationListResponse(asOf, recordQueryRepository.findRecords(memberId, scope, noticeId).stream()
-            .map(recorded -> toItem(memberId, recorded, today)).toList());
+        List<RecordDetail> records = recordQueryRepository.findRecords(memberId, scope, noticeId);
+        Map<Long, LikedHouse> targets = targetQueryRepository.findActualTargets(memberId,
+            records.stream().map(recorded -> recorded.summary().id()).toList());
+        return new MyApplicationListResponse(asOf, records.stream()
+            .map(recorded -> toItem(memberId, recorded, targets.get(recorded.summary().id()), today)).toList());
     }
 
     /** 본인 기록이 아니거나 숫자가 아닌 id도 없는 기록으로 답한다. */
@@ -70,28 +82,44 @@ public class MyApplicationService {
             : new Track(summary.trackId(), summary.applicantType(), summary.supplyClass());
         var submitted = submissionQueryRepository.findSubmissions(summary.id()).stream()
             .map(fact -> new Submission(fact.stage(), fact.submittedOn(), fact.recordedAt())).toList();
+        LinkedNotice notice = linkedNoticeService.findNotice(summary);
+        LikedHouse target = targetQueryRepository.findActualTarget(memberId, summary.id()).orElse(null);
         return new MyApplicationDetailResponse(applicationId, summary.noticeId(), manualNotice, track,
             toPriorityCategory(recorded.answers()), recorded.answers(),
             recorded.completed() ? null : recordAssessmentService.findAssessment(memberId, summary),
-            linkedNoticeService.findNotice(summary).flow(),
+            notice.flow(),
             recorded.completed(), summary.status(), recorded.terminationReason(), recorded.statusRecordedAt(),
-            submitted);
+            submitted, findHouse(notice, target).orElse(null));
     }
 
-    private Item toItem(long memberId, RecordDetail recorded, LocalDate today) {
+    /**
+     * @param target 등록 때 적어 둔 실제 신청 대상. 없으면 null
+     */
+    private Item toItem(long memberId, RecordDetail recorded, @Nullable LikedHouse target, LocalDate today) {
         RecordSummary summary = recorded.summary();
-        var notice = linkedNoticeService.findNotice(summary);
+        LinkedNotice notice = linkedNoticeService.findNotice(summary);
         boolean active = !recorded.completed();
         NextSchedule next = active
             ? NextScheduleRule.find(ApplicationStatus.valueOf(summary.status()), summary.trackId(), notice.schedule(),
                 today)
-                .map(MyApplicationService::toNextSchedule).orElse(null)
+                .map(NextSchedule::of).orElse(null)
             : null;
         return new Item(Long.toString(summary.id()), summary.noticeId(), summary.agency(), summary.title(),
             notice.corrected(), notice.flow(), recorded.completed(), summary.status(), recorded.terminationReason(),
             recorded.statusRecordedAt(), summary.applicantType(), summary.supplyClass(),
             toPriorityCategory(recorded.answers()),
-            active ? recordAssessmentService.findAssessment(memberId, summary) : null, next);
+            active ? recordAssessmentService.findAssessment(memberId, summary) : null, next,
+            findHouse(notice, target).orElse(null));
+    }
+
+    /** 적어 둔 실제 신청 대상을 지금 차수의 주택으로 바꾼다(F1과 같은 기준). 공고 미연결이거나 지금 공고에 없으면 비어 있다 */
+    private Optional<House> findHouse(LinkedNotice notice, @Nullable LikedHouse target) {
+        NoticeVersion version = notice.version();
+        if (target == null || version == null) {
+            return Optional.empty();
+        }
+        return currentHousesService.getCurrentHouses(version, null).findHouse(target)
+            .map(house -> new House(house.recruitUnitId(), house.houseType()));
     }
 
     private static @Nullable PriorityCategory toPriorityCategory(@Nullable ApplicationAnswers answers) {
@@ -100,12 +128,6 @@ public class MyApplicationService {
         }
         var priority = answers.priorityCategory();
         return new PriorityCategory(priority.answerState().name(), priority.rank());
-    }
-
-    private static NextSchedule toNextSchedule(NextScheduleRule.NextSchedule schedule) {
-        LocalTime time = schedule.time();
-        return new NextSchedule(schedule.event(), schedule.point(), schedule.sourceLabel(), schedule.dateStatus(),
-            schedule.date(), time == null ? null : time.format(TIME));
     }
 
     private static @Nullable Long parseId(String applicationId) {

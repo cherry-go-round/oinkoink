@@ -26,8 +26,17 @@ class LinkedNoticeService {
 
     /** 연결된 공고의 현재 버전과 그 일정. 직접 입력 기록이거나 공고가 없으면 비어 있다. */
     LinkedNotice findNotice(RecordSummary summary) {
-        NoticeVersion version = summary.noticeId() == null ? null
-            : noticeQueryRepository.findCurrentVersion(summary.noticeId()).orElse(null);
+        return findNotice(summary.noticeId());
+    }
+
+    /**
+     * 공고의 현재 버전과 그 일정. 저장한 주택의 공고(F6, -535)처럼 신청 기록이 없을 때도 같은 규칙으로 읽는다.
+     *
+     * @param noticeId 서비스 공고 id. null이거나 없는 공고면 비어 있다
+     */
+    LinkedNotice findNotice(@Nullable String noticeId) {
+        NoticeVersion version = noticeId == null ? null
+            : noticeQueryRepository.findCurrentVersion(noticeId).orElse(null);
         if (version == null) {
             return new LinkedNotice(null, List.of());
         }

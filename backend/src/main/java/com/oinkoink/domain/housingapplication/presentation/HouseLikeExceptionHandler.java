@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.housingapplication.application.exception.HouseNotFoundException;
+import com.oinkoink.domain.housingapplication.domain.HouseNotLikedException;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
@@ -15,8 +16,10 @@ import com.oinkoink.global.response.ApiResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-/** 공고별 찜 API(F1~F3)의 업무 예외를 HTTP 오류로 바꾼다. 공고 없음은 공고 상세(A14~A17)와 같은 코드다. */
-@RestControllerAdvice(assignableTypes = HouseLikeController.class)
+/**
+ * 공고별 찜(F1~F3)·저장한 주택(F4~F6) API의 업무 예외를 HTTP 오류로 바꾼다. 공고 없음은 공고 상세(A14~A17)와 같은 코드다.
+ */
+@RestControllerAdvice(assignableTypes = {HouseLikeController.class, SavedHouseController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class HouseLikeExceptionHandler {
 
@@ -31,6 +34,14 @@ public class HouseLikeExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleHouseNotFound(HouseNotFoundException exception,
         HttpServletRequest request) {
         return respond(ApiError.of("HOUSE_NOT_FOUND", "공고에 그 주택이 없습니다."), HttpStatus.NOT_FOUND, request,
+            exception);
+    }
+
+    /** 찜하지 않은 주택을 저장하려 했다(F4) */
+    @ExceptionHandler(HouseNotLikedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleHouseNotLiked(HouseNotLikedException exception,
+        HttpServletRequest request) {
+        return respond(ApiError.of("HOUSE_NOT_LIKED", "찜한 주택만 저장할 수 있습니다."), HttpStatus.CONFLICT, request,
             exception);
     }
 

@@ -32,6 +32,7 @@ import com.oinkoink.domain.housingapplication.application.exception.ApplicationN
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationOptionNotAvailableException;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
+import com.oinkoink.domain.housingapplication.domain.LikedHouse;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswer;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.domain.TerminationReason;
@@ -59,21 +60,24 @@ public class HousingApplicationRecordService {
     private final NoticeTrackQueryRepository trackQueryRepository;
     private final ApplicationRecordWriter writer;
     private final MemberInputVersionService inputVersionService;
+    private final HouseLikeQueryRepository houseLikeQueryRepository;
     private final Clock clock;
 
     HousingApplicationRecordService(HousingApplicationFormService formService,
         NoticeTrackQueryRepository trackQueryRepository, ApplicationRecordWriter writer,
-        MemberInputVersionService inputVersionService, Clock clock) {
+        MemberInputVersionService inputVersionService, HouseLikeQueryRepository houseLikeQueryRepository, Clock clock) {
         this.formService = formService;
         this.trackQueryRepository = trackQueryRepository;
         this.writer = writer;
         this.inputVersionService = inputVersionService;
+        this.houseLikeQueryRepository = houseLikeQueryRepository;
         this.clock = clock;
     }
 
     /**
      * 고른 값은 공고 현재 버전의 B9 선택지로 검사한다. 신청 구분은 신청자 유형·공급구분으로 하나로 정해지거나 고른 선정순위가
-     * 가리킬 때만 저장한다.
+     * 가리킬 때만 저장한다. 그 공고에 저장한 주택이 있으면 실제 신청 대상으로 옮겨 적는다(-535). 나중에 저장한 주택을 바꿔도 이
+     * 기록은 그대로다.
      *
      * @throws NoticeDetailNotFoundException 없는 공고
      * @throws InvalidApplicationRecordException 입력 상태와 값이 맞지 않거나 선정순위가 고른 신청 구분과 다름
@@ -87,8 +91,9 @@ public class HousingApplicationRecordService {
 
         TerminationReason reason = request.terminationReason();
         OffsetDateTime createdAt = OffsetDateTime.now(clock);
+        LikedHouse savedHouse = houseLikeQueryRepository.findSavedHouse(memberId, version.noticeId()).orElse(null);
         long id = writer.createLinked(new LinkedRecord(memberId, version.noticeId(), version.noticeVersionId(),
-            version.ruleRevision(), linked.applyTrackId(), linked.answers(), request.status().name(),
+            version.ruleRevision(), linked.applyTrackId(), linked.answers(), savedHouse, request.status().name(),
             reason != null, name(reason), createdAt));
         increaseInputVersionIfClosed(memberId, reason != null);
         return new ApplicationCreatedResponse(Long.toString(id), LINKED, noticeId, linked.trackId(),
