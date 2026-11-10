@@ -32,7 +32,8 @@
 
 - 신청 기록 애그리거트가 한 모듈에 모인다. 종료·제출 규칙을 루트 한 곳에서 지킬 수 있다.
 - `MODULE_ORDER`에서 `preparation`이 빠지고 `housingapplication` 다음은 `notification`이 된다.
-- 이 ADR이 Accepted된 뒤 합치는 MR이 머지되기 전까지는 코드가 이 결정과 다른 위치에 있다.
+- 패키지 이름이 바뀌어 서류 준비 쪽 코드를 import하던 곳(테스트 포함)은 import가 바뀐다. 공개 API 경로(`/api/me/preparation/...`)와 DB 테이블 이름(`preparation_item`)은 그대로라 코드와 이름이 다르게 보인다.
+- 루트 모델이 생기기 전까지는 서류 체크 저장이 아직 루트를 거치지 않는다. 같은 모듈 안에 있으므로 S15P31A303-610의 다음 MR에서 바로 고칠 수 있다.
 
 ## 재검토 조건
 

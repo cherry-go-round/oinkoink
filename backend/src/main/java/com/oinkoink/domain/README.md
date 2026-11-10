@@ -7,8 +7,7 @@ domain/
 ├── member/              # 회원·프로필·입력 버전, 인증·계정 관리의 업무 측면
 ├── notice/              # 공고·버전·분석 결과의 읽기 전용 조회
 ├── judgment/            # 판정 API 연동·판정 기록·재사용
-├── housingapplication/  # 실제 신청 정보·제출자료 준비 체크·다음 행동
-├── preparation/         # 서류 체크·준비 화면 조회(housingapplication으로 합칠 예정)
+├── housingapplication/  # 실제 신청 정보·제출 기록·서류 체크·준비 화면 조회·다음 행동
 └── notification/        # 푸시 기기 등록·해제
 ```
 
@@ -18,7 +17,7 @@ domain/
 
 `notification`은 `PushDeviceService`와 `PushDeviceRepository`로 푸시 토큰의 회원·설치·로그인 세션 연결과 해제를 관리한다. 발송과 설정은 후속 범위다.
 
-`preparation` 모듈의 서류 체크 저장(-253)은 `DocumentCheckService`가 맡고, 서류 목록·진행률은 `DocumentCheckQueryRepository`로 현재 체크 값을 읽는다. 지금 서류 단계는 `DocumentStageFinder`가 정해 저장과 목록이 같은 단계를 쓰고, 저장한 체크는 `SavedDocumentChecks`가 `natural_key`로 다시 분석한 공고의 같은 서류에 붙인다(-378). 서류 목록·발급 기준(B20·B21, -187)은 `DocumentListService`가 공고 서류 요건(`DocumentListQueryRepository`)을 읽고, 단계는 `DocumentStageRule`, 출처 묶음과 필수·해당자 서류 결정은 추출의 서류 묶음으로 `DocumentListRule`이 정한다. 판정 기록은 읽지 않는다(-638). 서류 준비 진행률(B22, -382)은 `DocumentProgressService`가 B20의 지금 단계 대상을 받아 `DocumentProgress`로 세고(해당자 서류는 체크한 것만), 제출 마감은 `DocumentDeadlineRule`로 고른다. 신청 상세의 다음 할 일(B17, -243)은 `NextTaskService`가 신청 기록·제출 기록·공고 일정·공고 행동(`notice`의 `NoticeActionQueryRepository`)을 읽어 `NextTaskRule`에 넘긴다. 공고 절차 항목의 완료 저장은 이 모듈에 포함하지 않는다. 직접 추가 할 일(CUSTOM, -379)은 -635에서 지웠다. 이 모듈에는 자기 애그리거트가 없어(서류 체크는 신청 기록의 자식) `housingapplication`으로 합친다([ADR 0024](../../../../../../docs/adr/0024-merge-preparation-into-housingapplication.md), S15P31A303-610 후속 MR).
+`housingapplication`의 서류 준비 부분은 원래 `preparation` 모듈이었고 S15P31A303-610에서 합쳤다([ADR 0024](../../../../../../docs/adr/0024-merge-preparation-into-housingapplication.md)). 서류 체크(`preparation_item` DOCUMENT)는 신청 기록 애그리거트의 자식이다. 서류 체크 저장(-253)은 `DocumentCheckService`가 맡고, 서류 목록·진행률은 `DocumentCheckQueryRepository`로 현재 체크 값을 읽는다. 지금 서류 단계는 `DocumentStageFinder`가 정해 저장과 목록이 같은 단계를 쓰고, 저장한 체크는 `SavedDocumentChecks`가 `natural_key`로 다시 분석한 공고의 같은 서류에 붙인다(-378). 서류 목록·발급 기준(B20·B21, -187)은 `DocumentListService`가 공고 서류 요건(`DocumentListQueryRepository`)을 읽고, 단계는 `DocumentStageRule`, 출처 묶음과 필수·해당자 서류 결정은 추출의 서류 묶음으로 `DocumentListRule`이 정한다. 판정 기록은 읽지 않는다(-638). 서류 준비 진행률(B22, -382)은 `DocumentProgressService`가 B20의 지금 단계 대상을 받아 `DocumentProgress`로 세고(해당자 서류는 체크한 것만), 제출 마감은 `DocumentDeadlineRule`로 고른다. 신청 상세의 다음 할 일(B17, -243)은 `NextTaskService`가 신청 기록·제출 기록·공고 일정·공고 행동(`notice`의 `NoticeActionQueryRepository`)을 읽어 `NextTaskRule`에 넘긴다. 공고 절차 항목의 완료 저장은 구현하지 않았다. 직접 추가 할 일(CUSTOM, -379)은 -635에서 지웠다. 공개 API 경로(`/api/me/preparation/schedules` 등)는 합치기 전과 같다.
 
 | 모듈 | 담당 책임 | 주요 클래스 | 상태 |
 | --- | --- | --- | --- |
@@ -36,7 +35,7 @@ domain/
 공고 상세 안내(B14 -377)는 `NoticeMultipleApplicationService`, 카드 안내(B15·B1 -376)는 `MultipleApplicationNoticeService`가 이 계약을 호출하고, `MultipleApplicationNoticeAssembler`가 정렬·건수·응답을 조립한다. 기록 두 건을 함께 보는 안내는 `ReserveReplacementRule`(예비 지위 교체, -312)과 `MoveInClearRule`(당첨·계약 완료에 따른 명부 제외, -380)이 맡고, 카드 안내(B1·B15)에만 합친다. 문장은 FE가 문형 코드와 값으로 만든다. [계약과 데이터 한계](../../../../../../../docs/api/S15P31A303-188-duplicate-application-contract.md)를 참고한다.
 
 - Controller·HTTP 입력 검증은 `presentation`에 둔다.
-- 업무 실행 순서와 공개 사용 사례는 `application`에 둔다. 결과 DTO는 `application/dto/response`, 화면용 조립 코드는 application 협력 클래스로 제공한다. `presentation`과 `application`의 하위 패키지는 [백엔드 지침](../../../../../../AGENTS.md#계층-안의-하위-패키지)을 따르며, `preparation`부터 모듈별로 옮기고 있다(S15P31A303-436).
+- 업무 실행 순서와 공개 사용 사례는 `application`에 둔다. 결과 DTO는 `application/dto/response`, 화면용 조립 코드는 application 협력 클래스로 제공한다. `presentation`과 `application`의 하위 패키지는 [백엔드 지침](../../../../../../AGENTS.md#계층-안의-하위-패키지)을 따른다(S15P31A303-436).
 - 애그리거트·Entity·VO는 내부 `domain` 계층에 둔다. JPA 매핑 유지 등 적용 예외는 AGENTS를 따른다.
 - DB 접근·외부 API 계약 DTO·클라이언트·전용 설정은 `infrastructure`에 둔다. 외부 판정 계약의 `Member` record는 `infrastructure/client/dto`의 타입이며 회원 업무의 Entity가 아니다.
 
