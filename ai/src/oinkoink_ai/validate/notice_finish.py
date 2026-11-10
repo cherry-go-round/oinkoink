@@ -21,6 +21,8 @@
 - 요건 배제: 자격완화 공고가 배제한 소득·총자산 요건을 신청 자격 규칙에서 뺀다(448).
 - 배점 중복: 한 배점표 항목이 코드 여럿으로 나뉘고 근거가 "중복 대상은 하나만 인정"이면 규칙에
   같은 `points_exclusive_group`을 넣는다(396).
+- 출생자녀 가산: 「기존 미성년자녀도 포함하여 최대 2자녀」 문구가 있으면 기준일 이후 출생 수로 찾는
+  기준표에 기준일 전 미성년 자녀 축을 더한다(641, `birth_children.py`).
 - 값참조표·선정방식 합치기(③④), 양식 연결(⑥), 공고 행동·중복 제한(⑦)은 그 객체를 뽑는
   230에서 한다.
 """
@@ -47,6 +49,7 @@ from oinkoink_ai.schema.codes import (
     ValidationStatus,
 )
 from oinkoink_ai.schema.models import ApplyTrack, HouseholdScope, LookupTable, Rule
+from oinkoink_ai.validate.birth_children import add_prior_minor_axis
 from oinkoink_ai.validate.finalize import (
     BundleValidation,
     describe_rule_meaning,
@@ -124,6 +127,9 @@ def validate_notice_extraction(
     tables, rules = _merge_same_objects(
         tables, rules, report, id_field="lookup_table_id", label="값참조표"
     )
+    prior = add_prior_minor_axis(rules, scopes, tables, clause_texts or {})
+    rules, scopes, tables = prior.rules, prior.household_scopes, prior.lookup_tables
+    report.marks += prior.marks
 
     report.rules = rules
     report.household_scopes = _separate_duplicate_keys(scopes, report)
