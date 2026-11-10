@@ -30,17 +30,27 @@ from oinkoink_ai.schema.codes import (
     ProcessingStatus,
     SupplyFrame,
 )
-from oinkoink_ai.schema.models import Document
+from oinkoink_ai.schema.models import Document, Rule
 from oinkoink_ai.store.object_store import MemoryObjectStore
+from oinkoink_ai.validate.shapes import read_bundle_id
 from oinkoink_ai.worker import pipeline
 from oinkoink_ai.worker.convert_pdf import build_pdf_converter
-from oinkoink_ai.worker.llm_cache import SERVER_CACHE_PREFIX, CachedLLM
+from oinkoink_ai.worker.llm_cache import SERVER_CACHE_PREFIX, CachedLLM, RecordedLLM
 from oinkoink_ai.worker.pipeline import (
     NoticeSource,
     PipelineDeps,
+    ReadOnlyStore,
     RunStatus,
     SourceFile,
     run_notice,
+)
+from oinkoink_ai.worker.reextract import (
+    diff_llm_objects,
+    estimate_record_credits,
+    list_changed_bundles,
+    plan_notice,
+    read_record,
+    rerun_notice,
 )
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -673,7 +683,9 @@ def test_llm_outputs_are_recorded_like_fixtures(jeju_run) -> None:
         (FIXTURES / "llm_outputs" / "jeju-youth-purchase-B04.json").read_text("utf-8")
     )
 
-    assert set(record) == set(fixture)
+    # 묶음 글 해시는 -500에서 더했다(재생 전 묶음 글 비교). fixture에는 없다
+    assert set(record) == set(fixture) | {"text_sha256"}
+    assert len(record["text_sha256"]) == 64
     # 229 이전 fixture에는 뒤에 생긴 칸(선정방식 등)이 없어 모델로 기본값을 채워 비교한다
     expected = LLMExtraction.model_validate(fixture["attempts"][0]["output"])
     assert record["attempts"][0]["output"] == expected.model_dump(mode="json")
@@ -906,3 +918,70 @@ def test_collecting_rounds_save_the_pdf_once_to_the_real_store() -> None:
 
     assert calls == [b"qna-hwpx"]
     assert parsed_pdfs == [b"%PDF-qna-1"] * 3
+
+
+# ---- 재추출: 공개 차수를 처리 기록으로 다시 만들기(500) ----
+
+
+def _rerun_deps(store, llm) -> PipelineDeps:
+    return _deps(store=ReadOnlyStore(store), llm=llm)
+
+
+def test_rerun_from_records_gives_the_same_llm_objects(jeju_run) -> None:
+    """처리 기록만으로 다시 만들면 LLM 객체가 같고, 공고 버전·문서는 공개 차수 값이다."""
+    run, deps = jeju_run
+    public = run.result
+    llm = RecordedLLM(load_record=lambda bundle_id: read_record(deps.store, NV, 0, bundle_id))
+
+    result, _ = rerun_notice(public, _rerun_deps(deps.store, llm), rule_revision=1)
+
+    assert diff_llm_objects(public, result) == []
+    assert result.notice_version[0].rule_revision == 1
+    assert result.notice_version[0].title == public.notice_version[0].title
+    assert result.document == public.document
+
+
+def test_rerun_reports_bundles_whose_text_changed(jeju_run) -> None:
+    run, deps = jeju_run
+    records = {"B04": read_record(deps.store, NV, 0, "B04")}
+    dry = _rerun_deps(deps.store, RecordedLLM(load_record=lambda _: None))
+    _, report = rerun_notice(run.result, replace(dry, dry_run=True), rule_revision=0)
+
+    assert list_changed_bundles(report, records) == []
+    records["B04"] = records["B04"] | {"text_sha256": "0" * 64}
+    assert list_changed_bundles(report, records) == ["B04"]
+    assert list_changed_bundles(report, {"B04": {"attempts": []}}) == []  # 해시 없는 옛 기록
+
+
+def test_plan_finds_shape_bundles_with_records_and_credits(jeju_run) -> None:
+    run, deps = jeju_run
+    rule = next(
+        r for r in run.result.rule if read_bundle_id(r.rule_id) == "B07" and r.method == "ENGINE"
+    )
+    house = {"cmp": "==", "left": {"user": "owns_house"}, "right": {"const": False}}
+    dumped = rule.model_dump(mode="json", by_alias=True)
+    unsupported = Rule.model_validate(dumped | {"method": "UNSUPPORTED", "condition": house})
+    result = run.result.model_copy(update={"rule": [unsupported]})
+
+    planned = plan_notice(result, deps.store)
+
+    assert planned is not None and planned.bundles == ["B07"] and planned.has_records
+    record = read_record(deps.store, NV, 0, "B07")
+    assert planned.est_credits == estimate_record_credits(record) > 0
+    assert plan_notice(result, MemoryObjectStore()).missing_records == ["B07"]
+    assert plan_notice(run.result.model_copy(update={"rule": []}), deps.store) is None
+
+
+def test_estimate_record_credits_uses_last_attempt() -> None:
+    record = {
+        "attempts": [
+            {"usage": {"input_tokens": 1, "output_tokens": 1}},
+            {"usage": {"input_tokens": 30_000, "output_tokens": 10_000}},
+        ]
+    }
+    # (30k × 20 + 10k × 100) / 1k = 1,600, 잘림 여유 1.5배
+    assert estimate_record_credits(record) == 2400
+    # 토큰이 없는 기록(배치 회차·캐시 재사용)은 묶음 하나 기본값
+    assert estimate_record_credits({"attempts": []}) == 2500
+    zero = {"attempts": [{"usage": {"input_tokens": 0, "output_tokens": 0}}]}
+    assert estimate_record_credits(zero) == 2500

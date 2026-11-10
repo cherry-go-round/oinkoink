@@ -18,9 +18,10 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Literal
 
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.store.object_store import ObjectNotFoundError, ObjectStore
@@ -136,23 +137,53 @@ class RecordedLLM:
     """
 
     def __init__(
-        self, records_dir: Path, *, live: frozenset[str] = frozenset(), fallback: Any = None
+        self,
+        records_dir: Path | None = None,
+        *,
+        live: frozenset[str] = frozenset(),
+        fallback: Any = None,
+        load_record: Callable[[str], dict[str, Any] | None] | None = None,
+        on_missing: Literal["error", "empty", "live"] = "error",
     ):
-        self._records = {
+        """`load_record`를 주면 폴더 대신 묶음 id로 기록을 그때그때 읽는다(S3 처리 기록, -500).
+
+        `on_missing`은 기록이 없는 묶음(그 차수 뒤에 코드가 새로 만든 묶음 등)을 어떻게 할지다.
+        `empty`면 빈 출력(객체 없음), `live`면 `fallback`(GMS)을 부른다. `missing`에 남긴다.
+        """
+        self._records: dict[str, list[dict[str, Any]] | None] = {
             path.stem: json.loads(path.read_text(encoding="utf-8"))["attempts"]
-            for path in records_dir.glob("*.json")
+            for path in (records_dir.glob("*.json") if records_dir is not None else [])
         }
+        self._load_record = load_record
+        self._on_missing = on_missing
         self._used: dict[str, int] = {}
         self._live = live
         self._fallback = fallback
         self.messages = self
         self.reused = 0
+        self.missing: list[str] = []
 
     def parse(self, **kwargs: Any) -> Any:
         bundle_id = find_bundle_id(kwargs["messages"][0]["content"])
         if bundle_id in self._live and self._fallback is not None:
             return self._fallback.messages.parse(**kwargs)
+        if bundle_id not in self._records and self._load_record is not None:
+            record = self._load_record(bundle_id)
+            self._records[bundle_id] = record["attempts"] if record else None
         attempts = self._records.get(bundle_id)
+        if not attempts and self._on_missing != "error":
+            if bundle_id not in self.missing:
+                self.missing.append(bundle_id)
+            if self._on_missing == "live" and self._fallback is not None:
+                return self._fallback.messages.parse(**kwargs)
+            output_format = kwargs["output_format"]
+            empty = output_format.model_validate({name: [] for name in output_format.model_fields})
+            return SimpleNamespace(
+                parsed_output=empty,
+                stop_reason="end_turn",
+                usage=SimpleNamespace(input_tokens=0, output_tokens=0),
+                _request_id="replay:missing",
+            )
         if not attempts:
             raise KeyError(f"처리 기록에 묶음 {bundle_id!r}의 GMS 출력이 없다")
         n = self._used.get(bundle_id, 0)

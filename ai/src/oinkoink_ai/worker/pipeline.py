@@ -434,7 +434,7 @@ def _run(
                 for method in chosen.selection_methods
             ]
             report["bundles"].append(_describe_selection_bundle(chosen))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, chosen)
+            _save_llm_record(deps.store, source, bundle, chosen)
             continue
         if bundle.bundle_id.startswith(DOC_BUNDLE_PREFIX):
             docs = extract_documents(
@@ -450,7 +450,7 @@ def _run(
             spent += docs.est_credits
             doc_results.append(docs)
             report["bundles"].append(_describe_doc_bundle(docs))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            _save_llm_record(deps.store, source, bundle, docs)
             continue
         if bundle.bundle_id == JEONSE_BUNDLE_ID:
             docs = extract_jeonse_criteria(
@@ -463,7 +463,7 @@ def _run(
             spent += docs.est_credits
             jeonse = docs.jeonse
             report["bundles"].append(_describe_doc_bundle(docs))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            _save_llm_record(deps.store, source, bundle, docs)
             continue
         if bundle.bundle_id == LEASE_BUNDLE_ID:
             docs = extract_lease_terms(
@@ -472,7 +472,7 @@ def _run(
             spent += docs.est_credits
             lease = docs.lease
             report["bundles"].append(_describe_doc_bundle(docs))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            _save_llm_record(deps.store, source, bundle, docs)
             continue
         if bundle.bundle_id == CONVERSION_BUNDLE_ID:
             docs = extract_conversion_rules(
@@ -486,7 +486,7 @@ def _run(
             spent += docs.est_credits
             doc_results.append(docs)
             report["bundles"].append(_describe_doc_bundle(docs))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            _save_llm_record(deps.store, source, bundle, docs)
             continue
         if bundle.bundle_id in (DUPLICATE_BUNDLE_ID, ACTIONS_BUNDLE_ID):
             if bundle.bundle_id == DUPLICATE_BUNDLE_ID:
@@ -509,7 +509,7 @@ def _run(
             spent += docs.est_credits
             doc_results.append(docs)
             report["bundles"].append(_describe_doc_bundle(docs))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            _save_llm_record(deps.store, source, bundle, docs)
             continue
         if bundle.clause_kind == ClauseKind.DATA:
             data = extract_data_objects(
@@ -525,7 +525,7 @@ def _run(
             spent += data.est_credits
             data_results.append(data)
             report["bundles"].append(_describe_data_bundle(data))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, data)
+            _save_llm_record(deps.store, source, bundle, data)
             continue
         extraction = extract_rules(
             bundle,
@@ -548,7 +548,7 @@ def _run(
             dict.fromkeys(validation.added_rule_ids, " > ".join(bundle.section_path))
         )
         report["bundles"].append(_describe_bundle(bundle.bundle_id, extraction, validation))
-        _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, extraction)
+        _save_llm_record(deps.store, source, bundle, extraction)
 
     finished = validate_notice_extraction(
         validations,
@@ -856,18 +856,19 @@ def _finish(
 def _save_llm_record(
     store: ObjectStore,
     source: NoticeSource,
-    bundle_id: str,
-    section_path: list[str],
+    bundle: Bundle,
     extraction: BundleExtraction | DataExtraction | DocExtraction,
 ) -> None:
     """묶음의 GMS 출력 원본을 처리 기록에 남긴다. 모양은 tests/fixtures/llm_outputs/와 같다.
 
     공개 공고문을 구조화한 결과라 개인정보가 없다. 다시 돌리지 않고 변환·검증을 재현하는 데 쓴다.
+    `text_sha256`은 묶음 글의 해시다. 다시 재생할 때 묶음 글이 바뀌었는지 본다(-500).
     """
     calls = extraction.calls
     record = {
-        "bundle_id": bundle_id,
-        "section_path": section_path,
+        "bundle_id": bundle.bundle_id,
+        "section_path": bundle.section_path,
+        "text_sha256": build_text_hash(bundle.text),
         "model": calls[0].model if calls else None,
         "prompt_version": calls[0].prompt_version if calls else None,
         "attempts": [
@@ -880,10 +881,15 @@ def _save_llm_record(
             for c in calls
         ],
     }
-    key = f"runs/{source.notice_version_id}/{source.rule_revision}/llm/{bundle_id}.json"
+    key = f"runs/{source.notice_version_id}/{source.rule_revision}/llm/{bundle.bundle_id}.json"
     store.save_object(
         key, json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8"), "application/json"
     )
+
+
+def build_text_hash(text: str) -> str:
+    """묶음 글 해시. 처리 기록과 지금 묶음이 같은 글인지 비교한다(-500)."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _list_own_clause_ids(bundle: Bundle, index: ClauseIndex) -> frozenset[str]:

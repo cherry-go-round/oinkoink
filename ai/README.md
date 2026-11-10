@@ -77,6 +77,23 @@ sudo docker exec oinkoink-ai-worker python -m oinkoink_ai.evaluation.notice_qual
 - 기준선은 늘 공개 차수 전체의 중앙값이다. 「사람이 볼 공고」에 오른 공고만 원문과 대조한다.
 - 지표와 표시 기준은 `evaluation/notice_quality.py` 맨 위 상수와 [결과 문서](../docs/result/ai/S15P31A303-544-new-notice-quality.md)에 있다.
 
+## 운영 — 일부 묶음만 다시 부르기
+
+지시를 고친 뒤 공개 차수에서 문제 모양(`validate/shapes.py`)에 맞는 묶음만 GMS로 다시 부른다(S15P31A303-500). 나머지 묶음은 그 차수를 만든 처리 기록(`runs/{공고 버전}/{차수}/llm/`)을 재생한다. 서버 ai-worker 컨테이너에서 돈다.
+
+```bash
+# 1. 계획: 대상 공고·묶음·처리 기록 유무·예상 크레딧(읽기만)
+sudo docker exec oinkoink-ai-worker python -m oinkoink_ai.worker reextract-plan > plan.json
+# 2. 점검: GMS 없이 전부 재생해 공개 차수와 같은지(0크레딧)
+sudo docker exec -i oinkoink-ai-worker python -m oinkoink_ai.worker reextract --plan - < plan.json
+# 3. 실행: 계획한 묶음만 GMS로 부르고 새 차수를 저장·공개(예상 크레딧을 확인받은 뒤)
+sudo docker exec -i oinkoink-ai-worker python -m oinkoink_ai.worker reextract --plan - --apply < plan.json
+```
+
+- 처리 기록이 없는 공고는 계획에 「기록 없음」으로 나오고 실행하지 않는다. 손으로 적재한 차수는 `reextract-backfill <공고 버전> --records <로컬 처리 기록 폴더> [--apply]`로 기록을 채운다. 재생 결과가 공개 차수와 같을 때만 올린다.
+- 그 차수 뒤에 코드가 새로 만든 묶음(예: 497 LEASE)은 기록이 없다. 점검은 빈 출력으로 두고 이름을 남기며, 실행은 GMS로 부른다.
+- 실행은 처리 기록·보고를 `runs/{공고 버전}/{새 차수}/`에 남겨, 다음에도 그 차수를 다시 쓸 수 있다. 판정 개방 값은 건드리지 않는다.
+
 ## Docker 이미지
 
 저장소 루트에서 실행한다. Docker Desktop이 켜져 있어야 한다.
