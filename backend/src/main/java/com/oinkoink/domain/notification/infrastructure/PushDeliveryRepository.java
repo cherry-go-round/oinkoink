@@ -78,9 +78,11 @@ public class PushDeliveryRepository {
             select d.push_token, d.updated_at from housing.push_device d
             join housing.notification_preference p on p.member_id = d.member_id
             where d.member_id = :memberId and d.installation_id = :installationId
-              and case when :type = 'DOCUMENT_DEADLINE' then p.document_deadline else p.application_schedule end
+              and case when :key like 'deadline:shared:%' then p.application_schedule or p.document_deadline
+                  when :type = 'DOCUMENT_DEADLINE' then p.document_deadline else p.application_schedule end
             """).param("memberId", claim.memberId()).param("installationId", claim.installationId())
             .param("type", claim.notification().type().name())
+            .param("key", claim.notification().deduplicationKey())
             .query((rs, row) -> new Device(rs.getString("push_token"), rs.getTimestamp("updated_at").toInstant()))
             .optional();
     }

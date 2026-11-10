@@ -50,6 +50,40 @@ class PushDeliveryIntegrationTest {
     }
 
     @Test
+    void sharedKeyProducesOneDeviceDeliveryForEitherEnabledSetting() {
+        long member = member();
+        UUID installation = device(member, "shared");
+        jdbc.sql("insert into housing.notification_preference values (:member, false, true, false)")
+            .param("member", member).update();
+        String key = "deadline:shared:test";
+        service.enqueue(new PushNotification(member, key, PushNotification.Type.APPLICATION_DEADLINE,
+            "title", "body", "123", null));
+        service.enqueue(new PushNotification(member, key, PushNotification.Type.DOCUMENT_DEADLINE,
+            "title", "body", "123", null));
+        assertThat(count(member)).isEqualTo(1);
+        var claim = repository.claim(clock.instant()).orElseThrow();
+        assertThat(claim.installationId()).isEqualTo(installation);
+        assertThat(claim.notification().type()).isEqualTo(PushNotification.Type.DOCUMENT_DEADLINE);
+        jdbc.sql("update housing.notification_preference set application_schedule = true, document_deadline = false "
+            + "where member_id = :member").param("member", member).update();
+        assertThat(repository.findEligibleToken(claim)).isPresent();
+    }
+
+    @Test
+    void deletedApplicationCancelsQueuedDeadlineBeforeGatewayCall() {
+        long member = member();
+        preferences(member, true);
+        device(member, "deadline");
+        service.enqueue(new PushNotification(member, "deadline:v1:999999:APPLICATION_DEADLINE:APPLY:2026-11-13:none:D3",
+            PushNotification.Type.APPLICATION_DEADLINE, "title", "body", "999999", null));
+
+        worker.processDueDeliveries();
+
+        assertThat(statusCount(member, "CANCELLED")).isEqualTo(1);
+        verify(gateway, times(0)).send(anyString(), any());
+    }
+
+    @Test
     void settingsDeduplicationAndReceiptsAreTrackedPerDevice() {
         long member = member();
         device(member, "first");

@@ -22,13 +22,16 @@ public class PushDeliveryWorker {
     private static final long[] RETRY_SECONDS = {60, 300, 900};
     private final PushDeliveryRepository repository;
     private final PushGateway gateway;
+    private final DeadlineCandidateService deadlineCandidates;
     private final Clock clock;
     private final boolean enabled;
 
-    public PushDeliveryWorker(PushDeliveryRepository repository, PushGateway gateway, Clock clock,
+    public PushDeliveryWorker(PushDeliveryRepository repository, PushGateway gateway,
+        DeadlineCandidateService deadlineCandidates, Clock clock,
         @Value("${oinkoink.push.enabled:true}") boolean enabled) {
         this.repository = repository;
         this.gateway = gateway;
+        this.deadlineCandidates = deadlineCandidates;
         this.clock = clock;
         this.enabled = enabled;
     }
@@ -62,6 +65,10 @@ public class PushDeliveryWorker {
         }
         if (claim.attempts() > 4 || now.isAfter(claim.scheduledAt().plus(Duration.ofHours(24)))) {
             finish(claim, "FAILED", now, null, null, "RETRY_EXPIRED");
+            return;
+        }
+        if (!deadlineCandidates.isEligible(claim.notification())) {
+            finish(claim, "CANCELLED", now, null, null, "DEADLINE_CHANGED");
             return;
         }
         Optional<Device> token = repository.findEligibleToken(claim);

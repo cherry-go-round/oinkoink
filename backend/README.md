@@ -1,5 +1,10 @@
 # 어디살까 — Backend
 
+신청 일정·서류 기한 알림 스케줄러는 `OINKOINK_DEADLINE_NOTIFICATION_ENABLED=true`로 명시적으로 켠다.
+기본값은 꺼짐이며 공고 수집 배치 및 푸시 발송 워커 설정과 별개다. 매일 09:00 KST에 대상 작업을 접수하고,
+실제 발송은 `oinkoink.push.enabled`가 켜진 푸시 워커가 처리한다.
+09:00분에 기록한 대상만 같은 날 재실행으로 복구한다. 이 시간에 스냅샷 생성이 실패하면 지난 차수를 소급하지 않는다.
+
 Spring Boot 기반 REST API 서버다. 앱(Expo)이 `https://oinkoink.kr/api`로 호출한다.
 
 ## 설계 문서
