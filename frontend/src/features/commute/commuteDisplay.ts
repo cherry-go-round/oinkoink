@@ -1,0 +1,77 @@
+// 출퇴근 경로 카드의 문장과 구간 막대 계산(-627). 화면 문장은 FE가 만든다(명세 A29 「화면 표시」).
+
+import { colors } from '@/theme/colors';
+
+import type { CommuteLeg } from './types';
+
+/** 경로 카드에서 고를 수 있는 기본 이름. 그 밖은 「직접 입력」으로 쓴다. */
+export const DEFAULT_PLACE_LABELS = ['직장', '학교'] as const;
+
+/** 칩 이름 최대 길이(U7 label 1~10자) */
+export const PLACE_LABEL_MAX_LENGTH = 10;
+
+const MODE_LABELS: Record<string, string> = {
+  WALK: '도보',
+  BUS: '버스',
+  SUBWAY: '지하철',
+  EXPRESSBUS: '고속버스',
+  TRAIN: '기차',
+  AIRPLANE: '비행기',
+  FERRY: '배',
+};
+
+/** 도보 구간 막대 색 */
+const WALK_COLOR = '#C5CAD1';
+
+/** 「직장까지 27분 걸려요」 */
+export function getRouteTitle(label: string, totalMinutes: number): string {
+  return `${label}까지 ${totalMinutes}분 걸려요`;
+}
+
+/** 「요금 1,550원」. 요금을 모르면(null) 줄을 숨기도록 null. */
+export function getFareText(fare: number | null): string | null {
+  return fare == null ? null : `요금 ${fare.toLocaleString('ko-KR')}원`;
+}
+
+/** 「환승 2회 · 도보 14분」 */
+export function getRouteSummary(transferCount: number | null, walkMinutes: number | null): string {
+  const parts = [
+    transferCount == null ? null : transferCount === 0 ? '환승 없음' : `환승 ${transferCount}회`,
+    walkMinutes == null ? null : `도보 ${walkMinutes}분`,
+  ];
+  return parts.filter(Boolean).join(' · ');
+}
+
+/** 수단 이름. 모르는 값이면 「이동」 */
+export function getModeLabel(mode: string): string {
+  return MODE_LABELS[mode] ?? '이동';
+}
+
+/**
+ * 노선 배지 글자. 「간선:472」 → 「472」, 「수도권2호선」 → 「2호선」, 「수도권9호선(급행)」 → 「9호선(급행)」.
+ * 노선이 없으면(도보) null.
+ */
+export function getRouteBadge(routeName: string | null): string | null {
+  if (!routeName) {
+    return null;
+  }
+  const afterType = routeName.includes(':')
+    ? routeName.slice(routeName.indexOf(':') + 1)
+    : routeName;
+  return afterType.replace(/^수도권/, '').trim() || routeName;
+}
+
+/** 구간 막대·배지 색. 도보는 회색, 노선 색이 없으면 남색 */
+export function getLegColor(leg: CommuteLeg): string {
+  if (leg.mode === 'WALK') {
+    return WALK_COLOR;
+  }
+  return leg.routeColor && /^[0-9A-Fa-f]{6}$/.test(leg.routeColor)
+    ? `#${leg.routeColor}`
+    : colors.textAccent;
+}
+
+/** 구간 막대 칸의 비율. 0분 구간도 보이게 1분으로 센다 */
+export function getLegWeight(leg: CommuteLeg): number {
+  return Math.max(leg.minutes, 1);
+}

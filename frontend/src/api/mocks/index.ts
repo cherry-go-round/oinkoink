@@ -17,6 +17,14 @@ import {
 } from '@/features/announcementDetail/mocks';
 import type { MyTrackRequest } from '@/features/announcementDetail/types';
 import {
+  createMockPlace,
+  deleteMockPlace,
+  findMockCommute,
+  listMockPlaces,
+  searchMockPlaces,
+} from '@/features/commute/mocks';
+import type { CommuteOrigin, PlaceSaveRequest } from '@/features/commute/types';
+import {
   cancelMockSubmission,
   changeMockApplicationStatus,
   deleteMockHousingApplication,
@@ -325,6 +333,31 @@ const MOCK_ROUTES: MockRoute[] = [
     method: 'GET',
     pattern: '/notices/:noticeId/complexes',
     data: ({ noticeId }: Record<string, string>) => findMockComplexes(noticeId),
+  },
+  // 내 장소 U6~U10·출퇴근 경로 A29(-627, features/commute/mocks.ts). 고정 경로 search를 :placeId보다 먼저 둔다.
+  {
+    method: 'GET',
+    pattern: '/me/places/search',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      searchMockPlaces(getQueryText(query, 'query') ?? ''),
+  },
+  { method: 'GET', pattern: '/me/places', data: () => listMockPlaces() },
+  {
+    method: 'POST',
+    pattern: '/me/places',
+    data: (_params: Record<string, string>, body: unknown) =>
+      createMockPlace(body as PlaceSaveRequest),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/places/:placeId',
+    data: ({ placeId }: Record<string, string>) => deleteMockPlace(placeId),
+  },
+  {
+    method: 'POST',
+    pattern: '/me/commutes',
+    data: (_params: Record<string, string>, body: unknown) =>
+      findMockCommute(body as { placeId: string; origins: CommuteOrigin[] }),
   },
   {
     method: 'GET',
