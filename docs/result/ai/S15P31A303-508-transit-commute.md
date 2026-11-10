@@ -85,6 +85,11 @@
 | `frontend/`에서 `npx jest src/features/auth` | 36 passed |
 | `npx tsc --noEmit`, `npx prettier --check src/features/auth`, `npx expo lint src/features/auth` | 통과 |
 
+- **로컬 확인(11/10)**: 508 브랜치 백엔드를 `bootTestRun`(로컬 테스트 DB)으로, FE를 8081(mock)로 띄워 확인했다.
+  - 시험 계정으로 U7 추가 200, 같은 칩 이름 409, U6 목록 200, 없는 장소 404를 확인했다.
+  - A29 강동리엔파크 11단지 → 강남역(TMAP 1건): `OK` 45분, 환승 2, 도보 14분, 2,050원, 구간 7개(일반 87 → 9호선 급행 → 2호선, 노선 색 포함). 11/09 시험(경로 1개 요청)의 67분보다 빠른 경로를 골랐다(`count` 5 중 최단).
+  - `bootTestRun`은 테스트 설정이라 TMAP 주소가 가짜다. 로컬에서 실제로 부르려면 `OINKOINK_TMAP_APPKEY`와 함께 `OINKOINK_TMAP_TRANSITURI=https://apis.openapi.sk.com/transit/routes`를 넣어야 한다. 서버 설정은 기본값이 실제 주소다.
+  - 약관 화면(`/terms/privacy`)에서 「이용 목적」 줄이 개인정보 동의가 아니라 서비스 이용약관 제5조에 들어가 있던 것을 찾아 고쳤다. 같은 문장이 두 약관에 있어 첫 번째에 들어갔었다. 테스트에 두 약관을 구별하는 확인을 더했다(`jest termContents` 10개 통과).
 - 생략·실행 불가 항목과 이유
   - 지도 앱(카카오맵·네이버지도) 시간 대조는 재현님 확인이 남았다.
   - 개발 서버 확인(Swagger로 장소 저장 → A29 1건)은 머지·배포와 서버 env(`TMAP_APP_KEY`) 입력 뒤에 한다.
