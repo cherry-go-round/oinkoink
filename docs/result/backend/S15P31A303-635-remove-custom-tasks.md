@@ -31,19 +31,20 @@
 | --- | --- |
 | `./gradlew build` (rebase 전, 마이그레이션 이름 `V202611101130`) | 성공(5분 6초). 테스트 1405건 실패 0·오류 0. Checkstyle main·test 0건. ArchUnit `DependencyRulesTest` 5건·`PackagePlacementRulesTest` 11건, `FlywayMigrationTest`, `DbRolePermissionTest` 5건, `OpenApiDocumentationTest` 3건, B17·일정 테스트 통과 |
 | `./gradlew bootTestRun` 후 `/v3/api-docs`를 작업 전(develop 37b676ea)·후로 받아 키 정렬 비교 | 작업 전 마이그레이션 27개, 작업 후 28개 적용 확인. 차이: 경로 3개(`/api/me/custom-tasks`, `/{taskId}`, `/{taskId}/completion`) 삭제, 스키마 5개(`ApiResponseCustomTask`, `ApiResponseListCustomTask`, `CompletionRequest`, `CustomTask`, `TaskRequest`) 삭제, `Task`의 `taskId`·`memo` 삭제, B17 응답 예시의 `tasks`. 그 밖의 경로·스키마·최상위 키는 같다 |
+| `./gradlew build` (origin/develop 0bc4c013 위로 rebase 후, `V202611101230`) | 성공(6분 2초). 테스트 1438건 실패 0·오류 0. Checkstyle main·test 0건. `DependencyRulesTest` 5건·`PackagePlacementRulesTest` 11건, `FlywayMigrationTest`, `DbRolePermissionTest` 5건, `OpenApiDocumentationTest` 3건 통과. rebase 충돌은 `OpenApiDocumentationTest` 경로 수 하나였고 develop 74개에서 3개를 빼 71로 맞췄다 |
 | `git diff --check` | 통과 |
 | 남은 참조 `grep -rn "CustomTask\|custom-tasks\|CUSTOM\|taskId" backend/src/main/java backend/src/test` | 도메인 README의 삭제 안내 한 줄과 삭제를 확인하는 테스트 단언 두 줄뿐 |
 
 - 생략·실행 불가 항목과 이유: CUSTOM 행이 들어 있는 기존 DB에 대한 업그레이드 리허설은 하지 않았다. 새 DB에 전체 마이그레이션을 적용하는 경로(Testcontainers)로만 확인했다.
 - OpenAPI 비교에서 `Event.taskId` 삭제가 보이지 않은 이유: 일정 달력 `PreparationScheduleResponse.events`가 같은 이름의 notice `ScheduleResponse.Event` 스키마를 가리키고 있다(작업 전부터 있던 스키마 이름 충돌). 달력의 실제 JSON에서 `taskId`가 빠지는 것은 코드와 테스트로 확인했고, 충돌 자체는 이 티켓 범위 밖이다.
-- 최신 기준 브랜치 반영 여부: 위 build는 develop 37b676ea 기준이다. 이후 origin/develop이 0bc4c013으로 전진했다(백엔드 변경 포함). 커밋 승인 뒤 rebase하고 다시 build해 결과를 덧붙인다.
+- 최신 기준 브랜치 반영 여부: origin/develop 0bc4c013 위로 rebase했고 그 상태로 build가 성공했다. OpenAPI 비교는 rebase 전(37b676ea 기준)에 했다. rebase로 들어온 develop 변경은 경로 수 테스트로만 확인했다.
 
 ## 5. 남은 것·위험
 
-- 미충족 완료 기준: 없음. 다만 rebase 후 build는 아직이다.
+- 미충족 완료 기준: 없음.
 - 남은 작업·위험:
   - DB 스키마 변경이라 머지 전 DB 담당자 승인이 필요하다. 개발 서버 DB의 CUSTOM 행은 마이그레이션이 지운다(되돌릴 수 없음).
   - FE `frontend/src/features/application/types.ts`·`mocks.ts`에 `source: 'CUSTOM'`·`taskId`·`memo`가 남아 있다. 로직에서는 쓰지 않는다. FE 정리는 별도.
   - 쓰지 않는 컬럼 `title`·`due_date`·`due_time`·`memo`와 뷰 정리는 필요하면 별도 티켓.
   - 일정 달력 OpenAPI 스키마 이름 충돌(`Event`)은 별도 수정이 필요하다.
-- 전달 상태: 커밋·push·MR 전. 머지와 Jira 상태 변경은 하지 않는다.
+- 전달 상태: 커밋 4개(코드·문서·계획/결과·결과 갱신), push·MR 전. 머지 전 DB 담당자 승인이 필요하다. 머지와 Jira 상태 변경은 하지 않는다.
