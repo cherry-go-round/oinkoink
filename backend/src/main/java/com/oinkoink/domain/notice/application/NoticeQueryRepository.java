@@ -55,6 +55,14 @@ public interface NoticeQueryRepository {
 
     List<RecruitUnit> findRecruitUnits(long noticeVersionId, int ruleRevision);
 
+    /**
+     * 차수의 모집단위 이름표({@code recruitment_unit.natural_key}, 「이름|시·군·구」). 재추출·정정 뒤에도 같은 단지를 다시 찾는
+     * 키라 회원의 찜이 단지를 가리킬 때 쓴다(-534, ADR 0021). 추출 모집단위 id는 차수마다 다른 단지를 가리킬 수 있다.
+     *
+     * @return 추출 모집단위 id → 이름표. 같은 차수 안에서 이름표는 겹치지 않는다(추출이 같은 이름표를 합친다)
+     */
+    Map<String, String> findRecruitUnitKeys(long noticeVersionId, int ruleRevision);
+
     List<Allocation> findAllocations(long noticeVersionId, int ruleRevision);
 
     /**
