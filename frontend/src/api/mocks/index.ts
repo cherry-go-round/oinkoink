@@ -487,6 +487,12 @@ const MOCK_ROUTES: MockRoute[] = [
     data: (_params: Record<string, string>, body: unknown) =>
       replaceMockNotificationPreferences(body as NotificationPreferencesRequest),
   },
+  // 푸시 기기 등록(-558). 응답에 data가 없어 빈 값만 돌려준다.
+  {
+    method: 'PUT',
+    pattern: '/me/push-devices/:installationId',
+    data: {},
+  },
   // 근거 A7·A8·A9는 근거 목 데이터(features/evidence/mocks.ts)를 쓴다. 대상마다 근거 모양·실패가 다르다.
   {
     method: 'GET',

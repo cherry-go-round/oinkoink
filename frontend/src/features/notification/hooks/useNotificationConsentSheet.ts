@@ -8,6 +8,7 @@ import { getNotificationPreferences } from '../preferencesApi';
 import { notificationKeys } from '../queryKeys';
 import type { NotificationChoices } from '../types';
 import { useNotificationPreferencesSaver } from './useNotificationPreferences';
+import { registerPushDeviceQuietly } from './usePushRegistration';
 
 /**
  * 신청 기록을 처음 등록한 뒤 돌아온 화면에서 알림 동의 시트(Figma 01)를 한 번 띄운다.
@@ -64,7 +65,7 @@ export function useNotificationConsentSheet(onSaveError: () => void) {
   /** 「알림 받기」에서 권한까지 허용했을 때. 고른 값을 저장한다. */
   function acceptChoices(choices: NotificationChoices) {
     saver.mutate(choices, { onError: onSaveError });
-    // TODO(S15P31A303-558): 허용했으면 기기 토큰을 등록한다.
+    registerPushDeviceQuietly();
   }
 
   return { isOpen, close: () => setIsOpen(false), acceptChoices };

@@ -15,6 +15,9 @@ import {
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { KAKAO_CALLBACK_PATH } from '@/features/auth/kakaoAuthorization';
+import { useNotificationOpen } from '@/features/notification/hooks/useNotificationOpen';
+import { usePushRegistration } from '@/features/notification/hooks/usePushRegistration';
+import { showNotificationsInForeground } from '@/features/notification/pushNotificationEvents';
 import { useAppStateFocus } from '@/hooks/useAppStateFocus';
 import { fontFamilies } from '@/theme/typography';
 
@@ -22,6 +25,8 @@ import { fontFamilies } from '@/theme/typography';
 // 이음매가 보이지 않는다. 폰트와 저장된 로그인 정보를 다 불러올 때까지는 앱 안 스플래시가 화면을 덮어
 // 시스템 글꼴·엉뚱한 첫 화면이 한 번 그려지는 것을 막는다.
 SplashScreen.preventAutoHideAsync();
+// 앱을 쓰는 중에 온 알림도 화면 위 배너로 보인다(-558).
+showNotificationsInForeground();
 
 export default function RootLayout() {
   useAppStateFocus();
@@ -80,6 +85,10 @@ function RootNavigator() {
       router.push(path as Href);
     }
   }, [isReady, isSignedIn, isOnboardingPending, pathname]);
+
+  // 푸시 기기 등록과, 누른 알림의 화면 열기(-558). 알림도 로그인·온보딩을 마친 뒤 연다.
+  usePushRegistration(isSignedIn);
+  useNotificationOpen(isReady && isSignedIn && !isOnboardingPending);
 
   return (
     <>
