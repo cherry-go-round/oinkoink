@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from datetime import date
 from typing import Any
 
 from oinkoink_ai.judgment.classify import JUDGE, RuleClass, RuleClassification, classify_rule
@@ -262,7 +263,10 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
     직접 확인(결격) 규칙은 계산하지 않고 종합에서 뺀 확인 필요(사유 DIRECT_CHECK)로, 절차·기업
     규칙은 판정 대상이 아니라 해당 없음으로 둔다(경로 평가에서 뺀다, D4). 확인 필요 분류(검토 후보·
     카탈로그 밖 칸·섞인 규칙)는 판정 불가로 계산한다.
+
+    사람 값은 규칙의 기준일로 고른다(-624, `read_rule_fact_date`).
     """
+    ctx = ctx.with_fact_date(read_rule_fact_date(rule, ctx))
     classification = classify_rule(rule, list_field_refs(rule.condition))
     if classification.kind == RuleClass.DIRECT_CHECK:
         return RuleEvaluation(
@@ -344,6 +348,18 @@ def _evaluate_condition(rule: Rule, ctx: JudgmentContext) -> Outcome:
     if rule.method == JudgmentMethod.SELF_CHECK or rule.condition is None:
         return UNSUPPORTED
     return evaluate_expr(rule.condition, ctx)
+
+
+def read_rule_fact_date(rule: Rule, ctx: JudgmentContext) -> date:
+    """규칙이 사람 값을 고를 날(-624). 신청일 기준은 판정일, 고정 날짜는 그 날이다. 공고일 기준과
+    기준일을 읽지 못한 규칙은 공고일이다. 공고일이 확인 필요(추정)여도 그 날로 고른다(규칙은
+    `BASE_DATE_UNKNOWN`으로 덮이지만 사용자 쪽 사유는 함께 보인다)."""
+    match rule.base_date:
+        case ContextOperand():
+            return ctx.judge_date
+        case ConstOperand(const=value) if (day := to_date(value)) is not None:
+            return day
+    return ctx.notice_version.notice_date
 
 
 def _check_base_date(rule: Rule, ctx: JudgmentContext) -> tuple[ReasonCode | None, bool]:
