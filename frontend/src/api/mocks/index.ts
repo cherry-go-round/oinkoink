@@ -48,6 +48,7 @@ import {
 import {
   DEFAULT_MOCK_SCENARIO,
   findMockHomeSchedules,
+  findMockPreparationSchedules,
   mockNoticeCounts,
   mockScenarios as mockHomeScenarios,
 } from '@/features/home/mocks';
@@ -295,6 +296,13 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/home/schedules',
     data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
       findMockHomeSchedules(query),
+  },
+  // 일정 탭 -254. 내 신청 공고 일정만 홈 A21 mock과 같은 일정으로 준다.
+  {
+    method: 'GET',
+    pattern: '/me/preparation/schedules',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockPreparationSchedules(query),
   },
   {
     method: 'GET',

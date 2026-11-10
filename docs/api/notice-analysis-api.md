@@ -3290,6 +3290,7 @@ GET /me/home/schedules?from={YYYY-MM-DD}&to={YYYY-MM-DD}
 | `from` | date | 시작일(포함) |
 | `to` | date | 종료일(포함). 양 끝 포함 최대 31일. 역전·초과는 400(`INVALID_NOTICE_FILTER`) |
 | `region` | string, 여러 개 | 5자리 법정동 기준 코드. 같은 키 반복(OR), 생략하면 전국. 이름·ALL·빈 값·미등록 코드는 400 |
+| `includeOverlapping` | boolean | 기본 `false`. `true`면 기간이 `from`~`to`와 겹칠 때 시작·끝 점을 범위 밖이어도 원문 날짜로 낸다(-324). 일정 탭 한 달 달력이 범위를 통째로 걸친 기간(상시 접수 등)을 그리려고 쓴다. 홈은 쓰지 않는다 |
 
 ### Response
 
@@ -3330,7 +3331,7 @@ GET /me/home/schedules?from={YYYY-MM-DD}&to={YYYY-MM-DD}
 | `asOf` | `BE` | 기준 시각(KST). A11과 같다. FE는 기기 시계 대신 이 날짜를 「오늘」로 쓴다(오늘 표시·처음 부를 주) |
 | `from` · `to` | `BE` | 요청한 기간 그대로 |
 | `events[]` | `DB/BE` | 날짜순 |
-| `eventId` | `BE` | 원본 공고·일정·끝점으로 구분한 목록 key. FE는 해석하지 않는다 |
+| `eventId` | `BE` | `{noticeId}:{일정 항목 id}:{START·END·DAY}`. 목록 key. 마지막 `:` 앞부분이 같은 두 점이 한 기간이다(-324, 일정 탭이 기간을 묶을 때 쓴다) |
 | `date` · `time` | `DB` | 날짜와 원문 시각(없으면 `null`) |
 | `event` | `DB` | A16과 같은 `notice_schedule.event` 코드. `APPLY` 외(`DOC_SUBMIT` 등)는 예시(A16 추가 확인) |
 | `point` | `BE` | 기간 일정을 나눈 점. `START`(시작일) · `END`(종료일) · `null`(하루짜리). 접수기간은 「접수 시작」·「접수 마감」 두 점이 된다 |
@@ -3343,6 +3344,7 @@ GET /me/home/schedules?from={YYYY-MM-DD}&to={YYYY-MM-DD}
 - `region`에 맞는 접수 예정·접수 중 공고의 접수 시작·마감
 - 진행 중 신청 기록이 걸린 공고의 모든 확정 일정(서류 제출·발표·계약 등). `region`과 상관없이 넣는다
 - 날짜 상태가 `FIXED`인 일정만. 추후 공지(`TBD`)·개별 안내(`INDIVIDUAL_NOTICE`)는 달력에 찍지 않는다(-254와 같은 규칙)
+- 기본은 `from`~`to` 안의 점만 낸다. `includeOverlapping=true`면 겹치는 기간의 시작·끝 점은 범위 밖 날짜여도 함께 낸다. 하루짜리 일정은 어느 쪽이든 범위 안일 때만 낸다
 - 정정공고가 나오면 현재 공고 버전의 일정만
 
 라벨(「접수 시작」·「접수 마감」·「서류 제출 마감」)은 FE가 `event`·`point`로 만든다.
@@ -6854,11 +6856,14 @@ S15P31A303-352(11/02)에서 정한 BE 결정이다. 근거는 [계획서](../pla
 인증 필수. month/date는 정확히 하나를 지정한다. 형식·존재하지 않는 날짜·동시 지정·누락은 400 `VALIDATION_FAILED`다.
 월 조회는 첫날부터 마지막 날까지, 날짜 조회는 해당 날짜만 양 끝 포함한다.
 
-성공 응답의 `data`는 `{from,to,events}`다. 빈 결과는 `events:[]`다.
-일정은 `{eventId,date,time,source,title,noticeId,taskId,point,completed}`이며 선택 값은 null이다.
-예: `{"eventId":"CUSTOM:1","date":"2026-11-05","time":null,"source":"CUSTOM","title":"서류 확인","noticeId":null,"taskId":"1","point":null,"completed":false}`.
+성공 응답의 `data`는 `{asOf,from,to,events}`다. `asOf`는 서버 기준 시각(KST)이며 FE는 이 날짜를 오늘로 쓴다(-324). 빈 결과는 `events:[]`다.
+일정은 `{eventId,date,time,source,event,title,noticeId,noticeTitle,applicationId,taskId,point,completed}`이며 선택 값은 null이다.
+`event`(A16과 같은 일정 코드)·`noticeTitle`(「[정정공고]」를 뗀 신청 기록의 공고 제목)·`applicationId`(일정을 낸 진행 중 신청 기록 id)는 NOTICE에만 있고 CUSTOM은 null이다(-324).
+NOTICE의 `eventId`는 `NOTICE:{noticeId}:{일정 항목 id}:{START·END·DAY}`이며 마지막 `:` 앞부분이 같은 두 점이 한 기간이다.
+예: `{"eventId":"NOTICE:N-1:SI-1:START","date":"2026-02-24","time":"10:00","source":"NOTICE","event":"APPLY","title":"신청기간","noticeId":"N-1","noticeTitle":"청년 전세임대","applicationId":"12","taskId":null,"point":"START","completed":false}`.
 
 - NOTICE: 본인의 진행 중(`is_completed=false`) 신청 공고의 현재 버전·공개 규칙 차수만 읽는다. CANCELLED 공고와 미확정(TBD/INDIVIDUAL_NOTICE) 일정은 제외한다. 신청 구분별 일정은 본인의 구분과 일치할 때만 포함한다. 같은 공고·일정·지점은 한 번 표시한다.
 - 기간은 시작 START·종료 END만 표시한다. 같은 날짜·시각이면 단일 일정(point=null)이다. 중간 날짜에 임의 일정을 만들지 않고 원문에 없는 시각은 null로 둔다. title은 일정 원문 라벨이다.
+- 기간이 조회 범위와 겹치면 START·END를 범위 밖 날짜여도 둘 다 낸다(-324). 예: 2/24~12/31 신청기간은 `month=2026-11`에도 2/24 START·12/31 END로 온다. 범위와 겹치지 않는 기간과 범위 밖 단일 일정은 내지 않는다.
 - CUSTOM: 본인 소유이며 기한이 범위 안인 모든 할 일을 표시한다. 완료·미완료, 신청 미연결·종료 신청 연결도 유지한다. 공고 정정 시 수정하거나 삭제하지 않는다. 기한 없는 항목은 제외한다.
 - 날짜 → 시각(null은 뒤) → eventId 순서다. NOTICE의 completed=false는 달력 표시값이며 공고 일정 완료 처리 기능은 제공하지 않는다.

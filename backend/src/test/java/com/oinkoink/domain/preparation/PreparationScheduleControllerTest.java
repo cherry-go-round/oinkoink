@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +27,8 @@ import com.oinkoink.domain.preparation.presentation.PreparationScheduleControlle
 @WebMvcTest(PreparationScheduleController.class)
 @AutoConfigureMockMvc(addFilters = false)
 class PreparationScheduleControllerTest {
+    private static final OffsetDateTime ASOF = OffsetDateTime.parse("2026-11-05T10:00:00+09:00");
+
     @Autowired
     private MockMvc mvc;
 
@@ -49,13 +52,14 @@ class PreparationScheduleControllerTest {
             var selected = java.time.YearMonth.parse(month);
             var from = selected.atDay(1);
             var to = selected.atEndOfMonth();
-            when(service.findSchedules(7, from, to)).thenReturn(new PreparationScheduleResponse(from, to, List.of()));
+            when(service.findSchedules(7, from, to))
+                .thenReturn(new PreparationScheduleResponse(ASOF, from, to, List.of()));
             mvc.perform(get("/api/me/preparation/schedules").param("month", month))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.to").value(to.toString()))
                 .andExpect(jsonPath("$.data.events").isEmpty());
         }
         LocalDate day = LocalDate.of(2026, 11, 5);
-        when(service.findSchedules(7, day, day)).thenReturn(new PreparationScheduleResponse(day, day, List.of()));
+        when(service.findSchedules(7, day, day)).thenReturn(new PreparationScheduleResponse(ASOF, day, day, List.of()));
         mvc.perform(get("/api/me/preparation/schedules").param("date", day.toString()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.from").value(day.toString()));
     }

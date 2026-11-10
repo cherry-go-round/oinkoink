@@ -66,6 +66,23 @@ class NoticeScheduleServiceTest {
     }
 
     @Test
+    void overlappingOptionKeepsRealEndpointsOfSpanningPeriods() {
+        var item = new ScheduleItem("s1", "APPLY", null, null, "FIXED", DAY.minusDays(40), LocalTime.of(10, 0),
+            DAY.plusDays(40), null, "신청기간");
+        assertThat(NoticeScheduleService.toEvents("n", "공고", false, item, DAY, DAY.plusDays(3))).isEmpty();
+        var events = NoticeScheduleService.toEvents("n", "공고", false, item, DAY, DAY.plusDays(3), true);
+        assertThat(events).extracting(NoticeScheduleResponse.Event::point).containsExactly("START", "END");
+        assertThat(events).extracting(NoticeScheduleResponse.Event::date)
+            .containsExactly(DAY.minusDays(40), DAY.plusDays(40));
+        assertThat(events.getFirst().time()).isEqualTo("10:00");
+        assertThat(NoticeScheduleService.toEvents("n", "공고", false, item, DAY.plusDays(41), DAY.plusDays(45),
+            true)).isEmpty();
+        var single = new ScheduleItem("s2", "ANNOUNCE", null, null, "FIXED", DAY.minusDays(1), null, null, null,
+            "발표");
+        assertThat(NoticeScheduleService.toEvents("n", "공고", false, single, DAY, DAY, true)).isEmpty();
+    }
+
+    @Test
     void singleDayAndUncertainDatesKeepTheirMeaning() {
         var fixed = new ScheduleItem("s1", "ANNOUNCE", null, null, "FIXED", DAY, null, null, null, "발표");
         assertThat(NoticeScheduleService.toEvents("n", "공고", true, fixed, DAY, DAY)).singleElement()

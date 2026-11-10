@@ -94,6 +94,62 @@ describe('toScheduleItems', () => {
     ]);
   });
 
+  it('같은 공고에 같은 코드의 일정이 둘이어도 일정 항목별로 묶는다', () => {
+    const items = toScheduleItems(
+      [
+        createEvent({ eventId: 'n:si-1:START', date: '2026-11-02', point: 'START' }),
+        createEvent({ eventId: 'n:si-2:START', date: '2026-11-03', point: 'START' }),
+        createEvent({ eventId: 'n:si-1:END', date: '2026-11-04', point: 'END' }),
+        createEvent({ eventId: 'n:si-2:END', date: '2026-11-20', point: 'END' }),
+      ],
+      MONTH,
+    );
+    expect(items.map((item) => [item.start, item.end])).toEqual([
+      ['2026-11-02', '2026-11-04'],
+      ['2026-11-03', '2026-11-20'],
+    ]);
+  });
+
+  it('시작·끝이 모두 달 밖인 기간은 그달 전체로 잇고, 달과 겹치지 않으면 그리지 않는다', () => {
+    const items = toScheduleItems(
+      [
+        ...createPeriod('span', 'APPLY', '2026-02-24', '2026-12-31', false),
+        ...createPeriod('before', 'APPLY', '2026-10-01', '2026-10-20', false),
+        createEvent({ eventId: 'past:DAY', date: '2026-10-30' }),
+      ],
+      MONTH,
+    );
+    expect(items).toEqual([
+      expect.objectContaining({
+        noticeId: 'span',
+        start: '2026-11-01',
+        end: '2026-11-30',
+        startTime: null,
+        hasStart: false,
+        hasEnd: false,
+      }),
+    ]);
+    expect(getScheduleDateText(items[0], '2026-11-10')).toBe('02.24 (화) ~ 12.31 (목)');
+  });
+
+  it('범위 밖 시작점은 시각을 보이지 않고, 달 안의 끝점은 그대로 잇는다', () => {
+    const [item] = toScheduleItems(
+      [
+        createEvent({ eventId: 'p:START', date: '2026-10-25', point: 'START', time: '10:00' }),
+        createEvent({ eventId: 'p:END', date: '2026-11-05', point: 'END', time: '17:00' }),
+      ],
+      MONTH,
+    );
+    expect(item).toMatchObject({
+      start: '2026-11-01',
+      end: '2026-11-05',
+      startTime: null,
+      endTime: '17:00',
+      hasStart: false,
+      hasEnd: true,
+    });
+  });
+
   it('모르는 일정 코드는 원문 표기를 이름으로 쓴다', () => {
     const [item] = toScheduleItems([createEvent({ event: 'X', sourceLabel: '현장 접수' })], MONTH);
     expect(item.eventName).toBe('현장 접수');

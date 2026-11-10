@@ -1,4 +1,4 @@
-// A21 점 일정을 달력 기간으로 묶고, 주마다 막대 조각과 줄을 정한다(S15P31A303-216).
+// 점 일정(-254·A21)을 달력 기간으로 묶고, 주마다 막대 조각과 줄을 정한다(S15P31A303-216).
 
 import { getScheduleEventCodeName } from '@/features/announcementDetail/labels';
 import type { HomeScheduleResponse } from '@/features/home/types';
@@ -11,9 +11,12 @@ import {
   type DateKey,
 } from '@/utils/date';
 
-import type { ScheduleItem, WeekSegment } from './types';
+import type { ScheduleItem, SchedulePointValue, WeekSegment } from './types';
 
-type ScheduleEventResponse = HomeScheduleResponse['events'][number];
+/** 달력에 넣는 점 일정. A21 모양에, -254가 주는 신청 기록 id를 더했다(A21 일정은 없음). */
+export type ScheduleEventResponse = HomeScheduleResponse['events'][number] & {
+  applicationId?: string | null;
+};
 
 // 같은 날의 시작점이 끝점보다 먼저 와야 하루 안에 끝나는 기간도 한 쌍으로 묶인다.
 const POINT_ORDER = { START: 0, SINGLE: 1, END: 2 } as const;
@@ -33,10 +36,16 @@ function getCalendarEventName(event: ScheduleEventResponse): string {
   );
 }
 
+/** 같은 기간의 두 점이 공유하는 키. eventId의 마지막 `:` 앞부분이다(`…:{일정 항목}:START|END`). */
+function getPeriodKey(eventId: string): string {
+  const index = eventId.lastIndexOf(':');
+  return index === -1 ? eventId : eventId.slice(0, index);
+}
+
 /**
- * A21 점 일정 → 달력 일정. 같은 공고·같은 `event`의 시작·끝을 한 기간으로 묶는다.
- * 끝점 하나만 받았으면(다른 달에 있음) 비는 쪽을 그달 첫날·마지막 날로 둔다.
- * 시작·끝이 둘 다 그달 밖인 기간은 A21이 주지 않아 그릴 수 없다(-324에서 BE와 정한다).
+ * 점 일정 → 달력 일정. 같은 일정 항목의 시작·끝을 한 기간으로 묶는다.
+ * 점이 보는 달 밖이면(-254·A21 `includeOverlapping`은 겹치는 기간의 범위 밖 점도 준다) 그쪽을
+ * 달의 첫날·마지막 날로 자르고 `has…`를 false로 둔다. 끝점 하나만 받았을 때도 같다.
  */
 export function toScheduleItems(
   events: ScheduleEventResponse[],
@@ -54,60 +63,75 @@ export function toScheduleItems(
       kind: event.isMyApplication ? ('mine' as const) : ('interest' as const),
       noticeId: event.noticeId,
       noticeTitle: event.noticeTitle,
+      applicationId: event.applicationId ?? null,
       event: event.event,
       eventName: getCalendarEventName(event),
     };
-    const periodKey = `${event.noticeId}:${event.event}`;
+    const periodKey = getPeriodKey(event.eventId);
+    const isStartInMonth = event.date >= monthStart;
+    const isEndInMonth = event.date <= monthEnd;
 
     if (event.point === null) {
-      items.push({
-        ...base,
-        id: event.eventId,
-        start: event.date,
-        end: event.date,
-        startTime: event.time,
-        endTime: event.time,
-        hasStart: true,
-        hasEnd: true,
-        isSingleDay: true,
-      });
+      if (isStartInMonth && isEndInMonth) {
+        items.push({
+          ...base,
+          id: event.eventId,
+          start: event.date,
+          end: event.date,
+          startTime: event.time,
+          endTime: event.time,
+          hasStart: true,
+          hasEnd: true,
+          isSingleDay: true,
+          periodStart: { date: event.date, time: event.time },
+          periodEnd: { date: event.date, time: event.time },
+        });
+      }
     } else if (event.point === 'START') {
       const item: ScheduleItem = {
         ...base,
         id: event.eventId,
-        start: event.date,
+        start: isStartInMonth ? event.date : monthStart,
         end: monthEnd,
-        startTime: event.time,
+        startTime: isStartInMonth ? event.time : null,
         endTime: null,
-        hasStart: true,
+        hasStart: isStartInMonth,
         hasEnd: false,
         isSingleDay: false,
+        periodStart: { date: event.date, time: event.time },
+        periodEnd: null,
       };
       items.push(item);
       openPeriods.set(periodKey, item);
     } else {
       const open = openPeriods.get(periodKey);
-      if (open) {
-        open.end = event.date;
-        open.endTime = event.time;
-        open.hasEnd = true;
-        openPeriods.delete(periodKey);
-      } else {
-        items.push({
-          ...base,
-          id: event.eventId,
-          start: monthStart,
-          end: event.date,
-          startTime: null,
-          endTime: event.time,
-          hasStart: false,
-          hasEnd: true,
-          isSingleDay: false,
-        });
+      openPeriods.delete(periodKey);
+      const item: ScheduleItem = open ?? {
+        ...base,
+        id: event.eventId,
+        start: monthStart,
+        end: monthEnd,
+        startTime: null,
+        endTime: null,
+        hasStart: false,
+        hasEnd: false,
+        isSingleDay: false,
+        periodStart: null,
+        periodEnd: null,
+      };
+      item.periodEnd = { date: event.date, time: event.time };
+      if (isEndInMonth) {
+        item.end = event.date;
+        item.endTime = event.time;
+        item.hasEnd = true;
+      }
+      if (!open) {
+        items.push(item);
       }
     }
   }
-  return sortScheduleItems(items);
+  // 두 점이 모두 같은 쪽 달 밖이면(보는 달과 겹치지 않는 기간) 그리지 않는다.
+  return sortScheduleItems(items.filter((item) => item.start <= item.end));
 }
 
 /** 내 신청 일정 먼저, 그 안에서는 일찍 시작하는 순, 같으면 긴 기간 먼저. */
@@ -188,7 +212,7 @@ export function getScheduleTitle(item: ScheduleItem): string {
     : `${item.noticeTitle} ${item.eventName}`;
 }
 
-function formatPoint(date: DateKey, time: string | null): string {
+function formatPoint({ date, time }: SchedulePointValue): string {
   const label = formatMonthDotDayWeekday(date);
   return time ? `${label} ${time}` : label;
 }
@@ -208,15 +232,15 @@ function getTodayNote(item: ScheduleItem, today: DateKey): string | null {
 
 /**
  * 날짜 목록의 기간 줄. 예: '11.12 (목) 09:00 ~ 11.16 (월) · 오늘 시작'.
- * 다른 달에 있어 받지 못한 끝은 비운다: '~ 11.16 (월)', '11.25 (수) ~'.
+ * 달 밖의 끝점도 받았으면 실제 날짜를 보인다: '10.01 (목) 10:00 ~ 12.31 (목)'. 받지 못한 끝은 비운다.
  */
 export function getScheduleDateText(item: ScheduleItem, today: DateKey): string {
   const range = item.isSingleDay
-    ? formatPoint(item.start, item.startTime)
+    ? formatPoint({ date: item.start, time: item.startTime })
     : [
-        item.hasStart ? formatPoint(item.start, item.startTime) : '',
+        item.periodStart ? formatPoint(item.periodStart) : '',
         '~',
-        item.hasEnd ? formatPoint(item.end, item.endTime) : '',
+        item.periodEnd ? formatPoint(item.periodEnd) : '',
       ]
         .filter(Boolean)
         .join(' ');
