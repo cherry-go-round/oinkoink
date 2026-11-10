@@ -12,11 +12,12 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.WaitlistValidity;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
  * A14 {@code noticeFileId}(-552): 원래 PDF 공고문이 먼저이고, 없으면 보기용 PDF가 있는 HWP·HWPX 공고문이다.
- * 샘플 SH 행복주택 버전의 공고문 행을 테스트 안에서 바꿔 본다.
+ * 예비자 유지기간 영구(-497)는 {@code noLimit}으로 읽는다. 샘플 SH 행복주택 버전의 행을 테스트 안에서 바꿔 본다.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -85,6 +86,33 @@ class JdbcNoticeQueryRepositoryTest {
         changeNoticeFormat("HWP", "{}");
 
         assertThat(noticeQuery.findNoticeFileId(versionId)).isEmpty();
+    }
+
+    @Test
+    void waitlistWithoutPeriodIsReadAsNoLimit() {
+        // -497 SH 행복 「예비입주자 유효기간은 영구」 → {"no_limit": true}
+        int revision = jdbcClient.sql("""
+                select rule_revision from housing.notice_version where notice_version_id = :versionId
+                """)
+            .param("versionId", versionId)
+            .query(Integer.class)
+            .single();
+        // 차수 행은 추가만 된다(DB 트리거). 다음 차수를 하나 더해 본다
+        jdbcClient.sql("""
+                insert into housing.notice_revision (notice_version_id, rule_revision, processing_status,
+                    extracted_at, supporting_objects_json)
+                select notice_version_id, rule_revision + 1, processing_status, extracted_at,
+                    jsonb_set(supporting_objects_json, '{selection_method,0,waitlist_validity}',
+                        '{"no_limit": true}'::jsonb)
+                from housing.notice_revision
+                where notice_version_id = :versionId and rule_revision = :revision
+                """)
+            .param("versionId", versionId)
+            .param("revision", revision)
+            .update();
+
+        assertThat(noticeQuery.findSelectionMethods(versionId, revision + 1).getFirst().waitlistValidity())
+            .isEqualTo(new WaitlistValidity(null, null, null, true));
     }
 
     private void changeNoticeFormat(String format, String payload) {

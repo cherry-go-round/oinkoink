@@ -74,7 +74,8 @@ public class NoticeSelectionService {
             method.tieBreaker(),
             method.priorityRatio(),
             shortfall != null && trackIds.contains(shortfall) ? shortfall : null,
-            validity == null ? null : new WaitlistValidity(validity.value(), validity.unit(), validity.startEvent()),
+            validity == null ? null
+                : new WaitlistValidity(validity.value(), validity.unit(), validity.startEvent(), validity.noLimit()),
             method.evidenceClauseIds().size());
     }
 

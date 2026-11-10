@@ -38,7 +38,7 @@ class NoticeSelectionRulesTest {
             new NoticeTrack("AT-general", "YOUTH", "GENERAL", "HOUSE", null)));
         when(noticeQuery.findSelectionMethods(VERSION_ID, 0)).thenReturn(List.of(
             new SelectionMethod("AT-priority", List.of("PRIORITY", "INTERVIEW", "LOTTERY"), null, 30.0,
-                "AT-general", new WaitlistValidity(6, "MONTHS", "WINNER_ANNOUNCE"), List.of("C-1", "C-2")),
+                "AT-general", new WaitlistValidity(6, "MONTHS", "WINNER_ANNOUNCE", false), List.of("C-1", "C-2")),
             new SelectionMethod("AT-general", List.of("LOTTERY"), null, null, "AT-other-version", null,
                 List.of("C-3"))));
         when(noticeQuery.findRankRules(VERSION_ID, 0)).thenReturn(List.of(
@@ -58,10 +58,25 @@ class NoticeSelectionRulesTest {
         assertThat(priority.priorityRatio()).isEqualTo(30.0);
         assertThat(priority.shortfallTransferTrackId()).isEqualTo("AT-general");
         assertThat(priority.waitlistValidity())
-            .isEqualTo(new SelectionMethodsResponse.WaitlistValidity(6, "MONTHS", "WINNER_ANNOUNCE"));
+            .isEqualTo(new SelectionMethodsResponse.WaitlistValidity(6, "MONTHS", "WINNER_ANNOUNCE", false));
         // 같은 공고 버전의 신청 구분이 아니면 잇지 않는다
         assertThat(general.shortfallTransferTrackId()).isNull();
         assertThat(general.rankLevels()).isEmpty();
+    }
+
+    @Test
+    void waitlistWithoutPeriodKeepsNoLimit() {
+        when(noticeQuery.findCurrentVersion("N-3")).thenReturn(Optional.of(new NoticeVersion(3L, "N-3",
+            "https://example.test", 30L, "NV-3", 1, null, 0, "COMPLETE", "ACTIVE", "COMPLETE", "COMPLEX")));
+        when(trackQuery.findTracks(30L, 0)).thenReturn(List.of(
+            new NoticeTrack("AT-youth", "YOUTH", "GENERAL", "COMPLEX", null)));
+        when(noticeQuery.findSelectionMethods(30L, 0)).thenReturn(List.of(
+            new SelectionMethod("AT-youth", List.of("RANK"), null, null, null,
+                new WaitlistValidity(null, null, null, true), List.of("C-1"))));
+        when(noticeQuery.findRankRules(30L, 0)).thenReturn(List.of());
+
+        assertThat(service.getSelectionMethods("N-3").tracks().getFirst().waitlistValidity())
+            .isEqualTo(new SelectionMethodsResponse.WaitlistValidity(null, null, null, true));
     }
 
     @Test

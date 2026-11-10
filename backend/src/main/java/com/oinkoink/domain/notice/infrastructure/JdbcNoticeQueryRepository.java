@@ -545,12 +545,15 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     }
 
     private static @Nullable WaitlistValidity waitlistValidity(JsonNode node) {
+        if (node.path("no_limit").asBoolean(false)) {
+            return new WaitlistValidity(null, null, null, true);
+        }
         Integer value = integer(node, "value");
         String unit = text(node, "unit");
         String startEvent = text(node, "start_event");
         return value == null || unit == null || startEvent == null
             ? null
-            : new WaitlistValidity(value, unit, startEvent);
+            : new WaitlistValidity(value, unit, startEvent, false);
     }
 
     private static @Nullable DepositBreakdown depositBreakdown(JsonNode node) {
