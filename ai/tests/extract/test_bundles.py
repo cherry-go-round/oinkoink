@@ -303,6 +303,55 @@ def test_section_name_ref_without_subject_line_stays_unresolved(make_clause, mak
     assert [r.kind for r in bundle.unresolved_refs] == ["절 이름"]
 
 
+def test_section_name_ref_to_whole_chapter_uses_subject(make_clause, make_document) -> None:
+    """550 SH 2차 행복: 절 이름이 장 「O4 신청자격 및 입주자 선정 방법」 전체(3만 자)를 찾으면
+    붙이지 않고 참조 주제로 찾는다."""
+    ref = (
+        "※ 출생자녀 소득 및 자산 요건 가산 적용은 공고문(4.신청자격 및 입주자 선정 방법)을"
+        " 참고하시기 바랍니다."
+    )
+    chapter = ["O4 신청자격 및 입주자 선정 방법"]
+    clauses = [
+        *_surcharge_notice(make_clause, ref),
+        make_clause("C-aaaaaaaa-0020", chapter[0], chapter),
+        make_clause("C-aaaaaaaa-0021", "공통 신청자격 본문 " * 1000, chapter),
+    ]
+    bundle = next(
+        b for b in build_bundles(make_document(clauses)) if "C-aaaaaaaa-0010" in b.clause_ids
+    )
+
+    attached = {a.clause_id for a in bundle.attachments}
+    assert "C-aaaaaaaa-0021" not in attached
+    assert {f"C-aaaaaaaa-000{n}" for n in range(1, 5)} <= attached
+
+
+def test_selection_bundle_takes_waitlist_section_from_guide(make_clause, make_document) -> None:
+    """550 SH 2차 행복: 「◯ 예비입주자」 절은 안내 묶음이어도 선정방식에 넣는다(C-0399)."""
+    path = ["O9 동호추첨 및 당첨자·예비(입주)자발표", "◯ 예비입주자"]
+    other = ["O9 동호추첨 및 당첨자·예비(입주)자발표", "◯ 당첨자 발표"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 입주자 선정기준", ["■ 입주자 선정기준"]),
+        make_clause(
+            "C-aaaaaaaa-0002",
+            "동일 순위 경쟁 시 추첨으로 선정합니다. " + "가" * 300,
+            ["■ 입주자 선정기준"],
+        ),
+        make_clause("C-aaaaaaaa-0003", "◯ 예비입주자", path),
+        make_clause(
+            "C-aaaaaaaa-0004",
+            "- 공가 발생 시 예비자 순번대로 공급하며, 순번의 유효기간은 영구입니다. " + "나" * 300,
+            path,
+        ),
+        make_clause("C-aaaaaaaa-0005", "◯ 당첨자 발표", other),
+        make_clause("C-aaaaaaaa-0006", "- 당첨자는 홈페이지에 발표합니다. " + "다" * 300, other),
+    ]
+    bundles = build_bundles(make_document(clauses))
+    selection = next(b for b in bundles if b.bundle_id == SELECTION_BUNDLE_ID)
+
+    assert "C-aaaaaaaa-0004" in selection.clause_ids
+    assert "C-aaaaaaaa-0006" not in selection.clause_ids
+
+
 def test_procedural_sentence_does_not_lift_guide_bundle(make_clause, make_document) -> None:
     """서류 제출·통보 절차 문장은 금지 문형이 있어도 조건으로 올리지 않는다(229 제주 B18·B19)."""
     path = ["• 상세"]

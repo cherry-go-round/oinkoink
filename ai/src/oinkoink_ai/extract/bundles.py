@@ -139,6 +139,9 @@ _APPENDIX_START = re.compile(r"^[\s|\[(<〈【]*(?:별표|붙임)\s*\d")
 _TOC_LINE = re.compile(r"[.·…]{3,}\s*\d+\s*$")
 # 붙임은 빈 서식이라(최대 6천 자) 찾으면 해소한 것으로만 두고 붙이지 않는다(512)
 _NOT_ATTACHED = "찾았으나 서식 붙임이라 붙이지 않음"
+# 절 이름 참조가 장 전체를 가리키면 붙이지 않고 참조 주제로 찾는다(550 SH 2차 행복
+# 「4.신청자격및입주자선정방법」: 장 O4가 3만 자). 지금 공고들의 절 이름 참조는 5천 자 이하다
+_SECTION_REF_MAX_CHARS = 8000
 # 위 꼴이라도 뒤에 이 말이 오면 다른 별표·붙임을 가리키는 문장이다: "별표 3의 기준을 따릅니다"
 _APPENDIX_REF_AFTER = re.compile(r"^[\s\])>〉】]*(?:의|에|을|를|와|과|및|참고|참조)")
 # 데이터 묶음 중 뽑는 절(230): 일정·임대조건·공급. 서류 절은 S15P31A303-286이 뽑는다.
@@ -234,6 +237,9 @@ _TRANSFER = re.compile(r"(?:탈락|낙첨|미달).{0,40}(?:일반\s*공급|전�
 # 절 제목(마지막 단계)이 이 꼴이면 그 절 조항을 모두 넣는다
 # (순위표 행은 "1순위"뿐이라 문형으로 못 찾는다)
 _SELECTION_TITLE = re.compile(r"순위|선정\s*(?:기준|방법|방식)|입주자\s*선정|경합|추첨")
+# 안내 묶음이어도 이 제목 절은 선정방식에 넣는다. 「◯ 예비입주자」의 순번 유효기간
+# (550 SH 2차 행복 C-0399)
+_WAITLIST_TITLE = re.compile(r"^\W*예비\s*입주자\s*$")
 _COLLECTED_BASES = (
     SELECTION_BUNDLE_ID,
     SCHEDULE_BUNDLE_PREFIX,
@@ -411,7 +417,8 @@ def build_bundles(
 
 
 def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | None:
-    """조건 묶음의 선정 문형·제목 조항과 안내 묶음의 전환 문형 조항을 모은 선정방식 묶음(230, 304).
+    """조건 묶음의 선정 문형·제목 조항과 안내 묶음의 전환 문형·예비입주자 절 조항을 모은 선정방식
+    묶음(230, 304, 550).
 
     없으면 None. 상한에 닿아도 안내 조항이 선정 조항을 밀어내지 않게 조건 묶음을 먼저 본다.
     """
@@ -429,6 +436,8 @@ def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | No
                 if kind == ClauseKind.CONDITION:
                     titled = bool(path) and bool(_SELECTION_TITLE.search(path[-1]))
                     wanted = wanted or titled or bool(_SELECTION.search(text))
+                elif path and _WAITLIST_TITLE.match(path[-1]):
+                    wanted = True
                 if clause_id in picked or not wanted:
                     continue
                 if total + len(text) > SELECTION_MAX_CHARS:
@@ -1071,6 +1080,8 @@ def _resolve_ref(
     name = _normalize_title(target)[:6]
     for title, ids in titles.items():
         if name and name in _normalize_title(title):
+            if sum(len(index.clauses[i].text) for i in ids) > _SECTION_REF_MAX_CHARS:
+                return [], "찾은 절이 커서 붙이지 않음"
             return ids, ""
     return [], "같은 이름의 제목을 못 찾음"
 

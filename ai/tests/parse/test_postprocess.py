@@ -539,6 +539,39 @@ def test_plain_title_levels_follow_axis_and_tier() -> None:
     assert blocks[10].section_path == ["6. 신청자격", "3-1. 대학생 계층", "자산기준 가산 내용"]
 
 
+def test_zero_padded_chapter_closes_last_tier() -> None:
+    """550 SH 2차 행복: 장 번호 0이 글자 O로 읽힌 「O5 신청접수 안내」는 마지막 계층(4-6)
+    아래가 아니라 장이다. paragraph로 온 「O4 …」도 바로 다음 번호면 장이다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "O3 공급현황 : 총 1,484호"),
+        _element(1, 1, "paragraph", "O4 신청자격 및 입주자 선정 방법"),
+        _element(2, 1, "heading1", "신청 자격"),
+        _element(3, 1, "paragraph", "4-6 주거급여수급자"),
+        _element(4, 1, "paragraph", "주거급여 요건"),
+        _element(5, 2, "heading1", "O5 신청접수 안내"),
+        _element(6, 2, "heading1", "5-1 인터넷 청약"),
+        _element(7, 2, "paragraph", "청약 본문"),
+        _element(8, 3, "heading1", "O6 서류심사대상자 발표 안내"),
+        _element(9, 3, "paragraph", "발표 본문"),
+    )
+
+    o4 = "O4 신청자격 및 입주자 선정 방법"
+    assert blocks[4].section_path == [o4, "신청 자격", "4-6 주거급여수급자"]
+    assert blocks[7].section_path == ["O5 신청접수 안내", "5-1 인터넷 청약"]
+    assert blocks[9].section_path == ["O6 서류심사대상자 발표 안내"]
+
+
+def test_zero_padded_paragraph_is_chapter_only_when_next() -> None:
+    """550: paragraph의 「O7 …」은 바로 다음 번호가 아니면 장이 아니다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "O3 공급현황"),
+        _element(1, 1, "paragraph", "O7 심사서류 제출안내"),
+        _element(2, 1, "paragraph", "본문"),
+    )
+
+    assert blocks[2].section_path == ["O3 공급현황"]
+
+
 def test_tier_title_measures_without_unit_list() -> None:
     """511 788: 계층 제목은 뒤 단지 목록 괄호를 빼고 길이를 잰다. 세 단계 번호도 계층이다."""
     tier = "3-2-1. 청년 ( 수원광교 , 안양관양 , 화성동탄 , 하남미사 , 수원영통 )"
