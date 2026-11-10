@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * 공고 단지 위치(A28, -505) 읽기 계약. AI 배치가 기관 공고 API(LH 상세의 단지 목록)로 채운
- * {@code housing.notice_complex}를 읽기만 한다.
+ * {@code housing.notice_complex}와 단지 이미지 문서 행(찜 카드 사진, -608)을 읽기만 한다.
  *
  * <p>단지는 수집 값이라 규칙 차수와 무관하게 공고 버전마다 있다. 추출 모집단위와는 연결하지 않는다(이름이 다르다).
  */
@@ -18,6 +18,14 @@ public interface NoticeComplexQueryRepository {
      * @param noticeVersionId 내부 공고 버전 키({@code notice_version.notice_version_id})
      */
     List<NoticeComplex> findComplexes(long noticeVersionId);
+
+    /**
+     * 공고 버전의 받은 이미지 문서(-608). 기관 분류 이름이 있고 파일을 받은 이미지(문서 종류·형식 {@code OTHER})를 저장 순서대로
+     * 읽는다. 어느 것을 단지 사진으로 볼지는 {@code ComplexPhotoRule}이 정한다. 어느 단지의 이미지인지는 저장돼 있지 않다.
+     *
+     * @param noticeVersionId 내부 공고 버전 키
+     */
+    List<ComplexImage> findComplexImages(long noticeVersionId);
 
     /**
      * 단지 하나.
@@ -61,5 +69,15 @@ public interface NoticeComplexQueryRepository {
     }
 
     record NearbyPlace(String name, int distanceM, double latitude, double longitude) {
+    }
+
+    /**
+     * 받은 이미지 문서 한 장.
+     *
+     * @param fileId 문서 id(A9 {@code GET /files/{fileId}/access}의 {@code fileId})
+     * @param label 기관 분류 이름({@code payload_json.source_category_label}, 예: 「전경사진」·「단지조감도」·「평면도」)
+     * @param objectKey 저장소 객체 키({@code notice_document.s3_key}). 서명 주소를 만들 때 쓴다
+     */
+    record ComplexImage(String fileId, String label, String objectKey) {
     }
 }

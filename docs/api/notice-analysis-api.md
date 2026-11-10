@@ -403,6 +403,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - B2·B3 응답 끝에 `house: {recruitUnitId, houseType}` 칸을 더했다(「주택 바로보기 ›」). 다른 칸은 그대로라 지금 FE는 바뀌지 않는다. 값은 B10 등록 때 그 공고의 저장한 주택을 기록에 옮겨 적은 것이고 B10 요청·응답은 그대로다
 - 신청 기록이 생긴 공고는 F6에서 빠지고 B2 카드로 보인다
 
+### 11/10 찜 카드 단지 생활환경·사진 (-608)
+
+- F1 `likes[]` 끝에 `complex` 칸을 더했다. 찜한 주택(모집단위)을 기관 단지(A28)에 이어 단지 이름·주소·좌표, 주변 시설 종류별 가장 가까운 곳(어필 한 마디 재료), 단지 사진 한 장을 싣는다. 다른 칸은 그대로다
+- 지금은 기관 단지 목록이 있는 LH 공고만 채워진다. SH·GH는 -636(백로그)
+- 평면도는 F1에 싣지 않는다. A30 평면도(-628)를 FE가 F1 `complex.name`·`houseType`으로 골라 쓴다
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -6329,7 +6335,8 @@ DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={t
       "rentRange": null,
       "rentConditional": false,
       "saved": false,
-      "likedAt": "2026-11-10T10:00:00+09:00"
+      "likedAt": "2026-11-10T10:00:00+09:00",
+      "complex": null
     },
     {
       "recruitUnitId": "RU-c8036b71-B08-5-09",
@@ -6341,7 +6348,8 @@ DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={t
       "rentRange": { "deposit": { "min": 91800000, "max": 97200000 }, "monthlyRent": { "min": 367000, "max": 389000 } },
       "rentConditional": true,
       "saved": false,
-      "likedAt": "2026-11-10T10:01:00+09:00"
+      "likedAt": "2026-11-10T10:01:00+09:00",
+      "complex": null
     }
   ]
 }
@@ -6360,8 +6368,63 @@ DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={t
 | `rentConditional` | `BE` | 행이 여럿이라 하나로 정하지 못했으면 `true`. A15와 같이 「주택형·신청 조건에 따라 달라요」 |
 | `saved` | `DB` | 이 공고의 저장한 주택이면 `true`(06 「저장됨 · 이 공고에 신청할 주택」 띠). 공고마다 하나 이하. 저장은 F4 |
 | `likedAt` | `DB` | 찜한 시각(KST) |
+| `complex` | `DB/AI/BE` | 이 주택이 있는 기관 단지(A28)와 그 생활환경·사진(-608). 아래 「단지 칸」. 이을 수 없으면 `null` |
 
-내 순위·가점, 비교 뱃지(「월세가 더 저렴해요」 등), 사진·평면도(-608)는 싣지 않는다.
+내 순위·가점, 비교 뱃지(「월세가 더 저렴해요」 등), 평면도는 싣지 않는다. 평면도는 A30(-628)을 FE가 고른다: `listUnitFloorPlans`(주택 상세와 같은 규칙) → 평면도에 단지 이름이 있으면 F1 `complex.name`과 같은 것만 → `getHouseTypeKey`로 주택형이 같은 첫 장. LH 평면도의 단지 이름은 기관 단지명(`notice_complex.name`)이라 `complex.name`과 같다.
+
+### 단지 칸 `complex` (-608)
+
+위 예시는 SH 공고라 `complex`가 `null`이다. LH 공고(개발 DB 과천지식정보타운 S12블록 행복주택, N-LH-2015122300020960)의 찜 한 장은 이렇게 온다.
+
+```json
+"complex": {
+  "name": "과천지식정보타운 S12블록 행복주택",
+  "address": "경기도 과천시 과천대로12가길 33",
+  "latitude": 37.4171,
+  "longitude": 126.9875,
+  "nearby": [
+    { "code": "SW8", "label": "지하철역", "radiusM": 1000, "count": 0, "nearestName": null, "nearestDistanceM": null },
+    { "code": "BUS", "label": "버스 정류장", "radiusM": 500, "count": 6, "nearestName": "과천푸르지오오르투스", "nearestDistanceM": 210 },
+    { "code": "MT1", "label": "대형마트", "radiusM": 1000, "count": 1, "nearestName": "GS더프레시 과천3점", "nearestDistanceM": 574 },
+    { "code": "CS2", "label": "편의점", "radiusM": 1000, "count": 21, "nearestName": "GS25 과천오르투스점", "nearestDistanceM": 50 }
+  ],
+  "photo": {
+    "fileId": "DOC-9376bc767a60d13c",
+    "label": "단지조감도",
+    "url": "https://oinkoink-dev-notice-files.s3.ap-northeast-2.amazonaws.com/raw/...?X-Amz-Expires=300&...",
+    "expiresAt": "2026-11-10T10:05:00+09:00"
+  }
+}
+```
+
+| 필드 | 출처 | 설명 |
+| --- | --- | --- |
+| `complex` | `BE` | 모집단위(A15 `name`)를 기관 단지(A28)에 이은 결과. 공고에 기관 단지 목록이 없거나(매입·전세임대, 지금은 SH·GH도 -636) 이을 수 없으면 `null` |
+| `complex.name`·`address` | `DB` | A28 `name`·`address`와 같다. 기관 단지명은 A15 `name`과 다를 수 있다. 없으면 `null` |
+| `complex.latitude`·`longitude` | `AI` | A28과 같은 WGS84 좌표. 위치를 못 찾았으면 둘 다 `null`. 출퇴근 경로(A29) `origins[]`에 그대로 쓸 수 있다 |
+| `complex.nearby[]` | `AI/BE` | A28 `nearby.categories[]`를 종류마다 한 줄로 줄인 것. 순서·종류 코드는 A28과 같다(`SW8` 지하철역 · `BUS` 버스 정류장 · `MT1` 대형마트 · `CS2` 편의점 · `CE7` 카페 · `HP8` 병원 · `PM9` 약국 · `BK9` 은행 · `PO3` 공공기관 · `SC4` 학교 · `PS3` 어린이집·유치원). 주변 시설을 구하지 않았으면 빈 배열. 버스 정류장은 0곳이거나 정보가 없는 지역이면 빠진다 |
+| `nearby[].radiusM` | `AI` | 그 종류를 찾은 반경(m). 버스 정류장 `500`, 그 밖은 A28 `nearby.radiusM`(지금 `1000`) |
+| `nearby[].count` | `AI` | 반경 안 전체 개수 |
+| `nearby[].nearestName`·`nearestDistanceM` | `AI` | 가장 가까운 곳 이름과 직선거리(m). 0곳이면 둘 다 `null` |
+| `complex.photo` | `DB/BE` | 단지 사진 한 장. 아래 「사진 고르기」. 없으면 `null` |
+| `photo.fileId` | `DB` | 문서 id. `url`이 없거나 만료되면 A9(`GET /files/{fileId}/access`)로 다시 받는다 |
+| `photo.label` | `DB` | 기관 분류 이름(「전경사진」·「단지조감도」) |
+| `photo.url`·`expiresAt` | `BE` | A9와 같은 S3 서명 주소(5분)와 만료 시각(KST). 서명 설정이 없으면 둘 다 `null` |
+
+#### 모집단위와 단지 잇기
+
+추출 모집단위 이름(A15)과 기관 단지명(A28)은 출처가 달라 표기가 다르다(「아양 B-4」 ↔ 「안성아양B-4(공임리츠) B-4」). BE `ComplexMatchRule`이 아래 순서로 하나를 고르고, 못 고르면 `null`이다(잘못된 단지보다 없는 편이 낫다).
+
+1. 괄호 안·한글 아닌 글자와 「통합공공임대·공공임대·국민임대·영구임대·행복주택·아파트·역세권·블록·단지」를 뺀 지명이 서로 포함되는 단지가 딱 하나면 그 단지. FE 주택 상세 `findComplexForUnit`과 같다
+2. 지명이 하나도 맞지 않는데 공고의 단지가 하나뿐이면 그 단지
+3. 지명이 여럿 맞거나(같은 지명의 블록이 여럿) 지명으로 못 고르면, 그중 블록 코드(「B-4」·「A-1」을 하이픈 없이 대문자로)가 같은 단지가 딱 하나면 그 단지. FE 주택 상세에는 이 단계가 없다
+
+개발 DB 찜할 수 있는 LH 공고(11/10)에서는 모집단위 14곳 중 13곳이 이어진다. 「고덕 A-10」은 기관 단지명이 「AB-10」이라 잇지 않는다.
+
+#### 사진 고르기
+
+- 공고의 기관 단지가 **하나**일 때만 그 공고의 단지 이미지 중 「전경사진」 → 「단지조감도」 순으로 첫 장을 쓴다(LH 상세 API 단지 이미지, 받은 파일만). 단지배치도·위치도 등은 사진이 아니라 쓰지 않는다
+- 단지가 여럿인 공고는 이미지가 어느 단지 것인지 저장돼 있지 않아(파일명에만 있다) 사진이 없다
 
 ### 금액 고르기
 
@@ -6401,8 +6464,8 @@ DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={t
 | 01-1 월드컵 입구 한 줄 | F1 `likeCount`(F2·F3 응답의 `likeCount`로 바로 갱신) | 0개 「마음에 드는 주택을 찜해 봐요!」(누르지 않음) / 1개 「찜한 주택 1개 저장하기 ›」 / 2개 이상 「찜한 주택 N개로 이상형 월드컵 하기 ›」. 주택은 「곳」이 아니라 「개」로 센다 |
 | 02 주택 상세 | F1 | 우상단 하트 채움은 01과 같은 규칙(주택형 단위면 그 주택형) |
 | 03 찜 직후 팝업 | F2 응답 `likeCount` | 2개 이상 「찜했어요! 이 공고에서 찜한 주택이 N개예요.」 → 「찜한 주택 N개로 이상형 월드컵 하기」 / 1개 「지금 찜한 주택은 1개예요. 1개 더 찜하면 이상형 월드컵을 할 수 있어요.」 → 「찜한 주택 1개 저장하기」. 둘 다 「더 둘러볼게요」로 닫는다 |
-| 04 월드컵 시작·04-1 대결 | F1(참가 목록) | 카드: 사진 자리(-608 전까지 비움), 제목 「`name` · 전용 `exclusiveAreaM2`㎡」와 오른쪽 자치구(`regionLabel`), **보증금·월세 두 값만 크게**(`rent`, 없으면 `rentRange`를 「9,180만~9,720만 원」처럼 + 「조건에 따라 달라요」). 대진·진행·우승은 FE 상태로만 한다(BE 호출 없음) |
-| 04-1 어필 한 마디 | (재료는 -608 뒤 F1에 추가) | 문장은 FE가 템플릿으로 만든다. 두 주택의 생활환경 값만 비교해 이긴 항목 하나로 「제가 지하철역이 [000]m 더 가까워요!」처럼 쓰고, 이긴 항목이 없거나 값이 없으면 말풍선을 띄우지 않는다. 지금은 값이 없어 모든 대결에서 말풍선이 없다. 보증금·월세·면적은 말풍선에 넣지 않는다 |
+| 04 월드컵 시작·04-1 대결 | F1(참가 목록) | 카드: 사진 자리(`complex.photo.url`, 없으면 비움. 위 방법으로 고른 A30 평면도를 대신 쓸 수 있다. 쓰면 `sourceName` 출처 표기), 제목 「`name` · 전용 `exclusiveAreaM2`㎡」와 오른쪽 자치구(`regionLabel`), **보증금·월세 두 값만 크게**(`rent`, 없으면 `rentRange`를 「9,180만~9,720만 원」처럼 + 「조건에 따라 달라요」). 대진·진행·우승은 FE 상태로만 한다(BE 호출 없음) |
+| 04-1 어필 한 마디 | F1 `complex.nearby[]`(-608) | 문장은 FE가 템플릿으로 만든다. 두 카드의 같은 종류(`code`) `nearestDistanceM`을 비교해 이긴 항목 하나로 「제가 지하철역이 [000]m 더 가까워요!」처럼 쓰고, 이긴 항목이 없거나 한쪽이라도 값이 없으면 말풍선을 띄우지 않는다. 보증금·월세·면적은 말풍선에 넣지 않는다. 지금은 LH 공고만 값이 있다(SH·GH는 -636) |
 | 06 저장한 뒤 | F1 `saved` | 저장한 단지 카드 표시. 저장·다시 고르기는 F4(아래 「F4~F6 저장한 주택」) |
 
 - A17 행에는 주택형이 있어도 그 주택형 공급 배정이 없을 수 있다(예: 샘플 강동리엔파크 11단지 29형). 그런 주택형은 F2가 404 `HOUSE_NOT_FOUND`를 준다. 주택형 고르기 시트에서는 F2가 404면 그 주택형을 「찜할 수 없는 주택형」으로 보고 하트를 빈 채로 둔다

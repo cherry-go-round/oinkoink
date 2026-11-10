@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -15,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.oinkoink.domain.housingapplication.application.HouseLikeQueryRepository.StoredLike;
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikeCountResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.Complex;
 import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.Like;
+import com.oinkoink.domain.housingapplication.application.dto.response.HouseLikesResponse.Photo;
 import com.oinkoink.domain.housingapplication.application.exception.HouseNotFoundException;
 import com.oinkoink.domain.housingapplication.domain.CurrentHouses;
 import com.oinkoink.domain.housingapplication.domain.CurrentHouses.House;
@@ -25,6 +28,11 @@ import com.oinkoink.domain.housingapplication.domain.HouseRentRule.RentChoice;
 import com.oinkoink.domain.housingapplication.domain.HouseRentRule.RentRow;
 import com.oinkoink.domain.housingapplication.domain.LikedHouse;
 import com.oinkoink.domain.housingapplication.infrastructure.HouseLikeRepository;
+import com.oinkoink.domain.notice.application.FileUrlSigner;
+import com.oinkoink.domain.notice.application.FileUrlSigner.SignedUrl;
+import com.oinkoink.domain.notice.application.NoticeComplexQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeComplexQueryRepository.ComplexImage;
+import com.oinkoink.domain.notice.application.NoticeComplexQueryRepository.NoticeComplex;
 import com.oinkoink.domain.notice.application.NoticeDetailService;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
@@ -32,6 +40,8 @@ import com.oinkoink.domain.notice.application.dto.response.RecruitUnitsResponse.
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Condition;
 import com.oinkoink.domain.notice.application.dto.response.RentConditionsResponse.Row;
 import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
+import com.oinkoink.domain.notice.domain.ComplexMatchRule;
+import com.oinkoink.domain.notice.domain.ComplexPhotoRule;
 import com.oinkoink.global.util.TimeZones;
 
 /**
@@ -39,7 +49,8 @@ import com.oinkoink.global.util.TimeZones;
  *
  * <p>찜은 모집단위 이름표 × 주택형으로 저장하고, 읽을 때 공고의 지금 버전·규칙 차수로 바꾼다({@link CurrentHouses}). 신청 구분을
  * 주면 그 신청 구분 배정이 있는 주택만 보인다. 카드의 이름·지역은 A15, 전용면적·금액은 A17 행에서 가져오고 금액은
- * {@link HouseRentRule}로 고른다. 찜 개수는 늘 보이는 찜의 수다.
+ * {@link HouseRentRule}로 고른다. 단지 생활환경·사진은 모집단위 이름으로 이은 기관 단지(A28)에서 가져온다({@link ComplexMatchRule}·
+ * {@link ComplexPhotoRule}, -608). 찜 개수는 늘 보이는 찜의 수다.
  */
 @Service
 public class HouseLikeService {
@@ -50,15 +61,20 @@ public class HouseLikeService {
     private final HouseLikeQueryRepository houseLikeQueryRepository;
     private final HouseLikeRepository houseLikeRepository;
     private final CurrentHousesService currentHousesService;
+    private final NoticeComplexQueryRepository complexQueryRepository;
+    private final FileUrlSigner fileUrlSigner;
 
     HouseLikeService(NoticeQueryRepository noticeQueryRepository, NoticeDetailService noticeDetailService,
         HouseLikeQueryRepository houseLikeQueryRepository, HouseLikeRepository houseLikeRepository,
-        CurrentHousesService currentHousesService) {
+        CurrentHousesService currentHousesService, NoticeComplexQueryRepository complexQueryRepository,
+        FileUrlSigner fileUrlSigner) {
         this.noticeQueryRepository = noticeQueryRepository;
         this.noticeDetailService = noticeDetailService;
         this.houseLikeQueryRepository = houseLikeQueryRepository;
         this.houseLikeRepository = houseLikeRepository;
         this.currentHousesService = currentHousesService;
+        this.complexQueryRepository = complexQueryRepository;
+        this.fileUrlSigner = fileUrlSigner;
     }
 
     /**
@@ -77,13 +93,38 @@ public class HouseLikeService {
         }
         Map<String, Unit> units = noticeDetailService.getRecruitUnits(noticeId, trackId).units().stream()
             .collect(Collectors.toMap(Unit::recruitUnitId, Function.identity(), (first, second) -> first));
+        NoticeComplexes complexes = getNoticeComplexes(version);
         Map<String, List<Row>> rowsByUnit = new HashMap<>();
         List<Like> likes = visible.stream()
-            .map(like -> toLike(like, units.get(like.house().recruitUnitId()), rowsByUnit.computeIfAbsent(
-                like.house().recruitUnitId(),
-                unitId -> noticeDetailService.getRentConditions(memberId, noticeId, unitId, trackId).rows())))
+            .map(like -> {
+                String unitId = like.house().recruitUnitId();
+                Unit unit = units.get(unitId);
+                List<Row> rows = rowsByUnit.computeIfAbsent(unitId,
+                    id -> noticeDetailService.getRentConditions(memberId, noticeId, id, trackId).rows());
+                return toLike(like, unit, rows, complexes.findComplex(unit == null ? null : unit.name()).orElse(null));
+            })
             .toList();
         return new HouseLikesResponse(noticeId, trackId, likes.size(), likes);
+    }
+
+    /**
+     * 공고의 기관 단지(A28)와 단지 사진({@link ComplexPhotoRule}). 단지 목록이 없으면 빈 목록이다(부재 예외 없음).
+     */
+    private NoticeComplexes getNoticeComplexes(NoticeVersion version) {
+        long versionId = version.noticeVersionId();
+        List<NoticeComplex> complexes = complexQueryRepository.findComplexes(versionId);
+        List<ComplexImage> images = complexQueryRepository.findComplexImages(versionId);
+        OptionalInt photoIndex = ComplexPhotoRule.findPhotoIndex(complexes.size(),
+            images.stream().map(ComplexImage::label).toList());
+        Photo photo = photoIndex.isEmpty() ? null : toPhoto(images.get(photoIndex.getAsInt()));
+        return new NoticeComplexes(complexes, photo);
+    }
+
+    /** A9와 같은 서명 주소. 서명 설정이 없으면 주소 없이 문서 id만 준다 */
+    private Photo toPhoto(ComplexImage image) {
+        Optional<SignedUrl> signed = fileUrlSigner.sign(image.objectKey());
+        return new Photo(image.fileId(), image.label(), signed.map(SignedUrl::url).orElse(null),
+            signed.map(SignedUrl::expiresAt).orElse(null));
     }
 
     /**
@@ -141,8 +182,10 @@ public class HouseLikeService {
      *
      * @param unit A15 모집단위. A15는 같은 신청 구분 배정이 있는 모집단위를 모두 내리므로 보이는 찜이면 있다. 두 조회 사이에 분석
      *     결과가 바뀌어 없으면 이름 대신 이름표를 보인다
+     * @param complex 이 모집단위에 이은 기관 단지 칸. 이을 수 없으면 null
      */
-    private static Like toLike(VisibleLike like, @Nullable Unit unit, List<Row> unitRows) {
+    private static Like toLike(VisibleLike like, @Nullable Unit unit, List<Row> unitRows,
+        @Nullable Complex complex) {
         String houseType = like.house().houseType();
         List<Row> rows = unitRows.stream().filter(row -> houseType.equals(row.houseType())).toList();
         if (rows.isEmpty()) {
@@ -165,7 +208,8 @@ public class HouseLikeService {
                 .orElse(null),
             choice.conditional(),
             stored.saved(),
-            stored.likedAt().atZoneSameInstant(TimeZones.KST).toOffsetDateTime());
+            stored.likedAt().atZoneSameInstant(TimeZones.KST).toOffsetDateTime(),
+            complex);
     }
 
     /** 적용 대상 조건이 없는 행은 모두에게 같은 행이라 해당한다(YES) */
@@ -188,5 +232,23 @@ public class HouseLikeService {
 
     /** 지금 차수로 바꾼 찜 */
     private record VisibleLike(House house, StoredLike stored) {
+    }
+
+    /**
+     * 공고의 기관 단지 목록과 그 공고의 단지 사진.
+     *
+     * @param photo {@link ComplexPhotoRule}이 고른 단지 사진(단지가 하나인 공고만). 없으면 null
+     */
+    private record NoticeComplexes(List<NoticeComplex> complexes, @Nullable Photo photo) {
+
+        /** 모집단위 이름으로 기관 단지를 잇는다({@link ComplexMatchRule}). 이을 수 없으면 비어 있다 */
+        Optional<Complex> findComplex(@Nullable String unitName) {
+            List<@Nullable String> names = complexes.stream().<@Nullable String>map(NoticeComplex::name).toList();
+            OptionalInt index = ComplexMatchRule.findComplexIndex(names, unitName);
+            if (index.isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(HouseComplexAssembler.toComplex(complexes.get(index.getAsInt()), photo));
+        }
     }
 }
