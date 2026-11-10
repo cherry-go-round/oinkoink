@@ -254,6 +254,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 모양은 A10 `files[]` 한 줄에 `pageFrom`을 더한 것이다. FE는 `fileId`로 A9를 불러 연다
 - 기록이 가리키는 공고 버전에 없는 문서를 가리키면 `null`이다. -286 이전에 추출한 공고는 재추출 전까지 모두 `null`이다
 
+### 11/10 서류 근거 열기 (-334)
+
+- A8 대상에 `DOCUMENT_REQUIREMENT`를 더했다. `subjectId`는 B20 `documents[].requirementId`다. 10 서류 줄의 「공고문에서 보기 ›」가 이 서류를 왜 내야 하는지 공고 조항으로 연다
+- 추출이 저장한 `evidence_link`(`owner_kind = doc_requirement`)를 읽는다. AI·DB는 바뀌지 않았다. 지금 공고 버전에 그 요건의 근거가 없으면 `404 SUBJECT_NOT_FOUND`다. FE는 B20 `evidenceClauseIds`가 빈 서류에는 링크를 두지 않는다
+- B20 `evidenceClauseIds` 설명의 「A7 근거 열기」를 A8로 고쳤다. B20은 판정 근거가 아니라 공고 서류표의 근거라서다
+
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
@@ -1836,6 +1842,7 @@ GET /notices/{noticeId}/evidences
 | `RENT_CONDITION` | A17 `rentConditionId`(-301 추가. A17 「공고문 근거」) |
 | `CONVERSION_RULE` | A18 `directions[].conversionRuleId`(-381) |
 | `DUPLICATE_RESTRICTION` | B14 `restrictionId`. `noticeId`는 B14 `sourceNoticeId`(-377) |
+| `DOCUMENT_REQUIREMENT` | B20 `documents[].requirementId`(-334). 근거는 서류표의 `evidence_link`다 |
 
 A7과 차이:
 
@@ -6000,7 +6007,7 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | `documents[].reasonText` | 필요 이유 한 줄. 공고 원문 조건 문구가 있으면 그것, 없으면 결정·사유별 안내 문구 |
 | `documents[].checkQuestion` | `CHECK_NEEDED`일 때 결정에 필요한 질문(공고 `self_check_question`). 없으면 `null` |
 | `documents[].disqualifyNotes` | 실격 사유 경고. 없으면 `null` |
-| `documents[].evidenceClauseIds` | 원문 근거 조항 id. A7 근거 열기에 쓴다 |
+| `documents[].evidenceClauseIds` | 원문 근거 조항 id. 비어 있지 않으면 A8 `DOCUMENT_REQUIREMENT`(`subjectId` = `requirementId`)로 근거를 연다(-334) |
 | `targets[].targetKey` | B16에 그대로 보낸다. `SELF` · `SPOUSE` · `PERSON:{세대원 id}` · `HOUSEHOLD`(판정이 사람을 정하지 못해 「세대원 수만큼」 한 항목) |
 | `targets[].label` | 「본인」·「배우자」·「부모 1」(세대원 카드와 같은 번호)·「자녀 1」·「세대원 수만큼」 |
 | `targets[].reason` | 판정 사유 `INFO_MISSING`·`SELF_CHECK`·`POINTS_NOT_SELECTED`·`EXPR_ERROR`·`NOT_JUDGED`. 없으면 `null` |

@@ -1,5 +1,7 @@
 import {
   countProgress,
+  getCopiesLabel,
+  getDocumentReasonText,
   getDocumentSubText,
   getGroupLabel,
   getTargetReasonText,
@@ -74,6 +76,26 @@ describe('summarizeDocument', () => {
     expect(summary.isSplit).toBe(true);
   });
 
+  it('한 사람 서류가 확인 필요이고 준비 전이면 확인 필요 칩, 준비하면 아니다', () => {
+    const checkNeeded = target({ decision: 'CHECK_NEEDED', reason: 'NOT_JUDGED' });
+    expect(summarizeDocument(document({ targets: [checkNeeded] }))).toMatchObject({
+      isSplit: false,
+      isCheckNeeded: true,
+    });
+    expect(
+      summarizeDocument(document({ targets: [{ ...checkNeeded, state: 'PREPARED' }] }))
+        .isCheckNeeded,
+    ).toBe(false);
+    expect(summarizeDocument(document()).isCheckNeeded).toBe(false);
+  });
+
+  it('여러 사람 서류는 확인 필요면 펼치고 칩은 확인 필요로 바꾸지 않는다', () => {
+    const summary = summarizeDocument(
+      document({ targets: PARENTS.map((item) => ({ ...item, decision: 'CHECK_NEEDED' })) }),
+    );
+    expect(summary).toMatchObject({ isSplit: true, isCheckNeeded: false });
+  });
+
   it('다시 확인이 필요한 사람은 준비한 것으로 세지 않는다', () => {
     const summary = summarizeDocument(
       document({ targets: [target({ state: 'PREPARED', needsReconfirmation: true })] }),
@@ -101,7 +123,29 @@ describe('getDocumentSubText·getGroupLabel·getTargetReasonText', () => {
     expect(getTargetReasonText(target({ decision: 'CHECK_NEEDED', reason: 'SELF_CHECK' }))).toBe(
       '직접 확인이 필요해요',
     );
+    expect(getTargetReasonText(target({ decision: 'CHECK_NEEDED', reason: 'NOT_JUDGED' }))).toBe(
+      '조건을 확인하고 제출 필요 여부를 확인해 주세요',
+    );
     expect(getTargetReasonText(target())).toBeNull();
+  });
+
+  it('한 사람 서류만 줄 아래 이유를 만든다', () => {
+    const checkNeeded = target({ decision: 'CHECK_NEEDED', reason: 'NOT_JUDGED' });
+    expect(getDocumentReasonText(document({ targets: [checkNeeded] }))).toBe(
+      '조건을 확인하고 제출 필요 여부를 확인해 주세요',
+    );
+    expect(
+      getDocumentReasonText(
+        document({ targets: PARENTS.map((item) => ({ ...item, decision: 'CHECK_NEEDED' })) }),
+      ),
+    ).toBeNull();
+    expect(getDocumentReasonText(document())).toBeNull();
+  });
+
+  it('부수는 2부 이상일 때만 붙인다', () => {
+    expect(getCopiesLabel(3)).toBe('3부');
+    expect(getCopiesLabel(1)).toBeNull();
+    expect(getCopiesLabel(null)).toBeNull();
   });
 });
 

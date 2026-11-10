@@ -74,7 +74,10 @@ export interface EvidenceList {
   summary?: { title: string; description: string };
 }
 
-/** A7 대상(내 판정 근거)과 A8 대상(공고 근거, TRACK·SELECTION_METHOD·RENT_CONDITION·CONVERSION_RULE). */
+/**
+ * A7 대상(내 판정 근거)과 A8 대상(공고 근거, TRACK·SELECTION_METHOD·RENT_CONDITION·CONVERSION_RULE·
+ * DOCUMENT_REQUIREMENT). DOCUMENT_REQUIREMENT는 서류 체크의 서류 요건이다(-334).
+ */
 export type EvidenceSubjectType =
   | 'CONDITION'
   | 'POST_APPLY_CONDITION'
@@ -83,7 +86,8 @@ export type EvidenceSubjectType =
   | 'TRACK'
   | 'SELECTION_METHOD'
   | 'RENT_CONDITION'
-  | 'CONVERSION_RULE';
+  | 'CONVERSION_RULE'
+  | 'DOCUMENT_REQUIREMENT';
 
 /** A8(공고 근거)으로 부르는 대상. 나머지는 A7(내 판정 근거). */
 export const NOTICE_EVIDENCE_SUBJECT_TYPES: readonly EvidenceSubjectType[] = [
@@ -91,6 +95,7 @@ export const NOTICE_EVIDENCE_SUBJECT_TYPES: readonly EvidenceSubjectType[] = [
   'SELECTION_METHOD',
   'RENT_CONDITION',
   'CONVERSION_RULE',
+  'DOCUMENT_REQUIREMENT',
 ];
 
 /**
