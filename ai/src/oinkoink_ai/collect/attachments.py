@@ -21,6 +21,7 @@ _IMAGE_SIGNATURES = (
     (b"\xff\xd8\xff", "jpg"),
     (b"\x89PNG\r\n\x1a\n", "png"),
     (b"BM", "bmp"),
+    (b"GIF8", "gif"),  # GH 단지 평면도 일부(628)
 )
 _NAME_FORMATS = {
     "pdf": FileFormat.PDF,

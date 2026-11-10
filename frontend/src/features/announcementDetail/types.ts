@@ -367,6 +367,31 @@ export interface FileAccessResponse {
   sourceUrl: string;
 }
 
+/** A30 평면도 한 장(-628). 기관 공고 화면·마이홈포털·SH주택정보에서 받은 주택형별 평면도다. */
+export interface FloorPlanItem {
+  /** 문서 id. A9로도 열 수 있다 */
+  fileId: string;
+  /** 주택형 기관 원값. 예: '31A(청년)', '49A', '36L', '29S'. 한 장에 모든 형이 있으면 null */
+  houseType: string | null;
+  /** 평면도가 속한 단지 이름 원값. 모르면 null(단지 하나 공고) */
+  complexName: string | null;
+  /** 원문 파일명이나 탭 이름 */
+  fileName: string;
+  /** 화면에 「출처」로 적는 이름. 예: 'LH청약플러스', '마이홈포털' */
+  sourceName: string;
+  /** 기관 원문 이미지 주소(원문 링크) */
+  sourceUrl: string;
+  /** 받은 이미지의 서명 주소(5분). 받지 못했으면 null이고 원문 링크만 보여 준다 */
+  imageUrl: string | null;
+  expiresAt: string | null;
+}
+
+/** A30 `GET /notices/{noticeId}/floor-plans` 응답. 단지 이름 → 주택형 순서다. */
+export interface NoticeFloorPlansResponse {
+  noticeId: string;
+  floorPlans: FloorPlanItem[];
+}
+
 /** 공고 정보 탭 한 화면. 공고 요약(A14)과 첨부 목록(A10)을 묶는다. */
 export interface NoticeInfo {
   summary: NoticeSummaryResponse;

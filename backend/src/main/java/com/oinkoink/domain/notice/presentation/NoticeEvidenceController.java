@@ -10,11 +10,12 @@ import com.oinkoink.domain.notice.application.NoticeFileService;
 import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
 import com.oinkoink.domain.notice.application.dto.response.FileAccessResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFloorPlansResponse;
 import com.oinkoink.domain.notice.presentation.api.NoticeEvidenceApi;
 import com.oinkoink.global.response.ApiResponse;
 
 /**
- * 공고 첨부 목록(A10)·파일 열기(A9)·공고 근거(A8)의 실행. HTTP 계약과 문서는 {@link NoticeEvidenceApi}에서 관리한다.
+ * 공고 첨부 목록(A10)·평면도(A30)·파일 열기(A9)·공고 근거(A8)의 실행. HTTP 계약과 문서는 {@link NoticeEvidenceApi}에서 관리한다.
  */
 @RestController
 public class NoticeEvidenceController implements NoticeEvidenceApi {
@@ -31,6 +32,11 @@ public class NoticeEvidenceController implements NoticeEvidenceApi {
     @Override
     public ApiResponse<NoticeFilesResponse> getFiles(String noticeId) {
         return ApiResponse.success(noticeFileService.getFiles(noticeId));
+    }
+
+    @Override
+    public ApiResponse<NoticeFloorPlansResponse> getFloorPlans(String noticeId) {
+        return ApiResponse.success(noticeFileService.getFloorPlans(noticeId));
     }
 
     @Override

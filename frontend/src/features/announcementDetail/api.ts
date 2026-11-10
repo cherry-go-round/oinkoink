@@ -28,6 +28,7 @@ import type {
   MyTrackResponse,
   NoticeComplexesResponse,
   NoticeFilesResponse,
+  NoticeFloorPlansResponse,
   NoticeInfo,
   NoticeSchedule,
   NoticeSummaryResponse,
@@ -67,6 +68,14 @@ export async function listNoticeComplexes(noticeId: string): Promise<NoticeCompl
   return requestApi<NoticeComplexesResponse>(
     'GET',
     `/notices/${encodeURIComponent(noticeId)}/complexes`,
+  );
+}
+
+/** 공고 평면도(A30 `GET /notices/{noticeId}/floor-plans`, -628). 이미지 서명 주소는 5분이면 만료된다. */
+export async function listFloorPlans(noticeId: string): Promise<NoticeFloorPlansResponse> {
+  return requestApi<NoticeFloorPlansResponse>(
+    'GET',
+    `/notices/${encodeURIComponent(noticeId)}/floor-plans`,
   );
 }
 

@@ -14,7 +14,12 @@ from oinkoink_ai.schema.codes import Agency, DocumentKind, FileFormat
 from oinkoink_ai.schema.models import Document
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.complex_store import save_notice_complexes
-from oinkoink_ai.store.floor_plan_store import count_floor_plan_documents, find_floor_plan_target
+from oinkoink_ai.store.floor_plan_store import (
+    count_floor_plan_documents,
+    find_floor_plan_target,
+    list_floor_plan_documents,
+    update_floor_plan_document,
+)
 from oinkoink_ai.store.notice_store import (
     add_notice_documents,
     get_extraction_result,
@@ -83,3 +88,31 @@ def test_find_target_reads_complexes_and_units(conn: psycopg.Connection) -> None
     ).fetchall()
     assert [u.name for u in target.recruit_complexes] == [r["name"] for r in names]
     assert find_floor_plan_target(conn, "NV-없음-1") is None
+
+
+@pytest.mark.db
+def test_update_fills_missing_file_and_payload_once(conn: psycopg.Connection) -> None:
+    version_id = _save_sample(conn)
+    missing = _plan(version_id, "DOC-URL-cccc", "평면도[16A 대학/청년]").model_copy(
+        update={"s3_key": None, "content_hash": None}
+    )
+    add_notice_documents(conn, version_id, [_plan(version_id, "DOC-aaaa", "31A"), missing])
+
+    stored = list_floor_plan_documents(conn, version_id)
+    assert {url: plan.has_file for url, plan in stored.items()} == {
+        "https://lh.example/DOC-aaaa.jpg": True,
+        "https://lh.example/DOC-URL-cccc.jpg": False,
+    }
+    row = stored["https://lh.example/DOC-URL-cccc.jpg"]
+    payload = {"house_type": "16A", "complex_name": "안양관양 경기행복주택"}
+    update_floor_plan_document(conn, row.row_id, payload, s3_key="raw/c.gif", content_hash="c" * 64)
+    # 이미 채운 키는 바꾸지 않는다(트리거가 막는 변경을 하지 않는다)
+    update_floor_plan_document(conn, row.row_id, payload, s3_key="raw/x.gif", content_hash="x" * 64)
+
+    saved = conn.execute(
+        "SELECT s3_key, payload_json FROM notice_document WHERE document_id = %s", (row.row_id,)
+    ).fetchone()
+    assert saved["s3_key"] == "raw/c.gif"
+    assert saved["payload_json"]["house_type"] == "16A"
+    assert saved["payload_json"]["complex_name"] == "안양관양 경기행복주택"
+    assert saved["payload_json"]["source_category_label"] == "평면도"

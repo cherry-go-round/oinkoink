@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
 import com.oinkoink.domain.notice.application.dto.response.FileAccessResponse;
 import com.oinkoink.domain.notice.application.dto.response.NoticeFilesResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFloorPlansResponse;
 import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,7 +21,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * 공고 첨부 목록(A10)·파일 열기(A9)·공고 근거(A8)의 HTTP 계약·입력 검증·문서(-301). 실행은
+ * 공고 첨부 목록(A10)·평면도(A30, -628)·파일 열기(A9)·공고 근거(A8)의 HTTP 계약·입력 검증·문서(-301). 실행은
  * {@code NoticeEvidenceController}. 모두 로그인이 필요하다.
  */
 @Tag(
@@ -62,6 +63,43 @@ public interface NoticeEvidenceApi {
         @Parameter(
             description = "공고 ID",
             example = "N-M08"
+        )
+        @PathVariable("noticeId")
+        @Pattern(regexp = ID_PATTERN)
+        String noticeId
+    );
+
+    @GetMapping("/api/notices/{noticeId}/floor-plans")
+    @Operation(
+        summary = "공고 평면도 목록(A30)",
+        description = "현재 공고 버전의 주택형별 평면도 이미지를 단지 이름 → 주택형 순서로 내립니다. 받은 이미지는 몇 분짜리 "
+            + "서명 주소(imageUrl)를, 받지 못한 이미지는 imageUrl 없이 기관 원문 주소(sourceUrl)만 줍니다. 화면에는 "
+            + "sourceName을 출처로 적고 sourceUrl을 원문 링크로 붙입니다."
+    )
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "평면도 목록. 없으면 빈 목록",
+            useReturnTypeSchema = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(value = NoticeEvidenceExamples.FLOOR_PLANS)
+            )
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "404",
+            description = "없는 공고",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(ref = "#/components/schemas/ApiFailure"),
+                examples = @ExampleObject(value = NoticeEvidenceExamples.NOTICE_NOT_FOUND)
+            )
+        )
+    })
+    ApiResponse<NoticeFloorPlansResponse> getFloorPlans(
+        @Parameter(
+            description = "공고 ID",
+            example = "N-LH-2015122300020995"
         )
         @PathVariable("noticeId")
         @Pattern(regexp = ID_PATTERN)

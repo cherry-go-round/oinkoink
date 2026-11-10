@@ -16,6 +16,7 @@ import type {
   LinkAction,
   NoticeDocumentPreview,
   NoticeComplexesResponse,
+  NoticeFloorPlansResponse,
   NoticeFilesResponse,
   NoticeSummaryResponse,
   PointsItem,
@@ -1136,6 +1137,52 @@ export function findMockRecruitUnits(
     trackId,
     totalUnitCount: 4,
     units: trackId === NO_UNIT_TRACK_ID ? [] : RECRUIT_UNITS,
+  };
+}
+
+/**
+ * A30 평면도(-628). 구리갈매 S1은 주택형 26A·36A 두 장(이미지 주소는 LH청약플러스 공개 이미지), 다산역은 받지
+ * 못한 한 장(원문 링크만)이다. 모집단위 목 「구리갈매역세권 A-1블록」에는 구리갈매 두 장만 보인다.
+ */
+export function findMockFloorPlans(noticeId: string): NoticeFloorPlansResponse {
+  return {
+    noticeId,
+    floorPlans: [
+      {
+        fileId: 'DOC-mock-plan-26a',
+        houseType: '26A(청년)',
+        complexName: '구리갈매(09,보금4) S1',
+        fileName: '26A_평면도.jpg',
+        sourceName: 'LH청약플러스',
+        sourceUrl:
+          'https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124842.jpg',
+        imageUrl:
+          'https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124842.jpg',
+        expiresAt: null,
+      },
+      {
+        fileId: 'DOC-mock-plan-36a',
+        houseType: '36A',
+        complexName: '구리갈매(09,보금4) S1',
+        fileName: '36A_평면도.jpg',
+        sourceName: 'LH청약플러스',
+        sourceUrl:
+          'https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124845.jpg',
+        imageUrl:
+          'https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124845.jpg',
+        expiresAt: null,
+      },
+      {
+        fileId: 'DOC-URL-mock-plan',
+        houseType: '26A',
+        complexName: '다산역 행복주택',
+        fileName: '평면도[26A 청년]',
+        sourceName: 'GH주택청약센터',
+        sourceUrl: 'https://apply-cdn.gh.or.kr/sb/sr/sr7150/selectAtchImage.do?atchFileSn=8936',
+        imageUrl: null,
+        expiresAt: null,
+      },
+    ],
   };
 }
 

@@ -5,8 +5,9 @@
 문서 행은 `document_kind=OTHER`, `source_category_label="평면도"`, `house_type`(주택형 원값)이다.
 이미지를 받지 못한 장은 주소만 남긴다(화면은 원문 링크로 보낸다).
 
-이미 평면도 행이 있는 버전은 다시 찾지 않는다. 외부 사이트 오류는 건수로만 남기고 올리지 않는다.
-규칙 저장과는 따로 커밋한다.
+이미 평면도 행이 있는 버전은 다시 찾지 않는다. `refresh`(628)면 다시 찾아, 같은 원문 이미지
+주소의 행은 단지 이름·주택형을 고치고 받지 못했던 이미지를 받아 채운다. 없던 행은 더한다.
+외부 사이트 오류는 건수로만 남기고 올리지 않는다. 규칙 저장과는 따로 커밋한다.
 """
 
 from __future__ import annotations
@@ -30,8 +31,11 @@ from oinkoink_ai.schema.codes import DocumentKind, FileFormat
 from oinkoink_ai.schema.models import Document
 from oinkoink_ai.store.floor_plan_store import (
     FLOOR_PLAN_LABEL,
+    StoredFloorPlan,
     count_floor_plan_documents,
     find_floor_plan_target,
+    list_floor_plan_documents,
+    update_floor_plan_document,
 )
 from oinkoink_ai.store.notice_store import add_notice_documents
 from oinkoink_ai.store.object_store import ObjectStore, build_raw_key
@@ -39,7 +43,12 @@ from oinkoink_ai.store.object_store import ObjectStore, build_raw_key
 logger = logging.getLogger(__name__)
 
 KST = ZoneInfo("Asia/Seoul")
-_CONTENT_TYPES = {"jpg": "image/jpeg", "png": "image/png", "bmp": "image/bmp"}
+_CONTENT_TYPES = {
+    "jpg": "image/jpeg",
+    "png": "image/png",
+    "bmp": "image/bmp",
+    "gif": "image/gif",
+}
 
 type OpenConnection = Callable[[], AbstractContextManager[psycopg.Connection]]
 
@@ -51,16 +60,19 @@ def update_notice_floor_plans(
     finder: FloorPlanFinder,
     notice_version_id: str,
     *,
+    refresh: bool = False,
     now: Callable[[], datetime] = lambda: datetime.now(KST),
 ) -> Counter[str]:
     """공고 버전 하나의 평면도를 찾아 문서 행을 더한다. 건수를 돌려준다.
 
-    건수: `added`(더한 행), `downloaded`·`download_failed`(이미지), `complexes`·`complexes_matched`
-    (단지 출처로 찾아 본·찾은 단지), `errors`(실패한 출처 요청), `skipped`(이미 있음·대상 없음).
+    건수: `added`(더한 행), `updated`(다시 채우기로 고친 행), `downloaded`·`download_failed`
+    (이미지), `complexes`·`complexes_matched`(단지 출처로 찾아 본·찾은 단지), `errors`(실패한
+    출처 요청), `skipped`(이미 있음·대상 없음).
     """
     counts: Counter[str] = Counter()
     with connect() as conn:
-        if count_floor_plan_documents(conn, notice_version_id) > 0:
+        stored = list_floor_plan_documents(conn, notice_version_id) if refresh else {}
+        if not refresh and count_floor_plan_documents(conn, notice_version_id) > 0:
             counts["skipped"] += 1
             return counts
         target = find_floor_plan_target(conn, notice_version_id)
@@ -72,23 +84,50 @@ def update_notice_floor_plans(
     counts["complexes_matched"] += search.complexes_matched
     counts["errors"] += search.errors
     collected_at = now()
-    documents = [
-        _build_document(ref, notice_version_id, store, client, counts, collected_at)
-        for ref in search.refs
-    ]
+    documents = []
+    for ref in search.refs:
+        known = stored.get(ref.image_url)
+        if known is None:
+            documents.append(
+                _build_document(ref, notice_version_id, store, client, counts, collected_at)
+            )
+        else:
+            _refresh_document(ref, known, notice_version_id, connect, store, client, counts)
     if documents:
         with connect() as conn:
             counts["added"] += add_notice_documents(conn, notice_version_id, documents)
     logger.info(
-        "%s 평면도 %d장 더함(받기 %d·실패 %d, 단지 %d/%d)",
+        "%s 평면도 %d장 더함·%d장 고침(받기 %d·실패 %d, 단지 %d/%d)",
         notice_version_id,
         counts["added"],
+        counts["updated"],
         counts["downloaded"],
         counts["download_failed"],
         counts["complexes_matched"],
         counts["complexes"],
     )
     return counts
+
+
+def _refresh_document(
+    ref: FloorPlanRef,
+    known: StoredFloorPlan,
+    notice_version_id: str,
+    connect: OpenConnection,
+    store: ObjectStore,
+    client: FloorPlanClient,
+    counts: Counter[str],
+) -> None:
+    """이미 있는 행의 단지 이름·주택형을 고치고, 받지 못했던 이미지면 받아 채운다."""
+    s3_key = content_hash = None
+    if not known.has_file:
+        s3_key, content_hash = _download(ref, notice_version_id, store, client, counts)
+    payload = {"house_type": ref.house_type, "complex_name": ref.complex_name}
+    with connect() as conn:
+        update_floor_plan_document(
+            conn, known.row_id, payload, s3_key=s3_key, content_hash=content_hash
+        )
+    counts["updated"] += 1
 
 
 def _build_document(
@@ -99,22 +138,7 @@ def _build_document(
     counts: Counter[str],
     collected_at: datetime,
 ) -> Document:
-    s3_key = content_hash = None
-    try:
-        content = client.fetch_bytes(ref.image_url)
-        reason = _find_bad_image(content)
-    except ExternalServiceError as error:
-        reason = str(error)
-    if reason is None:
-        detected = detect_file_format(content)
-        content_hash = hashlib.sha256(content).hexdigest()
-        s3_key = build_raw_key(content_hash, detected.extension)
-        if not store.has_object(s3_key):
-            store.save_object(s3_key, content, _CONTENT_TYPES[detected.extension])
-        counts["downloaded"] += 1
-    else:
-        counts["download_failed"] += 1
-        logger.warning("%s 평면도 받기 실패 (%s): %s", notice_version_id, ref.file_name, reason)
+    s3_key, content_hash = _download(ref, notice_version_id, store, client, counts)
     if content_hash is not None:
         document_id = f"DOC-{content_hash[:16]}"
     else:
@@ -130,8 +154,35 @@ def _build_document(
         s3_key=s3_key,
         content_hash=content_hash,
         house_type=ref.house_type,
+        complex_name=ref.complex_name,
         collected_at=collected_at,
     )
+
+
+def _download(
+    ref: FloorPlanRef,
+    notice_version_id: str,
+    store: ObjectStore,
+    client: FloorPlanClient,
+    counts: Counter[str],
+) -> tuple[str | None, str | None]:
+    """이미지를 받아 S3에 두고 (S3 키, 해시)를 돌려준다. 받지 못하면 (None, None)."""
+    try:
+        content = client.fetch_bytes(ref.image_url)
+        reason = _find_bad_image(content)
+    except ExternalServiceError as error:
+        reason = str(error)
+    if reason is not None:
+        counts["download_failed"] += 1
+        logger.warning("%s 평면도 받기 실패 (%s): %s", notice_version_id, ref.file_name, reason)
+        return None, None
+    detected = detect_file_format(content)
+    content_hash = hashlib.sha256(content).hexdigest()
+    s3_key = build_raw_key(content_hash, detected.extension)
+    if not store.has_object(s3_key):
+        store.save_object(s3_key, content, _CONTENT_TYPES[detected.extension])
+    counts["downloaded"] += 1
+    return s3_key, content_hash
 
 
 def _find_bad_image(content: bytes) -> str | None:

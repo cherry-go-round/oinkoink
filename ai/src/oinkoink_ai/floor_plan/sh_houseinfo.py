@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from oinkoink_ai.floor_plan.client import FloorPlanClient
@@ -36,7 +37,8 @@ class SHHouseInfoFinder:
         complex_code = self.find_complex_code(unit)
         if complex_code is None:
             return []
-        return self.fetch_complex_floor_plans(complex_code)
+        refs = self.fetch_complex_floor_plans(complex_code)
+        return [replace(ref, complex_name=unit.name) for ref in refs]
 
     def find_complex_code(self, unit: RecruitComplex) -> str | None:
         keyword = clean_complex_name(unit.name, drop_words=(unit.sigungu or "",))

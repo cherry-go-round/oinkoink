@@ -25,6 +25,8 @@ class FloorPlanRef:
     image_url: str
     file_name: str  # 원문 파일명이나 이미지 이름
     house_type: str | None  # 주택형 기관 원값. 한 장에 모든 형이 있으면 None
+    # 평면도가 속한 단지 이름 원값(SH 모집단위·우리 단지·GH 지구명). 모르면 None(628)
+    complex_name: str | None = None
 
 
 @dataclass(frozen=True)

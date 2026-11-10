@@ -27,7 +27,8 @@
   목록·상세를 다시 받아 DB에 있는 게시글만 단지 목록을 꺼내고, 위치·주변 시설을 찾아 저장한다.
   배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
 - `fill-floor-plans [--agency LH|SH|GH] [--ids NV…]`: 이미 저장한 공고(현재 버전)에 주택형별
-  평면도를 채운다(623). LH·GH 공고 화면, 마이홈포털(기존 LH 단지), SH주택정보(SH 단지)를
+  평면도를 채운다(623). `--refresh`면 평면도가 있는 버전도 다시 찾아 단지 이름·주택형을
+  고친다(628). LH·GH 공고 화면, 마이홈포털(기존 LH 단지), SH주택정보(SH 단지)를
   부르고 이미지를 S3에 둔다. 평면도 행이 이미 있는 버전은 건너뛴다. 배치는 새로 저장한 공고마다
   같은 일을 한다.
 - `refresh-nearby`: 이미 저장한 단지 행 중 주변 시설이 옛 종류인 행만 저장된 좌표로 시설을 다시
@@ -260,9 +261,17 @@ def _build_floor_plan_update(
 
 
 def run_fill_floor_plans(
-    settings: Settings, connect: Connect, *, agencies: Sequence[Agency], ids: Sequence[str]
+    settings: Settings,
+    connect: Connect,
+    *,
+    agencies: Sequence[Agency],
+    ids: Sequence[str],
+    refresh: bool = False,
 ) -> int:
-    """이미 저장한 공고의 현재 버전에 평면도를 채운다(623). `ids`가 있으면 그 버전만."""
+    """이미 저장한 공고의 현재 버전에 평면도를 채운다(623). `ids`가 있으면 그 버전만.
+
+    `refresh`(628)면 평면도 행이 있는 버전도 다시 찾아 단지 이름·주택형을 고친다.
+    """
     if ids:
         targets = list(ids)
     else:
@@ -275,7 +284,12 @@ def run_fill_floor_plans(
         for notice_version_id in targets:
             total.update(
                 update_notice_floor_plans(
-                    lambda: connect(settings), store, client, finder, notice_version_id
+                    lambda: connect(settings),
+                    store,
+                    client,
+                    finder,
+                    notice_version_id,
+                    refresh=refresh,
                 )
             )
     logger.info("fill-floor-plans: 공고 버전 %d개, %s", len(targets), dict(total))
@@ -617,6 +631,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     floor = commands.add_parser("fill-floor-plans", help="저장한 공고에 평면도 채우기(623)")
     floor.add_argument("--agency", default="LH,SH,GH", help="기관(쉼표). 기본 LH,SH,GH")
     floor.add_argument("--ids", default="", help="이 공고 버전 id(쉼표)만. 예: NV-SH428-1")
+    floor.add_argument(
+        "--refresh",
+        action="store_true",
+        help="평면도가 있는 버전도 다시 찾아 단지 이름·주택형을 고친다(628)",
+    )
     fill = commands.add_parser("fill-complexes", help="저장한 LH 공고의 단지 위치 채우기(505)")
     fill.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
     fill.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
@@ -660,6 +679,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             open_connection,
             agencies=[Agency(a.strip().upper()) for a in args.agency.split(",") if a.strip()],
             ids=[i.strip() for i in args.ids.split(",") if i.strip()],
+            refresh=args.refresh,
         )
     if args.command == "fill-complexes":
         return run_fill_complexes(settings, args.start, args.end, open_connection)

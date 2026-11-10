@@ -116,7 +116,8 @@ const NAME_NOISE_WORDS = [
   '단지',
 ];
 
-function getNameCore(name: string): string {
+/** 단지 이름의 지명 부분. 평면도 단지 맞추기(-628)도 같은 규칙을 쓴다. */
+export function getNameCore(name: string): string {
   let core = name.replace(/\([^)]*\)/g, '').replace(/[^가-힣]/g, '');
   for (const word of NAME_NOISE_WORDS) {
     core = core.replaceAll(word, '');

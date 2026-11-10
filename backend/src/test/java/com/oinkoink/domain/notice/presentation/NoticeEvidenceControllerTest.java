@@ -23,8 +23,11 @@ import com.oinkoink.domain.notice.application.NoticeEvidenceService;
 import com.oinkoink.domain.notice.application.NoticeFileService;
 import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
 import com.oinkoink.domain.notice.application.dto.response.FileAccessResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFloorPlansResponse;
+import com.oinkoink.domain.notice.application.dto.response.NoticeFloorPlansResponse.FloorPlanItem;
 import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
 import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectException;
+import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.application.exception.NoticeFileNotFoundException;
 
 /**
@@ -69,6 +72,24 @@ class NoticeEvidenceControllerTest {
         mockMvc.perform(get("/api/files/{fileId}/access", "DOC-none"))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value("FILE_NOT_FOUND"));
+    }
+
+    @Test
+    void floorPlansShowSourceAndSignedImageAndUnknownNoticeIsNotFound() throws Exception {
+        when(fileService.getFloorPlans("N-1")).thenReturn(new NoticeFloorPlansResponse("N-1", List.of(
+            new FloorPlanItem("DOC-a", "31A(청년)", "정선사북 행복주택", "31A.jpg", "LH청약플러스",
+                "https://apply.lh.or.kr/upload/a.jpg", "https://bucket/raw/a.jpg?X-Amz-Signature=x",
+                OffsetDateTime.parse("2026-11-10T10:05:00+09:00")))));
+        when(fileService.getFloorPlans("N-none")).thenThrow(new NoticeDetailNotFoundException("N-none"));
+
+        mockMvc.perform(get("/api/notices/{noticeId}/floor-plans", "N-1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.floorPlans[0].houseType").value("31A(청년)"))
+            .andExpect(jsonPath("$.data.floorPlans[0].complexName").value("정선사북 행복주택"))
+            .andExpect(jsonPath("$.data.floorPlans[0].sourceName").value("LH청약플러스"))
+            .andExpect(jsonPath("$.data.floorPlans[0].imageUrl").value("https://bucket/raw/a.jpg?X-Amz-Signature=x"));
+        mockMvc.perform(get("/api/notices/{noticeId}/floor-plans", "N-none"))
+            .andExpect(status().isNotFound());
     }
 
     @Test

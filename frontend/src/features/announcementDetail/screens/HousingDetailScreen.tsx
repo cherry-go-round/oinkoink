@@ -16,11 +16,14 @@ import { textStyles } from '@/theme/typography';
 import { findComplexForUnit } from '../complexMap';
 import { ComplexExplorer } from '../components/housing/ComplexExplorer';
 import { DepositConversionCard } from '../components/housing/DepositConversionCard';
+import { FloorPlanSection } from '../components/housing/FloorPlanSection';
 import { HouseTypeCard } from '../components/housing/HouseTypeCard';
 import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
 import { useDepositConversions } from '../hooks/useDepositConversions';
+import { useFloorPlans } from '../hooks/useFloorPlans';
 import { useHousingUnit } from '../hooks/useHousingUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
+import { listUnitFloorPlans, sortFloorPlansByRows } from '../floorPlans';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
 import type { DepositConversionDirection, HousingUnitDetail, RentConditionRow } from '../types';
 
@@ -63,8 +66,10 @@ function getSupplyInfoRows(
 }
 
 /**
- * 주택 상세(Figma `396:285`). 대표 이미지 자리 → 이름·지역 → 위치·주변 시설 → 주택형별 임대 조건 → 보증금 전환 →
- * 공급 정보. 위치는 이 모집단위에 맞는 기관 단지(A28)가 하나로 정해질 때만 보인다(-505). 평면도는 데이터가 없어 두지 않는다. 임대조건 행의 공고문 근거는 A8 `RENT_CONDITION`으로 연다.
+ * 주택 상세(Figma `396:285`). 대표 이미지 자리 → 이름·지역 → 위치·주변 시설 → 주택형별 임대 조건 → 평면도 → 보증금
+ * 전환 → 공급 정보. 위치는 이 모집단위에 맞는 기관 단지(A28)가 하나로 정해질 때만 보인다(-505). 평면도(A30, -628)는
+ * 이 모집단위 단지의 것만 임대 조건 주택형 순서로 놓고 출처·원문 링크를 붙인다. 임대조건 행의 공고문 근거는 A8
+ * `RENT_CONDITION`으로 연다.
  */
 export function HousingDetailScreen({
   noticeId,
@@ -84,6 +89,19 @@ export function HousingDetailScreen({
     [unitName, complexesRequest.data],
   );
   const unitComplexes = useMemo(() => (unitComplex ? [unitComplex] : []), [unitComplex]);
+  // 평면도(A30)도 부가 정보라 실패하면 칸만 뺀다.
+  const floorPlansRequest = useFloorPlans(noticeId);
+  const rentRows = detail?.rentConditions.rows;
+  const unitFloorPlans = useMemo(
+    () =>
+      floorPlansRequest.data
+        ? sortFloorPlansByRows(
+            listUnitFloorPlans(floorPlansRequest.data.floorPlans, unitName),
+            rentRows ?? [],
+          )
+        : null,
+    [floorPlansRequest.data, unitName, rentRows],
+  );
   // 보증금 전환(A18). 전환 가능한 행이 있을 때만, 임대 조건 표와 따로 부른다(실패해도 표는 보인다).
   const hasConvertibleRow =
     detail?.rentConditions.rows.some((row) => row.conversionAvailable) ?? false;
@@ -219,6 +237,13 @@ export function HousingDetailScreen({
                 ))
               : null}
           </View>
+
+          {unitFloorPlans ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>평면도</Text>
+              <FloorPlanSection floorPlans={unitFloorPlans} />
+            </View>
+          ) : null}
 
           {/* 전환 가능한 행이 없는 공고에는 계산기를 두지 않는다. */}
           {hasConvertibleRow ? (

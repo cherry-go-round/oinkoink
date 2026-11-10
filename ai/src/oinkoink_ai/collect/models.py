@@ -78,7 +78,7 @@ class CollectedFile:
     use: AttachmentUse
     document_kind: DocumentKind
     file_format: FileFormat | None = None  # 앞 바이트로 판정한 실제 형식. 못 받았으면 None
-    extension: str | None = None  # S3 키의 확장자(이미지는 jpg·png·bmp)
+    extension: str | None = None  # S3 키의 확장자(이미지는 jpg·png·bmp·gif)
     content_hash: str | None = None
     s3_key: str | None = None
     size: int | None = None

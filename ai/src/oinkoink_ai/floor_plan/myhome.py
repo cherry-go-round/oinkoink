@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from typing import Any
 
 from oinkoink_ai.floor_plan.client import FloorPlanClient
@@ -56,7 +57,8 @@ class MyHomeFinder:
         house = self.find_house(complex_info)
         if house is None:
             return []
-        return self.fetch_house_floor_plans(house["hsmpSn"], house["atchFileId"])
+        refs = self.fetch_house_floor_plans(house["hsmpSn"], house["atchFileId"])
+        return [replace(ref, complex_name=complex_info.name or None) for ref in refs]
 
     def find_house(self, complex_info: NoticeComplex) -> dict[str, str] | None:
         """주소가 같은 마이홈포털 단지 하나(`hsmpSn`·`atchFileId`). 이미지가 없으면 None."""

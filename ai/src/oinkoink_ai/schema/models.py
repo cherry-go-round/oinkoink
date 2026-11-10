@@ -308,6 +308,8 @@ class Document(SchemaModel):
     converted_s3_key: str | None = None
     # 평면도 이미지의 주택형 기관 원값("31A(청년)", "49A", "36L", 623). 다른 문서는 비어 있다
     house_type: str | None = None
+    # 평면도가 속한 단지 이름 원값(628). 여러 단지 공고에서 단지별로 나눈다. 모르면 비어 있다
+    complex_name: str | None = None
     collected_at: datetime
     added_by_retry: bool | None = None
 

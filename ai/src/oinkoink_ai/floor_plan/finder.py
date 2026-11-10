@@ -55,7 +55,12 @@ class FloorPlanFinder:
                 self._try(
                     search,
                     target,
-                    lambda: fetch_lh_floor_plans(self._client, self._lh_base_url, notice_url),
+                    lambda: fetch_lh_floor_plans(
+                        self._client,
+                        self._lh_base_url,
+                        notice_url,
+                        [c.name for c in target.complexes],
+                    ),
                 )
             if not search.refs:
                 for complex_info in target.complexes:

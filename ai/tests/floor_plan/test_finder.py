@@ -121,6 +121,8 @@ def test_lh_notice_page_first(settings: Settings) -> None:
     assert [(r.source, r.house_type, r.image_url) for r in search.refs] == [
         (FloorPlanSource.LH_NOTICE, "31A(청년)", f"{LH}/upload/Files/upload_dec/2025/a.jpg")
     ]
+    # 단지 탭 하나와 우리 단지 하나가 같은 순서라 단지 이름을 붙인다
+    assert search.refs[0].complex_name == "인천논현 2단지 국민임대"
     assert search.complexes == 0  # 공고 화면에 있으면 마이홈포털을 부르지 않는다
     assert not any(p.startswith("myhome.example/hws") for p in sites.paths)
 
@@ -139,8 +141,8 @@ def test_lh_falls_back_to_myhome_by_address(settings: Settings, houses: list[dic
 
     search = _finder(settings, sites).fetch_floor_plans(target)
 
-    assert [(r.source, r.house_type, r.file_name) for r in search.refs] == [
-        (FloorPlanSource.MYHOME, "39A", "39A")
+    assert [(r.source, r.house_type, r.file_name, r.complex_name) for r in search.refs] == [
+        (FloorPlanSource.MYHOME, "39A", "39A", "인천논현 2단지 국민임대")
     ]
     assert search.refs[0].image_url == (
         f"{MYHOME}/jfile/preview.do?fileId=FLE00006074&fileSeq=1&beanId=null&uploadPathKey="
@@ -178,6 +180,7 @@ def test_sh_matches_by_gu_and_uses_houseinfo_path(settings: Settings) -> None:
         (FloorPlanSource.SH_HOUSEINFO, "17", f"{SH}/houseinfo/upload/lease/17.jpg"),
         (FloorPlanSource.SH_HOUSEINFO, "29S", f"{SH}/houseinfo/upload/lease/29S.jpg"),
     ]
+    assert {r.complex_name for r in search.refs} == {"강동리엔파크 14단지"}
 
 
 def test_robots_block_is_counted_not_raised(settings: Settings) -> None:

@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.NoticeFile;
+import com.oinkoink.domain.notice.application.NoticeEvidenceQueryRepository.NoticeFloorPlan;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
@@ -31,7 +32,7 @@ class JdbcNoticeEvidenceQueryRepositoryTest {
     private JdbcClient jdbcClient;
 
     @Test
-    @DisplayName("평면도 문서는 A10 목록에서 빠지고 문서 id로는 열린다")
+    @DisplayName("평면도 문서는 A10 목록에서 빠지고 문서 id·평면도 목록(A30)으로는 나온다")
     void floorPlanIsExcludedFromFileListButStillFound() {
         jdbcClient.sql("""
             insert into housing.notice_document (notice_version_id, document_kind, file_format, source_url,
@@ -45,5 +46,8 @@ class JdbcNoticeEvidenceQueryRepositoryTest {
         assertThat(query.findFiles(900001)).extracting(NoticeFile::fileId)
             .containsExactly("DOC-b40127b8ea0f0d07", "DOC-52279bd57fac9b00");
         assertThat(query.findFile("DOC-a0a0a0a0a0a0a0a0")).map(NoticeFile::objectKey).contains("raw/a.jpg");
+        assertThat(query.findFloorPlans(900001)).containsExactly(new NoticeFloorPlan("DOC-a0a0a0a0a0a0a0a0", "31A.jpg",
+            "raw/a.jpg", "https://apply.lh.or.kr/upload/Files/upload_dec/a.jpg", "31A(청년)", null));
+        assertThat(query.findFloorPlans(900002)).isEmpty();
     }
 }
