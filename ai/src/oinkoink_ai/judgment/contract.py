@@ -105,12 +105,34 @@ class History(Model):
     records: list[dict[str, Any]] = []
 
 
+class FactHistoryEntry(Model):
+    """본인 칸 하나의 한 시점 값(-578, BE ADR 0020). `from`부터 적용한다.
+
+    `value`는 `ANSWERED`일 때만 온다. 값 모양은 `facts`와 같다(지역 칸은 이름).
+    """
+
+    model_config = ConfigDict(
+        extra="forbid", validate_by_name=True, validate_by_alias=True, serialize_by_alias=True
+    )
+
+    # `from`은 Python 예약어라 별칭으로 받는다
+    from_: date = Field(alias="from")
+    state: Literal["ANSWERED", "NOT_APPLICABLE", "UNKNOWN", "NOT_ANSWERED"]
+    value: Any = None
+
+
 class Person(Model):
     """본인 스냅샷. 칸 이름은 카탈로그 식별자다(-413·-414). 배우자는 행이 없어 본인 칸
     `spouse_*`로 오고, 엔진이 사람 하나로 만든다(`context.py`, -414 D3).
 
     값 있음 / 모름 / 해당 없음 / 미입력(키 없음)을 섞지 않는다. 0·`false`·빈 목록·선택지
     「해당 없음」(`NONE`)은 값이다(-447 D5).
+
+    `facts`·`unknown_fields`·`not_applicable_fields`는 지금 값이다. `fact_history`는 값이 바뀐
+    적 있는 본인 칸의 시점별 값이다(-624, BE -578·ADR 0020). `{칸: [{from, state, value}]}`이고
+    행이 2개 이상인 칸만 온다. 엔진은 규칙을 계산할 때 그 규칙의 기준일과 같거나 앞인 `from` 중
+    가장 늦은 행을 쓰고(기준일이 첫 `from`보다 앞이면 첫 행), 규칙 밖(경로 식별·서류·적용 대상)은
+    공고일로 고른다. 이 칸에 없는 칸은 지금 값을 읽는다(`fact_history.py`).
     """
 
     profile_version: int
@@ -119,6 +141,7 @@ class Person(Model):
     not_applicable_fields: list[str] = []
     members: list[Member] = []
     history: History
+    fact_history: dict[str, list[FactHistoryEntry]] = {}
 
 
 class NoticeMemberAnswers(Model):

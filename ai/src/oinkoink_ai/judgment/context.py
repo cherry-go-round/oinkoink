@@ -11,6 +11,7 @@ from datetime import date
 from typing import Any
 
 from oinkoink_ai.judgment.contract import DetailRequest, NoticeAnswers, NoticeMemberAnswers
+from oinkoink_ai.judgment.fact_history import apply_fact_history
 from oinkoink_ai.judgment.values import (
     Known,
     Missing,
@@ -75,7 +76,8 @@ def apply_notice_answers(request: DetailRequest) -> DetailRequest:
     """이 공고의 공고 전용 답(`notice_answers`, -392 D3)을 사람 스냅샷 위에 덮은 요청.
 
     같은 칸이면 공고 답이 앞선다. 답한 칸은 프로필의 모름·해당 없음에서 빼고, 공고에서 모름·해당
-    없음이면 프로필 값을 뺀다. 세대원(자녀) 답은 같은 `member_id`에 덮고, 요청에 없는 세대원 답은
+    없음이면 프로필 값을 뺀다. 시점별 값(`fact_history`)에서도 그 칸을 빼서 어느 기준일이든 공고
+    답을 읽는다(-624). 세대원(자녀) 답은 같은 `member_id`에 덮고, 요청에 없는 세대원 답은
     버린다. 답이 없으면 요청을 그대로 돌려준다.
     """
     answers = request.notice_answers
@@ -104,12 +106,18 @@ def apply_notice_answers(request: DetailRequest) -> DetailRequest:
                 }
             )
         )
+    answered = (
+        {k for k, v in answers.facts.items() if v is not None}
+        | set(answers.unknown_fields)
+        | set(answers.not_applicable_fields)
+    )
     new_person = person.model_copy(
         update={
             "facts": facts,
             "unknown_fields": unknown,
             "not_applicable_fields": not_applicable,
             "members": members,
+            "fact_history": {k: v for k, v in person.fact_history.items() if k not in answered},
         }
     )
     return request.model_copy(update={"person": new_person})
@@ -244,17 +252,38 @@ class JudgmentContext:
     # 서류 조건 안에서 `points_selected`(받으려는 배점 항목)를 가점 결과로 읽을 때(-385, 11/03:
     # 사용자가 고르지 않고 해당 항목은 모두 받는다). None이면 요청 `points_selected`를 읽는다
     points_selected_resolver: Callable[[str], Value] | None = field(default=None, repr=False)
+    # 사람 값을 고른 날(-624). 규칙 안은 그 규칙의 기준일, 규칙 밖은 공고일이다(`with_fact_date`)
+    fact_date: date | None = None
     _scopes: dict[str, HouseholdScope] = field(default_factory=dict, repr=False)
     _tables: dict[str, LookupTable] = field(default_factory=dict, repr=False)
+    # 날짜별로 고른 요청. 규칙마다 다시 만들지 않게 같은 판정의 맥락끼리 나눠 쓴다
+    _requests_by_fact_date: dict[date, DetailRequest] = field(default_factory=dict, repr=False)
 
     @classmethod
     def create(cls, extraction: ExtractionResult, request: DetailRequest) -> JudgmentContext:
-        return cls(
+        """판정 맥락. 사람 값은 공고일로 고른 채 시작한다(-624, 규칙 밖에서 읽는 값)."""
+        ctx = cls(
             extraction=extraction,
             request=request,
             _scopes={s.household_scope_id: s for s in extraction.household_scope},
             _tables={t.lookup_table_id: t for t in extraction.lookup_table},
         )
+        return ctx.with_fact_date(ctx.notice_version.notice_date)
+
+    def with_fact_date(self, day: date) -> JudgmentContext:
+        """사람 값을 `day`의 시점별 값으로 고른 맥락(-624). 사람 값은 모두 `request.person`에서
+        읽으므로(본인·배우자·같은 등본 묶음·5-2·계산 칼럼) 요청의 사람만 바꾼다. 시점별 값은
+        그대로 두어 다른 날로 다시 고를 수 있다. 이력이 없으면 요청을 그대로 둔다."""
+        if day == self.fact_date:
+            return self
+        if not self.request.person.fact_history:
+            return replace(self, fact_date=day)
+        request = self._requests_by_fact_date.get(day)
+        if request is None:
+            person = apply_fact_history(self.request.person, day)
+            request = self.request.model_copy(update={"person": person})
+            self._requests_by_fact_date[day] = request
+        return replace(self, request=request, fact_date=day)
 
     @property
     def notice_version(self) -> NoticeVersion:

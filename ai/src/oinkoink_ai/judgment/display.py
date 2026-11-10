@@ -16,7 +16,7 @@ from typing import Any
 from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
 from oinkoink_ai.judgment.contract import Condition, Display, DisplayPart, Threshold, ThresholdRef
 from oinkoink_ai.judgment.contract import ScopeUnit as ContractScopeUnit
-from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_expr
+from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_expr, read_rule_fact_date
 from oinkoink_ai.judgment.household import is_unlisted, list_scope_members
 from oinkoink_ai.judgment.operands import resolve_operand, to_date
 from oinkoink_ai.judgment.values import Known, Unjudgeable
@@ -73,6 +73,8 @@ def build_condition(evaluation: RuleEvaluation, ctx: JudgmentContext) -> Conditi
 
 
 def build_display(rule: Rule, ctx: JudgmentContext) -> Display:
+    # 사용자 값은 규칙 계산과 같은 날 값이다(-624)
+    ctx = ctx.with_fact_date(read_rule_fact_date(rule, ctx))
     data: dict[str, Any] = {
         "subject_label": rule.subject_label,
         "source_label": rule.source_label,
