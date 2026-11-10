@@ -44,6 +44,12 @@ oinkoink:
     redirect-uri: https://app.example.test/auth/kakao/callback
     connect-timeout: 2s
     read-timeout: 5s
+  kakao-local:
+    # 테스트는 진짜 카카오를 부르지 않는다. 가짜 주소라 검색은 503이다(클라이언트는 가짜 서버로 따로 본다)
+    keyword-uri: http://127.0.0.1:1/v2/local/search/keyword.json
+    rest-api-key: test-only-kakao-local-key
+    connect-timeout: 2s
+    read-timeout: 5s
   tmap:
     # 테스트는 진짜 TMAP을 부르지 않는다. 키를 비워 모든 칸이 UNAVAILABLE이다(클라이언트는 가짜 서버로 따로 본다)
     transit-uri: http://127.0.0.1:1/transit/routes
