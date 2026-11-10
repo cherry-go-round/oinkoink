@@ -1129,6 +1129,37 @@ def test_saved_notice_complexes_are_located(fake_store, monkeypatch) -> None:
     assert summary["complexes"] == 1 and summary["complexes_located"] == 1
 
 
+def test_notice_without_agency_complexes_locates_house_buildings(fake_store, monkeypatch) -> None:
+    calls = []
+
+    def update(connect, geo, version_id):
+        calls.append((geo, version_id))
+        return Counter({"buildings": 2, "located": 2})
+
+    monkeypatch.setattr(batch, "update_house_complexes", update)
+    geo = object()
+    summary = run_batch(
+        _job(),
+        collectors=[FakeLHCollector([JEJU], {JEJU_ID: JEJU_ATTACHMENTS})],
+        connect=lambda: nullcontext(object()),
+        deps=_deps(),
+        limits=BatchLimits(),
+        today=TODAY,
+        geo=geo,
+    )
+
+    assert calls == [(geo, f"NV-LH-{JEJU_ID}-1")]
+    assert summary["complexes"] == 2 and summary["complexes_located"] == 2
+
+
+def test_house_buildings_need_geo_client(fake_store, monkeypatch) -> None:
+    monkeypatch.setattr(batch, "update_house_complexes", lambda *args: pytest.fail("부르면 안 됨"))
+
+    summary = _run(FakeLHCollector([JEJU], {JEJU_ID: JEJU_ATTACHMENTS}))
+
+    assert "complexes" not in summary and "complex_failed" not in summary
+
+
 def test_complex_failure_does_not_change_notice_result(fake_store, monkeypatch) -> None:
     def update(connect, geo, version_id, complexes):
         raise RuntimeError("DB 오류")
