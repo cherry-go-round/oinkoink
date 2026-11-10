@@ -33,7 +33,7 @@ public interface MultipleApplicationNoticeApi {
             useReturnTypeSchema = true,
             content = @Content(
                 mediaType = "application/json",
-                examples = @ExampleObject(value = NoticeMultipleApplicationExamples.NOTICES)
+                examples = @ExampleObject(value = NoticeMultipleApplicationExamples.RECORDS)
             )
         ),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(

@@ -45,6 +45,20 @@ class ReserveReplacementRuleTest {
     }
 
     @Test
+    @DisplayName("원문 충돌이어도 이미 비단정적인 예비 교체 문형을 유지한다")
+    void conflictingEvidenceRemainsNonDefinitive() {
+        var older = candidate(1, "N-A", facts("NATIONAL", D1, D1, D1), true,
+            new Evidence("R-N-A", List.of("C-N-A"), true));
+        var newer = candidate(2, "N-B", facts("NATIONAL", D2, D1, D1), false);
+
+        assertThat(ReserveReplacementRule.pair(List.of(older, newer))).singleElement().satisfies(result -> {
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_MAY_BE_REPLACED);
+            assertThat(result.guidance().wording()).isNotEqualTo(Wording.RESTRICTED);
+            assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-A");
+        });
+    }
+
+    @Test
     @DisplayName("공고일이 같으면 접수 시작일이, 그것도 같으면 발표일이 빠른 쪽에 안내한다")
     void laterStagesDecideWhenEarlierDatesAreEqual() {
         var byApply = ReserveReplacementRule.pair(List.of(
@@ -209,9 +223,138 @@ class ReserveReplacementRuleTest {
             candidate(2, "N-A", facts("NATIONAL", D1, D1, D1), true)))).isEmpty();
     }
 
+    @Test
+    @DisplayName("공고 상세의 날짜가 불확실하면 한 쌍을 한 줄로 안내한다")
+    void targetWithUncertainDatesProducesOneResult() {
+        var record = candidate(1, "N-A", new Facts("NATIONAL", null, false, D1, D1), true);
+        var target = candidate(0, "N-T", facts("NATIONAL", D2, D1, D1), false);
+
+        assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement()
+            .satisfies(result -> {
+                assertThat(result.applicationId()).isEqualTo(1);
+                assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+                assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
+            });
+    }
+
+    @Test
+    @DisplayName("공고 상세는 여러 기록을 서로 비교하지 않고 각각 대상과 대조한다")
+    void targetIsComparedWithEachRecordIndependently() {
+        var older = candidate(1, "N-A", facts("NATIONAL", D1, D1, D1), true);
+        var newer = candidate(2, "N-B", facts("NATIONAL", D3, D1, D1), true);
+        var target = candidate(0, "N-T", facts("NATIONAL", D2, D1, D1), true);
+
+        assertThat(ReserveReplacementRule.pair(List.of(older, newer), target)).hasSize(2)
+            .extracting(Pairing::applicationId).containsExactlyInAnyOrder(1L, 2L);
+        assertThat(ReserveReplacementRule.pair(List.of(older, newer), target))
+            .allSatisfy(result -> {
+                assertThat(result.guidance().label()).isEqualTo(Label.FUTURE_IMPACT);
+                assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+                assertThat(result.guidance().futureReserveImpact().affectedNoticeId())
+                    .isEqualTo(result.applicationId() == 1 ? "N-A" : "N-T");
+                assertThat(result.guidance().recordNoticeId()).isEqualTo(result.applicationId() == 1 ? "N-A" : "N-B");
+            });
+    }
+
+    @Test
+    @DisplayName("두 조항이 모두 있으면 대상이 더 빨라도 기존 기록 공고의 조항을 우선한다")
+    void targetPairPrefersRecordEvidenceRegardlessOfDate() {
+        var record = candidate(1, "N-A", facts("NATIONAL", D2, D1, D1), true);
+        var target = candidate(0, "N-T", facts("NATIONAL", D1, D1, D1), true);
+
+        assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement().satisfies(result -> {
+            assertThat(result.applicationId()).isEqualTo(1);
+            assertThat(result.evidenceApplicationId()).isEqualTo(1);
+            assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-A");
+        });
+    }
+
+    @Test
+    @DisplayName("세 날짜가 모두 같거나 비교 중 불확실하면 B14는 둘 중 하나를 한 줄로 반환한다")
+    void targetSameOrUncertainDatesAreOneUndecidedResult() {
+        var target = candidate(0, "N-T", facts("HAPPY", D1, D2, D3), true);
+        var cases = List.of(facts("HAPPY", D1, D2, D3),
+            new Facts("HAPPY", D1, true, null, D3), new Facts("HAPPY", D1, false, D2, D3));
+        for (var currentFacts : cases) {
+            var record = candidate(1, "N-A", currentFacts, false);
+            assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement().satisfies(result -> {
+                assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+                assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
+                assertThat(result.guidance().futureReserveImpact().affectedNoticeName()).isNull();
+            });
+        }
+    }
+
+    @Test
+    @DisplayName("대상 법정 유형이 다르면 기록들 간에 대조 가능한 조항이 있어도 결과가 없다")
+    void differentTargetTypeDoesNotReturnRecordToRecordPair() {
+        var first = candidate(1, "N-A", facts("NATIONAL", D1, D1, D1), true);
+        var second = candidate(2, "N-B", facts("NATIONAL", D3, D1, D1), true);
+        var target = candidate(0, "N-T", facts("HAPPY", D2, D1, D1), true);
+        assertThat(ReserveReplacementRule.pair(List.of(first, second), target)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("B14도 접수 시작일과 발표일 순으로 영향 공고를 정한다")
+    void targetComparisonUsesApplyAndAnnouncementDates() {
+        var record = candidate(1, "N-A", facts("HAPPY", D1, D2, D3), true);
+        var earlierApply = candidate(0, "N-T", facts("HAPPY", D1, D1, D3), false);
+        var earlierAnnouncement = candidate(0, "N-T", facts("HAPPY", D1, D2, D2), false);
+        for (var target : List.of(earlierApply, earlierAnnouncement)) {
+            assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement().satisfies(result -> {
+                assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+                assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-T");
+            });
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"NATIONAL", "PERMANENT", "HAPPY", "INTEGRATED"})
+    @DisplayName("B14의 건설형 네 법정 유형에서 한쪽 조항만 있어도 안내한다")
+    void targetComparisonAcceptsAllFourLegalTypes(String type) {
+        var record = candidate(1, "N-A", facts(type, D1, D1, D1), false);
+        var target = candidate(0, "N-T", facts(type, D2, D1, D1), true);
+        assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement().satisfies(result -> {
+            assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-T");
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-A");
+        });
+    }
+
+    @Test
+    @DisplayName("B14에서 양쪽 조항이 없거나 예비가 아닌 기록은 제외한다")
+    void targetComparisonExcludesMissingEvidenceAndInvalidRecords() {
+        var target = candidate(0, "N-T", facts("NATIONAL", D2, D1, D1), false);
+        var valid = candidate(1, "N-A", facts("NATIONAL", D1, D1, D1), false);
+        assertThat(ReserveReplacementRule.pair(List.of(valid), target)).isEmpty();
+        var invalid = List.of(
+            new Candidate(2, record("N-B", ApplicationStatus.SELECTED, false, null), valid.facts(), evidence("N-B")),
+            new Candidate(3, record("N-C", ApplicationStatus.RESERVE, true, null), valid.facts(), evidence("N-C")),
+            new Candidate(4, record("N-D", ApplicationStatus.RESERVE, false, "WITHDRAWN"), valid.facts(),
+                evidence("N-D")),
+            new Candidate(5, record(null, ApplicationStatus.RESERVE, false, null), valid.facts(), evidence("N-E")));
+        assertThat(ReserveReplacementRule.pair(invalid, target)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("B14의 충돌 조항도 조건부 가능성 문형으로 표현한다")
+    void targetConflictingEvidenceRemainsFuturePossibility() {
+        var record = candidate(1, "N-A", facts("NATIONAL", D1, D1, D1), true,
+            new Evidence("R-N-A", List.of("C-N-A"), true));
+        var target = candidate(0, "N-T", facts("NATIONAL", D2, D1, D1), false);
+        assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement().satisfies(result -> {
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-A");
+        });
+    }
+
     private static Candidate candidate(long id, String noticeId, Facts facts, boolean evidence) {
         return new Candidate(id, record(noticeId, ApplicationStatus.RESERVE, false, null), facts,
             evidence ? evidence(noticeId) : null);
+    }
+
+    private static Candidate candidate(long id, String noticeId, Facts facts, boolean evidence, Evidence value) {
+        return new Candidate(id, record(noticeId, ApplicationStatus.RESERVE, false, null), facts,
+            evidence ? value : null);
     }
 
     private static Evidence evidence(String noticeId) {

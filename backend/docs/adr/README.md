@@ -27,6 +27,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0020](0020-member-profile-fact-history.md) | 프로필 시점별 값을 이력 표에 두고 판정 요청 fact_history로 보낸다 | Accepted | 2026-11-09 |
 | [0021](0021-house-like-and-saved-house-storage.md) | 찜과 저장한 주택을 한 표에 두고 주택을 natural_key로 가리킨다 | Accepted | 2026-11-09 |
 | [0022](0022-push-retry-and-retention.md) | 푸시 결과 불명 시 재시도와 이력 보관 | Accepted | 2026-11-10 |
+| [0023](0023-b14-future-reserve-impact.md) | B14 예비 지위의 조건부 미래 영향과 근거를 구분한다 | Accepted | 2026-11-10 |
 
 ## 운영 규칙
 

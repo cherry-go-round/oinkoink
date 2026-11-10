@@ -1,6 +1,9 @@
 package com.oinkoink.domain.housingapplication.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -18,14 +21,19 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService;
 import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
+import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
@@ -36,6 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** I01~I14: 실제 DB → 공개 application 서비스. 186 HTTP 쓰기 API를 구현하거나 호출하지 않는다. */
 @SpringBootTest
+@AutoConfigureMockMvc(addFilters = false)
 @Import(TestcontainersConfiguration.class)
 @Transactional
 @Sql({"/notice/sample-notices.sql", "/housingapplication/application-fixture.sql"})
@@ -55,6 +64,9 @@ class MultipleApplicationReviewIntegrationTest {
 
     @Autowired
     private JsonMapper mapper;
+
+    @Autowired
+    private MockMvc mvc;
 
     private MultipleApplicationReviewService service;
 
@@ -364,6 +376,387 @@ class MultipleApplicationReviewIntegrationTest {
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
     }
 
+    @Test
+    @DisplayName("I18 B14 대상 공고에만 예비 교체 조항이 있어도 대상 공고를 근거로 실제 기록에 미래 영향 안내를 낸다")
+    void noticeReserveReplacementUsesTargetEvidence() {
+        configureReserveComparison();
+        restriction(900002, 2, "target-reserve", "PASSED", true,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        activate(900002, 2);
+
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.applicationId()).isEqualTo(990101L);
+            assertThat(result.restrictionId()).isEqualTo("target-reserve");
+            assertThat(result.guidance().restrictionCode()).isEqualTo("RESERVE_REPLACED");
+            assertThat(result.guidance().label()).isEqualTo(Label.FUTURE_IMPACT);
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+            assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-SH428");
+            assertThat(result.guidance().counterpartNoticeId()).isEqualTo("N-M08");
+            assertThat(result.guidance().recordNoticeId()).isEqualTo("N-M08");
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-SH428");
+            assertThat(result.guidance().evidenceClauseIds()).containsExactly("target-reserve-clause");
+        });
+    }
+
+    @Test
+    @DisplayName("I19 B14 기존 기록에만 예비 교체 조항이 있어도 기존 공고를 근거로 응답하고 상태가 예비가 아니면 제외한다")
+    void noticeReserveReplacementUsesRecordEvidenceAndReserveStatus() {
+        configureReserveComparison();
+        restriction(VERSION, 2, "record-reserve", "PASSED", false,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        restriction(900002, 2, "target-other", "PASSED", false,
+            List.of("DOC_SUBMITTED"), List.of(), "");
+        activate(900002, 2);
+
+        assertThat(query.findRecords(990001, IDS)).singleElement().satisfies(context -> {
+            assertThat(context.record().status()).isEqualTo(ApplicationStatus.RESERVE);
+            assertThat(context.facts().legalType()).isEqualTo("NATIONAL");
+            assertThat(context.restrictions()).extracting(
+                MultipleApplicationReviewQueryRepository.SourceRestriction::restrictionId)
+                .contains("record-reserve");
+        });
+        assertThat(query.findNotice("N-SH428")).isPresent().get().satisfies(context -> {
+            assertThat(context.facts().legalType()).isEqualTo("NATIONAL");
+            assertThat(context.facts().noticeDate()).isNotNull();
+        });
+
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.applicationId()).isEqualTo(990101L);
+            assertThat(result.restrictionId()).isEqualTo("record-reserve");
+            assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-M08");
+            assertThat(result.guidance().counterpartNoticeId()).isEqualTo("N-SH428");
+            assertThat(result.guidance().label()).isEqualTo(Label.FUTURE_IMPACT);
+        });
+
+        jdbc.update("update housing.housing_application_record set current_status='SELECTED' "
+            + "where housing_application_record_id=990101");
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("B14 실제 조회 결과는 양쪽 조항 중 기존 기록 조항을 우선하고 날짜 미확정이면 한 줄이다")
+    void noticeReserveUsesRecordEvidenceAndDeduplicatesUnknownDates() {
+        configureReserveComparison();
+        jdbc.update("update housing.notice_version set notice_date_certainty='NEEDS_REVIEW' "
+            + "where notice_version_id=900001");
+        restriction(VERSION, 2, "record-reserve", "PASSED", false,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        restriction(900002, 2, "target-reserve", "PASSED", true,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        activate(900002, 2);
+
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.applicationId()).isEqualTo(990101L);
+            assertThat(result.restrictionId()).isEqualTo("record-reserve");
+            assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-M08");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
+        });
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @ValueSource(strings = {"RECORD", "TARGET"})
+    @DisplayName("B14는 한쪽에 공개 차수가 없어도 반대편 현재 공개 조항으로 대조한다")
+    void noticeReserveUsesOppositeEvidenceWhenRevisionMissing(String missing) {
+        configureReserveComparison();
+        jdbc.update("update housing.notice_version set notice_date='2026-09-01' "
+            + "where notice_version_id in (900001,900002)");
+        long owner = missing.equals("RECORD") ? 900002 : VERSION;
+        long withoutRevision = missing.equals("RECORD") ? VERSION : 900002;
+        restriction(owner, 2, "published-reserve", "PASSED", false,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        restriction(withoutRevision, 2, "draft-reserve", "PASSED", false,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(owner, 2);
+        newVersion(998810, 2, "NV-without-published-revision", withoutRevision);
+        revision(998810, 1, METHODS);
+        schedule(998810, 1, "draft-apply", "APPLY", "FIXED", LocalDate.of(2025, 1, 1), null);
+        jdbc.update("""
+            insert into housing.recruitment_unit overriding system value
+            select (jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
+                '{"recruit_unit_id":998905,"notice_version_id":998810,"rule_revision":1,
+                  "source_recruit_unit_id":"RU-draft"}'::jsonb)).*
+            from housing.recruitment_unit u where notice_version_id=? and rule_revision=0 limit 1
+            """, withoutRevision);
+        jdbc.update("insert into housing.recruitment_unit_region(recruit_unit_id,region_code,region_scope) "
+            + "values(998905,'50000','REGIONAL')");
+        jdbc.update("update housing.notice set current_notice_version_id=998810 where notice_id=?", withoutRevision);
+
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.applicationId()).isEqualTo(990101);
+            assertThat(result.restrictionId()).isEqualTo("published-reserve");
+            assertThat(result.guidance().sourceNoticeId()).isEqualTo(missing.equals("RECORD") ? "N-SH428" : "N-M08");
+            assertThat(result.guidance().evidenceClauseIds()).containsExactly("published-reserve-clause");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
+            assertThat(missing.equals("RECORD") ? result.guidance().recordNoticeName()
+                : result.guidance().counterpartNoticeName()).isEqualTo(missing.equals("RECORD")
+                    ? "제주 청년매입" : "2026년 2차 행복주택 입주자 모집공고 (2026. 8. 28. 공고)");
+        });
+        assertThat(service.findForNotice(990002, IDS, "N-SH428")).isEmpty();
+        if (missing.equals("RECORD")) {
+            assertThat(service.findForRecords(990001, IDS)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("B14 예비 전용 조회는 다른 상태와 타 회원 기록을 읽지 않는다")
+    void reserveQueryExcludesNonReserveAndOtherMembers() {
+        configureReserveComparison();
+        activate(VERSION, 2);
+        assertThat(query.findReserveRecordsForNotice(990001, Set.of(990101L, 990102L, 990201L)))
+            .extracting(context -> context.applicationId()).containsExactly(990101L);
+        assertThat(query.findReserveRecordsForNotice(990002, Set.of(990101L))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("B14는 미공개 차수의 조항과 일정을 읽지 않는다")
+    void noticeReserveIgnoresUnpublishedRevision() {
+        configureReserveComparison();
+        restriction(VERSION, 2, "unpublished-reserve", "PASSED", false,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(900002, 2);
+        newVersion(998810, 2, "NV-with-draft", VERSION);
+        revision(998810, 1, METHODS);
+        restriction(998810, 1, "draft-reserve", "PASSED", false,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        schedule(998810, 1, "draft-apply", "APPLY", "FIXED", LocalDate.of(2025, 1, 1), null);
+        jdbc.update("update housing.notice set current_notice_version_id=998810 where notice_id=900001");
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @CsvSource({"RECORD,APPLY", "TARGET,APPLY", "RECORD,WINNER_ANNOUNCE", "TARGET,WINNER_ANNOUNCE"})
+    @DisplayName("B14 구분 미선택에서 공통과 구분별 일정이 다르면 영향 공고를 확정하지 않는다")
+    void noticeReserveUnselectedTrackWithConflictingSchedule(String side, String event) {
+        configureReserveComparison(event.equals("WINNER_ANNOUNCE"));
+        jdbc.update("update housing.notice_version set notice_date='2026-09-01' "
+            + "where notice_version_id in (900001,900002)");
+        long version = side.equals("RECORD") ? VERSION : 900002;
+        addTrack(version, 998902);
+        schedule(version, 2, "different-track", event, "FIXED", LocalDate.of(2025, 1, 1), 998902L);
+        jdbc.update("update housing.housing_application_record set apply_track_id=null "
+            + "where housing_application_record_id=990101");
+        restriction(VERSION, 2, "record-reserve", "PASSED", false,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        activate(900002, 2);
+
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
+        });
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @CsvSource({"RECORD,FIXED,2026-10-01", "TARGET,FIXED,2026-11-20", "RECORD,TBD,",
+        "TARGET,TBD,"})
+    @DisplayName("구분 미선택에서 일정이 모두 같으면 확정하고 미정 일정이 섞이면 확정하지 않는다")
+    void noticeReserveUnselectedTrackWithSameOrUnknownSchedule(String side, String status, @Nullable String date) {
+        configureReserveComparison();
+        jdbc.update("update housing.notice_version set notice_date='2026-09-01' "
+            + "where notice_version_id in (900001,900002)");
+        long version = side.equals("RECORD") ? VERSION : 900002;
+        addTrack(version, 998902);
+        schedule(version, 2, "track-apply", "APPLY", status, date == null ? null : LocalDate.parse(date), 998902L);
+        jdbc.update("update housing.housing_application_record set apply_track_id=null "
+            + "where housing_application_record_id=990101");
+        restriction(VERSION, 2, "record-reserve", "PASSED", false, List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        activate(900002, 2);
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().wording()).isEqualTo(status.equals("FIXED")
+                ? Wording.RESERVE_FUTURE_MAY_BE_REPLACED : Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId())
+                .isEqualTo(status.equals("FIXED") ? "N-M08" : null);
+        });
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @CsvSource({"RECORD,APPLY", "TARGET,APPLY", "RECORD,WINNER_ANNOUNCE", "TARGET,WINNER_ANNOUNCE"})
+    @DisplayName("공통 일정이 없고 일부 신청 구분의 일정이 없으면 날짜를 확정하지 않는다")
+    void noticeReserveUnselectedTrackWithMissingSchedule(String side, String event) {
+        configureReserveComparison(event.equals("WINNER_ANNOUNCE"));
+        jdbc.update("update housing.notice_version set notice_date='2026-09-01' "
+            + "where notice_version_id in (900001,900002)");
+        long version = side.equals("RECORD") ? VERSION : 900002;
+        jdbc.update("delete from housing.notice_schedule where notice_version_id=? and rule_revision=2 and event=?",
+            version, event);
+        addTrack(version, 998902);
+        addTrack(version, 998903);
+        LocalDate date = event.equals("APPLY")
+            ? LocalDate.of(2026, side.equals("RECORD") ? 10 : 11, side.equals("RECORD") ? 1 : 20)
+            : LocalDate.of(2026, side.equals("RECORD") ? 10 : 12, 20);
+        schedule(version, 2, "one-track", event, "FIXED", date, 998902L);
+        jdbc.update("update housing.housing_application_record set apply_track_id=null "
+            + "where housing_application_record_id=990101");
+        restriction(VERSION, 2, "record-reserve", "PASSED", false, List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        activate(900002, 2);
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
+        });
+    }
+
+    @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
+    @CsvSource({"RECORD,APPLY", "TARGET,APPLY", "RECORD,WINNER_ANNOUNCE", "TARGET,WINNER_ANNOUNCE"})
+    @DisplayName("공통 일정 없이 모든 신청 구분의 날짜가 같으면 날짜를 비교한다")
+    void noticeReserveUnselectedTracksWithSameSchedules(String side, String event) {
+        configureReserveComparison(event.equals("WINNER_ANNOUNCE"));
+        jdbc.update("update housing.notice_version set notice_date='2026-09-01' "
+            + "where notice_version_id in (900001,900002)");
+        long version = side.equals("RECORD") ? VERSION : 900002;
+        jdbc.update("delete from housing.notice_schedule where notice_version_id=? and rule_revision=2 and event=?",
+            version, event);
+        addTrack(version, 998902);
+        addTrack(version, 998903);
+        LocalDate date = event.equals("APPLY")
+            ? LocalDate.of(2026, side.equals("RECORD") ? 10 : 11, side.equals("RECORD") ? 1 : 20)
+            : LocalDate.of(2026, side.equals("RECORD") ? 10 : 12, 20);
+        schedule(version, 2, "first-track", event, "FIXED", date, 998902L);
+        schedule(version, 2, "second-track", event, "FIXED", date, 998903L);
+        jdbc.update("update housing.housing_application_record set apply_track_id=null "
+            + "where housing_application_record_id=990101");
+        restriction(VERSION, 2, "record-reserve", "PASSED", false, List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        activate(900002, 2);
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-M08");
+        });
+    }
+
+    @Test
+    @DisplayName("B14 기록에 신청 구분이 선택되면 다른 구분 일정은 비교에 사용하지 않는다")
+    void noticeReserveSelectedTrackExcludesOtherTrackSchedule() {
+        configureReserveComparison();
+        jdbc.update("update housing.notice_version set notice_date='2026-09-01' "
+            + "where notice_version_id in (900001,900002)");
+        jdbc.execute("""
+            insert into housing.housing_application_category overriding system value
+            select (jsonb_populate_record(null::housing.housing_application_category,to_jsonb(c) ||
+                '{"apply_track_id":998902,"rule_revision":2,"natural_key":"selected-track"}'::jsonb)).*
+            from housing.housing_application_category c where apply_track_id=900001
+            """);
+        jdbc.update("delete from housing.notice_schedule where notice_version_id=900001 and rule_revision=2 "
+            + "and event='APPLY' and apply_track_id is null");
+        schedule(VERSION, 2, "selected-apply", "APPLY", "FIXED", LocalDate.of(2026, 10, 1), 998902L);
+        addTrack(VERSION, 998904);
+        schedule(VERSION, 2, "other-apply", "APPLY", "FIXED", LocalDate.of(2025, 1, 1), 998904L);
+        restriction(VERSION, 2, "record-reserve", "PASSED", false, List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        activate(900002, 2);
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-M08");
+        });
+    }
+
+    @Test
+    @DisplayName("B14 예비 대조는 이전 공개 차수와 이후 미공개 차수의 조항·일정을 쓰지 않는다")
+    void noticeReserveUsesOnlyCurrentPublishedRevision() {
+        configureReserveComparison();
+        jdbc.update("update housing.notice_version set notice_date='2026-09-01' "
+            + "where notice_version_id in (900001,900002)");
+        restriction(VERSION, 2, "old-reserve", "PASSED", false, List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        revision(VERSION, 3, METHODS);
+        schedule(VERSION, 3, "current-apply", "APPLY", "FIXED", LocalDate.of(2026, 10, 1), null);
+        activate(VERSION, 3);
+        revision(VERSION, 4, METHODS);
+        restriction(VERSION, 4, "draft-reserve", "PASSED", false, List.of("RESERVE_REPLACED"), List.of(), "");
+        schedule(VERSION, 4, "draft-apply", "APPLY", "FIXED", LocalDate.of(2028, 1, 1), null);
+        restriction(900002, 2, "target-reserve", "PASSED", false, List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(900002, 2);
+
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.restrictionId()).isEqualTo("target-reserve");
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-M08");
+        });
+    }
+
+    @Test
+    @DisplayName("대상 공고의 공개 지역이 하나면 근거·영향 공고 이름에 기존 짧은 이름을 쓴다")
+    void noticeReserveTargetUsesPublishedShortName() {
+        configureReserveComparison();
+        restriction(900002, 2, "target-reserve", "PASSED", false,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        jdbc.update("update housing.supply_type_mapping set supply_type_name='테스트국민임대' "
+            + "where supply_type_mapping_id=24");
+        jdbc.execute("""
+            insert into housing.recruitment_unit overriding system value
+            select (jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
+                '{"recruit_unit_id":998903,"rule_revision":2,"source_recruit_unit_id":"RU-short"}'::jsonb)).*
+            from housing.recruitment_unit u where notice_version_id=900002 and rule_revision=0 limit 1
+            """);
+        jdbc.update("insert into housing.recruitment_unit_region(recruit_unit_id,region_code,region_scope) "
+            + "values(998903,'50000','REGIONAL')");
+        activate(VERSION, 2);
+        activate(900002, 2);
+        String province = jdbc.queryForObject("select province_name from housing.region where region_code='50000'",
+            String.class);
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().sourceNoticeName()).isEqualTo(province + " 테스트국민임대");
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeName())
+                .isEqualTo(province + " 테스트국민임대");
+        });
+    }
+
+    @Test
+    @DisplayName("대상 공고에 지역을 알 수 없는 모집단위가 섞이면 원문 제목을 쓴다")
+    void noticeReserveTargetWithIncompleteRegionUsesOriginalTitle() {
+        configureReserveComparison();
+        restriction(900002, 2, "target-reserve", "PASSED", false, List.of("RESERVE_REPLACED"), List.of(), "");
+        jdbc.update("update housing.notice_version set payload_json=jsonb_set(payload_json,'{title}',"
+            + "to_jsonb('지역 미확인 대상 공고'::text)) where notice_version_id=900002");
+        for (int id : List.of(998903, 998904)) {
+            jdbc.update("""
+                insert into housing.recruitment_unit overriding system value
+                select (jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
+                    jsonb_build_object('recruit_unit_id',cast(? as bigint),'rule_revision',2,
+                        'source_recruit_unit_id',cast(? as text),'natural_key',cast(? as text)))).*
+                from housing.recruitment_unit u where notice_version_id=900002 and rule_revision=0 limit 1
+                """, id, "RU-" + id, "unit-" + id);
+        }
+        jdbc.update("insert into housing.recruitment_unit_region(recruit_unit_id,region_code,region_scope) "
+            + "values(998903,'50000','REGIONAL')");
+        activate(VERSION, 2);
+        activate(900002, 2);
+        assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
+            assertThat(result.guidance().sourceNoticeName()).isEqualTo("지역 미확인 대상 공고");
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeName()).isEqualTo("지역 미확인 대상 공고");
+        });
+    }
+
+    @Test
+    @DisplayName("공개 조항부터 B14 HTTP까지 영향 공고와 실제 기록·근거 공고를 전달한다")
+    void noticeReserveReturnsActualHttpJson() throws Exception {
+        configureReserveComparison();
+        restriction(900002, 2, "target-reserve", "PASSED", true,
+            List.of("RESERVE_REPLACED"), List.of(), "");
+        activate(VERSION, 2);
+        activate(900002, 2);
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(990001L, null, List.of()));
+        try {
+            mvc.perform(get("/api/me/notices/{noticeId}/multiple-application-notices", "N-SH428"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(1))
+                .andExpect(jsonPath("$.data.items[0].applicationId").value("990101"))
+                .andExpect(jsonPath("$.data.items[0].wording").value("RESERVE_FUTURE_MAY_BE_REPLACED"))
+                .andExpect(jsonPath("$.data.items[0].sourceNoticeId").value("N-SH428"))
+                .andExpect(jsonPath("$.data.items[0].recordNoticeId").value("N-M08"))
+                .andExpect(jsonPath("$.data.items[0].affectedNoticeId").value("N-SH428"))
+                .andExpect(jsonPath("$.data.items[0].affectedNoticeName").isNotEmpty());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
     @ParameterizedTest(name = "{displayName} [{index}] {arguments}")
     @ValueSource(strings = {"NO_CURRENT_VERSION", "NO_PUBLISHED_REVISION", "FAILED_EXTRACTION"})
     @DisplayName("I16 공고 연결·공개 추출 결과가 없거나 추출 실패면 기존 조항을 재사용하지 않는다")
@@ -629,6 +1022,24 @@ class MultipleApplicationReviewIntegrationTest {
         schedule(VERSION, 2, "submit-end", "DOC_SUBMIT", "FIXED", LocalDate.of(2026, 12, 10), null);
     }
 
+    private void configureReserveComparison() {
+        configureReserveComparison(false);
+    }
+
+    private void configureReserveComparison(boolean sameApplyDate) {
+        jdbc.update("update housing.supply_type_mapping set legal_type='NATIONAL' "
+            + "where supply_type_mapping_id in (10, 24)");
+        jdbc.update("update housing.housing_application_record set current_status='RESERVE' "
+            + "where housing_application_record_id=990101");
+        revision(VERSION, 2, METHODS);
+        schedule(VERSION, 2, "record-apply", "APPLY", "FIXED", LocalDate.of(2026, 10, 1), null);
+        schedule(VERSION, 2, "record-winner", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 10, 20), null);
+        revision(900002, 2, METHODS);
+        schedule(900002, 2, "target-apply", "APPLY", "FIXED",
+            sameApplyDate ? LocalDate.of(2026, 10, 1) : LocalDate.of(2026, 11, 20), null);
+        schedule(900002, 2, "target-winner", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2026, 12, 20), null);
+    }
+
     private void revision(long version, int revision, String supporting) {
         jdbc.update("""
             insert into housing.notice_revision
@@ -688,19 +1099,35 @@ class MultipleApplicationReviewIntegrationTest {
     }
 
     private void newVersion(long id, int number, String sourceId) {
+        newVersion(id, number, sourceId, VERSION);
+    }
+
+    private void newVersion(long id, int number, String sourceId, long previous) {
         jdbc.update("""
             insert into housing.notice_version overriding system value
             select (jsonb_populate_record(null::housing.notice_version,to_jsonb(v) ||
                 jsonb_build_object('notice_version_id',cast(? as bigint),'version_no',cast(? as integer),
-                    'source_notice_version_id',cast(? as text),'previous_version_id',900001,'rule_revision',null))).*
-            from housing.notice_version v where notice_version_id=900001
-            """, id, number, sourceId);
+                    'source_notice_version_id',cast(? as text),'previous_version_id',cast(? as bigint),
+                    'rule_revision',null))).*
+            from housing.notice_version v where notice_version_id=?
+            """, id, number, sourceId, previous, previous);
         jdbc.update("""
             insert into housing.notice_document
                 (notice_version_id,document_kind,file_format,source_url,processing_status,source_document_id)
             select ?,document_kind,file_format,source_url,processing_status,source_document_id
-            from housing.notice_document where notice_version_id=900001 order by document_id limit 1
-            """, id);
+            from housing.notice_document where notice_version_id=? order by document_id limit 1
+            """, id, previous);
+    }
+
+    private void addTrack(long version, long track) {
+        jdbc.update("""
+            insert into housing.housing_application_category overriding system value
+            select (jsonb_populate_record(null::housing.housing_application_category,to_jsonb(c) ||
+                jsonb_build_object('apply_track_id',cast(? as bigint),'rule_revision',2,
+                    'source_apply_track_id',cast(? as text),'natural_key',cast(? as text)))).*
+            from housing.housing_application_category c
+            where notice_version_id=? and rule_revision=0 limit 1
+            """, track, "AT-" + track, "track-" + track, version);
     }
 
     private Map<String, Object> snapshot() {

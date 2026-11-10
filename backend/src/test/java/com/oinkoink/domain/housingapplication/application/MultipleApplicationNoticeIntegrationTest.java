@@ -224,6 +224,10 @@ class MultipleApplicationNoticeIntegrationTest {
         });
         assertThat(wiredNotices.findNotices(OWNER, Set.of(sh, JEJU_RECORD)).get(sh).wording())
             .isEqualTo(Wording.RESERVE_MAY_BE_REPLACED);
+        assertThat(mapper.writeValueAsString(items.getFirst()))
+            .doesNotContain("affectedNoticeId", "affectedNoticeName");
+        assertThat(mapper.writeValueAsString(wiredNotices.findNotices(OWNER, Set.of(sh, JEJU_RECORD)).get(sh)))
+            .doesNotContain("affectedNoticeId", "affectedNoticeName");
 
         jdbc.update("update housing.housing_application_record set current_status='SELECTED' "
             + "where housing_application_record_id=?", JEJU_RECORD);

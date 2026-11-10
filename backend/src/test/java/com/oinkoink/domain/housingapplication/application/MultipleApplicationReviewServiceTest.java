@@ -92,6 +92,93 @@ class MultipleApplicationReviewServiceTest {
     }
 
     @Test
+    @DisplayName("공고 상세는 대상 공고를 예비 후보로 대조하고 대상이 앞서면 기록에 미래 영향 안내를 낸다")
+    void noticeReviewAddsReserveReplacementForTargetNotice() {
+        var query = mock(MultipleApplicationReviewQueryRepository.class);
+        var record = reserveContext(10, "N-A", LocalDate.of(2026, 4, 1), false);
+        var target = reserveContext(0, "N-B", LocalDate.of(2026, 5, 1), true);
+        when(query.findRecords(7, Set.of(10L))).thenReturn(List.of(record));
+        when(query.findNotice("N-B")).thenReturn(Optional.of(target));
+        when(query.findReserveRecordsForNotice(7, Set.of(10L))).thenReturn(List.of(record));
+        when(query.findReserveNotice("N-B")).thenReturn(Optional.of(target));
+        var service = new MultipleApplicationReviewService(query, TestClocks.DEFAULT);
+
+        assertThat(service.findForNotice(7, Set.of(10L), "N-B")).singleElement().satisfies(result -> {
+            assertThat(result.applicationId()).isEqualTo(10);
+            assertThat(result.guidance().restrictionCode()).isEqualTo("RESERVE_REPLACED");
+            assertThat(result.guidance().label()).isEqualTo(MultipleApplicationRule.Label.FUTURE_IMPACT);
+            assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-B");
+            assertThat(result.guidance().counterpartNoticeId()).isEqualTo("N-A");
+            assertThat(result.guidance().recordNoticeId()).isEqualTo("N-A");
+            assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+            assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-A");
+            assertThat(result.sourceVersionId()).isEqualTo("NV-N-B");
+        });
+    }
+
+    @Test
+    @DisplayName("대상이 먼저 나온 공고이면 대상의 지위가 영향받고 기존 기록 조항을 근거로 쓴다")
+    void noticeReviewReturnsAffectedTargetAndPrefersRecordEvidence() {
+        var query = mock(MultipleApplicationReviewQueryRepository.class);
+        var record = reserveContext(10, "N-A", LocalDate.of(2026, 5, 1), true);
+        var target = reserveContext(0, "N-B", LocalDate.of(2026, 4, 1), true);
+        when(query.findRecords(7, Set.of(10L))).thenReturn(List.of(record));
+        when(query.findNotice("N-B")).thenReturn(Optional.of(target));
+        when(query.findReserveRecordsForNotice(7, Set.of(10L))).thenReturn(List.of(record));
+        when(query.findReserveNotice("N-B")).thenReturn(Optional.of(target));
+
+        assertThat(new MultipleApplicationReviewService(query, TestClocks.DEFAULT)
+            .findForNotice(7, Set.of(10L), "N-B")).singleElement().satisfies(result -> {
+                assertThat(result.applicationId()).isEqualTo(10);
+                assertThat(result.sourceVersionId()).isEqualTo("NV-N-A");
+                assertThat(result.restrictionId()).isEqualTo("DR-N-A");
+                assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-B");
+                assertThat(result.guidance().futureReserveImpact().affectedNoticeName()).isEqualTo("공고 N-B");
+            });
+    }
+
+    @Test
+    @DisplayName("공고 상세는 기록 공고에만 조항이 있어도 기록 공고를 근거로 안내한다")
+    void noticeReviewUsesRecordEvidenceWhenTargetHasNoClause() {
+        var query = mock(MultipleApplicationReviewQueryRepository.class);
+        var record = reserveContext(10, "N-A", LocalDate.of(2026, 4, 1), true);
+        var target = reserveContext(0, "N-B", LocalDate.of(2026, 5, 1), false);
+        when(query.findRecords(7, Set.of(10L))).thenReturn(List.of(record));
+        when(query.findNotice("N-B")).thenReturn(Optional.of(target));
+        when(query.findReserveRecordsForNotice(7, Set.of(10L))).thenReturn(List.of(record));
+        when(query.findReserveNotice("N-B")).thenReturn(Optional.of(target));
+
+        assertThat(new MultipleApplicationReviewService(query, TestClocks.DEFAULT)
+            .findForNotice(7, Set.of(10L), "N-B")).singleElement().satisfies(result -> {
+                assertThat(result.applicationId()).isEqualTo(10);
+                assertThat(result.restrictionId()).isEqualTo("DR-N-A");
+                assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-A");
+                assertThat(result.guidance().counterpartNoticeId()).isEqualTo("N-B");
+                assertThat(result.guidance().label()).isEqualTo(MultipleApplicationRule.Label.FUTURE_IMPACT);
+            });
+    }
+
+    @Test
+    @DisplayName("공고 상세 예비 대조는 법정 유형이 다르거나 기록 상태가 예비가 아니면 생략한다")
+    void noticeReviewExcludesDifferentTypeAndNonReserveRecord() {
+        var query = mock(MultipleApplicationReviewQueryRepository.class);
+        var differentType = reserveContext(10, "N-A", LocalDate.of(2026, 4, 1), true);
+        var target = reserveContext(0, "N-B", LocalDate.of(2026, 5, 1), true);
+        var nonReserve = new MultipleApplicationReviewQueryRepository.Context(11, "NV-N-C", 0,
+            new MultipleApplicationRule.Record("N-C", "공고 N-C", "LH:HAPPY", ApplicationStatus.SELECTED, false,
+                null, false), Procedure.UNKNOWN, differentType.restrictions(),
+            new ReserveReplacementRule.Facts("HAPPY", LocalDate.of(2026, 4, 1), true, null, null));
+        when(query.findRecords(7, Set.of(10L, 11L))).thenReturn(List.of(differentType, nonReserve));
+        when(query.findNotice("N-B")).thenReturn(Optional.of(target));
+        when(query.findReserveRecordsForNotice(7, Set.of(10L, 11L))).thenReturn(List.of(differentType, nonReserve));
+        when(query.findReserveNotice("N-B")).thenReturn(Optional.of(target));
+
+        assertThat(new MultipleApplicationReviewService(query, TestClocks.DEFAULT)
+            .findForNotice(7, Set.of(10L, 11L), "N-B")).singleElement()
+            .satisfies(result -> assertThat(result.applicationId()).isEqualTo(10));
+    }
+
+    @Test
     @DisplayName("카드 조회는 당첨·계약 완료 기록을 신호로 읽어 입주 명부 제외 안내를 합치고 공고 상세 조회는 합치지 않는다")
     void cardReviewAddsMoveInClearButNoticeReviewDoesNot() {
         var query = mock(MultipleApplicationReviewQueryRepository.class);
