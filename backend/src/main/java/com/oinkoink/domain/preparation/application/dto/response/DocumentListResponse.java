@@ -18,7 +18,6 @@ import com.oinkoink.domain.preparation.domain.DocumentStage;
  * @param nextStage 지금 단계 뒤로 서류가 있는 첫 단계(10-3 미리 보기). 없으면 null
  * @param stage 이 응답이 담은 단계
  * @param preview {@code stage}가 지금 단계가 아닌 미리 보기인지
- * @param judged 판정 기록의 서류 결정을 썼는지. false면 모든 서류가 확인 필요({@code NOT_JUDGED})다
  * @param trackNeeded 신청 구분을 몰라 공통 서류만 담았고, 신청 구분을 정하면 서류가 더 있는지
  * @param totalCount 묶음에 든 서류 수의 합
  */
@@ -30,7 +29,6 @@ public record DocumentListResponse(
     @Nullable DocumentStage nextStage,
     DocumentStage stage,
     boolean preview,
-    boolean judged,
     boolean trackNeeded,
     int totalCount,
     List<Group> groups) {
@@ -54,15 +52,15 @@ public record DocumentListResponse(
      * 서류 한 건.
      *
      * @param requirementId 서류 체크(B16)에 그대로 보낼 요건 id
-     * @param decision 대상 중 하나라도 필요면 필요, 아니면 하나라도 확인 필요면 확인 필요
-     * @param reasonText 필요 이유 한 줄. 공고 원문 조건 문구가 없으면 안내 문구다
-     * @param checkQuestion 확인 필요일 때 결정에 필요한 질문. 공고에 없으면 null
+     * @param decision 필수({@code REQUIRED})인지, 해당할 때만 내는 서류({@code CONDITIONAL})인지. 추출의 서류 묶음으로 정한다
+     * @param reasonText 필요 이유 한 줄. 해당자 서류면 누가 내는지다. 공고 원문 조건 문구가 없으면 안내 문구다
+     * @param checkQuestion 해당자 서류일 때 해당하는지 묻는 질문. 공고에 없으면 null
      * @param acquireTypes 구하는 방법 전체. 묶음은 이 중 하나다
      * @param myMyAvailable MyMy로 대체할 수 있는지
      * @param copies 공고의 부수. 없으면 null
      * @param disqualifyNotes 실격 사유 경고. 없으면 null
      * @param evidenceClauseIds 원문 근거 조항 id
-     * @param targets 준비하는 사람별 항목. 전체 보기가 아니면 불필요한 사람은 뺀다
+     * @param targets 체크 항목. 세대원별 서류면 「세대원 수만큼」, 아니면 본인 한 항목이다
      */
     public record Document(
         String requirementId,
@@ -82,10 +80,8 @@ public record DocumentListResponse(
     /**
      * 서류 체크 한 항목. ({@code requirementId}, {@code stage}, {@code targetKey})가 서류 체크의 식별자다.
      *
-     * @param targetKey {@code SELF}·{@code SPOUSE}·{@code PERSON:{세대원 id}}·{@code HOUSEHOLD}
-     * @param label 「본인」·「배우자」·「부모 1」·「자녀 1」·「세대원 수만큼」
-     * @param reason 판정 사유 코드. 판정 기록이 없으면 {@code NOT_JUDGED}
-     * @param missingFields 확인 필요일 때 채우면 판단할 수 있는 칸(02-1 연결값)
+     * @param targetKey {@code SELF} 또는 {@code HOUSEHOLD}(세대원별 서류)
+     * @param label 「본인」·「세대원 수만큼」
      * @param state 저장한 체크 값. 저장한 적 없으면 {@code UNPREPARED}
      * @param issuedOn 저장한 발급일. 없으면 null
      * @param needsReconfirmation 공고 정정으로 다시 확인해야 하는지
@@ -93,9 +89,6 @@ public record DocumentListResponse(
     public record Target(
         String targetKey,
         String label,
-        DocumentDecision decision,
-        @Nullable String reason,
-        List<String> missingFields,
         DocumentCheckState state,
         @Nullable LocalDate issuedOn,
         boolean needsReconfirmation) {

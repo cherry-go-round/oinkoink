@@ -5,7 +5,7 @@ final class DocumentProgressExamples {
 
     static final String READY = """
         {"success":true,"data":{"applicationId":"1024","progress":"READY","stage":"REVIEW",
-        "basis":{"status":"DOCUMENT_TARGET","statusFlow":"STANDARD"},"judged":true,"trackNeeded":false,
+        "basis":{"status":"DOCUMENT_TARGET","statusFlow":"STANDARD"},"trackNeeded":false,
         "prepared":3,"total":8,"groups":[{"acquireType":"POST_FORM","prepared":1,"total":1},
         {"acquireType":"EXTERNAL_ISSUE","prepared":1,"total":6},{"acquireType":"MYMY","prepared":1,"total":1}],
         "deadline":{"event":"DOC_SUBMIT","point":"END","sourceLabel":"대상자 서류제출 10.27(화) ~ 10.28(수) 10:00~16:00",
@@ -14,7 +14,7 @@ final class DocumentProgressExamples {
 
     static final String DOCUMENT_INFO_MISSING = """
         {"success":true,"data":{"applicationId":"1025","progress":"DOCUMENT_INFO_MISSING","stage":"APPLY",
-        "basis":{"status":"SUBMITTED","statusFlow":null},"judged":false,"trackNeeded":false,"prepared":0,"total":0,
+        "basis":{"status":"SUBMITTED","statusFlow":null},"trackNeeded":false,"prepared":0,"total":0,
         "groups":[],"deadline":null}}
         """;
 

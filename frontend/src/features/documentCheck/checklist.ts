@@ -1,5 +1,6 @@
 // 서류 체크(10) 화면 계산. 체크는 서류 × 사람(B20 targets) 단위라, 화면은 서류 한 줄로 요약하고
 // 사람마다 다를 때만 펼친다(Figma 07 `PRE-02·03·05 서류 체크리스트·상세 · 확정`, 11/09).
+// 필수 서류와 해당자 서류는 B20 `decision`(공고 추출의 서류 묶음)으로 나누고 판정과 무관하다(-638).
 
 import type {
   ApplicationDocument,
@@ -45,8 +46,6 @@ export interface DocumentSummary {
   /** 사람별로 펼쳐 보여야 하는지 */
   isSplit: boolean;
   needsReconfirmation: boolean;
-  /** 펼치지 않은 줄인데 확인 필요이고 아직 준비 전이라 칩을 「확인 필요」로 보이는지(Figma 「10 서류 체크 · 아래쪽」) */
-  isCheckNeeded: boolean;
 }
 
 export function summarizeDocument(document: ApplicationDocument): DocumentSummary {
@@ -54,18 +53,13 @@ export function summarizeDocument(document: ApplicationDocument): DocumentSummar
   const prepared = targets.filter(isTargetPrepared).length;
   const states = new Set(targets.map((target) => target.state));
   const commonState = states.size === 1 ? targets[0].state : null;
-  const needsReconfirmation = targets.some((target) => target.needsReconfirmation);
-  const hasCheckNeeded = targets.some((target) => target.decision === 'CHECK_NEEDED');
-  const isSplit = targets.length > 1 && (commonState === null || hasCheckNeeded);
   return {
     prepared,
     total: targets.length,
     commonState,
     isChecked: targets.length > 0 && prepared === targets.length,
-    isSplit,
-    needsReconfirmation,
-    isCheckNeeded:
-      !isSplit && hasCheckNeeded && commonState === 'UNPREPARED' && !needsReconfirmation,
+    isSplit: targets.length > 1 && commonState === null,
+    needsReconfirmation: targets.some((target) => target.needsReconfirmation),
   };
 }
 
@@ -77,60 +71,47 @@ export function getDocumentSubText(document: ApplicationDocument): string | null
   return document.reasonText;
 }
 
-/** 사람별 확인 필요 이유. 판정 전(`NOT_JUDGED`)이면 공고 조건으로 직접 정하도록 안내한다(11/10 결정). */
-export function getTargetReasonText(target: DocumentTarget): string | null {
-  if (target.decision !== 'CHECK_NEEDED') {
-    return null;
-  }
-  switch (target.reason) {
-    case 'INFO_MISSING':
-      return '정보가 없어 확인이 필요해요';
-    case 'POINTS_NOT_SELECTED':
-      return '가점 항목을 고르지 않아 확인이 필요해요';
-    case 'NOT_JUDGED':
-      return '조건을 확인하고 제출 필요 여부를 확인해 주세요';
-    default:
-      return '직접 확인이 필요해요';
-  }
-}
-
-/** 한 사람 서류의 확인 필요 이유(서류 줄 아래 한 줄). 여러 사람 서류는 사람별 줄에 이유를 보여서 null. */
-export function getDocumentReasonText(document: ApplicationDocument): string | null {
-  return document.targets.length === 1 ? getTargetReasonText(document.targets[0]) : null;
-}
-
 /** 이름 옆 부수. 2부 이상일 때만 「3부」, 1부·모름이면 null. */
 export function getCopiesLabel(copies: number | null): string | null {
   return copies !== null && copies >= 2 ? `${copies}부` : null;
 }
 
-/** 묶음·전체 진행률. 대상은 B22와 같다(지금 단계, 필요·확인 필요). */
-export function countProgress(groups: DocumentGroup[]): { prepared: number; total: number } {
-  const targets = groups.flatMap((group) =>
-    group.documents
-      .filter((document) => document.decision !== 'NOT_REQUIRED')
-      .flatMap((document) =>
-        document.targets.filter((target) => target.decision !== 'NOT_REQUIRED'),
-      ),
+/**
+ * 진행률. 대상은 B22와 같다: 필수 서류는 늘 세고, 해당자 서류는 준비 전이 아닐 때(체크했을 때)만 센다.
+ * 해당하는지 모르는 서류까지 세면 끝낼 수 없는 숫자가 되기 때문이다.
+ */
+export function countProgress(documents: ApplicationDocument[]): {
+  prepared: number;
+  total: number;
+} {
+  const targets = documents.flatMap((document) =>
+    document.targets.filter(
+      (target) => document.decision === 'REQUIRED' || target.state !== 'UNPREPARED',
+    ),
   );
   return { prepared: targets.filter(isTargetPrepared).length, total: targets.length };
 }
 
-/** 묶음을 필요(필요·확인 필요) 서류와 「내게 필요 없는 서류」로 나눈다. */
-export function splitDocumentsByNeed(groups: DocumentGroup[]): {
-  neededGroups: DocumentGroup[];
-  notRequired: ApplicationDocument[];
+/** 묶음의 서류를 펼친다. */
+export function flattenDocuments(groups: DocumentGroup[]): ApplicationDocument[] {
+  return groups.flatMap((group) => group.documents);
+}
+
+/** 필수 서류는 출처별 묶음 그대로, 해당자 서류는 한 목록(묶음 순서)으로 나눈다. */
+export function splitDocumentsByDecision(groups: DocumentGroup[]): {
+  requiredGroups: DocumentGroup[];
+  conditionalDocuments: ApplicationDocument[];
 } {
-  const neededGroups = groups
+  const requiredGroups = groups
     .map((group) => {
-      const documents = group.documents.filter((document) => document.decision !== 'NOT_REQUIRED');
+      const documents = group.documents.filter((document) => document.decision === 'REQUIRED');
       return { ...group, documents, count: documents.length };
     })
     .filter((group) => group.documents.length > 0);
-  const notRequired = groups.flatMap((group) =>
-    group.documents.filter((document) => document.decision === 'NOT_REQUIRED'),
+  const conditionalDocuments = flattenDocuments(groups).filter(
+    (document) => document.decision === 'CONDITIONAL',
   );
-  return { neededGroups, notRequired };
+  return { requiredGroups, conditionalDocuments };
 }
 
 /** 체크 저장을 화면에 먼저 반영한 목록. 고른 사람의 상태를 바꾸고 다시 확인 표시를 지운다. */

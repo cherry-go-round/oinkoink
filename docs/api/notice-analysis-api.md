@@ -286,6 +286,16 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
   - 상태 모름·날짜 경과, 기록 간 대조 안내(`SAME_NOTICE_DATE`·`RESERVE_REPLACED`)는 그대로다
 - B1·B15는 바뀌지 않는다
 
+### 11/10 서류 목록을 판정 대신 서류 묶음으로 (-638)
+
+- B20은 판정 기록을 읽지 않는다. 필수인지 해당자 서류인지는 추출의 서류 묶음(`payload_json.requirement_group`)으로 정한다. `COMMON`·`ELIGIBILITY`·`POST_SELECTION`은 `REQUIRED`, `EXTRA`·없음은 `CONDITIONAL`이다. 11/09 -187의 「판정 기록의 `documents.items`를 읽는다」·「판정 기록이 없으면 모두 확인 필요」를 바꾼다
+- 이유: 판정이 없는 기록은 서류가 모두 확인 필요였고, 신청한 날이 아니라 공고 상세를 마지막으로 연 날의 판정을 써서 내 정보를 고친 뒤 상세를 열기만 해도 서류가 바뀌었다
+- `documents[].decision`은 `REQUIRED`·`CONDITIONAL` 두 값이다. `CHECK_NEEDED`·`NOT_REQUIRED`는 더 나오지 않는다
+- 체크 항목은 세대원별 서류면 `HOUSEHOLD`(「세대원 수만큼」) 하나, 아니면 `SELF` 하나다. 사람별(`PERSON:{id}`·`SPOUSE`)로 펼치지 않는다. B16은 그대로 이 키들을 받는다
+- 뺀 것: B20 `judged`·`targets[].decision`·`targets[].reason`·`targets[].missingFields`, B22 `judged`. `includeNotRequired` 쿼리는 무시한다(불필요 서류가 없다)
+- B22와 10 화면의 진행률은 필수 서류 대상을 늘 세고, 해당자 서류 대상은 준비 전(`UNPREPARED`)이 아닐 때만 센다
+- B20·B21 `evidenceClauseIds`를 `evidence_link`(`owner_kind = doc_requirement`)에서 읽는다. -187부터 `payload_json.evidence_clause_ids`를 읽었는데 추출은 근거를 그 칸에 두지 않아 모든 공고에서 비어 「공고문에서 보기」가 뜨지 않았다. A8과 같은 연결이다
+
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
@@ -6035,12 +6045,13 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 
 ### 역할
 
-서류 체크(10)의 목록이다. 신청 상태로 정한 지금 서류 단계의 필요·확인 필요 서류를 출처별로 묶고, 서류마다 사람별 체크 항목과 B16으로 저장한 체크 값을 내린다. 미리 보기(10-3)는 응답의 `nextStage`를 `stage`로 다시 요청한다. 공고에 서류 정보가 없으면(10-2) 목록 없이 원문 주소만 준다. 저장하지 않고 조회할 때마다 만든다. 로그인 필요.
+서류 체크(10)의 목록이다. 신청 상태로 정한 지금 서류 단계의 서류를 출처별로 묶고, 서류마다 필수(`REQUIRED`)인지 해당할 때만 내는 서류(`CONDITIONAL`)인지와 체크 항목, B16으로 저장한 체크 값을 내린다. 필수·해당자는 공고 추출의 서류 묶음으로 정하고 판정 기록은 읽지 않는다(-638). 그래서 판정을 했는지·언제 했는지와 상관없이 같은 목록이다. 미리 보기(10-3)는 응답의 `nextStage`를 `stage`로 다시 요청한다. 공고에 서류 정보가 없으면(10-2) 목록 없이 원문 주소만 준다. 저장하지 않고 조회할 때마다 만든다. 로그인 필요.
 
 | 쿼리 | 필수 | 설명 |
 | --- | --- | --- |
 | `stage` | - | 보여 줄 단계 `APPLY`·`REVIEW`·`CONTRACT`·`AFTER_HOUSING`. 없으면 지금 단계 |
-| `includeNotRequired` | - | `true`면 「공고 전체 서류 보기」. 불필요 서류와 불필요한 사람도 담는다. 기본 `false` |
+
+예전 `includeNotRequired`는 받아도 무시한다(-638부터 불필요 서류가 없다).
 
 ### 서류 단계
 
@@ -6066,13 +6077,12 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
   "nextStage": "CONTRACT",
   "stage": "REVIEW",
   "preview": false,
-  "judged": true,
   "trackNeeded": false,
-  "totalCount": 1,
+  "totalCount": 2,
   "groups": [
     {
       "acquireType": "EXTERNAL_ISSUE",
-      "count": 1,
+      "count": 2,
       "documents": [
         {
           "requirementId": "DR-M08-01",
@@ -6087,9 +6097,23 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
           "disqualifyNotes": null,
           "evidenceClauseIds": ["C-M08-12"],
           "targets": [
-            { "targetKey": "SELF", "label": "본인", "decision": "REQUIRED", "reason": null, "missingFields": [], "state": "PREPARED", "issuedOn": "2026-10-05", "needsReconfirmation": false },
-            { "targetKey": "PERSON:31", "label": "부모 1", "decision": "REQUIRED", "reason": null, "missingFields": [], "state": "UNPREPARED", "issuedOn": null, "needsReconfirmation": false },
-            { "targetKey": "PERSON:32", "label": "부모 2", "decision": "CHECK_NEEDED", "reason": "INFO_MISSING", "missingFields": ["is_resident_together"], "state": "UNPREPARED", "issuedOn": null, "needsReconfirmation": false }
+            { "targetKey": "HOUSEHOLD", "label": "세대원 수만큼", "state": "PREPARED", "issuedOn": "2026-10-05", "needsReconfirmation": false }
+          ]
+        },
+        {
+          "requirementId": "DR-M08-04",
+          "stage": "REVIEW",
+          "name": "외국인등록사실 증명서",
+          "decision": "CONDITIONAL",
+          "reasonText": "해당자만 제출: 배우자가 외국인인 경우",
+          "checkQuestion": null,
+          "acquireTypes": ["EXTERNAL_ISSUE"],
+          "myMyAvailable": false,
+          "copies": null,
+          "disqualifyNotes": null,
+          "evidenceClauseIds": [],
+          "targets": [
+            { "targetKey": "SELF", "label": "본인", "state": "UNPREPARED", "issuedOn": null, "needsReconfirmation": false }
           ]
         }
       ]
@@ -6105,21 +6129,19 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | `currentStage` | 신청 상태로 정한 지금 단계 |
 | `nextStage` | 지금 단계 뒤로 서류가 있는 첫 단계. 없으면 `null` |
 | `stage`·`preview` | 이 응답의 단계와, 그것이 지금 단계가 아닌지 |
-| `judged` | 판정 기록의 서류 결정을 썼는지. `false`면 모든 서류가 `CHECK_NEEDED`·`NOT_JUDGED`다 |
 | `trackNeeded` | 기록에 신청 구분이 없어 공통 서류만 담았고, 신청 구분별 서류가 더 있는지 |
 | `totalCount` | 묶음 `count`의 합 = 서류 수 |
 | `groups[].acquireType` | `NOTICE_FORM` 공고문 양식 · `POST_FORM` 게시 양식 · `EXTERNAL_ISSUE` 외부 기관 발급(주민센터·정부24·학교 등) · `MYMY` · `ONLINE_SIGN` 온라인 동의 · `SELF` 본인 준비. 이 순서로 온다. 표시 이름은 FE가 정한다 |
 | `documents` | 발급 소요 기간이 긴 순, 같으면 이름순 |
 | `documents[].acquireTypes` | 구하는 방법 전체. 묶음은 `MYMY`를 뺀 첫 값이고, `MYMY`만 있으면 `MYMY` 묶음이다 |
-| `documents[].decision` | 사람 중 하나라도 `REQUIRED`면 `REQUIRED`, 아니면 하나라도 `CHECK_NEEDED`면 `CHECK_NEEDED`. 전체 보기에서만 `NOT_REQUIRED`가 온다 |
-| `documents[].reasonText` | 필요 이유 한 줄. 공고 원문 조건 문구가 있으면 그것, 없으면 결정·사유별 안내 문구 |
-| `documents[].checkQuestion` | `CHECK_NEEDED`일 때 결정에 필요한 질문(공고 `self_check_question`). 없으면 `null` |
+| `documents[].decision` | `REQUIRED` 그 신청 구분이면 모두 낸다(서류 묶음 `COMMON`·`ELIGIBILITY`·`POST_SELECTION`) · `CONDITIONAL` 조건에 해당할 때만 낸다(`EXTRA`·묶음 없음). FE는 필수를 출처별 묶음으로, 해당자 서류를 「해당하면 내는 서류」로 따로 보인다 |
+| `documents[].reasonText` | 필요 이유 한 줄. 해당자 서류면 누가 내는지다. 공고 원문 조건 문구(`reason_text`)가 있으면 그것, 없으면 필수 「공고에서 제출하도록 한 서류예요.」·해당자 「해당하는 경우에만 내는 서류예요. 공고문에서 조건을 확인해 주세요.」 |
+| `documents[].checkQuestion` | `CONDITIONAL`일 때 해당하는지 묻는 질문(공고 `self_check_question`). 없으면 `null` |
 | `documents[].disqualifyNotes` | 실격 사유 경고. 없으면 `null` |
-| `documents[].evidenceClauseIds` | 원문 근거 조항 id. 비어 있지 않으면 A8 `DOCUMENT_REQUIREMENT`(`subjectId` = `requirementId`)로 근거를 연다(-334) |
-| `targets[].targetKey` | B16에 그대로 보낸다. `SELF` · `SPOUSE` · `PERSON:{세대원 id}` · `HOUSEHOLD`(판정이 사람을 정하지 못해 「세대원 수만큼」 한 항목) |
-| `targets[].label` | 「본인」·「배우자」·「부모 1」(세대원 카드와 같은 번호)·「자녀 1」·「세대원 수만큼」 |
-| `targets[].reason` | 판정 사유 `INFO_MISSING`·`SELF_CHECK`·`POINTS_NOT_SELECTED`·`EXPR_ERROR`·`NOT_JUDGED`. 없으면 `null` |
-| `targets[].missingFields` | 확인 필요일 때 채우면 판단할 수 있는 칸(02-1 연결값) |
+| `documents[].evidenceClauseIds` | 원문 근거 조항 id(`evidence_link`, 연결한 순서). 비어 있지 않으면 A8 `DOCUMENT_REQUIREMENT`(`subjectId` = `requirementId`)로 근거를 연다(-334, -638) |
+| `targets[]` | 체크 항목 하나. 세대원별 서류면 `HOUSEHOLD`, 아니면 `SELF`다 |
+| `targets[].targetKey` | B16에 그대로 보낸다. `SELF` · `HOUSEHOLD` |
+| `targets[].label` | 「본인」·「세대원 수만큼」 |
 | `targets[].state`·`issuedOn`·`needsReconfirmation` | B16으로 저장한 값. 저장한 적 없으면 `UNPREPARED`·`null`·`false` |
 
 ### 다시 분석한 공고의 체크(-378)
@@ -6141,12 +6163,13 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 | `401` | `UNAUTHORIZED` | 로그인 필요 |
 | `404` | `APPLICATION_NOT_FOUND` | 없는 기록이거나 본인 기록이 아님. 숫자가 아닌 `applicationId`도 같다 |
 
-### BE 구현(-187)
+### BE 구현(-187, -638)
 
-- 서류 결정은 회원·공고 현재 버전·규칙 차수의 가장 최근 판정 기록에서 그 신청 구분(`apply_track_id`)의 `documents.items`를 읽는다. 엔진의 `stage`·`preview`는 쓰지 않는다
-- 판정 엔진 `member_id`: `null` → `SELF`, `SPOUSE` → `SPOUSE`, 숫자 → `PERSON:{id}`, 그 밖(`UNLISTED-…`) → `HOUSEHOLD`. 세대원별 서류인데 세대범위를 판정하지 못해 사람 없이 한 줄(`EXPR_ERROR`)이면 `HOUSEHOLD`다
-- 판정 결과가 없는 요건은 `CHECK_NEEDED`·`NOT_JUDGED` 한 항목이다. 세대원별 서류면 `HOUSEHOLD`, 아니면 `SELF`다
+- 서류 결정은 `document_requirement.payload_json.requirement_group`으로 정한다(`DocumentListRule.decide`). 판정 기록은 읽지 않는다(-638)
+- 세대원별 서류는 `household_scope_id`와 `per_member`가 모두 있는 요건이다. 체크 항목은 `HOUSEHOLD` 하나다
+- 근거 조항(B20·B21 `evidenceClauseIds`)은 `evidence_link`(`owner_kind = doc_requirement`, `source_owner_id` = 요건 id)를 `source_evidence`와 이어 `source_clause_id`를 연결 순서대로 읽는다. 추출은 근거를 `payload_json`에 두지 않는다
 - 신청 구분이 없는 기록은 공통 요건(`apply_track_id`가 없는 요건)만 담는다
+- `ELIGIBILITY`를 필수로 본 것은 신청 구분으로 이미 걸렀기 때문이다. 다만 한 신청 구분 안에서 사람마다 다른 자격 증빙(예: 청년 전세임대의 수급자 증명서)도 필수로 보인다. 추출이 그런 서류를 `EXTRA`로 나누면 해당자로 바뀐다
 
 ---
 
@@ -6227,7 +6250,8 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 
 | 확인 사항 | 담당 |
 | --- | --- |
-| 출처 코드·사유 코드로 화면 문장 만들기, 미리 보기 요청, 「공고 전체 서류 보기」 | `FE`(-334) |
+| 출처 코드로 화면 문장 만들기, 미리 보기 요청 | `FE`(-334) |
+| 필수 서류와 「해당하면 내는 서류」를 나눠 보이기 | `FE`(-638) |
 | 서류 사전(일반 안내 발급처·출처·확인일)과 기관 대표 링크 | 미정(데이터 없음) |
 | 「MyMy 대체 시 세대원 전원 동의 필요」 안내의 근거 칸 | 미정(추출 계약에 없음) |
 | 판정 엔진에 신청 상태·제출 단계를 보내 엔진 단계와 맞출지 | 판정 담당 |
@@ -6244,10 +6268,10 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 
 신청 관리 목록(07)·신청 상세(07-6) 서류 카드의 「서류 준비 n/m」, 서류 단계 근거, 제출 마감 재료(PRE-05, BE -382). 지금 서류 단계의 사람별 체크 대상 중 준비한 수를 전체와 출처별로 센다. 저장하지 않고 조회할 때마다 계산하므로 B16 저장 뒤 다시 부르면 바뀐 값이 나온다. 로그인 필요. 종료 목록의 기록도 조회한다.
 
-- 대상은 B20(지금 단계, 「공고 전체 서류 보기」 아님)의 `groups[].documents[].targets[]`와 같다. 서류 목록과 카드의 대상이 어긋나지 않는다
-- 분자는 `state`가 `PREPARED`·`REPLACED_BY_MYMY`인 대상, 분모는 대상 전체다. 재확인이 필요한 대상(`needsReconfirmation`)은 미준비라 분자에서 빠진다
+- 대상은 B20(지금 단계)의 `groups[].documents[].targets[]` 중 필수(`REQUIRED`) 서류의 대상 전부와, 해당자(`CONDITIONAL`) 서류의 대상 중 `state`가 `UNPREPARED`가 아닌 것이다(-638). 해당하는지 모르는 서류까지 세면 끝낼 수 없는 숫자가 되기 때문이다. 10 화면도 같은 규칙으로 센다
+- 분자는 `state`가 `PREPARED`·`REPLACED_BY_MYMY`인 대상, 분모는 위 대상 전체다. 재확인이 필요한 대상(`needsReconfirmation`)은 미준비라 분자에서 빠진다
 - 다른 단계·정정 전 판본·선별에서 빠진 요건의 체크 값은 B20에 나오지 않으므로 세지 않는다. 신청 상태가 바뀌어 단계가 바뀌면 새 단계 대상만 센다
-- **`total`은 사람별 체크 대상 수다.** B20 `totalCount`는 서류 수라 단위가 다르다. 세대원 3명이 내는 서류 1건은 `total`에 3으로 든다
+- **`total`은 체크 대상 수다.** B20 `totalCount`는 해당자 서류까지 센 서류 수라 단위가 다르다
 
 ### 응답
 
@@ -6257,7 +6281,6 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
   "progress": "READY",
   "stage": "REVIEW",
   "basis": { "status": "DOCUMENT_TARGET", "statusFlow": "STANDARD" },
-  "judged": true,
   "trackNeeded": false,
   "prepared": 3,
   "total": 8,
@@ -6276,7 +6299,7 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 | `stage` | 신청 상태로 정한 지금 서류 단계. B20 `currentStage`와 같다 |
 | `basis.status` | 기록한 진행 상태 |
 | `basis.statusFlow` | 공고 절차(B3과 같음). 직접 입력이거나 공급 틀을 모르면 `null`. 단계 근거 한 줄(「서류제출 대상이라 심사 서류를 준비해요」 등)은 FE가 `stage`·`status`·`statusFlow`로 만든다 |
-| `judged`·`trackNeeded` | B20과 같다. `judged: false`면 모든 서류가 확인 필요라 `total`이 판정 뒤보다 클 수 있다 |
+| `trackNeeded` | B20과 같다 |
 | `prepared`·`total` | 준비한 대상 수 / 대상 수. 비율은 내리지 않는다. `progress`가 `READY`가 아니면 둘 다 `0` |
 | `groups[]` | 출처별 수. 순서와 `acquireType`은 B20 `groups[]`와 같다. `total` 합 = 전체 `total`. 대상이 없으면 `[]` |
 | `deadline` | 지금 단계의 제출 마감 일정. 모양은 B17 `due`와 같다. 지난 일정도 내린다. 그 단계의 일정이 없거나 공고 미연결·취소면 `null` |

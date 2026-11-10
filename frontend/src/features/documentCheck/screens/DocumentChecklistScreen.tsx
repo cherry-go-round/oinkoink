@@ -36,13 +36,12 @@ import { getDocumentProgress, listApplicationDocuments, saveDocumentCheck } from
 import {
   countProgress,
   DOCUMENT_STATE_LABELS,
+  flattenDocuments,
   getCopiesLabel,
-  getDocumentReasonText,
   getDocumentSubText,
   getGroupLabel,
-  getTargetReasonText,
   replaceTargetStates,
-  splitDocumentsByNeed,
+  splitDocumentsByDecision,
   summarizeDocument,
 } from '../checklist';
 import { DocumentStateSheet } from '../components/DocumentStateSheet';
@@ -62,6 +61,9 @@ const DEADLINE_LABELS: Record<DocumentStage, string> = {
   AFTER_HOUSING: '마감',
 };
 
+/** 「해당하면 내는 서류」를 접기 전에 먼저 보이는 수. */
+const CONDITIONAL_PREVIEW_COUNT = 4;
+
 /** 기기 날짜. 서버 기준 시각(B17 asOf)이 없을 때만 쓴다. */
 function getDeviceToday(): DateKey {
   const now = new Date();
@@ -76,13 +78,14 @@ interface DocumentChecklistScreenProps {
 
 /**
  * 서류 체크(10·10-2, Figma 07 `PRE-02·03·05 서류 체크리스트·상세 · 확정`).
- * B20 목록을 출처별 묶음으로 보이고, 체크는 서류 × 사람(B16)으로 저장한다. 진행률은 같은 대상(B22와 같음)을
- * 화면에서 세어 저장 즉시 바뀌게 하고, 제출 마감은 B22를 쓴다. 「제출했어요」 뒤에는 읽기 전용이다.
+ * B20 목록의 필수 서류는 출처별 묶음으로, 해당자 서류는 그 아래 「해당하면 내는 서류」로 보인다(-638).
+ * 체크는 서류 × 사람(B16)으로 저장한다. 진행률은 같은 대상(B22와 같음)을 화면에서 세어 저장 즉시 바뀌게 하고,
+ * 제출 마감은 B22를 쓴다. 「제출했어요」 뒤에는 읽기 전용이다.
  */
 export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScreenProps) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const [includeNotRequired, setIncludeNotRequired] = useState(false);
+  const [isConditionalExpanded, setIsConditionalExpanded] = useState(false);
   const [sheetRequirementId, setSheetRequirementId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // 개발용: mock 모드에서 저장 실패를 본다.
@@ -97,10 +100,10 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
     }, []),
   );
 
-  const listKey = documentCheckKeys.list(applicationId, includeNotRequired);
+  const listKey = documentCheckKeys.list(applicationId);
   const documentsQuery = useQuery({
     queryKey: listKey,
-    queryFn: () => listApplicationDocuments(applicationId, includeNotRequired),
+    queryFn: () => listApplicationDocuments(applicationId),
   });
   const documents = getRequestState(documentsQuery);
   const progressQuery = useQuery({
@@ -239,8 +242,12 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
         />
       );
     }
-    const { neededGroups, notRequired } = splitDocumentsByNeed(data.groups);
-    const total = countProgress(neededGroups);
+    const { requiredGroups, conditionalDocuments } = splitDocumentsByDecision(data.groups);
+    const total = countProgress(flattenDocuments(data.groups));
+    const shownConditionalDocuments = isConditionalExpanded
+      ? conditionalDocuments
+      : conditionalDocuments.slice(0, CONDITIONAL_PREVIEW_COUNT);
+    const hiddenConditionalCount = conditionalDocuments.length - shownConditionalDocuments.length;
     const deadline = progressQuery.data?.deadline ?? null;
     const daysLeft =
       deadline?.dateStatus === 'FIXED' && deadline.date ? getDayDiff(today, deadline.date) : null;
@@ -287,6 +294,11 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
               </Text>
             )
           )}
+          {conditionalDocuments.length > 0 && (
+            <Text style={styles.summaryNote}>
+              모두 내는 서류만 세요. 해당하는 서류는 체크하면 더해져요.
+            </Text>
+          )}
         </View>
 
         {data.trackNeeded && (
@@ -306,8 +318,8 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
           </View>
         )}
 
-        {neededGroups.map((group) => {
-          const groupProgress = countProgress([group]);
+        {requiredGroups.map((group) => {
+          const groupProgress = countProgress(group.documents);
           return (
             <View key={group.acquireType} style={styles.group}>
               <View style={styles.groupHead}>
@@ -333,38 +345,43 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
           );
         })}
 
-        {includeNotRequired ? (
-          notRequired.length > 0 && (
-            <View style={styles.group}>
+        {conditionalDocuments.length > 0 && (
+          <View style={styles.group}>
+            <View style={styles.conditionalHead}>
               <View style={styles.groupHead}>
-                <Text
-                  style={styles.groupTitle}
-                >{`내게 필요 없는 서류 ${notRequired.length}개`}</Text>
+                <Text style={styles.groupTitle}>해당하면 내는 서류</Text>
+                <Text style={styles.groupCount}>{conditionalDocuments.length}</Text>
               </View>
-              <View style={styles.list}>
-                {notRequired.map((document, index) => (
-                  <View
-                    key={document.requirementId}
-                    style={[styles.notRequiredRow, index > 0 && styles.rowDivider]}
-                  >
-                    <Text style={styles.notRequiredName}>{document.name}</Text>
-                    {document.reasonText && (
-                      <Text style={styles.rowSub}>{document.reasonText}</Text>
-                    )}
-                  </View>
-                ))}
-              </View>
+              <Text style={styles.summaryNote}>
+                아래 조건에 해당할 때만 내요. 해당하면 체크해 주세요.
+              </Text>
             </View>
-          )
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setIncludeNotRequired(true)}
-            style={styles.allDocuments}
-          >
-            <Text style={styles.allDocumentsLabel}>내게 필요 없는 서류도 보기</Text>
-            <Text style={styles.allDocumentsLink}>공고 전체 서류 보기 ›</Text>
-          </Pressable>
+            <View style={styles.list}>
+              {shownConditionalDocuments.map((document, index) => (
+                <DocumentRow
+                  key={document.requirementId}
+                  document={document}
+                  isFirst={index === 0}
+                  isReadOnly={isSubmitted}
+                  onCheckPress={() => handleCheckPress(document)}
+                  onStatePress={() => setSheetRequirementId(document.requirementId)}
+                  onEvidencePress={getEvidencePressHandler(document)}
+                />
+              ))}
+            </View>
+            {(hiddenConditionalCount > 0 || isConditionalExpanded) && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isConditionalExpanded }}
+                onPress={() => setIsConditionalExpanded((value) => !value)}
+                style={styles.expand}
+              >
+                <Text style={styles.expandLabel}>
+                  {isConditionalExpanded ? '접기' : `나머지 ${hiddenConditionalCount}건 펼쳐 보기`}
+                </Text>
+              </Pressable>
+            )}
+          </View>
         )}
 
         {isMockApi && __DEV__ && (
@@ -445,8 +462,8 @@ interface DocumentRowProps {
 }
 
 /**
- * 서류 한 줄. 여러 사람이 다르게 준비했거나 확인이 필요하면 줄 아래에 사람별로 펼친다.
- * 한 사람 서류가 확인 필요면 이유를 줄 아래 한 줄로 보인다(-334).
+ * 서류 한 줄. 여러 사람이 다르게 준비했으면 줄 아래에 사람별로 펼친다. 해당자 서류는 이름을 한 단계 가볍게 쓰고,
+ * 준비 전이면 칩을 「해당 시」로 보인다(-638).
  */
 function DocumentRow({
   document,
@@ -458,9 +475,9 @@ function DocumentRow({
 }: DocumentRowProps) {
   const summary = summarizeDocument(document);
   const subText = getDocumentSubText(document);
-  const reasonText = getDocumentReasonText(document);
   const copiesLabel = getCopiesLabel(document.copies);
-  const chip = getRowChip(summary);
+  const isConditional = document.decision === 'CONDITIONAL';
+  const chip = getRowChip(summary, isConditional);
 
   return (
     <View style={!isFirst && styles.rowDivider}>
@@ -477,12 +494,11 @@ function DocumentRow({
           {summary.isChecked && <Text style={styles.checkMark}>✓</Text>}
         </Pressable>
         <View style={styles.rowTexts}>
-          <Text style={styles.rowName}>
+          <Text style={[styles.rowName, isConditional && styles.conditionalName]}>
             {document.name}
             {copiesLabel && <Text style={styles.rowCopies}>{`  ${copiesLabel}`}</Text>}
           </Text>
           {subText && <Text style={styles.rowSub}>{subText}</Text>}
-          {reasonText && <Text style={styles.rowReason}>{reasonText}</Text>}
           {onEvidencePress && (
             <Pressable accessibilityRole="link" hitSlop={spacing[8]} onPress={onEvidencePress}>
               <Text style={styles.evidenceLink}>공고문에서 보기 ›</Text>
@@ -519,19 +535,8 @@ function DocumentRow({
   );
 }
 
-/**
- * 사람 한 줄. 확인 필요면 이유를 보인다. 「입력하기 ›」(→ 내 정보)는 입력해도 다시 판정하기 전까지
- * 서류 체크에 반영되지 않아 뺐다(-334, 11/10 결정).
- */
+/** 사람 한 줄. */
 function TargetLine({ target }: { target: DocumentTarget }) {
-  const reasonText = getTargetReasonText(target);
-  if (reasonText) {
-    return (
-      <View style={styles.person}>
-        <Text style={styles.personName}>{`${target.label} · ${reasonText}`}</Text>
-      </View>
-    );
-  }
   const chip = getStateChip(target.state, target.needsReconfirmation);
   return (
     <View style={styles.person}>
@@ -564,9 +569,9 @@ function getStateChip(state: DocumentCheckState, needsReconfirmation: boolean) {
   return { label: DOCUMENT_STATE_LABELS.UNPREPARED, style: styles.todoChip, labelStyle: null };
 }
 
-function getRowChip(summary: ReturnType<typeof summarizeDocument>) {
-  if (summary.isCheckNeeded) {
-    return { label: '확인 필요', style: styles.dueChip, labelStyle: styles.dueChipLabel };
+function getRowChip(summary: ReturnType<typeof summarizeDocument>, isConditional: boolean) {
+  if (isConditional && summary.commonState === 'UNPREPARED' && !summary.needsReconfirmation) {
+    return { label: '해당 시', style: styles.conditionalChip, labelStyle: null };
   }
   if (summary.isSplit) {
     return {
@@ -703,13 +708,12 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
+  conditionalName: {
+    ...textStyles.body15Medium,
+  },
   rowCopies: {
     ...textStyles.body16Bold,
     color: colors.textSecondary,
-  },
-  rowReason: {
-    ...textStyles.caption12Regular,
-    color: colors.statusError,
   },
   evidenceLink: {
     ...textStyles.caption12Bold,
@@ -726,6 +730,13 @@ const styles = StyleSheet.create({
   },
   todoChip: {
     backgroundColor: colors.bgSubtle,
+  },
+  conditionalChip: {
+    paddingVertical: fineSpacing[2],
+    paddingHorizontal: fineSpacing[6] + 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   doneChip: {
     backgroundColor: colors.statusSuccessBg,
@@ -757,7 +768,7 @@ const styles = StyleSheet.create({
     marginLeft: sizes.checkbox + spacing[12],
     padding: spacing[12],
     borderRadius: radius[12],
-    backgroundColor: colors.statusErrorBg,
+    backgroundColor: colors.bgInfo,
   },
   questionText: {
     ...textStyles.label13Medium,
@@ -779,27 +790,17 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     color: colors.textPrimary,
   },
-  notRequiredRow: {
-    gap: fineSpacing[3],
-    paddingVertical: fineSpacing[14],
+  conditionalHead: {
+    gap: fineSpacing[2],
+    paddingTop: spacing[4],
   },
-  notRequiredName: {
-    ...textStyles.body15Medium,
-    color: colors.textSecondary,
-  },
-  allDocuments: {
-    flexDirection: 'row',
+  expand: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing[16],
+    paddingVertical: spacing[12],
     borderRadius: radius[16],
     backgroundColor: colors.bgSubtle,
   },
-  allDocumentsLabel: {
-    ...textStyles.body13Bold,
-    color: colors.textPrimary,
-  },
-  allDocumentsLink: {
+  expandLabel: {
     ...textStyles.caption12Bold,
     color: colors.textAccent,
   },

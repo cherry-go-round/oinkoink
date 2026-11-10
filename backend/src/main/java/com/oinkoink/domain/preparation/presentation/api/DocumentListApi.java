@@ -27,9 +27,10 @@ public interface DocumentListApi {
     @GetMapping("/api/me/housing-applications/{applicationId}/documents")
     @Operation(
         summary = "서류 목록(B20)",
-        description = "신청 상태로 정한 지금 서류 단계의 필요·확인 필요 서류를 출처별로 묶어 내립니다. 서류마다 사람별 체크 항목과 "
-            + "저장한 체크 값을 함께 줍니다. 미리 보기는 응답의 nextStage를 stage로 다시 요청합니다. 공고에 서류 정보가 없으면 "
-            + "documentInfo=MISSING과 원문 주소만 줍니다."
+        description = "신청 상태로 정한 지금 서류 단계의 서류를 출처별로 묶어 내립니다. 서류마다 필수(REQUIRED)인지, "
+            + "해당할 때만 내는 서류(CONDITIONAL)인지를 공고 추출의 서류 묶음으로 정하고, 판정 기록은 읽지 않습니다. "
+            + "체크 항목(본인 또는 「세대원 수만큼」)과 저장한 체크 값을 함께 줍니다. 미리 보기는 응답의 nextStage를 stage로 "
+            + "다시 요청합니다. 공고에 서류 정보가 없으면 documentInfo=MISSING과 원문 주소만 줍니다."
     )
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -81,10 +82,7 @@ public interface DocumentListApi {
         String applicationId,
         @Parameter(description = "보여 줄 서류 단계. 없으면 신청 상태로 정한 지금 단계")
         @RequestParam(name = "stage", required = false)
-        @Nullable DocumentStage stage,
-        @Parameter(description = "true면 「공고 전체 서류 보기」로 불필요 서류와 불필요한 사람도 담는다")
-        @RequestParam(name = "includeNotRequired", defaultValue = "false")
-        boolean includeNotRequired
+        @Nullable DocumentStage stage
     );
 
     @GetMapping("/api/me/housing-applications/{applicationId}/documents/{requirementId}")

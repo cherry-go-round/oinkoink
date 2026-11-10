@@ -12,13 +12,13 @@ import org.springframework.stereotype.Repository;
 
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository;
 import com.oinkoink.domain.preparation.application.DocumentListQueryRepository.FormRef;
-import com.oinkoink.domain.preparation.domain.DocumentDecision;
 import com.oinkoink.domain.preparation.domain.DocumentStage;
 import com.oinkoink.domain.preparation.domain.IssueCriteria;
 
 /**
- * 서류 요건은 {@code document_requirement}의 칸과 {@code payload_json}을, 서류 결정은 판정 기록
- * {@code condition_assessment_results_json}(판정 API 계약 모양, snake_case)을 직접 읽는다.
+ * 서류 요건은 {@code document_requirement}의 칸과 {@code payload_json}을 직접 읽는다. 근거 조항은 추출이
+ * {@code payload_json}이 아니라 {@code evidence_link}({@code owner_kind = doc_requirement})에 저장하므로 거기서
+ * 읽는다(-638). A8 서류 근거와 같은 연결이다.
  */
 @Repository
 public class JdbcDocumentListQueryRepository implements DocumentListQueryRepository {
@@ -29,6 +29,7 @@ public class JdbcDocumentListQueryRepository implements DocumentListQueryReposit
                             and same.rule_revision = r.rule_revision and same.natural_key = r.natural_key) = 1
                     then r.natural_key end as natural_key,
                coalesce(r.payload_json->>'source_label', r.name) as source_label,
+               r.payload_json->>'requirement_group' as requirement_group,
                array(select jsonb_array_elements_text(coalesce(r.payload_json->'acquire_types', '[]'::jsonb)))
                    as acquire_types,
                r.payload_json->>'household_scope_id' is not null and r.payload_json->>'per_member' is not null
@@ -49,8 +50,11 @@ public class JdbcDocumentListQueryRepository implements DocumentListQueryReposit
                (r.payload_json#>>'{issue_window,days}')::int as window_days,
                coalesce((r.payload_json#>>'{issue_window,base_date}')::date,
                    case when v.notice_date_certainty = 'CONFIRMED' then v.notice_date end) as reference_date,
-               array(select jsonb_array_elements_text(coalesce(r.payload_json->'evidence_clause_ids', '[]'::jsonb)))
-                   as evidence_clause_ids,
+               array(select s.source_clause_id from housing.evidence_link l
+                     join housing.source_evidence s on s.clause_id = l.clause_id
+                     where l.notice_version_id = r.notice_version_id and l.rule_revision = r.rule_revision
+                       and l.owner_kind = 'doc_requirement' and l.source_owner_id = r.source_doc_requirement_id
+                     order by l.evidence_link_id) as evidence_clause_ids,
                r.payload_json#>>'{form_ref,document_id}' as form_document_id,
                (r.payload_json#>>'{form_ref,page_from}')::int as form_page_from
         from housing.document_requirement r
@@ -89,40 +93,6 @@ public class JdbcDocumentListQueryRepository implements DocumentListQueryReposit
             .query(JdbcDocumentListQueryRepository::mapRequirement).optional();
     }
 
-    @Override
-    public List<JudgedDocument> findJudgedDocuments(long memberId, long noticeVersionId, int ruleRevision,
-        String trackId) {
-        return jdbc.sql("""
-            with latest as (
-                select condition_assessment_results_json as tracks
-                from housing.assessment_record
-                where member_id = :member and notice_version_id = :version and rule_revision = :revision
-                order by assessed_at desc, assessment_record_id desc
-                limit 1
-            )
-            select item->>'doc_requirement_id' as requirement_id, item->>'member_id' as member_id,
-                   item->>'decision' as decision, item->>'reason' as reason,
-                   array(select jsonb_array_elements_text(coalesce(item->'missing_fields', '[]'::jsonb)))
-                       as missing_fields
-            from latest
-            cross join jsonb_array_elements(latest.tracks) as track
-            cross join jsonb_array_elements(coalesce(track->'documents'->'items', '[]'::jsonb))
-                with ordinality as items(item, position)
-            where track->>'apply_track_id' = :track
-            order by items.position
-            """).param("member", memberId).param("version", noticeVersionId).param("revision", ruleRevision)
-            .param("track", trackId).query(JdbcDocumentListQueryRepository::mapJudgedDocument).list();
-    }
-
-    @Override
-    public List<Long> findChildIds(long memberId) {
-        return jdbc.sql("""
-            select person_id from housing.member_household_person
-            where member_id = :member and person_type = 'CHILD'
-            order by person_id
-            """).param("member", memberId).query((row, index) -> row.getLong("person_id")).list();
-    }
-
     private static Requirement mapRequirement(ResultSet row, int index) throws SQLException {
         Guidance guidance = new Guidance(
             row.getString("reason_text"),
@@ -144,6 +114,7 @@ public class JdbcDocumentListQueryRepository implements DocumentListQueryReposit
             row.getString("natural_key"),
             DocumentStage.valueOf(row.getString("stage")),
             row.getString("source_label"),
+            row.getString("requirement_group"),
             readTexts(row, "acquire_types"),
             row.getBoolean("per_member"),
             row.getObject("copies", Integer.class),
@@ -160,15 +131,6 @@ public class JdbcDocumentListQueryRepository implements DocumentListQueryReposit
             return null;
         }
         return new FormRef(documentId, row.getObject("form_page_from", Integer.class));
-    }
-
-    private static JudgedDocument mapJudgedDocument(ResultSet row, int index) throws SQLException {
-        return new JudgedDocument(
-            row.getString("requirement_id"),
-            row.getString("member_id"),
-            DocumentDecision.valueOf(row.getString("decision")),
-            row.getString("reason"),
-            readTexts(row, "missing_fields"));
     }
 
     private static List<String> readTexts(ResultSet row, String column) throws SQLException {

@@ -31,6 +31,7 @@ import com.oinkoink.domain.preparation.application.dto.response.DocumentProgress
 import com.oinkoink.domain.preparation.application.dto.response.DocumentProgressResponse.Group;
 import com.oinkoink.domain.preparation.application.dto.response.DocumentProgressResponse.Progress;
 import com.oinkoink.domain.preparation.domain.DocumentCheckState;
+import com.oinkoink.domain.preparation.domain.DocumentDecision;
 import com.oinkoink.domain.preparation.domain.DocumentStage;
 import com.oinkoink.domain.preparation.domain.DocumentTargetKey;
 import com.oinkoink.support.TestcontainersConfiguration;
@@ -45,9 +46,12 @@ import com.oinkoink.support.TestcontainersConfiguration;
 class DocumentProgressIntegrationTest {
     private static final long OWNER = 990001L;
     private static final long OTHER_MEMBER = 990002L;
-    /** 서류제출 대상, 판정 기록 있음. 심사 단계 대상 8개(01: 본인·부모 2명, 02: 본인·배우자·세대원 수만큼, 03·05: 본인) */
+    /**
+     * 서류제출 대상, 판정 기록 있음(읽지 않는다). 심사 단계 필수 대상 3개(01: 세대원 수만큼, 02·03: 본인)와
+     * 해당자 서류 대상 2개(04: 본인, 05: 본인 MyMy)
+     */
     private static final String JUDGED = "990301";
-    /** 청년 전세임대, 판정 기록 없음 → 신청 단계 서류 5건이 모두 본인 확인 필요 */
+    /** 청년 전세임대, 판정 기록 없음 → 신청 단계 서류 5건이 모두 공통·자격 증빙이라 필수 */
     private static final String NOT_JUDGED = "990302";
 
     @Autowired
@@ -72,24 +76,24 @@ class DocumentProgressIntegrationTest {
     }
 
     @Test
-    void countsPeopleOfTheCurrentStageBySource() {
+    void countsRequiredTargetsOfTheCurrentStageBySource() {
         DocumentProgressResponse response = service.getProgress(OWNER, JUDGED);
 
         assertThat(response.progress()).isEqualTo(Progress.READY);
         assertThat(response.stage()).isEqualTo(DocumentStage.REVIEW);
         assertThat(response.basis().status()).isEqualTo("DOCUMENT_TARGET");
-        assertThat(response.judged()).isTrue();
         assertThat(response.prepared()).isZero();
-        assertThat(response.total()).isEqualTo(8);
+        assertThat(response.total()).isEqualTo(3);
         assertThat(response.groups()).extracting(Group::acquireType, Group::prepared, Group::total)
-            .containsExactly(tuple("POST_FORM", 0, 1), tuple("EXTERNAL_ISSUE", 0, 6), tuple("MYMY", 0, 1));
+            .containsExactly(tuple("POST_FORM", 0, 1), tuple("EXTERNAL_ISSUE", 0, 2));
     }
 
     @Test
-    void totalMatchesTheTargetsOfTheDocumentList() {
-        DocumentListResponse list = documents.findDocuments(OWNER, JUDGED, null, false);
+    void totalMatchesTheRequiredTargetsOfTheDocumentList() {
+        DocumentListResponse list = documents.findDocuments(OWNER, JUDGED, null);
         long targets = list.groups().stream()
             .flatMap(group -> group.documents().stream())
+            .filter(document -> document.decision() == DocumentDecision.REQUIRED)
             .mapToLong(document -> document.targets().size())
             .sum();
 
@@ -97,18 +101,19 @@ class DocumentProgressIntegrationTest {
     }
 
     @Test
-    void savedChecksAreCountedOnceAndMyMyCounts() {
-        save("DR-M08-01", "SELF", DocumentCheckState.PREPARED);
-        save("DR-M08-01", "SELF", DocumentCheckState.PREPARED);
-        save("DR-M08-01", "PERSON:990801", DocumentCheckState.UNPREPARED);
+    void savedChecksAreCountedOnceAndCheckedConditionalDocumentsAreAdded() {
+        save("DR-M08-01", "HOUSEHOLD", DocumentCheckState.PREPARED);
+        save("DR-M08-01", "HOUSEHOLD", DocumentCheckState.PREPARED);
+        save("DR-M08-04", "SELF", DocumentCheckState.UNPREPARED);
         save("DR-M08-05", "SELF", DocumentCheckState.REPLACED_BY_MYMY);
 
         DocumentProgressResponse response = service.getProgress(OWNER, JUDGED);
 
+        // 필수 3 + 체크한 해당자 서류 05. 준비 전으로 되돌린 04는 세지 않는다
         assertThat(response.prepared()).isEqualTo(2);
-        assertThat(response.total()).isEqualTo(8);
-        assertThat(response.groups()).extracting(Group::acquireType, Group::prepared)
-            .containsExactly(tuple("POST_FORM", 0), tuple("EXTERNAL_ISSUE", 1), tuple("MYMY", 1));
+        assertThat(response.total()).isEqualTo(4);
+        assertThat(response.groups()).extracting(Group::acquireType, Group::prepared, Group::total)
+            .containsExactly(tuple("POST_FORM", 0, 1), tuple("EXTERNAL_ISSUE", 1, 2), tuple("MYMY", 1, 1));
     }
 
     @Test
@@ -123,7 +128,7 @@ class DocumentProgressIntegrationTest {
 
     @Test
     void movingToTheNextStageCountsOnlyTheNewStage() {
-        save("DR-M08-01", "SELF", DocumentCheckState.PREPARED);
+        save("DR-M08-01", "HOUSEHOLD", DocumentCheckState.PREPARED);
         jdbc.sql("update housing.housing_application_record set current_status = 'HOUSING_SELECTED' "
             + "where housing_application_record_id = 990301").update();
 
@@ -138,10 +143,9 @@ class DocumentProgressIntegrationTest {
     }
 
     @Test
-    void withoutJudgmentEveryDocumentIsOneSelfTarget() {
+    void withoutJudgmentEveryRequiredDocumentIsOneSelfTarget() {
         DocumentProgressResponse response = service.getProgress(OWNER, NOT_JUDGED);
 
-        assertThat(response.judged()).isFalse();
         assertThat(response.stage()).isEqualTo(DocumentStage.APPLY);
         assertThat(response.total()).isEqualTo(5);
         assertThat(requireDeadline(response).event()).isEqualTo("APPLY");

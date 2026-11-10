@@ -59,7 +59,6 @@ class DocumentProgressControllerTest {
             Progress.READY,
             DocumentStage.REVIEW,
             new StageBasis("DOCUMENT_TARGET", "STANDARD"),
-            true,
             false,
             1,
             2,

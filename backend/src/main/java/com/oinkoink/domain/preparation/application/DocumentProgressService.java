@@ -53,7 +53,7 @@ public class DocumentProgressService {
      * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
      */
     public DocumentProgressResponse getProgress(long memberId, String applicationId) {
-        DocumentListResponse list = documents.findDocuments(memberId, applicationId, null, false);
+        DocumentListResponse list = documents.findDocuments(memberId, applicationId, null);
         RecordSummary record = applications.findRecord(memberId, Long.parseLong(applicationId))
             .orElseThrow(() -> new ApplicationNotFoundException(applicationId))
             .summary();
@@ -69,7 +69,6 @@ public class DocumentProgressService {
             decideProgress(list.documentInfo(), progress.total()),
             list.currentStage(),
             new StageBasis(record.status(), flow == null ? null : flow.name()),
-            list.judged(),
             list.trackNeeded(),
             progress.prepared(),
             progress.total(),
@@ -86,12 +85,12 @@ public class DocumentProgressService {
         return total == 0 ? Progress.NO_TARGETS : Progress.READY;
     }
 
-    /** B20의 사람별 항목을 묶음 순서대로 편다. B20이 이미 (요건, 단계, 사람)마다 한 항목만 담는다. */
+    /** B20의 체크 항목을 묶음 순서대로 편다. B20이 이미 (요건, 단계, 사람)마다 한 항목만 담는다. */
     private static List<CheckTarget> toCheckTargets(DocumentListResponse list) {
         return list.groups().stream()
             .flatMap(group -> group.documents().stream()
-                .flatMap(document -> document.targets().stream())
-                .map(target -> new CheckTarget(group.acquireType(), target.state())))
+                .flatMap(document -> document.targets().stream()
+                    .map(target -> new CheckTarget(group.acquireType(), document.decision(), target.state()))))
             .toList();
     }
 

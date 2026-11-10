@@ -239,8 +239,8 @@ const MOCK_ROUTES: MockRoute[] = [
   {
     method: 'GET',
     pattern: '/me/housing-applications/:applicationId/documents',
-    data: ({ applicationId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
-      findMockApplicationDocuments(applicationId, query),
+    data: ({ applicationId }: Record<string, string>) =>
+      findMockApplicationDocuments(applicationId),
   },
   {
     method: 'PUT',

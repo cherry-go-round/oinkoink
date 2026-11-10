@@ -53,10 +53,10 @@ class DocumentListControllerTest {
     }
 
     @Test
-    void stageAndFullViewArePassedToTheService() throws Exception {
-        when(service.findDocuments(7L, "10", DocumentStage.CONTRACT, true)).thenReturn(new DocumentListResponse("10",
+    void stageIsPassedToTheServiceAndTheOldFullViewParameterIsIgnored() throws Exception {
+        when(service.findDocuments(7L, "10", DocumentStage.CONTRACT)).thenReturn(new DocumentListResponse("10",
             DocumentInfo.AVAILABLE, null, DocumentStage.REVIEW, DocumentStage.CONTRACT, DocumentStage.CONTRACT, true,
-            true, false, 0, List.of()));
+            false, 0, List.of()));
 
         mvc.perform(get(URL).param("stage", "CONTRACT").param("includeNotRequired", "true"))
             .andExpect(status().isOk())
@@ -66,9 +66,9 @@ class DocumentListControllerTest {
 
     @Test
     void listDefaultsToTheCurrentStage() throws Exception {
-        when(service.findDocuments(7L, "10", null, false)).thenReturn(new DocumentListResponse("10",
+        when(service.findDocuments(7L, "10", null)).thenReturn(new DocumentListResponse("10",
             DocumentInfo.MISSING, "https://example.com", DocumentStage.APPLY, null, DocumentStage.APPLY, false,
-            false, false, 0, List.of()));
+            false, 0, List.of()));
 
         mvc.perform(get(URL)).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.documentInfo").value("MISSING"));
@@ -100,7 +100,7 @@ class DocumentListControllerTest {
 
     @Test
     void missingRecordAndRequirementAreNotFound() throws Exception {
-        when(service.findDocuments(7L, "10", null, false)).thenThrow(new ApplicationNotFoundException("10"));
+        when(service.findDocuments(7L, "10", null)).thenThrow(new ApplicationNotFoundException("10"));
         when(service.getDocument(7L, "10", "DR-1")).thenThrow(new DocumentRequirementNotFoundException());
 
         mvc.perform(get(URL)).andExpect(status().isNotFound())

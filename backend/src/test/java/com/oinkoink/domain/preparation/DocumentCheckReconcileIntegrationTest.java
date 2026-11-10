@@ -91,15 +91,15 @@ class DocumentCheckReconcileIntegrationTest {
 
         statuses.changeStatus(OWNER, APPLICATION_ID, new StatusChangeServiceRequest(TargetStatus.SELECTED, null));
 
-        assertThat(documents.findDocuments(OWNER, APPLICATION_ID, null, false).currentStage())
+        assertThat(documents.findDocuments(OWNER, APPLICATION_ID, null).currentStage())
             .isEqualTo(DocumentStage.CONTRACT);
-        assertThat(findTarget(documents.findDocuments(OWNER, APPLICATION_ID, DocumentStage.REVIEW, false), CONSENT)
+        assertThat(findTarget(documents.findDocuments(OWNER, APPLICATION_ID, DocumentStage.REVIEW), CONSENT)
             .state()).isEqualTo(DocumentCheckState.PREPARED);
         assertThatThrownBy(() -> save(CONSENT, DocumentStage.REVIEW, DocumentCheckState.UNPREPARED))
             .isInstanceOf(DocumentStageNotCurrentException.class);
         save(CONTRACT_DOCUMENT, DocumentStage.CONTRACT, DocumentCheckState.PREPARED);
 
-        assertThat(findTarget(documents.findDocuments(OWNER, APPLICATION_ID, DocumentStage.REVIEW, false), CONSENT)
+        assertThat(findTarget(documents.findDocuments(OWNER, APPLICATION_ID, DocumentStage.REVIEW), CONSENT)
             .state()).isEqualTo(DocumentCheckState.PREPARED);
         assertThat(findStatus()).isEqualTo("SELECTED");
         assertThat(countSubmissions()).isEqualTo(submissions);
@@ -111,7 +111,7 @@ class DocumentCheckReconcileIntegrationTest {
         save(FAMILY, DocumentStage.REVIEW, DocumentCheckState.PREPARED);
 
         changeTrack(OTHER_TRACK_CATEGORY);
-        DocumentListResponse otherTrack = documents.findDocuments(OWNER, APPLICATION_ID, null, false);
+        DocumentListResponse otherTrack = documents.findDocuments(OWNER, APPLICATION_ID, null);
 
         assertThat(findTarget(otherTrack, CONSENT).state()).isEqualTo(DocumentCheckState.PREPARED);
         assertThat(findTarget(otherTrack, OTHER_TRACK).state()).isEqualTo(DocumentCheckState.UNPREPARED);
@@ -119,7 +119,7 @@ class DocumentCheckReconcileIntegrationTest {
         assertThat(progress.getProgress(OWNER, APPLICATION_ID).prepared()).isEqualTo(1);
 
         changeTrack(YOUTH_TRACK_CATEGORY);
-        assertThat(findTarget(documents.findDocuments(OWNER, APPLICATION_ID, null, false), FAMILY).state())
+        assertThat(findTarget(documents.findDocuments(OWNER, APPLICATION_ID, null), FAMILY).state())
             .isEqualTo(DocumentCheckState.PREPARED);
     }
 
@@ -129,7 +129,7 @@ class DocumentCheckReconcileIntegrationTest {
         save("DR-M08-05", DocumentStage.REVIEW, DocumentCheckState.PREPARED);
 
         reanalyze();
-        DocumentListResponse response = documents.findDocuments(OWNER, APPLICATION_ID, null, false);
+        DocumentListResponse response = documents.findDocuments(OWNER, APPLICATION_ID, null);
 
         // 가족관계증명서는 이제 DR-M08-04다. 순서가 밀려 DR-M08-02가 된 순위확인서에는 붙지 않는다
         assertThat(findDocument(response, RANK).name()).isEqualTo("가족관계증명서(상세)");
@@ -148,7 +148,7 @@ class DocumentCheckReconcileIntegrationTest {
 
         save(RANK, DocumentStage.REVIEW, DocumentCheckState.UNPREPARED);
 
-        assertThat(findTarget(documents.findDocuments(OWNER, APPLICATION_ID, null, false), RANK).state())
+        assertThat(findTarget(documents.findDocuments(OWNER, APPLICATION_ID, null), RANK).state())
             .isEqualTo(DocumentCheckState.UNPREPARED);
         // 가족관계증명서는 차수 2에서 DR-M08-04라 차수 1의 DR-M08-02 행과 자리가 겹치지 않는다
         assertThat(findRows()).containsExactly(tuple(1, "PREPARED", true), tuple(2, "UNPREPARED", true));
@@ -161,7 +161,7 @@ class DocumentCheckReconcileIntegrationTest {
 
         // 차수 2의 DR-M08-02는 순위확인서다. 차수 1의 DR-M08-02(가족관계증명서) 행을 덮어쓰지 않는다
         save(FAMILY, DocumentStage.REVIEW, DocumentCheckState.PREPARED);
-        DocumentListResponse response = documents.findDocuments(OWNER, APPLICATION_ID, null, false);
+        DocumentListResponse response = documents.findDocuments(OWNER, APPLICATION_ID, null);
 
         assertThat(findDocument(response, FAMILY).name()).isEqualTo("청약통장 순위확인서");
         assertThat(findTarget(response, FAMILY).state()).isEqualTo(DocumentCheckState.PREPARED);
@@ -176,12 +176,12 @@ class DocumentCheckReconcileIntegrationTest {
         reanalyze();
 
         // DR-M08-03과 DR-M08-09는 natural_key가 같다. 이전 차수의 체크를 어느 쪽에도 붙이지 않는다
-        DocumentListResponse response = documents.findDocuments(OWNER, APPLICATION_ID, null, false);
+        DocumentListResponse response = documents.findDocuments(OWNER, APPLICATION_ID, null);
         assertThat(findTarget(response, CONSENT).state()).isEqualTo(DocumentCheckState.UNPREPARED);
         assertThat(findTarget(response, "DR-M08-09").state()).isEqualTo(DocumentCheckState.UNPREPARED);
 
         save(CONSENT, DocumentStage.REVIEW, DocumentCheckState.PREPARED);
-        response = documents.findDocuments(OWNER, APPLICATION_ID, null, false);
+        response = documents.findDocuments(OWNER, APPLICATION_ID, null);
         assertThat(findTarget(response, CONSENT).state()).isEqualTo(DocumentCheckState.PREPARED);
         assertThat(findTarget(response, "DR-M08-09").state()).isEqualTo(DocumentCheckState.UNPREPARED);
     }
@@ -192,8 +192,8 @@ class DocumentCheckReconcileIntegrationTest {
         reanalyze();
         long rows = countCheckRows();
 
-        DocumentListResponse first = documents.findDocuments(OWNER, APPLICATION_ID, null, false);
-        DocumentListResponse second = documents.findDocuments(OWNER, APPLICATION_ID, null, false);
+        DocumentListResponse first = documents.findDocuments(OWNER, APPLICATION_ID, null);
+        DocumentListResponse second = documents.findDocuments(OWNER, APPLICATION_ID, null);
 
         assertThat(second).isEqualTo(first);
         assertThat(countCheckRows()).isEqualTo(rows);
