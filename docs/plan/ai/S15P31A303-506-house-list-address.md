@@ -50,3 +50,48 @@
 ## 열린 질문
 
 - 없음
+
+## 2차(11/10 추가) — 매입임대 건물 위치 저장
+
+- 브랜치: `feat/S15P31A303-506-house-location`
+- 크기: 보통(AI 저장·배치·명령, 문서. BE·FE·DB 스키마는 바꾸지 않는다)
+- 추가 완료 기준
+  - [ ] 매입임대 주택목록의 건물 주소를 지오코딩해 단지 위치(`notice_complex`)로 저장한다. 건물번호 뒤 글(통·반·건물 이름)은 떼고 찾는다
+  - [ ] 배치가 새 공고에 채우고, 이미 저장한 공고는 명령으로 채운다
+  - [ ] 서버에서 청주·부산 매입임대를 채우고 앱 공고 상세 지도에서 건물 위치와 주변 시설을 확인한다
+  - [ ] 테스트, 결과 문서 보충, 리뷰와 develop Merge
+
+### 왜 이렇게 하나
+
+매입임대는 기관 API에 단지(`dsSbd`)가 없어서 `notice_complex`가 비어 있고, 공고 상세 지도(A28)도 비어 있다. 주택목록에서 읽은 주택(`recruitment_unit.houses_json`)의 건물 주소를 같은 표에 단지처럼 넣으면 A28, 공고 상세 지도(여러 핀), 주변 시설, 출퇴근 칸을 그대로 쓴다. 고유 건물 주소만 찾으면 된다(1차 표본 140채 → 70곳).
+
+### 할 일 — 파일 단위
+
+- `ai/src/oinkoink_ai/store/complex_store.py`
+  - `list_house_addresses(conn, notice_version_id)`: 현재 규칙 차수의 `houses_json`에서 건물 주소·건물 이름을 주택 순서대로 읽는다.
+  - `has_notice_complexes(conn, notice_version_id)`: 공고 버전에 단지 행이 이미 있는지 본다.
+- `ai/src/oinkoink_ai/geo/houses.py`(새)
+  - `split_building_address(address)`: 「도로명+건물번호」까지와 나머지로 나눈다(`연수로392번가길 17-1, 6통 4반 (광안동)` → `…연수로392번가길 17-1`).
+  - `build_house_complexes(houses)`: 나눈 주소로 묶어 건물마다 `ComplexInfo` 하나를 만든다. 이름은 주택목록의 건물 이름(SH `주택명`)이 있으면 그것, 없으면 비운다. 세대수·입주월은 비운다(주택목록의 호 수는 건물 세대수가 아니다).
+- `ai/src/oinkoink_ai/worker/complexes.py`
+  - `update_house_complexes(connect, geo, notice_version_id)`: 단지 행이 이미 있으면(기관 API 단지) 건너뛴다. 없으면 주택에서 건물을 만들어 기존 `update_notice_complexes`로 찾고 저장한다(같은 주소 재사용·주변 시설 포함).
+- `ai/src/oinkoink_ai/worker/batch.py`: `_save_complexes`에서 기관 단지가 없으면 `update_house_complexes`를 부른다. 실패는 지금처럼 `complex_failed`로만 센다.
+- `ai/src/oinkoink_ai/worker/__main__.py`: `fill-house-complexes [--ids NV…]`. 현재 공고 버전 중 주택이 있고 단지 행이 없는 버전을 채운다.
+- 테스트: `ai/tests/geo/test_houses.py`(주소 나누기·묶기), `ai/tests/worker/test_complexes.py`(건너뛰기·저장 흐름), `ai/tests/store/…`(DB: 주택 주소 읽기).
+- 문서: `ai/src/oinkoink_ai/geo/README.md`, `ai/src/oinkoink_ai/worker` 명령 설명, `docs/api/notice-analysis-api.md` A28(매입임대는 주택목록 건물), 결과 문서 보충.
+
+### 검증 — 단계 → 확인 방법
+
+- `uv run ruff check .`, `uv run ruff format --check .`, `uv run pytest`, `uv run pytest -m db`(로컬 pg-test) → 통과
+- 배포 뒤 재현님이 `fill-house-complexes --ids` 청주·부산 → DB에서 `notice_complex` 행 수·`LOCATED` 수 확인(읽기 전용)
+- 앱 공고 상세 지도에 건물 핀과 주변 시설이 보이는지 재현님 확인
+
+### 하지 않을 것
+
+- DB 스키마·BE·FE 변경. 표 설명(「기관 API 단지」)은 API 명세와 README에 적고 마이그레이션은 만들지 않는다
+- 주택 상세(모집단위 「전체」) 화면에 건물 지도 붙이기. 지금 규칙상 단지가 여럿이면 주택 상세 지도는 비고, 공고 상세 지도에서 모두 보인다
+- 주택목록이 없는 매입임대 공고
+
+### 열린 질문
+
+- 없음
