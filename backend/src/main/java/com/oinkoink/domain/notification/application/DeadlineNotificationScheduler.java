@@ -38,7 +38,7 @@ public class DeadlineNotificationScheduler {
         for (var notification : snapshots.find(today)) {
             try {
                 if (candidates.isEligible(notification)) {
-                    delivery.enqueue(notification);
+                    delivery.enqueue(withMessage(notification, today));
                 }
             } catch (RuntimeException exception) {
                 log.error("Deadline notification candidate failed: {}", exception.getClass().getSimpleName());
@@ -46,4 +46,12 @@ public class DeadlineNotificationScheduler {
         }
     }
 
+    /** 지금 일정과 공고 이름으로 문구를 붙인다. 만들 수 없으면 명단의 기본 문구를 그대로 쓴다. */
+    private PushNotification withMessage(PushNotification notification, LocalDate today) {
+        return candidates.findMessage(notification, today)
+            .map(message -> new PushNotification(notification.memberId(), notification.deduplicationKey(),
+                notification.type(), message.title(), message.body(), notification.applicationId(),
+                notification.noticeId()))
+            .orElse(notification);
+    }
 }

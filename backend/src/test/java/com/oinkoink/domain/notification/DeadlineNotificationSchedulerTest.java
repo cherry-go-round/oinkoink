@@ -13,12 +13,14 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import com.oinkoink.domain.notification.application.DeadlineCandidateService;
 import com.oinkoink.domain.notification.application.DeadlineCandidateService.Deadline;
+import com.oinkoink.domain.notification.application.DeadlineMessage;
 import com.oinkoink.domain.notification.application.DeadlineNotificationScheduler;
 import com.oinkoink.domain.notification.application.DeadlineSnapshotService;
 import com.oinkoink.domain.notification.application.DeadlineTargetQueryRepository;
@@ -62,6 +64,27 @@ class DeadlineNotificationSchedulerTest {
         scheduler.sendDeadlines();
         verify(snapshots, times(0)).capture(any());
         verify(snapshots).find(LocalDate.of(2026, 11, 10));
+    }
+
+    @Test
+    void enqueuesWithCurrentMessageOrKeepsDefaultWhenNoneMatches() {
+        var snapshots = mock(DeadlineSnapshotService.class);
+        var candidates = mock(DeadlineCandidateService.class);
+        var delivery = mock(PushDeliveryService.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-10T00:01:00Z"), ZoneId.of("Asia/Seoul"));
+        LocalDate today = LocalDate.of(2026, 11, 10);
+        var matched = new PushNotification(3, "deadline:v1:a", Type.DOCUMENT_DEADLINE, "기본", "기본 본문", "5", null);
+        var unmatched = new PushNotification(3, "deadline:v1:b", Type.DOCUMENT_DEADLINE, "기본", "기본 본문", "6", null);
+        when(snapshots.find(today)).thenReturn(List.of(matched, unmatched));
+        when(candidates.isEligible(any())).thenReturn(true);
+        when(candidates.findMessage(matched, today)).thenReturn(Optional.of(new DeadlineMessage("제목", "본문")));
+        when(candidates.findMessage(unmatched, today)).thenReturn(Optional.empty());
+
+        new DeadlineNotificationScheduler(snapshots, candidates, delivery, clock).sendDeadlines();
+
+        verify(delivery).enqueue(new PushNotification(3, "deadline:v1:a", Type.DOCUMENT_DEADLINE, "제목", "본문",
+            "5", null));
+        verify(delivery).enqueue(unmatched);
     }
 
     @Test

@@ -23,6 +23,7 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.notification.application.DeadlineCandidateService;
+import com.oinkoink.domain.notification.application.DeadlineMessage;
 import com.oinkoink.domain.notification.application.NotificationPreferencesService;
 import com.oinkoink.domain.notification.application.PushNotification;
 import com.oinkoink.domain.notification.application.PushNotification.Type;
@@ -58,9 +59,15 @@ class DeadlineCandidateServiceTest {
             .findFirst().orElseThrow();
         var notification = new PushNotification(3, deadline.key(5, "D3"), deadline.type(), "title", "body", "5", null);
         assertThat(service.isEligible(notification)).isTrue();
+        assertThat(service.findMessage(notification, date.minusDays(3))).contains(
+            new DeadlineMessage("서류 제출 마감 3일 전이에요", "title · 11.13 (금)까지"));
         assertThat(service.findDeadlines(3, 5)).hasSize(2).allMatch(item -> item.date().equals(date));
         var shared = new PushNotification(3, deadline.sharedKey(5), Type.APPLICATION_DEADLINE,
             "title", "body", "5", null);
+        assertThat(service.findMessage(shared, date)).contains(
+            new DeadlineMessage("오늘 서류 제출 시작·마감이에요", "title · 오늘까지"));
+        assertThat(service.findMessage(new PushNotification(3, "manual-test:1", Type.DOCUMENT_DEADLINE,
+            "title", "body", "5", null), date)).isEmpty();
         when(preferences.getPreferences(3)).thenReturn(new NotificationPreferencesResponse(true, true, false, false));
         assertThat(service.isEligible(shared)).isTrue();
         when(preferences.getPreferences(3)).thenReturn(new NotificationPreferencesResponse(true, false, true, false));
