@@ -3,7 +3,7 @@
 ## 1. 머리말
 
 - 티켓: [S15P31A303-642](https://ssafy.atlassian.net/browse/S15P31A303-642)
-- 브랜치: `feat/S15P31A303-642-condition-group-label` (-638 브랜치 위. -638 MR !388 머지 뒤 develop으로 rebase)
+- 브랜치: `feat/S15P31A303-642-condition-group-label` (-638 브랜치 위에서 시작해 -638 머지 뒤 develop으로 rebase)
 - 계획서: [S15P31A303-642-condition-group-label.md](../../plan/backend/S15P31A303-642-condition-group-label.md)
 - 한 줄 요약: B20이 해당자 서류마다 대상 유형(`conditionGroup`)과 기록에 맞는 묶음(`myConditionGroups`)을 내리고, 서류 체크 화면은 「해당하면 내는 서류」 안을 유형별 소제목으로 묶어 내 신청 유형 묶음을 맨 위에 펼친다.
 
@@ -11,7 +11,7 @@
 
 | 위치 | 바뀐 것 |
 | --- | --- |
-| BE `preparation/domain/DocumentListRule` | 대상 유형 단어 표(22개)와 `findConditionGroup(name, reasonText)`, `OTHER_CONDITION_GROUP`(「그 밖의 경우」) |
+| BE `housingapplication/domain/DocumentListRule` (-610에서 `preparation` 모듈이 `housingapplication`으로 합쳐짐) | 대상 유형 단어 표(22개)와 `findConditionGroup(name, reasonText)`, `OTHER_CONDITION_GROUP`(「그 밖의 경우」) |
 | BE `DocumentListService`·`DocumentListResponse` | `Document.conditionGroup`. `CONDITIONAL`일 때만 값, `REQUIRED`면 `null` |
 | BE `DocumentListRule.findMyConditionGroups`·`DocumentListService` | (11/10 범위 추가) `myConditionGroups`. 기록의 선정순위 규칙 id → 지금 차수 순위 규칙의 항목 코드(없으면 원문 이름의 단어 규칙), 그다음 신청자 유형 → 묶음. 신청자 유형은 등록 때 고른 답을 먼저, 없으면 신청 구분의 유형. `DocumentListService`가 `NoticeQueryRepository.findRankRules`를 쓴다 |
 | BE `DocumentListExamples` | 예시에 값 |
@@ -43,7 +43,7 @@
 | Expo 웹 mock 모드 서류 체크(내 묶음 = 수급자·신혼부부·신생아) | 수급자·신혼부부·신생아가 「내 신청 유형」 칩과 함께 맨 위에 펼쳐지고, 배우자 관련·외국인·한부모가족·가점 → 대리 신청 → 그 밖의 경우는 접힘. 접힌 묶음을 누르면 펼쳐짐 |
 
 - 생략·실행 불가 항목과 이유: 실서버 데이터 적용률은 아래 SQL을 개발 서버에서 돌려야 확인된다. 아직 돌리지 않았다.
-- 최신 기준 브랜치 반영 여부: -638 브랜치(`3db9680e`, develop `92ae024d` 기준) 위다. -638 머지 뒤 develop으로 rebase한다.
+- 최신 기준 브랜치 반영 여부: -638 머지(`8113322c`) 뒤 `git rebase --onto origin/develop 3db9680e`로 -642 커밋만 develop(`0da083d3`) 위에 옮겼다. -610 모듈 정리로 서류 코드가 `preparation`에서 `housingapplication`으로 옮겨져 `DocumentListService` import가 충돌해 새 패키지로 맞췄고, -211(서류 상세 화면)과 서류 체크 화면·mock이 충돌해 둘 다 남겼다(해당자 서류 줄에도 상세 열기 연결). 반영 뒤 `./gradlew build` 성공, `npm run typecheck`·바꾼 파일 eslint·`format:check` 성공, `npm test -- --ci` 58개 묶음 754개 통과.
 
 ## 5. 남은 것·위험
 
@@ -53,7 +53,7 @@
   - 단어 규칙이라 새 공고의 표현이 다르면 「그 밖의 경우」로 떨어진다. 길게는 추출이 공고문 소제목을 담는 칸을 만들어 그 값을 쓰는 게 정확하다(AI 문의).
   - 「기타서류」·「해당증빙서류」·「신청자격 증명서」처럼 이름만으로 알 수 없는 서류와, 조건 글이 비어 있는 등본·초본은 「그 밖의 경우」로 남는다.
   - 신청 방법 묶음 이름이 BE·FE 두 곳에 있다.
-- 전달 상태: 커밋·push·MR 전. 커밋 승인이 필요하다. MR은 !388 머지 뒤 develop 대상으로 연다.
+- 전달 상태: 커밋 완료, push·MR 전. push·MR 승인이 필요하다. 머지는 사람이 한다.
 
 ### 적용률 확인 SQL (개발 서버, 읽기만)
 

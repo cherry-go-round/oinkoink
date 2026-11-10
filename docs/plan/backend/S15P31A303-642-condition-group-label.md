@@ -57,7 +57,7 @@
 
 ## 할 일 — 파일 단위
 
-BE (`backend/src/main/java/com/oinkoink/domain/preparation/`)
+BE (`backend/src/main/java/com/oinkoink/domain/preparation/`, -610 뒤 `housingapplication/`)
 
 - `domain/DocumentListRule.java`: 위 표와 `findConditionGroup`.
 - `application/DocumentListService.java`: `CONDITIONAL` 서류에 `conditionGroup`을 넣는다.
