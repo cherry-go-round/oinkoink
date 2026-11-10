@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -24,6 +24,9 @@ import { getAsOfDate } from '@/features/announcements/receipt';
 import { getHousingApplicationDetail, getNextTasks } from '@/features/application/api';
 import { useReviewSubmission } from '@/features/application/hooks/useApplicationDetail';
 import { applicationKeys } from '@/features/application/queryKeys';
+import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
+import { getDocumentRouteParams } from '@/features/evidence/routeParams';
+import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -33,6 +36,8 @@ import { getDocumentProgress, listApplicationDocuments, saveDocumentCheck } from
 import {
   countProgress,
   DOCUMENT_STATE_LABELS,
+  getCopiesLabel,
+  getDocumentReasonText,
   getDocumentSubText,
   getGroupLabel,
   getTargetReasonText,
@@ -82,6 +87,15 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // 개발용: mock 모드에서 저장 실패를 본다.
   const [isMockSaveFailure, setIsMockSaveFailure] = useState(false);
+  const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
+  const [isEvidenceSheetHidden, setIsEvidenceSheetHidden] = useState(false);
+
+  // 원문 뷰어에서 돌아오면 근거 시트를 다시 보인다(공고 상세와 같다).
+  useFocusEffect(
+    useCallback(() => {
+      setIsEvidenceSheetHidden(false);
+    }, []),
+  );
 
   const listKey = documentCheckKeys.list(applicationId, includeNotRequired);
   const documentsQuery = useQuery({
@@ -164,6 +178,32 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
       : (data?.groups
           .flatMap((group) => group.documents)
           .find((document) => document.requirementId === sheetRequirementId) ?? null);
+
+  const noticeId = detailQuery.data?.noticeId ?? null;
+
+  // 서류 근거(A8 DOCUMENT_REQUIREMENT, -334). 공고 연결 기록이고 근거 조항이 있는 서류만 연다.
+  function getEvidencePressHandler(document: ApplicationDocument): (() => void) | null {
+    if (noticeId === null || document.evidenceClauseIds.length === 0) {
+      return null;
+    }
+    return () =>
+      setEvidenceSubject({
+        subjectType: 'DOCUMENT_REQUIREMENT',
+        subjectId: document.requirementId,
+        title: document.name,
+        result: null,
+        assessmentId: null,
+        noticeId,
+      });
+  }
+
+  function handleEvidenceDocumentOpen(subject: EvidenceSubject, item: EvidenceItem) {
+    setIsEvidenceSheetHidden(true);
+    router.push({
+      pathname: '/documents/[documentId]',
+      params: { ...getDocumentRouteParams(subject, item) },
+    });
+  }
 
   function save(document: ApplicationDocument, targetKeys: string[], state: DocumentCheckState) {
     saveMutation.mutate({ document, targetKeys, state });
@@ -285,6 +325,7 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
                     isReadOnly={isSubmitted}
                     onCheckPress={() => handleCheckPress(document)}
                     onStatePress={() => setSheetRequirementId(document.requirementId)}
+                    onEvidencePress={getEvidencePressHandler(document)}
                   />
                 ))}
               </View>
@@ -372,6 +413,14 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
           onClose={() => setSheetRequirementId(null)}
         />
       )}
+      {evidenceSubject && !isEvidenceSheetHidden && (
+        <EvidenceSheet
+          key={evidenceSubject.subjectId}
+          subject={evidenceSubject}
+          onOpenDocument={(item) => handleEvidenceDocumentOpen(evidenceSubject, item)}
+          onClose={() => setEvidenceSubject(null)}
+        />
+      )}
       {toastMessage && (
         <Toast
           message={toastMessage}
@@ -391,18 +440,26 @@ interface DocumentRowProps {
   isReadOnly: boolean;
   onCheckPress: () => void;
   onStatePress: () => void;
+  /** 「공고문에서 보기 ›」. 근거가 없거나 공고가 없는 기록이면 null이라 링크를 두지 않는다 */
+  onEvidencePress: (() => void) | null;
 }
 
-/** 서류 한 줄. 여러 사람이 다르게 준비했거나 확인이 필요하면 줄 아래에 사람별로 펼친다. */
+/**
+ * 서류 한 줄. 여러 사람이 다르게 준비했거나 확인이 필요하면 줄 아래에 사람별로 펼친다.
+ * 한 사람 서류가 확인 필요면 이유를 줄 아래 한 줄로 보인다(-334).
+ */
 function DocumentRow({
   document,
   isFirst,
   isReadOnly,
   onCheckPress,
   onStatePress,
+  onEvidencePress,
 }: DocumentRowProps) {
   const summary = summarizeDocument(document);
   const subText = getDocumentSubText(document);
+  const reasonText = getDocumentReasonText(document);
+  const copiesLabel = getCopiesLabel(document.copies);
   const chip = getRowChip(summary);
 
   return (
@@ -420,8 +477,17 @@ function DocumentRow({
           {summary.isChecked && <Text style={styles.checkMark}>✓</Text>}
         </Pressable>
         <View style={styles.rowTexts}>
-          <Text style={styles.rowName}>{document.name}</Text>
+          <Text style={styles.rowName}>
+            {document.name}
+            {copiesLabel && <Text style={styles.rowCopies}>{`  ${copiesLabel}`}</Text>}
+          </Text>
           {subText && <Text style={styles.rowSub}>{subText}</Text>}
+          {reasonText && <Text style={styles.rowReason}>{reasonText}</Text>}
+          {onEvidencePress && (
+            <Pressable accessibilityRole="link" hitSlop={spacing[8]} onPress={onEvidencePress}>
+              <Text style={styles.evidenceLink}>공고문에서 보기 ›</Text>
+            </Pressable>
+          )}
         </View>
         <Pressable
           accessibilityRole="button"
@@ -453,22 +519,16 @@ function DocumentRow({
   );
 }
 
-/** 사람 한 줄. 확인 필요면 이유와 「입력하기 ›」(→ 내 정보). */
+/**
+ * 사람 한 줄. 확인 필요면 이유를 보인다. 「입력하기 ›」(→ 내 정보)는 입력해도 다시 판정하기 전까지
+ * 서류 체크에 반영되지 않아 뺐다(-334, 11/10 결정).
+ */
 function TargetLine({ target }: { target: DocumentTarget }) {
   const reasonText = getTargetReasonText(target);
   if (reasonText) {
     return (
       <View style={styles.person}>
         <Text style={styles.personName}>{`${target.label} · ${reasonText}`}</Text>
-        {target.reason === 'INFO_MISSING' && (
-          <Pressable
-            accessibilityRole="link"
-            hitSlop={spacing[8]}
-            onPress={() => router.push('/my-info')}
-          >
-            <Text style={styles.personLink}>입력하기 ›</Text>
-          </Pressable>
-        )}
       </View>
     );
   }
@@ -505,6 +565,9 @@ function getStateChip(state: DocumentCheckState, needsReconfirmation: boolean) {
 }
 
 function getRowChip(summary: ReturnType<typeof summarizeDocument>) {
+  if (summary.isCheckNeeded) {
+    return { label: '확인 필요', style: styles.dueChip, labelStyle: styles.dueChipLabel };
+  }
   if (summary.isSplit) {
     return {
       label: `${summary.prepared}/${summary.total} 준비`,
@@ -640,6 +703,18 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
+  rowCopies: {
+    ...textStyles.body16Bold,
+    color: colors.textSecondary,
+  },
+  rowReason: {
+    ...textStyles.caption12Regular,
+    color: colors.statusError,
+  },
+  evidenceLink: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
+  },
   chip: {
     paddingVertical: fineSpacing[3],
     paddingHorizontal: spacing[8],
@@ -703,10 +778,6 @@ const styles = StyleSheet.create({
     ...textStyles.label13Medium,
     flexShrink: 1,
     color: colors.textPrimary,
-  },
-  personLink: {
-    ...textStyles.caption12Bold,
-    color: colors.textAccent,
   },
   notRequiredRow: {
     gap: fineSpacing[3],

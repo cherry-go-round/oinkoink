@@ -45,6 +45,8 @@ export interface DocumentSummary {
   /** 사람별로 펼쳐 보여야 하는지 */
   isSplit: boolean;
   needsReconfirmation: boolean;
+  /** 펼치지 않은 줄인데 확인 필요이고 아직 준비 전이라 칩을 「확인 필요」로 보이는지(Figma 「10 서류 체크 · 아래쪽」) */
+  isCheckNeeded: boolean;
 }
 
 export function summarizeDocument(document: ApplicationDocument): DocumentSummary {
@@ -54,13 +56,16 @@ export function summarizeDocument(document: ApplicationDocument): DocumentSummar
   const commonState = states.size === 1 ? targets[0].state : null;
   const needsReconfirmation = targets.some((target) => target.needsReconfirmation);
   const hasCheckNeeded = targets.some((target) => target.decision === 'CHECK_NEEDED');
+  const isSplit = targets.length > 1 && (commonState === null || hasCheckNeeded);
   return {
     prepared,
     total: targets.length,
     commonState,
     isChecked: targets.length > 0 && prepared === targets.length,
-    isSplit: targets.length > 1 && (commonState === null || hasCheckNeeded),
+    isSplit,
     needsReconfirmation,
+    isCheckNeeded:
+      !isSplit && hasCheckNeeded && commonState === 'UNPREPARED' && !needsReconfirmation,
   };
 }
 
@@ -72,7 +77,7 @@ export function getDocumentSubText(document: ApplicationDocument): string | null
   return document.reasonText;
 }
 
-/** 사람별 확인 필요 이유. */
+/** 사람별 확인 필요 이유. 판정 전(`NOT_JUDGED`)이면 공고 조건으로 직접 정하도록 안내한다(11/10 결정). */
 export function getTargetReasonText(target: DocumentTarget): string | null {
   if (target.decision !== 'CHECK_NEEDED') {
     return null;
@@ -82,9 +87,21 @@ export function getTargetReasonText(target: DocumentTarget): string | null {
       return '정보가 없어 확인이 필요해요';
     case 'POINTS_NOT_SELECTED':
       return '가점 항목을 고르지 않아 확인이 필요해요';
+    case 'NOT_JUDGED':
+      return '조건을 확인하고 제출 필요 여부를 확인해 주세요';
     default:
       return '직접 확인이 필요해요';
   }
+}
+
+/** 한 사람 서류의 확인 필요 이유(서류 줄 아래 한 줄). 여러 사람 서류는 사람별 줄에 이유를 보여서 null. */
+export function getDocumentReasonText(document: ApplicationDocument): string | null {
+  return document.targets.length === 1 ? getTargetReasonText(document.targets[0]) : null;
+}
+
+/** 이름 옆 부수. 2부 이상일 때만 「3부」, 1부·모름이면 null. */
+export function getCopiesLabel(copies: number | null): string | null {
+  return copies !== null && copies >= 2 ? `${copies}부` : null;
 }
 
 /** 묶음·전체 진행률. 대상은 B22와 같다(지금 단계, 필요·확인 필요). */
