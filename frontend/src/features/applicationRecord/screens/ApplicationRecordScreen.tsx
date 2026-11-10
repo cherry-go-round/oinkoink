@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/ErrorState';
+import { setIsConsentSheetPending } from '@/features/notification/consentSheetRequest';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -36,6 +37,8 @@ function exitFlow() {
 }
 
 function goToApplications() {
+  // 돌아간 신청 관리 탭에서 알림 동의 시트를 띄운다. 이미 보였으면 거기서 거른다(FUT-01).
+  setIsConsentSheetPending(true);
   // TODO(S15P31A303-208): 등록 뒤 07-6 신청 상세로 보낸다.
   router.replace('/applications');
 }

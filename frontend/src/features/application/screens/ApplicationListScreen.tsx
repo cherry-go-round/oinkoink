@@ -16,6 +16,9 @@ import {
   useMultipleApplicationEvidenceSheet,
 } from '@/features/multipleApplication/evidence';
 import { useApplicationNoticeLines } from '@/features/multipleApplication/hooks';
+import { NotificationConsentSheet } from '@/features/notification/components/NotificationConsentSheet';
+import { useNotificationConsentSheet } from '@/features/notification/hooks/useNotificationConsentSheet';
+import { NOTIFICATION_SAVE_FAILED_MESSAGE } from '@/features/notification/labels';
 
 import { ActiveApplicationCard } from '../components/ActiveApplicationCard';
 import { ContractCelebrationSheet } from '../components/ContractCelebrationSheet';
@@ -53,6 +56,10 @@ export function ApplicationListScreen() {
     scopeParam === 'CLOSED' ? 'CLOSED' : 'ACTIVE',
   );
   const [celebratedTitle, setCelebratedTitle] = useState<string | null>(null);
+  // 신청 기록을 처음 등록하고 돌아오면 알림 동의 시트를 한 번 띄운다(FUT-01).
+  const consentSheet = useNotificationConsentSheet(() =>
+    setToastMessage(NOTIFICATION_SAVE_FAILED_MESSAGE),
+  );
   const [scenario, setScenario] = useState<MockApplicationScenarioKey>(getMockApplicationScenario);
   const listQuery = useHousingApplications(scope);
   // 중복신청 안내(B15). 목록과 따로 불러 실패해도 카드는 그대로다. 진행 중 탭에서만 쓴다.
@@ -153,6 +160,12 @@ export function ApplicationListScreen() {
       {noticeEvidence.sheet}
       {toastMessage !== null && (
         <Toast message={toastMessage} bottomOffset={spacing[16]} onHide={hideToast} />
+      )}
+      {consentSheet.isOpen && (
+        <NotificationConsentSheet
+          onAccept={consentSheet.acceptChoices}
+          onClose={consentSheet.close}
+        />
       )}
       {celebratedTitle !== null && (
         <ContractCelebrationSheet

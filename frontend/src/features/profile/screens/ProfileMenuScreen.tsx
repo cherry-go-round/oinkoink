@@ -8,6 +8,8 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { TERMS } from '@/features/auth/terms';
+import { useNotificationPreferences } from '@/features/notification/hooks/useNotificationPreferences';
+import { getNotificationSummary } from '@/features/notification/labels';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { getRegionSummary } from '@/utils/region/region';
 import { regionOptions } from '@/utils/region/regionData';
@@ -31,6 +33,8 @@ export function ProfileMenuScreen() {
     saveRegions,
     clearSaveError,
   } = useInterestRegions();
+  // 「알림 설정」 아래 줄 요약(FUT-01)
+  const { data: notificationPreferences } = useNotificationPreferences();
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<string | undefined>();
@@ -71,6 +75,13 @@ export function ProfileMenuScreen() {
             label="관심 지역"
             description={interestRegions ? getRegionSummary(interestRegions) : undefined}
             onPress={handleRegionPress}
+          />
+          <MenuRow
+            label="알림 설정"
+            description={
+              notificationPreferences ? getNotificationSummary(notificationPreferences) : undefined
+            }
+            onPress={() => router.push('/my-info/notifications' as Href)}
           />
         </MenuCard>
         <MenuCard title="약관">
