@@ -1,0 +1,234 @@
+package com.oinkoink.domain.housingapplication.application;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordDetail;
+import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
+import com.oinkoink.domain.housingapplication.application.DocumentCheckQueryRepository.Check;
+import com.oinkoink.domain.housingapplication.application.DocumentListQueryRepository.FormRef;
+import com.oinkoink.domain.housingapplication.application.DocumentListQueryRepository.Requirement;
+import com.oinkoink.domain.housingapplication.application.DocumentStageFinder.LinkedNotice;
+import com.oinkoink.domain.housingapplication.application.dto.response.DocumentDetailResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.DocumentDetailResponse.FormFile;
+import com.oinkoink.domain.housingapplication.application.dto.response.DocumentDetailResponse.IssueCriteriaView;
+import com.oinkoink.domain.housingapplication.application.dto.response.DocumentListResponse;
+import com.oinkoink.domain.housingapplication.application.dto.response.DocumentListResponse.DocumentInfo;
+import com.oinkoink.domain.housingapplication.application.dto.response.DocumentListResponse.Group;
+import com.oinkoink.domain.housingapplication.application.dto.response.DocumentListResponse.Target;
+import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.application.exception.DocumentRequirementNotFoundException;
+import com.oinkoink.domain.housingapplication.domain.DocumentCheckState;
+import com.oinkoink.domain.housingapplication.domain.DocumentDecision;
+import com.oinkoink.domain.housingapplication.domain.DocumentListRule;
+import com.oinkoink.domain.housingapplication.domain.DocumentStage;
+import com.oinkoink.domain.housingapplication.domain.DocumentStageRule;
+import com.oinkoink.domain.housingapplication.domain.DocumentTargetKey;
+import com.oinkoink.domain.housingapplication.domain.IssueCriteria;
+import com.oinkoink.domain.housingapplication.domain.IssueCriteria.IssueGuide;
+import com.oinkoink.domain.notice.application.NoticeFileService;
+
+/**
+ * 신청 기록의 서류 목록(B20)과 서류 하나의 발급 기준(B21, -187). 읽기만 한다.
+ *
+ * <p>필수인지 해당자 서류인지는 추출의 서류 묶음으로 정하고 판정 기록은 읽지 않는다(-638). 그래서 판정을 했는지·언제 했는지와
+ * 상관없이 같은 목록이다. 단계는 신청 상태로 정한다({@link DocumentStageRule}). 체크 값은 서류 체크(B16)가 저장한 값이다.
+ */
+@Service
+@Transactional(readOnly = true)
+public class DocumentListService {
+    private static final Pattern APPLICATION_ID = Pattern.compile("[0-9]{1,18}");
+    private static final DocumentTargetKey SELF = new DocumentTargetKey("SELF");
+    private static final DocumentTargetKey HOUSEHOLD = new DocumentTargetKey("HOUSEHOLD");
+
+    private final ApplicationRecordQueryRepository applications;
+    private final DocumentStageFinder stages;
+    private final DocumentListQueryRepository queries;
+    private final DocumentCheckQueryRepository checks;
+    private final NoticeFileService noticeFiles;
+
+    public DocumentListService(ApplicationRecordQueryRepository applications, DocumentStageFinder stages,
+        DocumentListQueryRepository queries, DocumentCheckQueryRepository checks, NoticeFileService noticeFiles) {
+        this.applications = applications;
+        this.stages = stages;
+        this.queries = queries;
+        this.checks = checks;
+        this.noticeFiles = noticeFiles;
+    }
+
+    /**
+     * 순서: 기록 확인 → 지금 단계 → 공고 요건 → 묶음으로 결정·체크 값 붙이기 → 출처별 묶음.
+     *
+     * @param applicationId 경로 값 그대로. 숫자가 아니면 없는 기록과 같다
+     * @param stage 보여 줄 단계. 없으면 지금 단계, 미리 보기는 응답의 {@code nextStage}를 넣는다
+     * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
+     */
+    public DocumentListResponse findDocuments(long memberId, String applicationId, @Nullable DocumentStage stage) {
+        RecordDetail recorded = getRecord(memberId, applicationId);
+        RecordSummary summary = recorded.summary();
+        LinkedNotice notice = stages.findLinkedNotice(summary);
+        DocumentStage current = stages.findCurrentStage(summary, notice);
+        if (notice == null) {
+            return missing(applicationId, recorded.manualUrl(), current, stage);
+        }
+
+        String trackId = summary.trackId();
+        List<Requirement> requirements = queries.findRequirements(notice.versionId(), notice.ruleRevision(),
+            trackId);
+        boolean trackNeeded = trackId == null
+            && queries.existsTrackRequirement(notice.versionId(), notice.ruleRevision());
+        if (requirements.isEmpty() && !trackNeeded) {
+            return missing(applicationId, notice.version().sourceUrl(), current, stage);
+        }
+
+        DocumentStage shown = stage == null ? current : stage;
+        Set<DocumentStage> stagesWithDocuments = requirements.stream()
+            .map(Requirement::stage)
+            .collect(Collectors.toSet());
+        SavedDocumentChecks saved = new SavedDocumentChecks(checks.findChecks(summary.id()), notice.ruleRevision());
+        List<Group> groups = arrangeGroups(requirements.stream()
+            .filter(requirement -> requirement.stage() == shown)
+            .map(requirement -> toDocument(requirement, saved))
+            .toList());
+        return new DocumentListResponse(
+            applicationId,
+            DocumentInfo.AVAILABLE,
+            notice.version().sourceUrl(),
+            current,
+            DocumentStageRule.findNextStage(current, stagesWithDocuments),
+            shown,
+            shown != current,
+            trackNeeded,
+            groups.stream().mapToInt(Group::count).sum(),
+            groups);
+    }
+
+    /**
+     * 서류 하나의 발급 기준 상세. 요건은 기록이 연결한 공고의 현재 버전에서 찾는다.
+     *
+     * @throws ApplicationNotFoundException 없는 기록이거나 본인 기록이 아님
+     * @throws DocumentRequirementNotFoundException 직접 입력 기록이거나 현재 공고에 없는 요건
+     */
+    public DocumentDetailResponse getDocument(long memberId, String applicationId, String requirementId) {
+        LinkedNotice notice = stages.findLinkedNotice(getRecord(memberId, applicationId).summary());
+        if (notice == null) {
+            throw new DocumentRequirementNotFoundException();
+        }
+        Requirement requirement = queries.findRequirement(notice.versionId(), notice.ruleRevision(), requirementId)
+            .orElseThrow(DocumentRequirementNotFoundException::new);
+        DocumentListQueryRepository.Guidance guidance = requirement.guidance();
+        return new DocumentDetailResponse(
+            requirement.requirementId(),
+            requirement.stage(),
+            requirement.name(),
+            requirement.acquireTypes(),
+            requirement.myMyAvailable(),
+            notice.version().sourceUrl(),
+            guidance.issuer(),
+            toView(requirement.issueCriteria()),
+            guidance.onlineIssue(),
+            guidance.fillRules(),
+            guidance.submitMethods(),
+            guidance.issueNotes(),
+            guidance.leadTimeNote(),
+            guidance.disqualifyNotes(),
+            requirement.evidenceClauseIds(),
+            findFormFile(notice.versionId(), requirement.formRef()));
+    }
+
+    /** 양식이 기록의 공고 버전에 있는 문서일 때만 A10 한 줄로 내린다. */
+    private @Nullable FormFile findFormFile(long noticeVersionId, @Nullable FormRef formRef) {
+        if (formRef == null) {
+            return null;
+        }
+        return noticeFiles.findFile(noticeVersionId, formRef.documentId())
+            .map(file -> FormFile.of(file, formRef.pageFrom()))
+            .orElse(null);
+    }
+
+    private static DocumentListResponse missing(String applicationId, @Nullable String sourceUrl,
+        DocumentStage current, @Nullable DocumentStage stage) {
+        DocumentStage shown = stage == null ? current : stage;
+        return new DocumentListResponse(applicationId, DocumentInfo.MISSING, sourceUrl, current, null, shown,
+            shown != current, false, 0, List.of());
+    }
+
+    /**
+     * 요건 하나를 서류 한 건으로 만든다. 체크 항목은 세대원별 서류면 「세대원 수만큼」, 아니면 본인 한 항목이다.
+     *
+     * @param saved 저장한 체크 값. 다시 분석한 공고에서도 같은 서류에 붙인다
+     */
+    private static PlacedDocument toDocument(Requirement requirement, SavedDocumentChecks saved) {
+        DocumentDecision decision = DocumentListRule.decide(requirement.requirementGroup());
+        DocumentTargetKey key = requirement.perMember() ? HOUSEHOLD : SELF;
+        Check check = saved.find(requirement, key);
+        Target target = new Target(
+            key.value(),
+            requirement.perMember() ? "세대원 수만큼" : "본인",
+            check == null ? DocumentCheckState.UNPREPARED : check.state(),
+            check == null ? null : check.issuedOn(),
+            check != null && check.needsReconfirmation());
+        DocumentListQueryRepository.Guidance guidance = requirement.guidance();
+        DocumentListResponse.Document document = new DocumentListResponse.Document(
+            requirement.requirementId(),
+            requirement.stage(),
+            requirement.name(),
+            decision,
+            DocumentListRule.describeReason(guidance.reasonText(), decision),
+            decision == DocumentDecision.CONDITIONAL ? guidance.selfCheckQuestion() : null,
+            requirement.acquireTypes(),
+            requirement.myMyAvailable(),
+            requirement.copies(),
+            guidance.disqualifyNotes(),
+            requirement.evidenceClauseIds(),
+            List.of(target));
+        return new PlacedDocument(DocumentListRule.findGroup(requirement.acquireTypes()), requirement, document);
+    }
+
+    /** 출처 순서 → 발급 소요 기간이 긴 순(모르면 뒤) → 이름순으로 줄 세운 뒤 출처별로 묶는다. */
+    private static List<Group> arrangeGroups(List<PlacedDocument> documents) {
+        Comparator<PlacedDocument> order = Comparator
+            .comparingInt((PlacedDocument placed) -> DocumentListRule.findGroupOrder(placed.group()))
+            .thenComparing(placed -> placed.requirement().leadTimeDays(),
+                Comparator.nullsLast(Comparator.<Integer>reverseOrder()))
+            .thenComparing(placed -> placed.requirement().name());
+        Map<String, List<DocumentListResponse.Document>> grouped = new LinkedHashMap<>();
+        documents.stream().sorted(order).forEach(placed ->
+            grouped.computeIfAbsent(placed.group(), group -> new ArrayList<>()).add(placed.document()));
+        return grouped.entrySet().stream()
+            .map(entry -> new Group(entry.getKey(), entry.getValue().size(), List.copyOf(entry.getValue())))
+            .toList();
+    }
+
+    private static IssueCriteriaView toView(IssueCriteria criteria) {
+        IssueGuide guide = criteria.describe();
+        return new IssueCriteriaView(criteria.anchor(), criteria.windowKind(), criteria.days(), guide.issuedFrom(),
+            guide.text(), guide.missing());
+    }
+
+    /** 숫자가 아닌 id도 없는 기록으로 답한다(B3과 같음). */
+    private RecordDetail getRecord(long memberId, String applicationId) {
+        if (!APPLICATION_ID.matcher(applicationId).matches()) {
+            throw new ApplicationNotFoundException(applicationId);
+        }
+        return applications.findRecord(memberId, Long.parseLong(applicationId))
+            .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+
+    /**
+     * @param group 들어갈 출처 묶음
+     * @param requirement 정렬에 쓰는 요건(발급 소요 기간)
+     */
+    private record PlacedDocument(String group, Requirement requirement, DocumentListResponse.Document document) {
+    }
+}

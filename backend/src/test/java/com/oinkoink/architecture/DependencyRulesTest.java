@@ -28,7 +28,6 @@ class DependencyRulesTest {
         List.of("member", "notice"),
         List.of("judgment"),
         List.of("housingapplication"),
-        List.of("preparation"),
         List.of("notification"));
 
     @ArchTest
