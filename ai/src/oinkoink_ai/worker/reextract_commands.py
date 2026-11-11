@@ -314,7 +314,14 @@ def run_reextract_docs(
                 _count_rank_links(result),
                 report.get("est_credits", 0),
             )
-            saved = save_notice_revision(conn, result)
+            try:
+                saved = save_notice_revision(conn, result)
+            except Exception as error:  # 저장 트랜잭션은 되돌아간다. 다음 공고를 본다
+                logger.error(
+                    "reextract-docs %s 저장 실패: %s: %s", version_id, type(error).__name__, error
+                )
+                failed += 1
+                continue
             logger.info(
                 "reextract-docs %s: 차수 %d 저장, 공개=%s", version_id, revision, saved.published
             )

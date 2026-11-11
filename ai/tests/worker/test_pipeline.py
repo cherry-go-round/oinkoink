@@ -1050,6 +1050,26 @@ def test_rerun_docs_dry_run_lists_doc_bundles_without_calling(jeju_run) -> None:
     assert all(b["chars"] > 0 for b in report["bundles"])
 
 
+def test_rerun_docs_keeps_saved_clause_text(jeju_run) -> None:
+    """652: 이미 저장된 조항은 공개 차수 원문을 쓴다.
+
+    GH 839: 지금 코드로 다시 파싱한 표 행 글이 저장된 같은 id 조항과 달라 저장이 막혔다
+    (`조항 …의 원문이 이전 차수와 다릅니다`). 새 조항만 다시 파싱한 것을 쓴다.
+    """
+    from oinkoink_ai.worker.reextract_docs import rerun_docs
+
+    run, deps = jeju_run
+    saved = run.result.clause[0].model_copy(update={"text": "저장된 원문", "text_hash": "s" * 64})
+    public = run.result.model_copy(update={"clause": [saved, *run.result.clause[2:]]})
+    llm, _ = _docs_llm(deps.store)
+
+    result, _ = rerun_docs(public, _rerun_deps(deps.store, llm), rule_revision=2)
+
+    by_id = {c.clause_id: c for c in result.clause}
+    assert by_id[saved.clause_id].text == "저장된 원문"
+    assert run.result.clause[1].clause_id in by_id  # 공개 차수에 없던 조항은 새로 파싱한 것
+
+
 def test_rerun_docs_stops_when_tracks_differ(jeju_run) -> None:
     """다시 만든 신청 경로 id가 공개 차수와 다르면 서류 경로가 다른 경로에 붙으니 멈춘다."""
     from oinkoink_ai.worker.reextract_docs import TrackMismatchError, rerun_docs
