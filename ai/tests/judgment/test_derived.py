@@ -265,6 +265,7 @@ def test_fetus_owns_nothing_so_nothing_is_asked() -> None:
     fetus = subjects[0]
     assert fetus.get_fact("owns_house") == Known(False)
     assert fetus.get_fact("monthly_income") == Known(0)
+    assert fetus.get_fact("is_resident_together") == Known(True)  # 653: 묻지 않는 칸
     born = context({}, [_child("2020-01-01")]).list_member_subjects()[0]
     assert born.get_fact("is_fetus") == Known(False)
     assert isinstance(born.get_fact("owns_house"), Missing)

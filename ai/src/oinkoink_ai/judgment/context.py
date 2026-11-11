@@ -66,8 +66,15 @@ _TOGETHER_SUBJECTS = {
     PARENTS_TOGETHER_ID: ("PARENT", "co_registered_parents_"),
     MEMBERS_TOGETHER_ID: ("HOUSEHOLD_MEMBER", "co_registered_members_"),
 }
-# 태아 행. 아직 태어나지 않아 묻지 않는다(-416)
-_FETUS_FACTS = {"owns_house": False, "monthly_income": 0, "total_assets": 0, "car_value": 0}
+# 태아 행. 아직 태어나지 않아 묻지 않는다(-416). 같은 세대 여부도 온보딩이 묻지 않고(카탈로그
+# `NOT_AFTER_TODAY`), 공고는 「세대구성원의 태아」를 세대구성원으로 본다(653)
+_FETUS_FACTS = {
+    "owns_house": False,
+    "monthly_income": 0,
+    "total_assets": 0,
+    "car_value": 0,
+    "is_resident_together": True,
+}
 
 
 def _find_together_group(member: Any) -> str | None:

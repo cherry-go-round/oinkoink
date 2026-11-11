@@ -61,7 +61,7 @@ from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-ENGINE_VERSION = "0.7.1"  # 639: 자리표시가 있는 미등록 규칙의 충족 안 됨을 그대로 둠
+ENGINE_VERSION = "0.7.2"  # 653: 태아 자녀 행을 같은 세대로 봄
 
 
 @dataclass(frozen=True)
