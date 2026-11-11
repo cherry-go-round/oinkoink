@@ -19,6 +19,7 @@
 | `EligibilityStep.tsx`·`JourneyArea.tsx`·`screens/AnnouncementDetailScreen.tsx` | 체크 저장·원문 열기를 목록까지 넘김. 실패 토스트 「저장하지 못했어요. 체크를 되돌렸어요.」 |
 | `mocks.ts`, `frontend/src/api/mocks/index.ts` | 목업 A31·A32 경로(앱이 켜져 있는 동안 메모리에 저장), 목업 A3 직접 확인 줄 `checked`, 근거 없는 직접 확인 줄 하나 |
 | `directChecks.test.ts` (새) | 상태·배지, 체크 반영, 목업 저장 |
+| `labels.ts` `getPlainStepCopy`, `labels.test.ts` | (범위 추가, 지영 요청) 4단계 추첨 문구 고정: 「자격을 갖춘 신청자 중에서 추첨해요」 / 「예비 순번을 받을 수 있어요」 |
 | `docs/api/notice-analysis-api.md` | A31·A32 「역할」·「FE 규칙」에 화면(제목·배지·`비해당 ☐`)과 저장 뒤 다른 신청 구분 A3 새로 받기, 변경 이력 11/11(-485) |
 
 ## 3. 코드
@@ -30,6 +31,7 @@
 - **저장**: 서류 체크와 같이 `onMutate`에서 화면을 먼저 바꾸고 `onError`에서 되돌린다. 같은 결격 규칙이 다른 경로에도 있으면 그 줄도 체크되므로(-665) `onSettled`에서 모든 경로의 A3(`noticeDetailKeys.allConditions`)를 무효화한다.
 - **근거·원문**: 이름을 누르면 `evidenceCount`가 있으면 근거 시트(A7, 결과 배지 없음), 없으면 화면 아래 「공고 원문 보기」와 같은 함수(`handleNoticeOpenPress`)로 공고 원문을 연다.
 - **체크박스**: `features/onboarding/components/Checkbox`를 가져다 쓴다(내 정보 화면과 같은 방식). 「비해당」 글자와 네모를 한 `Pressable`(`accessibilityRole="checkbox"`, 이름표 「{줄 이름} 비해당」)으로 묶었다. API·DB 이름은 「해당 없음」 체크 그대로이고 화면 글자만 「비해당」이다. 같은 화면의 조건 배지 「해당 없음」(이 유형에 적용되지 않음)과 겹치지 않게 하려는 것이다. 이름 쪽 `Pressable`과 나란히 두어 웹에서 버튼 안에 버튼이 들어가지 않는다.
+- **추첨 문구(범위 추가)**: 화면 확인 중 지영 요청으로 4단계 추첨 문구를 고정했다. 전에는 순위·가점 단계가 있으면 「가점까지 같으면 추첨해요」였는데, 무엇이 같은지 모호하고 가점 단계가 없는 공고(순위 + 추첨)에도 나와 틀렸다. 설명도 예비 순번 유효기간(`waitlistValidity`) 대신 「예비 순번을 받을 수 있어요」로 고정했다. 신청 순서 단계의 유효기간 설명(`getWaitlistText`)은 그대로다.
 - **계획 변경**: 계획서 「할 일」은 쓰는 곳이 없어지면 줄마다 쓰던 직접 확인 사유 문구를 정리한다고 했다. `ConditionDetails`는 일반 조건 줄·순위 줄에 계속 쓰이고, 그 안의 직접 확인 처리(`REVIEW_REASON_TEXTS.DIRECT_CHECK`, `getDisplayComparison`의 직접 확인 분기)는 직접 확인 줄이 다시 들어와도 안전하게 보이도록 남겼다. 지금 화면에서는 직접 확인 줄이 `ConditionDetails`를 거치지 않는다.
 
 ### 커밋 전 규칙 대조(11/11)
