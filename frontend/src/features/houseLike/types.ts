@@ -63,3 +63,42 @@ export interface HouseLikeCountResponse {
   trackId: string | null;
   likeCount: number;
 }
+
+/** F4 저장하기(다시 고르기도 같음). 공고마다 저장한 주택은 하나 이하다 */
+export interface SavedHouseResponse {
+  noticeId: string;
+  recruitUnitId: string;
+  houseType: string;
+}
+
+/** F6 접수 일정. B2 `nextSchedule`과 같은 모양 */
+export interface SavedHouseSchedule {
+  event: string;
+  point: 'START' | 'END' | null;
+  sourceLabel: string;
+  dateStatus: 'FIXED' | 'TBD' | 'INDIVIDUAL_NOTICE';
+  /** YYYY-MM-DD. 확정이 아니면 null */
+  date: string | null;
+  time: string | null;
+}
+
+/** F6 저장한 주택 하나. 신청 기록이 아직 없는 공고만 온다 */
+export interface SavedHouseItem {
+  noticeId: string;
+  agency: string | null;
+  noticeTitle: string;
+  corrected: boolean;
+  recruitUnitId: string;
+  houseType: string;
+  savedAt: string;
+  /** 접수가 끝났으면 null → 「접수 마감」 */
+  nextSchedule: SavedHouseSchedule | null;
+}
+
+/** F6 저장한 주택 목록 */
+export interface SavedHousesResponse {
+  /** D-day 기준 시각(KST) */
+  asOf: string;
+  /** 저장한 순서(오래된 것부터) */
+  items: SavedHouseItem[];
+}

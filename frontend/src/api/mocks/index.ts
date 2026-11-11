@@ -45,7 +45,14 @@ import {
   type MockApplicationState,
 } from '@/features/documentCheck/mocks';
 import type { DocumentCheckRequest, DocumentStage } from '@/features/documentCheck/types';
-import { likeMockHouse, listMockHouseLikes, unlikeMockHouse } from '@/features/houseLike/mocks';
+import {
+  clearMockSavedHouse,
+  likeMockHouse,
+  listMockHouseLikes,
+  listMockSavedHouses,
+  saveMockHouse,
+  unlikeMockHouse,
+} from '@/features/houseLike/mocks';
 import {
   findMockStatusConfirmations,
   hideMockStatusConfirmation,
@@ -408,6 +415,19 @@ const MOCK_ROUTES: MockRoute[] = [
       query: ApiQuery,
     ) => unlikeMockHouse(noticeId, recruitUnitId, houseType, getQueryText(query, 'trackId')),
   },
+  // 저장한 주택 F4~F6(-594, features/houseLike/mocks.ts). 공고마다 하나를 메모리에 둔다.
+  {
+    method: 'PUT',
+    pattern: '/me/notices/:noticeId/saved-house/:recruitUnitId/:houseType',
+    data: ({ noticeId, recruitUnitId, houseType }: Record<string, string>) =>
+      saveMockHouse(noticeId, recruitUnitId, houseType),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/notices/:noticeId/saved-house',
+    data: ({ noticeId }: Record<string, string>) => clearMockSavedHouse(noticeId),
+  },
+  { method: 'GET', pattern: '/me/saved-houses', data: () => listMockSavedHouses() },
   // 내 장소 U6~U10·출퇴근 경로 A29(-627, features/commute/mocks.ts). 고정 경로 search를 :placeId보다 먼저 둔다.
   {
     method: 'GET',

@@ -1,9 +1,14 @@
-// 공고별 찜 API(F1~F3, -534). mock 모드에서는 api/mocks가 mocks.ts로 답한다.
-// 실서버 연동 확인·오류 처리 보강은 -560에서 한다.
+// 공고별 찜(F1~F3, -534)과 저장한 주택(F4~F6, -535). 실서버 연동 확인·오류 처리 보강은 -560·-561에서 한다.
+// mock 모드에서는 api/mocks가 mocks.ts로 답한다.
 
-import { requestApi } from '@/api/client';
+import { requestApi, requestApiWithoutData } from '@/api/client';
 
-import type { HouseLikeCountResponse, HouseLikesResponse } from './types';
+import type {
+  HouseLikeCountResponse,
+  HouseLikesResponse,
+  SavedHouseResponse,
+  SavedHousesResponse,
+} from './types';
 
 function getLikesPath(noticeId: string): string {
   return `/me/notices/${encodeURIComponent(noticeId)}/house-likes`;
@@ -49,4 +54,29 @@ export function unlikeHouse(
     getLikePath(noticeId, recruitUnitId, houseType),
     { query: { trackId: trackId ?? undefined } },
   );
+}
+
+/**
+ * F4 저장하기. 「다시 고르기」도 같다(이전 저장이 풀리고 이 주택으로 옮긴다).
+ * 찜한 주택만 저장할 수 있다(409 `HOUSE_NOT_LIKED`). 신청 구분과 무관해 `trackId`가 없다.
+ */
+export function saveHouse(
+  noticeId: string,
+  recruitUnitId: string,
+  houseType: string,
+): Promise<SavedHouseResponse> {
+  return requestApi<SavedHouseResponse>(
+    'PUT',
+    `/me/notices/${encodeURIComponent(noticeId)}/saved-house/${encodeURIComponent(recruitUnitId)}/${encodeURIComponent(houseType)}`,
+  );
+}
+
+/** F5 저장 취소. 찜은 남는다. 화면에 버튼이 없어 아직 부르는 곳이 없다(-561). */
+export function clearSavedHouse(noticeId: string): Promise<void> {
+  return requestApiWithoutData('DELETE', `/me/notices/${encodeURIComponent(noticeId)}/saved-house`);
+}
+
+/** F6 저장한 주택 목록. 신청 기록이 아직 없는 공고만 온다. */
+export function listSavedHouses(): Promise<SavedHousesResponse> {
+  return requestApi<SavedHousesResponse>('GET', '/me/saved-houses');
 }

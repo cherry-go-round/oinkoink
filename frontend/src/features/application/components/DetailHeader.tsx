@@ -8,6 +8,7 @@ import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import type { HousingApplicationDetailResponse } from '../types';
+import { HouseViewLink } from './HouseViewLink';
 
 interface DetailHeaderProps {
   detail: HousingApplicationDetailResponse;
@@ -39,6 +40,7 @@ export function DetailHeader({ detail, notice }: DetailHeaderProps) {
   const title = manualNotice ? manualNotice.name : (notice?.title ?? '');
   const subLine = manualNotice ? manualNotice.agency : getTrackLine(detail);
   const noticeId = detail.noticeId;
+  const house = detail.house ?? null;
 
   return (
     <View style={styles.container}>
@@ -58,6 +60,7 @@ export function DetailHeader({ detail, notice }: DetailHeaderProps) {
           <Text style={styles.link}>공고 상세 보기 ›</Text>
         </Pressable>
       )}
+      {noticeId !== null && house !== null && <HouseViewLink noticeId={noticeId} house={house} />}
     </View>
   );
 }

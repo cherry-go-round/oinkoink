@@ -71,6 +71,8 @@ const ACTIVE_ITEMS: HousingApplicationListItemResponse[] = [
   {
     applicationId: 'mock-application-reserve',
     noticeId: 'mock-notice-happy-a',
+    // 저장한 주택을 옮겨 적은 기록(-535). 「주택 바로보기 ›」가 보인다.
+    house: { recruitUnitId: 'unit-guri-a1', houseType: '46A' },
     agency: 'LH',
     noticeTitle: '행복주택 A',
     corrected: false,
@@ -139,6 +141,7 @@ const CLOSED_ITEMS: HousingApplicationListItemResponse[] = [
   {
     applicationId: 'mock-application-contracted',
     noticeId: 'mock-notice-daegu',
+    house: { recruitUnitId: 'unit-dasan', houseType: '26A' },
     agency: 'LH',
     noticeTitle: '대구 청년 매입임대',
     corrected: false,
@@ -531,6 +534,7 @@ export function findMockHousingApplicationDetail(
     terminationReason: item.terminationReason,
     statusRecordedAt: item.statusRecordedAt,
     submissions: recordedAt ? [{ stage: 'REVIEW', submittedOn: null, recordedAt }] : [],
+    house: item.house ?? null,
   };
 }
 

@@ -132,6 +132,11 @@ export const sizes = {
   likeTouch: 44, // 찜 하트 누르는 영역(-538 44pt 이상)
   likeBadge: 36, // 찜 입구 줄 하트 동그라미(Figma 09 `1776:185`)
   likePopupBadge: 52, // 찜 직후 팝업 하트 동그라미(Figma 09 `1776:522`)
+  worldCupPhotoHeight: 120, // 월드컵 대결 카드 사진 자리(Figma 09 `1776:796`)
+  worldCupEntryPhotoHeight: 72, // 월드컵 시작 참가 카드 사진 자리(Figma 09 `1776:756`)
+  worldCupResultPhotoHeight: 120, // 결승 결과 카드 사진 자리(Figma 09 `1776:843`)
+  worldCupVs: 36, // 대결 사이 VS 동그라미
+  worldCupMascot: 96, // 결승 결과 마스코트
   floorPlanCardWidth: 240, // 주택 상세 평면도 한 장(-628)
   floorPlanImageHeight: 180,
   sliderThumb: 24, // 보증금 슬라이더(Figma `432:529`)

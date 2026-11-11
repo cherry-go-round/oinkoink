@@ -19,6 +19,7 @@ import { useApplicationNoticeLines } from '@/features/multipleApplication/hooks'
 import { NotificationConsentSheet } from '@/features/notification/components/NotificationConsentSheet';
 import { useNotificationConsentSheet } from '@/features/notification/hooks/useNotificationConsentSheet';
 import { NOTIFICATION_SAVE_FAILED_MESSAGE } from '@/features/notification/labels';
+import { houseLikeKeys } from '@/features/houseLike/queryKeys';
 
 import { ActiveApplicationCard } from '../components/ActiveApplicationCard';
 import { ContractCelebrationSheet } from '../components/ContractCelebrationSheet';
@@ -26,10 +27,12 @@ import { ApplicationListEmpty } from '../components/ApplicationListEmpty';
 import { ApplicationTabs } from '../components/ApplicationTabs';
 import { ClosedApplicationCard } from '../components/ClosedApplicationCard';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
+import { SavedHouseCard } from '../components/SavedHouseCard';
 import {
   useApplicationStatusEditor,
   useHousingApplications,
 } from '../hooks/useHousingApplications';
+import { useSavedHouses } from '../hooks/useSavedHouses';
 import {
   getMockApplicationScenario,
   setMockApplicationScenario,
@@ -40,7 +43,7 @@ import type { ApplicationScope } from '../types';
 
 /**
  * 신청 관리 탭(07, Figma `982:1590`). 진행 중·종료 탭마다 B2를 따로 부른다.
- * 홈 내 공고의 「전체 보기」와 하단 탭으로 들어온다.
+ * 홈 내 공고의 「전체 보기」와 하단 탭으로 들어온다. 진행 중 탭 맨 위에는 저장한 주택(F6) 「저장됨」 카드를 둔다(-594).
  */
 export function ApplicationListScreen() {
   const insets = useSafeAreaInsets();
@@ -62,6 +65,9 @@ export function ApplicationListScreen() {
   );
   const [scenario, setScenario] = useState<MockApplicationScenarioKey>(getMockApplicationScenario);
   const listQuery = useHousingApplications(scope);
+  // 저장한 주택(F6, -594). 「진행 중」 탭 맨 위에 「저장됨」 카드로 둔다. B2와 같은 공고는 BE가 걸러 겹치지 않는다.
+  const savedHouses = useSavedHouses(scope === 'ACTIVE');
+  const savedItems = savedHouses?.items ?? [];
   // 중복신청 안내(B15). 목록과 따로 불러 실패해도 카드는 그대로다. 진행 중 탭에서만 쓴다.
   const noticeLines = useApplicationNoticeLines(scope === 'ACTIVE');
   const noticeEvidence = useMultipleApplicationEvidenceSheet();
@@ -89,6 +95,7 @@ export function ApplicationListScreen() {
 
   // 탭에 다시 들어오면 새로 받는다. 진행 단계 수정은 아직 캐시만 고치므로 다시 받으면 mock 원래 값으로 돌아간다.
   useRefetchOnFocus(applicationKeys.all);
+  useRefetchOnFocus(houseLikeKeys.savedList());
 
   function handleScenarioChange(nextScenario: MockApplicationScenarioKey) {
     setMockApplicationScenario(nextScenario);
@@ -105,7 +112,7 @@ export function ApplicationListScreen() {
     );
   } else if (listQuery.isError) {
     content = <ErrorState error={listQuery.error} onRetryPress={listQuery.refetch} />;
-  } else if (listQuery.data.length === 0) {
+  } else if (listQuery.data.length === 0 && savedItems.length === 0) {
     content = <ApplicationListEmpty key={scope} scope={scope} />;
   } else {
     content = (
@@ -118,6 +125,10 @@ export function ApplicationListScreen() {
             계약을 마쳤거나 더 이상 진행하지 않는 신청이에요.
           </Text>
         )}
+        {savedHouses &&
+          savedItems.map((item) => (
+            <SavedHouseCard key={`saved-${item.noticeId}`} item={item} asOf={savedHouses.asOf} />
+          ))}
         {listQuery.data.map((application) =>
           scope === 'ACTIVE' ? (
             <ActiveApplicationCard

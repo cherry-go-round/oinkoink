@@ -7,12 +7,8 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { sizes } from '@/theme/spacing';
 
 import { useHouseLikes } from '../hooks/useHouseLikes';
-import {
-  findHouseLike,
-  getLikeNextStepMessage,
-  isUnitLiked,
-  type HouseTypeOption,
-} from '../likeEntry';
+import { findHouseLike, isUnitLiked, type HouseTypeOption } from '../likeEntry';
+import { openWorldCup } from '../navigation';
 import { HouseLikedSheet } from './HouseLikedSheet';
 import { HouseTypeLikeSheet } from './HouseTypeLikeSheet';
 
@@ -35,7 +31,7 @@ interface UnlikeTarget {
 /**
  * 단지 카드·주택 상세의 찜 하트(-593, Figma 09 `1776:179`·`1776:340`). 누르는 영역은 44pt다.
  * 그 단지의 주택형(A17)이 1개면 바로 찜·풀기, 2개 이상이면 주택형 고르기 시트(02-1)를 연다.
- * 찜하면 찜 직후 팝업(03·03-1)을 띄우고, 저장한 주택의 찜을 풀 때는 저장도 풀린다고 먼저 묻는다.
+ * 찜하면 찜 직후 팝업(03·03-1)을 띄우고(기본 버튼은 이상형 월드컵·저장 확인으로 간다), 저장한 주택의 찜을 풀 때는 저장도 풀린다고 먼저 묻는다.
  */
 export function HouseLikeButton({
   noticeId,
@@ -173,7 +169,7 @@ export function HouseLikeButton({
       {likedCount !== null ? (
         <HouseLikedSheet
           likeCount={likedCount}
-          onNextPress={() => onMessage(getLikeNextStepMessage(likedCount))}
+          onNextPress={() => openWorldCup(noticeId, trackId)}
           onClose={() => setLikedCount(null)}
         />
       ) : null}
