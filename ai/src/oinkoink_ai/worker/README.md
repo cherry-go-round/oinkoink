@@ -138,7 +138,7 @@ python -m oinkoink_ai.worker relocate-evidence NV-M08-1 NV-YJ26-1 --apply  # 새
 
 ### `reextract-plan`·`reextract`·`reextract-backfill` (일부 묶음만 다시 부르기, 500)
 
-절차와 크레딧 확인 순서는 [서버 운영 절차](../../../docs/operations.md) 「일부 묶음만 다시 부르기」에 있다. `reextract`의 기본은 GMS 없이 전부 재생하는 점검이고(0크레딧), `--apply`일 때만 계획한 묶음을 부른다(공고당 `--credit-limit` 기본 20000).
+절차와 크레딧 확인 순서는 [서버 운영 절차](../../../docs/operations.md) 「일부 묶음만 다시 부르기」에 있다. `reextract`의 기본은 GMS 없이 전부 재생하는 점검이고(0크레딧), `--apply`일 때만 계획한 묶음을 부른다(공고당 `--credit-limit` 기본 20000). 둘 다 공개 차수와 비교하기 전에 조항 id를 DB 조항 글에 맞춰 다시 매긴다(683, `store/clause_remap.py`).
 
 ### `reextract-docs` (서류 묶음만 다시 부르기, 652)
 
