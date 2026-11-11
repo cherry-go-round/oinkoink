@@ -9,7 +9,7 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { formatMonthDotDayWeekday } from '@/utils/date';
 
-import type { DocumentProgressSummary } from '../documentProgress';
+import { getDocumentEntryLabel, type DocumentProgressSummary } from '../documentProgress';
 import { getDueLine, getGuideCopy } from '../nextTaskGuide';
 import type { NextTask, NextTasksResponse } from '../types';
 
@@ -22,7 +22,7 @@ interface NextTaskCardProps {
   onCancelSubmission: () => void;
   /** 상태 모름 기록의 「상태 등록하기」. 진행 단계 수정 팝오버를 연다 */
   onRegisterStatus: () => void;
-  /** B22 「서류 준비 n / m」. 서류 대상이 없거나 불러오지 못하면 null이라 줄을 숨긴다 */
+  /** B22 「서류 준비 n / m」. 지금 단계에 체크할 서류가 없거나 불러오지 못하면 null이라 줄을 숨긴다 */
   documentProgress: DocumentProgressSummary | null;
   /** 「서류 준비 n / m」을 누르면 서류 체크(10)를 연다 */
   onOpenDocuments: () => void;
@@ -83,6 +83,9 @@ export function NextTaskCard({
   const isSubmitStep = guide === 'SUBMIT_DOCUMENTS';
   const isSubmittedStep = guide === 'WAIT_RESULT_ANNOUNCE' && isSubmitted;
   const methodText = isSubmitStep && firstTask?.current ? firstTask.methodText : null;
+  const documentEntryLabel = documentProgress
+    ? getDocumentEntryLabel(documentProgress, isSubmitStep || isSubmittedStep)
+    : null;
   const dueLine = due
     ? [getDueLine(due, today), methodText].filter((part): part is string => !!part).join(' · ')
     : null;
@@ -146,15 +149,16 @@ export function NextTaskCard({
         </View>
       )}
 
-      {(isSubmitStep || isSubmittedStep) && documentProgress && (
+      {/* 서류 체크 입구. 서류 제출 단계뿐 아니라 당첨·예비·계약처럼 지금 단계에 체크할 서류가 있으면 보인다(-650). */}
+      {documentProgress && (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={`서류 준비 ${documentProgress.prepared} / ${documentProgress.total}, 서류 체크 열기`}
+          accessibilityLabel={`${documentEntryLabel}, 서류 체크 열기`}
           onPress={onOpenDocuments}
           style={styles.documentRow}
         >
-          <Text style={isSubmitStep ? styles.documentTitle : styles.description}>
-            {`서류 준비 ${documentProgress.prepared} / ${documentProgress.total}`}
+          <Text style={isSubmittedStep ? styles.description : styles.documentTitle}>
+            {documentEntryLabel}
           </Text>
           {isSubmittedStep && <Text style={styles.readOnlyLabel}>읽기 전용</Text>}
           <Text style={styles.documentLink}>서류 체크 ›</Text>

@@ -5,7 +5,8 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { DOCUMENT_STAGE_LABELS, getGroupLabel } from '../checklist';
+import { getGroupLabel } from '../checklist';
+import { DOCUMENT_STAGE_LABELS } from '../labels';
 import type { ApplicationDocument, ApplicationDocumentsResponse } from '../types';
 
 interface DocumentPreviewSectionProps {
