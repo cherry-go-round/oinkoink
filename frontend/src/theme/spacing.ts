@@ -128,6 +128,9 @@ export const sizes = {
   housingIcon: 40,
   housingHeroHeight: 200, // 주택 상세 대표 이미지 자리(Figma `396:294`)
   housingHeroIcon: 64,
+  likeTouch: 44, // 찜 하트 누르는 영역(-538 44pt 이상)
+  likeBadge: 36, // 찜 입구 줄 하트 동그라미(Figma 09 `1776:185`)
+  likePopupBadge: 52, // 찜 직후 팝업 하트 동그라미(Figma 09 `1776:522`)
   floorPlanCardWidth: 240, // 주택 상세 평면도 한 장(-628)
   floorPlanImageHeight: 180,
   sliderThumb: 24, // 보증금 슬라이더(Figma `432:529`)

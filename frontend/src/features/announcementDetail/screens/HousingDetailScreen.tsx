@@ -5,10 +5,12 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/ErrorState';
+import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
+import { HouseLikeButton } from '@/features/houseLike/components/HouseLikeButton';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -110,6 +112,9 @@ export function HousingDetailScreen({
   // 근거 시트로 보는 임대조건. RN Modal은 다음 화면 위에 남으므로 원문 뷰어로 가기 전에 숨기고, 돌아오면 다시 보인다.
   const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
   const [isEvidenceSheetHidden, setIsEvidenceSheetHidden] = useState(false);
+  // 찜 하트 안내(-593)
+  const [likeMessage, setLikeMessage] = useState<string | null>(null);
+  const hideLikeMessage = useCallback(() => setLikeMessage(null), []);
 
   useFocusEffect(
     useCallback(() => {
@@ -279,8 +284,22 @@ export function HousingDetailScreen({
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <TopBar title="주택 상세" onBackPress={handleBackPress} />
+      <TopBar title="주택 상세" onBackPress={handleBackPress}>
+        {/* 찜 하트(-593). 주택 탭 카드와 같은 규칙이고, 단지 이름을 받은 뒤에 보인다. */}
+        {unitName ? (
+          <HouseLikeButton
+            noticeId={noticeId}
+            trackId={trackId}
+            recruitUnitId={recruitUnitId}
+            unitName={unitName}
+            onMessage={setLikeMessage}
+          />
+        ) : null}
+      </TopBar>
       {content}
+      {likeMessage ? (
+        <Toast message={likeMessage} bottomOffset={spacing[24]} onHide={hideLikeMessage} />
+      ) : null}
       {evidenceSubject && !isEvidenceSheetHidden ? (
         <EvidenceSheet
           key={evidenceSubject.subjectId}
