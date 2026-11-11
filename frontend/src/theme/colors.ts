@@ -27,12 +27,18 @@ export const colors = {
   statusSuccessBg: '#EAF5EF',
   statusError: '#BB3449',
   statusErrorBg: '#FFF0F2',
-  // 일정 탭 달력(Figma 07 `1720:2330`). 파랑은 내 신청 일정, 회색은 관심 지역 공고 접수.
-  calendarSunday: '#BB3449',
+  // 일정 탭 달력(Figma 07 `1720:2330`, 막대 색은 11/11 확정 C5안 -670).
+  // 핑크는 내 신청 일정, 하늘은 관심 지역 공고. 두 글자 색은 흑백에서 같은 밝기다.
+  calendarSunday: '#E5484D',
   calendarSaturday: '#5B8DEF',
-  scheduleMine: '#5B8DEF',
-  scheduleInterest: '#EEF0F3', // 회색 막대·범례·주 구분선
-  scheduleInterestText: '#6B7684',
+  scheduleSaturday: '#3D7BF7', // 일정 탭 토요일(Figma C5안). calendarSaturday는 통근 카드가 같이 써서 따로 둔다
+  scheduleWeekday: '#8B939E', // 일정 탭 평일 요일 글자
+  scheduleDim: 'rgba(15, 20, 31, 0.62)', // 그날 카드 뒤 막(Figma `Dim`)
+  schedulePeekVeil: 'rgba(15, 20, 31, 0.1)', // 그날 카드 양옆 전날·다음 날 카드 위 막(Figma 흰색 85%와 같은 진하기)
+  scheduleMine: '#FFC4D1',
+  scheduleMineText: '#4E1127',
+  scheduleInterest: '#DDEFFE',
+  scheduleInterestText: '#002D44',
   scheduleInterestMark: '#C5CAD1', // 날짜 목록의 회색 표시·다른 달 날짜
   // 홈 공고 일정 점·범례(11/11 확정 C5안). 핑크는 내 신청, 하늘은 관심 지역 공고.
   scheduleMineDot: '#ED90A7',

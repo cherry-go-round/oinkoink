@@ -1,9 +1,10 @@
-// 홈 공고 일정의 고른 날 줄(S15P31A303-669, Figma 「홈 공고 일정 · 일정 탭 다듬기 시안」 M6-b).
+// 그날 일정 줄(S15P31A303-669 홈 공고 일정, -670 일정 탭 그날 카드. Figma 「홈 공고 일정 · 일정 탭 다듬기 시안」 M6-b).
 // 윗줄 「● 일정 종류」, 가운데 공고 이름, 아래 줄 「시각 + 동작」. D-day·「오늘」은 쓰지 않는다.
 
 import { getScheduleEventCodeName } from '@/features/announcementDetail/labels';
-import type { ScheduleItem, SchedulePointValue } from '@/features/schedule/types';
 import { formatMonthDotDayWeekday, type DateKey } from '@/utils/date';
+
+import type { ScheduleItem, SchedulePointValue } from './types';
 
 /** 홈에서 한 번에 보이는 줄 수. 나머지는 「외 n건 일정 탭에서 보기」. */
 export const HOME_DAY_ROW_LIMIT = 3;

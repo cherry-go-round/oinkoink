@@ -209,18 +209,70 @@ export function listWeekSegments(items: ScheduleItem[], weekStart: DateKey): Wee
   return segments;
 }
 
+/** 한 주 칸에 그리는 막대 줄 수(Figma 11/11 확정: 6주 달도 스크롤 없이 들어가는 한계). */
+export const MONTH_LANE_LIMIT = 3;
+
+/** 한 주에 실제로 그리는 막대와, 칸마다 그리지 못해 「+n」으로 보일 수. */
+export interface WeekLayout {
+  segments: WeekSegment[];
+  /** 칸 번호(0~6) → 그리지 못한 일정 수. 0이면 넣지 않는다 */
+  hiddenCounts: Map<number, number>;
+}
+
+/**
+ * 한 주 막대를 3줄 안에 넣는다(-670).
+ * - 1·2번째 줄은 그대로 그린다.
+ * - 3번째 줄 막대는, 걸친 날 중 일정이 4개 이상인 날이 있으면 그리지 않는다. 그 자리에 「+n」이 들어간다.
+ * - 4번째 줄부터는 그리지 않는다.
+ * 그리지 못한 일정은 칸마다 세어 3번째 줄 자리의 「+n」으로 보인다.
+ */
+export function layoutWeekSegments(
+  items: ScheduleItem[],
+  weekStart: DateKey,
+  laneLimit = MONTH_LANE_LIMIT,
+): WeekLayout {
+  const all = listWeekSegments(items, weekStart);
+  const dayCounts = Array<number>(7).fill(0);
+  for (const segment of all) {
+    for (let column = segment.startColumn; column <= segment.endColumn; column += 1) {
+      dayCounts[column] += 1;
+    }
+  }
+  const lastLane = laneLimit - 1;
+  const segments = all.filter((segment) => {
+    if (segment.lane < lastLane) {
+      return true;
+    }
+    if (segment.lane > lastLane) {
+      return false;
+    }
+    return dayCounts
+      .slice(segment.startColumn, segment.endColumn + 1)
+      .every((count) => count <= laneLimit);
+  });
+  const hiddenCounts = new Map<number, number>();
+  for (let column = 0; column < 7; column += 1) {
+    const shown = segments.filter(
+      (segment) => segment.startColumn <= column && segment.endColumn >= column,
+    ).length;
+    if (dayCounts[column] > shown) {
+      hiddenCounts.set(column, dayCounts[column] - shown);
+    }
+  }
+  return { segments, hiddenCounts };
+}
+
 /** 그날 걸친 일정. 순서는 달력과 같다. */
 export function filterDayScheduleItems(items: ScheduleItem[], date: DateKey): ScheduleItem[] {
   return sortScheduleItems(items.filter((item) => item.start <= date && item.end >= date));
 }
 
 /**
- * 막대·목록 제목. 내 신청 일정: '행복주택 A · 서류 제출', 관심 지역 공고 접수: '경기 국민임대 접수'.
+ * 달력 막대 글자. 「공고 이름 + 일정 이름」을 띄어 쓴다(Figma C5안: '제주 매입 서류 제출', '전세 발표',
+ * '경기 매입임대 접수'). 하루짜리 일정도 공고 이름을 붙인다(-670).
  */
 export function getScheduleTitle(item: ScheduleItem): string {
-  return item.kind === 'mine'
-    ? `${item.noticeTitle} · ${item.eventName}`
-    : `${item.noticeTitle} ${item.eventName}`;
+  return `${item.noticeTitle} ${item.eventName}`;
 }
 
 function formatPoint({ date, time }: SchedulePointValue): string {
