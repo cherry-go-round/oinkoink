@@ -75,6 +75,9 @@ any(본인, 배우자 칸)(청년전세 B03·정선 B12·SH B22가 통째로 UNS
 순위 규칙에 이어지지 않음). 다른 지시는 그대로다.
 657-v1: 순위 지역이 단지마다 다르면 그 계층 모집 단지 지역의 합집합 하나로 순위 규칙을 씀(GH 경기행복주택 청년 1순위가
 항상 참 자리표시, 신혼부부는 selected recruit_unit을 단지 이름과 비교해 확인·입력 필요, 654 GHH-01~12).
+667-v1: 순위 기준이 주택형마다 다르면 주택형 묶음마다 순위 규칙을 만들고 {"unit_attr": "house_type"} 조건을 붙임,
+청약통장이 있을 때만 묻는 칸을 읽는 조건은 통장 있음과 함께 묶음(GH 국민임대 안성공도 39·49형 거주지 순위가 빠지고
+통장 없는 사람의 59형 3순위가 미확정, -656 GNR-03·04·05·18).
 """
 
 import json
@@ -100,7 +103,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "657-v1"
+PROMPT_VERSION = "667-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -150,6 +153,14 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 순위 지역이 단지(모집단위)마다 다르면(예: 「단지별 1순위: 해당주택 건설지역 또는 연접지역」 표) 그 계층을 모집하는 단지 모두의 지역을 합친 조건 하나로 1순위 규칙을 씁니다. 신청자가 단지를 골라 신청하므로 한 단지라도 1순위 지역이면 1순위입니다.
   2순위 「수도권(1순위 지역 제외)」는 합친 지역 밖, 3순위 「제1,2순위에 해당되지 않는」은 위 not(any) 꼴입니다. 모두 method="ENGINE" 입니다.
   단지마다 순위 규칙을 나누거나 단지 이름을 {"selected": "recruit_unit"} 와 비교하지 않습니다. 지역이 많아도 항상 참인 자리표시로 두지 않고 지역을 모두 적습니다.
+- 청약통장이 있을 때만 묻는 칸(subscription_account_type·subscription_join_date·subscription_payment_count·subscription_payment_amount)을 읽는 조건은
+  {"all": [{"cmp": "==", "left": {"user": "has_subscription_account"}, "right": {"const": true}}, 그 조건]} 처럼 통장 있음을 함께 묶습니다.
+  통장이 없는 사람은 이 칸이 해당 없음이라, 묶지 않으면 그 조건을 건너뛰어 순위를 정하지 못합니다. 묶으면 통장이 없는 사람은 그 순위가 아니고, 앞 순위를 빼는 순위에는 듭니다.
+  예: "59형 1순위: 주택청약종합저축 24회 이상" → {"all": [{"in": {"unit_attr": "house_type"}, "set": ["59형"]}, {"cmp": "==", "left": {"user": "has_subscription_account"}, "right": {"const": true}}, {"cmp": "==", "left": {"user": "subscription_account_type"}, "right": {"const": "COMPREHENSIVE_SAVINGS"}}, {"cmp": ">=", "left": {"user": "subscription_payment_count"}, "right": {"const": 24}}]}.
+- 순위·자격 기준이 주택형마다 다르면(예: "39형/49형: (1순위) 안성시 거주자 (2순위) 평택시 거주자 (3순위) 그 외 · 59형: (1순위) 청약 24회 이상 납입 (2순위) 6회 이상 (3순위) 1·2순위에 해당되지 아니하는 자")
+  주택형 묶음마다 순위 규칙을 따로 만들고, 각 규칙 조건에 {"all": [{"in": {"unit_attr": "house_type"}, "set": ["39형", "49형"]}, 그 순위 조건]} 처럼 주택형을 붙입니다.
+  주택형 이름은 원문 표기 그대로 씁니다. 한 주택형 묶음의 기준을 빼고 다른 묶음만 내지 않습니다. 모든 주택형에 같은 기준이면 주택형을 붙이지 않습니다.
+  앞 순위를 빼는 순위도 같은 주택형 묶음의 앞 순위만 뺍니다(예: 59형 3순위 → {"all": [59형, {"not": {"any": [59형 1순위 조건, 59형 2순위 조건]}}]}).
 - 원칙과 예외, "㉮ 또는 ㉯"처럼 그중 하나면 되는 자격은 순위가 없어도 규칙 하나입니다. 순위 부여가 아닌 규칙은 모두 함께 충족해야 하므로 대안·예외를 규칙으로 나누면 대안을 전부 요구하게 됩니다.
   대안이 모두 컬럼으로 표현되면 condition_json 에 {"any": [...]} 로 묶고, 한 대안 안에서 모두 갖춰야 하는 요건은 그 안에서 all 로 묶습니다.
   예: "혼인 중인 자, 예비신혼부부, 한부모 중 하나" → 규칙 하나, 조건 {"any": [혼인 중, 예비신혼, 한부모]}.
@@ -306,7 +317,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - {"derived": 파생값, "scope": 세대범위 키}
 - {"lookup": 값참조표 키, "key": {"축 이름": 피연산자}}
 - {"const": 값, "unit": "KRW"|"KRW/month"|"percent"|"years"|"months"|"days"}  (unit 은 숫자 값에만. 참·거짓·문자·날짜 값에는 unit 을 쓰지 않습니다. 날짜는 "YYYY-MM-DD")
-- {"notice": "notice_date"} · {"context": "apply_date"} · {"unit_attr": "gu"}
+- {"notice": "notice_date"} · {"context": "apply_date"} · {"unit_attr": "gu"} · {"unit_attr": "house_type"}  (주택형마다 기준이 다를 때 그 주택형)
 - {"date_diff": {"from": 피연산자, "to": 피연산자, "unit": "years"|"months"|"days"}}
 - {"points_selected": 배점 항목 코드}
 - {"selected": "house_type"|"recruit_unit"|"supply_class"}  (이 공고에서 고른 주택형·모집단위·공급유형)
