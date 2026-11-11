@@ -276,6 +276,8 @@ public class NoticeDetailService {
             unit.name(),
             regionLabel(unit.address()),
             allocations.isEmpty() ? null : countUnits(allocations),
+            // 찜(F2)은 이 배정의 주택형으로 확인한다. 임대조건 행에 주택형이 없는 공고도 화면이 찜할 수 있게 내린다(-560)
+            allocations.stream().map(Allocation::houseType).distinct().toList(),
             showsAmounts ? range(rents, rent -> rent.amounts().exclusiveAreaM2()) : null,
             showsAmounts ? range(present, rent -> rent.amounts().deposit()) : null,
             showsAmounts ? range(present, rent -> rent.amounts().monthlyRent()) : null,

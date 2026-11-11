@@ -72,6 +72,8 @@ class NoticeDetailServiceTest {
         // 공고가 모집 구분을 나누지 않아(「전체」 하나) null
         assertThat(gangdong.recruitGroup()).isNull();
         assertThat(gangdong.houseCount()).isEqualTo(9);
+        // 임대조건 행은 29형이지만 배정은 29S다. 찜(F2)이 받는 배정 주택형을 한 번만 내린다(-560)
+        assertThat(gangdong.houseTypes()).containsExactly("29S");
         assertThat(gangdong.depositRange()).isEqualTo(new Range<>(80_240_000L, 89_680_000L));
         assertThat(gangdong.monthlyRentRange()).isEqualTo(new Range<>(321_000L, 359_000L));
         assertThat(gangdong.rentStatus()).isEqualTo("PRESENT");
@@ -83,6 +85,7 @@ class NoticeDetailServiceTest {
         assertThat(elderly.totalUnitCount()).isEqualTo(2);
         assertThat(elderly.units()).extracting(Unit::recruitUnitId).containsExactly(GANGDONG);
         assertThat(elderly.units().getFirst().houseCount()).isEqualTo(5);
+        assertThat(elderly.units().getFirst().houseTypes()).containsExactly("29S");
         // 청년 일반은 임대조건 행은 있지만 공급 배정이 없다
         assertThat(service.getRecruitUnits(SH, "AT-SH428-youth-general").units()).isEmpty();
     }
@@ -103,6 +106,8 @@ class NoticeDetailServiceTest {
             assertThat(unit.supportLimitMax()).isEqualTo(200_000_000L);
             assertThat(unit.depositRange()).isNull();
             assertThat(unit.houseCount()).isNull();
+            // 공고 단위 배정(모집단위 없음)은 찜할 주택이 아니라 주택형도 없다
+            assertThat(unit.houseTypes()).isEmpty();
         });
     }
 
