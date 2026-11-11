@@ -16,5 +16,20 @@ export interface NotificationPreferences extends NotificationChoices {
 /** 설정 저장 요청. `selectionCompleted` 없이 세 항목을 모두 보낸다. */
 export type NotificationPreferencesRequest = Omit<NotificationPreferences, 'selectionCompleted'>;
 
+/** 푸시 기기 등록 요청. `refreshToken`으로 서버가 지금 로그인 세션과 설치를 잇는다. */
+export interface PushDeviceRequest {
+  pushToken: string;
+  platform: 'ANDROID' | 'IOS';
+  refreshToken: string;
+}
+
+/** 푸시 `data`(API 명세 「FUT-01」). 서버가 넣지 않은 값은 없거나 null이다. */
+export interface PushNotificationData {
+  version?: unknown;
+  type?: unknown;
+  applicationId?: unknown;
+  noticeId?: unknown;
+}
+
 /** 기기 알림 권한. undetermined는 아직 물을 수 있는 상태다. */
 export type NotificationPermission = 'granted' | 'denied' | 'undetermined';

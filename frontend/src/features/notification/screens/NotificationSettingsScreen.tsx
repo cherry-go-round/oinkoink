@@ -17,6 +17,7 @@ import {
   useNotificationPreferencesSaver,
 } from '../hooks/useNotificationPreferences';
 import { useNotificationPermission } from '../hooks/useNotificationPermission';
+import { registerPushDeviceQuietly } from '../hooks/usePushRegistration';
 import {
   getNotificationToggleMessage,
   NOTIFICATION_FIRST_ON_MESSAGE,
@@ -56,7 +57,7 @@ export function NotificationSettingsScreen() {
         return;
       }
       isFirstGranted = true;
-      // TODO(S15P31A303-558): 방금 허용했으면 기기 토큰을 등록한다.
+      registerPushDeviceQuietly();
     }
     saver.mutate(
       {

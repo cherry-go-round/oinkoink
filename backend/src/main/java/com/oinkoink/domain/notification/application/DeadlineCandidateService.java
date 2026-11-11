@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 @Service
 @Transactional(readOnly = true)
 public class DeadlineCandidateService {
+    private static final List<String> ROUNDS = List.of("START", "D3", "D0");
     private final ApplicationRecordQueryRepository applications;
     private final DocumentSubmissionQueryRepository submissions;
     private final NoticeQueryRepository notices;
@@ -78,7 +80,7 @@ public class DeadlineCandidateService {
             if ((entry.trackId() == null || entry.trackId().equals(card.trackId())) && !alreadySubmitted) {
                 if ("FIXED".equals(entry.dateStatus()) && entry.startDate() != null) {
                     result.add(new Deadline(PushNotification.Type.APPLICATION_DEADLINE, entry.event(),
-                        entry.startDate(), entry.startTime()));
+                        entry.startDate(), entry.startTime(), null, null, card.title()));
                 }
             }
         }
@@ -89,7 +91,7 @@ public class DeadlineCandidateService {
                     .filter(entry -> NextSchedule.of(entry).equals(deadline))
                     .sorted(Comparator.comparing(entry -> !Objects.equals(entry.trackId(), card.trackId())))
                     .findFirst().orElse(null);
-                add(result, deadline, source);
+                add(result, deadline, source, card.title());
             });
         }
         return result.stream().distinct().toList();
@@ -130,18 +132,58 @@ public class DeadlineCandidateService {
         }
     }
 
-    private static void add(List<Deadline> result, NextSchedule schedule, @Nullable ScheduleEntry source) {
+    /**
+     * 발송 작업에 넣을 제목·본문. 키가 맞는 지금 일정과 신청 기록의 공고 이름으로 만든다.
+     * 기한 알림 키가 아니거나 맞는 일정이 없으면 빈 값이다.
+     */
+    public Optional<DeadlineMessage> findMessage(PushNotification notification, LocalDate today) {
+        String key = notification.deduplicationKey();
+        if (!key.startsWith("deadline:v1:") && !key.startsWith("deadline:shared:")) {
+            return Optional.empty();
+        }
+        long applicationId;
+        try {
+            applicationId = Long.parseLong(notification.applicationId());
+        } catch (NumberFormatException exception) {
+            return Optional.empty();
+        }
+        for (Deadline deadline : findDeadlines(notification.memberId(), applicationId)) {
+            if (deadline.type() == PushNotification.Type.DOCUMENT_DEADLINE
+                && deadline.sharedKey(applicationId).equals(key)) {
+                return Optional.of(DeadlineMessage.create(today, deadline, "START", deadline));
+            }
+            for (String round : ROUNDS) {
+                if (deadline.key(applicationId, round).equals(key)) {
+                    return Optional.of(DeadlineMessage.create(today, deadline, round, null));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static void add(List<Deadline> result, NextSchedule schedule, @Nullable ScheduleEntry source,
+        String noticeTitle) {
         if ("FIXED".equals(schedule.dateStatus()) && schedule.date() != null) {
             result.add(new Deadline(PushNotification.Type.DOCUMENT_DEADLINE, schedule.event(), schedule.date(),
                 schedule.time(), source == null ? null : source.startDate(),
-                source == null ? null : source.startTime()));
+                source == null ? null : source.startTime(), noticeTitle));
         }
     }
 
+    /**
+     * 알림 대상 일정.
+     *
+     * @param noticeTitle 신청 기록의 공고 이름. 알림 본문에 쓴다. 키와 대상 비교에는 쓰지 않는다
+     */
     public record Deadline(PushNotification.Type type, String event, LocalDate date, @Nullable LocalTime time,
-        @Nullable LocalDate startDate, @Nullable LocalTime startTime) {
+        @Nullable LocalDate startDate, @Nullable LocalTime startTime, @Nullable String noticeTitle) {
         public Deadline(PushNotification.Type type, String event, LocalDate date, @Nullable LocalTime time) {
-            this(type, event, date, time, null, null);
+            this(type, event, date, time, null, null, null);
+        }
+
+        public Deadline(PushNotification.Type type, String event, LocalDate date, @Nullable LocalTime time,
+            @Nullable LocalDate startDate, @Nullable LocalTime startTime) {
+            this(type, event, date, time, startDate, startTime, null);
         }
 
         public String key(long applicationId, String round) {
