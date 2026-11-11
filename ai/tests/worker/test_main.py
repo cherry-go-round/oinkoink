@@ -381,3 +381,87 @@ def test_reextract_docs_save_failure_moves_to_next_notice(monkeypatch) -> None:
 
     assert code == 1
     assert saved == ["failed", "saved"]
+
+
+def _patch_reextract(monkeypatch, public, existing) -> dict[str, Any]:
+    """`run_reextract`를 DB·S3·GMS 없이 돌린다. 재생 결과는 공개 차수 그대로다."""
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    seen: dict[str, Any] = {"saved": []}
+    monkeypatch.setattr(commands, "S3ObjectStore", lambda _: _store())
+    monkeypatch.setattr(commands, "create_extract_client", lambda _: object())
+    monkeypatch.setattr(commands, "get_extraction_result", lambda conn, version_id: public)
+    monkeypatch.setattr(commands, "get_latest_rule_revision", lambda *_: 0)
+    monkeypatch.setattr(commands, "list_clause_hashes", lambda conn, version_id: existing)
+    monkeypatch.setattr(commands, "rerun_from_records", lambda public, *a, **k: (public, [], []))
+
+    def capture_diff(a, b):
+        seen["compared"] = b
+        return []
+
+    def capture_save(conn, result):
+        seen["saved"].append(result)
+        return MagicMock(published=True)
+
+    monkeypatch.setattr(commands, "diff_llm_objects", capture_diff)
+    monkeypatch.setattr(commands, "save_notice_revision", capture_save)
+    return seen
+
+
+def _plan(public) -> list[dict[str, Any]]:
+    version = public.notice_version[0]
+    return [
+        {
+            "notice_version_id": version.notice_version_id,
+            "rule_revision": version.rule_revision,
+            "bundles": [],
+        }
+    ]
+
+
+def test_reextract_apply_remaps_clause_whose_text_changed(monkeypatch) -> None:
+    """683: 공개 차수 뒤 파싱이 바뀌어 DB의 같은 조항 id에 다른 글이 있으면 새 id로 옮겨 저장한다.
+
+    다시 매기지 않으면 `save_notice_revision`이 「원문이 이전 차수와 다릅니다」로 막는다(동탄).
+    """
+    from oinkoink_ai.store.rows import build_result_rows
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    public = _load()
+    changed = public.rule[0].evidence_clause_ids[0]
+    existing = {c.clause_id: c.text_hash for c in public.clause} | {changed: "다른 글"}
+    seen = _patch_reextract(monkeypatch, public, existing)
+
+    code = commands.run_reextract(
+        _settings(), lambda _: nullcontext(MagicMock()), _plan(public), apply=True, credit_limit=1
+    )
+
+    assert code == 0
+    [saved] = seen["saved"]
+    assert seen["compared"] is saved  # 공개 차수와도 다시 매긴 결과로 비교한다
+    clause_ids = [c.clause_id for c in saved.clause]
+    assert f"{changed}-n1" in clause_ids and changed not in clause_ids
+    assert all(existing.get(c.clause_id) in (None, c.text_hash) for c in saved.clause)
+    assert saved.rule[0].evidence_clause_ids[0] == f"{changed}-n1"
+    assert build_result_rows(saved).clauses
+
+
+def test_reextract_check_compares_remapped_result_without_saving(monkeypatch) -> None:
+    """683: 점검(`apply` 없음)도 공개 차수로 다시 매긴 결과를 비교하고 저장하지 않는다."""
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    public = _load()
+    changed = public.rule[0].evidence_clause_ids[0]
+    existing = {c.clause_id: c.text_hash for c in public.clause} | {changed: "다른 글"}
+    seen = _patch_reextract(monkeypatch, public, existing)
+    conn = MagicMock()
+
+    code = commands.run_reextract(
+        _settings(), lambda _: nullcontext(conn), _plan(public), apply=False, credit_limit=1
+    )
+
+    assert code == 0
+    assert conn.read_only is True
+    assert seen["saved"] == []
+    revision = public.notice_version[0].rule_revision
+    assert f"{changed}-n{revision}" in {c.clause_id for c in seen["compared"].clause}

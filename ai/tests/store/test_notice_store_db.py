@@ -18,6 +18,7 @@ import pytest
 
 from oinkoink_ai.schema.codes import Agency, CollectAttemptResult, CollectTarget
 from oinkoink_ai.schema.result import ExtractionResult
+from oinkoink_ai.store.clause_remap import remap_result_clause_ids
 from oinkoink_ai.store.collect_store import CollectAttempt, append_collect_attempt
 from oinkoink_ai.store.jobs import (
     BatchJobKind,
@@ -30,6 +31,7 @@ from oinkoink_ai.store.notice_store import (
     NoticeRevisionNotFoundError,
     NoticeStoreError,
     get_extraction_result,
+    list_clause_hashes,
     save_notice_revision,
 )
 from oinkoink_ai.store.rows import OBJECT_SPECS
@@ -124,6 +126,28 @@ def test_changed_clause_text_is_rejected(conn: psycopg.Connection) -> None:
     data["clause"][0]["text_hash"] = "0" * 64
     with pytest.raises(NoticeStoreError, match="원문이 이전 차수와 다릅니다"):
         save_notice_revision(conn, ExtractionResult.model_validate(data))
+
+
+def test_changed_clause_text_saves_after_remap(conn: psycopg.Connection) -> None:
+    """683: 재추출처럼 저장 전에 DB 조항 해시로 다시 매기면 바뀐 조항만 새 id로 들어간다."""
+    first = _load(JEJU)
+    version_id = first.notice_version[0].notice_version_id
+    save_notice_revision(conn, first)
+    hashes = list_clause_hashes(conn, version_id)
+    assert hashes == {c.clause_id: c.text_hash for c in first.clause}
+    data = _with_revision(first, 1).model_dump(mode="json")
+    changed = data["clause"][0]["clause_id"]
+    data["clause"][0]["text_hash"] = "0" * 64
+
+    remapped, report = remap_result_clause_ids(
+        ExtractionResult.model_validate(data), hashes, revision=1
+    )
+    save_notice_revision(conn, remapped)
+
+    assert report.mapping == {changed: f"{changed}-n1"}
+    assert list_clause_hashes(conn, version_id)[f"{changed}-n1"] == "0" * 64
+    assert get_extraction_result(conn, version_id).notice_version[0].rule_revision == 1
+    assert list_clause_hashes(conn, "NV-NONE-1") == {}
 
 
 def test_failed_revision_is_saved_but_not_published(conn: psycopg.Connection) -> None:
