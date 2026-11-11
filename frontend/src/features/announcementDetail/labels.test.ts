@@ -458,6 +458,7 @@ describe('조건 표기', () => {
       ['SCHEMA_INVALID', '이 조건은 자동으로 확인하지 못했어요'],
       ['UNSUPPORTED', '이 조건은 자동으로 확인하지 못했어요'],
       ['EXTERNAL_DEPENDENCY', 'LH 심사 단계에서 확인되는 조건이에요'],
+      ['MEMBER_UNLISTED', '판정에 들어가는 가족 중 앱에 정보가 없는 사람이 있어요'],
     ])('%s는 명세 표의 문구를 쓴다', (reasonCode, text) => {
       expect(getConditionReason(createReviewCondition(reasonCode))).toBe(text);
     });
