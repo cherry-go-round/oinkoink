@@ -31,9 +31,9 @@ public interface HouseLikeApi {
     @Operation(
         summary = "공고별 찜 목록(F1)",
         description = "지금 공고에 있는 찜한 주택(모집단위 × 주택형)을 찜한 순서로 카드 값과 함께 줍니다. trackId를 주면 그 신청 "
-            + "구분 배정이 있는 찜만 주고 금액도 그 신청 구분 행에서 고릅니다. 재추출로 단지가 없어진 찜은 빠집니다. LH 공고는 complex에 "
-            + "이은 기관 단지(A28)의 좌표·주변 시설 요약·단지 사진이 옵니다(SH·GH·매입·전세임대는 null). 어필 한 마디 문장은 FE가 "
-            + "만듭니다."
+            + "구분 배정이 있는 찜만 주고 금액도 그 신청 구분 행에서 고릅니다. 재추출로 단지가 없어진 찜은 빠집니다. LH·SH·GH 공고는 "
+            + "complex에 이은 기관 단지(A28)의 좌표·주변 시설 요약이 오고, 단지 사진은 LH 공고만 옵니다(매입·전세임대는 null). "
+            + "어필 한 마디 문장은 FE가 만듭니다."
     )
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(

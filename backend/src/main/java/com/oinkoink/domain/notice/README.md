@@ -40,7 +40,7 @@
 - 판정 규칙(rule·selection_method·household_scope)과 판정용 기준표는 읽지 않는다. 화면용 기준표(지원 한도·본인 부담·임대료 금리)만
 - 테스트 데이터: `src/test/resources/notice/sample-notices.sql`(샘플 추출 JSON 3건의 실제 적재 결과). `ai/tests/fixtures/extraction_samples/export_backend_fixture.py`로 다시 만든다
 - A5 선정 방식(-357)은 같은 `NoticeDetailApi`·`NoticeDetailController` 아래 `NoticeSelectionService`가 조립한다. 차수 보조 객체 `selection_method`와 순위를 주는 규칙(`ASSIGN_RANK`)의 표시 칸만 읽는다(조건식은 읽지 않음)
-- A28 단지 위치·생활환경(-505)은 같은 `NoticeDetailApi`·`NoticeDetailController` 아래 `NoticeComplexService`가 조립한다. `application/NoticeComplexQueryRepository`·`infrastructure/JdbcNoticeComplexQueryRepository`가 `notice_complex`(AI 배치가 기관 단지 목록으로 채움)를 읽는다. 규칙 차수와 무관하게 현재 공고 버전의 행이고, 좌표·주변 시설은 미리 구한 값이라 외부 API를 부르지 않는다. 주변 시설은 `nearby_json`(snake_case)을 계약 record로 옮긴다. 종류별 반경(`radius_m`, 버스 정류장 500)이 있으면 그 종류의 `radiusM`이 된다(-522). 추출 모집단위(A15)와는 A28에서 잇지 않는다. 찜 카드(F1, -608)는 `domain/ComplexMatchRule`(이름 지명 + 블록 코드)로 모집단위를 단지에 잇고, 같은 계약의 `findComplexImages`(받은 이미지 문서)를 읽어 `domain/ComplexPhotoRule`(단지가 하나인 공고만, 전경사진 → 단지조감도)로 단지 사진을 고른다
+- A28 단지 위치·생활환경(-505)은 같은 `NoticeDetailApi`·`NoticeDetailController` 아래 `NoticeComplexService`가 조립한다. `application/NoticeComplexQueryRepository`·`infrastructure/JdbcNoticeComplexQueryRepository`가 `notice_complex`(AI 배치가 기관 단지 목록으로 채움)를 읽는다. 규칙 차수와 무관하게 현재 공고 버전의 행이고, 좌표·주변 시설은 미리 구한 값이라 외부 API를 부르지 않는다. 주변 시설은 `nearby_json`(snake_case)을 계약 record로 옮긴다. 종류별 반경(`radius_m`, 버스 정류장 500)이 있으면 그 종류의 `radiusM`이 된다(-522). 추출 모집단위(A15)와는 A28에서 잇지 않는다. 찜 카드(F1, -608)는 `domain/ComplexMatchRule`(전체 이름(-636) + 이름 지명 + 블록 코드)로 모집단위를 단지에 잇고, 같은 계약의 `findComplexImages`(받은 이미지 문서)를 읽어 `domain/ComplexPhotoRule`(단지가 하나인 공고만, 전경사진 → 단지조감도)로 단지 사진을 고른다
 
 ## 원문·근거 (A7~A10, -301)
 
