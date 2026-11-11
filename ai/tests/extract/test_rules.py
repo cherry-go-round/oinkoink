@@ -448,7 +448,15 @@ def test_condition_prompt_uses_date_range_of_period() -> None:
     assert "원문이 그 기간을 날짜 범위로도 적으면" in system
     assert '"right": {"const": "2019-10-26"}' in system
     assert '"N년 이내"·"N개월 이내"·"N일 이내"는 cmp "<" N' in system
-    assert PROMPT_VERSION == "643-v1"
+
+
+def test_condition_prompt_writes_percent_table_when_amounts_missing() -> None:
+    """648-v1: 공고에 금액이 없으면 비율 표(EXTERNAL·percent), 금액은 코드가 채움(김제)."""
+    system = build_system_prompt()
+
+    assert 'origin="EXTERNAL", unit="percent"' in system
+    assert "금액을 짐작해 넣거나 NO_COLUMN·미등록으로 두지 않습니다" in system
+    assert PROMPT_VERSION == "648-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:

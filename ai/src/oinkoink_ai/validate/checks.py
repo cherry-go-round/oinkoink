@@ -22,10 +22,12 @@ from oinkoink_ai.extract.convert_data import ConvertedData
 from oinkoink_ai.extract.convert_docs import ConvertedDocs
 from oinkoink_ai.extract.rules import DataValidator, DocValidator, Validator
 from oinkoink_ai.parse.document import ClauseExtra
+from oinkoink_ai.reference.urban_income import find_data_year, list_reference_amounts
 from oinkoink_ai.schema.codes import (
     ConversionLimitKind,
     FailureReason,
     LocatorKind,
+    LookupTableOrigin,
     MemberRelation,
 )
 from oinkoink_ai.schema.models import Clause, LookupTable, Rule
@@ -578,6 +580,11 @@ def _check_table_cells(key: str, table: LookupTable, index: ClauseIndex) -> list
         [*table.source_clause_ids, *table.evidence_clause_ids], with_children=True
     )
     numbers = list_source_numbers(clauses, index.table_units)
+    if table.origin == LookupTableOrigin.EXTERNAL:
+        # 공고에 금액이 없어 도시근로자 월평균소득으로 채운 표(648):
+        # 그 연도의 참조 금액이면 근거로 본다
+        year = find_data_year(" ".join(c.text for c in clauses))
+        numbers = numbers | list_reference_amounts(year) if year is not None else numbers
     missing = [
         value
         for value in table.cells.values()
