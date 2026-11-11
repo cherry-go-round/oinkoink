@@ -106,4 +106,4 @@ sudo docker exec -i oinkoink-ai-worker python -m oinkoink_ai.worker reextract --
 
 ## 엔진 버전
 
-- Python `judgment/engine.py` `ENGINE_VERSION`과 BE `oinkoink.judgment.engine-version`(env `JUDGMENT_ENGINE_VERSION`)이 다르면 BE가 판정 기록을 재사용하지 않고 다시 판정한다. 결과가 틀리지는 않지만 재사용이 풀린다. 11/11 develop은 Python 0.7.1, BE 기본값 0.7.0이다(639 결과 문서).
+- Python `judgment/engine.py` `ENGINE_VERSION`과 BE `oinkoink.judgment.engine-version`(env `JUDGMENT_ENGINE_VERSION`)이 다르면 BE가 저장한 판정 기록을 찾지 못한다. 결과가 틀리지는 않지만 공고를 열 때마다 다시 판정하고, 기록만 읽는 추가 질문 조회(A22)는 404로 실패한다(S15P31A303-658). `ENGINE_VERSION`을 올리면 `backend/src/main/resources/application.yml`의 기본값도 같은 MR에서 올린다. 다르면 `tests/judgment/test_engine_version_sync.py`가 실패한다. 서버 env에 `JUDGMENT_ENGINE_VERSION`을 따로 두었다면 테스트가 보지 못하므로 그 값도 직접 맞춘다.
