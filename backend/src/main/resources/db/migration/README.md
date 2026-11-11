@@ -64,6 +64,12 @@ V<yyyyMMddHHmm>__<설명>.sql
 - `recruitment_unit_region`: backend SELECT, ai_worker SELECT·INSERT. REGIONAL/NATIONWIDE/UNKNOWN을 구별한다.
 - `link_recruitment_unit_regions(version, revision)`: 새 적재의 같은 트랜잭션에서 호출한다. ai_worker만 실행 권한을 갖는다.
   기존 데이터는 마이그레이션이 채운다. backend의 읽기 요청에서는 호출하지 않는다.
+- 단지 주소 대체(S15P31A303-629, `V202611111500__link_unit_regions_from_complexes.sql`): 한 차수의 모집단위가 모두
+  UNKNOWN이면 `link_unit_regions_from_complexes`가 그 버전 `notice_complex` 주소(도로명 → 지번 → 원문)의 시·군·구로
+  UNKNOWN 행을 바꾼다. 단지가 여럿이면 단지들의 지역을 모든 모집단위에 잇는다(모집단위와 단지를 짝짓지 않는다).
+  연결 함수 끝에서 부르고, 단지가 차수 저장 뒤 들어오면 `notice_complex` 트리거가 그 버전의 차수를 다시 연결한다.
+  ai_worker에 DELETE가 없어 `SECURITY DEFINER`로 돌고 ai_worker만 실행 권한을 갖는다. 모집단위 중 하나라도 스스로
+  지역·전국을 잡으면 그대로 둔다.
 - 데이터에 실제 포함된 새 지역명은 그대로 사용한다. 현재 코드에 대응하는 이전 주소의 광주·전남·강원·전북 명칭은
   지역별 별칭으로 처리한다. 근거가 없는 포괄 범위나 주소 없는 공고를 전국으로 바꾸지 않는다.
 - 전남광주통합특별시는 상위 코드 `12000`으로 묶고, 옛 시·군·구 명칭의 정식명과 약칭을 각각 별칭으로 보존한다.

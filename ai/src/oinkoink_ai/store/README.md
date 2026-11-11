@@ -6,6 +6,8 @@
 `housing.link_recruitment_unit_regions(version_id, revision)`을 호출한다. 지역 사전·기존 자료 채우기와
 권한은 backend의 `V202611021250__create_regions_and_notice_region_links.sql`이 담당한다.
 배포 시 해당 마이그레이션을 먼저 적용한다. 추출 JSON과 판정 입력은 바꾸지 않으며, 주소 미확인을 전국으로 추정하지 않는다.
+모집단위 지역이 모두 미확인이면 DB가 단지 주소(`notice_complex`)의 시·군·구로 바꾼다(629). 단지를 차수 뒤에
+저장해도 DB 트리거가 처리하므로 ai 코드는 따로 부르지 않는다.
 
 ## 파일
 

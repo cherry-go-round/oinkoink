@@ -329,6 +329,97 @@ class JdbcNoticeListQueryRepositoryTest {
         });
     }
 
+    @Test
+    void unknownUnitsTakeComplexDistrictWhenComplexIsSavedBeforeLinking() {
+        long version = createNotice();
+        addUnit(version, "31A", "{}");
+        addUnit(version, "44A", "{}");
+        addComplex(version, 0, "강원특별자치도 정선군 사북읍 사북6길 8");
+        link(version);
+        link(version);
+        activate(version);
+
+        assertOnlyRegions(version, "51770");
+        assertThat(service.findNoticeVersionIdsByRegions(List.of(new RegionSelection("51000", null))))
+            .containsExactly("NV-list-1");
+    }
+
+    @Test
+    void complexSavedAfterLinkingReplacesUnknownUnitRegions() {
+        long version = createNotice();
+        addUnit(version, "인천논현2", "{}");
+        link(version);
+        activate(version);
+        assertThat(reader.findNotices(NoticeSearchServiceRequest.empty())).singleElement()
+            .satisfies(notice -> assertThat(notice.regionCoverage().unknownRegion()).isTrue());
+
+        // 배치는 차수를 저장한 뒤 단지를 따로 저장하고, 다시 구할 때 같은 행을 덮어쓴다(505)
+        addComplex(version, 0, "인천광역시 남동구 은봉로166번길 27");
+        jdbc.sql("update housing.notice_complex set road_address=road_address where notice_version_id=:id")
+            .param("id", version).update();
+
+        assertOnlyRegions(version, "28200");
+    }
+
+    @Test
+    void complexesInSeveralDistrictsLinkEveryDistrictToEveryUnit() {
+        long version = createNotice();
+        addUnit(version, "안양 관양", "{}");
+        addUnit(version, "수원 광교", "{}");
+        link(version);
+        addComplex(version, 0, "경기도 안양시 동안구 관양로 277");
+        addComplex(version, 1, "경기도 수원시 영통구 창룡대로 250");
+        activate(version);
+
+        assertOnlyRegions(version, "41117", "41173");
+        assertThat(jdbc.sql("select count(*) from housing.recruitment_unit_region").query(Long.class).single())
+            .isEqualTo(4L);
+    }
+
+    @Test
+    void unitsWithOwnRegionKeepUnknownUnits() {
+        long own = createNotice();
+        addUnit(own, "A", "{\"sido\":\"서울\",\"sigungu\":\"강남구\"}");
+        addUnit(own, "B", "{}");
+        addComplex(own, 0, "강원특별자치도 정선군 사북읍 사북6길 8");
+        link(own);
+        activate(own);
+        assertThat(reader.findNotices(NoticeSearchServiceRequest.empty())).singleElement().satisfies(notice -> {
+            assertThat(notice.regionCoverage().regions()).extracting(Region::code).containsExactly("11680");
+            assertThat(notice.regionCoverage().unknownRegion()).isTrue();
+        });
+
+    }
+
+    @Test
+    void unresolvableComplexAddressKeepsUnknownUnits() {
+        long version = createNotice();
+        addUnit(version, "C", "{}");
+        addComplex(version, 0, "어딘가 알 수 없는 주소");
+        link(version);
+        activate(version);
+        assertThat(reader.findNotices(NoticeSearchServiceRequest.empty())).singleElement().satisfies(notice -> {
+            assertThat(notice.regionCoverage().regions()).isEmpty();
+            assertThat(notice.regionCoverage().unknownRegion()).isTrue();
+        });
+    }
+
+    @Test
+    void nationwideUnitKeepsUnknownUnitsWithoutComplexRegion() {
+        long version = createNotice();
+        addUnit(version, "nation", "{\"sido\":\"전국\"}");
+        addUnit(version, "unknown", "{}");
+        addComplex(version, 0, "강원특별자치도 정선군 사북읍 사북6길 8");
+        link(version);
+        activate(version);
+
+        assertThat(reader.findNotices(NoticeSearchServiceRequest.empty())).singleElement().satisfies(notice -> {
+            assertThat(notice.regionCoverage().nationwide()).isTrue();
+            assertThat(notice.regionCoverage().unknownRegion()).isTrue();
+            assertThat(notice.regionCoverage().regions()).isEmpty();
+        });
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"%", "_", "' OR 1=1 --"})
     void sqlMetacharactersInKeywordAreTreatedAsLiteralInput(String keyword) {
@@ -540,6 +631,27 @@ class JdbcNoticeListQueryRepositoryTest {
                     criteria_group,payload_json,source_recruit_unit_id)
                 values (:id,0,:name,:name,'COMPLEX','test',cast(:payload as jsonb),:name)
                 """).param("id", version).param("name", name).param("payload", payload).update();
+    }
+
+    private void addComplex(long version, int order, String roadAddress) {
+        jdbc.sql("""
+                insert into housing.notice_complex(notice_version_id,complex_order,name,source_address,road_address,
+                    locate_status)
+                values (:id,:order,'단지',:address,:address,'NOT_FOUND')
+                """).param("id", version).param("order", order).param("address", roadAddress).update();
+    }
+
+    private void assertOnlyRegions(long version, String... regionCodes) {
+        assertThat(reader.findNotices(NoticeSearchServiceRequest.empty())).singleElement().satisfies(notice -> {
+            assertThat(notice.regionCoverage().regions()).extracting(Region::code)
+                .containsExactlyInAnyOrder(regionCodes);
+            assertThat(notice.regionCoverage().unknownRegion()).isFalse();
+        });
+        assertThat(jdbc.sql("""
+                select count(*) from housing.recruitment_unit_region l
+                join housing.recruitment_unit u on u.recruit_unit_id=l.recruit_unit_id
+                where u.notice_version_id=:id and l.region_scope='UNKNOWN'
+                """).param("id", version).query(Long.class).single()).isZero();
     }
 
     private void link(long version) {
