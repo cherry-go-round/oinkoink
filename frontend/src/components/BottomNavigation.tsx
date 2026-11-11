@@ -16,8 +16,8 @@ const TABS: { key: BottomNavigationTab; label: string }[] = [
   { key: 'profile', label: '내 정보' },
 ];
 
-// 활성·비활성 아이콘. 아직 Figma에서 받지 않은 활성 아이콘은 비활성 아이콘을 쓴다.
-// 신청 관리·내 정보의 활성 아이콘은 그 화면 티켓에서 추가한다.
+// 선택·기본 아이콘(Figma `Bottom Navigation · 5탭` `1659:623`의 꽉 찬 아이콘, 22px).
+// 기본 회색은 Figma 아이콘 값 #C3C8D0이 파일에 들어 있고, 라벨 회색은 `colors.textMuted`다.
 const TAB_ICONS = {
   home: {
     active: require('@/assets/icons/tab-home-active.svg'),
@@ -32,11 +32,11 @@ const TAB_ICONS = {
     inactive: require('@/assets/icons/tab-schedule.svg'),
   },
   application: {
-    active: require('@/assets/icons/tab-application.svg'),
+    active: require('@/assets/icons/tab-application-active.svg'),
     inactive: require('@/assets/icons/tab-application.svg'),
   },
   profile: {
-    active: require('@/assets/icons/tab-profile.svg'),
+    active: require('@/assets/icons/tab-profile-active.svg'),
     inactive: require('@/assets/icons/tab-profile.svg'),
   },
 };
