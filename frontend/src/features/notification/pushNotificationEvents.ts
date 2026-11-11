@@ -17,12 +17,26 @@ export function showNotificationsInForeground(): void {
   });
 }
 
-/** 기기 푸시 토큰이 바뀌면 부른다. 지우는 함수를 돌려준다. Android Expo Go에서는 붙이지 않는다. */
+/** 토큰 이벤트로 마지막에 본 기기 토큰. 리스너를 다시 붙여도 이어 쓴다. */
+let lastDevicePushToken: string | null = null;
+
+/**
+ * 기기 푸시 토큰이 바뀌면 부른다. 지우는 함수를 돌려준다. Android Expo Go에서는 붙이지 않는다.
+ * Android는 토큰을 받을 때마다 같은 토큰이어도 이벤트를 낸다. 등록도 토큰을 받으므로
+ * 같은 토큰이면 부르지 않는다(부르면 등록 → 이벤트 → 등록이 끝없이 돈다, -696).
+ */
 export function addPushTokenChangeListener(listener: () => void): () => void {
   if (!isRemotePushAvailable()) {
     return () => undefined;
   }
-  const subscription = Notifications.addPushTokenListener(() => listener());
+  const subscription = Notifications.addPushTokenListener((token) => {
+    const tokenText = String(token.data);
+    if (tokenText === lastDevicePushToken) {
+      return;
+    }
+    lastDevicePushToken = tokenText;
+    listener();
+  });
   return () => subscription.remove();
 }
 
