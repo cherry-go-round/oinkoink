@@ -137,7 +137,7 @@ public class NoticeDetailService {
         RecruitUnitContext context = new RecruitUnitContext(version.supplyFrame(), trackId, allocations, rents,
             recruitGroups(objects), SEARCH.equals(version.supplyFrame()) ? maxSupportLimit(objects) : null);
         List<Unit> result = units.stream()
-            .filter(unit -> trackId == null || hasAllocation(allocations, trackId, unit.recruitUnitId()))
+            .filter(unit -> trackId == null || isOffered(allocations, trackId, unit.recruitUnitId()))
             .map(unit -> toUnit(unit, context))
             .toList();
         return new RecruitUnitsResponse(noticeId, version.supplyFrame(), trackId, units.size(), result);
@@ -285,6 +285,14 @@ public class NoticeDetailService {
             context.supportLimitMax());
     }
 
+    /**
+     * 그 신청 구분에 내놓은 모집단위인지. 공급 배정이 하나도 없는 공고(공고에 유형별 물량이 없거나 추출이 못 읽음)는
+     * 신청 구분으로 거르지 않는다(-685). 배정이 하나라도 있으면 그 신청 구분 배정이 있는 모집단위만이다.
+     */
+    private static boolean isOffered(List<Allocation> allocations, String trackId, String recruitUnitId) {
+        return allocations.isEmpty() || hasAllocation(allocations, trackId, recruitUnitId);
+    }
+
     private static boolean hasAllocation(List<Allocation> allocations, String trackId, String recruitUnitId) {
         return allocations.stream().anyMatch(allocation -> trackId.equals(allocation.trackId())
             && (allocation.recruitUnitId() == null || recruitUnitId.equals(allocation.recruitUnitId())));
@@ -414,7 +422,7 @@ public class NoticeDetailService {
             return trackId.equals(rowTrack);
         }
         String rowUnit = rent.attachment().recruitUnitId();
-        return rowUnit == null || hasAllocation(allocations, trackId, rowUnit);
+        return rowUnit == null || isOffered(allocations, trackId, rowUnit);
     }
 
     private static Row toRow(RentCondition rent, RentRowContext context) {
