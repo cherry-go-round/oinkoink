@@ -237,7 +237,7 @@ sequenceDiagram
     BE->>DB: housing_application_record 상태, notice_schedule (공고 절차)
     BE->>BE: 서류 단계 = 신청 상태 × 공고 절차 (DocumentStageFinder)
     BE->>DB: document_requirement (공개 차수, 내 신청 구분) · preparation_item · member_household_person
-    Note over BE: 필요 여부는 추출의 서류 묶음 requirement_group으로 정한다 (-638)<br/>COMMON · ELIGIBILITY · POST_SELECTION = 모두 냄, 그 밖 = 해당자만. 판정 기록은 읽지 않는다<br/>신청 기록에 신청 구분이 없으면 trackNeeded 표시
+    Note over BE: 필요 여부는 추출의 서류 묶음 requirement_group으로 정한다 (-638)<br/>COMMON · ELIGIBILITY · POST_SELECTION = 모두 냄, 그 밖 = 해당자만. 판정 기록은 읽지 않는다<br/>단 대상자가 정해진 자격 증빙은 내 유형일 때만 모두 냄 (-680)<br/>신청 기록에 신청 구분이 없으면 trackNeeded 표시
     BE-->>App: currentStage · nextStage · 출처별 묶음 · 서류마다 필요 여부·체크 값
     App->>BE: GET .../document-progress (B22, -382)
     BE-->>App: prepared/total, 출처별 수, 그 단계 제출 마감
@@ -273,7 +273,7 @@ sequenceDiagram
 | 단계 | 호출 주체 | 읽기 / 쓰기 | 티켓 |
 | --- | --- | --- | --- |
 | 서류 단계 산출 | backend | 읽기 `housing_application_record`·`notice_schedule` | -187 |
-| 필요 여부(required_if) | backend | 읽기 `document_requirement`의 `requirement_group` | -187·-638 |
+| 필요 여부(required_if) | backend | 읽기 `document_requirement`의 `requirement_group` | -187·-638·-680 |
 | 체크 상태 병합 | backend | 읽기 `document_requirement`·`preparation_item` | -210·-378 |
 | 진행률(B22) | 앱 → backend | 읽기 B20과 같은 대상 | -382 |
 | 체크 저장(B16) | 앱 → backend | 쓰기 `preparation_item` | -253·-378 |
@@ -287,7 +287,7 @@ sequenceDiagram
 
 ## ⓓ 중복신청 대조
 
-**판정하지 않고, 저장하지 않는다.** 볼 때마다 내 기록과 공고 제한 조항을 대조한다(-188 규칙, `MultipleApplicationReviewService`).
+**판정하지 않고, 저장하지 않는다.** 볼 때마다 내 기록과 공고 제한 조항을 대조한다(-188 규칙, `RestrictionMatchService`).
 
 ```mermaid
 sequenceDiagram
