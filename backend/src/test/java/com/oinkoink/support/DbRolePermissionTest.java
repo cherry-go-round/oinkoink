@@ -83,6 +83,14 @@ class DbRolePermissionTest {
     }
 
     @Test
+    void onlyAiWorkerReplacesUnknownUnitRegionsFromComplexes() {
+        String function = "housing.link_unit_regions_from_complexes(bigint, integer)";
+        assertThat(hasFunctionPrivilege("ai_worker", function)).isTrue();
+        assertThat(hasFunctionPrivilege("backend", function)).isFalse();
+        assertThat(hasFunctionPrivilege("ai_api", function)).isFalse();
+    }
+
+    @Test
     void appRolesCannotReachMigrationHistory() {
         ROLES.forEach(role -> assertThat(jdbcClient.sql("select has_schema_privilege(:role, 'public', 'USAGE')")
             .param("role", role).query(Boolean.class).single())
