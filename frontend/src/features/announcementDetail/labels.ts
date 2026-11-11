@@ -4,6 +4,7 @@ import type { AgencyCode } from '@/features/announcements/types';
 import { getDayDiff, type DateKey } from '@/utils/date';
 
 import { BOOLEAN_FIELD_COPY, FIELD_LABELS } from './conditionFields';
+import type { DirectCheckProgress, DirectCheckState } from './directChecks';
 import type {
   AnalysisResponse,
   AnalysisTrack,
@@ -395,6 +396,29 @@ export function getConditionBadge(
   return CONDITION_BADGES[condition.result];
 }
 
+/** 「결격 사유에 해당하는지 확인해요」 목록을 펼치면 맨 위에 한 번 보이는 안내(-485). 줄마다 쓰지 않는다 */
+export const DIRECT_CHECK_GUIDE_TEXT =
+  '아래 항목에 하나라도 해당하면 이 공고에 신청할 수 없어요. 공고문을 확인하고 해당하지 않는 항목에 체크해 주세요.';
+
+const DIRECT_CHECK_BADGES: Record<
+  DirectCheckState,
+  { label: string; tone: 'info' | 'error' | 'success' | 'neutral' }
+> = {
+  BEFORE: { label: '확인 전', tone: 'neutral' },
+  IN_PROGRESS: { label: '확인 중', tone: 'info' },
+  DONE: { label: '확인 완료', tone: 'success' },
+};
+
+/** 직접 확인 목록 머리의 상태 배지(-485). 다 확인하기 전에는 개수를 붙인다. 예: '확인 중 1/3' */
+export function getDirectCheckBadge(
+  progress: DirectCheckProgress,
+): (typeof DIRECT_CHECK_BADGES)[DirectCheckState] {
+  const badge = DIRECT_CHECK_BADGES[progress.state];
+  return progress.state === 'DONE'
+    ? badge
+    : { ...badge, label: `${badge.label} ${progress.checkedCount}/${progress.totalCount}` };
+}
+
 export type StepState = 'done' | 'need' | 'fail' | 'off';
 
 export interface EligibilityStepCopy {
@@ -673,17 +697,13 @@ export function getPlainStepCopy(
             : '우선공급 대상을 먼저 뽑아요',
         description: '남은 인원은 일반공급으로 뽑아요.',
       };
-    case 'LOTTERY': {
-      const hasEarlierSelection = method.stepCodes.some(
-        (step) => step === 'RANK' || step === 'POINTS',
-      );
+    case 'LOTTERY':
+      // 앞 단계(순위·가점)와 상관없이 고정한다. 「가점까지 같으면」은 무엇이 같은지 모호하고
+      // 가점 단계가 없는 공고에서는 틀린 말이라 바꿨다(-485, 11/11 지영).
       return {
-        result: hasEarlierSelection
-          ? '가점까지 같으면 추첨해요'
-          : '자격을 갖춘 신청자 중에서 추첨해요',
-        description: getWaitlistText(method),
+        result: '자격을 갖춘 신청자 중에서 추첨해요',
+        description: '예비 순번을 받을 수 있어요',
       };
-    }
     case 'APPLY_ORDER':
       return { result: '신청한 순서대로 뽑아요', description: getWaitlistText(method) };
     case 'UNTIL_QUOTA':

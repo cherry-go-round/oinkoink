@@ -22,6 +22,7 @@ import type {
   ConditionsResponse,
   DepositConversionOption,
   DepositConversionResponse,
+  DirectCheckResponse,
   FileAccessResponse,
   HousingUnitDetail,
   MyTrackRequest,
@@ -285,6 +286,29 @@ export async function getConditions(
     );
   }
   return findMockConditions(assessmentId, scenario);
+}
+
+function getDirectCheckPath(assessmentId: string, conditionId: string): string {
+  return `/me/assessments/${encodeURIComponent(assessmentId)}/direct-checks/${encodeURIComponent(conditionId)}`;
+}
+
+/**
+ * 직접 확인 줄 「해당 없음」 체크(A31 `PUT /me/assessments/{assessmentId}/direct-checks/{conditionId}`, -665).
+ * 이미 체크했어도 같은 응답이다. 판정 결과는 바뀌지 않는다.
+ */
+export async function checkDirectCondition(
+  assessmentId: string,
+  conditionId: string,
+): Promise<DirectCheckResponse> {
+  return requestApi<DirectCheckResponse>('PUT', getDirectCheckPath(assessmentId, conditionId));
+}
+
+/** 직접 확인 줄 체크 풀기(A32 `DELETE`, 경로는 A31과 같다). 체크하지 않았어도 같은 응답이다. */
+export async function uncheckDirectCondition(
+  assessmentId: string,
+  conditionId: string,
+): Promise<DirectCheckResponse> {
+  return requestApi<DirectCheckResponse>('DELETE', getDirectCheckPath(assessmentId, conditionId));
 }
 
 /** 보는 경로의 예상 순위·가점(A4 `GET /me/assessments/{assessmentId}/ranking`). */

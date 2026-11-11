@@ -11,6 +11,7 @@ import type {
   DepositConversionDirection,
   DepositConversionResponse,
   DepositConversionState,
+  DirectCheckResponse,
   EligibilityCondition,
   FileAccessResponse,
   LinkAction,
@@ -350,6 +351,7 @@ function createCondition(
     linkAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
     checkGuide: null,
     evidenceCount: 1,
+    checked: null,
     ...condition,
   };
 }
@@ -490,6 +492,8 @@ const PRIORITY_YOUTH_CONDITIONS: ConditionsResponse = {
       sourceLabel: '부정한 방법으로 공공임대주택에 입주한 사실이 없는 사람',
       result: 'NEEDS_REVIEW',
       reasonCode: 'DIRECT_CHECK',
+      // 근거가 없는 직접 확인 줄. 이름을 누르면 근거 시트 대신 공고 원문을 연다(-485)
+      evidenceCount: 0,
     }),
   ],
   postApplyConditions: [
@@ -2149,7 +2153,35 @@ export function findMockConditions(
   assessmentId: string,
   scenario: MockAnalysisScenarioKey,
 ): ConditionsResponse {
-  return applyMockAnswersToConditions(findBaseMockConditions(assessmentId, scenario));
+  return applyMockDirectChecks(
+    applyMockAnswersToConditions(findBaseMockConditions(assessmentId, scenario)),
+  );
+}
+
+// mock 모드에서 A31로 「해당 없음」 체크한 직접 확인 규칙 id. 서버처럼 경로와 상관없이 규칙으로 저장하고,
+// 앱을 다시 켜면 비워진다.
+const mockCheckedRuleIds = new Set<string>();
+
+/** A31(`checked` true)·A32(false) mock. 같은 요청을 다시 보내도 결과가 같다 */
+export function saveMockDirectCheck(conditionId: string, checked: boolean): DirectCheckResponse {
+  if (checked) {
+    mockCheckedRuleIds.add(conditionId);
+  } else {
+    mockCheckedRuleIds.delete(conditionId);
+  }
+  return { conditionId, checked };
+}
+
+// 직접 확인 줄(사유 DIRECT_CHECK)에만 체크 여부를 채운다. 그 밖의 줄은 서버처럼 null이다.
+function applyMockDirectChecks(response: ConditionsResponse): ConditionsResponse {
+  return {
+    ...response,
+    conditions: response.conditions.map((condition) =>
+      condition.reasonCode === 'DIRECT_CHECK'
+        ? { ...condition, checked: mockCheckedRuleIds.has(condition.conditionId) }
+        : condition,
+    ),
+  };
 }
 
 export function findMockRanking(

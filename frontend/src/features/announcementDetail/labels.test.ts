@@ -19,6 +19,7 @@ import {
   getEligibilityStepCopy,
   getMissingFieldsPhrase,
   getNoticeFileSections,
+  getPlainStepCopy,
   getRankConditionName,
   getRankStepCopy,
   getRentAmountText,
@@ -46,6 +47,7 @@ import type {
   RankingResponse,
   RentConditionRow,
   ScheduleEvent,
+  SelectionMethodTrack,
 } from './types';
 
 /** 임대조건 행. 단지형 보증금·월세 행을 기본으로 필요한 칸만 바꾼다. */
@@ -866,6 +868,23 @@ describe('공고 정보 첨부 줄 문구', () => {
     expect(sections.forms[0].title).toBe('1. 양식');
     expect(sections.documents[0].title).toBe('기타 자료');
   });
+});
+
+describe('추첨 단계 문구(-485)', () => {
+  it.each([[['RANK', 'POINTS', 'LOTTERY']], [['RANK', 'LOTTERY']], [['LOTTERY']]])(
+    '선정 단계 %j와 상관없이 같은 문구다',
+    (stepCodes) => {
+      const method = {
+        stepCodes,
+        waitlistValidity: { value: 6, unit: 'MONTHS' },
+      } as unknown as SelectionMethodTrack;
+
+      expect(getPlainStepCopy('LOTTERY', method)).toEqual({
+        result: '자격을 갖춘 신청자 중에서 추첨해요',
+        description: '예비 순번을 받을 수 있어요',
+      });
+    },
+  );
 });
 
 describe('유형 한 줄 요약', () => {
