@@ -21,7 +21,7 @@ test.each([[[]], [['11110', '41111']]])(
       query: { region: codes },
     });
     expect(request).toHaveBeenNthCalledWith(2, 'GET', '/me/home/schedules', {
-      query: { from: '2026-11-01', to: '2026-11-28', region: codes },
+      query: { from: '2026-11-01', to: '2026-11-28', region: codes, includeOverlapping: true },
     });
   },
 );

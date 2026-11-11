@@ -34,6 +34,9 @@ export const colors = {
   scheduleInterest: '#EEF0F3', // 회색 막대·범례·주 구분선
   scheduleInterestText: '#6B7684',
   scheduleInterestMark: '#C5CAD1', // 날짜 목록의 회색 표시·다른 달 날짜
+  // 홈 공고 일정 점·범례(11/11 확정 C5안). 핑크는 내 신청, 하늘은 관심 지역 공고.
+  scheduleMineDot: '#ED90A7',
+  scheduleInterestDot: '#8BBCDF',
   // 카카오 로그인 버튼(카카오 디자인 가이드: 컨테이너 #FEE500, 레이블 #000000 85%). 이 버튼에만 쓴다.
   kakaoContainer: '#FEE500',
   kakaoLabel: 'rgba(0, 0, 0, 0.85)',

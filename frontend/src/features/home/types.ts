@@ -1,5 +1,6 @@
 // 홈 화면이 쓰는 데이터 타입. 이름·코드는 명세 A20·A21·B1(`docs/api/notice-analysis-api.md`)과 용어사전을 따른다.
-// 아래쪽 `…Response` 타입이 API 응답 모양이고, api.ts가 화면용 타입(ScheduleEvent·MyApplication)으로 바꾼다.
+// 아래쪽 `…Response` 타입이 API 응답 모양이고, api.ts가 화면용 타입으로 바꾼다.
+// 공고 일정은 일정 탭과 같은 기간 단위 `ScheduleItem`(schedule/types)을 쓴다(-669).
 
 import type {
   MultipleApplicationNotice,
@@ -23,15 +24,6 @@ export interface AnnouncementSummary {
   upcomingCount: number; // 접수 예정(UPCOMING) → 화면 「접수 전」
   openCount: number; // 접수 중(OPEN)
   closedCount: number; // 마감(CLOSED). 마감 후 30일 안의 공고만 센다 → 화면 「접수 마감」
-}
-
-/** 공고 일정 달력의 일정 하나. */
-export interface ScheduleEvent {
-  id: string;
-  date: DateKey;
-  label: string; // '접수 마감'
-  announcementId: string;
-  announcementTitle: string;
 }
 
 /** 내 공고 카드 하나(B1). 종료하지 않은 신청 기록만 최근 등록순으로 온다. */

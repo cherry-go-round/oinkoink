@@ -64,7 +64,8 @@ export const sizes = {
   calendarRowHeight: 28,
   calendarDayHeight: 44,
   calendarDayCircle: 30,
-  scheduleDot: 4,
+  scheduleDot: 5, // 홈 달력 날짜 아래 점(최대 3개)
+  scheduleLegendDot: 6, // 홈 범례·고른 날 줄의 점
   // 일정 탭 월 달력(Figma 07 `1699:3128`)
   monthDayMinHeight: 82, // 주 줄 최소 높이
   monthDayCircle: 22,

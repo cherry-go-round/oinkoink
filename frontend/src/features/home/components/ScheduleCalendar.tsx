@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { ScheduleItem } from '@/features/schedule/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -19,31 +19,57 @@ import {
 
 import {
   createCalendarSelection,
-  findFirstEventDate,
+  filterDayItems,
+  findFirstScheduleDate,
   getSelectedSchedule,
   type CalendarSelection,
 } from '../calendarSelection';
-import type { ScheduleEvent } from '../types';
+import {
+  getScheduleDetailText,
+  getScheduleItemRoute,
+  getScheduleKindLabel,
+  HOME_DAY_ROW_LIMIT,
+  sortDayItems,
+} from '../scheduleRows';
 
 interface ScheduleCalendarProps {
   today: DateKey;
-  events: ScheduleEvent[];
+  items: ScheduleItem[];
+  /**
+   * 공고 id → 진행 중 신청 기록 id(B1). A21에는 신청 기록 id가 없어, 내 신청 줄을 신청 상세로 보낼 때 쓴다.
+   * 찾지 못하면 공고 상세로 보낸다(-669 계획서 열린 질문 1).
+   */
+  applicationIdByNoticeId: ReadonlyMap<string, string>;
   /** 다른 주로 넘겼을 때. 받은 기간 밖이면 화면이 그 주 일정을 다시 부른다(A21) */
   onWeekChange?: (weekStart: DateKey) => void;
 }
 
+/** 일정 색. 내 신청은 핑크, 관심 지역 공고는 하늘(11/11 확정 C5안). */
+function getDotColor(item: ScheduleItem): string {
+  return item.kind === 'mine' ? colors.scheduleMineDot : colors.scheduleInterestDot;
+}
+
 /**
- * 이번 주부터 보이는 주간 달력. 일정 있는 날은 점, 오늘은 남색 원, 고른 날짜는 남색 외곽선.
- * 날짜를 누르면 그날 일정이 아래에 보이고, 주를 넘겨도 다른 날짜를 누를 때까지 유지한다(-478).
+ * 이번 주부터 보이는 주간 달력. 일정이 걸친 날은 숫자 아래 색 점(내 신청 먼저, 최대 3개),
+ * 오늘은 남색 원, 고른 날짜는 연파랑 원. 날짜를 누르면 그날 일정이 아래에 보이고,
+ * 주를 넘겨도 다른 날짜를 누를 때까지 유지한다(-478). 줄 모양은 Figma M6-b(-669).
  */
-export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalendarProps) {
+export function ScheduleCalendar({
+  today,
+  items,
+  applicationIdByNoticeId,
+  onWeekChange,
+}: ScheduleCalendarProps) {
   const [weekStart, setWeekStart] = useState(() => getWeekStart(today));
   // null이면 아직 고르지 않아 보이는 주의 첫 일정 날짜를 보여 준다(일정이 늦게 와도 맞게).
   const [selection, setSelection] = useState<CalendarSelection | null>(null);
   const firstDateFrom = weekStart === getWeekStart(today) ? today : weekStart;
-  const autoDate = findFirstEventDate(events, weekStart, firstDateFrom);
-  const selected = getSelectedSchedule(selection, events, autoDate);
+  const autoDate = findFirstScheduleDate(items, weekStart, firstDateFrom);
+  const selected = getSelectedSchedule(selection, items, autoDate);
   const selectedDate = selected?.date ?? null;
+  const selectedItems = selected === null ? [] : sortDayItems(selected.items);
+  const shownItems = selectedItems.slice(0, HOME_DAY_ROW_LIMIT);
+  const hiddenCount = selectedItems.length - shownItems.length;
 
   const weekDates = listWeekDates(weekStart);
 
@@ -55,6 +81,11 @@ export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalend
       setSelection(selected);
     }
     onWeekChange?.(nextWeekStart);
+  }
+
+  function handleMorePress(date: DateKey) {
+    // 그날 카드 열기는 일정 탭(-670)이 `date`로 한다.
+    router.push({ pathname: '/schedule', params: { date } });
   }
 
   return (
@@ -89,23 +120,22 @@ export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalend
 
       <View style={styles.dayRow}>
         {weekDates.map((date) => {
-          const hasEvent = events.some((event) => event.date === date);
+          const dayItems = sortDayItems(filterDayItems(items, date));
           const isToday = date === today;
           const isSelected = date === selectedDate;
           return (
             <Pressable
               key={date}
               accessibilityRole="button"
-              accessibilityLabel={formatMonthDayWeekday(date)}
+              accessibilityLabel={
+                dayItems.length > 0
+                  ? `${formatMonthDayWeekday(date)} 일정 ${dayItems.length}개`
+                  : formatMonthDayWeekday(date)
+              }
               accessibilityState={{ selected: isSelected }}
-              onPress={() => setSelection(createCalendarSelection(date, events))}
+              onPress={() => setSelection(createCalendarSelection(date, items))}
               style={styles.day}
             >
-              {hasEvent ? (
-                <Image source={require('@/assets/icons/schedule-dot.svg')} style={styles.dot} />
-              ) : (
-                <View style={styles.dot} />
-              )}
               <View
                 style={[
                   styles.dayCircle,
@@ -123,30 +153,58 @@ export function ScheduleCalendar({ today, events, onWeekChange }: ScheduleCalend
                   {getDayOfMonth(date)}
                 </Text>
               </View>
+              <View style={styles.dots}>
+                {dayItems.slice(0, HOME_DAY_ROW_LIMIT).map((item) => (
+                  <View
+                    key={item.id}
+                    style={[styles.dot, { backgroundColor: getDotColor(item) }]}
+                  />
+                ))}
+              </View>
             </Pressable>
           );
         })}
       </View>
 
-      {selected !== null && selected.events.length > 0 && (
+      {selected !== null && selectedItems.length > 0 && (
         <View style={styles.selectedDate}>
-          <Text style={styles.selectedDateLabel}>{formatMonthDayWeekday(selected.date)}</Text>
-          {selected.events.map((event) => (
+          <View style={styles.selectedHeader}>
+            <Text style={styles.selectedDateLabel}>{formatMonthDayWeekday(selected.date)}</Text>
+            <Text style={styles.selectedCount}>{`일정 ${selectedItems.length}개`}</Text>
+          </View>
+          {shownItems.map((item) => {
+            const detail = getScheduleDetailText(item, selected.date);
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="link"
+                onPress={() => router.push(getScheduleItemRoute(item, applicationIdByNoticeId))}
+                style={styles.row}
+              >
+                <View style={styles.rowTexts}>
+                  <View style={styles.kindRow}>
+                    <View style={[styles.rowDot, { backgroundColor: getDotColor(item) }]} />
+                    <Text style={styles.kindLabel}>{getScheduleKindLabel(item)}</Text>
+                  </View>
+                  <Text numberOfLines={1} style={styles.noticeTitle}>
+                    {item.noticeTitle}
+                  </Text>
+                  {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+                </View>
+                <Text style={styles.chevron}>›</Text>
+              </Pressable>
+            );
+          })}
+          {hiddenCount > 0 && (
             <Pressable
-              key={event.id}
               accessibilityRole="link"
-              onPress={() =>
-                router.push({
-                  pathname: '/announcements/[id]',
-                  params: { id: event.announcementId },
-                })
-              }
+              hitSlop={spacing[8]}
+              onPress={() => handleMorePress(selected.date)}
+              style={styles.more}
             >
-              <Text
-                style={styles.selectedEvent}
-              >{`${event.label} · ${event.announcementTitle}  ›`}</Text>
+              <Text style={styles.moreLabel}>{`외 ${hiddenCount}건 일정 탭에서 보기 ›`}</Text>
             </Pressable>
-          ))}
+          )}
         </View>
       )}
     </View>
@@ -195,9 +253,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: fineSpacing[3],
   },
+  dots: {
+    flexDirection: 'row',
+    gap: fineSpacing[3],
+    height: sizes.scheduleDot,
+  },
   dot: {
     width: sizes.scheduleDot,
     height: sizes.scheduleDot,
+    borderRadius: radius.full,
   },
   dayCircle: {
     alignItems: 'center',
@@ -227,20 +291,71 @@ const styles = StyleSheet.create({
     ...textStyles.body14Bold,
     color: colors.textAccent,
   },
+  // 고른 날 목록(Figma 「최종 후보」 C5안 홈). 구분선 아래 날짜 머리와 줄.
   selectedDate: {
-    gap: fineSpacing[3],
     minHeight: sizes.selectedDateMinHeight,
-    paddingVertical: spacing[8],
-    paddingHorizontal: fineSpacing[10],
-    borderRadius: radius[10],
-    backgroundColor: colors.surface,
+    marginTop: fineSpacing[6],
+    paddingTop: spacing[12],
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  selectedHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: fineSpacing[6],
+    paddingBottom: spacing[4],
   },
   selectedDateLabel: {
-    ...textStyles.caption11Bold,
-    color: colors.textAccent,
-  },
-  selectedEvent: {
-    ...textStyles.caption12Medium,
+    ...textStyles.body14Bold,
     color: colors.textPrimary,
+  },
+  selectedCount: {
+    ...textStyles.body13Regular,
+    color: colors.textSecondary,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: fineSpacing[10],
+    paddingVertical: spacing[8],
+  },
+  rowTexts: {
+    flex: 1,
+    gap: fineSpacing[2],
+  },
+  kindRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: fineSpacing[5],
+  },
+  rowDot: {
+    width: sizes.scheduleLegendDot,
+    height: sizes.scheduleLegendDot,
+    borderRadius: radius.full,
+  },
+  // 종류 글자는 두 일정 모두 같은 회색. 누구 일정인지는 점 색으로만 나눈다.
+  kindLabel: {
+    ...textStyles.caption11Bold,
+    color: colors.textSecondary,
+  },
+  noticeTitle: {
+    ...textStyles.body15Bold,
+    color: colors.textPrimary,
+  },
+  detail: {
+    ...textStyles.body13Regular,
+    color: colors.textSecondary,
+  },
+  chevron: {
+    ...textStyles.body18Medium,
+    color: colors.iconInactive,
+  },
+  more: {
+    alignSelf: 'flex-start',
+    paddingVertical: spacing[8],
+  },
+  moreLabel: {
+    ...textStyles.body13Bold,
+    color: colors.textAccent,
   },
 });
