@@ -53,6 +53,7 @@ function RootNavigator() {
   const [isFontLoaded, fontError] = useFonts({
     [fontFamilies.regular]: require('@/assets/fonts/Pretendard-Regular.otf'),
     [fontFamilies.medium]: require('@/assets/fonts/Pretendard-Medium.otf'),
+    [fontFamilies.semiBold]: require('@/assets/fonts/Pretendard-SemiBold.otf'),
     [fontFamilies.bold]: require('@/assets/fonts/Pretendard-Bold.otf'),
   });
   const isFontReady = isFontLoaded || fontError !== null;

@@ -4,6 +4,7 @@ import {
   filterDayScheduleItems,
   getScheduleDateText,
   getScheduleTitle,
+  layoutWeekSegments,
   listMonthWeekStarts,
   listWeekSegments,
   toScheduleItems,
@@ -283,6 +284,58 @@ describe('listWeekSegments', () => {
   });
 });
 
+describe('layoutWeekSegments', () => {
+  // 11.15~21 주. 19일(목, 칸 4)에 일정이 몰린다.
+  const WEEK = '2026-11-15';
+
+  function createSingles(date: string, count: number, isMyApplication = false) {
+    return Array.from({ length: count }, (_, index) =>
+      createEvent({
+        eventId: `${date}:${index}:DAY`,
+        noticeId: `${date}-${index}`,
+        date,
+        isMyApplication,
+      }),
+    );
+  }
+
+  it('하루 3개까지는 모두 막대로 그리고 「+n」이 없다', () => {
+    const items = toScheduleItems(createSingles('2026-11-19', 3), MONTH);
+    const { segments, hiddenCounts } = layoutWeekSegments(items, WEEK);
+    expect(segments).toHaveLength(3);
+    expect(hiddenCounts.size).toBe(0);
+  });
+
+  it('하루 4개면 막대 2개 + 「+2」, 5개면 「+3」', () => {
+    const four = layoutWeekSegments(toScheduleItems(createSingles('2026-11-19', 4), MONTH), WEEK);
+    expect(four.segments.map((segment) => segment.lane)).toEqual([0, 1]);
+    expect([...four.hiddenCounts]).toEqual([[4, 2]]);
+
+    const five = layoutWeekSegments(toScheduleItems(createSingles('2026-11-19', 5), MONTH), WEEK);
+    expect([...five.hiddenCounts]).toEqual([[4, 3]]);
+  });
+
+  it('3번째 줄 기간 막대가 넘치는 날을 걸치면 그리지 않고, 걸친 날마다 「+n」으로 센다', () => {
+    const items = toScheduleItems(
+      [
+        ...createSingles('2026-11-19', 2, true),
+        createEvent({ eventId: 'x:DAY', noticeId: 'x', date: '2026-11-19' }),
+        ...createPeriod('long', 'APPLY', '2026-11-17', '2026-11-20', false),
+      ],
+      MONTH,
+    );
+    const { segments, hiddenCounts } = layoutWeekSegments(items, WEEK);
+    // 내 신청 두 개(0·1번째 줄)만 그리고, 3번째 줄 관심 지역 둘은 19일이 넘쳐 뺀다.
+    expect(segments.map((segment) => segment.item.kind)).toEqual(['mine', 'mine']);
+    expect([...hiddenCounts]).toEqual([
+      [2, 1],
+      [3, 1],
+      [4, 2],
+      [5, 1],
+    ]);
+  });
+});
+
 describe('filterDayScheduleItems', () => {
   it('그날 걸친 기간과 하루짜리 일정을 고른다', () => {
     const items = toScheduleItems(
@@ -310,7 +363,7 @@ describe('getScheduleTitle·getScheduleDateText', () => {
       ],
       MONTH,
     );
-    expect(getScheduleTitle(mine)).toBe('제주 청년 매입임대 · 서류 제출');
+    expect(getScheduleTitle(mine)).toBe('제주 청년 매입임대 서류 제출');
     expect(getScheduleTitle(interest)).toBe('LH 청년 전세임대 접수');
   });
 

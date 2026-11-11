@@ -5,6 +5,8 @@ import type { TextStyle } from 'react-native';
 export const fontFamilies = {
   regular: 'Pretendard-Regular',
   medium: 'Pretendard-Medium',
+  // Figma에서 SemiBold인 글자(일정 막대·그날 일정 줄 등). v1.3.9 공식 배포본 `public/static/`(-670)
+  semiBold: 'Pretendard-SemiBold',
   bold: 'Pretendard-Bold',
 } as const;
 
@@ -19,6 +21,19 @@ export const textStyles = {
   title28Bold: createTextStyle(fontFamilies.bold, 28, 38),
   title22Bold: createTextStyle(fontFamilies.bold, 22, 32),
   title18Bold: createTextStyle(fontFamilies.bold, 18, 26),
+  // 일정 탭 그날 카드 날짜(Figma 그날 카드 `날짜 제목`, -670)
+  title30Bold: createTextStyle(fontFamilies.bold, 30, 38),
+  // 일정 탭 달 이름(Figma C5안 일정 탭, -670)
+  title17Bold: createTextStyle(fontFamilies.bold, 17, 24),
+  body16Medium: createTextStyle(fontFamilies.medium, 16, 22),
+  // Figma SemiBold 글자(-670). 일정 막대·「+n」, 그날 일정 줄(홈·그날 카드), 그날 카드 「‹ 오늘」
+  title17SemiBold: createTextStyle(fontFamilies.semiBold, 17, 24),
+  symbol18SemiBold: createTextStyle(fontFamilies.semiBold, 18, 22),
+  body16SemiBold: createTextStyle(fontFamilies.semiBold, 16, 22),
+  body15SemiBold: createTextStyle(fontFamilies.semiBold, 15, 22),
+  caption12SemiBold: createTextStyle(fontFamilies.semiBold, 12, 16),
+  caption11SemiBold: createTextStyle(fontFamilies.semiBold, 11, 15),
+  caption10SemiBold: createTextStyle(fontFamilies.semiBold, 10, 14),
   body18Medium: createTextStyle(fontFamilies.medium, 18, 28),
   body16Regular: createTextStyle(fontFamilies.regular, 16, 24),
   body16Bold: createTextStyle(fontFamilies.bold, 16, 24),

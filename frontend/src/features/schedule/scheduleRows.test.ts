@@ -46,11 +46,15 @@ function createSingleDay(event: string, time: string | null): ScheduleItem {
 
 describe('고른 날 아래 줄', () => {
   const period = createItem({});
+  // 아래 일정과 겹치지 않는 오늘
+  const today = '2026-11-01';
 
   test('기간 첫날·중간 날·마지막 날', () => {
-    expect(getScheduleDetailText(period, '2026-11-12')).toBe('10:00 시작 · 11.16 (월) 18:00 마감');
-    expect(getScheduleDetailText(period, '2026-11-14')).toBe('11.16 (월) 18:00 마감');
-    expect(getScheduleDetailText(period, '2026-11-16')).toBe('18:00 마감');
+    expect(getScheduleDetailText(period, '2026-11-12', today)).toBe(
+      '10:00 시작 · 11.16 (월) 18:00 마감',
+    );
+    expect(getScheduleDetailText(period, '2026-11-14', today)).toBe('11.16 (월) 18:00 마감');
+    expect(getScheduleDetailText(period, '2026-11-16', today)).toBe('18:00 마감');
   });
 
   test('시각이 없으면 시각만 뺀다', () => {
@@ -58,8 +62,8 @@ describe('고른 날 아래 줄', () => {
       periodStart: { date: '2026-11-12', time: null },
       periodEnd: { date: '2026-11-16', time: null },
     });
-    expect(getScheduleDetailText(noTime, '2026-11-12')).toBe('시작 · 11.16 (월) 마감');
-    expect(getScheduleDetailText(noTime, '2026-11-16')).toBe('마감');
+    expect(getScheduleDetailText(noTime, '2026-11-12', today)).toBe('시작 · 11.16 (월) 마감');
+    expect(getScheduleDetailText(noTime, '2026-11-16', today)).toBe('마감');
   });
 
   test('하루 안에 시작·마감하는 기간', () => {
@@ -67,27 +71,73 @@ describe('고른 날 아래 줄', () => {
       end: '2026-11-12',
       periodEnd: { date: '2026-11-12', time: '18:00' },
     });
-    expect(getScheduleDetailText(sameDay, '2026-11-12')).toBe('10:00 시작 · 18:00 마감');
+    expect(getScheduleDetailText(sameDay, '2026-11-12', today)).toBe('10:00 시작 · 18:00 마감');
   });
 
   test('끝을 받지 못한 기간은 끝을 쓰지 않는다', () => {
     const open = createItem({ periodEnd: null, hasEnd: false });
-    expect(getScheduleDetailText(open, '2026-11-12')).toBe('10:00 시작');
-    expect(getScheduleDetailText(open, '2026-11-14')).toBe('');
+    expect(getScheduleDetailText(open, '2026-11-12', today)).toBe('10:00 시작');
+    expect(getScheduleDetailText(open, '2026-11-14', today)).toBe('');
   });
 
   test('하루짜리는 시각 + 동작', () => {
-    expect(getScheduleDetailText(createSingleDay('WINNER_ANNOUNCE', '14:00'), '2026-11-19')).toBe(
-      '14:00 발표',
-    );
-    expect(getScheduleDetailText(createSingleDay('CONTRACT', '10:00'), '2026-11-19')).toBe(
+    expect(
+      getScheduleDetailText(createSingleDay('WINNER_ANNOUNCE', '14:00'), '2026-11-19', today),
+    ).toBe('14:00 발표');
+    expect(getScheduleDetailText(createSingleDay('CONTRACT', '10:00'), '2026-11-19', today)).toBe(
       '10:00 계약',
     );
-    expect(getScheduleDetailText(createSingleDay('MOVE_IN', null), '2026-11-19')).toBe('입주');
+    expect(getScheduleDetailText(createSingleDay('MOVE_IN', null), '2026-11-19', today)).toBe(
+      '입주',
+    );
     expect(
-      getScheduleDetailText(createSingleDay('APPLICATION_DELETE_DEADLINE', '18:00'), '2026-11-19'),
+      getScheduleDetailText(
+        createSingleDay('APPLICATION_DELETE_DEADLINE', '18:00'),
+        '2026-11-19',
+        today,
+      ),
     ).toBe('18:00 마감');
-    expect(getScheduleDetailText(createSingleDay('OTHER', '15:00'), '2026-11-19')).toBe('15:00');
+    expect(getScheduleDetailText(createSingleDay('OTHER', '15:00'), '2026-11-19', today)).toBe(
+      '15:00',
+    );
+  });
+
+  test('하루짜리 일정이 오늘이면 앞에 「오늘」', () => {
+    const singleDay = '2026-11-19';
+    expect(
+      getScheduleDetailText(createSingleDay('WINNER_ANNOUNCE', '10:00'), singleDay, singleDay),
+    ).toBe('오늘 10:00 발표');
+    expect(
+      getScheduleDetailText(
+        createSingleDay('APPLICATION_DELETE_DEADLINE', '18:00'),
+        singleDay,
+        singleDay,
+      ),
+    ).toBe('오늘 18:00 마감');
+    expect(getScheduleDetailText(createSingleDay('MOVE_IN', null), singleDay, singleDay)).toBe(
+      '오늘 입주',
+    );
+    // 기타는 동작이 없어 시각만 둔다.
+    expect(getScheduleDetailText(createSingleDay('OTHER', '15:00'), singleDay, singleDay)).toBe(
+      '15:00',
+    );
+  });
+
+  test('기간 마감이 오늘이면 「오늘 … 마감」, 날짜는 쓰지 않는다', () => {
+    const endDay = '2026-11-16';
+    expect(getScheduleDetailText(period, endDay, endDay)).toBe('오늘 18:00 마감');
+    // 지난 날을 볼 때도 마감 날이 오늘이면 날짜 대신 「오늘」
+    expect(getScheduleDetailText(period, '2026-11-12', endDay)).toBe(
+      '10:00 시작 · 오늘 18:00 마감',
+    );
+    expect(getScheduleDetailText(period, '2026-11-14', endDay)).toBe('오늘 18:00 마감');
+    const sameDay = createItem({
+      end: '2026-11-12',
+      periodEnd: { date: '2026-11-12', time: '18:00' },
+    });
+    expect(getScheduleDetailText(sameDay, '2026-11-12', '2026-11-12')).toBe(
+      '10:00 시작 · 오늘 18:00 마감',
+    );
   });
 });
 

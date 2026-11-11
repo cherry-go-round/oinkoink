@@ -1,15 +1,16 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
+import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+// 「내 신청」 먼저(11/11 확정 C5안 -670). 칸은 막대 바탕색이다.
 const LEGEND_ITEMS = [
-  { label: '내 신청 일정', color: colors.scheduleMine },
-  { label: '관심 지역 공고 접수', color: colors.scheduleInterest },
+  { label: '내 신청', color: colors.scheduleMine },
+  { label: '관심 지역 공고', color: colors.scheduleInterest },
 ];
 
-/** 달력 아래 범례(Figma 07 `1699:3128` 범례). */
+/** 달력 아래 왼쪽 범례(Figma 「최종 후보」 C5안 일정 탭 `범례`). */
 export function ScheduleLegend() {
   return (
     <View style={styles.container}>
@@ -26,25 +27,22 @@ export function ScheduleLegend() {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    gap: fineSpacing[14],
-    paddingTop: fineSpacing[10],
-    paddingBottom: spacing[12],
-    paddingHorizontal: spacing[20],
-    borderTopWidth: 1,
-    borderColor: colors.scheduleInterest,
+    gap: spacing[12],
+    paddingTop: spacing[4],
+    paddingHorizontal: spacing[16],
   },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: fineSpacing[5],
+    gap: spacing[4],
   },
   swatch: {
     width: sizes.legendSwatchWidth,
     height: sizes.legendSwatchHeight,
-    borderRadius: radius[2],
+    borderRadius: radius[3],
   },
   label: {
-    ...textStyles.caption12Medium,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
 });

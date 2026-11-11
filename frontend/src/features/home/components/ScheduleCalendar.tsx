@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { getScheduleDotColor, ScheduleDayRow } from '@/features/schedule/components/ScheduleDayRow';
+import { HOME_DAY_ROW_LIMIT, sortDayItems } from '@/features/schedule/scheduleRows';
 import type { ScheduleItem } from '@/features/schedule/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -24,13 +26,6 @@ import {
   getSelectedSchedule,
   type CalendarSelection,
 } from '../calendarSelection';
-import {
-  getScheduleDetailText,
-  getScheduleItemRoute,
-  getScheduleKindLabel,
-  HOME_DAY_ROW_LIMIT,
-  sortDayItems,
-} from '../scheduleRows';
 import { ScheduleLegend } from './ScheduleLegend';
 
 interface ScheduleCalendarProps {
@@ -43,11 +38,6 @@ interface ScheduleCalendarProps {
   applicationIdByNoticeId: ReadonlyMap<string, string>;
   /** 다른 주로 넘겼을 때. 받은 기간 밖이면 화면이 그 주 일정을 다시 부른다(A21) */
   onWeekChange?: (weekStart: DateKey) => void;
-}
-
-/** 일정 색. 내 신청은 핑크, 관심 지역 공고는 하늘(11/11 확정 C5안). */
-function getDotColor(item: ScheduleItem): string {
-  return item.kind === 'mine' ? colors.scheduleMineDot : colors.scheduleInterestDot;
 }
 
 /**
@@ -85,8 +75,8 @@ export function ScheduleCalendar({
   }
 
   function handleMorePress(date: DateKey) {
-    // 그날 카드 열기는 일정 탭(-670)이 `date`로 한다.
-    router.push({ pathname: '/schedule', params: { date } });
+    // 일정 탭(-670)이 `date`로 그날 카드를 연다. `openedAt`은 같은 날짜를 다시 눌러도 다시 열리게 한다.
+    router.push({ pathname: '/schedule', params: { date, openedAt: String(Date.now()) } });
   }
 
   return (
@@ -158,7 +148,7 @@ export function ScheduleCalendar({
                 {dayItems.slice(0, HOME_DAY_ROW_LIMIT).map((item) => (
                   <View
                     key={item.id}
-                    style={[styles.dot, { backgroundColor: getDotColor(item) }]}
+                    style={[styles.dot, { backgroundColor: getScheduleDotColor(item.kind) }]}
                   />
                 ))}
               </View>
@@ -178,29 +168,15 @@ export function ScheduleCalendar({
             <Text style={styles.selectedDateLabel}>{formatMonthDayWeekday(selected.date)}</Text>
             <Text style={styles.selectedCount}>{`일정 ${selectedItems.length}개`}</Text>
           </View>
-          {shownItems.map((item) => {
-            const detail = getScheduleDetailText(item, selected.date);
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="link"
-                onPress={() => router.push(getScheduleItemRoute(item, applicationIdByNoticeId))}
-                style={styles.row}
-              >
-                <View style={styles.rowTexts}>
-                  <View style={styles.kindRow}>
-                    <View style={[styles.rowDot, { backgroundColor: getDotColor(item) }]} />
-                    <Text style={styles.kindLabel}>{getScheduleKindLabel(item)}</Text>
-                  </View>
-                  <Text numberOfLines={1} style={styles.noticeTitle}>
-                    {item.noticeTitle}
-                  </Text>
-                  {detail ? <Text style={styles.detail}>{detail}</Text> : null}
-                </View>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-            );
-          })}
+          {shownItems.map((item) => (
+            <ScheduleDayRow
+              key={item.id}
+              item={item}
+              date={selected.date}
+              today={today}
+              applicationIdByNoticeId={applicationIdByNoticeId}
+            />
+          ))}
           {hiddenCount > 0 && (
             <Pressable
               accessibilityRole="link"
@@ -318,43 +294,6 @@ const styles = StyleSheet.create({
   selectedCount: {
     ...textStyles.body13Regular,
     color: colors.textSecondary,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: fineSpacing[10],
-    paddingVertical: spacing[8],
-  },
-  rowTexts: {
-    flex: 1,
-    gap: fineSpacing[2],
-  },
-  kindRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: fineSpacing[5],
-  },
-  rowDot: {
-    width: sizes.scheduleLegendDot,
-    height: sizes.scheduleLegendDot,
-    borderRadius: radius.full,
-  },
-  // 종류 글자는 두 일정 모두 같은 회색. 누구 일정인지는 점 색으로만 나눈다.
-  kindLabel: {
-    ...textStyles.caption11Bold,
-    color: colors.textSecondary,
-  },
-  noticeTitle: {
-    ...textStyles.body15Bold,
-    color: colors.textPrimary,
-  },
-  detail: {
-    ...textStyles.body13Regular,
-    color: colors.textSecondary,
-  },
-  chevron: {
-    ...textStyles.body18Medium,
-    color: colors.iconInactive,
   },
   more: {
     alignSelf: 'flex-start',

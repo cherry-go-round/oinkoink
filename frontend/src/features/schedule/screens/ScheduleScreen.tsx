@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,12 +18,12 @@ import { formatYearMonth, getMonthStart, shiftMonth, type DateKey } from '@/util
 import { toRegionCodes } from '@/utils/region/regionCode';
 
 import { listMonthSchedules } from '../api';
-import { DayScheduleList, type ScheduleLink } from '../components/DayScheduleList';
+import { DayScheduleCard } from '../components/DayScheduleCard';
 import { MonthCalendar } from '../components/MonthCalendar';
 import { ScheduleLegend } from '../components/ScheduleLegend';
 import { scheduleKeys } from '../queryKeys';
-import { filterDayScheduleItems } from '../schedulePeriods';
-import type { ScheduleItem } from '../types';
+
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 기기 날짜. 서버 기준 시각(asOf)이 오기 전 처음 보일 달을 정할 때만 쓴다. */
 function getDeviceToday(): DateKey {
@@ -43,8 +43,15 @@ export function ScheduleScreen() {
   const regionCodes = regions === null ? [] : toRegionCodes(regions);
   const baseToday = isMockApi ? MOCK_TODAY : getDeviceToday();
   const [monthStart, setMonthStart] = useState(() => getMonthStart(baseToday));
-  // null이면 보고 있는 달에 오늘이 있으면 오늘, 없으면 1일을 보인다.
+  // 마지막으로 연 그날 카드의 날짜(달력의 하늘색 원). 고르기 전에는 null(Figma C5안처럼 오늘 원만 보인다).
   const [selectedDate, setSelectedDate] = useState<DateKey | null>(null);
+  // 열린 그날 카드의 날짜. null이면 닫혀 있다.
+  const [cardDate, setCardDate] = useState<DateKey | null>(null);
+  const { date: dateParam, openedAt: openedAtParam } = useLocalSearchParams<{
+    date?: string;
+    openedAt?: string;
+  }>();
+  const [handledDateRequest, setHandledDateRequest] = useState<string | null>(null);
   // 개발용: mock 모드에서 불러오기 실패 화면을 본다.
   const [isMockFailure, setIsMockFailure] = useState(false);
 
@@ -63,40 +70,41 @@ export function ScheduleScreen() {
   const schedules = getRequestState(schedulesQuery);
 
   const today = schedules.data?.today ?? baseToday;
-  const shownDate = selectedDate ?? (getMonthStart(today) === monthStart ? today : monthStart);
   const items = schedules.data?.items ?? [];
 
   function handleMonthChange(months: number) {
     setMonthStart(shiftMonth(monthStart, months));
     setSelectedDate(null);
+    setCardDate(null);
   }
 
-  function getScheduleLink(item: ScheduleItem): ScheduleLink {
-    // 내 신청 일정은 -254가 신청 기록 id를 준다. 관심 지역 공고는 null이다.
-    const { applicationId } = item;
-    if (applicationId) {
-      // 서류 제출 일정은 서류 체크(10, -210)로, 그 밖의 내 신청 일정은 신청 상세로 보낸다.
-      if (item.event === 'DOC_SUBMIT') {
-        return {
-          label: '서류 준비하기 ›',
-          onPress: () =>
-            router.push({
-              pathname: '/applications/[applicationId]/documents',
-              params: { applicationId },
-            }),
-        };
-      }
-      return {
-        label: '신청 보기 ›',
-        onPress: () =>
-          router.push({ pathname: '/applications/[applicationId]', params: { applicationId } }),
-      };
+  // 날짜(또는 「+n」)를 누르면 그날 카드를 연다. 카드에서 넘긴 날짜도 달력에 고른 날짜로 보인다.
+  function handleDatePress(date: DateKey) {
+    setSelectedDate(date);
+    setCardDate(date);
+  }
+
+  // 카드에서 날짜를 넘겼을 때. 넘기는 움직임이 끝나기 전에 카드를 닫았으면(줄을 눌러 화면을 옮김) 다시 열지 않는다.
+  function handleCardDateChange(date: DateKey) {
+    setSelectedDate(date);
+    setCardDate((current) => (current === null ? null : date));
+  }
+
+  // 홈 「외 n건 일정 탭에서 보기」(-669)가 `?date=&openedAt=`로 들어오면 그달로 가서 그날 카드를 연다.
+  // 렌더 중에 한 번만 반영한다(React 「props가 바뀔 때 state 조정」). 파라미터는 탭에 남아 있으므로
+  // 누를 때마다 바뀌는 `openedAt`까지 묶어 비교해, 같은 날짜를 다시 눌러도 다시 열리고
+  // 탭에 그냥 돌아올 때는 다시 열리지 않게 한다.
+  const validDateParam =
+    typeof dateParam === 'string' && DATE_KEY_PATTERN.test(dateParam) ? dateParam : null;
+  const dateRequestKey =
+    validDateParam === null ? null : `${validDateParam}|${openedAtParam ?? ''}`;
+  if (dateRequestKey !== handledDateRequest) {
+    setHandledDateRequest(dateRequestKey);
+    if (validDateParam !== null) {
+      setMonthStart(getMonthStart(validDateParam));
+      setSelectedDate(validDateParam);
+      setCardDate(validDateParam);
     }
-    return {
-      label: '공고 보기 ›',
-      onPress: () =>
-        router.push({ pathname: '/announcements/[id]', params: { id: item.noticeId } }),
-    };
   }
 
   let content;
@@ -140,21 +148,21 @@ export function ScheduleScreen() {
           monthStart={monthStart}
           items={items}
           today={today}
-          selectedDate={shownDate}
-          onDatePress={setSelectedDate}
+          selectedDate={selectedDate}
+          onDatePress={handleDatePress}
         />
         <ScheduleLegend />
-        <View style={styles.divider} />
-        {schedules.data ? (
-          <DayScheduleList
-            date={shownDate}
-            today={today}
-            items={filterDayScheduleItems(items, shownDate)}
-            getLink={getScheduleLink}
-          />
-        ) : (
+        {schedules.data ? null : (
           <ActivityIndicator color={colors.textAccent} style={styles.loading} />
         )}
+        <DayScheduleCard
+          date={schedules.data ? cardDate : null}
+          monthStart={monthStart}
+          today={today}
+          items={items}
+          onDateChange={handleCardDateChange}
+          onClose={() => setCardDate(null)}
+        />
       </>
     );
   }
@@ -187,37 +195,34 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.surface,
   },
+  // Figma 「최종 후보」 C5안 일정 탭: 위 16, 좌우 16, 제목·달 이동·달력·범례 사이 12.
   appBar: {
-    justifyContent: 'center',
-    height: sizes.topAppBarHeight,
-    paddingHorizontal: spacing[20],
+    paddingTop: spacing[16],
+    paddingHorizontal: spacing[16],
   },
   appBarTitle: {
-    ...textStyles.title18Bold,
-    color: colors.textAccent,
+    ...textStyles.title22Bold,
+    color: colors.textPrimary,
   },
   scrollContent: {
+    gap: spacing[12],
+    paddingTop: spacing[12],
     paddingBottom: spacing[24],
   },
   monthBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: spacing[4],
-    paddingBottom: spacing[8],
-    paddingHorizontal: spacing[20],
+    height: sizes.monthDayRowHeight,
+    paddingHorizontal: spacing[16],
   },
   monthArrow: {
     ...textStyles.symbol20Medium,
     color: colors.textSecondary,
   },
   monthTitle: {
-    ...textStyles.title18Bold,
+    ...textStyles.title17Bold,
     color: colors.textPrimary,
-  },
-  divider: {
-    height: spacing[8],
-    backgroundColor: colors.bgSubtle,
   },
   loading: {
     paddingVertical: spacing[40],

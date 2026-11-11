@@ -23,6 +23,7 @@ export const fineSpacing = {
 // 모서리. Foundations 기준은 8·12·16·20·full이고, 나머지는 Figma 화면의 실제 값이다.
 export const radius = {
   2: 2,
+  3: 3,
   4: 4,
   6: 6,
   8: 8,
@@ -66,14 +67,21 @@ export const sizes = {
   calendarDayCircle: 30,
   scheduleDot: 5, // 홈 달력 날짜 아래 점(최대 3개)
   scheduleLegendDot: 6, // 홈 범례·고른 날 줄의 점
-  // 일정 탭 월 달력(Figma 07 `1699:3128`)
-  monthDayMinHeight: 82, // 주 줄 최소 높이
-  monthDayCircle: 22,
-  scheduleLaneTop: 28, // 칸 위에서 첫 막대까지
-  scheduleLaneHeight: 21, // 막대 18 + 사이 3
-  scheduleBarHeight: 18,
-  scheduleInterestBarHeight: 17,
-  scheduleMark: 4, // 날짜 목록 줄 왼쪽 색 막대 폭
+  // 일정 탭 월 달력(Figma 07 `1699:3128`, 11/11 확정 -670). 6주 달도 스크롤 없이 들어가게 주 줄 높이를 고정한다.
+  monthWeekHeight: 96, // 날짜 30 + 막대 줄 20 × 3 + 아래 여백
+  monthDayCircle: 24,
+  monthDayRowHeight: 24, // 날짜 숫자 줄(위 4 띄움)
+  monthWeekdayHeight: 28,
+  scheduleLaneTop: 30, // 칸 위에서 첫 막대까지
+  scheduleLaneHeight: 20, // 막대 17 + 사이 3
+  scheduleBarHeight: 17,
+  scheduleMoreHeight: 14, // 「+n」 글자 줄
+  // 일정 탭 그날 카드(Figma C5안 그날 카드). 카드 327×470, 양옆 전날·다음 날 카드가 12씩 보인다.
+  dayCardHeight: 470,
+  dayCardSide: 24, // 화면 끝에서 카드까지
+  dayCardPeek: 12, // 옆 카드가 보이는 폭
+  dayCardHeaderGap: 22, // 날짜 제목 아래에서 카드까지
+  dayCardTodayHeight: 46,
   legendSwatchWidth: 14,
   legendSwatchHeight: 10,
   selectedDateMinHeight: 58,
