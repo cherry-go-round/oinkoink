@@ -36,6 +36,7 @@ public class MemberPlaceService {
     /** 장소를 하나 더한다. 회원당 상한을 넘거나 칩 이름이 겹치면 실패한다 */
     @Transactional
     public MemberPlaceResponse createPlace(long memberId, MemberPlaceServiceRequest request) {
+        memberPlaceRepository.lockMember(memberId);
         if (MemberPlace.isLimitReached(memberPlaceRepository.countPlaces(memberId))) {
             throw new MemberPlaceLimitExceededException();
         }
