@@ -37,6 +37,7 @@ from oinkoink_ai.schema.expr import (
     UnitAttrOperand,
     UserOperand,
 )
+from oinkoink_ai.schema.models import RecruitUnit
 
 UNSUPPORTED = Unjudgeable("UNSUPPORTED")
 # `unit_attr`로 읽을 수 있는 모집단위 칸(스키마 RecruitUnit)
@@ -95,10 +96,28 @@ def _resolve_unit_attr(name: str, ctx: JudgmentContext) -> Value:
     unit = ctx.current_unit
     if unit is None or name not in UNIT_ATTRS:
         return UNSUPPORTED
+    if name == "gu":
+        return _resolve_unit_district(unit)
     value = getattr(unit, name)
     if value is None:
         return Unjudgeable("NO_EVIDENCE")
     return Known(str(value))
+
+
+def _resolve_unit_district(unit: RecruitUnit) -> Value:
+    """모집단위의 자치구·시·군 이름을 회원 칸(`residence_sigungu`)과 같은 꼴로 낸다(687).
+
+    모집단위는 원문대로 시·도와 시·군·구를 나눠 담고(「서울특별시」·「강남구」) `gu`는 비는 일이
+    많다. 회원 칸은 시·도를 붙인 이름(「서울특별시 강남구」)이라, 붙여서 「시·도 시·군·구[ 구]」로
+    낸다. `gu`가 시·군·구와 다르면 뒤에 붙인다(「경기도 수원시 영통구」).
+    """
+    sido, sigungu, gu = ((v or "").strip() for v in (unit.sido, unit.sigungu, unit.gu))
+    if not sigungu and not gu:
+        return Unjudgeable("NO_EVIDENCE")
+    parts = [p for p in (sigungu, gu if gu != sigungu else "") if p]
+    if sido and not parts[0].startswith(sido):  # 이미 시·도가 붙은 값은 그대로 둔다
+        parts.insert(0, sido)
+    return Known(" ".join(parts))
 
 
 def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
