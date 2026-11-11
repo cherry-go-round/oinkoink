@@ -37,6 +37,9 @@ from oinkoink_ai.worker.pipeline import (
 INPUT_CREDITS_PER_KTOK = 20
 OUTPUT_CREDITS_PER_KTOK = 100
 RETRY_ALLOWANCE = 1.5
+# 새 차수를 달지 않는 결과 칸(664): 공고 버전·문서는 공개 차수 값, 조항은 처음 생긴 차수,
+# 정정 요약은 차수 칸 대신 from·to 차수가 있다
+_UNSTAMPED_FIELDS = frozenset({"notice_version", "document", "clause", "change_summary"})
 # 기록에 토큰이 없을 때(배치 회차·캐시 재사용 기록은 0이다) 묶음 하나 어림(500 티켓: 1천~2천5백)
 DEFAULT_BUNDLE_CREDITS = 2500
 _COMPARED_RULE_FIELDS = (
@@ -206,16 +209,35 @@ def rerun_notice(
 
 
 def keep_public_fields(new: ExtractionResult, public: ExtractionResult) -> ExtractionResult:
-    """새 결과에 공개 차수의 공고 버전·문서 칸을 얹는다(처리 상태와 차수는 새 값)."""
+    """새 결과에 공개 차수의 공고 버전·문서 칸을 얹는다(처리 상태와 차수는 새 값).
+
+    추출 객체는 모두 새 차수를 단다(664). 파이프라인은 조항·주택만 차수를 달고 나머지는 기본값
+    0이라, 차수 1 이상이면 저장 검사(`store.rows._check_same_version`)에서 막혔다. 조항은
+    「처음 생긴 차수」라 파이프라인 값 그대로 둔다. 정정 요약은 바뀐 쪽 차수를 새 차수로 맞춘다.
+    """
     made = new.notice_version[0]
+    revision = made.rule_revision
     version = public.notice_version[0].model_copy(
         update={
             "processing_status": made.processing_status,
             "processing_failure_detail": made.processing_failure_detail,
-            "rule_revision": made.rule_revision,
+            "rule_revision": revision,
         }
     )
-    return new.model_copy(update={"notice_version": [version], "document": public.document})
+    stamped = {
+        name: [obj.model_copy(update={"rule_revision": revision}) for obj in getattr(new, name)]
+        for name in type(new).model_fields
+        if name not in _UNSTAMPED_FIELDS
+    }
+    summaries = [s.model_copy(update={"to_rule_revision": revision}) for s in new.change_summary]
+    return new.model_copy(
+        update={
+            **stamped,
+            "notice_version": [version],
+            "document": public.document,
+            "change_summary": summaries,
+        }
+    )
 
 
 def list_changed_bundles(report: dict[str, Any], records: dict[str, dict[str, Any]]) -> list[str]:
