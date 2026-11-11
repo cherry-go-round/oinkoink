@@ -244,7 +244,9 @@ def _list_tier_tracks(
     """제목 계층의 "○○ 계층" × 공급구분. 계층이 없으면 빈 목록."""
     found: dict[tuple[str, SupplyClass], list[str]] = {}
     for clause in clauses:
-        label = next((t for title in clause.section_path if (t := _find_tier(title))), None)
+        path = clause.section_path
+        in_axis = bool(path) and bool(_AXIS_CHAPTER.search(path[0]))
+        label = next((t for title in path if (t := _find_tier(title, in_axis))), None)
         if label is None:
             continue
         supply = SupplyClass.GENERAL
@@ -323,14 +325,15 @@ def _to_candidates(
     return result
 
 
-def _find_tier(title: str) -> str | None:
+def _find_tier(title: str, in_axis: bool = False) -> str | None:
     """계층 제목이면 계층 이름(번호 제외), 아니면 None.
 
     "○○ 계층" 꼴, 또는 번호 붙은 제목("4-5 고령자")에 대상 낱말·"수급자"가 있고 "자격"·"공급"이
-    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다). 서류·가점 제목은 대상
-    이름이 들어 있어도 계층이 아니다("■ 사회취약계층 입증서류"(341), "○ 사회취약계층 가점사항"
-    (408)). 괄호 안 낱말과 신청 방법 제목("■ 등기우편 신청 시 (… 고령자 등 정보취약계층)")도
-    계층이 아니다(510).
+    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다). 자격·선정 장 안
+    (in_axis)이면 대상 낱말이 없는 짧은 번호 제목도 계층이다("4-6. 산업단지 근로자", 671).
+    서류·가점 제목은 대상 이름이 들어 있어도 계층이 아니다("■ 사회취약계층 입증서류"(341),
+    "○ 사회취약계층 가점사항"(408)). 괄호 안 낱말과 신청 방법 제목
+    ("■ 등기우편 신청 시 (… 고령자 등 정보취약계층)")도 계층이 아니다(510).
     """
     if _is_not_tier_title(title):
         return None
@@ -347,7 +350,10 @@ def _find_tier(title: str) -> str | None:
         return None
     _, applicant = _find_applicant(name)
     label = _UNIT_LIST.sub("", match.group(1)).strip()
-    return label if applicant != ApplicantType.OTHER or "수급자" in name else None
+    if applicant != ApplicantType.OTHER or "수급자" in name:
+        return label
+    short = len(name.replace(" ", "")) <= _SHORT_TIER_TITLE
+    return label if in_axis and short else None
 
 
 def _is_not_tier_title(title: str) -> bool:

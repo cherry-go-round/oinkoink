@@ -115,6 +115,34 @@ def test_sh_tier_headings_without_tier_word(make_clause, make_document) -> None:
     ]
 
 
+def test_numbered_tier_outside_dictionary_in_axis_chapter(make_clause, make_document) -> None:
+    """671 화성 동탄 행복주택: 자격·선정 장의 「4-6. 산업단지 근로자」는 사전에 없어도 계층이다."""
+    path = ["4. 신청자격 및 입주자 선정방법"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "공통", [*path, "4-1. 공통 신청자격"]),
+        make_clause("C-aaaaaaaa-0002", "고령자", [*path, "4-5. 고령자", "■ 공급대상자"]),
+        make_clause("C-aaaaaaaa-0003", "산단", [*path, "4-6. 산업단지 근로자", "■ 공급대상자"]),
+        make_clause("C-aaaaaaaa-0004", "서류", [*path, "4-7. 서류제출 안내"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
+
+    assert [(t.natural_key, t.source_label) for t in prep.apply_tracks] == [
+        ("ELDERLY|GENERAL|DEFAULT", "고령자"),
+        ("OTHER|GENERAL|DEFAULT|산업단지근로자", "산업단지 근로자"),
+    ]
+
+
+def test_numbered_title_outside_dictionary_outside_axis_chapter(make_clause, make_document) -> None:
+    """자격·선정 장 밖의 번호 제목은 사전 낱말이 없으면 계층이 아니다(671 전과 같다)."""
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "고령자", ["4. 신청자격", "4-5. 고령자"]),
+        make_clause("C-aaaaaaaa-0002", "단지", ["2. 모집대상 주택", "2-1. 화성동탄 단지"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
+
+    assert [t.natural_key for t in prep.apply_tracks] == ["ELDERLY|GENERAL|DEFAULT"]
+
+
 def test_document_title_with_tier_word_is_not_tier(make_clause, make_document) -> None:
     """341 공주 국민임대: 서류 제목의 "계층"으로 경로를 만들지 않는다."""
     title = "■ 사회취약계층 입증서류 (해당자만 제출)"
