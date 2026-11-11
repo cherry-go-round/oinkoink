@@ -109,9 +109,12 @@ public class DocumentListService {
         SavedDocumentChecks saved = new SavedDocumentChecks(documentCheckQueryRepository.findChecks(summary.id()),
             notice.ruleRevision());
         RankRule priority = findPriorityRule(recorded.answers(), notice);
+        // 내 유형을 먼저 정한다. 대상자별 자격 증빙은 내 유형일 때만 필수다(-680)
+        List<String> myGroups = DocumentListRule.findMyConditionGroups(findApplicantType(recorded),
+            priority == null ? null : priority.itemCode(), priority == null ? null : findPriorityName(priority));
         List<Group> groups = arrangeGroups(requirements.stream()
             .filter(requirement -> requirement.stage() == shown)
-            .map(requirement -> toDocument(requirement, saved))
+            .map(requirement -> toDocument(requirement, saved, myGroups))
             .toList());
         return new DocumentListResponse(
             applicationId,
@@ -122,8 +125,7 @@ public class DocumentListService {
             shown,
             shown != current,
             trackNeeded,
-            DocumentListRule.findMyConditionGroups(findApplicantType(recorded),
-                priority == null ? null : priority.itemCode(), priority == null ? null : findPriorityName(priority)),
+            myGroups,
             groups.stream().mapToInt(Group::count).sum(),
             groups);
     }
@@ -223,9 +225,13 @@ public class DocumentListService {
      * 요건 하나를 서류 한 건으로 만든다. 체크 항목은 세대원별 서류면 「세대원 수만큼」, 아니면 본인 한 항목이다.
      *
      * @param saved 저장한 체크 값. 다시 분석한 공고에서도 같은 서류에 붙인다
+     * @param myGroups 신청 기록에 맞는 대상 유형. 대상자별 자격 증빙의 필수 여부를 정한다
      */
-    private static PlacedDocument toDocument(Requirement requirement, SavedDocumentChecks saved) {
-        DocumentDecision decision = DocumentListRule.decide(requirement.requirementGroup());
+    private static PlacedDocument toDocument(Requirement requirement, SavedDocumentChecks saved,
+        List<String> myGroups) {
+        DocumentListQueryRepository.Guidance guidance = requirement.guidance();
+        String conditionGroup = DocumentListRule.findConditionGroup(requirement.name(), guidance.reasonText());
+        DocumentDecision decision = DocumentListRule.decide(requirement.requirementGroup(), conditionGroup, myGroups);
         DocumentTargetKey key = requirement.perMember() ? HOUSEHOLD : SELF;
         Check check = saved.find(requirement, key);
         Target target = new Target(
@@ -234,14 +240,12 @@ public class DocumentListService {
             check == null ? DocumentCheckState.UNPREPARED : check.state(),
             check == null ? null : check.issuedOn(),
             check != null && check.needsReconfirmation());
-        DocumentListQueryRepository.Guidance guidance = requirement.guidance();
         DocumentListResponse.Document document = new DocumentListResponse.Document(
             requirement.requirementId(),
             requirement.stage(),
             requirement.name(),
             decision,
-            decision == DocumentDecision.CONDITIONAL
-                ? DocumentListRule.findConditionGroup(requirement.name(), guidance.reasonText()) : null,
+            decision == DocumentDecision.CONDITIONAL ? conditionGroup : null,
             DocumentListRule.describeReason(guidance.reasonText(), decision),
             decision == DocumentDecision.CONDITIONAL ? guidance.selfCheckQuestion() : null,
             requirement.acquireTypes(),

@@ -51,7 +51,10 @@ class DocumentProgressIntegrationTest {
      * 해당자 서류 대상 2개(04: 본인, 05: 본인 MyMy)
      */
     private static final String JUDGED = "990301";
-    /** 청년 전세임대, 판정 기록 없음 → 신청 단계 서류 5건이 모두 공통·자격 증빙이라 필수 */
+    /**
+     * 청년 전세임대, 판정 기록 없음 → 신청 단계 서류 5건이 모두 공통·자격 증빙. 수급자 증명서는 수급자 순위를 고르지 않아 해당자
+     * 서류라(-680) 필수는 4건
+     */
     private static final String NOT_JUDGED = "990302";
 
     @Autowired
@@ -148,7 +151,8 @@ class DocumentProgressIntegrationTest {
         DocumentProgressResponse response = service.getProgress(OWNER, NOT_JUDGED);
 
         assertThat(response.stage()).isEqualTo(DocumentStage.APPLY);
-        assertThat(response.total()).isEqualTo(5);
+        assertThat(response.total()).isEqualTo(4);
+        assertThat(response.conditionalCount()).isEqualTo(1);
         assertThat(requireDeadline(response).event()).isEqualTo("APPLY");
     }
 

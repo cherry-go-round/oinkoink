@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
@@ -25,11 +27,24 @@ public final class DocumentListRule {
     /**
      * 신청 구분의 신청자 모두가 내는 서류 묶음. 공통({@code COMMON}), 자격 증빙({@code ELIGIBILITY}, 신청 구분으로 이미 걸렀다),
      * 당첨 뒤({@code POST_SELECTION}, 단계로 이미 걸렀다). 나머지({@code EXTRA}·없음)는 해당자만 낸다.
+     * 자격 증빙은 대상자별 증명서일 수 있어 따로 본다({@link #decide}, -680).
      */
     private static final Set<String> REQUIRED_GROUPS = Set.of("COMMON", "ELIGIBILITY", "POST_SELECTION");
 
+    private static final String ELIGIBILITY = "ELIGIBILITY";
+
     /** 대상 유형을 정하지 못한 해당자 서류의 묶음 이름. */
     public static final String OTHER_CONDITION_GROUP = "그 밖의 경우";
+
+    /**
+     * 사람의 자격 유형 묶음(-680). 자격 증빙이 이 묶음이면 대상자별 증명서로 보고 내 유형일 때만 필수다. 절차(대리 신청·마이데이터
+     * 등)·소득 확인·가점 같은 묶음은 신청자 누구나 낼 수 있어 자격 증빙이면 필수로 둔다.
+     */
+    private static final Set<String> TARGET_GROUPS = Set.of("신혼부부·신생아", "한부모가족", "차상위계층", "수급자", "장애인",
+        "국가유공자 등", "아동복지시설 퇴소자", "다자녀", "고령자·부양", "청년·대학생");
+
+    /** 원문 조건 「대상자: X로서 …」의 X. 대상 뒤에 붙는 소득 기준 등의 단어로 유형이 잘못 잡히지 않게 먼저 본다(-680). */
+    private static final Pattern TARGET_CLAUSE = Pattern.compile("대상자\\s*:\\s*(.+?)(?:으로서|로서|$)", Pattern.DOTALL);
 
     /**
      * 해당자 서류의 대상 유형과 그 유형을 알아보는 단어(-642). 추출에 대상 유형 칸이 없어 서류 이름과 원문 조건 글로 정한다.
@@ -99,13 +114,23 @@ public final class DocumentListRule {
     }
 
     /**
-     * 서류 묶음으로 필수인지 해당자 서류인지 정한다.
+     * 서류 묶음으로 필수인지 해당자 서류인지 정한다. 자격 증빙이 사람의 자격 유형 묶음이면 내 유형일 때만 필수다(-680). 영구임대처럼
+     * 자격 증빙이 「대상자: 북한이탈주민」 등 대상자별 증명서인 공고에서, 다른 유형 증명서까지 필수로 세지 않으려는 것이다.
      *
      * @param requirementGroup 추출의 서류 묶음({@code requirement_group}). 없으면 null이고 해당자 서류로 본다
+     * @param conditionGroup 서류의 대상 유형({@link #findConditionGroup})
+     * @param myGroups 신청 기록에 맞는 대상 유형({@link #findMyConditionGroups}). 모르면 빈 목록
      */
-    public static DocumentDecision decide(@Nullable String requirementGroup) {
-        return requirementGroup != null && REQUIRED_GROUPS.contains(requirementGroup)
-            ? DocumentDecision.REQUIRED : DocumentDecision.CONDITIONAL;
+    public static DocumentDecision decide(@Nullable String requirementGroup, String conditionGroup,
+        List<String> myGroups) {
+        if (requirementGroup == null || !REQUIRED_GROUPS.contains(requirementGroup)) {
+            return DocumentDecision.CONDITIONAL;
+        }
+        if (!ELIGIBILITY.equals(requirementGroup) || !TARGET_GROUPS.contains(conditionGroup)
+            || myGroups.contains(conditionGroup)) {
+            return DocumentDecision.REQUIRED;
+        }
+        return DocumentDecision.CONDITIONAL;
     }
 
     /**
@@ -125,12 +150,26 @@ public final class DocumentListRule {
 
     /**
      * 해당자 서류의 대상 유형 이름(-642). 서류 이름과 원문 조건 글에 유형 단어가 있으면 그 유형, 아니면 「그 밖의 경우」다.
+     * 원문 조건이 「대상자: X로서 …」 모양이면 X로 먼저 찾는다(-680). 예: 「대상자: 만65세이상의 직계존속을 부양하는 자로서
+     * 생계·의료급여수급자 선정기준…」은 「수급자」가 아니라 「고령자·부양」이다.
      *
      * @param name 공고 원문의 서류 이름
      * @param reasonText 원문 조건 문구({@code reason_text}). 없으면 null
      */
     public static String findConditionGroup(String name, @Nullable String reasonText) {
-        String text = reasonText == null ? name : name + " " + reasonText;
+        if (reasonText != null) {
+            Matcher target = TARGET_CLAUSE.matcher(reasonText);
+            if (target.find()) {
+                String group = findGroupByWords(target.group(1));
+                if (!OTHER_CONDITION_GROUP.equals(group)) {
+                    return group;
+                }
+            }
+        }
+        return findGroupByWords(reasonText == null ? name : name + " " + reasonText);
+    }
+
+    private static String findGroupByWords(String text) {
         return CONDITION_GROUPS.stream()
             .filter(group -> group.words().stream().anyMatch(text::contains))
             .map(ConditionGroup::label)
