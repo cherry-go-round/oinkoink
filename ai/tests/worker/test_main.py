@@ -346,3 +346,38 @@ def test_relocate_evidence_saves_only_with_apply(monkeypatch, apply) -> None:
     assert conn.read_only is (not apply)
     assert saved == ([1] if apply else [])
     assert store.has_object("runs/NV-M08-1/1/report.json") is apply
+
+
+def test_reextract_docs_save_failure_moves_to_next_notice(monkeypatch) -> None:
+    """652: 한 공고의 저장 오류(조항 원문 불일치 등)가 나머지 공고를 막지 않는다. 결과 코드는 1."""
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    saved: list[str] = []
+    public = _load()
+    monkeypatch.setattr(commands, "S3ObjectStore", lambda _: _store())
+    monkeypatch.setattr(commands, "create_extract_client", lambda _: object())
+    monkeypatch.setattr(commands, "get_extraction_result", lambda conn, version_id: public)
+    monkeypatch.setattr(commands, "get_latest_rule_revision", lambda *_: 0)
+    monkeypatch.setattr(
+        commands, "rerun_docs", lambda public, deps, rule_revision: (public, {"bundles": []})
+    )
+
+    def fake_save(conn, result):
+        if not saved:
+            saved.append("failed")
+            raise RuntimeError("조항 C-x의 원문이 이전 차수와 다릅니다")
+        saved.append("saved")
+        return MagicMock(published=True)
+
+    monkeypatch.setattr(commands, "save_notice_revision", fake_save)
+
+    code = commands.run_reextract_docs(
+        _settings(),
+        lambda _: nullcontext(MagicMock()),
+        ["NV-A-1", "NV-B-1"],
+        apply=True,
+        credit_limit=20000,
+    )
+
+    assert code == 1
+    assert saved == ["failed", "saved"]
