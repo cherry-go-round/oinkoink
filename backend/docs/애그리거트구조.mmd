@@ -24,6 +24,8 @@ flowchart TB
         nextAction["다음 행동 · VO (안내 정보 · 완료 체크 없음)"]
         application --- submissionFact
         application --- nextAction
+        appliedHouse["실제 신청 대상 · VO (모집단위 natural_key × 주택형 · 등록 때 저장한 주택을 옮겨 적음)"]
+        application --- appliedHouse
     end
 
     subgraph noticeAggregate ["공고 애그리거트"]
@@ -78,7 +80,7 @@ flowchart TB
     classDef entity fill:#FFF1D6,stroke:#A16207,stroke-width:1.8px
     class documentCheck,version,unit,category entity
     classDef valueObject fill:#EAF6EE,stroke:#2F6B45,stroke-width:1.5px
-    class profile,conditionResult,requiredDocuments,nextAction,submissionFact,allocation,rule,requirement,schedule,rental,guidance,restriction,evidence,likedHouse valueObject
+    class profile,conditionResult,requiredDocuments,nextAction,submissionFact,allocation,rule,requirement,schedule,rental,guidance,restriction,evidence,likedHouse,appliedHouse valueObject
 
     style memberAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
     style assessmentAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4

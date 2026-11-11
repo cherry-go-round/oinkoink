@@ -16,8 +16,8 @@ import org.springframework.stereotype.Repository;
 import com.oinkoink.domain.housingapplication.application.ApplicationAnswers;
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordWriter;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
+import com.oinkoink.domain.housingapplication.domain.AppliedHouse;
 import com.oinkoink.domain.housingapplication.domain.HousingApplicationRecord;
-import com.oinkoink.domain.housingapplication.domain.LikedHouse;
 import com.oinkoink.domain.housingapplication.domain.ManualNotice;
 import com.oinkoink.domain.housingapplication.domain.SubmissionStage;
 import com.oinkoink.domain.housingapplication.domain.TerminationReason;
@@ -155,8 +155,8 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
         return Arrays.stream(joined.split(",")).map(SubmissionStage::valueOf).collect(Collectors.toSet());
     }
 
-    /** 찜한 주택 그대로(모집단위 이름표 × 주택형). 읽는 쪽은 {@link JdbcApplicationTargetQueryRepository} */
-    private @Nullable String toActualTarget(@Nullable LikedHouse house) {
+    /** 실제 신청 대상의 주택 키(모집단위 이름표 × 주택형). 읽는 쪽은 {@link JdbcApplicationTargetQueryRepository} */
+    private @Nullable String toActualTarget(@Nullable AppliedHouse house) {
         if (house == null) {
             return null;
         }

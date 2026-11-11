@@ -24,7 +24,7 @@ import com.oinkoink.domain.housingapplication.application.dto.response.MyApplica
 import com.oinkoink.domain.housingapplication.application.dto.response.MyApplicationListResponse.PriorityCategory;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.domain.LikedHouse;
+import com.oinkoink.domain.housingapplication.domain.AppliedHouse;
 import com.oinkoink.domain.housingapplication.domain.NextScheduleRule;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
 
@@ -62,7 +62,7 @@ public class MyApplicationService {
         OffsetDateTime asOf = OffsetDateTime.now(clock);
         LocalDate today = asOf.toLocalDate();
         List<RecordDetail> records = recordQueryRepository.findRecords(memberId, scope, noticeId);
-        Map<Long, LikedHouse> targets = targetQueryRepository.findActualTargets(memberId,
+        Map<Long, AppliedHouse> targets = targetQueryRepository.findActualTargets(memberId,
             records.stream().map(recorded -> recorded.summary().id()).toList());
         return new MyApplicationListResponse(asOf, records.stream()
             .map(recorded -> toItem(memberId, recorded, targets.get(recorded.summary().id()), today)).toList());
@@ -83,7 +83,7 @@ public class MyApplicationService {
         var submitted = submissionQueryRepository.findSubmissions(summary.id()).stream()
             .map(fact -> new Submission(fact.stage(), fact.submittedOn(), fact.recordedAt())).toList();
         LinkedNotice notice = linkedNoticeService.findNotice(summary);
-        LikedHouse target = targetQueryRepository.findActualTarget(memberId, summary.id()).orElse(null);
+        AppliedHouse target = targetQueryRepository.findActualTarget(memberId, summary.id()).orElse(null);
         return new MyApplicationDetailResponse(applicationId, summary.noticeId(), manualNotice, track,
             toPriorityCategory(recorded.answers()), recorded.answers(),
             recorded.completed() ? null : recordAssessmentService.findAssessment(memberId, summary),
@@ -95,7 +95,7 @@ public class MyApplicationService {
     /**
      * @param target 등록 때 적어 둔 실제 신청 대상. 없으면 null
      */
-    private Item toItem(long memberId, RecordDetail recorded, @Nullable LikedHouse target, LocalDate today) {
+    private Item toItem(long memberId, RecordDetail recorded, @Nullable AppliedHouse target, LocalDate today) {
         RecordSummary summary = recorded.summary();
         LinkedNotice notice = linkedNoticeService.findNotice(summary);
         boolean active = !recorded.completed();
@@ -112,8 +112,8 @@ public class MyApplicationService {
             findHouse(notice, target).orElse(null));
     }
 
-    /** 적어 둔 실제 신청 대상을 지금 차수의 주택으로 바꾼다(F1과 같은 기준). 공고 미연결이거나 지금 공고에 없으면 비어 있다 */
-    private Optional<House> findHouse(LinkedNotice notice, @Nullable LikedHouse target) {
+    /** 적어 둔 실제 신청 대상을 지금 차수의 주택으로 바꾼다(찜 F1과 같은 기준). 공고 미연결이거나 지금 공고에 없으면 비어 있다 */
+    private Optional<House> findHouse(LinkedNotice notice, @Nullable AppliedHouse target) {
         NoticeVersion version = notice.version();
         if (target == null || version == null) {
             return Optional.empty();

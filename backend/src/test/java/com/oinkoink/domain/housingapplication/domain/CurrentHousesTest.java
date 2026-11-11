@@ -9,7 +9,10 @@ import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.housingapplication.domain.CurrentHouses.House;
 
-/** 찜한 주택(이름표 × 주택형) ↔ 지금 차수의 주택 바꾸기(-534, ADR 0021). */
+/**
+ * 주택 키(이름표 × 주택형) ↔ 지금 차수의 주택 바꾸기. 찜한 주택(-534, ADR 0021)과 신청 기록의 실제 신청 대상(-561)이 같은
+ * 기준이다.
+ */
 class CurrentHousesTest {
     private static final String GANGDONG = "강동리엔파크 14단지|강동구";
 
@@ -41,5 +44,14 @@ class CurrentHousesTest {
         assertThat(houses.findHouse(new LikedHouse("강동리엔파크 14단지|송파구", "36"))).isEmpty();
         assertThat(houses.findHouse(new LikedHouse(GANGDONG, "59"))).isEmpty();
         assertThat(CurrentHouses.none().findHouse(new LikedHouse(GANGDONG, "36"))).isEmpty();
+    }
+
+    @Test
+    void appliedHouseFollowsTheSameRuleAsLikedHouse() {
+        CurrentHouses reextracted = new CurrentHouses(
+            Map.of("RU-07", GANGDONG), Set.of(new House("RU-07", "36")));
+
+        assertThat(reextracted.findHouse(new AppliedHouse(GANGDONG, "36"))).contains(new House("RU-07", "36"));
+        assertThat(reextracted.findHouse(new AppliedHouse(GANGDONG, "59"))).isEmpty();
     }
 }

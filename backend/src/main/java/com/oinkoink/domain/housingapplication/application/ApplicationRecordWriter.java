@@ -5,8 +5,8 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
+import com.oinkoink.domain.housingapplication.domain.AppliedHouse;
 import com.oinkoink.domain.housingapplication.domain.HousingApplicationRecord;
-import com.oinkoink.domain.housingapplication.domain.LikedHouse;
 import com.oinkoink.domain.housingapplication.domain.ManualNotice;
 
 /** 신청 기록 등록(B10·B11)·수정(B12·B13)·삭제(B7)의 저장. 등록 시각은 호출자가 정하고, 수정 시각은 DB 트리거가
@@ -35,7 +35,7 @@ public interface ApplicationRecordWriter {
      * @param noticeId 공고 내부 id
      * @param ruleRevision 공개한 규칙 차수. 분석 전이면 null
      * @param applyTrackId 신청 구분 내부 id. 정할 수 없으면 null
-     * @param actualTarget 실제 신청 대상. 등록 때 그 공고에 저장한 주택이 있으면 그 찜한 주택이고(-535), 없으면 null
+     * @param actualTarget 실제 신청 대상. 등록 때 그 공고에 저장한 주택이 있으면 그 주택이고(-535), 없으면 null
      */
     record LinkedRecord(
         long memberId,
@@ -44,7 +44,7 @@ public interface ApplicationRecordWriter {
         @Nullable Integer ruleRevision,
         @Nullable Long applyTrackId,
         ApplicationAnswers answers,
-        @Nullable LikedHouse actualTarget,
+        @Nullable AppliedHouse actualTarget,
         String status,
         boolean completed,
         @Nullable String terminationReason,

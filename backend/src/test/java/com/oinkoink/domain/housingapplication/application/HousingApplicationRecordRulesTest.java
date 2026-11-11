@@ -27,8 +27,8 @@ import com.oinkoink.domain.housingapplication.application.dto.response.HousingAp
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationOptionNotAvailableException;
 import com.oinkoink.domain.housingapplication.domain.AnswerBasis;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
+import com.oinkoink.domain.housingapplication.domain.AppliedHouse;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
-import com.oinkoink.domain.housingapplication.domain.LikedHouse;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.domain.TerminationReason;
 import com.oinkoink.domain.member.application.MemberInputVersionService;
@@ -60,9 +60,9 @@ class HousingApplicationRecordRulesTest {
     private final NoticeTrackQueryRepository trackQuery = mock(NoticeTrackQueryRepository.class);
     private final ApplicationRecordWriter writer = mock(ApplicationRecordWriter.class);
     private final MemberInputVersionService inputVersionService = mock(MemberInputVersionService.class);
-    private final HouseLikeQueryRepository houseLikeQueryRepository = mock(HouseLikeQueryRepository.class);
+    private final SavedHouseService savedHouseService = mock(SavedHouseService.class);
     private final HousingApplicationRecordService service = new HousingApplicationRecordService(formService,
-        trackQuery, writer, inputVersionService, houseLikeQueryRepository, TestClocks.DEFAULT);
+        trackQuery, writer, inputVersionService, savedHouseService, TestClocks.DEFAULT);
 
     @BeforeEach
     void setUp() {
@@ -87,8 +87,8 @@ class HousingApplicationRecordRulesTest {
 
     @Test
     void savedHouseOfNoticeIsCopiedAsActualTarget() {
-        LikedHouse savedHouse = new LikedHouse("방화스카이포레|강서구", "29");
-        when(houseLikeQueryRepository.findSavedHouse(MEMBER_ID, 1L)).thenReturn(Optional.of(savedHouse));
+        AppliedHouse savedHouse = new AppliedHouse("방화스카이포레|강서구", "29");
+        when(savedHouseService.findAppliedHouse(MEMBER_ID, 1L)).thenReturn(Optional.of(savedHouse));
 
         service.createLinked(MEMBER_ID, linked(answered("YOUTH"), answered("GENERAL"), null));
 

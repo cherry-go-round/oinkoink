@@ -27,9 +27,9 @@ import com.oinkoink.domain.housingapplication.application.dto.response.MyApplica
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.application.exception.ApplicationOptionNotAvailableException;
 import com.oinkoink.domain.housingapplication.domain.ApplicationNotClosedException;
+import com.oinkoink.domain.housingapplication.domain.AppliedHouse;
 import com.oinkoink.domain.housingapplication.domain.HousingApplicationRecord;
 import com.oinkoink.domain.housingapplication.domain.InvalidApplicationRecordException;
-import com.oinkoink.domain.housingapplication.domain.LikedHouse;
 import com.oinkoink.domain.housingapplication.domain.ManualNotice;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswer;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
@@ -57,17 +57,17 @@ public class HousingApplicationRecordService {
     private final NoticeTrackQueryRepository trackQueryRepository;
     private final ApplicationRecordWriter writer;
     private final MemberInputVersionService inputVersionService;
-    private final HouseLikeQueryRepository houseLikeQueryRepository;
+    private final SavedHouseService savedHouseService;
     private final Clock clock;
 
     HousingApplicationRecordService(HousingApplicationFormService formService,
         NoticeTrackQueryRepository trackQueryRepository, ApplicationRecordWriter writer,
-        MemberInputVersionService inputVersionService, HouseLikeQueryRepository houseLikeQueryRepository, Clock clock) {
+        MemberInputVersionService inputVersionService, SavedHouseService savedHouseService, Clock clock) {
         this.formService = formService;
         this.trackQueryRepository = trackQueryRepository;
         this.writer = writer;
         this.inputVersionService = inputVersionService;
-        this.houseLikeQueryRepository = houseLikeQueryRepository;
+        this.savedHouseService = savedHouseService;
         this.clock = clock;
     }
 
@@ -88,7 +88,7 @@ public class HousingApplicationRecordService {
 
         TerminationReason reason = request.terminationReason();
         OffsetDateTime createdAt = OffsetDateTime.now(clock);
-        LikedHouse savedHouse = houseLikeQueryRepository.findSavedHouse(memberId, version.noticeId()).orElse(null);
+        AppliedHouse savedHouse = savedHouseService.findAppliedHouse(memberId, version.noticeId()).orElse(null);
         long id = writer.createLinked(new LinkedRecord(memberId, version.noticeId(), version.noticeVersionId(),
             version.ruleRevision(), linked.applyTrackId(), linked.answers(), savedHouse, request.status().name(),
             reason != null, name(reason), createdAt));
