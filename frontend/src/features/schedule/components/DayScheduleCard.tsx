@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: sizes.dayCardSide,
   },
   date: {
-    ...textStyles.title30Bold,
+    ...textStyles.title28Bold,
     color: colors.textInverse,
   },
   count: {
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
     color: colors.textInverse,
   },
   todayLabel: {
-    ...textStyles.body16SemiBold,
+    ...textStyles.body16Bold,
     color: colors.textInverse,
   },
 });

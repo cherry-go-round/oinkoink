@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   step: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
     color: colors.textSecondary,
   },
   close: {
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[16],
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius[14],
+    borderRadius: radius[12],
     backgroundColor: colors.surface,
   },
   answerPressed: {
@@ -252,11 +252,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[12],
   },
   laterLabel: {
-    ...textStyles.body15Medium,
+    ...textStyles.body16Medium,
     color: colors.textSecondary,
   },
   error: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
     paddingTop: spacing[4],
     color: colors.statusError,
     textAlign: 'center',
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing[12],
   },
   footerLabel: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
     color: colors.textMuted,
   },
   footerDivider: {

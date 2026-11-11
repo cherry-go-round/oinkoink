@@ -226,14 +226,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.textAccent,
   },
   dayNumber: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
   },
   selectedNumber: {
-    fontFamily: textStyles.body13Bold.fontFamily,
+    fontFamily: textStyles.caption12Bold.fontFamily,
     color: colors.textAccent,
   },
   todayNumber: {
-    fontFamily: textStyles.body13Bold.fontFamily,
+    fontFamily: textStyles.caption12Bold.fontFamily,
     color: colors.textInverse,
   },
   barSlot: {
@@ -246,13 +246,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: fineSpacing[3],
     borderRadius: radius[4],
   },
-  // 두 막대 글자는 같은 굵기·크기(11/11 확정). 색만 막대마다 다르다. Figma 자간 -2%.
+  // 두 막대 글자는 같은 굵기·크기. 색만 막대마다 다르다. 막대가 좁아 Caption/10을 쓴다(-697). 자간 -2%.
   barLabel: {
-    ...textStyles.caption11SemiBold,
-    letterSpacing: -0.22,
+    ...textStyles.caption10Bold,
+    letterSpacing: -0.2,
   },
   more: {
-    ...textStyles.caption10SemiBold,
+    ...textStyles.caption10Medium,
     position: 'absolute',
     width: `${100 / 7}%`,
     height: sizes.scheduleMoreHeight,

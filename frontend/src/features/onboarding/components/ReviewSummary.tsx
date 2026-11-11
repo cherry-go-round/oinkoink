@@ -83,11 +83,11 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   rowSummary: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
   edit: {
-    ...textStyles.body13Bold,
+    ...textStyles.caption12Bold,
     color: colors.textSecondary,
   },
 });

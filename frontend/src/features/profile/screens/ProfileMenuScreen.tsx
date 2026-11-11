@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   rowDescription: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
   rowIcon: {

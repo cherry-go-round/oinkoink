@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   cardLabel: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
     marginBottom: fineSpacing[2],
   },
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[32],
   },
   note: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
     paddingHorizontal: spacing[4],
   },

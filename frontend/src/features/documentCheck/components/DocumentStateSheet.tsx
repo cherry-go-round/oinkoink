@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.textAccent,
   },
   personChipLabel: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
     color: colors.textSecondary,
   },
   personChipLabelSelected: {
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[8],
   },
   linkLabel: {
-    ...textStyles.body13Bold,
+    ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
 });

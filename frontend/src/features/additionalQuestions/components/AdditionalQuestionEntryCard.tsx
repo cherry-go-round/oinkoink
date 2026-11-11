@@ -59,7 +59,7 @@ const styles = StyleSheet.create({
     padding: spacing[16],
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius[14],
+    borderRadius: radius[16],
     backgroundColor: colors.surface,
   },
   title: {

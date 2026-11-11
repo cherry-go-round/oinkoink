@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[8],
   },
   lineLabel: {
-    ...textStyles.body15Medium,
+    ...textStyles.body16Medium,
     flexShrink: 1,
     color: colors.textPrimary,
   },

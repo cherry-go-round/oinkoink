@@ -56,12 +56,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSelected,
   },
   label: {
-    ...textStyles.body15Medium,
+    ...textStyles.body16Medium,
     flexShrink: 1,
     color: colors.textPrimary,
   },
   selectedLabel: {
-    ...textStyles.body15Bold,
+    ...textStyles.body16Bold,
     flexShrink: 1,
     color: colors.textAccent,
   },

@@ -32,7 +32,7 @@ export function FieldBox({ label, isFocused = false, message, children }: FieldB
 }
 
 export const fieldTextStyle = {
-  ...textStyles.body15Regular,
+  ...textStyles.body16Regular,
   color: colors.textPrimary,
 };
 
@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
     gap: fineSpacing[6],
   },
   label: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
     color: colors.textSecondary,
   },
   box: {

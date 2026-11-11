@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     color: colors.textAccent,
   },
   body: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
 });

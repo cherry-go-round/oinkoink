@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   list: {
     paddingVertical: fineSpacing[2],
     paddingHorizontal: fineSpacing[14],
-    borderRadius: radius[14],
+    borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
   },
   metList: {

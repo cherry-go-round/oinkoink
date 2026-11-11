@@ -262,11 +262,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgInfo,
   },
   noticeTitle: {
-    ...textStyles.body13Bold,
+    ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
   noticeBody: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
   footer: {

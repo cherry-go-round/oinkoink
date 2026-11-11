@@ -710,7 +710,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgInfo,
   },
   noticeTitle: {
-    ...textStyles.body13Bold,
+    ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
   noticeLink: {
@@ -781,7 +781,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   conditionalName: {
-    ...textStyles.body15Medium,
+    ...textStyles.body16Medium,
   },
   rowCopies: {
     ...textStyles.body16Bold,
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgInfo,
   },
   questionText: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
     color: colors.textPrimary,
   },
   people: {
@@ -851,7 +851,7 @@ const styles = StyleSheet.create({
     gap: spacing[8],
   },
   personName: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
     flexShrink: 1,
     color: colors.textPrimary,
   },

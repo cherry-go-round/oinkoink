@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgSubtle,
   },
   changeLabel: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
   changeValue: {

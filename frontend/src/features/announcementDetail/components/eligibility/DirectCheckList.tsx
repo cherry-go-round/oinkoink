@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing[12],
     paddingBottom: fineSpacing[2],
     paddingHorizontal: fineSpacing[14],
-    borderRadius: radius[14],
+    borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
   },
   guide: {

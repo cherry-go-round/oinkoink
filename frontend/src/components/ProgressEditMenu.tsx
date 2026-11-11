@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: sizes.popoverWidth,
     padding: spacing[8],
-    borderRadius: radius[14],
+    borderRadius: radius[16],
     backgroundColor: colors.surface,
     boxShadow: popoverShadow,
   },
