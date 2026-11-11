@@ -186,7 +186,7 @@ def _sh(key: str, name: str, *codes: str) -> SupplyTypeMapping:
     return SupplyTypeMapping(key, legal, name, SupplyFrame.UNIT, [{"splyTy": c} for c in codes])
 
 
-# 307 마이그레이션 뒤 SH 매핑 전부(V202611012300·V202611070720)
+# 541 마이그레이션 뒤 SH 매핑 전부(V202611012300·V202611070720·V202611111451)
 SH_ALL_MAPPINGS = [
     _sh("SH|HAPPY|행복주택", "행복주택", "07"),
     _sh("SH|NATIONAL|국민임대", "국민임대", "02"),
@@ -204,6 +204,9 @@ SH_ALL_MAPPINGS = [
     _sh("SH|JEONSE_LEASE|전세임대형든든주택", "전세임대형 든든주택", "20"),
     _sh("SH|JEONSE_LEASE|신혼신생아전세임대Ⅰ", "신혼·신생아 전세임대Ⅰ", "20"),
     _sh("SH|LEGACY_PUBLIC|재개발임대", "재개발임대", "02", "23"),
+    _sh("SH|LOCAL_PROGRAM|보증금지원형장기안심주택", "보증금지원형 장기안심주택", "05"),
+    _sh("SH|LOCAL_PROGRAM|희망하우징", "희망하우징", "06"),
+    _sh("SH|LEGACY_PUBLIC|공공주거환경임대", "공공·주거환경임대", "02"),
 ]
 
 
@@ -246,14 +249,35 @@ def test_sh_types_added_in_307(code: str, title: str, expected: str) -> None:
         ("13", "2026년 성북구 연극인주택 잔여세대 입주자 모집공고(26. 7. 8.)"),
         ("04", "2026년 일반주택형 미리내집(공공한옥) 잔여세대 입주자 모집공고(2026. 8. 24.)"),
         ("02", "[수정] 2026년 사당동 공공원룸 잔여세대 입주자모집공고(26. 1.30.)"),
-        ("02", "2025년 공공·주거환경임대주택 입주자 및 예비입주자 모집공고(2025.9.26.공고)"),
-        ("06", "2026년 2차 희망하우징(공공기숙사) 입주자 모집공고(2026. 9. 17.)"),
-        ("05", "2026년 제1차 보증금지원형 장기안심주택 입주자 모집공고"),
+        ("02", "2026년 사당동 공공원룸 잔여세대 입주자모집공고(26. 1.30.)"),
+        ("13", "[공고문] 2026-2차 사당동원룸 잔여세대 입주자모집공고(26. 6. 26.)"),
         ("11", "2026-3차 충신동 연극인 두레주택 잔여세대 입주자 모집공고(26. 8. 21.)"),
     ],
 )  # fmt: skip
-def test_sh_types_left_out_in_307_stay_unclassified(code: str, title: str) -> None:
+def test_sh_types_left_out_stay_unclassified(code: str, title: str) -> None:
     assert classify_product(_sh_notice(title, code), SH_ALL_MAPPINGS) is None
+
+
+@pytest.mark.parametrize(
+    ("code", "title", "expected"),
+    [
+        ("05", "2026년 제1차 보증금지원형 장기안심주택 입주자 모집공고",
+         "보증금지원형장기안심주택"),
+        ("05", "2025년 제2차 보증금지원형 장기안심주택 입주자 모집공고",
+         "보증금지원형장기안심주택"),
+        ("06", "2026년 2차 희망하우징(공공기숙사) 입주자 모집공고(2026. 9. 17.)", "희망하우징"),
+        ("06", "2026년 3차 희망하우징(공공기숙사) 잔여세대 입주자 모집공고(2026. 10. 28.)",
+         "희망하우징"),
+        ("02", "2025년 공공·주거환경임대주택 입주자 및 예비입주자 모집공고(2025.9.26.공고)",
+         "공공주거환경임대"),
+        ("02", "2026년 재개발임대주택 일반모집 공고(2026. 9. 9.)", "재개발임대"),
+        ("02", "2026년 국민임대주택 입주자 모집공고(2026.08.20.공고)", "국민임대"),
+    ],
+)  # fmt: skip
+def test_sh_types_added_in_541(code: str, title: str, expected: str) -> None:
+    """11/11 SH 게시판 실제 제목(541). 02는 섞인 코드라 제목에 상품명이 있어야 한다."""
+    mapping = classify_product(_sh_notice(title, code), SH_ALL_MAPPINGS)
+    assert mapping is not None and mapping.supply_type_key.split("|")[2] == expected
 
 
 def test_normalize_name_moves_type_number_after_product() -> None:
