@@ -39,6 +39,10 @@ interface JourneyAreaProps {
   onConditionInputPress: (condition: EligibilityCondition) => void;
   onPointsInputPress: (item: PointsItem) => void;
   onEvidencePress: (target: EvidenceTarget) => void;
+  /** 1단계 직접 확인 줄 「해당 없음」 체크·체크 풀기(-485) */
+  onDirectCheckChange: (condition: EligibilityCondition, checked: boolean) => void;
+  /** 근거가 없는 직접 확인 줄에서 공고 원문을 연다 */
+  onNoticeOpen: () => void;
 }
 
 interface StepEntry {
@@ -63,6 +67,8 @@ export function JourneyArea({
   onConditionInputPress,
   onPointsInputPress,
   onEvidencePress,
+  onDirectCheckChange,
+  onNoticeOpen,
 }: JourneyAreaProps) {
   const commonConditions =
     conditions?.conditions.filter((condition) => condition.scope.kind === 'COMMON') ?? [];
@@ -97,6 +103,8 @@ export function JourneyArea({
             isLast={isLast}
             onInputPress={onConditionInputPress}
             onEvidencePress={onEvidencePress}
+            onDirectCheckChange={onDirectCheckChange}
+            onNoticeOpen={onNoticeOpen}
           />
         ) : isConditionsFailed ? (
           <JourneyStep number={number} state="off" label="신청 자격" isLast={isLast}>

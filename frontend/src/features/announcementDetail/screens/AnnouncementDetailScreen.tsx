@@ -54,6 +54,7 @@ import { type FilterContext, sortUnitsByRegions } from '../filterContext';
 import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
 import { shareNoticeToKakaoTalk } from '../kakaoShare';
 import { useConditions } from '../hooks/useConditions';
+import { useDirectChecks } from '../hooks/useDirectChecks';
 import { useHousingUnits } from '../hooks/useHousingUnits';
 import { useSavedRecruitUnit } from '../hooks/useSavedRecruitUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
@@ -144,6 +145,10 @@ export function AnnouncementDetailScreen({
   const [questionMessage, setQuestionMessage] = useState<string | null>(null);
   // 찜 하트·입구 줄 안내(-593)
   const [likeMessage, setLikeMessage] = useState<string | null>(null);
+  const [directCheckMessage, setDirectCheckMessage] = useState<string | null>(null);
+  const { saveDirectCheck } = useDirectChecks(selectedTrack?.assessmentId ?? null, scenario, () =>
+    setDirectCheckMessage('저장하지 못했어요. 체크를 되돌렸어요.'),
+  );
   const questionSheet = useQuestionSheet(noticeId, setQuestionMessage);
   // 입구 카드는 보고 있는 신청 구분의 질문만 보여 주고, 버튼은 그 질문을 순서대로 이어 묻는다.
   const remainingQuestions = useAdditionalQuestions(
@@ -415,6 +420,10 @@ export function AnnouncementDetailScreen({
           onConditionInputPress={(condition) => handleInputPress(condition.linkAction)}
           onPointsInputPress={(item) => handleInputPress(item.linkAction)}
           onEvidencePress={handleEvidencePress}
+          onDirectCheckChange={(condition, checked) =>
+            saveDirectCheck(condition.conditionId, checked)
+          }
+          onNoticeOpen={handleNoticeOpenPress}
           identificationContent={
             selectedTrack.idStatus === 'MATCH' ? undefined : (
               <TrackIdentificationBlock
@@ -521,7 +530,12 @@ export function AnnouncementDetailScreen({
     <ActivityIndicator color={colors.textAccent} />
   );
   const toastMessage =
-    detail.toastMessage ?? linkErrorMessage ?? shareMessage ?? questionMessage ?? likeMessage;
+    detail.toastMessage ??
+    linkErrorMessage ??
+    shareMessage ??
+    questionMessage ??
+    likeMessage ??
+    directCheckMessage;
   const { hideToast: hideDetailToast } = detail;
   // 토스트는 onHide가 바뀌면 타이머를 다시 거므로 같은 함수를 유지한다.
   const hideToast = useCallback(() => {
@@ -530,6 +544,7 @@ export function AnnouncementDetailScreen({
     setShareMessage(null);
     setQuestionMessage(null);
     setLikeMessage(null);
+    setDirectCheckMessage(null);
   }, [hideDetailToast]);
 
   return (

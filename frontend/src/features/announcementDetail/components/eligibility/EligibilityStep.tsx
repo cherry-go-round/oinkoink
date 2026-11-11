@@ -27,6 +27,9 @@ interface EligibilityStepProps {
   isLast?: boolean;
   onInputPress: (condition: EligibilityCondition) => void;
   onEvidencePress: (target: EvidenceTarget) => void;
+  /** 직접 확인 줄 「해당 없음」 체크·체크 풀기(-485) */
+  onDirectCheckChange: (condition: EligibilityCondition, checked: boolean) => void;
+  onNoticeOpen: () => void;
 }
 
 // 할 일 먼저, 그다음 막힌 조건, 해당 없음. 충족한 조건은 맨 아래 한 줄로 접는다.
@@ -48,6 +51,8 @@ export function EligibilityStep({
   isLast = false,
   onInputPress,
   onEvidencePress,
+  onDirectCheckChange,
+  onNoticeOpen,
 }: EligibilityStepProps) {
   const directChecks = conditions.conditions.filter(isDirectCheckCondition);
   const commonConditions = conditions.conditions.filter(
@@ -114,7 +119,12 @@ export function EligibilityStep({
           <Text style={styles.empty}>이 유형에서 확인한 공통 조건이 없어요.</Text>
         ) : null}
         {directChecks.length > 0 ? (
-          <DirectCheckList conditions={directChecks} onEvidencePress={onEvidencePress} />
+          <DirectCheckList
+            conditions={directChecks}
+            onCheckChange={onDirectCheckChange}
+            onEvidencePress={onEvidencePress}
+            onNoticeOpen={onNoticeOpen}
+          />
         ) : null}
       </View>
     </JourneyStep>

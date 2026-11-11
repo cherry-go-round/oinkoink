@@ -207,6 +207,17 @@ export interface EligibilityCondition {
   linkAction: LinkAction | null;
   checkGuide: { text: string; url: string | null } | null;
   evidenceCount: number;
+  /**
+   * 직접 확인 줄(`reasonCode` `DIRECT_CHECK`)이면 「해당 없음」으로 체크했는지(A31·A32, -665). 그 밖의 줄은 null.
+   * 체크해도 `result`는 바뀌지 않는다.
+   */
+  checked: boolean | null;
+}
+
+/** A31 체크·A32 체크 풀기 응답(-665). `checked`는 처리한 뒤 상태다 */
+export interface DirectCheckResponse {
+  conditionId: string;
+  checked: boolean;
 }
 
 /** 순위 묶음별 결과. isBest = 대표 결과 */

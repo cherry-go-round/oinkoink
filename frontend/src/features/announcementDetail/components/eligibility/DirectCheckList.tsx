@@ -1,35 +1,123 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Badge } from '@/components/Badge';
 import type { EvidenceTarget } from '@/features/evidence/types';
+import { Checkbox } from '@/features/onboarding/components/Checkbox';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getConditionName } from '../../labels';
+import { getDirectCheckProgress } from '../../directChecks';
+import { DIRECT_CHECK_GUIDE_TEXT, getConditionName, getDirectCheckBadge } from '../../labels';
 import type { EligibilityCondition } from '../../types';
-import { ConditionDetails } from './ConditionDetails';
-import { ConditionRow } from './ConditionRow';
 
 interface DirectCheckListProps {
   conditions: EligibilityCondition[];
+  onCheckChange: (condition: EligibilityCondition, checked: boolean) => void;
   onEvidencePress: (target: EvidenceTarget) => void;
+  /** 근거가 없는 줄의 이름을 누르면 공고 원문을 연다 */
+  onNoticeOpen: () => void;
 }
 
-/** 자동 판정에서 빠져 사용자가 직접 확인할 조건 목록. 시안은 -418에서 정한다. */
-export function DirectCheckList({ conditions, onEvidencePress }: DirectCheckListProps) {
+/**
+ * 자동 판정에서 빠져 사용자가 공고문으로 직접 확인할 결격 조건 목록(-485).
+ * 늘 접힌 채 시작하고, 머리에 확인 상태(확인 전·확인 중·확인 완료)를 보인다.
+ * 줄마다 「해당 없음」을 체크한다. 체크해도 판정 결과는 바뀌지 않는다.
+ */
+export function DirectCheckList({
+  conditions,
+  onCheckChange,
+  onEvidencePress,
+  onNoticeOpen,
+}: DirectCheckListProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const badge = getDirectCheckBadge(getDirectCheckProgress(conditions));
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>신청 전에 직접 확인하세요</Text>
-      <View style={styles.list}>
-        {conditions.map((condition) => (
-          <ConditionRow
-            key={condition.conditionId}
-            name={getConditionName(condition)}
-            trailing={null}
-            details={<ConditionDetails condition={condition} onEvidencePress={onEvidencePress} />}
-          />
-        ))}
-      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: isExpanded }}
+        onPress={() => setIsExpanded((previous) => !previous)}
+        style={styles.header}
+      >
+        <Text style={styles.title}>신청 전에 직접 확인하세요</Text>
+        <Badge {...badge} />
+        <Image
+          source={require('@/assets/icons/row-expand.svg')}
+          style={[styles.expandIcon, isExpanded && styles.expandedIcon]}
+        />
+      </Pressable>
+      {isExpanded ? (
+        <View style={styles.list}>
+          <Text style={styles.guide}>{DIRECT_CHECK_GUIDE_TEXT}</Text>
+          {conditions.map((condition) => (
+            <DirectCheckRow
+              key={condition.conditionId}
+              condition={condition}
+              onCheckChange={onCheckChange}
+              onEvidencePress={onEvidencePress}
+              onNoticeOpen={onNoticeOpen}
+            />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+type DirectCheckRowProps = Omit<DirectCheckListProps, 'conditions'> & {
+  condition: EligibilityCondition;
+};
+
+/**
+ * 직접 확인 한 줄. 이름을 누르면 근거 시트(근거가 없으면 공고 원문), 오른쪽 「해당 없음」을 누르면 체크한다.
+ * 두 동작을 나란히 두어 버튼 안에 버튼이 들어가지 않게 한다(웹 `<button>` 중첩).
+ */
+function DirectCheckRow({
+  condition,
+  onCheckChange,
+  onEvidencePress,
+  onNoticeOpen,
+}: DirectCheckRowProps) {
+  const name = getConditionName(condition);
+  const isChecked = condition.checked === true;
+
+  function handleNamePress() {
+    if (condition.evidenceCount > 0) {
+      // 직접 확인 조건은 판정 대상이 아니라 근거 시트에도 결과 배지를 달지 않는다.
+      onEvidencePress({
+        subjectType: 'CONDITION',
+        subjectId: condition.conditionId,
+        title: name,
+        result: null,
+      });
+    } else {
+      onNoticeOpen();
+    }
+  }
+
+  return (
+    <View style={styles.row}>
+      <Pressable accessibilityRole="link" onPress={handleNamePress} style={styles.namePressable}>
+        <Text style={styles.name}>
+          {name}
+          <Text style={styles.nameLink}> ›</Text>
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: isChecked }}
+        accessibilityLabel={`${name} 해당 없음`}
+        onPress={() => onCheckChange(condition, !isChecked)}
+        hitSlop={spacing[8]}
+        style={styles.check}
+      >
+        <Checkbox isChecked={isChecked} />
+        <Text style={styles.checkLabel}>해당 없음</Text>
+      </Pressable>
     </View>
   );
 }
@@ -38,14 +126,59 @@ const styles = StyleSheet.create({
   container: {
     gap: spacing[8],
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
+  },
   title: {
     ...textStyles.caption12Bold,
+    flex: 1,
     color: colors.textSecondary,
   },
+  expandIcon: {
+    width: sizes.rowExpandIcon,
+    height: sizes.rowExpandIcon,
+  },
+  expandedIcon: {
+    transform: [{ rotate: '180deg' }],
+  },
   list: {
-    paddingVertical: fineSpacing[2],
+    paddingTop: spacing[12],
+    paddingBottom: fineSpacing[2],
     paddingHorizontal: fineSpacing[14],
     borderRadius: radius[14],
     backgroundColor: colors.bgSubtle,
+  },
+  guide: {
+    ...textStyles.caption12Regular,
+    color: colors.textSecondary,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: fineSpacing[10],
+    paddingVertical: spacing[12],
+  },
+  namePressable: {
+    flex: 1,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+  },
+  name: {
+    ...textStyles.body14Medium,
+    color: colors.textPrimary,
+  },
+  nameLink: {
+    color: colors.textMuted,
+  },
+  check: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[4],
+  },
+  checkLabel: {
+    ...textStyles.caption12Regular,
+    color: colors.textSecondary,
   },
 });

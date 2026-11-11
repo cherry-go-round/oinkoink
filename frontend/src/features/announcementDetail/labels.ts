@@ -4,6 +4,7 @@ import type { AgencyCode } from '@/features/announcements/types';
 import { getDayDiff, type DateKey } from '@/utils/date';
 
 import { BOOLEAN_FIELD_COPY, FIELD_LABELS } from './conditionFields';
+import type { DirectCheckProgress, DirectCheckState } from './directChecks';
 import type {
   AnalysisResponse,
   AnalysisTrack,
@@ -393,6 +394,29 @@ export function getConditionBadge(
     return { label: '미확인', tone: 'neutral' };
   }
   return CONDITION_BADGES[condition.result];
+}
+
+/** 「신청 전에 직접 확인하세요」 목록을 펼치면 맨 위에 한 번 보이는 안내(-485). 줄마다 쓰지 않는다 */
+export const DIRECT_CHECK_GUIDE_TEXT =
+  '아래 항목에 하나라도 해당하면 이 공고에 신청할 수 없어요. 공고문을 확인하고 해당하지 않는 항목에 체크해 주세요.';
+
+const DIRECT_CHECK_BADGES: Record<
+  DirectCheckState,
+  { label: string; tone: 'info' | 'error' | 'success' | 'neutral' }
+> = {
+  BEFORE: { label: '확인 전', tone: 'neutral' },
+  IN_PROGRESS: { label: '확인 중', tone: 'info' },
+  DONE: { label: '확인 완료', tone: 'success' },
+};
+
+/** 직접 확인 목록 머리의 상태 배지(-485). 다 확인하기 전에는 개수를 붙인다. 예: '확인 중 1/3' */
+export function getDirectCheckBadge(
+  progress: DirectCheckProgress,
+): (typeof DIRECT_CHECK_BADGES)[DirectCheckState] {
+  const badge = DIRECT_CHECK_BADGES[progress.state];
+  return progress.state === 'DONE'
+    ? badge
+    : { ...badge, label: `${badge.label} ${progress.checkedCount}/${progress.totalCount}` };
 }
 
 export type StepState = 'done' | 'need' | 'fail' | 'off';
