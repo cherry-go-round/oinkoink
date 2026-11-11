@@ -43,7 +43,7 @@ export const sizes = {
   topAppBarHeight: 56,
   iconButton: 36,
   iconLarge: 22,
-  tabIcon: 21,
+  tabIcon: 22, // 하단 탭 아이콘(Figma `1659:623`)
   iconMedium: 16,
   iconSmall: 14,
   bottomNavigationHeight: 78,

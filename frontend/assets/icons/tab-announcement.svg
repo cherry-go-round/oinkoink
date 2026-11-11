@@ -1,6 +1,8 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="21" height="21" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="&#234;&#179;&#181;&#234;&#179;&#160;">
-<path id="Vector" d="M7 5.25H18.375M7 10.5H18.375M7 15.75H18.375" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke="#98A0AA"/>
-<path id="Vector_2" d="M2.625 5.25H2.63375M2.625 10.5H2.63375M2.625 15.75H2.63375" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke="#98A0AA"/>
-</g>
+<svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="2" y="3" width="4" height="4" rx="2" fill="#C3C8D0"/>
+<rect x="8" y="3" width="12" height="4" rx="1.5" fill="#C3C8D0"/>
+<rect x="2" y="9" width="4" height="4" rx="2" fill="#C3C8D0"/>
+<rect x="8" y="9" width="12" height="4" rx="1.5" fill="#C3C8D0"/>
+<rect x="2" y="15" width="4" height="4" rx="2" fill="#C3C8D0"/>
+<rect x="8" y="15" width="12" height="4" rx="1.5" fill="#C3C8D0"/>
 </svg>
