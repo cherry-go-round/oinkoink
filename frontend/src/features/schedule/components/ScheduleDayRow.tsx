@@ -18,6 +18,8 @@ interface ScheduleDayRowProps {
   item: ScheduleItem;
   /** 고른 날. 아래 줄 문구(첫날·중간 날·마지막 날)가 이 날짜로 정해진다 */
   date: DateKey;
+  /** 오늘. 마감·발표가 오늘이면 아래 줄 앞에 「오늘」을 붙인다 */
+  today: DateKey;
   /** 공고 id → 진행 중 신청 기록 id. 일정에 신청 기록 id가 없을 때(홈 A21) 찾는다 */
   applicationIdByNoticeId?: ReadonlyMap<string, string>;
   /** 화면을 옮기기 직전. 그날 카드(Modal)는 여기서 닫아야 다음 화면 위에 남지 않는다 */
@@ -37,12 +39,13 @@ const EMPTY_APPLICATION_IDS: ReadonlyMap<string, string> = new Map();
 export function ScheduleDayRow({
   item,
   date,
+  today,
   applicationIdByNoticeId = EMPTY_APPLICATION_IDS,
   onNavigate,
   size = 'regular',
   disabled = false,
 }: ScheduleDayRowProps) {
-  const detail = getScheduleDetailText(item, date);
+  const detail = getScheduleDetailText(item, date, today);
   const isLarge = size === 'large';
 
   function handlePress() {

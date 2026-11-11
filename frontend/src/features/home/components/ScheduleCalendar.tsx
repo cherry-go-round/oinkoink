@@ -173,6 +173,7 @@ export function ScheduleCalendar({
               key={item.id}
               item={item}
               date={selected.date}
+              today={today}
               applicationIdByNoticeId={applicationIdByNoticeId}
             />
           ))}

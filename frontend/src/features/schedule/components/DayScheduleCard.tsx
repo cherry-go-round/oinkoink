@@ -227,6 +227,7 @@ export function DayScheduleCard({
                 >
                   <DayCard
                     date={cardDate}
+                    today={today}
                     items={items}
                     isPressBlocked={isDragging || isSliding}
                     onNavigate={onClose}
@@ -266,12 +267,14 @@ export function DayScheduleCard({
  */
 function DayCard({
   date,
+  today,
   items,
   isPressBlocked,
   onNavigate,
   onPress,
 }: {
   date: DateKey;
+  today: DateKey;
   items: ScheduleItem[];
   /** 끄는 중·넘기는 중이라 줄·옆 카드 누름을 막는다 */
   isPressBlocked: boolean;
@@ -299,6 +302,7 @@ function DayCard({
               key={item.id}
               item={item}
               date={date}
+              today={today}
               size="large"
               disabled={isPressBlocked}
               onNavigate={onNavigate}
