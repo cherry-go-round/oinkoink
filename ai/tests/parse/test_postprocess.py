@@ -385,6 +385,28 @@ def test_rank_table_without_head_keeps_first_row() -> None:
     assert [r.text for r in rows] == ["1순위 | 정선군 거주", "2순위 | 강원 거주", "3순위 | 그 밖"]
 
 
+def test_rank_table_with_spaced_ordinal_keeps_first_row() -> None:
+    """657 GH 경기행복주택 단지별 1순위 표: 「1 순 위」처럼 띄어 써도 첫 행(다산역A2)이 데이터
+    행이다. 예전에는 첫 행이 머리글이 되어 다산역A2의 연접지역이 행 글에서 빠졌다."""
+    blocks = _blocks(
+        _element(
+            0,
+            1,
+            "table",
+            "",
+            html="<table><tr><td>1 순 위</td><td>다산역 A2</td><td>남양주시·구리시</td></tr>"
+            "<tr><td>1 순 위</td><td>수원광교</td><td>수원시·의왕시</td></tr></table>",
+        ),
+    )
+
+    rows = build_table_rows(group_tables(blocks))
+
+    assert [r.text for r in rows] == [
+        "1 순 위 | 다산역 A2 | 남양주시·구리시",
+        "1 순 위 | 수원광교 | 수원시·의왕시",
+    ]
+
+
 def test_table_cell_drops_space_before_thousands_comma() -> None:
     """「1 ,282,119」(512 LH 992). 쉼표 뒤 공백 목록·칸이 합쳐진 숫자는 그대로 둔다."""
     grid = build_grid(

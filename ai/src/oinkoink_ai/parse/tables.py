@@ -38,7 +38,7 @@ _GROUPED_NUMBER = re.compile(r"^\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
 # 바로 위 행과 같은 칸이 이 길이 이상이면 묶음 렌더링에서 줄인다(514)
 REPEAT_MIN_CHARS = 40
 REPEAT_MARK = "(위 행과 같음)"
-_ORDINAL_CELL = re.compile(r"^\s*(?:제\s*)?\d\s*순위\s*$")
+_ORDINAL_CELL = re.compile(r"^\s*(?:제\s*)?\d\s*순\s*위\s*$")  # 「1 순 위」도(657 GH 경기행복주택)
 
 
 @dataclass

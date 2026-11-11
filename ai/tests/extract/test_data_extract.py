@@ -343,7 +343,7 @@ def test_data_prompt_channel_is_application_route() -> None:
     assert "ONLINE(인터넷·모바일), ONLINE_PC(인터넷 PC만)" in system
     assert "한 경로 신청자에게만 해당하는 일정에도 그 경로를 붙입니다" in system
     assert "신청 경로가 아니므로 CHANNEL 로 쓰지 않습니다" in system
-    assert PROMPT_VERSION == "660-v1"
+    assert PROMPT_VERSION == "657-v1"  # 660 뒤 657이 지시를 더 고침
 
 
 @pytest.mark.parametrize(
