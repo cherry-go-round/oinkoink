@@ -465,6 +465,11 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - API 모양은 그대로다. 「F1~F3 공고별 찜」 FE 연동 메모 04·04-1 행에 11/10 카드 항목 결정을 적었다: 대결 카드에 보증금·월세와 **출퇴근 시간**을 보이고, 어필 한 마디 말풍선은 생활환경만 비교한다
 - 출퇴근 시간은 F1에 싣지 않는다(A29는 요청마다 대중교통 경로를 부르고 하루 호출 상한이 있다). FE가 월드컵 시작 때 `complex` 좌표로 A29를 한 번 부른다
 
+### 11/11 직접 확인 줄 이름 (-661)
+
+- API 모양은 그대로다. A3 FE 표시 규칙만 더했다: 직접 확인 줄(`reasonCode` `DIRECT_CHECK`)은 `itemCode`와 상관없이 `subjectLabel`을 그대로 줄 이름으로 쓴다. 「외국인 신청 불가」와 「배우자 미등록 외국인·재외국민 신청 불가」가 둘 다 `FOREIGNER`라 「국적」 두 줄로 보이던 문제를 고친다. `OTHER_…` 직접 확인 줄에도 「기타 」를 붙이지 않는다
+- `subjectLabel`이 비면 전처럼 `itemCode` 표기를 쓴다. 일반 조건 줄·순위 줄 이름은 바뀌지 않는다
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -1386,7 +1391,7 @@ GET /me/assessments/{assessmentId}/conditions
 | `conditionId` | `AI/DB` | 조건 식별자 |
 | `scope` | `AI` | 공통 조건 / 순위 조건. 판정 응답의 순위 외 범위(`TIER`·`OTHER`)는 아직 칸이 없어 `COMMON`으로 준다(-251) |
 | `itemCode` | `AI` | 조건 대상 항목 코드. 아래 목록. 판정 응답에 `topic_code`가 생기기 전(-284 이전)에 저장된 판정 기록이면 `null` |
-| `subjectLabel` | `추출 DB` | 규칙의 원문 대상(예: "2순위 신청자"). `itemCode`가 `OTHER_…`면 "기타" + 이 값으로 표시 |
+| `subjectLabel` | `추출 DB` | 규칙의 원문 대상(예: "2순위 신청자"). `itemCode`가 `OTHER_…`면 "기타" + 이 값으로 표시. 직접 확인 줄(`reasonCode` `DIRECT_CHECK`)은 `itemCode`와 상관없이 이 값을 그대로 줄 이름으로 쓴다(-661) |
 | `sourceLabel` | `추출 DB` | 원문 조건 표기 그대로 |
 | `target` | `AI` | 본인/세대/부모 등 |
 | `result` | `AI` | 실제 조건 판정. 규칙 효과를 반영한 **요건 통과 여부**다(아래 "조건 `result`") |
@@ -1415,7 +1420,7 @@ DISABLED · CHILDREN · CONTRACT_HISTORY · SUBSCRIPTION
 | 위 목록 | 항목 표기로 매핑 (예: `INCOME` → 소득) |
 | `INCOME_ASSET` | 소득·자산을 한 규칙으로 묶은 조건(예: 제주 2순위). "소득·자산"으로 표시하고, 비교별 내용은 `parts[]`로 보여 준다 |
 | `POINTS_…` | 가점 항목 (A4) |
-| `OTHER_…` | "기타" + `subjectLabel` |
+| `OTHER_…` | "기타" + `subjectLabel`. 직접 확인 줄은 「기타」 없이 `subjectLabel`만(-661) |
 
 별도 칸(`topic_code`)을 두기로 했다(-352, 결정 기록). 판정 응답 `Condition.topic_code`가 들어오기 전까지는 규칙 `natural_key`의 마지막 조각이 이 코드다.
 
