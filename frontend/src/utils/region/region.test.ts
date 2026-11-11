@@ -1,7 +1,13 @@
 import { decodeInterestRegions, encodeInterestRegions } from './interestRegions';
 import { getRegionLabel, toggleRegionInSelection } from './region';
 import { toRegionCodes } from './regionCode';
-import { findRegionByCode, nationwideRegion, regionEntries } from './regionData';
+import {
+  findRegionByCode,
+  nationwideRegion,
+  PROVINCE_ORDER,
+  regionEntries,
+  regionOptions,
+} from './regionData';
 
 function region(code: string) {
   const value = findRegionByCode(code);
@@ -45,5 +51,30 @@ describe('지역 사전과 선택', () => {
     expect(() => decodeInterestRegions('v1|11110,99999')).toThrow();
     expect(() => decodeInterestRegions('v1|41000,41110')).toThrow();
     expect(() => decodeInterestRegions('broken')).toThrow();
+  });
+
+  test('시·도는 전국 다음 수도권부터, 시·군·구는 가나다순으로 보인다(-700)', () => {
+    expect(regionOptions.map((option) => option.province).slice(0, 5)).toEqual([
+      '전국',
+      '서울',
+      '경기',
+      '인천',
+      '부산',
+    ]);
+    expect(regionOptions.at(-1)?.province).toBe('제주');
+    // 시·도는 하나도 빠지지 않는다
+    const provinceCount = regionEntries.filter((entry) => entry.parentCode === null).length;
+    expect(regionOptions).toHaveLength(provinceCount + 1);
+    expect(PROVINCE_ORDER).toHaveLength(provinceCount);
+
+    const gyeonggi = regionOptions.find((option) => option.province === '경기');
+    const districts = gyeonggi?.districts ?? [];
+    expect(districts.slice(0, 3)).toEqual(['가평군', '고양시', '고양시 덕양구']);
+    expect([...districts].sort((a, b) => a.localeCompare(b, 'ko'))).toEqual(districts);
+  });
+
+  test('순서를 바꿔도 저장 값(시·도 이름·코드)은 그대로다', () => {
+    const jeonnam = regionOptions.find((option) => option.province.startsWith('전남'));
+    expect(jeonnam?.province).toBe(region('12000').province);
   });
 });
