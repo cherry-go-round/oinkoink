@@ -1,0 +1,131 @@
+{
+  "case_id": "LMC-18",
+  "product_key": "LH|PURCHASE|다자녀매입임대",
+  "notice_version_id": "NV-LH-2015122300020965-1",
+  "judge_date": "2026-11-09",
+  "title": "복지 자격 없음, 4인 소득 합 6,161,542원(70% 1원 초과) → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1984-04-04",
+      "residence_sido": "충청북도",
+      "residence_sigungu": "충청북도 청주시 상당구",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 4161542,
+      "applicant_total_assets": 100000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": true,
+      "is_engaged": false,
+      "marriage_date": "2012-05-01",
+      "has_co_registered_members": true,
+      "co_registered_relations": [
+        "SPOUSE",
+        "CHILD"
+      ],
+      "household_member_owns_house": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1987-07-07",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 2000000,
+          "total_assets": 0,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "C1",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2014-04-14",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      },
+      {
+        "member_id": "C2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2017-07-17",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "OTHER",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.10.29. 현재 미성년 직계비속(태아 포함, 2007.10.30. 이후 출생) 2명 이상을 양육하는 무주택세대구성원",
+      "pages": [
+        "공고문(청주) p.2 2. 신청자격"
+      ]
+    },
+    {
+      "condition": "부부 소득 4,161,542 + 2,000,000 = 6,161,542원 > 4인 70% 6,161,541원",
+      "pages": [
+        "공고문(청주) p.3 소득·자산 세부기준"
+      ]
+    },
+    {
+      "condition": "3순위: 1·2순위에 해당하지 않는 자",
+      "pages": [
+        "공고문(청주) p.3 입주자 선정 순위"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

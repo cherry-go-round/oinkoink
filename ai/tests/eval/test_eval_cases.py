@@ -41,6 +41,12 @@ PRODUCTS = {
         ("NV-SH-311962-1", "NV-SH-311965-1"),
         "SDP-",
     ),
+    # 653: 순위 없는 거창(지자체 접수)과 1~3순위가 있는 청주
+    "lh-multichild-purchase": (
+        "LH|PURCHASE|다자녀매입임대",
+        ("NV-LH-2015122300020933-1", "NV-LH-2015122300020965-1"),
+        "LMC-",
+    ),
 }
 RESULTS = set(OverallResult.__args__)  # type: ignore[attr-defined]
 REASONS = set(ReasonCode.__args__)  # type: ignore[attr-defined]

@@ -164,3 +164,16 @@ def test_table_form_phrase_also_triggers() -> None:
     result = add_prior_minor_axis(*_gh_income(), texts)
 
     assert PRIOR_AXIS in [a.name for a in result.lookup_tables[0].axes]
+
+
+def test_two_persons_phrase_also_triggers() -> None:
+    """LH 다자녀 매입임대 꼴: 「기존 미성년 자녀도 포함하여 최대 2인 자녀로 인정」(653)."""
+    texts = {
+        "C-1-0045": "소득 기준 표",
+        "C-1-0048": "기준일 이후 출산 자녀가 있는 경우에는 기준일 이전 출생한 "
+        "기존 미성년 자녀도 포함하여 최대 2인 자녀로 인정합니다.",
+    }
+
+    result = add_prior_minor_axis(*_gh_income(), texts)
+
+    assert PRIOR_AXIS in [a.name for a in result.lookup_tables[0].axes]
