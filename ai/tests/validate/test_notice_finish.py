@@ -21,7 +21,7 @@ from oinkoink_ai.schema.codes import (
 )
 from oinkoink_ai.schema.models import ApplyTrack, Effect, HouseholdScope, Rule
 from oinkoink_ai.schema.result import ExtractionResult
-from oinkoink_ai.validate.finalize import BundleValidation
+from oinkoink_ai.validate.finalize import ALWAYS_TRUE, BundleValidation
 from oinkoink_ai.validate.notice_finish import match_track, validate_notice_extraction
 
 SAMPLE = Path(__file__).parents[1] / "fixtures" / "extraction_samples" / "jeju-youth-purchase.json"
@@ -656,6 +656,74 @@ def test_no_house_rules_are_combined_not_a_conflict(sample) -> None:
         "all": [_SELF_NO_HOUSE, _all_no_house("HS-1"), _all_no_house("HS-2")]
     }
     assert set(report.dropped_rule_ids) >= {"R-t-B02-01", "R-t-B03-02"}
+
+
+def test_empty_placeholder_is_merged_into_engine_rule(sample) -> None:
+    """653 청주 다자녀: B03은 소득표가 없어 조건 없는 자리표시, B05가 소득표 규칙을 냈다."""
+    placeholder = _variant(
+        sample,
+        "R-t-B03-03",
+        method="UNSUPPORTED",
+        condition=ALWAYS_TRUE,
+        household_scope_id="HS-1",
+        evidence_clause_ids=["C-a"],
+        failure_reasons=["UNSUPPORTED"],
+    )
+    engine = _variant(
+        sample, "R-t-B05-01", condition=_all_no_house("HS-1"), household_scope_id="HS-1",
+        evidence_clause_ids=["C-b"],
+    )  # fmt: skip
+    report = _finish(placeholder, engine)
+
+    (rule,) = report.rules
+    assert rule.rule_id == "R-t-B05-01"
+    assert rule.conflict_group is None
+    assert rule.method == JudgmentMethod.ENGINE
+    assert rule.evidence_clause_ids == ["C-b", "C-a"]
+    assert not rule.failure_reasons
+    assert "R-t-B03-03" in report.dropped_rule_ids
+
+
+def test_empty_placeholder_matches_same_scope_from_other_bundle(sample) -> None:
+    """세대범위를 묶음마다 따로 냈어도(id가 다름) 내용이 같으면 같은 세대범위로 본다."""
+    scope = sample.household_scope[0].model_copy(update={"household_scope_id": "HS-t-B03-02"})
+    twin = scope.model_copy(update={"household_scope_id": "HS-t-B05-01"})
+    placeholder = _variant(
+        sample, "R-t-B03-03", method="UNSUPPORTED", condition=ALWAYS_TRUE,
+        household_scope_id="HS-t-B03-02",
+    )  # fmt: skip
+    engine = _variant(
+        sample, "R-t-B05-01", condition=_all_no_house("HS-t-B05-01"),
+        household_scope_id="HS-t-B05-01", certainty=Certainty.CONFIRMED,
+    )  # fmt: skip
+    report = validate_notice_extraction(
+        [
+            BundleValidation("B03", rules=[placeholder], household_scopes=[scope]),
+            BundleValidation("B05", rules=[engine], household_scopes=[twin]),
+        ],
+        {},
+        _prep(TWO_TRACKS[1]),
+    )
+
+    (rule,) = report.rules
+    assert rule.rule_id == "R-t-B05-01"
+    assert rule.conflict_group is None
+    assert rule.certainty == Certainty.CONFIRMED
+
+
+def test_empty_placeholder_with_other_scope_is_still_a_conflict(sample) -> None:
+    """세대범위가 다른 엔진 규칙은 같은 요건이라 볼 수 없어 자리표시를 남긴다."""
+    placeholder = _variant(
+        sample, "R-t-B03-03", method="UNSUPPORTED", condition=ALWAYS_TRUE, household_scope_id="HS-2"
+    )
+    engine = _variant(
+        sample, "R-t-B05-01", condition=_all_no_house("HS-1"), household_scope_id="HS-1"
+    )
+    report = _finish(placeholder, engine)
+
+    assert len(report.rules) == 2
+    assert len({r.conflict_group for r in report.rules}) == 1
+    assert None not in {r.conflict_group for r in report.rules}
 
 
 def test_combined_no_house_keeps_needs_review_from_llm(sample) -> None:

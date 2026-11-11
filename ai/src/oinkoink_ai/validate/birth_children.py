@@ -33,7 +33,8 @@ PRIOR_AXIS_VALUES = [0, 1, 2, 3, 4, 5]
 PRIOR_SUFFIX = "-PRIOR"
 _MAX_COUNTED = 2  # 「최대 2자녀로 인정」
 _TRIGGERS = (
-    re.compile(r"기존\s*미성년\s*자녀도?\s*포함하여\s*최대\s*2\s*자녀"),
+    # LH 다자녀·매입임대 꼴 「최대 2인 자녀로 인정」(653)
+    re.compile(r"기존\s*미성년\s*자녀도?\s*포함하여\s*최대\s*2\s*인?\s*자녀"),
     re.compile(r"28\s*일\s*전에\s*출생한\s*자녀가\s*있는"),
     re.compile(r"27\s*일\s*(?:이전|전에)\s*출생한\s*자녀"),
 )

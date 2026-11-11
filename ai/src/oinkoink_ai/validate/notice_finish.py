@@ -21,6 +21,8 @@
 - 요건 배제: 자격완화 공고가 배제한 소득·총자산 요건을 신청 자격 규칙에서 뺀다(448).
 - 배점 중복: 한 배점표 항목이 코드 여럿으로 나뉘고 근거가 "중복 대상은 하나만 인정"이면 규칙에
   같은 `points_exclusive_group`을 넣는다(396).
+- 조건 없는 자리표시: 기준표가 없는 묶음이 낸 늘 참 미등록 자격 규칙이, 같은 경로·세대범위의
+  엔진 자격 규칙과 충돌 묶음이면 자리표시를 버리고 근거를 엔진 규칙에 합친다(653).
 - 출생자녀 가산: 「기존 미성년자녀도 포함하여 최대 2자녀」 문구가 있으면 기준일 이후 출생 수로 찾는
   기준표에 기준일 전 미성년 자녀 축을 더한다(641, `birth_children.py`).
 - 값참조표·선정방식 합치기(③④), 양식 연결(⑥), 공고 행동·중복 제한(⑦)은 그 객체를 뽑는
@@ -110,6 +112,7 @@ def validate_notice_extraction(
         marks=report.marks,
         dropped_rule_ids=report.dropped_rule_ids,
         mark_label="P6b②",
+        scope_body=_describe_scope_bodies(scopes),
     )
     rules = _merge_topic_variants(rules, report)
     rules = _merge_split_rank_rules(rules, report)
@@ -576,6 +579,18 @@ _IDENTITY = {
     "source_label",
 }
 _EVIDENCE_LISTS = ("evidence_clause_ids", "source_clause_ids")
+
+
+def _describe_scope_bodies(scopes: Sequence[HouseholdScope]) -> dict[str, str]:
+    """세대범위 id → 내용(id·근거 뺌). 묶음끼리 같은 세대범위를 합치기 전이라 내용으로 본다."""
+    return {
+        scope.household_scope_id: json.dumps(
+            scope.model_dump(mode="json", exclude={"household_scope_id", *_IDENTITY}),
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        for scope in scopes
+    }
 
 
 def _merge_same_objects[T: (HouseholdScope, LookupTable)](
