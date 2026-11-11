@@ -2,7 +2,6 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { BottomSheet } from '@/features/onboarding/components/BottomSheet';
-import { InfoCard } from '@/features/onboarding/components/InfoCard';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -16,7 +15,11 @@ interface ProfileSaveConfirmSheetProps {
   onConfirm: () => void;
 }
 
-/** 저장 전 확인 시트(CHG-04). v1은 진행 중 신청이 없어 영향 공고 수를 보이지 않는다. */
+/**
+ * 저장 전 확인 시트(CHG-04). 바뀌는 항목의 이전 값 → 변경 값과, 저장 뒤 공고를 다시 열면 최신 정보로 결과를 확인한다는
+ * 안내 한 줄을 보인다. 「영향 공고 n건」·「결과가 바뀌었어요」는 넣지 않는다(-591 11/11 결정: 진행 중 신청 수는
+ * 실제 영향 공고 수가 아니고, 이전·새 결과를 안정적으로 비교할 값이 아직 없다).
+ */
 export function ProfileSaveConfirmSheet({
   changes,
   isSaving,
@@ -33,10 +36,10 @@ export function ProfileSaveConfirmSheet({
           </View>
         ))}
       </View>
-      <InfoCard
-        title="결과가 달라질 수 있어요"
-        body="공고 결과는 다시 볼 때 최신 정보로 확인해요. 앱 정보를 고쳐도 공급기관의 실제 심사 결과는 바뀌지 않아요."
-      />
+      <Text style={styles.notice}>
+        내 정보를 수정하면 신청 가능 여부가 달라질 수 있어요. 저장 후 공고를 다시 열면 최신 정보로
+        결과를 확인할 수 있어요.
+      </Text>
       <View style={styles.actions}>
         <View style={styles.action}>
           <Button label="취소" variant="light" size="medium" onPress={onCancel} />
@@ -67,6 +70,10 @@ const styles = StyleSheet.create({
   changeValue: {
     ...textStyles.body16Bold,
     color: colors.textPrimary,
+  },
+  notice: {
+    ...textStyles.body14Regular,
+    color: colors.textSecondary,
   },
   actions: {
     flexDirection: 'row',
