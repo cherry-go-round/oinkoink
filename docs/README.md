@@ -49,6 +49,12 @@
 | [프런트엔드 함수 네이밍](conventions/frontend/function-naming.md) | TypeScript/React 상세 규칙·예시·참고 자료 |
 | [AI 함수 네이밍](conventions/ai/function-naming.md) | Python/FastAPI 상세 규칙·예시·참고 자료 |
 
+## 설계
+
+| 문서 | 용도 |
+| --- | --- |
+| [주요 흐름 시퀀스 다이어그램](design/sequence-diagrams.md) | 공고 관통·신청 기록·서류 체크·중복신청 대조 4개 흐름의 호출 순서·저장 위치·입력 버전 |
+
 ## 계획서·결과 문서
 
 - [계획서 템플릿](templates/plan.md) → `docs/plan/<파트>/<KEY>-<설명>.md`
