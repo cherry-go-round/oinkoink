@@ -142,6 +142,41 @@ describe('표기', () => {
     expect(getPriorityOptionLabel(youthOptions[0], options)).toBe('1순위 · 수급자');
     expect(getPriorityOptionLabel(youthOptions[4], options)).toBe('3순위');
   });
+
+  it('같은 순위의 원문 표기가 같으면 거주 지역 요약으로 나눈다(-672)', () => {
+    const rule = { trackId: 'gongju', itemCode: null, sourceLabel: '선정방법 2순위' };
+    const options = [
+      {
+        ...rule,
+        optionId: 'gongju:R-1',
+        rank: 1,
+        conditionId: 'R-1',
+        regionLabel: '충청남도 공주시 거주',
+      },
+      {
+        ...rule,
+        optionId: 'gongju:R-2',
+        rank: 2,
+        conditionId: 'R-2',
+        regionLabel: '대전광역시 유성구 거주',
+      },
+      {
+        ...rule,
+        optionId: 'gongju:R-3',
+        rank: 2,
+        conditionId: 'R-3',
+        regionLabel: '천안시·아산시 외 4곳 거주',
+      },
+      { ...rule, optionId: 'gongju:R-4', rank: 2, conditionId: 'R-4', regionLabel: null },
+    ];
+
+    expect(options.map((option) => getPriorityOptionLabel(option, options))).toEqual([
+      '1순위',
+      '2순위 · 대전광역시 유성구 거주',
+      '2순위 · 천안시·아산시 외 4곳 거주',
+      '2순위 · 선정방법 2순위',
+    ]);
+  });
 });
 
 describe('③ 선택지', () => {

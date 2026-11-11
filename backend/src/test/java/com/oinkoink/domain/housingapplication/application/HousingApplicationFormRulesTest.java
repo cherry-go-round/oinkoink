@@ -145,9 +145,9 @@ class HousingApplicationFormRulesTest {
         givenVersion("COMPLEX", 0);
         givenAssessment(JudgmentStatus.NOT_EVALUATED, Freshness.CURRENT);
         when(noticeQuery.findRankRules(VERSION_ID, 0)).thenReturn(List.of(
-            new RankRule("AT-youth", 1, "R-1", "RESIDENCE", "청년 1순위"),
-            new RankRule("AT-newlywed", 1, "R-2", "RESIDENCE", "신혼부부 1순위"),
-            new RankRule(null, 2, "R-3", "INCOME", "공고 공통 규칙")));
+            new RankRule("AT-youth", 1, "R-1", "RESIDENCE", "청년 1순위", List.of(), false),
+            new RankRule("AT-newlywed", 1, "R-2", "RESIDENCE", "신혼부부 1순위", List.of(), false),
+            new RankRule(null, 2, "R-3", "INCOME", "공고 공통 규칙", List.of(), false)));
 
         HousingApplicationFormResponse form = service.getHousingApplicationForm(MEMBER_ID, NOTICE);
 
@@ -155,6 +155,24 @@ class HousingApplicationFormRulesTest {
             .extracting(HousingApplicationFormResponse.PriorityCategoryOption::optionId)
             .containsExactly("AT-youth:R-1", "AT-newlywed:R-2");
         assertThat(form.fields().priorityCategory()).isEqualTo(HIDDEN);
+    }
+
+    @Test
+    void sameRankOptionsCarryTheResidenceRegionOfTheRule() {
+        givenVersion("COMPLEX", 0);
+        givenAssessment(JudgmentStatus.NOT_EVALUATED, Freshness.CURRENT);
+        when(noticeQuery.findRankRules(VERSION_ID, 0)).thenReturn(List.of(
+            new RankRule("AT-youth", 2, "R-1", "RESIDENCE", "선정방법 2순위", List.of("대전광역시 유성구"), false),
+            new RankRule("AT-youth", 2, "R-2", "OTHER_NEARBY", "선정방법 2순위",
+                List.of("충청남도 천안시", "충청남도 아산시", "충청남도 계룡시"), false),
+            new RankRule("AT-youth", 3, "R-3", "OTHER_REMAINDER", "선정방법 3순위", List.of(), true),
+            new RankRule("AT-newlywed", 1, "R-4", "INCOME", "신혼부부 1순위", List.of(), false)));
+
+        HousingApplicationFormResponse form = service.getHousingApplicationForm(MEMBER_ID, NOTICE);
+
+        assertThat(form.priorityCategoryOptions())
+            .extracting(HousingApplicationFormResponse.PriorityCategoryOption::regionLabel)
+            .containsExactly("대전광역시 유성구 거주", "천안시·아산시 외 1곳 거주", "그 밖의 지역 거주", null);
     }
 
     private void givenVersion(@Nullable String supplyFrame, @Nullable Integer ruleRevision) {

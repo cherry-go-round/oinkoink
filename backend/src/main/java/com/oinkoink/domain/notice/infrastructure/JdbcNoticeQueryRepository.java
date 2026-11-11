@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,6 +46,9 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     /** 화면에 보이는 기준표(명세 A17). 판정용 소득·자산 기준표는 Java가 읽지 않는다 */
     private static final Set<String> DISPLAY_TABLE_KINDS = Set.of("SUPPORT_LIMIT", "SELF_PAYMENT",
         "LEASE_INTEREST_RATE");
+
+    /** 순위 규칙 선택지에 지역 이름을 붙일 때 읽는 거주지 사실(-672) */
+    private static final Set<String> RESIDENCE_FACTS = Set.of("residence_sido", "residence_sigungu");
 
     private static final String VERSION_SELECT = """
         select n.notice_id, n.service_notice_id, n.source_url,
@@ -121,6 +125,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     }
 
     private final JdbcClient jdbcClient;
+
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     public JdbcNoticeQueryRepository(JdbcClient jdbcClient) {
@@ -404,7 +409,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
         return jdbcClient.sql("""
                 select c.source_apply_track_id, (r.payload_json->'effect'->>'value')::numeric::int as rank,
                        r.source_rule_id, r.natural_key, r.payload_json->>'topic_code' as topic_code,
-                       r.payload_json->>'source_label' as source_label
+                       r.payload_json->>'source_label' as source_label, r.condition_json::text as condition_json
                 from housing.assessment_rule r
                 left join housing.housing_application_category c on c.apply_track_id = r.apply_track_id
                 where r.notice_version_id = :noticeVersionId and r.rule_revision = :ruleRevision
@@ -414,13 +419,67 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> new RankRule(
-                rs.getString("source_apply_track_id"),
-                rs.getInt("rank"),
-                rs.getString("source_rule_id"),
-                itemCode(rs.getString("topic_code"), rs.getString("natural_key")),
-                Objects.requireNonNullElse(rs.getString("source_label"), "")))
+            .query((rs, rowNum) -> {
+                ResidenceCondition residence = readResidence(rs.getString("condition_json"));
+                return new RankRule(
+                    rs.getString("source_apply_track_id"),
+                    rs.getInt("rank"),
+                    rs.getString("source_rule_id"),
+                    itemCode(rs.getString("topic_code"), rs.getString("natural_key")),
+                    Objects.requireNonNullElse(rs.getString("source_label"), ""),
+                    List.copyOf(residence.regions),
+                    residence.excluded);
+            })
             .list();
+    }
+
+    /** 거주지 조건의 지역 이름(원문 순서, 중복 없음)과 {@code not} 안에 거주지 조건이 있는지. 조건식을 읽으며 채운다. */
+    private static final class ResidenceCondition {
+        private final Set<String> regions = new LinkedHashSet<>();
+        private boolean excluded;
+    }
+
+    private ResidenceCondition readResidence(@Nullable String conditionJson) {
+        ResidenceCondition residence = new ResidenceCondition();
+        if (conditionJson != null) {
+            collectResidence(readJson(conditionJson), false, residence);
+        }
+        return residence;
+    }
+
+    /**
+     * 조건식을 내려가며 {@code residence_sido}·{@code residence_sigungu}의 {@code in}({@code set})·{@code eq}({@code value})
+     * 지역 이름을 모은다. {@code all}·{@code any}는 안을 그대로, {@code not} 안은 제외로 본다.
+     */
+    private static void collectResidence(JsonNode node, boolean negated, ResidenceCondition residence) {
+        if (node.isArray()) {
+            node.forEach(child -> collectResidence(child, negated, residence));
+            return;
+        }
+        if (!node.isObject()) {
+            return;
+        }
+        collectResidence(node.path("all"), negated, residence);
+        collectResidence(node.path("any"), negated, residence);
+        collectResidence(node.path("not"), !negated, residence);
+        for (String operator : List.of("in", "eq")) {
+            if (!RESIDENCE_FACTS.contains(node.path(operator).path("user").asString(""))) {
+                continue;
+            }
+            if (negated) {
+                residence.excluded = true;
+                continue;
+            }
+            JsonNode values = operator.equals("in") ? node.path("set") : node.path("value");
+            if (values.isString()) {
+                residence.regions.add(values.asString());
+            }
+            values.forEach(value -> {
+                if (value.isString()) {
+                    residence.regions.add(value.asString());
+                }
+            });
+        }
     }
 
     /**

@@ -44,7 +44,10 @@ export function getSupplyOptionLabel(supplyClass: SupplyClass): string {
   return getSupplyClassLabel(supplyClass) ?? '기타';
 }
 
-/** 선정순위 표기. '3순위', 같은 순위가 여럿이면 '1순위 · 수급자'. */
+/**
+ * 선정순위 표기. '3순위', 같은 순위가 여럿이면 '1순위 · 수급자'.
+ * 뒤에 붙는 이름은 항목 이름 → 거주 지역 요약(「2순위 · 대전광역시 유성구 거주」, -672) → 원문 표기 순서다.
+ */
 export function getPriorityOptionLabel(
   option: PriorityCategoryOption,
   options: readonly PriorityCategoryOption[],
@@ -57,7 +60,7 @@ export function getPriorityOptionLabel(
     return rankLabel;
   }
   const itemLabel = option.itemCode ? PRIORITY_ITEM_LABELS[option.itemCode] : undefined;
-  return `${rankLabel} · ${itemLabel ?? option.sourceLabel}`;
+  return `${rankLabel} · ${itemLabel ?? option.regionLabel ?? option.sourceLabel}`;
 }
 
 function getAnswerStateLabel(answer: FieldAnswer<string>): string | null {
