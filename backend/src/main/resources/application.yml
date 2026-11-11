@@ -66,8 +66,10 @@ oinkoink:
     detail-timeout: 1500ms
     batch-timeout: 3s
     # 판정 API의 엔진 버전(ai judgment/engine.py ENGINE_VERSION과 같은 값, -236). 판정 기록 재사용 판단에만 쓴다.
-    # 엔진을 올리고 이 값을 안 바꾸면 기록을 재사용하지 못하고 매번 다시 판정한다(틀린 결과를 재사용하지는 않는다)
-    engine-version: ${JUDGMENT_ENGINE_VERSION:0.7.0}
+    # 엔진을 올리고 이 값을 안 바꾸면 저장한 기록을 찾지 못한다(틀린 결과를 재사용하지는 않는다). 공고를 열 때마다
+    # 다시 판정하고, 기록만 읽는 추가 질문 조회(A22)는 404로 실패한다(-658).
+    # ai 테스트 tests/judgment/test_engine_version_sync.py가 두 값이 같은지 본다
+    engine-version: ${JUDGMENT_ENGINE_VERSION:0.7.2}
     # 판정 요청에 프로필 시점별 값(person.fact_history)을 실을지(-578). 엔진이 이 칸을 받기 전에 켜면
     # 값이 바뀐 회원의 판정이 422로 실패하므로 기본은 끈다. 엔진 배포 뒤 켠다
     send-fact-history: ${JUDGMENT_SEND_FACT_HISTORY:false}
