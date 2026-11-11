@@ -1,6 +1,8 @@
 package com.oinkoink.domain.member.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -9,6 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,9 +25,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.oinkoink.domain.member.infrastructure.persistence.MemberPlaceRepository;
 import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -51,6 +59,9 @@ class PlaceIntegrationTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @MockitoSpyBean
+    private MemberPlaceRepository memberPlaceRepository;
 
     private long memberId;
 
@@ -106,6 +117,52 @@ class PlaceIntegrationTest {
         createPlace(place("장소6"))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value("PLACE_LIMIT_EXCEEDED"));
+    }
+
+    @Test
+    void concurrentPlaceCreation() throws Exception {
+        for (int i = 1; i <= 4; i++) {
+            createPlace(place("기존" + i)).andExpect(status().isOk());
+        }
+        CountDownLatch firstCounted = new CountDownLatch(1);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+        CountDownLatch secondCounted = new CountDownLatch(1);
+        CountDownLatch secondStarted = new CountDownLatch(1);
+        AtomicInteger counts = new AtomicInteger();
+        doAnswer(invocation -> {
+            Object count = invocation.callRealMethod();
+            if (counts.incrementAndGet() == 1) {
+                firstCounted.countDown();
+                if (!releaseFirst.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("첫 번째 요청 대기 시간 초과");
+                }
+            } else {
+                secondCounted.countDown();
+            }
+            return count;
+        }).when(memberPlaceRepository).countPlaces(anyLong());
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> createPlace(place("추가1")).andReturn().getResponse());
+            try {
+                assertThat(firstCounted.await(10, TimeUnit.SECONDS)).isTrue();
+                var second = executor.submit(() -> {
+                    secondStarted.countDown();
+                    return createPlace(place("추가2")).andReturn().getResponse();
+                });
+                assertThat(secondStarted.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(secondCounted.await(1, TimeUnit.SECONDS)).isFalse();
+                releaseFirst.countDown();
+                assertThat(first.get(20, TimeUnit.SECONDS).getStatus()).isEqualTo(200);
+                var response = second.get(20, TimeUnit.SECONDS);
+                assertThat(response.getStatus()).isEqualTo(409);
+                assertThat(MAPPER.readTree(response.getContentAsString()).path("error").path("code").asString())
+                    .isEqualTo("PLACE_LIMIT_EXCEEDED");
+            } finally {
+                releaseFirst.countDown();
+            }
+        }
+        assertThat(placeCount(memberId)).isEqualTo(5);
     }
 
     @Test

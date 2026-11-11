@@ -46,6 +46,14 @@ public class MemberPlaceRepository {
             .optional();
     }
 
+    /** 같은 회원의 장소 추가를 트랜잭션이 끝날 때까지 직렬화한다. */
+    public void lockMember(long memberId) {
+        jdbcClient.sql("select member_id from housing.member where member_id = :memberId for update")
+            .param("memberId", memberId)
+            .query(Long.class)
+            .optional();
+    }
+
     /** 회원이 저장한 장소 수 */
     public long countPlaces(long memberId) {
         return jdbcClient.sql("select count(*) from housing.member_place where member_id = :memberId")
