@@ -86,11 +86,6 @@ export function AnnouncementListScreen({
     setIsRegionSheetOpen(true);
   }
 
-  function handleRegionChangePress() {
-    setIsFilterSheetOpen(false);
-    handleRegionSheetOpen();
-  }
-
   function handleAnnouncementPress(noticeId: string) {
     // 목록에서 고른 신청대상·지역을 넘겨 상세가 그 유형·지역부터 보이게 한다(-327 완료 기준 4).
     router.push({
@@ -101,6 +96,16 @@ export function AnnouncementListScreen({
       },
     });
   }
+
+  const regionSheet = isRegionSheetOpen && (
+    <InterestRegionSheet
+      regionOptions={regionOptions}
+      initialRegions={filters.regions}
+      onApply={handleRegionApply}
+      onClose={() => setIsRegionSheetOpen(false)}
+      error={interestRegions.saveError}
+    />
+  );
 
   const emptyState = getEmptyState({
     statusTab,
@@ -179,23 +184,19 @@ export function AnnouncementListScreen({
         }
       />
 
-      {isFilterSheetOpen && (
+      {/* 필터 시트에서 지역을 바꿀 때는 필터 시트를 닫지 않고 그 안에 지역 시트를 띄운다(-647). */}
+      {isFilterSheetOpen ? (
         <FilterSheet
           statusTab={statusTab}
           initialFilters={filters}
           onApply={handleFilterApply}
-          onRegionChangePress={handleRegionChangePress}
+          onRegionChangePress={handleRegionSheetOpen}
           onClose={() => setIsFilterSheetOpen(false)}
-        />
-      )}
-      {isRegionSheetOpen && (
-        <InterestRegionSheet
-          regionOptions={regionOptions}
-          initialRegions={filters.regions}
-          onApply={handleRegionApply}
-          onClose={() => setIsRegionSheetOpen(false)}
-          error={interestRegions.saveError}
-        />
+        >
+          {regionSheet}
+        </FilterSheet>
+      ) : (
+        regionSheet
       )}
     </View>
   );

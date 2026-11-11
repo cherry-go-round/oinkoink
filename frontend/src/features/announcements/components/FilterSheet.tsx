@@ -20,12 +20,15 @@ interface FilterSheetProps {
   onApply: (filters: AnnouncementFilters) => void;
   onRegionChangePress: () => void;
   onClose: () => void;
+  /** 이 시트 위에 띄울 시트(관심 지역 시트). iOS는 Modal을 형제로 두 개 띄우지 못해 안에 넣는다. */
+  children?: ReactNode;
 }
 
 /**
  * 전체 필터 시트(Figma `358:111`·`358:279`). 열 때마다 새로 그려지므로 닫으면 고르던 내용은 버려진다.
  * '공고 n건 보기'를 눌러야 목록에 반영된다. 건수는 고를 때마다 A13으로 받는다.
  * 선택지는 labels의 전체 코드를 항상 보여 주고, 공고가 없는 값은 건수 0으로 알린다.
+ * 지역은 시트 안에서 고르지 않는다. 바꾸면 바로 저장되는 관심 지역이라 매번 initialFilters.regions를 따른다.
  */
 export function FilterSheet({
   statusTab,
@@ -33,12 +36,15 @@ export function FilterSheet({
   onApply,
   onRegionChangePress,
   onClose,
+  children,
 }: FilterSheetProps) {
   const insets = useSafeAreaInsets();
   const [draftFilters, setDraftFilters] = useState(initialFilters);
-  const { data: count } = useNoticeCount(statusTab, draftFilters);
+  // 시트를 연 뒤 관심 지역을 바꿔도 요약·건수·적용 값이 바뀐 지역을 쓰게 한다(-647).
+  const currentFilters: AnnouncementFilters = { ...draftFilters, regions: initialFilters.regions };
+  const { data: count } = useNoticeCount(statusTab, currentFilters);
 
-  const regionSummary = draftFilters.regions.map(getRegionLabel).join(' · ');
+  const regionSummary = currentFilters.regions.map(getRegionLabel).join(' · ');
 
   return (
     <Modal animationType="slide" statusBarTranslucent onRequestClose={onClose}>
@@ -126,11 +132,12 @@ export function FilterSheet({
             <Button
               // 세는 중에는 숫자를 비워 둔다.
               label={count !== null ? `공고 ${count}건 보기` : '공고 보기'}
-              onPress={() => onApply(draftFilters)}
+              onPress={() => onApply(currentFilters)}
             />
           </View>
         </View>
       </View>
+      {children}
     </Modal>
   );
 }
