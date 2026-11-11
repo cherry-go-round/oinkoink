@@ -15,6 +15,7 @@ import {
   findMockSchedule,
   findMockSummary,
   mockAnalysisScenarios,
+  saveMockDirectCheck,
 } from '@/features/announcementDetail/mocks';
 import type { MyTrackRequest } from '@/features/announcementDetail/types';
 import {
@@ -512,6 +513,17 @@ const MOCK_ROUTES: MockRoute[] = [
     method: 'GET',
     pattern: '/me/assessments/:assessmentId/ranking',
     data: ({ assessmentId }: Record<string, string>) => findMockRanking(assessmentId, 'ready'),
+  },
+  // 직접 확인 줄 「해당 없음」 체크 A31·A32(-485). 앱이 켜져 있는 동안 메모리에 저장한다.
+  {
+    method: 'PUT',
+    pattern: '/me/assessments/:assessmentId/direct-checks/:conditionId',
+    data: ({ conditionId }: Record<string, string>) => saveMockDirectCheck(conditionId, true),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/assessments/:assessmentId/direct-checks/:conditionId',
+    data: ({ conditionId }: Record<string, string>) => saveMockDirectCheck(conditionId, false),
   },
   {
     method: 'PUT',
