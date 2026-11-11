@@ -127,7 +127,7 @@
 | `uv run python -m oinkoink_ai.evaluation --extraction-dir …\ext-db-public --product "GH\|NATIONAL\|국민임대"` | `eval-20261111T021337Z` 위 표 |
 
 - 생략·실행 불가 항목과 이유: 사람 원문 대조는 티켓 밖(-655 대조표). 판정 API 호출 확인은 판정을 연 뒤에 한다.
-- 최신 기준 브랜치 반영 여부: `origin/develop` `0e316dcb`에서 땄다. push 전에 다시 rebase한다(653·654가 README·형식 검사를 고친다).
+- 최신 기준 브랜치 반영 여부: `origin/develop` `0e316dcb`에서 땄고 `4a73c227`(-653 머지, 엔진 0.7.2)로 rebase했다(충돌 없음). rebase 뒤 `uv run pytest -q` 2330 passed·56 skipped, ruff 통과, DB 공개 차수 재평가 `eval-20261111T021924Z`(엔진 0.7.2, `eb0b5b56`)도 공고 대표 19/19·경로 16/19·잘못된 "지원 가능"·"지원 불가" 0·처리 실패 0으로 같다.
 
 ## 5. 남은 것·위험
 
