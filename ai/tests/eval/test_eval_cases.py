@@ -33,6 +33,8 @@ PRODUCTS = {
     ),
     # 619: 개발 DB에 하나뿐인 GH 장기전세 의정부 탑석센트럴자이
     "gh-long-jeonse": ("GH|LONG_JEONSE|장기전세", "NV-GH-845-1", "GLJ-"),
+    # 655: 개발 DB에 하나뿐인 GH 국민임대 안성공도 참아름 2단지
+    "gh-national": ("GH|NATIONAL|국민임대", "NV-GH-843-1", "GNR-"),
     # 618: 대상이 다른 두 공고(구로구 도전숙 청년창업인, 강북구 신혼부부·한부모)
     "sh-demand-purchase": (
         "SH|PURCHASE|수요자맞춤형매입임대",

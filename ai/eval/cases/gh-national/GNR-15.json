@@ -1,0 +1,77 @@
+{
+  "case_id": "GNR-15",
+  "product_key": "GH|NATIONAL|국민임대",
+  "notice_version_id": "NV-GH-843-1",
+  "judge_date": "2026-11-24",
+  "title": "1인 자동차가액 4,600만(기준 4,542만 초과) → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1983-03-03",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 안성시",
+      "residence_move_in_date": "2018-03-01",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 2000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": true,
+      "applicant_car_value": 46000000,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "residence_start_date": "2018-03-01",
+      "is_sme_manufacturing_worker": false,
+      "is_construction_worker_1yr": false,
+      "has_subscription_account": true,
+      "subscription_join_date": "2016-01-10",
+      "subscription_payment_count": 30,
+      "subscription_payment_amount": 3000000
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "last_national_rental_contract_date",
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.09. 현재 성년자(만 19세 이상)인 무주택세대구성원",
+      "pages": [
+        "공고문 p.6 4. 신청자격",
+        "공고문 p.6 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "자동차가액 4,542만 이하(출생자녀 없음) → 4,600만 초과",
+      "pages": [
+        "공고문 p.8 자산 기준",
+        "공고문 p.20 소득 및 자산 산정방법"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}
