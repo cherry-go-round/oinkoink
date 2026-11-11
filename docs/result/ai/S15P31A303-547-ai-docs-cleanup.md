@@ -5,7 +5,7 @@
 - 티켓: https://ssafy.atlassian.net/browse/S15P31A303-547
 - 브랜치: `docs/S15P31A303-547-ai-docs-cleanup`
 - 계획서: [S15P31A303-547-ai-docs-cleanup.md](../../plan/ai/S15P31A303-547-ai-docs-cleanup.md)
-- 한 줄 요약: AI 파트 입구 문서 3개(`ai/docs/` 파이프라인 한 장 요약·서버 운영 절차·결과 문서 146개 색인)를 만들었다. 지금 코드와 다른 README 11개를 고치고, README가 없던 `judgment`·`evaluation`·`reference`에 README를 더했다. 문서만 바뀌었다.
+- 한 줄 요약: AI 파트 입구 문서 3개(`ai/docs/` 파이프라인 한 장 요약·서버 운영 절차·결과 문서 148개 색인)를 만들었다. 지금 코드와 다른 README 11개를 고치고, README가 없던 `judgment`·`evaluation`·`reference`에 README를 더했다. 문서만 바뀌었다.
 
 ## 2. 구조
 
@@ -13,7 +13,7 @@
 | --- | --- |
 | `ai/docs/pipeline.md`(새) | 트리거부터 판정 API까지 Mermaid 그림 1개와 단계 표(하는 일·저장·코드), 실패 처리와 품질 보는 곳 |
 | `ai/docs/operations.md`(새) | 지켜야 할 것(읽기 전용·크레딧 확인·쓰는 명령), 서버에서 명령 돌리기, 일일 배치 설정 표, 배치 뒤 품질 지표(544), 지난 공고 채우기 명령 표, 재추출(500)·적재 스크립트(396·525), 판정 열기, 엔진 버전 |
-| `ai/docs/result-index.md`(새) | 결과 문서 146개를 12개 영역 표로. 칸: 티켓·제목·한 줄 요약·수치 |
+| `ai/docs/result-index.md`(새) | 결과 문서 148개(이 문서와 655 포함)를 12개 영역 표로. 칸: 티켓·제목·한 줄 요약·수치 |
 | `ai/README.md` | 입구 문서 3개 표, 판정 API가 DB 공개 차수로 계산함, 운영 두 단락을 `operations.md`로 옮기고 링크, 「폴더 구조」에 빠진 패키지·테스트 폴더, 카탈로그 217개, Claude API 클라이언트 |
 | `ai/src/oinkoink_ai/judgment/README.md`(새) | 판정 순서 0~7단계, 파일 21개, 엔진 버전 올리는 곳(BE 설정과 같이), 설계 문서(270) 링크 |
 | `ai/src/oinkoink_ai/evaluation/README.md`(새) | 명령 4개(평가 실행기·개발셋·빈 칸 보고·새 공고 품질 지표) |
@@ -45,18 +45,18 @@
 | 바뀐·새 `.md` 19개의 상대 링크 대상이 있는지(스크립트) | 링크 206개, 끊긴 링크 0 |
 | `operations.md`·`worker/README.md`에 적은 명령 12개가 `worker/__main__.py`에 있는지(`grep`) | 모두 있음 |
 | `operations.md`에 적은 환경 변수 7개가 `ai/.env.example`에 있는지(`grep`) | 모두 있음 |
-| 색인 행 수 = `docs/result/ai/` 파일 수, 파일 이름 대조(`diff`) | 146 = 146, 같음 |
+| 색인 행 수 = `docs/result/ai/` 파일 수, 파일 이름 대조(`diff`) | rebase 전 146 = 146, 같음. rebase 뒤 655·547 두 줄을 더해 148 = 148 |
 | 색인 표본 대조(171·270·364·500·515·529·622·633·639) | 요약·수치가 각 결과 문서와 맞음 |
 | `git diff --check` | 공백 오류 없음 |
 
 - 생략·실행 불가 항목과 이유: 애플리케이션 검사(`ruff`·`pytest`)는 문서만 바뀌어 생략했다. 색인 146행 전부를 원문과 하나씩 대조하지는 않았다(표본 9건만).
-- 최신 기준 브랜치 반영 여부: develop `b3a9c2e7`에서 땄다. push 전에 다시 rebase한다(652 세션이 `extract/README.md`를 고칠 수 있다).
+- 최신 기준 브랜치 반영 여부: develop `b3a9c2e7`에서 땄고 `0e316dcb`에 rebase했다(충돌 없음). 그 사이 `ai/`에서는 655 평가셋(`ai/eval/`, `tests/eval/`)만 바뀌어 고친 README 내용은 그대로 맞다.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준: 리뷰와 develop Merge.
 - 남은 작업·위험:
-  - 색인은 손으로 이어 간다. 새 결과 문서를 쓰면 `result-index.md`에 한 줄 더한다(문서 맨 위에 적음). 지금 진행 중인 652·653·654·655 결과 문서는 아직 없다.
+  - 색인은 손으로 이어 간다. 새 결과 문서를 쓰면 `result-index.md`에 한 줄 더한다(문서 맨 위에 적음). 진행 중인 652·653·654 결과 문서는 머지되면 더한다.
   - BE 엔진 버전 기본값(0.7.0)이 Python(0.7.1)과 다르다. 판정은 맞고 기록 재사용만 풀린다(639에서 기록). `operations.md` 「엔진 버전」에 적었다.
   - 2차 정답 21개(231)는 Jira 완료지만 저장소에 없다. `judgment_cases/README.md`에 사실만 적었다.
 - 전달 상태: MR에서 본다.
