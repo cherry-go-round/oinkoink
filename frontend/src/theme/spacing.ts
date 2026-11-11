@@ -93,12 +93,9 @@ export const sizes = {
   celebrateMascot: 78,
   celebrationSheetMascot: 112, // 계약 완료 축하 시트 마스코트(Figma `1586:2674`)
   buttonSheet: 52,
-  sheetTopOffset: 120,
-  searchIcon: 18,
-  searchBoxHeight: 48,
   choiceRowHeight: 44, // ChoiceRow(Selectable Row) 시트·팝오버 줄
   regionChipHeight: 36,
-  provinceListWidth: 100,
+  provinceListWidth: 108, // 관심 지역 선택 시·도 칸(Figma `2012:1301`)
   closeButton: 28,
   popoverWidth: 160, // 진행 단계 팝오버(Figma P1)
   statusTabHeight: 48,

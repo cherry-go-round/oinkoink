@@ -7,16 +7,56 @@ const byCode = new Map(regionEntries.map((entry) => [entry.code, entry]));
 /** 전국은 API에 지역 필터를 보내지 않는 명시적인 선택이다. */
 export const nationwideRegion: InterestRegion = { province: '전국', district: null };
 
+/**
+ * 화면에 보이는 시·도 순서(S15P31A303-700). 수도권 → 광역시·특별자치시 → 도.
+ * `regions.json`은 행정 코드 순서 원본이라 그대로 두고, 화면에서만 이 순서로 보인다.
+ * 여기에 없는 시·도가 생기면 맨 뒤에 코드 순서로 붙는다.
+ */
+export const PROVINCE_ORDER = [
+  '11000', // 서울
+  '41000', // 경기
+  '28000', // 인천
+  '26000', // 부산
+  '27000', // 대구
+  '30000', // 대전
+  '31000', // 울산
+  '36110', // 세종
+  '12000', // 전남광주통합특별시
+  '51000', // 강원
+  '43000', // 충북
+  '44000', // 충남
+  '52000', // 전북
+  '47000', // 경북
+  '48000', // 경남
+  '50000', // 제주
+] as const;
+
+/** 시·도 코드를 `PROVINCE_ORDER` 순서로 비교한다. */
+export function compareProvinceCode(a: string, b: string): number {
+  const order = PROVINCE_ORDER as readonly string[];
+  const rank = (code: string) => (order.includes(code) ? order.indexOf(code) : order.length);
+  return rank(a) - rank(b) || a.localeCompare(b);
+}
+
+/** 시·군·구 이름 가나다순. */
+export function compareDistrictName(a: string, b: string): number {
+  return a.localeCompare(b, 'ko');
+}
+
+export const provinceEntries = regionEntries
+  .filter((entry) => entry.parentCode === null)
+  .sort((a, b) => compareProvinceCode(a.code, b.code));
+
+/** 관심 지역 선택지. 「전국」 다음 시·도는 `PROVINCE_ORDER`, 시·군·구는 가나다순(「전체」는 화면이 맨 위에 둔다). */
 export const regionOptions: RegionOption[] = [
   { province: '전국', districts: [] },
-  ...regionEntries
-    .filter((entry) => entry.parentCode === null)
-    .map((entry) => ({
-      province: entry.province,
-      districts: regionEntries
-        .filter((child) => child.provinceCode === entry.code && child.code !== entry.code)
-        .map((child) => child.district as string),
-    })),
+  ...provinceEntries.map((entry) => ({
+    province: entry.province,
+    districts: regionEntries
+      .filter((child) => child.provinceCode === entry.code && child.code !== entry.code)
+      .map((child) => child.district as string)
+      .sort(compareDistrictName),
+  })),
 ];
 
 export function findRegionByCode(code: string): InterestRegion | undefined {

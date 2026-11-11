@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { regionEntries } from '@/utils/region/regionData';
+import { compareDistrictName, provinceEntries, regionEntries } from '@/utils/region/regionData';
 
 import { BottomSheet } from './BottomSheet';
 import { FieldBox, fieldTextStyle } from './FieldBox';
@@ -17,9 +17,11 @@ interface RegionChoice {
 
 const parentCodes = new Set(regionEntries.map((entry) => entry.parentCode));
 
-const provinces: RegionChoice[] = regionEntries
-  .filter((entry) => entry.parentCode === null)
-  .map((entry) => ({ code: entry.code, label: entry.fullName }));
+// 시·도는 관심 지역과 같은 순서(수도권 먼저), 시·군·구는 가나다순(S15P31A303-700).
+const provinces: RegionChoice[] = provinceEntries.map((entry) => ({
+  code: entry.code,
+  label: entry.fullName,
+}));
 
 /** 시·도 아래 가장 작은 단위 시·군·구. 일반구가 있는 시(수원시 등)는 구로 고른다. */
 function listDistricts(provinceCode: string): RegionChoice[] {
@@ -30,7 +32,8 @@ function listDistricts(provinceCode: string): RegionChoice[] {
         entry.code !== provinceCode &&
         !parentCodes.has(entry.code),
     )
-    .map((entry) => ({ code: entry.code, label: entry.district ?? entry.fullName }));
+    .map((entry) => ({ code: entry.code, label: entry.district ?? entry.fullName }))
+    .sort((a, b) => compareDistrictName(a.label, b.label));
 }
 
 function findProvinceCode(districtCode: string): string | null {
