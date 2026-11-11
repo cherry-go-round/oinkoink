@@ -124,7 +124,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 - 아래 「선택지를 비운 칼럼」은 미리 채우지 않는다. 그 칼럼을 쓰는 공고가 들어오면 그 공고문을 보고 채운다. 공고가 많고 새 공고가 초안에 맞는다는 보장이 없어서다.
 - 새 구분이 나오면(확정한 12개도 같다): 여러 공고에 다시 나올 구분이면 코드를 더하고, 프로필 표 칼럼이면 같은 MR에 새 마이그레이션으로 DB CHECK를 바꾼다. 그 공고에만 있는 구분이면 공고 전용 답(`notice_specific_response`)으로 돌린다.
-- 추출 안전장치(-415): 추출한 조건 값이 카탈로그 선택지에 없으면 그 규칙을 검토 필요로 남긴다. 지금 `validate/`는 이 검사를 하지 않아, 목록 밖 값이 조용히 「조건 안 맞음」으로 판정될 수 있다.
+- 추출 안전장치(-415): 추출한 조건 값이 카탈로그 선택지에 없으면 변환 단계(`extract/convert.py`)가 그 규칙을 미등록(`method=UNSUPPORTED`, 확인 필요)으로 바꾸고 재추출 지시에 넣는다. 목록 밖 값이 조용히 「조건 안 맞음」으로 판정되지 않는다.
 
 선택지를 비운 칼럼:
 
@@ -189,8 +189,8 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | 1.0.0 | 확정본 200개를 데이터 파일로 옮김 | S15P31A303-413 |
 | 1.0.1 | 2-4 7개를 `ON_DEMAND`·`member_profile_extra`로 옮기고 `DECIMAL` 타입을 더함(속성 변경) | S15P31A303-446 |
 | 1.0.2 | 2절·공고 전용 코드 칼럼 12개에 선택지 초안·화면 문구를 넣고 `option_labels` 칸을 더함. 「해당 없음」을 `NONE` 코드·빈 목록 특수 답(`ANSWERED`)으로 둠. 2-4 7개를 검토 후보로 되돌림(저장 위치는 유지)(속성 변경) | S15P31A303-447 |
-| 1.2.0 | 부모·배우자·세대원 소득·자산·자동차·주택 칼럼 15개를 더함: 세대원 행 칸 `household_members[].monthly_income`·`total_assets`·`car_value`·`owns_house`, 같은 등본 묶음 `co_registered_parents_*`·`co_registered_members_*` 8개, `spouse_total_assets`·`spouse_car_value`, `supported_ascendant_owns_house`. 질문에 묶음 칼럼 `together`를 더하고 Q22 14개의 `pending`을 지움 | S15P31A303-456 |
 | 1.1.0 | 추가 질문 113개(`questions[]`)를 더함. 노출 조건에 `GT`·`EQ_NOTICE_REGION`, LIST 항목 칸 `item_fields`를 더함. 질문 형식에 맞춰 `district_residence_periods`(LIST 기간 목록)·`national_merit_mpva_rank`(INT)·`long_jeonse_minus_exception`(BOOL) 타입을 바꾸고, 선택지가 없던 코드 칼럼 4개에 엑셀 선택지로 코드를 제안함(제안값). 질문 표시 조건을 칼럼 노출 조건에도 적음 | S15P31A303-454 |
+| 1.2.0 | 부모·배우자·세대원 소득·자산·자동차·주택 칼럼 15개를 더함: 세대원 행 칸 `household_members[].monthly_income`·`total_assets`·`car_value`·`owns_house`, 같은 등본 묶음 `co_registered_parents_*`·`co_registered_members_*` 8개, `spouse_total_assets`·`spouse_car_value`, `supported_ascendant_owns_house`. 질문에 묶음 칼럼 `together`를 더하고 Q22 14개의 `pending`을 지움 | S15P31A303-456 |
 | 1.2.1 | 2-4 검토 후보 `income_work_period`를 `ON_DEMAND`(2-2 근로·직업)로 옮기고 질문 `Q17-3`을 더함(속성 변경, 저장 위치 그대로) | S15P31A303-495 |
 
 ## 계산 칼럼 처리

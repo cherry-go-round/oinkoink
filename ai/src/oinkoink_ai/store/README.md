@@ -20,6 +20,7 @@
 | `collect_store.py` | 수집시도 한 건 더하기(`append_collect_attempt`), 공급 유형 매핑 읽기(`list_supply_type_mappings`), 이미 저장한 게시글 id(`list_saved_source_notice_ids`). 수집 흐름은 `collect/`(279), 배치 흐름은 `worker/batch.py`(294) |
 | `clause_remap.py` | 재적재 때 조항 id 다시 매기기(`remap_clause_ids`, 525). DB 없이 도는 순수 함수다. 같은 id·같은 글은 그대로, 번호가 밀린 같은 글은 DB의 원래 id로, 바뀌었거나 새로 생긴 조항은 `<원래 id>-n<차수>`로 바꾸고 결과 전체의 참조를 같이 바꾼다. 파싱 후처리가 바뀐 뒤 다시 뽑은 공고를 같은 공고 버전에 새 차수로 넣을 때 쓴다(조항은 차수끼리 같이 쓰므로 같은 id의 글이 바뀌면 `save_notice_revision`이 막는다). 저장소 밖 적재 스크립트는 이 함수를 거치는 `shim/2026-11-08/load-525/load_525.py`를 본뜬다(이 함수가 없는 633 스크립트를 본뜬 640 평택·안성 적재가 막혔다) |
 | `converted_documents.py` | 일회성 `convert-pdf`(523)용. 보기용 PDF 키가 없는 HWP·HWPX 원본(`list_unconverted_files`), 같은 해시 문서 행의 `payload_json`에 `converted_s3_key` 더하기(`mark_converted`) |
+| `floor_plan_store.py` | 평면도 찾기에 쓰는 공고 버전 정보 읽기(623)와 다시 채우기(628) 때 평면도 문서 행 고치기. 행 더하기는 `notice_store.add_notice_documents`. 평면도 행은 `notice_document`에 `payload_json.source_category_label = "평면도"` |
 | `complex_store.py` | 공고 단지 위치 `notice_complex`(505). 저장(`save_notice_complexes`, 같은 버전·순서는 덮어씀), 같은 원문 주소로 찾은 위치 재사용(`find_complex_location`), 기관 게시글 id → 현재 버전(`list_current_notice_versions`) |
 
 ## DB 테이블
@@ -51,7 +52,7 @@
 - 문서(파일 1개 = 1행)와 S3 저장: S3 키 · 파일 해시 · 파일 종류 · 원본 URL · 파싱 결과 S3 키.
 - 조항·규칙·선정방식·세대범위정의·값참조표와 근거 연결(규칙 ↔ 조항) 저장.
 - 버전: 공고 단위. 정정이면 새 버전에서 규칙을 전부 다시 만든다. 이전 버전은 지우지 않는다.
-- 정정 요약 저장. 계산 코드는 정정 처리 구현 때 더한다.
+- 정정 요약 저장. 계산은 `extract/change_summary.py`(607)가 한다.
 
 ## 두지 않는 것
 

@@ -13,10 +13,13 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 
 | 파일 | 내용 |
 | --- | --- |
-| `__main__.py` | `python -m oinkoink_ai.worker [serve \| run-local MANIFEST… \| collect-lh … \| collect-sh … \| convert-pdf … \| relocate-evidence …]` |
+| `__main__.py` | `python -m oinkoink_ai.worker <명령>`. 명령: `serve`(기본), `run-local`, `collect-lh`·`collect-sh`·`collect-gh`, `fill-complexes`, `fill-house-complexes`, `refresh-nearby`, `fill-floor-plans`, `convert-pdf`, `relocate-evidence`, `reextract-plan`·`reextract`·`reextract-backfill`. 서버에서 언제 쓰는지는 [서버 운영 절차](../../../docs/operations.md) |
 | `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(배치 흐름이 수집 결과로 만든다). `extra_documents`(양식·단지 이미지·카탈로그)는 파싱하지 않고 문서 행으로만 저장한다 |
 | `relocate_evidence.py` | 523 전에 원본 HWP·HWPX로 파싱한 근거 조항을 보기용 PDF 위치로 옮긴 다음 차수 만들기(615, 일회성 `relocate-evidence`). 같은 구조(블록·항목·표 행)의 새 조항 중 글자가 같은 것 → 같은 쪽 이어진 블록 → 길이 비 0.8 이상으로 품는 것 순서로 맞추고, 못 맞추면 옛 조항을 둔다 |
 | `convert_pdf.py` | HWP·HWPX를 보기용 PDF로 바꾸기(523). `convert_to_pdf`는 `soffice`(LibreOffice + H2Orestart, ai 이미지에 있음)를 파일마다 새 임시 프로필로, 120초 제한으로 실행한다. 바꾼 PDF는 S3 `converted/{원본 content_hash}.pdf`에 한 번만 두고 문서 계약 칸 `converted_s3_key`에 남긴다(BE A9·A10이 읽는다). 바꾸지 못하면 칸을 비우고 처리를 계속한다. 파이프라인에는 진짜 저장소를 쥔 `build_pdf_converter(store)`를 넘긴다. 회차 모으기(쓰기를 버리는 저장소)에서도 PDF가 한 번 남아야 다시 바꾸지 않고, PDF 바이트가 매번 달라 파싱도 다시 부르지 않는다(531). `backfill_converted_pdfs`는 일회성 `convert-pdf` |
+| `complexes.py` | 저장한 공고의 단지 위치·주변 시설 채우기(505·507·506). 배치가 공고를 저장한 뒤 부르고, `fill-complexes`·`fill-house-complexes`가 지난 공고에 쓴다. 위치·시설 계산은 `geo/` |
+| `floor_plans.py` | 주택형별 평면도 채우기(623). 배치가 저장 뒤 부르고, `fill-floor-plans`가 지난 공고에 쓴다. 찾기는 `floor_plan/` |
+| `reextract.py`·`reextract_commands.py` | 일부 묶음만 다시 부르기(500). 문제 모양(`validate/shapes.py`)에 맞는 묶음만 GMS로 부르고 나머지는 처리 기록을 재생한다 |
 | `batch.py` | `run_batch(job, …)`: 배치 한 번(294). 기관 수집 → 상품 분류 → 공고별 `run_notice` → 수집시도·요약 → `finish_batch_job`. 아래 "배치 흐름" |
 | `llm_cache.py` | GMS 응답 기록(230, 360). 같은 요청(모델·지시·입력·출력 형식)이면 GMS를 다시 부르지 않고 0크레딧으로 쓴다. serve는 S3 `llm/`, `run-local`은 `--store-dir/llm-cache/`. 기록 키는 지시문 글만 보고, 사용량에 캐시 토큰·배치 여부를 남긴다(515) |
 | `llm_batch.py` | Claude API 직접 호출(515). `LLM_PROVIDER=anthropic`이고 `ANTHROPIC_API_KEY`가 있으면 공고마다 Message Batch 회차로 `llm_cache` 기록을 채운다: 저장 없이 파이프라인을 돌려 기록에 없는 요청을 모으고(재추출·서류처럼 앞 결과가 필요한 요청은 다음 회차), 배치(50% 할인)로 보내 결과를 기록한다. 지시문에는 1시간 프롬프트 캐시를 붙인다. 회차마다 최대 `ANTHROPIC_BATCH_WAIT_MINUTES`(30) 기다리고 넘으면 취소해 끝난 결과만 쓴다. 기록하지 못한 요청은 마지막 실행에서 바로 부른다. 크레딧이 떨어지면 그날 남은 처리를 GMS로 한다. 서버 배치는 그날 공고 전체를 회차마다 Batch 하나로 채운다(`fill_many`, 529) |
@@ -85,16 +88,29 @@ uv run --env-file .env python -m oinkoink_ai.worker collect-gh --from 2026-08-01
 - `collect-sh`는 SH 청약 게시판만 부르고 키가 필요 없다. 처음 요청 전에 `robots.txt`를 확인한다.
 - `collect-gh`는 GH 청약센터와 CDN만 부르고 키가 필요 없다. 처음 요청 전에 두 호스트의 `robots.txt`를 확인한다.
 
-### `fill-complexes` (저장한 LH 공고의 단지 위치 채우기, 505)
+### `fill-complexes` (저장한 공고의 단지 위치 채우기, LH 505·GH·SH 507)
 
 ```bash
 uv run --env-file .env python -m oinkoink_ai.worker fill-complexes --from 2026-09-01 --to 2026-11-07
+uv run --env-file .env python -m oinkoink_ai.worker fill-complexes --agency GH --ids NV-GH-845-1
 ```
 
-- DB에 저장된 LH 공고(현재 버전)만 고른다. 그 기간의 LH 목록을 받아 같은 게시글의 상세를 다시 받고, 단지 목록(`dsSbd`)으로 위치·주변 시설을 찾아 `notice_complex`에 저장한다. 첨부는 받지 않는다.
+- `--agency`(기본 LH). LH는 `--from`·`--to` 기간, GH·SH는 `--ids`로 고른다. GH는 공고 상세의 지구 묶음, SH는 SH주택정보 단지 검색 주소를 단지로 쓴다(`geo/README.md`).
+- LH는 DB에 저장된 LH 공고(현재 버전)만 고른다. 그 기간의 LH 목록을 받아 같은 게시글의 상세를 다시 받고, 단지 목록(`dsSbd`)으로 위치·주변 시설을 찾아 `notice_complex`에 저장한다. 첨부는 받지 않는다.
 - 배치(`serve`)는 공고를 저장한 뒤 같은 일을 한다(`worker/complexes.py`). 배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
 - `DATA_GO_KR_KEY`·`POSTGRES_*`가 필요하다. `JUSO_API_KEY`·`VWORLD_API_KEY`가 비면 단지는 위치 없이(`SKIPPED`) 저장하고, `KAKAO_REST_API_KEY`가 비면 주변 시설만 뺀다.
 - 같은 원문 주소의 좌표가 이미 DB에 있으면 외부 API를 다시 부르지 않는다. 다시 돌려도 행은 덮어쓴다.
+
+### `fill-house-complexes`·`refresh-nearby`·`fill-floor-plans`
+
+```bash
+python -m oinkoink_ai.worker fill-house-complexes [--ids NV-M08-1]   # 기관 단지가 없는 매입임대에 주택목록 건물 위치(506)
+python -m oinkoink_ai.worker refresh-nearby                        # 주변 시설이 옛 종류인 단지 행만 다시(520)
+python -m oinkoink_ai.worker fill-floor-plans [--agency LH,SH,GH] [--ids NV-…] [--refresh]  # 평면도(623·628)
+```
+
+- 셋 다 배치가 새 공고에서 같은 일을 하고, 이 명령은 지난 공고나 종류가 바뀐 행에 쓴다. 자세한 것은 `geo/README.md`·`floor_plan/README.md`.
+- `refresh-nearby`는 카카오 로컬만 부르고, 지금 종류인 행은 건너뛰어 다시 돌려도 된다.
 
 ### `convert-pdf` (저장한 HWP·HWPX 첨부를 보기용 PDF로 바꾸기, 523)
 
@@ -119,6 +135,10 @@ python -m oinkoink_ai.worker relocate-evidence NV-M08-1 NV-YJ26-1 --apply  # 새
 - 맞춘 조항은 원문 그대로 위치만 바꾼 새 조항(`<원래 id>-n<차수>`)이 되고, 근거 연결이 새 id를 가리키는 다음 차수가 된다. 객체(규칙 등)는 그대로이고 LLM은 부르지 않는다. 조항 행은 트리거가 UPDATE를 막아 고치지 않는다.
 - 기본은 DB·S3를 읽기만 한다(Upstage는 부르고 파싱 캐시는 남기지 않음). `--apply`면 파싱 캐시를 남기고 공고 버전마다 커밋하며, 보고를 `runs/{공고 버전}/{차수}/report.json`에 둔다. 다시 돌리면 이미 PDF로 파싱한 문서라 건너뛴다.
 - 판정 재사용 키에 차수가 들어 있어, 공개 뒤 판정은 조회할 때 다시 계산된다.
+
+### `reextract-plan`·`reextract`·`reextract-backfill` (일부 묶음만 다시 부르기, 500)
+
+절차와 크레딧 확인 순서는 [서버 운영 절차](../../../docs/operations.md) 「일부 묶음만 다시 부르기」에 있다. `reextract`의 기본은 GMS 없이 전부 재생하는 점검이고(0크레딧), `--apply`일 때만 계획한 묶음을 부른다(공고당 `--credit-limit` 기본 20000).
 
 ## 공고 1건 순서 (`run_notice`)
 

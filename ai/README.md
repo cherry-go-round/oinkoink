@@ -3,8 +3,16 @@
 공고를 미리 처리해 판정 규칙을 만들고, 그 규칙으로 판정하는 서버다. 공고 수집 → 파싱 → 규칙·데이터 추출 → 자동 검증 → 저장까지 맡고, 판정 API도 여기 둔다(결정 82).
 
 - 사용자의 판정 요청은 앱 → backend(Java) → ai-api 판정 API(내부망)로 온다. 앱은 ai-api에 직접 닿지 않는다.
-- 같은 이미지를 두 가지로 띄운다. **ai-api**(FastAPI, 내부망 전용, backend만 호출)와 **ai-worker**(배치, 외부 LLM·Upstage 호출). ai-api에는 `/health`와 판정 API(`/internal/judgments`, -273)가 있다. 판정 API는 DB 로더(-276) 전까지 샘플 추출 JSON으로 계산한다.
+- 같은 이미지를 두 가지로 띄운다. **ai-api**(FastAPI, 내부망 전용, backend만 호출)와 **ai-worker**(배치, 외부 LLM·Upstage 호출). ai-api에는 `/health`와 판정 API(`/internal/judgments`, -273)가 있다. 판정 API는 개발 DB의 공개 차수로 계산한다(-276). `JUDGMENT_SAMPLE_DIR`를 정하면 샘플 추출 JSON을 읽는다.
 - 외부 LLM·파서에는 공개 공고문만 보낸다. 사용자 개인정보를 넣지 않는다.
+
+처음 본다면 아래 셋부터 읽는다.
+
+| 문서 | 내용 |
+| --- | --- |
+| [파이프라인 한 장 요약](docs/pipeline.md) | 수집부터 판정 API까지 단계·모듈·저장 위치 |
+| [서버 운영 절차](docs/operations.md) | 배치·서버 명령·적재·재추출·판정 개방 |
+| [결과 문서 색인](docs/result-index.md) | AI 결과 문서를 영역별로 찾기 |
 
 ## 요구 버전
 
@@ -64,35 +72,9 @@ curl http://localhost:8000/health
 
 CI는 `uv sync --frozen`으로 설치한다. `uv.lock`이 `pyproject.toml`과 어긋나면 CI가 실패하므로, 의존성을 바꾸면 `uv lock`을 다시 실행한다.
 
-## 운영 점검 — 배치 뒤 새 공고 품질 지표
+## 운영
 
-일일 배치가 끝나면 서버에서 그 배치가 저장한 공고의 품질 지표를 본다(S15P31A303-544). DB는 읽기 전용으로 열고 S3 처리 기록(`runs/{공고 버전}/{차수}/report.json`)만 읽는다. 크레딧은 들지 않는다.
-
-```bash
-sudo docker exec oinkoink-ai-worker python -m oinkoink_ai.evaluation.notice_quality --batch-job <batch_job_id>
-```
-
-- `--batch-job`을 빼면 공개 차수 전체를 싣는다. `--json`은 JSON, `--out <파일>`은 파일로 쓴다.
-- 배치 id는 `housing.batch_job`의 최신 행(`slot_key = DAILY:<날짜>`)이다.
-- 기준선은 늘 공개 차수 전체의 중앙값이다. 「사람이 볼 공고」에 오른 공고만 원문과 대조한다.
-- 지표와 표시 기준은 `evaluation/notice_quality.py` 맨 위 상수와 [결과 문서](../docs/result/ai/S15P31A303-544-new-notice-quality.md)에 있다.
-
-## 운영 — 일부 묶음만 다시 부르기
-
-지시를 고친 뒤 공개 차수에서 문제 모양(`validate/shapes.py`)에 맞는 묶음만 GMS로 다시 부른다(S15P31A303-500). 나머지 묶음은 그 차수를 만든 처리 기록(`runs/{공고 버전}/{차수}/llm/`)을 재생한다. 서버 ai-worker 컨테이너에서 돈다.
-
-```bash
-# 1. 계획: 대상 공고·묶음·처리 기록 유무·예상 크레딧(읽기만)
-sudo docker exec oinkoink-ai-worker python -m oinkoink_ai.worker reextract-plan > plan.json
-# 2. 점검: GMS 없이 전부 재생해 공개 차수와 같은지(0크레딧)
-sudo docker exec -i oinkoink-ai-worker python -m oinkoink_ai.worker reextract --plan - < plan.json
-# 3. 실행: 계획한 묶음만 GMS로 부르고 새 차수를 저장·공개(예상 크레딧을 확인받은 뒤)
-sudo docker exec -i oinkoink-ai-worker python -m oinkoink_ai.worker reextract --plan - --apply < plan.json
-```
-
-- 처리 기록이 없는 공고는 계획에 「기록 없음」으로 나오고 실행하지 않는다. 손으로 적재한 차수는 `reextract-backfill <공고 버전> --records <로컬 처리 기록 폴더> [--apply]`로 기록을 채운다. 재생 결과가 공개 차수와 같을 때만 올린다.
-- 그 차수 뒤에 코드가 새로 만든 묶음(예: 497 LEASE)은 기록이 없다. 점검은 빈 출력으로 두고 이름을 남기며, 실행은 GMS로 부른다.
-- 실행은 처리 기록·보고를 `runs/{공고 버전}/{새 차수}/`에 남겨, 다음에도 그 차수를 다시 쓸 수 있다. 판정 개방 값은 건드리지 않는다.
+배치 뒤 품질 지표(544), 일부 묶음만 다시 부르기(500), 서버 명령, 적재 순서는 [서버 운영 절차](docs/operations.md)에 있다.
 
 ## Docker 이미지
 
@@ -116,31 +98,34 @@ docker rm -f oinkoink-ai-test
 ```
 ai/
 ├── pyproject.toml · uv.lock · .python-version
+├── docs/            # AI 파트 입구 문서 (파이프라인·운영·결과 문서 색인)
+├── eval/            # 상품 평가셋과 추출 개발셋 (README에 판정 개방 기준·기록)
+├── schema/          # 추출 결과 JSON Schema
 ├── src/oinkoink_ai/
 │   ├── main.py      # ai-api 앱과 /health
 │   ├── api/         # ai-api 라우터 (판정 API·배치 트리거 등 backend가 부르는 내부 API)
-│   ├── worker/      # ai-worker 배치 진입점 (Java 트리거로 시작)
+│   ├── worker/      # ai-worker 배치 진입점과 서버 명령 (Java 트리거로 시작)
 │   ├── collect/     # 기관별 공고 수집, 정정 감지 (SYS-01~03)
 │   ├── parse/       # Upstage 파싱 → 조항 (SYS-04)
 │   ├── extract/     # LLM 규칙·데이터 조항 추출 (SYS-05, NTC-05, PRE-02~04)
-│   ├── validate/    # 자동 검증, 사유 코드 (SYS-06)
+│   ├── validate/    # 자동 검증, 사유 코드, 재추출 문제 모양 (SYS-06)
 │   ├── store/       # DB·S3 저장, 의존 역인덱스 (SYS-07, SYS-10 일부)
 │   ├── schema/      # LLM 추출 결과 형식 (Pydantic 모델)
-│   ├── judgment/    # 판정 API 요청·응답 계약 (183)
-│   ├── catalog/     # 컬럼 카탈로그 200개: 추출·엔진·BE가 같이 읽는 칼럼 기준 파일 (413)
-│   └── core/        # 설정, 외부 호출 클라이언트(Upstage·GMS), 로깅, 공통 예외
+│   ├── judgment/    # 판정 엔진과 판정 API 요청·응답 계약 (270~276)
+│   ├── evaluation/  # 평가 실행기·추출 개발셋·빈 칸 보고·새 공고 품질 지표 (171·499·493·544)
+│   ├── catalog/     # 컬럼 카탈로그 217개: 추출·엔진·BE가 같이 읽는 칼럼 기준 파일 (413)
+│   ├── reference/   # 공고 밖 공통 기준값 (도시근로자 월평균소득, 648)
+│   ├── geo/         # 단지 위치·주변 시설·정류장 (505·520·522)
+│   ├── floor_plan/  # 주택형별 평면도 찾기 (623)
+│   └── core/        # 설정, 외부 호출 클라이언트(Upstage·GMS·Claude API), 로깅, 공통 예외
 └── tests/           # src 패키지 구조를 따른다 (pytest --import-mode=importlib)
-    ├── conftest.py  # extract/·validate/가 함께 쓰는 조항·묶음 fixture(제주 공고문 + Q&A)
+    ├── conftest.py  # extract/·validate/가 함께 쓰는 조항·묶음 fixture(제주 공고문 + Q&A), DB 테스트 연결
     ├── test_health.py
-    ├── core/        # 설정·재시도·로그 가림
-    ├── parse/       # 파싱 후처리 단계별·제주 청년매입 공고 전체
-    ├── extract/     # 묶기·LLM 출력 변환·재추출(가짜 LLM), 제주 실제 GMS 출력 다시 돌리기
-    ├── validate/    # 숫자·날짜 대조, 재추출 대상 검사, 최종 처리, 제주 실제 출력에 검증 켜고 다시 돌리기
-    ├── store/       # S3 저장 (botocore Stubber, 실제 S3 호출 없음)
-    ├── schema/      # 스키마 모델·JSON Schema·추출 샘플
-    ├── judgment/    # 판정 정답 케이스
-    ├── catalog/     # 카탈로그 개수·B1 저장 위치·참조 검사·BE 복사본
-    └── fixtures/    # 테스트·FE·BE·평가가 함께 쓰는 데이터 (폴더마다 README)
+    ├── api/ · worker/ · collect/ · parse/ · extract/ · validate/ · store/ · schema/
+    ├── judgment/    # 판정 엔진·정답 케이스
+    ├── eval/        # 평가셋 케이스 파일 형식 검사
+    ├── evaluation/ · catalog/ · reference/ · geo/ · floor_plan/ · core/
+    └── fixtures/    # 테스트·FE·BE·평가가 함께 쓰는 데이터 (대부분 폴더에 README)
 ```
 
 테스트를 추가할 때는 대상 코드의 패키지 이름과 같은 폴더(`tests/<패키지>/`)에 둔다. 폴더가 달라도 같은 파일 이름을 쓸 수 있다.
