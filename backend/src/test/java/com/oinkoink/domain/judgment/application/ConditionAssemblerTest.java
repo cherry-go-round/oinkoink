@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +32,7 @@ import com.oinkoink.domain.judgment.infrastructure.client.dto.Threshold;
 import com.oinkoink.domain.judgment.infrastructure.client.dto.Track;
 
 /**
- * 명세 A3 조건·순위 묶음·계약 단계 조건 조립(-251)과 assessmentId 모양.
+ * 명세 A3 조건·순위 묶음·계약 단계 조건 조립(-251), 직접 확인 줄의 체크(-665)와 assessmentId 모양.
  */
 class ConditionAssemblerTest {
 
@@ -63,6 +64,7 @@ class ConditionAssemblerTest {
         assertThat(result.linkAction()).isEqualTo(LinkAction.viewEvidence());
         assertThat(result.checkGuide()).isNull();
         assertThat(result.evidenceCount()).isEqualTo(2);
+        assertThat(result.checked()).isNull();
     }
 
     @Test
@@ -86,6 +88,28 @@ class ConditionAssemblerTest {
         assertThat(result.missingFields()).containsExactly(new MissingField("monthly_income", "PARENT"),
             new MissingField("monthly_income", null), new MissingField("X.car_value", null));
         assertThat(result.linkAction()).isEqualTo(LinkAction.input());
+    }
+
+    @Test
+    void onlyDirectCheckLinesCarryChecked() {
+        Display display = new Display("외국인 신청 불가", "외국인은 신청할 수 없습니다", "SELF", null, null, null, null,
+            null, List.of(), List.of());
+        Condition checked = condition("R-15", null, "APPLY", "NEEDS_REVIEW", "DIRECT_CHECK", List.of(), display,
+            "FOREIGNER");
+        Condition unchecked = condition("R-16", null, "APPLY", "NEEDS_REVIEW", "DIRECT_CHECK", List.of(), display,
+            "FOREIGNER");
+        Condition review = condition("R-17", null, "APPLY", "NEEDS_REVIEW", "CLAUSE_UNCERTAIN", List.of(), display,
+            "FOREIGNER");
+
+        // 일반 줄의 규칙 id가 체크 목록에 있어도 checked를 주지 않는다
+        List<AssessmentCondition> result = ConditionAssembler.createConditions(track(checked, unchecked, review),
+            REQUEST, BASE_DATES, QuestionLinks.NONE, Set.of("R-15", "R-17"));
+
+        assertThat(result).extracting(AssessmentCondition::checked).containsExactly(true, false, null);
+        assertThat(result).extracting(AssessmentCondition::result)
+            .containsOnly("NEEDS_REVIEW");
+        assertThat(ConditionAssembler.createConditions(track(checked), REQUEST, BASE_DATES).getFirst().checked())
+            .isFalse();
     }
 
     @Test

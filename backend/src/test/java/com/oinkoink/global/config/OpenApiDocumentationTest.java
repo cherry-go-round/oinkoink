@@ -69,7 +69,15 @@ class OpenApiDocumentationTest {
         // + 장소 검색(U10 -627)
         // + 저장하기(F4)·저장 취소(F5)·저장한 주택 목록(F6) 3개(-535)
         // + 공고 평면도 목록(A30 -628)
-        assertThat(paths.size()).isEqualTo(72);
+        // + 직접 확인 체크·체크 풀기(A31·A32 한 경로 -665)
+        assertThat(paths.size()).isEqualTo(73);
+        JsonNode directCheck = paths.path("/api/me/assessments/{assessmentId}/direct-checks/{conditionId}");
+        assertThat(directCheck.path("put").path("summary").asString())
+            .isEqualTo("직접 확인 조건 「해당 없음」 체크(A31)");
+        assertThat(directCheck.path("delete").path("summary").asString())
+            .isEqualTo("직접 확인 조건 「해당 없음」 체크 풀기(A32)");
+        assertThat(directCheck.path("put").path("responses").path("404").toString())
+            .contains("ASSESSMENT_RECORD_NOT_FOUND", "SUBJECT_NOT_FOUND");
         assertThat(paths.path("/api/me/notification-preferences").has("get")).isTrue();
         assertThat(paths.path("/api/me/notification-preferences").has("put")).isTrue();
         assertThat(paths.path("/api/me/push-devices/{installationId}").has("put")).isTrue();
