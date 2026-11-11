@@ -87,13 +87,20 @@ export function HomeHero({ regions, onRegionPress, isEntering }: HomeHeroProps) 
         </Animated.View>
       </Pressable>
 
+      {/* 발 그림자는 Figma에서 흐림까지 그린 이미지(iOS는 흐림 필터가 없어서). */}
       <Animated.View
         pointerEvents="none"
         style={[
           styles.mascotShadow,
           { opacity: mascot.opacity, transform: [{ scale: mascot.shadowScale }] },
         ]}
-      />
+      >
+        <Image
+          source={require('@/assets/images/mascot/pig-shadow.png')}
+          style={styles.mascotShadowImage}
+          accessible={false}
+        />
+      </Animated.View>
       {/* 장식이라 화면 낭독기에서는 숨기고, 누르면 한 번 콩 뛴다. */}
       <Pressable
         accessible={false}
@@ -256,11 +263,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: sizes.heroMascotShadowTop,
     right: sizes.heroMascotShadowRight,
+  },
+  mascotShadowImage: {
     width: sizes.heroMascotShadowWidth,
     height: sizes.heroMascotShadowHeight,
-    borderRadius: radius.full,
-    backgroundColor: colors.mascotShadow,
-    boxShadow: `0px 0px 3px 1px ${colors.mascotShadow}`,
   },
   mascotButton: {
     position: 'absolute',

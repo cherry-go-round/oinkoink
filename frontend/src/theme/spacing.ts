@@ -65,10 +65,11 @@ export const sizes = {
   heroMascotRight: 45, // 화면 오른쪽 끝에서 돼지 이미지까지(Figma 375 − 239 − 91)
   heroMascotTop: 11, // 히어로 위에서 돼지 이미지까지
   heroMascotImage: 91,
-  heroMascotShadowWidth: 48,
-  heroMascotShadowHeight: 6,
-  heroMascotShadowTop: 95,
-  heroMascotShadowRight: 68,
+  // 발 그림자 이미지(타원 48×6 + 흐림 여백 3, Figma `1987:2025`)
+  heroMascotShadowWidth: 54,
+  heroMascotShadowHeight: 12,
+  heroMascotShadowTop: 92,
+  heroMascotShadowRight: 65,
   homeStatsDividerHeight: 40,
   surfaceMinHeight: 518,
   surfaceTopInset: 28, // 홈 흰 면 위 여백(Figma `1987:1872`, 위 모서리 28과 같게)
