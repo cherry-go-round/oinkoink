@@ -96,13 +96,11 @@ export const sizes = {
   sheetTopOffset: 120,
   searchIcon: 18,
   searchBoxHeight: 48,
-  choiceDot: 20,
-  choiceRowHeight: 46,
-  choiceRowCompactHeight: 42,
+  choiceRowHeight: 44, // ChoiceRow(Selectable Row) 시트·팝오버 줄
   regionChipHeight: 36,
   provinceListWidth: 100,
   closeButton: 28,
-  popoverWidth: 216,
+  popoverWidth: 160, // 진행 단계 팝오버(Figma P1)
   statusTabHeight: 48,
   statusTabIndicator: 2,
   sheetChipHeight: 32,

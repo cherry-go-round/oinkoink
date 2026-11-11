@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -97,14 +96,6 @@ export function TrackSelectSheet({
                   onPress={() => setDraftTrackId(track.trackId)}
                   style={[styles.row, isSelected && styles.selectedRow]}
                 >
-                  <Image
-                    source={
-                      isSelected
-                        ? require('@/assets/icons/choice-on.svg')
-                        : require('@/assets/icons/choice-off.svg')
-                    }
-                    style={styles.radio}
-                  />
                   <View style={styles.rowCopy}>
                     <Text style={styles.rowName}>{getTrackName(track)}</Text>
                     <Text style={styles.rowSummary}>{getTrackRowSummary(track)}</Text>
@@ -112,6 +103,7 @@ export function TrackSelectSheet({
                   {track.trackId === recommendedTrackId ? (
                     <Text style={styles.recommended}>추천</Text>
                   ) : null}
+                  {isSelected && <Icon name="check" size={20} color={colors.textAccent} />}
                 </Pressable>
               );
             })}
@@ -188,10 +180,6 @@ const styles = StyleSheet.create({
   },
   selectedRow: {
     backgroundColor: colors.surfaceSelected,
-  },
-  radio: {
-    width: sizes.choiceDot,
-    height: sizes.choiceDot,
   },
   rowCopy: {
     flex: 1,

@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { ChoiceRow } from '@/components/ChoiceRow';
 import { SheetModal } from '@/components/SheetModal';
 import { Icon } from '@/components/Icon';
+import { RemovableChip } from '@/components/RemovableChip';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -100,16 +101,11 @@ export function InterestRegionSheet({
               contentContainerStyle={styles.chips}
             >
               {selectedRegions.map((region) => (
-                <Pressable
+                <RemovableChip
                   key={getRegionLabel(region)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${getRegionLabel(region)} 빼기`}
-                  onPress={() => handleRegionPress(region)}
-                  style={styles.chip}
-                >
-                  <Text style={styles.chipLabel}>{getRegionLabel(region)}</Text>
-                  <Icon name="x" size={14} color={colors.textSecondary} />
-                </Pressable>
+                  label={getRegionLabel(region)}
+                  onRemove={() => handleRegionPress(region)}
+                />
               ))}
             </ScrollView>
           )}
@@ -266,20 +262,6 @@ const styles = StyleSheet.create({
   },
   chips: {
     gap: spacing[8],
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[4],
-    justifyContent: 'center',
-    height: sizes.regionChipHeight,
-    paddingHorizontal: fineSpacing[10],
-    borderRadius: radius[16],
-    backgroundColor: colors.bgSubtle,
-  },
-  chipLabel: {
-    ...textStyles.body14Regular,
-    color: colors.textSecondary,
   },
   lists: {
     flex: 1,

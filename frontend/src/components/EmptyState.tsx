@@ -4,6 +4,8 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { Button } from './Button';
+
 export interface EmptyStateAction {
   label: string;
   onPress: () => void;
@@ -16,8 +18,11 @@ interface EmptyStateProps {
   /** 제목 아래 회색 설명 한 줄 */
   description?: string;
   actions?: EmptyStateAction[];
-  /** screen: 목록·상세 내용 자리(위 여백 큼), inline: 탭 안 */
-  size?: 'screen' | 'inline';
+  /**
+   * screen: 목록·상세 내용 자리(위 여백 큼), inline: 탭 안,
+   * card: 홈 내 공고처럼 카드 자리에 놓는 흰 카드 + 카드 너비 보조 버튼(Figma E4)
+   */
+  size?: 'screen' | 'inline' | 'card';
 }
 
 /**
@@ -30,6 +35,26 @@ export function EmptyState({
   actions = [],
   size = 'screen',
 }: EmptyStateProps) {
+  if (size === 'card') {
+    return (
+      <View style={styles.card}>
+        <View style={styles.texts}>
+          <Text style={styles.message}>{message}</Text>
+          {description ? <Text style={styles.description}>{description}</Text> : null}
+        </View>
+        {actions.map((action) => (
+          <Button
+            key={action.label}
+            label={action.label}
+            onPress={action.onPress}
+            size="small"
+            variant="light"
+          />
+        ))}
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, size === 'inline' && styles.inlineContainer]}>
       <View style={styles.texts}>
@@ -60,6 +85,14 @@ export function EmptyState({
 }
 
 const styles = StyleSheet.create({
+  // 홈 확정 E4: 흰 카드(모서리 20, 여백 20), 글자 가운데, 버튼은 카드 너비
+  card: {
+    alignSelf: 'stretch',
+    gap: spacing[12],
+    padding: spacing[20],
+    borderRadius: radius[20],
+    backgroundColor: colors.surface,
+  },
   container: {
     alignItems: 'center',
     gap: spacing[24],

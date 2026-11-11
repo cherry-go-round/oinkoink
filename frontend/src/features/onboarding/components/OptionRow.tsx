@@ -1,6 +1,6 @@
-import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -11,7 +11,7 @@ interface OptionRowProps {
   label: string;
   isSelected: boolean;
   onPress: () => void;
-  /** radio: 하나만 고름(오른쪽 원), checkbox: 여러 개 고름(오른쪽 네모) */
+  /** radio: 하나만 고름(고른 줄만 ✓), checkbox: 여러 개 고름(오른쪽 네모) */
   type: 'radio' | 'checkbox';
 }
 
@@ -28,14 +28,7 @@ export function OptionRow({ label, isSelected, onPress, type }: OptionRowProps) 
       {type === 'checkbox' ? (
         <Checkbox isChecked={isSelected} />
       ) : (
-        <Image
-          source={
-            isSelected
-              ? require('@/assets/icons/choice-on.svg')
-              : require('@/assets/icons/choice-off.svg')
-          }
-          style={styles.dot}
-        />
+        isSelected && <Icon name="check" size={20} color={colors.textAccent} />
       )}
     </Pressable>
   );
@@ -64,9 +57,5 @@ const styles = StyleSheet.create({
     ...textStyles.body16Bold,
     flexShrink: 1,
     color: colors.textAccent,
-  },
-  dot: {
-    width: sizes.choiceDot,
-    height: sizes.choiceDot,
   },
 });

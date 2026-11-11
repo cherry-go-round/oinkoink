@@ -3,7 +3,7 @@ import { Modal, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'r
 
 import { ChoiceRow } from '@/components/ChoiceRow';
 import { colors, popoverShadow } from '@/theme/colors';
-import { radius, sizes, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import {
@@ -68,11 +68,11 @@ export function ProgressEditMenu({
   const hasClosedOptions = onOtherClose !== undefined;
   // 종료 기록이면 「그 외 종료」·「현재 상태 모름」 두 줄과 구분선 하나가 더 있다.
   const rowCount = options.length + TERMINATION_OPTIONS.length + (hasClosedOptions ? 2 : 0);
-  const dividerCount = hasClosedOptions ? 2 : 1;
+  const dividerCount = hasClosedOptions ? 2 : 1; // 구분선 1 + 위아래 여백 4씩
   const menuHeight =
-    spacing[8] * 2 +
-    rowCount * sizes.choiceRowCompactHeight +
-    dividerCount +
+    fineSpacing[6] * 2 +
+    rowCount * sizes.choiceRowHeight +
+    dividerCount * (1 + spacing[4] * 2) +
     (footnote ? FOOTNOTE_HEIGHT : 0);
   const anchorTop = anchor.y + ANDROID_WINDOW_OFFSET;
   const belowTop = anchorTop + anchor.height + spacing[4];
@@ -136,22 +136,27 @@ export function ProgressEditMenu({
 }
 
 const styles = StyleSheet.create({
+  // Figma P1: 바깥 모서리 16, 여백 6, 연한 테두리. 줄은 ChoiceRow(menu)
   menu: {
     position: 'absolute',
     width: sizes.popoverWidth,
-    padding: spacing[8],
+    padding: fineSpacing[6],
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: radius[16],
     backgroundColor: colors.surface,
     boxShadow: popoverShadow,
   },
   divider: {
     height: 1,
+    marginVertical: spacing[4],
+    marginHorizontal: fineSpacing[6],
     backgroundColor: colors.divider,
   },
   footnote: {
     ...textStyles.caption12Regular,
     paddingTop: spacing[8],
-    paddingHorizontal: spacing[8],
+    paddingHorizontal: fineSpacing[6],
     color: colors.textSecondary,
   },
 });

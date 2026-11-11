@@ -18,6 +18,7 @@ const ICON_SOURCES = {
   check: require('@/assets/icons/lucide/check.svg'),
   minus: require('@/assets/icons/lucide/minus.svg'),
   plus: require('@/assets/icons/lucide/plus.svg'),
+  search: require('@/assets/icons/lucide/search.svg'),
 } as const;
 
 export type IconName = keyof typeof ICON_SOURCES;
