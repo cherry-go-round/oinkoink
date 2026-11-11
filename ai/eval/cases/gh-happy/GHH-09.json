@@ -1,0 +1,202 @@
+{
+  "case_id": "GHH-09",
+  "product_key": "GH|HAPPY|경기행복주택",
+  "notice_version_id": "NV-GH-839-1",
+  "judge_date": "2026-10-26",
+  "title": "대학생 1순위: 서울 마포구 거주, 재학 대학 용인시. 청년으로도 1순위(서울 = 연접지역)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "2005-03-03",
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 마포구",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 0,
+      "applicant_total_assets": 5000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": true,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "HIGH_SCHOOL",
+      "income_work_period": 0,
+      "is_artist": false,
+      "is_unemployment_benefit_eligible": false,
+      "is_national_merit": false,
+      "university_school_type": "UNIVERSITY",
+      "university_location_sido": "경기도",
+      "university_location_sigungu": "경기도 용인시"
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1970-05-05",
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 3000000,
+          "total_assets": 100000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1972-07-07",
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 2500000,
+          "total_assets": 100000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "workplace_sido",
+      "workplace_sigungu"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "OTHER",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "대학생: 대학 재학, 미혼, 본인 무주택. 소득은 본인+부모(등본에 없어도 포함) 3인 100% 8,168,429원 이하",
+      "pages": [
+        "공고문 p.15~17 3-1 대학생"
+      ]
+    },
+    {
+      "condition": "대학생 자산은 본인만: 총자산 1억800만 이하, 자동차를 소유하지 않을 것",
+      "pages": [
+        "공고문 p.15~17 3-1 대학생"
+      ]
+    },
+    {
+      "condition": "대학생 1순위: 재학 대학 소재지가 용인죽전 건설지역(용인시). 거주지·대학 모두 수도권이라 3순위 아님",
+      "pages": [
+        "공고문 p.15~17 3-1 대학생"
+      ]
+    },
+    {
+      "condition": "청년으로도 해당: 만 19~39세, 단독세대주라 본인 소득 0 ≤ 4,576,036원",
+      "pages": [
+        "공고문 p.17~19 3-2-1 청년"
+      ]
+    },
+    {
+      "condition": "청년 1순위: 서울은 다산역A2·안양관양·성남판교·판교2밸리의 연접지역",
+      "pages": [
+        "공고문 p.17~19 3-2-1 청년"
+      ]
+    },
+    {
+      "condition": "신혼부부·주거급여·고령자·주거약자 아님",
+      "pages": [
+        "공고문 p.19~21 3-3 신혼부부·한부모가족",
+        "공고문 p.21 3-4 주거급여수급자",
+        "공고문 p.21~22 3-5-1 고령자",
+        "공고문 p.19 3-2-2 청년(주거약자)",
+        "공고문 p.22 3-5-2 고령자(주거약자)"
+      ]
+    }
+  ],
+  "trap": null
+}

@@ -1,0 +1,64 @@
+{
+  "case_id": "GHH-20",
+  "product_key": "GH|HAPPY|경기행복주택",
+  "notice_version_id": "NV-GH-839-1",
+  "judge_date": "2026-10-26",
+  "title": "생년월일만 입력 → 정보 입력 필요",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1984-01-15",
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "NEEDS_INPUT"
+    },
+    "tracks": [
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "42세: 청년 나이는 넘지만 사회초년생(종사기간)·주거급여 등 다른 계층은 칸이 없어 가를 수 없다. 물을 칸은 채점하지 않는다",
+      "pages": [
+        "공고문 p.17~19 3-2-1 청년",
+        "공고문 p.21 3-4 주거급여수급자"
+      ]
+    },
+    {
+      "condition": "고령자는 만 65세 미만이라 지원 불가",
+      "pages": [
+        "공고문 p.21~22 3-5-1 고령자"
+      ]
+    }
+  ],
+  "trap": null
+}

@@ -1,0 +1,160 @@
+{
+  "case_id": "GHH-02",
+  "product_key": "GH|HAPPY|경기행복주택",
+  "notice_version_id": "NV-GH-839-1",
+  "judge_date": "2026-10-26",
+  "title": "청년 2순위: 인천 부평구 거주·근무(수도권, 어느 단지 1순위 지역도 아님)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1995-06-15",
+      "residence_sido": "인천광역시",
+      "residence_sigungu": "인천광역시 부평구",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 100000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "UNIVERSITY",
+      "income_work_period": 36,
+      "is_artist": false,
+      "is_unemployment_benefit_eligible": false,
+      "is_national_merit": false,
+      "workplace_sido": "인천광역시",
+      "workplace_sigungu": "인천광역시 부평구"
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 2,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "ELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 2,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "OTHER",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "청년: 만 19~39세(1986.10.17.~2007.10.16. 출생), 혼인 중 아님, 본인 무주택, 청약통장 가입",
+      "pages": [
+        "공고문 p.17~19 3-2-1 청년"
+      ]
+    },
+    {
+      "condition": "단독세대주라 소득은 본인 기준 4,576,036원(1인 120%) 이하, 총자산 2억5,100만·자동차 4,542만 이하",
+      "pages": [
+        "공고문 p.17~19 3-2-1 청년"
+      ]
+    },
+    {
+      "condition": "2순위: 수도권(1순위 지역 제외). 인천은 18개 청년 단지의 건설·연접지역 어디에도 없음",
+      "pages": [
+        "공고문 p.17~19 3-2-1 청년"
+      ]
+    },
+    {
+      "condition": "대학생(재학·취업준비 아님)·신혼부부(미혼)·주거급여(수급자 아님)·고령자(65세 미만)·주거약자(장애 등 없음) 아님",
+      "pages": [
+        "공고문 p.15~17 3-1 대학생",
+        "공고문 p.19~21 3-3 신혼부부·한부모가족",
+        "공고문 p.21 3-4 주거급여수급자",
+        "공고문 p.21~22 3-5-1 고령자",
+        "공고문 p.19 3-2-2 청년(주거약자)",
+        "공고문 p.22 3-5-2 고령자(주거약자)"
+      ]
+    }
+  ],
+  "trap": null
+}
