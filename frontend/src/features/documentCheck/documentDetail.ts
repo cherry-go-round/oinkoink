@@ -44,20 +44,42 @@ const ROW_FIELDS: {
 ];
 
 /**
- * 10-1b 행. 공고 값이 있으면 「공고 기준」, 없고 일반 안내가 있으면 「일반 안내」, 둘 다 없으면 행을 숨긴다.
- * 발급 기준일은 늘 둘째 줄에 두고, 공고에 없으면 미기재 문구를 칩 없이 보인다.
+ * 기관에서 떼는 서류인지. 발급 기준일은 이런 서류에만 뜻이 있다.
+ * 도장·신분증(SELF)·온라인 동의(ONLINE_SIGN)는 B21이 `missing`으로 내려도 기준일 줄을 숨긴다(-630, 11/11 결정).
+ */
+export function isIssuedDocument(acquireTypes: string[]): boolean {
+  return acquireTypes.includes('EXTERNAL_ISSUE') || acquireTypes.includes('MYMY');
+}
+
+/** 공고 값이 있으면 「공고 기준」, 없고 일반 안내가 있으면 「일반 안내」, 둘 다 없으면 null(행을 숨김). */
+function getValueRow(
+  detail: DocumentDetailResponse,
+  { label, field, general }: (typeof ROW_FIELDS)[number],
+): DetailRow | null {
+  const noticeValue = detail[field];
+  const generalValue = general ? detail.generalGuides?.[general] : undefined;
+  if (typeof noticeValue === 'string' && noticeValue !== '') {
+    return { label, value: noticeValue, source: 'NOTICE' };
+  }
+  if (generalValue) {
+    return { label, value: generalValue, source: 'GENERAL' };
+  }
+  return null;
+}
+
+/**
+ * 10-1b 행. 값이 없는 행은 숨긴다.
+ * 발급 서류면 발급 기준일을 늘 둘째 줄에 두고, 공고에 없으면 미기재 문구를 칩 없이 보인다.
  */
 export function getDetailRows(detail: DocumentDetailResponse): DetailRow[] {
   const rows: DetailRow[] = [];
-  for (const { label, field, general } of ROW_FIELDS) {
-    const noticeValue = detail[field];
-    const generalValue = general ? detail.generalGuides?.[general] : undefined;
-    if (typeof noticeValue === 'string' && noticeValue !== '') {
-      rows.push({ label, value: noticeValue, source: 'NOTICE' });
-    } else if (generalValue) {
-      rows.push({ label, value: generalValue, source: 'GENERAL' });
+  const showsCriteria = isIssuedDocument(detail.acquireTypes);
+  for (const rowField of ROW_FIELDS) {
+    const row = getValueRow(detail, rowField);
+    if (row) {
+      rows.push(row);
     }
-    if (field === 'issuer') {
+    if (rowField.field === 'issuer' && showsCriteria) {
       const isMissing = detail.issueCriteria === null || detail.issueCriteria.missing;
       rows.push({
         label: '발급 기준일',
@@ -67,6 +89,16 @@ export function getDetailRows(detail: DocumentDetailResponse): DetailRow[] {
     }
   }
   return rows;
+}
+
+/**
+ * 10-1a(양식 서류) 행. 직접 써서 내는 서류라 발급처·기준일은 빼고 제출 방법만 보인다.
+ * 실서버 동의서에 「서류 제출시점에 제출」 같은 제출 시점·방법이 와서 더했다(-630, 11/11 결정).
+ */
+export function getFormDetailRows(detail: DocumentDetailResponse): DetailRow[] {
+  const submitField = ROW_FIELDS.find(({ field }) => field === 'submitMethods');
+  const row = submitField ? getValueRow(detail, submitField) : null;
+  return row ? [row] : [];
 }
 
 /** 작성 요령 항목. 줄마다 하나, 앞의 「•」·「-」는 화면이 다시 붙인다. */

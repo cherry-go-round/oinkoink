@@ -419,15 +419,16 @@ const MOCK_DETAILS: Record<string, MockDetail> = {
   'DR-MOCK-FINANCE': {
     fillRules: '동의란에 모두 체크해요\n본인과 세대원 전원이 각자 서명해요',
     submitMethods: 'LH청약플러스 온라인 업로드',
+    // 실서버(-630 과천 S12)처럼 게시글에 따로 붙은 HWPX 양식을 PDF로 바꾼 파일이라 pageFrom이 없다
     formFile: {
       fileId: 'DOC-mock-apply-form',
-      kind: 'NOTICE',
+      kind: 'FORM',
       format: 'PDF',
-      categoryLabel: '공고문(PDF)',
-      fileName: '청년매입임대주택_공고문.pdf',
+      categoryLabel: '기타 첨부파일',
+      fileName: '별첨1.(필수)개인정보수집이용및제3자제공동의서등.hwpx',
       openAction: 'PDF_VIEWER',
       sourceUrl: 'https://apply.lh.or.kr',
-      pageFrom: 12,
+      pageFrom: null,
     },
   },
   // 양식이 공고문 PDF 안에만 있어 파일이 없다(Figma `1721:3759`)
