@@ -745,7 +745,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     height: sizes.topAppBarHeight,
-    paddingHorizontal: spacing[12],
+    // 오른쪽 공유 버튼은 공고 탭의 검색 버튼과 같은 위치에 둔다.
+    paddingLeft: spacing[12],
+    paddingRight: spacing[20],
   },
   iconButton: {
     alignItems: 'center',
