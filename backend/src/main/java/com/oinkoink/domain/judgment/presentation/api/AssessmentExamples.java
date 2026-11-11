@@ -3,7 +3,7 @@ package com.oinkoink.domain.judgment.presentation.api;
 
 
 /**
- * 판정 기록 조회(A3·A4) 문서의 JSON 예시. 값은 제주 청년매입 개발 샘플이다.
+ * 판정 기록 조회(A3·A4·A7)와 직접 확인 체크(A31·A32) 문서의 JSON 예시. 값은 제주 청년매입 개발 샘플이다.
  */
 final class AssessmentExamples {
 
@@ -21,7 +21,12 @@ final class AssessmentExamples {
         "sourceLabel":"소득기준 100%"}},"userValue":null,"result":"NEEDS_INPUT"}],
         "causeMembers":[{"memberId":"M1","relation":"PARENT"}],
         "missingFields":[{"field":"monthly_income","relation":"PARENT"}],"tags":["INPUT_BASED"],
-        "linkAction":{"type":"INPUT","questionIds":[]},"checkGuide":null,"evidenceCount":1}],
+        "linkAction":{"type":"INPUT","questionIds":[]},"checkGuide":null,"evidenceCount":1,"checked":null},
+        {"conditionId":"R-M08-15","scope":{"kind":"COMMON","rank":null},"itemCode":"FOREIGNER",
+        "subjectLabel":"외국인 신청 불가","sourceLabel":"외국인은 신청할 수 없습니다","target":"SELF",
+        "result":"NEEDS_REVIEW","reasonCode":"DIRECT_CHECK","comparison":null,"parts":[],"causeMembers":[],
+        "missingFields":[],"tags":[],"linkAction":{"type":"VIEW_EVIDENCE","questionIds":[]},"checkGuide":null,
+        "evidenceCount":1,"checked":true}],
         "postApplyConditions":[{"conditionId":"R-M08-20","itemCode":"HOUSING",
         "sourceLabel":"계약할 때까지 무주택을 유지해야 합니다","evidenceCount":1}]}}
         """;
@@ -44,6 +49,18 @@ final class AssessmentExamples {
 
     static final String ASSESSMENT_RECORD_NOT_FOUND = """
         {"success":false,"error":{"code":"ASSESSMENT_RECORD_NOT_FOUND","message":"판정 기록이 없습니다."}}
+        """;
+
+    static final String DIRECT_CHECKED = """
+        {"success":true,"data":{"conditionId":"R-M08-15","checked":true}}
+        """;
+
+    static final String DIRECT_UNCHECKED = """
+        {"success":true,"data":{"conditionId":"R-M08-15","checked":false}}
+        """;
+
+    static final String DIRECT_CHECK_NOT_FOUND = """
+        {"success":false,"error":{"code":"SUBJECT_NOT_FOUND","message":"직접 확인 조건이 없습니다."}}
         """;
 
     private AssessmentExamples() {

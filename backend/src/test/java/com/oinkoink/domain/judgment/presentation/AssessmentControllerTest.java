@@ -1,7 +1,9 @@
 package com.oinkoink.domain.judgment.presentation;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,18 +24,21 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.oinkoink.domain.judgment.application.AssessmentConditionService;
 import com.oinkoink.domain.judgment.application.AssessmentEvidenceService;
 import com.oinkoink.domain.judgment.application.AssessmentRankingService;
+import com.oinkoink.domain.judgment.application.DirectCheckService;
 import com.oinkoink.domain.judgment.application.dto.response.AssessmentCondition;
 import com.oinkoink.domain.judgment.application.dto.response.Comparison;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
+import com.oinkoink.domain.judgment.application.dto.response.DirectCheckResponse;
 import com.oinkoink.domain.judgment.application.dto.response.LinkAction;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
 import com.oinkoink.domain.judgment.application.exception.AssessmentRecordNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.DirectCheckNotFoundException;
 import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
 import com.oinkoink.domain.notice.application.exception.EvidenceSubjectNotFoundException;
 import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectException;
 
 /**
- * A3(-251)·A4(-356)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
+ * A3(-251)·A4(-356)·A7(-301)·A31·A32(-665)의 주소·오류 코드·응답 JSON 모양을 본다. DB 없이 웹 계층만 띄운다.
  * 인증 필터는 끄고 인증 결과(회원 id)만 보안 컨텍스트에 넣는다.
  */
 @WebMvcTest(AssessmentController.class)
@@ -41,6 +46,7 @@ import com.oinkoink.domain.notice.application.exception.InvalidEvidenceSubjectEx
 class AssessmentControllerTest {
 
     private static final String URL = "/api/me/assessments/{assessmentId}/conditions";
+    private static final String DIRECT_CHECK_URL = "/api/me/assessments/{assessmentId}/direct-checks/{conditionId}";
     private static final long MEMBER_ID = 42L;
     private static final String ID = "7:AT-1";
 
@@ -55,6 +61,9 @@ class AssessmentControllerTest {
 
     @MockitoBean
     private AssessmentEvidenceService assessmentEvidenceService;
+
+    @MockitoBean
+    private DirectCheckService directCheckService;
 
     @BeforeEach
     void signIn() {
@@ -75,7 +84,7 @@ class AssessmentControllerTest {
                 new Comparison.Threshold("<=", 8168429, "KRW/month", null), null, "NEEDS_INPUT")),
             List.of(new AssessmentCondition.CauseMember("M1", "PARENT")),
             List.of(new AssessmentCondition.MissingField("monthly_income", "PARENT")), List.of("INPUT_BASED"),
-            LinkAction.input(), null, 1);
+            LinkAction.input(), null, 1, null);
         when(assessmentConditionService.getConditions(MEMBER_ID, ID)).thenReturn(new ConditionsResponse(ID,
             new ConditionsResponse.Basis(LocalDate.of(2026, 10, 2), false,
                 List.of(new Comparison.BaseDate("NOTICE_DATE", LocalDate.of(2026, 10, 2))), false, null, null),
@@ -96,7 +105,41 @@ class AssessmentControllerTest {
             .andExpect(jsonPath("$.data.conditions[0].missingFields[0].field").value("monthly_income"))
             .andExpect(jsonPath("$.data.conditions[0].linkAction.type").value("INPUT"))
             .andExpect(jsonPath("$.data.conditions[0].evidenceCount").value(1))
+            .andExpect(jsonPath("$.data.conditions[0].checked").isEmpty())
             .andExpect(jsonPath("$.data.postApplyConditions[0].conditionId").value("R-20"));
+    }
+
+    @Test
+    void directCheckIsSavedAndRemovedByCondition() throws Exception {
+        when(directCheckService.checkCondition(MEMBER_ID, ID, "R-15"))
+            .thenReturn(new DirectCheckResponse("R-15", true));
+        when(directCheckService.uncheckCondition(MEMBER_ID, ID, "R-15"))
+            .thenReturn(new DirectCheckResponse("R-15", false));
+
+        mockMvc.perform(put(DIRECT_CHECK_URL, ID, "R-15"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.conditionId").value("R-15"))
+            .andExpect(jsonPath("$.data.checked").value(true));
+        mockMvc.perform(delete(DIRECT_CHECK_URL, ID, "R-15"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.checked").value(false));
+    }
+
+    @Test
+    void directCheckErrorsKeepCodes() throws Exception {
+        when(directCheckService.checkCondition(MEMBER_ID, ID, "R-1"))
+            .thenThrow(new DirectCheckNotFoundException(ID, "R-1"));
+        when(directCheckService.uncheckCondition(MEMBER_ID, ID, "R-15"))
+            .thenThrow(new AssessmentRecordNotFoundException(ID));
+
+        mockMvc.perform(put(DIRECT_CHECK_URL, ID, "R-1"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("SUBJECT_NOT_FOUND"));
+        mockMvc.perform(delete(DIRECT_CHECK_URL, ID, "R-15"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("ASSESSMENT_RECORD_NOT_FOUND"));
+        mockMvc.perform(put(DIRECT_CHECK_URL, ID, "R 1"))
+            .andExpect(status().isBadRequest());
     }
 
     @Test

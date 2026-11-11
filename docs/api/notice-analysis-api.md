@@ -481,6 +481,13 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - API 모양은 그대로다. A3 FE 표시 규칙만 더했다: 직접 확인 줄(`reasonCode` `DIRECT_CHECK`)은 `itemCode`와 상관없이 `subjectLabel`을 그대로 줄 이름으로 쓴다. 「외국인 신청 불가」와 「배우자 미등록 외국인·재외국민 신청 불가」가 둘 다 `FOREIGNER`라 「국적」 두 줄로 보이던 문제를 고친다. `OTHER_…` 직접 확인 줄에도 「기타 」를 붙이지 않는다
 - `subjectLabel`이 비면 전처럼 `itemCode` 표기를 쓴다. 일반 조건 줄·순위 줄 이름은 바뀌지 않는다
 
+### 11/11 직접 확인 「해당 없음」 체크 (-665)
+
+- A3 `conditions[]`에 `checked`를 더했다. 직접 확인 줄(`reasonCode` `DIRECT_CHECK`)이면 회원이 「해당 없음」으로 체크했는지(true·false), 그 밖의 줄은 `null`이다
+- 체크·체크 풀기 API A31(`PUT`)·A32(`DELETE`) `/me/assessments/{assessmentId}/direct-checks/{conditionId}`를 더했다. 응답은 `{conditionId, checked}`. 같은 요청을 다시 보내도 결과가 같다
+- 체크는 판정 결과를 바꾸지 않는다(판정 요청·판정 기록에 넣지 않음). 판정 기록의 공고 버전에 묶여 정정공고에는 넘어가지 않는다
+- 확인 상태(확인 전·확인 중·확인 완료)와 개수는 FE가 `checked`로 센다(BE는 내리지 않음). 화면은 FE -485
+
 ## 담당 표기
 
 | 표기 | 의미 |
@@ -523,7 +530,7 @@ API 이름은 용어사전의 뜻을 따른다.
 | **홈** | 내게 맞는 공고 건수·공고 일정·내 공고 | `A20` · `A21` · `B1` |
 | **공고 탐색** | 목록·검색·필터 | `A11` · `A13` |
 | **공고 상세** | 기본 정보·모집단위·단지 위치·일정·중복신청 안내·카카오톡 공유 | `A14` · `A15` · `A28` · `A16` · `B14` |
-| **내 분석** | 판정 조회·실행·조건·순위·신청 구분 | `A1` · `A2` · `A3` · `A4` · `A5` · `A6` |
+| **내 분석** | 판정 조회·실행·조건·순위·신청 구분·직접 확인 체크 | `A1` · `A2` · `A3` · `A4` · `A5` · `A6` · `A31` · `A32` |
 | **추가 질문** | 질문 목록·답 저장·세대원 카드·자녀 추가 (초안) | `A22` · `A23` · `A24` · `A25` · `A26` · `A27` |
 | **근거·원문** | 판정 근거·공고 근거·파일 | `A7` · `A8` · `A9` · `A10` |
 | **임대조건·계산** | 임대조건·보증금 전환·전세임대 예상 금액 | `A17` · `A18` · `A19` |
@@ -565,6 +572,8 @@ API 이름은 용어사전의 뜻을 따른다.
 | A28 | `GET` | `/notices/{noticeId}/complexes` | 주택 탭 단지 위치·생활환경 (FUT-03·09~12, -505) |
 | A29 | `POST` | `/me/commutes` | 단지·매물에서 내 장소까지 대중교통 출퇴근 경로 (FUT, -508) |
 | A30 | `GET` | `/notices/{noticeId}/floor-plans` | 주택 상세 주택형별 평면도 (NTC-05, -628) |
+| A31 | `PUT` | `/me/assessments/{assessmentId}/direct-checks/{conditionId}` | 직접 확인 조건 「해당 없음」 체크 (-665) |
+| A32 | `DELETE` | `/me/assessments/{assessmentId}/direct-checks/{conditionId}` | 직접 확인 조건 체크 풀기 (-665) |
 | B1 | `GET` | `/me/home/applications` | 홈 「내 공고」 진행 중 신청 기록 카드 (APP-05·DUP-01) |
 | B2 | `GET` | `/me/housing-applications` | 내 신청 목록 (APP-05) |
 | B3 | `GET` | `/me/housing-applications/{applicationId}` | 신청 상세·종료 상세 (APP-02·03) |
@@ -1391,7 +1400,8 @@ GET /me/assessments/{assessmentId}/conditions
     "questionIds": []
   },
   "checkGuide": null,
-  "evidenceCount": 1
+  "evidenceCount": 1,
+  "checked": null
 }
 ```
 
@@ -1415,6 +1425,7 @@ GET /me/assessments/{assessmentId}/conditions
 | `linkAction` | `BE` | INPUT / VIEW_EVIDENCE / NONE. `NEEDS_INPUT`과 모름 답 때문의 `NEEDS_REVIEW`(`USER_UNKNOWN`)면 `INPUT`(질문 id는 -309 전까지 빈 목록), 그 밖은 `VIEW_EVIDENCE`(-251) |
 | `checkGuide` | `DB + BE` | 저장된 질문 도움말 원문 |
 | `evidenceCount` | `DB/BE` | 연결된 근거 수 |
+| `checked` | `DB/BE` | 직접 확인 줄(`reasonCode` `DIRECT_CHECK`)이면 회원이 「해당 없음」으로 체크했는지(A31·A32로 바꾼다, -665). 그 밖의 줄은 `null`. 체크해도 `result`·경로 결과는 바뀌지 않는다. 확인 전·확인 중·확인 완료와 개수는 FE가 센다 |
 
 ### `itemCode` 목록
 
@@ -4288,6 +4299,60 @@ GET /notices/{noticeId}/floor-plans
 - **주택형 맞추기**: 괄호 안·대괄호 안·공백·「형」·「㎡」·「타입」을 빼고 대문자로 바꾼 값이 A17 `houseType`과 같으면 같은 주택형이다. 맞는 평면도를 임대 조건 순서대로 앞에 두고, 못 맞춘 평면도는 뒤에 둔다. `houseType`이 없으면 「단지 평면도」로 적는다.
 - **표시**: 이미지 아래에 「출처: {sourceName} · 원문 보기」(`sourceUrl`)를 붙인다. `imageUrl`이 없으면 이미지 대신 원문 링크만 둔다. 누르면 크게 본다. 평면도가 없으면 「평면도가 없어요」.
 - 서명 주소는 5분이라 FE는 4분이 지나면 다시 받는다.
+
+---
+
+## A31 · A32 직접 확인 체크
+
+### Endpoint
+
+```text
+PUT    /me/assessments/{assessmentId}/direct-checks/{conditionId}   // A31 「해당 없음」 체크
+DELETE /me/assessments/{assessmentId}/direct-checks/{conditionId}   // A32 체크 풀기
+```
+
+### 역할
+
+공고 상세 1단계 「신청 전에 직접 확인하세요」 목록(A3 직접 확인 줄)의 「해당 없음」 체크를 저장·삭제한다(-665, 화면 FE -485). 앱은 이 줄을 판정하지 않으므로 체크는 사용자가 공고문을 읽고 스스로 확인했다는 표시다. 해당하는 사람은 체크하지 않는다.
+
+- 체크해도 판정 결과는 바뀌지 않는다. 판정 요청·판정 기록에 넣지 않아 A1·A2가 다시 판정하지 않는다
+- 체크는 판정 기록의 공고 버전과 규칙 id(`conditionId`)에 묶인다. 같은 버전에서 규칙을 다시 뽑아도 남고, 정정공고(새 버전)에는 넘어가지 않는다
+- 같은 규칙이 여러 신청 구분에 나오면 한 번 체크로 모든 신청 구분의 줄이 체크된다
+- 같은 요청을 다시 보내도 결과가 같다. 이미 체크한 줄의 A31, 체크하지 않은 줄의 A32도 200이다
+
+### Path
+
+| 칸 | 설명 |
+| --- | --- |
+| `assessmentId` | A1·A2 `tracks[].assessmentId`. A3을 부른 값 그대로 |
+| `conditionId` | A3 `conditions[].conditionId`. 그 신청 구분의 신청 자격 조건 중 `reasonCode`가 `DIRECT_CHECK`인 줄만 받는다 |
+
+### Response
+
+```json
+{
+  "conditionId": "R-M08-15",
+  "checked": true
+}
+```
+
+| 필드 | 담당 | 설명 |
+| --- | --- | --- |
+| `conditionId` | `BE` | 요청한 조건 |
+| `checked` | `BE` | 처리한 뒤 체크 상태. A31은 늘 `true`, A32는 늘 `false`. FE는 이 값으로 A3 줄의 `checked`를 바꾼다 |
+
+### 오류
+
+| 상태 | 코드 | 경우 |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | `assessmentId`·`conditionId` 모양 오류 |
+| `404` | `ASSESSMENT_RECORD_NOT_FOUND` | 없는 판정 id, 본인 판정이 아님, 기록에 없는 신청 구분(A3과 같다) |
+| `404` | `SUBJECT_NOT_FOUND` | 그 신청 구분에 없는 조건, 직접 확인 줄이 아닌 조건, 계약·입주 단계 조건. 메시지 「직접 확인 조건이 없습니다.」 |
+
+### FE 규칙
+
+- 확인 상태는 FE가 A3 직접 확인 줄의 `checked`로 센다: 체크 0개면 확인 전, 일부면 확인 중, 전부면 확인 완료.
+- 체크를 누르면 A31·A32를 부르고 응답의 `checked`로 그 줄을 바꾼다. A3을 다시 부르지 않아도 된다.
 
 ---
 
