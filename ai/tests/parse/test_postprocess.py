@@ -688,6 +688,32 @@ def test_tier_title_measures_without_unit_list() -> None:
     assert blocks[2].section_path == ["3. 신청자격", tier]
 
 
+def test_bare_paragraph_chapter_after_bare_heading_chapters() -> None:
+    """656: 점 없는 번호 장 문서(GH)에서는 paragraph로 온 바로 다음 번호 줄도 장이다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "6 배점기준표"),
+        _element(1, 1, "paragraph", "본문"),
+        _element(2, 2, "paragraph", "7 신 청 절 차 및 신 청 방 법"),
+        _element(3, 2, "paragraph", "본문"),
+        _element(4, 2, "paragraph", "9 다음 장이 아닌 번호 줄"),
+        _element(5, 2, "paragraph", "본문"),
+    )
+
+    assert blocks[3].section_path == ["7 신 청 절 차 및 신 청 방 법"]
+    assert blocks[5].section_path == ["7 신 청 절 차 및 신 청 방 법"]
+
+
+def test_bare_paragraph_is_not_chapter_after_dotted_chapters() -> None:
+    """656: 점 있는 번호 장 문서에서 paragraph 「7 …」은 장이 아니다(본문 번호 줄)."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "6. 배점기준표"),
+        _element(1, 2, "paragraph", "7 개월 이상 거주한 사람"),
+        _element(2, 2, "paragraph", "본문"),
+    )
+
+    assert blocks[2].section_path == ["6. 배점기준표"]
+
+
 def test_case_line_and_form_date_are_not_chapters() -> None:
     """511: 「N. …인 경우」 줄(SH 행복)과 서식 날짜 칸 「20 년 월 일」(익산)은 장이 아니다."""
     blocks = _blocks(

@@ -107,6 +107,45 @@ def test_prohibition_pattern_lifts_guide_bundle(make_clause, make_document) -> N
     assert (bundles[0].clause_kind, bundles[0].kind_basis) == (ClauseKind.CONDITION, "PROHIBITION")
 
 
+def test_rank_definition_lifts_data_bundle(make_clause, make_document) -> None:
+    """656: 일정 장 안의 순위 기준 표(GH 국민임대 p.4)는 조건 묶음이고, 일정만 있으면 데이터다."""
+    rank = (
+        "| 39형/49형 | - (1순위) 공고일 현재 안성시 거주자"
+        " - (2순위) 공고일 현재 평택시, 용인시 거주자"
+        " - (3순위) 1, 2순위 외 지역 거주자 |\n"
+        "| 59형 | - (1순위) 주택청약종합저축에 가입하여 24회 이상 납입한 사람"
+        " - (2순위) 주택청약종합저축에 가입하여 6회 이상 납입한 사람 |"
+    )
+    schedule = (
+        "| 1순위 | [1순위] '26.11.24.(화) | [2순위] '26.11.25.(수) | [3순위] '26.11.26.(목) |"
+    )
+    path = ["2 공 급 일 정", "▮ 공급일정"]
+    lifted = build_bundles(make_document([make_clause("C-aaaaaaaa-0001", rank + "가" * 300, path)]))
+    kept = build_bundles(
+        make_document([make_clause("C-aaaaaaaa-0001", schedule + "가" * 300, path)])
+    )
+
+    assert (lifted[0].clause_kind, lifted[0].kind_basis) == (ClauseKind.CONDITION, "RANK")
+    assert (kept[0].clause_kind, kept[0].kind_basis) == (ClauseKind.DATA, "TITLE_WORDS")
+
+
+def test_image_only_clause_is_left_out(make_clause, make_document) -> None:
+    """656: 화면 이미지 자리표시뿐인 조항은 묶음 글·근거에 넣지 않는다.
+
+    GH 국민임대 신청 방법 화면 7개가 규칙이 됐다.
+    """
+    path = ["■ 자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "외국인은 신청할 수 없습니다. " + "가" * 300, path),
+        make_clause("C-aaaaaaaa-0002", "![image](/image/placeholder)\n", path),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert bundle.clause_ids == ["C-aaaaaaaa-0001"]
+    assert "C-aaaaaaaa-0002" not in bundle.evidence_ids
+    assert "placeholder" not in bundle.text
+
+
 def test_short_unit_merges_into_next_sibling_and_long_unit_splits(
     make_clause, make_document
 ) -> None:
@@ -192,6 +231,11 @@ def test_law_appendix_is_marked_by_row(make_clause, make_document) -> None:
         # ④ 같은 문장이 공고문 절을 가리킴(338 793)
         "「 공공주택 특별법 시행규칙 」 [ 별표 5 의 2] 에 따른 신청자격을 충족한 자"
         " ( 「 6. 입주자격 구분별 신청자격 」 참고)에게 공급합니다 .",
+        # ⑤ 같은 문장이 공고 안의 값을 가리킴(656 GH 국민임대 0082, 값은 다음 표)
+        "▫ 「공공주택특별법 시행규칙」 [별표4] 제3호 사목에 따라 2023년 3월 28일 이후"
+        "(당일 포함) 출생 자녀가 있는 경우, 해당 세대의 월평균소득 요건의 충족 여부는"
+        " 전년도 도시근로자 가구원수별 가구당 월평균소득 기준비율에"
+        " 다음의 값을 가산한 비율을 기준으로 판단합니다.",
     ],
 )
 def test_law_appendix_source_note_is_not_marked(make_clause, make_document, text: str) -> None:
@@ -213,6 +257,8 @@ def test_law_appendix_source_note_is_not_marked(make_clause, make_document, text
         # 출처 표기와 위임이 한 조항에 함께 있으면 위임을 따른다
         "부양자(공공주택 특별법 시행규칙 별표3 사목)인 경우. "
         "「공공주택 특별법 시행규칙」 별표 3에 해당하는 사람",
+        # 「다음」이 다음 문장에 있으면 이 문장은 위임이다(656)
+        "「공공주택 특별법 시행규칙」 별표4에 따라 산정한 금액 이하인 자. 다음의 서류를 냅니다.",
     ],
 )
 def test_law_appendix_delegation_stays_marked(make_clause, make_document, text: str) -> None:

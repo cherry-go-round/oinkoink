@@ -34,7 +34,9 @@
     },
     "not_applicable_fields": [
       "last_national_rental_contract_date",
+      "rental_move_reason",
       "is_engaged",
+      "subscription_account_type",
       "subscription_join_date",
       "subscription_payment_count",
       "subscription_payment_amount"
