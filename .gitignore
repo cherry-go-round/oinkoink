@@ -7,8 +7,7 @@
 # FCM 서버 키(Firebase 서비스 계정 JSON)
 *firebase-adminsdk*.json
 serviceAccountKey*.json
-# FCM 앱 설정(Expo 앱, EAS 시크릿으로 관리)
-google-services.json
+# FCM 앱 설정(frontend/google-services.json)은 비밀이 아니라 커밋한다. 앱 fingerprint에 들어가 CI OTA와 같아야 한다(S15P31A303-666)
 # Android 서명 키
 *.jks
 *.keystore
