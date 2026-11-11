@@ -396,7 +396,7 @@ export function getConditionBadge(
   return CONDITION_BADGES[condition.result];
 }
 
-/** 「신청 전에 직접 확인하세요」 목록을 펼치면 맨 위에 한 번 보이는 안내(-485). 줄마다 쓰지 않는다 */
+/** 「결격 사유에 해당하는지 확인해요」 목록을 펼치면 맨 위에 한 번 보이는 안내(-485). 줄마다 쓰지 않는다 */
 export const DIRECT_CHECK_GUIDE_TEXT =
   '아래 항목에 하나라도 해당하면 이 공고에 신청할 수 없어요. 공고문을 확인하고 해당하지 않는 항목에 체크해 주세요.';
 
