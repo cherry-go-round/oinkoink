@@ -41,6 +41,8 @@ from oinkoink_ai.schema.expr import (
 UNSUPPORTED = Unjudgeable("UNSUPPORTED")
 # `unit_attr`로 읽을 수 있는 모집단위 칸(스키마 RecruitUnit)
 UNIT_ATTRS = ("sido", "sigungu", "gu", "unit_kind", "name", "criteria_group")
+# 공급 배정의 주택형(667). 모집단위 칸이 아니라 공급 배정마다 계산할 때 그 배정의 주택형이다
+HOUSE_TYPE_ATTR = "house_type"
 
 
 def resolve_operand(operand: Operand, ctx: JudgmentContext) -> Value:
@@ -86,7 +88,10 @@ def resolve_operand(operand: Operand, ctx: JudgmentContext) -> Value:
 
 def _resolve_unit_attr(name: str, ctx: JudgmentContext) -> Value:
     """모집단위 칸. 모집단위 없이 계산하거나 모르는 칸이면 판정 불가, 공고에 칸 값이 없으면
-    근거 없음(-386)."""
+    근거 없음(-386). 주택형(`house_type`)은 공급 배정마다 계산할 때만 읽는다(667)."""
+    if name == HOUSE_TYPE_ATTR:
+        house_type = ctx.current_house_type
+        return UNSUPPORTED if house_type is None else Known(house_type)
     unit = ctx.current_unit
     if unit is None or name not in UNIT_ATTRS:
         return UNSUPPORTED

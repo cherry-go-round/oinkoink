@@ -144,6 +144,47 @@ def list_track_recruit_unit_ids(extraction: ExtractionResult, apply_track_id: st
     return list(dict.fromkeys(ids))
 
 
+def list_track_house_allocations(
+    extraction: ExtractionResult, apply_track_id: str
+) -> list[tuple[str | None, str]]:
+    """경로의 공급 배정(모집단위, 주택형). 같은 쌍은 한 번, 공고 순서(667)."""
+    pairs = [
+        (a.recruit_unit_id, a.house_type)
+        for a in extraction.supply_allocation
+        if a.apply_track_id == apply_track_id and a.house_type
+    ]
+    return list(dict.fromkeys(pairs))
+
+
+def rank_order(result: TrackResult) -> tuple[int, float]:
+    """경로 결과를 고르는 순서. 결과가 좋은 쪽, 같으면 대표 순위가 높은(값이 작은) 쪽(667)."""
+    unit = result.best_scope_unit
+    rank = unit.value if unit is not None and isinstance(unit.value, int) else float("inf")
+    return RESULT_ORDER.index(result.result), rank
+
+
+def merge_track_results(picked: TrackResult, others: list[TrackResult]) -> TrackResult:
+    """주택형마다 계산한 경로 결과의 순위 묶음을 모은다(667). 순위 묶음마다 주택형 중 가장 좋은
+    결과다(「주택형 중 하나라도 그 순위면 지원 가능」). 경로 결과·대표 묶음은 고른 주택형 것이다."""
+    best: dict[str, GroupResult] = {}
+    for result in [picked, *others]:
+        for group in result.groups:
+            key = group.scope_unit.model_dump_json() if group.scope_unit else ""
+            held = best.get(key)
+            if held is None or RESULT_ORDER.index(group.result) < RESULT_ORDER.index(held.result):
+                best[key] = group
+    if not best:
+        return picked
+    groups = sorted(
+        best.values(),
+        key=lambda g: (
+            not isinstance(g.scope_unit.value, int) if g.scope_unit else True,
+            g.scope_unit.value if g.scope_unit and isinstance(g.scope_unit.value, int) else 0,
+        ),
+    )
+    return TrackResult(picked.result, picked.best, tuple(groups))
+
+
 def pick_best_track_id(
     results: list[tuple[str, OverallResult, bool]], my_apply_track_id: str | None
 ) -> str:

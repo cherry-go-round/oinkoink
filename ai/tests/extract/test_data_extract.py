@@ -336,14 +336,13 @@ def test_schedule_channel_is_application_route(jeju_bundles, find_bundle, key, e
 
 def test_data_prompt_channel_is_application_route() -> None:
     """660-v1: 한 경로 전용 일정에도 CHANNEL, 서류 제출 방법은 CHANNEL이 아니다."""
-    from oinkoink_ai.extract.prompts import PROMPT_VERSION, build_data_system_prompt
+    from oinkoink_ai.extract.prompts import build_data_system_prompt
 
     system = build_data_system_prompt()
 
     assert "ONLINE(인터넷·모바일), ONLINE_PC(인터넷 PC만)" in system
     assert "한 경로 신청자에게만 해당하는 일정에도 그 경로를 붙입니다" in system
     assert "신청 경로가 아니므로 CHANNEL 로 쓰지 않습니다" in system
-    assert PROMPT_VERSION == "657-v1"  # 660 뒤 657이 지시를 더 고침
 
 
 @pytest.mark.parametrize(

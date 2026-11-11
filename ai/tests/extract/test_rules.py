@@ -12,7 +12,7 @@ from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract import build_bundles, create_extract_client, extract_rules
 from oinkoink_ai.extract.convert import ObjectFailure
 from oinkoink_ai.extract.llm_models import LLMExtraction, LLMRule
-from oinkoink_ai.extract.prompts import build_system_prompt
+from oinkoink_ai.extract.prompts import PROMPT_VERSION, build_system_prompt
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 
 NV = "NV-TEST-1"
@@ -465,6 +465,18 @@ def test_doc_prompt_uses_rank_codes_from_input() -> None:
     system = build_doc_system_prompt()
 
     assert '"이 공고의 순위 항목" 목록의 순위 자격을 증빙하면 그 코드를 씁니다' in system
+
+
+def test_condition_prompt_splits_ranks_by_house_type() -> None:
+    """667-v1: 주택형마다 순위 기준이 다르면 주택형 조건을 붙이고, 청약통장이 있을 때만 묻는
+    칸은 통장 있음과 함께 묶는다(GH 국민임대 안성공도)."""
+    system = build_system_prompt()
+
+    assert '{"in": {"unit_attr": "house_type"}, "set": ["39형", "49형"]}' in system
+    assert "한 주택형 묶음의 기준을 빼고 다른 묶음만 내지 않습니다" in system
+    assert '"right": {"const": true}}, 그 조건]} 처럼 통장 있음을 함께 묶습니다' in system
+    assert '{"unit_attr": "house_type"}  (주택형마다 기준이 다를 때 그 주택형)' in system
+    assert PROMPT_VERSION == "667-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:

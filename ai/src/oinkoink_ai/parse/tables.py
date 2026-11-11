@@ -246,7 +246,9 @@ def build_table_rows(groups: list[TableGroup]) -> list[TableRow]:
     for group in groups:
         first = group.parts[0].rows
         has_head = any(r.is_head for r in first)
-        first_is_data = not has_head and _starts_with_ordinal_rows(first)
+        first_is_data = not has_head and (
+            _starts_with_ordinal_rows(first) or _starts_with_long_row(first)
+        )
         header = [] if first_is_data else build_header_parts(first)
         if not has_head:
             # thead 없는 표의 첫 행은 데이터일 수 있다. 긴 글은 머리글로 쓰지 않는다(514 LH 916 서류
@@ -353,6 +355,26 @@ def _shorten_repeats(row: GridRow, above: list[str] | None) -> list[str] | None:
             cells[i] = REPEAT_MARK
             changed = True
     return cells if changed else None
+
+
+def _starts_with_long_row(rows: list[GridRow]) -> bool:
+    """머리행 없는 표의 첫 행이 둘째 행과 같은 열에 둘 다 긴 칸(40자 이상)을 두면 데이터다(667).
+
+    GH 국민임대 순위 기준 표(「39형/49형 | (1순위) 안성시 거주자 …」·「59형 | (1순위) 청약 24회
+    …」)는 첫 행을 머리행으로 건너뛰어 39·49형 순위가 사라지고, 「39형/49형」이 59형 행의 머리글이
+    됐다. 둘째 행의 그 칸이 위에서 내려온 칸(rowspan)이거나 짧으면 첫 행은 머리글이다(개발셋 SH
+    308340 일정 표: 「청약신청 접수기간 … ‘26.08.31.~」 아래가 날짜).
+    """
+    if len(rows) < 2:
+        return False
+    first, second = rows[0], rows[1]
+    return any(
+        len(top) >= REPEAT_MIN_CHARS
+        and i < len(second.cells)
+        and len(second.cells[i]) >= REPEAT_MIN_CHARS
+        and (i >= len(second.owns) or second.owns[i])
+        for i, top in enumerate(first.cells)
+    )
 
 
 def _starts_with_ordinal_rows(rows: list[GridRow]) -> bool:

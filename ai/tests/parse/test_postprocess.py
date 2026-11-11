@@ -407,6 +407,29 @@ def test_rank_table_with_spaced_ordinal_keeps_first_row() -> None:
     ]
 
 
+def test_table_without_head_keeps_long_first_row() -> None:
+    """667 GH 국민임대 p.4: 머리행 없는 표의 첫 행에 40자 이상 칸이 있으면 데이터 행이다.
+    예전에는 첫 행(39·49형 순위)을 머리행으로 건너뛰고 「39형/49형」을 59형 행의 머리글로 붙였다."""
+    first = "- (1순위) 공고일 현재 안성시 거주자 - (2순위) 공고일 현재 평택시, 용인시 거주자"
+    second = (
+        "- (1순위) 주택청약종합저축에 가입하여 24회 이상 납입한 사람 - (2순위) 6회 이상 납입한 사람"
+    )
+    blocks = _blocks(
+        _element(
+            0,
+            1,
+            "table",
+            "",
+            html=f"<table><tr><td>39형/49형</td><td>{first}</td></tr>"
+            f"<tr><td>59형</td><td>{second}</td></tr></table>",
+        ),
+    )
+
+    rows = build_table_rows(group_tables(blocks))
+
+    assert [r.text for r in rows] == [f"39형/49형 | {first}", f"59형 | {second}"]
+
+
 def test_table_cell_drops_space_before_thousands_comma() -> None:
     """「1 ,282,119」(512 LH 992). 쉼표 뒤 공백 목록·칸이 합쳐진 숫자는 그대로 둔다."""
     grid = build_grid(

@@ -209,3 +209,84 @@ def test_unit_attr_without_value_or_unknown_name() -> None:
     # 1순위 묶음이 확인 필요가 되어 지원 가능을 내지 못한다. 두 모집단위 결과가 같다
     assert unknown_name.result != "ELIGIBLE"
     assert len({u.result for u in unknown_name.units}) == 1
+
+
+# ---- 주택형별 계산(667) ------------------------------------------------------
+
+
+def youth_sample_with_house_type_ranks() -> dict:
+    """청년 경로 규칙을 주택형별 순위 규칙 셋으로 바꾼다. 공급 배정은 단지마다 주택형 하나
+    (아너힐즈 49, 강동 29S)다. 49형은 1순위(부산 거주)가 아니고 3순위, 29S형은 1순위다."""
+    sample = build_case_input(MT_01)
+    base = next(r for r in sample["rule"] if r["rule_id"] == "R-SH428-17")
+    sample["rule"] = [r for r in sample["rule"] if r["apply_track_id"] != YOUTH]
+
+    def rank_rule(n: int, rank: int, condition: dict) -> dict:
+        rule = copy.deepcopy(base)
+        rule |= {
+            "rule_id": f"R-SH428-house-{n}",
+            "natural_key": f"YOUTH|GENERAL|DEFAULT|R{rank}|APPLY|HOUSE_{n}",
+            "scope_unit": {"kind": "RANK", "value": rank},
+            "effect": {"kind": "ASSIGN_RANK", "value": rank, "formula": None},
+            "condition": condition,
+            "household_scope_id": None,
+            "conflict_group": None,
+            "certainty": "CONFIRMED",
+            "validation_status": "PASSED",
+            "failure_reasons": None,
+        }
+        return rule
+
+    def house(*types: str) -> dict:
+        return {"in": {"unit_attr": "house_type"}, "set": list(types)}
+
+    busan = {"cmp": "==", "left": {"user": "residence_sido"}, "right": {"const": "부산광역시"}}
+    sample["rule"] += [
+        rank_rule(1, 1, {"all": [house("49"), busan]}),
+        rank_rule(2, 3, house("49")),
+        rank_rule(3, 1, house("29S")),
+    ]
+    return sample
+
+
+def test_house_type_ranks_pick_best_house_type_and_merge_rank_groups() -> None:
+    """주택형 칸을 읽는 경로는 공급 배정마다 계산한다. 결과가 같으면 순위가 높은 주택형(29S형
+    1순위)을 고르고, 순위 묶음은 주택형 중 가장 좋은 결과로 모은다(49형 3순위)."""
+    track = find_track(run(MT_01, youth_sample_with_house_type_ranks()), YOUTH)
+
+    assert (track.result, track.best_scope_unit.value) == ("ELIGIBLE", 1)
+    assert [(s.scope_unit.value, s.result) for s in track.scope_units] == [
+        (1, "ELIGIBLE"),
+        (3, "ELIGIBLE"),
+    ]
+    # 모집단위 결과는 모집단위마다 주택형 중 가장 좋은 결과다(계약은 모집단위 단위)
+    assert {(u.recruit_unit_id, u.result) for u in track.units} == {
+        (UNITS[0], "ELIGIBLE"),
+        (UNITS[1], "ELIGIBLE"),
+    }
+
+
+def test_selected_house_type_limits_house_type_ranks() -> None:
+    """신청서에서 주택형을 골랐으면 그 주택형만 본다(49형이면 3순위)."""
+    track = find_track(
+        run(MT_01, youth_sample_with_house_type_ranks(), selected={"house_type": "49"}), YOUTH
+    )
+
+    assert (track.result, track.best_scope_unit.value) == ("ELIGIBLE", 3)
+    assert [(s.scope_unit.value, s.result) for s in track.scope_units] == [
+        (1, "INELIGIBLE"),
+        (3, "ELIGIBLE"),
+    ]
+
+
+def test_house_type_without_allocation_is_unsupported() -> None:
+    """공급 배정이 없으면 주택형 칸은 판정 불가다(모집단위 계산으로 넘어감)."""
+    sample = youth_sample_with_house_type_ranks()
+    sample["supply_allocation"] = [
+        a for a in sample["supply_allocation"] if a["apply_track_id"] != YOUTH
+    ]
+    track = find_track(run(MT_01, sample), YOUTH)
+
+    assert track.result != "ELIGIBLE"
+    condition = next(c for c in track.conditions if c.rule_id == "R-SH428-house-3")
+    assert (condition.result, condition.main_reason) == ("NEEDS_REVIEW", "UNSUPPORTED")

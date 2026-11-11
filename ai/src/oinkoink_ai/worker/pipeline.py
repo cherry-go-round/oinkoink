@@ -108,6 +108,7 @@ from oinkoink_ai.store.object_store import RAW_EXTENSIONS, ObjectStore, build_ra
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
 from oinkoink_ai.validate.checks import create_data_validator, create_doc_validator
 from oinkoink_ai.validate.finalize import BundleValidation
+from oinkoink_ai.validate.house_types import align_house_types
 from oinkoink_ai.validate.notice_data import NoticeData, finish_notice_data
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
@@ -598,6 +599,10 @@ def _run(
         own_clause_ids={b.bundle_id: _list_own_clause_ids(b, index) for b in bundles},
     )
     notice_data = finish_notice_data(data_results, selections, prep)
+    # 주택형 칸 규칙의 상수를 공급 배정 이름으로 맞춘다(667)
+    houses = align_house_types(finished.rules, notice_data.supply_allocations)
+    finished.rules = houses.rules
+    notice_data.marks += houses.marks
     unit_places = set_unit_locations(sources, notice_data.recruit_units)
     notice_data.recruit_units = unit_places.recruit_units
     notice_data.marks += unit_places.marks
