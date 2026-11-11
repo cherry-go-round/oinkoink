@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { InfoBox } from '@/components/InfoBox';
 import { LinkLabel } from '@/components/LinkLabel';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -41,7 +42,7 @@ export function MultipleApplicationNoticeRow({
   const actionText = line.action && onActionPress ? ACTION_TEXTS[line.action] : null;
 
   return (
-    <View style={styles.container}>
+    <InfoBox tone="info" style={styles.container}>
       <View style={[styles.label, { backgroundColor: labelStyle.backgroundColor }]}>
         <Text style={[styles.labelText, { color: labelStyle.color }]}>{line.labelText}</Text>
       </View>
@@ -57,17 +58,14 @@ export function MultipleApplicationNoticeRow({
           <LinkLabel label="제한 내용 확인" style={styles.link} />
         </Pressable>
       </View>
-    </View>
+    </InfoBox>
   );
 }
 
 const styles = StyleSheet.create({
-  // 하늘색(color/bg/info): 사용자가 확인할 일이 있는 안내.
+  // 하늘색(color/bg/info): 사용자가 확인할 일이 있는 안내. 상자 모양은 InfoBox
   container: {
     gap: fineSpacing[6],
-    padding: spacing[12],
-    borderRadius: radius[10],
-    backgroundColor: colors.bgInfo,
   },
   label: {
     alignSelf: 'flex-start',
@@ -89,13 +87,14 @@ const styles = StyleSheet.create({
   links: {
     flexDirection: 'row',
     gap: spacing[12],
+    paddingTop: spacing[4],
   },
   action: {
-    ...textStyles.caption11Bold,
+    ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
   link: {
-    ...textStyles.caption11Medium,
-    color: colors.textSecondary,
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
   },
 });

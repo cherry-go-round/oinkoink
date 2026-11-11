@@ -6,6 +6,8 @@ import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { Icon } from './Icon';
+
 interface SearchFieldProps {
   value: string;
   onChangeText: (value: string) => void;
@@ -19,7 +21,7 @@ interface SearchFieldProps {
 }
 
 /**
- * 검색창(Figma Search Field `1291:78`). 연회색 바탕에 테두리 없이 돋보기·입력·지우기를 둔다.
+ * 검색창(Figma Search Field `1291:78`). 연회색 둥근 바탕(높이 44)에 테두리 없이 돋보기·입력·지우기를 둔다.
  */
 export function SearchField({
   value,
@@ -32,7 +34,7 @@ export function SearchField({
 }: SearchFieldProps) {
   return (
     <View style={styles.container}>
-      <Image source={require('@/assets/icons/search-field.svg')} style={styles.icon} />
+      <Icon name="search" size={20} color={colors.iconInactive} />
       <TextInput
         ref={inputRef}
         value={value}
@@ -69,12 +71,8 @@ const styles = StyleSheet.create({
     gap: spacing[8],
     height: sizes.searchFieldHeight,
     paddingHorizontal: spacing[16],
-    borderRadius: radius[12],
+    borderRadius: radius.full,
     backgroundColor: colors.bgSubtle,
-  },
-  icon: {
-    width: sizes.searchFieldIcon,
-    height: sizes.searchFieldIcon,
   },
   // Android TextInput은 lineHeight를 주면 글자 윗부분이 잘려서 줄 높이를 뺀다(InterestRegionSheet와 같음).
   input: {
