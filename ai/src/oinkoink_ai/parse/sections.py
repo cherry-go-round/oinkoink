@@ -12,6 +12,10 @@ Upstage의 heading 분류는 같은 기호라도 들쭉날쭉해서 쓰지 않�
 잡은 문서에서는 paragraph로 온 점 없는 번호 줄("7 신 청 절 차 및 신 청 방 법", GH 국민임대)도 바로
 다음 번호면 장이다(656).
 
+원문자 제목(①)이 열린 뒤 목록으로 온 다음 번호 줄(②)은 형제다(668). 제목 모양이면 제목으로 올리고,
+정의·문장 줄("④ 고령자 : 65세 이상…")이면 그 줄만 형제 절로 두고 앞 절을 닫는다. 계층 목록 뒤의
+공고 전체 안내·일정 그림이 마지막 계층 절에 묻히지 않는다(LH 과천 S12).
+
 글머리 줄("- 분양권등의 경우"), 문장("… 신청할 수 없습니다."), 날짜, 서식 낱말("위 임 장"), 법령
 조문, "것·:·%"가 든 항목 줄은 heading으로 와도 제목이 아니다(511). 기호 없는 큰 제목은 앞
 제목에 따라 단계를 바꾼다(`_find_plain_level`).
@@ -70,6 +74,9 @@ _ROMAN_CHAPTER = re.compile(r"^\s*([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ])\s*\.?\s*\S"
 _ROMANS = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ"
 _CASE_TITLE = re.compile(r"인\s*경우\s*$")
 _TRAILING_PAREN = re.compile(r"\s*(?:[(（].*|[:：].*)$")
+# 원문자 제목 단계와 차례. 목록으로 온 다음 번호 줄도 형제로 본다(668)
+_CIRCLED_LEVEL = 3
+_CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 
 
 def find_heading_level(block: Block) -> int | None:
@@ -107,23 +114,63 @@ def fill_section_paths(blocks: list[Block]) -> None:
     stack: dict[int, str] = {}
     chapter = 0
     bare_style = False  # 앞 장을 점 없는 번호로 잡았는지(656)
+    next_circled: int | None = None  # 열린 원문자 제목의 다음 번호(668)
     for block in blocks:
         if block.is_page_furniture:
             block.section_path = []
             continue
         level = find_heading_level(block)
         number = _find_chapter_number(block, chapter, bare_style=bare_style)
+        first = _first_line(block.text)
         if number is not None:
             level, chapter = _CHAPTER_LEVEL, number
-            first = _first_line(block.text)
             bare_style = bool(_CHAPTER_BARE.match(first)) and not _CHAPTER_NUMBER.match(first)
         elif level == _PLAIN_LEVEL:
-            level = _find_plain_level(_first_line(block.text), stack)
+            level = _find_plain_level(first, stack)
+        elif level is None and first.startswith(_CIRCLED[0]):
+            next_circled = None  # 본문에서 ①부터 새 번호 목록이 시작됐다(SH 305517)
+        elif level is None and _is_next_circled(first, next_circled):
+            title = _find_sibling_title(first)
+            if title is None:
+                # 정의·문장 줄("④ 고령자 : 65세 이상…")은 그 줄만 형제 절이고 앞 절을 닫는다.
+                # 짧은 제목이 없는 긴 문장 줄은 앞 절만 닫는다
+                stack = {k: v for k, v in stack.items() if k < _CIRCLED_LEVEL}
+                short = _short_title(first)
+                own = [short] if len(short) <= _HEADING_MAX_LEN else []
+                block.is_heading = False
+                block.section_path = [*(stack[k] for k in sorted(stack)), *own]
+                next_circled = (next_circled or 0) + 1
+                continue
+            level = _CIRCLED_LEVEL  # 목록으로 온 형제 제목("③ 인터넷신청")
         block.is_heading = level is not None
         if level is not None:
             stack = {k: v for k, v in stack.items() if k < level}
-            stack[level] = _first_line(block.text)
+            stack[level] = first
+            if level <= _CIRCLED_LEVEL:
+                circled = _CIRCLED.find(first[:1]) if level == _CIRCLED_LEVEL else -1
+                next_circled = circled + 1 if circled >= 0 else None
         block.section_path = [stack[k] for k in sorted(stack)]
+
+
+def _is_next_circled(first: str, next_circled: int | None) -> bool:
+    return next_circled is not None and first[:1] != "" and _CIRCLED.find(first[:1]) == next_circled
+
+
+def _find_sibling_title(first: str) -> str | None:
+    """형제 원문자 줄이 제목 모양이면 그 글, 정의·문장 줄이면 None(668).
+
+    제목 모양: 뒤 괄호·콜론을 빼고 40자 이하이고 문장·「것·:·%」 항목 줄이 아니다.
+    """
+    if _NOT_TITLE.search(first) or _ITEM_SENTENCE.match(first):
+        return None
+    return first if len(_short_title(first)) <= _HEADING_MAX_LEN else None
+
+
+def _short_title(first: str) -> str:
+    """「④ 고령자 : 65세 이상의 사람」 → 「④ 고령자」. 괄호뿐인 줄(「② (기간요건 완화)」)은
+    그대로."""
+    short = _TRAILING_PAREN.sub("", first).strip()
+    return short if len(short) > 1 else first
 
 
 def _find_plain_level(title: str, stack: dict[int, str]) -> int:

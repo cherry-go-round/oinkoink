@@ -698,6 +698,65 @@ def test_zero_padded_paragraph_is_chapter_only_when_next() -> None:
     assert blocks[2].section_path == ["O3 공급현황"]
 
 
+def test_circled_definition_line_closes_tier_and_frees_notice_schedule() -> None:
+    """668 LH 과천 S12: 목록으로 온 「④ 고령자 : …」가 ③ 계층 절을 닫는다. 뒤 안내와 일정
+    그림은 신혼부부 절 아래가 아니라 장 아래다."""
+    chapter = "1. 건설위치 : 경기 과천시 갈현동 S12블록"
+    blocks = _blocks(
+        _element(0, 1, "paragraph", chapter),
+        _element(1, 1, "heading1", "③ 신혼부부·한부모가족 계층"),
+        _element(2, 1, "list", "- 신혼부부 : 혼인기간이 7년 이내인 사람"),
+        _element(3, 1, "list", "④ 고령자 : 65세 이상의 사람(출생일 1961.10.28.이전)"),
+        _element(4, 1, "list", "⑤ 주거급여수급자 : 「주거급여법」에 따른 수급자"),
+        _element(5, 2, "list", "• 상기 신청자격에 따라 임대조건이 달리 적용됩니다."),
+        _element(6, 2, "heading1", "• 입주자 선정절차 및 공급일정"),
+        _element(7, 2, "figure", "인터넷청약 서류제출 당첨자 발표"),
+    )
+
+    assert blocks[2].section_path == [chapter, "③ 신혼부부·한부모가족 계층"]
+    assert blocks[3].section_path == [chapter, "④ 고령자"]
+    assert blocks[4].section_path == [chapter, "⑤ 주거급여수급자"]
+    assert not blocks[3].is_heading
+    assert blocks[5].section_path == [chapter]
+    assert blocks[7].section_path == [chapter, "• 입주자 선정절차 및 공급일정"]
+
+
+def test_circled_title_line_in_list_becomes_sibling_title() -> None:
+    """668: 목록으로 온 다음 번호 제목(「③ 인터넷신청」)은 형제 제목이라 뒤 본문이 그 아래다.
+    번호가 바로 다음이 아니면(② 뒤 ④) 그대로 앞 절 아래다."""
+    blocks = _blocks(
+        _element(0, 1, "heading1", "7. 신청방법"),
+        _element(1, 1, "heading1", "② LH 인터넷청약시스템 접속"),
+        _element(2, 1, "paragraph", "접속 본문"),
+        _element(3, 1, "list", "③ 인터넷신청"),
+        _element(4, 1, "paragraph", "신청 본문"),
+        _element(5, 1, "list", "⑤ 서류 제출"),
+    )
+
+    assert blocks[3].is_heading
+    assert blocks[4].section_path == ["7. 신청방법", "③ 인터넷신청"]
+    assert blocks[5].section_path == ["7. 신청방법", "③ 인터넷신청"]
+
+
+def test_circled_list_restarting_at_one_is_not_sibling() -> None:
+    """668 SH 305517: 「② 분양권등의 경우」 뒤 본문에서 ①부터 새 목록이 시작되면 그 목록의 ③은
+    제목의 형제가 아니다. 짧은 제목이 없는 긴 문장 줄은 앞 절만 닫는다."""
+    sentence = "⑩ 보유한 분양권등이 18.12.11. 전에 입주자모집 승인을 받은 주택의 분양권등인 경우"
+    blocks = _blocks(
+        _element(0, 1, "heading1", "□ 문의처"),
+        _element(1, 1, "heading1", "② 분양권등의 경우"),
+        _element(2, 1, "list", "① 상속으로 주택의 공유지분을 취득한 경우"),
+        _element(3, 1, "list", "③ 개인주택사업자가 분양을 목적으로 주택을 건설한 경우"),
+        _element(4, 2, "heading1", "⑨ 매매 외 상속·증여 등의 사유로 분양권등을 취득한 경우"),
+        _element(5, 2, "list", sentence),
+        _element(6, 2, "paragraph", "본문"),
+    )
+
+    assert blocks[3].section_path == ["□ 문의처", "② 분양권등의 경우"]
+    assert blocks[5].section_path == ["□ 문의처"]
+    assert blocks[6].section_path == ["□ 문의처"]
+
+
 def test_tier_title_measures_without_unit_list() -> None:
     """511 788: 계층 제목은 뒤 단지 목록 괄호를 빼고 길이를 잰다. 세 단계 번호도 계층이다."""
     tier = "3-2-1. 청년 ( 수원광교 , 안양관양 , 화성동탄 , 하남미사 , 수원영통 )"
