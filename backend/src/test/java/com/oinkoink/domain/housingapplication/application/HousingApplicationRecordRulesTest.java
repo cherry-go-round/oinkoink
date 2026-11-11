@@ -52,9 +52,9 @@ class HousingApplicationRecordRulesTest {
     private static final NoticeTrack NEWLYWED_GENERAL =
         new NoticeTrack("AT-ng", "NEWLYWED", "GENERAL", "HOUSE", null);
     private static final PriorityCategoryOption YOUTH_GENERAL_RANK1 =
-        new PriorityCategoryOption("AT-yg:R-1", "AT-yg", 1, "R-1", "RESIDENCE", "청년 1순위");
+        new PriorityCategoryOption("AT-yg:R-1", "AT-yg", 1, "R-1", "RESIDENCE", "청년 1순위", null);
     private static final PriorityCategoryOption NEWLYWED_RANK2 =
-        new PriorityCategoryOption("AT-ng:R-2", "AT-ng", 2, "R-2", "RESIDENCE", "신혼부부 2순위");
+        new PriorityCategoryOption("AT-ng:R-2", "AT-ng", 2, "R-2", "RESIDENCE", "신혼부부 2순위", null);
 
     private final HousingApplicationFormService formService = mock(HousingApplicationFormService.class);
     private final NoticeTrackQueryRepository trackQuery = mock(NoticeTrackQueryRepository.class);

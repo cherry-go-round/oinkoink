@@ -73,7 +73,7 @@ class HousingApplicationFormControllerTest {
                 new Field(InputMode.HIDDEN, null, null),
                 new Field(InputMode.SELECT, null, null)),
             List.of(new PriorityCategoryOption("AT-M08-youth-general:R-M08-05", "AT-M08-youth-general", 1,
-                "R-M08-05", "WELFARE_BASIC", "수급자 가구"))));
+                "R-M08-05", "WELFARE_BASIC", "수급자 가구", null))));
 
         mockMvc.perform(get(URL, "N-M08"))
             .andExpect(status().isOk())

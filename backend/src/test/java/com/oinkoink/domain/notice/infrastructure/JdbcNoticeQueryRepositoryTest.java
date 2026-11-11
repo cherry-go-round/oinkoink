@@ -2,6 +2,8 @@ package com.oinkoink.domain.notice.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +14,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.application.NoticeQueryRepository.RankRule;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository.WaitlistValidity;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -113,6 +116,23 @@ class JdbcNoticeQueryRepositoryTest {
 
         assertThat(noticeQuery.findSelectionMethods(versionId, revision + 1).getFirst().waitlistValidity())
             .isEqualTo(new WaitlistValidity(null, null, null, true));
+    }
+
+    @Test
+    void rankRulesCarryTheResidenceRegionsOfTheCondition() {
+        // -672 SH 행복 1순위(R-SH428-17)는 서울·인천과 경기 시군구, 3순위(R-SH428-19)는 not 안에만 거주지 조건이 있다
+        List<RankRule> rules = noticeQuery.findRankRules(versionId, 0);
+
+        RankRule first = findRule(rules, "R-SH428-17");
+        RankRule remainder = findRule(rules, "R-SH428-19");
+        assertThat(first.residenceRegions()).startsWith("서울특별시", "인천광역시", "경기도 의정부시").doesNotHaveDuplicates();
+        assertThat(first.residenceExcluded()).isFalse();
+        assertThat(remainder.residenceRegions()).isEmpty();
+        assertThat(remainder.residenceExcluded()).isTrue();
+    }
+
+    private static RankRule findRule(List<RankRule> rules, String conditionId) {
+        return rules.stream().filter(rule -> rule.conditionId().equals(conditionId)).findFirst().orElseThrow();
     }
 
     private void changeNoticeFormat(String format, String payload) {

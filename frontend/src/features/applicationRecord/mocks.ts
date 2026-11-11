@@ -72,6 +72,7 @@ function createPriorityOption(
     conditionId,
     itemCode,
     sourceLabel,
+    regionLabel: null,
   };
 }
 

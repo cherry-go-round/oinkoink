@@ -45,6 +45,8 @@ public record HousingApplicationFormResponse(
      * @param conditionId 순위를 주는 규칙 id. A3 {@code conditionId}와 같다
      * @param itemCode 대상 항목 코드(예: {@code WELFARE_BASIC}). 같은 순위의 선택지를 FE가 나눠 부를 때 쓴다
      * @param sourceLabel 규칙 원문 표기
+     * @param regionLabel 규칙 거주지 조건의 지역 요약(예: 「대전광역시 유성구 거주」). 같은 순위의 원문 표기가 같을 때 FE가 나눠 부른다.
+     *     거주지 조건이 없으면 null(-672)
      */
     public record PriorityCategoryOption(
         String optionId,
@@ -52,7 +54,8 @@ public record HousingApplicationFormResponse(
         int rank,
         String conditionId,
         String itemCode,
-        String sourceLabel) {
+        String sourceLabel,
+        @Nullable String regionLabel) {
     }
 
     public enum InputMode {

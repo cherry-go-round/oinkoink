@@ -51,6 +51,8 @@ export interface PriorityCategoryOption {
   conditionId: string;
   itemCode: string | null;
   sourceLabel: string;
+  /** 규칙 거주지 조건의 지역 요약(예: 「대전광역시 유성구 거주」). 거주지 조건이 없으면 null(-672) */
+  regionLabel: string | null;
 }
 
 /** B9 응답. */

@@ -319,6 +319,11 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - B22 `conditionalCount`를 더했다. 지금 단계의 해당자 서류 수다. 화면은 `total`이 `0`이면 「해당하면 내는 서류 n개」로 서류 체크 입구를 보인다
 - 전에는 해당자 서류만 있는 단계가 `NO_TARGETS`라 신청 상세의 서류 체크 입구가 사라졌다
 
+### 11/11 같은 순위 선정순위 선택지의 거주 지역 (-672)
+
+- B9 `priorityCategoryOptions[].regionLabel`을 더했다. 순위 규칙 조건식의 거주지(`residence_sido`·`residence_sigungu`) 지역 요약이다. 1곳이면 「대전광역시 유성구 거주」, 여러 곳이면 「천안시·아산시 외 4곳 거주」, `not` 안에만 있으면 「그 밖의 지역 거주」, 거주지 조건이 없으면 `null`
+- 같은 순위 선택지의 표기는 항목 이름(수급자 등) → `regionLabel` → `sourceLabel` 순서다. 공주시 국민임대처럼 같은 순위의 원문 표기가 같아 선택지를 구분할 수 없던 문제를 고친다
+
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
@@ -5055,7 +5060,8 @@ Body 없음.
       "rank": 1,
       "conditionId": "R-rank1-basic",
       "itemCode": "WELFARE_BASIC",
-      "sourceLabel": "「국민기초생활보장법」 제7조에 따른 생계·의료·주거급여 중 어느 하나에 해당하는 급여를 받는 수급자 가구"
+      "sourceLabel": "「국민기초생활보장법」 제7조에 따른 생계·의료·주거급여 중 어느 하나에 해당하는 급여를 받는 수급자 가구",
+      "regionLabel": null
     },
     {
       "optionId": "track-youth:R-rank3",
@@ -5063,7 +5069,8 @@ Body 없음.
       "rank": 3,
       "conditionId": "R-rank3",
       "itemCode": "INCOME_ASSET",
-      "sourceLabel": "본인의 월평균 소득이 전년도 도시근로자 1인 가구 월평균소득 100% 이하"
+      "sourceLabel": "본인의 월평균 소득이 전년도 도시근로자 1인 가구 월평균소득 100% 이하",
+      "regionLabel": null
     }
   ]
 }
@@ -5079,7 +5086,7 @@ Body 없음.
 | `statusFlow` | `BE` | 「Reference · 신청 관리 코드」와 같은 값 `STANDARD` · `STANDARD_NO_DOC_TARGET` · `HOUSING_SEARCH`. ③ 선택지를 FE 고정 표에서 고른다. 정하지 못하면 `null` |
 | `tracks[]` | `DB` | 공고의 신청 구분 목록. 신청자 유형·공급구분 선택지는 FE가 여기서 만든다 |
 | `fields` | `BE` | 칸 세 개의 표시 방식과 추천값 |
-| `priorityCategoryOptions[]` | `추출 DB` | 선정순위 선택지. 신청 구분별 |
+| `priorityCategoryOptions[]` | `추출 DB` | 선정순위 선택지. 신청 구분별. `regionLabel`은 규칙 거주지 조건의 지역 요약(「대전광역시 유성구 거주」·「천안시·아산시 외 4곳 거주」·「그 밖의 지역 거주」), 거주지 조건이 없으면 `null`(-672) |
 
 ### 칸과 선택지
 
@@ -5099,7 +5106,8 @@ Body 없음.
   WELFARE_BASIC         → 1순위 · 수급자
   WELFARE_SINGLE_PARENT → 1순위 · 한부모가족
   WELFARE_NEAR_POVERTY  → 1순위 · 차상위계층
-  itemCode 없음         → 1순위 · sourceLabel
+  itemCode가 위에 없고 regionLabel 있음 → 2순위 · regionLabel (예: 2순위 · 대전광역시 유성구 거주)
+  둘 다 없음            → 1순위 · sourceLabel
 ```
 
 모든 칸의 시트 마지막 줄에 FE가 「기억나지 않아요」를 붙인다. 고르면 그 칸은 `UNKNOWN`이다.

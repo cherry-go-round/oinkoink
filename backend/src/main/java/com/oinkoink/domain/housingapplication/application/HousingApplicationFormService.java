@@ -19,6 +19,7 @@ import com.oinkoink.domain.housingapplication.application.dto.response.HousingAp
 import com.oinkoink.domain.housingapplication.application.dto.response.HousingApplicationFormResponse.Track;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlowRule;
+import com.oinkoink.domain.housingapplication.domain.PriorityRegionRule;
 import com.oinkoink.domain.housingapplication.domain.ScheduleEntry;
 import com.oinkoink.domain.judgment.application.MyTrackService;
 import com.oinkoink.domain.judgment.application.NoticeAssessmentService;
@@ -131,7 +132,8 @@ public class HousingApplicationFormService {
                     rule.rank(),
                     rule.conditionId(),
                     rule.itemCode(),
-                    rule.sourceLabel())))
+                    rule.sourceLabel(),
+                    PriorityRegionRule.describe(rule.residenceRegions(), rule.residenceExcluded()))))
             .toList();
     }
 
