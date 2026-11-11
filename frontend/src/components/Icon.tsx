@@ -8,6 +8,7 @@ import { colors } from '@/theme/colors';
  * 선 두께는 파일마다 고정이다: 기본 2, 작은 링크 화살표 `chevron-*-bold`는 2.5(Foundations 07 홈 기준 규칙).
  */
 const ICON_SOURCES = {
+  bell: require('@/assets/icons/lucide/bell.svg'),
   x: require('@/assets/icons/lucide/x.svg'),
   'chevron-left': require('@/assets/icons/lucide/chevron-left.svg'),
   'chevron-left-bold': require('@/assets/icons/lucide/chevron-left-bold.svg'),
@@ -23,8 +24,8 @@ const ICON_SOURCES = {
 
 export type IconName = keyof typeof ICON_SOURCES;
 
-/** 쓰는 크기는 넷만 둔다: 시트 닫기·뒤로 24, 이동 화살표 20, 줄 끝·펼치기·체크 16, 글자 옆 링크 14 */
-export type IconSize = 24 | 20 | 16 | 14;
+/** 쓰는 크기: 시트 닫기·뒤로 24, 앱 바 동작(알림) 22, 이동 화살표 20, 줄 끝·펼치기·체크 16, 글자 옆 링크 14 */
+export type IconSize = 24 | 22 | 20 | 16 | 14;
 
 interface IconProps {
   name: IconName;

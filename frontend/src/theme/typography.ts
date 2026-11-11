@@ -22,7 +22,7 @@ export const textStyles = {
   title22Bold: createTextStyle(fontFamilies.bold, 22, 32), // Title/22 Bold
   title18Bold: createTextStyle(fontFamilies.bold, 18, 26), // Title/18 Bold
   body18Medium: createTextStyle(fontFamilies.medium, 18, 28), // Body/18 Medium
-  body16Regular: createTextStyle(fontFamilies.regular, 16, 24), // Body/16 Regular
+  body16Regular: createTextStyle(fontFamilies.regular, 16, 25), // Body/16 Regular(Figma 줄 높이 25)
   body16Medium: createTextStyle(fontFamilies.medium, 16, 24), // Body/16 Medium
   body16Bold: createTextStyle(fontFamilies.bold, 16, 24), // Body/16 Bold
   body14Regular: createTextStyle(fontFamilies.regular, 14, 22), // Body/14 Regular

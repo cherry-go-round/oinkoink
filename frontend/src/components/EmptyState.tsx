@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/theme/colors';
+import { cardShadow, colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
@@ -85,13 +85,14 @@ export function EmptyState({
 }
 
 const styles = StyleSheet.create({
-  // 홈 확정 E4: 흰 카드(모서리 20, 여백 20), 글자 가운데, 버튼은 카드 너비
+  // 홈 확정 E4: 흰 카드(모서리 20, 여백 20, 홈 카드 그림자), 글자 가운데, 버튼은 카드 너비
   card: {
     alignSelf: 'stretch',
     gap: spacing[12],
     padding: spacing[20],
     borderRadius: radius[20],
     backgroundColor: colors.surface,
+    boxShadow: cardShadow,
   },
   container: {
     alignItems: 'center',

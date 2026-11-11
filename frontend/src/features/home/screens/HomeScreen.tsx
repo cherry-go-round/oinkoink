@@ -4,12 +4,12 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useScrollToTop } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -24,6 +24,7 @@ import { isMockApi } from '@/api/config';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
+import { LinkLabel } from '@/components/LinkLabel';
 import {
   openApplicationDetail,
   useMultipleApplicationEvidenceSheet,
@@ -31,7 +32,7 @@ import {
 import { StatusConfirmationPrompt } from '@/features/statusConfirmation/components/StatusConfirmationPrompt';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
-import { colors, heroGradient } from '@/theme/colors';
+import { colors, homeGradient } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { getWeekStart, shiftDate, type DateKey } from '@/utils/date';
@@ -46,19 +47,19 @@ import {
   toHomeApplications,
 } from '../api';
 import { AnnouncementSummaryStats } from '../components/AnnouncementSummaryStats';
-import {
-  EmptyApplicationCard,
-  type EmptyApplicationReason,
-} from '../components/EmptyApplicationCard';
+import { ContractCompletePopup } from '../components/ContractCompletePopup';
 import { HomeHero } from '../components/HomeHero';
 import { HomeTopBar } from '../components/HomeTopBar';
-import { InterestRegionButton } from '../components/InterestRegionButton';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { MyApplicationCard } from '../components/MyApplicationCard';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
 import { DEFAULT_MOCK_SCENARIO, MOCK_TODAY, mockScenarios, type MockScenarioKey } from '../mocks';
 import { homeKeys } from '../queryKeys';
 import type { HousingApplicationStatus } from '../types';
+
+/** ① 상단 그라데이션·로고·히어로 페이드인(Figma 「메모 · 홈 모션」). 앱을 처음 열 때만. */
+const ENTRY_FADE_DURATION = 200;
+let hasPlayedEntry = false;
 
 /** 한 번에 부르는 달력 기간. 이번 주 일요일부터 4주(명세 A21, 최대 31일). */
 const SCHEDULE_WINDOW_DAYS = 28;
@@ -82,11 +83,29 @@ function isNotReady(error: Error | null): boolean {
 }
 
 /**
- * 앱 첫 화면. Figma '06 최종 Wireframes' 홈 섹션(`328:147`).
- * 「내게 맞는 공고」(A20)·「공고 일정」(A21)·「내 공고」(A22)를 따로 부르고, 실패한 영역만 다시 시도를 띄운다.
+ * 앱 첫 화면. Figma 「NTC-03 홈 · 확정 (11/11 새 버전)」(`1987:1839`).
+ * 관심 지역 접수 현황(A20)·「공고 일정」(A21)·「내 공고」(B1)를 따로 부르고, 실패한 영역만 다시 시도를 띄운다.
  */
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
+  // ⑨ 하단 「홈」을 다시 누르면 맨 위로(탭 레이아웃이 tabPress를 보낸다).
+  const scrollRef = useRef<ScrollView>(null);
+  useScrollToTop(scrollRef);
+  const [isEntering] = useState(() => !hasPlayedEntry);
+  const [entryOpacity] = useState(() => new Animated.Value(isEntering ? 0 : 1));
+  useEffect(() => {
+    hasPlayedEntry = true;
+    if (!isEntering) {
+      return;
+    }
+    const animation = Animated.timing(entryOpacity, {
+      toValue: 1,
+      duration: ENTRY_FADE_DURATION,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [entryOpacity, isEntering]);
   // 내 공고 카드의 중복신청 안내 「제한 내용 확인 ›」(A8 DUPLICATE_RESTRICTION).
   const noticeEvidence = useMultipleApplicationEvidenceSheet();
   const [scenario, setScenario] = useState<MockScenarioKey>(DEFAULT_MOCK_SCENARIO);
@@ -159,7 +178,8 @@ export function HomeScreen() {
     {},
   );
   const [removedIds, setRemovedIds] = useState<string[]>([]);
-  const [emptyReason, setEmptyReason] = useState<EmptyApplicationReason>('archived');
+  // 계약 완료 막대가 다 찬 카드. 목록에서 먼저 온 카드부터 확인 팝업을 하나씩 띄운다.
+  const [contractReadyIds, setContractReadyIds] = useState<string[]>([]);
   const myApplications = (applications?.items ?? [])
     .filter((application) => !removedIds.includes(application.id))
     .map((application) => ({
@@ -170,6 +190,10 @@ export function HomeScreen() {
   // 공고 일정의 내 신청 줄을 신청 상세로 보낼 때 쓴다(A21에는 신청 기록 id가 없다, -669).
   // 같은 공고에 신청 기록이 둘이면 먼저 온(최근 등록) 기록으로 간다.
   const applicationIdByNoticeId = new Map<string, string>();
+  const celebratingApplication = myApplications.find(
+    (application) =>
+      application.status === 'CONTRACTED' && contractReadyIds.includes(application.id),
+  );
   for (const application of applications?.items ?? []) {
     if (application.announcementId && !applicationIdByNoticeId.has(application.announcementId)) {
       applicationIdByNoticeId.set(application.announcementId, application.id);
@@ -180,7 +204,7 @@ export function HomeScreen() {
     setScenario(nextScenario);
     setStatusOverrides({});
     setRemovedIds([]);
-    setEmptyReason('archived');
+    setContractReadyIds([]);
   }
 
   // 관심 지역이 바뀌면 건수·일정 요청 키가 바뀌어 다시 부른다.
@@ -197,13 +221,24 @@ export function HomeScreen() {
   // 미선정·취소·포기: 신청 상태가 종료(CLOSED)가 되어 홈에서 빠진다.
   function handleTerminate(applicationId: string) {
     setRemovedIds((previous) => [...previous, applicationId]);
-    setEmptyReason('ended');
   }
 
-  // 홈의 내 공고 목록에서만 뺀다. 신청 기록 자체를 지우지는 않는다.
-  function handleArchive(applicationId: string) {
+  // 카드가 막대를 다 채운 뒤 부른다. 카드의 대기 시간이 다시 시작되지 않게 같은 함수를 넘긴다.
+  const handleContractComplete = useCallback((applicationId: string) => {
+    setContractReadyIds((previous) =>
+      previous.includes(applicationId) ? previous : [...previous, applicationId],
+    );
+  }, []);
+
+  // 계약 완료 확인: 홈의 내 공고 목록에서만 뺀다(종료 목록 보관). 신청 기록 자체를 지우지는 않는다.
+  // TODO(S15P31A303-186): 신청 상태 변경 API가 생기면 서버에 저장한다.
+  function handleContractConfirm(applicationId: string) {
     setRemovedIds((previous) => [...previous, applicationId]);
-    setEmptyReason('archived');
+  }
+
+  function openRegionSheet() {
+    clearSaveError();
+    setIsRegionSheetOpen(true);
   }
 
   let summaryContent;
@@ -258,7 +293,12 @@ export function HomeScreen() {
   if (applications) {
     applicationContent =
       myApplications.length === 0 ? (
-        <EmptyApplicationCard reason={emptyReason} />
+        <EmptyState
+          message="진행 중인 신청이 없어요."
+          description="신청한 공고를 등록하면 다음 할 일을 알려 드려요."
+          actions={[{ label: '신청 등록하기', onPress: () => router.push('/applications/new') }]}
+          size="card"
+        />
       ) : (
         myApplications.map((application) => (
           <MyApplicationCard
@@ -266,7 +306,7 @@ export function HomeScreen() {
             application={application}
             onStatusChange={handleStatusChange}
             onTerminate={handleTerminate}
-            onArchive={handleArchive}
+            onContractComplete={handleContractComplete}
             onNoticeEvidencePress={noticeEvidence.openEvidence}
             onNoticeActionPress={openApplicationDetail}
           />
@@ -295,6 +335,7 @@ export function HomeScreen() {
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -307,49 +348,46 @@ export function HomeScreen() {
           />
         }
       >
-        <LinearGradient
-          colors={heroGradient.colors}
-          locations={heroGradient.locations}
-          start={heroGradient.start}
-          end={heroGradient.end}
-          style={[styles.gradient, { height: sizes.heroGradientHeight + insets.top }]}
-        />
+        <Animated.View
+          style={[
+            styles.gradient,
+            { height: sizes.heroGradientHeight + insets.top, opacity: entryOpacity },
+          ]}
+        >
+          <LinearGradient
+            colors={homeGradient.colors}
+            locations={homeGradient.locations}
+            start={homeGradient.start}
+            end={homeGradient.end}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
         <View style={{ paddingTop: insets.top }}>
-          <HomeTopBar />
-          <HomeHero />
+          <Animated.View style={{ opacity: entryOpacity }}>
+            <HomeTopBar />
+            <HomeHero
+              regions={interestRegions}
+              onRegionPress={openRegionSheet}
+              isEntering={isEntering}
+            />
+          </Animated.View>
+          {/* 관심 지역 공고 접수 현황(A20). 검색바 아래 12. */}
+          <View style={styles.summary}>{summaryContent}</View>
         </View>
 
         {/* 섹션(제목 + 내용) 사이는 32, 섹션 안 제목과 내용 사이는 12(Foundations 간격 토큰, -689). */}
         <View style={styles.surface}>
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>내게 맞는 공고</Text>
-              <InterestRegionButton
-                regions={interestRegions ?? []}
-                onPress={() => {
-                  clearSaveError();
-                  setIsRegionSheetOpen(true);
-                }}
-              />
-            </View>
-            {summaryContent}
-          </View>
-
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>공고 일정</Text>
-              {/* 일정 탭 전체로(Figma 「최종 후보」 V4). 내 공고의 「전체 보기」와 같은 모양. */}
+              {/* 일정 탭 전체로. 내 공고의 「전체 보기」와 같은 모양. */}
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel="일정 전체 보기"
                 onPress={() => router.push('/schedule')}
                 style={styles.viewAllButton}
               >
-                <Text style={styles.viewAllLabel}>전체 보기</Text>
-                <Image
-                  source={require('@/assets/icons/arrow-right.svg')}
-                  style={styles.viewAllIcon}
-                />
+                <LinkLabel label="전체 보기" style={styles.viewAllLabel} />
               </Pressable>
             </View>
             {scheduleContent}
@@ -360,14 +398,11 @@ export function HomeScreen() {
               <Text style={styles.sectionTitle}>내 공고</Text>
               <Pressable
                 accessibilityRole="link"
+                accessibilityLabel="내 공고 전체 보기"
                 onPress={() => router.push('/applications')}
                 style={styles.viewAllButton}
               >
-                <Text style={styles.viewAllLabel}>전체 보기</Text>
-                <Image
-                  source={require('@/assets/icons/arrow-right.svg')}
-                  style={styles.viewAllIcon}
-                />
+                <LinkLabel label="전체 보기" style={styles.viewAllLabel} />
               </Pressable>
             </View>
             {applicationContent}
@@ -393,6 +428,9 @@ export function HomeScreen() {
           error={regionSaveError}
         />
       )}
+      {celebratingApplication && (
+        <ContractCompletePopup onConfirm={() => handleContractConfirm(celebratingApplication.id)} />
+      )}
       {/* 07-5 지난 일정 결과 확인. 앱 실행마다 홈에 처음 들어올 때 한 번 묻는다(-589). */}
       <StatusConfirmationPrompt />
     </View>
@@ -416,15 +454,20 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
   },
+  summary: {
+    paddingTop: spacing[12],
+    paddingBottom: spacing[24],
+    paddingHorizontal: spacing[20],
+  },
   surface: {
     flexGrow: 1,
     gap: spacing[32],
     minHeight: sizes.surfaceMinHeight,
-    paddingTop: spacing[20],
+    paddingTop: sizes.surfaceTopInset,
     paddingBottom: spacing[24],
     paddingHorizontal: spacing[20],
-    borderTopLeftRadius: radius[24],
-    borderTopRightRadius: radius[24],
+    borderTopLeftRadius: radius[28],
+    borderTopRightRadius: radius[28],
     backgroundColor: colors.surface,
   },
   section: {
@@ -441,9 +484,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   viewAllButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[4],
     paddingVertical: spacing[4],
   },
   viewAllLabel: {
@@ -456,9 +496,5 @@ const styles = StyleSheet.create({
   regionError: {
     ...textStyles.body14Regular,
     color: colors.statusError,
-  },
-  viewAllIcon: {
-    width: sizes.iconMedium,
-    height: sizes.iconMedium,
   },
 });

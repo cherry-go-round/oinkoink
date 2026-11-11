@@ -47,6 +47,13 @@ export const provinceEntries = regionEntries
   .filter((entry) => entry.parentCode === null)
   .sort((a, b) => compareProvinceCode(a.code, b.code));
 
+const provinceCodeByName = new Map(provinceEntries.map((entry) => [entry.province, entry.code]));
+
+/** 시·도 이름을 `PROVINCE_ORDER` 순서로 비교한다. 사전에 없는 이름(전국 등)은 뒤로 간다. */
+export function compareProvinceName(a: string, b: string): number {
+  return compareProvinceCode(provinceCodeByName.get(a) ?? '', provinceCodeByName.get(b) ?? '');
+}
+
 /** 관심 지역 선택지. 「전국」 다음 시·도는 `PROVINCE_ORDER`, 시·군·구는 가나다순(「전체」는 화면이 맨 위에 둔다). */
 export const regionOptions: RegionOption[] = [
   { province: '전국', districts: [] },
