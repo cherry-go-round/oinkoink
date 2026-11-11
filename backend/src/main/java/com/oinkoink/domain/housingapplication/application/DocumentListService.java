@@ -231,7 +231,8 @@ public class DocumentListService {
         List<String> myGroups) {
         DocumentListQueryRepository.Guidance guidance = requirement.guidance();
         String conditionGroup = DocumentListRule.findConditionGroup(requirement.name(), guidance.reasonText());
-        DocumentDecision decision = DocumentListRule.decide(requirement.requirementGroup(), conditionGroup, myGroups);
+        DocumentDecision decision = DocumentListRule.decide(requirement.requirementGroup(), conditionGroup,
+            DocumentListRule.namesTarget(guidance.reasonText()), myGroups);
         DocumentTargetKey key = requirement.perMember() ? HOUSEHOLD : SELF;
         Check check = saved.find(requirement, key);
         Target target = new Target(
