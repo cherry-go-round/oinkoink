@@ -3,7 +3,7 @@
 판정 엔진과 판정 API 계약을 둔다(결정 82). 공고 한 버전의 추출 결과와 사람 스냅샷을 받아 경로별 판정·물을 칸·예상 순위·가점·서류를 계산한다. DB·네트워크·시계에 닿지 않는다. 오늘 날짜는 요청의 `judge_date`만 쓴다.
 
 - 설계: [판정 엔진 내부 설계(270)](../../../../docs/result/ai/S15P31A303-270-judgment-engine-design.md). 코드 주석의 D 번호는 이 문서의 결정 번호다.
-- 엔진 버전: `engine.py`의 `ENGINE_VERSION`. 판정 결과가 바뀌는 변경이면 올리고, BE 설정 `oinkoink.judgment.engine-version`(`backend/src/main/resources/application.yml`, 환경 변수 `JUDGMENT_ENGINE_VERSION`)도 같이 맞춘다. BE 판정 기록 재사용 키에 들어가서, 다르면 기록을 재사용하지 않고 다시 판정한다.
+- 엔진 버전: `engine.py`의 `ENGINE_VERSION`. 판정 결과가 바뀌는 변경이면 올리고, BE 설정 `oinkoink.judgment.engine-version`(`backend/src/main/resources/application.yml`, 환경 변수 `JUDGMENT_ENGINE_VERSION`)도 같이 맞춘다. BE 판정 기록 재사용 키에 들어가서, 다르면 BE가 저장한 기록을 찾지 못해 매번 다시 판정하고 추가 질문 조회(A22)가 404로 실패한다(-658). 두 값이 다르면 `tests/judgment/test_engine_version_sync.py`가 실패한다.
 - API 라우트·실패 처리·번들 읽기는 `api/README.md`, DB 번들 로더는 `store/bundle_store.py`(276)다.
 
 ## 판정 순서 (`engine.judge`)
