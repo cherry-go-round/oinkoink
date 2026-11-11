@@ -8,6 +8,7 @@
 - 모집 구분은 P2c의 "전체" 1개를 쓴다(`recruit_group_id`는 P6b가 넣는다).
 """
 
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -38,6 +39,16 @@ CRITERIA_DEFAULT = "DEFAULT"
 WHOLE_HOUSE_TYPE = "전체"
 ALWAYS = "ALL"
 _HAS_OFFSET = re.compile(r"(?:Z|[+-]\d{2}:?\d{2})$")
+logger = logging.getLogger(__name__)
+# 일정의 신청 경로(API 명세 A16 `appliesIf`). 같은 뜻의 다른 표기는 명세 값으로 바꾼다(660)
+CHANNELS = frozenset({"ONLINE", "ONLINE_PC", "ONLINE_MOBILE", "ONSITE", "VISIT"})
+_CHANNEL_ALIASES = {
+    "INTERNET": "ONLINE",
+    "PC": "ONLINE_PC",
+    "INTERNET_PC": "ONLINE_PC",
+    "MOBILE": "ONLINE_MOBILE",
+    "INTERNET_MOBILE": "ONLINE_MOBILE",
+}
 _DATE_TIME = re.compile(r"^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})")
 
 
@@ -216,6 +227,7 @@ class _DataConverter:
         key = item.key
         # 구분자가 섞이면 같은 일정이 안 합쳐진다(308340 CHANNEL=ONLINE;RANK=1)
         applies_if = re.sub(r"\s*[|;]\s*", ",", item.applies_if_key.strip()) or ALWAYS
+        applies_if = _normalize_schedule_key(applies_if, key)
         relative = None
         if item.relative_anchor_event.strip():
             relative = {
@@ -296,3 +308,50 @@ class _DataConverter:
             self.fail(key, FailureReason.SCHEMA_INVALID, f"비율 값 {text!r}이 숫자가 아님")
             return None
         return round(value / 100, 4) if value > 1 else value
+
+
+def _normalize_schedule_key(applies_if: str, key: str) -> str:
+    """`CHANNEL`·`INCOME` 값을 명세 값으로 맞춘다(660).
+
+    신청 경로가 아닌 값(등기우편·전자계약 등)은 그 조각만 뺀다. 소득 구간은 `LE50`·`50TO70`·`GT70`
+    꼴로 바꾼다(GMS가 `50_BELOW`·`50_70`으로 낸 일이 있다, GH 845).
+    `applies_if_key`는 쉼표로 잇고, `=` 없는 조각은 앞 키의 값이다(`RANK=2,3`).
+    """
+    if "CHANNEL" not in applies_if and "INCOME" not in applies_if:
+        return applies_if
+    parts: list[str] = []
+    current = ""
+    for piece in applies_if.split(","):
+        name, sep, value = piece.partition("=")
+        if sep:
+            current = name.strip()
+        if current == "INCOME":
+            income = _normalize_income((value if sep else name).strip().upper())
+            parts.append(f"INCOME={income}" if sep else income)
+            continue
+        if current != "CHANNEL":
+            parts.append(piece)
+            continue
+        raw = (value if sep else name).strip().upper()
+        channel = _CHANNEL_ALIASES.get(raw, raw)
+        if channel not in CHANNELS:
+            logger.warning("일정 %s: 신청 경로가 아닌 CHANNEL=%s를 뺀다", key, raw)
+            continue
+        if not any(p.startswith("CHANNEL=") for p in parts):
+            parts.append(f"CHANNEL={channel}")
+        elif f"CHANNEL={channel}" not in parts and channel not in parts:
+            parts.append(channel)
+    return ",".join(parts) or ALWAYS
+
+
+def _normalize_income(value: str) -> str:
+    """`50_BELOW`·`UNDER50` → `LE50`, `50_70` → `50TO70`, `70_OVER` → `GT70`. 모르는 꼴은 그대로."""
+    numbers = re.findall(r"\d+", value)
+    words = re.sub(r"[\d_\s%]", "", value)
+    if len(numbers) == 2 and words in ("", "TO"):
+        return f"{numbers[0]}TO{numbers[1]}"
+    if len(numbers) == 1 and words in ("LE", "BELOW", "UNDER", "LTE"):
+        return f"LE{numbers[0]}"
+    if len(numbers) == 1 and words in ("GT", "ABOVE", "OVER"):
+        return f"GT{numbers[0]}"
+    return value

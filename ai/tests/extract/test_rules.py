@@ -12,7 +12,7 @@ from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract import build_bundles, create_extract_client, extract_rules
 from oinkoink_ai.extract.convert import ObjectFailure
 from oinkoink_ai.extract.llm_models import LLMExtraction, LLMRule
-from oinkoink_ai.extract.prompts import PROMPT_VERSION, build_system_prompt
+from oinkoink_ai.extract.prompts import build_system_prompt
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 
 NV = "NV-TEST-1"
@@ -465,7 +465,6 @@ def test_doc_prompt_uses_rank_codes_from_input() -> None:
     system = build_doc_system_prompt()
 
     assert '"이 공고의 순위 항목" 목록의 순위 자격을 증빙하면 그 코드를 씁니다' in system
-    assert PROMPT_VERSION == "652-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:

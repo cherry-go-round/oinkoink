@@ -401,6 +401,70 @@ def test_same_schedule_from_table_row_wins_over_overview() -> None:
     assert any("SI-a-B02-05 대신 SI-a-B08-04를 씀" in m for m in data.marks)
 
 
+def test_same_cell_schedules_with_different_days_are_all_kept() -> None:
+    """660: 인터넷 신청자의 서류제출 방법 셋(같은 표 칸, 날짜가 다름)이 모두 남는다(LH 26)."""
+    row = ["C-aaaaaaaa-0080-r001"]
+
+    def submit(item_id: str, label: str, day: int) -> ScheduleItem:
+        return _schedule(item_id, "DOC_SUBMIT").model_copy(
+            update={
+                "applies_if_key": "CHANNEL=ONLINE",
+                "source_label": label,
+                "starts_at": date(2026, 12, day),
+                "evidence_clause_ids": row,
+            }
+        )
+
+    items = [
+        submit("SI-a-B14-04", "서류제출기간 인터넷(PC,모바일)", 7),
+        submit("SI-a-B14-05", "서류제출기간 등기우편", 7),  # 같은 날 → 합친다
+        submit("SI-a-B14-06", "서류제출기간 현장제출", 10),
+    ]
+    data = finish_notice_data([DataExtraction("B14", schedule_items=items)], [], _prep(YOUTH))
+
+    assert [i.natural_key for i in data.schedule_items] == [
+        "DOC_SUBMIT|CHANNEL=ONLINE",
+        "DOC_SUBMIT|CHANNEL=ONLINE|서류제출기간현장제출",
+    ]
+
+
+def test_overview_schedule_covered_by_detailed_rows_is_dropped() -> None:
+    """660: 개요 절의 「인터넷 청약접수」(ALL)·「1순위」(RANK=1)가 경로·순위별 줄과 겹치면 뺀다."""
+
+    def item(item_id: str, key: str, day: int, event: str = "APPLY") -> ScheduleItem:
+        return _schedule(item_id, event).model_copy(
+            update={"applies_if_key": key, "starts_at": date(2026, 11, day)}
+        )
+
+    overview = DataExtraction(
+        "B06",
+        schedule_items=[
+            item("SI-a-B06-01", "ALL", 16),  # 겹침 → 뺌
+            item("SI-a-B06-02", "RANK=1", 16),  # 겹침 → 뺌
+            item("SI-a-B06-03", "RANK=2", 17),  # 더 자세한 줄이 다른 날 → 둠
+            item("SI-a-B06-04", "ALL", 20, "WINNER_ANNOUNCE"),  # 다른 일정 → 둠
+        ],
+    )
+    table = DataExtraction(
+        "B08",
+        schedule_items=[
+            item("SI-a-B08-01", "CHANNEL=ONLINE,RANK=1", 16),
+            item("SI-a-B08-02", "CHANNEL=ONSITE,RANK=1", 16),
+            item("SI-a-B08-03", "CHANNEL=ONLINE,RANK=2", 18),
+        ],
+    )
+    data = finish_notice_data([overview, table], [], _prep(YOUTH))
+
+    assert [i.schedule_item_id for i in data.schedule_items] == [
+        "SI-a-B06-03",
+        "SI-a-B06-04",
+        "SI-a-B08-01",
+        "SI-a-B08-02",
+        "SI-a-B08-03",
+    ]
+    assert any("SI-a-B06-01: 더 자세한" in m for m in data.marks)
+
+
 def test_unit_kind_follows_supply_frame() -> None:
     region = _unit("RU-a-B03-01").model_copy(update={"unit_kind": RecruitUnitKind.REGION})
     extraction = DataExtraction(bundle_id="B03", recruit_units=[region])

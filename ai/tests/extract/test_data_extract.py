@@ -297,6 +297,56 @@ def test_schedule_extra_fields_and_key_separator(jeju_bundles, find_bundle) -> N
 
 
 @pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        # 서류 제출 방법·계약 방법은 신청 경로가 아니다(26 MAIL, 31 REGISTERED_MAIL, 32 ELECTRONIC)
+        ("RANK=1,CHANNEL=MAIL", "RANK=1"),
+        ("CHANNEL=REGISTERED_MAIL", "ALL"),
+        ("CHANNEL=ELECTRONIC", "ALL"),
+        # 같은 뜻의 다른 표기(8 PC·MOBILE, 32 INTERNET_PC)
+        ("CHANNEL=PC", "CHANNEL=ONLINE_PC"),
+        ("CHANNEL=INTERNET_MOBILE,RANK=1", "CHANNEL=ONLINE_MOBILE,RANK=1"),
+        ("RANK=2,3,CHANNEL=INTERNET", "RANK=2,3,CHANNEL=ONLINE"),
+        # 값 여럿: 아닌 값만 빼고, 같은 값은 한 번
+        ("CHANNEL=MAIL,ONSITE,RANK=1", "CHANNEL=ONSITE,RANK=1"),
+        ("CHANNEL=ONLINE,INTERNET", "CHANNEL=ONLINE"),
+        # 명세 값은 그대로
+        ("RANK=1,CHANNEL=VISIT", "RANK=1,CHANNEL=VISIT"),
+        # 소득 구간은 명세 꼴로(GH 845 50_BELOW·50_70)
+        ("CHANNEL=ONLINE,INCOME=50_BELOW,RANK=1", "CHANNEL=ONLINE,INCOME=LE50,RANK=1"),
+        ("INCOME=50_70", "INCOME=50TO70"),
+        ("INCOME=LE50,70_OVER", "INCOME=LE50,GT70"),
+        ("INCOME=50TO70,RANK=1,2,3", "INCOME=50TO70,RANK=1,2,3"),
+    ],
+)
+def test_schedule_channel_is_application_route(jeju_bundles, find_bundle, key, expected) -> None:
+    """660: CHANNEL은 신청 경로 값, INCOME은 명세 꼴(API 명세 A16)만 남는다."""
+    bundle = find_bundle(jeju_bundles, SCHEDULE_TITLE)
+    converted = convert_data_extraction(
+        _output(schedule_items=[_schedule(applies_if_key=key)]),
+        bundle,
+        notice_version_id=NV,
+        notice_date=NOTICE_DATE,
+    )
+
+    [schedule] = converted.schedule_items
+    assert schedule.applies_if_key == expected
+    assert schedule.natural_key == f"APPLY|{expected}"
+
+
+def test_data_prompt_channel_is_application_route() -> None:
+    """660-v1: 한 경로 전용 일정에도 CHANNEL, 서류 제출 방법은 CHANNEL이 아니다."""
+    from oinkoink_ai.extract.prompts import PROMPT_VERSION, build_data_system_prompt
+
+    system = build_data_system_prompt()
+
+    assert "ONLINE(인터넷·모바일), ONLINE_PC(인터넷 PC만)" in system
+    assert "한 경로 신청자에게만 해당하는 일정에도 그 경로를 붙입니다" in system
+    assert "신청 경로가 아니므로 CHANNEL 로 쓰지 않습니다" in system
+    assert PROMPT_VERSION == "660-v1"
+
+
+@pytest.mark.parametrize(
     ("text", "starts_at", "ends_at", "expected"),
     [
         ("최종 당첨자 발표 | 2027. 1. 29.(금) 16시 이후", "2027-01-29T16:00", "", "AFTER"),
