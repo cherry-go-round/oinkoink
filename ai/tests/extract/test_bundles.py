@@ -943,6 +943,60 @@ def test_receipt_period_merged_into_documents_section_gets_schedule_bundle(
     assert schedule.skip_reason is None
 
 
+def test_winner_and_contract_lines_in_guide_are_extracted(make_clause, make_document) -> None:
+    """487 SH 2차 행복: 「◯ 당첨자 발표」 절의 발표일·계약 기간 줄을 못 잡아 계약이 빠졌다."""
+    path = ["O9 동호추첨 및 당첨자·예비(입주)자발표", "◯ 당첨자 발표"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "◯ 당첨자 발표", path),
+        make_clause("C-aaaaaaaa-0002", "- 발표일 : 2027. 1. 29.(금) 16시 이후 " + _FILLER, path),
+        make_clause(
+            "C-aaaaaaaa-0003", "◦ 온라인(전자)계약 기간 : 2027. 2. 10.(수) 10:00 ~ 2. 16.(화)", path
+        ),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.DATA, None)
+
+
+def test_schedule_line_in_condition_section_gets_schedule_bundle(
+    make_clause, make_document
+) -> None:
+    """487 든든 B07: 선정 절의 「입주대상자 선정안내 : 날짜」 줄만 일정 묶음으로 만든다."""
+    path = ["6. 선정기준", "■ 서류제출대상자 선정방법"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 서류제출대상자 선정방법", path),
+        make_clause(
+            "C-aaaaaaaa-0002",
+            "1. 신청자가 모집할 호수를 초과하면 순위에 따라 선정 " + _FILLER,
+            path,
+        ),
+        make_clause(
+            "C-aaaaaaaa-0003", "■ 입주대상자 선정안내 : 2026.7.7.(화) 이후 개별 안내", path
+        ),
+    ]
+    bundles = {b.bundle_id: b for b in build_bundles(make_document(clauses))}
+
+    assert bundles["B01"].clause_kind == ClauseKind.CONDITION
+    schedule = bundles["SCH-B01"]
+    assert (schedule.clause_kind, schedule.clause_ids, schedule.skip_reason) == (
+        ClauseKind.DATA,
+        ["C-aaaaaaaa-0003"],
+        None,
+    )
+
+
+def test_lease_term_line_without_date_stays_skipped(make_clause, make_document) -> None:
+    """「계약기간 : 2년」처럼 날짜가 뒤에 오지 않으면 일정 줄이 아니다."""
+    path = ["O8 최대 거주기간 및 갱신계약"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "O8 최대 거주기간 및 갱신계약", path),
+        make_clause("C-aaaaaaaa-0002", "• 임대차 계약기간 : 2년 단위 갱신 " + _FILLER, path),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.GUIDE, "안내 묶음")
+
+
 def test_receipt_title_without_dates_stays_skipped(make_clause, make_document) -> None:
     """날짜가 2개 미만이면 접수기간 제목이어도 올리지 않는다(지금 일정 묶음 규칙과 같음)."""
     clauses = [

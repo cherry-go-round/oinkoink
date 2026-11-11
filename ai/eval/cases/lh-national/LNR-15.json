@@ -1,0 +1,81 @@
+{
+  "case_id": "LNR-15",
+  "product_key": "LH|NATIONAL|국민임대",
+  "notice_version_id": "NV-282-LH03-1",
+  "judge_date": "2026-09-15",
+  "title": "65세 세대주 + 다른 세대 자녀(주택 소유·고소득) → 세대구성원 아님, 지원 가능(487)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1961-01-15",
+      "has_children": true,
+      "is_household_head": true,
+      "owns_house": false,
+      "applicant_monthly_income": 1200000,
+      "applicant_total_assets": 100000000,
+      "applicant_car_value": 10000000,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "1990-01-01",
+          "is_resident_together": false,
+          "owns_house": true,
+          "monthly_income": 5000000,
+          "total_assets": 300000000,
+          "car_value": 20000000
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "1인 소득 120만 ≤ 3,432,027원, 총자산 1억, 자동차 1천만",
+      "pages": [
+        "공고문 p.3 4. 신청자격",
+        "공고문 p.5 소득 및 자산보유 기준"
+      ]
+    },
+    {
+      "condition": "직계비속은 신청자(또는 분리배우자)와 세대별 주민등록표에 함께 등재된 사람만 세대구성원이다. 다른 세대 자녀의 주택·소득·자산은 보지 않는다",
+      "pages": [
+        "공고문 p.4 무주택세대구성원"
+      ]
+    }
+  ],
+  "trap": null
+}

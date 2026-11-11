@@ -489,7 +489,6 @@ def test_condition_prompt_compares_unit_district() -> None:
     )
     assert 'residence_sigungu != {"unit_attr": "gu"} 를 all 로 묶습니다' in system
     assert "이 꼴을 미등록(UNSUPPORTED)으로 두지 않습니다" in system
-    assert PROMPT_VERSION == "690-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:
@@ -501,6 +500,19 @@ def test_data_prompt_keeps_month_only_schedules() -> None:
     assert '날짜가 달까지만 있으면(예: "2027. 2월 ~ 3월 예정"' in system
     assert "없는 날(日)을 1일·말일로 채우지 않습니다" in system
     assert "일정마다 같은 원문으로 한 줄씩 냅니다" in system
+
+
+def test_data_prompt_pairs_last_date_in_flow_chart() -> None:
+    """487-v1: 흐름도 그림에서 남은 날짜·단계가 하나씩이면 짝짓는다(공주 예비자 발표 26.12.30)."""
+    from oinkoink_ai.extract.prompts import build_data_system_prompt
+
+    system = build_data_system_prompt()
+
+    assert "위치로 짐작해 날짜를 붙이지 않습니다" in system
+    assert "남은 날짜와 남은 단계가 하나씩뿐이면 그 둘은 짝짓습니다" in system
+    assert "INDIVIDUAL_NOTICE 는 날짜가 없을 때만입니다" in system
+    assert "서류를 낼 사람(서류제출 대상자)을 알리는 일정만 DOC_TARGET_ANNOUNCE" in system
+    assert PROMPT_VERSION == "487-v1"
 
 
 def test_estimate_credits_with_cache_and_batch() -> None:

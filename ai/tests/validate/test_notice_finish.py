@@ -941,3 +941,75 @@ def test_rank_rule_with_own_evidence_stays_a_conflict(sample) -> None:
     )
 
     assert {r.conflict_group for r in report.rules} == {"CG-N-01"}
+
+
+_RESIDENT = {"cmp": "==", "left": {"member": "is_resident_together"}, "right": {"const": True}}
+
+
+def _scope(scope_id: str, item: str, conditioned: bool, **changes) -> HouseholdScope:
+    relations = ["SELF", "SPOUSE", "PARENT", "CHILD", "HOUSEHOLD_MEMBER"]
+    members = [
+        {
+            "relation": r,
+            "condition": _RESIDENT if conditioned and r not in ("SELF", "SPOUSE") else None,
+        }
+        for r in changes.pop("relations", relations)
+    ]
+    return HouseholdScope.model_validate(
+        {
+            "household_scope_id": scope_id,
+            "notice_version_id": "NV-t-1",
+            "apply_track_id": None,
+            "item": item,
+            "members": members,
+            "source_label": "세대구성원",
+            "evidence_clause_ids": ["C-b40127b8-0040"],
+            "natural_key": f"COMMON|{item}|{scope_id}",
+            **changes,
+        }
+    )
+
+
+def _finish_scopes(*scopes: HouseholdScope) -> dict[str, list]:
+    report = validate_notice_extraction(
+        [BundleValidation("B01", household_scopes=list(scopes))], {}, _prep(TWO_TRACKS[1])
+    )
+    return {
+        s.household_scope_id: [m.condition is not None for m in s.members]
+        for s in report.household_scopes
+    }
+
+
+def test_whole_household_scope_gets_resident_condition_from_definition() -> None:
+    """487 김제 B01·GH 845 B08: 세대구성원 전원 범위가 정의의 같은 등본 조건을 빠뜨렸다."""
+    definition = _scope(
+        "HS-t-B07-01", "HOUSING", True, exceptions=[{"source_label": "실종자 제외"}]
+    )
+    housing = _scope("HS-t-B01-01", "HOUSING", False, source_label="무주택세대구성원")
+    income = _scope("HS-t-B08-01", "INCOME", False, source_label="세대구성원 전원")
+
+    got = _finish_scopes(definition, housing, income)
+
+    filled = [False, False, True, True, True]
+    assert got == {"HS-t-B07-01": filled, "HS-t-B01-01": filled, "HS-t-B08-01": filled}
+
+
+def test_resident_filled_scope_equal_to_definition_is_merged() -> None:
+    """채운 범위가 정의와 내용이 같으면 하나로 합쳐진다(김제 B01-01·B07-01)."""
+    definition = _scope("HS-t-B07-01", "HOUSING", True)
+    housing = _scope("HS-t-B01-01", "HOUSING", False)
+
+    assert _finish_scopes(definition, housing) == {"HS-t-B07-01": [False, False, True, True, True]}
+
+
+def test_scopes_without_definition_or_partial_relations_are_kept() -> None:
+    """정의 범위가 없거나, 본인·부모만 둔 범위(청년 상품의 따로 사는 부모)는 그대로다."""
+    parents = _scope("HS-t-B04-01", "INCOME", False, relations=["SELF", "PARENT"])
+    housing = _scope("HS-t-B01-01", "HOUSING", False)
+
+    assert _finish_scopes(parents, housing) == {
+        "HS-t-B04-01": [False, False],
+        "HS-t-B01-01": [False] * 5,
+    }
+    definition = _scope("HS-t-B07-01", "HOUSING", True)
+    assert _finish_scopes(definition, parents)["HS-t-B04-01"] == [False, False]

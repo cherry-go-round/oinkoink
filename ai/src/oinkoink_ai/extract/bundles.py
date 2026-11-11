@@ -262,9 +262,12 @@ _ACTION = re.compile(
     r"|입주\s*(?:지정|대기|안내|예정(?!일))"
 )
 # 안내 절 안의 일정 줄: "■ 신청기간 : …", "○ 서류심사대상자 발표 : …", "입주대상자 선정안내 : …"
+# "- 발표일 : 2027. 1. 29.", "◦ 온라인(전자)계약 기간 : 2027. 2. 10. …"(487 SH 2차 행복 「◯ 당첨자
+# 발표」). 「계약기간 : 2년」 같은 임대 조건은 날짜가 바로 뒤에 와야 올린다
 _SCHEDULE_LINE = re.compile(
     r"^[\s■□○◯▶▷•\-]*(?:신청|접수|청약|모집)\s*(?:기간|일정|일시)\s*[:：]"
-    r"|(?:발표|선정\s*안내)\s*[:：]",
+    r"|(?:발표|선정\s*안내)\s*[:：]"
+    r"|(?:발표\s*일|계약\s*(?:체결\s*)?(?:기간|일정|일시))\s*[:：]\s*['‘’]?\d{2,4}\s*\.\s*\d{1,2}\s*\.",
     re.MULTILINE,
 )
 # 데이터 묶음은 행마다 객체가 나와 출력이 길다(SH 임대 대상 표 5쪽·2만 자). 이보다 길면 조항
@@ -526,6 +529,15 @@ def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle
     """
     groups: list[list[Bundle]] = []
     receipts = [r for r in (_build_receipt_bundle(b, index) for b in bundles) if r is not None]
+    lines: list[Bundle] = []
+    # 이미 데이터 추출 대상인 조항(일정 표 묶음 등)은 일정 줄 묶음에 다시 넣지 않는다
+    covered = {
+        i
+        for b in bundles
+        if b.clause_kind == ClauseKind.DATA and b.is_extract_target
+        for cid in b.clause_ids
+        for i in index.list_descendant_ids(cid)
+    }
     for bundle in bundles:
         if bundle.clause_kind != ClauseKind.CONDITION or not bundle.section_path:
             continue
@@ -542,6 +554,8 @@ def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle
                 previous.append(bundle)
             else:
                 groups.append([bundle])
+        elif (picked := _build_schedule_line_bundle(bundle, index, covered)) is not None:
+            lines.append(picked)
     result = []
     for group in groups:
         first = group[0]
@@ -564,7 +578,43 @@ def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle
                 unresolved_refs=[],
             )
         )
-    return [*result, *receipts]
+    return [*result, *receipts, *lines]
+
+
+def _build_schedule_line_bundle(bundle: Bundle, index: _Index, covered: set[str]) -> Bundle | None:
+    """조건 묶음 안의 일정 줄 조항만 일정 묶음으로 만든다(487 든든 B07).
+
+    「6. 선정기준 > ■ 서류제출대상자 선정방법」 같은 선정 절이 「■ 서류제출대상자 선정 결과 : …
+    (5.13 17:00 이후)」·「■ 입주대상자 선정안내 : 2026.7.7.(화) 이후」를 함께 적는다. 제목이 일정이
+    아니어서 일정 묶음이 없었다. 일정 줄(`_SCHEDULE_LINE`)인 조항만 골라 날짜가 있으면 만든다.
+    「이름 : 날짜」 줄이라 날짜 하나로 충분하다(제목으로 찾는 일정 묶음은 2개 이상).
+    """
+    picked = [
+        cid
+        for cid in bundle.clause_ids
+        if cid not in covered
+        and _SCHEDULE_LINE.search(
+            "\n".join(index.clauses[i].text for i in index.list_descendant_ids(cid))
+        )
+    ]
+    if not picked:
+        return None
+    text = "\n".join(
+        index.clauses[i].text for cid in picked for i in index.list_descendant_ids(cid)
+    )
+    if not _DATE.search(text):
+        return None
+    pages = {index.clauses[cid].page_index for cid in picked}
+    return replace(
+        bundle,
+        bundle_id=f"{SCHEDULE_BUNDLE_PREFIX}{bundle.bundle_id}",
+        clause_kind=ClauseKind.DATA,
+        kind_basis=SCHEDULE_BUNDLE_PREFIX,
+        page_indexes=sorted(p for p in pages if p is not None),
+        clause_ids=picked,
+        attachments=[],
+        unresolved_refs=[],
+    )
 
 
 def _build_receipt_bundle(bundle: Bundle, index: _Index) -> Bundle | None:
