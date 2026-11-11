@@ -120,7 +120,8 @@ def run_reextract(
     `apply`가 아니면 GMS를 부르지 않고 전부 재생해 공개 차수와 LLM 객체가 같은지만 본다(0크레딧).
     `apply`면 새 차수를 저장·공개하고 처리 기록·보고를 `runs/{공고 버전}/{새 차수}/`에 둔다.
     비교·저장 전에 조항 id를 DB 조항 글에 맞춰 다시 매긴다(683, 공개 차수 뒤 파싱이 바뀌면 같은
-    id에 다른 글이 와서 저장이 막힌다). 기록이 없는 공고는 건너뛴다. 하나라도 못 하면 1.
+    id에 다른 글이 와서 저장이 막힌다). 기록이 없는 공고는 건너뛴다. 한 공고의 재생·저장 실패는
+    남기고 다음 공고를 본다. 하나라도 못 하면 1.
     """
     s3 = S3ObjectStore(settings)
     store: ObjectStore = s3 if apply else ReadOnlyStore(s3)
@@ -173,11 +174,19 @@ def run_reextract(
                 len(diffs),
                 diffs[:20],
             )
-            if apply:
+            if not apply:
+                continue
+            try:
                 saved = save_notice_revision(conn, result)
-                logger.info(
-                    "reextract %s: 차수 %d 저장, 공개=%s", version_id, revision, saved.published
+            except Exception as error:  # 저장 트랜잭션은 되돌아간다. 다음 공고를 본다
+                logger.error(
+                    "reextract %s 저장 실패: %s: %s", version_id, type(error).__name__, error
                 )
+                failed += 1
+                continue
+            logger.info(
+                "reextract %s: 차수 %d 저장, 공개=%s", version_id, revision, saved.published
+            )
     return 1 if failed else 0
 
 

@@ -465,3 +465,32 @@ def test_reextract_check_compares_remapped_result_without_saving(monkeypatch) ->
     assert seen["saved"] == []
     revision = public.notice_version[0].rule_revision
     assert f"{changed}-n{revision}" in {c.clause_id for c in seen["compared"].clause}
+
+
+def test_reextract_save_failure_moves_to_next_notice(monkeypatch) -> None:
+    """683: 한 공고의 저장 오류가 나머지 공고를 막지 않는다(652와 같다). 결과 코드는 1."""
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    public = _load()
+    seen = _patch_reextract(monkeypatch, public, {c.clause_id: c.text_hash for c in public.clause})
+    tried: list[str] = []
+
+    def fail_first(conn, result):
+        tried.append("x")
+        if len(tried) == 1:
+            raise RuntimeError("조항 C-x의 원문이 이전 차수와 다릅니다")
+        seen["saved"].append(result)
+        return MagicMock(published=True)
+
+    monkeypatch.setattr(commands, "save_notice_revision", fail_first)
+
+    code = commands.run_reextract(
+        _settings(),
+        lambda _: nullcontext(MagicMock()),
+        _plan(public) * 2,
+        apply=True,
+        credit_limit=1,
+    )
+
+    assert code == 1
+    assert len(tried) == 2 and len(seen["saved"]) == 1
