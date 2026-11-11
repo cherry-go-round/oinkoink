@@ -66,7 +66,8 @@ from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-ENGINE_VERSION = "0.8.0"  # 667: 주택형 칸을 읽는 경로는 공급 배정(모집단위 × 주택형)마다 계산
+# 687: 모집단위 자치구(`unit_attr: "gu"`)를 시·도를 붙여 읽고, 모집단위 결과가 같으면 순위로 고름
+ENGINE_VERSION = "0.8.1"
 
 
 @dataclass(frozen=True)
@@ -249,14 +250,14 @@ def _judge_house_types(ctx: JudgmentContext, track_id: str) -> list[_UnitJudgmen
 def _pick_unit(ctx: JudgmentContext, judgments: list[_UnitJudgment]) -> _UnitJudgment:
     """신청서에서 고른 모집단위, 없으면 결과가 가장 좋은 모집단위(같으면 공고 순서).
     모집단위는 신청자가 고르므로 한 곳이라도 지원 가능하면 경로도 지원 가능이다(-386 질문 4).
-    공급 배정(주택형)마다 계산했으면 결과가 같을 때 대표 순위가 높은 주택형을 고른다(667)."""
+    결과가 같으면 대표 순위가 높은 쪽을 고른다(주택형 667, 모집단위 687)."""
     if judgments[0].house_type is not None:
         selected_unit = ctx.request.selected.get("recruit_unit")
         pool = [j for j in judgments if j.recruit_unit_id == selected_unit] or judgments
         return min(pool, key=lambda j: rank_order(j.result))
     selected = ctx.request.selected.get("recruit_unit")
     chosen = next((j for j in judgments if j.recruit_unit_id == selected), None)
-    return chosen or min(judgments, key=lambda j: RESULT_ORDER.index(j.result.result))
+    return chosen or min(judgments, key=lambda j: rank_order(j.result))
 
 
 def _list_unit_results(
