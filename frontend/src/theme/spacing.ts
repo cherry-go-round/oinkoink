@@ -16,6 +16,7 @@ export const fineSpacing = {
   3: 3,
   5: 5,
   6: 6,
+  9: 9, // 홈 공고 일정 줄 위아래(Figma `1987:1943`)
   10: 10,
   14: 14,
 } as const;
@@ -54,19 +55,26 @@ export const sizes = {
   searchFieldHeight: 44, // Figma Search Field `1291:78`(11/11 홈 기준 44)
   recentSearchChipHeight: 32,
   searchFieldIcon: 20,
-  heroHeight: 160,
-  heroGradientHeight: 240,
-  heroCopyWidth: 180,
-  heroMascotLeft: 216,
-  heroMascotTop: 39,
-  heroMascotImage: 128,
+  // 홈 확정(Figma `1987:1839`). 히어로 112 아래 검색바, 돼지는 검색바 위에 선다.
+  homeLogoWidth: 64, // logo-wordmark.png 640×169를 높이 17로
+  homeLogoHeight: 17,
+  homeTopBarRightInset: 13, // 알림 아이콘 오른쪽 끝을 화면 여백 20에 맞춘다(버튼 36 − 아이콘 22 = 안 여백 7)
+  heroHeight: 112,
+  heroCopyRightInset: 110, // 지역 제목 오른쪽의 돼지 자리
+  heroGradientHeight: 423,
+  heroMascotRight: 45, // 화면 오른쪽 끝에서 돼지 이미지까지(Figma 375 − 239 − 91)
+  heroMascotTop: 11, // 히어로 위에서 돼지 이미지까지
+  heroMascotImage: 91,
+  heroMascotShadowWidth: 48,
+  heroMascotShadowHeight: 6,
+  heroMascotShadowTop: 95,
+  heroMascotShadowRight: 68,
+  homeStatsDividerHeight: 40,
   surfaceMinHeight: 518,
-  interestRegionWidth: 135,
-  announcementStatHeight: 88,
-  calendarRowHeight: 28,
-  calendarDayHeight: 44,
-  calendarDayCircle: 30,
-  scheduleDot: 5, // 홈 달력 날짜 아래 점(최대 3개)
+  surfaceTopInset: 28, // 홈 흰 면 위 여백(Figma `1987:1872`, 위 모서리 28과 같게)
+  calendarDayCircle: 32,
+  calendarDotsWidth: 30,
+  scheduleDot: 6, // 홈 달력 날짜 아래 점(최대 3개)
   scheduleLegendDot: 6, // 홈 범례·고른 날 줄의 점
   // 일정 탭 월 달력(Figma 07 `1699:3128`, 11/11 확정 -670). 6주 달도 스크롤 없이 들어가게 주 줄 높이를 고정한다.
   monthWeekHeight: 96, // 날짜 30 + 막대 줄 20 × 3 + 아래 여백
@@ -85,12 +93,12 @@ export const sizes = {
   dayCardTodayHeight: 46,
   legendSwatchWidth: 14,
   legendSwatchHeight: 10,
-  selectedDateMinHeight: 58,
   agencyLogoWidth: 32,
   agencyLogoHeight: 22,
   correctionBadgeHeight: 28,
   progressBarHeight: 4,
-  celebrateMascot: 78,
+  celebrateMascot: 88, // 계약 완료 확인 팝업(Figma `1992:1464`)
+  popupSideInset: 32, // 가운데 팝업 좌우(Figma 폭 311 = 375 − 32 × 2)
   celebrationSheetMascot: 112, // 계약 완료 축하 시트 마스코트(Figma `1586:2674`)
   buttonSheet: 52,
   choiceRowHeight: 44, // ChoiceRow(Selectable Row) 시트·팝오버 줄

@@ -20,7 +20,11 @@ export const colors = {
   tabTrack: '#E0E5ED', // 공고 목록 상태 탭의 비활성 밑줄(Figma `354:255`)
   surface: '#FFFFFF',
   overlay: 'rgba(0, 0, 0, 0.32)', // 시트 뒤 어두운 막
+  popupDim: 'rgba(0, 0, 0, 0.45)', // 가운데 확인 팝업 뒤 막(Figma 홈 확정 `1992:1463`)
   stepNeed: '#DCE6FF',
+  mistDeep: '#E6EDF8', // 홈 상단 그라데이션 끝(Figma 홈 확정 `1987:1841`)
+  statsDivider: 'rgba(25, 36, 77, 0.1)', // 홈 접수 현황 칸 사이 선
+  mascotShadow: 'rgba(25, 36, 77, 0.14)', // 홈 돼지 발밑 그림자
   gaugePending: '#BCD1FA', // 순위·가점 막대 · 아직 확정되지 않은 칸(연파랑) // 선정 과정 점 · 할 일이 남은 단계(연파랑)
   toastBackground: 'rgba(48, 56, 68, 0.94)', // 토스트 바탕(Figma `752:1629`)
   statusSuccess: '#227552',
@@ -60,6 +64,24 @@ export const heroGradient = {
   start: { x: 0.4, y: -0.15 },
   end: { x: 0.6, y: 1.15 },
 } as const;
+
+// 홈 상단 그라데이션(Figma 홈 확정 `1987:1841`, 위→아래 Blush → Mist 55% → Mist 진한).
+export const homeGradient = {
+  colors: [colors.blush, colors.bgInfo, colors.mistDeep],
+  locations: [0, 0.55, 1],
+  start: { x: 0.5, y: 0 },
+  end: { x: 0.5, y: 1 },
+} as const;
+
+// 홈 흰 카드(달력·내 공고·빈 상태)의 그림자(Figma 0 6 18 6% + 0 1 2 3%).
+export const cardShadow =
+  '0px 6px 18px 0px rgba(25, 36, 77, 0.06), 0px 1px 2px 0px rgba(25, 36, 77, 0.03)';
+
+// 홈 접수 현황 카드의 그림자(Figma 0 4 16 5%).
+export const statsShadow = '0px 4px 16px 0px rgba(25, 36, 77, 0.05)';
+
+// 홈 검색바의 그림자(Figma 0 4 7 6%).
+export const searchBarShadow = '0px 4px 7px 0px rgba(25, 36, 77, 0.06)';
 
 // 진행 단계 수정 팝오버의 그림자(Figma 0 6 22 rgba(26,33,61,0.12)).
 export const popoverShadow = '0px 6px 22px 0px rgba(26, 33, 61, 0.12)';

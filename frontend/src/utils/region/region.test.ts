@@ -1,5 +1,5 @@
 import { decodeInterestRegions, encodeInterestRegions } from './interestRegions';
-import { getRegionLabel, toggleRegionInSelection } from './region';
+import { getRegionLabel, getRegionSummary, toggleRegionInSelection } from './region';
 import { toRegionCodes } from './regionCode';
 import {
   findRegionByCode,
@@ -76,5 +76,12 @@ describe('지역 사전과 선택', () => {
   test('순서를 바꿔도 저장 값(시·도 이름·코드)은 그대로다', () => {
     const jeonnam = regionOptions.find((option) => option.province.startsWith('전남'));
     expect(jeonnam?.province).toBe(region('12000').province);
+  });
+
+  test('요약은 시·도만 겹치지 않게 시·도 순서로 모으고 구분 기호를 고를 수 있다', () => {
+    const regions = [region('41110'), region('11110'), region('41111')];
+    expect(getRegionSummary(regions)).toBe('서울 · 경기');
+    expect(getRegionSummary(regions, '·')).toBe('서울·경기');
+    expect(getRegionSummary([])).toBe('지역 선택');
   });
 });

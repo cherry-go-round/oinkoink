@@ -1,5 +1,5 @@
 import type { InterestRegion } from './types';
-import { isAncestorRegion } from './regionData';
+import { compareProvinceName, isAncestorRegion } from './regionData';
 
 export const NATIONWIDE = '전국';
 
@@ -11,10 +11,15 @@ export function getRegionLabel(region: InterestRegion): string {
   return `${region.province} ${region.district ?? '전체'}`;
 }
 
-/** 홈 관심 지역 버튼 문구. 시·도만 겹치지 않게 모은다. 예: '서울 · 경기' */
-export function getRegionSummary(regions: InterestRegion[]): string {
+/**
+ * 관심 지역 요약 문구. 시·도만 겹치지 않게 고른 순서와 상관없이 `PROVINCE_ORDER` 순서로 모은다. 예: '서울 · 경기'.
+ * 홈 히어로 제목은 큰 글자라 가운뎃점 앞뒤를 띄우지 않는다(`separator` '·' → '서울·경기').
+ */
+export function getRegionSummary(regions: InterestRegion[], separator = ' · '): string {
   if (regions.length === 0) return '지역 선택';
-  return [...new Set(regions.map((region) => region.province))].join(' · ');
+  return [...new Set(regions.map((region) => region.province))]
+    .sort(compareProvinceName)
+    .join(separator);
 }
 
 export function isSameRegion(a: InterestRegion, b: InterestRegion): boolean {

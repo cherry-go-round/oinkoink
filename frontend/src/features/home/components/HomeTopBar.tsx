@@ -1,30 +1,25 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
-import { textStyles } from '@/theme/typography';
+import { radius, sizes, spacing } from '@/theme/spacing';
 
-/** 홈 Top App Bar(`4:56` 홈 변형). 서비스 이름과 검색·알림. */
+/** 홈 Top App Bar(Figma 홈 확정 `1987:1842`). 어디살까 로고와 알림. 검색은 히어로 아래 검색바로 옮겼다. */
 export function HomeTopBar() {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>어디살까</Text>
-      <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="검색"
-          onPress={() => router.push('/announcements/search')}
-          style={styles.iconButton}
-        >
-          <Image source={require('@/assets/icons/search.svg')} style={styles.icon} />
-        </Pressable>
-        {/* TODO: 알림 화면이 생기면 연결한다. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="알림" style={styles.iconButton}>
-          <Image source={require('@/assets/icons/bell.svg')} style={styles.icon} />
-        </Pressable>
-      </View>
+      <Image
+        source={require('@/assets/images/brand/logo-wordmark.png')}
+        contentFit="contain"
+        style={styles.logo}
+        accessibilityRole="header"
+        accessibilityLabel="어디살까"
+      />
+      {/* TODO: 알림 화면이 생기면 연결한다. */}
+      <Pressable accessibilityRole="button" accessibilityLabel="알림" style={styles.iconButton}>
+        <Icon name="bell" size={22} color={colors.textPrimary} />
+      </Pressable>
     </View>
   );
 }
@@ -35,15 +30,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     height: sizes.topAppBarHeight,
-    paddingHorizontal: spacing[20],
+    paddingLeft: spacing[20],
+    paddingRight: sizes.homeTopBarRightInset,
   },
-  title: {
-    ...textStyles.title18Bold,
-    color: colors.textAccent,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: fineSpacing[6],
+  logo: {
+    width: sizes.homeLogoWidth,
+    height: sizes.homeLogoHeight,
   },
   iconButton: {
     alignItems: 'center',
@@ -51,9 +43,5 @@ const styles = StyleSheet.create({
     width: sizes.iconButton,
     height: sizes.iconButton,
     borderRadius: radius.full,
-  },
-  icon: {
-    width: sizes.iconLarge,
-    height: sizes.iconLarge,
   },
 });

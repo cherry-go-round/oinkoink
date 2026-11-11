@@ -1,17 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { LinkLabel } from '@/components/LinkLabel';
 import { getScheduleDotColor, ScheduleDayRow } from '@/features/schedule/components/ScheduleDayRow';
 import { HOME_DAY_ROW_LIMIT, sortDayItems } from '@/features/schedule/scheduleRows';
 import type { ScheduleItem } from '@/features/schedule/types';
-import { colors } from '@/theme/colors';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { cardShadow, colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import {
   shiftDate,
+  formatMonthDayShortWeekday,
   formatMonthDayWeekday,
   formatWeekRange,
   getDayOfMonth,
@@ -30,6 +32,13 @@ import {
 } from '../calendarSelection';
 import { ScheduleLegend } from './ScheduleLegend';
 
+// Figma 「메모 · 홈 모션」 ⑥⑦
+const WEEK_SLIDE_DISTANCE = 24;
+const WEEK_SLIDE_DURATION = 200;
+const DAY_SELECT_START_SCALE = 0.8;
+const DAY_SELECT_DURATION = 150;
+const DAY_LIST_HEIGHT_DURATION = 200;
+
 interface ScheduleCalendarProps {
   today: DateKey;
   items: ScheduleItem[];
@@ -43,9 +52,9 @@ interface ScheduleCalendarProps {
 }
 
 /**
- * 이번 주부터 보이는 주간 달력. 일정이 걸친 날은 숫자 아래 색 점(내 신청 먼저, 최대 3개),
- * 오늘은 남색 원, 고른 날짜는 연파랑 원. 날짜를 누르면 그날 일정이 아래에 보이고,
- * 주를 넘겨도 다른 날짜를 누를 때까지 유지한다(-478). 줄 모양은 Figma M6-b(-669).
+ * 이번 주부터 보이는 주간 달력(Figma 홈 확정 `1987:1879`). 일정이 걸친 날은 숫자 아래 색 점(내 신청 먼저, 최대 3개),
+ * 오늘은 연회색 원 + 굵은 남색 숫자, 고른 날짜는 남색 원 + 흰 숫자. 날짜를 누르면 그날 일정이 아래에 보이고,
+ * 주를 넘겨도 다른 날짜를 누를 때까지 유지한다(-478). ‹ ›로 제한 없이 넘기고, 기간 제목을 누르면 이번 주로 온다.
  */
 export function ScheduleCalendar({
   today,
@@ -53,7 +62,13 @@ export function ScheduleCalendar({
   applicationIdByNoticeId,
   onWeekChange,
 }: ScheduleCalendarProps) {
+  const isReduceMotion = useReduceMotion();
   const [weekStart, setWeekStart] = useState(() => getWeekStart(today));
+  // ⑥ 날짜 줄 밀기·페이드, ⑦ 고른 날 원 커지기·목록 페이드
+  const [weekOffset] = useState(() => new Animated.Value(0));
+  const [weekOpacity] = useState(() => new Animated.Value(1));
+  const [selectedScale] = useState(() => new Animated.Value(1));
+  const [listOpacity] = useState(() => new Animated.Value(1));
   // null이면 아직 고르지 않아 보이는 주의 첫 일정 날짜를 보여 준다(일정이 늦게 와도 맞게).
   const [selection, setSelection] = useState<CalendarSelection | null>(null);
   const firstDateFrom = weekStart === getWeekStart(today) ? today : weekStart;
@@ -66,14 +81,60 @@ export function ScheduleCalendar({
 
   const weekDates = listWeekDates(weekStart);
 
-  function handleWeekChange(offsetDays: number) {
-    const nextWeekStart = shiftDate(weekStart, offsetDays);
+  function handleWeekChange(nextWeekStart: DateKey) {
+    if (nextWeekStart === weekStart) {
+      return;
+    }
+    // 누른 방향(다음 주면 오른쪽)에서 24px 밀려 들어오며 나타난다. 「동작 줄이기」면 페이드만.
+    weekOffset.setValue(
+      isReduceMotion ? 0 : (nextWeekStart > weekStart ? 1 : -1) * WEEK_SLIDE_DISTANCE,
+    );
+    weekOpacity.setValue(0);
+    Animated.parallel([
+      Animated.timing(weekOffset, {
+        toValue: 0,
+        duration: WEEK_SLIDE_DURATION,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(weekOpacity, {
+        toValue: 1,
+        duration: WEEK_SLIDE_DURATION,
+        useNativeDriver: true,
+      }),
+    ]).start();
     setWeekStart(nextWeekStart);
     // 보이던 날짜가 있으면 그대로 두고, 아무 날짜도 없을 때만 새 주의 첫 일정 날짜를 보여 준다.
     if (selection === null && selected !== null) {
       setSelection(selected);
     }
     onWeekChange?.(nextWeekStart);
+  }
+
+  function handleDayPress(date: DateKey) {
+    if (date !== selectedDate) {
+      // 남색 원이 0.8배에서 커지고, 아래 목록은 새로 나타나며 높이가 부드럽게 바뀐다.
+      if (!isReduceMotion) {
+        LayoutAnimation.configureNext({
+          duration: DAY_LIST_HEIGHT_DURATION,
+          update: { type: LayoutAnimation.Types.easeInEaseOut },
+        });
+        selectedScale.setValue(DAY_SELECT_START_SCALE);
+        Animated.timing(selectedScale, {
+          toValue: 1,
+          duration: DAY_SELECT_DURATION,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start();
+      }
+      listOpacity.setValue(0);
+      Animated.timing(listOpacity, {
+        toValue: 1,
+        duration: DAY_SELECT_DURATION,
+        useNativeDriver: true,
+      }).start();
+    }
+    setSelection(createCalendarSelection(date, items));
   }
 
   function handleMorePress(date: DateKey) {
@@ -88,31 +149,32 @@ export function ScheduleCalendar({
           accessibilityRole="button"
           accessibilityLabel="이전 주"
           hitSlop={spacing[12]}
-          onPress={() => handleWeekChange(-7)}
+          onPress={() => handleWeekChange(shiftDate(weekStart, -7))}
         >
           <Icon name="chevron-left" size={20} color={colors.textSecondary} />
         </Pressable>
-        <Text style={styles.weekRange}>{formatWeekRange(weekStart)}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${formatWeekRange(weekStart)}, 이번 주로`}
+          hitSlop={spacing[8]}
+          onPress={() => handleWeekChange(getWeekStart(today))}
+        >
+          <Text style={styles.weekRange}>{formatWeekRange(weekStart)}</Text>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="다음 주"
           hitSlop={spacing[12]}
-          onPress={() => handleWeekChange(7)}
+          onPress={() => handleWeekChange(shiftDate(weekStart, 7))}
         >
           <Icon name="chevron-right" size={20} color={colors.textSecondary} />
         </Pressable>
       </View>
 
-      <View style={styles.weekdayRow}>
-        {WEEKDAY_LABELS.map((weekday) => (
-          <Text key={weekday} style={styles.weekday}>
-            {weekday}
-          </Text>
-        ))}
-      </View>
-
-      <View style={styles.dayRow}>
-        {weekDates.map((date) => {
+      <Animated.View
+        style={[styles.dayRow, { opacity: weekOpacity, transform: [{ translateX: weekOffset }] }]}
+      >
+        {weekDates.map((date, index) => {
           const dayItems = sortDayItems(filterDayItems(items, date));
           const isToday = date === today;
           const isSelected = date === selectedDate;
@@ -126,26 +188,29 @@ export function ScheduleCalendar({
                   : formatMonthDayWeekday(date)
               }
               accessibilityState={{ selected: isSelected }}
-              onPress={() => setSelection(createCalendarSelection(date, items))}
+              onPress={() => handleDayPress(date)}
               style={styles.day}
             >
-              <View
+              <Text style={styles.weekday}>{WEEKDAY_LABELS[index]}</Text>
+              {/* 고른 날이 오늘이면 고른 날 모양(남색)이 이긴다. */}
+              <Animated.View
                 style={[
                   styles.dayCircle,
                   isToday && styles.todayCircle,
-                  isSelected && !isToday && styles.selectedCircle,
+                  isSelected && styles.selectedCircle,
+                  isSelected && { transform: [{ scale: selectedScale }] },
                 ]}
               >
                 <Text
                   style={[
                     styles.dayNumber,
                     isToday && styles.todayNumber,
-                    isSelected && !isToday && styles.selectedNumber,
+                    isSelected && styles.selectedNumber,
                   ]}
                 >
                   {getDayOfMonth(date)}
                 </Text>
-              </View>
+              </Animated.View>
               <View style={styles.dots}>
                 {dayItems.slice(0, HOME_DAY_ROW_LIMIT).map((item) => (
                   <View
@@ -157,7 +222,7 @@ export function ScheduleCalendar({
             </Pressable>
           );
         })}
-      </View>
+      </Animated.View>
 
       {/* 범례는 날짜 밑 점 바로 아래 오른쪽, 구분선 위(11/11 확정). 위는 주간 달력·범례, 아래는 고른 날 목록. */}
       <View style={styles.legend}>
@@ -165,9 +230,11 @@ export function ScheduleCalendar({
       </View>
 
       {selected !== null && selectedItems.length > 0 && (
-        <View style={styles.selectedDate}>
+        <Animated.View style={[styles.selectedDate, { opacity: listOpacity }]}>
           <View style={styles.selectedHeader}>
-            <Text style={styles.selectedDateLabel}>{formatMonthDayWeekday(selected.date)}</Text>
+            <Text style={styles.selectedDateLabel}>
+              {formatMonthDayShortWeekday(selected.date)}
+            </Text>
             <Text style={styles.selectedCount}>{`일정 ${selectedItems.length}개`}</Text>
           </View>
           {shownItems.map((item) => (
@@ -189,7 +256,7 @@ export function ScheduleCalendar({
               <LinkLabel label={`외 ${hiddenCount}건 일정 탭에서 보기`} style={styles.moreLabel} />
             </Pressable>
           )}
-        </View>
+        </Animated.View>
       )}
     </View>
   );
@@ -197,45 +264,41 @@ export function ScheduleCalendar({
 
 const styles = StyleSheet.create({
   container: {
-    gap: fineSpacing[6],
-    paddingVertical: spacing[12],
-    paddingHorizontal: fineSpacing[14],
-    borderRadius: radius[16],
-    backgroundColor: colors.bgSubtle,
+    gap: spacing[12],
+    paddingTop: spacing[16],
+    paddingBottom: spacing[8],
+    paddingHorizontal: spacing[16],
+    borderRadius: radius[20],
+    backgroundColor: colors.surface,
+    boxShadow: cardShadow,
   },
   monthRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: sizes.calendarRowHeight,
   },
   weekRange: {
-    ...textStyles.body14Bold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
-  },
-  weekdayRow: {
-    flexDirection: 'row',
-    height: sizes.calendarRowHeight,
-    alignItems: 'center',
-  },
-  weekday: {
-    ...textStyles.body14Medium,
-    flex: 1,
-    textAlign: 'center',
-    color: colors.textSecondary,
   },
   dayRow: {
     flexDirection: 'row',
-    height: sizes.calendarDayHeight,
   },
   day: {
     flex: 1,
     alignItems: 'center',
-    gap: fineSpacing[3],
+    gap: fineSpacing[6],
+  },
+  // 요일은 모두 회색(일·토 색 없음, 홈 확정).
+  weekday: {
+    ...textStyles.caption12Medium,
+    color: colors.iconInactive,
   },
   dots: {
     flexDirection: 'row',
+    justifyContent: 'center',
     gap: fineSpacing[3],
+    width: sizes.calendarDotsWidth,
     height: sizes.scheduleDot,
   },
   dot: {
@@ -243,47 +306,44 @@ const styles = StyleSheet.create({
     height: sizes.scheduleDot,
     borderRadius: radius.full,
   },
+  // Android는 radius.full만으로는 채운 원이 네모로 보일 때가 있어 지름의 절반을 쓴다.
   dayCircle: {
     alignItems: 'center',
     justifyContent: 'center',
     width: sizes.calendarDayCircle,
     height: sizes.calendarDayCircle,
-    borderRadius: radius.full,
+    borderRadius: sizes.calendarDayCircle / 2,
   },
   todayCircle: {
+    backgroundColor: colors.actionDisabled,
+  },
+  selectedCircle: {
     backgroundColor: colors.textAccent,
   },
-  // 고른 날짜(오늘이 아닐 때). Figma 「홈 · 기본」 선택 칸 `297:26`.
-  // 회색 달력 바탕에서 bgInfo는 거의 안 보여 같은 계열의 연파랑(stepNeed)을 쓴다.
-  // Android는 radius.full만으로는 채운 원이 네모로 보일 때가 있어 지름의 절반을 쓴다.
-  selectedCircle: {
-    borderRadius: sizes.calendarDayCircle / 2,
-    backgroundColor: colors.stepNeed,
-  },
   dayNumber: {
-    ...textStyles.body14Medium,
+    ...textStyles.body16Regular,
     color: colors.textPrimary,
   },
   todayNumber: {
-    color: colors.textInverse,
+    ...textStyles.body16Bold,
+    color: colors.textAccent,
   },
   selectedNumber: {
-    ...textStyles.body14Bold,
-    color: colors.textAccent,
+    ...textStyles.body16Bold,
+    color: colors.textInverse,
   },
   // 고른 날 목록(Figma 「최종 후보」 C5안 홈). 구분선 아래 날짜 머리와 줄.
   selectedDate: {
-    minHeight: sizes.selectedDateMinHeight,
-    marginTop: fineSpacing[6],
     paddingTop: spacing[12],
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
+  // Figma: 구분선 · 머리 · 목록 사이 모두 12, 머리 두 글자는 가운데 맞춤.
   selectedHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: fineSpacing[6],
-    paddingBottom: spacing[4],
+    paddingBottom: spacing[12],
   },
   selectedDateLabel: {
     ...textStyles.body14Bold,
@@ -301,9 +361,7 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
-  // 날짜 밑 점과 붙여 읽히도록 컨테이너 간격(6)을 줄인다.
   legend: {
     alignSelf: 'flex-end',
-    marginTop: -fineSpacing[3],
   },
 });

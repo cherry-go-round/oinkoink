@@ -72,6 +72,12 @@ export function formatMonthDayWeekday(dateKey: DateKey): string {
   return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 ${WEEKDAY_LABELS[date.getUTCDay()]}요일`;
 }
 
+/** 예: '10월 30일 (금)'. 홈 공고 일정의 고른 날 머리(Figma 홈 확정 `1987:1940`) */
+export function formatMonthDayShortWeekday(dateKey: DateKey): string {
+  const date = parseDateKey(dateKey);
+  return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAY_LABELS[date.getUTCDay()]})`;
+}
+
 /** MM.DD. 예: '10.30', '09.05' */
 export function formatMonthDotDay(dateKey: DateKey): string {
   return dateKey.slice(5).replace('-', '.');
