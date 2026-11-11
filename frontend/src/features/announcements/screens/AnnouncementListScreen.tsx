@@ -129,6 +129,10 @@ export function AnnouncementListScreen({
         </Pressable>
       </View>
       <StatusTabs activeTab={statusTab} onTabChange={onStatusTabChange} />
+      {/* 필터 칩은 목록과 함께 올라가지 않도록 상단바·탭 아래에 고정한다. */}
+      <View style={styles.filterBar}>
+        <FilterChips filters={filters} onFilterPress={() => setIsFilterSheetOpen(true)} />
+      </View>
 
       <FlatList
         ref={listRef}
@@ -146,19 +150,16 @@ export function AnnouncementListScreen({
         onEndReached={noticeList.loadMore}
         onEndReachedThreshold={0.5}
         ListHeaderComponent={
-          <View style={styles.listHeader}>
-            <FilterChips filters={filters} onFilterPress={() => setIsFilterSheetOpen(true)} />
-            {response && (
-              <View style={styles.countRow}>
-                <Text style={styles.count}>
-                  {`${STATUS_TAB_LABELS[statusTab]} 공고 ${response.totalCount}건`}
-                </Text>
-                {response.totalCount > 0 && (
-                  <Text style={styles.sortLabel}>{SORT_LABELS[statusTab]}</Text>
-                )}
-              </View>
-            )}
-          </View>
+          response && (
+            <View style={styles.countRow}>
+              <Text style={styles.count}>
+                {`${STATUS_TAB_LABELS[statusTab]} 공고 ${response.totalCount}건`}
+              </Text>
+              {response.totalCount > 0 && (
+                <Text style={styles.sortLabel}>{SORT_LABELS[statusTab]}</Text>
+              )}
+            </View>
+          )
         }
         ListEmptyComponent={
           interestRegions.loadError ? (
@@ -285,15 +286,17 @@ const styles = StyleSheet.create({
     width: sizes.iconLarge,
     height: sizes.iconLarge,
   },
+  filterBar: {
+    paddingTop: spacing[12],
+    paddingBottom: spacing[12],
+    paddingHorizontal: spacing[20],
+    backgroundColor: colors.surface,
+  },
   scroll: {
     flex: 1,
   },
-  listHeader: {
-    gap: spacing[12],
-  },
   listBody: {
     gap: spacing[12],
-    paddingTop: spacing[12],
     paddingBottom: spacing[24],
     paddingHorizontal: spacing[20],
   },
