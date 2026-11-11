@@ -380,6 +380,14 @@ cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특�
 - 무료 빌드 횟수를 1회 쓴다. 남은 횟수는 Expo 조직 `a303` → Settings → Billing(Usage)에서 본다.
 - MR 파이프라인에는 버튼이 없다. `EXPO_TOKEN`이 Protected라 develop·master에서만 받기 때문이다.
 
+**푸시 알림 준비물 (S15P31A303-666)**
+
+안드로이드 앱이 Expo 푸시 토큰을 받으려면 APK에 Firebase 설정이 들어가야 한다. 없으면 알림을 허용해도 기기가 서버에 등록되지 않고 화면에도 오류가 보이지 않는다.
+
+- Firebase 프로젝트 `REDACTED`에 안드로이드 앱 `kr.oinkoink.app`이 등록되어 있다.
+- 앱 설정 `frontend/google-services.json`은 커밋되어 있고 `app.json`의 `android.googleServicesFile`이 가리킨다. 비밀값이 아니며, 앱 fingerprint에 내용이 들어가므로 EAS 빌드와 CI OTA가 같은 파일을 봐야 한다. 파일을 바꾸면 새 APK가 필요하다.
+- 서버 발송용 FCM V1 서비스 계정 키는 Expo 프로젝트 → Credentials → Android에 올린다. 이 키는 비밀이라 저장소에 두지 않는다(`.gitignore`의 `*firebase-adminsdk*.json`).
+
 ## Nginx 배포
 
 `infra/nginx/compose.yaml`·`conf.d/`가 바뀌어 develop에 머지되면 `deploy-nginx` job이 서버의 `/opt/oinkoink/nginx`에 복사하고 reload한다(S15P31A303-290). 새 설정을 먼저 임시 컨테이너로 검사하고, 반영 후 웹·`/api` 확인에 실패하면 이전 설정으로 되돌린다. 흐름·서버 준비·실패했을 때는 `infra/nginx/README.md` "자동 배포"를 본다.
