@@ -99,6 +99,7 @@ from oinkoink_ai.schema.models import (
     Clause,
     Document,
     NoticeVersion,
+    Rule,
     SelectionMethod,
 )
 from oinkoink_ai.schema.result import ExtractionResult
@@ -321,9 +322,29 @@ class ReadOnlyStore:
         return None
 
 
-def _run(
+@dataclass
+class PreparedNotice:
+    """파싱·P2c 준비·묶기까지 마친 공고(652). 추출 전 단계라 GMS를 부르지 않았다."""
+
+    source: NoticeSource
+    documents: list[Document]
+    parsed: list[tuple[Document, ParseResult]]
+    sources: list[SourceDocument]
+    prep: NoticePrep
+    bundles: list[Bundle]
+    index: ClauseIndex
+    track_lines: list[str]
+    credit_limit: int
+    report: dict[str, Any]
+
+
+def prepare_notice(
     source: NoticeSource, deps: PipelineDeps, *, batch_report: dict[str, Any] | None = None
-) -> NoticeRunResult:
+) -> PreparedNotice | NoticeRunResult:
+    """원본 저장·PDF 바꾸기·파싱·P2c 준비·경로 붕괴 검사·묶기. 실패면 저장한 `NoticeRunResult`.
+
+    `_run`과 서류만 다시 부르기(`worker.reextract_docs`)가 같이 쓴다.
+    """
     version_id = source.notice_version_id
     documents = [
         _save_raw(file, version_id, source.collected_at, deps.store) for file in source.files
@@ -389,9 +410,6 @@ def _run(
         logger.warning("%s 경로 붕괴(없는 계층 %s), 추출하지 않음", version_id, missing)
         return _save_failed(source, documents, ProcessingFailureDetail.EXTRACT_FAILED, report, deps)
     bundles = build_bundles(notice, related, supply_frame=source.supply_frame)
-    validate = create_bundle_validator(sources)
-    validate_data = create_data_validator(sources)
-    validate_docs = create_doc_validator(sources)
     index = ClauseIndex(sources)
     track_lines = [f"{t.natural_key}: {t.source_label}" for t in prep.apply_tracks]
     # 주택목록 PDF는 주택을 읽지 못해(514) 크레딧 상한 쪽수에 넣지 않는다(512: SH 299476 38쪽)
@@ -399,6 +417,25 @@ def _run(
         sum(r.page_count or 0 for d, r in parsed if d.document_kind != DocumentKind.HOUSE_LIST)
     )
     report["credit_limit"] = credit_limit
+    return PreparedNotice(
+        source, documents, parsed, sources, prep, bundles, index, track_lines, credit_limit, report
+    )
+
+
+def _run(
+    source: NoticeSource, deps: PipelineDeps, *, batch_report: dict[str, Any] | None = None
+) -> NoticeRunResult:
+    prepared = prepare_notice(source, deps, batch_report=batch_report)
+    if isinstance(prepared, NoticeRunResult):
+        return prepared
+    source, documents, parsed = prepared.source, prepared.documents, prepared.parsed
+    sources, prep, bundles = prepared.sources, prepared.prep, prepared.bundles
+    index, track_lines, report = prepared.index, prepared.track_lines, prepared.report
+    credit_limit = prepared.credit_limit
+    version_id = source.notice_version_id
+    validate = create_bundle_validator(sources)
+    validate_data = create_data_validator(sources)
+    validate_docs = create_doc_validator(sources)
     if deps.dry_run:
         report["tracks"] = track_lines
         report["bundles"] = [_describe_dry_bundle(b) for b in bundles]
@@ -445,8 +482,8 @@ def _run(
                 notice_version_id=version_id,
                 validate=validate_docs,
                 track_lines=track_lines,
-                points_lines=_list_points_lines(validations),
-                rank_lines=_list_rank_lines(validations),
+                points_lines=list_points_lines([r for v in validations for r in v.rules]),
+                rank_lines=list_rank_lines([r for v in validations for r in v.rules]),
                 max_attempts=deps.max_attempts,
             )
             spent += docs.est_credits
@@ -661,26 +698,24 @@ def _run(
     return _finish(result, report, spent, deps)
 
 
-def _list_points_lines(validations: Sequence[BundleValidation]) -> list[str]:
+def list_points_lines(rules: Sequence[Rule]) -> list[str]:
     """규칙의 배점 항목 → 서류 호출 입력 줄("코드: 원문 이름"). 같은 코드는 앞의 이름을 쓴다."""
     labels: dict[str, str] = {}
-    for validation in validations:
-        for rule in validation.rules:
-            if rule.points_item:
-                labels.setdefault(rule.points_item, rule.points_item_label or rule.points_item)
+    for rule in rules:
+        if rule.points_item:
+            labels.setdefault(rule.points_item, rule.points_item_label or rule.points_item)
     return [f"{code}: {label}" for code, label in labels.items()]
 
 
-def _list_rank_lines(validations: Sequence[BundleValidation]) -> list[str]:
+def list_rank_lines(rules: Sequence[Rule]) -> list[str]:
     """순위 규칙의 topic → 서류 호출 입력 줄("코드: 원문 이름", 652). 같은 코드는 앞의 이름을 쓴다.
 
     규칙 호출이 `OTHER_*` topic을 공고마다 지어 쓰므로, 서류 호출이 같은 코드를 쓰게 넘긴다.
     """
     labels: dict[str, str] = {}
-    for validation in validations:
-        for rule in validation.rules:
-            if rule.effect.kind == EffectKind.ASSIGN_RANK and rule.topic_code:
-                labels.setdefault(rule.topic_code, rule.source_label)
+    for rule in rules:
+        if rule.effect.kind == EffectKind.ASSIGN_RANK and rule.topic_code:
+            labels.setdefault(rule.topic_code, rule.source_label)
     return [f"{code}: {label}" for code, label in labels.items()]
 
 
