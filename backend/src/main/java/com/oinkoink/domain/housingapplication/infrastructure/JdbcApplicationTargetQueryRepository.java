@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationTargetQueryRepository;
-import com.oinkoink.domain.housingapplication.domain.LikedHouse;
+import com.oinkoink.domain.housingapplication.domain.AppliedHouse;
 
 /**
  * {@code housing_application_record.actual_target_json}을 읽는다. 칸 모양은
@@ -26,11 +26,11 @@ public class JdbcApplicationTargetQueryRepository implements ApplicationTargetQu
     }
 
     @Override
-    public Map<Long, LikedHouse> findActualTargets(long memberId, Collection<Long> applicationIds) {
+    public Map<Long, AppliedHouse> findActualTargets(long memberId, Collection<Long> applicationIds) {
         if (applicationIds.isEmpty()) {
             return Map.of();
         }
-        Map<Long, LikedHouse> targets = new HashMap<>();
+        Map<Long, AppliedHouse> targets = new HashMap<>();
         jdbc.sql("""
                 select housing_application_record_id,
                        actual_target_json ->> 'recruit_unit_natural_key' as natural_key,
@@ -43,17 +43,17 @@ public class JdbcApplicationTargetQueryRepository implements ApplicationTargetQu
             .param("memberId", memberId)
             .param("ids", applicationIds)
             .query((rs, rowNum) -> new ActualTarget(rs.getLong("housing_application_record_id"),
-                new LikedHouse(rs.getString("natural_key"), rs.getString("house_type"))))
+                new AppliedHouse(rs.getString("natural_key"), rs.getString("house_type"))))
             .list()
             .forEach(target -> targets.put(target.applicationId(), target.house()));
         return targets;
     }
 
     @Override
-    public Optional<LikedHouse> findActualTarget(long memberId, long applicationId) {
+    public Optional<AppliedHouse> findActualTarget(long memberId, long applicationId) {
         return Optional.ofNullable(findActualTargets(memberId, List.of(applicationId)).get(applicationId));
     }
 
-    private record ActualTarget(long applicationId, LikedHouse house) {
+    private record ActualTarget(long applicationId, AppliedHouse house) {
     }
 }

@@ -17,7 +17,8 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository.RentConditio
 
 /**
  * 공고의 지금 버전·규칙 차수가 내놓은 주택({@link CurrentHouses})을 notice 모듈에서 읽는다(-534·-535). 찜(F1~F3)·저장한
- * 주택(F4~F6)·신청 관리 카드의 주택(B2·B3)이 같은 기준으로 찜한 주택을 지금 차수의 주택으로 바꾸도록 한 곳에 둔다.
+ * 주택(F4~F6)과 신청 기록의 실제 신청 대상(B2·B3)이 같은 기준으로 주택 키를 지금 차수의 주택으로 바꾸도록 한 곳에 둔다. 찜과 신청
+ * 기록은 서로의 타입을 쓰지 않고 이 부품만 같이 쓴다.
  */
 @Service
 class CurrentHousesService {

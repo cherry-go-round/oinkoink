@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -27,6 +27,7 @@ import { SavedHouseSheet } from '../components/SavedHouseSheet';
 import { WorldCupDuelCard } from '../components/WorldCupDuelCard';
 import { useHouseLikes } from '../hooks/useHouseLikes';
 import { useSaveHouse, type SavedHouseResult } from '../hooks/useSaveHouse';
+import { houseLikeKeys } from '../queryKeys';
 import { getCommuteKey, useWorldCupCommutes } from '../hooks/useWorldCupCommutes';
 import type { HouseLike } from '../types';
 import {
@@ -35,6 +36,7 @@ import {
   getHouseDistrict,
   getHouseRentText,
   getHouseTitle,
+  getSaveErrorNotice,
   getSavedHouseDeadlineText,
   getWorldCupRoundLabel,
   getWorldCupStartLabel,
@@ -60,6 +62,7 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
     queryKey: noticeDetailKeys.summary(noticeId),
     queryFn: () => getAnnouncementSummary(noticeId),
   });
+  const queryClient = useQueryClient();
   const { saveChampion } = useSaveHouse(noticeId);
   // 처음 받은 찜으로 대진을 짠다. 저장 뒤 찜 목록을 다시 받아도 진행 중인 대진은 바뀌지 않는다.
   const [entrants, setEntrants] = useState<HouseLike[] | null>(null);
@@ -67,6 +70,8 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [savedResult, setSavedResult] = useState<SavedHouseResult | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // 다시 눌러도 실패하는 저장 오류(-561). 토스트가 사라지면 월드컵을 닫는다.
+  const [shouldCloseAfterToast, setShouldCloseAfterToast] = useState(false);
   const likes = likesRequest.data?.likes ?? null;
   if (likes && entrants === null) {
     setEntrants(likes);
@@ -94,14 +99,20 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
   }
 
   async function handleSavePress(champion: HouseLike) {
-    if (isSaving) {
+    if (isSaving || shouldCloseAfterToast) {
       return;
     }
     setIsSaving(true);
     try {
       setSavedResult(await saveChampion(champion));
-    } catch {
-      setToastMessage('저장하지 못했어요. 다시 시도해 주세요.');
+    } catch (error) {
+      const notice = getSaveErrorNotice(error);
+      setToastMessage(notice.message);
+      if (notice.shouldClose) {
+        // 찜 목록(F1)을 다시 받아 돌아간 공고 상세가 바뀐 찜을 보이게 한다.
+        void queryClient.invalidateQueries({ queryKey: houseLikeKeys.all });
+        setShouldCloseAfterToast(true);
+      }
     } finally {
       setIsSaving(false);
     }
@@ -175,7 +186,7 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
       <WorldCupResult
         noticeTitle={noticeTitle}
         champion={champion}
-        isSaving={isSaving}
+        isSaving={isSaving || shouldCloseAfterToast}
         onRetryPress={isSingle ? null : () => setState(startWorldCup(entrants))}
         onSavePress={() => handleSavePress(champion)}
       />
@@ -219,7 +230,12 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
         <Toast
           message={toastMessage}
           bottomOffset={spacing[24]}
-          onHide={() => setToastMessage(null)}
+          onHide={() => {
+            setToastMessage(null);
+            if (shouldCloseAfterToast) {
+              handleClosePress();
+            }
+          }}
         />
       ) : null}
     </SafeAreaView>

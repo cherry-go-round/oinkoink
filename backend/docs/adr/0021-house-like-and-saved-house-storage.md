@@ -25,6 +25,7 @@ S4-A(-538)에서 회원은 한 공고 안의 여러 주택(모집단위 × 주�
 - API 계약은 기존 id를 쓴다. FE는 A15의 `recruitUnitId`와 `houseType`을 보내고, BE가 현재 공고 버전·차수의 `natural_key`로 바꿔 저장한다. 읽을 때는 현재 `recruitUnitId`로 바꿔 내린다. 현재 버전·차수에 같은 `natural_key`가 없으면 그 찜은 숨기고 지우지 않는다. 저장한 서류 체크를 `natural_key`로 다시 분석한 공고의 같은 서류에 붙이는 방식(-378 `SavedDocumentChecks`)과 같다.
 - 키 변환은 `notice` 모듈의 조회 계약으로 읽는다. `housingapplication`이 앞 순서 모듈을 참조하는 방향이라 `*Port`가 필요 없다([ADR 0017](0017-notice-module-order-violations.md)).
 - 저장한 주택이 신청 기록으로 넘어갈 때는 주택 키를 `housing_application_record.actual_target_json`에 복사한다. 그래서 찜을 풀어도 신청 기록 카드의 「주택 바로보기」가 남는다. 복사하는 API는 -535에서 정한다.
+  - (-561 보충) 코드에서는 찜한 주택(`LikedHouse`)과 신청 기록의 실제 신청 대상(`AppliedHouse`)을 다른 타입으로 둔다. 신청 기록은 찜 저장소를 읽지 않고 `SavedHouseService.findAppliedHouse`로만 옮겨 적을 값을 받는다. 지금 차수의 주택으로 바꾸는 `CurrentHouses`는 둘이 같이 쓴다. 동작·DB·API는 같다.
 - 신청 관리의 저장됨 카드는 B2에 섞지 않고 따로 내린다(-535). 같은 공고에 신청 기록이 있으면 저장됨 카드는 내리지 않는다.
 - 코드는 `housingapplication` 모듈에 둔다(개인 신청의 상태·준비 정보).
 

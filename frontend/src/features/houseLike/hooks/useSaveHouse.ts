@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 
-import { listSavedHouses, saveHouse } from '../api';
+import { clearSavedHouse, listSavedHouses, saveHouse } from '../api';
 import { houseLikeKeys } from '../queryKeys';
 import type { HouseLike, SavedHouseItem } from '../types';
 
@@ -30,5 +30,11 @@ export function useSaveHouse(noticeId: string) {
     };
   }
 
-  return { saveChampion };
+  /** 06 「저장 취소」(F5, -561). 찜은 남는다. 찜(F1)·저장한 주택(F6)을 다시 받는다 */
+  async function clearSaved(): Promise<void> {
+    await clearSavedHouse(noticeId);
+    await queryClient.invalidateQueries({ queryKey: houseLikeKeys.all });
+  }
+
+  return { saveChampion, clearSaved };
 }

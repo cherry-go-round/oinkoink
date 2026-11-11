@@ -71,7 +71,7 @@ export function saveHouse(
   );
 }
 
-/** F5 저장 취소. 찜은 남는다. 화면에 버튼이 없어 아직 부르는 곳이 없다(-561). */
+/** F5 저장 취소. 찜은 남는다. 06 「이 공고에 저장한 주택」 상자의 「저장 취소」가 부른다(-561). */
 export function clearSavedHouse(noticeId: string): Promise<void> {
   return requestApiWithoutData('DELETE', `/me/notices/${encodeURIComponent(noticeId)}/saved-house`);
 }

@@ -1,6 +1,7 @@
 // 이상형 월드컵(04·04-1·04-2, -594) 계산. 대진·진행·우승은 FE 상태로만 한다(BE 호출 없음, 명세 F1 FE 연동 메모).
 // 문구는 Jira -538 「11/09 화면 결정」·「11/10 카드 항목 결정」을 따른다.
 
+import { ApiError } from '@/api/apiError';
 import { formatWon, formatWonRange } from '@/features/announcementDetail/labels';
 import { getDayDiff } from '@/utils/date';
 
@@ -198,4 +199,24 @@ export function getSavedHouseDeadlineText(item: SavedHouseItem, asOf: string): s
     return '접수 마감';
   }
   return daysLeft === 0 ? '접수 마감 D-day' : `접수 마감 D-${daysLeft}`;
+}
+
+export interface SaveErrorNotice {
+  message: string;
+  /** 다시 눌러도 실패하는 경우라 토스트 뒤 월드컵을 닫는다 */
+  shouldClose: boolean;
+}
+
+/**
+ * 04-2 「저장하기」(F4) 실패 안내(-561). 월드컵 중 다른 곳에서 찜을 풀었거나(409 `HOUSE_NOT_LIKED`)
+ * 공고가 바뀌어 주택이 없어지면(404 `HOUSE_NOT_FOUND`) 다시 눌러도 실패하므로 월드컵을 닫는다.
+ */
+export function getSaveErrorNotice(error: unknown): SaveErrorNotice {
+  if (error instanceof ApiError && error.code === 'HOUSE_NOT_LIKED') {
+    return { message: '찜이 풀린 주택이라 저장하지 못했어요', shouldClose: true };
+  }
+  if (error instanceof ApiError && error.code === 'HOUSE_NOT_FOUND') {
+    return { message: '공고가 바뀌어 이 주택을 저장할 수 없어요', shouldClose: true };
+  }
+  return { message: '저장하지 못했어요. 다시 시도해 주세요.', shouldClose: false };
 }

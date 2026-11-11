@@ -18,6 +18,7 @@ import com.oinkoink.domain.housingapplication.application.dto.response.SavedHous
 import com.oinkoink.domain.housingapplication.application.dto.response.SavedHousesResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.SavedHousesResponse.Item;
 import com.oinkoink.domain.housingapplication.application.exception.HouseNotFoundException;
+import com.oinkoink.domain.housingapplication.domain.AppliedHouse;
 import com.oinkoink.domain.housingapplication.domain.CurrentHouses.House;
 import com.oinkoink.domain.housingapplication.domain.HouseNotLikedException;
 import com.oinkoink.domain.housingapplication.domain.LikedHouse;
@@ -88,6 +89,18 @@ public class SavedHouseService {
     @Transactional
     public void clearSavedHouse(long memberId, String noticeId) {
         houseLikeRepository.clearSavedHouse(memberId, getCurrentVersion(noticeId).noticeId());
+    }
+
+    /**
+     * 신청 기록 등록(B10) 때 실제 신청 대상으로 옮겨 적을 이 공고의 저장한 주택(-535). 「저장한 주택 → 신청 대상」 바꾸기는 여기에만
+     * 둔다. 지금 공고에 그 주택이 남아 있는지는 따지지 않는다(B2·B3가 읽을 때 지금 차수의 주택으로 바꾸며 거른다).
+     *
+     * @param noticeId 공고 내부 id
+     * @return 저장한 주택이 없으면 비어 있다
+     */
+    public Optional<AppliedHouse> findAppliedHouse(long memberId, long noticeId) {
+        return houseLikeQueryRepository.findSavedHouse(memberId, noticeId)
+            .map(saved -> new AppliedHouse(saved.naturalKey(), saved.houseType()));
     }
 
     /** F6. 신청 기록이 아직 없는 공고의 저장한 주택을 저장한 순서로 내린다. 지금 공고에 그 주택이 없으면 뺀다. */
