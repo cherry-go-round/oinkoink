@@ -11,6 +11,7 @@
 
 - `frontend/src/features/home/components/HomeTopBar.tsx`: 글자 → 로고 이미지(64×17), 검색 아이콘 삭제, 알림 `Icon bell` 22.
 - `frontend/src/features/home/components/HomeHero.tsx`: 인사 문구 → 지역 제목 ⌄(누르면 관심 지역 선택) + 설명, 공고 검색바(버튼), 검색바 위 돼지와 발 그림자. 모션 ②③④.
+- `frontend/assets/images/mascot/pig-shadow.png`(@2x·@3x, 새 파일): 돼지 발 그림자. Figma SVG(타원 48×6, #19244D 14%, 가우시안 흐림 1.5, 바깥 54×12)를 같은 정의로 계산해 그렸다. iOS는 흐림 필터가 없어 View 그림자로는 같은 모양이 나오지 않는다.
 - `frontend/src/features/home/components/AnnouncementSummaryStats.tsx`: 회색 칸 셋 → 흰 카드 하나, 위쪽 맞춤, 가운데 구분선 40. 모션 ⑤.
 - `frontend/src/features/home/components/ScheduleCalendar.tsx`: 흰 카드, 요일을 날짜 칸 안으로, 오늘·고른 날 모양, 기간 제목 → 이번 주, 고른 날 머리 「10월 30일 (금)」. 모션 ⑥⑦.
 - `frontend/src/features/home/components/MyApplicationCard.tsx`: 테두리 → 그림자, 진행 막대 채움 애니메이션, 계약 완료 알림(`onContractComplete`).
@@ -51,6 +52,7 @@
 | `npx prettier --write` (바뀐 파일) | 정렬 반영 |
 | `npm test` (`frontend/`) | 72개 스위트, 876개 테스트 통과(지역 요약 1건, 날짜 글자 2건 추가) |
 | 웹 mock 실측 vs Figma 좌표(375×812, 11/12 재대조) | 로고 (20,20), 알림 (333,17), 지역 제목 y83·설명 y123(25), 검색 글자 y178·아이콘 (36,180), 접수 현황 이름 y238·「최근 30일」 y296, 「공고 일정」 y378, 기간 y432, 요일 y468, 날짜 y496, 범례 y548, 고른 날 머리 y591, 일정 줄 80 간격, 내 공고 카드 줄(요약 y919·막대 이름 y959·진행 단계 수정 y995)이 Figma와 같다. 돼지 (239,67) 91 |
+| 웹 mock 돼지 발 그림자(이미지로 바꾼 뒤) | 중심 (283, 154)로 Figma 타원 중심과 같음(착지 애니메이션 시작 상태 0.6배에서 측정) |
 | 웹 mock 모션 실측(rAF로 계산 스타일 기록) | ① 로고 투명도 0 → 1, ② 돼지 −12px → 0 + 페이드, ⑥ 날짜 줄 +24px → 0·투명도 0 → 1(약 200ms), ⑦ 고른 원 0.8 → 1·목록 투명도 0 → 1(약 150ms) |
 | 웹 mock(375×812) 홈 기본 | 로고·알림, 「서울·경기 ⌄」·설명, 검색바 위 돼지, 흰 접수 현황(구분선 가운데), 흰 달력 카드가 Figma와 같은 배치 |
 | 웹 mock 공고 일정 | › 두 번 → 11월 8일–14일, 기간 제목 → 10월 25일–31일, 30일을 누르면 30일 남색·오늘 28일 연회색 |
