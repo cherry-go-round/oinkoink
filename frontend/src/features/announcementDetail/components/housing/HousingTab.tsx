@@ -22,6 +22,8 @@ interface HousingTabProps {
   complexes: NoticeComplex[];
   /** 찜 안내·실패 문구. 화면이 토스트로 띄운다 */
   onMessage: (message: string) => void;
+  /** 이 공고에 저장한 주택의 모집단위(F1 `saved`, -594). 없으면 null */
+  savedRecruitUnitId: string | null;
 }
 
 interface UnitGroup {
@@ -49,7 +51,8 @@ function groupByRecruitGroup(units: RecruitUnit[]): UnitGroup[] {
  * 주택 탭(Figma `385:167`·`391:450`, A15). 보는 신청 유형에 배정된 주택(모집단위) 목록.
  * 모집 구분(예: 재공급)이 있으면 구분별 소제목 아래에 묶는다. 기관이 단지 위치를 주는 공고는 목록 위에
  * 단지 지도와 생활시설을 보여 준다(A28, -505). 머리 아래에 찜 개수로 바뀌는 월드컵 입구 한 줄을, 단지 카드마다
- * 찜 하트를 둔다(-593).
+ * 찜 하트를 둔다(-593). 저장한 주택이 있으면 입구 줄 대신 저장한 주택 상자를 두고, 그 단지 카드는 맨 위에 띠와
+ * 굵은 테두리로 보인다(-594).
  */
 export function HousingTab({
   noticeId,
@@ -59,9 +62,17 @@ export function HousingTab({
   onUnitPress,
   complexes,
   onMessage,
+  savedRecruitUnitId,
 }: HousingTabProps) {
   const basisText = `전체 ${list.totalUnitCount}곳 중 ${applicantTypeLabel ?? '전체'} 기준`;
-  const groups = groupByRecruitGroup(list.units);
+  // 저장한 단지는 목록 맨 위로 올린다(06, -538 가정).
+  const units = savedRecruitUnitId
+    ? [
+        ...list.units.filter((unit) => unit.recruitUnitId === savedRecruitUnitId),
+        ...list.units.filter((unit) => unit.recruitUnitId !== savedRecruitUnitId),
+      ]
+    : list.units;
+  const groups = groupByRecruitGroup(units);
   const hasGroupNames = groups.some((group) => group.name !== null);
 
   return (
@@ -71,7 +82,7 @@ export function HousingTab({
         <Text style={styles.basis}>{basisText}</Text>
       </View>
       {list.units.length > 0 ? (
-        <HouseLikeEntry noticeId={noticeId} trackId={trackId} onMessage={onMessage} />
+        <HouseLikeEntry noticeId={noticeId} trackId={trackId} onSavedHousePress={onUnitPress} />
       ) : null}
       <ComplexLocationSection complexes={complexes} />
       {list.units.length === 0 ? (
@@ -89,6 +100,7 @@ export function HousingTab({
                 <HousingUnitCard
                   key={unit.recruitUnitId}
                   unit={unit}
+                  isSaved={unit.recruitUnitId === savedRecruitUnitId}
                   supplyFrame={list.supplyFrame}
                   onPress={() => onUnitPress(unit.recruitUnitId)}
                   likeButton={

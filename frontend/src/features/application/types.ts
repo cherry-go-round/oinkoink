@@ -13,6 +13,12 @@ export type ClosedReason = TerminationReason | 'OTHER';
 /** 일정 날짜 상태. 확정이 아니면 날짜가 없다. */
 export type ScheduleDateStatus = 'FIXED' | 'TBD' | 'INDIVIDUAL_NOTICE';
 
+/** 「주택 바로보기 ›」로 여는 주택(B2·B3 `house`, -535). 주택 이름은 없고 FE가 주택 상세(A15·A17)로 연다. */
+export interface ApplicationHouse {
+  recruitUnitId: string;
+  houseType: string;
+}
+
 /** 진행 중 카드의 「다음 할 일」 상자. */
 export interface NextAction {
   title: string; // '서류 제출하기'
@@ -39,6 +45,8 @@ export interface ApplicationListItem {
   summary: string;
   /** 진행 중 기록만. 계약 완료·종료 기록은 null */
   nextAction: NextAction | null;
+  /** 저장한 주택 없이 등록했거나 직접 입력이면 null → 「주택 바로보기 ›」를 숨긴다 */
+  house: ApplicationHouse | null;
 }
 
 // ---- API 응답(B2) ----
@@ -73,6 +81,8 @@ export interface HousingApplicationListItemResponse {
     date: string | null; // YYYY-MM-DD
     time: string | null; // HH:mm
   } | null;
+  /** 등록할 때 옮겨 적은 저장한 주택(-535). 이 칸을 아직 싣지 않는 응답·mock은 없음으로 본다 */
+  house?: ApplicationHouse | null;
   // 중복신청 안내는 B15(-333), 서류 준비 수는 B22(-621)로 카드가 따로 받는다.
 }
 
@@ -106,6 +116,8 @@ export interface HousingApplicationDetailResponse {
   terminationReason: ClosedReason | null;
   statusRecordedAt: string;
   submissions: { stage: SubmissionStage; submittedOn: string | null; recordedAt: string }[];
+  /** B2와 같다(-535). 상세의 「주택 바로보기 ›」 */
+  house?: ApplicationHouse | null;
 }
 
 /** B4 요청. CLOSED일 때만 종료 사유를 보낸다. 계약 완료 종료는 `CONTRACT_COMPLETED`. */

@@ -8,6 +8,7 @@ import { textStyles } from '@/theme/typography';
 
 import type { ApplicationListItem, ClosedReason } from '../types';
 import { AgencyLogo } from './AgencyLogo';
+import { HouseViewLink } from './HouseViewLink';
 
 const CLOSED_BADGES: Record<ClosedReason, { label: string; tone: BadgeTone }> = {
   NOT_SELECTED: { label: '미선정', tone: 'neutral' },
@@ -52,6 +53,9 @@ export function ClosedApplicationCard({ application }: ClosedApplicationCardProp
         <Badge label={badge.label} tone={badge.tone} />
       </View>
       <Text style={styles.summary}>{application.summary}</Text>
+      {application.announcementId !== null && application.house !== null && (
+        <HouseViewLink noticeId={application.announcementId} house={application.house} />
+      )}
     </Pressable>
   );
 }

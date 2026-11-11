@@ -32,7 +32,7 @@ features/
 | `statusConfirmation`  | 지난 일정 결과 확인 시트                    |
 | `schedule`            | 일정 탭                                     |
 | `documentCheck`       | 서류 체크리스트                             |
-| `houseLike`           | 공고별 주택 찜(하트·입구 줄·찜 직후 팝업)   |
+| `houseLike`           | 공고별 주택 찜·이상형 월드컵·저장됨         |
 
 ## 기능 사이 import
 

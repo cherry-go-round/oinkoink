@@ -55,3 +55,16 @@ export async function getCommute(placeId: string, origin: CommuteOrigin): Promis
   }
   return item;
 }
+
+/**
+ * A29 여러 단지에서 내 장소까지의 경로를 한 번에 받는다(출발점 최대 10곳). 이상형 월드컵 시작 때 참가 카드
+ * 좌표로 한 번 부른다(-594). 응답 칸은 출발점 `key`로 찾는다.
+ */
+export async function listCommutes(
+  placeId: string,
+  origins: CommuteOrigin[],
+): Promise<CommuteResponse> {
+  return requestApi<CommuteResponse>('POST', '/me/commutes', {
+    body: { placeId, origins },
+  });
+}

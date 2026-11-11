@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { getRequestState } from '@/api/queryState';
 import { listRentConditions } from '@/features/announcementDetail/api';
 
 import { likeHouse, listHouseLikes, unlikeHouse } from '../api';
@@ -47,9 +48,12 @@ export function useHouseLikes(noticeId: string, trackId: string | null) {
     return applyLikeCount(await unlikeHouse(noticeId, recruitUnitId, houseType, trackId));
   }
 
+  const { data, error, reload } = getRequestState(query);
   return {
     /** F1 응답. 받기 전이거나 실패했으면 null */
-    data: query.data ?? null,
+    data,
+    error,
+    reload,
     listHouseTypes,
     addHouseLike,
     removeHouseLike,

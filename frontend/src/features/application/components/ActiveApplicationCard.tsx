@@ -23,6 +23,7 @@ import type { DocumentProgressSummary } from '../documentProgress';
 import { useDocumentProgress } from '../hooks/useDocumentProgress';
 import type { ApplicationListItem, NextAction } from '../types';
 import { AgencyLogo } from './AgencyLogo';
+import { HouseViewLink } from './HouseViewLink';
 import { StatusSteps } from './StatusSteps';
 
 interface ActiveApplicationCardProps {
@@ -126,6 +127,9 @@ export function ActiveApplicationCard({
       </View>
 
       <Text style={styles.summary}>{application.summary}</Text>
+      {application.announcementId !== null && application.house !== null && (
+        <HouseViewLink noticeId={application.announcementId} house={application.house} />
+      )}
 
       <View style={styles.stepHeader}>
         <Text style={styles.stepHeaderLabel}>

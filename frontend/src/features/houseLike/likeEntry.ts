@@ -44,14 +44,6 @@ export function getLikedPopupCopy(likeCount: number): LikedPopupCopy {
   };
 }
 
-/**
- * 월드컵·저장 화면(-594)이 생기기 전까지 입구·팝업 버튼을 누르면 띄우는 안내.
- * TODO(S15P31A303-594): 이상형 월드컵 시작(04)·저장 확인(04-2)으로 잇는다.
- */
-export function getLikeNextStepMessage(likeCount: number): string {
-  return likeCount < WORLD_CUP_MIN_LIKES ? '저장하기는 곧 열려요' : '이상형 월드컵은 곧 열려요';
-}
-
 /** 단지 카드 하트 채움: 그 모집단위의 찜이 하나라도 있으면 */
 export function isUnitLiked(likes: readonly HouseLike[], recruitUnitId: string): boolean {
   return likes.some((like) => like.recruitUnitId === recruitUnitId);

@@ -55,6 +55,7 @@ import { useAnnouncementDetail } from '../hooks/useAnnouncementDetail';
 import { shareNoticeToKakaoTalk } from '../kakaoShare';
 import { useConditions } from '../hooks/useConditions';
 import { useHousingUnits } from '../hooks/useHousingUnits';
+import { useSavedRecruitUnit } from '../hooks/useSavedRecruitUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
 import { useNoticeInfo } from '../hooks/useNoticeInfo';
 import { useNoticeSchedule } from '../hooks/useNoticeSchedule';
@@ -134,6 +135,8 @@ export function AnnouncementDetailScreen({
   // 주택 탭은 지금 보는 신청 구분에 배정된 주택만 보여 준다. 판정이 없어 모르면 전체.
   const applicantType = selectedTrack?.applicantType ?? null;
   const housingUnitsRequest = useHousingUnits(noticeId, selectedTrack?.trackId ?? null);
+  // 저장한 주택(F1 saved, -594). 주택 탭에서 그 단지 카드를 맨 위에 띠와 함께 보인다.
+  const savedRecruitUnitId = useSavedRecruitUnit(noticeId, selectedTrack?.trackId ?? null);
   // 단지 위치(A28)는 부가 정보라 실패해도 주택 목록을 막지 않고 칸만 뺀다.
   const complexesRequest = useNoticeComplexes(noticeId);
   const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
@@ -506,6 +509,7 @@ export function AnnouncementDetailScreen({
       onUnitPress={handleHousingUnitPress}
       complexes={complexesRequest.data?.complexes ?? []}
       onMessage={setLikeMessage}
+      savedRecruitUnitId={savedRecruitUnitId}
     />
   ) : housingUnitsRequest.error ? (
     <ErrorState

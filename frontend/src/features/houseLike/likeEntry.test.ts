@@ -3,7 +3,6 @@ import type { RentConditionRow } from '@/features/announcementDetail/types';
 import {
   findHouseLike,
   getLikeEntryCopy,
-  getLikeNextStepMessage,
   getLikedPopupCopy,
   isUnitLiked,
   listHouseTypeOptions,
@@ -80,11 +79,6 @@ describe('getLikedPopupCopy', () => {
       description: '이 공고에서 찜한 주택이 3개예요.',
       primaryLabel: '찜한 주택 3개로 이상형 월드컵 하기',
     });
-  });
-
-  it('다음 단계 안내는 저장과 월드컵을 나눈다', () => {
-    expect(getLikeNextStepMessage(1)).toBe('저장하기는 곧 열려요');
-    expect(getLikeNextStepMessage(2)).toBe('이상형 월드컵은 곧 열려요');
   });
 });
 
