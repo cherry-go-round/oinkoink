@@ -139,6 +139,8 @@ export function AnnouncementDetailScreen({
   const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const [questionMessage, setQuestionMessage] = useState<string | null>(null);
+  // 찜 하트·입구 줄 안내(-593)
+  const [likeMessage, setLikeMessage] = useState<string | null>(null);
   const questionSheet = useQuestionSheet(noticeId, setQuestionMessage);
   // 입구 카드는 보고 있는 신청 구분의 질문만 보여 주고, 버튼은 그 질문을 순서대로 이어 묻는다.
   const remainingQuestions = useAdditionalQuestions(
@@ -493,6 +495,8 @@ export function AnnouncementDetailScreen({
   // 주택 탭. 신청 유형을 바꾸면 그 신청 구분 기준으로 다시 불러온다.
   const housingTabContent = housingUnitsRequest.data ? (
     <HousingTab
+      noticeId={noticeId}
+      trackId={selectedTrack?.trackId ?? null}
       list={{
         ...housingUnitsRequest.data,
         // 목록에서 고른 지역의 단지·주택을 맨 위로 올린다(-327).
@@ -501,6 +505,7 @@ export function AnnouncementDetailScreen({
       applicantTypeLabel={applicantType ? getApplicantTypeLabel(applicantType) : null}
       onUnitPress={handleHousingUnitPress}
       complexes={complexesRequest.data?.complexes ?? []}
+      onMessage={setLikeMessage}
     />
   ) : housingUnitsRequest.error ? (
     <ErrorState
@@ -511,7 +516,8 @@ export function AnnouncementDetailScreen({
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
-  const toastMessage = detail.toastMessage ?? linkErrorMessage ?? shareMessage ?? questionMessage;
+  const toastMessage =
+    detail.toastMessage ?? linkErrorMessage ?? shareMessage ?? questionMessage ?? likeMessage;
   const { hideToast: hideDetailToast } = detail;
   // 토스트는 onHide가 바뀌면 타이머를 다시 거므로 같은 함수를 유지한다.
   const hideToast = useCallback(() => {
@@ -519,6 +525,7 @@ export function AnnouncementDetailScreen({
     setLinkErrorMessage(null);
     setShareMessage(null);
     setQuestionMessage(null);
+    setLikeMessage(null);
   }, [hideDetailToast]);
 
   return (

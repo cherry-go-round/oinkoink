@@ -45,6 +45,7 @@ import {
   type MockApplicationState,
 } from '@/features/documentCheck/mocks';
 import type { DocumentCheckRequest, DocumentStage } from '@/features/documentCheck/types';
+import { likeMockHouse, listMockHouseLikes, unlikeMockHouse } from '@/features/houseLike/mocks';
 import {
   findMockStatusConfirmations,
   hideMockStatusConfirmation,
@@ -381,6 +382,31 @@ const MOCK_ROUTES: MockRoute[] = [
     method: 'GET',
     pattern: '/notices/:noticeId/floor-plans',
     data: ({ noticeId }: Record<string, string>) => findMockFloorPlans(noticeId),
+  },
+  // 공고별 찜 F1~F3(-593, features/houseLike/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
+  {
+    method: 'GET',
+    pattern: '/me/notices/:noticeId/house-likes',
+    data: ({ noticeId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      listMockHouseLikes(noticeId, getQueryText(query, 'trackId')),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/notices/:noticeId/house-likes/:recruitUnitId/:houseType',
+    data: (
+      { noticeId, recruitUnitId, houseType }: Record<string, string>,
+      _body: unknown,
+      query: ApiQuery,
+    ) => likeMockHouse(noticeId, recruitUnitId, houseType, getQueryText(query, 'trackId')),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/notices/:noticeId/house-likes/:recruitUnitId/:houseType',
+    data: (
+      { noticeId, recruitUnitId, houseType }: Record<string, string>,
+      _body: unknown,
+      query: ApiQuery,
+    ) => unlikeMockHouse(noticeId, recruitUnitId, houseType, getQueryText(query, 'trackId')),
   },
   // 내 장소 U6~U10·출퇴근 경로 A29(-627, features/commute/mocks.ts). 고정 경로 search를 :placeId보다 먼저 둔다.
   {

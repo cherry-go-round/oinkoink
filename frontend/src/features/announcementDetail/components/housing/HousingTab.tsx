@@ -1,5 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { HouseLikeButton } from '@/features/houseLike/components/HouseLikeButton';
+import { HouseLikeEntry } from '@/features/houseLike/components/HouseLikeEntry';
 import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -9,12 +11,17 @@ import { ComplexLocationSection } from './ComplexLocationSection';
 import { HousingUnitCard } from './HousingUnitCard';
 
 interface HousingTabProps {
+  noticeId: string;
+  /** 보는 신청 구분. 찜(F1~F3)에도 같이 보낸다. 모르면 null */
+  trackId: string | null;
   list: RecruitUnitsResponse;
   /** 기준이 되는 신청 유형 이름. 예: '청년'. 모르면 null */
   applicantTypeLabel: string | null;
   onUnitPress: (recruitUnitId: string) => void;
   /** A28 단지 위치. 단지 목록이 없거나 아직 못 받았으면 빈 배열 */
   complexes: NoticeComplex[];
+  /** 찜 안내·실패 문구. 화면이 토스트로 띄운다 */
+  onMessage: (message: string) => void;
 }
 
 interface UnitGroup {
@@ -41,9 +48,18 @@ function groupByRecruitGroup(units: RecruitUnit[]): UnitGroup[] {
 /**
  * 주택 탭(Figma `385:167`·`391:450`, A15). 보는 신청 유형에 배정된 주택(모집단위) 목록.
  * 모집 구분(예: 재공급)이 있으면 구분별 소제목 아래에 묶는다. 기관이 단지 위치를 주는 공고는 목록 위에
- * 단지 지도와 생활시설을 보여 준다(A28, -505).
+ * 단지 지도와 생활시설을 보여 준다(A28, -505). 머리 아래에 찜 개수로 바뀌는 월드컵 입구 한 줄을, 단지 카드마다
+ * 찜 하트를 둔다(-593).
  */
-export function HousingTab({ list, applicantTypeLabel, onUnitPress, complexes }: HousingTabProps) {
+export function HousingTab({
+  noticeId,
+  trackId,
+  list,
+  applicantTypeLabel,
+  onUnitPress,
+  complexes,
+  onMessage,
+}: HousingTabProps) {
   const basisText = `전체 ${list.totalUnitCount}곳 중 ${applicantTypeLabel ?? '전체'} 기준`;
   const groups = groupByRecruitGroup(list.units);
   const hasGroupNames = groups.some((group) => group.name !== null);
@@ -54,6 +70,9 @@ export function HousingTab({ list, applicantTypeLabel, onUnitPress, complexes }:
         <Text style={styles.title}>{`내가 신청할 수 있는 주택 ${list.units.length}곳`}</Text>
         <Text style={styles.basis}>{basisText}</Text>
       </View>
+      {list.units.length > 0 ? (
+        <HouseLikeEntry noticeId={noticeId} trackId={trackId} onMessage={onMessage} />
+      ) : null}
       <ComplexLocationSection complexes={complexes} />
       {list.units.length === 0 ? (
         <Text style={styles.empty}>현재 선택한 신청 유형에 배정된 주택이 없어요.</Text>
@@ -72,6 +91,15 @@ export function HousingTab({ list, applicantTypeLabel, onUnitPress, complexes }:
                   unit={unit}
                   supplyFrame={list.supplyFrame}
                   onPress={() => onUnitPress(unit.recruitUnitId)}
+                  likeButton={
+                    <HouseLikeButton
+                      noticeId={noticeId}
+                      trackId={trackId}
+                      recruitUnitId={unit.recruitUnitId}
+                      unitName={unit.name}
+                      onMessage={onMessage}
+                    />
+                  }
                 />
               ))}
             </View>
