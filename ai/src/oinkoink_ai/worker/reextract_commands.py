@@ -23,9 +23,11 @@ import psycopg
 from oinkoink_ai.core.config import Settings
 from oinkoink_ai.extract import create_extract_client
 from oinkoink_ai.schema.result import ExtractionResult
+from oinkoink_ai.store.clause_remap import remap_result_clause_ids
 from oinkoink_ai.store.notice_store import (
     get_extraction_result,
     get_latest_rule_revision,
+    list_clause_hashes,
     save_notice_revision,
 )
 from oinkoink_ai.store.object_store import ObjectStore, S3ObjectStore
@@ -117,7 +119,8 @@ def run_reextract(
 
     `apply`가 아니면 GMS를 부르지 않고 전부 재생해 공개 차수와 LLM 객체가 같은지만 본다(0크레딧).
     `apply`면 새 차수를 저장·공개하고 처리 기록·보고를 `runs/{공고 버전}/{새 차수}/`에 둔다.
-    기록이 없는 공고는 건너뛴다. 하나라도 못 하면 1.
+    비교·저장 전에 조항 id를 DB 조항 글에 맞춰 다시 매긴다(683, 공개 차수 뒤 파싱이 바뀌면 같은
+    id에 다른 글이 와서 저장이 막힌다). 기록이 없는 공고는 건너뛴다. 하나라도 못 하면 1.
     """
     s3 = S3ObjectStore(settings)
     store: ObjectStore = s3 if apply else ReadOnlyStore(s3)
@@ -148,10 +151,19 @@ def run_reextract(
                     revision=revision,
                     credit_limit=credit_limit,
                 )
+                hashes = list_clause_hashes(conn, version_id)
+                result, remapped = remap_result_clause_ids(result, hashes, revision)
             except Exception as error:  # 공고 하나의 실패를 남기고 다음 공고를 본다
                 logger.error("reextract %s 실패: %s: %s", version_id, type(error).__name__, error)
                 failed += 1
                 continue
+            logger.info(
+                "reextract %s: 조항 id 그대로 %d, DB id 다시 씀 %d, 새 id %d",
+                version_id,
+                remapped.kept,
+                remapped.reused,
+                remapped.added,
+            )
             diffs = diff_llm_objects(public, result)
             logger.info(
                 "reextract %s: 기록 없는 묶음 %s, 글 바뀐 묶음 %s, 공개 차수와 다른 객체 %d %s",
