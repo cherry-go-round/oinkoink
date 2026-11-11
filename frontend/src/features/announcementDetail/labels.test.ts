@@ -283,6 +283,48 @@ describe('조건 표기', () => {
     );
   });
 
+  describe('직접 확인 줄 이름(-661)', () => {
+    const foreigner = {
+      itemCode: 'FOREIGNER',
+      subjectLabel: '외국인 신청 불가',
+      comparison: null,
+      reasonCode: 'DIRECT_CHECK',
+    };
+    const spouseForeigner = {
+      ...foreigner,
+      subjectLabel: '배우자 미등록 외국인·재외국민 신청 불가',
+    };
+
+    it('항목 코드가 같아도 원문 대상을 써서 줄끼리 구분된다', () => {
+      expect(getConditionName(foreigner)).toBe('외국인 신청 불가');
+      expect(getConditionName(spouseForeigner)).toBe('배우자 미등록 외국인·재외국민 신청 불가');
+    });
+
+    it('칸 없는 규칙(OTHER_…)도 「기타 」를 붙이지 않는다', () => {
+      expect(
+        getConditionName({
+          itemCode: 'OTHER_SPOUSE_RESIDENT',
+          subjectLabel: '임대주택 기 거주 임차인의 배우자는 중복 입주 불가',
+          comparison: null,
+          reasonCode: 'DIRECT_CHECK',
+        }),
+      ).toBe('임대주택 기 거주 임차인의 배우자는 중복 입주 불가');
+    });
+
+    it('원문 대상이 비면 지금처럼 항목 이름을 쓴다', () => {
+      expect(getConditionName({ ...foreigner, subjectLabel: '' })).toBe('국적');
+      expect(getConditionName({ ...foreigner, subjectLabel: '  ' })).toBe('국적');
+    });
+
+    it('직접 확인이 아닌 줄은 항목 이름을 그대로 쓴다', () => {
+      expect(getConditionName({ ...foreigner, reasonCode: 'CLAUSE_UNCERTAIN' })).toBe('국적');
+      expect(getConditionName({ ...foreigner, reasonCode: null })).toBe('국적');
+      expect(getConditionName({ ...foreigner, itemCode: 'OTHER_PET', reasonCode: undefined })).toBe(
+        '기타 외국인 신청 불가',
+      );
+    });
+  });
+
   describe('소득·자산·자동차 줄의 대상', () => {
     const car = { itemCode: 'CAR', subjectLabel: '자동차가액', comparison: null };
 
