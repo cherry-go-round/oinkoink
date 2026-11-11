@@ -8,14 +8,16 @@ import org.springframework.web.bind.annotation.RestController;
 import com.oinkoink.domain.judgment.application.AssessmentConditionService;
 import com.oinkoink.domain.judgment.application.AssessmentEvidenceService;
 import com.oinkoink.domain.judgment.application.AssessmentRankingService;
+import com.oinkoink.domain.judgment.application.DirectCheckService;
 import com.oinkoink.domain.judgment.application.dto.response.ConditionsResponse;
+import com.oinkoink.domain.judgment.application.dto.response.DirectCheckResponse;
 import com.oinkoink.domain.judgment.application.dto.response.RankingResponse;
 import com.oinkoink.domain.judgment.presentation.api.AssessmentApi;
 import com.oinkoink.domain.notice.application.dto.response.EvidencesResponse;
 import com.oinkoink.global.response.ApiResponse;
 
 /**
- * 판정 기록의 신청 구분별 조회(A3·A4·A7)의 실행. HTTP 계약과 문서는 {@link AssessmentApi}에서 관리한다.
+ * 판정 기록의 신청 구분별 조회(A3·A4·A7)와 직접 확인 체크(A31·A32)의 실행. HTTP 계약과 문서는 {@link AssessmentApi}에서 관리한다.
  */
 @RestController
 public class AssessmentController implements AssessmentApi {
@@ -23,12 +25,15 @@ public class AssessmentController implements AssessmentApi {
     private final AssessmentConditionService assessmentConditionService;
     private final AssessmentRankingService assessmentRankingService;
     private final AssessmentEvidenceService assessmentEvidenceService;
+    private final DirectCheckService directCheckService;
 
     public AssessmentController(AssessmentConditionService assessmentConditionService,
-        AssessmentRankingService assessmentRankingService, AssessmentEvidenceService assessmentEvidenceService) {
+        AssessmentRankingService assessmentRankingService, AssessmentEvidenceService assessmentEvidenceService,
+        DirectCheckService directCheckService) {
         this.assessmentConditionService = assessmentConditionService;
         this.assessmentRankingService = assessmentRankingService;
         this.assessmentEvidenceService = assessmentEvidenceService;
+        this.directCheckService = directCheckService;
     }
 
     @Override
@@ -49,5 +54,17 @@ public class AssessmentController implements AssessmentApi {
         @Nullable String subjectType, @Nullable String subjectId) {
         return ApiResponse.success(assessmentEvidenceService.getEvidences(memberId, assessmentId,
             Objects.requireNonNullElse(subjectType, ""), subjectId));
+    }
+
+    @Override
+    public ApiResponse<DirectCheckResponse> checkDirectCondition(Long memberId, String assessmentId,
+        String conditionId) {
+        return ApiResponse.success(directCheckService.checkCondition(memberId, assessmentId, conditionId));
+    }
+
+    @Override
+    public ApiResponse<DirectCheckResponse> uncheckDirectCondition(Long memberId, String assessmentId,
+        String conditionId) {
+        return ApiResponse.success(directCheckService.uncheckCondition(memberId, assessmentId, conditionId));
     }
 }

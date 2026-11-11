@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.judgment.application.exception.AssessmentNotFoundException;
 import com.oinkoink.domain.judgment.application.exception.AssessmentRecordNotFoundException;
+import com.oinkoink.domain.judgment.application.exception.DirectCheckNotFoundException;
 import com.oinkoink.domain.judgment.application.exception.GateNotAnsweredException;
 import com.oinkoink.domain.judgment.application.exception.MemberNotFoundException;
 import com.oinkoink.domain.judgment.application.exception.NoticeNotFoundException;
@@ -92,6 +93,15 @@ public class JudgmentExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleSubjectNotFound(EvidenceSubjectNotFoundException exception,
         HttpServletRequest request) {
         return notFound(ApiError.of("SUBJECT_NOT_FOUND", "근거 대상이 없습니다."), request, exception);
+    }
+
+    /**
+     * 체크할 직접 확인 조건이 없다(A31·A32 -665). A7 근거 대상 없음과 같은 코드를 쓰고 메시지로만 구별한다.
+     */
+    @ExceptionHandler(DirectCheckNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDirectCheckNotFound(DirectCheckNotFoundException exception,
+        HttpServletRequest request) {
+        return notFound(ApiError.of("SUBJECT_NOT_FOUND", "직접 확인 조건이 없습니다."), request, exception);
     }
 
     @ExceptionHandler(QuestionNotFoundException.class)

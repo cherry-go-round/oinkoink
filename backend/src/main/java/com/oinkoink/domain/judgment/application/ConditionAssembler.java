@@ -35,6 +35,8 @@ final class ConditionAssembler {
     private static final String NEEDS_INPUT = "NEEDS_INPUT";
     private static final String NEEDS_REVIEW = "NEEDS_REVIEW";
     private static final String USER_UNKNOWN = "USER_UNKNOWN";
+    /** 종합에서 빠져 사용자가 공고문으로 직접 확인하는 결격 줄의 사유(-392). 「해당 없음」 체크를 받는다(-665) */
+    private static final String DIRECT_CHECK = "DIRECT_CHECK";
     // 요청 세대원 표에 없는 id의 관계(-352)
     private static final String UNKNOWN_RELATION = "HOUSEHOLD_MEMBER";
     /** 엔진이 만드는 배우자의 세대원 id이자 관계 코드(-414 D3) */
@@ -45,18 +47,20 @@ final class ConditionAssembler {
 
     static List<AssessmentCondition> createConditions(Track track, JudgmentDetailRequest request,
         List<BaseDate> baseDates) {
-        return createConditions(track, request, baseDates, QuestionLinks.NONE);
+        return createConditions(track, request, baseDates, QuestionLinks.NONE, Set.of());
     }
 
     /**
      * @param links 빠진 칸·모름 칸 → 추가 질문 id(-309)
+     * @param checkedRuleIds 회원이 판정 기록의 공고 버전에서 「해당 없음」으로 체크한 규칙 id(-665). 직접 확인 줄의
+     *     {@code checked}만 정한다
      */
     static List<AssessmentCondition> createConditions(Track track, JudgmentDetailRequest request,
-        List<BaseDate> baseDates, QuestionLinks links) {
+        List<BaseDate> baseDates, QuestionLinks links, Set<String> checkedRuleIds) {
         Map<String, String> relations = findRelations(request);
         return conditions(track).stream()
             .filter(condition -> !isPostApply(condition))
-            .map(condition -> createCondition(condition, relations, baseDates, links))
+            .map(condition -> createCondition(condition, relations, baseDates, links, checkedRuleIds))
             .toList();
     }
 
@@ -82,9 +86,10 @@ final class ConditionAssembler {
     }
 
     private static AssessmentCondition createCondition(Condition condition, Map<String, String> relations,
-        List<BaseDate> baseDates, QuestionLinks links) {
+        List<BaseDate> baseDates, QuestionLinks links, Set<String> checkedRuleIds) {
         Display display = display(condition);
         LinkAction linkAction = createLinkAction(condition, links);
+        @Nullable Boolean checked = isDirectCheck(condition) ? checkedRuleIds.contains(condition.ruleId()) : null;
         return new AssessmentCondition(
             condition.ruleId(),
             scope(condition.scopeUnit()),
@@ -101,7 +106,8 @@ final class ConditionAssembler {
             condition.tags() == null ? List.of() : condition.tags(),
             linkAction,
             links.findCheckGuide(linkAction.questionIds()).orElse(null),
-            evidenceCount(condition));
+            evidenceCount(condition),
+            checked);
     }
 
     /**
@@ -179,6 +185,14 @@ final class ConditionAssembler {
 
     static boolean isPostApply(Condition condition) {
         return POST_APPLY_STAGES.contains(condition.stage());
+    }
+
+    /**
+     * 직접 확인 줄인지. 판정 응답의 대표 사유가 {@value #DIRECT_CHECK}면 그렇다. A3 {@code checked}와 체크 저장(A31·A32)이
+     * 같은 기준을 쓴다.
+     */
+    static boolean isDirectCheck(Condition condition) {
+        return DIRECT_CHECK.equals(condition.mainReason());
     }
 
     private static Display display(Condition condition) {

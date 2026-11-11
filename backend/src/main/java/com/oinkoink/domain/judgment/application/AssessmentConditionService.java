@@ -25,30 +25,36 @@ public class AssessmentConditionService {
     private final NoticeTrackQueryRepository trackQueryRepository;
     private final MemberProfileQueryService memberProfiles;
     private final QuestionResolverFactory questionResolverFactory;
+    private final DirectCheckQueryRepository directCheckQueryRepository;
 
     public AssessmentConditionService(AssessmentRecordLookup recordLookup,
         NoticeTrackQueryRepository trackQueryRepository, MemberProfileQueryService memberProfiles,
-        QuestionResolverFactory questionResolverFactory) {
+        QuestionResolverFactory questionResolverFactory, DirectCheckQueryRepository directCheckQueryRepository) {
         this.recordLookup = recordLookup;
         this.trackQueryRepository = trackQueryRepository;
         this.memberProfiles = memberProfiles;
         this.questionResolverFactory = questionResolverFactory;
+        this.directCheckQueryRepository = directCheckQueryRepository;
     }
 
     /**
+     * 직접 확인 줄의 {@code checked}는 판정 기록의 공고 버전에서 회원이 체크한 규칙으로 채운다(-665).
+     *
      * @throws AssessmentRecordNotFoundException 없는 판정 id, 본인 판정이 아님, 기록에 없는 신청 구분
      */
     public ConditionsResponse getConditions(long memberId, String assessmentId) {
         FoundAssessment found = recordLookup.getAssessment(memberId, assessmentId);
         Judged judged = found.response().judged();
         List<BaseDate> baseDates = judged == null || judged.baseDates() == null ? List.of() : judged.baseDates();
+        long noticeVersionId = found.record().getNoticeVersionId();
         return new ConditionsResponse(
             found.id().format(),
             createBasis(memberId, found, judged, baseDates),
             ConditionAssembler.createRankGroups(found.track()),
             ConditionAssembler.createConditions(found.track(), found.request(), baseDates,
-                questionResolverFactory.createLinks(memberId, found.record().getNoticeId(),
-                    found.record().getNoticeVersionId(), found.record().getRuleRevision(), found.response())),
+                questionResolverFactory.createLinks(memberId, found.record().getNoticeId(), noticeVersionId,
+                    found.record().getRuleRevision(), found.response()),
+                directCheckQueryRepository.findCheckedRuleIds(memberId, noticeVersionId)),
             ConditionAssembler.createPostApplyConditions(found.track()));
     }
 

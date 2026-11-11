@@ -12,6 +12,8 @@ import org.jspecify.annotations.Nullable;
  * @param comparison 비교가 하나인 규칙의 비교 재료. 비교가 여럿이거나 비교 꼴이 아니면 null
  * @param parts 비교가 여럿인 규칙의 개별 비교
  * @param checkGuide 저장된 질문 도움말. v1은 항상 null(-352, 출처는 -309)
+ * @param checked 직접 확인 줄(사유 DIRECT_CHECK)이면 회원이 「해당 없음」으로 체크했는지(-665). 그 밖의 줄은 null이다.
+ *     체크는 판정 결과({@code result})를 바꾸지 않는다
  */
 public record AssessmentCondition(
     String conditionId,
@@ -29,7 +31,8 @@ public record AssessmentCondition(
     List<String> tags,
     LinkAction linkAction,
     @Nullable CheckGuide checkGuide,
-    int evidenceCount) {
+    int evidenceCount,
+    @Nullable Boolean checked) {
 
     /**
      * @param kind COMMON(공통 조건)·RANK(순위 조건)
