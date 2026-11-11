@@ -66,8 +66,8 @@ from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-# 687: 모집단위 자치구(`unit_attr: "gu"`)를 시·도를 붙여 읽고, 모집단위 결과가 같으면 순위로 고름
-ENGINE_VERSION = "0.8.1"
+# 662: 예비신혼부부는 예비배우자 등본 사람을 안 보고, 앱에 없는 세대원은 MEMBER_UNLISTED로 냄
+ENGINE_VERSION = "0.8.2"
 
 
 @dataclass(frozen=True)

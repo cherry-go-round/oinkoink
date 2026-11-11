@@ -146,7 +146,8 @@ def _decide(ctx: JudgmentContext, doc: DocRequirement, subject: Subject | None) 
         case "NEEDS_INPUT":
             fields = list(outcome.missing_fields)
             return _build_item(doc, subject, _CHECK_NEEDED, "INFO_MISSING", fields)
-    if "USER_UNKNOWN" in outcome.reasons:
+    # 사용자 「모름」과 앱에 없는 세대원(-662)은 사람 정보가 모자란 것이다. 식 오류가 아니다
+    if {"USER_UNKNOWN", "MEMBER_UNLISTED"} & set(outcome.reasons):
         return _build_item(doc, subject, _CHECK_NEEDED, "INFO_MISSING")
     return _build_item(doc, subject, _CHECK_NEEDED, "EXPR_ERROR")
 

@@ -155,6 +155,18 @@ def test_household_member_condition() -> None:
     assert with_parent is not None and with_parent.stage == "APPLY"
 
 
+def test_unlisted_parent_document_is_info_missing() -> None:
+    """부모 행이 없으면 앱에 없는 사람(-662)이라 수급자 증명서는 정보 부족으로 확인 필요다.
+    식 오류(EXPR_ERROR)가 아니다."""
+    sample = use_test_fields(copy.deepcopy(load_json(SAMPLE_DIR / "youth-jeonse.json")))
+    case = copy.deepcopy(U4_01)
+    case["request"]["person"]["facts"]["test_is_basic_livelihood"] = False
+    case["request"]["person"]["members"] = []
+    documents = run_documents(sample, case, track_id=JEONSE_TRACK)
+
+    assert decisions(documents)["DR-YJ26-04"] == ("CHECK_NEEDED", "INFO_MISSING", [])
+
+
 # ---- 단계 -------------------------------------------------------------------
 
 

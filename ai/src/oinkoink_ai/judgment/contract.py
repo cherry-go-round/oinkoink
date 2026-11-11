@@ -33,6 +33,9 @@ ReasonCode = Literal[
     "SCHEMA_INVALID",
     "UNSUPPORTED",
     "EXTERNAL_DEPENDENCY",
+    # 세대범위에 들 수 있는 사람의 정보가 앱에 없음: 따로 등재된 배우자의 등본 사람, 답한 인원보다
+    # 모자란 세대원 행, 따로 사는 부모, 계부모일 수 있는 기타 행(-662). 사용자 「모름」과 다르다
+    "MEMBER_UNLISTED",
     # 결격 칼럼 규칙·재추출 전 막는 자가 확인 규칙: 계산하지 않고 직접 확인할 사항으로 낸다(-392)
     "DIRECT_CHECK",
 ]
@@ -49,6 +52,7 @@ REASON_SIDE = {
     "SCHEMA_INVALID": 2,
     "UNSUPPORTED": 2,
     "EXTERNAL_DEPENDENCY": 2,
+    "MEMBER_UNLISTED": 2,
     "DIRECT_CHECK": 1,
 }
 # 임시 코드 (「0 용어·ID」에 코드가 생기면 바꾼다)
