@@ -41,7 +41,7 @@ public final class DocumentListRule {
      * 등)·소득 확인·가점 같은 묶음은 신청자 누구나 낼 수 있어 자격 증빙이면 필수로 둔다.
      */
     private static final Set<String> TARGET_GROUPS = Set.of("신혼부부·신생아", "한부모가족", "차상위계층", "수급자", "장애인",
-        "국가유공자 등", "아동복지시설 퇴소자", "다자녀", "고령자·부양", "청년·대학생");
+        "국가유공자 등", "아동복지시설 퇴소자", "입주 필요 인정자", "다자녀", "고령자·부양", "청년·대학생");
 
     /** 원문 조건 「대상자: X로서 …」의 X. 대상 뒤에 붙는 소득 기준 등의 단어로 유형이 잘못 잡히지 않게 먼저 본다(-680). */
     private static final Pattern TARGET_CLAUSE = Pattern.compile("대상자\\s*:\\s*(.+?)(?:으로서|로서|$)", Pattern.DOTALL);
@@ -60,8 +60,9 @@ public final class DocumentListRule {
         new ConditionGroup("차상위계층", List.of("차상위")),
         new ConditionGroup("수급자", List.of("수급자", "생계", "의료급여")),
         new ConditionGroup("장애인", List.of("장애")),
-        new ConditionGroup("국가유공자 등", List.of("국가유공", "보훈", "참전", "위안부", "북한이탈", "군경")),
+        new ConditionGroup("국가유공자 등", List.of("국가유공", "보훈", "참전", "위안부", "북한이탈", "군경", "귀환국군포로", "귀환용사")),
         new ConditionGroup("아동복지시설 퇴소자", List.of("아동복지시설", "퇴소")),
+        new ConditionGroup("입주 필요 인정자", List.of("입주가 필요하다고 인정", "입주 필요 인정")),
         new ConditionGroup("다자녀", List.of("다자녀")),
         new ConditionGroup("고령자·부양", List.of("고령", "65세", "노부모", "부양")),
         new ConditionGroup("청년·대학생", List.of("청년", "대학생", "재학", "휴학", "취업")),
@@ -117,20 +118,33 @@ public final class DocumentListRule {
      * 서류 묶음으로 필수인지 해당자 서류인지 정한다. 자격 증빙이 사람의 자격 유형 묶음이면 내 유형일 때만 필수다(-680). 영구임대처럼
      * 자격 증빙이 「대상자: 북한이탈주민」 등 대상자별 증명서인 공고에서, 다른 유형 증명서까지 필수로 세지 않으려는 것이다.
      *
+     * <p>원문 조건에 「대상자: …」가 있는 자격 증빙은 단어표로 유형을 못 정해도(「대상자: 귀환국군포로」 등) 대상자별 서류다. 대상자가
+     * 적힌 서류는 모두 내는 서류가 아니어서다(-680 범위 추가).
+     *
      * @param requirementGroup 추출의 서류 묶음({@code requirement_group}). 없으면 null이고 해당자 서류로 본다
      * @param conditionGroup 서류의 대상 유형({@link #findConditionGroup})
+     * @param targetNamed 원문 조건에 「대상자: …」가 있는지({@link #namesTarget})
      * @param myGroups 신청 기록에 맞는 대상 유형({@link #findMyConditionGroups}). 모르면 빈 목록
      */
     public static DocumentDecision decide(@Nullable String requirementGroup, String conditionGroup,
-        List<String> myGroups) {
+        boolean targetNamed, List<String> myGroups) {
         if (requirementGroup == null || !REQUIRED_GROUPS.contains(requirementGroup)) {
             return DocumentDecision.CONDITIONAL;
         }
-        if (!ELIGIBILITY.equals(requirementGroup) || !TARGET_GROUPS.contains(conditionGroup)
-            || myGroups.contains(conditionGroup)) {
+        boolean perTarget = targetNamed || TARGET_GROUPS.contains(conditionGroup);
+        if (!ELIGIBILITY.equals(requirementGroup) || !perTarget || myGroups.contains(conditionGroup)) {
             return DocumentDecision.REQUIRED;
         }
         return DocumentDecision.CONDITIONAL;
+    }
+
+    /**
+     * 원문 조건이 「대상자: …」로 대상을 적었는지(-680).
+     *
+     * @param reasonText 원문 조건 문구({@code reason_text}). 없으면 null
+     */
+    public static boolean namesTarget(@Nullable String reasonText) {
+        return reasonText != null && TARGET_CLAUSE.matcher(reasonText).find();
     }
 
     /**

@@ -35,7 +35,7 @@ class DocumentListRuleTest {
         "null, CONDITIONAL"
     }, nullValues = "null")
     void requirementGroupDecidesRequiredOrConditional(String requirementGroup, DocumentDecision expected) {
-        assertThat(DocumentListRule.decide(requirementGroup, DocumentListRule.OTHER_CONDITION_GROUP, List.of()))
+        assertThat(DocumentListRule.decide(requirementGroup, DocumentListRule.OTHER_CONDITION_GROUP, false, List.of()))
             .isEqualTo(expected);
     }
 
@@ -53,14 +53,27 @@ class DocumentListRuleTest {
         DocumentDecision expected) {
         List<String> myGroups = myGroup == null ? List.of() : List.of(myGroup);
 
-        assertThat(DocumentListRule.decide("ELIGIBILITY", conditionGroup, myGroups)).isEqualTo(expected);
+        assertThat(DocumentListRule.decide("ELIGIBILITY", conditionGroup, false, myGroups)).isEqualTo(expected);
+    }
+
+    @Test
+    void eligibilityProofThatNamesItsTargetIsPerTargetEvenWithoutAKnownGroup() {
+        // -680 범위 추가: 광주우산 「해당증빙서류(대상자: 국토교통부장관 … 인정하는 자)」처럼 대상자가 적혀 있으면 모두 내는 서류가 아니다
+        assertThat(DocumentListRule.decide("ELIGIBILITY", DocumentListRule.OTHER_CONDITION_GROUP, true, List.of("수급자")))
+            .isEqualTo(DocumentDecision.CONDITIONAL);
+        assertThat(DocumentListRule.decide("ELIGIBILITY", "입주 필요 인정자", true, List.of("입주 필요 인정자")))
+            .isEqualTo(DocumentDecision.REQUIRED);
+        assertThat(DocumentListRule.namesTarget("대상자: 귀환국군포로")).isTrue();
+        assertThat(DocumentListRule.namesTarget("현장 접수할 때")).isFalse();
+        assertThat(DocumentListRule.namesTarget(null)).isFalse();
     }
 
     @Test
     void onlyEligibilityIsSplitByTargetGroup() {
         // 공통 서류는 유형 단어가 있어도 모두 낸다. 추가 서류는 내 유형이어도 해당자 서류다(화면이 그 묶음을 펼친다)
-        assertThat(DocumentListRule.decide("COMMON", "장애인", List.of())).isEqualTo(DocumentDecision.REQUIRED);
-        assertThat(DocumentListRule.decide("EXTRA", "수급자", List.of("수급자"))).isEqualTo(DocumentDecision.CONDITIONAL);
+        assertThat(DocumentListRule.decide("COMMON", "장애인", true, List.of())).isEqualTo(DocumentDecision.REQUIRED);
+        assertThat(DocumentListRule.decide("EXTRA", "수급자", false, List.of("수급자")))
+            .isEqualTo(DocumentDecision.CONDITIONAL);
     }
 
     @Test
@@ -113,6 +126,12 @@ class DocumentListRuleTest {
             .isEqualTo("국가유공자 등");
         // 대상에서 유형을 못 찾으면 전처럼 이름과 조건 전체로 찾는다
         assertThat(DocumentListRule.findConditionGroup("장애인증명서", "대상자: 해당하는 사람")).isEqualTo("장애인");
+        // -680 범위 추가 단어
+        assertThat(DocumentListRule.findConditionGroup("귀환용사증 사본", "대상자: 귀환국군포로")).isEqualTo("국가유공자 등");
+        assertThat(DocumentListRule.findConditionGroup("해당증빙서류",
+            "대상자: 국토교통부장관 또는 시도지사가 영구임대 주택의 입주가 필요하다고 인정하는 자")).isEqualTo("입주 필요 인정자");
+        assertThat(DocumentListRule.findMyConditionGroups(null, "OTHER_NEED_RECOGNIZED", "영구임대주택 입주 필요 인정자"))
+            .containsExactly("입주 필요 인정자");
     }
 
     @Test
