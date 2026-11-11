@@ -111,13 +111,19 @@ notification/application/
 | `git diff`의 테스트 단언 줄(`assertThat`·`verify` 등) | 4줄이 바뀌었으나 타입·생성자 이름만 바뀌었다(`new MultipleApplicationReviewService(…)` → `new RestrictionMatchService(…)` 3줄, `Review::restrictionId` → `RestrictionMatch::restrictionId` 1줄과 그 줄의 줄바꿈). 기댓값은 그대로다 |
 
 - 생략·실행 불가 항목과 이유: 없음. 작업 후 서버를 8081로 띄운 이유는 작업 전 서버 프로세스(PID 62356)가 8080·8090을 계속 잡고 있었고, 그 프로세스를 끄는 명령이 권한 확인에서 막혔기 때문이다.
-- 최신 기준 브랜치 반영 여부: 아직 하지 않았다. 검증 뒤 `origin/develop`이 `4e486c13`으로 움직였다(558 푸시 알림). 558은 `DeadlineCandidateService`의 다른 부분(메시지 조립)을 고쳤고 바뀐 필드를 새로 쓰지 않는다. 같은 식의 `git grep`을 `origin/develop`에 돌려도 새 위반은 없다. 커밋 승인 뒤 rebase하고 다시 빌드한다.
+- 최신 기준 브랜치 반영 여부: 커밋 뒤 `origin/develop` `2743e9c1` 위로 rebase했다. 그 사이 들어온 558(푸시 알림)이 `DeadlineCandidateService`의 필드 바로 위에 상수 `ROUNDS`를 더해 필드 선언에서 충돌이 났다. 상수는 두고 필드 이름만 이 작업의 것으로 맞췄다. 558이 더한 코드는 바뀐 필드를 쓰지 않는다.
+
+| rebase 뒤 확인 | 결과 |
+| --- | --- |
+| `./gradlew build` | `BUILD SUCCESSFUL in 8m`. 테스트 1,604개 중 실패·오류·건너뜀 0, Checkstyle main·test 0건, ArchUnit 16개 통과 |
+| `git grep`: `*QueryRepository` 필드·생성자 매개변수 중 `QueryRepository`로 끝나지 않는 것 | 0건 |
+| `git grep`: `MultipleApplicationReview`·`new MultipleApplicationNoticeAssembler` | 0건 |
+| OpenAPI 비교 | rebase 전에만 했다. rebase로 들어온 변경은 이 작업의 파일과 겹치는 곳이 위 필드 선언뿐이라 다시 하지 않았다 |
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준: 없음
 - 남은 작업·위험:
-  - rebase 때 `DeadlineCandidateService`가 558과 겹칠 수 있다. 해결 뒤 빌드를 다시 돌린다.
   - 범위 밖으로 둔 화면 이름 변수: `housingapplication/application/NextTaskService`의 `RecordSummary card`, `notification/application/DeadlineCandidateService`의 `card`(신청 기록 한 건). 티켓의 `card`·`cards` 항목은 대조 규칙만 대상이라 바꾸지 않았다.
   - 작업 중 띄운 `bootTestRun` 서버 두 개(PID 62356: 8080·8090, PID 25896: 8081·8091)가 아직 떠 있다. 종료 명령이 권한 확인에서 막혔다.
-- 전달 상태: 미커밋·미push·MR 없음. 커밋·push·MR 모두 승인이 필요하다.
+- 전달 상태: 로컬 커밋 완료, 미push·MR 없음. push·MR은 별도 승인이 필요하다.
