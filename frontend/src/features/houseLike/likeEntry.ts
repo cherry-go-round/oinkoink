@@ -67,33 +67,29 @@ export interface HouseTypeOption {
 }
 
 /**
- * 하트를 누른 단지의 주택형 목록(A17 `rows[].houseType`에서 중복 제거, 처음 나온 순서).
- * 금액은 그 주택형에서 내게 해당하지 않는 행(`FALSE`)을 뺀 첫 금액 행으로 보인다.
+ * 하트를 누른 단지의 주택형 목록. 주택형은 A15 `houseTypes`(찜 F2가 받는 배정 주택형) 순서 그대로다(-560).
+ * 면적·금액은 A17에서 그 주택형 행, 없으면 주택형 없는 행(공고·모집단위 공통)으로 보인다.
+ * 내게 해당하지 않는 행(`FALSE`)은 빼고, 맞는 행이 없으면 비운다.
  */
-export function listHouseTypeOptions(rows: readonly RentConditionRow[]): HouseTypeOption[] {
-  const options: HouseTypeOption[] = [];
-  for (const row of rows) {
-    const { houseType } = row;
-    if (houseType === null || options.some((option) => option.houseType === houseType)) {
-      continue;
-    }
-    const sameTypeRows = rows.filter(
-      (candidate) =>
-        candidate.houseType === houseType && candidate.condition?.appliesToMe !== 'FALSE',
-    );
-    const area = sameTypeRows.find((candidate) => candidate.exclusiveAreaM2 !== null);
-    const priced = sameTypeRows.find(
-      (candidate) => candidate.valueStatus === 'PRESENT' && candidate.deposit !== null,
-    );
-    options.push({
+export function listHouseTypeOptions(
+  houseTypes: readonly string[],
+  rows: readonly RentConditionRow[],
+): HouseTypeOption[] {
+  const appliedRows = rows.filter((row) => row.condition?.appliesToMe !== 'FALSE');
+  return houseTypes.map((houseType) => {
+    const typeRows = appliedRows.filter((row) => row.houseType === houseType);
+    const sourceRows =
+      typeRows.length > 0 ? typeRows : appliedRows.filter((row) => row.houseType === null);
+    const area = sourceRows.find((row) => row.exclusiveAreaM2 !== null);
+    const priced = sourceRows.find((row) => row.valueStatus === 'PRESENT' && row.deposit !== null);
+    return {
       houseType,
       title: area?.exclusiveAreaM2
         ? `${houseType} · 전용 ${Math.round(area.exclusiveAreaM2 * 100) / 100}㎡`
         : houseType,
       rentText: priced ? getRentText(priced.deposit, priced.monthlyRent) : null,
-    });
-  }
-  return options;
+    };
+  });
 }
 
 function getRentText(deposit: number | null, monthlyRent: number | null): string | null {

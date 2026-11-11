@@ -1,4 +1,4 @@
-// 공고별 찜(F1~F3, -534)과 저장한 주택(F4~F6, -535). 실서버 연동 확인·오류 처리 보강은 -560·-561에서 한다.
+// 공고별 찜(F1~F3, -534)과 저장한 주택(F4~F6, -535). F1~F3는 -560에서 실서버로 확인했다. F4~F6 실서버 확인은 -561이다.
 // mock 모드에서는 api/mocks가 mocks.ts로 답한다.
 
 import { requestApi, requestApiWithoutData } from '@/api/client';

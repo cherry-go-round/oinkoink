@@ -22,6 +22,7 @@ public record RecruitUnitsResponse(
      * @param recruitGroup 모집 구분. 공고가 모집 구분을 나누지 않았으면(하나뿐이면) null
      * @param regionLabel 시·도, 시·군·구, 구를 이은 소재지. 모르면 null
      * @param houseCount 공급 호수(같은 배정 묶음은 한 번). 배정이 없으면 null
+     * @param houseTypes 공급 배정이 있는 주택형(배정 순서, 중복 없음). 찜(F2)이 받는 주택형과 같다(-560). 배정이 없으면 빈 목록
      * @param areaRange 임대조건 행의 전용면적 범위. 단지형·호별형만, 없으면 null
      * @param depositRange 값 상태 PRESENT인 행의 보증금 범위(원). 단지형·호별형만
      * @param monthlyRentRange 값 상태 PRESENT인 행의 월임대료 범위(원). 단지형·호별형만
@@ -38,6 +39,7 @@ public record RecruitUnitsResponse(
         String name,
         @Nullable String regionLabel,
         @Nullable Integer houseCount,
+        List<String> houseTypes,
         @Nullable Range<Double> areaRange,
         @Nullable Range<Long> depositRange,
         @Nullable Range<Long> monthlyRentRange,

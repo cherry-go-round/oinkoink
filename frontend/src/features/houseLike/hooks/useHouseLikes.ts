@@ -29,13 +29,25 @@ export function useHouseLikes(noticeId: string, trackId: string | null) {
     return response.likeCount;
   }
 
-  /** 하트를 누른 단지의 주택형(A17). 같은 단지를 다시 누르면 받아 둔 값을 쓴다. */
-  async function listHouseTypes(recruitUnitId: string): Promise<HouseTypeOption[]> {
-    const response = await queryClient.fetchQuery({
-      queryKey: houseLikeKeys.houseTypes(noticeId, recruitUnitId, trackId),
-      queryFn: () => listRentConditions(noticeId, recruitUnitId, trackId),
-    });
-    return listHouseTypeOptions(response.rows);
+  /**
+   * 하트를 누른 단지의 주택형. 주택형은 A15 `houseTypes`이고, A17은 면적·금액 표시용이라 같은 단지를 다시 누르면
+   * 받아 둔 값을 쓴다. A17이 실패하면 면적·금액 없이 주택형만 보인다(찜에는 주택형만 있으면 된다).
+   */
+  async function listHouseTypes(
+    recruitUnitId: string,
+    houseTypes: readonly string[],
+  ): Promise<HouseTypeOption[]> {
+    if (houseTypes.length === 0) {
+      return [];
+    }
+    const rows = await queryClient
+      .fetchQuery({
+        queryKey: houseLikeKeys.houseTypes(noticeId, recruitUnitId, trackId),
+        queryFn: () => listRentConditions(noticeId, recruitUnitId, trackId),
+      })
+      .then((response) => response.rows)
+      .catch(() => []);
+    return listHouseTypeOptions(houseTypes, rows);
   }
 
   /** F2 찜하기. 찜한 뒤 이 공고의 찜 개수를 돌려준다. */

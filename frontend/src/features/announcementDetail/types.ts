@@ -503,6 +503,8 @@ export interface RecruitUnit {
   name: string;
   regionLabel: string | null;
   houseCount: number | null;
+  /** 공급 배정이 있는 주택형(배정 순서). 찜(F2)이 받는 주택형과 같다(-560). 없으면 빈 배열 */
+  houseTypes: string[];
   /** 단지형·호별형만. 없으면 null */
   areaRange: NumberRange | null;
   depositRange: NumberRange | null;

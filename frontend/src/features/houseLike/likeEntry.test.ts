@@ -97,41 +97,69 @@ describe('찜 찾기', () => {
 });
 
 describe('listHouseTypeOptions', () => {
-  it('주택형을 중복 없이 처음 나온 순서로 모으고, 내게 해당하지 않는 행의 금액은 쓰지 않는다', () => {
-    const options = listHouseTypeOptions([
-      createRow({
-        houseType: '26A',
-        deposit: 3_640 * MAN,
-        monthlyRent: 14 * MAN,
-        condition: { key: 'RANK=1', appliesToMe: 'FALSE', missingFields: [] },
-      }),
-      createRow({
-        houseType: '36A',
-        exclusiveAreaM2: 36,
-        deposit: 4_280 * MAN,
-        monthlyRent: 16 * MAN,
-      }),
-      createRow({ houseType: '26A' }),
-      createRow({ houseType: null }),
-    ]);
+  it('주택형은 A15 순서대로 두고, 내게 해당하지 않는 행의 금액은 쓰지 않는다', () => {
+    const options = listHouseTypeOptions(
+      ['36A', '26A'],
+      [
+        createRow({
+          houseType: '26A',
+          deposit: 3_640 * MAN,
+          monthlyRent: 14 * MAN,
+          condition: { key: 'RANK=1', appliesToMe: 'FALSE', missingFields: [] },
+        }),
+        createRow({
+          houseType: '36A',
+          exclusiveAreaM2: 36,
+          deposit: 4_280 * MAN,
+          monthlyRent: 16 * MAN,
+        }),
+        createRow({ houseType: '26A' }),
+      ],
+    );
 
     expect(options).toEqual([
-      { houseType: '26A', title: '26A · 전용 26㎡', rentText: '보증금 3,120만 원 · 월 12만 원' },
       { houseType: '36A', title: '36A · 전용 36㎡', rentText: '보증금 4,280만 원 · 월 16만 원' },
+      { houseType: '26A', title: '26A · 전용 26㎡', rentText: '보증금 3,120만 원 · 월 12만 원' },
     ]);
   });
 
   it('금액 값이 없는 주택형은 금액 줄을 비운다', () => {
     expect(
-      listHouseTypeOptions([
-        createRow({
-          houseType: '44B',
-          exclusiveAreaM2: 44,
-          valueStatus: 'NOT_STATED',
-          deposit: null,
-          monthlyRent: null,
-        }),
-      ]),
+      listHouseTypeOptions(
+        ['44B'],
+        [
+          createRow({
+            houseType: '44B',
+            exclusiveAreaM2: 44,
+            valueStatus: 'NOT_STATED',
+            deposit: null,
+            monthlyRent: null,
+          }),
+        ],
+      ),
     ).toEqual([{ houseType: '44B', title: '44B · 전용 44㎡', rentText: null }]);
+  });
+
+  it('A17에 그 주택형 행이 없으면 주택형 없는 행으로 보이고, 그것도 없으면 주택형만 보인다', () => {
+    // 금액 미기재 공고(실서버 N-LH-0000061206): A17 행에 주택형이 없어도 A15 주택형으로 찜할 수 있다
+    const notStated = createRow({
+      houseType: null,
+      exclusiveAreaM2: null,
+      valueStatus: 'NOT_STATED',
+      deposit: null,
+      monthlyRent: null,
+    });
+    expect(listHouseTypeOptions(['59A', '74B'], [notStated])).toEqual([
+      { houseType: '59A', title: '59A', rentText: null },
+      { houseType: '74B', title: '74B', rentText: null },
+    ]);
+    // 배정은 29S, A17은 29: 공통 행이 없으면 금액 없이 주택형만
+    expect(listHouseTypeOptions(['29S'], [createRow({ houseType: '29' })])).toEqual([
+      { houseType: '29S', title: '29S', rentText: null },
+    ]);
+  });
+
+  it('배정 주택형이 없으면 빈 목록이다', () => {
+    expect(listHouseTypeOptions([], [createRow({ houseType: '26A' })])).toEqual([]);
   });
 });

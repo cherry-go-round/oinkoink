@@ -18,7 +18,7 @@ final class NoticeDetailExamples {
     static final String RECRUIT_UNITS = """
         {"success":true,"data":{"noticeId":"N-SH428","supplyFrame":"COMPLEX","trackId":null,"totalUnitCount":2,
         "units":[{"recruitUnitId":"RU-SH428-gangdong-11","recruitGroup":null,"unitKind":"COMPLEX",
-        "name":"강동리엔파크 11단지","regionLabel":"서울특별시 강동구","houseCount":9,"areaRange":null,
+        "name":"강동리엔파크 11단지","regionLabel":"서울특별시 강동구","houseCount":9,"houseTypes":["29S"],"areaRange":null,
         "depositRange":{"min":84960000,"max":84960000},"monthlyRentRange":{"min":340000,"max":340000},
         "rentStatus":"PRESENT","rentConditional":true,"houseListPublic":null,"supportLimitMax":null}]}}
         """;

@@ -108,6 +108,7 @@ export function HousingTab({
                       noticeId={noticeId}
                       trackId={trackId}
                       recruitUnitId={unit.recruitUnitId}
+                      houseTypes={unit.houseTypes}
                       unitName={unit.name}
                       onMessage={onMessage}
                     />

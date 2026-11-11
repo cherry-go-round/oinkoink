@@ -144,9 +144,15 @@ describe('카드 글자', () => {
     expect(getHouseRentLine(createHouse('나', { rent: null }))).toBe('금액은 공고에서 확인');
   });
 
-  it('제목은 이름 · 전용면적, 자치구는 지역 마지막 낱말', () => {
+  it('제목은 단지 · 주택형(숫자뿐이면 ㎡), 자치구는 지역 마지막 낱말', () => {
+    // Figma 09 04~04-3 「방화스카이포레 · 29㎡」. 실제 전용면적(29.09)이 아니라 주택형으로 가른다
     const house = createHouse('방화스카이포레');
-    expect(getHouseTitle(house)).toBe('방화스카이포레 · 전용 29.09㎡');
+    expect(getHouseTitle(house)).toBe('방화스카이포레 · 29㎡');
+    // 같은 단지의 주택형끼리도, 면적이 없어도 구분된다(실서버 과천 S12)
+    expect(getHouseTitle(createHouse('B04-1', { houseType: '16A', exclusiveAreaM2: null }))).toBe(
+      'B04-1 · 16A',
+    );
+    expect(getHouseTitle(createHouse('강동', { houseType: '29S' }))).toBe('강동 · 29S');
     expect(getHouseDistrict(house)).toBe('강서구');
     expect(getHouseDistrict(createHouse('가', { regionLabel: null }))).toBeNull();
   });
