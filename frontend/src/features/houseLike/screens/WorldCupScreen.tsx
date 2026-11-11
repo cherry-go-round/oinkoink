@@ -255,19 +255,15 @@ function WorldCupStart({ noticeTitle, houses, onStartPress, onBackPress }: World
             return (
               <View key={getCommuteKey(house)} style={styles.entrant}>
                 <HousePhoto house={house} style={styles.entrantPhoto} />
-                <Text style={styles.entrantName} numberOfLines={1}>
-                  {house.name}
+                {/* Figma 04 「강동리엔파크 14단지 · 36㎡」: 단지 · 주택형. 칸이 좁아 두 줄까지 보인다 */}
+                <Text style={styles.entrantName} numberOfLines={2}>
+                  {getHouseTitle(house)}
                 </Text>
-                <Text style={styles.entrantMeta} numberOfLines={1}>
-                  {[
-                    house.exclusiveAreaM2 !== null
-                      ? `전용 ${Math.round(house.exclusiveAreaM2 * 100) / 100}㎡`
-                      : house.houseType,
-                    district,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
+                {district ? (
+                  <Text style={styles.entrantMeta} numberOfLines={1}>
+                    {district}
+                  </Text>
+                ) : null}
               </View>
             );
           })}

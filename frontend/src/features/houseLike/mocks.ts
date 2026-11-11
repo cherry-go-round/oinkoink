@@ -32,7 +32,7 @@ interface MockSavedState {
   savedAt: string;
 }
 
-// 「찜할 수 없는 주택형」(F2 404). A17 행은 있지만 공급 배정이 없는 경우를 흉내 낸다.
+// 「찜할 수 없는 주택형」(F2 404). 화면이 주택형을 받은 뒤 재추출 등으로 배정이 사라진 경우를 흉내 낸다.
 const UNAVAILABLE_HOUSE_TYPES = new Set(['unit-guri-a1|59B']);
 
 // 공고 상세 mock 공고(gh-dasan-happy)에 수원광교 21A를 찜·저장해 둔다. 공고 상세 06·신청 관리 저장됨 카드와
@@ -126,9 +126,12 @@ function createMockLike(
   if (!unit) {
     return null;
   }
-  const rows = findMockRentConditions(noticeId, state.recruitUnitId, trackId).rows.filter(
-    (row) => row.houseType === state.houseType && row.condition?.appliesToMe !== 'FALSE',
+  // BE 「금액 고르기」처럼 그 주택형 행, 없으면 주택형 없는 행을 쓴다
+  const appliedRows = findMockRentConditions(noticeId, state.recruitUnitId, trackId).rows.filter(
+    (row) => row.condition?.appliesToMe !== 'FALSE',
   );
+  const typeRows = appliedRows.filter((row) => row.houseType === state.houseType);
+  const rows = typeRows.length > 0 ? typeRows : appliedRows.filter((row) => row.houseType === null);
   const pricedRows = rows.filter((row) => row.valueStatus === 'PRESENT');
   const isSingle = pricedRows.length === 1;
   return {
@@ -174,9 +177,10 @@ export function likeMockHouse(
   houseType: string,
   trackId: string | null,
 ): HouseLikeCountResponse {
-  const hasHouseType = findMockRentConditions(noticeId, recruitUnitId, trackId).rows.some(
-    (row) => row.houseType === houseType,
-  );
+  // BE처럼 공급 배정 주택형(A15 `houseTypes`)으로 확인한다(-560). A17 행의 주택형과 다를 수 있다
+  const hasHouseType = findMockRecruitUnits(noticeId, trackId)
+    .units.find((unit) => unit.recruitUnitId === recruitUnitId)
+    ?.houseTypes.includes(houseType);
   if (!hasHouseType || UNAVAILABLE_HOUSE_TYPES.has(getLikeKey(recruitUnitId, houseType))) {
     throw new ApiError(404, 'HOUSE_NOT_FOUND', '찜할 수 없는 주택이에요.');
   }

@@ -291,6 +291,7 @@ export function HousingDetailScreen({
             noticeId={noticeId}
             trackId={trackId}
             recruitUnitId={recruitUnitId}
+            houseTypes={detail?.unit?.houseTypes ?? []}
             unitName={unitName}
             onMessage={setLikeMessage}
           />

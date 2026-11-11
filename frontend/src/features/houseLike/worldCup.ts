@@ -161,11 +161,18 @@ export function getHouseRentLine(house: HouseLike): string {
     .join(' · ');
 }
 
-/** 카드 제목. 예: 「방화스카이포레 · 전용 29㎡」 */
+/**
+ * 카드 제목 「단지 · 주택형」. 예: 「방화스카이포레 · 29㎡」, 「B04-1 · 16A」.
+ * 찜 하나가 단지 × 주택형이라(-538 「11/09 결정」, Figma 09 04~04-3) 실제 전용면적이 아니라 주택형으로 가른다.
+ * 실제 전용면적은 저장 확인의 「전용면적」 줄에 따로 보인다(-560).
+ */
 export function getHouseTitle(house: HouseLike): string {
-  return house.exclusiveAreaM2 !== null
-    ? `${house.name} · 전용 ${Math.round(house.exclusiveAreaM2 * 100) / 100}㎡`
-    : house.name;
+  return `${house.name} · ${getHouseTypeLabel(house.houseType)}`;
+}
+
+/** 주택형 표기. 숫자뿐이면(「29」) 「29㎡」, 그 밖(「26A」·「29S」)은 원문 그대로 */
+export function getHouseTypeLabel(houseType: string): string {
+  return /^\d+(\.\d+)?$/.test(houseType) ? `${houseType}㎡` : houseType;
 }
 
 /** 제목 오른쪽 자치구. 「서울특별시 강서구」 → 「강서구」. 모르면 null */

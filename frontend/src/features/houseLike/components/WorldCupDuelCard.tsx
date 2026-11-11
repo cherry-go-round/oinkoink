@@ -111,6 +111,8 @@ const styles = StyleSheet.create({
     gap: spacing[24],
   },
   amount: {
+    // 금액이 범위(F1 `rentRange`)면 두 칸이 카드보다 길어져, 칸을 줄이고 글자를 줄바꿈한다.
+    flexShrink: 1,
     gap: fineSpacing[2],
   },
   amountLabel: {

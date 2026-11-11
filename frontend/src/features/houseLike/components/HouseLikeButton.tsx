@@ -17,6 +17,8 @@ interface HouseLikeButtonProps {
   /** 공고 상세에서 고른 신청 구분. 모르면 null */
   trackId: string | null;
   recruitUnitId: string;
+  /** 그 단지의 배정 주택형(A15 `houseTypes`). 찜(F2) 주소에 넣는 값이다 */
+  houseTypes: readonly string[];
   /** 읽어 줄 단지 이름 */
   unitName: string;
   /** 안내·실패 문구. 화면이 토스트로 띄운다 */
@@ -30,13 +32,14 @@ interface UnlikeTarget {
 
 /**
  * 단지 카드·주택 상세의 찜 하트(-593, Figma 09 `1776:179`·`1776:340`). 누르는 영역은 44pt다.
- * 그 단지의 주택형(A17)이 1개면 바로 찜·풀기, 2개 이상이면 주택형 고르기 시트(02-1)를 연다.
+ * 그 단지의 주택형(A15 `houseTypes`)이 1개면 바로 찜·풀기, 2개 이상이면 주택형 고르기 시트(02-1)를 연다.
  * 찜하면 찜 직후 팝업(03·03-1)을 띄우고(기본 버튼은 이상형 월드컵·저장 확인으로 간다), 저장한 주택의 찜을 풀 때는 저장도 풀린다고 먼저 묻는다.
  */
 export function HouseLikeButton({
   noticeId,
   trackId,
   recruitUnitId,
+  houseTypes,
   unitName,
   onMessage,
 }: HouseLikeButtonProps) {
@@ -58,7 +61,7 @@ export function HouseLikeButton({
     let options: HouseTypeOption[];
     setIsLoadingTypes(true);
     try {
-      options = await listHouseTypes(recruitUnitId);
+      options = await listHouseTypes(recruitUnitId, houseTypes);
     } catch {
       onMessage('주택형을 불러오지 못했어요. 다시 시도해 주세요.');
       return;
