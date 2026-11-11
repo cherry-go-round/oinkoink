@@ -992,3 +992,130 @@ def test_collected_bundle_fills_cap_with_text_before_tables(make_clause, make_do
     )
 
     assert bundle.clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0003"]
+
+
+_DOC_ROWS = "| 주민등록표등본 | 가족관계증명서 | 신분증 | 인감증명서 |\n" + _FILLER
+
+
+def _doc_ids(bundles) -> dict[str, list[str]]:
+    return {b.bundle_id: b.clause_ids for b in bundles if b.bundle_id.startswith("DOC-")}
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ["3 . 신 청방법 및 접 수서 류 안 내", "■ 공 통 제 출 서 류"],  # 652 SH 311965 꼴
+        ["6. 제 출 서 류"],
+    ],
+)
+def test_spaced_documents_title_makes_doc_bundle(make_clause, make_document, path) -> None:
+    """652: 글자 사이 빈칸 때문에 서류 절 제목이 맞지 않았다."""
+    clauses = [make_clause("C-aaaaaaaa-0001", _DOC_ROWS, path)]
+
+    assert "DOC-B01" in _doc_ids(build_bundles(make_document(clauses)))
+
+
+def test_documents_chapter_with_mymy_guide_is_not_doc_bundle(make_clause, make_document) -> None:
+    """제주 「4 서류제출 대상자 접수서류 안내」 장 머리의 MyMy 안내는 서류 표가 아니다.
+
+    서류 이름이 여럿 나와도 안내 절 제목이 서류 목록이 아니면 서류 묶음이 아니다.
+    """
+    path = ["4 서류제출 대상자 접수서류 안내"]
+    text = "MyMy서비스: 주민등록표등본, 가족관계증명서, 본인 행정정보 제공요구서 확인서 " + _FILLER
+    clauses = [make_clause("C-aaaaaaaa-0001", text, path)]
+
+    assert _doc_ids(build_bundles(make_document(clauses))) == {}
+
+
+def test_doc_head_line_inside_guide_makes_doc_bundle(make_clause, make_document) -> None:
+    """652 LH 61188: 「예비입주자 제출서류」가 안내 절 안 본문 줄이다. 그 줄부터 서류 묶음."""
+    from oinkoink_ai.parse.document import ClauseExtra
+
+    path = ["▌예비입주자 발표 확인방법 및 유의사항"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", path[0], path),
+        make_clause(
+            "C-aaaaaaaa-0002", "• 예비입주자 명단은 개별 통보하지 않습니다. " + _FILLER, path
+        ),
+        make_clause("C-aaaaaaaa-0003", "예비입주자 제출서류 (공고일 이후 발급분에 한함)", path),
+        make_clause("C-aaaaaaaa-0004", "• 서류제출기한 내 해당서류를 반드시 제출", path),
+        make_clause("C-aaaaaaaa-0005", _DOC_ROWS, path),
+    ]
+    extras = {"C-aaaaaaaa-0005": ClauseExtra(category="table")}
+
+    found = _doc_ids(build_bundles(make_document(clauses, extras=extras)))
+
+    assert found == {"DOC-B01-H": ["C-aaaaaaaa-0003", "C-aaaaaaaa-0004", "C-aaaaaaaa-0005"]}
+
+
+def test_doc_head_needs_table_right_after(make_clause, make_document) -> None:
+    """유의사항 문장(「제출서류 미비 시 …」) 뒤에 표가 없으면 서류 묶음을 만들지 않는다."""
+    path = ["8. 유의사항"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "제출서류 미비 시 부적격 처리됩니다.", path),
+        make_clause("C-aaaaaaaa-0002", "신분증·등본·인감증명서 확인서를 지참 " + _FILLER, path),
+    ]
+
+    assert _doc_ids(build_bundles(make_document(clauses))) == {}
+
+
+def test_contract_guide_with_documents_makes_doc_bundle(make_clause, make_document) -> None:
+    """652 LH 020932 「ㅇ 현장 계약 (별도안내)」: 제목에 서류가 없는 계약 지참 서류 표."""
+    path = ["9. 당첨 발표 및 계약안내", "ㅇ 현장 계약 (별도안내)"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", path[1], path),
+        make_clause(
+            "C-aaaaaaaa-0002", "• 당첨자는 아래의 서류를 준비하여 계약을 체결합니다.", path
+        ),
+        make_clause("C-aaaaaaaa-0003", _DOC_ROWS, path),
+    ]
+
+    assert "DOC-B01" in _doc_ids(build_bundles(make_document(clauses)))
+
+
+def test_proof_section_under_documents_chapter_is_doc_bundle(make_clause, make_document) -> None:
+    """652 영구임대 「6. 신청서류 > ■ 신청자격 증명서」: 순위별 증명서 표가 조건 묶음이 됐다."""
+    path = ["6. 신청서류 (모든 제출서류는 공고일 이후 발행분에 한함)", "■ 신청자격 증명서"]
+    rows = (
+        "| 1순위 가목 생계급여 수급자에 해당하는 자 | 국민기초생활수급자 증명서 |\n"
+        "| 1순위 라목 한부모가족 지원대상자에 해당하는 자 | 한부모가족 증명서 |\n" + _FILLER
+    )
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", path[1], path),
+        make_clause("C-aaaaaaaa-0002", rows, path),
+    ]
+    bundles = build_bundles(make_document(clauses))
+
+    assert bundles[0].clause_kind == ClauseKind.CONDITION
+    assert "DOC-B01" in _doc_ids(bundles)
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        "* 세대구성원의 범위를 확인하신 후 제출 서류 시 세대구성원 전원에 대해 작성",  # LH 931
+        "2025년 2차 미리내집\n심사서류제출 신청서",  # SH 299476 서식 제목
+        "■ 심사서류 제출방법",  # SH 310650
+        "※ 서류심사 제출 서류 중 금융정보 등 제공 동의서 작성 시 유의사항",  # SH 304864
+    ],
+)
+def test_doc_head_skips_notes_forms_and_methods(make_clause, make_document, head) -> None:
+    """652 dry-run에서 서류 목록이 아닌 줄이 머리 줄로 잡혔다."""
+    from oinkoink_ai.parse.document import ClauseExtra
+
+    path = ["7 기타 유의사항"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", head, path),
+        make_clause("C-aaaaaaaa-0002", _DOC_ROWS, path),
+    ]
+    extras = {"C-aaaaaaaa-0002": ClauseExtra(category="table")}
+
+    assert _doc_ids(build_bundles(make_document(clauses, extras=extras))) == {}
+
+
+def test_contract_house_form_is_not_doc_bundle(make_clause, make_document) -> None:
+    """GH 788 「9. 임대센터 위치안내 > 2. 계약주택」은 현장계약 확인서 양식 칸이다."""
+    path = ["9. 임대센터 위치안내", "2. 계약주택"]
+    clauses = [make_clause("C-aaaaaaaa-0001", _DOC_ROWS, path)]
+
+    assert _doc_ids(build_bundles(make_document(clauses))) == {}

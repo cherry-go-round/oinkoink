@@ -456,7 +456,16 @@ def test_condition_prompt_writes_percent_table_when_amounts_missing() -> None:
 
     assert 'origin="EXTERNAL", unit="percent"' in system
     assert "금액을 짐작해 넣거나 NO_COLUMN·미등록으로 두지 않습니다" in system
-    assert PROMPT_VERSION == "648-v1"
+
+
+def test_doc_prompt_uses_rank_codes_from_input() -> None:
+    """652-v1: 서류 호출은 입력 끝 순위 항목의 코드로 순위 자격 증빙을 잇는다(영구임대)."""
+    from oinkoink_ai.extract.prompts import build_doc_system_prompt
+
+    system = build_doc_system_prompt()
+
+    assert '"이 공고의 순위 항목" 목록의 순위 자격을 증빙하면 그 코드를 씁니다' in system
+    assert PROMPT_VERSION == "652-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:

@@ -23,6 +23,7 @@ from oinkoink_ai.parse.document import DocumentParseError, ParseResult, parse_do
 from oinkoink_ai.schema.codes import (
     Agency,
     DocumentKind,
+    EffectKind,
     FileFormat,
     LegalType,
     LocatorKind,
@@ -42,6 +43,7 @@ from oinkoink_ai.worker.pipeline import (
     ReadOnlyStore,
     RunStatus,
     SourceFile,
+    _list_rank_lines,
     run_notice,
 )
 from oinkoink_ai.worker.reextract import (
@@ -364,6 +366,31 @@ def test_doc_bundles_run_after_rules_and_see_points_items() -> None:
     assert with_points == list(range(with_points[0], len(contents)))  # 서류 호출이 끝에 모인다
     codes = {r.points_item for r in run.result.rule if r.points_item}
     assert codes and all(code in contents[with_points[0]] for code in codes)
+
+
+def test_doc_bundles_see_rank_items_of_rules() -> None:
+    """652: 서류 호출에 순위 규칙의 topic을 넣는다(순위 증빙 서류가 순위 규칙에 이어지게).
+
+    제주 기록에는 순위 규칙이 없어 규칙 모양만 만들어 본다. 같은 코드는 앞의 이름을 쓴다.
+    """
+
+    def rule(kind: EffectKind, topic: str | None, label: str) -> SimpleNamespace:
+        return SimpleNamespace(
+            effect=SimpleNamespace(kind=kind), topic_code=topic, source_label=label
+        )
+
+    validations = [
+        SimpleNamespace(
+            rules=[
+                rule(EffectKind.ASSIGN_RANK, "WELFARE_BASIC", "일반공급 1순위 가목"),
+                rule(EffectKind.ADD_POINTS, "POINTS_SUBSCRIPTION", "청약 납입"),
+                rule(EffectKind.ASSIGN_RANK, None, "일반공급 2순위"),
+            ]
+        ),
+        SimpleNamespace(rules=[rule(EffectKind.ASSIGN_RANK, "WELFARE_BASIC", "다른 이름")]),
+    ]
+
+    assert _list_rank_lines(validations) == ["WELFARE_BASIC: 일반공급 1순위 가목"]
 
 
 def test_notice_parse_failure_saves_failed_revision() -> None:
