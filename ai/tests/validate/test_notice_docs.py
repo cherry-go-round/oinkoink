@@ -10,6 +10,7 @@ from oinkoink_ai.schema.codes import (
     ApplicantType,
     ApplyUnit,
     ClauseKind,
+    DocStage,
     DocumentKind,
     FileFormat,
     LocatorKind,
@@ -717,3 +718,65 @@ def test_doc_submit_of_applicant_uses_apply_schedule() -> None:
         _finish_with(target, schedules=schedules).notice_actions[0].deadline_schedule_item_id
         is None
     )
+
+
+def _path_clause(clause_id: str, path: list[str]) -> Clause:
+    return _clause(clause_id, "서류 표").model_copy(update={"section_path": path})
+
+
+def _finish_docs(docs, schedules=(), clauses=()) -> NoticeData:
+    report = NoticeData(schedule_items=list(schedules))
+    finish_notice_docs(
+        [DocExtraction("DOC-B01", doc_requirements=list(docs))],
+        report,
+        rules=(),
+        documents=(),
+        clauses=clauses,
+        prep=_prep(YOUTH, ELDERLY),
+    )
+    return report
+
+
+def _apply_doc(doc_id: str, name: str, evidence: list[str]) -> DocRequirement:
+    return _doc(
+        doc_id,
+        name=name,
+        doc_stage="APPLY",
+        natural_key=f"{name}|SELF|APPLY",
+        evidence_clause_ids=evidence,
+    )
+
+
+def test_apply_docs_move_to_review_when_doc_targets_are_announced() -> None:
+    """652 LH 국민임대: 서류 표가 「모든 신청자」라 APPLY로 나왔다.
+
+    인터넷 신청자는 서류제출 대상자로 뽑힌 뒤 낸다. 현장 방문 절 서류는 신청할 때 지참한다.
+    """
+    basic = _path_clause("C-aaaaaaaa-0011", ["9. 제출서류", "■ 기본서류"])
+    onsite = _path_clause(
+        "C-aaaaaaaa-0012", ["9. 제출서류", "■ 현장방문 신청시 본인 또는 대리인 구비(제출)서류"]
+    )
+    docs = [
+        _apply_doc("DR-a-01", "주민등록등본", [basic.clause_id]),
+        _apply_doc("DR-a-02", "신분증", [onsite.clause_id]),
+    ]
+    schedule = _schedule("SI-a-01", "DOC_TARGET_ANNOUNCE")
+
+    report = _finish_docs(docs, [schedule], [basic, onsite])
+
+    stages = {d.name: (d.doc_stage, d.natural_key) for d in report.doc_requirements}
+    assert stages == {
+        "주민등록등본": (DocStage.REVIEW, "주민등록등본|SELF|REVIEW|COMMON"),
+        "신분증": (DocStage.APPLY, "신분증|SELF|APPLY|COMMON"),
+    }
+    assert any("REVIEW로" in mark for mark in report.marks)
+
+
+def test_apply_docs_stay_without_doc_target_announce() -> None:
+    """영구임대처럼 신청할 때 서류를 내는 공고(서류제출 대상자 발표 없음)는 그대로다."""
+    basic = _path_clause("C-aaaaaaaa-0011", ["6. 신청서류"])
+    docs = [_apply_doc("DR-a-01", "주민등록등본", [basic.clause_id])]
+
+    report = _finish_docs(docs, [_schedule("SI-a-01", "WINNER_ANNOUNCE")], [basic])
+
+    assert report.doc_requirements[0].doc_stage == DocStage.APPLY

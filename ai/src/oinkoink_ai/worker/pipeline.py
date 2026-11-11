@@ -81,6 +81,7 @@ from oinkoink_ai.schema.codes import (
     CollectStatus,
     DocTableStatus,
     DocumentKind,
+    EffectKind,
     FileFormat,
     GroupingBasis,
     HouseFixing,
@@ -445,6 +446,7 @@ def _run(
                 validate=validate_docs,
                 track_lines=track_lines,
                 points_lines=_list_points_lines(validations),
+                rank_lines=_list_rank_lines(validations),
                 max_attempts=deps.max_attempts,
             )
             spent += docs.est_credits
@@ -666,6 +668,19 @@ def _list_points_lines(validations: Sequence[BundleValidation]) -> list[str]:
         for rule in validation.rules:
             if rule.points_item:
                 labels.setdefault(rule.points_item, rule.points_item_label or rule.points_item)
+    return [f"{code}: {label}" for code, label in labels.items()]
+
+
+def _list_rank_lines(validations: Sequence[BundleValidation]) -> list[str]:
+    """순위 규칙의 topic → 서류 호출 입력 줄("코드: 원문 이름", 652). 같은 코드는 앞의 이름을 쓴다.
+
+    규칙 호출이 `OTHER_*` topic을 공고마다 지어 쓰므로, 서류 호출이 같은 코드를 쓰게 넘긴다.
+    """
+    labels: dict[str, str] = {}
+    for validation in validations:
+        for rule in validation.rules:
+            if rule.effect.kind == EffectKind.ASSIGN_RANK and rule.topic_code:
+                labels.setdefault(rule.topic_code, rule.source_label)
     return [f"{code}: {label}" for code, label in labels.items()]
 
 

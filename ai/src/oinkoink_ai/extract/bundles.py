@@ -175,6 +175,21 @@ _DOC_GUIDE_TITLE = re.compile(
 )
 _DOC_NAME = re.compile(r"신분증|인감|위임장|등본|증명서|확인서")
 _MIN_DOC_NAMES = 3
+# 계약 안내 절의 지참 서류 표(652 LH 020932 「ㅇ 현장 계약 (별도안내)」: 제목에 서류가 없다).
+# 마지막 제목만 본다. 「계약주택」은 현장계약 확인서 양식 칸이다(GH 788 「2. 계약주택」)
+_CONTRACT_TITLE = re.compile(r"계약(?!주택)")
+# 서류 목록 절 아래 조건 묶음 「■ 신청자격 증명서」(652 영구임대: 순위별 증명서 표가 조건으로 갔다)
+_DOC_PROOF_TITLE = re.compile(r"증명서|확인서|입증|증빙")
+# 다른 묶음 안의 서류 목록 머리 줄(652 LH 61188 「예비입주자 제출서류」, 61206 「■ 일반공급 당첨자
+# (예비입주자) 제출서류」, SH 311962 「■ 제출서류」). 제목으로 읽히지 않고 본문 줄이 됐다
+_DOC_HEAD_MAX_CHARS = 80
+_DOC_HEAD_AT = 30  # 빈칸 지운 머리 줄에서 서류 목록 제목이 시작하는 자리 상한
+_DOC_HEAD_TABLE_WITHIN = 3  # 머리 줄 뒤 이 조항 수 안에 표가 있어야 한다
+_DOC_HEAD_SUFFIX = "-H"
+# 머리 줄이 아닌 것: 주석 줄(「* 세대구성원의 범위를 확인하신 후 제출 서류 시 …」 LH 931), 서식 제목
+# (「심사서류제출 신청서」 SH 299476), 제출 방법·작성 안내(「■ 심사서류 제출방법」 SH 310650)
+_DOC_HEAD_NOTE = re.compile(r"^[※*]")
+_DOC_HEAD_NOT_LIST = re.compile(r"^(?:제출)?(?:방법|기간|장소|주소|시|작성|확인|신청서|중)")
 DOC_BUNDLE_PREFIX = "DOC-"
 # 서류 절의 상위 제목 아래 공통 안내. "공고일 이후 발급한 서류만 인정"이 표 밖에 있다(제주 -0048)
 _DOC_COMMON = re.compile(r"발급|미제출")
@@ -571,19 +586,60 @@ def _build_doc_bundles(
     """서류 목록 절마다 서류 추출 묶음을 만든다.
 
     참조는 상위 제목의 공통 안내만 붙인다(명시 참조인 별표 1은 4만 자가 넘는다).
+    서류 목록이 아닌 묶음 안에 서류 목록 머리 줄이 있으면 그 줄부터 묶음 끝까지를 서류 묶음으로
+    하나 더 만든다(652). 원래 묶음은 그대로 둔다.
     """
-    return [
-        replace(
-            bundle,
-            bundle_id=f"{DOC_BUNDLE_PREFIX}{bundle.bundle_id}",
-            kind_basis=DOC_BUNDLE_PREFIX,
-            attachments=_list_doc_common(bundle, index, notice_kind),
-            unresolved_refs=[],
-            skip_reason=None,
+    result = []
+    for bundle in bundles:
+        if _is_doc_list(bundle, index):
+            picked = bundle
+            bundle_id = f"{DOC_BUNDLE_PREFIX}{bundle.bundle_id}"
+        elif (tail := _list_doc_head_tail(bundle, index)) is not None:
+            picked = replace(bundle, clause_ids=tail)
+            bundle_id = f"{DOC_BUNDLE_PREFIX}{bundle.bundle_id}{_DOC_HEAD_SUFFIX}"
+        else:
+            continue
+        result.append(
+            replace(
+                picked,
+                bundle_id=bundle_id,
+                kind_basis=DOC_BUNDLE_PREFIX,
+                attachments=_list_doc_common(bundle, index, notice_kind),
+                unresolved_refs=[],
+                skip_reason=None,
+            )
         )
-        for bundle in bundles
-        if _is_doc_list(bundle, index)
-    ]
+    return result
+
+
+def _list_doc_head_tail(bundle: Bundle, index: _Index) -> list[str] | None:
+    """서류 목록 머리 줄부터 묶음 끝까지의 조항. 없으면 None.
+
+    머리 줄은 짧고 앞부분에 서류 목록 제목이 있으며, 바로 뒤 몇 조항 안에 표가 있다. 뒤 조항에
+    서류 이름이 여럿 나올 때만 본다. 서식 절은 보지 않는다. 유의사항 문장(「제출서류 미비 시 …」)이
+    머리 줄로 잡히지 않게 한다.
+    """
+    if not bundle.section_path or _is_form_title(bundle.section_path[-1]):
+        return None
+    for n, clause_id in enumerate(bundle.clause_ids):
+        text = index.clauses[clause_id].text.strip()
+        compact = _BLANK.sub("", text)
+        found = _DOC_LIST_TITLE.search(compact)
+        if len(text) > _DOC_HEAD_MAX_CHARS or found is None or found.start() > _DOC_HEAD_AT:
+            continue
+        rest = compact[found.end() :]
+        if _DOC_HEAD_NOTE.match(compact) or _DOC_HEAD_NOT_LIST.match(rest):
+            continue
+        tail = bundle.clause_ids[n:]
+        near = tail[1 : 1 + _DOC_HEAD_TABLE_WITHIN]
+        if not any(index.extras[cid].category == "table" for cid in near):
+            continue
+        names = "\n".join(
+            index.clauses[i].text for cid in tail for i in index.list_descendant_ids(cid)
+        )
+        if len(_DOC_NAME.findall(names)) >= _MIN_DOC_NAMES:
+            return tail
+    return None
 
 
 def _list_doc_common(bundle: Bundle, index: _Index, notice_kind: DocumentKind) -> list[Attachment]:
@@ -601,14 +657,26 @@ def _list_doc_common(bundle: Bundle, index: _Index, notice_kind: DocumentKind) -
 
 
 def _is_doc_list(bundle: Bundle, index: _Index) -> bool:
-    """건너뛴 서류 묶음은 제목 경로로, 조건 묶음은 마지막 제목으로 본다(전북 "추가 입증서류")."""
+    """건너뛴 서류 묶음은 제목 경로로, 조건 묶음은 마지막 제목으로 본다(전북 "추가 입증서류").
+
+    제목은 빈칸을 지우고 본다(652 SH 311965 「접 수서 류 안 내」). 조건 묶음은 서류 목록 절 아래
+    증명서 절도 서류다(652 영구임대 「6. 신청서류 > ■ 신청자격 증명서」). 안내 묶음은 계약 절도
+    서류 이름이 여럿이면 서류다(652 LH 020932 「현장 계약」).
+    """
+    path = [_BLANK.sub("", title) for title in bundle.section_path]
     if bundle.clause_kind == ClauseKind.DATA and (bundle.skip_reason or "").startswith("서류"):
-        return bool(_DOC_LIST_TITLE.search(" ".join(bundle.section_path)))
-    if bundle.clause_kind == ClauseKind.CONDITION and bundle.section_path:
-        return bool(_DOC_LIST_TITLE.search(bundle.section_path[-1]))
-    if bundle.clause_kind == ClauseKind.GUIDE and bundle.section_path:
-        last = bundle.section_path[-1]
-        if _is_form_title(last) or not _DOC_GUIDE_TITLE.search(last):
+        return bool(_DOC_LIST_TITLE.search(" ".join(path)))
+    if bundle.clause_kind == ClauseKind.CONDITION and path:
+        if _DOC_LIST_TITLE.search(path[-1]):
+            return True
+        return bool(_DOC_PROOF_TITLE.search(path[-1])) and any(
+            _DOC_LIST_TITLE.search(title) for title in path[:-1]
+        )
+    if bundle.clause_kind == ClauseKind.GUIDE and path:
+        last = path[-1]
+        if _is_form_title(last):
+            return False
+        if not _DOC_GUIDE_TITLE.search(last) and not _CONTRACT_TITLE.search(last):
             return False
         text = "\n".join(index.clauses[i].text for i in _list_own_ids(bundle, index))
         return len(_DOC_NAME.findall(text)) >= _MIN_DOC_NAMES
@@ -1312,9 +1380,8 @@ def _mark_skips(bundles: list[Bundle], titles: dict[str, list[str]]) -> None:
     """추출하지 않는 묶음에 이유를 단다. 데이터 묶음은 일정·임대조건·공급 절만 뽑는다(230)."""
     for bundle in bundles:
         if bundle.clause_kind == ClauseKind.DATA:
-            title = " ".join(bundle.section_path)
             compact = "|".join(_BLANK.sub("", t) for t in bundle.section_path)
-            if _DOC_TITLE.search(title):
+            if _DOC_TITLE.search(compact):  # 652 SH 311965 「접 수서 류 안 내」
                 bundle.skip_reason = "서류 묶음(S15P31A303-286)"
             elif not _DATA_TARGET_TITLE.search(compact):
                 bundle.skip_reason = "데이터 묶음(일정·임대조건·공급 절이 아님)"

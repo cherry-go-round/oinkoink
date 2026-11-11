@@ -5,6 +5,8 @@
 - `supports_rule_ids`: LLM은 다른 호출의 규칙 id를 모르므로 topic_code를 내고, 같은 경로(또는 공통)
   규칙 중 같은 topic_code의 id로 푼다. 점수 단계와 `POINTS_`는 빼고 비교한다(가점 규칙, 398).
   못 찾으면 비우고 기록한다. 이 연결은 서류의 조건을 바꾸지 않는다.
+- 단계: 서류제출 대상자 발표 일정이 있으면 APPLY 서류를 REVIEW로 옮긴다. 현장·방문·대리 절의
+  지참 서류는 둔다(652).
 - 조건의 `points_selected` 코드가 이 공고 규칙의 배점 항목에 없으면 UNSUPPORTED로 내리고 기록한다.
   두면 엔진이 항목 없음을 해당 없음으로 읽어 서류를 불필요로 답한다(398).
 - ⑥ `form_ref`: 양식 문서 이름이나 공고문 양식의 제목 줄이 서류명으로 끝나고(또는 서식 조항
@@ -78,6 +80,10 @@ _TITLE_END = re.compile(r"\n|\|")
 _TITLE_NOTE = re.compile(r"\s*\([^)]*\)\s*$")  # "동의서 (임대주택 입주신청자용/자격검증용)"
 # 이름을 비교할 때 지우는 글자(가운뎃점이 "·"·"･"·"ㆍ"·"‧"로 갈린다)
 _NAME_NOISE = re.compile(r"[\s·･ㆍ‧・]")
+_BLANK = re.compile(r"\s+")
+# 현장 신청자가 신청할 때 지참하는 서류 절(652)
+# 「■ 현장방문 신청시 본인 또는 대리인 구비(제출)서류」
+_ONSITE_PATH = re.compile(r"현장|방문|대리")
 
 
 def finish_notice_docs(
@@ -95,6 +101,7 @@ def finish_notice_docs(
     forms = {k: v for e in extractions for k, v in e.form_labels.items()}
     finisher = _Finisher(prep, labels, {}, {}, report)
     points_items = {rule.points_item for rule in rules if rule.points_item}
+    clause_paths = {clause.clause_id: clause.section_path for clause in clauses}
     finished = []
     for extraction in extractions:
         for doc in extraction.doc_requirements:
@@ -102,6 +109,7 @@ def finish_notice_docs(
             track = finisher.resolve_common_track(doc_id)
             track_id = track.apply_track_id if track else None
             doc = _check_points_codes(doc, points_items, report)
+            doc = _move_to_review(doc, track_id, clause_paths, report)
             finished.append(
                 doc.model_copy(
                     update={
@@ -141,6 +149,32 @@ def finish_notice_docs(
         action.model_copy(update={"source_order": n})
         for n, action in enumerate(_merge_same_keys(actions, "notice_action_id", report), 1)
     ]
+
+
+def _move_to_review(
+    doc: DocRequirement,
+    track_id: str | None,
+    clause_paths: dict[str, list[str]],
+    report: NoticeData,
+) -> DocRequirement:
+    """서류제출 대상자 발표가 있는 공고의 APPLY 서류를 REVIEW로 옮긴다(652).
+
+    인터넷 신청자는 서류제출 대상자로 뽑힌 뒤 서류를 낸다. 공고문 서류 표는 「모든 신청자」라고만
+    적고 그 흐름은 모집일정·신청방법 장에만 있어 서류 호출이 APPLY로 낸다(LH 국민임대 020962 등).
+    근거 조항이 현장 방문·대리 신청 절에 있는 서류(신분증·도장·위임장)는 신청할 때 지참하므로 둔다.
+    """
+    if doc.doc_stage != DocStage.APPLY:
+        return doc
+    if not _list_action_schedules(ScheduleEvent.DOC_TARGET_ANNOUNCE, track_id, report):
+        return doc
+    paths = [" ".join(clause_paths.get(cid, [])) for cid in doc.evidence_clause_ids]
+    if any(_ONSITE_PATH.search(_BLANK.sub("", path)) for path in paths):
+        return doc
+    report.marks.append(f"P6b {doc.doc_requirement_id}: 서류제출 대상자 발표가 있어 REVIEW로")
+    key = doc.natural_key.split("|")
+    if len(key) >= 3 and key[2] == DocStage.APPLY:
+        key[2] = DocStage.REVIEW
+    return doc.model_copy(update={"doc_stage": DocStage.REVIEW, "natural_key": "|".join(key)})
 
 
 def _link_selection_method(item: DuplicateRestriction, report: NoticeData) -> DuplicateRestriction:
