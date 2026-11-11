@@ -1,0 +1,52 @@
+import { Image, type ImageStyle } from 'expo-image';
+import type { StyleProp } from 'react-native';
+
+import { colors } from '@/theme/colors';
+
+/**
+ * Lucide 선 아이콘(ISC, `assets/icons/lucide/LICENSE`). Figma 「Icons · Lucide」(`1966:60`)와 같은 원본 SVG다.
+ * 선 두께는 파일마다 고정이다: 기본 2, 작은 링크 화살표 `chevron-*-bold`는 2.5(Foundations 07 홈 기준 규칙).
+ */
+const ICON_SOURCES = {
+  x: require('@/assets/icons/lucide/x.svg'),
+  'chevron-left': require('@/assets/icons/lucide/chevron-left.svg'),
+  'chevron-left-bold': require('@/assets/icons/lucide/chevron-left-bold.svg'),
+  'chevron-right': require('@/assets/icons/lucide/chevron-right.svg'),
+  'chevron-right-bold': require('@/assets/icons/lucide/chevron-right-bold.svg'),
+  'chevron-down': require('@/assets/icons/lucide/chevron-down.svg'),
+  'chevron-up': require('@/assets/icons/lucide/chevron-up.svg'),
+  check: require('@/assets/icons/lucide/check.svg'),
+  minus: require('@/assets/icons/lucide/minus.svg'),
+  plus: require('@/assets/icons/lucide/plus.svg'),
+} as const;
+
+export type IconName = keyof typeof ICON_SOURCES;
+
+/** 쓰는 크기는 넷만 둔다: 시트 닫기·뒤로 24, 이동 화살표 20, 줄 끝·펼치기·체크 16, 글자 옆 링크 14 */
+export type IconSize = 24 | 20 | 16 | 14;
+
+interface IconProps {
+  name: IconName;
+  size: IconSize;
+  /** 기본은 본문 글자색 */
+  color?: string;
+  style?: StyleProp<ImageStyle>;
+}
+
+/**
+ * 글자(×·›·‹·✓)로 아이콘을 대신하지 않고 이 컴포넌트를 쓴다.
+ * 아이콘은 장식으로 보고 화면 낭독기에서 숨긴다. 누르는 버튼이면 버튼 쪽에 `accessibilityLabel`을 단다.
+ */
+export function Icon({ name, size, color = colors.textPrimary, style }: IconProps) {
+  return (
+    <Image
+      source={ICON_SOURCES[name]}
+      tintColor={color}
+      contentFit="contain"
+      style={[{ width: size, height: size }, style]}
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
+}

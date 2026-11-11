@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChoiceRow } from '@/components/ChoiceRow';
 import { SheetModal } from '@/components/SheetModal';
+import { LinkLabel } from '@/components/LinkLabel';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -115,9 +116,11 @@ export function DocumentStateSheet({ document, onSelect, onClose }: DocumentStat
               onPress={() => (isPerTarget ? close() : setIsPerTarget(true))}
               style={styles.link}
             >
-              <Text style={styles.linkLabel}>
-                {isPerTarget ? '다 골랐어요' : '사람별로 고르기 ›'}
-              </Text>
+              <LinkLabel
+                label={isPerTarget ? '다 골랐어요' : '사람별로 고르기'}
+                style={styles.linkLabel}
+                hasArrow={!isPerTarget}
+              />
             </Pressable>
           )}
         </>

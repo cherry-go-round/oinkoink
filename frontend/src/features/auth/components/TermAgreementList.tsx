@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -85,7 +86,7 @@ export function TermAgreementList({
 function Checkbox({ isChecked }: { isChecked: boolean }) {
   return (
     <View style={[styles.checkbox, isChecked && styles.checkedCheckbox]}>
-      {isChecked ? <Text style={styles.checkMark}>✓</Text> : null}
+      {isChecked ? <Icon name="check" size={16} color={colors.textInverse} /> : null}
     </View>
   );
 }
@@ -124,10 +125,6 @@ const styles = StyleSheet.create({
   checkedCheckbox: {
     borderColor: colors.textAccent,
     backgroundColor: colors.textAccent,
-  },
-  checkMark: {
-    ...textStyles.body14Bold,
-    color: colors.textInverse,
   },
   allLabel: {
     ...textStyles.body16Regular,

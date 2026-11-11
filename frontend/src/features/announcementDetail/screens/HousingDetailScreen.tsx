@@ -7,6 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
+import { Icon } from '@/components/Icon';
+import { LinkLabel } from '@/components/LinkLabel';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
@@ -185,7 +187,7 @@ export function HousingDetailScreen({
             <Text style={styles.name}>{unit?.name ?? '주택 정보'}</Text>
             {unit?.regionLabel ? <Text style={styles.address}>{unit.regionLabel}</Text> : null}
             <Pressable accessibilityRole="link" onPress={handleBackPress}>
-              <Text style={styles.noticeLink}>{`${summary.title} ›`}</Text>
+              <LinkLabel label={summary.title} style={styles.noticeLink} />
             </Pressable>
           </View>
 
@@ -228,7 +230,11 @@ export function HousingDetailScreen({
                     ? '내 조건에 해당하지 않는 조건 접기'
                     : `내 조건에 해당하지 않는 조건 ${otherRows.length}개 보기`}
                 </Text>
-                <Text style={styles.chevron}>{isOtherRowsOpen ? '⌃' : '⌄'}</Text>
+                <Icon
+                  name={isOtherRowsOpen ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={colors.textSecondary}
+                />
               </Pressable>
             ) : null}
             {isOtherRowsOpen
@@ -388,10 +394,6 @@ const styles = StyleSheet.create({
   },
   otherRowsLabel: {
     ...textStyles.caption12Medium,
-    color: colors.textSecondary,
-  },
-  chevron: {
-    ...textStyles.body16Regular,
     color: colors.textSecondary,
   },
 });

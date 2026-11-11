@@ -6,6 +6,7 @@ import { ApiError } from '@/api/apiError';
 import { Button } from '@/components/Button';
 import { SearchField } from '@/components/SearchField';
 import { SheetModal } from '@/components/SheetModal';
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -107,7 +108,7 @@ export function PlaceAddSheet({
               onPress={close}
               style={styles.closeButton}
             >
-              <Text style={styles.closeLabel}>×</Text>
+              <Icon name="x" size={24} color={colors.textSecondary} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -273,10 +274,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: sizes.closeButton,
     height: sizes.closeButton,
-  },
-  closeLabel: {
-    ...textStyles.symbol22Regular,
-    color: colors.textSecondary,
   },
   body: {
     gap: spacing[8],

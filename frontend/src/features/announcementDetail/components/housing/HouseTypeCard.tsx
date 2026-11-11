@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { LinkLabel } from '@/components/LinkLabel';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
@@ -75,7 +76,7 @@ export function HouseTypeCard({ row, applicantTypeLabel, onEvidencePress }: Hous
         ))}
         {row.evidenceCount > 0 ? (
           <Pressable accessibilityRole="link" onPress={onEvidencePress} hitSlop={spacing[8]}>
-            <Text style={styles.link}>공고문에서 보기 ›</Text>
+            <LinkLabel label="공고문에서 보기" style={styles.link} />
           </Pressable>
         ) : null}
       </View>

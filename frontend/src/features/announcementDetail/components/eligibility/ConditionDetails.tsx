@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { LinkLabel } from '@/components/LinkLabel';
 import type { EvidenceTarget } from '@/features/evidence/types';
 import { sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -59,7 +60,7 @@ export function ConditionDetails({ condition, onEvidencePress }: ConditionDetail
           }
           hitSlop={spacing[8]}
         >
-          <Text style={styles.link}>공고문에서 보기 ›</Text>
+          <LinkLabel label="공고문에서 보기" style={styles.link} />
         </Pressable>
       ) : null}
     </View>

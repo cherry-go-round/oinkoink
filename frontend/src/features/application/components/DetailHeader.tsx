@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getApplicantTypeLabel, getSupplyClassLabel } from '@/features/announcementDetail/labels';
+import { LinkLabel } from '@/components/LinkLabel';
 import type { NoticeSummaryResponse } from '@/features/announcementDetail/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
@@ -57,7 +58,7 @@ export function DetailHeader({ detail, notice }: DetailHeaderProps) {
           hitSlop={spacing[8]}
           onPress={() => router.push(`/announcements/${noticeId}`)}
         >
-          <Text style={styles.link}>공고 상세 보기 ›</Text>
+          <LinkLabel label="공고 상세 보기" style={styles.link} />
         </Pressable>
       )}
       {noticeId !== null && house !== null && <HouseViewLink noticeId={noticeId} house={house} />}

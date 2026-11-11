@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { LinkLabel } from '@/components/LinkLabel';
 import { getAsOfDate } from '@/features/announcements/receipt';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -161,7 +162,7 @@ export function NextTaskCard({
             {documentEntryLabel}
           </Text>
           {isSubmittedStep && <Text style={styles.readOnlyLabel}>읽기 전용</Text>}
-          <Text style={styles.documentLink}>서류 체크 ›</Text>
+          <LinkLabel label="서류 체크" style={styles.documentLink} />
         </Pressable>
       )}
 

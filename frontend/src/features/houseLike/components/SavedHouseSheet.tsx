@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/Badge';
 import { SheetModal } from '@/components/SheetModal';
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -84,7 +85,7 @@ export function SavedHouseSheet({
                   공고의 신청 페이지를 열어요
                 </Text>
               </View>
-              <Text style={[styles.chevron, styles.primaryText]}>›</Text>
+              <Icon name="chevron-right" size={16} color={colors.textInverse} />
             </Pressable>
           ) : null}
           <Pressable
@@ -101,7 +102,7 @@ export function SavedHouseSheet({
                 신청 관리 탭의 진행 중 목록에 「저장됨」으로 들어갔어요
               </Text>
             </View>
-            <Text style={styles.chevron}>›</Text>
+            <Icon name="chevron-right" size={16} color={colors.textPrimary} />
           </Pressable>
           <Pressable accessibilityRole="button" onPress={close} style={styles.textButton}>
             <Text style={styles.textButtonLabel}>다른 공고 더 둘러보기</Text>
@@ -215,10 +216,6 @@ const styles = StyleSheet.create({
   primaryCaption: {
     color: colors.textInverse,
     opacity: 0.8,
-  },
-  chevron: {
-    ...textStyles.body16Bold,
-    color: colors.textPrimary,
   },
   textButton: {
     alignItems: 'center',

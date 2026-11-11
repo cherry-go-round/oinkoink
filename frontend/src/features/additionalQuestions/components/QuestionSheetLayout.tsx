@@ -3,6 +3,8 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
+import { LinkLabel } from '@/components/LinkLabel';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -59,7 +61,7 @@ export function QuestionSheetLayout({
           onPress={onClosePress}
           style={styles.closeButton}
         >
-          <Text style={styles.closeLabel}>×</Text>
+          <Icon name="x" size={24} color={colors.textSecondary} />
         </Pressable>
       </View>
       <ScrollView
@@ -79,7 +81,7 @@ export function QuestionSheetLayout({
             disabled={!checkGuideUrl}
             onPress={() => checkGuideUrl && Linking.openURL(checkGuideUrl)}
           >
-            <Text style={styles.checkGuide}>어디서 확인하나요? {checkGuide.text} ›</Text>
+            <LinkLabel label={`어디서 확인하나요? ${checkGuide.text}`} style={styles.checkGuide} />
           </Pressable>
         ) : null}
         {errorMessage ? (
@@ -147,10 +149,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: sizes.closeButton,
     height: sizes.closeButton,
-  },
-  closeLabel: {
-    ...textStyles.symbol22Regular,
-    color: colors.textSecondary,
   },
   body: {
     flexShrink: 1,

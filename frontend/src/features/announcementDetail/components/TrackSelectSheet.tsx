@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { SheetModal } from '@/components/SheetModal';
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -81,7 +82,7 @@ export function TrackSelectSheet({
               onPress={close}
               style={styles.closeButton}
             >
-              <Text style={styles.closeLabel}>×</Text>
+              <Icon name="x" size={24} color={colors.textSecondary} />
             </Pressable>
           </View>
           <Text style={styles.description}>{getDescription(mode, removedTrackName)}</Text>
@@ -164,10 +165,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: sizes.closeButton,
     height: sizes.closeButton,
-  },
-  closeLabel: {
-    ...textStyles.symbol22Regular,
-    color: colors.textSecondary,
   },
   description: {
     ...textStyles.caption12Regular,

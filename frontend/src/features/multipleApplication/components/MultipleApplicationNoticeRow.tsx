@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { LinkLabel } from '@/components/LinkLabel';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
@@ -49,11 +50,11 @@ export function MultipleApplicationNoticeRow({
       <View style={styles.links}>
         {actionText ? (
           <Pressable accessibilityRole="button" onPress={() => onActionPress?.(line)} hitSlop={8}>
-            <Text style={styles.action}>{actionText} ›</Text>
+            <LinkLabel label={actionText} style={styles.action} />
           </Pressable>
         ) : null}
         <Pressable accessibilityRole="link" onPress={() => onEvidencePress(line)} hitSlop={8}>
-          <Text style={styles.link}>제한 내용 확인 ›</Text>
+          <LinkLabel label="제한 내용 확인" style={styles.link} />
         </Pressable>
       </View>
     </View>

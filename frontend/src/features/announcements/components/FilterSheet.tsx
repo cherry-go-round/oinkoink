@@ -3,6 +3,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
+import { LinkLabel } from '@/components/LinkLabel';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -63,7 +65,7 @@ export function FilterSheet({
             onPress={onClose}
             style={styles.closeButton}
           >
-            <Text style={styles.closeLabel}>×</Text>
+            <Icon name="x" size={24} color={colors.textSecondary} />
           </Pressable>
         </View>
 
@@ -76,7 +78,7 @@ export function FilterSheet({
               style={styles.regionRow}
             >
               <Text style={styles.regionLabel}>{regionSummary}</Text>
-              <Text style={styles.regionAction}>변경 ›</Text>
+              <LinkLabel label="변경" style={styles.regionAction} />
             </Pressable>
           </FilterGroup>
 
@@ -214,10 +216,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: sizes.closeButton,
     height: sizes.closeButton,
-  },
-  closeLabel: {
-    ...textStyles.symbol22Regular,
-    color: colors.textSecondary,
   },
   body: {
     flex: 1,

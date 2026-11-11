@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -11,7 +12,7 @@ const CHECKBOX_BORDER = 1.5;
 export function Checkbox({ isChecked }: { isChecked: boolean }) {
   return (
     <View style={[styles.box, isChecked && styles.checkedBox]}>
-      {isChecked && <Text style={styles.mark}>✓</Text>}
+      {isChecked && <Icon name="check" size={16} color={colors.textInverse} />}
     </View>
   );
 }
@@ -51,10 +52,6 @@ const styles = StyleSheet.create({
   checkedBox: {
     borderColor: colors.textAccent,
     backgroundColor: colors.textAccent,
-  },
-  mark: {
-    ...textStyles.body14Bold,
-    color: colors.textInverse,
   },
   line: {
     flexDirection: 'row',

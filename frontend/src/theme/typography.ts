@@ -5,8 +5,6 @@ import type { TextStyle } from 'react-native';
 export const fontFamilies = {
   regular: 'Pretendard-Regular',
   medium: 'Pretendard-Medium',
-  // 일정 탭 「‹ 오늘」 기호만 쓴다. 아이콘으로 바뀌면(-698) 지운다. v1.3.9 공식 배포본 `public/static/`(-670)
-  semiBold: 'Pretendard-SemiBold',
   bold: 'Pretendard-Bold',
 } as const;
 
@@ -41,8 +39,4 @@ export const textStyles = {
   button16Bold: createTextStyle(fontFamilies.bold, 16, 24), // Button/16 Bold
   // 인원 스테퍼 숫자(Figma Number Stepper `5:28`)
   number24Bold: createTextStyle(fontFamilies.bold, 24, 36), // Number/24 Bold
-  // 아래 기호 글자는 Lucide 아이콘으로 바뀔 때 지운다(-698). Figma 텍스트 스타일로 올리지 않는다.
-  symbol18SemiBold: createTextStyle(fontFamilies.semiBold, 18, 22), // 일정 탭 「‹ 오늘」
-  symbol20Medium: createTextStyle(fontFamilies.medium, 20, 30), // 스테퍼 −·+, 일정 탭 화살표
-  symbol22Regular: createTextStyle(fontFamilies.regular, 22, 28), // 시트 닫기 ×
 } as const;

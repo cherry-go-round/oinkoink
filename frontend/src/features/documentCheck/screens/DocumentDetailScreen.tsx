@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { TopBar } from '@/components/TopBar';
+import { LinkLabel } from '@/components/LinkLabel';
 import { getHousingApplicationDetail } from '@/features/application/api';
 import { applicationKeys } from '@/features/application/queryKeys';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
@@ -243,7 +244,7 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
                 </Text>
                 {detailQuery.data.sourceUrl && (
                   <Pressable accessibilityRole="link" hitSlop={spacing[8]} onPress={openSource}>
-                    <Text style={styles.link}>공고문 열기 ›</Text>
+                    <LinkLabel label="공고문 열기" style={styles.link} />
                   </Pressable>
                 )}
               </View>
@@ -265,7 +266,7 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
         )}
         {canOpenEvidence && (
           <Pressable accessibilityRole="link" hitSlop={spacing[8]} onPress={openEvidence}>
-            <Text style={styles.evidenceLink}>공고문에서 보기 ›</Text>
+            <LinkLabel label="공고문에서 보기" style={styles.evidenceLink} />
           </Pressable>
         )}
         {prepareMutation.isError && (

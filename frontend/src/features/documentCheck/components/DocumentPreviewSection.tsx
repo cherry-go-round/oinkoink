@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -38,7 +39,14 @@ export function DocumentPreviewSection({ preview, onDetailPress }: DocumentPrevi
         style={styles.head}
       >
         <Text style={styles.title}>{`다음 단계 서류 미리 보기 · ${stageLabel}`}</Text>
-        <Text style={styles.toggle}>{isExpanded ? '접기 ⌃' : '펼치기 ⌄'}</Text>
+        <View style={styles.toggle}>
+          <Text style={styles.toggleLabel}>{isExpanded ? '접기' : '펼치기'}</Text>
+          <Icon
+            name={isExpanded ? 'chevron-up' : 'chevron-down'}
+            size={14}
+            color={colors.textPrimary}
+          />
+        </View>
       </Pressable>
 
       {isExpanded && (
@@ -101,6 +109,11 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: fineSpacing[2],
+  },
+  toggleLabel: {
     ...textStyles.caption12Bold,
     color: colors.textPrimary,
   },
