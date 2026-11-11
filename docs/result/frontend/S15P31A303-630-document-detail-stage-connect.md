@@ -10,6 +10,7 @@
   - 상세의 원문 근거 링크
   - 떼지 않는 서류의 발급 기준일
   - 양식 서류의 제출 방법
+  - 확인 중 찾은 Android Expo Go 로그인 직후 앱 닫힘(-558 푸시 등록)도 함께 고쳤다(사용자 결정).
 
 ## 2. 구조
 
@@ -25,6 +26,11 @@
     - 10-1a에 제출 방법 행을 더했다
   - `mocks.ts`: B21 `formFile` mock을 실서버 모양으로 바꿨다(별첨 HWPX를 PDF로 바꾼 파일, `pageFrom: null`)
   - `documentDetail.test.ts`: 기준일 숨김, 10-1a 제출 방법 테스트
+- `frontend/src/features/notification/`
+  - `remotePush.ts`(새 파일): `isRemotePushAvailable` — Android Expo Go면 false
+  - `pushNotificationEvents.ts`: Android Expo Go면 토큰 바뀜 리스너를 붙이지 않는다
+  - `registerPushDevice.ts`: Android Expo Go면 토큰을 받지 않고 `false`
+  - `registerPushDevice.test.ts`: Android Expo Go·Android 빌드 경우 2건
 - API·타입·서류 체크 화면(10·10-3)은 바꾸지 않았다.
 
 ## 3. 코드
@@ -71,6 +77,20 @@
    - 동의서에도 「서류 제출시점에 제출」 같은 시점·방법이 와서 더했다. 값이 없으면 숨긴다.
    - 발급처(「LH 청약 플러스」)는 양식 서류에서 뜻이 약해 넣지 않았다.
 
+### Android Expo Go 로그인 직후 앱 닫힘(-558, 11/11 사용자 결정으로 이 티켓에서 처리)
+
+- 증상: 실서버 확인 중 Android Expo Go로 로그인하자 「Render Error」와 함께 앱이 닫혔다. 팀원 누구나 Android Expo Go로 로그인하면 같다.
+  - 오류: `expo-notifications: Android Push notifications (remote notifications) functionality provided by expo-notifications was removed from Expo Go with the release of SDK 53`
+- 원인: -558의 `usePushRegistration`이 로그인 뒤 `Notifications.addPushTokenListener`를 부른다. SDK 53부터 Android Expo Go에는 원격 푸시가 없어 이 호출이 바로 던지고, 효과(effect) 안이라 루트 화면까지 올라간다.
+  - `getExpoPushTokenAsync`도 Expo Go에서 던진다. 다만 부르는 쪽(`registerPushDeviceQuietly`)이 삼켜 앱은 닫히지 않았다.
+- 고친 것:
+  - Android Expo Go(`Constants.executionEnvironment === ExecutionEnvironment.StoreClient`)를 `isRemotePushAvailable` 하나로 판별한다. 카카오 로그인(`kakaoAuthorization.ts`)과 같은 판별이다.
+  - Expo Go면 리스너를 붙이지 않고, 토큰도 받지 않는다(`registerPushDevice`가 `false`).
+  - 개발 빌드·스토어 빌드와 iOS Expo Go는 그대로 등록한다.
+- 그대로 둔 것:
+  - 권한 묻기, 포그라운드 배너 설정, 알림 열기 리스너는 Expo Go에서도 오류가 나지 않아 두었다. 「로컬 알림은 계속 쓸 수 있다」는 Expo 안내와 같다.
+  - Metro 경고(`expo-notifications functionality is not fully supported in Expo Go`)는 라이브러리를 불러올 때 나는 경고라 남는다.
+
 ### Figma와 다른 점
 
 - 10-1a에 제출 방법 행이 있다(시안에는 없다).
@@ -83,7 +103,9 @@
 | `npm run lint` (`frontend/`) | 성공 |
 | `npm run typecheck` (`frontend/`) | 오류 없음 |
 | `npm run format:check` (`frontend/`) | 성공 |
-| `npm test` (`frontend/`) | 64개 스위트, 799개 테스트 통과(새 테스트 2건 포함) |
+| `npm test` (`frontend/`) | rebase 뒤 Expo Go 수정까지 넣고 64개 스위트, 809개 테스트 통과(이번에 더한 테스트 4건 포함) |
+| `npm run format:check` 첫 실행(Expo Go 수정 뒤) | `remotePush.ts` 줄바꿈 경고 → `prettier --write`로 고친 뒤 성공 |
+| 에뮬레이터 실서버: 임시 가드 없이 Android Expo Go 로그인 상태로 앱 열기(`expo start --clear`) | 홈 화면이 뜨고 앱이 닫히지 않음. Metro에 `removed from Expo Go` 오류 없음(라이브러리 경고만 남음) |
 | 에뮬레이터 실서버: 「계약자 도장」(CONTRACT) | 안내 문구, 발급 기준일 줄 없음, 유의사항(공고 기준), 「공고문에서 보기 ›」, 하단 버튼 없음 |
 | 에뮬레이터 실서버: 근거 시트 | 「근거 1 / 1」 공고문 29쪽 현장 계약 조항이 열림 |
 | 에뮬레이터 실서버: 「위임장(별첨4호)」(CONTRACT 양식) | 안내 문구, 「왜 필요해요?」(대리계약 조건 원문), 「양식 받기」만 있음 |
@@ -103,16 +125,15 @@
   - B39-07(주민등록표초본)은 B21 원본 로그를 남기지 못했다. 실서버가 429를 주고 다시 받는 사이 로그를 놓쳤다. 상세 화면은 정상으로 열렸다(기준일·유의사항·「준비 완료로 표시」).
   - 「공고일 기준 N일 이내」·「신청일 기준」 기준일은 이 공고에 없어 실서버로 보지 못했다. 문구를 그대로 쓰는 코드는 바뀌지 않았고, 211 테스트·mock으로 확인한 상태다.
   - 고친 뒤 「양식 받기」는 다시 누르지 않았다. 여는 코드는 바뀌지 않았다.
-- 실서버 확인 중 임시로 바꾼 것(모두 되돌림): `documentCheck/api.ts` 응답 로그·B21 일괄 조회, `notification/hooks/usePushRegistration.ts` 가드(아래 위험 참고)
-- 최신 기준 브랜치 반영 여부: 작업 시작은 `origin/develop` 624f2566이다. 검사 뒤 `git fetch`로 develop에 새 커밋이 있음을 확인했다(-649가 `documentCheck/mocks.ts`·`types.ts`를 바꿈, 고친 줄과 겹치지 않음). 커밋 뒤 rebase하고 검사를 다시 한다.
+  - 개발 빌드·스토어 빌드에서 토큰이 그대로 등록되는지는 이 PC에서 볼 수 없어 테스트(Android 빌드 경우)로 갈음했다.
+- 실서버 확인 중 임시로 바꾼 것(모두 되돌림): `documentCheck/api.ts` 응답 로그·B21 일괄 조회, `notification/hooks/usePushRegistration.ts` 가드
+- 최신 기준 브랜치 반영 여부: 작업 시작은 `origin/develop` 624f2566이다. 서류 상세 커밋 2개를 만든 뒤 `origin/develop` c8d28afd로 rebase했다. 충돌은 없었다(-649가 `documentCheck/mocks.ts`·`types.ts`를 바꿨지만 고친 줄과 겹치지 않음). 그 위에서 Expo Go 수정을 하고 위 검사를 다시 했다.
 
 ## 5. 남은 것·위험
 
 - 미충족 완료 기준: 없음
 - 남은 작업·위험:
-  - **Android Expo Go에서 로그인하면 앱이 닫힌다(develop, -558).**
-    - 원인: `usePushRegistration`이 로그인 뒤 `Notifications.addPushTokenListener`를 부르는데, SDK 53부터 Android Expo Go에는 원격 푸시가 없어 오류를 던진다.
-    - 이 티켓에서는 확인 중에만 임시로 막고 되돌렸다. 따로 고친다(사용자 결정).
+  - **Expo Go에서는 푸시 알림을 받을 수 없다.** 위 수정으로 앱은 닫히지 않지만, Android Expo Go에서는 토큰을 등록하지 않는다. 알림 실기기 확인은 -558처럼 개발 빌드·스토어 빌드로 한다.
   - **추출 데이터:** 「주택청약종합저축통장 사본」(필수, 계약)의 이유 문구가 「공고일 현재 주택청약종합저축(청약저축 포함) 미가입자」로 온다. AI 추출 쪽 확인이 필요하다.
   - **B21 404 화면:** 공고 정정으로 서류 요건이 사라지면 상세가 「잠시 문제가 생겼어요 · 다시 시도」를 보인다. 다시 시도해도 같다. 앱 공통 `ErrorState` 문구라 이 티켓에서 바꾸지 않았다.
   - **딥링크로 상세를 바로 열면** 「준비 완료로 표시」 뒤 `router.back()`이 홈으로 간다. 앱 안 경로(서류 체크 → 상세)에서는 목록으로 돌아간다. 211부터 같다.

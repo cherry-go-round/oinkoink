@@ -37,7 +37,12 @@
      3. 발급 기준일 행은 발급 서류(`EXTERNAL_ISSUE`·`MYMY`)에만 보인다. 본인 준비·온라인 동의 서류는 숨긴다
      4. 10-1a 양식 서류에 「제출 방법」 행(공고 기준)을 작성 요령 아래 더한다. 값이 없으면 숨긴다
 5. 차이가 BE 응답 쪽이면(명세와 다른 값) FE에서 덮지 않고 결과 문서에 적어 BE 담당에게 넘긴다.
-6. 결과 문서 `docs/result/frontend/S15P31A303-630-document-detail-stage-connect.md`
+6. **Android Expo Go 로그인 뒤 앱 닫힘(11/11 추가, 사용자 결정으로 이 티켓에서 처리).** 실서버 확인 중 발견했다. -558의 `usePushRegistration`이 로그인 뒤 `Notifications.addPushTokenListener`를 부르는데, SDK 53부터 Android Expo Go에는 원격 푸시가 없어 오류를 던지고 앱이 닫힌다.
+   - `frontend/src/features/notification/remotePush.ts`(새 파일): Android Expo Go(`ExecutionEnvironment.StoreClient`)인지 판별한다
+   - `frontend/src/features/notification/pushNotificationEvents.ts`: Expo Go면 토큰 바뀜 리스너를 붙이지 않는다
+   - `frontend/src/features/notification/registerPushDevice.ts`: Expo Go면 토큰을 받지 않고 `false`
+   - 테스트: `registerPushDevice.test.ts`에 Expo Go 경우
+7. 결과 문서 `docs/result/frontend/S15P31A303-630-document-detail-stage-connect.md`
 
 ## 검증 — 단계 → 확인 방법
 
@@ -45,6 +50,7 @@
 - 10-1a 실서버 → 양식 서류를 연다. `formFile`이 있으면 「양식 받기」가 A9 원문 뷰어로 열리는지, `null`이면 「공고문 안에 양식이 있어요」·「공고문 열기 ›」가 보이는지 본다.
 - 10-3 실서버 → `nextStage`가 있는 기록에서 미리 보기 섹션이 B20 `stage` 응답 서류로 채워지는지, 체크 칸을 눌러도 바뀌지 않는지(B16을 부르지 않는지) 본다.
 - 원문 근거 → 10-1의 근거 링크가 A8 `DOCUMENT_REQUIREMENT`(-334)로 열리는지 본다(근거가 있는 서류만).
+- Expo Go 앱 닫힘 → 임시 가드 없이 Android Expo Go로 실서버에 로그인한 채 앱을 다시 열어 닫히지 않는지, Metro에 오류가 없는지 본다. 개발 빌드·스토어 빌드의 토큰 등록은 이 PC에서 볼 수 없어 테스트로 확인한다.
 - 코드를 고쳤으면 `frontend/`에서 `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm test`를 한 번 실행한다.
 - 후보 공고를 다 봐도 실서버 데이터가 없어 못 본 경우(예: 미기재 기준일)는 결과 문서에 살펴본 공고와 함께 「실서버 데이터 없음」으로 적고, mock 확인으로 갈음했다고 적는다. `formFile`이 어느 공고에도 없으면 갈음하지 않고 멈춰서 알린다.
 
