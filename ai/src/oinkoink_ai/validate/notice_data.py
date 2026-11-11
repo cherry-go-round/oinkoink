@@ -48,6 +48,7 @@ from oinkoink_ai.validate.notice_finish import COMMON, match_track
 from oinkoink_ai.validate.track_conditions import find_same_group_general_track
 
 _ROW_ID = re.compile(r"-r\d+$")
+_SCHEDULE_ID = re.compile(r"^SI-[0-9A-Za-z]+-(.+)-\d+$")
 _CROWDED_SCHEDULES = 3  # 한 조항을 이만큼의 일정이 근거로 쓰면 가로 일정표로 본다
 _BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으로 낸 모집단위(793 "B24-2")
 # 모집단위 이름 속 도로명 주소(596): 「인수봉로 72길 15-18」, 「서하로194번길 6」, 「경인로 70」
@@ -101,8 +102,13 @@ def finish_notice_data(
 
     allocations = [a for e in extractions for a in finisher.finish_allocation(e.supply_allocations)]
     rents = [finisher.finish_rent(r) for e in extractions for r in e.rent_conditions]
-    items = [finisher.finish_schedule(s) for e in extractions for s in e.schedule_items]
+    items = [
+        item
+        for e in extractions
+        for item in _split_bundle_schedules([finisher.finish_schedule(s) for s in e.schedule_items])
+    ]
     items = _pick_best_schedules(items, report)
+    items = _drop_covered_schedules(items, report)
     items = [
         item.model_copy(update={"source_order": n})
         for n, item in enumerate(_merge_same_keys(items, "schedule_item_id", report), 1)
@@ -371,6 +377,81 @@ def _fill_missing[T: BaseModel](first: T, other: T, id_field: str) -> T | None:
 def _unknown_as_none(name: str, value: Any) -> Any:
     """금액 상태 NOT_STATED(이 절에 금액이 없음)는 합칠 때 값이 없는 것으로 본다."""
     return None if name == "value_status" and value == ValueStatus.NOT_STATED else value
+
+
+def _split_bundle_schedules(items: list[ScheduleItem]) -> list[ScheduleItem]:
+    """한 칸이 같은 키의 일정을 날짜를 달리해 여럿 실으면 원문 표기를 키에 붙여 모두 남긴다(660).
+
+    인터넷 신청자의 서류제출이 한 표 칸에 인터넷·등기우편·현장제출로 날짜가 다르다(LH 26).
+    신청 경로가 같아 키가 같으면 `_pick_best_schedules`가 하나만 남긴다. 근거 조항이 겹칠 때만
+    나눈다. 일정 그림과 일정 표처럼 근거가 다르면 지금처럼 하나를 고르고, 날짜가 같으면 합친다.
+    """
+    first: dict[str, ScheduleItem] = {}
+    out: list[ScheduleItem] = []
+    for item in items:
+        seen = first.setdefault(item.natural_key, item)
+        shared = set(seen.evidence_clause_ids) & set(item.evidence_clause_ids)
+        if seen is not item and shared and not _is_same_day(seen, item):
+            label = "".join(item.source_label.split()).replace("|", "")
+            item = item.model_copy(update={"natural_key": f"{item.natural_key}|{label}"})
+        out.append(item)
+    return out
+
+
+def _drop_covered_schedules(items: list[ScheduleItem], report: NoticeData) -> list[ScheduleItem]:
+    """다른 묶음에 날짜가 같고 조건이 더 자세한 같은 일정이 있으면 덜 자세한 일정을 뺀다(660).
+
+    일정 개요 절의 「인터넷 청약접수」(ALL)·「청약신청 접수 1순위」(RANK=1)가 일정 표의
+    경로·순위별 줄(CHANNEL=ONLINE,RANK=1)과 겹친다(GH 845·843). 덜 자세한 일정의 조건은 모두
+    같은 값으로 더 자세한 일정에 있어야 한다. 시작일이 같아야 하고, 덜 자세한 일정에 끝 날짜가
+    있으면 끝 날짜도 같아야 한다(접수 기간 전체를 적은 줄은 남긴다). 날짜가 없는 일정은 그대로 둔다.
+    """
+    dropped: set[str] = set()
+    for item in items:
+        if item.starts_at is None:
+            continue
+        mine = _read_conditions(item.applies_if_key)
+        for other in items:
+            theirs = _read_conditions(other.applies_if_key)
+            if (
+                other is item
+                or other.schedule_item_id in dropped
+                or _read_bundle(other.schedule_item_id) == _read_bundle(item.schedule_item_id)
+                or other.event != item.event
+                or item.apply_track_id not in (None, other.apply_track_id)
+                or _day(item.starts_at) != _day(other.starts_at)
+                or item.ends_at is not None
+                and _day(item.ends_at) != _day(other.ends_at)
+                or not set(mine) < set(theirs)
+                or any(theirs[k] != v for k, v in mine.items())
+            ):
+                continue
+            dropped.add(item.schedule_item_id)
+            report.marks.append(
+                f"P6b {item.schedule_item_id}: 더 자세한 {other.schedule_item_id}와 겹쳐 뺌"
+            )
+            break
+    return [item for item in items if item.schedule_item_id not in dropped]
+
+
+def _read_conditions(applies_if_key: str) -> dict[str, frozenset[str]]:
+    """`CHANNEL=ONLINE,RANK=2,3` → {CHANNEL: {ONLINE}, RANK: {2, 3}}. `ALL`이면 빈 dict."""
+    conditions: dict[str, set[str]] = {}
+    name = ""
+    for piece in applies_if_key.split(","):
+        key, sep, value = piece.partition("=")
+        if sep:
+            name = key.strip()
+        elif not name:
+            continue
+        conditions.setdefault(name, set()).add((value if sep else key).strip())
+    return {k: frozenset(v) for k, v in conditions.items()}
+
+
+def _read_bundle(schedule_item_id: str) -> str:
+    """`SI-29cf6283-B14-04` → `B14`. 모양이 다르면 id 그대로."""
+    match = _SCHEDULE_ID.match(schedule_item_id)
+    return match.group(1) if match else schedule_item_id
 
 
 def _pick_best_schedules(items: list[ScheduleItem], report: NoticeData) -> list[ScheduleItem]:
