@@ -1,3 +1,5 @@
+import { ApiError } from '@/api/apiError';
+
 import {
   chooseWorldCupWinner,
   getAppealText,
@@ -5,6 +7,7 @@ import {
   getHouseRentLine,
   getHouseRentText,
   getHouseTitle,
+  getSaveErrorNotice,
   getSavedHouseDeadlineText,
   getWorldCupRoundLabel,
   getWorldCupStartLabel,
@@ -186,5 +189,26 @@ describe('getSavedHouseDeadlineText', () => {
     expect(getSavedHouseDeadlineText({ ...item, nextSchedule: null }, '2026-11-11')).toBe(
       '접수 마감',
     );
+  });
+});
+
+describe('getSaveErrorNotice', () => {
+  it('찜이 풀린 주택(409)과 없어진 주택(404)은 문구를 나누고 월드컵을 닫는다', () => {
+    expect(getSaveErrorNotice(new ApiError(409, 'HOUSE_NOT_LIKED', ''))).toEqual({
+      message: '찜이 풀린 주택이라 저장하지 못했어요',
+      shouldClose: true,
+    });
+    expect(getSaveErrorNotice(new ApiError(404, 'HOUSE_NOT_FOUND', ''))).toEqual({
+      message: '공고가 바뀌어 이 주택을 저장할 수 없어요',
+      shouldClose: true,
+    });
+  });
+
+  it('그 밖의 오류는 그 자리에서 다시 누른다', () => {
+    expect(getSaveErrorNotice(new ApiError(404, 'NOTICE_NOT_FOUND', ''))).toEqual({
+      message: '저장하지 못했어요. 다시 시도해 주세요.',
+      shouldClose: false,
+    });
+    expect(getSaveErrorNotice(new Error('network'))).toMatchObject({ shouldClose: false });
   });
 });

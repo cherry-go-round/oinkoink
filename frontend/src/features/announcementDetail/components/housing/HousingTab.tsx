@@ -82,7 +82,12 @@ export function HousingTab({
         <Text style={styles.basis}>{basisText}</Text>
       </View>
       {list.units.length > 0 ? (
-        <HouseLikeEntry noticeId={noticeId} trackId={trackId} onSavedHousePress={onUnitPress} />
+        <HouseLikeEntry
+          noticeId={noticeId}
+          trackId={trackId}
+          onSavedHousePress={onUnitPress}
+          onMessage={onMessage}
+        />
       ) : null}
       <ComplexLocationSection complexes={complexes} />
       {list.units.length === 0 ? (
