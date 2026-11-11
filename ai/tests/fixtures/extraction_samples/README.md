@@ -1,6 +1,6 @@
 # 샘플 추출 JSON (S15P31A303-222)
 
-추출 코드(226~230)가 나오기 전에 판정 엔진(`judgment/`)과 FE 화면 개발이 쓰는 **가짜 입력**이다. 사람이 공고 원문을 읽고 「공고 규칙 추출 결과 데이터 스키마 (ver1.1)」 형식으로 썼고, ver1.2에 맞춰 이름·코드를 바꿨고(S15P31A303-152), ver1.5 칸 변경을 넣었다(S15P31A303-278). 평가셋 정답(232)이나 U4 정답 JSON(231)이 아니므로 합격 판정에 쓰지 않는다.
+추출 코드(226~230)가 나오기 전에 판정 엔진(`judgment/`)과 FE 화면 개발용으로 만든 **가짜 입력**이다. 지금은 엔진·검증·저장 테스트와 BE 테스트 픽스처(아래)가 쓴다. 사람이 공고 원문을 읽고 「공고 규칙 추출 결과 데이터 스키마 (ver1.1)」 형식으로 썼고, ver1.2에 맞춰 이름·코드를 바꿨고(S15P31A303-152), ver1.5 칸 변경을 넣었다(S15P31A303-278). 평가셋 정답(232)이나 U4 정답 JSON(231)이 아니므로 합격 판정에 쓰지 않는다.
 
 ## 파일
 
@@ -13,7 +13,7 @@
 
 `guri-namyangju-happy-housing.json`은 **판정 테스트용 작은 샘플**이다(S15P31A303-182). U4 테스트 21(조항 충돌, 결과 동일)을 쓰려고 넣었고, 공고 전체를 담지 않는다.
 
-규칙의 사람 칸 이름은 임시 목록(`extract/columns.py`) 그대로 둔다. 개발 DB에 공개된 규칙과 같은 옛 이름이라, 판정 엔진의 옛 이름 변환(`judgment/legacy_fields.py`, -414)을 시험하는 입력으로 쓴다. -415 재추출로 규칙이 카탈로그 이름이 되면 함께 바꾼다.
+규칙의 사람 칸 이름은 -415 전 임시 목록의 옛 이름 그대로 둔다(지금 `extract/columns.py`는 카탈로그에서 목록을 만든다). 판정 엔진의 옛 이름 변환(`judgment/legacy_fields.py`, -414)을 시험하는 입력으로 쓴다. 옛 이름 공개 차수가 0건이 되어 변환을 지울 때(S15P31A303-461) 카탈로그 이름으로 바꾼다.
 
 한 파일에 공고 버전 1개가 들어 있다. 최상위 키는 스키마 4.3의 객체 이름이고, 값은 그 객체 행의 배열이다. `schema_version`은 `"1.5"`이다.
 
@@ -28,11 +28,11 @@
 
 `clause`에는 근거로 쓴 조항만 넣었다. 조항의 id·쪽·좌표(`bbox`, 0~1 비율, 왼쪽 위 원점)·원문·`text_hash`는 실제 Upstage 파싱 결과에서 가져왔다. FE 근거 뷰어가 실제 PDF 위치로 형광펜을 시험할 수 있다.
 
-## 스키마에 아직 없는 것을 임시로 쓴 곳
+## 만들 때 임시로 쓴 곳
 
-153(스키마 명세 수정)에서 정해지면 샘플을 고친다.
+샘플을 쓸 때(10월 말) 스키마·컬럼 목록이 정해지지 않아 임시로 쓴 곳이다. 스키마는 1.5, 컬럼은 카탈로그(`catalog/`)로 정해졌지만 샘플은 위 이유로 그대로 둔다.
 
-- **조건식 컬럼**: U1 컬럼 목록이 확정되지 않아 임시 이름을 썼다.
+- **조건식 컬럼**: 임시 이름(옛 이름)이다.
   - 사용자: `birth_date`, `car_value`, `graduation_or_dropout_date`, `income_base_sido`, `income_base_sigungu`, `is_basic_livelihood`, `is_disabled`, `is_householder`, `is_married`, `is_near_poverty`, `monthly_income`, `owns_house_self`, `residence_sido`, `residence_sigungu`, `school_sido`, `school_sigungu`, `single_parent_certified`, `study_work_status`, `subscription_payment_count`, `total_asset`
   - 세대원: `alive`, `car_value`, `is_basic_livelihood`, `is_disabled`, `is_near_poverty`, `lived_with_before_split`, `monthly_income`, `owns_house`, `parents_divorced`, `same_registry`, `single_parent_certified`, `total_asset`
 - **지역 값**: 시·군·구는 `"경기도 의정부시"`처럼 시·도를 앞에 붙인 문자열로 썼다. 같은 이름의 구(서울·부산 강서구)를 가르기 위해서다. U1에서 행정구역 코드로 바꿀 수 있다.
@@ -80,7 +80,7 @@ uv run pytest tests/schema/test_extraction_samples.py
 - 규칙·값참조표의 숫자가 근거 조항 원문에 있는지
 - 제주 샘플의 티켓 완료 기준(청년 경로, 1·2·3순위, 소득·자산 규칙, 모든 규칙의 기준일)
 
-모델 밖의 검사(참조·중복·숫자)는 검증 모듈(227)로 옮긴다.
+모델 밖의 검사(참조·중복·숫자)는 이 샘플 시험에 남아 있고, 실제 추출 결과의 같은 검사는 `validate/`(227)가 한다.
 
 ## backend 테스트 픽스처 (S15P31A303-299)
 

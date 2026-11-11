@@ -10,7 +10,7 @@
 | `errors.py` | `ConfigError`(빈 환경 변수), `ExternalServiceError`(외부 API 최종 실패, `retryable`) | 전부 |
 | `logging.py` | `configure_logging()`, 비밀값 가림 필터 | `main.py`, `worker/` 진입점 |
 | `upstage.py` | `UpstageClient.fetch_parse_result()`: 파일 하나를 보내 응답 JSON을 그대로 받는다 | `parse/`(225) |
-| `llm.py` | `create_llm_client()`: GMS 주소로 Anthropic SDK 클라이언트를 만든다 | `extract/`(226) |
+| `llm.py` | `create_llm_client()`: GMS 주소로 Anthropic SDK 클라이언트를 만든다. `create_anthropic_client()`: `LLM_PROVIDER=anthropic`이고 `ANTHROPIC_API_KEY`가 있으면 Claude API 직접 클라이언트(515, SDK 재시도 끔), 아니면 None(GMS로 동작) | `extract/`(226), `worker/`(배치 Message Batches) |
 
 환경 변수 이름과 기본값은 `ai/.env.example`에 있다. 키가 비어 있어도 서버는 뜨고, 그 키가 필요한 클라이언트를 만들 때만 `ConfigError`가 난다.
 
@@ -31,4 +31,4 @@
 
 - 단계별 업무 코드 → `collect/`·`parse/`·`extract/`·`validate/`·`store/`. Upstage 응답을 조항으로 바꾸는 일, 프롬프트와 구조화 출력 호출도 각 단계에 둔다.
 - 비밀값. 키·비밀번호는 코드나 저장소에 두지 않고 환경 변수로만 받는다.
-- DB 연결·S3 업로드. 접속 정보 설정만 여기 있고, 드라이버와 저장 코드는 `store/`(228)에서 추가한다.
+- DB 연결·S3 업로드. 접속 정보 설정만 여기 있고, 연결(`store/db.py`의 `open_connection`)과 저장 코드는 `store/`(228)에 있다.
