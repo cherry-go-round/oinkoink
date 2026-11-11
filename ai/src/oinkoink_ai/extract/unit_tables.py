@@ -14,6 +14,12 @@ grammar 크기 제한에 닿아 칸을 더할 수 없다. 값이 정해진 칸�
   센다.
 - 못 맞추면 비워 두고 표시를 남긴다. 추측하지 않는다.
 - 쪽을 넘어 이어진 표는 첫 블록의 머리글로 뒤 블록까지 읽는다(514). 근거는 그 행이 있는 블록이다.
+  행 조항이 없는 뒤 블록도 머리행이 없고 열 수가 앞 표와 같으면(사이에 제목 없음) 잇는다(684).
+  쪽을 넘는 rowspan으로 단지 칸이 비면 앞 행의 단지를 쓴다.
+- 공급 배정(684, `build_table_allocations`): 공급 배정이 하나도 없는 공고만, 공급형·공급대상·모집
+  인원 칸이 함께 있는 표에서 만든다. 공급대상의 계층마다 원문 표기가 같은 경로를 찾고, 계층이
+  여럿이면 같은 묶음 id(통합 추첨, P33)와 그 행의 모집 인원을 쓴다. 경로·모집단위를 하나로 못
+  찾으면 만들지 않고 표시를 남긴다.
 """
 
 from __future__ import annotations
@@ -31,13 +37,25 @@ from oinkoink_ai.parse.tables import (
     pad_narrow_rows,
 )
 from oinkoink_ai.schema.codes import LocatorKind, RentAttachKind
-from oinkoink_ai.schema.models import RecruitGroup, RecruitUnit, RentCondition, SupplyAllocation
+from oinkoink_ai.schema.models import (
+    ApplyTrack,
+    RecruitGroup,
+    RecruitUnit,
+    RentCondition,
+    SupplyAllocation,
+)
 
 _SPACE = re.compile(r"\s+")
 _TYPE_LABEL = re.compile(r"주택형|공급형|공급유형|주택구분|청약구분")
 _AREA_LABEL = re.compile(r"주거전용|전용면적")
 _COUNT_LABEL = re.compile(r"모집할예비자수|모집할입주자수|금회모집호수|모집호수|공급호수")
 _COUNT_TOTAL_LABEL = re.compile(r"(?:모집호수|공급호수)계$")
+# 공급 배정(684): 공급대상 칸과 그 행의 모집 인원 칸
+_TARGET_LABEL = re.compile(r"공급대상|공급계층|신청대상")
+_RECRUIT_LABEL = re.compile(r"^(?:모집인원|금회모집호수|모집호수|공급호수)$")
+_TARGET_SPLIT = re.compile(r"[\s,]+")
+# 표의 계층 표기 → 경로 원문 표기(빈칸을 지운 값)
+_TARGET_ALIASES = {"산단근로자": "산업단지근로자"}
 _AREA_VALUE = re.compile(r"\d{1,3}(?:\.\d+)?")
 _COUNT_VALUE = re.compile(r"\d[\d,]*")
 _NO_COUNT = frozenset({"", "-", "–", "－"})
@@ -68,6 +86,9 @@ class _Row:
     area: float | None
     count: int | None  # 이 행이 시작한 칸만 더한 값. 칸을 읽지 못하면 None
     aligned: bool = True  # 칸 수가 머리글과 같다. 아니면 호수를 세지 않는다(496)
+    house_type: str = ""  # 공급형 칸 원문(공급 배정의 house_type, 684)
+    targets: tuple[str, ...] = ()  # 공급대상 칸의 계층(684)
+    recruit: int | None = None  # 그 행의 모집 인원(684)
 
 
 def set_unit_table_values(
@@ -85,6 +106,78 @@ def set_unit_table_values(
     if not supply_allocations:
         result.recruit_groups = _set_total_units(recruit_groups, rows, result)
     return result
+
+
+@dataclass
+class TableAllocations:
+    supply_allocations: list[SupplyAllocation]
+    marks: list[str] = field(default_factory=list)
+
+
+def build_table_allocations(
+    sources: Sequence[SourceDocument],
+    recruit_units: Sequence[RecruitUnit],
+    apply_tracks: Sequence[ApplyTrack],
+    supply_allocations: Sequence[SupplyAllocation],
+) -> TableAllocations:
+    """모집대상 표의 공급대상·모집 인원으로 공급 배정을 만든다(684). 배정이 이미 있으면 그대로."""
+    result = TableAllocations(supply_allocations=list(supply_allocations))
+    if supply_allocations or not recruit_units or not apply_tracks:
+        return result
+    tracks: dict[str, list[ApplyTrack]] = {}
+    for track in apply_tracks:
+        tracks.setdefault(_normalize(track.source_label), []).append(track)
+    seen: set[str] = set()
+    for row in _list_rows(sources):
+        if not row.targets or not row.recruit or not row.house_type:
+            continue
+        units = [u for u in recruit_units if _is_same_complex(row.complex_name, _normalize(u.name))]
+        if not units or row.complex_name is None:
+            result.marks.append(f"P6b 배정 모집단위 없음: {row.clause_id} {row.complex_name}")
+            continue
+        if len(units) > 1:
+            names = sorted(u.name for u in units)
+            result.marks.append(
+                f"P6b 배정 모집단위 여럿: {row.clause_id} {row.complex_name} {names}"
+            )
+        matched = [tracks.get(_find_target_label(t), []) for t in row.targets]
+        if any(len(found) != 1 for found in matched):
+            result.marks.append(
+                f"P6b 배정 경로 못 맞춤: {row.clause_id} {row.house_type} {row.targets}"
+            )
+            continue
+        prefix = row.clause_id.split("-")[1]
+        n = len(result.supply_allocations) + 1
+        # 계층이 여럿(통합 추첨)이거나 같은 단지가 모집단위 여럿으로 잡혔으면 같은 물량이다(P33)
+        shared = len(matched) > 1 or len(units) > 1
+        group = f"AG-{prefix}-{n:03d}" if shared else None
+        for unit in units:
+            for (track,) in matched:
+                key = f"{unit.natural_key}|{row.house_type}|{track.natural_key}"
+                if key in seen:
+                    result.marks.append(f"P6b 배정 겹침: {row.clause_id} {key}")
+                    continue
+                seen.add(key)
+                n = len(result.supply_allocations) + 1
+                result.supply_allocations.append(
+                    SupplyAllocation(
+                        supply_allocation_id=f"SA-{prefix}-T{n:03d}",
+                        notice_version_id=unit.notice_version_id,
+                        recruit_unit_id=unit.recruit_unit_id,
+                        house_type=row.house_type,
+                        apply_track_id=track.apply_track_id,
+                        units=row.recruit,
+                        allocation_group_id=group,
+                        evidence_clause_ids=[row.clause_id],
+                        natural_key=key,
+                    )
+                )
+    return result
+
+
+def _find_target_label(target: str) -> str:
+    label = _normalize(target)
+    return _TARGET_ALIASES.get(label, label)
 
 
 def _set_area(
@@ -154,15 +247,44 @@ def _list_rows(sources: Sequence[SourceDocument]) -> list[_Row]:
             if c.locator_kind == LocatorKind.PDF_TABLE_ROW and c.parent_clause_id
         }
         tables: dict[int | str, list[tuple[str, list[GridRow]]]] = {}
+        last_key: int | str | None = None
+        joined: dict[int | str, int | str] = {}
         for clause in source.clauses:
             extra = source.extras.get(clause.clause_id)
-            if extra is not None and extra.html:
-                key = group_of.get(clause.clause_id) or clause.clause_id
-                tables.setdefault(key, []).append((clause.clause_id, build_grid(extra.html)))
+            if extra is not None and extra.is_heading:
+                last_key = None  # 제목을 넘어서는 잇지 않는다
+            if extra is None or not extra.html:
+                continue
+            grid = build_grid(extra.html)
+            key = group_of.get(clause.clause_id, clause.clause_id)
+            key = joined.get(key, key)
+            if (
+                key not in tables
+                and last_key is not None
+                and _continues(grid, tables[last_key][-1][1])
+            ):
+                # 파싱이 다른 표로 잡은 이어짐 블록(684 동탄: table_index 5 → 6·7)
+                joined[key] = last_key
+                key = last_key
+            tables.setdefault(key, []).append((clause.clause_id, grid))
+            last_key = key
         for parts in tables.values():
             for run in _split_runs(parts):
                 rows += _read_table(run)
     return rows
+
+
+def _continues(grid: list[GridRow], previous: list[GridRow]) -> bool:
+    """행 조항이 없는 표 블록이 앞 표의 이어짐인지(684 동탄: 쪽을 넘긴 모집대상 표).
+
+    머리행이 없고 열 수가 앞 표와 같을 때만 잇는다. 열이 1~2개 적은 이어짐은 514 규칙이 받는다.
+    """
+    if not grid or any(r.is_head for r in grid):
+        return False
+    width = max(len(r.cells) for r in grid)
+    return width == max((len(r.cells) for r in previous), default=0) or is_narrow_continuation(
+        grid, previous
+    )
 
 
 def _split_runs(parts: list[tuple[str, list[GridRow]]]) -> list[list[tuple[str, list[GridRow]]]]:
@@ -190,14 +312,18 @@ def _read_table(parts: list[tuple[str, list[GridRow]]]) -> list[_Row]:
     count_columns = _find_count_columns(labels)
     area_heads = [i for i, label in enumerate(labels) if _AREA_HEAD in label]
     by_sum = len(area_columns) != 1 and bool(area_heads)
-    if not type_columns or not (len(area_columns) == 1 or count_columns or by_sum):
+    target_columns = _find_columns(labels, _TARGET_LABEL)
+    recruit_columns = _find_columns(labels, _RECRUIT_LABEL)
+    allocates = len(target_columns) == 1 and bool(recruit_columns)
+    if not type_columns or not (len(area_columns) == 1 or count_columns or by_sum or allocates):
         return []
-    complex_columns = [i for i, label in enumerate(labels) if "단지명" in label]
+    complex_columns = [i for i, label in enumerate(labels) if "단지명" in label or label == "단지"]
     # 칸 수가 머리글과 달라도 면적 칸보다 왼쪽 칸은 어긋나지 않는다(머리글이 뭉개진 표, 496)
     left_of_area = by_sum and max(type_columns + complex_columns[:1]) < area_heads[0]
     has_head = any(r.is_head for r in grid)
     rows: list[_Row] = []
     first_seen = False
+    complex_name: str | None = None
     tagged = [(cid, n == 0, row) for n, (cid, part) in enumerate(parts) for row in part]
     for clause_id, is_first, grid_row in tagged:
         if grid_row.is_head:
@@ -214,6 +340,9 @@ def _read_table(parts: list[tuple[str, list[GridRow]]]) -> list[_Row]:
         house_types = frozenset(
             _normalize(cells[i]) for i in type_columns if i < len(cells) and cells[i]
         )
+        if complex_columns and complex_columns[0] < len(cells):
+            # 쪽을 넘는 rowspan은 뒤 블록에서 빈 칸이 된다. 앞 행의 단지를 쓴다(684)
+            complex_name = _normalize(cells[complex_columns[0]]) or complex_name
         if not house_types:  # 소계 행
             continue
         if by_sum:
@@ -223,14 +352,28 @@ def _read_table(parts: list[tuple[str, list[GridRow]]]) -> list[_Row]:
         rows.append(
             _Row(
                 clause_id=clause_id,
-                complex_name=_normalize(cells[complex_columns[0]]) if complex_columns else None,
+                complex_name=complex_name if complex_columns else None,
                 house_types=house_types,
                 area=area,
                 count=_read_count(cells, grid_row.owns, count_columns) if aligned else None,
                 aligned=aligned,
+                house_type=next(
+                    (cells[i].strip() for i in type_columns if i < len(cells) and cells[i].strip()),
+                    "",
+                ),
+                targets=_read_targets(cells, target_columns) if aligned else (),
+                recruit=_read_count(cells, grid_row.owns, recruit_columns[:1])
+                if aligned and recruit_columns
+                else None,
             )
         )
     return rows
+
+
+def _read_targets(cells: list[str], columns: list[int]) -> tuple[str, ...]:
+    if len(columns) != 1:
+        return ()
+    return tuple(t for t in _TARGET_SPLIT.split(cells[columns[0]].strip()) if t)
 
 
 def _is_repeated_head(cells: list[str], type_columns: list[int]) -> bool:

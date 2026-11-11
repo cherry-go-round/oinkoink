@@ -72,7 +72,7 @@ from oinkoink_ai.extract.notice_prep import (
 from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction, DocExtraction
 from oinkoink_ai.extract.schedule_pattern import build_schedule_pattern
 from oinkoink_ai.extract.unit_locations import set_unit_locations
-from oinkoink_ai.extract.unit_tables import set_unit_table_values
+from oinkoink_ai.extract.unit_tables import build_table_allocations, set_unit_table_values
 from oinkoink_ai.parse.document import DocumentParseError, ParseResult, UpstageParser
 from oinkoink_ai.parse.document import parse_document as parse_document_with_upstage
 from oinkoink_ai.schema.codes import (
@@ -600,6 +600,12 @@ def _run(
         own_clause_ids={b.bundle_id: _list_own_clause_ids(b, index) for b in bundles},
     )
     notice_data = finish_notice_data(data_results, selections, prep)
+    # 공급 배정을 못 뽑은 공고는 모집대상 표의 공급대상·모집 인원으로 채운다(684)
+    table_allocations = build_table_allocations(
+        sources, notice_data.recruit_units, prep.apply_tracks, notice_data.supply_allocations
+    )
+    notice_data.supply_allocations = table_allocations.supply_allocations
+    notice_data.marks += table_allocations.marks
     # 주택형 칸 규칙의 상수를 공급 배정 이름으로 맞춘다(667)
     houses = align_house_types(finished.rules, notice_data.supply_allocations)
     finished.rules = houses.rules
