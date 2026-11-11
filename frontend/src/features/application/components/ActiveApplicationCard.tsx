@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
 import { ProgressEditMenu, type MenuAnchor } from '@/components/ProgressEditMenu';
+import { LinkLabel } from '@/components/LinkLabel';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -165,7 +166,7 @@ export function ActiveApplicationCard({
           </View>
           {isUnknown ? (
             <Pressable accessibilityRole="button" onPress={openMenu}>
-              <Text style={styles.unknownActionTitle}>{`${nextAction.title} ›`}</Text>
+              <LinkLabel label={nextAction.title} style={styles.unknownActionTitle} />
             </Pressable>
           ) : (
             <Text style={styles.nextActionTitle}>{nextAction.title}</Text>

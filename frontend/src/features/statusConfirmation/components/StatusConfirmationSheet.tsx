@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SheetModal } from '@/components/SheetModal';
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -93,7 +94,7 @@ export function StatusConfirmationSheet({
                 hitSlop={spacing[12]}
                 onPress={close}
               >
-                <Text style={styles.close}>×</Text>
+                <Icon name="x" size={24} color={colors.textSecondary} />
               </Pressable>
             </View>
             <View style={styles.info}>
@@ -190,10 +191,6 @@ const styles = StyleSheet.create({
   },
   step: {
     ...textStyles.caption12Medium,
-    color: colors.textSecondary,
-  },
-  close: {
-    ...textStyles.symbol22Regular,
     color: colors.textSecondary,
   },
   info: {

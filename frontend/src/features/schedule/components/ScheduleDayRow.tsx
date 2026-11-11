@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -74,7 +75,7 @@ export function ScheduleDayRow({
           <Text style={[styles.detail, isLarge && styles.largeDetail]}>{detail}</Text>
         ) : null}
       </View>
-      <Text style={styles.chevron}>›</Text>
+      <Icon name="chevron-right" size={16} color={colors.iconInactive} />
     </Pressable>
   );
 }
@@ -126,9 +127,5 @@ const styles = StyleSheet.create({
   },
   largeDetail: {
     ...textStyles.body14Regular,
-  },
-  chevron: {
-    ...textStyles.body18Medium,
-    color: colors.iconInactive,
   },
 });

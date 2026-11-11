@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { fontFamilies, textStyles } from '@/theme/typography';
@@ -19,14 +20,14 @@ export function CountStepperRow({ label, value, min, max, onChange }: CountStepp
       <Text style={styles.label}>{label}</Text>
       <View style={styles.stepper}>
         <StepButton
-          symbol="−"
+          icon="minus"
           accessibilityLabel={`${label} 한 명 빼기`}
           isDisabled={value <= min}
           onPress={() => onChange(value - 1)}
         />
         <Text style={styles.value}>{`${value}명`}</Text>
         <StepButton
-          symbol="+"
+          icon="plus"
           accessibilityLabel={`${label} 한 명 더하기`}
           isDisabled={value >= max}
           onPress={() => onChange(value + 1)}
@@ -37,13 +38,13 @@ export function CountStepperRow({ label, value, min, max, onChange }: CountStepp
 }
 
 interface StepButtonProps {
-  symbol: string;
+  icon: 'minus' | 'plus';
   accessibilityLabel: string;
   isDisabled: boolean;
   onPress: () => void;
 }
 
-function StepButton({ symbol, accessibilityLabel, isDisabled, onPress }: StepButtonProps) {
+function StepButton({ icon, accessibilityLabel, isDisabled, onPress }: StepButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -53,7 +54,7 @@ function StepButton({ symbol, accessibilityLabel, isDisabled, onPress }: StepBut
       onPress={onPress}
       style={styles.button}
     >
-      <Text style={[styles.symbol, isDisabled && styles.disabledSymbol]}>{symbol}</Text>
+      <Icon name={icon} size={20} color={isDisabled ? colors.textMuted : colors.textPrimary} />
     </Pressable>
   );
 }
@@ -93,12 +94,5 @@ const styles = StyleSheet.create({
   value: {
     ...textStyles.number24Bold,
     color: colors.textPrimary,
-  },
-  symbol: {
-    ...textStyles.symbol20Medium,
-    color: colors.textPrimary,
-  },
-  disabledSymbol: {
-    color: colors.textMuted,
   },
 });

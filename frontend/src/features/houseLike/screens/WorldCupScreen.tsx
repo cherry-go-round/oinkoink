@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
+import { Icon } from '@/components/Icon';
 import { getAnnouncementSummary } from '@/features/announcementDetail/api';
 import { noticeDetailKeys } from '@/features/announcementDetail/queryKeys';
 import { colors } from '@/theme/colors';
@@ -202,7 +203,7 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
           onPress={handleClosePress}
           style={styles.closeButton}
         >
-          <Text style={styles.closeLabel}>×</Text>
+          <Icon name="x" size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.topBarTitle}>{title}</Text>
         <View style={styles.closeButton} />
@@ -385,10 +386,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: sizes.likeTouch,
     height: sizes.likeTouch,
-  },
-  closeLabel: {
-    ...textStyles.symbol22Regular,
-    color: colors.textPrimary,
   },
   topBarTitle: {
     ...textStyles.body16Bold,

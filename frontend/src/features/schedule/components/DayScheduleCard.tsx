@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -247,7 +248,7 @@ export function DayScheduleCard({
                 onPress={handleTodayPress}
                 style={styles.todayButton}
               >
-                <Text style={styles.todayArrow}>‹</Text>
+                <Icon name="chevron-left" size={16} color={colors.textInverse} />
                 <Text style={styles.todayLabel}>오늘</Text>
               </Pressable>
             ) : (
@@ -388,10 +389,6 @@ const styles = StyleSheet.create({
   todaySpace: {
     height: sizes.dayCardTodayHeight,
     marginTop: spacing[24],
-  },
-  todayArrow: {
-    ...textStyles.symbol18SemiBold,
-    color: colors.textInverse,
   },
   todayLabel: {
     ...textStyles.body16Bold,

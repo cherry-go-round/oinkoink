@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import { Icon } from '@/components/Icon';
 import type { EvidenceTarget } from '@/features/evidence/types';
 import { Checkbox } from '@/features/onboarding/components/Checkbox';
 import { colors } from '@/theme/colors';
@@ -103,10 +104,10 @@ function DirectCheckRow({
   return (
     <View style={styles.row}>
       <Pressable accessibilityRole="link" onPress={handleNamePress} style={styles.namePressable}>
-        <Text style={styles.name}>
-          {name}
-          <Text style={styles.nameLink}> ›</Text>
-        </Text>
+        <View style={styles.nameRow}>
+          <Text style={styles.name}>{name}</Text>
+          <Icon name="chevron-right" size={16} color={colors.textMuted} />
+        </View>
       </Pressable>
       <Pressable
         accessibilityRole="checkbox"
@@ -168,10 +169,13 @@ const styles = StyleSheet.create({
   },
   name: {
     ...textStyles.body14Medium,
+    flexShrink: 1,
     color: colors.textPrimary,
   },
-  nameLink: {
-    color: colors.textMuted,
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: fineSpacing[2],
   },
   check: {
     flexDirection: 'row',

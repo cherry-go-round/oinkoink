@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import { LinkLabel } from '@/components/LinkLabel';
 import { colors, inputButtonShadow } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -79,7 +80,7 @@ function RowValue({ row, onRowPress }: { row: ProfileRow; onRowPress?: (rowId: s
           hitSlop={spacing[8]}
           onPress={() => onRowPress(row.id)}
         >
-          <Text style={styles.inputLabel}>입력하기 ›</Text>
+          <LinkLabel label="입력하기" style={styles.inputLabel} />
         </Pressable>
       ) : (
         <Text style={styles.inputLabel}>입력하기</Text>

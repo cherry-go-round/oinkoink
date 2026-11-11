@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { ChoiceRow } from '@/components/ChoiceRow';
 import { SheetModal } from '@/components/SheetModal';
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -71,7 +72,7 @@ export function InterestRegionSheet({
               onPress={close}
               style={styles.closeButton}
             >
-              <Text style={styles.closeLabel}>×</Text>
+              <Icon name="x" size={24} color={colors.textSecondary} />
             </Pressable>
           </View>
           <Text style={styles.description}>
@@ -106,7 +107,8 @@ export function InterestRegionSheet({
                   onPress={() => handleRegionPress(region)}
                   style={styles.chip}
                 >
-                  <Text style={styles.chipLabel}>{`${getRegionLabel(region)}  ×`}</Text>
+                  <Text style={styles.chipLabel}>{getRegionLabel(region)}</Text>
+                  <Icon name="x" size={14} color={colors.textSecondary} />
                 </Pressable>
               ))}
             </ScrollView>
@@ -228,10 +230,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     height: sizes.closeButton,
   },
-  closeLabel: {
-    ...textStyles.symbol22Regular,
-    color: colors.textSecondary,
-  },
   description: {
     ...textStyles.body14Regular,
     color: colors.textSecondary,
@@ -270,6 +268,9 @@ const styles = StyleSheet.create({
     gap: spacing[8],
   },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[4],
     justifyContent: 'center',
     height: sizes.regionChipHeight,
     paddingHorizontal: fineSpacing[10],

@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/Badge';
 import { ErrorState } from '@/components/ErrorState';
+import { LinkLabel } from '@/components/LinkLabel';
 import { getTodayDateKey } from '@/features/onboarding/dates';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -129,7 +130,7 @@ function ResultValue({ entry }: { entry: ProfileSearchEntry }) {
     case 'notAnswered':
       return <Badge label="미입력" tone="info" />;
     case 'empty':
-      return <Text style={styles.inputLabel}>입력하기 ›</Text>;
+      return <LinkLabel label="입력하기" style={styles.inputLabel} />;
     default:
       return <Text style={styles.rowValue}>{entry.row.value}</Text>;
   }

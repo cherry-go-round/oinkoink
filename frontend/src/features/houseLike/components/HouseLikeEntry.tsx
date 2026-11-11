@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -70,7 +71,7 @@ export function HouseLikeEntry({
         <View style={styles.savedButtons}>
           <View style={styles.savedButton}>
             <Button
-              label="주택 바로보기 ›"
+              label="주택 바로보기"
               size="small"
               onPress={() => onSavedHousePress(savedHouse.recruitUnitId)}
             />
@@ -121,7 +122,7 @@ export function HouseLikeEntry({
         />
       </View>
       <Text style={[styles.text, copy.isPressable && styles.pressableText]}>{copy.text}</Text>
-      {copy.isPressable ? <Text style={styles.chevron}>›</Text> : null}
+      {copy.isPressable ? <Icon name="chevron-right" size={16} color={colors.textAccent} /> : null}
     </>
   );
 
@@ -178,10 +179,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   pressableText: {
-    color: colors.textAccent,
-  },
-  chevron: {
-    ...textStyles.body16Bold,
     color: colors.textAccent,
   },
   savedBox: {

@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { LinkLabel } from '@/components/LinkLabel';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
@@ -29,7 +30,7 @@ export function HouseViewLink({ noticeId, house }: HouseViewLinkProps) {
       }
       style={styles.container}
     >
-      <Text style={styles.label}>주택 바로보기 ›</Text>
+      <LinkLabel label="주택 바로보기" style={styles.label} />
     </Pressable>
   );
 }

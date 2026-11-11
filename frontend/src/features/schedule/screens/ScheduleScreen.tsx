@@ -8,6 +8,7 @@ import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
 import { getRequestState } from '@/api/queryState';
 import { ErrorState } from '@/components/ErrorState';
+import { Icon } from '@/components/Icon';
 import { MOCK_TODAY } from '@/features/home/mocks';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
@@ -132,7 +133,7 @@ export function ScheduleScreen() {
             hitSlop={spacing[12]}
             onPress={() => handleMonthChange(-1)}
           >
-            <Text style={styles.monthArrow}>‹</Text>
+            <Icon name="chevron-left" size={20} color={colors.textSecondary} />
           </Pressable>
           <Text style={styles.monthTitle}>{formatYearMonth(monthStart)}</Text>
           <Pressable
@@ -141,7 +142,7 @@ export function ScheduleScreen() {
             hitSlop={spacing[12]}
             onPress={() => handleMonthChange(1)}
           >
-            <Text style={styles.monthArrow}>›</Text>
+            <Icon name="chevron-right" size={20} color={colors.textSecondary} />
           </Pressable>
         </View>
         <MonthCalendar
@@ -215,10 +216,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     height: sizes.monthDayRowHeight,
     paddingHorizontal: spacing[16],
-  },
-  monthArrow: {
-    ...textStyles.symbol20Medium,
-    color: colors.textSecondary,
   },
   monthTitle: {
     ...textStyles.title18Bold,

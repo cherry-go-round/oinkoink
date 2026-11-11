@@ -20,6 +20,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
+import { Icon } from '@/components/Icon';
+import { LinkLabel } from '@/components/LinkLabel';
 import { getAsOfDate } from '@/features/announcements/receipt';
 import { getHousingApplicationDetail, getNextTasks } from '@/features/application/api';
 import { useReviewSubmission } from '@/features/application/hooks/useApplicationDetail';
@@ -351,7 +353,7 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
                 })
               }
             >
-              <Text style={styles.noticeLink}>신청 구분 고르기 ›</Text>
+              <LinkLabel label="신청 구분 고르기" style={styles.noticeLink} />
             </Pressable>
           </View>
         )}
@@ -419,7 +421,11 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
                         </View>
                       )}
                     </View>
-                    <Text style={styles.expandLabel}>{isOpen ? '접기' : '펼치기 ›'}</Text>
+                    <LinkLabel
+                      label={isOpen ? '접기' : '펼치기'}
+                      style={styles.expandLabel}
+                      hasArrow={!isOpen}
+                    />
                   </Pressable>
                   {isOpen && (
                     <View style={styles.list}>
@@ -561,7 +567,7 @@ function DocumentRow({
           onPress={onCheckPress}
           style={[styles.checkbox, summary.isChecked && styles.checkboxChecked]}
         >
-          {summary.isChecked && <Text style={styles.checkMark}>✓</Text>}
+          {summary.isChecked && <Icon name="check" size={16} color={colors.textInverse} />}
         </Pressable>
         <View style={styles.rowTexts}>
           <Text
@@ -576,7 +582,7 @@ function DocumentRow({
           {subText && <Text style={styles.rowSub}>{subText}</Text>}
           {onEvidencePress && (
             <Pressable accessibilityRole="link" hitSlop={spacing[8]} onPress={onEvidencePress}>
-              <Text style={styles.evidenceLink}>공고문에서 보기 ›</Text>
+              <LinkLabel label="공고문에서 보기" style={styles.evidenceLink} />
             </Pressable>
           )}
         </View>
@@ -763,10 +769,6 @@ const styles = StyleSheet.create({
   checkboxChecked: {
     borderColor: colors.textAccent,
     backgroundColor: colors.textAccent,
-  },
-  checkMark: {
-    ...textStyles.body14Bold,
-    color: colors.textInverse,
   },
   rowTexts: {
     flex: 1,

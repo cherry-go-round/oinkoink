@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
+import { LinkLabel } from '@/components/LinkLabel';
 import { getScheduleDotColor, ScheduleDayRow } from '@/features/schedule/components/ScheduleDayRow';
 import { HOME_DAY_ROW_LIMIT, sortDayItems } from '@/features/schedule/scheduleRows';
 import type { ScheduleItem } from '@/features/schedule/types';
@@ -88,7 +90,7 @@ export function ScheduleCalendar({
           hitSlop={spacing[12]}
           onPress={() => handleWeekChange(-7)}
         >
-          <Text style={styles.arrow}>‹</Text>
+          <Icon name="chevron-left" size={20} color={colors.textSecondary} />
         </Pressable>
         <Text style={styles.weekRange}>{formatWeekRange(weekStart)}</Text>
         <Pressable
@@ -97,7 +99,7 @@ export function ScheduleCalendar({
           hitSlop={spacing[12]}
           onPress={() => handleWeekChange(7)}
         >
-          <Text style={styles.arrow}>›</Text>
+          <Icon name="chevron-right" size={20} color={colors.textSecondary} />
         </Pressable>
       </View>
 
@@ -184,7 +186,7 @@ export function ScheduleCalendar({
               onPress={() => handleMorePress(selected.date)}
               style={styles.more}
             >
-              <Text style={styles.moreLabel}>{`외 ${hiddenCount}건 일정 탭에서 보기 ›`}</Text>
+              <LinkLabel label={`외 ${hiddenCount}건 일정 탭에서 보기`} style={styles.moreLabel} />
             </Pressable>
           )}
         </View>
@@ -206,10 +208,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     height: sizes.calendarRowHeight,
-  },
-  arrow: {
-    ...textStyles.title18Bold,
-    color: colors.textSecondary,
   },
   weekRange: {
     ...textStyles.body14Bold,

@@ -3,6 +3,7 @@ import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/Badge';
+import { LinkLabel } from '@/components/LinkLabel';
 import { colors, sheetShadow } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -98,7 +99,7 @@ export function EvidencePanel({
                 hitSlop={spacing[8]}
                 style={styles.previousLink}
               >
-                <Text style={styles.link}>‹ 이전 근거</Text>
+                <LinkLabel label="이전 근거" style={styles.link} direction="back" />
               </Pressable>
             )}
             <Pressable
@@ -106,7 +107,11 @@ export function EvidencePanel({
               onPress={hasNext ? onNextPress : onClosePress}
               hitSlop={spacing[8]}
             >
-              <Text style={styles.link}>{hasNext ? '다음 근거 ›' : '닫기'}</Text>
+              <LinkLabel
+                label={hasNext ? '다음 근거' : '닫기'}
+                style={styles.link}
+                hasArrow={hasNext}
+              />
             </Pressable>
           </View>
         </>
