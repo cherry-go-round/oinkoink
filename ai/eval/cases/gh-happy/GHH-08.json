@@ -1,0 +1,144 @@
+{
+  "case_id": "GHH-08",
+  "product_key": "GH|HAPPY|경기행복주택",
+  "notice_version_id": "NV-GH-839-1",
+  "judge_date": "2026-10-26",
+  "title": "청년 단독세대주 소득 4,576,037원(1인 120% 1원 초과) → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1996-04-01",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 수원시",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 4576037,
+      "applicant_total_assets": 100000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "UNIVERSITY",
+      "income_work_period": 36,
+      "is_artist": false,
+      "is_unemployment_benefit_eligible": false,
+      "is_national_merit": false,
+      "workplace_sido": "경기도",
+      "workplace_sigungu": "경기도 수원시"
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "OTHER",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "세대원·단독세대주는 본인 기준 4,576,036원 이하 → 1원 초과",
+      "pages": [
+        "공고문 p.17~19 3-2-1 청년"
+      ]
+    },
+    {
+      "condition": "대학생(재학·취업준비 아님)·신혼부부(미혼)·주거급여(수급자 아님)·고령자(65세 미만)·주거약자(장애 등 없음) 아님",
+      "pages": [
+        "공고문 p.15~17 3-1 대학생",
+        "공고문 p.19~21 3-3 신혼부부·한부모가족",
+        "공고문 p.21 3-4 주거급여수급자",
+        "공고문 p.21~22 3-5-1 고령자",
+        "공고문 p.19 3-2-2 청년(주거약자)",
+        "공고문 p.22 3-5-2 고령자(주거약자)"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

@@ -1,0 +1,158 @@
+{
+  "case_id": "GHH-17",
+  "product_key": "GH|HAPPY|경기행복주택",
+  "notice_version_id": "NV-GH-839-1",
+  "judge_date": "2026-10-26",
+  "title": "고령자 본인 등록 장애인(용인시) → 고령자·고령자(주거약자) 지원 가능",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1958-03-03",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 용인시",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 1500000,
+      "applicant_total_assets": 100000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [
+        "SELF"
+      ],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "HIGH_SCHOOL",
+      "income_work_period": 480,
+      "is_artist": false,
+      "is_unemployment_benefit_eligible": false,
+      "is_national_merit": false,
+      "disability_severity": "SEVERE"
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "university_school_type",
+      "workplace_sido",
+      "workplace_sigungu"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "OTHER",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "VULNERABLE",
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "고령자: 만 65세 이상(1961.10.16. 포함 이전 출생) 무주택세대구성원",
+      "pages": [
+        "공고문 p.2~3 입주자격 요약",
+        "공고문 p.21~22 3-5-1 고령자"
+      ]
+    },
+    {
+      "condition": "1인 120% 4,576,036원 이하, 세대 총자산 3억4,500만·자동차 4,542만 이하. 경쟁 시 추첨(순위·거주 요건 없음)",
+      "pages": [
+        "공고문 p.21~22 3-5-1 고령자"
+      ]
+    },
+    {
+      "condition": "고령자(주거약자): 고령자 일반공급 요건을 모두 갖춘 장애인",
+      "pages": [
+        "공고문 p.22 3-5-2 고령자(주거약자)"
+      ]
+    },
+    {
+      "condition": "대학생·청년(65세, 사회초년생 종사기간 5년 초과)·신혼부부·주거급여 아님",
+      "pages": [
+        "공고문 p.15~17 3-1 대학생",
+        "공고문 p.17~19 3-2-1 청년",
+        "공고문 p.19~21 3-3 신혼부부·한부모가족",
+        "공고문 p.21 3-4 주거급여수급자"
+      ]
+    }
+  ],
+  "trap": null
+}

@@ -47,6 +47,8 @@ PRODUCTS = {
         ("NV-LH-2015122300020933-1", "NV-LH-2015122300020965-1"),
         "LMC-",
     ),
+    # 654: 개발 DB에 하나뿐인 GH 경기행복주택(24개 단지, 단지마다 1순위 지역이 다름)
+    "gh-happy": ("GH|HAPPY|경기행복주택", "NV-GH-839-1", "GHH-"),
 }
 RESULTS = set(OverallResult.__args__)  # type: ignore[attr-defined]
 REASONS = set(ReasonCode.__args__)  # type: ignore[attr-defined]
