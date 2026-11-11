@@ -378,19 +378,22 @@ export function findMockDocumentProgress(
       stage: 'APPLY',
       prepared: 0,
       total: 0,
+      conditionalCount: 0,
       deadline: null,
     };
   }
   const stage = state ? getMockDocumentStage(state) : set.stage;
-  const { prepared, total } = countProgress(
-    getStageDocuments(set, stage).map((mock) => toDocument(applicationId, stage, mock)),
+  const documents = getStageDocuments(set, stage).map((mock) =>
+    toDocument(applicationId, stage, mock),
   );
+  const { prepared, total } = countProgress(documents);
   return {
     applicationId,
-    progress: total > 0 ? 'READY' : 'NO_TARGETS',
+    progress: documents.length > 0 ? 'READY' : 'NO_TARGETS',
     stage,
     prepared,
     total,
+    conditionalCount: documents.filter((document) => document.decision === 'CONDITIONAL').length,
     // mock 제출 마감은 기본 단계에만 있다
     deadline: stage === set.stage ? set.deadline : null,
   };

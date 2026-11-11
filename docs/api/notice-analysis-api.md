@@ -313,6 +313,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 10 화면은 「해당하면 내는 서류」 안을 이 이름의 소제목으로 묶는다. 줄마다 붙던 「해당 시」 칩은 뺐다
 - B20 `myConditionGroups`를 더했다. 신청 기록의 선정순위(순위 규칙 이름)와 신청자 유형에 맞는 묶음 이름 목록이다. 화면은 이 묶음을 맨 위에 「내 신청 유형」으로 펼치고 나머지는 접는다
 
+### 11/11 해당자 서류만 있는 단계의 진행률 (-649)
+
+- B22 `progress`를 셀 대상이 아니라 지금 단계의 서류 수(B20 `totalCount`)로 정한다. 서류가 1건 이상이면 `READY`라 해당자 서류만 있는 단계는 `READY`에 `total` `0`이 된다
+- B22 `conditionalCount`를 더했다. 지금 단계의 해당자 서류 수다. 화면은 `total`이 `0`이면 「해당하면 내는 서류 n개」로 서류 체크 입구를 보인다
+- 전에는 해당자 서류만 있는 단계가 `NO_TARGETS`라 신청 상세의 서류 체크 입구가 사라졌다
+
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
 - B15를 더했다. 07·07-6 카드의 안내다. 목록·상세 호출과 분리해 대조 실패가 목록을 막지 않는다
@@ -6319,6 +6325,7 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 - 분자는 `state`가 `PREPARED`·`REPLACED_BY_MYMY`인 대상, 분모는 위 대상 전체다. 재확인이 필요한 대상(`needsReconfirmation`)은 미준비라 분자에서 빠진다
 - 다른 단계·정정 전 판본·선별에서 빠진 요건의 체크 값은 B20에 나오지 않으므로 세지 않는다. 신청 상태가 바뀌어 단계가 바뀌면 새 단계 대상만 센다
 - **`total`은 체크 대상 수다.** B20 `totalCount`는 해당자 서류까지 센 서류 수라 단위가 다르다
+- 지금 단계 서류가 모두 해당자 서류면 체크 전에는 `total`이 `0`이다. 이때도 `progress`는 `READY`이고 화면은 `conditionalCount`로 입구를 보인다(-649)
 
 ### 응답
 
@@ -6331,6 +6338,7 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
   "trackNeeded": false,
   "prepared": 3,
   "total": 8,
+  "conditionalCount": 2,
   "groups": [
     { "acquireType": "POST_FORM", "prepared": 1, "total": 1 },
     { "acquireType": "EXTERNAL_ISSUE", "prepared": 1, "total": 6 },
@@ -6342,12 +6350,13 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 
 | 필드 | 설명 |
 | --- | --- |
-| `progress` | `READY` 대상 1건 이상 / `NO_TARGETS` 서류 정보는 있지만 지금 단계 대상 0건 / `DOCUMENT_INFO_MISSING` B20 `documentInfo: MISSING`(직접 입력·분석 없음·요건 없음). 0건은 이 값으로 구분한다 |
+| `progress` | `READY` 지금 단계 서류 1건 이상(필수·해당자, B20 `totalCount` > 0) / `NO_TARGETS` 서류 정보는 있지만 지금 단계 서류 0건 / `DOCUMENT_INFO_MISSING` B20 `documentInfo: MISSING`(직접 입력·분석 없음·요건 없음). `READY`여도 해당자 서류만 있으면 `total`이 `0`일 수 있다(-649) |
 | `stage` | 신청 상태로 정한 지금 서류 단계. B20 `currentStage`와 같다 |
 | `basis.status` | 기록한 진행 상태 |
 | `basis.statusFlow` | 공고 절차(B3과 같음). 직접 입력이거나 공급 틀을 모르면 `null`. 단계 근거 한 줄(「서류제출 대상이라 심사 서류를 준비해요」 등)은 FE가 `stage`·`status`·`statusFlow`로 만든다 |
 | `trackNeeded` | B20과 같다 |
 | `prepared`·`total` | 준비한 대상 수 / 대상 수. 비율은 내리지 않는다. `progress`가 `READY`가 아니면 둘 다 `0` |
+| `conditionalCount` | 지금 단계의 해당자(`CONDITIONAL`) 서류 수. 사람 수가 아니라 서류 수다. `progress`가 `READY`가 아니면 `0`(-649) |
 | `groups[]` | 출처별 수. 순서와 `acquireType`은 B20 `groups[]`와 같다. `total` 합 = 전체 `total`. 대상이 없으면 `[]` |
 | `deadline` | 지금 단계의 제출 마감 일정. 모양은 B17 `due`와 같다. 지난 일정도 내린다. 그 단계의 일정이 없거나 공고 미연결·취소면 `null` |
 

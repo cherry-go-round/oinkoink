@@ -84,6 +84,7 @@ class DocumentProgressIntegrationTest {
         assertThat(response.basis().status()).isEqualTo("DOCUMENT_TARGET");
         assertThat(response.prepared()).isZero();
         assertThat(response.total()).isEqualTo(3);
+        assertThat(response.conditionalCount()).isEqualTo(2);
         assertThat(response.groups()).extracting(Group::acquireType, Group::prepared, Group::total)
             .containsExactly(tuple("POST_FORM", 0, 1), tuple("EXTERNAL_ISSUE", 0, 2));
     }
@@ -164,6 +165,20 @@ class DocumentProgressIntegrationTest {
         assertThat(trackMissing.progress()).isEqualTo(Progress.NO_TARGETS);
         assertThat(trackMissing.trackNeeded()).isTrue();
         assertThat(trackMissing.total()).isZero();
+    }
+
+    /** 입주 후 단계는 해당자 서류(DR-M08-20) 1건뿐이라 셀 대상이 0이어도 서류가 있다(-649). */
+    @Test
+    void stageWithOnlyConditionalDocumentsIsReadyWithZeroTotal() {
+        jdbc.sql("update housing.housing_application_record set current_status = 'CONTRACTED' "
+            + "where housing_application_record_id = 990301").update();
+
+        DocumentProgressResponse response = service.getProgress(OWNER, JUDGED);
+
+        assertThat(response.stage()).isEqualTo(DocumentStage.AFTER_HOUSING);
+        assertThat(response.progress()).isEqualTo(Progress.READY);
+        assertThat(response.total()).isZero();
+        assertThat(response.conditionalCount()).isEqualTo(1);
     }
 
     @Test

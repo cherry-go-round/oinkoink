@@ -18,6 +18,7 @@ import com.oinkoink.domain.housingapplication.application.exception.ApplicationN
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.domain.ApplicationFlowRule;
 import com.oinkoink.domain.housingapplication.domain.DocumentDeadlineRule;
+import com.oinkoink.domain.housingapplication.domain.DocumentDecision;
 import com.oinkoink.domain.housingapplication.domain.DocumentProgress;
 import com.oinkoink.domain.housingapplication.domain.DocumentProgress.CheckTarget;
 import com.oinkoink.domain.housingapplication.domain.ScheduleEntry;
@@ -65,23 +66,32 @@ public class DocumentProgressService {
         ApplicationFlow flow = notice.flow();
         return new DocumentProgressResponse(
             applicationId,
-            decideProgress(list.documentInfo(), progress.total()),
+            decideProgress(list.documentInfo(), list.totalCount()),
             list.currentStage(),
             new StageBasis(record.status(), flow == null ? null : flow.name()),
             list.trackNeeded(),
             progress.prepared(),
             progress.total(),
+            countConditional(list),
             progress.groups().stream()
                 .map(group -> new Group(group.group(), group.prepared(), group.total()))
                 .toList(),
             deadline);
     }
 
-    private static Progress decideProgress(DocumentInfo documentInfo, int total) {
+    private static Progress decideProgress(DocumentInfo documentInfo, int documentCount) {
         if (documentInfo == DocumentInfo.MISSING) {
             return Progress.DOCUMENT_INFO_MISSING;
         }
-        return total == 0 ? Progress.NO_TARGETS : Progress.READY;
+        return documentCount == 0 ? Progress.NO_TARGETS : Progress.READY;
+    }
+
+    /** 지금 단계의 해당자 서류 수. 체크 전에는 진행률에 들지 않아 {@code total}이 0이어도 화면이 이 수로 입구를 보인다. */
+    private static int countConditional(DocumentListResponse list) {
+        return (int) list.groups().stream()
+            .flatMap(group -> group.documents().stream())
+            .filter(document -> document.decision() == DocumentDecision.CONDITIONAL)
+            .count();
     }
 
     /** B20의 체크 항목을 묶음 순서대로 편다. B20이 이미 (요건, 단계, 사람)마다 한 항목만 담는다. */

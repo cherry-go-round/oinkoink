@@ -62,6 +62,7 @@ class DocumentProgressControllerTest {
             false,
             1,
             2,
+            3,
             List.of(new Group("EXTERNAL_ISSUE", 1, 2)),
             new Deadline("DOC_SUBMIT", "END", "서류제출", "FIXED", LocalDate.of(2026, 10, 28), LocalTime.of(16, 0))));
 
@@ -70,6 +71,7 @@ class DocumentProgressControllerTest {
             .andExpect(jsonPath("$.data.basis.status").value("DOCUMENT_TARGET"))
             .andExpect(jsonPath("$.data.prepared").value(1))
             .andExpect(jsonPath("$.data.total").value(2))
+            .andExpect(jsonPath("$.data.conditionalCount").value(3))
             .andExpect(jsonPath("$.data.groups[0].acquireType").value("EXTERNAL_ISSUE"))
             .andExpect(jsonPath("$.data.deadline.date").value("2026-10-28"))
             .andExpect(jsonPath("$.data.deadline.time").value("16:00"));
