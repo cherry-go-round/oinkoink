@@ -1,4 +1,4 @@
-import { DOCUMENT_STAGE_LABELS } from './checklist';
+import { DOCUMENT_STAGE_LABELS } from './labels';
 import {
   findMockApplicationDocuments,
   findMockDocumentDetail,
