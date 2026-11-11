@@ -13,6 +13,7 @@ DB에 두 번(원래 id·새 id) 생겨도 적재 때와 같은 결과가 나온
 
 결과 JSON 안에서 바뀐 id와 정확히 같은 문자열 값을 모두 바꾼다(근거 목록·부모 id·표 출처 등).
 조항 원문 글은 문자열 비교 대상이 아니라 바뀌지 않는다. DB는 읽기만 하는 쪽이 넘긴다.
+`reextract`는 저장·비교 전에 `remap_result_clause_ids`로 거친다(683).
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
+
+from oinkoink_ai.schema.result import ExtractionResult
 
 
 @dataclass
@@ -79,6 +82,16 @@ def remap_clause_ids(
         report.mapping[cid] = fresh
         report.added += 1
     return replace_clause_ids(result, report.mapping), report
+
+
+def remap_result_clause_ids(
+    result: ExtractionResult, existing: Mapping[str, str], revision: int
+) -> tuple[ExtractionResult, RemapReport]:
+    """`remap_clause_ids`를 추출 결과 모델에 쓴다. 객체의 차수는 바꾸지 않는다."""
+    data, report = remap_clause_ids(result.model_dump(mode="json"), existing, revision)
+    if not report.mapping:
+        return result, report
+    return ExtractionResult.model_validate(data), report
 
 
 def replace_clause_ids(node: Any, mapping: Mapping[str, str]) -> Any:

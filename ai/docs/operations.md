@@ -82,6 +82,8 @@ sudo docker exec -i oinkoink-ai-worker python -m oinkoink_ai.worker reextract --
 - 그 차수 뒤에 코드가 새로 만든 묶음(예: 497 LEASE)은 기록이 없다. 점검은 빈 출력으로 두고 이름을 남기며, 실행은 GMS로 부른다.
 - 공고당 크레딧 상한 `--credit-limit`(기본 20000).
 - 실행은 처리 기록·보고를 `runs/{공고 버전}/{새 차수}/`에 남겨, 다음에도 그 차수를 다시 쓸 수 있다. 판정 개방 값은 건드리지 않는다.
+- 점검·실행 모두 공개 차수와 비교하기 전에 조항 id를 DB 조항 글에 맞춰 다시 매긴다(`remap_clause_ids`, 683). 공개 차수 뒤에 파싱·표 후처리가 바뀌어 같은 id에 다른 글이 와도, 바뀐 조항만 `<원래 id>-n<차수>`로 새로 넣고 새 차수로 저장한다. 로그 「조항 id 그대로·DB id 다시 씀·새 id」 수를 본다.
+- 한 공고의 저장이 실패해도 남은 공고를 계속 보고 결과 코드 1로 끝난다. 로그 「저장 실패」 공고만 계획에 남겨 다시 돌린다(GMS 응답은 S3 캐시에 있어 크레딧이 들지 않는다).
 
 ### 로컬에서 만든 결과를 적재 스크립트로 넣기 (396·525)
 
@@ -92,7 +94,7 @@ sudo docker exec -i oinkoink-ai-worker python -m oinkoink_ai.worker reextract --
    - `check`: 저장을 시험하고 되돌린다(쓰기 없음).
    - `load`: 확인받은 뒤 새 차수를 저장·공개한다.
    - `verify`: 공개 차수·차수 목록·파일과 같음·판정 개방 값·다른 공고 차수가 그대로인지 본다.
-3. 파싱 후처리가 바뀌어 조항 id가 밀렸으면 `store/clause_remap.py`의 `remap_clause_ids`를 거친다(525). 거치지 않으면 같은 id의 다른 글을 `save_notice_revision`이 막는다.
+3. 파싱 후처리가 바뀌어 조항 id가 밀렸으면 `store/clause_remap.py`의 `remap_clause_ids`를 거친다(525). 거치지 않으면 같은 id의 다른 글을 `save_notice_revision`이 막는다. 위 `reextract`는 이미 거친다(683).
 4. 다시 적재해 `payload_json`을 덮었으면 `convert-pdf --apply`를 다시 돌린다.
 
 예: [396 결과 문서](../../docs/result/ai/S15P31A303-396-gongju-reload.md), [525 결과 문서](../../docs/result/ai/S15P31A303-525-reload-clause-remap.md), `store/README.md` `clause_remap.py` 칸.

@@ -212,6 +212,24 @@ def get_latest_rule_revision(conn: psycopg.Connection, notice_version_id: str) -
     return int(row["revision"])
 
 
+def list_clause_hashes(conn: psycopg.Connection, notice_version_id: str) -> dict[str, str]:
+    """그 공고 버전에 저장한 조항 {조항 id: text_hash}(모든 차수가 같이 쓴다). 없으면 빈 dict.
+
+    재추출 결과를 저장하기 전에 조항 id를 다시 매길 때 쓴다(`clause_remap`, 683).
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT e.source_clause_id, e.text_hash
+            FROM source_evidence e
+            JOIN notice_version v ON v.notice_version_id = e.notice_version_id
+            WHERE v.source_notice_version_id = %s
+            """,
+            (notice_version_id,),
+        )
+        return {r["source_clause_id"]: r["text_hash"] for r in cur.fetchall()}
+
+
 def add_notice_documents(
     conn: psycopg.Connection, notice_version_id: str, documents: Sequence[Document]
 ) -> int:
