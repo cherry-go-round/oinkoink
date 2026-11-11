@@ -1,14 +1,14 @@
 package com.oinkoink.domain.housingapplication.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchService.RestrictionMatch;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Guidance;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
@@ -16,8 +16,6 @@ import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Rel
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 
 class MultipleApplicationNoticeAssemblerTest {
-    private final MultipleApplicationNoticeAssembler assembler =
-        new MultipleApplicationNoticeAssembler(mock(MultipleApplicationReviewQueryRepository.class));
 
     @Test
     @DisplayName("한 카드에 예비 지위 교체와 입주 명부 제외 안내가 겹치면 예비 지위 교체가 먼저다")
@@ -25,7 +23,7 @@ class MultipleApplicationNoticeAssemblerTest {
         var moveIn = review(10, "A-1", "MOVE_IN_CLEAR", Wording.MOVE_IN_WILL_CLEAR);
         var replaced = review(10, "Z-9", "RESERVE_REPLACED", Wording.RESERVE_MAY_BE_REPLACED);
 
-        var response = assembler.toResponse(List.of(moveIn, replaced));
+        var response = MultipleApplicationNoticeAssembler.toResponse(List.of(moveIn, replaced), Map.of());
 
         assertThat(response.items()).extracting(item -> item.restrictionCode())
             .containsExactly("RESERVE_REPLACED", "MOVE_IN_CLEAR");
@@ -34,9 +32,9 @@ class MultipleApplicationNoticeAssemblerTest {
     @Test
     @DisplayName("입주 명부 제외 안내는 상대 공고와 상대 기록 상태를 응답에 담고 그 밖의 안내는 상태를 비운다")
     void exposesCounterpartStatusOnlyForMoveInClear() {
-        var response = assembler.toResponse(List.of(
+        var response = MultipleApplicationNoticeAssembler.toResponse(List.of(
             review(10, "A-1", "MOVE_IN_CLEAR", Wording.MOVE_IN_MAY_CLEAR),
-            review(11, "B-1", "RESERVE_REPLACED", Wording.RESERVE_MAY_BE_REPLACED)));
+            review(11, "B-1", "RESERVE_REPLACED", Wording.RESERVE_MAY_BE_REPLACED)), Map.of());
 
         assertThat(response.items()).filteredOn(item -> item.applicationId().equals("10")).singleElement()
             .satisfies(item -> {
@@ -47,10 +45,10 @@ class MultipleApplicationNoticeAssemblerTest {
             .satisfies(item -> assertThat(item.counterpartStatus()).isNull());
     }
 
-    private static Review review(long applicationId, String restrictionId, String code, Wording wording) {
+    private static RestrictionMatch review(long applicationId, String restrictionId, String code, Wording wording) {
         boolean moveIn = code.equals("MOVE_IN_CLEAR");
         var guidance = new Guidance(code, Label.STATUS_CHECK, wording, ReleaseEvent.STATUS_END, null, false, "N-A",
             "공고 A", List.of("clause"), "N-X", "공고 X", moveIn ? ApplicationStatus.SELECTED : null);
-        return new Review(applicationId, "NV-A", 0, restrictionId, List.of(), guidance);
+        return new RestrictionMatch(applicationId, "NV-A", 0, restrictionId, List.of(), guidance);
     }
 }

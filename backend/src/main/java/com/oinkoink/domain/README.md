@@ -31,8 +31,8 @@ domain/
 ## 계층별 위치
 
 `housingapplication`의 중복신청 공통 대조(-188)는 `MultipleApplicationRule`(순수 규칙),
-`MultipleApplicationReviewService`(공개 application 계약), `JdbcMultipleApplicationReviewQueryRepository`(본인 기록·현재 공개 조항 조회)로 구성한다.
-공고 상세 안내(B14 -377)는 `NoticeMultipleApplicationService`, 카드 안내(B15·B1 -376)는 `MultipleApplicationNoticeService`가 이 계약을 호출하고, `MultipleApplicationNoticeAssembler`가 정렬·건수·응답을 조립한다. 기록 두 건을 함께 보는 안내는 `ReserveReplacementRule`(예비 지위 교체, -312)과 `MoveInClearRule`(당첨·계약 완료에 따른 명부 제외, -380)이 맡고, 카드 안내(B1·B15)에만 합친다. 문장은 FE가 문형 코드와 값으로 만든다. [계약과 데이터 한계](../../../../../../../docs/api/S15P31A303-188-duplicate-application-contract.md)를 참고한다.
+`RestrictionMatchService`(공개 application 계약, 결과 한 건은 `RestrictionMatch`), `JdbcRestrictionMatchQueryRepository`(본인 기록·현재 공개 조항·상품 이름 조회)로 구성한다.
+공고 상세 안내(B14 -377)는 `NoticeMultipleApplicationService`, 카드 안내(B15·B1 -376)는 `MultipleApplicationNoticeService`가 이 계약으로 대조 결과와 상품 이름을 받고, static 변환 `MultipleApplicationNoticeAssembler`가 정렬·건수·응답을 조립한다. 기록 두 건을 함께 보는 안내는 `ReserveReplacementRule`(예비 지위 교체, -312)과 `MoveInClearRule`(당첨·계약 완료에 따른 명부 제외, -380)이 맡고, 카드 안내(B1·B15)에만 합친다. 문장은 FE가 문형 코드와 값으로 만든다. [계약과 데이터 한계](../../../../../../../docs/api/S15P31A303-188-duplicate-application-contract.md)를 참고한다.
 
 - Controller·HTTP 입력 검증은 `presentation`에 둔다.
 - 업무 실행 순서와 공개 사용 사례는 `application`에 둔다. 결과 DTO는 `application/dto/response`, 화면용 조립 코드는 application 협력 클래스로 제공한다. `presentation`과 `application`의 하위 패키지는 [백엔드 지침](../../../../../../AGENTS.md#계층-안의-하위-패키지)을 따른다(S15P31A303-436).

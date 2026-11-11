@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchService.RestrictionMatch;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
@@ -20,16 +20,14 @@ import com.oinkoink.domain.notice.application.exception.NoticeDetailNotFoundExce
 public class NoticeMultipleApplicationService {
     private final NoticeQueryRepository noticeQueryRepository;
     private final ApplicationRecordQueryRepository recordQueryRepository;
-    private final MultipleApplicationReviewService reviews;
-    private final MultipleApplicationNoticeAssembler assembler;
+    private final RestrictionMatchService matchService;
 
     public NoticeMultipleApplicationService(NoticeQueryRepository noticeQueryRepository,
         ApplicationRecordQueryRepository recordQueryRepository,
-        MultipleApplicationReviewService reviews, MultipleApplicationNoticeAssembler assembler) {
+        RestrictionMatchService matchService) {
         this.noticeQueryRepository = noticeQueryRepository;
         this.recordQueryRepository = recordQueryRepository;
-        this.reviews = reviews;
-        this.assembler = assembler;
+        this.matchService = matchService;
     }
 
     /**
@@ -47,16 +45,17 @@ public class NoticeMultipleApplicationService {
         if (ids.isEmpty()) {
             return new MultipleApplicationNoticeResponse(0, List.of());
         }
-        List<Review> found = reviews.findForNotice(memberId, ids, noticeId);
+        List<RestrictionMatch> found = matchService.findForNotice(memberId, ids, noticeId);
         boolean applied = records.stream().anyMatch(record -> noticeId.equals(record.noticeId()));
-        return assembler.toResponse(applied ? reviewForAppliedNotice(found) : found);
+        List<RestrictionMatch> matches = applied ? reviewForAppliedNotice(found) : found;
+        return MultipleApplicationNoticeAssembler.toResponse(matches, matchService.findProductNames(matches));
     }
 
-    private static List<Review> reviewForAppliedNotice(List<Review> found) {
+    private static List<RestrictionMatch> reviewForAppliedNotice(List<RestrictionMatch> found) {
         return found.stream()
-            .flatMap(review -> MultipleApplicationRule.reviewForAppliedNotice(review.guidance())
-                .map(guidance -> new Review(review.applicationId(), review.sourceVersionId(), review.ruleRevision(),
-                    review.restrictionId(), review.productKeys(), guidance))
+            .flatMap(match -> MultipleApplicationRule.reviewForAppliedNotice(match.guidance())
+                .map(guidance -> new RestrictionMatch(match.applicationId(), match.sourceVersionId(),
+                    match.ruleRevision(), match.restrictionId(), match.productKeys(), guidance))
                 .stream())
             .toList();
     }

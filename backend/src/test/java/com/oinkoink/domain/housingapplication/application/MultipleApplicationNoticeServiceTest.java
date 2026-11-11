@@ -2,6 +2,7 @@ package com.oinkoink.domain.housingapplication.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -16,7 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchService.RestrictionMatch;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Guidance;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
@@ -27,10 +28,8 @@ class MultipleApplicationNoticeServiceTest {
     private static final long MEMBER_ID = 7;
 
     private final ApplicationRecordQueryRepository cards = mock(ApplicationRecordQueryRepository.class);
-    private final MultipleApplicationReviewService reviews = mock(MultipleApplicationReviewService.class);
-    private final MultipleApplicationReviewQueryRepository query = mock(MultipleApplicationReviewQueryRepository.class);
-    private final MultipleApplicationNoticeService service = new MultipleApplicationNoticeService(cards, reviews,
-        new MultipleApplicationNoticeAssembler(query));
+    private final RestrictionMatchService reviews = mock(RestrictionMatchService.class);
+    private final MultipleApplicationNoticeService service = new MultipleApplicationNoticeService(cards, reviews);
 
     @Test
     @DisplayName("회원의 진행 중 기록 전체를 대조해 지금 신청 불가 먼저 전체 안내를 반환한다")
@@ -40,7 +39,7 @@ class MultipleApplicationNoticeServiceTest {
             review(2, "dup-c", Label.FUTURE_IMPACT, List.of("LH:YOUTH")),
             review(1, "dup-a", Label.CURRENT_RESTRICTION, List.of("LH:YOUTH")),
             review(2, "dup-b", Label.CURRENT_RESTRICTION, List.of("LH:YOUTH"))));
-        when(query.findProductNames(Set.of("LH:YOUTH"))).thenReturn(Map.of("LH:YOUTH", "청년매입임대"));
+        when(reviews.findProductNames(anyList())).thenReturn(Map.of("LH:YOUTH", "청년매입임대"));
 
         var response = service.findActiveNotices(MEMBER_ID);
 
@@ -90,7 +89,7 @@ class MultipleApplicationNoticeServiceTest {
         when(reviews.findForRecords(MEMBER_ID, Set.of(1L, 2L))).thenReturn(List.of(
             review(1, "dup-a", Label.CURRENT_RESTRICTION, List.of("LH:YOUTH", "LH:NEWLYWED")),
             review(2, "dup-b", Label.CURRENT_RESTRICTION, List.of("LH:YOUTH", "LH:UNMAPPED"))));
-        when(query.findProductNames(Set.of("LH:YOUTH", "LH:NEWLYWED", "LH:UNMAPPED"))).thenReturn(Map.of(
+        when(reviews.findProductNames(anyList())).thenReturn(Map.of(
             "LH:YOUTH", "청년", "LH:NEWLYWED", "신혼"));
 
         var notices = service.findNotices(MEMBER_ID, Set.of(1L, 2L));
@@ -106,8 +105,9 @@ class MultipleApplicationNoticeServiceTest {
         when(cards.findActiveSummaries(MEMBER_ID)).thenReturn(records);
     }
 
-    private static Review review(long applicationId, String restrictionId, Label label, List<String> products) {
-        return new Review(applicationId, "NV-OLD", 1, restrictionId, products,
+    private static RestrictionMatch review(long applicationId, String restrictionId, Label label,
+        List<String> products) {
+        return new RestrictionMatch(applicationId, "NV-OLD", 1, restrictionId, products,
             new Guidance("DOC_SUBMITTED", label, Wording.RESTRICTED, ReleaseEvent.ANNOUNCEMENT,
                 LocalDate.of(2026, 12, 14), false, "N-OLD", "제주 청년매입", List.of("C-1")));
     }

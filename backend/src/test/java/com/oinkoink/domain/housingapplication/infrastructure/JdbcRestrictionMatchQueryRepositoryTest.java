@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchQueryRepository;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -24,9 +24,9 @@ import com.oinkoink.support.TestcontainersConfiguration;
 @Import(TestcontainersConfiguration.class)
 @Transactional
 @Sql({"/notice/sample-notices.sql", "/housingapplication/application-fixture.sql"})
-class JdbcMultipleApplicationReviewQueryRepositoryTest {
+class JdbcRestrictionMatchQueryRepositoryTest {
     @Autowired
-    private MultipleApplicationReviewQueryRepository query;
+    private RestrictionMatchQueryRepository query;
 
     @Autowired
     private JdbcTemplate jdbc;

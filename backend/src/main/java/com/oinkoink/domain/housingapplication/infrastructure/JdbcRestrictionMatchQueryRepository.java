@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchQueryRepository;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Procedure;
@@ -29,11 +29,11 @@ import tools.jackson.databind.json.JsonMapper;
 /** 현재 공개된 공고 버전·차수의 조항을 읽는다. 신청에 저장된 과거 차수를 최신 안내에 재사용하지 않는다. */
 @Repository
 @Transactional(readOnly = true)
-public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApplicationReviewQueryRepository {
+public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQueryRepository {
     private final JdbcClient jdbc;
     private final JsonMapper mapper;
 
-    public JdbcMultipleApplicationReviewQueryRepository(JdbcClient jdbc, JsonMapper mapper) {
+    public JdbcRestrictionMatchQueryRepository(JdbcClient jdbc, JsonMapper mapper) {
         this.jdbc = jdbc;
         this.mapper = mapper;
     }
@@ -73,7 +73,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
             """;
 
     @Override
-    public List<Context> findRecords(long memberId, Set<Long> ids) {
+    public List<MatchRecord> findRecords(long memberId, Set<Long> ids) {
         if (ids.isEmpty()) {
             return List.of();
         }
@@ -82,11 +82,11 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
                 and not a.is_completed and a.termination_reason is null
             order by a.housing_application_record_id
             """).param("member", memberId).param("ids", ids)
-            .query((rs, row) -> toContext(rs, false)).list();
+            .query((rs, row) -> toMatchRecord(rs, false)).list();
     }
 
     @Override
-    public List<Context> findReserveRecordsForNotice(long memberId, Set<Long> ids) {
+    public List<MatchRecord> findReserveRecordsForNotice(long memberId, Set<Long> ids) {
         if (ids.isEmpty()) {
             return List.of();
         }
@@ -96,7 +96,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
                 and a.current_status='RESERVE'
             order by a.housing_application_record_id
             """).param("member", memberId).param("ids", ids)
-            .query((rs, row) -> toContext(rs, true)).list();
+            .query((rs, row) -> toMatchRecord(rs, true)).list();
     }
 
     /**
@@ -104,13 +104,13 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
      * 종료 목록으로 옮겼어도 읽는다(ADR 0008: 계약 완료로 옮긴 기록은 종료 사유가 없다). 사유가 있는 종료는 읽지 않는다.
      */
     @Override
-    public List<Context> findMoveInSignals(long memberId) {
+    public List<MatchRecord> findMoveInSignals(long memberId) {
         return jdbc.sql(SELECT_RECORDS.formatted("join") + """
                 and a.termination_reason is null
                 and (a.current_status='CONTRACTED' or a.current_status='SELECTED' and not a.is_completed)
             order by a.housing_application_record_id
             """).param("member", memberId)
-            .query((rs, row) -> toContext(rs, false)).list();
+            .query((rs, row) -> toMatchRecord(rs, false)).list();
     }
 
     @Override
@@ -126,7 +126,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
     }
 
     @Override
-    public Optional<Context> findNotice(String noticeId) {
+    public Optional<MatchRecord> findNotice(String noticeId) {
         return jdbc.sql("""
             select n.service_notice_id, coalesce(v.payload_json->>'title', n.title) as title,
                    coalesce(v.payload_json->>'product_key', m.supply_type_key) as product,
@@ -144,11 +144,11 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
             left join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
             where n.service_notice_id=:id
               and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
-            """).param("id", noticeId).query((rs, row) -> toContext(rs, false)).optional();
+            """).param("id", noticeId).query((rs, row) -> toMatchRecord(rs, false)).optional();
     }
 
     @Override
-    public Optional<Context> findReserveNotice(String noticeId) {
+    public Optional<MatchRecord> findReserveNotice(String noticeId) {
         return jdbc.sql("""
             select n.service_notice_id, coalesce(v.payload_json->>'title', n.title) as title,
                    coalesce(v.payload_json->>'product_key', m.supply_type_key) as product,
@@ -174,7 +174,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
             ) loc on true
             where n.service_notice_id=:id
               and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
-            """).param("id", noticeId).query((rs, row) -> toContext(rs, true)).optional();
+            """).param("id", noticeId).query((rs, row) -> toMatchRecord(rs, true)).optional();
     }
 
     @Override
@@ -190,7 +190,7 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
             .list().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
-    private Context toContext(ResultSet rs, boolean reserveForNotice) throws SQLException {
+    private MatchRecord toMatchRecord(ResultSet rs, boolean reserveForNotice) throws SQLException {
         long version = rs.getLong("notice_version_id");
         Integer revision = rs.getObject("rule_revision", Integer.class);
         String currentStatus = rs.getString("current_status");
@@ -200,13 +200,14 @@ public class JdbcMultipleApplicationReviewQueryRepository implements MultipleApp
                 : ApplicationStatus.valueOf(currentStatus),
             rs.getBoolean("is_completed"), rs.getString("termination_reason"), rs.getBoolean("submitted"));
         if (revision == null) {
-            return new Context(rs.getLong("housing_application_record_id"), rs.getString("source_notice_version_id"),
-                0, record, Procedure.UNKNOWN, List.of(), toFacts(rs, List.of()));
+            return new MatchRecord(rs.getLong("housing_application_record_id"),
+                rs.getString("source_notice_version_id"), 0, record, Procedure.UNKNOWN, List.of(),
+                toFacts(rs, List.of()));
         }
         String track = rs.getString("track");
         List<DatedEvent> schedule = findSchedule(version, revision, track, reserveForNotice && track == null);
         JsonNode supporting = mapper.readTree(rs.getString("supporting_objects_json"));
-        return new Context(rs.getLong("housing_application_record_id"), rs.getString("source_notice_version_id"),
+        return new MatchRecord(rs.getLong("housing_application_record_id"), rs.getString("source_notice_version_id"),
             revision, record, procedure(rs.getString("procedure")),
             findRestrictions(version, revision, schedule, supporting), toFacts(rs, schedule));
     }

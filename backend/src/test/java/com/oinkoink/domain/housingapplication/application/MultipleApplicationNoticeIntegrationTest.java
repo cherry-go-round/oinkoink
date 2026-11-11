@@ -49,7 +49,7 @@ class MultipleApplicationNoticeIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private MultipleApplicationReviewQueryRepository reviewQuery;
+    private RestrictionMatchQueryRepository reviewQuery;
 
     @Autowired
     private ApplicationRecordQueryRepository cards;
@@ -308,8 +308,7 @@ class MultipleApplicationNoticeIntegrationTest {
     }
 
     private MultipleApplicationNoticeService service(Clock clock) {
-        return new MultipleApplicationNoticeService(cards, new MultipleApplicationReviewService(reviewQuery, clock),
-            new MultipleApplicationNoticeAssembler(reviewQuery));
+        return new MultipleApplicationNoticeService(cards, new RestrictionMatchService(reviewQuery, clock));
     }
 
     private static Clock at(String instant) {

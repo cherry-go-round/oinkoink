@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchService.RestrictionMatch;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.Item;
 
@@ -18,14 +19,12 @@ import com.oinkoink.domain.housingapplication.application.dto.response.MultipleA
 @Transactional(readOnly = true)
 public class MultipleApplicationNoticeService {
     private final ApplicationRecordQueryRepository recordQueryRepository;
-    private final MultipleApplicationReviewService reviews;
-    private final MultipleApplicationNoticeAssembler assembler;
+    private final RestrictionMatchService matchService;
 
     public MultipleApplicationNoticeService(ApplicationRecordQueryRepository recordQueryRepository,
-        MultipleApplicationReviewService reviews, MultipleApplicationNoticeAssembler assembler) {
+        RestrictionMatchService matchService) {
         this.recordQueryRepository = recordQueryRepository;
-        this.reviews = reviews;
-        this.assembler = assembler;
+        this.matchService = matchService;
     }
 
     /** 대조 오류는 그대로 전달한다. 빈 목록은 제한 없음으로 읽힐 수 있어 실패를 대신하지 않는다. */
@@ -35,13 +34,18 @@ public class MultipleApplicationNoticeService {
         if (ids.isEmpty()) {
             return new MultipleApplicationNoticeResponse(0, List.of());
         }
-        return assembler.toResponse(reviews.findForRecords(memberId, ids));
+        return matchRecords(memberId, ids);
     }
 
     /** 카드에는 한 줄만 쓰므로 표시 순서가 가장 앞선 안내를 고른다. 없는 기록은 안내가 없거나 확인하지 못한 것이다. */
     public Map<Long, Item> findNotices(long memberId, Set<Long> ids) {
-        return assembler.toResponse(reviews.findForRecords(memberId, ids)).items().stream()
+        return matchRecords(memberId, ids).items().stream()
             .collect(Collectors.toMap(item -> Long.valueOf(item.applicationId()), Function.identity(),
                 (first, next) -> first));
+    }
+
+    private MultipleApplicationNoticeResponse matchRecords(long memberId, Set<Long> ids) {
+        List<RestrictionMatch> matches = matchService.findForRecords(memberId, ids);
+        return MultipleApplicationNoticeAssembler.toResponse(matches, matchService.findProductNames(matches));
     }
 }

@@ -1,7 +1,7 @@
 # 188 중복신청 공통 application 계약
 
 - 티켓: [S15P31A303-188](https://ssafy.atlassian.net/browse/S15P31A303-188)
-- 구현: `MultipleApplicationReviewService` (`housingapplication.application`)
+- 구현: `RestrictionMatchService` (`housingapplication.application`)
 - 근거: [DUP 기획 사본](https://docs.google.com/document/d/1gDzTocRnnS99YOHeQZgG-ii7fSPVU6SyoiqnDKb3msQ/edit) DUP-01~05, [FE-BE API 명세](notice-analysis-api.md) B1~B6·신청 관리 코드.
 
 ## 호출
@@ -13,7 +13,7 @@ service.findForRecords(memberId, Set.of(applicationId1, applicationId2));
 service.findForNotice(memberId, Set.of(applicationId1, applicationId2), targetNoticeId);
 ```
 
-두 메서드 모두 `List<Review>`를 반환한다. HTTP 엔드포인트가 아니다. 없는 ID·다른 회원·직접 입력·종료·삭제 기록은 제외한다. 신규 공고 조회에서는 같은 공고의 기록을 제외한다. 신규 공고 상품을 확인하지 못하면 빈 목록이다. 조회 오류는 예외로 전달하며 HTTP 소비자가 실패 정책을 적용한다.
+두 메서드 모두 `List<RestrictionMatch>`를 반환한다. HTTP 엔드포인트가 아니다. 없는 ID·다른 회원·직접 입력·종료·삭제 기록은 제외한다. 신규 공고 조회에서는 같은 공고의 기록을 제외한다. 신규 공고 상품을 확인하지 못하면 빈 목록이다. 조회 오류는 예외로 전달하며 HTTP 소비자가 실패 정책을 적용한다.
 
 | 결과 | 의미 |
 | --- | --- |

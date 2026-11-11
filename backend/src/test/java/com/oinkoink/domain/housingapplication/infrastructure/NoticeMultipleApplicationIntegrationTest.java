@@ -18,10 +18,9 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationNoticeAssembler;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService;
 import com.oinkoink.domain.housingapplication.application.NoticeMultipleApplicationService;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchQueryRepository;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchService;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse;
 import com.oinkoink.domain.housingapplication.application.dto.response.MultipleApplicationNoticeResponse.Item;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
@@ -50,7 +49,7 @@ class NoticeMultipleApplicationIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private MultipleApplicationReviewQueryRepository reviewQuery;
+    private RestrictionMatchQueryRepository reviewQuery;
 
     @Autowired
     private ApplicationRecordQueryRepository cards;
@@ -68,10 +67,9 @@ class NoticeMultipleApplicationIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        var reviews = new MultipleApplicationReviewService(reviewQuery,
+        var reviews = new RestrictionMatchService(reviewQuery,
             TestClocks.fixedAt(Instant.parse("2026-12-01T00:00:00Z")));
-        service = new NoticeMultipleApplicationService(notices, cards, reviews,
-            new MultipleApplicationNoticeAssembler(reviewQuery));
+        service = new NoticeMultipleApplicationService(notices, cards, reviews);
         product(JEJU, """
             {"product_key":"LH:YOUTH","schedule_pattern":"DOCS_FIRST","title":"제주 청년매입"}
             """);
