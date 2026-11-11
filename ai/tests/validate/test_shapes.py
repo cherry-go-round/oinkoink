@@ -88,4 +88,34 @@ def test_find_hits_and_bundles() -> None:
     assert [h.rule_id for h in find_shape_hits(result, ["output_missing"])] == [
         "R-aaaaaaaa-B07-U01"
     ]
-    assert set(SHAPES) == {"unsupported_without_placeholder", "output_missing"}
+    assert set(SHAPES) == {
+        "unsupported_without_placeholder",
+        "unsupported_rank_always",
+        "selected_unit_const",
+        "output_missing",
+    }
+
+
+SELECTED_UNIT = {
+    "all": [
+        {"cmp": "==", "left": {"selected": "recruit_unit"}, "right": {"const": "평택고덕"}},
+        {"in": {"user": "residence_sigungu"}, "set": ["경기도 평택시"]},
+    ]
+}
+
+
+def test_find_rank_placeholder_and_selected_unit() -> None:
+    """657 GH 경기행복주택: 청년 1순위 항상 참 자리표시(B11), 신혼부부 단지 이름 비교(B13)."""
+    result = _result(
+        _rule("R-aaaaaaaa-B11-07", method="UNSUPPORTED", condition=ALWAYS),
+        _rule("R-aaaaaaaa-B11-08", method="UNSUPPORTED", condition=HOUSE),
+        _rule("R-aaaaaaaa-B13-10", condition=SELECTED_UNIT),
+        _rule("R-aaaaaaaa-B13-11", condition=ALWAYS),  # ENGINE 항상 참은 맞지 않음
+    )
+
+    hits = find_shape_hits(result, ["unsupported_rank_always", "selected_unit_const"])
+
+    assert {(h.shape, h.rule_id) for h in hits} == {
+        ("unsupported_rank_always", "R-aaaaaaaa-B11-07"),
+        ("selected_unit_const", "R-aaaaaaaa-B13-10"),
+    }

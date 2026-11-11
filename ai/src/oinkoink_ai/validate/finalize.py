@@ -13,8 +13,9 @@
   무주택 조건끼리는 `all`로 합치고, 금지 효과가 낀 자가 확인 규칙은 각각 묻는 요건으로 둔다.
 - ⑨ 뭉친 표 칸을 근거로 쓴 규칙, ⑩ 재추출 뒤 규칙 수가 크게 준 묶음의 규칙
   → certainty = NEEDS_REVIEW.
-- ⑪ 취업준비생에게만 묻는 칸(졸업일·최종 학교 유형)을 쓰는 갈래에 `is_job_seeker == true`를
-  더한다(494, `job_seeker.py`).
+- ⑪ 취업준비생에게만 묻는 칸(졸업일·최종 학교 유형)을 쓰는 갈래에 `is_job_seeker == true`를,
+  국가유공자에게만 묻는 칸(구분·상이 등급·통보 순위)을 쓰는 갈래에 `is_national_merit == true`를
+  더한다(494·657, `job_seeker.py`).
 """
 
 import json
@@ -38,7 +39,7 @@ from oinkoink_ai.schema.codes import (
 )
 from oinkoink_ai.schema.models import HouseholdScope, LookupTable, Rule
 from oinkoink_ai.validate.checks import NOT_COVERED, OUT_OF_SCOPE, ClauseIndex
-from oinkoink_ai.validate.job_seeker import add_job_seeker_gate
+from oinkoink_ai.validate.job_seeker import add_job_seeker_gate, add_national_merit_gate
 
 # ⑩ 재추출 뒤 급감: 1차 규칙이 이만큼 이상인데 최종이 절반 미만(154 B20: 7개 → 0개)
 SHRINK_MIN_RULES = 4
@@ -116,12 +117,19 @@ def validate_bundle_extraction(
 
 
 def _add_job_seeker_gates(rules: list[Rule], report: BundleValidation) -> list[Rule]:
-    """⑪ 취업준비생 갈래에 `is_job_seeker == true`가 없으면 더한다(494)."""
+    """⑪ 취업준비생·국가유공자 갈래에 `is_job_seeker`·`is_national_merit == true`가 없으면
+    더한다(494·657)."""
     fixed_rules = []
     for rule in rules:
         fixed = add_job_seeker_gate(rule)
         if fixed is not None:
             report.marks.append(f"⑪ {rule.rule_id}: 취업준비생 갈래에 is_job_seeker 조건을 더함")
+        rule = fixed or rule
+        fixed = add_national_merit_gate(rule)
+        if fixed is not None:
+            report.marks.append(
+                f"⑪ {rule.rule_id}: 국가유공자 갈래에 is_national_merit 조건을 더함"
+            )
         fixed_rules.append(fixed or rule)
     return fixed_rules
 

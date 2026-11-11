@@ -16,8 +16,9 @@
 - ⑤ natural_key 중복: 세대범위·값참조표가 묶음끼리 같은 키를 내면 뒤의 것에 내용 해시를
   붙여 나눈다(convert와 같은 방식). 규칙은 ②에서 합치거나 충돌로 묶여 남지 않는다.
 - 경로 식별 조건: 합친 규칙에서 `type_condition`을 유도한다(`track_conditions`, 336).
-- 우선공급 요건: 원문이 "일반공급대상자의 요건을 모두 갖추고"이면 같은 대상 일반공급의 자격 규칙을
-  우선공급 경로에 복제한다(408). 우선공급에 같은 topic 규칙이 있으면 그것을 쓴다.
+- 우선공급·주거약자 요건: 원문이 "일반공급대상자의 요건을 모두 갖추고"이면 같은 대상 일반공급의 자격
+  규칙을 우선공급(408)·주거약자(657) 경로에 복제한다. 그 경로에 같은 topic 규칙이 있으면 그것을
+  쓴다.
 - 요건 배제: 자격완화 공고가 배제한 소득·총자산 요건을 신청 자격 규칙에서 뺀다(448).
 - 배점 중복: 한 배점표 항목이 코드 여럿으로 나뉘고 근거가 "중복 대상은 하나만 인정"이면 규칙에
   같은 `points_exclusive_group`을 넣는다(396).
@@ -509,12 +510,17 @@ _INHERITS_GENERAL = re.compile(
 )
 
 
+# 일반공급 요건을 물려받는 공급구분과 복제 규칙 id 뒤붙이. 주거약자는 GH 경기행복주택(654)
+_INHERIT_SUFFIX = {SupplyClass.PRIORITY: "P", SupplyClass.VULNERABLE: "V"}
+
+
 def _inherit_general_requirements(
     rules: list[Rule], prep: NoticePrep, clause_texts: Mapping[str, str], report: NoticeValidation
 ) -> list[Rule]:
-    """우선공급이 일반공급 요건을 모두 갖추라고 하면, 같은 대상의 일반공급 자격 규칙을 우선공급
-    경로에 복제한다(-408 재호출). 묶음이 계층 절마다 나뉘어 우선공급 절에는 순위·배점만 남고
-    소득·자산 같은 요건이 빠졌다. 우선공급에 같은 topic의 자기 규칙이 있으면 그것을 쓴다.
+    """우선공급·주거약자가 일반공급 요건을 모두 갖추라고 하면, 같은 대상의 일반공급 자격 규칙을
+    그 경로에 복제한다(-408 재호출, 주거약자는 -657). 묶음이 계층 절마다 나뉘어 우선공급·주거약자
+    절에는 해당 요건·순위만 남고 나이·소득·자산 같은 요건이 빠졌다. 그 경로에 같은 topic의 자기
+    규칙이 있으면 그것을 쓴다.
     """
     if not any(_INHERITS_GENERAL.search(text) for text in clause_texts.values()):
         return rules
@@ -528,7 +534,8 @@ def _inherit_general_requirements(
     copies: list[Rule] = []
     for track in prep.apply_tracks:
         general = by_type.get(track.applicant_type)
-        if track.supply_class != SupplyClass.PRIORITY or general is None:
+        suffix = _INHERIT_SUFFIX.get(track.supply_class)
+        if suffix is None or general is None:
             continue
         own = own_topics.get(track.apply_track_id, set())
         inherited = [
@@ -543,7 +550,7 @@ def _inherit_general_requirements(
             copies.append(
                 rule.model_copy(
                     update={
-                        "rule_id": f"{rule.rule_id}-P",
+                        "rule_id": f"{rule.rule_id}-{suffix}",
                         "apply_track_id": track.apply_track_id,
                         "natural_key": f"{track.natural_key}|{rest}",
                     }
@@ -552,7 +559,7 @@ def _inherit_general_requirements(
         if inherited:
             topics = ", ".join(sorted({_topic_of(r) for r in inherited}))
             report.marks.append(
-                f"P6b 우선공급 {track.natural_key}: 일반공급 요건 {len(inherited)}개 복제({topics})"
+                f"P6b {track.natural_key}: 일반공급 요건 {len(inherited)}개 복제({topics})"
             )
     return rules + copies
 

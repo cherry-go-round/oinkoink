@@ -835,6 +835,36 @@ def test_priority_track_inherits_general_requirements(sample) -> None:
     assert copied.natural_key == "NEWLYWED|PRIORITY|DEFAULT|-|APPLY|INCOME"
 
 
+def test_vulnerable_track_inherits_general_requirements(sample) -> None:
+    """657 GH 경기행복주택: 「청년계층의 일반공급대상자의 요건을 모두 갖추고」(청년 주거약자)면
+    청년 일반공급의 자격 규칙(소득)을 주거약자 경로에 복제한다. 순위 규칙은 복제하지 않는다."""
+    tracks = (
+        _track(ApplicantType.YOUTH, SupplyClass.GENERAL, "청년", 1),
+        _track(ApplicantType.YOUTH, SupplyClass.VULNERABLE, "청년 ( 주거약자 )", 2),
+    )
+    rules = [
+        _rule(sample, 0, "청년|-|APPLY|INCOME", rule_id="R-t-B11-03"),
+        _rule(sample, 4, "청년|RANK=1|SELECT|RESIDENCE", rule_id="R-t-B11-07"),
+        _rule(sample, 0, "청년 ( 주거약자 )|-|APPLY|DISABLED", rule_id="R-t-B12-01"),
+    ]
+    labels = {
+        "R-t-B11-03": "YOUTH|GENERAL|DEFAULT",
+        "R-t-B11-07": "YOUTH|GENERAL|DEFAULT",
+        "R-t-B12-01": "YOUTH|VULNERABLE|DEFAULT",
+    }
+    texts = {
+        "C-x-0102": "현재 청년계층의 일반공급대상자의 요건을 모두 갖추고 , 다음 중 하나에 해당하는"
+    }
+    report = validate_notice_extraction(
+        [BundleValidation("B11", rules=rules)], labels, _prep(*tracks), clause_texts=texts
+    )
+    vulnerable = sorted(r.rule_id for r in report.rules if r.apply_track_id == "AT-T1-2")
+
+    assert vulnerable == ["R-t-B11-03-V", "R-t-B12-01"]
+    copied = next(r for r in report.rules if r.rule_id == "R-t-B11-03-V")
+    assert copied.natural_key == "YOUTH|VULNERABLE|DEFAULT|-|APPLY|INCOME"
+
+
 def test_priority_track_without_inherit_sentence_keeps_own_rules(sample) -> None:
     report = _finish_tiers(sample, {"C-x-0206": "아래 1순위의 요건을 갖춘 자"})
     priority = sorted(r.rule_id for r in report.rules if r.apply_track_id == "AT-T1-3")

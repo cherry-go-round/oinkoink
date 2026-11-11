@@ -67,6 +67,42 @@ def is_unsupported_without_placeholder(rule: Rule) -> bool:
     return not any(name.startswith(_UNJUDGEABLE_PREFIXES) for name in names)
 
 
+def is_unsupported_rank_always(rule: Rule) -> bool:
+    """미등록 순위 부여 규칙이 아무 칸도 읽지 않는다(항상 참 자리표시).
+
+    657 GH 경기행복주택 청년 1순위: 단지마다 다른 1순위 지역을 담지 못해 순위를 통째로 확인 필요로
+    두었다. 지시 657-v1은 계층 모집 단지 지역의 합집합으로 쓴다.
+    """
+    if rule.method != JudgmentMethod.UNSUPPORTED or rule.effect.kind != EffectKind.ASSIGN_RANK:
+        return False
+    if (rule.source_label or "").startswith(OUTPUT_MISSING_LABEL):
+        return False  # 출력 없음은 그 모양이 잡는다
+    return not list(_iter_field_names(rule.model_dump(mode="json", by_alias=True)["condition"]))
+
+
+def compares_selected_unit(rule: Rule) -> bool:
+    """고른 모집단위(`{"selected": "recruit_unit"}`)를 상수와 비교한다.
+
+    657 GH 경기행복주택 신혼부부: LLM이 단지 이름을 상수로 써서 모집단위 id와 맞지 않고, 엔진은
+    고른 모집단위를 몰라 입력 필요가 된다.
+    """
+    return _has_selected_unit_const(rule.model_dump(mode="json", by_alias=True)["condition"])
+
+
+def _has_selected_unit_const(node: Any) -> bool:
+    if isinstance(node, list):
+        return any(_has_selected_unit_const(child) for child in node)
+    if not isinstance(node, dict):
+        return False
+    sides = [node.get("left"), node.get("right")]
+    if "cmp" in node and any(
+        isinstance(s, dict) and s.get("selected") == "recruit_unit" for s in sides
+    ):
+        if any(isinstance(s, dict) and "const" in s for s in sides):
+            return True
+    return any(_has_selected_unit_const(value) for value in node.values())
+
+
 def _iter_field_names(node: Any) -> Iterator[str]:
     if isinstance(node, list):
         for child in node:
@@ -102,6 +138,28 @@ SHAPES: dict[str, ProblemShape] = {
             _find_by_rule(
                 "unsupported_without_placeholder",
                 is_unsupported_without_placeholder,
+                lambda rule: f"{rule.effect.kind} {rule.subject_label}",
+            ),
+        ),
+        ProblemShape(
+            "unsupported_rank_always",
+            "미등록 순위 부여 규칙이 아무 칸도 읽지 않는다(항상 참 자리표시)."
+            " 지시 657-v1로 다시 부르면 단지별 순위 지역을 합집합으로 쓴다",
+            _find_by_rule(
+                "unsupported_rank_always",
+                is_unsupported_rank_always,
+                lambda rule: (
+                    f"순위 {rule.scope_unit.value if rule.scope_unit else '-'} {rule.subject_label}"
+                ),
+            ),
+        ),
+        ProblemShape(
+            "selected_unit_const",
+            "고른 모집단위를 상수(단지 이름)와 비교하는 규칙."
+            " 지시 657-v1로 다시 부르면 합집합으로 쓴다",
+            _find_by_rule(
+                "selected_unit_const",
+                compares_selected_unit,
                 lambda rule: f"{rule.effect.kind} {rule.subject_label}",
             ),
         ),
