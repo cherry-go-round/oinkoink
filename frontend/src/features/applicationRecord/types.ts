@@ -53,6 +53,8 @@ export interface PriorityCategoryOption {
   sourceLabel: string;
   /** 규칙 거주지 조건의 지역 요약(예: 「대전광역시 유성구 거주」). 거주지 조건이 없으면 null(-672) */
   regionLabel: string | null;
+  /** 규칙 대상 이름을 다듬은 값(예: 「국가유공자 등 또는 그 유족」). 원문 표기가 번호뿐일 때 쓴다. 없으면 null(-672) */
+  subjectLabel: string | null;
 }
 
 /** B9 응답. */

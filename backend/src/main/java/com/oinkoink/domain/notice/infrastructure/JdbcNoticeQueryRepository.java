@@ -409,7 +409,9 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
         return jdbcClient.sql("""
                 select c.source_apply_track_id, (r.payload_json->'effect'->>'value')::numeric::int as rank,
                        r.source_rule_id, r.natural_key, r.payload_json->>'topic_code' as topic_code,
-                       r.payload_json->>'source_label' as source_label, r.condition_json::text as condition_json
+                       r.payload_json->>'source_label' as source_label,
+                       r.payload_json->>'subject_label' as subject_label,
+                       r.condition_json::text as condition_json
                 from housing.assessment_rule r
                 left join housing.housing_application_category c on c.apply_track_id = r.apply_track_id
                 where r.notice_version_id = :noticeVersionId and r.rule_revision = :ruleRevision
@@ -427,6 +429,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                     rs.getString("source_rule_id"),
                     itemCode(rs.getString("topic_code"), rs.getString("natural_key")),
                     Objects.requireNonNullElse(rs.getString("source_label"), ""),
+                    rs.getString("subject_label"),
                     List.copyOf(residence.regions),
                     residence.excluded);
             })

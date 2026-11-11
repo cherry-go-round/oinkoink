@@ -73,6 +73,7 @@ function createPriorityOption(
     itemCode,
     sourceLabel,
     regionLabel: null,
+    subjectLabel: null,
   };
 }
 
