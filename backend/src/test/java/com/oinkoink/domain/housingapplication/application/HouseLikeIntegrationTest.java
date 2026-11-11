@@ -119,6 +119,22 @@ class HouseLikeIntegrationTest {
         assertThat(honorHills.nearby()).as("주변 시설을 구하지 않은 단지").isEmpty();
     }
 
+    /**
+     * SH 공고는 SH주택정보 단지가 기관 단지로 들어온다(-507). 「강동리엔파크 11단지」·「14단지」처럼 숫자만 다른 단지도 이름 그대로
+     * 잇는다(-636).
+     */
+    @Test
+    void complexesDifferingOnlyInNumberAreLinkedByFullName() {
+        insertComplex(0, "강동리엔파크 14단지", null);
+        insertComplex(1, "강동리엔파크 11단지", null);
+        service.likeHouse(member, NOTICE, new House(GANGDONG, "29S"), null);
+
+        Complex complex = service.findLikes(member, NOTICE, null).likes().getFirst().complex();
+
+        assertThat(complex).isNotNull();
+        assertThat(complex.name()).isEqualTo("강동리엔파크 11단지");
+    }
+
     @Test
     void singleComplexNoticeShowsItsOverviewPhotoFirst() {
         insertComplex(0, "강동리엔파크 11단지", null);

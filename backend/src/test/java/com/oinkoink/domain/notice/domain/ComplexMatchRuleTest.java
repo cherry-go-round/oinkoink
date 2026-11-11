@@ -9,7 +9,7 @@ import java.util.OptionalInt;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-/** 모집단위 ↔ 기관 단지 잇기(-608). 이름은 개발 DB LH 공고의 실제 값이다(11/10). */
+/** 모집단위 ↔ 기관 단지 잇기(-608, SH·GH -636). 이름은 개발 DB의 실제 값이다(LH 11/10, SH·GH 11/11). */
 class ComplexMatchRuleTest {
     /** N-LH-0000061206 평택·안성 10년 공공임대 리츠, 기관 목록 순서 */
     private static final List<@Nullable String> PYEONGTAEK = List.of(
@@ -62,6 +62,36 @@ class ComplexMatchRuleTest {
         assertThat(ComplexMatchRule.findComplexIndex(dongtan, "A53블록")).hasValue(0);
         assertThat(ComplexMatchRule.findComplexIndex(dongtan, "A4-1블록")).hasValue(2);
         assertThat(ComplexMatchRule.findComplexIndex(dongtan, "지원6-2블록")).isEmpty();
+    }
+
+    /** 숫자·영문만 다른 단지는 지명(한글)만으로 가를 수 없어 전체 이름으로 가른다(-636) */
+    @Test
+    void sameFullNameSplitsComplexesDifferingOnlyInNumbersOrLatin() {
+        List<@Nullable String> gangdong = List.of("강동리엔파크 11단지", "강동리엔파크 14단지");
+        List<@Nullable String> gyeonggi = List.of(
+            "화성진안1 경기행복주택", "화성진안2 경기행복주택", "평택BIX 경기행복주택", "연천BIX 경기행복주택",
+            "평택고덕 경기행복주택");
+
+        assertThat(ComplexMatchRule.findComplexIndex(gangdong, "강동리엔파크 14단지")).hasValue(1);
+        assertThat(ComplexMatchRule.findComplexIndex(gyeonggi, "화성 진안2")).hasValue(1);
+        assertThat(ComplexMatchRule.findComplexIndex(gyeonggi, "평택BIX")).hasValue(2);
+        assertThat(ComplexMatchRule.findComplexIndex(gyeonggi, "평택 고덕")).hasValue(4);
+    }
+
+    /** SH 모집단위 이름 끝의 리츠 표기와 괄호는 빼고, 괄호 안 지구(「수색9」)는 남겨 비교한다(-636) */
+    @Test
+    void sameFullNameIgnoresSeoulReitsSuffixAndSpacing() {
+        List<@Nullable String> sh = List.of("DMC센트럴 자이(증산2)", "DMC SK뷰(수색9)", "고덕그라시움");
+
+        assertThat(ComplexMatchRule.findComplexIndex(sh, "DMC SK뷰(수색9)_ 서울리츠2호")).hasValue(1);
+        assertThat(ComplexMatchRule.findComplexIndex(sh, "DMC센트럴자이 (증산2)_서울리츠2호")).hasValue(0);
+        assertThat(ComplexMatchRule.findComplexIndex(sh, "고덕 그라시움")).hasValue(2);
+    }
+
+    @Test
+    void duplicatedFullNameFallsBackToTheOtherSteps() {
+        assertThat(ComplexMatchRule.findComplexIndex(List.of("은뜨락", "은뜨락"), "은뜨락 (서울리츠1호)"))
+            .as("같은 이름이 둘이면 고르지 않는다").isEmpty();
     }
 
     @Test

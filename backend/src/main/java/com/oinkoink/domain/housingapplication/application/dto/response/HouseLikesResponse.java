@@ -29,8 +29,8 @@ public record HouseLikesResponse(String noticeId, @Nullable String trackId, int 
      * @param rentConditional 행이 여럿이라 하나로 정하지 못했으면 true. A15와 같이 「주택형·신청 조건에 따라 달라요」
      * @param saved 이 공고의 저장한 주택이면 true(06 「저장됨」 띠). 저장은 F4 이후(-535)
      * @param likedAt 찜한 시각
-     * @param complex 이 주택의 기관 단지(A28)와 그 생활환경·사진(-608). 공고에 기관 단지 목록이 없거나(매입·전세임대, 지금은
-     *     SH·GH도) 모집단위와 단지를 이을 수 없으면 null
+     * @param complex 이 주택의 기관 단지(A28)와 그 생활환경·사진(LH -608, SH·GH -636). 공고에 기관 단지 목록이 없거나
+     *     (매입·전세임대, SH 매입임대) 모집단위와 단지를 이을 수 없으면 null
      */
     public record Like(
         String recruitUnitId,
