@@ -26,6 +26,7 @@
       "is_sme_manufacturing_worker": false,
       "is_construction_worker_1yr": false,
       "has_subscription_account": true,
+      "subscription_account_type": "COMPREHENSIVE_SAVINGS",
       "subscription_join_date": "2016-01-10",
       "subscription_payment_count": 30,
       "subscription_payment_amount": 3000000,
@@ -58,6 +59,7 @@
     },
     "not_applicable_fields": [
       "last_national_rental_contract_date",
+      "rental_move_reason",
       "is_engaged"
     ]
   },
