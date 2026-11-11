@@ -15,13 +15,13 @@ import com.oinkoink.domain.notification.infrastructure.DeadlineSnapshotRepositor
 @Service
 public class DeadlineSnapshotService {
     private static final LocalTime SEND_TIME = LocalTime.of(9, 0);
-    private final DeadlineTargetQueryRepository applications;
+    private final DeadlineTargetQueryRepository targetQueryRepository;
     private final DeadlineCandidateService candidates;
     private final DeadlineSnapshotRepository snapshots;
 
-    public DeadlineSnapshotService(DeadlineTargetQueryRepository applications, DeadlineCandidateService candidates,
-        DeadlineSnapshotRepository snapshots) {
-        this.applications = applications;
+    public DeadlineSnapshotService(DeadlineTargetQueryRepository targetQueryRepository,
+        DeadlineCandidateService candidates, DeadlineSnapshotRepository snapshots) {
+        this.targetQueryRepository = targetQueryRepository;
         this.candidates = candidates;
         this.snapshots = snapshots;
     }
@@ -31,7 +31,7 @@ public class DeadlineSnapshotService {
         if (!snapshots.start(today)) {
             return;
         }
-        for (var target : applications.findTargets()) {
+        for (var target : targetQueryRepository.findTargets()) {
             var deadlines = candidates.findDeadlines(target.memberId(), target.applicationId());
             for (var deadline : deadlines) {
                 String round = round(today, deadline);

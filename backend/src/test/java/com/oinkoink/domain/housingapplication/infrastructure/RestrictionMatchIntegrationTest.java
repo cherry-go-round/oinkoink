@@ -30,9 +30,9 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewQueryRepository;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService;
-import com.oinkoink.domain.housingapplication.application.MultipleApplicationReviewService.Review;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchQueryRepository;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchService;
+import com.oinkoink.domain.housingapplication.application.RestrictionMatchService.RestrictionMatch;
 import com.oinkoink.domain.housingapplication.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.ReleaseEvent;
@@ -48,7 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Import(TestcontainersConfiguration.class)
 @Transactional
 @Sql({"/notice/sample-notices.sql", "/housingapplication/application-fixture.sql"})
-class MultipleApplicationReviewIntegrationTest {
+class RestrictionMatchIntegrationTest {
     private static final long VERSION = 900001;
     private static final Set<Long> IDS = Set.of(990101L);
     private static final String METHODS = """
@@ -60,7 +60,7 @@ class MultipleApplicationReviewIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private MultipleApplicationReviewQueryRepository query;
+    private RestrictionMatchQueryRepository query;
 
     @Autowired
     private JsonMapper mapper;
@@ -68,11 +68,11 @@ class MultipleApplicationReviewIntegrationTest {
     @Autowired
     private MockMvc mvc;
 
-    private MultipleApplicationReviewService service;
+    private RestrictionMatchService service;
 
     @BeforeEach
     void setUp() {
-        service = new MultipleApplicationReviewService(query,
+        service = new RestrictionMatchService(query,
             TestClocks.fixedAt(Instant.parse("2026-12-01T00:00:00Z")));
         jdbc.update("""
             update housing.notice_version set payload_json=payload_json ||
@@ -150,7 +150,7 @@ class MultipleApplicationReviewIntegrationTest {
     @DisplayName("I05 DB의 추후 공지·개별 안내는 먼 미래에도 날짜 경과로 바꾸지 않는다")
     void uncertainScheduleDates(String status) {
         publishStandard(status, null);
-        var future = new MultipleApplicationReviewService(query,
+        var future = new RestrictionMatchService(query,
             TestClocks.fixedAt(Instant.parse("2030-01-01T00:00:00Z")));
         assertThat(future.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.CURRENT_RESTRICTION);
@@ -224,7 +224,8 @@ class MultipleApplicationReviewIntegrationTest {
             List.of("DOC_SUBMITTED"), List.of(), "SM-main");
         activate(VERSION, 2);
         var results = service.findForNotice(990001, IDS, "N-SH428");
-        assertThat(results).extracting(Review::restrictionId).containsExactlyInAnyOrder("current", "conflict");
+        assertThat(results).extracting(RestrictionMatch::restrictionId)
+            .containsExactlyInAnyOrder("current", "conflict");
         assertThat(results).allSatisfy(result -> {
             assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-M08");
             assertThat(result.guidance().evidenceClauseIds()).containsExactly(result.restrictionId() + "-clause");
@@ -268,7 +269,7 @@ class MultipleApplicationReviewIntegrationTest {
         var before = snapshot();
         service.findForRecords(990001, IDS);
         service.findForNotice(990001, IDS, "N-SH428");
-        var future = new MultipleApplicationReviewService(query,
+        var future = new RestrictionMatchService(query,
             TestClocks.fixedAt(Instant.parse("2030-01-01T00:00:00Z")));
         assertThat(future.findForRecords(990001, IDS)).singleElement()
             .satisfies(result -> assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK));
@@ -320,7 +321,7 @@ class MultipleApplicationReviewIntegrationTest {
             assertThat(context.restrictions()).singleElement().satisfies(source ->
                 assertThat(source.rule().waitlistEnd()).isEqualTo(end)));
         for (int offset : List.of(-1, 0, 1)) {
-            var datedService = new MultipleApplicationReviewService(query, TestClocks.fixedAt(
+            var datedService = new RestrictionMatchService(query, TestClocks.fixedAt(
                 end.plusDays(offset).atStartOfDay(ZoneOffset.UTC).toInstant()));
             assertThat(datedService.findForRecords(990001, IDS)).singleElement().satisfies(result ->
                 assertThat(result.guidance().label()).isEqualTo(offset > 0
@@ -414,7 +415,7 @@ class MultipleApplicationReviewIntegrationTest {
             assertThat(context.record().status()).isEqualTo(ApplicationStatus.RESERVE);
             assertThat(context.facts().legalType()).isEqualTo("NATIONAL");
             assertThat(context.restrictions()).extracting(
-                MultipleApplicationReviewQueryRepository.SourceRestriction::restrictionId)
+                RestrictionMatchQueryRepository.SourceRestriction::restrictionId)
                 .contains("record-reserve");
         });
         assertThat(query.findNotice("N-SH428")).isPresent().get().satisfies(context -> {
@@ -812,7 +813,7 @@ class MultipleApplicationReviewIntegrationTest {
             assertThat(result.guidance().releaseEvent()).isEqualTo(ReleaseEvent.DOC_SUBMIT_END);
             assertThat(result.guidance().releaseDate()).isEqualTo(LocalDate.of(2026, 12, 10));
         });
-        var after = new MultipleApplicationReviewService(query,
+        var after = new RestrictionMatchService(query,
             TestClocks.fixedAt(Instant.parse("2026-12-11T00:00:00Z")));
         assertThat(after.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().label()).isEqualTo(Label.STATUS_CHECK);

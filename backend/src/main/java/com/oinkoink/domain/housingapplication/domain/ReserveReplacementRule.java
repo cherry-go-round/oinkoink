@@ -17,7 +17,7 @@ import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Rel
 import com.oinkoink.domain.housingapplication.domain.MultipleApplicationRule.Wording;
 
 /**
- * DUP-05. 같은 법정 유형의 예비입주자 기록 두 건을 짝지어, 먼저 나온 공고의 카드에 예비 지위가 없어졌을 수 있다고 안내한다.
+ * DUP-05. 같은 법정 유형의 예비입주자 기록 두 건을 짝지어, 먼저 나온 공고의 기록에 예비 지위가 없어졌을 수 있다고 안내한다.
  * 기록 한 건씩 보는 {@link MultipleApplicationRule#review}와 달리 기록 사이의 관계를 보며, 기록·기관 신청 상태를 변경하지 않는다.
  */
 public final class ReserveReplacementRule {
@@ -50,12 +50,12 @@ public final class ReserveReplacementRule {
 
     private enum Order { FIRST_EARLIER, SECOND_EARLIER, UNDECIDED }
 
-    /** 카드마다 안내는 최대 한 건이며 상대는 짝지어진 공고 중 가장 늦은 공고다. */
+    /** 기록마다 안내는 최대 한 건이며 상대는 짝지어진 공고 중 가장 늦은 공고다. */
     public static List<Pairing> pair(List<Candidate> candidates) {
         List<Candidate> reserves = candidates.stream().filter(ReserveReplacementRule::isCandidate).toList();
         List<Pairing> results = new ArrayList<>();
-        for (Candidate card : reserves) {
-            counterpartFor(card, reserves).ifPresent(results::add);
+        for (Candidate reserve : reserves) {
+            counterpartFor(reserve, reserves).ifPresent(results::add);
         }
         return List.copyOf(results);
     }
@@ -74,14 +74,14 @@ public final class ReserveReplacementRule {
         return List.copyOf(results);
     }
 
-    private static Optional<Pairing> counterpartFor(Candidate card, List<Candidate> reserves) {
+    private static Optional<Pairing> counterpartFor(Candidate reserve, List<Candidate> reserves) {
         Candidate latest = null;
         Order latestOrder = null;
         for (Candidate other : reserves) {
-            if (!isPair(card, other)) {
+            if (!isPair(reserve, other)) {
                 continue;
             }
-            Order order = compare(card.facts(), other.facts());
+            Order order = compare(reserve.facts(), other.facts());
             if (order == Order.SECOND_EARLIER) {
                 continue;
             }
@@ -93,21 +93,21 @@ public final class ReserveReplacementRule {
         if (latest == null || latestOrder == null) {
             return Optional.empty();
         }
-        return Optional.of(toPairing(card, latest, latestOrder));
+        return Optional.of(toPairing(reserve, latest, latestOrder));
     }
 
-    /** 380도 예비 카드 후보를 이 기준으로 고른다. */
+    /** 380도 안내 대상 예비 기록을 이 기준으로 고른다. */
     static boolean isCandidate(Candidate candidate) {
         Record record = candidate.record();
         return record.noticeId() != null && !record.completed() && record.terminationReason() == null
             && record.status() == ApplicationStatus.RESERVE && isConstructionType(candidate.facts().legalType());
     }
 
-    private static boolean isPair(Candidate card, Candidate other) {
-        return card.applicationId() != other.applicationId()
-            && !Objects.equals(card.record().noticeId(), other.record().noticeId())
-            && Objects.equals(card.facts().legalType(), other.facts().legalType())
-            && (card.evidence() != null || other.evidence() != null);
+    private static boolean isPair(Candidate reserve, Candidate other) {
+        return reserve.applicationId() != other.applicationId()
+            && !Objects.equals(reserve.record().noticeId(), other.record().noticeId())
+            && Objects.equals(reserve.facts().legalType(), other.facts().legalType())
+            && (reserve.evidence() != null || other.evidence() != null);
     }
 
     /** 공고일 → 접수 시작일 → 발표일 순으로 처음 다른 날짜가 정한다. 비교할 날짜가 불확실하면 거기서 멈추고 정하지 않는다. */
@@ -144,15 +144,15 @@ public final class ReserveReplacementRule {
             || order == Order.UNDECIDED && candidate.applicationId() > than.applicationId();
     }
 
-    private static Pairing toPairing(Candidate card, Candidate counterpart, Order order) {
-        Candidate owner = card.evidence() != null ? card : counterpart;
+    private static Pairing toPairing(Candidate reserve, Candidate counterpart, Order order) {
+        Candidate owner = reserve.evidence() != null ? reserve : counterpart;
         Evidence evidence = Objects.requireNonNull(owner.evidence());
         Wording wording = order == Order.UNDECIDED ? Wording.RESERVE_ONE_OF_TWO : Wording.RESERVE_MAY_BE_REPLACED;
         var guidance = new Guidance(CODE, Label.STATUS_CHECK, wording,
             ReleaseEvent.STATUS_END, null, false,
             Objects.requireNonNull(owner.record().noticeId()), owner.record().title(),
             evidence.clauseIds(), counterpart.record().noticeId(), counterpart.record().title());
-        return new Pairing(card.applicationId(), owner.applicationId(), evidence.restrictionId(), guidance);
+        return new Pairing(reserve.applicationId(), owner.applicationId(), evidence.restrictionId(), guidance);
     }
 
     private static Pairing toFuturePairing(Candidate record, Candidate target) {

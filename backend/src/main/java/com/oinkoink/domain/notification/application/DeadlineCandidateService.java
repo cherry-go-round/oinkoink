@@ -31,24 +31,24 @@ import com.oinkoink.domain.notice.application.NoticeQueryRepository;
 @Transactional(readOnly = true)
 public class DeadlineCandidateService {
     private static final List<String> ROUNDS = List.of("START", "D3", "D0");
-    private final ApplicationRecordQueryRepository applications;
-    private final DocumentSubmissionQueryRepository submissions;
-    private final NoticeQueryRepository notices;
+    private final ApplicationRecordQueryRepository recordQueryRepository;
+    private final DocumentSubmissionQueryRepository submissionQueryRepository;
+    private final NoticeQueryRepository noticeQueryRepository;
     private final NotificationPreferencesService preferences;
     private final Clock clock;
 
-    public DeadlineCandidateService(ApplicationRecordQueryRepository applications,
-        DocumentSubmissionQueryRepository submissions, NoticeQueryRepository notices,
+    public DeadlineCandidateService(ApplicationRecordQueryRepository recordQueryRepository,
+        DocumentSubmissionQueryRepository submissionQueryRepository, NoticeQueryRepository noticeQueryRepository,
         NotificationPreferencesService preferences, Clock clock) {
-        this.applications = applications;
-        this.submissions = submissions;
-        this.notices = notices;
+        this.recordQueryRepository = recordQueryRepository;
+        this.submissionQueryRepository = submissionQueryRepository;
+        this.noticeQueryRepository = noticeQueryRepository;
         this.preferences = preferences;
         this.clock = clock;
     }
 
     public List<Deadline> findDeadlines(long memberId, long applicationId) {
-        var record = applications.findRecord(memberId, applicationId).orElse(null);
+        var record = recordQueryRepository.findRecord(memberId, applicationId).orElse(null);
         if (record == null || record.completed() || "CONTRACTED".equals(record.summary().status())) {
             return List.of();
         }
@@ -57,16 +57,18 @@ public class DeadlineCandidateService {
         if (noticeId == null) {
             return List.of();
         }
-        var version = notices.findCurrentVersion(noticeId).orElse(null);
+        var version = noticeQueryRepository.findCurrentVersion(noticeId).orElse(null);
         if (version == null || version.ruleRevision() == null || "CANCELLED".equals(version.postStatus())) {
             return List.of();
         }
-        List<ScheduleEntry> schedule = notices.findSchedule(version.noticeVersionId(), version.ruleRevision())
+        List<ScheduleEntry> schedule = noticeQueryRepository
+            .findSchedule(version.noticeVersionId(), version.ruleRevision())
             .stream().map(item -> new ScheduleEntry(item.event(), item.trackId(), item.dateStatus(), item.startDate(),
                 item.startTime(), item.endDate(), item.endTime(), item.sourceLabel())).toList();
         var stage = DocumentStageRule.findCurrentStage(ApplicationStatus.valueOf(card.status()),
             ApplicationFlowRule.decide(version.supplyFrame(), schedule));
-        var submittedStages = submissions.findSubmissions(applicationId).stream().map(item -> item.stage()).toList();
+        var submittedStages = submissionQueryRepository.findSubmissions(applicationId).stream()
+            .map(item -> item.stage()).toList();
         boolean submitted = submittedStages.contains(stage.name());
         var documentDeadline = DocumentDeadlineRule.findDeadline(stage, card.trackId(), schedule);
         List<Deadline> result = new ArrayList<>();
