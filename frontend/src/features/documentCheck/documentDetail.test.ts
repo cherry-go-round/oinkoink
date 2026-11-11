@@ -1,8 +1,10 @@
 import {
   getDetailRows,
   getFillRuleItems,
+  getFormDetailRows,
   getIssueCriteriaText,
   isFormDocument,
+  isIssuedDocument,
   MISSING_CRITERIA_TEXT,
 } from './documentDetail';
 import { findMockDocumentDetail } from './mocks';
@@ -84,9 +86,28 @@ describe('10-1b 행', () => {
       source: null,
     });
   });
+
+  test('도장·신분증·온라인 동의처럼 떼지 않는 서류는 기준일 줄을 숨긴다(-630)', () => {
+    const missing = { ...base.issueCriteria!, missing: true, text: MISSING_CRITERIA_TEXT };
+    for (const acquireTypes of [['SELF'], ['ONLINE_SIGN']]) {
+      const rows = getDetailRows({ ...base, acquireTypes, issueCriteria: missing });
+      expect(rows.map((row) => row.label)).not.toContain('발급 기준일');
+    }
+    expect(isIssuedDocument(['EXTERNAL_ISSUE'])).toBe(true);
+    expect(isIssuedDocument(['MYMY'])).toBe(true);
+    expect(isIssuedDocument(['SELF'])).toBe(false);
+  });
 });
 
 describe('10-1a', () => {
+  test('양식 서류는 제출 방법만 행으로 보이고, 없으면 행이 없다(-630)', () => {
+    const form = { ...base, acquireTypes: ['NOTICE_FORM', 'ONLINE_SIGN'] };
+    expect(getFormDetailRows(form)).toEqual([
+      { label: '제출 방법', value: '청약플러스 온라인 업로드', source: 'NOTICE' },
+    ]);
+    expect(getFormDetailRows({ ...form, submitMethods: null })).toEqual([]);
+  });
+
   test('공고문·게시 양식이면 양식 서류다', () => {
     expect(isFormDocument(['NOTICE_FORM'])).toBe(true);
     expect(isFormDocument(['POST_FORM'])).toBe(true);

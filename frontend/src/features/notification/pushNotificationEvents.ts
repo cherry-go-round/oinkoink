@@ -2,6 +2,7 @@
 
 import * as Notifications from 'expo-notifications';
 
+import { isRemotePushAvailable } from './remotePush';
 import type { PushNotificationData } from './types';
 
 /** 앱을 쓰는 중에 온 알림도 화면 위 배너·알림 목록에 보인다(11/11 결정). */
@@ -16,8 +17,11 @@ export function showNotificationsInForeground(): void {
   });
 }
 
-/** 기기 푸시 토큰이 바뀌면 부른다. 지우는 함수를 돌려준다. */
+/** 기기 푸시 토큰이 바뀌면 부른다. 지우는 함수를 돌려준다. Android Expo Go에서는 붙이지 않는다. */
 export function addPushTokenChangeListener(listener: () => void): () => void {
+  if (!isRemotePushAvailable()) {
+    return () => undefined;
+  }
   const subscription = Notifications.addPushTokenListener(() => listener());
   return () => subscription.remove();
 }

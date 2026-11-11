@@ -12,6 +12,7 @@ import { getRefreshToken } from '@/api/authToken';
 import { getInstallationId } from './installationId';
 import { getNotificationPermission } from './notificationPermission';
 import { replacePushDevice } from './pushDeviceApi';
+import { isRemotePushAvailable } from './remotePush';
 
 /**
  * 서버가 Expo에 `channelId` 없이 보내므로 Expo 기본 채널 id(`default`)를 쓴다.
@@ -21,11 +22,15 @@ const ANDROID_CHANNEL_ID = 'default';
 const ANDROID_CHANNEL_NAME = '일정 알림';
 
 /**
- * 등록했으면 true. 실기기가 아니거나, 권한이 없거나, 로그인 세션이 없으면 보내지 않고 false.
+ * 등록했으면 true. 실기기가 아니거나, Android Expo Go거나, 권한이 없거나, 로그인 세션이 없으면 보내지 않고 false.
  * 토큰 받기·등록이 실패하면 던진다. 부르는 쪽은 화면에 알리지 않고, 다음 앱 시작·로그인 때 다시 등록된다.
  */
 export async function registerPushDevice(): Promise<boolean> {
-  if (!Device.isDevice || (Platform.OS !== 'android' && Platform.OS !== 'ios')) {
+  if (
+    !Device.isDevice ||
+    (Platform.OS !== 'android' && Platform.OS !== 'ios') ||
+    !isRemotePushAvailable()
+  ) {
     return false;
   }
   if ((await getNotificationPermission()) !== 'granted') {

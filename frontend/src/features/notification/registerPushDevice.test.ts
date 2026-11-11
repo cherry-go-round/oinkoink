@@ -1,5 +1,7 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
 import { getRefreshToken } from '@/api/authToken';
 
@@ -10,7 +12,11 @@ import { registerPushDevice } from './registerPushDevice';
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
-  default: { expoConfig: { extra: { eas: { projectId: 'project-1' } } } },
+  ExecutionEnvironment: { Bare: 'bare', Standalone: 'standalone', StoreClient: 'storeClient' },
+  default: {
+    executionEnvironment: 'standalone',
+    expoConfig: { extra: { eas: { projectId: 'project-1' } } },
+  },
 }));
 jest.mock('expo-device', () => ({ isDevice: true }));
 jest.mock('expo-notifications', () => ({
@@ -23,6 +29,7 @@ jest.mock('./installationId', () => ({ getInstallationId: jest.fn() }));
 jest.mock('./notificationPermission', () => ({ getNotificationPermission: jest.fn() }));
 jest.mock('./pushDeviceApi', () => ({ replacePushDevice: jest.fn() }));
 
+const mockedConstants = Constants as { executionEnvironment: string };
 const mockedDevice = Device as { isDevice: boolean };
 const mockedGetExpoPushTokenAsync = jest.mocked(Notifications.getExpoPushTokenAsync);
 const mockedGetRefreshToken = jest.mocked(getRefreshToken);
@@ -41,6 +48,11 @@ describe('registerPushDevice', () => {
       type: 'expo',
       data: 'ExponentPushToken[abc]',
     });
+  });
+
+  // replaceProperty로 바꾼 Platform.OS·실행 환경을 되돌린다
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('권한이 있으면 Expo 토큰을 설치 id로 등록한다', async () => {
@@ -67,6 +79,25 @@ describe('registerPushDevice', () => {
 
     await expect(registerPushDevice()).resolves.toBe(false);
     expect(mockedReplacePushDevice).not.toHaveBeenCalled();
+  });
+
+  it('Android Expo Go면 토큰을 받지 않고 등록하지 않는다(-630)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.replaceProperty(mockedConstants, 'executionEnvironment', ExecutionEnvironment.StoreClient);
+
+    await expect(registerPushDevice()).resolves.toBe(false);
+    expect(mockedGetExpoPushTokenAsync).not.toHaveBeenCalled();
+    expect(mockedReplacePushDevice).not.toHaveBeenCalled();
+  });
+
+  it('Android 개발·스토어 빌드면 등록한다', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+
+    await expect(registerPushDevice()).resolves.toBe(true);
+    expect(mockedReplacePushDevice).toHaveBeenCalledWith(
+      'install-1',
+      expect.objectContaining({ platform: 'ANDROID' }),
+    );
   });
 
   it('로그인 세션이 없으면 등록하지 않는다', async () => {

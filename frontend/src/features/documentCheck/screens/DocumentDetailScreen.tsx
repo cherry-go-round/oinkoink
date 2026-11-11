@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -16,13 +17,23 @@ import { ErrorState } from '@/components/ErrorState';
 import { TopBar } from '@/components/TopBar';
 import { getHousingApplicationDetail } from '@/features/application/api';
 import { applicationKeys } from '@/features/application/queryKeys';
+import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
+import { getDocumentRouteParams } from '@/features/evidence/routeParams';
+import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { getDocumentDetail, listApplicationDocuments, saveDocumentCheck } from '../api';
 import { getCopiesLabel, getGroupLabel, summarizeDocument } from '../checklist';
-import { getDetailRows, getFillRuleItems, isFormDocument, type DetailRow } from '../documentDetail';
+import {
+  getDetailRows,
+  getFillRuleItems,
+  getFormDetailRows,
+  isFormDocument,
+  type DetailRow,
+} from '../documentDetail';
+import { DOCUMENT_STAGE_LABELS } from '../labels';
 import { documentCheckKeys } from '../queryKeys';
 import type { ApplicationDocument } from '../types';
 
@@ -65,15 +76,66 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
     queryFn: () => getHousingApplicationDetail(applicationId),
   });
 
+  const detail = detailQuery.data;
+  // 지금 단계가 아닌 서류(10-3 미리 보기에서 들어온 다음 단계 서류)는 B16이 409로 막아 체크하지 않는다.
+  // 「왜 필요해요?」·대상은 그 단계 목록(B20 `stage`, 서류 체크의 미리 보기와 같은 캐시)에서 찾는다(-630).
+  const currentStage = listQuery.data?.currentStage;
+  const isOtherStage =
+    detail !== undefined && currentStage !== undefined && detail.stage !== currentStage;
+  const stageListQuery = useQuery({
+    queryKey: documentCheckKeys.preview(applicationId, detail?.stage ?? 'APPLY'),
+    queryFn: () => listApplicationDocuments(applicationId, detail?.stage),
+    enabled: isOtherStage,
+  });
+  const documentList = isOtherStage ? stageListQuery.data : listQuery.data;
   const document =
-    listQuery.data?.groups
+    documentList?.groups
       .flatMap((group) => group.documents)
       .find((item) => item.requirementId === requirementId) ?? null;
-  const detail = detailQuery.data;
+  const isPreview = isOtherStage && listQuery.data?.nextStage === detail.stage;
   // 그 단계를 「제출했어요」로 기록했으면 체크는 읽기 전용이다(서류 체크 화면과 같다).
+  // 지금 단계가 아닌 서류도 체크하지 않는다.
   const isReadOnly =
     detail !== undefined &&
-    (applicationQuery.data?.submissions ?? []).some((record) => record.stage === detail.stage);
+    (isOtherStage ||
+      (applicationQuery.data?.submissions ?? []).some((record) => record.stage === detail.stage));
+
+  const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
+  const [isEvidenceSheetHidden, setIsEvidenceSheetHidden] = useState(false);
+
+  // 원문 뷰어에서 돌아오면 근거 시트를 다시 보인다(서류 체크와 같다).
+  useFocusEffect(
+    useCallback(() => {
+      setIsEvidenceSheetHidden(false);
+    }, []),
+  );
+
+  // 서류 근거(A8 DOCUMENT_REQUIREMENT, -334). 공고 연결 기록이고 근거 조항이 있는 서류만 연다.
+  const noticeId = applicationQuery.data?.noticeId ?? null;
+  const canOpenEvidence =
+    detail !== undefined && noticeId !== null && detail.evidenceClauseIds.length > 0;
+
+  function openEvidence() {
+    if (!detail || noticeId === null) {
+      return;
+    }
+    setEvidenceSubject({
+      subjectType: 'DOCUMENT_REQUIREMENT',
+      subjectId: detail.requirementId,
+      title: detail.name,
+      result: null,
+      assessmentId: null,
+      noticeId,
+    });
+  }
+
+  function handleEvidenceDocumentOpen(subject: EvidenceSubject, item: EvidenceItem) {
+    setIsEvidenceSheetHidden(true);
+    router.push({
+      pathname: '/documents/[documentId]',
+      params: { ...getDocumentRouteParams(subject, item) },
+    });
+  }
   const isPrepared = document !== null && summarizeDocument(document).isChecked;
 
   // 여러 사람이 내는 서류는 모든 사람을 한 번에 준비 완료로 저장한다(11/10 결정). 사람별로는 목록의 시트에서 고른다.
@@ -133,6 +195,7 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
     const primaryType = detailQuery.data.acquireTypes.find((type) => type !== 'MYMY') ?? 'MYMY';
     const targetLine = getTargetLine(document);
     const fillRules = getFillRuleItems(detailQuery.data.fillRules);
+    const formRows = isForm ? getFormDetailRows(detailQuery.data) : [];
     content = (
       <View style={styles.body}>
         <View style={styles.header}>
@@ -140,6 +203,14 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
           <Text style={styles.title}>{detailQuery.data.name}</Text>
           {targetLine && <Text style={styles.targetLine}>{targetLine}</Text>}
         </View>
+
+        {isPreview && (
+          <View style={styles.previewNotice}>
+            <Text style={styles.boxText}>
+              {`${DOCUMENT_STAGE_LABELS[detailQuery.data.stage]} 단계가 되면 체크할 수 있어요. 발급 기한이 있는 서류는 그때 떼세요.`}
+            </Text>
+          </View>
+        )}
 
         {isForm ? (
           <>
@@ -154,6 +225,13 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
                 <Text style={styles.sectionTitle}>작성 요령</Text>
                 {fillRules.map((rule) => (
                   <Text key={rule} style={styles.fillRule}>{`• ${rule}`}</Text>
+                ))}
+              </View>
+            )}
+            {formRows.length > 0 && (
+              <View style={styles.rows}>
+                {formRows.map((row, index) => (
+                  <DetailRowView key={row.label} row={row} isFirst={index === 0} />
                 ))}
               </View>
             )}
@@ -185,6 +263,11 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
             <Text style={styles.boxText}>{detailQuery.data.disqualifyNotes}</Text>
           </View>
         )}
+        {canOpenEvidence && (
+          <Pressable accessibilityRole="link" hitSlop={spacing[8]} onPress={openEvidence}>
+            <Text style={styles.evidenceLink}>공고문에서 보기 ›</Text>
+          </Pressable>
+        )}
         {prepareMutation.isError && (
           <Text style={styles.saveError}>저장하지 못했어요. 잠시 후 다시 시도해 주세요.</Text>
         )}
@@ -215,6 +298,14 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
             </View>
           )}
         </View>
+      )}
+      {evidenceSubject && !isEvidenceSheetHidden && (
+        <EvidenceSheet
+          key={evidenceSubject.subjectId}
+          subject={evidenceSubject}
+          onOpenDocument={(item) => handleEvidenceDocumentOpen(evidenceSubject, item)}
+          onClose={() => setEvidenceSubject(null)}
+        />
       )}
     </View>
   );
@@ -308,6 +399,16 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Bold,
     marginTop: spacing[4],
     color: colors.textAccent,
+  },
+  // 서류 체크 목록의 「공고문에서 보기 ›」와 같은 모양
+  evidenceLink: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
+  },
+  previewNotice: {
+    padding: spacing[16],
+    borderRadius: radius[12],
+    backgroundColor: colors.bgSubtle,
   },
   rows: {
     paddingHorizontal: spacing[16],
