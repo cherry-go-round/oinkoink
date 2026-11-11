@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     height: sizes.iconLarge,
   },
   stepLabel: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
     color: colors.textSecondary,
   },
   progress: {

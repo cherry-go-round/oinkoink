@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     height: sizes.buttonMedium,
   },
   laterLabel: {
-    ...textStyles.body15Medium,
+    ...textStyles.body16Medium,
     color: colors.textSecondary,
   },
 });

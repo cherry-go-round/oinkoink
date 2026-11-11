@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     gap: spacing[8],
     paddingVertical: spacing[12],
     paddingHorizontal: fineSpacing[14],
-    borderRadius: radius[14],
+    borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
   },
   blocking: {

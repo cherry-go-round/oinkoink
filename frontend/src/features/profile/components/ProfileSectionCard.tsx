@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     boxShadow: inputButtonShadow,
   },
   editLabel: {
-    ...textStyles.body13Bold,
+    ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
   dividedGroup: {

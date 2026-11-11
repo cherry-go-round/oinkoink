@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     height: sizes.answerMascot,
   },
   label: {
-    ...textStyles.body15Bold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
     textAlign: 'center',
   },

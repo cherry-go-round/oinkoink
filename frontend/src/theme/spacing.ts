@@ -20,7 +20,8 @@ export const fineSpacing = {
   14: 14,
 } as const;
 
-// 모서리. Foundations 기준은 8·12·16·20·full이고, 나머지는 Figma 화면의 실제 값이다.
+// 모서리. Foundations 「07 홈 기준 규칙」: 화면 흰 면 위쪽 28 · 시트·팝업 24 · 카드 20 · 팝오버 16 ·
+// 카드 속 상자 12 · 팝오버 안 줄 10 · 칩·검색창 full. 2~8은 막대·체크칸·점 같은 작은 요소용이다.
 export const radius = {
   2: 2,
   3: 3,
@@ -29,10 +30,10 @@ export const radius = {
   8: 8,
   10: 10,
   12: 12,
-  14: 14,
   16: 16,
   20: 20,
   24: 24,
+  28: 28,
   full: 999,
 } as const;
 
@@ -50,7 +51,7 @@ export const sizes = {
   buttonLarge: 56,
   buttonMedium: 44,
   chipHeight: 36,
-  searchFieldHeight: 48, // Figma Search Field `1291:78`
+  searchFieldHeight: 44, // Figma Search Field `1291:78`(11/11 홈 기준 44)
   recentSearchChipHeight: 32,
   searchFieldIcon: 20,
   heroHeight: 160,

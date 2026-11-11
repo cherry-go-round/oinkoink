@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     height: sizes.iconLarge,
   },
   topBarTitle: {
-    ...textStyles.label13Medium,
+    ...textStyles.caption12Medium,
     flex: 1,
     color: colors.textSecondary,
     textAlign: 'center',

@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   monthTitle: {
-    ...textStyles.title17Bold,
+    ...textStyles.title18Bold,
     color: colors.textPrimary,
   },
   loading: {

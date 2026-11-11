@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     height: sizes.announcementStatHeight,
     paddingVertical: spacing[8],
     paddingHorizontal: fineSpacing[10],
-    borderRadius: radius[14],
+    borderRadius: radius[12],
     backgroundColor: colors.bgInfo,
   },
   label: {

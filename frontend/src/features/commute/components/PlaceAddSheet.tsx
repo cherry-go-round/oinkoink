@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
     color: colors.textInverse,
   },
   input: {
-    ...textStyles.body15Regular,
+    ...textStyles.body16Regular,
     height: sizes.searchFieldHeight,
     paddingHorizontal: spacing[16],
     borderWidth: 1,

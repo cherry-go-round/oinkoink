@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   selectedCount: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
   more: {
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[8],
   },
   moreLabel: {
-    ...textStyles.body13Bold,
+    ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
   // 날짜 밑 점과 붙여 읽히도록 컨테이너 간격(6)을 줄인다.

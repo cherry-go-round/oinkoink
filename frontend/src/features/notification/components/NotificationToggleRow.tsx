@@ -62,11 +62,11 @@ const styles = StyleSheet.create({
     gap: fineSpacing[2],
   },
   title: {
-    ...textStyles.body15Bold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
   },
   description: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
 });

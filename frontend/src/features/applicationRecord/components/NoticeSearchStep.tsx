@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   noticeTitle: {
-    ...textStyles.body15Bold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
   },
   noticeSubtitle: {

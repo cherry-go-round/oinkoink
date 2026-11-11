@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
   card: {
     gap: spacing[8],
     padding: spacing[16],
-    borderRadius: radius[14],
+    borderRadius: radius[16],
     backgroundColor: colors.bgSubtle,
   },
   header: {

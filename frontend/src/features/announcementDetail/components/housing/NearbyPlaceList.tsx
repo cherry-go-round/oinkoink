@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   empty: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textMuted,
   },
   row: {
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   name: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     flex: 1,
     color: colors.textPrimary,
   },

@@ -102,15 +102,15 @@ const styles = StyleSheet.create({
   },
   // 종류 글자는 두 일정 모두 같은 회색. 누구 일정인지는 점 색으로만 나눈다.
   kindLabel: {
-    ...textStyles.caption11SemiBold,
+    ...textStyles.caption11Bold,
     color: colors.textSecondary,
   },
   noticeTitle: {
-    ...textStyles.body15SemiBold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
   },
   detail: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
   // 그날 카드(Figma C5안 그날 카드 `Event`): 위아래 12, 공고 이름 17, 아래 줄 14.
@@ -119,10 +119,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[12],
   },
   largeKindLabel: {
-    ...textStyles.caption12SemiBold,
+    ...textStyles.caption12Bold,
   },
   largeNoticeTitle: {
-    ...textStyles.title17SemiBold,
+    ...textStyles.title18Bold,
   },
   largeDetail: {
     ...textStyles.body14Regular,

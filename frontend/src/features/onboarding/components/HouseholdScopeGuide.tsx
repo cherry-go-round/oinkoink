@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
     top: TREE.cardTop,
     width: TREE.cardWidth,
     height: TREE.cardHeight,
-    borderRadius: radius[14],
+    borderRadius: radius[16],
   },
   selfCard: {
     backgroundColor: GUIDE_COLORS.selfCard,
