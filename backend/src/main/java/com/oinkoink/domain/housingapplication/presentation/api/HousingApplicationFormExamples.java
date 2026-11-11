@@ -18,7 +18,7 @@ final class HousingApplicationFormExamples {
         "priorityCategory":{"inputMode":"SELECT","suggested":null,"suggestedBasis":null}},
         "priorityCategoryOptions":[{"optionId":"AT-M08-youth-general:R-M08-05",
         "trackId":"AT-M08-youth-general","rank":1,"conditionId":"R-M08-05","itemCode":"WELFARE_BASIC",
-        "sourceLabel":"생계·의료·주거급여 수급자 가구","regionLabel":null}]}}
+        "sourceLabel":"생계·의료·주거급여 수급자 가구","regionLabel":null,"subjectLabel":"1순위 수급자 가구"}]}}
         """;
 
     static final String NOTICE_NOT_FOUND = """

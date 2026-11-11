@@ -389,11 +389,14 @@ public interface NoticeQueryRepository {
      * @param itemCode 대상 항목 코드. 판정 엔진과 같은 규칙으로 정한다({@code topic_code}, 없으면 {@code natural_key}의
      *     마지막 조각)
      * @param sourceLabel 원문 표기
+     * @param subjectLabel 규칙 대상 이름({@code subject_label}, 예: 「장애인(소득·자산 충족)」). 원문 표기가 번호뿐일 때
+     *     쓴다. 없으면 null
      * @param residenceRegions 조건식의 거주지({@code residence_sido}·{@code residence_sigungu}) 지역 이름. 원문 순서이며
      *     거주지 조건이 없거나 {@code not} 안에만 있으면 빈 목록
      * @param residenceExcluded 거주지 조건이 {@code not} 안에 있는지(「그 밖의 지역」 규칙)
      */
     record RankRule(@Nullable String trackId, int rank, String conditionId, String itemCode, String sourceLabel,
+        @Nullable String subjectLabel,
         List<String> residenceRegions, boolean residenceExcluded) {
     }
 }

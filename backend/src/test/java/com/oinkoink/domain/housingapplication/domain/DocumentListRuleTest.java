@@ -98,4 +98,13 @@ class DocumentListRuleTest {
         assertThat(DocumentListRule.findMyConditionGroups(null, "OTHER", "지원대상 한부모가족"))
             .containsExactly("한부모가족");
     }
+
+    @Test
+    void numberedRuleNameIsMatchedByItsSubject() {
+        // -672 광주오치1: 원문 표기는 「일반공급 1순위 나.」뿐이라 서비스가 다듬은 대상 이름을 앞에 이어 넘긴다
+        assertThat(DocumentListRule.findMyConditionGroups(null, "OTHER_NATIONAL_MERIT",
+            "국가유공자 등 또는 그 유족 일반공급 1순위 나.")).containsExactly("국가유공자 등");
+        assertThat(DocumentListRule.findMyConditionGroups(null, "OTHER_ELDERLY_SUPPORT",
+            "65세 이상 직계존속 부양자 일반공급 1순위 사.")).containsExactly("고령자·부양");
+    }
 }

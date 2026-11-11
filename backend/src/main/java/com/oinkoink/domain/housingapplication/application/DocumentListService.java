@@ -5,9 +5,11 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,7 @@ import com.oinkoink.domain.housingapplication.domain.DocumentStageRule;
 import com.oinkoink.domain.housingapplication.domain.DocumentTargetKey;
 import com.oinkoink.domain.housingapplication.domain.IssueCriteria;
 import com.oinkoink.domain.housingapplication.domain.IssueCriteria.IssueGuide;
+import com.oinkoink.domain.housingapplication.domain.PrioritySubjectRule;
 import com.oinkoink.domain.housingapplication.domain.RecordAnswerState;
 import com.oinkoink.domain.notice.application.NoticeFileService;
 import com.oinkoink.domain.notice.application.NoticeQueryRepository;
@@ -120,7 +123,7 @@ public class DocumentListService {
             shown != current,
             trackNeeded,
             DocumentListRule.findMyConditionGroups(findApplicantType(recorded),
-                priority == null ? null : priority.itemCode(), priority == null ? null : priority.sourceLabel()),
+                priority == null ? null : priority.itemCode(), priority == null ? null : findPriorityName(priority)),
             groups.stream().mapToInt(Group::count).sum(),
             groups);
     }
@@ -136,6 +139,17 @@ public class DocumentListService {
             return answer.value();
         }
         return recorded.summary().applicantType();
+    }
+
+    /**
+     * 「내 신청 유형」 묶음을 찾을 순위 이름. 원문 표기가 「일반공급 1순위 나.」처럼 번호뿐인 공고도, 대상 이름이 「2순위 신청자」처럼
+     * 뜻 없는 공고도 있어 대상 이름과 원문 표기를 이어 단어를 찾는다(-672). 대상 이름은 B9 선택지와 같이 다듬어, 괄호 설명의
+     * 단어(「수급자 선정기준」 등)로 다른 묶음이 잡히지 않게 한다.
+     */
+    private static String findPriorityName(RankRule priority) {
+        return Stream.of(PrioritySubjectRule.shorten(priority.subjectLabel()), priority.sourceLabel())
+            .filter(Objects::nonNull)
+            .collect(Collectors.joining(" "));
     }
 
     /**

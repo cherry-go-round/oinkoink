@@ -47,6 +47,8 @@ public record HousingApplicationFormResponse(
      * @param sourceLabel 규칙 원문 표기
      * @param regionLabel 규칙 거주지 조건의 지역 요약(예: 「대전광역시 유성구 거주」). 같은 순위의 원문 표기가 같을 때 FE가 나눠 부른다.
      *     거주지 조건이 없으면 null(-672)
+     * @param subjectLabel 규칙 대상 이름을 다듬은 값(예: 「국가유공자 등 또는 그 유족」). 원문 표기가 번호뿐인 공고에서 같은 순위를
+     *     나눠 부른다. 없으면 null(-672)
      */
     public record PriorityCategoryOption(
         String optionId,
@@ -55,7 +57,8 @@ public record HousingApplicationFormResponse(
         String conditionId,
         String itemCode,
         String sourceLabel,
-        @Nullable String regionLabel) {
+        @Nullable String regionLabel,
+        @Nullable String subjectLabel) {
     }
 
     public enum InputMode {

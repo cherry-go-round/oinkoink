@@ -323,6 +323,8 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 
 - B9 `priorityCategoryOptions[].regionLabel`을 더했다. 순위 규칙 조건식의 거주지(`residence_sido`·`residence_sigungu`) 지역 요약이다. 1곳이면 「대전광역시 유성구 거주」, 여러 곳이면 「천안시·아산시 외 4곳 거주」, `not` 안에만 있으면 「그 밖의 지역 거주」, 거주지 조건이 없으면 `null`
 - 같은 순위 선택지의 표기는 항목 이름(수급자 등) → `regionLabel` → `sourceLabel` 순서다. 공주시 국민임대처럼 같은 순위의 원문 표기가 같아 선택지를 구분할 수 없던 문제를 고친다
+- B9 `priorityCategoryOptions[].subjectLabel`을 더했다. 순위 규칙 대상 이름(`subject_label`)에서 앞의 「n순위 」와 끝의 괄호 설명을 뗀 값이다(「장애인(소득·자산 충족)」 → 「장애인」). 「일반공급 1순위」, 「2순위 신청자」처럼 순위만 말하는 이름은 `null`. 표기 순서는 항목 이름 → `regionLabel` → `subjectLabel` → `sourceLabel`이다. 광주오치1·여수미평1 영구임대처럼 원문 표기가 「일반공급 1순위 나.」뿐인 공고를 고친다
+- B20 `myConditionGroups`는 순위 규칙 원문 이름 대신 다듬은 대상 이름 + 원문 이름의 단어로 묶음을 찾는다. 오치1에서 국가유공자 순위를 고르면 「국가유공자 등」이 펼쳐진다
 
 ### 11/05 카드 중복신청 안내와 문장 위치 (-376)
 
@@ -5126,7 +5128,8 @@ Body 없음.
       "conditionId": "R-rank1-basic",
       "itemCode": "WELFARE_BASIC",
       "sourceLabel": "「국민기초생활보장법」 제7조에 따른 생계·의료·주거급여 중 어느 하나에 해당하는 급여를 받는 수급자 가구",
-      "regionLabel": null
+      "regionLabel": null,
+      "subjectLabel": null
     },
     {
       "optionId": "track-youth:R-rank3",
@@ -5135,7 +5138,8 @@ Body 없음.
       "conditionId": "R-rank3",
       "itemCode": "INCOME_ASSET",
       "sourceLabel": "본인의 월평균 소득이 전년도 도시근로자 1인 가구 월평균소득 100% 이하",
-      "regionLabel": null
+      "regionLabel": null,
+      "subjectLabel": null
     }
   ]
 }
@@ -5151,7 +5155,7 @@ Body 없음.
 | `statusFlow` | `BE` | 「Reference · 신청 관리 코드」와 같은 값 `STANDARD` · `STANDARD_NO_DOC_TARGET` · `HOUSING_SEARCH`. ③ 선택지를 FE 고정 표에서 고른다. 정하지 못하면 `null` |
 | `tracks[]` | `DB` | 공고의 신청 구분 목록. 신청자 유형·공급구분 선택지는 FE가 여기서 만든다 |
 | `fields` | `BE` | 칸 세 개의 표시 방식과 추천값 |
-| `priorityCategoryOptions[]` | `추출 DB` | 선정순위 선택지. 신청 구분별. `regionLabel`은 규칙 거주지 조건의 지역 요약(「대전광역시 유성구 거주」·「천안시·아산시 외 4곳 거주」·「그 밖의 지역 거주」), 거주지 조건이 없으면 `null`(-672) |
+| `priorityCategoryOptions[]` | `추출 DB` | 선정순위 선택지. 신청 구분별. `regionLabel`은 규칙 거주지 조건의 지역 요약(「대전광역시 유성구 거주」·「천안시·아산시 외 4곳 거주」·「그 밖의 지역 거주」), 거주지 조건이 없으면 `null`. `subjectLabel`은 규칙 대상 이름을 다듬은 값(「국가유공자 등 또는 그 유족」), 순위만 말하거나 비면 `null`(-672) |
 
 ### 칸과 선택지
 
@@ -5172,6 +5176,7 @@ Body 없음.
   WELFARE_SINGLE_PARENT → 1순위 · 한부모가족
   WELFARE_NEAR_POVERTY  → 1순위 · 차상위계층
   itemCode가 위에 없고 regionLabel 있음 → 2순위 · regionLabel (예: 2순위 · 대전광역시 유성구 거주)
+  위 둘이 없고 subjectLabel 있음      → 1순위 · subjectLabel (예: 1순위 · 국가유공자 등 또는 그 유족)
   둘 다 없음            → 1순위 · sourceLabel
 ```
 
@@ -6295,7 +6300,7 @@ AI가 같은 공고를 다시 분석하면(같은 판본의 새 규칙 차수) �
 - 신청 구분이 없는 기록은 공통 요건(`apply_track_id`가 없는 요건)만 담는다
 - `ELIGIBILITY`를 필수로 본 것은 신청 구분으로 이미 걸렀기 때문이다. 다만 한 신청 구분 안에서 사람마다 다른 자격 증빙(예: 청년 전세임대의 수급자 증명서)도 필수로 보인다. 추출이 그런 서류를 `EXTRA`로 나누면 해당자로 바뀐다
 - 대상 유형(`conditionGroup`)은 `DocumentListRule.findConditionGroup`이 서류 이름 + `reason_text`에서 유형 단어를 찾아 정한다. 표의 위에서부터 먼저 맞는 유형 하나다(예: 「배우자가 대리 신청할 때」 → 대리 신청). 단어 표는 개발 서버 공고 36개의 해당자 서류에서 모았다. 추출이 공고문 소제목을 담는 칸을 만들면 그 값으로 바꾼다
-- 내 묶음(`myConditionGroups`)은 `DocumentListRule.findMyConditionGroups`가 정한다. 신청 기록 답(`answers_json`)의 선정순위 규칙 id로 지금 공고 차수의 순위 규칙(`ASSIGN_RANK`)을 찾고, 항목 코드(B9 `itemCode`)를 먼저 본다(`WELFARE_BASIC` → 수급자, `WELFARE_SINGLE_PARENT` → 한부모가족, `WELFARE_NEAR_POVERTY` → 차상위계층. 신청 기록 화면이 같은 코드로 「1순위 · 수급자」를 보여 준다). 표에 없는 코드면 규칙 원문 이름에 같은 단어 규칙을 적용한다. 그다음 신청자 유형을 잇는다. 신청자 유형은 등록 때 회원이 고른 답(`answers_json.applicantType`)을 먼저 보고, 답하지 않았으면 기록의 신청 구분이 가진 유형이다(유형은 골랐지만 공급구분을 몰라 신청 구분이 정해지지 않은 기록 때문). 유형 → 묶음(`NEWLYWED` → 신혼부부·신생아, `SINGLE_PARENT` → 한부모가족, `ELDERLY` → 고령자·부양, `YOUTH`·`STUDENT`·`JOB_SEEKER` → 청년·대학생). 「그 밖의 경우」와 겹침은 뺀다
+- 내 묶음(`myConditionGroups`)은 `DocumentListRule.findMyConditionGroups`가 정한다. 신청 기록 답(`answers_json`)의 선정순위 규칙 id로 지금 공고 차수의 순위 규칙(`ASSIGN_RANK`)을 찾고, 항목 코드(B9 `itemCode`)를 먼저 본다(`WELFARE_BASIC` → 수급자, `WELFARE_SINGLE_PARENT` → 한부모가족, `WELFARE_NEAR_POVERTY` → 차상위계층. 신청 기록 화면이 같은 코드로 「1순위 · 수급자」를 보여 준다). 표에 없는 코드면 규칙의 다듬은 대상 이름(B9 `subjectLabel`)과 원문 이름을 이어 같은 단어 규칙을 적용한다(-672). 그다음 신청자 유형을 잇는다. 신청자 유형은 등록 때 회원이 고른 답(`answers_json.applicantType`)을 먼저 보고, 답하지 않았으면 기록의 신청 구분이 가진 유형이다(유형은 골랐지만 공급구분을 몰라 신청 구분이 정해지지 않은 기록 때문). 유형 → 묶음(`NEWLYWED` → 신혼부부·신생아, `SINGLE_PARENT` → 한부모가족, `ELDERLY` → 고령자·부양, `YOUTH`·`STUDENT`·`JOB_SEEKER` → 청년·대학생). 「그 밖의 경우」와 겹침은 뺀다
 
 ---
 
