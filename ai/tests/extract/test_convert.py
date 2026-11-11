@@ -529,3 +529,39 @@ def test_rule_keeps_topic_code_in_upper_case(bundle) -> None:
 
 def test_condition_prompt_keeps_table_name_free_of_notes() -> None:
     assert "추출 메모를 덧붙이지 않습니다" in build_system_prompt()
+
+
+def _percent_extraction() -> LLMExtraction:
+    """648-v1: 공고에 금액이 없어 비율로 낸 소득 기준표(김제 3인 이상 80·90%)."""
+    extraction = _extraction()
+    table = extraction.lookup_tables[0].model_copy(
+        update={
+            "axes": [LLMLookupAxis(name="household_size", values=["1", "3"])],
+            "cells": [LLMLookupCell(key=["1"], value=90.0), LLMLookupCell(key=["3"], value=80.0)],
+            "unit": "percent",
+            "origin": "EXTERNAL",
+        }
+    )
+    return extraction.model_copy(update={"lookup_tables": [table]})
+
+
+def test_percent_income_table_is_filled_from_urban_income(bundle) -> None:
+    year_bundle = replace(
+        bundle, text=bundle.text + "\n2025년 도시근로자 가구원수별 가구당 월평균 소득"
+    )
+
+    converted = convert_extraction(_percent_extraction(), year_bundle, notice_version_id=NV)
+
+    table = converted.lookup_tables[0]
+    assert table.cells == {"1": 3432027, "3": 6534743}
+    assert table.unit == "KRW/month"
+    assert table.origin == "EXTERNAL"
+    assert not [f for f in converted.failures if f.target_key == "LT1"]
+
+
+def test_percent_income_table_without_year_is_external_dependency(bundle) -> None:
+    converted = convert_extraction(_percent_extraction(), bundle, notice_version_id=NV)
+
+    failure = next(f for f in converted.failures if f.target_key == "LT1")
+    assert failure.reason == FailureReason.EXTERNAL_DEPENDENCY
+    assert converted.lookup_tables[0].unit == "percent"  # 금액 비교에 쓰이지 않게 실패로 남긴다

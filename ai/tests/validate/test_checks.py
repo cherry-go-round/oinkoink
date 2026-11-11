@@ -99,6 +99,61 @@ def test_lookup_cell_not_in_table_is_no_evidence(
     assert [(f.target_key, f.reason) for f in failures] == [("LT1", FailureReason.NO_EVIDENCE)]
 
 
+def _percent_table_case(make_clause, make_document, year_text):
+    path = ["■ 소득 및 자산보유 기준"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 소득 및 자산보유 기준", path),
+        make_clause(
+            "C-aaaaaaaa-0002", f"{year_text} 기준. 출산자녀 1인 10% 가산. " + "가" * 300, path
+        ),
+        make_clause("C-aaaaaaaa-0003", f"| 가구원수 | {year_text} 70% |", path),
+        make_clause(
+            "C-aaaaaaaa-0003-r001",
+            "가구원수: 3인 | 70%: 5,717,900원",
+            path,
+            parent_clause_id="C-aaaaaaaa-0003",
+        ),
+    ]
+    document = make_document(clauses)
+    return build_bundles(document)[0], [document]
+
+
+def _percent_table_output(make_rule, make_output, percent):
+    """648-v1: 공고에 없는 3인 80% 금액은 비율로 내고 변환이 참조 금액으로 채운다."""
+    table = LLMLookupTable(
+        key="LT1",
+        table_kind="INCOME_THRESHOLD",
+        variant_code="",
+        apply_track_label="",
+        source_clause_id="C-aaaaaaaa-0003",
+        axes=[LLMLookupAxis(name="household_size", values=["3"])],
+        cells=[LLMLookupCell(key=["3"], value=percent)],
+        unit="percent",
+        origin="EXTERNAL",
+        source_label="소득 기준표",
+        evidence_clause_ids=[],
+    )
+    return make_output(make_rule(), lookup_tables=[table])
+
+
+def test_reference_amounts_count_as_evidence_for_external_table(
+    make_clause, make_document, make_rule, make_output
+):
+    case = _percent_table_case(make_clause, make_document, "2025년 도시근로자 월평균 소득")
+
+    assert _check(case, _percent_table_output(make_rule, make_output, 80.0)) == []
+
+
+def test_external_table_without_data_year_is_checked_against_notice(
+    make_clause, make_document, make_rule, make_output
+):
+    case = _percent_table_case(make_clause, make_document, "도시근로자 월평균 소득")
+    failures = _check(case, _percent_table_output(make_rule, make_output, 80.0))
+
+    # 연도를 못 찾으면 변환이 채우지 않고(EXTERNAL_DEPENDENCY), 비율 칸은 근거 숫자로도 걸린다
+    assert [(f.target_key, f.reason) for f in failures] == [("LT1", FailureReason.NO_EVIDENCE)]
+
+
 def test_uncovered_clause_is_reported_unless_unextracted(
     make_clause, make_document, make_rule, make_output
 ) -> None:

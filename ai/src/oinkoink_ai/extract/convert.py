@@ -38,6 +38,7 @@ from oinkoink_ai.extract.llm_models import (
     LLMSelectionMethod,
 )
 from oinkoink_ai.floor_plan.names import SIDO_ALIASES
+from oinkoink_ai.reference.urban_income import fill_percent_cells
 from oinkoink_ai.schema.codes import (
     Certainty,
     FailureReason,
@@ -271,18 +272,28 @@ class _Converter:
             self.fail(table.key, FailureReason.NO_EVIDENCE, f"없는 원본 표 id {source_id}")
         evidence = self.filter_evidence(table.key, [source_id, *table.evidence_clause_ids])
         cells = {"|".join(cell.key): _to_number(cell.value) for cell in table.cells}
+        unit = table.unit
+        axes = [
+            {"name": a.name, "values": [_parse_axis_value(v) for v in a.values]} for a in table.axes
+        ]
+        if _is_urban_income_percent_table(table):
+            # 공고에 금액이 없어 비율로 낸 표(648-v1): 자료 연도의 도시근로자 월평균소득으로
+            # 금액을 채운다
+            filled = fill_percent_cells(axes, cells, self.bundle.text)
+            if filled is None:
+                detail = "비율 표인데 자료 연도(YYYY년 도시근로자)·가구원수 축·연도 자료를 못 찾음"
+                self.fail(table.key, FailureReason.EXTERNAL_DEPENDENCY, detail)
+            else:
+                cells, unit = filled, "KRW/month"
         values = {
             "lookup_table_id": table_id,
             "notice_version_id": notice_version_id,
             "table_kind": table.table_kind,
             # LLM은 대표 표 조항 1개를 낸다. 여러 조항에 걸친 표는 P6b에서 합칠 때 늘린다(3.2 P27)
             "source_clause_ids": [source_id],
-            "axes": [
-                {"name": a.name, "values": [_parse_axis_value(v) for v in a.values]}
-                for a in table.axes
-            ],
+            "axes": axes,
             "cells": cells,
-            "unit": table.unit,
+            "unit": unit,
             "origin": table.origin,
             "source_label": table.source_label,
             "evidence_clause_ids": evidence,
@@ -609,6 +620,15 @@ def _parse_scalar(text: str) -> int | float | str | None:
 def _parse_axis_value(text: str) -> int | float | str:
     value = _parse_scalar(text)
     return text if value is None else value
+
+
+def _is_urban_income_percent_table(table: LLMLookupTable) -> bool:
+    """공고 밖 기준(EXTERNAL)의 소득 비율 표인지. 비율 단위는 percent·%로 적는다(648-v1)."""
+    return (
+        table.origin.strip().upper() == "EXTERNAL"
+        and table.unit.strip().lower() in ("percent", "%")
+        and table.table_kind.strip().upper() == "INCOME_THRESHOLD"
+    )
 
 
 def _to_number(value: float) -> int | float:
