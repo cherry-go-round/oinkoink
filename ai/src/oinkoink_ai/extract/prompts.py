@@ -71,6 +71,8 @@ any(본인, 배우자 칸)(청년전세 B03·정선 B12·SH B22가 통째로 UNS
 (2019. 10. 26.~2026. 10. 26.)」이 date_diff < 7이라 2019-10-26 혼인이 지원 불가, 618 SDP-13).
 648-v1: 그 기준표의 금액이 공고에 없으면 비율 표(origin EXTERNAL, unit percent)로 내고 코드가 도시근로자 월평균소득으로
 금액을 채움(김제 3인 이상 80·90% 금액이 공고에 없어 출산자녀 가구가 확인 필요).
+652-v1: 서류 호출에 이 공고의 순위 항목을 넣고, 순위 자격 증빙은 그 코드를 쓴다(영구임대 순위 증빙 서류가
+순위 규칙에 이어지지 않음). 다른 지시는 그대로다.
 """
 
 import json
@@ -96,7 +98,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "648-v1"
+PROMPT_VERSION = "652-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -417,6 +419,7 @@ _DOC_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고에
   사용자 컬럼: {columns}
 - supports_topic_codes 는 이 서류가 증빙하는 사실입니다. 다음 값 중에서 고르고, 증빙이 아니면(동의서 등) [] 입니다: {topic_codes}
   입력 끝 "이 공고의 배점 항목" 목록의 항목을 증빙하면 그 코드도 넣습니다.
+  입력 끝 "이 공고의 순위 항목" 목록의 순위 자격을 증빙하면 그 코드를 씁니다(목록에 있는 코드를 그대로, 비슷한 코드를 새로 짓지 않습니다). 한 칸이 여러 순위 자격의 증명서를 함께 적으면 해당 코드를 모두 넣습니다.
 - 나머지는 detail_json 에 원문에 있는 칸만 담은 JSON 객체 문자열로 씁니다. 원문에 없는 칸은 넣지 않습니다(아무것도 없으면 "{}").
   칸: {detail_fields}
   "공고일 이후 발급분" → {"issue_anchor": "NOTICE_DATE", "issue_window": {"kind": "AFTER"}}. "제출일 기준 30일 이내" → {"issue_anchor": "SUBMIT_DATE", "issue_window": {"kind": "WITHIN_DAYS", "days": 30}}.
@@ -578,14 +581,20 @@ def build_bundle_message(bundle_text: str, track_lines: Sequence[str]) -> str:
 
 
 def build_doc_message(
-    bundle_text: str, track_lines: Sequence[str], points_lines: Sequence[str]
+    bundle_text: str,
+    track_lines: Sequence[str],
+    points_lines: Sequence[str],
+    rank_lines: Sequence[str] = (),
 ) -> str:
-    """서류 추출 입력: 묶음 본문 + 경로 목록 + 이 공고의 배점 항목("코드: 원문 이름")."""
+    """서류 추출 입력: 묶음 본문 + 경로 목록 + 이 공고의 배점 항목·순위 항목("코드: 원문 이름")."""
     message = build_bundle_message(bundle_text, track_lines)
-    if not points_lines:
-        return message
-    points = "\n".join(f"- {line}" for line in points_lines)
-    return f"{message}\n\n### 이 공고의 배점 항목 (코드: 원문 이름)\n{points}"
+    if points_lines:
+        points = "\n".join(f"- {line}" for line in points_lines)
+        message = f"{message}\n\n### 이 공고의 배점 항목 (코드: 원문 이름)\n{points}"
+    if rank_lines:
+        ranks = "\n".join(f"- {line}" for line in rank_lines)
+        message = f"{message}\n\n### 이 공고의 순위 항목 (코드: 원문 이름)\n{ranks}"
+    return message
 
 
 def build_data_message(bundle_text: str, track_lines: Sequence[str], notice_date: date) -> str:

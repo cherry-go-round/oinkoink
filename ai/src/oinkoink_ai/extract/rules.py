@@ -413,12 +413,14 @@ def extract_documents(
     validate: DocValidator | None = None,
     track_lines: Sequence[str] = (),
     points_lines: Sequence[str] = (),
+    rank_lines: Sequence[str] = (),
     max_attempts: int = 3,
     wait_multiplier: float = 5.0,
 ) -> DocExtraction:
     """서류 절 1개에서 서류요건을 뽑는다(286). 재추출은 1회다.
 
     `points_lines`: 이 공고 규칙의 배점 항목("코드: 원문 이름"). 입력 끝에 붙인다(398).
+    `rank_lines`: 이 공고 순위 규칙의 topic("코드: 원문 이름"). 입력 끝에 붙인다(652).
 
     재추출 뒤에도 실패가 남은 서류는 버리지 않고 UNRESOLVED로 둔다. 서류가 목록에서 빠지면
     신청자가 놓치므로, 문제가 있다는 표시를 달고 남긴다.
@@ -434,7 +436,7 @@ def extract_documents(
             failures += validate(converted, bundle)
         return converted, failures, len(converted.doc_requirements)
 
-    content = build_doc_message(bundle.text, track_lines, points_lines)
+    content = build_doc_message(bundle.text, track_lines, points_lines, rank_lines)
     attempts, final, retry_error = _extract_with_retry(bundle, content, call_llm, convert)
     result = DocExtraction(
         bundle_id=bundle.bundle_id,
