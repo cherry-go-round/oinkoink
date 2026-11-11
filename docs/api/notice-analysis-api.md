@@ -3382,7 +3382,7 @@ GET /me/home/schedules?from={YYYY-MM-DD}&to={YYYY-MM-DD}
 | `from` | date | 시작일(포함) |
 | `to` | date | 종료일(포함). 양 끝 포함 최대 31일. 역전·초과는 400(`INVALID_NOTICE_FILTER`) |
 | `region` | string, 여러 개 | 5자리 법정동 기준 코드. 같은 키 반복(OR), 생략하면 전국. 이름·ALL·빈 값·미등록 코드는 400 |
-| `includeOverlapping` | boolean | 기본 `false`. `true`면 기간이 `from`~`to`와 겹칠 때 시작·끝 점을 범위 밖이어도 원문 날짜로 낸다(-324). 일정 탭 한 달 달력이 범위를 통째로 걸친 기간(상시 접수 등)을 그리려고 쓴다. 홈은 쓰지 않는다 |
+| `includeOverlapping` | boolean | 기본 `false`. `true`면 기간이 `from`~`to`와 겹칠 때 시작·끝 점을 범위 밖이어도 원문 날짜로 낸다(-324). 일정 탭 한 달 달력이 범위를 통째로 걸친 기간(상시 접수 등)을 그리려고 쓴다. 홈도 관심 지역 공고를 접수 기간 내내 보이려고 쓴다(-669) |
 
 ### Response
 

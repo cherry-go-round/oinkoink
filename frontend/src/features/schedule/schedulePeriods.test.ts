@@ -7,6 +7,7 @@ import {
   listMonthWeekStarts,
   listWeekSegments,
   toScheduleItems,
+  toScheduleItemsInRange,
 } from './schedulePeriods';
 
 type EventResponse = HomeScheduleResponse['events'][number];
@@ -148,6 +149,22 @@ describe('toScheduleItems', () => {
       hasStart: false,
       hasEnd: true,
     });
+  });
+
+  it('달이 아닌 범위(홈 4주)로도 자르고, 범위 밖 하루짜리 일정은 뺀다', () => {
+    const items = toScheduleItemsInRange(
+      [
+        ...createPeriod('span', 'APPLY', '2026-10-20', '2026-12-10', false),
+        createEvent({ eventId: 'in:DAY', noticeId: 'in', date: '2026-11-20' }),
+        createEvent({ eventId: 'out:DAY', noticeId: 'out', date: '2026-11-29' }),
+      ],
+      '2026-11-01',
+      '2026-11-28',
+    );
+    expect(items.map((item) => [item.noticeId, item.start, item.end])).toEqual([
+      ['in', '2026-11-20', '2026-11-20'],
+      ['span', '2026-11-01', '2026-11-28'],
+    ]);
   });
 
   it('모르는 일정 코드는 원문 표기를 이름으로 쓴다', () => {

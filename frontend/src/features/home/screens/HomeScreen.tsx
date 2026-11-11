@@ -1,9 +1,22 @@
-import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
@@ -90,6 +103,18 @@ export function HomeScreen() {
   // 세 영역 모두 홈 진입·탭 복귀 때 다시 부른다(명세 「홈 호출 구성」). 관심 지역을 읽기 전에는 A20·A21을 부르지 않는다.
   useRefetchOnFocus(homeKeys.all);
 
+  // 위에서 아래로 당기면 새로고침(-669 범위 추가). 탭 복귀와 같이 켜져 있는 홈 요청만 다시 부른다.
+  const queryClient = useQueryClient();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  async function handleRefresh() {
+    setIsRefreshing(true);
+    try {
+      await queryClient.refetchQueries({ queryKey: homeKeys.all, type: 'active' });
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
+
   // 내게 맞는 공고(A20)
   const countsQuery = useQuery({
     queryKey: homeKeys.noticeCounts(regionCodes),
@@ -141,6 +166,15 @@ export function HomeScreen() {
       ...application,
       status: statusOverrides[application.id] ?? application.status,
     }));
+
+  // 공고 일정의 내 신청 줄을 신청 상세로 보낼 때 쓴다(A21에는 신청 기록 id가 없다, -669).
+  // 같은 공고에 신청 기록이 둘이면 먼저 온(최근 등록) 기록으로 간다.
+  const applicationIdByNoticeId = new Map<string, string>();
+  for (const application of applications?.items ?? []) {
+    if (application.announcementId && !applicationIdByNoticeId.has(application.announcementId)) {
+      applicationIdByNoticeId.set(application.announcementId, application.id);
+    }
+  }
 
   function handleScenarioChange(nextScenario: MockScenarioKey) {
     setScenario(nextScenario);
@@ -213,7 +247,8 @@ export function HomeScreen() {
     scheduleContent = (
       <ScheduleCalendar
         today={today}
-        events={schedulesQuery.data.events}
+        items={schedulesQuery.data.items}
+        applicationIdByNoticeId={applicationIdByNoticeId}
         onWeekChange={handleWeekChange}
       />
     );
@@ -259,7 +294,19 @@ export function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.textAccent}
+            colors={[colors.textAccent]}
+            progressViewOffset={insets.top}
+          />
+        }
+      >
         <LinearGradient
           colors={heroGradient.colors}
           locations={heroGradient.locations}
@@ -287,6 +334,19 @@ export function HomeScreen() {
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>공고 일정</Text>
+            {/* 일정 탭 전체로(Figma 「최종 후보」 V4). 내 공고의 「전체 보기」와 같은 모양. */}
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="일정 전체 보기"
+              onPress={() => router.push('/schedule')}
+              style={styles.viewAllButton}
+            >
+              <Text style={styles.viewAllLabel}>전체 보기</Text>
+              <Image
+                source={require('@/assets/icons/arrow-right.svg')}
+                style={styles.viewAllIcon}
+              />
+            </Pressable>
           </View>
           {scheduleContent}
 

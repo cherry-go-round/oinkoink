@@ -51,7 +51,18 @@ export function toScheduleItems(
   events: ScheduleEventResponse[],
   monthStart: DateKey,
 ): ScheduleItem[] {
-  const monthEnd = getMonthEnd(monthStart);
+  return toScheduleItemsInRange(events, monthStart, getMonthEnd(monthStart));
+}
+
+/**
+ * `toScheduleItems`를 달이 아닌 임의 범위(`from`~`to`, 양 끝 포함)로 한다.
+ * 홈 공고 일정이 4주 범위로 쓴다(S15P31A303-669).
+ */
+export function toScheduleItemsInRange(
+  events: ScheduleEventResponse[],
+  from: DateKey,
+  to: DateKey,
+): ScheduleItem[] {
   const items: ScheduleItem[] = [];
   const openPeriods = new Map<string, ScheduleItem>();
   const sorted = [...events].sort(
@@ -68,11 +79,11 @@ export function toScheduleItems(
       eventName: getCalendarEventName(event),
     };
     const periodKey = getPeriodKey(event.eventId);
-    const isStartInMonth = event.date >= monthStart;
-    const isEndInMonth = event.date <= monthEnd;
+    const isAfterFrom = event.date >= from;
+    const isBeforeTo = event.date <= to;
 
     if (event.point === null) {
-      if (isStartInMonth && isEndInMonth) {
+      if (isAfterFrom && isBeforeTo) {
         items.push({
           ...base,
           id: event.eventId,
@@ -91,11 +102,11 @@ export function toScheduleItems(
       const item: ScheduleItem = {
         ...base,
         id: event.eventId,
-        start: isStartInMonth ? event.date : monthStart,
-        end: monthEnd,
-        startTime: isStartInMonth ? event.time : null,
+        start: isAfterFrom ? event.date : from,
+        end: to,
+        startTime: isAfterFrom ? event.time : null,
         endTime: null,
-        hasStart: isStartInMonth,
+        hasStart: isAfterFrom,
         hasEnd: false,
         isSingleDay: false,
         periodStart: { date: event.date, time: event.time },
@@ -109,8 +120,8 @@ export function toScheduleItems(
       const item: ScheduleItem = open ?? {
         ...base,
         id: event.eventId,
-        start: monthStart,
-        end: monthEnd,
+        start: from,
+        end: to,
         startTime: null,
         endTime: null,
         hasStart: false,
@@ -120,7 +131,7 @@ export function toScheduleItems(
         periodEnd: null,
       };
       item.periodEnd = { date: event.date, time: event.time };
-      if (isEndInMonth) {
+      if (isBeforeTo) {
         item.end = event.date;
         item.endTime = event.time;
         item.hasEnd = true;
@@ -130,7 +141,7 @@ export function toScheduleItems(
       }
     }
   }
-  // 두 점이 모두 같은 쪽 달 밖이면(보는 달과 겹치지 않는 기간) 그리지 않는다.
+  // 두 점이 모두 같은 쪽 범위 밖이면(범위와 겹치지 않는 기간) 그리지 않는다.
   return sortScheduleItems(items.filter((item) => item.start <= item.end));
 }
 
