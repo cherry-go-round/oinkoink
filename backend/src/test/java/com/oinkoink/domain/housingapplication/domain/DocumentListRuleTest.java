@@ -35,7 +35,32 @@ class DocumentListRuleTest {
         "null, CONDITIONAL"
     }, nullValues = "null")
     void requirementGroupDecidesRequiredOrConditional(String requirementGroup, DocumentDecision expected) {
-        assertThat(DocumentListRule.decide(requirementGroup)).isEqualTo(expected);
+        assertThat(DocumentListRule.decide(requirementGroup, DocumentListRule.OTHER_CONDITION_GROUP, List.of()))
+            .isEqualTo(expected);
+    }
+
+    /** 광주우산 영구임대 자격 증빙(「대상자: 북한이탈주민」 등)처럼 대상자별 증명서는 내 유형일 때만 필수다(-680). */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "수급자|수급자|REQUIRED",
+        "국가유공자 등|수급자|CONDITIONAL",
+        "장애인||CONDITIONAL",
+        "그 밖의 경우|수급자|REQUIRED",
+        "마이데이터 이용|수급자|REQUIRED",
+        "소득·직장 확인||REQUIRED"
+    })
+    void eligibilityProofIsRequiredOnlyForMyTargetGroup(String conditionGroup, String myGroup,
+        DocumentDecision expected) {
+        List<String> myGroups = myGroup == null ? List.of() : List.of(myGroup);
+
+        assertThat(DocumentListRule.decide("ELIGIBILITY", conditionGroup, myGroups)).isEqualTo(expected);
+    }
+
+    @Test
+    void onlyEligibilityIsSplitByTargetGroup() {
+        // 공통 서류는 유형 단어가 있어도 모두 낸다. 추가 서류는 내 유형이어도 해당자 서류다(화면이 그 묶음을 펼친다)
+        assertThat(DocumentListRule.decide("COMMON", "장애인", List.of())).isEqualTo(DocumentDecision.REQUIRED);
+        assertThat(DocumentListRule.decide("EXTRA", "수급자", List.of("수급자"))).isEqualTo(DocumentDecision.CONDITIONAL);
     }
 
     @Test
@@ -76,6 +101,18 @@ class DocumentListRuleTest {
         assertThat(DocumentListRule.findConditionGroup("한부모가족 증명서", null)).isEqualTo("한부모가족");
         assertThat(DocumentListRule.findConditionGroup("해당증빙서류", null))
             .isEqualTo(DocumentListRule.OTHER_CONDITION_GROUP);
+    }
+
+    @Test
+    void targetClauseIsMatchedFirst() {
+        // -680 광주우산: 대상 뒤의 「수급자 선정기준」이 아니라 대상(부양하는 자)으로 정한다
+        assertThat(DocumentListRule.findConditionGroup("생계․의료급여 수급자 선정기준의 소득인정액 이하임을 증명 하는 서류",
+            "대상자: 만65세이상의 직계존속(배우자 직계존속 포함)을 부양하는\n자로서 생계․의료급여수급자 선정기준의 소득"))
+            .isEqualTo("고령자·부양");
+        assertThat(DocumentListRule.findConditionGroup("북한이탈주민등록확인서", "대상자: 북한이탈주민"))
+            .isEqualTo("국가유공자 등");
+        // 대상에서 유형을 못 찾으면 전처럼 이름과 조건 전체로 찾는다
+        assertThat(DocumentListRule.findConditionGroup("장애인증명서", "대상자: 해당하는 사람")).isEqualTo("장애인");
     }
 
     @Test

@@ -197,10 +197,31 @@ class DocumentListIntegrationTest {
 
         assertThat(response.currentStage()).isEqualTo(DocumentStage.APPLY);
         assertThat(response.totalCount()).isEqualTo(5);
-        assertThat(documents(response)).allSatisfy(document -> {
-            assertThat(document.decision()).isEqualTo(DocumentDecision.REQUIRED);
-            assertThat(document.targets()).extracting(Target::targetKey).containsExactly("SELF");
-        });
+        assertThat(documents(response)).allSatisfy(document ->
+            assertThat(document.targets()).extracting(Target::targetKey).containsExactly("SELF"));
+        // -680 자격 증빙 중 청년(내 유형) 대학생 증명은 필수, 수급자 증명서는 수급자 순위를 고르지 않아 해당자 서류다
+        assertThat(documents(response)).extracting(Document::name, Document::decision, Document::conditionGroup)
+            .contains(tuple("대학생 증명서류(재학·휴학증명서 등)", DocumentDecision.REQUIRED, null),
+                tuple("수급자 증명서", DocumentDecision.CONDITIONAL, "수급자"));
+        assertThat(documents(response)).filteredOn(document -> document.decision() == DocumentDecision.REQUIRED)
+            .hasSize(4);
+    }
+
+    @Test
+    void eligibilityProofOfMyPriorityIsRequired() {
+        // -680 수급자 순위(R-YJ26-05)를 고르면 수급자 증명서가 필수가 된다
+        jdbc.sql("""
+            update housing.housing_application_record set answers_json = '{"applicantType":{"answerState":"UNKNOWN"},
+              "supplyClass":{"answerState":"UNKNOWN"},"priorityCategory":{"answerState":"ANSWERED","rank":1,
+              "conditionId":"R-YJ26-05","basis":"USER"}}'::jsonb
+            where housing_application_record_id = 990302
+            """).update();
+
+        DocumentListResponse response = service.findDocuments(OWNER, NOT_JUDGED, null);
+
+        assertThat(response.myConditionGroups()).startsWith("수급자");
+        assertThat(documents(response)).extracting(Document::name, Document::decision)
+            .contains(tuple("수급자 증명서", DocumentDecision.REQUIRED));
     }
 
     @Test
