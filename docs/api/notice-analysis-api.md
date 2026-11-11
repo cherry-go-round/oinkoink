@@ -2780,7 +2780,7 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
 
 ### 역할
 
-주택 탭 단지 카드 목록, 「신청 가능한 주택 0곳」(NTC-04, BE -299 7번). `trackId`를 주면 그 신청 구분에 배정(`supply_allocation`)이 있는 모집단위만, 안 주면 전체. 로그인 필요.
+주택 탭 단지 카드 목록, 「신청 가능한 주택 0곳」(NTC-04, BE -299 7번). `trackId`를 주면 그 신청 구분에 배정(`supply_allocation`)이 있는 모집단위만, 안 주면 전체. 공고 차수에 공급 배정이 하나도 없으면(공고에 유형별 물량이 없거나 추출이 못 읽음) `trackId`를 줘도 전체다(-685). 로그인 필요.
 
 ### Response
 
@@ -3123,7 +3123,7 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
 ### BE 구현(-299)
 
 - `recruitUnitId`: 주면 그 모집단위 행 + 공고 단위 행(`attachKind: NOTICE`, 모든 모집단위에 적용), 안 주면 공고의 모든 행
-- `trackId`: 행의 `trackId`가 그 신청 구분이거나, 신청 구분 없는 행 중 그 신청 구분 배정이 같은 모집단위(또는 공고 단위)에 있는 행. 공고 단위 행은 늘 남긴다
+- `trackId`: 행의 `trackId`가 그 신청 구분이거나, 신청 구분 없는 행 중 그 신청 구분 배정이 같은 모집단위(또는 공고 단위)에 있는 행. 공고 단위 행은 늘 남긴다. 공고 차수에 공급 배정이 하나도 없으면 신청 구분 없는 행은 모두 남긴다(-685)
 - `appliesToMe`(위 추가 확인 2행): 그 회원의 판정 기록 중 **현재 공고 버전·현재 규칙 차수**로 만든 가장 최근 기록의 `applies`(`object = RENT_CONDITION`). 판정 기록이 없거나 이전 버전 기록뿐이면 `null`. 그 기록 뒤 프로필을 고쳐 A1이 재판정을 요구해도 A2로 다시 판정하기 전까지는 이 기록 값이다. 기록에 그 행이 없으면 `null`
 - 판정 엔진 `applies`(-386): 행에 조건식(`applies_if`)이 있으면 그것으로 계산한다. 없으면 키를 읽는다. `RANK=…`은 그 신청 구분의 기준 순위(신청서에서 고른 순위 → 예상 순위)가 목록 안이면 `TRUE`, 모르면 `UNKNOWN` + `missingFields: [{field: "rank"}]`. `INCOME=PRESENT`·`INCOME=NONE`은 본인 월소득(`monthly_income`)이 0보다 크면 PRESENT, 0이면 NONE, 없거나 모르면 `UNKNOWN` + `monthly_income`. `ALL`과 그 밖의 키(`OWNER=…` 등 사람 조건이 아닌 키·모르는 키)는 엔진이 싣지 않아 `null`이다
 - `lookupTables`(위 추가 확인 3행): 화면용 세 종류만 읽는다. 판정용 소득·자산 기준표(`INCOME_THRESHOLD` 등)는 내리지 않는다
@@ -6506,7 +6506,7 @@ DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={t
 ### 찜 단위
 
 - 찜 하나 = 단지(모집단위) × 주택형. 1세대 1주택만 신청할 수 있고 같은 단지·같은 공급유형의 금액이 같아서다. 평면은 추첨이라 고르지 않는다
-- 공고의 지금 버전·규칙 차수에서 그 모집단위에 그 주택형 공급 배정이 있어야 찜할 수 있다. `trackId`를 주면 그 신청 구분 배정이 있어야 한다
+- 공고의 지금 버전·규칙 차수에서 그 모집단위에 그 주택형 공급 배정이 있어야 찜할 수 있다. `trackId`를 주면 그 신청 구분 배정이 있어야 한다. 공급 배정이 하나도 없는 공고는 임대조건 행의 (모집단위, 주택형)이 주택이고, `trackId`는 신청 구분이 적힌 임대조건 행만 거른다(-685)
 - 재추출로 단지가 없어지면 그 찜은 F1에서 빠지고 개수에서도 빠진다(지워지지는 않아 단지가 돌아오면 다시 보인다)
 
 ### F1 Response

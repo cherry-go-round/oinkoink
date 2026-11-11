@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +45,9 @@ class NoticeDetailServiceTest {
 
     @Autowired
     private NoticeDetailService service;
+
+    @Autowired
+    private JdbcClient jdbc;
 
     @Test
     void summaryUsesCurrentVersionAndListCalculation() {
@@ -88,6 +92,21 @@ class NoticeDetailServiceTest {
         assertThat(elderly.units().getFirst().houseTypes()).containsExactly("29S");
         // 청년 일반은 임대조건 행은 있지만 공급 배정이 없다
         assertThat(service.getRecruitUnits(SH, "AT-SH428-youth-general").units()).isEmpty();
+    }
+
+    @Test
+    void noticeWithoutAllocationsIsNotFilteredByTrack() {
+        removeAllocations(SH);
+
+        // 공급 배정이 하나도 없으면 신청 구분을 골라도 모집단위·임대조건을 거르지 않는다(-685)
+        RecruitUnitsResponse youth = service.getRecruitUnits(SH, "AT-SH428-youth-general");
+        assertThat(youth.units()).extracting(Unit::recruitUnitId)
+            .containsExactlyElementsOf(service.getRecruitUnits(SH, null).units().stream()
+                .map(Unit::recruitUnitId).toList());
+        // 신청 구분이 적힌 행(RC-SH428-04 고령자)은 배정이 없어도 그 신청 구분만이다
+        assertThat(service.getRentConditions(MEMBER_ID, SH, GANGDONG, "AT-SH428-youth-general").rows())
+            .extracting(Row::rentConditionId)
+            .containsExactly("RC-SH428-02", "RC-SH428-03");
     }
 
     @Test
@@ -184,5 +203,14 @@ class NoticeDetailServiceTest {
         assertThat(jeonse.lookupTables()).extracting(RentConditionsResponse.LookupTable::tableKind)
             .containsExactly("SUPPORT_LIMIT", "LEASE_INTEREST_RATE");
         assertThat(jeonse.lookupTables().getFirst().axes()).hasSize(2);
+    }
+
+    /** 공개 차수 행은 트리거가 막아, 이 테스트 트랜잭션 안에서만 트리거를 끄고 지운다(끝나면 되돌린다). */
+    private void removeAllocations(String noticeId) {
+        jdbc.sql("SET LOCAL session_replication_role = replica").update();
+        jdbc.sql("DELETE FROM housing.supply_allocation WHERE notice_version_id ="
+                + " (SELECT current_notice_version_id FROM housing.notice WHERE service_notice_id = ?)")
+            .param(noticeId)
+            .update();
     }
 }
