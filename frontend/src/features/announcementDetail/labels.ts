@@ -697,17 +697,13 @@ export function getPlainStepCopy(
             : '우선공급 대상을 먼저 뽑아요',
         description: '남은 인원은 일반공급으로 뽑아요.',
       };
-    case 'LOTTERY': {
-      const hasEarlierSelection = method.stepCodes.some(
-        (step) => step === 'RANK' || step === 'POINTS',
-      );
+    case 'LOTTERY':
+      // 앞 단계(순위·가점)와 상관없이 고정한다. 「가점까지 같으면」은 무엇이 같은지 모호하고
+      // 가점 단계가 없는 공고에서는 틀린 말이라 바꿨다(-485, 11/11 지영).
       return {
-        result: hasEarlierSelection
-          ? '가점까지 같으면 추첨해요'
-          : '자격을 갖춘 신청자 중에서 추첨해요',
-        description: getWaitlistText(method),
+        result: '자격을 갖춘 신청자 중에서 추첨해요',
+        description: '예비 순번을 받을 수 있어요',
       };
-    }
     case 'APPLY_ORDER':
       return { result: '신청한 순서대로 뽑아요', description: getWaitlistText(method) };
     case 'UNTIL_QUOTA':
