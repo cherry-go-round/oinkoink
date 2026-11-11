@@ -440,7 +440,18 @@ const PRIORITY_YOUTH_CONDITIONS: ConditionsResponse = {
     createCondition({
       conditionId: 'R-direct-foreigner',
       itemCode: 'FOREIGNER',
+      subjectLabel: '외국인 신청 불가',
       sourceLabel: '대한민국 국적을 가진 사람',
+      result: 'NEEDS_REVIEW',
+      reasonCode: 'DIRECT_CHECK',
+    }),
+    // 항목 코드가 위 줄과 같아도 원문 대상으로 구분한다(-661)
+    createCondition({
+      conditionId: 'R-direct-spouse-foreigner',
+      itemCode: 'FOREIGNER',
+      subjectLabel: '배우자 미등록 외국인·재외국민 신청 불가',
+      sourceLabel:
+        '배우자가 국내에 거주하지 않는 재외국민이거나 외국인등록을 하지 않은 외국인이면 신청할 수 없습니다',
       result: 'NEEDS_REVIEW',
       reasonCode: 'DIRECT_CHECK',
     }),
@@ -475,7 +486,7 @@ const PRIORITY_YOUTH_CONDITIONS: ConditionsResponse = {
       conditionId: 'R-rank1-direct',
       scope: { kind: 'RANK', rank: 1 },
       itemCode: 'CONTRACT_HISTORY',
-      subjectLabel: '1순위 신청자',
+      subjectLabel: '공공임대 부정 입주자 신청 불가',
       sourceLabel: '부정한 방법으로 공공임대주택에 입주한 사실이 없는 사람',
       result: 'NEEDS_REVIEW',
       reasonCode: 'DIRECT_CHECK',

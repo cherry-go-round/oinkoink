@@ -161,6 +161,7 @@ interface NamedCondition {
   subjectLabel: string;
   comparison: Comparison | null;
   missingFields?: MissingField[];
+  reasonCode?: string | null;
 }
 
 function isFamilyField({ field, relation }: MissingField): boolean {
@@ -184,9 +185,14 @@ function listMissingFieldNames(missingFields: MissingField[]): string[] {
 /**
  * 조건 이름. 항목 코드 → 비교 칸 → 원문 대상 순서로 고른다. OTHER_…는 '기타 ' + 원문 대상.
  * 소득·자산·자동차 줄에 가족 칸이 비었으면 '배우자 자동차'처럼 빠진 칸 이름을 쓴다.
+ * 직접 확인 줄은 원문 대상을 그대로 쓴다. 항목 이름으로 쓰면 외국인·배우자 줄이 둘 다 '국적'이 된다(-661).
  */
 export function getConditionName(condition: NamedCondition): string {
   const { itemCode, comparison, subjectLabel, missingFields = [] } = condition;
+  const directCheckName = subjectLabel.trim();
+  if (isDirectCheckCondition(condition) && directCheckName) {
+    return directCheckName;
+  }
   if (itemCode?.startsWith('OTHER_')) {
     return `기타 ${subjectLabel}`;
   }
@@ -326,7 +332,7 @@ const REVIEW_REASON_TEXTS: Record<string, string> = {
 const UNKNOWN_REVIEW_REASON_TEXT = '공고문 또는 기관 확인이 필요해요';
 
 /** 자동 판정에서 빠져 사용자가 직접 확인할 조건인지. 경로 결과에 영향이 없어 할 일로 세지 않는다. */
-export function isDirectCheckCondition(condition: EligibilityCondition): boolean {
+export function isDirectCheckCondition(condition: Pick<NamedCondition, 'reasonCode'>): boolean {
   return condition.reasonCode === DIRECT_CHECK_REASON_CODE;
 }
 
