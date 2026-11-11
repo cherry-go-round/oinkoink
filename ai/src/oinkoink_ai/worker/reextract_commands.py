@@ -4,6 +4,8 @@
 - `reextract --plan FILE [--apply]`: 계획한 묶음만 GMS로 다시 부르고 나머지는 처리 기록을 재생한다.
   `--apply`가 아니면 GMS 없이 전부 재생해 공개 차수와 같은지만 본다(0크레딧).
 - `reextract-backfill NV --records DIR [--apply]`: 손으로 적재한 차수에 로컬 처리 기록을 채운다.
+- `reextract-docs --ids NV… [--apply]`: 서류 묶음만 GMS로 부른다(652). 처리 기록이 없어도 된다.
+  `--apply`가 아니면 서류 묶음 수·글자 수·어림 크레딧만 낸다(0크레딧).
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ from oinkoink_ai.worker.reextract import (
     read_record,
     rerun_notice,
 )
+from oinkoink_ai.worker.reextract_docs import rerun_docs
 
 logger = logging.getLogger(__name__)
 type Connect = Callable[[Settings], AbstractContextManager[psycopg.Connection]]
@@ -249,3 +252,90 @@ def build_rerun_deps(
         max_attempts=settings.gms_retry_attempts,
         convert_pdf=build_pdf_converter(store) if converted else None,
     )
+
+
+# 서류 묶음 글자당 어림 크레딧(652 실측: 서류 묶음 23,500자에 약 8,400크레딧, 출력이 길다)
+DOC_CREDITS_PER_CHAR = 0.36
+
+
+def run_reextract_docs(
+    settings: Settings,
+    connect: Connect,
+    ids: Sequence[str],
+    *,
+    apply: bool,
+    credit_limit: int,
+) -> int:
+    """공고마다 서류 묶음만 다시 부른다(652). `apply`가 아니면 묶음표와 어림 크레딧만 낸다(0크레딧).
+
+    `apply`면 서류 묶음만 GMS로 부르고(캐시를 쓴다) 새 차수를 저장·공개한다. 하나라도 못 하면 1.
+    """
+    s3 = S3ObjectStore(settings)
+    store: ObjectStore = s3 if apply else ReadOnlyStore(s3)
+    gms = CachedLLM(create_extract_client(settings), s3, SERVER_CACHE_PREFIX) if apply else None
+    failed = 0
+    total_chars = 0
+    for version_id in ids:
+        with connect(settings) as conn:
+            conn.read_only = not apply
+            public = get_extraction_result(conn, version_id)
+            revision = get_latest_rule_revision(conn, version_id) + 1 if apply else 0
+            deps = replace(
+                build_rerun_deps(store, settings, gms, public, credit_limit=credit_limit),
+                dry_run=not apply,
+            )
+            try:
+                result, report = rerun_docs(public, deps, rule_revision=revision)
+            except Exception as error:  # 공고 하나의 실패를 남기고 다음 공고를 본다
+                logger.error(
+                    "reextract-docs %s 실패: %s: %s", version_id, type(error).__name__, error
+                )
+                failed += 1
+                continue
+            chars = sum(b["chars"] for b in report["bundles"])
+            total_chars += chars
+            logger.info(
+                "reextract-docs %s 차수 %d: 서류 묶음 %d %d자 어림 %d크레딧 %s",
+                version_id,
+                public.notice_version[0].rule_revision,
+                len(report["bundles"]),
+                chars,
+                round(chars * DOC_CREDITS_PER_CHAR),
+                [b["bundle_id"] for b in report["bundles"]],
+            )
+            if not apply:
+                continue
+            logger.info(
+                "reextract-docs %s: 서류 단계 %s → %s, 순위 연결 %d → %d, 추정 %d크레딧",
+                version_id,
+                _count_stages(public),
+                _count_stages(result),
+                _count_rank_links(public),
+                _count_rank_links(result),
+                report.get("est_credits", 0),
+            )
+            saved = save_notice_revision(conn, result)
+            logger.info(
+                "reextract-docs %s: 차수 %d 저장, 공개=%s", version_id, revision, saved.published
+            )
+    logger.info(
+        "reextract-docs 공고 %d, 서류 묶음 %d자, 어림 %d크레딧",
+        len(ids),
+        total_chars,
+        round(total_chars * DOC_CREDITS_PER_CHAR),
+    )
+    return 1 if failed else 0
+
+
+def _count_stages(result: ExtractionResult) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for doc in result.doc_requirement:
+        counts[str(doc.doc_stage)] = counts.get(str(doc.doc_stage), 0) + 1
+    return counts
+
+
+def _count_rank_links(result: ExtractionResult) -> int:
+    """서류가 이어진 순위 규칙 수."""
+    ranks = {r.rule_id for r in result.rule if r.effect.kind == "ASSIGN_RANK"}
+    linked = {rid for d in result.doc_requirement for rid in d.supports_rule_ids or []}
+    return len(ranks & linked)

@@ -288,6 +288,24 @@ def _list_action_schedules(
     ]
 
 
+def set_action_doc_ids(
+    actions: Sequence[NoticeAction], docs: Sequence[DocRequirement]
+) -> list[NoticeAction]:
+    """공고 행동의 서류 잇기만 새 서류로 다시 한다(652 서류만 다시 부르기).
+
+    경로는 행동에 이미 맞춘 것을 쓴다.
+    """
+    report = NoticeData(doc_requirements=list(docs))
+    return [
+        action.model_copy(
+            update={
+                "doc_requirement_ids": _list_action_doc_ids(action, action.apply_track_id, report)
+            }
+        )
+        for action in actions
+    ]
+
+
 def _list_action_doc_ids(
     item: NoticeAction, track_id: str | None, report: NoticeData
 ) -> list[str] | None:

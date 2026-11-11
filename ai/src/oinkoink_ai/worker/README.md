@@ -13,7 +13,7 @@ ai-worker 배치의 진입점과 공고 1건 처리 흐름을 둔다. 외부 LLM
 
 | 파일 | 내용 |
 | --- | --- |
-| `__main__.py` | `python -m oinkoink_ai.worker <명령>`. 명령: `serve`(기본), `run-local`, `collect-lh`·`collect-sh`·`collect-gh`, `fill-complexes`, `fill-house-complexes`, `refresh-nearby`, `fill-floor-plans`, `convert-pdf`, `relocate-evidence`, `reextract-plan`·`reextract`·`reextract-backfill`. 서버에서 언제 쓰는지는 [서버 운영 절차](../../../docs/operations.md) |
+| `__main__.py` | `python -m oinkoink_ai.worker <명령>`. 명령: `serve`(기본), `run-local`, `collect-lh`·`collect-sh`·`collect-gh`, `fill-complexes`, `fill-house-complexes`, `refresh-nearby`, `fill-floor-plans`, `convert-pdf`, `relocate-evidence`, `reextract-plan`·`reextract`·`reextract-backfill`·`reextract-docs`. 서버에서 언제 쓰는지는 [서버 운영 절차](../../../docs/operations.md) |
 | `pipeline.py` | `run_notice(source, deps)`: 공고 버전 1개를 끝까지 처리한다. 입력은 수집 결과 모양 `NoticeSource`(배치 흐름이 수집 결과로 만든다). `extra_documents`(양식·단지 이미지·카탈로그)는 파싱하지 않고 문서 행으로만 저장한다 |
 | `relocate_evidence.py` | 523 전에 원본 HWP·HWPX로 파싱한 근거 조항을 보기용 PDF 위치로 옮긴 다음 차수 만들기(615, 일회성 `relocate-evidence`). 같은 구조(블록·항목·표 행)의 새 조항 중 글자가 같은 것 → 같은 쪽 이어진 블록 → 길이 비 0.8 이상으로 품는 것 순서로 맞추고, 못 맞추면 옛 조항을 둔다 |
 | `convert_pdf.py` | HWP·HWPX를 보기용 PDF로 바꾸기(523). `convert_to_pdf`는 `soffice`(LibreOffice + H2Orestart, ai 이미지에 있음)를 파일마다 새 임시 프로필로, 120초 제한으로 실행한다. 바꾼 PDF는 S3 `converted/{원본 content_hash}.pdf`에 한 번만 두고 문서 계약 칸 `converted_s3_key`에 남긴다(BE A9·A10이 읽는다). 바꾸지 못하면 칸을 비우고 처리를 계속한다. 파이프라인에는 진짜 저장소를 쥔 `build_pdf_converter(store)`를 넘긴다. 회차 모으기(쓰기를 버리는 저장소)에서도 PDF가 한 번 남아야 다시 바꾸지 않고, PDF 바이트가 매번 달라 파싱도 다시 부르지 않는다(531). `backfill_converted_pdfs`는 일회성 `convert-pdf` |
@@ -139,6 +139,10 @@ python -m oinkoink_ai.worker relocate-evidence NV-M08-1 NV-YJ26-1 --apply  # 새
 ### `reextract-plan`·`reextract`·`reextract-backfill` (일부 묶음만 다시 부르기, 500)
 
 절차와 크레딧 확인 순서는 [서버 운영 절차](../../../docs/operations.md) 「일부 묶음만 다시 부르기」에 있다. `reextract`의 기본은 GMS 없이 전부 재생하는 점검이고(0크레딧), `--apply`일 때만 계획한 묶음을 부른다(공고당 `--credit-limit` 기본 20000).
+
+### `reextract-docs` (서류 묶음만 다시 부르기, 652)
+
+`reextract-docs --ids NV,… [--apply]`. 처리 기록이 없는 공개 차수(손으로 적재한 차수)에도 쓴다. 공개 차수의 문서 행·S3 원본·파싱으로 묶음까지 다시 만들고(`pipeline.prepare_notice`) 서류 묶음(`DOC-`)만 GMS로 부른다. 규칙·일정·모집단위·전환 기준·중복 제한은 공개 차수 그대로이고, 서류와 공고 행동의 서류 잇기, 절차 유형만 바뀐다. 다시 만든 신청 경로 id가 공개 차수와 다르면 그 공고는 멈춘다. `--apply`가 없으면 공고마다 서류 묶음 수·글자 수·어림 크레딧(서류 묶음 글자당 0.36, 652 실측)만 낸다(0크레딧).
 
 ## 공고 1건 순서 (`run_notice`)
 

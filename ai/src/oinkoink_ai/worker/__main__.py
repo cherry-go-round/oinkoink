@@ -48,6 +48,8 @@
   `--apply`면 새 차수를 저장·공개하고 처리 기록·보고를 `runs/{공고 버전}/{새 차수}/`에 둔다.
 - `reextract-backfill NV --records DIR [--apply]`: 손으로 적재한 공개 차수에 로컬 처리 기록을
   채운다. 재생 결과가 공개 차수와 같을 때만 올린다(500).
+- `reextract-docs --ids NV,… [--apply]`: 서류 묶음만 GMS로 다시 부르고 나머지 객체는 공개 차수
+  그대로 둔다(652). 처리 기록이 없어도 된다. `--apply`가 없으면 서류 묶음·어림 크레딧만 낸다.
 """
 
 from __future__ import annotations
@@ -147,6 +149,7 @@ from oinkoink_ai.worker.pipeline import (
 from oinkoink_ai.worker.reextract_commands import (
     run_reextract,
     run_reextract_backfill,
+    run_reextract_docs,
     run_reextract_plan,
 )
 from oinkoink_ai.worker.relocate_evidence import relocate_evidence
@@ -753,6 +756,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     rerun.add_argument("--apply", action="store_true", help="GMS를 부르고 새 차수를 저장·공개한다")
     rerun.add_argument("--credit-limit", type=int, default=20000, help="공고당 크레딧 상한")
+    docs = commands.add_parser("reextract-docs", help="서류 묶음만 GMS로 다시 부르기(652)")
+    docs.add_argument("--ids", required=True, help="공고 버전 id(쉼표)")
+    docs.add_argument("--apply", action="store_true", help="GMS를 부르고 새 차수를 저장·공개한다")
+    docs.add_argument("--credit-limit", type=int, default=20000, help="공고당 크레딧 상한")
     backfill = commands.add_parser("reextract-backfill", help="로컬 처리 기록을 공개 차수에 채우기")
     backfill.add_argument("notice_version_id")
     backfill.add_argument("--records", type=Path, required=True, help="처리 기록 폴더(llm/)")
@@ -819,6 +826,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             settings,
             open_connection,
             json.loads(text),
+            apply=args.apply,
+            credit_limit=args.credit_limit,
+        )
+    if args.command == "reextract-docs":
+        return run_reextract_docs(
+            settings,
+            open_connection,
+            [i.strip() for i in args.ids.split(",") if i.strip()],
             apply=args.apply,
             credit_limit=args.credit_limit,
         )
