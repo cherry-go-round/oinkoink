@@ -319,52 +319,59 @@ export function HomeScreen() {
           <HomeHero />
         </View>
 
+        {/* 섹션(제목 + 내용) 사이는 32, 섹션 안 제목과 내용 사이는 12(Foundations 간격 토큰, -689). */}
         <View style={styles.surface}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>내게 맞는 공고</Text>
-            <InterestRegionButton
-              regions={interestRegions ?? []}
-              onPress={() => {
-                clearSaveError();
-                setIsRegionSheetOpen(true);
-              }}
-            />
-          </View>
-          {summaryContent}
-
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>공고 일정</Text>
-            {/* 일정 탭 전체로(Figma 「최종 후보」 V4). 내 공고의 「전체 보기」와 같은 모양. */}
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel="일정 전체 보기"
-              onPress={() => router.push('/schedule')}
-              style={styles.viewAllButton}
-            >
-              <Text style={styles.viewAllLabel}>전체 보기</Text>
-              <Image
-                source={require('@/assets/icons/arrow-right.svg')}
-                style={styles.viewAllIcon}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>내게 맞는 공고</Text>
+              <InterestRegionButton
+                regions={interestRegions ?? []}
+                onPress={() => {
+                  clearSaveError();
+                  setIsRegionSheetOpen(true);
+                }}
               />
-            </Pressable>
+            </View>
+            {summaryContent}
           </View>
-          {scheduleContent}
 
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>내 공고</Text>
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push('/applications')}
-              style={styles.viewAllButton}
-            >
-              <Text style={styles.viewAllLabel}>전체 보기</Text>
-              <Image
-                source={require('@/assets/icons/arrow-right.svg')}
-                style={styles.viewAllIcon}
-              />
-            </Pressable>
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>공고 일정</Text>
+              {/* 일정 탭 전체로(Figma 「최종 후보」 V4). 내 공고의 「전체 보기」와 같은 모양. */}
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="일정 전체 보기"
+                onPress={() => router.push('/schedule')}
+                style={styles.viewAllButton}
+              >
+                <Text style={styles.viewAllLabel}>전체 보기</Text>
+                <Image
+                  source={require('@/assets/icons/arrow-right.svg')}
+                  style={styles.viewAllIcon}
+                />
+              </Pressable>
+            </View>
+            {scheduleContent}
           </View>
-          {applicationContent}
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>내 공고</Text>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push('/applications')}
+                style={styles.viewAllButton}
+              >
+                <Text style={styles.viewAllLabel}>전체 보기</Text>
+                <Image
+                  source={require('@/assets/icons/arrow-right.svg')}
+                  style={styles.viewAllIcon}
+                />
+              </Pressable>
+            </View>
+            {applicationContent}
+          </View>
 
           {/* 개발용 칩은 mock 모드에서만. 실 API 모드에서 목 데이터로 바뀌지 않게 한다. */}
           {isMockApi && (
@@ -411,7 +418,7 @@ const styles = StyleSheet.create({
   },
   surface: {
     flexGrow: 1,
-    gap: spacing[12],
+    gap: spacing[32],
     minHeight: sizes.surfaceMinHeight,
     paddingTop: spacing[20],
     paddingBottom: spacing[24],
@@ -419,6 +426,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius[24],
     borderTopRightRadius: radius[24],
     backgroundColor: colors.surface,
+  },
+  section: {
+    gap: spacing[12],
   },
   sectionHeader: {
     flexDirection: 'row',
