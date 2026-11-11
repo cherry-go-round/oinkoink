@@ -247,6 +247,36 @@ def test_law_appendix_source_note_is_not_marked(make_clause, make_document, text
     assert not bundle.unresolved_refs
 
 
+def test_heading_law_note_with_article_and_appendix(make_clause, make_document) -> None:
+    """712 LH 인제서화: 「제23조 및 별표6의4」는 법령 별표이고, 제목 줄 근거 표기는 출처다."""
+    text = "■ 공급 신청자격 * 공공주택특별법시행규칙 제23조 및 별표6의4 제1호"
+    clauses = [make_clause("C-aaaaaaaa-0001", text + "\n" + "가" * 300, ["4. 신청자격"])]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert not bundle.unresolved_refs
+    assert not bundle.law_ref_clause_ids
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # 같은 줄에 요건이 이어지면 출처 표기가 아니라 위임이다
+        "■ 공급 신청자격 * 공공주택특별법시행규칙 제23조 및 별표6의4 제1호에 해당하는 자",
+        # 기호 제목 줄이 아니면 ⑥이 아니다
+        "공공주택특별법시행규칙 제23조 및 별표6의4 제1호",
+    ],
+)
+def test_article_and_appendix_delegation_stays_marked(
+    make_clause, make_document, text: str
+) -> None:
+    """712: 「제n조 및 별표」도 위임이면 법령 의존으로 표시하고, 공고문 안에서 찾지 않는다."""
+    clauses = [make_clause("C-aaaaaaaa-0001", text + "\n" + "가" * 300, ["4. 신청자격"])]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert bundle.law_ref_clause_ids == {"C-aaaaaaaa-0001"}
+    assert not bundle.unresolved_refs
+
+
 @pytest.mark.parametrize(
     "text",
     [

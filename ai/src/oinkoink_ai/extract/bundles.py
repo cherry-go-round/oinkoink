@@ -136,8 +136,10 @@ _REF_PATTERNS = [
 _MAX_PAGE_RANGE = 3  # 넘으면 끝 쪽만 붙인다(512: 6쪽이면 308340 한 공고에 12만 자가 붙었다)
 # 공고문 안에서 찾을 수 없는 별표(341): 「공공주택 특별법 시행규칙」 별표3처럼 법령을 가리키는 말.
 # 반각 "｣"·"규칙"·"지침"·"제1조의2," 뒤 별표도 법령이다(512 LH 916·917·958·1017 26행)
+# "제23조 및 별표6의4"처럼 조문과 「및·와·과」로 이은 별표도 법령이다(712 LH 인제서화 1032·1033)
 _LAW_BEFORE_APPENDIX = re.compile(
-    r"(?:[」｣]|시행령|시행\s*규칙|규칙|특별법|법률|지침|제\s*\d+\s*조(?:의\s*\d+)?\s*,)\s*[\[(]?\s*$"
+    r"(?:[」｣]|시행령|시행\s*규칙|규칙|특별법|법률|지침|제\s*\d+\s*조(?:의\s*\d+)?\s*(?:,|및|와|과))"
+    r"\s*[\[(]?\s*$"
 )
 # 법령 별표 바로 뒤에 이어 적은 별표("별표5의2, 별표6의4", 512 LH 993)
 _APPENDIX_CHAIN = re.compile(r"^(?:의\s*\d+)?\s*(?:,|및|와|과)\s*$")
@@ -162,6 +164,10 @@ _LAW_SECTION_POINTER = re.compile(r"「\s*\d+\s*\.[^」\n]{1,40}」\s*(?:을|를
 _LAW_NOTICE_POINTER = re.compile(
     r"(?:다음|아래)\s*(?:의|과|와|에)?\s*(?:값|표|기준|비율|금액|구분|조건)"
 )
+# ⑥ 제목 줄에 근거만 붙임: "■ 공급 신청자격 * 공공주택특별법시행규칙 제23조 및 별표6의4 제1호"
+# (712). 기호 제목 + 짧은 이름 + 「*」·「※」 뒤 법령 인용이 줄 끝까지 가고, 기준은 그 아래에 있다
+_LAW_HEADING_NOTE_BEFORE = re.compile(r"^\s*[■□▪▫◆◇○●]\s*[^\n*※]{1,30}[*※]\s*[^\n*※]{0,60}$")
+_LAW_HEADING_NOTE_AFTER = re.compile(_LAW_CITE_TAIL + r"\s*(?:\n|$)")
 _SENTENCE_END = re.compile(r"다\s*\.")
 # 조항이 별표·붙임 자신의 제목으로 시작할 때 그 앞에 오는 글자(341): "[붙임1] 주택 소유여부…".
 # 같은 줄 앞부분만 본다. 목차 줄과 표 칸("| [ 붙임 4] …")도 자기 제목이다(512 40행)
@@ -1229,11 +1235,14 @@ def _cites_law_appendix(text: str) -> bool:
 
 
 def _is_law_source_note(text: str, match: re.Match[str]) -> bool:
-    """기준이 공고에 적혀 있고 별표는 출처로만 적었는지(412 ①~④, 656 ⑤, 상수 주석 참고)."""
+    """기준이 공고에 적혀 있고 별표는 출처로만 적었는지(412 ①~④, 656 ⑤, 712 ⑥, 상수 주석 참고)."""
     before, after = text[: match.start()], text[match.end() :]
     if _LAW_OPEN_PAREN.search(before) and _LAW_CLOSE_PAREN.match(after):
         return True
     if _LAW_NAMED_ITEM.match(after) or _LAW_ITEM_FOOTNOTE.search(after):
+        return True
+    line = before[before.rfind("\n") + 1 :]
+    if _LAW_HEADING_NOTE_BEFORE.match(line) and _LAW_HEADING_NOTE_AFTER.match(after):
         return True
     end = _SENTENCE_END.search(after)
     sentence = after[: end.start()] if end else after
