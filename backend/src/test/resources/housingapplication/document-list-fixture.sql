@@ -23,10 +23,10 @@ select (jsonb_populate_record(null::housing.notice_schedule, to_jsonb(s)
     || jsonb_build_object('schedule_item_id', s.schedule_item_id + 90000, 'rule_revision', 1))).*
 from housing.notice_schedule s where s.notice_version_id = 900001 and s.rule_revision = 0;
 
--- 서류 요건. 심사(REVIEW) 6건 + 계약(CONTRACT) 1건
+-- 서류 요건. 심사(REVIEW) 6건 + 계약(CONTRACT) 1건 + 입주 후(AFTER_HOUSING) 1건
 -- 01 세대원별·MyMy 가능·공고일 이후 / 02 기준 미기재 / 03 공통·게시 양식 / 04 해당자(조건 문구) / 05 MyMy만·해당자(질문)
--- 06 다른 신청 구분 / 07 계약 단계(당첨 뒤)
--- 서류 묶음(requirement_group, -638): 01·02·03·06 COMMON / 04·05 EXTRA / 07 POST_SELECTION
+-- 06 다른 신청 구분 / 07 계약 단계(당첨 뒤) / 20 입주 후 단계의 해당자 서류(해당자 서류만 있는 단계, -649. 08·09는 재분석 픽스처가 쓴다)
+-- 서류 묶음(requirement_group, -638): 01·02·03·06 COMMON / 04·05·20 EXTRA / 07 POST_SELECTION
 -- 양식(form_ref): 03 공고문 PDF 12쪽 / 05 별도 첨부(QnA 문서를 양식 자리에 씀) / 02 다른 공고 버전(900002)의 문서
 insert into housing.document_requirement
     (notice_version_id, rule_revision, natural_key, apply_track_id, name, stage, payload_json,
@@ -59,7 +59,10 @@ values
     (900001, 1, 'lease_contract_document|CONTRACT', null, 'lease_contract_document', 'CONTRACT',
      '{"source_label":"계약자 신분증","requirement_group":"POST_SELECTION","acquire_types":["SELF"],"issue_anchor":"SUBMIT_DATE",
        "issue_window":{"kind":"WITHIN_DAYS","days":30,"base_date":null},"method":"ENGINE",
-       "validation_status":"PASSED"}', 'DR-M08-07');
+       "validation_status":"PASSED"}', 'DR-M08-07'),
+    (900001, 1, 'move_in_report|AFTER_HOUSING', null, 'move_in_report', 'AFTER_HOUSING',
+     '{"source_label":"전입신고 확인서","requirement_group":"EXTRA","acquire_types":["SELF"],"method":"SELF_CHECK",
+       "validation_status":"PASSED"}', 'DR-M08-20');
 
 -- 01의 근거 조항. 추출은 근거를 payload_json이 아니라 evidence_link에 둔다(-638). 조항은 샘플 공고문 조항(900001)을 쓴다
 insert into housing.evidence_link

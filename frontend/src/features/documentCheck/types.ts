@@ -84,6 +84,8 @@ export interface DocumentProgressResponse {
   stage: DocumentStage;
   prepared: number;
   total: number;
+  /** 지금 단계의 해당자 서류 수. `total`이 0이어도 서류 체크 입구 글자에 쓴다(-649) */
+  conditionalCount: number;
   deadline: {
     event: string;
     point: SchedulePoint;

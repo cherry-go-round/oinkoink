@@ -40,14 +40,19 @@ function getDaysLeftLabel(daysLeft: number): string {
   return daysLeft === 0 ? 'D-day' : `D-${daysLeft}`;
 }
 
+/** 기한 줄의 서류 글자. 해당자 서류만 있는 단계면 해당자 서류 수를 보인다(-649). */
+function getDocumentText(documentProgress: DocumentProgressSummary): string {
+  return documentProgress.total > 0
+    ? `서류 ${documentProgress.total}개 중 ${documentProgress.prepared}개 준비`
+    : `해당하면 내는 서류 ${documentProgress.conditionalCount}개`;
+}
+
 /** 기한 줄. 서류 단계면 서류 준비 수를 붙인다. 예: '10.30 (금) 마감 · 서류 8개 중 2개 준비' */
 function getDueLine(
   nextAction: NextAction,
   documentProgress: DocumentProgressSummary | null,
 ): string | null {
-  const documents = documentProgress
-    ? `서류 ${documentProgress.total}개 중 ${documentProgress.prepared}개 준비`
-    : null;
+  const documents = documentProgress ? getDocumentText(documentProgress) : null;
   const parts = [nextAction.dueText, documents].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(' · ') : null;
 }
@@ -165,7 +170,7 @@ export function ActiveApplicationCard({
             <Text style={styles.dueLine}>알려 주면 다음 할 일과 일정을 보여 드려요</Text>
           )}
           {!isUnknown && dueLine !== null && <Text style={styles.dueLine}>{dueLine}</Text>}
-          {documentProgress && (
+          {documentProgress !== null && documentProgress.total > 0 && (
             <View style={styles.documentTrack}>
               <View
                 style={[

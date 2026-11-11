@@ -24,7 +24,8 @@ public interface DocumentProgressApi {
     @Operation(
         summary = "서류 준비 진행률(B22)",
         description = "지금 서류 단계의 사람별 체크 대상 중 준비 완료·MyMy 대체인 수를 전체와 출처별로 셉니다. 대상은 서류 목록(B20)과 "
-            + "같습니다. 단계 근거(신청 상태·공고 절차)와 그 단계의 제출 마감 일정을 함께 줍니다. 0건은 progress로 구분하고 "
+            + "같습니다. 해당자 서류는 체크해야 세므로 해당자 서류 수(conditionalCount)를 따로 줍니다. 단계 근거(신청 상태·공고 "
+            + "절차)와 그 단계의 제출 마감 일정을 함께 줍니다. 지금 단계에 서류가 없는지는 progress로 구분하고 "
             + "비율은 내리지 않습니다. 문장·D-day는 FE가 만듭니다."
     )
     @ApiResponses({

@@ -20,7 +20,8 @@ import com.oinkoink.domain.housingapplication.domain.DocumentStage;
  * @param basis 단계를 정한 근거
  * @param trackNeeded 신청 구분을 몰라 공통 서류만 셌고, 신청 구분을 정하면 서류가 더 있는지
  * @param prepared 준비 완료·MyMy 대체인 대상 수
- * @param total 지금 단계의 필수 서류 대상 수 + 준비 전이 아닌 해당자 서류 대상 수
+ * @param total 지금 단계의 필수 서류 대상 수 + 준비 전이 아닌 해당자 서류 대상 수. 해당자 서류만 있는 단계면 0이다
+ * @param conditionalCount 지금 단계의 해당자 서류 수(사람 수가 아니라 서류 수). {@code total}이 0이어도 입구 글자에 쓴다
  * @param groups 출처별 수. B20 묶음과 같은 순서이며 대상이 없으면 빈 목록
  * @param deadline 지금 단계의 제출 마감 일정. 그 단계의 공고 일정이 없거나 공고 미연결·취소면 null
  */
@@ -32,13 +33,14 @@ public record DocumentProgressResponse(
     boolean trackNeeded,
     int prepared,
     int total,
+    int conditionalCount,
     List<Group> groups,
     @Nullable Deadline deadline) {
 
     public enum Progress {
-        /** 지금 단계에 체크 대상이 1건 이상 */
+        /** 지금 단계에 서류가 1건 이상(필수·해당자). 해당자 서류만 있으면 {@code total}이 0일 수 있다 */
         READY,
-        /** 서류 정보는 있지만 지금 단계에 셀 대상이 없음 */
+        /** 서류 정보는 있지만 지금 단계에 서류가 없음 */
         NO_TARGETS,
         /** 직접 입력 기록이거나 공고에 서류 정보가 없음(B20 {@code documentInfo: MISSING}) */
         DOCUMENT_INFO_MISSING

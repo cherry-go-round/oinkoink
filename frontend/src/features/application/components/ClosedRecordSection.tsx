@@ -5,13 +5,14 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { getDocumentCountText, type DocumentProgressSummary } from '../documentProgress';
 import type { ClosedReason } from '../types';
 
 interface ClosedRecordSectionProps {
   /** 계약 완료로 종료했으면 null */
   closedReason: ClosedReason | null;
   /** 종료 전 서류 준비 수. 없으면 null */
-  documentProgress: { prepared: number; total: number } | null;
+  documentProgress: DocumentProgressSummary | null;
   isDeleting: boolean;
   onEditPress: () => void;
   onDeletePress: () => void;
@@ -44,10 +45,7 @@ export function ClosedRecordSection({
       {documentProgress && (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>서류 체크 기록</Text>
-          <HistoryRow
-            label={`서류 준비 ${documentProgress.prepared} / ${documentProgress.total}`}
-            value="읽기 전용"
-          />
+          <HistoryRow label={getDocumentCountText(documentProgress)} value="읽기 전용" />
           <Text style={styles.note}>종료한 신청의 서류 체크는 바꿀 수 없어요.</Text>
         </View>
       )}
