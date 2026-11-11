@@ -476,7 +476,20 @@ def test_condition_prompt_splits_ranks_by_house_type() -> None:
     assert "한 주택형 묶음의 기준을 빼고 다른 묶음만 내지 않습니다" in system
     assert '"right": {"const": true}}, 그 조건]} 처럼 통장 있음을 함께 묶습니다' in system
     assert '{"unit_attr": "house_type"}  (주택형마다 기준이 다를 때 그 주택형)' in system
-    assert PROMPT_VERSION == "667-v1"
+
+
+def test_condition_prompt_compares_unit_district() -> None:
+    """690-v1: 「해당 자치구」는 모집단위 자치구(`unit_attr: "gu"`)와 비교하고, 상수나 미등록으로
+    두지 않는다(SH 행복 우선공급)."""
+    system = build_system_prompt()
+
+    assert (
+        '{"cmp": "==", "left": {"user": "residence_sigungu"}, "right": {"unit_attr": "gu"}}'
+        in system
+    )
+    assert 'residence_sigungu != {"unit_attr": "gu"} 를 all 로 묶습니다' in system
+    assert "이 꼴을 미등록(UNSUPPORTED)으로 두지 않습니다" in system
+    assert PROMPT_VERSION == "690-v1"
 
 
 def test_data_prompt_keeps_month_only_schedules() -> None:
