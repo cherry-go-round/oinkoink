@@ -943,6 +943,33 @@ def test_receipt_period_merged_into_documents_section_gets_schedule_bundle(
     assert schedule.skip_reason is None
 
 
+def test_winner_and_contract_lines_in_guide_are_extracted(make_clause, make_document) -> None:
+    """487 SH 2차 행복: 「◯ 당첨자 발표」 절의 발표일·계약 기간 줄을 못 잡아 계약이 빠졌다."""
+    path = ["O9 동호추첨 및 당첨자·예비(입주)자발표", "◯ 당첨자 발표"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "◯ 당첨자 발표", path),
+        make_clause("C-aaaaaaaa-0002", "- 발표일 : 2027. 1. 29.(금) 16시 이후 " + _FILLER, path),
+        make_clause(
+            "C-aaaaaaaa-0003", "◦ 온라인(전자)계약 기간 : 2027. 2. 10.(수) 10:00 ~ 2. 16.(화)", path
+        ),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.DATA, None)
+
+
+def test_lease_term_line_without_date_stays_skipped(make_clause, make_document) -> None:
+    """「계약기간 : 2년」처럼 날짜가 뒤에 오지 않으면 일정 줄이 아니다."""
+    path = ["O8 최대 거주기간 및 갱신계약"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "O8 최대 거주기간 및 갱신계약", path),
+        make_clause("C-aaaaaaaa-0002", "• 임대차 계약기간 : 2년 단위 갱신 " + _FILLER, path),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.GUIDE, "안내 묶음")
+
+
 def test_receipt_title_without_dates_stays_skipped(make_clause, make_document) -> None:
     """날짜가 2개 미만이면 접수기간 제목이어도 올리지 않는다(지금 일정 묶음 규칙과 같음)."""
     clauses = [
