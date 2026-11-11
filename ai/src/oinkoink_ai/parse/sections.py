@@ -8,7 +8,9 @@ Upstage의 heading 분류는 같은 기호라도 들쭉날쭉해서 쓰지 않�
 많아서다. heading1은 앞 장 번호보다 작지 않으면, paragraph는 바로 다음 번호일 때만 장이다.
 번호 장의 길이는 뒤 괄호·콜론 뒤를 빼고 잰다. 점 없는 번호("4 신청자격", "04 | 공급 일정")와
 로마숫자("Ⅱ 신청자격")도 장이다(511). 0으로 채운 번호의 0이 글자 O로 읽힌 "O5 신청접수 안내"(SH 2차
-행복)와 paragraph로 온 "04 신청자격…"도 장이다(550).
+행복)와 paragraph로 온 "04 신청자격…"도 장이다(550). 앞 장을 점 없는 번호(heading1 "6 배점기준표")로
+잡은 문서에서는 paragraph로 온 점 없는 번호 줄("7 신 청 절 차 및 신 청 방 법", GH 국민임대)도 바로
+다음 번호면 장이다(656).
 
 글머리 줄("- 분양권등의 경우"), 문장("… 신청할 수 없습니다."), 날짜, 서식 낱말("위 임 장"), 법령
 조문, "것·:·%"가 든 항목 줄은 heading으로 와도 제목이 아니다(511). 기호 없는 큰 제목은 앞
@@ -104,14 +106,17 @@ def fill_section_paths(blocks: list[Block]) -> None:
     """읽기 순서대로 제목 단계를 쌓아 section_path를 채운다. 제목 블록은 자기 제목까지 담는다."""
     stack: dict[int, str] = {}
     chapter = 0
+    bare_style = False  # 앞 장을 점 없는 번호로 잡았는지(656)
     for block in blocks:
         if block.is_page_furniture:
             block.section_path = []
             continue
         level = find_heading_level(block)
-        number = _find_chapter_number(block, chapter)
+        number = _find_chapter_number(block, chapter, bare_style=bare_style)
         if number is not None:
             level, chapter = _CHAPTER_LEVEL, number
+            first = _first_line(block.text)
+            bare_style = bool(_CHAPTER_BARE.match(first)) and not _CHAPTER_NUMBER.match(first)
         elif level == _PLAIN_LEVEL:
             level = _find_plain_level(_first_line(block.text), stack)
         block.is_heading = level is not None
@@ -131,7 +136,7 @@ def _find_plain_level(title: str, stack: dict[int, str]) -> int:
     return 6 if 2 in stack else _PLAIN_LEVEL
 
 
-def _find_chapter_number(block: Block, chapter: int) -> int | None:
+def _find_chapter_number(block: Block, chapter: int, *, bare_style: bool = False) -> int | None:
     first = _first_line(block.text)
     if len(_TRAILING_PAREN.sub("", first)) > _HEADING_MAX_LEN or _NOT_TITLE.search(first):
         return None
@@ -146,8 +151,9 @@ def _find_chapter_number(block: Block, chapter: int) -> int | None:
         if roman is not None:  # "Ⅱ 신청자격 및 예비입주자 선정방법"(LH 10년)
             number = _ROMANS.index(roman.group(1)) + 1
             return number if number >= chapter else None
-    if match is None and block.category == "paragraph" and "|" in first:
-        match = _CHAPTER_BARE.match(first)  # "04 | 신청자격"이 paragraph로 온 장
+    if match is None and block.category == "paragraph" and ("|" in first or bare_style):
+        # "04 | 신청자격"이 paragraph로 온 장, 점 없는 번호 장 문서의 paragraph 장(656)
+        match = _CHAPTER_BARE.match(first)
     if match is None:
         return None
     number = int(match.group(1))

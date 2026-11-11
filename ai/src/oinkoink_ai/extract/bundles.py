@@ -44,6 +44,18 @@ _PROHIBITION = re.compile(
     r"|중복\s*신청|당첨\s*(?:취소|무효)|부적격|무효\s*처리"
     r"|(?:대상|범위|자격)에서\s*제외"
 )
+# 데이터 절에 든 순위 정의 줄(656 GH 국민임대 「2 공급일정」의 「※ 일반공급 순위 기준」
+# 표: 「(1순위) 공고일 현재 안성시 거주자」·「(2순위) 주택청약종합저축에 가입하여 6회 이상
+# 납입한 사람」). 괄호 순위 뒤에 자격 낱말이 오는 줄이 둘 이상이면 조건 묶음으로 올린다.
+# 일정 칸「[1순위] '26.11.24.」은 대괄호라 걸리지 않는다
+_RANK_DEFINITION = re.compile(
+    r"[(（]\s*[1-9]\s*순\s*위\s*[)）][^\n|()（）]{0,40}?(?:거주|납입|가입|해당)"
+)
+_RANK_DEFINITION_MIN = 2
+# 본문이 이미지 자리표시뿐인 조항(656: GH 신청 방법 화면 7개가 규칙이 됐다). 묶음 글·근거에 넣지
+# 않는다. 묶음 나누기·짧은 단위 합치기는 그대로 둔다(뺀 채로 나누면 짧아진 일정 절이 뒤 절에
+# 붙어 제목·일정 묶음을 잃었다, 개발셋 LH 행복 020916)
+_IMAGE_ONLY = re.compile(r"^(?:\s*!\[[^\]\n]*\]\([^)\n]*\))+\s*$")
 # 동의서·서식 절은 금지 문형이 있어도 올리지 않는다(동의 거부 시 불이익 안내는 판정 규칙이 아니다).
 # 제목 낱말("자산")로 조건이 된 서식("[별지5] 기타 자산·부채 보유사실 확인서")도 안내로 돌린다(512).
 # 띄어 쓴 서식 제목("확 약 서", "위 임 장")은 빈칸을 지우고 본다. "확인서류"는 서류 목록이다
@@ -144,6 +156,12 @@ _LAW_NAMED_ITEM = re.compile(
 _LAW_ITEM_FOOTNOTE = re.compile(r"※\s*가\s*[.)]")
 # ④ 같은 문장이 공고문 안 절을 가리킴: "[별표 5의2]에 따른 … ( 「 6. 입주자격 … 」 참고)"
 _LAW_SECTION_POINTER = re.compile(r"「\s*\d+\s*\.[^」\n]{1,40}」\s*(?:을|를)?\s*참[고조]")
+# ⑤ 같은 문장이 공고 안의 값을 가리킴: "[별표4] 제3호 사목에 따라 … 기준비율에 다음의 값을 가산한
+# 비율을 기준으로 판단합니다"(656 GH 국민임대, 값은 바로 다음 표). 「다음」·「아래」 뒤에
+# 값·표·기준이 온다
+_LAW_NOTICE_POINTER = re.compile(
+    r"(?:다음|아래)\s*(?:의|과|와|에)?\s*(?:값|표|기준|비율|금액|구분|조건)"
+)
 _SENTENCE_END = re.compile(r"다\s*\.")
 # 조항이 별표·붙임 자신의 제목으로 시작할 때 그 앞에 오는 글자(341): "[붙임1] 주택 소유여부…".
 # 같은 줄 앞부분만 본다. 목차 줄과 표 칸("| [ 붙임 4] …")도 자기 제목이다(512 40행)
@@ -318,7 +336,9 @@ class Bundle:
 
     bundle_id: str
     clause_kind: ClauseKind
-    kind_basis: str  # TITLE_WORDS(제목 낱말) · PROHIBITION(금지 문형으로 올림)
+    kind_basis: (
+        str  # TITLE_WORDS(제목 낱말) · PROHIBITION(금지 문형으로 올림) · RANK(순위 정의, 656)
+    )
     section_path: list[str]
     page_indexes: list[int]
     clause_ids: list[str]  # 본문 블록(하위 항목·표 행은 evidence_ids에)
@@ -393,22 +413,28 @@ def build_bundles(
     title_runs = _index_title_runs(index, notice.document_kind)
     definitions = _list_definitions(index, notice.document_kind)
     bundles = []
+    image_only: list[Bundle] = []
     for n, unit in enumerate(units, 1):
         own_text = "\n".join(c.text for c in unit.clauses)
         kind, basis = _classify(list(unit.key), own_text)
+        clauses = [c for c in unit.clauses if not _IMAGE_ONLY.match(c.text)]
         bundle = Bundle(
             bundle_id=f"B{n:02d}",
             clause_kind=kind,
             kind_basis=basis,
             section_path=list(unit.key),
             page_indexes=sorted({c.page_index for c in unit.clauses if c.page_index is not None}),
-            clause_ids=[c.clause_id for c in unit.clauses],
+            clause_ids=[c.clause_id for c in clauses or unit.clauses],
         )
+        if not clauses:
+            image_only.append(bundle)
         _attach_references(
             bundle, index, titles, title_runs, definitions, own_text, notice.document_kind
         )
         bundles.append(bundle)
     _mark_skips(bundles, titles)
+    for bundle in image_only:
+        bundle.skip_reason = "이미지뿐인 묶음(S15P31A303-656)"
     _promote_schedule_guides(bundles, index)
     bundles = _split_long_data(bundles, index)
     selection = _build_selection_bundle(bundles, index)
@@ -838,6 +864,8 @@ def _classify(section_path: list[str], own_text: str) -> tuple[ClauseKind, str]:
         kind = ClauseKind.GUIDE
     if kind == ClauseKind.GUIDE and not is_form and _has_prohibition(own_text):
         return ClauseKind.CONDITION, "PROHIBITION"
+    if kind == ClauseKind.DATA and len(_RANK_DEFINITION.findall(own_text)) >= _RANK_DEFINITION_MIN:
+        return ClauseKind.CONDITION, "RANK"  # 656: 일정 장 안의 순위 기준 표
     return kind, "TITLE_WORDS"
 
 
@@ -1151,14 +1179,15 @@ def _cites_law_appendix(text: str) -> bool:
 
 
 def _is_law_source_note(text: str, match: re.Match[str]) -> bool:
-    """기준이 공고에 적혀 있고 별표는 출처로만 적었는지(412 ①~④, 상수 주석 참고)."""
+    """기준이 공고에 적혀 있고 별표는 출처로만 적었는지(412 ①~④, 656 ⑤, 상수 주석 참고)."""
     before, after = text[: match.start()], text[match.end() :]
     if _LAW_OPEN_PAREN.search(before) and _LAW_CLOSE_PAREN.match(after):
         return True
     if _LAW_NAMED_ITEM.match(after) or _LAW_ITEM_FOOTNOTE.search(after):
         return True
     end = _SENTENCE_END.search(after)
-    return bool(_LAW_SECTION_POINTER.search(after[: end.start()] if end else after))
+    sentence = after[: end.start()] if end else after
+    return bool(_LAW_SECTION_POINTER.search(sentence) or _LAW_NOTICE_POINTER.search(sentence))
 
 
 def _find_explicit_refs(text: str) -> list[tuple[str, str]]:
