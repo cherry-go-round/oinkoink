@@ -968,6 +968,29 @@ def test_rerun_from_records_gives_the_same_llm_objects(jeju_run) -> None:
     assert result.document == public.document
 
 
+def test_rerun_result_carries_new_revision_for_saving(jeju_run) -> None:
+    """664: 새 차수로 다시 만든 결과의 객체가 모두 그 차수라 저장 행을 만들 수 있다.
+
+    파이프라인은 조항·주택만 차수를 달고 나머지는 기본값 0이라 `RowBuildError`로 저장이 막혔다.
+    """
+    from oinkoink_ai.store.rows import build_result_rows
+
+    run, deps = jeju_run
+    llm = RecordedLLM(load_record=lambda bundle_id: read_record(deps.store, NV, 0, bundle_id))
+
+    result, _ = rerun_notice(run.result, _rerun_deps(deps.store, llm), rule_revision=2)
+
+    rows = build_result_rows(result)
+    assert rows.rule_revision == 2
+    stamped = [
+        obj
+        for name in type(result).model_fields
+        if name not in ("notice_version", "document", "clause", "change_summary")
+        for obj in getattr(result, name)
+    ]
+    assert stamped and {obj.rule_revision for obj in stamped} == {2}
+
+
 def test_rerun_reports_bundles_whose_text_changed(jeju_run) -> None:
     run, deps = jeju_run
     records = {"B04": read_record(deps.store, NV, 0, "B04")}
