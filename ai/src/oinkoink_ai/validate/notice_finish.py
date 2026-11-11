@@ -45,7 +45,9 @@ from oinkoink_ai.schema.codes import (
     Certainty,
     EffectKind,
     FailureReason,
+    HouseholdItem,
     JudgmentMethod,
+    MemberRelation,
     RuleStage,
     ScopeUnitKind,
     SupplyClass,
@@ -104,6 +106,7 @@ def validate_notice_extraction(
     hints = track_hints or {}
     rules = [_match_rule_track(rule, track_labels, prep, report, hints) for rule in rules]
     scopes = [_match_scope_track(scope, prep) for scope in scopes]
+    scopes = _fill_resident_conditions(scopes, report)
     rules = _drop_excluded_requirements(rules, clause_texts or {}, report)
     rules = _drop_borrowed_rank_rules(validations, rules, own_clause_ids or {}, report)
 
@@ -234,6 +237,108 @@ def _match_scope_track(scope: HouseholdScope, prep: NoticePrep) -> HouseholdScop
         natural_key = "|".join([track.natural_key, *natural_key.split("|")[1:]])
     return scope.model_copy(
         update={"apply_track_id": track.apply_track_id, "natural_key": natural_key}
+    )
+
+
+# 세대구성원 전원(본인·배우자·직계존비속·세대원)을 나열한 범위(487)
+_WHOLE_HOUSEHOLD = frozenset(
+    {
+        MemberRelation.SELF,
+        MemberRelation.SPOUSE,
+        MemberRelation.PARENT,
+        MemberRelation.CHILD,
+        MemberRelation.HOUSEHOLD_MEMBER,
+    }
+)
+_REGISTERED_RELATIONS = (
+    MemberRelation.PARENT,
+    MemberRelation.CHILD,
+    MemberRelation.HOUSEHOLD_MEMBER,
+)
+_RESIDENT_TOGETHER = {
+    "cmp": "==",
+    "left": {"member": "is_resident_together"},
+    "right": {"const": True, "unit": None},
+}
+_FILLED_ITEMS = frozenset({HouseholdItem.HOUSING, HouseholdItem.INCOME, HouseholdItem.ASSET})
+
+
+def _fill_resident_conditions(
+    scopes: list[HouseholdScope], report: NoticeValidation
+) -> list[HouseholdScope]:
+    """세대구성원 전원 범위가 직계존비속·세대원의 「같은 등본」 조건을 빠뜨리면 정의에서 채운다.
+
+    같은 공고의 세대구성원 정의(무주택 범위)가 부모·자녀·세대원을 「신청자와 같은 주민등록표에
+    등재된 사람」으로 한정하는데, 다른 묶음이 「세대구성원 전원」을 조건 없이 다 나열한 꼴이다
+    (487: 김제 국민임대 B01 무주택, 든든 B04 무주택, GH 장기전세 B08 소득·자산). 남기면 따로 사는
+    부모·자녀의 주택·소득으로 「지원 불가」가 난다. LLM이 매번 다르게 써서(524 재호출에서 빠짐)
+    코드로 맞춘다.
+
+    - 정의 범위: 항목 HOUSING, 적용 조건 없음, 다섯 관계를 모두 두고 본인·배우자는 조건 없음,
+      부모·자녀·세대원은 모두 `is_resident_together == true`. 예외(실종자 제외 등, 든든 B05)는
+      있어도 되고 옮기지 않는다
+    - 채울 범위: 같은 경로(정의가 공고 공통이면 모든 경로), 항목 HOUSING·INCOME·ASSET, 적용 조건·
+      예외 없음, 다섯 관계를 모두 두고 어느 관계에도 조건이 없음
+    - 본인·부모만 둔 청년 상품의 부모 범위처럼 따로 사는 사람을 세는 범위는 다섯 관계가 아니라
+      건드리지 않는다. 정의 범위가 없는 공고도 그대로다
+    """
+    defined_tracks = {s.apply_track_id for s in scopes if _is_resident_definition(s)}
+    if not defined_tracks:
+        return scopes
+    result = []
+    for scope in scopes:
+        covered = scope.apply_track_id in defined_tracks or None in defined_tracks
+        if covered and _lacks_resident_conditions(scope):
+            data = scope.model_dump(mode="json", by_alias=True)
+            for member in data["members"]:
+                if member["relation"] in _REGISTERED_RELATIONS:
+                    member["condition"] = _RESIDENT_TOGETHER
+            scope = HouseholdScope.model_validate(data)
+            report.marks.append(
+                f"P6b 세대범위 {scope.household_scope_id}: 정의 범위의 같은 등본 조건을 채움(487)"
+            )
+        result.append(scope)
+    return result
+
+
+def _is_resident_definition(scope: HouseholdScope) -> bool:
+    if scope.item != HouseholdItem.HOUSING or not _is_whole_household(scope):
+        return False
+    for member in scope.members:
+        condition = _dump_condition(member.condition)
+        if member.relation in _REGISTERED_RELATIONS:
+            if condition != _RESIDENT_TOGETHER:
+                return False
+        elif condition is not None:
+            return False
+    return True
+
+
+def _lacks_resident_conditions(scope: HouseholdScope) -> bool:
+    return (
+        scope.item in _FILLED_ITEMS
+        and not scope.exceptions
+        and _is_whole_household(scope)
+        and all(member.condition is None for member in scope.members)
+    )
+
+
+def _is_whole_household(scope: HouseholdScope) -> bool:
+    relations = [member.relation for member in scope.members]
+    return (
+        scope.applies_when is None
+        and len(relations) == len(_WHOLE_HOUSEHOLD)
+        and set(relations) == _WHOLE_HOUSEHOLD
+    )
+
+
+def _dump_condition(condition: Any) -> Any:
+    if condition is None:
+        return None
+    return (
+        condition.model_dump(mode="json", by_alias=True)
+        if hasattr(condition, "model_dump")
+        else condition
     )
 
 
