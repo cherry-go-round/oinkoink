@@ -31,6 +31,7 @@ import {
   HOME_DAY_ROW_LIMIT,
   sortDayItems,
 } from '../scheduleRows';
+import { ScheduleLegend } from './ScheduleLegend';
 
 interface ScheduleCalendarProps {
   today: DateKey;
@@ -164,6 +165,11 @@ export function ScheduleCalendar({
             </Pressable>
           );
         })}
+      </View>
+
+      {/* 범례는 날짜 밑 점 바로 아래 오른쪽, 구분선 위(11/11 확정). 위는 주간 달력·범례, 아래는 고른 날 목록. */}
+      <View style={styles.legend}>
+        <ScheduleLegend />
       </View>
 
       {selected !== null && selectedItems.length > 0 && (
@@ -357,5 +363,10 @@ const styles = StyleSheet.create({
   moreLabel: {
     ...textStyles.body13Bold,
     color: colors.textAccent,
+  },
+  // 날짜 밑 점과 붙여 읽히도록 컨테이너 간격(6)을 줄인다.
+  legend: {
+    alignSelf: 'flex-end',
+    marginTop: -fineSpacing[3],
   },
 });

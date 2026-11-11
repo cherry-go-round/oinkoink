@@ -56,7 +56,6 @@ import { InterestRegionButton } from '../components/InterestRegionButton';
 import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { MyApplicationCard } from '../components/MyApplicationCard';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
-import { ScheduleLegend } from '../components/ScheduleLegend';
 import { DEFAULT_MOCK_SCENARIO, MOCK_TODAY, mockScenarios, type MockScenarioKey } from '../mocks';
 import { homeKeys } from '../queryKeys';
 import type { HousingApplicationStatus } from '../types';
@@ -335,7 +334,19 @@ export function HomeScreen() {
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>공고 일정</Text>
-            <ScheduleLegend />
+            {/* 일정 탭 전체로(Figma 「최종 후보」 V4). 내 공고의 「전체 보기」와 같은 모양. */}
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="일정 전체 보기"
+              onPress={() => router.push('/schedule')}
+              style={styles.viewAllButton}
+            >
+              <Text style={styles.viewAllLabel}>전체 보기</Text>
+              <Image
+                source={require('@/assets/icons/arrow-right.svg')}
+                style={styles.viewAllIcon}
+              />
+            </Pressable>
           </View>
           {scheduleContent}
 

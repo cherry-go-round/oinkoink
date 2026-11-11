@@ -9,7 +9,7 @@ const LEGEND_ITEMS = [
   { label: '관심 지역 공고', color: colors.scheduleInterestDot },
 ] as const;
 
-/** 홈 「공고 일정」 제목 줄 오른쪽 범례(Figma 「최종 후보」 H1). 날짜 아래 점과 떨어뜨려 둔다. */
+/** 홈 「공고 일정」 범례. 날짜 밑 점 바로 아래 오른쪽, 고른 날 목록 위 구분선 위에 둔다(11/11 확정). */
 export function ScheduleLegend() {
   return (
     <View style={styles.container}>
