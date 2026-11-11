@@ -1,0 +1,49 @@
+{
+  "case_id": "GNR-19",
+  "product_key": "GH|NATIONAL|국민임대",
+  "notice_version_id": "NV-GH-843-1",
+  "judge_date": "2026-11-24",
+  "title": "생년월일만 입력 → 정보 입력 필요",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1984-01-15",
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "NEEDS_INPUT"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "무주택·소득·총자산·자동차·거주지·청약 칸이 필요하다. 물을 칸 목록은 추출 모양에 따라 달라 채점하지 않는다",
+      "pages": [
+        "공고문 p.6 4. 신청자격",
+        "공고문 p.7 소득 기준",
+        "공고문 p.4 일반공급 순위 기준"
+      ]
+    }
+  ],
+  "trap": null
+}

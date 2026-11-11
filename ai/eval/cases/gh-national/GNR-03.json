@@ -1,0 +1,87 @@
+{
+  "case_id": "GNR-03",
+  "product_key": "GH|NATIONAL|국민임대",
+  "notice_version_id": "NV-GH-843-1",
+  "judge_date": "2026-11-24",
+  "title": "경기 수원시 1인, 청약통장 없음 → 3순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1985-02-03",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 수원시",
+      "residence_move_in_date": "2018-03-01",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 2000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "residence_start_date": "2018-03-01",
+      "is_sme_manufacturing_worker": false,
+      "is_construction_worker_1yr": false,
+      "has_subscription_account": false
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "last_national_rental_contract_date",
+      "is_engaged",
+      "subscription_join_date",
+      "subscription_payment_count",
+      "subscription_payment_amount"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 3,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "ELIGIBLE"
+        },
+        "expected_rank": 3,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.09. 현재 성년자(만 19세 이상)인 무주택세대구성원",
+      "pages": [
+        "공고문 p.6 4. 신청자격",
+        "공고문 p.6 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "1인 가구 소득 기준(90%) 3,432,027원 이하, 총자산 3억4,500만·자동차 4,542만 이하",
+      "pages": [
+        "공고문 p.7 소득 기준",
+        "공고문 p.8 자산 기준"
+      ]
+    },
+    {
+      "condition": "39·49형 3순위: 1·2순위(안성시, 평택·용인·이천·천안·음성·진천) 외 지역 거주. 59형 3순위: 1·2순위(24회·6회)에 해당하지 않는 자",
+      "pages": [
+        "공고문 p.4 일반공급 순위 기준"
+      ]
+    }
+  ],
+  "trap": null
+}
