@@ -63,13 +63,13 @@
 | `cd ai && uv run ruff format --check .` | 통과(284 files already formatted) |
 | `cd ai && uv run python -m compileall -q src` | 통과 |
 | `cd ai && uv run pytest` | 2421 passed, 56 skipped |
-| `cd backend && ./gradlew test` (JDK 21 `JAVA_HOME`, 툴체인 25) | BUILD SUCCESSFUL, 1613 tests, 실패·오류 0. Testcontainers DB에 `202611111451 - add sh held supply types`까지 적용 |
+| `cd backend && ./gradlew test` (JDK 21 `JAVA_HOME`, 툴체인 25) | BUILD SUCCESSFUL, 1613 tests, 실패·오류 0. rebase 뒤 다시 실행해 1632 tests, 실패·오류 0(665·594·672 테스트 추가). Testcontainers DB에 `202611111451 - add sh held supply types`까지 적용 |
 | SH 게시판 실제 목록으로 수집 창 비교(위 3장) | 좁은 창과 넓게 받아 거른 결과가 같다(2건) |
 
 - 시험 입력은 11/11 게시판의 실제 제목이다. 새 3상품 제목 5개는 기대한 행으로, 공공원룸 제목 2개(02·13)는 미분류로 나왔다.
 - 실행하지 못한 것: 서버 `housing.collect_attempt` 읽기 전용 조회. 이 세션의 자동 권한 분류기가 서버 SSH를 막았다.
 - 개발 서버 배치에서 새 매핑으로 공고가 처리되는지는 배포 뒤에 본다. 이 티켓에서는 확인하지 않았다.
-- 최신 기준 브랜치 반영 여부: `origin/develop` `bf03054c`에서 브랜치를 땄다.
+- 최신 기준 브랜치 반영 여부: `origin/develop` `bf03054c`에서 브랜치를 따고, `480d0108`(665·594·672 머지 포함)로 rebase했다. 충돌은 없었다. 그사이 develop 변경이 `ai/`를 바꾸지 않아 AI 검사는 다시 돌리지 않았고, BE 테스트는 다시 돌렸다. 새로 들어온 마이그레이션 중 가장 늦은 665의 `V202611111354`도 이 마이그레이션보다 앞이라 순서 문제는 없다.
 
 ## 5. 남은 것·위험
 
