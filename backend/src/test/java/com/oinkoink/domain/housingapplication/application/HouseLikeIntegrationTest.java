@@ -178,6 +178,21 @@ class HouseLikeIntegrationTest {
     }
 
     @Test
+    void noticeWithoutAllocationsCanLikeRentHouses() {
+        jdbc.sql("SET LOCAL session_replication_role = replica").update();
+        jdbc.sql("DELETE FROM housing.supply_allocation WHERE notice_version_id ="
+                + " (SELECT current_notice_version_id FROM housing.notice WHERE service_notice_id = ?)")
+            .param(NOTICE)
+            .update();
+
+        // 배정이 없는 공고는 임대조건의 (모집단위, 주택형)이 주택이다(-685). 「29」는 배정에는 없고 임대조건에만 있다
+        service.likeHouse(member, NOTICE, new House(GANGDONG, "29"), "AT-SH428-youth-general");
+
+        assertThat(service.findLikes(member, NOTICE, "AT-SH428-youth-general").likes())
+            .extracting(Like::houseType).containsExactly("29");
+    }
+
+    @Test
     void trackIdLimitsWhichLikesAreShownAndLikeable() {
         service.likeHouse(member, NOTICE, new House(GANGDONG, "29S"), ELDERLY);
         service.likeHouse(member, NOTICE, new House(HONOR_HILLS, "49"), NEWLYWED);
