@@ -103,7 +103,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "667-v1"
+PROMPT_VERSION = "690-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -318,6 +318,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - {"lookup": 값참조표 키, "key": {"축 이름": 피연산자}}
 - {"const": 값, "unit": "KRW"|"KRW/month"|"percent"|"years"|"months"|"days"}  (unit 은 숫자 값에만. 참·거짓·문자·날짜 값에는 unit 을 쓰지 않습니다. 날짜는 "YYYY-MM-DD")
 - {"notice": "notice_date"} · {"context": "apply_date"} · {"unit_attr": "gu"} · {"unit_attr": "house_type"}  (주택형마다 기준이 다를 때 그 주택형)
+  "해당 자치구"·"해당 시·군"(그 단지가 있는 곳)에 사는·근무하는 사람은 {"cmp": "==", "left": {"user": "residence_sigungu"}, "right": {"unit_attr": "gu"}} 처럼 모집단위 자치구와 비교합니다(근무지는 workplace_sigungu). "해당 자치구 외 서울"은 residence_sido == "서울특별시" 와 residence_sigungu != {"unit_attr": "gu"} 를 all 로 묶습니다. "서울특별시 해당 자치구" 같은 상수를 쓰지 않고, 이 꼴을 미등록(UNSUPPORTED)으로 두지 않습니다.
 - {"date_diff": {"from": 피연산자, "to": 피연산자, "unit": "years"|"months"|"days"}}
 - {"points_selected": 배점 항목 코드}
 - {"selected": "house_type"|"recruit_unit"|"supply_class"}  (이 공고에서 고른 주택형·모집단위·공급유형)
