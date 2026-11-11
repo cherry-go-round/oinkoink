@@ -43,7 +43,7 @@ from oinkoink_ai.worker.pipeline import (
     ReadOnlyStore,
     RunStatus,
     SourceFile,
-    _list_rank_lines,
+    list_rank_lines,
     run_notice,
 )
 from oinkoink_ai.worker.reextract import (
@@ -390,7 +390,8 @@ def test_doc_bundles_see_rank_items_of_rules() -> None:
         SimpleNamespace(rules=[rule(EffectKind.ASSIGN_RANK, "WELFARE_BASIC", "다른 이름")]),
     ]
 
-    assert _list_rank_lines(validations) == ["WELFARE_BASIC: 일반공급 1순위 가목"]
+    rules = [r for v in validations for r in v.rules]
+    assert list_rank_lines(rules) == ["WELFARE_BASIC: 일반공급 1순위 가목"]
 
 
 def test_notice_parse_failure_saves_failed_revision() -> None:
@@ -989,6 +990,78 @@ def test_rerun_result_carries_new_revision_for_saving(jeju_run) -> None:
         for obj in getattr(result, name)
     ]
     assert stamped and {obj.rule_revision for obj in stamped} == {2}
+
+
+def _docs_llm(store):
+    """서류 묶음 기록만 돌려주고, 부른 묶음 id를 남긴다."""
+    from oinkoink_ai.worker.llm_cache import find_bundle_id
+
+    llm = RecordedLLM(load_record=lambda bundle_id: read_record(store, NV, 0, bundle_id))
+    called: list[str] = []
+    parse = llm.parse
+
+    def capture(**kwargs):
+        called.append(find_bundle_id(kwargs["messages"][0]["content"]))
+        return parse(**kwargs)
+
+    llm.parse = capture
+    return llm, called
+
+
+def _without_revision(objects) -> list[dict]:
+    return [o.model_dump(mode="json", exclude={"rule_revision"}) for o in objects]
+
+
+def test_rerun_docs_calls_only_doc_bundles_and_keeps_other_objects(jeju_run) -> None:
+    """652: 서류 묶음만 부르고 규칙·일정·모집단위 등은 공개 차수 그대로, 차수는 새 값이다."""
+    from oinkoink_ai.store.rows import build_result_rows
+    from oinkoink_ai.worker.reextract_docs import rerun_docs
+
+    run, deps = jeju_run
+    public = run.result
+    llm, called = _docs_llm(deps.store)
+
+    result, report = rerun_docs(public, _rerun_deps(deps.store, llm), rule_revision=2)
+
+    assert called and all(bundle_id.startswith("DOC-") for bundle_id in called)
+    assert [b["bundle_id"] for b in report["bundles"]] == called
+    for name in ("rule", "schedule_item", "recruit_unit", "conversion_rule", "apply_track"):
+        assert _without_revision(getattr(result, name)) == _without_revision(getattr(public, name))
+    assert _without_revision(result.doc_requirement) == _without_revision(public.doc_requirement)
+    assert result.document == public.document
+    assert build_result_rows(result).rule_revision == 2
+    doc_ids = {d.doc_requirement_id for d in result.doc_requirement}
+    linked = {i for a in result.notice_action for i in a.doc_requirement_ids or []}
+    assert linked <= doc_ids
+
+
+def test_rerun_docs_dry_run_lists_doc_bundles_without_calling(jeju_run) -> None:
+    from oinkoink_ai.worker.reextract_docs import rerun_docs
+
+    run, deps = jeju_run
+    llm, called = _docs_llm(deps.store)
+    dry = replace(_rerun_deps(deps.store, llm), dry_run=True)
+
+    result, report = rerun_docs(run.result, dry, rule_revision=0)
+
+    assert called == [] and result is run.result
+    ids = [b["bundle_id"] for b in report["bundles"]]
+    assert ids and all(i.startswith("DOC-") for i in ids)
+    assert all(b["chars"] > 0 for b in report["bundles"])
+
+
+def test_rerun_docs_stops_when_tracks_differ(jeju_run) -> None:
+    """다시 만든 신청 경로 id가 공개 차수와 다르면 서류 경로가 다른 경로에 붙으니 멈춘다."""
+    from oinkoink_ai.worker.reextract_docs import TrackMismatchError, rerun_docs
+
+    run, deps = jeju_run
+    track = run.result.apply_track[0].model_copy(update={"apply_track_id": "AT-other-01"})
+    public = run.result.model_copy(update={"apply_track": [track, *run.result.apply_track[1:]]})
+    llm, called = _docs_llm(deps.store)
+
+    with pytest.raises(TrackMismatchError):
+        rerun_docs(public, _rerun_deps(deps.store, llm), rule_revision=2)
+    assert called == []
 
 
 def test_rerun_reports_bundles_whose_text_changed(jeju_run) -> None:
