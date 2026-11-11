@@ -529,6 +529,15 @@ def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle
     """
     groups: list[list[Bundle]] = []
     receipts = [r for r in (_build_receipt_bundle(b, index) for b in bundles) if r is not None]
+    lines: list[Bundle] = []
+    # 이미 데이터 추출 대상인 조항(일정 표 묶음 등)은 일정 줄 묶음에 다시 넣지 않는다
+    covered = {
+        i
+        for b in bundles
+        if b.clause_kind == ClauseKind.DATA and b.is_extract_target
+        for cid in b.clause_ids
+        for i in index.list_descendant_ids(cid)
+    }
     for bundle in bundles:
         if bundle.clause_kind != ClauseKind.CONDITION or not bundle.section_path:
             continue
@@ -545,6 +554,8 @@ def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle
                 previous.append(bundle)
             else:
                 groups.append([bundle])
+        elif (picked := _build_schedule_line_bundle(bundle, index, covered)) is not None:
+            lines.append(picked)
     result = []
     for group in groups:
         first = group[0]
@@ -567,7 +578,43 @@ def _build_schedule_bundles(bundles: list[Bundle], index: _Index) -> list[Bundle
                 unresolved_refs=[],
             )
         )
-    return [*result, *receipts]
+    return [*result, *receipts, *lines]
+
+
+def _build_schedule_line_bundle(bundle: Bundle, index: _Index, covered: set[str]) -> Bundle | None:
+    """조건 묶음 안의 일정 줄 조항만 일정 묶음으로 만든다(487 든든 B07).
+
+    「6. 선정기준 > ■ 서류제출대상자 선정방법」 같은 선정 절이 「■ 서류제출대상자 선정 결과 : …
+    (5.13 17:00 이후)」·「■ 입주대상자 선정안내 : 2026.7.7.(화) 이후」를 함께 적는다. 제목이 일정이
+    아니어서 일정 묶음이 없었다. 일정 줄(`_SCHEDULE_LINE`)인 조항만 골라 날짜가 있으면 만든다.
+    「이름 : 날짜」 줄이라 날짜 하나로 충분하다(제목으로 찾는 일정 묶음은 2개 이상).
+    """
+    picked = [
+        cid
+        for cid in bundle.clause_ids
+        if cid not in covered
+        and _SCHEDULE_LINE.search(
+            "\n".join(index.clauses[i].text for i in index.list_descendant_ids(cid))
+        )
+    ]
+    if not picked:
+        return None
+    text = "\n".join(
+        index.clauses[i].text for cid in picked for i in index.list_descendant_ids(cid)
+    )
+    if not _DATE.search(text):
+        return None
+    pages = {index.clauses[cid].page_index for cid in picked}
+    return replace(
+        bundle,
+        bundle_id=f"{SCHEDULE_BUNDLE_PREFIX}{bundle.bundle_id}",
+        clause_kind=ClauseKind.DATA,
+        kind_basis=SCHEDULE_BUNDLE_PREFIX,
+        page_indexes=sorted(p for p in pages if p is not None),
+        clause_ids=picked,
+        attachments=[],
+        unresolved_refs=[],
+    )
 
 
 def _build_receipt_bundle(bundle: Bundle, index: _Index) -> Bundle | None:
