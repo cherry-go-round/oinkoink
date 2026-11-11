@@ -47,7 +47,8 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `.\gradlew.bat test`(backend, Flyway 마이그레이션 테스트 포함, develop `4b431e57` 기준) | BUILD SUCCESSFUL(4분 57초). 1,651개, 실패·오류·건너뜀 0 |
+| `.\gradlew.bat test`(backend, Flyway 마이그레이션 테스트 포함, 11/12 develop `b1fbb070`으로 rebase한 뒤) | BUILD SUCCESSFUL(4분 12초). 1,652개, 실패·오류·건너뜀 0 |
+| 개발 서버 앱 번들(11/12) | 월드컵 화면 경로(`world-cup`)·저장 시트(`SavedHouse`)가 들어 있음. -561 배포 확인. 화면은 로그아웃 상태라 직접 돌리지 않음 |
 | BCrypt 해시·비밀번호 짝 | `matches` 7/7, 모두 `$2a$10$` |
 | `node --check docs/demo/seed-qa-accounts.mjs` | 통과 |
 | 시드 스크립트를 로컬 `bootTestRun`(localhost:8080, 빈 테스트 DB)에 qx10·qx13으로 실행 | 로그인·온보딩 1~8단계·완료 성공. 저장된 U3 프로필이 qx17(개발 서버)과 같은 값·상태이고 추가 질문 칸은 비어 있음. 기록 등록은 로컬 DB에 과천 공고가 없어 `404 NOTICE_NOT_FOUND`(예상대로). 다시 돌리면 온보딩은 건너뛰고 기록만 다시 시도함. 표에 없는 아이디는 「README 계정 표에 없음」 |
@@ -55,7 +56,7 @@
 | 아티팩트 3개 | md와 같은 내용·새 파일 위치로 갱신(대본 v7, 공고 목록 v6, 데이터 매핑 v6) |
 
 - 시드 스크립트의 기록 2건 등록(B9·B10)은 개발 서버 공고로만 확인할 수 있어, 머지·배포 뒤 사용자가 실행할 때 확인한다(아래 남은 것).
-- `.\gradlew.bat test`는 처음 develop `f39b159c` 기준으로 한 번(3분 57초 통과), 마이그레이션 파일 이름을 만든 시각으로 바꾼 뒤 `FlywayMigrationTest`만 한 번(통과), develop `4b431e57`로 당긴 뒤(그사이 `application.yml` 한 줄이 바뀜) 전체를 다시 돌렸다.
+- `.\gradlew.bat test`는 처음 develop `f39b159c` 기준으로 한 번(3분 57초 통과), 마이그레이션 파일 이름을 만든 시각으로 바꾼 뒤 `FlywayMigrationTest`만 한 번(통과), develop `4b431e57`로 당긴 뒤(그사이 `application.yml` 한 줄이 바뀜) 전체를 다시 돌렸다. 11/12에 develop `b1fbb070`(-561 월드컵·저장 등 24커밋, 새 마이그레이션 없음)으로 rebase하고 전체를 한 번 더 돌렸다. -561이 신청 기록 쪽 BE를 바꿨지만 B9·B10 요청 모양은 그대로다.
 
 ## 5. 남은 것·위험
 
