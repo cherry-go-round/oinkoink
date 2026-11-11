@@ -109,9 +109,12 @@ def rerun_docs(
         [clause.text for clause in clauses],
     )
     version = public.notice_version[0].model_copy(update={"rule_revision": rule_revision})
-    # 조항은 「처음 생긴 차수」다. 저장이 이미 있는 조항은 다시 넣지 않으므로 지금 차수를 단다
+    # 조항은 「처음 생긴 차수」다. 저장이 이미 있는 조항은 다시 넣지 않으므로 지금 차수를 단다.
+    # 이미 저장된 id는 공개 차수 원문을 쓴다. 그 뒤 파싱·표 렌더링이 바뀌면 같은 id라도 글이 달라
+    # 저장이 막힌다(GH 839 「조항 …의 원문이 이전 차수와 다릅니다」). 새 id만 다시 파싱한 것을 쓴다
+    saved = {c.clause_id: c for c in public.clause}
     fresh = [
-        c.model_copy(update={"rule_revision": rule_revision})
+        saved.get(c.clause_id, c).model_copy(update={"rule_revision": rule_revision})
         for c in relabel_clause_kinds(clauses, prepared.bundles)
     ]
     made = public.model_copy(
