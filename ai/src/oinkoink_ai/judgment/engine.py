@@ -22,8 +22,11 @@ from oinkoink_ai.judgment.combine import (
     TrackResult,
     evaluate_track_result,
     list_decisive_rule_ids,
+    list_track_house_allocations,
     list_track_recruit_unit_ids,
+    merge_track_results,
     pick_best_track_id,
+    rank_order,
 )
 from oinkoink_ai.judgment.context import JudgmentContext, apply_notice_answers
 from oinkoink_ai.judgment.contract import (
@@ -37,6 +40,7 @@ from oinkoink_ai.judgment.contract import (
     Judged,
     NoticeContext,
     NoticeResult,
+    OverallResult,
     ScopeUnit,
     ScopeUnitResult,
     Track,
@@ -49,6 +53,7 @@ from oinkoink_ai.judgment.evaluate import (
     RuleEvaluation,
     evaluate_track_rules,
     list_track_rules,
+    uses_house_type,
     uses_unit_attr,
 )
 from oinkoink_ai.judgment.gate import find_gate_response
@@ -61,7 +66,7 @@ from oinkoink_ai.schema.models import ApplyTrack
 from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
-ENGINE_VERSION = "0.7.2"  # 653: 태아 자녀 행을 같은 세대로 봄
+ENGINE_VERSION = "0.8.0"  # 667: 주택형 칸을 읽는 경로는 공급 배정(모집단위 × 주택형)마다 계산
 
 
 @dataclass(frozen=True)
@@ -72,6 +77,8 @@ class _UnitJudgment:
     ctx: JudgmentContext
     evaluations: list[RuleEvaluation]
     result: TrackResult
+    # 공급 배정마다 계산했으면 그 주택형(667)
+    house_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -163,6 +170,9 @@ def _judge_track(ctx: JudgmentContext, apply_track: ApplyTrack) -> _TrackJudgmen
     picked = _pick_unit(ctx, unit_judgments)
     # 조건·순위·가점·물을 칸은 고른 모집단위(없으면 최선 모집단위)로 계산한 것이다
     ctx, evaluations, result = picked.ctx, picked.evaluations, picked.result
+    if picked.house_type is not None:
+        # 순위 묶음은 주택형 중 가장 좋은 결과로 모은다(667)
+        result = merge_track_results(result, [j.result for j in unit_judgments if j is not picked])
     selection_methods = [m for m in ctx.extraction.selection_method if m.apply_track_id == track_id]
     rank = build_rank(result, evaluations, selection_methods)
     points = build_points(ctx, track_id, result, rank, selection_methods)
@@ -199,6 +209,10 @@ def _judge_units(ctx: JudgmentContext, track_id: str, unit_ids: list[str]) -> li
     """모집단위 칸(`unit_attr`)을 읽는 규칙이 있으면 모집단위마다, 없으면 한 번만 계산한다(D20).
     모집단위가 없는 경로는 모집단위 없이 계산한다(그 규칙은 판정 불가)."""
     rules = list_track_rules(ctx, track_id)
+    if any(uses_house_type(r.condition) for r in rules):
+        judgments = _judge_house_types(ctx, track_id)
+        if judgments:
+            return judgments
     if not unit_ids or not any(uses_unit_attr(r.condition) for r in rules):
         evaluations = evaluate_track_rules(ctx, track_id)
         return [_UnitJudgment(None, ctx, evaluations, evaluate_track_result(evaluations))]
@@ -212,9 +226,34 @@ def _judge_units(ctx: JudgmentContext, track_id: str, unit_ids: list[str]) -> li
     return judgments
 
 
+def _judge_house_types(ctx: JudgmentContext, track_id: str) -> list[_UnitJudgment]:
+    """경로의 공급 배정(모집단위 × 주택형)마다 계산한다(667). 신청서에서 주택형을 골랐으면 그
+    주택형만 본다. 공급 배정이 없으면 빈 목록(모집단위 계산으로 넘어가고 주택형 칸은 판정 불가)."""
+    pairs = list_track_house_allocations(ctx.extraction, track_id)
+    selected = ctx.request.selected.get("house_type")
+    if selected is not None:
+        pairs = [p for p in pairs if p[1] == selected] or pairs
+    judgments = []
+    for unit_id, house_type in pairs:
+        unit = ctx.find_recruit_unit(unit_id) if unit_id else None
+        house_ctx = ctx.with_unit(unit).with_house_type(house_type)
+        evaluations = evaluate_track_rules(house_ctx, track_id)
+        judgments.append(
+            _UnitJudgment(
+                unit_id, house_ctx, evaluations, evaluate_track_result(evaluations), house_type
+            )
+        )
+    return judgments
+
+
 def _pick_unit(ctx: JudgmentContext, judgments: list[_UnitJudgment]) -> _UnitJudgment:
     """신청서에서 고른 모집단위, 없으면 결과가 가장 좋은 모집단위(같으면 공고 순서).
-    모집단위는 신청자가 고르므로 한 곳이라도 지원 가능하면 경로도 지원 가능이다(-386 질문 4)."""
+    모집단위는 신청자가 고르므로 한 곳이라도 지원 가능하면 경로도 지원 가능이다(-386 질문 4).
+    공급 배정(주택형)마다 계산했으면 결과가 같을 때 대표 순위가 높은 주택형을 고른다(667)."""
+    if judgments[0].house_type is not None:
+        selected_unit = ctx.request.selected.get("recruit_unit")
+        pool = [j for j in judgments if j.recruit_unit_id == selected_unit] or judgments
+        return min(pool, key=lambda j: rank_order(j.result))
     selected = ctx.request.selected.get("recruit_unit")
     chosen = next((j for j in judgments if j.recruit_unit_id == selected), None)
     return chosen or min(judgments, key=lambda j: RESULT_ORDER.index(j.result.result))
@@ -226,6 +265,16 @@ def _list_unit_results(
     """모집단위 결과(n/m). 모집단위마다 계산하지 않았으면 모집단위 결과 = 경로 결과(D20)."""
     if judgments[0].recruit_unit_id is None:
         return [UnitResult(recruit_unit_id=u, result=track.result) for u in unit_ids]
+    if judgments[0].house_type is not None:
+        # 모집단위마다 주택형 중 가장 좋은 결과(667). 계약은 모집단위 단위 그대로다
+        best: dict[str, OverallResult] = {}
+        for j in judgments:
+            if j.recruit_unit_id is None:
+                continue
+            held = best.get(j.recruit_unit_id)
+            if held is None or RESULT_ORDER.index(j.result.result) < RESULT_ORDER.index(held):
+                best[j.recruit_unit_id] = j.result.result
+        return [UnitResult(recruit_unit_id=u, result=r) for u, r in best.items()]
     return [
         UnitResult(recruit_unit_id=j.recruit_unit_id, result=j.result.result)
         for j in judgments

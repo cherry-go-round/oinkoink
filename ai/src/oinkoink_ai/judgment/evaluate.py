@@ -461,6 +461,15 @@ def uses_unit_attr(expr: Expr | None) -> bool:
     )
 
 
+def uses_house_type(expr: Expr | None) -> bool:
+    """조건식이 공급 배정의 주택형(`unit_attr: "house_type"`)을 읽는지. 읽으면 공급 배정마다 다시
+    계산한다(667)."""
+    return expr is not None and any(
+        isinstance(item, UnitAttrOperand) and item.unit_attr == "house_type"
+        for item, _ in _iter_operands(expr, None)
+    )
+
+
 def uses_points_selected(expr: Expr | None) -> bool:
     """조건식이 받으려는 배점 항목(`points_selected`)을 읽는지. 서류 선별 사유에 쓴다(-385)."""
     return expr is not None and any(

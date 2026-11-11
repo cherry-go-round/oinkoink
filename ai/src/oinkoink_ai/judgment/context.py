@@ -259,6 +259,8 @@ class JudgmentContext:
     current_member: Subject | None = None
     # 모집단위별로 다시 계산할 때(-386, D20) `unit_attr` 피연산자가 읽을 모집단위
     current_unit: RecruitUnit | None = None
+    # 공급 배정(모집단위 × 주택형)마다 다시 계산할 때(667) `unit_attr: "house_type"`이 읽을 주택형
+    current_house_type: str | None = None
     # 서류 조건 안에서 `doc_state` 피연산자가 읽을 서류 결정(-385). 서류 선별 밖에서는 None
     doc_state_resolver: Callable[[str], Value] | None = field(default=None, repr=False)
     # 서류 조건 안에서 `points_selected`(받으려는 배점 항목)를 가점 결과로 읽을 때(-385, 11/03:
@@ -414,3 +416,6 @@ class JudgmentContext:
 
     def with_unit(self, unit: RecruitUnit | None) -> JudgmentContext:
         return replace(self, current_unit=unit)
+
+    def with_house_type(self, house_type: str | None) -> JudgmentContext:
+        return replace(self, current_house_type=house_type)
