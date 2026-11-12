@@ -1,4 +1,4 @@
-package com.oinkoink.domain.member.profile.application.exception;
+package com.oinkoink.domain.member.profile.domain;
 
 
 

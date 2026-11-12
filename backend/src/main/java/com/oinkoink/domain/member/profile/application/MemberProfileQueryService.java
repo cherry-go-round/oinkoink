@@ -10,15 +10,13 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.ProfileHeader;
+import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.ProfileStatus;
+import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.StoredSection;
 import com.oinkoink.domain.member.profile.domain.FactRecord;
 import com.oinkoink.domain.member.profile.domain.HouseholdPerson;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
 import com.oinkoink.domain.member.profile.domain.ProfileSection;
-import com.oinkoink.domain.member.profile.infrastructure.MemberFactHistoryDao;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao.ProfileHeader;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao.ProfileStatus;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao.StoredSection;
 
 /**
  * 다른 모듈이 회원의 저장 프로필을 읽는 공개 조회(-402). 판정 요청 모양으로 바꾸는 일은 부르는 쪽(judgment)이 한다.
@@ -29,14 +27,10 @@ import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao.Stored
 @Service
 public class MemberProfileQueryService {
 
-    private final MemberProfileDao profileRepository;
+    private final ProfileQueryRepository profileQueryRepository;
 
-    private final MemberFactHistoryDao factHistoryRepository;
-
-    public MemberProfileQueryService(MemberProfileDao profileRepository,
-        MemberFactHistoryDao factHistoryRepository) {
-        this.profileRepository = profileRepository;
-        this.factHistoryRepository = factHistoryRepository;
+    public MemberProfileQueryService(ProfileQueryRepository profileQueryRepository) {
+        this.profileQueryRepository = profileQueryRepository;
     }
 
     /**
@@ -44,14 +38,14 @@ public class MemberProfileQueryService {
      */
     @Transactional(readOnly = true)
     public Optional<CompletedProfile> findCompletedProfile(long memberId) {
-        Optional<ProfileHeader> header = profileRepository.findProfileHeader(memberId)
+        Optional<ProfileHeader> header = profileQueryRepository.findProfileHeader(memberId)
             .filter(found -> found.completedAt() != null);
         if (header.isEmpty()) {
             return Optional.empty();
         }
         Map<String, ProfileAnswer> answers = new LinkedHashMap<>();
         for (ProfileSection section : ProfileSection.values()) {
-            profileRepository.findSection(memberId, section)
+            profileQueryRepository.findSection(memberId, section)
                 .map(StoredSection::answers)
                 .ifPresent(answers::putAll);
         }
@@ -59,8 +53,8 @@ public class MemberProfileQueryService {
             header.get().inputVersion(),
             header.get().historyAwareness(),
             Collections.unmodifiableMap(answers),
-            profileRepository.findHouseholdPersons(memberId),
-            factHistoryRepository.findChangedHistory(memberId)));
+            profileQueryRepository.findHouseholdPersons(memberId),
+            profileQueryRepository.findChangedHistory(memberId)));
     }
 
     /**
@@ -68,7 +62,7 @@ public class MemberProfileQueryService {
      */
     @Transactional(readOnly = true)
     public Optional<Long> findInputVersion(long memberId) {
-        return profileRepository.findProfileHeader(memberId).map(ProfileHeader::inputVersion);
+        return profileQueryRepository.findProfileHeader(memberId).map(ProfileHeader::inputVersion);
     }
 
     /**
@@ -76,7 +70,7 @@ public class MemberProfileQueryService {
      */
     @Transactional(readOnly = true)
     public Optional<OffsetDateTime> findProfileUpdatedAt(long memberId) {
-        return profileRepository.findStatus(memberId).map(ProfileStatus::updatedAt);
+        return profileQueryRepository.findStatus(memberId).map(ProfileStatus::updatedAt);
     }
 
     /**

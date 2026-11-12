@@ -19,12 +19,9 @@ import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJso
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.ProfileSnapshot;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.FactHistoryEntry;
-import com.oinkoink.domain.member.member.application.MemberInputVersionService;
-import com.oinkoink.domain.member.profile.application.HouseholdMemberService;
 import com.oinkoink.domain.member.profile.application.OnboardingService;
-import com.oinkoink.domain.member.profile.application.ProfileAnswerWriter;
-import com.oinkoink.domain.member.profile.application.ProfileFactHistoryWriter;
 import com.oinkoink.domain.member.profile.application.ProfileQueryService;
+import com.oinkoink.domain.member.profile.application.ProfileSaveService;
 import com.oinkoink.domain.member.profile.application.QuestionAnswerConverter;
 import com.oinkoink.domain.member.profile.application.dto.request.OnboardingStepServiceRequest;
 import com.oinkoink.domain.member.profile.application.dto.request.OnboardingStepServiceRequest.AnswerInput;
@@ -32,7 +29,8 @@ import com.oinkoink.domain.member.profile.application.dto.request.ProfileEditSer
 import com.oinkoink.domain.member.profile.domain.AnswerState;
 import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
 import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao;
+import com.oinkoink.domain.member.profile.infrastructure.OnboardingCompletionDao;
+import com.oinkoink.domain.member.profile.infrastructure.ProfileRepository;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -57,21 +55,17 @@ class ProfileFactHistoryIntegrationTest {
     @Autowired
     private ProfileCatalog catalog;
     @Autowired
-    private MemberProfileDao profileRepository;
+    private ProfileRepository profileRepository;
     @Autowired
-    private MemberInputVersionService inputVersionService;
+    private ProfileSaveService profileSaveService;
+    @Autowired
+    private OnboardingCompletionDao completionDao;
     @Autowired
     private ProfileQueryService profileQueryService;
-    @Autowired
-    private HouseholdMemberService householdMemberService;
     @Autowired
     private QuestionCatalog questionCatalog;
     @Autowired
     private QuestionAnswerConverter questionAnswerConverter;
-    @Autowired
-    private ProfileAnswerWriter profileAnswerWriter;
-    @Autowired
-    private ProfileFactHistoryWriter factHistoryWriter;
     @Autowired
     private MemberProfileSnapshotService snapshotService;
     @Autowired
@@ -152,9 +146,8 @@ class ProfileFactHistoryIntegrationTest {
 
     /** 내 정보 6단계(소득·자산·자동차) 수정(-244 U4). 그 날짜의 시계로 만든 서비스로 저장한다 */
     private void saveIncome(Instant at, long income) {
-        OnboardingService service = new OnboardingService(catalog, profileRepository, inputVersionService,
-            profileQueryService, householdMemberService, questionCatalog, questionAnswerConverter, profileAnswerWriter,
-            factHistoryWriter, TestClocks.fixedAt(at));
+        OnboardingService service = new OnboardingService(catalog, profileRepository, profileSaveService, completionDao,
+            profileQueryService, questionCatalog, questionAnswerConverter, TestClocks.fixedAt(at));
         service.saveProfileStep(memberId, 6, new ProfileEditServiceRequest(new OnboardingStepServiceRequest(List.of(
             new AnswerInput("applicant_monthly_income", AnswerState.ANSWERED, MAPPER.readTree(Long.toString(income))),
             new AnswerInput("applicant_total_assets", AnswerState.ANSWERED, MAPPER.readTree("30000000")),

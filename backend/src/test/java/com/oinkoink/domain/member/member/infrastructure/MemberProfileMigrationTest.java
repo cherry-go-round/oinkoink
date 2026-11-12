@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,13 +19,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import com.oinkoink.domain.member.profile.application.ProfileQueryRepository;
+import com.oinkoink.domain.member.profile.domain.Profile;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
 import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
 import com.oinkoink.domain.member.profile.domain.ProfileField;
 import com.oinkoink.domain.member.profile.domain.ProfileSection;
 import com.oinkoink.domain.member.profile.domain.ProfileValueType;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao;
+import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
+import com.oinkoink.domain.member.profile.infrastructure.ProfileRepository;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
@@ -38,10 +43,19 @@ class MemberProfileMigrationTest {
     private JdbcClient jdbcClient;
 
     @Autowired
-    private MemberProfileDao profileRepository;
+    private ProfileRepository profileRepository;
+
+    @Autowired
+    private ProfileQueryRepository profileQueryRepository;
 
     @Autowired
     private ProfileCatalog catalog;
+
+    @Autowired
+    private QuestionCatalog questionCatalog;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     private long memberId;
 
@@ -98,9 +112,12 @@ class MemberProfileMigrationTest {
             "parents_recipient_status", ProfileAnswer.answered(List.of("NEAR_POOR")),
             "household_real_estate_value", ProfileAnswer.unknown());
 
-        profileRepository.saveSection(memberId, ProfileSection.EXTRA, answers);
+        Profile before = profileRepository.findByMemberId(memberId);
+        Profile after = Profile.of(catalog, questionCatalog, answers, Set.of(), List.of());
+        transactionTemplate.executeWithoutResult(status ->
+            profileRepository.save(memberId, before, after, LocalDate.of(2026, 11, 4)));
 
-        Map<String, ProfileAnswer> stored = profileRepository.findSection(memberId, ProfileSection.EXTRA)
+        Map<String, ProfileAnswer> stored = profileQueryRepository.findSection(memberId, ProfileSection.EXTRA)
             .orElseThrow().answers();
         assertThat(stored.get("rent_to_income_ratio")).isEqualTo(ProfileAnswer.answered(new BigDecimal("0.3")));
         assertThat(stored.get("parents_recipient_status")).isEqualTo(ProfileAnswer.answered(List.of("NEAR_POOR")));
