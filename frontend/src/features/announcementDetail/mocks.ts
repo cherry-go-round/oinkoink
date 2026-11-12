@@ -1210,6 +1210,7 @@ export function findMockFloorPlans(noticeId: string): NoticeFloorPlansResponse {
  * 받은 값, 종류별 가까운 3곳까지)이다. 단지가 둘이라 지도 핀으로 단지를 바꾸는 것을 볼 수 있다.
  * 버스 정류장(반경 500m)은 구리갈매가 TAGO, 강동리엔파크가 서울시 API에서 받은 값이다(-522).
  * 모집단위 목(구리갈매역세권 A-1블록)은 구리갈매와만 이름이 맞아 주택 상세에는 그 단지만 보인다.
+ * 구리갈매에는 사진 묶음(-739)을 볼 수 있게 단지 사진을 넣었다.
  */
 export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
   return {
@@ -1222,6 +1223,13 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
         longitude: 127.113,
         householdCount: 481,
         moveInMonth: '2018년 11월',
+        // 화면 확인용 공개 샘플 사진. 실제 A28은 단지가 하나인 LH 공고에만 사진이 온다(-737)
+        photo: {
+          fileId: 'DOC-mock-complex-photo',
+          label: '전경사진',
+          url: 'https://picsum.photos/seed/oinkoink-guri/720/400',
+          expiresAt: null,
+        },
         nearby: {
           radiusM: 1000,
           categories: [

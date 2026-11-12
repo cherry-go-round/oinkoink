@@ -17,7 +17,9 @@ import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { Icon } from '@/components/Icon';
+import { useFloorPlans } from '@/features/announcementDetail/hooks/useFloorPlans';
 import { useNoticeSummary } from '@/features/announcementDetail/hooks/useNoticeSummary';
+import type { FloorPlanItem } from '@/features/announcementDetail/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -32,6 +34,7 @@ import { getCommuteKey, useWorldCupCommutes } from '../hooks/useWorldCupCommutes
 import type { HouseLike } from '../types';
 import {
   chooseWorldCupWinner,
+  findCardFloorPlan,
   getAppealText,
   getHouseDistrict,
   getHouseRentText,
@@ -61,6 +64,8 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
   const summaryQuery = useNoticeSummary(noticeId);
   const queryClient = useQueryClient();
   const { saveChampion } = useSaveHouse(noticeId);
+  // 카드 사진 묶음의 평면도(A30, -739). 공고마다 한 번 받는다. 실패하면 사진만 보인다.
+  const floorPlansRequest = useFloorPlans(noticeId);
   // 처음 받은 찜으로 대진을 짠다. 저장 뒤 찜 목록을 다시 받아도 진행 중인 대진은 바뀌지 않는다.
   const [entrants, setEntrants] = useState<HouseLike[] | null>(null);
   const [state, setState] = useState<WorldCupState | null>(null);
@@ -79,6 +84,11 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
   }
   const commutes = useWorldCupCommutes(entrants ?? [], (entrants?.length ?? 0) > 1);
   const noticeTitle = summaryQuery.data?.title ?? null;
+
+  function findHouseFloorPlan(house: HouseLike): FloorPlanItem | undefined {
+    const floorPlans = floorPlansRequest.data?.floorPlans;
+    return floorPlans ? findCardFloorPlan(floorPlans, house) : undefined;
+  }
 
   function getCommuteText(house: HouseLike): string | null {
     const minutes = commutes?.minutesByKey[getCommuteKey(house)];
@@ -144,6 +154,7 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
     content = (
       <WorldCupStart
         noticeTitle={noticeTitle}
+        findFloorPlan={findHouseFloorPlan}
         houses={entrants}
         onStartPress={() => setState(startWorldCup(entrants))}
         onBackPress={handleClosePress}
@@ -157,6 +168,7 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
         <Text style={styles.duelGuide}>더 마음에 드는 주택을 눌러 주세요</Text>
         <WorldCupDuelCard
           house={first}
+          floorPlan={findHouseFloorPlan(first)}
           appealText={getAppealText(first, second)}
           commuteText={getCommuteText(first)}
           onPress={() => setState(chooseWorldCupWinner(state, first))}
@@ -166,6 +178,7 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
         </View>
         <WorldCupDuelCard
           house={second}
+          floorPlan={findHouseFloorPlan(second)}
           appealText={getAppealText(second, first)}
           commuteText={getCommuteText(second)}
           onPress={() => setState(chooseWorldCupWinner(state, second))}
@@ -183,6 +196,7 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
       <WorldCupResult
         noticeTitle={noticeTitle}
         champion={champion}
+        findFloorPlan={findHouseFloorPlan}
         isSaving={isSaving || shouldCloseAfterToast}
         onRetryPress={isSingle ? null : () => setState(startWorldCup(entrants))}
         onSavePress={() => handleSavePress(champion)}
@@ -242,12 +256,20 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
 interface WorldCupStartProps {
   noticeTitle: string | null;
   houses: HouseLike[];
+  /** 카드 사진 묶음의 평면도(-739) */
+  findFloorPlan: (house: HouseLike) => FloorPlanItem | undefined;
   onStartPress: () => void;
   onBackPress: () => void;
 }
 
 /** 04 월드컵 시작. 「찜한 주택 N개 중 신청할 1개를 골라요」와 참가 카드. */
-function WorldCupStart({ noticeTitle, houses, onStartPress, onBackPress }: WorldCupStartProps) {
+function WorldCupStart({
+  noticeTitle,
+  houses,
+  findFloorPlan,
+  onStartPress,
+  onBackPress,
+}: WorldCupStartProps) {
   return (
     <View style={styles.flex}>
       <ScrollView contentContainerStyle={styles.startContent}>
@@ -267,7 +289,11 @@ function WorldCupStart({ noticeTitle, houses, onStartPress, onBackPress }: World
             const district = getHouseDistrict(house);
             return (
               <View key={getCommuteKey(house)} style={styles.entrant}>
-                <HousePhoto house={house} style={styles.entrantPhoto} />
+                <HousePhoto
+                  house={house}
+                  floorPlan={findFloorPlan(house)}
+                  style={styles.entrantPhoto}
+                />
                 {/* Figma 04 「강동리엔파크 14단지 · 36㎡」: 단지 · 주택형. 칸이 좁아 두 줄까지 보인다 */}
                 <Text style={styles.entrantName} numberOfLines={2}>
                   {getHouseTitle(house)}
@@ -295,6 +321,8 @@ function WorldCupStart({ noticeTitle, houses, onStartPress, onBackPress }: World
 interface WorldCupResultProps {
   noticeTitle: string | null;
   champion: HouseLike;
+  /** 카드 사진 묶음의 평면도(-739) */
+  findFloorPlan: (house: HouseLike) => FloorPlanItem | undefined;
   isSaving: boolean;
   /** 찜 1개로 바로 온 저장 확인이면 null(다시 할 대진이 없음) */
   onRetryPress: (() => void) | null;
@@ -305,6 +333,7 @@ interface WorldCupResultProps {
 function WorldCupResult({
   noticeTitle,
   champion,
+  findFloorPlan,
   isSaving,
   onRetryPress,
   onSavePress,
@@ -333,7 +362,11 @@ function WorldCupResult({
         ) : null}
         <Text style={styles.resultTitle}>{getHouseTitle(champion)}</Text>
         <View style={styles.resultCard}>
-          <HousePhoto house={champion} style={styles.resultPhoto} />
+          <HousePhoto
+            house={champion}
+            floorPlan={findFloorPlan(champion)}
+            style={styles.resultPhoto}
+          />
           {rows.map((row) => (
             <View key={row.label} style={styles.resultRow}>
               <Text style={styles.resultLabel}>{row.label}</Text>

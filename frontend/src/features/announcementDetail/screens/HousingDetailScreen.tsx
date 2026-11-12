@@ -1,10 +1,10 @@
-import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/ErrorState';
+import { PhotoPager } from '@/components/PhotoPager';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
 import { Icon } from '@/components/Icon';
@@ -29,6 +29,7 @@ import { useFloorPlans } from '../hooks/useFloorPlans';
 import { useHousingUnit } from '../hooks/useHousingUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
 import { listUnitFloorPlans, sortFloorPlansByRows } from '../floorPlans';
+import { listPhotoSlides } from '../photoSlides';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
 import type { DepositConversionDirection, HousingUnitDetail, RentConditionRow } from '../types';
 
@@ -102,6 +103,10 @@ export function HousingDetailScreen({
         : null,
     [floorPlansRequest.data, unitName, rentRows],
   );
+  const heroSlides = useMemo(
+    () => listPhotoSlides(unitComplex?.photo, unitFloorPlans ?? []),
+    [unitComplex, unitFloorPlans],
+  );
   // 보증금 전환(A18). 전환 가능한 행이 있을 때만, 임대 조건 표와 따로 부른다(실패해도 표는 보인다).
   const hasConvertibleRow =
     detail?.rentConditions.rows.some((row) => row.conversionAvailable) ?? false;
@@ -174,10 +179,8 @@ export function HousingDetailScreen({
     const supplyInfoRows = getSupplyInfoRows(detail, applicantTypeLabel);
     content = (
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* TODO(S15P31A303-345): 대표 사진이 생기면 바꾼다. 지금은 아이콘 자리만 둔다. */}
-        <View style={styles.hero}>
-          <Image source={require('@/assets/icons/house.svg')} style={styles.heroIcon} />
-        </View>
+        {/* 단지 사진(A28)과 이 모집단위 평면도(A30)를 넘겨 본다(-739). 둘 다 없으면 집 아이콘 */}
+        <PhotoPager slides={heroSlides} style={styles.hero} iconSize={sizes.housingHeroIcon} />
         <View style={styles.body}>
           <View style={styles.header}>
             <Text style={styles.name}>{unit?.name ?? '주택 정보'}</Text>
@@ -330,14 +333,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[40],
   },
   hero: {
-    alignItems: 'center',
-    justifyContent: 'center',
     height: sizes.housingHeroHeight,
-    backgroundColor: colors.bgInfo,
-  },
-  heroIcon: {
-    width: sizes.housingHeroIcon,
-    height: sizes.housingHeroIcon,
   },
   body: {
     gap: spacing[24],

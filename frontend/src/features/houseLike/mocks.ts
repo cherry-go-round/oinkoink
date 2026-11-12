@@ -76,7 +76,13 @@ const MOCK_COMPLEXES: Record<string, HouseLikeComplex> = {
       createNearby('CS2', '편의점', 9, 'CU 갈매중앙점', 90),
       createNearby('HP8', '병원', 6, '갈매연세의원', 410),
     ],
-    photo: null,
+    // 화면 확인용 공개 샘플 사진(-739). 실제로는 단지가 하나인 LH 공고만 사진이 있다
+    photo: {
+      fileId: 'DOC-mock-complex-photo',
+      label: '전경사진',
+      url: 'https://picsum.photos/seed/oinkoink-guri/720/400',
+      expiresAt: null,
+    },
   },
   'unit-dasan': {
     name: '다산역 행복주택',

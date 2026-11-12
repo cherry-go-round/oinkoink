@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { FloorPlanItem } from '@/features/announcementDetail/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -10,6 +11,8 @@ import { HousePhoto } from './HousePhoto';
 
 interface WorldCupDuelCardProps {
   house: HouseLike;
+  /** 사진 묶음에 함께 넣을 이 주택형 평면도(-739). 없으면 undefined */
+  floorPlan?: FloorPlanItem;
   /** 어필 한 마디. 없으면 말풍선을 띄우지 않는다 */
   appealText: string | null;
   /** 「직장까지 대중교통 35분」. 장소·경로가 없으면 null(줄 숨김) */
@@ -23,6 +26,7 @@ interface WorldCupDuelCardProps {
  */
 export function WorldCupDuelCard({
   house,
+  floorPlan,
   appealText,
   commuteText,
   onPress,
@@ -42,7 +46,7 @@ export function WorldCupDuelCard({
           <Text style={styles.bubbleText}>{appealText}</Text>
         </View>
       ) : null}
-      <HousePhoto house={house} style={styles.photo} />
+      <HousePhoto house={house} floorPlan={floorPlan} style={styles.photo} />
       <View style={styles.titleRow}>
         <Text style={styles.title} numberOfLines={2}>
           {getHouseTitle(house)}
