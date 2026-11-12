@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { TERMS } from '@/features/auth/terms';
 import { useNotificationPreferences } from '@/features/notification/hooks/useNotificationPreferences';
 import { getNotificationSummary } from '@/features/notification/labels';
+import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { getRegionSummary } from '@/utils/region/region';
 import { regionOptions } from '@/utils/region/regionData';
@@ -37,6 +38,7 @@ export function ProfileMenuScreen() {
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<string | undefined>();
   const isLoggingOut = useRef(false);
+  const bottomNavigationInset = useBottomNavigationInset();
 
   function handleRegionPress() {
     clearSaveError();
@@ -66,7 +68,13 @@ export function ProfileMenuScreen() {
   return (
     // 탭 이름(내 정보)이 아래 탭 바에 있어 위 제목 줄은 두지 않는다.
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      {/* 탭바가 내용 위에 겹쳐 있어 그만큼 아래를 띄운다(-704). */}
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: spacing[16] + bottomNavigationInset },
+        ]}
+      >
         <MenuCard title="MY">
           <MenuRow label="내 정보" onPress={() => router.push('/my-info' as Href)} />
           <MenuRow

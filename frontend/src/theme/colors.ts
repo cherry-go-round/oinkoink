@@ -90,6 +90,9 @@ export const popoverShadow = '0px 6px 22px 0px rgba(26, 33, 61, 0.12)';
 // 형광펜 색 선택 팝오버의 그림자(Figma 0 4 16 rgba(15,23,41,0.12)).
 export const menuShadow = '0px 4px 16px 0px rgba(15, 23, 41, 0.12)';
 
+// 하단 탭바 위로 번지는 그림자(Figma `Bottom Navigation · 5탭` 0 -4 8 rgba(26,36,77,0.08)).
+export const bottomNavigationShadow = '0px -4px 8px 0px rgba(26, 36, 77, 0.08)';
+
 // 원문 뷰어 아래 근거 시트의 그림자(Figma 0 -4 16 rgba(0,0,0,0.12)).
 export const sheetShadow = '0px -4px 16px 0px rgba(0, 0, 0, 0.12)';
 

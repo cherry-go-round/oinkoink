@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isMockApi } from '@/api/config';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
+import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { sizes, spacing } from '@/theme/spacing';
@@ -47,6 +48,7 @@ import type { ApplicationScope } from '../types';
  */
 export function ApplicationListScreen() {
   const insets = useSafeAreaInsets();
+  const bottomNavigationInset = useBottomNavigationInset();
   const queryClient = useQueryClient();
   // 상세에서 종료로 옮기면 `?scope=CLOSED`로 돌아와 종료 탭을 보인다.
   const { scope: scopeParam, deleted: deletedParam } = useLocalSearchParams<{
@@ -162,7 +164,13 @@ export function ApplicationListScreen() {
         </Pressable>
       </View>
       <ApplicationTabs activeScope={scope} onScopeChange={setScope} />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      {/* 탭바가 내용 위에 겹쳐 있어 그만큼 아래를 띄운다(-704). */}
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: spacing[16] + bottomNavigationInset },
+        ]}
+      >
         {content}
         {isMockApi && (
           <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={handleScenarioChange} />
@@ -170,7 +178,11 @@ export function ApplicationListScreen() {
       </ScrollView>
       {noticeEvidence.sheet}
       {toastMessage !== null && (
-        <Toast message={toastMessage} bottomOffset={spacing[16]} onHide={hideToast} />
+        <Toast
+          message={toastMessage}
+          bottomOffset={spacing[16] + bottomNavigationInset}
+          onHide={hideToast}
+        />
       )}
       {consentSheet.isOpen && (
         <NotificationConsentSheet
