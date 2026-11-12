@@ -22,7 +22,6 @@ import {
   getNotificationToggleMessage,
   NOTIFICATION_FIRST_ON_MESSAGE,
   NOTIFICATION_SAVE_FAILED_MESSAGE,
-  NOTIFICATION_SCOPE_NOTE,
   NOTIFICATION_TOPIC_LABELS,
   NOTIFICATION_TOPICS,
 } from '../labels';
@@ -30,7 +29,8 @@ import { openNotificationSettings, requestNotificationPermission } from '../noti
 import type { NotificationTopic } from '../types';
 
 /**
- * 알림 설정(Figma 03·04·03-1·03-2). 내 정보 탭 MY 카드 「알림 설정」에서 들어온다.
+ * 알림 설정(Figma 09 내 정보 확정 `2149:372`, -733). 내 정보 탭 MY 판 「알림 설정」에서 들어온다.
+ * 메뉴에서 열리는 끝 화면이라 흰 바탕에 판 없이 두 줄만 둔다.
  * 토글을 바꿀 때마다 두 항목을 함께 저장한다. 기기 알림이 꺼져 있으면 위에 안내를 두고 토글을 흐리게 한다.
  */
 export function NotificationSettingsScreen() {
@@ -79,13 +79,13 @@ export function NotificationSettingsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <TopBar title="알림 설정" onBackPress={() => router.back()} />
+      <TopBar variant="page" title="알림 설정" onBackPress={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content}>
         {isDeviceOff && (
           <View style={styles.deviceOff}>
             <Text style={styles.deviceOffTitle}>기기 알림이 꺼져 있어요</Text>
             <Text style={styles.deviceOffBody} lineBreakStrategyIOS="hangul-word">
-              휴대폰 설정에서 어디살까 알림을 켜야 아래 알림을 받을 수 있어요.
+              푸시를 받으려면 기기 알림 허용이 필요해요.
             </Text>
             <View style={styles.deviceOffAction}>
               <Button
@@ -99,31 +99,24 @@ export function NotificationSettingsScreen() {
           </View>
         )}
         {preferences ? (
-          <View style={styles.card}>
-            <Text style={[styles.cardLabel, isDeviceOff && styles.dimmed]}>받을 알림</Text>
-            {NOTIFICATION_TOPICS.map((topic, index) => (
-              <View key={topic} style={index > 0 && styles.divided}>
-                <NotificationToggleRow
-                  title={NOTIFICATION_TOPIC_LABELS[topic].title}
-                  description={NOTIFICATION_TOPIC_LABELS[topic].settingsDescription}
-                  isOn={preferences[topic]}
-                  isDisabled={isDeviceOff}
-                  onToggle={(isOn) => {
-                    void handleToggle(topic, isOn);
-                  }}
-                />
-              </View>
+          <View style={styles.list}>
+            {NOTIFICATION_TOPICS.map((topic) => (
+              <NotificationToggleRow
+                key={topic}
+                title={NOTIFICATION_TOPIC_LABELS[topic].title}
+                description={NOTIFICATION_TOPIC_LABELS[topic].settingsDescription}
+                isOn={preferences[topic]}
+                isDisabled={isDeviceOff}
+                onToggle={(isOn) => {
+                  void handleToggle(topic, isOn);
+                }}
+              />
             ))}
           </View>
         ) : preferencesQuery.error ? (
           <ErrorState error={preferencesQuery.error} onRetryPress={preferencesQuery.refetch} />
         ) : (
           <ActivityIndicator color={colors.textAccent} style={styles.loading} />
-        )}
-        {preferences && (
-          <Text style={styles.note} lineBreakStrategyIOS="hangul-word">
-            {NOTIFICATION_SCOPE_NOTE}
-          </Text>
         )}
       </ScrollView>
       {toastMessage !== null && (
@@ -140,18 +133,18 @@ export function NotificationSettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bgSubtle,
+    backgroundColor: colors.surface,
   },
   content: {
     gap: spacing[12],
-    paddingTop: spacing[16],
+    paddingTop: spacing[8],
     paddingBottom: spacing[32],
-    paddingHorizontal: spacing[16],
+    paddingHorizontal: spacing[20],
   },
   deviceOff: {
     gap: spacing[8],
-    padding: spacing[20],
-    borderRadius: radius[16],
+    padding: spacing[16],
+    borderRadius: radius[20],
     backgroundColor: colors.bgInfo,
   },
   deviceOffTitle: {
@@ -159,39 +152,18 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   deviceOffBody: {
-    ...textStyles.body14Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
   deviceOffAction: {
     alignSelf: 'flex-start',
     marginTop: spacing[4],
   },
-  card: {
-    paddingTop: spacing[16],
-    paddingBottom: spacing[4],
-    paddingHorizontal: spacing[20],
-    borderRadius: radius[16],
-    backgroundColor: colors.surface,
-  },
-  cardLabel: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
-    marginBottom: fineSpacing[2],
-  },
-  // 토글 줄과 같은 흐림(NotificationToggleRow)
-  dimmed: {
-    opacity: 0.4,
-  },
-  divided: {
-    borderTopWidth: 1,
-    borderColor: colors.divider,
+  // Figma 판 · 알림: 판 없이 위아래 6만 띄운다.
+  list: {
+    paddingVertical: fineSpacing[6],
   },
   loading: {
     paddingVertical: spacing[32],
-  },
-  note: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
-    paddingHorizontal: spacing[4],
   },
 });

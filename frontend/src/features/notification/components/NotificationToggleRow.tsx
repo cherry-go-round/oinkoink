@@ -17,7 +17,7 @@ interface NotificationToggleRowProps {
   onToggle: (isOn: boolean) => void;
 }
 
-/** 알림 항목 한 줄. 제목·시각 설명 + 켜기·끄기. 동의 시트와 알림 설정 화면이 같이 쓴다. */
+/** 알림 항목 한 줄. 이름(「~ 알림」)·설명 + 켜기·끄기. 동의 시트와 알림 설정 화면이 같이 쓴다. */
 export function NotificationToggleRow({
   title,
   description,
@@ -35,7 +35,7 @@ export function NotificationToggleRow({
       </View>
       <Switch
         {...WEB_SWITCH_PROPS}
-        accessibilityLabel={`${title} 알림`}
+        accessibilityLabel={title}
         value={isOn}
         disabled={isDisabled}
         onValueChange={onToggle}
@@ -52,17 +52,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[12],
-    paddingVertical: fineSpacing[14],
+    paddingVertical: fineSpacing[11],
   },
   disabled: {
     opacity: DISABLED_OPACITY,
   },
   text: {
     flex: 1,
-    gap: fineSpacing[2],
   },
   title: {
-    ...textStyles.body16Bold,
+    ...textStyles.body16Medium,
     color: colors.textPrimary,
   },
   description: {

@@ -5,6 +5,7 @@ import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -12,17 +13,19 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/ErrorState';
+import { Icon } from '@/components/Icon';
+import { TopBar } from '@/components/TopBar';
 import { colors } from '@/theme/colors';
-import { spacing } from '@/theme/spacing';
+import { radius, sizes, spacing } from '@/theme/spacing';
 import { getTodayDateKey } from '@/utils/date';
 
 import { ProfileSectionCard } from '../components/ProfileSectionCard';
 import { ProfileSectionTabs } from '../components/ProfileSectionTabs';
-import { ProfileTopBar } from '../components/ProfileTopBar';
 import { useMyProfile } from '../hooks/useMyProfile';
 import { listProfileSections } from '../profileRows';
 import { findVisibleStep, type SectionTops } from '../sectionScroll';
 
+const SCREEN_TITLE = '내 조건';
 const FIRST_STEP = 1;
 // 영역 제목이 탭에 붙지 않게 띄우는 간격
 const SECTION_SCROLL_GAP = spacing[16];
@@ -36,7 +39,8 @@ interface PressedTab {
 }
 
 /**
- * 내 정보 조회(USR-02). 8개 영역을 한 스크롤에 잇고, 탭은 그 영역으로 가는 바로가기다.
+ * 내 조건 조회(USR-02, Figma 09 확정 `2149:372`). 메뉴의 「내 조건」 줄에서 연다(탭 이름과 겹치지 않게 「내 정보」에서 바꿈, -733).
+ * 8개 영역을 한 스크롤에 잇고, 탭은 그 영역으로 가는 바로가기다.
  * 스크롤하면 탭 밑줄이 따라간다. 동작은 공고 상세(-463)와 같다.
  */
 export function ProfileInfoScreen() {
@@ -115,7 +119,7 @@ export function ProfileInfoScreen() {
   if (profileRequest.error) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <ProfileTopBar title="내 정보" onBackPress={handleBackPress} />
+        <TopBar variant="page" title={SCREEN_TITLE} onBackPress={handleBackPress} />
         <ErrorState error={profileRequest.error} onRetryPress={profileRequest.refetch} />
       </SafeAreaView>
     );
@@ -124,7 +128,7 @@ export function ProfileInfoScreen() {
   if (!profileRequest.data) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <ProfileTopBar title="내 정보" onBackPress={handleBackPress} />
+        <TopBar variant="page" title={SCREEN_TITLE} onBackPress={handleBackPress} />
         <View style={styles.loading}>
           <ActivityIndicator color={colors.textAccent} />
         </View>
@@ -136,11 +140,17 @@ export function ProfileInfoScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ProfileTopBar
-        title="내 정보"
-        onBackPress={handleBackPress}
-        onSearchPress={() => router.push('/my-info/search' as Href)}
-      />
+      <TopBar variant="page" title={SCREEN_TITLE} onBackPress={handleBackPress}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="내 조건 검색"
+          onPress={() => router.push('/my-info/search' as Href)}
+          style={styles.searchButton}
+        >
+          {/* 공고 탭 검색 버튼과 같은 아이콘 */}
+          <Icon name="search" size={sizes.iconLarge} color={colors.textPrimary} />
+        </Pressable>
+      </TopBar>
       <ProfileSectionTabs tabs={sections} activeStep={activeStep} onTabPress={handleTabPress} />
       <ScrollView
         ref={scrollRef}
@@ -150,8 +160,10 @@ export function ProfileInfoScreen() {
         onScroll={handleScroll}
         onScrollBeginDrag={() => setPressedTab(null)}
       >
-        {sections.map((section) => (
+        {sections.map((section, index) => (
           <View key={section.step} onLayout={(event) => handleSectionLayout(section.step, event)}>
+            {/* 흰 바탕이라 영역 사이를 회색 선으로 나눈다. */}
+            {index > 0 && <View style={styles.sectionDivider} />}
             <ProfileSectionCard
               section={section}
               onEditPress={() => router.push(`/my-info/edit/${section.step}` as Href)}
@@ -179,8 +191,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: {
-    gap: spacing[24] + spacing[4],
-    paddingTop: spacing[20],
+    paddingTop: spacing[8],
     paddingHorizontal: spacing[20],
+  },
+  sectionDivider: {
+    height: 1,
+    marginVertical: spacing[12],
+    backgroundColor: colors.border,
+  },
+  searchButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: sizes.iconButton,
+    height: sizes.iconButton,
+    borderRadius: radius.full,
   },
 });

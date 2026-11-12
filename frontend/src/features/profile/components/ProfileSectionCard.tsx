@@ -3,14 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { LinkLabel } from '@/components/LinkLabel';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import type { ProfileRow, ProfileSection } from '../types';
 
-// 줄 최소 높이(Figma `147/KV Row` 44px)와 작은 버튼 높이(Figma `783:1156` 30px)
-const ROW_MIN_HEIGHT = 44;
-const EDIT_BUTTON_HEIGHT = 30;
+// 줄 최소 높이(Figma 09 확정 `2149:372` 내 조건 줄 40px)
+const ROW_MIN_HEIGHT = 40;
 
 interface ProfileSectionCardProps {
   section: ProfileSection;
@@ -21,8 +20,9 @@ interface ProfileSectionCardProps {
 }
 
 /**
- * 내 정보 영역 하나. 「수정」이 영역 전체를 고친다는 게 보이도록 카드 하나에 담고,
- * 추가 질문 묶음은 같은 카드 안에서 구분선으로만 띄운다. 질문 이름이 이미 묶음을 말해 주고,
+ * 내 조건 영역 하나. 흰 바탕에 판 제목 + 「수정」, 그 아래 줄을 바로 놓는다(Figma 09 확정 `2149:372`, -733).
+ * 영역 사이 선은 화면(ProfileInfoScreen)이 그린다.
+ * 추가 질문 묶음은 같은 영역 안에서 구분선으로만 띄운다. 질문 이름이 이미 묶음을 말해 주고,
  * 묶음 이름을 달면 질문 이름처럼 읽혀서 뺐다(사용자 결정 11/07).
  */
 export function ProfileSectionCard({ section, onEditPress, onRowPress }: ProfileSectionCardProps) {
@@ -42,7 +42,7 @@ export function ProfileSectionCard({ section, onEditPress, onRowPress }: Profile
           </Pressable>
         ) : null}
       </View>
-      <View style={styles.card}>
+      <View>
         <RowList rows={section.rows} onRowPress={onRowPress} />
         {section.groups.map((group, index) => (
           <View
@@ -105,24 +105,24 @@ function RowValue({ row, onRowPress }: { row: ProfileRow; onRowPress?: (rowId: s
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing[12],
+    gap: fineSpacing[2],
+    paddingTop: spacing[16],
+    paddingBottom: fineSpacing[10],
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing[8],
+    paddingBottom: fineSpacing[2],
   },
   title: {
-    ...textStyles.title18Bold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
   },
-  // 테두리·그림자 없이 글자만 둔다. 높이는 그대로 두어 제목 줄이 흔들리지 않게 하고,
-  // 오른쪽은 카드 안쪽 여백만큼 들여 카드 안 값(「있어요」·「입력하기 ›」)과 끝을 맞춘다.
+  // 테두리·그림자 없이 글자만 둔다. 오른쪽 끝을 줄 값(「있어요」·「입력하기 ›」)과 맞추고, 누르는 영역은 hitSlop으로 넓힌다.
   editButton: {
     justifyContent: 'center',
-    height: EDIT_BUTTON_HEIGHT,
-    paddingHorizontal: spacing[16],
   },
   editLabel: {
     ...textStyles.caption12Bold,
@@ -133,14 +133,6 @@ const styles = StyleSheet.create({
     paddingTop: fineSpacing[6],
     borderTopWidth: 1,
     borderColor: colors.divider,
-  },
-  card: {
-    paddingVertical: fineSpacing[6],
-    paddingHorizontal: spacing[16],
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius[16],
-    backgroundColor: colors.surface,
   },
   row: {
     flexDirection: 'row',

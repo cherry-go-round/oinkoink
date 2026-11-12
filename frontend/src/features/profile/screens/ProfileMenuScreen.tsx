@@ -8,8 +8,6 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { TERMS } from '@/features/auth/terms';
-import { useNotificationPreferences } from '@/features/notification/hooks/useNotificationPreferences';
-import { getNotificationSummary } from '@/features/notification/labels';
 import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { getRegionSummary } from '@/utils/region/region';
@@ -20,7 +18,8 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 /**
- * 내 정보 탭 메뉴(Figma 08 `COM-03 내 정보 탭 · 관심 지역·로그아웃 확인 · 확정`).
+ * 내 정보 탭 메뉴(Figma 09 `USR-02·COM-03 내 정보 · 확정 (11/12 새 버전)` `2149:372`, D안).
+ * 회색 바탕에 흰 판은 이 메뉴 화면만 쓰고, 메뉴에서 열리는 화면은 흰 바탕이다.
  * 계정 삭제·파일로 받기·저장된 정보 관리는 만들지 않는다(11/09 -219 결정, 탈퇴는 팀에 요청).
  */
 export function ProfileMenuScreen() {
@@ -32,8 +31,6 @@ export function ProfileMenuScreen() {
     saveRegions,
     clearSaveError,
   } = useInterestRegions();
-  // 「알림 설정」 아래 줄 요약(FUT-01)
-  const { data: notificationPreferences } = useNotificationPreferences();
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<string | undefined>();
@@ -66,8 +63,13 @@ export function ProfileMenuScreen() {
   }
 
   return (
-    // 탭 이름(내 정보)이 아래 탭 바에 있어 위 제목 줄은 두지 않는다.
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* 홈·공고 탭처럼 맨 위 왼쪽에 탭 이름을 둔다. */}
+      <View style={styles.titleBar}>
+        <Text accessibilityRole="header" style={styles.title}>
+          내 정보
+        </Text>
+      </View>
       {/* 탭바가 내용 위에 겹쳐 있어 그만큼 아래를 띄운다(-704). */}
       <ScrollView
         contentContainerStyle={[
@@ -76,7 +78,8 @@ export function ProfileMenuScreen() {
         ]}
       >
         <MenuCard title="MY">
-          <MenuRow label="내 정보" onPress={() => router.push('/my-info' as Href)} />
+          {/* 탭 이름(내 정보)과 겹치지 않게 「내 조건」이라 부른다. */}
+          <MenuRow label="내 조건" onPress={() => router.push('/my-info' as Href)} />
           <MenuRow
             label="관심 지역"
             description={interestRegions ? getRegionSummary(interestRegions) : undefined}
@@ -84,9 +87,6 @@ export function ProfileMenuScreen() {
           />
           <MenuRow
             label="알림 설정"
-            description={
-              notificationPreferences ? getNotificationSummary(notificationPreferences) : undefined
-            }
             onPress={() => router.push('/my-info/notifications' as Href)}
           />
         </MenuCard>
@@ -166,36 +166,44 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bgSubtle,
   },
+  // 공고 탭 제목 줄과 같은 높이·왼쪽 여백
+  titleBar: {
+    justifyContent: 'center',
+    height: sizes.topAppBarHeight,
+    paddingHorizontal: spacing[20],
+  },
+  title: {
+    ...textStyles.title18Bold,
+    color: colors.textAccent,
+  },
   content: {
     gap: spacing[12],
-    paddingTop: spacing[16],
-    paddingBottom: spacing[16],
-    paddingHorizontal: spacing[16],
+    paddingTop: spacing[8],
+    paddingHorizontal: spacing[20],
   },
   card: {
-    gap: fineSpacing[6],
-    paddingTop: fineSpacing[14] + spacing[4],
-    paddingBottom: spacing[8],
-    paddingHorizontal: spacing[20],
-    borderRadius: radius[16],
+    paddingTop: spacing[16],
+    paddingBottom: fineSpacing[6],
+    paddingHorizontal: spacing[16],
+    borderRadius: radius[20],
     backgroundColor: colors.surface,
   },
   cardTitle: {
-    ...textStyles.title18Bold,
+    ...textStyles.body16Bold,
+    marginBottom: fineSpacing[2],
     color: colors.textPrimary,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[12],
-    paddingVertical: fineSpacing[14],
+    paddingVertical: fineSpacing[11],
   },
   rowText: {
     flex: 1,
-    gap: fineSpacing[2],
   },
   rowLabel: {
-    ...textStyles.body16Bold,
+    ...textStyles.body16Medium,
     color: colors.textPrimary,
   },
   rowDescription: {
@@ -203,7 +211,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   rowIcon: {
-    width: sizes.iconMedium,
-    height: sizes.iconMedium,
+    width: sizes.menuRowIcon,
+    height: sizes.menuRowIcon,
   },
 });

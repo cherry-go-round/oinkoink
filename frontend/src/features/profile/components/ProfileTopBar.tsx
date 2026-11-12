@@ -9,12 +9,13 @@ interface ProfileTopBarProps {
   title: string;
   /** 없으면 뒤로 가기를 그리지 않는다(탭 첫 화면) */
   onBackPress?: () => void;
-  /** 있으면 오른쪽에 검색 아이콘을 둔다 */
-  onSearchPress?: () => void;
 }
 
-/** 제목이 가운데인 상단 바(Figma `5.2/App Bar · 뒤로`). */
-export function ProfileTopBar({ title, onBackPress, onSearchPress }: ProfileTopBarProps) {
+/**
+ * 제목이 가운데인 상단 바(Figma `5.2/App Bar · 뒤로`). 영역 수정 화면이 쓴다.
+ * 내 조건 조회 화면은 -733에서 `TopBar`(page)로 옮겼다.
+ */
+export function ProfileTopBar({ title, onBackPress }: ProfileTopBarProps) {
   return (
     <View style={styles.container}>
       {onBackPress ? (
@@ -32,18 +33,7 @@ export function ProfileTopBar({ title, onBackPress, onSearchPress }: ProfileTopB
       <Text style={styles.title} numberOfLines={1}>
         {title}
       </Text>
-      {onSearchPress ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="내 정보 검색"
-          onPress={onSearchPress}
-          style={styles.side}
-        >
-          <Image source={require('@/assets/icons/search.svg')} style={styles.backIcon} />
-        </Pressable>
-      ) : (
-        <View style={styles.side} />
-      )}
+      <View style={styles.side} />
     </View>
   );
 }
