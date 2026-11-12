@@ -119,8 +119,18 @@ describe('listHouseTypeOptions', () => {
     );
 
     expect(options).toEqual([
-      { houseType: '36A', rentText: '보증금 4,280만 원 · 월 16만 원', isAvailable: true },
-      { houseType: '26A', rentText: '보증금 3,120만 원 · 월 12만 원', isAvailable: true },
+      {
+        houseType: '36A',
+        pyeongText: '11평',
+        rentText: '보증금 4,280만 원 · 월 16만 원',
+        isAvailable: true,
+      },
+      {
+        houseType: '26A',
+        pyeongText: '8평',
+        rentText: '보증금 3,120만 원 · 월 12만 원',
+        isAvailable: true,
+      },
     ]);
   });
 
@@ -138,7 +148,7 @@ describe('listHouseTypeOptions', () => {
           }),
         ],
       ),
-    ).toEqual([{ houseType: '44B', rentText: null, isAvailable: true }]);
+    ).toEqual([{ houseType: '44B', pyeongText: '13평', rentText: null, isAvailable: true }]);
   });
 
   it('A17에 그 주택형 행이 없으면 주택형 없는 행으로 보이고, 그것도 없으면 주택형만 보인다', () => {
@@ -151,20 +161,32 @@ describe('listHouseTypeOptions', () => {
       monthlyRent: null,
     });
     expect(listHouseTypeOptions(['59A', '74B'], [notStated])).toEqual([
-      { houseType: '59A', rentText: null, isAvailable: true },
-      { houseType: '74B', rentText: null, isAvailable: true },
+      { houseType: '59A', pyeongText: '18평', rentText: null, isAvailable: true },
+      { houseType: '74B', pyeongText: '22평', rentText: null, isAvailable: true },
     ]);
     // 배정은 29S, A17은 29: 공통 행이 없으면 금액 없이 주택형만
     expect(listHouseTypeOptions(['29S'], [createRow({ houseType: '29' })])).toEqual([
-      { houseType: '29S', rentText: null, isAvailable: true },
+      { houseType: '29S', pyeongText: '9평', rentText: null, isAvailable: true },
     ]);
   });
 
   it('그 주택형 행이 모두 내게 해당하지 않으면 찜할 수 없는 주택형이다', () => {
     const notForMe = { key: 'RANK=1', appliesToMe: 'FALSE' as const, missingFields: [] };
     expect(
-      listHouseTypeOptions(['44B'], [createRow({ houseType: '44B', condition: notForMe })]),
-    ).toEqual([{ houseType: '44B', rentText: null, isAvailable: false }]);
+      listHouseTypeOptions(
+        ['44B'],
+        [createRow({ houseType: '44B', exclusiveAreaM2: 44, condition: notForMe })],
+      ),
+    ).toEqual([{ houseType: '44B', pyeongText: '13평', rentText: null, isAvailable: false }]);
+  });
+
+  it('평은 그 주택형 행의 전용면적으로, 없으면 이름 앞 숫자로 센다', () => {
+    expect(
+      listHouseTypeOptions(
+        ['26A', '공통형'],
+        [createRow({ houseType: '26A', exclusiveAreaM2: 29.5 })],
+      ).map((option) => option.pyeongText),
+    ).toEqual(['9평', null]);
   });
 
   it('배정 주택형이 없으면 빈 목록이다', () => {

@@ -140,7 +140,12 @@ function HouseTypeRow({ option, isLiked, isAvailable, onPress }: HouseTypeRowPro
         style={[styles.row, { backgroundColor }, !isAvailable && styles.unavailableRow]}
       >
         <View style={styles.rowCopy}>
-          <Text style={[styles.rowTitle, isLiked && styles.likedRowTitle]}>{option.houseType}</Text>
+          <Text style={[styles.rowTitle, isLiked && styles.likedRowTitle]}>
+            {option.houseType}
+            {option.pyeongText ? (
+              <Text style={styles.rowPyeong}>{` · ${option.pyeongText}`}</Text>
+            ) : null}
+          </Text>
           {!isAvailable ? (
             <Text style={styles.rowCaption}>내 조건으로는 신청할 수 없어요</Text>
           ) : option.rentText ? (
@@ -207,6 +212,10 @@ const styles = StyleSheet.create({
   },
   likedRowTitle: {
     color: colors.textAccent,
+  },
+  rowPyeong: {
+    ...textStyles.body14Medium,
+    color: colors.textSecondary,
   },
   rowCaption: {
     ...textStyles.caption12Regular,
