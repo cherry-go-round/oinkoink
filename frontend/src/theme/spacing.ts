@@ -55,7 +55,7 @@ export const sizes = {
   buttonMedium: 44,
   chipHeight: 36,
   searchFieldHeight: 44, // Figma Search Field `1291:78`(11/11 홈 기준 44)
-  recentSearchChipHeight: 32,
+  recentSearchRemoveWidth: 40, // 최근 검색어 줄 끝 지우기 버튼 누르는 폭(-709)
   searchFieldIcon: 20,
   // 홈 확정(Figma `1987:1839`). 히어로 112 아래 검색바, 돼지는 검색바 위에 선다.
   homeLogoWidth: 64, // logo-wordmark.png 640×169를 높이 17로
