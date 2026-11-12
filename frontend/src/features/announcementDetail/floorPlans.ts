@@ -57,9 +57,11 @@ export function getHouseTypeKey(houseType: string | null): string {
 }
 
 /**
- * 임대 조건 주택형 순서로 놓는다. 주택형이 맞는 평면도가 앞, 맞지 않거나 주택형이 없는 평면도는 받은 순서대로 뒤다.
+ * 이 화면 임대 조건 주택형의 평면도만 남기고 그 순서로 놓는다(-742). 「16A형」·「16A형(대학생)」은 16A 행과 맞고
+ * 20A는 빠진다. 주택형이 없는 평면도(한 장에 모든 형)는 받은 순서대로 뒤에 둔다. 주택형 표기가 출처마다 달라
+ * 맞는 평면도가 하나도 없으면(GH 「20평형A」 등) 거르지 않고 전부를 같은 순서로 둔다(평면도 칸이 비지 않게).
  */
-export function sortFloorPlansByRows(
+export function filterFloorPlansByRows(
   floorPlans: readonly FloorPlanItem[],
   rows: readonly RentConditionRow[],
 ): FloorPlanItem[] {
@@ -68,7 +70,9 @@ export function sortFloorPlansByRows(
     const index = rowKeys.indexOf(getHouseTypeKey(plan.houseType));
     return index === -1 ? rowKeys.length : index;
   };
+  const hasMatch = floorPlans.some((plan) => order(plan) < rowKeys.length);
   return floorPlans
+    .filter((plan) => !hasMatch || order(plan) < rowKeys.length || !plan.houseType)
     .map((plan, index) => ({ plan, index }))
     .sort((a, b) => order(a.plan) - order(b.plan) || a.index - b.index)
     .map(({ plan }) => plan);

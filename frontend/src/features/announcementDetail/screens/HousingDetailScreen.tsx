@@ -28,7 +28,7 @@ import { useDepositConversions } from '../hooks/useDepositConversions';
 import { useFloorPlans } from '../hooks/useFloorPlans';
 import { useHousingUnit } from '../hooks/useHousingUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
-import { sortFloorPlansByRows } from '../floorPlans';
+import { filterFloorPlansByRows } from '../floorPlans';
 import { listPhotoSlides, listUnitPlansWithComplex } from '../photoSlides';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
 import type { DepositConversionDirection, HousingUnitDetail, RentConditionRow } from '../types';
@@ -96,7 +96,7 @@ export function HousingDetailScreen({
   const unitFloorPlans = useMemo(
     () =>
       floorPlansRequest.data
-        ? sortFloorPlansByRows(
+        ? filterFloorPlansByRows(
             listUnitPlansWithComplex(floorPlansRequest.data.floorPlans, unitName, unitComplex),
             rentRows ?? [],
           )
