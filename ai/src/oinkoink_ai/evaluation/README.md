@@ -8,6 +8,7 @@
 | `devset.py` | `uv run python -m oinkoink_ai.evaluation.devset select·collect·…` | 추출 개발셋(499): 지난 공고 표본 고르기 → 수집·`run-local` 목록 → 묶음표·문구 검사 요약. 절차는 `ai/eval/devset/README.md` |
 | `empty_fields.py` | `uv run python -m oinkoink_ai.evaluation.empty_fields <extraction-result.json>…` | 화면·판정이 읽는 추출 칸의 빈 칸 보고(493). 원문 신호가 있는데 칸이 비면 「확인」 |
 | `notice_quality.py` | 서버: `python -m oinkoink_ai.evaluation.notice_quality --batch-job <id>` | 새 공고 자동 품질 지표(544). 처리 기록(S3 `report.json`)과 DB만 읽는다. 기준선(공개 차수 중앙값)보다 많이 나쁜 공고만 「사람이 볼 공고」로 표시 |
+| `metrics.py` | `uv run python -m oinkoink_ai.evaluation.metrics --label <이름> --eval <평가 보고서.json> --reports <report.json 폴더>` | 지표 집계(543). 평가 보고서와 처리 기록 파일만 읽어 판정·비용·시간 표를 낸다. 기준값과 읽는 법은 [`ai/eval/metrics.md`](../../../eval/metrics.md) |
 
 - 합격 기준·판정 개방 절차·개방 기록: [`ai/eval/README.md`](../../../eval/README.md)
 - 서버에서 언제 돌리는지: [서버 운영 절차](../../../docs/operations.md)

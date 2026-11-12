@@ -180,7 +180,13 @@ def _score_track(
         return out
     # 같은 유형 경로가 여럿이면(원문 항목마다 경로를 낸 경우) 가장 좋은 결과를 쓴다
     track = min(candidates, key=lambda t: ORDER[t.result])
-    out.update(matched=True, apply_track_id=track.apply_track_id)
+    # 정답·실제 경로 결과. 지표 집계(543)가 어긋난 종류(확인 필요·잘못된 지원 불가 등)를 센다
+    out.update(
+        matched=True,
+        apply_track_id=track.apply_track_id,
+        expected_result=exp["result"],
+        actual_result=track.result,
+    )
 
     actual_rank = _rank_value(track)
     actual_ranks = {
