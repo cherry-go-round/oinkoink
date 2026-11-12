@@ -3992,7 +3992,7 @@
         "residence_start_date"
       ],
       "label": "연속거주 시작일",
-      "title": "{공고 시·군}에 계속 살기 시작한 날은 언제인가요?",
+      "title": "{공고 시·군}에 언제부터 살고 있나요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -4011,7 +4011,7 @@
         "sido_residence_start_date"
       ],
       "label": "서울시 최종전입일",
-      "title": "{시·도}에 계속 살기 시작한 날은 언제인가요?",
+      "title": "{시·도}에 언제부터 살고 있나요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -4031,7 +4031,7 @@
         "workplace_sigungu"
       ],
       "label": "소득근거지",
-      "title": "소득이 발생하는 근무지는 어느 시·도인가요?",
+      "title": "일하는 곳은 어느 시·도에 있나요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -4148,7 +4148,7 @@
       "code": "Q06-1p",
       "field_keys": [],
       "label": "주택 처분 여부",
-      "title": "주택을 처분한 적이 있나요?",
+      "title": "가지고 있던 집을 팔거나 넘긴 적이 있나요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -4169,7 +4169,7 @@
         "last_house_disposal_date"
       ],
       "label": "본인·배우자 최근 무주택자가 된 날",
-      "title": "주택을 마지막으로 처분한 날은 언제인가요?",
+      "title": "마지막으로 집을 팔거나 넘긴 날은 언제인가요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -4475,7 +4475,7 @@
         "spouse_residence_start_date"
       ],
       "label": "배우자 서울 연속거주 시작일",
-      "title": "배우자가 {공고 지역}에 계속 살기 시작한 날은 언제인가요?",
+      "title": "배우자는 {공고 지역}에 언제부터 살고 있나요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SPOUSE",
       "save_scope": "PROFILE",
@@ -4693,7 +4693,7 @@
         "rental_move_reason"
       ],
       "label": "감점 배제 사유",
-      "title": "가족 수가 바뀌어 다른 면적으로 옮기나요?",
+      "title": "가족 수가 달라져서 크기가 다른 집으로 옮기려는 건가요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -4706,7 +4706,7 @@
         "long_jeonse_minus_exception"
       ],
       "label": "재당첨 감점 적용 예외 해당",
-      "title": "재당첨 감점 예외에 해당하나요?",
+      "title": "재당첨 감점을 받지 않는 예외 대상인가요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "term_help": "결혼·출산·부모님 부양·사망으로 가족 수가 바뀌어 다른 면적으로 옮기는 경우예요.",
       "target": "SELF",
@@ -5060,7 +5060,7 @@
         "minor_head_exception_type"
       ],
       "label": "미성년 세대주 예외 유형",
-      "title": "미성년 세대주 예외 중 해당하는 것을 골라주세요",
+      "title": "미성년자도 세대주로 신청할 수 있는 경우 중 해당하는 것을 골라주세요",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -5153,7 +5153,7 @@
       "code": "Q15-7p",
       "field_keys": [],
       "label": "비주택 거주 여부",
-      "title": "주택이 아닌 곳에 살고 있나요?",
+      "title": "고시원·쪽방처럼 집이 아닌 곳에 살고 있나요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -5186,7 +5186,7 @@
       "code": "Q15-8p",
       "field_keys": [],
       "label": "주거취약 거처 거주 여부",
-      "title": "주거취약 거처에 살고 있나요?",
+      "title": "고시원·쪽방처럼 집이 아닌 곳에 살고 있나요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -5222,7 +5222,7 @@
         "vulnerable_housing_start_date"
       ],
       "label": "주거취약 거처 거주 시작일",
-      "title": "그 거처에 살기 시작한 날은 언제인가요?",
+      "title": "지금 사는 곳에 언제부터 살고 있나요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "PROFILE",
@@ -5579,7 +5579,7 @@
         "children[].is_legitimated_out_of_wedlock"
       ],
       "label": "혼인 중 출생자로 인정되는 혼인 외 출생자 여부",
-      "title": "혼인 중 출생자로 인정된 혼인 외 출생자인가요?",
+      "title": "결혼 전에 태어났지만, 부모님이 결혼한 뒤 혼인 중 자녀로 인정받았나요?",
       "reason": "자녀별로 확인해 주세요.",
       "term_help": "부모님이 혼인하기 전에 태어났고, 이후 부모님이 혼인한 미성년 자녀예요.",
       "target": "CHILD",
@@ -5717,7 +5717,7 @@
         "has_received_priority_supply_elsewhere"
       ],
       "label": "지구주민 우선공급 수혜 이력",
-      "title": "이번 지구주민 우선공급을 받았나요?",
+      "title": "이 지구 주민 대상 우선공급으로 이미 집을 받았나요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SELF",
       "save_scope": "NOTICE_ONLY",
@@ -5815,9 +5815,9 @@
         "household_members[].car_value"
       ],
       "label": "부모 자동차가액",
-      "title": "같이 사는 부모님의 자동차가액은 얼마인가요?",
+      "title": "같이 사는 부모님의 자동차 가격(차량가액)은 얼마인가요?",
       "reason": "여러 대면 가장 비싼 차 기준으로 적어 주세요.",
-      "separate_title": "{부모}의 자동차가액은 얼마인가요?",
+      "separate_title": "{부모}의 자동차 가격(차량가액)은 얼마인가요?",
       "target": "PARENT",
       "save_scope": "PROFILE",
       "allow_unknown": true,
@@ -5914,7 +5914,7 @@
         "spouse_car_value"
       ],
       "label": "배우자 자동차가액",
-      "title": "배우자의 자동차가액은 얼마인가요?",
+      "title": "배우자의 자동차 가격(차량가액)은 얼마인가요?",
       "reason": "{판정 조건}을 확인할 때 사용해요.",
       "target": "SPOUSE",
       "save_scope": "PROFILE",
@@ -6020,9 +6020,9 @@
         "household_members[].car_value"
       ],
       "label": "세대원 자동차가액",
-      "title": "같이 사는 다른 세대원의 자동차가액은 얼마인가요?",
+      "title": "같이 사는 다른 세대원의 자동차 가격(차량가액)은 얼마인가요?",
       "reason": "여러 대면 가장 비싼 차 기준으로 적어 주세요.",
-      "separate_title": "{세대원}의 자동차가액은 얼마인가요?",
+      "separate_title": "{세대원}의 자동차 가격(차량가액)은 얼마인가요?",
       "target": "HOUSEHOLD_MEMBER",
       "save_scope": "PROFILE",
       "allow_unknown": true,

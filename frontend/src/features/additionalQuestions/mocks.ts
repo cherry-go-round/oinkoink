@@ -187,7 +187,7 @@ function listAllQuestions(): AdditionalQuestion[] {
     createQuestion({
       questionId: 'Q06-1p',
       label: '주택 처분 여부',
-      title: '주택을 처분한 적이 있나요?',
+      title: '가지고 있던 집을 팔거나 넘긴 적이 있나요?',
       order: 5,
       inputType: 'YES_NO',
       fields: [createField('house_disposed')],

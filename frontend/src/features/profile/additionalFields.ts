@@ -72,7 +72,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       op: 'GT',
       value: 0,
     },
-    aliases: ['본인 근무지 시·군·구', '소득근거지', '소득이 발생하는 근무지는 어느 시·도인가요?'],
+    aliases: ['본인 근무지 시·군·구', '소득근거지', '일하는 곳은 어느 시·도에 있나요?'],
   },
   university_location_sigungu: {
     group: 'Q03',
@@ -232,7 +232,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['last_house_disposal_date'],
-    aliases: ['주택을 처분한 적이 있나요?'],
+    aliases: ['가지고 있던 집을 팔거나 넘긴 적이 있나요?'],
   },
   last_house_disposal_date: {
     group: 'Q06',
@@ -244,7 +244,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q06-1p',
       opensOn: [true],
     },
-    aliases: ['본인·배우자 주택 처분일', '주택을 마지막으로 처분한 날은 언제인가요?'],
+    aliases: ['본인·배우자 주택 처분일', '마지막으로 집을 팔거나 넘긴 날은 언제인가요?'],
   },
   senior_parent_support_start_date: {
     group: 'Q07',
@@ -729,7 +729,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       },
     ],
     allowUnknown: true,
-    aliases: ['가족 수가 바뀌어 다른 면적으로 옮기나요?'],
+    aliases: ['가족 수가 달라져서 크기가 다른 집으로 옮기려는 건가요?'],
   },
   long_jeonse_minus_exception: {
     group: 'Q11',
@@ -737,7 +737,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '재당첨 감점 적용 예외 해당',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['재당첨 감점 예외', '재당첨 감점 예외에 해당하나요?'],
+    aliases: ['재당첨 감점 예외', '재당첨 감점을 받지 않는 예외 대상인가요?'],
   },
   subscription_account_used_for_winning: {
     group: 'Q11',
@@ -1061,7 +1061,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       },
     ],
     allowUnknown: false,
-    aliases: ['미성년 세대주 예외 중 해당하는 것을 골라주세요'],
+    aliases: ['미성년자도 세대주로 신청할 수 있는 경우 중 해당하는 것을 골라주세요'],
   },
   has_housing_vulnerable_certificate: {
     group: 'Q15',
@@ -1118,7 +1118,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['non_housing_residence_type'],
-    aliases: ['주택이 아닌 곳에 살고 있나요?'],
+    aliases: ['고시원·쪽방처럼 집이 아닌 곳에 살고 있나요?'],
   },
   non_housing_residence_type: {
     group: 'Q15',
@@ -1173,7 +1173,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['vulnerable_housing_type', 'vulnerable_housing_start_date'],
-    aliases: ['주거취약 거처에 살고 있나요?'],
+    aliases: ['고시원·쪽방처럼 집이 아닌 곳에 살고 있나요?'],
   },
   vulnerable_housing_type: {
     group: 'Q15',
@@ -1219,7 +1219,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q15-8p',
       opensOn: [true],
     },
-    aliases: ['그 거처에 살기 시작한 날은 언제인가요?'],
+    aliases: ['지금 사는 곳에 언제부터 살고 있나요?'],
   },
   is_sme_worker: {
     group: 'Q16',
@@ -1463,7 +1463,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q22-7p',
       opensOn: [true],
     },
-    aliases: ['배우자의 자동차가액은 얼마인가요?'],
+    aliases: ['배우자의 자동차 가격(차량가액)은 얼마인가요?'],
   },
   supported_ascendant_owns_house: {
     group: 'Q22',
