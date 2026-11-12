@@ -21,6 +21,8 @@ const CLOSE_DURATION = 200;
 /** 끌어서 닫기: 시트 높이의 이 비율보다 많이 내리거나, 이 속도(px/s)보다 빠르게 튕기면 닫는다(-708). */
 const DRAG_CLOSE_RATIO = 0.3;
 const DRAG_CLOSE_VELOCITY = 1000;
+/** 지금 열려 있는 avoidsKeyboard 시트 수. 0이 되면 키보드 처리를 끈다(-735). */
+let openKeyboardSheetCount = 0;
 
 interface SheetModalProps {
   /** 닫힘 애니메이션이 끝난 뒤 부른다. 화면은 여기서 시트를 없앤다. */
@@ -76,8 +78,15 @@ export function SheetModal({
     if (!avoidsKeyboard) {
       return;
     }
+    openKeyboardSheetCount += 1;
     setKeyboardControllerEnabled(true);
-    return () => setKeyboardControllerEnabled(false);
+    return () => {
+      openKeyboardSheetCount -= 1;
+      // 시트 위에 시트가 겹쳐 열린 경우(추가 질문 위 자녀 추가) 아래 시트가 남아 있으면 끄지 않는다.
+      if (openKeyboardSheetCount === 0) {
+        setKeyboardControllerEnabled(false);
+      }
+    };
   }, [avoidsKeyboard, setKeyboardControllerEnabled]);
 
   useEffect(() => {
