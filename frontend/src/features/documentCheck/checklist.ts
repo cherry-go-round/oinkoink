@@ -31,7 +31,7 @@ export const DOCUMENT_STATE_LABELS: Record<DocumentCheckState, string> = {
 };
 
 /** 진행률에 드는 상태(준비 완료·마이데이터 대체). 다시 확인이 필요하면 준비 전으로 본다(B22). */
-export function isTargetPrepared(target: DocumentTarget): boolean {
+function isTargetPrepared(target: DocumentTarget): boolean {
   return target.state !== 'UNPREPARED' && !target.needsReconfirmation;
 }
 

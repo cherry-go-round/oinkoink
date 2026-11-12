@@ -91,7 +91,7 @@ function getScheduleText(item: StatusConfirmationItem): string {
  * 확인 건 → 시트 문장. 모르는 일정이거나 고를 수 있는 답이 없으면 null(그 건은 묻지 않는다).
  * 모르는 답 코드·저장 방법은 버튼에서 뺀다.
  */
-export function toConfirmationQuestion(item: StatusConfirmationItem): ConfirmationQuestion | null {
+function toConfirmationQuestion(item: StatusConfirmationItem): ConfirmationQuestion | null {
   const question = QUESTIONS[item.schedule.event];
   if (!question) {
     return null;

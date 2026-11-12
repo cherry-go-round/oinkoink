@@ -9,7 +9,7 @@ import { ApiError } from './apiError';
  * 401 재발급은 requestApi가 이미 하고, 404는 「준비 중」으로 바로 보여야 하며, 나머지는 「다시 시도」 버튼으로 맡긴다.
  * 응답을 받지 못한 네트워크 오류만 한 번 더 보낸다.
  */
-export function shouldRetryQuery(failureCount: number, error: Error): boolean {
+function shouldRetryQuery(failureCount: number, error: Error): boolean {
   return !(error instanceof ApiError) && failureCount < 1;
 }
 

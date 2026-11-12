@@ -97,7 +97,7 @@ export async function listRentConditions(
  * 보증금 전환(A18 `GET /notices/{noticeId}/rent-conditions/{rentConditionId}/conversion`).
  * 서버가 고를 수 있는 보증금 단계와 그때 월 임대료를 한 번에 준다. 슬라이더를 움직일 때마다 부르지 않는다.
  */
-export async function getDepositConversion(
+async function getDepositConversion(
   noticeId: string,
   rentConditionId: string,
 ): Promise<DepositConversionResponse> {
@@ -154,7 +154,7 @@ export async function getHousingUnit(
 }
 
 /** 공고 첨부 목록(A10 `GET /notices/{noticeId}/files`). 판정 미지원·분석 실패 공고도 목록을 준다. */
-export async function listNoticeFiles(noticeId: string): Promise<NoticeFilesResponse> {
+async function listNoticeFiles(noticeId: string): Promise<NoticeFilesResponse> {
   return requestApi<NoticeFilesResponse>('GET', `/notices/${encodeURIComponent(noticeId)}/files`);
 }
 
@@ -173,7 +173,7 @@ export async function getNoticeInfo(noticeId: string): Promise<NoticeInfo> {
 }
 
 /** 공고 일정(A16 `GET /notices/{noticeId}/schedule`). trackId를 주면 공고 공통 일정과 그 신청 구분 일정만 온다. */
-export async function listScheduleEvents(
+async function listScheduleEvents(
   noticeId: string,
   trackId: string | null,
 ): Promise<ScheduleResponse> {

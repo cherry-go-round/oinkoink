@@ -1,4 +1,4 @@
-import { createPointsRows, getPointsItemName } from './pointsDisplay';
+import { createPointsRows } from './pointsDisplay';
 import type { PointsItem } from './types';
 
 function createItem(overrides: Partial<PointsItem> & Pick<PointsItem, 'itemCode'>): PointsItem {
@@ -17,19 +17,24 @@ function createItem(overrides: Partial<PointsItem> & Pick<PointsItem, 'itemCode'
   };
 }
 
+/** 항목 하나로 만든 줄의 이름 */
+function getRowName(item: PointsItem): string {
+  return createPointsRows([item])[0].name;
+}
+
 function getChipTexts(item: PointsItem): string[] {
   return createPointsRows([item])[0].chips.map((chip) => chip.text);
 }
 
-describe('getPointsItemName', () => {
+describe('항목 줄 이름', () => {
   it('코드로 화면 이름을 붙인다', () => {
-    expect(getPointsItemName(createItem({ itemCode: 'POINTS_RESIDENCE' }))).toBe('거주 기간');
+    expect(getRowName(createItem({ itemCode: 'POINTS_RESIDENCE' }))).toBe('거주 기간');
   });
 
   it('모르는 코드는 원문에서 번호를 뗀다', () => {
     const item = createItem({ itemCode: 'OTHER_MERIT', title: '우선공급 배점 ③ 장애인 등' });
 
-    expect(getPointsItemName(item)).toBe('장애인 등');
+    expect(getRowName(item)).toBe('장애인 등');
   });
 
   it('번호뿐인 원문은 첫 구간 이름을 쓴다', () => {
@@ -39,13 +44,13 @@ describe('getPointsItemName', () => {
       tiers: [{ label: '부모·자녀간 육아 지원세대', points: 3 }],
     });
 
-    expect(getPointsItemName(item)).toBe('부모·자녀간 육아 지원세대');
+    expect(getRowName(item)).toBe('부모·자녀간 육아 지원세대');
   });
 
   it('구간도 없으면 원문을 그대로 쓴다', () => {
     const item = createItem({ itemCode: 'POINTS_UNKNOWN', title: '배점기준 ⑤' });
 
-    expect(getPointsItemName(item)).toBe('배점기준 ⑤');
+    expect(getRowName(item)).toBe('배점기준 ⑤');
   });
 });
 

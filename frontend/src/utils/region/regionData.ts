@@ -48,7 +48,7 @@ export const PROVINCE_ORDER = [
 ] as const;
 
 /** 시·도 코드를 `PROVINCE_ORDER` 순서로 비교한다. */
-export function compareProvinceCode(a: string, b: string): number {
+function compareProvinceCode(a: string, b: string): number {
   const order = PROVINCE_ORDER as readonly string[];
   const rank = (code: string) => (order.includes(code) ? order.indexOf(code) : order.length);
   return rank(a) - rank(b) || a.localeCompare(b);

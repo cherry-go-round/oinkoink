@@ -286,7 +286,7 @@ const CHECKLIST_SECTION_TITLE = '대상 확인';
  * 단계에 붙는 추가 질문 묶음. 나에게 해당하는 칸은 답하지 않았어도 보인다.
  * 체크 목록 묶음은 묶음 하나가 한 줄이고, 단계의 「대상 확인」 묶음에 모은다.
  */
-export function listStepGroups(
+function listStepGroups(
   step: number,
   answers: AdditionalAnswers,
   context: ConditionContext,

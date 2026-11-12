@@ -3,19 +3,6 @@
 import type { SchedulePoint } from '@/features/home/types';
 import type { HousingApplicationStatus, StatusFlow, TerminationReason } from '@/utils/statusFlow';
 
-/** 답 코드. 버튼 문장은 FE가 만든다(questions.ts). */
-export type StatusConfirmationAnswer =
-  | 'DOCUMENT_TARGET'
-  | 'SELECTED'
-  | 'RESERVE'
-  | 'HOUSING_SELECTED'
-  | 'NOT_SELECTED'
-  | 'SUBMITTED_DOCUMENTS'
-  | 'NOT_SUBMITTED'
-  | 'CONTRACTED'
-  | 'CHANGE_STATUS'
-  | 'NOT_YET';
-
 /** 답 저장 방법. STATUS = B4, SUBMISSION = B5, STATUS_SHEET = 진행 단계 수정 열기, NONE = 저장 안 함. */
 export type StatusConfirmationSave = 'STATUS' | 'SUBMISSION' | 'STATUS_SHEET' | 'NONE';
 

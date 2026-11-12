@@ -6,7 +6,6 @@ import {
   getScheduleTitle,
   layoutWeekSegments,
   listMonthWeekStarts,
-  listWeekSegments,
   toScheduleItems,
   toScheduleItemsInRange,
 } from './schedulePeriods';
@@ -205,7 +204,15 @@ describe('listMonthWeekStarts', () => {
   });
 });
 
-describe('listWeekSegments', () => {
+describe('주 막대 줄 배치', () => {
+  // 줄 수 제한 없이 배치한 한 주의 막대 조각
+  function listWeekSegments(
+    items: Parameters<typeof layoutWeekSegments>[0],
+    weekStart: Parameters<typeof layoutWeekSegments>[1],
+  ) {
+    return layoutWeekSegments(items, weekStart, Number.POSITIVE_INFINITY).segments;
+  }
+
   // Figma 11월 둘째 주(11.08~14)와 같은 배치
   const items = toScheduleItems(
     [

@@ -49,7 +49,7 @@ export function listSupplyClasses(
 }
 
 /** 두 칸을 모두 골랐을 때의 신청 구분. 하나라도 모르면 null이다. */
-export function findTrackId(form: ApplicationFormResponse, answers: RecordAnswers): string | null {
+function findTrackId(form: ApplicationFormResponse, answers: RecordAnswers): string | null {
   const applicantType = getAnsweredValue(answers.applicantType);
   const supplyClass = getAnsweredValue(answers.supplyClass);
   const matched = form.tracks.find(

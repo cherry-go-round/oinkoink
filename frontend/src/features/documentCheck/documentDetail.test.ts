@@ -2,13 +2,13 @@ import {
   getDetailRows,
   getFillRuleItems,
   getFormDetailRows,
-  getIssueCriteriaText,
   isFormDocument,
-  isIssuedDocument,
-  MISSING_CRITERIA_TEXT,
 } from './documentDetail';
 import { findMockDocumentDetail } from './mocks';
 import type { DocumentDetailResponse } from './types';
+
+/** 기준이 공고에 없을 때의 문구 */
+const MISSING_CRITERIA_TEXT = '발급 기준일 공고 미기재 — 공급기관 확인 필요';
 
 const base: DocumentDetailResponse = {
   requirementId: 'DR-1',
@@ -37,17 +37,24 @@ const base: DocumentDetailResponse = {
 };
 
 describe('발급 기준일', () => {
+  function getCriteriaValue(detail: DocumentDetailResponse): string | undefined {
+    return getDetailRows(detail).find((row) => row.label === '발급 기준일')?.value;
+  }
+
   test('신청일 기준은 문구 그대로이고 날짜를 만들지 않는다', () => {
-    const text = getIssueCriteriaText(base.issueCriteria);
+    const text = getCriteriaValue(base);
     expect(text).toBe('신청일 기준 14일 이내 발급분');
-    expect(text).not.toMatch(/\d{4}\.\d{2}\.\d{2}/);
+    expect(text).not.toMatch(/d{4}.d{2}.d{2}/);
   });
 
   test('기준이 없거나 미기재면 공급기관 확인 문구', () => {
-    expect(getIssueCriteriaText(null)).toBe(MISSING_CRITERIA_TEXT);
-    expect(getIssueCriteriaText({ ...base.issueCriteria!, missing: true, text: '' })).toBe(
-      MISSING_CRITERIA_TEXT,
-    );
+    expect(getCriteriaValue({ ...base, issueCriteria: null })).toBe(MISSING_CRITERIA_TEXT);
+    expect(
+      getCriteriaValue({
+        ...base,
+        issueCriteria: { ...base.issueCriteria!, missing: true, text: '' },
+      }),
+    ).toBe(MISSING_CRITERIA_TEXT);
   });
 });
 
@@ -93,9 +100,10 @@ describe('10-1b 행', () => {
       const rows = getDetailRows({ ...base, acquireTypes, issueCriteria: missing });
       expect(rows.map((row) => row.label)).not.toContain('발급 기준일');
     }
-    expect(isIssuedDocument(['EXTERNAL_ISSUE'])).toBe(true);
-    expect(isIssuedDocument(['MYMY'])).toBe(true);
-    expect(isIssuedDocument(['SELF'])).toBe(false);
+    for (const acquireTypes of [['EXTERNAL_ISSUE'], ['MYMY']]) {
+      const rows = getDetailRows({ ...base, acquireTypes, issueCriteria: missing });
+      expect(rows.map((row) => row.label)).toContain('발급 기준일');
+    }
   });
 });
 

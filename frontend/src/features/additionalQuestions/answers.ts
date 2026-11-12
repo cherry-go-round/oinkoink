@@ -16,7 +16,7 @@ import type {
 export type QuestionDraft = Record<string, AnswerValue>;
 
 const INVALID_DATE_MESSAGE = '날짜를 다시 확인해 주세요.';
-export const FUTURE_DATE_MESSAGE = '오늘 이전 날짜로 입력해 주세요.';
+const FUTURE_DATE_MESSAGE = '오늘 이전 날짜로 입력해 주세요.';
 const RANK_MIN_MESSAGE = '1 이상으로 입력해 주세요.';
 // 앞으로의 날짜도 답이 되는 질문. 보호종료일은 예정일로 답할 수 있다.
 const FUTURE_DATE_QUESTION_CODES = ['Q14-2'];

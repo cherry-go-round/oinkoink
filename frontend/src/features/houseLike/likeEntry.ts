@@ -6,7 +6,7 @@ import type { RentConditionRow } from '@/features/announcementDetail/types';
 import type { HouseLike } from './types';
 
 /** 이상형 월드컵을 할 수 있는 최소 찜 개수 */
-export const WORLD_CUP_MIN_LIKES = 2;
+const WORLD_CUP_MIN_LIKES = 2;
 
 export interface LikeEntryCopy {
   text: string;
