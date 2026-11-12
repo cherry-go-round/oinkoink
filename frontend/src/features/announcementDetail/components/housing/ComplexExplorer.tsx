@@ -8,6 +8,7 @@ import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import {
+  getComplexDisplayName,
   getInitialSelection,
   keepCategoryCode,
   listLocatedComplexes,
@@ -101,7 +102,9 @@ export function ComplexExplorer({ complexes, onMessage }: ComplexExplorerProps) 
         <Text style={styles.hint}>지도에서 단지 핀을 누르면 그 단지 기준으로 바뀌어요.</Text>
       ) : null}
       <View style={styles.card}>
-        <Text style={styles.name}>{complex.name ?? complex.address ?? '단지'}</Text>
+        <Text style={styles.name}>
+          {complex.name ? getComplexDisplayName(complex.name) : (complex.address ?? '단지')}
+        </Text>
         {complex.address ? (
           <View style={styles.addressRow}>
             <Text style={styles.address}>{complex.address}</Text>

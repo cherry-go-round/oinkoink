@@ -111,7 +111,7 @@ export function listLocatedComplexes(complexes: readonly NoticeComplex[]): Locat
     return [
       {
         index,
-        name: complex.name ?? complex.address ?? '단지',
+        name: complex.name ? getComplexDisplayName(complex.name) : (complex.address ?? '단지'),
         latitude: complex.latitude,
         longitude: complex.longitude,
         radiusM: complex.nearby?.radiusM ?? null,
@@ -145,6 +145,18 @@ const NAME_NOISE_WORDS = [
   '블록',
   '단지',
 ];
+
+/**
+ * 화면에 보일 단지 이름. 기관 단지명 원값의 괄호 부분(사업 연도·지구 차수 등, 「구리갈매(09,보금4) S1」)을 빼고
+ * 띄어쓰기를 정리한다(「구리갈매 S1」). 괄호를 빼면 남는 게 없으면 원값을 그대로 쓴다.
+ */
+export function getComplexDisplayName(name: string): string {
+  const cleaned = name
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || name.trim();
+}
 
 /** 단지 이름의 지명 부분. 평면도 단지 맞추기(-628)도 같은 규칙을 쓴다. */
 export function getNameCore(name: string): string {

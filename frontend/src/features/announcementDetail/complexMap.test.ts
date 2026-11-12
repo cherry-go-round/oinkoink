@@ -1,5 +1,6 @@
 import {
   findComplexForUnit,
+  getComplexDisplayName,
   getComplexMapHtml,
   getInitialSelection,
   getSelectPlacesMessage,
@@ -223,5 +224,19 @@ describe('formatDistance', () => {
     expect(formatDistance(624)).toBe('624m');
     expect(formatDistance(1000)).toBe('1km');
     expect(formatDistance(1250)).toBe('1.3km');
+  });
+});
+
+describe('getComplexDisplayName', () => {
+  it('기관 단지명의 괄호 부분을 빼고 띄어쓰기를 정리한다', () => {
+    expect(getComplexDisplayName('구리갈매(09,보금4) S1')).toBe('구리갈매 S1');
+    expect(getComplexDisplayName('남양주별내 (11,국임) A1-2')).toBe('남양주별내 A1-2');
+    expect(getComplexDisplayName('화성동탄2 A4-1블록 행복주택')).toBe(
+      '화성동탄2 A4-1블록 행복주택',
+    );
+  });
+
+  it('괄호뿐이면 원값을 쓴다', () => {
+    expect(getComplexDisplayName('(가칭)')).toBe('(가칭)');
   });
 });
