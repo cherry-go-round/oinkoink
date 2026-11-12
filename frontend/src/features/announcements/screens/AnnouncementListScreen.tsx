@@ -172,25 +172,20 @@ export function AnnouncementListScreen({
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* 상단바(Figma 공고 목록 11/12 `2047:503`). 오른쪽 여백은 홈과 같이 알림 아이콘 끝을 화면 여백 20에 맞춘다. */}
+      {/* 상단바(Figma 공고 목록 11/12 `2047:503`). 알림은 홈 상단바에만 두고 여기엔 검색만(11/12 결정).
+          오른쪽 여백은 홈과 같이 아이콘 끝을 화면 여백 20에 맞춘다. */}
       <View style={styles.topBar}>
         <Text style={styles.appTitle} accessibilityRole="header">
           공고
         </Text>
-        <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="검색"
-            onPress={() => router.push('/announcements/search')}
-            style={styles.iconButton}
-          >
-            <Icon name="search" size={sizes.iconLarge} color={colors.textPrimary} />
-          </Pressable>
-          {/* TODO: 알림 화면이 생기면 연결한다(홈 알림과 같음). */}
-          <Pressable accessibilityRole="button" accessibilityLabel="알림" style={styles.iconButton}>
-            <Icon name="bell" size={sizes.iconLarge} color={colors.textPrimary} />
-          </Pressable>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="검색"
+          onPress={() => router.push('/announcements/search')}
+          style={styles.iconButton}
+        >
+          <Icon name="search" size={sizes.iconLarge} color={colors.textPrimary} />
+        </Pressable>
       </View>
       <StatusTabs activeTab={statusTab} onTabChange={onStatusTabChange} />
       {/* 필터 칩은 목록과 함께 올라가지 않도록 상단바·탭 아래에 고정한다. */}
@@ -315,11 +310,6 @@ const styles = StyleSheet.create({
   appTitle: {
     ...textStyles.title18Bold,
     color: colors.textAccent,
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: fineSpacing[6],
   },
   iconButton: {
     alignItems: 'center',
