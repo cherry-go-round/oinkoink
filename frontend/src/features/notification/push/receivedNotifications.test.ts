@@ -3,9 +3,11 @@ import {
   createReceivedNotification,
   formatReceivedTime,
   parseReceivedNotifications,
-  RECEIVED_NOTIFICATION_LIMIT,
   type ReceivedNotification,
 } from './receivedNotifications';
+
+/** 받은 알림 최대 보관 개수 */
+const RECEIVED_NOTIFICATION_LIMIT = 50;
 
 function makeItem(id: string, receivedAt: string): ReceivedNotification {
   return { id, title: `제목 ${id}`, body: '본문', receivedAt, data: {} };

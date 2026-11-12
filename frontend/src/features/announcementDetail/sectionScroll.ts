@@ -4,12 +4,7 @@
 import type { DetailTabKey } from './components/DetailTabs';
 
 /** 화면에 이어 붙이는 순서. 탭 순서와 같다. */
-export const DETAIL_SECTION_ORDER: readonly DetailTabKey[] = [
-  'analysis',
-  'houses',
-  'schedule',
-  'notice',
-];
+const DETAIL_SECTION_ORDER: readonly DetailTabKey[] = ['analysis', 'houses', 'schedule', 'notice'];
 
 /** 영역마다 스크롤 안에서 시작하는 위치. 아직 재지 않은 영역은 없다. */
 export type SectionTops = Partial<Record<DetailTabKey, number>>;
