@@ -238,10 +238,10 @@ export const DUPLICATE_SHOWCASE_ITEMS: HousingApplicationListItemResponse[] =
 
 /** 개발용 시나리오. 화면의 개발용 칩으로 바꾼다. */
 export const mockApplicationScenarios = {
-  default: '기록 있음',
-  empty: '기록 없음',
-  error: '불러오기 실패',
-  duplicateShowcase: '중복신청 모음',
+  default: { label: '기록 있음' },
+  empty: { label: '기록 없음' },
+  error: { label: '불러오기 실패' },
+  duplicateShowcase: { label: '중복신청 모음' },
 } as const;
 
 export type MockApplicationScenarioKey = keyof typeof mockApplicationScenarios;

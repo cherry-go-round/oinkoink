@@ -4,17 +4,17 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
 import { TopBar } from '@/components/TopBar';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { TermAgreementList } from '../components/TermAgreementList';
 import { getAuthErrorMessage, isSignupTokenInvalid } from '../errorMessages';
 import { useAuth } from '../hooks/useAuth';
 import { requestKakaoCredential } from '../kakaoAuthorization';
-import { type MockLoginScenarioKey } from '../mocks';
+import { mockLoginScenarios, type MockLoginScenarioKey } from '../mocks';
 import { hasAgreedRequiredTerms } from '../terms';
 import type { TermId } from '../types';
 
@@ -91,7 +91,12 @@ export function SignupScreen() {
         </Text>
         <TermAgreementList agreedTermIds={agreedTermIds} onAgreedTermIdsChange={setAgreedTermIds} />
         {isKakaoLoginDone || isIdSignup ? null : (
-          <MockScenarioSwitcher activeScenario={mockScenario} onScenarioChange={setMockScenario} />
+          <MockScenarioSwitcher
+            title="개발용 · 카카오 로그인 결과"
+            scenarios={mockLoginScenarios}
+            activeScenario={mockScenario}
+            onScenarioChange={setMockScenario}
+          />
         )}
       </ScrollView>
       <View style={styles.bottomCta}>
