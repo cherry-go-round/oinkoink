@@ -31,6 +31,7 @@ public record NoticeStatusResponse(
     Receipt receipt,
     boolean canceled,
     boolean corrected,
+    boolean bookmarked,
     String applyUrl,
     @Nullable String noticeFileId) {
 }

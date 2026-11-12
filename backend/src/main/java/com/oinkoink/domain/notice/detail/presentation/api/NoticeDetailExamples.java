@@ -12,7 +12,7 @@ final class NoticeDetailExamples {
         "displayType":"PURCHASE","supplyTypeName":"청년 매입임대","supplyFrame":"UNIT","totalUnits":23,
         "receipt":{"status":"UPCOMING","dateStatus":"FIXED","start":{"date":"2026-10-14","time":"10:00"},
         "end":{"date":"2026-10-15","time":"16:00"},"rolling":false,"rounds":[]},"canceled":false,
-        "corrected":false,"applyUrl":"https://apply.lh.or.kr/...","noticeFileId":"DOC-b40127b8ea0f0d07"}}
+        "corrected":false,"bookmarked":false,"applyUrl":"https://apply.lh.or.kr/...","noticeFileId":"DOC-b40127b8ea0f0d07"}}
         """;
 
     static final String RECRUIT_UNITS = """

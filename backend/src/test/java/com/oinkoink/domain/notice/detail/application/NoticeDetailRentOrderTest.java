@@ -11,6 +11,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import com.oinkoink.domain.notice.bookmark.infrastructure.NoticeBookmarkRepository;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.RentAmounts;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.RentAttachment;
@@ -33,7 +34,7 @@ class NoticeDetailRentOrderTest {
     private final NoticeQueryRepository noticeQuery = mock(NoticeQueryRepository.class);
     private final RentApplicabilityPort applicabilityPort = mock(RentApplicabilityPort.class);
     private final NoticeDetailService service = new NoticeDetailService(noticeQuery, mock(NoticeListService.class),
-        applicabilityPort, TestClocks.DEFAULT);
+        applicabilityPort, TestClocks.DEFAULT, mock(NoticeBookmarkRepository.class));
 
     @Test
     void rowsThatApplyToMeComeFirstAndUnknownKeepsMissingFields() {

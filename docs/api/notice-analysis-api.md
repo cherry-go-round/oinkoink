@@ -109,7 +109,7 @@ BE 구현 전 이름 변경이다. 용어는 [용어](#용어) 참고.
 
 ### 11/02 공고 목록·상세 추가 (-316)
 
-Notion 명세서의 A11~A13 공고 목록(NTC-01~03)과 A14~A16 공고 상세(NTC-04: 요약·모집단위·일정)를 17~22장으로 옮겼다. Notion은 결정 기록 장이 없어 같은 내용이 16~21장이다. 모든 API는 로그인 필요다. 접수 상태 코드 `UPCOMING`·`OPEN`·`CLOSED`와 기준 시각 `asOf`(D-day는 FE 계산)는 A11·A14가 같이 쓴다. NTC-05·06(임대조건·보증금 전환)은 Notion에서 완성된 뒤 옮긴다.
+Notion 명세서의 A11~A13 공고 목록(NTC-01~03)과 A14~A16 공고 상세(NTC-04: 요약·모집단위·일정)를 17~22장으로 옮겼다. Notion은 결정 기록 장이 없어 같은 내용이 16~21장이다. A11·A14는 비로그인도 조회할 수 있고 나머지는 로그인 필요다(-738). 접수 상태 코드 `UPCOMING`·`OPEN`·`CLOSED`와 기준 시각 `asOf`(D-day는 FE 계산)는 A11·A14가 같이 쓴다. NTC-05·06(임대조건·보증금 전환)은 Notion에서 완성된 뒤 옮긴다.
 
 ### 11/02 Notion 구조로 재배치·임대조건·홈 추가 (-361)
 
@@ -590,6 +590,8 @@ API 이름은 용어사전의 뜻을 따른다.
 | A11 | `GET` | `/notices` | 공고 목록·검색·필터·판정 결과 필터 (NTC-01·02·03) |
 | A13 | `GET` | `/notices/count` | 필터 시트의 「공고 n건 보기」 건수 (NTC-02) |
 | A14 | `GET` | `/notices/{noticeId}` | 공고 상세 요약·접수 정보·취소 상태 (NTC-04) |
+| — | `PUT` / `DELETE` | `/me/notices/{noticeId}/bookmark` | 공고 북마크 저장·해제 (-738) |
+| — | `GET` | `/me/notice-bookmarks` | 내 공고 북마크 목록 (-738) |
 | A15 | `GET` | `/notices/{noticeId}/recruit-units` | 주택 탭 모집단위 목록 (NTC-04) |
 | A16 | `GET` | `/notices/{noticeId}/schedule` | 일정·서류 탭 공고 일정 (NTC-04) |
 | A17 | `GET` | `/notices/{noticeId}/rent-conditions` | 주택 상세 임대조건 표 (NTC-05) |
@@ -2470,7 +2472,7 @@ GET /notices
 
 01 공고 목록의 카드 목록·검색·필터·판정 결과 필터(NTC-01·02·03). 공고당 카드 1장(현재 버전)을 20건씩 내린다.
 
-로그인 필요(앱 진입 자체가 로그인을 요구한다). 카드의 판정 배지는 토큰의 회원으로 판정한다.
+로그인 없이도 조회할 수 있다. 로그인하면 카드의 판정 배지와 북마크 상태는 토큰의 회원 기준이다. 비로그인은 북마크가 항상 `false`이며 개인 판정을 조회하지 않는다.
 
 판정 배지는 -280 다건 조회(공고 모듈 계약 `NoticeJudgmentPort`, 판정 모듈의 `NoticeJudgmentService.findJudgments`가 구현)를 쓴다. 목록은 이전 판정 결과를 보이지 않는다(-249). BE 티켓은 S15P31A303-353.
 
@@ -2558,6 +2560,7 @@ GET /notices
   "firstComeFirstServed": false,
   "canceled": false,
   "corrected": false,
+  "bookmarked": false,
   "applicantTypes": ["YOUTH", "STUDENT", "NEWLYWED", "ELDERLY"],
   "totalUnits": 2244,
   "assessment": {}
@@ -2583,6 +2586,7 @@ GET /notices
 | `firstComeFirstServed` | `DB` | 선착순 배지 |
 | `canceled` | `DB` | 취소공고 → 「공고 취소」 |
 | `corrected` | `DB` | 정정 공고 → 「정정」. 원공고의 새 버전으로 묶였거나(`version_no` > 1, LH·SH 제목 정정 묶기 S15P31A303-367·368), 원공고를 못 찾아 버전 1이어도 AI가 정정 글로 표시했다(`payload_json.is_revision`) |
+| `bookmarked` | `DB` | 현재 회원이 공고를 북마크했는지. 비로그인이면 `false` |
 | `applicantTypes` | `DB` | 공고 신청 구분의 신청자 유형 합집합(`GENERAL` · `OTHER` 제외) |
 | `totalUnits` | `DB/BE` | 현재 버전 공급 호수 합. 추출 `recruit_group.total_units` 합, 없으면 `supply_allocation.units` 합(같은 `allocation_group_id`는 한 번만). 셀 수 없으면 `null` → FE 「총 n호」 |
 | `assessment` | `AI·BE` | 판정 배지. 아래 참고 |
@@ -2653,7 +2657,8 @@ D-day와 배지 종류(접수 시작 D-n, 내일 접수 시작!, 마감 D-n, 오
 | 목록 구분 | 탭 3개(접수 전·접수 중·마감) | 마감 기본 숨김 + 「마감 포함」 토글 | `receiptStatus` 여러 값으로 둘 다 받는다. 화면은 탭 3개 유지 |
 | 정렬 | 팝오버 4종 | 고정 정렬 | 고정. `sort` 파라미터 없음. 조회수는 데이터가 없고, 최근 공고순·모집호수순은 후속 |
 | 마감 조회기간 | 3개월\~3년 | 마감 후 30일 | 30일 고정 |
-| 스크랩·조회수·단지 이미지 | 카드에 있음 | 없음(찜은 2차) | 넣지 않음 |
+| 공고 스크랩 | 카드에 있음 | 1차 제외 | 공고 북마크 API와 `bookmarked` 제공(-738) |
+| 조회수·단지 이미지 | 카드에 있음 | 없음 | 넣지 않음 |
 | 모집호수 | 「총 n호」 | 카드 항목에 없음 | `totalUnits`(못 세면 `null`) |
 | 카드 항목 | 공고명·기관·지역·접수일·배지 | • 표시 유형·신청자 유형 칩·모집 구분 요약·금액 줄 | `displayType`·`supplyTypeName`·`applicantTypes`만 추가. 금액 줄·모집 구분 요약은 1차 제외 |
 | 공급유형 단계 | 1단계 8개 | 2단계(표시 유형 + 하위 표시) | 1차는 1단계만. DB에 하위 표시 칸이 없다 |
@@ -2706,6 +2711,18 @@ A11과 같은 Query(`page` · `size` 제외).
 
 > **공고 상세** · 공고 기본 정보, 모집단위와 일정을 다룬다.
 
+## 공고 북마크 (-738)
+
+```http
+PUT    /api/me/notices/{noticeId}/bookmark
+DELETE /api/me/notices/{noticeId}/bookmark
+GET    /api/me/notice-bookmarks?page=0&size=20
+```
+
+세 API는 로그인 필수다. 저장과 해제는 반복 호출해도 같은 상태이며 성공 시 공통 응답의 `data`는 없다. 해당 공고가 없으면 저장과 해제 모두 404 `NOTICE_NOT_FOUND`, 비로그인은 401이다. 저장 시 공고의 최초·정정 버전을 묶는 공고를 가리키고 회원별로 분리한다.
+
+목록은 A11과 같은 카드 및 페이지 응답을 반환한다. 페이지는 0부터 시작하고 크기는 기본·최대 20이다. 저장 시각 내림차순, 동률은 내부 공고 ID 내림차순이다. 오래전에 마감된 공고도 포함한다. 반환된 카드의 `bookmarked`는 `true`다. 필터는 제공하지 않으므로 `regionUnknownCount`는 0, `resultFilter`는 비활성이다. 카드 판정은 현재 회원 기준이다.
+
 ## A14 공고 요약
 
 ### Endpoint
@@ -2718,7 +2735,7 @@ GET /notices/{noticeId}
 
 공고 상세 상단 헤더, 하단 버튼(신청하러 가기·공식 공고 보기·공고 원문 보기), 공고 정보 탭 「공식 신청 페이지」, 공고 취소 상태·팝업(NTC-04, BE -299 6번), 카카오톡 공유 메시지(FE -564, 아래 「A14 카카오톡 공유 메시지」).
 
-상세 진입 시 한 번 부르고 모든 탭이 같이 쓴다. 로그인 필요. 항상 현재 공고 버전 기준. 판정 실패·미지원이어도 그대로 내린다(-299 13번). 접수 정보(`receipt`)·`asOf`·`canceled`·`corrected`·`totalUnits`는 A11 목록 카드와 같은 이름·모양이다.
+상세 진입 시 한 번 부르고 모든 탭이 같이 쓴다. 비로그인도 조회할 수 있으며 `bookmarked`는 `false`다. 항상 현재 공고 버전 기준. 판정 실패·미지원이어도 그대로 내린다(-299 13번). 접수 정보(`receipt`)·`asOf`·`canceled`·`corrected`·`totalUnits`는 A11 목록 카드와 같은 이름·모양이다.
 
 ### Response
 
@@ -2743,6 +2760,7 @@ GET /notices/{noticeId}
   },
   "canceled": false,
   "corrected": false,
+  "bookmarked": false,
   "applyUrl": "https://apply.gh.or.kr/...",
   "noticeFileId": "file-notice"
 }
@@ -2758,6 +2776,7 @@ GET /notices/{noticeId}
 | `receipt` | `DB/BE` | A11 카드와 같은 객체(`status` `UPCOMING`·`OPEN`·`CLOSED`, `dateStatus`, `start`·`end`, `rolling`, `rounds[]`). D-day·「오늘 17:00 마감」은 FE가 `asOf`·`receipt`로 만든다 |
 | `canceled` | `DB` | `notice_version.post_status = CANCELLED`. 상태 자리 「공고 취소」, 하단 「취소 안내 보기」(팝업 문구는 FE 고정) |
 | `corrected` | `DB` | A11 카드와 같다 |
+| `bookmarked` | `DB` | 현재 회원이 공고를 북마크했는지. 비로그인이면 `false` |
 | `applyUrl` | `DB` | `notice.source_url`(기관 게시글 주소). 「신청하러 가기」·「공식 신청 페이지」 |
 | `noticeFileId` | `BE` | 「공고 원문 보기」로 여는 현재 버전 공고문(A10에서 `kind: NOTICE`이고 파일이 있는 첫 PDF). 원래 PDF가 없으면 보기용 PDF로 바꾼 HWP·HWPX 공고문(-523·-552). 없으면 `null` → `applyUrl`로 연다 |
 
@@ -2776,7 +2795,7 @@ GET /notices/{noticeId}
 
 - 앱이 설치된 Android 카카오톡에서 버튼을 누르면 카카오톡이 `kakao{네이티브 앱 키}://kakaolink?noticeId=…`로 앱을 연다. 앱은 이 링크를 공고 상세(`/announcements/{noticeId}`)로 바꿔 연다(FE -564). 네이티브 앱 키는 카카오 로그인(-609)과 같은 값이다.
 - Android App Links(`/.well-known/assetlinks.json`)·nginx 설정은 두지 않는다. 카카오톡 공유는 위 실행 파라미터로 앱을 열기 때문이다. 카카오톡 밖(문자·브라우저 등)에 붙인 `oinkoink.kr` 주소는 웹으로 열린다. 이것도 앱으로 열어야 하면 별도 티켓으로 한다.
-- 공고 API는 로그인이 필요하다. 로그인하지 않은 사람이 링크를 열면 시작(로그인) 화면이 먼저 뜬다. 로그인 뒤 그 공고로 보내는 처리는 FE(-564)가 한다.
+- A14는 비로그인도 조회할 수 있다. 앱의 로그인 화면과 링크 진입 처리는 FE(-564)가 한다.
 - 앱이 없는 사람이 Android 카카오톡에서 버튼을 누를 때 웹 링크로 가는지 마켓 URL로 가는지는 확인하지 못했다. 실기기에서 확인한다.
 
 ### A14 추가 확인

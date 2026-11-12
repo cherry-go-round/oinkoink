@@ -1,5 +1,6 @@
 package com.oinkoink.domain.notice.search.presentation.api;
 
+import org.jspecify.annotations.Nullable;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +31,7 @@ public interface NoticeListApi {
     @Operation(
         summary = "공고 목록 검색",
         description = "축 안 OR, 축 사이 AND. 0부터 시작하는 최대 20개 페이지입니다. "
-            + "회원은 JWT로 식별하며 판정 요청 실패도 HTTP 200입니다. resultFilter와 assessment로 구별합니다."
+            + "비로그인도 조회할 수 있으며 북마크는 false입니다. 판정 요청 실패도 HTTP 200입니다."
     )
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
         responseCode = "200",
@@ -50,7 +51,7 @@ public interface NoticeListApi {
         NoticeSearchRequest request,
         @Parameter(hidden = true)
         @AuthenticationPrincipal
-        Long memberId
+        @Nullable Long memberId
     );
 
     @GetMapping("/api/me/home/notice-counts")

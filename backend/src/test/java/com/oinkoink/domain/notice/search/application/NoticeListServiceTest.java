@@ -18,6 +18,7 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
+import com.oinkoink.domain.notice.bookmark.infrastructure.NoticeBookmarkRepository;
 import com.oinkoink.domain.notice.detail.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.schedule.domain.ReceiptPeriod;
 import com.oinkoink.domain.notice.search.application.NoticeCandidate.Analysis;
@@ -42,8 +43,20 @@ class NoticeListServiceTest {
 
     private final NoticeListQueryRepository reader = mock(NoticeListQueryRepository.class);
     private final NoticeJudgmentPort judgments = mock(NoticeJudgmentPort.class);
+    private final NoticeBookmarkRepository bookmarks = mock(NoticeBookmarkRepository.class);
     private final NoticeListService service = new NoticeListService(reader, judgments,
-        TestClocks.fixedAt(Instant.parse("2026-11-02T03:00:00Z")));
+        TestClocks.fixedAt(Instant.parse("2026-11-02T03:00:00Z")), bookmarks);
+
+    @Test
+    void marksOnlyCurrentMembersBookmarksAndAnonymousIsFalse() {
+        when(reader.findNotices(any())).thenReturn(List.of(notice("N1", "2026-11-10T18:00")));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of());
+        when(bookmarks.findBookmarkedNoticeIds(1L, List.of("N1"))).thenReturn(java.util.Set.of("N1"));
+
+        assertThat(service.findPage(NoticeSearchServiceRequest.empty(), 1L).items().getFirst().bookmarked()).isTrue();
+        assertThat(service.findPage(NoticeSearchServiceRequest.empty(), null).items().getFirst().bookmarked())
+            .isFalse();
+    }
 
     @Test
     void pagesTwentyAndFetchesOnlyOneBatchForVisibleCards() {

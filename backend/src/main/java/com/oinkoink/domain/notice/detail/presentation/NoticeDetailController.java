@@ -50,8 +50,8 @@ public class NoticeDetailController implements NoticeDetailApi {
     }
 
     @Override
-    public ApiResponse<NoticeStatusResponse> getSummary(String noticeId) {
-        return ApiResponse.success(noticeDetailService.getStatus(noticeId));
+    public ApiResponse<NoticeStatusResponse> getSummary(String noticeId, @Nullable Long memberId) {
+        return ApiResponse.success(noticeDetailService.getStatus(noticeId, memberId));
     }
 
     @Override

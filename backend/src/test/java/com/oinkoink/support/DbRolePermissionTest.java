@@ -153,6 +153,7 @@ class DbRolePermissionTest {
         // 공고별 주택 찜·저장한 주택(S15P31A303-533): backend만 CRUD, AI 계정은 없음
         expected.put("notice_house_like", Map.of(
             "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("notice_bookmark", Map.of("backend", Set.of("SELECT", "INSERT", "DELETE")));
         // 직접 확인 조건 「해당 없음」 체크(S15P31A303-665): backend만 CRUD, AI 계정은 없음
         expected.put("direct_check_confirmation", Map.of(
             "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));

@@ -1,5 +1,6 @@
 package com.oinkoink.domain.notice.search.presentation;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.oinkoink.domain.notice.search.application.NoticeListService;
@@ -21,7 +22,7 @@ public class NoticeListController implements NoticeListApi {
     }
 
     @Override
-    public ApiResponse<NoticePageResponse> findNotices(NoticeSearchRequest request, Long memberId) {
+    public ApiResponse<NoticePageResponse> findNotices(NoticeSearchRequest request, @Nullable Long memberId) {
         return ApiResponse.success(service.findPage(request.toServiceRequest(), memberId));
     }
 

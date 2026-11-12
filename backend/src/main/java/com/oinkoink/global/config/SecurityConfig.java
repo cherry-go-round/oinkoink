@@ -7,6 +7,7 @@ import org.springframework.boot.security.autoconfigure.actuate.web.servlet.Endpo
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -27,7 +28,7 @@ import tools.jackson.databind.ObjectMapper;
  * 전체 애플리케이션의 보안 설정(S15P31A303-166). 토큰 기반 STATELESS 인증을 적용한다.
  *
  * <p>공개 경로: 로그인·가입·토큰 재발급({@code /api/auth/**}), Swagger·API 문서, actuator. 그 밖의 {@code /api/**}는 인증 필요.
- * 공고·판정 API도 로그인이 필요하다(명세 docs/api/notice-analysis-api.md). 임시 헤더(X-User-Id)로 공개하던 판정 조회는 -355에서 지웠다.
+ * A11 공고 목록과 A14 공고 요약은 공개하고, 그 밖의 공고·판정 API는 로그인이 필요하다(-738).
  * 인증·인가 실패는 {@link RestAuthenticationEntryPoint}·{@link RestAccessDeniedHandler}가 공통 응답(-53)으로 내린다.
  */
 @Configuration(proxyBeanMethods = false)
@@ -96,6 +97,8 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(PUBLIC_PATHS).permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/notices/count").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/notices", "/api/notices/{noticeId}").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(handling -> handling
                 .authenticationEntryPoint(authenticationEntryPoint)
