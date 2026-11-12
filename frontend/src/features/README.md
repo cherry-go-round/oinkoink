@@ -16,6 +16,9 @@ features/
     └── types.ts          # 기능 타입
 ```
 
+- 서버 호출(`useQuery`·`useInfiniteQuery`·`useMutation`)은 `hooks/`의 훅에서만 한다. 화면·컴포넌트는 그 훅을 부르고, 저장·새로고침 뒤 캐시를 다시 받게 하는 `queryClient`의 `invalidateQueries`·`refetchQueries`·`resetQueries`·`removeQueries`만 직접 쓴다. 같은 데이터의 훅 여럿은 한 파일에 둘 수 있다(`home/hooks/useHomeSections.ts`). react-query 없이 API 함수를 바로 부르는 화면·컴포넌트(공고 상세·근거 시트의 파일 열기, 추가 질문 시트의 자녀·세대원 저장, 결과 확인 시트의 저장)는 아직 남아 있고, 옮길 대상이다.
+- 틀에 없는 파일: 화면을 그리지 않는 모듈(`flow.ts`·`wording.ts`·`sectionScroll.ts` 등)은 기능 폴더 맨 위에 역할 이름으로 둔다. 웹에서 다르게 동작하면 `<이름>.web.ts`를 옆에 둔다. 한 가지 일을 하는 모듈이 여럿 모이면 하위 폴더로 묶는다(`notification/push/` 푸시 수신·기기 등록, `notification/permission/` 알림 권한·동의 시트 요청). 기능 전체를 감싸는 Provider(`auth/AuthProvider.tsx`)도 맨 위에 둔다.
+
 ## 기능 폴더
 
 | 폴더                  | 맡는 것                                     |

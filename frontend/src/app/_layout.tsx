@@ -18,7 +18,7 @@ import { KAKAO_CALLBACK_PATH } from '@/features/auth/kakaoAuthorization';
 import { useNotificationOpen } from '@/features/notification/hooks/useNotificationOpen';
 import { usePushRegistration } from '@/features/notification/hooks/usePushRegistration';
 import { useReceivedNotificationCollector } from '@/features/notification/hooks/useReceivedNotifications';
-import { showNotificationsInForeground } from '@/features/notification/pushNotificationEvents';
+import { showNotificationsInForeground } from '@/features/notification/push/pushNotificationEvents';
 import { useAppStateFocus } from '@/hooks/useAppStateFocus';
 import { fontFamilies } from '@/theme/typography';
 

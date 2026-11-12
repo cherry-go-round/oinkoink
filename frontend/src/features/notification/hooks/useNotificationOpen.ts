@@ -1,8 +1,8 @@
 import { router, usePathname, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
-import { getNotificationPath } from '../notificationRoute';
-import { addNotificationOpenListener } from '../pushNotificationEvents';
+import { getNotificationPath } from '../push/notificationRoute';
+import { addNotificationOpenListener } from '../push/pushNotificationEvents';
 
 /**
  * 누른 알림의 화면을 연다. 화면을 열 수 없는 동안(준비 전·로그인 전·온보딩 중)에는 기억했다가

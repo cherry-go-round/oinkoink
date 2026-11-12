@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 
@@ -8,7 +8,8 @@ import type { StatusChangeRequest } from '@/features/application/types';
 import { homeKeys } from '@/features/home/queryKeys';
 import { scheduleKeys } from '@/features/schedule/queryKeys';
 
-import { hideStatusConfirmation, listStatusConfirmations } from '../api';
+import { hideStatusConfirmation } from '../api';
+import { useStatusConfirmations } from '../hooks/useStatusConfirmations';
 import {
   listConfirmationQuestions,
   type ConfirmationAnswer,
@@ -38,13 +39,7 @@ function toStatusChangeRequest(option: StatusConfirmationOption): StatusChangeRe
 export function StatusConfirmationPrompt() {
   const queryClient = useQueryClient();
   const [isActive, setIsActive] = useState(() => !hasAskedThisLaunch);
-  const confirmationsQuery = useQuery({
-    queryKey: statusConfirmationKeys.list(),
-    queryFn: listStatusConfirmations,
-    enabled: isActive,
-    staleTime: Infinity,
-    retry: false,
-  });
+  const confirmationsQuery = useStatusConfirmations(isActive);
   const questions = confirmationsQuery.data
     ? listConfirmationQuestions(confirmationsQuery.data.items)
     : [];

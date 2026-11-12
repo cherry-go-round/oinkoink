@@ -19,11 +19,11 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@/api/config', () => ({ isMockApi: false }));
 jest.mock('@/hooks/useRefetchOnFocus', () => ({ useRefetchOnFocus: jest.fn() }));
-jest.mock('@/features/multipleApplication/evidence', () => ({
+jest.mock('@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet', () => ({
   openApplicationDetail: jest.fn(),
   useMultipleApplicationEvidenceSheet: () => ({ sheet: null, openEvidence: jest.fn() }),
 }));
-jest.mock('@/features/multipleApplication/hooks', () => ({
+jest.mock('@/features/multipleApplication/hooks/useMultipleApplicationNotices', () => ({
   useApplicationNoticeLines: () => new Map(),
 }));
 jest.mock('@/features/notification/hooks/useNotificationConsentSheet', () => ({

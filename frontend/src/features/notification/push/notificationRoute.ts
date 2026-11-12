@@ -1,6 +1,6 @@
 // 푸시 `data`를 열 화면 주소로 바꾼다(FUT-01). 정책상 세 종류 모두 신청 기록 상세로 간다(docs/notification-policy.md).
 
-import type { PushNotificationData } from './types';
+import type { PushNotificationData } from '../types';
 
 const SUPPORTED_VERSION = 1;
 const OPENABLE_TYPES: readonly string[] = [

@@ -15,8 +15,8 @@ import { textStyles } from '@/theme/typography';
 import {
   openApplicationDetail,
   useMultipleApplicationEvidenceSheet,
-} from '@/features/multipleApplication/evidence';
-import { useApplicationNoticeLines } from '@/features/multipleApplication/hooks';
+} from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
+import { useApplicationNoticeLines } from '@/features/multipleApplication/hooks/useMultipleApplicationNotices';
 import { NotificationConsentSheet } from '@/features/notification/components/NotificationConsentSheet';
 import { useNotificationConsentSheet } from '@/features/notification/hooks/useNotificationConsentSheet';
 import { NOTIFICATION_SAVE_FAILED_MESSAGE } from '@/features/notification/labels';

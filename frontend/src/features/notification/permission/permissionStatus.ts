@@ -1,4 +1,4 @@
-import type { NotificationPermission } from './types';
+import type { NotificationPermission } from '../types';
 
 interface PermissionResponseLike {
   status: 'granted' | 'denied' | 'undetermined';

@@ -8,10 +8,10 @@ import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import {
   listApplicationMultipleApplicationNotices,
   listNoticeMultipleApplicationNotices,
-} from './api';
-import { multipleApplicationKeys } from './queryKeys';
-import type { MultipleApplicationNoticeLine } from './types';
-import { getCardLinesByApplication, listNoticeLines } from './wording';
+} from '../api';
+import { multipleApplicationKeys } from '../queryKeys';
+import type { MultipleApplicationNoticeLine } from '../types';
+import { getCardLinesByApplication, listNoticeLines } from '../wording';
 
 const EMPTY_LINES = new Map<string, MultipleApplicationNoticeLine>();
 

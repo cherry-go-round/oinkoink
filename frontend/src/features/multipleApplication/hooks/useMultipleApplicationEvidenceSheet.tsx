@@ -7,7 +7,7 @@ import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
 
-import type { MultipleApplicationNoticeLine } from './types';
+import type { MultipleApplicationNoticeLine } from '../types';
 
 /** 안내 한 줄의 근거 대상(A8 DUPLICATE_RESTRICTION, subjectId = restrictionId). */
 export function getEvidenceSubject(line: MultipleApplicationNoticeLine): EvidenceSubject {

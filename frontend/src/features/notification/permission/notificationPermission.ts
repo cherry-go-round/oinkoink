@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { Linking } from 'react-native';
 
 import { toNotificationPermission } from './permissionStatus';
-import type { NotificationPermission } from './types';
+import type { NotificationPermission } from '../types';
 
 /** 지금 기기 알림 권한. 묻지 않는다. */
 export async function getNotificationPermission(): Promise<NotificationPermission> {

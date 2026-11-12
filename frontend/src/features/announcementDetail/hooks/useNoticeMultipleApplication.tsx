@@ -1,6 +1,9 @@
 import { NoticeMultipleApplicationSection } from '@/features/multipleApplication/components/NoticeMultipleApplicationSection';
-import { getEvidenceSubject, openApplicationDetail } from '@/features/multipleApplication/evidence';
-import { useNoticeLines } from '@/features/multipleApplication/hooks';
+import {
+  getEvidenceSubject,
+  openApplicationDetail,
+} from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
+import { useNoticeLines } from '@/features/multipleApplication/hooks/useMultipleApplicationNotices';
 import type { EvidenceSubject } from '@/features/evidence/types';
 
 /**

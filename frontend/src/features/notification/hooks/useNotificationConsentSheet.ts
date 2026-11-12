@@ -4,8 +4,11 @@ import { useCallback, useState } from 'react';
 
 import { getStoredValue, setStoredValue } from '@/storage/deviceStorage';
 
-import { getIsConsentSheetPending, setIsConsentSheetPending } from '../consentSheetRequest';
-import { getNotificationPreferences } from '../preferencesApi';
+import {
+  getIsConsentSheetPending,
+  setIsConsentSheetPending,
+} from '../permission/consentSheetRequest';
+import { getNotificationPreferences } from '../api';
 import { notificationKeys } from '../queryKeys';
 import type { NotificationChoices } from '../types';
 import { useNotificationPreferencesSaver } from './useNotificationPreferences';

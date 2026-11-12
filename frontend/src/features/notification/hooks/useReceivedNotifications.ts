@@ -1,13 +1,13 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { addReceivedNotificationListener } from '../pushNotificationEvents';
+import { addReceivedNotificationListener } from '../push/pushNotificationEvents';
 import {
   addReceivedNotificationsToStore,
   deleteReceivedNotifications,
   getReceivedNotifications,
   subscribeReceivedNotifications,
-} from '../receivedNotificationStore';
-import type { ReceivedNotification } from '../receivedNotifications';
+} from '../push/receivedNotificationStore';
+import type { ReceivedNotification } from '../push/receivedNotifications';
 
 /** 이 기기에서 받은 알림 목록(최신순). 기기 저장값을 읽기 전에는 빈 목록이다. */
 export function useReceivedNotifications(): readonly ReceivedNotification[] {

@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import { createReceivedNotification, type ReceivedNotification } from './receivedNotifications';
 import { isRemotePushAvailable } from './remotePush';
-import type { PushNotificationData } from './types';
+import type { PushNotificationData } from '../types';
 
 /** 앱을 쓰는 중에 온 알림도 화면 위 배너·알림 목록에 보인다(11/11 결정). */
 export function showNotificationsInForeground(): void {

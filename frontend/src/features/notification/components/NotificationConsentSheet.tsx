@@ -9,7 +9,7 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { NOTIFICATION_TOPIC_LABELS, NOTIFICATION_TOPICS } from '../labels';
-import { requestNotificationPermission } from '../notificationPermission';
+import { requestNotificationPermission } from '../permission/notificationPermission';
 import type { NotificationChoices } from '../types';
 import { NotificationToggleRow } from './NotificationToggleRow';
 

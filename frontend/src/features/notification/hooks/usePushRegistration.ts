@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
-import { addPushTokenChangeListener } from '../pushNotificationEvents';
-import { registerPushDevice } from '../registerPushDevice';
+import { addPushTokenChangeListener } from '../push/pushNotificationEvents';
+import { registerPushDevice } from '../push/registerPushDevice';
 
 /**
  * 로그인 상태면 권한을 묻지 않고 기기 토큰을 등록한다. 이미 허용한 기기의 앱 시작·다시 로그인·재설치가 여기로 온다.

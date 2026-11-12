@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
@@ -12,7 +11,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
 import { getRequestState } from '@/api/queryState';
 import { Button } from '@/components/Button';
@@ -22,9 +20,7 @@ import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
 import { Icon } from '@/components/Icon';
 import { LinkLabel } from '@/components/LinkLabel';
-import { getHousingApplicationDetail, getNextTasks } from '@/features/application/api';
 import { useReviewSubmission } from '@/features/application/hooks/useApplicationDetail';
-import { applicationKeys } from '@/features/application/queryKeys';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
@@ -33,7 +29,6 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { formatMonthDotDayWeekday, getAsOfDate, getDayDiff, getTodayDateKey } from '@/utils/date';
 
-import { getDocumentProgress, listApplicationDocuments, saveDocumentCheck } from '../api';
 import {
   countProgress,
   DOCUMENT_STATE_LABELS,
@@ -42,16 +37,15 @@ import {
   getDocumentSubText,
   getGroupLabel,
   groupConditionalDocuments,
-  replaceTargetStates,
   splitDocumentsByDecision,
   summarizeDocument,
 } from '../checklist';
 import { DocumentPreviewSection } from '../components/DocumentPreviewSection';
 import { DocumentStateSheet } from '../components/DocumentStateSheet';
-import { documentCheckKeys } from '../queryKeys';
+import { useDocumentCheckSave } from '../hooks/useDocumentCheckSave';
+import { useDocumentChecklist } from '../hooks/useDocumentChecklist';
 import type {
   ApplicationDocument,
-  ApplicationDocumentsResponse,
   DocumentCheckState,
   DocumentStage,
   DocumentTarget,
@@ -82,7 +76,6 @@ interface DocumentChecklistScreenProps {
  */
 export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScreenProps) {
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   // 사용자가 직접 펼치거나 접은 대상 유형 묶음. 기본 펼침(isOpenByDefault)을 뒤집는다
   const [toggledConditionGroups, setToggledConditionGroups] = useState<ReadonlySet<string>>(
     new Set(),
@@ -101,80 +94,14 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
     }, []),
   );
 
-  const listKey = documentCheckKeys.list(applicationId);
-  const documentsQuery = useQuery({
-    queryKey: listKey,
-    queryFn: () => listApplicationDocuments(applicationId),
-  });
+  const { documentsQuery, nextStage, previewQuery, progressQuery, detailQuery, nextTasksQuery } =
+    useDocumentChecklist(applicationId);
   const documents = getRequestState(documentsQuery);
-  // 다음 단계 서류 미리 보기(10-3, -212). B20을 `nextStage`로 한 번 더 부른다. 실패하면 섹션만 숨긴다.
-  const nextStage =
-    documentsQuery.data?.documentInfo === 'AVAILABLE' ? documentsQuery.data.nextStage : null;
-  const previewQuery = useQuery({
-    queryKey: documentCheckKeys.preview(applicationId, nextStage ?? 'APPLY'),
-    queryFn: () => listApplicationDocuments(applicationId, nextStage ?? undefined),
-    enabled: nextStage !== null,
-  });
-  const progressQuery = useQuery({
-    queryKey: documentCheckKeys.progress(applicationId),
-    queryFn: () => getDocumentProgress(applicationId),
-  });
-  const detailQuery = useQuery({
-    queryKey: applicationKeys.detail(applicationId),
-    queryFn: () => getHousingApplicationDetail(applicationId),
-  });
-  const nextTasksQuery = useQuery({
-    queryKey: applicationKeys.nextTasks(applicationId),
-    queryFn: () => getNextTasks(applicationId),
-  });
   const submission = useReviewSubmission(applicationId);
 
-  const saveMutation = useMutation({
-    mutationFn: async ({
-      document,
-      targetKeys,
-      state,
-    }: {
-      document: ApplicationDocument;
-      targetKeys: string[];
-      state: DocumentCheckState;
-    }) => {
-      if (isMockApi && isMockSaveFailure) {
-        throw new ApiError(500, 'INTERNAL_ERROR', '개발용 저장 실패');
-      }
-      for (const targetKey of targetKeys) {
-        await saveDocumentCheck(applicationId, {
-          requirementId: document.requirementId,
-          stage: document.stage,
-          targetKey,
-          state,
-          issuedOn: null,
-        });
-      }
-    },
-    // 화면에 먼저 반영하고, 실패하면 되돌린다(Figma 「10 서류 체크 · 저장 실패」).
-    onMutate: async ({ document, targetKeys, state }) => {
-      await queryClient.cancelQueries({ queryKey: listKey });
-      const previous = queryClient.getQueryData<ApplicationDocumentsResponse>(listKey);
-      if (previous) {
-        queryClient.setQueryData(
-          listKey,
-          replaceTargetStates(previous, document.requirementId, targetKeys, state),
-        );
-      }
-      return { previous };
-    },
-    onError: (_error, _variables, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(listKey, context.previous);
-      }
-      setToastMessage('저장하지 못했어요. 체크를 되돌렸어요.');
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: documentCheckKeys.all });
-      queryClient.invalidateQueries({ queryKey: applicationKeys.nextTasks(applicationId) });
-      queryClient.invalidateQueries({ queryKey: ['application', 'list'] });
-    },
+  const saveMutation = useDocumentCheckSave(applicationId, {
+    isMockSaveFailure,
+    onSaveFailed: () => setToastMessage('저장하지 못했어요. 체크를 되돌렸어요.'),
   });
 
   const data = documents.data;

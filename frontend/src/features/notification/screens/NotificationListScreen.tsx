@@ -14,8 +14,8 @@ import {
   NOTIFICATION_LIST_EMPTY_TITLE,
   NOTIFICATION_LIST_TITLE,
 } from '../labels';
-import { getNotificationPath } from '../notificationRoute';
-import { formatReceivedTime, type ReceivedNotification } from '../receivedNotifications';
+import { getNotificationPath } from '../push/notificationRoute';
+import { formatReceivedTime, type ReceivedNotification } from '../push/receivedNotifications';
 
 // 빈 화면 종 그림 크기(Figma 02 받은 알림 없음).
 const EMPTY_IMAGE_SIZE = 64;

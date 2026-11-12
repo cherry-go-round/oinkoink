@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { getNotificationPermission } from '../notificationPermission';
+import { getNotificationPermission } from '../permission/notificationPermission';
 import type { NotificationPermission } from '../types';
 
 /**
