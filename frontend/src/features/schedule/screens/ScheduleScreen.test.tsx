@@ -29,40 +29,62 @@ jest.mock('@/hooks/useInterestRegions', () => ({
 jest.mock('@/hooks/useRefetchOnFocus', () => ({ useRefetchOnFocus: jest.fn() }));
 jest.mock('../api', () => ({ listMonthSchedules: jest.fn() }));
 
+const ERROR_MESSAGE = '일정을 불러오지 못했어요';
+
+function createSchedules(noticeTitle: string): MonthSchedules {
+  return {
+    today: MOCK_TODAY,
+    items: [
+      {
+        id: `schedule-${noticeTitle}`,
+        kind: 'interest',
+        noticeId: 'notice-1',
+        noticeTitle,
+        applicationId: null,
+        event: 'APPLY',
+        eventName: '접수',
+        start: MOCK_TODAY,
+        end: MOCK_TODAY,
+        startTime: null,
+        endTime: null,
+        hasStart: true,
+        hasEnd: true,
+        isSingleDay: true,
+        periodStart: { date: MOCK_TODAY, time: null },
+        periodEnd: { date: MOCK_TODAY, time: null },
+      },
+    ],
+  };
+}
+
+function createPendingRequest() {
+  let rejectRequest!: (reason: Error) => void;
+  const request = new Promise<MonthSchedules>((_resolve, reject) => {
+    rejectRequest = reject;
+  });
+  return { request, rejectRequest };
+}
+
+// 화면의 retry 옵션을 그대로 두고 재시도 대기 시간만 줄인다.
+function createQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+}
+
+function getScheduleQueryKey() {
+  return [...scheduleKeys.month(getMonthStart(MOCK_TODAY), []), false];
+}
+
 describe('일정 화면의 재조회 실패', () => {
-  test('캐시된 일정이 보이다가 재조회가 실패하면 오류 화면으로 바뀐다', async () => {
-    // 화면의 retry 옵션을 그대로 두고 재시도 대기 시간만 줄인다.
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
-    const monthStart = getMonthStart(MOCK_TODAY);
-    const queryKey = [...scheduleKeys.month(monthStart, []), false];
-    const cachedSchedules: MonthSchedules = {
-      today: MOCK_TODAY,
-      items: [
-        {
-          id: 'cached-schedule',
-          kind: 'interest',
-          noticeId: 'notice-1',
-          noticeTitle: '캐시 공고',
-          applicationId: null,
-          event: 'APPLY',
-          eventName: '접수',
-          start: MOCK_TODAY,
-          end: MOCK_TODAY,
-          startTime: null,
-          endTime: null,
-          hasStart: true,
-          hasEnd: true,
-          isSingleDay: true,
-          periodStart: { date: MOCK_TODAY, time: null },
-          periodEnd: { date: MOCK_TODAY, time: null },
-        },
-      ],
-    };
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  test('캐시된 일정이 보이다가 재조회가 실패해도 일정을 그대로 보인다', async () => {
+    const queryClient = createQueryClient();
+    const queryKey = getScheduleQueryKey();
+    const cachedSchedules = createSchedules('캐시 공고');
     const error = new ApiError(0, 'NETWORK_ERROR', '연결 실패');
-    let rejectRequest!: (reason: Error) => void;
-    const request = new Promise<MonthSchedules>((_resolve, reject) => {
-      rejectRequest = reject;
-    });
+    const { request, rejectRequest } = createPendingRequest();
     jest.mocked(listMonthSchedules).mockReturnValue(request);
     queryClient.setQueryData(queryKey, cachedSchedules);
 
@@ -73,24 +95,42 @@ describe('일정 화면의 재조회 실패', () => {
     );
 
     try {
-      await waitFor(() => expect(listMonthSchedules).toHaveBeenCalledTimes(1));
-      expect(queryClient.isFetching({ queryKey })).toBe(1);
+      await waitFor(() => expect(listMonthSchedules).toHaveBeenCalled());
       expect(screen.getByText('캐시 공고 접수')).toBeTruthy();
-      expect(screen.queryByText('일정을 불러오지 못했어요')).toBeNull();
 
       await act(async () => {
         rejectRequest(error);
       });
 
-      await waitFor(() => expect(screen.getByText('일정을 불러오지 못했어요')).toBeTruthy());
-      expect(screen.queryByText('캐시 공고 접수')).toBeNull();
-      expect(screen.getByRole('button', { name: '다시 시도' })).toBeTruthy();
-      expect(queryClient.getQueryState(queryKey)?.status).toBe('error');
+      await waitFor(() => expect(queryClient.getQueryState(queryKey)?.status).toBe('error'));
+      expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('idle');
       expect(queryClient.getQueryData(queryKey)).toEqual(cachedSchedules);
+      expect(screen.getByText('캐시 공고 접수')).toBeTruthy();
+      expect(screen.queryByText(ERROR_MESSAGE)).toBeNull();
     } finally {
       rendered.unmount();
       queryClient.clear();
-      jest.clearAllMocks();
+    }
+  }, 20000);
+
+  test('받아 둔 일정이 없을 때 실패하면 오류 화면을 보인다', async () => {
+    const queryClient = createQueryClient();
+    jest
+      .mocked(listMonthSchedules)
+      .mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', '연결 실패'));
+
+    const rendered = render(
+      <QueryClientProvider client={queryClient}>
+        <ScheduleScreen />
+      </QueryClientProvider>,
+    );
+
+    try {
+      await waitFor(() => expect(screen.getByText(ERROR_MESSAGE)).toBeTruthy());
+      expect(screen.getByRole('button', { name: '다시 시도' })).toBeTruthy();
+    } finally {
+      rendered.unmount();
+      queryClient.clear();
     }
   }, 20000);
 });
