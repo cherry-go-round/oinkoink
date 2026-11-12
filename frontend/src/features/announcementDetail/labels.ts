@@ -1076,6 +1076,24 @@ function parseNoticeFileName(fileName: string): ParsedNoticeFileName {
   };
 }
 
+/**
+ * 화면에 쓸 파일 형식 이름. 예: 'PDF', 'HWPX'.
+ * 서버 형식이 `OTHER`면 코드 대신 파일명 확장자를 쓰고('위치도.jpg' → 'JPG'), 확장자도 없으면 null.
+ */
+function getNoticeFileFormatName(file: NoticeFile): string | null {
+  if (file.format !== 'OTHER') {
+    return file.format;
+  }
+  const extension = /\.([A-Za-z0-9]{1,5})$/.exec(file.fileName.trim())?.[1];
+  return extension ? extension.toUpperCase() : null;
+}
+
+/** 형식 이름과 열기 방식 문구를 잇는다. 예: 'PDF · 내려받기'. 형식 이름이 없으면 열기 방식 문구만 */
+function getNoticeFileFormatDescription(file: NoticeFile, actionText: string): string {
+  const formatName = getNoticeFileFormatName(file);
+  return formatName ? `${formatName} · ${actionText}` : actionText;
+}
+
 /** 열기 방식 문구. 예: '현재 버전 · 2026.10.02', '내려받기', '기관 사이트에서 열기' */
 function getNoticeFileActionText(file: NoticeFile, noticeDate: DateKey | null): string {
   switch (file.openAction) {
@@ -1127,7 +1145,7 @@ export function getNoticeFileSections(
     return {
       file,
       title: `${number}. ${name}`,
-      description: `${file.format} · ${getNoticeFileActionText(file, noticeDate)}`,
+      description: getNoticeFileFormatDescription(file, getNoticeFileActionText(file, noticeDate)),
       isRequired: parsed.isRequired,
     };
   });
@@ -1141,7 +1159,7 @@ function getDocumentRowCopy(
 ): NoticeFileRowCopy {
   const kindName = NOTICE_FILE_KIND_NAMES[file.kind];
   const actionText = getNoticeFileActionText(file, noticeDate);
-  const formatDescription = `${file.format} · ${actionText}`;
+  const formatDescription = getNoticeFileFormatDescription(file, actionText);
   const parsedName = parseNoticeFileName(file.fileName).name;
   const copy = { file, isRequired: false };
 
@@ -1159,7 +1177,9 @@ function getDocumentRowCopy(
   const hasDistinctFormats =
     new Set(sameKindFiles.map((item) => item.format)).size === sameKindFiles.length;
   if (hasDistinctFormats) {
-    return { ...copy, title: `${kindName} ${file.format}`, description: actionText };
+    const formatName = getNoticeFileFormatName(file);
+    const title = formatName ? `${kindName} ${formatName}` : kindName;
+    return { ...copy, title, description: actionText };
   }
   return parsedName
     ? { ...copy, title: parsedName, description: `${kindName} · ${formatDescription}` }
