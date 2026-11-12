@@ -18,6 +18,7 @@ export const fineSpacing = {
   6: 6,
   9: 9, // 홈 공고 일정 줄 위아래(Figma `1987:1943`)
   10: 10,
+  11: 11, // 내 정보 메뉴·알림 설정 줄 위아래(Figma 09 확정 `2149:372`)
   14: 14,
 } as const;
 
@@ -46,6 +47,7 @@ export const sizes = {
   tabIcon: 22, // 하단 탭 아이콘(Figma `1659:623`)
   iconMedium: 16,
   iconSmall: 14,
+  menuRowIcon: 20, // 내 정보 메뉴 줄 오른쪽 화살표(Figma 09 확정 `2149:372`)
   // 하단 탭바(Figma `1659:623`): 위 10 + 칸(아이콘 22 + 4 + 글자 줄 16) + 아래 24(안전 영역이 더 크면 그만큼)
   bottomNavigationTopPadding: 10,
   bottomNavigationBottomPadding: 24,
