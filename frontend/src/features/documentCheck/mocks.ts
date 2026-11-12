@@ -7,7 +7,7 @@
 // 다른 단계 서류는 `otherStages`에 두고, `stage` 쿼리로 부르면 미리 보기(`preview: true`)로 내린다.
 // B16으로 저장한 상태는 앱이 켜져 있는 동안 메모리에 남아 진행률이 바뀐다.
 
-import { ApiError } from '@/api/client';
+import { ApiError } from '@/api/apiError';
 
 import { countProgress, OTHER_CONDITION_GROUP } from './checklist';
 import type { HousingApplicationStatus, StatusFlow } from '@/utils/statusFlow';
