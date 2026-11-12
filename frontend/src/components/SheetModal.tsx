@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardAvoidingView, useKeyboardController } from 'react-native-keyboard-controller';
 
 import { colors } from '@/theme/colors';
 import { radius, sizes } from '@/theme/spacing';
@@ -33,6 +34,11 @@ interface SheetModalProps {
    * 끈 시트는 지금처럼 핸들을 시트가 직접 그리고 뒤 막은 검정 32%다.
    */
   isDraggable?: boolean;
+  /**
+   * 켜면 키보드가 뜰 때 시트를 키보드 위로 올리고, 시트 최대 높이를 키보드 위 공간 안으로 줄인다(-735).
+   * 입력칸이 있는 시트만 켠다. 키보드 처리(react-native-keyboard-controller)는 이 시트가 열려 있는 동안만 켠다.
+   */
+  avoidsKeyboard?: boolean;
   /** 시트 안 닫기 버튼은 넘겨받은 close를 불러야 닫힘 애니메이션이 보인다. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
@@ -47,6 +53,7 @@ export function SheetModal({
   backdropLabel,
   sheetStyle,
   isDraggable = false,
+  avoidsKeyboard = false,
   children,
 }: SheetModalProps) {
   const { height: windowHeight } = useWindowDimensions();
@@ -58,14 +65,31 @@ export function SheetModal({
   const [sheetHeight, setSheetHeight] = useState(0);
   // 닫히는 중에 또 누르면 한 번만 닫는다.
   const [isClosing, setIsClosing] = useState(false);
+  // 키보드 처리는 앱 전체에서 꺼 두고(_layout의 KeyboardProvider), 키보드를 피하는 시트가 열려 있는 동안만 켠다.
+  // 켜 두면 Android 전체 화면이 키보드에 맞춰 줄어들지 않기 때문이다.
+  // Modal은 켜진 뒤에 띄운다. 라이브러리가 Modal이 뜨는 순간을 보고 Modal 창의 키보드를 따라가기 때문이다.
+  const { enabled: isKeyboardControllerEnabled, setEnabled: setKeyboardControllerEnabled } =
+    useKeyboardController();
+  const isVisible = !avoidsKeyboard || isKeyboardControllerEnabled;
 
   useEffect(() => {
+    if (!avoidsKeyboard) {
+      return;
+    }
+    setKeyboardControllerEnabled(true);
+    return () => setKeyboardControllerEnabled(false);
+  }, [avoidsKeyboard, setKeyboardControllerEnabled]);
+
+  useEffect(() => {
+    if (!isVisible) {
+      return;
+    }
     Animated.timing(progress, {
       toValue: 1,
       duration: OPEN_DURATION,
       useNativeDriver: true,
     }).start();
-  }, [progress]);
+  }, [isVisible, progress]);
 
   function close() {
     if (isClosing) {
@@ -110,6 +134,7 @@ export function SheetModal({
 
   return (
     <Modal
+      visible={isVisible}
       transparent
       animationType="none"
       statusBarTranslucent
@@ -127,21 +152,29 @@ export function SheetModal({
         >
           <Pressable accessibilityLabel={backdropLabel} style={styles.fill} onPress={close} />
         </Animated.View>
-        <Animated.View
-          onLayout={(event) => {
-            setSheetHeight(event.nativeEvent.layout.height);
-          }}
-          style={[sheetStyle, { transform: [{ translateY }] }]}
+        {/* 시트가 붙는 영역. 키보드가 뜨면 높이가 키보드 위까지로 줄어서 시트의 bottom·maxHeight(%)가 키보드 위 공간을 기준으로 잡힌다. */}
+        <KeyboardAvoidingView
+          behavior="height"
+          enabled={avoidsKeyboard}
+          pointerEvents="box-none"
+          style={styles.keyboardArea}
         >
-          {isDraggable ? (
-            <GestureDetector gesture={dragGesture}>
-              <View accessibilityLabel="끌어 내려 닫기" style={styles.dragZone}>
-                <View style={styles.dragHandle} />
-              </View>
-            </GestureDetector>
-          ) : null}
-          {typeof children === 'function' ? children(close) : children}
-        </Animated.View>
+          <Animated.View
+            onLayout={(event) => {
+              setSheetHeight(event.nativeEvent.layout.height);
+            }}
+            style={[sheetStyle, { transform: [{ translateY }] }]}
+          >
+            {isDraggable ? (
+              <GestureDetector gesture={dragGesture}>
+                <View accessibilityLabel="끌어 내려 닫기" style={styles.dragZone}>
+                  <View style={styles.dragHandle} />
+                </View>
+              </GestureDetector>
+            ) : null}
+            {typeof children === 'function' ? children(close) : children}
+          </Animated.View>
+        </KeyboardAvoidingView>
       </GestureHandlerRootView>
     </Modal>
   );
@@ -151,6 +184,9 @@ const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.overlay,
+  },
+  keyboardArea: {
+    ...StyleSheet.absoluteFill,
   },
   dragBackdrop: {
     backgroundColor: colors.sheetDim,

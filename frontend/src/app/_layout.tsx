@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { queryClient } from '@/api/queryClient';
 import { LaunchSplash } from '@/components/LaunchSplash';
@@ -33,12 +34,16 @@ export default function RootLayout() {
   useAppStateFocus();
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <RootNavigator />
-        <StatusBar style="auto" />
-      </AuthProvider>
-    </QueryClientProvider>
+    // 키보드 처리(-735)는 꺼 둔 채 시작하고, 입력칸이 있는 시트(SheetModal avoidsKeyboard)가 열려 있을 때만 켠다.
+    // 앱은 상태바·내비게이션 바 아래까지 그리므로(edge-to-edge) 두 바를 translucent로 맞춘다.
+    <KeyboardProvider enabled={false} statusBarTranslucent navigationBarTranslucent>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RootNavigator />
+          <StatusBar style="auto" />
+        </AuthProvider>
+      </QueryClientProvider>
+    </KeyboardProvider>
   );
 }
 

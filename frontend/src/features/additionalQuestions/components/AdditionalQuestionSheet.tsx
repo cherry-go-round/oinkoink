@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { SheetModal } from '@/components/SheetModal';
 import type { ChildEntry } from '@/features/onboarding/types';
@@ -45,20 +45,20 @@ export function AdditionalQuestionSheet({ sheet }: AdditionalQuestionSheetProps)
   const eyebrow = getSheetEyebrow(question, queue.position, queue.questions.length);
 
   return (
-    <SheetModal onClose={closeSheet} backdropLabel="추가 질문 닫기" sheetStyle={styles.sheet}>
+    <SheetModal
+      onClose={closeSheet}
+      backdropLabel="추가 질문 닫기"
+      sheetStyle={styles.sheet}
+      avoidsKeyboard
+    >
       {(close) => (
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardArea}
-        >
-          <QuestionContent
-            key={question.questionId}
-            question={question}
-            eyebrow={eyebrow}
-            sheet={sheet}
-            onClose={close}
-          />
-        </KeyboardAvoidingView>
+        <QuestionContent
+          key={question.questionId}
+          question={question}
+          eyebrow={eyebrow}
+          sheet={sheet}
+          onClose={close}
+        />
       )}
     </SheetModal>
   );
@@ -153,9 +153,6 @@ function FieldsQuestion({ question, eyebrow, sheet, onClose }: QuestionContentPr
 }
 
 const styles = StyleSheet.create({
-  keyboardArea: {
-    flexShrink: 1,
-  },
   sheet: {
     position: 'absolute',
     left: 0,
