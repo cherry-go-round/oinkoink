@@ -385,7 +385,7 @@ export function getComplexMapHtml(
     name.textContent = c.name;
     var marker = document.createElement('div');
     marker.className = 'complex-marker';
-    marker.innerHTML = '<svg viewBox="0 0 36 46"><path d="${PIN_PATH}"/></svg>';
+    marker.innerHTML = '<svg class="complex-shape" viewBox="0 0 36 46"><path d="${PIN_PATH}"/></svg>';
     var house = icon('HOME', '${colors.textInverse}');
     house.setAttribute('class', 'complex-house');
     marker.appendChild(house);
@@ -486,10 +486,11 @@ const MAP_HEAD = `<meta charset="utf-8">
     font-weight: 700; white-space: nowrap; box-shadow: 0 2px 6px rgba(25, 36, 77, 0.12); }
   .complex-marker { position: relative; width: 36px; height: 46px;
     filter: drop-shadow(0 2px 2px rgba(25, 36, 77, 0.2)); }
-  .complex-marker > svg { display: block; width: 36px; height: 46px; fill: ${colors.textAccent}; }
+  /* 물방울에만 건다(.complex-marker > svg로 쓰면 집 아이콘까지 36×46·남색 채움이 된다) */
+  .complex-shape { display: block; width: 36px; height: 46px; fill: ${colors.textAccent}; }
   .complex-house { position: absolute; left: 9px; top: 8.5px; width: 18px; height: 18px; }
   /* 고르지 않은 단지는 옅은 핀 */
-  .complex-pin.dim .complex-marker > svg { fill: ${colors.borderChoice}; }
+  .complex-pin.dim .complex-shape { fill: ${colors.borderChoice}; }
   .complex-pin.dim .complex-name { color: ${colors.textSecondary}; }
   /* 주변 시설: 종류 색 원 26 + 흰 아이콘 15, 외곽선 없음. 새로 그릴 때 작게 → 제 크기(0.15초), 지울 때 0.1초 (⑤) */
   .place-dot { position: relative; display: flex; width: 26px; height: 26px; border-radius: 50%;

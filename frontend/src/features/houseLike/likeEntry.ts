@@ -60,16 +60,16 @@ export function findHouseLike(
 
 export interface HouseTypeOption {
   houseType: string;
-  /** 「26A · 전용 26㎡」 */
-  title: string;
   /** 「보증금 3,120만 원 · 월 12만 원」. 금액 값이 없으면 null */
   rentText: string | null;
+  /** 그 주택형 임대조건 행이 모두 내게 해당 없음(`FALSE`)이면 false — 시트에서 흐리게 두고 누르지 않는다 */
+  isAvailable: boolean;
 }
 
 /**
  * 하트를 누른 단지의 주택형 목록. 주택형은 A15 `houseTypes`(찜 F2가 받는 배정 주택형) 순서 그대로다(-560).
- * 면적·금액은 A17에서 그 주택형 행, 없으면 주택형 없는 행(공고·모집단위 공통)으로 보인다.
- * 내게 해당하지 않는 행(`FALSE`)은 빼고, 맞는 행이 없으면 비운다.
+ * 금액은 A17에서 그 주택형 행, 없으면 주택형 없는 행(공고·모집단위 공통)으로 보인다. 이름은 주택형만 쓴다
+ * (「26A」가 곧 전용 26㎡라 면적을 붙이지 않는다, -751). 내게 해당하지 않는 행(`FALSE`)은 빼고, 맞는 행이 없으면 비운다.
  */
 export function listHouseTypeOptions(
   houseTypes: readonly string[],
@@ -77,17 +77,15 @@ export function listHouseTypeOptions(
 ): HouseTypeOption[] {
   const appliedRows = rows.filter((row) => row.condition?.appliesToMe !== 'FALSE');
   return houseTypes.map((houseType) => {
+    const allTypeRows = rows.filter((row) => row.houseType === houseType);
     const typeRows = appliedRows.filter((row) => row.houseType === houseType);
     const sourceRows =
       typeRows.length > 0 ? typeRows : appliedRows.filter((row) => row.houseType === null);
-    const area = sourceRows.find((row) => row.exclusiveAreaM2 !== null);
     const priced = sourceRows.find((row) => row.valueStatus === 'PRESENT' && row.deposit !== null);
     return {
       houseType,
-      title: area?.exclusiveAreaM2
-        ? `${houseType} · 전용 ${Math.round(area.exclusiveAreaM2 * 100) / 100}㎡`
-        : houseType,
       rentText: priced ? getRentText(priced.deposit, priced.monthlyRent) : null,
+      isAvailable: allTypeRows.length === 0 || typeRows.length > 0,
     };
   });
 }
@@ -98,4 +96,15 @@ function getRentText(deposit: number | null, monthlyRent: number | null): string
     monthlyRent !== null ? `월 ${formatWon(monthlyRent)}` : null,
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** 시트에서 「완료」를 눌렀을 때 바꿀 주택형(-751). 처음 찜과 시트 안 임시 찜을 비교한다. */
+export function listLikeChanges(
+  likedHouseTypes: readonly string[],
+  draftHouseTypes: readonly string[],
+): { added: string[]; removed: string[] } {
+  return {
+    added: draftHouseTypes.filter((houseType) => !likedHouseTypes.includes(houseType)),
+    removed: likedHouseTypes.filter((houseType) => !draftHouseTypes.includes(houseType)),
+  };
 }

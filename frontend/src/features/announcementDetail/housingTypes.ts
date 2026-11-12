@@ -63,6 +63,28 @@ export function listHouseTypeGroups(
     });
 }
 
+/**
+ * 탭에 맞는 찜 주택형(-751). 찜(F2)은 A15 `houseTypes` 문자열로 하므로, 탭 키와 묶음 키가 같은 A15 주택형을 고른다
+ * (「16A(대학생,청년)」 탭 ↔ 「16A」). 주택형 없는 탭(공통 등)은 탭이 하나이고 A15 주택형도 하나일 때만 그것으로 본다.
+ * 정확히 하나와 맞을 때만 돌려주고, 못 찾거나 여럿이 맞으면 null — 주택 상세는 그 탭에서 하트를 숨긴다
+ * (잘못된 주택형을 찜하지 않게. 서버에 주택형 공통 키가 없어 문자열로 맞춘다).
+ */
+export function findLikeHouseType(
+  groupKey: string,
+  unitHouseTypes: readonly string[],
+  groupCount: number,
+): string | null {
+  const matched = unitHouseTypes.filter(
+    (houseType) => getHouseTypeGroupKey(houseType) === groupKey,
+  );
+  if (matched.length > 0) {
+    return matched.length === 1 ? matched[0] : null;
+  }
+  return groupKey.startsWith('title:') && groupCount === 1 && unitHouseTypes.length === 1
+    ? unitHouseTypes[0]
+    : null;
+}
+
 /** 탭의 보증금 전환(A18). 전환 계산은 같은 이름의 첫 행으로 불렀으므로 행 이름으로 찾는다 */
 export function findGroupConversion(
   group: HouseTypeGroup,

@@ -10,6 +10,8 @@ import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
 import { HouseLikeButton } from '@/features/houseLike/components/HouseLikeButton';
+import { useHouseLikes } from '@/features/houseLike/hooks/useHouseLikes';
+import { findHouseLike } from '@/features/houseLike/likeEntry';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -26,7 +28,12 @@ import { useFloorPlans } from '../hooks/useFloorPlans';
 import { useHousingUnit } from '../hooks/useHousingUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
 import { sortFloorPlansByRows } from '../floorPlans';
-import { findGroupConversion, listGroupFloorPlans, listHouseTypeGroups } from '../housingTypes';
+import {
+  findGroupConversion,
+  findLikeHouseType,
+  listGroupFloorPlans,
+  listHouseTypeGroups,
+} from '../housingTypes';
 import { listUnitPlansWithComplex } from '../photoSlides';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
 import type { HousingUnitDetail, RentConditionRow } from '../types';
@@ -119,6 +126,28 @@ export function HousingDetailScreen({
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
   const selectedGroup =
     houseTypeGroups.find((group) => group.key === selectedGroupKey) ?? houseTypeGroups[0] ?? null;
+  // 찜한 주택형 탭 옆 작은 하트(-751). 탭마다 찜할 A15 주택형을 정확히 하나로 맞추고, 못 맞추면 작은 하트만 뺀다.
+  const { data: likesData } = useHouseLikes(noticeId, trackId);
+  const likeHouseTypes = useMemo(
+    () =>
+      new Map(
+        houseTypeGroups.map((group) => [
+          group.key,
+          findLikeHouseType(group.key, unitHouseTypes ?? [], houseTypeGroups.length),
+        ]),
+      ),
+    [houseTypeGroups, unitHouseTypes],
+  );
+  const houseTypeTabs = houseTypeGroups.map(({ key, label }) => {
+    const likeHouseType = likeHouseTypes.get(key) ?? null;
+    return {
+      key,
+      label,
+      isLiked:
+        likeHouseType !== null &&
+        findHouseLike(likesData?.likes ?? [], recruitUnitId, likeHouseType) !== undefined,
+    };
+  });
   // 주택형을 바꾸면 금액 상자·평면도를 새로 나타나게 한다.
   const [groupOpacity] = useState(() => new Animated.Value(1));
   // 근거 시트로 보는 임대조건. RN Modal은 다음 화면 위에 남으므로 원문 뷰어로 가기 전에 숨기고, 돌아오면 다시 보인다.
@@ -205,7 +234,7 @@ export function HousingDetailScreen({
         {selectedGroup ? (
           <>
             <HouseTypeTabs
-              tabs={houseTypeGroups.map(({ key, label }) => ({ key, label }))}
+              tabs={houseTypeTabs}
               selectedKey={selectedGroup.key}
               onSelect={handleGroupSelect}
             />
@@ -260,7 +289,7 @@ export function HousingDetailScreen({
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <TopBar title="주택 상세" variant="page" onBackPress={handleBackPress}>
-        {/* 찜 하트(-593). 주택 탭 카드와 같은 규칙이고, 단지 이름을 받은 뒤에 보인다. */}
+        {/* 찜 하트(-593·-751). 단지 단위이고, 누르면 주택형 찜 시트(「완료」 때 저장)다. 주택 탭 카드와 같은 규칙. */}
         {unitName ? (
           <HouseLikeButton
             noticeId={noticeId}

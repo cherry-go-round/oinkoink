@@ -339,8 +339,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing[8],
   },
+  // 고르는 시트 제목은 Title/18(확정 메모 「바텀시트 제목」)
   title: {
-    ...textStyles.title22Bold,
+    ...textStyles.title18Bold,
     flex: 1,
     color: colors.textPrimary,
   },

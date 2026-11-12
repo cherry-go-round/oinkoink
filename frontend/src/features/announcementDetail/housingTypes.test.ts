@@ -1,4 +1,9 @@
-import { findGroupConversion, listGroupFloorPlans, listHouseTypeGroups } from './housingTypes';
+import {
+  findGroupConversion,
+  findLikeHouseType,
+  listGroupFloorPlans,
+  listHouseTypeGroups,
+} from './housingTypes';
 import type {
   DepositConversionOption,
   FloorPlanItem,
@@ -117,5 +122,22 @@ describe('listGroupFloorPlans', () => {
     expect(listGroupFloorPlans(noMatch, plans).map((item) => item.fileId)).toEqual(['all']);
     const [common] = listHouseTypeGroups([row('b', { houseType: null, attachKind: 'NOTICE' })]);
     expect(listGroupFloorPlans(common, plans).map((item) => item.fileId)).toEqual(['all']);
+  });
+});
+
+describe('findLikeHouseType', () => {
+  it('탭 키와 묶음 키가 같은 A15 주택형을 고른다', () => {
+    expect(findLikeHouseType('16A', ['16A', '26A-1 (주거약자)'], 2)).toBe('16A');
+    expect(findLikeHouseType('36B/36C', ['36A', '36B/36C'], 2)).toBe('36B/36C');
+  });
+
+  it('여럿이 맞으면 첫 번째를 고르지 않고 null', () => {
+    expect(findLikeHouseType('16A', ['16A', '16A형'], 2)).toBeNull();
+  });
+
+  it('못 찾으면 null, 주택형 없는 탭은 탭·주택형이 하나씩일 때만 그것', () => {
+    expect(findLikeHouseType('29', ['29S'], 1)).toBeNull();
+    expect(findLikeHouseType('title:공통', ['59A'], 1)).toBe('59A');
+    expect(findLikeHouseType('title:공통', ['59A', '74B'], 1)).toBeNull();
   });
 });
