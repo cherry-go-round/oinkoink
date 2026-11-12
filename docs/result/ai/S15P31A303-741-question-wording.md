@@ -55,7 +55,7 @@
 | `git diff` 검토 | 다섯 파일 모두 질문 제목·`separate_title`·`aliases` 문자열만 바뀌었고 줄 끝(CRLF/LF)은 그대로다 |
 
 - 생략·실행 불가 항목과 이유: 백엔드 전체 `./gradlew build`는 Docker가 꺼져 있어 돌리지 않았다. 카탈로그를 읽는 단위 테스트는 위에서 통과했다.
-- 최신 기준 브랜치 반영 여부: `origin/develop`(`8da29185`) 위에서 브랜치를 땄고, 그 위에서 위 검사를 실행했다.
+- 최신 기준 브랜치 반영 여부: `origin/develop`(`8da29185`) 위에서 브랜치를 따 위 검사를 실행했다. MR 직전 `git rebase --autostash origin/develop`으로 `9cafc22d` 위에 다시 올렸다(충돌 없음, 그 사이 develop 변경에 이번 파일 없음). rebase 뒤 `cd frontend`, `npx jest src/features/additionalQuestions src/features/profile`(255개 통과)·`npm run typecheck`(통과), `cd ai`, `uv run pytest -q`(2498개 통과·57개 건너뜀)를 다시 실행했다.
 
 ## 5. 남은 것·위험
 
@@ -63,4 +63,4 @@
 - 남은 작업·위험:
   - 비주택 거주·주거취약 거처 거주 두 질문이 같은 문구가 됐다. 한 공고에서 두 질문이 함께 나오면 같은 질문을 두 번 묻는 것처럼 보일 수 있다.
   - 시연 문서(`docs/demo/scenario-1118.md`, `docs/demo/rehearsal-1111.md`)에는 옛 질문 문구가 남아 있다. 시연 대사를 맞출지는 따로 정한다.
-- 전달 상태: 미커밋·미push·MR 없음
+- 전달 상태: 커밋·push 완료, MR [!537](https://lab.ssafy.com/s15-final/S15P31A303/-/merge_requests/537) 생성. 리뷰어 지정·머지 전. BE·AI 공용 카탈로그를 바꿔 담당자 승인 여부 확인 필요
