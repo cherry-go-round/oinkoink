@@ -1,15 +1,26 @@
 import { router, useNavigation, useScrollToTop } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { FadeInView } from '@/components/FadeInView';
 import { Icon } from '@/components/Icon';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
 import { toFilterContextParams } from '@/features/announcementDetail/filterContext';
 import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
+import { useCrossfadeText } from '@/hooks/useCrossfadeText';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -20,13 +31,18 @@ import { AnnouncementCard } from '../components/AnnouncementCard';
 import { FilterChips, type FilterChipKind } from '../components/FilterChips';
 import { FilterGroupSheet } from '../components/FilterGroupSheet';
 import { FilterSheet } from '../components/FilterSheet';
+import { NoticeCardSkeletons } from '../components/NoticeCardSkeleton';
 import { StatusTabs } from '../components/StatusTabs';
 import { hasDetailFilters, type FilterGroupKey } from '../filters';
 import { useNoticeList } from '../hooks/useNoticeList';
 import { NOTICE_EMPTY_MESSAGES, SORT_LABELS, STATUS_TAB_LABELS } from '../labels';
 import { initialFilters } from '../mocks';
+import { getCardEntrance } from '../motion';
 import { getAsOfDate } from '../receipt';
 import type { AnnouncementFilters, AnnouncementStatusTab, NoticeListItem } from '../types';
+
+/** 탭·필터가 바뀔 때 목록 크로스페이드. Figma 주석 ① `2047:511` */
+const LIST_CROSSFADE_DURATION = 150;
 
 interface AnnouncementListScreenProps {
   /** 지금 탭. 라우트 파라미터가 원본이라 홈에서 다른 칸을 눌러 들어와도 그 탭이 된다. */
@@ -37,6 +53,8 @@ interface AnnouncementListScreenProps {
 /**
  * 공고 목록(01). Figma '06 최종 Wireframes' 공고 목록 모음(`349:109`).
  * A11로 20건씩 불러오고, 목록 끝에 닿으면 다음 쪽을 붙인다.
+ * 모션(-710, Figma 주석 ⓪~⑦): 처음 불러오는 동안 카드 모양 자리 3장, 카드는 위부터 차례로 떠오르고,
+ * 탭·필터가 바뀌면 목록이 크로스페이드되며 맨 위로 간다. 건수 숫자는 크로스페이드, 빈 화면 문구는 페이드인.
  */
 export function AnnouncementListScreen({
   statusTab,
@@ -57,6 +75,11 @@ export function AnnouncementListScreen({
   // 저장된 관심 지역을 읽기 전·읽지 못했을 때는 부르지 않는다.
   const noticeList = useNoticeList(statusTab, interestRegions.regions === null ? null : filters);
   const { response, refresh } = noticeList;
+  const isReduceMotion = useReduceMotion();
+  const countText = useCrossfadeText(
+    response ? response.totalCount.toLocaleString() : '',
+    isReduceMotion,
+  );
 
   // 공고 탭에서 하단 「공고」를 다시 누르면 맨 위로 올리고(useScrollToTop) 첫 쪽부터 새로 받는다.
   // 다른 탭에서 돌아올 때는 보던 목록을 그대로 둔다.
@@ -73,6 +96,26 @@ export function AnnouncementListScreen({
       }),
     [navigation, refresh],
   );
+
+  // 탭·필터가 바뀌면 목록을 맨 위로 올리고 크로스페이드한다. 그리기 전에 투명하게 해서 깜빡이지 않게 한다.
+  const listKey = `${statusTab}|${JSON.stringify(filters)}`;
+  const [listOpacity] = useState(() => new Animated.Value(1));
+  const lastListKeyRef = useRef(listKey);
+  useLayoutEffect(() => {
+    if (lastListKeyRef.current === listKey) {
+      return;
+    }
+    lastListKeyRef.current = listKey;
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    listOpacity.setValue(0);
+    const animation = Animated.timing(listOpacity, {
+      toValue: 1,
+      duration: LIST_CROSSFADE_DURATION,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [listKey, listOpacity]);
 
   function handleFilterApply(nextFilters: AnnouncementFilters) {
     setDetailFilters(nextFilters);
@@ -155,9 +198,9 @@ export function AnnouncementListScreen({
         <FilterChips filters={filters} onChipPress={handleFilterChipPress} />
       </View>
 
-      <FlatList
+      <Animated.FlatList
         ref={listRef}
-        style={styles.scroll}
+        style={[styles.scroll, { opacity: listOpacity }]}
         // 탭바가 목록 위에 겹쳐 있어 그만큼 아래를 띄운다(-704).
         contentContainerStyle={[
           styles.listBody,
@@ -165,21 +208,33 @@ export function AnnouncementListScreen({
         ]}
         data={noticeList.items}
         keyExtractor={(notice) => notice.noticeId}
-        renderItem={({ item }) => (
-          <AnnouncementCard
-            notice={item}
-            today={getAsOfDate(response?.asOf ?? '')}
-            onPress={handleAnnouncementPress}
-          />
+        renderItem={({ item, index }) => (
+          // 첫 화면 6장은 위부터 40ms 간격으로 떠오르고, 그 뒤는 페이드만(Figma 주석 ④).
+          <FadeInView {...getCardEntrance(index)}>
+            <AnnouncementCard
+              notice={item}
+              today={getAsOfDate(response?.asOf ?? '')}
+              onPress={handleAnnouncementPress}
+            />
+          </FadeInView>
         )}
         onEndReached={noticeList.loadMore}
         onEndReachedThreshold={0.5}
         ListHeaderComponent={
           response && (
             <View style={styles.countRow}>
-              <Text style={styles.count}>
-                {`${STATUS_TAB_LABELS[statusTab]} 공고 ${response.totalCount}건`}
-              </Text>
+              {/* 숫자만 크로스페이드(Figma 주석 ③). 낭독은 한 줄로 읽는다 */}
+              <View
+                accessible
+                accessibilityLabel={`${STATUS_TAB_LABELS[statusTab]} 공고 ${response.totalCount}건`}
+                style={styles.countTitle}
+              >
+                <Text style={styles.count}>{`${STATUS_TAB_LABELS[statusTab]} 공고 `}</Text>
+                <Animated.Text style={[styles.count, { opacity: countText.opacity }]}>
+                  {countText.text}
+                </Animated.Text>
+                <Text style={styles.count}>건</Text>
+              </View>
               {response.totalCount > 0 && (
                 <Text style={styles.sortLabel}>{SORT_LABELS[statusTab]}</Text>
               )}
@@ -188,16 +243,23 @@ export function AnnouncementListScreen({
         }
         ListEmptyComponent={
           interestRegions.loadError ? (
-            <EmptyState
-              message={interestRegions.loadError}
-              actions={[{ label: '지역 선택', onPress: handleRegionSheetOpen }]}
-            />
+            <FadeInView>
+              <EmptyState
+                message={interestRegions.loadError}
+                actions={[{ label: '지역 선택', onPress: handleRegionSheetOpen }]}
+              />
+            </FadeInView>
           ) : noticeList.isLoading ? (
-            <ActivityIndicator color={colors.textAccent} style={styles.loading} />
+            <NoticeCardSkeletons />
           ) : noticeList.error ? (
-            <ErrorState error={noticeList.error} onRetryPress={noticeList.reload} />
+            <FadeInView>
+              <ErrorState error={noticeList.error} onRetryPress={noticeList.reload} />
+            </FadeInView>
           ) : (
-            <EmptyState message={emptyMessage} size="center" />
+            // 문구가 바뀌면(탭·필터) 다시 페이드인한다.
+            <FadeInView key={emptyMessage} style={styles.emptyFill}>
+              <EmptyState message={emptyMessage} size="center" />
+            </FadeInView>
           )
         }
         ListFooterComponent={
@@ -281,6 +343,12 @@ const styles = StyleSheet.create({
     gap: spacing[12],
     paddingBottom: spacing[24],
     paddingHorizontal: spacing[20],
+  },
+  countTitle: {
+    flexDirection: 'row',
+  },
+  emptyFill: {
+    flex: 1,
   },
   countRow: {
     flexDirection: 'row',
