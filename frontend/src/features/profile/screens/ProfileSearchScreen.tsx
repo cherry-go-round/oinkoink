@@ -15,10 +15,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge } from '@/components/Badge';
 import { ErrorState } from '@/components/ErrorState';
 import { LinkLabel } from '@/components/LinkLabel';
-import { getTodayDateKey } from '@/features/onboarding/dates';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { getTodayDateKey } from '@/utils/dateInput';
 
 import { useMyProfile } from '../hooks/useMyProfile';
 import { filterSearchEntries, listSearchEntries, type ProfileSearchEntry } from '../profileSearch';

@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
+import { Checkbox } from '@/components/form/Checkbox';
 import type { EvidenceTarget } from '@/features/evidence/types';
-import { Checkbox } from '@/features/onboarding/components/Checkbox';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';

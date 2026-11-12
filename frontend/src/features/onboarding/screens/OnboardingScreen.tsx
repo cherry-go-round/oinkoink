@@ -17,13 +17,13 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { getTodayDateKey } from '@/utils/dateInput';
 
 import { HouseholdScopeGuide } from '../components/HouseholdScopeGuide';
 import { InfoCard } from '../components/InfoCard';
 import { OnboardingProgress } from '../components/OnboardingProgress';
 import { getInitialValue, QuestionInput, type ValidValue } from '../components/QuestionInput';
 import { ReviewSummary } from '../components/ReviewSummary';
-import { getTodayDateKey } from '../dates';
 import { useOnboardingAnswers } from '../hooks/useOnboardingAnswers';
 import { getQuestion, type Question, STEP_COUNT, STEP_LABELS } from '../questions';
 import { listSummarySections } from '../summary';

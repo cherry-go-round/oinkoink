@@ -1,8 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
+import { OptionRow } from '@/components/form/OptionRow';
 import { fineSpacing } from '@/theme/spacing';
-
-import { OptionRow } from './OptionRow';
 
 interface ExclusiveChoiceListProps<T extends string> {
   options: { value: T; label: string }[];

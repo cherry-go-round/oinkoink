@@ -12,9 +12,9 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/ErrorState';
-import { getTodayDateKey } from '@/features/onboarding/dates';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
+import { getTodayDateKey } from '@/utils/dateInput';
 
 import { ProfileSectionCard } from '../components/ProfileSectionCard';
 import { ProfileSectionTabs } from '../components/ProfileSectionTabs';

@@ -4,8 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { fineSpacing, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-
-import { formatManWon } from '../format';
+import { formatManWon } from '@/utils/amount';
 
 // 원 단위 최대 자릿수(999억 원 미만). 잘못 친 큰 수를 막는다.
 const MAX_DIGITS = 11;

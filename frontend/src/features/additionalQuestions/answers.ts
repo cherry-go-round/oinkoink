@@ -1,11 +1,6 @@
 // 시트의 입력값을 A23 요청으로 바꾸는 곳. 값 모양은 API 문서 「`value` 모양」을 따른다.
 
-import {
-  formatDotDate,
-  getTodayDateKey,
-  isFutureDate,
-  parseDateInput,
-} from '@/features/onboarding/dates';
+import { formatDotDate, getTodayDateKey, isFutureDate, parseDateInput } from '@/utils/dateInput';
 import { regionEntries } from '@/utils/region/regionData';
 
 import type {

@@ -7,8 +7,7 @@ import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-// Figma 시트 손잡이 색(#D9DEE5)과 크기(40×4)
-const HANDLE_COLOR = '#D9DEE5';
+// Figma 시트 손잡이 크기(40×4). 색은 colors.sheetHandleStatic
 const HANDLE_WIDTH = 40;
 // Figma 시트 아래 여백(28px)
 const SHEET_BOTTOM_PADDING = 28;
@@ -20,7 +19,10 @@ interface BottomSheetProps {
   children: ReactNode;
 }
 
-/** 온보딩 바텀시트 틀(Figma `ON 4-1-1a` Bottom Sheet). 손잡이 + 제목 + 내용. */
+/**
+ * 손잡이·제목이 있는 기본 바텀시트(Figma `ON 4-1-1a` Bottom Sheet). 손잡이 + 제목 + 내용.
+ * 뒤 막과 올라오는 움직임은 `SheetModal`이 맡고, 이 컴포넌트는 그 위에 손잡이·제목·여백을 붙인다.
+ */
 export function BottomSheet({ title, onClose, children }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
 
@@ -56,7 +58,7 @@ const styles = StyleSheet.create({
     width: HANDLE_WIDTH,
     height: sizes.sheetHandleHeight,
     borderRadius: radius[2],
-    backgroundColor: HANDLE_COLOR,
+    backgroundColor: colors.sheetHandleStatic,
   },
   title: {
     ...textStyles.title22Bold,

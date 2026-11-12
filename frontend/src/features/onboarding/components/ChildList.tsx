@@ -5,8 +5,8 @@ import { Button } from '@/components/Button';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { formatDotDate, getFullAge, isFutureDate } from '@/utils/dateInput';
 
-import { formatDotDate, getFullAge, isFutureDate } from '../dates';
 import type { ChildEntry } from '../types';
 import { ChildAddSheet } from './ChildAddSheet';
 

@@ -15,7 +15,7 @@ interface OptionRowProps {
   type: 'radio' | 'checkbox';
 }
 
-/** 온보딩 선택 줄(Figma Choice Row 56px · 복수 선택은 'Choice Row / 복수 선택'). */
+/** 큰 선택 줄(Figma Choice Row 56px · 복수 선택은 'Choice Row / 복수 선택'). */
 export function OptionRow({ label, isSelected, onPress, type }: OptionRowProps) {
   return (
     <Pressable

@@ -17,7 +17,7 @@ interface ChoiceRowProps {
 /**
  * 시트·팝오버에서 하나를 고르는 줄(Figma 「Selectable Row」, 홈 기준 컴포넌트 `2021:1043`).
  * 고른 줄만 하늘 바탕 + 굵은 남색 글자 + ✓로 보인다. 고르지 않은 줄에는 표시를 두지 않는다.
- * 온보딩의 큰 선택지(Figma Choice Row `4:25`)는 `features/onboarding/components/OptionRow`다.
+ * 온보딩의 큰 선택지(Figma Choice Row `4:25`)는 `components/form/OptionRow`다.
  */
 export function ChoiceRow({ label, isSelected, onPress, variant = 'list' }: ChoiceRowProps) {
   return (
