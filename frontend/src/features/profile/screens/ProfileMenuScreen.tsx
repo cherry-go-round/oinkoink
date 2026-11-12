@@ -18,8 +18,6 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { ProfileTopBar } from '../components/ProfileTopBar';
-
 /**
  * 내 정보 탭 메뉴(Figma 08 `COM-03 내 정보 탭 · 관심 지역·로그아웃 확인 · 확정`).
  * 계정 삭제·파일로 받기·저장된 정보 관리는 만들지 않는다(11/09 -219 결정, 탈퇴는 팀에 요청).
@@ -66,8 +64,8 @@ export function ProfileMenuScreen() {
   }
 
   return (
+    // 탭 이름(내 정보)이 아래 탭 바에 있어 위 제목 줄은 두지 않는다.
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ProfileTopBar title="내 정보" />
       <ScrollView contentContainerStyle={styles.content}>
         <MenuCard title="MY">
           <MenuRow label="내 정보" onPress={() => router.push('/my-info' as Href)} />
@@ -162,7 +160,7 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: spacing[12],
-    paddingTop: spacing[8],
+    paddingTop: spacing[16],
     paddingBottom: spacing[16],
     paddingHorizontal: spacing[16],
   },

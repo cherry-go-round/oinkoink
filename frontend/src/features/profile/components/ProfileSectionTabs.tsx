@@ -68,12 +68,13 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 0,
     flexShrink: 0,
-    borderBottomWidth: sizes.statusTabIndicator,
-    borderColor: colors.tabTrack,
     backgroundColor: colors.surface,
   },
+  // 회색 선은 스크롤 안쪽에 둔다. 바깥(ScrollView)에 두면 안드로이드가 선 위로 내린 남색 밑줄을 잘라 안 보인다.
   content: {
     flexGrow: 1,
+    borderBottomWidth: sizes.statusTabIndicator,
+    borderColor: colors.tabTrack,
   },
   tab: {
     alignItems: 'center',
