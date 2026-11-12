@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
+import { CommutePanel } from '@/features/commute/components/CommutePanel';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -11,7 +13,6 @@ import {
   listLocatedComplexes,
   type ComplexMapSelection,
 } from '../../complexMap';
-import { CommutePanel } from '@/features/commute/components/CommutePanel';
 
 import type { NoticeComplex } from '../../types';
 import { ComplexMap } from './ComplexMap';
@@ -21,20 +22,33 @@ import { NearbyPlaceList } from './NearbyPlaceList';
 interface ComplexExplorerProps {
   /** A28 단지 목록(주택 상세는 맞춘 단지 하나) */
   complexes: NoticeComplex[];
+  /** 주소 복사 안내. 화면이 토스트로 띄운다 */
+  onMessage?: (message: string) => void;
 }
 
 /**
- * 단지 주변 생활시설 둘러보기(A28, -520). 종류 칩을 하나 고르면 지도와 아래 목록에 그 종류만 보인다.
- * 단지가 여럿이면 지도에서 단지 핀을 눌러 기준 단지를 바꾼다. 위에서부터 칩 → 지도 → 고른 단지 → 시설 목록.
- * 좌표가 있는 단지는 칩 맨 앞에 「출퇴근」이 붙고, 고르면 시설 목록 대신 내 장소까지의 경로를 보인다(-627).
+ * 주소를 복사한다. `expo-clipboard`는 네이티브 모듈이라, 모듈이 없는 앱(새 빌드 전)에서는 불러오기부터 실패하므로
+ * 누를 때 불러오고 실패를 감싼다.
  */
-export function ComplexExplorer({ complexes }: ComplexExplorerProps) {
+async function copyText(text: string): Promise<boolean> {
+  try {
+    const Clipboard = await import('expo-clipboard');
+    return await Clipboard.setStringAsync(text);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 단지 주변 생활시설 둘러보기(A28, -520, Figma 주택 상세 확정 `2167:5298` -746). 종류 칩을 하나 고르면 지도와 아래
+ * 목록에 그 종류만 보인다. 단지가 여럿이면 지도에서 단지 핀을 눌러 기준 단지를 바꾼다.
+ * 위에서부터 칩 → 지도 → 단지 카드(주소 복사·시설 목록) → 출퇴근 시간(좌표가 있을 때 늘 펼쳐 둔다, Figma 제안 E).
+ */
+export function ComplexExplorer({ complexes, onMessage }: ComplexExplorerProps) {
   const located = useMemo(() => listLocatedComplexes(complexes), [complexes]);
   const [selection, setSelection] = useState<ComplexMapSelection>(() =>
     getInitialSelection(complexes),
   );
-  // 「출퇴근」 칩(-627)을 골랐는지. 지도는 고른 종류 그대로 두고 아래 카드만 출퇴근 칸으로 바꾼다
-  const [isCommuteSelected, setIsCommuteSelected] = useState(false);
   const complexIndex = selection.complexIndex < complexes.length ? selection.complexIndex : 0;
   const complex = complexes[complexIndex];
   const categories = complex?.nearby?.categories ?? [];
@@ -61,33 +75,19 @@ export function ComplexExplorer({ complexes }: ComplexExplorerProps) {
     complex.latitude != null && complex.longitude != null
       ? { key: `complex-${complexIndex}`, latitude: complex.latitude, longitude: complex.longitude }
       : null;
-  const showsCommute = isCommuteSelected && commuteOrigin != null;
-  const meta = [
-    complex.householdCount != null ? `${complex.householdCount.toLocaleString()}세대` : null,
-    complex.moveInMonth ? `입주 ${complex.moveInMonth}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+
+  async function handleCopyPress(address: string) {
+    const isCopied = await copyText(address);
+    onMessage?.(isCopied ? '주소를 복사했어요' : '주소를 복사하지 못했어요');
+  }
 
   return (
     <View style={styles.container}>
-      {categories.length > 0 || commuteOrigin ? (
+      {categories.length > 0 ? (
         <NearbyCategoryChips
           categories={categories}
-          selectedCode={showsCommute ? null : categoryCode}
-          onSelect={(code) => {
-            setIsCommuteSelected(false);
-            setSelection({ complexIndex, categoryCode: code });
-          }}
-          leadingChip={
-            commuteOrigin
-              ? {
-                  label: '출퇴근',
-                  isSelected: showsCommute,
-                  onPress: () => setIsCommuteSelected(true),
-                }
-              : undefined
-          }
+          selectedCode={categoryCode}
+          onSelect={(code) => setSelection({ complexIndex, categoryCode: code })}
         />
       ) : null}
       {located.length > 0 ? (
@@ -101,25 +101,41 @@ export function ComplexExplorer({ complexes }: ComplexExplorerProps) {
         <Text style={styles.hint}>지도에서 단지 핀을 누르면 그 단지 기준으로 바뀌어요.</Text>
       ) : null}
       <View style={styles.card}>
-        <View style={styles.complexText}>
-          <Text style={styles.name}>{complex.name ?? complex.address ?? '단지'}</Text>
-          {complex.address ? <Text style={styles.meta}>{complex.address}</Text> : null}
-          {meta ? <Text style={styles.meta}>{meta}</Text> : null}
-        </View>
-        {showsCommute && commuteOrigin ? (
-          <View style={styles.places}>
-            <CommutePanel origin={commuteOrigin} />
+        <Text style={styles.name}>{complex.name ?? complex.address ?? '단지'}</Text>
+        {complex.address ? (
+          <View style={styles.addressRow}>
+            <Text style={styles.address}>{complex.address}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="주소 복사"
+              hitSlop={spacing[8]}
+              onPress={() => handleCopyPress(complex.address ?? '')}
+              style={styles.copyButton}
+            >
+              <Icon name="copy" size={16} color={colors.textAccent} />
+              <Text style={styles.copyLabel}>복사</Text>
+            </Pressable>
           </View>
-        ) : category && complex.nearby ? (
+        ) : null}
+        {category && complex.nearby ? (
           <View style={styles.places}>
             <NearbyPlaceList category={category} radiusM={complex.nearby.radiusM} />
           </View>
         ) : (
           <Text style={styles.meta}>
-            {complex.latitude == null ? '위치를 찾지 못했어요.' : '주변 시설 정보가 없어요.'}
+            {commuteOrigin ? '주변 시설 정보가 없어요.' : '위치를 찾지 못했어요.'}
           </Text>
         )}
       </View>
+      {commuteOrigin ? (
+        <View style={styles.commute}>
+          <View style={styles.commuteHeader}>
+            <Text style={styles.commuteTitle}>출퇴근 시간</Text>
+            <Text style={styles.meta}>대중교통 · 다음 평일 오전 8시 출발 기준</Text>
+          </View>
+          <CommutePanel origin={commuteOrigin} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -133,27 +149,59 @@ const styles = StyleSheet.create({
     marginTop: -fineSpacing[6],
     color: colors.textSecondary,
   },
+  // 연회색 상자, 그림자 없음(Figma `2167:5332`)
   card: {
-    gap: fineSpacing[6],
+    gap: spacing[8],
     padding: spacing[16],
-    borderRadius: radius[12],
+    borderRadius: radius[20],
     backgroundColor: colors.bgSubtle,
   },
-  complexText: {
-    gap: fineSpacing[2],
-  },
   name: {
-    ...textStyles.body14Bold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
+  },
+  addressRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing[12],
+  },
+  address: {
+    ...textStyles.body14Regular,
+    flex: 1,
+    color: colors.textPrimary,
+  },
+  copyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[4],
+    padding: spacing[4],
+    borderRadius: radius.full,
+  },
+  copyLabel: {
+    ...textStyles.body14Bold,
+    color: colors.textAccent,
   },
   meta: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
+  // 구분선 위 여백(Figma Gap 6 + 사이 8 = 14)
   places: {
     marginTop: fineSpacing[6],
     paddingTop: spacing[12],
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.border,
+  },
+  // 출퇴근 시간(Figma 제안 `2174:361`). 제목 위 여백 12 + 사이 12
+  commute: {
+    gap: spacing[12],
+    paddingTop: spacing[12],
+  },
+  commuteHeader: {
+    gap: fineSpacing[2],
+  },
+  commuteTitle: {
+    ...textStyles.body16Bold,
+    color: colors.textPrimary,
   },
 });

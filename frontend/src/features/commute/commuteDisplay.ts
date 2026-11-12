@@ -1,5 +1,6 @@
 // 출퇴근 경로 카드의 문장과 구간 막대 계산(-627). 화면 문장은 FE가 만든다(명세 A29 「화면 표시」).
 
+import type { TossfaceName } from '@/components/Tossface';
 import { colors } from '@/theme/colors';
 
 import type { CommuteLeg, MemberPlace, PlaceCandidate } from './types';
@@ -76,6 +77,22 @@ export function getRouteSummary(transferCount: number | null, walkMinutes: numbe
     walkMinutes == null ? null : `도보 ${walkMinutes}분`,
   ];
   return parts.filter(Boolean).join(' · ');
+}
+
+/** 수단별 경로 타임라인 그림(토스페이스, Figma 제안 E `2184:457`) */
+const MODE_TOSSFACE: Record<string, TossfaceName> = {
+  WALK: 'walk',
+  SUBWAY: 'station',
+  BUS: 'bus',
+  TRAIN: 'train',
+  EXPRESSBUS: 'side-bus',
+  FERRY: 'ferry',
+  AIRPLANE: 'airplane',
+};
+
+/** 수단 그림 이름. 모르는 수단이면 null(그림 자리만 비운다) */
+export function getModeTossface(mode: string): TossfaceName | null {
+  return MODE_TOSSFACE[mode] ?? null;
 }
 
 /** 수단 이름. 모르는 값이면 「이동」 */

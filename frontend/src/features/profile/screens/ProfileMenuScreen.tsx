@@ -98,6 +98,10 @@ export function ProfileMenuScreen() {
               onPress={() => router.push(`/my-info/terms/${term.id}` as Href)}
             />
           ))}
+          <MenuRow
+            label="오픈소스·그림 출처"
+            onPress={() => router.push('/my-info/credits' as Href)}
+          />
         </MenuCard>
         <MenuCard title="회원">
           <MenuRow

@@ -42,7 +42,7 @@ function playStepHaptic() {
 
 /**
  * 보증금 전환 막대(Figma 주택 상세 확정 `2169:5589`). 누르거나 끌면 가장 가까운 단계로 걸리듯 옮기고, 칸을 넘을 때마다
- * 가벼운 진동을 준다(동작 주석 ③). 아래에 「최소 ○만」·「기본」(눈금 아래)·「최대 ○만」을 적는다.
+ * 가벼운 진동을 준다(동작 주석 ③). 아래에 「최소 / ○만」·「기본」(눈금 아래)·「최대 / ○만」을 적는다(최소·최대는 두 줄).
  * 단계는 서버가 준다(A18). 단위로 나뉘지 않는 한도 끝점도 고를 수 있게 금액 비율로 놓는다.
  * 새 라이브러리 없이 View의 터치 응답(responder) props로 만든다.
  */
@@ -106,9 +106,15 @@ export function DepositSlider({ deposits, index, baseIndex, onIndexChange }: Dep
       </View>
       {isEnabled ? (
         <View style={styles.labels} pointerEvents="none">
-          <Text style={styles.edgeLabel}>{`최소 ${formatManUnit(min)}`}</Text>
+          <View>
+            <Text style={styles.edgeLabel}>최소</Text>
+            <Text style={styles.edgeLabel}>{formatManUnit(min)}</Text>
+          </View>
           <Text style={[styles.baseLabel, { left: baseLeft }]}>기본</Text>
-          <Text style={styles.edgeLabel}>{`최대 ${formatManUnit(max)}`}</Text>
+          <View style={styles.maxLabel}>
+            <Text style={styles.edgeLabel}>최대</Text>
+            <Text style={styles.edgeLabel}>{formatManUnit(max)}</Text>
+          </View>
         </View>
       ) : null}
     </View>
@@ -151,9 +157,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     boxShadow: sliderThumbShadow,
   },
+  // 최소·최대는 「최소 / 1,440만」 두 줄(기본 금액이 끝에 가까워도 「기본」과 덜 붙게, Figma 제안 ② `2198:852`)
   labels: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  maxLabel: {
+    alignItems: 'flex-end',
   },
   edgeLabel: {
     ...textStyles.caption12Regular,

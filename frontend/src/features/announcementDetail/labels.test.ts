@@ -18,6 +18,7 @@ import {
   getPlainStepCopy,
   getRankConditionName,
   getRankStepCopy,
+  getNearbyCountText,
   getRentAmountText,
   getRentStatusText,
   getScheduleDateText,
@@ -985,5 +986,29 @@ describe('일정 단계 이름(-617)', () => {
         createEvent({ sourceLabel: '신청접수', recruitGroup: { id: 'RG-2', name: '재공급' } }),
       ),
     ).toBe('재공급 · 신청접수');
+  });
+});
+
+describe('주변 시설 수 문장(-746)', () => {
+  test('있으면 종류·곳 수를 굵게 쓸 부분으로 나눈다', () => {
+    expect(getNearbyCountText('지하철역', 1, 1000)).toEqual({
+      lead: '1km 안에',
+      strong: '지하철역 1곳',
+    });
+    expect(getNearbyCountText('버스 정류장', 3, 500)).toEqual({
+      lead: '500m 안에',
+      strong: '버스 정류장 3곳',
+    });
+  });
+
+  test('없으면 받침에 맞춰 이·가를 붙인 한 문장이다', () => {
+    expect(getNearbyCountText('지하철역', 0, 1000)).toEqual({
+      lead: '1km 안에 지하철역이 없어요',
+      strong: null,
+    });
+    expect(getNearbyCountText('카페', 0, 1000)).toEqual({
+      lead: '1km 안에 카페가 없어요',
+      strong: null,
+    });
   });
 });

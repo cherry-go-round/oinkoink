@@ -199,6 +199,20 @@ describe('findComplexForUnit', () => {
     expect(findComplexForUnit([guri, dasan], '수원광교 행복주택')).toBeNull();
   });
 
+  it('블록 번호가 같은 단지를 고른다(실서버 화성동탄2)', () => {
+    const dongtan = [
+      { name: '화성동탄2 A-53블록 행복주택' },
+      { name: '화성동탄2 A-54블록 행복주택' },
+      { name: '화성동탄2 A4-1블록 행복주택' },
+      { name: '화성동탄2 지원6-2블록 지역전략산업지원주택' },
+    ];
+    expect(findComplexForUnit(dongtan, 'A4-1블록')).toBe(dongtan[2]);
+    expect(findComplexForUnit(dongtan, '화성동탄2 A4-1블록')).toBe(dongtan[2]);
+    expect(findComplexForUnit(dongtan, 'A53블록')).toBe(dongtan[0]);
+    expect(findComplexForUnit(dongtan, '지원6-2블록')).toBe(dongtan[3]);
+    expect(findComplexForUnit(dongtan, 'C26블록')).toBeNull();
+  });
+
   it('공고의 단지가 하나뿐이면 이름이 달라도 그 단지다', () => {
     expect(findComplexForUnit([guri], '행복주택')).toBe(guri);
   });

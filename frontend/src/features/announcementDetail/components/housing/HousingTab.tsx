@@ -105,7 +105,7 @@ export function HousingTab({
           onMessage={onMessage}
         />
       ) : null}
-      <ComplexLocationSection complexes={complexes} />
+      <ComplexLocationSection complexes={complexes} onMessage={onMessage} />
       {list.units.length === 0 ? (
         <Text style={styles.empty}>현재 선택한 신청 유형에 배정된 주택이 없어요.</Text>
       ) : (

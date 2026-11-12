@@ -119,6 +119,7 @@ function RootNavigator() {
             <Stack.Screen name="my-info/search" />
             <Stack.Screen name="my-info/edit/[step]" />
             <Stack.Screen name="my-info/terms/[termId]" />
+            <Stack.Screen name="my-info/credits" />
             <Stack.Screen name="notifications" />
           </Stack.Protected>
           <Stack.Screen name="auth/kakao/callback" />

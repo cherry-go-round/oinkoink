@@ -1,30 +1,28 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Tossface } from '@/components/Tossface';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getPlaceColor } from '../../complexMap';
+import { getPlaceTossface } from '../../complexMap';
 import type { NearbyCategory } from '../../types';
 
 interface NearbyCategoryChipsProps {
   categories: NearbyCategory[];
-  /** 고른 종류. 끝 칩(출퇴근)을 골랐으면 null */
-  selectedCode: string | null;
+  selectedCode: string;
   onSelect: (code: string) => void;
-  /** 종류 칩 앞에 붙는 칩(출퇴근, -627). 색 점 없이 남색 테두리로 구별한다 */
-  leadingChip?: { label: string; isSelected: boolean; onPress: () => void };
 }
 
 /**
- * 생활시설 종류 칩(-520). 가로로 스크롤되고 하나만 고른다. 색 점은 지도 점과 같은 색이고, 고른 칩은 남색이다.
- * 맨 앞에 출퇴근 칩을 붙일 수 있다(-627).
+ * 생활시설 종류 칩(Figma 「주변 시설 칩 · 11종」 `2169:5733`, -746). 가로로 넘기고 하나만 고른다.
+ * 기본은 연파랑 바탕에 토스페이스 그림 16, 고른 칩은 남색 바탕에 흰 글자이고 그림을 흰 원(22) 안에 둔다
+ * (어두운 그림도 남색에 묻히지 않게).
  */
 export function NearbyCategoryChips({
   categories,
   selectedCode,
   onSelect,
-  leadingChip,
 }: NearbyCategoryChipsProps) {
   return (
     <ScrollView
@@ -33,20 +31,9 @@ export function NearbyCategoryChips({
       style={styles.scroll}
       contentContainerStyle={styles.chips}
     >
-      {leadingChip ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: leadingChip.isSelected }}
-          onPress={leadingChip.onPress}
-          style={[styles.chip, styles.leadingChip, leadingChip.isSelected && styles.selectedChip]}
-        >
-          <Text style={leadingChip.isSelected ? styles.selectedLabel : styles.label}>
-            {leadingChip.label}
-          </Text>
-        </Pressable>
-      ) : null}
       {categories.map((category) => {
         const isSelected = category.code === selectedCode;
+        const tossface = getPlaceTossface(category.code);
         return (
           <Pressable
             key={category.code}
@@ -55,7 +42,12 @@ export function NearbyCategoryChips({
             onPress={() => onSelect(category.code)}
             style={[styles.chip, isSelected && styles.selectedChip]}
           >
-            <View style={[styles.dot, { backgroundColor: getPlaceColor(category.code) }]} />
+            {tossface && isSelected ? (
+              <View style={styles.disc}>
+                <Tossface name={tossface} size={16} />
+              </View>
+            ) : null}
+            {tossface && !isSelected ? <Tossface name={tossface} size={16} /> : null}
             <Text style={isSelected ? styles.selectedLabel : styles.label}>{category.label}</Text>
           </Pressable>
         );
@@ -77,25 +69,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: fineSpacing[6],
     height: sizes.chipHeight,
-    paddingHorizontal: fineSpacing[14],
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingLeft: spacing[12],
+    paddingRight: fineSpacing[14],
     borderRadius: radius.full,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bgInfo,
   },
-  leadingChip: {
-    borderColor: colors.textAccent,
-  },
+  // 흰 원(22)만큼 왼쪽 여백을 줄여 글자 자리를 맞춘다(Figma 왼쪽 7)
   selectedChip: {
-    borderColor: colors.textAccent,
+    paddingLeft: fineSpacing[7],
     backgroundColor: colors.textAccent,
   },
-  dot: {
-    width: 8,
-    height: 8,
+  disc: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: sizes.chipEmojiDisc,
+    height: sizes.chipEmojiDisc,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.surface,
+    backgroundColor: colors.surface,
   },
   label: {
     ...textStyles.body14Medium,
