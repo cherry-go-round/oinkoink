@@ -2,21 +2,23 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors } from '@/theme/colors';
-import { fineSpacing, sizes } from '@/theme/spacing';
+import { getBottomNavigationBottomPadding } from '@/hooks/useBottomNavigationInset';
+import { bottomNavigationShadow, colors } from '@/theme/colors';
+import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-export type BottomNavigationTab = 'home' | 'announcement' | 'application' | 'profile';
+export type BottomNavigationTab = 'home' | 'announcement' | 'schedule' | 'application' | 'profile';
 
 const TABS: { key: BottomNavigationTab; label: string }[] = [
   { key: 'home', label: '홈' },
   { key: 'announcement', label: '공고' },
+  { key: 'schedule', label: '일정' },
   { key: 'application', label: '신청 관리' },
   { key: 'profile', label: '내 정보' },
 ];
 
-// 활성·비활성 아이콘. 아직 Figma에서 받지 않은 활성 아이콘은 비활성 아이콘을 쓴다.
-// 신청 관리·내 정보의 활성 아이콘은 그 화면 티켓에서 추가한다.
+// 선택·기본 아이콘(Figma `Bottom Navigation · 5탭` `1659:623`의 꽉 찬 아이콘, 22px).
+// 기본 회색은 Figma 아이콘 값 #C3C8D0이 파일에 들어 있고, 라벨 회색은 `colors.textMuted`다.
 const TAB_ICONS = {
   home: {
     active: require('@/assets/icons/tab-home-active.svg'),
@@ -26,12 +28,16 @@ const TAB_ICONS = {
     active: require('@/assets/icons/tab-announcement-active.svg'),
     inactive: require('@/assets/icons/tab-announcement.svg'),
   },
+  schedule: {
+    active: require('@/assets/icons/tab-schedule-active.svg'),
+    inactive: require('@/assets/icons/tab-schedule.svg'),
+  },
   application: {
-    active: require('@/assets/icons/tab-application.svg'),
+    active: require('@/assets/icons/tab-application-active.svg'),
     inactive: require('@/assets/icons/tab-application.svg'),
   },
   profile: {
-    active: require('@/assets/icons/tab-profile.svg'),
+    active: require('@/assets/icons/tab-profile-active.svg'),
     inactive: require('@/assets/icons/tab-profile.svg'),
   },
 };
@@ -41,14 +47,18 @@ interface BottomNavigationProps {
   onTabPress: (tab: BottomNavigationTab) => void;
 }
 
-/** 하단 탭 바. `app/(tabs)/_layout.tsx`의 탭 내비게이터가 그리고 누르면 탭을 바꾼다. */
+/**
+ * 하단 탭 바(Figma `Bottom Navigation · 5탭` `1659:623`). 위가 둥근 흰 바에 위로 번지는 그림자.
+ * 둥근 귀퉁이 뒤로 화면 내용이 보이도록 내용 위에 겹쳐 띄운다(-704). 탭 화면은 `useBottomNavigationInset`만큼 아래를 띄운다.
+ * `app/(tabs)/_layout.tsx`의 탭 내비게이터가 그리고 누르면 탭을 바꾼다.
+ */
 export function BottomNavigation({ activeTab, onTabPress }: BottomNavigationProps) {
   const insets = useSafeAreaInsets();
 
   return (
     <View
       accessibilityRole="tablist"
-      style={[styles.container, { paddingBottom: fineSpacing[10] + insets.bottom }]}
+      style={[styles.container, { paddingBottom: getBottomNavigationBottomPadding(insets.bottom) }]}
     >
       {TABS.map((tab) => {
         const isActive = tab.key === activeTab;
@@ -75,22 +85,27 @@ export function BottomNavigation({ activeTab, onTabPress }: BottomNavigationProp
 
 const styles = StyleSheet.create({
   container: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: sizes.bottomNavigationHeight,
-    paddingHorizontal: fineSpacing[14],
-    paddingTop: fineSpacing[10],
-    borderTopWidth: 1,
-    borderColor: colors.border,
+    // 5칸(72×5)이 375 폭에 들어가도록 양옆 8(Figma `Bottom Navigation · 5탭`).
+    paddingHorizontal: spacing[8],
+    paddingTop: sizes.bottomNavigationTopPadding,
+    borderTopLeftRadius: radius[20],
+    borderTopRightRadius: radius[20],
     backgroundColor: colors.surface,
+    boxShadow: bottomNavigationShadow,
   },
   item: {
     alignItems: 'center',
-    gap: fineSpacing[3],
-    width: sizes.bottomNavigationItemWidth,
+    gap: spacing[4],
+    flex: 1,
+    maxWidth: sizes.bottomNavigationItemWidth,
     height: sizes.bottomNavigationItemHeight,
-    paddingTop: fineSpacing[5],
   },
   icon: {
     width: sizes.tabIcon,

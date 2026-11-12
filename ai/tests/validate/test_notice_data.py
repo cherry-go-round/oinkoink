@@ -203,6 +203,89 @@ def test_only_bundle_id_units_are_kept() -> None:
     assert [u.recruit_unit_id for u in data.recruit_units] == ["RU-a-B24-01"]
 
 
+def test_units_with_same_road_address_are_merged() -> None:
+    """596 SH 311965: 위치도 절이 같은 단지를 다른 이름·빈 위치로 한 번 더 냈다."""
+    located = _unit("RU-a-B01-01", name="인수봉로 72길 15-18 해피하우스")
+    data = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B02",
+                recruit_units=[
+                    _unit("RU-a-B02-01", name="신혼부부 2 차 ( 인수봉로 72 길 15-18)").model_copy(
+                        update={"sigungu": None, "natural_key": "신혼부부 2차|-"}
+                    ),
+                    _unit("RU-a-B02-02", name="삼양로 123길 40-8 해피하우스"),
+                ],
+                rent_conditions=[_rent("RC-a-B02-01", "RU-a-B02-01")],
+                track_labels={"RC-a-B02-01": "YOUTH|GENERAL|DEFAULT"},
+            ),
+            DataExtraction(
+                bundle_id="B01",
+                recruit_units=[located, _unit("RU-a-B01-02", name="삼양로 123길 40-12 해피하우스")],
+            ),
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    # 위치 칸이 찬 쪽이 남고, 번지가 다른 주소(40-8·40-12)는 따로 둔다
+    assert [u.recruit_unit_id for u in data.recruit_units] == [
+        "RU-a-B02-02",
+        "RU-a-B01-01",
+        "RU-a-B01-02",
+    ]
+    assert data.rent_conditions[0].recruit_unit_id == "RU-a-B01-01"
+    assert any("같은 주소 모집단위 RU-a-B02-01" in mark for mark in data.marks)
+
+
+def test_merged_unit_names_drop_unit_numbers() -> None:
+    """613 SH 311965: LLM이 호수를 이름에 붙여 호마다 단위를 냈다. 합친 단위는 건물 전체다."""
+    data = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B01",
+                recruit_units=[
+                    _unit("RU-a-B01-01", name="인수봉로 72길 15-18 해피하우스 202호"),
+                    _unit("RU-a-B01-02", name="인수봉로 72길 15-18 해피하우스 303호"),
+                    _unit("RU-a-B01-03", name="삼양로 123길 40-8 해피하우스 402호"),
+                ],
+                rent_conditions=[_rent("RC-a-B01-01", "RU-a-B01-02")],
+                track_labels={"RC-a-B01-01": "YOUTH|GENERAL|DEFAULT"},
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    # 호수가 하나뿐인 건물(402호)은 그대로 둔다. 순서도 그대로다
+    assert [(u.recruit_unit_id, u.name, u.natural_key) for u in data.recruit_units] == [
+        ("RU-a-B01-01", "인수봉로 72길 15-18 해피하우스", "인수봉로 72길 15-18 해피하우스|강동구"),
+        (
+            "RU-a-B01-03",
+            "삼양로 123길 40-8 해피하우스 402호",
+            "삼양로 123길 40-8 해피하우스 402호|강동구",
+        ),
+    ]
+    [rent] = data.rent_conditions
+    assert rent.recruit_unit_id == "RU-a-B01-01"
+    assert rent.natural_key.startswith("인수봉로 72길 15-18 해피하우스|강동구|")
+
+
+def test_units_without_road_address_are_not_merged_by_address() -> None:
+    data = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B01",
+                recruit_units=[_unit("RU-a-B01-01"), _unit("RU-a-B01-02", name="김제하동")],
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    assert len(data.recruit_units) == 2
+
+
 def test_no_units_keeps_whole_notice_unit() -> None:
     data = finish_notice_data([DataExtraction(bundle_id="B02")], [], _prep(YOUTH))
 
@@ -316,6 +399,175 @@ def test_same_schedule_from_table_row_wins_over_overview() -> None:
     [item] = data.schedule_items
     assert item.schedule_item_id == "SI-a-B08-04" and item.natural_key == "WINNER_ANNOUNCE|ALL"
     assert any("SI-a-B02-05 대신 SI-a-B08-04를 씀" in m for m in data.marks)
+
+
+def test_same_cell_schedules_with_different_days_are_all_kept() -> None:
+    """660: 인터넷 신청자의 서류제출 방법 셋(같은 표 칸, 날짜가 다름)이 모두 남는다(LH 26)."""
+    row = ["C-aaaaaaaa-0080-r001"]
+
+    def submit(item_id: str, label: str, day: int) -> ScheduleItem:
+        return _schedule(item_id, "DOC_SUBMIT").model_copy(
+            update={
+                "applies_if_key": "CHANNEL=ONLINE",
+                "source_label": label,
+                "starts_at": date(2026, 12, day),
+                "evidence_clause_ids": row,
+            }
+        )
+
+    items = [
+        submit("SI-a-B14-04", "서류제출기간 인터넷(PC,모바일)", 7),
+        submit("SI-a-B14-05", "서류제출기간 등기우편", 7),  # 같은 날 → 합친다
+        submit("SI-a-B14-06", "서류제출기간 현장제출", 10),
+    ]
+    data = finish_notice_data([DataExtraction("B14", schedule_items=items)], [], _prep(YOUTH))
+
+    assert [i.natural_key for i in data.schedule_items] == [
+        "DOC_SUBMIT|CHANNEL=ONLINE",
+        "DOC_SUBMIT|CHANNEL=ONLINE|서류제출기간현장제출",
+    ]
+
+
+def test_overview_schedule_covered_by_detailed_rows_is_dropped() -> None:
+    """660: 개요 절의 「인터넷 청약접수」(ALL)·「1순위」(RANK=1)가 경로·순위별 줄과 겹치면 뺀다."""
+
+    def item(item_id: str, key: str, day: int, event: str = "APPLY") -> ScheduleItem:
+        return _schedule(item_id, event).model_copy(
+            update={"applies_if_key": key, "starts_at": date(2026, 11, day)}
+        )
+
+    overview = DataExtraction(
+        "B06",
+        schedule_items=[
+            item("SI-a-B06-01", "ALL", 16),  # 겹침 → 뺌
+            item("SI-a-B06-02", "RANK=1", 16),  # 겹침 → 뺌
+            item("SI-a-B06-03", "RANK=2", 17),  # 더 자세한 줄이 다른 날 → 둠
+            item("SI-a-B06-04", "ALL", 20, "WINNER_ANNOUNCE"),  # 다른 일정 → 둠
+        ],
+    )
+    table = DataExtraction(
+        "B08",
+        schedule_items=[
+            item("SI-a-B08-01", "CHANNEL=ONLINE,RANK=1", 16),
+            item("SI-a-B08-02", "CHANNEL=ONSITE,RANK=1", 16),
+            item("SI-a-B08-03", "CHANNEL=ONLINE,RANK=2", 18),
+        ],
+    )
+    data = finish_notice_data([overview, table], [], _prep(YOUTH))
+
+    assert [i.schedule_item_id for i in data.schedule_items] == [
+        "SI-a-B06-03",
+        "SI-a-B06-04",
+        "SI-a-B08-01",
+        "SI-a-B08-02",
+        "SI-a-B08-03",
+    ]
+    assert any("SI-a-B06-01: 더 자세한" in m for m in data.marks)
+
+
+def _timed(item_id: str, key: str, start: datetime | date, end: datetime | date) -> ScheduleItem:
+    return _schedule(item_id).model_copy(
+        update={"applies_if_key": key, "starts_at": start, "ends_at": end}
+    )
+
+
+ONLINE_START, ONLINE_END = datetime(2026, 11, 10, 10), datetime(2026, 11, 12, 17)
+
+
+def test_online_pc_and_mobile_rows_merge_into_one_online_row() -> None:
+    """691 동탄: 요약 ALL·표 ONLINE·신청방법 절 PC·모바일·현장 다섯 줄 → 인터넷·현장 두 줄."""
+    summary = DataExtraction(
+        "B01",
+        schedule_items=[_timed("SI-a-B01-01", "ALL", date(2026, 11, 10), date(2026, 11, 12))],
+    )
+    table = DataExtraction(
+        "B33",
+        schedule_items=[
+            _timed("SI-a-B33-01", "CHANNEL=ONLINE", ONLINE_START, ONLINE_END).model_copy(
+                update={"evidence_clause_ids": ["C-aaaaaaaa-0033-r001"]}
+            )
+        ],
+    )
+    method = DataExtraction(
+        "B38",
+        schedule_items=[
+            _timed("SI-a-B38-01", "CHANNEL=ONLINE_PC", ONLINE_START, ONLINE_END),
+            _timed("SI-a-B38-02", "CHANNEL=ONLINE_MOBILE", ONLINE_START, ONLINE_END),
+        ],
+    )
+    onsite = DataExtraction(
+        "B39",
+        schedule_items=[
+            _timed(
+                "SI-a-B39-01",
+                "CHANNEL=ONSITE",
+                datetime(2026, 11, 12, 10),
+                datetime(2026, 11, 12, 16),
+            )
+        ],
+    )
+    data = finish_notice_data([summary, table, method, onsite], [], _prep(YOUTH))
+
+    rows = [(i.schedule_item_id, i.applies_if_key) for i in data.schedule_items]
+    assert rows == [("SI-a-B33-01", "CHANNEL=ONLINE"), ("SI-a-B39-01", "CHANNEL=ONSITE")]
+    online = data.schedule_items[0]
+    assert online.natural_key == "APPLY|CHANNEL=ONLINE"
+    assert online.evidence_clause_ids == ["C-aaaaaaaa-0033-r001", EVIDENCE[0]]
+    assert any("SI-a-B38-01(CHANNEL=ONLINE_PC): 같은 인터넷 접수" in m for m in data.marks)
+
+
+def test_pc_and_mobile_rows_alone_become_online_and_keep_rank() -> None:
+    method = DataExtraction(
+        "B38",
+        schedule_items=[
+            _timed("SI-a-B38-01", "CHANNEL=ONLINE_PC,RANK=1", ONLINE_START, ONLINE_END),
+            _timed("SI-a-B38-02", "RANK=1,CHANNEL=ONLINE_MOBILE", ONLINE_START, ONLINE_END),
+            _timed("SI-a-B38-03", "CHANNEL=ONLINE_MOBILE,RANK=2", ONLINE_START, ONLINE_END),
+        ],
+    )
+    data = finish_notice_data([method], [], _prep(YOUTH))
+
+    assert [(i.schedule_item_id, i.applies_if_key) for i in data.schedule_items] == [
+        ("SI-a-B38-01", "CHANNEL=ONLINE,RANK=1"),
+        ("SI-a-B38-03", "CHANNEL=ONLINE_MOBILE,RANK=2"),  # 순위가 달라 그대로 둔다
+    ]
+
+
+def test_online_rows_with_different_times_or_offline_channels_are_kept() -> None:
+    midnight = datetime(2026, 11, 12, 23, 59)
+    method = DataExtraction(
+        "B38",
+        schedule_items=[
+            _timed("SI-a-B38-01", "CHANNEL=ONLINE_PC", ONLINE_START, ONLINE_END),
+            _timed("SI-a-B38-02", "CHANNEL=ONLINE_MOBILE", ONLINE_START, midnight),  # 시각이 다름
+            _timed("SI-a-B38-03", "CHANNEL=VISIT", ONLINE_START, ONLINE_END),  # 방문은 안 합침
+        ],
+    )
+    data = finish_notice_data([method], [], _prep(YOUTH))
+
+    assert [i.applies_if_key for i in data.schedule_items] == [
+        "CHANNEL=ONLINE_PC",
+        "CHANNEL=ONLINE_MOBILE",
+        "CHANNEL=VISIT",
+    ]
+
+
+def test_online_row_without_time_takes_time_from_merged_row() -> None:
+    method = DataExtraction(
+        "B38",
+        schedule_items=[
+            _timed("SI-a-B38-01", "CHANNEL=ONLINE", date(2026, 11, 10), date(2026, 11, 12)),
+            _timed("SI-a-B38-02", "CHANNEL=ONLINE_PC", ONLINE_START, ONLINE_END),
+        ],
+    )
+    data = finish_notice_data([method], [], _prep(YOUTH))
+
+    [online] = data.schedule_items
+    assert (online.applies_if_key, online.starts_at, online.ends_at) == (
+        "CHANNEL=ONLINE",
+        ONLINE_START,
+        ONLINE_END,
+    )
 
 
 def test_unit_kind_follows_supply_frame() -> None:

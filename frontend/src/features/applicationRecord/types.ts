@@ -1,7 +1,7 @@
 // 신청 기록 등록(07-3) 타입. 응답 이름은 명세 B2·B8·B9를 따른다.
 
 import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
-import type { NoticeRegionSummary } from '@/features/announcements/types';
+import type { NoticeRegionSummary } from '@/utils/region/types';
 import type { HousingApplicationStatus, StatusFlow } from '@/features/home/types';
 
 /** ① 공고 검색 결과 카드 하나(B8). ②·④ 공고 카드(B9 `notice`)도 같은 이름을 쓴다. */
@@ -51,6 +51,10 @@ export interface PriorityCategoryOption {
   conditionId: string;
   itemCode: string | null;
   sourceLabel: string;
+  /** 규칙 거주지 조건의 지역 요약(예: 「대전광역시 유성구 거주」). 거주지 조건이 없으면 null(-672) */
+  regionLabel: string | null;
+  /** 규칙 대상 이름을 다듬은 값(예: 「국가유공자 등 또는 그 유족」). 원문 표기가 번호뿐일 때 쓴다. 없으면 null(-672) */
+  subjectLabel: string | null;
 }
 
 /** B9 응답. */
@@ -88,11 +92,17 @@ export type RecordTerminationReason = 'NOT_SELECTED' | 'WITHDRAWN' | 'OTHER';
 
 /**
  * ③ 고른 현재 상태. 진행 중 상태와 종료를 나눠 들고 있는다.
- * 문서의 `status: CLOSED`와 -375 구현(`is_completed`)이 달라서, 요청으로 바꾸는 일은 -310 계약이 정해진 뒤 -207에서 한다.
+ * 요청에는 `getRecordStatusFields`로 B10·B11의 `status`·`terminationReason`으로 바꿔 보낸다.
  */
 export type RecordStatusChoice =
   | { kind: 'PROGRESS'; status: HousingApplicationStatus }
   | { kind: 'TERMINATED'; reason: RecordTerminationReason };
+
+/** B10·B11 요청의 상태 칸. 사유가 있으면 서버가 종료 목록 기록으로 저장한다. */
+export interface RecordStatusFields {
+  status: HousingApplicationStatus;
+  terminationReason: RecordTerminationReason | null;
+}
 
 /** 직접 입력 1/2에서 적는 값. */
 export interface ManualNoticeInput {

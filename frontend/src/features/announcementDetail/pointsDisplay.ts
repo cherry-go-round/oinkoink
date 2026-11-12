@@ -45,7 +45,7 @@ function cleanPointsTitle(title: string): string {
 }
 
 /** 화면에 보여 줄 항목 이름. 코드, 원문에서 번호를 뗀 이름, 첫 구간, 원문 순서로 찾아 비우지 않는다. */
-export function getPointsItemName(item: Pick<PointsItem, 'itemCode' | 'title' | 'tiers'>): string {
+function getPointsItemName(item: Pick<PointsItem, 'itemCode' | 'title' | 'tiers'>): string {
   return (
     POINTS_ITEM_NAMES[item.itemCode] ??
     (cleanPointsTitle(item.title) || item.tiers?.[0]?.label || item.title)

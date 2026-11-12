@@ -1,11 +1,15 @@
 // mock 모드에서 쓰는 경로별 응답. 백엔드 응답의 `data` 부분만 둔다(껍데기는 client가 씌운다).
 // 새 엔드포인트를 mock으로 쓰려면 JSON 파일(또는 응답을 만드는 함수)을 두고 아래 표에 한 줄 더한다.
+// api에서 features를 import하는 곳은 이 파일뿐이다. client.ts가 mock 모드 빌드에서만 불러온다(S15P31A303-728).
+/* eslint-disable import/no-restricted-paths */
 
 import {
   applyMockAnswersToAnalysis,
+  findMockComplexes,
   findMockConditions,
   findMockDepositConversion,
   findMockFileAccess,
+  findMockFloorPlans,
   findMockNoticeFiles,
   findMockRanking,
   findMockRecruitUnits,
@@ -13,19 +17,57 @@ import {
   findMockSchedule,
   findMockSummary,
   mockAnalysisScenarios,
+  saveMockDirectCheck,
 } from '@/features/announcementDetail/mocks';
 import type { MyTrackRequest } from '@/features/announcementDetail/types';
 import {
+  createMockPlace,
+  deleteMockPlace,
+  findMockCommute,
+  listMockPlaces,
+  searchMockPlaces,
+  updateMockPlace,
+} from '@/features/commute/mocks';
+import type { CommuteOrigin, PlaceSaveRequest } from '@/features/commute/types';
+import {
+  cancelMockSubmission,
+  changeMockApplicationStatus,
+  deleteMockHousingApplication,
+  findMockHousingApplicationDetail,
+  findMockHousingApplications,
+  findMockLinkedNotice,
+  findMockNextTasks,
+  recordMockSubmission,
+} from '@/features/application/mocks';
+import type { ApplicationScope, StatusChangeRequest } from '@/features/application/types';
+import {
+  findMockApplicationDocuments,
+  findMockDocumentDetail,
+  findMockDocumentProgress,
+  saveMockDocumentCheck,
+  type MockApplicationState,
+} from '@/features/documentCheck/mocks';
+import type { DocumentCheckRequest, DocumentStage } from '@/features/documentCheck/types';
+import {
+  clearMockSavedHouse,
+  likeMockHouse,
+  listMockHouseLikes,
+  listMockSavedHouses,
+  saveMockHouse,
+  unlikeMockHouse,
+} from '@/features/houseLike/mocks';
+import {
+  findMockStatusConfirmations,
+  hideMockStatusConfirmation,
+} from '@/features/statusConfirmation/mocks';
+import {
   DEFAULT_MOCK_SCENARIO,
   findMockHomeSchedules,
+  findMockPreparationSchedules,
   mockNoticeCounts,
   mockScenarios as mockHomeScenarios,
 } from '@/features/home/mocks';
-import {
-  countMockNotices,
-  findMockNoticeList,
-  mockNoticeFilterOptions,
-} from '@/features/announcements/mocks';
+import { countMockNotices, findMockNoticeList } from '@/features/announcements/mocks';
 import {
   DEFAULT_MOCK_LOGIN_SCENARIO,
   findMockLoginIdAvailability,
@@ -50,17 +92,27 @@ import type {
 } from '@/features/additionalQuestions/types';
 import {
   findMockApplicationForm,
-  mockActiveRecords,
   mockRecordCreated,
   searchMockApplicationNotices,
 } from '@/features/applicationRecord/mocks';
 import { findMockEvidenceFileAccess, findMockEvidences } from '@/features/evidence/mocks';
+import {
+  findMockApplicationNotices,
+  findMockNoticeNotices,
+} from '@/features/multipleApplication/mocks';
 import {
   completeMockOnboarding,
   getMockProfile,
   saveMockOnboardingStep,
 } from '@/features/onboarding/mocks';
 import type { OnboardingStepRequest } from '@/features/onboarding/profileMapping';
+import {
+  getMockNotificationPreferences,
+  replaceMockNotificationPreferences,
+} from '@/features/notification/mocks';
+import type { NotificationPreferencesRequest } from '@/features/notification/types';
+import { saveMockProfileSection } from '@/features/profile/mocks';
+import type { SaveProfileSectionRequest } from '@/features/profile/types';
 import type { EvidenceSubjectType } from '@/features/evidence/types';
 
 import type { ApiQuery } from '../client';
@@ -102,10 +154,10 @@ const MOCK_ROUTES: MockRoute[] = [
   },
   { method: 'POST', pattern: '/auth/login', data: mockLoginScenarios.member.response },
   { method: 'POST', pattern: '/auth/signup', data: mockTokens },
-  // 아이디 가입·중복 확인(-467). BE 계약 공유 전 가정 경로다. qx001·qx15은 이미 쓰는 아이디로 응답한다.
+  // 아이디 가입·중복 확인(-467, BE -470). qx001·qx15은 이미 쓰는 아이디로 응답한다.
   {
     method: 'POST',
-    pattern: '/auth/signup/password',
+    pattern: '/auth/register',
     data: (_params: Record<string, string>, body: unknown) =>
       signupMockWithPassword(body as PasswordSignupRequest),
   },
@@ -131,6 +183,13 @@ const MOCK_ROUTES: MockRoute[] = [
     data: () => completeMockOnboarding(),
   },
   { method: 'GET', pattern: '/members/me/profile', data: () => getMockProfile() },
+  // 내 정보 영역 저장(features/profile/mocks.ts). -244 계약 전 가정 경로다.
+  {
+    method: 'PUT',
+    pattern: '/members/me/profile/steps/:step',
+    data: ({ step }: Record<string, string>, body: unknown) =>
+      saveMockProfileSection(Number(step), body as SaveProfileSectionRequest),
+  },
   // 신청 기록 등록 B2·B8~B11(features/applicationRecord/mocks.ts). 기록은 저장하지 않는다.
   {
     method: 'GET',
@@ -143,7 +202,102 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/notices/:noticeId/housing-application-form',
     data: ({ noticeId }: Record<string, string>) => findMockApplicationForm(noticeId),
   },
-  { method: 'GET', pattern: '/me/housing-applications', data: mockActiveRecords },
+  // 신청 관리 목록 B2(features/application/mocks.ts). 등록 화면의 중복 확인도 같은 진행 중 목록을 본다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockHousingApplications(toApplicationScope(getQueryText(query, 'scope'))),
+  },
+  // 07-5 지난 일정 확인 건 B18·B19(features/statusConfirmation/mocks.ts). B18은 B3 경로보다 먼저 둔다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/status-confirmations',
+    data: () => findMockStatusConfirmations(),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/housing-applications/:applicationId/status-confirmations/hidden',
+    data: ({ applicationId }: Record<string, string>, body: unknown) =>
+      hideMockStatusConfirmation(
+        applicationId,
+        body as Parameters<typeof hideMockStatusConfirmation>[1],
+      ),
+  },
+  // 중복신청 안내 B15·B14(features/multipleApplication/mocks.ts). B15는 B3 경로보다 먼저 둔다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/multiple-application-notices',
+    data: () => findMockApplicationNotices(),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/notices/:noticeId/multiple-application-notices',
+    data: ({ noticeId }: Record<string, string>) => findMockNoticeNotices(noticeId),
+  },
+  // 신청 상세 B3·B17과 상태 변경·제출 기록 B4~B6. 목록과 같은 mock 저장소를 고친다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId',
+    data: ({ applicationId }: Record<string, string>) =>
+      findMockHousingApplicationDetail(applicationId),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/housing-applications/:applicationId',
+    data: ({ applicationId }: Record<string, string>) =>
+      deleteMockHousingApplication(applicationId),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId/next-tasks',
+    data: ({ applicationId }: Record<string, string>) => findMockNextTasks(applicationId),
+  },
+  // 서류 체크 B16·B20·B21·B22(features/documentCheck/mocks.ts). 상세(B21)를 목록(B20)보다 먼저 둔다.
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId/documents/:requirementId',
+    data: ({ applicationId, requirementId }: Record<string, string>) =>
+      findMockDocumentDetail(applicationId, requirementId),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId/documents',
+    data: ({ applicationId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockApplicationDocuments(
+        applicationId,
+        findMockApplicationState(applicationId),
+        (getQueryText(query, 'stage') as DocumentStage | null) ?? null,
+      ),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/housing-applications/:applicationId/document-checks',
+    data: ({ applicationId }: Record<string, string>, body: unknown) =>
+      saveMockDocumentCheck(applicationId, body as DocumentCheckRequest),
+  },
+  {
+    method: 'GET',
+    pattern: '/me/housing-applications/:applicationId/document-progress',
+    data: ({ applicationId }: Record<string, string>) =>
+      findMockDocumentProgress(applicationId, findMockApplicationState(applicationId)),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/housing-applications/:applicationId/status',
+    data: ({ applicationId }: Record<string, string>, body: unknown) =>
+      changeMockApplicationStatus(applicationId, body as StatusChangeRequest),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/housing-applications/:applicationId/submissions/:stage',
+    data: ({ applicationId }: Record<string, string>) => recordMockSubmission(applicationId),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/housing-applications/:applicationId/submissions/:stage',
+    data: ({ applicationId }: Record<string, string>) => cancelMockSubmission(applicationId),
+  },
   { method: 'POST', pattern: '/me/housing-applications', data: mockRecordCreated },
   { method: 'POST', pattern: '/me/housing-applications/manual', data: mockRecordCreated },
   // 추가 질문 A22~A27(features/additionalQuestions/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
@@ -189,19 +343,25 @@ const MOCK_ROUTES: MockRoute[] = [
     data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
       findMockHomeSchedules(query),
   },
+  // 일정 탭 -254. 내 신청 공고 일정만 홈 A21 mock과 같은 일정으로 준다.
+  {
+    method: 'GET',
+    pattern: '/me/preparation/schedules',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockPreparationSchedules(query),
+  },
   {
     method: 'GET',
     pattern: '/me/home/applications',
     data: mockHomeScenarios[DEFAULT_MOCK_SCENARIO].response,
   },
-  // 공고 목록 A11~A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
+  // 공고 목록 A11·A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
   {
     method: 'GET',
     pattern: '/notices',
     data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
       findMockNoticeList(query),
   },
-  { method: 'GET', pattern: '/notices/filter-options', data: mockNoticeFilterOptions },
   {
     method: 'GET',
     pattern: '/notices/count',
@@ -211,13 +371,96 @@ const MOCK_ROUTES: MockRoute[] = [
   {
     method: 'GET',
     pattern: '/notices/:noticeId',
-    data: ({ noticeId }: Record<string, string>) => findMockSummary(noticeId),
+    // 신청 관리 mock 기록이 연결한 공고면 이름·유형을 그 기록에 맞춘다.
+    data: ({ noticeId }: Record<string, string>) => ({
+      ...findMockSummary(noticeId),
+      ...findMockLinkedNotice(noticeId),
+    }),
   },
   {
     method: 'GET',
     pattern: '/notices/:noticeId/recruit-units',
     data: ({ noticeId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
       findMockRecruitUnits(noticeId, getQueryText(query, 'trackId')),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/complexes',
+    data: ({ noticeId }: Record<string, string>) => findMockComplexes(noticeId),
+  },
+  {
+    method: 'GET',
+    pattern: '/notices/:noticeId/floor-plans',
+    data: ({ noticeId }: Record<string, string>) => findMockFloorPlans(noticeId),
+  },
+  // 공고별 찜 F1~F3(-593, features/houseLike/mocks.ts). 앱이 켜져 있는 동안 메모리에 저장한다.
+  {
+    method: 'GET',
+    pattern: '/me/notices/:noticeId/house-likes',
+    data: ({ noticeId }: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      listMockHouseLikes(noticeId, getQueryText(query, 'trackId')),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/notices/:noticeId/house-likes/:recruitUnitId/:houseType',
+    data: (
+      { noticeId, recruitUnitId, houseType }: Record<string, string>,
+      _body: unknown,
+      query: ApiQuery,
+    ) => likeMockHouse(noticeId, recruitUnitId, houseType, getQueryText(query, 'trackId')),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/notices/:noticeId/house-likes/:recruitUnitId/:houseType',
+    data: (
+      { noticeId, recruitUnitId, houseType }: Record<string, string>,
+      _body: unknown,
+      query: ApiQuery,
+    ) => unlikeMockHouse(noticeId, recruitUnitId, houseType, getQueryText(query, 'trackId')),
+  },
+  // 저장한 주택 F4~F6(-594, features/houseLike/mocks.ts). 공고마다 하나를 메모리에 둔다.
+  {
+    method: 'PUT',
+    pattern: '/me/notices/:noticeId/saved-house/:recruitUnitId/:houseType',
+    data: ({ noticeId, recruitUnitId, houseType }: Record<string, string>) =>
+      saveMockHouse(noticeId, recruitUnitId, houseType),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/notices/:noticeId/saved-house',
+    data: ({ noticeId }: Record<string, string>) => clearMockSavedHouse(noticeId),
+  },
+  { method: 'GET', pattern: '/me/saved-houses', data: () => listMockSavedHouses() },
+  // 내 장소 U6~U10·출퇴근 경로 A29(-627, features/commute/mocks.ts). 고정 경로 search를 :placeId보다 먼저 둔다.
+  {
+    method: 'GET',
+    pattern: '/me/places/search',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      searchMockPlaces(getQueryText(query, 'query') ?? ''),
+  },
+  { method: 'GET', pattern: '/me/places', data: () => listMockPlaces() },
+  {
+    method: 'POST',
+    pattern: '/me/places',
+    data: (_params: Record<string, string>, body: unknown) =>
+      createMockPlace(body as PlaceSaveRequest),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/places/:placeId',
+    data: ({ placeId }: Record<string, string>, body: unknown) =>
+      updateMockPlace(placeId, body as PlaceSaveRequest),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/places/:placeId',
+    data: ({ placeId }: Record<string, string>) => deleteMockPlace(placeId),
+  },
+  {
+    method: 'POST',
+    pattern: '/me/commutes',
+    data: (_params: Record<string, string>, body: unknown) =>
+      findMockCommute(body as { placeId: string; origins: CommuteOrigin[] }),
   },
   {
     method: 'GET',
@@ -273,6 +516,17 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/assessments/:assessmentId/ranking',
     data: ({ assessmentId }: Record<string, string>) => findMockRanking(assessmentId, 'ready'),
   },
+  // 직접 확인 줄 「해당 없음」 체크 A31·A32(-485). 앱이 켜져 있는 동안 메모리에 저장한다.
+  {
+    method: 'PUT',
+    pattern: '/me/assessments/:assessmentId/direct-checks/:conditionId',
+    data: ({ conditionId }: Record<string, string>) => saveMockDirectCheck(conditionId, true),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/assessments/:assessmentId/direct-checks/:conditionId',
+    data: ({ conditionId }: Record<string, string>) => saveMockDirectCheck(conditionId, false),
+  },
   {
     method: 'PUT',
     pattern: '/me/notices/:noticeId/my-track',
@@ -280,6 +534,24 @@ const MOCK_ROUTES: MockRoute[] = [
       trackId: (body as MyTrackRequest).trackId,
       isMyTrack: true,
     }),
+  },
+  // 알림 설정(FUT-01, features/notification/mocks.ts). 저장한 값을 다음 조회에 돌려준다.
+  {
+    method: 'GET',
+    pattern: '/me/notification-preferences',
+    data: () => getMockNotificationPreferences(),
+  },
+  {
+    method: 'PUT',
+    pattern: '/me/notification-preferences',
+    data: (_params: Record<string, string>, body: unknown) =>
+      replaceMockNotificationPreferences(body as NotificationPreferencesRequest),
+  },
+  // 푸시 기기 등록(-558). 응답에 data가 없어 빈 값만 돌려준다.
+  {
+    method: 'PUT',
+    pattern: '/me/push-devices/:installationId',
+    data: {},
   },
   // 근거 A7·A8·A9는 근거 목 데이터(features/evidence/mocks.ts)를 쓴다. 대상마다 근거 모양·실패가 다르다.
   {
@@ -297,6 +569,24 @@ const MOCK_ROUTES: MockRoute[] = [
 ];
 
 /** 쿼리의 문자열 값. 없으면 null */
+/** B2 `scope` 쿼리. 모르는 값이면 전체로 본다. */
+/**
+ * 서류 mock이 지금 단계를 정하도록 신청 관리 mock(B3)의 상태·절차를 꺼낸다(-212).
+ * 기능끼리 import하지 않게 이 표에서 잇는다. 기록이 없거나 불러오기 실패 시나리오면 null(기본 단계).
+ */
+function findMockApplicationState(applicationId: string): MockApplicationState | null {
+  try {
+    const { status, statusFlow } = findMockHousingApplicationDetail(applicationId);
+    return { status, statusFlow };
+  } catch {
+    return null;
+  }
+}
+
+function toApplicationScope(value: string | null): ApplicationScope | null {
+  return value === 'ACTIVE' || value === 'CLOSED' ? value : null;
+}
+
 function getQueryText(query: ApiQuery, name: string): string | null {
   const value = query[name];
   return typeof value === 'string' ? value : null;

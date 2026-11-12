@@ -4,16 +4,17 @@
 import { requestApi } from '@/api/client';
 import { getApplicantTypeLabel, getSupplyClassLabel } from '@/features/announcementDetail/labels';
 import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
+import { getNoticeLine } from '@/features/multipleApplication/wording';
+import { toScheduleItemsInRange } from '@/features/schedule/schedulePeriods';
+import type { ScheduleItem } from '@/features/schedule/types';
 import type { DateKey } from '@/utils/date';
 
-import { getAsOfDate } from '@/features/announcements/receipt';
+import { getAsOfDate } from '@/utils/date';
 import type {
   AnnouncementSummary,
   HomeApplicationsResponse,
   HomeScheduleResponse,
   MyApplication,
-  ScheduleEvent,
-  SchedulePoint,
 } from './types';
 
 /** A20 「내게 맞는 공고」 세 칸(접수 전·접수 중·접수 마감). regionCodes가 비면 전국. */
@@ -23,43 +24,33 @@ export function getHomeNoticeCounts(regionCodes: string[]): Promise<Announcement
   });
 }
 
-const EVENT_NAMES: Record<string, string> = {
-  APPLY: '접수',
-  DOC_SUBMIT: '서류 제출',
-};
-
-/** 일정 이름. 접수 기간은 '접수 시작'·'접수 마감' 두 점이 된다. 모르는 코드면 원문 표기를 쓴다. */
-function getEventLabel(event: string, point: SchedulePoint, sourceLabel: string): string {
-  const name = EVENT_NAMES[event] ?? sourceLabel;
-  if (point === 'START') {
-    return `${name} 시작`;
-  }
-  return point === 'END' ? `${name} 마감` : name;
-}
-
 export interface HomeSchedules {
   today: DateKey;
-  events: ScheduleEvent[];
+  items: ScheduleItem[];
 }
 
-/** A21 주간 달력 일정. from·to는 포함, 최대 31일. regionCodes(5자리 지역 코드)가 비면 전국. */
+/**
+ * A21 주간 달력 일정. from·to는 포함, 최대 31일. regionCodes(5자리 지역 코드)가 비면 전국.
+ * 관심 지역 공고는 접수 기간 내내 보이도록 범위를 걸친 기간의 시작·끝도 받아(`includeOverlapping`)
+ * 일정 탭처럼 기간으로 묶는다. 내 신청 일정이 있는 공고는 관심 지역 일정을 빼 한 번만 보인다(-669).
+ */
 export async function listHomeSchedules(
   from: DateKey,
   to: DateKey,
   regionCodes: string[],
 ): Promise<HomeSchedules> {
   const response = await requestApi<HomeScheduleResponse>('GET', '/me/home/schedules', {
-    query: { from, to, region: regionCodes },
+    query: { from, to, region: regionCodes, includeOverlapping: true },
   });
+  const myNoticeIds = new Set(
+    response.events.filter((event) => event.isMyApplication).map((event) => event.noticeId),
+  );
+  const events = response.events.filter(
+    (event) => event.isMyApplication || !myNoticeIds.has(event.noticeId),
+  );
   return {
     today: getAsOfDate(response.asOf),
-    events: response.events.map((event) => ({
-      id: event.eventId,
-      date: event.date,
-      label: getEventLabel(event.event, event.point, event.sourceLabel),
-      announcementId: event.noticeId,
-      announcementTitle: event.noticeTitle,
-    })),
+    items: toScheduleItemsInRange(events, from, to),
   };
 }
 
@@ -108,7 +99,10 @@ export function toHomeApplications(response: HomeApplicationsResponse): HomeAppl
       summary: getSummary(item),
       status: item.status,
       isCorrected: item.corrected,
-      multipleApplicationNotice: item.multipleApplicationNotice,
+      // 문장은 FE가 문형 코드로 만든다(ADR 0013). 그리지 못하는 안내면 줄을 숨긴다.
+      multipleApplicationNotice: item.multipleApplicationNotice
+        ? getNoticeLine(item.multipleApplicationNotice, 'card')
+        : null,
     })),
   };
 }

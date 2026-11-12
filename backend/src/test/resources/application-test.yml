@@ -14,6 +14,8 @@ spring:
   # 그래서 테스트가 각자 PC에 설치한 DB나 .env에 기대지 않는다
 
 oinkoink:
+  push:
+    enabled: false
   test:
     postgres:
       # BE 기술 스택의 PostgreSQL 버전과 같게 한다. 버전이 다르면 운영에서만 나는 SQL 오류를 테스트가 놓친다
@@ -37,11 +39,27 @@ oinkoink:
     authorize-uri: https://kauth.example.test/oauth/authorize
     token-uri: http://127.0.0.1:1/oauth/token
     user-info-uri: http://127.0.0.1:1/v2/user/me
+    token-info-uri: http://127.0.0.1:1/v1/user/access_token_info
+    app-id: 1234
     client-id: test-only-kakao-client-id
     client-secret: test-only-kakao-client-secret
     redirect-uri: https://app.example.test/auth/kakao/callback
     connect-timeout: 2s
     read-timeout: 5s
+  kakao-local:
+    # 테스트는 진짜 카카오를 부르지 않는다. 가짜 주소라 검색은 503이다(클라이언트는 가짜 서버로 따로 본다)
+    keyword-uri: http://127.0.0.1:1/v2/local/search/keyword.json
+    rest-api-key: test-only-kakao-local-key
+    connect-timeout: 2s
+    read-timeout: 5s
+  tmap:
+    # 테스트는 진짜 TMAP을 부르지 않는다. 키를 비워 모든 칸이 UNAVAILABLE이다(클라이언트는 가짜 서버로 따로 본다)
+    transit-uri: http://127.0.0.1:1/transit/routes
+    app-key: ""
+    daily-call-limit: 200
+    connect-timeout: 2s
+    read-timeout: 10s
+    cache-ttl: 10m
 
 # 외부 서비스 키(S3·TMAP·LLM 등)가 앱에 생기면 같은 설정 이름으로 여기에 test-only-... 가짜 값을 넣는다.
 # 테스트가 진짜 외부 서비스를 부르지 않게 하고, 진짜 키가 저장소에 올라가지 않게 하기 위해서다

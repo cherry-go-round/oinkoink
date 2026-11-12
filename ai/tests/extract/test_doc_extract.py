@@ -471,6 +471,36 @@ def test_doc_message_lists_points_items(make_clause, make_document) -> None:
     )
 
 
+def test_doc_message_lists_rank_items_after_points(make_clause, make_document) -> None:
+    """652: 순위 규칙이 지어 쓴 topic(OTHER_*)을 서류 호출이 같이 쓰게 순위 항목을 붙인다."""
+    clause = make_clause("C-aaaaaaaa-0001", "신청자격 증명서 " + "가" * 400, ["6 제출서류"])
+    bundle = _find(build_bundles(make_document([clause])), "DOC-B01")
+    llm = _FakeLLM(LLMDocExtraction(doc_requirements=[]))
+    contents: list[str] = []
+    parse = llm.parse
+
+    def capture(**kwargs):
+        contents.append(kwargs["messages"][0]["content"])
+        return parse(**kwargs)
+
+    llm.parse = capture
+
+    extract_documents(
+        bundle,
+        llm=llm,
+        model="m",
+        notice_version_id=NV,
+        points_lines=["POINTS_SUBSCRIPTION: 청약 납입 횟수"],
+        rank_lines=["WELFARE_BASIC: 일반공급 1순위 가목", "OTHER_MERIT: 일반공급 1순위 나목"],
+    )
+
+    assert contents[0].endswith(
+        "### 이 공고의 배점 항목 (코드: 원문 이름)\n- POINTS_SUBSCRIPTION: 청약 납입 횟수\n\n"
+        "### 이 공고의 순위 항목 (코드: 원문 이름)\n"
+        "- WELFARE_BASIC: 일반공급 1순위 가목\n- OTHER_MERIT: 일반공급 1순위 나목"
+    )
+
+
 def test_points_selected_condition_converts(make_clause, make_document) -> None:
     clause = make_clause("C-aaaaaaaa-0001", "청약순위확인서 " + "가" * 400, ["6 제출서류"])
     bundle = _find(build_bundles(make_document([clause])), "DOC-B01")

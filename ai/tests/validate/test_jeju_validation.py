@@ -42,8 +42,8 @@ class ReplayLLM:
 
 
 @pytest.fixture(scope="module")
-def reports(jeju_bundles, jeju_documents, recorded_columns):
-    by_id = {b.bundle_id: b for b in jeju_bundles}
+def reports(jeju_bundles_226, jeju_documents, recorded_columns):
+    by_id = {b.bundle_id: b for b in jeju_bundles_226}
     validate_all = create_bundle_validator(jeju_documents)
 
     def validate(converted, bundle):

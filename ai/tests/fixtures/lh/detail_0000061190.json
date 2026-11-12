@@ -47,5 +47,23 @@
         "SS_CODE": "Y"
       }
     ]
+  },
+  {
+    "dsSbd": [
+      {
+        "LCT_ARA_DTL_ADR": "갈매중앙로25 (갈매6단지)",
+        "BZDT_NM": "구리갈매(09,보금4) S1",
+        "EDC_FCL_CTS": "최초 입주자모집공고문 참조",
+        "MIN_MAX_RSDN_DDO_AR": "59.97 ~ 84.96",
+        "SUM_TOT_HSH_CNT": "481",
+        "TFFC_FCL_CTS": "최초 입주자모집공고문 참조",
+        "LCT_ARA_ADR": "경기도 구리시 갈매동",
+        "CVN_FCL_CTS": "최초 입주자모집공고문 참조",
+        "HTN_FMLA_DS_CD_NM": "지역난방",
+        "IDT_FCL_CTS": "최초 입주자모집공고문 참조",
+        "SPL_INF_GUD_FCTS": "",
+        "MVIN_XPC_YM": "2018년 11월"
+      }
+    ]
   }
 ]

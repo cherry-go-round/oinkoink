@@ -13,7 +13,12 @@ from oinkoink_ai.extract.llm_models import (
 )
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 from oinkoink_ai.validate import create_bundle_validator
-from oinkoink_ai.validate.checks import HOUSEHOLD_ONLY, NOT_COVERED, OUT_OF_SCOPE
+from oinkoink_ai.validate.checks import (
+    HOUSEHOLD_ONLY,
+    NOT_COVERED,
+    OUT_OF_SCOPE,
+    _is_member_branch_with_size,
+)
 
 NV = "NV-TEST-1"
 
@@ -30,8 +35,9 @@ def _asset_rule(make_rule, value, **changes):
 
 
 def _birth_rule(make_rule, value):
-    condition = {"cmp": ">=", "left": {"user": "birth_date"}, "right": {"const": value}}
-    return make_rule(key="R3", topic_code="AGE", condition_json=json.dumps(condition))
+    # 날짜 근거 대조용. 신청자 birth_date 날짜 비교는 524 검사에 걸리므로 혼인일로 쓴다
+    condition = {"cmp": ">=", "left": {"user": "marriage_date"}, "right": {"const": value}}
+    return make_rule(key="R3", topic_code="MARITAL", condition_json=json.dumps(condition))
 
 
 def test_number_in_source_passes(condition_case, make_rule, make_output) -> None:
@@ -90,6 +96,61 @@ def test_lookup_cell_not_in_table_is_no_evidence(
     )
     failures = _check(case, make_output(make_rule(), lookup_tables=[table]))
 
+    assert [(f.target_key, f.reason) for f in failures] == [("LT1", FailureReason.NO_EVIDENCE)]
+
+
+def _percent_table_case(make_clause, make_document, year_text):
+    path = ["■ 소득 및 자산보유 기준"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "■ 소득 및 자산보유 기준", path),
+        make_clause(
+            "C-aaaaaaaa-0002", f"{year_text} 기준. 출산자녀 1인 10% 가산. " + "가" * 300, path
+        ),
+        make_clause("C-aaaaaaaa-0003", f"| 가구원수 | {year_text} 70% |", path),
+        make_clause(
+            "C-aaaaaaaa-0003-r001",
+            "가구원수: 3인 | 70%: 5,717,900원",
+            path,
+            parent_clause_id="C-aaaaaaaa-0003",
+        ),
+    ]
+    document = make_document(clauses)
+    return build_bundles(document)[0], [document]
+
+
+def _percent_table_output(make_rule, make_output, percent):
+    """648-v1: 공고에 없는 3인 80% 금액은 비율로 내고 변환이 참조 금액으로 채운다."""
+    table = LLMLookupTable(
+        key="LT1",
+        table_kind="INCOME_THRESHOLD",
+        variant_code="",
+        apply_track_label="",
+        source_clause_id="C-aaaaaaaa-0003",
+        axes=[LLMLookupAxis(name="household_size", values=["3"])],
+        cells=[LLMLookupCell(key=["3"], value=percent)],
+        unit="percent",
+        origin="EXTERNAL",
+        source_label="소득 기준표",
+        evidence_clause_ids=[],
+    )
+    return make_output(make_rule(), lookup_tables=[table])
+
+
+def test_reference_amounts_count_as_evidence_for_external_table(
+    make_clause, make_document, make_rule, make_output
+):
+    case = _percent_table_case(make_clause, make_document, "2025년 도시근로자 월평균 소득")
+
+    assert _check(case, _percent_table_output(make_rule, make_output, 80.0)) == []
+
+
+def test_external_table_without_data_year_is_checked_against_notice(
+    make_clause, make_document, make_rule, make_output
+):
+    case = _percent_table_case(make_clause, make_document, "도시근로자 월평균 소득")
+    failures = _check(case, _percent_table_output(make_rule, make_output, 80.0))
+
+    # 연도를 못 찾으면 변환이 채우지 않고(EXTERNAL_DEPENDENCY), 비율 칸은 근거 숫자로도 걸린다
     assert [(f.target_key, f.reason) for f in failures] == [("LT1", FailureReason.NO_EVIDENCE)]
 
 
@@ -305,3 +366,115 @@ def test_disqualification_column_alone_passes(
 
     assert len(llm.contents) == 1
     assert report.rules[0].validation_status == ValidationStatus.PASSED
+
+
+def _sigungu_failures(case, make_rule, make_output, condition):
+    rule = make_rule(key="R5", topic_code="RESIDENCE", condition_json=json.dumps(condition))
+    failures = _check(case, make_output(make_rule(), rule))
+    return [(f.target_key, f.reason) for f in failures if "시·군·구 칸" in f.detail]
+
+
+def test_sigungu_column_with_sido_value_asks_retry(condition_case, make_rule, make_output) -> None:
+    """시·군·구 칸에 시·도 이름만 넣으면 재추출한다(501 정선 B16 「강원특별자치도」)."""
+    wrong = [
+        {
+            "cmp": "==",
+            "left": {"user": "spouse_residence_sigungu"},
+            "right": {"const": "강원특별자치도"},
+        },
+        {"in": {"user": "residence_sigungu"}, "set": ["강원특별자치도 정선군", "서울특별시"]},
+    ]
+    for condition in wrong:
+        assert _sigungu_failures(condition_case, make_rule, make_output, condition) == [
+            ("R5", FailureReason.SCHEMA_INVALID)
+        ], condition
+
+
+def test_sigungu_with_sido_prefix_and_sido_column_pass(
+    condition_case, make_rule, make_output
+) -> None:
+    passing = [
+        {"in": {"user": "spouse_residence_sigungu"}, "set": ["강원특별자치도 정선군"]},
+        {"in": {"user": "spouse_residence_sido"}, "set": ["강원특별자치도"]},
+        {"cmp": "==", "left": {"user": "residence_sido"}, "right": {"const": "강원특별자치도"}},
+    ]
+    for condition in passing:
+        assert _sigungu_failures(condition_case, make_rule, make_output, condition) == [], condition
+
+
+def _birth_failures(case, make_rule, make_output, condition):
+    rule = make_rule(key="R6", topic_code="AGE", condition_json=json.dumps(condition))
+    failures = _check(case, make_output(make_rule(), rule))
+    return [(f.target_key, f.reason) for f in failures if "date_diff(birth_date" in f.detail]
+
+
+def test_applicant_birth_date_compared_with_date_asks_retry(
+    condition_case, make_rule, make_output
+) -> None:
+    """신청자 생년월일을 날짜와 직접 비교하면 재추출한다(524 김제 B01 방향 뒤집힘)."""
+    wrong = [
+        {"cmp": "<=", "left": {"const": "1966-09-07"}, "right": {"user": "birth_date"}},
+    ]
+    for condition in wrong:
+        assert _birth_failures(condition_case, make_rule, make_output, condition) == [
+            ("R6", FailureReason.SCHEMA_INVALID)
+        ], condition
+
+
+def test_age_and_member_birth_date_pass(condition_case, make_rule, make_output) -> None:
+    age = {
+        "date_diff": {
+            "from": {"user": "birth_date"},
+            "to": {"notice": "notice_date"},
+            "unit": "years",
+        }
+    }
+    passing = [
+        {"cmp": ">=", "left": age, "right": {"const": 60, "unit": "years"}},
+        # 출생일 범위는 양 끝이 원문 그대로라 방향을 틀릴 수 없다(제주 B04)
+        {
+            "between": {"user": "birth_date"},
+            "min": {"const": "1986-11-05"},
+            "max": {"const": "2007-11-04"},
+        },
+        # 출생자녀 「2023.3.28 이후 출생」은 세대원 날짜 비교가 맞다
+        {
+            "quantify": "any",
+            "scope": "HS-x",
+            "where": {
+                "cmp": ">=",
+                "left": {"member": "birth_date"},
+                "right": {"const": "2023-03-28"},
+            },
+        },
+    ]
+    for condition in passing:
+        assert _birth_failures(condition_case, make_rule, make_output, condition) == [], condition
+
+
+def _member_branch(size_key):
+    return {
+        "all": [
+            {"cmp": "==", "left": {"user": "is_household_head"}, "right": {"const": False}},
+            {
+                "cmp": "<=",
+                "left": {"user": "applicant_monthly_income"},
+                "right": {"lookup": "LT-1", "key": {"household_size": size_key}},
+            },
+        ]
+    }
+
+
+def test_member_branch_with_household_size_is_caught() -> None:
+    """세대원(본인 기준) 갈래가 세대 인원으로 기준표를 찾으면 재추출한다(524 정선 B10·SH B20)."""
+    wrong = _member_branch({"derived": "household_size", "scope": "HS-1"})
+    head = {
+        "all": [
+            {"cmp": "==", "left": {"user": "is_household_head"}, "right": {"const": True}},
+            {"cmp": "<=", "left": {"const": 1}, "right": {"derived": "household_size"}},
+        ]
+    }
+
+    assert _is_member_branch_with_size(wrong)
+    assert not _is_member_branch_with_size(_member_branch({"const": 1}))
+    assert not _is_member_branch_with_size(head)  # 세대주 갈래는 세대 인원이 맞다

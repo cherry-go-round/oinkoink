@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import { LinkLabel } from '@/components/LinkLabel';
 import type { EvidenceTarget } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
@@ -141,7 +142,7 @@ function PointsRowView({
               }
               hitSlop={spacing[8]}
             >
-              <Text style={styles.link}>공고문에서 보기 ›</Text>
+              <LinkLabel label="공고문에서 보기" style={styles.link} />
             </Pressable>
           ) : null}
         </View>
@@ -193,7 +194,7 @@ const styles = StyleSheet.create({
   list: {
     paddingVertical: fineSpacing[2],
     paddingHorizontal: fineSpacing[14],
-    borderRadius: radius[14],
+    borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
   },
   value: {

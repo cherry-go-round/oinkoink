@@ -22,11 +22,14 @@ import type {
   ConditionsResponse,
   DepositConversionOption,
   DepositConversionResponse,
+  DirectCheckResponse,
   FileAccessResponse,
   HousingUnitDetail,
   MyTrackRequest,
   MyTrackResponse,
+  NoticeComplexesResponse,
   NoticeFilesResponse,
+  NoticeFloorPlansResponse,
   NoticeInfo,
   NoticeSchedule,
   NoticeSummaryResponse,
@@ -61,6 +64,22 @@ export async function listHousingUnits(
   );
 }
 
+/** 주택 탭 단지 위치·생활환경(A28 `GET /notices/{noticeId}/complexes`). 신청 구분과 상관없이 공고 단위다. */
+export async function listNoticeComplexes(noticeId: string): Promise<NoticeComplexesResponse> {
+  return requestApi<NoticeComplexesResponse>(
+    'GET',
+    `/notices/${encodeURIComponent(noticeId)}/complexes`,
+  );
+}
+
+/** 공고 평면도(A30 `GET /notices/{noticeId}/floor-plans`, -628). 이미지 서명 주소는 5분이면 만료된다. */
+export async function listFloorPlans(noticeId: string): Promise<NoticeFloorPlansResponse> {
+  return requestApi<NoticeFloorPlansResponse>(
+    'GET',
+    `/notices/${encodeURIComponent(noticeId)}/floor-plans`,
+  );
+}
+
 /** 모집단위의 임대조건(A17 `GET /notices/{noticeId}/rent-conditions`). */
 export async function listRentConditions(
   noticeId: string,
@@ -78,7 +97,7 @@ export async function listRentConditions(
  * 보증금 전환(A18 `GET /notices/{noticeId}/rent-conditions/{rentConditionId}/conversion`).
  * 서버가 고를 수 있는 보증금 단계와 그때 월 임대료를 한 번에 준다. 슬라이더를 움직일 때마다 부르지 않는다.
  */
-export async function getDepositConversion(
+async function getDepositConversion(
   noticeId: string,
   rentConditionId: string,
 ): Promise<DepositConversionResponse> {
@@ -135,7 +154,7 @@ export async function getHousingUnit(
 }
 
 /** 공고 첨부 목록(A10 `GET /notices/{noticeId}/files`). 판정 미지원·분석 실패 공고도 목록을 준다. */
-export async function listNoticeFiles(noticeId: string): Promise<NoticeFilesResponse> {
+async function listNoticeFiles(noticeId: string): Promise<NoticeFilesResponse> {
   return requestApi<NoticeFilesResponse>('GET', `/notices/${encodeURIComponent(noticeId)}/files`);
 }
 
@@ -154,7 +173,7 @@ export async function getNoticeInfo(noticeId: string): Promise<NoticeInfo> {
 }
 
 /** 공고 일정(A16 `GET /notices/{noticeId}/schedule`). trackId를 주면 공고 공통 일정과 그 신청 구분 일정만 온다. */
-export async function listScheduleEvents(
+async function listScheduleEvents(
   noticeId: string,
   trackId: string | null,
 ): Promise<ScheduleResponse> {
@@ -267,6 +286,29 @@ export async function getConditions(
     );
   }
   return findMockConditions(assessmentId, scenario);
+}
+
+function getDirectCheckPath(assessmentId: string, conditionId: string): string {
+  return `/me/assessments/${encodeURIComponent(assessmentId)}/direct-checks/${encodeURIComponent(conditionId)}`;
+}
+
+/**
+ * 직접 확인 줄 「해당 없음」 체크(A31 `PUT /me/assessments/{assessmentId}/direct-checks/{conditionId}`, -665).
+ * 이미 체크했어도 같은 응답이다. 판정 결과는 바뀌지 않는다.
+ */
+export async function checkDirectCondition(
+  assessmentId: string,
+  conditionId: string,
+): Promise<DirectCheckResponse> {
+  return requestApi<DirectCheckResponse>('PUT', getDirectCheckPath(assessmentId, conditionId));
+}
+
+/** 직접 확인 줄 체크 풀기(A32 `DELETE`, 경로는 A31과 같다). 체크하지 않았어도 같은 응답이다. */
+export async function uncheckDirectCondition(
+  assessmentId: string,
+  conditionId: string,
+): Promise<DirectCheckResponse> {
+  return requestApi<DirectCheckResponse>('DELETE', getDirectCheckPath(assessmentId, conditionId));
 }
 
 /** 보는 경로의 예상 순위·가점(A4 `GET /me/assessments/{assessmentId}/ranking`). */

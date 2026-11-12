@@ -9,8 +9,9 @@ import httpx2
 import pytest
 
 from oinkoink_ai.collect import GHCollector, GHNoticeClient, collect_notices
-from oinkoink_ai.collect.gh import decide_attachment_use, parse_attachments
-from oinkoink_ai.collect.models import AttachmentUse, ListedNotice
+from oinkoink_ai.collect.base import recheck_notice
+from oinkoink_ai.collect.gh import decide_attachment_use, parse_attachments, parse_gh_complexes
+from oinkoink_ai.collect.models import AttachmentUse, ComplexInfo, ListedNotice
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.schema.codes import Agency, CollectStatus, DocumentKind, FileFormat
 from oinkoink_ai.store.object_store import MemoryObjectStore
@@ -139,6 +140,7 @@ def test_lists_rows_with_category_region_and_raw_title(make_settings, fake_gh: F
         "deadline": "2026-10-28",
         "state": "접수마감",
     }
+    assert first.closes_on == date(2026, 10, 28) and first.is_closed  # deadline·state(518)
     assert first.post_url is not None
     assert first.post_url.startswith(f"{BASE}/sb/sr/sr7150/selectPbancDetailView.do?previewYn=N")
     assert "pbancNo=839" in first.post_url
@@ -443,3 +445,56 @@ def test_retries_server_error_but_not_not_found(make_settings) -> None:
 )
 def test_decide_attachment_use(name: str, expected) -> None:
     assert decide_attachment_use(name) == expected
+
+
+def _recheck_685(make_settings, fake_gh: FakeGH, known: set[str]):
+    with _client(make_settings, fake_gh) as client:
+        return recheck_notice(
+            GHCollector(client), MemoryObjectStore(), _listed("685", "05", "장기전세"),
+            frozenset(known), [], download=False,
+        )  # fmt: skip
+
+
+def test_recheck_compares_attachment_urls_with_update_time(make_settings, fake_gh) -> None:
+    """GH는 같은 글에 정정 파일을 더한다(685: 다른 첨부는 v=20250203…, 하나만 v=20250210…, 366)."""
+    with _client(make_settings, fake_gh) as client:
+        detail = GHCollector(client).fetch_detail(_listed("685", "05", "장기전세"))
+    urls = {ref.source_url: ref.source_label for ref in detail.attachments}
+    assert all("&v=" in url for url in urls)
+    later = [url for url in urls if url.endswith("v=20250210141218")]
+    assert len(later) == 1
+
+    assert not _recheck_685(make_settings, fake_gh, set(urls)).changed
+    before_fix = _recheck_685(make_settings, fake_gh, set(urls) - set(later))
+    assert before_fix.changed and before_fix.changed_labels == (urls[later[0]],)
+
+
+# 상세의 지구 묶음(507). 뒤쪽 접수처 칸에도 「소재지」가 있다
+GH_COMPLEX_HTML = """
+<div id="tab1"><table>
+<tr><th scope="row">지구명</th><td>화성진안1 경기행복주택</td></tr>
+<tr><th scope="row">소재지</th>
+<td>경기도 화성시 병점구 진안동 938 화성진안1 행복주택 1동   <a href="#">지도보기</a></td></tr>
+<tr><th scope="row">입주예정월</th><td>별도안내</td></tr>
+</table>
+<table><tr><th>소재지</th><td>경기도 오산시 내삼미동 861-16 세교프라자 401호</td></tr></table>
+</div>
+<div id="tab2"><table>
+<tr><th scope="row">지구명</th><td>안성공도 국민 참아름 2단지</td></tr>
+<tr><th scope="row">소재지</th><td>경기도 안성시 공도읍 만정리 783-2 경기도시공사참아름</td></tr>
+<tr><th scope="row">입주예정월</th><td>2027.04</td></tr>
+</table></div>
+<div id="tab3"><table><tr><th scope="row">지구명</th><td>소재지 없는 지구</td></tr></table></div>
+"""
+
+
+def test_parse_gh_complexes_reads_district_address() -> None:
+    assert parse_gh_complexes(GH_COMPLEX_HTML) == [
+        ComplexInfo(
+            "화성진안1 경기행복주택", "경기도 화성시 병점구 진안동 938", "", "", "별도안내"
+        ),
+        ComplexInfo(
+            "안성공도 국민 참아름 2단지", "경기도 안성시 공도읍 만정리 783-2", "", "", "2027.04"
+        ),
+    ]
+    assert parse_gh_complexes("<html>지구 없음</html>") == []

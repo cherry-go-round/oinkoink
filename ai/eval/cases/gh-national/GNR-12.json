@@ -1,0 +1,161 @@
+{
+  "case_id": "GNR-12",
+  "product_key": "GH|NATIONAL|국민임대",
+  "notice_version_id": "NV-GH-843-1",
+  "judge_date": "2026-11-24",
+  "title": "부부 + 2020년생·2024년생 자녀 4인, 소득 합 750만(+20% 이하, +10% 초과) → 1순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1984-04-04",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 안성시",
+      "residence_move_in_date": "2018-03-01",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 4500000,
+      "applicant_total_assets": 60000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": true,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "residence_start_date": "2018-03-01",
+      "is_sme_manufacturing_worker": false,
+      "is_construction_worker_1yr": false,
+      "has_subscription_account": true,
+      "subscription_account_type": "COMPREHENSIVE_SAVINGS",
+      "subscription_join_date": "2016-01-10",
+      "subscription_payment_count": 30,
+      "subscription_payment_amount": 3000000,
+      "is_engaged": false,
+      "marriage_date": "2019-05-10",
+      "spouse_has_income": true,
+      "spouse_monthly_income": 3000000,
+      "spouse_total_assets": 20000000,
+      "spouse_car_value": 0,
+      "spouse_owns_house": false,
+      "co_registered_relations": [
+        "SPOUSE",
+        "CHILD"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1986-06-06",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 3000000,
+          "total_assets": 20000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2020-06-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      },
+      {
+        "member_id": "M3",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2024-09-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "last_national_rental_contract_date",
+      "rental_move_reason"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.09. 현재 성년자(만 19세 이상)인 무주택세대구성원",
+      "pages": [
+        "공고문 p.6 4. 신청자격",
+        "공고문 p.6 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "가구원수 4인, 소득 합 450만 + 300만 = 750만",
+      "pages": [
+        "공고문 p.7 소득 기준",
+        "공고문 p.20 소득 및 자산 산정방법"
+      ]
+    },
+    {
+      "condition": "'23.3.28. 이후 출생 자녀 1명 + 그 전 출생 (미성년) 자녀 → +20%: 4인 90% 7,921,982원 이하 → 충족(+10% 7,041,762원은 초과)",
+      "pages": [
+        "공고문 p.7 소득 기준",
+        "공고문 p.7~8 출생자녀 소득·자산 가산"
+      ]
+    },
+    {
+      "condition": "총자산 합 8천만 ≤ 4억1,300만, 자동차 없음",
+      "pages": [
+        "공고문 p.8 자산 기준"
+      ]
+    },
+    {
+      "condition": "39·49형 1순위: 공고일 현재 주민등록표등본상 안성시 거주. 59형 1순위: 청약 24회 이상 납입. 3순위(1·2순위 외)에는 해당하지 않음. 59형 2순위(6회 이상)는 원문만으로 갈리지 않아 채점하지 않음",
+      "pages": [
+        "공고문 p.4 일반공급 순위 기준"
+      ]
+    }
+  ],
+  "trap": null
+}

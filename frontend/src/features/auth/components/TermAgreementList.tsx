@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Checkbox } from '@/components/form/Checkbox';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { TERMS } from '../terms';
 import type { TermId } from '../types';
 
-const CHECKBOX_SIZE = 24;
 const ROW_HEIGHT = 52;
 
 interface TermAgreementListProps {
@@ -81,15 +81,6 @@ export function TermAgreementList({
   );
 }
 
-/** Figma Selection Control(`4:32`) 체크박스. */
-function Checkbox({ isChecked }: { isChecked: boolean }) {
-  return (
-    <View style={[styles.checkbox, isChecked && styles.checkedCheckbox]}>
-      {isChecked ? <Text style={styles.checkMark}>✓</Text> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -110,24 +101,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: fineSpacing[10],
     alignSelf: 'stretch',
-  },
-  checkbox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: CHECKBOX_SIZE,
-    height: CHECKBOX_SIZE,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius[6],
-    backgroundColor: colors.surface,
-  },
-  checkedCheckbox: {
-    borderColor: colors.textAccent,
-    backgroundColor: colors.textAccent,
-  },
-  checkMark: {
-    ...textStyles.body14Bold,
-    color: colors.textInverse,
   },
   allLabel: {
     ...textStyles.body16Regular,

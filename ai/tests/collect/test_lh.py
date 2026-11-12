@@ -6,7 +6,7 @@ from datetime import date
 import httpx2
 
 from oinkoink_ai.collect import LHCollector, LHNoticeClient, collect_notices
-from oinkoink_ai.collect.models import AttachmentUse
+from oinkoink_ai.collect.models import AttachmentUse, ComplexInfo
 from oinkoink_ai.schema.codes import CollectStatus, DocumentKind, FileFormat
 from oinkoink_ai.store.object_store import MemoryObjectStore
 
@@ -24,6 +24,21 @@ def _collect(make_settings, fake_lh: FakeLH, store: MemoryObjectStore | None = N
         return collect_notices(
             collector, store or MemoryObjectStore(), date(2026, 10, 1), date(2026, 10, 31)
         )
+
+
+def test_list_reads_deadline_and_closed_state(make_settings, fake_lh: FakeLH) -> None:
+    """목록 `CLSG_DT`·`PAN_SS`를 마감일·「마감」 상태로 읽는다(518 처리 순서)."""
+    client = LHNoticeClient(
+        make_settings(),
+        http_client=httpx2.Client(transport=httpx2.MockTransport(fake_lh)),
+        sleep=lambda _: None,
+    )
+    with client:
+        listed = LHCollector(client, upp_types=["06"], page_size=2).fetch_notices(
+            date(2026, 10, 1), date(2026, 10, 31)
+        )
+    first = listed[0]
+    assert first.closes_on == date(2026, 11, 4) and not first.is_closed
 
 
 def _files(result, notice_id: str) -> dict[str, object]:
@@ -140,3 +155,33 @@ def test_result_json_has_no_key(make_settings, fake_lh: FakeLH) -> None:
 
     assert FAKE_KEY not in dumped
     assert '"display_only": true' in dumped
+
+
+def test_complexes_from_both_field_names(make_settings, fake_lh: FakeLH) -> None:
+    result = _collect(make_settings, fake_lh)
+    by_id = {n.source_notice_id: n.complexes for n in result.notices}
+
+    # 분양전환형(060): 주소가 동까지만이고 도로명은 상세 칸
+    assert by_id["0000061190"] == [
+        ComplexInfo(
+            name="구리갈매(09,보금4) S1",
+            address="경기도 구리시 갈매동",
+            detail_address="갈매중앙로25 (갈매6단지)",
+            household_count="481",
+            move_in_month="2018년 11월",
+        )
+    ]
+    yangsan = by_id["2015122300020909"]
+    assert [c.name for c in yangsan] == ["양산 물금LH천년나무", "양산사송 H-1BL 행복주택"]
+    assert yangsan[1].address == "경상남도 양산시 동면 내송큰들로 94(양산사송LH 1단지)"
+    assert yangsan[1].detail_address == ""
+    # 매입임대 상세에는 단지 블록이 없다
+    assert by_id["2015122300020945"] == []
+
+
+def test_result_json_has_complexes(make_settings, fake_lh: FakeLH) -> None:
+    result = _collect(make_settings, fake_lh)
+
+    notices = result.to_json_dict()["notices"]
+
+    assert notices[0]["complexes"][0]["address"] == "경기도 구리시 갈매동"

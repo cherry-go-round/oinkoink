@@ -9,6 +9,8 @@ export const noticeDetailKeys = {
   /** A1 내 판정과 정정으로 없어진 내 유형 */
   analysis: (noticeId: string, scenario: MockAnalysisScenarioKey) =>
     ['noticeDetail', 'analysis', noticeId, scenario] as const,
+  /** A3 모든 경로. 직접 확인 체크(A31·A32)는 같은 규칙이 있는 다른 경로 줄도 바꾸므로 저장 뒤 모두 새로 받는다 */
+  allConditions: ['noticeDetail', 'conditions'] as const,
   /** A3 경로별 조건 판정 */
   conditions: (assessmentId: string | null, scenario: MockAnalysisScenarioKey) =>
     ['noticeDetail', 'conditions', assessmentId, scenario] as const,
@@ -26,6 +28,10 @@ export const noticeDetailKeys = {
   /** 주택 탭 목록 */
   housingUnits: (noticeId: string, trackId: string | null) =>
     ['noticeDetail', 'housingUnits', noticeId, trackId] as const,
+  /** A28 주택 탭 단지 위치 */
+  complexes: (noticeId: string) => ['noticeDetail', 'complexes', noticeId] as const,
+  /** A30 공고 평면도 */
+  floorPlans: (noticeId: string) => ['noticeDetail', 'floorPlans', noticeId] as const,
   /** 주택 상세 */
   housingUnit: (noticeId: string, recruitUnitId: string, trackId: string | null) =>
     ['noticeDetail', 'housingUnit', noticeId, recruitUnitId, trackId] as const,

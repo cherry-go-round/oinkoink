@@ -107,10 +107,10 @@ return RegionSelection.matchesAny(codes, actualCodes, coverage.nationwide());
 
 실제 코드:
 
-- [NoticeCandidate](../../../backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeCandidate.java): 묶음과 Javadoc.
-- [NoticeListReader](../../../backend/src/main/java/com/oinkoink/domain/notice/infrastructure/NoticeListReader.java): SQL 컬럼의 묶음별 매핑.
-- [NoticeListService](../../../backend/src/main/java/com/oinkoink/domain/notice/application/NoticeListService.java): 지역 필터·정렬·카드 조립의 사용부.
-- [NoticeListServiceTest](../../../backend/src/test/java/com/oinkoink/domain/notice/application/NoticeListServiceTest.java): 실제 생성 픽스처.
+- [NoticeCandidate](../../../backend/src/main/java/com/oinkoink/domain/notice/search/application/NoticeCandidate.java): 묶음과 Javadoc.
+- [JdbcNoticeListQueryRepository](../../../backend/src/main/java/com/oinkoink/domain/notice/search/infrastructure/JdbcNoticeListQueryRepository.java): SQL 컬럼의 묶음별 매핑.
+- [NoticeListService](../../../backend/src/main/java/com/oinkoink/domain/notice/search/application/NoticeListService.java): 지역 필터·정렬·카드 조립의 사용부.
+- [NoticeListServiceTest](../../../backend/src/test/java/com/oinkoink/domain/notice/search/application/NoticeListServiceTest.java): 실제 생성 픽스처.
 
 ## 타입과 메서드를 나누는 기준
 
@@ -143,7 +143,7 @@ A11 계약 정렬 때 공급 호수 `totalUnits`를 Recruitment에 추가했다.
   공통 응답 타입을 import하고 Swagger 애너테이션에 전체 이름을 쓴다. Java에는 import 별칭이 없으며,
   개행을 줄이려고 외부 이름을 바꾸거나 문서 전용 애너테이션을 새로 만들지 않는다.
 
-[NoticeListApi](../../../backend/src/main/java/com/oinkoink/domain/notice/presentation/NoticeListApi.java)의 선언 예:
+[NoticeListApi](../../../backend/src/main/java/com/oinkoink/domain/notice/search/presentation/api/NoticeListApi.java)의 선언 예:
 
 ```java
 ApiResponse<NoticePageResponse> findNotices(

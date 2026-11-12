@@ -20,13 +20,36 @@ export const colors = {
   tabTrack: '#E0E5ED', // 공고 목록 상태 탭의 비활성 밑줄(Figma `354:255`)
   surface: '#FFFFFF',
   overlay: 'rgba(0, 0, 0, 0.32)', // 시트 뒤 어두운 막
+  sheetDim: 'rgba(15, 23, 41, 0.45)', // 끌어서 닫는 시트 뒤 막(Figma 11/12 #0F1729 45%, -708)
+  sheetHandle: '#D5D9E0', // 끌어서 닫는 시트 드래그 핸들(-708)
+  sheetHandleStatic: '#D9DEE5', // 끌지 않는 시트의 손잡이(components/BottomSheet·알림 동의 시트)
+  skeleton: '#EDF0F4', // 공고 카드 스켈레톤 막대(-710, Figma 주석 ⑦ 「옅은 회색」)
+  popupDim: 'rgba(0, 0, 0, 0.45)', // 가운데 확인 팝업 뒤 막(Figma 홈 확정 `1992:1463`)
   stepNeed: '#DCE6FF',
+  mistDeep: '#E6EDF8', // 홈 상단 그라데이션 끝(Figma 홈 확정 `1987:1841`)
+  statsDivider: 'rgba(25, 36, 77, 0.1)', // 홈 접수 현황 칸 사이 선
   gaugePending: '#BCD1FA', // 순위·가점 막대 · 아직 확정되지 않은 칸(연파랑) // 선정 과정 점 · 할 일이 남은 단계(연파랑)
   toastBackground: 'rgba(48, 56, 68, 0.94)', // 토스트 바탕(Figma `752:1629`)
   statusSuccess: '#227552',
   statusSuccessBg: '#EAF5EF',
   statusError: '#BB3449',
   statusErrorBg: '#FFF0F2',
+  // 일정 탭 달력(Figma 07 `1720:2330`, 막대 색은 11/11 확정 C5안 -670).
+  // 핑크는 내 신청 일정, 하늘은 관심 지역 공고. 두 글자 색은 흑백에서 같은 밝기다.
+  calendarSunday: '#E5484D',
+  calendarSaturday: '#5B8DEF',
+  scheduleSaturday: '#3D7BF7', // 일정 탭 토요일(Figma C5안). calendarSaturday는 통근 카드가 같이 써서 따로 둔다
+  scheduleWeekday: '#8B939E', // 일정 탭 평일 요일 글자
+  scheduleDim: 'rgba(15, 20, 31, 0.62)', // 그날 카드 뒤 막(Figma `Dim`)
+  schedulePeekVeil: 'rgba(15, 20, 31, 0.1)', // 그날 카드 양옆 전날·다음 날 카드 위 막(Figma 흰색 85%와 같은 진하기)
+  scheduleMine: '#FFE6EC', // 실기기에서 진해 보여 #FFC4D1에서 연하게. 하늘(#DDEFFE)과 같은 밝기(11/12 -716)
+  scheduleMineText: '#421B26', // 연한 바탕 위 10px 글자가 번져 보이지 않게 진하게(11/12 -716 K1)
+  scheduleInterest: '#DDEFFE',
+  scheduleInterestText: '#002D44', // 핑크 글자와 같은 밝기로 진하게(11/12 -716 K1)
+  scheduleInterestMark: '#C5CAD1', // 날짜 목록의 회색 표시·다른 달 날짜
+  // 홈 공고 일정 점·범례(11/11 확정 C5안). 핑크는 내 신청, 하늘은 관심 지역 공고.
+  scheduleMineDot: '#ED90A7',
+  scheduleInterestDot: '#8BBCDF',
   // 카카오 로그인 버튼(카카오 디자인 가이드: 컨테이너 #FEE500, 레이블 #000000 85%). 이 버튼에만 쓴다.
   kakaoContainer: '#FEE500',
   kakaoLabel: 'rgba(0, 0, 0, 0.85)',
@@ -45,11 +68,35 @@ export const heroGradient = {
   end: { x: 0.6, y: 1.15 },
 } as const;
 
+// 홈 상단 그라데이션(Figma 홈 확정 `1987:1841`, 위→아래 Blush → Mist 55% → Mist 진한).
+export const homeGradient = {
+  colors: [colors.blush, colors.bgInfo, colors.mistDeep],
+  locations: [0, 0.55, 1],
+  start: { x: 0.5, y: 0 },
+  end: { x: 0.5, y: 1 },
+} as const;
+
+// 홈 흰 카드(달력·내 공고·빈 상태)의 그림자(Figma 0 6 18 6% + 0 1 2 3%).
+export const cardShadow =
+  '0px 6px 18px 0px rgba(25, 36, 77, 0.06), 0px 1px 2px 0px rgba(25, 36, 77, 0.03)';
+
+// 공고 카드를 누르는 동안의 약한 그림자(-710, Figma 주석 ④ 「그림자 약하게」).
+export const cardPressedShadow = '0px 2px 8px 0px rgba(25, 36, 77, 0.05)';
+
+// 홈 접수 현황 카드의 그림자(Figma 0 4 16 5%).
+export const statsShadow = '0px 4px 16px 0px rgba(25, 36, 77, 0.05)';
+
+// 홈 검색바의 그림자(Figma 0 4 7 6%).
+export const searchBarShadow = '0px 4px 7px 0px rgba(25, 36, 77, 0.06)';
+
 // 진행 단계 수정 팝오버의 그림자(Figma 0 6 22 rgba(26,33,61,0.12)).
 export const popoverShadow = '0px 6px 22px 0px rgba(26, 33, 61, 0.12)';
 
 // 형광펜 색 선택 팝오버의 그림자(Figma 0 4 16 rgba(15,23,41,0.12)).
 export const menuShadow = '0px 4px 16px 0px rgba(15, 23, 41, 0.12)';
+
+// 하단 탭바 위로 번지는 그림자(Figma `Bottom Navigation · 5탭` 0 -4 8 rgba(26,36,77,0.08)).
+export const bottomNavigationShadow = '0px -4px 8px 0px rgba(26, 36, 77, 0.08)';
 
 // 원문 뷰어 아래 근거 시트의 그림자(Figma 0 -4 16 rgba(0,0,0,0.12)).
 export const sheetShadow = '0px -4px 16px 0px rgba(0, 0, 0, 0.12)';

@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,10 +20,12 @@ from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from oinkoink_ai.schema.models import Document
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.rows import (
     CHANGE_SUMMARY_SPEC,
     CLAUSE_SPEC,
+    DOCUMENT_COLLECTED,
     DOCUMENT_SPEC,
     EVIDENCE_ROLE,
     OBJECT_SPECS,
@@ -33,6 +35,7 @@ from oinkoink_ai.store.rows import (
     StoredRevision,
     TableSpec,
     build_extraction_result,
+    build_object_row,
     build_result_rows,
 )
 
@@ -94,11 +97,16 @@ def save_notice_revision(
 
 
 def get_extraction_result(
-    conn: psycopg.Connection, notice_version_id: str, rule_revision: int | None = None
+    conn: psycopg.Connection,
+    notice_version_id: str,
+    rule_revision: int | None = None,
+    *,
+    with_sources: bool = True,
 ) -> ExtractionResult:
     """저장한 차수를 추출 결과로 되읽는다. 차수를 안 주면 공개된 현재 차수다.
 
     없으면 `NoticeRevisionNotFoundError`. 문서는 버전 단위라 이후 차수에서 더한 문서도 함께 나온다.
+    `with_sources=False`면 문서·조항을 읽지 않는다(판정용, -364). 객체의 근거 조항 id는 그대로다.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -131,10 +139,12 @@ def get_extraction_result(
             "notice": {version["notice_id"]: version["service_notice_id"]},
             "notice_version": {internal_id: notice_version_id},
         }
-        documents = _select_rows(cur, DOCUMENT_SPEC, internal_id, None, source_ids)
-        clauses = _select_rows(
-            cur, CLAUSE_SPEC, internal_id, None, source_ids, max_revision=revision
-        )
+        documents, clauses = [], []
+        if with_sources:
+            documents = _select_rows(cur, DOCUMENT_SPEC, internal_id, None, source_ids)
+            clauses = _select_rows(
+                cur, CLAUSE_SPEC, internal_id, None, source_ids, max_revision=revision
+            )
         objects = {
             spec.object_name: _select_rows(cur, spec, internal_id, revision, source_ids)
             for spec in OBJECT_SPECS
@@ -182,6 +192,75 @@ def get_extraction_result(
         evidence=evidence,
     )
     return build_extraction_result(stored)
+
+
+def get_latest_rule_revision(conn: psycopg.Connection, notice_version_id: str) -> int:
+    """그 공고 버전에 저장한 가장 큰 차수(공개 여부·실패 차수 포함). 없으면 예외."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT max(r.rule_revision) AS revision
+            FROM notice_revision r
+            JOIN notice_version v ON v.notice_version_id = r.notice_version_id
+            WHERE v.source_notice_version_id = %s
+            """,
+            (notice_version_id,),
+        )
+        row = cur.fetchone()
+    if row is None or row["revision"] is None:
+        raise NoticeRevisionNotFoundError(f"{notice_version_id}에 저장한 차수가 없습니다")
+    return int(row["revision"])
+
+
+def list_clause_hashes(conn: psycopg.Connection, notice_version_id: str) -> dict[str, str]:
+    """그 공고 버전에 저장한 조항 {조항 id: text_hash}(모든 차수가 같이 쓴다). 없으면 빈 dict.
+
+    재추출 결과를 저장하기 전에 조항 id를 다시 매길 때 쓴다(`clause_remap`, 683).
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT e.source_clause_id, e.text_hash
+            FROM source_evidence e
+            JOIN notice_version v ON v.notice_version_id = e.notice_version_id
+            WHERE v.source_notice_version_id = %s
+            """,
+            (notice_version_id,),
+        )
+        return {r["source_clause_id"]: r["text_hash"] for r in cur.fetchall()}
+
+
+def add_notice_documents(
+    conn: psycopg.Connection, notice_version_id: str, documents: Sequence[Document]
+) -> int:
+    """이미 저장한 공고 버전에 파싱하지 않는 문서 행(평면도 이미지, 623)을 더하고 그 수를 낸다.
+
+    같은 문서 id가 이미 있으면 건너뛴다. 문서 행은 차수와 무관해 공개한 버전에도 더할 수 있다
+    (트리거는 원문 칸 UPDATE만 막는다). 없는 공고 버전이면 `LookupError`.
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT notice_version_id FROM notice_version WHERE source_notice_version_id = %s",
+            (notice_version_id,),
+        )
+        found = cur.fetchone()
+        if found is None:
+            raise LookupError(f"공고 버전 {notice_version_id}이 없습니다")
+        version_id = found["notice_version_id"]
+        added = 0
+        for document in documents:
+            row = build_object_row(DOCUMENT_SPEC, document)
+            row.values["processing_status"] = DOCUMENT_COLLECTED
+            cur.execute(
+                "SELECT 1 FROM notice_document"
+                " WHERE notice_version_id = %s AND source_document_id = %s",
+                (version_id, row.source_id),
+            )
+            if cur.fetchone() is not None:
+                continue
+            _insert_object(cur, row, version_id, None, {})
+            added += 1
+    return added
 
 
 # ---- 저장 ----

@@ -74,12 +74,15 @@ fi
 echo "    ✅ ai-api UP, ai-worker 실행 중"
 docker logs --tail 3 oinkoink-ai-worker 2>&1 | sed 's/^/    worker: /'
 
-echo "==> [5/5] 옛 이미지 정리 (최근 $KEEP_IMAGES개 유지)"
+echo "==> [5/5] 옛 이미지 정리 (최근 $KEEP_IMAGES개 유지)·3일 넘은 빌드 캐시 정리"
 docker images oinkoink-ai --format '{{.Repository}}:{{.Tag}}' \
   | tail -n +$((KEEP_IMAGES + 1)) \
   | grep -vx "$NEW_IMAGE" \
   | xargs -r docker rmi || true
 docker image prune -f >/dev/null
+# 배포마다 빌드 캐시가 새로 생기고 상한이 없어 77.6GB까지 쌓였다(S15P31A303-632). 최근 3일 치만 남긴다.
+# 빌드 캐시만 지운다. 볼륨은 지우지 않는다(docker volume prune 금지: 예전 DB 데이터 볼륨이 있다)
+docker builder prune -f --filter until=72h | tail -n 1 | sed "s/^/    /" || true
 
 echo
 echo "배포 완료: $NEW_IMAGE (내부망 http://ai-api:8000)"

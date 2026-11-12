@@ -1,0 +1,49 @@
+{
+  "case_id": "LPR-13",
+  "product_key": "LH|PERMANENT|영구임대",
+  "notice_version_id": "NV-LH-2015122300020978-1",
+  "judge_date": "2026-11-09",
+  "title": "생년월일만 입력 → 정보 입력 필요",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1975-03-02",
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "NEEDS_INPUT"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "거주지·무주택·소득·자산을 알아야 판정할 수 있다",
+      "pages": [
+        "공고문 p.2 3. 신청자격",
+        "공고문 p.4~5 소득 및 자산 보유기준",
+        "공고문 p.8 4. 입주자 선정 방법"
+      ]
+    }
+  ],
+  "trap": null
+}

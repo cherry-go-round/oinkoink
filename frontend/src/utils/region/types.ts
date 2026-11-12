@@ -12,3 +12,10 @@ export interface RegionOption {
   province: string;
   districts: string[];
 }
+
+/** 공고 카드의 지역 줄 재료(A11·B8). 지역을 확인하지 못했으면 카드의 `region`이 null이다. */
+export interface NoticeRegionSummary {
+  nationwide: boolean;
+  first: InterestRegion | null; // district가 null이면 시·도 전체
+  otherCount: number;
+}

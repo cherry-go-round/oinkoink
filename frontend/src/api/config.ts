@@ -7,6 +7,7 @@ export const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? '';
 /**
  * mock JSON으로 응답할지. 값이 'false'일 때만 실 API를 부른다.
  * 지금 화면은 대부분 목 데이터라서 설정하지 않으면 mock으로 동작한다.
+ * client.ts가 mock 응답 표를 불러오는 조건도 같은 식이다. 바꾸면 둘을 같이 고친다.
  */
 export const isMockApi = process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
 
@@ -15,3 +16,9 @@ export const isMockApi = process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
  * 비우면 서버 설정값(https://oinkoink.kr/auth/kakao/callback)을 쓴다. 카카오 콘솔에 등록된 주소여야 한다.
  */
 export const kakaoRedirectUri = process.env.EXPO_PUBLIC_KAKAO_REDIRECT_URI || undefined;
+
+/**
+ * 카카오 지도 JavaScript 키(공개용, 선택). 카카오 콘솔에 등록한 웹 도메인에서만 열린다.
+ * 비우면 주택 탭 단지 지도를 OSM으로 그린다(A28, -505).
+ */
+export const kakaoMapJsKey = process.env.EXPO_PUBLIC_KAKAO_MAP_JS_KEY || null;

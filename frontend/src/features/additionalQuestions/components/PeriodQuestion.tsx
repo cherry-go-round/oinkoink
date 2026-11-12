@@ -1,20 +1,17 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DateField } from '@/features/onboarding/components/DateField';
-import {
-  formatDotDate,
-  getTodayDateKey,
-  isFutureDate,
-  parseDateInput,
-} from '@/features/onboarding/dates';
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
+import { DateField } from '@/components/form/DateField';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { formatDotDate, getTodayDateKey } from '@/utils/date';
+import { isFutureDate, parseDateInput } from '@/utils/dateInput';
 
 import { buildUnknownAnswers, getDateMessage } from '../answers';
 import type { AdditionalQuestion, ListItem, SaveAnswerRequest } from '../types';
-import { DeleteConfirmDialog } from './DeleteConfirmDialog';
+import { canAnswerUnknown } from '../unknownPolicy';
 import { QuestionSheetLayout } from './QuestionSheetLayout';
 
 type PeriodList = Extract<AdditionalQuestion['list'], { kind: 'PERIOD' }>;
@@ -100,7 +97,7 @@ export function PeriodQuestion({
       isPrimaryDisabled={items.length === 0}
       isSaving={isSaving}
       bottomAction={
-        question.allowUnknown
+        canAnswerUnknown(question.questionCode, question.allowUnknown)
           ? {
               label: '잘 모르겠어요, 넘어갈게요',
               onPress: () => onSubmit(buildUnknownAnswers(question)),

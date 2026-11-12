@@ -17,6 +17,38 @@ PRODUCTS = {
     "lh-general-purchase": ("LH|PURCHASE|일반매입임대", "NV-282-LH01-1", "LGP-"),
     "lh-dd-jeonse": ("LH|JEONSE_LEASE|전세임대형든든주택", "NV-282-LH02-1", "LDJ-"),
     "lh-national": ("LH|NATIONAL|국민임대", "NV-282-LH03-1", "LNR-"),
+    # 404: 개발 DB 공개 차수가 있는 LH 행복주택
+    "lh-happy": ("LH|HAPPY|행복주택", "NV-LH-2015122300020995-1", "LHH-"),
+    # 403: 광주오치1(본 공고)과 1순위만 모집하는 광주하남1, 633: 다른 지역(여수시 거주) 여수미평1
+    "lh-permanent": (
+        "LH|PERMANENT|영구임대",
+        ("NV-LH-2015122300020978-1", "NV-LH-2015122300020980-1", "NV-LH-2015122300020897-1"),
+        "LPR-",
+    ),
+    # 620: 평택·안성(본 공고)과 거주 지역이 다른 광주선운3
+    "lh-10year": (
+        "LH|SALE_CONVERSION|10년공공임대",
+        ("NV-LH-0000061206-1", "NV-LH-0000061188-1"),
+        "L10-",
+    ),
+    # 619: 개발 DB에 하나뿐인 GH 장기전세 의정부 탑석센트럴자이
+    "gh-long-jeonse": ("GH|LONG_JEONSE|장기전세", "NV-GH-845-1", "GLJ-"),
+    # 655: 개발 DB에 하나뿐인 GH 국민임대 안성공도 참아름 2단지
+    "gh-national": ("GH|NATIONAL|국민임대", "NV-GH-843-1", "GNR-"),
+    # 618: 대상이 다른 두 공고(구로구 도전숙 청년창업인, 강북구 신혼부부·한부모)
+    "sh-demand-purchase": (
+        "SH|PURCHASE|수요자맞춤형매입임대",
+        ("NV-SH-311962-1", "NV-SH-311965-1"),
+        "SDP-",
+    ),
+    # 653: 순위 없는 거창(지자체 접수)과 1~3순위가 있는 청주
+    "lh-multichild-purchase": (
+        "LH|PURCHASE|다자녀매입임대",
+        ("NV-LH-2015122300020933-1", "NV-LH-2015122300020965-1"),
+        "LMC-",
+    ),
+    # 654: 개발 DB에 하나뿐인 GH 경기행복주택(24개 단지, 단지마다 1순위 지역이 다름)
+    "gh-happy": ("GH|HAPPY|경기행복주택", "NV-GH-839-1", "GHH-"),
 }
 RESULTS = set(OverallResult.__args__)  # type: ignore[attr-defined]
 REASONS = set(ReasonCode.__args__)  # type: ignore[attr-defined]
@@ -50,10 +82,12 @@ def test_case_ids_are_unique() -> None:
 
 @pytest.mark.parametrize(("product", "case"), CASES, ids=[c["case_id"] for _, c in CASES])
 def test_case_shape(product: str, case: dict) -> None:
-    product_key, notice_version_id, prefix = PRODUCTS[product]
+    product_key, notice_version_ids, prefix = PRODUCTS[product]
+    if isinstance(notice_version_ids, str):
+        notice_version_ids = (notice_version_ids,)
     assert case["case_id"].startswith(prefix)
     assert case["product_key"] == product_key
-    assert case["notice_version_id"] == notice_version_id
+    assert case["notice_version_id"] in notice_version_ids
     assert "self_check_answers" not in case, "자가 확인 답은 없어졌다(-392)"
     assert case["trap"] in TRAPS
     Person.model_validate(case["person"])

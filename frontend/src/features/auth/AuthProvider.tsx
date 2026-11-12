@@ -11,6 +11,8 @@ import { ApiError } from '@/api/client';
 import { kakaoRedirectUri } from '@/api/config';
 
 import * as authApi from './api';
+import { logoutSession } from './logoutSession';
+import type { KakaoCredential } from './kakaoAuthorization';
 import type { LoginStatus, PasswordLoginResponse, TermId, TokenResponse } from './types';
 
 /** checking: 저장된 로그인 정보를 확인하는 중(스플래시 유지) */
@@ -22,8 +24,11 @@ export interface AuthContextValue {
   isOnboardingPending: boolean;
   /** 카카오 로그인 결과 신규 회원이라 약관 동의를 기다리는 가입용 토큰 */
   pendingSignupToken: string | null;
-  /** 인가 코드로 로그인한다. 신규 회원이면 가입용 토큰을 보관하고 SIGNUP_REQUIRED를 돌려준다 */
-  loginWithKakao: (authorizationCode: string) => Promise<LoginStatus>;
+  /**
+   * 카카오 로그인 결과(웹: 인가 코드, 앱: SDK 액세스 토큰)로 로그인한다.
+   * 신규 회원이면 가입용 토큰을 보관하고 SIGNUP_REQUIRED를 돌려준다
+   */
+  loginWithKakao: (credential: KakaoCredential) => Promise<LoginStatus>;
   /** 아이디·비밀번호로 로그인한다. 틀리면 ApiError(LOGIN_FAILED)를 던진다 */
   loginWithPassword: (loginId: string, password: string) => Promise<void>;
   /** 보관한 가입용 토큰과 동의한 약관으로 가입하고 로그인 상태가 된다 */
@@ -101,12 +106,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSessionExpiredListener(null);
   }, []);
 
-  async function loginWithKakao(authorizationCode: string): Promise<LoginStatus> {
-    // 로컬 확인용 Redirect URI를 썼으면 토큰 교환에도 같은 값을 보낸다. 없으면 서버 설정값을 쓴다.
-    const response = await authApi.loginWithKakao({
-      authorizationCode,
-      redirectUri: kakaoRedirectUri,
-    });
+  async function loginWithKakao(credential: KakaoCredential): Promise<LoginStatus> {
+    const response =
+      credential.type === 'accessToken'
+        ? await authApi.loginWithKakaoAccessToken({ accessToken: credential.accessToken })
+        : // 로컬 확인용 Redirect URI를 썼으면 토큰 교환에도 같은 값을 보낸다. 없으면 서버 설정값을 쓴다.
+          await authApi.loginWithKakao({
+            authorizationCode: credential.authorizationCode,
+            redirectUri: kakaoRedirectUri,
+          });
     if (response.status === 'SIGNUP_REQUIRED') {
       updatePendingSignupToken(response.signupToken);
       return response.status;
@@ -155,11 +163,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function logout(): Promise<void> {
     const refreshToken = await getRefreshToken();
-    if (refreshToken) {
-      // 서버 폐기에 실패해도 이 기기에서는 로그아웃한다.
-      await authApi.logout(refreshToken).catch(() => undefined);
-    }
-    await clearTokens();
+    await logoutSession(refreshToken, authApi.logout, deleteRefreshToken, () =>
+      setAccessToken(null),
+    );
     setIsOnboardingPending(false);
     setStatus('signedOut');
   }

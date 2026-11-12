@@ -11,10 +11,11 @@ from oinkoink_ai.catalog.models import InputType, SaveScope
 def test_question_counts() -> None:
     # 엑셀 123행 - 2-4 검토 후보 7행 - 시·도 질문의 둘째 칸(시·군·구) 3행 = 113
     # (FE Figma 목록과 같음)
+    # + -495 Q17-3(소득 있는 업무 종사기간) = 114
     questions = get_column_catalog().questions
     gates = [q for q in questions if q.code.endswith("p")]
 
-    assert len(questions) == 113
+    assert len(questions) == 114
     assert len(gates) == 12
     # -456에서 Q22 칼럼을 만들어 칼럼 대기 질문이 없다
     assert not [q for q in questions if q.pending]
@@ -23,14 +24,15 @@ def test_question_counts() -> None:
 
 
 def test_review_candidates_have_no_questions() -> None:
-    # 티켓 33번: 2-4 검토 후보 7개(Q05-3, Q10-1, Q17-3, Q20-1~4)는 묻지 않는다
+    # 티켓 33번: 2-4 검토 후보(Q05-3, Q10-1, Q20-1~4)는 묻지 않는다.
+    # Q17-3(income_work_period)은 -495에서 필요할 때 받는 정보로 옮겨 묻는다
     catalog = get_column_catalog()
     asked = {key for q in catalog.questions for key in q.field_keys}
     candidates = {c.key for c in catalog.columns if c.category == "REVIEW_CANDIDATE"}
 
-    assert len(candidates) == 7
+    assert len(candidates) == 6
     assert not asked & candidates
-    assert not {"Q05-3", "Q10-1", "Q17-3", "Q20-1"} & {q.code for q in catalog.questions}
+    assert not {"Q05-3", "Q10-1", "Q20-1"} & {q.code for q in catalog.questions}
 
 
 def test_region_question_has_two_fields() -> None:
@@ -78,7 +80,7 @@ def test_list_question_needs_list_column() -> None:
 def test_checks_catch_broken_questions() -> None:
     def break_question(data: dict) -> None:
         q = _q(data, "Q03-2")
-        q["field_keys"] = ["income_work_period"]  # 검토 후보 칼럼
+        q["field_keys"] = ["dependent_siblings"]  # 검토 후보 칼럼
         _q(data, "Q06-1")["gate_of"] = None
         _q(data, "Q01-2")["title"] = "{모르는 자리}에 사나요?"
 

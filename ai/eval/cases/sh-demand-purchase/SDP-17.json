@@ -1,0 +1,88 @@
+{
+  "case_id": "SDP-17",
+  "product_key": "SH|PURCHASE|수요자맞춤형매입임대",
+  "notice_version_id": "NV-SH-311965-1",
+  "judge_date": "2026-11-02",
+  "title": "강북 한부모 자녀 나이: 자녀 2019.10.26.생(공고일 만 7세) → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1994-05-05",
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 강북구",
+      "residence_start_date": "2021-03-01",
+      "sido_residence_start_date": "2016-03-01",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": true,
+      "co_registered_relations": [
+        "CHILD"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "is_university_student": false,
+      "is_job_seeker": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2019-10-26",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "marriage_date"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.10.26.에 만 7세 → 만 6세 이하 자녀 아님. 혼인 중도 아님",
+      "pages": [
+        "공고문 p.7 2. 입주자격 및 순위"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

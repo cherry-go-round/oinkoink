@@ -45,14 +45,18 @@ def judge(
     unknown: tuple[str, ...] = (),
     condition: dict | None = None,
     quantify: str = "all",
+    applies_when: dict | None = None,
+    unconditioned: tuple[str, ...] = ("SELF",),
+    node: dict | None = None,
 ):
     sample = _load("extraction_samples/jeju-youth-purchase.json")
     scope = copy.deepcopy(sample["household_scope"][0])
     scope["household_scope_id"] = "HS-T"
+    conditioned = [r for r in relations if condition and r not in unconditioned]
     scope["members"] = [
-        {"relation": r, **({"condition": condition} if condition and r != "SELF" else {})}
-        for r in relations
+        {"relation": r, **({"condition": condition} if r in conditioned else {})} for r in relations
     ]
+    scope["applies_when"] = applies_when
     sample["household_scope"] = [scope]
     request = _load("judgment_cases/U4-01.json")["request"]
     request["person"].update(
@@ -61,14 +65,15 @@ def judge(
     ctx = JudgmentContext.create(
         ExtractionResult.model_validate(sample), DetailRequest.model_validate(request)
     )
-    node = {"quantify": quantify, "scope": "HS-T", "where": where or NO_HOUSE}
+    node = node or {"quantify": quantify, "scope": "HS-T", "where": where or NO_HOUSE}
     return evaluate_expr(EXPR.validate_python(node), ctx)
 
 
 def test_case_a_missing_rows_do_not_pass() -> None:
-    """행이 없고 5-2 「예」, 부모 2명이면 통과가 아니다."""
+    """행이 없고 5-2 「예」, 부모 2명이면 통과가 아니다. 앱에 없는 사람이라 사용자 모름이
+    아니다(-662)."""
     outcome = judge(REGISTERED | {"household_member_owns_house": True})
-    assert outcome.result == "NEEDS_REVIEW" and outcome.reasons == ("USER_UNKNOWN",)
+    assert outcome.result == "NEEDS_REVIEW" and outcome.reasons == ("MEMBER_UNLISTED",)
 
 
 def test_household_no_passes_house_condition_without_rows() -> None:
@@ -189,3 +194,89 @@ def test_parent_scope_without_parent_row_is_uncertain() -> None:
 def test_parent_scope_limited_to_same_registry_does_not_need_row() -> None:
     condition = {"cmp": "==", "left": {"member": "is_resident_together"}, "right": {"const": True}}
     assert judge(ALONE, relations=PARENT_SCOPE, condition=condition).result == "MET"
+
+
+HEAD = {"cmp": "==", "left": {"user": "is_household_head"}, "right": {"const": True}}
+
+
+def test_applies_when_met_uses_scope() -> None:
+    """세대주일 때 쓰는 범위(-404 정선 청년). 세대주면 범위를 그대로 쓴다."""
+    facts = REGISTERED | {"is_household_head": True}
+    rows = [row(owns_house=False, is_resident_together=True), row(member_id="2", owns_house=True)]
+    assert judge(facts, rows, applies_when=HEAD).result == "NOT_MET"
+
+
+def test_applies_when_false_is_unsupported() -> None:
+    """세대주가 아니면 이 범위를 쓰는 경우가 아니다. 다른 갈래가 쓸 범위라 판정 불가다."""
+    outcome = judge(REGISTERED | {"is_household_head": False}, applies_when=HEAD)
+    assert outcome.result == "NEEDS_REVIEW" and outcome.reasons == ("UNSUPPORTED",)
+
+
+def test_applies_when_missing_asks_the_field() -> None:
+    """세대주 여부가 빠졌으면 그 칸을 묻는다."""
+    outcome = judge(REGISTERED | {"owns_house": False}, applies_when=HEAD)
+    assert outcome.result == "NEEDS_INPUT" and outcome.missing_fields == ("is_household_head",)
+
+
+# ---- 앱에 없는 사람과 사용자 모름(-662) -------------------------------------
+
+TOGETHER = {"cmp": "==", "left": {"member": "is_resident_together"}, "right": {"const": True}}
+INCOME_SUM = {
+    "cmp": "<=",
+    "left": {"agg": "sum", "member": "monthly_income", "scope": "HS-T"},
+    "right": {"const": 3000000},
+}
+MARRIED = ALONE | {"is_married_or_engaged": True, "applicant_monthly_income": 1000000}
+
+
+def judge_separate_spouse(engaged: bool, node: dict | None = None, **spouse: Any):
+    """배우자가 따로 등본에 있는 세대구성원 범위(SH 강북 `NV-SH-311965-1` 모양)."""
+    spouse_row = row("SPOUSE", "S1", is_resident_together=False, **spouse)
+    return judge(
+        MARRIED | {"is_engaged": engaged},
+        [spouse_row],
+        condition=TOGETHER,
+        unconditioned=("SELF", "SPOUSE"),
+        node=node,
+    )
+
+
+def test_engaged_partner_registry_is_not_uncertain() -> None:
+    """예비신혼부부는 혼인으로 구성될 세대를 본다. 예비배우자 본인의 주택·소득은 그대로 본다."""
+    assert judge_separate_spouse(True, owns_house=False).result == "MET"
+    assert judge_separate_spouse(True, owns_house=True).result == "NOT_MET"
+    assert judge_separate_spouse(True, INCOME_SUM, monthly_income=1500000).result == "MET"
+    assert judge_separate_spouse(True, INCOME_SUM, monthly_income=2500000).result == "NOT_MET"
+
+
+def test_married_spouse_registry_is_member_unlisted() -> None:
+    """기혼이면 따로 등재된 배우자 등본의 사람을 앱이 모른다. 사용자 모름이 아니다."""
+    for node in (None, INCOME_SUM):
+        outcome = judge_separate_spouse(False, node, owns_house=False, monthly_income=0)
+        assert outcome.result == "NEEDS_REVIEW" and outcome.reasons == ("MEMBER_UNLISTED",)
+        assert outcome.unknown_fields == ()
+
+
+def test_unlisted_parent_is_not_dropped_from_sum() -> None:
+    """「본인과 부모」 합계는 부모 행이 없으면 본인 소득만으로 통과하지 않는다."""
+    facts = ALONE | {"applicant_monthly_income": 1000000}
+    outcome = judge(facts, relations=PARENT_SCOPE, node=INCOME_SUM)
+    assert outcome.result == "NEEDS_REVIEW" and outcome.reasons == ("MEMBER_UNLISTED",)
+
+
+def test_user_unknown_keeps_field_names() -> None:
+    """사용자 모름 자리는 모름 칸을 단다. 합계에서도 빠지지 않고 그 칸의 질문으로 이어진다."""
+    facts = {"owns_house": False, "applicant_monthly_income": 1000000}
+    registered = judge(facts, unknown=("has_co_registered_members",), node=INCOME_SUM)
+    assert (registered.result, registered.reasons) == ("NEEDS_REVIEW", ("USER_UNKNOWN",))
+    assert registered.unknown_fields == ("has_co_registered_members",)
+
+    parent = row(monthly_income=1000000) | {"unknown_fields": ["is_resident_together"]}
+    together = judge(
+        ALONE | {"applicant_monthly_income": 1000000},
+        [parent],
+        condition=TOGETHER,
+        node=INCOME_SUM,
+    )
+    assert (together.result, together.reasons) == ("NEEDS_REVIEW", ("USER_UNKNOWN",))
+    assert together.unknown_fields == ("1.is_resident_together",)

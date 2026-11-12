@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -32,6 +33,7 @@ from oinkoink_ai.collect.models import (
     CollectedFile,
     CollectedNotice,
     CollectResult,
+    ComplexInfo,
     ListedNotice,
     NoticeDetail,
 )
@@ -54,6 +56,7 @@ _CONTENT_TYPES = {
     "jpg": "image/jpeg",
     "png": "image/png",
     "bmp": "image/bmp",
+    "gif": "image/gif",
 }
 
 
@@ -88,13 +91,16 @@ def collect_notices(
     *,
     limit: int | None = None,
     skip: Callable[[ListedNotice], bool] | None = None,
+    on_listed: Callable[[Sequence[ListedNotice]], None] | None = None,
+    order: Callable[[Sequence[ListedNotice]], list[ListedNotice]] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> CollectResult:
     """기간 안 게시글을 모아 원본을 S3 `raw/`에 두고 결과를 돌려준다. DB에는 쓰지 않는다.
 
     공고 하나·첨부 하나가 실패해도 나머지는 계속한다. 목록부터 실패하면 공고 없이 수집시도만 남는다.
     `skip`이 참인 게시글(이미 저장한 공고, 294)은 상세·첨부를 받지 않는다. `limit`은 건너뛴 뒤
-    센다.
+    센다. `on_listed`는 `skip` 전에 목록 전체를 한 번 받는다(같은 목록의 정정 글을 보려고, 367).
+    `order`는 거른 뒤·`limit`으로 자르기 전에 처리 순서를 정한다(518).
     """
     attempts: list[CollectAttempt] = []
     try:
@@ -104,9 +110,13 @@ def collect_notices(
         attempts.append(_attempt(collector, CollectTarget.LIST, None, collector.list_url, error))
         return CollectResult(notices=[], attempts=attempts)
     attempts.append(_attempt(collector, CollectTarget.LIST, None, collector.list_url))
+    if on_listed is not None:
+        on_listed(listings)
     flags = [skip(n) if skip is not None else False for n in listings]
     skipped = [n.source_notice_id for n, flag in zip(listings, flags, strict=True) if flag]
     listings = [n for n, flag in zip(listings, flags, strict=True) if not flag]
+    if order is not None:
+        listings = order(listings)
     if limit is not None:
         listings = listings[:limit]
 
@@ -136,7 +146,63 @@ def _collect_notice(
         attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url, error))
         return _notice(listed, collected_at, CollectStatus.DETAIL_FAILED, [])
     attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url))
+    return _collect_files(collector, store, listed, detail, attempts, collected_at)
 
+
+@dataclass(frozen=True)
+class RecheckOutcome:
+    """저장한 게시글을 다시 본 결과(366). `changed`면 첨부 주소 목록이 저장 때와 다르다."""
+
+    failed: bool = False
+    changed: bool = False
+    changed_labels: tuple[str, ...] = ()  # 저장 때 없던 주소의 첨부 이름
+    notice: CollectedNotice | None = None  # 바뀌었고 `download`였으면 첨부까지 받은 공고
+
+
+def recheck_notice(
+    collector: AgencyCollector,
+    store: ObjectStore,
+    listed: ListedNotice,
+    known_urls: frozenset[str],
+    attempts: list[CollectAttempt],
+    *,
+    download: bool,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> RecheckOutcome:
+    """저장한 게시글의 상세만 다시 받아 첨부 주소(GH는 `v=` 갱신 시각 포함)를 비교한다.
+
+    `known_urls`는 저장한 버전의 문서 행과 성공한 첨부 수집시도 주소다(548). 같으면 첨부를 받지
+    않는다. 다르고 `download`면 첨부까지 받아 `notice`로 돌려준다.
+    """
+    collected_at = now()
+    try:
+        detail = collector.fetch_detail(listed)
+    except ExternalServiceError as error:
+        logger.warning(
+            "%s %s 다시 보기 상세 실패: %s", listed.agency, listed.source_notice_id, error
+        )
+        attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url, error))
+        return RecheckOutcome(failed=True)
+    attempts.append(_attempt(collector, CollectTarget.DETAIL, listed, listed.post_url))
+    # 저장한 주소(문서 행·수집시도)는 `redact_url`을 거쳐 쿼리가 다시 인코딩돼 있다(548)
+    current = {redact_url(ref.source_url): ref.source_label for ref in detail.attachments}
+    if set(current) == known_urls:
+        return RecheckOutcome()
+    added = tuple(label for url, label in current.items() if url not in known_urls)
+    if not download:
+        return RecheckOutcome(changed=True, changed_labels=added)
+    notice = _collect_files(collector, store, listed, detail, attempts, collected_at)
+    return RecheckOutcome(changed=True, changed_labels=added, notice=notice)
+
+
+def _collect_files(
+    collector: AgencyCollector,
+    store: ObjectStore,
+    listed: ListedNotice,
+    detail: NoticeDetail,
+    attempts: list[CollectAttempt],
+    collected_at: datetime,
+) -> CollectedNotice:
     files: list[CollectedFile] = []
     fallbacks: list[AttachmentRef] = []
     for ref in detail.attachments:
@@ -156,7 +222,7 @@ def _collect_notice(
         else:
             files.append(_download_file(collector, store, listed, ref, attempts))
 
-    return _notice(listed, collected_at, _decide_collect_status(files), files)
+    return _notice(listed, collected_at, _decide_collect_status(files), files, detail.complexes)
 
 
 def _download_file(
@@ -281,6 +347,7 @@ def _notice(
     collected_at: datetime,
     status: CollectStatus,
     files: list[CollectedFile],
+    complexes: Sequence[ComplexInfo] = (),
 ) -> CollectedNotice:
     return CollectedNotice(
         agency=listed.agency,
@@ -292,6 +359,7 @@ def _notice(
         collect_status=status,
         files=files,
         listing=listed.listing,
+        complexes=list(complexes),
     )
 
 

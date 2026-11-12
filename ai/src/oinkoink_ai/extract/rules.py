@@ -57,6 +57,7 @@ from oinkoink_ai.extract.convert_docs import (
     convert_notice_action_extraction,
 )
 from oinkoink_ai.extract.jeonse import ConvertedJeonse, convert_jeonse_extraction
+from oinkoink_ai.extract.lease import ConvertedLease, convert_lease_extraction
 from oinkoink_ai.extract.llm_models import (
     LLMConversionExtraction,
     LLMDataExtraction,
@@ -64,6 +65,7 @@ from oinkoink_ai.extract.llm_models import (
     LLMDuplicateExtraction,
     LLMExtraction,
     LLMJeonseExtraction,
+    LLMLeaseExtraction,
     LLMNoticeActionExtraction,
     LLMSelectionExtraction,
 )
@@ -77,6 +79,7 @@ from oinkoink_ai.extract.prompts import (
     build_doc_system_prompt,
     build_duplicate_system_prompt,
     build_jeonse_system_prompt,
+    build_lease_system_prompt,
     build_notice_action_system_prompt,
     build_retry_message,
     build_selection_system_prompt,
@@ -104,14 +107,37 @@ logger = logging.getLogger(__name__)
 # 잘린 JSON은 형식 검사에서 떨어지고 사용량이 남지 않는다
 MAX_TOKENS = 32000
 EFFORT = "medium"
-# GMS 크레딧(1k 토큰당 입력, 출력). 10/30 GMS 호출별 크레딧과 토큰으로 맞췄다: Sonnet·GPT 6.1 sol은
-# 20/100, Opus 5.5는 40/200(호출 9~11회가 소수점까지 맞음). 출력이 입력의 5배다.
-# Haiku는 호출별 값이 없어 공고 합계(743)로 맞춘 대략값이다. 실제 청구와 다를 수 있어 기록용이다
+# 크레딧(1k 토큰당 입력, 출력). 1크레딧 = $0.0001이고 GMS 크레딧은 Claude API 정가와 같다(10/30
+# 호출별 대조, 11/07 콘솔: Haiku 5.5 1천 토큰당 1.0·5.0, 515). 실제 청구와 다를 수 있어 기록용이다
 _CREDITS_PER_KTOK = {
     "claude-sonnet-5-5": (20, 100),
     "claude-opus-5-5": (40, 200),
-    "claude-haiku-5-5": (1.3, 6.6),
+    "claude-haiku-5-5": (1.0, 5.0),
 }
+# 프롬프트 캐시(515): 1시간 캐시 쓰기는 입력 단가의 2배, 읽기는 0.1배. Message Batches는 전부 0.5배.
+# GMS는 캐시 토큰도 입력 단가 그대로 센다(11/07 콘솔). GMS 호출에는 캐시 표시를 붙이지 않아 0이다
+CACHE_WRITE_RATE = 2.0
+CACHE_READ_RATE = 0.1
+BATCH_RATE = 0.5
+
+
+def estimate_credits(
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    *,
+    cache_write_tokens: int = 0,
+    cache_read_tokens: int = 0,
+    batch: bool = False,
+) -> int:
+    """추정 크레딧. 캐시 쓰기·읽기는 직접 호출(515)의 정가 배율로 센다."""
+    per_input, per_output = _CREDITS_PER_KTOK.get(model, (0, 0))
+    weighted_input = (
+        input_tokens + cache_write_tokens * CACHE_WRITE_RATE + cache_read_tokens * CACHE_READ_RATE
+    )
+    credits = (weighted_input * per_input + output_tokens * per_output) / 1000
+    return round(credits * (BATCH_RATE if batch else 1.0))
+
 
 type Validator = Callable[[ConvertedBundle, Bundle], list[ObjectFailure]]
 type DataValidator = Callable[[ConvertedData, Bundle], list[ObjectFailure]]
@@ -135,6 +161,9 @@ class LLMCallRecord:
     rule_count: int | None = None
     # 구조화 출력 원본(LLM 출력 JSON). 처리 기록 runs/와 fixture(llm_outputs/)에 남긴다(229)
     output: dict[str, Any] | None = None
+    # 프롬프트 캐시 토큰(515). 직접 호출만 0이 아니다
+    cache_creation_input_tokens: int = 0
+    cache_read_input_tokens: int = 0
 
 
 @dataclass
@@ -197,6 +226,7 @@ class DocExtraction:
     form_labels: dict[str, str] = field(default_factory=dict)  # 서류 id → 양식 원문 표기
     unit_refs: dict[str, str] = field(default_factory=dict)  # 전환 id → 모집단위 이름
     jeonse: ConvertedJeonse | None = None  # 물색형 금액 기준(395)
+    lease: ConvertedLease | None = None  # 공고 단위 임대기간(497)
     retry_error: str | None = None
 
     @property
@@ -383,12 +413,14 @@ def extract_documents(
     validate: DocValidator | None = None,
     track_lines: Sequence[str] = (),
     points_lines: Sequence[str] = (),
+    rank_lines: Sequence[str] = (),
     max_attempts: int = 3,
     wait_multiplier: float = 5.0,
 ) -> DocExtraction:
     """서류 절 1개에서 서류요건을 뽑는다(286). 재추출은 1회다.
 
     `points_lines`: 이 공고 규칙의 배점 항목("코드: 원문 이름"). 입력 끝에 붙인다(398).
+    `rank_lines`: 이 공고 순위 규칙의 topic("코드: 원문 이름"). 입력 끝에 붙인다(652).
 
     재추출 뒤에도 실패가 남은 서류는 버리지 않고 UNRESOLVED로 둔다. 서류가 목록에서 빠지면
     신청자가 놓치므로, 문제가 있다는 표시를 달고 남긴다.
@@ -404,7 +436,7 @@ def extract_documents(
             failures += validate(converted, bundle)
         return converted, failures, len(converted.doc_requirements)
 
-    content = build_doc_message(bundle.text, track_lines, points_lines)
+    content = build_doc_message(bundle.text, track_lines, points_lines, rank_lines)
     attempts, final, retry_error = _extract_with_retry(bundle, content, call_llm, convert)
     result = DocExtraction(
         bundle_id=bundle.bundle_id,
@@ -487,6 +519,46 @@ def extract_conversion_rules(
     logger.info(
         "extract conversion: 전환 기준 %d 실패 %d 호출 %d 추정 %d크레딧",
         len(result.conversion_rules),
+        len(result.failures),
+        len(result.calls),
+        result.est_credits,
+    )
+    return result
+
+
+def extract_lease_terms(
+    bundle: Bundle,
+    *,
+    llm: anthropic.Anthropic,
+    model: str,
+    max_attempts: int = 3,
+    wait_multiplier: float = 5.0,
+) -> DocExtraction:
+    """임대기간 묶음(공고당 1개)에서 공고 단위 lease_term을 뽑는다(497). 재추출은 1회다.
+
+    재추출 뒤에도 실패하면 버린다. 빈 임대조건 행에만 넣으므로 틀린 값을 넣는 것보다 비워 둔다.
+    """
+    call_llm = _Caller(
+        llm, model, build_lease_system_prompt(), max_attempts, wait_multiplier, LLMLeaseExtraction
+    )
+
+    def convert(output: LLMLeaseExtraction) -> tuple[ConvertedLease, list[ObjectFailure], int]:
+        converted = convert_lease_extraction(output, bundle)
+        return converted, list(converted.failures), int(converted.lease_term is not None)
+
+    attempts, final, retry_error = _extract_with_retry(bundle, bundle.text, call_llm, convert)
+    result = DocExtraction(
+        bundle_id=bundle.bundle_id,
+        failures=final.failures,
+        calls=[attempt.call for attempt in attempts],
+        retry_error=retry_error,
+        is_output_missing=final.converted is None,
+    )
+    if final.converted is not None and not final.failures:
+        result.lease = final.converted
+    logger.info(
+        "extract lease: 임대기간 %d 실패 %d 호출 %d 추정 %d크레딧",
+        int(result.lease is not None and result.lease.lease_term is not None),
         len(result.failures),
         len(result.calls),
         result.est_credits,
@@ -777,10 +849,13 @@ class _Caller:
             raise _GMSError("APITimeoutError", None, retryable=True, resend=False) from None
         except anthropic.APIConnectionError as error:
             raise _GMSError(type(error).__name__, None, retryable=True) from None
-        except (ValidationError, json.JSONDecodeError):
-            # 출력이 형식에 맞지 않음(잘린 JSON 등). 응답이 없어 이 호출의 사용량은 기록되지 않는다
+        except (ValidationError, json.JSONDecodeError) as error:
+            # 출력이 형식에 맞지 않음(잘린 JSON 등). 응답이 없어 이 호출의 사용량은 기록되지 않는다.
+            # 다시 부르기 전에 원인을 볼 수 있게 예외 종류와 내용 앞부분을 남긴다(494 정선 B14)
             logger.warning(
-                "GMS 출력이 형식에 맞지 않음. 이 호출의 크레딧은 처리 기록에 남지 않는다"
+                "GMS 출력이 형식에 맞지 않음(%s): %s. 이 호출의 크레딧은 처리 기록에 남지 않는다",
+                type(error).__name__,
+                " ".join(str(error).split())[:500],
             )
             return None
 
@@ -820,8 +895,15 @@ def _record_call(attempt: int, model: str, response: Any, seconds: float) -> LLM
     usage = getattr(response, "usage", None)
     input_tokens = getattr(usage, "input_tokens", 0) or 0
     output_tokens = getattr(usage, "output_tokens", 0) or 0
-    per_input, per_output = _CREDITS_PER_KTOK.get(model, (0, 0))
-    credits = round((input_tokens * per_input + output_tokens * per_output) / 1000)
+    cache_write = getattr(usage, "cache_creation_input_tokens", 0) or 0
+    cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
+    credits = estimate_credits(
+        model,
+        input_tokens,
+        output_tokens,
+        cache_write_tokens=cache_write,
+        cache_read_tokens=cache_read,
+    )
     return LLMCallRecord(
         attempt=attempt,
         model=model,
@@ -832,4 +914,6 @@ def _record_call(attempt: int, model: str, response: Any, seconds: float) -> LLM
         seconds=round(seconds, 1),
         est_credits=credits,
         request_id=getattr(response, "_request_id", None),
+        cache_creation_input_tokens=cache_write,
+        cache_read_input_tokens=cache_read,
     )

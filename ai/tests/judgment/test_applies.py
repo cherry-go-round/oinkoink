@@ -197,6 +197,7 @@ def test_unit_attr_without_value_or_unknown_name() -> None:
     sample = youth_sample_with_unit_rule("gu", "강동구")
     for unit in sample["recruit_unit"]:
         unit["gu"] = None
+        unit["sigungu"] = None
     no_value = find_track(run(MT_01, sample, my_apply_track_id=YOUTH), YOUTH)
     unknown_name = find_track(
         run(MT_01, youth_sample_with_unit_rule("floor", "1"), my_apply_track_id=YOUTH), YOUTH
@@ -209,3 +210,151 @@ def test_unit_attr_without_value_or_unknown_name() -> None:
     # 1순위 묶음이 확인 필요가 되어 지원 가능을 내지 못한다. 두 모집단위 결과가 같다
     assert unknown_name.result != "ELIGIBLE"
     assert len({u.result for u in unknown_name.units}) == 1
+
+
+def youth_sample_with_district_ranks() -> dict:
+    """청년 경로 순위를 「1순위 해당 자치구 거주(`unit_attr: "gu"`), 2순위 서울 거주」로 바꾼다
+    (SH428 우선공급 꼴, 687). 모집단위는 아너힐즈(강남구)·강동(강동구) 순서이고 `gu`는 비운다."""
+    sample = build_case_input(MT_01)
+    base = next(r for r in sample["rule"] if r["rule_id"] == "R-SH428-17")
+    sample["rule"] = [r for r in sample["rule"] if r["apply_track_id"] != YOUTH]
+    for unit in sample["recruit_unit"]:
+        unit["gu"] = None
+
+    def rank_rule(rank: int, condition: dict) -> dict:
+        rule = copy.deepcopy(base)
+        rule |= {
+            "rule_id": f"R-SH428-district-{rank}",
+            "natural_key": f"YOUTH|GENERAL|DEFAULT|R{rank}|APPLY|DISTRICT",
+            "scope_unit": {"kind": "RANK", "value": rank},
+            "effect": {"kind": "ASSIGN_RANK", "value": rank, "formula": None},
+            "condition": condition,
+            "household_scope_id": None,
+            "conflict_group": None,
+            "certainty": "CONFIRMED",
+            "validation_status": "PASSED",
+            "failure_reasons": None,
+        }
+        return rule
+
+    district = {"cmp": "==", "left": {"user": "residence_sigungu"}, "right": {"unit_attr": "gu"}}
+    seoul = {"cmp": "==", "left": {"user": "residence_sido"}, "right": {"const": "서울특별시"}}
+    sample["rule"] += [rank_rule(1, district), rank_rule(2, seoul)]
+    return sample
+
+
+def run_district(sigungu: str) -> Track:
+    case = copy.deepcopy(MT_01)
+    case["request"]["person"]["facts"]["residence_sigungu"] = sigungu
+    return find_track(run(case, youth_sample_with_district_ranks()), YOUTH)
+
+
+def test_unit_district_reads_with_sido_and_picks_higher_rank_unit() -> None:
+    """모집단위 자치구는 「서울특별시 강동구」 꼴로 읽는다. 강동구 거주자는 두 번째 모집단위(강동)
+    1순위다. 두 모집단위 모두 지원 가능이면 공고 순서(아너힐즈 2순위)가 아니라 순위가 높은
+    쪽이다."""
+    gangdong = run_district("서울특별시 강동구")
+    nowon = run_district("서울특별시 노원구")
+
+    assert (gangdong.result, gangdong.best_scope_unit.value) == ("ELIGIBLE", 1)
+    assert {(u.recruit_unit_id, u.result) for u in gangdong.units} == {
+        (UNITS[0], "ELIGIBLE"),
+        (UNITS[1], "ELIGIBLE"),
+    }
+    assert (nowon.result, nowon.best_scope_unit.value) == ("ELIGIBLE", 2)
+
+
+def test_unit_district_joins_city_and_gu() -> None:
+    """시 안의 구는 「경기도 수원시 영통구」, 시·도가 이미 붙은 값은 그대로 읽는다."""
+    sample = youth_sample_with_district_ranks()
+    first, second = sample["recruit_unit"][:2]
+    first |= {"sido": "경기도", "sigungu": "수원시", "gu": "영통구"}
+    second |= {"sido": "서울특별시", "sigungu": "서울특별시 강동구"}
+    case = copy.deepcopy(MT_01)
+    for sigungu, expected in (("경기도 수원시 영통구", UNITS[0]), ("서울특별시 강동구", UNITS[1])):
+        case["request"]["person"]["facts"]["residence_sigungu"] = sigungu
+        track = find_track(run(case, sample), YOUTH)
+        units = {u.recruit_unit_id for u in track.units if u.result == "ELIGIBLE"}
+        assert track.best_scope_unit.value == 1
+        assert expected in units
+
+
+# ---- 주택형별 계산(667) ------------------------------------------------------
+
+
+def youth_sample_with_house_type_ranks() -> dict:
+    """청년 경로 규칙을 주택형별 순위 규칙 셋으로 바꾼다. 공급 배정은 단지마다 주택형 하나
+    (아너힐즈 49, 강동 29S)다. 49형은 1순위(부산 거주)가 아니고 3순위, 29S형은 1순위다."""
+    sample = build_case_input(MT_01)
+    base = next(r for r in sample["rule"] if r["rule_id"] == "R-SH428-17")
+    sample["rule"] = [r for r in sample["rule"] if r["apply_track_id"] != YOUTH]
+
+    def rank_rule(n: int, rank: int, condition: dict) -> dict:
+        rule = copy.deepcopy(base)
+        rule |= {
+            "rule_id": f"R-SH428-house-{n}",
+            "natural_key": f"YOUTH|GENERAL|DEFAULT|R{rank}|APPLY|HOUSE_{n}",
+            "scope_unit": {"kind": "RANK", "value": rank},
+            "effect": {"kind": "ASSIGN_RANK", "value": rank, "formula": None},
+            "condition": condition,
+            "household_scope_id": None,
+            "conflict_group": None,
+            "certainty": "CONFIRMED",
+            "validation_status": "PASSED",
+            "failure_reasons": None,
+        }
+        return rule
+
+    def house(*types: str) -> dict:
+        return {"in": {"unit_attr": "house_type"}, "set": list(types)}
+
+    busan = {"cmp": "==", "left": {"user": "residence_sido"}, "right": {"const": "부산광역시"}}
+    sample["rule"] += [
+        rank_rule(1, 1, {"all": [house("49"), busan]}),
+        rank_rule(2, 3, house("49")),
+        rank_rule(3, 1, house("29S")),
+    ]
+    return sample
+
+
+def test_house_type_ranks_pick_best_house_type_and_merge_rank_groups() -> None:
+    """주택형 칸을 읽는 경로는 공급 배정마다 계산한다. 결과가 같으면 순위가 높은 주택형(29S형
+    1순위)을 고르고, 순위 묶음은 주택형 중 가장 좋은 결과로 모은다(49형 3순위)."""
+    track = find_track(run(MT_01, youth_sample_with_house_type_ranks()), YOUTH)
+
+    assert (track.result, track.best_scope_unit.value) == ("ELIGIBLE", 1)
+    assert [(s.scope_unit.value, s.result) for s in track.scope_units] == [
+        (1, "ELIGIBLE"),
+        (3, "ELIGIBLE"),
+    ]
+    # 모집단위 결과는 모집단위마다 주택형 중 가장 좋은 결과다(계약은 모집단위 단위)
+    assert {(u.recruit_unit_id, u.result) for u in track.units} == {
+        (UNITS[0], "ELIGIBLE"),
+        (UNITS[1], "ELIGIBLE"),
+    }
+
+
+def test_selected_house_type_limits_house_type_ranks() -> None:
+    """신청서에서 주택형을 골랐으면 그 주택형만 본다(49형이면 3순위)."""
+    track = find_track(
+        run(MT_01, youth_sample_with_house_type_ranks(), selected={"house_type": "49"}), YOUTH
+    )
+
+    assert (track.result, track.best_scope_unit.value) == ("ELIGIBLE", 3)
+    assert [(s.scope_unit.value, s.result) for s in track.scope_units] == [
+        (1, "INELIGIBLE"),
+        (3, "ELIGIBLE"),
+    ]
+
+
+def test_house_type_without_allocation_is_unsupported() -> None:
+    """공급 배정이 없으면 주택형 칸은 판정 불가다(모집단위 계산으로 넘어감)."""
+    sample = youth_sample_with_house_type_ranks()
+    sample["supply_allocation"] = [
+        a for a in sample["supply_allocation"] if a["apply_track_id"] != YOUTH
+    ]
+    track = find_track(run(MT_01, sample), YOUTH)
+
+    assert track.result != "ELIGIBLE"
+    condition = next(c for c in track.conditions if c.rule_id == "R-SH428-house-3")
+    assert (condition.result, condition.main_reason) == ("NEEDS_REVIEW", "UNSUPPORTED")

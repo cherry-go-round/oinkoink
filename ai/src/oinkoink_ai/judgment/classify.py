@@ -15,8 +15,10 @@
 - 재추출 전 자가 확인 규칙(D1): 칼럼이 없다. 효과가 막는 쪽(CANNOT_APPLY·VOID)이면 결격처럼
   직접 확인, 통과 조건이면 확인 필요다. -415 재추출 뒤 지운다.
 - 미등록 규칙(`method` UNSUPPORTED, -415): 칼럼 밖 조건이다. 막는 쪽이면 자가 확인과 같이 직접
-  확인이다. 통과 조건이면 지금처럼 계산한 뒤 확인 필요를 덧씌운다.
-- 옛 이름 변환이 판정 불가로 표시한 칸(`UNSUPPORTED|`)은 이미 계산에서 판정 불가라 분류에서 뺀다.
+  확인이다. 통과 조건이면 지금처럼 계산한 뒤 확인 필요를 덧씌운다(자리표시가 있고 충족 안 됨이면
+  그대로 둔다, -639 `evaluate.evaluate_rule`).
+- 옛 이름 변환이 판정 불가로 표시한 칸(`UNSUPPORTED|`)과 칸 없는 요건의 자리표시(`NO_COLUMN|`,
+  -639)는 이미 계산에서 판정 불가라 분류에서 뺀다.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from enum import StrEnum
 from functools import lru_cache
 
 from oinkoink_ai.catalog import CatalogColumn, Category, get_column_catalog
-from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX
+from oinkoink_ai.judgment.context import UNJUDGEABLE_FIELD_PREFIXES
 from oinkoink_ai.schema.codes import EffectKind, JudgmentMethod
 from oinkoink_ai.schema.models import Rule
 
@@ -76,7 +78,7 @@ def classify_rule(rule: Rule, field_refs: Iterable[tuple[str, str]]) -> RuleClas
     categories: set[Category | None] = set()
     disqualifications: list[CatalogColumn] = []
     for kind, name in field_refs:
-        if name.startswith(UNSUPPORTED_FIELD_PREFIX):
+        if name.startswith(UNJUDGEABLE_FIELD_PREFIXES):
             continue
         column = _find_user_column(name) if kind == "user" else _find_member_column(name)
         if column is None:

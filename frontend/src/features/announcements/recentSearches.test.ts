@@ -1,9 +1,7 @@
-import {
-  addRecentSearch,
-  MAX_RECENT_SEARCHES,
-  parseRecentSearches,
-  removeRecentSearch,
-} from './recentSearches';
+import { addRecentSearch, parseRecentSearches, removeRecentSearch } from './recentSearches';
+
+/** 최근 검색어 최대 개수 */
+const MAX_RECENT_SEARCHES = 10;
 
 describe('최근 검색어', () => {
   test('앞뒤 공백을 빼고 맨 앞에 더한다', () => {

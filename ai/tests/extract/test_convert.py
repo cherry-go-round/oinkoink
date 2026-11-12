@@ -310,6 +310,79 @@ def test_wrong_list_comparison_becomes_unsupported(bundle, condition: dict) -> N
     assert converted.rules[0].method == JudgmentMethod.UNSUPPORTED
 
 
+@pytest.mark.parametrize(
+    ("condition", "expected"),
+    [
+        (
+            {"in": {"user": "residence_sigungu"}, "set": ["전라남도 여수시", "광주광역시 북구"]},
+            {
+                "in": {"user": "residence_sigungu"},
+                "set": ["전남광주통합특별시 여수시", "전남광주통합특별시 북구"],
+            },
+        ),
+        (
+            {"cmp": "==", "left": {"user": "residence_sido"}, "right": {"const": "강원도"}},
+            {
+                "cmp": "==",
+                "left": {"user": "residence_sido"},
+                "right": {"const": "강원특별자치도", "unit": None},
+            },
+        ),
+        (
+            {"in": {"user": "workplace_sigungu"}, "set": ["경기도 의정부시"]},
+            {"in": {"user": "workplace_sigungu"}, "set": ["경기도 의정부시"]},
+        ),
+    ],
+)
+def test_old_sido_names_are_renamed(bundle, condition: dict, expected: dict) -> None:
+    """633 여수미평1: LLM이 옛 이름 「전라남도 여수시」로 써도 지역 사전 이름으로 바꾼다."""
+    converted = convert_extraction(
+        _extraction(_contains_rule(condition)), bundle, notice_version_id=NV
+    )
+    assert not converted.failures
+    dumped = converted.rules[0].model_dump(mode="json", by_alias=True)["condition"]
+    assert dumped == expected
+
+
+def test_no_column_placeholder_is_unsupported_without_failure(bundle) -> None:
+    """639: 칸 없는 요건 자리표시는 목록 밖 칸 실패(재추출)가 아니고, 규칙을 미등록으로 둔다."""
+    placeholder = {"cmp": "==", "left": {"user": "NO_COLUMN|시설장 추천"}, "right": {"const": True}}
+    condition = {
+        "all": [
+            {
+                "cmp": "==",
+                "left": {"user": "is_child_welfare_facility_leaver"},
+                "right": {"const": True},
+            },
+            placeholder,
+            {"cmp": "==", "left": {"user": "not_in_catalog"}, "right": {"const": True}},
+        ]
+    }
+    converted = convert_extraction(
+        _extraction(_contains_rule(condition)), bundle, notice_version_id=NV
+    )
+    assert [f.reason for f in converted.failures] == [UNKNOWN_COLUMN]  # 목록 밖 칸만 실패
+    rule = converted.rules[0]
+    assert rule.method == JudgmentMethod.UNSUPPORTED
+    assert rule.certainty == Certainty.NEEDS_REVIEW
+    users = [
+        p["left"]["user"] for p in rule.model_dump(mode="json", by_alias=True)["condition"]["all"]
+    ]
+    assert users == [
+        "is_child_welfare_facility_leaver",
+        "NO_COLUMN|시설장 추천",
+        "UNSUPPORTED|not_in_catalog",
+    ]
+
+    only_placeholder = convert_extraction(
+        _extraction(_contains_rule({"all": [condition["all"][0], placeholder]})),
+        bundle,
+        notice_version_id=NV,
+    )
+    assert not only_placeholder.failures
+    assert only_placeholder.rules[0].method == JudgmentMethod.UNSUPPORTED
+
+
 def test_self_check_output_becomes_unsupported(bundle) -> None:
     """자가 확인은 없앴다(-392). LLM이 그래도 내면 질문 없이 미등록이다."""
     rule = _rule(
@@ -400,6 +473,7 @@ def test_selection_method_waits_for_track(bundle) -> None:
         "value": 60,
         "unit": "DAYS",
         "start_event": "WINNER_ANNOUNCE",
+        "no_limit": False,
     }
 
 
@@ -455,3 +529,39 @@ def test_rule_keeps_topic_code_in_upper_case(bundle) -> None:
 
 def test_condition_prompt_keeps_table_name_free_of_notes() -> None:
     assert "추출 메모를 덧붙이지 않습니다" in build_system_prompt()
+
+
+def _percent_extraction() -> LLMExtraction:
+    """648-v1: 공고에 금액이 없어 비율로 낸 소득 기준표(김제 3인 이상 80·90%)."""
+    extraction = _extraction()
+    table = extraction.lookup_tables[0].model_copy(
+        update={
+            "axes": [LLMLookupAxis(name="household_size", values=["1", "3"])],
+            "cells": [LLMLookupCell(key=["1"], value=90.0), LLMLookupCell(key=["3"], value=80.0)],
+            "unit": "percent",
+            "origin": "EXTERNAL",
+        }
+    )
+    return extraction.model_copy(update={"lookup_tables": [table]})
+
+
+def test_percent_income_table_is_filled_from_urban_income(bundle) -> None:
+    year_bundle = replace(
+        bundle, text=bundle.text + "\n2025년 도시근로자 가구원수별 가구당 월평균 소득"
+    )
+
+    converted = convert_extraction(_percent_extraction(), year_bundle, notice_version_id=NV)
+
+    table = converted.lookup_tables[0]
+    assert table.cells == {"1": 3432027, "3": 6534743}
+    assert table.unit == "KRW/month"
+    assert table.origin == "EXTERNAL"
+    assert not [f for f in converted.failures if f.target_key == "LT1"]
+
+
+def test_percent_income_table_without_year_is_external_dependency(bundle) -> None:
+    converted = convert_extraction(_percent_extraction(), bundle, notice_version_id=NV)
+
+    failure = next(f for f in converted.failures if f.target_key == "LT1")
+    assert failure.reason == FailureReason.EXTERNAL_DEPENDENCY
+    assert converted.lookup_tables[0].unit == "percent"  # 금액 비교에 쓰이지 않게 실패로 남긴다

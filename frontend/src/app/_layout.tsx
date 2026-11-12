@@ -1,8 +1,5 @@
-import { NotoSansKR_400Regular } from '@expo-google-fonts/noto-sans-kr/400Regular';
-import { NotoSansKR_500Medium } from '@expo-google-fonts/noto-sans-kr/500Medium';
-import { NotoSansKR_700Bold } from '@expo-google-fonts/noto-sans-kr/700Bold';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack, usePathname, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -10,8 +7,18 @@ import { useEffect, useState } from 'react';
 
 import { queryClient } from '@/api/queryClient';
 import { LaunchSplash } from '@/components/LaunchSplash';
+import {
+  getAnnouncementPath,
+  getPendingSharedNoticeId,
+  setPendingSharedNoticeId,
+} from '@/features/announcementDetail/sharedNoticeLink';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { KAKAO_CALLBACK_PATH } from '@/features/auth/kakaoAuthorization';
+import { useNotificationOpen } from '@/features/notification/hooks/useNotificationOpen';
+import { usePushRegistration } from '@/features/notification/hooks/usePushRegistration';
+import { useReceivedNotificationCollector } from '@/features/notification/hooks/useReceivedNotifications';
+import { showNotificationsInForeground } from '@/features/notification/push/pushNotificationEvents';
 import { useAppStateFocus } from '@/hooks/useAppStateFocus';
 import { fontFamilies } from '@/theme/typography';
 
@@ -19,6 +26,8 @@ import { fontFamilies } from '@/theme/typography';
 // 이음매가 보이지 않는다. 폰트와 저장된 로그인 정보를 다 불러올 때까지는 앱 안 스플래시가 화면을 덮어
 // 시스템 글꼴·엉뚱한 첫 화면이 한 번 그려지는 것을 막는다.
 SplashScreen.preventAutoHideAsync();
+// 앱을 쓰는 중에 온 알림도 화면 위 배너로 보인다(-558).
+showNotificationsInForeground();
 
 export default function RootLayout() {
   useAppStateFocus();
@@ -43,15 +52,19 @@ export default function RootLayout() {
 function RootNavigator() {
   const { status, isOnboardingPending } = useAuth();
   const [isFontLoaded, fontError] = useFonts({
-    [fontFamilies.regular]: NotoSansKR_400Regular,
-    [fontFamilies.medium]: NotoSansKR_500Medium,
-    [fontFamilies.bold]: NotoSansKR_700Bold,
+    [fontFamilies.regular]: require('@/assets/fonts/Pretendard-Regular.otf'),
+    [fontFamilies.medium]: require('@/assets/fonts/Pretendard-Medium.otf'),
+    [fontFamilies.bold]: require('@/assets/fonts/Pretendard-Bold.otf'),
   });
   const isFontReady = isFontLoaded || fontError !== null;
   const isReady = isFontReady && status !== 'checking';
   const isSignedIn = status === 'signedIn';
   // 앱 안 스플래시는 등장 움직임과 준비가 모두 끝나 걷어 낼 때까지 화면 위에 둔다.
-  const [isLaunchSplashVisible, setIsLaunchSplashVisible] = useState(true);
+  // 카카오 로그인 콜백(웹)은 앱으로 결과를 넘기려고 Custom Tab 안에서 잠깐 거치는 페이지라 띄우지 않는다.
+  const pathname = usePathname();
+  const [isLaunchSplashVisible, setIsLaunchSplashVisible] = useState(
+    () => pathname !== `/${KAKAO_CALLBACK_PATH}`,
+  );
 
   // 로그아웃·세션 만료로 로그인 전이 되면 이전 회원의 서버 데이터를 지운다.
   useEffect(() => {
@@ -59,6 +72,26 @@ function RootNavigator() {
       queryClient.clear();
     }
   }, [status]);
+
+  // 카카오톡 공유 링크로 들어온 공고(+native-intent.tsx)는 로그인·온보딩을 마친 뒤 연다(-564).
+  // 이미 로그인돼 있으면 링크가 바로 그 화면을 열었으므로 기억만 지운다.
+  useEffect(() => {
+    const noticeId = getPendingSharedNoticeId();
+    if (!isReady || !isSignedIn || isOnboardingPending || !noticeId) {
+      return;
+    }
+    setPendingSharedNoticeId(null);
+    const path = getAnnouncementPath(noticeId);
+    if (pathname !== path) {
+      router.push(path as Href);
+    }
+  }, [isReady, isSignedIn, isOnboardingPending, pathname]);
+
+  // 받은 알림을 기기에 모은다(알림 목록, -732). 누른 알림을 놓치지 않게 화면 열기보다 먼저 붙인다.
+  useReceivedNotificationCollector(status === 'signedOut');
+  // 푸시 기기 등록과, 누른 알림의 화면 열기(-558). 알림도 로그인·온보딩을 마친 뒤 연다.
+  usePushRegistration(isSignedIn);
+  useNotificationOpen(isReady && isSignedIn && !isOnboardingPending);
 
   return (
     <>
@@ -75,8 +108,18 @@ function RootNavigator() {
             <Stack.Screen name="announcements/search" />
             <Stack.Screen name="announcements/[id]" />
             <Stack.Screen name="announcements/[id]/houses/[unitId]" />
+            <Stack.Screen name="announcements/[id]/world-cup" />
             <Stack.Screen name="documents/[documentId]" />
             <Stack.Screen name="applications/new" />
+            <Stack.Screen name="applications/[applicationId]" />
+            <Stack.Screen name="applications/[applicationId]/documents" />
+            <Stack.Screen name="applications/[applicationId]/documents/[requirementId]" />
+            <Stack.Screen name="my-info/index" />
+            <Stack.Screen name="my-info/notifications" />
+            <Stack.Screen name="my-info/search" />
+            <Stack.Screen name="my-info/edit/[step]" />
+            <Stack.Screen name="my-info/terms/[termId]" />
+            <Stack.Screen name="notifications" />
           </Stack.Protected>
           <Stack.Screen name="auth/kakao/callback" />
         </Stack>

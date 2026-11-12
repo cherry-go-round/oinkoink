@@ -153,13 +153,43 @@ def test_other_tier_rule_is_dropped(
     assert len(report.dropped_rule_ids) == 1
 
 
+_PLACEHOLDER = json.dumps(
+    {
+        "all": [
+            {"cmp": "==", "left": {"user": "owns_house"}, "right": {"const": False}},
+            {"cmp": "==", "left": {"user": "NO_COLUMN|시설장 추천"}, "right": {"const": True}},
+        ]
+    }
+)
+
+
 def test_unsupported_method_is_unresolved(condition_case, make_rule, make_output, run_validation):
-    output = make_output(make_rule(method="UNSUPPORTED"))
+    output = make_output(make_rule(method="UNSUPPORTED", condition_json=_PLACEHOLDER))
 
     report, _ = run_validation(condition_case, output)
     (rule,) = report.rules
 
     assert rule.validation_status == ValidationStatus.UNRESOLVED
+    assert rule.failure_reasons == [FailureReason.UNSUPPORTED]
+
+
+def test_unsupported_without_placeholder_is_retried(
+    condition_case, make_rule, make_output, run_validation
+):
+    """-500: 미등록 규칙이 아는 칸만 쓰고 칸 없는 요건을 빼면 자리표시를 받으려 다시 부른다."""
+    first = make_output(
+        make_rule(method="UNSUPPORTED", condition_json=_cmp("owns_house", "==", False))
+    )
+    retried = make_output(make_rule(method="UNSUPPORTED", condition_json=_PLACEHOLDER))
+
+    report, llm = run_validation(condition_case, first, retried)
+    (rule,) = report.rules
+
+    assert len(llm.contents) == 2
+    assert "NO_COLUMN|<원문 요건 짧게>" in llm.contents[1]
+    assert "NO_COLUMN|시설장 추천" in json.dumps(
+        rule.model_dump(mode="json", by_alias=True), ensure_ascii=False
+    )
     assert rule.failure_reasons == [FailureReason.UNSUPPORTED]
 
 

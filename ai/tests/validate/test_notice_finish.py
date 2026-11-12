@@ -21,7 +21,7 @@ from oinkoink_ai.schema.codes import (
 )
 from oinkoink_ai.schema.models import ApplyTrack, Effect, HouseholdScope, Rule
 from oinkoink_ai.schema.result import ExtractionResult
-from oinkoink_ai.validate.finalize import BundleValidation
+from oinkoink_ai.validate.finalize import ALWAYS_TRUE, BundleValidation
 from oinkoink_ai.validate.notice_finish import match_track, validate_notice_extraction
 
 SAMPLE = Path(__file__).parents[1] / "fixtures" / "extraction_samples" / "jeju-youth-purchase.json"
@@ -658,6 +658,74 @@ def test_no_house_rules_are_combined_not_a_conflict(sample) -> None:
     assert set(report.dropped_rule_ids) >= {"R-t-B02-01", "R-t-B03-02"}
 
 
+def test_empty_placeholder_is_merged_into_engine_rule(sample) -> None:
+    """653 청주 다자녀: B03은 소득표가 없어 조건 없는 자리표시, B05가 소득표 규칙을 냈다."""
+    placeholder = _variant(
+        sample,
+        "R-t-B03-03",
+        method="UNSUPPORTED",
+        condition=ALWAYS_TRUE,
+        household_scope_id="HS-1",
+        evidence_clause_ids=["C-a"],
+        failure_reasons=["UNSUPPORTED"],
+    )
+    engine = _variant(
+        sample, "R-t-B05-01", condition=_all_no_house("HS-1"), household_scope_id="HS-1",
+        evidence_clause_ids=["C-b"],
+    )  # fmt: skip
+    report = _finish(placeholder, engine)
+
+    (rule,) = report.rules
+    assert rule.rule_id == "R-t-B05-01"
+    assert rule.conflict_group is None
+    assert rule.method == JudgmentMethod.ENGINE
+    assert rule.evidence_clause_ids == ["C-b", "C-a"]
+    assert not rule.failure_reasons
+    assert "R-t-B03-03" in report.dropped_rule_ids
+
+
+def test_empty_placeholder_matches_same_scope_from_other_bundle(sample) -> None:
+    """세대범위를 묶음마다 따로 냈어도(id가 다름) 내용이 같으면 같은 세대범위로 본다."""
+    scope = sample.household_scope[0].model_copy(update={"household_scope_id": "HS-t-B03-02"})
+    twin = scope.model_copy(update={"household_scope_id": "HS-t-B05-01"})
+    placeholder = _variant(
+        sample, "R-t-B03-03", method="UNSUPPORTED", condition=ALWAYS_TRUE,
+        household_scope_id="HS-t-B03-02",
+    )  # fmt: skip
+    engine = _variant(
+        sample, "R-t-B05-01", condition=_all_no_house("HS-t-B05-01"),
+        household_scope_id="HS-t-B05-01", certainty=Certainty.CONFIRMED,
+    )  # fmt: skip
+    report = validate_notice_extraction(
+        [
+            BundleValidation("B03", rules=[placeholder], household_scopes=[scope]),
+            BundleValidation("B05", rules=[engine], household_scopes=[twin]),
+        ],
+        {},
+        _prep(TWO_TRACKS[1]),
+    )
+
+    (rule,) = report.rules
+    assert rule.rule_id == "R-t-B05-01"
+    assert rule.conflict_group is None
+    assert rule.certainty == Certainty.CONFIRMED
+
+
+def test_empty_placeholder_with_other_scope_is_still_a_conflict(sample) -> None:
+    """세대범위가 다른 엔진 규칙은 같은 요건이라 볼 수 없어 자리표시를 남긴다."""
+    placeholder = _variant(
+        sample, "R-t-B03-03", method="UNSUPPORTED", condition=ALWAYS_TRUE, household_scope_id="HS-2"
+    )
+    engine = _variant(
+        sample, "R-t-B05-01", condition=_all_no_house("HS-1"), household_scope_id="HS-1"
+    )
+    report = _finish(placeholder, engine)
+
+    assert len(report.rules) == 2
+    assert len({r.conflict_group for r in report.rules}) == 1
+    assert None not in {r.conflict_group for r in report.rules}
+
+
 def test_combined_no_house_keeps_needs_review_from_llm(sample) -> None:
     first = _variant(sample, "R-t-B01-01", certainty=Certainty.NEEDS_REVIEW)
     second = _variant(sample, "R-t-B02-01", condition=_all_no_house("HS-1"))
@@ -767,8 +835,181 @@ def test_priority_track_inherits_general_requirements(sample) -> None:
     assert copied.natural_key == "NEWLYWED|PRIORITY|DEFAULT|-|APPLY|INCOME"
 
 
+def test_vulnerable_track_inherits_general_requirements(sample) -> None:
+    """657 GH 경기행복주택: 「청년계층의 일반공급대상자의 요건을 모두 갖추고」(청년 주거약자)면
+    청년 일반공급의 자격 규칙(소득)을 주거약자 경로에 복제한다. 순위 규칙은 복제하지 않는다."""
+    tracks = (
+        _track(ApplicantType.YOUTH, SupplyClass.GENERAL, "청년", 1),
+        _track(ApplicantType.YOUTH, SupplyClass.VULNERABLE, "청년 ( 주거약자 )", 2),
+    )
+    rules = [
+        _rule(sample, 0, "청년|-|APPLY|INCOME", rule_id="R-t-B11-03"),
+        _rule(sample, 4, "청년|RANK=1|SELECT|RESIDENCE", rule_id="R-t-B11-07"),
+        _rule(sample, 0, "청년 ( 주거약자 )|-|APPLY|DISABLED", rule_id="R-t-B12-01"),
+    ]
+    labels = {
+        "R-t-B11-03": "YOUTH|GENERAL|DEFAULT",
+        "R-t-B11-07": "YOUTH|GENERAL|DEFAULT",
+        "R-t-B12-01": "YOUTH|VULNERABLE|DEFAULT",
+    }
+    texts = {
+        "C-x-0102": "현재 청년계층의 일반공급대상자의 요건을 모두 갖추고 , 다음 중 하나에 해당하는"
+    }
+    report = validate_notice_extraction(
+        [BundleValidation("B11", rules=rules)], labels, _prep(*tracks), clause_texts=texts
+    )
+    vulnerable = sorted(r.rule_id for r in report.rules if r.apply_track_id == "AT-T1-2")
+
+    assert vulnerable == ["R-t-B11-03-V", "R-t-B12-01"]
+    copied = next(r for r in report.rules if r.rule_id == "R-t-B11-03-V")
+    assert copied.natural_key == "YOUTH|VULNERABLE|DEFAULT|-|APPLY|INCOME"
+
+
 def test_priority_track_without_inherit_sentence_keeps_own_rules(sample) -> None:
     report = _finish_tiers(sample, {"C-x-0206": "아래 1순위의 요건을 갖춘 자"})
     priority = sorted(r.rule_id for r in report.rules if r.apply_track_id == "AT-T1-3")
 
     assert priority == ["R-t-B25-01", "R-t-B25-02"]
+
+
+JEONGSEON_TRACKS = (
+    _track(ApplicantType.STUDENT, SupplyClass.GENERAL, "대학생", 1),
+    _track(ApplicantType.YOUTH, SupplyClass.GENERAL, "청년", 2),
+    _track(ApplicantType.NEWLYWED, SupplyClass.GENERAL, "신혼부부·한부모가족", 3),
+)
+
+
+def test_empty_output_rules_follow_bundle_title(sample) -> None:
+    """494 정선 B14: 「재추출까지 출력 없음」 규칙은 LLM 경로 표기가 없다. 묶음 제목으로 맞춘다."""
+    empty = _rule(sample, 0, "UNSUPPORTED|C-b018eb68-0107", rule_id="R-t-B14-U01",
+                  method=JudgmentMethod.UNSUPPORTED)  # fmt: skip
+    hints = {
+        empty.rule_id: "3. 신청자격 및 입주자 선정방법 > ◎ 자산기준 가산 내용 > "
+        "3-3. 신혼부부·한부모가족 계층 > ■ 일반공급대상자"
+    }
+    assigned = validate_notice_extraction(
+        [BundleValidation("B14", rules=[empty])], {}, _prep(*JEONGSEON_TRACKS), hints
+    )
+    common = validate_notice_extraction(
+        [BundleValidation("B14", rules=[empty])], {}, _prep(*JEONGSEON_TRACKS)
+    )
+
+    [rule] = assigned.rules
+    assert rule.apply_track_id == "AT-T1-3"
+    assert rule.natural_key == "NEWLYWED|GENERAL|DEFAULT|UNSUPPORTED|C-b018eb68-0107"
+    assert common.rules[0].apply_track_id is None  # 제목을 모르면 지금처럼 공통
+
+
+def _rank_rules(sample, evidence_b06: list[str], evidence_b07: list[str]) -> list[Rule]:
+    first = _rule(sample, 4, "청년|RANK=1|SELECT|RESIDENCE", evidence_clause_ids=evidence_b06)
+    second = _rule(
+        sample,
+        5,
+        "청년|RANK=1|SELECT|RESIDENCE",
+        rule_id="R-t-B07-01",
+        evidence_clause_ids=evidence_b07,
+    )
+    return [first, second]
+
+
+def test_rank_rule_from_borrowed_rank_table_is_dropped(sample) -> None:
+    """494 정선: 요건 묶음(B07)이 순위 묶음(B06)의 표를 참조로 받아 같은 순위를 또 냈다(501).
+
+    순위 묶음이 같은 순위를 냈으면 참조 쪽 규칙을 버려 충돌 묶음이 생기지 않는다.
+    """
+    first, second = _rank_rules(sample, ["C-x-0126-r001"], ["C-x-0126-r001"])
+    report = validate_notice_extraction(
+        [BundleValidation("B06", rules=[first]), BundleValidation("B07", rules=[second])],
+        {},
+        _prep(TWO_TRACKS[1]),
+        own_clause_ids={"B06": frozenset({"C-x-0126", "C-x-0126-r001"}), "B07": frozenset()},
+    )
+
+    assert [r.rule_id for r in report.rules] == [first.rule_id]
+    assert report.rules[0].conflict_group is None
+    assert second.rule_id in report.dropped_rule_ids
+
+
+def test_rank_rule_with_own_evidence_stays_a_conflict(sample) -> None:
+    """근거가 자기 본문에도 있으면 버리지 않는다. 뜻이 다르면 지금처럼 충돌이다."""
+    first, second = _rank_rules(sample, ["C-x-0126-r001"], ["C-x-0200", "C-x-0126-r001"])
+    report = validate_notice_extraction(
+        [BundleValidation("B06", rules=[first]), BundleValidation("B07", rules=[second])],
+        {},
+        _prep(TWO_TRACKS[1]),
+        own_clause_ids={"B06": frozenset({"C-x-0126-r001"}), "B07": frozenset({"C-x-0200"})},
+    )
+
+    assert {r.conflict_group for r in report.rules} == {"CG-N-01"}
+
+
+_RESIDENT = {"cmp": "==", "left": {"member": "is_resident_together"}, "right": {"const": True}}
+
+
+def _scope(scope_id: str, item: str, conditioned: bool, **changes) -> HouseholdScope:
+    relations = ["SELF", "SPOUSE", "PARENT", "CHILD", "HOUSEHOLD_MEMBER"]
+    members = [
+        {
+            "relation": r,
+            "condition": _RESIDENT if conditioned and r not in ("SELF", "SPOUSE") else None,
+        }
+        for r in changes.pop("relations", relations)
+    ]
+    return HouseholdScope.model_validate(
+        {
+            "household_scope_id": scope_id,
+            "notice_version_id": "NV-t-1",
+            "apply_track_id": None,
+            "item": item,
+            "members": members,
+            "source_label": "세대구성원",
+            "evidence_clause_ids": ["C-b40127b8-0040"],
+            "natural_key": f"COMMON|{item}|{scope_id}",
+            **changes,
+        }
+    )
+
+
+def _finish_scopes(*scopes: HouseholdScope) -> dict[str, list]:
+    report = validate_notice_extraction(
+        [BundleValidation("B01", household_scopes=list(scopes))], {}, _prep(TWO_TRACKS[1])
+    )
+    return {
+        s.household_scope_id: [m.condition is not None for m in s.members]
+        for s in report.household_scopes
+    }
+
+
+def test_whole_household_scope_gets_resident_condition_from_definition() -> None:
+    """487 김제 B01·GH 845 B08: 세대구성원 전원 범위가 정의의 같은 등본 조건을 빠뜨렸다."""
+    definition = _scope(
+        "HS-t-B07-01", "HOUSING", True, exceptions=[{"source_label": "실종자 제외"}]
+    )
+    housing = _scope("HS-t-B01-01", "HOUSING", False, source_label="무주택세대구성원")
+    income = _scope("HS-t-B08-01", "INCOME", False, source_label="세대구성원 전원")
+
+    got = _finish_scopes(definition, housing, income)
+
+    filled = [False, False, True, True, True]
+    assert got == {"HS-t-B07-01": filled, "HS-t-B01-01": filled, "HS-t-B08-01": filled}
+
+
+def test_resident_filled_scope_equal_to_definition_is_merged() -> None:
+    """채운 범위가 정의와 내용이 같으면 하나로 합쳐진다(김제 B01-01·B07-01)."""
+    definition = _scope("HS-t-B07-01", "HOUSING", True)
+    housing = _scope("HS-t-B01-01", "HOUSING", False)
+
+    assert _finish_scopes(definition, housing) == {"HS-t-B07-01": [False, False, True, True, True]}
+
+
+def test_scopes_without_definition_or_partial_relations_are_kept() -> None:
+    """정의 범위가 없거나, 본인·부모만 둔 범위(청년 상품의 따로 사는 부모)는 그대로다."""
+    parents = _scope("HS-t-B04-01", "INCOME", False, relations=["SELF", "PARENT"])
+    housing = _scope("HS-t-B01-01", "HOUSING", False)
+
+    assert _finish_scopes(parents, housing) == {
+        "HS-t-B04-01": [False, False],
+        "HS-t-B01-01": [False] * 5,
+    }
+    definition = _scope("HS-t-B07-01", "HOUSING", True)
+    assert _finish_scopes(definition, parents)["HS-t-B04-01"] == [False, False]

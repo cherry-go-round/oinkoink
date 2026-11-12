@@ -13,10 +13,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext
+from oinkoink_ai.judgment.context import UNJUDGEABLE_FIELD_PREFIXES, JudgmentContext
 from oinkoink_ai.judgment.contract import Condition, Display, DisplayPart, Threshold, ThresholdRef
 from oinkoink_ai.judgment.contract import ScopeUnit as ContractScopeUnit
-from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_expr
+from oinkoink_ai.judgment.evaluate import RuleEvaluation, evaluate_expr, read_rule_fact_date
 from oinkoink_ai.judgment.household import is_unlisted, list_scope_members
 from oinkoink_ai.judgment.operands import resolve_operand, to_date
 from oinkoink_ai.judgment.values import Known, Unjudgeable
@@ -73,6 +73,8 @@ def build_condition(evaluation: RuleEvaluation, ctx: JudgmentContext) -> Conditi
 
 
 def build_display(rule: Rule, ctx: JudgmentContext) -> Display:
+    # 사용자 값은 규칙 계산과 같은 날 값이다(-624)
+    ctx = ctx.with_fact_date(read_rule_fact_date(rule, ctx))
     data: dict[str, Any] = {
         "subject_label": rule.subject_label,
         "source_label": rule.source_label,
@@ -210,7 +212,7 @@ def _read_field_name(operand: Operand) -> str | None:
     match operand:
         case UserOperand(user=name) | AggOperand(member=name):
             # 엔진이 읽지 못하는 옛 칸(-414 D1)은 화면 재료로 내지 않는다
-            return None if name.startswith(UNSUPPORTED_FIELD_PREFIX) else name
+            return None if name.startswith(UNJUDGEABLE_FIELD_PREFIXES) else name
         case DerivedOperand(derived=name):
             return name
         case DateDiffOperand(date_diff=diff):

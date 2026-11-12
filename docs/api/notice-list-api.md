@@ -1,18 +1,18 @@
 # 공고 목록·검색·필터와 공통 지역 계약
 
 - 담당: [S15P31A303-353](https://ssafy.atlassian.net/browse/S15P31A303-353).
-- 공개 계약 원본: [A11~A13 명세](notice-analysis-api.md#a11-공고-목록). 최신 FE -327과 같은 이름·타입을 사용한다.
+- 공개 계약 원본: [A11·A13 명세](notice-analysis-api.md#a11-공고-목록). 최신 FE -327과 같은 이름·타입을 사용한다.
+- A12 필터 선택지(`GET /api/notices/filter-options`)는 -480에서 지웠다. 선택지는 FE 고정 목록이다.
 - 후속: FE 기기 지역 목록·관심 지역 저장, 247(A20 홈 건수 및 후속 A21·B1), 실제 FE 화면의 실데이터 검증.
 
 ## 공개 API
 
-세 경로 모두 로그인한 회원의 Access JWT가 필요하다. 회원 ID는 토큰에서 읽는다.
+두 경로 모두 로그인한 회원의 Access JWT가 필요하다. 회원 ID는 토큰에서 읽는다.
 `X-User-Id`는 사용하지 않으며 이 헤더로 다른 회원의 판정 프로필을 선택할 수 없다.
 
 | 경로 | 역할 |
 | --- | --- |
 | `GET /api/notices` | A11 목록·검색·필터·페이지 |
-| `GET /api/notices/filter-options` | A12 노출 범위 안에 공고가 있는 선택지 |
 | `GET /api/notices/count` | A13 같은 필터의 전체 건수. 결과 필터가 없으면 판정 API를 호출하지 않음 |
 
 목록과 건수의 필터 축 안은 OR, 축 사이는 AND다. 복수 값은 같은 파라미터를 반복한다.
@@ -68,8 +68,7 @@
 묶음 요청 전체 실패 때만 결과 필터를 끄고 `LOAD_FAILED`를 반환한다. 프로필 없음은 `NOT_EVALUATED`다.
 실패해도 목록 HTTP 200·success=true를 유지하며 실패를 지원 불가로 바꾸지 않는다.
 
-A12는 `agencies`·`displayTypes`·`applicantTypes`만 반환한다. 접수 예정·접수 중·마감 30일 안에 공고가 있는 값만
-제공하고 표시 유형·신청자 유형은 명세 순서를 따른다. A13은 `{"totalCount":24}` 형태다.
+A13은 `{"totalCount":24}` 형태다.
 
 ## 공통 지역 계약 — 351·247 재사용
 

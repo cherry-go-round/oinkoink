@@ -26,7 +26,7 @@ V<yyyyMMddHHmm>__<설명>.sql
 
 - `supply_type_key`는 AI 추출 계약의 `product_key`와 같게 쓴다. AI 저장 코드는 공고를 저장할 때만 같은 키의 매핑에 연결하므로, 매핑을 추가하는 파일에서 이미 저장된 공고도 함께 연결한다(첫 파일의 `UPDATE` 참고).
 - `judgment_enabled`는 기본 `false`로 넣는다. 판정을 여는 유형은 실제 추출 규칙으로 판정을 대조한 결과(S15P31A303-283 등)를 근거로 새 파일에서 켠다. 개발 서버에서 확인용으로 켤 때는 소유자 계정으로 바꾸고 해당 티켓의 결과 문서에 남긴다.
-- SH(295): `V202611012300__set_sh_supply_type_codes.sql`이 SH 행의 `source_codes_json`(게시판 주택임대 종류 코드 `splyTy`)을 채우고 신혼·신생아 매입임대Ⅰ·Ⅱ·영구임대 3행을 더한다. 나머지 SH 유형은 S15P31A303-307.
+- SH(295): `V202611012300__set_sh_supply_type_codes.sql`이 SH 행의 `source_codes_json`(게시판 주택임대 종류 코드 `splyTy`)을 채우고 신혼·신생아 매입임대Ⅰ·Ⅱ·영구임대 3행을 더한다. `V202611070720__add_sh_supply_types.sql`(S15P31A303-307)이 전세임대 2·매입임대 4·청년안심주택·재개발임대 8행을 더하고 매입임대 행에 13 코드를 더한다. `V202611111451__add_sh_held_supply_types.sql`(S15P31A303-541)이 307에서 보류한 보증금지원형 장기안심주택(05)·희망하우징(06, 둘 다 `LOCAL_PROGRAM`)·공공·주거환경임대(02, `LEGACY_PUBLIC`) 3행을 더한다. 공공원룸·두레주택·협동조합주택 등은 미분류로 남는다.
 - GH(296): `V202611021800__set_gh_supply_type_codes.sql`이 GH 행의 `source_codes_json`(목록 유형 이름 `bizTyNm`)을 채운다. 공공임대는 행을 더하지 않아 미분류로 남는다.
 
 ## 계정과 권한 (S15P31A303-158)
@@ -44,7 +44,11 @@ V<yyyyMMddHHmm>__<설명>.sql
 
 - AI 계정에는 DELETE가 없다. 옛 공고 버전·판정 근거를 지우지 않는다.
 - 회원 업무가 더한 `refresh_token`(-166)·`member_term_agreement`(-167, 약관 동의 내역)는 회원 테이블과 같이 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖는다. 둘 다 회원 삭제 시 함께 삭제된다(ON DELETE CASCADE).
-- 회원 프로필 표 `member_profile_basic`·`member_profile_extra`·`member_profile_checklist`·`member_household_person`(-281, ADR 0009)도 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖고 회원 삭제 시 함께 삭제된다. 칼럼 이름은 컬럼 카탈로그 컬럼명과 같고 `MemberProfileMigrationTest`가 `ProfileCatalog`와 대조한다. 칼럼 이름이 길어 제약 이름은 `ck_mpb__`·`ck_mpe__`·`ck_mpc__`·`ck_mhp__`로 줄였다(63자 제한). 세대원 행의 출처(`origin`: 온보딩 인원으로 만듦·따로 사는 가족)와 순서(`ordinal`)는 `V202611051542__add_household_person_origin.sql`(-455, ADR 0012)이 더했다. 카탈로그 항목을 더하거나 타입을 바꾸면 새 마이그레이션과 `ProfileCatalog`를 한 MR에 고친다.
+- 회원 프로필 표 `member_profile_basic`·`member_profile_extra`·`member_profile_checklist`·`member_household_person`(-281, ADR 0009)도 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖고 회원 삭제 시 함께 삭제된다. 칼럼 이름은 컬럼 카탈로그 컬럼명과 같고 `MemberProfileMigrationTest`가 `ProfileCatalog`와 대조한다. 칼럼 이름이 길어 제약 이름은 `ck_mpb__`·`ck_mpe__`·`ck_mpc__`·`ck_mhp__`로 줄였다(63자 제한). 세대원 행의 출처(`origin`: 온보딩 인원으로 만듦·따로 사는 가족)와 순서(`ordinal`)는 `V202611051542__add_household_person_origin.sql`(-455, ADR 0012)이 더했다. 카탈로그 항목을 더하거나 타입을 바꾸면 새 마이그레이션과 `ProfileCatalog`를 한 MR에 고친다. 프로필 시점별 값 `member_profile_fact_history`(-578, ADR 0020)도 같은 권한이며, `V202611091420__create_member_profile_fact_history.sql`이 기존 회원의 대상 칸 값을 첫 행으로 채웠다.
+- 공고 단지 위치 `notice_complex`(-505)는 `ai_worker`가 SELECT·INSERT·UPDATE(다시 구할 때 덮어씀), `backend`가 SELECT를 갖는다. `ai_api`에는 주지 않는다. 기관 API의 수집 값이라 규칙 차수와 무관하다.
+- 공고별 주택 찜 `notice_house_like`(-533, ADR 0021)는 회원 테이블과 같이 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖고 회원 삭제 시 함께 삭제된다. 저장한 주택은 같은 표의 `saved_at`이고 회원·공고마다 하나다(부분 유일 인덱스). 주택은 모집단위 행 id가 아니라 `natural_key`·주택형으로 가리켜 모집단위 FK가 없다.
+- 공고 북마크 `notice_bookmark`(-738, ADR 0029)는 `backend`만 SELECT·INSERT·DELETE 권한을 갖고 회원 삭제 시 함께 삭제된다. 회원·공고 복합 기본키가 중복 저장을 막는다.
+- 직접 확인 조건 「해당 없음」 체크 `direct_check_confirmation`(-665, ADR 0026)도 회원 테이블과 같이 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖고 회원 삭제 시 함께 삭제된다. 규칙은 공고 버전과 `source_rule_id`로 가리켜 규칙 차수 칸과 규칙 행 FK가 없다. 판정 요청에 실리지 않는다.
 - **새 테이블을 만드는 마이그레이션은 같은 파일에 GRANT를 함께 쓴다.** 소유자만 쓸 수 있는 테이블이 생기면 앱이 그 테이블을 못 읽는다. `DbRolePermissionTest`가 housing의 모든 테이블이 권한 표에 있는지 확인하므로, 새 테이블을 테스트의 분류에도 추가한다.
 - 권한을 바꿀 때도 새 파일로 GRANT·REVOKE를 추가한다. 머지된 파일은 고치지 않는다.
 - 테스트는 계정 하나(`oinkoink_test`)로 돌지만, 같은 계정과 권한이 만들어지고 `DbRolePermissionTest`가 계정별 권한을 확인한다.
@@ -61,6 +65,12 @@ V<yyyyMMddHHmm>__<설명>.sql
 - `recruitment_unit_region`: backend SELECT, ai_worker SELECT·INSERT. REGIONAL/NATIONWIDE/UNKNOWN을 구별한다.
 - `link_recruitment_unit_regions(version, revision)`: 새 적재의 같은 트랜잭션에서 호출한다. ai_worker만 실행 권한을 갖는다.
   기존 데이터는 마이그레이션이 채운다. backend의 읽기 요청에서는 호출하지 않는다.
+- 단지 주소 대체(S15P31A303-629, `V202611111500__link_unit_regions_from_complexes.sql`): 한 차수의 모집단위가 모두
+  UNKNOWN이면 `link_unit_regions_from_complexes`가 그 버전 `notice_complex` 주소(도로명 → 지번 → 원문)의 시·군·구로
+  UNKNOWN 행을 바꾼다. 단지가 여럿이면 단지들의 지역을 모든 모집단위에 잇는다(모집단위와 단지를 짝짓지 않는다).
+  연결 함수 끝에서 부르고, 단지가 차수 저장 뒤 들어오면 `notice_complex` 트리거가 그 버전의 차수를 다시 연결한다.
+  ai_worker에 DELETE가 없어 `SECURITY DEFINER`로 돌고 ai_worker만 실행 권한을 갖는다. 모집단위 중 하나라도 스스로
+  지역·전국을 잡으면 그대로 둔다.
 - 데이터에 실제 포함된 새 지역명은 그대로 사용한다. 현재 코드에 대응하는 이전 주소의 광주·전남·강원·전북 명칭은
   지역별 별칭으로 처리한다. 근거가 없는 포괄 범위나 주소 없는 공고를 전국으로 바꾸지 않는다.
 - 전남광주통합특별시는 상위 코드 `12000`으로 묶고, 옛 시·군·구 명칭의 정식명과 약칭을 각각 별칭으로 보존한다.
@@ -71,7 +81,7 @@ V<yyyyMMddHHmm>__<설명>.sql
 
 ## 시연용 테스트 계정 (S15P31A303-399)
 
-`V202611040840__add_member_login_credentials.sql`이 `member`에 `login_id`·`password_hash`를 더하고, 시작 화면의 아이디·비밀번호 로그인(`POST /api/auth/login`)에 쓸 테스트 계정을 넣는다. QA용 계정 10개는 `V202611041030__seed_qa_test_accounts.sql`이 더한다. 아이디·비밀번호 회원가입은 없다.
+`V202611040840__add_member_login_credentials.sql`이 `member`에 `login_id`·`password_hash`를 더하고, 시작 화면의 아이디·비밀번호 로그인(`POST /api/auth/login`)에 쓸 테스트 계정을 넣는다. QA용 계정 10개는 `V202611041030__seed_qa_test_accounts.sql`이, qx16(최종 시연)·qx10~qx24(11/12 팀 QA)은 `V202611111751__seed_qx16_to_qx24_accounts.sql`(S15P31A303-677)이 더한다. 아이디·비밀번호 회원가입은 없다.
 
 모든 계정은 필수 약관 3종에 동의했고 온보딩 미완료로 시작한다.
 
@@ -88,10 +98,17 @@ V<yyyyMMddHHmm>__<설명>.sql
 | `qx14` | `REDACTED_PASSWORD` | QA |
 | `qx09` | `REDACTED_PASSWORD` | QA |
 | `qx12` | `REDACTED_PASSWORD` | QA |
+| `qx16` | `REDACTED_PASSWORD` | 시연 |
+| `qx10` | `REDACTED_PASSWORD` | QA |
+| `qx13` | `REDACTED_PASSWORD` | QA |
+| `qx21` | `REDACTED_PASSWORD` | QA |
+| `qx11` | `REDACTED_PASSWORD` | QA |
+| `qx23` | `REDACTED_PASSWORD` | QA |
+| `qx24` | `REDACTED_PASSWORD` | QA |
 
 - 개발 서버 DB에도 들어가는 시연용 계정이다. 개인정보를 넣지 않는다.
 - DB에는 BCrypt 해시만 있다. 계정을 더하거나 비밀번호를 바꿀 때는 새 마이그레이션으로 하고 이 표를 고친다.
 
 ## 검사 실행
 
-`./gradlew test`가 빈 테스트용 PostgreSQL에 모든 마이그레이션을 적용하고 엔티티와 비교한다(`FlywayMigrationTest`, CI `be-test`). 머지된 파일을 고친 경우(체크섬 불일치)는 테스트 DB가 매번 새로 만들어져 테스트에서는 잡히지 않고 개발 서버 배포에서 실패한다.
+`./gradlew test`가 빈 테스트용 PostgreSQL에 모든 마이그레이션을 적용하고 엔티티와 비교한다(`FlywayMigrationTest`, CI `be-check`의 test 구역). 머지된 파일을 고친 경우(체크섬 불일치)는 테스트 DB가 매번 새로 만들어져 테스트에서는 잡히지 않고 개발 서버 배포에서 실패한다.

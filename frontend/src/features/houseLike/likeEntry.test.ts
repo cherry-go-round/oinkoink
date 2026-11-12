@@ -1,0 +1,165 @@
+import type { RentConditionRow } from '@/features/announcementDetail/types';
+
+import {
+  findHouseLike,
+  getLikeEntryCopy,
+  getLikedPopupCopy,
+  isUnitLiked,
+  listHouseTypeOptions,
+} from './likeEntry';
+import type { HouseLike } from './types';
+
+const MAN = 10_000;
+
+function createRow(row: Partial<RentConditionRow>): RentConditionRow {
+  return {
+    rentConditionId: 'rc',
+    attachKind: 'HOUSE_TYPE',
+    houseType: '26A',
+    house: null,
+    trackId: null,
+    condition: null,
+    rentStructure: 'DEPOSIT_MONTHLY',
+    valueStatus: 'PRESENT',
+    exclusiveAreaM2: 26,
+    deposit: 3_120 * MAN,
+    monthlyRent: 12 * MAN,
+    depositBreakdown: null,
+    maxConversion: null,
+    installmentInitial: null,
+    marketRateRatio: null,
+    leaseTerm: null,
+    units: null,
+    amountBasisDate: null,
+    amountBasisNote: null,
+    conversionAvailable: false,
+    evidenceCount: 0,
+    ...row,
+  };
+}
+
+function createLike(like: Partial<HouseLike>): HouseLike {
+  return {
+    recruitUnitId: 'unit-a',
+    houseType: '26A',
+    name: '다산역 행복주택',
+    regionLabel: null,
+    exclusiveAreaM2: 26,
+    rent: null,
+    rentRange: null,
+    rentConditional: false,
+    saved: false,
+    likedAt: '2026-11-11T10:00:00+09:00',
+    complex: null,
+    ...like,
+  };
+}
+
+describe('getLikeEntryCopy', () => {
+  it('찜 개수에 따라 입구 문구와 누를 수 있는지가 바뀐다', () => {
+    expect(getLikeEntryCopy(0)).toEqual({
+      text: '마음에 드는 주택을 찜해 봐요!',
+      isPressable: false,
+    });
+    expect(getLikeEntryCopy(1)).toEqual({ text: '찜한 주택 1개 저장하기', isPressable: true });
+    expect(getLikeEntryCopy(4)).toEqual({
+      text: '찜한 주택 4개로 이상형 월드컵 하기',
+      isPressable: true,
+    });
+  });
+});
+
+describe('getLikedPopupCopy', () => {
+  it('1개면 1개 더 찜하라고, 2개 이상이면 월드컵으로 안내한다', () => {
+    expect(getLikedPopupCopy(1)).toEqual({
+      description: '지금 찜한 주택은 1개예요. 1개 더 찜하면 이상형 월드컵을 할 수 있어요.',
+      primaryLabel: '찜한 주택 1개 저장하기',
+    });
+    expect(getLikedPopupCopy(3)).toEqual({
+      description: '이 공고에서 찜한 주택이 3개예요.',
+      primaryLabel: '찜한 주택 3개로 이상형 월드컵 하기',
+    });
+  });
+});
+
+describe('찜 찾기', () => {
+  const likes = [createLike({ recruitUnitId: 'unit-a', houseType: '36A' })];
+
+  it('같은 모집단위의 찜이 하나라도 있으면 단지 하트를 채운다', () => {
+    expect(isUnitLiked(likes, 'unit-a')).toBe(true);
+    expect(isUnitLiked(likes, 'unit-b')).toBe(false);
+  });
+
+  it('모집단위와 주택형이 모두 같아야 그 주택형의 찜이다', () => {
+    expect(findHouseLike(likes, 'unit-a', '36A')).toBe(likes[0]);
+    expect(findHouseLike(likes, 'unit-a', '26A')).toBeUndefined();
+  });
+});
+
+describe('listHouseTypeOptions', () => {
+  it('주택형은 A15 순서대로 두고, 내게 해당하지 않는 행의 금액은 쓰지 않는다', () => {
+    const options = listHouseTypeOptions(
+      ['36A', '26A'],
+      [
+        createRow({
+          houseType: '26A',
+          deposit: 3_640 * MAN,
+          monthlyRent: 14 * MAN,
+          condition: { key: 'RANK=1', appliesToMe: 'FALSE', missingFields: [] },
+        }),
+        createRow({
+          houseType: '36A',
+          exclusiveAreaM2: 36,
+          deposit: 4_280 * MAN,
+          monthlyRent: 16 * MAN,
+        }),
+        createRow({ houseType: '26A' }),
+      ],
+    );
+
+    expect(options).toEqual([
+      { houseType: '36A', title: '36A · 전용 36㎡', rentText: '보증금 4,280만 원 · 월 16만 원' },
+      { houseType: '26A', title: '26A · 전용 26㎡', rentText: '보증금 3,120만 원 · 월 12만 원' },
+    ]);
+  });
+
+  it('금액 값이 없는 주택형은 금액 줄을 비운다', () => {
+    expect(
+      listHouseTypeOptions(
+        ['44B'],
+        [
+          createRow({
+            houseType: '44B',
+            exclusiveAreaM2: 44,
+            valueStatus: 'NOT_STATED',
+            deposit: null,
+            monthlyRent: null,
+          }),
+        ],
+      ),
+    ).toEqual([{ houseType: '44B', title: '44B · 전용 44㎡', rentText: null }]);
+  });
+
+  it('A17에 그 주택형 행이 없으면 주택형 없는 행으로 보이고, 그것도 없으면 주택형만 보인다', () => {
+    // 금액 미기재 공고(실서버 N-LH-0000061206): A17 행에 주택형이 없어도 A15 주택형으로 찜할 수 있다
+    const notStated = createRow({
+      houseType: null,
+      exclusiveAreaM2: null,
+      valueStatus: 'NOT_STATED',
+      deposit: null,
+      monthlyRent: null,
+    });
+    expect(listHouseTypeOptions(['59A', '74B'], [notStated])).toEqual([
+      { houseType: '59A', title: '59A', rentText: null },
+      { houseType: '74B', title: '74B', rentText: null },
+    ]);
+    // 배정은 29S, A17은 29: 공통 행이 없으면 금액 없이 주택형만
+    expect(listHouseTypeOptions(['29S'], [createRow({ houseType: '29' })])).toEqual([
+      { houseType: '29S', title: '29S', rentText: null },
+    ]);
+  });
+
+  it('배정 주택형이 없으면 빈 목록이다', () => {
+    expect(listHouseTypeOptions([], [createRow({ houseType: '26A' })])).toEqual([]);
+  });
+});

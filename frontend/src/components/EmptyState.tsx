@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/theme/colors';
+import { cardShadow, colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+
+import { Button } from './Button';
 
 export interface EmptyStateAction {
   label: string;
@@ -16,8 +18,12 @@ interface EmptyStateProps {
   /** 제목 아래 회색 설명 한 줄 */
   description?: string;
   actions?: EmptyStateAction[];
-  /** screen: 목록·상세 내용 자리(위 여백 큼), inline: 탭 안 */
-  size?: 'screen' | 'inline';
+  /**
+   * screen: 목록·상세 내용 자리(위 여백 큼), inline: 탭 안,
+   * card: 홈 내 공고처럼 카드 자리에 놓는 흰 카드 + 카드 너비 보조 버튼(Figma E4),
+   * center: 남은 자리를 채우고 회색 문구 한 줄만 가운데에 둔다(Figma 공고 목록 11/12 빈 화면). 설명·버튼은 그리지 않는다
+   */
+  size?: 'screen' | 'inline' | 'card' | 'center';
 }
 
 /**
@@ -30,6 +36,34 @@ export function EmptyState({
   actions = [],
   size = 'screen',
 }: EmptyStateProps) {
+  if (size === 'center') {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.centerMessage}>{message}</Text>
+      </View>
+    );
+  }
+
+  if (size === 'card') {
+    return (
+      <View style={styles.card}>
+        <View style={styles.texts}>
+          <Text style={styles.message}>{message}</Text>
+          {description ? <Text style={styles.description}>{description}</Text> : null}
+        </View>
+        {actions.map((action) => (
+          <Button
+            key={action.label}
+            label={action.label}
+            onPress={action.onPress}
+            size="small"
+            variant="light"
+          />
+        ))}
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, size === 'inline' && styles.inlineContainer]}>
       <View style={styles.texts}>
@@ -60,6 +94,27 @@ export function EmptyState({
 }
 
 const styles = StyleSheet.create({
+  // 홈 확정 E4: 흰 카드(모서리 20, 여백 20, 홈 카드 그림자), 글자 가운데, 버튼은 카드 너비
+  card: {
+    alignSelf: 'stretch',
+    gap: spacing[12],
+    padding: spacing[20],
+    borderRadius: radius[20],
+    backgroundColor: colors.surface,
+    boxShadow: cardShadow,
+  },
+  // 공고 목록 빈 화면(Figma `2057:1108`): 남은 목록 자리 가운데에서 56 위
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: sizes.emptyStateCenterOffset,
+  },
+  centerMessage: {
+    ...textStyles.body14Medium,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
   container: {
     alignItems: 'center',
     gap: spacing[24],

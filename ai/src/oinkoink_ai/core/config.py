@@ -9,6 +9,7 @@
 """
 
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import unquote
 
 from pydantic import SecretStr
@@ -39,6 +40,16 @@ class Settings(BaseSettings):
     # 다음 배치로 미룬다(229). 쪽수에 비례하게 둔다(230 실측: 쪽당 약 200~520, SH 64쪽 약 3.3만)
     gms_notice_credit_base: int = 2000
     gms_notice_credit_per_page: int = 500
+
+    # Claude API 직접 호출(515). `anthropic`이고 키가 있으면 서버 배치 추출을 Message Batches와
+    # 프롬프트 캐시로 한다. 키가 없으면 GMS로 동작한다. 배치는 회차마다 최대 대기 분까지 기다리고,
+    # 넘으면 취소하고 남은 요청을 바로 부른다
+    llm_provider: Literal["gms", "anthropic"] = "gms"
+    anthropic_api_key: SecretStr | None = None
+    anthropic_timeout_seconds: float = 300.0
+    anthropic_batch_poll_seconds: float = 30.0
+    anthropic_batch_wait_minutes: float = 30.0
+    anthropic_batch_max_rounds: int = 5
 
     # Upstage Document Parse
     upstage_api_key: SecretStr | None = None
@@ -71,6 +82,32 @@ class Settings(BaseSettings):
     gh_timeout_seconds: float = 60.0
     gh_max_attempts: int = 3
 
+    # 평면도(623): 공고 저장 뒤 LH·GH 공고 화면, 마이홈포털(기존 LH 단지), SH주택정보(SH 단지)에서
+    # 주택형별 평면도를 받아 문서 행으로 더한다. 끄면 배치가 평면도를 찾지 않는다
+    floor_plan_enabled: bool = True
+    lh_web_base_url: str = "https://apply.lh.or.kr"
+    myhome_base_url: str = "https://www.myhome.go.kr"
+    floor_plan_request_interval_seconds: float = 1.0
+    floor_plan_timeout_seconds: float = 30.0
+    floor_plan_max_attempts: int = 3
+
+    # 단지 위치(505): 도로명주소 검색(행정안전부)·VWorld 지오코더로 좌표를, 카카오 로컬로 주변
+    # 시설을 구한다. 도로명주소·VWorld 키가 비면 위치를 찾지 않고, 카카오 키가 비면 시설만 뺀다
+    juso_api_key: SecretStr | None = None
+    juso_search_url: str = "https://business.juso.go.kr/addrlink/addrLinkApi.do"
+    vworld_api_key: SecretStr | None = None
+    vworld_address_url: str = "https://api.vworld.kr/req/address"
+    kakao_rest_api_key: SecretStr | None = None
+    kakao_category_url: str = "https://dapi.kakao.com/v2/local/search/category.json"
+    # 버스 정류장(522). 키는 data_go_kr_key. 서울시 API는 http만 열려 있다
+    tago_bus_stop_url: str = (
+        "https://apis.data.go.kr/1613000/BusSttnInfoInqireService/getCrdntPrxmtSttnList"
+    )
+    seoul_bus_stop_url: str = "http://ws.bus.go.kr/api/rest/stationinfo/getStationByPos"
+    geo_request_interval_seconds: float = 0.2
+    geo_timeout_seconds: float = 15.0
+    geo_max_attempts: int = 3
+
     # PostgreSQL. 드라이버·연결은 228
     postgres_host: str = "localhost"
     postgres_port: int = 5432
@@ -92,13 +129,21 @@ class Settings(BaseSettings):
     judgment_detail_timeout_seconds: float = 1.5
     judgment_batch_timeout_seconds: float = 3.0
     judgment_max_concurrency: int = 4
+    # 워커 프로세스마다 담아 두는 공개 차수 추출 결과 수(-364). 0이면 캐시를 쓰지 않는다
+    judgment_bundle_cache_size: int = 32
 
     # ai-worker가 대기 배치를 보는 간격(초)
     worker_poll_seconds: float = 30.0
-    # 배치 흐름(294): 오늘 - 일수 ~ 오늘 게시 공고를 받고, 배치당 처리 공고 수·추정 크레딧 상한
+    # 배치 흐름(294): 오늘 - 일수 ~ 오늘 게시 공고를 받고, 기관당 처리 공고 수(503)·배치당 추정
+    # 크레딧 상한(기관마다 몫을 나눈다)
     batch_collect_days: int = 14
     batch_max_notices: int = 5
     batch_credit_limit: int = 100_000
+    # Claude API 직접 호출(529): 회차를 합치려고 공고를 모을 때 기관 몫에 미리 세는 공고당 크레딧
+    # (515 실측 평균 약 2,100)
+    batch_notice_credit_estimate: int = 2500
+    # 기관당 다시 볼 저장 공고 수(GH, 상세만 받아 첨부를 비교, 크레딧 없음, 366)
+    batch_recheck_limit: int = 20
 
     log_level: str = "INFO"
 
@@ -106,11 +151,15 @@ class Settings(BaseSettings):
         """채워진 비밀값 목록. 로그 가림 필터가 쓴다."""
         secrets = (
             self.gms_api_key,
+            self.anthropic_api_key,
             self.upstage_api_key,
             self.data_go_kr_key,
             self.postgres_password,
             self.aws_access_key_id,
             self.aws_secret_access_key,
+            self.juso_api_key,
+            self.vworld_api_key,
+            self.kakao_rest_api_key,
         )
         values = [s.get_secret_value() for s in secrets if s and s.get_secret_value()]
         # 공공데이터포털 키는 퍼센트 인코딩 형태와 푼 형태가 둘 다 쓰일 수 있다

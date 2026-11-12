@@ -33,6 +33,34 @@ export function getDayOfMonth(dateKey: DateKey): number {
   return parseDateKey(dateKey).getUTCDate();
 }
 
+/** 0(일)~6(토) */
+export function getWeekday(dateKey: DateKey): number {
+  return parseDateKey(dateKey).getUTCDay();
+}
+
+/** 그 날짜가 속한 달의 1일. */
+export function getMonthStart(dateKey: DateKey): DateKey {
+  return `${dateKey.slice(0, 7)}-01`;
+}
+
+/** 그 날짜가 속한 달의 마지막 날. */
+export function getMonthEnd(dateKey: DateKey): DateKey {
+  const date = parseDateKey(dateKey);
+  return formatDateKey(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)));
+}
+
+/** 달을 months만큼 앞뒤로 옮긴 달의 1일. 음수면 과거. */
+export function shiftMonth(dateKey: DateKey, months: number): DateKey {
+  const date = parseDateKey(dateKey);
+  return formatDateKey(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1)));
+}
+
+/** 예: '2026년 11월' */
+export function formatYearMonth(dateKey: DateKey): string {
+  const date = parseDateKey(dateKey);
+  return `${date.getUTCFullYear()}년 ${date.getUTCMonth() + 1}월`;
+}
+
 /** `to`가 `from`보다 며칠 뒤인지. 지난 날짜면 음수. */
 export function getDayDiff(from: DateKey, to: DateKey): number {
   return Math.round((parseDateKey(to).getTime() - parseDateKey(from).getTime()) / DAY_MS);
@@ -44,9 +72,20 @@ export function formatMonthDayWeekday(dateKey: DateKey): string {
   return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 ${WEEKDAY_LABELS[date.getUTCDay()]}요일`;
 }
 
+/** 예: '10월 30일 (금)'. 홈 공고 일정의 고른 날 머리(Figma 홈 확정 `1987:1940`) */
+export function formatMonthDayShortWeekday(dateKey: DateKey): string {
+  const date = parseDateKey(dateKey);
+  return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAY_LABELS[date.getUTCDay()]})`;
+}
+
 /** MM.DD. 예: '10.30', '09.05' */
 export function formatMonthDotDay(dateKey: DateKey): string {
   return dateKey.slice(5).replace('-', '.');
+}
+
+/** MM.DD (요일). 예: '10.30 (금)' */
+export function formatMonthDotDayWeekday(dateKey: DateKey): string {
+  return `${formatMonthDotDay(dateKey)} (${WEEKDAY_LABELS[parseDateKey(dateKey).getUTCDay()]})`;
 }
 
 /** 예: '10월 25일 – 31일', 달이 바뀌면 '10월 29일 – 11월 4일' */
@@ -59,4 +98,24 @@ export function formatWeekRange(weekStart: DateKey): string {
       ? `${end.getUTCDate()}일`
       : `${end.getUTCMonth() + 1}월 ${end.getUTCDate()}일`;
   return `${startLabel} – ${endLabel}`;
+}
+
+/**
+ * 기기 시간대 기준 오늘. 입력 값 검사(미래 날짜·태아)와, 서버 기준 시각(asOf)이 없을 때 화면의 첫 날짜에 쓴다.
+ * 테스트에서는 `now`를 넘겨 기기 시계를 쓰지 않는다.
+ */
+export function getTodayDateKey(now: Date = new Date()): DateKey {
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** '2026-10-16' → '2026.10.16' */
+export function formatDotDate(dateKey: DateKey): string {
+  return dateKey.replace(/-/g, '.');
+}
+
+/** 서버 기준 시각 → 그날. 예: '2026-10-28T09:30:00+09:00' → '2026-10-28'. 서버가 KST로 주므로 앞 10자리가 그날이다. */
+export function getAsOfDate(asOf: string): DateKey {
+  return asOf.slice(0, 10);
 }

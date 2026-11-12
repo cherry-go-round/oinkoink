@@ -24,6 +24,8 @@ const SUBJECT_TYPES: readonly EvidenceSubjectType[] = [
   'SELECTION_METHOD',
   'RENT_CONDITION',
   'CONVERSION_RULE',
+  'DOCUMENT_REQUIREMENT',
+  'DUPLICATE_RESTRICTION',
 ];
 
 const CONDITION_RESULTS: readonly ConditionResult[] = [

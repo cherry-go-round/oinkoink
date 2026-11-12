@@ -1,10 +1,11 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Keyboard,
+  LayoutAnimation,
   Pressable,
   StyleSheet,
   Text,
@@ -15,7 +16,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { FadeInView } from '@/components/FadeInView';
+import { Icon } from '@/components/Icon';
 import { SearchField } from '@/components/SearchField';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -24,9 +28,14 @@ import { AnnouncementCard } from '../components/AnnouncementCard';
 import { StatusTabs } from '../components/StatusTabs';
 import { useNoticeSearch, useNoticeSearchCounts } from '../hooks/useNoticeSearch';
 import { useRecentSearches } from '../hooks/useRecentSearches';
+import { getCardEntrance } from '../motion';
 import { getDefaultSearchTab, isSearchEmpty } from '../noticeSearch';
-import { getAsOfDate } from '../receipt';
+import { getAsOfDate } from '@/utils/date';
 import type { AnnouncementStatusTab } from '../types';
+
+// Figma 주석 `2057:1801`: 지운 줄은 페이드아웃(150ms), 아래 줄들이 올라와 채운다(200ms).
+const RECENT_FADE_OUT_DURATION = 150;
+const RECENT_COLLAPSE_DURATION = 200;
 
 /**
  * 공고 검색(Figma 「공고 검색」 `1284:5210` 외). 목록 상단 돋보기로 들어온다.
@@ -86,14 +95,19 @@ export function NoticeSearchScreen() {
     );
   } else if (searchCounts.isDone && isSearchEmpty(searchCounts.counts)) {
     content = (
-      <EmptyState
-        message={`‘${keyword}’에 맞는 공고가 없어요.`}
-        description="검색어를 줄이거나 다른 말로 찾아보세요."
-      />
+      // 검색어가 바뀌면 다시 페이드인한다(Figma 주석 `2059:766`).
+      <FadeInView key={keyword}>
+        <EmptyState
+          message={`‘${keyword}’에 맞는 공고가 없어요.`}
+          description="검색어를 줄이거나 다른 말로 찾아보세요."
+        />
+      </FadeInView>
     );
   } else if (result.items.length === 0 && (result.error ?? searchCounts.error)) {
     content = (
-      <ErrorState error={(result.error ?? searchCounts.error)!} onRetryPress={handleRetry} />
+      <FadeInView isLifted={false}>
+        <ErrorState error={(result.error ?? searchCounts.error)!} onRetryPress={handleRetry} />
+      </FadeInView>
     );
   } else {
     const totalCount = searchCounts.counts[statusTab] ?? result.response?.totalCount ?? null;
@@ -107,14 +121,16 @@ export function NoticeSearchScreen() {
           keyboardDismissMode="on-drag"
           data={result.items}
           keyExtractor={(notice) => notice.noticeId}
-          renderItem={({ item }) => (
-            <AnnouncementCard
-              notice={item}
-              today={getAsOfDate(result.response?.asOf ?? '')}
-              onPress={handleAnnouncementPress}
-              highlightKeyword={keyword}
-              isBorderless
-            />
+          renderItem={({ item, index }) => (
+            // 공고 목록과 같은 카드 등장(Figma 주석 ④·`2057:1832`)
+            <FadeInView {...getCardEntrance(index)}>
+              <AnnouncementCard
+                notice={item}
+                today={getAsOfDate(result.response?.asOf ?? '')}
+                onPress={handleAnnouncementPress}
+                highlightKeyword={keyword}
+              />
+            </FadeInView>
           )}
           onEndReached={result.loadMore}
           onEndReachedThreshold={0.5}
@@ -155,7 +171,7 @@ export function NoticeSearchScreen() {
           onPress={() => router.back()}
           style={styles.backButton}
         >
-          <Image source={require('@/assets/icons/arrow-left.svg')} style={styles.backIcon} />
+          <Icon name="chevron-left" size={24} />
         </Pressable>
         <SearchField
           inputRef={inputRef}
@@ -179,46 +195,110 @@ interface RecentSearchesProps {
   onClearPress: () => void;
 }
 
-/** 최근 검색어 칩. 없으면 아무것도 보이지 않는다. */
+/**
+ * 최근 검색어 목록(Figma 03-1 입력 전 `2057:1790`). 한 줄에 하나, 새 검색어가 맨 위. 없으면 아무것도 보이지 않는다.
+ * ×를 누르면 그 줄이 페이드아웃한 뒤 지워지고 아래 줄들이 올라온다. 「전체 삭제」는 전부 함께 페이드아웃한다.
+ * 「동작 줄이기」면 올라오는 움직임 없이 페이드만 한다.
+ */
 function RecentSearches({
   searches,
   onSearchPress,
   onRemovePress,
   onClearPress,
 }: RecentSearchesProps) {
+  const isReduceMotion = useReduceMotion();
+  const [listOpacity] = useState(() => new Animated.Value(1));
+
+  function handleRemove(search: string) {
+    if (!isReduceMotion) {
+      LayoutAnimation.configureNext({
+        duration: RECENT_COLLAPSE_DURATION,
+        update: { type: LayoutAnimation.Types.easeInEaseOut },
+      });
+    }
+    onRemovePress(search);
+  }
+
+  function handleClear() {
+    Animated.timing(listOpacity, {
+      toValue: 0,
+      duration: RECENT_FADE_OUT_DURATION,
+      useNativeDriver: true,
+    }).start(() => {
+      onClearPress();
+      // 목록이 빠진 뒤 다음 검색어가 생기면 다시 보이게 되돌려 둔다.
+      listOpacity.setValue(1);
+    });
+  }
+
   if (searches.length === 0) {
     return null;
   }
   return (
-    <View style={styles.recent}>
+    <Animated.View style={[styles.recent, { opacity: listOpacity }]}>
       <View style={styles.recentHeader}>
         <Text style={styles.recentTitle}>최근 검색어</Text>
-        <Pressable accessibilityRole="button" hitSlop={spacing[8]} onPress={onClearPress}>
+        <Pressable accessibilityRole="button" hitSlop={spacing[8]} onPress={handleClear}>
           <Text style={styles.recentClear}>전체 삭제</Text>
         </Pressable>
       </View>
-      <View style={styles.recentChips}>
+      <View>
         {searches.map((search) => (
-          <View key={search} style={styles.recentChip}>
-            <Pressable accessibilityRole="button" onPress={() => onSearchPress(search)}>
-              <Text style={styles.recentChipLabel}>{search}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${search} 지우기`}
-              hitSlop={spacing[8]}
-              onPress={() => onRemovePress(search)}
-              style={styles.recentRemove}
-            >
-              <Image
-                source={require('@/assets/icons/recent-search-remove.svg')}
-                style={styles.recentRemoveIcon}
-              />
-            </Pressable>
-          </View>
+          <RecentSearchRow
+            key={search}
+            search={search}
+            onSearchPress={onSearchPress}
+            onRemovePress={handleRemove}
+          />
         ))}
       </View>
-    </View>
+    </Animated.View>
+  );
+}
+
+interface RecentSearchRowProps {
+  search: string;
+  onSearchPress: (keyword: string) => void;
+  onRemovePress: (keyword: string) => void;
+}
+
+/** 최근 검색어 한 줄. 줄과 지우기를 형제 버튼으로 둔다(웹에서 버튼 안에 버튼을 넣지 않기 위해). */
+function RecentSearchRow({ search, onSearchPress, onRemovePress }: RecentSearchRowProps) {
+  const [opacity] = useState(() => new Animated.Value(1));
+  const [isRemoving, setIsRemoving] = useState(false);
+
+  function handleRemovePress() {
+    if (isRemoving) {
+      return;
+    }
+    setIsRemoving(true);
+    Animated.timing(opacity, {
+      toValue: 0,
+      duration: RECENT_FADE_OUT_DURATION,
+      useNativeDriver: true,
+    }).start(() => onRemovePress(search));
+  }
+
+  return (
+    <Animated.View style={[styles.recentRow, { opacity }]}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => onSearchPress(search)}
+        style={styles.recentSearch}
+      >
+        <Text numberOfLines={1} style={styles.recentLabel}>
+          {search}
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${search} 지우기`}
+        onPress={handleRemovePress}
+        style={styles.recentRemove}
+      >
+        <Icon name="x" size={18} color={colors.textMuted} />
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -241,10 +321,6 @@ const styles = StyleSheet.create({
     height: sizes.iconButton,
     borderRadius: radius.full,
   },
-  backIcon: {
-    width: sizes.iconLarge,
-    height: sizes.iconLarge,
-  },
   results: {
     flex: 1,
     backgroundColor: colors.bgSubtle,
@@ -263,7 +339,7 @@ const styles = StyleSheet.create({
     marginTop: spacing[24],
   },
   recent: {
-    gap: spacing[12],
+    gap: spacing[8],
     paddingTop: spacing[16],
     paddingHorizontal: spacing[20],
   },
@@ -280,33 +356,24 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Regular,
     color: colors.iconInactive,
   },
-  recentChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing[8],
-  },
-  recentChip: {
+  // 줄: 위아래 12 + Body/16(줄 높이 25) = 49, 구분선·바탕 없음
+  recentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[4],
-    height: sizes.recentSearchChipHeight,
-    paddingLeft: spacing[12],
-    paddingRight: spacing[8],
-    borderRadius: radius[8],
-    backgroundColor: colors.bgSubtle,
   },
-  recentChipLabel: {
-    ...textStyles.body14Regular,
+  recentSearch: {
+    flex: 1,
+    paddingVertical: spacing[12],
+  },
+  recentLabel: {
+    ...textStyles.body16Regular,
     color: colors.textPrimary,
   },
+  // X 18은 줄 오른쪽 끝에 붙이고, 누르는 자리는 40 × 줄 높이로 넓힌다.
   recentRemove: {
-    alignItems: 'center',
+    alignSelf: 'stretch',
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    width: sizes.searchFieldIcon,
-    height: sizes.searchFieldIcon,
-  },
-  recentRemoveIcon: {
-    width: sizes.iconSmall,
-    height: sizes.iconSmall,
+    width: sizes.recentSearchRemoveWidth,
   },
 });

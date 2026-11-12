@@ -13,11 +13,14 @@
   무주택 조건끼리는 `all`로 합치고, 금지 효과가 낀 자가 확인 규칙은 각각 묻는 요건으로 둔다.
 - ⑨ 뭉친 표 칸을 근거로 쓴 규칙, ⑩ 재추출 뒤 규칙 수가 크게 준 묶음의 규칙
   → certainty = NEEDS_REVIEW.
+- ⑪ 취업준비생에게만 묻는 칸(졸업일·최종 학교 유형)을 쓰는 갈래에 `is_job_seeker == true`를,
+  국가유공자에게만 묻는 칸(구분·상이 등급·통보 순위)을 쓰는 갈래에 `is_national_merit == true`를
+  더한다(494·657, `job_seeker.py`).
 """
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -36,6 +39,7 @@ from oinkoink_ai.schema.codes import (
 )
 from oinkoink_ai.schema.models import HouseholdScope, LookupTable, Rule
 from oinkoink_ai.validate.checks import NOT_COVERED, OUT_OF_SCOPE, ClauseIndex
+from oinkoink_ai.validate.job_seeker import add_job_seeker_gate, add_national_merit_gate
 
 # ⑩ 재추출 뒤 급감: 1차 규칙이 이만큼 이상인데 최종이 절반 미만(154 B20: 7개 → 0개)
 SHRINK_MIN_RULES = 4
@@ -101,6 +105,7 @@ def validate_bundle_extraction(
     uncovered = [f.target_key for f in result.failures if f.reason == NOT_COVERED]
     rules = _move_object_failures(rules, result, ids_by_key)
     rules = [_mark_unsupported(rule) for rule in rules]
+    rules = _add_job_seeker_gates(rules, report)
     rules = _merge_same_keys(rules, bundle, report)
     rules = _mark_merged_cells(rules, result.lookup_tables, bundle, index, report)
     rules = _mark_shrink(rules, result, report)
@@ -109,6 +114,24 @@ def validate_bundle_extraction(
     )
     report.rules = rules
     return report
+
+
+def _add_job_seeker_gates(rules: list[Rule], report: BundleValidation) -> list[Rule]:
+    """⑪ 취업준비생·국가유공자 갈래에 `is_job_seeker`·`is_national_merit == true`가 없으면
+    더한다(494·657)."""
+    fixed_rules = []
+    for rule in rules:
+        fixed = add_job_seeker_gate(rule)
+        if fixed is not None:
+            report.marks.append(f"⑪ {rule.rule_id}: 취업준비생 갈래에 is_job_seeker 조건을 더함")
+        rule = fixed or rule
+        fixed = add_national_merit_gate(rule)
+        if fixed is not None:
+            report.marks.append(
+                f"⑪ {rule.rule_id}: 국가유공자 갈래에 is_national_merit 조건을 더함"
+            )
+        fixed_rules.append(fixed or rule)
+    return fixed_rules
 
 
 def _invert(keys: dict[str, str]) -> dict[str, list[str]]:
@@ -197,11 +220,14 @@ def merge_same_rules(
     marks: list[str],
     dropped_rule_ids: list[str],
     mark_label: str,
+    scope_body: Mapping[str, str] | None = None,
 ) -> list[Rule]:
     """natural_key가 같은 규칙: 뜻(조건·기준일·효과 …)이 같으면 하나로 합치고 근거를 합친다.
 
     뜻이 다르면 두 해석을 모두 남기고 같은 conflict_group, certainty = NEEDS_REVIEW로 둔다(결정 63).
     다만 함께 걸어도 모순이 아니고 더 엄격해질 뿐인 두 경우는 충돌로 묶지 않는다(304).
+    조건 없는 미등록 자리표시는 같은 세대범위의 엔진 규칙이 그 요건을 나타내면 버린다(653).
+    `scope_body`(세대범위 id → 내용)를 주면 세대범위를 내용으로 비교한다(묶음끼리 합치기 전).
     묶음 안(④)과 공고 단위(P6b ②)가 같이 쓴다.
     """
     groups: dict[str, list[int]] = {}
@@ -228,6 +254,10 @@ def merge_same_rules(
         if len(by_meaning) == 1:
             marks.append(f"{mark_label} {natural_key}: 같은 규칙 {len(members)}개를 하나로 합침")
             continue
+        kept = _drop_covered_placeholders(kept, merged, removed, dropped_rule_ids, scope_body)
+        if len(kept) == 1:
+            marks.append(f"{mark_label} {natural_key}: 조건 없는 자리표시를 엔진 규칙에 합침")
+            continue
         parts = [merged[i] for i in kept]
         if all(_is_no_house_rule(r) for r in parts) and _have_same_base_date(parts):
             merged[kept[0]] = _combine_no_house_rules(parts)
@@ -250,6 +280,67 @@ def merge_same_rules(
             )
         marks.append(f"{mark_label} {natural_key}: 해석 {len(by_meaning)}개 → {group}")
     return [merged.get(i, rule) for i, rule in enumerate(rules) if i not in removed]
+
+
+def _drop_covered_placeholders(
+    kept: list[int],
+    merged: dict[int, Rule],
+    removed: set[int],
+    dropped_rule_ids: list[str],
+    scope_body: Mapping[str, str] | None,
+) -> list[int]:
+    """조건 없는 미등록 자격 자리표시(늘 참, 653)를 같은 natural_key·세대범위의 엔진 규칙에 합친다.
+
+    묶음에 기준표가 없어 요건을 못 쓴 LLM이 자리표시만 내고, 기준표가 있는 다른 묶음이 같은
+    요건을 엔진 규칙으로 쓴 꼴이다(청주 다자녀 B03 소득 「70% 이하」 ↔ B05 소득표). 자리표시는 칸을
+    하나도 읽지 않아 엔진 규칙보다 거르는 것이 없다. 남기면 충돌 묶음이 되어 늘 「확인 필요」다.
+    근거만 엔진 규칙에 옮기고, 자리표시의 미등록 사유(UNSUPPORTED)는 옮기지 않는다.
+    """
+    placeholders = [i for i in kept if _is_empty_placeholder(merged[i])]
+    if not placeholders:
+        return kept
+    engines = [i for i in kept if _is_engine_eligible(merged[i])]
+    left = list(kept)
+    for p in placeholders:
+        scope = merged[p].household_scope_id
+        target = next(
+            (i for i in engines if _is_same_scope(scope, merged[i].household_scope_id, scope_body)),
+            None,
+        )
+        if target is None:
+            continue
+        evidence = [*merged[target].evidence_clause_ids, *merged[p].evidence_clause_ids]
+        merged[target] = merged[target].model_copy(
+            update={"evidence_clause_ids": list(dict.fromkeys(evidence))}
+        )
+        removed.add(p)
+        dropped_rule_ids.append(merged[p].rule_id)
+        left.remove(p)
+    return left
+
+
+def _is_same_scope(
+    placeholder: str | None, engine: str | None, scope_body: Mapping[str, str] | None
+) -> bool:
+    if placeholder is None or placeholder == engine:
+        return True
+    if not scope_body or engine is None:
+        return False
+    body = scope_body.get(placeholder)
+    return body is not None and body == scope_body.get(engine)
+
+
+def _is_empty_placeholder(rule: Rule) -> bool:
+    condition = rule.model_dump(mode="json", by_alias=True, exclude_none=True).get("condition")
+    return (
+        rule.method == JudgmentMethod.UNSUPPORTED
+        and rule.effect.kind == EffectKind.ELIGIBLE
+        and condition == ALWAYS_TRUE
+    )
+
+
+def _is_engine_eligible(rule: Rule) -> bool:
+    return rule.method == JudgmentMethod.ENGINE and rule.effect.kind == EffectKind.ELIGIBLE
 
 
 def _is_no_house_rule(rule: Rule) -> bool:

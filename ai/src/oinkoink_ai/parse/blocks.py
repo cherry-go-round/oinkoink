@@ -10,6 +10,17 @@ PAGE_FURNITURE = frozenset({"header", "footer"})
 _PAGE_MARK = re.compile(r"^\s*[-–—]\s*(\d{1,3})\s*[-–—]\s*$|^\s*(\d{1,3})\s*$")
 # 쪽 머리 앞·뒤 숫자(SH "23 Ⅰ. 공급개요")
 _HEADER_NUMBER = re.compile(r"^\s*(\d{1,3})\b|\b(\d{1,3})\s*$")
+# 「|」로 나눈 쪽 꼬리(SH 장기전세 "www.i-sh.co.kr | 5", "6 | 서울주택도시개발공사"). 못 읽으면 그
+# 공고의 인쇄 쪽이 모두 비어 "공고문 29쪽" 참조가 풀리지 않았다(512: 4개 공고 103행)
+_BAR_PAGE = re.compile(r"^\s*(\d{1,3})\s*\||\|\s*(\d{1,3})\s*$")
+
+
+@dataclass(frozen=True)
+class Word:
+    """요소 안 단어 1개(Upstage `words`, 읽기 순서). 표 행·항목 좌표(269)에 쓴다."""
+
+    text: str
+    bbox: list[float]
 
 
 @dataclass
@@ -26,6 +37,7 @@ class Block:
     printed_page: str | None = None
     section_path: list[str] = field(default_factory=list)
     is_heading: bool = False
+    words: list[Word] = field(default_factory=list)
 
     @property
     def is_page_furniture(self) -> bool:
@@ -60,9 +72,25 @@ def build_blocks(response: dict[str, Any]) -> list[Block]:
                 bbox=build_bbox(element.get("coordinates")),
                 text=content.get("text") or "",
                 html=content.get("html") or "",
+                words=_build_words(element.get("words")),
             )
         )
     return blocks
+
+
+def _build_words(raw: Any) -> list[Word]:
+    """`words`가 없거나(옵션 끔·HWP) 모양이 다른 단어는 버린다."""
+    words: list[Word] = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+            continue
+        try:
+            bbox = build_bbox(item.get("coordinates"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if bbox:
+            words.append(Word(text=item["text"], bbox=bbox))
+    return words
 
 
 def fill_printed_pages(blocks: list[Block]) -> None:
@@ -91,7 +119,7 @@ def _page_number(block: Block) -> int | None:
     if not block.is_page_furniture:
         return None
     text = block.text.strip()
-    match = _PAGE_MARK.match(text)
+    match = _PAGE_MARK.match(text) or _BAR_PAGE.search(text)
     if not match and block.category == "header":
         match = _HEADER_NUMBER.search(text)
     return int(match.group(1) or match.group(2)) if match else None

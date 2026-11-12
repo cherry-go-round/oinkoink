@@ -37,6 +37,8 @@ from oinkoink_ai.extract.llm_models import (
     LLMSelectionExtraction,
     LLMSelectionMethod,
 )
+from oinkoink_ai.floor_plan.names import SIDO_ALIASES
+from oinkoink_ai.reference.urban_income import fill_percent_cells
 from oinkoink_ai.schema.codes import (
     Certainty,
     FailureReason,
@@ -58,6 +60,8 @@ UNKNOWN_COLUMN = "UNKNOWN_COLUMN"
 _COLUMN_HINT = "(카탈로그 밖)"
 # 판정 엔진이 판정 불가로 읽는 칸 이름 앞붙이(`judgment/context.py`)
 _UNSUPPORTED_FIELD_PREFIX = "UNSUPPORTED|"
+# 칸 없는 요건의 자리표시(-639). LLM이 미등록 규칙의 조건식에 일부러 쓴다(`judgment/context.py`)
+_NO_COLUMN_FIELD_PREFIX = "NO_COLUMN|"
 ALWAYS_TRUE = {"cmp": "==", "left": {"const": True}, "right": {"const": True}}
 _POINTS_EFFECTS = {"ADD_POINTS", "SUBTRACT_POINTS"}
 _POINTS_STEP = re.compile(r"_\d+$")
@@ -268,18 +272,28 @@ class _Converter:
             self.fail(table.key, FailureReason.NO_EVIDENCE, f"없는 원본 표 id {source_id}")
         evidence = self.filter_evidence(table.key, [source_id, *table.evidence_clause_ids])
         cells = {"|".join(cell.key): _to_number(cell.value) for cell in table.cells}
+        unit = table.unit
+        axes = [
+            {"name": a.name, "values": [_parse_axis_value(v) for v in a.values]} for a in table.axes
+        ]
+        if _is_urban_income_percent_table(table):
+            # 공고에 금액이 없어 비율로 낸 표(648-v1): 자료 연도의 도시근로자 월평균소득으로
+            # 금액을 채운다
+            filled = fill_percent_cells(axes, cells, self.bundle.text)
+            if filled is None:
+                detail = "비율 표인데 자료 연도(YYYY년 도시근로자)·가구원수 축·연도 자료를 못 찾음"
+                self.fail(table.key, FailureReason.EXTERNAL_DEPENDENCY, detail)
+            else:
+                cells, unit = filled, "KRW/month"
         values = {
             "lookup_table_id": table_id,
             "notice_version_id": notice_version_id,
             "table_kind": table.table_kind,
             # LLM은 대표 표 조항 1개를 낸다. 여러 조항에 걸친 표는 P6b에서 합칠 때 늘린다(3.2 P27)
             "source_clause_ids": [source_id],
-            "axes": [
-                {"name": a.name, "values": [_parse_axis_value(v) for v in a.values]}
-                for a in table.axes
-            ],
+            "axes": axes,
             "cells": cells,
-            "unit": table.unit,
+            "unit": unit,
             "origin": table.origin,
             "source_label": table.source_label,
             "evidence_clause_ids": evidence,
@@ -382,6 +396,9 @@ class _Converter:
         if tree is None:
             return None, method
         problems = self.rewrite_refs(tree)
+        if _has_no_column_placeholder(tree):
+            # 칸 없는 요건 자리표시가 있으면 미등록이다(-639)
+            method = JudgmentMethod.UNSUPPORTED
         if problems and all(_COLUMN_HINT in p for p in problems):
             for problem in problems:
                 detail = f"{problem}. 질문을 만들지 말고 method=UNSUPPORTED로"
@@ -428,7 +445,8 @@ class _Converter:
             return None
 
     def rewrite_refs(self, node: Any) -> list[str]:
-        """임시 키를 id로 바꾸고, 컬럼 목록에 없는 컬럼을 찾는다(제자리에서 고친다)."""
+        """임시 키를 id로 바꾸고, 시·도 옛 이름을 지금 이름으로 바꾸고, 컬럼 목록에 없는 컬럼을
+        찾는다(제자리에서 고친다)."""
         problems: list[str] = []
         if isinstance(node, list):
             for child in node:
@@ -436,6 +454,7 @@ class _Converter:
             return problems
         if not isinstance(node, dict):
             return problems
+        _rename_old_sido(node)
         if "scope" in node and ("quantify" in node or "agg" in node or "derived" in node):
             scope_id = self.hs_ids.get(node["scope"])
             if scope_id is None:
@@ -448,9 +467,11 @@ class _Converter:
                 problems.append(f"없는 값참조표 키 {node['lookup']}")
             else:
                 node["lookup"] = table_id
-        if isinstance(node.get("user"), str) and node["user"] not in USER_COLUMNS:
+        if isinstance(node.get("user"), str) and not _is_known_column(node["user"], USER_COLUMNS):
             problems.append(f"목록에 없는 사용자 컬럼 {node['user']} {_COLUMN_HINT}")
-        if isinstance(node.get("member"), str) and node["member"] not in MEMBER_COLUMNS:
+        if isinstance(node.get("member"), str) and not _is_known_column(
+            node["member"], MEMBER_COLUMNS
+        ):
             problems.append(f"목록에 없는 세대원 컬럼 {node['member']} {_COLUMN_HINT}")
         if isinstance(node.get("derived"), str) and node["derived"] not in DERIVED_VALUES:
             problems.append(f"목록에 없는 파생값 {node['derived']}")
@@ -485,6 +506,54 @@ def _list_option_problems(node: dict[str, Any]) -> list[str]:
     ]
 
 
+def _is_known_column(name: str, known: Any) -> bool:
+    """목록 칸이거나 칸 없는 요건 자리표시(-639)."""
+    return name in known or name.startswith(_NO_COLUMN_FIELD_PREFIX)
+
+
+def _has_no_column_placeholder(node: Any) -> bool:
+    if isinstance(node, list):
+        return any(_has_no_column_placeholder(child) for child in node)
+    if not isinstance(node, dict):
+        return False
+    for kind in ("user", "member"):
+        name = node.get(kind)
+        if isinstance(name, str) and name.startswith(_NO_COLUMN_FIELD_PREFIX):
+            return True
+    return any(_has_no_column_placeholder(child) for child in node.values())
+
+
+def _rename_old_sido(node: dict[str, Any]) -> None:
+    """시·도·시·군·구 칸과 비교하는 값의 시·도 옛 이름을 지금 이름으로 바꾼다(633).
+
+    원문이 「여수시」만 적으면 LLM이 「전라남도 여수시」로 쓰는데, 사용자 값은 지역 사전의
+    「전남광주통합특별시 여수시」라 값 그대로 비교하면 맞는 사람이 없다.
+    """
+    if isinstance(node.get("in"), dict):
+        name, values = node["in"].get("user"), node.get("set")
+    elif node.get("cmp") and isinstance(node.get("left"), dict):
+        right = node.get("right")
+        name, values = node["left"].get("user"), [right] if isinstance(right, dict) else None
+    else:
+        return
+    if not isinstance(name, str) or not name.endswith(("_sido", "_sigungu")) or not values:
+        return
+    if "in" in node:
+        node["set"] = [_rename_sido_prefix(v) for v in values]
+    elif isinstance(values[0].get("const"), str):
+        values[0]["const"] = _rename_sido_prefix(values[0]["const"])
+
+
+def _rename_sido_prefix(value: Any) -> Any:
+    """「전라남도 여수시」→「전남광주통합특별시 여수시」, 「강원도」→「강원특별자치도」."""
+    if not isinstance(value, str):
+        return value
+    sido, _, rest = value.strip().partition(" ")
+    if sido not in SIDO_ALIASES:
+        return value
+    return f"{SIDO_ALIASES[sido]} {rest}" if rest else SIDO_ALIASES[sido]
+
+
 def _mark_unknown_columns(node: Any) -> None:
     """목록 밖 칸 이름에 판정 불가 앞붙이를 붙인다. 화면 재료와 물을 칸에 나가지 않는다."""
     if isinstance(node, list):
@@ -493,7 +562,7 @@ def _mark_unknown_columns(node: Any) -> None:
     elif isinstance(node, dict):
         for kind, known in (("user", USER_COLUMNS), ("member", MEMBER_COLUMNS)):
             name = node.get(kind)
-            if isinstance(name, str) and name not in known:
+            if isinstance(name, str) and not _is_known_column(name, known):
                 node[kind] = f"{_UNSUPPORTED_FIELD_PREFIX}{name}"
         for value in node.values():
             _mark_unknown_columns(value)
@@ -551,6 +620,15 @@ def _parse_scalar(text: str) -> int | float | str | None:
 def _parse_axis_value(text: str) -> int | float | str:
     value = _parse_scalar(text)
     return text if value is None else value
+
+
+def _is_urban_income_percent_table(table: LLMLookupTable) -> bool:
+    """공고 밖 기준(EXTERNAL)의 소득 비율 표인지. 비율 단위는 percent·%로 적는다(648-v1)."""
+    return (
+        table.origin.strip().upper() == "EXTERNAL"
+        and table.unit.strip().lower() in ("percent", "%")
+        and table.table_kind.strip().upper() == "INCOME_THRESHOLD"
+    )
 
 
 def _to_number(value: float) -> int | float:

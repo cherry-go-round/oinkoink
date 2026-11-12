@@ -5,14 +5,12 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
-import com.tngtech.archunit.library.freeze.FreezingArchRule;
 
 /**
  * 모듈·계층 의존 규칙. 규칙의 원본은 backend/AGENTS.md "의존과 계약"이다.
@@ -30,21 +28,15 @@ class DependencyRulesTest {
         List.of("member", "notice"),
         List.of("judgment"),
         List.of("housingapplication"),
-        List.of("preparation"));
-
-    /**
-     * 순서를 어기는 기존 참조를 동결한 모듈. 동결 목록은 config/archunit에 있고 저절로 바뀌지 않는다.
-     * notice의 위반은 S15P31A303-443에서 없앤다. 다 없애면 이 목록과 동결 파일을 지운다.
-     */
-    private static final Set<String> MODULES_WITH_FROZEN_VIOLATIONS = Set.of("notice");
+        List.of("notification"));
 
     @ArchTest
     static final ArchRule DOMAIN_LAYER_DOES_NOT_DEPEND_ON_OTHER_LAYERS = noClasses()
-        .that().resideInAPackage(BUSINESS_MODULES + ".*.domain..")
+        .that().resideInAPackage(BUSINESS_MODULES + ".*.*.domain..")
         .should().dependOnClassesThat().resideInAnyPackage(
-            BUSINESS_MODULES + ".*.presentation..",
-            BUSINESS_MODULES + ".*.application..",
-            BUSINESS_MODULES + ".*.infrastructure..");
+            BUSINESS_MODULES + ".*.*.presentation..",
+            BUSINESS_MODULES + ".*.*.application..",
+            BUSINESS_MODULES + ".*.*.infrastructure..");
 
     @ArchTest
     static final ArchRule GLOBAL_DOES_NOT_DEPEND_ON_BUSINESS_MODULES = noClasses()
@@ -60,7 +52,7 @@ class DependencyRulesTest {
     @ArchTest
     static void presentationIsUsedOnlyByItsOwnPresentation(JavaClasses classes) {
         for (String module : orderedModules()) {
-            String presentation = BUSINESS_MODULES + "." + module + ".presentation..";
+            String presentation = BUSINESS_MODULES + "." + module + ".*.presentation..";
             noClasses()
                 .that().resideOutsideOfPackage(presentation)
                 .should().dependOnClassesThat().resideInAPackage(presentation)
@@ -79,14 +71,11 @@ class DependencyRulesTest {
                 if (forbiddenModules.isEmpty()) {
                     continue;
                 }
-                ArchRule rule = noClasses()
+                noClasses()
                     .that().resideInAPackage(modulePackage(module))
                     .should().dependOnClassesThat().resideInAnyPackage(modulePackages(forbiddenModules))
-                    .as("module '" + module + "' depends only on modules that come earlier in MODULE_ORDER");
-                if (MODULES_WITH_FROZEN_VIOLATIONS.contains(module)) {
-                    rule = FreezingArchRule.freeze(rule);
-                }
-                rule.check(classes);
+                    .as("module '" + module + "' depends only on modules that come earlier in MODULE_ORDER")
+                    .check(classes);
             }
             earlierModules.addAll(sameOrderModules);
         }

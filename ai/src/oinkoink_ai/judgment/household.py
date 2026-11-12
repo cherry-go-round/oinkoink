@@ -2,10 +2,14 @@
 
 관계(SELF·PARENT …)로 사람을 고르고 구성원 조건을 조건식 해석기로 계산한다. 구성원 조건이
 빠짐·모름이면 그 사람은 "포함 여부 모름"으로 따로 둔다(D4). `exceptions`는 원문 메모라 읽지
-않고(예외는 규칙 조건식에 이미 들어 있다), `applies_when`은 1차에 다루지 않아 판정 불가다.
+않고(예외는 규칙 조건식에 이미 들어 있다), `applies_when`이 맞을 때만 범위를 쓴다(-404).
 
 온보딩 답보다 행이 모자라면 없는 사람을 포함 여부 모름으로 둔다(-460). 「행이 아직 없음」과
 「사람이 없음」을 가르기 위해서다. 한정자는 조건이 그 사람과 상관없이 통과하면 막지 않는다.
+
+포함 여부 모름의 까닭은 둘로 가른다(-662). 사용자가 「모름」을 고른 칸이면 그 칸 이름을 단 모름
+(`USER_UNKNOWN`), 앱에 정보가 없는 사람을 엔진이 자리로 둔 것이면 판정 불가 `MEMBER_UNLISTED`다.
+칸 이름 없는 모름은 합계·인원 계산(`merge_values`)에서 빠지므로 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -13,8 +17,15 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
-from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext, Subject
-from oinkoink_ai.judgment.values import Known, Missing, NotApplicable, Unjudgeable, Unknown
+from oinkoink_ai.judgment.context import UNJUDGEABLE_FIELD_PREFIXES, JudgmentContext, Subject
+from oinkoink_ai.judgment.values import (
+    Known,
+    Missing,
+    NotApplicable,
+    Outcome,
+    Unjudgeable,
+    Unknown,
+)
 from oinkoink_ai.schema.models import HouseholdScope
 
 type Uncertainty = Missing | Unknown | Unjudgeable
@@ -39,6 +50,8 @@ _OTHER_RELATIONS = frozenset({"HOUSEHOLD_MEMBER", "OTHER", "STEP_PARENT"})
 _REGISTERED_RELATIONS = frozenset(_COUNT_CODES) | _OTHER_RELATIONS
 _PARENT_SCOPE_RELATIONS = frozenset({"SELF", "PARENT", "STEP_PARENT"})
 _UNLISTED_ID_PREFIX = "UNLISTED-"
+# 앱에 정보가 없는 사람(-662). 사용자 「모름」과 달리 다시 물을 칸이 없다
+_MEMBER_UNLISTED = Unjudgeable("MEMBER_UNLISTED")
 _HAS_REGISTERED = "has_co_registered_members"
 _RELATIONS = "co_registered_relations"
 _COUNTS = "co_registered_counts"
@@ -60,7 +73,9 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
     if scope is None:
         return Unjudgeable("REF_UNRESOLVED")
     if scope.applies_when is not None:
-        return Unjudgeable("UNSUPPORTED")
+        gate = evaluate_expr(scope.applies_when, ctx)
+        if gate.result != "MET":
+            return _explain_gate(gate)
 
     included: list[Subject] = []
     uncertain: list[tuple[Subject, Uncertainty]] = []
@@ -76,7 +91,7 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
         # 카탈로그에 계부모가 없어 OTHER 행이 계부모일 수 있다(-460, 사례 F)
         if spec.relation == "STEP_PARENT":
             uncertain += [
-                (s, Unknown(())) for s in ctx.list_member_subjects() if s.relation == "OTHER"
+                (s, _MEMBER_UNLISTED) for s in ctx.list_member_subjects() if s.relation == "OTHER"
             ]
         # 판정 불가 칸을 읽는 구성원 조건은 행이 없어도 판정 불가다(-460, 사례 D)
         if not candidates and spec.condition and reads_unsupported_field(spec.condition):
@@ -93,7 +108,7 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
                 uncertain.append((subject, Missing(outcome.missing_fields)))
             elif outcome.result == "NEEDS_REVIEW":
                 if "USER_UNKNOWN" in outcome.reasons:
-                    uncertain.append((subject, Unknown(())))
+                    uncertain.append((subject, Unknown(outcome.unknown_fields)))
                 else:
                     uncertain.append((subject, Unjudgeable(outcome.reasons[0])))
         uncertain += _list_unlisted_people(ctx, spec.relation, scope)
@@ -101,16 +116,36 @@ def list_scope_members(ctx: JudgmentContext, scope_id: str) -> ScopeMembers | Un
     return ScopeMembers(_mark_partial_together(ctx, included), tuple(uncertain))
 
 
+def _explain_gate(gate: Outcome) -> ScopeMembers | Unjudgeable:
+    """`applies_when`이 맞지 않을 때(-404). 조건 칸이 빠졌거나 모르면 그 칸으로 묻는다. 거짓이면
+    이 범위를 쓰는 경우가 아니라 판정 불가다. 다른 경우의 범위는 규칙 조건식의 다른 갈래가 쓴다."""
+    # 누가 드는지 모르니 값 없는 사람 하나를 포함 여부 모름으로 둔다.
+    # 본인 행을 쓰면 본인 값으로 조건이 통과해 버린다
+    unknown_people = Subject(f"{_UNLISTED_ID_PREFIX}SCOPE", "HOUSEHOLD_MEMBER", {})
+    if gate.result == "NEEDS_INPUT":
+        return ScopeMembers((), ((unknown_people, Missing(gate.missing_fields)),))
+    if gate.result == "NEEDS_REVIEW" and "USER_UNKNOWN" in gate.reasons:
+        return ScopeMembers((), ((unknown_people, Unknown(gate.unknown_fields)),))
+    return Unjudgeable("UNSUPPORTED")
+
+
 def _list_spouse_household(
     ctx: JudgmentContext, scope: HouseholdScope
 ) -> list[tuple[Subject, Uncertainty]]:
     """세대 분리된 배우자의 등본에 있는 사람(-408). LH 세대구성원 정의는 이들을 넣지만 행이 없다.
 
-    배우자가 따로 등재돼 있으면 그 등본의 사람을 모르니 포함 여부 모름이다. 배우자는 조건 없이,
+    배우자가 따로 등재돼 있으면 그 등본의 사람을 앱이 모르니 포함 여부 모름이다. 배우자는 조건 없이,
     직계존비속은 같은 등본 조건으로 적은 세대구성원 범위에서만 본다. 「본인과 부모」 범위는 아니다.
+
+    예비신혼부부는 빼고 본다(-662). 「현재 주민등록표 등본 구성에도 불구하고 예비신혼부부
+    세대구성원을 대상으로」(SH 강북 `NV-SH-311965-1`) 보고, 그 세대는 혼인으로 구성될 세대라
+    예비배우자 등본의 다른 사람은 들지 않는다. 예비배우자 본인은 배우자 행으로 그대로 본다.
     """
     from oinkoink_ai.judgment.derived import read_user_field  # derived가 이 모듈을 쓴다
 
+    engaged = read_user_field("is_engaged", ctx)
+    if isinstance(engaged, Known) and engaged.value is True:
+        return []
     spouse = [s for s in scope.members if s.relation == "SPOUSE"]
     if not spouse or spouse[0].condition is not None:
         return []
@@ -122,7 +157,7 @@ def _list_spouse_household(
         return []
     if isinstance(separate, NotApplicable):
         return []
-    why: Uncertainty = Unknown(()) if isinstance(separate, Known) else separate
+    why: Uncertainty = _MEMBER_UNLISTED if isinstance(separate, Known) else separate
     return [(Subject(f"{_UNLISTED_ID_PREFIX}SPOUSE_HOUSEHOLD", "HOUSEHOLD_MEMBER", {}), why)]
 
 
@@ -147,14 +182,14 @@ def _mark_partial_together(ctx: JudgmentContext, included: list[Subject]) -> tup
 
 
 def reads_unsupported_field(expr: Any) -> bool:
-    """조건식이 판정 불가 칸(`UNSUPPORTED|`)을 읽는지. 모델이든 그 덤프든 받는다."""
+    """조건식이 판정 불가 칸(`UNSUPPORTED|`·`NO_COLUMN|`)을 읽는지. 모델이든 그 덤프든 받는다."""
     node = expr.model_dump(mode="json", by_alias=True) if hasattr(expr, "model_dump") else expr
     if isinstance(node, list):
         return any(reads_unsupported_field(child) for child in node)
     if not isinstance(node, dict):
         return False
     names = (node.get("user"), node.get("member"))
-    if any(isinstance(n, str) and n.startswith(UNSUPPORTED_FIELD_PREFIX) for n in names):
+    if any(isinstance(n, str) and n.startswith(UNJUDGEABLE_FIELD_PREFIXES) for n in names):
         return True
     return any(reads_unsupported_field(child) for child in node.values())
 
@@ -176,18 +211,18 @@ def _list_unlisted_people(
     registered = person.facts.get(_HAS_REGISTERED)
     people: list[tuple[Subject, Uncertainty]] = []
     if _HAS_REGISTERED in unknown:
-        people = [_build_unlisted(ctx, relation, Unknown(()))]
+        people = [_build_unlisted(ctx, relation, Unknown((_HAS_REGISTERED,)))]
     elif registered is None and _HAS_REGISTERED not in person.not_applicable_fields:
         people = [_build_unlisted(ctx, relation, Missing((_HAS_REGISTERED,)))]
     elif registered is True:
         people = [
-            _build_unlisted(ctx, relation, Unknown(()))
+            _build_unlisted(ctx, relation, _MEMBER_UNLISTED)
             for _ in range(_count_unlisted(person, relation, rows))
         ]
     if not people and relation == "PARENT" and _needs_parent_row(scope, person.members):
         # 등본과 상관없는 부모 범위. 따로 사는 부모는 온보딩 인원에도 행에도 없다
         subject = Subject(f"{_UNLISTED_ID_PREFIX}{relation}", relation, {})
-        people = [(subject, Unknown(()))]
+        people = [(subject, _MEMBER_UNLISTED)]
     return people
 
 

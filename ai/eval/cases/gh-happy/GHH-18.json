@@ -1,0 +1,146 @@
+{
+  "case_id": "GHH-18",
+  "product_key": "GH|HAPPY|경기행복주택",
+  "notice_version_id": "NV-GH-839-1",
+  "judge_date": "2026-10-26",
+  "title": "주거급여 수급자 1인(45세, 수원시) → 주거급여 지원 가능",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1981-06-06",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 수원시",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 800000,
+      "applicant_total_assets": 10000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [
+        "HOUSING"
+      ],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "HIGH_SCHOOL",
+      "income_work_period": 240,
+      "is_artist": false,
+      "is_unemployment_benefit_eligible": false,
+      "is_national_merit": false
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "university_school_type",
+      "workplace_sido",
+      "workplace_sigungu"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "OTHER",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "주거급여수급자: 공고일 현재 무주택세대구성원인 주거급여 수급자. 소득·자산 기준 없음, 추첨",
+      "pages": [
+        "공고문 p.21 3-4 주거급여수급자"
+      ]
+    },
+    {
+      "condition": "대학생·청년(45세, 종사기간 5년 초과)·신혼부부·고령자·주거약자 아님",
+      "pages": [
+        "공고문 p.15~17 3-1 대학생",
+        "공고문 p.17~19 3-2-1 청년",
+        "공고문 p.19~21 3-3 신혼부부·한부모가족",
+        "공고문 p.21~22 3-5-1 고령자",
+        "공고문 p.19 3-2-2 청년(주거약자)",
+        "공고문 p.22 3-5-2 고령자(주거약자)"
+      ]
+    }
+  ],
+  "trap": null
+}

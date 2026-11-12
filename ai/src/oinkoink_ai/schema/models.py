@@ -158,11 +158,24 @@ class Effect(SchemaModel):
 
 
 class WaitlistValidity(SchemaModel):
-    """예비자 유지기간. 예: {"value": 60, "unit": "DAYS", "start_event": "WINNER_ANNOUNCE"}"""
+    """예비자 유지기간. 예: {"value": 60, "unit": "DAYS", "start_event": "WINNER_ANNOUNCE"}
 
-    value: int
-    unit: PeriodUnit
-    start_event: ScheduleEvent
+    공고가 「유효기간은 별도로 없음·영구」라고 하면 {"no_limit": true}이고 세 칸은 비운다(497).
+    """
+
+    value: int | None = None
+    unit: PeriodUnit | None = None
+    start_event: ScheduleEvent | None = None
+    no_limit: bool = False
+
+    @model_validator(mode="after")
+    def _check_period(self) -> WaitlistValidity:
+        if self.no_limit:
+            if self.value is not None or self.unit is not None or self.start_event is not None:
+                raise ValueError("no_limit이면 value·unit·start_event를 비운다")
+        elif self.value is None or self.unit is None or self.start_event is None:
+            raise ValueError("no_limit이 아니면 value·unit·start_event 필수")
+        return self
 
 
 class HouseholdMember(SchemaModel):
@@ -304,6 +317,12 @@ class Document(SchemaModel):
     content_hash: str | None = None
     page_count: int | None = None
     parse_result_s3_key: str | None = None
+    # HWP·HWPX를 바꾼 보기용 PDF 키(`converted/…`, 523). 바꾸지 않았거나 실패하면 비어 있다
+    converted_s3_key: str | None = None
+    # 평면도 이미지의 주택형 기관 원값("31A(청년)", "49A", "36L", 623). 다른 문서는 비어 있다
+    house_type: str | None = None
+    # 평면도가 속한 단지 이름 원값(628). 여러 단지 공고에서 단지별로 나눈다. 모르면 비어 있다
+    complex_name: str | None = None
     collected_at: datetime
     added_by_retry: bool | None = None
 

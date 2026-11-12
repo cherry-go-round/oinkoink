@@ -1,6 +1,6 @@
 // 추가 질문 화면 문구. 머리말·배지는 서버 값으로 FE가 고른다(API 「저장 범위 = 서버가 정한다」).
 
-import { formatDotDate } from '@/features/onboarding/dates';
+import { formatDotDate } from '@/utils/date';
 
 import type {
   AdditionalQuestion,

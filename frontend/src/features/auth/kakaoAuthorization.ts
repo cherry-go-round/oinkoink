@@ -1,7 +1,11 @@
-// 카카오 인가 단계. 서버가 준 인가 주소를 브라우저(앱: Custom Tab, 웹: 팝업)로 열고 돌아온 인가 코드를 꺼낸다.
-// 카카오는 웹 주소로만 돌려보내므로 웹 콜백 페이지(app/auth/kakao/callback.tsx)가 앱으로 다시 넘긴다.
-// mock 모드에서는 브라우저를 열지 않고 목 시나리오 이름을 인가 코드로 돌려준다.
+// 카카오 로그인 단계. 환경에 따라 로그인 결과를 다르게 받는다.
+// - 앱(APK·개발 빌드): 카카오 SDK가 카카오톡(없거나 실패하면 카카오계정)으로 로그인하고 액세스 토큰을 준다(-609).
+// - 웹·Expo Go: 서버가 준 인가 주소를 브라우저(웹: 팝업, Expo Go: Custom Tab)로 열고 돌아온 인가 코드를 꺼낸다.
+//   카카오는 웹 주소로만 돌려보내므로 웹 콜백 페이지(app/auth/kakao/callback.tsx)가 Expo Go로 다시 넘긴다.
+//   SDK 이전에 설치한 APK도 이 콜백 페이지로 돌아오므로 콜백 페이지의 앱 복귀는 남겨 둔다.
+// - mock 모드: 아무것도 열지 않고 목 시나리오 이름을 인가 코드로 돌려준다.
 
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
@@ -9,7 +13,13 @@ import { Platform } from 'react-native';
 import { isMockApi, kakaoRedirectUri } from '@/api/config';
 
 import { getKakaoAuthorizeUrl } from './api';
+import { isKakaoLoginCancelled } from './kakaoLoginError';
 import type { MockLoginScenarioKey } from './mocks';
+
+/** 카카오 로그인 결과. 웹은 인가 코드, 앱은 SDK 액세스 토큰이다. 서버의 로그인 API가 다르다. */
+export type KakaoCredential =
+  | { type: 'authorizationCode'; authorizationCode: string }
+  | { type: 'accessToken'; accessToken: string };
 
 /** 콜백 페이지 경로. 앱으로 돌아오는 주소(`eodisalka://auth/kakao/callback`)도 같은 경로를 쓴다. */
 export const KAKAO_CALLBACK_PATH = 'auth/kakao/callback';
@@ -25,14 +35,73 @@ export class KakaoStateMismatchError extends Error {
   }
 }
 
-/** 카카오 인가 코드를 받는다. 사용자가 카카오 화면을 닫거나 동의를 취소하면 null. */
-export async function requestKakaoAuthorizationCode(
+/** 카카오 로그인 결과를 받는다. 사용자가 카카오 화면을 닫거나 동의를 취소하면 null. */
+export async function requestKakaoCredential(
   mockScenario: MockLoginScenarioKey,
-): Promise<string | null> {
+): Promise<KakaoCredential | null> {
   if (isMockApi) {
-    return mockScenario;
+    return { type: 'authorizationCode', authorizationCode: mockScenario };
   }
+  if (canUseKakaoSdk()) {
+    const accessToken = await requestKakaoAccessToken();
+    return accessToken ? { type: 'accessToken', accessToken } : null;
+  }
+  const authorizationCode = await requestKakaoAuthorizationCode();
+  return authorizationCode ? { type: 'authorizationCode', authorizationCode } : null;
+}
 
+/** 카카오 SDK 네이티브 모듈이 들어 있는 앱인지. 웹과 Expo Go에는 없다. 카카오톡 공유(-564)도 쓴다. */
+export function canUseKakaoSdk(): boolean {
+  return (
+    Platform.OS !== 'web' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient
+  );
+}
+
+/** SDK 초기화는 앱이 켜진 뒤 한 번만 한다. 실패하면 다음 로그인·공유 때 다시 시도한다. */
+let kakaoSdkInitialization: Promise<void> | null = null;
+
+/**
+ * 카카오 SDK를 초기화한다(앱 전용, `canUseKakaoSdk()`일 때만 부른다). 로그인과 카카오톡 공유가 같이 쓴다.
+ * 네이티브 모듈은 불러오는 순간 찾으므로, 모듈이 없는 Expo Go에서 화면이 깨지지 않게 쓸 때만 불러온다.
+ */
+export async function initializeKakaoSdk(): Promise<void> {
+  if (!kakaoSdkInitialization) {
+    kakaoSdkInitialization = import('@react-native-kakao/core')
+      .then(({ initializeKakaoSDK }) => initializeKakaoSDK(getKakaoNativeAppKey()))
+      .catch((error: unknown) => {
+        kakaoSdkInitialization = null;
+        throw error;
+      });
+  }
+  await kakaoSdkInitialization;
+}
+
+/** 카카오 SDK로 로그인하고 액세스 토큰을 받는다. 카카오톡이 없거나 실패하면 SDK가 카카오계정 로그인으로 넘어간다. */
+async function requestKakaoAccessToken(): Promise<string | null> {
+  await initializeKakaoSdk();
+  const { login } = await import('@react-native-kakao/user');
+  try {
+    const token = await login();
+    return token.accessToken;
+  } catch (error) {
+    if (isKakaoLoginCancelled(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/** app.json `extra.kakaoNativeAppKey`. 같은 값을 `@react-native-kakao/core` 플러그인 설정에도 쓴다. */
+function getKakaoNativeAppKey(): string {
+  const key = Constants.expoConfig?.extra?.kakaoNativeAppKey;
+  if (typeof key !== 'string' || key === '') {
+    throw new Error('카카오 네이티브 앱 키(app.json extra.kakaoNativeAppKey)가 없어요.');
+  }
+  return key;
+}
+
+/** 카카오 인가 코드를 받는다(웹·Expo Go). 사용자가 카카오 화면을 닫거나 동의를 취소하면 null. */
+async function requestKakaoAuthorizationCode(): Promise<string | null> {
   const authorizeUrl = new URL(await getKakaoAuthorizeUrl());
   if (kakaoRedirectUri) {
     authorizeUrl.searchParams.set('redirect_uri', kakaoRedirectUri);

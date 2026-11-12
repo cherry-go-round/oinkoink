@@ -1,0 +1,102 @@
+{
+  "case_id": "SDP-10",
+  "product_key": "SH|PURCHASE|수요자맞춤형매입임대",
+  "notice_version_id": "NV-SH-311965-1",
+  "judge_date": "2026-11-02",
+  "title": "강북 신혼 1순위: 강북구 2인, 소득 합 500만(50% 초과)·총자산 합 3억",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1994-05-05",
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 강북구",
+      "residence_start_date": "2021-03-01",
+      "sido_residence_start_date": "2016-03-01",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 200000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": true,
+      "is_engaged": false,
+      "marriage_date": "2023-05-20",
+      "spouse_has_income": true,
+      "spouse_monthly_income": 2000000,
+      "spouse_owns_house": false,
+      "has_co_registered_members": true,
+      "co_registered_relations": [
+        "SPOUSE"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "is_university_student": false,
+      "is_job_seeker": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1994-02-02",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 2000000,
+          "total_assets": 100000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "혼인 2023.5.20.(7년 이내), 2인 100% 6,452,897원 이하",
+      "pages": [
+        "공고문 p.7 2. 입주자격 및 순위",
+        "공고문 p.8 자산·소득기준"
+      ]
+    },
+    {
+      "condition": "총자산·자동차 기준은 소득 50% 이하인 사람에게만 적용 → 50% 초과면 자산 3억도 됨",
+      "pages": [
+        "공고문 p.7 2. 입주자격 및 순위",
+        "공고문 p.8 자산·소득기준"
+      ]
+    },
+    {
+      "condition": "강북구민 1순위, 2순위는 강북구 외 서울시민",
+      "pages": [
+        "공고문 p.9 입주자격 순위"
+      ]
+    }
+  ],
+  "trap": null
+}

@@ -1,0 +1,140 @@
+{
+  "case_id": "LHH-13",
+  "product_key": "LH|HAPPY|행복주택",
+  "notice_version_id": "NV-LH-2015122300020995-1",
+  "judge_date": "2026-11-23",
+  "title": "청년 세대원: 같은 등본 부모가 주택 소유해도 본인 무주택이면 1순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1998-08-08",
+      "residence_sido": "강원특별자치도",
+      "residence_sigungu": "강원특별자치도 정선군",
+      "is_household_head": false,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 3800000,
+      "applicant_total_assets": 30000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "UNIVERSITY",
+      "workplace_sido": "강원특별자치도",
+      "workplace_sigungu": "강원특별자치도 정선군",
+      "co_registered_relations": [
+        "PARENT"
+      ],
+      "co_registered_counts": {
+        "PARENT": 2
+      },
+      "household_member_owns_house": true
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1966-05-05",
+          "is_resident_together": true,
+          "owns_house": true,
+          "monthly_income": 5000000,
+          "total_assets": 400000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1968-07-07",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 3000000,
+          "total_assets": 50000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "청년 '무주택자'는 본인만. 세대 내 다른 구성원이 주택을 소유해도 신청 가능",
+      "pages": [
+        "공고문 p.6~8 3-2 청년 계층",
+        "공고문 p.3 세대구성원의 범위"
+      ]
+    },
+    {
+      "condition": "청년 ③④ 신청자가 세대원이면 해당세대 = 본인. 소득 380만 ≤ 1인 120% 4,576,036, 자산 3천만",
+      "pages": [
+        "공고문 p.6~8 3-2 청년 계층"
+      ]
+    },
+    {
+      "condition": "1순위: 정선 거주·근무",
+      "pages": [
+        "공고문 p.6~8 3-2 청년 계층"
+      ]
+    }
+  ],
+  "trap": null
+}

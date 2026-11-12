@@ -1,6 +1,6 @@
 // 공고 목록 목 데이터. Figma '06 최종 Wireframes' 공고 목록 모음(`349:109`)의 카드를 A11 응답 모양으로 옮겼다.
 // 기준 시각은 2026-10-28 09:30(홈 목 데이터와 같은 날). 배지는 화면이 이 시각으로 계산한다.
-// mock 모드에서 api/mocks가 아래 함수로 A11~A13 응답을 만든다. 서버(S15P31A303-353)가 생기면 쓰지 않는다.
+// mock 모드에서 api/mocks가 아래 함수로 A11·A13 응답을 만든다. 서버(S15P31A303-353)가 생기면 쓰지 않는다.
 
 import type { ApiQuery } from '@/api/client';
 import type { DateKey } from '@/utils/date';
@@ -13,7 +13,6 @@ import type {
   AnnouncementFilters,
   ApplicantTypeCode,
   NoticeCountResponse,
-  NoticeFilterOptions,
   NoticeListItem,
   NoticeListResponse,
   NoticeReceipt,
@@ -53,6 +52,7 @@ interface MockNoticeInput {
   totalUnits: number | null;
   canceled?: boolean;
   corrected?: boolean;
+  firstComeFirstServed?: boolean;
 }
 
 function fixedReceipt(
@@ -76,6 +76,7 @@ function createMockNotice({
   regions,
   canceled = false,
   corrected = false,
+  firstComeFirstServed = false,
   ...fields
 }: MockNoticeInput): MockNotice {
   const [first] = regions;
@@ -89,7 +90,7 @@ function createMockNotice({
         first: nationwide ? null : (first ?? null),
         otherCount: nationwide ? 0 : regions.length - 1,
       },
-      firstComeFirstServed: false,
+      firstComeFirstServed,
       canceled,
       corrected,
       // 판정 배지는 화면에서 아직 쓰지 않는다. 운영 DB처럼 프로필 없음 상태로 둔다.
@@ -196,6 +197,8 @@ const FIGMA_NOTICES: MockNotice[] = [
     receipt: fixedReceipt('OPEN', '2026-10-25', '2026-10-30'),
     applicantTypes: ['YOUTH'],
     totalUnits: 86,
+    // 카드 「선착순」 칩(-706)을 보기 위한 예
+    firstComeFirstServed: true,
   }),
   createMockNotice({
     noticeId: 'lh-youth-jeonse',
@@ -286,6 +289,11 @@ const PAGING_NOTICES: MockNotice[] = Array.from({ length: 20 }, (_, index) => {
 });
 
 const MOCK_NOTICES: MockNotice[] = [...FIGMA_NOTICES, ...PAGING_NOTICES];
+
+/** mock 공고 제목. 중복신청 mock(B14)이 공고 유형을 비교할 때 쓴다. 목록에 없는 id면 null. */
+export function findMockNoticeTitle(noticeId: string): string | null {
+  return MOCK_NOTICES.find((notice) => notice.item.noticeId === noticeId)?.item.title ?? null;
+}
 
 /** 쿼리 값 하나를 목록으로. 같은 이름을 반복하면 배열로 온다. */
 function toList(value: ApiQuery[string]): string[] {
@@ -390,36 +398,3 @@ export function findMockNoticeList(query: ApiQuery): NoticeListResponse {
 export function countMockNotices(query: ApiQuery): NoticeCountResponse {
   return { totalCount: filterMockNotices(query).length };
 }
-
-const ALL_AGENCIES: AgencyCode[] = ['LH', 'SH', 'GH'];
-const ALL_DISPLAY_TYPES: SupplyDisplayType[] = [
-  'NATIONAL',
-  'PERMANENT',
-  'HAPPY',
-  'INTEGRATED',
-  'PURCHASE',
-  'JEONSE_LEASE',
-  'PUBLIC',
-  'LONG_JEONSE',
-];
-const ALL_APPLICANT_TYPES: ApplicantTypeCode[] = [
-  'YOUTH',
-  'STUDENT',
-  'JOB_SEEKER',
-  'NEWLYWED',
-  'SINGLE_PARENT',
-  'ELDERLY',
-];
-
-/** A12 mock 응답. 서버처럼 목 공고가 1건 이상 있는 값만 고정 순서로 준다. */
-export const mockNoticeFilterOptions: NoticeFilterOptions = {
-  agencies: ALL_AGENCIES.filter((agency) =>
-    MOCK_NOTICES.some(({ item }) => item.agency === agency),
-  ),
-  displayTypes: ALL_DISPLAY_TYPES.filter((type) =>
-    MOCK_NOTICES.some(({ item }) => item.displayType === type),
-  ),
-  applicantTypes: ALL_APPLICANT_TYPES.filter((type) =>
-    MOCK_NOTICES.some(({ item }) => item.applicantTypes.includes(type)),
-  ),
-};

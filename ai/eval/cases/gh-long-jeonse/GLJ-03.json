@@ -1,0 +1,86 @@
+{
+  "case_id": "GLJ-03",
+  "product_key": "GH|LONG_JEONSE|장기전세",
+  "notice_version_id": "NV-GH-845-1",
+  "judge_date": "2026-11-16",
+  "title": "경기 수원시 1인 → 3순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1985-02-03",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 수원시",
+      "residence_move_in_date": "2018-03-01",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 2000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "residence_start_date": "2018-03-01",
+      "has_subscription_account": true,
+      "subscription_join_date": "2018-01-10",
+      "subscription_payment_count": 40,
+      "subscription_payment_amount": 4000000,
+      "is_sme_manufacturing_worker": false,
+      "is_construction_worker_1yr": false
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "last_long_jeonse_contract_date",
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 3,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "ELIGIBLE"
+        },
+        "expected_rank": 3,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.06. 현재 무주택세대구성원, 만 19세 이상(민법상 성년)",
+      "pages": [
+        "공고문 p.3 4. 신청자격",
+        "공고문 p.4 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "1인 가구 소득 기준(50㎡ 미만, 70%) 3,432,027원 이하, 총자산 4억1,700만·자동차 4,542만 이하",
+      "pages": [
+        "공고문 p.5 소득 및 자산보유 기준"
+      ]
+    },
+    {
+      "condition": "3순위: 제1순위(의정부시)·제2순위(양주·남양주·포천·도봉·노원)에 해당하지 않는 자",
+      "pages": [
+        "공고문 p.8 선정방법(전용면적 50㎡ 미만 주택)"
+      ]
+    }
+  ],
+  "trap": null
+}

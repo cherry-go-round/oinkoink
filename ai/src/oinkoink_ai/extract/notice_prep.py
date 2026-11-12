@@ -57,10 +57,25 @@ _APPLICANT_WORDS: tuple[tuple[str, ApplicantType], ...] = (
 )
 # "4-2 대학생 계층", "4-4 (예비)신혼부부 · 한부모가족 계층" → 계층 앞 제목 전체(번호 제외)
 _TIER = re.compile(r"(.+?)\s*계층")
-# 번호 붙은 계층 제목에 "계층"이 없는 꼴: "4-5 고령자", "4-6 주거급여수급자"(230 SH 행복주택)
-_NUMBERED_TIER = re.compile(r"^\s*\d+\s*-\s*\d+\.?\s+(.+?)\s*$")
+# 번호 붙은 계층 제목에 "계층"이 없는 꼴: "4-5 고령자", "4-6 주거급여수급자"(230 SH 행복주택),
+# 세 단계 "3-2-1. 청년"(510 GH 경기행복)
+_NUMBERED_TIER = re.compile(r"^\s*\d+\s*(?:-\s*\d+\s*){1,2}\.?\s+(.+?)\s*$")
 _TIER_NUMBER = re.compile(r"^[\s\d\-.)○◯■▷▶•①-⑳《〈<]+")
 _NOT_TIER_WORDS = ("서류", "가점", "배점")  # "■ 사회취약계층 입증서류", "○ 사회취약계층 가점사항"
+# 괄호 안은 계층 이름이 아니다: "■ 등기우편 신청 시 (65세 이상 고령자 등 정보취약계층)"(510 918)
+_PAREN = re.compile(r"\([^()]*\)?|（[^（）]*）?")
+# 계층 이름 뒤 단지 목록 괄호(쉼표가 든 것). "(예비)"·"( 주거약자 )"는 남긴다(511 788)
+_UNIT_LIST = re.compile(r"\s*[(（][^()（）]*,[^()（）]*(?:[)）]|$)")
+# 신청 방법 제목은 대상 낱말이 있어도 계층이 아니다
+_METHOD_TITLE = re.compile(r"신청\s*시|우편|접수|방문")
+# 경로 붕괴 검사(510): 조항 글의 "n-n(-n). 대상" 줄. 괄호 앞까지만 본다(788 "3-1. 대학 생 ( …").
+# 번호 마디는 1~2자리다. 전화번호("1600-1004", "031-123-4567")·날짜 줄은 계층이 아니다(551)
+_TIER_LINE = re.compile(
+    r"^\s*\d{1,2}\s*(?:-\s*\d{1,2}\s*){1,2}\.?\s*([^\n(（]{1,20})", re.MULTILINE
+)
+_TIER_LINE_MARK = re.compile(r"^[\s\d\-.)○◯■▷▶•①-⑳]+")
+_SHORT_TIER_TITLE = 12  # 자격·선정 장의 이 길이 이하 대상 제목("청년", "신혼부부ㆍ한부모가족")
+MIN_MISSING_TIERS = 2  # 원문 계층 중 경로에 없는 유형이 이만큼이면 경로가 무너진 것으로 본다
 # 뒤의 낱말이 앞을 덮는다. "일반공급(주거약자)"는 주거약자다
 _SUPPLY_WORDS: tuple[tuple[str, SupplyClass], ...] = (
     ("우선공급", SupplyClass.PRIORITY),
@@ -229,12 +244,17 @@ def _list_tier_tracks(
     """제목 계층의 "○○ 계층" × 공급구분. 계층이 없으면 빈 목록."""
     found: dict[tuple[str, SupplyClass], list[str]] = {}
     for clause in clauses:
-        label = next((t for title in clause.section_path if (t := _find_tier(title))), None)
+        path = clause.section_path
+        in_axis = bool(path) and bool(_AXIS_CHAPTER.search(path[0]))
+        label = next((t for title in path if (t := _find_tier(title, in_axis))), None)
         if label is None:
             continue
         supply = SupplyClass.GENERAL
         for title in clause.section_path:
             supply = _find_supply(title) or supply
+        if SupplyClass.VULNERABLE == _find_supply(label):
+            # "청년 ( 주거약자 )" 아래 "■ 일반공급대상자"는 주거약자 경로다(511 788)
+            supply = SupplyClass.VULNERABLE
         found.setdefault((label, supply), []).append(clause.clause_id)
     return _to_candidates(found)
 
@@ -277,7 +297,13 @@ def _is_axis_title(title: str) -> bool:
 
 
 def _is_axis_item(title: str) -> bool:
-    return bool(_AXIS_MARK.match(title)) and not _NOT_AXIS_ITEM.search(title)
+    if _AXIS_MARK.match(title):
+        return not _NOT_AXIS_ITEM.search(title)
+    # 기호 없는 짧은 대상 제목도 항목이다(511 992 "우선공급 > 청년", "일반공급 > 고령자")
+    name = title.strip()
+    return len(name.replace(" ", "")) <= _SHORT_TIER_TITLE and (
+        _find_applicant(name)[1] != ApplicantType.OTHER
+    )
 
 
 def _find_supply(title: str) -> SupplyClass | None:
@@ -299,27 +325,68 @@ def _to_candidates(
     return result
 
 
-def _find_tier(title: str) -> str | None:
+def _find_tier(title: str, in_axis: bool = False) -> str | None:
     """계층 제목이면 계층 이름(번호 제외), 아니면 None.
 
     "○○ 계층" 꼴, 또는 번호 붙은 제목("4-5 고령자")에 대상 낱말·"수급자"가 있고 "자격"·"공급"이
-    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다). 서류·가점 제목은 대상
-    이름이 들어 있어도 계층이 아니다("■ 사회취약계층 입증서류"(341), "○ 사회취약계층 가점사항"
-    (408)).
+    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다). 자격·선정 장 안
+    (in_axis)이면 대상 낱말이 없는 짧은 번호 제목도 계층이다("4-6. 산업단지 근로자", 671).
+    서류·가점 제목은 대상 이름이 들어 있어도 계층이 아니다("■ 사회취약계층 입증서류"(341),
+    "○ 사회취약계층 가점사항"(408)). 괄호 안 낱말과 신청 방법 제목
+    ("■ 등기우편 신청 시 (… 고령자 등 정보취약계층)")도 계층이 아니다(510).
     """
-    if any(word in title for word in _NOT_TIER_WORDS):
+    if _is_not_tier_title(title):
         return None
-    if match := _TIER.search(title):
-        label = _TIER_NUMBER.sub("", match.group(1)).strip()
-        return label if label and "공급" not in label else None  # "■ 공급계층 재청약 가능"
-    match = _NUMBERED_TIER.match(title)
-    if match is None:
+    bare = _PAREN.sub("", title)  # 판정은 괄호를 지우고, 이름은 원문 그대로("(예비)신혼부부")
+    if _TIER.search(bare) and (match := _TIER.search(title)):
+        label = _UNIT_LIST.sub("", _TIER_NUMBER.sub("", match.group(1))).strip()
+        # "■ 공급계층 재청약 가능", 띄어 쓴 "■ 공 급계층"(510 788)
+        return label if label and "공급" not in label.replace(" ", "") else None
+    match, bare_match = _NUMBERED_TIER.match(title), _NUMBERED_TIER.match(bare)
+    if match is None or bare_match is None:
         return None
-    label = match.group(1)
-    if "자격" in label or "공급" in label:
+    name = bare_match.group(1)
+    if "자격" in name or "공급" in name.replace(" ", ""):
         return None
-    _, applicant = _find_applicant(label)
-    return label if applicant != ApplicantType.OTHER or "수급자" in label else None
+    _, applicant = _find_applicant(name)
+    label = _UNIT_LIST.sub("", match.group(1)).strip()
+    if applicant != ApplicantType.OTHER or "수급자" in name:
+        return label
+    short = len(name.replace(" ", "")) <= _SHORT_TIER_TITLE
+    return label if in_axis and short else None
+
+
+def _is_not_tier_title(title: str) -> bool:
+    """대상 이름이 있어도 계층이 아닌 제목·줄: 서류·가점·배점, 신청 방법(괄호 안은 보지 않음)."""
+    bare = _PAREN.sub("", title)
+    return any(word in bare for word in _NOT_TIER_WORDS) or bool(_METHOD_TITLE.search(bare))
+
+
+def list_missing_tiers(clauses: list[Clause], tracks: list[ApplyTrack]) -> list[str]:
+    """원문에 계층으로 나오는데 경로에 없는 신청자 유형(510). 길이가 `MIN_MISSING_TIERS` 이상이면
+    경로가 무너진 것이다.
+
+    원문 계층 표시는 조항 글의 "n-n. 대상" 줄과, 자격·선정 장 아래의 짧은 대상 제목이다. 제목을
+    못 잡으면(788 "3-1. 대학 생 ( … )" 40자 초과, 992 형제 제목) 경로가 하나로 합쳐져 계층별
+    요건이 한 경로에 AND로 걸린다. 취업준비생은 대학생 갈래라 세지 않는다. 계층 고르기와 같이
+    서류·가점·신청 방법 제목("청년 입증서류", "신혼부부 가점")과 전화번호 줄은 세지 않는다(551).
+    """
+    found: set[ApplicantType] = set()
+    for clause in clauses:
+        for match in _TIER_LINE.finditer(clause.text):
+            if not _is_not_tier_title(match.group(1)):
+                found.add(_find_applicant(match.group(1))[1])
+        path = clause.section_path
+        if path and _AXIS_CHAPTER.search(path[0]):
+            for title in path[1:]:
+                name = _TIER_LINE_MARK.sub("", title)
+                if _is_not_tier_title(name):
+                    continue
+                if len(name.replace(" ", "")) <= _SHORT_TIER_TITLE or "계층" in name:
+                    found.add(_find_applicant(name)[1])
+    present = {t.applicant_type for t in tracks}
+    ignored = {ApplicantType.OTHER, ApplicantType.GENERAL, ApplicantType.JOB_SEEKER}
+    return sorted(a.value for a in found - present - ignored)
 
 
 def _find_applicant(text: str) -> tuple[str | None, ApplicantType]:

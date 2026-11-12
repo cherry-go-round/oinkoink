@@ -1,31 +1,63 @@
 %%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart TB
-    subgraph memberAggregate ["회원 애그리거트"]
+    subgraph memberAggregate ["회원 애그리거트 · member/member"]
         direction TB
-        member["회원 · 애그리거트 루트"]
-        profile["프로필 · VO"]
-        member --- profile
+        member["회원 · 애그리거트 루트 (계정 · 입력 버전)"]
+        termAgreement["약관 동의 · 엔티티"]
+        member --- termAgreement
     end
 
-    subgraph assessmentAggregate ["판정 기록 애그리거트"]
+    subgraph profileAggregate ["프로필 애그리거트 · member/profile"]
         direction TB
-        assessment["판정 기록 · 애그리거트 루트 (자격·예상 순위·예상 가점 결과 보관)"]
-        conditionResult["조건 판정 결과 · VO"]
-        requiredDocuments["필요 서류 · VO"]
-        assessment --- conditionResult
-        assessment --- requiredDocuments
+        profile["프로필 · 애그리거트 루트 Profile (본인 답 · 출처 키)"]
+        householdMember["세대원·자녀 · ProfilePerson (루트가 보유)"]
+        factRecord["시점별 값 · history/FactRecord (변경 시 Repository가 읽고 저장)"]
+        profile ---|"객체 보유"| householdMember
+        profile -.->|"저장 책임 · 객체 보유 아님"| factRecord
     end
 
-    subgraph applicationAggregate ["신청 기록 애그리거트"]
+    subgraph sessionAggregate ["세션 애그리거트 · member/session"]
         direction TB
-        application["신청 기록 · 애그리거트 루트 (실제 신청 구분·대상·상태 관리)"]
-        submissionMaterials["제출자료 · 엔티티 (각 항목의 준비 여부 체크)"]
-        nextAction["다음 행동 · VO (안내 정보 · 완료 체크 없음)"]
-        application --- submissionMaterials
-        application --- nextAction
+        session["세션 · 애그리거트 루트 (리프레시 토큰 발급·회전·폐기)"]
     end
 
-    subgraph noticeAggregate ["공고 애그리거트"]
+    subgraph savedPlaceAggregate ["저장 장소 애그리거트 · member/savedplace"]
+        direction TB
+        savedPlaces["저장 장소 목록 · 애그리거트 루트 (회원당 5개 이하 · 칩 이름은 하나씩)"]
+        savedPlace["저장 장소 · 엔티티"]
+        savedPlaces --- savedPlace
+    end
+
+    subgraph assessmentAggregate ["판정 기록 애그리거트 · judgment/assessment"]
+        direction TB
+        assessment["판정 기록 · AssessmentRecord (불변 기록)"]
+        assessmentJson["요청·조건·순위·가점·문맥 JSON 문자열"]
+        assessment ---|"객체 보유"| assessmentJson
+    end
+
+    subgraph applicationAggregate ["신청 기록 애그리거트 · housingapplication/applicationrecord"]
+        direction TB
+        application["신청 기록 · HousingApplicationRecord (기록 행·제출 단계 부분 로딩)"]
+        submissionFact["제출 기록 · VO (단계별 1건 · 종료 기록은 바꿀 수 없음)"]
+        documentCheck["서류 체크 · DB 자식 (document/의 준비 상태·대상자 키 · 루트에는 싣지 않음)"]
+        application ---|"제출 단계 보유"| submissionFact
+        application -.->|"변경 가능 여부 판단 · 저장은 Writer/Dao"| documentCheck
+        appliedHouse["실제 신청 대상 · house/AppliedHouse (모집단위 natural_key × 주택형 · 등록 때 저장한 주택을 옮겨 적음)"]
+        application -.->|"저장·조회 값 · 루트 객체 보유 아님"| appliedHouse
+    end
+
+    subgraph likeAggregate ["공고별 찜 애그리거트 (회원 × 공고) · housingapplication/wishlist"]
+        direction TB
+        houseLikes["공고별 찜 · 애그리거트 루트 (저장한 주택은 하나 이하)"]
+        likedHouse["찜한 주택 · VO (모집단위 natural_key × 주택형 · 저장 시각)"]
+        houseLikes --- likedHouse
+    end
+
+    subgraph bookmarkAggregate ["공고 북마크 애그리거트 · notice/bookmark"]
+        bookmark["공고 북마크 · 애그리거트 루트 (회원 × 공고)"]
+    end
+
+    subgraph noticeAggregate ["공고 애그리거트 · ai가 쓰고 backend는 읽기만 한다"]
         direction TB
         notice["공고 · 애그리거트 루트"]
         version["공고 버전 · 엔티티"]
@@ -52,22 +84,64 @@ flowchart TB
         version --- evidence
     end
 
+    profile -->|"프로필 주인 회원 ID"| member
+    session -->|"로그인한 회원 ID"| member
+    savedPlaces -->|"목록 주인 회원 ID"| member
     assessment -->|"판정 대상 회원 ID"| member
-    application -->|"기록 소유 회원 ID"| member
     assessment -->|"기준 공고 ID · 버전 · 규칙 재생성 차수"| notice
+    application -->|"기록 소유 회원 ID"| member
     application -->|"신청 공고 ID (연결 시)"| notice
     application -->|"판정 결과 참조"| assessment
+    houseLikes -->|"찜한 회원 ID"| member
+    bookmark -->|"회원 ID"| member
+    bookmark -->|"공고 ID"| notice
+    houseLikes -->|"공고 ID · 모집단위 natural_key"| notice
+
+    subgraph judgmentFunctions ["judgment의 기능 영역 · 애그리거트 아님"]
+        direction TB
+        noticeAnswer["공고별 답 · noticeanswer (회원·공고당 한 행 · 내 신청 구분과 공고 전용 답)"]
+        directCheck["직접 확인 체크 · directcheck (행이 있으면 체크)"]
+        additionalQuestion["추가 질문 · additionalquestion (답은 프로필과 공고별 답에 저장)"]
+    end
+
+    subgraph notificationFunctions ["notification의 기능 영역 · 애그리거트 아님"]
+        direction TB
+        pushDevice["푸시 기기 · device"]
+        notificationPreferences["알림 설정 · settings"]
+        pushDelivery["발송 기록 · delivery"]
+        deadlineSnapshot["마감 알림 스냅샷 · deadline"]
+    end
+
+    confirmationPreference["상태 확인 설정 · 애그리거트 밖 (기록과 수명만 같음)"]
+    nextAction["다음 행동 · schedule/NextTaskRule의 조회 계산 (완료 체크 없음)"]
+    nextAction -.->|"기록·제출·공고 일정 읽기"| application
+    engineDto["엔진 계약 DTO · request / response (track·condition·display·document)"]
+    engineDto -.->|"Mapper가 JSON 해석 · 자식 엔티티 아님"| assessmentJson
+    confirmationPreference -.->|"신청 기록 ID · 삭제 연쇄"| application
+    noticeAnswer -.->|"회원 ID · 공고 ID · 답한 공고 버전"| notice
+    directCheck -.->|"공고 버전 · 규칙 id"| notice
+    additionalQuestion -.->|"프로필에 저장하는 답"| profile
+    pushDevice -.->|"로그인 세션"| session
+    deadlineSnapshot -.->|"진행 중 공고 연결 신청"| application
 
     classDef aggregateRoot fill:#DBEAFE,stroke:#1D4ED8,stroke-width:2.4px
-    class member,assessment,application,notice aggregateRoot
+    class member,profile,session,savedPlaces,assessment,application,notice,houseLikes aggregateRoot
     classDef entity fill:#FFF1D6,stroke:#A16207,stroke-width:1.8px
-    class submissionMaterials,version,unit,category entity
+    class termAgreement,householdMember,savedPlace,documentCheck,version,unit,category entity
     classDef valueObject fill:#EAF6EE,stroke:#2F6B45,stroke-width:1.5px
-    class profile,conditionResult,requiredDocuments,nextAction,allocation,rule,requirement,schedule,rental,guidance,restriction,evidence valueObject
+    class factRecord,assessmentJson,submissionFact,allocation,rule,requirement,schedule,rental,guidance,restriction,evidence,likedHouse,appliedHouse valueObject
+    classDef functionArea fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,stroke-dasharray:4 3
+    class noticeAnswer,directCheck,additionalQuestion,pushDevice,notificationPreferences,pushDelivery,deadlineSnapshot,confirmationPreference,nextAction,engineDto functionArea
 
     style memberAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    style profileAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    style sessionAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    style savedPlaceAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
     style assessmentAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
     style applicationAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    style likeAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
     style noticeAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
+    style judgmentFunctions fill:#FFFFFF,stroke:#CBD5E1,stroke-dasharray:2 4
+    style notificationFunctions fill:#FFFFFF,stroke:#CBD5E1,stroke-dasharray:2 4
     linkStyle default stroke:#94A3B8,stroke-width:1px
-    linkStyle 16,17,18,19,20 stroke:#2456A6,stroke-width:2px
+    %% 실선은 보유·개념 구성, 점선의 의미는 각 관계 라벨을 따른다. 화살표의 ID 참조는 모듈 간 참조다.

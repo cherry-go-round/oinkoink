@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   title: {
-    ...textStyles.body15Bold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
   },
   description: {

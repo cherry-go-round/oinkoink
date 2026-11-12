@@ -1,11 +1,13 @@
 """근거 원문의 숫자·날짜와 조건식·값참조표의 값을 대조한다(P6 ③). PoC 154 `unit_values`를 옮겼다.
 
 - 숫자 바로 뒤 단위(천원·만원·만·억·%)를 따른다. "4,542만원" → 45,420,000,
-  "3억 4,500만원" → 345,000,000. 괄호로 감싼 숫자도 같다. "( 345 )백만원" → 345,000,000(359).
+  "3억 4,500만원" → 345,000,000, "2억4천5백만원" → 245,000,000(643). 괄호로 감싼 숫자도
+  같다. "( 345 )백만원" → 345,000,000(359).
 - 표는 칸마다 그 열 머리글의 단위((천원)·(만원))를 쓴다. 머리글이 (천원)이면 바꾸지 않은 숫자는
   허용하지 않는다(154: 181,600(천원) → 181,600,000 통과, 181,600·18,160,000 검출).
 - 글에 "천원"·"만원" 표기가 따로 있으면 단위 없는 숫자에 천원·만원 환산도 허용한다.
 - 표 바로 앞 조항이 "(단위 : 만원)"뿐이면 그 표와 행의 숫자에 환산값도 허용한다(359).
+- 기간 「N년」은 개월 수(N × 12)도 허용한다. 「총 5년 이내」를 개월 칸과 60으로 비교한다(495).
 - 날짜는 `YYYY.MM.DD`·`YYYY-MM-DD`·`YYYY. M. D.`·`YYYY년 M월 D일`을 ISO 날짜로 읽는다.
 """
 
@@ -25,6 +27,8 @@ _PAREN_UNIT = re.compile(
 )
 _UNIT_NOTE = re.compile(r"\(?\s*단위\s*[:：]\s*(천\s*원|백만\s*원|만\s*원)\s*\)?")
 _EOK_MAN = re.compile(r"(\d+(?:\.\d+)?)\s*억\s*(\d{1,3}(?:,\d{3})+|\d+)\s*만")
+# 「천·백」 자릿수 낱말을 섞은 만 단위: "2억4천5백만원" → 245,000,000, "5천만원" → 50,000,000(643)
+_DIGIT_WORD_MAN = re.compile(r"(?:(\d+)\s*억\s*)?(?:(\d+)\s*천\s*)?(?:(\d+)\s*백\s*)?만")
 # 백만원: 전세임대 지원한도 표 "120백만원/호"(230). 머리글은 "백만원"을 "만원"보다 먼저 본다
 _UNIT_MULT = {
     "천원": 1000,
@@ -37,10 +41,15 @@ _UNIT_MULT = {
 _LABEL_MULT = {"천원": 1000, "백만원": 1_000_000, "만원": 10000}
 _LOOSE = re.compile(r"천\s*원|만\s*원")
 _DATE = re.compile(r"(\d{4})\s*(?:[.\-/]|년)\s*(\d{1,2})\s*(?:[.\-/]|월)\s*(\d{1,2})")
+# 「5년 이내」·「7년」: 연도(4자리)·「N년 M월」 날짜는 빼고 1~2자리 햇수만 본다
+_YEARS = re.compile(r"(?<![\d.,])(\d{1,2})\s*년(?!\s*\d{1,2}\s*월)")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # 겹쳐 찾는다(앞을 보기만 함): "‘26. 12. 14."에서 (26, 12)를 버리고 (12, 14)도 본다
 _MONTH_DAY = re.compile(r"(?<!\d)(?=(\d{1,2})\s*(?:[.\-/]|월)\s*(\d{1,2})(?!\d))")
 _DATE_LIKE = re.compile(r"^\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}\s*일?\.?$")
+# 「성년자」·「미성년」은 민법 제4조의 만 19세다. 원문에 숫자가 없어도 19를 근거로 본다(539)
+_ADULT = re.compile(r"성년")
+ADULT_AGE = 19.0
 # 순위·플래그·가구원수로 흔한 값은 대조하지 않는다(PoC 154)
 SKIP_NUMBERS = frozenset({0, 1, 2, 3})
 
@@ -57,6 +66,9 @@ def list_source_numbers(
         is_row = clause.locator_kind in (LocatorKind.PDF_TABLE_ROW, LocatorKind.SHEET_ROW)
         numbers = _read_clause_numbers(clause.text, is_row=is_row)
         values |= numbers
+        values |= {float(int(m.group(1)) * 12) for m in _YEARS.finditer(clause.text)}
+        if _ADULT.search(clause.text):
+            values.add(ADULT_AGE)
         mult = (table_units or {}).get(clause.parent_clause_id or clause.clause_id)
         if mult:
             values |= {_round(number * mult) for number in numbers}
@@ -156,6 +168,10 @@ def _read_numbers(text: str, label_mult: int | None, *, loose: bool = False) -> 
     for match in _EOK_MAN.finditer(text or ""):  # "3억 4,500만원" → 345,000,000
         eok, man = (float(g.replace(",", "")) for g in match.groups())
         values.add(_round(eok * 100_000_000 + man * 10_000))
+    for match in _DIGIT_WORD_MAN.finditer(text or ""):  # "2억4천5백만원" → 245,000,000
+        eok, thousands, hundreds = (int(g) if g else 0 for g in match.groups())
+        if thousands or hundreds:
+            values.add(float(eok * 100_000_000 + (thousands * 1000 + hundreds * 100) * 10_000))
     for match in _PAREN_UNIT.finditer(text or ""):  # "( 345 )백만원" → 345,000,000
         number = float(match.group(1).replace(",", ""))
         values.add(_round(number * _UNIT_MULT[match.group(2).replace(" ", "")]))

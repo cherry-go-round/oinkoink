@@ -36,6 +36,9 @@ class ListedNotice:
     post_url: str | None
     posted_on: date | None
     listing: Mapping[str, Any] = field(default_factory=dict)  # 목록 행 원값(기관 필드 그대로)
+    # 목록에 적힌 접수 마감일과 「마감」 상태(518 처리 순서). 목록에 없으면(SH) None·False
+    closes_on: date | None = None
+    is_closed: bool = False
 
 
 @dataclass(frozen=True)
@@ -49,8 +52,20 @@ class AttachmentRef:
 
 
 @dataclass(frozen=True)
+class ComplexInfo:
+    """기관 상세의 단지 한 곳(LH `dsSbd`, 504). 값은 기관 원값 그대로이고 좌표는 없다."""
+
+    name: str
+    address: str
+    detail_address: str  # 주소가 동까지만이면 번지·도로명이 여기 온다("갈매중앙로25 (갈매6단지)")
+    household_count: str
+    move_in_month: str  # 입주 예정월. 형식이 공고마다 다르다("2018.06", "2018년 11월")
+
+
+@dataclass(frozen=True)
 class NoticeDetail:
     attachments: list[AttachmentRef]
+    complexes: list[ComplexInfo] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -63,7 +78,7 @@ class CollectedFile:
     use: AttachmentUse
     document_kind: DocumentKind
     file_format: FileFormat | None = None  # 앞 바이트로 판정한 실제 형식. 못 받았으면 None
-    extension: str | None = None  # S3 키의 확장자(이미지는 jpg·png·bmp)
+    extension: str | None = None  # S3 키의 확장자(이미지는 jpg·png·bmp·gif)
     content_hash: str | None = None
     s3_key: str | None = None
     size: int | None = None
@@ -90,6 +105,7 @@ class CollectedNotice:
     collect_status: CollectStatus
     files: list[CollectedFile]
     listing: Mapping[str, Any] = field(default_factory=dict)
+    complexes: list[ComplexInfo] = field(default_factory=list)  # 기관 상세의 단지 목록(LH·GH)
 
 
 @dataclass(frozen=True)

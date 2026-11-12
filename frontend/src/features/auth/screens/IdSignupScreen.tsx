@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { TopBar } from '@/components/TopBar';
-import { FieldBox, fieldTextStyle } from '@/features/onboarding/components/FieldBox';
+import { FieldBox, fieldTextStyle } from '@/components/form/FieldBox';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -262,11 +262,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgInfo,
   },
   noticeTitle: {
-    ...textStyles.body13Bold,
+    ...textStyles.caption12Bold,
     color: colors.textAccent,
   },
   noticeBody: {
-    ...textStyles.body13Regular,
+    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
   footer: {

@@ -3,18 +3,22 @@
 from datetime import date
 
 from oinkoink_ai.extract import SourceDocument
-from oinkoink_ai.extract.unit_tables import set_unit_table_values
-from oinkoink_ai.parse.document import ClauseExtra
+from oinkoink_ai.extract.unit_tables import build_table_allocations, set_unit_table_values
+from oinkoink_ai.parse.document import ClauseExtra, build_clauses
 from oinkoink_ai.schema.codes import (
+    ApplicantType,
+    ApplyUnit,
     ClauseKind,
     DocumentKind,
     LocatorKind,
     RecruitUnitKind,
     RentAttachKind,
     RentStructure,
+    SupplyClass,
     ValueStatus,
 )
 from oinkoink_ai.schema.models import (
+    ApplyTrack,
     Clause,
     RecruitGroup,
     RecruitUnit,
@@ -205,3 +209,204 @@ def test_table_without_type_column_is_ignored() -> None:
     )
     result = _set(_source(table), [], [_unit("단지")])
     assert result.recruit_groups[0].total_units is None
+
+
+# 정선(496): Upstage가 머리글을 뭉개 「주거전용」 칸이 없고(「예 비 주거 자 전용」) 머리글 칸 수가
+# 데이터 행보다 많다. 데이터 행은 주거전용·주거공용·기타공용·주차장·합계 순서다
+JEONGSEON = (
+    '<table><thead><tr><td rowspan="3">공급 형별</td><td rowspan="3">공급 대상</td>'
+    '<td rowspan="3">공 급 호 수</td><td rowspan="3">예 비 주거 자 전용</td>'
+    '<td rowspan="3" colspan="5">세대 당 계약면적(㎡)</td><td colspan="2">임대조건</td></tr>'
+    "<tr><td>주거 공용</td><td>합계</td></tr>"
+    "<tr><td>계</td><td>계약금</td><td>잔금</td><td>월 임대료</td></tr></thead><tbody>"
+    "<tr><td>31A</td><td>대학생</td><td>1</td><td>6</td><td>31.79</td><td>15.4425</td>"
+    "<td>4.7614</td><td>19.4014</td><td>71.3953</td><td>16,286,000</td><td>88,210</td></tr>"
+    "<tr><td>44A</td><td>신혼부부</td><td>29</td><td>10</td><td>44.77</td><td>21.1599</td>"
+    "<td>6.7056</td><td>27.3231</td><td>99.9586</td><td>25,600,000</td><td>120,000</td></tr>"
+    "</tbody></table>"
+)
+
+
+def test_broken_area_header_is_read_by_sum_check() -> None:
+    unit = _unit("정선사북")
+    result = _set(_source(JEONGSEON), [_rent("31A", unit, 1), _rent("44A", unit, 2)], [unit])
+    assert [r.exclusive_area_m2 for r in result.rent_conditions] == [31.79, 44.77]
+    # 머리글과 칸 수가 다른 행의 호수는 세지 않는다
+    assert result.recruit_groups[0].total_units is None
+
+
+def test_sum_check_skips_integer_counts() -> None:
+    """호수 칸 「8 · 8 · 16」은 합이 맞아도 면적이 아니다(SH 298109)."""
+    table = (
+        "<table><thead><tr><td>주택형</td><td>공급 면적</td><td>우선</td><td>일반</td>"
+        "<td>계</td></tr></thead><tbody>"
+        "<tr><td>41</td><td>-</td><td>8</td><td>8</td><td>16</td></tr></tbody></table>"
+    )
+    unit = _unit("단지")
+    result = _set(_source(table), [_rent("41", unit)], [unit])
+    assert result.rent_conditions[0].exclusive_area_m2 is None
+
+
+def _element(n: int, page: int, html: str) -> dict:
+    box = [{"x": 0.1, "y": 0.1}, {"x": 0.9, "y": 0.1}, {"x": 0.9, "y": 0.9}, {"x": 0.1, "y": 0.9}]
+    return {
+        "id": n,
+        "page": page,
+        "category": "table",
+        "content": {"text": "", "html": html, "markdown": ""},
+        "coordinates": box,
+    }
+
+
+def test_table_continued_on_next_page_is_read_with_first_head() -> None:
+    """514 GH 839: 쪽을 넘긴 표의 뒤 블록(머리행 없음, 왼쪽 rowspan 열 빠짐)도 첫 블록
+    머리글로 읽는다."""
+
+    head = (
+        "<thead><tr><td>단지명</td><td>주택형</td><td>주거전용</td><td>모집호수</td></tr></thead>"
+    )
+    first = f"<table>{head}<tbody><tr><td>평택 고덕</td><td>26A</td><td>26.51</td><td>10</td></tr>"
+    second = "<table><tbody><tr><td>36B</td><td>36.12</td><td>5</td></tr></tbody></table>"
+    clauses, extras = build_clauses(
+        {"elements": [_element(0, 1, first + "</tbody></table>"), _element(1, 2, second)]},
+        "DOC-aaaaaaaa",
+        "a" * 64,
+    )
+    source = SourceDocument(DocumentKind.NOTICE, clauses, extras)
+    unit = _unit("평택 고덕")
+
+    values = _set(source, [_rent("26A", unit, 1), _rent("36B", unit, 2)], [unit])
+
+    assert [r.exclusive_area_m2 for r in values.rent_conditions] == [26.51, 36.12]
+    assert values.recruit_groups[0].total_units == 15
+    second_block = next(
+        c.clause_id for c in clauses if c.page_index == 1 and c.parent_clause_id is None
+    )
+    assert second_block in values.rent_conditions[1].evidence_clause_ids
+
+
+# ---- 684 모집대상 표 → 공급 배정 ----------------------------------------------------------------
+# 동탄(NV-LH-2015122300020958-1) 모양: 첫 블록에만 머리행.
+# 뒤 블록은 빈 thead이고 쪽을 넘는 rowspan이라 단지 칸이 빈다
+RECRUIT_HEAD = (
+    "<thead><tr><td>단지</td><td>공급형별</td><td>공급대상</td><td>건설 호수</td>"
+    "<td>모집 인원</td><td>주거 전용</td></tr></thead>"
+)
+RECRUIT_FIRST = (
+    f"<table>{RECRUIT_HEAD}<tbody>"
+    "<tr><td>합계</td><td></td><td></td><td>6,779</td><td>829</td><td></td></tr>"
+    '<tr><td rowspan="2">화성동탄2 A4-1블록</td><td>16A</td><td>대학생 청년</td><td>450</td>'
+    "<td>58</td><td>16.30</td></tr>"
+    "<tr><td>23A-S~23C-S</td><td>청년</td><td>26</td><td>5</td><td>23.19</td></tr>"
+    "</tbody></table>"
+)
+RECRUIT_NEXT = (
+    "<table><thead></thead><tbody>"
+    '<tr><td rowspan="2"></td><td>26A</td><td>청년 주거급여수급자</td><td>430</td>'
+    "<td>40</td><td>26.64</td></tr>"
+    "<tr><td>26B</td><td>고령자</td><td>12</td><td>-</td><td>26.70</td></tr>"
+    "<tr><td>화성동탄2 C26블록</td><td>21A형</td><td>대학생 청년 산단근로자</td><td>192</td>"
+    "<td>33</td><td>21.81</td></tr>"
+    "</tbody></table>"
+)
+
+
+def _track(label: str, applicant: ApplicantType, n: int) -> ApplyTrack:
+    return ApplyTrack(
+        apply_track_id=f"AT-TEST-1-t{n}",
+        notice_version_id=NV,
+        applicant_type=applicant,
+        supply_class=SupplyClass.GENERAL,
+        criteria_group="DEFAULT",
+        apply_unit=ApplyUnit.HOUSE_TYPE,
+        source_label=label,
+        evidence_clause_ids=["C-aaaaaaaa-0001"],
+        natural_key=f"{applicant}|GENERAL|t{n}",
+    )
+
+
+TRACKS = [
+    _track("대학생", ApplicantType.STUDENT, 1),
+    _track("청년", ApplicantType.YOUTH, 2),
+    _track("주거급여수급자", ApplicantType.OTHER, 3),
+    _track("고령자", ApplicantType.ELDERLY, 4),
+    _track("산업단지 근로자", ApplicantType.OTHER, 5),
+]
+
+
+def _allocations(source, units, tracks=TRACKS, existing=()):
+    return build_table_allocations([source], units, tracks, existing)
+
+
+def test_recruit_table_continued_without_head_makes_allocations() -> None:
+    a4, c26 = _unit("A4-1블록"), _unit("C26블록")
+    result = _allocations(_source(RECRUIT_FIRST, RECRUIT_NEXT), [a4, c26])
+
+    rows = {
+        (a.recruit_unit_id, a.house_type, a.apply_track_id): a for a in result.supply_allocations
+    }
+    # 뒤 블록의 빈 단지 칸은 앞 행(화성동탄2 A4-1블록)을 이어 쓴다
+    assert rows[(a4.recruit_unit_id, "26A", "AT-TEST-1-t2")].units == 40
+    assert rows[(a4.recruit_unit_id, "26A", "AT-TEST-1-t3")].units == 40
+    # 계층 여럿은 같은 묶음 id(통합 추첨), 하나면 묶음 없음
+    assert rows[(a4.recruit_unit_id, "16A", "AT-TEST-1-t1")].allocation_group_id == (
+        rows[(a4.recruit_unit_id, "16A", "AT-TEST-1-t2")].allocation_group_id
+    )
+    assert rows[(a4.recruit_unit_id, "23A-S~23C-S", "AT-TEST-1-t2")].allocation_group_id is None
+    # 「산단근로자」는 「산업단지 근로자」 경로다
+    assert rows[(c26.recruit_unit_id, "21A형", "AT-TEST-1-t5")].units == 33
+    # 모집 인원 「-」은 만들지 않는다(P19)
+    assert not any(a.house_type == "26B" for a in result.supply_allocations)
+    assert len(result.supply_allocations) == 8
+    # 근거는 그 행이 있는 블록
+    assert rows[(c26.recruit_unit_id, "21A형", "AT-TEST-1-t1")].evidence_clause_ids == [
+        "C-aaaaaaaa-0017"
+    ]
+
+
+def test_recruit_table_row_without_matching_track_is_left() -> None:
+    a4 = _unit("A4-1블록")
+    tracks = [t for t in TRACKS if t.source_label != "주거급여수급자"]
+
+    result = _allocations(_source(RECRUIT_FIRST, RECRUIT_NEXT), [a4], tracks)
+
+    assert not any(a.house_type == "26A" for a in result.supply_allocations)
+    assert any("경로 못 맞춤" in m and "26A" in m for m in result.marks)
+    assert any("모집단위 없음" in m for m in result.marks)  # C26블록 모집단위가 없다
+
+
+def test_recruit_table_is_ignored_when_allocations_exist() -> None:
+    a4 = _unit("A4-1블록")
+    existing = SupplyAllocation(
+        supply_allocation_id="SA-aaaaaaaa-01",
+        notice_version_id=NV,
+        recruit_unit_id=a4.recruit_unit_id,
+        house_type="16A",
+        apply_track_id="AT-TEST-1-t2",
+        units=3,
+        evidence_clause_ids=["C-aaaaaaaa-0016"],
+        natural_key="x",
+    )
+
+    result = _allocations(_source(RECRUIT_FIRST, RECRUIT_NEXT), [a4], existing=[existing])
+
+    assert result.supply_allocations == [existing]
+
+
+def test_continued_recruit_table_area_uses_first_head() -> None:
+    """이어지는 블록의 첫 행이 머리글로 읽히지 않고 면적이 들어간다."""
+    a4 = _unit("화성동탄2 A4-1블록")
+    values = _set(_source(RECRUIT_FIRST, RECRUIT_NEXT), [_rent("26A", a4)], [a4])
+    assert values.rent_conditions[0].exclusive_area_m2 == 26.64
+
+
+def test_same_complex_in_two_units_shares_one_group() -> None:
+    """같은 단지가 모집단위 둘로 잡히면 한 물량으로 묶는다(동탄 A4-1블록 두 개)."""
+    short, full = _unit("A4-1블록"), _unit("화성동탄2 A4-1블록")
+    result = _allocations(_source(RECRUIT_FIRST), [short, full])
+
+    single = [a for a in result.supply_allocations if a.house_type == "23A-S~23C-S"]
+    assert {a.recruit_unit_id for a in single} == {short.recruit_unit_id, full.recruit_unit_id}
+    assert len({a.allocation_group_id for a in single}) == 1
+    assert single[0].allocation_group_id is not None
+    assert any("모집단위 여럿" in m for m in result.marks)

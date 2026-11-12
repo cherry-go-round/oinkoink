@@ -1,5 +1,10 @@
 # 어디살까 — Backend
 
+신청 일정·서류 기한 알림 스케줄러는 `OINKOINK_DEADLINE_NOTIFICATION_ENABLED=true`로 명시적으로 켠다.
+기본값은 꺼짐이며 공고 수집 배치 및 푸시 발송 워커 설정과 별개다. 매일 09:00 KST에 대상 작업을 접수하고,
+실제 발송은 `oinkoink.push.enabled`가 켜진 푸시 워커가 처리한다.
+09:00분에 기록한 대상만 같은 날 재실행으로 복구한다. 이 시간에 스냅샷 생성이 실패하면 지난 차수를 소급하지 않는다.
+
 Spring Boot 기반 REST API 서버다. 앱(Expo)이 `https://oinkoink.kr/api`로 호출한다.
 
 ## 설계 문서
@@ -73,13 +78,14 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
   OpenAPI와 Swagger UI를 모두 끈다. 개발 서버는 환경 파일 변경 후 컨테이너를 재생성한다.
 - 현재 개발 서버의 문서는 인증 없이 접근한다. Swagger UI는 같은 서버의 API를 호출한다.
 - `/api/**`의 공개 업무 API만 문서에 포함한다. Actuator는 문서 대상이 아니며 기존 관리 포트를 유지한다.
-- 문서 애너테이션이 요청 처리 코드를 가리는 API는 `presentation`의 `<대상>Api` 인터페이스로
-  HTTP 계약을 분리한다. Controller는 그 인터페이스를 구현하고 서비스 호출·응답 생성을 담당한다.
-  판정 조회·실행은 `NoticeAssessmentApi`와 `NoticeAssessmentController`를 참고한다.
+- Controller에는 문서 애너테이션을 달지 않는다. HTTP 계약은 `presentation/api`의 `<대상>Api` 인터페이스로
+   분리한다. 사용 사례를 묶은 패키지는 `presentation/<업무>/api`에 둔다. Controller는 그 인터페이스를 구현하고
+   서비스 호출·응답 생성을 담당한다. 판정 조회·실행은 `NoticeAssessmentApi`와 `NoticeAssessmentController`를 참고한다
+  ([AGENTS "계층 안의 하위 패키지"](AGENTS.md#계층-안의-하위-패키지)).
 - API 인터페이스에 매핑(`@GetMapping` 등)·바인딩(`@RequestHeader`, `@PathVariable` 등)·입력 제약
   (`@Pattern`, `@Valid` 등)·반환 타입과 Swagger 설명을 함께 둔다. 구현체에는 중복하지 않는다.
   경로 변수·헤더 이름은 명시한다. DTO 자체의 Bean Validation은 DTO에 유지한다.
-- 긴 JSON 예시는 해당 `presentation` 패키지의 `<대상>Examples` 클래스에서 컴파일타임 문자열
+- 긴 JSON 예시는 해당 모듈 `presentation/api`의 `<대상>Examples` 클래스에서 컴파일타임 문자열
   상수로 관리하고 `@ExampleObject(value = ...)`에서 참조한다. 예시는 선언부에서 분리하되 내용은 유지한다.
   예시만을 위해 런타임 파일 로더나 API별 커스텀 애너테이션을 추가하지 않는다.
 - API마다 다른 응답·예시는 해당 업무 모듈에 둔다. 실제 반복되는 공통 응답이 생기면
@@ -101,12 +107,14 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
 
 ## 검사 명령
 
-| 명령 | 역할 | CI job |
+| 명령 | 역할 | CI (`be-check` job의 로그 구역) |
 | --- | --- | --- |
-| `./gradlew checkstyleMain checkstyleTest` | 코드 스타일 검사 (위반이 하나라도 있으면 실패) | `be-lint` |
-| `./gradlew assemble` | 빌드 (실행 jar 생성) | `be-build` |
-| `./gradlew test` | 테스트 | `be-test` |
+| `./gradlew checkstyleMain checkstyleTest` | 코드 스타일 검사 (위반이 하나라도 있으면 실패) | `lint` |
+| `./gradlew assemble` | 빌드 (실행 jar 생성) | `build` |
+| `./gradlew test` | 테스트 | `test` |
 | `./gradlew build` | 위 전부 | - |
+
+CI는 위 세 명령을 job 하나(`be-check`)에서 차례로 실행하고, 앞 명령이 실패하면 멈춘다(S15P31A303-475). 어느 명령에서 실패했는지는 job 로그의 접는 구역 이름으로 본다.
 
 커밋 전에 `./gradlew build`를 한 번 돌린다.
 
@@ -228,26 +236,11 @@ code=ASSESSMENT_NOT_FOUND status=404 method=GET path=/api/me/notices/{noticeId}/
 | `src/test/java/.../support/FlywayMigrationTest.java` | 마이그레이션이 모두 적용되고 기록과 파일이 일치하는지 확인. 엔티티·테이블 불일치는 컨텍스트 시작에서 실패 |
 | `src/test/java/.../TestOinkoinkApplication.java` | 로컬 실행(`bootTestRun`) 진입점. 테스트용 PostgreSQL을 붙여 앱 실행 |
 | `src/test/java/.../architecture/DependencyRulesTest.java` | 모듈·계층 의존 규칙 검사(ArchUnit). 규칙은 [AGENTS "의존과 계약"](AGENTS.md#의존과-계약) |
+| `src/test/java/.../architecture/PackagePlacementRulesTest.java` | 계층 안의 하위 패키지와 타입 이름 검사(ArchUnit). 규칙은 [AGENTS "계층 안의 하위 패키지"](AGENTS.md#계층-안의-하위-패키지) |
 
 - 테스트 DB는 테스트마다 새로 뜨고 끝나면 지워진다. 내 PC에 PostgreSQL을 설치하거나 `docker compose up`을 하지 않아도 된다.
 - 같은 설정을 쓰는 테스트끼리는 DB 컨테이너를 재사용해 한 번만 뜬다. 처음 실행은 이미지를 받느라 1~2분 걸린다.
 - 외부 서비스 키가 생기면 `application-test.yml`에 `test-only-...` 가짜 값을 넣는다.
-
-### 의존 규칙 테스트
-
-규칙을 어기는 기존 참조는 `config/archunit/`의 동결 목록에 한 줄씩 적혀 있고, 목록에 있는 참조만 통과한다. 목록은 테스트를 돌려도 저절로 바뀌지 않는다.
-
-| 실패 메시지 | 뜻 | 할 일 |
-| --- | --- | --- |
-| `Architecture Violation` | 목록에 없는 새 참조가 생겼다 | 참조를 없앤다 |
-| `StoreUpdateFailedException` | 목록에 있던 참조가 사라졌다. 위반을 없앴거나, 그 참조가 든 클래스·메서드의 이름을 바꾸거나 옮겼다 | 아래 명령으로 목록을 다시 적는다 |
-| `StoreInitializationFailedException` | 목록 파일이 없다 | 위와 같다 |
-
-```bash
-./gradlew test --tests "*DependencyRulesTest" -PrefreezeArchRules
-```
-
-이 명령은 현재 위반 전체를 목록으로 다시 적으므로 새 참조도 함께 받아들인다. `config/archunit/`의 diff가 삭제와 이름 변경뿐인지 확인하고 같은 MR에 넣는다.
 
 ## Docker 이미지
 

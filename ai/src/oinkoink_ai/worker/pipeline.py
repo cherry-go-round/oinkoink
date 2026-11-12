@@ -12,6 +12,11 @@
   다시 부르지 않는다.
 - 다시 보내도 같은 외부 오류(400·401 등)는 그대로 올린다. 배치를 멈출지는 배치 흐름이 정한다.
 - 저장(228)은 트랜잭션 1개라 중간에 실패하면 아무 행도 남지 않는다.
+- Claude API 직접 호출(515, `deps.batch`): 처리 전에 Message Batch 회차로 LLM 기록을 채우고
+  (`worker/llm_batch.py`), 평소처럼 한 번 더 돌려 기록을 읽는다. 회차 크레딧을 공고 크레딧에
+  더하고 처리 기록 `batch`에 남긴다. 크레딧이 떨어지면 그 공고부터 그날 처리를 GMS
+  (`deps.fallback_llm`)로 한다. 서버 배치는 공고 여러 건의 회차를 먼저 함께 채우고
+  (`fill_notice_batches`, 529) 공고마다 그 결과를 넘겨 처리한다(`run_notice(..., fill=)`).
 처리 기록(묶음·호출·검증 보고)은 S3 `runs/{notice_version_id}/{rule_revision}/report.json`에 둔다.
 """
 
@@ -20,8 +25,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
@@ -37,6 +42,7 @@ from oinkoink_ai.extract import (
     extract_documents,
     extract_duplicate_restrictions,
     extract_jeonse_criteria,
+    extract_lease_terms,
     extract_notice_actions,
     extract_rules,
     extract_selection_methods,
@@ -47,14 +53,26 @@ from oinkoink_ai.extract.bundles import (
     DOC_BUNDLE_PREFIX,
     DUPLICATE_BUNDLE_ID,
     JEONSE_BUNDLE_ID,
+    LEASE_BUNDLE_ID,
     SELECTION_BUNDLE_ID,
+    Bundle,
     relabel_clause_kinds,
 )
 from oinkoink_ai.extract.houses import HouseBuild, build_houses, list_house_rents
 from oinkoink_ai.extract.jeonse import ConvertedJeonse, set_jeonse_criteria
-from oinkoink_ai.extract.notice_prep import NoticeMeta, NoticePrep, build_notice_prep
+from oinkoink_ai.extract.lease import ConvertedLease, set_lease_terms
+from oinkoink_ai.extract.notice_lines import set_notice_line_values
+from oinkoink_ai.extract.notice_prep import (
+    MIN_MISSING_TIERS,
+    NoticeMeta,
+    NoticePrep,
+    build_notice_prep,
+    list_missing_tiers,
+)
 from oinkoink_ai.extract.rules import BundleExtraction, DataExtraction, DocExtraction
-from oinkoink_ai.extract.unit_tables import set_unit_table_values
+from oinkoink_ai.extract.schedule_pattern import build_schedule_pattern
+from oinkoink_ai.extract.unit_locations import set_unit_locations
+from oinkoink_ai.extract.unit_tables import build_table_allocations, set_unit_table_values
 from oinkoink_ai.parse.document import DocumentParseError, ParseResult, UpstageParser
 from oinkoink_ai.parse.document import parse_document as parse_document_with_upstage
 from oinkoink_ai.schema.codes import (
@@ -63,6 +81,7 @@ from oinkoink_ai.schema.codes import (
     CollectStatus,
     DocTableStatus,
     DocumentKind,
+    EffectKind,
     FileFormat,
     GroupingBasis,
     HouseFixing,
@@ -71,6 +90,7 @@ from oinkoink_ai.schema.codes import (
     PostStatus,
     ProcessingFailureDetail,
     ProcessingStatus,
+    SchedulePattern,
     SupplyFrame,
     ValidationStatus,
 )
@@ -79,6 +99,7 @@ from oinkoink_ai.schema.models import (
     Clause,
     Document,
     NoticeVersion,
+    Rule,
     SelectionMethod,
 )
 from oinkoink_ai.schema.result import ExtractionResult
@@ -87,9 +108,18 @@ from oinkoink_ai.store.object_store import RAW_EXTENSIONS, ObjectStore, build_ra
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
 from oinkoink_ai.validate.checks import create_data_validator, create_doc_validator
 from oinkoink_ai.validate.finalize import BundleValidation
+from oinkoink_ai.validate.gated_fields import align_gated_fields
+from oinkoink_ai.validate.house_types import align_house_types
 from oinkoink_ai.validate.notice_data import NoticeData, finish_notice_data
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
+from oinkoink_ai.worker.convert_pdf import PdfConverter, attach_converted_pdfs, with_converted_key
+from oinkoink_ai.worker.llm_batch import (
+    BatchFill,
+    BatchFiller,
+    CollectingLLM,
+    CreditExhaustedError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +159,8 @@ class NoticeSource:
     version_no: int = 1
     previous_version_id: str | None = None
     revision_reason: str | None = None
+    # 정정 여부. 없으면 `version_no > 1`이다. 원공고를 못 찾은 정정 글은 버전 1이어도 참이다(368)
+    is_revision: bool | None = None
     post_snapshot_hash: str | None = None
     post_status: PostStatus = PostStatus.ACTIVE
     grouping_basis: GroupingBasis = GroupingBasis.NONE
@@ -142,6 +174,7 @@ class NoticeSource:
 class RunStatus(StrEnum):
     SAVED = "SAVED"  # 저장함(FAILED 차수 포함)
     DEFERRED = "DEFERRED"  # 저장하지 않고 다음 배치로 미룸
+    DRY_RUN = "DRY_RUN"  # 묶음 나누기까지만 했다. GMS를 부르지 않았다(499 개발셋)
 
 
 @dataclass
@@ -181,6 +214,14 @@ class PipelineDeps:
     credit_per_page: int = 500
     credit_limit: int | None = None
     max_attempts: int = 3
+    dry_run: bool = False  # 참이면 묶음 나누기까지만 하고 묶음표를 처리 기록에 남긴다(499)
+    # Claude API 직접 호출(515). batch가 있으면 처리 전에 Message Batch 회차로 LLM 기록을 채운다.
+    # 크레딧이 떨어지면 llm을 fallback_llm(GMS)으로 바꾸고 batch를 끈다(그날 남은 공고도 GMS)
+    batch: BatchFiller | None = None
+    fallback_llm: Any = None
+    # HWP·HWPX를 보기용 PDF로 바꾸는 함수(523). 서버 배치만 넘긴다. 없으면 원본을 그대로 파싱한다.
+    # 진짜 저장소를 쥔 함수라 회차 모으기(쓰기를 버리는 저장소)에서도 PDF가 남는다(531)
+    convert_pdf: PdfConverter | None = None
 
     def find_credit_limit(self, pages: int) -> int:
         if self.credit_limit is not None:
@@ -197,13 +238,28 @@ def build_upstage_parse(upstage: UpstageParser, store: ObjectStore) -> ParseFn:
     return parse
 
 
-def run_notice(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
+def run_notice(
+    source: NoticeSource, deps: PipelineDeps, *, fill: BatchFill | None = None
+) -> NoticeRunResult:
     """공고 버전 1개를 끝까지 처리한다.
 
-    미룰 일시 오류는 DEFERRED로 돌려주고 예외로 올리지 않는다.
+    미룰 일시 오류는 DEFERRED로 돌려주고 예외로 올리지 않는다. `fill`(`fill_notice_batches`로 미리
+    채운 이 공고의 결과)을 주면 회차를 다시 채우지 않는다.
     """
     try:
-        return _run(source, deps)
+        if deps.batch is None or deps.dry_run:
+            run = _run(source, deps)
+            if fill is not None:  # 회차를 채운 뒤 크레딧이 떨어져 GMS로 넘어갔다. 회차 몫도 센다
+                run.est_credits += fill.est_credits
+            return run
+        return _run_with_batches(source, deps, deps.batch, fill)
+    except CreditExhaustedError as error:
+        if deps.fallback_llm is None:
+            logger.warning("%s Claude API 크레딧 부족, GMS가 없어 미룸", source.notice_version_id)
+            return NoticeRunResult(RunStatus.DEFERRED, reason=f"크레딧 부족: {error}")
+        logger.warning("Claude API 크레딧 부족, 오늘 남은 처리는 GMS로 한다: %s", error)
+        deps.llm, deps.batch, deps.fallback_llm = deps.fallback_llm, None, None
+        return run_notice(source, deps)
     except CreditLimitExceededError as error:
         logger.warning("%s 크레딧 상한으로 미룸: %s", source.notice_version_id, error)
         return NoticeRunResult(RunStatus.DEFERRED, est_credits=error.spent, reason=str(error))
@@ -214,17 +270,112 @@ def run_notice(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         return NoticeRunResult(RunStatus.DEFERRED, reason=str(error))
 
 
-def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
+def fill_notice_batches(
+    sources: Mapping[str, Callable[[], NoticeSource]], deps: PipelineDeps, batch: BatchFiller
+) -> dict[str, BatchFill]:
+    """공고 여러 건의 LLM 기록을 회차를 합쳐 채운다(529). 이름 → 그 공고의 결과.
+
+    공고는 만드는 함수로 받는다. 모으기 회차마다 다시 만들어, 첨부를 한꺼번에 들고 있지 않는다.
+    """
+    collects = {
+        name: lambda llm, build=build: _collect(build(), deps, llm)
+        for name, build in sources.items()
+    }
+    return batch.fill_many(collects)
+
+
+def _collect(source: NoticeSource, deps: PipelineDeps, llm: CollectingLLM) -> int | None:
+    """모으기 1회. 저장·처리 기록을 남기지 않는다(마지막 실행이 남긴다). 공고 크레딧 상한을 준다."""
+    dry = replace(deps, llm=llm, save=None, store=ReadOnlyStore(deps.store), batch=None)
+    return _run(source, dry).report.get("credit_limit")
+
+
+def _run_with_batches(
+    source: NoticeSource, deps: PipelineDeps, batch: BatchFiller, fill: BatchFill | None
+) -> NoticeRunResult:
+    """Message Batch 회차로 LLM 기록을 채운 뒤 평소처럼 처리한다(515)."""
+    if fill is None:
+        fill = batch.fill(lambda llm: _collect(source, deps, llm))
+    if fill.is_over_limit:
+        message = f"배치 {fill.est_credits}/{fill.credit_limit}"
+        logger.warning("%s 크레딧 상한으로 미룸: %s", source.notice_version_id, message)
+        run = NoticeRunResult(RunStatus.DEFERRED, est_credits=fill.est_credits, reason=message)
+        run.report["batch"] = fill.to_report()
+        return run
+    # 처리 기록(report.json)에 회차를 함께 남긴다
+    run = _run(source, deps, batch_report=fill.to_report())
+    run.est_credits += fill.est_credits
+    return run
+
+
+class ReadOnlyStore:
+    """읽기는 그대로, 쓰기는 버리는 저장소(모으기 회차용)."""
+
+    def __init__(self, store: ObjectStore):
+        self._store = store
+
+    def has_object(self, key: str) -> bool:
+        return self._store.has_object(key)
+
+    def get_object(self, key: str) -> bytes:
+        return self._store.get_object(key)
+
+    def save_object(self, key: str, body: bytes, content_type: str) -> None:
+        return None
+
+
+@dataclass
+class PreparedNotice:
+    """파싱·P2c 준비·묶기까지 마친 공고(652). 추출 전 단계라 GMS를 부르지 않았다."""
+
+    source: NoticeSource
+    documents: list[Document]
+    parsed: list[tuple[Document, ParseResult]]
+    sources: list[SourceDocument]
+    prep: NoticePrep
+    bundles: list[Bundle]
+    index: ClauseIndex
+    track_lines: list[str]
+    credit_limit: int
+    report: dict[str, Any]
+
+
+def prepare_notice(
+    source: NoticeSource, deps: PipelineDeps, *, batch_report: dict[str, Any] | None = None
+) -> PreparedNotice | NoticeRunResult:
+    """원본 저장·PDF 바꾸기·파싱·P2c 준비·경로 붕괴 검사·묶기. 실패면 저장한 `NoticeRunResult`.
+
+    `_run`과 서류만 다시 부르기(`worker.reextract_docs`)가 같이 쓴다.
+    """
     version_id = source.notice_version_id
     documents = [
         _save_raw(file, version_id, source.collected_at, deps.store) for file in source.files
     ]
+    converted: dict[str, bytes] = {}  # 문서 id → 바꾼 PDF. 그 PDF로 파싱한다(근거 좌표 = 뷰어 PDF)
+    if deps.convert_pdf is not None:
+        source = replace(
+            source,
+            extra_documents=attach_converted_pdfs(
+                source.extra_documents, deps.store, deps.convert_pdf
+            ),
+        )
+        for index, (document, file) in enumerate(zip(documents, source.files, strict=True)):
+            pdf = deps.convert_pdf(document, file.content)
+            if pdf is not None:
+                converted[document.document_id] = pdf
+                documents[index] = with_converted_key(document)
     report: dict[str, Any] = {"notice_version_id": version_id, "documents": [], "bundles": []}
+    if batch_report is not None:
+        report["batch"] = batch_report
 
     parsed: list[tuple[Document, ParseResult]] = []
     for document, file in zip(documents, source.files, strict=True):
         try:
-            result = deps.parse(document, file.content)
+            pdf = converted.get(document.document_id)
+            if pdf is None:
+                result = deps.parse(document, file.content)
+            else:
+                result = deps.parse(_as_converted_pdf(document, pdf), pdf)
         except DocumentParseError as error:
             report["documents"].append(
                 {"document_id": document.document_id, "failure": str(error.failure_detail)}
@@ -253,20 +404,51 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
 
     meta = NoticeMeta(version_id, source.title, source.posted_on, source.supply_frame)
     prep = build_notice_prep(notice, meta)
+    missing = list_missing_tiers(notice.clauses, prep.apply_tracks)
+    report["missing_tiers"] = missing
+    if len(missing) >= MIN_MISSING_TIERS and not deps.dry_run:
+        # 원문 계층이 경로로 잡히지 않았다. 추출하면 계층별 요건이 한 경로에 AND로 걸려 잘못된
+        # 지원 불가가 공개된다. GMS를 부르기 전에 멈춘다(510, 제목 판정 511 뒤 재처리)
+        logger.warning("%s 경로 붕괴(없는 계층 %s), 추출하지 않음", version_id, missing)
+        return _save_failed(source, documents, ProcessingFailureDetail.EXTRACT_FAILED, report, deps)
     bundles = build_bundles(notice, related, supply_frame=source.supply_frame)
+    index = ClauseIndex(sources)
+    track_lines = [f"{t.natural_key}: {t.source_label}" for t in prep.apply_tracks]
+    # 주택목록 PDF는 주택을 읽지 못해(514) 크레딧 상한 쪽수에 넣지 않는다(512: SH 299476 38쪽)
+    credit_limit = deps.find_credit_limit(
+        sum(r.page_count or 0 for d, r in parsed if d.document_kind != DocumentKind.HOUSE_LIST)
+    )
+    report["credit_limit"] = credit_limit
+    return PreparedNotice(
+        source, documents, parsed, sources, prep, bundles, index, track_lines, credit_limit, report
+    )
+
+
+def _run(
+    source: NoticeSource, deps: PipelineDeps, *, batch_report: dict[str, Any] | None = None
+) -> NoticeRunResult:
+    prepared = prepare_notice(source, deps, batch_report=batch_report)
+    if isinstance(prepared, NoticeRunResult):
+        return prepared
+    source, documents, parsed = prepared.source, prepared.documents, prepared.parsed
+    sources, prep, bundles = prepared.sources, prepared.prep, prepared.bundles
+    index, track_lines, report = prepared.index, prepared.track_lines, prepared.report
+    credit_limit = prepared.credit_limit
+    version_id = source.notice_version_id
     validate = create_bundle_validator(sources)
     validate_data = create_data_validator(sources)
     validate_docs = create_doc_validator(sources)
-    index = ClauseIndex(sources)
-    track_lines = [f"{t.natural_key}: {t.source_label}" for t in prep.apply_tracks]
-    credit_limit = deps.find_credit_limit(sum(r.page_count or 0 for _, r in parsed))
-    report["credit_limit"] = credit_limit
+    if deps.dry_run:
+        report["tracks"] = track_lines
+        report["bundles"] = [_describe_dry_bundle(b) for b in bundles]
+        return NoticeRunResult(RunStatus.DRY_RUN, report=report)
 
     validations: list[BundleValidation] = []
     data_results: list[DataExtraction] = []
     doc_results: list[DocExtraction] = []
     selections: list[tuple[SelectionMethod, str]] = []
     jeonse: ConvertedJeonse | None = None
+    lease: ConvertedLease | None = None
     track_labels: dict[str, str] = {}
     track_hints: dict[str, str] = {}  # 규칙 id → 묶음 제목 경로(P6b 경로 맞추기 보조)
     spent = 0
@@ -292,7 +474,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
                 for method in chosen.selection_methods
             ]
             report["bundles"].append(_describe_selection_bundle(chosen))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, chosen)
+            _save_llm_record(deps.store, source, bundle, chosen)
             continue
         if bundle.bundle_id.startswith(DOC_BUNDLE_PREFIX):
             docs = extract_documents(
@@ -302,13 +484,14 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
                 notice_version_id=version_id,
                 validate=validate_docs,
                 track_lines=track_lines,
-                points_lines=_list_points_lines(validations),
+                points_lines=list_points_lines([r for v in validations for r in v.rules]),
+                rank_lines=list_rank_lines([r for v in validations for r in v.rules]),
                 max_attempts=deps.max_attempts,
             )
             spent += docs.est_credits
             doc_results.append(docs)
             report["bundles"].append(_describe_doc_bundle(docs))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            _save_llm_record(deps.store, source, bundle, docs)
             continue
         if bundle.bundle_id == JEONSE_BUNDLE_ID:
             docs = extract_jeonse_criteria(
@@ -321,7 +504,16 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             spent += docs.est_credits
             jeonse = docs.jeonse
             report["bundles"].append(_describe_doc_bundle(docs))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            _save_llm_record(deps.store, source, bundle, docs)
+            continue
+        if bundle.bundle_id == LEASE_BUNDLE_ID:
+            docs = extract_lease_terms(
+                bundle, llm=deps.llm, model=deps.model, max_attempts=deps.max_attempts
+            )
+            spent += docs.est_credits
+            lease = docs.lease
+            report["bundles"].append(_describe_doc_bundle(docs))
+            _save_llm_record(deps.store, source, bundle, docs)
             continue
         if bundle.bundle_id == CONVERSION_BUNDLE_ID:
             docs = extract_conversion_rules(
@@ -335,7 +527,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             spent += docs.est_credits
             doc_results.append(docs)
             report["bundles"].append(_describe_doc_bundle(docs))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            _save_llm_record(deps.store, source, bundle, docs)
             continue
         if bundle.bundle_id in (DUPLICATE_BUNDLE_ID, ACTIONS_BUNDLE_ID):
             if bundle.bundle_id == DUPLICATE_BUNDLE_ID:
@@ -358,7 +550,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             spent += docs.est_credits
             doc_results.append(docs)
             report["bundles"].append(_describe_doc_bundle(docs))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, docs)
+            _save_llm_record(deps.store, source, bundle, docs)
             continue
         if bundle.clause_kind == ClauseKind.DATA:
             data = extract_data_objects(
@@ -374,7 +566,7 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             spent += data.est_credits
             data_results.append(data)
             report["bundles"].append(_describe_data_bundle(data))
-            _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, data)
+            _save_llm_record(deps.store, source, bundle, data)
             continue
         extraction = extract_rules(
             bundle,
@@ -392,8 +584,12 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
             extraction, bundle, index, notice_version_id=version_id
         )
         validations.append(validation)
+        # 검증이 만든 UNSUPPORTED 규칙(출력 없음·⑦)은 LLM 경로 표기가 없어 묶음 제목으로 맞춘다(494)
+        track_hints.update(
+            dict.fromkeys(validation.added_rule_ids, " > ".join(bundle.section_path))
+        )
         report["bundles"].append(_describe_bundle(bundle.bundle_id, extraction, validation))
-        _save_llm_record(deps.store, source, bundle.bundle_id, bundle.section_path, extraction)
+        _save_llm_record(deps.store, source, bundle, extraction)
 
     finished = validate_notice_extraction(
         validations,
@@ -401,8 +597,26 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         prep,
         track_hints,
         clause_texts={clause_id: clause.text for clause_id, clause in index.clauses.items()},
+        own_clause_ids={b.bundle_id: _list_own_clause_ids(b, index) for b in bundles},
     )
     notice_data = finish_notice_data(data_results, selections, prep)
+    # 공급 배정을 못 뽑은 공고는 모집대상 표의 공급대상·모집 인원으로 채운다(684)
+    table_allocations = build_table_allocations(
+        sources, notice_data.recruit_units, prep.apply_tracks, notice_data.supply_allocations
+    )
+    notice_data.supply_allocations = table_allocations.supply_allocations
+    notice_data.marks += table_allocations.marks
+    # 주택형 칸 규칙의 상수를 공급 배정 이름으로 맞춘다(667)
+    houses = align_house_types(finished.rules, notice_data.supply_allocations)
+    finished.rules = houses.rules
+    notice_data.marks += houses.marks
+    # 조건부 칸 요건 갈래에 그 표시 조건을 묶는다(679)
+    gated = align_gated_fields(finished.rules)
+    finished.rules = gated.rules
+    notice_data.marks += gated.marks
+    unit_places = set_unit_locations(sources, notice_data.recruit_units)
+    notice_data.recruit_units = unit_places.recruit_units
+    notice_data.marks += unit_places.marks
     unit_values = set_unit_table_values(
         sources,
         notice_data.rent_conditions,
@@ -413,6 +627,10 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     notice_data.rent_conditions = unit_values.rent_conditions
     notice_data.marks += unit_values.marks
     prep.recruit_groups = unit_values.recruit_groups
+    line_values = set_notice_line_values(sources, notice_data.rent_conditions, prep.recruit_groups)
+    notice_data.rent_conditions = line_values.rent_conditions
+    notice_data.marks += line_values.marks
+    prep.recruit_groups = line_values.recruit_groups
     if jeonse is not None:
         jeonse_values = set_jeonse_criteria(
             jeonse, finished.apply_tracks, notice_data.rent_conditions
@@ -420,6 +638,10 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         notice_data.rent_conditions = jeonse_values.rent_conditions
         notice_data.marks += jeonse_values.marks
         finished.lookup_tables += jeonse_values.lookup_tables
+    if lease is not None:
+        lease_values = set_lease_terms(lease, notice_data.rent_conditions)
+        notice_data.rent_conditions = lease_values.rent_conditions
+        notice_data.marks += lease_values.marks
     all_clauses = [clause for _, r in parsed for clause in r.clauses]
     finish_notice_docs(
         doc_results,
@@ -429,6 +651,13 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
         clauses=all_clauses,
         prep=prep,
     )
+    pattern = build_schedule_pattern(
+        source.supply_frame,
+        notice_data.schedule_items,
+        notice_data.doc_requirements,
+        [clause.text for clause in all_clauses],
+    )
+    notice_data.marks += pattern.marks
     clauses = relabel_clause_kinds(all_clauses, bundles)
     house_build = build_houses(
         sources,
@@ -439,7 +668,16 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     )
     house_rents = list_house_rents(sources, house_build.houses, prep.notice_date)
     notice_data.rent_conditions += house_rents.rent_conditions
-    result = _build_result(source, documents, clauses, prep, finished, notice_data, house_build)
+    result = _build_result(
+        source,
+        documents,
+        clauses,
+        prep,
+        finished,
+        notice_data,
+        house_build,
+        pattern.schedule_pattern,
+    )
     report.update(
         house_list={
             "houses": len(house_build.houses),
@@ -476,14 +714,32 @@ def _run(source: NoticeSource, deps: PipelineDeps) -> NoticeRunResult:
     return _finish(result, report, spent, deps)
 
 
-def _list_points_lines(validations: Sequence[BundleValidation]) -> list[str]:
+def list_points_lines(rules: Sequence[Rule]) -> list[str]:
     """규칙의 배점 항목 → 서류 호출 입력 줄("코드: 원문 이름"). 같은 코드는 앞의 이름을 쓴다."""
     labels: dict[str, str] = {}
-    for validation in validations:
-        for rule in validation.rules:
-            if rule.points_item:
-                labels.setdefault(rule.points_item, rule.points_item_label or rule.points_item)
+    for rule in rules:
+        if rule.points_item:
+            labels.setdefault(rule.points_item, rule.points_item_label or rule.points_item)
     return [f"{code}: {label}" for code, label in labels.items()]
+
+
+def list_rank_lines(rules: Sequence[Rule]) -> list[str]:
+    """순위 규칙의 topic → 서류 호출 입력 줄("코드: 원문 이름", 652). 같은 코드는 앞의 이름을 쓴다.
+
+    규칙 호출이 `OTHER_*` topic을 공고마다 지어 쓰므로, 서류 호출이 같은 코드를 쓰게 넘긴다.
+    """
+    labels: dict[str, str] = {}
+    for rule in rules:
+        if rule.effect.kind == EffectKind.ASSIGN_RANK and rule.topic_code:
+            labels.setdefault(rule.topic_code, rule.source_label)
+    return [f"{code}: {label}" for code, label in labels.items()]
+
+
+def _as_converted_pdf(document: Document, pdf: bytes) -> Document:
+    """바꾼 PDF를 파싱할 때 넘기는 문서. id는 원본 문서 그대로라 조항이 원본 문서 행에 붙는다."""
+    return document.model_copy(
+        update={"file_format": FileFormat.PDF, "content_hash": hashlib.sha256(pdf).hexdigest()}
+    )
 
 
 def _save_raw(
@@ -525,6 +781,7 @@ def _build_result(
     finished: NoticeValidation,
     data: NoticeData,
     house_build: HouseBuild,
+    schedule_pattern: SchedulePattern | None,
 ) -> ExtractionResult:
     unresolved = any(r.validation_status == ValidationStatus.UNRESOLVED for r in finished.rules)
     status = ProcessingStatus.PARTIALLY_UNRESOLVED if unresolved else ProcessingStatus.COMPLETE
@@ -542,7 +799,7 @@ def _build_result(
         status=status,
         failure=failure,
         doc_table=DocTableStatus.PRESENT if has_doc_table else DocTableStatus.ABSENT,
-    )
+    ).model_copy(update={"schedule_pattern": schedule_pattern})
     return ExtractionResult(
         notice_version=[version],
         document=[*documents, *source.extra_documents],
@@ -610,7 +867,7 @@ def _build_version(
         collect_status=source.collect_status,
         processing_status=status,
         processing_failure_detail=failure,
-        is_revision=source.version_no > 1,
+        is_revision=source.version_no > 1 if source.is_revision is None else source.is_revision,
         schema_version=SCHEMA_VERSION,
         rule_revision=source.rule_revision,
     )
@@ -623,7 +880,7 @@ def _save_failed(
     report: dict[str, Any],
     deps: PipelineDeps,
 ) -> NoticeRunResult:
-    """공고문을 조항으로 만들지 못했다: 문서만 든 FAILED 차수(공개하지 않음)."""
+    """공고문을 조항으로 만들지 못했거나 경로가 무너졌다: 문서만 든 FAILED 차수(공개하지 않음)."""
     version = _build_version(
         source,
         notice_date=source.posted_on,
@@ -665,18 +922,19 @@ def _finish(
 def _save_llm_record(
     store: ObjectStore,
     source: NoticeSource,
-    bundle_id: str,
-    section_path: list[str],
+    bundle: Bundle,
     extraction: BundleExtraction | DataExtraction | DocExtraction,
 ) -> None:
     """묶음의 GMS 출력 원본을 처리 기록에 남긴다. 모양은 tests/fixtures/llm_outputs/와 같다.
 
     공개 공고문을 구조화한 결과라 개인정보가 없다. 다시 돌리지 않고 변환·검증을 재현하는 데 쓴다.
+    `text_sha256`은 묶음 글의 해시다. 다시 재생할 때 묶음 글이 바뀌었는지 본다(-500).
     """
     calls = extraction.calls
     record = {
-        "bundle_id": bundle_id,
-        "section_path": section_path,
+        "bundle_id": bundle.bundle_id,
+        "section_path": bundle.section_path,
+        "text_sha256": build_text_hash(bundle.text),
         "model": calls[0].model if calls else None,
         "prompt_version": calls[0].prompt_version if calls else None,
         "attempts": [
@@ -689,10 +947,39 @@ def _save_llm_record(
             for c in calls
         ],
     }
-    key = f"runs/{source.notice_version_id}/{source.rule_revision}/llm/{bundle_id}.json"
+    key = f"runs/{source.notice_version_id}/{source.rule_revision}/llm/{bundle.bundle_id}.json"
     store.save_object(
         key, json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8"), "application/json"
     )
+
+
+def build_text_hash(text: str) -> str:
+    """묶음 글 해시. 처리 기록과 지금 묶음이 같은 글인지 비교한다(-500)."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _list_own_clause_ids(bundle: Bundle, index: ClauseIndex) -> frozenset[str]:
+    """묶음 본문 조항과 그 하위 항목·표 행 id(참조 제외). 참조 순위 규칙 버리기에 쓴다(501)."""
+    return frozenset(
+        cid for top in bundle.clause_ids for cid in [top, *index.children.get(top, [])]
+    )
+
+
+def _describe_dry_bundle(bundle: Bundle) -> dict[str, Any]:
+    """`dry_run` 묶음표 한 줄. 본문은 개발셋 문구 검사(499)가 읽는다."""
+    return {
+        "bundle_id": bundle.bundle_id,
+        "clause_kind": str(bundle.clause_kind),
+        "kind_basis": bundle.kind_basis,
+        "section_path": bundle.section_path,
+        "pages": bundle.page_indexes,
+        "clauses": len(bundle.clause_ids),
+        "attachments": len(bundle.attachments),
+        "unresolved_refs": len(bundle.unresolved_refs),
+        "chars": bundle.chars,
+        "skip_reason": bundle.skip_reason,
+        "text": bundle.text,
+    }
 
 
 def _describe_bundle(

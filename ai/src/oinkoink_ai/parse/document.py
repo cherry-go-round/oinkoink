@@ -15,14 +15,23 @@ from typing import Any, Protocol
 
 from oinkoink_ai.parse.blocks import Block, build_blocks, fill_printed_pages
 from oinkoink_ai.parse.clause_kind import classify_clause_kind
+from oinkoink_ai.parse.coords import PdfRulings, build_row_boxes
+from oinkoink_ai.parse.house_pdf import read_house_pdf_rows
 from oinkoink_ai.parse.items import build_item_bbox, split_items
-from oinkoink_ai.parse.pdf import EncryptedPdfError, PdfChunk, PdfOpenError, split_pdf
+from oinkoink_ai.parse.pdf import (
+    EncryptedPdfError,
+    PdfChunk,
+    PdfOpenError,
+    count_pdf_pages,
+    split_pdf,
+)
 from oinkoink_ai.parse.sections import fill_section_paths
 from oinkoink_ai.parse.sheet import read_sheet_rows
-from oinkoink_ai.parse.tables import build_table_rows, group_tables
+from oinkoink_ai.parse.tables import TableGroup, build_table_rows, group_tables
 from oinkoink_ai.parse.text_hash import build_text_hash
 from oinkoink_ai.schema.codes import (
     ClauseKind,
+    DocumentKind,
     FileFormat,
     LocatorKind,
     ProcessingFailureDetail,
@@ -50,6 +59,7 @@ UPSTAGE_FORM: dict[str, str] = {
 }
 OPTIONS_HASH = hashlib.sha256(json.dumps(UPSTAGE_FORM, sort_keys=True).encode()).hexdigest()[:8]
 _SHEET_OPTIONS_HASH = "sheet-v1"  # xlsx 읽은 결과의 parsed/ 키. Upstage 옵션과 무관하다(285)
+_HOUSE_PDF_OPTIONS_HASH = "house-pdf-v1"  # 주택목록 PDF 글자층 표 읽은 결과의 parsed/ 키(514)
 
 
 class UpstageParser(Protocol):
@@ -83,6 +93,7 @@ class ClauseExtra:
     html: str | None = None  # 표 블록의 원문 html
     item_marker: str | None = None  # 재분할 항목의 기호(①, ①-㉮ …)
     row_cells: list[str] | None = None  # 표 행의 칸 글자
+    short_text: str | None = None  # 위 행과 같은 긴 칸을 줄인 행 글. 묶음 렌더링에만(514)
     sheet_cells: tuple[tuple[str, str], ...] | None = None  # 시트 행의 (머리글, 값)(285)
     # 표 행 좌표 출처는 스키마 칸 Clause.row_coord_source로 옮겼다(3.2 P26)
 
@@ -112,6 +123,8 @@ def parse_document(
         raise ValueError(f"{document.document_id}: 파일 해시가 document.content_hash와 다르다")
     if document.file_format == FileFormat.XLSX:
         return _parse_sheet_document(document, content, content_hash, store)
+    if document.document_kind == DocumentKind.HOUSE_LIST and document.file_format == FileFormat.PDF:
+        return _parse_house_pdf_document(document, content, content_hash, store)
 
     chunks, suffix = _split_document(document, content)
     page_count = sum(c.page_count for c in chunks)
@@ -146,8 +159,9 @@ def parse_document(
 
     if not page_count:  # HWP·HWPX는 Upstage가 센 쪽 수
         page_count = (response.get("usage") or {}).get("pages") or 0
+    pdf = content if document.file_format == FileFormat.PDF else None
     try:
-        clauses, extras = build_clauses(response, document.document_id, content_hash)
+        clauses, extras = build_clauses(response, document.document_id, content_hash, pdf=pdf)
     except Exception as e:  # 후처리 코드 예외는 그 문서 PARSE_FAILED(파이프라인 P2 실패)
         raise DocumentParseError(
             ProcessingFailureDetail.PARSE_FAILED, f"후처리 실패 ({type(e).__name__})"
@@ -207,10 +221,69 @@ def _parse_sheet_document(
     )
 
 
+def _parse_house_pdf_document(
+    document: Document, content: bytes, content_hash: str, store: ObjectStore
+) -> ParseResult:
+    """주택목록 PDF → 글자층 표 행 조항(514). Upstage를 부르지 않는다.
+
+    주택목록 PDF는 묶음(LLM 입력)에 쓰지 않고 주택 만들기(`extract.houses`)만 읽는다. Upstage는
+    이 표의 칸을 섞어 읽어 쓸 수 없었다. 머리글 표가 없으면(요약표·스캔본) 조항 없이 넘긴다.
+    """
+    rows = read_house_pdf_rows(content)
+    clauses: list[Clause] = []
+    extras: dict[str, ClauseExtra] = {}
+    for row in rows:
+        clause_id = f"C-{content_hash[:8]}-h{row.row_index:05d}"
+        clauses.append(
+            Clause(
+                clause_id=clause_id,
+                document_id=document.document_id,
+                locator_kind=LocatorKind.PDF_TABLE_ROW,
+                page_index=row.page_index,
+                printed_page=str(row.page_index + 1),
+                bbox=row.bbox,
+                table_index=row.table_index,
+                row_index=row.row_index,
+                row_coord_source=RowCoordSource.WORDS if row.bbox else None,
+                text=row.text,
+                section_path=[],
+                clause_kind=ClauseKind.DATA,
+                topic="주택목록",
+                text_hash=build_text_hash(row.text),
+            )
+        )
+        extras[clause_id] = ClauseExtra(category="table_row", sheet_cells=row.cells)
+    key = build_parse_result_key(content_hash, _HOUSE_PDF_OPTIONS_HASH)
+    reused = store.has_object(key)
+    if not reused:
+        body = [{"page": r.page_index, "row": r.row_index, "cells": r.cells} for r in rows]
+        store.save_object(key, json.dumps(body, ensure_ascii=False).encode(), "application/json")
+    logger.info("parse house pdf %s rows=%d", document.document_id, len(rows))
+    return ParseResult(
+        document_id=document.document_id,
+        page_count=_count_house_pdf_pages(content),
+        parse_result_key=key,
+        reused=reused,
+        clauses=clauses,
+        extras=extras,
+    )
+
+
+def _count_house_pdf_pages(content: bytes) -> int:
+    try:
+        return count_pdf_pages(content)
+    except (PdfOpenError, EncryptedPdfError):
+        return 0
+
+
 def build_clauses(
-    response: dict[str, Any], document_id: str, content_hash: str
+    response: dict[str, Any], document_id: str, content_hash: str, *, pdf: bytes | None = None
 ) -> tuple[list[Clause], dict[str, ClauseExtra]]:
-    """Upstage 응답 → 블록·항목·표 행 조항(P2 ①~⑤·⑦·⑧). API를 부르지 않는다."""
+    """Upstage 응답 → 블록·항목·표 행 조항(P2 ①~⑧). API를 부르지 않는다.
+
+    pdf는 원본 PDF 바이트다. 표 행 경계를 그 쪽 가로 괘선에 맞출 때만 쓴다(269). 없으면(HWP·HWPX,
+    테스트) 괘선 없이 틈 가운데로 나눈다.
+    """
     prefix = f"C-{content_hash[:8]}"
     blocks = build_blocks(response)
     missing_page = [b for b in blocks if b.page_index is None]
@@ -262,9 +335,13 @@ def build_clauses(
         )
 
     groups = group_tables(blocks)
+    row_boxes = _build_row_boxes(groups, pdf if pdf and _has_table_words(groups) else None)
     for row in build_table_rows(groups):
         block = row.part.block
         first_id = block_ids[row.group.parts[0].block.seq]
+        # 행 좌표를 못 맞추면 그 쪽 표 상자로 대신한다(표 상자 + 행 번호, P2 ⑥)
+        boxes = row_boxes.get(block.seq)
+        row_box = boxes[row.grid_index] if boxes else None
         add(
             Clause(
                 clause_id=f"{first_id}-r{row.row_index:03d}",
@@ -272,21 +349,51 @@ def build_clauses(
                 locator_kind=LocatorKind.PDF_TABLE_ROW,
                 page_index=block.page_index,
                 printed_page=block.printed_page,
-                # 행 좌표는 그 쪽 표 상자로 대신한다(words·괘선으로 맞추기는 후속, 파이프라인 P2 ⑥)
-                bbox=block.bbox,
+                bbox=row_box or block.bbox,
                 table_index=row.group.table_index,
                 parent_clause_id=block_ids[block.seq],
                 row_index=row.row_index,
-                row_coord_source=RowCoordSource.TABLE if block.bbox else None,
+                row_coord_source=_row_coord_source(row_box, block.bbox),
                 text=row.text,
                 section_path=list(block.section_path),
                 clause_kind=classify_clause_kind(block.section_path),
                 topic=_topic(block.section_path),
                 text_hash=build_text_hash(" ".join(row.cells)),
             ),
-            ClauseExtra(category="table_row", row_cells=row.cells),
+            ClauseExtra(category="table_row", row_cells=row.cells, short_text=row.short_text),
         )
     return clauses, extras
+
+
+def _has_table_words(groups: list[TableGroup]) -> bool:
+    return any(part.block.words and part.block.bbox for g in groups for part in g.parts)
+
+
+def _build_row_boxes(
+    groups: list[TableGroup], pdf: bytes | None
+) -> dict[int, list[list[float] | None]]:
+    """표 블록(seq) → part.rows 순서의 행 상자. 단어·표 상자가 없는 표는 넣지 않는다."""
+    rulings = PdfRulings(pdf)
+    boxes: dict[int, list[list[float] | None]] = {}
+    try:
+        for group in groups:
+            for part in group.parts:
+                block = part.block
+                if not block.words or not block.bbox or block.page_index is None:
+                    continue
+                lines = rulings.for_table(block.page_index, block.bbox)
+                boxes[block.seq] = build_row_boxes(block.words, part.rows, block.bbox, lines)
+    finally:
+        rulings.close()
+    return boxes
+
+
+def _row_coord_source(
+    row_box: list[float] | None, table_bbox: list[float] | None
+) -> RowCoordSource | None:
+    if row_box:
+        return RowCoordSource.WORDS
+    return RowCoordSource.TABLE if table_bbox else None
 
 
 def _make_clause(

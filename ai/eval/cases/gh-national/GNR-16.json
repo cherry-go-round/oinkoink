@@ -1,0 +1,93 @@
+{
+  "case_id": "GNR-16",
+  "product_key": "GH|NATIONAL|국민임대",
+  "notice_version_id": "NV-GH-843-1",
+  "judge_date": "2026-11-24",
+  "title": "본인 무주택, 같은 등본 어머니(64세)가 주택 소유 → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1991-07-07",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 안성시",
+      "residence_move_in_date": "2018-03-01",
+      "is_household_head": false,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 2000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "residence_start_date": "2018-03-01",
+      "is_sme_manufacturing_worker": false,
+      "is_construction_worker_1yr": false,
+      "has_subscription_account": true,
+      "subscription_account_type": "COMPREHENSIVE_SAVINGS",
+      "subscription_join_date": "2016-01-10",
+      "subscription_payment_count": 30,
+      "subscription_payment_amount": 3000000,
+      "co_registered_relations": [
+        "PARENT"
+      ],
+      "co_registered_counts": {
+        "PARENT": 1
+      },
+      "household_member_owns_house": true
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "birth_date": "1962-02-02",
+          "is_resident_together": true,
+          "owns_house": true,
+          "monthly_income": 0,
+          "total_assets": 150000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "last_national_rental_contract_date",
+      "rental_move_reason",
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "무주택세대구성원: 세대원 전원이 주택을 소유하지 않아야 함. 같은 등본 직계존속은 세대구성원",
+      "pages": [
+        "공고문 p.6 4. 신청자격",
+        "공고문 p.6 무주택세대구성원"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

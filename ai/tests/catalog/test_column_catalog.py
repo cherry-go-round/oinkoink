@@ -19,26 +19,28 @@ from oinkoink_ai.catalog.models import AnswerState, Comparison, StorageTable, Va
 def test_catalog_loads_without_problems() -> None:
     catalog = get_column_catalog()
 
-    assert catalog.catalog_version == "1.2.0"
+    assert catalog.catalog_version == "1.2.1"
     # 확정본 200개 + 사람별·묶음·배우자 소득·자산·자동차·주택 15개(-456)
-    assert len(catalog.columns) == 215
+    # + 배우자 거주·근무지 시·도 계산 칸 2개(501)
+    assert len(catalog.columns) == 217
 
 
 def test_section_counts_match_confirmed_catalog() -> None:
-    # 노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본의 절별 개수. 2-1은 -456 15개를 더했다
+    # 노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본의 절별 개수. 2-1은 -456 15개를 더했다.
+    # 2-4 income_work_period는 -495에서 2-2로 옮겼다
     counts = Counter(c.section for c in get_column_catalog().columns)
     onboarding = sum(counts[f"{n}/8"] for n in range(1, 9))
 
     assert onboarding == 32
-    assert [counts[s] for s in ("2-1", "2-2", "2-3", "2-4")] == [40, 49, 9, 7]
+    assert [counts[s] for s in ("2-1", "2-2", "2-3", "2-4")] == [40, 50, 9, 6]
     assert [counts["3"], counts["4"]] == [10, 9]
-    assert [counts[s] for s in ("5-1", "5-2", "5-3", "5-4")] == [36, 2, 13, 8]
+    assert [counts[s] for s in ("5-1", "5-2", "5-3", "5-4")] == [38, 2, 13, 8]  # 5-1에 501 2개
 
 
 def test_storage_counts_match_b1() -> None:
     # -281 프로필 표: basic 29 · extra 47(2-1·2-3 29 + 2-4 7 + -456 11) · checklist 49
     # · 자녀·세대원 12(-456 세대원 칸 4)
-    # · 공고 전용 10 · 저장 안 함 68(결격·계산·절차·기업)
+    # · 공고 전용 10 · 저장 안 함 70(결격·계산·절차·기업. 501 배우자 시·도 계산 2개 포함)
     counts = Counter(c.storage.table if c.storage else None for c in get_column_catalog().columns)
 
     assert counts == {
@@ -47,12 +49,13 @@ def test_storage_counts_match_b1() -> None:
         StorageTable.MEMBER_PROFILE_CHECKLIST: 49,
         StorageTable.MEMBER_HOUSEHOLD_PERSON: 12,
         StorageTable.NOTICE_SPECIFIC_RESPONSE: 10,
-        None: 68,
+        None: 70,
     }
 
 
 def test_review_candidates_follow_profile_tables() -> None:
-    # 확정본 2-4 후보 7개는 묻지 않는 검토 후보다(-447에서 -446의 ON_DEMAND 이동을 되돌림).
+    # 확정본 2-4 후보는 묻지 않는 검토 후보다(-447에서 -446의 ON_DEMAND 이동을 되돌림).
+    # income_work_period는 -495에서 필요할 때 받는 정보로 옮겨 6개가 남았다.
     # -281이 member_profile_extra에 칼럼을 만들었으므로 저장 위치·타입은 마이그레이션과 같게 남긴다
     catalog = get_column_catalog()
     columns = [c for c in catalog.columns if c.section == "2-4"]
@@ -61,7 +64,6 @@ def test_review_candidates_follow_profile_tables() -> None:
         "rent_to_income_ratio": ValueType.DECIMAL,
         "dependent_siblings": ValueType.INT,
         "household_income_recognized_amount": ValueType.LONG,
-        "income_work_period": ValueType.INT,
         "parents_family_status": ValueType.ENUM,
         "is_private_rental_lessee": ValueType.BOOL,
         "household_real_estate_value": ValueType.LONG,
@@ -70,8 +72,8 @@ def test_review_candidates_follow_profile_tables() -> None:
         assert column.category == Category.REVIEW_CANDIDATE
         assert column.storage.table == StorageTable.MEMBER_PROFILE_EXTRA
         assert column.storage.column == column.key
-    # 필요할 때 받는 정보는 2-1·2-2·2-3의 83개 + -456 15개다
-    assert len(catalog.list_columns(Category.ON_DEMAND)) == 98
+    # 필요할 때 받는 정보는 2-1·2-2·2-3의 83개 + -456 15개 + -495 1개다
+    assert len(catalog.list_columns(Category.ON_DEMAND)) == 99
     # 묻지 않으므로 선택지를 정하지 않는다(초안은 -447 결과 문서)
     assert catalog.get_column("parents_family_status").value.options is None
 
@@ -125,6 +127,8 @@ def test_onboarding_derived_columns_have_inputs() -> None:
         "is_near_poor",
         "is_single_parent_support_target",
         "household_has_registered_disabled",
+        "spouse_residence_sido",  # 501: 배우자 시·군·구의 시·도 부분
+        "spouse_workplace_sido",
     }
 
 

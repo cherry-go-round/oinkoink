@@ -1,0 +1,104 @@
+{
+  "case_id": "LHH-05",
+  "product_key": "LH|HAPPY|행복주택",
+  "notice_version_id": "NV-LH-2015122300020995-1",
+  "judge_date": "2026-11-23",
+  "title": "청년 나이 경계: 1986.11.04. 출생(공고일 만 40세), 소득 종사 15년 → 지원 불가",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1986-11-04",
+      "residence_sido": "강원특별자치도",
+      "residence_sigungu": "강원특별자치도 정선군",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 4000000,
+      "applicant_total_assets": 100000000,
+      "owns_car": true,
+      "applicant_car_value": 10000000,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "UNIVERSITY",
+      "workplace_sido": "강원특별자치도",
+      "workplace_sigungu": "강원특별자치도 정선군",
+      "income_work_period": 180
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "청년 ①-㉮ 출생일 1986.11.05.~2007.11.04. 1986.11.04.은 하루 벗어남",
+      "pages": [
+        "공고문 p.6~8 3-2 청년 계층",
+        "공고문 p.1 모집 대상"
+      ]
+    },
+    {
+      "condition": "사회초년생 ①-㉯는 소득 있는 업무 종사기간 총 5년 이내. 180개월이라 해당 없음",
+      "pages": [
+        "공고문 p.6~8 3-2 청년 계층"
+      ]
+    },
+    {
+      "condition": "미혼이라 신혼부부·한부모가 아니고, 대학생·취업준비생도 아님",
+      "pages": [
+        "공고문 p.5~6 3-1 대학생 계층",
+        "공고문 p.8~11 3-3 신혼부부·한부모가족 계층"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

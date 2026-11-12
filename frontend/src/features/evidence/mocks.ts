@@ -54,6 +54,20 @@ const AGE_ITEM: EvidenceItem = {
   focusText: '① 19세 이상 39세 이하인 사람 (1986.10.03. ~ 2007.10.02. 출생자)',
 };
 
+// 가짜 값: 중복신청 제한 조항(A8 DUPLICATE_RESTRICTION, -333). 위치는 문장 단위라 좌표가 없다.
+const DUPLICATE_RESTRICTION_ITEM: EvidenceItem = {
+  evidenceId: 'C-mock-duplicate-01',
+  role: 'BODY',
+  document: NOTICE_DOCUMENT,
+  pageLabel: '8',
+  sectionLabel: '유의사항',
+  quote:
+    '서류제출 대상자로 서류를 제출한 경우 예비입주자 순번 발표 시까지 동일 유형의 타 매입임대주택 공고에 신청할 수 없습니다.',
+  location: { precision: 'PAGE', pageIndex: 7 },
+  openAction: 'PDF_VIEWER',
+  focusText: '동일 유형의 타 매입임대주택 공고에 신청할 수 없습니다',
+};
+
 function listEvidence(items: EvidenceItem[]): EvidenceList {
   return { noticeDate: NOTICE_DATE, isPreviousNotice: false, items };
 }
@@ -289,6 +303,9 @@ export function findMockEvidences(
     // 임대조건 행·보증금 전환 규칙은 표 근거, 그 밖에는 나이 조항을 기본으로 준다.
     (subjectType === 'RENT_CONDITION' || subjectType === 'CONVERSION_RULE'
       ? MOCK_EVIDENCES['TRACK:track-other']
+      : undefined) ??
+    (subjectType === 'DUPLICATE_RESTRICTION'
+      ? listEvidence([DUPLICATE_RESTRICTION_ITEM])
       : undefined) ??
     listEvidence([AGE_ITEM])
   );

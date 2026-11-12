@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { PhotoSlide } from '@/components/PhotoPager';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -12,13 +14,27 @@ interface HousingUnitCardProps {
   unit: RecruitUnit;
   supplyFrame: SupplyFrame | null;
   onPress: () => void;
+  /** 카드 오른쪽 위 찜 하트(-593). 카드 이동과 따로 눌린다 */
+  likeButton: ReactNode;
+  /** 이 공고에 저장한 주택이면 굵은 테두리와 「저장됨 · 이 공고에 신청할 주택」 띠(06, -594) */
+  isSaved: boolean;
+  /** 대표 이미지(-739): 단지 사진, 없으면 이 모집단위 첫 평면도. 없으면 집 아이콘 */
+  coverImage?: PhotoSlide;
 }
 
 /**
- * 주택 탭 카드(Figma `385:220`, A15 모집단위 하나): 대표 이미지 자리 · 이름 · 지역 · 보증금·월 임대료 범위 · 면적·호수.
+ * 주택 탭 카드(Figma `385:220`, A15 모집단위 하나): 대표 이미지(단지 사진 → 평면도, -739) · 이름 · 지역 · 보증금·월 임대료 범위 · 면적·호수.
  * 호별형·물색형은 전용 디자인이 없어(A15 추가 확인) 같은 틀에서 그 공급 틀의 안내 줄만 바꾼다.
+ * 오른쪽 위에는 찜 하트를 두고, 예전 오른쪽 `›`는 지웠다(-538 11/09 결정).
  */
-export function HousingUnitCard({ unit, supplyFrame, onPress }: HousingUnitCardProps) {
+export function HousingUnitCard({
+  unit,
+  supplyFrame,
+  onPress,
+  likeButton,
+  isSaved,
+  coverImage,
+}: HousingUnitCardProps) {
   const metaItems = [
     unit.areaRange
       ? unit.areaRange.min === unit.areaRange.max
@@ -30,45 +46,72 @@ export function HousingUnitCard({ unit, supplyFrame, onPress }: HousingUnitCardP
   const hasPrice = unit.depositRange !== null || unit.monthlyRentRange !== null;
   const noPriceLines = getNoPriceLines(unit, supplyFrame);
 
+  // 하트는 카드 버튼 밖 형제로 둔다(웹에서 버튼 안에 버튼을 넣을 수 없다).
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-    >
-      <View style={styles.image}>
-        <Image source={require('@/assets/icons/house.svg')} style={styles.imageIcon} />
-      </View>
-      <View style={styles.info}>
-        <Text style={styles.name}>{unit.name}</Text>
-        {unit.regionLabel ? <Text style={styles.address}>{unit.regionLabel}</Text> : null}
-        <View style={styles.prices}>
-          {hasPrice ? (
-            <>
-              {unit.depositRange ? (
-                <Text style={styles.price}>{`보증금 ${formatWonRange(unit.depositRange)}`}</Text>
-              ) : null}
-              {unit.monthlyRentRange ? (
-                <Text style={styles.price}>
-                  {`월 임대료 ${formatWonRange(unit.monthlyRentRange)}`}
-                </Text>
-              ) : null}
-            </>
-          ) : (
-            noPriceLines.map((line) => (
-              <Text key={line} style={styles.meta}>
-                {line}
-              </Text>
-            ))
-          )}
-          {unit.rentConditional ? (
-            <Text style={styles.meta}>주택형·조건에 따라 금액이 달라요</Text>
-          ) : null}
-          {metaItems.length > 0 ? <Text style={styles.meta}>{metaItems.join(' · ')}</Text> : null}
+    <View style={isSaved && styles.savedFrame}>
+      {isSaved ? (
+        <View style={styles.savedBand}>
+          <Text style={styles.savedBandText}>저장됨 · 이 공고에 신청할 주택</Text>
         </View>
+      ) : null}
+      <View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onPress}
+          style={({ pressed }) => [
+            styles.card,
+            isSaved && styles.savedCard,
+            pressed && styles.cardPressed,
+          ]}
+        >
+          <View style={styles.image}>
+            {coverImage ? (
+              <Image
+                source={{ uri: coverImage.uri }}
+                accessibilityLabel={coverImage.label}
+                contentFit={coverImage.fit}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : (
+              <Image source={require('@/assets/icons/house.svg')} style={styles.imageIcon} />
+            )}
+          </View>
+          <View style={styles.info}>
+            <Text style={styles.name}>{unit.name}</Text>
+            {unit.regionLabel ? <Text style={styles.address}>{unit.regionLabel}</Text> : null}
+            <View style={styles.prices}>
+              {hasPrice ? (
+                <>
+                  {unit.depositRange ? (
+                    <Text
+                      style={styles.price}
+                    >{`보증금 ${formatWonRange(unit.depositRange)}`}</Text>
+                  ) : null}
+                  {unit.monthlyRentRange ? (
+                    <Text style={styles.price}>
+                      {`월 임대료 ${formatWonRange(unit.monthlyRentRange)}`}
+                    </Text>
+                  ) : null}
+                </>
+              ) : (
+                noPriceLines.map((line) => (
+                  <Text key={line} style={styles.meta}>
+                    {line}
+                  </Text>
+                ))
+              )}
+              {unit.rentConditional ? (
+                <Text style={styles.meta}>주택형·조건에 따라 금액이 달라요</Text>
+              ) : null}
+              {metaItems.length > 0 ? (
+                <Text style={styles.meta}>{metaItems.join(' · ')}</Text>
+              ) : null}
+            </View>
+          </View>
+        </Pressable>
+        <View style={styles.like}>{likeButton}</View>
       </View>
-      <Text style={styles.chevron}>›</Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -103,6 +146,7 @@ const styles = StyleSheet.create({
   image: {
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     width: sizes.housingImageWidth,
     height: sizes.housingImageHeight,
     borderRadius: radius[10],
@@ -114,6 +158,8 @@ const styles = StyleSheet.create({
   },
   info: {
     flex: 1,
+    // 오른쪽 위 하트와 이름이 겹치지 않게 비운다.
+    paddingRight: spacing[24],
   },
   name: {
     ...textStyles.body16Bold,
@@ -134,8 +180,29 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
-  chevron: {
-    ...textStyles.body16Regular,
-    color: colors.textSecondary,
+  savedFrame: {
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: colors.textAccent,
+    borderRadius: radius[16],
+  },
+  savedBand: {
+    paddingHorizontal: spacing[12],
+    paddingVertical: fineSpacing[6],
+    backgroundColor: colors.textAccent,
+  },
+  savedBandText: {
+    ...textStyles.caption12Bold,
+    color: colors.textInverse,
+  },
+  savedCard: {
+    borderWidth: 0,
+    borderRadius: 0,
+  },
+  // 44pt 누르는 영역을 카드 오른쪽 위 모서리에 붙인다.
+  like: {
+    position: 'absolute',
+    top: fineSpacing[2],
+    right: fineSpacing[2],
   },
 });

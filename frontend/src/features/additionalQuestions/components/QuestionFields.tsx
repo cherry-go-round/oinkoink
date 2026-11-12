@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AmountField } from '@/features/onboarding/components/AmountField';
+import { AmountField } from '@/components/form/AmountField';
+import { CountField } from '@/components/form/CountField';
+import { DateField } from '@/components/form/DateField';
+import { OptionRow } from '@/components/form/OptionRow';
+import { RegionField } from '@/components/form/RegionField';
+import { YesNoCards } from '@/components/form/YesNoCards';
 import { ChildAddSheet } from '@/features/onboarding/components/ChildAddSheet';
-import { CountField } from '@/features/onboarding/components/CountField';
-import { DateField } from '@/features/onboarding/components/DateField';
-import { OptionRow } from '@/features/onboarding/components/OptionRow';
-import { RegionField } from '@/features/onboarding/components/RegionField';
-import { YesNoCards } from '@/features/onboarding/components/YesNoCards';
-import { formatDotDate, getFullAge, isFutureDate } from '@/features/onboarding/dates';
 import type { ChildEntry } from '@/features/onboarding/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { formatDotDate } from '@/utils/date';
+import { getFullAge, isFutureDate } from '@/utils/dateInput';
 
 import {
   getDateMessage,

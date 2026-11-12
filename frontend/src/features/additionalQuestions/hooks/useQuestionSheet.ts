@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import { ApiError } from '@/api/apiError';
-import { noticeDetailKeys } from '@/features/announcementDetail/queryKeys';
+import { MY_PROFILE_QUERY_KEY } from '@/features/profile/hooks/useMyProfile';
+import { invalidateAssessmentQueries } from '@/features/profile/invalidateAssessmentQueries';
 
 import { getAdditionalQuestions, saveAnswer } from '../api';
 import { buildUnknownAnswers } from '../answers';
@@ -19,7 +20,6 @@ import {
   QUESTION_LOAD_FAILED_MESSAGE,
   SAVE_FAILED_MESSAGE,
 } from '../labels';
-import { additionalQuestionKeys } from '../queryKeys';
 import type {
   AdditionalQuestion,
   HouseholdMember,
@@ -36,6 +36,7 @@ function isQuestionGone(error: unknown): boolean {
 /**
  * 추가 질문 시트의 상태. `✕`는 API를 부르지 않고 지금 질문만 버린다. 앞에서 저장한 답은 유지한다.
  * 저장한 것이 있거나 질문이 사라졌으면 시트를 닫은 뒤 판정 결과(A1·A3·A4)와 남은 질문을 다시 부른다.
+ * 저장한 답은 내 정보(U3)에도 보이므로 내 정보도 다음에 열 때 다시 받는다.
  */
 export function useQuestionSheet(noticeId: string, onMessage: (message: string) => void) {
   const queryClient = useQueryClient();
@@ -49,8 +50,9 @@ export function useQuestionSheet(noticeId: string, onMessage: (message: string) 
   const isOpenRef = useRef(false);
 
   function refreshResults() {
-    queryClient.invalidateQueries({ queryKey: noticeDetailKeys.all });
-    queryClient.invalidateQueries({ queryKey: additionalQuestionKeys.all });
+    // 공고 상세뿐 아니라 목록 배지·홈 건수·신청 관리 순위도 바뀔 수 있다(-556).
+    invalidateAssessmentQueries(queryClient);
+    queryClient.invalidateQueries({ queryKey: MY_PROFILE_QUERY_KEY });
   }
 
   function closeSheet() {

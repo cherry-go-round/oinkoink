@@ -45,3 +45,32 @@ export const AGENCY_LABELS: Record<AgencyCode, string> = {
   SH: 'SH',
   GH: 'GH',
 };
+
+/** 칩 시트 제목(-708). 칩 글자와 같다. */
+export const FILTER_GROUP_TITLES = {
+  applicant: '신청대상',
+  supply: '공급유형',
+  agency: '공급주체',
+} as const;
+
+/** 필터 항목 이름 옆 안내(Figma 11/12). */
+export const FILTER_MULTI_SELECT_HINT = '중복 선택 가능';
+
+/** 공고 목록 빈 화면 문구(Figma 공고 목록 11/12). Figma에 없는 칸은 같은 형식으로 맞췄다(-707). */
+export const NOTICE_EMPTY_MESSAGES: Record<
+  AnnouncementStatusTab,
+  { default: string; filtered: string }
+> = {
+  beforeReceipt: {
+    default: '접수 예정인 공고가 없어요.',
+    filtered: '조건에 맞는 접수 예정 공고가 없어요.',
+  },
+  receiving: {
+    default: '접수 중인 공고가 없어요.',
+    filtered: '조건에 맞는 접수 중 공고가 없어요.',
+  },
+  closed: {
+    default: '접수 마감된 공고가 없어요.',
+    filtered: '조건에 맞는 마감 공고가 없어요.',
+  },
+};

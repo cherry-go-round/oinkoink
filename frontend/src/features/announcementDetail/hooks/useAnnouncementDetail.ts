@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client';
 import { noticeKeys } from '@/features/announcements/queryKeys';
 
 import { getAnalysis, getAnnouncementSummary, getRemovedMyTrackName, updateMyTrack } from '../api';
+import { getAnalysisRefetchInterval } from '../analysisRefetch';
 import { findPreferredTrack } from '../filterContext';
 import { getTrackName } from '../labels';
 import type { MockAnalysisScenarioKey } from '../mocks';
@@ -76,6 +77,7 @@ export function useAnnouncementDetail(
       ]);
       return { analysis, removedMyTrackName };
     },
+    refetchInterval: (query) => getAnalysisRefetchInterval(query.state.data?.analysis),
   });
   const myTrackMutation = useMutation({
     mutationFn: (trackId: string) => updateMyTrack(noticeId, { trackId }),

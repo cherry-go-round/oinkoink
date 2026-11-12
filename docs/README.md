@@ -5,8 +5,28 @@
 | 문서 | 용도 |
 | --- | --- |
 | [용어사전](용어사전.md) | 공공임대와 서비스의 한글·영문 명칭, 의미와 사용 범위 |
+| [알림 정책](notification-policy.md) | 알림 종류·발송 시점·설정·숨김과 범위 |
 | [백엔드 애그리거트 구조](../backend/docs/애그리거트구조.mmd) | 애그리거트 경계·구성과 참조 관계 |
 | [백엔드 ADR](../backend/docs/adr/README.md) | 중요한 설계 선택의 배경·대안·결과와 결정 상태 |
+
+## AI 파트 문서
+
+| 문서 | 용도 |
+| --- | --- |
+| [AI 파이프라인 한 장 요약](../ai/docs/pipeline.md) | 수집 → 파싱 → 묶기 → 추출 → 검증 → 저장 → 판정 API 단계·모듈·저장 위치 |
+| [AI 서버 운영 절차](../ai/docs/operations.md) | 일일 배치 설정, 품질 지표, 지난 공고 채우기 명령, 재추출·적재, 판정 열기 |
+| [AI 결과 문서 색인](../ai/docs/result-index.md) | `docs/result/ai/` 결과 문서를 영역별로 티켓·요약·수치와 함께 |
+| [상품 평가셋](../ai/eval/README.md) | 평가셋, 판정 개방 합격 기준·기록 |
+
+## 시연 문서 (11/18 최종발표)
+
+| 문서 | 용도 |
+| --- | --- |
+| [시연 대본](demo/scenario-1118.md) | 장면별 화면 조작·대사, QA·시연 계정과 되돌리기, 연습 날짜별 차이, 조심할 곳 |
+| [시연 공고 목록](demo/notice-list-1118.md) | 공고 6개의 기관·접수 일정·판정·장면별 쓰임, 대체 후보 |
+| [시연 데이터 매핑](demo/data-requirements-1118.md) | 시연 요구사항을 DB 테이블·칸과 코드에 대조, 분류·담당 |
+| [11/11 리허설 기록](demo/rehearsal-1111.md) | 장면별 결과와 고칠 것, 동탄 문제의 원인과 해결 |
+| [QA 계정 시드 스크립트](demo/seed-qa-accounts.mjs) | QA 계정에 시연 시작 상태(온보딩·신청 기록 2건)를 넣는 Node 스크립트 |
 
 ## API 명세
 
@@ -37,7 +57,14 @@
 | [백엔드 메서드 네이밍](conventions/backend/function-naming.md) | Java/Spring 상세 규칙·예시·참고 자료 |
 | [Java 코드 가독성](conventions/backend/readability.md) | NoticeCandidate 실제 개선 사례, 값의 묶음·생성·사용 흐름, Javadoc·검토 기준 |
 | [프런트엔드 함수 네이밍](conventions/frontend/function-naming.md) | TypeScript/React 상세 규칙·예시·참고 자료 |
+| [프런트엔드 상태 관리](conventions/frontend/state-management.md) | 상태를 두는 곳, 서버 데이터(react-query) 다시 부르기·쿼리 키·무효화 |
 | [AI 함수 네이밍](conventions/ai/function-naming.md) | Python/FastAPI 상세 규칙·예시·참고 자료 |
+
+## 설계
+
+| 문서 | 용도 |
+| --- | --- |
+| [주요 흐름 시퀀스 다이어그램](design/sequence-diagrams.md) | 공고 관통·신청 기록·서류 체크·중복신청 대조 4개 흐름의 호출 순서·저장 위치·입력 버전 |
 
 ## 계획서·결과 문서
 

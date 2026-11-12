@@ -31,12 +31,19 @@ Metro가 뜨면 QR 코드를 Android 기기의 **Expo Go** 앱으로 찍는다. 
 
 ### Expo Go와 development build
 
-| 방법              | 쓸 수 있을 때                               | 명령                                  |
-| ----------------- | ------------------------------------------- | ------------------------------------- |
-| Expo Go           | 네이티브 모듈을 추가하지 않은 동안 (현재)   | `npx expo start`                      |
-| development build | 푸시 알림(FCM) 등 네이티브 설정이 들어간 뒤 | `npx expo run:android` 또는 EAS Build |
+| 방법              | 쓸 수 있을 때                                              | 명령                                  |
+| ----------------- | ---------------------------------------------------------- | ------------------------------------- |
+| Expo Go           | 카카오톡 앱 로그인을 빼고 화면·로직을 볼 때                | `npx expo start`                      |
+| development build | 카카오톡 앱 로그인·푸시 알림(FCM) 등 네이티브 모듈을 볼 때 | `npx expo run:android` 또는 EAS Build |
 
 Android Expo Go는 SDK 53부터 원격 푸시 알림을 지원하지 않는다. 알림 기능부터는 development build를 쓴다.
+
+### 카카오 로그인(-609)
+
+- APK·development build는 카카오 SDK(`@react-native-kakao/*`)로 로그인한다. 카카오톡이 있으면 카카오톡, 없으면 카카오계정 화면이 열리고, 받은 액세스 토큰을 `/auth/kakao/token-login`으로 보낸다.
+- Expo Go와 웹에는 SDK 네이티브 모듈이 없어 지금처럼 브라우저로 카카오계정 로그인(인가 코드)을 한다.
+- SDK는 `app.json`의 `extra.kakaoNativeAppKey`(카카오 콘솔의 **네이티브 앱 키**, APK에 들어가는 공개 값)를 쓴다. 같은 값이 `@react-native-kakao/core` 플러그인의 `nativeAppKey`에도 있어야 한다.
+- 카카오 콘솔 → 플랫폼 → Android에 패키지명 `kr.oinkoink.app`과 APK 서명 키의 **키 해시**가 등록돼 있어야 SDK 로그인이 된다. 지금은 EAS `preview` 서명 키만 등록했다. 다른 키로 서명한 APK(스토어 앱 서명 등)는 그 키 해시를 따로 등록한다.
 
 ## 앱 빌드(EAS)
 
@@ -89,7 +96,7 @@ npx eas-cli@latest build -p android --profile preview
 
 ## 테스트
 
-MR마다 CI의 `fe-test` job이 `npm test`를 실행하고, 실패하면 머지할 수 없다. 지금은 화면을 그리지 않는 순수 함수(문구·계산·API 응답 처리)만 테스트한다.
+MR마다 CI의 `fe-check` job이 lint·build 다음에 `npm test`를 실행하고(job 로그의 test 구역), 실패하면 머지할 수 없다. 지금은 화면을 그리지 않는 순수 함수(문구·계산·API 응답 처리)만 테스트한다.
 
 - 파일은 대상 파일 옆에 `<이름>.test.ts`로 둔다. 예: `features/announcements/receipt.ts` → `receipt.test.ts`
 - `src/app/` 아래에는 두지 않는다. Expo Router가 이 폴더의 파일을 화면(라우트)으로 읽는다.
@@ -112,12 +119,15 @@ frontend/
 │   ├── app/            # Expo Router 라우트 (화면·레이아웃만)
 │   ├── components/     # 도메인 무관 공통 UI
 │   ├── features/       # 도메인별 화면·훅·타입
-│   ├── api/            # HTTP 클라이언트·OpenAPI 타입
-│   ├── stores/         # 상태를 어디에 두는지 안내(전역 상태 라이브러리 없음)
+│   ├── api/            # HTTP 클라이언트·로그인 토큰·react-query 설정·mock
 │   ├── hooks/          # 도메인 무관 공통 훅
+│   ├── storage/        # 기기 저장(앱 SecureStore, 웹 localStorage)
 │   ├── theme/          # 색·글꼴·간격 상수
 │   └── utils/          # 순수 함수
-└── assets/             # 아이콘·스플래시
+├── assets/             # 글꼴·아이콘·이미지·mock 파일
+├── plugins/            # Expo config plugin
+├── public/             # 웹 정적 파일(카카오 공유 카드 이미지)
+└── scripts/            # 지역 데이터 생성 스크립트
 ```
 
 각 폴더의 README에 "여기에 무엇을 두는가"와 "두지 말 것"이 적혀 있다. `@/`는 `src/`를 가리키는 경로 별칭이다.
@@ -125,6 +135,7 @@ frontend/
 ## 코드 규칙
 
 - 함수·컴포넌트·훅 이름: [TypeScript/React 함수 네이밍](../docs/conventions/frontend/function-naming.md). ESLint는 케이스(camelCase·PascalCase)만 검사하고, 동사·대상 어휘는 리뷰에서 본다.
+- import 경계: ESLint가 검사한다(`eslint.config.js`). `components`·`hooks`·`utils`·`theme`·`storage`는 `features`를 import하지 않는다. `features`는 `app`을 import하지 않는다. 한 기능이 다른 기능의 `screens/`를 import하지 않는다(`app` 라우트가 화면을 가져오는 것은 된다). `api`는 `features`를 import하지 않는다(mock 응답 표 `api/mocks/index.ts`만 예외, S15P31A303-728). 런타임 순환 import도 lint에서 걸린다. `expo lint`는 바뀐 파일만 다시 검사하므로, 순환을 고쳤는데도 오류가 남아 보이면 `npm run lint -- --no-cache`로 돌린다.
 - 포맷: Prettier(작은따옴표, 100칸). `.editorconfig`와 같이 2칸 들여쓰기·LF.
 - 환경변수: `EXPO_PUBLIC_` 접두사가 붙은 값만 앱에 들어간다. 비밀값은 앱 번들에 넣을 수 없으므로 서버에 둔다.
 
@@ -132,6 +143,7 @@ frontend/
 
 - [공통 작업 지침](../AGENTS.md), [프런트엔드 지침](AGENTS.md)
 - [Git 컨벤션](../docs/conventions/git-convention.md), [Jira 컨벤션](../docs/conventions/jira-convention.md)
+- [상태 관리 안내](../docs/conventions/frontend/state-management.md): 상태를 두는 곳, 서버 데이터(react-query) 규칙
 - [Expo SDK 57 문서](https://docs.expo.dev/versions/v57.0.0/)
 
 # 관심 지역 데이터

@@ -47,6 +47,17 @@ const COLLAPSED_QUOTE_LINES = 3;
 const SELECTED_QUOTE_LINES = 6;
 
 /**
+ * 시트 머리의 근거 개수 문구. 예: '근거 2개', '근거 1 / 1'.
+ * 중복신청 제한은 판정 근거가 아니라 공고문 안내라서 '관련 안내 2건'으로 쓴다.
+ */
+function getEvidenceCaption(subject: EvidenceSubject, itemCount: number): string {
+  if (subject.subjectType === 'DUPLICATE_RESTRICTION') {
+    return `관련 안내 ${itemCount}건`;
+  }
+  return itemCount > 1 ? `근거 ${itemCount}개` : '근거 1 / 1';
+}
+
+/**
  * 공고 상세 위에 뜨는 근거 시트. 근거(A7·A8)를 불러 개수와 위치 단계에 따라 모양을 바꾼다.
  * 근거 여러 개(`533:602`·`533:811`), 위치 미확인(`533:1023`), 엑셀 행(`525:752` 5단계), 그 밖에는 근거 1개.
  * 근거 여러 개는 같은 절끼리 묶어 처음 3개만 보여 주고, 긴 인용은 접는다. 전체 내용은 원문 뷰어에서 본다.
@@ -103,9 +114,7 @@ export function EvidenceSheet({
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.head}>
           {items.length > 0 && (
-            <Text style={styles.caption}>
-              {isMultiple ? `근거 ${items.length}개` : `근거 1 / 1`}
-            </Text>
+            <Text style={styles.caption}>{getEvidenceCaption(subject, items.length)}</Text>
           )}
           <View style={styles.titleRow}>
             <Text style={styles.title}>{subject.title}</Text>

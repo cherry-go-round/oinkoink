@@ -2,7 +2,12 @@
 
 from datetime import date
 
-from oinkoink_ai.extract.notice_prep import NoticeMeta, build_notice_prep, find_notice_date
+from oinkoink_ai.extract.notice_prep import (
+    NoticeMeta,
+    build_notice_prep,
+    find_notice_date,
+    list_missing_tiers,
+)
 from oinkoink_ai.schema.codes import (
     ApplicantType,
     ApplyUnit,
@@ -110,6 +115,34 @@ def test_sh_tier_headings_without_tier_word(make_clause, make_document) -> None:
     ]
 
 
+def test_numbered_tier_outside_dictionary_in_axis_chapter(make_clause, make_document) -> None:
+    """671 화성 동탄 행복주택: 자격·선정 장의 「4-6. 산업단지 근로자」는 사전에 없어도 계층이다."""
+    path = ["4. 신청자격 및 입주자 선정방법"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "공통", [*path, "4-1. 공통 신청자격"]),
+        make_clause("C-aaaaaaaa-0002", "고령자", [*path, "4-5. 고령자", "■ 공급대상자"]),
+        make_clause("C-aaaaaaaa-0003", "산단", [*path, "4-6. 산업단지 근로자", "■ 공급대상자"]),
+        make_clause("C-aaaaaaaa-0004", "서류", [*path, "4-7. 서류제출 안내"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
+
+    assert [(t.natural_key, t.source_label) for t in prep.apply_tracks] == [
+        ("ELDERLY|GENERAL|DEFAULT", "고령자"),
+        ("OTHER|GENERAL|DEFAULT|산업단지근로자", "산업단지 근로자"),
+    ]
+
+
+def test_numbered_title_outside_dictionary_outside_axis_chapter(make_clause, make_document) -> None:
+    """자격·선정 장 밖의 번호 제목은 사전 낱말이 없으면 계층이 아니다(671 전과 같다)."""
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "고령자", ["4. 신청자격", "4-5. 고령자"]),
+        make_clause("C-aaaaaaaa-0002", "단지", ["2. 모집대상 주택", "2-1. 화성동탄 단지"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
+
+    assert [t.natural_key for t in prep.apply_tracks] == ["ELDERLY|GENERAL|DEFAULT"]
+
+
 def test_document_title_with_tier_word_is_not_tier(make_clause, make_document) -> None:
     """341 공주 국민임대: 서류 제목의 "계층"으로 경로를 만들지 않는다."""
     title = "■ 사회취약계층 입증서류 (해당자만 제출)"
@@ -209,4 +242,125 @@ def test_axis_title_with_mark_is_its_own_track(make_clause, make_document) -> No
     assert [(t.applicant_type, t.supply_class, t.source_label) for t in prep.apply_tracks] == [
         (ApplicantType.GENERAL, SupplyClass.GENERAL, "일반공급(일반)"),
         (ApplicantType.GENERAL, SupplyClass.VULNERABLE, "일반공급(주거약자)"),
+    ]
+
+
+def test_method_title_with_parenthesized_tier_is_not_tier(make_clause, make_document) -> None:
+    """510 든든 918: 괄호 안 「고령자 등 정보취약계층」과 신청 방법 제목은 계층이 아니다."""
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "무주택세대구성원", ["■ 신청자격"]),
+        make_clause(
+            "C-aaaaaaaa-0002",
+            "우편으로 보낸다",
+            ["■ 등기우편 신청 시 (65세 이상 고령자 등 정보취약계층)"],
+        ),
+        make_clause("C-aaaaaaaa-0003", "재청약", ["■ 공 급계층 재청약 가능"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("든든전세주택 입주자 모집"))
+
+    assert [t.applicant_type for t in prep.apply_tracks] == [ApplicantType.GENERAL]
+
+
+def test_three_level_numbered_tier(make_clause, make_document) -> None:
+    """510 GH 경기행복: 「3-2-1. 청년」 세 단계 번호도 계층 제목이다."""
+    path = ["3. 신청자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "청년", [*path, "3-2-1. 청년", "■ 일반공급대상자"]),
+        make_clause("C-aaaaaaaa-0002", "고령자", [*path, "3-3. 고령자", "■ 일반공급대상자"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("경기행복주택 입주자 모집"))
+
+    assert [t.applicant_type for t in prep.apply_tracks] == [
+        ApplicantType.YOUTH,
+        ApplicantType.ELDERLY,
+    ]
+
+
+def test_missing_tiers_when_tier_titles_are_not_headings(make_clause, make_document) -> None:
+    """510 788: 계층 줄이 제목으로 잡히지 않으면 경로가 하나뿐이고, 없는 계층이 2종 이상이다."""
+    path = ["3. 신청자격", "■ 일반공급대상자"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "3-1. 대학 생 ( 수원영통 , 화성동탄 )\n재학 중일 것", path),
+        make_clause("C-aaaaaaaa-0002", "3-2-1. 청년 ( 수원영통 )\n19세 이상", path),
+        make_clause("C-aaaaaaaa-0003", "3-4. 고령자\n65세 이상", path),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("경기행복주택 입주자 모집"))
+
+    assert len(prep.apply_tracks) == 1
+    assert list_missing_tiers(clauses, prep.apply_tracks) == ["ELDERLY", "STUDENT", "YOUTH"]
+
+
+def test_document_score_and_phone_lines_are_not_tiers(make_clause, make_document) -> None:
+    """551: 서류·가점 제목과 전화번호 줄은 대상 이름이 있어도 계층으로 세지 않는다."""
+    path = ["3. 신청자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "19세 이상", [*path, "3-1 청년 계층"]),
+        make_clause("C-aaaaaaaa-0002", "혼인 7년 이내", [*path, "3-2 신혼부부 계층"]),
+        make_clause("C-aaaaaaaa-0003", "주민등록등본", [*path, "고령자 입증서류"]),
+        make_clause("C-aaaaaaaa-0004", "자녀 수 3점", [*path, "대학생 가점"]),
+        make_clause(
+            "C-aaaaaaaa-0005",
+            "3-3. 고령자 가점 배점표\n1600-1004 대학생 상담\n031-123-4567 고령자 문의",
+            path,
+        ),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
+
+    assert [t.applicant_type for t in prep.apply_tracks] == [
+        ApplicantType.YOUTH,
+        ApplicantType.NEWLYWED,
+    ]
+    assert list_missing_tiers(clauses, prep.apply_tracks) == []
+
+
+def test_no_missing_tiers_when_tracks_cover_tiers(make_clause, make_document) -> None:
+    path = ["3. 신청자격"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "재학 중일 것", [*path, "3-1 대학생 계층"]),
+        make_clause("C-aaaaaaaa-0002", "19세 이상", [*path, "3-2 청년 계층"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 입주자 모집"))
+
+    assert list_missing_tiers(clauses, prep.apply_tracks) == []
+
+
+def test_unmarked_targets_under_supply_axis_are_tracks(make_clause, make_document) -> None:
+    """511 992: 「우선공급 > 청년」처럼 공급구분 아래 기호 없는 대상 제목도 경로 항목이다."""
+    chapter = "5. 입주자격 구분별 신청자격"
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "청년", [chapter, "우선공급", "청년"]),
+        make_clause("C-aaaaaaaa-0002", "신혼", [chapter, "우선공급", "신혼부부ㆍ한부모가족"]),
+        make_clause("C-aaaaaaaa-0003", "청년", [chapter, "일반공급", "청년"]),
+        make_clause("C-aaaaaaaa-0004", "고령자", [chapter, "일반공급", "고령자"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("통합공공임대 입주자 모집"))
+
+    assert [t.natural_key for t in prep.apply_tracks] == [
+        "YOUTH|PRIORITY|DEFAULT",
+        "NEWLYWED|PRIORITY|DEFAULT",
+        "YOUTH|GENERAL|DEFAULT",
+        "ELDERLY|GENERAL|DEFAULT",
+    ]
+
+
+def test_vulnerable_tier_keeps_supply_and_drops_unit_list(make_clause, make_document) -> None:
+    """511 788: 「청년 ( 주거약자 )」 아래 일반공급대상자는 주거약자 경로다. 단지 목록은 지운다."""
+    path = ["3. 신청자격"]
+    clauses = [
+        make_clause(
+            "C-aaaaaaaa-0001",
+            "청년",
+            [*path, "3-2-1. 청년 ( 수원광교 , 안양관양 )", "■ 일반공급대상자"],
+        ),
+        make_clause(
+            "C-aaaaaaaa-0002",
+            "청년 주거약자",
+            [*path, "3-2-2. 청년 ( 주거약자 )( 광교원천 , 수원당수 )", "■ 일반공급대상자"],
+        ),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("경기행복주택 입주자 모집"))
+
+    assert [(t.natural_key, t.source_label) for t in prep.apply_tracks] == [
+        ("YOUTH|GENERAL|DEFAULT", "청년"),
+        ("YOUTH|VULNERABLE|DEFAULT", "청년 ( 주거약자 )"),
     ]

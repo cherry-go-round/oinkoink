@@ -1,0 +1,90 @@
+{
+  "case_id": "L10-05",
+  "product_key": "LH|SALE_CONVERSION|10년공공임대",
+  "notice_version_id": "NV-LH-0000061206-1",
+  "judge_date": "2026-11-16",
+  "title": "미성년 예외: 17세 세대주, 자녀가 같은 등본(평택 거주) → 지원 가능",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "2009-03-01",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 평택시",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 1200000,
+      "applicant_total_assets": 3000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "co_registered_relations": [
+        "CHILD"
+      ],
+      "household_member_owns_house": false,
+      "minor_head_exception_type": "HAS_CHILD"
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2026-05-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "자녀가 있는 세대주인 미성년자는 신청 가능(자녀가 같은 등본)",
+      "pages": [
+        "공고문 p.10 미성년자 신청"
+      ]
+    },
+    {
+      "condition": "공고일 2026.11.05. 현재 수도권(서울·인천·경기) 거주 성년자(만 19세 이상) 무주택세대구성원",
+      "pages": [
+        "공고문 p.9 신청자격",
+        "공고문 p.2 신청자격 안내"
+      ]
+    }
+  ],
+  "trap": null
+}

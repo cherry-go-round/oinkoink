@@ -8,6 +8,9 @@
   있고 제외 낱말이 없으면 공고문으로 보고 공통 분류가 알아보도록 라벨을 붙인다. 옛 글은 공고문
   이름에 "공고" 없이 "추가모집"만 있다(141). "정정공고 신구대조표"는 공고문이 아니며, 라벨 없이
   두면 공통 분류가 CHANGE_NOTE로 정한다(185). 카탈로그는 받지 않고 이미지는 파싱하지 않는다.
+- 단지(507): 상세의 지구 묶음마다 「지구명」·「소재지」·「입주예정월」 칸이 있다. 지구명 바로 뒤의
+  소재지만 단지 주소다(뒤쪽 접수처 칸에도 「소재지」가 있다). 소재지 끝의 「지도보기」 버튼 글과
+  지번 뒤 건물 이름(「진안동 938 화성진안1 행복주택 1동」)은 떼고 주소로 쓴다.
 """
 
 from __future__ import annotations
@@ -19,8 +22,15 @@ from html import unescape
 from typing import Any
 
 from oinkoink_ai.collect.gh_client import SERVICE, GHNoticeClient
-from oinkoink_ai.collect.models import AttachmentRef, AttachmentUse, ListedNotice, NoticeDetail
+from oinkoink_ai.collect.models import (
+    AttachmentRef,
+    AttachmentUse,
+    ComplexInfo,
+    ListedNotice,
+    NoticeDetail,
+)
 from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.geo.houses import split_building_address
 from oinkoink_ai.schema.codes import Agency
 
 _ROW = re.compile(r"<tr[^>]*>.*?</tr>", re.S)
@@ -33,8 +43,10 @@ _FILE_LINK = re.compile(r'<a[^>]*href="[^"]*selectFileDown\.do\?([^"]*)"[^>]*>(.
 _FILE_SIZE = re.compile(r"\s*\(\s*\d+\s*Byte\s*\)\s*$")
 _DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _TAG = re.compile(r"<[^>]+>")
+_FIELD = re.compile(r"<th[^>]*>(.*?)</th>\s*<td[^>]*>(.*?)</td>", re.S)
+_MAP_BUTTON = re.compile(r"지도\s*보기")
 
-_IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "bmp")
+_IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "bmp", "gif")
 # 같은 홍보물을 글마다 다르게 적는다(793 팸플릿, 688 카달로그, 148 카다록, 670 카다로그)
 _CATALOG_WORDS = re.compile(
     r"카탈로그|카달로그|카타로그|카다록|카다로그|팸플릿|팸플렛|팜플렛|리플렛"
@@ -91,7 +103,8 @@ class GHCollector:
                 SERVICE, "상세에 공고명 칸이 없음", status_code=200, retryable=False
             )
         return NoticeDetail(
-            attachments=[self._to_attachment(item) for item in parse_attachments(html)]
+            attachments=[self._to_attachment(item) for item in parse_attachments(html)],
+            complexes=parse_gh_complexes(html),
         )
 
     def fetch_attachment(self, ref: AttachmentRef) -> bytes:
@@ -106,6 +119,8 @@ class GHCollector:
             post_url=self._client.detail_url_of(_detail_params(listing)),
             posted_on=_parse_date(row["date"]),
             listing=listing,
+            closes_on=_parse_date(row.get("deadline") or ""),
+            is_closed="마감" in (row.get("state") or ""),  # 「접수마감」·「마감」
         )
 
     def _to_attachment(self, item: dict[str, str]) -> AttachmentRef:
@@ -157,6 +172,25 @@ def parse_attachments(html: str) -> list[dict[str, str]]:
         {"name": _FILE_SIZE.sub("", _clean(text)), "query": unescape(query)}
         for query, text in _FILE_LINK.findall(html)
     ]
+
+
+def parse_gh_complexes(html: str) -> list[ComplexInfo]:
+    """상세 HTML의 지구 묶음 → 단지(이름=지구명). 소재지가 없는 지구는 뺀다."""
+    complexes: list[ComplexInfo] = []
+    name: str | None = None
+    address = move_in = ""
+    for label_html, value_html in [*_FIELD.findall(html), ("지구명", "")]:
+        label = _clean(label_html)
+        value = _clean(value_html)
+        if label == "지구명":
+            if name is not None and address:
+                complexes.append(ComplexInfo(name, address, "", "", move_in))
+            name, address, move_in = value, "", ""
+        elif name is not None and label == "소재지" and not address:
+            address, _ = split_building_address(_MAP_BUTTON.sub(" ", value))
+        elif name is not None and label == "입주예정월":
+            move_in = value
+    return complexes
 
 
 def decide_attachment_use(file_name: str) -> tuple[str | None, AttachmentUse]:

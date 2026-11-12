@@ -16,6 +16,13 @@ export interface KakaoLoginRequest {
   deviceId?: string;
 }
 
+/** `POST /auth/kakao/token-login` 요청(`KakaoTokenLoginRequest`, BE -575). 응답은 `KakaoLoginResponse`다. */
+export interface KakaoTokenLoginRequest {
+  /** 카카오 SDK가 준 액세스 토큰. 서버로 보내기만 하고 기기에 저장하지 않는다 */
+  accessToken: string;
+  deviceId?: string;
+}
+
 /** `POST /auth/login` 요청(`PasswordLoginRequest`). 시연용 테스트 계정만 아이디·비밀번호가 있다. */
 export interface PasswordLoginRequest {
   loginId: string;
@@ -57,7 +64,7 @@ export interface SignupRequest {
 
 /**
  * 아이디 가입 요청(-467). 응답은 `TokenResponse`다.
- * 경로·필드는 BE 상세 계약 공유 전 가정값이다(계획서 열린 질문 1). 계약이 오면 이 파일과 api.ts만 맞춘다.
+ * BE -470 `CredentialSignupRequest`와 필드가 같다.
  */
 export interface PasswordSignupRequest {
   loginId: string;
@@ -66,7 +73,7 @@ export interface PasswordSignupRequest {
   deviceId?: string;
 }
 
-/** 아이디 중복 확인 응답(-467, 가정값). */
+/** 아이디 중복 확인 응답(-467). BE `LoginIdAvailabilityResponse`는 loginId도 주지만 화면은 available만 쓴다. */
 export interface LoginIdAvailabilityResponse {
   available: boolean;
 }

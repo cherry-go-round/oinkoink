@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { getStoredValue, setStoredValue } from '@/storage/deviceStorage';
+
 import { addRecentSearch, parseRecentSearches, removeRecentSearch } from '../recentSearches';
-import { readRecentSearches, writeRecentSearches } from '../recentSearchStorage';
+
+const RECENT_SEARCHES_KEY = 'announcements.recent-searches.v1';
 
 export interface RecentSearchesState {
   /** 최근 검색어(최신순). 읽기 전이나 읽지 못했으면 빈 목록 */
@@ -20,7 +23,7 @@ export function useRecentSearches(): RecentSearchesState {
 
   useEffect(() => {
     let active = true;
-    readRecentSearches()
+    getStoredValue(RECENT_SEARCHES_KEY)
       .then((stored) => {
         if (active) {
           // 읽는 동안 더한 검색어가 있으면 그것을 앞에 둔다.
@@ -38,7 +41,7 @@ export function useRecentSearches(): RecentSearchesState {
   const update = useCallback((change: (current: string[]) => string[]) => {
     setSearches((current) => {
       const next = change(current);
-      writeRecentSearches(JSON.stringify(next)).catch(() => undefined);
+      setStoredValue(RECENT_SEARCHES_KEY, JSON.stringify(next)).catch(() => undefined);
       return next;
     });
   }, []);

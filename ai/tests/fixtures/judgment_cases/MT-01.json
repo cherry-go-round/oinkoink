@@ -320,12 +320,12 @@
             "stage": "APPLY",
             "grade": "REQUIRED",
             "counted": true,
-            "result": "MET",
-            "reasons": [],
-            "main_reason": null,
-            "tags": [
-              "INPUT_BASED"
+            "result": "NEEDS_REVIEW",
+            "reasons": [
+              "MEMBER_UNLISTED"
             ],
+            "main_reason": "MEMBER_UNLISTED",
+            "tags": [],
             "conflict_group": null,
             "evidence_clause_ids": [
               "C-c8036b71-0166",

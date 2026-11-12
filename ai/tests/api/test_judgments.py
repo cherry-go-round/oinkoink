@@ -120,6 +120,28 @@ def test_detail_accepts_catalog_states_and_relations(client: TestClient) -> None
     assert response.json()["status"] == "JUDGED"
 
 
+def test_detail_and_batch_accept_fact_history(client: TestClient) -> None:
+    """프로필 시점별 값(`person.fact_history`, -624)을 422 없이 받는다. JSON 키는 `from`이다."""
+    history = {
+        "applicant_monthly_income": [
+            {"from": "2026-09-03", "state": "ANSWERED", "value": 2500000},
+            {"from": "2026-10-15", "state": "UNKNOWN"},
+        ]
+    }
+    detail, _ = load_example("01-minsu-detail")
+    batch, _ = load_example("04-list-batch")
+    detail["person"]["fact_history"] = history
+    batch["person"]["fact_history"] = history
+
+    detail_response = client.post(DETAIL, json=detail)
+    batch_response = client.post(BATCH, json=batch)
+
+    assert detail_response.status_code == 200
+    assert detail_response.json()["status"] == "JUDGED"
+    assert batch_response.status_code == 200
+    BatchResponse.model_validate(batch_response.json())
+
+
 def test_not_supported_example(client: TestClient) -> None:
     request, expected = load_example("03-not-supported")
 

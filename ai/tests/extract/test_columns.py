@@ -100,9 +100,18 @@ def test_household_conditions_use_scope_only() -> None:
 
 
 def test_columns_without_material_go_to_unsupported() -> None:
-    """재료가 없어 계산하지 않는 칸은 써도 항상 확인 필요다(S15P31A303-416)."""
-    assert not set(USER_COLUMNS) & NO_MATERIAL_COLUMNS
+    """재료가 없어 계산하지 않는 칸은 써도 항상 확인 필요다(S15P31A303-416).
+
+    배우자 청약통장만 본인 칸과 any 로 묶으려고 준다(S15P31A303-542).
+    """
+    assert set(USER_COLUMNS) & NO_MATERIAL_COLUMNS == {"spouse_has_subscription_account"}
     assert not set(USER_COLUMNS) & HOUSEHOLD_TOTAL_COLUMNS
+
+
+def test_spouse_subscription_column_is_offered_for_any() -> None:
+    """542: 「본인 또는 배우자 중 1인 청약저축」을 본인 칸만으로 좁히지 않는다."""
+    assert "배우자 청약통장 보유" in USER_COLUMNS["spouse_has_subscription_account"]
+    assert "spouse_has_subscription_account" in build_system_prompt()
 
 
 def test_list_columns_are_offered_with_codes() -> None:

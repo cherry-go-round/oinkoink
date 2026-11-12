@@ -1,0 +1,69 @@
+{
+  "case_id": "L10-12",
+  "product_key": "LH|SALE_CONVERSION|10년공공임대",
+  "notice_version_id": "NV-LH-0000061188-1",
+  "judge_date": "2026-11-10",
+  "title": "광주선운3: 광산구 거주 1인 세대주(40세), 무주택 → 지원 가능",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1986-04-20",
+      "residence_sido": "전남광주통합특별시",
+      "residence_sigungu": "전남광주통합특별시 광산구",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.10.27. 현재 전남광주통합특별시(통합 전 광주광역시·전라남도) 거주 성년자 무주택세대구성원",
+      "pages": [
+        "공고문(광주선운3) p.5 Ⅱ 신청자격"
+      ]
+    },
+    {
+      "condition": "순위 구분 없이 무작위 전산 추첨",
+      "pages": [
+        "공고문(광주선운3) p.9 예비입주자 선정방법"
+      ]
+    }
+  ],
+  "trap": null
+}

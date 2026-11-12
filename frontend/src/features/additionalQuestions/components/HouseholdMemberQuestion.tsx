@@ -2,20 +2,17 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/apiError';
-import { DateField } from '@/features/onboarding/components/DateField';
-import { YesNoCards } from '@/features/onboarding/components/YesNoCards';
-import {
-  formatDotDate,
-  getTodayDateKey,
-  isFutureDate,
-  parseDateInput,
-} from '@/features/onboarding/dates';
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
+import { DateField } from '@/components/form/DateField';
+import { YesNoCards } from '@/components/form/YesNoCards';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { formatDotDate, getTodayDateKey } from '@/utils/date';
+import { isFutureDate, parseDateInput } from '@/utils/dateInput';
 
-import { addHouseholdMember, deleteHouseholdMember, updateHouseholdMember } from '../api';
 import { getDateMessage } from '../answers';
+import { addHouseholdMember, deleteHouseholdMember, updateHouseholdMember } from '../api';
 import {
   getMemberSummary,
   MEMBER_GONE_MESSAGE,
@@ -31,7 +28,6 @@ import type {
   MemberRelation,
 } from '../types';
 import { ChoiceChips } from './ChoiceChips';
-import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 import { QuestionSheetLayout } from './QuestionSheetLayout';
 
 const RELATION_OPTIONS = (Object.entries(MEMBER_RELATION_LABELS) as [MemberRelation, string][]).map(

@@ -34,3 +34,28 @@ export function toggleValueInSelection<T>(selection: readonly T[], value: T): T[
     ? selection.filter((item) => item !== value)
     : [...selection, value];
 }
+
+/** 칩 하나로 여는 필터 항목(-708). 지역은 관심 지역 시트, 「필터」는 전체 필터라 여기 없다. */
+export type FilterGroupKey = 'applicant' | 'supply' | 'agency';
+
+const FILTER_GROUP_FIELDS = {
+  applicant: 'applicantTypes',
+  supply: 'supplyTypes',
+  agency: 'agencies',
+} as const satisfies Record<FilterGroupKey, keyof AnnouncementFilters>;
+
+/** 그 항목에서 하나라도 골랐는지. 칩을 남색으로 표시할 때 쓴다. */
+export function hasFilterGroupSelection(
+  filters: AnnouncementFilters,
+  group: FilterGroupKey,
+): boolean {
+  return filters[FILTER_GROUP_FIELDS[group]].length > 0;
+}
+
+/** 칩 시트의 「초기화」. 그 항목 선택만 비우고 다른 항목·지역은 그대로 둔다. */
+export function clearFilterGroup(
+  filters: AnnouncementFilters,
+  group: FilterGroupKey,
+): AnnouncementFilters {
+  return { ...filters, [FILTER_GROUP_FIELDS[group]]: [] };
+}

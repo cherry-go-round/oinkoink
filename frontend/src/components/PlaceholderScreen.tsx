@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -42,7 +43,7 @@ export function PlaceholderScreen({
             accessibilityLabel="뒤로 가기"
             onPress={handleBackPress}
           >
-            <Text style={styles.back}>‹</Text>
+            <Icon name="chevron-left" size={24} color={colors.textPrimary} />
           </Pressable>
         ) : null}
         <Text style={styles.title}>{title}</Text>
@@ -67,10 +68,6 @@ const styles = StyleSheet.create({
     gap: spacing[12],
     height: sizes.topAppBarHeight,
     paddingHorizontal: spacing[20],
-  },
-  back: {
-    ...textStyles.title22Bold,
-    color: colors.textPrimary,
   },
   title: {
     ...textStyles.title18Bold,

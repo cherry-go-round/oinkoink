@@ -1,0 +1,193 @@
+{
+  "case_id": "GHH-12",
+  "product_key": "GH|HAPPY|경기행복주택",
+  "notice_version_id": "NV-GH-839-1",
+  "judge_date": "2026-10-26",
+  "title": "신혼부부 1순위: 화성시 맞벌이 2인, 소득 합 750만(2인 맞벌이 130% 이하)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1994-05-05",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 화성시",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 4000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": true,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 24,
+      "last_school_type": "UNIVERSITY",
+      "income_work_period": 36,
+      "is_artist": false,
+      "is_unemployment_benefit_eligible": false,
+      "is_national_merit": false,
+      "workplace_sido": "경기도",
+      "workplace_sigungu": "경기도 화성시",
+      "is_engaged": false,
+      "marriage_date": "2023-05-20",
+      "spouse_has_income": true,
+      "spouse_monthly_income": 3500000,
+      "spouse_total_assets": 30000000,
+      "spouse_car_value": 0,
+      "spouse_owns_house": false,
+      "spouse_residence_sigungu": "경기도 화성시",
+      "spouse_workplace_sigungu": "경기도 화성시",
+      "co_registered_relations": [
+        "SPOUSE"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1994-02-02",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 3500000,
+          "total_assets": 30000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "OTHER",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "GENERAL",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": "VULNERABLE",
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "신혼부부: 혼인 중, 혼인 2023.5.20.(7년 이내), 무주택세대구성원",
+      "pages": [
+        "공고문 p.19~21 3-3 신혼부부·한부모가족",
+        "공고문 p.15 입주자 신청자격"
+      ]
+    },
+    {
+      "condition": "2인 맞벌이 130% 7,626,151원 이하: 400만 + 350만 = 750만 → 충족",
+      "pages": [
+        "공고문 p.19~21 3-3 신혼부부·한부모가족"
+      ]
+    },
+    {
+      "condition": "세대 총자산 8천만 ≤ 3억4,500만, 자동차 없음",
+      "pages": [
+        "공고문 p.19~21 3-3 신혼부부·한부모가족"
+      ]
+    },
+    {
+      "condition": "1순위: 신청자·배우자 거주지 화성시 = 동탄호수공원·동탄2신동포레 건설지역. 3순위 아님, 2순위는 단지마다 갈림",
+      "pages": [
+        "공고문 p.19~21 3-3 신혼부부·한부모가족"
+      ]
+    },
+    {
+      "condition": "대학생·청년(혼인 중)·주거급여·고령자·주거약자 아님",
+      "pages": [
+        "공고문 p.15~17 3-1 대학생",
+        "공고문 p.17~19 3-2-1 청년",
+        "공고문 p.21 3-4 주거급여수급자",
+        "공고문 p.21~22 3-5-1 고령자",
+        "공고문 p.19 3-2-2 청년(주거약자)",
+        "공고문 p.22 3-5-2 고령자(주거약자)"
+      ]
+    }
+  ],
+  "trap": null
+}

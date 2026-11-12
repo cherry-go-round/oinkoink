@@ -1,4 +1,4 @@
-import { getAsOfDate, getReceiptBadge, getReceiptLine } from './receipt';
+import { getNoticeTopLine, getReceiptBadge, getReceiptLine } from './receipt';
 import type { NoticeReceipt } from './types';
 
 function createReceipt(overrides: Partial<NoticeReceipt> = {}): NoticeReceipt {
@@ -13,12 +13,6 @@ function createReceipt(overrides: Partial<NoticeReceipt> = {}): NoticeReceipt {
   };
 }
 
-describe('getAsOfDate', () => {
-  it('KST 시각에서 날짜만 남긴다', () => {
-    expect(getAsOfDate('2026-10-28T23:30:00+09:00')).toBe('2026-10-28');
-  });
-});
-
 describe('getReceiptLine', () => {
   it.each([
     [null, '일정 확인 필요'],
@@ -30,6 +24,12 @@ describe('getReceiptLine', () => {
 
   it('시작·끝이 있으면 기간을 점 날짜로 보인다', () => {
     expect(getReceiptLine(createReceipt())).toBe('접수일 2026.11.03 ~ 2026.11.07');
+  });
+
+  it('공고 카드는 날짜 앞말을 「접수」로 쓴다', () => {
+    expect(getReceiptLine(createReceipt(), '접수')).toBe('접수 2026.11.03 ~ 2026.11.07');
+    expect(getReceiptLine(createReceipt({ end: null }), '접수')).toBe('접수 2026.11.03 ~');
+    expect(getReceiptLine(createReceipt({ dateStatus: 'TBD' }), '접수')).toBe('접수일 추후 공지');
   });
 
   it('접수 행이 여러 개면 한 줄로 줄인다', () => {
@@ -83,5 +83,66 @@ describe('getReceiptBadge', () => {
   it('마감이 지났거나 접수가 끝났으면 배지가 없다', () => {
     expect(getReceiptBadge(createReceipt(), '2026-11-08')).toBeNull();
     expect(getReceiptBadge(createReceipt({ status: 'CLOSED' }), '2026-11-05')).toBeNull();
+  });
+});
+
+describe('getNoticeTopLine', () => {
+  const open = {
+    canceled: false,
+    receipt: createReceipt({ end: { date: '2026-11-10', time: '17:00' } }),
+  };
+
+  it.each([
+    ['2026-11-10', '오늘 17:00 마감', 'urgent'],
+    ['2026-11-09', '마감 D-1', 'urgent'],
+    ['2026-11-08', '마감 D-2', 'urgent'],
+    ['2026-11-07', '마감 D-3', 'normal'],
+  ] as const)('접수 중이면 %s 기준 「%s」(%s)', (today, text, tone) => {
+    expect(getNoticeTopLine(open, today)).toEqual({ text, tone });
+  });
+
+  it('오늘 마감인데 원문 시각이 없으면 「오늘 마감」', () => {
+    const notice = { canceled: false, receipt: createReceipt() };
+    expect(getNoticeTopLine(notice, '2026-11-07')).toEqual({ text: '오늘 마감', tone: 'urgent' });
+  });
+
+  it('접수 전이면 내일 시작과 D-n을 남색으로 나눈다', () => {
+    const notice = {
+      canceled: false,
+      receipt: createReceipt({ status: 'UPCOMING', start: { date: '2026-11-10' } }),
+    };
+    expect(getNoticeTopLine(notice, '2026-11-09')).toEqual({
+      text: '내일 접수 시작!',
+      tone: 'normal',
+    });
+    expect(getNoticeTopLine(notice, '2026-11-02')).toEqual({
+      text: '접수 시작 D-8',
+      tone: 'normal',
+    });
+  });
+
+  it('일정이 확정되지 않은 접수 전 공고는 회색 「접수 예정」', () => {
+    const notice = {
+      canceled: false,
+      receipt: createReceipt({ status: 'UPCOMING', dateStatus: 'TBD' }),
+    };
+    expect(getNoticeTopLine(notice, '2026-11-02')).toEqual({ text: '접수 예정', tone: 'muted' });
+  });
+
+  it('마감일이 없는 접수 중 공고(수시)는 남색 「접수 중」', () => {
+    const notice = { canceled: false, receipt: createReceipt({ rolling: true, end: null }) };
+    expect(getNoticeTopLine(notice, '2026-11-05')).toEqual({ text: '접수 중', tone: 'normal' });
+  });
+
+  it('취소된 공고는 접수 상태와 상관없이 빨간 「공고 취소」', () => {
+    expect(getNoticeTopLine({ ...open, canceled: true }, '2026-11-07')).toEqual({
+      text: '공고 취소',
+      tone: 'urgent',
+    });
+  });
+
+  it('접수가 끝났으면 회색 「접수 마감」', () => {
+    const notice = { canceled: false, receipt: createReceipt({ status: 'CLOSED' }) };
+    expect(getNoticeTopLine(notice, '2026-11-20')).toEqual({ text: '접수 마감', tone: 'muted' });
   });
 });

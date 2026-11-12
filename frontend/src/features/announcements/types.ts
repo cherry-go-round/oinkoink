@@ -2,7 +2,7 @@
 // 서버(S15P31A303-353)가 생기기 전에는 mock 모드에서 mocks.ts가 같은 모양으로 채운다.
 
 import type { DateKey } from '@/utils/date';
-import type { InterestRegion } from '@/utils/region/types';
+import type { InterestRegion, NoticeRegionSummary } from '@/utils/region/types';
 
 /** 목록 탭. 홈의 '접수 전'·'접수 중' 칸이 같은 값을 `status` 파라미터로 넘긴다. */
 export type AnnouncementStatusTab = 'beforeReceipt' | 'receiving' | 'closed';
@@ -56,13 +56,6 @@ export interface NoticeReceipt {
   rounds: ReceiptRound[]; // 행이 하나면 빈 배열
 }
 
-/** 카드 지역 줄 재료. 지역을 확인하지 못했으면 카드의 `region`이 null이다. */
-export interface NoticeRegionSummary {
-  nationwide: boolean;
-  first: InterestRegion | null; // district가 null이면 시·도 전체
-  otherCount: number;
-}
-
 export type AssessmentState = 'JUDGED' | 'NOT_EVALUATED' | 'UPDATING' | 'NOT_SUPPORTED' | 'FAILED';
 
 export type OverallResult = 'ELIGIBLE' | 'INELIGIBLE' | 'NEEDS_INPUT' | 'NEEDS_REVIEW';
@@ -111,13 +104,6 @@ export interface NoticeListResponse {
   items: NoticeListItem[];
 }
 
-/** A12 필터 선택지. 노출 범위 안에 공고가 있는 값만 온다. */
-export interface NoticeFilterOptions {
-  agencies: AgencyCode[];
-  displayTypes: SupplyDisplayType[];
-  applicantTypes: ApplicantTypeCode[];
-}
-
 /** A13 건수. */
 export interface NoticeCountResponse {
   totalCount: number;
@@ -131,12 +117,9 @@ export interface AnnouncementFilters {
   agencies: AgencyCode[];
 }
 
-/** 카드 배지. 서버는 `asOf`·`receipt`만 주고 배지 종류는 FE가 정한다(receipt.ts). */
+/** 접수 D-day. 서버는 `asOf`·`receipt`만 주고 종류는 FE가 정한다(receipt.ts). 카드 윗줄·상세 요약이 쓴다. */
 export type NoticeBadge =
   | { kind: 'receiptStartsIn'; days: number } // 접수 시작 D-n (2일 이상 전)
   | { kind: 'receiptStartsTomorrow' }
   | { kind: 'closesIn'; days: number } // 마감 D-n
-  | { kind: 'closesToday'; time: string | null } // 'HH:MM'. 원문에 시각이 없으면 null
-  | { kind: 'firstComeFirstServed' }
-  | { kind: 'canceled' }
-  | { kind: 'corrected' };
+  | { kind: 'closesToday'; time: string | null }; // 'HH:MM'. 원문에 시각이 없으면 null

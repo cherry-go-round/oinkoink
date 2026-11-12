@@ -1,28 +1,23 @@
 // 홈 화면이 쓰는 데이터 타입. 이름·코드는 명세 A20·A21·B1(`docs/api/notice-analysis-api.md`)과 용어사전을 따른다.
-// 아래쪽 `…Response` 타입이 API 응답 모양이고, api.ts가 화면용 타입(ScheduleEvent·MyApplication)으로 바꾼다.
+// 아래쪽 `…Response` 타입이 API 응답 모양이고, api.ts가 화면용 타입으로 바꾼다.
+// 공고 일정은 일정 탭과 같은 기간 단위 `ScheduleItem`(schedule/types)을 쓴다(-669).
 
+import type {
+  MultipleApplicationNotice,
+  MultipleApplicationNoticeLine,
+} from '@/features/multipleApplication/types';
 import type { DateKey } from '@/utils/date';
+import type { HousingApplicationStatus, StatusFlow } from '@/utils/statusFlow';
+
+// 신청 상태·진행 단계 타입은 신청 관리 목록과 같이 쓰려고 utils/statusFlow로 옮겼다.
+export type {
+  HousingApplicationStatus,
+  ProgressOption,
+  StatusFlow,
+  TerminationReason,
+} from '@/utils/statusFlow';
 
 export type AgencyCode = 'LH' | 'SH' | 'GH' | 'iH';
-
-/**
- * 신청 상태 구성(B1 `statusFlow`). 공고 절차마다 진행 막대·선택지가 다르다.
- * 직접 입력·절차를 정하지 못한 기록은 null이고 진행 막대를 숨긴다.
- */
-export type StatusFlow =
-  | 'STANDARD' // 단지형·호별형, 서류 먼저: 신청 완료 → 서류제출 대상 → 당첨·예비 → 계약 완료
-  | 'STANDARD_NO_DOC_TARGET' // 단지형·호별형, 당첨 먼저: 신청 완료 → 당첨·예비 → 계약 완료
-  | 'HOUSING_SEARCH'; // 물색형: 신청 완료 → 입주대상자 선정 → 계약 완료
-
-/** 신청 상태(용어사전 「신청 상태」 코드). 종료 여부는 따로 저장하고, 종료한 신청은 홈에 오지 않는다. */
-export type HousingApplicationStatus =
-  | 'SUBMITTED' // 신청 완료
-  | 'DOCUMENT_TARGET' // 서류제출 대상
-  | 'SELECTED' // 당첨
-  | 'RESERVE' // 예비입주자
-  | 'HOUSING_SELECTED' // 입주대상자 선정
-  | 'CONTRACTED' // 계약 완료
-  | 'UNKNOWN'; // 현재 상태 모름
 
 /** 내게 맞는 공고 두 칸(A20). */
 export interface AnnouncementSummary {
@@ -30,30 +25,6 @@ export interface AnnouncementSummary {
   openCount: number; // 접수 중(OPEN)
   closedCount: number; // 마감(CLOSED). 마감 후 30일 안의 공고만 센다 → 화면 「접수 마감」
 }
-
-/** 공고 일정 달력의 일정 하나. */
-export interface ScheduleEvent {
-  id: string;
-  date: DateKey;
-  label: string; // '접수 마감'
-  announcementId: string;
-  announcementTitle: string;
-}
-
-/** 중복신청 검토 결과 한 줄(B1 `multipleApplicationNotice`). */
-export interface MultipleApplicationNotice {
-  message: string; // '서류 제출 시 다른 공고 신청이 제한될 수 있어요.'
-}
-
-/** 진행 단계 수정 선택지. 당첨·예비입주자처럼 여러 선택지가 한 단계(stepIndex)를 가리킬 수 있다. */
-export interface ProgressOption {
-  status: HousingApplicationStatus;
-  label: string; // '서류제출 대상'
-  stepIndex: number; // 진행 막대 안의 위치
-}
-
-/** 진행 단계 수정에서 신청을 끝내는 종료 사유. 고르면 신청이 종료되고 카드가 내 공고에서 빠진다. */
-export type TerminationReason = 'NOT_SELECTED' | 'WITHDRAWN';
 
 /** 내 공고 카드 하나(B1). 종료하지 않은 신청 기록만 최근 등록순으로 온다. */
 export interface MyApplication {
@@ -67,7 +38,8 @@ export interface MyApplication {
   summary: string; // '청년 · 일반공급 · 예상 2순위', 직접 입력이면 '직접 입력'
   status: HousingApplicationStatus;
   isCorrected: boolean; // 정정공고로 공고 버전이 2개 이상
-  multipleApplicationNotice: MultipleApplicationNotice | null;
+  /** 중복신청 안내 한 줄(B1을 카드 문장으로 바꾼 것). 없거나 그리지 못하는 안내면 null */
+  multipleApplicationNotice: MultipleApplicationNoticeLine | null;
 }
 
 // ---- API 응답(A20·A21·B1) ----
@@ -111,6 +83,7 @@ export interface HomeApplicationsResponse {
       failureReason: 'ANALYSIS_FAILED' | 'REQUEST_FAILED' | null;
       rank: { state: string; value: number | null } | null;
     } | null;
+    /** 이 기록의 중복신청 안내 한 건(B15 정렬의 첫 항목). 없거나 확인 실패면 null(-376) */
     multipleApplicationNotice: MultipleApplicationNotice | null;
   }[];
 }

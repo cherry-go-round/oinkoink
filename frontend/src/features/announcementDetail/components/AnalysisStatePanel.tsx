@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   },
   skeletonBox: {
     height: spacing[40] + spacing[24],
-    borderRadius: radius[14],
+    borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
   },
 });

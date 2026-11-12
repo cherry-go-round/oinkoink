@@ -14,10 +14,27 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0008](0008-application-status-and-completion.md) | 신청 진행 상태와 기록 완료의 분리 | Accepted | 2026-11-04 |
 | [0009](0009-member-profile-column-storage.md) | 회원 프로필을 카탈로그 항목별 칼럼으로 저장 | Accepted | 2026-11-04 |
 
-| [0010](0010-custom-task-ownership.md) | 직접 추가 할 일의 회원 소유권 | Accepted | 2026-11-05 |
+| [0010](0010-custom-task-ownership.md) | 직접 추가 할 일의 회원 소유권 | Deprecated | 2026-11-05 |
 | [0011](0011-java-time-default-zone-check.md) | 시간대 없는 now()를 Error Prone으로 main·test에서 막음 | Accepted | 2026-11-05 |
 | [0012](0012-household-member-rows-from-onboarding-counts.md) | 세대원 행을 온보딩 관계별 인원으로 서버가 만든다 | Accepted | 2026-11-05 |
 | [0013](0013-multiple-application-wording-owner.md) | 중복신청 안내 문장은 FE가 문형 코드와 값으로 만듦 | Accepted | 2026-11-05 |
+| [0014](0014-request-dto-in-presentation.md) | 요청 DTO는 presentation에 두고 서비스에 넘기지 않는다 | Accepted | 2026-11-06 |
+| [0015](0015-query-repository-with-jdbc.md) | DB 읽기 전용 조회는 JdbcClient 기반 QueryRepository로 두고 interface로 제공한다 | Accepted | 2026-11-06 |
+| [0016](0016-response-dto-in-application.md) | 응답 타입은 application에만 두고 presentation에 따로 두지 않는다 | Accepted | 2026-11-06 |
+| [0017](0017-notice-module-order-violations.md) | 앞 순서 모듈이 뒤 모듈의 정보를 쓸 때는 Port로 받고, 뒤 모듈의 기능은 그 모듈로 옮긴다 | Accepted | 2026-11-09 |
+| [0018](0018-push-delivery-provider.md) | 푸시 발송 경로 | Accepted | 2026-11-09 |
+| [0019](0019-scheduled-push-delivery.md) | PostgreSQL 발송 기록과 스케줄러로 푸시 발송 | Accepted | 2026-11-09 |
+| [0020](0020-member-profile-fact-history.md) | 프로필 시점별 값을 이력 표에 두고 판정 요청 fact_history로 보낸다 | Accepted | 2026-11-09 |
+| [0021](0021-house-like-and-saved-house-storage.md) | 찜과 저장한 주택을 한 표에 두고 주택을 natural_key로 가리킨다 | Accepted | 2026-11-09 |
+| [0022](0022-push-retry-and-retention.md) | 푸시 결과 불명 시 재시도와 이력 보관 | Accepted | 2026-11-10 |
+| [0023](0023-b14-future-reserve-impact.md) | B14 예비 지위의 조건부 미래 영향과 근거를 구분한다 | Accepted | 2026-11-10 |
+| [0024](0024-merge-preparation-into-housingapplication.md) | preparation 모듈을 housingapplication에 합친다 | Accepted | 2026-11-10 |
+| [0025](0025-application-record-aggregate.md) | 신청 기록 애그리거트의 경계와 루트 | Accepted | 2026-11-10 |
+| [0026](0026-direct-check-confirmation-storage.md) | 직접 확인 「해당 없음」 체크를 새 표에 두고 공고 버전·규칙 id로 가리킨다 | Accepted | 2026-11-11 |
+| [0027](0027-area-packages-in-modules.md) | 모듈 안에 영역 패키지를 두고 영역마다 계층을 둔다 | Accepted | 2026-11-12 |
+| [0028](0028-profile-root-single-save.md) | 프로필 쓰기는 루트 Profile과 저장 진입점 하나를 거친다 | Accepted | 2026-11-12 |
+| [0029](0029-notice-bookmark-aggregate.md) | 공고 북마크를 독립 애그리거트로 둔다 | Accepted | 2026-11-12 |
+| [0030](0030-aggregate-aware-subpackages.md) | 애그리거트 핵심을 함께 두고 계층 안의 주변 기능을 묶는다 | Accepted | 2026-11-12 |
 
 ## 운영 규칙
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX, JudgmentContext, Subject
+from oinkoink_ai.judgment.context import UNJUDGEABLE_FIELD_PREFIXES, JudgmentContext, Subject
 from oinkoink_ai.judgment.derived import read_user_field
 from oinkoink_ai.judgment.household import list_scope_members
 from oinkoink_ai.judgment.values import (
@@ -37,10 +37,13 @@ from oinkoink_ai.schema.expr import (
     UnitAttrOperand,
     UserOperand,
 )
+from oinkoink_ai.schema.models import RecruitUnit
 
 UNSUPPORTED = Unjudgeable("UNSUPPORTED")
 # `unit_attr`로 읽을 수 있는 모집단위 칸(스키마 RecruitUnit)
 UNIT_ATTRS = ("sido", "sigungu", "gu", "unit_kind", "name", "criteria_group")
+# 공급 배정의 주택형(667). 모집단위 칸이 아니라 공급 배정마다 계산할 때 그 배정의 주택형이다
+HOUSE_TYPE_ATTR = "house_type"
 
 
 def resolve_operand(operand: Operand, ctx: JudgmentContext) -> Value:
@@ -86,14 +89,35 @@ def resolve_operand(operand: Operand, ctx: JudgmentContext) -> Value:
 
 def _resolve_unit_attr(name: str, ctx: JudgmentContext) -> Value:
     """모집단위 칸. 모집단위 없이 계산하거나 모르는 칸이면 판정 불가, 공고에 칸 값이 없으면
-    근거 없음(-386)."""
+    근거 없음(-386). 주택형(`house_type`)은 공급 배정마다 계산할 때만 읽는다(667)."""
+    if name == HOUSE_TYPE_ATTR:
+        house_type = ctx.current_house_type
+        return UNSUPPORTED if house_type is None else Known(house_type)
     unit = ctx.current_unit
     if unit is None or name not in UNIT_ATTRS:
         return UNSUPPORTED
+    if name == "gu":
+        return _resolve_unit_district(unit)
     value = getattr(unit, name)
     if value is None:
         return Unjudgeable("NO_EVIDENCE")
     return Known(str(value))
+
+
+def _resolve_unit_district(unit: RecruitUnit) -> Value:
+    """모집단위의 자치구·시·군 이름을 회원 칸(`residence_sigungu`)과 같은 꼴로 낸다(687).
+
+    모집단위는 원문대로 시·도와 시·군·구를 나눠 담고(「서울특별시」·「강남구」) `gu`는 비는 일이
+    많다. 회원 칸은 시·도를 붙인 이름(「서울특별시 강남구」)이라, 붙여서 「시·도 시·군·구[ 구]」로
+    낸다. `gu`가 시·군·구와 다르면 뒤에 붙인다(「경기도 수원시 영통구」).
+    """
+    sido, sigungu, gu = ((v or "").strip() for v in (unit.sido, unit.sigungu, unit.gu))
+    if not sigungu and not gu:
+        return Unjudgeable("NO_EVIDENCE")
+    parts = [p for p in (sigungu, gu if gu != sigungu else "") if p]
+    if sido and not parts[0].startswith(sido):  # 이미 시·도가 붙은 값은 그대로 둔다
+        parts.insert(0, sido)
+    return Known(" ".join(parts))
 
 
 def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
@@ -102,7 +126,7 @@ def _resolve_agg(operand: AggOperand, ctx: JudgmentContext) -> Value:
     members = list_scope_members(ctx, operand.scope)
     if isinstance(members, Unjudgeable):
         return members
-    if operand.member.startswith(UNSUPPORTED_FIELD_PREFIX):  # 사람 수와 상관없이(-460)
+    if operand.member.startswith(UNJUDGEABLE_FIELD_PREFIXES):  # 사람 수와 상관없이(-460)
         return UNSUPPORTED
     if operand.agg == "count":  # 범위에 든 사람 수. 포함 여부를 모르는 사람이 있으면 모른다
         return merge_values([u for _, u in members.uncertain]) or Known(len(members.included))
@@ -194,6 +218,9 @@ def _is_number(value: Any) -> bool:
 
 
 def _format_cell_key(value: Any) -> str:
+    """값참조표 칸 키 조각. 예·아니오 축은 JSON 표기("true"·"false")로 쓴다(S15P31A303-542)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value)

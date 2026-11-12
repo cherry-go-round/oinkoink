@@ -1,13 +1,16 @@
 // 판정 코드를 화면 문구로 바꾼다. API는 코드만 주고 문장은 FE가 만든다(명세 v0.3).
 
 import type { AgencyCode } from '@/features/announcements/types';
-import { getDayDiff, type DateKey } from '@/utils/date';
+import { formatDotDate, getDayDiff, type DateKey } from '@/utils/date';
 
+import { BOOLEAN_FIELD_COPY, FIELD_LABELS } from './conditionFields';
+import type { DirectCheckProgress, DirectCheckState } from './directChecks';
 import type {
   AnalysisResponse,
   AnalysisTrack,
   ApplicantType,
   Comparison,
+  ComparisonPart,
   ComparisonValue,
   ConditionResult,
   LinkAction,
@@ -108,32 +111,6 @@ export function getAutoTransferText(track: AnalysisTrack, tracks: AnalysisTrack[
   return transferTrack ? `떨어지면 ${getTrackName(transferTrack)}으로 함께 신청돼요` : null;
 }
 
-// 비교한 사실 칸 → 화면 이름. 칸 이름은 U1 확정 전 임시안이라 모르는 칸은 원문 대상을 쓴다.
-const FIELD_LABELS: Record<string, string> = {
-  study_work_status: '학업 상태',
-  monthly_income: '소득',
-  applicant_monthly_income: '소득',
-  spouse_monthly_income: '배우자 소득',
-  co_registered_parents_monthly_income: '부모 소득',
-  co_registered_members_monthly_income: '세대원 소득',
-  total_asset: '자산',
-  total_assets: '자산',
-  applicant_total_assets: '자산',
-  spouse_total_assets: '배우자 자산',
-  co_registered_parents_total_assets: '부모 자산',
-  co_registered_members_total_assets: '세대원 자산',
-  car_value: '자동차',
-  applicant_car_value: '자동차',
-  spouse_car_value: '배우자 자동차',
-  co_registered_parents_car_value: '부모 자동차',
-  co_registered_members_car_value: '세대원 자동차',
-  birth_date: '나이',
-  age: '나이',
-  residence_move_in_date: '현재 거주지 전입일',
-  subscription_payment_count: '청약통장 납입 횟수',
-  residence_sido: '거주 지역',
-};
-
 // 코드 값 → 화면 표기.
 const VALUE_LABELS: Record<string, string> = {
   UNIVERSITY: '대학 재학',
@@ -185,6 +162,7 @@ interface NamedCondition {
   subjectLabel: string;
   comparison: Comparison | null;
   missingFields?: MissingField[];
+  reasonCode?: string | null;
 }
 
 function isFamilyField({ field, relation }: MissingField): boolean {
@@ -208,9 +186,14 @@ function listMissingFieldNames(missingFields: MissingField[]): string[] {
 /**
  * 조건 이름. 항목 코드 → 비교 칸 → 원문 대상 순서로 고른다. OTHER_…는 '기타 ' + 원문 대상.
  * 소득·자산·자동차 줄에 가족 칸이 비었으면 '배우자 자동차'처럼 빠진 칸 이름을 쓴다.
+ * 직접 확인 줄은 원문 대상을 그대로 쓴다. 항목 이름으로 쓰면 외국인·배우자 줄이 둘 다 '국적'이 된다(-661).
  */
 export function getConditionName(condition: NamedCondition): string {
   const { itemCode, comparison, subjectLabel, missingFields = [] } = condition;
+  const directCheckName = subjectLabel.trim();
+  if (isDirectCheckCondition(condition) && directCheckName) {
+    return directCheckName;
+  }
   if (itemCode?.startsWith('OTHER_')) {
     return `기타 ${subjectLabel}`;
   }
@@ -223,6 +206,17 @@ export function getConditionName(condition: NamedCondition): string {
   const itemLabel = itemCode ? ITEM_CODE_LABELS[itemCode] : undefined;
   const fieldLabel = comparison ? FIELD_LABELS[comparison.field] : undefined;
   return itemLabel ?? fieldLabel ?? subjectLabel;
+}
+
+/**
+ * 순위 조건 줄 이름. 순위마다 같은 항목(예: 거주 지역)이 조건이면 이름만으로 구분되지 않아 순위를 앞에 붙인다(-479).
+ * 예: '1순위 · 거주 지역'. 순위가 없는 조건은 조건 이름만 쓴다.
+ */
+export function getRankConditionName(
+  condition: NamedCondition & Pick<EligibilityCondition, 'scope'>,
+): string {
+  const name = getConditionName(condition);
+  return condition.scope.rank !== null ? `${condition.scope.rank}순위 · ${name}` : name;
 }
 
 export interface ConditionComparisonText {
@@ -245,6 +239,39 @@ export function getComparisonText(
     userText: comparison.userValue === null ? null : formatValue(comparison.userValue, comparison),
     gapText: getGapText(comparison),
   };
+}
+
+export interface ComparisonPartLine {
+  label: string;
+  value: string;
+}
+
+/** 여러 비교를 묶은 규칙의 한 줄. 이름표가 없는 칸은 칸 키 대신 '기타 기준'으로 쓴다. */
+export function getComparisonPartLine(
+  part: ComparisonPart,
+  sourceLabel: string,
+): ComparisonPartLine {
+  const { noticeText, userText } = getComparisonText(part, sourceLabel);
+  const isBoolean = getRequiredBoolean(part) !== null;
+  const notice =
+    isBoolean && !BOOLEAN_FIELD_COPY[part.field] ? `공고 기준 ${noticeText}` : noticeText;
+  const userPrefix = isBoolean ? '내 답변' : '내 정보';
+  return {
+    label: FIELD_LABELS[part.field] ?? '기타 기준',
+    value: userText ? `${notice} · ${userPrefix} ${userText}` : notice,
+  };
+}
+
+// 공고가 요구하는 예·아니요. 예·아니요 비교가 아니면 null
+function getRequiredBoolean(comparison: Comparison): boolean | null {
+  const { op, value } = comparison.threshold;
+  if (typeof value !== 'boolean') {
+    return null;
+  }
+  if (op === '==') {
+    return value;
+  }
+  return op === '!=' ? !value : null;
 }
 
 // 숫자 상한·하한을 넘었을 때만 차이를 만든다.
@@ -284,13 +311,53 @@ function hasFinalConsonant(word: string): boolean {
   return code >= 0 && code <= 11171 && code % 28 !== 0;
 }
 
+const DIRECT_CHECK_REASON_CODE = 'DIRECT_CHECK';
+
+// 사유 코드 → 안내 문구(명세 `reasonCode` 표). `DIRECT_CHECK`는 표에 문구가 없어 FE가 정한다.
+const REVIEW_REASON_TEXTS: Record<string, string> = {
+  [DIRECT_CHECK_REASON_CODE]:
+    '해당하면 신청이 제한될 수 있어요. 앱에서는 판정하지 않으니 공고문에서 확인해 주세요.',
+  FIELD_MISSING: '정보를 입력하면 확인할 수 있어요',
+  HISTORY_NOT_SET: '신청 이력이 있는지 알려 주세요',
+  USER_UNKNOWN: '확인 후 입력해 주세요',
+  CLAUSE_CONFLICT: '공고문에 서로 다른 기준이 있어요',
+  CLAUSE_UNCERTAIN: '공고문 해석이 확실하지 않아 원문 확인이 필요해요',
+  REF_UNRESOLVED: '공고문의 별표·Q&A를 직접 확인해 주세요',
+  NO_EVIDENCE: '공고문에서 이 기준을 찾지 못했어요',
+  BASE_DATE_UNKNOWN: '공고문에 기준일이 나와 있지 않아요',
+  SCHEMA_INVALID: '이 조건은 자동으로 확인하지 못했어요',
+  UNSUPPORTED: '이 조건은 자동으로 확인하지 못했어요',
+  EXTERNAL_DEPENDENCY: 'LH 심사 단계에서 확인되는 조건이에요',
+  MEMBER_UNLISTED: '판정에 들어가는 가족 중 앱에 정보가 없는 사람이 있어요',
+};
+
+const UNKNOWN_REVIEW_REASON_TEXT = '공고문 또는 기관 확인이 필요해요';
+
+/** 자동 판정에서 빠져 사용자가 직접 확인할 조건인지. 경로 결과에 영향이 없어 할 일로 세지 않는다. */
+export function isDirectCheckCondition(condition: Pick<NamedCondition, 'reasonCode'>): boolean {
+  return condition.reasonCode === DIRECT_CHECK_REASON_CODE;
+}
+
+/**
+ * 펼친 줄에 보여 줄 비교. 없으면 null이라 공고 원문을 쓴다.
+ * 직접 확인 조건은 「해당하면 신청 불가」 규칙이 많아 비교값을 그대로 쓰면 요건이 반대로 읽힌다.
+ * 비교 칸이 없는 줄(서버가 `field` null로 준다)도 값의 뜻을 알 수 없어 원문을 쓴다.
+ */
+export function getDisplayComparison(condition: EligibilityCondition): Comparison | null {
+  if (isDirectCheckCondition(condition) || !condition.comparison?.field) {
+    return null;
+  }
+  return condition.comparison;
+}
+
 /** 조건 줄을 펼쳤을 때 사유 한 줄. 없으면 null */
 export function getConditionReason(condition: EligibilityCondition): string | null {
   switch (condition.result) {
     case 'NEEDS_REVIEW':
       return (
         condition.checkGuide?.text ??
-        '공고 문장을 자동으로 정리하지 못했어요. 원문을 직접 확인해 주세요.'
+        REVIEW_REASON_TEXTS[condition.reasonCode ?? ''] ??
+        UNKNOWN_REVIEW_REASON_TEXT
       );
     case 'NEEDS_INPUT':
       return hasInputQuestions(condition.linkAction)
@@ -330,6 +397,29 @@ export function getConditionBadge(
   return CONDITION_BADGES[condition.result];
 }
 
+/** 「결격 사유에 해당하는지 확인해요」 목록을 펼치면 맨 위에 한 번 보이는 안내(-485). 줄마다 쓰지 않는다 */
+export const DIRECT_CHECK_GUIDE_TEXT =
+  '아래 항목에 하나라도 해당하면 이 공고에 신청할 수 없어요. 공고문을 확인하고 해당하지 않는 항목에 체크해 주세요.';
+
+const DIRECT_CHECK_BADGES: Record<
+  DirectCheckState,
+  { label: string; tone: 'info' | 'error' | 'success' | 'neutral' }
+> = {
+  BEFORE: { label: '확인 전', tone: 'neutral' },
+  IN_PROGRESS: { label: '확인 중', tone: 'info' },
+  DONE: { label: '확인 완료', tone: 'success' },
+};
+
+/** 직접 확인 목록 머리의 상태 배지(-485). 다 확인하기 전에는 개수를 붙인다. 예: '확인 중 1/3' */
+export function getDirectCheckBadge(
+  progress: DirectCheckProgress,
+): (typeof DIRECT_CHECK_BADGES)[DirectCheckState] {
+  const badge = DIRECT_CHECK_BADGES[progress.state];
+  return progress.state === 'DONE'
+    ? badge
+    : { ...badge, label: `${badge.label} ${progress.checkedCount}/${progress.totalCount}` };
+}
+
 export type StepState = 'done' | 'need' | 'fail' | 'off';
 
 export interface EligibilityStepCopy {
@@ -342,18 +432,23 @@ export interface EligibilityStepCopy {
 // 할 일로 볼 조건 결과
 const TODO_RESULTS: ConditionResult[] = ['NEEDS_REVIEW', 'NEEDS_INPUT'];
 
+const DIRECT_CHECK_DONE_TEXT = '자동으로 확인한 조건은 모두 충족했어요';
+
 /**
  * 1단계 신청 자격의 점·결과·설명. 경로 결과는 엔진이 정한 값을 그대로 쓰고 다시 계산하지 않는다.
  * 더 높은 순위 안내는 2단계 순위(`getRankStepCopy`)가 보여 준다.
+ * 직접 확인 조건은 할 일로 세지 않지만, 남아 있으면 모두 충족했다고 말하지 않는다.
  */
 export function getEligibilityStepCopy(
   trackResult: TrackResult,
   conditions: EligibilityCondition[],
 ): EligibilityStepCopy {
-  const todoCount = conditions.filter((condition) =>
-    TODO_RESULTS.includes(condition.result),
+  const hasDirectChecks = conditions.some(isDirectCheckCondition);
+  const todoCount = conditions.filter(
+    (condition) => TODO_RESULTS.includes(condition.result) && !isDirectCheckCondition(condition),
   ).length;
   const hasNotMet = conditions.some((condition) => condition.result === 'NOT_MET');
+  const todoCountText = `확인할 조건이 ${todoCount}개 있어요`;
 
   // 순위 조건에서만 막힌 경우(순위 없음)는 1단계를 통과로 보여 주고 2단계에서 빨강으로 알린다.
   if (trackResult === 'INELIGIBLE' && !hasNotMet) {
@@ -362,7 +457,11 @@ export function getEligibilityStepCopy(
       result: '신청 자격은 충족해요',
       isResultError: false,
       description:
-        todoCount > 0 ? `확인할 조건이 ${todoCount}개 있어요` : '모든 공통 조건을 충족했어요',
+        todoCount > 0
+          ? todoCountText
+          : hasDirectChecks
+            ? DIRECT_CHECK_DONE_TEXT
+            : '모든 공통 조건을 충족했어요',
     };
   }
   if (trackResult === 'INELIGIBLE') {
@@ -379,7 +478,12 @@ export function getEligibilityStepCopy(
       : trackResult === 'NEEDS_INPUT'
         ? '정보를 더 입력하면 알 수 있어요'
         : '공고문 확인이 필요해요';
-  const todoText = todoCount > 0 ? `확인할 조건이 ${todoCount}개 있어요` : '모든 조건을 충족했어요';
+  const todoText =
+    todoCount > 0
+      ? todoCountText
+      : hasDirectChecks
+        ? DIRECT_CHECK_DONE_TEXT
+        : '모든 조건을 충족했어요';
   return {
     state: todoCount > 0 || trackResult !== 'ELIGIBLE' ? 'need' : 'done',
     result,
@@ -398,6 +502,14 @@ const OP_SUFFIX: Partial<Record<Comparison['threshold']['op'], string>> = {
 
 function formatThreshold(comparison: Comparison): string {
   const { op, value, ref } = comparison.threshold;
+  const requiredBoolean = getRequiredBoolean(comparison);
+  if (requiredBoolean !== null) {
+    const copy = BOOLEAN_FIELD_COPY[comparison.field];
+    if (copy) {
+      return requiredBoolean ? copy.requiredYes : copy.requiredNo;
+    }
+    return formatValue(requiredBoolean, comparison);
+  }
   // 기준표에서 찾은 값이면 원래 기준 이름을 앞에 쓴다. '소득기준(…100%) 이하 (348만 원)'
   if (ref && typeof value === 'number') {
     return `${ref.sourceLabel}${OP_SUFFIX[op] ?? ''} (${formatValue(value, comparison)})`;
@@ -419,6 +531,10 @@ function formatValue(value: ComparisonValue, comparison: Comparison): string {
     return formatNumber(value, comparison.threshold.unit);
   }
   if (typeof value === 'boolean') {
+    const copy = BOOLEAN_FIELD_COPY[comparison.field];
+    if (copy) {
+      return value ? copy.answerYes : copy.answerNo;
+    }
     return value ? '예' : '아니요';
   }
   return VALUE_LABELS[value] ?? value;
@@ -582,17 +698,13 @@ export function getPlainStepCopy(
             : '우선공급 대상을 먼저 뽑아요',
         description: '남은 인원은 일반공급으로 뽑아요.',
       };
-    case 'LOTTERY': {
-      const hasEarlierSelection = method.stepCodes.some(
-        (step) => step === 'RANK' || step === 'POINTS',
-      );
+    case 'LOTTERY':
+      // 앞 단계(순위·가점)와 상관없이 고정한다. 「가점까지 같으면」은 무엇이 같은지 모호하고
+      // 가점 단계가 없는 공고에서는 틀린 말이라 바꿨다(-485, 11/11 지영).
       return {
-        result: hasEarlierSelection
-          ? '가점까지 같으면 추첨해요'
-          : '자격을 갖춘 신청자 중에서 추첨해요',
-        description: getWaitlistText(method),
+        result: '자격을 갖춘 신청자 중에서 추첨해요',
+        description: '예비 순번을 받을 수 있어요',
       };
-    }
     case 'APPLY_ORDER':
       return { result: '신청한 순서대로 뽑아요', description: getWaitlistText(method) };
     case 'UNTIL_QUOTA':
@@ -609,31 +721,25 @@ function getWaitlistText(method: SelectionMethodTrack): string | null {
     : null;
 }
 
-export type RankLadderCellState = 'mine' | 'mineEstimated' | 'pending' | 'empty';
-
 export interface RankStepCopy {
   state: StepState;
   result: string;
   isResultError: boolean;
   description: string | null;
-  /** 1~n순위 막대 칸 상태. 순위 단계가 없으면 빈 배열 */
-  ladder: RankLadderCellState[];
 }
 
 /**
- * 2단계 순위의 점·결과·설명·막대(Figma `760:1116`·`792:1195` B·G·H).
- * 순위 조건 입력이 남았으면 연파랑, 없으면 남색 ✓. 더 높은 순위를 확인 중이면 그 칸을 연파랑으로.
+ * 2단계 순위의 점·결과·설명(Figma `760:1116`·`792:1195` B·G·H).
+ * 순위 조건 입력이 남았으면 연파랑, 없으면 남색 ✓.
+ * 1~n순위 막대는 진행도처럼 읽혀 없앴다(-479, 11/06). 몇 순위까지 있는지는 조건 줄의 '<n>순위 · '로 보인다.
  */
 export function getRankStepCopy(
   rank: RankingResponse['rank'],
   rankConditions: EligibilityCondition[],
-  levelCount: number,
 ): RankStepCopy {
   const hasRankTodo = rankConditions.some((condition) => TODO_RESULTS.includes(condition.result));
-  const levels = Array.from({ length: levelCount }, (_, index) => index + 1);
 
   if (rank.state === 'RANKED' && rank.value !== null) {
-    const pendingRanks = rank.pendingHigherRanks.map((pending) => pending.rank);
     const firstPending = rank.pendingHigherRanks.slice().sort((a, b) => a.rank - b.rank)[0];
     const basis = rank.basisConditions[0]?.sourceLabel;
     return {
@@ -645,15 +751,6 @@ export function getRankStepCopy(
         : basis
           ? `${basis}${getDirectionalParticle(basis)} ${rank.value}순위예요.`
           : null,
-      ladder: levels.map((level) =>
-        level === rank.value
-          ? hasRankTodo || firstPending
-            ? 'mineEstimated'
-            : 'mine'
-          : pendingRanks.includes(level)
-            ? 'pending'
-            : 'empty',
-      ),
     };
   }
   if (rank.state === 'NONE') {
@@ -662,7 +759,6 @@ export function getRankStepCopy(
       result: '해당하는 순위가 없어요',
       isResultError: true,
       description: '순위 조건을 하나도 충족하지 않아요.',
-      ladder: [],
     };
   }
   // UNDETERMINED. LOTTERY·NO_RANK_STEP은 순위 단계를 만들지 않아 여기 오지 않는다.
@@ -675,7 +771,6 @@ export function getRankStepCopy(
       missingFields.length > 0
         ? `${getMissingFieldsPhrase(missingFields)} 순위를 알 수 있어요.`
         : '공고문에서 순위 조건을 확인해 주세요.',
-    ladder: levels.map(() => 'empty'),
   };
 }
 
@@ -722,11 +817,6 @@ export function getPointsItemValue(
 
 // ── 일정·서류 탭(-343) ──
 
-/** '2026-10-27' → '2026.10.27' */
-function formatDotDate(dateKey: DateKey): string {
-  return dateKey.split('-').join('.');
-}
-
 function formatDateTime(date: DateKey, time: string | null): string {
   return time ? `${formatDotDate(date)} ${time}` : formatDotDate(date);
 }
@@ -749,23 +839,20 @@ export function isScheduleEventCode(value: string): value is ScheduleEventCode {
   return Object.prototype.hasOwnProperty.call(SCHEDULE_EVENT_NAMES, value);
 }
 
-/**
- * 일정 단계 이름. 코드로 FE가 붙이고, 기타(`OTHER`)나 모르는 코드면 원문 표기를 쓴다(A16).
- * 모집 구분이 있으면 앞에 붙인다. 예: '재공급 · 접수'
- */
-export function getScheduleEventName(event: ScheduleEvent): string {
-  const codeName = isScheduleEventCode(event.event) ? SCHEDULE_EVENT_NAMES[event.event] : null;
-  const name = codeName ?? event.sourceLabel ?? '기타 일정';
-  return event.recruitGroup ? `${event.recruitGroup.name} · ${name}` : name;
+/** 일정 코드의 이름. 기타(`OTHER`)나 모르는 코드면 원문 표기를 쓴다(A16·A21 공통). */
+export function getScheduleEventCodeName(code: string, sourceLabel: string): string {
+  return (isScheduleEventCode(code) ? SCHEDULE_EVENT_NAMES[code] : null) ?? sourceLabel;
 }
 
-/** 원문 표기가 FE 단계 이름과 다르면 그 원문. 같거나 없으면 null */
-export function getScheduleSourceNote(event: ScheduleEvent): string | null {
+/**
+ * 일정 단계 이름. 공고에 적힌 원문 표기(「신청접수」·「인터넷/모바일신청 서류제출 대상자 발표」)를 그대로 쓰고,
+ * 원문이 없을 때만 코드 이름(「접수」)을 쓴다(A16, -617). 모집 구분이 있으면 앞에 붙인다. 예: '재공급 · 신청접수'
+ */
+export function getScheduleEventName(event: ScheduleEvent): string {
+  const sourceLabel = event.sourceLabel?.trim() || null;
   const codeName = isScheduleEventCode(event.event) ? SCHEDULE_EVENT_NAMES[event.event] : null;
-  if (!codeName || !event.sourceLabel || event.sourceLabel === codeName) {
-    return null;
-  }
-  return event.sourceLabel;
+  const name = sourceLabel ?? codeName ?? '기타 일정';
+  return event.recruitGroup ? `${event.recruitGroup.name} · ${name}` : name;
 }
 
 /** 일정 날짜 줄. 확정이 아니면 원문 표기 그대로 두고, 없는 날짜를 만들지 않는다. */
@@ -813,6 +900,126 @@ export function getScheduleDeadlineText(event: ScheduleEvent, today: DateKey): s
     return event.end.time ? `오늘 ${event.end.time} 마감` : '오늘 마감';
   }
   return `마감 D-${dayDiff}`;
+}
+
+// ── 신청 방법·순위별 일정(-617) ──
+
+/** 신청 방법 무리. 인터넷(PC·모바일 포함)과 현장·방문으로 나눈다 */
+export type ScheduleChannelGroup = 'ONLINE' | 'OFFLINE';
+
+const SCHEDULE_CHANNEL_GROUPS: Record<string, ScheduleChannelGroup> = {
+  ONLINE: 'ONLINE',
+  ONLINE_PC: 'ONLINE',
+  ONLINE_MOBILE: 'ONLINE',
+  ONSITE: 'OFFLINE',
+  VISIT: 'OFFLINE',
+};
+
+export const SCHEDULE_CHANNEL_GROUP_LABELS: Record<ScheduleChannelGroup, string> = {
+  ONLINE: '인터넷',
+  OFFLINE: '현장·방문',
+};
+
+/** 같은 무리 안에서 더 나뉘는 신청 방법. 탭이 있어도 배지로 붙인다 */
+const SCHEDULE_CHANNEL_DETAIL_LABELS: Record<string, string> = {
+  ONLINE_PC: 'PC',
+  ONLINE_MOBILE: '모바일',
+};
+
+const CHANNEL_GROUP_ORDER: ScheduleChannelGroup[] = ['ONLINE', 'OFFLINE'];
+
+function listAppliesIfValues(event: ScheduleEvent, key: string): string[] {
+  return (event.appliesIf ?? []).filter((item) => item.key === key).flatMap((item) => item.values);
+}
+
+/** 일정의 신청 방법 무리. 신청 방법 구분이 없거나 모르는 값뿐이면 빈 목록(모두에게 같은 일정) */
+function listScheduleChannelGroups(event: ScheduleEvent): ScheduleChannelGroup[] {
+  const groups = new Set(
+    listAppliesIfValues(event, 'CHANNEL').flatMap((value) => SCHEDULE_CHANNEL_GROUPS[value] ?? []),
+  );
+  return CHANNEL_GROUP_ORDER.filter((group) => groups.has(group));
+}
+
+/** 「전체 일정」 위의 신청 방법 탭. 일정들의 무리가 둘 이상일 때만 그 무리들, 아니면 빈 목록(탭 없음) */
+export function listScheduleChannelTabs(events: readonly ScheduleEvent[]): ScheduleChannelGroup[] {
+  const groups = new Set(events.flatMap(listScheduleChannelGroups));
+  const tabs = CHANNEL_GROUP_ORDER.filter((group) => groups.has(group));
+  return tabs.length > 1 ? tabs : [];
+}
+
+/** 탭에 보일 일정: 그 무리의 일정과 신청 방법 구분이 없는 공통 일정. 원래 순서를 지킨다. group이 null이면 전부 */
+export function filterScheduleEventsByChannel(
+  events: readonly ScheduleEvent[],
+  group: ScheduleChannelGroup | null,
+): ScheduleEvent[] {
+  if (!group) {
+    return [...events];
+  }
+  return events.filter((event) => {
+    const groups = listScheduleChannelGroups(event);
+    return groups.length === 0 || groups.includes(group);
+  });
+}
+
+const RANK_VALUE = /^(\d+)(?:_(PRIORITY|GENERAL))?$/;
+const RANK_SUFFIX_LABELS: Record<string, string> = { PRIORITY: '우선', GENERAL: '일반' };
+
+/** 순위 배지. 예: ['1'] → '1순위', ['1', '2', '3'] → '1·2·3순위', ['1_GENERAL', '2'] → '1순위 일반·2순위' */
+function getRankLabel(values: string[]): string | null {
+  const ranks = values.flatMap((value) => {
+    const match = RANK_VALUE.exec(value);
+    return match
+      ? [{ rank: match[1], suffix: match[2] ? RANK_SUFFIX_LABELS[match[2]] : null }]
+      : [];
+  });
+  if (ranks.length === 0) {
+    return null;
+  }
+  if (ranks.every((item) => !item.suffix)) {
+    return `${ranks.map((item) => item.rank).join('·')}순위`;
+  }
+  return ranks
+    .map((item) => (item.suffix ? `${item.rank}순위 ${item.suffix}` : `${item.rank}순위`))
+    .join('·');
+}
+
+/** 소득 구간 배지. LE50 → '소득 50% 이하', 50TO70 → '소득 50~70%', GT70 → '소득 70% 초과'. 모르는 값은 뺀다 */
+function getIncomeLabel(values: string[]): string | null {
+  const labels = values.flatMap((value) => {
+    const lessOrEqual = /^LE(\d+)$/.exec(value);
+    if (lessOrEqual) {
+      return [`${lessOrEqual[1]}% 이하`];
+    }
+    const range = /^(\d+)TO(\d+)$/.exec(value);
+    if (range) {
+      return [`${range[1]}~${range[2]}%`];
+    }
+    const greater = /^GT(\d+)$/.exec(value);
+    return greater ? [`${greater[1]}% 초과`] : [];
+  });
+  return labels.length > 0 ? `소득 ${labels.join('·')}` : null;
+}
+
+/**
+ * 일정 이름 옆 구분 배지(신청 방법·순위·소득 구간). 모르는 키·값은 붙이지 않는다.
+ * 신청 방법 탭이 있으면 탭이 무리를 보여 주므로 PC·모바일처럼 더 나뉠 때만 붙이고,
+ * 탭이 없으면 무리 이름(「인터넷」)도 붙인다.
+ */
+export function listScheduleConditionLabels(
+  event: ScheduleEvent,
+  hasChannelTabs: boolean,
+): string[] {
+  const channels = listAppliesIfValues(event, 'CHANNEL');
+  const channelDetails = channels.flatMap((value) => SCHEDULE_CHANNEL_DETAIL_LABELS[value] ?? []);
+  const channelLabels =
+    channelDetails.length > 0
+      ? channelDetails
+      : hasChannelTabs
+        ? []
+        : listScheduleChannelGroups(event).map((group) => SCHEDULE_CHANNEL_GROUP_LABELS[group]);
+  const rank = getRankLabel(listAppliesIfValues(event, 'RANK'));
+  const income = getIncomeLabel(listAppliesIfValues(event, 'INCOME'));
+  return [...channelLabels, ...(rank ? [rank] : []), ...(income ? [income] : [])];
 }
 
 // ── 공고 정보 탭(-347) ──
@@ -869,6 +1076,24 @@ function parseNoticeFileName(fileName: string): ParsedNoticeFileName {
   };
 }
 
+/**
+ * 화면에 쓸 파일 형식 이름. 예: 'PDF', 'HWPX'.
+ * 서버 형식이 `OTHER`면 코드 대신 파일명 확장자를 쓰고('위치도.jpg' → 'JPG'), 확장자도 없으면 null.
+ */
+function getNoticeFileFormatName(file: NoticeFile): string | null {
+  if (file.format !== 'OTHER') {
+    return file.format;
+  }
+  const extension = /\.([A-Za-z0-9]{1,5})$/.exec(file.fileName.trim())?.[1];
+  return extension ? extension.toUpperCase() : null;
+}
+
+/** 형식 이름과 열기 방식 문구를 잇는다. 예: 'PDF · 내려받기'. 형식 이름이 없으면 열기 방식 문구만 */
+function getNoticeFileFormatDescription(file: NoticeFile, actionText: string): string {
+  const formatName = getNoticeFileFormatName(file);
+  return formatName ? `${formatName} · ${actionText}` : actionText;
+}
+
 /** 열기 방식 문구. 예: '현재 버전 · 2026.10.02', '내려받기', '기관 사이트에서 열기' */
 function getNoticeFileActionText(file: NoticeFile, noticeDate: DateKey | null): string {
   switch (file.openAction) {
@@ -920,7 +1145,7 @@ export function getNoticeFileSections(
     return {
       file,
       title: `${number}. ${name}`,
-      description: `${file.format} · ${getNoticeFileActionText(file, noticeDate)}`,
+      description: getNoticeFileFormatDescription(file, getNoticeFileActionText(file, noticeDate)),
       isRequired: parsed.isRequired,
     };
   });
@@ -934,7 +1159,7 @@ function getDocumentRowCopy(
 ): NoticeFileRowCopy {
   const kindName = NOTICE_FILE_KIND_NAMES[file.kind];
   const actionText = getNoticeFileActionText(file, noticeDate);
-  const formatDescription = `${file.format} · ${actionText}`;
+  const formatDescription = getNoticeFileFormatDescription(file, actionText);
   const parsedName = parseNoticeFileName(file.fileName).name;
   const copy = { file, isRequired: false };
 
@@ -952,7 +1177,9 @@ function getDocumentRowCopy(
   const hasDistinctFormats =
     new Set(sameKindFiles.map((item) => item.format)).size === sameKindFiles.length;
   if (hasDistinctFormats) {
-    return { ...copy, title: `${kindName} ${file.format}`, description: actionText };
+    const formatName = getNoticeFileFormatName(file);
+    const title = formatName ? `${kindName} ${formatName}` : kindName;
+    return { ...copy, title, description: actionText };
   }
   return parsedName
     ? { ...copy, title: parsedName, description: `${kindName} · ${formatDescription}` }
@@ -1062,7 +1289,7 @@ export function listRentRowNotes(row: RentConditionRow): string[] {
 }
 
 /** 값 상태별 안내 줄. 값이 있거나 해당 없음이면 null */
-export function getRentStatusNote(status: RentValueStatus): string | null {
+function getRentStatusNote(status: RentValueStatus): string | null {
   switch (status) {
     case 'NOT_STATED':
       return '공고문에 금액이 없어요. 공급기관에 확인해 주세요.';
@@ -1125,7 +1352,7 @@ const CONVERSION_DIRECTION_LABELS: Record<DepositConversionDirection['direction'
 };
 
 /** 연 이율 0.035 → '3.5%' (Figma 「전환율 연 6.0%」처럼 소수 한 자리) */
-export function formatAnnualRate(rate: number): string {
+function formatAnnualRate(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
 }
 
@@ -1206,4 +1433,13 @@ export function getConversionChangeText(
   return rentDiff < 0
     ? `기본보다 월 ${formatWon(-rentDiff)} 줄었어요`
     : `기본보다 월 ${formatWon(rentDiff)} 늘었어요`;
+}
+
+/** 단지 생활시설 거리(A28). 1km 미만은 m, 이상은 소수 한 자리 km. 예: 624 → '624m', 1000 → '1km' */
+export function formatDistance(meters: number): string {
+  if (meters < 1000) {
+    return `${Math.round(meters)}m`;
+  }
+  const km = Math.round(meters / 100) / 10;
+  return `${km}km`;
 }

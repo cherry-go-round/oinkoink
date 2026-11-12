@@ -22,10 +22,12 @@ from oinkoink_ai.extract.convert_data import ConvertedData
 from oinkoink_ai.extract.convert_docs import ConvertedDocs
 from oinkoink_ai.extract.rules import DataValidator, DocValidator, Validator
 from oinkoink_ai.parse.document import ClauseExtra
+from oinkoink_ai.reference.urban_income import find_data_year, list_reference_amounts
 from oinkoink_ai.schema.codes import (
     ConversionLimitKind,
     FailureReason,
     LocatorKind,
+    LookupTableOrigin,
     MemberRelation,
 )
 from oinkoink_ai.schema.models import Clause, LookupTable, Rule
@@ -40,6 +42,7 @@ from oinkoink_ai.validate.numbers import (
     list_source_month_days,
     list_source_numbers,
 )
+from oinkoink_ai.validate.shapes import is_unsupported_without_placeholder
 
 NOT_COVERED = "NOT_COVERED"
 OUT_OF_SCOPE = "OUT_OF_SCOPE"
@@ -132,6 +135,10 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
             *validate_household_scopes(converted),
             *validate_period_direction(converted),
             *validate_disqualification_mix(converted),
+            *validate_sigungu_values(converted),
+            *validate_birth_date_compare(converted),
+            *validate_member_branch_size(converted),
+            *validate_unsupported_placeholder(converted),
         ]
 
     return validate
@@ -377,6 +384,125 @@ def validate_disqualification_mix(converted: ConvertedBundle) -> list[ObjectFail
     return failures
 
 
+def validate_sigungu_values(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """시·군·구 칸을 시·도 이름만으로 비교한 규칙(501 정선 B16 `spouse_residence_sigungu ==
+    "강원특별자치도"`). 사용자 값은 「강원특별자치도 정선군」이라 맞는 사람이 없다.
+
+    재추출 뒤에도 남으면 UNRESOLVED가 되어 엔진이 「지원 가능」을 내지 않는다.
+    """
+    detail = (
+        "시·군·구 칸(…_sigungu) 값은 「강원특별자치도 정선군」처럼 시·도를 붙인 시·군·구다. "
+        "시·도 조건은 시·도 칸(residence_sido·workplace_sido·spouse_residence_sido·"
+        "spouse_workplace_sido)으로 쓴다"
+    )
+    failures = []
+    for rule in converted.rules:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        if any(_has_bare_sido_value(node) for node in _iter_nodes(condition)):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def validate_unsupported_placeholder(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """미등록 규칙이 아는 칸만 쓰고 칸 없는 요건을 뺀 것(-500, `unsupported_without_placeholder`).
+
+    표현되는 요건만 쓰면 엔진이 아는 조건으로 거르지 못해 늘 확인 필요다(-639). 재추출 지시로
+    자리표시를 받는다. 재추출 뒤에도 남으면 지금처럼 확인 필요다.
+    """
+    detail = (
+        "미등록(UNSUPPORTED) 규칙은 원문 요건 모양(all·any)을 그대로 쓰고, 컬럼이 없는 요건 자리에 "
+        '{"cmp": "==", "left": {"user": "NO_COLUMN|<원문 요건 짧게>"}, '
+        '"right": {"const": true}} 를 둔다. '
+        "표현되는 요건만 남기지 않는다"
+    )
+    return [
+        ObjectFailure(
+            converted.keys.get(rule.rule_id, rule.rule_id), FailureReason.SCHEMA_INVALID, detail
+        )
+        for rule in converted.rules
+        if is_unsupported_without_placeholder(rule)
+    ]
+
+
+def validate_birth_date_compare(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """신청자 생년월일을 날짜 상수와 한쪽으로 비교한 규칙(524 김제 B01 `날짜 <= birth_date`).
+
+    「1966.09.07. 이전 출생」(60세 이상)을 이후 출생으로 뒤집어 쓰기 쉽다. 나이는 date_diff로
+    쓰게 재추출한다. 세대원 생년월일(출생자녀 「2023.3.28 이후 출생」 등)은 날짜 비교가 맞아 뺀다.
+    재추출 뒤에도 남으면 UNRESOLVED가 되어 엔진이 「지원 가능」을 내지 않는다.
+    """
+    detail = (
+        "신청자 나이 요건은 생년월일을 날짜와 비교하지 않고 "
+        "date_diff(birth_date → 기준일, years)로 쓴다. 「1966.09.07. 이전 출생」 → 만 60세 이상"
+    )
+    failures = []
+    for rule in converted.rules:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        if any(_compares_birth_date(node) for node in _iter_nodes(condition)):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def validate_member_branch_size(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """세대원 갈래(`is_household_head == false`)가 기준표를 세대 가구원수로 찾는 규칙(524 정선 B10·
+    SH B20). 「신청자가 세대원인 경우 신청자 본인 기준」이면 가구원수는 1이다. 세대 인원으로
+    찾으면 같은 등본 부모 수만큼 기준이 올라가거나 표에 없는 칸이 되어 판정 불가가 된다.
+    """
+    detail = (
+        "세대원 갈래(is_household_head == false)는 본인 기준이라 기준표 가구원수 키를 "
+        '{"const": 1}로 쓴다. 세대범위 household_size를 쓰지 않는다'
+    )
+    failures = []
+    for rule in converted.rules:
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        if any(_is_member_branch_with_size(node) for node in _iter_nodes(condition)):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def _is_member_branch_with_size(node: dict[str, Any]) -> bool:
+    """`all` 안에 `is_household_head == false`와 `derived household_size`가 함께 있는지."""
+    parts = node.get("all")
+    if not isinstance(parts, list):
+        return False
+    member_branch = any(
+        isinstance(p, dict)
+        and p.get("cmp") == "=="
+        and (p.get("left") or {}).get("user") == "is_household_head"
+        and (p.get("right") or {}).get("const") is False
+        for p in parts
+    )
+    return member_branch and any(n.get("derived") == "household_size" for n in _iter_nodes(parts))
+
+
+def _compares_birth_date(node: dict[str, Any]) -> bool:
+    """`cmp`가 신청자 birth_date를 날짜 상수와 한쪽으로 비교하는지. 「1986.10.03.~2007.10.02. 출생」
+    같은 `between`은 양 끝이 원문 그대로라 방향을 틀릴 수 없어 뺀다(제주 B04)."""
+    if not node.get("cmp"):
+        return False
+    operands = [node.get("left"), node.get("right")]
+    has_birth = any(isinstance(o, dict) and o.get("user") == "birth_date" for o in operands)
+    has_date = any(
+        isinstance(o, dict) and isinstance(o.get("const"), str) and is_iso_date(o["const"])
+        for o in operands
+    )
+    return has_birth and has_date
+
+
+def _has_bare_sido_value(node: dict[str, Any]) -> bool:
+    """`in`·`cmp`가 _sigungu 칸을 띄어쓰기 없는 값(시·도 이름)과 비교하는지."""
+    if isinstance(node.get("in"), dict) and str(node["in"].get("user", "")).endswith("_sigungu"):
+        values = node.get("set") or []
+    elif node.get("cmp") and str((node.get("left") or {}).get("user", "")).endswith("_sigungu"):
+        values = [(node.get("right") or {}).get("const")]
+    else:
+        return False
+    return any(isinstance(v, str) and v.strip() and " " not in v.strip() for v in values)
+
+
 def _iter_nodes(tree: Any) -> Iterator[dict[str, Any]]:
     if isinstance(tree, dict):
         yield tree
@@ -454,6 +580,11 @@ def _check_table_cells(key: str, table: LookupTable, index: ClauseIndex) -> list
         [*table.source_clause_ids, *table.evidence_clause_ids], with_children=True
     )
     numbers = list_source_numbers(clauses, index.table_units)
+    if table.origin == LookupTableOrigin.EXTERNAL:
+        # 공고에 금액이 없어 도시근로자 월평균소득으로 채운 표(648):
+        # 그 연도의 참조 금액이면 근거로 본다
+        year = find_data_year(" ".join(c.text for c in clauses))
+        numbers = numbers | list_reference_amounts(year) if year is not None else numbers
     missing = [
         value
         for value in table.cells.values()

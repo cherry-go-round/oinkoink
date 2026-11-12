@@ -7,7 +7,7 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getPlainStepCopy, STEP_NAMES } from '../labels';
+import { getPlainStepCopy, isDirectCheckCondition, STEP_NAMES } from '../labels';
 import type {
   AnalysisTrack,
   ConditionsResponse,
@@ -39,6 +39,10 @@ interface JourneyAreaProps {
   onConditionInputPress: (condition: EligibilityCondition) => void;
   onPointsInputPress: (item: PointsItem) => void;
   onEvidencePress: (target: EvidenceTarget) => void;
+  /** 1단계 직접 확인 줄 「해당 없음」 체크·체크 풀기(-485) */
+  onDirectCheckChange: (condition: EligibilityCondition, checked: boolean) => void;
+  /** 근거가 없는 직접 확인 줄에서 공고 원문을 연다 */
+  onNoticeOpen: () => void;
 }
 
 interface StepEntry {
@@ -63,11 +67,16 @@ export function JourneyArea({
   onConditionInputPress,
   onPointsInputPress,
   onEvidencePress,
+  onDirectCheckChange,
+  onNoticeOpen,
 }: JourneyAreaProps) {
   const commonConditions =
     conditions?.conditions.filter((condition) => condition.scope.kind === 'COMMON') ?? [];
+  // 직접 확인 조건은 1단계 목록이 모아 보여 준다.
   const rankConditions =
-    conditions?.conditions.filter((condition) => condition.scope.kind === 'RANK') ?? [];
+    conditions?.conditions.filter(
+      (condition) => condition.scope.kind === 'RANK' && !isDirectCheckCondition(condition),
+    ) ?? [];
   // 1단계에서 막혔는지: 해당 유형이 아니거나, 공통 조건 미충족으로 신청 불가
   let isBlocked =
     track.idStatus !== 'MATCH' ||
@@ -94,6 +103,8 @@ export function JourneyArea({
             isLast={isLast}
             onInputPress={onConditionInputPress}
             onEvidencePress={onEvidencePress}
+            onDirectCheckChange={onDirectCheckChange}
+            onNoticeOpen={onNoticeOpen}
           />
         ) : isConditionsFailed ? (
           <JourneyStep number={number} state="off" label="신청 자격" isLast={isLast}>
@@ -153,7 +164,6 @@ export function JourneyArea({
             number={number}
             rank={ranking.rank}
             rankConditions={rankConditions}
-            levelCount={method?.rankLevels.length ?? 0}
             isLast={isLast}
             onInputPress={onConditionInputPress}
             onEvidencePress={onEvidencePress}

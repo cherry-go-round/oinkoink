@@ -12,7 +12,7 @@ from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract import build_bundles, create_extract_client, extract_rules
 from oinkoink_ai.extract.convert import ObjectFailure
 from oinkoink_ai.extract.llm_models import LLMExtraction, LLMRule
-from oinkoink_ai.extract.prompts import build_system_prompt
+from oinkoink_ai.extract.prompts import PROMPT_VERSION, build_system_prompt
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 
 NV = "NV-TEST-1"
@@ -238,7 +238,7 @@ def test_condition_prompt_sets_needs_review_by_passing() -> None:
     assert "거짓이어도 실제로는 참일 수 있을 때" in system
     assert "세대원 중 주택 소유자는 신청 불가" in system
     assert "요건에서 컬럼이 있는 사실의 범위가 원문보다 좁을 뿐이면" in system
-    assert "미성년 세대주에 형제자매 부양 포함" in system
+    assert "(예: 장애인에 배우자 포함, 출산자녀 수에 따른 소득 기준 가산)" in system
     assert "참·거짓을 실제로 바꿀 수 있을 때만" not in system
 
 
@@ -257,7 +257,8 @@ def test_condition_prompt_picks_benefit_column_and_minor_exception() -> None:
     assert '{"contains": {"user": "recipient_benefit_types"}' in system
     assert "부모 외 세대원의 수급처럼 맞는 칸이 없으면" in system
     assert "미성년 예외만은 미등록으로 두지 않습니다" in system
-    assert "형제자매 부양 등 표현 못 한 예외는 unextracted" in system
+    # 645-v1: 형제자매 부양도 minor_head_exception_type으로 쓴다(unextracted로 넘기지 않음)
+    assert "형제자매 부양 등 표현 못 한 예외는 unextracted" not in system
     assert "is_housing_benefit" not in system and "is_education_benefit" not in system
 
 
@@ -297,3 +298,229 @@ def test_condition_prompt_combines_parent_recipient_with_residence_and_age() -> 
 
     assert "부모 수급에 같이 사는지·나이 조건이 붙으면" in system
     assert '{"contains": {"user": "parents_recipient_status"}, "any_of": ["RECIPIENT"]}' in system
+
+
+def test_condition_prompt_gates_job_seeker_branch() -> None:
+    """494-v1: 졸업·최종 학교 유형 갈래에 is_job_seeker == true(정선 B10-02)."""
+    system = build_system_prompt()
+
+    assert (
+        "취업준비생 요건(졸업·중퇴 후 기간, 최종 학교 유형)을 쓰는 갈래에는 is_job_seeker == true"
+        in system
+    )
+
+
+def test_condition_prompt_keeps_defined_branches_and_spouse_subscription() -> None:
+    """542-v1: 정의 문장의 덧붙은 말, 신청 지역 단서, 본인 또는 배우자 청약저축."""
+    system = build_system_prompt()
+
+    assert '"직장에 재직 중이지 않은 취업준비생"은 is_job_seeker == true 하나로' in system
+    assert "신청할 수 있는 지역을 정한 단서" in system
+    assert "통과 조건(ELIGIBLE)으로 두지 않습니다" in system
+    assert (
+        '{"any": [has_subscription_account == true, spouse_has_subscription_account == true]}'
+        in system
+    )
+
+
+def test_condition_prompt_handles_rank_source_rest_rank_and_spouse() -> None:
+    """501-v1: 참조 순위 표 금지, 「앞 순위에 해당하지 않는 자」, 예비배우자·배우자 시·도(정선)."""
+    system = build_system_prompt()
+
+    assert "참조로 붙은 순위 표로는 만들지 않습니다" in system
+    assert "이 예외는 순위 부여 규칙에만 해당합니다" in system  # 공주 배점이 빠졌다
+    assert '{"not": {"any": [앞 순위 조건들]}}' in system
+    assert "예비신혼부부의 예비배우자도 배우자 칸으로" in system
+    assert "spouse_residence_sido" in system
+
+
+def test_condition_prompt_keeps_unjudgeable_points_as_unsupported_rules() -> None:
+    """501-v1: 칸이 없는 배점·요건도 미추출이 아니라 UNSUPPORTED 규칙(512 표본 공주·김제)."""
+    system = build_system_prompt()
+
+    assert "unextracted 에만 적지 않고 이 UNSUPPORTED 규칙으로 남깁니다" in system
+    assert "배우자 세대분리는 중복입주로서 입주 불가" in system
+    assert '중복 신청 시 전부 무효"와 다른 공고와의 중복 제한은 규칙이 아닙니다' in system
+
+
+def test_condition_prompt_splits_newlywed_type_and_youth_alternatives() -> None:
+    """495-v1: 신혼부부·한부모 유형 규칙과 요건 규칙 나누기, 자녀 나이 quantify, 사회초년생 대안."""
+    system = build_system_prompt()
+
+    assert "신혼부부·한부모가족 계층의 자격은 규칙 두 개로 나눕니다" in system
+    assert 'topic_code="OTHER_NEWLYWED_PERIOD"' in system
+    assert '"N세 이하 자녀"는 컬럼이 없는 사실이 아닙니다' in system
+    assert '{"member": "is_fetus"} == true' in system
+    assert "income_work_period <= 60(months)" in system
+    assert "income_work_period" in system  # 필요할 때 받는 정보로 옮겨 컬럼 목록에 들어간다
+
+
+def test_condition_prompt_keeps_priority_supply_order_out_of_eligibility() -> None:
+    """409-v1: 접수 안내 절의 선순위 대상은 규칙이 아니고, 선순위·후순위는 자격이 아니다(308340)."""
+    system = build_system_prompt()
+
+    assert "선순위·후순위 접수 대상을 다시 적은 것도 같습니다" in system
+    assert "청약 24회 이상 등)을 ELIGIBLE 규칙으로 만들지 않습니다" in system
+    assert '"공급 순서 — 선순위: …"' in system
+
+
+def test_condition_prompt_turns_prohibitions_into_disqualification_rules() -> None:
+    """409-v1: 외국인·배우자 자격검증 불가는 미추출이 아니라 결격 컬럼 규칙(338 ⑨)."""
+    system = build_system_prompt()
+
+    assert "금지 문장을 unextracted 에만 두지 않고 결격 컬럼 규칙으로 만듭니다" in system
+    assert 'nationality_status == "FOREIGNER", CANNOT_APPLY' in system
+    assert "spouse_is_unregistered_foreigner_or_overseas_korean == true, CANNOT_APPLY" in system
+
+
+def test_condition_prompt_writes_birth_age_and_child_count() -> None:
+    """524-v1: 출생일 나이는 date_diff, 미성년 자녀 수는 agg count(김제 B01·든든 B04)."""
+    system = build_system_prompt()
+
+    assert "생년월일을 날짜와 한쪽으로 비교하지 않습니다" in system
+    assert '"1966.09.07. 이전 출생자(만 60세 이상)"' in system
+    assert '"N세 미만 자녀 M명 이상"(다자녀 등)도 컬럼이 없는 사실이 아닙니다' in system
+    assert "세대원 갈래를 빼면 같은 등본 부모 소득까지 더해져" in system  # 정선 B10, LHH-13
+    assert "세대원 갈래는 본인 기준이라 기준표의 가구원수 키도" in system
+
+
+def test_condition_prompt_keeps_residence_and_skips_status_income_gate() -> None:
+    """622-v1: 총칙의 거주 요건은 규칙, 신분별 소득·자산 표는 신청 단계 규칙 없음(영구임대)."""
+    system = build_system_prompt()
+
+    assert "총칙 문장에 지역 이름까지 적힌 거주 요건은" in system
+    assert "residence_sigungu in [시·도를 붙인 다섯 구 이름]" in system
+    assert "소득·자산 기준이 신분·순위마다 다르게 정해져 있으면" in system
+    assert "신청 단계(APPLY) 소득·자산·자동차 규칙을 만들지 않습니다" in system
+
+
+def test_condition_prompt_adds_minor_children_axis_to_newborn_surcharge() -> None:
+    """488-v1: 출생자녀 가산이 기준일 전 미성년 자녀 수로도 갈리면 축을 하나 더(SH·정선)."""
+    system = build_system_prompt()
+
+    assert "기준일 전 미성년 자녀 세대범위를 하나 더 둡니다" in system
+    assert "기준일 이후 1명 + 기준일 전 1명 이상 → 20%p" in system
+    assert "기존 미성년 자녀 합산처럼 표현하지 못한 조건" not in system
+
+
+def test_selection_and_lease_prompts_for_no_limit_and_lease_terms() -> None:
+    """497-v1: 예비자 유지기간 영구는 no_limit, 공고 단위 임대기간 지시(SH 행복)."""
+    from oinkoink_ai.extract.prompts import build_lease_system_prompt, build_selection_system_prompt
+
+    assert '{"waitlist_validity": {"no_limit": true}}' in build_selection_system_prompt()
+    lease = build_lease_system_prompt()
+    assert "최대 거주기간이 공급 대상(계층)마다 다르면 max_years 는" in lease
+
+
+def test_condition_prompt_keeps_unsupported_shape_with_placeholder() -> None:
+    """639-v1: 미등록 규칙도 원문 모양 그대로, 칸 없는 요건 자리에 NO_COLUMN(영구임대 사목·아목)."""
+    system = build_system_prompt()
+
+    assert '"NO_COLUMN|<원문 요건 짧게>"' in system
+    assert "표현되는 요건만 남기고 빠진 요건을 지우지 않습니다" in system
+    assert "NO_COLUMN|수급자 선정기준 소득인정액 이하" in system
+    assert "빠진 대안 자리에 아래 NO_COLUMN 자리표시를 둡니다" in system
+    assert "condition_json 에는 표현되는 대안을 쓰고, 빠진 대안은 unextracted 에" not in system
+
+
+def test_condition_prompt_writes_minor_head_exception_types() -> None:
+    """645-v1: 미성년 예외는 세대주 + minor_head_exception_type(원문에 있는 유형만)."""
+    system = build_system_prompt()
+
+    assert '{"in": {"user": "minor_head_exception_type"}, "set": [원문에 있는 유형]}' in system
+    assert '형제자매를 부양하는 미성년 세대주 → "SUPPORTS_SIBLINGS"' in system
+    assert "[is_household_head == true, has_children == true]" not in system
+
+
+def test_condition_prompt_combines_household_and_newborn_income_surcharge() -> None:
+    """646-v1: 가구원수 가산과 출산자녀 가산을 더한 비율 열로 소득 기준표 칸을 계산(LH 국민임대)."""
+    system = build_system_prompt()
+
+    assert "두 가산을 더한 비율의 열을 씁니다" in system
+    assert "가구원 수 축 × 출산자녀 수 축 × 기준일 전 미성년 자녀 수 축" in system
+    assert "「비율 구분」을 칸 없는 요건(NO_COLUMN)으로 두지 않습니다" in system
+
+
+def test_condition_prompt_uses_date_range_of_period() -> None:
+    """643-v1: 기간 요건을 원문이 날짜 범위로도 적으면 그 첫날로(SH 강북 혼인 7년, 618 SDP-13)."""
+    system = build_system_prompt()
+
+    assert "원문이 그 기간을 날짜 범위로도 적으면" in system
+    assert '"right": {"const": "2019-10-26"}' in system
+    assert '"N년 이내"·"N개월 이내"·"N일 이내"는 cmp "<" N' in system
+
+
+def test_condition_prompt_writes_percent_table_when_amounts_missing() -> None:
+    """648-v1: 공고에 금액이 없으면 비율 표(EXTERNAL·percent), 금액은 코드가 채움(김제)."""
+    system = build_system_prompt()
+
+    assert 'origin="EXTERNAL", unit="percent"' in system
+    assert "금액을 짐작해 넣거나 NO_COLUMN·미등록으로 두지 않습니다" in system
+
+
+def test_doc_prompt_uses_rank_codes_from_input() -> None:
+    """652-v1: 서류 호출은 입력 끝 순위 항목의 코드로 순위 자격 증빙을 잇는다(영구임대)."""
+    from oinkoink_ai.extract.prompts import build_doc_system_prompt
+
+    system = build_doc_system_prompt()
+
+    assert '"이 공고의 순위 항목" 목록의 순위 자격을 증빙하면 그 코드를 씁니다' in system
+
+
+def test_condition_prompt_splits_ranks_by_house_type() -> None:
+    """667-v1: 주택형마다 순위 기준이 다르면 주택형 조건을 붙이고, 청약통장이 있을 때만 묻는
+    칸은 통장 있음과 함께 묶는다(GH 국민임대 안성공도)."""
+    system = build_system_prompt()
+
+    assert '{"in": {"unit_attr": "house_type"}, "set": ["39형", "49형"]}' in system
+    assert "한 주택형 묶음의 기준을 빼고 다른 묶음만 내지 않습니다" in system
+    assert '"right": {"const": true}}, 그 조건]} 처럼 통장 있음을 함께 묶습니다' in system
+    assert '{"unit_attr": "house_type"}  (주택형마다 기준이 다를 때 그 주택형)' in system
+
+
+def test_condition_prompt_compares_unit_district() -> None:
+    """690-v1: 「해당 자치구」는 모집단위 자치구(`unit_attr: "gu"`)와 비교하고, 상수나 미등록으로
+    두지 않는다(SH 행복 우선공급)."""
+    system = build_system_prompt()
+
+    assert (
+        '{"cmp": "==", "left": {"user": "residence_sigungu"}, "right": {"unit_attr": "gu"}}'
+        in system
+    )
+    assert 'residence_sigungu != {"unit_attr": "gu"} 를 all 로 묶습니다' in system
+    assert "이 꼴을 미등록(UNSUPPORTED)으로 두지 않습니다" in system
+
+
+def test_data_prompt_keeps_month_only_schedules() -> None:
+    """613-v1: 달까지만 있는 일정은 TBD + source_text(SH 311962·311965 입주·계약)."""
+    from oinkoink_ai.extract.prompts import build_data_system_prompt
+
+    system = build_data_system_prompt()
+
+    assert '날짜가 달까지만 있으면(예: "2027. 2월 ~ 3월 예정"' in system
+    assert "없는 날(日)을 1일·말일로 채우지 않습니다" in system
+    assert "일정마다 같은 원문으로 한 줄씩 냅니다" in system
+
+
+def test_data_prompt_pairs_last_date_in_flow_chart() -> None:
+    """487-v1: 흐름도 그림에서 남은 날짜·단계가 하나씩이면 짝짓는다(공주 예비자 발표 26.12.30)."""
+    from oinkoink_ai.extract.prompts import build_data_system_prompt
+
+    system = build_data_system_prompt()
+
+    assert "위치로 짐작해 날짜를 붙이지 않습니다" in system
+    assert "남은 날짜와 남은 단계가 하나씩뿐이면 그 둘은 짝짓습니다" in system
+    assert "INDIVIDUAL_NOTICE 는 날짜가 없을 때만입니다" in system
+    assert "서류를 낼 사람(서류제출 대상자)을 알리는 일정만 DOC_TARGET_ANNOUNCE" in system
+    assert PROMPT_VERSION == "487-v1"
+
+
+def test_estimate_credits_with_cache_and_batch() -> None:
+    """1크레딧 = $0.0001. Haiku 1천 토큰당 1.0·5.0, 캐시 쓰기 2배·읽기 0.1배, 배치 0.5배(515)."""
+    from oinkoink_ai.extract.rules import estimate_credits
+
+    assert estimate_credits("claude-haiku-5-5", 10_000, 1_000) == 15
+    assert estimate_credits("claude-sonnet-5-5", 1_000, 100) == 30
+    assert estimate_credits("claude-sonnet-5-5", 100, 100, cache_write_tokens=18_000) == 732
+    assert estimate_credits("claude-sonnet-5-5", 100, 100, cache_read_tokens=18_000) == 48
+    assert estimate_credits("claude-sonnet-5-5", 1_000, 100, batch=True) == 15

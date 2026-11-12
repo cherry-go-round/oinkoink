@@ -3,6 +3,7 @@ import {
   canLeaveManualInput,
   createInitialAnswers,
   findDuplicateRecords,
+  getRecordStatusFields,
   getStepProgress,
   isFieldEnabled,
   isItemsStepSkipped,
@@ -141,6 +142,82 @@ describe('표기', () => {
     expect(getPriorityOptionLabel(youthOptions[0], options)).toBe('1순위 · 수급자');
     expect(getPriorityOptionLabel(youthOptions[4], options)).toBe('3순위');
   });
+
+  it('같은 순위의 원문 표기가 같으면 거주 지역 요약으로 나눈다(-672)', () => {
+    const rule = {
+      trackId: 'gongju',
+      itemCode: null,
+      sourceLabel: '선정방법 2순위',
+      subjectLabel: null,
+    };
+    const options = [
+      {
+        ...rule,
+        optionId: 'gongju:R-1',
+        rank: 1,
+        conditionId: 'R-1',
+        regionLabel: '충청남도 공주시 거주',
+      },
+      {
+        ...rule,
+        optionId: 'gongju:R-2',
+        rank: 2,
+        conditionId: 'R-2',
+        regionLabel: '대전광역시 유성구 거주',
+      },
+      {
+        ...rule,
+        optionId: 'gongju:R-3',
+        rank: 2,
+        conditionId: 'R-3',
+        regionLabel: '천안시·아산시 외 4곳 거주',
+      },
+      { ...rule, optionId: 'gongju:R-4', rank: 2, conditionId: 'R-4', regionLabel: null },
+    ];
+
+    expect(options.map((option) => getPriorityOptionLabel(option, options))).toEqual([
+      '1순위',
+      '2순위 · 대전광역시 유성구 거주',
+      '2순위 · 천안시·아산시 외 4곳 거주',
+      '2순위 · 선정방법 2순위',
+    ]);
+  });
+
+  it('원문 표기가 번호뿐이면 대상 이름으로 나눈다(-672)', () => {
+    const rule = { trackId: 'ochi', rank: 1, regionLabel: null };
+    const options = [
+      {
+        ...rule,
+        optionId: 'ochi:R-1',
+        conditionId: 'R-1',
+        itemCode: 'WELFARE_BASIC',
+        sourceLabel: '일반공급 1순위 가.',
+        subjectLabel: '생계급여·의료급여 수급자',
+      },
+      {
+        ...rule,
+        optionId: 'ochi:R-2',
+        conditionId: 'R-2',
+        itemCode: 'OTHER_NATIONAL_MERIT',
+        sourceLabel: '일반공급 1순위 나.',
+        subjectLabel: '국가유공자 등 또는 그 유족',
+      },
+      {
+        ...rule,
+        optionId: 'ochi:R-3',
+        conditionId: 'R-3',
+        itemCode: 'INCOME',
+        sourceLabel: '일반공급 1순위 차.',
+        subjectLabel: null,
+      },
+    ];
+
+    expect(options.map((option) => getPriorityOptionLabel(option, options))).toEqual([
+      '1순위 · 수급자',
+      '1순위 · 국가유공자 등 또는 그 유족',
+      '1순위 · 일반공급 1순위 차.',
+    ]);
+  });
 });
 
 describe('③ 선택지', () => {
@@ -225,5 +302,21 @@ describe('재등록 확인', () => {
     });
 
     expect(findDuplicateRecords(records, 'mock-record-jeju', general)).toEqual([]);
+  });
+});
+
+describe('등록 요청의 상태 칸', () => {
+  it('진행 상태는 그대로 보내고 사유는 비운다', () => {
+    expect(getRecordStatusFields({ kind: 'PROGRESS', status: 'DOCUMENT_TARGET' })).toEqual({
+      status: 'DOCUMENT_TARGET',
+      terminationReason: null,
+    });
+  });
+
+  it('종료는 상태 모름과 사유로 보낸다', () => {
+    expect(getRecordStatusFields({ kind: 'TERMINATED', reason: 'NOT_SELECTED' })).toEqual({
+      status: 'UNKNOWN',
+      terminationReason: 'NOT_SELECTED',
+    });
   });
 });

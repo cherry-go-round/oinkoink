@@ -83,6 +83,14 @@ class DbRolePermissionTest {
     }
 
     @Test
+    void onlyAiWorkerReplacesUnknownUnitRegionsFromComplexes() {
+        String function = "housing.link_unit_regions_from_complexes(bigint, integer)";
+        assertThat(hasFunctionPrivilege("ai_worker", function)).isTrue();
+        assertThat(hasFunctionPrivilege("backend", function)).isFalse();
+        assertThat(hasFunctionPrivilege("ai_api", function)).isFalse();
+    }
+
+    @Test
     void appRolesCannotReachMigrationHistory() {
         ROLES.forEach(role -> assertThat(jdbcClient.sql("select has_schema_privilege(:role, 'public', 'USAGE')")
             .param("role", role).query(Boolean.class).single())
@@ -105,13 +113,29 @@ class DbRolePermissionTest {
         // Refresh 토큰(S15P31A303-166): backend만 CRUD, AI 계정은 없음
         expected.put("refresh_token", Map.of(
             "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("push_device", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("notification_preference", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("push_delivery", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("push_delivery_event", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("deadline_notification_run", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("deadline_notification_target", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
         // 약관 동의 내역(S15P31A303-167): backend만 CRUD, AI 계정은 없음
         expected.put("member_term_agreement", Map.of(
             "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
         // 회원 프로필 표(S15P31A303-281): backend만 CRUD, AI 계정은 없음
-        List.of("member_profile_basic", "member_profile_extra", "member_profile_checklist", "member_household_person")
+        List.of("member_profile_basic", "member_profile_extra", "member_profile_checklist", "member_household_person",
+            "member_profile_fact_history")
             .forEach(table -> expected.put(table, Map.of(
                 "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE"))));
+        // 회원 장소(S15P31A303-508): backend만 CRUD, AI 계정은 없음(회사·학교 위치라 AI에 주지 않는다)
+        expected.put("member_place", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
         expected.put("batch_job", Map.of(
             "backend", Set.of("SELECT"),
             "ai_api", Set.of("SELECT", "INSERT"),
@@ -123,6 +147,16 @@ class DbRolePermissionTest {
         expected.put("region", Map.of("backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT")));
         expected.put("recruitment_unit_region", Map.of(
             "backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT", "INSERT")));
+        // 공고 단지 위치(S15P31A303-505): ai_worker가 쓰고 다시 구할 때 덮어씀, backend는 읽기만
+        expected.put("notice_complex", Map.of(
+            "backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT", "INSERT", "UPDATE")));
+        // 공고별 주택 찜·저장한 주택(S15P31A303-533): backend만 CRUD, AI 계정은 없음
+        expected.put("notice_house_like", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+        expected.put("notice_bookmark", Map.of("backend", Set.of("SELECT", "INSERT", "DELETE")));
+        // 직접 확인 조건 「해당 없음」 체크(S15P31A303-665): backend만 CRUD, AI 계정은 없음
+        expected.put("direct_check_confirmation", Map.of(
+            "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
         return expected;
     }
 

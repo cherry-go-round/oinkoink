@@ -1,0 +1,128 @@
+{
+  "case_id": "SHH-18",
+  "product_key": "SH|HAPPY|행복주택",
+  "notice_version_id": "NV-SH428-1",
+  "judge_date": "2026-09-09",
+  "title": "취업준비생, 공고 자치구 밖(노원구) 거주 → 거주 시작일 해당 없음, 1순위·청년 1순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "has_children": false,
+      "owns_house": false,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_household_head": false,
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "birth_date": "2000-01-01",
+      "graduation_date": "2025-02-20",
+      "applicant_monthly_income": 0,
+      "applicant_total_assets": 10000000,
+      "applicant_car_value": 0,
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 노원구",
+      "is_university_student": false,
+      "is_job_seeker": true,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "owns_car": false,
+      "last_school_type": "UNIVERSITY"
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "PARENT",
+        "facts": {
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 3000000,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "PARENT",
+        "facts": {
+          "is_resident_together": false,
+          "owns_house": false,
+          "monthly_income": 2000000,
+          "total_assets": 100000000,
+          "car_value": 10000000
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "workplace_sido",
+      "workplace_sigungu",
+      "residence_start_date"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "STUDENT",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": "GENERAL",
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "취업준비생 ①-㉯ 졸업 후 2년 이내(2025.2.20. 졸업), 취업준비생은 거주지 기준 순위",
+      "pages": [
+        "공고문 p.24~25 4-2 대학생 계층"
+      ]
+    },
+    {
+      "condition": "본인+부모 소득 0+300만+200만 = 500만 ≤ 3인 기준",
+      "pages": [
+        "공고문 p.24~25 4-2 대학생 계층",
+        "공고문 p.21~22 소득기준"
+      ]
+    },
+    {
+      "condition": "공고 모집단위 자치구(강남·강동·강북·강서·구로·서대문·서초·성동·성북·용산·은평·중랑)에 살지 않아 거주 시작일을 묻지 않는다(해당 없음, -679). 일반공급 순위는 서울 거주로 1순위, 우선공급 「해당 자치구 거주」 배점은 받을 수 없다",
+      "pages": [
+        "공고문 p.24~25 4-2 대학생 계층"
+      ]
+    }
+  ],
+  "trap": null
+}

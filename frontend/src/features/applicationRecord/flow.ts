@@ -1,7 +1,7 @@
 // 신청 기록 등록의 화면 규칙. 칸 표시·자동 선택·단계 수·③ 선택지는 명세 B9와 Figma 「07-3 ② 분기」를 따른다.
 
 import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
-import { ALL_STATUS_OPTIONS, STATUS_FLOWS } from '@/features/home/statusFlow';
+import { ALL_STATUS_OPTIONS, STATUS_FLOWS } from '@/utils/statusFlow';
 import type { StatusFlow } from '@/features/home/types';
 
 import type {
@@ -13,6 +13,7 @@ import type {
   RecordAnswers,
   RecordField,
   RecordStatusChoice,
+  RecordStatusFields,
 } from './types';
 
 export type RecordStep =
@@ -48,7 +49,7 @@ export function listSupplyClasses(
 }
 
 /** 두 칸을 모두 골랐을 때의 신청 구분. 하나라도 모르면 null이다. */
-export function findTrackId(form: ApplicationFormResponse, answers: RecordAnswers): string | null {
+function findTrackId(form: ApplicationFormResponse, answers: RecordAnswers): string | null {
   const applicantType = getAnsweredValue(answers.applicantType);
   const supplyClass = getAnsweredValue(answers.supplyClass);
   const matched = form.tracks.find(
@@ -195,6 +196,14 @@ export function isSameStatusChoice(
     return first.reason === second.reason;
   }
   return false;
+}
+
+/** ③ 선택 → B10·B11 상태 칸. 종료는 마지막 진행 상태를 묻지 않아 `UNKNOWN`과 사유로 보낸다. */
+export function getRecordStatusFields(choice: RecordStatusChoice): RecordStatusFields {
+  if (choice.kind === 'PROGRESS') {
+    return { status: choice.status, terminationReason: null };
+  }
+  return { status: 'UNKNOWN', terminationReason: choice.reason };
 }
 
 /** 공고 링크 형식. 비워 두면 괜찮고, 적었으면 http(s) 주소만 받는다(명세 B11). */

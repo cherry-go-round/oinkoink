@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import { LinkLabel } from '@/components/LinkLabel';
 import { colors } from '@/theme/colors';
 import type { EvidenceTarget } from '@/features/evidence/types';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -54,7 +55,7 @@ export function TrackIdentificationBlock({
             }
             hitSlop={spacing[8]}
           >
-            <Text style={styles.link}>공고문에서 보기 ›</Text>
+            <LinkLabel label="공고문에서 보기" style={styles.link} />
           </Pressable>
           <Text style={styles.locked}>확인 전에는 순위와 가점을 계산하지 않아요.</Text>
         </View>
@@ -140,7 +141,7 @@ const styles = StyleSheet.create({
     gap: spacing[8],
     paddingVertical: spacing[12],
     paddingHorizontal: fineSpacing[14],
-    borderRadius: radius[14],
+    borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
   },
   blocking: {

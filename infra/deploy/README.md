@@ -7,7 +7,7 @@ develop에 머지되면 CI 검사 통과 후 백엔드가 개발 서버에 자�
 ```
 develop에 머지 (push)
   ↓
-CI: lint → build → test                 검사용 Runner (docker executor)
+CI: be-check (lint → build → test)      검사용 Runner (docker executor)
   ↓ 모두 통과하면
 deploy-backend job                      배포용 Runner (shell executor, 서버에서 직접 실행)
   1. 지금 돌고 있는 이미지 기억 (되돌리기용)
@@ -15,7 +15,7 @@ deploy-backend job                      배포용 Runner (shell executor, 서버
   3. 컨테이너 교체 (infra/deploy/compose.yaml)
   4. 상태 확인: http://backend:8090/actuator/health 가 UP인지 최대 60초 (actuator는 관리 포트 8090. 응답이 없으면 이전 이미지처럼 8080도 확인)
        실패 → 이전 이미지로 되돌리고 job 실패 (파이프라인 빨간불, 서비스는 이전 버전으로 계속 동작)
-  5. 최근 3개를 제외한 옛 이미지 삭제
+  5. 최근 3개를 제외한 옛 이미지 삭제, 3일보다 오래된 빌드 캐시 삭제
   ↓
 https://oinkoink.kr/api 에 새 버전 반영
 ```
@@ -23,6 +23,7 @@ https://oinkoink.kr/api 에 새 버전 반영
 - 배포 job은 **develop에 push됐고** `backend/`·`infra/deploy/deploy-backend.sh`·`infra/deploy/compose.yaml`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다. MR·작업 브랜치에서는 생기지 않는다.
 - 배포는 한 번에 하나씩, 먼저 머지된 것부터 실행된다(`resource_group: dev-server`). 배포 도중에는 취소되지 않는다. 자세한 동작은 [배포 순서와 오래된 배포 차단](#배포-순서와-오래된-배포-차단).
 - GitLab **Operate → Environments → dev**에 배포 기록이 남는다.
+- 5단계의 빌드 캐시 정리(`docker builder prune -f --filter until=72h`)는 배포마다 생기는 캐시가 상한 없이 쌓여 77.6GB까지 찬 일 때문에 넣었다(S15P31A303-632). 정리에 실패해도 배포는 성공으로 끝난다. 서버에서 손으로 정리할 때도 `docker volume prune`·`docker system prune --volumes`는 쓰지 않는다. 예전 DB 데이터가 든 볼륨이 지워질 수 있다.
 
 ## 배포 순서와 오래된 배포 차단
 
@@ -179,8 +180,13 @@ done
 | S3 접근 키 | 예 | `infra/s3/README.md` "접근 키 보관" |
 | `JWT_SECRET` | 예 | JWT 서명 비밀값. `openssl rand -base64 48`의 **출력값**을 붙여 넣는다(S15P31A303-166) |
 | `KAKAO_CLIENT_ID` | 예 | 카카오 콘솔 → 앱 키 → REST API 키 |
+| `KAKAO_APP_ID` | 예 | 카카오 콘솔 → 내 애플리케이션 → 앱의 **앱 ID**(숫자만). 앱 SDK 로그인 토큰이 우리 앱의 것인지 확인한다. REST API 키와 다른 값이다(S15P31A303-575) |
 | `KAKAO_CLIENT_SECRET` | 아니오 | 카카오 콘솔 → 보안 → Client Secret을 켰을 때만 |
 | `KAKAO_REDIRECT_URI` | 아니오 | 카카오 콘솔에 등록한 Redirect URI. 없으면 `https://oinkoink.kr/auth/kakao/callback`(S15P31A303-335) |
+| `TMAP_APP_KEY` | 아니오 | SK open API 콘솔의 TMAP 대중교통 상품 앱 키. 없으면 출퇴근 경로(A29)가 모두 `UNAVAILABLE`이다(S15P31A303-508) |
+| `TRANSIT_DAILY_CALL_LIMIT` | 아니오 | TMAP 하루(KST) 호출 상한. 없으면 200. `0`이면 부르지 않는다(비상 정지, S15P31A303-508) |
+| `KAKAO_LOCAL_REST_API_KEY` | 아니오 | 장소 찾기(U10)에 쓰는 카카오 REST API 키. 없으면 `KAKAO_CLIENT_ID`를 쓴다. 그 키에서 로컬 API가 막혀 있으면 카카오 콘솔에서 「카카오맵」 사용을 켠다(S15P31A303-627) |
+| `JUDGMENT_SEND_FACT_HISTORY` | 아니오 | 판정 요청에 프로필 시점별 값(`person.fact_history`)을 실을지. 없으면 `false`. 판정 엔진 0.7.0(S15P31A303-624)이 배포된 뒤 `true`로 켜고 백엔드 컨테이너를 새로 만든다. 엔진보다 먼저 켜면 값이 바뀐 회원의 판정이 422로 실패한다(S15P31A303-578) |
 
 비밀값이 아닌 판정 API 주소(`JUDGMENT_API_BASE_URL`)는 이 파일이 아니라 `compose.yaml`의 `environment`에 있다(S15P31A303-397).
 
@@ -196,7 +202,7 @@ sudo awk -F= '{ printf "%s 길이=%d\n", $1, length($2) }' /opt/oinkoink/env/bac
 ## 배포가 실패했을 때
 
 1. **GitLab 파이프라인**: develop 파이프라인에서 빨간 job을 연다.
-   - `be-lint`·`be-build`·`be-test`가 빨갛다 → 코드 문제. 배포는 시작되지 않았고 서버는 그대로다.
+   - `be-check`(또는 `fe-check`·`ai-check`)가 빨갛다 → 코드 문제. 배포는 시작되지 않았고 서버는 그대로다. job 로그의 접는 구역(lint·build·test) 중 어디서 멈췄는지 본다.
    - `deploy-backend`가 빨갛다 → 로그에서 어느 단계(`[1/5]`~`[5/5]`)에서 멈췄는지 본다.
 2. **상태 확인 실패(4단계)**: job 로그에 백엔드의 최근 로그 50줄이 찍히고, 이전 버전으로 자동으로 되돌린다. 되돌리기 성공 메시지가 있으면 서비스는 정상이다. 원인을 고쳐서 다시 머지한다.
 3. **서버에서 직접 확인** (MobaXterm):
@@ -226,20 +232,20 @@ AI 이미지 하나(`ai/Dockerfile`)로 컨테이너 두 개를 띄운다. 둘 �
 | 컨테이너 | 하는 일 | 접근 | 메모리 | 비밀값 파일 |
 | --- | --- | --- | --- | --- |
 | `oinkoink-ai-api` | 판정 API, 배치 트리거 받기 | 내부망 `http://ai-api:8000` (backend가 부름) | 512MB | `/opt/oinkoink/env/ai-api.env` (`POSTGRES_*`, 지금은 없어도 뜬다) |
-| `oinkoink-ai-worker` | 계속 떠 있으면서 DB 작업 테이블을 보고 배치(수집→파싱→추출→저장)를 돌림. 1개만 | 없음 | 1GB | `/opt/oinkoink/env/ai-worker.env` (필수) |
+| `oinkoink-ai-worker` | 계속 떠 있으면서 DB 작업 테이블을 보고 배치(수집→파싱→추출→저장)를 돌림. 1개만 | 없음 | 3GB | `/opt/oinkoink/env/ai-worker.env` (필수) |
 
 **배치 시각은 서버가 아니라 backend(Spring 스케줄러)가 정한다.** 정해진 시각에 backend가 ai-api에 트리거를 보내면 ai-api가 작업 행을 남기고, ai-worker가 그 작업을 가져가 처리한다. 서버에 cron은 없다.
 
 스케줄러는 기본으로 꺼져 있다(S15P31A303-390). **켜는 순간 매일 GMS·Upstage 크레딧을 쓴다.** 켤 때는 차례대로 한다.
 
-1. `ai-worker.env`의 배치 상한을 운영 값으로 맞춘다(`BATCH_MAX_NOTICES`, `BATCH_CREDIT_LIMIT`). 첫 실행용 `GMS_NOTICE_CREDIT_*`는 지운다. env 값은 컨테이너를 새로 만들어야 읽힌다.
+1. `ai-worker.env`의 배치 상한을 운영 값으로 맞춘다(`BATCH_MAX_NOTICES`, `BATCH_CREDIT_LIMIT`. Claude API 직접 호출이면 공고를 모을 때 미리 세는 `BATCH_NOTICE_CREDIT_ESTIMATE`, 기본 2,500, -529). 첫 실행용 `GMS_NOTICE_CREDIT_*`는 지운다. env 값은 컨테이너를 새로 만들어야 읽힌다.
 2. `backend.env`에 `NOTICE_BATCH_SCHEDULER_ENABLED=true`를 넣고 backend를 새로 만든다. 시각은 기본 매일 05:00(서울)이고 `NOTICE_BATCH_SCHEDULER_CRON`으로 바꾼다.
 3. 다음 날 `batch_job` 결과와 실제 차감액을 본다. 끄려면 값을 지우고 backend를 새로 만든다.
 
 ```
 develop에 머지 (push, ai/ 등이 바뀌었을 때)
   ↓
-CI: ai-lint → ai-build → ai-test        검사용 Runner
+CI: ai-check (lint → build → test)      검사용 Runner
   ↓ 모두 통과하면
 deploy-ai job                           배포용 Runner (resource_group: dev-server)
   1. 지금 돌고 있는 이미지 기억 (되돌리기용)
@@ -247,11 +253,11 @@ deploy-ai job                           배포용 Runner (resource_group: dev-se
   3. 두 컨테이너 교체 (infra/deploy/ai-compose.yaml)
   4. 상태 확인: ai-api /health 가 UP인지 최대 60초 + ai-worker가 15초 동안 재시작 없이 실행 중인지
        실패 → 둘 다 이전 이미지로 되돌리고 job 실패
-  5. 최근 3개를 제외한 옛 이미지 삭제
+  5. 최근 3개를 제외한 옛 이미지 삭제, 3일보다 오래된 빌드 캐시 삭제
 ```
 
 - job은 **develop에 push됐고** 이미지에 들어가는 파일(`ai/src/`·`ai/pyproject.toml`·`ai/uv.lock`·`ai/.python-version`·`ai/README.md`·`ai/Dockerfile`·`ai/.dockerignore`)이나 `infra/deploy/deploy-ai.sh`·`infra/deploy/ai-compose.yaml`이 바뀌었을 때만 생긴다.
-  - `ai/tests/`·`ai/eval/`·`.gitlab-ci.yml`만 바뀐 머지에서는 생기지 않는다. ai-worker를 교체하면 돌고 있던 배치가 끊기기 때문이다(S15P31A303-388). 검사(`ai-lint`·`ai-build`·`ai-test`)는 그대로 돈다.
+  - `ai/tests/`·`ai/eval/`·`.gitlab-ci.yml`만 바뀐 머지에서는 생기지 않는다. ai-worker를 교체하면 돌고 있던 배치가 끊기기 때문이다(S15P31A303-388). 검사(`ai-check`)는 그대로 돈다.
   - `ai/Dockerfile`의 COPY 대상을 바꾸면 `.gitlab-ci.yml` `deploy-ai`의 `changes` 목록도 함께 바꾼다.
   - `.gitlab-ci.yml`의 `deploy-ai` 정의만 바꾼 머지는 자동 배포되지 않는다. 바로 반영해야 하면 서버에서 `bash infra/deploy/deploy-ai.sh`를 수동 실행한다.
 - GitLab **Operate → Environments → dev-ai**에 배포 기록이 남는다.
@@ -265,7 +271,9 @@ deploy-ai job                           배포용 Runner (resource_group: dev-se
 sudo nano /opt/oinkoink/env/ai-worker.env
 #   GMS_API_KEY, UPSTAGE_API_KEY
 #   DATA_GO_KR_KEY (LH 공고 API, 수집기 -279. 포털이 준 키 그대로)
+#   JUSO_API_KEY, VWORLD_API_KEY, KAKAO_REST_API_KEY (선택, 단지 위치 -505. 비면 위치를 구하지 않고 worker는 그대로 뜬다)
 #   LOG_LEVEL (선택, 기본 INFO), AWS_REGION (기본 ap-northeast-2)
+#   LLM_PROVIDER=anthropic, ANTHROPIC_API_KEY (선택, -515. 넣으면 추출을 Claude API Message Batch·프롬프트 캐시로 한다. 비면 GMS)
 
 # ai-api.env: POSTGRES_*(ai_api 계정)만. -158 서버 작업에서 만든다. 배치 트리거(-229)부터 쓴다
 
@@ -372,6 +380,14 @@ cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특�
 - 무료 빌드 횟수를 1회 쓴다. 남은 횟수는 Expo 조직 `a303` → Settings → Billing(Usage)에서 본다.
 - MR 파이프라인에는 버튼이 없다. `EXPO_TOKEN`이 Protected라 develop·master에서만 받기 때문이다.
 
+**푸시 알림 준비물 (S15P31A303-666)**
+
+안드로이드 앱이 Expo 푸시 토큰을 받으려면 APK에 Firebase 설정이 들어가야 한다. 없으면 알림을 허용해도 기기가 서버에 등록되지 않고 화면에도 오류가 보이지 않는다.
+
+- Firebase 프로젝트 `REDACTED`에 안드로이드 앱 `kr.oinkoink.app`이 등록되어 있다.
+- 앱 설정 `frontend/google-services.json`은 커밋되어 있고 `app.json`의 `android.googleServicesFile`이 가리킨다. 비밀값이 아니며, 앱 fingerprint에 내용이 들어가므로 EAS 빌드와 CI OTA가 같은 파일을 봐야 한다. 파일을 바꾸면 새 APK가 필요하다.
+- 서버 발송용 FCM V1 서비스 계정 키는 Expo 프로젝트 → Credentials → Android에 올린다. 이 키는 비밀이라 저장소에 두지 않는다(`.gitignore`의 `*firebase-adminsdk*.json`).
+
 ## Nginx 배포
 
 `infra/nginx/compose.yaml`·`conf.d/`가 바뀌어 develop에 머지되면 `deploy-nginx` job이 서버의 `/opt/oinkoink/nginx`에 복사하고 reload한다(S15P31A303-290). 새 설정을 먼저 임시 컨테이너로 검사하고, 반영 후 웹·`/api` 확인에 실패하면 이전 설정으로 되돌린다. 흐름·서버 준비·실패했을 때는 `infra/nginx/README.md` "자동 배포"를 본다.
@@ -383,3 +399,7 @@ cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특�
 
 - DB는 배포와 분리해 `infra/db`에서 사람이 직접 띄운다(S15P31A303-277, `infra/db/README.md`). 자동 배포는 DB를 건드리지 않는다.
 - AI 컨테이너는 `ai-compose.yaml`로 따로 배포한다(S15P31A303-177). ai-worker의 진입점 확인 장치는 -229가 안정되면 진입점 한 줄로 줄인다.
+
+## Expo 푸시 발송 설정 (-600)
+
+백엔드 발송 작업은 기본 활성화되며 `PUSH_DELIVERY_ENABLED=false`로 중지할 수 있다. Expo 프로젝트에서 enhanced push security를 켠 경우 서버의 `/opt/oinkoink/env/backend.env`에 `EXPO_ACCESS_TOKEN`을 설정하고 컨테이너를 재생성한다. 토큰 값은 저장소나 로그에 넣지 않는다. Expo의 Android FCM·iOS APNs 자격 증명과 실기기 설정은 Expo 프로젝트에서 별도로 준비한다. ticket 접수와 receipt 성공은 기기 표시 성공이 아니다.

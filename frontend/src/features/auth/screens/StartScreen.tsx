@@ -4,15 +4,19 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { getAuthErrorMessage } from '../errorMessages';
 import { useAuth } from '../hooks/useAuth';
-import { requestKakaoAuthorizationCode } from '../kakaoAuthorization';
-import { DEFAULT_MOCK_LOGIN_SCENARIO, type MockLoginScenarioKey } from '../mocks';
+import { requestKakaoCredential } from '../kakaoAuthorization';
+import {
+  DEFAULT_MOCK_LOGIN_SCENARIO,
+  mockLoginScenarios,
+  type MockLoginScenarioKey,
+} from '../mocks';
 
 // Figma v3 `H0 시작 · v3`(`1326:5431`). 로고 이미지는 글자 둘레 여백을 잘라 낸 640×169이다.
 // Figma의 로고 박스 180×60은 여백 있는 원본(887×296) 기준이라, 여백을 자른 이미지에서는 130px가 같은 글자 크기다.
@@ -44,11 +48,11 @@ export function StartScreen() {
     setIsLoggingIn(true);
     setErrorMessage(null);
     try {
-      const authorizationCode = await requestKakaoAuthorizationCode(mockScenario);
-      if (!authorizationCode) {
+      const credential = await requestKakaoCredential(mockScenario);
+      if (!credential) {
         return;
       }
-      const status = await loginWithKakao(authorizationCode);
+      const status = await loginWithKakao(credential);
       if (status === 'SIGNUP_REQUIRED') {
         router.push('/signup');
       }
@@ -114,7 +118,12 @@ export function StartScreen() {
             {errorMessage}
           </Text>
         ) : null}
-        <MockScenarioSwitcher activeScenario={mockScenario} onScenarioChange={setMockScenario} />
+        <MockScenarioSwitcher
+          title="개발용 · 카카오 로그인 결과"
+          scenarios={mockLoginScenarios}
+          activeScenario={mockScenario}
+          onScenarioChange={setMockScenario}
+        />
       </View>
     </SafeAreaView>
   );

@@ -48,6 +48,20 @@ def test_unit_right_after_number(make_clause, text, expected) -> None:
     assert expected in _numbers(make_clause, text)
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("총 자산기준 2억4천5백만원 이하", 245_000_000),  # 643 SH 구로구 도전숙
+        ("2억 4천5백만 원", 245_000_000),
+        ("1억5천만원", 150_000_000),
+        ("5천만원", 50_000_000),
+        ("120백만원", 120_000_000),
+    ],
+)
+def test_digit_words_before_man(make_clause, text, expected) -> None:
+    assert expected in _numbers(make_clause, text)
+
+
 def test_loose_unit_in_text_allows_conversion(make_clause) -> None:
     values = _numbers(make_clause, "※ 단위: 천원. 총자산 181,600 이하")
 
@@ -139,3 +153,20 @@ def test_table_unit_applies_to_table_and_rows(make_clause) -> None:
     assert 345_000_000 in list_source_numbers([table], units)
     assert 379_000_000 in list_source_numbers([row], units)
     assert 345_000_000 not in list_source_numbers([table])
+
+
+def test_years_also_allow_months(make_clause) -> None:
+    """「총 5년 이내」를 개월 칸과 60으로 비교한다(495). 날짜의 연도는 아니다."""
+    numbers = _numbers(make_clause, "소득이 있는 업무에 종사한 기간이 총 5년 이내인 자")
+    assert {5, 60} <= numbers
+    dated = _numbers(make_clause, "2026년 11월 4일 공고, 2026.11.04")
+    assert 2026 * 12 not in dated and 26 * 12 not in dated and 11 * 12 not in dated
+
+
+def test_adult_means_nineteen(make_clause) -> None:
+    """「성년자」는 민법상 만 19세다. 원문에 숫자가 없어도 19를 허용한다(539, SH 공고)."""
+    adult = _numbers(make_clause, "주택공급신청자는 성년자(자녀를 부양하는 미성년 세대주 포함)")
+    plain = _numbers(make_clause, "주택공급신청자는 무주택세대구성원")
+
+    assert 19 in adult
+    assert 19 not in plain

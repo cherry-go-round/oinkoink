@@ -1,11 +1,12 @@
-import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ChoiceRow } from '@/components/ChoiceRow';
-import { SheetModal } from '@/components/SheetModal';
+import { Icon } from '@/components/Icon';
+import { RemovableChip } from '@/components/RemovableChip';
+import { SearchField } from '@/components/SearchField';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -27,8 +28,9 @@ interface InterestRegionSheetProps {
 }
 
 /**
- * 관심 지역 선택 시트(Figma `305:75`). 열 때마다 새로 그려지므로 닫으면 고르던 내용은 버려진다.
- * '적용'을 눌러야 홈에 반영된다.
+ * 관심 지역 선택 전체 화면(Figma `2012:1301`). 홈·공고 목록·내 정보에서 전체 화면 모달로 연다.
+ * 꽉 찬 페이지가 시트처럼 밀려 올라오면 어색해서 페이드로 바뀐다(11/11 결정).
+ * 열 때마다 새로 그려지므로 닫으면 고르던 내용은 버려지고, '적용하기'를 눌러야 반영된다.
  */
 export function InterestRegionSheet({
   regionOptions,
@@ -55,39 +57,36 @@ export function InterestRegionSheet({
   }
 
   return (
-    <SheetModal
-      onClose={onClose}
-      backdropLabel="관심 지역 선택 닫기"
-      sheetStyle={[styles.sheet, { paddingBottom: spacing[24] + insets.bottom }]}
-    >
-      {(close) => (
-        <>
-          <View style={styles.header}>
-            <Text style={styles.title}>관심 지역 선택</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="닫기"
-              hitSlop={spacing[8]}
-              onPress={close}
-              style={styles.closeButton}
-            >
-              <Text style={styles.closeLabel}>×</Text>
-            </Pressable>
-          </View>
+    <Modal animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <View style={styles.appBar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="닫기"
+            hitSlop={spacing[8]}
+            onPress={onClose}
+            style={styles.appBarSide}
+          >
+            <Icon name="x" size={24} color={colors.textPrimary} />
+          </Pressable>
+          <Text accessibilityRole="header" style={styles.title}>
+            관심 지역 선택
+          </Text>
+          <View style={styles.appBarSide} />
+        </View>
+
+        <View style={styles.body}>
           <Text style={styles.description}>
-            {'살고 싶은 지역의 공고를 모아볼게요.\n여러 지역을 선택할 수 있어요.'}
+            {'살고 싶은 지역의 공고를 모아 볼게요.\n여러 곳을 고를 수 있어요.'}
           </Text>
 
-          <View style={styles.searchBox}>
-            <Image source={require('@/assets/icons/search-small.svg')} style={styles.searchIcon} />
-            <TextInput
+          <View style={styles.searchRow}>
+            <SearchField
               value={query}
               onChangeText={setQuery}
-              placeholder="지역 검색"
-              placeholderTextColor={colors.textSecondary}
-              accessibilityLabel="지역 검색"
-              returnKeyType="search"
-              style={styles.searchInput}
+              onSubmit={() => undefined}
+              onClear={() => setQuery('')}
+              placeholder="시·군·구 이름으로 찾기"
             />
           </View>
 
@@ -99,24 +98,17 @@ export function InterestRegionSheet({
               contentContainerStyle={styles.chips}
             >
               {selectedRegions.map((region) => (
-                <Pressable
+                <RemovableChip
                   key={getRegionLabel(region)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${getRegionLabel(region)} 빼기`}
-                  onPress={() => handleRegionPress(region)}
-                  style={styles.chip}
-                >
-                  <Text style={styles.chipLabel}>{`${getRegionLabel(region)}  ×`}</Text>
-                </Pressable>
+                  label={getRegionLabel(region)}
+                  onRemove={() => handleRegionPress(region)}
+                />
               ))}
             </ScrollView>
           )}
 
           <View style={styles.lists}>
-            <ScrollView
-              style={styles.provinceList}
-              contentContainerStyle={styles.provinceListContent}
-            >
+            <ScrollView style={styles.provinceList} contentContainerStyle={styles.listContent}>
               {regionOptions.map(({ province }) => {
                 const isActive = trimmedQuery === '' && province === activeProvince;
                 return (
@@ -138,16 +130,14 @@ export function InterestRegionSheet({
               })}
             </ScrollView>
 
-            <ScrollView
-              style={styles.districtList}
-              contentContainerStyle={styles.districtListContent}
-            >
+            <ScrollView style={styles.districtList} contentContainerStyle={styles.listContent}>
               {visibleRegions.length === 0 ? (
                 <Text style={styles.emptyResult}>검색 결과가 없어요</Text>
               ) : (
                 visibleRegions.map((region) => (
                   <ChoiceRow
                     key={getRegionLabel(region)}
+                    variant="menu"
                     label={
                       trimmedQuery === '' && region.district !== null
                         ? region.district
@@ -160,21 +150,22 @@ export function InterestRegionSheet({
               )}
             </ScrollView>
           </View>
+        </View>
 
+        <View style={[styles.footer, { paddingBottom: spacing[12] + insets.bottom }]}>
           {error && (
             <Text accessibilityRole="alert" style={styles.error}>
               {error}
             </Text>
           )}
           <Button
-            label={`${selectedRegions.length}개 지역 적용`}
-            size="medium"
+            label={`${selectedRegions.length}곳 적용하기`}
             isDisabled={selectedRegions.length === 0}
             onPress={() => onApply(selectedRegions)}
           />
-        </>
-      )}
-    </SheetModal>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -199,69 +190,40 @@ function filterRegionsByQuery(regionOptions: RegionOption[], query: string): Int
   );
 }
 
+// Figma 「관심 지역 선택 · 전체 화면」(`2012:1301`). 두 칸의 줄 높이(44)·간격(2)·위아래 여백(6)을 맞춰 줄이 나란히 온다.
 const styles = StyleSheet.create({
-  sheet: {
-    position: 'absolute',
-    top: sizes.sheetTopOffset,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    gap: spacing[16],
-    paddingTop: spacing[16],
-    paddingHorizontal: spacing[20],
-    borderTopLeftRadius: radius[24],
-    borderTopRightRadius: radius[24],
+  screen: {
+    flex: 1,
     backgroundColor: colors.surface,
   },
-  header: {
+  appBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[8],
+    justifyContent: 'space-between',
+    height: sizes.topAppBarHeight,
+    paddingHorizontal: spacing[16],
+  },
+  appBarSide: {
+    width: spacing[24],
+    height: spacing[24],
   },
   title: {
-    ...textStyles.title18Bold,
-    flex: 1,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
   },
-  closeButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: sizes.closeButton,
-  },
-  closeLabel: {
-    ...textStyles.symbol22Regular,
-    color: colors.textSecondary,
+  body: {
+    flex: 1,
+    gap: spacing[16],
+    paddingTop: spacing[8],
+    paddingBottom: spacing[16],
+    paddingHorizontal: spacing[20],
   },
   description: {
     ...textStyles.body14Regular,
     color: colors.textSecondary,
   },
-  error: {
-    ...textStyles.body14Regular,
-    color: colors.statusError,
-  },
-  searchBox: {
+  searchRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[8],
-    height: sizes.searchBoxHeight,
-    paddingHorizontal: spacing[12],
-    borderRadius: radius[12],
-    backgroundColor: colors.bgSubtle,
-  },
-  searchIcon: {
-    width: sizes.searchIcon,
-    height: sizes.searchIcon,
-  },
-  // Android TextInput은 lineHeight를 주면 글자 윗부분이 잘려서 줄 높이를 뺀다.
-  searchInput: {
-    fontFamily: textStyles.body14Regular.fontFamily,
-    fontSize: textStyles.body14Regular.fontSize,
-    letterSpacing: textStyles.body14Regular.letterSpacing,
-    flex: 1,
-    height: '100%',
-    paddingVertical: 0,
-    color: colors.textPrimary,
   },
   chipScroll: {
     flexGrow: 0,
@@ -269,43 +231,34 @@ const styles = StyleSheet.create({
   chips: {
     gap: spacing[8],
   },
-  chip: {
-    justifyContent: 'center',
-    height: sizes.regionChipHeight,
-    paddingHorizontal: fineSpacing[10],
-    borderRadius: radius[16],
-    backgroundColor: colors.bgSubtle,
-  },
-  chipLabel: {
-    ...textStyles.body14Regular,
-    color: colors.textSecondary,
-  },
   lists: {
     flex: 1,
     flexDirection: 'row',
     gap: spacing[12],
   },
+  listContent: {
+    gap: fineSpacing[2],
+    paddingVertical: fineSpacing[6],
+  },
   provinceList: {
     flexGrow: 0,
     width: sizes.provinceListWidth,
-    borderRadius: radius[12],
+    paddingHorizontal: fineSpacing[6],
+    borderRadius: radius[16],
     backgroundColor: colors.bgSubtle,
   },
-  provinceListContent: {
-    paddingHorizontal: spacing[8],
-    paddingVertical: fineSpacing[6],
-  },
+  // 긴 시·도 이름(전남광주통합특별시)은 두 줄이 되므로 높이를 고정하지 않는다
   province: {
-    paddingVertical: spacing[12],
-    paddingLeft: fineSpacing[14],
-    paddingRight: fineSpacing[10],
-    borderRadius: radius[8],
+    justifyContent: 'center',
+    minHeight: sizes.choiceRowHeight,
+    paddingHorizontal: spacing[12],
+    borderRadius: radius[10],
   },
   activeProvince: {
     backgroundColor: colors.surface,
   },
   provinceLabel: {
-    ...textStyles.body14Regular,
+    ...textStyles.body14Medium,
     color: colors.textSecondary,
   },
   activeProvinceLabel: {
@@ -315,13 +268,22 @@ const styles = StyleSheet.create({
   districtList: {
     flex: 1,
   },
-  districtListContent: {
-    gap: spacing[4],
-  },
   emptyResult: {
     ...textStyles.body14Regular,
     paddingVertical: spacing[16],
     textAlign: 'center',
     color: colors.textSecondary,
+  },
+  footer: {
+    gap: spacing[8],
+    paddingTop: spacing[12],
+    paddingHorizontal: spacing[20],
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  error: {
+    ...textStyles.body14Regular,
+    color: colors.statusError,
   },
 });

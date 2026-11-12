@@ -16,11 +16,16 @@
 - ⑤ natural_key 중복: 세대범위·값참조표가 묶음끼리 같은 키를 내면 뒤의 것에 내용 해시를
   붙여 나눈다(convert와 같은 방식). 규칙은 ②에서 합치거나 충돌로 묶여 남지 않는다.
 - 경로 식별 조건: 합친 규칙에서 `type_condition`을 유도한다(`track_conditions`, 336).
-- 우선공급 요건: 원문이 "일반공급대상자의 요건을 모두 갖추고"이면 같은 대상 일반공급의 자격 규칙을
-  우선공급 경로에 복제한다(408). 우선공급에 같은 topic 규칙이 있으면 그것을 쓴다.
+- 우선공급·주거약자 요건: 원문이 "일반공급대상자의 요건을 모두 갖추고"이면 같은 대상 일반공급의 자격
+  규칙을 우선공급(408)·주거약자(657) 경로에 복제한다. 그 경로에 같은 topic 규칙이 있으면 그것을
+  쓴다.
 - 요건 배제: 자격완화 공고가 배제한 소득·총자산 요건을 신청 자격 규칙에서 뺀다(448).
 - 배점 중복: 한 배점표 항목이 코드 여럿으로 나뉘고 근거가 "중복 대상은 하나만 인정"이면 규칙에
   같은 `points_exclusive_group`을 넣는다(396).
+- 조건 없는 자리표시: 기준표가 없는 묶음이 낸 늘 참 미등록 자격 규칙이, 같은 경로·세대범위의
+  엔진 자격 규칙과 충돌 묶음이면 자리표시를 버리고 근거를 엔진 규칙에 합친다(653).
+- 출생자녀 가산: 「기존 미성년자녀도 포함하여 최대 2자녀」 문구가 있으면 기준일 이후 출생 수로 찾는
+  기준표에 기준일 전 미성년 자녀 축을 더한다(641, `birth_children.py`).
 - 값참조표·선정방식 합치기(③④), 양식 연결(⑥), 공고 행동·중복 제한(⑦)은 그 객체를 뽑는
   230에서 한다.
 """
@@ -40,13 +45,16 @@ from oinkoink_ai.schema.codes import (
     Certainty,
     EffectKind,
     FailureReason,
+    HouseholdItem,
     JudgmentMethod,
+    MemberRelation,
     RuleStage,
     ScopeUnitKind,
     SupplyClass,
     ValidationStatus,
 )
 from oinkoink_ai.schema.models import ApplyTrack, HouseholdScope, LookupTable, Rule
+from oinkoink_ai.validate.birth_children import add_prior_minor_axis
 from oinkoink_ai.validate.finalize import (
     BundleValidation,
     describe_rule_meaning,
@@ -79,6 +87,7 @@ def validate_notice_extraction(
     prep: NoticePrep,
     track_hints: Mapping[str, str] | None = None,
     clause_texts: Mapping[str, str] | None = None,
+    own_clause_ids: Mapping[str, frozenset[str]] | None = None,
 ) -> NoticeValidation:
     """묶음 검증 결과들 → 공고 1건의 규칙·세대범위·값참조표.
 
@@ -86,6 +95,8 @@ def validate_notice_extraction(
     `track_hints`: 규칙 id → 그 규칙이 나온 묶음의 제목 경로. 표기만으로 경로를 못 맞추면
     표기와 제목을 함께 보고 다시 맞춘다(230: "고령자"만 적은 규칙 + "4-5 고령자 > ○ 우선공급").
     `clause_texts`: 조항 id → 본문. 우선공급 경로의 일반공급 요건 문장을 찾는다(336).
+    `own_clause_ids`: 묶음 id → 본문 조항 id(참조 제외). 참조로 받은 순위 표에서 나온 순위
+    규칙을 버린다(501).
     """
     report = NoticeValidation()
     rules = [rule for v in validations for rule in v.rules]
@@ -95,7 +106,9 @@ def validate_notice_extraction(
     hints = track_hints or {}
     rules = [_match_rule_track(rule, track_labels, prep, report, hints) for rule in rules]
     scopes = [_match_scope_track(scope, prep) for scope in scopes]
+    scopes = _fill_resident_conditions(scopes, report)
     rules = _drop_excluded_requirements(rules, clause_texts or {}, report)
+    rules = _drop_borrowed_rank_rules(validations, rules, own_clause_ids or {}, report)
 
     rules = merge_same_rules(
         rules,
@@ -103,6 +116,7 @@ def validate_notice_extraction(
         marks=report.marks,
         dropped_rule_ids=report.dropped_rule_ids,
         mark_label="P6b②",
+        scope_body=_describe_scope_bodies(scopes),
     )
     rules = _merge_topic_variants(rules, report)
     rules = _merge_split_rank_rules(rules, report)
@@ -120,6 +134,9 @@ def validate_notice_extraction(
     tables, rules = _merge_same_objects(
         tables, rules, report, id_field="lookup_table_id", label="값참조표"
     )
+    prior = add_prior_minor_axis(rules, scopes, tables, clause_texts or {})
+    rules, scopes, tables = prior.rules, prior.household_scopes, prior.lookup_tables
+    report.marks += prior.marks
 
     report.rules = rules
     report.household_scopes = _separate_duplicate_keys(scopes, report)
@@ -223,6 +240,108 @@ def _match_scope_track(scope: HouseholdScope, prep: NoticePrep) -> HouseholdScop
     )
 
 
+# 세대구성원 전원(본인·배우자·직계존비속·세대원)을 나열한 범위(487)
+_WHOLE_HOUSEHOLD = frozenset(
+    {
+        MemberRelation.SELF,
+        MemberRelation.SPOUSE,
+        MemberRelation.PARENT,
+        MemberRelation.CHILD,
+        MemberRelation.HOUSEHOLD_MEMBER,
+    }
+)
+_REGISTERED_RELATIONS = (
+    MemberRelation.PARENT,
+    MemberRelation.CHILD,
+    MemberRelation.HOUSEHOLD_MEMBER,
+)
+_RESIDENT_TOGETHER = {
+    "cmp": "==",
+    "left": {"member": "is_resident_together"},
+    "right": {"const": True, "unit": None},
+}
+_FILLED_ITEMS = frozenset({HouseholdItem.HOUSING, HouseholdItem.INCOME, HouseholdItem.ASSET})
+
+
+def _fill_resident_conditions(
+    scopes: list[HouseholdScope], report: NoticeValidation
+) -> list[HouseholdScope]:
+    """세대구성원 전원 범위가 직계존비속·세대원의 「같은 등본」 조건을 빠뜨리면 정의에서 채운다.
+
+    같은 공고의 세대구성원 정의(무주택 범위)가 부모·자녀·세대원을 「신청자와 같은 주민등록표에
+    등재된 사람」으로 한정하는데, 다른 묶음이 「세대구성원 전원」을 조건 없이 다 나열한 꼴이다
+    (487: 김제 국민임대 B01 무주택, 든든 B04 무주택, GH 장기전세 B08 소득·자산). 남기면 따로 사는
+    부모·자녀의 주택·소득으로 「지원 불가」가 난다. LLM이 매번 다르게 써서(524 재호출에서 빠짐)
+    코드로 맞춘다.
+
+    - 정의 범위: 항목 HOUSING, 적용 조건 없음, 다섯 관계를 모두 두고 본인·배우자는 조건 없음,
+      부모·자녀·세대원은 모두 `is_resident_together == true`. 예외(실종자 제외 등, 든든 B05)는
+      있어도 되고 옮기지 않는다
+    - 채울 범위: 같은 경로(정의가 공고 공통이면 모든 경로), 항목 HOUSING·INCOME·ASSET, 적용 조건·
+      예외 없음, 다섯 관계를 모두 두고 어느 관계에도 조건이 없음
+    - 본인·부모만 둔 청년 상품의 부모 범위처럼 따로 사는 사람을 세는 범위는 다섯 관계가 아니라
+      건드리지 않는다. 정의 범위가 없는 공고도 그대로다
+    """
+    defined_tracks = {s.apply_track_id for s in scopes if _is_resident_definition(s)}
+    if not defined_tracks:
+        return scopes
+    result = []
+    for scope in scopes:
+        covered = scope.apply_track_id in defined_tracks or None in defined_tracks
+        if covered and _lacks_resident_conditions(scope):
+            data = scope.model_dump(mode="json", by_alias=True)
+            for member in data["members"]:
+                if member["relation"] in _REGISTERED_RELATIONS:
+                    member["condition"] = _RESIDENT_TOGETHER
+            scope = HouseholdScope.model_validate(data)
+            report.marks.append(
+                f"P6b 세대범위 {scope.household_scope_id}: 정의 범위의 같은 등본 조건을 채움(487)"
+            )
+        result.append(scope)
+    return result
+
+
+def _is_resident_definition(scope: HouseholdScope) -> bool:
+    if scope.item != HouseholdItem.HOUSING or not _is_whole_household(scope):
+        return False
+    for member in scope.members:
+        condition = _dump_condition(member.condition)
+        if member.relation in _REGISTERED_RELATIONS:
+            if condition != _RESIDENT_TOGETHER:
+                return False
+        elif condition is not None:
+            return False
+    return True
+
+
+def _lacks_resident_conditions(scope: HouseholdScope) -> bool:
+    return (
+        scope.item in _FILLED_ITEMS
+        and not scope.exceptions
+        and _is_whole_household(scope)
+        and all(member.condition is None for member in scope.members)
+    )
+
+
+def _is_whole_household(scope: HouseholdScope) -> bool:
+    relations = [member.relation for member in scope.members]
+    return (
+        scope.applies_when is None
+        and len(relations) == len(_WHOLE_HOUSEHOLD)
+        and set(relations) == _WHOLE_HOUSEHOLD
+    )
+
+
+def _dump_condition(condition: Any) -> Any:
+    if condition is None:
+        return None
+    return (
+        condition.model_dump(mode="json", by_alias=True)
+        if hasattr(condition, "model_dump")
+        else condition
+    )
+
+
 def _split_track_head(natural_key: str) -> tuple[str, str]:
     """임시 natural_key "경로 표기|적용단위|stage|topic_code" → (경로 표기, 나머지)."""
     parts = natural_key.rsplit("|", 3)
@@ -284,6 +403,51 @@ def _drop_excluded_requirements(
         ):
             report.dropped_rule_ids.append(rule.rule_id)
             report.marks.append(f"P6b 요건 배제: {rule.rule_id} {rule.topic_code}")
+        else:
+            kept.append(rule)
+    return kept
+
+
+def _drop_borrowed_rank_rules(
+    validations: Sequence[BundleValidation],
+    rules: list[Rule],
+    own_clause_ids: Mapping[str, frozenset[str]],
+    report: NoticeValidation,
+) -> list[Rule]:
+    """참조로 받은 순위 표에서 다시 만든 순위 규칙을 버린다(501).
+
+    494 정선: 요건 묶음 B14가 「• 순위」 묶음 B16의 표를 참조로 받아 순위 규칙을 또 냈다. 둘이
+    같은 키라 충돌 묶음이 되어 신혼부부 경로가 「확인 필요」가 됐다. 순위 규칙의 근거가 모두 다른
+    묶음 본문이고, 그 묶음이 같은 경로·같은 순위 규칙을 냈을 때만 버린다(규칙이 사라지지 않게).
+    """
+    bundle_of = {rule.rule_id: v.bundle_id for v in validations for rule in v.rules}
+    ranks = {
+        (bundle_of.get(r.rule_id), r.apply_track_id, str(r.effect.value))
+        for r in rules
+        if r.effect.kind == EffectKind.ASSIGN_RANK
+    }
+    kept: list[Rule] = []
+    for rule in rules:
+        mine = bundle_of.get(rule.rule_id)
+        evidence = set(rule.evidence_clause_ids)
+        owners = [
+            bundle_id
+            for bundle_id, ids in own_clause_ids.items()
+            if bundle_id != mine and evidence & ids
+        ]
+        if (
+            rule.effect.kind == EffectKind.ASSIGN_RANK
+            and mine is not None
+            and not evidence & own_clause_ids.get(mine, frozenset())
+            and any(
+                (owner, rule.apply_track_id, str(rule.effect.value)) in ranks for owner in owners
+            )
+        ):
+            report.dropped_rule_ids.append(rule.rule_id)
+            where = ", ".join(owners)
+            report.marks.append(
+                f"P6b 참조 순위 버림: {rule.rule_id} 순위 {rule.effect.value}({where} 본문)"
+            )
         else:
             kept.append(rule)
     return kept
@@ -451,12 +615,17 @@ _INHERITS_GENERAL = re.compile(
 )
 
 
+# 일반공급 요건을 물려받는 공급구분과 복제 규칙 id 뒤붙이. 주거약자는 GH 경기행복주택(654)
+_INHERIT_SUFFIX = {SupplyClass.PRIORITY: "P", SupplyClass.VULNERABLE: "V"}
+
+
 def _inherit_general_requirements(
     rules: list[Rule], prep: NoticePrep, clause_texts: Mapping[str, str], report: NoticeValidation
 ) -> list[Rule]:
-    """우선공급이 일반공급 요건을 모두 갖추라고 하면, 같은 대상의 일반공급 자격 규칙을 우선공급
-    경로에 복제한다(-408 재호출). 묶음이 계층 절마다 나뉘어 우선공급 절에는 순위·배점만 남고
-    소득·자산 같은 요건이 빠졌다. 우선공급에 같은 topic의 자기 규칙이 있으면 그것을 쓴다.
+    """우선공급·주거약자가 일반공급 요건을 모두 갖추라고 하면, 같은 대상의 일반공급 자격 규칙을
+    그 경로에 복제한다(-408 재호출, 주거약자는 -657). 묶음이 계층 절마다 나뉘어 우선공급·주거약자
+    절에는 해당 요건·순위만 남고 나이·소득·자산 같은 요건이 빠졌다. 그 경로에 같은 topic의 자기
+    규칙이 있으면 그것을 쓴다.
     """
     if not any(_INHERITS_GENERAL.search(text) for text in clause_texts.values()):
         return rules
@@ -470,7 +639,8 @@ def _inherit_general_requirements(
     copies: list[Rule] = []
     for track in prep.apply_tracks:
         general = by_type.get(track.applicant_type)
-        if track.supply_class != SupplyClass.PRIORITY or general is None:
+        suffix = _INHERIT_SUFFIX.get(track.supply_class)
+        if suffix is None or general is None:
             continue
         own = own_topics.get(track.apply_track_id, set())
         inherited = [
@@ -485,7 +655,7 @@ def _inherit_general_requirements(
             copies.append(
                 rule.model_copy(
                     update={
-                        "rule_id": f"{rule.rule_id}-P",
+                        "rule_id": f"{rule.rule_id}-{suffix}",
                         "apply_track_id": track.apply_track_id,
                         "natural_key": f"{track.natural_key}|{rest}",
                     }
@@ -494,7 +664,7 @@ def _inherit_general_requirements(
         if inherited:
             topics = ", ".join(sorted({_topic_of(r) for r in inherited}))
             report.marks.append(
-                f"P6b 우선공급 {track.natural_key}: 일반공급 요건 {len(inherited)}개 복제({topics})"
+                f"P6b {track.natural_key}: 일반공급 요건 {len(inherited)}개 복제({topics})"
             )
     return rules + copies
 
@@ -521,6 +691,18 @@ _IDENTITY = {
     "source_label",
 }
 _EVIDENCE_LISTS = ("evidence_clause_ids", "source_clause_ids")
+
+
+def _describe_scope_bodies(scopes: Sequence[HouseholdScope]) -> dict[str, str]:
+    """세대범위 id → 내용(id·근거 뺌). 묶음끼리 같은 세대범위를 합치기 전이라 내용으로 본다."""
+    return {
+        scope.household_scope_id: json.dumps(
+            scope.model_dump(mode="json", exclude={"household_scope_id", *_IDENTITY}),
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        for scope in scopes
+    }
 
 
 def _merge_same_objects[T: (HouseholdScope, LookupTable)](

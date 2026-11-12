@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,14 +10,13 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { FieldBox, fieldTextStyle } from '@/features/onboarding/components/FieldBox';
+import { FieldBox, fieldTextStyle } from '@/components/form/FieldBox';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { searchApplicationNotices } from '../api';
+import { useApplicationNoticeSearch } from '../hooks/useApplicationNoticeSearch';
 import { getNoticeSubtitle } from '../labels';
-import { applicationRecordKeys } from '../queryKeys';
 import type { ApplicationNoticeItem } from '../types';
 import { StepLayout } from './StepLayout';
 
@@ -50,12 +48,7 @@ export function NoticeSearchStep({
 }: NoticeSearchStepProps) {
   const [isFocused, setIsFocused] = useState(false);
 
-  const searchQuery = useQuery({
-    queryKey: applicationRecordKeys.noticeSearch(keyword ?? ''),
-    queryFn: () => searchApplicationNotices(keyword ?? ''),
-    enabled: keyword !== null,
-    retry: false,
-  });
+  const searchQuery = useApplicationNoticeSearch(keyword);
 
   function handleSearchPress() {
     const trimmed = input.trim();
@@ -273,7 +266,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   noticeTitle: {
-    ...textStyles.body15Bold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
   },
   noticeSubtitle: {

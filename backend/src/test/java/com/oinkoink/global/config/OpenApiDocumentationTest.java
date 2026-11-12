@@ -39,10 +39,13 @@ class OpenApiDocumentationTest {
         JsonNode document = mapper.readTree(response.body());
         assertThat(document.path("servers").path(0).path("url").asString()).isEqualTo("/");
         JsonNode paths = document.path("paths");
-        assertThat(paths.path("/api/me/custom-tasks").has("post")).isTrue();
-        assertThat(paths.path("/api/me/custom-tasks/{taskId}").has("delete")).isTrue();
-        assertThat(paths.path("/api/me/custom-tasks/{taskId}/completion").has("put")).isTrue();
-        // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개 + 목록·선택지·건수 3개(-353)
+        // 직접 입력 등록은 200 없이 201로 문서에 나온다. 상태 코드를 ResponseEntity로 지정하므로 계약에 201을 적어 두었다(-436)
+        JsonNode manualResponses = paths.path("/api/me/housing-applications/manual").path("post").path("responses");
+        assertThat(manualResponses.propertyNames()).contains("201").doesNotContain("200");
+        // 직접 추가 할 일 경로 3개(-379)는 -635에서 지웠다
+        assertThat(paths.has("/api/me/custom-tasks")).isFalse();
+        // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개
+        // + 목록·건수 2개(-353. 선택지 A12는 -480에서 지움)
         // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
         // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399) + 홈 신청(A22)
         // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252) + 신청 기록 입력 정보(B9 -241)
@@ -50,8 +53,94 @@ class OpenApiDocumentationTest {
         // + 내 신청 일정 달력(-254) + 공고 상세 중복신청 안내(B14 -377)
         // + 세대원 추가·수정·삭제(경로 2개)·자녀 추가(A24~A27 -455) + 추가 질문 목록·답 저장(A22·A23 -309)
         // + 아이디 회원가입·중복확인 2개(-470)
-        // + 카드 중복신청 안내(B15 -376)
-        assertThat(paths.size()).isEqualTo(48);
+        // + 카드 중복신청 안내(B15 -376) + 직접 입력 등록(B11 -310, B10은 B2와 같은 경로)
+        // + 서류 체크 저장(B16 -253)
+        // + 입력 내용 수정(B12·B13 -242, B7 삭제는 B3과 같은 경로)
+        // + 상태 변경(B4)·제출 기록·제출 취소(B5·B6 한 경로) 2개(-186)
+        // + 다음 할 일(B17 -243)
+        // + 상태 확인 건 목록·숨김(B18·B19 -313)
+        // + 내 정보 단계 수정·저장 전 확인 2개(CHG -244)
+        // + 서류 목록·발급 기준 2개(B20·B21 -187)
+        // + 서류 준비 진행률(B22 -382)
+        // + 카카오 앱 SDK 로그인(-575)
+        // 푸시 기기 등록·해제(-598)와 설정 조회·저장(-599)은 각각 같은 경로를 쓴다.
+        // + 공고별 찜 목록(F1)·찜하기와 찜 풀기(F2·F3 한 경로) 2개(-534)
+        // + 내 장소 목록·추가와 수정·삭제 2개(U6~U9 -508), 출퇴근 경로(A29 -508)
+        // + 장소 검색(U10 -627)
+        // + 저장하기(F4)·저장 취소(F5)·저장한 주택 목록(F6) 3개(-535)
+        // + 공고 평면도 목록(A30 -628)
+        // + 직접 확인 체크·체크 풀기(A31·A32 한 경로 -665)
+        // 공고 북마크 저장·해제 한 경로와 목록 한 경로(-738)
+        assertThat(paths.size()).isEqualTo(75);
+        assertThat(paths.path("/api/me/notices/{noticeId}/bookmark").has("put")).isTrue();
+        assertThat(paths.path("/api/me/notices/{noticeId}/bookmark").has("delete")).isTrue();
+        assertThat(paths.path("/api/me/notice-bookmarks").has("get")).isTrue();
+        JsonNode directCheck = paths.path("/api/me/assessments/{assessmentId}/direct-checks/{conditionId}");
+        assertThat(directCheck.path("put").path("summary").asString())
+            .isEqualTo("직접 확인 조건 「해당 없음」 체크(A31)");
+        assertThat(directCheck.path("delete").path("summary").asString())
+            .isEqualTo("직접 확인 조건 「해당 없음」 체크 풀기(A32)");
+        assertThat(directCheck.path("put").path("responses").path("404").toString())
+            .contains("ASSESSMENT_RECORD_NOT_FOUND", "SUBJECT_NOT_FOUND");
+        assertThat(paths.path("/api/me/notification-preferences").has("get")).isTrue();
+        assertThat(paths.path("/api/me/notification-preferences").has("put")).isTrue();
+        assertThat(paths.path("/api/me/push-devices/{installationId}").has("put")).isTrue();
+        assertThat(paths.path("/api/me/push-devices/{installationId}").has("delete")).isTrue();
+        assertThat(paths.path("/api/me/notices/{noticeId}/house-likes").path("get").path("summary").asString())
+            .isEqualTo("공고별 찜 목록(F1)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}").path("put")
+            .path("summary").asString()).isEqualTo("찜하기(F2)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}").path("delete")
+            .path("summary").asString()).isEqualTo("찜 풀기(F3)");
+        assertThat(paths.path("/api/me/places/search").has("get")).isTrue();
+        assertThat(paths.path("/api/me/places").has("get")).isTrue();
+        assertThat(paths.path("/api/me/places/{placeId}").has("put")).isTrue();
+        assertThat(paths.path("/api/me/commutes").path("post").path("summary").asString())
+            .isEqualTo("출퇴근 경로(A29)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/saved-house/{recruitUnitId}/{houseType}").path("put")
+            .path("summary").asString()).isEqualTo("저장하기(F4)");
+        assertThat(paths.path("/api/me/notices/{noticeId}/saved-house").path("delete").path("summary").asString())
+            .isEqualTo("저장 취소(F5)");
+        assertThat(paths.path("/api/me/saved-houses").path("get").path("summary").asString())
+            .isEqualTo("저장한 주택 목록(F6)");
+        assertThat(paths.path("/api/auth/kakao/token-login").path("post").path("summary").asString())
+            .isEqualTo("카카오 앱 로그인(SDK 액세스 토큰)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-progress").path("get")
+            .path("summary").asString()).isEqualTo("서류 준비 진행률(B22)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/documents").path("get").path("summary")
+            .asString()).isEqualTo("서류 목록(B20)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/documents/{requirementId}").path("get")
+            .path("summary").asString()).isEqualTo("서류 발급 기준(B21)");
+        assertThat(paths.path("/api/members/me/profile/steps/{step}").path("put").path("summary").asString())
+            .isEqualTo("내 정보 단계 수정(CHG)");
+        assertThat(paths.path("/api/members/me/profile/steps/{step}/change-preview").path("post").path("summary")
+            .asString()).isEqualTo("저장 전 확인(CHG)");
+        assertThat(paths.path("/api/me/housing-applications/status-confirmations").path("get").path("summary")
+            .asString()).isEqualTo("상태 확인 건 목록(B18)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/status-confirmations/hidden").path("put")
+            .path("summary").asString()).isEqualTo("상태 확인 건 숨김(B19)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/next-tasks").path("get")
+            .path("summary").asString()).isEqualTo("다음 할 일(B17)");
+        assertThat(paths.path("/api/notices/{noticeId}/complexes").path("get").path("summary").asString())
+            .isEqualTo("단지 위치·생활환경(A28)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-checks").path("put")
+            .path("summary").asString()).isEqualTo("서류 체크 저장(B16)");
+        assertThat(paths.path("/api/me/housing-applications").path("post").path("summary").asString())
+            .isEqualTo("신청 기록 등록 — 공고 연결(B10)");
+        assertThat(paths.path("/api/me/housing-applications/manual").path("post").path("summary").asString())
+            .isEqualTo("신청 기록 등록 — 직접 입력(B11)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/answers").path("put").path("summary")
+            .asString()).isEqualTo("입력 내용 수정 — 공고 연결(B12)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/manual-notice").path("put")
+            .path("summary").asString()).isEqualTo("입력 내용 수정 — 직접 입력(B13)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}").path("delete").path("summary")
+            .asString()).isEqualTo("앱 기록 삭제(B7)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/status").path("put").path("summary")
+            .asString()).isEqualTo("신청 상태 변경(B4)");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/submissions/{stage}").has("put"))
+            .isTrue();
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/submissions/{stage}").has("delete"))
+            .isTrue();
         assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions").path("get").path("summary")
             .asString()).isEqualTo("추가 질문 목록(A22)");
         assertThat(paths.path("/api/me/notices/{noticeId}/additional-questions/{questionId}/answer").has("put"))
@@ -79,6 +168,13 @@ class OpenApiDocumentationTest {
         assertThat(paths.path("/api/me/housing-applications/multiple-application-notices").path("get").path("summary")
             .asString())
             .isEqualTo("신청 기록 카드 중복신청 안내(B15)");
+        String b14Example = paths.path("/api/me/notices/{noticeId}/multiple-application-notices").path("get")
+            .path("responses").path("200").path("content").path("application/json").toString();
+        String b15Example = paths.path("/api/me/housing-applications/multiple-application-notices").path("get")
+            .path("responses").path("200").path("content").path("application/json").toString();
+        assertThat(b14Example).contains("RESERVE_FUTURE_MAY_BE_REPLACED", "affectedNoticeId");
+        assertThat(b15Example).contains("RESERVE_MAY_BE_REPLACED")
+            .doesNotContain("RESERVE_FUTURE_MAY_BE_REPLACED", "affectedNoticeId");
         assertThat(paths.path("/api/me/home/applications").path("get").path("summary").asString())
             .isEqualTo("홈 신청 기록 카드(A22)");
         assertThat(paths.path("/api/me/housing-applications/notice-search").path("get").path("summary").asString())
@@ -107,7 +203,7 @@ class OpenApiDocumentationTest {
         JsonNode home = paths.path("/api/me/home/notice-counts").path("get");
         assertThat(home.path("summary").asString()).isEqualTo("홈 공고 건수(A20)");
         assertThat(home.path("parameters").toString()).contains("region").doesNotContain("memberId");
-        assertThat(document.path("components").path("schemas").path("HomeNoticeCountResponse")
+        assertThat(document.path("components").path("schemas").path("NoticeStatusCountResponse")
             .path("properties").toString())
             .contains("upcomingCount", "openCount", "closedCount");
         assertThat(home.has("requestBody")).isFalse();
@@ -128,7 +224,8 @@ class OpenApiDocumentationTest {
         assertThat(paths.path("/api/notices").path("get").path("parameters").toString())
             .contains("region", "receiptStatus", "regionUnknown", "result", "q", "size")
             .doesNotContain("X-User-Id", "memberId", "includeClosed");
-        assertThat(paths.has("/api/notices/filter-options")).isTrue();
+        // 필터 선택지 A12는 -480에서 지웠다
+        assertThat(paths.has("/api/notices/filter-options")).isFalse();
         assertThat(paths.has("/api/notices/count")).isTrue();
         assertThat(paths.path("/api/auth/kakao/authorize-url").path("get").path("summary").asString())
             .isEqualTo("카카오 로그인 주소");

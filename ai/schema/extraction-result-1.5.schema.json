@@ -1562,6 +1562,42 @@
           "default": null,
           "title": "Parse Result S3 Key"
         },
+        "converted_s3_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Converted S3 Key"
+        },
+        "house_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "House Type"
+        },
+        "complex_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Complex Name"
+        },
         "collected_at": {
           "format": "date-time",
           "title": "Collected At",
@@ -4647,24 +4683,48 @@
     },
     "WaitlistValidity": {
       "additionalProperties": false,
-      "description": "예비자 유지기간. 예: {\"value\": 60, \"unit\": \"DAYS\", \"start_event\": \"WINNER_ANNOUNCE\"}",
+      "description": "예비자 유지기간. 예: {\"value\": 60, \"unit\": \"DAYS\", \"start_event\": \"WINNER_ANNOUNCE\"}\n\n공고가 「유효기간은 별도로 없음·영구」라고 하면 {\"no_limit\": true}이고 세 칸은 비운다(497).",
       "properties": {
         "value": {
-          "title": "Value",
-          "type": "integer"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
         },
         "unit": {
-          "$ref": "#/$defs/PeriodUnit"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeriodUnit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "start_event": {
-          "$ref": "#/$defs/ScheduleEvent"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScheduleEvent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "no_limit": {
+          "default": false,
+          "title": "No Limit",
+          "type": "boolean"
         }
       },
-      "required": [
-        "value",
-        "unit",
-        "start_event"
-      ],
       "title": "WaitlistValidity",
       "type": "object"
     }

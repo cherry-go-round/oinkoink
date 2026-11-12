@@ -3,8 +3,16 @@
 공고를 미리 처리해 판정 규칙을 만들고, 그 규칙으로 판정하는 서버다. 공고 수집 → 파싱 → 규칙·데이터 추출 → 자동 검증 → 저장까지 맡고, 판정 API도 여기 둔다(결정 82).
 
 - 사용자의 판정 요청은 앱 → backend(Java) → ai-api 판정 API(내부망)로 온다. 앱은 ai-api에 직접 닿지 않는다.
-- 같은 이미지를 두 가지로 띄운다. **ai-api**(FastAPI, 내부망 전용, backend만 호출)와 **ai-worker**(배치, 외부 LLM·Upstage 호출). ai-api에는 `/health`와 판정 API(`/internal/judgments`, -273)가 있다. 판정 API는 DB 로더(-276) 전까지 샘플 추출 JSON으로 계산한다.
+- 같은 이미지를 두 가지로 띄운다. **ai-api**(FastAPI, 내부망 전용, backend만 호출)와 **ai-worker**(배치, 외부 LLM·Upstage 호출). ai-api에는 `/health`와 판정 API(`/internal/judgments`, -273)가 있다. 판정 API는 개발 DB의 공개 차수로 계산한다(-276). `JUDGMENT_SAMPLE_DIR`를 정하면 샘플 추출 JSON을 읽는다.
 - 외부 LLM·파서에는 공개 공고문만 보낸다. 사용자 개인정보를 넣지 않는다.
+
+처음 본다면 아래 셋부터 읽는다.
+
+| 문서 | 내용 |
+| --- | --- |
+| [파이프라인 한 장 요약](docs/pipeline.md) | 수집부터 판정 API까지 단계·모듈·저장 위치 |
+| [서버 운영 절차](docs/operations.md) | 배치·서버 명령·적재·재추출·판정 개방 |
+| [결과 문서 색인](docs/result-index.md) | AI 결과 문서를 영역별로 찾기 |
 
 ## 요구 버전
 
@@ -64,6 +72,10 @@ curl http://localhost:8000/health
 
 CI는 `uv sync --frozen`으로 설치한다. `uv.lock`이 `pyproject.toml`과 어긋나면 CI가 실패하므로, 의존성을 바꾸면 `uv lock`을 다시 실행한다.
 
+## 운영
+
+배치 뒤 품질 지표(544), 일부 묶음만 다시 부르기(500), 서버 명령, 적재 순서는 [서버 운영 절차](docs/operations.md)에 있다.
+
 ## Docker 이미지
 
 저장소 루트에서 실행한다. Docker Desktop이 켜져 있어야 한다.
@@ -76,6 +88,7 @@ docker rm -f oinkoink-ai-test
 ```
 
 - 빌드 단계(uv 0.13.5)에서 `/opt/venv`에 가상환경을 만들고, 실행 단계(`python:3.12.15-slim-trixie`)에는 그 가상환경만 담는다. 소스·테스트·uv·dev 의존성은 이미지에 없다.
+- 실행 단계는 가상환경을 두 층으로 받는다(634). 의존성 층(약 207MB)은 `uv.lock`이 바뀔 때만, 우리 코드 층(약 4MB)은 코드가 바뀔 때마다 새로 생긴다. 코드 층은 프로젝트 설치가 가상환경에 더한 파일을 설치 전후 목록으로 골라 모은다(`ai/Dockerfile` 2단계).
 - 전용 사용자 `app`으로 실행한다.
 - 기본 명령은 ai-api(`uvicorn oinkoink_ai.main:app`, 포트 8000, worker 2개)다. ai-worker는 같은 이미지에서 compose의 `command`로 바꿔 띄운다.
 - `-p 8000:8000`은 확인용이다. 개발 서버에서는 포트를 열지 않고 내부망으로만 접근한다.
@@ -85,31 +98,34 @@ docker rm -f oinkoink-ai-test
 ```
 ai/
 ├── pyproject.toml · uv.lock · .python-version
+├── docs/            # AI 파트 입구 문서 (파이프라인·운영·결과 문서 색인)
+├── eval/            # 상품 평가셋과 추출 개발셋 (README에 판정 개방 기준·기록)
+├── schema/          # 추출 결과 JSON Schema
 ├── src/oinkoink_ai/
 │   ├── main.py      # ai-api 앱과 /health
 │   ├── api/         # ai-api 라우터 (판정 API·배치 트리거 등 backend가 부르는 내부 API)
-│   ├── worker/      # ai-worker 배치 진입점 (Java 트리거로 시작)
+│   ├── worker/      # ai-worker 배치 진입점과 서버 명령 (Java 트리거로 시작)
 │   ├── collect/     # 기관별 공고 수집, 정정 감지 (SYS-01~03)
 │   ├── parse/       # Upstage 파싱 → 조항 (SYS-04)
 │   ├── extract/     # LLM 규칙·데이터 조항 추출 (SYS-05, NTC-05, PRE-02~04)
-│   ├── validate/    # 자동 검증, 사유 코드 (SYS-06)
+│   ├── validate/    # 자동 검증, 사유 코드, 재추출 문제 모양 (SYS-06)
 │   ├── store/       # DB·S3 저장, 의존 역인덱스 (SYS-07, SYS-10 일부)
 │   ├── schema/      # LLM 추출 결과 형식 (Pydantic 모델)
-│   ├── judgment/    # 판정 API 요청·응답 계약 (183)
-│   ├── catalog/     # 컬럼 카탈로그 200개: 추출·엔진·BE가 같이 읽는 칼럼 기준 파일 (413)
-│   └── core/        # 설정, 외부 호출 클라이언트(Upstage·GMS), 로깅, 공통 예외
+│   ├── judgment/    # 판정 엔진과 판정 API 요청·응답 계약 (270~276)
+│   ├── evaluation/  # 평가 실행기·추출 개발셋·빈 칸 보고·새 공고 품질 지표 (171·499·493·544)
+│   ├── catalog/     # 컬럼 카탈로그 217개: 추출·엔진·BE가 같이 읽는 칼럼 기준 파일 (413)
+│   ├── reference/   # 공고 밖 공통 기준값 (도시근로자 월평균소득, 648)
+│   ├── geo/         # 단지 위치·주변 시설·정류장 (505·520·522)
+│   ├── floor_plan/  # 주택형별 평면도 찾기 (623)
+│   └── core/        # 설정, 외부 호출 클라이언트(Upstage·GMS·Claude API), 로깅, 공통 예외
 └── tests/           # src 패키지 구조를 따른다 (pytest --import-mode=importlib)
-    ├── conftest.py  # extract/·validate/가 함께 쓰는 조항·묶음 fixture(제주 공고문 + Q&A)
+    ├── conftest.py  # extract/·validate/가 함께 쓰는 조항·묶음 fixture(제주 공고문 + Q&A), DB 테스트 연결
     ├── test_health.py
-    ├── core/        # 설정·재시도·로그 가림
-    ├── parse/       # 파싱 후처리 단계별·제주 청년매입 공고 전체
-    ├── extract/     # 묶기·LLM 출력 변환·재추출(가짜 LLM), 제주 실제 GMS 출력 다시 돌리기
-    ├── validate/    # 숫자·날짜 대조, 재추출 대상 검사, 최종 처리, 제주 실제 출력에 검증 켜고 다시 돌리기
-    ├── store/       # S3 저장 (botocore Stubber, 실제 S3 호출 없음)
-    ├── schema/      # 스키마 모델·JSON Schema·추출 샘플
-    ├── judgment/    # 판정 정답 케이스
-    ├── catalog/     # 카탈로그 개수·B1 저장 위치·참조 검사·BE 복사본
-    └── fixtures/    # 테스트·FE·BE·평가가 함께 쓰는 데이터 (폴더마다 README)
+    ├── api/ · worker/ · collect/ · parse/ · extract/ · validate/ · store/ · schema/
+    ├── judgment/    # 판정 엔진·정답 케이스
+    ├── eval/        # 평가셋 케이스 파일 형식 검사
+    ├── evaluation/ · catalog/ · reference/ · geo/ · floor_plan/ · core/
+    └── fixtures/    # 테스트·FE·BE·평가가 함께 쓰는 데이터 (대부분 폴더에 README)
 ```
 
 테스트를 추가할 때는 대상 코드의 패키지 이름과 같은 폴더(`tests/<패키지>/`)에 둔다. 폴더가 달라도 같은 파일 이름을 쓸 수 있다.

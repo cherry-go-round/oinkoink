@@ -2,15 +2,19 @@
 
 import json
 import threading
+from collections import Counter
 from contextlib import nullcontext
+from datetime import date
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import psycopg
 import pytest
 
+from oinkoink_ai.collect.models import ListedNotice, NoticeDetail
 from oinkoink_ai.core.config import Settings
-from oinkoink_ai.schema.codes import DocumentKind, FileFormat
+from oinkoink_ai.schema.codes import Agency, DocumentKind, FileFormat
 from oinkoink_ai.store.jobs import (
     INTERRUPTED_ERROR,
     BatchJobKind,
@@ -23,8 +27,14 @@ from oinkoink_ai.worker.__main__ import (
     EXIT_DB,
     list_missing_settings,
     load_manifest,
+    run_collect,
+    run_fill_agency_complexes,
+    run_refresh_nearby,
+    run_relocate_evidence,
     serve,
 )
+
+from .test_relocate_evidence import _load, _Parse, _shifted, _store
 
 
 def _settings(**values) -> Settings:
@@ -206,3 +216,281 @@ def test_load_manifest(tmp_path: Path) -> None:
         FileFormat.PDF,
         b"%PDF-test",
     )
+
+
+class _TwoNotices:
+    """목록 2건짜리 가짜 수집기. 상세를 받은 게시글을 센다."""
+
+    agency = Agency.GH
+    list_url = "https://gh/list"
+
+    def __init__(self):
+        self.details: list[str] = []
+
+    def fetch_notices(self, start, end):
+        return [ListedNotice(Agency.GH, i, f"공고 {i}", None, start) for i in ("1", "2")]
+
+    def fetch_detail(self, notice):
+        self.details.append(notice.source_notice_id)
+        return NoticeDetail(attachments=[])
+
+    def fetch_attachment(self, ref):
+        raise AssertionError("첨부가 없다")
+
+
+def test_collect_ids_fetches_only_those_posts(tmp_path: Path, monkeypatch) -> None:
+    fake = _TwoNotices()
+    monkeypatch.setattr("oinkoink_ai.worker.__main__.create_collector", lambda *_: fake)
+    out = tmp_path / "out.json"
+
+    run_collect(Agency.GH, date(2026, 11, 1), date(2026, 11, 7), settings=_settings(),
+                types=[], store_dir=tmp_path, out_path=out, ids=["2"])  # fmt: skip
+
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert fake.details == ["2"]
+    assert [n["source_notice_id"] for n in data["notices"]] == ["2"]
+    assert data["skipped_notice_ids"] == ["1"]
+
+
+@pytest.mark.parametrize(
+    ("counts", "code"), [({"refreshed": 2}, 0), ({"refreshed": 1, "failed": 1}, 1)]
+)
+def test_refresh_nearby_exits_1_when_some_rows_failed(monkeypatch, counts, code) -> None:
+    seen = {}
+
+    def fake_refresh(connect, geo):
+        seen["has_nearby"] = geo.has_nearby
+        return Counter(counts)
+
+    monkeypatch.setattr("oinkoink_ai.worker.__main__.refresh_nearby", fake_refresh)
+    settings = _settings(juso_api_key="j", vworld_api_key="v", kakao_rest_api_key="k")
+
+    assert run_refresh_nearby(settings, lambda _: nullcontext()) == code
+    assert seen == {"has_nearby": True}
+
+
+def test_fill_complexes_gh_reads_districts_from_detail(monkeypatch) -> None:
+    """GH는 저장한 공고의 상세 화면을 다시 받아 지구를 단지로 저장한다(507)."""
+    module = "oinkoink_ai.worker.__main__"
+    seen: dict[str, Any] = {}
+
+    class FakeGHClient:
+        def __init__(self, settings):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return None
+
+        def fetch_notice_detail(self, params):
+            seen["params"] = params
+            return (
+                "<table><tr><th>지구명</th><td>판교2밸리</td></tr>"
+                "<tr><th>소재지</th><td>경기도 성남시 수정구 금토동 713 판교이노베이션랩</td></tr>"
+                "</table>"
+            )
+
+    def fake_update(connect, geo, version_id, complexes):
+        seen["saved"] = (version_id, [(c.name, c.address) for c in complexes])
+        return Counter({"located": len(complexes)})
+
+    monkeypatch.setattr(f"{module}.GHNoticeClient", FakeGHClient)
+    monkeypatch.setattr(f"{module}.GeoClient", lambda settings: nullcontext(object()))
+    monkeypatch.setattr(
+        f"{module}.find_floor_plan_target",
+        lambda conn, version_id: MagicMock(
+            source_url="https://apply.gh.or.kr/x.do?previewYn=N&pbancNo=839&pbancKndCd=01"
+        ),
+    )
+    monkeypatch.setattr(f"{module}.update_notice_complexes", fake_update)
+    settings = _settings(juso_api_key="j", vworld_api_key="v")
+
+    code = run_fill_agency_complexes(
+        settings, lambda _: nullcontext(object()), Agency.GH, ["NV-GH-839-1"]
+    )
+
+    assert code == 0
+    assert seen["params"] == {"previewYn": "N", "pbancNo": "839", "pbancKndCd": "01"}
+    assert seen["saved"] == ("NV-GH-839-1", [("판교2밸리", "경기도 성남시 수정구 금토동 713")])
+
+
+def test_fill_complexes_needs_geo_keys() -> None:
+    assert run_fill_agency_complexes(_settings(), lambda _: nullcontext(), Agency.SH, []) == 1
+
+
+@pytest.mark.parametrize("apply", [False, True])
+def test_relocate_evidence_saves_only_with_apply(monkeypatch, apply) -> None:
+    """기본은 보고만 한다. --apply면 새 차수를 저장하고 처리 기록 자리에 보고를 둔다(615)."""
+    store, saved = _store(), []
+    module = "oinkoink_ai.worker.__main__"
+    monkeypatch.setattr(f"{module}.S3ObjectStore", lambda _: store)
+    monkeypatch.setattr(f"{module}.UpstageClient", lambda _: nullcontext())
+    monkeypatch.setattr(f"{module}.build_upstage_parse", lambda *_: _Parse(_shifted(_load())))
+    monkeypatch.setattr(f"{module}.get_extraction_result", lambda *_: _load())
+    monkeypatch.setattr(f"{module}.get_latest_rule_revision", lambda *_: 0)
+
+    def fake_save(conn, result):
+        saved.append(result.notice_version[0].rule_revision)
+        return MagicMock(published=True)
+
+    monkeypatch.setattr(f"{module}.save_notice_revision", fake_save)
+    conn = MagicMock()
+
+    code = run_relocate_evidence(
+        _settings(), lambda _: nullcontext(conn), ["NV-M08-1"], apply=apply
+    )
+
+    assert code == 0
+    assert conn.read_only is (not apply)
+    assert saved == ([1] if apply else [])
+    assert store.has_object("runs/NV-M08-1/1/report.json") is apply
+
+
+def test_reextract_docs_save_failure_moves_to_next_notice(monkeypatch) -> None:
+    """652: 한 공고의 저장 오류(조항 원문 불일치 등)가 나머지 공고를 막지 않는다. 결과 코드는 1."""
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    saved: list[str] = []
+    public = _load()
+    monkeypatch.setattr(commands, "S3ObjectStore", lambda _: _store())
+    monkeypatch.setattr(commands, "create_extract_client", lambda _: object())
+    monkeypatch.setattr(commands, "get_extraction_result", lambda conn, version_id: public)
+    monkeypatch.setattr(commands, "get_latest_rule_revision", lambda *_: 0)
+    monkeypatch.setattr(
+        commands, "rerun_docs", lambda public, deps, rule_revision: (public, {"bundles": []})
+    )
+
+    def fake_save(conn, result):
+        if not saved:
+            saved.append("failed")
+            raise RuntimeError("조항 C-x의 원문이 이전 차수와 다릅니다")
+        saved.append("saved")
+        return MagicMock(published=True)
+
+    monkeypatch.setattr(commands, "save_notice_revision", fake_save)
+
+    code = commands.run_reextract_docs(
+        _settings(),
+        lambda _: nullcontext(MagicMock()),
+        ["NV-A-1", "NV-B-1"],
+        apply=True,
+        credit_limit=20000,
+    )
+
+    assert code == 1
+    assert saved == ["failed", "saved"]
+
+
+def _patch_reextract(monkeypatch, public, existing) -> dict[str, Any]:
+    """`run_reextract`를 DB·S3·GMS 없이 돌린다. 재생 결과는 공개 차수 그대로다."""
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    seen: dict[str, Any] = {"saved": []}
+    monkeypatch.setattr(commands, "S3ObjectStore", lambda _: _store())
+    monkeypatch.setattr(commands, "create_extract_client", lambda _: object())
+    monkeypatch.setattr(commands, "get_extraction_result", lambda conn, version_id: public)
+    monkeypatch.setattr(commands, "get_latest_rule_revision", lambda *_: 0)
+    monkeypatch.setattr(commands, "list_clause_hashes", lambda conn, version_id: existing)
+    monkeypatch.setattr(commands, "rerun_from_records", lambda public, *a, **k: (public, [], []))
+
+    def capture_diff(a, b):
+        seen["compared"] = b
+        return []
+
+    def capture_save(conn, result):
+        seen["saved"].append(result)
+        return MagicMock(published=True)
+
+    monkeypatch.setattr(commands, "diff_llm_objects", capture_diff)
+    monkeypatch.setattr(commands, "save_notice_revision", capture_save)
+    return seen
+
+
+def _plan(public) -> list[dict[str, Any]]:
+    version = public.notice_version[0]
+    return [
+        {
+            "notice_version_id": version.notice_version_id,
+            "rule_revision": version.rule_revision,
+            "bundles": [],
+        }
+    ]
+
+
+def test_reextract_apply_remaps_clause_whose_text_changed(monkeypatch) -> None:
+    """683: 공개 차수 뒤 파싱이 바뀌어 DB의 같은 조항 id에 다른 글이 있으면 새 id로 옮겨 저장한다.
+
+    다시 매기지 않으면 `save_notice_revision`이 「원문이 이전 차수와 다릅니다」로 막는다(동탄).
+    """
+    from oinkoink_ai.store.rows import build_result_rows
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    public = _load()
+    changed = public.rule[0].evidence_clause_ids[0]
+    existing = {c.clause_id: c.text_hash for c in public.clause} | {changed: "다른 글"}
+    seen = _patch_reextract(monkeypatch, public, existing)
+
+    code = commands.run_reextract(
+        _settings(), lambda _: nullcontext(MagicMock()), _plan(public), apply=True, credit_limit=1
+    )
+
+    assert code == 0
+    [saved] = seen["saved"]
+    assert seen["compared"] is saved  # 공개 차수와도 다시 매긴 결과로 비교한다
+    clause_ids = [c.clause_id for c in saved.clause]
+    assert f"{changed}-n1" in clause_ids and changed not in clause_ids
+    assert all(existing.get(c.clause_id) in (None, c.text_hash) for c in saved.clause)
+    assert saved.rule[0].evidence_clause_ids[0] == f"{changed}-n1"
+    assert build_result_rows(saved).clauses
+
+
+def test_reextract_check_compares_remapped_result_without_saving(monkeypatch) -> None:
+    """683: 점검(`apply` 없음)도 공개 차수로 다시 매긴 결과를 비교하고 저장하지 않는다."""
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    public = _load()
+    changed = public.rule[0].evidence_clause_ids[0]
+    existing = {c.clause_id: c.text_hash for c in public.clause} | {changed: "다른 글"}
+    seen = _patch_reextract(monkeypatch, public, existing)
+    conn = MagicMock()
+
+    code = commands.run_reextract(
+        _settings(), lambda _: nullcontext(conn), _plan(public), apply=False, credit_limit=1
+    )
+
+    assert code == 0
+    assert conn.read_only is True
+    assert seen["saved"] == []
+    revision = public.notice_version[0].rule_revision
+    assert f"{changed}-n{revision}" in {c.clause_id for c in seen["compared"].clause}
+
+
+def test_reextract_save_failure_moves_to_next_notice(monkeypatch) -> None:
+    """683: 한 공고의 저장 오류가 나머지 공고를 막지 않는다(652와 같다). 결과 코드는 1."""
+    from oinkoink_ai.worker import reextract_commands as commands
+
+    public = _load()
+    seen = _patch_reextract(monkeypatch, public, {c.clause_id: c.text_hash for c in public.clause})
+    tried: list[str] = []
+
+    def fail_first(conn, result):
+        tried.append("x")
+        if len(tried) == 1:
+            raise RuntimeError("조항 C-x의 원문이 이전 차수와 다릅니다")
+        seen["saved"].append(result)
+        return MagicMock(published=True)
+
+    monkeypatch.setattr(commands, "save_notice_revision", fail_first)
+
+    code = commands.run_reextract(
+        _settings(),
+        lambda _: nullcontext(MagicMock()),
+        _plan(public) * 2,
+        apply=True,
+        credit_limit=1,
+    )
+
+    assert code == 1
+    assert len(tried) == 2 and len(seen["saved"]) == 1

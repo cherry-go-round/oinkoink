@@ -1,0 +1,117 @@
+{
+  "case_id": "LMC-02",
+  "product_key": "LH|PURCHASE|다자녀매입임대",
+  "notice_version_id": "NV-LH-2015122300020933-1",
+  "judge_date": "2026-11-02",
+  "title": "진주시 거주 한부모 + 자녀 2명(3인), 소득 200만 → 지원 가능(거주 조건 없음)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1988-08-08",
+      "residence_sido": "경상남도",
+      "residence_sigungu": "경상남도 진주시",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 2000000,
+      "applicant_total_assets": 30000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": true,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": true,
+      "co_registered_relations": [
+        "CHILD"
+      ],
+      "household_member_owns_house": false,
+      "welfare_qualifications": [
+        "SINGLE_PARENT"
+      ],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "C1",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2016-06-06",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      },
+      {
+        "member_id": "C2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2019-11-11",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "marriage_date"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.10.27. 현재 미성년 직계비속(태아 포함) 2명 이상을 양육하는 무주택세대구성원. 거주 지역 조건 없음",
+      "pages": [
+        "공고문 p.4 3. 입주 자격"
+      ]
+    },
+    {
+      "condition": "3인 소득 70% 5,717,900원 이하. 한부모가족은 소득·자산 검증 불필요",
+      "pages": [
+        "공고문 p.5 소득·자산 기준"
+      ]
+    },
+    {
+      "condition": "순위 없음. 경합 시 자녀 수 가점, 타지역 거주자 선순위(자격 조건 아님)",
+      "pages": [
+        "공고문 p.6 경합 시 순위 결정방법"
+      ]
+    }
+  ],
+  "trap": null
+}

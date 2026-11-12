@@ -1,6 +1,6 @@
 # catalog
 
-컬럼 카탈로그. 사용자 정보 칼럼 215개(확정본 200 + -456 15)를 언제 묻고, 어디에 저장하고, 판정에 어떻게 쓰는지 정한 기준 파일이다. 관련 기능: SYS·USR·ELG. 티켓: S15P31A303-413.
+컬럼 카탈로그. 사용자 정보 칼럼 217개(확정본 200 + -456 15 + 501 계산 2)를 언제 묻고, 어디에 저장하고, 판정에 어떻게 쓰는지 정한 기준 파일이다. 관련 기능: SYS·USR·ELG. 티켓: S15P31A303-413.
 
 - 기준: 노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본(온보딩 8단계 최종안 v2). 노션은 사람이 읽는 원본이고, 코드는 이 폴더의 `column_catalog.json`을 기준으로 삼는다.
 - 저장 위치는 B1 결정을 따른다(`backend/docs/profile-storage-b1.md`). DB 칼럼 이름 = 카탈로그 `key`다(예외는 아래 「저장 위치」).
@@ -26,7 +26,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 | 파일 | 내용 |
 | --- | --- |
-| `column_catalog.json` | 원본. `catalog_version`·`source`·`columns`(215개)·`questions`(113개) |
+| `column_catalog.json` | 원본. `catalog_version`·`source`·`columns`(217개)·`questions`(114개) |
 | `models.py` | 칸 모양. 모르는 칸은 거절한다 |
 | `checks.py` | `list_catalog_problems`: key 중복, 분류·절 대응, 노출 조건·계산 재료가 가리키는 칼럼, 선택지, B1 저장 칼럼 이름 |
 | `export.py` | BE 복사본(`backend/src/main/resources/catalog/column-catalog.json`) 만들기 |
@@ -124,7 +124,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 - 아래 「선택지를 비운 칼럼」은 미리 채우지 않는다. 그 칼럼을 쓰는 공고가 들어오면 그 공고문을 보고 채운다. 공고가 많고 새 공고가 초안에 맞는다는 보장이 없어서다.
 - 새 구분이 나오면(확정한 12개도 같다): 여러 공고에 다시 나올 구분이면 코드를 더하고, 프로필 표 칼럼이면 같은 MR에 새 마이그레이션으로 DB CHECK를 바꾼다. 그 공고에만 있는 구분이면 공고 전용 답(`notice_specific_response`)으로 돌린다.
-- 추출 안전장치(-415): 추출한 조건 값이 카탈로그 선택지에 없으면 그 규칙을 검토 필요로 남긴다. 지금 `validate/`는 이 검사를 하지 않아, 목록 밖 값이 조용히 「조건 안 맞음」으로 판정될 수 있다.
+- 추출 안전장치(-415): 추출한 조건 값이 카탈로그 선택지에 없으면 변환 단계(`extract/convert.py`)가 그 규칙을 미등록(`method=UNSUPPORTED`, 확인 필요)으로 바꾸고 재추출 지시에 넣는다. 목록 밖 값이 조용히 「조건 안 맞음」으로 판정되지 않는다.
 
 선택지를 비운 칼럼:
 
@@ -141,6 +141,8 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 
 확정본은 2-4 7개를 「원문·범위 검토 후 확정할 후보」(`REVIEW_CANDIDATE`)로 둔다. 검토 후보는 묻지 않는다.
 
+- `income_work_period`(소득 있는 업무 종사기간)는 S15P31A303-495에서 필요할 때 받는 정보(2-2 근로·직업)로 옮기고 질문 `Q17-3`을 더했다. 행복주택 청년 계층의 사회초년생(종사 기간 총 5년 이내)을 판정하려고 묻는다. 엑셀의 2-4 행 코드도 `Q17-3`이었다. 저장 위치는 그대로 `member_profile_extra`다. 그래서 검토 후보는 6개다.
+
 - -281이 이 7개를 `member_profile_extra`에 칼럼으로 만들었다. DB 칼럼은 지우지 않으므로 카탈로그에도 저장 위치·타입을 -281 마이그레이션과 같게 남긴다. 검사는 검토 후보의 저장 위치를 허용한다.
 - BE 칼럼 명단(`ProfileCatalog`)은 저장 위치로 만들어지므로 검토 후보도 들어간다(114개).
 - 1.0.1(S15P31A303-446)에서 `ON_DEMAND`(필요할 때 받는 정보)로 옮겼다가, 1.0.2(S15P31A303-447)에서 노션 표시와 같게 검토 후보로 되돌렸다.
@@ -151,18 +153,17 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `rent_to_income_ratio` | `DECIMAL`(0.3 = 30%) | `numeric(9,4)` |
 | `dependent_siblings` | `INT`(인원) | `integer` |
 | `household_income_recognized_amount` | `LONG`(원) | `bigint` |
-| `income_work_period` | `INT`(개월) | `integer` |
 | `parents_family_status` | `ENUM`(묻지 않아 선택지를 두지 않음. 초안은 S15P31A303-447 결과 문서) | `varchar(128)` |
 | `is_private_rental_lessee` | `BOOL` | `boolean` |
 | `household_real_estate_value` | `LONG`(원) | `bigint` |
 
 ## 추가 질문 (`questions[]`, -454)
 
-공고 판정에 정보가 더 필요할 때 묻는 추가 질문 113개다(명세 A22). 칼럼 목록 옆에 따로 두고 질문마다 `field_keys`로 칼럼을 가리킨다. 질문 하나에 칼럼 둘(시·도+시·군·구)이 있거나, 칼럼 없는 선행 질문이 있어서다.
+공고 판정에 정보가 더 필요할 때 묻는 추가 질문 114개다(명세 A22). 칼럼 목록 옆에 따로 두고 질문마다 `field_keys`로 칼럼을 가리킨다. 질문 하나에 칼럼 둘(시·도+시·군·구)이 있거나, 칼럼 없는 선행 질문이 있어서다.
 
 - 원본: 은진님 엑셀 「추가질문_화면_목록」(질문 ↔ 칼럼, 자리 표시자 제목, 표시 조건, 대상, 모름 허용, 저장 범위, 용어 설명)과 FE -201 `mockCatalog.json`(Figma `1133:3611` 최종 문구: 질문 코드, 짧은 이름, 이유 문구, 어디서 확인, 빠른 값, 선행 관계). 선택지는 칼럼 `value.options`·`option_labels`를 쓴다. 대응표와 두 원본이 다른 곳은 -454 결과 문서에 있다.
 - 질문 코드는 Figma 프레임 코드다(`Q06-1`, 선행은 `Q06-1p`). 사람별 질문 ID(`Q22-1:31`)는 API가 조립한다.
-- 개수: 칼럼 있는 질문 101, 칼럼 없는 선행 …p 12. 2-4 검토 후보 7개 질문은 없다(묻지 않음). 칼럼 대기(`pending`) 질문은 없다(-456에서 Q22 칼럼을 만듦).
+- 개수: 칼럼 있는 질문 102(-495 `Q17-3` 포함), 칼럼 없는 선행 …p 12. 2-4 검토 후보 6개 질문은 없다(묻지 않음). 칼럼 대기(`pending`) 질문은 없다(-456에서 Q22 칼럼을 만듦).
 - 부모·세대원 소득·자산·자동차·주택(Q22, -456): 같은 등본 부모는 몇 분이든 합쳐서 한 번(`Q22-1:parents-together`), 같은 등본 세대원(부모·배우자·자녀 제외)도 한 번(`Q22-8:members-together`) 묻고 `together.field_keys`(본인 표 묶음 칼럼 `co_registered_parents_*`·`co_registered_members_*`)에 저장한다. 따로 사는 가족(같은 등본 「아니요」)은 한 분씩(`Q22-1:{person_id}`) 묻고 `field_keys`(세대원 행 칸 `household_members[].*`)에 저장한다. 묶음은 같은 등본 여부로 가른다. 엔진은 묶음 값을 묶음 한 사람으로 읽어 합계에 한 번만 더하고, 세대범위가 묶음 사람 중 일부만 넣으면 판정 불가다(`judgment/context.py`). 배우자는 본인 표 `spouse_*`, Q22-12는 회원 한 칸 `supported_ascendant_owns_house`다.
 - 주택(Q22-4·Q22-11): 같은 등본은 온보딩 5-2가 「예」일 때만 묶음으로 묻고, 「아니요」면 엔진이 없음으로 채운다(-460). 따로 사는 가족은 늘 묻는다.
 - `input_type` ↔ 칼럼 타입: `DATE`↔DATE, `NUMBER`↔INT, `YES_NO`↔BOOL, `SINGLE_CHOICE`↔ENUM, `MULTI_CHOICE`↔ENUM_LIST, `REGION`↔STRING(시·도·시·군·구 이름), `LIST`↔LIST, `AMOUNT`↔LONG(`checks.INPUT_VALUE_TYPES`).
@@ -188,8 +189,9 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | 1.0.0 | 확정본 200개를 데이터 파일로 옮김 | S15P31A303-413 |
 | 1.0.1 | 2-4 7개를 `ON_DEMAND`·`member_profile_extra`로 옮기고 `DECIMAL` 타입을 더함(속성 변경) | S15P31A303-446 |
 | 1.0.2 | 2절·공고 전용 코드 칼럼 12개에 선택지 초안·화면 문구를 넣고 `option_labels` 칸을 더함. 「해당 없음」을 `NONE` 코드·빈 목록 특수 답(`ANSWERED`)으로 둠. 2-4 7개를 검토 후보로 되돌림(저장 위치는 유지)(속성 변경) | S15P31A303-447 |
-| 1.2.0 | 부모·배우자·세대원 소득·자산·자동차·주택 칼럼 15개를 더함: 세대원 행 칸 `household_members[].monthly_income`·`total_assets`·`car_value`·`owns_house`, 같은 등본 묶음 `co_registered_parents_*`·`co_registered_members_*` 8개, `spouse_total_assets`·`spouse_car_value`, `supported_ascendant_owns_house`. 질문에 묶음 칼럼 `together`를 더하고 Q22 14개의 `pending`을 지움 | S15P31A303-456 |
 | 1.1.0 | 추가 질문 113개(`questions[]`)를 더함. 노출 조건에 `GT`·`EQ_NOTICE_REGION`, LIST 항목 칸 `item_fields`를 더함. 질문 형식에 맞춰 `district_residence_periods`(LIST 기간 목록)·`national_merit_mpva_rank`(INT)·`long_jeonse_minus_exception`(BOOL) 타입을 바꾸고, 선택지가 없던 코드 칼럼 4개에 엑셀 선택지로 코드를 제안함(제안값). 질문 표시 조건을 칼럼 노출 조건에도 적음 | S15P31A303-454 |
+| 1.2.0 | 부모·배우자·세대원 소득·자산·자동차·주택 칼럼 15개를 더함: 세대원 행 칸 `household_members[].monthly_income`·`total_assets`·`car_value`·`owns_house`, 같은 등본 묶음 `co_registered_parents_*`·`co_registered_members_*` 8개, `spouse_total_assets`·`spouse_car_value`, `supported_ascendant_owns_house`. 질문에 묶음 칼럼 `together`를 더하고 Q22 14개의 `pending`을 지움 | S15P31A303-456 |
+| 1.2.1 | 2-4 검토 후보 `income_work_period`를 `ON_DEMAND`(2-2 근로·직업)로 옮기고 질문 `Q17-3`을 더함(속성 변경, 저장 위치 그대로) | S15P31A303-495 |
 
 ## 계산 칼럼 처리
 
@@ -212,6 +214,7 @@ column.auto_judgment  # 분류에서 정해짐: INCLUDED / EXCLUDED / REVIEWING
 | `is_living_alone` | `household_size` = 1 |
 | `spouse_registered_separately` | 기혼인데 `co_registered_relations`에 SPOUSE 없음 |
 | `workplace_in_housing_region` | 근무지가 그 모집단위(없으면 공고 모집단위 중 하나)의 지역 안 |
+| `spouse_residence_sido`·`spouse_workplace_sido` | 배우자 거주·근무지 시·군·구 값의 시·도 부분(501). 배우자는 시·도를 묻지 않는다. 온보딩 질문은 늘지 않는다 |
 
 근무지 칸은 소득근거지로도 쓴다. 옛 칸 `income_base_*`를 이 칸으로 읽고, 사업장 소재지도 근무지로 본다.
 

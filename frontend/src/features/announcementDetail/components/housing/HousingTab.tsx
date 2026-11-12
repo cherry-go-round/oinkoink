@@ -1,17 +1,32 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { HouseLikeButton } from '@/features/houseLike/components/HouseLikeButton';
+import { HouseLikeEntry } from '@/features/houseLike/components/HouseLikeEntry';
 import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import type { RecruitUnit, RecruitUnitsResponse } from '../../types';
+import { findComplexForUnit } from '../../complexMap';
+import { useFloorPlans } from '../../hooks/useFloorPlans';
+import { listPhotoSlides, listUnitPlansWithComplex } from '../../photoSlides';
+import type { NoticeComplex, RecruitUnit, RecruitUnitsResponse } from '../../types';
+import { ComplexLocationSection } from './ComplexLocationSection';
 import { HousingUnitCard } from './HousingUnitCard';
 
 interface HousingTabProps {
+  noticeId: string;
+  /** 보는 신청 구분. 찜(F1~F3)에도 같이 보낸다. 모르면 null */
+  trackId: string | null;
   list: RecruitUnitsResponse;
   /** 기준이 되는 신청 유형 이름. 예: '청년'. 모르면 null */
   applicantTypeLabel: string | null;
   onUnitPress: (recruitUnitId: string) => void;
+  /** A28 단지 위치. 단지 목록이 없거나 아직 못 받았으면 빈 배열 */
+  complexes: NoticeComplex[];
+  /** 찜 안내·실패 문구. 화면이 토스트로 띄운다 */
+  onMessage: (message: string) => void;
+  /** 이 공고에 저장한 주택의 모집단위(F1 `saved`, -594). 없으면 null */
+  savedRecruitUnitId: string | null;
 }
 
 interface UnitGroup {
@@ -37,11 +52,40 @@ function groupByRecruitGroup(units: RecruitUnit[]): UnitGroup[] {
 
 /**
  * 주택 탭(Figma `385:167`·`391:450`, A15). 보는 신청 유형에 배정된 주택(모집단위) 목록.
- * 모집 구분(예: 재공급)이 있으면 구분별 소제목 아래에 묶는다. 지도 보기는 1차 범위 밖이라 목록만 보여 준다(11/02 결정).
+ * 모집 구분(예: 재공급)이 있으면 구분별 소제목 아래에 묶는다. 기관이 단지 위치를 주는 공고는 목록 위에
+ * 단지 지도와 생활시설을 보여 준다(A28, -505). 머리 아래에 찜 개수로 바뀌는 월드컵 입구 한 줄을, 단지 카드마다
+ * 찜 하트를 둔다(-593). 저장한 주택이 있으면 입구 줄 대신 저장한 주택 상자를 두고, 그 단지 카드는 맨 위에 띠와
+ * 굵은 테두리로 보인다(-594).
  */
-export function HousingTab({ list, applicantTypeLabel, onUnitPress }: HousingTabProps) {
+export function HousingTab({
+  noticeId,
+  trackId,
+  list,
+  applicantTypeLabel,
+  onUnitPress,
+  complexes,
+  onMessage,
+  savedRecruitUnitId,
+}: HousingTabProps) {
   const basisText = `전체 ${list.totalUnitCount}곳 중 ${applicantTypeLabel ?? '전체'} 기준`;
-  const groups = groupByRecruitGroup(list.units);
+  // 저장한 단지는 목록 맨 위로 올린다(06, -538 가정).
+  const units = savedRecruitUnitId
+    ? [
+        ...list.units.filter((unit) => unit.recruitUnitId === savedRecruitUnitId),
+        ...list.units.filter((unit) => unit.recruitUnitId !== savedRecruitUnitId),
+      ]
+    : list.units;
+  const groups = groupByRecruitGroup(units);
+  // 카드 대표 이미지의 평면도(A30, -739). 주택 상세와 같은 캐시라 공고마다 한 번 받는다. 실패하면 사진만 쓴다.
+  const floorPlans = useFloorPlans(noticeId).data?.floorPlans ?? [];
+
+  function findCoverImage(unit: RecruitUnit) {
+    const complex = findComplexForUnit(complexes, unit.name);
+    return listPhotoSlides(
+      complex?.photo,
+      listUnitPlansWithComplex(floorPlans, unit.name, complex),
+    )[0];
+  }
   const hasGroupNames = groups.some((group) => group.name !== null);
 
   return (
@@ -50,6 +94,15 @@ export function HousingTab({ list, applicantTypeLabel, onUnitPress }: HousingTab
         <Text style={styles.title}>{`내가 신청할 수 있는 주택 ${list.units.length}곳`}</Text>
         <Text style={styles.basis}>{basisText}</Text>
       </View>
+      {list.units.length > 0 ? (
+        <HouseLikeEntry
+          noticeId={noticeId}
+          trackId={trackId}
+          onSavedHousePress={onUnitPress}
+          onMessage={onMessage}
+        />
+      ) : null}
+      <ComplexLocationSection complexes={complexes} />
       {list.units.length === 0 ? (
         <Text style={styles.empty}>현재 선택한 신청 유형에 배정된 주택이 없어요.</Text>
       ) : (
@@ -65,8 +118,20 @@ export function HousingTab({ list, applicantTypeLabel, onUnitPress }: HousingTab
                 <HousingUnitCard
                   key={unit.recruitUnitId}
                   unit={unit}
+                  isSaved={unit.recruitUnitId === savedRecruitUnitId}
+                  coverImage={findCoverImage(unit)}
                   supplyFrame={list.supplyFrame}
                   onPress={() => onUnitPress(unit.recruitUnitId)}
+                  likeButton={
+                    <HouseLikeButton
+                      noticeId={noticeId}
+                      trackId={trackId}
+                      recruitUnitId={unit.recruitUnitId}
+                      houseTypes={unit.houseTypes}
+                      unitName={unit.name}
+                      onMessage={onMessage}
+                    />
+                  }
                 />
               ))}
             </View>

@@ -16,21 +16,26 @@ export const fineSpacing = {
   3: 3,
   5: 5,
   6: 6,
+  9: 9, // 홈 공고 일정 줄 위아래(Figma `1987:1943`)
   10: 10,
+  11: 11, // 내 정보 메뉴·알림 설정 줄 위아래(Figma 09 확정 `2149:372`)
   14: 14,
 } as const;
 
-// 모서리. Foundations 기준은 8·12·16·20·full이고, 나머지는 Figma 화면의 실제 값이다.
+// 모서리. Foundations 「07 홈 기준 규칙」: 화면 흰 면 위쪽 28 · 시트·팝업 24 · 카드 20 · 팝오버 16 ·
+// 카드 속 상자 12 · 팝오버 안 줄 10 · 칩·검색창 full. 2~8은 막대·체크칸·점 같은 작은 요소용이다.
 export const radius = {
   2: 2,
+  3: 3,
+  4: 4,
   6: 6,
   8: 8,
   10: 10,
   12: 12,
-  14: 14,
   16: 16,
   20: 20,
   24: 24,
+  28: 28,
   full: 999,
 } as const;
 
@@ -39,57 +44,87 @@ export const sizes = {
   topAppBarHeight: 56,
   iconButton: 36,
   iconLarge: 22,
-  tabIcon: 21,
+  tabIcon: 22, // 하단 탭 아이콘(Figma `1659:623`)
   iconMedium: 16,
   iconSmall: 14,
-  bottomNavigationHeight: 78,
+  menuRowIcon: 20, // 내 정보 메뉴 줄 오른쪽 화살표(Figma 09 확정 `2149:372`)
+  // 하단 탭바(Figma `1659:623`): 위 10 + 칸(아이콘 22 + 4 + 글자 줄 16) + 아래 24(안전 영역이 더 크면 그만큼)
+  bottomNavigationTopPadding: 10,
+  bottomNavigationBottomPadding: 24,
   bottomNavigationItemWidth: 72,
-  bottomNavigationItemHeight: 56,
+  bottomNavigationItemHeight: 42,
   buttonLarge: 56,
   buttonMedium: 44,
   chipHeight: 36,
-  searchFieldHeight: 48, // Figma Search Field `1291:78`
-  recentSearchChipHeight: 32,
+  searchFieldHeight: 44, // Figma Search Field `1291:78`(11/11 홈 기준 44)
+  recentSearchRemoveWidth: 40, // 최근 검색어 줄 끝 지우기 버튼 누르는 폭(-709)
   searchFieldIcon: 20,
-  heroHeight: 160,
-  heroGradientHeight: 240,
-  heroCopyWidth: 180,
-  heroMascotLeft: 216,
-  heroMascotTop: 39,
-  heroMascotImage: 128,
+  // 홈 확정(Figma `1987:1839`). 히어로 112 아래 검색바, 돼지는 검색바 위에 선다.
+  homeLogoWidth: 64, // logo-wordmark.png 640×169를 높이 17로
+  homeLogoHeight: 17,
+  homeTopBarRightInset: 13, // 알림 아이콘 오른쪽 끝을 화면 여백 20에 맞춘다(버튼 36 − 아이콘 22 = 안 여백 7)
+  heroHeight: 112,
+  heroCopyRightInset: 144, // 지역 제목 오른쪽의 돼지 자리(오른쪽 끝에서 돼지까지 45 + 돼지 91 + 간격 8, -714)
+  heroGradientHeight: 423,
+  heroMascotRight: 45, // 화면 오른쪽 끝에서 돼지 이미지까지(Figma 375 − 239 − 91)
+  heroMascotTop: 11, // 히어로 위에서 돼지 이미지까지
+  heroMascotImage: 91,
+  // 발 그림자 이미지(타원 48×6 + 흐림 여백 3, Figma `1987:2025`)
+  heroMascotShadowWidth: 54,
+  heroMascotShadowHeight: 12,
+  heroMascotShadowTop: 92,
+  heroMascotShadowRight: 65,
+  homeStatsDividerHeight: 40,
   surfaceMinHeight: 518,
-  interestRegionWidth: 135,
-  announcementStatHeight: 88,
-  calendarRowHeight: 28,
-  calendarDayHeight: 44,
-  calendarDayCircle: 30,
-  scheduleDot: 4,
-  selectedDateMinHeight: 58,
+  surfaceTopInset: 28, // 홈 흰 면 위 여백(Figma `1987:1872`, 위 모서리 28과 같게)
+  calendarDayCircle: 32,
+  calendarDotsWidth: 30,
+  scheduleDot: 6, // 홈 달력 날짜 아래 점(최대 3개)
+  scheduleLegendDot: 6, // 홈 범례·고른 날 줄의 점
+  // 일정 탭 월 달력(Figma 07 `1699:3128`, 11/11 확정 -670). 6주 달도 스크롤 없이 들어가게 주 줄 높이를 고정한다.
+  monthWeekHeight: 96, // 날짜 30 + 막대 줄 20 × 3 + 아래 여백
+  monthDayCircle: 24,
+  monthDayRowHeight: 24, // 날짜 숫자 줄(위 4 띄움)
+  monthWeekdayHeight: 28,
+  scheduleLaneTop: 30, // 칸 위에서 첫 막대까지
+  scheduleLaneHeight: 20, // 막대 17 + 사이 3
+  scheduleBarHeight: 17,
+  scheduleMoreHeight: 14, // 「+n」 글자 줄
+  // 일정 탭 그날 카드(Figma C5안 그날 카드). 카드 327×470, 양옆 전날·다음 날 카드가 12씩 보인다.
+  dayCardHeight: 470,
+  dayCardSide: 24, // 화면 끝에서 카드까지
+  dayCardPeek: 12, // 옆 카드가 보이는 폭
+  dayCardHeaderGap: 22, // 날짜 제목 아래에서 카드까지
+  dayCardTodayHeight: 46,
+  legendSwatchWidth: 14,
+  legendSwatchHeight: 10,
   agencyLogoWidth: 32,
   agencyLogoHeight: 22,
   correctionBadgeHeight: 28,
   progressBarHeight: 4,
-  celebrateMascot: 78,
+  celebrateMascot: 88, // 계약 완료 확인 팝업(Figma `1992:1464`)
+  popupSideInset: 32, // 가운데 팝업 좌우(Figma 폭 311 = 375 − 32 × 2)
+  celebrationSheetMascot: 112, // 계약 완료 축하 시트 마스코트(Figma `1586:2674`)
   buttonSheet: 52,
-  sheetTopOffset: 120,
-  searchIcon: 18,
-  searchBoxHeight: 48,
-  choiceDot: 20,
-  choiceRowHeight: 46,
-  choiceRowCompactHeight: 42,
+  choiceRowHeight: 44, // ChoiceRow(Selectable Row) 시트·팝오버 줄
   regionChipHeight: 36,
-  provinceListWidth: 100,
+  provinceListWidth: 108, // 관심 지역 선택 시·도 칸(Figma `2012:1301`)
   closeButton: 28,
-  popoverWidth: 216,
+  popoverWidth: 160, // 진행 단계 팝오버(Figma P1)
   statusTabHeight: 48,
   statusTabIndicator: 2,
   sheetChipHeight: 32,
   emptyActionWidth: 180,
   emptyStateTopInset: 96,
+  emptyStateCenterOffset: 56, // 목록 빈 화면 글자를 가운데에서 올리는 만큼(-707)
   sheetResetButtonWidth: 104,
   filterIconBarHeight: 1.6,
   sheetHandleWidth: 36,
   sheetHandleHeight: 4,
+  sheetDragZoneHeight: 28, // 끌어서 닫는 시트 맨 위 띠(-708)
+  sheetDragHandleTop: 8,
+  sheetCloseTop: 26, // 칩별 필터 시트 닫기 X 위 여백(Figma 11/12 `2059:775`)
+  closeIcon: 24, // Lucide X 크기
   highlighterIcon: 20,
   highlightColorBarWidth: 16,
   highlightColorBarHeight: 3,
@@ -116,6 +151,16 @@ export const sizes = {
   housingIcon: 40,
   housingHeroHeight: 200, // 주택 상세 대표 이미지 자리(Figma `396:294`)
   housingHeroIcon: 64,
+  likeTouch: 44, // 찜 하트 누르는 영역(-538 44pt 이상)
+  likeBadge: 36, // 찜 입구 줄 하트 동그라미(Figma 09 `1776:185`)
+  likePopupBadge: 52, // 찜 직후 팝업 하트 동그라미(Figma 09 `1776:522`)
+  worldCupPhotoHeight: 120, // 월드컵 대결 카드 사진 자리(Figma 09 `1776:796`)
+  worldCupEntryPhotoHeight: 72, // 월드컵 시작 참가 카드 사진 자리(Figma 09 `1776:756`)
+  worldCupResultPhotoHeight: 120, // 결승 결과 카드 사진 자리(Figma 09 `1776:843`)
+  worldCupVs: 36, // 대결 사이 VS 동그라미
+  worldCupMascot: 96, // 결승 결과 마스코트
+  floorPlanCardWidth: 240, // 주택 상세 평면도 한 장(-628)
+  floorPlanImageHeight: 180,
   sliderThumb: 24, // 보증금 슬라이더(Figma `432:529`)
   sliderTrack: 4,
   sliderTouchHeight: 28,

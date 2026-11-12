@@ -11,10 +11,13 @@ import type {
   DepositConversionDirection,
   DepositConversionResponse,
   DepositConversionState,
+  DirectCheckResponse,
   EligibilityCondition,
   FileAccessResponse,
   LinkAction,
   NoticeDocumentPreview,
+  NoticeComplexesResponse,
+  NoticeFloorPlansResponse,
   NoticeFilesResponse,
   NoticeSummaryResponse,
   PointsItem,
@@ -348,6 +351,7 @@ function createCondition(
     linkAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
     checkGuide: null,
     evidenceCount: 1,
+    checked: null,
     ...condition,
   };
 }
@@ -428,6 +432,31 @@ const PRIORITY_YOUTH_CONDITIONS: ConditionsResponse = {
       result: 'NEEDS_REVIEW',
       checkGuide: { text: '공고문의 신청 자격 항목에서 확인할 수 있어요', url: null },
     }),
+    createCondition({
+      conditionId: 'R-ref-unresolved',
+      itemCode: 'RESIDENCE',
+      sourceLabel: '별표에서 정한 지역에 거주하는 사람',
+      result: 'NEEDS_REVIEW',
+      reasonCode: 'REF_UNRESOLVED',
+    }),
+    createCondition({
+      conditionId: 'R-direct-foreigner',
+      itemCode: 'FOREIGNER',
+      subjectLabel: '외국인 신청 불가',
+      sourceLabel: '대한민국 국적을 가진 사람',
+      result: 'NEEDS_REVIEW',
+      reasonCode: 'DIRECT_CHECK',
+    }),
+    // 항목 코드가 위 줄과 같아도 원문 대상으로 구분한다(-661)
+    createCondition({
+      conditionId: 'R-direct-spouse-foreigner',
+      itemCode: 'FOREIGNER',
+      subjectLabel: '배우자 미등록 외국인·재외국민 신청 불가',
+      sourceLabel:
+        '배우자가 국내에 거주하지 않는 재외국민이거나 외국인등록을 하지 않은 외국인이면 신청할 수 없습니다',
+      result: 'NEEDS_REVIEW',
+      reasonCode: 'DIRECT_CHECK',
+    }),
     AGE_MET,
     HOUSING_MET,
     INCOME_MET,
@@ -454,6 +483,17 @@ const PRIORITY_YOUTH_CONDITIONS: ConditionsResponse = {
         userValue: '제주특별자치도',
         baseDate: NOTICE_DATE_BASE,
       },
+    }),
+    createCondition({
+      conditionId: 'R-rank1-direct',
+      scope: { kind: 'RANK', rank: 1 },
+      itemCode: 'CONTRACT_HISTORY',
+      subjectLabel: '공공임대 부정 입주자 신청 불가',
+      sourceLabel: '부정한 방법으로 공공임대주택에 입주한 사실이 없는 사람',
+      result: 'NEEDS_REVIEW',
+      reasonCode: 'DIRECT_CHECK',
+      // 근거가 없는 직접 확인 줄. 이름을 누르면 근거 시트 대신 공고 원문을 연다(-485)
+      evidenceCount: 0,
     }),
   ],
   postApplyConditions: [
@@ -982,9 +1022,59 @@ const MOCK_SCHEDULE_EVENTS: ScheduleEvent[] = [
   },
 ];
 
-/** A16 공고 일정. 목 일정은 모두 공고 공통이라 신청 구분과 상관없이 같은 목록이다. */
+function createChannelApplyEvent(channel: 'ONLINE' | 'ONSITE', rank: number): ScheduleEvent {
+  const date = `2026-11-${24 + rank}`;
+  return {
+    event: 'APPLY',
+    sourceLabel: '신청접수',
+    trackId: null,
+    recruitGroup: null,
+    dateStatus: 'FIXED',
+    start: { date, time: channel === 'ONLINE' ? '06:00' : '10:00' },
+    end: { date, time: '16:00' },
+    timeQualifier: null,
+    sourceText: null,
+    condition: null,
+    appliesIf: [
+      { key: 'CHANNEL', values: [channel] },
+      { key: 'RANK', values: [String(rank)] },
+    ],
+  };
+}
+
+/** 신청 방법(인터넷 06:00·현장 10:00) × 순위(1~3)로 접수일이 갈린 LH 국민임대 꼴(-617, LH 평택송화) */
+const MOCK_CHANNEL_SCHEDULE_EVENTS: ScheduleEvent[] = [
+  {
+    ...MOCK_SCHEDULE_EVENTS[0],
+    event: 'NOTICE',
+    sourceLabel: '모집공고',
+    start: { date: '2026-11-05' },
+    end: null,
+  },
+  ...[1, 2, 3].flatMap((rank) => [
+    createChannelApplyEvent('ONLINE', rank),
+    createChannelApplyEvent('ONSITE', rank),
+  ]),
+  {
+    ...MOCK_SCHEDULE_EVENTS[1],
+    sourceLabel: '인터넷/모바일신청 서류제출 대상자 발표',
+    start: { date: '2026-12-11', time: '16:00' },
+    timeQualifier: null,
+    appliesIf: [{ key: 'CHANNEL', values: ['ONLINE'] }],
+  },
+  ...MOCK_SCHEDULE_EVENTS.slice(3),
+];
+
+/** 신청 방법·순위로 접수일이 갈린 목 공고(-617). 나머지 목 공고는 일정이 모두 공고 공통이다 */
+const MOCK_CHANNEL_SCHEDULE_NOTICE_ID = 'lh-wonjong-national-waitlist';
+
+/** A16 공고 일정. 목 일정은 신청 구분과 상관없이 같은 목록이다. */
 export function findMockSchedule(noticeId: string): ScheduleResponse {
-  return { asOf: '2026-10-28T09:00:00+09:00', noticeId, events: MOCK_SCHEDULE_EVENTS };
+  const events =
+    noticeId === MOCK_CHANNEL_SCHEDULE_NOTICE_ID
+      ? MOCK_CHANNEL_SCHEDULE_EVENTS
+      : MOCK_SCHEDULE_EVENTS;
+  return { asOf: '2026-10-28T09:00:00+09:00', noticeId, events };
 }
 
 /** 신청 전 서류 미리보기 목 데이터. 공고 기준 서류 API(-187·-320)가 생기기 전까지 mock 모드에서만 쓴다. */
@@ -1011,6 +1101,8 @@ const RECRUIT_UNITS: RecruitUnit[] = [
     name: '구리갈매역세권 A-1블록',
     regionLabel: '경기 구리시 갈매동',
     houseCount: 329,
+    // 59B는 찜 mock이 404를 돌려준다(재추출 등으로 배정이 사라진 경우). 「찜할 수 없는 주택형」을 볼 수 있다
+    houseTypes: ['46A', '51A', '55A', '59A', '59B'],
     areaRange: { min: 46, max: 55 },
     depositRange: { min: 2_160 * MAN, max: 2_160 * MAN },
     monthlyRentRange: { min: 24 * MAN, max: 24 * MAN },
@@ -1026,6 +1118,7 @@ const RECRUIT_UNITS: RecruitUnit[] = [
     name: '다산역 행복주택',
     regionLabel: '경기 남양주시 다산동',
     houseCount: 120,
+    houseTypes: ['26A', '36A', '44B'],
     areaRange: { min: 26, max: 44 },
     depositRange: { min: 3_120 * MAN, max: 4_280 * MAN },
     monthlyRentRange: { min: 12 * MAN, max: 16 * MAN },
@@ -1041,6 +1134,7 @@ const RECRUIT_UNITS: RecruitUnit[] = [
     name: '수원광교 행복주택',
     regionLabel: '경기 수원시 영통구',
     houseCount: 24,
+    houseTypes: ['21A'],
     areaRange: { min: 21, max: 21 },
     depositRange: null,
     monthlyRentRange: null,
@@ -1062,6 +1156,620 @@ export function findMockRecruitUnits(
     trackId,
     totalUnitCount: 4,
     units: trackId === NO_UNIT_TRACK_ID ? [] : RECRUIT_UNITS,
+  };
+}
+
+/**
+ * A30 평면도(-628). 구리갈매 S1은 주택형 26A·36A 두 장(이미지 주소는 LH청약플러스 공개 이미지), 다산역은 받지
+ * 못한 한 장(원문 링크만)이다. 모집단위 목 「구리갈매역세권 A-1블록」에는 구리갈매 두 장만 보인다.
+ */
+export function findMockFloorPlans(noticeId: string): NoticeFloorPlansResponse {
+  return {
+    noticeId,
+    floorPlans: [
+      {
+        fileId: 'DOC-mock-plan-26a',
+        houseType: '26A(청년)',
+        complexName: '구리갈매(09,보금4) S1',
+        fileName: '26A_평면도.jpg',
+        sourceName: 'LH청약플러스',
+        sourceUrl:
+          'https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124842.jpg',
+        imageUrl:
+          'https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124842.jpg',
+        expiresAt: null,
+      },
+      {
+        fileId: 'DOC-mock-plan-36a',
+        houseType: '36A',
+        complexName: '구리갈매(09,보금4) S1',
+        fileName: '36A_평면도.jpg',
+        sourceName: 'LH청약플러스',
+        sourceUrl:
+          'https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124845.jpg',
+        imageUrl:
+          'https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124845.jpg',
+        expiresAt: null,
+      },
+      {
+        fileId: 'DOC-URL-mock-plan',
+        houseType: '26A',
+        complexName: '다산역 행복주택',
+        fileName: '평면도[26A 청년]',
+        sourceName: 'GH주택청약센터',
+        sourceUrl: 'https://apply-cdn.gh.or.kr/sb/sr/sr7150/selectAtchImage.do?atchFileSn=8936',
+        imageUrl: null,
+        expiresAt: null,
+      },
+    ],
+  };
+}
+
+/**
+ * A28 단지 위치. 구리갈매 S1(504 PoC)과 강동리엔파크 11단지의 실제 좌표와 카카오 주변 시설 10종(-520, 11/08에
+ * 받은 값, 종류별 가까운 3곳까지)이다. 단지가 둘이라 지도 핀으로 단지를 바꾸는 것을 볼 수 있다.
+ * 버스 정류장(반경 500m)은 구리갈매가 TAGO, 강동리엔파크가 서울시 API에서 받은 값이다(-522).
+ * 모집단위 목(구리갈매역세권 A-1블록)은 구리갈매와만 이름이 맞아 주택 상세에는 그 단지만 보인다.
+ * 구리갈매에는 사진 묶음(-739)을 볼 수 있게 단지 사진을 넣었다.
+ */
+export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
+  return {
+    noticeId,
+    complexes: [
+      {
+        name: '구리갈매(09,보금4) S1',
+        address: '경기도 구리시 갈매중앙로 25',
+        latitude: 37.6263,
+        longitude: 127.113,
+        householdCount: 481,
+        moveInMonth: '2018년 11월',
+        // 화면 확인용 공개 샘플 사진. 실제 A28은 단지가 하나인 LH 공고에만 사진이 온다(-737)
+        photo: {
+          fileId: 'DOC-mock-complex-photo',
+          label: '전경사진',
+          url: 'https://picsum.photos/seed/oinkoink-guri/720/400',
+          expiresAt: null,
+        },
+        nearby: {
+          radiusM: 1000,
+          categories: [
+            {
+              code: 'SW8',
+              label: '지하철역',
+              count: 1,
+              places: [
+                {
+                  name: '갈매역 경춘선',
+                  distanceM: 876,
+                  latitude: 37.6341,
+                  longitude: 127.1148,
+                },
+              ],
+            },
+            {
+              code: 'BUS',
+              label: '버스 정류장',
+              radiusM: 500,
+              count: 13,
+              places: [
+                {
+                  name: '갈매순환삼거리.갈매6단지',
+                  distanceM: 39,
+                  latitude: 37.626,
+                  longitude: 127.1133,
+                },
+                {
+                  name: '갈매순환삼거리.푸르지오정문',
+                  distanceM: 71,
+                  latitude: 37.6257,
+                  longitude: 127.1134,
+                },
+                {
+                  name: '갈매더샵아파트.갈매6단지',
+                  distanceM: 105,
+                  latitude: 37.6255,
+                  longitude: 127.1123,
+                },
+              ],
+            },
+            {
+              code: 'MT1',
+              label: '대형마트',
+              count: 2,
+              places: [
+                {
+                  name: 'GS더프레시 구리갈매점',
+                  distanceM: 181,
+                  latitude: 37.6271,
+                  longitude: 127.1148,
+                },
+                {
+                  name: '노브랜드 구리갈매점',
+                  distanceM: 878,
+                  latitude: 37.6331,
+                  longitude: 127.118,
+                },
+              ],
+            },
+            {
+              code: 'CS2',
+              label: '편의점',
+              count: 12,
+              places: [
+                {
+                  name: 'CU 갈매씨엠파크점',
+                  distanceM: 97,
+                  latitude: 37.6258,
+                  longitude: 127.1121,
+                },
+                {
+                  name: 'GS25 갈매6단지점',
+                  distanceM: 143,
+                  latitude: 37.6273,
+                  longitude: 127.1141,
+                },
+                {
+                  name: 'GS25 갈매더샵점',
+                  distanceM: 197,
+                  latitude: 37.6249,
+                  longitude: 127.1116,
+                },
+              ],
+            },
+            {
+              code: 'CE7',
+              label: '카페',
+              count: 47,
+              places: [
+                {
+                  name: '라비다커피',
+                  distanceM: 82,
+                  latitude: 37.6256,
+                  longitude: 127.1127,
+                },
+                {
+                  name: '메가MGC커피 갈매더샵점',
+                  distanceM: 93,
+                  latitude: 37.6256,
+                  longitude: 127.1125,
+                },
+                {
+                  name: '안드레아 커피컴퍼니',
+                  distanceM: 137,
+                  latitude: 37.6261,
+                  longitude: 127.1115,
+                },
+              ],
+            },
+            {
+              code: 'HP8',
+              label: '병원',
+              count: 26,
+              places: [
+                {
+                  name: '서울이나랑치과의원',
+                  distanceM: 83,
+                  latitude: 37.6256,
+                  longitude: 127.1127,
+                },
+                {
+                  name: '갈매우리내과의원',
+                  distanceM: 117,
+                  latitude: 37.626,
+                  longitude: 127.1117,
+                },
+                {
+                  name: '보드미동물병원',
+                  distanceM: 581,
+                  latitude: 37.6308,
+                  longitude: 127.1164,
+                },
+              ],
+            },
+            {
+              code: 'PM9',
+              label: '약국',
+              count: 6,
+              places: [
+                {
+                  name: '시티약국',
+                  distanceM: 111,
+                  latitude: 37.6259,
+                  longitude: 127.1118,
+                },
+                {
+                  name: '상쾌한약국',
+                  distanceM: 620,
+                  latitude: 37.6308,
+                  longitude: 127.1172,
+                },
+                {
+                  name: '갈매365약국',
+                  distanceM: 731,
+                  latitude: 37.632,
+                  longitude: 127.1172,
+                },
+              ],
+            },
+            {
+              code: 'BK9',
+              label: '은행',
+              count: 12,
+              places: [
+                {
+                  name: '하나은행365 CU갈매씨엠파크점 ATM',
+                  distanceM: 94,
+                  latitude: 37.6258,
+                  longitude: 127.1121,
+                },
+                {
+                  name: '하나은행365 국군복지단 태릉체력센터',
+                  distanceM: 572,
+                  latitude: 37.6304,
+                  longitude: 127.109,
+                },
+                {
+                  name: '우리은행 ATM',
+                  distanceM: 619,
+                  latitude: 37.6313,
+                  longitude: 127.1161,
+                },
+              ],
+            },
+            {
+              code: 'PO3',
+              label: '공공기관',
+              count: 3,
+              places: [
+                {
+                  name: '갈매동행정복지센터',
+                  distanceM: 709,
+                  latitude: 37.6314,
+                  longitude: 127.1178,
+                },
+                {
+                  name: '구리경찰서 갈매지구대',
+                  distanceM: 754,
+                  latitude: 37.6296,
+                  longitude: 127.1204,
+                },
+                {
+                  name: '갈매119안전센터',
+                  distanceM: 760,
+                  latitude: 37.6295,
+                  longitude: 127.1206,
+                },
+              ],
+            },
+            {
+              code: 'SC4',
+              label: '학교',
+              count: 5,
+              places: [
+                {
+                  name: '갈매초등학교',
+                  distanceM: 361,
+                  latitude: 37.6284,
+                  longitude: 127.1161,
+                },
+                {
+                  name: '갈매고등학교',
+                  distanceM: 418,
+                  latitude: 37.6272,
+                  longitude: 127.1176,
+                },
+                {
+                  name: '갈매중학교',
+                  distanceM: 805,
+                  latitude: 37.6309,
+                  longitude: 127.12,
+                },
+              ],
+            },
+            {
+              code: 'PS3',
+              label: '어린이집·유치원',
+              count: 18,
+              places: [
+                {
+                  name: '새봄어린이집',
+                  distanceM: 4,
+                  latitude: 37.6263,
+                  longitude: 127.113,
+                },
+                {
+                  name: '시립 갈매스위첸어린이집',
+                  distanceM: 66,
+                  latitude: 37.6269,
+                  longitude: 127.1127,
+                },
+                {
+                  name: '사랑나눔어린이집',
+                  distanceM: 183,
+                  latitude: 37.6247,
+                  longitude: 127.1135,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        name: '강동리엔파크 11단지',
+        address: '서울특별시 강동구 고덕로98길 101',
+        latitude: 37.5535,
+        longitude: 127.1807,
+        nearby: {
+          radiusM: 1000,
+          categories: [
+            {
+              code: 'SW8',
+              label: '지하철역',
+              count: 1,
+              places: [
+                {
+                  name: '강일역 5호선',
+                  distanceM: 617,
+                  latitude: 37.5574,
+                  longitude: 127.1757,
+                },
+              ],
+            },
+            {
+              code: 'BUS',
+              label: '버스 정류장',
+              radiusM: 500,
+              count: 8,
+              places: [
+                {
+                  name: '강동리엔파크11단지',
+                  distanceM: 77,
+                  latitude: 37.5536,
+                  longitude: 127.1798,
+                },
+                {
+                  name: '미사강변동원로얄듀크.고덕어반브릿지.리엔11단지',
+                  distanceM: 153,
+                  latitude: 37.5547,
+                  longitude: 127.1816,
+                },
+                {
+                  name: '미사강변더샵센트럴포레.동원로얄듀크',
+                  distanceM: 243,
+                  latitude: 37.5533,
+                  longitude: 127.1834,
+                },
+              ],
+            },
+            {
+              code: 'MT1',
+              label: '대형마트',
+              count: 3,
+              places: [
+                {
+                  name: '텃밭식자재마트 신미사점',
+                  distanceM: 355,
+                  latitude: 37.5531,
+                  longitude: 127.1847,
+                },
+                {
+                  name: 'GS더프레시 미사강변2점',
+                  distanceM: 583,
+                  latitude: 37.5576,
+                  longitude: 127.1849,
+                },
+                {
+                  name: '노브랜드 하남미사1점',
+                  distanceM: 713,
+                  latitude: 37.5568,
+                  longitude: 127.1876,
+                },
+              ],
+            },
+            {
+              code: 'CS2',
+              label: '편의점',
+              count: 30,
+              places: [
+                {
+                  name: 'CU 리엔파크본점',
+                  distanceM: 82,
+                  latitude: 37.5542,
+                  longitude: 127.1803,
+                },
+                {
+                  name: 'GS25 고덕어반브릿지',
+                  distanceM: 183,
+                  latitude: 37.5552,
+                  longitude: 127.1802,
+                },
+                {
+                  name: '신구24 강동리엔파크점',
+                  distanceM: 230,
+                  latitude: 37.5516,
+                  longitude: 127.1816,
+                },
+              ],
+            },
+            {
+              code: 'CE7',
+              label: '카페',
+              count: 109,
+              places: [
+                {
+                  name: '트리플에이커피 강동고덕점',
+                  distanceM: 95,
+                  latitude: 37.554,
+                  longitude: 127.1798,
+                },
+                {
+                  name: '더벤티 미사테스타타워점',
+                  distanceM: 161,
+                  latitude: 37.553,
+                  longitude: 127.1824,
+                },
+                {
+                  name: '서울형 키즈카페 강동구상일2동2호점',
+                  distanceM: 197,
+                  latitude: 37.5552,
+                  longitude: 127.1798,
+                },
+              ],
+            },
+            {
+              code: 'HP8',
+              label: '병원',
+              count: 53,
+              places: [
+                {
+                  name: '미사센텀의원',
+                  distanceM: 461,
+                  latitude: 37.5507,
+                  longitude: 127.1845,
+                },
+                {
+                  name: '미사센텀샘치과의원',
+                  distanceM: 470,
+                  latitude: 37.5507,
+                  longitude: 127.1846,
+                },
+                {
+                  name: '이룸동물의료센터',
+                  distanceM: 497,
+                  latitude: 37.5543,
+                  longitude: 127.1862,
+                },
+              ],
+            },
+            {
+              code: 'PM9',
+              label: '약국',
+              count: 16,
+              places: [
+                {
+                  name: '영동약국',
+                  distanceM: 491,
+                  latitude: 37.5502,
+                  longitude: 127.1843,
+                },
+                {
+                  name: '시온약국',
+                  distanceM: 500,
+                  latitude: 37.5544,
+                  longitude: 127.1862,
+                },
+                {
+                  name: '풍경채현담약국',
+                  distanceM: 522,
+                  latitude: 37.5573,
+                  longitude: 127.1843,
+                },
+              ],
+            },
+            {
+              code: 'BK9',
+              label: '은행',
+              count: 16,
+              places: [
+                {
+                  name: '롯데ATM 세븐일레븐 미사동원(CD)',
+                  distanceM: 299,
+                  latitude: 37.5551,
+                  longitude: 127.1834,
+                },
+                {
+                  name: '우체국365코너',
+                  distanceM: 422,
+                  latitude: 37.5533,
+                  longitude: 127.1854,
+                },
+                {
+                  name: 'IBK기업은행 하남센텀',
+                  distanceM: 461,
+                  latitude: 37.5507,
+                  longitude: 127.1845,
+                },
+              ],
+            },
+            {
+              code: 'PO3',
+              label: '공공기관',
+              count: 4,
+              places: [
+                {
+                  name: '상일2동주민센터',
+                  distanceM: 199,
+                  latitude: 37.5552,
+                  longitude: 127.1797,
+                },
+                {
+                  name: '강일119안전센터',
+                  distanceM: 430,
+                  latitude: 37.5573,
+                  longitude: 127.1797,
+                },
+                {
+                  name: '미사3동 행정복지센터',
+                  distanceM: 750,
+                  latitude: 37.5508,
+                  longitude: 127.1884,
+                },
+              ],
+            },
+            {
+              code: 'SC4',
+              label: '학교',
+              count: 7,
+              places: [
+                {
+                  name: '강솔초 강현캠퍼스 (2029년 3월 예정)',
+                  distanceM: 253,
+                  latitude: 37.5552,
+                  longitude: 127.1788,
+                },
+                {
+                  name: '한홀초등학교',
+                  distanceM: 536,
+                  latitude: 37.5565,
+                  longitude: 127.1855,
+                },
+                {
+                  name: '강명중학교',
+                  distanceM: 538,
+                  latitude: 37.5555,
+                  longitude: 127.1751,
+                },
+              ],
+            },
+            {
+              code: 'PS3',
+              label: '어린이집·유치원',
+              count: 40,
+              places: [
+                {
+                  name: '서울강현유치원',
+                  distanceM: 40,
+                  latitude: 37.5534,
+                  longitude: 127.1803,
+                },
+                {
+                  name: '구립해뜨는어린이집',
+                  distanceM: 82,
+                  latitude: 37.5543,
+                  longitude: 127.1805,
+                },
+                {
+                  name: '구립어반어린이집',
+                  distanceM: 158,
+                  latitude: 37.555,
+                  longitude: 127.1805,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
   };
 }
 
@@ -1457,7 +2165,35 @@ export function findMockConditions(
   assessmentId: string,
   scenario: MockAnalysisScenarioKey,
 ): ConditionsResponse {
-  return applyMockAnswersToConditions(findBaseMockConditions(assessmentId, scenario));
+  return applyMockDirectChecks(
+    applyMockAnswersToConditions(findBaseMockConditions(assessmentId, scenario)),
+  );
+}
+
+// mock 모드에서 A31로 「해당 없음」 체크한 직접 확인 규칙 id. 서버처럼 경로와 상관없이 규칙으로 저장하고,
+// 앱을 다시 켜면 비워진다.
+const mockCheckedRuleIds = new Set<string>();
+
+/** A31(`checked` true)·A32(false) mock. 같은 요청을 다시 보내도 결과가 같다 */
+export function saveMockDirectCheck(conditionId: string, checked: boolean): DirectCheckResponse {
+  if (checked) {
+    mockCheckedRuleIds.add(conditionId);
+  } else {
+    mockCheckedRuleIds.delete(conditionId);
+  }
+  return { conditionId, checked };
+}
+
+// 직접 확인 줄(사유 DIRECT_CHECK)에만 체크 여부를 채운다. 그 밖의 줄은 서버처럼 null이다.
+function applyMockDirectChecks(response: ConditionsResponse): ConditionsResponse {
+  return {
+    ...response,
+    conditions: response.conditions.map((condition) =>
+      condition.reasonCode === 'DIRECT_CHECK'
+        ? { ...condition, checked: mockCheckedRuleIds.has(condition.conditionId) }
+        : condition,
+    ),
+  };
 }
 
 export function findMockRanking(

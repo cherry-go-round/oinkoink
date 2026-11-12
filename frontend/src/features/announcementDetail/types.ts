@@ -197,7 +197,7 @@ export interface EligibilityCondition {
   sourceLabel: string;
   target: string;
   result: ConditionResult;
-  /** 사유 문구 틀 코드. TODO(백엔드 질문): 값 목록이 정해지면 문구 틀을 붙인다 */
+  /** 사유 코드(명세 `reasonCode` 표). 새 코드가 올 수 있어 문자열로 받고, 모르면 기본 문구를 쓴다 */
   reasonCode: string | null;
   comparison: Comparison | null;
   parts: ComparisonPart[];
@@ -207,6 +207,17 @@ export interface EligibilityCondition {
   linkAction: LinkAction | null;
   checkGuide: { text: string; url: string | null } | null;
   evidenceCount: number;
+  /**
+   * 직접 확인 줄(`reasonCode` `DIRECT_CHECK`)이면 「해당 없음」으로 체크했는지(A31·A32, -665). 그 밖의 줄은 null.
+   * 체크해도 `result`는 바뀌지 않는다.
+   */
+  checked: boolean | null;
+}
+
+/** A31 체크·A32 체크 풀기 응답(-665). `checked`는 처리한 뒤 상태다 */
+export interface DirectCheckResponse {
+  conditionId: string;
+  checked: boolean;
 }
 
 /** 순위 묶음별 결과. isBest = 대표 결과 */
@@ -367,6 +378,31 @@ export interface FileAccessResponse {
   sourceUrl: string;
 }
 
+/** A30 평면도 한 장(-628). 기관 공고 화면·마이홈포털·SH주택정보에서 받은 주택형별 평면도다. */
+export interface FloorPlanItem {
+  /** 문서 id. A9로도 열 수 있다 */
+  fileId: string;
+  /** 주택형 기관 원값. 예: '31A(청년)', '49A', '36L', '29S'. 한 장에 모든 형이 있으면 null */
+  houseType: string | null;
+  /** 평면도가 속한 단지 이름 원값. 모르면 null(단지 하나 공고) */
+  complexName: string | null;
+  /** 원문 파일명이나 탭 이름 */
+  fileName: string;
+  /** 화면에 「출처」로 적는 이름. 예: 'LH청약플러스', '마이홈포털' */
+  sourceName: string;
+  /** 기관 원문 이미지 주소(원문 링크) */
+  sourceUrl: string;
+  /** 받은 이미지의 서명 주소(5분). 받지 못했으면 null이고 원문 링크만 보여 준다 */
+  imageUrl: string | null;
+  expiresAt: string | null;
+}
+
+/** A30 `GET /notices/{noticeId}/floor-plans` 응답. 단지 이름 → 주택형 순서다. */
+export interface NoticeFloorPlansResponse {
+  noticeId: string;
+  floorPlans: FloorPlanItem[];
+}
+
 /** 공고 정보 탭 한 화면. 공고 요약(A14)과 첨부 목록(A10)을 묶는다. */
 export interface NoticeInfo {
   summary: NoticeSummaryResponse;
@@ -409,6 +445,16 @@ export interface ScheduleEvent {
   timeQualifier: 'AFTER' | 'BEFORE' | null;
   sourceText: string | null;
   condition: string | null;
+  /** 이 일정이 해당하는 대상(-617). 모두에게 같은 일정이면 빈 목록이고, 이전 서버 응답에는 없다 */
+  appliesIf?: ScheduleAppliesIf[];
+}
+
+/** 일정이 해당하는 대상 하나(A16 `appliesIf`). 코드는 추출 그대로다 */
+export interface ScheduleAppliesIf {
+  /** `CHANNEL`(신청 방법)·`RANK`(순위)·`INCOME`(소득 구간) 등 */
+  key: string;
+  /** 둘 이상이면 그중 하나에 해당하는 사람의 일정이다. 예: RANK `['1', '2', '3']` */
+  values: string[];
 }
 
 /** A16 `GET /notices/{noticeId}/schedule?trackId=` 응답. trackId를 주면 공고 공통 일정과 그 신청 구분 일정만 온다. */
@@ -457,6 +503,8 @@ export interface RecruitUnit {
   name: string;
   regionLabel: string | null;
   houseCount: number | null;
+  /** 공급 배정이 있는 주택형(배정 순서). 찜(F2)이 받는 주택형과 같다(-560). 없으면 빈 배열 */
+  houseTypes: string[];
   /** 단지형·호별형만. 없으면 null */
   areaRange: NumberRange | null;
   depositRange: NumberRange | null;
@@ -468,6 +516,50 @@ export interface RecruitUnit {
   houseListPublic: boolean | null;
   /** 물색형만. 전세금 지원 한도 최대(원) */
   supportLimitMax: number | null;
+}
+
+/** A28 단지 반경 생활시설 한 곳. */
+export interface NearbyPlace {
+  name: string;
+  distanceM: number;
+  latitude: number;
+  longitude: number;
+}
+
+/** A28 생활시설 종류 하나(카카오 카테고리). count는 반경 안 전체, places는 가까운 순 최대 5곳 */
+export interface NearbyCategory {
+  /** 예: 'SW8' 지하철역, 'MT1' 대형마트 */
+  code: string;
+  label: string;
+  /** 이 종류만의 반경(m). 없으면 단지 `nearby.radiusM`이다. 버스 정류장은 500 (-522) */
+  radiusM?: number | null;
+  count: number;
+  places: NearbyPlace[];
+}
+
+/** A28 단지 하나. 좌표·주변 시설은 배치가 미리 구한 값이고, 못 찾으면 서버가 칸을 뺀다. */
+export interface NoticeComplex {
+  /** 기관이 준 단지명. A15 모집단위 이름과 다를 수 있다 */
+  name?: string | null;
+  /** 표준 도로명주소. 못 찾았으면 기관 원문 주소 */
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  householdCount?: number | null;
+  /** 입주 예정월 원값. 형식이 공고마다 다르다 */
+  moveInMonth?: string | null;
+  nearby?: { radiusM: number; categories: NearbyCategory[] } | null;
+  /**
+   * 단지 사진 한 장(-737). 단지가 하나인 LH 공고만 「전경사진」 → 「단지조감도」이고, 그 밖은 서버가 칸을 뺀다.
+   * `url`은 5분 서명 주소다.
+   */
+  photo?: { fileId: string; label: string; url?: string | null; expiresAt?: string | null } | null;
+}
+
+/** A28 `GET /notices/{noticeId}/complexes` 응답. 단지 목록을 주지 않는 공고는 빈 배열이다. */
+export interface NoticeComplexesResponse {
+  noticeId: string;
+  complexes: NoticeComplex[];
 }
 
 /** A15 `GET /notices/{noticeId}/recruit-units?trackId=` 응답. trackId를 주면 그 신청 구분에 배정된 모집단위만 온다. */

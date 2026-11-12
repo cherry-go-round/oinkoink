@@ -13,5 +13,6 @@ export function useConditions(assessmentId: string | null, scenario: MockAnalysi
     queryFn: () => getConditions(assessmentId!, scenario),
     enabled: assessmentId !== null,
   });
-  return getRequestState(query);
+  // 판정은 다시 받다 실패하면 이전 판정을 보이지 않는다(COM-04).
+  return getRequestState(query, { hidesDataOnError: true });
 }

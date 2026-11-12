@@ -1,10 +1,11 @@
 import {
+  filterScheduleEventsByChannel,
   findBaseConversionStepIndex,
-  formatAnnualRate,
   formatManUnit,
   formatWon,
   formatWonRange,
   getAreaText,
+  getComparisonPartLine,
   getComparisonText,
   getConditionBadge,
   getConditionName,
@@ -13,20 +14,30 @@ import {
   getConversionRestrictionText,
   getConversionRuleText,
   getConversionStateText,
+  getDisplayComparison,
+  getEligibilityStepCopy,
   getMissingFieldsPhrase,
   getNoticeFileSections,
+  getPlainStepCopy,
+  getRankConditionName,
   getRankStepCopy,
   getRentAmountText,
   getRentConditionText,
   getRentStatusText,
   getScheduleDateText,
   getScheduleDeadlineText,
+  getScheduleEventName,
   getTrackSummary,
+  hasInputQuestions,
+  isDirectCheckCondition,
   listRentRowNotes,
+  listScheduleChannelTabs,
+  listScheduleConditionLabels,
 } from './labels';
 import type {
   AnalysisTrack,
   Comparison,
+  ComparisonPart,
   EligibilityCondition,
   MissingField,
   DepositConversionDirection,
@@ -35,6 +46,7 @@ import type {
   RankingResponse,
   RentConditionRow,
   ScheduleEvent,
+  SelectionMethodTrack,
 } from './types';
 
 /** 임대조건 행. 단지형 보증금·월세 행을 기본으로 필요한 칸만 바꾼다. */
@@ -206,7 +218,6 @@ describe('보증금 전환(A18)', () => {
   };
 
   it('전환율은 방향별로, 단위는 같으면 한 번만 보인다', () => {
-    expect(formatAnnualRate(0.035)).toBe('3.5%');
     expect(getConversionRuleText([increase, decrease])).toBe(
       '증액 연 6.0% · 감액 연 3.5% · 100만 원 단위',
     );
@@ -270,6 +281,48 @@ describe('조건 표기', () => {
     expect(getConditionName({ itemCode: null, subjectLabel: '만 나이', comparison: null })).toBe(
       '만 나이',
     );
+  });
+
+  describe('직접 확인 줄 이름(-661)', () => {
+    const foreigner = {
+      itemCode: 'FOREIGNER',
+      subjectLabel: '외국인 신청 불가',
+      comparison: null,
+      reasonCode: 'DIRECT_CHECK',
+    };
+    const spouseForeigner = {
+      ...foreigner,
+      subjectLabel: '배우자 미등록 외국인·재외국민 신청 불가',
+    };
+
+    it('항목 코드가 같아도 원문 대상을 써서 줄끼리 구분된다', () => {
+      expect(getConditionName(foreigner)).toBe('외국인 신청 불가');
+      expect(getConditionName(spouseForeigner)).toBe('배우자 미등록 외국인·재외국민 신청 불가');
+    });
+
+    it('칸 없는 규칙(OTHER_…)도 「기타 」를 붙이지 않는다', () => {
+      expect(
+        getConditionName({
+          itemCode: 'OTHER_SPOUSE_RESIDENT',
+          subjectLabel: '임대주택 기 거주 임차인의 배우자는 중복 입주 불가',
+          comparison: null,
+          reasonCode: 'DIRECT_CHECK',
+        }),
+      ).toBe('임대주택 기 거주 임차인의 배우자는 중복 입주 불가');
+    });
+
+    it('원문 대상이 비면 지금처럼 항목 이름을 쓴다', () => {
+      expect(getConditionName({ ...foreigner, subjectLabel: '' })).toBe('국적');
+      expect(getConditionName({ ...foreigner, subjectLabel: '  ' })).toBe('국적');
+    });
+
+    it('직접 확인이 아닌 줄은 항목 이름을 그대로 쓴다', () => {
+      expect(getConditionName({ ...foreigner, reasonCode: 'CLAUSE_UNCERTAIN' })).toBe('국적');
+      expect(getConditionName({ ...foreigner, reasonCode: null })).toBe('국적');
+      expect(getConditionName({ ...foreigner, itemCode: 'OTHER_PET', reasonCode: undefined })).toBe(
+        '기타 외국인 신청 불가',
+      );
+    });
   });
 
   describe('소득·자산·자동차 줄의 대상', () => {
@@ -369,6 +422,131 @@ describe('조건 표기', () => {
     });
   });
 
+  it('순위 조건 이름은 순위를 앞에 붙이고, 순위가 없으면 조건 이름만 쓴다', () => {
+    const residence = { itemCode: 'RESIDENCE', subjectLabel: '거주지', comparison: null };
+    expect(getRankConditionName({ ...residence, scope: { kind: 'RANK', rank: 2 } })).toBe(
+      '2순위 · 거주 지역',
+    );
+    expect(getRankConditionName({ ...residence, scope: { kind: 'RANK', rank: null } })).toBe(
+      '거주 지역',
+    );
+  });
+
+  describe('확인 필요 사유', () => {
+    function createReviewCondition(
+      reasonCode: string | null,
+      checkGuide: EligibilityCondition['checkGuide'] = null,
+    ): EligibilityCondition {
+      return {
+        result: 'NEEDS_REVIEW',
+        reasonCode,
+        checkGuide,
+        linkAction: { type: 'VIEW_EVIDENCE', questionIds: [] },
+      } as unknown as EligibilityCondition;
+    }
+
+    it.each([
+      ['HISTORY_NOT_SET', '신청 이력이 있는지 알려 주세요'],
+      ['USER_UNKNOWN', '확인 후 입력해 주세요'],
+      ['CLAUSE_CONFLICT', '공고문에 서로 다른 기준이 있어요'],
+      ['CLAUSE_UNCERTAIN', '공고문 해석이 확실하지 않아 원문 확인이 필요해요'],
+      ['REF_UNRESOLVED', '공고문의 별표·Q&A를 직접 확인해 주세요'],
+      ['NO_EVIDENCE', '공고문에서 이 기준을 찾지 못했어요'],
+      ['BASE_DATE_UNKNOWN', '공고문에 기준일이 나와 있지 않아요'],
+      ['SCHEMA_INVALID', '이 조건은 자동으로 확인하지 못했어요'],
+      ['UNSUPPORTED', '이 조건은 자동으로 확인하지 못했어요'],
+      ['EXTERNAL_DEPENDENCY', 'LH 심사 단계에서 확인되는 조건이에요'],
+      ['MEMBER_UNLISTED', '판정에 들어가는 가족 중 앱에 정보가 없는 사람이 있어요'],
+    ])('%s는 명세 표의 문구를 쓴다', (reasonCode, text) => {
+      expect(getConditionReason(createReviewCondition(reasonCode))).toBe(text);
+    });
+
+    it('모르는 코드와 코드가 없는 줄은 기본 문구를 쓴다', () => {
+      const fallback = '공고문 또는 기관 확인이 필요해요';
+      expect(getConditionReason(createReviewCondition('NEW_CODE'))).toBe(fallback);
+      expect(getConditionReason(createReviewCondition(null))).toBe(fallback);
+    });
+
+    it('질문 도움말이 있으면 사유 문구보다 먼저 쓴다', () => {
+      const condition = createReviewCondition('UNSUPPORTED', { text: '도움말', url: null });
+      expect(getConditionReason(condition)).toBe('도움말');
+    });
+
+    it('직접 확인 조건은 전용 안내를 쓴다', () => {
+      const condition = createReviewCondition('DIRECT_CHECK');
+      expect(isDirectCheckCondition(condition)).toBe(true);
+      expect(getConditionReason(condition)).toBe(
+        '해당하면 신청이 제한될 수 있어요. 앱에서는 판정하지 않으니 공고문에서 확인해 주세요.',
+      );
+    });
+
+    it('모름으로 답한 줄은 직접 확인이 아니라 입력 줄로 남는다', () => {
+      const condition = {
+        ...createReviewCondition('USER_UNKNOWN'),
+        linkAction: { type: 'INPUT', questionIds: ['Q22-7p'] },
+      } as EligibilityCondition;
+      expect(isDirectCheckCondition(condition)).toBe(false);
+      expect(hasInputQuestions(condition.linkAction)).toBe(true);
+    });
+
+    it('직접 확인 조건과 비교 칸이 없는 줄은 비교값 대신 원문을 쓴다', () => {
+      const comparison = createComparison();
+      const directCheck = { ...createReviewCondition('DIRECT_CHECK'), comparison };
+      const noField = {
+        ...createReviewCondition('UNSUPPORTED'),
+        comparison: { ...comparison, field: null },
+      } as unknown as EligibilityCondition;
+      const review = { ...createReviewCondition('CLAUSE_UNCERTAIN'), comparison };
+
+      expect(getDisplayComparison(directCheck)).toBeNull();
+      expect(getDisplayComparison(noField)).toBeNull();
+      expect(getDisplayComparison(review)).toBe(comparison);
+    });
+
+    it('다른 사유의 확인 필요는 배지를 그대로 쓴다', () => {
+      const condition = createReviewCondition('UNSUPPORTED');
+      expect(isDirectCheckCondition(condition)).toBe(false);
+      expect(getConditionBadge(condition).label).toBe('확인 필요');
+    });
+
+    describe('1단계 개수와 상태', () => {
+      const directCheck = createReviewCondition('DIRECT_CHECK');
+      const review = createReviewCondition('UNSUPPORTED');
+      const met = { result: 'MET', reasonCode: null } as unknown as EligibilityCondition;
+
+      it('직접 확인만 남은 지원 가능은 완료로 두고 모두 충족했다고 말하지 않는다', () => {
+        expect(getEligibilityStepCopy('ELIGIBLE', [met, directCheck, directCheck])).toMatchObject({
+          state: 'done',
+          description: '자동으로 확인한 조건은 모두 충족했어요',
+        });
+      });
+
+      it('다른 확인 필요가 섞이면 그 개수만 센다', () => {
+        expect(getEligibilityStepCopy('ELIGIBLE', [directCheck, review, met])).toMatchObject({
+          state: 'need',
+          description: '확인할 조건이 1개 있어요',
+        });
+      });
+
+      it('순위에서만 막혀도 직접 확인이 남으면 같은 문구를 쓴다', () => {
+        expect(getEligibilityStepCopy('INELIGIBLE', [met, directCheck])).toMatchObject({
+          state: 'done',
+          result: '신청 자격은 충족해요',
+          description: '자동으로 확인한 조건은 모두 충족했어요',
+        });
+      });
+
+      it('직접 확인이 없으면 기존 문구를 쓴다', () => {
+        expect(getEligibilityStepCopy('ELIGIBLE', [met]).description).toBe(
+          '모든 조건을 충족했어요',
+        );
+        expect(getEligibilityStepCopy('INELIGIBLE', [met]).description).toBe(
+          '모든 공통 조건을 충족했어요',
+        );
+      });
+    });
+  });
+
   it('상한을 넘으면 기준·내 정보·차이를 함께 보인다', () => {
     expect(getComparisonText(createComparison(), '월평균소득 100% 이하')).toEqual({
       noticeText: '월 348만 원 이하',
@@ -383,6 +561,104 @@ describe('조건 표기', () => {
       userText: null,
       gapText: null,
     });
+  });
+});
+
+describe('예·아니요 비교 문구', () => {
+  function createBooleanComparison(
+    field: string,
+    userValue: boolean | null = true,
+    op: Comparison['threshold']['op'] = '==',
+    value = false,
+  ): Comparison {
+    return createComparison({
+      field,
+      threshold: { op, value, unit: null, ref: null },
+      userValue,
+    });
+  }
+
+  it('칸별 문구로 공고 기준과 내 답을 쓴다', () => {
+    expect(getComparisonText(createBooleanComparison('owns_house'), '무주택')).toMatchObject({
+      noticeText: '없어야 해요',
+      userText: '있음',
+    });
+    expect(
+      getComparisonText(createBooleanComparison('is_near_poor', false, '==', true), '차상위'),
+    ).toMatchObject({ noticeText: '해당해야 해요', userText: '해당 아님' });
+    expect(
+      getComparisonText(createBooleanComparison('is_household_head', false, '==', true), '세대주'),
+    ).toMatchObject({ noticeText: '세대주여야 해요', userText: '세대원' });
+  });
+
+  it('!= 비교는 뒤집어서 쓴다', () => {
+    expect(
+      getComparisonText(createBooleanComparison('owns_house', false, '!=', true), '무주택'),
+    ).toMatchObject({ noticeText: '없어야 해요', userText: '없음' });
+    expect(
+      getComparisonText(createBooleanComparison('new_flag', false, '!=', true), '원문'),
+    ).toMatchObject({ noticeText: '아니요', userText: '아니요' });
+  });
+
+  it('문구표에 없는 칸은 예·아니요를 쓴다', () => {
+    expect(getComparisonText(createBooleanComparison('new_flag'), '원문')).toMatchObject({
+      noticeText: '아니요',
+      userText: '예',
+    });
+  });
+});
+
+describe('묶은 규칙의 비교 줄', () => {
+  function createPart(overrides: Partial<Comparison>): ComparisonPart {
+    return { ...createComparison(overrides), result: 'MET' };
+  }
+  const booleanThreshold = { op: '==', value: false, unit: null, ref: null } as const;
+
+  it('칸 이름과 칸별 문구를 쓴다', () => {
+    const part = createPart({
+      field: 'owns_house',
+      threshold: booleanThreshold,
+      userValue: true,
+    });
+    expect(getComparisonPartLine(part, '무주택')).toEqual({
+      label: '주택 소유',
+      value: '없어야 해요 · 내 답변 있음',
+    });
+  });
+
+  it('내 값이 없으면 공고 기준만 쓴다', () => {
+    const part = createPart({
+      field: 'owns_house',
+      threshold: booleanThreshold,
+      userValue: null,
+    });
+    expect(getComparisonPartLine(part, '무주택').value).toBe('없어야 해요');
+  });
+
+  it('이름표가 없는 칸은 칸 키를 보이지 않는다', () => {
+    const part = createPart({
+      field: 'new_flag',
+      threshold: booleanThreshold,
+      userValue: true,
+    });
+    expect(getComparisonPartLine(part, '원문')).toEqual({
+      label: '기타 기준',
+      value: '공고 기준 아니요 · 내 답변 예',
+    });
+  });
+
+  it('숫자 줄은 내 값을 내 정보로 쓴다', () => {
+    const part = createPart({ field: 'applicant_monthly_income' });
+    expect(getComparisonPartLine(part, '소득')).toEqual({
+      label: '소득',
+      value: '월 348만 원 이하 · 내 정보 월 468만 원',
+    });
+  });
+
+  it('칸 이름을 더한 주택 칸을 빠진 정보 문장에 쓴다', () => {
+    expect(getMissingFieldsPhrase([{ field: 'owns_house', relation: 'PARENT' }])).toBe(
+      '부모 주택 소유를 입력하면',
+    );
   });
 });
 
@@ -406,7 +682,7 @@ describe('조사', () => {
       pendingHigherRanks: [],
       evidenceCount: 0,
     };
-    expect(getRankStepCopy(rank, [], 3).description).toBe(expected);
+    expect(getRankStepCopy(rank, []).description).toBe(expected);
   });
 });
 
@@ -579,6 +855,25 @@ describe('공고 정보 첨부 줄 문구', () => {
     ]);
   });
 
+  test('형식이 OTHER면 코드 대신 파일명 확장자를 쓰고, 확장자도 없으면 형식을 뺀다', () => {
+    const image = createNoticeFile({
+      fileId: 'a',
+      kind: 'OTHER',
+      format: 'OTHER',
+      fileName: '완주삼례_위치도.jpg',
+    });
+    const noExtension = createNoticeFile({
+      fileId: 'b',
+      kind: 'OTHER',
+      format: 'OTHER',
+      fileName: '배치도',
+    });
+    expect(pickRowCopy(getNoticeFileSections([image, noExtension], null).documents)).toEqual([
+      { title: '완주삼례_위치도', description: 'JPG · 내려받기', isRequired: false },
+      { title: '배치도', description: '내려받기', isRequired: false },
+    ]);
+  });
+
   test('파일명이 비었으면 기관 라벨 → 종류 이름으로 돌아간다', () => {
     const form = createNoticeFile({ fileId: 'a', fileName: '' });
     const other = createNoticeFile({
@@ -593,6 +888,23 @@ describe('공고 정보 첨부 줄 문구', () => {
   });
 });
 
+describe('추첨 단계 문구(-485)', () => {
+  it.each([[['RANK', 'POINTS', 'LOTTERY']], [['RANK', 'LOTTERY']], [['LOTTERY']]])(
+    '선정 단계 %j와 상관없이 같은 문구다',
+    (stepCodes) => {
+      const method = {
+        stepCodes,
+        waitlistValidity: { value: 6, unit: 'MONTHS' },
+      } as unknown as SelectionMethodTrack;
+
+      expect(getPlainStepCopy('LOTTERY', method)).toEqual({
+        result: '자격을 갖춘 신청자 중에서 추첨해요',
+        description: '예비 순번을 받을 수 있어요',
+      });
+    },
+  );
+});
+
 describe('유형 한 줄 요약', () => {
   test('신청 가능인데 순위 요약이 null이면 순위 없이 신청 가능만 보인다', () => {
     const track = { result: 'ELIGIBLE', rank: null } as AnalysisTrack;
@@ -602,5 +914,110 @@ describe('유형 한 줄 요약', () => {
   test('예상 순위가 있으면 순위를 붙인다', () => {
     const track = { result: 'ELIGIBLE', rank: { state: 'RANKED', value: 2 } } as AnalysisTrack;
     expect(getTrackSummary(track)).toBe('신청 가능 · 예상 2순위');
+  });
+});
+
+describe('신청 방법·순위별 일정(-617)', () => {
+  const online1 = createEvent({
+    appliesIf: [
+      { key: 'CHANNEL', values: ['ONLINE'] },
+      { key: 'RANK', values: ['1'] },
+    ],
+  });
+  const onsite1 = createEvent({
+    appliesIf: [
+      { key: 'CHANNEL', values: ['ONSITE'] },
+      { key: 'RANK', values: ['1'] },
+    ],
+  });
+  const common = createEvent({ event: 'NOTICE', appliesIf: [] });
+  const onlineOnly = createEvent({
+    event: 'DOC_TARGET_ANNOUNCE',
+    appliesIf: [{ key: 'CHANNEL', values: ['ONLINE'] }],
+  });
+
+  test('신청 방법 무리가 둘 이상이면 인터넷·현장 탭을 둔다', () => {
+    expect(listScheduleChannelTabs([common, online1, onsite1, onlineOnly])).toEqual([
+      'ONLINE',
+      'OFFLINE',
+    ]);
+  });
+
+  test('무리가 하나 이하이거나 구분이 없으면 탭이 없다', () => {
+    expect(listScheduleChannelTabs([common, onlineOnly])).toEqual([]);
+    expect(listScheduleChannelTabs([createEvent()])).toEqual([]);
+    // 인터넷 PC·모바일은 같은 무리다(LH 995)
+    const pc = createEvent({ appliesIf: [{ key: 'CHANNEL', values: ['ONLINE_PC'] }] });
+    const mobile = createEvent({ appliesIf: [{ key: 'CHANNEL', values: ['ONLINE_MOBILE'] }] });
+    expect(listScheduleChannelTabs([pc, mobile])).toEqual([]);
+  });
+
+  test('탭에는 그 무리 일정과 공통 일정을 원래 순서로 보인다', () => {
+    const events = [common, online1, onsite1, onlineOnly];
+    expect(filterScheduleEventsByChannel(events, 'OFFLINE')).toEqual([common, onsite1]);
+    expect(filterScheduleEventsByChannel(events, 'ONLINE')).toEqual([common, online1, onlineOnly]);
+    expect(filterScheduleEventsByChannel(events, null)).toEqual(events);
+  });
+
+  test('순위·소득 구간 배지를 붙이고, 탭이 없으면 신청 방법 이름도 붙인다', () => {
+    expect(listScheduleConditionLabels(online1, true)).toEqual(['1순위']);
+    expect(listScheduleConditionLabels(online1, false)).toEqual(['인터넷', '1순위']);
+    expect(
+      listScheduleConditionLabels(
+        createEvent({
+          appliesIf: [
+            { key: 'INCOME', values: ['50TO70'] },
+            { key: 'RANK', values: ['1', '2', '3'] },
+          ],
+        }),
+        false,
+      ),
+    ).toEqual(['1·2·3순위', '소득 50~70%']);
+    expect(
+      listScheduleConditionLabels(
+        createEvent({ appliesIf: [{ key: 'RANK', values: ['1_GENERAL', '2'] }] }),
+        false,
+      ),
+    ).toEqual(['1순위 일반·2순위']);
+    expect(
+      listScheduleConditionLabels(
+        createEvent({ appliesIf: [{ key: 'CHANNEL', values: ['ONLINE_PC'] }] }),
+        true,
+      ),
+    ).toEqual(['PC']);
+  });
+
+  test('모르는 키·값이나 구분 없는 일정은 배지가 없다', () => {
+    expect(listScheduleConditionLabels(createEvent(), false)).toEqual([]);
+    expect(
+      listScheduleConditionLabels(
+        createEvent({
+          appliesIf: [
+            { key: 'INCOME', values: ['PRESENT'] },
+            { key: 'GROUP', values: ['A'] },
+          ],
+        }),
+        false,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('일정 단계 이름(-617)', () => {
+  test('공고 원문 표기를 쓰고, 원문이 없을 때만 코드 이름을 쓴다', () => {
+    expect(getScheduleEventName(createEvent({ sourceLabel: '신청접수' }))).toBe('신청접수');
+    expect(getScheduleEventName(createEvent({ sourceLabel: null }))).toBe('접수');
+    expect(getScheduleEventName(createEvent({ sourceLabel: '  ' }))).toBe('접수');
+    expect(getScheduleEventName(createEvent({ event: 'OTHER', sourceLabel: null }))).toBe(
+      '기타 일정',
+    );
+  });
+
+  test('모집 구분이 있으면 앞에 붙인다', () => {
+    expect(
+      getScheduleEventName(
+        createEvent({ sourceLabel: '신청접수', recruitGroup: { id: 'RG-2', name: '재공급' } }),
+      ),
+    ).toBe('재공급 · 신청접수');
   });
 });

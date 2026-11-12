@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -177,7 +178,9 @@ export function NoticeInfoTab({ info, onFileOpen, onLinkOpen }: NoticeInfoTabPro
                     <Text style={styles.linkDescription}>{row.description}</Text>
                   ) : null}
                 </View>
-                {row.onPress ? <Text style={styles.chevron}>›</Text> : null}
+                {row.onPress ? (
+                  <Icon name="chevron-right" size={16} color={colors.textSecondary} />
+                ) : null}
               </Pressable>
             );
           })}
@@ -280,10 +283,6 @@ const styles = StyleSheet.create({
   },
   linkDescription: {
     ...textStyles.caption12Regular,
-    color: colors.textSecondary,
-  },
-  chevron: {
-    ...textStyles.body16Regular,
     color: colors.textSecondary,
   },
 });

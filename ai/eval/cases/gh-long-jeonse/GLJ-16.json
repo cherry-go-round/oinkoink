@@ -1,0 +1,159 @@
+{
+  "case_id": "GLJ-16",
+  "product_key": "GH|LONG_JEONSE|장기전세",
+  "notice_version_id": "NV-GH-845-1",
+  "judge_date": "2026-11-16",
+  "title": "부부+자녀 2명(2020년생·2024년생) 4인, 소득 합 750만 → 1순위(+20% 기준)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1984-04-04",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 의정부시",
+      "residence_move_in_date": "2018-03-01",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 4500000,
+      "applicant_total_assets": 60000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": true,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "residence_start_date": "2018-03-01",
+      "has_subscription_account": true,
+      "subscription_join_date": "2018-01-10",
+      "subscription_payment_count": 40,
+      "subscription_payment_amount": 4000000,
+      "is_sme_manufacturing_worker": false,
+      "is_construction_worker_1yr": false,
+      "is_engaged": false,
+      "marriage_date": "2019-05-10",
+      "spouse_has_income": true,
+      "spouse_monthly_income": 3000000,
+      "spouse_total_assets": 20000000,
+      "spouse_car_value": 0,
+      "spouse_owns_house": false,
+      "co_registered_relations": [
+        "SPOUSE",
+        "CHILD"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1986-06-06",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 3000000,
+          "total_assets": 20000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2020-06-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      },
+      {
+        "member_id": "M3",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2024-09-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "last_long_jeonse_contract_date"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.06. 현재 무주택세대구성원, 만 19세 이상(민법상 성년)",
+      "pages": [
+        "공고문 p.3 4. 신청자격",
+        "공고문 p.4 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "가구원수 4인, 소득은 세대 합산: 450만 + 300만 = 750만",
+      "pages": [
+        "공고문 p.5 소득 및 자산보유 기준",
+        "공고문 p.6~7 소득 및 자산 산정방법"
+      ]
+    },
+    {
+      "condition": "'23.3.28. 이후 출생 자녀가 있으면 그 전 출생 미성년 자녀도 포함해 최대 2자녀로 인정 → 「'23.3.28. 전에 출생한 자녀가 있는 경우(+20%)」 4인 70% 7,921,982원 이하 → 충족(+10% 7,041,762원은 초과)",
+      "pages": [
+        "공고문 p.5 소득 및 자산보유 기준"
+      ]
+    },
+    {
+      "condition": "총자산 합 8천만 ≤ 5억(2명 이상), 자동차 없음",
+      "pages": [
+        "공고문 p.5 소득 및 자산보유 기준"
+      ]
+    },
+    {
+      "condition": "1순위: 공고일 현재 주민등록표등본상 경기도 의정부시 거주. 2·3순위(그 밖 지역)에는 해당하지 않음",
+      "pages": [
+        "공고문 p.8 선정방법(전용면적 50㎡ 미만 주택)"
+      ]
+    }
+  ],
+  "trap": null
+}
