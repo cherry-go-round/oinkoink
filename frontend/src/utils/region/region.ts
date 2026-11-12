@@ -17,9 +17,28 @@ export function getRegionLabel(region: InterestRegion): string {
  */
 export function getRegionSummary(regions: InterestRegion[], separator = ' · '): string {
   if (regions.length === 0) return '지역 선택';
-  return [...new Set(regions.map((region) => region.province))]
-    .sort(compareProvinceName)
-    .join(separator);
+  return listProvinces(regions).join(separator);
+}
+
+/** 홈 히어로 제목에서 시·도를 다 이어 쓰는 최대 수. 넘으면 「첫 시·도 외 n곳」으로 줄인다(-714). */
+const TITLE_PROVINCE_LIMIT = 2;
+
+/**
+ * 홈 히어로 관심 지역 제목. 2곳까지는 「서울·경기」, 3곳부터는 「서울 외 2곳」.
+ * 큰 글자가 옆 돼지 그림과 겹치지 않게 줄인다. 다 읽어 줄 이름표는 `getRegionSummary`를 쓴다.
+ */
+export function getRegionTitle(regions: InterestRegion[]): string {
+  if (regions.length === 0) return '지역 선택';
+  const provinces = listProvinces(regions);
+  if (provinces.length <= TITLE_PROVINCE_LIMIT) {
+    return provinces.join('·');
+  }
+  return `${provinces[0]} 외 ${provinces.length - 1}곳`;
+}
+
+/** 시·도만 겹치지 않게 `PROVINCE_ORDER` 순서로 모은다. */
+function listProvinces(regions: InterestRegion[]): string[] {
+  return [...new Set(regions.map((region) => region.province))].sort(compareProvinceName);
 }
 
 export function isSameRegion(a: InterestRegion, b: InterestRegion): boolean {

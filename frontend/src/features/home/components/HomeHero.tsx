@@ -8,7 +8,7 @@ import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors, searchBarShadow } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { getRegionSummary } from '@/utils/region/region';
+import { getRegionSummary, getRegionTitle } from '@/utils/region/region';
 import type { InterestRegion } from '@/utils/region/types';
 
 // Figma 「메모 · 홈 모션」 ②③④
@@ -37,8 +37,9 @@ interface HomeHeroProps {
  */
 export function HomeHero({ regions, onRegionPress, isEntering }: HomeHeroProps) {
   const isReduceMotion = useReduceMotion();
+  // 낭독 이름표는 고른 시·도를 모두, 보이는 제목은 3곳부터 「서울 외 2곳」으로 줄인다(-714).
   const summary = regions === null ? '' : getRegionSummary(regions, '·');
-  const title = useCrossfadeText(summary, isReduceMotion);
+  const title = useCrossfadeText(regions === null ? '' : getRegionTitle(regions), isReduceMotion);
   const [searchScale] = useState(() => new Animated.Value(1));
   const mascot = useMascotMotion(isEntering, isReduceMotion);
 
