@@ -152,6 +152,7 @@ export const sizes = {
   // 주택 상세 확정(Figma `2164:5189`, -744)
   rentAmountDividerHeight: 40, // 금액 상자 보증금 | 월 임대료 사이 선
   floorPlanBoxHeight: 220, // 고른 주택형 평면도 상자
+  viewerCloseButton: 40, // 평면도 크게 보기 X 버튼(Figma `2170:6090`)
   likeTouch: 44, // 찜 하트 누르는 영역(-538 44pt 이상)
   likeBadge: 36, // 찜 입구 줄 하트 동그라미(Figma 09 `1776:185`)
   likePopupBadge: 52, // 찜 직후 팝업 하트 동그라미(Figma 09 `1776:522`)
