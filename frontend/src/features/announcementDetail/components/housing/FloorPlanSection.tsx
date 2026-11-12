@@ -22,6 +22,8 @@ import { FloorPlanViewer } from './FloorPlanViewer';
 interface FloorPlanSectionProps {
   /** 고른 주택형의 평면도 */
   floorPlans: readonly FloorPlanItem[];
+  /** 고른 주택형의 전용면적(A17). 크게 보기 제목을 평으로 셀 때 쓴다. 모르면 null */
+  exclusiveAreaM2: number | null;
 }
 
 /** 이름표. 주택형이 없으면(한 장에 모든 형) 「단지 평면도」 */
@@ -34,7 +36,7 @@ function getFloorPlanTitle(plan: FloorPlanItem): string {
  * 아래에 「1 / n」을 적는다. 누르면 그 장부터 크게 보기(`FloorPlanViewer`, -745)를 연다. 받지 못한 평면도는 원문 링크만 둔다.
  * 평면도가 없으면 「평면도가 없어요」.
  */
-export function FloorPlanSection({ floorPlans }: FloorPlanSectionProps) {
+export function FloorPlanSection({ floorPlans, exclusiveAreaM2 }: FloorPlanSectionProps) {
   // 크게 보기로 연 장 번호(이미지가 있는 평면도 기준). 닫혀 있으면 null
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const viewerPlans = floorPlans.filter((plan) => plan.imageUrl);
@@ -104,6 +106,7 @@ export function FloorPlanSection({ floorPlans }: FloorPlanSectionProps) {
         <FloorPlanViewer
           plans={viewerPlans}
           initialIndex={viewerIndex}
+          exclusiveAreaM2={exclusiveAreaM2}
           onClose={() => setViewerIndex(null)}
         />
       ) : null}

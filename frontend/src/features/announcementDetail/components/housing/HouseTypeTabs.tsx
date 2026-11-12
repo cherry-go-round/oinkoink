@@ -6,17 +6,20 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
 
+import { Icon } from '@/components/Icon';
+import { useCrossfadeText } from '@/hooks/useCrossfadeText';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme/colors';
-import { fineSpacing, sizes, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+
+import type { AreaUnit } from '../../areaUnit';
 
 /** 밑줄이 고른 탭으로 미끄러지는 시간(Figma 동작 주석 ①) */
 const UNDERLINE_DURATION = 200;
@@ -35,6 +38,9 @@ interface HouseTypeTabsProps {
   tabs: HouseTypeTab[];
   selectedKey: string;
   onSelect: (key: string) => void;
+  /** 지금 면적 단위. 탭 이름은 화면이 이 단위로 바꿔 넘긴다(-748) */
+  areaUnit: AreaUnit;
+  onAreaUnitPress: () => void;
 }
 
 interface TabLayout {
@@ -46,8 +52,16 @@ interface TabLayout {
  * 주택형 밑줄 탭(Figma 주택 상세 확정 `2167:5212`). 가로로 넘기고, 주택형이 하나여도 같은 자리에 둔다.
  * 누르면 밑줄이 0.2초 동안 고른 탭으로 미끄러지고, 화면 밖 탭이면 고른 탭이 보이게 넘긴다.
  * 찜한 주택형 탭은 이름 옆에 작은 하트(12)를 둔다(Figma 주택 상세 확정 J·K).
+ * 오른쪽 끝 「⇄ 평 / ⇄ ㎡」 버튼으로 면적 단위를 바꾸고, 탭 이름·버튼 글자는 0.15초 페이드로 바뀐다(동작 주석 ②, -748).
  */
-export function HouseTypeTabs({ tabs, selectedKey, onSelect }: HouseTypeTabsProps) {
+export function HouseTypeTabs({
+  tabs,
+  selectedKey,
+  onSelect,
+  areaUnit,
+  onAreaUnitPress,
+}: HouseTypeTabsProps) {
+  const isReduceMotion = useReduceMotion();
   const scrollRef = useRef<ScrollView>(null);
   const [layouts, setLayouts] = useState<Record<string, TabLayout>>({});
   const [viewportWidth, setViewportWidth] = useState(0);
@@ -100,7 +114,7 @@ export function HouseTypeTabs({ tabs, selectedKey, onSelect }: HouseTypeTabsProp
     const layout = layouts[key];
     if (layout && viewportWidth > 0) {
       const left = layout.x - spacing[20];
-      const right = layout.x + layout.width + spacing[20] - viewportWidth;
+      const right = layout.x + layout.width - viewportWidth;
       if (left < scrollXRef.current) {
         scrollRef.current?.scrollTo({ x: Math.max(0, left), animated: true });
       } else if (right > scrollXRef.current) {
@@ -111,13 +125,12 @@ export function HouseTypeTabs({ tabs, selectedKey, onSelect }: HouseTypeTabsProp
   }
 
   return (
-    <View
-      style={styles.container}
-      onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
-    >
+    <View style={styles.container}>
       <ScrollView
         ref={scrollRef}
         horizontal
+        style={styles.scroll}
+        onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.tabs}
         onScroll={handleScroll}
@@ -136,7 +149,11 @@ export function HouseTypeTabs({ tabs, selectedKey, onSelect }: HouseTypeTabsProp
               style={styles.tab}
             >
               <View style={styles.tabLabel}>
-                <Text style={isSelected ? styles.selectedLabel : styles.label}>{tab.label}</Text>
+                <TabLabel
+                  label={tab.label}
+                  isSelected={isSelected}
+                  isReduceMotion={isReduceMotion}
+                />
                 <TabHeart isLiked={tab.isLiked ?? false} />
               </View>
             </Pressable>
@@ -147,7 +164,52 @@ export function HouseTypeTabs({ tabs, selectedKey, onSelect }: HouseTypeTabsProp
           style={[styles.underline, { left: underlineLeft, width: underlineWidth }]}
         />
       </ScrollView>
+      <AreaUnitButton
+        areaUnit={areaUnit}
+        isReduceMotion={isReduceMotion}
+        onPress={onAreaUnitPress}
+      />
     </View>
+  );
+}
+
+interface TabLabelProps {
+  label: string;
+  isSelected: boolean;
+  isReduceMotion: boolean;
+}
+
+/** 탭 이름. 면적 단위가 바뀌면 0.15초 페이드로 새 이름이 된다. */
+function TabLabel({ label, isSelected, isReduceMotion }: TabLabelProps) {
+  const { text, opacity } = useCrossfadeText(label, isReduceMotion);
+  return (
+    <Animated.Text style={[isSelected ? styles.selectedLabel : styles.label, { opacity }]}>
+      {text}
+    </Animated.Text>
+  );
+}
+
+interface AreaUnitButtonProps {
+  areaUnit: AreaUnit;
+  isReduceMotion: boolean;
+  onPress: () => void;
+}
+
+/** 면적 단위 버튼(Figma `2170:6146`). 글자는 누르면 바뀔 단위다: ㎡로 보는 중이면 「평」, 평이면 「㎡」. */
+function AreaUnitButton({ areaUnit, isReduceMotion, onPress }: AreaUnitButtonProps) {
+  const nextUnitText = areaUnit === 'm2' ? '평' : '㎡';
+  const { text, opacity } = useCrossfadeText(nextUnitText, isReduceMotion);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={areaUnit === 'm2' ? '면적을 평으로 보기' : '면적을 제곱미터로 보기'}
+      onPress={onPress}
+      hitSlop={spacing[8]}
+      style={styles.unitButton}
+    >
+      <Icon name="arrow-left-right" size={14} color={colors.textSecondary} />
+      <Animated.Text style={[styles.unitText, { opacity }]}>{text}</Animated.Text>
+    </Pressable>
   );
 }
 
@@ -200,12 +262,19 @@ const styles = StyleSheet.create({
     height: sizes.likeTabHeart,
   },
   container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[12],
+    paddingRight: spacing[20],
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  scroll: {
+    flex: 1,
+  },
   tabs: {
     gap: spacing[20],
-    paddingHorizontal: spacing[20],
+    paddingLeft: spacing[20],
   },
   tab: {
     paddingTop: spacing[12],
@@ -219,6 +288,20 @@ const styles = StyleSheet.create({
   selectedLabel: {
     ...textStyles.body16Bold,
     color: colors.textAccent,
+  },
+  unitButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[4],
+    paddingVertical: fineSpacing[6],
+    paddingLeft: fineSpacing[10],
+    paddingRight: spacing[12],
+    borderRadius: radius.full,
+    backgroundColor: colors.bgSubtle,
+  },
+  unitText: {
+    ...textStyles.caption12Bold,
+    color: colors.textPrimary,
   },
   underline: {
     position: 'absolute',

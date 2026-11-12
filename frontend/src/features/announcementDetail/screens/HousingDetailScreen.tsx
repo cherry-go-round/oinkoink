@@ -16,6 +16,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { getHouseTypeAreaLabel } from '../areaUnit';
 import { findComplexForUnit } from '../complexMap';
 import { ComplexExplorer } from '../components/housing/ComplexExplorer';
 import { FloorPlanSection } from '../components/housing/FloorPlanSection';
@@ -23,6 +24,7 @@ import { HouseTypeTabs } from '../components/housing/HouseTypeTabs';
 import { HousingDetailHeader } from '../components/housing/HousingDetailHeader';
 import { RentAmountBox } from '../components/housing/RentAmountBox';
 import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
+import { useAreaUnit } from '../hooks/useAreaUnit';
 import { useDepositConversions } from '../hooks/useDepositConversions';
 import { useFloorPlans } from '../hooks/useFloorPlans';
 import { useHousingUnit } from '../hooks/useHousingUnit';
@@ -138,11 +140,13 @@ export function HousingDetailScreen({
       ),
     [houseTypeGroups, unitHouseTypes],
   );
-  const houseTypeTabs = houseTypeGroups.map(({ key, label }) => {
+  // 면적 단위(-748). 탭 이름만 바꾸고, 앱이 켜져 있는 동안 다른 주택 상세에도 유지한다.
+  const { areaUnit, toggleAreaUnit } = useAreaUnit();
+  const houseTypeTabs = houseTypeGroups.map(({ key, label, row }) => {
     const likeHouseType = likeHouseTypes.get(key) ?? null;
     return {
       key,
-      label,
+      label: getHouseTypeAreaLabel(label, areaUnit, row.exclusiveAreaM2),
       isLiked:
         likeHouseType !== null &&
         findHouseLike(likesData?.likes ?? [], recruitUnitId, likeHouseType) !== undefined,
@@ -237,6 +241,8 @@ export function HousingDetailScreen({
               tabs={houseTypeTabs}
               selectedKey={selectedGroup.key}
               onSelect={handleGroupSelect}
+              areaUnit={areaUnit}
+              onAreaUnitPress={toggleAreaUnit}
             />
             {/* 주택형을 바꾸면 상자를 새로 그려 보증금 전환이 「기본」으로 돌아간다(Figma 동작 주석 ③). */}
             <Animated.View style={[styles.houseType, { opacity: groupOpacity }]}>
@@ -252,6 +258,7 @@ export function HousingDetailScreen({
                 <FloorPlanSection
                   key={`${selectedGroup.key}-plans`}
                   floorPlans={listGroupFloorPlans(selectedGroup, unitFloorPlans)}
+                  exclusiveAreaM2={selectedGroup.row.exclusiveAreaM2}
                 />
               ) : null}
             </Animated.View>

@@ -22,6 +22,7 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { getHouseTypeAreaLabel, type AreaUnit } from '../../areaUnit';
 import {
   clampPan,
   clampZoom,
@@ -29,6 +30,7 @@ import {
   MIN_ZOOM,
   shouldCloseByDrag,
 } from '../../floorPlanZoom';
+import { useAreaUnit } from '../../hooks/useAreaUnit';
 import type { FloorPlanItem } from '../../types';
 
 /** 아래에서 올라오는 시간(Figma 동작 주석 ④)과 내려가며 닫히는 시간 */
@@ -42,13 +44,21 @@ interface FloorPlanViewerProps {
   plans: readonly FloorPlanItem[];
   /** 처음 보일 장 번호 */
   initialIndex: number;
+  /** 고른 주택형의 전용면적(A17). 평으로 볼 때 제목 숫자를 이 값으로 센다. 모르면 null */
+  exclusiveAreaM2: number | null;
   /** 닫힘 애니메이션이 끝난 뒤 부른다 */
   onClose: () => void;
 }
 
-/** 크게 보기 제목. 주택형이 없으면 「단지 평면도」 */
-function getViewerTitle(plan: FloorPlanItem | undefined): string {
-  return plan?.houseType ? `${plan.houseType} 평면도` : '단지 평면도';
+/** 크게 보기 제목. 주택 상세 탭과 같은 면적 단위로(-748). 주택형이 없으면 「단지 평면도」 */
+function getViewerTitle(
+  plan: FloorPlanItem | undefined,
+  areaUnit: AreaUnit = 'm2',
+  exclusiveAreaM2: number | null = null,
+): string {
+  return plan?.houseType
+    ? `${getHouseTypeAreaLabel(plan.houseType, areaUnit, exclusiveAreaM2)} 평면도`
+    : '단지 평면도';
 }
 
 /**
@@ -56,8 +66,14 @@ function getViewerTitle(plan: FloorPlanItem | undefined): string {
  * 위 줄은 「26A 평면도 1 / 2」 + X, 아래는 평면도가 가득 찬다(원본 비율). 좌우로 넘기고, 두 손가락 확대·두 번 탭
  * 확대/원래대로를 하며, 확대 중에는 넘기기를 막는다. 원래 크기일 때 아래로 끌면 따라 내려오다 일정 거리를 넘으면 닫힌다.
  */
-export function FloorPlanViewer({ plans, initialIndex, onClose }: FloorPlanViewerProps) {
+export function FloorPlanViewer({
+  plans,
+  initialIndex,
+  exclusiveAreaM2,
+  onClose,
+}: FloorPlanViewerProps) {
   const insets = useSafeAreaInsets();
+  const { areaUnit } = useAreaUnit();
   const { height: windowHeight } = useWindowDimensions();
   // 0 = 닫힘(화면 아래), 1 = 열림
   const [progress] = useState(() => new Animated.Value(0));
@@ -150,7 +166,7 @@ export function FloorPlanViewer({ plans, initialIndex, onClose }: FloorPlanViewe
           <View style={[styles.header, { paddingTop: insets.top + fineSpacing[14] }]}>
             <View style={styles.titleRow}>
               <Text style={styles.title} numberOfLines={1}>
-                {getViewerTitle(plan)}
+                {getViewerTitle(plan, areaUnit, exclusiveAreaM2)}
               </Text>
               {countText ? <Text style={styles.count}>{countText}</Text> : null}
             </View>
