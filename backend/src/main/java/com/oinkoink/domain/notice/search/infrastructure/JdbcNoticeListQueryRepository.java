@@ -203,6 +203,15 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
     }
 
     @Override
+    public List<NoticeCandidate> findNoticesByIds(List<String> noticeIds) {
+        if (noticeIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbcClient.sql(SELECT + " and n.service_notice_id in (:noticeIds)")
+            .param("keyword", "%%").param("noticeIds", noticeIds).query(this::toCandidate).list();
+    }
+
+    @Override
     public List<NoticeRegionOption> findRegions() {
         return jdbcClient.sql("""
                 select region_code, province_code, parent_code, province_name, district_name

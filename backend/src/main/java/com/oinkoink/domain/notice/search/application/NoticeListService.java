@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
+import com.oinkoink.domain.notice.bookmark.infrastructure.NoticeBookmarkRepository;
 import com.oinkoink.domain.notice.detail.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.schedule.domain.ReceiptStatus;
 import com.oinkoink.domain.notice.search.application.NoticeCandidate.Analysis;
@@ -58,19 +59,47 @@ public class NoticeListService {
     private final NoticeListQueryRepository noticeListQueryRepository;
     private final NoticeJudgmentPort judgmentPort;
     private final Clock clock;
+    private final NoticeBookmarkRepository bookmarkRepository;
 
     public NoticeListService(NoticeListQueryRepository noticeListQueryRepository, NoticeJudgmentPort judgmentPort,
-        Clock clock) {
+        Clock clock, NoticeBookmarkRepository bookmarkRepository) {
         this.noticeListQueryRepository = noticeListQueryRepository;
         this.judgmentPort = judgmentPort;
         this.clock = clock;
+        this.bookmarkRepository = bookmarkRepository;
     }
 
-    public NoticePageResponse findPage(NoticeSearchServiceRequest query, long memberId) {
+    public NoticePageResponse findPage(NoticeSearchServiceRequest query, @Nullable Long memberId) {
         NoticeSearchServiceRequest normalized =
             query.withRegions(noticeListQueryRepository.findRegionCodes(query.regions()));
         OffsetDateTime asOf = OffsetDateTime.now(clock);
-        return NoticePageAssembler.toResponse(findPageData(normalized, memberId, asOf.toLocalDateTime()), asOf);
+        NoticeListResponse response = findPageData(normalized, memberId, asOf.toLocalDateTime());
+        List<String> ids = response.items().stream().map(NoticeItem::noticeId).toList();
+        Set<String> bookmarked = memberId == null ? Set.of()
+            : bookmarkRepository.findBookmarkedNoticeIds(memberId, ids);
+        return NoticePageAssembler.toResponse(response, asOf, bookmarked);
+    }
+
+    /** 북마크된 공고는 일반 목록의 마감 후 노출 제한을 적용하지 않는다. */
+    public NoticePageResponse findBookmarks(long memberId, int page, int size) {
+        if (page < 0 || size < 1 || size > PAGE_SIZE) {
+            throw new InvalidNoticeFilterException();
+        }
+        OffsetDateTime asOf = OffsetDateTime.now(clock);
+        List<String> ids = bookmarkRepository.findNoticeIds(memberId, page, size);
+        Map<String, NoticeCandidate> candidates = noticeListQueryRepository.findNoticesByIds(ids).stream()
+            .collect(Collectors.toMap(NoticeCandidate::noticeId, candidate -> candidate));
+        List<Row> rows = ids.stream().map(candidates::get).filter(Objects::nonNull)
+            .map(candidate -> toRow(candidate, asOf.toLocalDateTime())).toList();
+        Map<String, Judgment> judgments = findJudgments(rows, memberId);
+        NoticeSearchServiceRequest query = NoticeSearchServiceRequest.empty();
+        List<NoticeItem> items = rows.stream()
+            .map(row -> toNoticeItem(row, query, asOf.toLocalDate(), judgments)).toList();
+        long total = bookmarkRepository.count(memberId);
+        NoticeListResponse response = new NoticeListResponse(items, page, size, total,
+            ((long) page + 1) * size < total, 0, "NOT_EVALUATED", false, null,
+            new FilterContext(List.of(), List.of()));
+        return NoticePageAssembler.toResponse(response, asOf, Set.copyOf(ids));
     }
 
     public NoticeCountResponse countNotices(NoticeSearchServiceRequest query, long memberId) {

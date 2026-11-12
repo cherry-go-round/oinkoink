@@ -17,6 +17,7 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
+import com.oinkoink.domain.notice.bookmark.infrastructure.NoticeBookmarkRepository;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.Allocation;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.ConversionTarget;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
@@ -65,13 +66,15 @@ public class NoticeDetailService {
     private final NoticeListService noticeListService;
     private final RentApplicabilityPort rentApplicabilityPort;
     private final Clock clock;
+    private final NoticeBookmarkRepository bookmarkRepository;
 
     public NoticeDetailService(NoticeQueryRepository noticeQueryRepository, NoticeListService noticeListService,
-        RentApplicabilityPort rentApplicabilityPort, Clock clock) {
+        RentApplicabilityPort rentApplicabilityPort, Clock clock, NoticeBookmarkRepository bookmarkRepository) {
         this.noticeQueryRepository = noticeQueryRepository;
         this.noticeListService = noticeListService;
         this.rentApplicabilityPort = rentApplicabilityPort;
         this.clock = clock;
+        this.bookmarkRepository = bookmarkRepository;
     }
 
     /**
@@ -80,6 +83,10 @@ public class NoticeDetailService {
      * @throws NoticeDetailNotFoundException 없는 공고
      */
     public NoticeStatusResponse getStatus(String noticeId) {
+        return getStatus(noticeId, null);
+    }
+
+    public NoticeStatusResponse getStatus(String noticeId, @Nullable Long memberId) {
         NoticeVersion version = findCurrentVersion(noticeId);
         OffsetDateTime asOf = OffsetDateTime.now(clock);
         NoticeItem item = noticeListService.findNoticeItem(noticeId, asOf.toLocalDateTime())
@@ -97,6 +104,8 @@ public class NoticeDetailService {
             NoticePageAssembler.receipt(item, asOf.toLocalDateTime()),
             item.badges().contains("CANCELED"),
             item.badges().contains("CORRECTED"),
+            memberId != null && bookmarkRepository.findBookmarkedNoticeIds(memberId, List.of(noticeId))
+                .contains(noticeId),
             version.sourceUrl(),
             noticeQueryRepository.findNoticeFileId(version.noticeVersionId()).orElse(null));
     }

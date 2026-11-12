@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.oinkoink.domain.notice.bookmark.presentation.NoticeBookmarkController;
 import com.oinkoink.domain.notice.detail.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.schedule.presentation.HomeScheduleController;
 import com.oinkoink.global.error.ApiError;
@@ -15,7 +16,8 @@ import com.oinkoink.global.response.ApiResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-@RestControllerAdvice(assignableTypes = {NoticeListController.class, HomeScheduleController.class})
+@RestControllerAdvice(assignableTypes = {NoticeListController.class, HomeScheduleController.class,
+    NoticeBookmarkController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class NoticeListExceptionHandler {
 

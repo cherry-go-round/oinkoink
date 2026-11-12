@@ -5,10 +5,11 @@
 
 ## 영역
 
-기능 영역 다섯으로 나눈다([ADR 0027](../../../../../../../docs/adr/0027-area-packages-in-modules.md)). backend는 공고를 읽기만 하므로 애그리거트 영역이 없다. 아래 문서의 코드 경로는 영역부터 적는다.
+공고 원본은 backend가 읽기만 하고, 개인 공고 북마크는 독립 애그리거트로 관리한다([ADR 0029](../../../../../../../docs/adr/0029-notice-bookmark-aggregate.md)). 아래 문서의 코드 경로는 영역부터 적는다.
 
 | 영역 | 내용 |
 | --- | --- |
+| `bookmark/` | 회원 × 공고 북마크 애그리거트, 저장·해제·목록 |
 | `search/` | 목록·건수(A11·A13), 지역 선택, 신청 기록용 공고 검색 계약, 판정 모듈이 구현하는 `NoticeJudgmentPort` |
 | `detail/` | 공고 상세(A14~A17·A5·A28), 다른 모듈에 주는 조회 계약(`NoticeQueryRepository`·`NoticeTrackQueryRepository`·`NoticeActionQueryRepository`), `RentApplicabilityPort` |
 | `schedule/` | 홈 공고 일정, 접수 기간·접수 상태, 신청 모듈이 구현하는 `ActiveApplicationNoticeQueryRepository` |

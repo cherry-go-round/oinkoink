@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -33,7 +34,7 @@ public final class NoticePageAssembler {
     private NoticePageAssembler() {
     }
 
-    static NoticePageResponse toResponse(NoticeListResponse response, OffsetDateTime asOf) {
+    static NoticePageResponse toResponse(NoticeListResponse response, OffsetDateTime asOf, Set<String> bookmarked) {
         String unavailable = response.resultFilterEnabled() ? null
             : "NOT_EVALUATED".equals(response.judgmentAvailability()) ? "NOT_EVALUATED" : "LOAD_FAILED";
         return new NoticePageResponse(
@@ -44,10 +45,10 @@ public final class NoticePageAssembler {
             response.totalElements(),
             response.unknownRegionCount(),
             new ResultFilter(response.resultFilterEnabled(), unavailable),
-            response.items().stream().map(item -> toItem(item, asOf.toLocalDateTime())).toList());
+            response.items().stream().map(item -> toItem(item, asOf.toLocalDateTime(), bookmarked)).toList());
     }
 
-    private static Item toItem(NoticeItem item, LocalDateTime now) {
+    private static Item toItem(NoticeItem item, LocalDateTime now, Set<String> bookmarked) {
         List<String> types = item.applicantTypes().stream().map(NoticeListResponse.ApplicantChip::code)
             .filter(code -> !List.of("GENERAL", "OTHER").contains(code)).toList();
         return new Item(
@@ -61,6 +62,7 @@ public final class NoticePageAssembler {
             item.badges().contains("FIRST_COME"),
             item.badges().contains("CANCELED"),
             item.badges().contains("CORRECTED"),
+            bookmarked.contains(item.noticeId()),
             types,
             item.applicantTypes(),
             item.details().totalUnits(),

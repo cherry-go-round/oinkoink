@@ -70,7 +70,11 @@ class OpenApiDocumentationTest {
         // + 저장하기(F4)·저장 취소(F5)·저장한 주택 목록(F6) 3개(-535)
         // + 공고 평면도 목록(A30 -628)
         // + 직접 확인 체크·체크 풀기(A31·A32 한 경로 -665)
-        assertThat(paths.size()).isEqualTo(73);
+        // 공고 북마크 저장·해제 한 경로와 목록 한 경로(-738)
+        assertThat(paths.size()).isEqualTo(75);
+        assertThat(paths.path("/api/me/notices/{noticeId}/bookmark").has("put")).isTrue();
+        assertThat(paths.path("/api/me/notices/{noticeId}/bookmark").has("delete")).isTrue();
+        assertThat(paths.path("/api/me/notice-bookmarks").has("get")).isTrue();
         JsonNode directCheck = paths.path("/api/me/assessments/{assessmentId}/direct-checks/{conditionId}");
         assertThat(directCheck.path("put").path("summary").asString())
             .isEqualTo("직접 확인 조건 「해당 없음」 체크(A31)");

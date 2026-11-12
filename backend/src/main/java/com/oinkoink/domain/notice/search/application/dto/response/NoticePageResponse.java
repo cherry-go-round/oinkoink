@@ -31,6 +31,7 @@ public record NoticePageResponse(
         boolean firstComeFirstServed,
         boolean canceled,
         boolean corrected,
+        boolean bookmarked,
         List<String> applicantTypes,
         List<NoticeListResponse.ApplicantChip> applicantTypeChips,
         @Nullable Long totalUnits,

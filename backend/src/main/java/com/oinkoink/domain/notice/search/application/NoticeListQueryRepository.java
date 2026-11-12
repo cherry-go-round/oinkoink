@@ -20,6 +20,9 @@ public interface NoticeListQueryRepository {
      */
     Optional<NoticeCandidate> findNotice(String noticeId);
 
+    /** 지정한 공고들의 카드 자료를 한 번에 조회한다. */
+    List<NoticeCandidate> findNoticesByIds(List<String> noticeIds);
+
     /**
      * 공통 지역 사전 전체. 지역 코드 순서대로.
      */

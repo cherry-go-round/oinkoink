@@ -153,9 +153,9 @@ class JdbcNoticeListQueryRepositoryTest {
         mvc.perform(get("/api/notices/filter-options").header("Authorization", token))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value("NOTICE_NOT_FOUND"));
-        for (String path : List.of("/api/notices", "/api/notices/count")) {
-            mvc.perform(get(path)).andExpect(status().isUnauthorized());
-        }
+        mvc.perform(get("/api/notices").param("receiptStatus", "OPEN").param("region", "서울 강남구"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].bookmarked").value(false));
+        mvc.perform(get("/api/notices/count")).andExpect(status().isUnauthorized());
     }
 
     @ParameterizedTest

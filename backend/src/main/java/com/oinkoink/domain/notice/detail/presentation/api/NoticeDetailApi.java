@@ -28,7 +28,7 @@ import jakarta.validation.constraints.Positive;
 
 /**
  * 공고 상세 공고 정보(A14~A17 -299, A5 -357, A28 -505)의 HTTP 계약·입력 검증·문서. 실행은 {@code NoticeDetailController}.
- * 모두 로그인이 필요하고 현재 공고 버전 기준이다.
+ * A14는 공개 조회이며 그 밖의 API는 로그인이 필요하다. 현재 공고 버전 기준이다.
  */
 @Tag(
     name = "공고 상세",
@@ -83,7 +83,8 @@ public interface NoticeDetailApi {
         )
         @PathVariable("noticeId")
         @Pattern(regexp = ID_PATTERN)
-        String noticeId
+        String noticeId,
+        @Parameter(hidden = true) @AuthenticationPrincipal @Nullable Long memberId
     );
 
     @GetMapping("/api/notices/{noticeId}/recruit-units")
