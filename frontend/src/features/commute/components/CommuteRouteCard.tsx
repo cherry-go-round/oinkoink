@@ -8,6 +8,7 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import {
+  formatDuration,
   getFareText,
   getLegColor,
   getLegWeight,
@@ -106,7 +107,7 @@ export function CommuteRouteCard({ place, origin, onEditPress }: CommuteRouteCar
           >
             {leg.minutes >= 3 ? (
               <Text style={styles.segmentLabel} numberOfLines={1}>
-                {`${leg.minutes}분`}
+                {formatDuration(leg.minutes)}
               </Text>
             ) : null}
           </View>
