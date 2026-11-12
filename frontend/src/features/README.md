@@ -12,6 +12,7 @@ features/
     ├── queryKeys.ts      # react-query key
     ├── labels.ts         # 화면 문구
     ├── mocks.ts          # mock 응답
+    ├── receipt.ts        # 순수 모듈(계산·변환). 테스트는 옆에 receipt.test.ts
     └── types.ts          # 기능 타입
 ```
 
@@ -30,19 +31,24 @@ features/
 | `applicationRecord`   | 신청 기록 등록                              |
 | `application`         | 신청 목록·신청 상세·상태 변경               |
 | `statusConfirmation`  | 지난 일정 결과 확인 시트                    |
+| `multipleApplication` | 중복신청 안내                               |
 | `schedule`            | 일정 탭                                     |
 | `documentCheck`       | 서류 체크리스트                             |
 | `houseLike`           | 공고별 주택 찜·이상형 월드컵·저장됨         |
+| `commute`             | 내 장소 등록·출퇴근 경로                    |
+| `notification`        | 알림 동의·푸시 기기 등록·알림 설정          |
 
 ## 기능 사이 import
 
 다른 기능에서 가져와도 되는 것:
 
 - 타입(`types`), 화면 문구(`labels`), API 함수(`api`), query key(`queryKeys`), mock
-- 다른 화면 안에 끼워 쓰도록 만든 컴포넌트(예: `evidence`의 근거 시트, `additionalQuestions`의 추가 질문 시트, `statusConfirmation`의 결과 확인 시트)
+- 그 기능의 데이터를 읽거나 바꾸는 훅(예: `auth`의 `useAuth`, `notification`의 `useNotificationConsentSheet`)
+- 기능 폴더 맨 위의 순수 모듈(화면을 그리지 않는 계산·변환. 예: `announcements/receipt.ts`, `onboarding/dates.ts`, `evidence/routeParams.ts`)
+- 다른 화면 안에 끼워 쓰도록 만든 컴포넌트(예: `evidence`의 근거 시트, `additionalQuestions`의 추가 질문 시트, `statusConfirmation`의 결과 확인 시트, `multipleApplication`의 안내 줄, `commute`의 출퇴근 패널)
 
 가져오지 않는 것:
 
 - 다른 기능의 화면(`screens/`). 화면 이동은 `src/app` 라우트로 한다.
 
-여러 기능이 같이 쓰는 범용 UI(입력 칸·바텀시트 같은 것)와 기능과 상관없는 유틸은 새로 만들 때 `components/`·`hooks/`·`utils/`에 둔다. 이미 기능 폴더에 있는 것(예: `onboarding/components`의 입력 칸)은 그 기능을 고칠 때 옮긴다.
+여러 기능이 같이 쓰는 범용 UI(입력 칸·바텀시트 같은 것)와 기능과 상관없는 유틸은 새로 만들 때 `components/`·`hooks/`·`utils/`에 둔다. 이미 기능 폴더에 있는 것 중 `onboarding/components`의 입력 칸은 S15P31A303-719에서 `components/`로, `announcements/receipt.ts`·`onboarding/dates.ts`는 S15P31A303-720에서 `utils/`로 옮긴다.

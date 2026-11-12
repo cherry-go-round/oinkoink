@@ -119,12 +119,14 @@ frontend/
 │   ├── app/            # Expo Router 라우트 (화면·레이아웃만)
 │   ├── components/     # 도메인 무관 공통 UI
 │   ├── features/       # 도메인별 화면·훅·타입
-│   ├── api/            # HTTP 클라이언트·OpenAPI 타입
-│   ├── stores/         # 상태를 어디에 두는지 안내(전역 상태 라이브러리 없음)
+│   ├── api/            # HTTP 클라이언트·로그인 토큰·react-query 설정·mock
 │   ├── hooks/          # 도메인 무관 공통 훅
 │   ├── theme/          # 색·글꼴·간격 상수
 │   └── utils/          # 순수 함수
-└── assets/             # 아이콘·스플래시
+├── assets/             # 글꼴·아이콘·이미지·mock 파일
+├── plugins/            # Expo config plugin
+├── public/             # 웹 정적 파일(카카오 공유 카드 이미지)
+└── scripts/            # 지역 데이터 생성 스크립트
 ```
 
 각 폴더의 README에 "여기에 무엇을 두는가"와 "두지 말 것"이 적혀 있다. `@/`는 `src/`를 가리키는 경로 별칭이다.
@@ -139,6 +141,7 @@ frontend/
 
 - [공통 작업 지침](../AGENTS.md), [프런트엔드 지침](AGENTS.md)
 - [Git 컨벤션](../docs/conventions/git-convention.md), [Jira 컨벤션](../docs/conventions/jira-convention.md)
+- [상태 관리 안내](../docs/conventions/frontend/state-management.md): 상태를 두는 곳, 서버 데이터(react-query) 규칙
 - [Expo SDK 57 문서](https://docs.expo.dev/versions/v57.0.0/)
 
 # 관심 지역 데이터
