@@ -20,9 +20,10 @@ interface EmptyStateProps {
   actions?: EmptyStateAction[];
   /**
    * screen: 목록·상세 내용 자리(위 여백 큼), inline: 탭 안,
-   * card: 홈 내 공고처럼 카드 자리에 놓는 흰 카드 + 카드 너비 보조 버튼(Figma E4)
+   * card: 홈 내 공고처럼 카드 자리에 놓는 흰 카드 + 카드 너비 보조 버튼(Figma E4),
+   * center: 남은 자리를 채우고 회색 문구 한 줄만 가운데에 둔다(Figma 공고 목록 11/12 빈 화면). 설명·버튼은 그리지 않는다
    */
-  size?: 'screen' | 'inline' | 'card';
+  size?: 'screen' | 'inline' | 'card' | 'center';
 }
 
 /**
@@ -35,6 +36,14 @@ export function EmptyState({
   actions = [],
   size = 'screen',
 }: EmptyStateProps) {
+  if (size === 'center') {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.centerMessage}>{message}</Text>
+      </View>
+    );
+  }
+
   if (size === 'card') {
     return (
       <View style={styles.card}>
@@ -93,6 +102,18 @@ const styles = StyleSheet.create({
     borderRadius: radius[20],
     backgroundColor: colors.surface,
     boxShadow: cardShadow,
+  },
+  // 공고 목록 빈 화면(Figma `2057:1108`): 남은 목록 자리 가운데에서 56 위
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: sizes.emptyStateCenterOffset,
+  },
+  centerMessage: {
+    ...textStyles.body14Medium,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
   container: {
     alignItems: 'center',
