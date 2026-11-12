@@ -14,7 +14,7 @@
 | `frontend/src/features/announcementDetail/floorPlans.ts` | `listUnitFloorPlans`에 주택형 인자 추가, 주택형 거르기·묶음 주택형 키 추가, `getHouseTypeKey` 겹친 괄호 처리, -742 `filterFloorPlansByRows`를 순서만 맞추는 `sortFloorPlansByRows`로 되돌림 |
 | `frontend/src/features/announcementDetail/photoSlides.ts` | `listUnitPlansWithComplex`가 주택형을 받아 넘긴다. 이은 단지로 고른 평면도도 주택형으로 거른다 |
 | `frontend/src/features/announcementDetail/screens/HousingDetailScreen.tsx` | 모집단위 `houseTypes`(A15) + 임대 조건 `houseType`(A16)을 넘긴다 |
-| `frontend/src/features/announcementDetail/components/housing/HousingTab.tsx` | 주택 카드 대표 이미지(-739)도 모집단위 `houseTypes`로 거른 평면도에서 고른다 |
+| `frontend/src/features/announcementDetail/components/housing/HousingTab.tsx` | 바꾸지 않음. 두 번째 rebase에서 -749(카드 대표 이미지를 `filterFloorPlansByHouseTypes`로 거르기) 코드를 그대로 두었다 |
 | `frontend/src/features/announcementDetail/floorPlans.test.ts`, `photoSlides.test.ts` | 실서버 세 공고 모양 테스트, 겹친 괄호 키, 묶음 주택형, 이은 단지 주택형 거르기 |
 
 ## 3. 코드
@@ -53,6 +53,7 @@
 | `npm run format:check` | 성공 |
 | `npx jest` | 성공. 86개 묶음, 952개 통과(rebase 전) |
 | rebase 뒤 `npm run typecheck`·`npm run lint`·`npm run format:check`·`npx jest` | 모두 성공. 86개 묶음, 954개 통과 |
+| 두 번째 rebase(`eedf070d`, -749 머지) 뒤 같은 네 검사(깨끗한 작업 폴더) | 모두 성공. 86개 묶음, 956개 통과 |
 | 단위 테스트 · 동탄 A4-1블록(`16A`, 실서버 이름 9장) | `16A형`·`16A형(대학생, 청년)`·`16A(대학생,청년)` 3장. `16AS형`·`21A형` 등은 빠짐 |
 | 단위 테스트 · 여수 미평(임대 조건 `26.37`·`31.32`, 주택형 없는 평면도 1장) | 단지 평면도 1장 |
 | 단위 테스트 · 전주1산단(`14A`·`26A`·`26B`·`36A`·`36B`, 평면도 4장) | 4장 모두. 겹친 괄호 `36B(고령자(주거약자),…)` 포함 |
@@ -64,6 +65,11 @@
   - rebase 뒤 웹 mock: 다시 보지 않았다. mock 구리갈매 임대 조건에 `26A`·`36A`가 있어 두 장이 보이는 규칙은 단위 테스트와 같다.
 - 최신 기준 브랜치 반영 여부
   - `origin/develop`(`e56108c2`, -742 머지)으로 rebase했다.
+  - 11/12 두 번째 rebase: `origin/develop`(`eedf070d`, -749 머지)으로 다시 rebase했다.
+    - 충돌 `HousingTab.tsx`: -749 쪽을 그대로 둔다. 카드 대표 이미지는 `listUnitPlansWithComplex`로 고른 평면도를 `filterFloorPlansByHouseTypes`로 한 번 더 거른다. 주택형 없는 단지 평면도로 돌아가지 않아 카드마다 같은 첫 장이 나오지 않는다(-749 의도).
+    - 충돌 `floorPlans.test.ts`: import만 합쳤다(`filterFloorPlansByHouseTypes`·`listUnitFloorPlans`·`sortFloorPlansByRows`). 두 쪽 테스트는 모두 남겼다.
+    - `floorPlans.ts`의 -749 주석이 없어진 `filterFloorPlansByRows`를 가리켜, `listUnitFloorPlans`와 비교하는 문장으로 고쳤다.
+    - -749 거르기는 키가 같은지만 보므로 묶음 주택형(`21A/A-1`)은 카드 대표 이미지에서 맞지 않는다. 주택 상세는 `listUnitFloorPlans`라 맞는다.
   - 충돌 두 곳(`floorPlans.test.ts`, `HousingDetailScreen.tsx`)을 위 「-742와 합치기」대로 풀었다.
 
 ## 5. 남은 것·위험
@@ -79,4 +85,4 @@
   - 공고 상세 주택 카드 대표 이미지는 모집단위 주택형만으로 거른다.
     - mock 구리갈매(모집단위 `46A`~`59B`, 평면도 `26A`·`36A`)는 카드에 평면도가 쓰이지 않는다.
     - 대신 단지 사진만 보인다.
-- 전달 상태: 커밋 3개(코드 `32d5ccbe`, 문서 `863ad38f`, 문서 수정), 미push. push·MR은 별도 승인 필요.
+- 전달 상태: 두 번째 rebase 뒤 커밋 4개(코드 `db652677`, 문서 `d2938d2c`·`3f14502c`, rebase 기록). push(`--force-with-lease`)·MR은 별도 승인 필요.
