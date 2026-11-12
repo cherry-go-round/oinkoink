@@ -64,3 +64,9 @@ export function getNotificationSummary(preferences: NotificationPreferences): st
   );
   return names.length > 0 ? names.join(' · ') : '꺼짐';
 }
+
+/** 받은 알림 목록(-732, Figma 10 알림 「FUT-01 알림 목록 · 확정」). */
+export const NOTIFICATION_LIST_TITLE = '알림';
+export const NOTIFICATION_LIST_EMPTY_TITLE = '아직 받은 알림이 없어요';
+export const NOTIFICATION_LIST_EMPTY_DESCRIPTION =
+  '신청 일정과 서류 기한 알림이 오면\n여기에 모여요.';
