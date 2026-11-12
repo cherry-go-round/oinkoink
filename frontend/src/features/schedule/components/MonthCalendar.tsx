@@ -247,9 +247,10 @@ const styles = StyleSheet.create({
     borderRadius: radius[4],
   },
   // 두 막대 글자는 같은 굵기·크기. 색만 막대마다 다르다. 막대가 좁아 Caption/10을 쓴다(-697). 자간 -2%.
+  // 작은 굵은 글자에 자간을 줄이면 안드로이드에서 획이 붙어 번져 보여 자간을 두지 않는다(-716).
   barLabel: {
     ...textStyles.caption10Bold,
-    letterSpacing: -0.2,
+    letterSpacing: 0,
   },
   more: {
     ...textStyles.caption10Medium,
