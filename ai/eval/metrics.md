@@ -109,3 +109,7 @@ uv run python -m oinkoink_ai.evaluation.metrics --label <이름> \
 ## 파싱 비교 (S15P31A303-519)
 
 Upstage Document Parse와 pdfplumber를 LH 「공고문(hwp)」(HWPX) 정답으로 견준 값은 `python -m oinkoink_ai.evaluation.parser_compare`로 낸다. 첫 결과(2026-11-12, 개발셋 LH 공고 8건·186쪽: 표 칸 일치 84.4% 대 75.6%, 행 전체 일치 72.2% 대 50.2%, 글자 오류율 0.9% 대 7.6%, Upstage 쪽당 0.01달러)와 채점 방법·추천은 [519 결과 문서](../../docs/result/ai/S15P31A303-519-parser-compare.md)에 있다.
+
+## 추출 모델 비교 (S15P31A303-528)
+
+추출 모델은 Sonnet 5.5를 그대로 쓴다. 제주 청년매입 1건(10/30, GMS 실측)에서 Opus 5.5는 10,197크레딧으로 Sonnet(약 5,300)의 1.92배였고 순위·배점 규칙은 같았다. Haiku 5.5는 743크레딧이지만 조건 묶음이 출력 상한에서 잘렸다. 하루 상한 30,000크레딧에서 LH 공고는 Sonnet 약 7건, Opus 3~4건이다. 표와 한계는 [결과 문서](../../docs/result/ai/S15P31A303-528-extract-model-compare.md)에 있다.
