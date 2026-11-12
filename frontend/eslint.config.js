@@ -49,9 +49,16 @@ module.exports = defineConfig([
           basePath: __dirname,
           zones: [
             {
-              target: ['./src/components', './src/hooks', './src/utils', './src/theme'],
+              target: [
+                './src/components',
+                './src/hooks',
+                './src/utils',
+                './src/theme',
+                './src/storage',
+              ],
               from: './src/features',
-              message: '공통 폴더(components·hooks·utils·theme)는 features를 import하지 않는다.',
+              message:
+                '공통 폴더(components·hooks·utils·theme·storage)는 features를 import하지 않는다.',
             },
             {
               target: './src/features',

@@ -1,10 +1,11 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
+import { getStoredValue, setStoredValue } from '@/storage/deviceStorage';
 import { decodeInterestRegions, encodeInterestRegions } from '@/utils/region/interestRegions';
 import type { InterestRegion } from '@/utils/region/types';
 
-import { readInterestRegions, writeInterestRegions } from './interestRegionStorage';
+const INTEREST_REGIONS_KEY = 'home.interest-regions.v1';
 
 export interface InterestRegionsState {
   /** 기기에 저장된 관심 지역. 읽는 중이거나 읽지 못했으면 null */
@@ -33,7 +34,7 @@ export function useInterestRegions(): InterestRegionsState {
     useCallback(() => {
       let active = true;
       const current = ++operation.current;
-      readInterestRegions()
+      getStoredValue(INTEREST_REGIONS_KEY)
         .then((value) => decodeInterestRegions(value))
         .then((nextRegions) => {
           if (active && current === operation.current) {
@@ -56,7 +57,7 @@ export function useInterestRegions(): InterestRegionsState {
   const saveRegions = useCallback(async (nextRegions: InterestRegion[]) => {
     const current = ++operation.current;
     try {
-      await writeInterestRegions(encodeInterestRegions(nextRegions));
+      await setStoredValue(INTEREST_REGIONS_KEY, encodeInterestRegions(nextRegions));
     } catch {
       setSaveError('관심 지역을 저장하지 못했어요. 다시 시도해 주세요.');
       return false;

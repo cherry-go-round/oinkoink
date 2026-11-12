@@ -2,13 +2,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { getStoredValue, setStoredValue } from '@/storage/deviceStorage';
+
 import { getIsConsentSheetPending, setIsConsentSheetPending } from '../consentSheetRequest';
-import { readConsentSheetShown, writeConsentSheetShown } from '../consentSheetStorage';
 import { getNotificationPreferences } from '../preferencesApi';
 import { notificationKeys } from '../queryKeys';
 import type { NotificationChoices } from '../types';
 import { useNotificationPreferencesSaver } from './useNotificationPreferences';
 import { registerPushDeviceQuietly } from './usePushRegistration';
+
+// 알림 동의 시트를 이 기기에서 이미 보였는지. 보였으면 'true'를 남긴다.
+const CONSENT_SHEET_SHOWN_KEY = 'notification.consent-sheet-shown.v1';
 
 /**
  * 신청 기록을 처음 등록한 뒤 돌아온 화면에서 알림 동의 시트(Figma 01)를 한 번 띄운다.
@@ -29,7 +33,7 @@ export function useNotificationConsentSheet(onSaveError: () => void) {
       let isActive = true;
       (async () => {
         try {
-          if (await readConsentSheetShown()) {
+          if ((await getStoredValue(CONSENT_SHEET_SHOWN_KEY)) === 'true') {
             return;
           }
         } catch {
@@ -48,7 +52,7 @@ export function useNotificationConsentSheet(onSaveError: () => void) {
           isAlreadyChosen = false;
         }
         try {
-          await writeConsentSheetShown();
+          await setStoredValue(CONSENT_SHEET_SHOWN_KEY, 'true');
         } catch {
           return;
         }

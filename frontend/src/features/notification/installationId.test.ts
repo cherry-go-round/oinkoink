@@ -1,11 +1,14 @@
 import * as Crypto from 'expo-crypto';
 
-import { getStoredValue, setStoredValue } from '@/api/tokenStorage';
+import { getStoredValue, setStoredValue } from '@/storage/deviceStorage';
 
 import { getInstallationId } from './installationId';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
-jest.mock('@/api/tokenStorage', () => ({ getStoredValue: jest.fn(), setStoredValue: jest.fn() }));
+jest.mock('@/storage/deviceStorage', () => ({
+  getStoredValue: jest.fn(),
+  setStoredValue: jest.fn(),
+}));
 
 const mockedGetStoredValue = jest.mocked(getStoredValue);
 const mockedSetStoredValue = jest.mocked(setStoredValue);

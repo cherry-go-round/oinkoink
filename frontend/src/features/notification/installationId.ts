@@ -3,7 +3,7 @@
 
 import * as Crypto from 'expo-crypto';
 
-import { getStoredValue, setStoredValue } from '@/api/tokenStorage';
+import { getStoredValue, setStoredValue } from '@/storage/deviceStorage';
 
 const INSTALLATION_ID_KEY = 'notification.installation-id.v1';
 
