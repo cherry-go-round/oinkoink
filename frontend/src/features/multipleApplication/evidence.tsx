@@ -14,7 +14,7 @@ export function getEvidenceSubject(line: MultipleApplicationNoticeLine): Evidenc
   return {
     subjectType: 'DUPLICATE_RESTRICTION',
     subjectId: line.restrictionId,
-    title: '중복신청 제한',
+    title: '다른 공고 신청 제한',
     result: null,
     assessmentId: null,
     noticeId: line.sourceNoticeId,
