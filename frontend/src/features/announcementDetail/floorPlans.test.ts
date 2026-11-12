@@ -1,4 +1,8 @@
-import { listUnitFloorPlans, filterFloorPlansByRows } from './floorPlans';
+import {
+  filterFloorPlansByHouseTypes,
+  filterFloorPlansByRows,
+  listUnitFloorPlans,
+} from './floorPlans';
 import type { FloorPlanItem, RentConditionRow } from './types';
 
 function plan(fileId: string, houseType: string | null, complexName: string | null): FloorPlanItem {
@@ -101,5 +105,27 @@ describe('filterFloorPlansByRows', () => {
     const plans = [plan('a', '20평형A', null), plan('b', '20평형B', null)];
 
     expect(filterFloorPlansByRows(plans, [row('20A')]).map((p) => p.fileId)).toEqual(['a', 'b']);
+  });
+});
+
+describe('filterFloorPlansByHouseTypes', () => {
+  const plans = [
+    plan('16a', '16A형', null),
+    plan('26a', '26A', null),
+    plan('all', null, null),
+    plan('16a-univ', '16A형(대학생)', null),
+  ];
+
+  it('모집단위 주택형 순서로 맞는 평면도만 남긴다', () => {
+    expect(filterFloorPlansByHouseTypes(plans, ['26A', '16A']).map((p) => p.fileId)).toEqual([
+      '26a',
+      '16a',
+      '16a-univ',
+    ]);
+  });
+
+  it('맞는 것이 없거나 주택형을 모르면 비운다(전부로 돌아가지 않는다)', () => {
+    expect(filterFloorPlansByHouseTypes(plans, ['36A'])).toEqual([]);
+    expect(filterFloorPlansByHouseTypes(plans, [])).toEqual([]);
   });
 });

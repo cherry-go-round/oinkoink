@@ -7,6 +7,7 @@ import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { findComplexForUnit } from '../../complexMap';
+import { filterFloorPlansByHouseTypes } from '../../floorPlans';
 import { useFloorPlans } from '../../hooks/useFloorPlans';
 import { listPhotoSlides, listUnitPlansWithComplex } from '../../photoSlides';
 import type { NoticeComplex, RecruitUnit, RecruitUnitsResponse } from '../../types';
@@ -81,10 +82,12 @@ export function HousingTab({
 
   function findCoverImage(unit: RecruitUnit) {
     const complex = findComplexForUnit(complexes, unit.name);
-    return listPhotoSlides(
-      complex?.photo,
+    // 평면도는 이 모집단위 주택형과 맞는 것만 쓴다(-749). 단지 이름 없는 여러 블록 공고에서 카드가 모두 같아지지 않게
+    const unitPlans = filterFloorPlansByHouseTypes(
       listUnitPlansWithComplex(floorPlans, unit.name, complex),
-    )[0];
+      unit.houseTypes,
+    );
+    return listPhotoSlides(complex?.photo, unitPlans)[0];
   }
   const hasGroupNames = groups.some((group) => group.name !== null);
 

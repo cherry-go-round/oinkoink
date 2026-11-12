@@ -77,3 +77,18 @@ export function filterFloorPlansByRows(
     .sort((a, b) => order(a.plan) - order(b.plan) || a.index - b.index)
     .map(({ plan }) => plan);
 }
+
+/**
+ * 주택 탭 카드 대표 이미지용(-749). 이 모집단위 주택형(A15 `houseTypes`)과 맞는 평면도만 그 순서로 남긴다.
+ * `filterFloorPlansByRows`와 달리 맞는 것이 없어도 전부로 돌아가지 않는다. 평면도에 단지 이름이 없는 여러 블록
+ * 공고에서 모든 카드가 같은 첫 장을 쓰지 않게 하려는 것이다. 주택형 없는 평면도도 쓰지 않는다.
+ */
+export function filterFloorPlansByHouseTypes(
+  floorPlans: readonly FloorPlanItem[],
+  houseTypes: readonly string[],
+): FloorPlanItem[] {
+  const keys = houseTypes.map(getHouseTypeKey).filter((key) => key !== '');
+  return keys.flatMap((key) =>
+    floorPlans.filter((plan) => plan.houseType && getHouseTypeKey(plan.houseType) === key),
+  );
+}
