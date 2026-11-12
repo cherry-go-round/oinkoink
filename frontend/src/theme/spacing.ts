@@ -114,6 +114,7 @@ export const sizes = {
   sheetChipHeight: 32,
   emptyActionWidth: 180,
   emptyStateTopInset: 96,
+  emptyStateCenterOffset: 56, // 목록 빈 화면 글자를 가운데에서 올리는 만큼(-707)
   sheetResetButtonWidth: 104,
   filterIconBarHeight: 1.6,
   sheetHandleWidth: 36,

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmptyState, type EmptyStateAction } from '@/components/EmptyState';
+import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Icon } from '@/components/Icon';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
@@ -21,9 +21,9 @@ import { FilterChips, type FilterChipKind } from '../components/FilterChips';
 import { FilterGroupSheet } from '../components/FilterGroupSheet';
 import { FilterSheet } from '../components/FilterSheet';
 import { StatusTabs } from '../components/StatusTabs';
-import { clearDetailFilters, hasDetailFilters, type FilterGroupKey } from '../filters';
+import { hasDetailFilters, type FilterGroupKey } from '../filters';
 import { useNoticeList } from '../hooks/useNoticeList';
-import { SORT_LABELS, STATUS_TAB_LABELS } from '../labels';
+import { NOTICE_EMPTY_MESSAGES, SORT_LABELS, STATUS_TAB_LABELS } from '../labels';
 import { initialFilters } from '../mocks';
 import { getAsOfDate } from '../receipt';
 import type { AnnouncementFilters, AnnouncementStatusTab, NoticeListItem } from '../types';
@@ -124,13 +124,8 @@ export function AnnouncementListScreen({
     />
   );
 
-  const emptyState = getEmptyState({
-    statusTab,
-    hasDetailFilter: hasDetailFilters(filters),
-    onTabChange: onStatusTabChange,
-    onRegionChangePress: handleRegionSheetOpen,
-    onFilterReset: () => setDetailFilters((previous) => clearDetailFilters(previous)),
-  });
+  const emptyMessages = NOTICE_EMPTY_MESSAGES[statusTab];
+  const emptyMessage = hasDetailFilters(filters) ? emptyMessages.filtered : emptyMessages.default;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -202,7 +197,7 @@ export function AnnouncementListScreen({
           ) : noticeList.error ? (
             <ErrorState error={noticeList.error} onRetryPress={noticeList.reload} />
           ) : (
-            <EmptyState message={emptyState.message} actions={emptyState.actions} />
+            <EmptyState message={emptyMessage} size="center" />
           )
         }
         ListFooterComponent={
@@ -240,62 +235,6 @@ export function AnnouncementListScreen({
       ) : null}
     </View>
   );
-}
-
-interface EmptyStateOptions {
-  statusTab: AnnouncementStatusTab;
-  hasDetailFilter: boolean;
-  onTabChange: (tab: AnnouncementStatusTab) => void;
-  onRegionChangePress: () => void;
-  onFilterReset: () => void;
-}
-
-/**
- * 빈 화면 문구와 버튼. 신청대상·공급유형·공급주체를 골랐으면 '필터 초기화'(Figma `355:386`),
- * 아니면 관심 지역에 공고가 없다는 안내(Figma `355:109`·`355:247`)를 보여 준다.
- * 접수 마감 탭의 지역 안내는 Figma에 없어 같은 형식으로 맞췄다.
- */
-function getEmptyState({
-  statusTab,
-  hasDetailFilter,
-  onTabChange,
-  onRegionChangePress,
-  onFilterReset,
-}: EmptyStateOptions): { message: string; actions: EmptyStateAction[] } {
-  if (hasDetailFilter) {
-    return {
-      message: `현재 조건에 해당하는\n${STATUS_TAB_LABELS[statusTab]} 공고가 없어요.`,
-      actions: [{ label: '필터 초기화', onPress: onFilterReset }],
-    };
-  }
-  const regionAction: EmptyStateAction = {
-    label: '지역 변경',
-    onPress: onRegionChangePress,
-    variant: 'secondary',
-  };
-  switch (statusTab) {
-    case 'beforeReceipt':
-      return {
-        message: '현재 관심 지역에\n접수 예정인 공고가 없어요.',
-        actions: [
-          { label: '접수 중 공고 보기', onPress: () => onTabChange('receiving') },
-          regionAction,
-        ],
-      };
-    case 'receiving':
-      return {
-        message: '현재 관심 지역에\n접수 중인 공고가 없어요.',
-        actions: [
-          { label: '접수 전 공고 보기', onPress: () => onTabChange('beforeReceipt') },
-          regionAction,
-        ],
-      };
-    case 'closed':
-      return {
-        message: '현재 관심 지역에\n접수 마감된 공고가 없어요.',
-        actions: [{ ...regionAction, variant: 'primary' }],
-      };
-  }
 }
 
 const styles = StyleSheet.create({
@@ -337,6 +276,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listBody: {
+    // 빈 화면 글자가 남은 목록 자리 가운데에 오도록 본문이 남은 높이를 채운다(-707).
+    flexGrow: 1,
     gap: spacing[12],
     paddingBottom: spacing[24],
     paddingHorizontal: spacing[20],
