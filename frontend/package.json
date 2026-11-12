@@ -19,7 +19,8 @@
   "jest": {
     "preset": "jest-expo",
     "moduleNameMapper": {
-      "^@/assets/(.*)$": "<rootDir>/assets/$1"
+      "^@/assets/(.*)$": "<rootDir>/assets/$1",
+      "^react-native-keyboard-controller$": "react-native-keyboard-controller/jest"
     }
   },
   "dependencies": {

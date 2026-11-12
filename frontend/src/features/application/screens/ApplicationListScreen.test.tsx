@@ -17,10 +17,6 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-// SheetModal이 쓰는 키보드 모듈은 네이티브라 Jest에서는 라이브러리가 주는 mock으로 바꾼다.
-jest.mock('react-native-keyboard-controller', () =>
-  jest.requireActual('react-native-keyboard-controller/jest'),
-);
 jest.mock('@/api/config', () => ({ isMockApi: false }));
 jest.mock('@/hooks/useRefetchOnFocus', () => ({ useRefetchOnFocus: jest.fn() }));
 jest.mock('@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet', () => ({
