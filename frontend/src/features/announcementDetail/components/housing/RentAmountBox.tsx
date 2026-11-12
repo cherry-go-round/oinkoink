@@ -36,6 +36,8 @@ interface RentAmountBoxProps {
  * 주택형별 금액 상자(Figma 주택 상세 확정 `2167:5231`). 호수(내 유형 굵게 · 전체) → 보증금 | 월 임대료 →
  * 보증금 전환 막대 → 공고문에서 보기. 막대를 끄는 동안 위 금액이 그 단계 값으로 바로 바뀐다(숫자 애니메이션 없음).
  * 다른 주택형을 고르면 화면이 이 상자를 새로 그려 「기본」으로 돌아간다. 전환 기준이 없으면 회색 빈 막대와 안내 한 줄.
+ * 금액이 공고에 없는 주택형(NOT_STATED)은 호수 · 금액(「공고 미기재」) · 안내 줄만 두고, 보증금 전환 칸과 「공고문에서 보기」를
+ * 뺀다(-750). 기본 금액이 없으면 전환할 것도 없고, 「공고문에 금액이 없어요」 아래 공고문 링크는 앞뒤가 맞지 않아서다.
  */
 export function RentAmountBox({
   row,
@@ -56,6 +58,7 @@ export function RentAmountBox({
     ? formatWon(step.monthlyRent)
     : getRentAmountText(row, 'monthlyRent');
   const notes = listRentRowNotes(row);
+  const isNotStated = row.valueStatus === 'NOT_STATED';
 
   const { units } = row;
   const myUnitsText =
@@ -100,20 +103,23 @@ export function RentAmountBox({
         </Text>
       ))}
 
-      <View style={styles.divider} />
+      {isNotStated ? null : (
+        <>
+          <View style={styles.divider} />
+          <View style={styles.conversion}>
+            <Text style={styles.conversionTitle}>보증금 전환</Text>
+            <DepositSlider
+              deposits={isConvertible ? conversion.steps.map((item) => item.deposit) : []}
+              index={stepIndex}
+              baseIndex={baseIndex}
+              onIndexChange={setChosenIndex}
+            />
+            {conversionNote ? <Text style={styles.note}>{conversionNote}</Text> : null}
+          </View>
+        </>
+      )}
 
-      <View style={styles.conversion}>
-        <Text style={styles.conversionTitle}>보증금 전환</Text>
-        <DepositSlider
-          deposits={isConvertible ? conversion.steps.map((item) => item.deposit) : []}
-          index={stepIndex}
-          baseIndex={baseIndex}
-          onIndexChange={setChosenIndex}
-        />
-        {conversionNote ? <Text style={styles.note}>{conversionNote}</Text> : null}
-      </View>
-
-      {row.evidenceCount > 0 ? (
+      {!isNotStated && row.evidenceCount > 0 ? (
         <Pressable
           accessibilityRole="link"
           onPress={onEvidencePress}
