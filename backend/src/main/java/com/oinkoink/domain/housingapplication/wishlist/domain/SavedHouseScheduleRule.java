@@ -5,9 +5,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextScheduleRule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextScheduleRule.NextSchedule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ScheduleEntry;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextScheduleRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextScheduleRule.NextSchedule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ScheduleEntry;
 
 /**
  * 저장한 주택 카드에 보일 접수 일정 하나를 고른다(명세 F6 {@code nextSchedule}, -535 D6).

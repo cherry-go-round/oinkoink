@@ -10,9 +10,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.judgment.assessment.infrastructure.ReuseKeyCalculator.ReuseKeySource;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeAnswers;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Person;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeAnswers;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Person;
 
 /**
  * 재사용 키가 비교 항목마다 달라지고, 매번 바뀌는 칸(request_id·judge_date)과 칸 순서에는 영향을 받지 않는지 본다(-236).

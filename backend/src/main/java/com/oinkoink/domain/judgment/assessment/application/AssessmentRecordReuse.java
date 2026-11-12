@@ -15,9 +15,9 @@ import com.oinkoink.domain.judgment.assessment.infrastructure.AssessmentRecordMa
 import com.oinkoink.domain.judgment.assessment.infrastructure.AssessmentRecordRepository;
 import com.oinkoink.domain.judgment.assessment.infrastructure.ReuseKeyCalculator;
 import com.oinkoink.domain.judgment.assessment.infrastructure.ReuseKeyCalculator.ReuseKeySource;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Judged;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.Judged;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
 import com.oinkoink.domain.notice.detail.application.NoticeTrackQueryRepository.JudgmentVersion;
 
 /**

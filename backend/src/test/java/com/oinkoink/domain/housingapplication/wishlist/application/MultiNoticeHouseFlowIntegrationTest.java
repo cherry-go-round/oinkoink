@@ -34,8 +34,8 @@ import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.MyApplicationListResponse;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.HouseNotFoundException;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.TerminationReason;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.answer.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.wishlist.application.dto.response.HouseLikesResponse;
 import com.oinkoink.domain.housingapplication.wishlist.application.dto.response.HouseLikesResponse.Complex;
 import com.oinkoink.domain.housingapplication.wishlist.application.dto.response.HouseLikesResponse.Like;

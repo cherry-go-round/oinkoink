@@ -16,11 +16,11 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.AskField;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Condition;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeAskField;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.AskField;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.Condition;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.NoticeAskField;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 import com.oinkoink.domain.judgment.noticeanswer.infrastructure.NoticeAnswerDao.NoticeAnswerItem;
 import com.oinkoink.domain.member.profile.domain.AnswerState;
 import com.oinkoink.domain.member.profile.domain.HouseholdPerson;

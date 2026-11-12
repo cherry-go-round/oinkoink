@@ -15,14 +15,14 @@ import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.judgment.assessment.application.ClosedApplicationQueryRepository.ClosedApplication;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.ProfileSnapshot;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.FactHistoryEntry;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.History;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.FactHistoryEntry;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.History;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Member;
 import com.oinkoink.domain.member.profile.application.MemberProfileQueryService;
 import com.oinkoink.domain.member.profile.application.MemberProfileQueryService.CompletedProfile;
-import com.oinkoink.domain.member.profile.domain.FactRecord;
 import com.oinkoink.domain.member.profile.domain.HouseholdPerson;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
+import com.oinkoink.domain.member.profile.domain.history.FactRecord;
 
 /**
  * 회원 저장 프로필(B1, member 모듈 {@link MemberProfileQueryService})을 판정 요청의 사람 스냅샷으로 바꾼다(-402).

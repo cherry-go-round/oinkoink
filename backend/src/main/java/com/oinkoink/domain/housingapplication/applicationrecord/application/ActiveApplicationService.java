@@ -12,7 +12,8 @@ import org.springframework.stereotype.Service;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.ActiveApplicationsResponse;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.ActiveApplicationsResponse.Item;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.MultipleApplicationGuidanceResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.MultipleApplicationGuidanceService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.dto.response.MultipleApplicationGuidanceResponse;
 
 /** 회원의 진행 중({@code ApplicationScope.ACTIVE}) 신청 기록을 판정 요약·중복신청 안내와 함께 돌려준다(A22). */
 @Service

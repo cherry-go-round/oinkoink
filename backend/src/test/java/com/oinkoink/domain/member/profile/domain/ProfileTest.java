@@ -10,6 +10,9 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileField;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
 import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
 import com.oinkoink.domain.member.profile.domain.question.QuestionDefinition;
 import com.oinkoink.domain.member.profile.infrastructure.file.ColumnCatalogFileReader;

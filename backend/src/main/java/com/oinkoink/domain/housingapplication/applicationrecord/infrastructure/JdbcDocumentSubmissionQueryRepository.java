@@ -7,7 +7,7 @@ import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentSubmissionQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.status.DocumentSubmissionQueryRepository;
 
 @Repository
 public class JdbcDocumentSubmissionQueryRepository implements DocumentSubmissionQueryRepository {

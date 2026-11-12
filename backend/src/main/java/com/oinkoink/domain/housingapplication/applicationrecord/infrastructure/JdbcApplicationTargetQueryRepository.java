@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationTargetQueryRepository;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AppliedHouse;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.AppliedHouse;
 
 /**
  * {@code housing_application_record.actual_target_json}을 읽는다. 칸 모양은

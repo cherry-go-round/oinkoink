@@ -13,8 +13,8 @@ import com.oinkoink.domain.member.profile.application.dto.request.OnboardingStep
 import com.oinkoink.domain.member.profile.domain.AnswerState;
 import com.oinkoink.domain.member.profile.domain.InvalidProfileAnswerException;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
-import com.oinkoink.domain.member.profile.domain.ProfileField;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileField;
 
 import tools.jackson.databind.JsonNode;
 

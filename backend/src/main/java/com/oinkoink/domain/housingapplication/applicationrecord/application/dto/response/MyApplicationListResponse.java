@@ -9,7 +9,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.ActiveApplicationsResponse.Assessment;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextScheduleRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextScheduleRule;
 
 /** 내 신청 목록(B2). 카드 칸은 홈 카드(B1)와 같은 규칙으로 채운다. */
 public record MyApplicationListResponse(OffsetDateTime asOf, List<Item> items) {

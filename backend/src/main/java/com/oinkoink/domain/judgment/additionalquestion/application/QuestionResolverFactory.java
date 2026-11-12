@@ -9,7 +9,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.noticeanswer.infrastructure.NoticeAnswerDao;
 import com.oinkoink.domain.member.profile.application.HouseholdMemberService;
 import com.oinkoink.domain.member.profile.application.MemberProfileQueryService;

@@ -31,7 +31,7 @@ import com.oinkoink.domain.judgment.assessment.application.dto.response.Freshnes
 import com.oinkoink.domain.judgment.assessment.application.dto.response.JudgmentStatus;
 import com.oinkoink.domain.judgment.assessment.application.exception.AssessmentNotFoundException;
 import com.oinkoink.domain.judgment.assessment.application.exception.NoticeNotFoundException;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.noticeanswer.infrastructure.NoticeAnswerDao;
 import com.oinkoink.domain.judgment.noticeanswer.infrastructure.NoticeAnswerDao.NoticeAnswerItem;
 import com.oinkoink.domain.member.profile.application.HouseholdMemberService;

@@ -11,13 +11,13 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.History;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentBatchRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Member;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeAnswers;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeContext;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Person;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.History;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentBatchRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Member;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeAnswers;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeContext;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Person;
 import com.oinkoink.support.TestClocks;
 
 /**

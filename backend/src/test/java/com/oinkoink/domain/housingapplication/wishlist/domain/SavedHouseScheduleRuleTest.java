@@ -9,7 +9,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ScheduleEntry;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ScheduleEntry;
 
 /** 저장한 주택 카드의 접수 일정(-535 D6): 공통 접수 먼저, 없으면 신청 구분별 접수 중 가장 이른 것. */
 class SavedHouseScheduleRuleTest {

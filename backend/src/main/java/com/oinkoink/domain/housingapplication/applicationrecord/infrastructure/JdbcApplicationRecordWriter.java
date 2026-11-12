@@ -16,11 +16,11 @@ import org.springframework.stereotype.Repository;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationAnswers;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordWriter;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AppliedHouse;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.HousingApplicationRecord;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ManualNotice;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.SubmissionStage;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.TerminationReason;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.AppliedHouse;
 
 import tools.jackson.databind.json.JsonMapper;
 

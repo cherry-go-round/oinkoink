@@ -16,14 +16,14 @@ import com.oinkoink.domain.judgment.assessment.application.dto.response.Assessme
 import com.oinkoink.domain.judgment.assessment.application.dto.response.ConditionsResponse.PostApplyCondition;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.ConditionsResponse.RankGroup;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.LinkAction;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.BaseDate;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Condition;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Display;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Member;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.ScopeUnit;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.ScopeUnitResult;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Member;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.BaseDate;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.Condition;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.display.Display;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.ScopeUnit;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.ScopeUnitResult;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 
 /**
  * 판정 기록의 신청 구분 결과 → 명세 A3 조건·순위 묶음·계약 단계 조건(-251). 문장은 만들지 않는다.

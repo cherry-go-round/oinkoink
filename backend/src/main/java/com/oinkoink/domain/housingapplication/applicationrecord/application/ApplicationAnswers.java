@@ -3,8 +3,8 @@ package com.oinkoink.domain.housingapplication.applicationrecord.application;
 import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AnswerBasis;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.RecordAnswerState;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.answer.AnswerBasis;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.answer.RecordAnswerState;
 
 /**
  * 신청 기록에 저장한 칸별 답(B10 응답·B3 {@code answers}). DB {@code answers_json}과 같은 모양이며 등록 당시 값 그대로다.

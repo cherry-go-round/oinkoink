@@ -5,6 +5,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.oinkoink.domain.member.profile.domain.field.ProfileValueType;
+
 /**
  * 프로필 항목 하나의 값과 응답 상태. DB의 값 칼럼·{@code _state} 칼럼·{@code _as_of} 칼럼에 대응한다.
  *

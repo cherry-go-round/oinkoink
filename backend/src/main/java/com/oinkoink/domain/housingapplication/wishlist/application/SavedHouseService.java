@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.NoticeRecordCountQueryRepository;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.HouseNotFoundException;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AppliedHouse;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.AppliedHouse;
 import com.oinkoink.domain.housingapplication.wishlist.application.HouseLikeQueryRepository.StoredLike;
 import com.oinkoink.domain.housingapplication.wishlist.application.HouseLikeQueryRepository.StoredSavedHouse;
 import com.oinkoink.domain.housingapplication.wishlist.application.LinkedNoticeService.LinkedNotice;

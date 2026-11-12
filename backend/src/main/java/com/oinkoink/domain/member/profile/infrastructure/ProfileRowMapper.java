@@ -13,12 +13,12 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import com.oinkoink.domain.member.profile.domain.AnswerState;
-import com.oinkoink.domain.member.profile.domain.FactRecord;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
-import com.oinkoink.domain.member.profile.domain.ProfileField;
-import com.oinkoink.domain.member.profile.domain.ProfileSection;
-import com.oinkoink.domain.member.profile.domain.ProfileValueType;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileField;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.field.ProfileValueType;
+import com.oinkoink.domain.member.profile.domain.history.FactRecord;
 
 import tools.jackson.databind.json.JsonMapper;
 

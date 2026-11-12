@@ -18,10 +18,10 @@ import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.HousingApplicationFormResponse.SuggestedBasis;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.HousingApplicationFormResponse.Track;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationFlow;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationFlowRule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.PriorityRegionRule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.PrioritySubjectRule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ScheduleEntry;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.choice.PriorityRegionRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.choice.PrioritySubjectRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ApplicationFlowRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ScheduleEntry;
 import com.oinkoink.domain.judgment.assessment.application.NoticeAssessmentService;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.AssessmentResponse;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.AssessmentTrack;

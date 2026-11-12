@@ -25,12 +25,12 @@ import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.request.ManualApplicationServiceRequest;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.HousingApplicationFormResponse.PriorityCategoryOption;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationOptionNotAvailableException;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AnswerBasis;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AppliedHouse;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.InvalidApplicationRecordException;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.TerminationReason;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.answer.AnswerBasis;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.answer.RecordAnswerState;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.AppliedHouse;
 import com.oinkoink.domain.housingapplication.wishlist.application.SavedHouseService;
 import com.oinkoink.domain.member.member.application.MemberInputVersionService;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;

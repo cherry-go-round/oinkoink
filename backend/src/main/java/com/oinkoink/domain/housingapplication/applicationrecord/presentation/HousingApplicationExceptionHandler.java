@@ -13,6 +13,8 @@ import com.oinkoink.domain.housingapplication.applicationrecord.domain.Applicati
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationNotClosedException;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.InvalidApplicationRecordException;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.StatusNotInFlowException;
+import com.oinkoink.domain.housingapplication.applicationrecord.presentation.multipleapplication.NoticeMultipleApplicationController;
+import com.oinkoink.domain.housingapplication.applicationrecord.presentation.status.HousingApplicationStatusController;
 import com.oinkoink.domain.notice.detail.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;

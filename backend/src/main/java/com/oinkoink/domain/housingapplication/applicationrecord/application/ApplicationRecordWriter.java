@@ -5,9 +5,9 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AppliedHouse;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.HousingApplicationRecord;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ManualNotice;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.AppliedHouse;
 
 /** 신청 기록 등록(B10·B11)·수정(B12·B13)·삭제(B7)의 저장. 등록 시각은 호출자가 정하고, 수정 시각은 DB 트리거가
  * {@code updated_at}에 남긴다. */

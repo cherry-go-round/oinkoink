@@ -11,12 +11,12 @@ import com.oinkoink.domain.judgment.assessment.application.dto.response.Assessme
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.BasisCondition;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.PendingHigherRank;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.Rank;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.AskField;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Condition;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.ScopeUnit;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.ScopeUnitResult;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.AskField;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.Condition;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.ScopeUnit;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.ScopeUnitResult;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 
 /**
  * 판정 기록의 신청 구분 결과 → 명세 A4 {@code rank}(-356). 문장은 만들지 않는다.

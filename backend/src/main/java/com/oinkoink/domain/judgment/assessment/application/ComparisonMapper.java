@@ -8,11 +8,11 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.judgment.assessment.application.dto.response.Comparison;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.BaseDate;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Display;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.DisplayPart;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Threshold;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.ThresholdRef;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.BaseDate;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.display.Display;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.display.DisplayPart;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.display.Threshold;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.display.ThresholdRef;
 
 /**
  * 판정 응답의 사유 문구 재료(display) → 명세 공통 비교 모델(-355). A1 blockingConditions·A3 conditions·A4가 같이 쓴다.

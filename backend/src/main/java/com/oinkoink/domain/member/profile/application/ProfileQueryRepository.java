@@ -8,11 +8,11 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.member.profile.domain.ChildProfile;
-import com.oinkoink.domain.member.profile.domain.FactRecord;
 import com.oinkoink.domain.member.profile.domain.HouseholdMember;
 import com.oinkoink.domain.member.profile.domain.HouseholdPerson;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.history.FactRecord;
 
 /**
  * 저장된 프로필을 화면·판정 요청에 맞는 모양으로 읽는다(ADR 0015). 프로필을 바꾸려고 읽을 때는 이 계약이 아니라

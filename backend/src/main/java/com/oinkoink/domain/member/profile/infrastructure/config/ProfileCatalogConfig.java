@@ -3,7 +3,7 @@ package com.oinkoink.domain.member.profile.infrastructure.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
 import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
 import com.oinkoink.domain.member.profile.infrastructure.file.ColumnCatalogFileReader;
 import com.oinkoink.domain.member.profile.infrastructure.file.QuestionCatalogFileReader;

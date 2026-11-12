@@ -20,13 +20,13 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.BatchItem;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentBatchRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentBatchResponse;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeContext;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeStatus;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentBatchRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeContext;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.BatchItem;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentBatchResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.NoticeStatus;
 import com.oinkoink.domain.judgment.assessment.infrastructure.config.JudgmentClientProperties;
 
 /**

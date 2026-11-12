@@ -178,6 +178,8 @@ public interface ReportExportService {
 | `*Api` | HTTP 계약과 OpenAPI 문서를 담은 interface | `presentation/api` |
 | `*Examples` | OpenAPI 예시 문자열 상수 | `presentation/api` |
 
+위 표의 application·presentation 위치는 업무 묶음 한 단계 아래에서도 동일하게 적용한다. 예를 들어 조회 계약은 `application/document`, 응답은 `application/document/dto/response`, HTTP 계약은 `presentation/document/api`에 둘 수 있다([ADR 0030](../../../backend/docs/adr/0030-aggregate-aware-subpackages.md)).
+
 - `application`에서 `Request`로 끝나는 타입은 모두 `ServiceRequest`로 끝난다. HTTP 요청 DTO와 이름으로 구분한다.
 - `presentation`에는 `Response`로 끝나는 타입을 두지 않는다.
 - 조회 계약의 구현은 기존처럼 `Jdbc`를 앞에 붙인다: `NoticeQueryRepository`의 구현은 `JdbcNoticeQueryRepository`.

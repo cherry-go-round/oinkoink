@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.ConfirmationPreferenceQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.confirmation.ConfirmationPreferenceQueryRepository;
 
 /** {@link ConfirmationPreferenceQueryRepository}의 SQL 구현(-313). */
 @Repository

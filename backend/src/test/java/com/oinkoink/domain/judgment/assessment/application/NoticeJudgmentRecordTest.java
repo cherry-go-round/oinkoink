@@ -39,9 +39,9 @@ import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentCli
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentResult;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.BatchItem;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Judged;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.BatchItem;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.Judged;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.noticeanswer.application.MyTrackQueryRepository;
 import com.oinkoink.domain.judgment.noticeanswer.infrastructure.NoticeAnswerDao;
 import com.oinkoink.domain.member.profile.application.MemberProfileQueryService;

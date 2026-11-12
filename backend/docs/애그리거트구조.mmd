@@ -10,10 +10,10 @@ flowchart TB
     subgraph profileAggregate ["프로필 애그리거트 · member/profile"]
         direction TB
         profile["프로필 · 애그리거트 루트 Profile (본인 답 · 출처 키)"]
-        householdMember["세대원·자녀 · 엔티티"]
-        factRecord["시점별 값 · VO"]
-        profile --- householdMember
-        profile --- factRecord
+        householdMember["세대원·자녀 · ProfilePerson (루트가 보유)"]
+        factRecord["시점별 값 · history/FactRecord (변경 시 Repository가 읽고 저장)"]
+        profile ---|"객체 보유"| householdMember
+        profile -.->|"저장 책임 · 객체 보유 아님"| factRecord
     end
 
     subgraph sessionAggregate ["세션 애그리거트 · member/session"]
@@ -30,24 +30,20 @@ flowchart TB
 
     subgraph assessmentAggregate ["판정 기록 애그리거트 · judgment/assessment"]
         direction TB
-        assessment["판정 기록 · 애그리거트 루트 (자격·예상 순위·예상 가점 결과 보관)"]
-        conditionResult["조건 판정 결과 · VO"]
-        requiredDocuments["필요 서류 · VO"]
-        assessment --- conditionResult
-        assessment --- requiredDocuments
+        assessment["판정 기록 · AssessmentRecord (불변 기록)"]
+        assessmentJson["요청·조건·순위·가점·문맥 JSON 문자열"]
+        assessment ---|"객체 보유"| assessmentJson
     end
 
     subgraph applicationAggregate ["신청 기록 애그리거트 · housingapplication/applicationrecord"]
         direction TB
-        application["신청 기록 · 애그리거트 루트 (실제 신청 구분·대상·상태 관리)"]
+        application["신청 기록 · HousingApplicationRecord (기록 행·제출 단계 부분 로딩)"]
         submissionFact["제출 기록 · VO (단계별 1건 · 종료 기록은 바꿀 수 없음)"]
-        documentCheck["서류·절차 체크 · 엔티티 (준비 여부 · 제출한 단계는 읽기 전용)"]
-        nextAction["다음 행동 · VO (안내 정보 · 완료 체크 없음)"]
-        application --- submissionFact
-        application --- nextAction
-        application --- documentCheck
-        appliedHouse["실제 신청 대상 · VO (모집단위 natural_key × 주택형 · 등록 때 저장한 주택을 옮겨 적음)"]
-        application --- appliedHouse
+        documentCheck["서류 체크 · DB 자식 (document/의 준비 상태·대상자 키 · 루트에는 싣지 않음)"]
+        application ---|"제출 단계 보유"| submissionFact
+        application -.->|"변경 가능 여부 판단 · 저장은 Writer/Dao"| documentCheck
+        appliedHouse["실제 신청 대상 · house/AppliedHouse (모집단위 natural_key × 주택형 · 등록 때 저장한 주택을 옮겨 적음)"]
+        application -.->|"저장·조회 값 · 루트 객체 보유 아님"| appliedHouse
     end
 
     subgraph likeAggregate ["공고별 찜 애그리거트 (회원 × 공고) · housingapplication/wishlist"]
@@ -117,6 +113,10 @@ flowchart TB
     end
 
     confirmationPreference["상태 확인 설정 · 애그리거트 밖 (기록과 수명만 같음)"]
+    nextAction["다음 행동 · schedule/NextTaskRule의 조회 계산 (완료 체크 없음)"]
+    nextAction -.->|"기록·제출·공고 일정 읽기"| application
+    engineDto["엔진 계약 DTO · request / response (track·condition·display·document)"]
+    engineDto -.->|"Mapper가 JSON 해석 · 자식 엔티티 아님"| assessmentJson
     confirmationPreference -.->|"신청 기록 ID · 삭제 연쇄"| application
     noticeAnswer -.->|"회원 ID · 공고 ID · 답한 공고 버전"| notice
     directCheck -.->|"공고 버전 · 규칙 id"| notice
@@ -129,9 +129,9 @@ flowchart TB
     classDef entity fill:#FFF1D6,stroke:#A16207,stroke-width:1.8px
     class termAgreement,householdMember,savedPlace,documentCheck,version,unit,category entity
     classDef valueObject fill:#EAF6EE,stroke:#2F6B45,stroke-width:1.5px
-    class factRecord,conditionResult,requiredDocuments,nextAction,submissionFact,allocation,rule,requirement,schedule,rental,guidance,restriction,evidence,likedHouse,appliedHouse valueObject
+    class factRecord,assessmentJson,submissionFact,allocation,rule,requirement,schedule,rental,guidance,restriction,evidence,likedHouse,appliedHouse valueObject
     classDef functionArea fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,stroke-dasharray:4 3
-    class noticeAnswer,directCheck,additionalQuestion,pushDevice,notificationPreferences,pushDelivery,deadlineSnapshot,confirmationPreference functionArea
+    class noticeAnswer,directCheck,additionalQuestion,pushDevice,notificationPreferences,pushDelivery,deadlineSnapshot,confirmationPreference,nextAction,engineDto functionArea
 
     style memberAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
     style profileAggregate fill:#FFFFFF,stroke:#64748B,stroke-dasharray:6 4
@@ -144,4 +144,4 @@ flowchart TB
     style judgmentFunctions fill:#FFFFFF,stroke:#CBD5E1,stroke-dasharray:2 4
     style notificationFunctions fill:#FFFFFF,stroke:#CBD5E1,stroke-dasharray:2 4
     linkStyle default stroke:#94A3B8,stroke-width:1px
-    linkStyle 22,23,24,25,26,27,28,29,30,31 stroke:#2456A6,stroke-width:2px
+    %% 실선은 보유·개념 구성, 점선의 의미는 각 관계 라벨을 따른다. 화살표의 ID 참조는 모듈 간 참조다.

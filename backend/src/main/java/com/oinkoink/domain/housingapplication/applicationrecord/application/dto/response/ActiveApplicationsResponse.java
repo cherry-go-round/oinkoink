@@ -5,6 +5,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.dto.response.MultipleApplicationGuidanceResponse;
+
 /** 진행 중({@code ApplicationScope.ACTIVE}) 신청 기록 목록 응답(A22). */
 public record ActiveApplicationsResponse(OffsetDateTime asOf, List<Item> items) {
     public record Item(String applicationId, @Nullable String noticeId, @Nullable String agency,

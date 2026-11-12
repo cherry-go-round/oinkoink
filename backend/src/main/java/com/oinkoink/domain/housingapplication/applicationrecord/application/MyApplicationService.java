@@ -23,9 +23,10 @@ import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.MyApplicationListResponse.NextSchedule;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.MyApplicationListResponse.PriorityCategory;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.status.DocumentSubmissionQueryRepository;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AppliedHouse;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextScheduleRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.AppliedHouse;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextScheduleRule;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
 
 /** 내 신청 목록(B2)과 신청 상세(B3). 카드의 주택(-535)은 등록 때 적어 둔 실제 신청 대상을 지금 차수로 바꿔 내린다. */

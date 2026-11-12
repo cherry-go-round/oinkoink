@@ -23,10 +23,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.MultipleApplicationGuidanceResponse.Item;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Label;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.ReleaseEvent;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Wording;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.MultipleApplicationGuidanceService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.dto.response.MultipleApplicationGuidanceResponse.Item;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Label;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.ReleaseEvent;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Wording;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 

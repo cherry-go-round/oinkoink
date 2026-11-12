@@ -40,10 +40,10 @@ import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentCli
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentResult;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Judged;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeAskField;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.Judged;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.NoticeAskField;
 import com.oinkoink.domain.judgment.noticeanswer.application.MyTrackQueryRepository;
 import com.oinkoink.domain.judgment.noticeanswer.infrastructure.NoticeAnswerDao;
 import com.oinkoink.domain.member.profile.application.HouseholdMemberService;

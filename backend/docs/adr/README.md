@@ -34,6 +34,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0027](0027-area-packages-in-modules.md) | 모듈 안에 영역 패키지를 두고 영역마다 계층을 둔다 | Accepted | 2026-11-12 |
 | [0028](0028-profile-root-single-save.md) | 프로필 쓰기는 루트 Profile과 저장 진입점 하나를 거친다 | Accepted | 2026-11-12 |
 | [0029](0029-notice-bookmark-aggregate.md) | 공고 북마크를 독립 애그리거트로 둔다 | Accepted | 2026-11-12 |
+| [0030](0030-aggregate-aware-subpackages.md) | 애그리거트 핵심을 함께 두고 계층 안의 주변 기능을 묶는다 | Accepted | 2026-11-12 |
 
 ## 운영 규칙
 

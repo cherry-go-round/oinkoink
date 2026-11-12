@@ -4,7 +4,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AppliedHouse;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.AppliedHouse;
 
 /**
  * 신청 기록에 적어 둔 실제 신청 대상(-535). 등록(B10) 때 그 공고의 저장한 주택을 옮겨 적은 주택 키(모집단위 이름표 × 주택형)다.

@@ -13,6 +13,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository.RecordSummary;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.MultipleApplicationGuidanceService;
 import com.oinkoink.domain.judgment.assessment.application.NoticeAssessmentService;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.AssessmentResponse;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.AssessmentTrack;

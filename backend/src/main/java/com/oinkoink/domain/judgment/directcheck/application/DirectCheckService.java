@@ -8,7 +8,7 @@ import com.oinkoink.domain.judgment.assessment.application.AssessmentRecordLooku
 import com.oinkoink.domain.judgment.assessment.application.AssessmentRecordLookup.FoundAssessment;
 import com.oinkoink.domain.judgment.assessment.application.ConditionAssembler;
 import com.oinkoink.domain.judgment.assessment.application.exception.AssessmentRecordNotFoundException;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Condition;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.Condition;
 import com.oinkoink.domain.judgment.directcheck.application.dto.response.DirectCheckResponse;
 import com.oinkoink.domain.judgment.directcheck.application.exception.DirectCheckNotFoundException;
 import com.oinkoink.domain.judgment.directcheck.infrastructure.DirectCheckWriter;

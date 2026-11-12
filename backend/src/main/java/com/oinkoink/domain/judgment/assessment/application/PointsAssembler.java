@@ -11,9 +11,9 @@ import com.oinkoink.domain.judgment.assessment.application.dto.response.LinkActi
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.Points;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.PointsItem;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.PointsTier;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.PointItem;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.PointItem;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 import com.oinkoink.domain.notice.detail.application.NoticeTrackQueryRepository.PointsRule;
 
 /**

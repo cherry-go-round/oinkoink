@@ -8,8 +8,8 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.CurrentHouses;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.CurrentHouses.House;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.CurrentHouses;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.CurrentHouses.House;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.Allocation;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
