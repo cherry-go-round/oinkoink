@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from oinkoink_ai.judgment.classify import JUDGE, RuleClass, RuleClassification, classify_rule
 from oinkoink_ai.judgment.context import (
@@ -68,12 +68,27 @@ from oinkoink_ai.schema.models import Rule
 
 UNSUPPORTED = Outcome("NEEDS_REVIEW", ("UNSUPPORTED",))
 DECIDED = ("MET", "NOT_MET")
-# 결과 합치기 순서(D1). 앞에 있는 결과가 하나라도 있으면 그것이 묶음 결과다
+# 조건식이 참일 때의 뜻(-678 D1). REQUIREMENT: 갖춰야 하는 요건(참 = 통과). TRIGGER: 참이면 효과가
+# 켜진다(가점·감점·신청 불가·무효). `not` 아래에서는 서로 뒤바뀐다
+type ConditionRole = Literal["REQUIREMENT", "TRIGGER"]
+# 결과 합치기 순서(D1). 앞에 있는 결과가 하나라도 있으면 그것이 묶음 결과다. 순서에 해당 없음이
+# 없으면 해당 없음은 빼고 합친다
 _ALL_ORDER: tuple[ConditionResult, ...] = ("NOT_MET", "NEEDS_INPUT", "NEEDS_REVIEW", "MET")
 _ANY_ORDER: tuple[ConditionResult, ...] = ("MET", "NEEDS_INPUT", "NEEDS_REVIEW", "NOT_MET")
+# 켜는 쪽 all(-678 D1). 없는 것에 대한 비교(계약한 적 없는데 「1년 이내 계약」)는 참일 수 없어
+# 해당 없음이 묶음을 해당 없음(켜지지 않음)으로 만든다. 입력 필요보다 앞이라 나머지 칸을 묻지 않는다
+_TRIGGER_ALL_ORDER: tuple[ConditionResult, ...] = (
+    "NOT_MET",
+    "NOT_APPLICABLE",
+    "NEEDS_INPUT",
+    "NEEDS_REVIEW",
+    "MET",
+)
 _POINTS_EFFECTS = (EffectKind.ADD_POINTS, EffectKind.SUBTRACT_POINTS)
 # 조건(금지 상태)이 참이면 막히는 효과(233)
 _BLOCKING_EFFECTS = (EffectKind.CANNOT_APPLY, EffectKind.VOID)
+# 조건이 켜는 쪽인 효과(-678 D1)
+_TRIGGER_EFFECTS = (*_POINTS_EFFECTS, *_BLOCKING_EFFECTS)
 # 판정에서 뜻이 정해지지 않은 효과(233). 판정 불가로 덮는다
 _UNDEFINED_EFFECTS = (EffectKind.NOT_SELECTABLE, EffectKind.OTHER)
 # 신청 판정 종합에 넣지 않는 단계. 재계약 기준은 신청 시점 요건이 아니다(448)
@@ -112,15 +127,21 @@ class RuleEvaluation:
 # ---- 조건식 ---------------------------------------------------------------
 
 
-def evaluate_expr(expr: Expr, ctx: JudgmentContext) -> Outcome:
-    """조건식 하나를 계산한다. 경로 식별(D22)의 `type_condition`도 이것으로 계산한다."""
+def evaluate_expr(expr: Expr, ctx: JudgmentContext, role: ConditionRole = "REQUIREMENT") -> Outcome:
+    """조건식 하나를 계산한다. 경로 식별(D22)의 `type_condition`도 이것으로 계산한다.
+
+    `role`은 조건식이 참일 때의 뜻이다(-678 D1). 규칙 밖(경로 식별·세대범위·서류·적용 행)은
+    요건이다.
+    """
     match expr:
         case AllNode(all=children):
-            return _combine([evaluate_expr(c, ctx) for c in children], _ALL_ORDER)
+            order = _TRIGGER_ALL_ORDER if role == "TRIGGER" else _ALL_ORDER
+            return _combine([evaluate_expr(c, ctx, role) for c in children], order)
         case AnyNode(any=children):
-            return _combine([evaluate_expr(c, ctx) for c in children], _ANY_ORDER)
+            return _combine([evaluate_expr(c, ctx, role) for c in children], _ANY_ORDER)
         case NotNode(not_=child):
-            return _negate(evaluate_expr(child, ctx))
+            flipped: ConditionRole = "REQUIREMENT" if role == "TRIGGER" else "TRIGGER"
+            return _negate(evaluate_expr(child, ctx, flipped))
         case CmpNode(cmp=op, left=left, right=right):
             values = [resolve_operand(left, ctx), resolve_operand(right, ctx)]
             return _check_values(values, lambda a, b: _compare(op, a, b))
@@ -135,7 +156,7 @@ def evaluate_expr(expr: Expr, ctx: JudgmentContext) -> Outcome:
         case ContainsNode(contains=target, any_of=codes):
             return _check_contains(resolve_operand(target, ctx), codes)
         case QuantifyNode():
-            return _evaluate_quantify(expr, ctx)
+            return _evaluate_quantify(expr, ctx, role)
     return UNSUPPORTED
 
 
@@ -146,9 +167,11 @@ def _negate(outcome: Outcome) -> Outcome:
 
 
 def _combine(outcomes: list[Outcome], order: tuple[ConditionResult, ...]) -> Outcome:
-    """all·any 합치기(D1). 사유·빠진 칸·모름 칸은 그 결과를 낸 쪽 것만 모은다. 해당 없음은 빼고
-    본다."""
-    outcomes = [o for o in outcomes if o.result != "NOT_APPLICABLE"]
+    """all·any 합치기(D1). 사유·빠진 칸·모름 칸은 그 결과를 낸 쪽 것만 모은다. 해당 없음은 순서에
+    없으면 빼고 본다(요건의 all·any, 켜는 쪽 any). 켜는 쪽 all은 순서에 있어 묶음을 해당 없음으로
+    만든다(-678 D1)."""
+    if "NOT_APPLICABLE" not in order:
+        outcomes = [o for o in outcomes if o.result != "NOT_APPLICABLE"]
     if not outcomes:
         return Outcome("NOT_APPLICABLE")
     for result in order:
@@ -163,8 +186,9 @@ def _combine(outcomes: list[Outcome], order: tuple[ConditionResult, ...]) -> Out
     raise AssertionError("결과 5종 밖의 값")
 
 
-def _evaluate_quantify(node: QuantifyNode, ctx: JudgmentContext) -> Outcome:
-    """세대원 전원(all)·하나라도(any). 0명이면 all → MET, any → NOT_MET(D5).
+def _evaluate_quantify(node: QuantifyNode, ctx: JudgmentContext, role: ConditionRole) -> Outcome:
+    """세대원 전원(all)·하나라도(any). 0명이면 all → MET, any → NOT_MET(D5). 전원(all)은 all과
+    같은 순서로 합친다(켜는 쪽이면 해당 없음이 이긴다, -678 D1).
 
     포함 여부를 모르는 사람(D4)은 조건 결과가 묶음 결과를 바꾸지 못할 때(all의 MET, any의
     NOT_MET)만 그대로 두고, 아니면 포함 여부의 빠진 칸으로 결과를 낸다.
@@ -172,11 +196,14 @@ def _evaluate_quantify(node: QuantifyNode, ctx: JudgmentContext) -> Outcome:
     members = list_scope_members(ctx, node.scope)
     if isinstance(members, Unjudgeable):
         return build_value_outcome(members)
-    order = _ALL_ORDER if node.quantify == "all" else _ANY_ORDER
+    if node.quantify == "all":
+        order = _TRIGGER_ALL_ORDER if role == "TRIGGER" else _ALL_ORDER
+    else:
+        order = _ANY_ORDER
     neutral = "MET" if node.quantify == "all" else "NOT_MET"
-    outcomes = [evaluate_expr(node.where, ctx.with_member(s)) for s in members.included]
+    outcomes = [evaluate_expr(node.where, ctx.with_member(s), role) for s in members.included]
     for subject, uncertainty in members.uncertain:
-        outcome = evaluate_expr(node.where, ctx.with_member(subject))
+        outcome = evaluate_expr(node.where, ctx.with_member(subject), role)
         outcomes.append(outcome if outcome.result == neutral else build_value_outcome(uncertainty))
     if not outcomes:
         # 판정 불가 칸을 읽는 조건은 사람이 없어도 판정 불가다(-460, 사례 D)
@@ -355,10 +382,12 @@ def evaluate_rule(rule: Rule, ctx: JudgmentContext) -> RuleEvaluation:
 
 
 def _evaluate_condition(rule: Rule, ctx: JudgmentContext) -> Outcome:
-    """자가 확인 규칙은 분류에서 직접 확인·확인 필요로 갈린다(-392). 조건식이 없으면 판정 불가."""
+    """자가 확인 규칙은 분류에서 직접 확인·확인 필요로 갈린다(-392). 조건식이 없으면 판정 불가.
+    가점·감점·금지 효과의 조건식은 켜는 쪽으로 계산한다(-678 D1)."""
     if rule.method == JudgmentMethod.SELF_CHECK or rule.condition is None:
         return UNSUPPORTED
-    return evaluate_expr(rule.condition, ctx)
+    role: ConditionRole = "TRIGGER" if rule.effect.kind in _TRIGGER_EFFECTS else "REQUIREMENT"
+    return evaluate_expr(rule.condition, ctx, role)
 
 
 def read_rule_fact_date(rule: Rule, ctx: JudgmentContext) -> date:

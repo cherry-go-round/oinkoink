@@ -10,6 +10,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from oinkoink_ai.judgment import DetailRequest, DetailResponse, NoticeBundle, judge
 from oinkoink_ai.judgment.contract import PointItem, Points, Track
 from oinkoink_ai.schema import ExtractionResult
@@ -249,3 +251,77 @@ def test_points_max_combination_and_subtraction() -> None:
     assert (penalty_item.state, penalty_item.points, penalty_item.max_points) == ("SCORED", -1, 0)
     assert points is not None
     assert (points.max, points.total_known, points.undetermined) == (9, None, True)
+
+
+# 평택송화 국민임대 B13-31 「국민임대 최근 1년 이내 계약」 감점 5점과 같은 모양(-678). 제주 공고일은
+# 2026-10-02다
+RECENT_CONTRACT_PENALTY = {
+    "all": [
+        {
+            "cmp": "<",
+            "left": {
+                "date_diff": {
+                    "from": {"user": "last_national_rental_contract_date"},
+                    "to": {"notice": "notice_date"},
+                    "unit": "years",
+                }
+            },
+            "right": {"const": 1},
+        },
+        {"cmp": "==", "left": {"user": "rental_move_reason"}, "right": {"const": "NONE"}},
+    ]
+}
+
+
+def sample_with_contract_penalty() -> dict:
+    sample = jeju_sample()
+    penalty = copy.deepcopy(next(r for r in sample["rule"] if r["rule_id"] == "R-M08-13"))
+    penalty |= {
+        "rule_id": "R-M08-98",
+        "condition": RECENT_CONTRACT_PENALTY,
+        "household_scope_id": None,
+        "effect": {"kind": "SUBTRACT_POINTS", "value": 5},
+        "points_item": "POINTS_RECENT_CONTRACT",
+        "points_item_label": "국민임대 최근 1년 이내 계약",
+        "natural_key": "YOUTH|GENERAL|DEFAULT|-|SELECT|POINTS_RECENT_CONTRACT",
+        "source_order": 998,
+    }
+    sample["rule"].append(penalty)
+    return sample
+
+
+@pytest.mark.parametrize(
+    ("contract", "reason", "state", "points", "total"),
+    [
+        ("NOT_APPLICABLE", "NONE", "NOT_MET", 0, 5),
+        ("NOT_APPLICABLE", None, "NOT_MET", 0, 5),
+        ("2026-03-01", "NONE", "SCORED", -5, 0),
+        ("UNKNOWN", "NONE", "UNDETERMINED", None, 5),
+        ("2015-01-01", "NONE", "NOT_MET", 0, 5),
+    ],
+    ids=["never-none", "never-unanswered", "within-year", "unknown", "old-contract"],
+)
+def test_recent_contract_penalty_with_not_applicable(
+    contract: str, reason: str | None, state: str, points: int | None, total: int
+) -> None:
+    """계약한 적 없음(해당 없음)이면 감점 배제 사유와 상관없이 감점하지 않고 사유도 묻지 않는다
+    (-678 D1). 1년 이내면 −5점, 계약일 모름이면 미정, 오래된 계약이면 0점이다. 나머지 가점은 5점."""
+    field = "last_national_rental_contract_date"
+    request = build_request(U4_01, ALL_FACTS, ALL_PARENTS)
+    person = request["person"]
+    if reason is not None:
+        person["facts"]["rental_move_reason"] = reason
+    if contract == "NOT_APPLICABLE":
+        person["not_applicable_fields"] = [field]
+    elif contract == "UNKNOWN":
+        person["unknown_fields"] = [*person.get("unknown_fields", []), field]
+    else:
+        person["facts"][field] = contract
+    extraction = ExtractionResult.model_validate(sample_with_contract_penalty())
+    response = judge(NoticeBundle.create(extraction), DetailRequest.model_validate(request))
+    track = next(t for t in response.tracks if t.apply_track_id == JEJU_TRACK)
+    item = by_code(track.points)["POINTS_RECENT_CONTRACT"]
+
+    assert (item.state, item.points, item.max_points) == (state, points, 0)
+    assert "rental_move_reason" not in item.missing_fields
+    assert track.points is not None and track.points.total_known == total
