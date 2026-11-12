@@ -24,6 +24,7 @@ from oinkoink_ai.judgment import (
     evaluate_track_rules,
     list_used_fields,
 )
+from oinkoink_ai.judgment.evaluate import ConditionRole
 from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
 from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.expr import Expr
@@ -129,8 +130,10 @@ def make_context(
     return JudgmentContext.create(extraction, DetailRequest.model_validate(request))
 
 
-def run(expr: dict, ctx: JudgmentContext | None = None) -> tuple[str, tuple, tuple]:
-    outcome = evaluate_expr(EXPR.validate_python(expr), ctx or make_context())
+def run(
+    expr: dict, ctx: JudgmentContext | None = None, role: ConditionRole = "REQUIREMENT"
+) -> tuple[str, tuple, tuple]:
+    outcome = evaluate_expr(EXPR.validate_python(expr), ctx or make_context(), role)
     return outcome.result, outcome.reasons, outcome.missing_fields
 
 
@@ -731,6 +734,84 @@ def test_not_applicable_field_does_not_block() -> None:
         [("SELF", None)], facts={}, unknown_fields=["last_house_disposal_date"]
     )
     assert run(disposal, unknown)[0] == "NEEDS_REVIEW"
+
+
+# 국민임대 최근 1년 이내 계약(평택송화 B13-31 모양, -678). 제주 샘플 공고일은 2026-10-02다
+RECENT_CONTRACT = cmp(
+    {
+        "date_diff": {
+            "from": user("last_national_rental_contract_date"),
+            "to": {"notice": "notice_date"},
+            "unit": "years",
+        }
+    },
+    "<",
+    const(1),
+)
+NO_MOVE_REASON = cmp(user("rental_move_reason"), "==", const("NONE"))
+CONTRACT_AND_NO_REASON = {"all": [RECENT_CONTRACT, NO_MOVE_REASON]}
+
+
+def never_contracted(facts: dict[str, Any] | None = None) -> JudgmentContext:
+    """「국민임대를 계약한 적이 있나요?」 「없어요」라 계약일이 해당 없음인 사람."""
+    return scoped_context(
+        [("SELF", None)],
+        facts=facts or {},
+        not_applicable_fields=["last_national_rental_contract_date"],
+    )
+
+
+def test_trigger_all_with_not_applicable_does_not_fire() -> None:
+    """켜는 쪽(가점·감점·금지 효과) all은 해당 없음이 묶음을 해당 없음(켜지지 않음)으로 만든다
+    (-678 D1). 계약한 적 없는 사람에게 「1년 이내 계약」은 참일 수 없다."""
+    ctx = never_contracted({"rental_move_reason": "NONE"})
+    assert run(CONTRACT_AND_NO_REASON, ctx, "TRIGGER") == ("NOT_APPLICABLE", (), ())
+    # 요건 쪽은 지금처럼 빼고 본다(-414 D5)
+    assert run(CONTRACT_AND_NO_REASON, ctx)[0] == "MET"
+    # 해당 없음이 입력 필요보다 앞이라 감점 배제 사유를 묻지 않는다
+    assert run(CONTRACT_AND_NO_REASON, never_contracted(), "TRIGGER") == ("NOT_APPLICABLE", (), ())
+    # 충족 안 됨이 있으면 그것을 낸다(둘 다 켜지지 않음)
+    reason = never_contracted({"rental_move_reason": "CHILDBIRTH"})
+    assert run(CONTRACT_AND_NO_REASON, reason, "TRIGGER")[0] == "NOT_MET"
+    # 계약일이 있으면 지금과 같다
+    recent = make_context(
+        facts={"last_national_rental_contract_date": "2026-03-01", "rental_move_reason": "NONE"}
+    )
+    assert run(CONTRACT_AND_NO_REASON, recent, "TRIGGER")[0] == "MET"
+
+
+def test_trigger_any_still_skips_not_applicable() -> None:
+    """켜는 쪽 any는 지금처럼 해당 없음을 빼고 본다. 빼면 「참 아님」으로 본 것과 같다(-678 D1)."""
+    ctx = never_contracted({"rental_move_reason": "NONE"})
+    assert run({"any": [RECENT_CONTRACT, NO_MOVE_REASON]}, ctx, "TRIGGER")[0] == "MET"
+    assert run({"any": [RECENT_CONTRACT, FALSE]}, ctx, "TRIGGER")[0] == "NOT_MET"
+    assert run({"any": [RECENT_CONTRACT]}, ctx, "TRIGGER")[0] == "NOT_APPLICABLE"
+
+
+def test_requirement_not_reads_inner_as_trigger() -> None:
+    """요건 「not(1년 이내 계약 + 사유 없음)」은 뜻이 뒤집혀 안쪽이 켜는 쪽이다(-678 D1). 계약한 적
+    없는 사람을 막지 않는다. 전에는 안쪽 all이 해당 없음을 빼고 충족이 되어 막혔다."""
+    ctx = never_contracted({"rental_move_reason": "NONE"})
+    assert run({"not": CONTRACT_AND_NO_REASON}, ctx) == ("NOT_APPLICABLE", (), ())
+    recent = make_context(
+        facts={"last_national_rental_contract_date": "2026-03-01", "rental_move_reason": "NONE"}
+    )
+    assert run({"not": CONTRACT_AND_NO_REASON}, recent)[0] == "NOT_MET"
+
+
+@pytest.mark.parametrize("kind", ["CANNOT_APPLY", "VOID"])
+def test_blocking_rule_with_not_applicable_does_not_block(kind: str) -> None:
+    """금지 효과 조건은 켜는 쪽이다(-678 D1). 계약한 적 없으면 해당 없음이라 종합에서 빠지고,
+    1년 이내 계약 + 사유 없음이면 막힌다."""
+    rule = Rule.model_validate(
+        _jeju_rule("R-M08-02", effect=_effect(kind), condition=CONTRACT_AND_NO_REASON)
+    )
+    never = evaluate_rule(rule, never_contracted({"rental_move_reason": "NONE"}))
+    assert never.result == "NOT_APPLICABLE"
+    recent = make_context(
+        facts={"last_national_rental_contract_date": "2026-03-01", "rental_move_reason": "NONE"}
+    )
+    assert evaluate_rule(rule, recent).result == "NOT_MET"
 
 
 def test_none_option_is_an_answer() -> None:
