@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router, useNavigation, useScrollToTop } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState, type EmptyStateAction } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { Icon } from '@/components/Icon';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
 import { toFilterContextParams } from '@/features/announcementDetail/filterContext';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
@@ -117,16 +117,25 @@ export function AnnouncementListScreen({
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      {/* 상단바(Figma 공고 목록 11/12 `2047:503`). 오른쪽 여백은 홈과 같이 알림 아이콘 끝을 화면 여백 20에 맞춘다. */}
       <View style={styles.topBar}>
-        <Text style={styles.appTitle}>어디살까</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="검색"
-          onPress={() => router.push('/announcements/search')}
-          style={styles.iconButton}
-        >
-          <Image source={require('@/assets/icons/search.svg')} style={styles.icon} />
-        </Pressable>
+        <Text style={styles.appTitle} accessibilityRole="header">
+          공고
+        </Text>
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="검색"
+            onPress={() => router.push('/announcements/search')}
+            style={styles.iconButton}
+          >
+            <Icon name="search" size={sizes.iconLarge} color={colors.textPrimary} />
+          </Pressable>
+          {/* TODO: 알림 화면이 생기면 연결한다(홈 알림과 같음). */}
+          <Pressable accessibilityRole="button" accessibilityLabel="알림" style={styles.iconButton}>
+            <Icon name="bell" size={sizes.iconLarge} color={colors.textPrimary} />
+          </Pressable>
+        </View>
       </View>
       <StatusTabs activeTab={statusTab} onTabChange={onStatusTabChange} />
       {/* 필터 칩은 목록과 함께 올라가지 않도록 상단바·탭 아래에 고정한다. */}
@@ -269,11 +278,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     height: sizes.topAppBarHeight,
-    paddingHorizontal: spacing[20],
+    paddingLeft: spacing[20],
+    paddingRight: sizes.homeTopBarRightInset,
   },
   appTitle: {
     ...textStyles.title18Bold,
     color: colors.textAccent,
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: fineSpacing[6],
   },
   iconButton: {
     alignItems: 'center',
@@ -281,10 +296,6 @@ const styles = StyleSheet.create({
     width: sizes.iconButton,
     height: sizes.iconButton,
     borderRadius: radius.full,
-  },
-  icon: {
-    width: sizes.iconLarge,
-    height: sizes.iconLarge,
   },
   filterBar: {
     paddingTop: spacing[12],
