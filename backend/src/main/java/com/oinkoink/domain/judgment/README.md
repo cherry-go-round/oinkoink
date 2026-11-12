@@ -2,7 +2,20 @@
 
 Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하고, Java는 사용자 스냅샷을 보내고 결과를 받는다.
 
+## 영역
+
+| 영역 | 구분 | 내용 |
+| --- | --- | --- |
+| `assessment/` | 애그리거트(`AssessmentRecord`) | 판정 요청·결과 조립·기록 재사용, Python 엔진 호출(`infrastructure/client`)과 판정 전용 설정. 판정 화면의 Controller·`*Api`도 여기에 있다 |
+| `noticeanswer/` | 기능 | 공고별 응답 행(`notice_specific_response`): 내 신청 구분(A6)과 공고 전용 답 |
+| `additionalquestion/` | 기능 | 추가 질문 A22·A23. 답은 member의 프로필과 `noticeanswer`에 저장한다 |
+| `directcheck/` | 기능 | 직접 확인 「해당 없음」 체크(-665, ADR 0026) |
+
+영역의 기준은 [ADR 0027](../../../../../../../docs/adr/0027-area-packages-in-modules.md)이다. 기능 영역에는 애그리거트 루트를 두지 않는다.
+
 ## 패키지
+
+아래 표의 경로는 각 영역 아래의 계층 경로다. 한 줄에 여러 영역의 클래스가 함께 적혀 있으며, 클래스가 속한 영역은 위 표의 내용으로 찾는다.
 
 | 패키지 | 내용 |
 | --- | --- |
@@ -12,13 +25,13 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | `application/` | `NoticeJudgmentService`: 공고 모듈 계약 `NoticeJudgmentPort`를 구현한 목록 다건 조회(아래). `NoticeAssessmentService`: A1·A2(-355). `AssessmentRecordReuse`: A1·A2의 기록 재사용·저장과 이전 기준 결과 찾기. `AssessmentConditionService`: A3(-251). `AssessmentRankingService`·`RankingAssembler`: A4(-356). `MyTrackService`: A6(-358)와 내 신청 구분 읽기(신청 기록 B9 -241). `AssessmentEvidenceService`: A7(-301, 근거 id 고르기, 조립은 공고 모듈). `RentApplicabilityService`: 공고 모듈 A17이 부르는 임대조건 해당 여부(-299). `AssessmentId`·`AssessmentRecordLookup`: assessmentId 만들기·나누기와 본인 기록 찾기(A3·A4·A7 공용). `ConditionAssembler`: 명세 A3 조립. `AssessmentAssembler`·`ComparisonMapper`: 명세 모양 조립·비교 재료 변환(문장 없음). `AdditionalQuestionService`: A22·A23(-309). `QuestionResolver`·`QuestionResolverFactory`: 물을 칸 → 질문 인스턴스(A22·A23·linkAction 공용). `QuestionLinks`: `linkAction.questionIds`·A3 `checkGuide` 채우기. `MemberProfileSnapshotService`: 회원 저장 프로필(B1, member 모듈 `MemberProfileQueryService`)·지역 이름·종료 목록 기록 → 판정 요청 사람 스냅샷(-402). `RegionNameQueryRepository`: 지역 코드 → 정식 이름 읽기. `MyTrackQueryRepository`: 내 신청 구분(A6) 읽기. `DirectCheckService`: 직접 확인 조건 「해당 없음」 체크·체크 풀기(A31·A32 -665). `DirectCheckQueryRepository`: 체크한 규칙 id 읽기(A3 `checked`). `JudgmentMember`: 재사용 키의 회원 값(입력 버전은 member 모듈 `MemberProfileQueryService`) |
 | `application/exception/` | `NoticeNotFoundException`·`AssessmentNotFoundException`·`AssessmentRecordNotFoundException`·`TrackNotFoundException`·`QuestionNotFoundException`·`DirectCheckNotFoundException`: 404 계약. `TrackNotAvailableException`·`QuestionNotAvailableException`·`GateNotAnsweredException`: 409, `MemberNotFoundException`: 401(A6) |
 | `application/dto/response/` | `JudgmentStatus`: 판정 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과. `ConditionsResponse`, `AssessmentCondition`: A3 결과. `RankingResponse`: A4 결과. `MyTrackResponse`: A6 결과. `AdditionalQuestionsResponse`, `AdditionalQuestion`, `AnswerSaveResponse`: A22·A23 결과. `DirectCheckResponse`: A31·A32 결과 |
-| `domain/entity/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
-| `infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
-| `infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
-| `infrastructure/persistence/` | `AssessmentRecordRepository`: 판정 기록 저장·조회. `JdbcRegionNameQueryRepository`: 지역 이름 SQL. `JdbcMyTrackQueryRepository`: 내 신청 구분 읽기 SQL. `MyTrackWriter`: 공고별 응답의 내 신청 구분 저장(A6). `NoticeAnswerRepository`: 같은 행 `answers_json`의 공고 전용 답 저장·읽기와 판정 요청 칸 변환(-309). `DirectCheckWriter`·`JdbcDirectCheckQueryRepository`: 직접 확인 체크 표 `direct_check_confirmation` 쓰기·읽기(-665). `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
-| `infrastructure/config/` | `JudgmentClientProperties`, `JudgmentClientConfig`: 판정 전용 설정과 Bean 등록 |
+| `assessment/domain/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
+| `assessment/infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
+| `assessment/infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
+| `infrastructure/` | `AssessmentRecordRepository`: 판정 기록 저장·조회. `JdbcRegionNameQueryRepository`: 지역 이름 SQL. `JdbcMyTrackQueryRepository`: 내 신청 구분 읽기 SQL. `MyTrackWriter`: 공고별 응답의 내 신청 구분 저장(A6). `NoticeAnswerDao`: 같은 행 `answers_json`의 공고 전용 답 저장·읽기와 판정 요청 칸 변환(-309). `DirectCheckWriter`·`JdbcDirectCheckQueryRepository`: 직접 확인 체크 표 `direct_check_confirmation` 쓰기·읽기(-665). `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
+| `assessment/infrastructure/config/` | `JudgmentClientProperties`, `JudgmentClientConfig`: 판정 전용 설정과 Bean 등록 |
 
-설정은 이 모듈의 `infrastructure/config`에 있다. `oinkoink.judgment.*` prefix, Bean 이름과 서울 기준 시계는 유지한다. 공통 패키지로 옮길 필요가 없는 판정 전용 설정이다.
+설정은 `assessment/infrastructure/config`에 있다. `oinkoink.judgment.*` prefix, Bean 이름과 서울 기준 시계는 유지한다. 공통 패키지로 옮길 필요가 없는 판정 전용 설정이다.
 
 ## 기존 계약의 호환성
 
@@ -152,7 +165,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 
 - 질문 정의는 member 모듈 `QuestionCatalog`(카탈로그 `questions[]`, 서버 시작 때 읽음)다. `QuestionResolver`가 지금 기준 판정 기록의 공고 단위 물을 칸(`FIELD`·`MEMBER_FIELD`)을 질문 인스턴스로 바꾸고, A1·A3·A4 `linkAction.questionIds`도 같은 계산기로 채운다. 판정 기록을 고르는 규칙은 A1과 같다(`NoticeAssessmentService.findCurrentAssessment`)
 - 공통 답(`PROFILE`)은 member 모듈 공개 쓰기 `ProfileAnswerWriter`가 프로필 표·자녀·세대원 행에 저장한다(뒤 칸 상태·출처 키·입력 버전 포함). 값 검사는 `QuestionAnswerConverter`
-- 공고 전용 답(`NOTICE_ONLY`)은 `NoticeAnswerRepository`가 `notice_specific_response.answers_json`에 공고 버전과 함께 저장한다. 입력 버전은 올리지 않는다(-309 D5). 재사용 키에 판정 요청 본문이 들어가므로 그 공고만 다시 판정된다
+- 공고 전용 답(`NOTICE_ONLY`)은 `NoticeAnswerDao`가 `notice_specific_response.answers_json`에 공고 버전과 함께 저장한다. 입력 버전은 올리지 않는다(-309 D5). 재사용 키에 판정 요청 본문이 들어가므로 그 공고만 다시 판정된다
 - A23은 저장한 뒤 A2(`createAssessment`)로 다시 판정해 남은 질문 id를 준다(-309 D1). 저장과 판정은 트랜잭션을 나눈다(판정 API 호출 동안 DB 잠금 없음). 판정이 실패해도 저장은 성공이다
 
 ## 판정 기록·재사용 (-236)

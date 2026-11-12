@@ -31,6 +31,7 @@ ADR(Architecture Decision Record)은 중요한 설계 선택의 배경·결정·
 | [0024](0024-merge-preparation-into-housingapplication.md) | preparation 모듈을 housingapplication에 합친다 | Accepted | 2026-11-10 |
 | [0025](0025-application-record-aggregate.md) | 신청 기록 애그리거트의 경계와 루트 | Accepted | 2026-11-10 |
 | [0026](0026-direct-check-confirmation-storage.md) | 직접 확인 「해당 없음」 체크를 새 표에 두고 공고 버전·규칙 id로 가리킨다 | Accepted | 2026-11-11 |
+| [0027](0027-area-packages-in-modules.md) | 모듈 안에 영역 패키지를 두고 영역마다 계층을 둔다 | Accepted | 2026-11-12 |
 
 ## 운영 규칙
 

@@ -161,7 +161,7 @@ public interface ReportExportService {
 
 ## 7. 타입 이름과 화면 이름
 
-타입 이름의 접미사는 역할과 위치를 함께 나타낸다. 이 절은 Spring Data·Google·Azure 지침에서 온 것이 아니라 이 저장소의 적용 규칙이다. 위치와 근거는 [백엔드 지침의 하위 패키지 표](../../../backend/AGENTS.md#계층-안의-하위-패키지)를 따른다.
+타입 이름의 접미사는 역할과 위치를 함께 나타낸다. 이 절은 Spring Data·Google·Azure 지침에서 온 것이 아니라 이 저장소의 적용 규칙이다. 위치와 근거는 [백엔드 지침의 하위 패키지 표](../../../backend/AGENTS.md#계층-안의-하위-패키지)를 따른다. 아래 위치는 모두 영역(`domain/<모듈>/<영역>`) 아래의 경로다.
 
 | 접미사 | 뜻 | 위치 |
 | --- | --- | --- |
@@ -169,7 +169,9 @@ public interface ReportExportService {
 | `*ServiceRequest` | 서비스 입력. 요청 DTO의 `toServiceRequest()`가 만든다 | `application/dto/request` |
 | `*Response` | 사용 사례 결과 DTO. 그대로 응답 본문이 된다 | `application/dto/response` |
 | `*QueryRepository` | DB를 읽기만 하는 조회 객체 | interface는 `application` 루트, 구현은 `infrastructure` |
-| `*Repository` | 저장용 Repository | `infrastructure` |
+| `*Repository` | 애그리거트를 저장하고 복원하는 Repository. Spring Data Repository도 여기에 든다 | `infrastructure` |
+| `*Dao` | 애그리거트가 아닌 표의 행을 직접 SQL로 읽고 쓰는 객체 | `infrastructure` |
+| `*Writer` | 쓰기를 드러낸 기존 이름. 계약을 interface로 두면 구현은 `Jdbc*Writer` | interface는 `application` 루트, 구현은 `infrastructure`. interface가 없으면 `infrastructure` |
 | `*Port` | 다른 모듈이 구현하는 계약. DB를 읽기만 하는 계약은 `*QueryRepository`로 둔다 | interface는 쓰는 모듈의 `application` 루트, 구현은 다른 모듈의 기존 서비스 |
 | `*QueryService` | 조회 서비스. 한 업무의 조회와 변경 서비스를 나눌 때 조회 쪽에만 붙인다 | `application` 루트 |
 | `*Assembler` | 입력을 모두 매개변수로 받아 다른 모양(보통 응답 DTO)으로 바꾸는 static 변환. DB·다른 서비스를 부르지 않는다 | `application` 루트 |
@@ -179,6 +181,8 @@ public interface ReportExportService {
 - `application`에서 `Request`로 끝나는 타입은 모두 `ServiceRequest`로 끝난다. HTTP 요청 DTO와 이름으로 구분한다.
 - `presentation`에는 `Response`로 끝나는 타입을 두지 않는다.
 - 조회 계약의 구현은 기존처럼 `Jdbc`를 앞에 붙인다: `NoticeQueryRepository`의 구현은 `JdbcNoticeQueryRepository`.
+- 저장 객체는 무엇을 저장하는지로 접미사를 고른다. 루트가 있는 애그리거트면 `*Repository`(`SavedPlacesRepository`), 루트 없이 행을 쓰면 `*Dao`(`PushDeviceDao`)다. 새 `*Writer`는 쓰기 계약을 `application`에 interface로 둘 때만 만든다. 근거는 [ADR 0027](../../../backend/docs/adr/0027-area-packages-in-modules.md)이다.
+- member 모듈 안의 도메인 타입에는 `Member` 접두사를 붙이지 않는다(`SavedPlace`, `SavedPlaceNotFoundException`). 다른 모듈에 내보내는 타입에만 붙인다(`MemberProfileQueryService`).
 - 조회와 변경을 나누지 않은 서비스는 `*Service`로 둔다. 조회만 하는 서비스라도 짝이 되는 변경 서비스가 없으면 `*QueryService`로 바꾸지 않는다.
 - `*Assembler`는 생성자를 막고 static 메서드만 두며 빈으로 등록하지 않는다. 같은 입력이면 같은 결과를 내므로 mock 없이 값으로 테스트한다. 조회 계약이나 다른 모듈의 서비스를 주입받아 흐름을 짜는 클래스는 `*Assembler`·`*Parts`가 아니라 `*Service`로 부른다(예: 기록에 연결된 공고를 읽는 `LinkedNoticeService`).
 - `*QueryRepository` 타입의 필드와 생성자 매개변수는 `QueryRepository`로 끝낸다. 앞말은 타입 이름에서 클래스 안에서 자명한 말(모듈 이름 등)을 빼고 줄이되, 남은 말만으로 무엇을 읽는지 알 수 있게 한다. `query`·`reader`·`cards`처럼 무엇을 읽는지 드러나지 않거나 화면 이름인 말은 쓰지 않는다.
