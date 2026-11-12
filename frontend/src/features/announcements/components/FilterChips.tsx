@@ -13,7 +13,7 @@ interface FilterChipsProps {
 }
 
 /**
- * 목록 위 가로 스크롤 필터 칩(Figma `354:263`). 고른 축은 남색으로 표시한다.
+ * 목록 위 가로 스크롤 필터 칩(Figma 공고 목록 11/12 `2047:522`). 외곽선 없이 연파랑 바탕이고, 고른 축은 남색으로 표시한다.
  * 칩마다 따로 여는 선택창은 Figma에 없어 모두 전체 필터 시트를 연다.
  */
 export function FilterChips({ filters, onFilterPress }: FilterChipsProps) {
@@ -74,17 +74,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     height: sizes.chipHeight,
     paddingHorizontal: fineSpacing[14],
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.full,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bgInfo,
   },
   filterChip: {
     gap: fineSpacing[6],
     paddingLeft: spacing[12],
   },
   activeChip: {
-    borderColor: colors.textAccent,
     backgroundColor: colors.textAccent,
   },
   label: {
