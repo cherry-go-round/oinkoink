@@ -61,7 +61,10 @@ final class NoticeDetailExamples {
         "moveInMonth":"2006.04","nearby":{"radiusM":1000,"categories":[{"code":"SW8","label":"지하철역","radiusM":null,
         "count":1,"places":[{"name":"논현역 수인분당선","distanceM":246,"latitude":37.4009,"longitude":126.7221}]},
         {"code":"BUS","label":"버스 정류장","radiusM":500,"count":7,
-        "places":[{"name":"인천논현역앞","distanceM":31,"latitude":37.4003,"longitude":126.7249}]}]}}]}}
+        "places":[{"name":"인천논현역앞","distanceM":31,"latitude":37.4003,"longitude":126.7249}]}]},
+        "photo":{"fileId":"DOC-9376bc767a60d13c","label":"전경사진",
+        "url":"https://oinkoink-docs.s3.ap-northeast-2.amazonaws.com/raw/...?X-Amz-Expires=300",
+        "expiresAt":"2026-11-12T10:05:00+09:00"}}]}}
         """;
 
     static final String NOTICE_NOT_FOUND = """

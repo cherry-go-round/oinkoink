@@ -440,6 +440,11 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 수정은 모두 「현실이 바뀜」으로 보고 저장한 날부터 적용한다. 잘못 입력 정정을 묻는 화면·요청 칸은 없다. U1·U4·A23 요청·응답 모양은 그대로다
 - 기준일에 맞는 값은 판정 엔진이 고른다. BE는 판정 요청 `person.fact_history`에 값이 바뀐 칸의 시점별 값을 싣는다(BE 내부 계약, judgment README). 엔진이 이 칸을 받게 배포될 때까지 BE 설정으로 보내기를 꺼 두므로, 그 전까지 판정은 지금 값으로 한다
 
+### 11/12 A28 단지 사진 (-737)
+
+- A28 `complexes[]` 끝에 `photo`(단지 사진 한 장)를 더했다. 고르는 규칙은 F1 `complex.photo`(-608)와 같아서, 단지가 하나인 LH 공고만 「전경사진」 → 「단지조감도」 첫 장이 온다. 그 밖은 생략한다. 다른 칸은 그대로다.
+- 주택 상세 위쪽 사진 묶음(-739)이 단지 사진과 A30 평면도를 함께 넘겨 보이는 데 쓴다.
+
 ### 11/10 공고 평면도 (-628)
 
 - A30 `GET /notices/{noticeId}/floor-plans`를 더했다. 현재 공고 버전의 주택형별 평면도 이미지(-623 수집)를 준다. 주택 상세 「평면도」 칸이 쓴다.
@@ -4139,6 +4144,12 @@ GET /notices/{noticeId}/complexes
             ]
           }
         ]
+      },
+      "photo": {
+        "fileId": "DOC-9376bc767a60d13c",
+        "label": "전경사진",
+        "url": "https://…s3…/raw/…?X-Amz-Expires=300&…",
+        "expiresAt": "2026-11-12T10:05:00+09:00"
       }
     }
   ]
@@ -4156,6 +4167,10 @@ GET /notices/{noticeId}/complexes
 | `nearby` | `AI` | 반경 생활시설. 구하지 않았으면 생략 |
 | `nearby.categories[]` | `AI` | 지하철역 `SW8`·버스 정류장 `BUS`·대형마트 `MT1`·편의점 `CS2`·카페 `CE7`·병원 `HP8`·약국 `PM9`·은행 `BK9`·공공기관 `PO3`·학교 `SC4`·어린이집·유치원 `PS3` 순서(화면 칩 순서, -520·-522). `count`는 반경 안 전체 개수, `places`는 가까운 순 최대 5곳. 버스 정류장은 0곳이거나 정보가 없는 지역이면 빠진다 |
 | `nearby.categories[].radiusM` | `AI` | 이 종류만의 반경(m). 버스 정류장 `500`, 그 밖은 `null`(`nearby.radiusM`을 쓴다) (-522) |
+| `photo` | `DB` | 단지 사진 한 장(-737). LH 상세 API 단지 이미지 중 「전경사진」, 없으면 「단지조감도」 첫 장이다(F1 `complex.photo`와 같은 규칙, -608). 이미지가 어느 단지 것인지 저장돼 있지 않아 **단지가 하나인 공고만** 온다. 단지가 여럿이거나 사진이 없거나 SH·GH·매입임대 공고면 생략 |
+| `photo.fileId` | `DB` | 문서 id. 서명 주소가 닫히면 A9 `GET /files/{fileId}/access`로 새 주소를 받는다 |
+| `photo.label` | `DB` | 기관 분류 이름(「전경사진」·「단지조감도」) |
+| `photo.url`·`photo.expiresAt` | `BE` | A9와 같은 5분 서명 주소와 닫히는 시각(KST). 서명 설정이 없으면 생략 |
 
 ### BE 구현(-505)
 
@@ -4164,6 +4179,7 @@ GET /notices/{noticeId}/complexes
 - 매입임대 건물(-506)은 AI 배치가 기관 단지가 없는 공고에 넣는다(이미 저장한 공고는 `fill-house-complexes`). BE·응답 모양은 같다.
 - GH 지구·SH주택정보 단지(-507)도 AI 배치가 공고를 저장할 때 넣는다(이미 저장한 공고는 `fill-complexes --agency GH|SH`). BE·응답 모양은 같다.
 - 단지 행은 규칙 차수와 무관하다. 재추출해도 그대로다.
+- 단지 사진(-737)은 `NoticeComplexQueryRepository.findComplexImages`(받은 단지 이미지 문서)에서 `detail/domain/ComplexPhotoRule`로 고르고, `FileUrlSigner`로 서명한다. 찜 F1(`HouseLikeService`)과 같은 규칙이다.
 
 ## A29 출퇴근 경로
 

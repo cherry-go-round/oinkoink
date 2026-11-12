@@ -1,5 +1,6 @@
 package com.oinkoink.domain.notice.detail.application.dto.response;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -19,6 +20,7 @@ public record NoticeComplexesResponse(String noticeId, List<Complex> complexes) 
      * @param householdCount 총세대수. 모르면 null
      * @param moveInMonth 입주 예정월 원값(형식이 공고마다 다름). 없으면 null
      * @param nearby 반경 생활시설. 구하지 않았으면 null
+     * @param photo 단지 사진 한 장(-737, F1 {@code complex.photo}와 같은 규칙). 단지가 하나인 LH 공고만 있고, 없으면 null
      */
     public record Complex(
         @Nullable String name,
@@ -27,7 +29,19 @@ public record NoticeComplexesResponse(String noticeId, List<Complex> complexes) 
         @Nullable Double longitude,
         @Nullable Integer householdCount,
         @Nullable String moveInMonth,
-        @Nullable Nearby nearby) {
+        @Nullable Nearby nearby,
+        @Nullable Photo photo) {
+    }
+
+    /**
+     * 단지 사진(LH 상세 API 단지 이미지).
+     *
+     * @param fileId 문서 id. A9로 새 주소를 받을 수 있다
+     * @param label 기관 분류 이름(「전경사진」·「단지조감도」)
+     * @param url 서명 주소(A9와 같은 5분). 서명할 수 없으면 null
+     * @param expiresAt {@code url}이 닫히는 시각(KST). 없으면 null
+     */
+    public record Photo(String fileId, String label, @Nullable String url, @Nullable OffsetDateTime expiresAt) {
     }
 
     /**
