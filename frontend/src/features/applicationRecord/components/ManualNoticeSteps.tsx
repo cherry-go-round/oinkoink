@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput } from 'react-native';
 
-import { FieldBox, fieldTextStyle } from '@/features/onboarding/components/FieldBox';
+import { FieldBox, fieldTextStyle } from '@/components/form/FieldBox';
 import { colors } from '@/theme/colors';
 import { textStyles } from '@/theme/typography';
 

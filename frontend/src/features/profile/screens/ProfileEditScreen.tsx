@@ -15,10 +15,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
+import { CheckLine } from '@/components/form/Checkbox';
 import { ChoiceChips } from '@/features/additionalQuestions/components/ChoiceChips';
-import { CheckLine } from '@/features/onboarding/components/Checkbox';
 import { QuestionInput, type ValidValue } from '@/features/onboarding/components/QuestionInput';
-import { getTodayDateKey } from '@/features/onboarding/dates';
 import { isQuestionVisible, normalizeAnswers, updateAnswer } from '@/features/onboarding/flow';
 import { buildStepRequest, toOnboardingAnswers } from '@/features/onboarding/profileMapping';
 import type { ProfileItem } from '@/features/onboarding/profileMapping';
@@ -28,6 +27,7 @@ import type { Answer, OnboardingValues, QuestionId } from '@/features/onboarding
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { getTodayDateKey } from '@/utils/dateInput';
 
 import {
   buildConditionContext,

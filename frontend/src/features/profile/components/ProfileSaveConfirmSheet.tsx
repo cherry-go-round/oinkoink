@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
-import { BottomSheet } from '@/features/onboarding/components/BottomSheet';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';

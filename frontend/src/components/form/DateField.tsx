@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { formatDateInput } from '@/utils/dateInput';
 
-import { formatDateInput } from '../dates';
 import { FieldBox, fieldTextStyle } from './FieldBox';
 
 interface DateFieldProps {

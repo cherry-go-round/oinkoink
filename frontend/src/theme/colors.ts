@@ -22,6 +22,7 @@ export const colors = {
   overlay: 'rgba(0, 0, 0, 0.32)', // 시트 뒤 어두운 막
   sheetDim: 'rgba(15, 23, 41, 0.45)', // 끌어서 닫는 시트 뒤 막(Figma 11/12 #0F1729 45%, -708)
   sheetHandle: '#D5D9E0', // 끌어서 닫는 시트 드래그 핸들(-708)
+  sheetHandleStatic: '#D9DEE5', // 끌지 않는 시트의 손잡이(components/BottomSheet·알림 동의 시트)
   skeleton: '#EDF0F4', // 공고 카드 스켈레톤 막대(-710, Figma 주석 ⑦ 「옅은 회색」)
   popupDim: 'rgba(0, 0, 0, 0.45)', // 가운데 확인 팝업 뒤 막(Figma 홈 확정 `1992:1463`)
   stepNeed: '#DCE6FF',

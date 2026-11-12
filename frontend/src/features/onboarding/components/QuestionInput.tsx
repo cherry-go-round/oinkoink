@@ -1,9 +1,16 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AmountField } from '@/components/form/AmountField';
+import { CheckLine } from '@/components/form/Checkbox';
+import { CountField } from '@/components/form/CountField';
+import { DateField } from '@/components/form/DateField';
+import { OptionRow } from '@/components/form/OptionRow';
+import { RegionField } from '@/components/form/RegionField';
+import { YesNoCards } from '@/components/form/YesNoCards';
 import { fineSpacing, spacing } from '@/theme/spacing';
+import { formatDotDate, isFutureDate, parseDateInput } from '@/utils/dateInput';
 
-import { formatDotDate, isFutureDate, parseDateInput } from '../dates';
 import {
   COUNTED_RELATION_MAX,
   DISABLED_MEMBER_LABELS,
@@ -24,16 +31,9 @@ import type {
   SubscriptionAccount,
   WelfareStatus,
 } from '../types';
-import { AmountField } from './AmountField';
-import { CheckLine } from './Checkbox';
 import { ChildList } from './ChildList';
-import { CountField } from './CountField';
 import { CountStepperRow } from './CountStepperRow';
-import { DateField } from './DateField';
 import { ExclusiveChoiceList } from './ExclusiveChoiceList';
-import { OptionRow } from './OptionRow';
-import { RegionField } from './RegionField';
-import { YesNoCards } from './YesNoCards';
 
 /** 입력이 끝나 저장할 수 있는 값. 아직 덜 입력했거나 잘못됐으면 null. */
 export type ValidValue = OnboardingValues[keyof OnboardingValues] | null;

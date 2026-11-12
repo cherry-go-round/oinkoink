@@ -2,23 +2,23 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 
 import { SheetModal } from '@/components/SheetModal';
-import { getTodayDateKey } from '@/features/onboarding/dates';
 import type { ChildEntry } from '@/features/onboarding/types';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/spacing';
+import { getTodayDateKey } from '@/utils/dateInput';
 
-import { addChild } from '../api';
-import { canAnswerUnknown } from '../unknownPolicy';
 import {
   buildQuestionAnswers,
   createQuestionDraft,
   isDraftReady,
   type QuestionDraft,
 } from '../answers';
+import { addChild } from '../api';
 import { getCurrentQuestion } from '../flow';
 import type { useQuestionSheet } from '../hooks/useQuestionSheet';
 import { getSheetEyebrow, SAVE_FAILED_MESSAGE } from '../labels';
 import type { AdditionalQuestion, AnswerValue } from '../types';
+import { canAnswerUnknown } from '../unknownPolicy';
 import { HouseholdMemberQuestion } from './HouseholdMemberQuestion';
 import { PeriodQuestion } from './PeriodQuestion';
 import { QuestionFields } from './QuestionFields';

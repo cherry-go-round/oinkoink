@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { OptionRow } from '@/features/onboarding/components/OptionRow';
+import { OptionRow } from '@/components/form/OptionRow';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';

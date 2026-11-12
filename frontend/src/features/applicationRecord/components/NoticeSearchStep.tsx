@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { FieldBox, fieldTextStyle } from '@/features/onboarding/components/FieldBox';
+import { FieldBox, fieldTextStyle } from '@/components/form/FieldBox';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';

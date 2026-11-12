@@ -13,8 +13,7 @@ import { requestNotificationPermission } from '../notificationPermission';
 import type { NotificationChoices } from '../types';
 import { NotificationToggleRow } from './NotificationToggleRow';
 
-// Figma 시트 손잡이 색(#D9DEE5)과 아래 여백(28px). 온보딩 BottomSheet와 같다.
-const HANDLE_COLOR = '#D9DEE5';
+// Figma 시트 아래 여백(28px). 손잡이 색(colors.sheetHandleStatic)과 함께 components/BottomSheet와 같다.
 const SHEET_BOTTOM_PADDING = 28;
 
 interface NotificationConsentSheetProps {
@@ -125,7 +124,7 @@ const styles = StyleSheet.create({
     width: sizes.sheetHandleWidth,
     height: sizes.sheetHandleHeight,
     borderRadius: radius[2],
-    backgroundColor: HANDLE_COLOR,
+    backgroundColor: colors.sheetHandleStatic,
   },
   heading: {
     gap: spacing[8],

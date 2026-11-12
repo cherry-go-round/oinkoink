@@ -1,4 +1,4 @@
-// 온보딩 날짜 입력. 화면에는 'YYYY.MM.DD', 저장은 'YYYY-MM-DD'(DateKey)로 다룬다.
+// 날짜 입력 칸의 표기와 검사. 화면에는 'YYYY.MM.DD', 저장은 'YYYY-MM-DD'(DateKey)로 다룬다.
 
 import type { DateKey } from '@/utils/date';
 

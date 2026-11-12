@@ -1,24 +1,19 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { AmountField } from '@/components/form/AmountField';
+import { CheckLine } from '@/components/form/Checkbox';
+import { CountField } from '@/components/form/CountField';
+import { DateField } from '@/components/form/DateField';
+import { OptionRow } from '@/components/form/OptionRow';
+import { RegionField } from '@/components/form/RegionField';
 import { ChoiceChips } from '@/features/additionalQuestions/components/ChoiceChips';
 import { canAnswerUnknown } from '@/features/additionalQuestions/unknownPolicy';
-import { AmountField } from '@/features/onboarding/components/AmountField';
-import { CheckLine } from '@/features/onboarding/components/Checkbox';
-import { CountField } from '@/features/onboarding/components/CountField';
-import { DateField } from '@/features/onboarding/components/DateField';
-import { OptionRow } from '@/features/onboarding/components/OptionRow';
-import { RegionField } from '@/features/onboarding/components/RegionField';
-import {
-  formatDateInput,
-  formatDotDate,
-  isFutureDate,
-  parseDateInput,
-} from '@/features/onboarding/dates';
 import type { ProfileItem } from '@/features/onboarding/profileMapping';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { formatDateInput, formatDotDate, isFutureDate, parseDateInput } from '@/utils/dateInput';
 
 import type { AdditionalField } from '../additionalFields';
 

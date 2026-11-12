@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { compareDistrictName, provinceEntries, regionEntries } from '@/utils/region/regionData';
 
-import { BottomSheet } from './BottomSheet';
 import { FieldBox, fieldTextStyle } from './FieldBox';
 import { OptionRow } from './OptionRow';
 
