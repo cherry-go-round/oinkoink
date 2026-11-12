@@ -1,7 +1,9 @@
 // expo-notifications 이벤트를 앱에서 쓰는 모양으로 감싼다. 웹은 pushNotificationEvents.web.ts를 쓴다.
 
 import * as Notifications from 'expo-notifications';
+import { AppState } from 'react-native';
 
+import { createReceivedNotification, type ReceivedNotification } from './receivedNotifications';
 import { isRemotePushAvailable } from './remotePush';
 import type { PushNotificationData } from './types';
 
@@ -57,4 +59,62 @@ export function addNotificationOpenListener(
   }
   const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
   return () => subscription.remove();
+}
+
+function toReceivedNotifications(
+  notifications: readonly Notifications.Notification[],
+): ReceivedNotification[] {
+  return notifications.flatMap((notification) => {
+    const { content, identifier } = notification.request;
+    const item = createReceivedNotification({
+      identifier,
+      title: content.title,
+      body: content.body,
+      date: notification.date,
+      data: content.data,
+    });
+    return item ? [item] : [];
+  });
+}
+
+/**
+ * 이 기기가 받은 알림을 모아 부른다(알림 목록, -732). 지우는 함수를 돌려준다.
+ * 앱을 쓰는 중에 온 알림, 누른 알림, 앱을 켜거나 다시 앞으로 올 때 알림창에 남아 있는 알림을 모은다.
+ * 앱이 꺼져 있을 때 와서 알림창에서 지운 알림은 기기가 앱을 깨우지 않아 모을 수 없다.
+ * `addNotificationOpenListener`가 마지막으로 누른 알림을 지우므로, 그보다 먼저 붙인다.
+ */
+export function addReceivedNotificationListener(
+  listener: (items: ReceivedNotification[]) => void,
+): () => void {
+  if (!isRemotePushAvailable()) {
+    return () => undefined;
+  }
+  function collect(notifications: readonly Notifications.Notification[]) {
+    const items = toReceivedNotifications(notifications);
+    if (items.length > 0) {
+      listener(items);
+    }
+  }
+  function collectPresented() {
+    Notifications.getPresentedNotificationsAsync()
+      .then(collect)
+      .catch(() => undefined);
+  }
+  const lastResponse = Notifications.getLastNotificationResponse();
+  if (lastResponse) {
+    collect([lastResponse.notification]);
+  }
+  collectPresented();
+  const subscriptions = [
+    Notifications.addNotificationReceivedListener((notification) => collect([notification])),
+    Notifications.addNotificationResponseReceivedListener((response) =>
+      collect([response.notification]),
+    ),
+    AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        collectPresented();
+      }
+    }),
+  ];
+  return () => subscriptions.forEach((subscription) => subscription.remove());
 }

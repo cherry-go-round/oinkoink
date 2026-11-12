@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
@@ -16,8 +17,13 @@ export function HomeTopBar() {
         accessibilityRole="header"
         accessibilityLabel="어디살까"
       />
-      {/* TODO: 알림 화면이 생기면 연결한다. */}
-      <Pressable accessibilityRole="button" accessibilityLabel="알림" style={styles.iconButton}>
+      {/* 받은 알림 목록(-732). */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="알림"
+        onPress={() => router.push('/notifications')}
+        style={styles.iconButton}
+      >
         <Icon name="bell" size={22} color={colors.textPrimary} />
       </Pressable>
     </View>

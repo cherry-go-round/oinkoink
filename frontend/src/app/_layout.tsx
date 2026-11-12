@@ -17,6 +17,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { KAKAO_CALLBACK_PATH } from '@/features/auth/kakaoAuthorization';
 import { useNotificationOpen } from '@/features/notification/hooks/useNotificationOpen';
 import { usePushRegistration } from '@/features/notification/hooks/usePushRegistration';
+import { useReceivedNotificationCollector } from '@/features/notification/hooks/useReceivedNotifications';
 import { showNotificationsInForeground } from '@/features/notification/pushNotificationEvents';
 import { useAppStateFocus } from '@/hooks/useAppStateFocus';
 import { fontFamilies } from '@/theme/typography';
@@ -86,6 +87,8 @@ function RootNavigator() {
     }
   }, [isReady, isSignedIn, isOnboardingPending, pathname]);
 
+  // 받은 알림을 기기에 모은다(알림 목록, -732). 누른 알림을 놓치지 않게 화면 열기보다 먼저 붙인다.
+  useReceivedNotificationCollector(status === 'signedOut');
   // 푸시 기기 등록과, 누른 알림의 화면 열기(-558). 알림도 로그인·온보딩을 마친 뒤 연다.
   usePushRegistration(isSignedIn);
   useNotificationOpen(isReady && isSignedIn && !isOnboardingPending);
@@ -116,6 +119,7 @@ function RootNavigator() {
             <Stack.Screen name="my-info/search" />
             <Stack.Screen name="my-info/edit/[step]" />
             <Stack.Screen name="my-info/terms/[termId]" />
+            <Stack.Screen name="notifications" />
           </Stack.Protected>
           <Stack.Screen name="auth/kakao/callback" />
         </Stack>

@@ -11,12 +11,14 @@ interface TopBarProps {
   onBackPress: () => void;
   /** 제목 오른쪽에 붙는 내용(쪽 번호·버튼 등) */
   children?: ReactNode;
+  /** 아래 구분선. 기본은 있음. 알림 목록처럼 선 없는 화면은 false(-732) */
+  hasDivider?: boolean;
 }
 
 /** 뒤로 가기 + 제목 상단 바. Figma 원문 뷰어 Top Bar(`700:704`). */
-export function TopBar({ title, onBackPress, children }: TopBarProps) {
+export function TopBar({ title, onBackPress, children, hasDivider = true }: TopBarProps) {
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, hasDivider && styles.divided]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="뒤로 가기"
@@ -41,9 +43,11 @@ const styles = StyleSheet.create({
     height: sizes.topAppBarHeight,
     paddingLeft: spacing[12],
     paddingRight: spacing[16],
+    backgroundColor: colors.surface,
+  },
+  divided: {
     borderBottomWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
   backButton: {
     alignItems: 'center',
