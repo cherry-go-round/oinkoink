@@ -30,7 +30,7 @@ import { useNoticeSearch, useNoticeSearchCounts } from '../hooks/useNoticeSearch
 import { useRecentSearches } from '../hooks/useRecentSearches';
 import { getCardEntrance } from '../motion';
 import { getDefaultSearchTab, isSearchEmpty } from '../noticeSearch';
-import { getAsOfDate } from '../receipt';
+import { getAsOfDate } from '@/utils/date';
 import type { AnnouncementStatusTab } from '../types';
 
 // Figma 주석 `2057:1801`: 지운 줄은 페이드아웃(150ms), 아래 줄들이 올라와 채운다(200ms).

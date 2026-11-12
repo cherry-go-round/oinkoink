@@ -2,14 +2,15 @@
 
 import type { AnnouncementStatusTab } from './types';
 
-const STATUS_TABS: string[] = [
+/** 목록 탭 순서. 상태 탭·검색 건수도 이 순서를 쓴다. */
+export const STATUS_TABS: readonly AnnouncementStatusTab[] = [
   'beforeReceipt',
   'receiving',
   'closed',
-] satisfies AnnouncementStatusTab[];
+];
 
 function isStatusTab(value: string | undefined): value is AnnouncementStatusTab {
-  return value !== undefined && STATUS_TABS.includes(value);
+  return value !== undefined && (STATUS_TABS as readonly string[]).includes(value);
 }
 
 /** 주소의 `status` 값을 탭으로 읽는다. 없거나 모르는 값이면 접수 중이다. */

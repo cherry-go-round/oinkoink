@@ -17,7 +17,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { getTodayDateKey } from '@/utils/dateInput';
+import { getTodayDateKey } from '@/utils/date';
 
 import { HouseholdScopeGuide } from '../components/HouseholdScopeGuide';
 import { InfoCard } from '../components/InfoCard';

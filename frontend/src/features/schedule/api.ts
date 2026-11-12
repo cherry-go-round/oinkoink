@@ -2,9 +2,8 @@
 // mock 모드에서는 api/mocks가 홈 A21 mock과 같은 일정으로 답한다.
 
 import { requestApi } from '@/api/client';
-import { getAsOfDate } from '@/features/announcements/receipt';
 import type { HomeScheduleResponse } from '@/features/home/types';
-import { getMonthEnd, type DateKey } from '@/utils/date';
+import { getAsOfDate, getMonthEnd, type DateKey } from '@/utils/date';
 
 import { toScheduleItems, type ScheduleEventResponse } from './schedulePeriods';
 import type { MonthSchedules, PreparationScheduleResponse } from './types';

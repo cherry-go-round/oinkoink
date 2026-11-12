@@ -99,3 +99,23 @@ export function formatWeekRange(weekStart: DateKey): string {
       : `${end.getUTCMonth() + 1}월 ${end.getUTCDate()}일`;
   return `${startLabel} – ${endLabel}`;
 }
+
+/**
+ * 기기 시간대 기준 오늘. 입력 값 검사(미래 날짜·태아)와, 서버 기준 시각(asOf)이 없을 때 화면의 첫 날짜에 쓴다.
+ * 테스트에서는 `now`를 넘겨 기기 시계를 쓰지 않는다.
+ */
+export function getTodayDateKey(now: Date = new Date()): DateKey {
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** '2026-10-16' → '2026.10.16' */
+export function formatDotDate(dateKey: DateKey): string {
+  return dateKey.replace(/-/g, '.');
+}
+
+/** 서버 기준 시각 → 그날. 예: '2026-10-28T09:30:00+09:00' → '2026-10-28'. 서버가 KST로 주므로 앞 10자리가 그날이다. */
+export function getAsOfDate(asOf: string): DateKey {
+  return asOf.slice(0, 10);
+}

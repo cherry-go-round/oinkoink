@@ -9,7 +9,7 @@ import { toScheduleItemsInRange } from '@/features/schedule/schedulePeriods';
 import type { ScheduleItem } from '@/features/schedule/types';
 import type { DateKey } from '@/utils/date';
 
-import { getAsOfDate } from '@/features/announcements/receipt';
+import { getAsOfDate } from '@/utils/date';
 import type {
   AnnouncementSummary,
   HomeApplicationsResponse,

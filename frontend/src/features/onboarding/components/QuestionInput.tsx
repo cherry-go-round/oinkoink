@@ -9,7 +9,8 @@ import { OptionRow } from '@/components/form/OptionRow';
 import { RegionField } from '@/components/form/RegionField';
 import { YesNoCards } from '@/components/form/YesNoCards';
 import { fineSpacing, spacing } from '@/theme/spacing';
-import { formatDotDate, isFutureDate, parseDateInput } from '@/utils/dateInput';
+import { formatDotDate } from '@/utils/date';
+import { isFutureDate, parseDateInput } from '@/utils/dateInput';
 
 import {
   COUNTED_RELATION_MAX,

@@ -13,7 +13,8 @@ import type { ProfileItem } from '@/features/onboarding/profileMapping';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { formatDateInput, formatDotDate, isFutureDate, parseDateInput } from '@/utils/dateInput';
+import { formatDotDate } from '@/utils/date';
+import { formatDateInput, isFutureDate, parseDateInput } from '@/utils/dateInput';
 
 import type { AdditionalField } from '../additionalFields';
 

@@ -6,14 +6,10 @@ import { cardPressedShadow, cardShadow, colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import type { DateKey } from '@/utils/date';
+import { getRegionLine } from '@/utils/region/region';
 
 import { splitByKeyword } from '../keywordHighlight';
-import {
-  getNoticeTopLine,
-  getReceiptLine,
-  getRegionLine,
-  type NoticeTopLineTone,
-} from '../receipt';
+import { getNoticeTopLine, getReceiptLine, type NoticeTopLineTone } from '../receipt';
 import type { NoticeListItem } from '../types';
 
 // Figma 주석 ④ `2047:545`: 누르는 동안 0.98배 + 그림자 약하게(100ms)

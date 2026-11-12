@@ -1,7 +1,7 @@
 // 영역 수정 입력을 저장 요청으로 바꾼다.
 
 import type { ProfileItem } from '@/features/onboarding/profileMapping';
-import { regionEntries } from '@/utils/region/regionData';
+import { findProvinceCode } from '@/utils/region/regionData';
 
 import {
   type ConditionContext,
@@ -11,10 +11,6 @@ import {
 } from './additionalAnswers';
 import { ADDITIONAL_FIELDS } from './additionalFields';
 import type { AdditionalAnswerInput, AdditionalAnswers } from './types';
-
-function findProvinceCode(districtCode: string): string | undefined {
-  return regionEntries.find((entry) => entry.code === districtCode)?.provinceCode;
-}
 
 function isSameItem(before: ProfileItem | undefined, after: ProfileItem): boolean {
   return (

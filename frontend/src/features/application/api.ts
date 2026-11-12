@@ -2,7 +2,7 @@
 
 import { requestApi, requestApiWithoutData } from '@/api/client';
 import { getApplicantTypeLabel, getSupplyClassLabel } from '@/features/announcementDetail/labels';
-import { getAsOfDate } from '@/features/announcements/receipt';
+import { getAsOfDate } from '@/utils/date';
 
 import { getNextAction } from './nextAction';
 import type {
@@ -74,7 +74,8 @@ export function getHousingApplicationList(
   });
 }
 
-function getApplicationPath(applicationId: string): string {
+/** 신청 하나의 주소(B3). 서류 체크 API(B16·B20~B22)도 이 아래 주소를 쓴다. */
+export function getApplicationPath(applicationId: string): string {
   return `/me/housing-applications/${encodeURIComponent(applicationId)}`;
 }
 

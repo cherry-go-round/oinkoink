@@ -37,7 +37,7 @@ import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors, homeGradient } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { getWeekStart, shiftDate, type DateKey } from '@/utils/date';
+import { getTodayDateKey, getWeekStart, shiftDate, type DateKey } from '@/utils/date';
 import { toRegionCodes } from '@/utils/region/regionCode';
 import { regionOptions } from '@/utils/region/regionData';
 import type { InterestRegion } from '@/utils/region/types';
@@ -64,14 +64,6 @@ let hasPlayedEntry = false;
 
 /** 한 번에 부르는 달력 기간. 이번 주 일요일부터 4주(명세 A21, 최대 31일). */
 const SCHEDULE_WINDOW_DAYS = 28;
-
-/** 기기 날짜. 서버 기준 시각(asOf)이 오기 전 처음 부를 주를 정할 때만 쓴다. */
-function getDeviceToday(): DateKey {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
 /** 보여 줄 오류. 다시 부르는 중에는 오류 대신 불러오는 중으로 보이게 null. */
 function getShownError(query: UseQueryResult<unknown>): Error | null {
@@ -146,7 +138,7 @@ export function HomeScreen() {
 
   // 공고 일정(A21). 받은 기간 밖의 주로 넘기면 그 주부터 4주를 다시 부른다.
   // 다시 부르는 동안에는 이전 일정을 두어 달력이 사라지지 않게 한다(보던 주가 처음으로 돌아가지 않게).
-  const baseToday = isMockApi ? MOCK_TODAY : getDeviceToday();
+  const baseToday = isMockApi ? MOCK_TODAY : getTodayDateKey();
   const [scheduleFrom, setScheduleFrom] = useState(() => getWeekStart(baseToday));
   const scheduleTo = shiftDate(scheduleFrom, SCHEDULE_WINDOW_DAYS - 1);
   const schedulesQuery = useQuery({

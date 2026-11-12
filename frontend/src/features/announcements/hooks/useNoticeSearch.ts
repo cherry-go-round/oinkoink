@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { countSearchedNotices, searchNotices } from '../api';
 import { getNextNoticePage, joinNoticePages } from '../noticePages';
 import { noticeKeys } from '../queryKeys';
+import { STATUS_TABS } from '../statusTab';
 import type { AnnouncementStatusTab, NoticeListItem, NoticeListResponse } from '../types';
 
 export interface NoticeSearchState {
@@ -64,8 +65,6 @@ export function useNoticeSearch(
   };
 }
 
-const SEARCH_TABS: AnnouncementStatusTab[] = ['beforeReceipt', 'receiving', 'closed'];
-
 export interface NoticeSearchCounts {
   /** 탭별 건수. 받기 전이거나 실패한 탭은 null */
   counts: Record<AnnouncementStatusTab, number | null>;
@@ -79,14 +78,14 @@ export interface NoticeSearchCounts {
 /** 검색 화면 상태 탭의 건수(A13 세 번). 검색어가 null이면 부르지 않는다. */
 export function useNoticeSearchCounts(keyword: string | null): NoticeSearchCounts {
   const queries = useQueries({
-    queries: SEARCH_TABS.map((tab) => ({
+    queries: STATUS_TABS.map((tab) => ({
       queryKey: noticeKeys.searchCount(tab, keyword ?? ''),
       queryFn: () => countSearchedNotices(tab, keyword ?? ''),
       enabled: keyword !== null,
     })),
   });
   const counts = Object.fromEntries(
-    SEARCH_TABS.map((tab, index) => [tab, queries[index].data ?? null]),
+    STATUS_TABS.map((tab, index) => [tab, queries[index].data ?? null]),
   ) as Record<AnnouncementStatusTab, number | null>;
   const failed = queries.find((query) => query.isError && !query.isFetching);
   return {

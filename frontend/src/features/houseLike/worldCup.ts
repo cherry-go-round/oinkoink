@@ -3,7 +3,7 @@
 
 import { ApiError } from '@/api/apiError';
 import { formatWon, formatWonRange } from '@/features/announcementDetail/labels';
-import { getDayDiff } from '@/utils/date';
+import { getAsOfDate, getDayDiff } from '@/utils/date';
 
 import type { HouseLike, MoneyRange, SavedHouseItem } from './types';
 
@@ -194,7 +194,7 @@ export function getSavedHouseDeadlineText(item: SavedHouseItem, asOf: string): s
   if (schedule.dateStatus !== 'FIXED' || schedule.date === null) {
     return `접수 마감 · ${schedule.dateStatus === 'TBD' ? '추후 공지' : '개별 안내'}`;
   }
-  const daysLeft = getDayDiff(asOf.slice(0, 10), schedule.date);
+  const daysLeft = getDayDiff(getAsOfDate(asOf), schedule.date);
   if (daysLeft < 0) {
     return '접수 마감';
   }

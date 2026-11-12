@@ -5,7 +5,12 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { compareDistrictName, provinceEntries, regionEntries } from '@/utils/region/regionData';
+import {
+  compareDistrictName,
+  findProvinceCode,
+  provinceEntries,
+  regionEntries,
+} from '@/utils/region/regionData';
 
 import { FieldBox, fieldTextStyle } from './FieldBox';
 import { OptionRow } from './OptionRow';
@@ -36,10 +41,6 @@ function listDistricts(provinceCode: string): RegionChoice[] {
     .sort((a, b) => compareDistrictName(a.label, b.label));
 }
 
-function findProvinceCode(districtCode: string): string | null {
-  return regionEntries.find((entry) => entry.code === districtCode)?.provinceCode ?? null;
-}
-
 interface RegionFieldProps {
   /** 고른 시·군·구 코드(5자리). 아직 안 골랐으면 null */
   value: string | null;
@@ -49,7 +50,7 @@ interface RegionFieldProps {
 /** 시·도 → 시·군·구 선택칸 두 개(Figma `ON 1-2`). 누르면 목록 시트가 열린다. */
 export function RegionField({ value, onChange }: RegionFieldProps) {
   const [provinceCode, setProvinceCode] = useState(() =>
-    value === null ? null : findProvinceCode(value),
+    value === null ? null : (findProvinceCode(value) ?? null),
   );
   const [openSheet, setOpenSheet] = useState<'province' | 'district' | null>(null);
 

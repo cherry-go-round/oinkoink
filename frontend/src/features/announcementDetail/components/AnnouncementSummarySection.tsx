@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { getAsOfDate, getReceiptBadge, getReceiptLine } from '@/features/announcements/receipt';
+import { getAsOfDate } from '@/utils/date';
+import { getReceiptBadge, getReceiptLine } from '@/features/announcements/receipt';
 import type { NoticeBadge, ReceiptStatus } from '@/features/announcements/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';

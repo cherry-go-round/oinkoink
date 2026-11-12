@@ -12,7 +12,8 @@ import type { ChildEntry } from '@/features/onboarding/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { formatDotDate, getFullAge, isFutureDate } from '@/utils/dateInput';
+import { formatDotDate } from '@/utils/date';
+import { getFullAge, isFutureDate } from '@/utils/dateInput';
 
 import {
   getDateMessage,

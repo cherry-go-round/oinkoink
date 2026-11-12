@@ -28,7 +28,13 @@ import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { formatYearMonth, getMonthStart, shiftMonth, type DateKey } from '@/utils/date';
+import {
+  formatYearMonth,
+  getMonthStart,
+  getTodayDateKey,
+  shiftMonth,
+  type DateKey,
+} from '@/utils/date';
 import { toRegionCodes } from '@/utils/region/regionCode';
 
 import { listMonthSchedules } from '../api';
@@ -65,14 +71,6 @@ function slideMonthIn(
   ]).start();
 }
 
-/** 기기 날짜. 서버 기준 시각(asOf)이 오기 전 처음 보일 달을 정할 때만 쓴다. */
-function getDeviceToday(): DateKey {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 /**
  * 일정 탭(PRE-04, Figma 07 `1720:2330`). 내 신청 일정과 관심 지역 공고 접수를 한 달력에 보인다.
  * 내 신청 일정은 -254, 관심 지역 공고 접수는 A21을 한 달씩 부르고, 관심 지역은 홈과 같은 기기 저장값을 쓴다.
@@ -82,7 +80,7 @@ export function ScheduleScreen() {
   const bottomNavigationInset = useBottomNavigationInset();
   const { regions, loadError: regionError } = useInterestRegions();
   const regionCodes = regions === null ? [] : toRegionCodes(regions);
-  const baseToday = isMockApi ? MOCK_TODAY : getDeviceToday();
+  const baseToday = isMockApi ? MOCK_TODAY : getTodayDateKey();
   const [monthStart, setMonthStart] = useState(() => getMonthStart(baseToday));
   // 마지막으로 연 그날 카드의 날짜(달력의 하늘색 원). 고르기 전에는 null(Figma C5안처럼 오늘 원만 보인다).
   const [selectedDate, setSelectedDate] = useState<DateKey | null>(null);

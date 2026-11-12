@@ -4,11 +4,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { LinkLabel } from '@/components/LinkLabel';
-import { getAsOfDate } from '@/features/announcements/receipt';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { formatMonthDotDayWeekday } from '@/utils/date';
+import { formatMonthDotDayWeekday, getAsOfDate } from '@/utils/date';
 
 import { getDocumentEntryLabel, type DocumentProgressSummary } from '../documentProgress';
 import { getDueLine, getGuideCopy } from '../nextTaskGuide';

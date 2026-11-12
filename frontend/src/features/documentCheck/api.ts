@@ -1,6 +1,7 @@
 // 서류 체크 API(B16·B20·B21·B22). mock 모드에서는 api/mocks가 mocks.ts로 답한다.
 
 import { requestApi, requestApiWithoutData } from '@/api/client';
+import { getApplicationPath } from '@/features/application/api';
 
 import type {
   ApplicationDocumentsResponse,
@@ -9,10 +10,6 @@ import type {
   DocumentProgressResponse,
   DocumentStage,
 } from './types';
-
-function getApplicationPath(applicationId: string): string {
-  return `/me/housing-applications/${encodeURIComponent(applicationId)}`;
-}
 
 /**
  * B20 서류 목록. 필수 서류와 해당자 서류를 함께 내린다.

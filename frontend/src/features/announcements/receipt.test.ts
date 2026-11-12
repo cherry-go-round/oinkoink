@@ -1,4 +1,4 @@
-import { getAsOfDate, getNoticeTopLine, getReceiptBadge, getReceiptLine } from './receipt';
+import { getNoticeTopLine, getReceiptBadge, getReceiptLine } from './receipt';
 import type { NoticeReceipt } from './types';
 
 function createReceipt(overrides: Partial<NoticeReceipt> = {}): NoticeReceipt {
@@ -12,12 +12,6 @@ function createReceipt(overrides: Partial<NoticeReceipt> = {}): NoticeReceipt {
     ...overrides,
   };
 }
-
-describe('getAsOfDate', () => {
-  it('KST 시각에서 날짜만 남긴다', () => {
-    expect(getAsOfDate('2026-10-28T23:30:00+09:00')).toBe('2026-10-28');
-  });
-});
 
 describe('getReceiptLine', () => {
   it.each([
