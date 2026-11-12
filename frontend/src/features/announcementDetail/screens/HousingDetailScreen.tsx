@@ -28,7 +28,7 @@ import { useDepositConversions } from '../hooks/useDepositConversions';
 import { useFloorPlans } from '../hooks/useFloorPlans';
 import { useHousingUnit } from '../hooks/useHousingUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
-import { filterFloorPlansByRows } from '../floorPlans';
+import { sortFloorPlansByRows } from '../floorPlans';
 import { listPhotoSlides, listUnitPlansWithComplex } from '../photoSlides';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
 import type { DepositConversionDirection, HousingUnitDetail, RentConditionRow } from '../types';
@@ -93,15 +93,19 @@ export function HousingDetailScreen({
   // 평면도(A30)도 부가 정보라 실패하면 칸만 뺀다.
   const floorPlansRequest = useFloorPlans(noticeId);
   const rentRows = detail?.rentConditions.rows;
+  const unitHouseTypes = detail?.unit?.houseTypes;
   const unitFloorPlans = useMemo(
     () =>
       floorPlansRequest.data
-        ? filterFloorPlansByRows(
-            listUnitPlansWithComplex(floorPlansRequest.data.floorPlans, unitName, unitComplex),
+        ? sortFloorPlansByRows(
+            listUnitPlansWithComplex(floorPlansRequest.data.floorPlans, unitName, unitComplex, [
+              ...(unitHouseTypes ?? []),
+              ...(rentRows ?? []).map((row) => row.houseType),
+            ]),
             rentRows ?? [],
           )
         : null,
-    [floorPlansRequest.data, unitName, unitComplex, rentRows],
+    [floorPlansRequest.data, unitName, unitComplex, unitHouseTypes, rentRows],
   );
   const heroSlides = useMemo(
     () => listPhotoSlides(unitComplex?.photo, unitFloorPlans ?? []),

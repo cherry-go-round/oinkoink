@@ -70,6 +70,22 @@ describe('listUnitPlansWithComplex', () => {
     ).toEqual(['plan-ochi']);
   });
 
+  it('keeps only the unit house types among the joined complex plans', () => {
+    const ochiPlans = [
+      createPlan('ochi-26a', '26A', 'https://s3/ochi-26a.jpg', '광주 오치1'),
+      createPlan('ochi-31a', '31A', 'https://s3/ochi-31a.jpg', '광주 오치1'),
+    ];
+
+    expect(
+      listUnitPlansWithComplex(
+        ochiPlans,
+        '영구임대주택 (서하로194번길 6)',
+        { name: '광주 오치1' },
+        ['31A'],
+      ).map((plan) => plan.fileId),
+    ).toEqual(['ochi-31a']);
+  });
+
   it('keeps the name match first and is empty without a complex', () => {
     expect(listUnitPlansWithComplex(plans, '광주 두암4', { name: '광주 오치1' })).toHaveLength(1);
     expect(listUnitPlansWithComplex(plans, '영구임대주택', null)).toEqual([]);
