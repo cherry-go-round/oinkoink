@@ -80,7 +80,7 @@ V<yyyyMMddHHmm>__<설명>.sql
 
 ## 시연용 테스트 계정 (S15P31A303-399)
 
-`V202611040840__add_member_login_credentials.sql`이 `member`에 `login_id`·`password_hash`를 더하고, 시작 화면의 아이디·비밀번호 로그인(`POST /api/auth/login`)에 쓸 테스트 계정을 넣는다. QA용 계정 10개는 `V202611041030__seed_qa_test_accounts.sql`이 더한다. 아이디·비밀번호 회원가입은 없다.
+`V202611040840__add_member_login_credentials.sql`이 `member`에 `login_id`·`password_hash`를 더하고, 시작 화면의 아이디·비밀번호 로그인(`POST /api/auth/login`)에 쓸 테스트 계정을 넣는다. QA용 계정 10개는 `V202611041030__seed_qa_test_accounts.sql`이, qx16(최종 시연)·qx10~qx24(11/12 팀 QA)은 `V202611111751__seed_qx16_to_qx24_accounts.sql`(S15P31A303-677)이 더한다. 아이디·비밀번호 회원가입은 없다.
 
 모든 계정은 필수 약관 3종에 동의했고 온보딩 미완료로 시작한다.
 
@@ -97,6 +97,13 @@ V<yyyyMMddHHmm>__<설명>.sql
 | `qx14` | `REDACTED_PASSWORD` | QA |
 | `qx09` | `REDACTED_PASSWORD` | QA |
 | `qx12` | `REDACTED_PASSWORD` | QA |
+| `qx16` | `REDACTED_PASSWORD` | 시연 |
+| `qx10` | `REDACTED_PASSWORD` | QA |
+| `qx13` | `REDACTED_PASSWORD` | QA |
+| `qx21` | `REDACTED_PASSWORD` | QA |
+| `qx11` | `REDACTED_PASSWORD` | QA |
+| `qx23` | `REDACTED_PASSWORD` | QA |
+| `qx24` | `REDACTED_PASSWORD` | QA |
 
 - 개발 서버 DB에도 들어가는 시연용 계정이다. 개인정보를 넣지 않는다.
 - DB에는 BCrypt 해시만 있다. 계정을 더하거나 비밀번호를 바꿀 때는 새 마이그레이션으로 하고 이 표를 고친다.
