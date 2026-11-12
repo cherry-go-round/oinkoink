@@ -14,20 +14,20 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository;
-import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordDetail;
-import com.oinkoink.domain.housingapplication.application.ApplicationRecordQueryRepository.RecordSummary;
-import com.oinkoink.domain.housingapplication.application.DocumentSubmissionQueryRepository;
-import com.oinkoink.domain.housingapplication.application.DocumentSubmissionQueryRepository.Submission;
-import com.oinkoink.domain.notice.application.NoticeQueryRepository;
-import com.oinkoink.domain.notice.application.NoticeQueryRepository.NoticeVersion;
-import com.oinkoink.domain.notice.application.NoticeQueryRepository.ScheduleItem;
-import com.oinkoink.domain.notification.application.DeadlineCandidateService;
-import com.oinkoink.domain.notification.application.DeadlineMessage;
-import com.oinkoink.domain.notification.application.NotificationPreferencesService;
-import com.oinkoink.domain.notification.application.PushNotification;
-import com.oinkoink.domain.notification.application.PushNotification.Type;
-import com.oinkoink.domain.notification.application.dto.response.NotificationPreferencesResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository.RecordDetail;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository.RecordSummary;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentSubmissionQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentSubmissionQueryRepository.Submission;
+import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
+import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.ScheduleItem;
+import com.oinkoink.domain.notification.deadline.application.DeadlineCandidateService;
+import com.oinkoink.domain.notification.deadline.application.DeadlineMessage;
+import com.oinkoink.domain.notification.delivery.application.PushNotification;
+import com.oinkoink.domain.notification.delivery.application.PushNotification.Type;
+import com.oinkoink.domain.notification.settings.application.NotificationPreferencesService;
+import com.oinkoink.domain.notification.settings.application.dto.response.NotificationPreferencesResponse;
 
 class DeadlineCandidateServiceTest {
     @Test

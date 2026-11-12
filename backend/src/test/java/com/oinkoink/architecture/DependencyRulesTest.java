@@ -32,11 +32,11 @@ class DependencyRulesTest {
 
     @ArchTest
     static final ArchRule DOMAIN_LAYER_DOES_NOT_DEPEND_ON_OTHER_LAYERS = noClasses()
-        .that().resideInAPackage(BUSINESS_MODULES + ".*.domain..")
+        .that().resideInAPackage(BUSINESS_MODULES + ".*.*.domain..")
         .should().dependOnClassesThat().resideInAnyPackage(
-            BUSINESS_MODULES + ".*.presentation..",
-            BUSINESS_MODULES + ".*.application..",
-            BUSINESS_MODULES + ".*.infrastructure..");
+            BUSINESS_MODULES + ".*.*.presentation..",
+            BUSINESS_MODULES + ".*.*.application..",
+            BUSINESS_MODULES + ".*.*.infrastructure..");
 
     @ArchTest
     static final ArchRule GLOBAL_DOES_NOT_DEPEND_ON_BUSINESS_MODULES = noClasses()
@@ -52,7 +52,7 @@ class DependencyRulesTest {
     @ArchTest
     static void presentationIsUsedOnlyByItsOwnPresentation(JavaClasses classes) {
         for (String module : orderedModules()) {
-            String presentation = BUSINESS_MODULES + "." + module + ".presentation..";
+            String presentation = BUSINESS_MODULES + "." + module + ".*.presentation..";
             noClasses()
                 .that().resideOutsideOfPackage(presentation)
                 .should().dependOnClassesThat().resideInAPackage(presentation)

@@ -1,0 +1,32 @@
+package com.oinkoink.domain.notice.search.application;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.oinkoink.domain.notice.search.application.dto.request.NoticeSearchServiceRequest;
+
+/**
+ * 공고 목록 읽기 계약(A11·A14·A20). 읽기만 한다. 결과는 필터·정렬·카드 조립 전의 {@link NoticeCandidate}다.
+ */
+public interface NoticeListQueryRepository {
+
+    /**
+     * 검색 조건에 맞는 공고. 지역·판정 결과 필터와 정렬은 서비스가 한다.
+     */
+    List<NoticeCandidate> findNotices(NoticeSearchServiceRequest query);
+
+    /**
+     * 공고 하나를 목록 카드와 같은 집계로 읽는다(A14 공고 요약, -299). 접수·호수 값이 목록과 어긋나지 않게 같은 SQL을 쓴다.
+     */
+    Optional<NoticeCandidate> findNotice(String noticeId);
+
+    /**
+     * 공통 지역 사전 전체. 지역 코드 순서대로.
+     */
+    List<NoticeRegionOption> findRegions();
+
+    /**
+     * 목록 입력은 지역 이름이다. 정식명·별칭을 코드로 바꾸며 옛 광역명은 해당 옛 시·군·구만 선택한다.
+     */
+    List<String> findRegionCodes(List<String> names);
+}

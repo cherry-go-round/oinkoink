@@ -22,12 +22,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.oinkoink.domain.member.application.AuthService;
-import com.oinkoink.domain.notification.application.PushDeliveryService;
-import com.oinkoink.domain.notification.application.PushDeliveryWorker;
-import com.oinkoink.domain.notification.application.PushGateway;
-import com.oinkoink.domain.notification.application.PushNotification;
-import com.oinkoink.domain.notification.infrastructure.PushDeliveryRepository;
+import com.oinkoink.domain.member.session.application.AuthService;
+import com.oinkoink.domain.notification.delivery.application.PushDeliveryService;
+import com.oinkoink.domain.notification.delivery.application.PushDeliveryWorker;
+import com.oinkoink.domain.notification.delivery.application.PushGateway;
+import com.oinkoink.domain.notification.delivery.application.PushNotification;
+import com.oinkoink.domain.notification.delivery.infrastructure.PushDeliveryDao;
 import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -39,7 +39,7 @@ class PushDeliveryIntegrationTest {
     @Autowired private JdbcClient jdbc;
     @Autowired private PushDeliveryService service;
     @Autowired private PushDeliveryWorker worker;
-    @Autowired private PushDeliveryRepository repository;
+    @Autowired private PushDeliveryDao repository;
     @Autowired private Clock clock;
     @Autowired private TransactionTemplate transaction;
     @MockitoBean private PushGateway gateway;

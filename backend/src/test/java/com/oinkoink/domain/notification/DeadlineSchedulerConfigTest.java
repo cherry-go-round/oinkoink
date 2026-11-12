@@ -9,13 +9,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.oinkoink.domain.notice.application.NoticeBatchScheduler;
-import com.oinkoink.domain.notice.infrastructure.config.NoticeBatchSchedulerConfig;
-import com.oinkoink.domain.notification.application.DeadlineCandidateService;
-import com.oinkoink.domain.notification.application.DeadlineNotificationScheduler;
-import com.oinkoink.domain.notification.application.DeadlineSnapshotService;
-import com.oinkoink.domain.notification.application.PushDeliveryService;
-import com.oinkoink.domain.notification.infrastructure.config.DeadlineSchedulerConfig;
+import com.oinkoink.domain.notice.batch.application.NoticeBatchScheduler;
+import com.oinkoink.domain.notice.batch.infrastructure.config.NoticeBatchSchedulerConfig;
+import com.oinkoink.domain.notification.deadline.application.DeadlineCandidateService;
+import com.oinkoink.domain.notification.deadline.application.DeadlineNotificationScheduler;
+import com.oinkoink.domain.notification.deadline.application.DeadlineSnapshotService;
+import com.oinkoink.domain.notification.deadline.infrastructure.config.DeadlineSchedulerConfig;
+import com.oinkoink.domain.notification.delivery.application.PushDeliveryService;
 
 class DeadlineSchedulerConfigTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()

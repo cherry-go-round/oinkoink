@@ -17,4 +17,4 @@
 
 업무 예외의 코드·변환은 업무 모듈의 presentation advice에 둔다. global에서 업무 모듈을 import하지 않는다. 응답 계약과 로그 정책은 [백엔드 README](../../../../../../README.md#공통-api-응답예외-처리), 결정 배경은 [ADR 0002](../../../../../../docs/adr/0002-common-api-response-and-errors.md)를 참고한다.
 
-기존 판정 전용 설정 두 클래스는 `domain/judgment/infrastructure/config`에 있다. HTTP 클라이언트 설정이라도 특정 업무에만 쓰이면 그 업무 모듈 안에 둔다.
+기존 판정 전용 설정 두 클래스는 `domain/judgment/assessment/infrastructure/config`에 있다. HTTP 클라이언트 설정이라도 특정 업무에만 쓰이면 그 업무 모듈 안에 둔다.

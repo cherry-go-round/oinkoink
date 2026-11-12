@@ -22,9 +22,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.oinkoink.domain.member.application.AuthService;
-import com.oinkoink.domain.member.application.dto.response.TokenResponse;
-import com.oinkoink.domain.notification.application.NotificationPreferencesService;
+import com.oinkoink.domain.member.session.application.AuthService;
+import com.oinkoink.domain.member.session.application.dto.response.TokenResponse;
+import com.oinkoink.domain.notification.settings.application.NotificationPreferencesService;
 import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
 
