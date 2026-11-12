@@ -15,13 +15,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.oinkoink.domain.notification.infrastructure.DeadlineSnapshotRepository;
+import com.oinkoink.domain.notification.deadline.infrastructure.DeadlineSnapshotDao;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 @SpringBootTest(properties = "management.server.port=0")
 @Import(TestcontainersConfiguration.class)
 class DeadlineSnapshotIntegrationTest {
-    @Autowired private DeadlineSnapshotRepository snapshots;
+    @Autowired private DeadlineSnapshotDao snapshots;
     @Autowired private TransactionTemplate transaction;
     @Autowired private JdbcClient jdbc;
 

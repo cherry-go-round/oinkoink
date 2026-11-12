@@ -18,24 +18,24 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import com.oinkoink.domain.notification.application.DeadlineCandidateService;
-import com.oinkoink.domain.notification.application.DeadlineCandidateService.Deadline;
-import com.oinkoink.domain.notification.application.DeadlineMessage;
-import com.oinkoink.domain.notification.application.DeadlineNotificationScheduler;
-import com.oinkoink.domain.notification.application.DeadlineSnapshotService;
-import com.oinkoink.domain.notification.application.DeadlineTargetQueryRepository;
-import com.oinkoink.domain.notification.application.DeadlineTargetQueryRepository.Target;
-import com.oinkoink.domain.notification.application.PushDeliveryService;
-import com.oinkoink.domain.notification.application.PushNotification;
-import com.oinkoink.domain.notification.application.PushNotification.Type;
-import com.oinkoink.domain.notification.infrastructure.DeadlineSnapshotRepository;
+import com.oinkoink.domain.notification.deadline.application.DeadlineCandidateService;
+import com.oinkoink.domain.notification.deadline.application.DeadlineCandidateService.Deadline;
+import com.oinkoink.domain.notification.deadline.application.DeadlineMessage;
+import com.oinkoink.domain.notification.deadline.application.DeadlineNotificationScheduler;
+import com.oinkoink.domain.notification.deadline.application.DeadlineSnapshotService;
+import com.oinkoink.domain.notification.deadline.application.DeadlineTargetQueryRepository;
+import com.oinkoink.domain.notification.deadline.application.DeadlineTargetQueryRepository.Target;
+import com.oinkoink.domain.notification.deadline.infrastructure.DeadlineSnapshotDao;
+import com.oinkoink.domain.notification.delivery.application.PushDeliveryService;
+import com.oinkoink.domain.notification.delivery.application.PushNotification;
+import com.oinkoink.domain.notification.delivery.application.PushNotification.Type;
 
 class DeadlineNotificationSchedulerTest {
     @Test
     void selectsOnlyThreeDaysAndEligibleSameDayAtKoreanDateBoundary() {
         var applications = mock(DeadlineTargetQueryRepository.class);
         var candidates = mock(DeadlineCandidateService.class);
-        var repository = mock(DeadlineSnapshotRepository.class);
+        var repository = mock(DeadlineSnapshotDao.class);
         var snapshots = new DeadlineSnapshotService(applications, candidates, repository);
         LocalDate today = LocalDate.of(2026, 11, 10);
         when(repository.start(today)).thenReturn(true);
@@ -91,7 +91,7 @@ class DeadlineNotificationSchedulerTest {
     void shortPeriodSkipsEarlyReminderAndSameDayUsesOneLogicalKey() {
         var applications = mock(DeadlineTargetQueryRepository.class);
         var candidates = mock(DeadlineCandidateService.class);
-        var repository = mock(DeadlineSnapshotRepository.class);
+        var repository = mock(DeadlineSnapshotDao.class);
         var snapshots = new DeadlineSnapshotService(applications, candidates, repository);
         LocalDate start = LocalDate.of(2026, 10, 16);
         var startEvent = new Deadline(Type.APPLICATION_DEADLINE, "DOC_SUBMIT", start, null);
@@ -115,7 +115,7 @@ class DeadlineNotificationSchedulerTest {
     void threeDayReminderOnStartIsCombinedAndLaterReminderStaysSeparate() {
         var applications = mock(DeadlineTargetQueryRepository.class);
         var candidates = mock(DeadlineCandidateService.class);
-        var repository = mock(DeadlineSnapshotRepository.class);
+        var repository = mock(DeadlineSnapshotDao.class);
         var snapshots = new DeadlineSnapshotService(applications, candidates, repository);
         LocalDate start = LocalDate.of(2026, 10, 16);
         var startEvent = new Deadline(Type.APPLICATION_DEADLINE, "DOC_SUBMIT", start, null);

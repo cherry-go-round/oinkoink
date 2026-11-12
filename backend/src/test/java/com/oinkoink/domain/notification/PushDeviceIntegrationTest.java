@@ -20,10 +20,10 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.member.application.AuthService;
-import com.oinkoink.domain.member.application.dto.response.TokenResponse;
-import com.oinkoink.domain.member.application.exception.InvalidRefreshTokenException;
-import com.oinkoink.domain.notification.application.PushDeviceService;
+import com.oinkoink.domain.member.session.application.AuthService;
+import com.oinkoink.domain.member.session.application.dto.response.TokenResponse;
+import com.oinkoink.domain.member.session.application.exception.InvalidRefreshTokenException;
+import com.oinkoink.domain.notification.device.application.PushDeviceService;
 import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
 

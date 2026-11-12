@@ -7,9 +7,9 @@ import java.time.LocalTime;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.notification.application.DeadlineCandidateService.Deadline;
-import com.oinkoink.domain.notification.application.DeadlineMessage;
-import com.oinkoink.domain.notification.application.PushNotification.Type;
+import com.oinkoink.domain.notification.deadline.application.DeadlineCandidateService.Deadline;
+import com.oinkoink.domain.notification.deadline.application.DeadlineMessage;
+import com.oinkoink.domain.notification.delivery.application.PushNotification.Type;
 
 class DeadlineMessageTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 10);

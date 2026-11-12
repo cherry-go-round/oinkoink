@@ -17,18 +17,28 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 /**
  * 계층 안의 하위 패키지와 타입 이름 규칙. 규칙의 원본은 backend/AGENTS.md "패키지 배치"다.
  *
- * <p>제품 코드의 모든 업무 모듈을 검사한다. 패키지는 와일드카드({@code domain.*.application})로 지정하므로 새 모듈도
- * 목록 없이 걸린다. 타입 이름의 접미사로 대상을 고르므로 접미사가 없는 타입은 검사하지 못한다. 대상이 하나도 없는
+ * <p>제품 코드의 모든 업무 모듈을 검사한다. 패키지는 모듈·영역 와일드카드({@code domain.*.*.application})로 지정하므로
+ * 새 모듈과 새 영역도 목록 없이 걸린다. 타입 이름의 접미사로 대상을 고르므로 접미사가 없는 타입은 검사하지 못한다. 대상이 하나도 없는
  * 규칙은 실패한다. 기존 위반은 동결하지 않고 코드를 옮겨서 없앤다.
  */
 @AnalyzeClasses(packages = "com.oinkoink", importOptions = ImportOption.DoNotIncludeTests.class)
 class PackagePlacementRulesTest {
 
     private static final String BUSINESS_MODULES = "com.oinkoink.domain";
-    private static final String APPLICATION = BUSINESS_MODULES + ".*.application";
-    private static final String PRESENTATION = BUSINESS_MODULES + ".*.presentation";
+    private static final String APPLICATION = BUSINESS_MODULES + ".*.*.application";
+    private static final String PRESENTATION = BUSINESS_MODULES + ".*.*.presentation";
     private static final String OPEN_API_ANNOTATIONS = "io.swagger..";
     private static final String QUERY_CONTRACT_SUFFIX = "QueryRepository";
+
+    /** 모듈 바로 아래에는 영역만 둔다. 모듈 루트나 영역 루트에 놓인 타입, 네 계층이 아닌 패키지가 여기에 걸린다. */
+    @ArchTest
+    static final ArchRule BUSINESS_CLASSES_RESIDE_IN_A_LAYER_OF_AN_AREA = classes()
+        .that().resideInAPackage(BUSINESS_MODULES + "..")
+        .should().resideInAnyPackage(
+            PRESENTATION + "..",
+            APPLICATION + "..",
+            BUSINESS_MODULES + ".*.*.domain..",
+            BUSINESS_MODULES + ".*.*.infrastructure..");
 
     /** 응답 필드의 문서 애너테이션도 여기에 걸린다. 응답 타입은 application에 있기 때문이다. */
     @ArchTest
@@ -75,7 +85,7 @@ class PackagePlacementRulesTest {
         .that().resideInAPackage(BUSINESS_MODULES + "..")
         .and().areNotInterfaces()
         .and().haveSimpleNameEndingWith(QUERY_CONTRACT_SUFFIX)
-        .should().resideInAPackage(BUSINESS_MODULES + ".*.infrastructure..")
+        .should().resideInAPackage(BUSINESS_MODULES + ".*.*.infrastructure..")
         .andShould(implementAQueryContract());
 
     /** Controller 안에 선언한 요청 record도 presentation 루트에 속하므로 여기에 걸린다. */

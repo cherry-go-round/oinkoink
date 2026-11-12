@@ -1,0 +1,376 @@
+package com.oinkoink.domain.judgment.assessment.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.oinkoink.domain.judgment.additionalquestion.application.QuestionResolverFactory;
+import com.oinkoink.domain.judgment.assessment.application.dto.response.AssessmentFailureReason;
+import com.oinkoink.domain.judgment.assessment.application.dto.response.AssessmentResponse;
+import com.oinkoink.domain.judgment.assessment.application.dto.response.Freshness;
+import com.oinkoink.domain.judgment.assessment.application.dto.response.JudgmentStatus;
+import com.oinkoink.domain.judgment.assessment.domain.AssessmentRecord;
+import com.oinkoink.domain.judgment.assessment.infrastructure.AssessmentRecordMapper;
+import com.oinkoink.domain.judgment.assessment.infrastructure.AssessmentRecordRepository;
+import com.oinkoink.domain.judgment.assessment.infrastructure.ReuseKeyCalculator;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentClient;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJsonMapper;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentRequestFactory;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentResult;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.BatchItem;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Judged;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.noticeanswer.application.MyTrackQueryRepository;
+import com.oinkoink.domain.judgment.noticeanswer.infrastructure.NoticeAnswerDao;
+import com.oinkoink.domain.member.profile.application.MemberProfileQueryService;
+import com.oinkoink.domain.notice.detail.application.NoticeTrackQueryRepository;
+import com.oinkoink.domain.notice.search.application.NoticeJudgmentPort.Judgment;
+import com.oinkoink.domain.notice.search.application.NoticeJudgmentPort.Status;
+import com.oinkoink.support.TestClocks;
+import com.oinkoink.support.TestcontainersConfiguration;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 판정 기록 저장·재사용·판정 개방 여부·이전 기준 결과를 실제 DB(-228 DDL)로 본다(-236 해야 할 일 7, 민수).
+ * 공고 판정은 A2({@link NoticeAssessmentService#createAssessment})로 부른다(-574, 예전 단건 판정 경로에서 옮김).
+ * U4 테스트 27~29의 판정 상태와 다건 조회의 DB 조회(-280)도 여기서 본다.
+ *
+ * <p>판정 API는 가짜(Mockito)이고 182 정답 U4-08 응답을 돌려준다. 시계는 테스트마다 고정해 서비스를 직접 만든다.
+ * A2는 공고의 현재 버전으로 판정하므로, 판정할 버전을 {@link #makeCurrent}로 현재 버전으로 둔다.
+ * 픽스처(judgment/record-fixture.sql)와 기록은 테스트 트랜잭션 안에서 넣고 테스트가 끝나면 되돌린다.
+ */
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+@Transactional
+@Sql({"/judgment/record-fixture.sql", "/judgment/profile-fixture.sql"})
+class NoticeJudgmentRecordTest {
+
+    private long minsu;
+    private static final String NOTICE = "N-M08";
+    private static final String V1 = "NV-M08-1";
+    private static final String V2 = "NV-M08-2";
+    private static final Instant OCT_26 = Instant.parse("2026-10-26T03:00:00Z");
+    private static final Instant OCT_26_EVENING = Instant.parse("2026-10-26T12:00:00Z");
+    private static final Instant OCT_27 = Instant.parse("2026-10-27T03:00:00Z");
+
+    private final JsonMapper mapper = JudgmentJsonMapper.create();
+
+    @Autowired
+    private NoticeTrackQueryRepository noticeTrackQuery;
+
+    @Autowired
+    private QuestionResolverFactory questionResolverFactory;
+
+    @Autowired
+    private MemberProfileQueryService memberProfiles;
+
+    @Autowired
+    private MyTrackQueryRepository myTrackQuery;
+
+    @Autowired
+    private NoticeAnswerDao noticeAnswerRepository;
+
+    @Autowired
+    private AssessmentRecordRepository recordRepository;
+
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    @Autowired
+    private MemberProfileSnapshotService profileReader;
+
+    private JudgmentClient judgmentClient;
+
+    @BeforeEach
+    void setUp() {
+        judgmentClient = mock(JudgmentClient.class);
+        minsu = memberIdOf("minsu");
+        makeCurrent(V1);
+    }
+
+    @Test
+    void recordKeepsWhatIsNeededToReproduce() throws IOException {
+        answerJudged(V1, 0, false);
+
+        serviceAt(OCT_26).createAssessment(minsu, NOTICE);
+
+        AssessmentRecord record = recordRepository.findAll().getFirst();
+        assertThat(record.getRuleRevision()).isZero();
+        assertThat(record.getInputVersion()).isEqualTo(7);
+        assertThat(record.getOverallResult()).isEqualTo("ELIGIBLE");
+        assertThat(record.getEngineVersion()).isEqualTo("0.1.0");
+        assertThat(record.getEngineSchemaVersion()).isEqualTo("1.5");
+        assertThat(record.getReuseKey()).matches("^[0-9a-f]{64}$");
+        assertThat(record.getAssessedOnKst()).isEqualTo(LocalDate.of(2026, 10, 26));
+        JsonNode input = mapper.readTree(record.getAssessmentInputJson());
+        assertThat(input.get("notice_version_id").asString()).isEqualTo(V1);
+        assertThat(input.get("judge_date").asString()).isEqualTo("2026-10-26");
+        assertThat(input.get("person").get("profile_version").asInt()).isEqualTo(7);
+        assertThat(input.get("person").get("facts").get("applicant_monthly_income").asInt()).isEqualTo(2800000);
+        assertThat(input.get("person").get("facts").get("residence_sido").asString()).isEqualTo("서울특별시");
+        JsonNode context = mapper.readTree(record.getAssessmentContextJson());
+        assertThat(context.get("judged").get("base_dates").get(0).get("kind").asString()).isEqualTo("NOTICE_DATE");
+        assertThat(context.get("notice").get("best_apply_track_id").asString()).isEqualTo("AT-M08-youth-general");
+        JsonNode tracks = mapper.readTree(record.getConditionAssessmentResultsJson());
+        assertThat(tracks.get(0).get("conditions").isArray()).isTrue();
+        assertThat(mapper.readTree(record.getRankResultsJson()).get(0).get("rank").get("value").asInt())
+            .isEqualTo(3);
+    }
+
+    @Test
+    void storedRecordCannotBeUpdated() throws IOException {
+        answerJudged(V1, 0, false);
+        serviceAt(OCT_26).createAssessment(minsu, NOTICE);
+
+        assertThatThrownBy(() -> jdbcClient.sql("update housing.assessment_record set overall_result = 'INELIGIBLE'")
+            .update())
+            .isInstanceOf(DataAccessException.class)
+            .hasMessageContaining("판정 기록은 변경하지 않고");
+    }
+
+    @Test
+    void correctedNoticeVersionRejudges() throws IOException {
+        NoticeAssessmentService service = serviceAt(OCT_26);
+        answerJudged(V1, 0, false);
+        service.createAssessment(minsu, NOTICE);
+
+        makeCurrent(V2);
+        answerJudged(V2, 0, false);
+        AssessmentResponse response = service.createAssessment(minsu, NOTICE);
+
+        assertThat(response.assessmentState()).isEqualTo(JudgmentStatus.JUDGED);
+        verify(judgmentClient, times(2)).judgeDetail(any());
+        assertThat(countRecords()).isEqualTo(2);
+    }
+
+    @Test
+    void ruleRevisionIncreaseRejudges() throws IOException {
+        NoticeAssessmentService service = serviceAt(OCT_26);
+        answerJudged(V1, 0, false);
+        service.createAssessment(minsu, NOTICE);
+
+        publishRuleRevision(V1, 1);
+        answerJudged(V1, 1, false);
+        service.createAssessment(minsu, NOTICE);
+        service.createAssessment(minsu, NOTICE);
+
+        verify(judgmentClient, times(2)).judgeDetail(any());
+        assertThat(recordRepository.findAll()).extracting(AssessmentRecord::getRuleRevision)
+            .containsExactlyInAnyOrder(0, 1);
+    }
+
+    @Test
+    void applyDateRecordIsReusedOnlyOnSameDay() throws IOException {
+        // 청년 전세임대처럼 신청일 기준 규칙이 있는 공고: 10/26 결과는 10/26에만 쓰고 10/27에는 다시 판정한다
+        answerJudged(V1, 0, true);
+        serviceAt(OCT_26).createAssessment(minsu, NOTICE);
+        AssessmentResponse sameDay = serviceAt(OCT_26_EVENING).getAssessment(minsu, NOTICE);
+
+        AssessmentResponse nextDay = serviceAt(OCT_27).createAssessment(minsu, NOTICE);
+
+        assertThat(sameDay.assessmentState()).isEqualTo(JudgmentStatus.JUDGED);
+        assertThat(nextDay.assessmentState()).isEqualTo(JudgmentStatus.JUDGED);
+        verify(judgmentClient, times(2)).judgeDetail(any());
+        assertThat(recordRepository.findAll()).extracting(AssessmentRecord::getAssessedOnKst)
+            .containsExactlyInAnyOrder(LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 27));
+    }
+
+    @Test
+    void fixedDateRecordIsReusedOnLaterDays() throws IOException {
+        answerJudged(V1, 0, false);
+        serviceAt(OCT_26).createAssessment(minsu, NOTICE);
+
+        AssessmentResponse nextDay = serviceAt(OCT_27).getAssessment(minsu, NOTICE);
+
+        assertThat(nextDay.assessmentState()).isEqualTo(JudgmentStatus.JUDGED);
+        verify(judgmentClient, times(1)).judgeDetail(any());
+    }
+
+    @Test
+    void closedProductIsNotSupportedAndReopeningRejudges() throws IOException {
+        answerJudged(V1, 0, false);
+        serviceAt(OCT_26).createAssessment(minsu, NOTICE);
+
+        setJudgmentEnabled(false, OCT_26_EVENING);
+        AssessmentResponse closed = serviceAt(OCT_26_EVENING).createAssessment(minsu, NOTICE);
+        setJudgmentEnabled(true, OCT_27);
+        AssessmentResponse reopened = serviceAt(OCT_27).createAssessment(minsu, NOTICE);
+
+        assertThat(closed.assessmentState()).isEqualTo(JudgmentStatus.NOT_SUPPORTED);
+        assertThat(closed.tracks()).isEmpty();
+        assertThat(reopened.assessmentState()).isEqualTo(JudgmentStatus.JUDGED);
+        verify(judgmentClient, times(2)).judgeDetail(any());
+        // 닫혀 있는 동안 과거 기록은 지우지 않는다
+        assertThat(countRecords()).isEqualTo(2);
+    }
+
+    // U4 테스트 27~29(판정 상태): 결과 칸이 있는지까지 본다(-280)
+
+    @Test
+    void u4Case27JudgmentErrorHasNoResultAndIsNotRecorded() {
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.JudgmentError<>());
+
+        AssessmentResponse response = serviceAt(OCT_26).createAssessment(minsu, NOTICE);
+
+        assertThat(response.assessmentState()).isEqualTo(JudgmentStatus.FAILED);
+        assertThat(response.failureReason()).isEqualTo(AssessmentFailureReason.REQUEST_FAILED);
+        assertThat(response.freshness()).isEqualTo(Freshness.CURRENT);
+        assertThat(response.defaultTrack()).isNull();
+        assertThat(response.tracks()).isEmpty();
+        assertThat(countRecords()).isZero();
+    }
+
+    @Test
+    void u4Case28FirstAnalysisIsUpdatingWithoutResult() {
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.NotReady<>());
+
+        AssessmentResponse response = serviceAt(OCT_26).createAssessment(minsu, NOTICE);
+
+        assertThat(response.assessmentState()).isEqualTo(JudgmentStatus.UPDATING);
+        assertThat(response.freshness()).isEqualTo(Freshness.CURRENT);
+        assertThat(response.defaultTrack()).isNull();
+        assertThat(response.tracks()).isEmpty();
+    }
+
+    @Test
+    void u4Case29CorrectionShowsPreviousResult() throws IOException {
+        answerJudged(V1, 0, false);
+        serviceAt(OCT_26).createAssessment(minsu, NOTICE);
+
+        // 정정 v2를 처리하는 중이라 판정 API가 NOT_READY로 답한다
+        makeCurrent(V2);
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.NotReady<>());
+        AssessmentResponse response = serviceAt(OCT_27).createAssessment(minsu, NOTICE);
+
+        assertThat(response.assessmentState()).isEqualTo(JudgmentStatus.UPDATING);
+        assertThat(response.freshness()).isEqualTo(Freshness.PREVIOUS);
+        assertThat(countRecords()).isEqualTo(1);
+    }
+
+    @Test
+    void tokenMemberJudgmentsSkipUnknownVersionsAndClosedProducts() throws IOException {
+        JudgmentDetailResponse expected = readU4Expected();
+        BatchItem item = new BatchItem(V1, expected.status(), expected.judged(), expected.notice(), List.of());
+        when(judgmentClient.judgeBatch(any())).thenReturn(List.of(new JudgmentResult.Success<>(item)));
+        NoticeJudgmentService judgmentService = new NoticeJudgmentService(profileReader,
+            new JudgmentRequestFactory(TestClocks.fixedAt(OCT_26)), judgmentClient, noticeTrackQuery,
+            memberProfiles, myTrackQuery, noticeAnswerRepository);
+
+        List<Judgment> judgments = judgmentService.findJudgments(minsu, List.of("NV-NONE-1", V1));
+        setJudgmentEnabled(false, OCT_26_EVENING);
+        List<Judgment> closed = judgmentService.findJudgments(minsu, List.of(V1, V2));
+
+        assertThat(judgments).extracting(Judgment::noticeVersionId).containsExactly(V1);
+        assertThat(judgments.getFirst().status()).isEqualTo(Status.JUDGED);
+        assertThat(closed).extracting(Judgment::status)
+            .containsExactly(Status.NOT_SUPPORTED, Status.NOT_SUPPORTED);
+        verify(judgmentClient, times(1)).judgeBatch(any());
+        assertThat(countRecords()).isZero();
+    }
+
+    private long memberIdOf(String kakaoSubject) {
+        return jdbcClient.sql("select member_id from housing.member where kakao_subject = :subject")
+            .param("subject", kakaoSubject)
+            .query(Long.class)
+            .single();
+    }
+
+    private NoticeAssessmentService serviceAt(Instant instant) {
+        Clock clock = TestClocks.fixedAt(instant);
+        return new NoticeAssessmentService(noticeTrackQuery, profileReader, new JudgmentRequestFactory(clock),
+            judgmentClient, memberProfiles, myTrackQuery, recordRepository, new AssessmentRecordMapper(),
+            new ReuseKeyCalculator(), noticeAnswerRepository, questionResolverFactory, clock, "0.1.0");
+    }
+
+    /** 공고의 현재 버전을 바꾼다. 정정공고가 반영되면 현재 버전이 새 버전으로 바뀐다 */
+    private void makeCurrent(String sourceNoticeVersionId) {
+        jdbcClient.sql("""
+                update housing.notice n
+                set current_notice_version_id = nv.notice_version_id
+                from housing.notice_version nv
+                where nv.source_notice_version_id = :sourceId and n.notice_id = nv.notice_id
+                """)
+            .param("sourceId", sourceNoticeVersionId)
+            .update();
+    }
+
+    /** 182 정답 U4-08(= -183 예시 01)의 응답에서 judged만 이 테스트의 공고 버전·규칙 차수·엔진 버전으로 바꾼다 */
+    private void answerJudged(String noticeVersionId, int ruleRevision, boolean usesApplyDate) throws IOException {
+        JudgmentDetailResponse expected = readU4Expected();
+        Judged base = expected.judged();
+        Judged judged = new Judged(noticeVersionId, ruleRevision, base.schemaVersion(), "0.1.0", base.judgeDate(),
+            base.profileVersion(), usesApplyDate, base.baseDates());
+        JudgmentDetailResponse response = new JudgmentDetailResponse(expected.status(), judged, expected.notice(),
+            expected.tracks(), expected.fieldsToAsk(), expected.applies(), null);
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.Success<>(response));
+    }
+
+    private JudgmentDetailResponse readU4Expected() throws IOException {
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream("judgment/cases/U4-08.json")) {
+            assertThat(input).isNotNull();
+            return mapper.treeToValue(mapper.readTree(input).get("expected"), JudgmentDetailResponse.class);
+        }
+    }
+
+    private void publishRuleRevision(String sourceNoticeVersionId, int ruleRevision) {
+        jdbcClient.sql("""
+                insert into housing.notice_revision
+                    (notice_version_id, rule_revision, processing_status, extracted_at, supporting_objects_json)
+                select notice_version_id, :ruleRevision, 'COMPLETE', now(), '{}'::jsonb
+                from housing.notice_version
+                where source_notice_version_id = :sourceId
+                """)
+            .param("ruleRevision", ruleRevision)
+            .param("sourceId", sourceNoticeVersionId)
+            .update();
+        jdbcClient.sql("""
+                select housing.activate_notice_revision(notice_version_id, :ruleRevision)
+                from housing.notice_version
+                where source_notice_version_id = :sourceId
+                """)
+            .param("ruleRevision", ruleRevision)
+            .param("sourceId", sourceNoticeVersionId)
+            .query()
+            .listOfRows();
+    }
+
+    private void setJudgmentEnabled(boolean enabled, Instant enabledAt) {
+        jdbcClient.sql("""
+                update housing.supply_type_mapping
+                set judgment_enabled = :enabled, judgment_enabled_at = :enabledAt
+                where supply_type_key = 'TEST:youth-purchase'
+                """)
+            .param("enabled", enabled)
+            .param("enabledAt", enabledAt.atOffset(ZoneOffset.UTC))
+            .update();
+    }
+
+    private long countRecords() {
+        return recordRepository.count();
+    }
+
+}
