@@ -524,3 +524,18 @@ def test_estimate_credits_with_cache_and_batch() -> None:
     assert estimate_credits("claude-sonnet-5-5", 100, 100, cache_write_tokens=18_000) == 732
     assert estimate_credits("claude-sonnet-5-5", 100, 100, cache_read_tokens=18_000) == 48
     assert estimate_credits("claude-sonnet-5-5", 1_000, 100, batch=True) == 15
+
+
+def test_credit_rates_match_price_table() -> None:
+    """단가표가 Claude API 가격표(1M 토큰당 달러, 2026-11-03 확인)와 맞는다(528)."""
+    from oinkoink_ai.extract.rules import estimate_credits
+
+    usd_per_mtok = {
+        "claude-sonnet-5-5": (2.00, 10.00),
+        "claude-opus-5-5": (4.00, 20.00),
+        "claude-haiku-5-5": (0.10, 0.50),
+    }
+    for model, (usd_input, usd_output) in usd_per_mtok.items():
+        # 1크레딧 = $0.0001
+        assert estimate_credits(model, 1_000_000, 0) == round(usd_input / 0.0001)
+        assert estimate_credits(model, 0, 1_000_000) == round(usd_output / 0.0001)
