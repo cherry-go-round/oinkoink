@@ -1314,14 +1314,6 @@ export function getRentRowTitle(row: RentConditionRow): string {
   return '공통';
 }
 
-/** 최대 거주기간. 예: '6년 (자녀가 있으면 최대 10년)'. 모르면 null */
-export function getLeaseTermText(leaseTerm: RentConditionRow['leaseTerm']): string | null {
-  if (!leaseTerm || leaseTerm.maxYears === null) {
-    return null;
-  }
-  return leaseTerm.note ? `${leaseTerm.maxYears}년 (${leaseTerm.note})` : `${leaseTerm.maxYears}년`;
-}
-
 // 보증금 전환(A18). 계산은 BE가 하고(`steps`), FE는 고른 단계와 기본 금액의 차이만 문장으로 만든다.
 
 /** 계산할 수 없는 상태의 안내. 계산 가능(AVAILABLE)이면 null */

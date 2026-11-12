@@ -131,7 +131,7 @@ export async function listDepositConversions(
 }
 
 /**
- * 주택 상세. A17에 단지 이름·주소·공고명이 없어 A14·A15를, 입주 예정은 A16을 함께 부른다.
+ * 주택 상세. A17에 단지 이름·주소·공고명이 없어 A14·A15를 함께 부른다.
  * 보증금 전환(A18)은 실패해도 임대 조건 표가 보이도록 화면이 따로 부른다(`listDepositConversions`).
  */
 export async function getHousingUnit(
@@ -139,17 +139,15 @@ export async function getHousingUnit(
   recruitUnitId: string,
   trackId: string | null,
 ): Promise<HousingUnitDetail> {
-  const [summary, recruitUnits, rentConditions, schedule] = await Promise.all([
+  const [summary, recruitUnits, rentConditions] = await Promise.all([
     getAnnouncementSummary(noticeId),
     listHousingUnits(noticeId, trackId),
     listRentConditions(noticeId, recruitUnitId, trackId),
-    listScheduleEvents(noticeId, trackId),
   ]);
   return {
     summary,
     unit: recruitUnits.units.find((unit) => unit.recruitUnitId === recruitUnitId) ?? null,
     rentConditions,
-    moveInEvent: schedule.events.find((event) => event.event === 'MOVE_IN') ?? null,
   };
 }
 

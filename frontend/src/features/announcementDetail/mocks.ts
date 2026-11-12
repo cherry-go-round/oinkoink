@@ -1236,6 +1236,7 @@ export function findMockFloorPlans(noticeId: string): NoticeFloorPlansResponse {
  * 받은 값, 종류별 가까운 3곳까지)이다. 단지가 둘이라 지도 핀으로 단지를 바꾸는 것을 볼 수 있다.
  * 버스 정류장(반경 500m)은 구리갈매가 TAGO, 강동리엔파크가 서울시 API에서 받은 값이다(-522).
  * 모집단위 목(구리갈매역세권 A-1블록)은 구리갈매와만 이름이 맞아 주택 상세에는 그 단지만 보인다.
+ * 다산역 행복주택은 주택 상세 위치 칸 확인용으로 더했다(-753).
  * 구리갈매에는 사진 묶음(-739)을 볼 수 있게 단지 사진을 넣었다.
  */
 export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
@@ -1791,6 +1792,33 @@ export function findMockComplexes(noticeId: string): NoticeComplexesResponse {
                   longitude: 127.1805,
                 },
               ],
+            },
+          ],
+        },
+      },
+      // 화면 확인용(-753): 다산역 주택 상세에 위치·주변 시설 칸이 보이게 한다. 좌표·거리는 지도로 잡은 대략값이다.
+      {
+        name: '다산역 행복주택',
+        address: '경기도 남양주시 다산동',
+        latitude: 37.6236,
+        longitude: 127.1532,
+        nearby: {
+          radiusM: 1000,
+          categories: [
+            {
+              code: 'SW8',
+              label: '지하철역',
+              count: 1,
+              places: [
+                { name: '다산역 8호선', distanceM: 280, latitude: 37.6247, longitude: 127.1508 },
+              ],
+            },
+            {
+              code: 'BUS',
+              label: '버스 정류장',
+              radiusM: 500,
+              count: 1,
+              places: [{ name: '다산역', distanceM: 190, latitude: 37.6243, longitude: 127.1515 }],
             },
           ],
         },
