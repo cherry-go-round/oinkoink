@@ -105,3 +105,7 @@ uv run python -m oinkoink_ai.evaluation.metrics --label <이름> \
 ## 추출 정확도 (S15P31A303-545)
 
 일정·금액·서류의 원문 체크리스트 채점(지표 계획 3-2)은 `python -m oinkoink_ai.evaluation.extraction_check`로 낸다. 정답·채점 방법·첫 결과(2026-11-12, 공고 14건: 일정 날짜 142/172, 금액 803/936, 서류 recall 465/540)는 [extraction/README.md](extraction/README.md)에 있다.
+
+## 파싱 비교 (S15P31A303-519)
+
+Upstage Document Parse와 pdfplumber를 LH 「공고문(hwp)」(HWPX) 정답으로 견준 값은 `python -m oinkoink_ai.evaluation.parser_compare`로 낸다. 첫 결과(2026-11-12, 개발셋 LH 공고 8건·186쪽: 표 칸 일치 84.4% 대 75.6%, 행 전체 일치 72.2% 대 50.2%, 글자 오류율 0.9% 대 7.6%, Upstage 쪽당 0.01달러)와 채점 방법·추천은 [519 결과 문서](../../docs/result/ai/S15P31A303-519-parser-compare.md)에 있다.
