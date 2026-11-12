@@ -100,7 +100,7 @@ export function HomeScreen() {
     animation.start();
     return () => animation.stop();
   }, [entryOpacity, isEntering]);
-  // 내 공고 카드의 중복신청 안내 「제한 내용 확인 ›」(A8 DUPLICATE_RESTRICTION).
+  // 내 공고 카드의 중복신청 안내 「공고문 안내 보기 ›」(A8 DUPLICATE_RESTRICTION).
   const noticeEvidence = useMultipleApplicationEvidenceSheet();
   const [scenario, setScenario] = useState<MockScenarioKey>(DEFAULT_MOCK_SCENARIO);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);

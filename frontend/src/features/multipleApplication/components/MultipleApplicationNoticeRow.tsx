@@ -10,7 +10,7 @@ import type { MultipleApplicationLabel, MultipleApplicationNoticeLine } from '..
 
 interface MultipleApplicationNoticeRowProps {
   line: MultipleApplicationNoticeLine;
-  /** 「제한 내용 확인 ›」. 근거 시트(A8 DUPLICATE_RESTRICTION)를 연다 */
+  /** 「공고문 안내 보기 ›」. 근거 시트(A8 DUPLICATE_RESTRICTION)를 연다 */
   onEvidencePress: (line: MultipleApplicationNoticeLine) => void;
   /** 상태 등록·결과 등록·상태 확인. 없으면 버튼을 숨긴다(07-6은 상태 수정 카드가 따로 있다) */
   onActionPress?: (line: MultipleApplicationNoticeLine) => void;
@@ -55,7 +55,7 @@ export function MultipleApplicationNoticeRow({
           </Pressable>
         ) : null}
         <Pressable accessibilityRole="link" onPress={() => onEvidencePress(line)} hitSlop={8}>
-          <LinkLabel label="제한 내용 확인" style={styles.link} />
+          <LinkLabel label="공고문 안내 보기" style={styles.link} />
         </Pressable>
       </View>
     </InfoBox>

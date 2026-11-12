@@ -857,6 +857,25 @@ describe('공고 정보 첨부 줄 문구', () => {
     ]);
   });
 
+  test('형식이 OTHER면 코드 대신 파일명 확장자를 쓰고, 확장자도 없으면 형식을 뺀다', () => {
+    const image = createNoticeFile({
+      fileId: 'a',
+      kind: 'OTHER',
+      format: 'OTHER',
+      fileName: '완주삼례_위치도.jpg',
+    });
+    const noExtension = createNoticeFile({
+      fileId: 'b',
+      kind: 'OTHER',
+      format: 'OTHER',
+      fileName: '배치도',
+    });
+    expect(pickRowCopy(getNoticeFileSections([image, noExtension], null).documents)).toEqual([
+      { title: '완주삼례_위치도', description: 'JPG · 내려받기', isRequired: false },
+      { title: '배치도', description: '내려받기', isRequired: false },
+    ]);
+  });
+
   test('파일명이 비었으면 기관 라벨 → 종류 이름으로 돌아간다', () => {
     const form = createNoticeFile({ fileId: 'a', fileName: '' });
     const other = createNoticeFile({

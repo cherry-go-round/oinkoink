@@ -1,4 +1,4 @@
-// 중복신청 안내의 「제한 내용 확인 ›」. 근거는 지금 보는 공고가 아니라 조항이 있는 공고(sourceNoticeId)의 A8이다.
+// 중복신청 안내의 「공고문 안내 보기 ›」. 근거는 지금 보는 공고가 아니라 조항이 있는 공고(sourceNoticeId)의 A8이다.
 
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
@@ -14,7 +14,7 @@ export function getEvidenceSubject(line: MultipleApplicationNoticeLine): Evidenc
   return {
     subjectType: 'DUPLICATE_RESTRICTION',
     subjectId: line.restrictionId,
-    title: '중복신청 제한',
+    title: '다른 공고 신청 제한',
     result: null,
     assessmentId: null,
     noticeId: line.sourceNoticeId,
