@@ -135,7 +135,7 @@ frontend/
 ## 코드 규칙
 
 - 함수·컴포넌트·훅 이름: [TypeScript/React 함수 네이밍](../docs/conventions/frontend/function-naming.md). ESLint는 케이스(camelCase·PascalCase)만 검사하고, 동사·대상 어휘는 리뷰에서 본다.
-- import 경계: ESLint가 검사한다(`eslint.config.js`). `components`·`hooks`·`utils`·`theme`·`storage`는 `features`를 import하지 않는다. `features`는 `app`을 import하지 않는다. 한 기능이 다른 기능의 `screens/`를 import하지 않는다(`app` 라우트가 화면을 가져오는 것은 된다). `api`는 mock이 기능 폴더에 있어 아직 검사하지 않는다(S15P31A303-728). 런타임 순환 import도 lint에서 걸린다. `expo lint`는 바뀐 파일만 다시 검사하므로, 순환을 고쳤는데도 오류가 남아 보이면 `npm run lint -- --no-cache`로 돌린다.
+- import 경계: ESLint가 검사한다(`eslint.config.js`). `components`·`hooks`·`utils`·`theme`·`storage`는 `features`를 import하지 않는다. `features`는 `app`을 import하지 않는다. 한 기능이 다른 기능의 `screens/`를 import하지 않는다(`app` 라우트가 화면을 가져오는 것은 된다). `api`는 `features`를 import하지 않는다(mock 응답 표 `api/mocks/index.ts`만 예외, S15P31A303-728). 런타임 순환 import도 lint에서 걸린다. `expo lint`는 바뀐 파일만 다시 검사하므로, 순환을 고쳤는데도 오류가 남아 보이면 `npm run lint -- --no-cache`로 돌린다.
 - 포맷: Prettier(작은따옴표, 100칸). `.editorconfig`와 같이 2칸 들여쓰기·LF.
 - 환경변수: `EXPO_PUBLIC_` 접두사가 붙은 값만 앱에 들어간다. 비밀값은 앱 번들에 넣을 수 없으므로 서버에 둔다.
 
