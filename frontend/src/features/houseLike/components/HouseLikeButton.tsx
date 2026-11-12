@@ -32,7 +32,7 @@ interface UnlikeTarget {
 
 /**
  * 단지 카드·주택 상세의 찜 하트(-593, Figma 09 `1776:179`·`1776:340`). 누르는 영역은 44pt다.
- * 그 단지의 주택형(A15 `houseTypes`)이 1개면 바로 찜·풀기, 2개 이상이면 주택형 고르기 시트(02-1)를 연다.
+ * 그 단지의 주택형(A15 `houseTypes`)이 1개면 바로 찜·풀기, 2개 이상이면 주택형 고르기 시트(02-1)를 연다. 없으면 하트를 그리지 않는다.
  * 찜하면 찜 직후 팝업(03·03-1)을 띄우고(기본 버튼은 이상형 월드컵·저장 확인으로 간다), 저장한 주택의 찜을 풀 때는 저장도 풀린다고 먼저 묻는다.
  */
 export function HouseLikeButton({
@@ -140,6 +140,11 @@ export function HouseLikeButton({
   const likedHouseTypes = likes
     .filter((like) => like.recruitUnitId === recruitUnitId)
     .map((like) => like.houseType);
+
+  // 찜(F2)이 받는 주택형이 없는 단지(물색형 등)는 눌러도 찜할 수 없어 하트를 두지 않는다(-736).
+  if (houseTypes.length === 0) {
+    return null;
+  }
 
   return (
     <>
