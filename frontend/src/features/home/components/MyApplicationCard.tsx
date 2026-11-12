@@ -37,7 +37,7 @@ interface MyApplicationCardProps {
   onTerminate: (applicationId: string, reason: TerminationReason) => void;
   /** 계약 완료 막대가 다 차고 잠시 뒤. 홈이 확인 팝업을 띄운다(이미 계약 완료로 온 기록도 같다) */
   onContractComplete: (applicationId: string) => void;
-  /** 중복신청 안내의 「제한 내용 확인 ›」 */
+  /** 중복신청 안내의 「공고문 안내 보기 ›」 */
   onNoticeEvidencePress: (line: MultipleApplicationNoticeLine) => void;
   /** 중복신청 안내의 상태 등록·결과 등록 */
   onNoticeActionPress: (line: MultipleApplicationNoticeLine) => void;
