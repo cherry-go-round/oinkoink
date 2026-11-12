@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { documentCheckKeys } from '@/features/documentCheck/queryKeys';
 import type { HousingApplicationStatus } from '@/utils/statusFlow';
 
-import { changeApplicationStatus, getHousingApplicationList, toApplicationList } from '../api';
+import { getHousingApplicationList, toApplicationList } from '../api';
 import { applicationKeys } from '../queryKeys';
+import { saveStatusEdit } from '../statusEdit';
 import type { ApplicationScope, ClosedReason } from '../types';
 
 /** B2 한 탭의 목록. 응답은 그대로 캐시에 두고 카드 모양으로 바꿔 돌려준다. */
@@ -14,31 +15,6 @@ export function useHousingApplications(scope: ApplicationScope) {
     queryFn: () => getHousingApplicationList(scope),
     select: toApplicationList,
   });
-}
-
-export type StatusEdit =
-  | { kind: 'status'; applicationId: string; status: HousingApplicationStatus }
-  | { kind: 'terminate'; applicationId: string; reason: ClosedReason };
-
-/**
- * 계약 완료는 B4를 두 번 부른다. 명세 B4는 `CONTRACTED`로 저장해도 종료하지 않고
- * `CLOSED` + `CONTRACT_COMPLETED`로 따로 종료한다. 화면은 고르면 바로 종료로 옮긴다(Figma 시안 C).
- */
-export async function saveStatusEdit(edit: StatusEdit): Promise<void> {
-  if (edit.kind === 'terminate') {
-    await changeApplicationStatus(edit.applicationId, {
-      status: 'CLOSED',
-      terminationReason: edit.reason,
-    });
-    return;
-  }
-  await changeApplicationStatus(edit.applicationId, { status: edit.status });
-  if (edit.status === 'CONTRACTED') {
-    await changeApplicationStatus(edit.applicationId, {
-      status: 'CLOSED',
-      terminationReason: 'CONTRACT_COMPLETED',
-    });
-  }
 }
 
 interface StatusEditorOptions {

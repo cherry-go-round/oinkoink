@@ -14,7 +14,7 @@
 /** pdf.js 버전을 고정해 jsDelivr에서 불러온다. 바꾸면 폰·웹에서 다시 확인한다. */
 export const PDF_JS_BASE_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
 
-export const PDF_VIEWER_CHANNEL = 'pdf-viewer';
+const PDF_VIEWER_CHANNEL = 'pdf-viewer';
 
 /** 쪽 왼쪽 위 기준 0~1 비율 좌표 [x0, y0, x1, y1]. */
 export type PdfBox = readonly [number, number, number, number];

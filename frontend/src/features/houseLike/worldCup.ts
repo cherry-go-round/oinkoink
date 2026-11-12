@@ -172,7 +172,7 @@ export function getHouseTitle(house: HouseLike): string {
 }
 
 /** 주택형 표기. 숫자뿐이면(「29」) 「29㎡」, 그 밖(「26A」·「29S」)은 원문 그대로 */
-export function getHouseTypeLabel(houseType: string): string {
+function getHouseTypeLabel(houseType: string): string {
   return /^\d+(\.\d+)?$/.test(houseType) ? `${houseType}㎡` : houseType;
 }
 

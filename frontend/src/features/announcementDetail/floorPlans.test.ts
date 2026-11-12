@@ -1,4 +1,4 @@
-import { getHouseTypeKey, listUnitFloorPlans, sortFloorPlansByRows } from './floorPlans';
+import { listUnitFloorPlans, sortFloorPlansByRows } from './floorPlans';
 import type { FloorPlanItem, RentConditionRow } from './types';
 
 function plan(fileId: string, houseType: string | null, complexName: string | null): FloorPlanItem {
@@ -51,16 +51,27 @@ describe('listUnitFloorPlans', () => {
   });
 });
 
-describe('getHouseTypeKey', () => {
+describe('sortFloorPlansByRows 주택형 비교', () => {
+  // 괄호 안·공백·「형」·「㎡」·「타입」을 빼고 대문자로 맞춘다.
   it.each([
     ['31A(청년)', '31A'],
     ['29s', '29S'],
     ['39형', '39'],
     ['17 타입', '17'],
     ['16A[대학]', '16A'],
-    [null, ''],
-  ])('%s → %s', (houseType, key) => {
-    expect(getHouseTypeKey(houseType)).toBe(key);
+  ])('평면도 %s는 임대 조건 %s와 맞는다', (houseType, rowHouseType) => {
+    const plans = [plan('other', '99', null), plan('match', houseType, null)];
+
+    expect(sortFloorPlansByRows(plans, [row(rowHouseType)])[0].fileId).toBe('match');
+  });
+
+  it('주택형이 없는 평면도와 임대 조건은 맞추지 않는다', () => {
+    const plans = [plan('none', null, null), plan('b', '44A', null)];
+
+    expect(sortFloorPlansByRows(plans, [row(null), row('44A')]).map((p) => p.fileId)).toEqual([
+      'b',
+      'none',
+    ]);
   });
 });
 

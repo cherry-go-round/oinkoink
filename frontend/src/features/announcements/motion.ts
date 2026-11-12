@@ -1,9 +1,9 @@
 // 공고 카드 등장 모션 계산(Figma 공고 목록 11/12 주석 ④ `2047:545`).
 
 /** 차례로 떠오르는 첫 화면 카드 수 */
-export const LIFTED_CARD_COUNT = 6;
+const LIFTED_CARD_COUNT = 6;
 /** 카드마다 늦추는 시간(ms) */
-export const CARD_STAGGER = 40;
+const CARD_STAGGER = 40;
 
 /**
  * 목록 `index`번째 카드의 등장 방식. 첫 화면 6장은 위부터 40ms 간격으로 아래 8px에서 떠오르고,

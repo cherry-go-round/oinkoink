@@ -1,5 +1,5 @@
-import type { AnalysisResponse } from '../types';
-import { getAnalysisRefetchInterval } from './useAnnouncementDetail';
+import type { AnalysisResponse } from './types';
+import { getAnalysisRefetchInterval } from './analysisRefetch';
 
 const BASE: AnalysisResponse = {
   assessmentState: 'JUDGED',

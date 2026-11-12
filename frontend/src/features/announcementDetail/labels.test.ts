@@ -1,7 +1,6 @@
 import {
   filterScheduleEventsByChannel,
   findBaseConversionStepIndex,
-  formatAnnualRate,
   formatManUnit,
   formatWon,
   formatWonRange,
@@ -219,7 +218,6 @@ describe('보증금 전환(A18)', () => {
   };
 
   it('전환율은 방향별로, 단위는 같으면 한 번만 보인다', () => {
-    expect(formatAnnualRate(0.035)).toBe('3.5%');
     expect(getConversionRuleText([increase, decrease])).toBe(
       '증액 연 6.0% · 감액 연 3.5% · 100만 원 단위',
     );

@@ -1,4 +1,4 @@
-import { listConfirmationQuestions, toConfirmationQuestion } from './questions';
+import { listConfirmationQuestions, type ConfirmationQuestion } from './questions';
 import type { StatusConfirmationItem, StatusConfirmationOption } from './types';
 
 function option(
@@ -33,9 +33,14 @@ function createItem(overrides: Partial<StatusConfirmationItem> = {}): StatusConf
   };
 }
 
-describe('toConfirmationQuestion', () => {
+/** 확인 건 하나로 만든 질문. 묻지 않는 건이면 null */
+function toQuestion(item: StatusConfirmationItem): ConfirmationQuestion | null {
+  return listConfirmationQuestions([item])[0] ?? null;
+}
+
+describe('확인 건 → 질문', () => {
   it('서류 제출 마감 건은 질문·지난 일정·답 버튼과 「아직 몰라요」를 만든다', () => {
-    const question = toConfirmationQuestion(createItem());
+    const question = toQuestion(createItem());
     expect(question).toMatchObject({
       title: '서류를 냈나요?',
       scheduleText: '서류 제출 마감 · 11.05 (목)',
@@ -48,7 +53,7 @@ describe('toConfirmationQuestion', () => {
   });
 
   it('서류제출 대상자 발표의 미선정은 「대상이 아니에요」, 계약의 아직은 「아직이에요」다', () => {
-    const announce = toConfirmationQuestion(
+    const announce = toQuestion(
       createItem({
         schedule: {
           event: 'DOC_TARGET_ANNOUNCE',
@@ -71,7 +76,7 @@ describe('toConfirmationQuestion', () => {
       '대상이 아니에요',
     ]);
 
-    const contract = toConfirmationQuestion(
+    const contract = toQuestion(
       createItem({
         schedule: {
           event: 'CONTRACT',
@@ -97,7 +102,7 @@ describe('toConfirmationQuestion', () => {
   });
 
   it('모르는 답 코드·저장 방법은 버튼에서 뺀다', () => {
-    const question = toConfirmationQuestion(
+    const question = toQuestion(
       createItem({
         options: [
           option('SUBMITTED_DOCUMENTS', 'SUBMISSION'),
@@ -121,8 +126,8 @@ describe('toConfirmationQuestion', () => {
       },
     });
     const onlyLater = createItem({ options: [option('NOT_YET', 'NONE')] });
-    expect(toConfirmationQuestion(unknownEvent)).toBeNull();
-    expect(toConfirmationQuestion(onlyLater)).toBeNull();
+    expect(toQuestion(unknownEvent)).toBeNull();
+    expect(toQuestion(onlyLater)).toBeNull();
     expect(listConfirmationQuestions([unknownEvent, createItem(), onlyLater])).toHaveLength(1);
   });
 });

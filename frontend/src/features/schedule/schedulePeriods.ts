@@ -176,7 +176,7 @@ function isLaneFree(lane: boolean[], startColumn: number, endColumn: number): bo
  * 한 주의 막대 조각. 겹치면 아래 줄로 내린다.
  * 내 신청 일정이 위 줄들을 쓰고, 관심 지역 공고 접수는 그 아래 줄부터 쓴다(Figma: 파랑 위·회색 아래).
  */
-export function listWeekSegments(items: ScheduleItem[], weekStart: DateKey): WeekSegment[] {
+function listWeekSegments(items: ScheduleItem[], weekStart: DateKey): WeekSegment[] {
   const weekEnd = shiftDate(weekStart, 6);
   const lanes: boolean[][] = [];
   const segments: WeekSegment[] = [];

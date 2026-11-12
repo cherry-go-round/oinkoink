@@ -4,7 +4,7 @@
 import type { DocumentDetailResponse, GeneralGuideField, IssueCriteria } from './types';
 
 /** 기준이 공고에 없을 때. 날짜를 만들지 않는다(티켓). */
-export const MISSING_CRITERIA_TEXT = '발급 기준일 공고 미기재 — 공급기관 확인 필요';
+const MISSING_CRITERIA_TEXT = '발급 기준일 공고 미기재 — 공급기관 확인 필요';
 
 /** 공고문·게시글 양식으로 직접 작성하는 서류인지. 10-1a로 그린다. */
 export function isFormDocument(acquireTypes: string[]): boolean {
@@ -15,7 +15,7 @@ export function isFormDocument(acquireTypes: string[]): boolean {
  * 발급 기준일 줄. B21 `text`를 그대로 쓴다. 공고일 기준이면 BE가 이미 날짜를 넣었고,
  * 신청일·제출일 기준은 문구만 있다(「신청일 기준 14일 이내 발급분」).
  */
-export function getIssueCriteriaText(criteria: IssueCriteria | null): string {
+function getIssueCriteriaText(criteria: IssueCriteria | null): string {
   if (criteria === null || criteria.missing) {
     return MISSING_CRITERIA_TEXT;
   }
@@ -47,7 +47,7 @@ const ROW_FIELDS: {
  * 기관에서 떼는 서류인지. 발급 기준일은 이런 서류에만 뜻이 있다.
  * 도장·신분증(SELF)·온라인 동의(ONLINE_SIGN)는 B21이 `missing`으로 내려도 기준일 줄을 숨긴다(-630, 11/11 결정).
  */
-export function isIssuedDocument(acquireTypes: string[]): boolean {
+function isIssuedDocument(acquireTypes: string[]): boolean {
   return acquireTypes.includes('EXTERNAL_ISSUE') || acquireTypes.includes('MYMY');
 }
 

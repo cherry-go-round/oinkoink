@@ -1,5 +1,4 @@
 // 공고 목록 API(A11·A13). mock 모드에서는 같은 모양의 목 응답이 온다(api/mocks).
-// TODO(S15P31A303-353): 서버가 배포되면 mock을 끄고 실제 응답으로 확인한다.
 
 import { requestApi, type ApiQuery } from '@/api/client';
 import { toRegionCodes } from '@/utils/region/regionCode';
@@ -13,7 +12,7 @@ import type {
 } from './types';
 
 /** 한 번에 불러오는 카드 수. 계약의 기본·최대값이다. */
-export const NOTICE_PAGE_SIZE = 20;
+const NOTICE_PAGE_SIZE = 20;
 
 const RECEIPT_STATUS_BY_TAB: Record<AnnouncementStatusTab, ReceiptStatus> = {
   beforeReceipt: 'UPCOMING',

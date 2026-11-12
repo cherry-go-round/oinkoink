@@ -1,5 +1,5 @@
 import { changeApplicationStatus } from './api';
-import { saveStatusEdit } from './hooks/useHousingApplications';
+import { saveStatusEdit } from './statusEdit';
 
 jest.mock('./api', () => ({
   ...jest.requireActual('./api'),

@@ -71,7 +71,7 @@ export function buildConditionContext(
   return context;
 }
 
-export function isConditionMet(condition: FieldCondition, context: ConditionContext): boolean {
+function isConditionMet(condition: FieldCondition, context: ConditionContext): boolean {
   if ('all' in condition) {
     return condition.all.every((item) => isConditionMet(item, context));
   }

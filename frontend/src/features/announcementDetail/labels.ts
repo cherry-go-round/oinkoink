@@ -933,7 +933,7 @@ function listAppliesIfValues(event: ScheduleEvent, key: string): string[] {
 }
 
 /** 일정의 신청 방법 무리. 신청 방법 구분이 없거나 모르는 값뿐이면 빈 목록(모두에게 같은 일정) */
-export function listScheduleChannelGroups(event: ScheduleEvent): ScheduleChannelGroup[] {
+function listScheduleChannelGroups(event: ScheduleEvent): ScheduleChannelGroup[] {
   const groups = new Set(
     listAppliesIfValues(event, 'CHANNEL').flatMap((value) => SCHEDULE_CHANNEL_GROUPS[value] ?? []),
   );
@@ -1289,7 +1289,7 @@ export function listRentRowNotes(row: RentConditionRow): string[] {
 }
 
 /** 값 상태별 안내 줄. 값이 있거나 해당 없음이면 null */
-export function getRentStatusNote(status: RentValueStatus): string | null {
+function getRentStatusNote(status: RentValueStatus): string | null {
   switch (status) {
     case 'NOT_STATED':
       return '공고문에 금액이 없어요. 공급기관에 확인해 주세요.';
@@ -1352,7 +1352,7 @@ const CONVERSION_DIRECTION_LABELS: Record<DepositConversionDirection['direction'
 };
 
 /** 연 이율 0.035 → '3.5%' (Figma 「전환율 연 6.0%」처럼 소수 한 자리) */
-export function formatAnnualRate(rate: number): string {
+function formatAnnualRate(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
 }
 

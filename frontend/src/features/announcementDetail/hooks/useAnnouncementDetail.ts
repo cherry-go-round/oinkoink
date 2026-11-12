@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client';
 import { noticeKeys } from '@/features/announcements/queryKeys';
 
 import { getAnalysis, getAnnouncementSummary, getRemovedMyTrackName, updateMyTrack } from '../api';
+import { getAnalysisRefetchInterval } from '../analysisRefetch';
 import { findPreferredTrack } from '../filterContext';
 import { getTrackName } from '../labels';
 import type { MockAnalysisScenarioKey } from '../mocks';
@@ -23,17 +24,6 @@ interface TrackInit {
   /** 이 시각 뒤에 받은 판정으로 정한다. reloadAnalysis가 앞서 받아 둔 판정을 쓰지 않게 한다. */
   requestedAt: number;
   isDone: boolean;
-}
-
-/**
- * A1 판정을 다시 부를 간격(ms). 공고 쪽이 분석·정정 반영 중(`UPDATING`)이면 BE가 준 `retryAfterSeconds` 뒤에
- * 다시 부르고, 그 밖에는 멈춘다(-556). 표시는 -215 몫이다.
- */
-export function getAnalysisRefetchInterval(analysis: AnalysisResponse | undefined): number | false {
-  if (analysis?.assessmentState !== 'UPDATING' || !analysis.retryAfterSeconds) {
-    return false;
-  }
-  return analysis.retryAfterSeconds * 1000;
 }
 
 // 처음 1회 팝업 조건: 신청 가능한 유형이 2개 이상이고 내가 고른 유형이 없을 때.

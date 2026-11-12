@@ -5,7 +5,7 @@ import { formatMonthDotDayWeekday, getTodayDateKey } from '@/utils/date';
 import type { PushNotificationData } from '../types';
 
 /** 목록에 남기는 최대 개수. 넘으면 오래된 것부터 버린다. */
-export const RECEIVED_NOTIFICATION_LIMIT = 50;
+const RECEIVED_NOTIFICATION_LIMIT = 50;
 
 /** 받은 알림 한 건. */
 export interface ReceivedNotification {

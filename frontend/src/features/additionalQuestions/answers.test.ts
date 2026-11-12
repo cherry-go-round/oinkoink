@@ -2,7 +2,6 @@ import {
   buildQuestionAnswers,
   buildUnknownAnswers,
   createQuestionDraft,
-  FUTURE_DATE_MESSAGE,
   getDateMessage,
   getDraftKey,
   getLatestDate,
@@ -177,7 +176,7 @@ describe('입력값 범위', () => {
   });
 
   it('미래 날짜 안내를 보여 준다', () => {
-    expect(getDateMessage('2026.11.06', TODAY)).toBe(FUTURE_DATE_MESSAGE);
+    expect(getDateMessage('2026.11.06', TODAY)).toBe('오늘 이전 날짜로 입력해 주세요.');
     expect(getDateMessage('2026.11.06')).toBeNull();
   });
 

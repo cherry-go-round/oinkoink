@@ -9,13 +9,13 @@ import { colors } from '@/theme/colors';
 import type { NoticeComplex } from './types';
 
 /** Leaflet 버전을 고정해 unpkg에서 불러온다. 바꾸면 폰·웹에서 다시 확인한다. */
-export const LEAFLET_BASE_URL = 'https://unpkg.com/leaflet@1.9.4/dist/';
+const LEAFLET_BASE_URL = 'https://unpkg.com/leaflet@1.9.4/dist/';
 
 /** 카카오 지도 Web SDK. 키에 등록한 웹 도메인에서만 열린다(앱 WebView는 기준 주소 https://oinkoink.kr). */
-export const KAKAO_MAP_SDK_URL = 'https://dapi.kakao.com/v2/maps/sdk.js';
+const KAKAO_MAP_SDK_URL = 'https://dapi.kakao.com/v2/maps/sdk.js';
 
 /** 생활시설 종류(카카오 카테고리 코드)별 색. 지도 점과 시설 표의 점이 같은 색이다. */
-export const PLACE_COLORS: Record<string, string> = {
+const PLACE_COLORS: Record<string, string> = {
   SW8: '#2F6FDB', // 지하철역
   MT1: '#D9822B', // 대형마트
   HP8: colors.statusError, // 병원
@@ -148,7 +148,7 @@ export function findComplexForUnit(
 }
 
 /** 지도와 화면이 주고받는 메시지의 출처 표시. 다른 iframe·확장 프로그램의 메시지와 구별한다. */
-export const COMPLEX_MAP_MESSAGE_SOURCE = 'oinkoink-complex-map';
+const COMPLEX_MAP_MESSAGE_SOURCE = 'oinkoink-complex-map';
 
 /** 지도에 그릴 단지와 시설 종류. `complexIndex`는 `LocatedComplex.index`(A28 목록 순번)다. */
 export interface ComplexMapSelection {

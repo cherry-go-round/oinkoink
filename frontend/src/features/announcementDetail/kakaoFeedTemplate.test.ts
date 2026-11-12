@@ -1,6 +1,6 @@
 import type { NoticeReceipt } from '@/features/announcements/types';
 
-import { createNoticeFeedTemplate, getNoticeWebUrl } from './kakaoShare';
+import { createNoticeFeedTemplate } from './kakaoFeedTemplate';
 import type { NoticeSummaryResponse } from './types';
 
 function createSummary(receipt: Partial<NoticeReceipt> = {}): NoticeSummaryResponse {
@@ -30,14 +30,8 @@ function createSummary(receipt: Partial<NoticeReceipt> = {}): NoticeSummaryRespo
   };
 }
 
-describe('getNoticeWebUrl', () => {
-  it('웹 공고 상세 주소를 만든다', () => {
-    expect(getNoticeWebUrl('notice-1')).toBe('https://oinkoink.kr/announcements/notice-1');
-  });
-});
-
 describe('createNoticeFeedTemplate', () => {
-  it('공고명·접수일·그림·링크를 담는다', () => {
+  it('공고명·접수일·그림·웹 공고 상세 링크를 담는다', () => {
     const template = createNoticeFeedTemplate(createSummary());
     const link = {
       webUrl: 'https://oinkoink.kr/announcements/notice-1',
