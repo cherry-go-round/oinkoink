@@ -29,6 +29,10 @@ Expo 57이 지원하는 `react-native-keyboard-controller`는 edge-to-edge 환�
   - 이 prop을 켠 시트가 열려 있는 동안만 라이브러리를 켜고, 켜진 뒤에 Modal을 띄운다.
   - 라이브러리 `KeyboardAvoidingView`(`behavior="height"`)로 시트가 붙는 영역을 키보드 위까지로 줄인다. 그러면 시트 최대 높이도 키보드 위 공간 안으로 줄어서 본문 `ScrollView`는 줄어들고 머리말과 버튼은 그대로 보인다.
   - prop을 끈 기존 시트는 지금처럼 동작한다.
+- 추가(MR 리뷰 중 발견): 추가 질문의 자녀 질문에서 뜨는 자녀 추가 시트(`ChildAddSheet`)도 생년월일 칸이 있어서 키보드에 가려진다. 이 시트는 추가 질문 시트 위에 겹쳐 뜬다.
+  - `frontend/src/components/SheetModal.tsx`: 키보드 시트가 겹쳐 열릴 수 있으므로, 열린 `avoidsKeyboard` 시트 수를 세어 마지막 시트가 닫힐 때만 라이브러리를 끈다.
+  - `frontend/src/components/BottomSheet.tsx`: `avoidsKeyboard`를 `SheetModal`로 넘기는 선택 prop을 추가한다.
+  - `frontend/src/features/onboarding/components/ChildAddSheet.tsx`: `avoidsKeyboard`를 켠다. 온보딩의 자녀 추가에도 같이 적용된다.
 - `frontend/src/features/application/screens/ApplicationListScreen.test.tsx`: `SheetModal`을 불러오는 테스트라서 라이브러리의 Jest mock을 연결한다.
 - `frontend/src/features/additionalQuestions/components/AdditionalQuestionSheet.tsx`: RN `KeyboardAvoidingView`를 지우고 `SheetModal`의 새 prop을 켠다.
 - `frontend/src/features/commute/components/PlaceAddSheet.tsx`: `SheetModal`의 새 prop을 켠다.
@@ -43,6 +47,7 @@ Expo 57이 지원하는 `react-native-keyboard-controller`는 edge-to-edge 환�
 - Android 실기기 → 아래 항목을 사용자가 확인한다.
   - 추가 질문: 숫자·금액·날짜 입력 질문에서 키보드가 뜨면 입력칸과 저장 버튼이 보이고, 키보드를 내리면 원래 위치로 돌아간다.
   - 통근 장소: '직접 입력' 이름 칸과 위치 검색 칸에서 같은 동작을 확인한다.
+  - 자녀 추가: 추가 질문 위에 뜬 자녀 추가 시트와 온보딩의 자녀 추가 시트에서 생년월일 칸이 보인다. 자녀 추가 시트를 닫은 뒤 아래 추가 질문 시트에서 다시 입력해도 키보드를 피한다.
   - 회귀: 키보드를 쓰는 전체 화면(내 정보 수정, 온보딩, 아이디 가입, 비밀번호 로그인, 신청 기록)에서 입력칸이 지금처럼 보인다. 끌어 내려 닫는 시트(`isDraggable`)도 지금처럼 동작한다.
 - iOS → 기기가 없으면 확인하지 못했다고 결과 문서에 적는다.
 
