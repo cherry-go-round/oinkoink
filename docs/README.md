@@ -57,6 +57,7 @@
 | [백엔드 메서드 네이밍](conventions/backend/function-naming.md) | Java/Spring 상세 규칙·예시·참고 자료 |
 | [Java 코드 가독성](conventions/backend/readability.md) | NoticeCandidate 실제 개선 사례, 값의 묶음·생성·사용 흐름, Javadoc·검토 기준 |
 | [프런트엔드 함수 네이밍](conventions/frontend/function-naming.md) | TypeScript/React 상세 규칙·예시·참고 자료 |
+| [프런트엔드 상태 관리](conventions/frontend/state-management.md) | 상태를 두는 곳, 서버 데이터(react-query) 다시 부르기·쿼리 키·무효화 |
 | [AI 함수 네이밍](conventions/ai/function-naming.md) | Python/FastAPI 상세 규칙·예시·참고 자료 |
 
 ## 설계
