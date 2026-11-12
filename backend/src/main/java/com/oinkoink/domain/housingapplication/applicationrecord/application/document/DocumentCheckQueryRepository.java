@@ -6,9 +6,9 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentTargetKey;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentCheckState;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentTargetKey;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.IssueCriteria;
 
 /** 서류 체크가 읽는 공고 요건·세대원과, 서류 목록·진행률이 읽는 현재 체크 값. */

@@ -130,7 +130,7 @@
 
 ### 7. 문서
 
-- `backend/docs/adr/0029-aggregate-aware-subpackages.md`: 계층 내부 업무 묶음과 루트·구성원 인접 배치의 선택, 대안, 공개 범위 조정 비용을 기록한다. ADR 0027의 영역·계층 결정과 0025·0028의 저장 경계를 보완한다. 생성 시 번호 중복을 다시 확인한다.
+- `backend/docs/adr/0030-aggregate-aware-subpackages.md`: 계층 내부 업무 묶음과 루트·구성원 인접 배치의 선택, 대안, 공개 범위 조정 비용을 기록한다. ADR 0027의 영역·계층 결정과 0025·0028의 저장 경계를 보완한다. 생성 시 번호 중복을 다시 확인한다.
 - `backend/docs/adr/README.md`: 새 ADR을 등록한다.
 - `backend/AGENTS.md`: 업무 묶음 아래의 기존 기술별 배치 규칙과 참조 지침을 반영한다.
 - `docs/conventions/backend/function-naming.md`: 타입 접미사 표의 application·presentation 위치도 업무 묶음 아래에 적용된다는 설명을 맞춘다.
@@ -162,3 +162,24 @@
 ## 열린 질문
 
 - 없음. 사용자가 계획서 제시 후 “구현해”로 구현을 승인했다.
+
+## 후속 운영 타입 분리와 테스트 정렬
+
+- 이 절은 앞선 22개 루트 유지 결정을 보완하며, 후속 변경의 최종 배치를 정의한다.
+- 기준 커밋은 `f070ca0f`다. 사용자가 2026-11-12에 아래 운영 타입 분리와 앞서 논의한 테스트 패키지 정렬을 승인했다.
+- `applicationrecord/domain/answer`로 `RecordAnswer`, `RecordAnswerState`, `AnswerBasis`를 이동한다.
+- `applicationrecord/domain/choice`로 `PriorityRegionRule`, `PrioritySubjectRule`을 이동한다.
+- `applicationrecord/domain/house`로 `AppliedHouse`, `CurrentHouses`를 이동한다.
+- 기존 `applicationrecord/domain/document`로 `DocumentCheckState`, `DocumentTargetKey`를 이동한다.
+- 루트 직속 타입은 22개에서 13개가 된다. 새 세 패키지에는 `@NullMarked`를 선언한다. 기존 예외의 접근 범위를 보존한다.
+- 백엔드 테스트 전체에서 단위 테스트는 검증 대상과 같은 패키지로 정렬한다. 컨트롤러·HTTP 통합 테스트는 대응 presentation으로, 서비스·저장소 통합 테스트는 주 대상의 application·infrastructure로 옮긴다. 여러 업무를 함께 검증하는 테스트는 주 사용 사례를 기준으로 배치한다.
+- 구체적으로 housingapplication 최상위의 서류·일정 테스트 19개, applicationrecord의 상태·상태 확인 통합 테스트, notification 최상위 테스트 8개와 나머지 불일치 테스트를 조사·이동한다. 공용 support·architecture와 복수 DTO 계약 테스트는 역할에 맞는 공통 위치를 유지한다.
+- package·import·FQCN·Javadoc 참조와 필요한 같은 패키지 타입 참조를 갱신한다. 테스트 메서드·SQL 및 JSON 리소스·업무 로직은 보존한다.
+- ADR 0030, domain README, 구조도, 계획·결과 문서를 최종 위치와 개수에 맞춘다. 과거 실행 기록은 당시 기준으로 남긴다.
+- 검증은 이동 전후 대응 및 본문 비교, 옛 FQCN 검색, `git diff --check`, Docker·JDK 확인 후 backend에서 `.\gradlew.bat cleanTest build` 단독 실행이다. 이전 1,674건 대비 테스트 검출·실행 건수를 확인한다.
+- 완료 기준은 9개 운영 타입 이동, 루트 13개 확인, 테스트 위치 정렬, 메서드 수와 계약 보존, build 통과다. 이번 변경의 커밋·push·MR은 별도 승인 절차를 적용한다.
+- 직접 호출하는 패키지 전용 서비스·메서드가 있는 `HousingApplicationRecordChangeIntegrationTest`, `HousingApplicationRecordIntegrationTest`, `MultipleApplicationGuidanceIntegrationTest`, `SavedHouseIntegrationTest`는 해당 application 패키지에 둔다. 총 테스트 이동은 43개다.
+
+## 최신 develop 통합
+
+사용자의 최신 반영 요청에 따라 `origin/develop`의 `f0b0a127` 위로 기존 커밋을 rebase하고 미커밋 변경을 복원한다. 북마크 애그리거트의 업무·저장 구조를 보존한다. 중복 ADR 번호는 기존 북마크 ADR 0029를 유지하고 패키지 배치 ADR을 0030으로 바꿔 참조를 갱신한다. 추가된 `NoticeBookmarkIntegrationTest`는 HTTP 중심 검증이므로 bookmark/presentation으로 옮긴다. 통합 후 전체 build와 이동 본문·패키지 감사를 수행한다.

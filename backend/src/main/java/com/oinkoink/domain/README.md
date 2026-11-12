@@ -37,11 +37,11 @@ domain/
 
 ## 애그리거트 핵심과 계층 내부 묶음
 
-[ADR 0029](../../../../../../docs/adr/0029-aggregate-aware-subpackages.md)에 따라 핵심 상태·구성원은 루트 가까이 두고 주변 기능을 묶는다. 하위 패키지는 새 애그리거트가 아니다.
+[ADR 0030](../../../../../../docs/adr/0030-aggregate-aware-subpackages.md)에 따라 핵심 상태·구성원은 루트 가까이 두고 주변 기능을 묶는다. 하위 패키지는 새 애그리거트가 아니다.
 
 | 영역 | 핵심과 주변 기능의 배치 |
 | --- | --- |
-| `housingapplication/applicationrecord` | `domain` 루트에 `HousingApplicationRecord`·상태·제출·체크 값·변경 예외. `domain/document`는 서류 계산, `schedule`은 일정·흐름·할 일 계산, `confirmation`은 상태 확인, `multipleapplication`은 여러 기록 대조. application·presentation은 `document`, `status`, `confirmation`, `multipleapplication`, `schedule`로 사용 사례를 묶고 각 묶음 아래 DTO·API를 둔다. 기본 기록 등록·조회와 infrastructure는 기존 루트에 둔다 |
+| `housingapplication/applicationrecord` | `domain` 루트에 `HousingApplicationRecord`·직접 입력 공고·상태·제출 단계·변경 결과·예외 13개. `domain/answer`는 답의 상태·값·출처, `choice`는 선정순위 선택지 문구, `house`는 실제 신청 대상과 현재 주택 대응. `domain/document`는 서류 준비 상태·대상자 키와 서류 계산, `schedule`은 일정·흐름·할 일 계산, `confirmation`은 상태 확인, `multipleapplication`은 여러 기록 대조. application·presentation은 `document`, `status`, `confirmation`, `multipleapplication`, `schedule`로 사용 사례를 묶고 각 묶음 아래 DTO·API를 둔다. 기본 기록 등록·조회와 infrastructure는 기존 루트에 둔다 |
 | `member/profile` | `domain` 루트에 `Profile`·`ProfilePerson`·사람 표현·답·변경 예외. 온보딩 계산은 `onboarding`, 항목 정의는 `field`, 시점별 값·계산은 `history`, 질문 정의는 기존 `question`. 사람 생성·변경은 루트와의 패키지 전용 협력을 유지한다 |
 | `judgment/assessment` | `AssessmentRecord`가 JSON 문자열을 보관한다. 엔진 계약 DTO는 `infrastructure/client/dto/request`, `response`와 그 아래 `track`, `condition`, `display`, `document`. application의 결과 조립 협력은 함께 둔다 |
 

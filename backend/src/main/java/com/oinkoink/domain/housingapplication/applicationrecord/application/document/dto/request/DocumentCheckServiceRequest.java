@@ -4,9 +4,9 @@ import java.time.LocalDate;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentTargetKey;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentCheckState;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentTargetKey;
 
 /**
  * 서류 체크 한 항목의 저장 입력.

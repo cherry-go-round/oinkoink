@@ -16,11 +16,11 @@ import com.oinkoink.domain.housingapplication.applicationrecord.application.docu
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.MyMyNotAvailableException;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationClosedException;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStageSubmittedException;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentTargetKey;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.HousingApplicationRecord;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentCheckState;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentTargetKey;
 import com.oinkoink.domain.housingapplication.applicationrecord.infrastructure.DocumentCheckDao;
 
 /**

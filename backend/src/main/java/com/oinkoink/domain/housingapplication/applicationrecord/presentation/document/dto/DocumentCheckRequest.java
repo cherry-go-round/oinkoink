@@ -5,9 +5,9 @@ import java.time.LocalDate;
 import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.request.DocumentCheckServiceRequest;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentTargetKey;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentCheckState;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentTargetKey;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

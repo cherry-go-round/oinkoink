@@ -25,7 +25,7 @@ import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.status.DocumentSubmissionQueryRepository;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AppliedHouse;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.house.AppliedHouse;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextScheduleRule;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
 

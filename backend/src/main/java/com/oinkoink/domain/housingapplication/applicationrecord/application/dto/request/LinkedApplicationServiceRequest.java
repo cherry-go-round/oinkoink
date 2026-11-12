@@ -2,10 +2,10 @@ package com.oinkoink.domain.housingapplication.applicationrecord.application.dto
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AnswerBasis;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.TerminationReason;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.answer.AnswerBasis;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.answer.RecordAnswerState;
 
 /**
  * 공고 연결 신청 기록 등록(명세 B10). HTTP 요청에서 형식 검증을 마친 값을 그대로 옮겨 받는다.

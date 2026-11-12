@@ -37,7 +37,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 ## 기존 계약의 호환성
 
 - 현재 Python 판정 연동의 의존 방식은 [ADR 0001](../../../../../../../docs/adr/0001-python-judgment-client.md)을 따른다.
-- DTO 패키지는 [ADR 0029](../../../../../../../docs/adr/0029-aggregate-aware-subpackages.md)처럼 나누되 외부 타입 이름·필드·snake_case·null 생략·알 수 없는 필드 무시를 보존한다. `AssessmentRecord`는 JSON 문자열을 저장하고 `AssessmentRecordMapper`가 DTO로 복원한다. 응답 DTO는 애그리거트의 자식 엔티티가 아니다.
+- DTO 패키지는 [ADR 0030](../../../../../../../docs/adr/0030-aggregate-aware-subpackages.md)처럼 나누되 외부 타입 이름·필드·snake_case·null 생략·알 수 없는 필드 무시를 보존한다. `AssessmentRecord`는 JSON 문자열을 저장하고 `AssessmentRecordMapper`가 DTO로 복원한다. 응답 DTO는 애그리거트의 자식 엔티티가 아니다.
 - 예전 공고 버전 판정(`getNoticeJudgment`, -176)과 그 전용 응답·화면 문장 조립·`NoticeVersionNotFoundException`은 HTTP 경로가 -355에서 없어진 뒤 -574에서 지웠다. 재사용 규칙 테스트는 A1·A2로 옮겼다(`NoticeJudgmentRecordTest`).
 
 ## 결과 유형

@@ -38,7 +38,7 @@ com/oinkoink/
 
 ### 계층 안의 하위 패키지
 
-각 영역의 `presentation`과 `application`은 아래 하위 패키지로 나눈다. 사용 사례가 많으면 계층 바로 아래에 업무 묶음 한 단계를 두고 같은 표를 적용한다(`application/document/dto/response`, `presentation/document/api`). [패키지 배치 테스트](src/test/java/com/oinkoink/architecture/PackagePlacementRulesTest.java)가 루트와 업무 묶음 한 단계를 검사한다. 근거는 [ADR 0029](docs/adr/0029-aggregate-aware-subpackages.md)다.
+각 영역의 `presentation`과 `application`은 아래 하위 패키지로 나눈다. 사용 사례가 많으면 계층 바로 아래에 업무 묶음 한 단계를 두고 같은 표를 적용한다(`application/document/dto/response`, `presentation/document/api`). [패키지 배치 테스트](src/test/java/com/oinkoink/architecture/PackagePlacementRulesTest.java)가 루트와 업무 묶음 한 단계를 검사한다. 근거는 [ADR 0030](docs/adr/0030-aggregate-aware-subpackages.md)다.
 
 | 위치 | 두는 것 |
 | --- | --- |
@@ -63,7 +63,7 @@ com/oinkoink/
 - `presentation`에 응답 타입을 두지 않는다. 서비스가 돌려준 `*Response`가 응답 본문이고 Controller는 `ApiResponse`로 감싸기만 한다. `application/dto/response`에는 Jackson 애너테이션을 허용한다. 근거는 [ADR 0016](docs/adr/0016-response-dto-in-application.md)다.
 - OpenAPI 애너테이션은 `presentation/api`와 `presentation/dto` 또는 업무 묶음 아래의 `api`·`dto`에서만 쓴다. Controller와 예외 핸들러, `presentation` 밖의 계층에는 달지 않는다.
 - `@ResponseStatus`를 쓰지 않는다. 200이 아닌 응답은 `ResponseEntity`로 지정한다.
-- DB를 읽기만 하는 조회 객체는 `*QueryRepository`로 부른다. `application` 루트 또는 업무 묶음 바로 아래에 interface를 두고 `infrastructure`가 구현한다. 조회 결과 타입은 계약 안에 중첩 record로 두거나 계약 옆에 별도 파일로 둔다. 저장용 Repository는 대상이 아니다. 근거는 [ADR 0015](docs/adr/0015-query-repository-with-jdbc.md)·[0029](docs/adr/0029-aggregate-aware-subpackages.md)다.
+- DB를 읽기만 하는 조회 객체는 `*QueryRepository`로 부른다. `application` 루트 또는 업무 묶음 바로 아래에 interface를 두고 `infrastructure`가 구현한다. 조회 결과 타입은 계약 안에 중첩 record로 두거나 계약 옆에 별도 파일로 둔다. 저장용 Repository는 대상이 아니다. 근거는 [ADR 0015](docs/adr/0015-query-repository-with-jdbc.md)·[0030](docs/adr/0030-aggregate-aware-subpackages.md)다.
 - DB에 쓰는 객체는 맡은 일로 이름을 나눈다. `*Repository`는 애그리거트를 저장하고 복원한다(Spring Data Repository 포함). `*Dao`는 애그리거트가 아닌 표의 행을 직접 SQL로 읽고 쓴다. `*Writer`는 쓰기를 드러낸 기존 이름이며 그대로 둔다. 쓰기 계약을 `application` 루트 또는 업무 묶음 바로 아래에 interface로 두면 구현은 `Jdbc*Writer`다(`ApplicationRecordWriter`). `domain`과 `infrastructure`의 이 배치는 테스트로 검사하지 않는다.
 - 타입 이름의 접미사와 화면 이름 규칙은 [네이밍 문서](../docs/conventions/backend/function-naming.md#7-타입-이름과-화면-이름)를 따른다.
 

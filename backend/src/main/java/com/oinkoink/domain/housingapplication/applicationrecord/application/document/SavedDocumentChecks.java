@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentCheckQueryRepository.Check;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentListQueryRepository.Requirement;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentTargetKey;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentTargetKey;
 
 /**
  * 저장한 체크를 공고 현재 차수의 서류 요건에 붙인다(-378).

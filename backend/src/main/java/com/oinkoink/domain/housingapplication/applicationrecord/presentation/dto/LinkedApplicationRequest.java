@@ -3,10 +3,10 @@ package com.oinkoink.domain.housingapplication.applicationrecord.presentation.dt
 import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.request.LinkedApplicationServiceRequest;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.AnswerBasis;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.RecordAnswerState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.TerminationReason;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.answer.AnswerBasis;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.answer.RecordAnswerState;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;

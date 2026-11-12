@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState;
 
 /**
  * 서류 준비 진행률(-382). 지금 단계의 체크 대상 중 준비한 수를 전체와 출처별 묶음으로 센다.
