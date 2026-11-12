@@ -101,3 +101,7 @@ uv run python -m oinkoink_ai.evaluation.metrics --label <이름> \
 | 시간 | LLM 호출 합 공고당 324초 | 회차 대기 합 1,136초(6건 함께) |
 
 - 공고가 달라 같은 공고의 전후 비교는 아니다. 쪽당 크레딧으로만 견준다(470 → 98, 약 79% 적다). 배치 50% 할인과 지시문 캐시 읽기(입력의 0.1배)가 겹친 값이다.
+
+## 추출 정확도 (S15P31A303-545)
+
+일정·금액·서류의 원문 체크리스트 채점(지표 계획 3-2)은 `python -m oinkoink_ai.evaluation.extraction_check`로 낸다. 정답·채점 방법·첫 결과(2026-11-12, 공고 14건: 일정 날짜 142/172, 금액 803/936, 서류 recall 465/540)는 [extraction/README.md](extraction/README.md)에 있다.
