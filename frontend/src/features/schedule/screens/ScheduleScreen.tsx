@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
 import { getRequestState } from '@/api/queryState';
+import { useBottomNavigationInset } from '@/components/BottomNavigation';
 import { ErrorState } from '@/components/ErrorState';
 import { Icon } from '@/components/Icon';
 import { MOCK_TODAY } from '@/features/home/mocks';
@@ -40,6 +41,7 @@ function getDeviceToday(): DateKey {
  */
 export function ScheduleScreen() {
   const insets = useSafeAreaInsets();
+  const bottomNavigationInset = useBottomNavigationInset();
   const { regions, loadError: regionError } = useInterestRegions();
   const regionCodes = regions === null ? [] : toRegionCodes(regions);
   const baseToday = isMockApi ? MOCK_TODAY : getDeviceToday();
@@ -173,7 +175,13 @@ export function ScheduleScreen() {
       <View style={styles.appBar}>
         <Text style={styles.appBarTitle}>일정</Text>
       </View>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      {/* 탭바가 내용 위에 겹쳐 있어 그만큼 아래를 띄운다(-704). */}
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: spacing[24] + bottomNavigationInset },
+        ]}
+      >
         {content}
         {isMockApi && __DEV__ ? (
           <Pressable

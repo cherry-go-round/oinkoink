@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBottomNavigationInset } from '@/components/BottomNavigation';
 import { EmptyState, type EmptyStateAction } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Icon } from '@/components/Icon';
@@ -42,6 +43,7 @@ export function AnnouncementListScreen({
   onStatusTabChange,
 }: AnnouncementListScreenProps) {
   const insets = useSafeAreaInsets();
+  const bottomNavigationInset = useBottomNavigationInset();
   // 지역은 홈과 같은 기기 저장 관심 지역을 쓰고, 나머지 필터는 이 화면 안에서만 바뀐다.
   // TODO: 상세 필터를 기기에 저장해 앱을 다시 켜도 유지한다.
   const [detailFilters, setDetailFilters] = useState<AnnouncementFilters>(initialFilters);
@@ -161,7 +163,11 @@ export function AnnouncementListScreen({
       <FlatList
         ref={listRef}
         style={styles.scroll}
-        contentContainerStyle={styles.listBody}
+        // 탭바가 목록 위에 겹쳐 있어 그만큼 아래를 띄운다(-704).
+        contentContainerStyle={[
+          styles.listBody,
+          { paddingBottom: spacing[24] + bottomNavigationInset },
+        ]}
         data={noticeList.items}
         keyExtractor={(notice) => notice.noticeId}
         renderItem={({ item }) => (

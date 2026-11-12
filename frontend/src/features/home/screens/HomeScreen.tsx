@@ -20,6 +20,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
+import { useBottomNavigationInset } from '@/components/BottomNavigation';
 import { isMockApi } from '@/api/config';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -88,6 +89,7 @@ function isNotReady(error: Error | null): boolean {
  */
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const bottomNavigationInset = useBottomNavigationInset();
   // ⑨ 하단 「홈」을 다시 누르면 맨 위로(탭 레이아웃이 tabPress를 보낸다).
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop(scrollRef);
@@ -376,7 +378,8 @@ export function HomeScreen() {
         </View>
 
         {/* 섹션(제목 + 내용) 사이는 32, 섹션 안 제목과 내용 사이는 12(Foundations 간격 토큰, -689). */}
-        <View style={styles.surface}>
+        {/* 탭바가 흰 판 위에 겹쳐 있어 그만큼 아래를 띄운다(-704). */}
+        <View style={[styles.surface, { paddingBottom: spacing[24] + bottomNavigationInset }]}>
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>공고 일정</Text>

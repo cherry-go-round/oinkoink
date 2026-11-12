@@ -46,9 +46,11 @@ export const sizes = {
   tabIcon: 22, // 하단 탭 아이콘(Figma `1659:623`)
   iconMedium: 16,
   iconSmall: 14,
-  bottomNavigationHeight: 78,
+  // 하단 탭바(Figma `1659:623`): 위 10 + 칸(아이콘 22 + 4 + 글자 줄 16) + 아래 24(안전 영역이 더 크면 그만큼)
+  bottomNavigationTopPadding: 10,
+  bottomNavigationBottomPadding: 24,
   bottomNavigationItemWidth: 72,
-  bottomNavigationItemHeight: 56,
+  bottomNavigationItemHeight: 42,
   buttonLarge: 56,
   buttonMedium: 44,
   chipHeight: 36,
