@@ -113,7 +113,6 @@ export function NoticeSearchScreen() {
               today={getAsOfDate(result.response?.asOf ?? '')}
               onPress={handleAnnouncementPress}
               highlightKeyword={keyword}
-              isBorderless
             />
           )}
           onEndReached={result.loadMore}

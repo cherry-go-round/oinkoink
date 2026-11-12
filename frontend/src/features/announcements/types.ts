@@ -124,12 +124,9 @@ export interface AnnouncementFilters {
   agencies: AgencyCode[];
 }
 
-/** 카드 배지. 서버는 `asOf`·`receipt`만 주고 배지 종류는 FE가 정한다(receipt.ts). */
+/** 접수 D-day. 서버는 `asOf`·`receipt`만 주고 종류는 FE가 정한다(receipt.ts). 카드 윗줄·상세 요약이 쓴다. */
 export type NoticeBadge =
   | { kind: 'receiptStartsIn'; days: number } // 접수 시작 D-n (2일 이상 전)
   | { kind: 'receiptStartsTomorrow' }
   | { kind: 'closesIn'; days: number } // 마감 D-n
-  | { kind: 'closesToday'; time: string | null } // 'HH:MM'. 원문에 시각이 없으면 null
-  | { kind: 'firstComeFirstServed' }
-  | { kind: 'canceled' }
-  | { kind: 'corrected' };
+  | { kind: 'closesToday'; time: string | null }; // 'HH:MM'. 원문에 시각이 없으면 null

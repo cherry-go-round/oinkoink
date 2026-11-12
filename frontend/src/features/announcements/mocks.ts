@@ -52,6 +52,7 @@ interface MockNoticeInput {
   totalUnits: number | null;
   canceled?: boolean;
   corrected?: boolean;
+  firstComeFirstServed?: boolean;
 }
 
 function fixedReceipt(
@@ -75,6 +76,7 @@ function createMockNotice({
   regions,
   canceled = false,
   corrected = false,
+  firstComeFirstServed = false,
   ...fields
 }: MockNoticeInput): MockNotice {
   const [first] = regions;
@@ -88,7 +90,7 @@ function createMockNotice({
         first: nationwide ? null : (first ?? null),
         otherCount: nationwide ? 0 : regions.length - 1,
       },
-      firstComeFirstServed: false,
+      firstComeFirstServed,
       canceled,
       corrected,
       // 판정 배지는 화면에서 아직 쓰지 않는다. 운영 DB처럼 프로필 없음 상태로 둔다.
@@ -195,6 +197,8 @@ const FIGMA_NOTICES: MockNotice[] = [
     receipt: fixedReceipt('OPEN', '2026-10-25', '2026-10-30'),
     applicantTypes: ['YOUTH'],
     totalUnits: 86,
+    // 카드 「선착순」 칩(-706)을 보기 위한 예
+    firstComeFirstServed: true,
   }),
   createMockNotice({
     noticeId: 'lh-youth-jeonse',
