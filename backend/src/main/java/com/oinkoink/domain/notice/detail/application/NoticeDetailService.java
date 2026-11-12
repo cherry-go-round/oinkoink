@@ -21,6 +21,7 @@ import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.Alloc
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.ConversionTarget;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.RecruitUnit;
+import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.RentAttachment;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.RentCondition;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.ScheduleItem;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.SupportingObjects;
@@ -278,8 +279,7 @@ public class NoticeDetailService {
             unit.name(),
             regionLabel(unit.address()),
             allocations.isEmpty() ? null : countUnits(allocations),
-            // 찜(F2)은 이 배정의 주택형으로 확인한다. 임대조건 행에 주택형이 없는 공고도 화면이 찜할 수 있게 내린다(-560)
-            allocations.stream().map(Allocation::houseType).distinct().toList(),
+            houseTypes(unit.recruitUnitId(), allocations, rents, context.allocations().isEmpty()),
             showsAmounts ? range(rents, rent -> rent.amounts().exclusiveAreaM2()) : null,
             showsAmounts ? range(present, rent -> rent.amounts().deposit()) : null,
             showsAmounts ? range(present, rent -> rent.amounts().monthlyRent()) : null,
@@ -287,6 +287,30 @@ public class NoticeDetailService {
             isRentConditional(rents),
             UNIT.equals(context.supplyFrame()) ? !unit.houses().isEmpty() : null,
             context.supportLimitMax());
+    }
+
+    /**
+     * 찜(F2)이 받는 그 모집단위의 주택형(중복 없음). 화면은 이 목록으로만 찜하므로 F2와 같은 기준이어야 한다.
+     * 배정이 있으면 배정의 주택형(배정 순서)이다. 임대조건 행에 주택형이 없는 공고도 찜할 수 있다(-560).
+     * 공고에 배정이 하나도 없으면 F2가 임대조건의 (모집단위, 주택형)을 주택으로 보므로 그 행의 주택형(행 순서)이다(-685·-736).
+     * 공고 단위 행(모집단위 없음)은 찜할 주택이 아니라 뺀다.
+     *
+     * @param allocations 이 모집단위·신청 구분의 배정
+     * @param rents 이 모집단위·신청 구분의 임대조건 행(공고 단위 행 포함)
+     * @param noticeHasNoAllocations 공고 전체에 배정이 하나도 없으면 true
+     */
+    private static List<String> houseTypes(String recruitUnitId, List<Allocation> allocations,
+        List<RentCondition> rents, boolean noticeHasNoAllocations) {
+        if (!noticeHasNoAllocations) {
+            return allocations.stream().map(Allocation::houseType).distinct().toList();
+        }
+        return rents.stream()
+            .map(RentCondition::attachment)
+            .filter(attachment -> recruitUnitId.equals(attachment.recruitUnitId()))
+            .map(RentAttachment::houseType)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
     }
 
     /**
