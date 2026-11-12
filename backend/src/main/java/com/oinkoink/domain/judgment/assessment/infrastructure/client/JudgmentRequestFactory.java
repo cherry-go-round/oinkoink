@@ -9,11 +9,11 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentBatchRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeAnswers;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeContext;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Person;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentBatchRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeAnswers;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeContext;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Person;
 
 /**
  * 판정 요청 스냅샷을 만든다(-270 D27). 저장소를 읽지 않고 받은 값만 합친다.

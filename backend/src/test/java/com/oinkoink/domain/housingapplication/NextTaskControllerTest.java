@@ -21,13 +21,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.NextTaskService;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.NextTaskResponse;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.NextTaskResponse.Due;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.NextTaskResponse.Task;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.NextTaskResponse.TaskDue;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
-import com.oinkoink.domain.housingapplication.applicationrecord.presentation.NextTaskController;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.NextTaskService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.dto.response.NextTaskResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.dto.response.NextTaskResponse.Due;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.dto.response.NextTaskResponse.Task;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.dto.response.NextTaskResponse.TaskDue;
+import com.oinkoink.domain.housingapplication.applicationrecord.presentation.schedule.NextTaskController;
 
 @WebMvcTest(NextTaskController.class)
 @AutoConfigureMockMvc(addFilters = false)

@@ -7,9 +7,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.judgment.assessment.application.AssessmentRecordLookup.FoundAssessment;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Condition;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.PointItem;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.Condition;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.PointItem;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 import com.oinkoink.domain.notice.document.application.NoticeEvidenceService;
 import com.oinkoink.domain.notice.document.application.dto.response.EvidencesResponse;
 import com.oinkoink.domain.notice.document.application.exception.EvidenceSubjectNotFoundException;

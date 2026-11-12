@@ -15,11 +15,11 @@ import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.Sto
 import com.oinkoink.domain.member.profile.application.dto.response.ProfileResponse;
 import com.oinkoink.domain.member.profile.domain.AnswerState;
 import com.oinkoink.domain.member.profile.domain.ChildProfile;
-import com.oinkoink.domain.member.profile.domain.OnboardingProfile;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
-import com.oinkoink.domain.member.profile.domain.ProfileField;
-import com.oinkoink.domain.member.profile.domain.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileField;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.onboarding.OnboardingProfile;
 
 /**
  * 내 프로필 조회(명세 U3). 온보딩 단계별 항목의 값·상태·출처와 「공고에서 답한 정보」를 조립한다.

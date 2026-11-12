@@ -6,7 +6,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.request.DocumentCheckServiceRequest;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.request.DocumentCheckServiceRequest;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStageSubmittedException;
 
 @Repository

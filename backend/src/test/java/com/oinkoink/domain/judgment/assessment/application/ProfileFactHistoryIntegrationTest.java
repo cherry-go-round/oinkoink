@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.ProfileSnapshot;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.FactHistoryEntry;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.FactHistoryEntry;
 import com.oinkoink.domain.member.profile.application.OnboardingService;
 import com.oinkoink.domain.member.profile.application.ProfileQueryService;
 import com.oinkoink.domain.member.profile.application.ProfileSaveService;
@@ -27,7 +27,7 @@ import com.oinkoink.domain.member.profile.application.dto.request.OnboardingStep
 import com.oinkoink.domain.member.profile.application.dto.request.OnboardingStepServiceRequest.AnswerInput;
 import com.oinkoink.domain.member.profile.application.dto.request.ProfileEditServiceRequest;
 import com.oinkoink.domain.member.profile.domain.AnswerState;
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
 import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
 import com.oinkoink.domain.member.profile.infrastructure.OnboardingCompletionDao;
 import com.oinkoink.domain.member.profile.infrastructure.ProfileRepository;

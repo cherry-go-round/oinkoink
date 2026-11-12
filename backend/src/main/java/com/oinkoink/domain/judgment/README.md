@@ -27,7 +27,8 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 | `application/dto/response/` | `JudgmentStatus`: 판정 상태. `AssessmentResponse`, `AssessmentTrack`, `TrackResult`, `BlockingCondition`, `Comparison`, `DefaultTrack`, `LinkAction`, `Freshness`, `AssessmentFailureReason`: A1·A2 결과. `ConditionsResponse`, `AssessmentCondition`: A3 결과. `RankingResponse`: A4 결과. `MyTrackResponse`: A6 결과. `AdditionalQuestionsResponse`, `AdditionalQuestion`, `AnswerSaveResponse`: A22·A23 결과. `DirectCheckResponse`: A31·A32 결과 |
 | `assessment/domain/` | `AssessmentRecord`: 판정 기록(`housing.assessment_record`), 기존 JPA 매핑·불변성 유지 |
 | `assessment/infrastructure/client/` | `JudgmentClient`(호출·재시도·묶음 나눔), `JudgmentResult`, `RequestFailureReason`, `JudgmentRequestFactory`, `JudgmentJsonMapper`, `ProfileSnapshot`, `NoticeAnswers` |
-| `assessment/infrastructure/client/dto/` | Python 판정 API 요청·응답 record. `ai/src/oinkoink_ai/judgment/contract.py`와 1:1, JSON은 snake_case. 이름과 필드 보존 |
+| `assessment/infrastructure/client/dto/request/` | Python 판정 상세·묶음 요청, 사람·세대원·이력·공고 선택값. `ai/src/oinkoink_ai/judgment/contract.py`와 대응하며 JSON은 snake_case |
+| `assessment/infrastructure/client/dto/response/` | 상세·묶음 응답과 판정 메타데이터. 경로·순위·가점은 `track/`, 조건·질문은 `condition/`, 비교 표시 재료는 `display/`, 서류는 `document/` |
 | `infrastructure/` | `AssessmentRecordRepository`: 판정 기록 저장·조회. `JdbcRegionNameQueryRepository`: 지역 이름 SQL. `JdbcMyTrackQueryRepository`: 내 신청 구분 읽기 SQL. `MyTrackWriter`: 공고별 응답의 내 신청 구분 저장(A6). `NoticeAnswerDao`: 같은 행 `answers_json`의 공고 전용 답 저장·읽기와 판정 요청 칸 변환(-309). `DirectCheckWriter`·`JdbcDirectCheckQueryRepository`: 직접 확인 체크 표 `direct_check_confirmation` 쓰기·읽기(-665). `AssessmentRecordMapper`: 기록 JSON 변환. `ReuseKeyCalculator`: 요청의 정규화·재사용 키 계산 |
 | `assessment/infrastructure/config/` | `JudgmentClientProperties`, `JudgmentClientConfig`: 판정 전용 설정과 Bean 등록 |
 
@@ -36,6 +37,7 @@ Python 판정 API(결정 82)를 부르는 코드. 판정 계산은 Python이 하
 ## 기존 계약의 호환성
 
 - 현재 Python 판정 연동의 의존 방식은 [ADR 0001](../../../../../../../docs/adr/0001-python-judgment-client.md)을 따른다.
+- DTO 패키지는 [ADR 0029](../../../../../../../docs/adr/0029-aggregate-aware-subpackages.md)처럼 나누되 외부 타입 이름·필드·snake_case·null 생략·알 수 없는 필드 무시를 보존한다. `AssessmentRecord`는 JSON 문자열을 저장하고 `AssessmentRecordMapper`가 DTO로 복원한다. 응답 DTO는 애그리거트의 자식 엔티티가 아니다.
 - 예전 공고 버전 판정(`getNoticeJudgment`, -176)과 그 전용 응답·화면 문장 조립·`NoticeVersionNotFoundException`은 HTTP 경로가 -355에서 없어진 뒤 -574에서 지웠다. 재사용 규칙 테스트는 A1·A2로 옮겼다(`NoticeJudgmentRecordTest`).
 
 ## 결과 유형

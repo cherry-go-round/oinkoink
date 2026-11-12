@@ -17,11 +17,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.RestrictionMatchQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchQueryRepository;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Procedure;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ReserveReplacementRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Procedure;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.ReserveReplacementRule;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;

@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.ProfileSnapshot;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Member;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**

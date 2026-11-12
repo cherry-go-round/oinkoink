@@ -7,16 +7,16 @@ import org.springframework.stereotype.Component;
 
 import com.oinkoink.domain.judgment.assessment.domain.AssessmentRecord;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJsonMapper;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Applies;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Judged;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeAskField;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeResult;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeStatus;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Points;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Rank;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.Applies;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.Judged;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.NoticeResult;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.NoticeStatus;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.NoticeAskField;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Points;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Rank;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;

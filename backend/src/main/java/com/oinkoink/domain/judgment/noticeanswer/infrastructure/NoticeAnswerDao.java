@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeAnswers;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeAnswers;
 
 import tools.jackson.databind.json.JsonMapper;
 

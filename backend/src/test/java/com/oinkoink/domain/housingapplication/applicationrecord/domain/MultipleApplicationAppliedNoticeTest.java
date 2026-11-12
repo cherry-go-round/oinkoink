@@ -11,10 +11,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Guidance;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Label;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.ReleaseEvent;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Wording;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Guidance;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Label;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.ReleaseEvent;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Wording;
 
 /** 공고 상세에서 보는 공고에 이미 진행 중 기록이 있을 때의 안내(-333). 신청 순서는 알 수 없다. */
 class MultipleApplicationAppliedNoticeTest {

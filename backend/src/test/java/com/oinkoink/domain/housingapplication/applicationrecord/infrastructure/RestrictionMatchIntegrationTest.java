@@ -30,13 +30,13 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.RestrictionMatchQueryRepository;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.RestrictionMatchService;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.RestrictionMatchService.RestrictionMatch;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchService.RestrictionMatch;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Label;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.ReleaseEvent;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Wording;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Label;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.ReleaseEvent;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Wording;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
 

@@ -15,11 +15,11 @@ import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.judgment.assessment.application.AssessmentRecordLookup.FoundAssessment;
 import com.oinkoink.domain.judgment.assessment.domain.AssessmentRecord;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Condition;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.PointItem;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Points;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Rank;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.Condition;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.PointItem;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Points;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Rank;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 import com.oinkoink.domain.notice.document.application.NoticeEvidenceService;
 import com.oinkoink.domain.notice.document.application.dto.response.EvidencesResponse;
 import com.oinkoink.domain.notice.document.application.exception.EvidenceSubjectNotFoundException;

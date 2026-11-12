@@ -15,13 +15,14 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Guidance;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Label;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Procedure;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Record;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.ReleaseEvent;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Restriction;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Wording;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Guidance;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Label;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Procedure;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Record;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.ReleaseEvent;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Restriction;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Wording;
 
 /** 기대값은 DUP-04 상태 표에서 작성한다. 구현의 activeCode 메서드를 기대값 계산에 사용하지 않는다. */
 class MultipleApplicationSpecificationTest {

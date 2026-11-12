@@ -11,7 +11,7 @@ import com.oinkoink.domain.member.profile.application.exception.InvalidQuestionA
 import com.oinkoink.domain.member.profile.domain.AnswerState;
 import com.oinkoink.domain.member.profile.domain.InvalidProfileAnswerException;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
 import com.oinkoink.domain.member.profile.domain.question.FollowUpStates;
 import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
 import com.oinkoink.domain.member.profile.domain.question.QuestionColumn;

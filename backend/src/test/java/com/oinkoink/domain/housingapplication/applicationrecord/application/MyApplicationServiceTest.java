@@ -21,6 +21,7 @@ import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.MyApplicationListResponse;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.MyApplicationListResponse.Item;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.status.DocumentSubmissionQueryRepository;
 import com.oinkoink.domain.notice.schedule.application.ActiveApplicationNoticeQueryRepository;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;

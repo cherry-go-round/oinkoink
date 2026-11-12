@@ -3,8 +3,8 @@ package com.oinkoink.domain.housingapplication;
 import static com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState.PREPARED;
 import static com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState.REPLACED_BY_MYMY;
 import static com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState.UNPREPARED;
-import static com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentDecision.CONDITIONAL;
-import static com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentDecision.REQUIRED;
+import static com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentDecision.CONDITIONAL;
+import static com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentDecision.REQUIRED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -12,9 +12,9 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentProgress;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentProgress.CheckTarget;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentProgress.GroupProgress;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentProgress;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentProgress.CheckTarget;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentProgress.GroupProgress;
 
 class DocumentProgressTest {
 

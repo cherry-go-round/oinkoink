@@ -7,8 +7,8 @@ import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository.RecordSummary;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationFlow;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationFlowRule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ScheduleEntry;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ApplicationFlowRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ScheduleEntry;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
 
@@ -17,7 +17,7 @@ import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.Notic
  * 공고 정정 여부와 신청 흐름을 정하도록 한 곳에 둔다.
  */
 @Service
-class LinkedNoticeService {
+public class LinkedNoticeService {
     private final NoticeQueryRepository noticeQueryRepository;
 
     LinkedNoticeService(NoticeQueryRepository noticeQueryRepository) {
@@ -25,7 +25,7 @@ class LinkedNoticeService {
     }
 
     /** 연결된 공고의 현재 버전과 그 일정. 직접 입력 기록이거나 공고가 없으면 비어 있다. */
-    LinkedNotice findNotice(RecordSummary summary) {
+    public LinkedNotice findNotice(RecordSummary summary) {
         return findNotice(summary.noticeId());
     }
 
@@ -34,7 +34,7 @@ class LinkedNoticeService {
      *
      * @param noticeId 서비스 공고 id. null이거나 없는 공고면 비어 있다
      */
-    LinkedNotice findNotice(@Nullable String noticeId) {
+    public LinkedNotice findNotice(@Nullable String noticeId) {
         NoticeVersion version = noticeId == null ? null
             : noticeQueryRepository.findCurrentVersion(noticeId).orElse(null);
         if (version == null) {
@@ -53,7 +53,7 @@ class LinkedNoticeService {
      * @param version 공고 미연결이면 null
      * @param schedule 현재 버전·현재 규칙 차수의 일정. 공개한 차수가 없으면 빈 목록
      */
-    record LinkedNotice(@Nullable NoticeVersion version, List<ScheduleEntry> schedule) {
+    public record LinkedNotice(@Nullable NoticeVersion version, List<ScheduleEntry> schedule) {
         boolean corrected() {
             return version != null && version.corrected();
         }
@@ -64,7 +64,7 @@ class LinkedNoticeService {
         }
 
         /** 공급 틀·일정으로 정한 신청 흐름. 직접 입력이거나 공급 틀을 모르면 null. */
-        @Nullable ApplicationFlow decideFlow() {
+        public @Nullable ApplicationFlow decideFlow() {
             if (version == null) {
                 return null;
             }

@@ -79,9 +79,8 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
 - 현재 개발 서버의 문서는 인증 없이 접근한다. Swagger UI는 같은 서버의 API를 호출한다.
 - `/api/**`의 공개 업무 API만 문서에 포함한다. Actuator는 문서 대상이 아니며 기존 관리 포트를 유지한다.
 - Controller에는 문서 애너테이션을 달지 않는다. HTTP 계약은 `presentation/api`의 `<대상>Api` 인터페이스로
-  분리한다. Controller는 그 인터페이스를 구현하고 서비스 호출·응답 생성을 담당한다.
-  판정 조회·실행은 `NoticeAssessmentApi`와 `NoticeAssessmentController`를 참고한다. 아직 옮기지 않은 모듈의
-  `<대상>Api`·`<대상>Examples`는 `presentation`에 있고 S15P31A303-436에서 옮긴다
+   분리한다. 사용 사례를 묶은 패키지는 `presentation/<업무>/api`에 둔다. Controller는 그 인터페이스를 구현하고
+   서비스 호출·응답 생성을 담당한다. 판정 조회·실행은 `NoticeAssessmentApi`와 `NoticeAssessmentController`를 참고한다
   ([AGENTS "계층 안의 하위 패키지"](AGENTS.md#계층-안의-하위-패키지)).
 - API 인터페이스에 매핑(`@GetMapping` 등)·바인딩(`@RequestHeader`, `@PathVariable` 등)·입력 제약
   (`@Pattern`, `@Valid` 등)·반환 타입과 Swagger 설명을 함께 둔다. 구현체에는 중복하지 않는다.

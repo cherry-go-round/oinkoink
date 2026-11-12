@@ -9,11 +9,11 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentCheckQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentCheckQueryRepository;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentTargetKey;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.IssueCriteria;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.IssueCriteria;
 
 @Repository
 public class JdbcDocumentCheckQueryRepository implements DocumentCheckQueryRepository {

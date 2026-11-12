@@ -9,10 +9,10 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentDeadlineRule;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextScheduleRule.NextSchedule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ScheduleEntry;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentDeadlineRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextScheduleRule.NextSchedule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ScheduleEntry;
 
 class DocumentDeadlineRuleTest {
     private static final ScheduleEntry COMMON_SUBMIT = submit(null, LocalDate.of(2026, 10, 28), "공통 서류제출");

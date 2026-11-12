@@ -5,7 +5,7 @@ package com.oinkoink.domain.housingapplication.applicationrecord.presentation.ap
 /**
  * 신청 기록 입력 정보(B9) 문서의 JSON 예시. 값은 제주 청년매입 개발 샘플이다(선정순위 선택지는 일부만).
  */
-final class HousingApplicationFormExamples {
+public final class HousingApplicationFormExamples {
 
     static final String FORM = """
         {"success":true,"data":{"notice":{"noticeId":"N-M08",
@@ -21,11 +21,11 @@ final class HousingApplicationFormExamples {
         "sourceLabel":"생계·의료·주거급여 수급자 가구","regionLabel":null,"subjectLabel":"1순위 수급자 가구"}]}}
         """;
 
-    static final String NOTICE_NOT_FOUND = """
+    public static final String NOTICE_NOT_FOUND = """
         {"success":false,"error":{"code":"NOTICE_NOT_FOUND","message":"공고가 없습니다."}}
         """;
 
-    static final String UNAUTHORIZED = """
+    public static final String UNAUTHORIZED = """
         {"success":false,"error":{"code":"UNAUTHORIZED","message":"로그인이 필요합니다."}}
         """;
 

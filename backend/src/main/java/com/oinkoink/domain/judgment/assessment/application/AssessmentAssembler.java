@@ -18,12 +18,12 @@ import com.oinkoink.domain.judgment.assessment.application.dto.response.Blocking
 import com.oinkoink.domain.judgment.assessment.application.dto.response.DefaultTrack;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.LinkAction;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.TrackResult;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.BaseDate;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Display;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Identification;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.UnitResult;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.BaseDate;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.display.Display;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Identification;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.UnitResult;
 import com.oinkoink.domain.notice.detail.application.NoticeTrackQueryRepository.NoticeTrack;
 
 /**

@@ -20,15 +20,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentProgressService;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentProgressResponse;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentProgressResponse.Deadline;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentProgressResponse.Group;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentProgressResponse.Progress;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentProgressResponse.StageBasis;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentProgressService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentProgressResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentProgressResponse.Deadline;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentProgressResponse.Group;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentProgressResponse.Progress;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentProgressResponse.StageBasis;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.presentation.DocumentProgressController;
+import com.oinkoink.domain.housingapplication.applicationrecord.presentation.document.DocumentProgressController;
 
 @WebMvcTest(DocumentProgressController.class)
 @AutoConfigureMockMvc(addFilters = false)

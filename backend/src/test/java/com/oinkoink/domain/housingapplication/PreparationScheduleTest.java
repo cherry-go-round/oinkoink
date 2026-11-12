@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository.RecordSummary;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.PreparationScheduleService;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.SchedulePoint;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.PreparationScheduleService;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.SchedulePoint;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.ScheduleItem;

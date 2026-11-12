@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.oinkoink.domain.member.profile.application.exception.OnboardingIncompleteException;
 import com.oinkoink.domain.member.profile.domain.InvalidProfileAnswerException;
-import com.oinkoink.domain.member.profile.domain.OnboardingStepNotFoundException;
+import com.oinkoink.domain.member.profile.domain.onboarding.OnboardingStepNotFoundException;
 import com.oinkoink.global.error.ApiError;
 import com.oinkoink.global.error.ApiErrorLogger;
 import com.oinkoink.global.response.ApiResponse;

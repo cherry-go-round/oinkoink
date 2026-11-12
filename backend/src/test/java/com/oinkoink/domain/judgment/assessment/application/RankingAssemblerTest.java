@@ -12,17 +12,17 @@ import com.oinkoink.domain.judgment.assessment.application.dto.response.Assessme
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.BasisCondition;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.PendingHigherRank;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.Rank;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.AskField;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Condition;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Display;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.History;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Member;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeAnswers;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Person;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.ScopeUnit;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.ScopeUnitResult;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.History;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Member;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeAnswers;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Person;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.AskField;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.Condition;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.display.Display;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.ScopeUnit;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.ScopeUnitResult;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 
 /**
  * 명세 A4 rank 조립(-356).
@@ -36,8 +36,8 @@ class RankingAssemblerTest {
 
     @Test
     void rankedCarriesBasisConditionsAndHigherPendingRanks() {
-        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Rank("RANKED", 3,
-            List.of("R-10", "R-UNKNOWN"), List.of("C-1", "C-2", "C-3")), UNITS, List.of(
+        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Rank(
+            "RANKED", 3, List.of("R-10", "R-UNKNOWN"), List.of("C-1", "C-2", "C-3")), UNITS, List.of(
                 ask("RANK", "MEMBER_FIELD", "monthly_income", "M1", 2),
                 ask("RANK", "MEMBER_FIELD", "monthly_income", "M9", 2),
                 ask("RANK", "SELF_CHECK", null, null, 2),
@@ -60,8 +60,8 @@ class RankingAssemblerTest {
     @Test
     void undeterminedRankListsAllPendingRanks() {
         Track track = track(
-            new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Rank("UNDETERMINED", null,
-                List.of(), List.of()),
+            new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Rank(
+                "UNDETERMINED", null, List.of(), List.of()),
             UNITS, List.of(ask("RANK", "FIELD", "car_value", null, 4)), List.of());
 
         Rank rank = RankingAssembler.createRank(track, REQUEST);
@@ -74,8 +74,8 @@ class RankingAssemblerTest {
 
     @Test
     void lotteryHasNoValueAndMissingRankIsNoRankStep() {
-        Track lottery = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Rank("LOTTERY", 1,
-            List.of(), List.of()), List.of(), List.of(), List.of());
+        Track lottery = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Rank(
+            "LOTTERY", 1, List.of(), List.of()), List.of(), List.of(), List.of());
         Track empty = track(null, List.of(), List.of(), List.of());
 
         assertThat(RankingAssembler.createRank(lottery, REQUEST).value()).isNull();
@@ -83,7 +83,8 @@ class RankingAssemblerTest {
             .isEqualTo(new Rank("NO_RANK_STEP", null, List.of(), List.of(), 0));
     }
 
-    private static Track track(com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Rank rank,
+    private static Track track(
+        com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Rank rank,
         List<ScopeUnitResult> units, List<AskField> asks, List<Condition> conditions) {
         return new Track("AT-1", null, "ELIGIBLE", new ScopeUnit("RANK", 3), null, List.of(), units, List.of(),
             conditions, asks, rank, null, null, List.of());

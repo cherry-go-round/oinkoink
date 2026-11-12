@@ -14,6 +14,19 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJsonMapper;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentBatchRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Member;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeContext;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.BatchItem;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentBatchResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.NoticeStatus;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.CheckGuide;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.NoticeAskField;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.document.Documents;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.ScopeUnit;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.TrackSummary;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;

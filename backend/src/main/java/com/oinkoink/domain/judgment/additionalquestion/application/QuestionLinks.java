@@ -5,7 +5,7 @@ import java.util.Optional;
 
 import com.oinkoink.domain.judgment.assessment.application.dto.response.AssessmentCondition;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.LinkAction;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
 
 /**

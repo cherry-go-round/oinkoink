@@ -16,8 +16,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.RestrictionMatchQueryRepository;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.MultipleApplicationRule.Procedure;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Procedure;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 @SpringBootTest

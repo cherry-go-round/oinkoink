@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentDecision;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentListRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentDecision;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentListRule;
 
 class DocumentListRuleTest {
 

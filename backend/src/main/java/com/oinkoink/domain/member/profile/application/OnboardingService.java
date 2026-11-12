@@ -17,7 +17,7 @@ import com.oinkoink.domain.member.profile.application.exception.OnboardingIncomp
 import com.oinkoink.domain.member.profile.domain.ChildProfile;
 import com.oinkoink.domain.member.profile.domain.Profile;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
 import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
 import com.oinkoink.domain.member.profile.infrastructure.OnboardingCompletionDao;
 import com.oinkoink.domain.member.profile.infrastructure.ProfileRepository;

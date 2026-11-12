@@ -16,10 +16,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
-import com.oinkoink.domain.member.profile.domain.ProfileField;
-import com.oinkoink.domain.member.profile.domain.ProfileSection;
-import com.oinkoink.domain.member.profile.domain.ProfileValueType;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileField;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.field.ProfileValueType;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;

@@ -13,10 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.ProfileHeader;
 import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.ProfileStatus;
 import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.StoredSection;
-import com.oinkoink.domain.member.profile.domain.FactRecord;
 import com.oinkoink.domain.member.profile.domain.HouseholdPerson;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.history.FactRecord;
 
 /**
  * 다른 모듈이 회원의 저장 프로필을 읽는 공개 조회(-402). 판정 요청 모양으로 바꾸는 일은 부르는 쪽(judgment)이 한다.

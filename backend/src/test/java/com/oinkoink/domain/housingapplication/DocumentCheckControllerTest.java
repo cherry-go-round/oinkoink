@@ -22,18 +22,18 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentCheckService;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentCheckResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentCheckService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentCheckResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.exception.DocumentRequirementNotFoundException;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.exception.DocumentStageNotCurrentException;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.DocumentRequirementNotFoundException;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.DocumentStageNotCurrentException;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.MyMyNotAvailableException;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationClosedException;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStageSubmittedException;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.IssuedOnWarning;
-import com.oinkoink.domain.housingapplication.applicationrecord.presentation.DocumentCheckController;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.IssuedOnWarning;
+import com.oinkoink.domain.housingapplication.applicationrecord.presentation.document.DocumentCheckController;
 
 @WebMvcTest(DocumentCheckController.class)
 @AutoConfigureMockMvc(addFilters = false)

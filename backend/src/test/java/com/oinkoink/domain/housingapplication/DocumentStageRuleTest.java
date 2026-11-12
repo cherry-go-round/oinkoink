@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStageRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentStageRule;
 
 class DocumentStageRuleTest {
 

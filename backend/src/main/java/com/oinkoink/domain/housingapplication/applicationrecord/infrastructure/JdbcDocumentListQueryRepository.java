@@ -10,10 +10,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentListQueryRepository;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentListQueryRepository.FormRef;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentListQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentListQueryRepository.FormRef;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.IssueCriteria;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.IssueCriteria;
 
 /**
  * 서류 요건은 {@code document_requirement}의 칸과 {@code payload_json}을 직접 읽는다. 근거 조항은 추출이

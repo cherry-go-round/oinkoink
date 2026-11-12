@@ -40,10 +40,10 @@ import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentCli
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJsonMapper;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentResult;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Condition;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Judged;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.Judged;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.condition.Condition;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 import com.oinkoink.domain.judgment.directcheck.application.dto.response.DirectCheckResponse;
 import com.oinkoink.domain.judgment.directcheck.application.exception.DirectCheckNotFoundException;
 import com.oinkoink.domain.judgment.noticeanswer.application.MyTrackQueryRepository;

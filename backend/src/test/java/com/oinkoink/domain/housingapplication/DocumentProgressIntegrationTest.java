@@ -20,20 +20,20 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentCheckService;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentListService;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentProgressService;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.request.DocumentCheckServiceRequest;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentListResponse;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentProgressResponse;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentProgressResponse.Deadline;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentProgressResponse.Group;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentProgressResponse.Progress;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentCheckService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentListService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentProgressService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.request.DocumentCheckServiceRequest;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentListResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentProgressResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentProgressResponse.Deadline;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentProgressResponse.Group;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentProgressResponse.Progress;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentCheckState;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentDecision;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentTargetKey;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentDecision;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /** 서류 목록(B20)의 대상과 저장한 체크(B16)로 진행률을 실제로 세는지 검사한다. 픽스처는 -187의 것을 쓴다. */

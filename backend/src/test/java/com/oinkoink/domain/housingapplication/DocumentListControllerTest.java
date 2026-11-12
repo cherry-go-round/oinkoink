@@ -19,16 +19,16 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.DocumentListService;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentDetailResponse;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentDetailResponse.FormFile;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentDetailResponse.IssueCriteriaView;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentListResponse;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.DocumentListResponse.DocumentInfo;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.DocumentListService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentDetailResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentDetailResponse.FormFile;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentDetailResponse.IssueCriteriaView;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentListResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.dto.response.DocumentListResponse.DocumentInfo;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.document.exception.DocumentRequirementNotFoundException;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.DocumentRequirementNotFoundException;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.presentation.DocumentListController;
+import com.oinkoink.domain.housingapplication.applicationrecord.presentation.document.DocumentListController;
 
 @WebMvcTest(DocumentListController.class)
 @AutoConfigureMockMvc(addFilters = false)

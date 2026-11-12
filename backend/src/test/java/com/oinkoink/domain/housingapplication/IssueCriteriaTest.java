@@ -6,9 +6,9 @@ import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.IssueCriteria;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.IssueCriteria.IssueGuide;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.IssuedOnWarning;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.IssueCriteria;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.IssueCriteria.IssueGuide;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.IssuedOnWarning;
 
 class IssueCriteriaTest {
     private static final LocalDate NOTICE_DATE = LocalDate.of(2026, 10, 2);

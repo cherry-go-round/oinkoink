@@ -8,9 +8,9 @@ import com.oinkoink.domain.judgment.assessment.application.exception.AssessmentR
 import com.oinkoink.domain.judgment.assessment.domain.AssessmentRecord;
 import com.oinkoink.domain.judgment.assessment.infrastructure.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.assessment.infrastructure.AssessmentRecordRepository;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 
 /**
  * {@code assessmentId}로 본인 판정 기록과 그 안의 신청 구분 결과를 찾는다(-251). A3·A4·A7이 같이 쓴다. 읽기만 한다.

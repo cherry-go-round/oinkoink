@@ -11,6 +11,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import com.oinkoink.domain.member.profile.domain.HouseholdMember.Origin;
+import com.oinkoink.domain.member.profile.domain.onboarding.OnboardingMemberSlots;
 
 /**
  * {@link Profile}이 갖는 자녀·세대원 한 사람({@code member_household_person} 행). 새로 더한 사람은 아직 행이 없어

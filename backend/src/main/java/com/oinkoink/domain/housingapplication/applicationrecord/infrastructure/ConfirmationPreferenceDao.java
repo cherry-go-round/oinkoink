@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ConfirmationHide;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.confirmation.ConfirmationHide;
 
 /**
  * 상태 확인 건 숨김 설정 저장(-313). 기록 × 확인 건 키에 한 행이고, 없으면 만들고 있으면 그 숨김만 고친다. 오늘 숨김과 다시 보지

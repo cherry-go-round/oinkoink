@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter;
 
 import org.jspecify.annotations.Nullable;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextScheduleRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextScheduleRule;
 
 /**
  * 저장한 주택의 다음 접수 일정(F6). 내 신청 목록의 다음 일정과 모양이 같다.

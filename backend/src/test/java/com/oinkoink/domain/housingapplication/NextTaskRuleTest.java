@@ -12,13 +12,13 @@ import org.junit.jupiter.api.Test;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationFlow;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.DocumentStage;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextTaskGuide;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextTaskRule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextTaskRule.NextTasks;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextTaskRule.NoticeTask;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextTaskRule.PlannedTask;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.NextTaskRule.Situation;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ScheduleEntry;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextTaskGuide;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextTaskRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextTaskRule.NextTasks;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextTaskRule.NoticeTask;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextTaskRule.PlannedTask;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.NextTaskRule.Situation;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ScheduleEntry;
 
 /** 명세 B17 「상태별 할 일」 표의 행마다 안내·기한·지금 할 일을 확인한다. */
 class NextTaskRuleTest {

@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.FactHistoryEntry;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.History;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Member;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.FactHistoryEntry;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.History;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Member;
 
 /**
  * 판정 요청을 만들 때 쓰는 프로필 값. 신청자 유형(청년·신혼 등)은 받지 않는다(-270 D27).

@@ -13,6 +13,12 @@ import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
 
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileField;
+import com.oinkoink.domain.member.profile.domain.onboarding.ChildListChange;
+import com.oinkoink.domain.member.profile.domain.onboarding.OnboardingMemberSlots;
+import com.oinkoink.domain.member.profile.domain.onboarding.OnboardingProfile;
+import com.oinkoink.domain.member.profile.domain.onboarding.OnboardingStepNotFoundException;
 import com.oinkoink.domain.member.profile.domain.question.FollowUpStates;
 import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
 import com.oinkoink.domain.member.profile.domain.question.QuestionDefinition;

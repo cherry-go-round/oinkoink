@@ -11,10 +11,10 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
 
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
-import com.oinkoink.domain.member.profile.domain.ProfileField;
-import com.oinkoink.domain.member.profile.domain.ProfileSection;
-import com.oinkoink.domain.member.profile.domain.ProfileValueType;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileField;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.field.ProfileValueType;
 
 /**
  * 카탈로그 파일(BE 복사본) → 프로필 항목 명단 변환(-446). 표별 개수·온보딩 단계·코드는 -281 명단과 같아야 한다.

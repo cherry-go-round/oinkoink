@@ -18,17 +18,17 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.member.profile.domain.ChildProfile;
-import com.oinkoink.domain.member.profile.domain.FactHistory;
-import com.oinkoink.domain.member.profile.domain.FactRecord;
 import com.oinkoink.domain.member.profile.domain.HouseholdMember;
 import com.oinkoink.domain.member.profile.domain.HouseholdPerson;
 import com.oinkoink.domain.member.profile.domain.Profile;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
-import com.oinkoink.domain.member.profile.domain.ProfileField;
 import com.oinkoink.domain.member.profile.domain.ProfilePerson;
-import com.oinkoink.domain.member.profile.domain.ProfileSection;
-import com.oinkoink.domain.member.profile.domain.ProfileValueType;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileField;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.field.ProfileValueType;
+import com.oinkoink.domain.member.profile.domain.history.FactHistory;
+import com.oinkoink.domain.member.profile.domain.history.FactRecord;
 import com.oinkoink.domain.member.profile.domain.question.QuestionCatalog;
 
 /**

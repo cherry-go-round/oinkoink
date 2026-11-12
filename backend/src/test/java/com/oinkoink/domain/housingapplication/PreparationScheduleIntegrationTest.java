@@ -14,7 +14,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.PreparationScheduleService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.PreparationScheduleService;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 @SpringBootTest

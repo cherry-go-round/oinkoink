@@ -6,8 +6,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationFlow;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationFlowRule;
-import com.oinkoink.domain.housingapplication.applicationrecord.domain.ScheduleEntry;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ApplicationFlowRule;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.ScheduleEntry;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
 

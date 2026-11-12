@@ -42,10 +42,10 @@ import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJso
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentRequestFactory;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentResult;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.RequestFailureReason;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Judged;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Person;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Person;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.Judged;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
 import com.oinkoink.domain.judgment.noticeanswer.application.MyTrackQueryRepository;
 import com.oinkoink.domain.judgment.noticeanswer.application.MyTrackService;
 import com.oinkoink.domain.judgment.noticeanswer.infrastructure.NoticeAnswerDao;

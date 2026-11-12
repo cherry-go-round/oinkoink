@@ -18,10 +18,10 @@ import com.oinkoink.domain.member.profile.application.dto.request.OnboardingStep
 import com.oinkoink.domain.member.profile.application.dto.response.ProfileChangePreviewResponse;
 import com.oinkoink.domain.member.profile.application.dto.response.ProfileChangePreviewResponse.Change;
 import com.oinkoink.domain.member.profile.domain.ChildProfile;
-import com.oinkoink.domain.member.profile.domain.OnboardingProfile;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
-import com.oinkoink.domain.member.profile.domain.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.field.ProfileCatalog;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.onboarding.OnboardingProfile;
 
 /**
  * 저장 전 확인(CHG). 한 단계의 수정 요청을 받아 저장하지 않고, 저장하면 바뀔 항목과 영향 공고 수만 돌려준다.

@@ -10,8 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.oinkoink.domain.judgment.assessment.domain.AssessmentRecord;
 import com.oinkoink.domain.judgment.assessment.infrastructure.AssessmentRecordMapper;
 import com.oinkoink.domain.judgment.assessment.infrastructure.AssessmentRecordRepository;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Applies;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailResponse;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.Applies;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
 import com.oinkoink.domain.notice.detail.application.RentApplicabilityPort;
 import com.oinkoink.domain.notice.detail.application.dto.response.RentConditionsResponse.MissingField;
 

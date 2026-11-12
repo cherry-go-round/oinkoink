@@ -57,13 +57,13 @@ class PackagePlacementRulesTest {
     static final ArchRule APPLICATION_RESPONSES_RESIDE_IN_DTO_RESPONSE = classes()
         .that().resideInAPackage(APPLICATION + "..")
         .and().haveSimpleNameEndingWith("Response")
-        .should().resideInAPackage(APPLICATION + ".dto.response");
+        .should().resideInAnyPackage(APPLICATION + ".dto.response", APPLICATION + ".*.dto.response");
 
     @ArchTest
     static final ArchRule APPLICATION_EXCEPTIONS_RESIDE_IN_EXCEPTION = classes()
         .that().resideInAPackage(APPLICATION + "..")
         .and().haveSimpleNameEndingWith("Exception")
-        .should().resideInAPackage(APPLICATION + ".exception");
+        .should().resideInAnyPackage(APPLICATION + ".exception", APPLICATION + ".*.exception");
 
     /** HTTP 요청 DTO와 이름으로 구분하도록 서비스 입력은 모두 ServiceRequest로 끝난다. */
     @ArchTest
@@ -71,14 +71,14 @@ class PackagePlacementRulesTest {
         .that().resideInAPackage(APPLICATION + "..")
         .and().haveSimpleNameEndingWith("Request")
         .should().haveSimpleNameEndingWith("ServiceRequest")
-        .andShould().resideInAPackage(APPLICATION + ".dto.request");
+        .andShould().resideInAnyPackage(APPLICATION + ".dto.request", APPLICATION + ".*.dto.request");
 
     @ArchTest
-    static final ArchRule QUERY_CONTRACTS_RESIDE_IN_APPLICATION_ROOT = classes()
+    static final ArchRule QUERY_CONTRACTS_RESIDE_IN_APPLICATION_OR_USE_CASE = classes()
         .that().resideInAPackage(BUSINESS_MODULES + "..")
         .and().areInterfaces()
         .and().haveSimpleNameEndingWith(QUERY_CONTRACT_SUFFIX)
-        .should().resideInAPackage(APPLICATION);
+        .should().resideInAnyPackage(APPLICATION, APPLICATION + ".*");
 
     @ArchTest
     static final ArchRule QUERY_REPOSITORIES_IMPLEMENT_A_QUERY_CONTRACT_IN_INFRASTRUCTURE = classes()
@@ -93,18 +93,21 @@ class PackagePlacementRulesTest {
     static final ArchRule PRESENTATION_REQUESTS_RESIDE_IN_DTO = classes()
         .that().resideInAPackage(PRESENTATION + "..")
         .and().haveSimpleNameEndingWith("Request")
-        .should().resideInAPackage(PRESENTATION + ".dto");
+        .should().resideInAnyPackage(PRESENTATION + ".dto", PRESENTATION + ".*.dto");
 
     @ArchTest
     static final ArchRule HTTP_CONTRACTS_AND_EXAMPLES_RESIDE_IN_API = classes()
         .that().resideInAPackage(PRESENTATION + "..")
         .and().haveNameMatching(".*(Api|Examples)")
-        .should().resideInAPackage(PRESENTATION + ".api");
+        .should().resideInAnyPackage(PRESENTATION + ".api", PRESENTATION + ".*.api");
 
-    /** Controller와 예외 핸들러에는 문서 애너테이션을 달지 않는다. 문서는 presentation.api의 계약에 둔다. */
+    /** 업무 묶음 안에서도 문서 애너테이션은 api와 dto에만 둔다. */
     @ArchTest
-    static final ArchRule PRESENTATION_ROOT_DOES_NOT_USE_OPEN_API_ANNOTATIONS = noClasses()
-        .that().resideInAPackage(PRESENTATION)
+    static final ArchRule PRESENTATION_IMPLEMENTATIONS_DO_NOT_USE_OPEN_API_ANNOTATIONS = noClasses()
+        .that().resideInAPackage(PRESENTATION + "..")
+        .and().resideOutsideOfPackages(
+            PRESENTATION + ".api", PRESENTATION + ".dto",
+            PRESENTATION + ".*.api", PRESENTATION + ".*.dto")
         .should().dependOnClassesThat().resideInAPackage(OPEN_API_ANNOTATIONS);
 
     /** 클래스와 메서드 어디에 붙여도 걸린다. 200이 아닌 응답은 ResponseEntity로 지정한다. */
@@ -131,7 +134,6 @@ class PackagePlacementRulesTest {
 
     private static boolean isQueryContract(JavaClass type) {
         return type.getSimpleName().endsWith(QUERY_CONTRACT_SUFFIX)
-            && type.getPackageName().startsWith(BUSINESS_MODULES + ".")
-            && type.getPackageName().endsWith(".application");
+            && type.getPackageName().matches("com\\.oinkoink\\.domain\\.[^.]+\\.[^.]+\\.application(\\.[^.]+)?");
     }
 }

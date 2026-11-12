@@ -14,14 +14,14 @@ import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingR
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.PointsItem;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse.PointsTier;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.JudgmentJsonMapper;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.History;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.JudgmentDetailRequest;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Member;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.NoticeAnswers;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Person;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.PointItem;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.ScopeUnit;
-import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Track;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.History;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.JudgmentDetailRequest;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Member;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.NoticeAnswers;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.request.Person;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.PointItem;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.ScopeUnit;
+import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Track;
 import com.oinkoink.domain.notice.detail.application.NoticeTrackQueryRepository.PointsRule;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -45,7 +45,8 @@ class PointsAssemblerTest {
         PointItem subscription = new PointItem("POINTS_SUBSCRIPTION", "⑤ 청약 납입 24회 이상 3점", null, 3,
             "UNDETERMINED", List.of("R-M08-17", "R-M08-18", "R-M08-19"), List.of("subscription_payment_count"),
             List.of("FIELD_MISSING"), "FIELD_MISSING", List.of("C-3", "C-4"), List.of("DR-M08-04", "DR-NONE"));
-        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Points(true,
+        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Points(
+            true,
             List.of(parentHouse, disabled, subscription), 2, null, true));
 
         Points points = PointsAssembler.createPoints(track, REQUEST, DOC_LABELS, Map.of());
@@ -78,7 +79,8 @@ class PointsAssemblerTest {
         PointItem parentHouse = new PointItem("POINTS_PARENT_HOUSE", "② 부모 무주택 2점", null, 2, "UNDETERMINED",
             List.of("R-M08-12"), List.of("M1.owns_house", "M2.owns_house"), List.of("FIELD_MISSING"),
             "FIELD_MISSING", List.of("C-1"), List.of());
-        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Points(true,
+        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Points(
+            true,
             List.of(parentHouse), 0, 9, true));
 
         Points points = PointsAssembler.createPoints(track, REQUEST, Map.of(), Map.of());
@@ -108,7 +110,7 @@ class PointsAssemblerTest {
             """;
         JsonMapper mapper = JudgmentJsonMapper.create();
         var engine = mapper.readValue(json,
-            com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Points.class);
+            com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Points.class);
 
         Points points = PointsAssembler.createPoints(track(engine), REQUEST, DOC_LABELS, Map.of());
 
@@ -121,8 +123,9 @@ class PointsAssemblerTest {
 
     @Test
     void noPointsSystemOrEmptyPointsIsNull() {
-        Track notApplicable = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Points(false,
-            List.of(), null, null, null));
+        Track notApplicable = track(
+            new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Points(
+                false, List.of(), null, null, null));
 
         assertThat(PointsAssembler.createPoints(notApplicable, REQUEST, Map.of(), Map.of())).isNull();
         assertThat(PointsAssembler.createPoints(track(null), REQUEST, Map.of(), Map.of())).isNull();
@@ -135,7 +138,8 @@ class PointsAssemblerTest {
             List.of(), List.of("DR-1", "DR-2"));
         PointItem second = new PointItem("B", "b", 1, 1, "SCORED", List.of("R-2"), List.of(), List.of(), null,
             List.of(), List.of("DR-2"));
-        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Points(true,
+        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Points(
+            true,
             List.of(first, second), 2, null, false));
 
         assertThat(PointsAssembler.listProofDocIds(track)).containsExactly("DR-1", "DR-2");
@@ -147,7 +151,8 @@ class PointsAssemblerTest {
             List.of("R-1", "R-2", "R-NONE"), List.of(), List.of(), null, List.of("C-1"), List.of());
         PointItem prior = new PointItem("POINTS_PRIOR_CONTRACT", "배점기준 ⑦", null, 0, "UNDETERMINED",
             List.of("R-3"), List.of(), List.of(), null, List.of("C-2"), List.of());
-        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Points(true,
+        Track track = track(new com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Points(
+            true,
             List.of(residence, prior), 3, null, true));
         Map<String, PointsRule> rules = Map.of(
             "R-1", new PointsRule("R-1", "공주시 계속거주 1년 이상", 1, null),
@@ -166,7 +171,8 @@ class PointsAssemblerTest {
         assertThat(points.items().getFirst().points()).isEqualTo(3);
     }
 
-    private static Track track(com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.Points points) {
+    private static Track track(
+        com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.Points points) {
         return new Track("AT-M08-youth-general", null, "ELIGIBLE", new ScopeUnit("RANK", 2), null, List.of(),
             List.of(), List.of(), List.of(), List.of(), null, points, null, List.of());
     }

@@ -20,9 +20,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.oinkoink.domain.housingapplication.applicationrecord.application.PreparationScheduleService;
-import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.PreparationScheduleResponse;
-import com.oinkoink.domain.housingapplication.applicationrecord.presentation.PreparationScheduleController;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.PreparationScheduleService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.dto.response.PreparationScheduleResponse;
+import com.oinkoink.domain.housingapplication.applicationrecord.presentation.schedule.PreparationScheduleController;
 
 @WebMvcTest(PreparationScheduleController.class)
 @AutoConfigureMockMvc(addFilters = false)

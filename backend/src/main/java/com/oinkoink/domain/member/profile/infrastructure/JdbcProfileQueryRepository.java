@@ -17,11 +17,11 @@ import org.springframework.stereotype.Repository;
 import com.oinkoink.domain.member.profile.application.ProfileQueryRepository;
 import com.oinkoink.domain.member.profile.domain.AnswerState;
 import com.oinkoink.domain.member.profile.domain.ChildProfile;
-import com.oinkoink.domain.member.profile.domain.FactRecord;
 import com.oinkoink.domain.member.profile.domain.HouseholdMember;
 import com.oinkoink.domain.member.profile.domain.HouseholdPerson;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
-import com.oinkoink.domain.member.profile.domain.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.field.ProfileSection;
+import com.oinkoink.domain.member.profile.domain.history.FactRecord;
 
 /**
  * {@link ProfileQueryRepository}의 구현. 프로필 표 3개(ADR 0009), 자녀·세대원 행(-455), 시점별 값(ADR 0020),
