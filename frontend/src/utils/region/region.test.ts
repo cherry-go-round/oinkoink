@@ -1,5 +1,10 @@
 import { decodeInterestRegions, encodeInterestRegions } from './interestRegions';
-import { getRegionLabel, getRegionSummary, toggleRegionInSelection } from './region';
+import {
+  getRegionLabel,
+  getRegionSummary,
+  getRegionTitle,
+  toggleRegionInSelection,
+} from './region';
 import { toRegionCodes } from './regionCode';
 import {
   findRegionByCode,
@@ -96,5 +101,17 @@ describe('지역 사전과 선택', () => {
     expect(getRegionSummary(regions)).toBe('서울 · 경기');
     expect(getRegionSummary(regions, '·')).toBe('서울·경기');
     expect(getRegionSummary([])).toBe('지역 선택');
+  });
+
+  test('홈 제목은 시·도 2곳까지 이어 쓰고 3곳부터 「첫 시·도 외 n곳」으로 줄인다(-714)', () => {
+    // 같은 시·도의 시·군·구 여러 개는 1곳으로 센다
+    expect(getRegionTitle([region('41110'), region('41111')])).toBe('경기');
+    expect(getRegionTitle([region('41110'), region('11110')])).toBe('서울·경기');
+    expect(getRegionTitle([region('30000'), region('41110'), region('11110')])).toBe('서울 외 2곳');
+    expect(
+      getRegionTitle([region('26000'), region('28000'), region('30000'), region('41110')]),
+    ).toBe('경기 외 3곳');
+    expect(getRegionTitle([nationwideRegion])).toBe('전국');
+    expect(getRegionTitle([])).toBe('지역 선택');
   });
 });

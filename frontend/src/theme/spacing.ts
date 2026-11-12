@@ -60,7 +60,7 @@ export const sizes = {
   homeLogoHeight: 17,
   homeTopBarRightInset: 13, // 알림 아이콘 오른쪽 끝을 화면 여백 20에 맞춘다(버튼 36 − 아이콘 22 = 안 여백 7)
   heroHeight: 112,
-  heroCopyRightInset: 110, // 지역 제목 오른쪽의 돼지 자리
+  heroCopyRightInset: 144, // 지역 제목 오른쪽의 돼지 자리(오른쪽 끝에서 돼지까지 45 + 돼지 91 + 간격 8, -714)
   heroGradientHeight: 423,
   heroMascotRight: 45, // 화면 오른쪽 끝에서 돼지 이미지까지(Figma 375 − 239 − 91)
   heroMascotTop: 11, // 히어로 위에서 돼지 이미지까지
