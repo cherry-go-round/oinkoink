@@ -465,6 +465,111 @@ def test_overview_schedule_covered_by_detailed_rows_is_dropped() -> None:
     assert any("SI-a-B06-01: 더 자세한" in m for m in data.marks)
 
 
+def _timed(item_id: str, key: str, start: datetime | date, end: datetime | date) -> ScheduleItem:
+    return _schedule(item_id).model_copy(
+        update={"applies_if_key": key, "starts_at": start, "ends_at": end}
+    )
+
+
+ONLINE_START, ONLINE_END = datetime(2026, 11, 10, 10), datetime(2026, 11, 12, 17)
+
+
+def test_online_pc_and_mobile_rows_merge_into_one_online_row() -> None:
+    """691 동탄: 요약 ALL·표 ONLINE·신청방법 절 PC·모바일·현장 다섯 줄 → 인터넷·현장 두 줄."""
+    summary = DataExtraction(
+        "B01",
+        schedule_items=[_timed("SI-a-B01-01", "ALL", date(2026, 11, 10), date(2026, 11, 12))],
+    )
+    table = DataExtraction(
+        "B33",
+        schedule_items=[
+            _timed("SI-a-B33-01", "CHANNEL=ONLINE", ONLINE_START, ONLINE_END).model_copy(
+                update={"evidence_clause_ids": ["C-aaaaaaaa-0033-r001"]}
+            )
+        ],
+    )
+    method = DataExtraction(
+        "B38",
+        schedule_items=[
+            _timed("SI-a-B38-01", "CHANNEL=ONLINE_PC", ONLINE_START, ONLINE_END),
+            _timed("SI-a-B38-02", "CHANNEL=ONLINE_MOBILE", ONLINE_START, ONLINE_END),
+        ],
+    )
+    onsite = DataExtraction(
+        "B39",
+        schedule_items=[
+            _timed(
+                "SI-a-B39-01",
+                "CHANNEL=ONSITE",
+                datetime(2026, 11, 12, 10),
+                datetime(2026, 11, 12, 16),
+            )
+        ],
+    )
+    data = finish_notice_data([summary, table, method, onsite], [], _prep(YOUTH))
+
+    rows = [(i.schedule_item_id, i.applies_if_key) for i in data.schedule_items]
+    assert rows == [("SI-a-B33-01", "CHANNEL=ONLINE"), ("SI-a-B39-01", "CHANNEL=ONSITE")]
+    online = data.schedule_items[0]
+    assert online.natural_key == "APPLY|CHANNEL=ONLINE"
+    assert online.evidence_clause_ids == ["C-aaaaaaaa-0033-r001", EVIDENCE[0]]
+    assert any("SI-a-B38-01(CHANNEL=ONLINE_PC): 같은 인터넷 접수" in m for m in data.marks)
+
+
+def test_pc_and_mobile_rows_alone_become_online_and_keep_rank() -> None:
+    method = DataExtraction(
+        "B38",
+        schedule_items=[
+            _timed("SI-a-B38-01", "CHANNEL=ONLINE_PC,RANK=1", ONLINE_START, ONLINE_END),
+            _timed("SI-a-B38-02", "RANK=1,CHANNEL=ONLINE_MOBILE", ONLINE_START, ONLINE_END),
+            _timed("SI-a-B38-03", "CHANNEL=ONLINE_MOBILE,RANK=2", ONLINE_START, ONLINE_END),
+        ],
+    )
+    data = finish_notice_data([method], [], _prep(YOUTH))
+
+    assert [(i.schedule_item_id, i.applies_if_key) for i in data.schedule_items] == [
+        ("SI-a-B38-01", "CHANNEL=ONLINE,RANK=1"),
+        ("SI-a-B38-03", "CHANNEL=ONLINE_MOBILE,RANK=2"),  # 순위가 달라 그대로 둔다
+    ]
+
+
+def test_online_rows_with_different_times_or_offline_channels_are_kept() -> None:
+    midnight = datetime(2026, 11, 12, 23, 59)
+    method = DataExtraction(
+        "B38",
+        schedule_items=[
+            _timed("SI-a-B38-01", "CHANNEL=ONLINE_PC", ONLINE_START, ONLINE_END),
+            _timed("SI-a-B38-02", "CHANNEL=ONLINE_MOBILE", ONLINE_START, midnight),  # 시각이 다름
+            _timed("SI-a-B38-03", "CHANNEL=VISIT", ONLINE_START, ONLINE_END),  # 방문은 안 합침
+        ],
+    )
+    data = finish_notice_data([method], [], _prep(YOUTH))
+
+    assert [i.applies_if_key for i in data.schedule_items] == [
+        "CHANNEL=ONLINE_PC",
+        "CHANNEL=ONLINE_MOBILE",
+        "CHANNEL=VISIT",
+    ]
+
+
+def test_online_row_without_time_takes_time_from_merged_row() -> None:
+    method = DataExtraction(
+        "B38",
+        schedule_items=[
+            _timed("SI-a-B38-01", "CHANNEL=ONLINE", date(2026, 11, 10), date(2026, 11, 12)),
+            _timed("SI-a-B38-02", "CHANNEL=ONLINE_PC", ONLINE_START, ONLINE_END),
+        ],
+    )
+    data = finish_notice_data([method], [], _prep(YOUTH))
+
+    [online] = data.schedule_items
+    assert (online.applies_if_key, online.starts_at, online.ends_at) == (
+        "CHANNEL=ONLINE",
+        ONLINE_START,
+        ONLINE_END,
+    )
+
+
 def test_unit_kind_follows_supply_frame() -> None:
     region = _unit("RU-a-B03-01").model_copy(update={"unit_kind": RecruitUnitKind.REGION})
     extraction = DataExtraction(bundle_id="B03", recruit_units=[region])

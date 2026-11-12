@@ -56,6 +56,8 @@ _ROAD_ADDRESS = re.compile(r"[가-힣0-9]+(?:로|길)(?:\s*\d+\s*(?:번길|길))
 _BLANK = re.compile(r"\s+")
 _UNIT_NUMBER = re.compile(r"\s*\d+\s*호\s*$")  # 이름 끝 호수(613 「… 해피하우스 202호」)
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
+# 인터넷 신청 경로(660 명세 값). 같은 날·시각이면 `CHANNEL=ONLINE` 한 줄로 합친다(691)
+_ONLINE_CHANNELS = frozenset({"ONLINE", "ONLINE_PC", "ONLINE_MOBILE"})
 # 같은 내용인지 볼 때 빼는 칸(식별·근거·원문 표기·순서)
 _IDENTITY = {"natural_key", "evidence_clause_ids", "rule_revision", "source_label", "source_order"}
 _SCALARS = (
@@ -108,6 +110,7 @@ def finish_notice_data(
         for item in _split_bundle_schedules([finisher.finish_schedule(s) for s in e.schedule_items])
     ]
     items = _pick_best_schedules(items, report)
+    items = _merge_online_channels(items, report)
     items = _drop_covered_schedules(items, report)
     items = [
         item.model_copy(update={"source_order": n})
@@ -396,6 +399,79 @@ def _split_bundle_schedules(items: list[ScheduleItem]) -> list[ScheduleItem]:
             item = item.model_copy(update={"natural_key": f"{item.natural_key}|{label}"})
         out.append(item)
     return out
+
+
+def _merge_online_channels(items: list[ScheduleItem], report: NoticeData) -> list[ScheduleItem]:
+    """인터넷·PC·모바일로만 갈린 같은 일정을 `CHANNEL=ONLINE` 한 줄로 합친다(691).
+
+    동탄 행복주택: 공급일정 표는 `CHANNEL=ONLINE`, 신청방법 절은 `ONLINE_PC`·`ONLINE_MOBILE`로 같은
+    인터넷 접수(11.10 10:00~11.12 17:00)를 따로 냈다. 사건·경로·다른 조건(`RANK` 등)·날짜가 같고
+    시각이 부딪히지 않아야 합친다(PC 17:00·모바일 24:00처럼 다르면 둔다). 현장·방문 접수는 기간이
+    같아도 합치지 않는다. 남길 줄은 `_schedule_score`로 고르고 근거와 빈 시각·단서를 채운다.
+    """
+    cited = Counter(cid for item in items for cid in set(item.evidence_clause_ids))
+    groups: dict[str, list[ScheduleItem]] = {}
+    for item in items:
+        key = _read_online_key(item.applies_if_key)
+        if key is not None:
+            parts = item.natural_key.split("|")
+            groups.setdefault("|".join([parts[0], key, *parts[2:]]), []).append(item)
+    replaced: dict[str, ScheduleItem] = {}
+    dropped: set[str] = set()
+    for natural_key, group in groups.items():
+        best = max(group, key=lambda item: _schedule_score(item, cited))
+        same = [i for i in group if i is best or _is_same_time(best, i)]
+        if len({i.applies_if_key for i in same}) < 2:
+            continue
+        evidence = [cid for i in same for cid in i.evidence_clause_ids]
+        replaced[best.schedule_item_id] = _fill_same_day(best, same).model_copy(
+            update={
+                "applies_if_key": natural_key.split("|")[1],
+                "natural_key": natural_key,
+                "evidence_clause_ids": list(dict.fromkeys(evidence)),
+            }
+        )
+        for item in same:
+            if item is not best:
+                dropped.add(item.schedule_item_id)
+                report.marks.append(
+                    f"P6b {item.schedule_item_id}({item.applies_if_key}): 같은 인터넷 접수라 "
+                    f"{best.schedule_item_id}에 합침"
+                )
+    return [
+        replaced.get(item.schedule_item_id, item)
+        for item in items
+        if item.schedule_item_id not in dropped
+    ]
+
+
+def _read_online_key(applies_if_key: str) -> str | None:
+    """`CHANNEL=ONLINE_PC,RANK=1` → `CHANNEL=ONLINE,RANK=1`. 인터넷 경로만 있는 키가 아니면 None."""
+    channels: set[str] = set()
+    others: list[str] = []
+    name = ""
+    for piece in applies_if_key.split(","):
+        key, sep, value = piece.partition("=")
+        if sep:
+            name = key.strip()
+        if name == "CHANNEL":
+            channels.add((value if sep else key).strip())
+        else:
+            others.append(piece.strip())
+    if not channels or not channels <= _ONLINE_CHANNELS:
+        return None
+    return ",".join(["CHANNEL=ONLINE", *others])
+
+
+def _is_same_time(a: ScheduleItem, b: ScheduleItem) -> bool:
+    """날짜가 같고, 둘 다 시각이 있는 칸은 시각도 같다."""
+    if not _is_same_day(a, b):
+        return False
+    for name in ("starts_at", "ends_at"):
+        mine, theirs = getattr(a, name), getattr(b, name)
+        if isinstance(mine, datetime) and isinstance(theirs, datetime) and mine != theirs:
+            return False
+    return True
 
 
 def _drop_covered_schedules(items: list[ScheduleItem], report: NoticeData) -> list[ScheduleItem]:
