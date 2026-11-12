@@ -5,21 +5,24 @@ import type { FloorPlanItem, RentConditionRow } from './types';
 
 /**
  * 모집단위의 평면도. 단지 이름이 있는 평면도는 모집단위 이름과 지명 부분이 서로 포함되는 것만 고른다.
- * 이름에 든 숫자(「진안1」·「11단지」)도 같아야 한다. 공고의 평면도에 단지 이름이 하나도 없으면(단지 하나 공고)
- * 전부다. 단지 이름이 있는 평면도가 섞였는데 하나도 맞지 않으면 빈 목록이다(다른 단지 평면도를 보여 주지 않는다).
+ * 이름에 든 숫자(「진안1」·「11단지」)도 같아야 한다. 단지 이름이 있는 평면도가 섞였는데 하나도 맞지 않으면 빈 목록이다
+ * (다른 단지 평면도를 보여 주지 않는다). 그다음 모집단위·임대 조건 주택형(`houseTypes`)으로 거른다(-743).
+ * - 평면도에 단지 이름이 하나도 없으면 여러 단지 평면도가 섞였을 수 있어(동탄 10개 블록 공고) 주택형으로만 거른다.
+ * - 주택형이 하나도 맞지 않으면 평면도를 보이지 않는다(11/12 결정). 표기가 다른 출처(GH 「20평형A」 등)도 빈 칸이다.
  */
 export function listUnitFloorPlans(
   floorPlans: readonly FloorPlanItem[],
   unitName: string | null,
+  houseTypes: readonly (string | null)[] = [],
 ): FloorPlanItem[] {
   if (floorPlans.every((plan) => !plan.complexName)) {
-    return [...floorPlans];
+    return listPlansByHouseType(floorPlans, houseTypes);
   }
   const unitCore = getNameCore(unitName ?? '');
   if (unitCore.length < 2) {
     return [];
   }
-  return floorPlans.filter((plan) => {
+  const complexPlans = floorPlans.filter((plan) => {
     const core = getNameCore(plan.complexName ?? '');
     return (
       core.length >= 2 &&
@@ -27,6 +30,40 @@ export function listUnitFloorPlans(
       hasSameNameNumbers(plan.complexName ?? '', unitName ?? '')
     );
   });
+  return listPlansByHouseType(complexPlans, houseTypes);
+}
+
+/**
+ * 주택형으로 거른 평면도. 묶음 주택형 키(`getHouseTypeGroupKey`)가 같으면 맞다고 본다.
+ * 맞는 평면도가 없으면 주택형이 없는 평면도(한 장에 모든 형인 「단지 평면도」)만, 그것도 없으면 빈 목록이다.
+ * 거를 주택형이 하나도 없으면(모집단위·임대 조건 둘 다 비었으면) 받은 평면도 그대로다.
+ */
+function listPlansByHouseType(
+  floorPlans: readonly FloorPlanItem[],
+  houseTypes: readonly (string | null)[],
+): FloorPlanItem[] {
+  const typeKeys = new Set(houseTypes.map(getHouseTypeGroupKey).filter((key) => key !== ''));
+  if (typeKeys.size === 0) {
+    return [...floorPlans];
+  }
+  const matched = floorPlans.filter(
+    (plan) => plan.houseType && typeKeys.has(getHouseTypeGroupKey(plan.houseType)),
+  );
+  return matched.length > 0 ? matched : floorPlans.filter((plan) => !plan.houseType);
+}
+
+/**
+ * 묶음 주택형 비교 키. `/`로 나눈 조각을 정렬해 잇고, 앞 숫자가 빠진 조각(`A-1`)에는 첫 조각의 숫자를 붙인다.
+ * 예: '21A/A-1 (주거약자)'와 '21A/21A-1 (고령자-주거약자용)' → 둘 다 '21A/21A-1'.
+ */
+function getHouseTypeGroupKey(houseType: string | null): string {
+  const parts = getHouseTypeKey(houseType)
+    .split('/')
+    .filter((part) => part !== '');
+  const prefix = parts[0]?.match(/^\d+(\.\d+)?/)?.[0] ?? '';
+  return [...new Set(parts.map((part) => (/^\d/.test(part) ? part : prefix + part)))]
+    .sort()
+    .join('/');
 }
 
 /**
@@ -48,20 +85,23 @@ function getNameNumbers(name: string): string[] {
 
 /**
  * 주택형 비교 키. 괄호 안·공백·「형」·「㎡」·「타입」을 빼고 대문자로 바꾼다. 예: '31A(청년)' → '31A', '29s' → '29S'.
+ * 괄호가 겹쳐도('36B(고령자(주거약자),청년)') 안쪽부터 지워 모두 뺀다(-743).
  */
 export function getHouseTypeKey(houseType: string | null): string {
-  return (houseType ?? '')
-    .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
-    .replace(/\s|형|㎡|타입/g, '')
-    .toUpperCase();
+  let text = houseType ?? '';
+  let previous = '';
+  while (text !== previous) {
+    previous = text;
+    text = text.replace(/\([^()]*\)|\[[^[\]]*\]/g, '');
+  }
+  return text.replace(/\s|형|㎡|타입/g, '').toUpperCase();
 }
 
 /**
- * 이 화면 임대 조건 주택형의 평면도만 남기고 그 순서로 놓는다(-742). 「16A형」·「16A형(대학생)」은 16A 행과 맞고
- * 20A는 빠진다. 주택형이 없는 평면도(한 장에 모든 형)는 받은 순서대로 뒤에 둔다. 주택형 표기가 출처마다 달라
- * 맞는 평면도가 하나도 없으면(GH 「20평형A」 등) 거르지 않고 전부를 같은 순서로 둔다(평면도 칸이 비지 않게).
+ * 임대 조건 주택형 순서로 놓는다. 주택형이 맞는 평면도가 앞, 맞지 않거나 주택형이 없는 평면도는 받은 순서대로 뒤다.
+ * 주택형으로 거르기(-742)는 모집단위 주택형과 함께 `listUnitFloorPlans`에서 한 번에 한다(-743).
  */
-export function filterFloorPlansByRows(
+export function sortFloorPlansByRows(
   floorPlans: readonly FloorPlanItem[],
   rows: readonly RentConditionRow[],
 ): FloorPlanItem[] {
@@ -70,9 +110,7 @@ export function filterFloorPlansByRows(
     const index = rowKeys.indexOf(getHouseTypeKey(plan.houseType));
     return index === -1 ? rowKeys.length : index;
   };
-  const hasMatch = floorPlans.some((plan) => order(plan) < rowKeys.length);
   return floorPlans
-    .filter((plan) => !hasMatch || order(plan) < rowKeys.length || !plan.houseType)
     .map((plan, index) => ({ plan, index }))
     .sort((a, b) => order(a.plan) - order(b.plan) || a.index - b.index)
     .map(({ plan }) => plan);
@@ -80,8 +118,8 @@ export function filterFloorPlansByRows(
 
 /**
  * 주택 탭 카드 대표 이미지용(-749). 이 모집단위 주택형(A15 `houseTypes`)과 맞는 평면도만 그 순서로 남긴다.
- * `filterFloorPlansByRows`와 달리 맞는 것이 없어도 전부로 돌아가지 않는다. 평면도에 단지 이름이 없는 여러 블록
- * 공고에서 모든 카드가 같은 첫 장을 쓰지 않게 하려는 것이다. 주택형 없는 평면도도 쓰지 않는다.
+ * 주택 상세의 `listUnitFloorPlans`(-743)와 달리 주택형 없는 단지 평면도로 돌아가지 않고, 주택형을 모르면 비운다.
+ * 평면도에 단지 이름이 없는 여러 블록 공고에서 모든 카드가 같은 첫 장을 쓰지 않게 하려는 것이다.
  */
 export function filterFloorPlansByHouseTypes(
   floorPlans: readonly FloorPlanItem[],
