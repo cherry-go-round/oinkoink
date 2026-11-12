@@ -1,6 +1,7 @@
 // 접수일 줄·배지 계산. 서버는 `asOf`(기준 시각)와 `receipt`만 주고, D-day와 배지 종류는 FE가 정한다(A11).
 
 import { getDayDiff, type DateKey } from '@/utils/date';
+import { getProvinceLabel } from '@/utils/region/regionData';
 
 import type { NoticeBadge, NoticeListItem, NoticeReceipt, ReceiptDateTime } from './types';
 
@@ -98,8 +99,7 @@ export function getRegionLine(notice: Pick<NoticeListItem, 'region'>): string | 
   if (!region.first) {
     return null;
   }
-  const firstLabel = region.first.district
-    ? `${region.first.province} ${region.first.district}`
-    : region.first.province;
+  const province = getProvinceLabel(region.first.province);
+  const firstLabel = region.first.district ? `${province} ${region.first.district}` : province;
   return region.otherCount > 0 ? `${firstLabel} 외 ${region.otherCount}곳` : firstLabel;
 }

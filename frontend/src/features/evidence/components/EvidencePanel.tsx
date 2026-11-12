@@ -25,7 +25,6 @@ interface EvidencePanelProps {
   onCollapsedChange: (isCollapsed: boolean) => void;
   onPreviousPress: () => void;
   onNextPress: () => void;
-  onClosePress: () => void;
 }
 
 /**
@@ -42,7 +41,6 @@ export function EvidencePanel({
   onCollapsedChange,
   onPreviousPress,
   onNextPress,
-  onClosePress,
 }: EvidencePanelProps) {
   const insets = useSafeAreaInsets();
   const isLocationUnknown = getEvidenceDisplayMode(item) === 'unknown';
@@ -91,29 +89,31 @@ export function EvidencePanel({
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
             <EvidenceQuoteCard item={item} />
           </ScrollView>
-          <View style={styles.links}>
-            {hasPrevious && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={onPreviousPress}
-                hitSlop={spacing[8]}
-                style={styles.previousLink}
-              >
-                <LinkLabel label="이전 근거" style={styles.link} direction="back" />
-              </Pressable>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              onPress={hasNext ? onNextPress : onClosePress}
-              hitSlop={spacing[8]}
-            >
-              <LinkLabel
-                label={hasNext ? '다음 근거' : '닫기'}
-                style={styles.link}
-                hasArrow={hasNext}
-              />
-            </Pressable>
-          </View>
+          {(hasPrevious || hasNext) && (
+            <View style={styles.links}>
+              {hasPrevious && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="이전 근거"
+                  onPress={onPreviousPress}
+                  hitSlop={spacing[8]}
+                  style={styles.previousLink}
+                >
+                  <LinkLabel label="이전" style={styles.link} direction="back" />
+                </Pressable>
+              )}
+              {hasNext && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="다음 근거"
+                  onPress={onNextPress}
+                  hitSlop={spacing[8]}
+                >
+                  <LinkLabel label="다음" style={styles.link} />
+                </Pressable>
+              )}
+            </View>
+          )}
         </>
       )}
     </View>
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'flex-end',
   },
-  // 이전 링크는 왼쪽 끝, 다음·닫기는 지금처럼 오른쪽 끝에 둔다.
+  // 이전 링크는 왼쪽 끝, 다음은 오른쪽 끝에 둔다. 마지막 근거는 위쪽 뒤로 가기로 닫는다.
   previousLink: {
     marginRight: 'auto',
   },

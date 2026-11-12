@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
 import { LinkLabel } from '@/components/LinkLabel';
-import { colors, inputButtonShadow } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
@@ -34,6 +34,7 @@ export function ProfileSectionCard({ section, onEditPress, onRowPress }: Profile
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${section.title} 수정`}
+            hitSlop={spacing[12]}
             onPress={onEditPress}
             style={styles.editButton}
           >
@@ -116,14 +117,12 @@ const styles = StyleSheet.create({
     ...textStyles.title18Bold,
     color: colors.textPrimary,
   },
+  // 테두리·그림자 없이 글자만 둔다. 높이는 그대로 두어 제목 줄이 흔들리지 않게 하고,
+  // 오른쪽은 카드 안쪽 여백만큼 들여 카드 안 값(「있어요」·「입력하기 ›」)과 끝을 맞춘다.
   editButton: {
-    alignItems: 'center',
     justifyContent: 'center',
     height: EDIT_BUTTON_HEIGHT,
-    paddingHorizontal: spacing[12],
-    borderRadius: radius[8],
-    backgroundColor: colors.surface,
-    boxShadow: inputButtonShadow,
+    paddingHorizontal: spacing[16],
   },
   editLabel: {
     ...textStyles.caption12Bold,

@@ -3,6 +3,8 @@ import { getRegionLabel, getRegionSummary, toggleRegionInSelection } from './reg
 import { toRegionCodes } from './regionCode';
 import {
   findRegionByCode,
+  findRegionByLabel,
+  getProvinceLabel,
   nationwideRegion,
   PROVINCE_ORDER,
   regionEntries,
@@ -26,6 +28,17 @@ describe('지역 사전과 선택', () => {
     );
     expect(region('36110').province).toBe('세종');
     expect(getRegionLabel(region('41111'))).toBe('경기 수원시 장안구');
+  });
+
+  test('전남광주통합특별시는 화면에 전남광주로 보이고 전체 이름·별칭은 그대로다', () => {
+    const mokpo = regionEntries.find((entry) => entry.code === '12110');
+    expect(getRegionLabel(region('12000'))).toBe('전남광주 전체');
+    expect(getRegionLabel(region('12110'))).toBe('전남광주 목포시');
+    expect(mokpo?.fullName).toBe('전남광주통합특별시 목포시');
+    expect(mokpo?.aliases).toContain('전남 목포시');
+    expect(findRegionByLabel('전남광주', '목포시')?.code).toBe('12110');
+    expect(getProvinceLabel('전남광주통합특별시')).toBe('전남광주');
+    expect(getProvinceLabel('서울')).toBe('서울');
   });
 
   test('전국과 상위·하위는 겹치지 않고 서로 다른 지역은 유지한다', () => {

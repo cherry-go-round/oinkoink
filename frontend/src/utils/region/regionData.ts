@@ -1,7 +1,23 @@
 import data from './regions.json';
 import type { InterestRegion, RegionOption } from './types';
 
-export const regionEntries = data.regions;
+/**
+ * 화면에 줄여 보이는 시·도 이름. 다른 시·도는 사전 이름이 이미 짧다(예: 「서울」).
+ * 사전(`regions.json`)은 BE와 같게 두고, 보일 때만 바꾼다. `fullName`·`aliases`는 그대로다.
+ */
+const PROVINCE_LABELS: Record<string, string> = {
+  전남광주통합특별시: '전남광주',
+};
+
+/** 시·도 이름을 화면 이름으로. 서버 응답의 시·도 이름에도 쓴다. 예: '전남광주통합특별시' → '전남광주' */
+export function getProvinceLabel(province: string): string {
+  return PROVINCE_LABELS[province] ?? province;
+}
+
+export const regionEntries = data.regions.map((entry) => ({
+  ...entry,
+  province: getProvinceLabel(entry.province),
+}));
 const byCode = new Map(regionEntries.map((entry) => [entry.code, entry]));
 
 /** 전국은 API에 지역 필터를 보내지 않는 명시적인 선택이다. */

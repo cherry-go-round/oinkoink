@@ -41,8 +41,9 @@ const styles = StyleSheet.create({
   container: {
     gap: spacing[8],
   },
+  // 아래 「선정 과정」 제목과 같은 크기.
   sectionTitle: {
-    ...textStyles.body16Bold,
+    ...textStyles.title18Bold,
     color: colors.textPrimary,
   },
   card: {

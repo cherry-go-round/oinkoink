@@ -1,6 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Animated, Easing, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  LayoutAnimation,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { LinkLabel } from '@/components/LinkLabel';
@@ -38,6 +47,9 @@ const WEEK_SLIDE_DURATION = 200;
 const DAY_SELECT_START_SCALE = 0.8;
 const DAY_SELECT_DURATION = 150;
 const DAY_LIST_HEIGHT_DURATION = 200;
+// 이만큼 가로로 움직이면 밀기로 잡고(누르기와 구분), 이만큼 밀고 놓으면 주를 넘긴다(-686).
+const SWIPE_START_DISTANCE = 10;
+const SWIPE_DISTANCE = 40;
 
 interface ScheduleCalendarProps {
   today: DateKey;
@@ -137,6 +149,21 @@ export function ScheduleCalendar({
     setSelection(createCalendarSelection(date, items));
   }
 
+  // 날짜 줄을 좌우로 밀면 화살표처럼 주를 넘긴다. 세로 스크롤과 날짜 누르기는 그대로 두려고
+  // 가로로 더 많이 움직였을 때만 잡는다. 근거 시트처럼 제스처 래퍼 없이 RN PanResponder를 쓴다.
+  const swipeResponder = PanResponder.create({
+    onMoveShouldSetPanResponder: (_event, gesture) =>
+      Math.abs(gesture.dx) > SWIPE_START_DISTANCE && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderRelease: (_event, gesture) => {
+      if (gesture.dx <= -SWIPE_DISTANCE) {
+        handleWeekChange(shiftDate(weekStart, 7));
+      } else if (gesture.dx >= SWIPE_DISTANCE) {
+        handleWeekChange(shiftDate(weekStart, -7));
+      }
+    },
+  });
+
   function handleMorePress(date: DateKey) {
     // 일정 탭(-670)이 `date`로 그날 카드를 연다. `openedAt`은 같은 날짜를 다시 눌러도 다시 열리게 한다.
     router.push({ pathname: '/schedule', params: { date, openedAt: String(Date.now()) } });
@@ -173,6 +200,7 @@ export function ScheduleCalendar({
 
       <Animated.View
         style={[styles.dayRow, { opacity: weekOpacity, transform: [{ translateX: weekOffset }] }]}
+        {...swipeResponder.panHandlers}
       >
         {weekDates.map((date, index) => {
           const dayItems = sortDayItems(filterDayItems(items, date));

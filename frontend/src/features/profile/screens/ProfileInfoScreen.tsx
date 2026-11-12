@@ -9,7 +9,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/ErrorState';
 import { getTodayDateKey } from '@/features/onboarding/dates';
@@ -41,6 +41,7 @@ interface PressedTab {
  */
 export function ProfileInfoScreen() {
   const profileRequest = useMyProfile();
+  const insets = useSafeAreaInsets();
   const [today] = useState(() => getTodayDateKey());
   const scrollRef = useRef<ScrollView>(null);
   // 탭을 누를 때 미끄러지던 스크롤을 그 자리에서 멈추는 데 쓴다.
@@ -143,7 +144,8 @@ export function ProfileInfoScreen() {
       <ProfileSectionTabs tabs={sections} activeStep={activeStep} onTabPress={handleTabPress} />
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.content}
+        // 아래 안전 영역을 띄우지 않으므로, 마지막 카드가 안드로이드 하단 바에 가리지 않게 그만큼 더 띄운다.
+        contentContainerStyle={[styles.content, { paddingBottom: spacing[32] + insets.bottom }]}
         scrollEventThrottle={16}
         onScroll={handleScroll}
         onScrollBeginDrag={() => setPressedTab(null)}
@@ -179,7 +181,6 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing[24] + spacing[4],
     paddingTop: spacing[20],
-    paddingBottom: spacing[32],
     paddingHorizontal: spacing[20],
   },
 });
