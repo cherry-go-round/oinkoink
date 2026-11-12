@@ -28,11 +28,18 @@ describe('조회 결과를 화면용 상태로 바꾸기', () => {
     expect(state.data).toBe('공고');
   });
 
-  test('실패하면 이전에 받은 값을 보이지 않고 오류를 돌려준다', () => {
+  test('받아 둔 값 없이 실패하면 오류를 돌려준다', () => {
     const error = new Error('실패');
-    const state = getRequestState(createQueryResult({ data: '이전 판정', error, isError: true }));
+    const state = getRequestState(createQueryResult({ error, isError: true }));
     expect(state.data).toBeNull();
     expect(state.error).toBe(error);
+  });
+
+  test('다시 받다 실패하면 받아 둔 값을 그대로 보이고 오류는 돌려주지 않는다', () => {
+    const error = new Error('실패');
+    const state = getRequestState(createQueryResult({ data: '이전 공고', error, isError: true }));
+    expect(state.data).toBe('이전 공고');
+    expect(state.error).toBeNull();
   });
 
   test('실패한 뒤 다시 부르는 동안에는 오류 대신 불러오는 중으로 보인다', () => {
@@ -49,8 +56,36 @@ describe('조회 결과를 화면용 상태로 바꾸기', () => {
   });
 });
 
-describe('재조회 실패 재현', () => {
-  test('캐시는 남지만 화면에 전달하는 값은 숨겨진다', async () => {
+describe('실패 뒤 이전 값을 숨기는 조회(판정)', () => {
+  test('다시 받다 실패하면 이전 판정을 보이지 않고 오류를 돌려준다', () => {
+    const error = new Error('실패');
+    const state = getRequestState(createQueryResult({ data: '이전 판정', error, isError: true }), {
+      hidesDataOnError: true,
+    });
+    expect(state.data).toBeNull();
+    expect(state.error).toBe(error);
+  });
+
+  test('다시 받는 동안에는 받아 둔 판정을 그대로 보인다', () => {
+    const state = getRequestState(createQueryResult({ data: '판정', isFetching: true }), {
+      hidesDataOnError: true,
+    });
+    expect(state.data).toBe('판정');
+  });
+
+  test('실패한 뒤 다시 부르는 동안에는 오류 대신 불러오는 중으로 보인다', () => {
+    const error = new Error('실패');
+    const state = getRequestState(
+      createQueryResult({ data: '이전 판정', error, isError: true, isFetching: true }),
+      { hidesDataOnError: true },
+    );
+    expect(state.data).toBeNull();
+    expect(state.error).toBeNull();
+  });
+});
+
+describe('재조회 실패 재현(실제 QueryClient, -713)', () => {
+  test('캐시가 남고 기본은 이전 값을 유지하며, 판정 옵션은 숨긴다', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const queryKey = ['refetch-failure'];
     const error = new Error('재조회 실패');
@@ -81,14 +116,18 @@ describe('재조회 실패 재현', () => {
 
         rejectRefetch(error);
         const result = await refetch;
-        const state = getRequestState(result);
 
         expect(queryFn).toHaveBeenCalledTimes(2);
         expect(result.isRefetchError).toBe(true);
-        expect(result.data).toBe('이전 공고');
         expect(queryClient.getQueryData(queryKey)).toBe('이전 공고');
-        expect(state.data).toBeNull();
-        expect(state.error).toBe(error);
+
+        const state = getRequestState(result);
+        expect(state.data).toBe('이전 공고');
+        expect(state.error).toBeNull();
+
+        const judgementState = getRequestState(result, { hidesDataOnError: true });
+        expect(judgementState.data).toBeNull();
+        expect(judgementState.error).toBe(error);
       } finally {
         unsubscribe();
       }

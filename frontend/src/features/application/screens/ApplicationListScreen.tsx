@@ -112,7 +112,8 @@ export function ApplicationListScreen() {
         <ActivityIndicator color={colors.textAccent} />
       </View>
     );
-  } else if (listQuery.isError) {
+  } else if (listQuery.isLoadingError) {
+    // 받아 둔 목록이 없을 때만 오류 화면이다. 다시 받다 실패하면 받아 둔 목록을 그대로 보인다(-717).
     content = <ErrorState error={listQuery.error} onRetryPress={listQuery.refetch} />;
   } else if (listQuery.data.length === 0 && savedItems.length === 0) {
     content = <ApplicationListEmpty key={scope} scope={scope} />;
