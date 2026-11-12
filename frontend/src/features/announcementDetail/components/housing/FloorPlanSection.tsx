@@ -2,7 +2,6 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import {
   Linking,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,13 +11,13 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import type { FloorPlanItem } from '../../types';
+import { FloorPlanViewer } from './FloorPlanViewer';
 
 interface FloorPlanSectionProps {
   /** 고른 주택형의 평면도 */
@@ -32,11 +31,13 @@ function getFloorPlanTitle(plan: FloorPlanItem): string {
 
 /**
  * 주택 상세 평면도 상자(Figma 주택 상세 확정 `2167:5251`). 고른 주택형의 평면도를 상자 안에서 좌우로 넘기고 오른쪽
- * 아래에 「1 / n」을 적는다. 누르면 크게 본다(전체 화면·확대는 -745). 받지 못한 평면도는 원문 링크만 둔다.
+ * 아래에 「1 / n」을 적는다. 누르면 그 장부터 크게 보기(`FloorPlanViewer`, -745)를 연다. 받지 못한 평면도는 원문 링크만 둔다.
  * 평면도가 없으면 「평면도가 없어요」.
  */
 export function FloorPlanSection({ floorPlans }: FloorPlanSectionProps) {
-  const [openedPlan, setOpenedPlan] = useState<FloorPlanItem | null>(null);
+  // 크게 보기로 연 장 번호(이미지가 있는 평면도 기준). 닫혀 있으면 null
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const viewerPlans = floorPlans.filter((plan) => plan.imageUrl);
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
 
@@ -74,7 +75,7 @@ export function FloorPlanSection({ floorPlans }: FloorPlanSectionProps) {
                 key={plan.fileId}
                 accessibilityRole="imagebutton"
                 accessibilityLabel={`${getFloorPlanTitle(plan)} 평면도 크게 보기`}
-                onPress={() => setOpenedPlan(plan)}
+                onPress={() => setViewerIndex(viewerPlans.indexOf(plan))}
                 style={[styles.page, { width }]}
               >
                 <Image source={{ uri: plan.imageUrl }} style={styles.image} contentFit="contain" />
@@ -99,32 +100,13 @@ export function FloorPlanSection({ floorPlans }: FloorPlanSectionProps) {
           </View>
         ) : null}
       </View>
-      <Modal
-        visible={openedPlan !== null}
-        animationType="fade"
-        onRequestClose={() => setOpenedPlan(null)}
-      >
-        <SafeAreaView style={styles.viewer} edges={['top', 'bottom']}>
-          <View style={styles.viewerHeader}>
-            <Text style={styles.viewerTitle}>
-              {openedPlan ? `${getFloorPlanTitle(openedPlan)} 평면도` : ''}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={() => setOpenedPlan(null)}>
-              <Text style={styles.viewerClose}>닫기</Text>
-            </Pressable>
-          </View>
-          {openedPlan?.imageUrl ? (
-            <Image
-              source={{ uri: openedPlan.imageUrl }}
-              style={styles.viewerImage}
-              contentFit="contain"
-            />
-          ) : null}
-          {openedPlan ? (
-            <Text style={styles.viewerSource}>{`출처: ${openedPlan.sourceName}`}</Text>
-          ) : null}
-        </SafeAreaView>
-      </Modal>
+      {viewerIndex !== null ? (
+        <FloorPlanViewer
+          plans={viewerPlans}
+          initialIndex={viewerIndex}
+          onClose={() => setViewerIndex(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -169,33 +151,5 @@ const styles = StyleSheet.create({
   empty: {
     ...textStyles.body14Regular,
     color: colors.textSecondary,
-  },
-  viewer: {
-    flex: 1,
-    backgroundColor: colors.surface,
-  },
-  viewerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing[20],
-    paddingVertical: spacing[12],
-  },
-  viewerTitle: {
-    ...textStyles.title18Bold,
-    color: colors.textPrimary,
-  },
-  viewerClose: {
-    ...textStyles.body14Medium,
-    color: colors.textAccent,
-  },
-  viewerImage: {
-    flex: 1,
-  },
-  viewerSource: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
-    paddingHorizontal: spacing[20],
-    paddingVertical: spacing[12],
   },
 });
