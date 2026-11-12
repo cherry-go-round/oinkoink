@@ -46,7 +46,7 @@
 - 생략·실행 불가 항목과 이유:
   - Android·iOS 실기기 확인은 아직 하지 않았다. 네이티브 모듈이라 dev client를 다시 빌드해야 하고, 사용자가 폰에서 확인해야 한다. 웹에서는 소프트 키보드가 뜨지 않아 키보드를 피하는 동작 자체는 확인할 수 없다.
   - 통근 장소 추가 시트는 웹에서 열어 보지 않았다(코드 변경은 prop 하나).
-- 최신 기준 브랜치 반영 여부: 브랜치를 딴 뒤 `origin/develop`이 3커밋 앞서 있다. 그중 `src/app/_layout.tsx`, `ApplicationListScreen.test.tsx`가 이번 변경과 겹친다. 작업 트리에 커밋하지 않은 변경이 있어서 rebase는 커밋 승인 뒤에 하고, 겹치는 파일을 확인한 다음 검사를 다시 돌린다.
+- 최신 기준 브랜치 반영 여부: 커밋한 뒤 `git rebase --autostash origin/develop`(`121f6b66` 기준)으로 반영했다. 충돌은 없었다. develop이 바꾼 `src/app/_layout.tsx`, `ApplicationListScreen.test.tsx`도 이번 변경과 함께 그대로 남았다. rebase 뒤 `npm run lint`, `npm run typecheck`, `npm test`(84개 파일, 933개 테스트)를 다시 실행해 모두 통과했다.
 
 ## 5. 남은 것·위험
 
@@ -58,4 +58,4 @@
   - dev client 재빌드가 필요하다. 기존 dev client로는 앱이 라이브러리를 찾지 못한다.
   - 시트의 아래 여백(`insets.bottom`)은 키보드가 떠 있을 때도 남는다. 그래서 저장 버튼과 키보드 사이에 내비게이션 바 높이만큼 틈이 생길 수 있다. 실기기에서 거슬리면 따로 조정한다.
   - `useWindowDimensions` 높이가 기기마다 내비게이션 바 포함 여부가 달라서, 일부 Android 기기에서 시트가 키보드와 몇 px 겹치거나 떨어질 수 있다. 실기기에서 확인한다.
-- 전달 상태: 미커밋·미push·MR 없음. 머지는 사람이 한다.
+- 전달 상태: 로컬 커밋 2개(코드, 문서). 미push·MR 없음. 머지는 사람이 한다.
