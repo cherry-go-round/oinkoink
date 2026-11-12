@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import {
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -33,19 +32,18 @@ function getFloorPlanTitle(plan: FloorPlanItem): string {
 
 /**
  * 주택 상세 평면도 상자(Figma 주택 상세 확정 `2167:5251`). 고른 주택형의 평면도를 상자 안에서 좌우로 넘기고 오른쪽
- * 아래에 「1 / n」을 적는다. 누르면 그 장부터 크게 보기(`FloorPlanViewer`, -745)를 연다. 받지 못한 평면도는 원문 링크만 둔다.
- * 평면도가 없으면 「평면도가 없어요」.
+ * 아래에 「1 / n」을 적는다. 누르면 그 장부터 크게 보기(`FloorPlanViewer`, -745)를 연다.
+ * 이미지를 받은 평면도만 보인다. 이미지를 받지 못한 평면도(`imageUrl` 없음)는 원문 주소에도 그림이 없을 수 있어 빼고,
+ * 보일 평면도가 없으면 같은 크기 상자 가운데에 흐린 글자 「평면도가 제공되지 않아요」만 적는다(-750).
  */
 export function FloorPlanSection({ floorPlans, exclusiveAreaM2 }: FloorPlanSectionProps) {
   // 크게 보기로 연 장 번호(이미지가 있는 평면도 기준). 닫혀 있으면 null
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  const viewerPlans = floorPlans.filter((plan) => plan.imageUrl);
+  const imagePlans = floorPlans.filter((plan): plan is FloorPlanItem & { imageUrl: string } =>
+    Boolean(plan.imageUrl),
+  );
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
-
-  function handleSourcePress(plan: FloorPlanItem) {
-    Linking.openURL(plan.sourceUrl).catch(() => undefined);
-  }
 
   // 넘기는 도중에도 가까운 장으로 「n / m」을 바꾼다. 웹은 넘기기 끝 이벤트가 없어 onScroll로 한다.
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -54,8 +52,13 @@ export function FloorPlanSection({ floorPlans, exclusiveAreaM2 }: FloorPlanSecti
     }
   }
 
-  if (floorPlans.length === 0) {
-    return <Text style={styles.empty}>평면도가 없어요. 공고 원문에서 확인해 주세요.</Text>;
+  if (imagePlans.length === 0) {
+    // 평면도가 없어도 같은 크기 상자를 두고 가운데에 흐린 글자만 적는다. 아래 공급 정보가 위로 당겨지지 않게
+    return (
+      <View style={[styles.box, styles.missing]}>
+        <Text style={styles.emptyText}>평면도가 제공되지 않아요</Text>
+      </View>
+    );
   }
 
   return (
@@ -71,40 +74,29 @@ export function FloorPlanSection({ floorPlans, exclusiveAreaM2 }: FloorPlanSecti
           onScroll={handleScroll}
           scrollEventThrottle={16}
         >
-          {floorPlans.map((plan) =>
-            plan.imageUrl ? (
-              <Pressable
-                key={plan.fileId}
-                accessibilityRole="imagebutton"
-                accessibilityLabel={`${getFloorPlanTitle(plan)} 평면도 크게 보기`}
-                onPress={() => setViewerIndex(viewerPlans.indexOf(plan))}
-                style={[styles.page, { width }]}
-              >
-                <Image source={{ uri: plan.imageUrl }} style={styles.image} contentFit="contain" />
-              </Pressable>
-            ) : (
-              <Pressable
-                key={plan.fileId}
-                accessibilityRole="link"
-                onPress={() => handleSourcePress(plan)}
-                style={[styles.page, styles.missing, { width }]}
-              >
-                <Text style={styles.missingText}>원문에서 평면도 보기</Text>
-              </Pressable>
-            ),
-          )}
+          {imagePlans.map((plan, planIndex) => (
+            <Pressable
+              key={plan.fileId}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={`${getFloorPlanTitle(plan)} 평면도 크게 보기`}
+              onPress={() => setViewerIndex(planIndex)}
+              style={[styles.page, { width }]}
+            >
+              <Image source={{ uri: plan.imageUrl }} style={styles.image} contentFit="contain" />
+            </Pressable>
+          ))}
         </ScrollView>
-        {floorPlans.length > 1 ? (
+        {imagePlans.length > 1 ? (
           <View style={styles.counter} pointerEvents="none">
             <Text
               style={styles.counterText}
-            >{`${Math.min(index + 1, floorPlans.length)} / ${floorPlans.length}`}</Text>
+            >{`${Math.min(index + 1, imagePlans.length)} / ${imagePlans.length}`}</Text>
           </View>
         ) : null}
       </View>
       {viewerIndex !== null ? (
         <FloorPlanViewer
-          plans={viewerPlans}
+          plans={imagePlans}
           initialIndex={viewerIndex}
           exclusiveAreaM2={exclusiveAreaM2}
           onClose={() => setViewerIndex(null)}
@@ -134,10 +126,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  missingText: {
-    ...textStyles.caption12Medium,
-    color: colors.textAccent,
-  },
   counter: {
     position: 'absolute',
     right: fineSpacing[14],
@@ -151,8 +139,8 @@ const styles = StyleSheet.create({
     ...textStyles.caption11Medium,
     color: colors.textInverse,
   },
-  empty: {
+  emptyText: {
     ...textStyles.body14Regular,
-    color: colors.textSecondary,
+    color: colors.textMuted,
   },
 });
