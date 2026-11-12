@@ -2,7 +2,9 @@
 // 문구는 Jira -538 「11/09 화면 결정」·「11/10 카드 항목 결정」을 따른다.
 
 import { ApiError } from '@/api/apiError';
+import { getHouseTypeKey, listUnitFloorPlans } from '@/features/announcementDetail/floorPlans';
 import { formatWon, formatWonRange } from '@/features/announcementDetail/labels';
+import type { FloorPlanItem } from '@/features/announcementDetail/types';
 import { getAsOfDate, getDayDiff } from '@/utils/date';
 
 import type { HouseLike, MoneyRange, SavedHouseItem } from './types';
@@ -174,6 +176,26 @@ export function getHouseTitle(house: HouseLike): string {
 /** 주택형 표기. 숫자뿐이면(「29」) 「29㎡」, 그 밖(「26A」·「29S」)은 원문 그대로 */
 function getHouseTypeLabel(houseType: string): string {
   return /^\d+(\.\d+)?$/.test(houseType) ? `${houseType}㎡` : houseType;
+}
+
+/**
+ * 카드 사진 묶음에 넣을 평면도 한 장(-739, -608 FE 안내 5-1절). 주택 상세와 같은 규칙으로 이 모집단위 단지의 평면도를
+ * 고르고(`listUnitFloorPlans`), 평면도에 단지 이름이 있으면 F1이 이어 준 단지(`complex.name`)와 같은 것만 남긴 뒤,
+ * 주택형이 같은 첫 장이다. 주택형 없는 「단지 평면도」와 받지 못한 평면도(`imageUrl` 없음)는 쓰지 않는다.
+ */
+export function findCardFloorPlan(
+  floorPlans: readonly FloorPlanItem[],
+  house: HouseLike,
+): FloorPlanItem | undefined {
+  let plans = listUnitFloorPlans(floorPlans, house.name);
+  const complexName = house.complex?.name;
+  if (complexName && plans.some((plan) => plan.complexName)) {
+    plans = plans.filter((plan) => plan.complexName === complexName);
+  }
+  const key = getHouseTypeKey(house.houseType);
+  return plans.find(
+    (plan) => plan.imageUrl && plan.houseType && getHouseTypeKey(plan.houseType) === key,
+  );
 }
 
 /** 제목 오른쪽 자치구. 「서울특별시 강서구」 → 「강서구」. 모르면 null */

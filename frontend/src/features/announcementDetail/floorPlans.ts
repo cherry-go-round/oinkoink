@@ -49,7 +49,7 @@ function getNameNumbers(name: string): string[] {
 /**
  * 주택형 비교 키. 괄호 안·공백·「형」·「㎡」·「타입」을 빼고 대문자로 바꾼다. 예: '31A(청년)' → '31A', '29s' → '29S'.
  */
-function getHouseTypeKey(houseType: string | null): string {
+export function getHouseTypeKey(houseType: string | null): string {
   return (houseType ?? '')
     .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
     .replace(/\s|형|㎡|타입/g, '')

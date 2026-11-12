@@ -549,6 +549,11 @@ export interface NoticeComplex {
   /** 입주 예정월 원값. 형식이 공고마다 다르다 */
   moveInMonth?: string | null;
   nearby?: { radiusM: number; categories: NearbyCategory[] } | null;
+  /**
+   * 단지 사진 한 장(-737). 단지가 하나인 LH 공고만 「전경사진」 → 「단지조감도」이고, 그 밖은 서버가 칸을 뺀다.
+   * `url`은 5분 서명 주소다.
+   */
+  photo?: { fileId: string; label: string; url?: string | null; expiresAt?: string | null } | null;
 }
 
 /** A28 `GET /notices/{noticeId}/complexes` 응답. 단지 목록을 주지 않는 공고는 빈 배열이다. */

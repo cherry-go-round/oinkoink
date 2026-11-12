@@ -2,6 +2,7 @@ import { ApiError } from '@/api/apiError';
 
 import {
   chooseWorldCupWinner,
+  findCardFloorPlan,
   getAppealText,
   getHouseDistrict,
   getHouseRentLine,
@@ -14,6 +15,25 @@ import {
   startWorldCup,
 } from './worldCup';
 import type { HouseLike, HouseLikeNearby, SavedHouseItem } from './types';
+import type { FloorPlanItem } from '@/features/announcementDetail/types';
+
+function createPlan(
+  fileId: string,
+  houseType: string | null,
+  complexName: string | null,
+  imageUrl: string | null = `https://img/${fileId}.jpg`,
+): FloorPlanItem {
+  return {
+    fileId,
+    houseType,
+    complexName,
+    fileName: `${fileId}.jpg`,
+    sourceName: '마이홈포털',
+    sourceUrl: `https://src/${fileId}.jpg`,
+    imageUrl,
+    expiresAt: null,
+  };
+}
 
 function createNearby(code: string, label: string, nearestDistanceM: number | null) {
   return {
@@ -210,5 +230,41 @@ describe('getSaveErrorNotice', () => {
       shouldClose: false,
     });
     expect(getSaveErrorNotice(new Error('network'))).toMatchObject({ shouldClose: false });
+  });
+});
+
+describe('findCardFloorPlan', () => {
+  it('picks the plan of the same house type, ignoring the 「(청년)」 suffix', () => {
+    const plans = [createPlan('plan-36', '36A', null), createPlan('plan-26', '26A(청년)', null)];
+    const house = createHouse('B04-1', { houseType: '26A' });
+
+    expect(findCardFloorPlan(plans, house)?.fileId).toBe('plan-26');
+  });
+
+  it('keeps only plans of the joined complex when names are present', () => {
+    const plans = [
+      createPlan('plan-b4', '26A', '아양 B-4'),
+      createPlan('plan-b6', '26A', '아양 B-6'),
+    ];
+    const house = createHouse('아양 B-6', {
+      houseType: '26A',
+      complex: {
+        name: '아양 B-6',
+        address: null,
+        latitude: null,
+        longitude: null,
+        nearby: [],
+        photo: null,
+      },
+    });
+
+    expect(findCardFloorPlan(plans, house)?.fileId).toBe('plan-b6');
+  });
+
+  it('skips plans without a house type or without an image', () => {
+    const plans = [createPlan('plan-all', null, null), createPlan('plan-26', '26A', null, null)];
+    const house = createHouse('B04-1', { houseType: '26A' });
+
+    expect(findCardFloorPlan(plans, house)).toBeUndefined();
   });
 });
