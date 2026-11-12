@@ -41,10 +41,10 @@ export const colors = {
   scheduleWeekday: '#8B939E', // 일정 탭 평일 요일 글자
   scheduleDim: 'rgba(15, 20, 31, 0.62)', // 그날 카드 뒤 막(Figma `Dim`)
   schedulePeekVeil: 'rgba(15, 20, 31, 0.1)', // 그날 카드 양옆 전날·다음 날 카드 위 막(Figma 흰색 85%와 같은 진하기)
-  scheduleMine: '#FFC4D1',
-  scheduleMineText: '#4E1127',
+  scheduleMine: '#FFE6EC', // 실기기에서 진해 보여 #FFC4D1에서 연하게. 하늘(#DDEFFE)과 같은 밝기(11/12 -716)
+  scheduleMineText: '#421B26', // 연한 바탕 위 10px 글자가 번져 보이지 않게 진하게(11/12 -716 K1)
   scheduleInterest: '#DDEFFE',
-  scheduleInterestText: '#002D44',
+  scheduleInterestText: '#002D44', // 핑크 글자와 같은 밝기로 진하게(11/12 -716 K1)
   scheduleInterestMark: '#C5CAD1', // 날짜 목록의 회색 표시·다른 달 날짜
   // 홈 공고 일정 점·범례(11/11 확정 C5안). 핑크는 내 신청, 하늘은 관심 지역 공고.
   scheduleMineDot: '#ED90A7',

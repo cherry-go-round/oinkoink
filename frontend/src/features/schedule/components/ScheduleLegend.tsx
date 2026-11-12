@@ -10,7 +10,7 @@ const LEGEND_ITEMS = [
   { label: '관심 지역 공고', color: colors.scheduleInterest },
 ];
 
-/** 달력 아래 왼쪽 범례(Figma 「최종 후보」 C5안 일정 탭 `범례`). */
+/** 달력 바로 아래 오른쪽 범례(Figma 07 「11/12 일정 다듬기 시안」 L4-1, -716). */
 export function ScheduleLegend() {
   return (
     <View style={styles.container}>
@@ -27,8 +27,8 @@ export function ScheduleLegend() {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
+    justifyContent: 'flex-end',
     gap: spacing[12],
-    paddingTop: spacing[4],
     paddingHorizontal: spacing[16],
   },
   item: {

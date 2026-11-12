@@ -1,7 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
@@ -12,6 +23,7 @@ import { Icon } from '@/components/Icon';
 import { MOCK_TODAY } from '@/features/home/mocks';
 import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
@@ -20,12 +32,38 @@ import { formatYearMonth, getMonthStart, shiftMonth, type DateKey } from '@/util
 import { toRegionCodes } from '@/utils/region/regionCode';
 
 import { listMonthSchedules } from '../api';
+import { getSwipeDirection } from '../daySwipe';
 import { DayScheduleCard } from '../components/DayScheduleCard';
 import { MonthCalendar } from '../components/MonthCalendar';
 import { ScheduleLegend } from '../components/ScheduleLegend';
 import { scheduleKeys } from '../queryKeys';
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+// ⑦ 달 이동(Figma 07 일정 「메모 · 일정 모션」, -716): 넘긴 방향에서 24px 밀려 들어오며 나타난다(홈 주 이동과 같음).
+const MONTH_SLIDE_DISTANCE = 24;
+const MONTH_SLIDE_DURATION = 200;
+// 가로로 이만큼 넘게, 세로보다 더 움직이면 달력 넘기기로 본다(날짜 누름·세로 스크롤은 그대로).
+const MONTH_SWIPE_START = 10;
+
+/** ⑦ 새 달이 넘긴 방향(다음 달이면 오른쪽)에서 밀려 들어오며 나타난다. 「동작 줄이기」면 페이드만. */
+function slideMonthIn(
+  offset: Animated.Value,
+  opacity: Animated.Value,
+  direction: -1 | 1,
+  isReduceMotion: boolean,
+) {
+  offset.setValue(isReduceMotion ? 0 : direction * MONTH_SLIDE_DISTANCE);
+  opacity.setValue(0);
+  Animated.parallel([
+    Animated.timing(offset, {
+      toValue: 0,
+      duration: MONTH_SLIDE_DURATION,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }),
+    Animated.timing(opacity, { toValue: 1, duration: MONTH_SLIDE_DURATION, useNativeDriver: true }),
+  ]).start();
+}
 
 /** 기기 날짜. 서버 기준 시각(asOf)이 오기 전 처음 보일 달을 정할 때만 쓴다. */
 function getDeviceToday(): DateKey {
@@ -75,11 +113,55 @@ export function ScheduleScreen() {
   const today = schedules.data?.today ?? baseToday;
   const items = schedules.data?.items ?? [];
 
-  function handleMonthChange(months: number) {
-    setMonthStart(shiftMonth(monthStart, months));
+  const { width } = useWindowDimensions();
+  const isReduceMotion = useReduceMotion();
+  const [monthOffset] = useState(() => new Animated.Value(0));
+  const [monthOpacity] = useState(() => new Animated.Value(1));
+  const thisMonthStart = getMonthStart(today);
+
+  // 달 바꾸기(‹ ›·달력 옆으로 넘기기·달 이름 누르기 모두). 새 달이 넘긴 방향에서 밀려 들어온다. 「동작 줄이기」면 페이드만.
+  function moveToMonth(nextMonthStart: DateKey) {
+    if (nextMonthStart === monthStart) {
+      return;
+    }
+    slideMonthIn(monthOffset, monthOpacity, nextMonthStart > monthStart ? 1 : -1, isReduceMotion);
+    setMonthStart(nextMonthStart);
     setSelectedDate(null);
     setCardDate(null);
   }
+
+  function handleMonthChange(months: number) {
+    moveToMonth(shiftMonth(monthStart, months));
+  }
+
+  // 달력을 옆으로 넘기면 이전·다음 달(-716). 왼쪽으로 넘기면 다음 달.
+  const monthSwipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_, gesture) =>
+          Math.abs(gesture.dx) > MONTH_SWIPE_START && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderRelease: (_, gesture) => {
+          const direction = getSwipeDirection(gesture.dx, gesture.vx, width);
+          if (direction === 0) {
+            return;
+          }
+          slideMonthIn(monthOffset, monthOpacity, direction, isReduceMotion);
+          setMonthStart(shiftMonth(monthStart, direction));
+          setSelectedDate(null);
+          setCardDate(null);
+        },
+      }),
+    [
+      monthStart,
+      width,
+      isReduceMotion,
+      monthOffset,
+      monthOpacity,
+      setMonthStart,
+      setSelectedDate,
+      setCardDate,
+    ],
+  );
 
   // 날짜(또는 「+n」)를 누르면 그날 카드를 연다. 카드에서 넘긴 날짜도 달력에 고른 날짜로 보인다.
   function handleDatePress(date: DateKey) {
@@ -137,7 +219,16 @@ export function ScheduleScreen() {
           >
             <Icon name="chevron-left" size={20} color={colors.textSecondary} />
           </Pressable>
-          <Text style={styles.monthTitle}>{formatYearMonth(monthStart)}</Text>
+          {/* 달 이름을 누르면 이번 달로 온다(홈 주간 달력의 기간 제목과 같은 동작, -716). */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${formatYearMonth(monthStart)}, 이번 달로`}
+            disabled={monthStart === thisMonthStart}
+            hitSlop={spacing[8]}
+            onPress={() => moveToMonth(thisMonthStart)}
+          >
+            <Text style={styles.monthTitle}>{formatYearMonth(monthStart)}</Text>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="다음 달"
@@ -147,14 +238,23 @@ export function ScheduleScreen() {
             <Icon name="chevron-right" size={20} color={colors.textSecondary} />
           </Pressable>
         </View>
-        <MonthCalendar
-          monthStart={monthStart}
-          items={items}
-          today={today}
-          selectedDate={selectedDate}
-          onDatePress={handleDatePress}
-        />
-        <ScheduleLegend />
+        {/* 범례는 달력 바로 아래(4) 오른쪽(Figma 07 「11/12 일정 다듬기 시안」 L4-1, -716) */}
+        <Animated.View
+          style={[
+            styles.calendarBlock,
+            { opacity: monthOpacity, transform: [{ translateX: monthOffset }] },
+          ]}
+          {...monthSwipe.panHandlers}
+        >
+          <MonthCalendar
+            monthStart={monthStart}
+            items={items}
+            today={today}
+            selectedDate={selectedDate}
+            onDatePress={handleDatePress}
+          />
+          <ScheduleLegend />
+        </Animated.View>
         {schedules.data ? null : (
           <ActivityIndicator color={colors.textAccent} style={styles.loading} />
         )}
@@ -173,7 +273,9 @@ export function ScheduleScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.appBar}>
-        <Text style={styles.appBarTitle}>일정</Text>
+        <Text style={styles.appBarTitle} accessibilityRole="header">
+          일정
+        </Text>
       </View>
       {/* 탭바가 내용 위에 겹쳐 있어 그만큼 아래를 띄운다(-704). */}
       <ScrollView
@@ -204,26 +306,29 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.surface,
   },
-  // Figma 「최종 후보」 C5안 일정 탭: 위 16, 좌우 16, 제목·달 이동·달력·범례 사이 12.
+  // 상단바는 공고 목록과 같다(높이 56, 왼쪽 20, 제목 18 굵게 남색). 달 이동 줄은 공고 목록 상태 탭과 같은
+  // 자리·높이(상단바 바로 아래, 48)에 두고 달력이 바로 이어진다(Figma 07 「일정 탭 · 달력」, 11/12 -716).
   appBar: {
-    paddingTop: spacing[16],
-    paddingHorizontal: spacing[16],
+    justifyContent: 'center',
+    height: sizes.topAppBarHeight,
+    paddingLeft: spacing[20],
   },
   appBarTitle: {
-    ...textStyles.title22Bold,
-    color: colors.textPrimary,
+    ...textStyles.title18Bold,
+    color: colors.textAccent,
   },
   scrollContent: {
-    gap: spacing[12],
-    paddingTop: spacing[12],
     paddingBottom: spacing[24],
   },
   monthBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: sizes.monthDayRowHeight,
+    height: sizes.statusTabHeight,
     paddingHorizontal: spacing[16],
+  },
+  calendarBlock: {
+    gap: spacing[4],
   },
   monthTitle: {
     ...textStyles.title18Bold,

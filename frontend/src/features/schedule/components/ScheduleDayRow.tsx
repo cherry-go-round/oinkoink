@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import type { DateKey } from '@/utils/date';
 
@@ -25,8 +25,8 @@ interface ScheduleDayRowProps {
   applicationIdByNoticeId?: ReadonlyMap<string, string>;
   /** 화면을 옮기기 직전. 그날 카드(Modal)는 여기서 닫아야 다음 화면 위에 남지 않는다 */
   onNavigate?: () => void;
-  /** large: 일정 탭 그날 카드(공고 이름 17, 아래 줄 14). 기본은 홈 공고 일정(15, 13) */
-  size?: 'regular' | 'large';
+  /** 공고 이름 줄 수. 홈은 한 줄, 일정 탭 그날 카드는 긴 이름이 잘리지 않게 두 줄까지(-716) */
+  titleLines?: number;
   /** 그날 카드를 끄는 중에는 누름을 막는다 */
   disabled?: boolean;
 }
@@ -43,11 +43,10 @@ export function ScheduleDayRow({
   today,
   applicationIdByNoticeId = EMPTY_APPLICATION_IDS,
   onNavigate,
-  size = 'regular',
+  titleLines = 1,
   disabled = false,
 }: ScheduleDayRowProps) {
   const detail = getScheduleDetailText(item, date, today);
-  const isLarge = size === 'large';
 
   function handlePress() {
     onNavigate?.();
@@ -59,21 +58,17 @@ export function ScheduleDayRow({
       accessibilityRole="link"
       disabled={disabled}
       onPress={handlePress}
-      style={[styles.row, isLarge && styles.largeRow]}
+      style={styles.row}
     >
       <View style={styles.texts}>
         <View style={styles.kindRow}>
           <View style={[styles.dot, { backgroundColor: getScheduleDotColor(item.kind) }]} />
-          <Text style={[styles.kindLabel, isLarge && styles.largeKindLabel]}>
-            {getScheduleKindLabel(item)}
-          </Text>
+          <Text style={styles.kindLabel}>{getScheduleKindLabel(item)}</Text>
         </View>
-        <Text numberOfLines={1} style={[styles.noticeTitle, isLarge && styles.largeNoticeTitle]}>
+        <Text numberOfLines={titleLines} style={styles.noticeTitle}>
           {item.noticeTitle}
         </Text>
-        {detail ? (
-          <Text style={[styles.detail, isLarge && styles.largeDetail]}>{detail}</Text>
-        ) : null}
+        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       </View>
       <Icon name="chevron-right" size={16} color={colors.iconInactive} />
     </Pressable>
@@ -113,19 +108,5 @@ const styles = StyleSheet.create({
   detail: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
-  },
-  // 그날 카드(Figma C5안 그날 카드 `Event`): 위아래 12, 공고 이름 17, 아래 줄 14.
-  largeRow: {
-    gap: spacing[8],
-    paddingVertical: spacing[12],
-  },
-  largeKindLabel: {
-    ...textStyles.caption12Bold,
-  },
-  largeNoticeTitle: {
-    ...textStyles.title18Bold,
-  },
-  largeDetail: {
-    ...textStyles.body14Regular,
   },
 });
