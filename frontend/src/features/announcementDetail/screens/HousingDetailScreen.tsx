@@ -28,8 +28,8 @@ import { useDepositConversions } from '../hooks/useDepositConversions';
 import { useFloorPlans } from '../hooks/useFloorPlans';
 import { useHousingUnit } from '../hooks/useHousingUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
-import { listUnitFloorPlans, sortFloorPlansByRows } from '../floorPlans';
-import { listPhotoSlides } from '../photoSlides';
+import { sortFloorPlansByRows } from '../floorPlans';
+import { listPhotoSlides, listUnitPlansWithComplex } from '../photoSlides';
 import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
 import type { DepositConversionDirection, HousingUnitDetail, RentConditionRow } from '../types';
 
@@ -97,11 +97,11 @@ export function HousingDetailScreen({
     () =>
       floorPlansRequest.data
         ? sortFloorPlansByRows(
-            listUnitFloorPlans(floorPlansRequest.data.floorPlans, unitName),
+            listUnitPlansWithComplex(floorPlansRequest.data.floorPlans, unitName, unitComplex),
             rentRows ?? [],
           )
         : null,
-    [floorPlansRequest.data, unitName, rentRows],
+    [floorPlansRequest.data, unitName, unitComplex, rentRows],
   );
   const heroSlides = useMemo(
     () => listPhotoSlides(unitComplex?.photo, unitFloorPlans ?? []),
