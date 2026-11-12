@@ -9,6 +9,9 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.ProfileStatus;
+import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.StoredChild;
+import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.StoredSection;
 import com.oinkoink.domain.member.profile.application.dto.response.ProfileResponse;
 import com.oinkoink.domain.member.profile.domain.AnswerState;
 import com.oinkoink.domain.member.profile.domain.ChildProfile;
@@ -17,10 +20,6 @@ import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
 import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
 import com.oinkoink.domain.member.profile.domain.ProfileField;
 import com.oinkoink.domain.member.profile.domain.ProfileSection;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao.ProfileStatus;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao.StoredChild;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao.StoredSection;
 
 /**
  * 내 프로필 조회(명세 U3). 온보딩 단계별 항목의 값·상태·출처와 「공고에서 답한 정보」를 조립한다.
@@ -37,13 +36,14 @@ public class ProfileQueryService {
 
     private final ProfileCatalog catalog;
 
-    private final MemberProfileDao profileRepository;
+    private final ProfileQueryRepository profileQueryRepository;
 
     private final Clock clock;
 
-    public ProfileQueryService(ProfileCatalog catalog, MemberProfileDao profileRepository, Clock clock) {
+    public ProfileQueryService(ProfileCatalog catalog, ProfileQueryRepository profileQueryRepository,
+        Clock clock) {
         this.catalog = catalog;
-        this.profileRepository = profileRepository;
+        this.profileQueryRepository = profileQueryRepository;
         this.clock = clock;
     }
 
@@ -51,10 +51,10 @@ public class ProfileQueryService {
     public ProfileResponse getProfile(long memberId) {
         LocalDate today = LocalDate.now(clock);
         StoredSection basic = findSection(memberId, ProfileSection.BASIC);
-        List<StoredChild> storedChildren = profileRepository.findChildren(memberId);
+        List<StoredChild> storedChildren = profileQueryRepository.findChildren(memberId);
         OnboardingProfile onboarding = OnboardingProfile.of(catalog, basic.answers(),
             storedChildren.stream().map(StoredChild::child).toList());
-        ProfileStatus status = profileRepository.findStatus(memberId).orElse(new ProfileStatus(null, null));
+        ProfileStatus status = profileQueryRepository.findStatus(memberId).orElse(new ProfileStatus(null, null));
 
         List<ProfileResponse.Category> categories = new ArrayList<>();
         for (int step = 1; step <= ProfileCatalog.ONBOARDING_STEPS; step++) {
@@ -103,7 +103,7 @@ public class ProfileQueryService {
     }
 
     private StoredSection findSection(long memberId, ProfileSection section) {
-        return profileRepository.findSection(memberId, section).orElse(new StoredSection(Map.of(), List.of()));
+        return profileQueryRepository.findSection(memberId, section).orElse(new StoredSection(Map.of(), List.of()));
     }
 
     private static ProfileResponse.Item toItem(ProfileField field, Map<String, ProfileAnswer> answers,

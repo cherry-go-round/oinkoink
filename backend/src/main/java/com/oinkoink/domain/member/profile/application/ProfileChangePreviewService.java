@@ -11,6 +11,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.StoredChild;
+import com.oinkoink.domain.member.profile.application.ProfileQueryRepository.StoredSection;
 import com.oinkoink.domain.member.profile.application.dto.request.OnboardingStepServiceRequest;
 import com.oinkoink.domain.member.profile.application.dto.request.OnboardingStepServiceRequest.ChildInput;
 import com.oinkoink.domain.member.profile.application.dto.response.ProfileChangePreviewResponse;
@@ -20,9 +22,6 @@ import com.oinkoink.domain.member.profile.domain.OnboardingProfile;
 import com.oinkoink.domain.member.profile.domain.ProfileAnswer;
 import com.oinkoink.domain.member.profile.domain.ProfileCatalog;
 import com.oinkoink.domain.member.profile.domain.ProfileSection;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao.StoredChild;
-import com.oinkoink.domain.member.profile.infrastructure.MemberProfileDao.StoredSection;
 
 /**
  * 저장 전 확인(CHG). 한 단계의 수정 요청을 받아 저장하지 않고, 저장하면 바뀔 항목과 영향 공고 수만 돌려준다.
@@ -34,16 +33,16 @@ public class ProfileChangePreviewService {
 
     private final ProfileCatalog catalog;
 
-    private final MemberProfileDao profileRepository;
+    private final ProfileQueryRepository profileQueryRepository;
 
     private final AffectedApplicationCountQueryRepository applicationCountQueryRepository;
 
     private final Clock clock;
 
-    public ProfileChangePreviewService(ProfileCatalog catalog, MemberProfileDao profileRepository,
+    public ProfileChangePreviewService(ProfileCatalog catalog, ProfileQueryRepository profileQueryRepository,
         AffectedApplicationCountQueryRepository applicationCountQueryRepository, Clock clock) {
         this.catalog = catalog;
-        this.profileRepository = profileRepository;
+        this.profileQueryRepository = profileQueryRepository;
         this.applicationCountQueryRepository = applicationCountQueryRepository;
         this.clock = clock;
     }
@@ -76,10 +75,10 @@ public class ProfileChangePreviewService {
     }
 
     private OnboardingProfile findOnboardingProfile(long memberId) {
-        Map<String, ProfileAnswer> stored = profileRepository.findSection(memberId, ProfileSection.BASIC)
+        Map<String, ProfileAnswer> stored = profileQueryRepository.findSection(memberId, ProfileSection.BASIC)
             .map(StoredSection::answers)
             .orElse(Map.of());
-        List<ChildProfile> children = profileRepository.findChildren(memberId).stream()
+        List<ChildProfile> children = profileQueryRepository.findChildren(memberId).stream()
             .map(StoredChild::child)
             .toList();
         return OnboardingProfile.of(catalog, stored, children);

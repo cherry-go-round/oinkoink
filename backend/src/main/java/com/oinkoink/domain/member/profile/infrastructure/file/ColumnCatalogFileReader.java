@@ -93,7 +93,7 @@ public final class ColumnCatalogFileReader {
                 // 저장하지 않거나 자녀·세대원·공고 전용 표에 저장하는 칼럼
                 continue;
             }
-            // MemberProfileDao가 key와 인원 칼럼을 SQL 칼럼 이름으로 그대로 쓴다
+            // ProfileRepository와 ProfileRowMapper가 key와 인원 칼럼을 SQL 칼럼 이름으로 그대로 쓴다
             requireDbIdentifier(column.key(), column.key());
             ProfileField field = toField(column, section.get());
             if (field.type() == ProfileValueType.COUNTS) {
