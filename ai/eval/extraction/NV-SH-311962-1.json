@@ -1,0 +1,923 @@
+{
+  "notice_version_id": "NV-SH-311962-1",
+  "title": "구로구 도전숙 입주자 추가 모집 공고",
+  "source": {
+    "file": "DOC-f3d08da4169b2bfe.pdf",
+    "pages": 15
+  },
+  "status": "DRAFT",
+  "schedules": [
+    {
+      "id": "S01",
+      "label": "공고기간",
+      "event": "NOTICE",
+      "date_status": "FIXED",
+      "starts_at": "2026-10-28",
+      "ends_at": "2026-11-12",
+      "page": 1,
+      "note": "「2026. 10. 28. ~ 2026. 11. 12. (16일간)」. 공고일은 2026년 10월 28일"
+    },
+    {
+      "id": "S02",
+      "label": "신청기간(신청서 및 서류제출, 이메일 신청)",
+      "event": "APPLY",
+      "date_status": "FIXED",
+      "starts_at": "2026-10-28",
+      "ends_at": "2026-11-12",
+      "page": 1,
+      "note": "신청마감일 18시까지. 우편 및 방문접수 불가(4쪽)"
+    },
+    {
+      "id": "S03",
+      "label": "사전 주택 공개 신청",
+      "event": "OTHER",
+      "date_status": "FIXED",
+      "starts_at": null,
+      "ends_at": "2026-11-03",
+      "page": 8,
+      "note": "「2026. 11. 3. 까지」. 시작일은 원문에 없음"
+    },
+    {
+      "id": "S04",
+      "label": "사전 주택 공개",
+      "event": "OTHER",
+      "date_status": "FIXED",
+      "starts_at": "2026-11-04",
+      "ends_at": "2026-11-06",
+      "page": 8,
+      "note": "「2026. 11. 4.(수) ~ 11. 6.(금)」. 신청자에 한함"
+    },
+    {
+      "id": "S05",
+      "label": "소득 및 자산 조회",
+      "event": "OTHER",
+      "date_status": "TBD",
+      "starts_at": null,
+      "ends_at": null,
+      "page": 5,
+      "note": "「2026. 11. ∼ 2027. 1.」. 소요시간이 연장될 수 있음"
+    },
+    {
+      "id": "S06",
+      "label": "소득 및 자산 소명대상자 서류 제출",
+      "event": "OTHER",
+      "date_status": "INDIVIDUAL_NOTICE",
+      "starts_at": null,
+      "ends_at": null,
+      "page": 5,
+      "note": "「소명대상자 개별 통지」"
+    },
+    {
+      "id": "S07",
+      "label": "당첨자 발표",
+      "event": "WINNER_ANNOUNCE",
+      "date_status": "FIXED",
+      "starts_at": "2027-01-26",
+      "ends_at": "2027-01-26",
+      "page": 1,
+      "note": "1쪽 「2027. 1. 26.(화)」, 6쪽 「2027. 1. 26.(예정)」. 심사 일정에 따라 변경될 수 있음"
+    },
+    {
+      "id": "S08",
+      "label": "공동체교육 이수",
+      "event": "OTHER",
+      "date_status": "TBD",
+      "starts_at": null,
+      "ends_at": null,
+      "page": 6,
+      "note": "「당첨자 발표일로부터 2주 이내(예정)」. 입주자 선정 발표 후 별도 안내"
+    },
+    {
+      "id": "S09",
+      "label": "계약",
+      "event": "CONTRACT",
+      "date_status": "FIXED",
+      "starts_at": "2027-02-15",
+      "ends_at": "2027-02-16",
+      "page": 1,
+      "note": "「2027. 2. 15.(월) ~ 2. 16.(화) 예정 (개별연락)」. 7쪽 계약기간과 같음"
+    },
+    {
+      "id": "S10",
+      "label": "입주",
+      "event": "MOVE_IN",
+      "date_status": "TBD",
+      "starts_at": null,
+      "ends_at": null,
+      "page": 1,
+      "note": "1쪽 「2027. 2월 ~ 3월 예정 (계약시 확인)」, 7쪽 「2027년 2 ~ 3월(예정)」"
+    }
+  ],
+  "amounts": [
+    {
+      "id": "A01",
+      "kind": "AREA",
+      "label": "604호 전용면적",
+      "value": 49.97,
+      "unit": "M2",
+      "raw": "49.97",
+      "page": 1
+    },
+    {
+      "id": "A02",
+      "kind": "DEPOSIT",
+      "label": "604호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 28660000,
+      "unit": "KRW",
+      "raw": "28,660,000",
+      "page": 1
+    },
+    {
+      "id": "A03",
+      "kind": "MONTHLY_RENT",
+      "label": "604호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 295400,
+      "unit": "KRW",
+      "raw": "295,400",
+      "page": 1
+    },
+    {
+      "id": "A04",
+      "kind": "DEPOSIT",
+      "label": "604호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 47780000,
+      "unit": "KRW",
+      "raw": "47,780,000",
+      "page": 1
+    },
+    {
+      "id": "A05",
+      "kind": "MONTHLY_RENT",
+      "label": "604호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 492300,
+      "unit": "KRW",
+      "raw": "492,300",
+      "page": 1
+    },
+    {
+      "id": "A06",
+      "kind": "AREA",
+      "label": "605호 전용면적",
+      "value": 49.97,
+      "unit": "M2",
+      "raw": "49.97",
+      "page": 1
+    },
+    {
+      "id": "A07",
+      "kind": "DEPOSIT",
+      "label": "605호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 28664000,
+      "unit": "KRW",
+      "raw": "28,664,000",
+      "page": 1
+    },
+    {
+      "id": "A08",
+      "kind": "MONTHLY_RENT",
+      "label": "605호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 295400,
+      "unit": "KRW",
+      "raw": "295,400",
+      "page": 1
+    },
+    {
+      "id": "A09",
+      "kind": "DEPOSIT",
+      "label": "605호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 47780000,
+      "unit": "KRW",
+      "raw": "47,780,000",
+      "page": 1
+    },
+    {
+      "id": "A10",
+      "kind": "MONTHLY_RENT",
+      "label": "605호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 492300,
+      "unit": "KRW",
+      "raw": "492,300",
+      "page": 1
+    },
+    {
+      "id": "A11",
+      "kind": "AREA",
+      "label": "606호 전용면적",
+      "value": 49.97,
+      "unit": "M2",
+      "raw": "49.97",
+      "page": 1
+    },
+    {
+      "id": "A12",
+      "kind": "DEPOSIT",
+      "label": "606호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 28660000,
+      "unit": "KRW",
+      "raw": "28,660,000",
+      "page": 1
+    },
+    {
+      "id": "A13",
+      "kind": "MONTHLY_RENT",
+      "label": "606호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 295400,
+      "unit": "KRW",
+      "raw": "295,400",
+      "page": 1
+    },
+    {
+      "id": "A14",
+      "kind": "DEPOSIT",
+      "label": "606호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 47780000,
+      "unit": "KRW",
+      "raw": "47,780,000",
+      "page": 1
+    },
+    {
+      "id": "A15",
+      "kind": "MONTHLY_RENT",
+      "label": "606호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 492300,
+      "unit": "KRW",
+      "raw": "492,300",
+      "page": 1
+    },
+    {
+      "id": "A16",
+      "kind": "AREA",
+      "label": "609호 전용면적",
+      "value": 37.2,
+      "unit": "M2",
+      "raw": "37.2",
+      "page": 1
+    },
+    {
+      "id": "A17",
+      "kind": "DEPOSIT",
+      "label": "609호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 22570000,
+      "unit": "KRW",
+      "raw": "22,570,000",
+      "page": 1
+    },
+    {
+      "id": "A18",
+      "kind": "MONTHLY_RENT",
+      "label": "609호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 232600,
+      "unit": "KRW",
+      "raw": "232,600",
+      "page": 1
+    },
+    {
+      "id": "A19",
+      "kind": "DEPOSIT",
+      "label": "609호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 37620000,
+      "unit": "KRW",
+      "raw": "37,620,000",
+      "page": 1
+    },
+    {
+      "id": "A20",
+      "kind": "MONTHLY_RENT",
+      "label": "609호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 388000,
+      "unit": "KRW",
+      "raw": "388,000",
+      "page": 1
+    },
+    {
+      "id": "A21",
+      "kind": "AREA",
+      "label": "612호 전용면적",
+      "value": 49.97,
+      "unit": "M2",
+      "raw": "49.97",
+      "page": 2
+    },
+    {
+      "id": "A22",
+      "kind": "DEPOSIT",
+      "label": "612호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 28660000,
+      "unit": "KRW",
+      "raw": "28,660,000",
+      "page": 2
+    },
+    {
+      "id": "A23",
+      "kind": "MONTHLY_RENT",
+      "label": "612호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 295400,
+      "unit": "KRW",
+      "raw": "295,400",
+      "page": 2
+    },
+    {
+      "id": "A24",
+      "kind": "DEPOSIT",
+      "label": "612호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 47780000,
+      "unit": "KRW",
+      "raw": "47,780,000",
+      "page": 2
+    },
+    {
+      "id": "A25",
+      "kind": "MONTHLY_RENT",
+      "label": "612호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 492300,
+      "unit": "KRW",
+      "raw": "492,300",
+      "page": 2
+    },
+    {
+      "id": "A26",
+      "kind": "AREA",
+      "label": "614호 전용면적",
+      "value": 46.86,
+      "unit": "M2",
+      "raw": "46.86",
+      "page": 2
+    },
+    {
+      "id": "A27",
+      "kind": "DEPOSIT",
+      "label": "614호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 27290000,
+      "unit": "KRW",
+      "raw": "27,290,000",
+      "page": 2
+    },
+    {
+      "id": "A28",
+      "kind": "MONTHLY_RENT",
+      "label": "614호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 281100,
+      "unit": "KRW",
+      "raw": "281,100",
+      "page": 2
+    },
+    {
+      "id": "A29",
+      "kind": "DEPOSIT",
+      "label": "614호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 45470000,
+      "unit": "KRW",
+      "raw": "45,470,000",
+      "page": 2
+    },
+    {
+      "id": "A30",
+      "kind": "MONTHLY_RENT",
+      "label": "614호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 469000,
+      "unit": "KRW",
+      "raw": "469,000",
+      "page": 2
+    },
+    {
+      "id": "A31",
+      "kind": "AREA",
+      "label": "616호 전용면적",
+      "value": 46.33,
+      "unit": "M2",
+      "raw": "46.33",
+      "page": 2
+    },
+    {
+      "id": "A32",
+      "kind": "DEPOSIT",
+      "label": "616호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 27290000,
+      "unit": "KRW",
+      "raw": "27,290,000",
+      "page": 2
+    },
+    {
+      "id": "A33",
+      "kind": "MONTHLY_RENT",
+      "label": "616호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 281100,
+      "unit": "KRW",
+      "raw": "281,100",
+      "page": 2
+    },
+    {
+      "id": "A34",
+      "kind": "DEPOSIT",
+      "label": "616호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 45470000,
+      "unit": "KRW",
+      "raw": "45,470,000",
+      "page": 2
+    },
+    {
+      "id": "A35",
+      "kind": "MONTHLY_RENT",
+      "label": "616호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 469000,
+      "unit": "KRW",
+      "raw": "469,000",
+      "page": 2
+    },
+    {
+      "id": "A36",
+      "kind": "AREA",
+      "label": "702호 전용면적",
+      "value": 49.97,
+      "unit": "M2",
+      "raw": "49.97",
+      "page": 2
+    },
+    {
+      "id": "A37",
+      "kind": "DEPOSIT",
+      "label": "702호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 28660000,
+      "unit": "KRW",
+      "raw": "28,660,000",
+      "page": 2
+    },
+    {
+      "id": "A38",
+      "kind": "MONTHLY_RENT",
+      "label": "702호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 295400,
+      "unit": "KRW",
+      "raw": "295,400",
+      "page": 2
+    },
+    {
+      "id": "A39",
+      "kind": "DEPOSIT",
+      "label": "702호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 47780000,
+      "unit": "KRW",
+      "raw": "47,780,000",
+      "page": 2
+    },
+    {
+      "id": "A40",
+      "kind": "MONTHLY_RENT",
+      "label": "702호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 492300,
+      "unit": "KRW",
+      "raw": "492,300",
+      "page": 2
+    },
+    {
+      "id": "A41",
+      "kind": "AREA",
+      "label": "704호 전용면적",
+      "value": 49.97,
+      "unit": "M2",
+      "raw": "49.97",
+      "page": 2
+    },
+    {
+      "id": "A42",
+      "kind": "DEPOSIT",
+      "label": "704호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 28660000,
+      "unit": "KRW",
+      "raw": "28,660,000",
+      "page": 2
+    },
+    {
+      "id": "A43",
+      "kind": "MONTHLY_RENT",
+      "label": "704호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 295400,
+      "unit": "KRW",
+      "raw": "295,400",
+      "page": 2
+    },
+    {
+      "id": "A44",
+      "kind": "DEPOSIT",
+      "label": "704호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 47780000,
+      "unit": "KRW",
+      "raw": "47,780,000",
+      "page": 2
+    },
+    {
+      "id": "A45",
+      "kind": "MONTHLY_RENT",
+      "label": "704호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 492300,
+      "unit": "KRW",
+      "raw": "492,300",
+      "page": 2
+    },
+    {
+      "id": "A46",
+      "kind": "AREA",
+      "label": "714호 전용면적",
+      "value": 46.33,
+      "unit": "M2",
+      "raw": "46.33",
+      "page": 2
+    },
+    {
+      "id": "A47",
+      "kind": "DEPOSIT",
+      "label": "714호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 27290000,
+      "unit": "KRW",
+      "raw": "27,290,000",
+      "page": 2
+    },
+    {
+      "id": "A48",
+      "kind": "MONTHLY_RENT",
+      "label": "714호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 281100,
+      "unit": "KRW",
+      "raw": "281,100",
+      "page": 2
+    },
+    {
+      "id": "A49",
+      "kind": "DEPOSIT",
+      "label": "714호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 45470000,
+      "unit": "KRW",
+      "raw": "45,470,000",
+      "page": 2
+    },
+    {
+      "id": "A50",
+      "kind": "MONTHLY_RENT",
+      "label": "714호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 469000,
+      "unit": "KRW",
+      "raw": "469,000",
+      "page": 2
+    },
+    {
+      "id": "A51",
+      "kind": "AREA",
+      "label": "717호 전용면적",
+      "value": 49.86,
+      "unit": "M2",
+      "raw": "49.86",
+      "page": 2
+    },
+    {
+      "id": "A52",
+      "kind": "DEPOSIT",
+      "label": "717호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 28660000,
+      "unit": "KRW",
+      "raw": "28,660,000",
+      "page": 2
+    },
+    {
+      "id": "A53",
+      "kind": "MONTHLY_RENT",
+      "label": "717호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 295400,
+      "unit": "KRW",
+      "raw": "295,400",
+      "page": 2
+    },
+    {
+      "id": "A54",
+      "kind": "DEPOSIT",
+      "label": "717호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 47780000,
+      "unit": "KRW",
+      "raw": "47,780,000",
+      "page": 2
+    },
+    {
+      "id": "A55",
+      "kind": "MONTHLY_RENT",
+      "label": "717호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 492300,
+      "unit": "KRW",
+      "raw": "492,300",
+      "page": 2
+    },
+    {
+      "id": "A56",
+      "kind": "AREA",
+      "label": "719호 전용면적",
+      "value": 49.98,
+      "unit": "M2",
+      "raw": "49.98",
+      "page": 2
+    },
+    {
+      "id": "A57",
+      "kind": "DEPOSIT",
+      "label": "719호 임대보증금(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 28760000,
+      "unit": "KRW",
+      "raw": "28,760,000",
+      "page": 2
+    },
+    {
+      "id": "A58",
+      "kind": "MONTHLY_RENT",
+      "label": "719호 월임대료(월평균소득 50%이하 및 자산·자동차 기준 충족)",
+      "value": 296300,
+      "unit": "KRW",
+      "raw": "296,300",
+      "page": 2
+    },
+    {
+      "id": "A59",
+      "kind": "DEPOSIT",
+      "label": "719호 임대보증금(월평균소득 50%초과~100%이하)",
+      "value": 47923000,
+      "unit": "KRW",
+      "raw": "47,923,000",
+      "page": 2
+    },
+    {
+      "id": "A60",
+      "kind": "MONTHLY_RENT",
+      "label": "719호 월임대료(월평균소득 50%초과~100%이하)",
+      "value": 494000,
+      "unit": "KRW",
+      "raw": "494,000",
+      "page": 2
+    },
+    {
+      "id": "A61",
+      "kind": "INCOME",
+      "label": "월평균소득 50% 1인 가구",
+      "value": 2669354,
+      "unit": "KRW",
+      "raw": "2,669,354 (70%)",
+      "page": 3
+    },
+    {
+      "id": "A62",
+      "kind": "INCOME",
+      "label": "월평균소득 50% 2인 가구",
+      "value": 3519762,
+      "unit": "KRW",
+      "raw": "3,519,762",
+      "page": 3
+    },
+    {
+      "id": "A63",
+      "kind": "INCOME",
+      "label": "월평균소득 50% 3인 가구",
+      "value": 4084215,
+      "unit": "KRW",
+      "raw": "4,084,215",
+      "page": 3
+    },
+    {
+      "id": "A64",
+      "kind": "INCOME",
+      "label": "월평균소득 50% 4인 가구",
+      "value": 4401101,
+      "unit": "KRW",
+      "raw": "4,401,101",
+      "page": 3
+    },
+    {
+      "id": "A65",
+      "kind": "INCOME",
+      "label": "월평균소득 50% 5인 가구",
+      "value": 4663493,
+      "unit": "KRW",
+      "raw": "4,663,493",
+      "page": 3
+    },
+    {
+      "id": "A66",
+      "kind": "INCOME",
+      "label": "월평균소득 100% 1인 가구",
+      "value": 4576036,
+      "unit": "KRW",
+      "raw": "4,576,036 (120%)",
+      "page": 3
+    },
+    {
+      "id": "A67",
+      "kind": "INCOME",
+      "label": "월평균소득 100% 2인 가구",
+      "value": 6452897,
+      "unit": "KRW",
+      "raw": "6,452,897",
+      "page": 3
+    },
+    {
+      "id": "A68",
+      "kind": "INCOME",
+      "label": "월평균소득 100% 3인 가구",
+      "value": 8168429,
+      "unit": "KRW",
+      "raw": "8,168,429",
+      "page": 3
+    },
+    {
+      "id": "A69",
+      "kind": "INCOME",
+      "label": "월평균소득 100% 4인 가구",
+      "value": 8802202,
+      "unit": "KRW",
+      "raw": "8,802,202",
+      "page": 3
+    },
+    {
+      "id": "A70",
+      "kind": "INCOME",
+      "label": "월평균소득 100% 5인 가구",
+      "value": 9326985,
+      "unit": "KRW",
+      "raw": "9,326,985",
+      "page": 3
+    },
+    {
+      "id": "A71",
+      "kind": "ASSET",
+      "label": "총 자산기준(월평균소득 50%만 해당)",
+      "value": 245000000,
+      "unit": "KRW",
+      "raw": "2억4천5백만원 이하",
+      "page": 3
+    },
+    {
+      "id": "A72",
+      "kind": "CAR",
+      "label": "자동차가액기준(월평균소득 50%만 해당)",
+      "value": 45420000,
+      "unit": "KRW",
+      "raw": "4,542만원 이하",
+      "page": 3
+    }
+  ],
+  "documents": [
+    {
+      "id": "D01",
+      "name": "입주신청서",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "공통서류 ①. [붙임1]"
+    },
+    {
+      "id": "D02",
+      "name": "사업계획서",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "공통서류 ②. [붙임4]. ⑧ 예비창업인 증빙서류에도 같은 이름으로 나옴"
+    },
+    {
+      "id": "D03",
+      "name": "개인정보수집 및 제3자이용동의서",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "공통서류 ③. [붙임2]"
+    },
+    {
+      "id": "D04",
+      "name": "금융정보 등 제공동의서",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "공통서류 ④. [붙임3]. 반드시 친필로 작성 후 jpg파일 스캔 제출"
+    },
+    {
+      "id": "D05",
+      "name": "주민등록표 등본",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "공통서류 ⑤. 신청자 본인 1부. 세대주·세대구성원 전원의 주민등록번호(뒷자리포함) 등 모두 포함"
+    },
+    {
+      "id": "D06",
+      "name": "배우자 등본",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "해당자만: 분리세대 배우자가 있는 경우 추가 제출"
+    },
+    {
+      "id": "D07",
+      "name": "가족관계증명서",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "공통서류 ⑥. 신청자 기준, 개인정보 및 주민등록번호 모두 표시"
+    },
+    {
+      "id": "D08",
+      "name": "건강보험자격득실확인서",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "공통서류 ⑦. 청년창업인 신청자 1부"
+    },
+    {
+      "id": "D09",
+      "name": "사업자등록증",
+      "aliases": [
+        "1인 창조기업 증빙서류(사업자등록증)"
+      ],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "해당자만: 1인 창조기업(⑧·⑩). 예비창업자는 미제출"
+    },
+    {
+      "id": "D10",
+      "name": "1인 창조기업 자가진단표 출력본",
+      "aliases": [
+        "자가진단결과(출력본)"
+      ],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "해당자만: 1인 창조기업(⑧). K-스타트업 홈페이지에서 출력"
+    },
+    {
+      "id": "D11",
+      "name": "사회적기업인증서",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "해당자만: (예비)사회적기업인(⑧·⑪). 예비창업자는 미제출"
+    },
+    {
+      "id": "D12",
+      "name": "예비사회적기업 지정서",
+      "aliases": [
+        "인증서(지정서)"
+      ],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "해당자만: 예비사회적기업인 경우(⑧·⑫). 예비창업자는 미제출"
+    },
+    {
+      "id": "D13",
+      "name": "각종 특허, 실용실안 등록, 인증, 표창 내역",
+      "aliases": [],
+      "stage": "APPLY",
+      "page": 4,
+      "note": "공통서류 ⑨. 해당자에 한함. 벤처·유망중소기업 인증, 국·내외 공인규격·기술·프로그램 인증, 지적재산권 확인서, 공공기관으로부터 상훈내역 등"
+    },
+    {
+      "id": "D14",
+      "name": "신분증",
+      "aliases": [
+        "신청인의 신분증"
+      ],
+      "stage": "CONTRACT",
+      "page": 7,
+      "note": "본인 내방 시 ①. 대리인 내방 시에도 신청인의 신분증 지참"
+    },
+    {
+      "id": "D15",
+      "name": "계약자 도장",
+      "aliases": [],
+      "stage": "CONTRACT",
+      "page": 7,
+      "note": "본인 내방 시 ②. 서명가능"
+    },
+    {
+      "id": "D16",
+      "name": "위임장",
+      "aliases": [],
+      "stage": "CONTRACT",
+      "page": 7,
+      "note": "해당자만: 제3자(가족포함) 대리인 내방 시. 신청인 인감날인"
+    },
+    {
+      "id": "D17",
+      "name": "인감증명서",
+      "aliases": [],
+      "stage": "CONTRACT",
+      "page": 7,
+      "note": "해당자만: 제3자(가족포함) 대리인 내방 시. 신청인의 인감증명서"
+    },
+    {
+      "id": "D18",
+      "name": "인감도장",
+      "aliases": [],
+      "stage": "CONTRACT",
+      "page": 7,
+      "note": "해당자만: 제3자(가족포함) 대리인 내방 시. 신청인의 인감도장"
+    },
+    {
+      "id": "D19",
+      "name": "대리인신분증",
+      "aliases": [],
+      "stage": "CONTRACT",
+      "page": 7,
+      "note": "해당자만: 제3자(가족포함) 대리인 내방 시"
+    }
+  ]
+}
