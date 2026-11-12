@@ -10,7 +10,11 @@ const LEGEND_ITEMS = [
   { label: '관심 지역 공고', color: colors.scheduleInterest },
 ];
 
-/** 달력 바로 아래 오른쪽 범례(Figma 07 「11/12 일정 다듬기 시안」 L4-1, -716). */
+/**
+ * 달력 바로 아래 오른쪽 범례(Figma 07 「11/12 일정 다듬기 시안」 L4-1, -716).
+ * 월 달력의 막대를 설명해 네모로 그린다. 홈 범례(`home/components/ScheduleLegend`)는
+ * 주간 달력 날짜 밑 점을 설명하는 동그라미라 따로 둔다(-724).
+ */
 export function ScheduleLegend() {
   return (
     <View style={styles.container}>

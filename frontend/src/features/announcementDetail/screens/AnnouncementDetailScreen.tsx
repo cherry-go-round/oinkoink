@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
+import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
 import { AdditionalQuestionEntryCard } from '@/features/additionalQuestions/components/AdditionalQuestionEntryCard';
 import { AdditionalQuestionSheet } from '@/features/additionalQuestions/components/AdditionalQuestionSheet';
 import { MockQuestionGroupSwitcher } from '@/features/additionalQuestions/components/MockQuestionGroupSwitcher';
@@ -40,7 +41,6 @@ import { AnalysisStatePanel } from '../components/AnalysisStatePanel';
 import { AnnouncementSummarySection } from '../components/AnnouncementSummarySection';
 import { DetailTabs, type DetailTabKey } from '../components/DetailTabs';
 import { JourneyArea } from '../components/JourneyArea';
-import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { NoMatchConfirmDialog } from '../components/NoMatchConfirmDialog';
 import { HousingTab } from '../components/housing/HousingTab';
 import { NoticeInfoTab, type NoticeFileTarget } from '../components/noticeInfo/NoticeInfoTab';
@@ -70,7 +70,7 @@ import {
   getTrackName,
   getTrackSummary,
 } from '../labels';
-import type { MockAnalysisScenarioKey } from '../mocks';
+import { mockAnalysisScenarios, type MockAnalysisScenarioKey } from '../mocks';
 import { findVisibleSection, getSectionTops, type SectionHeights } from '../sectionScroll';
 import type { LinkAction } from '../types';
 
@@ -591,7 +591,13 @@ export function AnnouncementDetailScreen({
             <AnnouncementSummarySection summary={summary} />
             <View>{analysis ? <AnalysisHeroCard copy={getHeroCopy(analysis)} /> : null}</View>
             <View style={styles.switcher}>
-              <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={setScenario} />
+              <MockScenarioSwitcher
+                title="개발용 · 판정 상태"
+                scenarios={mockAnalysisScenarios}
+                activeScenario={scenario}
+                onScenarioChange={setScenario}
+                style={styles.mockScenarioSwitcher}
+              />
               {scenario === 'allQuestions' ? (
                 <MockQuestionGroupSwitcher onGroupPress={questionSheet.openQuestions} />
               ) : null}
@@ -781,6 +787,10 @@ const styles = StyleSheet.create({
     marginTop: spacing[12],
     marginBottom: spacing[16],
     gap: spacing[8],
+  },
+  mockScenarioSwitcher: {
+    marginTop: 0,
+    marginHorizontal: spacing[20],
   },
   scrollArea: {
     flex: 1,

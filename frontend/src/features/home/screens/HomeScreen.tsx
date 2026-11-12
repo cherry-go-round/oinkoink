@@ -25,6 +25,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
 import { LinkLabel } from '@/components/LinkLabel';
+import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
 import {
   openApplicationDetail,
   useMultipleApplicationEvidenceSheet,
@@ -51,7 +52,6 @@ import { AnnouncementSummaryStats } from '../components/AnnouncementSummaryStats
 import { ContractCompletePopup } from '../components/ContractCompletePopup';
 import { HomeHero } from '../components/HomeHero';
 import { HomeTopBar } from '../components/HomeTopBar';
-import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { MyApplicationCard } from '../components/MyApplicationCard';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
 import { DEFAULT_MOCK_SCENARIO, MOCK_TODAY, mockScenarios, type MockScenarioKey } from '../mocks';
@@ -411,13 +411,12 @@ export function HomeScreen() {
             {applicationContent}
           </View>
 
-          {/* 개발용 칩은 mock 모드에서만. 실 API 모드에서 목 데이터로 바뀌지 않게 한다. */}
-          {isMockApi && (
-            <MockScenarioSwitcher
-              activeScenario={scenario}
-              onScenarioChange={handleScenarioChange}
-            />
-          )}
+          <MockScenarioSwitcher
+            title="개발용 · 목 시나리오"
+            scenarios={mockScenarios}
+            activeScenario={scenario}
+            onScenarioChange={handleScenarioChange}
+          />
         </View>
       </ScrollView>
 

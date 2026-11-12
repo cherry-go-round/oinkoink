@@ -1,33 +1,44 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { isMockApi } from '@/api/config';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { mockLoginScenarios, type MockLoginScenarioKey } from '../mocks';
-
-interface MockScenarioSwitcherProps {
-  activeScenario: MockLoginScenarioKey;
-  onScenarioChange: (scenario: MockLoginScenarioKey) => void;
+interface MockScenarioSwitcherProps<K extends string> {
+  /** 칩 위 제목. 예: 「개발용 · 목 시나리오」 */
+  title: string;
+  /** 각 기능의 `mocks.ts`에 있는 시나리오. 키 순서대로 칩을 그린다. */
+  scenarios: Readonly<Record<K, { label: string }>>;
+  activeScenario: K;
+  onScenarioChange: (scenario: K) => void;
+  /** 바깥 여백. 기본은 위 여백 12. */
+  style?: StyleProp<ViewStyle>;
 }
 
-const SCENARIO_KEYS = Object.keys(mockLoginScenarios) as MockLoginScenarioKey[];
-
-/** mock 모드 개발 번들에서만 보이는 카카오 로그인 결과 전환 칩. 실 API면 카카오가 결과를 정한다. */
-export function MockScenarioSwitcher({
+/**
+ * mock 모드 개발 번들에서만 보이는 목 시나리오 전환 칩.
+ * 실 API 모드에서는 숨긴다. 누르면 실서버 응답이 목 응답으로 바뀌어 헷갈리기 때문이다.
+ * 배포 번들(`__DEV__`가 false)에서는 늘 숨는다.
+ */
+export function MockScenarioSwitcher<K extends string>({
+  title,
+  scenarios,
   activeScenario,
   onScenarioChange,
-}: MockScenarioSwitcherProps) {
+  style,
+}: MockScenarioSwitcherProps<K>) {
   if (!__DEV__ || !isMockApi) {
     return null;
   }
 
+  const scenarioKeys = Object.keys(scenarios) as K[];
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>개발용 · 카카오 로그인 결과</Text>
+    <View style={[styles.container, style]}>
+      <Text style={styles.title}>{title}</Text>
       <View style={styles.chips}>
-        {SCENARIO_KEYS.map((scenario) => {
+        {scenarioKeys.map((scenario) => {
           const isActive = scenario === activeScenario;
           return (
             <Pressable
@@ -38,7 +49,7 @@ export function MockScenarioSwitcher({
               style={[styles.chip, isActive && styles.activeChip]}
             >
               <Text style={isActive ? styles.activeChipLabel : styles.chipLabel}>
-                {mockLoginScenarios[scenario].label}
+                {scenarios[scenario].label}
               </Text>
             </Pressable>
           );

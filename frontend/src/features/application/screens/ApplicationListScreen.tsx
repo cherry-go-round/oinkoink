@@ -4,8 +4,8 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isMockApi } from '@/api/config';
 import { ErrorState } from '@/components/ErrorState';
+import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
 import { Toast } from '@/components/Toast';
 import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
@@ -27,7 +27,6 @@ import { ContractCelebrationSheet } from '../components/ContractCelebrationSheet
 import { ApplicationListEmpty } from '../components/ApplicationListEmpty';
 import { ApplicationTabs } from '../components/ApplicationTabs';
 import { ClosedApplicationCard } from '../components/ClosedApplicationCard';
-import { MockScenarioSwitcher } from '../components/MockScenarioSwitcher';
 import { SavedHouseCard } from '../components/SavedHouseCard';
 import {
   useApplicationStatusEditor,
@@ -36,6 +35,7 @@ import {
 import { useSavedHouses } from '../hooks/useSavedHouses';
 import {
   getMockApplicationScenario,
+  mockApplicationScenarios,
   setMockApplicationScenario,
   type MockApplicationScenarioKey,
 } from '../mocks';
@@ -172,9 +172,12 @@ export function ApplicationListScreen() {
         ]}
       >
         {content}
-        {isMockApi && (
-          <MockScenarioSwitcher activeScenario={scenario} onScenarioChange={handleScenarioChange} />
-        )}
+        <MockScenarioSwitcher
+          title="개발용 · 목 시나리오"
+          scenarios={mockApplicationScenarios}
+          activeScenario={scenario}
+          onScenarioChange={handleScenarioChange}
+        />
       </ScrollView>
       {noticeEvidence.sheet}
       {toastMessage !== null && (
