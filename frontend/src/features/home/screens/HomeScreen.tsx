@@ -20,7 +20,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
-import { useBottomNavigationInset } from '@/components/BottomNavigation';
 import { isMockApi } from '@/api/config';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -31,6 +30,7 @@ import {
   useMultipleApplicationEvidenceSheet,
 } from '@/features/multipleApplication/evidence';
 import { StatusConfirmationPrompt } from '@/features/statusConfirmation/components/StatusConfirmationPrompt';
+import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors, homeGradient } from '@/theme/colors';

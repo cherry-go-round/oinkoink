@@ -4,13 +4,13 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useBottomNavigationInset } from '@/components/BottomNavigation';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { TERMS } from '@/features/auth/terms';
 import { useNotificationPreferences } from '@/features/notification/hooks/useNotificationPreferences';
 import { getNotificationSummary } from '@/features/notification/labels';
+import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { getRegionSummary } from '@/utils/region/region';
 import { regionOptions } from '@/utils/region/regionData';

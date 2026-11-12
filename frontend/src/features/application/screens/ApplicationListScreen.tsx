@@ -5,9 +5,9 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isMockApi } from '@/api/config';
-import { useBottomNavigationInset } from '@/components/BottomNavigation';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
+import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { sizes, spacing } from '@/theme/spacing';

@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { getBottomNavigationBottomPadding } from '@/hooks/useBottomNavigationInset';
 import { bottomNavigationShadow, colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -46,24 +47,6 @@ interface BottomNavigationProps {
   onTabPress: (tab: BottomNavigationTab) => void;
 }
 
-/** 탭바 아래 여백. Figma 24, 폰의 아래 안전 영역(제스처 바 등)이 더 크면 그만큼. */
-function getBottomPadding(insetBottom: number): number {
-  return Math.max(sizes.bottomNavigationBottomPadding, insetBottom);
-}
-
-/**
- * 탭바가 화면 내용 위에 겹쳐 있어, 탭 화면이 스크롤 끝 여백에 더해야 하는 높이(탭바 전체 높이).
- * 마지막 내용과 토스트가 탭바에 가리지 않게 쓴다.
- */
-export function useBottomNavigationInset(): number {
-  const insets = useSafeAreaInsets();
-  return (
-    sizes.bottomNavigationTopPadding +
-    sizes.bottomNavigationItemHeight +
-    getBottomPadding(insets.bottom)
-  );
-}
-
 /**
  * 하단 탭 바(Figma `Bottom Navigation · 5탭` `1659:623`). 위가 둥근 흰 바에 위로 번지는 그림자.
  * 둥근 귀퉁이 뒤로 화면 내용이 보이도록 내용 위에 겹쳐 띄운다(-704). 탭 화면은 `useBottomNavigationInset`만큼 아래를 띄운다.
@@ -75,7 +58,7 @@ export function BottomNavigation({ activeTab, onTabPress }: BottomNavigationProp
   return (
     <View
       accessibilityRole="tablist"
-      style={[styles.container, { paddingBottom: getBottomPadding(insets.bottom) }]}
+      style={[styles.container, { paddingBottom: getBottomNavigationBottomPadding(insets.bottom) }]}
     >
       {TABS.map((tab) => {
         const isActive = tab.key === activeTab;
