@@ -161,6 +161,8 @@ export const sizes = {
   commuteLegConnectorHeight: 14, // 점 사이 점선 칸
   placeDeleteButtonWidth: 104, // 장소 수정 「삭제」(Figma 제안 `2181:594`)
   likeTouch: 44, // 찜 하트 누르는 영역(-538 44pt 이상)
+  likeRowHeartBox: 40, // 주택형 찜 시트 줄 하트 자리(Figma L `2201:538`)
+  likeTabHeart: 12, // 찜한 주택형 탭 옆 하트(Figma J)
   likeBadge: 36, // 찜 입구 줄 하트 동그라미(Figma 09 `1776:185`)
   likePopupBadge: 52, // 찜 직후 팝업 하트 동그라미(Figma 09 `1776:522`)
   worldCupPhotoHeight: 120, // 월드컵 대결 카드 사진 자리(Figma 09 `1776:796`)

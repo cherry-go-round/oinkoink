@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -12,16 +13,22 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme/colors';
 import { fineSpacing, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 /** 밑줄이 고른 탭으로 미끄러지는 시간(Figma 동작 주석 ①) */
 const UNDERLINE_DURATION = 200;
+/** 탭 옆 하트가 나타나고 사라지는 시간(Figma 동작 주석 ⑨) */
+const TAB_HEART_IN_DURATION = 150;
+const TAB_HEART_OUT_DURATION = 100;
 
 interface HouseTypeTab {
   key: string;
   label: string;
+  /** 찜한 주택형이면 이름 옆에 작은 남색 하트(-751) */
+  isLiked?: boolean;
 }
 
 interface HouseTypeTabsProps {
@@ -38,6 +45,7 @@ interface TabLayout {
 /**
  * 주택형 밑줄 탭(Figma 주택 상세 확정 `2167:5212`). 가로로 넘기고, 주택형이 하나여도 같은 자리에 둔다.
  * 누르면 밑줄이 0.2초 동안 고른 탭으로 미끄러지고, 화면 밖 탭이면 고른 탭이 보이게 넘긴다.
+ * 찜한 주택형 탭은 이름 옆에 작은 하트(12)를 둔다(Figma 주택 상세 확정 J·K).
  */
 export function HouseTypeTabs({ tabs, selectedKey, onSelect }: HouseTypeTabsProps) {
   const scrollRef = useRef<ScrollView>(null);
@@ -127,7 +135,10 @@ export function HouseTypeTabs({ tabs, selectedKey, onSelect }: HouseTypeTabsProp
               onLayout={(event) => handleTabLayout(tab.key, event)}
               style={styles.tab}
             >
-              <Text style={isSelected ? styles.selectedLabel : styles.label}>{tab.label}</Text>
+              <View style={styles.tabLabel}>
+                <Text style={isSelected ? styles.selectedLabel : styles.label}>{tab.label}</Text>
+                <TabHeart isLiked={tab.isLiked ?? false} />
+              </View>
             </Pressable>
           );
         })}
@@ -140,7 +151,54 @@ export function HouseTypeTabs({ tabs, selectedKey, onSelect }: HouseTypeTabsProp
   );
 }
 
+/**
+ * 탭 옆 찜 하트. 찜하면 0.15초 동안 작게 → 제 크기(+ 페이드), 풀면 0.1초에 사라진다.
+ * 「동작 줄이기」면 페이드만. 사라지는 동안은 자리를 남겨 두고, 다 사라진 뒤 뺀다.
+ */
+function TabHeart({ isLiked }: { isLiked: boolean }) {
+  const isReduceMotion = useReduceMotion();
+  const [isShown, setIsShown] = useState(isLiked);
+  const [progress] = useState(() => new Animated.Value(isLiked ? 1 : 0));
+  if (isLiked && !isShown) {
+    setIsShown(true);
+  }
+
+  useEffect(() => {
+    Animated.timing(progress, {
+      toValue: isLiked ? 1 : 0,
+      duration: isLiked ? TAB_HEART_IN_DURATION : TAB_HEART_OUT_DURATION,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished && !isLiked) {
+        setIsShown(false);
+      }
+    });
+  }, [isLiked, progress]);
+
+  if (!isShown) {
+    return null;
+  }
+  const scale = isReduceMotion
+    ? 1
+    : progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
+  return (
+    <Animated.View accessible={false} style={{ opacity: progress, transform: [{ scale }] }}>
+      <Image source={require('@/assets/icons/heart-filled.svg')} style={styles.tabHeart} />
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  tabLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: fineSpacing[3],
+  },
+  tabHeart: {
+    width: sizes.likeTabHeart,
+    height: sizes.likeTabHeart,
+  },
   container: {
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
