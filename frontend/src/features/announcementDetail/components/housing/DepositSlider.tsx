@@ -1,15 +1,25 @@
+import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+} from 'react-native';
 
-import { colors } from '@/theme/colors';
-import { radius, sizes } from '@/theme/spacing';
+import { colors, sliderThumbShadow } from '@/theme/colors';
+import { radius, sizes, spacing } from '@/theme/spacing';
+import { textStyles } from '@/theme/typography';
+
+import { formatManUnit } from '../../labels';
 
 interface DepositSliderProps {
-  /** 고를 수 있는 보증금(원). 오름차순(A18 `steps`) */
+  /** 고를 수 있는 보증금(원). 오름차순(A18 `steps`). 비어 있으면 회색 빈 막대(기준 없음) */
   deposits: number[];
   /** 고른 단계 번호 */
   index: number;
-  /** 기본 보증금 단계 번호. 눈금 위치 */
+  /** 기본 보증금 단계 번호. 눈금·「기본」 위치 */
   baseIndex: number;
   onIndexChange: (index: number) => void;
 }
@@ -25,19 +35,27 @@ function findNearestIndex(deposits: number[], amount: number): number {
   return nearest;
 }
 
+/** 칸을 넘을 때 가벼운 진동. 진동 모듈이 없는 앱(새 빌드 전)·웹에서는 조용히 넘어간다 */
+function playStepHaptic() {
+  Haptics.selectionAsync().catch(() => undefined);
+}
+
 /**
- * 보증금 슬라이더(Figma `432:529`). 누르거나 끌면 가장 가까운 단계로 옮기고, 첫·끝 단계에서 멈춘다.
+ * 보증금 전환 막대(Figma 주택 상세 확정 `2169:5589`). 누르거나 끌면 가장 가까운 단계로 걸리듯 옮기고, 칸을 넘을 때마다
+ * 가벼운 진동을 준다(동작 주석 ③). 아래에 「최소 ○만」·「기본」(눈금 아래)·「최대 ○만」을 적는다.
  * 단계는 서버가 준다(A18). 단위로 나뉘지 않는 한도 끝점도 고를 수 있게 금액 비율로 놓는다.
  * 새 라이브러리 없이 View의 터치 응답(responder) props로 만든다.
  */
 export function DepositSlider({ deposits, index, baseIndex, onIndexChange }: DepositSliderProps) {
   const [trackWidth, setTrackWidth] = useState(0);
+  const isEnabled = deposits.length > 1;
   const min = deposits[0] ?? 0;
   const max = deposits[deposits.length - 1] ?? 0;
   const range = max - min;
   const toPosition = (amount: number) => (range > 0 ? ((amount - min) / range) * trackWidth : 0);
   const value = deposits[index] ?? min;
   const thumbLeft = toPosition(value);
+  const baseLeft = toPosition(deposits[baseIndex] ?? min);
 
   // 누른 x 위치를 가장 가까운 단계로 바꿔 알린다.
   function handleTouch(event: GestureResponderEvent) {
@@ -47,41 +65,60 @@ export function DepositSlider({ deposits, index, baseIndex, onIndexChange }: Dep
     const ratio = Math.min(1, Math.max(0, event.nativeEvent.locationX / trackWidth));
     const nextIndex = findNearestIndex(deposits, min + ratio * range);
     if (nextIndex !== index) {
+      playStepHaptic();
       onIndexChange(nextIndex);
     }
   }
 
+  // 기준이 없으면 회색 빈 막대만. 기준을 늦게 받아도 폭을 다시 재도록 막대 틀(onLayout)은 늘 같은 요소다.
   return (
-    <View
-      style={styles.container}
-      onLayout={(event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width)}
-      accessibilityRole="adjustable"
-      accessibilityValue={{ min, max, now: value }}
-      onStartShouldSetResponder={() => true}
-      onMoveShouldSetResponder={() => true}
-      // 끄는 동안 바깥 스크롤이 가로채지 않게 한다.
-      onResponderTerminationRequest={() => false}
-      onResponderGrant={handleTouch}
-      onResponderMove={handleTouch}
-    >
-      <View style={styles.track} pointerEvents="none" />
-      <View style={[styles.fill, { width: thumbLeft }]} pointerEvents="none" />
+    <View style={styles.wrapper}>
       <View
-        style={[
-          styles.baseTick,
-          { left: toPosition(deposits[baseIndex] ?? min) - sizes.stepLine / 2 },
-        ]}
-        pointerEvents="none"
-      />
-      <View
-        style={[styles.thumb, { left: thumbLeft - sizes.sliderThumb / 2 }]}
-        pointerEvents="none"
-      />
+        style={styles.container}
+        onLayout={(event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width)}
+        accessibilityRole={isEnabled ? 'adjustable' : undefined}
+        accessibilityLabel="보증금"
+        accessibilityState={{ disabled: !isEnabled }}
+        accessibilityValue={
+          isEnabled ? { min, max, now: value, text: `${formatManUnit(value)} 원` } : undefined
+        }
+        onStartShouldSetResponder={() => isEnabled}
+        onMoveShouldSetResponder={() => isEnabled}
+        // 끄는 동안 바깥 스크롤이 가로채지 않게 한다.
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={handleTouch}
+        onResponderMove={handleTouch}
+      >
+        <View style={styles.track} pointerEvents="none" />
+        {isEnabled ? (
+          <>
+            <View style={[styles.fill, { width: thumbLeft }]} pointerEvents="none" />
+            <View
+              style={[styles.baseTick, { left: baseLeft - sizes.stepLine / 2 }]}
+              pointerEvents="none"
+            />
+            <View
+              style={[styles.thumb, { left: thumbLeft - sizes.sliderThumb / 2 }]}
+              pointerEvents="none"
+            />
+          </>
+        ) : null}
+      </View>
+      {isEnabled ? (
+        <View style={styles.labels} pointerEvents="none">
+          <Text style={styles.edgeLabel}>{`최소 ${formatManUnit(min)}`}</Text>
+          <Text style={[styles.baseLabel, { left: baseLeft }]}>기본</Text>
+          <Text style={styles.edgeLabel}>{`최대 ${formatManUnit(max)}`}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrapper: {
+    gap: spacing[8],
+  },
   container: {
     justifyContent: 'center',
     height: sizes.sliderTouchHeight,
@@ -89,7 +126,7 @@ const styles = StyleSheet.create({
   track: {
     height: sizes.sliderTrack,
     borderRadius: radius.full,
-    backgroundColor: colors.divider,
+    backgroundColor: colors.border,
   },
   fill: {
     position: 'absolute',
@@ -112,5 +149,21 @@ const styles = StyleSheet.create({
     borderColor: colors.textAccent,
     borderRadius: radius.full,
     backgroundColor: colors.surface,
+    boxShadow: sliderThumbShadow,
+  },
+  labels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  edgeLabel: {
+    ...textStyles.caption12Regular,
+    color: colors.textSecondary,
+  },
+  // 눈금 아래 가운데. 글자 폭의 절반만큼 왼쪽으로 당긴다.
+  baseLabel: {
+    ...textStyles.caption12Bold,
+    position: 'absolute',
+    transform: [{ translateX: '-50%' }],
+    color: colors.textSecondary,
   },
 });

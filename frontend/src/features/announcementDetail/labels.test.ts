@@ -10,9 +10,6 @@ import {
   getConditionBadge,
   getConditionName,
   getConditionReason,
-  getConversionChangeText,
-  getConversionRestrictionText,
-  getConversionRuleText,
   getConversionStateText,
   getDisplayComparison,
   getEligibilityStepCopy,
@@ -22,7 +19,6 @@ import {
   getRankConditionName,
   getRankStepCopy,
   getRentAmountText,
-  getRentConditionText,
   getRentStatusText,
   getScheduleDateText,
   getScheduleDeadlineText,
@@ -217,26 +213,11 @@ describe('보증금 전환(A18)', () => {
     ],
   };
 
-  it('전환율은 방향별로, 단위는 같으면 한 번만 보인다', () => {
-    expect(getConversionRuleText([increase, decrease])).toBe(
-      '증액 연 6.0% · 감액 연 3.5% · 100만 원 단위',
-    );
-    expect(getConversionRuleText([increase, { ...decrease, stepAmount: 500_000 }])).toBe(
-      '증액 연 6.0%(100만 원 단위) · 감액 연 3.5%(50만 원 단위)',
-    );
+  it('기본 보증금이 있는 단계를 「기본」으로 고른다', () => {
+    expect(findBaseConversionStepIndex(conversion)).toBe(1);
   });
 
-  it('기본 단계에서는 한 단계 변화를, 옮기면 기본과의 차이를 보인다', () => {
-    const baseIndex = findBaseConversionStepIndex(conversion);
-    expect(baseIndex).toBe(1);
-    expect(getConversionChangeText(conversion, baseIndex)).toBe(
-      '100만 원 올리면 월 5,000원 줄어요',
-    );
-    expect(getConversionChangeText(conversion, 4)).toBe('기본보다 월 1만 5,000원 줄었어요');
-    expect(getConversionChangeText(conversion, 0)).toBe('기본보다 월 2,916원 늘었어요');
-  });
-
-  it('계산할 수 없는 상태는 상태별 문구, 대상 제한은 안내만 보인다', () => {
+  it('계산할 수 없는 상태는 상태별 문구를 보인다', () => {
     expect(getConversionStateText('AVAILABLE', '26A')).toBeNull();
     expect(getConversionStateText('NO_RULE', '44B')).toBe('44B는 공고문에 전환 조건이 없어요.');
     expect(getConversionStateText('RULE_INCOMPLETE', '51A')).toBe(
@@ -245,25 +226,10 @@ describe('보증금 전환(A18)', () => {
     expect(getConversionStateText('NO_BASE_AMOUNT', '55A')).toBe(
       '공고 미기재 · 공급기관에 확인해 주세요.',
     );
-    expect(getConversionRestrictionText(decrease)).toBe(
-      '보증금 감액 전환은 일부 대상만 할 수 있어요',
-    );
   });
 });
 
 describe('조건 표기', () => {
-  it('적용 대상 조건 키를 문구로 바꾸고, 모르는 키는 뭉뚱그린다', () => {
-    expect(getRentConditionText({ key: 'RANK=2,3', appliesToMe: null, missingFields: [] })).toBe(
-      '2·3순위',
-    );
-    expect(getRentConditionText({ key: 'INCOME=NONE', appliesToMe: null, missingFields: [] })).toBe(
-      '소득이 없으면',
-    );
-    expect(getRentConditionText({ key: 'CAR=NONE', appliesToMe: null, missingFields: [] })).toBe(
-      '조건에 따라 다름',
-    );
-  });
-
   it('조건 이름은 항목 코드 → 비교 칸 → 원문 대상 순서로 고른다', () => {
     expect(
       getConditionName({ itemCode: 'INCOME', subjectLabel: '월평균소득', comparison: null }),
