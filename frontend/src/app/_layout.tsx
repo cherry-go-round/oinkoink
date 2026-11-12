@@ -108,8 +108,11 @@ function RootNavigator() {
             <Stack.Screen name="announcements/[id]/world-cup" />
             <Stack.Screen name="documents/[documentId]" />
             <Stack.Screen name="applications/new" />
+            <Stack.Screen name="applications/[applicationId]" />
             <Stack.Screen name="applications/[applicationId]/documents" />
+            <Stack.Screen name="applications/[applicationId]/documents/[requirementId]" />
             <Stack.Screen name="my-info/index" />
+            <Stack.Screen name="my-info/notifications" />
             <Stack.Screen name="my-info/search" />
             <Stack.Screen name="my-info/edit/[step]" />
             <Stack.Screen name="my-info/terms/[termId]" />
