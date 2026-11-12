@@ -41,8 +41,6 @@ module.exports = defineConfig([
     // import 경로를 실제 파일로 풀어서 보므로 `@/` 별칭과 상대 경로, `import type`을 모두 잡는다.
     files: ['src/**/*.ts', 'src/**/*.tsx'],
     rules: {
-      // src/api에는 경계를 걸지 않는다. api/mocks/index.ts가 기능의 mock·타입을,
-      // api/client.ts가 features/auth/types의 타입을 가져온다. mock 구조를 정리할 때(S15P31A303-728) 같이 건다.
       'import/no-restricted-paths': [
         'error',
         {
@@ -59,6 +57,14 @@ module.exports = defineConfig([
               from: './src/features',
               message:
                 '공통 폴더(components·hooks·utils·theme·storage)는 features를 import하지 않는다.',
+            },
+            {
+              // 예외는 mock 응답 표 api/mocks/index.ts 한 곳이다(파일 맨 위에서 이 규칙을 끈다).
+              // client.ts는 그 파일을 mock 모드 빌드에서만 불러온다(S15P31A303-728).
+              target: './src/api',
+              from: './src/features',
+              message:
+                'api는 features를 import하지 않는다. mock 응답 표(api/mocks/index.ts)만 예외다.',
             },
             {
               target: './src/features',

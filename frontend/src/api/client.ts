@@ -1,8 +1,6 @@
 // 백엔드 호출 공통 함수. 기본 주소·토큰·응답 껍데기·오류 변환·mock 전환을 한곳에서 처리한다.
 // 엔드포인트별 함수(예: selectionMethods.ts)는 이 함수만 부른다.
 
-import type { TokenResponse } from '@/features/auth/types';
-
 import { ApiError } from './apiError';
 import {
   deleteRefreshToken,
@@ -13,11 +11,19 @@ import {
   setRefreshToken,
 } from './authToken';
 import { apiBaseUrl, isMockApi } from './config';
-import { findMockResponse } from './mocks';
 
 export { ApiError };
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/**
+ * `POST /auth/token/refresh` 응답(`TokenResponse`). `features/auth/types`의 같은 이름 타입과 모양이 같다.
+ * api는 features를 import하지 않아서 재발급에 쓰는 두 필드만 여기 둔다.
+ */
+interface TokenResponse {
+  accessToken: string;
+  refreshToken: string;
+}
 
 /** 백엔드 공통 응답 껍데기(`global/response/ApiResponse`). */
 interface ApiEnvelope<T> {
@@ -87,8 +93,17 @@ async function getMockEnvelope<T>(
   path: string,
   options: RequestOptions,
 ): Promise<ApiEnvelope<T>> {
+  // mock 응답 표는 mock 모드 빌드에서만 불러온다. 배포 빌드(EXPO_PUBLIC_USE_MOCK=false)에서는 Expo가 이 값을
+  // 글자로 바꾸고 Metro가 이 분기를 지워서, mock 코드와 mock PDF가 번들에 들어가지 않는다(S15P31A303-728).
+  // import한 isMockApi로는 지워지지 않으므로 config.ts의 isMockApi와 같은 식을 여기 다시 적는다. 둘을 같이 고친다.
+  const mocks =
+    process.env.EXPO_PUBLIC_USE_MOCK !== 'false'
+      ? // 정적 import는 분기와 상관없이 번들에 들어가서 require로 부른다.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        (require('./mocks') as typeof import('./mocks'))
+      : undefined;
   // 응답 함수가 Promise를 돌려주거나 ApiError를 던질 수 있다(실패·비동기 응답 흉내).
-  const data = await findMockResponse(method, path, options.body, options.query);
+  const data = await mocks?.findMockResponse(method, path, options.body, options.query);
   if (data === undefined) {
     throw new ApiError(404, 'MOCK_NOT_FOUND', `mock 응답이 없어요: ${method} ${path}`);
   }

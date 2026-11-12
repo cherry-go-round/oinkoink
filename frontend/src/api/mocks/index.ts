@@ -1,5 +1,7 @@
 // mock 모드에서 쓰는 경로별 응답. 백엔드 응답의 `data` 부분만 둔다(껍데기는 client가 씌운다).
 // 새 엔드포인트를 mock으로 쓰려면 JSON 파일(또는 응답을 만드는 함수)을 두고 아래 표에 한 줄 더한다.
+// api에서 features를 import하는 곳은 이 파일뿐이다. client.ts가 mock 모드 빌드에서만 불러온다(S15P31A303-728).
+/* eslint-disable import/no-restricted-paths */
 
 import {
   applyMockAnswersToAnalysis,
