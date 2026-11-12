@@ -691,13 +691,11 @@ export interface DepositConversionOption {
 
 /**
  * 주택 상세 한 화면에 필요한 값. A17에는 단지 이름·주소·공고명이 없어
- * A14(공고명·공급유형)와 A15(같은 신청 구분으로 찾은 단지)를, 입주 예정은 A16을 함께 쓴다.
+ * A14(공고명·공급유형)와 A15(같은 신청 구분으로 찾은 단지)를 함께 쓴다.
  */
 export interface HousingUnitDetail {
   summary: NoticeSummaryResponse;
   /** A15에서 찾은 단지. 그 신청 구분에 배정이 없으면 null */
   unit: RecruitUnit | null;
   rentConditions: RentConditionsResponse;
-  /** A16 입주(`MOVE_IN`) 일정. 공고에 없으면 null */
-  moveInEvent: ScheduleEvent | null;
 }

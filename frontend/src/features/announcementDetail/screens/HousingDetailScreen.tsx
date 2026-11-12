@@ -23,7 +23,6 @@ import { FloorPlanSection } from '../components/housing/FloorPlanSection';
 import { HouseTypeTabs } from '../components/housing/HouseTypeTabs';
 import { HousingDetailHeader } from '../components/housing/HousingDetailHeader';
 import { RentAmountBox } from '../components/housing/RentAmountBox';
-import { SupplyInfoCard, type SupplyInfoRow } from '../components/housing/SupplyInfoCard';
 import { useAreaUnit } from '../hooks/useAreaUnit';
 import { useDepositConversions } from '../hooks/useDepositConversions';
 import { useFloorPlans } from '../hooks/useFloorPlans';
@@ -37,8 +36,8 @@ import {
   listHouseTypeGroups,
 } from '../housingTypes';
 import { listUnitPlansWithComplex } from '../photoSlides';
-import { getLeaseTermText, getRentRowTitle, getScheduleDateText } from '../labels';
-import type { HousingUnitDetail, RentConditionRow } from '../types';
+import { getRentRowTitle } from '../labels';
+import type { RentConditionRow } from '../types';
 
 /** 주택형을 바꿀 때 금액 상자·평면도가 바뀌는 시간(Figma 동작 주석 ①) */
 const HOUSE_TYPE_FADE_DURATION = 150;
@@ -52,34 +51,10 @@ interface HousingDetailScreenProps {
   applicantTypeLabel: string | null;
 }
 
-/** 공급 정보 줄. 공급유형 = A14, 최대 거주기간 = A17 `leaseTerm`, 입주 예정 = A16 `MOVE_IN`, 전체 모집호수 = A15 `houseCount`. */
-function getSupplyInfoRows(
-  detail: HousingUnitDetail,
-  applicantTypeLabel: string | null,
-): SupplyInfoRow[] {
-  const supplyType = [detail.summary.supplyTypeName, applicantTypeLabel]
-    .filter((part): part is string => Boolean(part))
-    .join(' · ');
-  const leaseTerm = getLeaseTermText(
-    detail.rentConditions.rows.find((row) => row.leaseTerm !== null)?.leaseTerm ?? null,
-  );
-  const houseCount = detail.unit?.houseCount ?? null;
-  return [
-    supplyType ? { label: '공급유형', value: supplyType } : null,
-    leaseTerm ? { label: '최대 거주기간', value: leaseTerm } : null,
-    detail.moveInEvent
-      ? { label: '입주 예정', value: getScheduleDateText(detail.moveInEvent) }
-      : null,
-    houseCount !== null
-      ? { label: '전체 모집호수', value: `${houseCount.toLocaleString()}호` }
-      : null,
-  ].filter((row): row is SupplyInfoRow => row !== null);
-}
-
 /**
  * 주택 상세(Figma 「NTC-05·06 주택 상세 · 확정 (11/12 새 버전)」 `2164:5189`, -744).
- * 헤더(이름·지역·요약 알약) → 주택형별 임대 조건(주택형 탭 + 고른 주택형의 금액 상자·평면도) → 공급 정보 →
- * 위치·주변 시설. 주택형 하나를 고르면 금액·보증금 전환·평면도가 같이 바뀐다. 위치는 이 모집단위에 맞는 기관
+ * 헤더(이름·지역·요약 알약) → 주택형별 임대 조건(주택형 탭 + 고른 주택형의 금액 상자·평면도) → 위치·주변 시설.
+ * 공급 정보 칸은 머리 알약·공고 상세 일정과 겹쳐 두지 않는다(-753). 주택형 하나를 고르면 금액·보증금 전환·평면도가 같이 바뀐다. 위치는 이 모집단위에 맞는 기관
  * 단지(A28)가 하나로 정해질 때만 보인다(-505). 임대조건 행의 공고문 근거는 A8 `RENT_CONDITION`으로 연다.
  */
 export function HousingDetailScreen({
@@ -211,7 +186,6 @@ export function HousingDetailScreen({
   let content;
   if (detail) {
     const { summary, unit } = detail;
-    const supplyInfoRows = getSupplyInfoRows(detail, applicantTypeLabel);
     const supplyTypeText = [summary.supplyTypeName, applicantTypeLabel]
       .filter((part): part is string => Boolean(part))
       .join(' · ');
@@ -268,12 +242,6 @@ export function HousingDetailScreen({
             임대 조건을 확인하지 못했어요. 공고 원문에서 확인해 주세요.
           </Text>
         )}
-
-        {supplyInfoRows.length > 0 ? (
-          <View style={styles.section}>
-            <SupplyInfoCard rows={supplyInfoRows} />
-          </View>
-        ) : null}
 
         {unitComplex ? (
           <View style={[styles.section, styles.sectionGap]}>
