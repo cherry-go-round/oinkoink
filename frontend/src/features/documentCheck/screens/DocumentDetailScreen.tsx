@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
@@ -16,8 +15,6 @@ import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { TopBar } from '@/components/TopBar';
 import { LinkLabel } from '@/components/LinkLabel';
-import { getHousingApplicationDetail } from '@/features/application/api';
-import { applicationKeys } from '@/features/application/queryKeys';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
@@ -25,7 +22,6 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getDocumentDetail, listApplicationDocuments, saveDocumentCheck } from '../api';
 import { getCopiesLabel, getGroupLabel, summarizeDocument } from '../checklist';
 import {
   getDetailRows,
@@ -34,8 +30,10 @@ import {
   isFormDocument,
   type DetailRow,
 } from '../documentDetail';
+import { useStageDocuments } from '../hooks/useApplicationDocuments';
+import { useDocumentDetail } from '../hooks/useDocumentDetail';
+import { usePrepareDocument } from '../hooks/usePrepareDocument';
 import { DOCUMENT_STAGE_LABELS } from '../labels';
-import { documentCheckKeys } from '../queryKeys';
 import type { ApplicationDocument } from '../types';
 
 interface DocumentDetailScreenProps {
@@ -63,19 +61,10 @@ function getTargetLine(document: ApplicationDocument | null): string | null {
  */
 export function DocumentDetailScreen({ applicationId, requirementId }: DocumentDetailScreenProps) {
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
-  const detailQuery = useQuery({
-    queryKey: documentCheckKeys.detail(applicationId, requirementId),
-    queryFn: () => getDocumentDetail(applicationId, requirementId),
-  });
-  const listQuery = useQuery({
-    queryKey: documentCheckKeys.list(applicationId),
-    queryFn: () => listApplicationDocuments(applicationId),
-  });
-  const applicationQuery = useQuery({
-    queryKey: applicationKeys.detail(applicationId),
-    queryFn: () => getHousingApplicationDetail(applicationId),
-  });
+  const { detailQuery, listQuery, applicationQuery } = useDocumentDetail(
+    applicationId,
+    requirementId,
+  );
 
   const detail = detailQuery.data;
   // 지금 단계가 아닌 서류(10-3 미리 보기에서 들어온 다음 단계 서류)는 B16이 409로 막아 체크하지 않는다.
@@ -83,11 +72,7 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
   const currentStage = listQuery.data?.currentStage;
   const isOtherStage =
     detail !== undefined && currentStage !== undefined && detail.stage !== currentStage;
-  const stageListQuery = useQuery({
-    queryKey: documentCheckKeys.preview(applicationId, detail?.stage ?? 'APPLY'),
-    queryFn: () => listApplicationDocuments(applicationId, detail?.stage),
-    enabled: isOtherStage,
-  });
+  const stageListQuery = useStageDocuments(applicationId, detail?.stage, isOtherStage);
   const documentList = isOtherStage ? stageListQuery.data : listQuery.data;
   const document =
     documentList?.groups
@@ -140,30 +125,9 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
   const isPrepared = document !== null && summarizeDocument(document).isChecked;
 
   // 여러 사람이 내는 서류는 모든 사람을 한 번에 준비 완료로 저장한다(11/10 결정). 사람별로는 목록의 시트에서 고른다.
-  const prepareMutation = useMutation({
-    mutationFn: async () => {
-      if (!document) {
-        return;
-      }
-      for (const target of document.targets) {
-        await saveDocumentCheck(applicationId, {
-          requirementId,
-          stage: document.stage,
-          targetKey: target.targetKey,
-          state: 'PREPARED',
-          issuedOn: null,
-        });
-      }
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: documentCheckKeys.all }),
-        queryClient.invalidateQueries({ queryKey: applicationKeys.nextTasks(applicationId) }),
-        queryClient.invalidateQueries({ queryKey: ['application', 'list'] }),
-      ]);
-      router.back();
-    },
-  });
+  const prepareMutation = usePrepareDocument(applicationId, requirementId, document, () =>
+    router.back(),
+  );
 
   function openFormFile() {
     if (!detail?.formFile) {

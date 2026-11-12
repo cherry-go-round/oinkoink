@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -17,8 +17,7 @@ import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { Icon } from '@/components/Icon';
-import { getAnnouncementSummary } from '@/features/announcementDetail/api';
-import { noticeDetailKeys } from '@/features/announcementDetail/queryKeys';
+import { useNoticeSummary } from '@/features/announcementDetail/hooks/useNoticeSummary';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -59,10 +58,7 @@ interface WorldCupScreenProps {
 export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
   const likesRequest = useHouseLikes(noticeId, trackId);
   // 공고 이름·신청 페이지. 공고 상세에서 이미 받았으면 다시 부르지 않는다.
-  const summaryQuery = useQuery({
-    queryKey: noticeDetailKeys.summary(noticeId),
-    queryFn: () => getAnnouncementSummary(noticeId),
-  });
+  const summaryQuery = useNoticeSummary(noticeId);
   const queryClient = useQueryClient();
   const { saveChampion } = useSaveHouse(noticeId);
   // 처음 받은 찜으로 대진을 짠다. 저장 뒤 찜 목록을 다시 받아도 진행 중인 대진은 바뀌지 않는다.

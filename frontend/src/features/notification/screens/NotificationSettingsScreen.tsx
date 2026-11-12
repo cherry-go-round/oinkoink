@@ -25,7 +25,10 @@ import {
   NOTIFICATION_TOPIC_LABELS,
   NOTIFICATION_TOPICS,
 } from '../labels';
-import { openNotificationSettings, requestNotificationPermission } from '../notificationPermission';
+import {
+  openNotificationSettings,
+  requestNotificationPermission,
+} from '../permission/notificationPermission';
 import type { NotificationTopic } from '../types';
 
 /**

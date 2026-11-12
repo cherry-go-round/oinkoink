@@ -1,11 +1,12 @@
-// 알림 설정 조회·저장(FUT-01, BE -599).
+// 알림 설정 조회·저장(FUT-01, BE -599)과 푸시 기기 등록(FUT-01, BE -598).
 
-import { requestApi } from '@/api/client';
+import { requestApi, requestApiWithoutData } from '@/api/client';
 
 import type {
   NotificationChoices,
   NotificationPreferences,
   NotificationPreferencesRequest,
+  PushDeviceRequest,
 } from './types';
 
 export function getNotificationPreferences(): Promise<NotificationPreferences> {
@@ -18,4 +19,11 @@ export function replaceNotificationPreferences(
 ): Promise<NotificationPreferences> {
   const body: NotificationPreferencesRequest = { ...choices, noticeChange: false };
   return requestApi<NotificationPreferences>('PUT', '/me/notification-preferences', { body });
+}
+
+/** 이 설치의 Expo 토큰을 등록하거나 갱신한다. 응답에 data가 없다. 해제는 로그아웃 요청 안에서 서버가 한다. */
+export function replacePushDevice(installationId: string, body: PushDeviceRequest): Promise<void> {
+  return requestApiWithoutData('PUT', `/me/push-devices/${encodeURIComponent(installationId)}`, {
+    body,
+  });
 }

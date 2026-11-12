@@ -10,8 +10,8 @@ import { Platform } from 'react-native';
 import { getRefreshToken } from '@/api/authToken';
 
 import { getInstallationId } from './installationId';
-import { getNotificationPermission } from './notificationPermission';
-import { replacePushDevice } from './pushDeviceApi';
+import { getNotificationPermission } from '../permission/notificationPermission';
+import { replacePushDevice } from '../api';
 import { isRemotePushAvailable } from './remotePush';
 
 /**

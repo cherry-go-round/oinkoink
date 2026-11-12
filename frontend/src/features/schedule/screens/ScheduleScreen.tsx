@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
@@ -15,7 +14,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
 import { getRequestState } from '@/api/queryState';
 import { ErrorState } from '@/components/ErrorState';
@@ -37,11 +35,11 @@ import {
 } from '@/utils/date';
 import { toRegionCodes } from '@/utils/region/regionCode';
 
-import { listMonthSchedules } from '../api';
 import { getSwipeDirection } from '../daySwipe';
 import { DayScheduleCard } from '../components/DayScheduleCard';
 import { MonthCalendar } from '../components/MonthCalendar';
 import { ScheduleLegend } from '../components/ScheduleLegend';
+import { useMonthSchedules } from '../hooks/useMonthSchedules';
 import { scheduleKeys } from '../queryKeys';
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -95,16 +93,9 @@ export function ScheduleScreen() {
   const [isMockFailure, setIsMockFailure] = useState(false);
 
   useRefetchOnFocus(scheduleKeys.all);
-  const schedulesQuery = useQuery({
-    queryKey: [...scheduleKeys.month(monthStart, regionCodes), isMockFailure],
-    queryFn: () => {
-      if (isMockFailure) {
-        throw new ApiError(500, 'INTERNAL_ERROR', '개발용 불러오기 실패');
-      }
-      return listMonthSchedules(monthStart, regionCodes);
-    },
-    enabled: regions !== null,
-    retry: isMockFailure ? false : undefined,
+  const schedulesQuery = useMonthSchedules(monthStart, regionCodes, {
+    isEnabled: regions !== null,
+    isMockFailure,
   });
   const schedules = getRequestState(schedulesQuery);
 

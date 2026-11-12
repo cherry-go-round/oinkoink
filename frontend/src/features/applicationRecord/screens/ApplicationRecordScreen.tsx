@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/ErrorState';
-import { setIsConsentSheetPending } from '@/features/notification/consentSheetRequest';
+import { setIsConsentSheetPending } from '@/features/notification/permission/consentSheetRequest';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';

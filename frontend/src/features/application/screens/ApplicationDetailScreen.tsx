@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { MultipleApplicationNoticeRow } from '@/features/multipleApplication/components/MultipleApplicationNoticeRow';
-import { useMultipleApplicationEvidenceSheet } from '@/features/multipleApplication/evidence';
-import { useApplicationNoticeLines } from '@/features/multipleApplication/hooks';
+import { useMultipleApplicationEvidenceSheet } from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
+import { useApplicationNoticeLines } from '@/features/multipleApplication/hooks/useMultipleApplicationNotices';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';

@@ -6,8 +6,8 @@ import { Platform } from 'react-native';
 import { getRefreshToken } from '@/api/authToken';
 
 import { getInstallationId } from './installationId';
-import { getNotificationPermission } from './notificationPermission';
-import { replacePushDevice } from './pushDeviceApi';
+import { getNotificationPermission } from '../permission/notificationPermission';
+import { replacePushDevice } from '../api';
 import { registerPushDevice } from './registerPushDevice';
 
 jest.mock('expo-constants', () => ({
@@ -26,8 +26,8 @@ jest.mock('expo-notifications', () => ({
 }));
 jest.mock('@/api/authToken', () => ({ getRefreshToken: jest.fn() }));
 jest.mock('./installationId', () => ({ getInstallationId: jest.fn() }));
-jest.mock('./notificationPermission', () => ({ getNotificationPermission: jest.fn() }));
-jest.mock('./pushDeviceApi', () => ({ replacePushDevice: jest.fn() }));
+jest.mock('../permission/notificationPermission', () => ({ getNotificationPermission: jest.fn() }));
+jest.mock('../api', () => ({ replacePushDevice: jest.fn() }));
 
 const mockedConstants = Constants as { executionEnvironment: string };
 const mockedDevice = Device as { isDevice: boolean };

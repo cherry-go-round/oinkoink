@@ -1,7 +1,7 @@
 // 웹 앱은 푸시를 받지 않는다. 같은 모양으로 아무것도 하지 않는다.
 
+import type { PushNotificationData } from '../types';
 import type { ReceivedNotification } from './receivedNotifications';
-import type { PushNotificationData } from './types';
 
 export function showNotificationsInForeground(): void {}
 

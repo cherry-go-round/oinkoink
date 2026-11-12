@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type Href, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -42,13 +41,12 @@ import {
   updateChecklist,
 } from '../additionalAnswers';
 import { ADDITIONAL_FIELDS, ADDITIONAL_GROUPS } from '../additionalFields';
-import { saveProfileSection } from '../api';
 import { AdditionalFieldInput } from '../components/AdditionalFieldInput';
 import { ChecklistInput } from '../components/ChecklistInput';
 import { ProfileSaveConfirmSheet } from '../components/ProfileSaveConfirmSheet';
 import { ProfileTopBar } from '../components/ProfileTopBar';
-import { MY_PROFILE_QUERY_KEY, useMyProfile } from '../hooks/useMyProfile';
-import { invalidateAssessmentQueries } from '../invalidateAssessmentQueries';
+import { useMyProfile } from '../hooks/useMyProfile';
+import { useSaveProfileSection } from '../hooks/useSaveProfileSection';
 import { buildAdditionalAnswerInputs } from '../profileDraft';
 import { listProfileChanges, toAdditionalAnswers } from '../profileRows';
 import type { AdditionalAnswers, MyProfile, ProfileChange } from '../types';
@@ -111,7 +109,6 @@ export function ProfileEditScreen({ step, focusId }: ProfileEditScreenProps) {
 
 function EditForm({ step, focusId, profile }: ProfileEditScreenProps & { profile: MyProfile }) {
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   const [today] = useState(() => getTodayDateKey());
   const [original] = useState(() => ({
     answers: toOnboardingAnswers(profile),
@@ -136,27 +133,24 @@ function EditForm({ step, focusId, profile }: ProfileEditScreenProps & { profile
     (id) => questionIds.has(id) || isFieldVisible(id, additionalAnswers, context),
   );
 
-  const saveMutation = useMutation({
-    mutationFn: () =>
-      saveProfileSection(step, {
-        ...buildStepRequest(step, answers),
-        additionalAnswers: buildAdditionalAnswerInputs(
-          original.additionalAnswers,
-          additionalAnswers,
-          context,
-        ),
-      }),
-    onSuccess: async () => {
-      // 판정 결과는 BE가 다음 조회 때 새 입력으로 다시 낸다. 기다리지 않고 닫는다(-556).
-      invalidateAssessmentQueries(queryClient);
-      await queryClient.invalidateQueries({ queryKey: MY_PROFILE_QUERY_KEY });
-      goBackToProfileInfo();
-    },
+  const saveMutation = useSaveProfileSection(step, {
+    onSaved: goBackToProfileInfo,
     onError: (error) => {
       setIsConfirmOpen(false);
       setSaveError(getSaveErrorMessage(error));
     },
   });
+
+  function saveSection() {
+    saveMutation.mutate({
+      ...buildStepRequest(step, answers),
+      additionalAnswers: buildAdditionalAnswerInputs(
+        original.additionalAnswers,
+        additionalAnswers,
+        context,
+      ),
+    });
+  }
 
   function markInvalid(id: string, isInvalid: boolean) {
     setInvalidIds((previous) => {
@@ -297,7 +291,7 @@ function EditForm({ step, focusId, profile }: ProfileEditScreenProps & { profile
           changes={changes}
           isSaving={saveMutation.isPending}
           onCancel={() => setIsConfirmOpen(false)}
-          onConfirm={() => saveMutation.mutate()}
+          onConfirm={saveSection}
         />
       ) : null}
     </SafeAreaView>

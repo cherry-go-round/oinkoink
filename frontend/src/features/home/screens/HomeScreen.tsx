@@ -1,9 +1,4 @@
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-  type UseQueryResult,
-} from '@tanstack/react-query';
+import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useScrollToTop } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -29,7 +24,7 @@ import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
 import {
   openApplicationDetail,
   useMultipleApplicationEvidenceSheet,
-} from '@/features/multipleApplication/evidence';
+} from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
 import { StatusConfirmationPrompt } from '@/features/statusConfirmation/components/StatusConfirmationPrompt';
 import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
@@ -42,18 +37,18 @@ import { toRegionCodes } from '@/utils/region/regionCode';
 import { regionOptions } from '@/utils/region/regionData';
 import type { InterestRegion } from '@/utils/region/types';
 
-import {
-  getHomeNoticeCounts,
-  listHomeApplications,
-  listHomeSchedules,
-  toHomeApplications,
-} from '../api';
+import { toHomeApplications } from '../api';
 import { AnnouncementSummaryStats } from '../components/AnnouncementSummaryStats';
 import { ContractCompletePopup } from '../components/ContractCompletePopup';
 import { HomeHero } from '../components/HomeHero';
 import { HomeTopBar } from '../components/HomeTopBar';
 import { MyApplicationCard } from '../components/MyApplicationCard';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
+import {
+  useHomeApplications,
+  useHomeNoticeCounts,
+  useHomeSchedules,
+} from '../hooks/useHomeSections';
 import { DEFAULT_MOCK_SCENARIO, MOCK_TODAY, mockScenarios, type MockScenarioKey } from '../mocks';
 import { homeKeys } from '../queryKeys';
 import type { HousingApplicationStatus } from '../types';
@@ -129,11 +124,7 @@ export function HomeScreen() {
   }
 
   // 내게 맞는 공고(A20)
-  const countsQuery = useQuery({
-    queryKey: homeKeys.noticeCounts(regionCodes),
-    queryFn: () => getHomeNoticeCounts(regionCodes),
-    enabled: interestRegions !== null,
-  });
+  const countsQuery = useHomeNoticeCounts(regionCodes, interestRegions !== null);
   const countsError = getShownError(countsQuery);
 
   // 공고 일정(A21). 받은 기간 밖의 주로 넘기면 그 주부터 4주를 다시 부른다.
@@ -141,12 +132,12 @@ export function HomeScreen() {
   const baseToday = isMockApi ? MOCK_TODAY : getTodayDateKey();
   const [scheduleFrom, setScheduleFrom] = useState(() => getWeekStart(baseToday));
   const scheduleTo = shiftDate(scheduleFrom, SCHEDULE_WINDOW_DAYS - 1);
-  const schedulesQuery = useQuery({
-    queryKey: homeKeys.schedules(scheduleFrom, scheduleTo, regionCodes),
-    queryFn: () => listHomeSchedules(scheduleFrom, scheduleTo, regionCodes),
-    enabled: interestRegions !== null,
-    placeholderData: keepPreviousData,
-  });
+  const schedulesQuery = useHomeSchedules(
+    scheduleFrom,
+    scheduleTo,
+    regionCodes,
+    interestRegions !== null,
+  );
   const schedulesError = getShownError(schedulesQuery);
   const today = schedulesQuery.data?.today ?? baseToday;
 
@@ -158,11 +149,7 @@ export function HomeScreen() {
 
   // 내 공고(B1). 기본 시나리오 밖의 개발용 시나리오는 mock 응답을 바로 쓴다.
   const isLocalScenario = isMockApi && scenario !== DEFAULT_MOCK_SCENARIO;
-  const applicationsQuery = useQuery({
-    queryKey: homeKeys.applications(),
-    queryFn: listHomeApplications,
-    enabled: !isLocalScenario,
-  });
+  const applicationsQuery = useHomeApplications(!isLocalScenario);
   const applicationsError = getShownError(applicationsQuery);
   const applications = isLocalScenario
     ? toHomeApplications(mockScenarios[scenario].response)
