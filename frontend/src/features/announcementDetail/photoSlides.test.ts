@@ -1,15 +1,16 @@
-import { listPhotoSlides } from './photoSlides';
+import { listPhotoSlides, listUnitPlansWithComplex } from './photoSlides';
 import type { FloorPlanItem } from './types';
 
 function createPlan(
   fileId: string,
   houseType: string | null,
   imageUrl: string | null,
+  complexName: string | null = null,
 ): FloorPlanItem {
   return {
     fileId,
     houseType,
-    complexName: null,
+    complexName,
     fileName: `${fileId}.jpg`,
     sourceName: 'LH청약플러스',
     sourceUrl: `https://src/${fileId}.jpg`,
@@ -50,5 +51,27 @@ describe('listPhotoSlides', () => {
     expect(listPhotoSlides(null, [createPlan('plan-26', '26A', 'https://s3/26.jpg')])).toHaveLength(
       1,
     );
+  });
+});
+
+describe('listUnitPlansWithComplex', () => {
+  const plans = [
+    createPlan('plan-ochi', '26A', 'https://s3/ochi.jpg', '광주 오치1'),
+    createPlan('plan-other', '26A', 'https://s3/other.jpg', '광주 두암4'),
+  ];
+
+  it('falls back to the joined complex name when the unit name does not match', () => {
+    const complex = { name: '광주 오치1' };
+
+    expect(
+      listUnitPlansWithComplex(plans, '영구임대주택 (서하로194번길 6)', complex).map(
+        (plan) => plan.fileId,
+      ),
+    ).toEqual(['plan-ochi']);
+  });
+
+  it('keeps the name match first and is empty without a complex', () => {
+    expect(listUnitPlansWithComplex(plans, '광주 두암4', { name: '광주 오치1' })).toHaveLength(1);
+    expect(listUnitPlansWithComplex(plans, '영구임대주택', null)).toEqual([]);
   });
 });

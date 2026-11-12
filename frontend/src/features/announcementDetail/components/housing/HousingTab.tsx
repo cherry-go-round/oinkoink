@@ -6,6 +6,9 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { findComplexForUnit } from '../../complexMap';
+import { useFloorPlans } from '../../hooks/useFloorPlans';
+import { listPhotoSlides, listUnitPlansWithComplex } from '../../photoSlides';
 import type { NoticeComplex, RecruitUnit, RecruitUnitsResponse } from '../../types';
 import { ComplexLocationSection } from './ComplexLocationSection';
 import { HousingUnitCard } from './HousingUnitCard';
@@ -73,6 +76,16 @@ export function HousingTab({
       ]
     : list.units;
   const groups = groupByRecruitGroup(units);
+  // 카드 대표 이미지의 평면도(A30, -739). 주택 상세와 같은 캐시라 공고마다 한 번 받는다. 실패하면 사진만 쓴다.
+  const floorPlans = useFloorPlans(noticeId).data?.floorPlans ?? [];
+
+  function findCoverImage(unit: RecruitUnit) {
+    const complex = findComplexForUnit(complexes, unit.name);
+    return listPhotoSlides(
+      complex?.photo,
+      listUnitPlansWithComplex(floorPlans, unit.name, complex),
+    )[0];
+  }
   const hasGroupNames = groups.some((group) => group.name !== null);
 
   return (
@@ -106,6 +119,7 @@ export function HousingTab({
                   key={unit.recruitUnitId}
                   unit={unit}
                   isSaved={unit.recruitUnitId === savedRecruitUnitId}
+                  coverImage={findCoverImage(unit)}
                   supplyFrame={list.supplyFrame}
                   onPress={() => onUnitPress(unit.recruitUnitId)}
                   likeButton={
