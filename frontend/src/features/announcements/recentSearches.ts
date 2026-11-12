@@ -1,4 +1,4 @@
-// 공고 검색의 최근 검색어. 기기에만 저장하고(recentSearchStorage) 서버로 보내지 않는다.
+// 공고 검색의 최근 검색어. 기기에만 저장하고(hooks/useRecentSearches) 서버로 보내지 않는다.
 
 /** 기기에 남기는 최근 검색어 수 */
 export const MAX_RECENT_SEARCHES = 10;
