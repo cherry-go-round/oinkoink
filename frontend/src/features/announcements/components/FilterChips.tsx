@@ -4,24 +4,32 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getRegionChipLabel } from '../filters';
+import { getRegionChipLabel, hasFilterGroupSelection, type FilterGroupKey } from '../filters';
+import { FILTER_GROUP_TITLES } from '../labels';
 import type { AnnouncementFilters } from '../types';
+
+/** 누른 칩. `all` = 「필터」(전체 필터), `region` = 지역 칩(관심 지역), 그 밖은 그 항목 시트 */
+export type FilterChipKind = 'all' | 'region' | FilterGroupKey;
+
+const GROUP_CHIPS: FilterGroupKey[] = ['applicant', 'supply', 'agency'];
 
 interface FilterChipsProps {
   filters: AnnouncementFilters;
-  onFilterPress: () => void;
+  onChipPress: (kind: FilterChipKind) => void;
 }
 
 /**
  * 목록 위 가로 스크롤 필터 칩(Figma 공고 목록 11/12 `2047:522`). 외곽선 없이 연파랑 바탕이고, 고른 축은 남색으로 표시한다.
- * 칩마다 따로 여는 선택창은 Figma에 없어 모두 전체 필터 시트를 연다.
+ * 「필터」는 전체 필터, 지역 칩은 관심 지역, 그 밖의 칩은 그 항목만 담은 시트를 연다(-708).
  */
-export function FilterChips({ filters, onFilterPress }: FilterChipsProps) {
-  const chips = [
+export function FilterChips({ filters, onChipPress }: FilterChipsProps) {
+  const chips: { key: FilterChipKind; label: string; isActive: boolean }[] = [
     { key: 'region', label: getRegionChipLabel(filters.regions), isActive: true },
-    { key: 'applicant', label: '신청대상', isActive: filters.applicantTypes.length > 0 },
-    { key: 'supply', label: '공급유형', isActive: filters.supplyTypes.length > 0 },
-    { key: 'agency', label: '공급주체', isActive: filters.agencies.length > 0 },
+    ...GROUP_CHIPS.map((group) => ({
+      key: group,
+      label: FILTER_GROUP_TITLES[group],
+      isActive: hasFilterGroupSelection(filters, group),
+    })),
   ];
 
   return (
@@ -34,7 +42,7 @@ export function FilterChips({ filters, onFilterPress }: FilterChipsProps) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="전체 필터 열기"
-        onPress={onFilterPress}
+        onPress={() => onChipPress('all')}
         style={[styles.chip, styles.filterChip]}
       >
         <View style={styles.filterIcon}>
@@ -48,7 +56,7 @@ export function FilterChips({ filters, onFilterPress }: FilterChipsProps) {
         <Pressable
           key={chip.key}
           accessibilityRole="button"
-          onPress={onFilterPress}
+          onPress={() => onChipPress(chip.key)}
           style={[styles.chip, chip.isActive && styles.activeChip]}
         >
           <Text style={chip.isActive ? styles.activeLabel : styles.label}>{chip.label}</Text>

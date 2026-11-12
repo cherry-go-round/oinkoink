@@ -12,8 +12,14 @@ import { getRegionLabel } from '@/utils/region/region';
 
 import { clearDetailFilters, toggleValueInSelection } from '../filters';
 import { useNoticeCount } from '../hooks/useNoticeCount';
-import { AGENCY_LABELS, APPLICANT_TYPE_LABELS, SUPPLY_TYPE_LABELS } from '../labels';
+import {
+  AGENCY_LABELS,
+  APPLICANT_TYPE_LABELS,
+  FILTER_MULTI_SELECT_HINT,
+  SUPPLY_TYPE_LABELS,
+} from '../labels';
 import type { AnnouncementFilters, AnnouncementStatusTab } from '../types';
+import { FilterChoiceChips } from './FilterChoiceChips';
 
 interface FilterSheetProps {
   /** 건수를 셀 목록 탭 */
@@ -82,8 +88,8 @@ export function FilterSheet({
             </Pressable>
           </FilterGroup>
 
-          <FilterGroup title="신청대상" description="여러 개 선택">
-            <ChoiceChips
+          <FilterGroup title="신청대상" description={FILTER_MULTI_SELECT_HINT}>
+            <FilterChoiceChips
               labels={APPLICANT_TYPE_LABELS}
               selected={draftFilters.applicantTypes}
               onToggle={(value) =>
@@ -95,8 +101,8 @@ export function FilterSheet({
             />
           </FilterGroup>
 
-          <FilterGroup title="공급유형" description="여러 개 선택">
-            <ChoiceChips
+          <FilterGroup title="공급유형" description={FILTER_MULTI_SELECT_HINT}>
+            <FilterChoiceChips
               labels={SUPPLY_TYPE_LABELS}
               selected={draftFilters.supplyTypes}
               onToggle={(value) =>
@@ -108,8 +114,8 @@ export function FilterSheet({
             />
           </FilterGroup>
 
-          <FilterGroup title="공급주체" description="여러 개 선택">
-            <ChoiceChips
+          <FilterGroup title="공급주체" description={FILTER_MULTI_SELECT_HINT}>
+            <FilterChoiceChips
               labels={AGENCY_LABELS}
               selected={draftFilters.agencies}
               onToggle={(value) =>
@@ -158,38 +164,6 @@ function FilterGroup({ title, description, children }: FilterGroupProps) {
         <Text style={styles.groupDescription}>{description}</Text>
       </View>
       {children}
-    </View>
-  );
-}
-
-interface ChoiceChipsProps<T extends string> {
-  /** 코드 → 화면 문구. 선택지와 순서도 이 표를 따른다 */
-  labels: Record<T, string>;
-  selected: readonly T[];
-  onToggle: (value: T) => void;
-}
-
-function ChoiceChips<T extends string>({ labels, selected, onToggle }: ChoiceChipsProps<T>) {
-  const values = Object.keys(labels) as T[];
-
-  return (
-    <View style={styles.chips}>
-      {values.map((value) => {
-        const isSelected = selected.includes(value);
-        return (
-          <Pressable
-            key={value}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: isSelected }}
-            onPress={() => onToggle(value)}
-            style={[styles.chip, isSelected && styles.selectedChip]}
-          >
-            <Text style={isSelected ? styles.selectedChipLabel : styles.chipLabel}>
-              {labels[value]}
-            </Text>
-          </Pressable>
-        );
-      })}
     </View>
   );
 }
@@ -258,33 +232,6 @@ const styles = StyleSheet.create({
   regionAction: {
     ...textStyles.body14Medium,
     color: colors.textSecondary,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing[8],
-  },
-  chip: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: sizes.sheetChipHeight,
-    paddingHorizontal: fineSpacing[14],
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.full,
-    backgroundColor: colors.surface,
-  },
-  selectedChip: {
-    borderColor: colors.textAccent,
-    backgroundColor: colors.textAccent,
-  },
-  chipLabel: {
-    ...textStyles.body14Medium,
-    color: colors.textPrimary,
-  },
-  selectedChipLabel: {
-    ...textStyles.body14Medium,
-    color: colors.textInverse,
   },
   footer: {
     flexDirection: 'row',

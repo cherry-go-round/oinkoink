@@ -45,3 +45,13 @@ export const AGENCY_LABELS: Record<AgencyCode, string> = {
   SH: 'SH',
   GH: 'GH',
 };
+
+/** 칩 시트 제목(-708). 칩 글자와 같다. */
+export const FILTER_GROUP_TITLES = {
+  applicant: '신청대상',
+  supply: '공급유형',
+  agency: '공급주체',
+} as const;
+
+/** 필터 항목 이름 옆 안내(Figma 11/12). */
+export const FILTER_MULTI_SELECT_HINT = '중복 선택 가능';

@@ -116,6 +116,10 @@ export const sizes = {
   filterIconBarHeight: 1.6,
   sheetHandleWidth: 36,
   sheetHandleHeight: 4,
+  sheetDragZoneHeight: 28, // 끌어서 닫는 시트 맨 위 띠(-708)
+  sheetDragHandleTop: 8,
+  sheetCloseTop: 26, // 칩별 필터 시트 닫기 X 위 여백(Figma 11/12 `2059:775`)
+  closeIcon: 24, // Lucide X 크기
   highlighterIcon: 20,
   highlightColorBarWidth: 16,
   highlightColorBarHeight: 3,

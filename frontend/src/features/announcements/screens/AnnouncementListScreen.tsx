@@ -16,10 +16,11 @@ import { regionOptions } from '@/utils/region/regionData';
 import type { InterestRegion } from '@/utils/region/types';
 
 import { AnnouncementCard } from '../components/AnnouncementCard';
-import { FilterChips } from '../components/FilterChips';
+import { FilterChips, type FilterChipKind } from '../components/FilterChips';
+import { FilterGroupSheet } from '../components/FilterGroupSheet';
 import { FilterSheet } from '../components/FilterSheet';
 import { StatusTabs } from '../components/StatusTabs';
-import { clearDetailFilters, hasDetailFilters } from '../filters';
+import { clearDetailFilters, hasDetailFilters, type FilterGroupKey } from '../filters';
 import { useNoticeList } from '../hooks/useNoticeList';
 import { SORT_LABELS, STATUS_TAB_LABELS } from '../labels';
 import { initialFilters } from '../mocks';
@@ -47,6 +48,8 @@ export function AnnouncementListScreen({
   const interestRegions = useInterestRegions();
   const filters: AnnouncementFilters = { ...detailFilters, regions: interestRegions.regions ?? [] };
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
+  // 칩 하나로 연 항목 시트(-708). 열려 있지 않으면 null
+  const [openGroup, setOpenGroup] = useState<FilterGroupKey | null>(null);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
 
   // 저장된 관심 지역을 읽기 전·읽지 못했을 때는 부르지 않는다.
@@ -72,6 +75,18 @@ export function AnnouncementListScreen({
   function handleFilterApply(nextFilters: AnnouncementFilters) {
     setDetailFilters(nextFilters);
     setIsFilterSheetOpen(false);
+    setOpenGroup(null);
+  }
+
+  // 「필터」는 전체 필터, 지역 칩은 관심 지역, 그 밖의 칩은 그 항목만 담은 시트를 연다(-708).
+  function handleFilterChipPress(kind: FilterChipKind) {
+    if (kind === 'all') {
+      setIsFilterSheetOpen(true);
+    } else if (kind === 'region') {
+      handleRegionSheetOpen();
+    } else {
+      setOpenGroup(kind);
+    }
   }
 
   // 홈 관심 지역과 같은 저장값에 저장한다.
@@ -140,7 +155,7 @@ export function AnnouncementListScreen({
       <StatusTabs activeTab={statusTab} onTabChange={onStatusTabChange} />
       {/* 필터 칩은 목록과 함께 올라가지 않도록 상단바·탭 아래에 고정한다. */}
       <View style={styles.filterBar}>
-        <FilterChips filters={filters} onFilterPress={() => setIsFilterSheetOpen(true)} />
+        <FilterChips filters={filters} onChipPress={handleFilterChipPress} />
       </View>
 
       <FlatList
@@ -208,6 +223,15 @@ export function AnnouncementListScreen({
       ) : (
         regionSheet
       )}
+      {openGroup !== null ? (
+        <FilterGroupSheet
+          group={openGroup}
+          statusTab={statusTab}
+          initialFilters={filters}
+          onApply={handleFilterApply}
+          onClose={() => setOpenGroup(null)}
+        />
+      ) : null}
     </View>
   );
 }
