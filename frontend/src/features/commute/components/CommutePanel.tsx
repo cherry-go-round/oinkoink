@@ -3,6 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
+import { Icon } from '@/components/Icon';
+import { Tossface } from '@/components/Tossface';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -18,9 +20,9 @@ interface CommutePanelProps {
 }
 
 /**
- * 생활정보 「출퇴근」 칩을 고르면 보이는 칸(-627). 저장한 장소가 없으면 장소 추가를 권하고, 있으면 장소 칩과
- * 고른 장소까지의 경로 카드를 보인다. 고른 장소의 「편집」에서 이름·위치를 고치거나 지운다(-637).
- * 장소 칩을 길게 눌러도 지울 수 있다.
+ * 단지 위치 칸 아래 늘 펼쳐 두는 출퇴근 시간(-627, Figma 제안 D·E `2174:281`·`2174:361` -746). 저장한 장소가 없으면
+ * 장소 추가를 권하고, 있으면 장소 칩과 고른 장소까지의 경로 카드를 보인다. 경로 카드의 「수정」에서 이름·위치를
+ * 고치거나 지운다(-637).
  */
 export function CommutePanel({ origin }: CommutePanelProps) {
   const {
@@ -60,7 +62,6 @@ export function CommutePanel({ origin }: CommutePanelProps) {
   const addSheet = isAdding ? (
     <PlaceAddSheet
       usedLabels={places.map((place) => place.label)}
-      isFirstPlace={places.length === 0}
       onSave={createPlace}
       isSaving={isCreating}
       onSaved={(place) => setSelectedPlaceId(place.placeId)}
@@ -75,7 +76,6 @@ export function CommutePanel({ origin }: CommutePanelProps) {
       onDeleteRequest={() => {
         deleteAfterCloseRef.current = editingPlace;
       }}
-      isFirstPlace={false}
       onSave={(request) => updatePlace(editingPlace.placeId, request)}
       isSaving={isUpdating}
       onSaved={(place) => setSelectedPlaceId(place.placeId)}
@@ -90,8 +90,13 @@ export function CommutePanel({ origin }: CommutePanelProps) {
   if (places.length === 0) {
     return (
       <View style={styles.empty}>
-        <Text style={styles.emptyTitle}>회사·학교 위치를 넣으면 대중교통 시간을 알려 드려요</Text>
-        <Text style={styles.meta}>저장한 장소는 다른 단지에서도 그대로 쓸 수 있어요.</Text>
+        <View style={styles.emptyRow}>
+          <Tossface name="briefcase" size={28} />
+          <View style={styles.emptyText}>
+            <Text style={styles.emptyTitle}>회사·학교를 넣으면 걸리는 시간을 알려 드려요</Text>
+            <Text style={styles.meta}>저장한 장소는 다른 단지에서도 그대로 써요</Text>
+          </View>
+        </View>
         <Button label="장소 추가" size="small" onPress={() => setIsAdding(true)} />
         {addSheet}
       </View>
@@ -112,9 +117,7 @@ export function CommutePanel({ origin }: CommutePanelProps) {
               key={place.placeId}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
-              accessibilityHint="길게 누르면 지울 수 있어요"
               onPress={() => setSelectedPlaceId(place.placeId)}
-              onLongPress={() => setDeletingPlace(place)}
               style={[styles.chip, isSelected && styles.selectedChip]}
             >
               <Text style={isSelected ? styles.selectedChipLabel : styles.chipLabel}>
@@ -127,31 +130,20 @@ export function CommutePanel({ origin }: CommutePanelProps) {
           <Pressable
             accessibilityRole="button"
             onPress={() => setIsAdding(true)}
-            style={styles.chip}
+            style={[styles.chip, styles.addChip]}
           >
-            <Text style={styles.chipLabel}>+ 장소 추가</Text>
+            <Icon name="plus" size={16} color={colors.textPrimary} />
+            <Text style={styles.chipLabel}>장소 추가</Text>
           </Pressable>
         ) : null}
       </ScrollView>
       {selectedPlace ? (
-        <>
-          <View style={styles.placeRow}>
-            <Text style={[styles.meta, styles.placeText]} numberOfLines={1}>
-              {`${selectedPlace.name}${selectedPlace.address ? ` · ${selectedPlace.address}` : ''}`}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${selectedPlace.label} 장소 편집`}
-              onPress={() => setEditingPlace(selectedPlace)}
-              hitSlop={spacing[8]}
-            >
-              <Text style={styles.editLabel}>편집</Text>
-            </Pressable>
-          </View>
-          <CommuteRouteCard place={selectedPlace} origin={origin} />
-        </>
+        <CommuteRouteCard
+          place={selectedPlace}
+          origin={origin}
+          onEditPress={() => setEditingPlace(selectedPlace)}
+        />
       ) : null}
-      <Text style={styles.provider}>대중교통 정보: TMAP · 다음 평일 오전 8시 출발 기준</Text>
       {addSheet}
       {deletingPlace ? (
         <DeleteConfirmDialog
@@ -175,24 +167,29 @@ export function CommutePanel({ origin }: CommutePanelProps) {
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing[8],
+    gap: spacing[12],
   },
   chips: {
     gap: spacing[8],
     paddingVertical: fineSpacing[2],
   },
+  // 위 주변 시설 칩과 같은 모양: 연파랑, 고르면 남색(Figma 제안 E)
   chip: {
     justifyContent: 'center',
     height: sizes.chipHeight,
     paddingHorizontal: fineSpacing[14],
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.full,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bgInfo,
+  },
+  // 「장소 추가」: plus 16 + 글자(Figma 제안 E)
+  addChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[4],
+    paddingLeft: spacing[12],
   },
   selectedChip: {
-    borderColor: colors.textPrimary,
-    backgroundColor: colors.textPrimary,
+    backgroundColor: colors.textAccent,
   },
   chipLabel: {
     ...textStyles.body14Medium,
@@ -202,8 +199,21 @@ const styles = StyleSheet.create({
     ...textStyles.body14Medium,
     color: colors.textInverse,
   },
+  // 장소 없음(Figma 제안 D): 연회색 상자 안에 💼 그림 + 안내 + 장소 추가
   empty: {
-    gap: spacing[8],
+    gap: fineSpacing[14],
+    padding: spacing[16],
+    borderRadius: radius[16],
+    backgroundColor: colors.bgSubtle,
+  },
+  emptyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[12],
+  },
+  emptyText: {
+    flex: 1,
+    gap: fineSpacing[2],
   },
   emptyTitle: {
     ...textStyles.body14Bold,
@@ -216,24 +226,8 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
-  placeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[8],
-  },
-  placeText: {
-    flex: 1,
-  },
-  editLabel: {
-    ...textStyles.caption12Bold,
-    color: colors.textAccent,
-  },
   link: {
     ...textStyles.body14Medium,
     color: colors.textAccent,
-  },
-  provider: {
-    ...textStyles.caption11Medium,
-    color: colors.textMuted,
   },
 });

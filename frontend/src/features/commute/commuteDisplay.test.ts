@@ -4,6 +4,7 @@ import {
   getLegColor,
   getLegWeight,
   getModeLabel,
+  getModeTossface,
   getRouteBadge,
   getRouteSummary,
   getRouteTitle,
@@ -41,6 +42,14 @@ describe('경로 카드 문장', () => {
   test('환승·도보 요약', () => {
     expect(getRouteSummary(0, 5)).toBe('환승 없음 · 도보 5분');
     expect(getRouteSummary(2, 14)).toBe('환승 2회 · 도보 14분');
+  });
+
+  test('수단 그림. 모르는 수단은 null', () => {
+    expect(getModeTossface('WALK')).toBe('walk');
+    expect(getModeTossface('SUBWAY')).toBe('station');
+    expect(getModeTossface('BUS')).toBe('bus');
+    expect(getModeTossface('EXPRESSBUS')).toBe('side-bus');
+    expect(getModeTossface('UFO')).toBeNull();
   });
 
   test('수단 이름과 노선 배지', () => {

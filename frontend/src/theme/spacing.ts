@@ -16,6 +16,7 @@ export const fineSpacing = {
   3: 3,
   5: 5,
   6: 6,
+  7: 7, // 고른 시설 칩 왼쪽(흰 원 22, Figma `2169:5733`)
   9: 9, // 홈 공고 일정 줄 위아래(Figma `1987:1943`)
   10: 10,
   11: 11, // 내 정보 메뉴·알림 설정 줄 위아래(Figma 09 확정 `2149:372`)
@@ -153,6 +154,12 @@ export const sizes = {
   rentAmountDividerHeight: 40, // 금액 상자 보증금 | 월 임대료 사이 선
   floorPlanBoxHeight: 220, // 고른 주택형 평면도 상자
   viewerCloseButton: 40, // 평면도 크게 보기 X 버튼(Figma `2170:6090`)
+  chipEmojiDisc: 22, // 고른 시설 칩 그림 흰 원(Figma `2169:5733`)
+  commuteLegIcon: 24, // 경로 타임라인 수단 그림(Figma 제안 E `2184:457`)
+  commuteLegDot: 8, // 경로 타임라인 색 점
+  commuteLegRowHeight: 28,
+  commuteLegConnectorHeight: 14, // 점 사이 점선 칸
+  placeDeleteButtonWidth: 104, // 장소 수정 「삭제」(Figma 제안 `2181:594`)
   likeTouch: 44, // 찜 하트 누르는 영역(-538 44pt 이상)
   likeBadge: 36, // 찜 입구 줄 하트 동그라미(Figma 09 `1776:185`)
   likePopupBadge: 52, // 찜 직후 팝업 하트 동그라미(Figma 09 `1776:522`)

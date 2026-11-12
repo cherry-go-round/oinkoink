@@ -4,6 +4,7 @@
 // 지도 → 화면: 단지 핀을 누르면 그 단지 순번. 화면 → 지도: `getSelectPlacesScript`(앱)·`postMessage`(웹).
 // 좌표가 없는 단지는 지도에서 빠진다. 마커는 두 지도 모두 같은 HTML(이름표 단지 핀, 종류별 색 점)이다.
 
+import type { TossfaceName } from '@/components/Tossface';
 import { colors } from '@/theme/colors';
 
 import type { NoticeComplex } from './types';
@@ -31,21 +32,50 @@ const PLACE_COLORS: Record<string, string> = {
 
 const PLACE_COLOR_FALLBACK = colors.textSecondary;
 
-// 마커 아이콘(Material Symbols 모양, 24×24, Apache 2.0). 흰색으로 칠해 색 원 안에 넣는다.
-const ICON_PATHS: Record<string, string> = {
-  HOME: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
-  SW8: 'M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z',
-  MT1: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z',
-  HP8: 'M19 3H5c-1.1 0-1.99.9-1.99 2L3 19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z',
-  SC4: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3 1 9l11 6 9-4.91V17h2V9L12 3z',
-  PS3: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM8.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 17.5c-2.33 0-4.31-1.46-5.11-3.5h10.22c-.8 2.04-2.78 3.5-5.11 3.5z',
-  CS2: 'M19 7V4H5v3H2v13h8v-4h4v4h8V7h-3zm-8 3H9v1h2v1H8V9h2V8H8V7h3v3zm5 2h-1v-2h-2V7h1v2h1V7h1v5z',
-  BUS: 'M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z',
-  CE7: 'M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z',
-  PM9: 'M21 5h-2.64l1.14-3.14L17.15 1l-1.46 4H3v2l2 6-2 6v2h18v-2l-2-6 2-6V5zm-5 9h-3v3h-2v-3H8v-2h3V9h2v3h3v2z',
-  BK9: 'M4 10h3v7H4zm6.5 0h3v7h-3zM2 19h20v3H2zm15-9h3v7h-3zm-5-9L2 6v2h20V6z',
-  PO3: 'M15 11V5l-3-3-3 3v2H3v14h18V11h-6zm-8 8H5v-2h2v2zm0-4H5v-2h2v2zm0-4H5V9h2v2zm6 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V9h2v2zm0-4h-2V5h2v2zm6 12h-2v-2h2v2zm0-4h-2v-2h2v2z',
+/**
+ * 종류 코드별 칩 그림(토스페이스, Figma 「주변 시설 칩 · 11종」 `2169:5733`, -746). 지도는 그대로 아래 Lucide 선 아이콘이다.
+ */
+export const PLACE_TOSSFACE_NAMES = {
+  SW8: 'station',
+  BUS: 'bus-stop',
+  MT1: 'cart',
+  CS2: 'convenience-store',
+  CE7: 'coffee',
+  HP8: 'hospital',
+  PM9: 'pill',
+  BK9: 'bank',
+  PO3: 'classical-building',
+  SC4: 'school',
+  PS3: 'teddy-bear',
+} as const satisfies Record<string, TossfaceName>;
+
+/** 칩 그림 이름. 모르는 종류면 null(그림 없이 글자만) */
+export function getPlaceTossface(code: string): TossfaceName | null {
+  return PLACE_TOSSFACE_NAMES[code as keyof typeof PLACE_TOSSFACE_NAMES] ?? null;
+}
+
+// 지도(WebView) 안 아이콘. `assets/icons/lucide`의 같은 Lucide SVG(1.72.0, ISC) 내용이고, 선 색만 바꿔 그린다.
+const ICON_MARKUP: Record<string, string> = {
+  HOME: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />',
+  SW8: '<path d="M8 3.1V7a4 4 0 0 0 8 0V3.1" /><path d="m9 15-1-1" /><path d="m15 15 1-1" /><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z" /><path d="m8 19-2 3" /><path d="m16 19 2 3" />',
+  BUS: '<path d="M8 6v6" /><path d="M15 6v6" /><path d="M2 12h19.6" /><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3" /><circle cx="7" cy="18" r="2" /><path d="M9 18h5" /><circle cx="16" cy="18" r="2" />',
+  MT1: '<path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" /><path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" /><circle cx="18" cy="20" r="2" /><circle cx="8" cy="20" r="2" />',
+  CS2: '<path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5" /><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244" /><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05" />',
+  CE7: '<path d="M10 2v2" /><path d="M14 2v2" /><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" /><path d="M6 2v2" />',
+  HP8: '<path d="M12 7v4" /><path d="M14 21v-3a2 2 0 0 0-4 0v3" /><path d="M14 9h-4" /><path d="M18 11h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2" /><path d="M18 21V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16" />',
+  PM9: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" /><path d="m8.5 8.5 7 7" />',
+  BK9: '<path d="M10 18v-7" /><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z" /><path d="M14 18v-7" /><path d="M18 18v-7" /><path d="M3 22h18" /><path d="M6 18v-7" />',
+  PO3: '<path d="M10 12h4" /><path d="M10 8h4" /><path d="M14 21v-3a2 2 0 0 0-4 0v3" /><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" /><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />',
+  SC4: '<path d="M14 21v-3a2 2 0 0 0-4 0v3" /><path d="M18 4.933V21" /><path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6" /><path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11" /><path d="M6 4.933V21" /><circle cx="12" cy="9" r="2" />',
+  PS3: '<path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5" /><path d="M15 12h.01" /><path d="M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1" /><path d="M9 12h.01" />',
 };
+
+/** 반경 원: 선 없이 옅은 남색 면(Figma `2167:5320`, 남색 8%) */
+const RADIUS_FILL_OPACITY = 0.08;
+
+/** 단지 핀 물방울(Figma `2169:5610`, 36×46). 머리(원) 중심이 (18, 18)이다 */
+const PIN_PATH =
+  'M18 0C8.06 0 0 8.06 0 18C0 30.4 18 46 18 46C18 46 36 30.4 36 18C36 8.06 27.94 0 18 0Z';
 
 export function getPlaceColor(code: string): string {
   return PLACE_COLORS[code] ?? PLACE_COLOR_FALLBACK;
@@ -81,7 +111,7 @@ export function listLocatedComplexes(complexes: readonly NoticeComplex[]): Locat
     return [
       {
         index,
-        name: complex.name ?? complex.address ?? '단지',
+        name: complex.name ? getComplexDisplayName(complex.name) : (complex.address ?? '단지'),
         latitude: complex.latitude,
         longitude: complex.longitude,
         radiusM: complex.nearby?.radiusM ?? null,
@@ -116,6 +146,18 @@ const NAME_NOISE_WORDS = [
   '단지',
 ];
 
+/**
+ * 화면에 보일 단지 이름. 기관 단지명 원값의 괄호 부분(사업 연도·지구 차수 등, 「구리갈매(09,보금4) S1」)을 빼고
+ * 띄어쓰기를 정리한다(「구리갈매 S1」). 괄호를 빼면 남는 게 없으면 원값을 그대로 쓴다.
+ */
+export function getComplexDisplayName(name: string): string {
+  const cleaned = name
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || name.trim();
+}
+
 /** 단지 이름의 지명 부분. 평면도 단지 맞추기(-628)도 같은 규칙을 쓴다. */
 export function getNameCore(name: string): string {
   let core = name.replace(/\([^)]*\)/g, '').replace(/[^가-힣]/g, '');
@@ -126,13 +168,30 @@ export function getNameCore(name: string): string {
 }
 
 /**
- * 모집단위(A15)에 맞는 기관 단지(A28) 하나. 이름의 지명 부분이 서로 포함되는 단지가 딱 하나면 그 단지, 하나도
- * 맞지 않는데 공고의 단지가 하나뿐이면 그 단지다. 여럿이 맞거나 고를 수 없으면 null(잘못된 위치를 보여 주지 않는다).
+ * 이름의 블록 번호(「A4-1블록」 → `A4-1`, 「A-53블록」 → `A53`, 「지원6-2블록」 → `지원6-2`). 없으면 null.
+ * 지명 부분(`getNameCore`)은 한글만 남기므로 블록 번호만 다른 단지끼리는 이것으로 가른다.
+ */
+export function getBlockCode(name: string): string | null {
+  const match = /([A-Za-z]+|[가-힣]{1,3})?-?(\d+(?:-\d+)?)\s*블록/.exec(name);
+  return match ? `${match[1] ?? ''}${match[2]}`.toUpperCase() : null;
+}
+
+/**
+ * 모집단위(A15)에 맞는 기관 단지(A28) 하나. 블록 번호가 같은 단지가 딱 하나면 그 단지, 아니면 이름의 지명 부분이
+ * 서로 포함되는 단지가 딱 하나면 그 단지, 하나도 맞지 않는데 공고의 단지가 하나뿐이면 그 단지다. 여럿이 맞거나
+ * 고를 수 없으면 null(잘못된 위치를 보여 주지 않는다).
  */
 export function findComplexForUnit(
   complexes: readonly NoticeComplex[],
   unitName: string,
 ): NoticeComplex | null {
+  const unitBlock = getBlockCode(unitName);
+  if (unitBlock) {
+    const sameBlock = complexes.filter((complex) => getBlockCode(complex.name ?? '') === unitBlock);
+    if (sameBlock.length === 1) {
+      return sameBlock[0];
+    }
+  }
   const unitCore = getNameCore(unitName);
   const matched =
     unitCore.length < 2
@@ -237,12 +296,12 @@ export function getComplexMapHtml(
   const data = JSON.stringify(complexes).replace(/</g, '\\u003c');
   const initial = JSON.stringify(selection).replace(/</g, '\\u003c');
   const placeColors = JSON.stringify(PLACE_COLORS);
-  const iconPaths = JSON.stringify(ICON_PATHS);
+  const iconMarkup = JSON.stringify(ICON_MARKUP);
   const script = `
   var complexes = ${data};
   var state = ${initial};
   var placeColors = ${placeColors};
-  var iconPaths = ${iconPaths};
+  var iconMarkup = ${iconMarkup};
   var MESSAGE_SOURCE = '${COMPLEX_MAP_MESSAGE_SOURCE}';
   // 이보다 멀리 보면 시설을 숨긴다. 카카오 레벨 7·OSM 줌 12 ≈ 반경 1km 원이 겨우 들어오는 정도.
   // 단지 하나의 반경에 맞추면 보이고, 멀리 떨어진 단지 여럿을 한 화면에 보면 숨는다
@@ -301,26 +360,38 @@ export function getComplexMapHtml(
     var c = selectedComplex();
     return c ? points.concat(radiusCorners(c)) : points;
   }
+  // Lucide 선 아이콘(지도 안). 색은 선 색으로 칠한다
   function icon(code, color) {
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
-    var path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', iconPaths[code] || '');
-    path.setAttribute('fill', color);
-    svg.appendChild(path);
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', color);
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.innerHTML = iconMarkup[code] || '';
     return svg;
   }
+  // 단지 핀: 위 흰 이름표 + 남색 물방울(흰 집). 물방울 머리 중심이 단지 좌표(반경 원 정가운데)에 온다.
+  // 처음 보일 때 위에서 8px 내려앉는다(Figma 동작 주석 ⑥)
   function complexPin(c) {
     var pin = document.createElement('div');
     pin.className = 'complex-pin';
-    var badge = document.createElement('span');
-    badge.className = 'complex-icon';
-    badge.appendChild(icon('HOME', '${colors.textAccent}'));
+    var body = document.createElement('div');
+    body.className = 'complex-body';
     var name = document.createElement('span');
+    name.className = 'complex-name';
     name.textContent = c.name;
-    pin.appendChild(badge);
-    pin.appendChild(name);
+    var marker = document.createElement('div');
+    marker.className = 'complex-marker';
+    marker.innerHTML = '<svg viewBox="0 0 36 46"><path d="${PIN_PATH}"/></svg>';
+    var house = icon('HOME', '${colors.textInverse}');
+    house.setAttribute('class', 'complex-house');
+    marker.appendChild(house);
+    body.appendChild(name);
+    body.appendChild(marker);
+    pin.appendChild(body);
     pin.addEventListener('click', function (event) {
       event.stopPropagation();
       if (c.index !== state.complexIndex) {
@@ -355,7 +426,7 @@ export function getComplexMapHtml(
     var dot = document.createElement('div');
     dot.className = 'place-dot';
     dot.style.background = placeColors[p.code] || '${PLACE_COLOR_FALLBACK}';
-    dot.appendChild(icon(p.code, '${colors.surface}'));
+    dot.appendChild(icon(p.code, '${colors.textInverse}'));
     var label = document.createElement('span');
     label.className = 'place-label';
     label.textContent = p.name + ' · ' + p.distanceM + 'm';
@@ -404,25 +475,31 @@ const MAP_HEAD = `<meta charset="utf-8">
 <style>
   html, body, #map { margin: 0; height: 100%; background: ${colors.bgSubtle}; }
   body { font: 600 12px/18px -apple-system, 'Pretendard', 'Apple SD Gothic Neo', sans-serif; }
-  /* Leaflet은 마커를 폭 0인 상자에 넣어서, 이름표 폭을 글자 길이로 고정한다 */
-  .complex-pin { position: relative; display: flex; width: max-content; align-items: center; gap: 6px;
-    transform: translate(-50%, calc(-100% - 9px)); padding: 3px 12px 3px 3px; border-radius: 999px;
-    background: ${colors.textAccent}; color: ${colors.textInverse}; white-space: nowrap; cursor: pointer;
-    border: 2px solid ${colors.surface}; box-shadow: 0 4px 12px rgba(25, 36, 77, 0.28); }
-  .complex-pin::after { content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
-    border: 7px solid transparent; border-bottom: 0; border-top-color: ${colors.textAccent}; }
-  .complex-icon { display: flex; width: 22px; height: 22px; border-radius: 50%; background: ${colors.surface};
-    align-items: center; justify-content: center; }
-  .complex-icon svg { width: 15px; height: 15px; }
-  /* 고르지 않은 단지는 흰 이름표 */
-  .complex-pin.dim { background: ${colors.surface}; color: ${colors.textAccent}; border-color: ${colors.textAccent};
-    box-shadow: 0 2px 6px rgba(25, 36, 77, 0.18); }
-  .complex-pin.dim::after { border-top-color: ${colors.textAccent}; }
-  .complex-pin.dim .complex-icon { background: ${colors.bgInfo}; }
-  .place-dot { position: relative; display: flex; width: 20px; height: 20px; border-radius: 50%;
-    align-items: center; justify-content: center; border: 2px solid ${colors.surface}; box-sizing: border-box;
-    transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22); cursor: pointer; }
-  .place-dot svg { width: 11px; height: 11px; }
+  /* 단지 핀(Figma 주택 상세 확정 \`2169:5607\`). Leaflet은 마커를 폭 0인 상자에 넣어서 폭을 글자 길이로 둔다.
+     이름표 28 + 사이 6 + 물방울 머리 중심 18 = 52px 위로 올려, 물방울 머리 중심이 단지 좌표에 온다 */
+  .complex-pin { position: relative; width: max-content; transform: translate(-50%, -52px); cursor: pointer; }
+  .complex-body { display: flex; flex-direction: column; align-items: center; gap: 6px;
+    animation: pin-drop 0.3s ease-out; }
+  @keyframes pin-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+  .complex-name { box-sizing: border-box; height: 28px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid ${colors.border}; background: ${colors.surface}; color: ${colors.textPrimary};
+    font-weight: 700; white-space: nowrap; box-shadow: 0 2px 6px rgba(25, 36, 77, 0.12); }
+  .complex-marker { position: relative; width: 36px; height: 46px;
+    filter: drop-shadow(0 2px 2px rgba(25, 36, 77, 0.2)); }
+  .complex-marker > svg { display: block; width: 36px; height: 46px; fill: ${colors.textAccent}; }
+  .complex-house { position: absolute; left: 9px; top: 8.5px; width: 18px; height: 18px; }
+  /* 고르지 않은 단지는 옅은 핀 */
+  .complex-pin.dim .complex-marker > svg { fill: ${colors.borderChoice}; }
+  .complex-pin.dim .complex-name { color: ${colors.textSecondary}; }
+  /* 주변 시설: 종류 색 원 26 + 흰 아이콘 15, 외곽선 없음. 새로 그릴 때 작게 → 제 크기(0.15초), 지울 때 0.1초 (⑤) */
+  .place-dot { position: relative; display: flex; width: 26px; height: 26px; border-radius: 50%;
+    align-items: center; justify-content: center; box-sizing: border-box;
+    transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgba(25, 36, 77, 0.18); cursor: pointer;
+    animation: dot-in 0.15s ease-out; }
+  @keyframes dot-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+  .place-dot.leaving { opacity: 0; transition: opacity 0.1s; }
+  .place-dot svg { width: 15px; height: 15px; }
   .place-label { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
     width: max-content;
     padding: 3px 8px; border-radius: 8px; background: ${colors.surface}; color: ${colors.textPrimary};
@@ -463,7 +540,11 @@ ${MAP_HEAD}
       if (circle) {
         circle.setMap(null);
       }
-      dots.forEach(function (dot) { dot.setMap(null); });
+      // 이전 표시는 0.1초 동안 사라진 뒤 지운다(⑤)
+      dots.forEach(function (overlay) {
+        overlay.getContent().classList.add('leaving');
+        setTimeout(function () { overlay.setMap(null); }, 100);
+      });
       dots = [];
       var c = selectedComplex();
       if (!c) {
@@ -471,8 +552,8 @@ ${MAP_HEAD}
       }
       var center = new kakao.maps.LatLng(c.latitude, c.longitude);
       circle = selectedRadius(c)
-        ? new kakao.maps.Circle({ map: map, center: center, radius: selectedRadius(c), strokeWeight: 1,
-            strokeColor: '${colors.borderChoice}', strokeOpacity: 1, fillColor: '${colors.bgInfo}', fillOpacity: 0.4 })
+        ? new kakao.maps.Circle({ map: map, center: center, radius: selectedRadius(c), strokeWeight: 0,
+            strokeOpacity: 0, fillColor: '${colors.textAccent}', fillOpacity: ${RADIUS_FILL_OPACITY} })
         : null;
       dots = selectedPlaces().map(function (p) {
         var dot = placeDot(p);
@@ -533,14 +614,26 @@ ${MAP_HEAD}
   highlightPins();
   var layer = L.layerGroup().addTo(map);
   redraw = function (refit) {
-    layer.clearLayers();
+    // 이전 표시는 0.1초 동안 사라진 뒤 지운다(⑤)
+    var oldLayer = layer;
+    oldLayer.eachLayer(function (item) {
+      var element = item.getElement && item.getElement();
+      var dot = element && element.querySelector('.place-dot');
+      if (dot) {
+        dot.classList.add('leaving');
+      } else {
+        oldLayer.removeLayer(item);
+      }
+    });
+    setTimeout(function () { map.removeLayer(oldLayer); }, 100);
+    layer = L.layerGroup().addTo(map);
     var c = selectedComplex();
     if (!c) {
       return;
     }
     if (selectedRadius(c)) {
-      L.circle([c.latitude, c.longitude], { radius: selectedRadius(c), color: '${colors.borderChoice}', weight: 1,
-        fillColor: '${colors.bgInfo}', fillOpacity: 0.4, interactive: false }).addTo(layer);
+      L.circle([c.latitude, c.longitude], { radius: selectedRadius(c), stroke: false,
+        fillColor: '${colors.textAccent}', fillOpacity: ${RADIUS_FILL_OPACITY}, interactive: false }).addTo(layer);
     }
     selectedPlaces().forEach(function (p) {
       var dot = placeDot(p);

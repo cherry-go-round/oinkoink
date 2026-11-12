@@ -125,8 +125,8 @@ export function HousingDetailScreen({
   const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
   const [isEvidenceSheetHidden, setIsEvidenceSheetHidden] = useState(false);
   // 찜 하트 안내(-593)
-  const [likeMessage, setLikeMessage] = useState<string | null>(null);
-  const hideLikeMessage = useCallback(() => setLikeMessage(null), []);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const hideToastMessage = useCallback(() => setToastMessage(null), []);
 
   useFocusEffect(
     useCallback(() => {
@@ -242,7 +242,7 @@ export function HousingDetailScreen({
         {unitComplex ? (
           <View style={[styles.section, styles.sectionGap]}>
             <Text style={styles.sectionTitle}>위치·주변 시설</Text>
-            <ComplexExplorer complexes={unitComplexes} />
+            <ComplexExplorer complexes={unitComplexes} onMessage={setToastMessage} />
           </View>
         ) : null}
       </ScrollView>
@@ -268,13 +268,13 @@ export function HousingDetailScreen({
             recruitUnitId={recruitUnitId}
             houseTypes={detail?.unit?.houseTypes ?? []}
             unitName={unitName}
-            onMessage={setLikeMessage}
+            onMessage={setToastMessage}
           />
         ) : null}
       </TopBar>
       {content}
-      {likeMessage ? (
-        <Toast message={likeMessage} bottomOffset={spacing[24]} onHide={hideLikeMessage} />
+      {toastMessage ? (
+        <Toast message={toastMessage} bottomOffset={spacing[24]} onHide={hideToastMessage} />
       ) : null}
       {evidenceSubject && !isEvidenceSheetHidden ? (
         <EvidenceSheet

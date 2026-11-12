@@ -1355,3 +1355,19 @@ export function formatDistance(meters: number): string {
   const km = Math.round(meters / 100) / 10;
   return `${km}km`;
 }
+
+/**
+ * 주변 시설 수 문장(-746). 있으면 앞(보통)과 굵게 쓸 부분으로 나누고, 없으면 한 문장이다.
+ * 예: { lead: '1km 안에', strong: '지하철역 1곳' }, { lead: '1km 안에 지하철역이 없어요', strong: null }
+ */
+export function getNearbyCountText(
+  label: string,
+  count: number,
+  radiusM: number,
+): { lead: string; strong: string | null } {
+  const lead = `${formatDistance(radiusM)} 안에`;
+  if (count > 0) {
+    return { lead, strong: `${label} ${count}곳` };
+  }
+  return { lead: `${lead} ${label}${hasFinalConsonant(label) ? '이' : '가'} 없어요`, strong: null };
+}
