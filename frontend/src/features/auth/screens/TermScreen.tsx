@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PlaceholderScreen } from '@/components/PlaceholderScreen';
 import { TopBar } from '@/components/TopBar';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
@@ -9,22 +10,28 @@ import { textStyles } from '@/theme/typography';
 
 import {
   formatTermEffectiveDate,
+  TERM_CONTENTS,
   TERM_EFFECTIVE_DATES,
   type TermBlock,
-  type TermContent,
 } from '../termContents';
-import type { Term } from '../types';
+import { findTermById } from '../terms';
 
 interface TermScreenProps {
-  term: Term;
-  content: TermContent;
+  /** 주소로 받은 약관 id. 모르는 id면 자리 화면을 둔다. */
+  termId: string;
 }
 
 /**
- * 약관 본문(-469). 가입 화면(H2)의 「보기」로 온다. 맨 위 「한눈에 보기」 요약, 본문, 시행일 순이다.
+ * 약관 본문(-469). 가입 화면(H2)의 「보기」와 내 정보 메뉴에서 온다. 맨 위 「한눈에 보기」 요약, 본문, 시행일 순이다.
  * 뒤로 가면 H2로 돌아가며, 그 화면에서 체크한 동의는 그대로 남는다.
  */
-export function TermScreen({ term, content }: TermScreenProps) {
+export function TermScreen({ termId }: TermScreenProps) {
+  const term = findTermById(termId);
+  if (!term) {
+    return <PlaceholderScreen title="약관" />;
+  }
+  const content = TERM_CONTENTS[term.id];
+
   function handleBackPress() {
     if (router.canGoBack()) {
       router.back();
