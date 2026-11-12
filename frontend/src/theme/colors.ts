@@ -20,6 +20,8 @@ export const colors = {
   tabTrack: '#E0E5ED', // 공고 목록 상태 탭의 비활성 밑줄(Figma `354:255`)
   surface: '#FFFFFF',
   overlay: 'rgba(0, 0, 0, 0.32)', // 시트 뒤 어두운 막
+  sheetDim: 'rgba(15, 23, 41, 0.45)', // 끌어서 닫는 시트 뒤 막(Figma 11/12 #0F1729 45%, -708)
+  sheetHandle: '#D5D9E0', // 끌어서 닫는 시트 드래그 핸들(-708)
   popupDim: 'rgba(0, 0, 0, 0.45)', // 가운데 확인 팝업 뒤 막(Figma 홈 확정 `1992:1463`)
   stepNeed: '#DCE6FF',
   mistDeep: '#E6EDF8', // 홈 상단 그라데이션 끝(Figma 홈 확정 `1987:1841`)
