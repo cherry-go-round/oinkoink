@@ -22,6 +22,7 @@ export const colors = {
   overlay: 'rgba(0, 0, 0, 0.32)', // 시트 뒤 어두운 막
   sheetDim: 'rgba(15, 23, 41, 0.45)', // 끌어서 닫는 시트 뒤 막(Figma 11/12 #0F1729 45%, -708)
   sheetHandle: '#D5D9E0', // 끌어서 닫는 시트 드래그 핸들(-708)
+  skeleton: '#EDF0F4', // 공고 카드 스켈레톤 막대(-710, Figma 주석 ⑦ 「옅은 회색」)
   popupDim: 'rgba(0, 0, 0, 0.45)', // 가운데 확인 팝업 뒤 막(Figma 홈 확정 `1992:1463`)
   stepNeed: '#DCE6FF',
   mistDeep: '#E6EDF8', // 홈 상단 그라데이션 끝(Figma 홈 확정 `1987:1841`)
@@ -77,6 +78,9 @@ export const homeGradient = {
 // 홈 흰 카드(달력·내 공고·빈 상태)의 그림자(Figma 0 6 18 6% + 0 1 2 3%).
 export const cardShadow =
   '0px 6px 18px 0px rgba(25, 36, 77, 0.06), 0px 1px 2px 0px rgba(25, 36, 77, 0.03)';
+
+// 공고 카드를 누르는 동안의 약한 그림자(-710, Figma 주석 ④ 「그림자 약하게」).
+export const cardPressedShadow = '0px 2px 8px 0px rgba(25, 36, 77, 0.05)';
 
 // 홈 접수 현황 카드의 그림자(Figma 0 4 16 5%).
 export const statsShadow = '0px 4px 16px 0px rgba(25, 36, 77, 0.05)';

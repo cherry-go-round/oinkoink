@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
+import { useCrossfadeText } from '@/hooks/useCrossfadeText';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors, searchBarShadow } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -17,7 +18,6 @@ const MASCOT_DROP_DURATION = 400;
 const MASCOT_SHADOW_START_SCALE = 0.6;
 const MASCOT_HOP = 6; // 누르면 뛰는 높이
 const MASCOT_HOP_DURATION = 300;
-const TITLE_CROSSFADE_DURATION = 150;
 const SEARCH_PRESSED_SCALE = 0.98;
 const SEARCH_PRESS_DURATION = 100;
 
@@ -122,47 +122,6 @@ export function HomeHero({ regions, onRegionPress, isEntering }: HomeHeroProps) 
       </Pressable>
     </View>
   );
-}
-
-/**
- * 글자가 바뀌면 사라졌다가 새 글자로 나타난다(합쳐서 150ms). 처음 채워질 때와 「동작 줄이기」면 바로 바뀐다.
- * 정리할 때는 아직 끝나지 않은 사라지기만 멈춘다. RN `Animated.timing`의 `stop()`은 값 자체를 멈춰서, 끝난 사라지기를
- * 멈추면 새 글자로 바꾼 뒤 시작한 나타나기까지 멈추고 제목이 투명하게 남는다(-711).
- */
-function useCrossfadeText(text: string, isReduceMotion: boolean) {
-  const [shownText, setShownText] = useState(text);
-  const [opacity] = useState(() => new Animated.Value(1));
-  if (shownText !== text && (shownText === '' || isReduceMotion)) {
-    setShownText(text);
-  }
-
-  useEffect(() => {
-    if (isReduceMotion) {
-      opacity.setValue(1);
-      return;
-    }
-    if (text === shownText) {
-      return;
-    }
-    const half = TITLE_CROSSFADE_DURATION / 2;
-    let isFadeOutDone = false;
-    const fadeOut = Animated.timing(opacity, { toValue: 0, duration: half, useNativeDriver: true });
-    fadeOut.start(({ finished }) => {
-      if (!finished) {
-        return;
-      }
-      isFadeOutDone = true;
-      setShownText(text);
-      Animated.timing(opacity, { toValue: 1, duration: half, useNativeDriver: true }).start();
-    });
-    return () => {
-      if (!isFadeOutDone) {
-        fadeOut.stop();
-      }
-    };
-  }, [isReduceMotion, opacity, shownText, text]);
-
-  return { text: shownText, opacity };
 }
 
 /** 돼지 착지(처음 열 때)와 누르면 콩. 「동작 줄이기」면 착지 대신 페이드인만, 콩은 없다. */
