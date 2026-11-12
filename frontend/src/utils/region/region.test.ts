@@ -1,6 +1,7 @@
 import { decodeInterestRegions, encodeInterestRegions } from './interestRegions';
 import {
   getRegionLabel,
+  getRegionLine,
   getRegionSummary,
   getRegionTitle,
   toggleRegionInSelection,
@@ -8,6 +9,7 @@ import {
 import { toRegionCodes } from './regionCode';
 import {
   findRegionByCode,
+  findProvinceCode,
   findRegionByLabel,
   getProvinceLabel,
   nationwideRegion,
@@ -43,6 +45,7 @@ describe('지역 사전과 선택', () => {
     expect(mokpo?.aliases).toContain('전남 목포시');
     expect(findRegionByLabel('전남광주', '목포시')?.code).toBe('12110');
     expect(getProvinceLabel('전남광주통합특별시')).toBe('전남광주');
+    expect(findProvinceCode('12110')).toBe('12000');
     expect(getProvinceLabel('서울')).toBe('서울');
   });
 
@@ -113,5 +116,34 @@ describe('지역 사전과 선택', () => {
     ).toBe('경기 외 3곳');
     expect(getRegionTitle([nationwideRegion])).toBe('전국');
     expect(getRegionTitle([])).toBe('지역 선택');
+  });
+});
+
+describe('공고 카드 지역 줄', () => {
+  test('첫 지역과 나머지 수를 보인다', () => {
+    const first = { province: '서울', district: '강서구' };
+    expect(getRegionLine({ region: { nationwide: false, first, otherCount: 2 } })).toBe(
+      '서울 강서구 외 2곳',
+    );
+    expect(getRegionLine({ region: { nationwide: false, first, otherCount: 0 } })).toBe(
+      '서울 강서구',
+    );
+  });
+
+  test('전국·시·도 전체·모름', () => {
+    expect(getRegionLine({ region: { nationwide: true, first: null, otherCount: 0 } })).toBe(
+      '전국',
+    );
+    expect(
+      getRegionLine({
+        region: {
+          nationwide: false,
+          first: { province: '전남광주통합특별시', district: null },
+          otherCount: 0,
+        },
+      }),
+    ).toBe('전남광주');
+    expect(getRegionLine({ region: null })).toBeNull();
+    expect(getRegionLine({ region: { nationwide: false, first: null, otherCount: 3 } })).toBeNull();
   });
 });

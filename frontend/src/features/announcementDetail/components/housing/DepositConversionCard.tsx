@@ -5,6 +5,7 @@ import { colors } from '@/theme/colors';
 import { LinkLabel } from '@/components/LinkLabel';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { formatDotDate } from '@/utils/date';
 
 import {
   findBaseConversionStepIndex,
@@ -35,11 +36,6 @@ const UNAVAILABLE_AMOUNT_LABELS: Record<Exclude<DepositConversionState, 'AVAILAB
   RULE_INCOMPLETE: '확인 중',
   NO_BASE_AMOUNT: '공고 미기재',
 };
-
-/** '2026-10-16' → '2026.10.16' */
-function formatNoticeDate(date: string): string {
-  return date.replaceAll('-', '.');
-}
 
 /**
  * 보증금 전환 계산기(Figma `432:513`). 주택형을 고르고 보증금을 바꾸면 예상 월 임대료를 보여 준다.
@@ -169,7 +165,7 @@ export function DepositConversionCard({ options, onEvidencePress }: DepositConve
               </Text>
             ))}
           <Text style={styles.footnote}>
-            {`${conversion.noticeDate ? `공고일 ${formatNoticeDate(conversion.noticeDate)} 기준 · ` : ''}예상 금액이라 실제 금액과 몇십 원 차이 날 수 있어요`}
+            {`${conversion.noticeDate ? `공고일 ${formatDotDate(conversion.noticeDate)} 기준 · ` : ''}예상 금액이라 실제 금액과 몇십 원 차이 날 수 있어요`}
           </Text>
           {option && evidenceDirection ? (
             <Pressable

@@ -1,5 +1,5 @@
-import type { InterestRegion } from './types';
-import { compareProvinceName, isAncestorRegion } from './regionData';
+import type { InterestRegion, NoticeRegionSummary } from './types';
+import { compareProvinceName, getProvinceLabel, isAncestorRegion } from './regionData';
 
 export const NATIONWIDE = '전국';
 
@@ -74,4 +74,21 @@ export function toggleRegionInSelection(
     return region.district === null ? false : item.district !== null;
   });
   return [...others, region];
+}
+
+/** 공고 카드 지역 줄. 예: '서울 강서구 외 2곳', '전국'. 지역을 확인하지 못했으면 null */
+export function getRegionLine(notice: { region: NoticeRegionSummary | null }): string | null {
+  const { region } = notice;
+  if (!region) {
+    return null;
+  }
+  if (region.nationwide) {
+    return '전국';
+  }
+  if (!region.first) {
+    return null;
+  }
+  const province = getProvinceLabel(region.first.province);
+  const firstLabel = region.first.district ? `${province} ${region.first.district}` : province;
+  return region.otherCount > 0 ? `${firstLabel} 외 ${region.otherCount}곳` : firstLabel;
 }

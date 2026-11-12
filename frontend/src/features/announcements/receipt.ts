@@ -1,18 +1,8 @@
 // 접수일 줄·배지 계산. 서버는 `asOf`(기준 시각)와 `receipt`만 주고, D-day와 배지 종류는 FE가 정한다(A11).
 
-import { getDayDiff, type DateKey } from '@/utils/date';
-import { getProvinceLabel } from '@/utils/region/regionData';
+import { formatDotDate, getDayDiff, type DateKey } from '@/utils/date';
 
-import type { NoticeBadge, NoticeListItem, NoticeReceipt, ReceiptDateTime } from './types';
-
-/** '2026-10-28T09:30:00+09:00' → '2026-10-28'. 서버가 KST로 주므로 앞 10자리가 그날이다. */
-export function getAsOfDate(asOf: string): DateKey {
-  return asOf.slice(0, 10);
-}
-
-function formatDate(value: ReceiptDateTime): string {
-  return value.date.replaceAll('-', '.');
-}
+import type { NoticeBadge, NoticeListItem, NoticeReceipt } from './types';
 
 /**
  * 접수일 줄. 일정이 확정되지 않았으면 날짜를 만들지 않고 문구만 보여 준다.
@@ -37,17 +27,17 @@ export function getReceiptLine(
     return '유형별 접수일 상이';
   }
   if (receipt.rolling) {
-    return receipt.end ? `수시 접수 · ${formatDate(receipt.end)}까지` : '수시 접수';
+    return receipt.end ? `수시 접수 · ${formatDotDate(receipt.end.date)}까지` : '수시 접수';
   }
   const { start, end } = receipt;
   if (start && end) {
-    return `${datePrefix} ${formatDate(start)} ~ ${formatDate(end)}`;
+    return `${datePrefix} ${formatDotDate(start.date)} ~ ${formatDotDate(end.date)}`;
   }
   if (start) {
-    return `${datePrefix} ${formatDate(start)} ~`;
+    return `${datePrefix} ${formatDotDate(start.date)} ~`;
   }
   if (end) {
-    return `${datePrefix} ~ ${formatDate(end)}`;
+    return `${datePrefix} ~ ${formatDotDate(end.date)}`;
   }
   return '일정 확인 필요';
 }
@@ -112,21 +102,4 @@ export function getNoticeTopLine(
         ? { text: '접수 예정', tone: 'muted' }
         : { text: '접수 중', tone: 'normal' };
   }
-}
-
-/** 카드 지역 줄. 예: '서울 강서구 외 2곳', '전국'. 지역을 확인하지 못했으면 null */
-export function getRegionLine(notice: Pick<NoticeListItem, 'region'>): string | null {
-  const { region } = notice;
-  if (!region) {
-    return null;
-  }
-  if (region.nationwide) {
-    return '전국';
-  }
-  if (!region.first) {
-    return null;
-  }
-  const province = getProvinceLabel(region.first.province);
-  const firstLabel = region.first.district ? `${province} ${region.first.district}` : province;
-  return region.otherCount > 0 ? `${firstLabel} 외 ${region.otherCount}곳` : firstLabel;
 }

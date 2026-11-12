@@ -4,6 +4,7 @@
 // 모르는 제한·문형이면 null을 돌려 그 줄만 숨긴다. 제한이 없다는 문구는 만들지 않는다.
 
 import { formatMonthDotDay } from '@/utils/date';
+import { appendAndParticle } from '@/utils/korean';
 
 import type {
   MultipleApplicationLabel,
@@ -42,20 +43,6 @@ const LABEL_TEXTS: Record<
 };
 
 const REGION_CHECK_TEXT = ' · 적용 지역을 확인해 주세요';
-
-/**
- * 공고 이름 뒤에 '와'·'과'를 붙인다. 마지막 한글 글자의 받침으로 고른다. BE가 짧은 이름 대신 원문 제목
- * (예: 「…모집 공고(2026.11.05.)」)을 줄 수 있어 끝의 괄호·숫자는 건너뛴다. 한글이 없으면 '와'.
- */
-function withAnd(name: string): string {
-  for (let index = name.length - 1; index >= 0; index -= 1) {
-    const code = name.charCodeAt(index) - 0xac00;
-    if (code >= 0 && code <= 11171) {
-      return `${name}${code % 28 === 0 ? '와' : '과'}`;
-    }
-  }
-  return `${name}와`;
-}
 
 /** 제한이 풀리는 때. STATUS_END는 예비자 유지기간이라 날짜를 쓰지 않는다(명세 B14). */
 function getUntilText(notice: MultipleApplicationNotice): string | null {
@@ -153,9 +140,9 @@ function getSameNoticeDateMessage(
   }
   switch (notice.wording) {
     case 'RESTRICTED':
-      return `${withAnd(name)} 공고일이 같은 같은 상품이라 이 공고는 함께 신청할 수 없어요`;
+      return `${appendAndParticle(name)} 공고일이 같은 같은 상품이라 이 공고는 함께 신청할 수 없어요`;
     case 'MAY_BE_RESTRICTED':
-      return `${withAnd(name)} 공고일이 같은 같은 상품이라 이 공고의 신청이 제한될 수 있어요`;
+      return `${appendAndParticle(name)} 공고일이 같은 같은 상품이라 이 공고의 신청이 제한될 수 있어요`;
     case 'STATUS_UNKNOWN':
       return `${name} 신청이 진행 중이라면 공고일이 같은 같은 상품이라 이 공고는 함께 신청할 수 없을 수 있어요`;
     default:
@@ -180,7 +167,7 @@ function getReserveReplacedMessage(
       case 'RESERVE_MAY_BE_REPLACED':
         return `${name} 예비로 이 공고의 예비 지위가 없어졌을 수 있어요`;
       case 'RESERVE_ONE_OF_TWO':
-        return `${withAnd(name)} 둘 중 한 곳만 예비 지위가 남을 수 있어요`;
+        return `${appendAndParticle(name)} 둘 중 한 곳만 예비 지위가 남을 수 있어요`;
       default:
         return null;
     }
@@ -192,7 +179,7 @@ function getReserveReplacedMessage(
         : null;
     case 'RESERVE_FUTURE_ONE_OF_TWO':
       return notice.recordNoticeName
-        ? `이 공고에서 예비로 선정되면 ${withAnd(notice.recordNoticeName)} 이 공고 중 한 곳의 예비 지위가 없어질 수 있어요`
+        ? `이 공고에서 예비로 선정되면 ${appendAndParticle(notice.recordNoticeName)} 이 공고 중 한 곳의 예비 지위가 없어질 수 있어요`
         : null;
     default:
       return null;

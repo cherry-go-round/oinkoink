@@ -2,8 +2,10 @@
 
 import { findRegionByCode } from '@/utils/region/regionData';
 
-import { formatDotDate, isFutureDate } from '@/utils/dateInput';
+import { formatDotDate } from '@/utils/date';
+import { isFutureDate } from '@/utils/dateInput';
 import { formatManWon } from '@/utils/amount';
+import { appendAndParticle } from '@/utils/korean';
 import {
   DISABLED_MEMBER_LABELS,
   isCountedRelation,
@@ -26,13 +28,6 @@ export interface SummarySection {
  * 넘긴 질문은 요약에 적지 않는다(-477, 11/06). 넘긴 게 있다는 것은 최종 확인 아래 안내 카드로 알린다.
  */
 const EMPTY_SECTION_TEXT = '입력 안 함';
-
-/** 받침이 있으면 '과', 없으면 '와'. 예: '부모 2명과', '배우자와' */
-function withAnd(word: string): string {
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
-  const hasFinal = code >= 0 && code <= 11171 && code % 28 !== 0;
-  return `${word}${hasFinal ? '과' : '와'}`;
-}
 
 /** 요약을 만드는 동안 넘긴 질문이 있는지 함께 모은다. */
 class SectionBuilder {
@@ -84,7 +79,7 @@ function summarizeBasics(answers: OnboardingAnswers): SummarySection {
           : `${RELATION_LABELS[relation]} ${count}명`;
       },
     );
-    return names.length > 0 ? `${withAnd(names.join('·'))} 등록` : null;
+    return names.length > 0 ? `${appendAndParticle(names.join('·'))} 등록` : null;
   });
   section.add('householdCounts', () => null);
   section.add('householdRole', (role) => (role === 'head' ? '세대주' : '세대원'));

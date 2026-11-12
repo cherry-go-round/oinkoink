@@ -1,7 +1,7 @@
 // 화면 답(OnboardingAnswers) ↔ 서버 프로필(U1 요청·U3 응답) 변환. 키는 컬럼 카탈로그 컬럼명이다.
 // 서버 규칙: backend ProfileCatalog·OnboardingProfile, 명세 docs/api/notice-analysis-api.md U1~U3.
 
-import { regionEntries } from '@/utils/region/regionData';
+import { findProvinceCode } from '@/utils/region/regionData';
 
 import { isQuestionVisible } from './flow';
 import { QUESTIONS } from './questions';
@@ -135,10 +135,6 @@ const QUESTION_KEYS: Record<QuestionId, string[]> = {
     'subscription_payment_amount',
   ],
 };
-
-function findProvinceCode(districtCode: string): string | undefined {
-  return regionEntries.find((entry) => entry.code === districtCode)?.provinceCode;
-}
 
 /** 답한 값을 서버 키별 값으로 바꾼다. */
 function toAnsweredInputs<K extends QuestionId>(

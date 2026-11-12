@@ -51,4 +51,4 @@ features/
 
 - 다른 기능의 화면(`screens/`). 화면 이동은 `src/app` 라우트로 한다.
 
-여러 기능이 같이 쓰는 범용 UI(입력 칸·바텀시트 같은 것)와 기능과 상관없는 유틸은 새로 만들 때 `components/`·`hooks/`·`utils/`에 둔다. `onboarding/components`에 있던 입력 칸은 S15P31A303-719에서 `components/form/`·`components/BottomSheet`로, 그 칸이 쓰던 `onboarding/dates.ts`·`format.ts`는 `utils/dateInput.ts`·`utils/amount.ts`로 옮겼다. `announcements/receipt.ts`는 S15P31A303-720에서 `utils/`로 옮긴다.
+여러 기능이 같이 쓰는 범용 UI(입력 칸·바텀시트 같은 것)와 기능과 상관없는 유틸은 새로 만들 때 `components/`·`hooks/`·`utils/`에 둔다. `onboarding/components`에 있던 입력 칸은 S15P31A303-719에서 `components/form/`·`components/BottomSheet`로, 그 칸이 쓰던 `onboarding/dates.ts`·`format.ts`는 `utils/dateInput.ts`·`utils/amount.ts`로 옮겼다. S15P31A303-720에서는 여러 파일에 복사돼 있던 순수 함수(오늘 날짜·날짜 표기·조사 붙이기·시·도 코드 찾기)를 `utils/`로 모으고, 다른 기능이 `announcements/receipt.ts`에서 가져가던 `getAsOfDate`(서버 기준 날짜)는 `utils/date.ts`로, 지역 줄 `getRegionLine`과 `NoticeRegionSummary`는 `utils/region/`으로 옮겼다. 남은 `receipt.ts`(접수일 줄·배지)는 공고 목록·상세만 쓰고, `evidence/routeParams.ts`는 쓰는 곳이 근거 시트도 함께 가져오므로 기능 폴더에 둔다.

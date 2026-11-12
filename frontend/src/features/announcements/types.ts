@@ -2,7 +2,7 @@
 // 서버(S15P31A303-353)가 생기기 전에는 mock 모드에서 mocks.ts가 같은 모양으로 채운다.
 
 import type { DateKey } from '@/utils/date';
-import type { InterestRegion } from '@/utils/region/types';
+import type { InterestRegion, NoticeRegionSummary } from '@/utils/region/types';
 
 /** 목록 탭. 홈의 '접수 전'·'접수 중' 칸이 같은 값을 `status` 파라미터로 넘긴다. */
 export type AnnouncementStatusTab = 'beforeReceipt' | 'receiving' | 'closed';
@@ -54,13 +54,6 @@ export interface NoticeReceipt {
   end: ReceiptDateTime | null;
   rolling: boolean; // 수시 접수
   rounds: ReceiptRound[]; // 행이 하나면 빈 배열
-}
-
-/** 카드 지역 줄 재료. 지역을 확인하지 못했으면 카드의 `region`이 null이다. */
-export interface NoticeRegionSummary {
-  nationwide: boolean;
-  first: InterestRegion | null; // district가 null이면 시·도 전체
-  otherCount: number;
 }
 
 export type AssessmentState = 'JUDGED' | 'NOT_EVALUATED' | 'UPDATING' | 'NOT_SUPPORTED' | 'FAILED';

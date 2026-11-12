@@ -1,6 +1,7 @@
 // 프로필 값을 내 정보 화면의 줄로 바꾼다. 화면과 상관없는 순수 함수다.
 
-import { formatDotDate, isFutureDate } from '@/utils/dateInput';
+import { formatDotDate } from '@/utils/date';
+import { isFutureDate } from '@/utils/dateInput';
 import { isQuestionVisible } from '@/features/onboarding/flow';
 import { formatManWon } from '@/utils/amount';
 import { toOnboardingAnswers } from '@/features/onboarding/profileMapping';

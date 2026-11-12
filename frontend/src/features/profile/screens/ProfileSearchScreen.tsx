@@ -18,7 +18,7 @@ import { LinkLabel } from '@/components/LinkLabel';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { getTodayDateKey } from '@/utils/dateInput';
+import { getTodayDateKey } from '@/utils/date';
 
 import { useMyProfile } from '../hooks/useMyProfile';
 import { filterSearchEntries, listSearchEntries, type ProfileSearchEntry } from '../profileSearch';

@@ -8,7 +8,8 @@ import { YesNoCards } from '@/components/form/YesNoCards';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { formatDotDate, getTodayDateKey, isFutureDate, parseDateInput } from '@/utils/dateInput';
+import { formatDotDate, getTodayDateKey } from '@/utils/date';
+import { isFutureDate, parseDateInput } from '@/utils/dateInput';
 
 import { getDateMessage } from '../answers';
 import { addHouseholdMember, deleteHouseholdMember, updateHouseholdMember } from '../api';

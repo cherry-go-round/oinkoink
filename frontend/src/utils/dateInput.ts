@@ -1,4 +1,5 @@
 // 날짜 입력 칸의 표기와 검사. 화면에는 'YYYY.MM.DD', 저장은 'YYYY-MM-DD'(DateKey)로 다룬다.
+// 저장 값을 점 찍어 보이기(formatDotDate)·오늘 날짜(getTodayDateKey)는 @/utils/date에 있다.
 
 import type { DateKey } from '@/utils/date';
 
@@ -22,18 +23,6 @@ export function parseDateInput(text: string): DateKey | null {
   const isRealDate =
     date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
   return isRealDate && year >= 1900 ? `${match[1]}-${match[2]}-${match[3]}` : null;
-}
-
-/** DateKey → 'YYYY.MM.DD' */
-export function formatDotDate(dateKey: DateKey): string {
-  return dateKey.replace(/-/g, '.');
-}
-
-/** 기기 시간대 기준 오늘. 온보딩 값 검사(미래 날짜·태아)에만 쓴다. */
-export function getTodayDateKey(now: Date = new Date()): DateKey {
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
 }
 
 /** 오늘 이후 날짜면 태아(출산 예정일)로 본다. */

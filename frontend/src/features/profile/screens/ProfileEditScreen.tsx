@@ -27,7 +27,7 @@ import type { Answer, OnboardingValues, QuestionId } from '@/features/onboarding
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { getTodayDateKey } from '@/utils/dateInput';
+import { getTodayDateKey } from '@/utils/date';
 
 import {
   buildConditionContext,

@@ -1,7 +1,7 @@
 // 신청 기록 등록(07-3) 타입. 응답 이름은 명세 B2·B8·B9를 따른다.
 
 import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
-import type { NoticeRegionSummary } from '@/features/announcements/types';
+import type { NoticeRegionSummary } from '@/utils/region/types';
 import type { HousingApplicationStatus, StatusFlow } from '@/features/home/types';
 
 /** ① 공고 검색 결과 카드 하나(B8). ②·④ 공고 카드(B9 `notice`)도 같은 이름을 쓴다. */

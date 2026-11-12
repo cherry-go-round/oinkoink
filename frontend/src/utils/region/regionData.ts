@@ -87,6 +87,11 @@ export function findRegionByCode(code: string): InterestRegion | undefined {
   return entry && { code: entry.code, province: entry.province, district: entry.district };
 }
 
+/** 시·군·구 코드가 속한 시·도 코드. 예: '41111' → '41000'. 모르는 코드면 undefined. */
+export function findProvinceCode(districtCode: string): string | undefined {
+  return byCode.get(districtCode)?.provinceCode;
+}
+
 /**
  * 지역 코드의 여러 표기. 예: 「서울특별시 종로구」·「서울 종로구」. 서버 주소(시·도 전체 이름)와
  * 화면 이름(줄인 시·도 이름)을 같은 지역으로 맞출 때 쓴다. 모르는 코드면 빈 목록이다.

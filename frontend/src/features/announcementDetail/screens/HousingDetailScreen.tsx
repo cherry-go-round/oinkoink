@@ -16,6 +16,7 @@ import { HouseLikeButton } from '@/features/houseLike/components/HouseLikeButton
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import { formatDotDate } from '@/utils/date';
 
 import { findComplexForUnit } from '../complexMap';
 import { ComplexExplorer } from '../components/housing/ComplexExplorer';
@@ -38,11 +39,6 @@ interface HousingDetailScreenProps {
   trackId: string | null;
   /** 모집호수·기준 문구에 쓰는 신청 유형 이름. 예: '청년'. 모르면 null */
   applicantTypeLabel: string | null;
-}
-
-/** '2026-10-16' → '2026.10.16' */
-function formatNoticeDate(date: string): string {
-  return date.replaceAll('-', '.');
 }
 
 /** 공급 정보 줄. 공급유형 = A14, 최대 거주기간 = A17 `leaseTerm`, 입주 예정 = A16 `MOVE_IN`, 전체 모집호수 = A15 `houseCount`. */
@@ -173,7 +169,7 @@ export function HousingDetailScreen({
     const myRows = rentConditions.rows.filter((row) => row.condition?.appliesToMe !== 'FALSE');
     const otherRows = rentConditions.rows.filter((row) => row.condition?.appliesToMe === 'FALSE');
     const noticeDateText = rentConditions.noticeDate
-      ? `공고일 ${formatNoticeDate(rentConditions.noticeDate)}`
+      ? `공고일 ${formatDotDate(rentConditions.noticeDate)}`
       : '공고문 기준';
     const supplyInfoRows = getSupplyInfoRows(detail, applicantTypeLabel);
     content = (

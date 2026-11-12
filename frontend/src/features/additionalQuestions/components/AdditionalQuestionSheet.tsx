@@ -5,7 +5,7 @@ import { SheetModal } from '@/components/SheetModal';
 import type { ChildEntry } from '@/features/onboarding/types';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/spacing';
-import { getTodayDateKey } from '@/utils/dateInput';
+import { getTodayDateKey } from '@/utils/date';
 
 import {
   buildQuestionAnswers,

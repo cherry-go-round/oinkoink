@@ -2,7 +2,7 @@
 
 import { getApplicantTypeLabel, getSupplyClassLabel } from '@/features/announcementDetail/labels';
 import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
-import { getRegionLine } from '@/features/announcements/receipt';
+import { getRegionLine } from '@/utils/region/region';
 import { STATUS_LABELS } from '@/utils/statusFlow';
 
 import type {

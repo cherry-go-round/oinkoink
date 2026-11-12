@@ -38,7 +38,7 @@ import { useNoticeList } from '../hooks/useNoticeList';
 import { NOTICE_EMPTY_MESSAGES, SORT_LABELS, STATUS_TAB_LABELS } from '../labels';
 import { initialFilters } from '../mocks';
 import { getCardEntrance } from '../motion';
-import { getAsOfDate } from '../receipt';
+import { getAsOfDate } from '@/utils/date';
 import type { AnnouncementFilters, AnnouncementStatusTab, NoticeListItem } from '../types';
 
 /** 탭·필터가 바뀔 때 목록 크로스페이드. Figma 주석 ① `2047:511` */

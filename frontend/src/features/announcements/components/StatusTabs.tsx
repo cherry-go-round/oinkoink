@@ -7,9 +7,8 @@ import { sizes } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { STATUS_TAB_LABELS } from '../labels';
+import { STATUS_TABS } from '../statusTab';
 import type { AnnouncementStatusTab } from '../types';
-
-const TABS: AnnouncementStatusTab[] = ['beforeReceipt', 'receiving', 'closed'];
 
 /** 밑줄이 누른 탭으로 미끄러지는 시간. Figma 주석 ① `2047:511` */
 const INDICATOR_SLIDE_DURATION = 200;
@@ -30,7 +29,7 @@ export function StatusTabs({ activeTab, onTabChange, counts }: StatusTabsProps) 
   const isReduceMotion = useReduceMotion();
   const [tabWidth, setTabWidth] = useState(0);
   const [indicatorX] = useState(() => new Animated.Value(0));
-  const activeIndex = TABS.indexOf(activeTab);
+  const activeIndex = STATUS_TABS.indexOf(activeTab);
   // 처음 폭을 잰 순간(폭이 바뀐 순간)에는 미끄러지지 않고 제자리에 놓는다.
   const placedWidthRef = useRef(0);
 
@@ -58,9 +57,9 @@ export function StatusTabs({ activeTab, onTabChange, counts }: StatusTabsProps) 
     <View
       accessibilityRole="tablist"
       style={styles.container}
-      onLayout={(event) => setTabWidth(event.nativeEvent.layout.width / TABS.length)}
+      onLayout={(event) => setTabWidth(event.nativeEvent.layout.width / STATUS_TABS.length)}
     >
-      {TABS.map((tab) => {
+      {STATUS_TABS.map((tab) => {
         const isActive = tab === activeTab;
         const count = counts?.[tab];
         return (

@@ -8,7 +8,7 @@ import {
   findMockRentConditions,
   findMockSummary,
 } from '@/features/announcementDetail/mocks';
-import { shiftDate } from '@/utils/date';
+import { getAsOfDate, shiftDate } from '@/utils/date';
 
 import type {
   HouseLike,
@@ -242,7 +242,7 @@ export function clearMockSavedHouse(noticeId: string): null {
 /** F6 저장한 주택 목록. 접수 마감은 오늘에서 12일 뒤로 둔다(04-3 「접수 마감 D-12」). */
 export function listMockSavedHouses(): SavedHousesResponse {
   const asOf = new Date().toISOString();
-  const today = asOf.slice(0, 10);
+  const today = getAsOfDate(asOf);
   return {
     asOf,
     items: [...mockSavedHouses].map(([noticeId, saved]) => {

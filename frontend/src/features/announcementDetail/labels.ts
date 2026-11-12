@@ -1,7 +1,7 @@
 // 판정 코드를 화면 문구로 바꾼다. API는 코드만 주고 문장은 FE가 만든다(명세 v0.3).
 
 import type { AgencyCode } from '@/features/announcements/types';
-import { getDayDiff, type DateKey } from '@/utils/date';
+import { formatDotDate, getDayDiff, type DateKey } from '@/utils/date';
 
 import { BOOLEAN_FIELD_COPY, FIELD_LABELS } from './conditionFields';
 import type { DirectCheckProgress, DirectCheckState } from './directChecks';
@@ -816,11 +816,6 @@ export function getPointsItemValue(
 }
 
 // ── 일정·서류 탭(-343) ──
-
-/** '2026-10-27' → '2026.10.27' */
-function formatDotDate(dateKey: DateKey): string {
-  return dateKey.split('-').join('.');
-}
 
 function formatDateTime(date: DateKey, time: string | null): string {
   return time ? `${formatDotDate(date)} ${time}` : formatDotDate(date);

@@ -22,7 +22,6 @@ import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
 import { Icon } from '@/components/Icon';
 import { LinkLabel } from '@/components/LinkLabel';
-import { getAsOfDate } from '@/features/announcements/receipt';
 import { getHousingApplicationDetail, getNextTasks } from '@/features/application/api';
 import { useReviewSubmission } from '@/features/application/hooks/useApplicationDetail';
 import { applicationKeys } from '@/features/application/queryKeys';
@@ -32,7 +31,7 @@ import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { formatMonthDotDayWeekday, getDayDiff, type DateKey } from '@/utils/date';
+import { formatMonthDotDayWeekday, getAsOfDate, getDayDiff, getTodayDateKey } from '@/utils/date';
 
 import { getDocumentProgress, listApplicationDocuments, saveDocumentCheck } from '../api';
 import {
@@ -70,14 +69,6 @@ const DEADLINE_LABELS: Record<DocumentStage, string> = {
  * 내 묶음이 있으면 내 묶음만 펼친다. 나머지는 소제목만 보인다(-642).
  */
 const OPEN_CONDITION_GROUP_COUNT = 2;
-
-/** 기기 날짜. 서버 기준 시각(B17 asOf)이 없을 때만 쓴다. */
-function getDeviceToday(): DateKey {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
 interface DocumentChecklistScreenProps {
   applicationId: string;
@@ -192,7 +183,7 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
     stage !== null &&
     (detailQuery.data?.submissions ?? []).some((record) => record.stage === stage);
   const canSubmit = stage === 'REVIEW';
-  const today = nextTasksQuery.data ? getAsOfDate(nextTasksQuery.data.asOf) : getDeviceToday();
+  const today = nextTasksQuery.data ? getAsOfDate(nextTasksQuery.data.asOf) : getTodayDateKey();
   const sheetDocument =
     sheetRequirementId === null
       ? null

@@ -6,7 +6,8 @@ import { DateField } from '@/components/form/DateField';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import { formatDotDate, getTodayDateKey, isFutureDate, parseDateInput } from '@/utils/dateInput';
+import { formatDotDate, getTodayDateKey } from '@/utils/date';
+import { isFutureDate, parseDateInput } from '@/utils/dateInput';
 
 import { buildUnknownAnswers, getDateMessage } from '../answers';
 import type { AdditionalQuestion, ListItem, SaveAnswerRequest } from '../types';

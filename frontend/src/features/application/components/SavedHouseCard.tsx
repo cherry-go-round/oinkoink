@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
-import { getAsOfDate } from '@/features/announcements/receipt';
+import { getAsOfDate } from '@/utils/date';
 import type { SavedHouseItem } from '@/features/houseLike/types';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
