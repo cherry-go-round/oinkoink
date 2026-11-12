@@ -1,4 +1,4 @@
-import type { UseQueryResult } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, type UseQueryResult } from '@tanstack/react-query';
 
 import { getRequestState } from './queryState';
 
@@ -46,5 +46,54 @@ describe('조회 결과를 화면용 상태로 바꾸기', () => {
     const query = createQueryResult({});
     getRequestState(query).reload();
     expect(query.refetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('재조회 실패 재현', () => {
+  test('캐시는 남지만 화면에 전달하는 값은 숨겨진다', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryKey = ['refetch-failure'];
+    const error = new Error('재조회 실패');
+    let rejectRefetch!: (reason: Error) => void;
+    const pendingRefetch = new Promise<string>((_resolve, reject) => {
+      rejectRefetch = reject;
+    });
+    const queryFn = jest
+      .fn()
+      .mockResolvedValueOnce('이전 공고')
+      .mockImplementationOnce(() => pendingRefetch);
+
+    try {
+      await queryClient.fetchQuery({ queryKey, queryFn });
+      const observer = new QueryObserver<string, Error>(queryClient, {
+        queryKey,
+        queryFn,
+        enabled: false,
+      });
+      const unsubscribe = observer.subscribe(() => {});
+
+      try {
+        expect(getRequestState(observer.getCurrentResult()).data).toBe('이전 공고');
+
+        const refetch = observer.refetch();
+        expect(observer.getCurrentResult().isFetching).toBe(true);
+        expect(getRequestState(observer.getCurrentResult()).data).toBe('이전 공고');
+
+        rejectRefetch(error);
+        const result = await refetch;
+        const state = getRequestState(result);
+
+        expect(queryFn).toHaveBeenCalledTimes(2);
+        expect(result.isRefetchError).toBe(true);
+        expect(result.data).toBe('이전 공고');
+        expect(queryClient.getQueryData(queryKey)).toBe('이전 공고');
+        expect(state.data).toBeNull();
+        expect(state.error).toBe(error);
+      } finally {
+        unsubscribe();
+      }
+    } finally {
+      queryClient.clear();
+    }
   });
 });
