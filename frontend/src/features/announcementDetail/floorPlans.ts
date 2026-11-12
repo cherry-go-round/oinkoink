@@ -38,7 +38,7 @@ export function listUnitFloorPlans(
  * 맞는 평면도가 없으면 주택형이 없는 평면도(한 장에 모든 형인 「단지 평면도」)만, 그것도 없으면 빈 목록이다.
  * 거를 주택형이 하나도 없으면(모집단위·임대 조건 둘 다 비었으면) 받은 평면도 그대로다.
  */
-function listPlansByHouseType(
+export function listPlansByHouseType(
   floorPlans: readonly FloorPlanItem[],
   houseTypes: readonly (string | null)[],
 ): FloorPlanItem[] {
@@ -56,7 +56,7 @@ function listPlansByHouseType(
  * 묶음 주택형 비교 키. `/`로 나눈 조각을 정렬해 잇고, 앞 숫자가 빠진 조각(`A-1`)에는 첫 조각의 숫자를 붙인다.
  * 예: '21A/A-1 (주거약자)'와 '21A/21A-1 (고령자-주거약자용)' → 둘 다 '21A/21A-1'.
  */
-function getHouseTypeGroupKey(houseType: string | null): string {
+export function getHouseTypeGroupKey(houseType: string | null): string {
   const parts = getHouseTypeKey(houseType)
     .split('/')
     .filter((part) => part !== '');

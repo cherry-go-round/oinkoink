@@ -149,8 +149,9 @@ export const sizes = {
   housingImageWidth: 92, // 주택 탭 카드 대표 이미지 자리(Figma `385:221`)
   housingImageHeight: 88,
   housingIcon: 40,
-  housingHeroHeight: 200, // 주택 상세 대표 이미지 자리(Figma `396:294`)
-  housingHeroIcon: 64,
+  // 주택 상세 확정(Figma `2164:5189`, -744)
+  rentAmountDividerHeight: 40, // 금액 상자 보증금 | 월 임대료 사이 선
+  floorPlanBoxHeight: 220, // 고른 주택형 평면도 상자
   likeTouch: 44, // 찜 하트 누르는 영역(-538 44pt 이상)
   likeBadge: 36, // 찜 입구 줄 하트 동그라미(Figma 09 `1776:185`)
   likePopupBadge: 52, // 찜 직후 팝업 하트 동그라미(Figma 09 `1776:522`)
@@ -159,8 +160,6 @@ export const sizes = {
   worldCupResultPhotoHeight: 120, // 결승 결과 카드 사진 자리(Figma 09 `1776:843`)
   worldCupVs: 36, // 대결 사이 VS 동그라미
   worldCupMascot: 96, // 결승 결과 마스코트
-  floorPlanCardWidth: 240, // 주택 상세 평면도 한 장(-628)
-  floorPlanImageHeight: 180,
   sliderThumb: 24, // 보증금 슬라이더(Figma `432:529`)
   sliderTrack: 4,
   sliderTouchHeight: 28,

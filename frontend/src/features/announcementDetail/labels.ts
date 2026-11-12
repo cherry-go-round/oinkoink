@@ -14,14 +14,12 @@ import type {
   ComparisonValue,
   ConditionResult,
   LinkAction,
-  DepositConversionDirection,
   DepositConversionResponse,
   DepositConversionState,
   EligibilityCondition,
   MissingField,
   NoticeFile,
   RankingResponse,
-  RentCondition,
   RentConditionRow,
   RentValueStatus,
   ScheduleEvent,
@@ -1302,26 +1300,6 @@ function getRentStatusNote(status: RentValueStatus): string | null {
   }
 }
 
-const RENT_CONDITION_KEY_LABELS: Record<string, string> = {
-  'INCOME=NONE': '소득이 없으면',
-};
-
-/**
- * 적용 대상 조건(추출 `applies_if_key`) 표기. 예: 'RANK=2,3' → '2·3순위', 'INCOME=NONE' → '소득이 없으면'.
- * 키 목록이 아직 확정되지 않아(A17 추가 확인) 모르는 키는 '조건에 따라 다름'으로 둔다.
- */
-export function getRentConditionText(condition: RentCondition): string {
-  const known = RENT_CONDITION_KEY_LABELS[condition.key];
-  if (known) {
-    return known;
-  }
-  const rankMatch = /^RANK=(\d+(?:,\d+)*)$/.exec(condition.key);
-  if (rankMatch) {
-    return `${rankMatch[1].split(',').join('·')}순위`;
-  }
-  return '조건에 따라 다름';
-}
-
 /** 임대조건 행 이름. 단지형은 주택형, 호별형은 주택(동·호), 그 밖은 '공통' */
 export function getRentRowTitle(row: RentConditionRow): string {
   if (row.houseType) {
@@ -1346,38 +1324,6 @@ export function getLeaseTermText(leaseTerm: RentConditionRow['leaseTerm']): stri
 
 // 보증금 전환(A18). 계산은 BE가 하고(`steps`), FE는 고른 단계와 기본 금액의 차이만 문장으로 만든다.
 
-const CONVERSION_DIRECTION_LABELS: Record<DepositConversionDirection['direction'], string> = {
-  DEPOSIT_INCREASE: '증액',
-  DEPOSIT_DECREASE: '감액',
-};
-
-/** 연 이율 0.035 → '3.5%' (Figma 「전환율 연 6.0%」처럼 소수 한 자리) */
-function formatAnnualRate(rate: number): string {
-  return `${(rate * 100).toFixed(1)}%`;
-}
-
-/**
- * 전환 기준 한 줄. 방향별 이율과 조정 단위. 예: '증액 연 6.0% · 감액 연 3.5% · 100만 원 단위'
- * 방향마다 단위가 다르면 단위를 방향 옆에 붙인다.
- */
-export function getConversionRuleText(directions: DepositConversionDirection[]): string {
-  const stepAmounts = new Set(directions.map((direction) => direction.stepAmount));
-  const hasSharedStep = stepAmounts.size === 1;
-  const parts = directions.map((direction) => {
-    const rate = `${CONVERSION_DIRECTION_LABELS[direction.direction]} 연 ${formatAnnualRate(direction.annualRate)}`;
-    return hasSharedStep ? rate : `${rate}(${formatManUnit(direction.stepAmount)} 원 단위)`;
-  });
-  if (hasSharedStep) {
-    parts.push(`${formatManUnit(directions[0].stepAmount)} 원 단위`);
-  }
-  return parts.join(' · ');
-}
-
-/** 대상 제한 안내. 나에게 해당하는지는 판단하지 않는다(명세 A18 1차). 예: '보증금 감액 전환은 일부 대상만 할 수 있어요' */
-export function getConversionRestrictionText(direction: DepositConversionDirection): string {
-  return `보증금 ${CONVERSION_DIRECTION_LABELS[direction.direction]} 전환은 일부 대상만 할 수 있어요`;
-}
-
 /** 계산할 수 없는 상태의 안내. 계산 가능(AVAILABLE)이면 null */
 export function getConversionStateText(
   state: DepositConversionState,
@@ -1399,40 +1345,6 @@ export function getConversionStateText(
 export function findBaseConversionStepIndex(conversion: DepositConversionResponse): number {
   const index = conversion.steps.findIndex((step) => step.deposit === conversion.base?.deposit);
   return index >= 0 ? index : Math.floor(conversion.steps.length / 2);
-}
-
-/**
- * 고른 단계의 월 임대료 변화 문장.
- * 기본 단계면 한 단계 올렸을 때(위가 없으면 내렸을 때) 변화를, 아니면 기본과의 차이를 보인다.
- * 예: '100만 원 올리면 월 5,000원 줄어요', '기본보다 월 7만 8,000원 줄었어요'
- */
-export function getConversionChangeText(
-  conversion: DepositConversionResponse,
-  stepIndex: number,
-): string | null {
-  const { base, steps } = conversion;
-  const step = steps[stepIndex];
-  if (!base || !step) {
-    return null;
-  }
-  if (step.deposit === base.deposit) {
-    const next = steps[stepIndex + 1] ?? steps[stepIndex - 1];
-    if (!next) {
-      return null;
-    }
-    const depositText = `${formatManUnit(Math.abs(next.deposit - base.deposit))} 원`;
-    const rentText = formatWon(Math.abs(next.monthlyRent - base.monthlyRent));
-    return next.deposit > base.deposit
-      ? `${depositText} 올리면 월 ${rentText} 줄어요`
-      : `${depositText} 내리면 월 ${rentText} 늘어요`;
-  }
-  const rentDiff = step.monthlyRent - base.monthlyRent;
-  if (rentDiff === 0) {
-    return '기본과 월 임대료가 같아요';
-  }
-  return rentDiff < 0
-    ? `기본보다 월 ${formatWon(-rentDiff)} 줄었어요`
-    : `기본보다 월 ${formatWon(rentDiff)} 늘었어요`;
 }
 
 /** 단지 생활시설 거리(A28). 1km 미만은 m, 이상은 소수 한 자리 km. 예: 624 → '624m', 1000 → '1km' */
