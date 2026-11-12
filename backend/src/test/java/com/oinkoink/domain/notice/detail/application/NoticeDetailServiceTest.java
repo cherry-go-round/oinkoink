@@ -103,6 +103,12 @@ class NoticeDetailServiceTest {
         assertThat(youth.units()).extracting(Unit::recruitUnitId)
             .containsExactlyElementsOf(service.getRecruitUnits(SH, null).units().stream()
                 .map(Unit::recruitUnitId).toList());
+        // 찜(F2)은 배정이 없으면 임대조건의 (모집단위, 주택형)을 받으므로 주택형도 그 행에서 내린다(-736)
+        Unit gangdong = service.getRecruitUnits(SH, null).units().stream()
+            .filter(unit -> unit.recruitUnitId().equals(GANGDONG)).findFirst().orElseThrow();
+        assertThat(gangdong.houseTypes()).containsExactly("29", "29S");
+        assertThat(youth.units()).filteredOn(unit -> unit.recruitUnitId().equals(GANGDONG))
+            .singleElement().extracting(Unit::houseTypes).isEqualTo(List.of("29"));
         // 신청 구분이 적힌 행(RC-SH428-04 고령자)은 배정이 없어도 그 신청 구분만이다
         assertThat(service.getRentConditions(MEMBER_ID, SH, GANGDONG, "AT-SH428-youth-general").rows())
             .extracting(Row::rentConditionId)
