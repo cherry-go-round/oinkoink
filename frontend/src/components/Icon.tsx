@@ -24,8 +24,8 @@ const ICON_SOURCES = {
 
 export type IconName = keyof typeof ICON_SOURCES;
 
-/** 쓰는 크기: 시트 닫기·뒤로 24, 앱 바 동작(알림) 22, 이동 화살표 20, 줄 끝·펼치기·체크 16, 글자 옆 링크 14 */
-export type IconSize = 24 | 22 | 20 | 16 | 14;
+/** 쓰는 크기: 시트 닫기·뒤로 24, 앱 바 동작(알림) 22, 이동 화살표 20, 최근 검색어 지우기 18, 줄 끝·펼치기·체크 16, 글자 옆 링크 14 */
+export type IconSize = 24 | 22 | 20 | 18 | 16 | 14;
 
 interface IconProps {
   name: IconName;

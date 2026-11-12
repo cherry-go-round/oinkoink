@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -15,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { Icon } from '@/components/Icon';
 import { SearchField } from '@/components/SearchField';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
@@ -154,7 +154,7 @@ export function NoticeSearchScreen() {
           onPress={() => router.back()}
           style={styles.backButton}
         >
-          <Image source={require('@/assets/icons/arrow-left.svg')} style={styles.backIcon} />
+          <Icon name="chevron-left" size={24} />
         </Pressable>
         <SearchField
           inputRef={inputRef}
@@ -178,7 +178,7 @@ interface RecentSearchesProps {
   onClearPress: () => void;
 }
 
-/** 최근 검색어 칩. 없으면 아무것도 보이지 않는다. */
+/** 최근 검색어 목록(Figma 03-1 입력 전 `2057:1790`). 한 줄에 하나, 새 검색어가 맨 위. 없으면 아무것도 보이지 않는다. */
 function RecentSearches({
   searches,
   onSearchPress,
@@ -196,23 +196,26 @@ function RecentSearches({
           <Text style={styles.recentClear}>전체 삭제</Text>
         </Pressable>
       </View>
-      <View style={styles.recentChips}>
+      <View>
         {searches.map((search) => (
-          <View key={search} style={styles.recentChip}>
-            <Pressable accessibilityRole="button" onPress={() => onSearchPress(search)}>
-              <Text style={styles.recentChipLabel}>{search}</Text>
+          // 줄과 지우기를 형제 버튼으로 둔다(웹에서 버튼 안에 버튼을 넣지 않기 위해).
+          <View key={search} style={styles.recentRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onSearchPress(search)}
+              style={styles.recentSearch}
+            >
+              <Text numberOfLines={1} style={styles.recentLabel}>
+                {search}
+              </Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${search} 지우기`}
-              hitSlop={spacing[8]}
               onPress={() => onRemovePress(search)}
               style={styles.recentRemove}
             >
-              <Image
-                source={require('@/assets/icons/recent-search-remove.svg')}
-                style={styles.recentRemoveIcon}
-              />
+              <Icon name="x" size={18} color={colors.textMuted} />
             </Pressable>
           </View>
         ))}
@@ -240,10 +243,6 @@ const styles = StyleSheet.create({
     height: sizes.iconButton,
     borderRadius: radius.full,
   },
-  backIcon: {
-    width: sizes.iconLarge,
-    height: sizes.iconLarge,
-  },
   results: {
     flex: 1,
     backgroundColor: colors.bgSubtle,
@@ -262,7 +261,7 @@ const styles = StyleSheet.create({
     marginTop: spacing[24],
   },
   recent: {
-    gap: spacing[12],
+    gap: spacing[8],
     paddingTop: spacing[16],
     paddingHorizontal: spacing[20],
   },
@@ -279,33 +278,24 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Regular,
     color: colors.iconInactive,
   },
-  recentChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing[8],
-  },
-  recentChip: {
+  // 줄: 위아래 12 + Body/16(줄 높이 25) = 49, 구분선·바탕 없음
+  recentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[4],
-    height: sizes.recentSearchChipHeight,
-    paddingLeft: spacing[12],
-    paddingRight: spacing[8],
-    borderRadius: radius[8],
-    backgroundColor: colors.bgSubtle,
   },
-  recentChipLabel: {
-    ...textStyles.body14Regular,
+  recentSearch: {
+    flex: 1,
+    paddingVertical: spacing[12],
+  },
+  recentLabel: {
+    ...textStyles.body16Regular,
     color: colors.textPrimary,
   },
+  // X 18은 줄 오른쪽 끝에 붙이고, 누르는 자리는 40 × 줄 높이로 넓힌다.
   recentRemove: {
-    alignItems: 'center',
+    alignSelf: 'stretch',
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    width: sizes.searchFieldIcon,
-    height: sizes.searchFieldIcon,
-  },
-  recentRemoveIcon: {
-    width: sizes.iconSmall,
-    height: sizes.iconSmall,
+    width: sizes.recentSearchRemoveWidth,
   },
 });
