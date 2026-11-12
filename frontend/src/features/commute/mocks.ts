@@ -85,7 +85,14 @@ const MOCK_CANDIDATES: PlaceCandidate[] = [
     longitude: 127.0782087,
     category: '학교',
   },
-  // 화면 확인용: 경로 없음·불러오기 실패
+  // 화면 확인용: 1시간 넘는 경로(-752)·경로 없음·불러오기 실패
+  {
+    name: '먼 회사 세종청사',
+    address: '1시간 넘는 경로 확인용',
+    latitude: 36.5,
+    longitude: 127.26,
+    category: null,
+  },
   {
     name: '경로 없는 섬마을',
     address: '경로 없음 확인용',
@@ -181,6 +188,16 @@ const MOCK_ROUTE: Omit<CommuteItem, 'key'> = {
   ],
 };
 
+/** 1시간 넘는 경로(-752). 첫 지하철 구간만 59분 늘려 모두 104분(「1시간 44분」)이다. */
+const LONG_SUBWAY_INDEX = MOCK_ROUTE.legs.findIndex((leg) => leg.mode === 'SUBWAY');
+const LONG_ROUTE: Omit<CommuteItem, 'key'> = {
+  ...MOCK_ROUTE,
+  totalMinutes: 104,
+  legs: MOCK_ROUTE.legs.map((leg, index) =>
+    index === LONG_SUBWAY_INDEX ? { ...leg, minutes: leg.minutes + 59 } : leg,
+  ),
+};
+
 const EMPTY_ROUTE = {
   totalMinutes: null,
   transferCount: null,
@@ -208,6 +225,9 @@ export function findMockCommute(body: {
       }
       if (place.name.includes('실패')) {
         return { key: origin.key, status: 'UNAVAILABLE', ...EMPTY_ROUTE };
+      }
+      if (place.name.startsWith('먼 ')) {
+        return { key: origin.key, ...LONG_ROUTE };
       }
       return { key: origin.key, ...MOCK_ROUTE };
     }),

@@ -60,9 +60,29 @@ export function getInitialPlaceForm(
 /** 도보 구간 막대 색 */
 const WALK_COLOR = '#C5CAD1';
 
-/** 「직장까지 27분 걸려요」 */
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+
+/**
+ * 걸리는 시간 글자(-752). 59분까지 「27분」, 60분부터 「1시간 44분」, 24시간부터 「1일 2시간 5분」.
+ * 0인 단위는 뺀다(「2시간」·「1일」·「1일 3시간」). 0분이면 「0분」.
+ */
+export function formatDuration(totalMinutes: number): string {
+  const minutes = Math.max(0, Math.round(totalMinutes));
+  const days = Math.floor(minutes / MINUTES_PER_DAY);
+  const hours = Math.floor((minutes % MINUTES_PER_DAY) / MINUTES_PER_HOUR);
+  const restMinutes = minutes % MINUTES_PER_HOUR;
+  const parts = [
+    days > 0 ? `${days}일` : null,
+    hours > 0 ? `${hours}시간` : null,
+    restMinutes > 0 ? `${restMinutes}분` : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? parts.join(' ') : '0분';
+}
+
+/** 「직장까지 27분 걸려요」, 「직장까지 1시간 44분 걸려요」 */
 export function getRouteTitle(label: string, totalMinutes: number): string {
-  return `${label}까지 ${totalMinutes}분 걸려요`;
+  return `${label}까지 ${formatDuration(totalMinutes)} 걸려요`;
 }
 
 /** 「요금 1,550원」. 요금을 모르면(null) 줄을 숨기도록 null. */
@@ -74,7 +94,7 @@ export function getFareText(fare: number | null): string | null {
 export function getRouteSummary(transferCount: number | null, walkMinutes: number | null): string {
   const parts = [
     transferCount == null ? null : transferCount === 0 ? '환승 없음' : `환승 ${transferCount}회`,
-    walkMinutes == null ? null : `도보 ${walkMinutes}분`,
+    walkMinutes == null ? null : `도보 ${formatDuration(walkMinutes)}`,
   ];
   return parts.filter(Boolean).join(' · ');
 }

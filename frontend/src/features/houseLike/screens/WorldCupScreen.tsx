@@ -20,6 +20,7 @@ import { Icon } from '@/components/Icon';
 import { useFloorPlans } from '@/features/announcementDetail/hooks/useFloorPlans';
 import { useNoticeSummary } from '@/features/announcementDetail/hooks/useNoticeSummary';
 import type { FloorPlanItem } from '@/features/announcementDetail/types';
+import { formatDuration } from '@/features/commute/commuteDisplay';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -93,7 +94,7 @@ export function WorldCupScreen({ noticeId, trackId }: WorldCupScreenProps) {
   function getCommuteText(house: HouseLike): string | null {
     const minutes = commutes?.minutesByKey[getCommuteKey(house)];
     return commutes && minutes !== undefined
-      ? `${commutes.placeLabel}까지 대중교통 ${minutes}분`
+      ? `${commutes.placeLabel}까지 대중교통 ${formatDuration(minutes)}`
       : null;
   }
 
