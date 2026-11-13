@@ -1860,6 +1860,7 @@ function createRentRow(
     monthlyRent: hasValue ? (row.monthlyRent ?? null) : null,
     depositBreakdown: null,
     maxConversion: null,
+    minConversion: null,
     installmentInitial: null,
     marketRateRatio: null,
     leaseTerm: LEASE_TERM,
@@ -1887,6 +1888,8 @@ const RENT_ROWS: Record<string, MockRentRow[]> = {
       monthlyRent: 12 * MAN,
       trackUnits: 30,
       totalUnits: 40,
+      maxConversion: { deposit: 4_680 * MAN, monthlyRent: 42_000 },
+      minConversion: { deposit: 2_080 * MAN, monthlyRent: 150_333 },
       conversionAvailable: true,
       condition: { key: 'INCOME=NONE', appliesToMe: 'TRUE', missingFields: [] },
     },
@@ -2006,9 +2009,12 @@ interface MockConversionRule {
   decrease?: { rate: number; end: number; restricted?: boolean };
   /** 규정은 있으나 이율·단위·한도 중 빠짐(RULE_INCOMPLETE) */
   isIncomplete?: boolean;
+  /** 규칙은 있지만 확정하지 못한 방향(-755). 그 방향 단계는 빠지고 `incompleteDirections`로 알린다 */
+  incomplete?: DepositConversionDirection['direction'][];
 }
 
-// 다산 26A는 명세 A18 예시와 같다. 구리 단지는 상태 4종(계산 가능·기준 미확인·조건 없음·기본 금액 없음)과 대상 제한을 보인다.
+// 다산 26A는 명세 A18 예시와 같다. 36A는 감액을 확정하지 못한 부분 결과(증액 막대만, -755).
+// 구리 단지는 상태 4종(계산 가능·기준 미확인·조건 없음·기본 금액 없음)과 대상 제한을 보인다.
 const CONVERSION_RULES: Record<string, MockConversionRule> = {
   'rc-dasan-26a': {
     increase: { rate: 0.06, end: 4_680 * MAN },
@@ -2016,7 +2022,7 @@ const CONVERSION_RULES: Record<string, MockConversionRule> = {
   },
   'rc-dasan-36a': {
     increase: { rate: 0.06, end: 6_380 * MAN },
-    decrease: { rate: 0.035, end: 2_880 * MAN },
+    incomplete: ['DEPOSIT_DECREASE'],
   },
   'rc-guri-46a': {
     increase: { rate: 0.06, end: 4_320 * MAN },
@@ -2110,6 +2116,7 @@ export function findMockDepositConversion(rentConditionId: string): DepositConve
         ].filter((direction): direction is DepositConversionDirection => direction !== null)
       : [],
     steps: isAvailable ? createMockConversionSteps(base, rule) : [],
+    incompleteDirections: isAvailable ? (rule.incomplete ?? []) : [],
   };
 }
 

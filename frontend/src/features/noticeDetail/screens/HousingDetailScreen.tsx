@@ -90,8 +90,6 @@ export function HousingDetailScreen({
     [floorPlansRequest.data, unitName, unitComplex, unitHouseTypes, rentRows],
   );
   // 보증금 전환(A18). 전환 가능한 행이 있을 때만, 임대 조건 표와 따로 부른다(실패해도 표는 보인다).
-  const hasConvertibleRow =
-    detail?.rentConditions.rows.some((row) => row.conversionAvailable) ?? false;
   const conversionsRequest = useDepositConversions(noticeId, recruitUnitId, trackId, detail);
   const houseTypeGroups = useMemo(
     () => (detail ? listHouseTypeGroups(detail.rentConditions.rows, unitHouseTypes ?? []) : []),
@@ -184,8 +182,6 @@ export function HousingDetailScreen({
       selectedGroup && conversionsRequest.data
         ? (findGroupConversion(selectedGroup, conversionsRequest.data)?.conversion ?? null)
         : null;
-    const isConversionLoading =
-      hasConvertibleRow && !conversionsRequest.data && !conversionsRequest.error;
     content = (
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <HousingDetailHeader
@@ -210,7 +206,6 @@ export function HousingDetailScreen({
                 key={`${selectedGroup.key}-amount`}
                 row={selectedGroup.row}
                 conversion={selectedConversion}
-                isConversionLoading={isConversionLoading}
                 applicantTypeLabel={applicantTypeLabel}
                 onEvidencePress={() => handleEvidencePress(selectedGroup.row)}
               />

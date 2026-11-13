@@ -27,6 +27,7 @@ function row(id: string, overrides: Partial<RentConditionRow> = {}): RentConditi
     monthlyRent: 120_000,
     depositBreakdown: null,
     maxConversion: null,
+    minConversion: null,
     installmentInitial: null,
     marketRateRatio: null,
     leaseTerm: null,
