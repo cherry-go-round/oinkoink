@@ -37,7 +37,8 @@ public record RentConditionsResponse(
      * @param trackId 신청 구분별 금액일 때만
      * @param condition 적용 대상 조건. 전원 대상이면 null
      * @param valueStatus PRESENT·NOT_APPLICABLE·NOT_STATED·INDIVIDUAL_NOTICE·UNVERIFIED
-     * @param maxConversion 공고 표의 「최대 전환 시」 금액. 없으면 null
+     * @param maxConversion 공고 표의 「최대 전환 시」 금액(증액 끝). 없으면 null
+     * @param minConversion 감액 끝 「최대 전환 시」 금액(-755, -754 추출부터). 없으면 null
      * @param units 모집호수. 주택형 배정과 이을 수 없으면 null
      * @param conversionAvailable 이 행에 맞는 보증금 전환 기준이 있고 값 상태가 PRESENT면 true(A18을 열 수 있음)
      */
@@ -55,6 +56,7 @@ public record RentConditionsResponse(
         @Nullable Long monthlyRent,
         @Nullable DepositBreakdown depositBreakdown,
         @Nullable MaxConversion maxConversion,
+        @Nullable MinConversion minConversion,
         @Nullable Long installmentInitial,
         @Nullable MarketRateRatio marketRateRatio,
         @Nullable LeaseTerm leaseTerm,
@@ -90,6 +92,9 @@ public record RentConditionsResponse(
     }
 
     public record MaxConversion(@Nullable Long deposit, @Nullable Long monthlyRent) {
+    }
+
+    public record MinConversion(@Nullable Long deposit, @Nullable Long monthlyRent) {
     }
 
     /**

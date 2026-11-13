@@ -38,6 +38,7 @@ import com.oinkoink.domain.notice.detail.application.dto.response.RentConditions
 import com.oinkoink.domain.notice.detail.application.dto.response.RentConditionsResponse.House;
 import com.oinkoink.domain.notice.detail.application.dto.response.RentConditionsResponse.LookupTable;
 import com.oinkoink.domain.notice.detail.application.dto.response.RentConditionsResponse.MaxConversion;
+import com.oinkoink.domain.notice.detail.application.dto.response.RentConditionsResponse.MinConversion;
 import com.oinkoink.domain.notice.detail.application.dto.response.RentConditionsResponse.Row;
 import com.oinkoink.domain.notice.detail.application.dto.response.RentConditionsResponse.Units;
 import com.oinkoink.domain.notice.detail.application.exception.NoticeDetailNotFoundException;
@@ -467,6 +468,8 @@ public class NoticeDetailService {
         NoticeQueryRepository.RentAmounts amounts = rent.amounts();
         Long maxDeposit = amounts.maxConversionDeposit();
         Long maxRent = amounts.maxConversionRent();
+        Long minDeposit = amounts.minConversionDeposit();
+        Long minRent = amounts.minConversionRent();
         return new Row(
             rent.rentConditionId(),
             attachment.attachKind(),
@@ -481,6 +484,7 @@ public class NoticeDetailService {
             amounts.monthlyRent(),
             amounts.depositBreakdown(),
             maxDeposit == null && maxRent == null ? null : new MaxConversion(maxDeposit, maxRent),
+            minDeposit == null && minRent == null ? null : new MinConversion(minDeposit, minRent),
             amounts.installmentInitial(),
             amounts.marketRateRatio(),
             amounts.leaseTerm(),

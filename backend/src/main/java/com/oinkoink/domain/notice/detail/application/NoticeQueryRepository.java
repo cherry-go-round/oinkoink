@@ -276,8 +276,10 @@ public interface NoticeQueryRepository {
      * 임대조건 금액. 금액은 원 단위 정수이고 공고에 없으면 null이다(0으로 채우지 않음).
      *
      * @param valueStatus 값 상태 PRESENT·NOT_APPLICABLE·NOT_STATED·INDIVIDUAL_NOTICE·UNVERIFIED
-     * @param maxConversionDeposit 공고 표의 「최대 전환 시」 보증금
-     * @param maxConversionRent 공고 표의 「최대 전환 시」 월임대료
+     * @param maxConversionDeposit 공고 표의 「최대 전환 시」 보증금(증액 끝). -754 전 추출은 감액 끝이 섞여 있다
+     * @param maxConversionRent 공고 표의 「최대 전환 시」 월임대료(증액 끝)
+     * @param minConversionDeposit 감액 끝 보증금(-754 추출부터). 없으면 null
+     * @param minConversionRent 감액 끝 월임대료(-754 추출부터). 없으면 null
      */
     record RentAmounts(
         String rentStructure,
@@ -288,6 +290,8 @@ public interface NoticeQueryRepository {
         @Nullable DepositBreakdown depositBreakdown,
         @Nullable Long maxConversionDeposit,
         @Nullable Long maxConversionRent,
+        @Nullable Long minConversionDeposit,
+        @Nullable Long minConversionRent,
         @Nullable Long installmentInitial,
         @Nullable MarketRateRatio marketRateRatio,
         @Nullable LeaseTerm leaseTerm) {
