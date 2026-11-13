@@ -16,6 +16,7 @@ import com.oinkoink.domain.notice.detail.application.dto.response.DepositConvers
 import com.oinkoink.domain.notice.detail.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.detail.application.exception.RentConditionNotFoundException;
 import com.oinkoink.domain.notice.detail.domain.ConversionDirection;
+import com.oinkoink.domain.notice.detail.domain.ConversionEndpoints;
 import com.oinkoink.domain.notice.detail.domain.DepositConversionCalculator;
 import com.oinkoink.domain.notice.detail.domain.DepositConversionCalculator.Base;
 import com.oinkoink.domain.notice.detail.domain.DepositConversionCalculator.Step;
@@ -42,13 +43,13 @@ public class DepositConversionService {
         RentCondition row = getRentCondition(version.noticeVersionId(), revision, rentConditionId);
         Base base = findBaseAmount(row);
         if (base == null) {
-            return response(version, row, "NO_BASE_AMOUNT", null, List.of(), List.of());
+            return response(version, row, "NO_BASE_AMOUNT", null, List.of(), List.of(), List.of());
         }
         List<DepositConversionRule> rules = noticeQueryRepository
             .findConversionRules(version.noticeVersionId(), revision).stream()
             .filter(rule -> matchesTarget(rule, version, row)).toList();
         if (rules.isEmpty()) {
-            return response(version, row, "NO_RULE", base, List.of(), List.of());
+            return response(version, row, "NO_RULE", base, List.of(), List.of(), List.of());
         }
         return calculateConversion(version, row, base, rules);
     }
@@ -68,30 +69,39 @@ public class DepositConversionService {
         return new Base(deposit, monthlyRent);
     }
 
-    /** 한 방향이라도 미확정이면 부분 결과 없이 RULE_INCOMPLETE로 반환한다. */
+    /**
+     * 방향마다 따로 계산한다(-755). 확정하지 못한 방향은 {@code incompleteDirections}에 넣고 다른 방향은 보인다.
+     * 모든 방향을 확정하지 못하면 RULE_INCOMPLETE다. TABLE 한도는 그 방향의 끝점({@link ConversionEndpoints})을 쓴다.
+     */
     private static DepositConversionResponse calculateConversion(NoticeVersion version, RentCondition row,
         Base base, List<DepositConversionRule> rules) {
+        ConversionEndpoints endpoints = ConversionEndpoints.from(base.deposit(),
+            row.amounts().maxConversionDeposit(), row.amounts().minConversionDeposit());
         List<Direction> directions = new ArrayList<>();
+        List<String> incomplete = new ArrayList<>();
         TreeMap<Long, Step> steps = new TreeMap<>();
         steps.put(base.deposit(), new Step(base.deposit(), base.monthlyRent()));
-        try {
-            for (DepositConversionRule rule : selectDirectionRules(row, rules)) {
-                List<Step> calculated = DepositConversionCalculator.calculateSteps(base, rule,
-                    row.amounts().maxConversionDeposit());
+        for (ConversionDirection direction : listDirections(rules)) {
+            try {
+                DepositConversionRule rule = selectRule(row, rules, direction);
+                Long endpoint = endpoints.endpointFor(direction);
+                List<Step> calculated = DepositConversionCalculator.calculateSteps(base, rule, endpoint);
+                Direction shown = toDirection(rule, endpoint);
                 calculated.forEach(step -> steps.put(step.deposit(), step));
-                directions.add(toDirection(row, rule));
+                directions.add(shown);
+            } catch (IllegalArgumentException exception) {
+                incomplete.add(direction.name());
             }
-        } catch (IllegalArgumentException exception) {
-            return response(version, row, "RULE_INCOMPLETE", base, List.of(), List.of());
         }
-        return response(version, row, "AVAILABLE", base, directions, List.copyOf(steps.values()));
+        if (directions.isEmpty()) {
+            return response(version, row, "RULE_INCOMPLETE", base, List.of(), List.of(), incomplete);
+        }
+        return response(version, row, "AVAILABLE", base, directions, List.copyOf(steps.values()), incomplete);
     }
 
-    private static List<DepositConversionRule> selectDirectionRules(RentCondition row,
-        List<DepositConversionRule> rules) {
+    private static List<ConversionDirection> listDirections(List<DepositConversionRule> rules) {
         return rules.stream().map(DepositConversionRule::direction).distinct()
-            .sorted(Comparator.comparing(ConversionDirection::name))
-            .map(direction -> selectRule(row, rules, direction)).toList();
+            .sorted(Comparator.comparing(ConversionDirection::name)).toList();
     }
 
     /** 방향이 존재하는데 대상 조건에 맞는 단일 후보가 없으면 불완전한 규칙이다. */
@@ -109,10 +119,9 @@ public class DepositConversionService {
         return candidates.getFirst();
     }
 
-    /** 계산기가 필수값과 절사 기준을 검증한 뒤 응답을 조립한다. */
-    private static Direction toDirection(RentCondition row, DepositConversionRule rule) {
+    /** 계산기가 필수값과 절사 기준을 검증한 뒤 응답을 조립한다. TABLE 한도 값은 그 방향의 끝점이다. */
+    private static Direction toDirection(DepositConversionRule rule, @Nullable Long endpoint) {
         DepositConversionRule.Limit limit = Objects.requireNonNull(rule.limit());
-        Long endpoint = row.amounts().maxConversionDeposit();
         Number limitValue = limit.kind() == LimitKind.TABLE ? limit.tableEndpoint(endpoint) : limit.numericValue();
         return new Direction(rule.conversionRuleId(), rule.direction().name(),
             Objects.requireNonNull(rule.annualRate()),
@@ -142,8 +151,8 @@ public class DepositConversionService {
     }
 
     private static DepositConversionResponse response(NoticeVersion version, RentCondition row, String state,
-        @Nullable Base base, List<Direction> directions, List<Step> steps) {
+        @Nullable Base base, List<Direction> directions, List<Step> steps, List<String> incompleteDirections) {
         return new DepositConversionResponse(row.rentConditionId(), row.attachment().houseType(),
-            version.noticeDate(), state, base, directions, steps);
+            version.noticeDate(), state, base, directions, steps, List.copyOf(incompleteDirections));
     }
 }

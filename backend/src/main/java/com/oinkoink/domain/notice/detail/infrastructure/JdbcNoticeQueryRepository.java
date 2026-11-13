@@ -551,6 +551,8 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             depositBreakdown(payload.path("deposit_breakdown")),
             whole(payload, "max_conversion_deposit"),
             whole(payload, "max_conversion_rent"),
+            whole(payload, "min_conversion_deposit"),
+            whole(payload, "min_conversion_rent"),
             whole(payload, "installment_initial"),
             marketRateRatio(payload.path("market_rate_ratio")),
             leaseTerm(payload.path("lease_term")));

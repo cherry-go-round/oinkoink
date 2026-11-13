@@ -73,7 +73,7 @@ class NoticeDetailRentOrderTest {
             new RentAttachment("HOUSE_TYPE", "RU-1", "29", null, null),
             appliesIfKey,
             new RentAmounts("DEPOSIT_MONTHLY", "PRESENT", null, 1_000_000L, 100_000L, null, null, null, null, null,
-                null),
+                null, null, null),
             LocalDate.of(2026, 10, 2),
             null);
     }
