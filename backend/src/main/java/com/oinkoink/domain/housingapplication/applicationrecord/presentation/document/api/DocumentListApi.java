@@ -17,11 +17,13 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * 서류 체크 화면(10)의 서류 목록과 발급 기준 상세(10-1)의 HTTP 계약·문서. 회원은 JWT의 회원 id다.
  * Controller는 이 계약의 실행만 구현한다.
  */
+@Tag(name = "서류")
 public interface DocumentListApi {
 
     @GetMapping("/api/me/housing-applications/{applicationId}/documents")
@@ -81,7 +83,7 @@ public interface DocumentListApi {
         @PathVariable("applicationId")
         String applicationId,
         @Parameter(description = "보여 줄 서류 단계. 없으면 신청 상태로 정한 지금 단계")
-        @RequestParam(name = "stage", required = false)
+        @RequestParam(name = "stage")
         @Nullable DocumentStage stage
     );
 

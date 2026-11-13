@@ -91,10 +91,10 @@ public final class ReserveReplacementRule {
                 latestOrder = order;
             }
         }
-        if (latest == null || latestOrder == null) {
+        if (latest == null) {
             return Optional.empty();
         }
-        return Optional.of(toPairing(reserve, latest, latestOrder));
+        return Optional.of(toPairing(reserve, latest, Objects.requireNonNull(latestOrder)));
     }
 
     /** 380도 안내 대상 예비 기록을 이 기준으로 고른다. */

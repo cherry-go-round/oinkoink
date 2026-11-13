@@ -25,6 +25,7 @@ public record ProfileField(
     boolean hasAsOf) {
 
     /** 이 코드를 저장할 수 있는지. 허용 코드가 아직 없으면(선택지 미정·자유 글자) 모두 받는다 */
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     public boolean allowsCode(String code) {
         return codes.isEmpty() || codes.contains(code);
     }

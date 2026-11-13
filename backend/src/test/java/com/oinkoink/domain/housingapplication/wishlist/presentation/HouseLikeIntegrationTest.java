@@ -104,7 +104,7 @@ class HouseLikeIntegrationTest {
 
         List<Like> likes = service.findLikes(member, NOTICE, null).likes();
 
-        Complex gangdong = likes.get(0).complex();
+        Complex gangdong = likes.getFirst().complex();
         assertThat(gangdong).isNotNull();
         assertThat(gangdong.name()).isEqualTo("강동리엔파크 11단지");
         assertThat(gangdong.latitude()).isEqualTo(37.557);

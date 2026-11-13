@@ -68,7 +68,7 @@ public class NoticeBatchClient {
                 .uri(PATH)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
-                .exchange((httpRequest, response) -> response.getStatusCode().value());
+                .exchange((_, response) -> response.getStatusCode().value());
             return classify(status);
         } catch (ResourceAccessException exception) {
             return new Attempt(TriggerResult.FAILED, true);

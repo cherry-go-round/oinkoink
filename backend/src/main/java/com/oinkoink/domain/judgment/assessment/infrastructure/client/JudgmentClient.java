@@ -100,7 +100,7 @@ public class JudgmentClient {
         }
         if (failure != null) {
             JudgmentResult<BatchItem> failed = new JudgmentResult.RequestFailure<>(failure);
-            return chunk.stream().map(item -> failed).toList();
+            return chunk.stream().map(_ -> failed).toList();
         }
         return exchange.body().results().stream()
             .map(item -> toResult(item.status(), item))
@@ -145,7 +145,7 @@ public class JudgmentClient {
                 .uri(path)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
-                .exchange((request, response) -> {
+                .exchange((_, response) -> {
                     HttpStatusCode status = response.getStatusCode();
                     if (status.isSameCodeAs(HttpStatus.SERVICE_UNAVAILABLE)) {
                         return Exchange.failure(RequestFailureReason.OVERLOADED, true);

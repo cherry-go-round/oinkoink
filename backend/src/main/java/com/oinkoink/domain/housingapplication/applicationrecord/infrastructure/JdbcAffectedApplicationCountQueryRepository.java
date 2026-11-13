@@ -27,7 +27,7 @@ public class JdbcAffectedApplicationCountQueryRepository implements AffectedAppl
                   and n.hidden_at is null
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> rs.getInt(1))
+            .query((rs, _) -> rs.getInt(1))
             .single();
     }
 }

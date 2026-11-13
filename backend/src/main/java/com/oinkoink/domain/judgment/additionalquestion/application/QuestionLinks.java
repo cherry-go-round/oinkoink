@@ -55,7 +55,7 @@ public sealed interface QuestionLinks {
 
         @Override
         public LinkAction createTrackInput(Track track) {
-            return LinkAction.input(resolver.findQuestionIds(track, "TRACK_ID"));
+            return LinkAction.input(resolver.findTrackIdentificationQuestionIds(track));
         }
 
         @Override

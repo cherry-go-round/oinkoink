@@ -48,7 +48,7 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
                 order by d.document_id
                 """)
             .param("noticeVersionId", noticeVersionId)
-            .query((rs, rowNum) -> toFile(rs))
+            .query((rs, _) -> toFile(rs))
             .list();
     }
 
@@ -65,7 +65,7 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
                 order by complex_name nulls first, house_type nulls last, d.source_document_id
                 """)
             .param("noticeVersionId", noticeVersionId)
-            .query((rs, rowNum) -> new NoticeFloorPlan(
+            .query((rs, _) -> new NoticeFloorPlan(
                 rs.getString("source_document_id"),
                 Objects.requireNonNullElse(rs.getString("file_name"), "평면도"),
                 rs.getString("s3_key"),
@@ -84,7 +84,7 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
                 limit 1
                 """)
             .param("fileId", fileId)
-            .query((rs, rowNum) -> toFile(rs))
+            .query((rs, _) -> toFile(rs))
             .optional();
     }
 
@@ -101,11 +101,11 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("clauseIds", clauseIds)
-            .query((rs, rowNum) -> toClause(rs))
+            .query((rs, _) -> toClause(rs))
             .list()
             .stream()
-            .collect(Collectors.toMap(EvidenceClause::clauseId, Function.identity(), (first, second) -> first));
-        return clauseIds.stream().distinct().map(found::get).filter(clause -> clause != null).toList();
+            .collect(Collectors.toMap(EvidenceClause::clauseId, Function.identity(), (first, _) -> first));
+        return clauseIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
     }
 
     @Override
@@ -123,7 +123,7 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
             .param("ruleRevision", ruleRevision)
             .param("ownerKind", ownerKind)
             .param("ownerId", ownerId)
-            .query((rs, rowNum) -> rs.getString("source_clause_id"))
+            .query((rs, _) -> rs.getString("source_clause_id"))
             .list();
     }
 

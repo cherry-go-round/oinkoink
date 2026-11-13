@@ -50,7 +50,7 @@ import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
  * 찜(F1~F3)·저장한 주택(F4~F6)·신청 관리 카드의 주택(B10 → B2·B3 {@code house})을 공고 여러 개로 본다(-536). 공고 하나로 본
- * {@link HouseLikeIntegrationTest}·{@link SavedHouseIntegrationTest}가 볼 수 없는 것들이다: 저장이 공고마다 따로인지, 공급 틀이
+ * {@code HouseLikeIntegrationTest}·{@link SavedHouseIntegrationTest}가 볼 수 없는 것들이다: 저장이 공고마다 따로인지, 공급 틀이
  * 달라도(호별형 N-M08·단지형 N-SH428·물색형 N-YJ26·단지형 LH 픽스처 N-LH-S12) 같은 흐름이 도는지, 정정·재추출·분석 전 새 버전·
  * 신청 구분별 접수 일정에서 카드가 맞는지.
  *
@@ -211,7 +211,8 @@ class MultiNoticeHouseFlowIntegrationTest {
         savedHouseService.saveHouse(member, PURCHASE, JEJU);
         Item saved = savedItems().getFirst();
         assertThat(saved.agency()).isEqualTo("LH");
-        assertThat(saved.nextSchedule()).extracting(NextSchedule::event, NextSchedule::point, NextSchedule::date)
+        assertThat(saved.nextSchedule()).isNotNull()
+            .extracting(NextSchedule::event, NextSchedule::point, NextSchedule::date)
             .containsExactly("APPLY", "END", LocalDate.of(2026, 10, 15));
 
         String record = createRecord(PURCHASE, null);
@@ -246,7 +247,7 @@ class MultiNoticeHouseFlowIntegrationTest {
         Item saved = savedItems().getFirst();
         assertThat(saved.agency()).isEqualTo("LH");
         assertThat(saved.corrected()).isFalse();
-        assertThat(saved.nextSchedule()).extracting(NextSchedule::event, NextSchedule::date)
+        assertThat(saved.nextSchedule()).isNotNull().extracting(NextSchedule::event, NextSchedule::date)
             .containsExactly("APPLY", LocalDate.of(2026, 11, 12));
 
         String record = createRecord(LH_COMPLEX, null);
@@ -357,7 +358,7 @@ class MultiNoticeHouseFlowIntegrationTest {
     void noticeWithOnlyTrackApplySchedulesShowsTheEarliestOnTheSavedCard() {
         likeAndSave(HAPPY, GANGDONG_29S);
 
-        assertThat(savedItems().getFirst().nextSchedule())
+        assertThat(savedItems().getFirst().nextSchedule()).isNotNull()
             .extracting(NextSchedule::event, NextSchedule::point, NextSchedule::date, NextSchedule::sourceLabel)
             .containsExactly("APPLY", "END", LocalDate.of(2026, 9, 13), "고령자 일반공급 청약");
     }

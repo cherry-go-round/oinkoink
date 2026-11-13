@@ -52,7 +52,7 @@ public class PreparationScheduleController implements PreparationScheduleApi {
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ApiResponse<Void>> handleInvalidInput(IllegalArgumentException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleInvalidInput() {
         return ResponseEntity.badRequest().body(ApiResponse.failure(
             ApiError.of("VALIDATION_FAILED", "달력 조회 날짜를 확인해 주세요.")));
     }

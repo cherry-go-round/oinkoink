@@ -80,7 +80,7 @@ class MyTrackServiceTest {
                 where member_id = :memberId
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> rs.getInt(1) + " " + rs.getString(2))
+            .query((rs, _) -> rs.getInt(1) + " " + rs.getString(2))
             .single())
             .isEqualTo("1 {\"Q-1\": true}");
     }

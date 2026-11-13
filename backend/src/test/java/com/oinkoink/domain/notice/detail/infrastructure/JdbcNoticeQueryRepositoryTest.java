@@ -63,6 +63,8 @@ class JdbcNoticeQueryRepositoryTest {
     @Test
     void originalPdfComesBeforeConvertedHwp() {
         // 문서 id가 더 앞선 바꾼 HWP를 넣어도 원래 PDF가 먼저다
+        // PostgreSQL은 OVERRIDING SYSTEM VALUE로 IDENTITY 값을 직접 지정할 수 있다.
+        //noinspection SqlInsertIntoGeneratedColumn
         jdbcClient.sql("""
                 insert into housing.notice_document (document_id, notice_version_id, document_kind, file_format,
                     source_url, s3_key, processing_status, source_document_id, payload_json)

@@ -24,9 +24,9 @@ public interface MyApplicationApi {
     ApiResponse<MyApplicationListResponse> findApplications(
         @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
         @Parameter(description = "ACTIVE 진행 중 · CLOSED 종료. 없으면 전체")
-        @RequestParam(name = "scope", required = false) @Nullable ApplicationScope scope,
+        @RequestParam(name = "scope") @Nullable ApplicationScope scope,
         @Parameter(description = "그 공고의 기록만. 공고 상세의 기록 버튼에 쓴다")
-        @RequestParam(name = "noticeId", required = false) @Nullable String noticeId);
+        @RequestParam(name = "noticeId") @Nullable String noticeId);
 
     @GetMapping("/api/me/housing-applications/{applicationId}")
     @Operation(summary = "신청 상세(B3)")

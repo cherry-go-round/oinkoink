@@ -19,10 +19,6 @@ public enum ApplicationFlow {
         this.allowedStatuses = allowedStatuses;
     }
 
-    public Set<ApplicationStatus> allowedStatuses() {
-        return allowedStatuses;
-    }
-
     public boolean allows(ApplicationStatus status) {
         return allowedStatuses.contains(status);
     }

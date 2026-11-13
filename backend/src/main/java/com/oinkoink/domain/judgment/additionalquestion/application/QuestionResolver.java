@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,7 +77,7 @@ final class QuestionResolver {
         this.catalog = catalog;
         this.selfAnswers = selfAnswers;
         this.persons = persons.stream().collect(Collectors.toMap(person -> String.valueOf(person.personId()),
-            person -> person, (first, second) -> first, LinkedHashMap::new));
+            person -> person, (first, _) -> first, LinkedHashMap::new));
         this.personLabels = personLabels;
         this.noticeAnswers = noticeAnswers;
         this.regions = regions;
@@ -160,10 +161,10 @@ final class QuestionResolver {
     }
 
     /** 경로의 물을 칸 중 목적이 같은 칸의 질문 ID(A1 경로 식별 NEED_USER_INFO) */
-    List<String> findQuestionIds(Track track, String purpose) {
+    List<String> findTrackIdentificationQuestionIds(Track track) {
         List<String> labels = new ArrayList<>();
         for (AskField ask : orEmpty(track.fieldsToAsk())) {
-            if (purpose.equals(ask.purpose()) && QUESTION_KINDS.contains(ask.kind()) && ask.field() != null) {
+            if ("TRACK_ID".equals(ask.purpose()) && QUESTION_KINDS.contains(ask.kind()) && ask.field() != null) {
                 labels.add(toLabel(ask.kind(), ask.field(), ask.memberId()));
             }
         }
@@ -238,11 +239,6 @@ final class QuestionResolver {
             : person.answers().getOrDefault(stripPersonPrefix(fieldKey), ProfileAnswer.notAnswered());
     }
 
-    /** 칸 이름이 사람 칸이면 그 사람 행 id */
-    Optional<HouseholdPerson> findPerson(String personId) {
-        return Optional.ofNullable(persons.get(personId));
-    }
-
     /** 제목·이유 자리 표시자를 바꾼다. {@code {판정 조건}}은 그 칸을 부른 첫 규칙의 조건 이름이다 */
     String fillTitle(QuestionInstance instance) {
         QuestionDefinition question = instance.question();
@@ -257,7 +253,7 @@ final class QuestionResolver {
     }
 
     private String fillPlaceholders(String text, QuestionInstance instance) {
-        String personLabel = instance.subjects().isEmpty() ? "" : instance.subjects().get(0).label();
+        String personLabel = instance.subjects().isEmpty() ? "" : instance.subjects().getFirst().label();
         return text
             .replace("{시·도}", joinRegions(regions.stream().map(NoticeRegion::provinceFullName)))
             .replace("{공고 시·군}", joinRegions(regions.stream()
@@ -303,13 +299,11 @@ final class QuestionResolver {
     }
 
     private Optional<Target> resolveSelf(String key) {
-        Optional<QuestionDefinition> byField = catalog.findQuestionByFieldKey(key);
-        if (byField.isPresent()) {
-            return Optional.of(new Target(byField.get(), Kind.SELF, null, byField.get().code()));
-        }
-        return catalog.findQuestionByTogetherKey(key)
-            .map(question -> new Target(question, Kind.TOGETHER, null,
-                question.code() + ":" + Objects.requireNonNull(question.together()).subjectId()));
+        return catalog.findQuestionByFieldKey(key)
+            .map(question -> new Target(question, Kind.SELF, null, question.code()))
+            .or(() -> catalog.findQuestionByTogetherKey(key)
+                .map(question -> new Target(question, Kind.TOGETHER, null,
+                    question.code() + ":" + Objects.requireNonNull(question.together()).subjectId())));
     }
 
     private Optional<Target> resolvePerson(HouseholdPerson person, String name) {
@@ -363,16 +357,19 @@ final class QuestionResolver {
         }
         return new ShownWhen.Context() {
             @Override
+            @NullMarked
             public Optional<ProfileAnswer> findAnswer(String column) {
                 return Optional.ofNullable(answers.get(column));
             }
 
             @Override
+            @NullMarked
             public LocalDate today() {
                 return today;
             }
 
             @Override
+            @NullMarked
             public Optional<Set<String>> findNoticeRegionCodes(String level) {
                 if (regions.isEmpty()) {
                     return Optional.empty();
@@ -435,7 +432,7 @@ final class QuestionResolver {
         }
     }
 
-    private static @Nullable String purposeOf(Condition condition) {
+    private static String purposeOf(Condition condition) {
         return condition.scopeUnit() != null && "RANK".equals(condition.scopeUnit().kind()) ? "RANK" : "ELIGIBILITY";
     }
 

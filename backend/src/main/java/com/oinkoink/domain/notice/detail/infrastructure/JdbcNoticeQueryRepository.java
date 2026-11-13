@@ -74,13 +74,13 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             List<JeonseTable.Axis> axes = new ArrayList<>();
             for (JsonNode axis : table.path("axes")) {
                 axes.add(new JeonseTable.Axis(text(axis, "name", ""),
-                    mapper.convertValue(axis.path("values"), new TypeReference<List<String>>() { })));
+                    mapper.convertValue(axis.path("values"), new TypeReference<>() { })));
             }
             tables.add(new JeonseTable(text(table, "table_kind", ""),
                 text(table, "natural_key", ""), axes,
-                mapper.convertValue(table.path("cells"), new TypeReference<Map<String, Object>>() { }),
+                mapper.convertValue(table.path("cells"), new TypeReference<>() { }),
                 text(table, "unit", ""),
-                mapper.convertValue(table.path("evidence_clause_ids"), new TypeReference<List<String>>() { })));
+                mapper.convertValue(table.path("evidence_clause_ids"), new TypeReference<>() { })));
         }
         return List.copyOf(tables);
     }
@@ -98,7 +98,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 order by t.rent_condition_id
                 """)
             .param("versionId", versionId).param("revision", revision).param("region", region)
-            .query((rs, rowNum) -> toRentCondition(rs)).list();
+            .query((rs, _) -> toRentCondition(rs)).list();
     }
 
     @Override
@@ -120,7 +120,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 where e.notice_version_id = :versionId and e.rule_revision = :revision
                   and e.owner_kind = 'rent_condition' and e.source_owner_id = :rentId
                 """).param("versionId", versionId).param("revision", revision).param("rentId", rentId)
-            .query(String.class).list());
+            .query((rs, _) -> Objects.requireNonNull(rs.getString("source_clause_id"))).list());
         return ids.size();
     }
 
@@ -143,7 +143,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 limit 1
                 """)
             .param("noticeId", noticeId)
-            .query((rs, rowNum) -> toVersion(rs))
+            .query((rs, _) -> toVersion(rs))
             .optional();
     }
 
@@ -151,7 +151,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     public Optional<NoticeVersion> findVersion(long noticeVersionId) {
         return jdbcClient.sql(VERSION_SELECT + "where nv.notice_version_id = :noticeVersionId")
             .param("noticeVersionId", noticeVersionId)
-            .query((rs, rowNum) -> toVersion(rs))
+            .query((rs, _) -> toVersion(rs))
             .optional();
     }
 
@@ -183,7 +183,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> {
+            .query((rs, _) -> {
                 JsonNode payload = readJson(rs.getString("payload_json"));
                 List<House> houses = new ArrayList<>();
                 for (JsonNode house : readJson(rs.getString("houses_json"))) {
@@ -217,7 +217,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> Map.entry(rs.getString("source_recruit_unit_id"), rs.getString("natural_key")))
+            .query((rs, _) -> Map.entry(rs.getString("source_recruit_unit_id"), rs.getString("natural_key")))
             .list()
             .forEach(entry -> keys.put(entry.getKey(), entry.getValue()));
         return keys;
@@ -236,7 +236,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> new Allocation(
+            .query((rs, _) -> new Allocation(
                 rs.getString("source_apply_track_id"),
                 rs.getString("source_recruit_unit_id"),
                 rs.getString("house_type"),
@@ -257,7 +257,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> {
+            .query((rs, _) -> {
                 JsonNode payload = readJson(rs.getString("payload_json"));
                 // 추출은 날짜를 쓴 일정의 원문을 ""로 둔다
                 String sourceText = text(payload, "source_text");
@@ -291,7 +291,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> toRentCondition(rs))
+            .query((rs, _) -> toRentCondition(rs))
             .list();
     }
 
@@ -421,7 +421,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> {
+            .query((rs, _) -> {
                 ResidenceCondition residence = readResidence(rs.getString("condition_json"));
                 return new RankRule(
                     rs.getString("source_apply_track_id"),
@@ -512,7 +512,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
             .param("ownerKind", ownerKind)
-            .query((rs, rowNum) -> counts.put(rs.getString("source_owner_id"), rs.getInt("evidence_count")))
+            .query((rs, _) -> counts.put(rs.getString("source_owner_id"), rs.getInt("evidence_count")))
             .list();
         return counts;
     }
@@ -569,7 +569,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
         List<LookupAxis> axes = new ArrayList<>();
         for (JsonNode axis : table.path("axes")) {
             axes.add(new LookupAxis(text(axis, "name", ""),
-                mapper.convertValue(axis.path("values"), new TypeReference<List<Object>>() {
+                mapper.convertValue(axis.path("values"), new TypeReference<>() {
                 })));
         }
         return new LookupTable(
@@ -577,7 +577,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             text(table, "table_kind", ""),
             text(table, "source_label", ""),
             axes,
-            mapper.convertValue(table.path("cells"), new TypeReference<Map<String, Object>>() {
+            mapper.convertValue(table.path("cells"), new TypeReference<>() {
             }),
             text(table, "unit", ""),
             table.path("evidence_clause_ids").size());

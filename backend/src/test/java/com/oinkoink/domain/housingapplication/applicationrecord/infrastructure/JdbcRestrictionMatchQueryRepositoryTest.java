@@ -17,6 +17,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchQueryRepository.MatchRecord;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Procedure;
 import com.oinkoink.support.TestcontainersConfiguration;
 
@@ -154,7 +155,7 @@ class JdbcRestrictionMatchQueryRepositoryTest {
 
         jdbc.update("update housing.housing_application_record set current_status='CONTRACTED', "
             + "is_completed=true where housing_application_record_id=990102");
-        assertThat(query.findMoveInSignals(990001)).extracting(context -> context.applicationId())
+        assertThat(query.findMoveInSignals(990001)).extracting(MatchRecord::applicationId)
             .containsExactlyInAnyOrder(990101L, 990102L);
         assertThat(query.findMoveInSignals(990001)).filteredOn(context -> context.applicationId() == 990102)
             .singleElement().satisfies(context -> {
@@ -190,9 +191,11 @@ class JdbcRestrictionMatchQueryRepositoryTest {
     void readsOnlyActiveRestrictionRevisionAndPreservesEvidenceAndCorrectedDates() {
         jdbc.execute("""
             insert into housing.notice_revision overriding system value
-            select (jsonb_populate_record(null::housing.notice_revision, to_jsonb(r)
-                || '{"notice_revision_id": 998801, "rule_revision": 2, "published_at": null}'::jsonb)).*
-            from housing.notice_revision r where notice_version_id=900001 and rule_revision=0
+            select copied.*
+            from housing.notice_revision r
+            cross join lateral jsonb_populate_record(null::housing.notice_revision, to_jsonb(r)
+                || '{"notice_revision_id": 998801, "rule_revision": 2, "published_at": null}'::jsonb) copied
+            where r.notice_version_id=900001 and r.rule_revision=0
             """);
         jdbc.execute("""
             insert into housing.multiple_housing_applications_restriction

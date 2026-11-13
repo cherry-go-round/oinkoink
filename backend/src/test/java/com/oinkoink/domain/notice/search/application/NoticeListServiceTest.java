@@ -13,7 +13,9 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -69,8 +71,9 @@ class NoticeListServiceTest {
         assertThat(response.totalElements()).isEqualTo(45);
         assertThat(response.hasNext()).isTrue();
         verify(reader).findNotices(NoticeSearchServiceRequest.empty());
-        verify(judgments).findJudgments(1L,
-            response.items().stream().map(NoticeListResponse.NoticeItem::noticeVersionId).toList());
+        List<String> versionIds = new ArrayList<>();
+        response.items().forEach(item -> versionIds.add(Objects.requireNonNull(item.noticeVersionId())));
+        verify(judgments).findJudgments(1L, versionIds);
     }
 
     @Test

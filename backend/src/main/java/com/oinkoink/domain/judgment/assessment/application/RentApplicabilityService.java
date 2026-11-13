@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +39,7 @@ public class RentApplicabilityService implements RentApplicabilityPort {
     }
 
     @Override
+    @NullMarked
     public Map<String, Applicability> findApplicability(long memberId, long noticeVersionId, int ruleRevision) {
         return recordRepository
             .findFirstByMemberIdAndNoticeVersionIdAndRuleRevisionOrderByAssessedAtDescAssessmentRecordIdDesc(

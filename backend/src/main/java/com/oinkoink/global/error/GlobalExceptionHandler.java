@@ -5,7 +5,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.TypeMismatchException;
-import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -35,7 +34,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * Spring MVC 상태·헤더를 보존하며 기술 예외를 공통 응답으로 바꾼다. 업무 전용 advice를 먼저 적용한다.
  */
 @RestControllerAdvice
-@Order(Ordered.LOWEST_PRECEDENCE)
+@Order
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Override

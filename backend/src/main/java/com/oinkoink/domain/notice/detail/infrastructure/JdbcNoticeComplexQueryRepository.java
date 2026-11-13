@@ -45,7 +45,7 @@ public class JdbcNoticeComplexQueryRepository implements NoticeComplexQueryRepos
                 order by c.complex_order
                 """)
             .param("noticeVersionId", noticeVersionId)
-            .query((rs, rowNum) -> toComplex(rs))
+            .query((rs, _) -> toComplex(rs))
             .list();
     }
 
@@ -61,15 +61,17 @@ public class JdbcNoticeComplexQueryRepository implements NoticeComplexQueryRepos
                 order by d.document_id
                 """)
             .param("noticeVersionId", noticeVersionId)
-            .query((rs, rowNum) -> new ComplexImage(
+            .query((rs, _) -> new ComplexImage(
                 rs.getString("source_document_id"), rs.getString("label"), rs.getString("s3_key")))
             .list();
     }
 
     private NoticeComplex toComplex(ResultSet rs) throws SQLException {
-        Double latitude = rs.getObject("latitude", Double.class);
-        Double longitude = rs.getObject("longitude", Double.class);
-        Coordinates coordinates = latitude == null || longitude == null ? null : new Coordinates(latitude, longitude);
+        double latitude = rs.getDouble("latitude");
+        boolean latitudeMissing = rs.wasNull();
+        double longitude = rs.getDouble("longitude");
+        boolean longitudeMissing = rs.wasNull();
+        Coordinates coordinates = latitudeMissing || longitudeMissing ? null : new Coordinates(latitude, longitude);
         return new NoticeComplex(
             rs.getString("name"),
             rs.getString("address"),

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import com.oinkoink.domain.judgment.additionalquestion.application.QuestionResolverFactory;
 import com.oinkoink.domain.judgment.assessment.application.AssessmentRecordLookup.FoundAssessment;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.RankingResponse;
+import com.oinkoink.domain.judgment.assessment.application.exception.AssessmentRecordNotFoundException;
 import com.oinkoink.domain.notice.detail.application.NoticeTrackQueryRepository;
 import com.oinkoink.domain.notice.detail.application.NoticeTrackQueryRepository.PointsRule;
 
@@ -43,7 +44,7 @@ public class AssessmentRankingService {
                 found.record().getRuleRevision(), proofDocIds);
         Map<String, PointsRule> pointsRules = trackQueryRepository.findPointsRules(found.record().getNoticeVersionId(),
             found.record().getRuleRevision(), PointsAssembler.listRuleIds(found.track())).stream()
-            .collect(Collectors.toMap(PointsRule::ruleId, Function.identity(), (first, second) -> first));
+            .collect(Collectors.toMap(PointsRule::ruleId, Function.identity(), (first, _) -> first));
         return new RankingResponse(found.id().format(),
             RankingAssembler.createRank(found.track(), found.request()),
             PointsAssembler.createPoints(found.track(), found.request(), docLabels, pointsRules,

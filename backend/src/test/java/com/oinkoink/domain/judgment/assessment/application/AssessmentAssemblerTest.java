@@ -158,7 +158,9 @@ class AssessmentAssemblerTest {
             new Comparison.Threshold("<=", 345000000, "KRW", null), 300000000, "MET"));
         Display single = new Display("신청자", "무주택", "SELF", "owns_house_self", null, false,
             new Threshold("==", false, null, null), LocalDate.of(2026, 1, 1), List.of(), List.of());
-        assertThat(ComparisonMapper.toComparison(single, BASE_DATES).baseDate())
+        var comparison = ComparisonMapper.toComparison(single, BASE_DATES);
+        assertThat(comparison).isNotNull();
+        assertThat(comparison.baseDate())
             .isEqualTo(new Comparison.BaseDate("NOTICE_DATE", LocalDate.of(2026, 1, 1)));
         assertThat(ComparisonMapper.toCamelCase("region_class_code")).isEqualTo("regionClassCode");
     }

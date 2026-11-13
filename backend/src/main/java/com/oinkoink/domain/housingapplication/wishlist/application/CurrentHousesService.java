@@ -36,6 +36,7 @@ class CurrentHousesService {
      * @param trackId 주면 그 신청 구분 배정이 있는 주택만. 배정이 없는 공고는 신청 구분이 적힌 임대조건 행만 그 신청 구분으로 거른다
      */
     CurrentHouses getCurrentHouses(NoticeVersion version, @Nullable String trackId) {
+        //noinspection DuplicatedCode
         Integer revision = version.ruleRevision();
         if (revision == null) {
             return CurrentHouses.none();
@@ -55,6 +56,7 @@ class CurrentHousesService {
 
     /** 배정이 없는 공고의 주택: 모집단위와 주택형이 있는 임대조건 행. 공고 단위 행은 찜할 주택이 아니라 뺀다. */
     private Set<House> findRentHouses(long versionId, int revision, @Nullable String trackId) {
+        //noinspection DuplicatedCode
         return noticeQueryRepository.findRentConditions(versionId, revision).stream()
             .map(RentCondition::attachment)
             .filter(attachment -> attachment.recruitUnitId() != null && attachment.houseType() != null)

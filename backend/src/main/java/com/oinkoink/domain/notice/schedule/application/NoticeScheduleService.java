@@ -103,11 +103,6 @@ public class NoticeScheduleService {
     }
 
     static List<Event> toEvents(String noticeId, String title, boolean mine, ScheduleItem item,
-        LocalDate from, LocalDate to) {
-        return toEvents(noticeId, title, mine, item, from, to, false);
-    }
-
-    static List<Event> toEvents(String noticeId, String title, boolean mine, ScheduleItem item,
         LocalDate from, LocalDate to, boolean includeOverlapping) {
         List<Event> events = new ArrayList<>();
         if (!"FIXED".equals(item.dateStatus())) {
@@ -118,7 +113,7 @@ public class NoticeScheduleService {
                 || !java.util.Objects.equals(item.startTime(), item.endTime()));
         LocalDate start = item.startDate();
         LocalDate end = item.endDate();
-        if (period && includeOverlapping && start != null && end != null) {
+        if (includeOverlapping && start != null && end != null && period) {
             if (!end.isBefore(from) && !start.isAfter(to)) {
                 addEvent(events, noticeId, title, mine, item, start, item.startTime(), "START", start, start);
                 addEvent(events, noticeId, title, mine, item, end, item.endTime(), "END", end, end);

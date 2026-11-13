@@ -157,15 +157,15 @@ public class NoticeAssessmentService {
                     target.version().noticeVersionId(), ruleRevision,
                     saved.map(AssessmentRecord::getAssessmentRecordId).orElse(null));
             }
-            case JudgmentResult.NotReady<JudgmentDetailResponse> notReady ->
+            case JudgmentResult.NotReady<JudgmentDetailResponse> _ ->
                 trackQueryRepository.isAnalysisFailed(target.version().noticeVersionId())
                     ? withPreviousResult(target, JudgmentStatus.FAILED, AssessmentFailureReason.ANALYSIS_FAILED)
                     : withPreviousResult(target, JudgmentStatus.UPDATING, null);
-            case JudgmentResult.NotSupported<JudgmentDetailResponse> notSupported ->
+            case JudgmentResult.NotSupported<JudgmentDetailResponse> _ ->
                 AssessmentResponse.withoutResult(JudgmentStatus.NOT_SUPPORTED);
             // 판정 요청 실패에는 이전 결과를 대신 보이지 않는다(COM-04, -574)
-            case JudgmentResult.JudgmentError<JudgmentDetailResponse> error -> requestFailed();
-            case JudgmentResult.RequestFailure<JudgmentDetailResponse> failure -> requestFailed();
+            case JudgmentResult.JudgmentError<JudgmentDetailResponse> _ -> requestFailed();
+            case JudgmentResult.RequestFailure<JudgmentDetailResponse> _ -> requestFailed();
         };
     }
 

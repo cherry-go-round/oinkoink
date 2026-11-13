@@ -120,7 +120,8 @@ class ProfileRepositoryIntegrationTest {
     @Test
     void sameQuestionAnswerAgainWritesNothing() {
         save(profile -> profile.addChild(LocalDate.of(2020, 1, 1), true, TODAY));
-        long childId = profileRepository.findByMemberId(memberId).getPersons().get(0).personId();
+        Long childId = profileRepository.findByMemberId(memberId).getPersons().getFirst().personId();
+        assertThat(childId).isNotNull();
         QuestionDefinition question = questionCatalog.findQuestionByFieldKey(IS_ADOPTED).orElseThrow();
         Map<String, ProfileAnswer> adopted = Map.of(IS_ADOPTED, ProfileAnswer.answered(true));
 
@@ -129,7 +130,7 @@ class ProfileRepositoryIntegrationTest {
         OffsetDateTime updatedAt = profileUpdatedAt();
         boolean again = save(profile -> profile.answerQuestion(question, false, childId, adopted, TODAY));
 
-        ProfilePerson child = profileRepository.findByMemberId(memberId).getPersons().get(0);
+        ProfilePerson child = profileRepository.findByMemberId(memberId).getPersons().getFirst();
         assertThat(first).isTrue();
         assertThat(child.getAnswer("is_adopted")).isEqualTo(ProfileAnswer.answered(true));
         assertThat(child.noticeAnsweredKeys()).containsExactly(IS_ADOPTED);

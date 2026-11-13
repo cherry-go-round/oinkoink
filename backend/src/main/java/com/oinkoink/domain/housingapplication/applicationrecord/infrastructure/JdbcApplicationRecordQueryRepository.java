@@ -46,7 +46,7 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
     @Override
     public List<RecordSummary> findActiveSummaries(long memberId) {
         return jdbc.sql(CARD_SELECT + "where a.member_id = :memberId and not a.is_completed" + VISIBLE + RECENT_FIRST)
-            .param("memberId", memberId).query((rs, row) -> toSummary(rs)).list();
+            .param("memberId", memberId).query((rs, _) -> toSummary(rs)).list();
     }
 
     @Override
@@ -57,7 +57,7 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
               and (cast(:noticeId as text) is null or n.service_notice_id = cast(:noticeId as text))
             """ + VISIBLE + RECENT_FIRST)
             .param("memberId", memberId).param("completed", completed(scope)).param("noticeId", noticeId)
-            .query((rs, row) -> toDetail(rs)).list();
+            .query((rs, _) -> toDetail(rs)).list();
     }
 
     @Override
@@ -65,7 +65,7 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
         return jdbc.sql(CARD_SELECT + "where a.member_id = :memberId and a.housing_application_record_id = :id"
                 + VISIBLE)
             .param("memberId", memberId).param("id", applicationId)
-            .query((rs, row) -> toDetail(rs)).optional();
+            .query((rs, _) -> toDetail(rs)).optional();
     }
 
     private static @Nullable Boolean completed(@Nullable ApplicationScope scope) {

@@ -32,15 +32,15 @@ public final class ApplicationFlowRule {
         if (supplyFrame == null || !STANDARD_FRAMES.contains(supplyFrame)) {
             return null;
         }
-        if (schedule.isEmpty() || hasEvent(schedule, "DOC_TARGET_ANNOUNCE")
+        if (schedule.isEmpty() || hasDocumentTargetAnnouncement(schedule)
             || submitsDocumentsBeforeWinner(schedule)) {
             return ApplicationFlow.STANDARD;
         }
         return ApplicationFlow.STANDARD_NO_DOC_TARGET;
     }
 
-    private static boolean hasEvent(List<ScheduleEntry> schedule, String event) {
-        return schedule.stream().anyMatch(entry -> entry.event().equals(event));
+    private static boolean hasDocumentTargetAnnouncement(List<ScheduleEntry> schedule) {
+        return schedule.stream().anyMatch(entry -> entry.event().equals("DOC_TARGET_ANNOUNCE"));
     }
 
     /** 두 일정이 모두 확정 날짜면 시작 날짜로, 아니면 공고 기재 순서로 비교한다. */

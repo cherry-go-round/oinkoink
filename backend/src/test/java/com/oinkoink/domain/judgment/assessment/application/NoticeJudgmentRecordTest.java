@@ -146,7 +146,9 @@ class NoticeJudgmentRecordTest {
         answerJudged(V1, 0, false);
         serviceAt(OCT_26).createAssessment(minsu, NOTICE);
 
-        assertThatThrownBy(() -> jdbcClient.sql("update housing.assessment_record set overall_result = 'INELIGIBLE'")
+        assertThatThrownBy(() -> jdbcClient.sql("""
+                update housing.assessment_record set overall_result = 'INELIGIBLE' where member_id = :memberId
+                """).param("memberId", minsu)
             .update())
             .isInstanceOf(DataAccessException.class)
             .hasMessageContaining("판정 기록은 변경하지 않고");

@@ -9,6 +9,8 @@ import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.respons
 
 /**
  * 신청 경로 하나의 판정 결과.
+ *
+ * @param checkGuides 직접 확인할 사항. 이전 기록에는 없을 수 있다.
  */
 public record Track(
     String applyTrackId,
@@ -24,6 +26,5 @@ public record Track(
     Rank rank,
     Points points,
     Documents documents,
-    // 직접 확인할 사항(-392). 칸이 없던 기록은 null
     List<CheckGuide> checkGuides) {
 }

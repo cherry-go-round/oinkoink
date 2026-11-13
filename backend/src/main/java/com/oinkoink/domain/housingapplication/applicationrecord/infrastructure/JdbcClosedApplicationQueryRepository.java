@@ -52,7 +52,7 @@ public class JdbcClosedApplicationQueryRepository implements ClosedApplicationQu
                 order by a.housing_application_record_id
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> toClosedApplication(rs))
+            .query((rs, _) -> toClosedApplication(rs))
             .list();
     }
 

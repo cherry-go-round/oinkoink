@@ -157,8 +157,8 @@ class AdditionalQuestionServiceTest {
             ask(2, "RANK", "last_house_disposal_date"));
         // 연속거주 시작일을 답하면 높은 순위가 확정돼 낮은 순위 칸이 빠진다(-270 D28)
         JudgmentDetailResponse after = createResponse();
-        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.Success<>(before),
-            new JudgmentResult.Success<>(after));
+        when(judgmentClient.judgeDetail(any())).thenReturn(new JudgmentResult.Success<>(before))
+            .thenReturn(new JudgmentResult.Success<>(after));
         assessmentService.createAssessment(minsu, NOTICE);
         long start = inputVersion();
 
@@ -206,6 +206,7 @@ class AdditionalQuestionServiceTest {
         assertThat(extraValue("last_house_disposal_date")).as("다시 묻는다").isEqualTo("null NOT_ANSWERED");
         assertThat(yes.followUpQuestion()).isNotNull();
         assertThat(yes.followUpQuestion().questionId()).isEqualTo("Q06-1");
+        assertThat(yes.followUpQuestion().flow()).isNotNull();
         assertThat(yes.followUpQuestion().flow().gateQuestionId()).isEqualTo("Q06-1p");
     }
 

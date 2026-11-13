@@ -90,7 +90,7 @@ public final class ConditionAssembler {
         List<BaseDate> baseDates, QuestionLinks links, Set<String> checkedRuleIds) {
         Display display = display(condition);
         LinkAction linkAction = createLinkAction(condition, links);
-        @Nullable Boolean checked = isDirectCheck(condition) ? checkedRuleIds.contains(condition.ruleId()) : null;
+        Boolean checked = isDirectCheck(condition) ? checkedRuleIds.contains(condition.ruleId()) : null;
         return new AssessmentCondition(
             condition.ruleId(),
             scope(condition.scopeUnit()),

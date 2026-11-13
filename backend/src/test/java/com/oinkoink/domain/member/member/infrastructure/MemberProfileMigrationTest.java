@@ -114,7 +114,7 @@ class MemberProfileMigrationTest {
 
         Profile before = profileRepository.findByMemberId(memberId);
         Profile after = Profile.of(catalog, questionCatalog, answers, Set.of(), List.of());
-        transactionTemplate.executeWithoutResult(status ->
+        transactionTemplate.executeWithoutResult(_ ->
             profileRepository.save(memberId, before, after, LocalDate.of(2026, 11, 4)));
 
         Map<String, ProfileAnswer> stored = profileQueryRepository.findSection(memberId, ProfileSection.EXTRA)
@@ -165,9 +165,11 @@ class MemberProfileMigrationTest {
         assertThat(codeFields).as("선택지를 확정한 코드 칼럼").hasSize(12);
 
         for (ProfileField field : codeFields) {
-            assertRejected(setCodeSql(field, "NOT_A_CODE"));
+            assertRejected(setCodeSql(field), "NOT_A_CODE");
             for (String code : field.codes()) {
-                assertThat(jdbcClient.sql(setCodeSql(field, code)).param("id", memberId).update())
+                // 테이블·칼럼은 저장소 카탈로그에서 읽고 값은 바인딩한다.
+                //noinspection SqlSourceToSinkFlow
+                assertThat(jdbcClient.sql(setCodeSql(field)).param("id", memberId).param("code", code).update())
                     .as(field.key() + "=" + code).isEqualTo(1);
             }
         }
@@ -258,8 +260,8 @@ class MemberProfileMigrationTest {
     }
 
     // 값과 상태를 함께 바꾼다(값-상태 CHECK). 코드는 카탈로그 검사를 거친 대문자 SNAKE_CASE라 SQL에 바로 넣는다
-    private static String setCodeSql(ProfileField field, String code) {
-        String value = field.type() == ProfileValueType.CODES ? "array['" + code + "']::text[]" : "'" + code + "'";
+    private static String setCodeSql(ProfileField field) {
+        String value = field.type() == ProfileValueType.CODES ? "array[:code]::text[]" : ":code";
         return "update housing." + field.section().getTableName() + " set " + field.key() + " = " + value + ", "
             + field.stateColumn() + " = 'ANSWERED' where member_id = :id";
     }
@@ -271,6 +273,11 @@ class MemberProfileMigrationTest {
 
     private void assertRejected(String sql) {
         assertThatThrownBy(() -> jdbcClient.sql(sql).param("id", memberId).update())
+            .as(sql).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private void assertRejected(String sql, String code) {
+        assertThatThrownBy(() -> jdbcClient.sql(sql).param("id", memberId).param("code", code).update())
             .as(sql).isInstanceOf(DataIntegrityViolationException.class);
     }
 }

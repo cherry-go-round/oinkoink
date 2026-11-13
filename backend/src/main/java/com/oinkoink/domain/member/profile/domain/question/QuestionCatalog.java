@@ -107,7 +107,7 @@ public final class QuestionCatalog {
             if (gate.gate() == null || gate.fieldKeys().isEmpty()) {
                 continue;
             }
-            ShownWhen opens = createOpensRule(gate.fieldKeys().get(0), gate.gate().opensOn());
+            ShownWhen opens = createOpensRule(gate.fieldKeys().getFirst(), gate.gate().opensOn());
             for (String dependentCode : gate.gate().dependents()) {
                 QuestionDefinition dependent = questions.get(dependentCode);
                 if (dependent == null) {
@@ -124,7 +124,7 @@ public final class QuestionCatalog {
             return new ShownWhen.Compare(gateKey, "CONTAINS_ANY", List.copyOf(opensOn));
         }
         if (opensOn.size() == 1) {
-            return new ShownWhen.Compare(gateKey, "EQ", opensOn.get(0));
+            return new ShownWhen.Compare(gateKey, "EQ", opensOn.getFirst());
         }
         return new ShownWhen.Any(opensOn.stream()
             .<ShownWhen>map(value -> new ShownWhen.Compare(gateKey, "EQ", value))

@@ -96,6 +96,7 @@ class NextTaskIntegrationTest {
         assertThat(submitted.status()).isEqualTo("DOCUMENT_TARGET");
         assertThat(submitted.statusFlow()).isEqualTo("STANDARD");
         assertThat(submitted.guide()).isEqualTo("WAIT_RESULT_ANNOUNCE");
+        assertThat(submitted.due()).isNotNull();
         assertThat(submitted.due().event()).isEqualTo("WINNER_ANNOUNCE");
         assertThat(submitted.due().date()).isEqualTo(LocalDate.of(2026, 12, 14));
         assertThat(submitted.trackNeeded()).isFalse();
@@ -113,6 +114,7 @@ class NextTaskIntegrationTest {
         assertThat(unresolved.due()).isNull();
         assertThat(unresolved.methodText()).isNull();
         Task contract = task(submitted, "NOTICE:NA-T-contract");
+        assertThat(contract.due()).isNotNull();
         assertThat(contract.due().dateStatus()).isEqualTo("INDIVIDUAL_NOTICE");
         assertThat(contract.due().date()).isNull();
         assertThat(contract.completed()).isNull();
@@ -121,6 +123,7 @@ class NextTaskIntegrationTest {
         statuses.cancelSubmission(MEMBER, "990101", SubmissionStage.REVIEW);
         NextTaskResponse toSubmit = service("2026-10-21T01:00:00Z").getNextTasks(MEMBER, "990101");
         assertThat(toSubmit.guide()).isEqualTo("SUBMIT_DOCUMENTS");
+        assertThat(toSubmit.due()).isNotNull();
         assertThat(toSubmit.due().event()).isEqualTo("DOC_SUBMIT");
         assertThat(toSubmit.due().point()).isEqualTo("END");
         assertThat(toSubmit.due().date()).isEqualTo(LocalDate.of(2026, 10, 28));
@@ -144,12 +147,14 @@ class NextTaskIntegrationTest {
         NextTaskResponse selected = service("2027-01-30T01:00:00Z").getNextTasks(MEMBER, "990102");
         assertThat(selected.status()).isEqualTo("SELECTED");
         assertThat(selected.guide()).isEqualTo("SUBMIT_DOCUMENTS");
+        assertThat(selected.due()).isNotNull();
         assertThat(selected.due().event()).isEqualTo("DOC_SUBMIT");
         assertThat(selected.due().date()).isEqualTo(LocalDate.of(2027, 2, 3));
 
         statuses.recordSubmission(MEMBER, "990102", SubmissionStage.REVIEW);
         NextTaskResponse afterReview = service("2027-01-30T01:00:00Z").getNextTasks(MEMBER, "990102");
         assertThat(afterReview.guide()).isEqualTo("SELECT_HOUSE_AND_CONTRACT");
+        assertThat(afterReview.due()).isNotNull();
         assertThat(afterReview.due().event()).isEqualTo("CONTRACT");
         assertThat(afterReview.due().date()).isEqualTo(LocalDate.of(2027, 2, 16));
     }

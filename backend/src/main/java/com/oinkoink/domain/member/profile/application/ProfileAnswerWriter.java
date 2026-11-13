@@ -47,6 +47,7 @@ public class ProfileAnswerWriter {
      * @throws IllegalArgumentException 회원의 자녀·세대원이 아닌 대상
      */
     @Transactional
+    @SuppressWarnings("UnusedReturnValue")
     public boolean saveQuestionAnswers(long memberId, QuestionDefinition question, boolean together,
         List<AnswerWrite> writes) {
         LocalDate today = LocalDate.now(clock);

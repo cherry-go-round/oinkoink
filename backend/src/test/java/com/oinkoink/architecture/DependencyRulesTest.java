@@ -19,6 +19,7 @@ import com.tngtech.archunit.lang.ArchRule;
  * <p>제품 코드만 검사한다. 여기에 없는 참조는 허용한다.
  */
 @AnalyzeClasses(packages = "com.oinkoink", importOptions = ImportOption.DoNotIncludeTests.class)
+@SuppressWarnings("unused") // ArchUnit이 @ArchTest 선언을 리플렉션으로 실행한다.
 class DependencyRulesTest {
 
     private static final String BUSINESS_MODULES = "com.oinkoink.domain";

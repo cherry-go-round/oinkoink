@@ -42,6 +42,7 @@ class NextTaskRuleTest {
     void submittedWaitsForDocumentTargetOnlyWhenTheNoticeHasThatStep() {
         NextTasks standard = decide(ApplicationStatus.SUBMITTED, ApplicationFlow.STANDARD, false);
         assertThat(standard.guide()).isEqualTo(NextTaskGuide.WAIT_DOC_TARGET_ANNOUNCE);
+        assertThat(standard.due()).isNotNull();
         assertThat(standard.due().event()).isEqualTo("DOC_TARGET_ANNOUNCE");
         assertThat(standard.tasks()).noneMatch(PlannedTask::current);
 
@@ -57,6 +58,7 @@ class NextTaskRuleTest {
     void documentTargetSubmitsDocumentsUntilReviewIsRecorded() {
         NextTasks before = decide(ApplicationStatus.DOCUMENT_TARGET, ApplicationFlow.STANDARD, false);
         assertThat(before.guide()).isEqualTo(NextTaskGuide.SUBMIT_DOCUMENTS);
+        assertThat(before.due()).isNotNull();
         assertThat(before.due().event()).isEqualTo("DOC_SUBMIT");
         assertThat(before.due().point()).isEqualTo("END");
         assertThat(before.due().date()).isEqualTo(LocalDate.of(2026, 11, 13));
@@ -65,11 +67,13 @@ class NextTaskRuleTest {
         assertThat(first.current()).isTrue();
         assertThat(first.documentStage()).isEqualTo(DocumentStage.REVIEW);
         assertThat(first.completed()).isFalse();
+        assertThat(first.due()).isNotNull();
         assertThat(first.due().date()).isEqualTo(LocalDate.of(2026, 11, 13));
         assertThat(first.due().time()).isEqualTo(LocalTime.of(17, 0));
 
         NextTasks after = decide(ApplicationStatus.DOCUMENT_TARGET, ApplicationFlow.STANDARD, true);
         assertThat(after.guide()).isEqualTo(NextTaskGuide.WAIT_RESULT_ANNOUNCE);
+        assertThat(after.due()).isNotNull();
         assertThat(after.due().event()).isEqualTo("WINNER_ANNOUNCE");
         assertThat(after.tasks()).noneMatch(PlannedTask::current);
         assertThat(task(after, "NA-doc").completed()).isTrue();
@@ -81,12 +85,14 @@ class NextTaskRuleTest {
         NextTasks before = NextTaskRule.decide(situation(ApplicationStatus.SELECTED,
             ApplicationFlow.STANDARD_NO_DOC_TARGET, null, false, schedule, ALL_TASKS), TODAY);
         assertThat(before.guide()).isEqualTo(NextTaskGuide.SUBMIT_DOCUMENTS);
+        assertThat(before.due()).isNotNull();
         assertThat(before.due().event()).isEqualTo("DOC_SUBMIT");
         assertThat(currentIds(before)).containsExactly("NA-doc");
 
         NextTasks after = NextTaskRule.decide(situation(ApplicationStatus.SELECTED,
             ApplicationFlow.STANDARD_NO_DOC_TARGET, null, true, schedule, ALL_TASKS), TODAY);
         assertThat(after.guide()).isEqualTo(NextTaskGuide.SELECT_HOUSE_AND_CONTRACT);
+        assertThat(after.due()).isNotNull();
         assertThat(after.due().event()).isEqualTo("CONTRACT");
         assertThat(currentIds(after)).containsExactly("NA-select", "NA-contract");
         assertThat(task(after, "NA-doc").completed()).isTrue();
@@ -160,6 +166,7 @@ class NextTaskRuleTest {
     void undatedDeadlineIsShownWithoutMakingADate() {
         NextTasks next = decide(ApplicationStatus.SELECTED, ApplicationFlow.STANDARD, false);
         var due = task(next, "NA-contract").due();
+        assertThat(due).isNotNull();
         assertThat(due.dateStatus()).isEqualTo("INDIVIDUAL_NOTICE");
         assertThat(due.date()).isNull();
         assertThat(due.time()).isNull();

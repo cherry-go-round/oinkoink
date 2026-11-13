@@ -269,7 +269,7 @@ public class DocumentListService {
             .thenComparing(placed -> placed.requirement().name());
         Map<String, List<DocumentListResponse.Document>> grouped = new LinkedHashMap<>();
         documents.stream().sorted(order).forEach(placed ->
-            grouped.computeIfAbsent(placed.group(), group -> new ArrayList<>()).add(placed.document()));
+            grouped.computeIfAbsent(placed.group(), _ -> new ArrayList<>()).add(placed.document()));
         return grouped.entrySet().stream()
             .map(entry -> new Group(entry.getKey(), entry.getValue().size(), List.copyOf(entry.getValue())))
             .toList();

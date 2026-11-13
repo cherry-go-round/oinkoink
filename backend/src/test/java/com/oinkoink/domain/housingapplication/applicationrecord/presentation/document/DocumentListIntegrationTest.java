@@ -284,7 +284,7 @@ class DocumentListIntegrationTest {
             .filter(file -> file.fileId().equals("DOC-b40127b8ea0f0d07"))
             .findFirst().orElseThrow();
 
-        assertThat(form).isEqualTo(FormFile.of(notice, 12));
+        assertThat(form).isNotNull().isEqualTo(FormFile.of(notice, 12));
         assertThat(form.openAction()).isEqualTo("PDF_VIEWER");
     }
 
@@ -292,6 +292,7 @@ class DocumentListIntegrationTest {
     void attachedFormHasNoStartPage() {
         FormFile form = service.getDocument(OWNER, JUDGED, "DR-M08-05").formFile();
 
+        assertThat(form).isNotNull();
         assertThat(form.fileId()).isEqualTo("DOC-52279bd57fac9b00");
         assertThat(form.pageFrom()).isNull();
     }

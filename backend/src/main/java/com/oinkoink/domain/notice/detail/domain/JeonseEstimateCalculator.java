@@ -72,6 +72,8 @@ public final class JeonseEstimateCalculator {
     }
 
     private static boolean hasRounding(String basis, String alternatives) {
+        // alternatives의 | 양쪽에 같은 경계 조건을 적용하려면 그룹이 필요하다.
+        //noinspection RegExpUnnecessaryNonCapturingGroup
         return Pattern.compile("(?<![0-9A-Z_])(?:" + alternatives + ")(?![A-Z_])")
             .matcher(basis).find();
     }

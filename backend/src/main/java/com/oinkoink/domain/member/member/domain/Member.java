@@ -34,6 +34,8 @@ public class Member {
     @Column(name = "sensitive_consented_at")
     private OffsetDateTime sensitiveConsentedAt;
 
+    /** 프로필 저장 시 DB에서 갱신하며 JPA가 조회할 때 채운다. */
+    @SuppressWarnings("unused")
     @Column(name = "profile_completed_at")
     private OffsetDateTime profileCompletedAt;
 
@@ -78,10 +80,12 @@ public class Member {
         return kakaoSubject;
     }
 
+    @SuppressWarnings("unused")
     public String getSensitiveConsentVersion() {
         return sensitiveConsentVersion;
     }
 
+    @SuppressWarnings("unused")
     public OffsetDateTime getSensitiveConsentedAt() {
         return sensitiveConsentedAt;
     }

@@ -84,6 +84,7 @@ final class AssessmentRecordReuse {
             judged.noticeVersionId(), judged.ruleRevision(), judged.schemaVersion(), judged.engineVersion(), request));
         try {
             // Spring Data save는 null을 돌려주지 않지만, 대역(mock) 저장소처럼 비어 오면 기록 없음으로 본다
+            //noinspection OptionalOfNullableMisuse
             return Optional.ofNullable(
                 recordRepository.save(recordMapper.toRecord(target, request, response, reuseKey, assessedAt)));
         } catch (DataIntegrityViolationException exception) {

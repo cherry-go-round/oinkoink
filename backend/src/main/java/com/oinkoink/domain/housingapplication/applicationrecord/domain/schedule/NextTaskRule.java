@@ -136,7 +136,7 @@ public final class NextTaskRule {
             verified,
             documentSubmit ? DocumentStage.REVIEW : null,
             current,
-            documentSubmit ? Boolean.valueOf(reviewSubmitted) : null);
+            documentSubmit ? reviewSubmitted : null);
     }
 
     private static boolean applies(@Nullable String itemTrackId, @Nullable String recordedTrackId) {

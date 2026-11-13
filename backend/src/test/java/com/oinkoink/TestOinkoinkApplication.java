@@ -13,7 +13,7 @@ import com.oinkoink.support.TestcontainersConfiguration;
  */
 public class TestOinkoinkApplication {
 
-    public static void main(String[] args) {
+    static void main(String[] args) {
         SpringApplication.from(OinkoinkApplication::main)
             .with(TestcontainersConfiguration.class)
             .withAdditionalProfiles("test")

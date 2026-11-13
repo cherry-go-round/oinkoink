@@ -10,6 +10,7 @@ import com.oinkoink.domain.judgment.assessment.application.AssessmentRecordLooku
 import com.oinkoink.domain.judgment.assessment.application.dto.response.Comparison;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.ConditionsResponse;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.ConditionsResponse.Basis;
+import com.oinkoink.domain.judgment.assessment.application.exception.AssessmentRecordNotFoundException;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.BaseDate;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.Judged;
 import com.oinkoink.domain.judgment.directcheck.application.DirectCheckQueryRepository;

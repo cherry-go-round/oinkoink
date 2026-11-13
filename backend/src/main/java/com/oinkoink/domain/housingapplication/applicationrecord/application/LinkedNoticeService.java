@@ -35,6 +35,8 @@ public class LinkedNoticeService {
      * @param noticeId 서비스 공고 id. null이거나 없는 공고면 비어 있다
      */
     public LinkedNotice findNotice(@Nullable String noticeId) {
+        // 찜 영역과 각자의 모델을 유지한다(ADR 0027).
+        //noinspection DuplicatedCode
         NoticeVersion version = noticeId == null ? null
             : noticeQueryRepository.findCurrentVersion(noticeId).orElse(null);
         if (version == null) {

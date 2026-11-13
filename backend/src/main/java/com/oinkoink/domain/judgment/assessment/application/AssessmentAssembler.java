@@ -16,7 +16,6 @@ import com.oinkoink.domain.judgment.assessment.application.dto.response.Assessme
 import com.oinkoink.domain.judgment.assessment.application.dto.response.AssessmentTrack.TrackRank;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.BlockingCondition;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.DefaultTrack;
-import com.oinkoink.domain.judgment.assessment.application.dto.response.LinkAction;
 import com.oinkoink.domain.judgment.assessment.application.dto.response.TrackResult;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.BaseDate;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.JudgmentDetailResponse;
@@ -63,7 +62,7 @@ final class AssessmentAssembler {
     static List<AssessmentTrack> createTracks(JudgmentDetailResponse response, List<NoticeTrack> noticeTracks,
         @Nullable Long recordId, @Nullable String myTrackId, QuestionLinks links) {
         Map<String, NoticeTrack> byId = noticeTracks.stream()
-            .collect(Collectors.toMap(NoticeTrack::trackId, Function.identity(), (first, second) -> first));
+            .collect(Collectors.toMap(NoticeTrack::trackId, Function.identity(), (first, _) -> first));
         List<BaseDate> baseDates = response.judged() == null || response.judged().baseDates() == null
             ? List.of()
             : response.judged().baseDates();
@@ -88,7 +87,7 @@ final class AssessmentAssembler {
                 .filter(track -> ELIGIBLE.equals(track.result()))
                 .findFirst()
                 .map(track -> new DefaultTrack(track.trackId(), DefaultTrack.Source.FIRST_MATCH)))
-            .orElseGet(() -> new DefaultTrack(tracks.get(0).trackId(), DefaultTrack.Source.ALL));
+            .orElseGet(() -> new DefaultTrack(tracks.getFirst().trackId(), DefaultTrack.Source.ALL));
     }
 
     private static AssessmentTrack createTrack(Track track, @Nullable NoticeTrack noticeTrack,

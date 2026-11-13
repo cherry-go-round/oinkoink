@@ -43,8 +43,10 @@ class ActiveApplicationServiceTest {
         var service = new ActiveApplicationService(cards, new LinkedNoticeService(notices),
             new RecordAssessmentService(assessments), warnings, TestClocks.DEFAULT);
 
-        var assessment = service.findApplications(7).items().get(0).assessment();
+        var assessment = service.findApplications(7).items().getFirst().assessment();
+        assertThat(assessment).isNotNull();
         assertThat(assessment.assessmentState()).isEqualTo("JUDGED");
+        assertThat(assessment.rank()).isNotNull();
         assertThat(assessment.rank().value()).isEqualTo(2);
     }
 
@@ -66,10 +68,11 @@ class ActiveApplicationServiceTest {
 
         var result = service.findApplications(7);
         assertThat(result.items()).hasSize(2);
-        assertThat(result.items().get(0).corrected()).isTrue();
-        assertThat(result.items().get(0).statusFlow()).isEqualTo("STANDARD");
-        assertThat(result.items().get(0).assessment().assessmentState()).isEqualTo("UPDATING");
-        assertThat(result.items().get(0).assessment().rank()).isNull();
+        assertThat(result.items().getFirst().corrected()).isTrue();
+        assertThat(result.items().getFirst().statusFlow()).isEqualTo("STANDARD");
+        assertThat(result.items().getFirst().assessment()).isNotNull();
+        assertThat(result.items().getFirst().assessment().assessmentState()).isEqualTo("UPDATING");
+        assertThat(result.items().getFirst().assessment().rank()).isNull();
         assertThat(result.items().get(0).multipleApplicationNotice()).isNull();
         assertThat(result.items().get(1).statusFlow()).isNull();
         assertThat(result.items().get(1).assessment()).isNull();
@@ -93,6 +96,6 @@ class ActiveApplicationServiceTest {
             new LinkedNoticeService(notices), new RecordAssessmentService(mock(NoticeAssessmentService.class)),
             warnings, TestClocks.DEFAULT);
 
-        assertThat(service.findApplications(7).items().get(0).statusFlow()).isEqualTo("STANDARD_NO_DOC_TARGET");
+        assertThat(service.findApplications(7).items().getFirst().statusFlow()).isEqualTo("STANDARD_NO_DOC_TARGET");
     }
 }

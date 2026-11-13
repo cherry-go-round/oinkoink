@@ -55,7 +55,7 @@ class DepositConversionServiceTest {
         when(query.findConversionRules(10, 0)).thenReturn(List.of(rule("CR-1", DEPOSIT_INCREASE, 1000000L)));
         DepositConversionResponse result = service.getConversion("N-1", "RC-1");
         assertThat(result.state()).isEqualTo("AVAILABLE");
-        assertThat(result.steps()).extracting(step -> step.deposit()).isSorted().doesNotHaveDuplicates();
+        assertThat(result.steps()).extracting(Step::deposit).isSorted().doesNotHaveDuplicates();
         assertThat(result.steps().getFirst().deposit()).isEqualTo(10000000);
         assertThat(result.steps().getLast().deposit()).isEqualTo(24400000);
         assertThat(result.directions().getFirst().conversionRuleId()).isEqualTo("CR-1");

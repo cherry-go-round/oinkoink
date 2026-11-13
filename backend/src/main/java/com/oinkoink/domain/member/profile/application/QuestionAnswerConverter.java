@@ -82,9 +82,8 @@ public class QuestionAnswerConverter {
                 if (value == null || value.isNull()) {
                     throw InvalidQuestionAnswerException.invalid(valueField, "ANSWERED에는 값이 필요합니다.");
                 }
-                Object converted = column.isEmpty()
-                    ? toBoolean(value, valueField)
-                    : toValue(question, column.get(), value, valueField, today);
+                Object converted = column.map(found -> toValue(question, found, value, valueField, today))
+                    .orElseGet(() -> toBoolean(value, valueField));
                 return ProfileAnswer.answered(converted);
             }
         }
@@ -171,8 +170,7 @@ public class QuestionAnswerConverter {
         List<Map<String, Object>> items = new ArrayList<>();
         value.forEach(item -> {
             require(item.isObject(), field);
-            Set<String> names = new HashSet<>();
-            item.propertyNames().forEach(names::add);
+            Set<String> names = new HashSet<>(item.propertyNames());
             require(names.equals(column.itemFields().keySet()), field);
             Map<String, Object> converted = new LinkedHashMap<>();
             column.itemFields().forEach((name, type) -> {
