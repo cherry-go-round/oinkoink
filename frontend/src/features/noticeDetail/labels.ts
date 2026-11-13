@@ -19,6 +19,7 @@ import type {
   EligibilityCondition,
   MissingField,
   NoticeFile,
+  NoticeFileFormat,
   RankingResponse,
   RentConditionRow,
   RentValueStatus,
@@ -1051,16 +1052,14 @@ interface ParsedNoticeFileName {
   name: string;
   /** 머리말의 번호. '[양식3-필수]' → 3. 없으면 null */
   number: number | null;
-  /** 머리말에 '필수'가 있는지 */
-  isRequired: boolean;
 }
 
 const FILE_NAME_HEAD_PATTERN = /^\[([^\]]*)\]\s*/;
 
 /**
  * 기관 파일명을 읽기 좋게 나눈다(S15P31A303-466).
- * 예: '[양식1-필수]개인정보수집이용및제3자제공동의서(개정).hwpx' → 이름 '개인정보…(개정)', 번호 1, 필수.
- * 머리말을 빼면 이름이 비는 경우는 머리말을 그대로 둔다.
+ * 예: '[양식1-필수]개인정보수집이용및제3자제공동의서(개정).hwpx' → 이름 '개인정보…(개정)', 번호 1.
+ * 머리말을 빼면 이름이 비는 경우는 머리말을 그대로 둔다. 머리말의 「필수」는 쓰지 않는다(-758).
  */
 function parseNoticeFileName(fileName: string): ParsedNoticeFileName {
   const trimmed = fileName.trim();
@@ -1073,7 +1072,6 @@ function parseNoticeFileName(fileName: string): ParsedNoticeFileName {
   return {
     name: rest.trim() === '' ? withoutExtension : rest.trim(),
     number: numberMatch ? Number(numberMatch[0]) : null,
-    isRequired: head.includes('필수'),
   };
 }
 
@@ -1081,61 +1079,77 @@ function parseNoticeFileName(fileName: string): ParsedNoticeFileName {
  * 화면에 쓸 파일 형식 이름. 예: 'PDF', 'HWPX'.
  * 서버 형식이 `OTHER`면 코드 대신 파일명 확장자를 쓰고('위치도.jpg' → 'JPG'), 확장자도 없으면 null.
  */
-function getNoticeFileFormatName(file: NoticeFile): string | null {
-  if (file.format !== 'OTHER') {
-    return file.format;
+function getNoticeFileFormatName(format: NoticeFileFormat, fileName: string): string | null {
+  if (format !== 'OTHER') {
+    return format;
   }
-  const extension = /\.([A-Za-z0-9]{1,5})$/.exec(file.fileName.trim())?.[1];
+  const extension = /\.([A-Za-z0-9]{1,5})$/.exec(fileName.trim())?.[1];
   return extension ? extension.toUpperCase() : null;
 }
 
-/** 형식 이름과 열기 방식 문구를 잇는다. 예: 'PDF · 내려받기'. 형식 이름이 없으면 열기 방식 문구만 */
-function getNoticeFileFormatDescription(file: NoticeFile, actionText: string): string {
-  const formatName = getNoticeFileFormatName(file);
-  return formatName ? `${formatName} · ${actionText}` : actionText;
+/** 첨부 하나를 열거나 받는 데 필요한 값. 원본 파일(`originalFile`)도 같은 모양이다. */
+export type NoticeFileTarget = Pick<NoticeFile, 'fileId' | 'openAction' | 'sourceUrl'>;
+
+/**
+ * 줄 설명(-758, Figma 05-4 확정 `2268:2454`). 받는 줄(앱이 받아 둔 파일)은 형식 이름만(오른쪽 내려받기 아이콘이
+ * 받는다는 뜻), 기관 원문으로 가는 줄은 「기관 사이트에서 열기」.
+ */
+function getNoticeFileActionText(
+  target: Pick<NoticeFile, 'openAction' | 'format'>,
+  fileName: string,
+): string | null {
+  if (target.openAction === 'EXTERNAL_LINK') {
+    return '기관 사이트에서 열기';
+  }
+  return getNoticeFileFormatName(target.format, fileName);
 }
 
-/** 열기 방식 문구. 예: '현재 버전 · 2026.10.02', '내려받기', '기관 사이트에서 열기' */
-function getNoticeFileActionText(file: NoticeFile, noticeDate: DateKey | null): string {
-  switch (file.openAction) {
-    case 'PDF_VIEWER':
-      return noticeDate ? `현재 버전 · ${formatDotDate(noticeDate)}` : '현재 버전';
-    case 'DOWNLOAD':
-      return '내려받기';
-    case 'EXTERNAL_LINK':
-      return '기관 사이트에서 열기';
+/** 문서 줄 설명. 원본도 받을 수 있으면 형식을 잇는다. 예: 'PDF · HWPX' */
+function getDocumentActionText(file: NoticeFile): string | null {
+  const text = getNoticeFileActionText(file, file.fileName);
+  const original = file.originalFile;
+  if (!text || !original || file.openAction === 'EXTERNAL_LINK') {
+    return text;
   }
+  const originalFormat = getNoticeFileFormatName(original.format, '');
+  return originalFormat ? `${text} · ${originalFormat}` : text;
 }
 
 export interface NoticeFileRowCopy {
   file: NoticeFile;
   title: string;
-  description: string;
-  /** 「필수」 배지를 달지. 제출 양식만 true가 될 수 있다 */
-  isRequired: boolean;
+  /** 없으면 null */
+  description: string | null;
+}
+
+/** 제출 양식 줄. 누르면 `target`을 받는다 */
+export interface NoticeFormRowCopy extends NoticeFileRowCopy {
+  target: NoticeFileTarget;
 }
 
 export interface NoticeFileSections {
-  /** 양식이 아닌 첨부(받은 순서) */
+  /** 읽는 문서(공고문·별표·Q&A·변경 안내·주택목록). 공고문을 앞에, 나머지는 받은 순서 */
   documents: NoticeFileRowCopy[];
-  /** 제출 양식 묶음(받은 순서). '제출 양식 N개' 머리 아래에 둔다 */
-  forms: NoticeFileRowCopy[];
+  /** 제출 양식 묶음(받은 순서) */
+  forms: NoticeFormRowCopy[];
 }
 
 /**
- * 원문·첨부파일 줄 문구(Figma 시안 C-1 `1341:5432`, S15P31A303-466).
- * - 양식이 아닌 첨부: 하나뿐인 종류는 종류 이름. 같은 종류가 여럿이고 형식이 다르면 '공고문 PDF'처럼
- *   종류+형식, 형식이 겹치면 정리한 파일명에 설명 앞 종류 이름. 기타는 정리한 파일명.
- * - 제출 양식: '번호. 이름'과 「필수」 배지. 번호는 모든 양식 머리말에 숫자가 있으면 그 숫자, 아니면 받은 순서.
+ * 원문·첨부파일·제출 양식 줄 문구(Figma 05 확정 `2230:3112`, -466·-758).
+ * 읽고 내는 문서만 보인다. 기관이 「기타」로 붙인 첨부(`OTHER`: 단지 조감도·배치도·위치도 같은 그림, 카탈로그,
+ * 참고 자료)는 뺀다(11/13 결정. 실서버 첨부 407개 중 205개, 한 공고에 44개까지). 원문은 기관 공고 페이지에서 본다.
+ * - 읽는 문서: 하나뿐인 종류는 종류 이름. 같은 종류가 여럿이고 형식이 다르면 '공고문 PDF'처럼
+ *   종류+형식, 형식이 겹치면 정리한 파일명에 설명 앞 종류 이름.
+ * - 제출 양식: '번호. 이름'. 번호는 모든 양식 머리말에 숫자가 있으면 그 숫자, 아니면 받은 순서.
+ *   양식은 채워서 내는 파일이라, 보기용 PDF로 바뀐 양식도 원본(HWP·HWPX)을 받는다.
  * 파일명이 비었으면 종류 이름 → 기관 라벨 순으로 쓴다.
  */
-export function getNoticeFileSections(
-  files: readonly NoticeFile[],
-  noticeDate: DateKey | null,
-): NoticeFileSections {
-  const documents = files
-    .filter((file) => file.kind !== 'FORM')
-    .map((file) => getDocumentRowCopy(file, files, noticeDate));
+export function getNoticeFileSections(files: readonly NoticeFile[]): NoticeFileSections {
+  const documentFiles = files.filter((file) => file.kind !== 'FORM' && file.kind !== 'OTHER');
+  const documents = [
+    ...documentFiles.filter((file) => file.kind === 'NOTICE'),
+    ...documentFiles.filter((file) => file.kind !== 'NOTICE'),
+  ].map((file) => getDocumentRowCopy(file, files));
   const formFiles = files.filter((file) => file.kind === 'FORM');
   const parsedForms = formFiles.map((file) => parseNoticeFileName(file.fileName));
   const hasAllNumbers = parsedForms.every((parsed) => parsed.number !== null);
@@ -1143,48 +1157,56 @@ export function getNoticeFileSections(
     const parsed = parsedForms[index];
     const number = hasAllNumbers ? parsed.number : index + 1;
     const name = parsed.name || (file.categoryLabel ?? '양식');
-    return {
-      file,
-      title: `${number}. ${name}`,
-      description: getNoticeFileFormatDescription(file, getNoticeFileActionText(file, noticeDate)),
-      isRequired: parsed.isRequired,
+    const original = file.originalFile;
+    // 원본이 없는 양식은 그 파일을 받는다. 뷰어로 여는 PDF 양식이어도 받기다.
+    const target: NoticeFileTarget = original ?? {
+      fileId: file.fileId,
+      openAction: file.openAction === 'PDF_VIEWER' ? 'DOWNLOAD' : file.openAction,
+      sourceUrl: file.sourceUrl,
     };
+    const description = original
+      ? getNoticeFileActionText(original, '')
+      : getNoticeFileActionText(
+          { openAction: target.openAction, format: file.format },
+          file.fileName,
+        );
+    return { file, title: `${number}. ${name}`, description, target };
   });
   return { documents, forms };
 }
 
-function getDocumentRowCopy(
-  file: NoticeFile,
-  files: readonly NoticeFile[],
-  noticeDate: DateKey | null,
-): NoticeFileRowCopy {
+function getDocumentRowCopy(file: NoticeFile, files: readonly NoticeFile[]): NoticeFileRowCopy {
   const kindName = NOTICE_FILE_KIND_NAMES[file.kind];
-  const actionText = getNoticeFileActionText(file, noticeDate);
-  const formatDescription = getNoticeFileFormatDescription(file, actionText);
+  const actionText = getDocumentActionText(file);
   const parsedName = parseNoticeFileName(file.fileName).name;
-  const copy = { file, isRequired: false };
 
+  // `OTHER`는 위에서 빼서 여기 오지 않는다. 종류 이름이 없는 종류가 새로 생기면 파일명으로 보인다.
   if (kindName === null) {
     return {
-      ...copy,
+      file,
       title: parsedName || (file.categoryLabel ?? file.fileName),
-      description: formatDescription,
+      description: actionText,
     };
   }
   const sameKindFiles = files.filter((item) => item.kind === file.kind);
   if (sameKindFiles.length === 1) {
-    return { ...copy, title: kindName, description: formatDescription };
+    return { file, title: kindName, description: actionText };
   }
   const hasDistinctFormats =
     new Set(sameKindFiles.map((item) => item.format)).size === sameKindFiles.length;
   if (hasDistinctFormats) {
-    const formatName = getNoticeFileFormatName(file);
+    const formatName = getNoticeFileFormatName(file.format, file.fileName);
     const title = formatName ? `${kindName} ${formatName}` : kindName;
-    return { ...copy, title, description: actionText };
+    // 제목에 형식이 있어 받는 줄 설명(형식 이름)은 겹친다.
+    return {
+      file,
+      title,
+      description: file.openAction === 'EXTERNAL_LINK' ? actionText : null,
+    };
   }
   return parsedName
-    ? { ...copy, title: parsedName, description: `${kindName} · ${formatDescription}` }
-    : { ...copy, title: kindName, description: formatDescription };
+    ? { file, title: parsedName, description: [kindName, actionText].filter(Boolean).join(' · ') }
+    : { file, title: kindName, description: actionText };
 }
 
 // ── 주택 탭·주택 상세(-198) ──

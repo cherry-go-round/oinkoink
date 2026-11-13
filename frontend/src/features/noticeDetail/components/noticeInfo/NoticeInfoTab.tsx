@@ -1,51 +1,80 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getAgencyInfo, getNoticeFileSections, type NoticeFileRowCopy } from '../../labels';
-import type { NoticeFile, NoticeInfo } from '../../types';
-
-/** 첨부 하나를 여는 데 필요한 값. 원본 파일 줄도 같은 모양으로 넘긴다. */
-export type NoticeFileTarget = Pick<NoticeFile, 'fileId' | 'openAction' | 'sourceUrl'>;
+import {
+  getAgencyInfo,
+  getNoticeFileSections,
+  type NoticeFileRowCopy,
+  type NoticeFileTarget,
+} from '../../labels';
+import type { NoticeFileFormat, NoticeInfo } from '../../types';
+import { FileFormatDialog, type FileFormatOption } from './FileFormatDialog';
 
 interface NoticeInfoTabProps {
   info: NoticeInfo;
-  /** 첨부를 연다. 열기 방식(`openAction`)에 따라 원문 뷰어·내려받기·기관 원문으로 연다 */
-  onFileOpen: (file: NoticeFileTarget) => void;
+  /** 첨부를 받는다. 뷰어로 여는 PDF도 파일 그대로 받는다. 기관 원문뿐이면 기관 원문을 연다 */
+  onFileDownload: (file: NoticeFileTarget) => void;
   /** 외부 브라우저로 연다(기관 페이지) */
   onLinkOpen: (url: string) => void;
 }
 
-interface LinkRow {
-  key: string;
+/** 줄 오른쪽 표시. 다른 화면·사이트로 가면 ›, 파일을 받으면 내려받기 */
+type RowMark = 'move' | 'download';
+
+interface LinkRowProps {
   title: string;
   description: string | null;
-  /** 원본 파일 같은 보조 줄이면 들여 쓴다 */
-  isSubRow?: boolean;
-  /** 제출 양식 묶음 안의 줄이면 들여 쓴다 */
-  isGroupItem?: boolean;
-  /** 「필수」 배지 */
-  isRequired?: boolean;
-  /** 누를 수 없으면 null */
-  onPress: (() => void) | null;
+  mark: RowMark;
+  onPress: () => void;
 }
 
-/** 묶음 머리 줄. 예: '제출 양식 4개' */
-interface GroupHeaderRow {
-  key: string;
-  groupTitle: string;
+function LinkRow({ title, description, mark, onPress }: LinkRowProps) {
+  return (
+    <Pressable
+      accessibilityRole={mark === 'download' ? 'button' : 'link'}
+      accessibilityLabel={mark === 'download' ? `${title} 받기` : title}
+      onPress={onPress}
+      style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
+    >
+      <View style={styles.linkText}>
+        <Text style={styles.linkTitle}>{title}</Text>
+        {description ? <Text style={styles.linkDescription}>{description}</Text> : null}
+      </View>
+      <Icon
+        name={mark === 'download' ? 'download' : 'chevron-right'}
+        size={16}
+        color={colors.textSecondary}
+      />
+    </Pressable>
+  );
+}
+
+/** 받기 버튼 글자. 형식 코드를 모르면(`OTHER`) 「원본」 */
+function getFormatButtonLabel(format: NoticeFileFormat): string {
+  return format === 'OTHER' ? '원본' : format;
+}
+
+interface FormatChoice {
+  title: string;
+  options: FileFormatOption[];
 }
 
 /**
- * 공고 정보 탭(Figma `385:354`): 공고 정보 카드(A14·A10)와 원문·첨부파일 목록(A10).
- * 첨부 줄 문구와 순서는 시안 C-1(`1341:5432`): 양식이 아닌 첨부 → 정정 내역 → 제출 양식 묶음.
- * 모집지역·문의처·유의사항은 API에 칸이 없어 두지 않는다(-347). 이전 버전 공고문은 정정 이력(-246)에서 다룬다.
+ * 공고 정보 탭(Figma 05-4 확정 `2268:2454`, -758): 공고 정보(A14·A10) → 원문·첨부파일 → 제출 양식(A10).
+ * 카드·구분선 없이 흰 바탕에 줄만 둔다. 읽고 내는 문서만 보이고 기관이 「기타」로 붙인 첨부는 뺀다(`getNoticeFileSections`).
+ * - 파일 줄은 모두 오른쪽 내려받기 아이콘이고 누르면 받는다. 형식이 둘이면(공고문 PDF + 원본 HWP·HWPX)
+ *   「공고문 받기」 창(`FileFormatDialog`)에서 고른다. 기관 원문으로만 가는 첨부는 ›.
+ * - 앱 안에서 공고문 보기는 화면 아래 「공고 원문 보기」가 맡아 이 탭에는 보기 줄이 없다.
+ * - 「기관 공고 페이지」는 기관 게시글 주소(`applyUrl`)라 신청 페이지라 부르지 않는다. 주소가 없으면 줄을 뺀다.
+ * 모집지역·문의처·유의사항은 API에 칸이 없어 두지 않는다(-347). 정정 요약은 -214에서 다룬다.
  */
-export function NoticeInfoTab({ info, onFileOpen, onLinkOpen }: NoticeInfoTabProps) {
+export function NoticeInfoTab({ info, onFileDownload, onLinkOpen }: NoticeInfoTabProps) {
+  const [formatChoice, setFormatChoice] = useState<FormatChoice | null>(null);
   const { summary, files } = info;
   const agencyInfo = getAgencyInfo(summary.agency);
   const infoRows: { label: string; value: string }[] = [
@@ -63,67 +92,47 @@ export function NoticeInfoTab({ info, onFileOpen, onLinkOpen }: NoticeInfoTabPro
   ];
 
   const { applyUrl } = summary;
-  const fileSections = getNoticeFileSections(files.files, files.noticeDate);
-  const toFileRows = (copy: NoticeFileRowCopy, isGroupItem: boolean): LinkRow[] => {
-    const { file } = copy;
-    const rows: LinkRow[] = [
-      {
-        key: file.fileId,
-        title: copy.title,
-        description: copy.description,
-        isGroupItem,
-        isRequired: copy.isRequired,
-        onPress: () => onFileOpen(file),
-      },
-    ];
+  const { documents, forms } = getNoticeFileSections(files.files);
+
+  function handleDocumentPress({ file, title }: NoticeFileRowCopy) {
     const { originalFile } = file;
-    if (originalFile) {
-      rows.push({
-        key: `${file.fileId}-original`,
-        title: `원본(${originalFile.format}) 받기`,
-        description: null,
-        isSubRow: true,
-        onPress: () => onFileOpen(originalFile),
+    if (originalFile && file.openAction !== 'EXTERNAL_LINK') {
+      setFormatChoice({
+        title,
+        options: [
+          { label: getFormatButtonLabel(file.format), target: file },
+          { label: getFormatButtonLabel(originalFile.format), target: originalFile },
+        ],
       });
+      return;
     }
-    return rows;
-  };
-  const formRows: (LinkRow | GroupHeaderRow)[] =
-    fileSections.forms.length > 0
-      ? [
-          { key: 'forms', groupTitle: `제출 양식 ${fileSections.forms.length}개` },
-          ...fileSections.forms.flatMap((copy) => toFileRows(copy, true)),
-        ]
-      : [];
-  const linkRows: (LinkRow | GroupHeaderRow)[] = [
-    {
-      key: 'homepage',
-      title: '공급기관 홈페이지',
-      description: `${summary.agency} ${agencyInfo.fullName}`,
-      onPress: () => onLinkOpen(agencyInfo.homepageUrl),
-    },
-    {
-      key: 'apply',
-      title: '공식 신청 페이지',
-      description: null,
-      onPress: applyUrl ? () => onLinkOpen(applyUrl) : null,
-    },
-    ...fileSections.documents.flatMap((copy) => toFileRows(copy, false)),
-    {
-      key: 'corrections',
-      title: '정정 내역',
-      description: summary.corrected ? '정정 있음' : '정정 없음',
-      // TODO(S15P31A303-214): 정정 요약(09-1)이 생기면 연다.
-      onPress: null,
-    },
-    ...formRows,
-  ];
+    onFileDownload(file);
+  }
+
+  function handleFormatSelect(target: NoticeFileTarget) {
+    setFormatChoice(null);
+    onFileDownload(target);
+  }
+
+  function renderDocument(copy: NoticeFileRowCopy) {
+    return (
+      <LinkRow
+        key={copy.file.fileId}
+        title={copy.title}
+        description={copy.description}
+        mark={copy.file.openAction === 'EXTERNAL_LINK' ? 'move' : 'download'}
+        onPress={() => handleDocumentPress(copy)}
+      />
+    );
+  }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>공고 정보</Text>
-        <View style={[styles.card, styles.infoCard]}>
+    <View>
+      <View style={styles.infoSection}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
+          공고 정보
+        </Text>
+        <View style={styles.infoRows}>
           {infoRows.map((row) => (
             <View key={row.label} style={styles.infoRow}>
               <Text style={styles.infoLabel}>{row.label}</Text>
@@ -133,84 +142,88 @@ export function NoticeInfoTab({ info, onFileOpen, onLinkOpen }: NoticeInfoTabPro
         </View>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>원문·첨부파일</Text>
-        <View style={styles.card}>
-          {linkRows.map((row, index) => {
-            if ('groupTitle' in row) {
-              return (
-                <View key={row.key} style={[styles.groupHeader, styles.linkRowDivider]}>
-                  <Text accessibilityRole="header" style={styles.groupTitle}>
-                    {row.groupTitle}
-                  </Text>
-                </View>
-              );
-            }
-            const isAfterGroupHeader = index > 0 && 'groupTitle' in linkRows[index - 1];
+      <View style={styles.linkSection}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
+          원문·첨부파일
+        </Text>
+        {documents.map(renderDocument)}
+        {applyUrl ? (
+          <LinkRow
+            title="기관 공고 페이지"
+            description={null}
+            mark="move"
+            onPress={() => onLinkOpen(applyUrl)}
+          />
+        ) : null}
+        <LinkRow
+          title="공급기관 홈페이지"
+          description={`${summary.agency} ${agencyInfo.fullName}`}
+          mark="move"
+          onPress={() => onLinkOpen(agencyInfo.homepageUrl)}
+        />
+      </View>
+
+      {forms.length > 0 ? (
+        <View style={styles.formSection}>
+          <View style={styles.sectionTitleLine}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              제출 양식
+            </Text>
+            <Text style={styles.sectionCount}>{`${forms.length}개`}</Text>
+          </View>
+          {forms.map(({ file, title, description, target }) => {
+            const mark: RowMark = target.openAction === 'EXTERNAL_LINK' ? 'move' : 'download';
             return (
-              <Pressable
-                key={row.key}
-                accessibilityRole={row.onPress ? 'link' : undefined}
-                disabled={!row.onPress}
-                onPress={row.onPress ?? undefined}
-                style={({ pressed }) => [
-                  styles.linkRow,
-                  index > 0 && !row.isSubRow && !isAfterGroupHeader && styles.linkRowDivider,
-                  row.isGroupItem && styles.linkGroupItem,
-                  row.isSubRow && styles.linkSubRow,
-                  pressed && styles.linkRowPressed,
-                ]}
-              >
-                <View style={styles.linkText}>
-                  <View style={styles.linkTitleLine}>
-                    <Text
-                      style={[
-                        styles.linkTitleText,
-                        row.isSubRow ? styles.linkSubTitle : styles.linkTitle,
-                        !row.onPress && styles.linkTitleDisabled,
-                      ]}
-                    >
-                      {row.title}
-                    </Text>
-                    {row.isRequired ? <Badge label="필수" /> : null}
-                  </View>
-                  {row.description ? (
-                    <Text style={styles.linkDescription}>{row.description}</Text>
-                  ) : null}
-                </View>
-                {row.onPress ? (
-                  <Icon name="chevron-right" size={16} color={colors.textSecondary} />
-                ) : null}
-              </Pressable>
+              <LinkRow
+                key={file.fileId}
+                title={title}
+                description={description}
+                mark={mark}
+                onPress={() => onFileDownload(target)}
+              />
             );
           })}
         </View>
-      </View>
+      ) : null}
+
+      {formatChoice ? (
+        <FileFormatDialog
+          title={formatChoice.title}
+          options={formatChoice.options}
+          onSelect={handleFormatSelect}
+          onClose={() => setFormatChoice(null)}
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: spacing[32],
+  // 묶음 사이 40: 앞 묶음 마지막 줄 아래 여백(링크 줄 14)을 뺀 값을 위쪽에 둔다.
+  infoSection: {
+    gap: fineSpacing[14],
   },
-  section: {
-    gap: spacing[16],
+  linkSection: {
+    paddingTop: spacing[40],
+  },
+  formSection: {
+    paddingTop: spacing[40] - fineSpacing[14],
+  },
+  sectionTitleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
   },
   sectionTitle: {
     ...textStyles.title18Bold,
     color: colors.textPrimary,
   },
-  card: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius[16],
-    backgroundColor: colors.surface,
+  sectionCount: {
+    ...textStyles.body14Medium,
+    color: colors.textSecondary,
   },
-  infoCard: {
-    gap: spacing[20],
-    paddingHorizontal: spacing[16],
-    paddingVertical: spacing[20],
+  infoRows: {
+    gap: spacing[12],
   },
   infoRow: {
     flexDirection: 'row',
@@ -221,6 +234,7 @@ const styles = StyleSheet.create({
     ...textStyles.body14Regular,
     color: colors.textSecondary,
   },
+  // 값은 Components `147/KV Row`와 같은 14 Bold
   infoValue: {
     ...textStyles.body14Bold,
     flexShrink: 1,
@@ -230,59 +244,23 @@ const styles = StyleSheet.create({
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[12],
-    paddingHorizontal: spacing[16],
-    paddingVertical: spacing[16],
-  },
-  linkRowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-  },
-  linkSubRow: {
-    paddingTop: 0,
-    paddingLeft: spacing[24],
-  },
-  // 묶음 안 줄은 카드 여백(16)에 12를 더 들인다(시안 C-1).
-  linkGroupItem: {
-    paddingLeft: spacing[16] + spacing[12],
-  },
-  groupHeader: {
-    paddingHorizontal: spacing[16],
-    paddingTop: fineSpacing[14],
-    paddingBottom: spacing[4],
-  },
-  groupTitle: {
-    ...textStyles.caption12Bold,
-    color: colors.textSecondary,
-  },
-  linkTitleLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: fineSpacing[6],
-  },
-  linkTitleText: {
-    flex: 1,
-  },
-  linkSubTitle: {
-    ...textStyles.caption12Medium,
-    color: colors.textAccent,
-  },
-  linkRowPressed: {
-    backgroundColor: colors.bgSubtle,
+    gap: spacing[8],
+    paddingVertical: fineSpacing[14],
   },
   linkText: {
     flex: 1,
     gap: fineSpacing[2],
   },
+  // 같은 공고 상세의 다른 탭 목록(서류·주택 카드)과 같은 14
   linkTitle: {
     ...textStyles.body14Medium,
     color: colors.textPrimary,
   },
-  linkTitleDisabled: {
-    color: colors.textSecondary,
-  },
   linkDescription: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

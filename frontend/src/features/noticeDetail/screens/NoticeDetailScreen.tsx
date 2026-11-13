@@ -19,7 +19,7 @@ import { DetailTopBar } from '../components/DetailTopBar';
 import { MyAssessmentSection } from '../components/MyAssessmentSection';
 import { NoMatchConfirmDialog } from '../components/NoMatchConfirmDialog';
 import { HousingTab } from '../components/housing/HousingTab';
-import { NoticeInfoTab, type NoticeFileTarget } from '../components/noticeInfo/NoticeInfoTab';
+import { NoticeInfoTab } from '../components/noticeInfo/NoticeInfoTab';
 import { ScheduleTab } from '../components/schedule/ScheduleTab';
 import { StickyTrackBar } from '../components/StickyTrackBar';
 import { TrackSelectSheet } from '../components/TrackSelectSheet';
@@ -51,6 +51,7 @@ import {
   getHeroCopy,
   getTrackName,
   getTrackSummary,
+  type NoticeFileTarget,
 } from '../labels';
 import { mockAssessmentScenarios, type MockAssessmentScenarioKey } from '../mocks';
 
@@ -179,19 +180,12 @@ export function NoticeDetailScreen({
     });
   }
 
-  function handleDocumentOpen(documentId: string) {
-    router.push({ pathname: '/documents/[documentId]', params: { documentId } });
-  }
-
   /**
-   * 첨부를 연다(A10 `openAction`). PDF는 원문 뷰어, 내려받기는 열 때마다 A9로 새 서명 주소를 받아 연다.
-   * 서명 주소로 열 수 없거나 서버가 파일을 받지 못했으면 기관 원문을 연다.
+   * 공고 정보 탭의 첨부를 받는다(-758). 열 때마다 A9로 새 서명 주소를 받아 브라우저로 연다. 뷰어로 여는 PDF도
+   * 파일 그대로 받는다(앱 안에서 보기는 아래 「공고 원문 보기」가 맡는다). 기관 원문뿐인 파일(`EXTERNAL_LINK`)이나
+   * 서명 주소로 열 수 없는 파일은 기관 원문을 연다.
    */
-  async function handleNoticeFileOpen(file: NoticeFileTarget) {
-    if (file.openAction === 'PDF_VIEWER') {
-      handleDocumentOpen(file.fileId);
-      return;
-    }
+  async function handleNoticeFileDownload(file: NoticeFileTarget) {
     if (file.openAction === 'EXTERNAL_LINK') {
       handleLinkOpen(file.sourceUrl);
       return;
@@ -241,7 +235,7 @@ export function NoticeDetailScreen({
   const noticeTabContent = noticeInfo ? (
     <NoticeInfoTab
       info={noticeInfo}
-      onFileOpen={handleNoticeFileOpen}
+      onFileDownload={handleNoticeFileDownload}
       onLinkOpen={handleLinkOpen}
     />
   ) : noticeInfoRequest.error ? (
