@@ -14,7 +14,7 @@
 | `ai/src/oinkoink_ai/worker/merge_split_units.py` | 새 일회성 모듈. 쪼개진 모집단위 쌍을 찾아 합친 다음 차수를 만든다. 미리보기(기본)·`--apply` |
 | `ai/tests/worker/test_merge_split_units.py` | 합치기·보고·배정이 다르면 그대로·두 이름 모두 지명이면 그대로 시험 4개 |
 | `ai/eval/README.md` | 「판정 개방 기록」에 11/13 동탄 차수 7 적재 한 줄 |
-| `docs/demo/scenario-1118.md` | 시연 카드 이름(「화성동탄2 A4-1블록 행복주택」)과 중복 카드 안내 고침 |
+| `docs/demo/scenario-1118.md` | 시연 카드 이름(「화성동탄2 A4-1블록」)과 중복 카드 안내 고침 |
 
 ## 3. 코드
 
